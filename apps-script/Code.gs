@@ -25153,3 +25153,31 @@ function evcalPhotos29Nov() {
   });
   Logger.log('DRIVE ' + JSON.stringify(out).replace(/[":{},]/g, ' '));
 }
+
+
+/* 29 Nov 2026 (Mark): December 2026 on the events calendar, so "Next up" shows what is actually next. Dates from the hub
+   (Christmas PNO, summer camp days), Tate's Toolkit (black belt grading 5 Dec) and AMA's 2026 website calendar (colour belt
+   gradings). Belt colours for the months, as on the 2026 website calendar; May is the Month of Kindness. Safe to re-run. */
+function evcalDec26_29Nov() {
+  const sh = evcalSheet_(), all = evcalRows_(), C = evcalCols_(), by = 'Mark (Claude)';
+  const find = function (id) { return all.filter(function (x) { return x.id === id; })[0]; };
+  const put = function (e) {
+    const K = EVCAL.kinds[e.kind] || ['', 'Retention', 'Grown-up']; e.job = e.job || K[1]; e.look = e.look || K[2]; e.on = true; e.cap = e.cap || 0; e.owners = e.owners || {}; e.data = e.data || {};
+    const ex = find(e.id); if (ex) sh.getRange(ex.row, 1, 1, EVCAL.headers.length).setValues([evcalRowVals_(Object.assign({}, ex, e), by)]); else sh.appendRow(evcalRowVals_(e, by));
+  };
+  const gr = 'Students invited by their instructor show what they have learned and earn their next belt. Families welcome to watch and celebrate.';
+  [{ id: 'E2691', kind: 'grading', title: 'Concord Grading', schools: 'Concord', start: '2026-12-01', end: '2026-12-01', times: 'Sent by text', ages: 'Invited students', price: '', booking: 'Grading (Toolkit)', link: '', blurb: gr },
+   { id: 'E2692', kind: 'grading', title: 'Sylvania Grading', schools: 'Sylvania', start: '2026-12-02', end: '2026-12-02', times: 'Sent by text', ages: 'Invited students', price: '', booking: 'Grading (Toolkit)', link: '', blurb: gr },
+   { id: 'E2693', kind: 'grading', title: 'Auburn Grading', schools: 'Auburn', start: '2026-12-04', end: '2026-12-04', times: 'Sent by text', ages: 'Invited students', price: '', booking: 'Grading (Toolkit)', link: '', blurb: gr },
+   { id: 'E2694', kind: 'bb-grading', title: 'Black Belt Grading', schools: 'Sydenham', start: '2026-12-05', end: '2026-12-05', times: 'From 8:00am', ages: 'Black belt candidates', price: '', booking: 'Grading (Toolkit)', link: '', blurb: 'Black belt candidates grade in front of the full panel of master instructors. Families are welcome to watch and celebrate.' },
+   { id: 'E2695', kind: 'grading', title: 'Marrickville Grading', schools: 'Marrickville', start: '2026-12-07', end: '2026-12-10', times: 'Sent by text', ages: 'Invited students', price: '', booking: 'Grading (Toolkit)', link: '', blurb: gr },
+   { id: 'E2696', kind: 'pno', title: "Christmas Parents' Night Out", schools: 'Marrickville', start: '2026-12-19', end: '2026-12-19', times: '4:00pm to 7:00pm', ages: '3 to 12', price: '$60 per child, dinner included', booking: "Parents' Night Out page", link: 'https://train.australianmartialarts.com.au/christmas-parents-night-out', blurb: 'A Christmas party for the kids, with games, martial arts, pizza and a movie, while parents get a night off before Christmas.', owners: { Marrickville: 'Hakan' } },
+   { id: 'E2697', kind: 'closure', title: 'Christmas: closed', schools: 'All', start: '2026-12-24', end: '2026-12-28', times: '', ages: '', price: '', booking: 'Info only', link: '', blurb: 'All academies are closed from Christmas Eve to Monday 28 December (Boxing Day public holiday). Classes are back on Tuesday 29 December.' }
+  ].forEach(put);
+  const camp = find('E2702'); if (camp && camp.start !== '2026-12-21') put({ id: 'E2702', start: '2026-12-21', end: '2027-01-27', blurb: 'Days of martial arts, games, weapons, Nerf and new friends, 9am to 3pm at AMA Marrickville. Runs 21 to 23 and 29 to 30 December, then through January. Members and non-members, ages 5 to 13.' });
+  const ny = find('E2701'); if (ny && ny.start !== '2026-12-31') put({ id: 'E2701', title: "New Year: closed", start: '2026-12-31', end: '2027-01-01', blurb: "All academies are closed on New Year's Eve and New Year's Day." });
+  PropertiesService.getScriptProperties().setProperty('EVCAL_THEMES', JSON.stringify([['Goal Setting', '#e3e8e5'], ['Confidence', '#faec1e'], ['Bully Protection', '#f28c28'], ['Responsibility', '#14a36c'], ['Kindness', '#0246b2'], ['Respect', '#7b4dd5'],
+    ['Focus', '#8b5a2b'], ['Perseverance', '#bf1414'], ['Leadership', '#bf1414'], ['Health & Nutrition', '#bf1414'], ['Positivity', '#bf1414'], ['Generosity', '#111111']]));
+  try { CacheService.getScriptCache().remove('evcal_pub'); } catch (e) { }
+  Logger.log('December 2026 added: ' + evcalRows_().filter(function (e) { return e.start < '2027-01-01'; }).map(function (e) { return e.id + ' ' + e.start + ' ' + e.title; }).join(' | '));
+}
