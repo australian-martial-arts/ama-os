@@ -19586,6 +19586,7 @@ function efcUsageTick_() {
   var P = PropertiesService.getScriptProperties(), tz = CONFIG.timezone, now = new Date(), hr = Number(Utilities.formatDate(now, tz, 'H')), today = Utilities.formatDate(now, tz, 'yyyy-MM-dd');
   efcUseRefreshSubs_(EFCUSE.perHour);
   if (hr >= EFCUSE.buildHour && P.getProperty('EFC_USE_BUILT') !== today) { efcUseBuild_(); P.setProperty('EFC_USE_BUILT', today); }
+  try { if (P.getProperty('REV_SYNCED')) { if (hr >= EFCUSE.buildHour && P.getProperty('REV_SYNC_DAY') !== today) { revSync_(false); P.setProperty('REV_SYNC_DAY', today); } revTick_(45000); } } catch (e) { Logger.log('revenue movement: ' + e); } // 29 Nov 2026
 }
 function efcUseCacheSheet_() {
   var ss = SpreadsheetApp.openById(HOLD.sheetId), sh = ss.getSheetByName(EFCUSE.cache);
@@ -19736,6 +19737,7 @@ function moves_(who, b) {
     return { ok: true };
   }
   if (act === 'recheck') { const n = movesCheckFamily_(b.mobile); return { ok: true, checked: n }; }
+  if (act === 'revenue') return revList_(); // 29 Nov 2026: revenue movement
   const last = sh.getLastRow(), tz = CONFIG.timezone;
   const v = last > 1 ? sh.getRange(2, 1, last - 1, MOVES.headers.length).getValues() : [];
   const items = v.filter(function (r) { return r[C['Move ID']]; }).map(function (r) {
@@ -24537,3 +24539,146 @@ function movesBackfillReset28Nov() {
   PropertiesService.getScriptProperties().deleteProperty('MOVES_BF_CURSOR');
   Logger.log('Moved ' + moved + ' rows to the archive tab; backfill will start again from the first family');
 }
+
+/* 29 Nov 2026 (Mark): REVENUE MOVEMENT. Every family's weekly membership value over time, rebuilt from EFC subscription history,
+   including families who have since left (inactive in EFC, left since 1 Nov 2025). Each change is one event, dated the day it happened:
+   New (a family starts, or a brother or sister joins), Upgrade, Downgrade, Switch, Price change, Cancelled (a family stops, or one child leaves).
+   Starting value + all the events = ending value, so the total is the weekly value of what EFC is billing (membership fees left out).
+   Opening = what each family was paying on 31 Dec 2025. Upgrade then quit counts the upgrade in its week and the full loss in the week they left.
+   One row per family in 'Revenue movement'; the hourly EFC run rebuilds the oldest families first (about 45 seconds a run).
+   Management only (kind 'moves', act 'revenue'). Reads EFC only, sends nothing. */
+const REVMOV = { tab: 'Revenue movement', from: '2026-01-01', leftSince: '2025-11-01',
+  headers: ['Family key', 'School', 'Members', 'Names', 'Parent', 'Mobile', 'Events', 'Weekly $ now', 'Updated'] };
+function revSheet_() {
+  const ss = SpreadsheetApp.openById(HOLD.sheetId); let sh = ss.getSheetByName(REVMOV.tab);
+  if (!sh) { sh = ss.insertSheet(REVMOV.tab); sh.getRange(1, 1, 1, REVMOV.headers.length).setValues([REVMOV.headers]).setFontWeight('bold'); sh.setFrozenRows(1); }
+  return sh;
+}
+function revCols_() { const C = {}; REVMOV.headers.forEach(function (h, i) { C[h] = i; }); return C; }
+function revAddD_(ymd, n) { const d = new Date(ymd + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+// EFC subscriptions for one member, as { d, f, a, s (start), e (last day), m (member) }
+function revSubs_(all, id) {
+  return (all || []).map(function (sb) {
+    const st = String(sb.startDate || '').slice(0, 10); let en = String(sb.endDate || '').slice(0, 10);
+    if (!en && sb.cancelled) en = sb.cancelledOn ? String(sb.cancelledOn).slice(0, 10) : st;
+    return { i: String(sb.id || ''), d: sb.description, f: sb.frequency, a: sb.followingPaymentAmount, s: st, e: en, m: String(id) };
+  }).filter(function (x) { return x.s && (!x.e || x.e > x.s); });
+}
+function revKids_(subs) { const o = {}; subs.forEach(function (x) { o[x.m] = 1; }); return Object.keys(o).length; }
+// one event: [day, type, $/wk before, $/wk after, 1 if a brother or sister (not the whole family), from, to]
+function revEv_(day, type, before, after) {
+  const b = movesWk_(before), a = movesWk_(after), d = Math.round((a.wk - b.wk) * 100) / 100; let sib = 0;
+  if (!type) {
+    if (movesKey_(before) === movesKey_(after)) return null;
+    const kb = revKids_(before), ka = revKids_(after);
+    if (ka > kb && d > 0) { type = 'New'; sib = 1; }
+    else if (ka < kb && d < 0) { type = 'Cancelled'; sib = 1; }
+    else if (movesDesc_(before) === movesDesc_(after) || movesPlans_(before) === movesPlans_(after)) { if (Math.abs(d) < 0.005) return null; type = 'Price change'; }
+    else type = Math.abs(d) >= 1 ? (d > 0 ? 'Upgrade' : 'Downgrade') : a.n > b.n ? 'Upgrade' : a.n < b.n ? 'Downgrade' : 'Switch';
+  }
+  return [day, type, b.wk, a.wk, sib, movesLabel_(before).slice(0, 160), movesLabel_(after).slice(0, 160)];
+}
+// A family's events from fromYmd to toYmd. Changes within 14 days are one change; stopping and starting again within 30 days is a change, not a cancel and a new join.
+function revHistory_(subs, fromYmd, toYmd) {
+  const at = function (day) { return subs.filter(function (x) { return x.s <= day && (!x.e || day <= x.e); }); };
+  const ev = [], d0 = revAddD_(fromYmd, -1), open = at(d0);
+  if (open.length) ev.push(revEv_(d0, 'Opening', [], open));
+  let dates = [];
+  subs.forEach(function (x) { if (x.s >= fromYmd && x.s <= toYmd) dates.push(x.s); if (x.e) { const n = revAddD_(x.e, 1); if (n >= fromYmd && n <= toYmd) dates.push(n); } });
+  dates = dates.filter(function (v, i, a) { return a.indexOf(v) === i; }).sort();
+  const groups = []; dates.forEach(function (d) { const g = groups[groups.length - 1]; if (g && d <= revAddD_(g.b, 14)) g.b = d; else groups.push({ a: d, b: d }); });
+  let prev = open, pend = null;
+  groups.forEach(function (g) {
+    const after = at(g.b);
+    if (!after.length) { if (prev.length && !pend) pend = { day: g.a, prev: prev }; return; }
+    if (pend) { if (g.a <= revAddD_(pend.day, 30)) prev = pend.prev; else { ev.push(revEv_(pend.day, 'Cancelled', pend.prev, [])); prev = []; } pend = null; }
+    const e = prev.length ? revEv_(g.b, null, prev, after) : revEv_(g.b, 'New', [], after); if (e) ev.push(e);
+    prev = after;
+  });
+  if (pend) ev.push(revEv_(pend.day, 'Cancelled', pend.prev, []));
+  return ev.filter(function (e) { return e && (e[1] === 'Opening' || Math.abs(e[3] - e[2]) >= 0.005 || e[1] === 'Switch' || e[1] === 'Upgrade' || e[1] === 'Downgrade'); });
+}
+// Members who have left (inactive in EFC) since leftSince
+function revFormer_(school) {
+  const loc = efcLoc_(school), out = []; let cur = null, n = 0;
+  do {
+    const r = efcGet_(school, '/version/1/locations/' + loc + '/members/query?status=inactive&pageSize=200' + (cur ? '&cursor=' + encodeURIComponent(cur) : ''));
+    if (r.code !== 200 || !r.body) throw new Error(school + ': EFC answered ' + (r.code || r.error));
+    (r.body.records || []).forEach(function (m) { const ex = String(m.expiredOn || '').slice(0, 10); if (ex && ex >= REVMOV.leftSince) out.push({ id: String(m.id), student: [m.firstName, m.lastName].filter(Boolean).join(' ').trim(), parent: [m.contactFirstName, m.contactLastName].filter(Boolean).join(' ').trim(), mobile: String(m.telephoneMobile || '') }); });
+    cur = r.body.nextCursor; n++;
+  } while (cur && n < 80);
+  return out;
+}
+// Add every current member (and, with withFormer, everyone who has left since leftSince) to their family row
+function revSync_(withFormer) {
+  const ss = SpreadsheetApp.openById(HOLD.sheetId), live = hubRows_(ss, EFC_LIVE.tab), L = {}; live.head.forEach(function (h, i) { L[h] = i; });
+  const ppl = live.rows.map(function (r) { return { id: String(r[L['Member ID']]), school: String(r[L['School']]), student: String(r[L['Student']] || ''), parent: String(r[L['Parent']] || ''), mobile: String(r[L['Mobile']] || '') }; })
+    .filter(function (x) { return x.id && efcKey_(x.school); });
+  if (withFormer) EFC_API.schools.forEach(function (s) { if (!efcKey_(s)) return; try { const f = revFormer_(s); f.forEach(function (x) { x.school = s; ppl.push(x); }); Logger.log(s + ': ' + f.length + ' left since ' + REVMOV.leftSince); } catch (e) { Logger.log('rev former ' + s + ': ' + e); } });
+  const sh = revSheet_(), C = revCols_(), last = sh.getLastRow(), v = last > 1 ? sh.getRange(2, 1, last - 1, REVMOV.headers.length).getValues() : [], at = {};
+  v.forEach(function (r, i) { at[String(r[C['Family key']])] = i; });
+  ppl.forEach(function (x) {
+    const k = x.school + '|' + (famM9_(x.mobile) || 'id' + x.id); let i = at[k];
+    if (i == null) { const n = REVMOV.headers.map(function () { return ''; }); n[C['Family key']] = k; n[C['School']] = x.school; v.push(n); i = at[k] = v.length - 1; }
+    const r = v[i], ids = String(r[C['Members']] || '').split(',').filter(String), nm = String(r[C['Names']] || '').split(' & ').filter(String);
+    if (ids.indexOf(x.id) < 0) { ids.push(x.id); r[C['Members']] = ids.join(','); if (r[C['Updated']]) r[C['Updated']] = new Date(2000, 0, 1); } // someone new in the family: rebuild it first
+    if (x.student && nm.indexOf(x.student) < 0) { nm.push(x.student); r[C['Names']] = nm.join(' & '); }
+    if (!r[C['Parent']] && x.parent) r[C['Parent']] = x.parent; if (!r[C['Mobile']] && x.mobile) r[C['Mobile']] = x.mobile;
+  });
+  if (v.length) { sh.getRange(2, 1, v.length, 6).setNumberFormat('@'); sh.getRange(2, 1, v.length, REVMOV.headers.length).setValues(v.map(function (r) { return r.map(function (c, j) { return j < 6 ? String(c == null ? '' : c) : c; }); })); }
+  return v.length;
+}
+// Rebuild the families updated longest ago (or, with onlyNew, only those never built) for up to maxMs
+function revTick_(maxMs, onlyNew) {
+  const t0 = Date.now(), sh = revSheet_(), C = revCols_(), last = sh.getLastRow(); if (last < 2) return { done: 0, left: 0, failed: 0 };
+  const v = sh.getRange(2, 1, last - 1, REVMOV.headers.length).getValues(), to = Utilities.formatDate(new Date(), CONFIG.timezone, 'yyyy-MM-dd');
+  let order = v.map(function (r, i) { return { i: i, t: r[C['Updated']] ? new Date(r[C['Updated']]).getTime() : 0 }; });
+  if (onlyNew) order = order.filter(function (o) { return !o.t; });
+  order.sort(function (a, b) { return a.t - b.t; });
+  let done = 0, failed = 0, p = 0;
+  while (p < order.length && Date.now() - t0 < maxMs) {
+    const chunk = order.slice(p, p + 20), by = {}; p += chunk.length;
+    chunk.forEach(function (o) { const s = String(v[o.i][C['School']]); (by[s] = by[s] || []).push(o); });
+    Object.keys(by).forEach(function (sc) {
+      if (!efcKey_(sc)) return;
+      const loc = efcLoc_(sc), os = by[sc], ks = [];
+      os.forEach(function (o) { String(v[o.i][C['Members']]).split(',').filter(String).forEach(function (id) { ks.push(id); }); });
+      const res = efcFetchMany_(sc, ks.map(function (id) { return '/version/1/locations/' + loc + '/members/' + id + '/subscriptions'; })), got = {};
+      ks.forEach(function (id, j) { got[id] = res[j]; });
+      os.forEach(function (o) {
+        const r = v[o.i], ids = String(r[C['Members']]).split(',').filter(String);
+        if (!ids.length || ids.some(function (id) { return !Array.isArray(got[id]); })) { failed++; sh.getRange(o.i + 2, C['Updated'] + 1).setValue(new Date()); return; } // EFC did not answer for one of them: keep what we had, try again next cycle
+        let subs = []; ids.forEach(function (id) { subs = subs.concat(revSubs_(got[id], id)); });
+        const seen = {}; subs = subs.filter(function (x) { if (!x.i) return true; if (seen[x.i]) return false; seen[x.i] = 1; return true; }); // one family membership can show on each child: count it once
+        const ev = revHistory_(subs, REVMOV.from, to), now = ev.reduce(function (t, e) { return t + e[3] - e[2]; }, 0);
+        sh.getRange(o.i + 2, C['Events'] + 1, 1, 3).setValues([[JSON.stringify(ev), Math.round(now * 100) / 100, new Date()]]); done++;
+      });
+    });
+  }
+  return { done: done, failed: failed, left: order.length - p };
+}
+function revList_() {
+  const sh = revSheet_(), last = sh.getLastRow(), C = revCols_(); if (last < 2) return { ok: true, fam: [], pending: 0, from: REVMOV.from };
+  const v = sh.getRange(2, 1, last - 1, REVMOV.headers.length).getValues(), fam = []; let pending = 0;
+  v.forEach(function (r) { if (!r[C['Updated']]) { pending++; return; } let ev = []; try { ev = JSON.parse(String(r[C['Events']] || '[]')); } catch (e) { } if (ev.length) fam.push([String(r[C['School']]), String(r[C['Names']]), String(r[C['Parent']]), String(r[C['Mobile']]), ev]); });
+  return { ok: true, fam: fam, pending: pending, from: REVMOV.from };
+}
+// Run by hand: lists every family (current, and left since 1 Nov 2025), then builds them. Resumable: run again until it says DONE.
+function revBackfill29Nov() {
+  const t0 = Date.now(), P = PropertiesService.getScriptProperties();
+  if (!P.getProperty('REV_SYNCED')) { const n = revSync_(true); P.setProperty('REV_SYNCED', String(Date.now())); Logger.log('Families listed: ' + n); }
+  const r = revTick_(Math.max(30000, 290000 - (Date.now() - t0)), true);
+  Logger.log((r.left ? 'Progress: ' : 'DONE: ') + r.done + ' families built this run, ' + r.failed + ' EFC did not answer for, ' + r.left + ' still to do');
+}
+// Check: the total now should match what current families pay (EFC subs cache)
+function revCheck29Nov() {
+  const L = revList_(), by = {}; let open = 0, now = 0;
+  L.fam.forEach(function (f) { f[4].forEach(function (e) { const d = e[3] - e[2]; now += d; if (e[1] === 'Opening') open += d; else if (e[0] >= '2026-01-01') { const k = e[1] + (e[4] ? ' (sibling)' : ''); by[k] = by[k] || { n: 0, v: 0 }; by[k].n++; by[k].v += d; } }); });
+  Logger.log('Families: ' + L.fam.length + ', not built yet: ' + L.pending + '. Weekly $ on 31 Dec 2025: ' + open.toFixed(2) + ', now: ' + now.toFixed(2));
+  Object.keys(by).forEach(function (k) { Logger.log(k + ': ' + by[k].n + ', ' + by[k].v.toFixed(2) + ' a week'); });
+  let cache = 0; try { const cs = efcUseCacheSheet_(); if (cs.getLastRow() > 1) cs.getRange(2, 3, cs.getLastRow() - 1, 1).getValues().forEach(function (r) { cache += movesWk_(movesParse_(r[0]) || []).wk; }); } catch (e) { }
+  Logger.log('Current members in the EFC subs cache: ' + cache.toFixed(2) + ' a week');
+}
+
+// 29 Nov 2026: rebuild every family now (reads EFC only)
+function revRebuild29Nov() { const r = revTick_(280000, false); Logger.log(r.done + ' families rebuilt, ' + r.failed + ' EFC did not answer for, ' + r.left + ' left for the hourly run'); revCheck29Nov(); }
