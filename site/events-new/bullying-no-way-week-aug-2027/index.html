@@ -355,13 +355,13 @@ footer .wrap{display:flex;gap:16px;flex-wrap:wrap;justify-content:space-between;
   function link(rel, href) { var l = document.head.querySelector('link[rel="' + rel + '"]'); if (!l) { l = document.createElement('link'); l.rel = rel; document.head.appendChild(l); } l.href = href; }
   function ld(id, obj) { var s = document.getElementById(id); if (!obj) { if (s) s.remove(); return; } if (!s) { s = document.createElement('script'); s.id = id; s.type = 'application/ld+json'; document.head.appendChild(s); } s.textContent = JSON.stringify(obj); }
   function head(e) {
-    var title = e ? e.title + (e.schools.length === 1 ? ', ' + e.schools[0] : '') + ' | ' + span(e) + ' ' + e.start.slice(0, 4) + ' | AMA' : 'AMA Events ' + D.year + ': holiday camps, gradings and more | Australian Martial Arts Academy';
+    var title = e ? e.title + (e.schools.length === 1 ? ', ' + e.schools[0] : '') + ' | ' + span(e) + ' ' + e.start.slice(0, 4) + ' | AMA' : 'AMA Events: holiday camps, gradings, Parents\u2019 Night Out and more | Australian Martial Arts Academy';
     var desc = e ? (e.blurb + ' ' + span(e) + (times(e) ? ', ' + times(e) : '') + ' at ' + (e.schools.length === 1 ? 'AMA ' + e.schools[0] : 'AMA ' + where(e)) + '.' + (price(e) ? ' ' + price(e) + '.' : '')).slice(0, 300) : 'Every Australian Martial Arts Academy event for ' + D.year + ': holiday camps, gradings, Bring a Friend, Parents’ Week, workshops and more across Auburn, Concord, Marrickville, Sydenham and Sylvania.';
     var u = e ? abs(e) : ORIGIN + ROOT, im = ORIGIN + (e ? (e.photoBig || e.photo) : D.homePhotoBig);
     if (/^https?:/.test(e && (e.photoBig || e.photo) || '')) im = e.photoBig || e.photo;
     document.title = title; meta('name', 'description', desc); link('canonical', u);
     meta('name', 'robots', D.live ? 'index, follow, max-image-preview:large' : 'noindex, nofollow');
-    meta('property', 'og:type', e ? 'event' : 'website'); meta('property', 'og:site_name', 'Australian Martial Arts Academy'); meta('property', 'og:title', e ? e.title + ' at AMA' : 'AMA Events ' + D.year); meta('property', 'og:description', desc); meta('property', 'og:url', u); meta('property', 'og:image', im); meta('property', 'og:locale', 'en_AU');
+    meta('property', 'og:type', e ? 'event' : 'website'); meta('property', 'og:site_name', 'Australian Martial Arts Academy'); meta('property', 'og:title', e ? e.title + ' at AMA' : 'What\u2019s on at AMA'); meta('property', 'og:description', desc); meta('property', 'og:url', u); meta('property', 'og:image', im); meta('property', 'og:locale', 'en_AU');
     meta('name', 'twitter:card', 'summary_large_image');
     var org = { '@type': 'Organization', name: 'Australian Martial Arts Academy', url: SITE, telephone: '+61295691943' };
     if (e) {
