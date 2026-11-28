@@ -10878,6 +10878,7 @@ html.hb-light .hc-test{background:#fff6cc!important;border-color:#f0d36b!importa
   function homeNew(){
     var d=MH.d,x=X(),h='';
     h+='<div class="mh-tiles">'+[['pv','🥋','Private lesson'],['party','🎂','Birthday party'],['pno','🌙',"Parents' Night Out"],['events','🏕️','Camps and events']].map(function(t){ return '<button data-mh="tile" data-t="'+t[0]+'"><span>'+t[1]+'</span>'+t[2]+'</button>'; }).join('')+'</div>';
+    h+=calCard(); // 29 Nov 2026: Events calendar
     if(!x) return h+wait();
     if(x.err) return h+'<div class="mh-card"><p class="ao-err">'+esc(x.err)+'</p></div>';
     (x.notices||[]).forEach(function(n){ h+='<div class="mh-card mh-note2"><b>📣 '+esc(n.t)+'</b><p style="margin:6px 0 0">'+esc(n.b)+'</p></div>'; });
@@ -10963,6 +10964,9 @@ html.hb-light .hc-test{background:#fff6cc!important;border-color:#f0d36b!importa
   function phGet(id){ toast('Getting the photo…'); post({kind:'mhub',act:'photo',key:MH.key,id:id}).then(function(r){ if(!r||!r.ok){ toast((r&&r.error)||'Could not get the photo.'); return; } var a=document.createElement('a'); a.href=r.data; a.download=r.name||'AMA-photo.jpg'; document.body.appendChild(a); a.click(); a.remove(); }); }
   function after(){ if(MH.phLoad&&E('mhPh')) phLoad(); if(MH.tab==='kids'&&MH.kp==='qr') qrDraw(); if(MH.tab==='kids'&&MH.kp==='mk'&&MH.mk!=null) mkLoad(); }
   function click2(k,t){
+    if(k==='evbk'){ var bid=t.getAttribute('data-id'); MH.evbk=MH.evbk===bid?null:bid; paint(); return true; }
+    if(k==='evgo'){ var gid=t.getAttribute('data-id'), ks=[].slice.call(document.querySelectorAll('[data-evkid]')).filter(function(c){ return c.checked; }).map(function(c){ return c.getAttribute('data-evkid'); }), sc=E('mhEvSc'), dy=E('mhEvDay'); if(!ks.length){ E('mhEvMsg').textContent='Tick who is coming.'; return true; } t.disabled=true; post({kind:'mhub',act:'evbook',key:MH.key,id:gid,kids:ks,school:sc?sc.value:'',day:dy?dy.value:''}).then(function(r){ var m=E('mhEvMsg'); if(m) m.textContent=(r&&(r.msg||r.error))||(r&&r.ok?'Booked.':'That did not go through.'); t.disabled=false; }); return true; }
+    if(k==='evinv'){ var ie=((MH.d.cal&&MH.d.cal.list)||[]).filter(function(z){ return z.id===t.getAttribute('data-id'); })[0]; if(!ie) return true; var it='Come to '+ie.title+' at AMA with us! Book free here: '+ie.invite; if(navigator.share) navigator.share({title:ie.title,text:it,url:ie.invite}).catch(function(){}); else { try{ navigator.clipboard.writeText(it); t.textContent='Invite copied'; }catch(x2){ prompt('Copy this invite',it); } } return true; }
     if(k==='tile'){ var w=t.getAttribute('data-t'); if(w==='events'){ MH.tab='more'; MH.mp='events'; } else { MH.tab='book'; MH.book=w; } paint(); return true; }
     if(k==='kp'){ MH.ki=+t.getAttribute('data-i'); var p=t.getAttribute('data-p'); if(p==='kj'){ var kk=MH.d.kids[MH.ki]; if(kk&&window.AMA_KID_OPEN) window.AMA_KID_OPEN(MH.key,kk.id,kk.name); return true; } MH.kp=p; paint(); return true; }
     if(k==='kback'){ MH.kp=null; paint(); return true; }
@@ -11015,8 +11019,30 @@ html.hb-light .hc-test{background:#fff6cc!important;border-color:#f0d36b!importa
     h+='<div class="mh-card"><b>Your stars</b>'+(s.history.length?s.history.map(function(x){ return '<div class="ao-row"><span>'+esc(x.src)+(x.note?'<div class="ao-m">'+esc(x.note)+'</div>':'')+'</span><b style="color:'+(x.n<0?'#c8102e':'inherit')+'">'+(x.n>0?'+':'')+x.n+'</b></div>'; }).join(''):'<p class="ao-m">Nothing yet. Every class counts!</p>')+'</div>';
     return h;
   }
+  /* 29 Nov 2026 (Mark): events from the Events calendar: coming up for this family, one-tap booking for the children, their own invite link */
+  function calRow(e, full){
+    var d1=nice(e.start)+(e.end&&e.end!==e.start?' to '+nice(e.end):''), bk=e.booked&&e.booked.length;
+    var right=e.kind==='closure'?'<span class="ao-pill">Closed</span>':bk?'<span class="ao-pill g">Booked &#10003; '+esc(e.booked.join(', '))+'</span>':e.booking==='Free booking'?'<button class="ao-b ok" data-mh="evbk" data-id="'+esc(e.id)+'">'+(MH.evbk===e.id?'Close':'Book')+'</button>':e.link?'<a class="ao-b" href="'+esc(e.link)+'" target="_blank" rel="noopener">Book</a>':'<a class="ao-b" href="'+esc(e.page)+'" target="_blank" rel="noopener">Details</a>';
+    var h='<div style="padding:10px 0;border-top:1px solid rgba(127,127,127,.2)"><div class="mh-h" style="gap:10px;align-items:flex-start"><div style="min-width:0"><b>'+esc(e.title)+'</b><div class="ao-m">'+esc(d1)+(e.times?' · '+esc(e.times):'')+' · '+esc(e.schools.join(', '))+(e.price&&e.kind!=='closure'?' · '+esc(e.price):'')+'</div>'+(e.forKids&&e.forKids.length?'<div class="ao-m">If your instructor has invited '+esc(e.forKids.join(' or '))+'</div>':'')+'</div>'+right+'</div>';
+    if(full&&e.blurb) h+='<p class="ao-m" style="margin:6px 0 0">'+esc(e.blurb)+'</p>';
+    if(e.invite&&e.kind!=='closure') h+='<button class="ao-b" style="margin-top:8px" data-mh="evinv" data-id="'+esc(e.id)+'">Invite a friend</button>';
+    if(MH.evbk===e.id) h+=calBook(e);
+    return h+'</div>';
+  }
+  function calBook(e){ var days=[]; if(e.end&&e.end!==e.start){ var x=new Date(e.start+'T12:00:00'), z=new Date(e.end+'T12:00:00'); while(x<=z&&days.length<31){ if(x.getDay()!==0) days.push(x.getFullYear()+'-'+('0'+(x.getMonth()+1)).slice(-2)+'-'+('0'+x.getDate()).slice(-2)); x.setDate(x.getDate()+1); } }
+    return '<div class="mh-f" style="margin-top:8px"><div class="ao-m">Who is coming?</div>'+MH.d.kids.map(function(k){ return '<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-evkid="'+esc(k.id)+'" checked> '+esc(k.name)+'</label>'; }).join('')
+      +(e.schools.length>1?'<label>Academy<select id="mhEvSc">'+e.schools.map(function(s){ return '<option>'+esc(s)+'</option>'; }).join('')+'</select></label>':'')
+      +(days.length>1?'<label>Which day?<select id="mhEvDay">'+days.map(function(d){ return '<option value="'+d+'">'+esc(nice(d))+'</option>'; }).join('')+'</select></label>':'')
+      +'<button class="ao-b ok" data-mh="evgo" data-id="'+esc(e.id)+'">Confirm booking</button><div class="ao-m" id="mhEvMsg"></div></div>'; }
+  function calCard(){ var C=MH.d.cal; if(!C||!C.list) return ''; var L=C.list.slice(0,4);
+    return '<div class="mh-card"><div class="mh-h" style="gap:8px;flex-wrap:wrap"><b>Coming up for your family</b>'+(C.theme?'<span class="ao-pill" style="background:'+esc(C.colour)+'40">'+esc(C.month)+': Month of '+esc(C.theme)+'</span>':'')+'</div>'+(L.length?L.map(function(e){ return calRow(e,false); }).join(''):'<p class="ao-m">Nothing on the calendar yet for your academy.</p>')+'<button class="ao-b" style="margin-top:8px" data-mh="tile" data-t="events">See all events</button></div>'; }
   function events(){
-    var ev=MH.d.events; if(!ev.length) return '<div class="mh-card"><p>No events are open yet. We\'ll let you know when the next one is on.</p></div>';
+    var C=MH.d.cal, h='', cur='';
+    if(C&&C.list&&C.list.length){ C.list.forEach(function(e){ var m=e.start.slice(0,7); if(m!==cur){ cur=m; var p=e.start.split('-'); h+=(h?'</div>':'')+'<div class="mh-card"><b>'+new Date(+p[0],+p[1]-1,1).toLocaleDateString('en-AU',{month:'long',year:'numeric'})+'</b>'; } h+=calRow(e,true); }); h+='</div>'; }
+    h+=evOld(); return h||'<div class="mh-card"><p>No events are open yet. We\'ll let you know when the next one is on.</p></div>';
+  }
+  function evOld(){
+    var ev=MH.d.events; if(!ev.length) return '';
     return ev.map(function(e){ return '<div class="mh-card"><b>'+esc(e.title)+'</b><div class="ao-m">'+esc(nice(e.date))+(e.start?' · '+esc(e.start)+(e.end?'–'+esc(e.end):''):'')+(e.school?' · '+esc(e.school):'')+'</div>'+(e.kind==='pno'?'<p>Martial arts, games, pizza, a disco and a movie.'+(e.price?' $'+esc(e.price)+' per child.':'')+(e.places!=null?' '+e.places+' places left.':'')+'</p><button class="ao-b ok" data-mh="gopno">Book a place</button>':'<p>'+(e.exp&&e.exp.length?'Try '+esc(e.exp.slice(0,5).join(', '))+' and more. ':'')+'Bring your family and friends!</p>')+'</div>'; }).join('');
   }
   function collect(){ var o={}, f=E('mhF'); if(!f) return o; f.querySelectorAll('[data-f]').forEach(function(i){ o[i.getAttribute('data-f')]=i.value; }); var up=[]; f.querySelectorAll('[data-up]').forEach(function(i){ if(i.checked) up.push(i.getAttribute('data-up')); }); if(up.length) o.upgrades=up.join(', '); return o; }

@@ -13945,6 +13945,7 @@ function mhubEvents_(schools) {
       const date = r[1] instanceof Date ? Utilities.formatDate(r[1], CONFIG.timezone, 'yyyy-MM-dd') : String(r[1]).replace(/^'/, '').slice(0, 10);
       if (!r[0] || date < today || (r[2] && schools.indexOf(String(r[2])) < 0)) return;
       let dd = {}; try { dd = JSON.parse(r[4] || '{}'); } catch (e) { }
+      if (dd.cal) return; // 29 Nov 2026: events calendar lists come through evcalFamily_
       const cap = +dd.cap || 0;
       out.push({ kind: k, id: String(r[0]), date: date, school: String(r[2] || ''), title: String(r[3]), start: dd.start || '', end: dd.end || '', price: dd.price || '', ages: dd.ages || '', length: dd.length || '', places: cap ? Math.max(0, cap - (n[String(r[0])] || 0)) : null, exp: dd.exp || [], offer: dd.offMem || '' });
     });
@@ -13970,6 +13971,7 @@ function mhub_(who, b) {
       kids: kids.map(function (k) { return { id: k.id, name: k.student, age: k.age, school: k.school, groups: k.groups, last: k.last, days: k.days, month: k.month, total: k.total, since: k.since, hold: k.hold }; }), events: [], stars: null, pv: null, party: null, onb: onbGet_().filter(function (s) { return !s.draft || !MHUB.live; }), isNew: kids.some(function (k) { return k.since && (Date.now() - new Date(k.since + 'T12:00:00').getTime()) < 90 * 864e5; }) };
     try { const bl = mhubBelts_(kids); out.kids.forEach(function (k, i) { k.belts = bl[i] || []; }); } catch (e) { out.beltErr = String(e.message || e); }
     try { out.events = mhubEvents_(schools); } catch (e) { out.eventsErr = String(e.message || e); }
+    try { out.cal = evcalFamily_(kids, schools, kids[0].mobile, key); } catch (e) { out.calErr = String(e.message || e); } // 29 Nov 2026: Events calendar
     try { out.stars = starsFamily_(starsKey_(kids[0].mobile)); } catch (e) { }
     try {
       const L = pvList_(who, {}), lv = L.levels || {}, pr = L.prices || {}, open = {}, until = (function () { const n = new Date(); return Utilities.formatDate(new Date(n.getFullYear(), n.getMonth() + 2, 0, 12), CONFIG.timezone, 'yyyy-MM-dd'); })(), cut = Date.now() + 24 * 36e5, okT = function (d, t) { const m = String(t).match(/(\d{1,2}):(\d{2})\s*(am|pm)?/i); if (!m) return true; let hh = +m[1]; if (m[3]) { if (/pm/i.test(m[3]) && hh < 12) hh += 12; if (/am/i.test(m[3]) && hh === 12) hh = 0; } const off = Utilities.formatDate(new Date(d + 'T12:00:00Z'), CONFIG.timezone, 'XXX'); return new Date(d + 'T' + ('0' + hh).slice(-2) + ':' + m[2] + ':00' + off).getTime() >= cut; };
@@ -13979,6 +13981,7 @@ function mhub_(who, b) {
     try { const P = partyPublic_({}); out.party = { pkg: P.pkg, deposit: P.deposit, upgrades: (P.upgrades || []).map(function (u) { return { name: u.name, price: u.price, desc: u.desc }; }), slots: (P.slots || []).filter(function (s) { return schools.indexOf(s.school) > -1; }).slice(0, 40) }; } catch (e) { out.partyErr = String(e.message || e); }
     return out;
   }
+  if (act === 'evbook') return mhubEvBook_(who, b); // 29 Nov 2026: book an Events calendar event
   if (act === 'book') {
     const what = String(b.what || ''), d = b.d || {};
     const need = { pno: ['event', 'child', 'medical', 'emergency', 'collectors'], pv: ['instructor', 'date', 'time', 'type', 'student'], party: ['slot', 'child', 'turning'], claim: ['reward'] }[what];
@@ -24876,6 +24879,7 @@ function evcalPeople_() { return staffSheet_(EVT.cgd.pp, EVT.ppCols).getDataRang
 /* public: who invited you (first names only) */
 function evcalRef_(ref) {
   ref = String(ref || '').replace(/[^A-Z0-9]/gi, '').toUpperCase().slice(0, 12); if (!ref) return { ok: true };
+  if (/^F[A-Z0-9]{6}$/.test(ref)) { const f = evcalFamFind_(ref); return { ok: true, by: f ? f.by : '', parent: f ? f.parent : '' }; } // a family's own invite link from the Member Hub
   const p = evcalPeople_().filter(function (x) { return x.data.bookingId === ref; });
   if (!p.length) return { ok: true };
   return { ok: true, by: String(p[0].name).trim().split(/\s+/)[0], parent: String(p[0].data.parent || '').trim().split(/\s+/)[0] };
@@ -24901,7 +24905,7 @@ function evcalBook_(b) {
     const L = evcalLink_(e, school), all = evcalPeople_(), have = {}; all.forEach(function (p) { have[String(p.data.bookingId || '')] = 1; });
     const AB = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let id = ''; do { id = 'EV'; for (let q = 0; q < 6; q++) id += AB.charAt(Math.floor(Math.random() * AB.length)); } while (have[id]);
     const ref = String(b.ref || '').replace(/[^A-Z0-9]/gi, '').toUpperCase().slice(0, 12); let refBy = '';
-    if (ref) { const rr = all.filter(function (p) { return p.data.bookingId === ref; })[0]; if (rr) refBy = String(rr.data.parent || rr.name).trim() + ' (' + ref + ')'; }
+    if (ref) { const rr = all.filter(function (p) { return p.data.bookingId === ref; })[0]; if (rr) refBy = String(rr.data.parent || rr.name).trim() + ' (' + ref + ')'; else { const f = evcalFamFind_(ref); if (f) refBy = (f.parentFull || f.by) + ' (' + ref + ')'; } }
     let member = false; try { const sh = SpreadsheetApp.openById(HUB.sheetId).getSheetByName(EFC_LIVE.tab), H = EFC_LIVE.headers, iM = H.indexOf('Mobile'); if (sh && sh.getLastRow() > 1) member = sh.getRange(2, iM + 1, sh.getLastRow() - 1, 1).getValues().some(function (r) { return String(r[0] || '').replace(/\D/g, '').slice(-9) === mob.slice(-9); }); } catch (x) { }
     const status = EVCAL.live ? 'Booked' : 'TEST (not live yet)', now = new Date(), P = staffSheet_(EVT.cgd.pp, EVT.ppCols);
     const u = b.utm || {}, src = refBy ? 'Invited by a member' : (u.utm_source || u.fbclid) ? 'Facebook or Instagram' : u.gclid ? 'Google' : 'Events page';
@@ -25070,4 +25074,57 @@ function updBackfill29Nov() {
   if (updRows_(1).length) { Logger.log('already has today'); return; }
   const T = ['07:45', '08:05', '08:08', '08:08', '08:18', '08:23'], d = Utilities.formatDate(new Date(), CONFIG.timezone, 'yyyy-MM-dd');
   L.forEach(function (t, i) { updAdd_(t, 'Mark, Hakan, Sarah', Utilities.parseDate(d + ' ' + T[i], CONFIG.timezone, 'yyyy-MM-dd HH:mm')); }); Logger.log(L.length + ' added');
+}
+
+/* 29 Nov 2026 (Mark): EVENTS IN THE MEMBER HUB. "Coming up for your family" from the Events calendar: the family's own academies,
+   their children's ages, gradings for their school, what they have already booked, the month's theme, and the family's own invite link
+   (friends who book with it are linked to them). Booking from the Member Hub books every child ticked in one tap (preview: nothing saved). */
+function evcalFamCode_(key) { const P = PropertiesService.getScriptProperties(); let salt = P.getProperty('EVCAL_REF_SALT'); if (!salt) { salt = Utilities.getUuid(); P.setProperty('EVCAL_REF_SALT', salt); }
+  const d = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(key) + '|' + salt); let s = ''; for (let i = 0; i < 6; i++) s += 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'.charAt((d[i] + 256) % 32); return 'F' + s; }
+// who a family invite code belongs to (first names only)
+function evcalFamFind_(code) {
+  code = String(code || '').toUpperCase(); if (!/^F[A-Z0-9]{6}$/.test(code)) return null;
+  const ck = CacheService.getScriptCache(), hit = ck.get('evfam_' + code); if (hit) return JSON.parse(hit);
+  let out = null; const seen = {};
+  mhubEfc_().some(function (x) { const k = x.key || x.id; if (seen[k]) return false; seen[k] = 1; if (evcalFamCode_(k) !== code) return false;
+    out = { by: String(x.student || '').split(' ')[0], parent: String(x.parent || '').split(' ')[0], parentFull: String(x.parent || '').trim() }; return true; });
+  try { ck.put('evfam_' + code, JSON.stringify(out), 21600); } catch (e) { }
+  return out;
+}
+function evcalAgesOk_(ages, kidAges) {
+  const s = String(ages || ''); let lo = null, hi = null, m;
+  if ((m = s.match(/(\d+)\s*to\s*(\d+)/))) { lo = +m[1]; hi = +m[2]; } else if ((m = s.match(/(\d+)\s*(?:and up|\+)/))) { lo = +m[1]; hi = 99; }
+  if (lo == null) return true;
+  const known = kidAges.filter(function (a) { return a !== '' && a != null && !isNaN(+a); });
+  return !known.length || known.some(function (a) { return +a >= lo && +a <= hi; }) || /parent|mum|dad|women|famil/i.test(s);
+}
+function evcalFamily_(kids, schools, mobile, key) {
+  const today = Utilities.formatDate(new Date(), CONFIG.timezone, 'yyyy-MM-dd'), lim = Utilities.formatDate(new Date(Date.now() + 150 * 864e5), CONFIG.timezone, 'yyyy-MM-dd');
+  const m9 = String(mobile || '').replace(/\D/g, '').slice(-9), ages = kids.map(function (k) { return k.age; });
+  const booked = {}; try { evcalPeople_().forEach(function (p) { if (!p.data.cal || /^cancelled/i.test(p.status) || String(p.mobile).replace(/\D/g, '').slice(-9) !== m9) return; (booked[p.data.cal] = booked[p.data.cal] || []).push(String(p.name).split(' ')[0]); }); } catch (e) { }
+  const code = evcalFamCode_(key), th = evcalThemes_(), mo = Number(today.slice(5, 7)) - 1;
+  const list = evcalRows_().filter(function (e) {
+    if (!e.on || e.end < today || e.start > lim) return false;
+    if (!evcalSchoolsOf_(e).some(function (s) { return schools.indexOf(s) > -1; })) return false;
+    if (e.kind === 'closure') return e.start <= Utilities.formatDate(new Date(Date.now() + 30 * 864e5), CONFIG.timezone, 'yyyy-MM-dd');
+    return evcalAgesOk_(e.ages, ages);
+  }).sort(function (a, b) { return a.start < b.start ? -1 : 1; }).map(function (e) {
+    const sc = evcalSchoolsOf_(e).filter(function (s) { return schools.indexOf(s) > -1; }), lead = /lead/i.test(e.job);
+    const who = e.kind === 'grading' || e.kind === 'belt-prep' ? kids.filter(function (k) { return sc.indexOf(k.school) > -1; }).map(function (k) { return String(k.student || k.name).split(' ')[0]; }) : [];
+    return { id: e.id, title: e.title, kind: e.kind, kindLabel: (EVCAL.kinds[e.kind] || [''])[0], start: e.start, end: e.end, times: /sent by/i.test(e.times) ? '' : e.times, ages: e.ages, price: String(e.price).replace(/\s*\(draft\)/i, ''),
+      booking: e.booking, link: e.link, blurb: e.blurb, lead: lead, schools: sc, booked: booked[e.id] || [], forKids: who,
+      page: EVCAL.pageBase + '?e=' + e.id, invite: lead ? EVCAL.pageBase + '?e=' + e.id + '&ref=' + code : '' };
+  });
+  return { list: list, theme: th[mo] ? th[mo][0] : '', colour: th[mo] ? th[mo][1] : '', month: Utilities.formatDate(new Date(), CONFIG.timezone, 'MMMM'), code: code, calendar: EVCAL.pageBase };
+}
+// Member Hub booking: every child ticked, one tap. Preview until the Member Hub and the events calendar are both live.
+function mhubEvBook_(who, b) {
+  const key = String(b.key || ''), kids = mhubEfc_().filter(function (x) { return (x.key || x.id) === key; }); if (!kids.length) return { ok: false, error: 'Family not found.' };
+  const pick = (b.kids || []).map(String), chosen = kids.filter(function (k) { return pick.indexOf(String(k.id)) > -1; });
+  if (!chosen.length) return { ok: false, error: 'Tick who is coming.' };
+  const e = evcalRows_().filter(function (x) { return x.id === String(b.id); })[0]; if (!e) return { ok: false, error: 'Event not found.' };
+  if (!MHUB.live || !EVCAL.live) return { ok: true, preview: true, msg: 'Preview only. In the live Member Hub this books ' + chosen.map(function (k) { return String(k.student).split(' ')[0]; }).join(' and ') + ' into ' + e.title + ' in one tap, and they show on the event list in the hub for the team.' };
+  const par = String(kids[0].parent || '').trim().split(/\s+/);
+  return evcalBook_({ id: e.id, school: String(b.school || chosen[0].school), day: b.day, first: par[0] || 'Parent', last: par.slice(1).join(' ') || '-', mobile: kids[0].mobile, email: kids[0].email,
+    people: chosen.map(function (k) { return { name: k.student, age: k.age }; }), utm: { utm_source: 'member hub' } });
 }
