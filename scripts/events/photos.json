@@ -54,13 +54,12 @@
    "kiai2"
   ],
   "parents-week": [
-   "family1",
    "family2",
    "family3"
   ],
   "bootcamp": [
    "family3",
-   "family1"
+   "family2"
   ],
   "womens": [
    "adultkick"
@@ -78,7 +77,7 @@
   "grading": [
    "belts",
    "beltgm",
-   "belts2"
+   "family1"
   ],
   "bb-prep": [
    "bbadults",
@@ -99,7 +98,7 @@
   ],
   "championships": [
    "spar",
-   "jump"
+   "belts2"
   ],
   "theme-week": [
    "fun3",
