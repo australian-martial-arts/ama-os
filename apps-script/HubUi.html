@@ -450,13 +450,13 @@ font-family:Inter,-apple-system,BlinkMacSystemFont,Helvetica,Arial,sans-serif;co
     sales:{l:'Sales',s:'Enquiries, trials, conversions',h:'#sales',k:'sales enquiries conversions',can:mgmt},
     marketing:{l:'Marketing',s:'Social, reviews, referrals',h:'#marketing',k:'marketing social reviews',can:mgmt},
     retention:{l:'Retention',s:'Holds, cancellations, attendance',h:'#retention',k:'retention churn',can:mgmt},
-    moves:{l:'Upgrades and downgrades',s:'Membership changes spotted in EFC',fn:'AMA_MOVES_OPEN',h:'#moves',k:'upgrade upgrades downgrade downgrades membership change switch',can:function(){ return me()==='mark'; }} // 28 Nov 2026: preview on Mark's login first
+    moves:{l:'Upgrades and downgrades',s:'Membership changes spotted in EFC',fn:'AMA_MOVES_OPEN',h:'#moves',k:'upgrade upgrades downgrade downgrades membership change switch',can:function(){ return me()==='mark'; }}, evcal:{l:'Events calendar',s:'Every event for the year: dates, prices, owners, booking pages',fn:'AMA_EVCAL_OPEN',h:'#events',k:'events calendar 2027 dates buddy week grading camp bring a friend workshop bootcamp',can:function(){ return me()==='mark'; }} // 28 Nov 2026: preview on Mark's login first
   };
   var MENUS = [
     {n:'Families', g:[['Join',['book','trials','close','newmem','referrals']],['Keep',['absent','requests','holds','cancels','absvideo']]], badge:['requests','holds','cancels','close']},
     {n:'Classes & events', g:[['',['attendance','promos','grading','parties','camp','privates','shop']]]},
     {n:'Team', g:[['',['amaos','ihub','revcal','playbook','clock','shifts','efc','ghl','pay','epb','hubreq','printreq','toolkit']]]},
-    {n:'Business', g:[['',['mgmtd','staffm','skillq','staffcfg','sales','marketing','mediaopt','partners','pno','cgd','retention','failpay','stars','moves','mhub','conns','playbook']]], can:mgmt}
+    {n:'Business', g:[['',['mgmtd','staffm','skillq','staffcfg','sales','marketing','mediaopt','partners','pno','cgd','evcal','retention','failpay','stars','moves','mhub','conns','playbook']]], can:mgmt}
   ];
   var ROLES = {
     sales:{t:'Sales',who:['bianca','mady'],i:['book','trials','close','newmem','absent','myday']},
@@ -7338,6 +7338,25 @@ body.pf-saving #pfWrap button,body.pf-saving #pfSheet button{opacity:.45;pointer
   window.AMA_MOVES_OPEN = function(){ if (location.hash !== '#moves') history.replaceState(null, '', '#moves'); load(); };
   window.addEventListener('hashchange', function(){ if (location.hash === '#moves') load(); });
   if (location.hash === '#moves') (function wait(){ if (window.AMA_HUB_USER && window.AMA_HUB_POST) load(); else setTimeout(wait, 700); })();
+})();
+</script>
+
+<!-- 29 Nov 2026 (Mark): EVENTS CALENDAR. Business > Events calendar (or #events). The screen itself is shared with AMA OS:
+     ama-os.train-ama.com/events/admin.js (one copy, so the hub and AMA OS always match). Preview: Mark only. -->
+<script>
+(function(){ if (window.__hbEvcal) return; window.__hbEvcal = 1;
+  function close(){ var w=document.getElementById('ecWrap'); if(w) w.remove(); if(location.hash==='#events') history.replaceState(null,'',location.pathname); }
+  function open(){
+    if (location.hash!=='#events') history.replaceState(null,'','#events');
+    var w=document.getElementById('ecWrap'); if(!w){ w=document.createElement('div'); w.id='ecWrap'; w.className='hr-wrap'; document.body.appendChild(w); }
+    w.innerHTML='<div class="hr-box" style="max-width:1000px;background:#f7f8f6;color:#15221b"><div id="ecIn">Loading the events calendar...</div></div>';
+    var go=function(){ window.AMA_EVCAL_MOUNT(document.getElementById('ecIn'), function(b){ return window.AMA_HUB_POST(b); }, { close: close }); };
+    if (window.AMA_EVCAL_MOUNT) go(); else { var s=document.createElement('script'); s.src='https://ama-os.train-ama.com/events/admin.js?v=20261129'; s.onload=go; s.onerror=function(){ var i=document.getElementById('ecIn'); if(i) i.textContent='Could not load the events calendar. Please refresh.'; }; document.head.appendChild(s); }
+  }
+  document.addEventListener('click', function(e){ var w=document.getElementById('ecWrap'); if (w && e.target===w) close(); });
+  window.AMA_EVCAL_OPEN=open;
+  window.addEventListener('hashchange', function(){ if(location.hash==='#events') open(); });
+  if (location.hash==='#events') (function wait(){ if (window.AMA_HUB_USER && window.AMA_HUB_POST) open(); else setTimeout(wait,700); })();
 })();
 </script>
 
