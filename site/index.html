@@ -204,6 +204,7 @@
       <section id="tabParty" hidden></section>
       <section id="tabPv" hidden></section>
       <section id="tabCamp" hidden></section>
+      <section id="tabEvc" hidden></section>
       <section id="tabEfc" hidden></section>
       <section id="tabPrint" hidden></section>
       <section id="tabStock" hidden></section>
@@ -304,7 +305,7 @@
       myday: { l: 'My Day', h: '#myday', os2: 'myday' }, today: { l: 'Today\'s trials', os: 'today' }, check: { l: 'After-trial check', h: '#check', os2: 'checkday' }, appr: { l: 'Approvals', h: '', os2: 'approvals' },
       book: { l: 'Book a trial', h: '#book', os2: 'book' }, trials: { l: 'Trials', os: 'list:followup', os2: 'follow2', n: 'trials' }, close: { l: 'Close the sale', os: 'list:close', os2: 'close2' }, newmem: { l: 'New members', os: 'list:newmembers', os2: 'newmem2', n: 'newmem' }, referrals: { l: 'Referrals', h: '#referrals', os2: 'referrals' },
       absent: { l: 'Absent follow-up', os: 'list:absent', os2: 'absent2', n: 'absent' }, requests: { l: 'Requests to log', h: '#cxlist', os2: 'requests' }, holds: { l: 'Holds', os: 'list:holds', os2: 'holds2', n: 'holds' }, cancels: { l: 'Cancels', os: 'list:cancels', os2: 'cancels2', n: 'cancels' }, absvideo: { l: 'Absentee videos', h: '#absvideo', os2: 'absvideo' },
-      attendance: { l: 'Live attendance', h: '#attendance', os2: 'liveatt' }, promos: { l: 'Promotions', os: 'list:promos' }, grading: { l: 'Gradings', os: 'list:grading', os2: 'grading2' }, parties: { l: 'Birthday parties', h: '#parties', os2: 'parties' }, camp: { l: 'Holiday camp', h: '#camp', os2: 'camp' }, privates: { l: 'Private lessons', h: '', os2: 'privates' }, shop: { l: 'Shop and stock', h: '#stock', os2: 'stock' },
+      attendance: { l: 'Live attendance', h: '#attendance', os2: 'liveatt' }, promos: { l: 'Promotions', os: 'list:promos' }, grading: { l: 'Gradings', os: 'list:grading', os2: 'grading2' }, parties: { l: 'Birthday parties', h: '#parties', os2: 'parties' }, camp: { l: 'Holiday camp', h: '#camp', os2: 'camp' }, evcal: { l: 'Events calendar', os: 'evcal', can: function () { return ['mark', 'tate'].indexOf(ME.first) > -1; } }, privates: { l: 'Private lessons', h: '', os2: 'privates' }, shop: { l: 'Shop and stock', h: '#stock', os2: 'stock' },
       ihub: { l: 'Instructor Hub', h: '', os2: 'ihub' }, revcal: { l: 'My review calendar', h: '', os2: 'revcal' }, playbook: { l: 'AMA Playbook', os: 'playbook' }, clock: { l: 'Clock on (Deputy)', x: 'https://748e6a11114707.au.deputy.com' }, shifts: { l: 'Extra shifts', h: '#shifts', os2: 'shifts' }, efc: { l: 'Log into EFC', x: 'https://app.efcaquila.net' }, ghl: { l: 'Log into GHL', x: 'https://app.gohighlevel.com/' },
       pay: { l: 'Roster, leave and pay', h: '', os2: 'pay', can: function () { return ['mark', 'sarah', 'hakan', 'ridvan', 'busra', 'tate'].indexOf(ME.first) > -1; } }, epb: { l: 'Employment packs', h: '', os2: 'epb', can: function () { return ['mark', 'sarah', 'hakan', 'ridvan', 'tate'].indexOf(ME.first) > -1; } }, printreq: { l: 'Print requests', h: '#printreq', os2: 'printreq' }, hubreq: { l: 'Hub change requests', h: '#hubreq', os2: 'hubreq' }, printreq: { l: 'Print requests', h: '#printreq', os2: 'printreq' }, toolkit: { l: 'AMA Toolkit', x: 'https://app.train-ama.com' },
       mgmtd: { l: 'Management dashboard', os: 'mgmt', can: function () { return isMgmt() || ['busra', 'laurie', 'phu'].indexOf(ME.first) > -1; } }, efcchk: { l: 'EFC checks', h: '', os2: 'efcchk', can: function () { return isMgmt() || ['busra', 'laurie', 'phu'].indexOf(ME.first) > -1; } }, staffm: { l: 'Staff', os: 'list:staff', can: isMgmt }, students: { l: 'Students (EFC)', os: 'list:students' }, skillq: { l: 'Training and sign-off', h: '', os2: 'skillq', can: isMgmt }, sales: { l: 'Sales', h: '#sales', os2: 'sec:sales', can: isMgmt },
@@ -312,7 +313,7 @@
       stars: { l: 'AMA Stars', h: '', os2: 'stars', can: isMgmt }, mhub: { l: 'Member Hub', h: '', can: isMgmt }, conns: { l: 'Connections', os: 'conns', can: isMgmt }, autos: { l: 'Automations', os: 'autos', can: isMgmt }
     };
     var GROUPS = [['My work', ['myday', 'today', 'check', 'appr']], ['Families · Join', ['book', 'trials', 'close', 'newmem', 'referrals']], ['Families · Keep', ['absent', 'requests', 'holds', 'cancels', 'absvideo']],
-      ['Classes & events', ['attendance', 'promos', 'grading', 'parties', 'camp', 'privates', 'shop']], ['Team', ['ihub', 'revcal', 'playbook', 'clock', 'shifts', 'efc', 'ghl', 'pay', 'epb', 'hubreq', 'printreq', 'toolkit']],
+      ['Classes & events', ['attendance', 'promos', 'grading', 'parties', 'camp', 'evcal', 'privates', 'shop']], ['Team', ['ihub', 'revcal', 'playbook', 'clock', 'shifts', 'efc', 'ghl', 'pay', 'epb', 'hubreq', 'printreq', 'toolkit']],
       ['Business', ['mgmtd', 'efcchk', 'students', 'staffm', 'skillq', 'sales', 'marketing', 'mediaopt', 'retention', 'failpay', 'stars', 'mhub', 'conns', 'autos']]];
     var CUR = 'home';
     function ini(l) { var w = l.replace(/[^A-Za-z ]/g, '').split(/\s+/).filter(Boolean); return (((w[0] || '')[0] || '') + ((w[1] || '')[0] || '')).toUpperCase(); }
@@ -330,13 +331,14 @@
     function go(view) {
       if (DJ && DJ.me && DJ.me.hub) { if (view === 'list:holds') view = 'holds2'; if (view === 'list:cancels') view = 'cancels2'; if (view === 'list:close') view = 'close2'; if (view === 'list:followup') view = 'follow2'; if (view === 'list:newmembers') view = 'newmem2'; if (view === 'list:absent') view = 'absent2'; if (view === 'list:grading') view = 'grading2'; }
       CUR = view; document.body.classList.remove('menu');
-      ['tabDash', 'tabMgmt', 'tabList', 'tabFind', 'tabHub', 'tabConn', 'tabAuto', 'tabPk', 'tabAppr', 'tabDay', 'tabChk', 'tabReq', 'tabBook', 'tabHreq', 'tabShift', 'tabFp', 'tabStars', 'tabAv', 'tabLa', 'tabRef', 'tabParty', 'tabPv', 'tabCamp', 'tabEfc', 'tabPrint', 'tabStock', 'tabSec', 'tabPb', 'tabIh', 'tabRc', 'tabSq', 'tabEpb', 'tabPay', 'tabHolds', 'tabCx', 'tabClose', 'tabFollow', 'tabNm', 'tabAbs', 'tabGr'].forEach(function (t) { $(t).hidden = true; });
+      ['tabDash', 'tabMgmt', 'tabList', 'tabFind', 'tabHub', 'tabConn', 'tabAuto', 'tabPk', 'tabAppr', 'tabDay', 'tabChk', 'tabReq', 'tabBook', 'tabHreq', 'tabShift', 'tabFp', 'tabStars', 'tabAv', 'tabLa', 'tabRef', 'tabParty', 'tabPv', 'tabCamp', 'tabEfc', 'tabPrint', 'tabStock', 'tabSec', 'tabPb', 'tabIh', 'tabRc', 'tabSq', 'tabEpb', 'tabPay', 'tabHolds', 'tabCx', 'tabClose', 'tabFollow', 'tabNm', 'tabAbs', 'tabGr', 'tabEvc'].forEach(function (t) { $(t).hidden = true; });
       if (view === 'home' || view === 'today') { $('tabDash').hidden = false; if (view === 'today') setTimeout(function () { var b = $('osTrialsBox'); if (b) b.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 50); else window.scrollTo(0, 0); }
       else if (view === 'mgmt') { $('tabMgmt').hidden = false; window.scrollTo(0, 0); }
       else if (view === 'find') { $('tabFind').hidden = false; }
       else if (view.indexOf('sec:') === 0) { $('tabSec').hidden = false; loadSec(view.slice(4)); window.scrollTo(0, 0); }
       else if (view === 'efcchk') { $('tabEfc').hidden = false; loadEfc(); window.scrollTo(0, 0); }
       else if (view === 'camp') { $('tabCamp').hidden = false; loadCamp(); window.scrollTo(0, 0); }
+      else if (view === 'evcal') { $('tabEvc').hidden = false; loadEvc(); window.scrollTo(0, 0); }
       else if (view === 'playbook') { $('tabPb').hidden = false; loadPb(); window.scrollTo(0, 0); }
       else if (view === 'revcal') { $('tabRc').hidden = false; loadRc(); window.scrollTo(0, 0); }
       else if (view === 'skillq') { $('tabSq').hidden = false; loadSq(); window.scrollTo(0, 0); }
@@ -373,7 +375,7 @@
       navBuild();
     }
     function hubCard(id) {
-      var x = I[id]; CUR = 'hub:' + id; ['tabDash', 'tabMgmt', 'tabList', 'tabFind', 'tabConn', 'tabAuto', 'tabPk', 'tabAppr', 'tabDay', 'tabChk', 'tabReq', 'tabBook', 'tabHreq', 'tabShift', 'tabFp', 'tabStars', 'tabAv', 'tabLa', 'tabRef', 'tabParty', 'tabPv', 'tabCamp', 'tabEfc', 'tabPrint', 'tabStock', 'tabSec', 'tabPb', 'tabIh', 'tabRc', 'tabSq', 'tabEpb', 'tabPay', 'tabHolds', 'tabCx', 'tabClose', 'tabFollow', 'tabNm', 'tabAbs', 'tabGr'].forEach(function (t) { $(t).hidden = true; }); $('tabHub').hidden = false; document.body.classList.remove('menu');
+      var x = I[id]; CUR = 'hub:' + id; ['tabDash', 'tabMgmt', 'tabList', 'tabFind', 'tabConn', 'tabAuto', 'tabPk', 'tabAppr', 'tabDay', 'tabChk', 'tabReq', 'tabBook', 'tabHreq', 'tabShift', 'tabFp', 'tabStars', 'tabAv', 'tabLa', 'tabRef', 'tabParty', 'tabPv', 'tabCamp', 'tabEfc', 'tabPrint', 'tabStock', 'tabSec', 'tabPb', 'tabIh', 'tabRc', 'tabSq', 'tabEpb', 'tabPay', 'tabHolds', 'tabCx', 'tabClose', 'tabFollow', 'tabNm', 'tabAbs', 'tabGr', 'tabEvc'].forEach(function (t) { $(t).hidden = true; }); $('tabHub').hidden = false; document.body.classList.remove('menu');
       $('tabHub').innerHTML = '<h2 class="sec">' + esc(x.l) + '</h2><div class="box hubcard"><p>This part hasn\'t moved to AMA OS yet, so it still lives in the hub. Nothing is lost: use it in the hub as normal.</p><a class="btn" href="' + HUB_URL + (x.h || '') + '" target="_blank" rel="noopener">Open ' + esc(x.l) + ' in the hub</a></div>';
       navBuild(); window.scrollTo(0, 0);
     }
@@ -725,6 +727,9 @@
     }
     /* Holiday camp (preview; management): days with their children, the staff roster (approve, remove, swap) and camp follow-ups. Moving bookings, money and refunds stay in the hub. */
     var CPV = { tab: 'days' };
+    /* 29 Nov 2026 (Mark): Events calendar. The same screen as the hub's (events/admin.js), saving through the hub (kind 'evcal'). Preview: Mark and Tate. */
+    function loadEvc() { var el = $('tabEvc'); var go = function () { if (el.dataset.on) return; el.dataset.on = '1'; window.AMA_EVCAL_MOUNT(el, function (b) { return hubAct(b, true); }); };
+      if (window.AMA_EVCAL_MOUNT) return go(); el.innerHTML = '<p class="note">Loading…</p>'; var s = document.createElement('script'); s.src = '/events/admin.js?v=20261129'; s.onload = go; s.onerror = function () { el.innerHTML = '<p class="note">Could not load the events calendar.</p>'; }; document.head.appendChild(s); }
     function loadCamp(fresh) { var el = $('tabCamp'); if (!el.innerHTML) el.innerHTML = '<h2 class="sec">Holiday camp</h2><p class="note">Loading…</p>';
       var cb = function (j) { if (CUR !== 'camp' || Array.prototype.some.call(el.querySelectorAll('.cpf textarea,.cpf input'), function (i) { return i === document.activeElement; })) return; CPV.d = j; drawCamp(); };
       if (fresh) hubAct({ kind: 'camphub' }, true).then(cb); else hubRead({ kind: 'camphub' }, 'camp', cb); }

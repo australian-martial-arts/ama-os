@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AMA Events 2027</title>
+<meta name="description" content="Every Australian Martial Arts Academy event for 2027: holiday camps, gradings, Bring a Friend, Buddy Week, workshops and more, across Auburn, Concord, Marrickville, Sydenham and Sylvania.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap">
+<style>
+:root{--ink:#15221b;--mut:#5f6d65;--line:#e1e7e3;--bg:#f7f8f6;--card:#fff;--y:#ffd200;--g:#1f6b3a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 Poppins,system-ui,-apple-system,"Segoe UI",sans-serif}
+a{color:inherit}
+.wrap{max-width:1040px;margin:0 auto;padding:0 16px}
+header.top{background:var(--ink);color:#fff;padding:28px 0 22px}
+header.top .k{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#c9d3cd}
+header.top h1{font-size:clamp(26px,5vw,40px);line-height:1.15;margin:6px 0 6px;font-weight:700}
+header.top p{margin:0;color:#dfe6e2;max-width:640px}
+.bar{position:sticky;top:0;z-index:5;background:rgba(247,248,246,.96);backdrop-filter:blur(6px);border-bottom:1px solid var(--line);padding:10px 0}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{font:inherit;font-size:13px;border:1px solid #cfd8d2;background:#fff;border-radius:999px;padding:6px 12px;cursor:pointer;color:var(--ink);white-space:nowrap}
+.chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.sel{font:inherit;font-size:13px;border:1px solid #cfd8d2;background:#fff;border-radius:999px;padding:6px 10px;color:var(--ink)}
+.q{font:inherit;font-size:13px;border:1px solid #cfd8d2;border-radius:999px;padding:6px 12px;min-width:150px;flex:1;max-width:260px}
+.views{margin-left:auto}
+.m{color:var(--mut)}
+.mh{display:flex;align-items:center;gap:10px;margin:28px 0 10px}
+.mh h2{font-size:20px;margin:0}
+.sw{width:16px;height:16px;border-radius:4px;border:1px solid #b9c4bd;flex:none}
+.cards{display:grid;gap:10px}
+.card{display:grid;grid-template-columns:74px 1fr auto;gap:14px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;text-decoration:none;cursor:pointer}
+.card:hover{border-color:#9fb0a6}
+.date{text-align:center;border-radius:10px;padding:6px 4px;background:#eef2ef}
+.date b{display:block;font-size:22px;line-height:1.1}
+.date span{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--mut)}
+.card h3{margin:0;font-size:16px;line-height:1.3}
+.meta{font-size:13px;color:var(--mut);margin-top:2px}
+.tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.tag{font-size:11.5px;border-radius:999px;padding:2px 8px;background:#eef2ef;color:#33433a}
+.tag.lead{background:#e6f3ea;color:#1f6b3a}.tag.hot{background:#fff3c2;color:#6b5200}.tag.off{background:#f1f1f1;color:#666}
+.go{font-size:13px;font-weight:600;white-space:nowrap}
+.btn{display:inline-block;font:inherit;font-weight:600;font-size:15px;border:0;border-radius:999px;padding:12px 22px;background:var(--y);color:var(--ink);text-decoration:none;cursor:pointer;box-shadow:0 2px 0 rgba(0,0,0,.12)}
+.btn.dark{background:var(--ink);color:#fff}.btn.ghost{background:#fff;border:1px solid #cfd8d2;box-shadow:none}
+.btn:disabled{opacity:.6}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.grid .hd{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--mut);padding:4px}
+.cell{min-height:92px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:4px;font-size:12px}
+.cell.x{background:transparent;border-color:transparent}
+.cell .n{font-weight:600;font-size:12px;color:var(--mut)}
+.cell.today{border-color:var(--ink)}
+.pill{display:block;border-radius:6px;padding:2px 5px;margin-top:3px;background:#eef2ef;text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.pill.lead{background:#e6f3ea}.pill.closure{background:#f1f1f1;color:#777}
+.mnav{display:flex;align-items:center;gap:10px;margin:22px 0 10px}.mnav h2{margin:0;font-size:20px;min-width:180px}
+.yr{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;margin-top:20px}
+.yr .mo{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.yr .mo h3{margin:0 0 6px;font-size:16px;display:flex;align-items:center;gap:8px}
+.yr li{font-size:13px;margin:3px 0;cursor:pointer}.yr ul{padding-left:16px;margin:0}
+/* event page */
+.hero{color:#fff;background:var(--ink);position:relative;overflow:hidden}
+.hero.fun{background:var(--y);color:var(--ink)}
+.hero .img{position:absolute;inset:0;background-size:cover;background-position:center;opacity:.35}
+.hero.fun .img{opacity:.22}
+.hero .in{position:relative;padding:28px 0 30px}
+.hero .stripe{height:6px}
+.back{display:inline-block;font-size:13px;text-decoration:none;opacity:.85;margin-bottom:14px;cursor:pointer}
+.hero h1{font-size:clamp(28px,6vw,46px);line-height:1.1;margin:6px 0 10px}
+.hero p.lead{font-size:17px;max-width:620px;margin:0 0 18px}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:22px 0}
+.fact{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.fact span{display:block;font-size:11.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--mut)}
+.fact b{font-weight:600}
+.two{display:grid;grid-template-columns:1.3fr 1fr;gap:20px;align-items:start;margin-bottom:40px}
+.box{background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px}
+.box h2{font-size:18px;margin:0 0 8px}
+.steps{padding-left:18px;margin:0}.steps li{margin:6px 0}
+label.f{display:block;font-size:12.5px;color:var(--mut);margin:10px 0 4px}
+.in2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.fin{width:100%;font:inherit;font-size:15px;border:1px solid #cfd8d2;border-radius:10px;padding:10px 12px;background:#fff;color:var(--ink)}
+.person{display:grid;grid-template-columns:1fr 80px 32px;gap:6px;margin-top:6px}
+.x{border:0;background:#eef2ef;border-radius:8px;cursor:pointer}
+.err{color:#a33a2c;font-size:14px;margin-top:8px}
+.ok{background:#e6f3ea;border:1px solid #bfe0c9;border-radius:14px;padding:16px}
+.inv{background:#fff8d6;border:1px solid #f0dc7a;border-radius:12px;padding:10px 14px;margin:0 0 14px;color:var(--ink)}
+.share{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.test{background:#fff3c2;border-bottom:1px solid #f0dc7a;font-size:13px;text-align:center;padding:6px 10px}
+.hp{position:absolute;left:-9999px}
+footer{padding:30px 0 40px;font-size:13px;color:var(--mut)}
+@media(max-width:760px){.two{grid-template-columns:1fr}.card{grid-template-columns:60px 1fr}.card .go{display:none}.views{margin-left:0}.grid .hd{font-size:9.5px}.cell{min-height:64px;font-size:10.5px}.pill{white-space:normal}}
+@media print{.bar,.views,footer,.test{display:none}header.top{background:#fff;color:#000}}
+</style>
+</head>
+<body>
+<div id="app"><div class="wrap" style="padding:40px 16px">Loading AMA events...</div></div>
+<script>
+(function () {
+  var HUB = 'https://script.google.com/macros/s/AKfycby0ZH6268IMypMEv7gjQFRdBxZ0L1jxe7LB780wEya8XRjiOAKf4pbO6MOFOrJVO35J/exec';
+  var BASE = location.origin + location.pathname, PHONE = '(02) 9569 1943';
+  var MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'], SM = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  var WHERE = { Marrickville: 'Studio 35/142 Addison Rd, Marrickville', Concord: 'AMA Concord', Sydenham: 'AMA Sydenham', Auburn: 'AMA Auburn', Sylvania: 'AMA Sylvania' };
+  /* what parents read under each kind of event (the hub holds the short description) */
+  var KIND = {
+    'holiday-camp': { what: ['A new martial arts skill every day, taught by AMA instructors', 'Camp favourites: Nerf wars, dodgeball, Mini Olympics and weapons', 'A short show for parents at 3pm'], bring: 'Lunch, snacks, a water bottle and comfortable clothes or their uniform.' },
+    registration: { what: ['Pick the right class for your child\'s age at your nearest academy', 'Try a class free, with an instructor looking after your child the whole time', 'Stay and chat about how classes, belts and gradings work'], bring: 'Comfortable clothes and a water bottle.' },
+    'bring-a-friend': { what: ['Your friend joins a normal AMA class with you', 'Everyone learns a power kick and breaks a real board', 'Friends take home a Board Breaker certificate'], bring: 'Comfortable clothes and a water bottle. Members wear their uniform.' },
+    'parents-week': { what: ['Parents step onto the mats and train with their child', 'No experience, fitness level or uniform needed', 'See what your child learns every week, up close'], bring: 'Comfortable clothes you can move in.' },
+    womens: { what: ['Practical self-defence for real situations', 'Taught by AMA instructors in a friendly, women-only class', 'No experience needed'], bring: 'Comfortable clothes and a water bottle.' },
+    'belt-prep': { what: ['Patterns, techniques and sparring for the coming grading', 'Small groups by belt', 'Clear feedback on what to practise at home'], bring: 'Uniform, belt and a water bottle.' },
+    grading: { what: ['Students your instructor has invited show what they have learned', 'Each student earns their next belt and certificate', 'Families are welcome to watch and celebrate'], bring: 'Uniform, belt and a water bottle. Grading times and details come from AMA by text.' },
+    pno: { what: ['Games, martial arts, pizza and a movie', 'Run by AMA instructors, with a check-in and check-out', 'Three hours for parents to enjoy a night off'], bring: 'Nothing. Dinner is included.' },
+    workshop: { what: ['Focused training with senior instructors', 'Small groups by belt level', 'A plan to practise at home'], bring: 'Uniform, belt, any weapons you own and a water bottle.' },
+    'bb-prep': { what: ['Black belt candidates train together on the full syllabus', 'Fitness, patterns, sparring and theory', 'Progress checks before the grading'], bring: 'Uniform, belt and a water bottle.' },
+    'bb-grading': { what: ['Candidates grade in front of the master instructors', 'Families watch and celebrate', 'Belts and certificates presented on the day'], bring: 'Family, friends and cameras.' },
+    bootcamp: { what: ['A fun workout for parents and kids together', 'All fitness levels welcome, members or not', 'Finishes with a family photo'], bring: 'Comfortable clothes and a water bottle.' },
+    challenge: { what: ['A week-long challenge in every class', 'Before and after photos', 'A certificate for everyone who takes part'], bring: 'Their best effort.' },
+    championships: { what: ['Divisions for every age and belt', 'Patterns, sparring and team events', 'Money raised goes to charity'], bring: 'Uniform, sparring gear and supporters.' },
+    'theme-week': { what: ['Dress up for class all week', 'Friends are welcome to train in costume too', 'Photos and prizes in class'], bring: 'Their costume (safe to train in).' },
+    buddy: { what: ['Bring a buddy to any class this week', 'Every buddy who trains earns your child stars', 'The school with the most buddies wins'], bring: 'Your buddy, comfortable clothes and a water bottle.' },
+    awareness: { what: ['Classes focus on this week\'s theme', 'A free workshop that is open to the public', 'A short guide for parents to use at home'], bring: 'Comfortable clothes and a water bottle.' },
+    community: { what: ['A month of celebrating the AMA community', 'Giving back to local causes', 'Watch our socials for how to join in'], bring: '' }
+  };
+  var D = null, F = { school: '', type: 'all', q: '', view: 'next', mo: null };
+  try { F.school = localStorage.getItem('ama_ev_school') || ''; } catch (e) { }
+  var Q = new URLSearchParams(location.search), EID = Q.get('e') || '', REF = Q.get('ref') || '', REFBY = null;
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function $(id) { return document.getElementById(id); }
+  function dt(s) { return new Date(s + 'T12:00:00'); }
+  function nice(s) { var x = dt(s); return WD[x.getDay()] + ' ' + x.getDate() + ' ' + SM[x.getMonth()]; }
+  function span(e) { return e.end && e.end !== e.start ? nice(e.start) + ' to ' + nice(e.end) : nice(e.start); }
+  function today() { var x = new Date(); return x.getFullYear() + '-' + ('0' + (x.getMonth() + 1)).slice(-2) + '-' + ('0' + x.getDate()).slice(-2); }
+  function post(b) { return fetch(HUB, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(b) }).then(function (r) { return r.json(); }); }
+  function isLead(e) { return /lead/i.test(e.job); }
+  function shown(e) {
+    if (F.school && e.schools.indexOf(F.school) < 0) return false;
+    if (F.type === 'friends' && !isLead(e)) return false;
+    if (F.type === 'members' && (isLead(e) || e.kind === 'closure')) return false;
+    if (F.type === 'holidays' && !(e.kind === 'closure' || e.kind === 'holiday-camp')) return false;
+    var q = F.q.toLowerCase(); return !q || (e.title + ' ' + e.kindLabel + ' ' + e.schools.join(' ') + ' ' + e.blurb).toLowerCase().indexOf(q) > -1;
+  }
+  function where(e) { return e.schools.length >= 5 ? 'All academies' : e.schools.join(', '); }
+  function tags(e) {
+    var t = '<span class="tag' + (isLead(e) ? ' lead' : e.kind === 'closure' ? ' off' : '') + '">' + esc(e.kind === 'closure' ? 'Closed' : isLead(e) ? 'Friends welcome' : e.kindLabel) + '</span>';
+    if (e.price && e.kind !== 'closure') t += '<span class="tag">' + esc(e.price.replace(/\s*\(draft\)/i, '')) + '</span>';
+    if (e.urgency) t += '<span class="tag hot">' + esc(e.urgency) + '</span>';
+    return t;
+  }
+  function card(e) {
+    var x = dt(e.start);
+    return '<a class="card" href="?e=' + esc(e.id) + '" data-ev="' + esc(e.id) + '"><div class="date" style="box-shadow:inset 0 -4px 0 ' + esc(e.colour) + '"><b>' + x.getDate() + '</b><span>' + SM[x.getMonth()] + '</span></div>' +
+      '<div><h3>' + esc(e.title) + '</h3><div class="meta">' + esc(span(e)) + (e.times && !/sent by/i.test(e.times) ? ' · ' + esc(e.times) : '') + ' · ' + esc(where(e)) + '</div><div class="tags">' + tags(e) + '</div></div>' +
+      '<div class="go">' + (e.kind === 'closure' ? '' : e.open ? 'Book &rarr;' : 'Details &rarr;') + '</div></a>';
+  }
+  function topBar() {
+    var ch = function (k, v, l) { return '<button type="button" class="chip' + (F[k] === v ? ' on' : '') + '" data-k="' + k + '" data-v="' + v + '">' + l + '</button>'; };
+    return '<div class="bar"><div class="wrap row"><select class="sel" data-school><option value="">All academies</option>' + D.schools.map(function (s) { return '<option' + (F.school === s ? ' selected' : '') + '>' + esc(s) + '</option>'; }).join('') + '</select>' +
+      ch('type', 'all', 'Everything') + ch('type', 'friends', 'Bring a friend') + ch('type', 'members', 'For members') + ch('type', 'holidays', 'Holidays and closures') +
+      '<input class="q" data-q placeholder="Search events" value="' + esc(F.q) + '"><span class="row views">' + ch('view', 'next', 'Up next') + ch('view', 'month', 'Month') + ch('view', 'year', 'Year') + '</span></div></div>';
+  }
+  function listView() {
+    var t = today(), L = D.events.filter(function (e) { return shown(e) && (e.end || e.start) >= t; }), h = '', cur = '';
+    if (!L.length) return '<p class="m" style="margin:30px 0">No events match. Try All academies or Everything.</p>';
+    L.slice(0, 40).forEach(function (e) { var k = e.start.slice(0, 7); if (k < t.slice(0, 7)) k = t.slice(0, 7); if (k !== cur) { cur = k; var m = Number(k.slice(5, 7)) - 1, th = D.themes[m] || ['', '#ccc']; h += (h ? '</div>' : '') + '<div class="mh"><span class="sw" style="background:' + esc(th[1]) + '"></span><h2>' + MON[m] + ' ' + k.slice(0, 4) + '</h2><span class="m">Month of ' + esc(th[0]) + '</span></div><div class="cards">'; } h += card(e); });
+    return h + '</div>' + (L.length > 40 ? '<p class="m">Showing the next 40. Use Month or Year to see more.</p>' : '');
+  }
+  function monthView() {
+    if (!F.mo) { var t = today(), y0 = String(D.year); F.mo = t.slice(0, 4) === y0 ? t.slice(0, 7) : y0 + '-01'; }
+    var y = +F.mo.slice(0, 4), m = +F.mo.slice(5, 7) - 1, first = new Date(y, m, 1), lead = (first.getDay() + 6) % 7, days = new Date(y, m + 1, 0).getDate(), th = D.themes[m] || ['', '#ccc'], t = today();
+    var h = '<div class="mnav"><button type="button" class="chip" data-mo="-1">&larr;</button><h2>' + MON[m] + ' ' + y + '</h2><button type="button" class="chip" data-mo="1">&rarr;</button><span class="sw" style="background:' + esc(th[1]) + '"></span><span class="m">Month of ' + esc(th[0]) + '</span></div><div class="grid">';
+    ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].forEach(function (w) { h += '<div class="hd">' + w + '</div>'; });
+    for (var i = 0; i < lead; i++) h += '<div class="cell x"></div>';
+    for (var dd = 1; dd <= days; dd++) {
+      var ymd = y + '-' + ('0' + (m + 1)).slice(-2) + '-' + ('0' + dd).slice(-2), E = D.events.filter(function (e) { return shown(e) && e.start <= ymd && (e.end || e.start) >= ymd; });
+      h += '<div class="cell' + (ymd === t ? ' today' : '') + '"><div class="n">' + dd + '</div>' + E.map(function (e) { return '<a class="pill' + (isLead(e) ? ' lead' : '') + (e.kind === 'closure' ? ' closure' : '') + '" href="?e=' + esc(e.id) + '" data-ev="' + esc(e.id) + '" title="' + esc(e.title) + '">' + esc(e.title) + '</a>'; }).join('') + '</div>';
+    }
+    return h + '</div>';
+  }
+  function yearView() {
+    var h = '<div class="yr">';
+    MON.forEach(function (mn, m) { var th = D.themes[m] || ['', '#ccc'], E = D.events.filter(function (e) { return shown(e) && Number(e.start.slice(5, 7)) - 1 === m && e.start.slice(0, 4) === String(D.year); });
+      h += '<div class="mo"><h3><span class="sw" style="background:' + esc(th[1]) + '"></span>' + mn + '</h3><div class="m" style="font-size:12.5px;margin-bottom:6px">Month of ' + esc(th[0]) + '</div><ul>' + (E.length ? E.map(function (e) { return '<li data-ev="' + esc(e.id) + '"><b>' + esc(span(e)) + '</b> ' + esc(e.title) + (e.schools.length < 5 ? ' <span class="m">(' + esc(where(e)) + ')</span>' : '') + '</li>'; }).join('') : '<li class="m">Nothing listed</li>') + '</ul></div>'; });
+    return h + '</div>';
+  }
+  function calView() {
+    var body = F.view === 'month' ? monthView() : F.view === 'year' ? yearView() : listView();
+    return (D.live ? '' : '<div class="test">Preview: this page is not public yet. Bookings are test bookings.</div>') +
+      '<header class="top"><div class="wrap"><div class="k">Australian Martial Arts Academy</div><h1>Events ' + esc(D.year) + '</h1><p>Holiday camps, gradings, Bring a Friend, Buddy Week, workshops and more at Auburn, Concord, Marrickville, Sydenham and Sylvania. Tap any event to see the details and book.</p></div></header>' +
+      topBar() + '<main class="wrap">' + body + '<div class="row" style="margin:26px 0 0;gap:10px"><button type="button" class="btn ghost" data-ics-all>Add ' + (F.school ? esc(F.school) + ' events' : 'all events') + ' to my calendar</button><a class="btn ghost" href="tel:0295691943">Questions? ' + PHONE + '</a></div></main>' +
+      '<footer><div class="wrap">&copy; ' + D.year + ' Australian Martial Arts Academy. Dates can change; this page always shows the latest.</div></footer>';
+  }
+  /* ---------- one event ---------- */
+  function ics(list) {
+    var z = function (s) { return String(s || '').replace(/[,;\\]/g, function (c) { return '\\' + c; }).replace(/\n/g, '\\n'); }, d8 = function (s) { return s.replace(/-/g, ''); };
+    var nx = function (s) { var x = dt(s); x.setDate(x.getDate() + 1); return x.getFullYear() + ('0' + (x.getMonth() + 1)).slice(-2) + ('0' + x.getDate()).slice(-2); };
+    var out = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//AMA//Events//EN', 'CALSCALE:GREGORIAN'];
+    list.forEach(function (e) { out.push('BEGIN:VEVENT', 'UID:' + e.id + '@ama-events', 'DTSTAMP:' + new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z', 'DTSTART;VALUE=DATE:' + d8(e.start), 'DTEND;VALUE=DATE:' + nx(e.end || e.start),
+      'SUMMARY:' + z('AMA: ' + e.title), 'LOCATION:' + z(where(e)), 'DESCRIPTION:' + z((e.times ? e.times + '. ' : '') + e.blurb + ' ' + BASE + '?e=' + e.id), 'END:VEVENT'); });
+    out.push('END:VCALENDAR');
+    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([out.join('\r\n')], { type: 'text/calendar' })); a.download = (list.length === 1 ? list[0].title : 'AMA events').replace(/[^a-z0-9]+/gi, '-') + '.ics'; document.body.appendChild(a); a.click(); a.remove();
+  }
+  function gcal(e) { var nx = dt(e.end || e.start); nx.setDate(nx.getDate() + 1); var f = function (x) { return x.getFullYear() + ('0' + (x.getMonth() + 1)).slice(-2) + ('0' + x.getDate()).slice(-2); };
+    return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent('AMA: ' + e.title) + '&dates=' + e.start.replace(/-/g, '') + '/' + f(nx) + '&details=' + encodeURIComponent(e.blurb + ' ' + BASE + '?e=' + e.id) + '&location=' + encodeURIComponent(where(e)); }
+  function daysOf(e) { var out = [], x = dt(e.start), end = dt(e.end || e.start); while (x <= end && out.length < 31) { var y = x.getFullYear() + '-' + ('0' + (x.getMonth() + 1)).slice(-2) + '-' + ('0' + x.getDate()).slice(-2); if (x.getDay() !== 0 || e.start === e.end) out.push(y); x.setDate(x.getDate() + 1); } return out; }
+  function bookBox(e) {
+    var t = today();
+    if ((e.end || e.start) < t) return '<div class="box"><h2>This event has finished</h2><p class="m">See what is coming up next.</p><a class="btn" href="' + BASE + '">See upcoming events</a></div>';
+    if (e.kind === 'closure') return '<div class="box"><h2>Closed</h2><p>' + esc(e.blurb) + '</p></div>';
+    if (e.booking === 'Camp page' || e.booking === "Parents' Night Out page") return '<div class="box"><h2>Book a place</h2><p>' + esc(e.price) + '</p>' + (e.link ? '<a class="btn" href="' + esc(e.link) + '">Choose days and book</a>' : '<p class="m">Bookings open soon. Call us on ' + PHONE + ' to hold a spot.</p>') + '</div>';
+    if (e.booking === 'Grading (Toolkit)') return '<div class="box"><h2>How gradings work</h2><p>Your instructor lets you know when your child is ready to grade. Grading times and details come to you from AMA by text.</p><p class="m">Questions? Ask at the front desk or call ' + PHONE + '.</p></div>';
+    if (e.booking === 'Prep sessions') return '<div class="box"><h2>For black belt candidates</h2><p>These sessions are part of the Black Belt prep program. Your instructor will tell you which sessions to attend.</p></div>';
+    if (e.booking !== 'Free booking') return '<div class="box"><h2>Want to come?</h2><p>Call us on ' + PHONE + ' or ask at the front desk.</p><a class="btn" href="tel:0295691943">Call AMA</a></div>';
+    if (!e.open) return '<div class="box"><h2>This event is full</h2><p>Call ' + PHONE + ' and we will add you to the waitlist.</p></div>';
+    var days = daysOf(e), multi = days.length > 1;
+    return '<div class="box" id="bk"><h2>' + (isLead(e) ? 'Book your place' : 'Let us know you are coming') + '</h2>' + (e.urgency ? '<p class="tag hot" style="display:inline-block">' + esc(e.urgency) + '</p>' : '') +
+      (e.schools.length > 1 ? '<label class="f">Academy</label><select class="fin" id="bSchool"><option value="">Choose an academy</option>' + e.schools.map(function (s) { return '<option' + (F.school === s ? ' selected' : '') + '>' + esc(s) + '</option>'; }).join('') + '</select>' : '<input type="hidden" id="bSchool" value="' + esc(e.schools[0]) + '">') +
+      (multi ? '<label class="f">Which day?</label><select class="fin" id="bDay">' + days.map(function (d) { return '<option value="' + d + '">' + nice(d) + '</option>'; }).join('') + '</select>' : '<input type="hidden" id="bDay" value="' + esc(e.start) + '">') +
+      '<label class="f">Who is coming</label><div id="bPeople"></div><button type="button" class="chip" data-addp style="margin-top:8px">+ Add a brother, sister or friend</button>' +
+      '<div class="in2"><div><label class="f">Your first name</label><input class="fin" id="bFirst" autocomplete="given-name"></div><div><label class="f">Last name</label><input class="fin" id="bLast" autocomplete="family-name"></div></div>' +
+      '<label class="f">Mobile</label><input class="fin" id="bMob" inputmode="tel" autocomplete="tel" placeholder="0412 345 678"><label class="f">Email (optional)</label><input class="fin" id="bEmail" type="email" autocomplete="email">' +
+      '<input class="hp" id="bWeb" tabindex="-1" autocomplete="off">' +
+      '<label style="display:flex;gap:8px;margin-top:10px;font-size:13px"><input type="checkbox" id="bMk"> Keep me posted about AMA events by text and email</label>' +
+      '<div id="bErr" class="err"></div><button type="button" class="btn" style="width:100%;margin-top:12px" data-book>Book now</button><p class="m" style="font-size:12.5px;margin:8px 0 0">Free. You can cancel any time by replying or calling ' + PHONE + '.</p></div>';
+  }
+  function personRow(n, a) { return '<div class="person"><input class="fin" data-pn placeholder="Name" value="' + esc(n || '') + '"><input class="fin" data-pa placeholder="Age" inputmode="numeric" value="' + esc(a || '') + '"><button type="button" class="x" data-rmp title="Remove">&times;</button></div>'; }
+  function eventView(e) {
+    var k = KIND[e.kind] || { what: [], bring: '' }, fun = e.look === 'Fun', th = e.colour || '#ccc';
+    var h = (D.live ? '' : '<div class="test">Preview: this page is not public yet. Bookings are test bookings.</div>') +
+      '<section class="hero' + (fun ? ' fun' : '') + '">' + (e.img ? '<div class="img" style="background-image:url(\'' + esc(e.img) + '\')"></div>' : '') + '<div class="wrap in"><a class="back" href="' + BASE + '" data-home>&larr; All AMA events</a>' +
+      (REFBY && REFBY.by ? '<div class="inv"><b>' + esc(REFBY.by) + '</b> has invited you' + (REFBY.parent ? ' (from ' + esc(REFBY.parent) + '\'s family)' : '') + '. Book below to come along together.</div>' : '') +
+      '<div style="font-size:12px;letter-spacing:.14em;text-transform:uppercase;opacity:.8">' + esc(e.kindLabel) + ' · ' + esc(where(e)) + '</div><h1>' + esc(e.title) + '</h1><p class="lead">' + esc(e.blurb) + '</p>' +
+      (e.open ? '<a class="btn' + (fun ? ' dark' : '') + '" href="#bk" data-tobk>Book now</a>' : e.link && (e.end || e.start) >= today() ? '<a class="btn' + (fun ? ' dark' : '') + '" href="' + esc(e.link) + '">Book now</a>' : '') +
+      '</div><div class="stripe" style="background:' + esc(th) + '"></div></section>' +
+      '<main class="wrap"><div class="facts"><div class="fact"><span>When</span><b>' + esc(span(e)) + '</b></div>' + (e.times ? '<div class="fact"><span>Time</span><b>' + esc(e.times) + '</b></div>' : '') +
+      '<div class="fact"><span>Where</span><b>' + esc(e.schools.length === 1 ? (WHERE[e.schools[0]] || e.schools[0]) : where(e)) + '</b></div>' + (e.ages ? '<div class="fact"><span>Who</span><b>' + esc(e.ages) + '</b></div>' : '') +
+      (e.price && e.kind !== 'closure' ? '<div class="fact"><span>Cost</span><b>' + esc(e.price.replace(/\s*\(draft\)/i, '')) + '</b></div>' : '') + '</div>' +
+      '<div class="two"><div>' + (k.what.length ? '<div class="box"><h2>What happens</h2><ul class="steps">' + k.what.map(function (w) { return '<li>' + esc(w) + '</li>'; }).join('') + '</ul>' + (k.bring ? '<p style="margin:12px 0 0"><b>Bring:</b> ' + esc(k.bring) + '</p>' : '') + '</div>' : '') +
+      '<div class="box" style="margin-top:14px"><h2>Add it to your calendar</h2><div class="share"><button type="button" class="chip" data-ics>Apple or Outlook</button><a class="chip" style="text-decoration:none" target="_blank" rel="noopener" href="' + esc(gcal(e)) + '">Google Calendar</a></div>' +
+      '<h2 style="margin-top:16px">Share it</h2><div class="share"><button type="button" class="chip" data-share>Share</button><a class="chip" style="text-decoration:none" href="sms:?&body=' + encodeURIComponent(e.title + ' at AMA: ' + BASE + '?e=' + e.id) + '">Text a friend</a><a class="chip" style="text-decoration:none" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent(e.title + ' at AMA: ' + BASE + '?e=' + e.id) + '">WhatsApp</a><button type="button" class="chip" data-copy>Copy link</button></div></div>' +
+      '</div><div>' + bookBox(e) + '</div></div></main><footer><div class="wrap">Australian Martial Arts Academy · ' + PHONE + '</div></footer>';
+    return h;
+  }
+  function draw() {
+    var e = EID && D.events.filter(function (x) { return x.id === EID; })[0];
+    document.title = e ? e.title + ' | AMA' : 'AMA Events ' + D.year;
+    $('app').innerHTML = e ? eventView(e) : EID ? '<div class="wrap" style="padding:40px 16px"><h1>That event is not on the calendar</h1><a class="btn" href="' + BASE + '">See all AMA events</a></div>' : calView();
+    if (e && $('bPeople')) { $('bPeople').innerHTML = personRow(); }
+    if (e) setLd(e);
+  }
+  function setLd(e) { try { var s = document.getElementById('ld') || document.createElement('script'); s.id = 'ld'; s.type = 'application/ld+json';
+    s.textContent = JSON.stringify({ '@context': 'https://schema.org', '@type': 'Event', name: e.title, startDate: e.start, endDate: e.end || e.start, eventStatus: 'https://schema.org/EventScheduled', eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
+      location: { '@type': 'Place', name: 'Australian Martial Arts Academy ' + where(e), address: e.schools.length === 1 ? (WHERE[e.schools[0]] || e.schools[0]) + ', NSW' : 'Sydney NSW' }, description: e.blurb, organizer: { '@type': 'Organization', name: 'Australian Martial Arts Academy', url: 'https://www.australianmartialarts.com.au' } });
+    document.head.appendChild(s); } catch (x) { } }
+  function go(id) { EID = id || ''; history.pushState(null, '', id ? '?e=' + encodeURIComponent(id) : BASE); draw(); window.scrollTo(0, 0); }
+  window.addEventListener('popstate', function () { EID = new URLSearchParams(location.search).get('e') || ''; draw(); });
+  document.addEventListener('change', function (ev) { var t = ev.target; if (t.matches('[data-school]')) { F.school = t.value; try { localStorage.setItem('ama_ev_school', F.school); } catch (x) { } draw(); } });
+  document.addEventListener('input', function (ev) { var t = ev.target; if (t.matches('[data-q]')) { F.q = t.value; var p = t.selectionStart; draw(); var n = document.querySelector('[data-q]'); if (n) { n.focus(); try { n.setSelectionRange(p, p); } catch (x) { } } } });
+  document.addEventListener('click', function (ev) {
+    var t = ev.target, x;
+    if ((x = t.closest('[data-ev]')) && !ev.metaKey && !ev.ctrlKey) { ev.preventDefault(); go(x.getAttribute('data-ev')); return; }
+    if (t.closest('[data-home]')) { ev.preventDefault(); go(''); return; }
+    if ((x = t.closest('[data-k]'))) { F[x.getAttribute('data-k')] = x.getAttribute('data-v'); draw(); return; }
+    if ((x = t.closest('[data-mo]'))) { var y = +F.mo.slice(0, 4), m = +F.mo.slice(5, 7) - 1 + (+x.getAttribute('data-mo')); var n = new Date(y, m, 1); F.mo = n.getFullYear() + '-' + ('0' + (n.getMonth() + 1)).slice(-2); draw(); return; }
+    if (t.closest('[data-ics-all]')) { ics(D.events.filter(function (e) { return shown(e) && e.kind !== 'closure'; })); return; }
+    var e = EID && D.events.filter(function (z) { return z.id === EID; })[0]; if (!e) return;
+    if (t.closest('[data-tobk]')) { ev.preventDefault(); var b = $('bk'); if (b) b.scrollIntoView({ behavior: 'smooth' }); return; }
+    if (t.closest('[data-ics]')) { ics([e]); return; }
+    var link = BASE + '?e=' + e.id + (window.__myRef ? '&ref=' + window.__myRef : '');
+    if (t.closest('[data-share]')) { if (navigator.share) navigator.share({ title: e.title, text: e.title + ' at AMA', url: link }).catch(function () { }); else { try { navigator.clipboard.writeText(link); t.textContent = 'Link copied'; } catch (x2) { } } return; }
+    if (t.closest('[data-copy]')) { try { navigator.clipboard.writeText(link); t.textContent = 'Copied'; } catch (x3) { prompt('Copy this link', link); } return; }
+    if (t.closest('[data-addp]')) { $('bPeople').insertAdjacentHTML('beforeend', personRow()); return; }
+    if ((x = t.closest('[data-rmp]'))) { if ($('bPeople').children.length > 1) x.parentNode.remove(); return; }
+    if ((x = t.closest('[data-book]'))) {
+      var people = [].slice.call(document.querySelectorAll('#bPeople .person')).map(function (r) { return { name: r.querySelector('[data-pn]').value.trim(), age: r.querySelector('[data-pa]').value.trim() }; }).filter(function (p) { return p.name; });
+      var body = { kind: 'evbook', id: e.id, school: $('bSchool').value, day: $('bDay').value, people: people, first: $('bFirst').value, last: $('bLast').value, mobile: $('bMob').value, email: $('bEmail').value, marketing: $('bMk').checked, website: $('bWeb').value, ref: REF,
+        utm: (function () { var u = {}; ['utm_source', 'utm_medium', 'utm_campaign', 'fbclid', 'gclid'].forEach(function (k) { if (Q.get(k)) u[k] = Q.get(k); }); return u; })() };
+      if (!body.school) { $('bErr').textContent = 'Please choose an academy.'; return; }
+      if (!people.length) { $('bErr').textContent = 'Please add who is coming.'; return; }
+      x.disabled = true; x.textContent = 'Booking...'; $('bErr').textContent = '';
+      post(body).then(function (j) {
+        if (!j || !j.ok) { x.disabled = false; x.textContent = 'Book now'; $('bErr').textContent = (j && j.error) || 'That did not go through. Please call ' + PHONE + '.'; return; }
+        window.__myRef = j.id; var inv = j.share || (BASE + '?e=' + e.id + '&ref=' + j.id), msg = 'Come to ' + e.title + ' with us at AMA! Book free here: ' + inv;
+        $('bk').innerHTML = '<div class="ok"><h2 style="margin:0 0 6px">You\'re booked</h2><p style="margin:0">' + esc(people.map(function (p) { return p.name.split(' ')[0]; }).join(', ')) + ' at ' + esc(j.school) + ' on ' + esc(nice(j.day)) + (e.times ? ', ' + esc(e.times) : '') + '. Booking ' + esc(j.id) + '.</p>' + (j.message ? '<p class="m" style="margin:8px 0 0">' + esc(j.message) + '</p>' : '') + '</div>' +
+          '<h2 style="margin:16px 0 6px">Bring a friend</h2><p class="m" style="margin:0">Share your own invite link. Friends who book with it are linked to you.</p><div class="share"><a class="btn" href="sms:?&body=' + encodeURIComponent(msg) + '">Text a friend</a><a class="chip" style="text-decoration:none" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent(msg) + '">WhatsApp</a><button type="button" class="chip" data-copy>Copy link</button></div>' +
+          '<div class="share" style="margin-top:14px"><button type="button" class="chip" data-ics>Add to Apple or Outlook</button><a class="chip" style="text-decoration:none" target="_blank" rel="noopener" href="' + esc(gcal(e)) + '">Add to Google Calendar</a></div>';
+      }).catch(function () { x.disabled = false; x.textContent = 'Book now'; $('bErr').textContent = 'That did not go through. Please call ' + PHONE + '.'; });
+    }
+  });
+  var load = post({ kind: 'evpub' }), refP = REF ? post({ kind: 'evref', ref: REF }).catch(function () { return {}; }) : Promise.resolve({});
+  Promise.all([load, refP]).then(function (r) { D = r[0]; REFBY = r[1] && r[1].by ? r[1] : null; if (!D || !D.ok) throw 0; draw(); })
+    .catch(function () { $('app').innerHTML = '<div class="wrap" style="padding:40px 16px"><h1>Events could not load</h1><p>Please refresh, or call us on ' + PHONE + '.</p></div>'; });
+})();
+</script>
+</body>
+</html>
