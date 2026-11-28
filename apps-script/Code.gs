@@ -25128,3 +25128,28 @@ function mhubEvBook_(who, b) {
   return evcalBook_({ id: e.id, school: String(b.school || chosen[0].school), day: b.day, first: par[0] || 'Parent', last: par.slice(1).join(' ') || '-', mobile: kids[0].mobile, email: kids[0].email,
     people: chosen.map(function (k) { return { name: k.student, age: k.age }; }), utm: { utm_source: 'member hub' } });
 }
+
+
+/* 29 Nov 2026 (Mark): photos for the public events calendar. AMA's website blocks downloads from GitHub's servers, so the hub
+   copies AMA's own website photos into one Drive folder (view-only link) that the calendar builder reads. Run once; safe to re-run. */
+function evcalPhotos29Nov() {
+  const base = 'https://www.australianmartialarts.com.au/wp-content/uploads/', F = {"camp1": "2026/06/Camp-pic-3--scaled.jpg", "camp2": "2026/06/DSC_0079-1.jpg", "lineup": "2026/11/students-lined-up-in-martial-arts-gym-2-scaled.jpg", "belts": "2026/07/Martial-Arts-Students-Celebrating-New-Belts-at-Gym.jpg", "belts2": "2026/07/Martial-arts-student-adults-celebrating-with-new-belts-and-medals.jpg", "beltgm": "2026/11/grandmaster-ridvan-presenting-belt-to-young-student-crop-v2.webp", "family1": "2026/11/concord-martial-arts-family-class-parent-kids-hero.webp", "family2": "2026/11/family-martial-arts-father-son-guard-hero.webp", "family3": "2026/11/family-martial-arts-parent-kids-kneeling.webp", "kick1": "2026/11/sylvania-martial-arts-boy-kick-pad-hero.webp", "kick2": "2026/11/dragons-martial-arts-girl-pad-confidence-hero.webp", "kiai1": "2026/11/dragons-martial-arts-boy-kiai-punch-hero.webp", "kiai2": "2026/11/sydenham-martial-arts-girl-kiai-hero.webp", "jump": "2026/11/sydenham-martial-arts-jumping-kicks-studio-hero.webp", "ninja": "2026/11/ninjas-martial-arts-boy-punch-smile-hero.webp", "ninja2": "2026/11/ninjas-martial-arts-girl-kiai-tight.webp", "little": "2026/11/little-dragons-boys-laughing.webp", "little2": "2026/11/little-dragons-boy-kick-pad.webp", "staff": "2026/11/teens-martial-arts-girl-bo-staff.webp", "patterns": "2026/11/ama-black-belt-club-girl-patterns-sydenham-banner.webp", "bbadults": "2026/11/ama-black-belt-club-adults-training-marrickville.webp", "bbgroup": "2026/11/ama-black-belt-grading-group-photo.webp", "adultkick": "2026/11/sylvania-martial-arts-adult-kick-pad-hero.webp", "spar": "2026/11/kickboxing-sparring-kick-hero.webp", "fun1": "2026/07/Kids-on-obstacle-course-at-martial-arts-birthday-party.jpg", "fun2": "2026/07/Birthday-Party-kid-happy-with-nerf-gun.jpg", "fun3": "2026/07/Martial-Arts-Birthday-Party-Kids-Celebrating.jpg"};
+  const P = PropertiesService.getScriptProperties(); let id = P.getProperty('EVCAL_PHOTO_FOLDER'), dir = null;
+  try { if (id) dir = DriveApp.getFolderById(id); } catch (e) { }
+  if (!dir) { dir = DriveApp.createFolder('AMA events calendar photos (from the website)'); P.setProperty('EVCAL_PHOTO_FOLDER', dir.getId()); }
+  try { dir.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (e) { Logger.log('folder sharing: ' + e); }
+  const have = {}; const it = dir.getFiles(); while (it.hasNext()) { const f = it.next(); have[f.getName()] = f; }
+  const out = {};
+  Object.keys(F).forEach(function (k) {
+    const name = k + '.' + F[k].split('.').pop();
+    try {
+      let f = have[name];
+      if (!f) { const r = UrlFetchApp.fetch(base + F[k], { muteHttpExceptions: true, headers: { 'User-Agent': 'Mozilla/5.0' } });
+        const ct = String(r.getHeaders()['Content-Type'] || ''); if (r.getResponseCode() !== 200 || ct.indexOf('image/') !== 0) { Logger.log(k + ' failed ' + r.getResponseCode() + ' ' + ct); return; }
+        f = dir.createFile(r.getBlob().setName(name)); }
+      try { f.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (e) { }
+      out[k] = f.getId();
+    } catch (e) { Logger.log(k + ' error ' + e); }
+  });
+  Logger.log('DRIVE ' + JSON.stringify(out).replace(/[":{},]/g, ' '));
+}
