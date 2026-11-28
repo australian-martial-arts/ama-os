@@ -148,7 +148,7 @@ footer{padding:30px 0 40px;font-size:13px;color:var(--mut)}
     var x = dt(e.start);
     return '<a class="card" href="?e=' + esc(e.id) + '" data-ev="' + esc(e.id) + '"><div class="date" style="box-shadow:inset 0 -4px 0 ' + esc(e.colour) + '"><b>' + x.getDate() + '</b><span>' + SM[x.getMonth()] + '</span></div>' +
       '<div><h3>' + esc(e.title) + '</h3><div class="meta">' + esc(span(e)) + (e.times && !/sent by/i.test(e.times) ? ' · ' + esc(e.times) : '') + ' · ' + esc(where(e)) + '</div><div class="tags">' + tags(e) + '</div></div>' +
-      '<div class="go">' + (e.kind === 'closure' ? '' : e.open ? 'Book &rarr;' : 'Details &rarr;') + '</div></a>';
+      '<div class="go">' + (e.kind === 'closure' ? '' : e.open || (e.link && (e.end || e.start) >= today()) ? 'Book &rarr;' : 'Details &rarr;') + '</div></a>';
   }
   function topBar() {
     var ch = function (k, v, l) { return '<button type="button" class="chip' + (F[k] === v ? ' on' : '') + '" data-k="' + k + '" data-v="' + v + '">' + l + '</button>'; };

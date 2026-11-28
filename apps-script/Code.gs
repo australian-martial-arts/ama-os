@@ -3277,17 +3277,19 @@ catch (err) { return out({ ok: false, error: 'bad json' }); }
   if (body.kind === 'epbupload') { try { return out(epbUpload_(body)); } catch (err) { return out({ ok: false, error: String(err && err.message || err).slice(0, 200) }); } }
   /* 27 Nov 2026: the summer camp page (train.australianmartialarts.com.au/holiday-camp/summer-2027) reads camp days and books
      WITHOUT the hub secret, so the secret is not on a public page. Only these two camp requests are open; "website" is a spam trap. */
-  if (body.kind === 'campinfo' || body.kind === 'campbook' || body.kind === 'campref' || body.kind === 'pnoinfo' || body.kind === 'pnobook' || body.kind === 'pnoref') {
+  if (body.kind === 'campinfo' || body.kind === 'campbook' || body.kind === 'campref' || body.kind === 'pnoinfo' || body.kind === 'pnobook' || body.kind === 'pnoref' || body.kind === 'evpub' || body.kind === 'evbook' || body.kind === 'evref') {
     try {
       if (body.kind === 'campinfo') return out(campInfo_());
       if (body.kind === 'campref') return out(campRef_(body.ref));
       if (body.kind === 'pnoinfo') return out(pnoPubInfo_()); // 27 Nov 2026: Christmas Parents' Night Out page
       if (body.kind === 'pnoref') return out(pnoPubRef_(body.ref));
+      if (body.kind === 'evpub') return out(evcalPub_()); // 29 Nov 2026: events calendar and event pages
+      if (body.kind === 'evref') return out(evcalRef_(body.ref));
       if (String(body.website || '')) return out({ ok: false, error: 'Please try again.' });
       const ck = CacheService.getScriptCache(), rk = 'campbk_' + String(body.mobile || '').replace(/\D/g, '').slice(-9), n = Number(ck.get(rk) || 0);
       if (n >= 5) return out({ ok: false, error: 'Too many bookings from this mobile in a short time. Please call us on (02) 9569 1943.' });
       ck.put(rk, String(n + 1), 600);
-      return out(body.kind === 'pnobook' ? pnoPubBook_(body) : campBook_(body));
+      return out(body.kind === 'pnobook' ? pnoPubBook_(body) : body.kind === 'evbook' ? evcalBook_(body) : campBook_(body));
     } catch (err) { return out({ ok: false, error: String(err && err.message || err).slice(0, 200) }); }
   }
   if (body.secret !== HOLD.secret) {
@@ -3734,6 +3736,7 @@ function hubRouteIn_(body, who) {
   if (body.kind === 'mcdone') return mcDone_(who, body);
   if (body.kind === 'mclist') return mcList_(who, body);
   if (body.kind === 'moves') return moves_(who, body); // 28 Nov 2026: upgrades and downgrades from EFC
+  if (body.kind === 'evcal') return evcal_(who, body); // 29 Nov 2026: events calendar
   if (body.kind === 'trainmine') return trainMine_(who);
   if (body.kind === 'traindecide') return trainDecide_(who, body);
   if (body.kind === 'holdrecord') return holdRecord_(who, body);
@@ -19587,6 +19590,7 @@ function efcUsageTick_() {
   efcUseRefreshSubs_(EFCUSE.perHour);
   if (hr >= EFCUSE.buildHour && P.getProperty('EFC_USE_BUILT') !== today) { efcUseBuild_(); P.setProperty('EFC_USE_BUILT', today); }
   try { if (P.getProperty('REV_SYNCED')) { if (hr >= EFCUSE.buildHour && P.getProperty('REV_SYNC_DAY') !== today) { revSync_(false); P.setProperty('REV_SYNC_DAY', today); } revTick_(45000); } } catch (e) { Logger.log('revenue movement: ' + e); } // 29 Nov 2026
+  try { if (EVCAL.live && P.getProperty('EVCAL_SOON_DAY') !== today) { evcalEnsureSoon_(); P.setProperty('EVCAL_SOON_DAY', today); } } catch (e) { Logger.log('events calendar: ' + e); } // 29 Nov 2026
 }
 function efcUseCacheSheet_() {
   var ss = SpreadsheetApp.openById(HOLD.sheetId), sh = ss.getSheetByName(EFCUSE.cache);
@@ -24345,7 +24349,7 @@ function amaosWrite_(b) {
   }
   return { ok: false, error: 'Not available from AMA OS yet.' };
 }
-const AMAOS_ROUTE = ['approvals', 'apprhold', 'cxapprove', 'traindecide', 'mywork', 'mwtick', 'partyupdate', 'check', 'checksave', 'reqlist', 'reqact', 'trialopts', 'trialslots', 'trialbook', 'hubreq', 'shifts', 'failpay', 'stars', 'absvideo', 'liveatt', 'reflist', 'partyhub', 'pvlist', 'camphub', 'stocklist', 'stockmove', 'links', 'ihub', 'staff', 'trainreq', 'ppf', 'skills', 'myavail', 'epblist', 'epbtoken', 'epbnewstaff', 'epbsave', 'payroster', 'payshift', 'payshiftdel', 'payextra', 'payweek', 'payleave', 'payleaveact', 'paycover', 'paycoverset', 'paystaff', 'payclosed', 'headleave', 'holdlist', 'holdaction', 'holdextend', 'cxlist', 'cxsent', 'cxaction', 'chaselist', 'chaseaction', 'followups', 'followupdone', 'replylist', 'replydone', 'replyundo', 'nmlist', 'nmaction', 'abslist', 'absaction', 'abstext', 'abslogin', 'absnsi', 'absnsilist', 'refaction', 'trialinfo', 'trialcallback', 'trialcall24', 'trialmove', 'trialremove', 'gradelist', 'gradesave', 'gradefix', 'pvbook', 'pvstatus', 'pvavail', 'campupdate', 'campapprove', 'campswap', 'campmove', 'efcatt', 'efcchecks', 'efclive', 'efcuse', 'partylinks', 'partysettings', 'partysupplier', 'shopsales', 'shopcheckout', 'shopcancel', 'shopstatus', 'stockitem', 'trialff', 'winback', 'myday', 'todo', 'promo', 'tcresend', 'reclog', 'reclast', 'trialinfoev', 'tcabsenttext', 'camplink', 'campcash', 'printreq', 'camptexts', 'pnotexts', 'moves']; // 27 Nov 2026: grows one feature at a time
+const AMAOS_ROUTE = ['approvals', 'apprhold', 'cxapprove', 'traindecide', 'mywork', 'mwtick', 'partyupdate', 'check', 'checksave', 'reqlist', 'reqact', 'trialopts', 'trialslots', 'trialbook', 'hubreq', 'shifts', 'failpay', 'stars', 'absvideo', 'liveatt', 'reflist', 'partyhub', 'pvlist', 'camphub', 'stocklist', 'stockmove', 'links', 'ihub', 'staff', 'trainreq', 'ppf', 'skills', 'myavail', 'epblist', 'epbtoken', 'epbnewstaff', 'epbsave', 'payroster', 'payshift', 'payshiftdel', 'payextra', 'payweek', 'payleave', 'payleaveact', 'paycover', 'paycoverset', 'paystaff', 'payclosed', 'headleave', 'holdlist', 'holdaction', 'holdextend', 'cxlist', 'cxsent', 'cxaction', 'chaselist', 'chaseaction', 'followups', 'followupdone', 'replylist', 'replydone', 'replyundo', 'nmlist', 'nmaction', 'abslist', 'absaction', 'abstext', 'abslogin', 'absnsi', 'absnsilist', 'refaction', 'trialinfo', 'trialcallback', 'trialcall24', 'trialmove', 'trialremove', 'gradelist', 'gradesave', 'gradefix', 'pvbook', 'pvstatus', 'pvavail', 'campupdate', 'campapprove', 'campswap', 'campmove', 'efcatt', 'efcchecks', 'efclive', 'efcuse', 'partylinks', 'partysettings', 'partysupplier', 'shopsales', 'shopcheckout', 'shopcancel', 'shopstatus', 'stockitem', 'trialff', 'winback', 'myday', 'todo', 'promo', 'tcresend', 'reclog', 'reclast', 'trialinfoev', 'tcabsenttext', 'camplink', 'campcash', 'printreq', 'camptexts', 'pnotexts', 'moves', 'evcal']; // 27 Nov 2026: grows one feature at a time
 function amaosLiveNow() { Logger.log(JSON.stringify(amaosLiveTick_())); }
 function amaosTrialsNow() { const d = hubDashboard_({ name: 'AMA OS', role: 'admin' }); CacheService.getScriptCache().remove('amaos_trh'); Logger.log(JSON.stringify(amaosTrialsPush_()) + ' | trials in hub: ' + (d.trials || []).length); }
 function amaosSyncTab_(tab) {
@@ -24682,3 +24686,279 @@ function revCheck29Nov() {
 
 // 29 Nov 2026: rebuild every family now (reads EFC only)
 function revRebuild29Nov() { const r = revTick_(280000, false); Logger.log(r.done + ' families rebuilt, ' + r.failed + ' EFC did not answer for, ' + r.left + ' left for the hourly run'); revCheck29Nov(); }
+
+/* 29 Nov 2026 (Mark): EVENTS CALENDAR. One list of every AMA event (the 'Events calendar' tab), easy to change in the hub or AMA OS.
+   It feeds the public calendar and event pages (ama-os.train-ama.com/events/), and links into the systems the hub already has:
+   free events book into Community Growth Day lists (check-in, Deputy shifts, staff availability, Stars), camps and Parents' Night Out
+   use their own booking pages, gradings stay with the AMA Toolkit. 2027 dates, prices and caps are DRAFTS for Mark to adjust.
+   Test mode until Mark says go: bookings are marked TEST, no GHL contact is made and nothing is sent. */
+const EVCAL = { tab: 'Events calendar', year: 2027, live: false, ghlOn: false, textsOn: false,
+  pageBase: 'https://ama-os.train-ama.com/events/', soonDays: 60,
+  headers: ['Id', 'On', 'Title', 'Kind', 'Job', 'Look', 'Schools', 'Start', 'End', 'Times', 'Ages', 'Price', 'Cap', 'Booking', 'Link', 'Blurb', 'Owners', 'Data', 'Updated by', 'Updated at'],
+  editors: ['mark', 'sarah', 'hakan', 'ridvan', 'busra', 'laurie'],
+  schools: ['Marrickville', 'Concord', 'Sydenham', 'Auburn', 'Sylvania'],
+  bookings: ['Free booking', 'Camp page', "Parents' Night Out page", 'Prep sessions', 'Grading (Toolkit)', 'Enquire', 'Info only'],
+  jobs: ['Lead', 'Retention', 'Revenue', 'Brand', 'Ops'],
+  kinds: { 'holiday-camp': ['Holiday camp', 'Revenue + lead', 'Fun'], registration: ['Registration Week', 'Lead', 'Grown-up'], community: ['Community', 'Brand + retention', 'Grown-up'],
+    'bring-a-friend': ['Bring a Friend', 'Lead', 'Fun'], 'parents-week': ["Parents' week", 'Lead + retention', 'Grown-up'], womens: ["Women's workshop", 'Lead', 'Grown-up'],
+    awareness: ['Awareness day', 'Brand', 'Grown-up'], 'belt-prep': ['Colour belt prep', 'Retention', 'Grown-up'], grading: ['Grading', 'Retention', 'Grown-up'],
+    pno: ["Parents' Night Out", 'Revenue + lead', 'Fun'], workshop: ['Workshop', 'Revenue + retention', 'Grown-up'], 'bb-prep': ['Black belt prep', 'Retention', 'Grown-up'],
+    'bb-grading': ['Black belt grading', 'Retention + brand', 'Grown-up'], bootcamp: ['Bootcamp', 'Lead', 'Grown-up'], challenge: ['Challenge week', 'Retention', 'Fun'],
+    championships: ['Championships', 'Retention + lead', 'Grown-up'], 'theme-week': ['Theme week', 'Retention + lead', 'Fun'], buddy: ['Buddy Week', 'Lead', 'Fun'], closure: ['Closed', 'Ops', 'Grown-up'] },
+  themes: [['Goal Setting', '#f4f4f1'], ['Confidence', '#f6d94a'], ['Bully Protection', '#f0a43a'], ['Responsibility', '#e9772f'], ['Flexibility', '#4aa35c'], ['Respect', '#2f8a7a'],
+    ['Focus', '#3a73c4'], ['Perseverance', '#5b4fb8'], ['Leadership', '#8a4fb0'], ['Health & Nutrition', '#c23b3b'], ['Positivity', '#7a4b2a'], ['Generosity', '#1d1d1d']] };
+function evcalSheet_() {
+  const ss = SpreadsheetApp.openById(HOLD.sheetId); let sh = ss.getSheetByName(EVCAL.tab);
+  if (!sh) { sh = ss.insertSheet(EVCAL.tab); sh.getRange(1, 1, 1, EVCAL.headers.length).setValues([EVCAL.headers]).setFontWeight('bold'); sh.setFrozenRows(1); sh.getRange(2, 1, 400, EVCAL.headers.length).setNumberFormat('@'); }
+  return sh;
+}
+function evcalCols_() { const C = {}; EVCAL.headers.forEach(function (h, i) { C[h] = i; }); return C; }
+function evcalJ_(s) { try { const o = JSON.parse(s || '{}'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } }
+function evcalYmd_(x) { return x instanceof Date ? Utilities.formatDate(x, CONFIG.timezone, 'yyyy-MM-dd') : String(x || '').replace(/^'/, '').slice(0, 10); }
+function evcalRows_() {
+  const sh = evcalSheet_(), C = evcalCols_(), last = sh.getLastRow(); if (last < 2) return [];
+  return sh.getRange(2, 1, last - 1, EVCAL.headers.length).getValues().map(function (r, i) {
+    return { row: i + 2, id: String(r[C['Id']]), on: String(r[C['On']]) !== 'No', title: String(r[C['Title']]), kind: String(r[C['Kind']]), job: String(r[C['Job']]), look: String(r[C['Look']]),
+      schools: String(r[C['Schools']] || 'All'), start: evcalYmd_(r[C['Start']]), end: evcalYmd_(r[C['End']]) || evcalYmd_(r[C['Start']]), times: String(r[C['Times']]), ages: String(r[C['Ages']]),
+      price: String(r[C['Price']]), cap: Number(r[C['Cap']]) || 0, booking: String(r[C['Booking']]), link: String(r[C['Link']]), blurb: String(r[C['Blurb']]), owners: evcalJ_(r[C['Owners']]), data: evcalJ_(r[C['Data']]),
+      by: String(r[C['Updated by']]), at: r[C['Updated at']] ? String(r[C['Updated at']]) : '' };
+  }).filter(function (e) { return e.id; });
+}
+function evcalSchoolsOf_(e) { return /^all$/i.test(String(e.schools).trim()) || !String(e.schools).trim() ? EVCAL.schools.slice() : String(e.schools).split(/\s*,\s*/).filter(function (s) { return EVCAL.schools.indexOf(s) > -1; }); }
+function evcalThemes_() { try { const t = JSON.parse(PropertiesService.getScriptProperties().getProperty('EVCAL_THEMES') || 'null'); if (Array.isArray(t) && t.length === 12) return t; } catch (e) { } return EVCAL.themes; }
+function evcalRowVals_(e, by) {
+  const C = evcalCols_(), r = EVCAL.headers.map(function () { return ''; });
+  r[C['Id']] = e.id; r[C['On']] = e.on ? 'Yes' : 'No'; r[C['Title']] = e.title; r[C['Kind']] = e.kind; r[C['Job']] = e.job; r[C['Look']] = e.look; r[C['Schools']] = e.schools;
+  r[C['Start']] = e.start; r[C['End']] = e.end || e.start; r[C['Times']] = e.times; r[C['Ages']] = e.ages; r[C['Price']] = e.price; r[C['Cap']] = e.cap ? String(e.cap) : '';
+  r[C['Booking']] = e.booking; r[C['Link']] = e.link; r[C['Blurb']] = e.blurb; r[C['Owners']] = JSON.stringify(e.owners || {}); r[C['Data']] = JSON.stringify(e.data || {});
+  r[C['Updated by']] = by || ''; r[C['Updated at']] = Utilities.formatDate(new Date(), CONFIG.timezone, 'yyyy-MM-dd HH:mm');
+  return r.map(function (x) { return String(x == null ? '' : x); });
+}
+/* Draft 2027 from the 2026 calendar: same events, same order in each month, moved to the matching 2027 days.
+   NSW public school holidays 2027 (education.nsw.gov.au, Eastern division): 12-23 Apr, 5-16 Jul, 27 Sep-8 Oct, from 21 Dec. */
+function evcalSeed_() {
+  const camp = 'Days of martial arts, games, weapons, Nerf and new friends, 9am to 3pm at AMA Marrickville. Members and non-members, ages 5 to 13.';
+  const cb = 'A focused session to sharpen patterns, techniques and sparring before grading. For students your instructor has invited to grade.';
+  const bbp = 'Black belt candidates train together on the full syllabus, fitness and the theory test. Part of the Black Belt prep program.';
+  const gr = 'Students invited by their instructor show what they have learned and earn their next belt. Families welcome to watch and celebrate.';
+  const S = [
+    // kind, title, schools, start, end, times, ages, price, cap, booking, link, blurb
+    ['closure', 'New Year: closed', 'All', '2027-01-01', '2027-01-01', '', '', '', 0, 'Info only', '', 'All academies are closed for New Year.'],
+    ['holiday-camp', 'Summer holiday camp', 'Marrickville', '2027-01-04', '2027-01-27', '9:00am to 3:00pm', '5 to 13', '$80 a day, $70 a day for 5+ days', 50, 'Camp page', 'https://train.australianmartialarts.com.au/holiday-camp/summer-2027', camp],
+    ['closure', 'Australia Day: closed', 'All', '2027-01-26', '2027-01-26', '', '', '', 0, 'Info only', '', 'All academies and camp are closed for the Australia Day public holiday.'],
+    ['registration', 'Registration Week', 'All', '2027-01-30', '2027-02-07', 'Class times', 'All ages', 'Free trial class', 0, 'Free booking', '', 'Start the school year with martial arts. Try a class free at any AMA academy and find the right class for your child\'s age.'],
+    ['community', 'AMA birthday month', 'All', '2027-02-01', '2027-02-28', 'All month', 'Everyone', 'Free', 0, 'Info only', '', 'Celebrating AMA\'s birthday by giving back to the community we train in.'],
+    ['bring-a-friend', 'Bring a Friend Break a Board', 'Sydenham, Concord, Auburn', '2027-02-22', '2027-02-28', 'In class', '4 and up', 'Free', 0, 'Free booking', '', 'Bring a friend to class this week. Every friend learns a power kick and breaks a real board, and takes home a certificate.'],
+    ['bring-a-friend', 'Bring a Friend Break a Board workshop', 'Marrickville', '2027-02-27', '2027-02-27', '1:30pm', '4 and up', 'Free', 60, 'Free booking', '', 'A one-hour workshop for members and their friends. Every friend learns a power kick, breaks a real board and takes home a certificate.'],
+    ['parents-week', 'Parents\' Bonding Week', 'All', '2027-03-01', '2027-03-07', 'In class', 'Parents and children', 'Free', 0, 'Free booking', '', 'Parents step onto the mats and train with their child for a class. No experience or uniform needed.'],
+    ['womens', 'International Women\'s Day self-defence', 'All', '2027-03-08', '2027-03-08', 'Evening', 'Women 15 and up', 'Free', 30, 'Free booking', '', 'A practical self-defence class for women, run by AMA instructors. Bring a friend, sister or mum.'],
+    ['belt-prep', 'Colour Belt Prep Session', 'All', '2027-03-20', '2027-03-20', 'Morning', 'Colour belts', '$25 (draft)', 30, 'Free booking', '', cb],
+    ['awareness', 'Harmony Day', 'All', '2027-03-21', '2027-03-21', '', 'Everyone', '', 0, 'Info only', '', 'Celebrating the many cultures that make up the AMA family.'],
+    ['grading', 'Concord Grading', 'Concord', '2027-03-23', '2027-03-23', 'Grading times sent by the Toolkit', 'Colour belts', 'Grading fee', 0, 'Grading (Toolkit)', '', gr],
+    ['grading', 'Sylvania Grading', 'Sylvania', '2027-03-24', '2027-03-24', 'Grading times sent by the Toolkit', 'Colour belts', 'Grading fee', 0, 'Grading (Toolkit)', '', gr],
+    ['closure', 'Easter: closed', 'All', '2027-03-26', '2027-03-29', '', '', '', 0, 'Info only', '', 'All academies are closed Good Friday to Easter Monday.'],
+    ['grading', 'Marrickville Grading', 'Marrickville', '2027-03-30', '2027-04-02', 'Grading times sent by the Toolkit', 'Colour belts', 'Grading fee', 0, 'Grading (Toolkit)', '', gr],
+    ['grading', 'Auburn Grading', 'Auburn', '2027-04-02', '2027-04-02', 'Grading times sent by the Toolkit', 'Colour belts', 'Grading fee', 0, 'Grading (Toolkit)', '', gr],
+    ['holiday-camp', 'Autumn holiday camp', 'Marrickville', '2027-04-12', '2027-04-23', '9:00am to 3:00pm', '5 to 13', '$80 a day, $70 a day for 5+ days', 50, 'Camp page', '', camp],
+    ['pno', 'Autumn Parents\' Night Out', 'Marrickville', '2027-04-17', '2027-04-17', '4:00pm to 7:00pm', '3 to 12', '$60', 40, "Parents' Night Out page", '', 'Three hours of games, martial arts, pizza and a movie while parents enjoy a night off.'],
+    ['closure', 'Anzac Day public holiday', 'All', '2027-04-25', '2027-04-25', '', '', '', 0, 'Info only', '', 'Anzac Day.'],
+    ['bb-prep', 'Black Belt Prep Session 1', 'Marrickville', '2027-05-01', '2027-05-01', 'Morning', 'Black belt candidates', 'Part of Black Belt prep', 0, 'Prep sessions', '', bbp],
+    ['workshop', 'Patterns and Weapons Intensive', 'Marrickville', '2027-05-02', '2027-05-02', '10:00am to 1:00pm', '8 and up', '$45 (draft)', 30, 'Free booking', '', 'Three hours on patterns and weapons with senior instructors. Leave with sharper technique and a clear plan to practise at home.'],
+    ['workshop', 'Sylvania Patterns and Weapons Workshop', 'Sylvania', '2027-05-08', '2027-05-08', 'Morning', '8 and up', '$35 (draft)', 20, 'Free booking', '', 'A small-group workshop on patterns and weapons at AMA Sylvania.'],
+    ['bootcamp', 'Mother\'s Day Bootcamp', 'All', '2027-05-09', '2027-05-09', 'Morning', 'Mums and kids', 'Free', 40, 'Free booking', '', 'A fun, sweaty workout for mums and their kids. Every mum is welcome, members or not.'],
+    ['bb-prep', 'Black Belt Prep Session 2', 'Marrickville', '2027-05-15', '2027-05-15', 'Morning', 'Black belt candidates', 'Part of Black Belt prep', 0, 'Prep sessions', '', bbp],
+    ['challenge', 'Splits on Chairs Week', 'All', '2027-05-15', '2027-05-21', 'In class', 'All students', 'Free', 0, 'Info only', '', 'A week of flexibility challenges. Take a before photo, train all week, and see how far you get.'],
+    ['championships', 'AMA Charity Championships', 'Marrickville', '2027-05-23', '2027-05-23', 'All day', 'All students', 'Entry $40 (draft), spectators free', 200, 'Free booking', '', 'AMA\'s tournament for every level, raising money for charity. Compete, cheer and celebrate together.'],
+    ['bb-prep', 'Black Belt Prep Session 3', 'Marrickville', '2027-05-29', '2027-05-29', 'Morning', 'Black belt candidates', 'Part of Black Belt prep', 0, 'Prep sessions', '', bbp],
+    ['bb-prep', 'Black Belt Prep Session 4', 'Marrickville', '2027-06-12', '2027-06-12', 'Morning', 'Black belt candidates', 'Part of Black Belt prep', 0, 'Prep sessions', '', bbp],
+    ['closure', 'King\'s Birthday public holiday', 'All', '2027-06-14', '2027-06-14', '', '', '', 0, 'Info only', '', 'King\'s Birthday public holiday.'],
+    ['belt-prep', 'Colour Belt Prep Session', 'All', '2027-06-19', '2027-06-19', 'Morning', 'Colour belts', '$25 (draft)', 30, 'Free booking', '', cb],
+    ['grading', 'Concord Grading', 'Concord', '2027-06-22', '2027-06-22', 'Grading times sent by the Toolkit', 'Colour belts', 'Grading fee', 0, 'Grading (Toolkit)', '', gr],
+    ['grading', 'Sylvania Grading', 'Sylvania', '2027-06-23', '2027-06-23', 'Grading times sent by the Toolkit', 'Colour belts', 'Grading fee', 0, 'Grading (Toolkit)', '', gr],
+    ['grading', 'Auburn Grading', 'Auburn', '2027-06-25', '2027-06-25', 'Grading times sent by the Toolkit', 'Colour belts', 'Grading fee', 0, 'Grading (Toolkit)', '', gr],
+    ['bb-grading', 'Black Belt Grading', 'Marrickville', '2027-06-26', '2027-06-26', 'All day', 'Black belt candidates', 'Grading fee', 0, 'Grading (Toolkit)', '', 'The biggest day of the AMA year: black belt candidates grade in front of the master instructors and their families.'],
+    ['grading', 'Marrickville Grading', 'Marrickville', '2027-06-28', '2027-07-01', 'Grading times sent by the Toolkit', 'Colour belts', 'Grading fee', 0, 'Grading (Toolkit)', '', gr],
+    ['holiday-camp', 'Winter holiday camp', 'Marrickville', '2027-07-05', '2027-07-16', '9:00am to 3:00pm', '5 to 13', '$80 a day, $70 a day for 5+ days', 50, 'Camp page', '', camp],
+    ['theme-week', 'Superhero Outfit Week', 'All', '2027-07-12', '2027-07-18', 'In class', 'All students', 'Free', 0, 'Info only', '', 'Come to class dressed as your favourite superhero. Friends are welcome to train in costume too.'],
+    ['registration', 'Registration Week', 'All', '2027-07-26', '2027-08-01', 'Class times', 'All ages', 'Free trial class', 0, 'Free booking', '', 'New term, new start. Try a class free at any AMA academy.'],
+    ['bring-a-friend', 'Bring a Friend Break a Board', 'Sydenham, Concord, Auburn', '2027-08-02', '2027-08-08', 'In class', '4 and up', 'Free', 0, 'Free booking', '', 'Bring a friend to class this week. Every friend learns a power kick and breaks a real board, and takes home a certificate.'],
+    ['bring-a-friend', 'Bring a Friend Break a Board workshop', 'Marrickville', '2027-08-07', '2027-08-07', '1:30pm', '4 and up', 'Free', 60, 'Free booking', '', 'A one-hour workshop for members and their friends. Every friend learns a power kick, breaks a real board and takes home a certificate.'],
+    ['awareness', 'Bullying No Way Week', 'All', '2027-08-09', '2027-08-15', 'In class + free workshop', 'All ages', 'Free', 40, 'Free booking', '', 'A week on standing up to bullying safely, with a free workshop open to the public and a guide for parents.'],
+    ['parents-week', 'Parents\' Bonding Week', 'All', '2027-08-23', '2027-08-29', 'In class', 'Parents and children', 'Free', 0, 'Free booking', '', 'Parents step onto the mats and train with their child for a class. No experience or uniform needed.'],
+    ['bootcamp', 'Father\'s Day Bootcamp', 'All', '2027-09-05', '2027-09-05', 'Morning', 'Dads and kids', 'Free', 40, 'Free booking', '', 'A fun, sweaty workout for dads and their kids. Every dad is welcome, members or not.'],
+    ['belt-prep', 'Colour Belt Prep Session', 'All', '2027-09-11', '2027-09-11', 'Morning', 'Colour belts', '$25 (draft)', 30, 'Free booking', '', cb],
+    ['grading', 'Concord Grading', 'Concord', '2027-09-14', '2027-09-14', 'Grading times sent by the Toolkit', 'Colour belts', 'Grading fee', 0, 'Grading (Toolkit)', '', gr],
+    ['grading', 'Sylvania Grading', 'Sylvania', '2027-09-15', '2027-09-15', 'Grading times sent by the Toolkit', 'Colour belts', 'Grading fee', 0, 'Grading (Toolkit)', '', gr],
+    ['grading', 'Auburn Grading', 'Auburn', '2027-09-17', '2027-09-17', 'Grading times sent by the Toolkit', 'Colour belts', 'Grading fee', 0, 'Grading (Toolkit)', '', gr],
+    ['grading', 'Marrickville Grading', 'Marrickville', '2027-09-20', '2027-09-23', 'Grading times sent by the Toolkit', 'Colour belts', 'Grading fee', 0, 'Grading (Toolkit)', '', gr],
+    ['holiday-camp', 'Spring holiday camp', 'Marrickville', '2027-09-27', '2027-10-08', '9:00am to 3:00pm', '5 to 13', '$80 a day, $70 a day for 5+ days', 50, 'Camp page', '', camp],
+    ['closure', 'Labour Day public holiday', 'All', '2027-10-04', '2027-10-04', '', '', '', 0, 'Info only', '', 'Labour Day public holiday. Camp is closed.'],
+    ['bb-prep', 'Black Belt Prep Session 1', 'Marrickville', '2027-10-09', '2027-10-09', 'Morning', 'Black belt candidates', 'Part of Black Belt prep', 0, 'Prep sessions', '', bbp],
+    ['buddy', 'Buddy Week', 'All', '2027-10-16', '2027-10-22', 'In class', 'All ages', 'Free', 0, 'Free booking', '', 'Bring a buddy to class all week. Every buddy who trains earns your child stars, and the school with the most buddies wins.'],
+    ['bb-prep', 'Black Belt Prep Session 2', 'Marrickville', '2027-10-23', '2027-10-23', 'Morning', 'Black belt candidates', 'Part of Black Belt prep', 0, 'Prep sessions', '', bbp],
+    ['bb-prep', 'Black Belt Prep Session 3', 'Marrickville', '2027-11-06', '2027-11-06', 'Morning', 'Black belt candidates', 'Part of Black Belt prep', 0, 'Prep sessions', '', bbp],
+    ['bb-prep', 'Black Belt Prep Session 4', 'Marrickville', '2027-11-20', '2027-11-20', 'Morning', 'Black belt candidates', 'Part of Black Belt prep', 0, 'Prep sessions', '', bbp],
+    ['belt-prep', 'Colour Belt Prep Session', 'All', '2027-11-21', '2027-11-21', 'Morning', 'Colour belts', '$25 (draft)', 30, 'Free booking', '', cb],
+    ['bb-grading', '4th Dan and above Black Belt Grading', 'Marrickville', '2027-11-27', '2027-11-27', 'All day', 'Senior black belts', '', 0, 'Info only', '', 'AMA\'s most senior black belts grade for 4th Dan and above, in front of family, students and the master instructors.'],
+    ['grading', 'Concord Grading', 'Concord', '2027-11-30', '2027-11-30', 'Grading times sent by the Toolkit', 'Colour belts', 'Grading fee', 0, 'Grading (Toolkit)', '', gr],
+    ['grading', 'Sylvania Grading', 'Sylvania', '2027-12-01', '2027-12-01', 'Grading times sent by the Toolkit', 'Colour belts', 'Grading fee', 0, 'Grading (Toolkit)', '', gr],
+    ['grading', 'Auburn Grading', 'Auburn', '2027-12-03', '2027-12-03', 'Grading times sent by the Toolkit', 'Colour belts', 'Grading fee', 0, 'Grading (Toolkit)', '', gr],
+    ['bb-grading', 'Black Belt Grading', 'Marrickville', '2027-12-04', '2027-12-04', 'All day', 'Black belt candidates', 'Grading fee', 0, 'Grading (Toolkit)', '', 'The biggest day of the AMA year: black belt candidates grade in front of the master instructors and their families.'],
+    ['grading', 'Marrickville Grading', 'Marrickville', '2027-12-06', '2027-12-09', 'Grading times sent by the Toolkit', 'Colour belts', 'Grading fee', 0, 'Grading (Toolkit)', '', gr],
+    ['pno', 'Christmas Parents\' Night Out', 'Marrickville', '2027-12-18', '2027-12-18', '4:00pm to 7:00pm', '3 to 12', '$60', 40, "Parents' Night Out page", '', 'A Christmas party for the kids, with games, martial arts, pizza and a movie, while parents get a night off before Christmas.'],
+    ['holiday-camp', 'Summer holiday camp', 'Marrickville', '2027-12-22', '2027-12-30', '9:00am to 3:00pm', '5 to 13', '$80 a day, $70 a day for 5+ days', 50, 'Camp page', '', camp + ' Runs 22, 23, 29 and 30 December, then through January.'],
+    ['closure', 'Christmas: closed', 'All', '2027-12-24', '2027-12-28', '', '', '', 0, 'Info only', '', 'All academies are closed for Christmas.'],
+    ['closure', 'New Year: closed', 'All', '2027-12-31', '2028-01-01', '', '', '', 0, 'Info only', '', 'All academies are closed for New Year.']
+  ];
+  const owners = function (k, sc) { return (k === 'holiday-camp' || k === 'pno') ? { Marrickville: 'Hakan' } : {}; };
+  let n = 0;
+  return S.map(function (s) {
+    n++; const K = EVCAL.kinds[s[0]] || ['', 'Retention', 'Grown-up'];
+    return { id: 'E27' + ('0' + n).slice(-2), on: true, kind: s[0], title: s[1], schools: s[2], start: s[3], end: s[4], times: s[5], ages: s[6], price: s[7], cap: s[8], booking: s[9], link: s[10], blurb: s[11],
+      job: K[1], look: K[2], owners: owners(s[0], s[2]), data: { draft: true } };
+  });
+}
+function evcalEnsureSeed_(by) {
+  const sh = evcalSheet_(); if (sh.getLastRow() > 1) return 0;
+  const rows = evcalSeed_().map(function (e) { return evcalRowVals_(e, 'Draft from the 2026 calendar'); });
+  sh.getRange(2, 1, rows.length, EVCAL.headers.length).setNumberFormat('@').setValues(rows);
+  return rows.length;
+}
+// bookings per calendar event, from the Community Growth Day lists it is linked to
+function evcalBookedCounts_() {
+  const out = {}; let evs = [], pps = [];
+  try { evs = staffSheet_(EVT.cgd.ev, EVT.evCols).getDataRange().getValues().slice(1); pps = staffSheet_(EVT.cgd.pp, EVT.ppCols).getDataRange().getValues().slice(1); } catch (e) { return out; }
+  const cal = {}; evs.forEach(function (r) { const d = evcalJ_(r[4]); if (d.cal) cal[String(r[0])] = String(d.cal).split('|')[0]; });
+  pps.forEach(function (r) { const c = cal[String(r[1])]; if (!c || /^(cancelled|test)/i.test(String(r[5]))) return; out[c] = (out[c] || 0) + 1; });
+  return out;
+}
+// the Community Growth Day list a calendar event books into, one per school (made the first time it is needed)
+function evcalLink_(e, school) {
+  const key = e.id + '|' + school, E = staffSheet_(EVT.cgd.ev, EVT.evCols), v = E.getDataRange().getValues();
+  for (let i = 1; i < v.length; i++) { const d = evcalJ_(v[i][4]); if (v[i][0] && d.cal === key) return { id: String(v[i][0]), row: i + 1, data: d }; }
+  const id = 'CG' + Date.now().toString(36).toUpperCase() + Math.floor(Math.random() * 90 + 10);
+  const data = { cal: key, start: e.times, end: e.end !== e.start ? e.end : '', price: e.price, cap: e.cap || '', ages: e.ages, friends: /lead/i.test(e.job) ? 'Yes' : 'Members', nonm: /lead/i.test(e.job) ? 'Yes' : 'No',
+    obj: /lead/i.test(e.job) ? 'New trials' : 'Retention', growth: 'Events calendar page: ' + EVCAL.pageBase + '?e=' + e.id };
+  E.appendRow([id, "'" + e.start, school, e.title, JSON.stringify(data), 'Events calendar', new Date()]);
+  return { id: id, row: E.getLastRow(), data: data };
+}
+// once a day: free-booking events in the next 60 days get their lists in the hub, so staff see them (availability, shifts, check-in)
+function evcalEnsureSoon_() {
+  const today = Utilities.formatDate(new Date(), CONFIG.timezone, 'yyyy-MM-dd'), lim = Utilities.formatDate(new Date(Date.now() + EVCAL.soonDays * 864e5), CONFIG.timezone, 'yyyy-MM-dd');
+  let n = 0; evcalRows_().forEach(function (e) { if (!e.on || e.booking !== 'Free booking' || e.end < today || e.start > lim) return; evcalSchoolsOf_(e).forEach(function (s) { evcalLink_(e, s); n++; }); });
+  return n;
+}
+function evcalPublic_(e, counts) {
+  const n = (counts || {})[e.id] || 0, full = e.cap > 0 && n >= e.cap;
+  const theme = evcalThemes_()[Number(e.start.slice(5, 7)) - 1] || ['', ''];
+  return { id: e.id, title: e.title, kind: e.kind, kindLabel: (EVCAL.kinds[e.kind] || [''])[0], job: e.job, look: e.look, schools: evcalSchoolsOf_(e), start: e.start, end: e.end, times: e.times, ages: e.ages,
+    price: e.price, booking: e.booking, link: e.link, blurb: e.blurb, img: e.data.img || '', theme: theme[0], colour: theme[1], draft: !!e.data.draft,
+    open: e.booking === 'Free booking' && !full, full: full, urgency: !e.cap ? '' : full ? 'Full' : n >= e.cap * 0.85 ? 'Last few spots' : n >= e.cap * 0.5 ? 'Filling up' : '' };
+}
+/* public: every event that is on (no counts, no owners, no staff notes) */
+function evcalPub_() {
+  const ck = CacheService.getScriptCache(), hit = ck.get('evcal_pub'); if (hit) return JSON.parse(hit);
+  const counts = evcalBookedCounts_(), out = { ok: true, live: EVCAL.live, year: EVCAL.year, themes: evcalThemes_(), schools: EVCAL.schools,
+    events: evcalRows_().filter(function (e) { return e.on; }).map(function (e) { return evcalPublic_(e, counts); }).sort(function (a, b) { return a.start < b.start ? -1 : a.start > b.start ? 1 : 0; }) };
+  try { ck.put('evcal_pub', JSON.stringify(out), 300); } catch (e) { }
+  return out;
+}
+function evcalPeople_() { return staffSheet_(EVT.cgd.pp, EVT.ppCols).getDataRange().getValues().slice(1).map(function (r, i) { return { row: i + 2, id: String(r[0]), eid: String(r[1]), name: String(r[2]), mobile: String(r[3]), type: String(r[4]), status: String(r[5]), data: evcalJ_(r[6]) }; }).filter(function (x) { return x.id; }); }
+/* public: who invited you (first names only) */
+function evcalRef_(ref) {
+  ref = String(ref || '').replace(/[^A-Z0-9]/gi, '').toUpperCase().slice(0, 12); if (!ref) return { ok: true };
+  const p = evcalPeople_().filter(function (x) { return x.data.bookingId === ref; });
+  if (!p.length) return { ok: true };
+  return { ok: true, by: String(p[0].name).trim().split(/\s+/)[0], parent: String(p[0].data.parent || '').trim().split(/\s+/)[0] };
+}
+/* public: book a free event. One row per person in the event's Community Growth Day list for that school. */
+function evcalBook_(b) {
+  const s = function (x, n) { return String(x == null ? '' : x).replace(/[<>]/g, '').trim().slice(0, n || 200); };
+  const e = evcalRows_().filter(function (x) { return x.id === s(b.id, 20) && x.on; })[0];
+  if (!e) return { ok: false, error: 'That event is not taking bookings. Please call us on (02) 9569 1943.' };
+  if (e.booking !== 'Free booking') return { ok: false, error: 'This event books on its own page.' };
+  const today = Utilities.formatDate(new Date(), CONFIG.timezone, 'yyyy-MM-dd'); if (e.end < today) return { ok: false, error: 'This event has finished.' };
+  const school = s(b.school, 40), schools = evcalSchoolsOf_(e); if (schools.indexOf(school) < 0) return { ok: false, error: 'Please pick a school.' };
+  let day = s(b.day, 10); if (!day || day < e.start || day > e.end) day = e.start;
+  const first = s(b.first, 60), last = s(b.last, 60), email = s(b.email, 120).toLowerCase(), mob = String(s(b.mobile, 20)).replace(/\D/g, '').replace(/^61(?=4)/, '0');
+  if (!first || !last) return { ok: false, error: 'Please add your first and last name.' };
+  if (!/^04\d{8}$/.test(mob)) return { ok: false, error: 'Please enter an Australian mobile number, like 0412 345 678.' };
+  if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { ok: false, error: 'Please check your email.' };
+  const people = (b.people || []).slice(0, 8).map(function (k) { return { name: s(k.name, 80), age: s(k.age, 3) }; }).filter(function (k) { return k.name; });
+  if (!people.length) return { ok: false, error: 'Please add who is coming.' };
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const counts = evcalBookedCounts_(); if (EVCAL.live && e.cap && (counts[e.id] || 0) + people.length > e.cap) return { ok: false, full: true, error: 'Sorry, there are not enough places left. Please call us on (02) 9569 1943.' };
+    const L = evcalLink_(e, school), all = evcalPeople_(), have = {}; all.forEach(function (p) { have[String(p.data.bookingId || '')] = 1; });
+    const AB = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let id = ''; do { id = 'EV'; for (let q = 0; q < 6; q++) id += AB.charAt(Math.floor(Math.random() * AB.length)); } while (have[id]);
+    const ref = String(b.ref || '').replace(/[^A-Z0-9]/gi, '').toUpperCase().slice(0, 12); let refBy = '';
+    if (ref) { const rr = all.filter(function (p) { return p.data.bookingId === ref; })[0]; if (rr) refBy = String(rr.data.parent || rr.name).trim() + ' (' + ref + ')'; }
+    let member = false; try { const sh = SpreadsheetApp.openById(HUB.sheetId).getSheetByName(EFC_LIVE.tab), H = EFC_LIVE.headers, iM = H.indexOf('Mobile'); if (sh && sh.getLastRow() > 1) member = sh.getRange(2, iM + 1, sh.getLastRow() - 1, 1).getValues().some(function (r) { return String(r[0] || '').replace(/\D/g, '').slice(-9) === mob.slice(-9); }); } catch (x) { }
+    const status = EVCAL.live ? 'Booked' : 'TEST (not live yet)', now = new Date(), P = staffSheet_(EVT.cgd.pp, EVT.ppCols);
+    const u = b.utm || {}, src = refBy ? 'Invited by a member' : (u.utm_source || u.fbclid) ? 'Facebook or Instagram' : u.gclid ? 'Google' : 'Events page';
+    const rows = people.map(function (k) {
+      const data = { age: k.age, parent: first + ' ' + last, email: email, day: day, bookingId: id, cal: e.id, broughtBy: refBy, source: src, notes: s(b.notes, 300), photos: b.photos ? 'Yes' : 'No', marketing: b.marketing ? 'Yes' : 'No' };
+      return ['EP' + Date.now().toString(36).toUpperCase() + Math.floor(Math.random() * 900 + 100), L.id, k.name, mob, refBy ? 'Friend of a member' : member ? 'Member' : 'Non-member', status, JSON.stringify(data), 'Events page', now];
+    });
+    P.getRange(P.getLastRow() + 1, 1, rows.length, rows[0].length).setValues(rows);
+    try { CacheService.getScriptCache().remove('evcal_pub'); } catch (x) { }
+    if (EVCAL.live && EVCAL.ghlOn) { try { evcalGhl_(e, first, last, mob, email, b); } catch (x) { Logger.log('evcalGhl_ ' + x); } }
+    return { ok: true, id: id, live: EVCAL.live, share: EVCAL.pageBase + '?e=' + e.id + '&ref=' + id, day: day, school: school,
+      message: EVCAL.live ? '' : 'Bookings open soon. This was a test booking, so nothing was sent.' };
+  } finally { lock.releaseLock(); }
+}
+function evcalGhl_(e, first, last, mob, email, b) {
+  const r = ghlPost_('/contacts/upsert', { locationId: CONFIG.locationId, firstName: first, lastName: last, email: email || undefined, phone: normalisePhone_(mob) || undefined,
+    tags: ['ama event', 'event ' + String(e.title).toLowerCase().slice(0, 40)], source: 'AMA events page' });
+  return r.code < 300;
+}
+/* staff (kind 'evcal'): management see it; Mark, Sarah, Hakan, Ridvan, Busra and Laurie change it */
+function evcal_(who, b) {
+  if (!mgmtCanSee_(who)) return { ok: false, error: 'Management only.' };
+  const by = String(who.name || ''), me = by.toLowerCase().split(' ')[0], can = EVCAL.editors.indexOf(me) > -1, act = String(b.act || 'list');
+  if (act === 'list') {
+    const seeded = evcalEnsureSeed_(by), counts = evcalBookedCounts_(); let staff = [];
+    try { staff = payMeta_().people.map(function (p) { return p.name; }); } catch (e) { }
+    const L = {}; try { staffSheet_(EVT.cgd.ev, EVT.evCols).getDataRange().getValues().slice(1).forEach(function (r) { const d = evcalJ_(r[4]); if (d.cal) { const k = String(d.cal).split('|'); (L[k[0]] = L[k[0]] || []).push({ id: String(r[0]), school: k[1] }); } }); } catch (e) { }
+    return { ok: true, can: can, seeded: seeded, live: EVCAL.live, year: EVCAL.year, pageBase: EVCAL.pageBase, schools: EVCAL.schools, bookings: EVCAL.bookings, jobs: EVCAL.jobs,
+      kinds: Object.keys(EVCAL.kinds).map(function (k) { return { k: k, l: EVCAL.kinds[k][0], job: EVCAL.kinds[k][1], look: EVCAL.kinds[k][2] }; }), themes: evcalThemes_(), staff: staff,
+      events: evcalRows_().map(function (e) { delete e.row; e.booked = counts[e.id] || 0; e.lists = L[e.id] || []; return e; }) };
+  }
+  if (!can) return { ok: false, error: 'Only Mark, Sarah, Hakan, Ridvan, Busra and Laurie can change the events calendar.' };
+  const s = function (x, n) { return String(x == null ? '' : x).replace(/[<>]/g, '').trim().slice(0, n || 200); };
+  const ymd = function (x) { x = s(x, 10); return /^\d{4}-\d{2}-\d{2}$/.test(x) ? x : ''; };
+  const sh = evcalSheet_(), all = evcalRows_(), find = function (id) { return all.filter(function (x) { return x.id === String(id); })[0]; };
+  const done = function (x) { try { CacheService.getScriptCache().remove('evcal_pub'); } catch (e) { } return x; };
+  if (act === 'themes') {
+    const t = (b.themes || []).slice(0, 12).map(function (x) { return [s(x[0], 40), /^#[0-9a-f]{6}$/i.test(String(x[1])) ? String(x[1]) : '#888888']; });
+    if (t.length !== 12) return { ok: false, error: 'Twelve months needed.' };
+    PropertiesService.getScriptProperties().setProperty('EVCAL_THEMES', JSON.stringify(t)); return done({ ok: true });
+  }
+  if (act === 'save' || act === 'dup' || act === 'shift') {
+    const ex = b.id ? find(b.id) : null; if ((act !== 'save' || b.id) && !ex) return { ok: false, error: 'Event not found.' };
+    let e = Object.assign({}, ex || { on: true, data: {}, owners: {} });
+    if (act === 'save') {
+      const f = b.ev || {};
+      ['title', 'kind', 'job', 'look', 'schools', 'times', 'ages', 'price', 'booking', 'link', 'blurb'].forEach(function (k) { if (f[k] != null) e[k] = s(f[k], k === 'blurb' ? 600 : k === 'link' ? 300 : 120); });
+      if (f.kind != null && !EVCAL.kinds[e.kind]) e.kind = 'community';
+      if (f.on != null) e.on = !!f.on; if (f.cap != null) e.cap = Math.max(0, Math.min(999, Math.round(+f.cap || 0)));
+      if (f.start != null) e.start = ymd(f.start); if (f.end != null) e.end = ymd(f.end) || e.start;
+      if (f.owners) { const o = {}; Object.keys(f.owners).forEach(function (k) { if (EVCAL.schools.indexOf(k) > -1 && f.owners[k]) o[k] = s(f.owners[k], 60); }); e.owners = o; }
+      if (f.img != null) { e.data = Object.assign({}, e.data); e.data.img = /^https:\/\//.test(String(f.img)) ? s(f.img, 300) : ''; }
+      if (f.notes != null) { e.data = Object.assign({}, e.data); e.data.notes = s(f.notes, 600); }
+      e.data = Object.assign({}, e.data); delete e.data.draft;
+    } else if (act === 'dup') { e = Object.assign({}, ex, { title: ex.title + ' (copy)', on: false, data: Object.assign({}, ex.data) }); delete e.data.draft; }
+    else { const d = Math.max(-366, Math.min(366, Math.round(+b.days || 0))), mv = function (x) { const t = new Date(x + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + d); return t.toISOString().slice(0, 10); }; e.start = mv(e.start); e.end = mv(e.end || e.start); }
+    if (!e.title) return { ok: false, error: 'Add a title.' }; if (!e.start) return { ok: false, error: 'Add a start date.' }; if (e.end < e.start) e.end = e.start;
+    if (!e.job && EVCAL.kinds[e.kind]) e.job = EVCAL.kinds[e.kind][1]; if (!e.look) e.look = (EVCAL.kinds[e.kind] || ['', '', 'Grown-up'])[2];
+    if (act === 'dup' || !ex) { let n = all.length + 1, id; do { id = 'E' + String(e.start).slice(2, 4) + String(n).padStart(2, '0'); n++; } while (find(id)); e.id = id; sh.appendRow(evcalRowVals_(e, by)); return done({ ok: true, id: e.id }); }
+    sh.getRange(ex.row, 1, 1, EVCAL.headers.length).setValues([evcalRowVals_(e, by)]);
+    // keep the linked Community Growth Day lists in step (title and date)
+    try { const E = staffSheet_(EVT.cgd.ev, EVT.evCols), v = E.getDataRange().getValues(); for (let i = 1; i < v.length; i++) { const d = evcalJ_(v[i][4]); if (d.cal && String(d.cal).split('|')[0] === e.id) E.getRange(i + 1, 2, 1, 3).setValues([["'" + e.start, String(v[i][2]), e.title]]); } } catch (x) { }
+    return done({ ok: true, id: e.id });
+  }
+  if (act === 'setup') { const e = find(b.id); if (!e) return { ok: false, error: 'Event not found.' }; const made = evcalSchoolsOf_(e).map(function (sc) { return evcalLink_(e, sc).id; }); return { ok: true, lists: made.length }; }
+  return { ok: false, error: 'Unknown action.' };
+}
+// 29 Nov 2026: run once to draft the 2027 events calendar from the 2026 one (does nothing if it already has events)
+function evcalSetup29Nov() { Logger.log(evcalEnsureSeed_('setup') + ' events drafted'); }
