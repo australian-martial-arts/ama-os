@@ -67,8 +67,9 @@ D.events.forEach(e => {
   e.slug = e.kind === 'closure' ? '' : s;
   const list = (P.kinds[e.kind] || P.kinds.default).filter(have), i = perKind[e.kind] = (perKind[e.kind] || 0) + 1;
   const n = list.length ? list[(i - 1) % list.length] : home;
-  e.photo = /^https:\/\//.test(e.img || '') ? e.img : n ? pic(n) : '';
-  e.photoBig = /^https:\/\//.test(e.img || '') ? e.img : n ? picBig(n) : '';
+  const own = (P.events || {})[e.id]; if (own && !/^https:\/\//.test(e.img || '')) e.img = own;
+  e.photo = /^(https:\/\/|\/)/.test(e.img || '') ? e.img : n ? pic(n) : '';
+  e.photoBig = /^(https:\/\/|\/)/.test(e.img || '') ? e.img : n ? picBig(n) : '';
 });
 
 const tpl = fs.readFileSync(path.join(HERE, 'template.html'), 'utf8');
