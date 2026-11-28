@@ -7243,11 +7243,53 @@ body.pf-saving #pfWrap button,body.pf-saving #pfSheet button{opacity:.45;pointer
     return '<div class="hr-card" style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px"><tr style="text-align:left"><th style="padding:4px 8px">' + ({ week: 'Week', month: 'Month', quarter: 'Quarter', year: 'Year' })[F.by] + '</th><th style="padding:4px 8px">Upgrades</th><th style="padding:4px 8px">Downgrades</th><th style="padding:4px 8px">Switches</th><th style="padding:4px 8px">Net change a week</th></tr>' +
       L.map(function(g){ return '<tr style="border-top:1px solid #3a4a40"><td style="padding:4px 8px"><b>' + esc(g.l) + '</b></td><td style="padding:4px 8px" class="mv-up">' + g.up + '</td><td style="padding:4px 8px" class="mv-dn">' + g.dn + '</td><td style="padding:4px 8px">' + g.sw + '</td><td style="padding:4px 8px" class="' + (g.net >= 0 ? 'mv-up' : 'mv-dn') + '">' + money(g.net) + '</td></tr>'; }).join('') + '</table></div>';
   }
+  /* 29 Nov 2026 (Mark): REVENUE MOVEMENT. Starting weekly value + new + upgrades - downgrades - cancellations +/- price changes = ending,
+     for the period and school picked above, including families who have since left. Plus "downgraded, then left" and "upgraded, then left". */
+  var R = null, RT = ['New', 'Upgrade', 'Downgrade', 'Cancelled', 'Other'];
+  function ymdTs(s){ return new Date(String(s) + 'T00:00:00').getTime(); }
+  function rBlank(){ var o = { n: {}, v: {}, net: 0 }; RT.forEach(function(t){ o.n[t] = 0; o.v[t] = 0; }); return o; }
+  function rAdd(o, type, d){ var t = RT.indexOf(type) > -1 ? type : 'Other'; o.n[t]++; o.v[t] += d; o.net += d; }
+  function cash(n){ n = Math.round(Number(n || 0)); return '$' + Math.abs(n).toLocaleString('en-AU'); }
+  function sgn(n){ n = Math.round(Number(n || 0)); return (n < 0 ? '−' : n > 0 ? '+' : '') + cash(n); }
+  function cell(o, t){ return o.n[t] ? '<span class="' + (o.v[t] < 0 ? 'mv-dn' : o.v[t] > 0 ? 'mv-up' : '') + '">' + sgn(o.v[t]) + '</span> <span class="hr-m">(' + o.n[t] + ')</span>' : '<span class="hr-m">–</span>'; }
+  function revHtml(){
+    if (!R) return '<div class="hr-card hr-m">Loading revenue movement...</div>';
+    if (!R.ok) return '<div class="hr-card hr-m">' + esc(R.error || 'Revenue movement could not load.') + '</div>';
+    if (!R.fam.length) return '<div class="hr-card hr-m">Revenue movement is still being built from EFC history. Check back soon.</div>';
+    var r = range(), A = r[0], B = Math.min(r[1], Date.now() + 864e5), start = 0, S = rBlank(), G = {}, fl = [];
+    R.fam.forEach(function(f){ if (F.school && f[0] !== F.school) return; var ev = f[4];
+      ev.forEach(function(e, i){ var t = ymdTs(e[0]), d = e[3] - e[2];
+        if (e[1] === 'Opening' || t < A) { start += d; return; }
+        if (t >= B) return;
+        rAdd(S, e[1], d);
+        if (F.by !== 'none') { var k = bucket(t), g = G[k[0]] = G[k[0]] || (function(){ var x = rBlank(); x.k = k[0]; x.l = k[1]; return x; })(); rAdd(g, e[1], d); }
+        if (e[1] === 'Cancelled' && !e[4]) for (var j = i - 1; j >= 0; j--) { var p = ev[j]; if (t - ymdTs(p[0]) > 90 * 864e5 || p[1] === 'Opening') break; if (p[1] === 'Downgrade' || p[1] === 'Upgrade') { fl.push({ type: p[1], f: f, p: p, e: e }); break; } }
+      }); });
+    var end = start + S.net, pct = start ? S.net / start * 100 : 0;
+    var tile = function(v, l, cls){ return '<div><b class="' + (cls || '') + '">' + v + '</b><span>' + l + '</span></div>'; };
+    var h = '<div class="hr-card"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:baseline"><b>Revenue movement</b><span class="hr-m">weekly membership value, including families who have since left</span></div>' +
+      '<div class="mv-k" style="margin-top:8px">' + tile(cash(start), 'Starting a week') + tile(sgn(S.v.New), 'New (' + S.n.New + ')', 'mv-up') + tile(sgn(S.v.Upgrade), 'Upgrades (' + S.n.Upgrade + ')', 'mv-up') +
+      tile(sgn(S.v.Downgrade), 'Downgrades (' + S.n.Downgrade + ')', 'mv-dn') + tile(sgn(S.v.Cancelled), 'Cancelled (' + S.n.Cancelled + ')', 'mv-dn') + tile(sgn(S.v.Other), 'Price changes (' + S.n.Other + ')', S.v.Other < 0 ? 'mv-dn' : 'mv-up') +
+      tile(cash(end), 'Ending a week') + tile((S.net >= 0 ? '+' : '−') + Math.abs(pct).toFixed(1) + '%', 'Change ' + sgn(S.net) + ' a week', S.net >= 0 ? 'mv-up' : 'mv-dn') + '</div>';
+    var L = Object.keys(G).map(function(k){ return G[k]; }).sort(function(a, b){ return a.k - b.k; }), run = start;
+    L.forEach(function(g){ g.s = run; run += g.net; g.e = run; });
+    if (L.length > 1) {
+      var th = function(x){ return '<th style="padding:4px 8px;white-space:nowrap">' + x + '</th>'; }, td = function(x, b){ return '<td style="padding:4px 8px;white-space:nowrap">' + (b ? '<b>' + x + '</b>' : x) + '</td>'; };
+      h += '<div style="overflow-x:auto;margin-top:10px"><table style="width:100%;border-collapse:collapse;font-size:13px"><tr style="text-align:left">' + th(({ week: 'Week', month: 'Month', quarter: 'Quarter', year: 'Year' })[F.by] || 'Month') + th('Start') + th('New') + th('Upgrades') + th('Downgrades') + th('Cancelled') + th('Price changes') + th('Net') + th('End') + '</tr>' +
+        L.slice().reverse().map(function(g){ return '<tr style="border-top:1px solid #3a4a40">' + td(esc(g.l), 1) + td(cash(g.s)) + td(cell(g, 'New')) + td(cell(g, 'Upgrade')) + td(cell(g, 'Downgrade')) + td(cell(g, 'Cancelled')) + td(cell(g, 'Other')) + td('<span class="' + (g.net >= 0 ? 'mv-up' : 'mv-dn') + '">' + sgn(g.net) + '</span>', 1) + td(cash(g.e)) + '</tr>'; }).join('') + '</table></div>';
+    }
+    var dl = fl.filter(function(x){ return x.type === 'Downgrade'; }), ul = fl.filter(function(x){ return x.type === 'Upgrade'; });
+    h += '<div class="mv-ft"><button type="button" class="hr-b' + (F.fl === 'Downgrade' ? ' on' : '') + '" data-mvfl="Downgrade">Downgraded, then left within 90 days: ' + dl.length + '</button><button type="button" class="hr-b' + (F.fl === 'Upgrade' ? ' on' : '') + '" data-mvfl="Upgrade">Upgraded, then left within 90 days: ' + ul.length + '</button></div>';
+    if (F.fl) { var X = F.fl === 'Downgrade' ? dl : ul; h += X.length ? X.sort(function(a, b){ return ymdTs(b.e[0]) - ymdTs(a.e[0]); }).map(function(x){ var dd = function(s){ var d = new Date(ymdTs(s)); return d.getDate() + ' ' + MON[d.getMonth()]; };
+        return '<div style="border-top:1px solid #3a4a40;padding:6px 0;font-size:13px"><b>' + esc(x.f[1] || x.f[2] || 'Family') + '</b> <span class="hr-m">' + esc(x.f[0]) + (x.f[2] ? ' · ' + esc(x.f[2]) : '') + '</span><br>' + (x.type === 'Downgrade' ? 'Downgraded ' : 'Upgraded ') + dd(x.p[0]) + ' (' + sgn(x.p[3] - x.p[2]) + ' a week: ' + esc(x.p[5]) + ' → ' + esc(x.p[6]) + '), then left ' + dd(x.e[0]) + ' (' + sgn(x.e[3] - x.e[2]) + ' a week)' + (x.f[3] ? ' <button type="button" class="hr-b" data-mvfam="' + esc(x.f[3]) + '">Open family</button>' : '') + '</div>'; }).join('') : '<div class="hr-m" style="margin-top:6px">None in this period.</div>'; }
+    h += '<div class="hr-m" style="margin-top:8px;font-size:12px">Each change counts in the week it happened: a family who upgraded and later left shows the upgrade, then the full amount lost when they left. New and Cancelled include a brother or sister joining or leaving. History from 1 Jan 2026; starting value is what families were paying on 31 Dec 2025. Membership fees left out.' + (R.pending ? ' Still building ' + R.pending + ' families.' : '') + '</div></div>';
+    return h;
+  }
   function money(n){ n = Number(n || 0); return (n < 0 ? '-' : '+') + '$' + Math.abs(n).toFixed(Math.abs(n) % 1 ? 2 : 0); }
   function shell(inner){ var w = E('mvWrap'); if (!w) { w = document.createElement('div'); w.id = 'mvWrap'; w.className = 'hr-wrap'; document.body.appendChild(w); } w.innerHTML = '<div class="hr-box" style="max-width:900px">' + inner + '</div>'; return w; }
   function close(){ var w = E('mvWrap'); if (w) w.remove(); if (location.hash === '#moves') history.replaceState(null, '', location.pathname); }
-  function top(){ return '<div class="hr-top"><h2>Upgrades and downgrades</h2><div><button type="button" class="hr-b" data-mvref>Refresh</button> <button type="button" class="hr-b" data-mvx>Close</button></div></div>'; }
-  function load(){ shell(top() + '<p class="hr-m">Loading...</p>'); P({ act: 'list' }).then(function(j){ if (!j || !j.ok) { shell(top() + '<p>' + esc((j && j.error) || 'Could not load.') + '</p>'); return; } D = j; draw(); }).catch(function(){ shell(top() + '<p>Could not load.</p>'); }); }
+  function top(){ return '<div class="hr-top"><h2>Revenue, upgrades and downgrades</h2><div><button type="button" class="hr-b" data-mvref>Refresh</button> <button type="button" class="hr-b" data-mvx>Close</button></div></div>'; }
+  function load(){ shell(top() + '<p class="hr-m">Loading...</p>'); R = null; P({ act: 'revenue' }).then(function(j){ R = j || { ok: false }; if (D && E('mvWrap')) draw(); }).catch(function(){ R = { ok: false }; }); P({ act: 'list' }).then(function(j){ if (!j || !j.ok) { shell(top() + '<p>' + esc((j && j.error) || 'Could not load.') + '</p>'); return; } D = j; draw(); }).catch(function(){ shell(top() + '<p>Could not load.</p>'); }); }
   function inPer(m){ var r = range(); return m.at >= r[0] && m.at < r[1]; }
   function draw(){
     var all = D.items.filter(function(m){ return inPer(m) && (!F.school || m.school === F.school); });
@@ -7259,7 +7301,7 @@ body.pf-saving #pfWrap button,body.pf-saving #pfSheet button{opacity:.45;pointer
       '<div class="mv-ft"><span class="hr-m">Period</span><select data-mvper>' + PER.map(function(p){ return '<option value="' + p[0] + '"' + (F.per === p[0] ? ' selected' : '') + '>' + p[1] + '</option>'; }).join('') + '</select>' +
       (F.per === 'cu' ? '<input type="date" data-mvfrom value="' + esc(F.from) + '" style="background:transparent;border:1px solid #3a4a40;border-radius:8px;padding:5px 8px;color:inherit;font:inherit;font-size:13px"> to <input type="date" data-mvto value="' + esc(F.to) + '" style="background:transparent;border:1px solid #3a4a40;border-radius:8px;padding:5px 8px;color:inherit;font:inherit;font-size:13px">' : '') +
       ' <select data-mvschool><option value="">All schools</option>' + D.schools.map(function(s){ return '<option' + (F.school === s ? ' selected' : '') + '>' + esc(s) + '</option>'; }).join('') + '</select>' +
-      ' <span class="hr-m">Break down by</span>' + seg('by', 'week', 'Week') + seg('by', 'month', 'Month') + seg('by', 'quarter', 'Quarter') + seg('by', 'year', 'Year') + seg('by', 'none', 'Off') + '</div>' +
+      ' <span class="hr-m">Break down by</span>' + seg('by', 'week', 'Week') + seg('by', 'month', 'Month') + seg('by', 'quarter', 'Quarter') + seg('by', 'year', 'Year') + seg('by', 'none', 'Off') + '</div>' + revHtml() + '<div style="margin:14px 0 4px"><b>Upgrades and downgrades to follow up</b> <span class="hr-m">(families still with us)</span></div>' +
       '<div class="mv-k"><div><b class="mv-up">' + ups.length + '</b><span>Upgrades</span></div><div><b class="mv-dn">' + dns.length + '</b><span>Downgrades</span></div>' +
       '<div><b class="' + (net >= 0 ? 'mv-up' : 'mv-dn') + '">' + money(net) + '</b><span>Net change a week</span></div><div><b>' + nosign.length + '</b><span>No signed agreement</span></div><div><b>' + noreason.length + '</b><span>Downgrades with no reason</span></div></div>' +
       breakdown(all) +
@@ -7285,6 +7327,7 @@ body.pf-saving #pfWrap button,body.pf-saving #pfSheet button{opacity:.45;pointer
     if (t === E('mvWrap')) { close(); return; }
     if (t.closest('[data-mvx]')) { close(); return; }
     if (t.closest('[data-mvref]')) { load(); return; }
+    if ((x = t.closest('[data-mvfl]'))) { var fv = x.getAttribute('data-mvfl'); F.fl = F.fl === fv ? '' : fv; draw(); return; }
     if ((x = t.closest('[data-mvf]'))) { F[x.getAttribute('data-mvf')] = x.getAttribute('data-v'); draw(); return; }
     if ((x = t.closest('[data-mvwhy]'))) { var id = x.getAttribute('data-mvwhy'), r = x.getAttribute('data-r'), m = D.items.filter(function(z){ return z.id === id; })[0], note = r === 'Other' ? (prompt('What was the reason?') || '') : ''; if (r === 'Other' && !note) return; if (m && m.reason === r && r !== 'Other') r = ''; x.disabled = true; P({ act: 'reason', id: id, reason: r, note: note }).then(function(j){ if (j && j.ok && m) { m.reason = r; if (note) m.notes = (m.notes ? m.notes + '\n' : '') + note; } draw(); }); return; }
     if ((x = t.closest('[data-mvok]'))) { var id2 = x.getAttribute('data-mvok'), undo = x.getAttribute('data-undo'), m2 = D.items.filter(function(z){ return z.id === id2; })[0], n2 = undo ? '' : (prompt('Checked: what did you find? (optional, e.g. agreed by phone, form to follow)') || ''); x.disabled = true; P({ act: 'checked', id: id2, undo: undo ? 1 : 0, note: n2 }).then(function(j){ if (j && j.ok && m2) { m2.checkedBy = undo ? '' : String((window.AMA_HUB_USER || {}).name || 'me'); if (n2) m2.notes = (m2.notes ? m2.notes + '\n' : '') + n2; } draw(); }); return; }
