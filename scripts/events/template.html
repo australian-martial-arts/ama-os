@@ -35,8 +35,8 @@ img{max-width:100%;display:block}
 .kick{font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:#d5ddd8;font-weight:500}
 .top h1{font-size:clamp(36px,6.4vw,68px);line-height:1.04;margin:10px 0 14px;font-weight:700;color:var(--y);max-width:760px}
 .top p{margin:0;color:#e6ece8;max-width:560px;font-size:16px}
-.theme{display:inline-flex;align-items:center;gap:8px;margin-top:18px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.2);border-radius:999px;padding:6px 14px 6px 8px;font-size:13px}
-.theme i{width:14px;height:14px;border-radius:50%;display:inline-block}
+.theme{display:inline-flex;align-items:center;gap:12px;margin-top:22px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.28);border-radius:999px;padding:9px 22px 9px 10px;font-size:19px;font-weight:600}.theme small{font-size:12px;text-transform:uppercase;letter-spacing:.14em;opacity:.85;font-weight:600}
+.theme i{width:48px;height:16px;border-radius:99px;display:inline-block;box-shadow:inset 0 0 0 1px rgba(255,255,255,.4)}
 /* filter bar */
 .bar{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.95);backdrop-filter:saturate(1.4) blur(8px);-webkit-backdrop-filter:saturate(1.4) blur(8px);border-bottom:1px solid var(--line)}
 .bar .wrap{display:flex;gap:8px;align-items:center;padding-top:10px;padding-bottom:10px}
@@ -57,10 +57,10 @@ img{max-width:100%;display:block}
 .next h2{font-size:clamp(24px,3vw,34px);line-height:1.12;margin:8px 0 8px;color:var(--brand)}
 .lbl{font-size:12px;letter-spacing:.14em;text-transform:uppercase;font-weight:600;color:var(--g)}
 /* month */
-.mh{display:flex;align-items:baseline;gap:12px;margin:38px 0 14px;flex-wrap:wrap}
+.mh{display:flex;align-items:center;gap:14px 18px;margin:44px 0 16px;flex-wrap:wrap}
 .mh h2{font-size:clamp(26px,3.4vw,36px);margin:0;color:var(--brand)}
-.mh .th{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--mut)}
-.mh .th i{width:34px;height:9px;border-radius:99px;display:inline-block;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)}
+.mh .th{display:inline-flex;align-items:center;gap:12px;font-size:20px;font-weight:700;color:var(--brand);background:#fff;border-radius:999px;padding:8px 20px 8px 10px;box-shadow:0 2px 10px rgba(0,61,41,.08)}.mh .th small{font-size:12px;text-transform:uppercase;letter-spacing:.14em;color:var(--mut);font-weight:600}
+.mh .th i{width:56px;height:16px;border-radius:99px;display:inline-block;box-shadow:inset 0 0 0 1px rgba(0,0,0,.1)}
 .closed{font-size:13.5px;color:var(--mut);margin:-4px 0 14px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .closed b{font-weight:600;color:#6d5b5b}
 .closed span{background:#eef0ed;border-radius:999px;padding:3px 10px}
@@ -106,9 +106,11 @@ img{max-width:100%;display:block}
 .yr .mo{background:#fff;border:1px solid var(--line);border-radius:18px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 4px 18px rgba(16,36,27,.05)}
 .yr .mo.now{box-shadow:0 0 0 3px var(--y),0 8px 26px rgba(16,36,27,.12)}
 .yr .mo.past{opacity:.55}
-.yr .bh{padding:16px 18px 14px;color:#fff;position:relative;min-height:86px}
+.yr .bh{padding:16px 18px 18px;color:#fff;position:relative;min-height:132px}
 .yr .bh.lt{color:var(--ink)}
-.yr .bh h3{margin:0;font-size:24px;line-height:1.1;font-weight:800;letter-spacing:-.01em}
+.yr .bh h3{margin:0;font-size:17px;line-height:1.2;font-weight:700;opacity:.95}
+.yr .bh .of{display:block;margin-top:14px;font-size:11.5px;text-transform:uppercase;letter-spacing:.16em;font-weight:600;opacity:.85}
+.yr .bh .tn{display:block;font-size:clamp(26px,2.6vw,32px);line-height:1.08;font-weight:800;letter-spacing:-.01em}
 .yr .bh .th{font-size:13px;opacity:.92;margin-top:4px;font-weight:500}
 .yr .bh .bl{position:absolute;right:14px;top:14px;font-size:10.5px;text-transform:uppercase;letter-spacing:.12em;font-weight:700;background:rgba(255,255,255,.9);color:var(--ink);border-radius:99px;padding:3px 9px}
 .yr .bh .nowtag{display:inline-block;margin-top:8px;font-size:11px;font-weight:700;background:var(--y);color:var(--ink);border-radius:99px;padding:2px 9px}
@@ -166,7 +168,7 @@ footer .wrap{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:28px}footer h4
   .top .in{padding-top:30px;padding-bottom:28px}
   .bar .wrap{flex-wrap:wrap;row-gap:8px}.bar .sel{flex:1}.chips{order:3;flex:0 0 100%;margin:0 -16px;padding:0 16px}
   .grid .hd{font-size:9.5px}.cell{min-height:66px;font-size:10.5px;padding:3px}.pill{white-space:normal;font-size:10px;padding:1px 4px}
-  .mnav h2{min-width:0;font-size:20px}
+  .mnav h2{min-width:0;font-size:20px}.mh .th{font-size:17px}.theme{font-size:16px}
   .eh{min-height:440px}.eh .in{padding-top:120px}.eh .when{font-size:15px}
   body.ev{padding-bottom:76px}
 }
@@ -267,7 +269,7 @@ footer .wrap{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:28px}footer h4
     L.slice(0, 60).forEach(function (e) { var k = e.start.slice(0, 7); if (k < t.slice(0, 7)) k = t.slice(0, 7); if (!months[k]) { months[k] = { ev: [], cl: [] }; order.push(k); } (e.kind === 'closure' ? months[k].cl : months[k].ev).push(e); });
     var h = F.type === 'holidays' ? '' : nextUp(L);
     order.forEach(function (k) { var m = Number(k.slice(5, 7)) - 1, th = D.themes[m] || ['', '#ccc'], M = months[k];
-      h += '<section><div class="mh"><h2>' + MON[m] + ' ' + k.slice(0, 4) + '</h2>' + (theme(m) ? '<span class="th"><i style="background:' + belt(m)[1] + '"></i>Month of ' + esc(theme(m)) + '</span>' : '') + '</div>' +
+      h += '<section><div class="mh"><h2>' + MON[m] + ' ' + k.slice(0, 4) + '</h2>' + (theme(m) ? '<span class="th"><i style="background:' + belt(m)[1] + '"></i><small>Month of</small> ' + esc(theme(m)) + '</span>' : '') + '</div>' +
         (M.cl.length ? '<div class="closed"><b>Closed:</b>' + M.cl.map(function (e) { return '<span>' + esc(span(e)) + ' · ' + esc(e.title.replace(/:\s*closed$/i, '')) + (e.schools.length < 5 ? ' (' + esc(where(e)) + ')' : '') + '</span>'; }).join('') + '</div>' : '') +
         (M.ev.length ? '<div class="cards">' + M.ev.map(card).join('') + '</div>' : '') + '</section>'; });
     return h + (L.length > 60 ? '<p class="m">Showing the next 60. Use Month or Year to see more.</p>' : '');
@@ -275,7 +277,7 @@ footer .wrap{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:28px}footer h4
   function monthView() {
     if (!F.mo) { var t = today(), y0 = String(D.year); F.mo = t.slice(0, 4) <= y0 ? t.slice(0, 7) : y0 + '-01'; }
     var y = +F.mo.slice(0, 4), m = +F.mo.slice(5, 7) - 1, first = new Date(y, m, 1), lead = (first.getDay() + 6) % 7, days = new Date(y, m + 1, 0).getDate(), th = D.themes[m] || ['', '#ccc'], t = today();
-    var h = '<div class="mnav"><button type="button" class="chip" data-mo="-1" aria-label="Previous month">&larr;</button><h2>' + MON[m] + ' ' + y + '</h2><button type="button" class="chip" data-mo="1" aria-label="Next month">&rarr;</button><span style="display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--mut)"><i style="width:34px;height:9px;border-radius:99px;display:inline-block;background:' + belt(m)[1] + '"></i>Month of ' + esc(theme(m)) + '</span></div><div class="grid">';
+    var h = '<div class="mnav"><button type="button" class="chip" data-mo="-1" aria-label="Previous month">&larr;</button><h2>' + MON[m] + ' ' + y + '</h2><button type="button" class="chip" data-mo="1" aria-label="Next month">&rarr;</button><span class="mh" style="margin:0"><span class="th"><i style="background:' + belt(m)[1] + '"></i><small>Month of</small> ' + esc(theme(m)) + '</span></span></div><div class="grid">';
     ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].forEach(function (w) { h += '<div class="hd">' + w + '</div>'; });
     for (var i = 0; i < lead; i++) h += '<div class="cell x"></div>';
     for (var dd = 1; dd <= days; dd++) {
@@ -295,7 +297,7 @@ footer .wrap{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:28px}footer h4
       var key = ym[0] + '-' + ('0' + (ym[1] + 1)).slice(-2), b = belt(ym[1]), now = key === td.slice(0, 7), past = key < td.slice(0, 7);
       var E = D.events.filter(function (e) { var s0 = e.start.slice(0, 7), s1 = (e.end || e.start).slice(0, 7); return shown(e) && (s0 === key || (e.kind !== 'closure' && s0 < key && s1 >= key)); });
       if (!E.length && ym[0] < D.year) return;
-      h += '<section class="mo' + (now ? ' now' : '') + (past ? ' past' : '') + '"><div class="bh' + (b[2] ? ' lt' : '') + '" style="background:' + b[1] + '"><h3>' + MON[ym[1]] + (ym[0] !== D.year ? ' ' + ym[0] : '') + '</h3>' + (theme(ym[1]) ? '<div class="th">Month of ' + esc(theme(ym[1])) + '</div>' : '') + '<span class="bl">' + esc(b[0]) + '</span>' + (now ? '<span class="nowtag">This month</span>' : '') + '</div><ul>' +
+      h += '<section class="mo' + (now ? ' now' : '') + (past ? ' past' : '') + '"><div class="bh' + (b[2] ? ' lt' : '') + '" style="background:' + b[1] + '"><h3>' + MON[ym[1]] + (ym[0] !== D.year ? ' ' + ym[0] : '') + '</h3>' + (theme(ym[1]) ? '<span class="of">Month of</span><span class="tn">' + esc(theme(ym[1])) + '</span>' : '') + '<span class="bl">' + esc(b[0]) + '</span>' + (now ? '<span class="nowtag">This month</span>' : '') + '</div><ul>' +
         (E.length ? E.map(function (e) {
           var d = dt(e.start), d2 = e.end && e.end !== e.start ? dt(e.end) : null, ds = e.start.slice(0, 7) < key ? 'Until ' + (d2 ? d2.getDate() : '') : d.getDate() + (d2 ? (d2.getMonth() === d.getMonth() ? '–' + d2.getDate() : ' – ' + d2.getDate() + ' ' + SM[d2.getMonth()]) : '');
           var c = cls(e);
@@ -309,7 +311,7 @@ footer .wrap{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:28px}footer h4
     var body = F.view === 'month' ? monthView() : F.view === 'year' ? yearView() : listView();
     return (D.live ? '' : '<div class="test">Preview: this page is not public yet. Bookings are test bookings.</div>') +
       siteHead() + '<header class="top">' + img(D.homePhoto, 'Australian Martial Arts Academy students lined up in class', true) + '<div class="wrap in"><div class="kick">Australian Martial Arts Academy</div><h1>What’s on at AMA</h1><p>Holiday camps, gradings, Bring a Friend, Parents’ Week and more at Auburn, Concord, Marrickville, Sydenham and Sylvania. Tap any event to see the details and book.</p>' +
-      (th && th[0] ? '<div class="theme"><i style="width:30px;border-radius:99px;background:' + th[1] + '"></i>' + MON[m] + ': Month of ' + esc(th[0]) + '</div>' : '') + '</div></header>' +
+      (th && th[0] ? '<div class="theme"><i style="background:' + th[1] + '"></i><small>' + MON[m] + ' is the month of</small> ' + esc(th[0]) + '</div>' : '') + '</div></header>' +
       bar() + '<main class="wrap">' + body + '<div class="more"><button type="button" class="btn ghost" data-ics-all>Add ' + (F.school ? esc(F.school) + ' events' : 'all events') + ' to my calendar</button><a class="btn ghost" href="' + TEL + '">Questions? ' + PHONE + '</a></div></main>' + foot();
   }
   var NAV = [['Academy', SITE + '/about-us/'], ['Programs', SITE + '/getting-started/'], ['Locations & Timetables', SITE + '/#locations'], ['Parties & Holidays', SITE + '/school-holiday-camps/'], ['Events', ROOT, 1], ['Shop', SITE + '/shop/']];
@@ -372,7 +374,7 @@ footer .wrap{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:28px}footer h4
       '<div class="acts">' + (can ? '<a class="btn" href="' + esc(bk) + '"' + (bk === '#bk' ? ' data-tobk' : '') + '>Book now</a>' : '') + '<button type="button" class="btn glass" data-share>Share with a friend</button></div></div></section><div class="stripe" style="background:' + esc(th) + '"></div>' +
       '<main class="wrap">' + (REFBY && REFBY.by ? '<div class="inv"><b>' + esc(REFBY.by) + '</b> has invited you' + (REFBY.parent ? ' (from ' + esc(REFBY.parent) + '’s family)' : '') + '. Book below to come along together.</div>' : '<div id="invSlot"></div>') +
       '<div class="facts"><div class="fact"><span>When</span><b>' + esc(span(e)) + '</b></div>' + (times(e) ? '<div class="fact"><span>Time</span><b>' + esc(times(e)) + '</b></div>' : '') +
-      '<div class="fact"><span>Where</span><b>' + esc(e.schools.length === 1 ? (WHERE[e.schools[0]] || e.schools[0]) : where(e)) + '</b></div>' + (e.ages ? '<div class="fact"><span>Who</span><b>' + esc(e.ages) + '</b></div>' : '') +
+      (e.kind !== 'closure' && theme(Number(e.start.slice(5, 7)) - 1) ? '<div class="fact"><span>Month of</span><b><i style="display:inline-block;width:30px;height:10px;border-radius:99px;margin-right:8px;vertical-align:1px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.1);background:' + belt(Number(e.start.slice(5, 7)) - 1)[1] + '"></i>' + esc(theme(Number(e.start.slice(5, 7)) - 1)) + '</b></div>' : '') + '<div class="fact"><span>Where</span><b>' + esc(e.schools.length === 1 ? (WHERE[e.schools[0]] || e.schools[0]) : where(e)) + '</b></div>' + (e.ages ? '<div class="fact"><span>Who</span><b>' + esc(e.ages) + '</b></div>' : '') +
       (price(e) && e.kind !== 'closure' ? '<div class="fact"><span>Cost</span><b>' + esc(price(e)) + '</b></div>' : '') + '</div>' +
       '<div class="two"><div><div class="box"><p class="lede">' + esc(e.blurb) + '</p>' + (k.what.length ? '<h2 style="margin-top:16px">What happens</h2><ul class="steps">' + k.what.map(function (w) { return '<li>' + esc(w) + '</li>'; }).join('') + '</ul>' + (k.bring ? '<p style="margin:12px 0 0"><b>Bring:</b> ' + esc(k.bring) + '</p>' : '') : '') + '</div>' +
       '<div class="box" style="margin-top:16px"><h2>Add it to your calendar</h2><div class="share"><button type="button" class="chip" data-ics>Apple or Outlook</button><a class="chip" target="_blank" rel="noopener" href="' + esc(gcal(e)) + '">Google Calendar</a></div>' +
