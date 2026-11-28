@@ -1,0 +1,33 @@
+# AMA events calendar: rebuilds the public event pages from the hub's Events calendar, so the calendar opens instantly
+# and every event has its own page Google can read. Uses only the hub's public calendar (no keys). Commits only when
+# something changed. Pages also check the hub in the background, so places left and full events update straight away.
+name: Events calendar publish
+on:
+  schedule: [{ cron: '7,37 * * * *' }]
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['scripts/events/**']
+concurrency: { group: events-publish, cancel-in-progress: false }
+permissions: { contents: write }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main }
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: cd scripts/events && npm install --no-audit --no-fund --silent
+      - name: Build preview (/events-new/)
+        run: OUT=site/events-new ROOT=/events-new/ node scripts/events/build.mjs
+      - name: Commit if changed
+        run: |
+          git config user.name "AMA events bot"
+          git config user.email "events-bot@users.noreply.github.com"
+          git add site/events-new
+          if git diff --cached --quiet; then echo "No changes"; exit 0; fi
+          git commit -q -m "Events calendar: refresh pages from the hub"
+          for i in 1 2 3; do git pull -q --rebase origin main && git push -q origin HEAD:main && exit 0; sleep 5; done
+          exit 1

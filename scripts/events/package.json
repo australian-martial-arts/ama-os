@@ -1,0 +1,1 @@
+{ "name": "ama-events-build", "private": true, "type": "module", "dependencies": { "jsdom": "24.1.3", "sharp": "0.33.5" } }
