@@ -21179,7 +21179,7 @@ function dpaRun_(st, ctx) {
       } else if (nowS - fAt >= 30 * 60) {
         pIn.wait = 0;
         const mm = mgr && mgr !== fl ? (ctx.dry ? 'mob' : payPersonMobile_(mgr)) : '';
-        if (mm) say(mm, dpaText_('mgrCheck', o), payFirst_(mgr)); dpaCc_(dpaText_('mgrCheck', o), mgr, send);
+        if (mm && !UPD.on) say(mm, dpaText_('mgrCheck', o), payFirst_(mgr)); dpaCc_(dpaText_('mgrCheck', o), mgr, send); // 29 Nov 2026: on the Staff updates list instead
         log('Forgot to clock on', name, school, shift, 'Said they were here but did not clock on in Deputy within 30 min', pIn.reply || '', r.Id, 'Needs checking');
       }
     }
@@ -23306,7 +23306,9 @@ var DPA_CC = { on: true, to: ['hakan', 'mark', 'sarah'] }; // 24 Nov 2026 (Mark)
 function geoKm_(a, b) { const R = 6371, r = Math.PI / 180, dLa = (b[0] - a[0]) * r, dLo = (b[1] - a[1]) * r; const h = Math.sin(dLa / 2) * Math.sin(dLa / 2) + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(dLo / 2) * Math.sin(dLo / 2); return 2 * R * Math.asin(Math.sqrt(h)); }
 function dpaCc_(txt, already, send) {
   const a = String(already || '').toLowerCase().split(' ')[0];
-  try { if (send) updAdd_(txt, UPD.on ? (/Needs cover|Check they are there/.test(updType_(txt)) && a ? payFirst_(a) : '') : ['Mark', 'Hakan', 'Sarah'].concat(a && ['mark', 'hakan', 'sarah'].indexOf(a) < 0 ? [payFirst_(a)] : []).join(', ')); } catch (e) { Logger.log('upd ' + e); } // 29 Nov 2026: Staff updates list
+  // 29 Nov 2026 (Mark): the only instant text is a possible no-show (no clock-on and no reply): manager on duty (already texted) plus Mark, Hakan and Sarah. Everything else is on the Staff updates list and the 8:30pm summary.
+  const texted = []; if (send && UPD.on && updType_(txt) === 'Needs cover') { if (a) texted.push(payFirst_(a)); UPD.to.forEach(function (p) { if (p === a) return; try { const m = payPersonMobile_(p); if (m && sendSms_(m, txt)) texted.push(payFirst_(p)); } catch (e) { Logger.log('upd urgent ' + p + ': ' + e); } }); }
+  try { if (send) updAdd_(txt, UPD.on ? texted.join(', ') : ['Mark', 'Hakan', 'Sarah'].concat(a && ['mark', 'hakan', 'sarah'].indexOf(a) < 0 ? [payFirst_(a)] : []).join(', ')); } catch (e) { Logger.log('upd ' + e); } // 29 Nov 2026: Staff updates list
   if (UPD.on) return; // 29 Nov 2026: no more copies by text; they are on the live list
   if (!DPA_CC.on || !send) return;
   DPA_CC.to.forEach(function (p) { if (p === a) return; try { const m = payPersonMobile_(p); if (m) sendSms_(m, 'FYI: ' + txt); } catch (e) { Logger.log('dpa cc ' + p + ': ' + e); } });
@@ -24984,7 +24986,7 @@ function smsAudit29Nov() {
    - "may need cover" still goes straight to the manager on duty (someone has to act now);
    - nothing else is texted one by one; Mark, Hakan and Sarah get at most one short "updates" text every 2 hours (7am-9pm),
      only when there is something new they have not already seen in the hub, with what happened and a link to the live list. */
-const UPD = { on: false, tab: 'Staff updates', to: ['mark', 'hakan', 'sarah'], gapMins: 120, from: 7, until: 21,
+const UPD = { on: true, /* 29 Nov 2026 9:14am: approved by Mark (one summary a day; instant text only when someone may not turn up) */ tab: 'Staff updates', to: ['mark', 'hakan', 'sarah'], hour: 20, minute: 30,
   link: 'https://train.australianmartialarts.com.au/admin#updates',
   headers: ['Id', 'At', 'Type', 'School', 'Person', 'Text', 'Urgent', 'Texted', 'Handled by', 'Handled at'] };
 function updSheet_() {
@@ -25033,24 +25035,27 @@ function upd_(who, b) {
 }
 /* the one short text: what is new since they last looked (in the hub or in the last text), no more than once every 2 hours */
 function updNudgeText_(items) {
-  const by = {}; items.forEach(function (x) { (by[x.school || 'Other'] = by[x.school || 'Other'] || []).push(x); });
-  const short = function (x) { const f = String(x.person || '').split(' ')[0] || 'Someone';
-    return x.type === 'Needs cover' ? f + ' no-show (cover?)' : x.type === 'Off the roster' ? f + ' off the roster' : x.type === 'Clocked on away' ? f + ' clocked on away from school'
-      : x.type === 'Late' ? f + ' clocked on late' : x.type === 'Not rostered' ? f + ' clocked on, not rostered' : x.type === 'Check they are there' ? f + ' says here, not clocked on' : x.type === 'End of day' ? 'end-of-day Deputy check' : f + ': ' + x.type.toLowerCase(); };
-  const parts = Object.keys(by).map(function (s) { const L = by[s]; return s + ': ' + L.slice(0, 3).map(short).join(', ') + (L.length > 3 ? ' +' + (L.length - 3) + ' more' : ''); });
-  return 'AMA staff updates (' + items.length + ' new). ' + parts.join('. ') + '. Live list: ' + UPD.link;
+  const ORDER = ['Needs cover', 'Off the roster', 'Check they are there', 'Clocked on away', 'Late', 'Not rostered', 'End of day', 'Update'];
+  const LBL = { 'Needs cover': ['no-show', 'no-shows'], 'Off the roster': ['off the roster', 'off the roster'], 'Check they are there': ['said here but not clocked on', 'said here but not clocked on'],
+    'Clocked on away': ['clocked on away from school', 'clocked on away from school'], 'Late': ['late clock-on', 'late clock-ons'], 'Not rostered': ['clocked on with no shift', 'clocked on with no shift'],
+    'End of day': ['end-of-day Deputy check', 'end-of-day Deputy checks'], 'Update': ['other update', 'other updates'] };
+  const by = {}; items.forEach(function (x) { const s = x.school || 'Other'; ((by[s] = by[s] || {})[x.type] = by[s][x.type] || []).push(String(x.person || '').split(' ')[0]); });
+  const parts = Object.keys(by).map(function (s) { return s + ': ' + ORDER.filter(function (t) { return by[s][t]; }).map(function (t) { const L = by[s][t], nm = L.filter(function (n, i) { return n && L.indexOf(n) === i; }), w = LBL[t] || [t, t];
+    return L.length + ' ' + (L.length === 1 ? w[0] : w[1]) + (nm.length ? ' (' + nm.join(', ') + ')' : ''); }).join(', '); });
+  return 'AMA staff updates today (' + items.length + '). ' + parts.join('. ') + '. See and tick off: ' + UPD.link;
 }
 function updNudge_(dry) {
-  const tz = CONFIG.timezone, now = new Date(), hr = Number(Utilities.formatDate(now, tz, 'H')); if (!dry && (hr < UPD.from || hr >= UPD.until)) return [];
-  const P = PropertiesService.getScriptProperties(), rows = updRows_(1), out = [];
+  const tz = CONFIG.timezone, now = new Date(), hr = Number(Utilities.formatDate(now, tz, 'H')), mi = Number(Utilities.formatDate(now, tz, 'm')), day = Utilities.formatDate(now, tz, 'yyyy-MM-dd');
+  if (!dry && (hr < UPD.hour || (hr === UPD.hour && mi < UPD.minute))) return [];
+  const P = PropertiesService.getScriptProperties(), rows = updRows_(1).filter(function (x) { return x.day === day; }), out = [];
   UPD.to.forEach(function (p) {
-    const seen = +(P.getProperty('UPD_SEEN_' + p) || 0), last = +(P.getProperty('UPD_NUDGE_' + p) || 0);
-    if (!dry && now - last < UPD.gapMins * 60000) return;
-    const items = rows.filter(function (x) { return x.t > Math.max(seen, last) && !x.handledBy && String(x.texted).toLowerCase().indexOf(p) < 0; });
+    if (!dry && P.getProperty('UPD_DAY_' + p) === day) return;
+    const seen = +(P.getProperty('UPD_SEEN_' + p) || 0), items = rows.filter(function (x) { return x.t > seen && !x.handledBy; });
+    if (!dry && UPD.on) P.setProperty('UPD_DAY_' + p, day); // one summary a day, and none if there is nothing they have not seen
     if (!items.length) return;
     const txt = updNudgeText_(items); out.push(p + ': ' + txt);
     if (dry || !UPD.on) return;
-    try { const m = payPersonMobile_(p); if (m && sendSms_(m, txt)) P.setProperty('UPD_NUDGE_' + p, String(now.getTime())); } catch (e) { Logger.log('upd nudge ' + p + ': ' + e); }
+    try { const m = payPersonMobile_(p); if (m) sendSms_(m, txt); } catch (e) { Logger.log('upd summary ' + p + ': ' + e); }
   });
   return out;
 }
