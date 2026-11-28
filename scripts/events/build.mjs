@@ -33,7 +33,8 @@ async function photos(P) {
     if (fs.existsSync(big) && fs.existsSync(small)) continue;
     if (!sharp) { console.log('sharp missing, skipping photo', name); continue; }
     try {
-      const r = await fetch(P.base + rel, { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36', Accept: 'image/avif,image/webp,image/*,*/*;q=0.8', Referer: 'https://www.australianmartialarts.com.au/' } });
+      const src = P.drive && P.drive[name] ? 'https://drive.usercontent.google.com/download?export=download&confirm=t&id=' + P.drive[name] : P.base + rel;
+      const r = await fetch(src, { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36', Accept: 'image/avif,image/webp,image/*,*/*;q=0.8', Referer: 'https://www.australianmartialarts.com.au/' } });
       const ct = r.headers.get('content-type') || ''; if (!r.ok || !/^image\//.test(ct)) throw new Error('HTTP ' + r.status + ' ' + ct + ' ' + (r.headers.get('server') || ''));
       const buf = Buffer.from(await r.arrayBuffer());
       await sharp(buf).rotate().resize({ width: 1600, withoutEnlargement: true }).webp({ quality: 72 }).toFile(big);
