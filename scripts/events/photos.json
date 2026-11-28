@@ -1,54 +1,150 @@
 {
-  "base": "https://www.australianmartialarts.com.au/wp-content/uploads/",
-  "files": {
-    "camp1": "2026/06/Camp-pic-3--scaled.jpg",
-    "camp2": "2026/06/DSC_0079-1.jpg",
-    "lineup": "2026/11/students-lined-up-in-martial-arts-gym-2-scaled.jpg",
-    "belts": "2026/07/Martial-Arts-Students-Celebrating-New-Belts-at-Gym.jpg",
-    "belts2": "2026/07/Martial-arts-student-adults-celebrating-with-new-belts-and-medals.jpg",
-    "beltgm": "2026/11/grandmaster-ridvan-presenting-belt-to-young-student-crop-v2.webp",
-    "family1": "2026/11/concord-martial-arts-family-class-parent-kids-hero.webp",
-    "family2": "2026/11/family-martial-arts-father-son-guard-hero.webp",
-    "family3": "2026/11/family-martial-arts-parent-kids-kneeling.webp",
-    "kick1": "2026/11/sylvania-martial-arts-boy-kick-pad-hero.webp",
-    "kick2": "2026/11/dragons-martial-arts-girl-pad-confidence-hero.webp",
-    "kiai1": "2026/11/dragons-martial-arts-boy-kiai-punch-hero.webp",
-    "kiai2": "2026/11/sydenham-martial-arts-girl-kiai-hero.webp",
-    "jump": "2026/11/sydenham-martial-arts-jumping-kicks-studio-hero.webp",
-    "ninja": "2026/11/ninjas-martial-arts-boy-punch-smile-hero.webp",
-    "ninja2": "2026/11/ninjas-martial-arts-girl-kiai-tight.webp",
-    "little": "2026/11/little-dragons-boys-laughing.webp",
-    "little2": "2026/11/little-dragons-boy-kick-pad.webp",
-    "staff": "2026/11/teens-martial-arts-girl-bo-staff.webp",
-    "patterns": "2026/11/ama-black-belt-club-girl-patterns-sydenham-banner.webp",
-    "bbadults": "2026/11/ama-black-belt-club-adults-training-marrickville.webp",
-    "bbgroup": "2026/11/ama-black-belt-grading-group-photo.webp",
-    "adultkick": "2026/11/sylvania-martial-arts-adult-kick-pad-hero.webp",
-    "spar": "2026/11/kickboxing-sparring-kick-hero.webp",
-    "fun1": "2026/07/Kids-on-obstacle-course-at-martial-arts-birthday-party.jpg",
-    "fun2": "2026/07/Birthday-Party-kid-happy-with-nerf-gun.jpg",
-    "fun3": "2026/07/Martial-Arts-Birthday-Party-Kids-Celebrating.jpg"
-  },
-  "home": "lineup",
-  "kinds": {
-    "holiday-camp": ["camp1", "camp2", "fun1"],
-    "registration": ["kick1", "kiai1", "little2", "jump"],
-    "bring-a-friend": ["kiai2", "kick2", "ninja", "little"],
-    "buddy": ["little", "ninja", "kiai2"],
-    "parents-week": ["family1", "family2", "family3"],
-    "bootcamp": ["family3", "family1"],
-    "womens": ["adultkick"],
-    "belt-prep": ["patterns", "staff", "ninja2"],
-    "workshop": ["staff", "patterns", "spar"],
-    "grading": ["belts", "beltgm", "belts2"],
-    "bb-prep": ["bbadults", "patterns"],
-    "bb-grading": ["bbgroup", "belts2"],
-    "pno": ["fun1", "fun3", "fun2"],
-    "challenge": ["kick2", "jump"],
-    "championships": ["spar", "jump"],
-    "theme-week": ["fun3", "ninja"],
-    "awareness": ["ninja2", "kiai1"],
-    "community": ["lineup", "family1"],
-    "default": ["lineup", "jump"]
-  }
+ "base": "https://www.australianmartialarts.com.au/wp-content/uploads/",
+ "files": {
+  "camp1": "2026/06/Camp-pic-3--scaled.jpg",
+  "camp2": "2026/06/DSC_0079-1.jpg",
+  "lineup": "2026/11/students-lined-up-in-martial-arts-gym-2-scaled.jpg",
+  "belts": "2026/07/Martial-Arts-Students-Celebrating-New-Belts-at-Gym.jpg",
+  "belts2": "2026/07/Martial-arts-student-adults-celebrating-with-new-belts-and-medals.jpg",
+  "beltgm": "2026/11/grandmaster-ridvan-presenting-belt-to-young-student-crop-v2.webp",
+  "family1": "2026/11/concord-martial-arts-family-class-parent-kids-hero.webp",
+  "family2": "2026/11/family-martial-arts-father-son-guard-hero.webp",
+  "family3": "2026/11/family-martial-arts-parent-kids-kneeling.webp",
+  "kick1": "2026/11/sylvania-martial-arts-boy-kick-pad-hero.webp",
+  "kick2": "2026/11/dragons-martial-arts-girl-pad-confidence-hero.webp",
+  "kiai1": "2026/11/dragons-martial-arts-boy-kiai-punch-hero.webp",
+  "kiai2": "2026/11/sydenham-martial-arts-girl-kiai-hero.webp",
+  "jump": "2026/11/sydenham-martial-arts-jumping-kicks-studio-hero.webp",
+  "ninja": "2026/11/ninjas-martial-arts-boy-punch-smile-hero.webp",
+  "ninja2": "2026/11/ninjas-martial-arts-girl-kiai-tight.webp",
+  "little": "2026/11/little-dragons-boys-laughing.webp",
+  "little2": "2026/11/little-dragons-boy-kick-pad.webp",
+  "staff": "2026/11/teens-martial-arts-girl-bo-staff.webp",
+  "patterns": "2026/11/ama-black-belt-club-girl-patterns-sydenham-banner.webp",
+  "bbadults": "2026/11/ama-black-belt-club-adults-training-marrickville.webp",
+  "bbgroup": "2026/11/ama-black-belt-grading-group-photo.webp",
+  "adultkick": "2026/11/sylvania-martial-arts-adult-kick-pad-hero.webp",
+  "spar": "2026/11/kickboxing-sparring-kick-hero.webp",
+  "fun1": "2026/07/Kids-on-obstacle-course-at-martial-arts-birthday-party.jpg",
+  "fun2": "2026/07/Birthday-Party-kid-happy-with-nerf-gun.jpg",
+  "fun3": "2026/07/Martial-Arts-Birthday-Party-Kids-Celebrating.jpg"
+ },
+ "home": "lineup",
+ "kinds": {
+  "holiday-camp": [
+   "camp1",
+   "camp2",
+   "fun1"
+  ],
+  "registration": [
+   "kick1",
+   "kiai1",
+   "little2",
+   "jump"
+  ],
+  "bring-a-friend": [
+   "kiai2",
+   "kick2",
+   "ninja",
+   "little"
+  ],
+  "buddy": [
+   "little",
+   "ninja",
+   "kiai2"
+  ],
+  "parents-week": [
+   "family1",
+   "family2",
+   "family3"
+  ],
+  "bootcamp": [
+   "family3",
+   "family1"
+  ],
+  "womens": [
+   "adultkick"
+  ],
+  "belt-prep": [
+   "patterns",
+   "staff",
+   "ninja2"
+  ],
+  "workshop": [
+   "staff",
+   "patterns",
+   "spar"
+  ],
+  "grading": [
+   "belts",
+   "beltgm",
+   "belts2"
+  ],
+  "bb-prep": [
+   "bbadults",
+   "patterns"
+  ],
+  "bb-grading": [
+   "bbgroup",
+   "belts2"
+  ],
+  "pno": [
+   "fun1",
+   "fun3",
+   "fun2"
+  ],
+  "challenge": [
+   "kick2",
+   "jump"
+  ],
+  "championships": [
+   "spar",
+   "jump"
+  ],
+  "theme-week": [
+   "fun3",
+   "ninja"
+  ],
+  "awareness": [
+   "ninja2",
+   "kiai1"
+  ],
+  "community": [
+   "lineup",
+   "family1"
+  ],
+  "default": [
+   "lineup",
+   "jump"
+  ]
+ },
+ "drive": {
+  "camp1": "1cC-M5YJ2zo_39p9f2UCGRX2KdyoxKbkt",
+  "camp2": "1ClTMDQlr1AaZ6iGbxBhm_NF-yPw8qCtG",
+  "lineup": "1WGmeN-LfM2Vy04unCUuYNJYmFj0dlEQE",
+  "belts": "1Z3TG-ERRAGvUw22_qaZmDjRNcoQXRqnI",
+  "belts2": "16MbalRZz2mwHy_1lRsbT9VKRGu8Hlaar",
+  "beltgm": "13dTiytYOq_UShjtOgWZ6etbm5mOg0nHd",
+  "family1": "1eWKwQ4jxo1WF_lrf2AxhfueBaBQV2aBk",
+  "family2": "1LEpfLsvKBE4NwmVwyo-f8pufMhWcYQOM",
+  "family3": "1bBVIPmr0SIJDw9NaZSHZ1GSA3NhvHvRb",
+  "kick1": "1wU0tyBFeElXTwh6GyqaixHbbFso4lH_e",
+  "kick2": "1ym9NPo5QmPc_OHHDbG4aoltEd9-AmD67",
+  "kiai1": "132tH7E3O55IO3bHR-buQ_XwMgknes-sK",
+  "kiai2": "1XDvvBDmi27Mo3vKdbF3F9aqN0sM2D2uY",
+  "jump": "1F6kZUtLMiuNC6YBBjT1W7s-FLxjZ4CJu",
+  "ninja": "1uOs5WSOu9hwgQPsQ8B9OIoQ2cO04fvNx",
+  "ninja2": "1fStnfSHQXBMbDJKTbvk5tXmqqR_YIWlv",
+  "little": "11pnAciEC0g-QJ7Z5NwlVxSgjqI_IUGXq",
+  "little2": "11ZP2LeOdRU0wvEtw5dIOScAkfhxHYkR8",
+  "staff": "1zKLixgqxOQGkEfy8zQioWJ5GMApUg9lp",
+  "patterns": "1xGqIXvuXPYOO8pCpfjo54qch5WAdLvkP",
+  "bbadults": "1Tt7itFERNsuDOKhCJDwoymCOMNRg_vnq",
+  "bbgroup": "1t1EKQnMdUzgegI83o5minS_uLNdHuv9k",
+  "adultkick": "1kr1qjPAQOY-99Q7A-2LSs17gfiIqrl3_",
+  "spar": "1cJwgllavAlg3i3ZZOzF-o2Uzj-F3Qzdn",
+  "fun1": "1MigMdpd9D43hrx063j0ZQGwBNeNYa3sf",
+  "fun2": "12O33UyQUQjr5V7oT9gC-QSPtF5-KjWfM",
+  "fun3": "1uHKooj-Iz8K56tOXu9W1evP0NccPTt83"
+ }
 }
