@@ -3737,6 +3737,7 @@ function hubRouteIn_(body, who) {
   if (body.kind === 'mclist') return mcList_(who, body);
   if (body.kind === 'moves') return moves_(who, body); // 28 Nov 2026: upgrades and downgrades from EFC
   if (body.kind === 'evcal') return evcal_(who, body); // 29 Nov 2026: events calendar
+  if (body.kind === 'upd') return upd_(who, body); // 29 Nov 2026: staff updates (live list)
   if (body.kind === 'trainmine') return trainMine_(who);
   if (body.kind === 'traindecide') return trainDecide_(who, body);
   if (body.kind === 'holdrecord') return holdRecord_(who, body);
@@ -10501,7 +10502,7 @@ const MYDAY = { sundayCalls: 20, customerFrom: 16 * 60, perHourBefore: 10, perHo
 // Every 10 minutes from 7am to 9pm the list is rebuilt in the background, so My day opens quickly.
 function mydayWarm() {
   if (CAMP.live) try { campCheckPaid_(); } catch (e) { Logger.log('campCheckPaid_ ' + e); }
-  if (PNOPUB.live) try { pnoPubCheckPaid_(); pnoPubRemindTick_(); } catch (e) { Logger.log('pnoPub ' + e); } try { movesQueueRun_(); } catch (e) { Logger.log('moves queue ' + e); } // 28 Nov 2026: upgrades and downgrades queued from Done in EFC // 27 Nov 2026: Parents' Night Out payments and reminder // 27 Nov 2026: camp Square payments every 10 min (no spare trigger for campPaidTick)
+  if (PNOPUB.live) try { pnoPubCheckPaid_(); pnoPubRemindTick_(); } catch (e) { Logger.log('pnoPub ' + e); } try { movesQueueRun_(); } catch (e) { Logger.log('moves queue ' + e); } try { updNudge_(); } catch (e) { Logger.log('upd nudge ' + e); } // 28 Nov 2026: upgrades and downgrades queued from Done in EFC // 27 Nov 2026: Parents' Night Out payments and reminder // 27 Nov 2026: camp Square payments every 10 min (no spare trigger for campPaidTick)
   try { campRemindTick_(); } catch (e) { Logger.log('campRemindTick_ ' + e); } // 27 Nov 2026: camp day-before reminders (off until Mark approves)
   try { famSrcWarm_(); } catch (e) { Logger.log('famSrcWarm_ ' + e); } try { staffQueueFlush(); } catch (e) { Logger.log('staffQueueFlush: ' + e); } try { bbcfPull_(); } catch (e) { Logger.log('bbcfPull_ ' + e); } try { ldgAskTick_(); } catch (e) { Logger.log('ldgAskTick_ ' + e); } try { shopSweep_(); } catch (e) { Logger.log('shopSweep_ ' + e); } try { shopWebTick_(); } catch (e) { Logger.log('shopWebTick_ ' + e); } try { hubBackupTick_(); } catch (e) { Logger.log('hubBackupTick_ ' + e); } try { deputyTick_(); } catch (e) { Logger.log('deputyTick_ ' + e); } try { geoTick_(); } catch (e) { Logger.log('geoTick_ ' + e); } try { photoTick_(); } catch (e) { Logger.log('photoTick_ ' + e); } try { trimTick_(); } catch (e) { Logger.log('trimTick_ ' + e); } try { efcSyncMorningTick_(); } catch (e) { Logger.log('efcSyncMorningTick_ ' + e); } try { spkTick_(); } catch (e) { Logger.log('spkTick_ ' + e); } const h = Number(Utilities.formatDate(new Date(), CONFIG.timezone, 'H')); if (h < 7 || h > 20) return; mydayQueues_(true); try { amaosTrialsPush_(); } catch (e) { Logger.log('amaosTrialsPush_ ' + e); } /* 26 Nov 2026: GHL trials to AMA OS */ try { amaosLiveTick_(); } catch (e) { Logger.log('amaosLiveTick_ ' + e); } /* 26 Nov 2026: hub records to AMA OS through the day */ try { CacheService.getScriptCache().put('home_allappr', JSON.stringify(approvalsList_({ name: 'Mark', role: 'admin' })), 720); ALERT_V_ = null; CacheService.getScriptCache().remove('alert_vals_v1'); alertTabVals_(); } catch (e) { Logger.log('warm home ' + e); } }
 
@@ -14671,7 +14672,8 @@ function payBusraSms_(text) {
   const s = hubInviteRows_().filter(function (x) { return x.active && x.m9 && x.name.toLowerCase().split(' ')[0] === PAYSEND.sms; })[0];
   if (!s) { Logger.log('pay sms: no hub mobile for Busra'); return false; }
   const ok = sendSms_('+61' + s.m9, text);
-  try { const mk = payPersonMobile_('mark'); if (mk) sendSms_(mk, 'Copy of the text sent to Busra: ' + text); } catch (e) { Logger.log('busra copy ' + e); } // 23 Nov 2026 (Mark): copy of every text Busra gets
+  try { updAdd_(text, 'Busra'); } catch (e) { } // 29 Nov 2026: on the Staff updates list
+  if (!UPD.on) try { const mk = payPersonMobile_('mark'); if (mk) sendSms_(mk, 'Copy of the text sent to Busra: ' + text); } catch (e) { Logger.log('busra copy ' + e); } // 23 Nov 2026 (Mark): copy of every text Busra gets
   return ok;
 }
 function payTick_() {
@@ -21239,7 +21241,7 @@ function dpaReply_(k, x, body, ctx, st) {
       const t = tsNow();
       if (!t && send) { try { deputy_('/supervise/roster/discard', { intRosterArray: [r.Id] }); } catch (e) { log('Not working (texted)', name, school, shift, 'Could not remove from the roster', txt, r.Id, 'Needs checking'); } }
       const mm = mgr && mgr !== name.toLowerCase().split(' ')[0] ? (ctx.dry ? 'mob' : payPersonMobile_(mgr)) : '';
-      if (mm) { done.push('TEXT ' + payFirst_(mgr) + ': ' + dpaText_('mgrOff', o)); if (send) try { sendSms_(mm, dpaText_('mgrOff', o)); } catch (e) { } } dpaCc_(dpaText_('mgrOff', o), mgr, send);
+      if (mm) { done.push('TEXT ' + payFirst_(mgr) + ': ' + dpaText_('mgrOff', o)); if (send && !UPD.on) try { sendSms_(mm, dpaText_('mgrOff', o)); } catch (e) { } } dpaCc_(dpaText_('mgrOff', o), mgr, send);
       log('Not working (texted)', name, school, shift, t ? 'Replied 3 but is clocked on' : 'Taken off the roster' + (mm ? ', ' + payFirst_(mgr) + ' told' : ''), txt, r.Id, t ? 'Needs checking' : (send ? 'Removed from Deputy' : 'Preview'));
       say(dpaText_('in3', o));
     } else if (c2) {
@@ -23303,8 +23305,10 @@ var GEOCHK = { on: true, send: true, /* approved by Mark 23 Nov 2026 8:22pm */ m
 var DPA_CC = { on: true, to: ['hakan', 'mark', 'sarah'] }; // 24 Nov 2026 (Mark): Sarah gets the copies too
 function geoKm_(a, b) { const R = 6371, r = Math.PI / 180, dLa = (b[0] - a[0]) * r, dLo = (b[1] - a[1]) * r; const h = Math.sin(dLa / 2) * Math.sin(dLa / 2) + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(dLo / 2) * Math.sin(dLo / 2); return 2 * R * Math.asin(Math.sqrt(h)); }
 function dpaCc_(txt, already, send) {
-  if (!DPA_CC.on || !send) return;
   const a = String(already || '').toLowerCase().split(' ')[0];
+  try { if (send) updAdd_(txt, UPD.on ? (/Needs cover|Check they are there/.test(updType_(txt)) && a ? payFirst_(a) : '') : ['Mark', 'Hakan', 'Sarah'].concat(a && ['mark', 'hakan', 'sarah'].indexOf(a) < 0 ? [payFirst_(a)] : []).join(', ')); } catch (e) { Logger.log('upd ' + e); } // 29 Nov 2026: Staff updates list
+  if (UPD.on) return; // 29 Nov 2026: no more copies by text; they are on the live list
+  if (!DPA_CC.on || !send) return;
   DPA_CC.to.forEach(function (p) { if (p === a) return; try { const m = payPersonMobile_(p); if (m) sendSms_(m, 'FYI: ' + txt); } catch (e) { Logger.log('dpa cc ' + p + ': ' + e); } });
 }
 // 23 Nov 2026 (Mark): said "forgot to clock on" but clocked on more than 15 min after the start. Start is not backdated; the manager on duty, Hakan and Mark are told.
@@ -23314,7 +23318,8 @@ function dpaLateAlert_(name, school, o, t, r, mgr, send) {
   if (!send || !GEOCHK.send) { Logger.log('late alert (preview): ' + txt); return; }
   const me = String(name || '').toLowerCase().split(' ')[0], to = [];
   if (mgr && mgr !== me) to.push(mgr); GEOCHK.cc.forEach(function (p) { if (to.indexOf(p) < 0 && p !== me) to.push(p); });
-  to.forEach(function (p) { try { const m = payPersonMobile_(p); if (m) sendSms_(m, txt); } catch (e) { Logger.log('late alert ' + p + ': ' + e); } });
+  try { updAdd_(txt, UPD.on ? '' : to.map(payFirst_).join(', ')); } catch (e) { }
+  if (!UPD.on) to.forEach(function (p) { try { const m = payPersonMobile_(p); if (m) sendSms_(m, txt); } catch (e) { Logger.log('late alert ' + p + ': ' + e); } });
 }
 function geoTick_() {
   if (!GEOCHK.on) return [];
@@ -23351,7 +23356,8 @@ function geoTick_() {
     const to = []; if (mgr && mgr !== me) to.push(mgr); GEOCHK.cc.forEach(function (p) { if (to.indexOf(p) < 0 && p !== me) to.push(p); });
     out.push(txt + ' -> ' + to.join(', '));
     try { payLog_({ name: 'Hub' }, away ? (what === 'clocked on' ? 'Clocked on away from school' : 'Clocked off away from school') : 'Location not confirmed', name, school, Utilities.formatDate(new Date(t.StartTime * 1000), tz, 'EEE d MMM h:mma'), away ? kmTxt + ' km from ' + school : 'GPS out by ' + Math.round(acc) + ' m', '', t.Roster || '', GEOCHK.send ? 'Needs checking' : 'Preview'); } catch (e) { Logger.log('geo log ' + e); }
-    if (GEOCHK.send) to.forEach(function (p) { try { const m = payPersonMobile_(p); if (m) sendSms_(m, txt); } catch (e) { Logger.log('geo sms ' + p + ': ' + e); } });
+    try { if (GEOCHK.send) updAdd_(txt, UPD.on ? '' : to.map(payFirst_).join(', ')); } catch (e) { }
+    if (GEOCHK.send && !UPD.on) to.forEach(function (p) { try { const m = payPersonMobile_(p); if (m) sendSms_(m, txt); } catch (e) { Logger.log('geo sms ' + p + ': ' + e); } });
   });
   // 23 Nov 2026 (Mark): clocked on with no rostered shift: same-day alert (manager on duty, Hakan, Mark)
   ts.forEach(function (t) {
@@ -23364,7 +23370,8 @@ function geoTick_() {
     const mgr = (EOS.mgr[school] || {})[dow] || '', to = []; if (mgr && mgr !== me) to.push(mgr); GEOCHK.cc.forEach(function (p) { if (to.indexOf(p) < 0 && p !== me) to.push(p); });
     out.push(txt + ' -> ' + to.join(', '));
     try { payLog_({ name: 'Hub' }, 'Unrostered clock-on', name, school, Utilities.formatDate(new Date(t.StartTime * 1000), tz, 'EEE d MMM h:mma'), 'Clocked on with no rostered shift', '', '', GEOCHK.send ? 'Needs checking' : 'Preview'); } catch (e) { Logger.log('unrostered log ' + e); }
-    if (GEOCHK.send) to.forEach(function (p) { try { const m = payPersonMobile_(p); if (m) sendSms_(m, txt); } catch (e) { Logger.log('unrostered sms ' + p + ': ' + e); } });
+    try { if (GEOCHK.send) updAdd_(txt, UPD.on ? '' : to.map(payFirst_).join(', ')); } catch (e) { }
+    if (GEOCHK.send && !UPD.on) to.forEach(function (p) { try { const m = payPersonMobile_(p); if (m) sendSms_(m, txt); } catch (e) { Logger.log('unrostered sms ' + p + ': ' + e); } });
   });
   P.setProperty(GEOCHK.prop, JSON.stringify(seen));
   return out;
@@ -24349,7 +24356,7 @@ function amaosWrite_(b) {
   }
   return { ok: false, error: 'Not available from AMA OS yet.' };
 }
-const AMAOS_ROUTE = ['approvals', 'apprhold', 'cxapprove', 'traindecide', 'mywork', 'mwtick', 'partyupdate', 'check', 'checksave', 'reqlist', 'reqact', 'trialopts', 'trialslots', 'trialbook', 'hubreq', 'shifts', 'failpay', 'stars', 'absvideo', 'liveatt', 'reflist', 'partyhub', 'pvlist', 'camphub', 'stocklist', 'stockmove', 'links', 'ihub', 'staff', 'trainreq', 'ppf', 'skills', 'myavail', 'epblist', 'epbtoken', 'epbnewstaff', 'epbsave', 'payroster', 'payshift', 'payshiftdel', 'payextra', 'payweek', 'payleave', 'payleaveact', 'paycover', 'paycoverset', 'paystaff', 'payclosed', 'headleave', 'holdlist', 'holdaction', 'holdextend', 'cxlist', 'cxsent', 'cxaction', 'chaselist', 'chaseaction', 'followups', 'followupdone', 'replylist', 'replydone', 'replyundo', 'nmlist', 'nmaction', 'abslist', 'absaction', 'abstext', 'abslogin', 'absnsi', 'absnsilist', 'refaction', 'trialinfo', 'trialcallback', 'trialcall24', 'trialmove', 'trialremove', 'gradelist', 'gradesave', 'gradefix', 'pvbook', 'pvstatus', 'pvavail', 'campupdate', 'campapprove', 'campswap', 'campmove', 'efcatt', 'efcchecks', 'efclive', 'efcuse', 'partylinks', 'partysettings', 'partysupplier', 'shopsales', 'shopcheckout', 'shopcancel', 'shopstatus', 'stockitem', 'trialff', 'winback', 'myday', 'todo', 'promo', 'tcresend', 'reclog', 'reclast', 'trialinfoev', 'tcabsenttext', 'camplink', 'campcash', 'printreq', 'camptexts', 'pnotexts', 'moves', 'evcal']; // 27 Nov 2026: grows one feature at a time
+const AMAOS_ROUTE = ['approvals', 'apprhold', 'cxapprove', 'traindecide', 'mywork', 'mwtick', 'partyupdate', 'check', 'checksave', 'reqlist', 'reqact', 'trialopts', 'trialslots', 'trialbook', 'hubreq', 'shifts', 'failpay', 'stars', 'absvideo', 'liveatt', 'reflist', 'partyhub', 'pvlist', 'camphub', 'stocklist', 'stockmove', 'links', 'ihub', 'staff', 'trainreq', 'ppf', 'skills', 'myavail', 'epblist', 'epbtoken', 'epbnewstaff', 'epbsave', 'payroster', 'payshift', 'payshiftdel', 'payextra', 'payweek', 'payleave', 'payleaveact', 'paycover', 'paycoverset', 'paystaff', 'payclosed', 'headleave', 'holdlist', 'holdaction', 'holdextend', 'cxlist', 'cxsent', 'cxaction', 'chaselist', 'chaseaction', 'followups', 'followupdone', 'replylist', 'replydone', 'replyundo', 'nmlist', 'nmaction', 'abslist', 'absaction', 'abstext', 'abslogin', 'absnsi', 'absnsilist', 'refaction', 'trialinfo', 'trialcallback', 'trialcall24', 'trialmove', 'trialremove', 'gradelist', 'gradesave', 'gradefix', 'pvbook', 'pvstatus', 'pvavail', 'campupdate', 'campapprove', 'campswap', 'campmove', 'efcatt', 'efcchecks', 'efclive', 'efcuse', 'partylinks', 'partysettings', 'partysupplier', 'shopsales', 'shopcheckout', 'shopcancel', 'shopstatus', 'stockitem', 'trialff', 'winback', 'myday', 'todo', 'promo', 'tcresend', 'reclog', 'reclast', 'trialinfoev', 'tcabsenttext', 'camplink', 'campcash', 'printreq', 'camptexts', 'pnotexts', 'moves', 'evcal', 'upd']; // 27 Nov 2026: grows one feature at a time
 function amaosLiveNow() { Logger.log(JSON.stringify(amaosLiveTick_())); }
 function amaosTrialsNow() { const d = hubDashboard_({ name: 'AMA OS', role: 'admin' }); CacheService.getScriptCache().remove('amaos_trh'); Logger.log(JSON.stringify(amaosTrialsPush_()) + ' | trials in hub: ' + (d.trials || []).length); }
 function amaosSyncTab_(tab) {
@@ -24962,3 +24969,99 @@ function evcal_(who, b) {
 }
 // 29 Nov 2026: run once to draft the 2027 events calendar from the 2026 one (does nothing if it already has events)
 function evcalSetup29Nov() { Logger.log(evcalEnsureSeed_('setup') + ' events drafted'); }
+// 29 Nov 2026: read-only. Which texts went to Mark's mobile today (to find the source of a burst of hub texts)
+function smsAudit29Nov() {
+  const cid = ghlContactIdByPhone_('+61432917313'); if (!cid) { Logger.log('no contact'); return; }
+  const conv = ghlFetch_('/conversations/search', { locationId: CONFIG.locationId, contactId: cid }), list = (conv && conv.conversations) || [];
+  const day = Utilities.formatDate(new Date(), CONFIG.timezone, 'yyyy-MM-dd'), out = [];
+  list.slice(0, 3).forEach(function (c) { const r = ghlFetch_('/conversations/' + c.id + '/messages', { limit: 60 }); const ms = (r && r.messages && (r.messages.messages || r.messages)) || []; ms.forEach(function (x) { const t = new Date(x.dateAdded); if (Utilities.formatDate(t, CONFIG.timezone, 'yyyy-MM-dd') !== day) return; out.push(Utilities.formatDate(t, CONFIG.timezone, 'HH:mm') + ' ' + (x.direction || '') + ' ' + (x.messageType || x.type || '') + ': ' + String(x.body || '').replace(/\s+/g, ' ').slice(0, 170)); }); });
+  out.sort().forEach(function (l) { Logger.log(l); }); Logger.log(out.length + ' messages today');
+}
+
+/* 29 Nov 2026 (Mark): STAFF UPDATES. One live list in the hub (#updates) of every staff alert the hub works out (no-shows, location
+   checks, taken off the roster, late, not rostered, Busra's copies), instead of a text for each one to Mark, Hakan and Sarah.
+   Every alert is written here whether or not texts are on. With UPD.on (after Mark approves the wording):
+   - "may need cover" still goes straight to the manager on duty (someone has to act now);
+   - nothing else is texted one by one; Mark, Hakan and Sarah get at most one short "updates" text every 2 hours (7am-9pm),
+     only when there is something new they have not already seen in the hub, with what happened and a link to the live list. */
+const UPD = { on: false, tab: 'Staff updates', to: ['mark', 'hakan', 'sarah'], gapMins: 120, from: 7, until: 21,
+  link: 'https://train.australianmartialarts.com.au/admin#updates',
+  headers: ['Id', 'At', 'Type', 'School', 'Person', 'Text', 'Urgent', 'Texted', 'Handled by', 'Handled at'] };
+function updSheet_() {
+  const ss = SpreadsheetApp.openById(HOLD.sheetId); let sh = ss.getSheetByName(UPD.tab);
+  if (!sh) { sh = ss.insertSheet(UPD.tab); sh.getRange(1, 1, 1, UPD.headers.length).setValues([UPD.headers]).setFontWeight('bold'); sh.setFrozenRows(1); }
+  return sh;
+}
+function updType_(t) {
+  t = String(t || '');
+  return /may need cover/i.test(t) ? 'Needs cover' : /taken off the roster|not working the/i.test(t) ? 'Off the roster' : /location check/i.test(t) ? 'Clocked on away'
+    : /without a rostered shift/i.test(t) ? 'Not rostered' : /only clocked on at/i.test(t) ? 'Late' : /replied that they are at/i.test(t) ? 'Check they are there'
+    : /^Deputy today/i.test(t) ? 'End of day' : 'Update';
+}
+function updAdd_(txt, texted, at) {
+  txt = String(txt || '').replace(/^FYI:\s*/, '').trim(); if (!txt) return;
+  const sc = Object.keys(GEOCHK.schools).filter(function (s) { return txt.indexOf(s) > -1; })[0] || '';
+  const pm = txt.match(/^(?:Deputy (?:location )?check:\s*)?([A-Z][A-Za-z'\-]+(?: [A-Z][A-Za-z'\-]+){0,2}?) (?:has|is|replied|said|clocked)\b/), person = pm ? pm[1] : '';
+  const sh = updSheet_(), now = at || new Date(), type = updType_(txt);
+  // the same alert twice in 30 minutes (e.g. a copy and the original) is kept once
+  const last = sh.getLastRow(); if (last > 1) { const v = sh.getRange(Math.max(2, last - 30), 1, Math.min(31, last - 1), 8).getValues(); for (let i = v.length - 1; i >= 0; i--) { if (String(v[i][5]) === txt && now - new Date(v[i][1]) < 30 * 60000) { if (texted && String(v[i][7]).indexOf(texted) < 0) sh.getRange(Math.max(2, last - 30) + i, 8).setValue((v[i][7] ? v[i][7] + ', ' : '') + texted); return; } } }
+  sh.appendRow(['U' + now.getTime().toString(36).toUpperCase(), now, type, sc, person, txt, type === 'Needs cover' ? 'Yes' : '', texted || '', '', '']);
+  try { CacheService.getScriptCache().remove('upd_list'); } catch (e) { }
+}
+function updRows_(days) {
+  const sh = updSheet_(), last = sh.getLastRow(); if (last < 2) return [];
+  const since = Date.now() - (days || 1) * 864e5, tz = CONFIG.timezone;
+  return sh.getRange(Math.max(2, last - 600), 1, Math.min(601, last - 1), UPD.headers.length).getValues().map(function (r, i) {
+    const at = r[1] instanceof Date ? r[1] : new Date(r[1]);
+    return { row: Math.max(2, last - 600) + i, id: String(r[0]), t: at.getTime(), day: Utilities.formatDate(at, tz, 'yyyy-MM-dd'), time: Utilities.formatDate(at, tz, 'h:mma').toLowerCase(), type: String(r[2]), school: String(r[3]), person: String(r[4]), text: String(r[5]), urgent: String(r[6]) === 'Yes', texted: String(r[7]), handledBy: String(r[8]), handledAt: r[9] ? Utilities.formatDate(new Date(r[9]), tz, 'h:mma').toLowerCase() : '' };
+  }).filter(function (x) { return x.id && x.t >= since; });
+}
+function updSeen_(who, t) { PropertiesService.getScriptProperties().setProperty('UPD_SEEN_' + who, String(t || Date.now())); }
+function updCan_(who) { const me = String((who && who.name) || '').toLowerCase().split(' ')[0]; return UPD.to.indexOf(me) > -1 || ['ridvan', 'busra'].indexOf(me) > -1; }
+/* hub (kind 'upd'): the live list; opening it counts as seen, so no text is sent for what you have already read */
+function upd_(who, b) {
+  if (!updCan_(who)) return { ok: false, error: 'Staff updates are for Mark, Hakan and Sarah.' };
+  const me = String(who.name).toLowerCase().split(' ')[0], act = String(b.act || 'list');
+  if (act === 'handled') {
+    const r = updRows_(14).filter(function (x) { return x.id === String(b.id); })[0]; if (!r) return { ok: false, error: 'Not found.' };
+    updSheet_().getRange(r.row, 9, 1, 2).setValues(b.undo ? [['', '']] : [[payFirst_(who.name), new Date()]]); return { ok: true };
+  }
+  const days = Math.max(1, Math.min(14, +b.days || 1)), list = updRows_(days).reverse();
+  const P = PropertiesService.getScriptProperties(), seen = +(P.getProperty('UPD_SEEN_' + me) || 0); updSeen_(me);
+  list.forEach(function (x) { x.isNew = x.t > seen; delete x.row; });
+  return { ok: true, on: UPD.on, list: list, seenBefore: seen, now: Date.now() };
+}
+/* the one short text: what is new since they last looked (in the hub or in the last text), no more than once every 2 hours */
+function updNudgeText_(items) {
+  const by = {}; items.forEach(function (x) { (by[x.school || 'Other'] = by[x.school || 'Other'] || []).push(x); });
+  const short = function (x) { const f = String(x.person || '').split(' ')[0] || 'Someone';
+    return x.type === 'Needs cover' ? f + ' no-show (cover?)' : x.type === 'Off the roster' ? f + ' off the roster' : x.type === 'Clocked on away' ? f + ' clocked on away from school'
+      : x.type === 'Late' ? f + ' clocked on late' : x.type === 'Not rostered' ? f + ' clocked on, not rostered' : x.type === 'Check they are there' ? f + ' says here, not clocked on' : x.type === 'End of day' ? 'end-of-day Deputy check' : f + ': ' + x.type.toLowerCase(); };
+  const parts = Object.keys(by).map(function (s) { const L = by[s]; return s + ': ' + L.slice(0, 3).map(short).join(', ') + (L.length > 3 ? ' +' + (L.length - 3) + ' more' : ''); });
+  return 'AMA staff updates (' + items.length + ' new). ' + parts.join('. ') + '. Live list: ' + UPD.link;
+}
+function updNudge_(dry) {
+  const tz = CONFIG.timezone, now = new Date(), hr = Number(Utilities.formatDate(now, tz, 'H')); if (!dry && (hr < UPD.from || hr >= UPD.until)) return [];
+  const P = PropertiesService.getScriptProperties(), rows = updRows_(1), out = [];
+  UPD.to.forEach(function (p) {
+    const seen = +(P.getProperty('UPD_SEEN_' + p) || 0), last = +(P.getProperty('UPD_NUDGE_' + p) || 0);
+    if (!dry && now - last < UPD.gapMins * 60000) return;
+    const items = rows.filter(function (x) { return x.t > Math.max(seen, last) && !x.handledBy && String(x.texted).toLowerCase().indexOf(p) < 0; });
+    if (!items.length) return;
+    const txt = updNudgeText_(items); out.push(p + ': ' + txt);
+    if (dry || !UPD.on) return;
+    try { const m = payPersonMobile_(p); if (m && sendSms_(m, txt)) P.setProperty('UPD_NUDGE_' + p, String(now.getTime())); } catch (e) { Logger.log('upd nudge ' + p + ': ' + e); }
+  });
+  return out;
+}
+// preview of the text each person would get now (sends nothing)
+function updPreview() { updNudge_(true).forEach(function (l) { Logger.log(l); }); }
+// 29 Nov 2026: put this morning's alerts on the list (from the Payroll & Rostering log), so the list starts with today
+function updBackfill29Nov() {
+  const L = ["Deputy location check: Bianca clocked on for AMA Marrickville at 7:44am about 1.0 km from the school. Please check with Bianca.", "Deputy location check: Blake clocked on for AMA Marrickville at 7:58am about 1.8 km from the school. Please check with Blake.",
+    "Asia has not clocked on for the 7:45am shift at Marrickville and has not replied to our text. You may need cover.", "Harry O'Reilly has not clocked on for the 7:45am shift at Marrickville and has not replied to our text. You may need cover.",
+    "Harry O'Reilly is not working the 7:45am shift at Marrickville today (\"3\"). They have been taken off the roster.", "Dali Connelly has not clocked on for the 8am shift at Marrickville and has not replied to our text. You may need cover."];
+  if (updRows_(1).length) { Logger.log('already has today'); return; }
+  const T = ['07:45', '08:05', '08:08', '08:08', '08:18', '08:23'], d = Utilities.formatDate(new Date(), CONFIG.timezone, 'yyyy-MM-dd');
+  L.forEach(function (t, i) { updAdd_(t, 'Mark, Hakan, Sarah', Utilities.parseDate(d + ' ' + T[i], CONFIG.timezone, 'yyyy-MM-dd HH:mm')); }); Logger.log(L.length + ' added');
+}
