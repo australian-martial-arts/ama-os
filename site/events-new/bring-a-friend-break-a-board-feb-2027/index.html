@@ -111,7 +111,7 @@ img{max-width:100%;display:block}
 .yr .bh .bl{position:absolute;right:14px;top:14px;font-size:10.5px;text-transform:uppercase;letter-spacing:.12em;font-weight:700;background:rgba(255,255,255,.9);color:var(--ink);border-radius:99px;padding:3px 9px}
 .yr .bh .nowtag{display:inline-block;margin-top:8px;font-size:11px;font-weight:700;background:var(--y);color:var(--ink);border-radius:99px;padding:2px 9px}
 .yr ul{list-style:none;padding:6px 18px 14px;margin:0;flex:1}.yr li{font-size:14px;padding:8px 0;border-top:1px solid #eef2ef;display:grid;grid-template-columns:76px 1fr;gap:8px;align-items:baseline}.yr li:first-child{border-top:0}
-.yr li a{text-decoration:none;font-weight:500}.yr li a:hover{color:var(--brand);text-decoration:underline}.yr li .d{color:var(--mut);font-size:13px;font-weight:600}.yr li .w{display:block;font-size:12.5px;color:var(--mut);font-weight:400}
+.yr li.ln{display:block;padding:0}.yr .yl{display:grid;grid-template-columns:76px 1fr 14px;gap:8px;align-items:baseline;padding:8px 10px;margin:0 -10px;border-radius:12px;text-decoration:none;color:inherit;cursor:pointer;transition:background .12s}.yr .yl b{font-weight:500}.yr .yl:hover{background:#eef6f0}.yr .yl:hover b{color:var(--brand)}.yr .yl .go{color:#b5c4bb;font-size:20px;line-height:1;align-self:center}.yr .yl:hover .go{color:var(--brand)}.yr li .d{color:var(--mut);font-size:13px;font-weight:600}.yr li .w{display:block;font-size:12.5px;color:var(--mut);font-weight:400}
 .yr li .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:#9aa8a0;vertical-align:1px}.yr li .dot.lead{background:var(--g)}.yr li .dot.grade{background:var(--r)}.yr li .dot.fun{background:#e0c400}
 .yr li.cl{color:var(--mut);font-size:13px}
 .key{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--mut)}.key span{display:inline-flex;align-items:center;gap:6px}.key i{width:8px;height:8px;border-radius:50%;display:inline-block}
@@ -298,7 +298,7 @@ footer .wrap{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:28px}footer h4
           var d = dt(e.start), d2 = e.end && e.end !== e.start ? dt(e.end) : null, ds = e.start.slice(0, 7) < key ? 'Until ' + (d2 ? d2.getDate() : '') : d.getDate() + (d2 ? (d2.getMonth() === d.getMonth() ? '–' + d2.getDate() : ' – ' + d2.getDate() + ' ' + SM[d2.getMonth()]) : '');
           var c = cls(e);
           return c === 'closure' ? '<li class="cl"><span class="d">' + esc(ds) + '</span><span>' + esc(e.title.replace(/:\s*closed$/i, '')) + ': closed</span></li>'
-            : '<li><span class="d">' + esc(ds) + '</span><span><span class="dot ' + c + '"></span><a href="' + esc(url(e)) + '" data-ev="' + esc(e.id) + '">' + esc(e.title) + '</a>' + (e.schools.length < 5 ? '<span class="w">' + esc(where(e)) + '</span>' : '') + '</span></li>'; }).join('') : '<li class="cl"><span class="d"></span><span>Nothing listed yet</span></li>') + '</ul></section>';
+            : '<li class="ln"><a class="yl" href="' + esc(url(e)) + '" data-ev="' + esc(e.id) + '"><span class="d">' + esc(ds) + '</span><span><span class="dot ' + c + '"></span><b>' + esc(e.title) + '</b>' + (e.schools.length < 5 ? '<span class="w">' + esc(where(e)) + '</span>' : '') + '</span><span class="go">&rsaquo;</span></a></li>'; }).join('') : '<li class="cl"><span class="d"></span><span>Nothing listed yet</span></li>') + '</ul></section>';
     });
     return h + '</div>';
   }
