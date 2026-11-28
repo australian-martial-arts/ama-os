@@ -25026,7 +25026,8 @@ function upd_(who, b) {
   const me = String(who.name).toLowerCase().split(' ')[0], act = String(b.act || 'list');
   if (act === 'handled') {
     const r = updRows_(14).filter(function (x) { return x.id === String(b.id); })[0]; if (!r) return { ok: false, error: 'Not found.' };
-    updSheet_().getRange(r.row, 9, 1, 2).setValues(b.undo ? [['', '']] : [[payFirst_(who.name), new Date()]]); return { ok: true };
+    const BY = ['Mark', 'Sarah', 'Hakan', 'Busra'], by = BY.indexOf(String(b.by || '')) > -1 ? String(b.by) : payFirst_(who.name); // 29 Nov 2026 (Mark): who handled it, picked from a list
+    updSheet_().getRange(r.row, 9, 1, 2).setValues(b.undo ? [['', '']] : [[by, new Date()]]); return { ok: true };
   }
   const days = Math.max(1, Math.min(14, +b.days || 1)), list = updRows_(days).reverse();
   const P = PropertiesService.getScriptProperties(), seen = +(P.getProperty('UPD_SEEN_' + me) || 0); updSeen_(me);
