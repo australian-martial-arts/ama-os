@@ -450,13 +450,13 @@ font-family:Inter,-apple-system,BlinkMacSystemFont,Helvetica,Arial,sans-serif;co
     sales:{l:'Sales',s:'Enquiries, trials, conversions',h:'#sales',k:'sales enquiries conversions',can:mgmt},
     marketing:{l:'Marketing',s:'Social, reviews, referrals',h:'#marketing',k:'marketing social reviews',can:mgmt},
     retention:{l:'Retention',s:'Holds, cancellations, attendance',h:'#retention',k:'retention churn',can:mgmt},
-    moves:{l:'Upgrades and downgrades',s:'Membership changes spotted in EFC',fn:'AMA_MOVES_OPEN',h:'#moves',k:'upgrade upgrades downgrade downgrades membership change switch',can:function(){ return me()==='mark'; }}, evcal:{l:'Events calendar',s:'Every event for the year: dates, prices, owners, booking pages',fn:'AMA_EVCAL_OPEN',h:'#events',k:'events calendar 2027 dates buddy week grading camp bring a friend workshop bootcamp',can:function(){ return me()==='mark'; }} // 28 Nov 2026: preview on Mark's login first
+    moves:{l:'Upgrades and downgrades',s:'Membership changes spotted in EFC',fn:'AMA_MOVES_OPEN',h:'#moves',k:'upgrade upgrades downgrade downgrades membership change switch',can:function(){ return me()==='mark'; }}, updates:{l:'Staff updates',s:'Live list of staff alerts: no-shows, clock-on checks, roster changes',fn:'AMA_UPD_OPEN',h:'#updates',k:'staff updates alerts deputy no show clock on location late roster',can:function(){ return me()==='mark'; }}, evcal:{l:'Events calendar',s:'Every event for the year: dates, prices, owners, booking pages',fn:'AMA_EVCAL_OPEN',h:'#events',k:'events calendar 2027 dates buddy week grading camp bring a friend workshop bootcamp',can:function(){ return me()==='mark'; }} // 28 Nov 2026: preview on Mark's login first
   };
   var MENUS = [
     {n:'Families', g:[['Join',['book','trials','close','newmem','referrals']],['Keep',['absent','requests','holds','cancels','absvideo']]], badge:['requests','holds','cancels','close']},
     {n:'Classes & events', g:[['',['attendance','promos','grading','parties','camp','privates','shop']]]},
     {n:'Team', g:[['',['amaos','ihub','revcal','playbook','clock','shifts','efc','ghl','pay','epb','hubreq','printreq','toolkit']]]},
-    {n:'Business', g:[['',['mgmtd','staffm','skillq','staffcfg','sales','marketing','mediaopt','partners','pno','cgd','evcal','retention','failpay','stars','moves','mhub','conns','playbook']]], can:mgmt}
+    {n:'Business', g:[['',['mgmtd','staffm','skillq','staffcfg','sales','marketing','mediaopt','partners','pno','cgd','evcal','updates','retention','failpay','stars','moves','mhub','conns','playbook']]], can:mgmt}
   ];
   var ROLES = {
     sales:{t:'Sales',who:['bianca','mady'],i:['book','trials','close','newmem','absent','myday']},
@@ -7338,6 +7338,47 @@ body.pf-saving #pfWrap button,body.pf-saving #pfSheet button{opacity:.45;pointer
   window.AMA_MOVES_OPEN = function(){ if (location.hash !== '#moves') history.replaceState(null, '', '#moves'); load(); };
   window.addEventListener('hashchange', function(){ if (location.hash === '#moves') load(); });
   if (location.hash === '#moves') (function wait(){ if (window.AMA_HUB_USER && window.AMA_HUB_POST) load(); else setTimeout(wait, 700); })();
+})();
+</script>
+
+<!-- 29 Nov 2026 (Mark): STAFF UPDATES (#updates). Every staff alert the hub works out, live, instead of a text for each one.
+     Mark, Hakan and Sarah; preview on Mark's login first. -->
+<script>
+(function(){ if (window.__hbUpd) return; window.__hbUpd = 1;
+  function E(id){ return document.getElementById(id); }
+  function esc(s){ return String(s == null ? '' : s).replace(/[&<>"]/g, function(c){ return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function P(b){ b.kind = 'upd'; return Promise.resolve(window.AMA_HUB_POST(b)); }
+  var D = null, F = { days: 1, school: '', open: true }, timer = null, at = '';
+  var CSS = '.up{font:14px/1.45 Poppins,system-ui,sans-serif;color:#15221b}.up h2{margin:0;font-size:20px}.up .m{color:#5f6d65}.up .b{font:inherit;font-size:13px;border:1px solid #cfd8d2;background:#fff;border-radius:999px;padding:5px 12px;cursor:pointer;color:#15221b;text-decoration:none;display:inline-block}.up .b.on{background:#15221b;color:#fff;border-color:#15221b}'
+    + '.up .live{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#1f6b3a}.up .live i{width:8px;height:8px;border-radius:50%;background:#2f8a4a;display:inline-block;animation:upp 2s infinite}@keyframes upp{50%{opacity:.3}}'
+    + '.up .sum{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.up .sum div{background:#fff;border:1px solid #e1e7e3;border-radius:12px;padding:8px 12px}.up .sum b{display:block;font-size:20px}.up .sum span{font-size:12px;color:#5f6d65}'
+    + '.up .it{display:grid;grid-template-columns:62px 1fr;gap:10px;background:#fff;border:1px solid #e1e7e3;border-radius:12px;padding:10px 12px;margin:6px 0}.up .it.new{border-color:#15221b;box-shadow:inset 3px 0 0 #15221b}.up .it.done{opacity:.6}.up .tm{font-weight:600;font-size:13px}'
+    + '.up .pill{font-size:11.5px;border-radius:999px;padding:2px 8px;background:#eef2ef;margin-right:6px}.up .pill.red{background:#fde9e7;color:#a33a2c}.up .pill.amb{background:#fff3c2;color:#6b5200}.up .pill.nw{background:#15221b;color:#fff}.up .act{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;align-items:center}';
+  function shell(inner){ var w = E('upWrap'); if (!w) { w = document.createElement('div'); w.id = 'upWrap'; w.className = 'hr-wrap'; document.body.appendChild(w); } if (!E('upCss')) { var s = document.createElement('style'); s.id = 'upCss'; s.textContent = CSS; document.head.appendChild(s); } w.innerHTML = '<div class="hr-box" style="max-width:820px;background:#f7f8f6"><div class="up">' + inner + '</div></div>'; }
+  function close(){ var w = E('upWrap'); if (w) w.remove(); if (timer) clearInterval(timer); timer = null; F.open = false; if (location.hash === '#updates') history.replaceState(null, '', location.pathname); }
+  function cls(t){ return t === 'Needs cover' ? 'red' : /away|Late|Not rostered|Check/.test(t) ? 'amb' : ''; }
+  function draw(){
+    var L = D.list.filter(function(x){ return !F.school || x.school === F.school; }), schools = D.list.map(function(x){ return x.school; }).filter(function(s, i, a){ return s && a.indexOf(s) === i; });
+    var cnt = {}; L.forEach(function(x){ cnt[x.type] = (cnt[x.type] || 0) + 1; }); var nNew = L.filter(function(x){ return x.isNew; }).length, nOpen = L.filter(function(x){ return x.type === 'Needs cover' && !x.handledBy; }).length;
+    var seg = function(k, v, l){ return '<button type="button" class="b' + (F[k] === v ? ' on' : '') + '" data-upf="' + k + '" data-v="' + v + '">' + l + '</button>'; };
+    var h = '<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><div><h2>Staff updates</h2><span class="live"><i></i>Live · updated ' + esc(at) + '</span></div><div style="display:flex;gap:6px;flex-wrap:wrap"><a class="b" href="https://748e6a11114707.au.deputy.com" target="_blank" rel="noopener">Open Deputy</a><button type="button" class="b" data-upx>Close</button></div></div>';
+    if (!D.on) h += '<p class="m" style="font-size:12.5px;margin:8px 0 0">Preview: the texts still go out as before until you approve the new setup.</p>';
+    h += '<div class="sum"><div><b>' + L.length + '</b><span>' + (F.days === 1 ? 'today' : F.days === 2 ? 'since yesterday' : 'last 7 days') + '</span></div>' + (nNew ? '<div><b>' + nNew + '</b><span>new since you last looked</span></div>' : '') + (nOpen ? '<div style="border-color:#e7b4ad"><b style="color:#a33a2c">' + nOpen + '</b><span>need cover, not marked handled</span></div>' : '') + Object.keys(cnt).map(function(k){ return '<div><b>' + cnt[k] + '</b><span>' + esc(k) + '</span></div>'; }).join('') + '</div>';
+    h += '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px">' + seg('days', 1, 'Today') + seg('days', 2, 'Since yesterday') + seg('days', 7, '7 days') + ' <button type="button" class="b' + (!F.school ? ' on' : '') + '" data-upsc="">All schools</button>' + schools.map(function(s){ return '<button type="button" class="b' + (F.school === s ? ' on' : '') + '" data-upsc="' + esc(s) + '">' + esc(s) + '</button>'; }).join('') + '</div>';
+    h += L.length ? L.map(function(x){ return '<div class="it' + (x.isNew ? ' new' : '') + (x.handledBy ? ' done' : '') + '"><div><div class="tm">' + esc(x.time) + '</div>' + (F.days > 1 ? '<div class="m" style="font-size:11.5px">' + esc(x.day.slice(5)) + '</div>' : '') + '</div><div><div>' + (x.isNew ? '<span class="pill nw">New</span>' : '') + '<span class="pill ' + cls(x.type) + '">' + esc(x.type) + '</span>' + (x.school ? '<span class="m" style="font-size:12px">' + esc(x.school) + '</span>' : '') + '</div><div style="margin-top:4px">' + esc(x.text) + '</div>'
+      + '<div class="act">' + (x.handledBy ? '<span class="m" style="font-size:12.5px">Handled by ' + esc(x.handledBy) + ' at ' + esc(x.handledAt) + '</span><button type="button" class="b" data-uph="' + esc(x.id) + '" data-undo="1">Undo</button>' : '<button type="button" class="b" data-uph="' + esc(x.id) + '">Mark handled</button>') + (x.texted ? '<span class="m" style="font-size:12px">Texted: ' + esc(x.texted) + '</span>' : '') + '</div></div></div>'; }).join('') : '<p class="m" style="margin:20px 0">Nothing yet. Every staff alert the hub works out shows here as it happens.</p>';
+    shell(h);
+  }
+  function load(quiet){ if (!quiet) shell('<p class="m">Loading staff updates...</p>'); return P({ act: 'list', days: F.days }).then(function(j){ if (!F.open) return; if (!j || !j.ok) { shell('<p>' + esc((j && j.error) || 'Could not load.') + '</p><button type="button" class="b" data-upx>Close</button>'); return; } D = j; at = new Date().toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' }); draw(); }); }
+  function open(){ F.open = true; if (location.hash !== '#updates') history.replaceState(null, '', '#updates'); load(); if (timer) clearInterval(timer); timer = setInterval(function(){ if (E('upWrap') && !document.hidden) load(true); }, 60000); }
+  document.addEventListener('click', function(e){ var t = e.target, x; if (!t.closest || !t.closest('#upWrap')) return;
+    if (t === E('upWrap') || t.closest('[data-upx]')) { close(); return; }
+    if ((x = t.closest('[data-upf]'))) { F[x.getAttribute('data-upf')] = +x.getAttribute('data-v'); load(); return; }
+    if ((x = t.closest('[data-upsc]'))) { F.school = x.getAttribute('data-upsc'); draw(); return; }
+    if ((x = t.closest('[data-uph]'))) { x.disabled = true; P({ act: 'handled', id: x.getAttribute('data-uph'), undo: x.getAttribute('data-undo') ? 1 : 0 }).then(function(){ load(true); }); return; } });
+  window.AMA_UPD_OPEN = open;
+  window.addEventListener('hashchange', function(){ if (location.hash === '#updates') open(); });
+  if (location.hash === '#updates') (function wait(){ if (window.AMA_HUB_USER && window.AMA_HUB_POST) open(); else setTimeout(wait, 700); })();
 })();
 </script>
 
