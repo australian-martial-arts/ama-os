@@ -7393,7 +7393,7 @@ body.pf-saving #pfWrap button,body.pf-saving #pfSheet button{opacity:.45;pointer
     var w=document.getElementById('ecWrap'); if(!w){ w=document.createElement('div'); w.id='ecWrap'; w.className='hr-wrap'; document.body.appendChild(w); }
     w.innerHTML='<div class="hr-box" style="max-width:1000px;background:#f7f8f6;color:#15221b"><div id="ecIn">Loading the events calendar...</div></div>';
     var go=function(){ window.AMA_EVCAL_MOUNT(document.getElementById('ecIn'), function(b){ return window.AMA_HUB_POST(b); }, { close: close }); };
-    if (window.AMA_EVCAL_MOUNT) go(); else { var s=document.createElement('script'); s.src='https://ama-os.train-ama.com/events/admin.js?v=20261129b'; s.onload=go; s.onerror=function(){ var i=document.getElementById('ecIn'); if(i) i.textContent='Could not load the events calendar. Please refresh.'; }; document.head.appendChild(s); }
+    if (window.AMA_EVCAL_MOUNT) go(); else { var s=document.createElement('script'); s.src='https://ama-os.train-ama.com/events/admin.js?v=20261129'; s.onload=go; s.onerror=function(){ var i=document.getElementById('ecIn'); if(i) i.textContent='Could not load the events calendar. Please refresh.'; }; document.head.appendChild(s); }
   }
   document.addEventListener('click', function(e){ var w=document.getElementById('ecWrap'); if (w && e.target===w) close(); });
   window.AMA_EVCAL_OPEN=open;
