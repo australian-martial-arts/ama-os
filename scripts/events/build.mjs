@@ -70,6 +70,7 @@ D.events.forEach(e => {
   const own = (P.events || {})[e.id]; if (own && !/^https:\/\//.test(e.img || '')) e.img = own;
   e.photo = /^(https:\/\/|\/)/.test(e.img || '') ? e.img : n ? pic(n) : '';
   e.photoBig = /^(https:\/\/|\/)/.test(e.img || '') ? e.img : n ? picBig(n) : '';
+  if (e.kind === 'closure') { e.photo = ''; e.photoBig = ''; }
 });
 
 const tpl = fs.readFileSync(path.join(HERE, 'template.html'), 'utf8');
