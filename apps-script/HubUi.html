@@ -3293,7 +3293,9 @@ document.addEventListener('click',function(e){var a=e.target&&e.target.closest?e
 <script>
 /* 1 Nov 2026 (Mark): EXECUTIVE MEETING page (Monday 12pm) and YEAR TO DATE view, opened from tiles on the management dashboard (and #exec from the 9am text). Laurie sees the marketing side of the dashboard only. */
 (function(){
-  var E = null, MG = null, PP = null, YT = null, saving = {};
+  var E = null, MG = null, PP = null, YT = null, saving = {}, MGW = {}, PPW = {}; /* 30 Nov 2026 (Mark): MGW/PPW = numbers and names for earlier meetings' weeks */
+  function exCur(){ return !E || !E.current || E.meeting === E.current; }
+  function exLW(){ return exCur() ? (MG && MG.lastWeek) : (MGW[E.meeting] && MGW[E.meeting].lastWeek); }
   function esc(s){ return String(s == null ? '' : s).replace(/[&<>"]/g, function(c){ return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function P(b){ return window.AMA_HUB_POST(b); }
   function me(){ return String((window.AMA_HUB_USER || {}).name || '').toLowerCase().split(' ')[0]; }
@@ -3344,7 +3346,7 @@ document.addEventListener('click',function(e){var a=e.target&&e.target.closest?e
   }
   function drawExec(){
     var b = document.querySelector('#exWrap .ex-body'); if (!b || !E) return;
-    var lw = MG && MG.lastWeek, nm = MG && MG.noMoney;
+    var lw = exLW(), nm = MG && MG.noMoney;
     var h = '<div class="ex-top" style="margin:0"><span class="ex-mini">Meeting</span><select id="exMeet">' + E.meetings.map(function(m){ var p = m.split('-'); return '<option value="' + m + '"' + (m === E.meeting ? ' selected' : '') + '>' + new Date(+p[0], +p[1] - 1, +p[2]).toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) + (m === E.current ? ' (next / today)' : '') + '</option>'; }).join('') + '</select><span class="ex-mini">Numbers: ' + esc(lw ? lw.label : 'loading') + '</span></div>';
     h += '<div class="ex-nav">' + nav().map(function(x){ return '<a href="#" data-exjump="' + x[0] + '">' + x[1] + '</a>'; }).join('') + '</div>';
     var L = E.people.filter(function(p){ return p.k === 'laurie'; })[0];
@@ -3358,7 +3360,7 @@ document.addEventListener('click',function(e){var a=e.target&&e.target.closest?e
         '<tr><td><b>All schools</b></td><td><b>' + n(tot.enrol) + '</b></td><td><b>' + n(tot.cancel) + '</b></td><td><b>' + n(tot.holds) + '</b></td><td><b>' + ((tot.net > 0 ? '+' : '') + n(tot.net)) + '</b></td><td><b>' + n(tot.trials) + '</b></td><td>' + pc(lw.showRate) + '</td><td>' + pc(lw.trialToEnrol) + '</td>' + (nm ? '' : '<td><b>$' + Math.round(lw.newWeekly || 0) + '</b></td>') + '</tr></table><div style="margin-top:8px"><b>Worth knowing</b>' + insights(lw) + '</div></div>'; }
     else h += '<p class="ex-mini">Loading the numbers…</p>';
     h += box('meeting:overview', 'Meeting notes: overview');
-    var pp = PP && PP.ok ? PP : null;
+    var pp = exCur() ? (PP && PP.ok ? PP : null) : (PPW[E.meeting] && PPW[E.meeting].ok ? PPW[E.meeting] : null);
     h += '<h3 id="ex3">3. Starts</h3>' + (lw ? '<div class="ex-card"><span class="ex-mini">Packages: </span>' + kv(lw.packages) + '<br><span class="ex-mini">Enquiry sources: </span>' + kv(lw.enquirySources) + '<br><span class="ex-mini">Signed up by: </span>' + kv((lw.staff || []).map(function(s){ return { k: String(s.k || '').split(' ')[0], n: s.credited || 0 }; }).filter(function(s){ return s.k && s.n; })) + '</div>' : '') +
       (pp ? '<div class="ex-card"><b>Who started</b> <span class="ex-mini">(' + esc(pp.label) + ')</span>' + people(pp.enrolled, [['Date', ['Enrolled date']], ['School', ['Location']], ['Student', ['Student name']], ['Package', ['Package']], ['Heard about AMA', ['How they heard about AMA']], ['Recommended by', ['Recommended by']], ['Why', ['Why']]]) + '</div>' : '<p class="ex-mini">Names are for management only.</p>') + box('meeting:starts', 'Meeting notes: starts');
     h += '<h3 id="ex4">4. Stops</h3>' + (lw ? '<div class="ex-card"><span class="ex-mini">Reasons: </span>' + kv(lw.cancelReasons) + '<br><span class="ex-mini">Time with us: </span>' + (lw.tenure ? 'average ' + lw.tenure.avgMonths + ' months, ' + lw.tenure.under3 + ' under 3 months, ' + lw.tenure.under12 + ' under 12 months' : '–') + (lw.cancelDetail ? '<br><span class="ex-mini">Saves: </span>' + n(lw.cancelDetail.saved) + ' saved, save rate ' + pc(lw.cancelDetail.saveRate) : '') + '</div>' : '') +
@@ -3418,7 +3420,7 @@ document.addEventListener('click',function(e){var a=e.target&&e.target.closest?e
     var L = [], d = noteText('meeting:decisions');
     L.push('EXECUTIVE MEETING ' + E.meeting);
     if (d && d.text) L.push('', 'DECISIONS', d.text);
-    var lw = MG && MG.lastWeek; if (lw) { L.push('', 'THE WEEK (' + lw.label + ')'); (lw.byLoc || []).slice().sort(function(x, y){ return String(x.loc).localeCompare(String(y.loc)); }).forEach(function(r){ L.push('- ' + r.loc + ': ' + (r.enrol || 0) + ' starts, ' + (r.cancel || 0) + ' stops, ' + (r.holds || 0) + ' holds, net ' + ((r.net > 0 ? '+' : '') + (r.net || 0)) + ', ' + (r.trials || 0) + ' trials'); }); L.push('- All schools: ' + (lw.enrolStudents || 0) + ' starts, ' + (lw.cancelStudents || 0) + ' stops, ' + (lw.holds || 0) + ' holds, net ' + ((lw.net > 0 ? '+' : '') + (lw.net || 0)) + '. Showed ' + (lw.showRate == null ? '-' : lw.showRate + '%') + ', showed to joined ' + (lw.trialToEnrol == null ? '-' : lw.trialToEnrol + '%') + '.'); }
+    var lw = exLW(); if (lw) { L.push('', 'THE WEEK (' + lw.label + ')'); (lw.byLoc || []).slice().sort(function(x, y){ return String(x.loc).localeCompare(String(y.loc)); }).forEach(function(r){ L.push('- ' + r.loc + ': ' + (r.enrol || 0) + ' starts, ' + (r.cancel || 0) + ' stops, ' + (r.holds || 0) + ' holds, net ' + ((r.net > 0 ? '+' : '') + (r.net || 0)) + ', ' + (r.trials || 0) + ' trials'); }); L.push('- All schools: ' + (lw.enrolStudents || 0) + ' starts, ' + (lw.cancelStudents || 0) + ' stops, ' + (lw.holds || 0) + ' holds, net ' + ((lw.net > 0 ? '+' : '') + (lw.net || 0)) + '. Showed ' + (lw.showRate == null ? '-' : lw.showRate + '%') + ', showed to joined ' + (lw.trialToEnrol == null ? '-' : lw.trialToEnrol + '%') + '.'); }
     E.people.forEach(function(p){ var it = items(p.k).filter(function(x){ return x.item; }); if (!it.length) return; L.push('', (p.title || p.name).toUpperCase()); it.forEach(function(x){ L.push('- ' + x.item + (x.outcome ? ': ' + x.outcome : '') + (x.notes ? ' (' + x.notes + ')' : '')); }); });
     ['marketing', 'overview', 'starts', 'stops', 'holds', 'other'].forEach(function(s){ var x = noteText('meeting:' + s); if (x && x.text) L.push('', s.toUpperCase() + ' NOTES', x.text); });
     var A = (E.actions || []).filter(function(a){ return STS.indexOf(a.status) < 3; });
@@ -3449,7 +3451,8 @@ document.addEventListener('click',function(e){var a=e.target&&e.target.closest?e
   }
   function loadExec(meeting){
     var b = wrap('exWrap', 'EXECUTIVE MEETING'); if (!E) b.innerHTML = '<p>Loading…</p>';
-    P({ kind: 'execget', meeting: meeting || '' }).then(function(j){ if (!j || !j.ok) { b.innerHTML = '<p class="ex-bad">' + esc((j && j.error) || 'Could not load') + '</p>'; return; } E = j; drawExec(); });
+    P({ kind: 'execget', meeting: meeting || '' }).then(function(j){ if (!j || !j.ok) { b.innerHTML = '<p class="ex-bad">' + esc((j && j.error) || 'Could not load') + '</p>'; return; } E = j; drawExec();
+      if (!exCur()) { var mk = E.meeting; if (!MGW[mk]) P({ kind: 'mgmt', week: mk }).then(function(w){ if (w && w.ok) { MGW[mk] = w; drawExec(); } }).catch(function(){}); if (!PPW[mk]) P({ kind: 'mgmtpeople', week: mk }).then(function(w){ PPW[mk] = w || { ok: false }; drawExec(); }).catch(function(){ PPW[mk] = { ok: false }; }); } });
     if (!MG) P({ kind: 'mgmt' }).then(function(j){ if (j && j.ok) { MG = j; drawExec(); } }).catch(function(){});
     if (!PP) P({ kind: 'mgmtpeople', week: 'last' }).then(function(j){ PP = j || { ok: false }; drawExec(); }).catch(function(){ PP = { ok: false }; });
   }
