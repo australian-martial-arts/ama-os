@@ -18459,6 +18459,7 @@ function stuCardPeek9Nov() { ['Malachy Maloney-Grange', 'Thalia Reyes', 'Steven 
    is not counted against places, and nothing is sent. Messages stay off until Mark approves the wording (CAMP.textsOn). */
 const CAMP = {
   live: true, textsOn: false, // 27 Nov 2026 (Mark): camp page takes payments
+  emailOn: false, // 30 Nov 2026 (Mark): confirmation email after payment. OFF until Mark approves the wording
   /* running costs for the money report: DRAFT numbers for Mark to confirm (edit here) */
   costs: { staffHourly: 35, staffHours: 7, perChildDay: 4, perDayFixed: 0, squarePct: 2.2 },
   coordinator: 'Hakan', rosterAdmins: ['mark', 'hakan'], // only these can approve / remove / swap camp staff
@@ -19087,8 +19088,29 @@ function campAfterPaid_(id) {
   const sent = [];
   if (CAMP.parentTextsOn) { const e = normalisePhone_(String(rs[0].Mobile || '')); if (e && sendSms_(e, campConfirmText_(rs))) sent.push('confirm sent'); }
   if (CAMP.staffAlertOn) { const m = payPersonMobile_(String(CAMP.coordinator).toLowerCase()); if (m && sendSms_(m, campStaffText_(rs))) sent.push('staff alerted'); }
+  if (CAMP.emailOn) { try { if (campEmail_(rs)) sent.push('email sent'); } catch (e) { Logger.log('campEmail_ ' + e); } }
   if (sent.length) { const sh = campSheet_(), H = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String), c = H.indexOf('Texts');
     rs.forEach(function (r) { sh.getRange(r._row, c + 1).setValue(String(r.Texts || '') + ' [' + Utilities.formatDate(new Date(), CONFIG.timezone, 'd MMM') + ' ' + sent.join(', ') + ']'); }); }
+}
+/* 30 Nov 2026 (Mark): confirmation email after payment, sent through GHL from the AMA email (same contact the booking created) */
+function campEmailText_(rs) {
+  const r0 = rs[0], first = String(r0['Parent first'] || '').trim(), tot = rs.reduce(function (a, r) { return a + (Number(r.Total) || 0); }, 0);
+  const trial = rs.filter(function (r) { return r.Member === 'No' || /free trial/i.test(String(r['Trial offered'] || '')); }).map(function (r) { return String(r.Child).trim().split(' ')[0]; });
+  const L = ['Hi ' + first + ',', '', 'You\'re all booked for AMA Summer Holiday Ninja Camp! Here are your details.', '', 'Booking: ' + r0['Booking ID']];
+  rs.forEach(function (r) { L.push(String(r.Child).trim() + ': ' + campLabels_(r.Days).join(', ')); });
+  L.push('Total paid: $' + tot, '', 'Where: AMA Marrickville, Studio 35/142 Addison Rd, Marrickville', 'When: drop-off from 9am, pick-up at 3pm (come at 2:55pm to catch the show!)',
+    'What to bring: lunch, snacks and a water bottle (no nuts please), and comfortable clothes. Fridays are superhero dress-up day.', '');
+  if (trial.length) L.push('New to AMA? We\'ll give you a call to book ' + trial.join(' and ') + ' a free trial class before camp, so they can meet the instructors first.', '');
+  L.push('Camp is even better with a mate! Send a friend this link to save their spot: ' + campShareUrl_(r0['Booking ID']), '', 'Need to change a day or have a question? Just reply to this email or call us on (02) 9569 1943.', '', 'See you at camp!', 'The AMA team');
+  return { subject: 'You\'re booked for AMA Summer Holiday Camp', text: L.join('\n') };
+}
+function campEmail_(rs) {
+  const to = String(rs[0].Email || '').trim(); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) return false;
+  const cid = ghlContactIdByPhone_(normalisePhone_(String(rs[0].Mobile || ''))); if (!cid) return false;
+  const m = campEmailText_(rs), html = m.text.split('\n').map(function (l) { return l.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/(https:\/\/\S+)/g, '<a href="$1">$1</a>'); }).join('<br>');
+  const r = ghlPost_('/conversations/messages', { type: 'Email', contactId: cid, emailTo: to, subject: m.subject, html: html, message: m.text });
+  if (!(r.code >= 200 && r.code < 300)) { Logger.log('campEmail_ ' + r.code + ' ' + String(r.body).slice(0, 200)); return false; }
+  return true;
 }
 /* day-before reminder, from the 10-minute run: once a day after 4pm */
 function campRemindTick_() {
@@ -19104,7 +19126,7 @@ function campTexts_(who) {
   if (!mgmtCanSee_(who)) return { ok: false, error: 'Management only.' };
   const ex = [{ 'Booking ID': 'HC1127EXAMPLE', 'Parent first': 'Sarah', 'Parent last': 'Smith', Mobile: '0400 000 000', Child: 'Leo Smith', Age: 7, Member: 'No', Days: '2027-01-04, 2027-01-05, 2027-01-08', Medical: '', Allergies: 'Peanuts', Medication: '', 'Trial offered': 'Asked for a free trial before camp', Total: 240 }];
   const d = campDays_().filter(function (x) { return new Date(x.date + 'T12:00:00').getDay() === 5; })[0];
-  return { ok: true, on: { parent: CAMP.parentTextsOn, staff: CAMP.staffAlertOn, remind: CAMP.remindOn }, confirm: campConfirmText_(ex), remind: campRemindText_('Sarah', ['Leo'], d), staff: campStaffText_(ex) };
+  return { ok: true, on: { parent: CAMP.parentTextsOn, staff: CAMP.staffAlertOn, remind: CAMP.remindOn, email: CAMP.emailOn }, email: campEmailText_(ex), confirm: campConfirmText_(ex), remind: campRemindText_('Sarah', ['Leo'], d), staff: campStaffText_(ex) };
 }
 function campRefund_(who, b) {
   if (!mgmtCanSee_(who) || mgmtNoMoney_(who)) return { ok: false, error: 'Only management with money access can do refunds.' };
