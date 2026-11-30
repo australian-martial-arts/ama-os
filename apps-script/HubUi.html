@@ -943,7 +943,7 @@ function renderTrials(){
   var h='', day='';
   list.forEach(function(t){
     if(t.day!==day){day=t.day;h+='<div class="hb-day">'+esc(day)+'</div>';}
-    h+='<div class="hb-trial"'+(t.id?' data-id="'+esc(t.id)+'" data-cid="'+esc(t.cid||'')+'" data-loc="'+esc(t.loc)+'" data-cls="'+esc(t.cls)+'" data-when="'+esc(t.day+' '+t.time)+'" data-src="'+esc(t.src||'')+'" style="cursor:pointer"':'')+'><div class="t">'+esc(t.time)+'</div><div class="w"><b>'+esc(t.who)+tnum(t.num)+(t.src==='online'&&!t.past?' <span class="hb-pill" style="font-size:10px">Online, to confirm</span>':t.src==='confirmed'?' <span class="hb-pill" style="font-size:10px">Confirmed</span>':'')+'</b><span>'+esc(t.cls)+' &middot; '+esc(t.loc)+'</span></div>'+
+    h+='<div class="hb-trial"'+(t.id?' data-id="'+esc(t.id)+'" data-cid="'+esc(t.cid||'')+'" data-loc="'+esc(t.loc)+'" data-cls="'+esc(t.cls)+'" data-when="'+esc(t.day+' '+t.time)+'" data-t="'+esc(t.t||'')+'" data-src="'+esc(t.src||'')+'" style="cursor:pointer"':'')+'><div class="t">'+esc(t.time)+'</div><div class="w"><b>'+esc(t.who)+tnum(t.num)+(t.src==='online'&&!t.past?' <span class="hb-pill" style="font-size:10px">Online, to confirm</span>':t.src==='confirmed'?' <span class="hb-pill" style="font-size:10px">Confirmed</span>':'')+'</b><span>'+esc(t.cls)+' &middot; '+esc(t.loc)+'</span></div>'+
       (t.status?'<div class="hb-st '+(ST_CLS[t.status]||'')+'">'+esc(t.status)+'</div>':'<div class="hb-pill">'+esc(t.loc)+'</div>')+'</div>';
   });
   $('hbTrials').innerHTML=h+'<p class="hb-note" style="margin:8px 14px 12px">Enrolled and Rec sent come from GHL and the Enrolments tab automatically. Attended or Absent comes from the after-trial check. Updates every few minutes.</p>';
@@ -3557,6 +3557,7 @@ st.textContent='.cl-strip{display:flex;flex-wrap:wrap;gap:6px;align-items:center
 '.hb-trial+.cl-strip{margin:-2px 14px 8px 74px}'+
 '.cl-strip button{font-size:12px;padding:3px 9px;margin:0;border-radius:6px;border:1px solid #555;background:transparent;color:#ffd200;cursor:pointer}'+
 '.cl-live{font-weight:700}.cl-live.other{color:#ff8f7a}.cl-live.mine{color:#7ee07e}'+
+'.cl-strip button.cl-rmb{border-color:#555;color:#ff8f7a;opacity:.85}'+
 '.cl-ff{flex:1 1 100%;font-weight:700;color:#7ee07e}.cl-ff:empty{display:none}.cl-strip button.cl-ffb{border-color:#7ee07e;color:#7ee07e}.cl-strip button.cl-ffu{border:0;color:#999;text-decoration:underline;padding:0 4px}'+
 '.cl-last{flex:1 1 220px;min-width:0}'+
 '.cl-panel{width:100%;border:1px solid #444;border-radius:8px;padding:8px;margin-top:4px;background:rgba(255,255,255,.03)}'+
@@ -3571,6 +3572,23 @@ var TYPES=['Called - spoke to them','Called - left a voicemail','Called - no ans
 var LAST={log:{},ff:{},claims:{},here:[],tally:null,me:''};
 /* 30 Nov 2026 (Mark): "Fact-finding done" on each trial so two people don't fact-find the same family. Mark only until he approves. */
 var FFON=false;function ffOn(){return FFON||/^mark\b/i.test(String(LAST.me||''))}
+/* 30 Nov 2026 (Mark): "Remove trial" on upcoming trials, next to Log contact. Same rules as Remove on Today's trials (Mark, Mady, Bianca, Sarah, Busra). Mark only until he approves. */
+var RMON=false;function rmOk(){var n=String((window.AMA_HUB_USER||{}).name||LAST.me||'').toLowerCase().split(' ')[0];return (RMON||n==='mark')&&['mark','mady','bianca','sarah','busra'].indexOf(n)>-1}
+function rmYmd(ms){try{return new Intl.DateTimeFormat('en-CA',{timeZone:'Australia/Sydney',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(Number(ms)))}catch(e){return ''}}
+function rmPanel(s,b){var old=s.querySelector('.cl-panel');if(old){old.parentNode.removeChild(old);if(old.getAttribute('data-m')==='rm')return}
+ var row=s.previousElementSibling,p=document.createElement('div');p.className='cl-panel';p.setAttribute('data-m','rm');
+ if(!row||!row.getAttribute('data-id')||!row.getAttribute('data-t')){return}
+ p.innerHTML='<div class="hb-mini" style="margin-bottom:6px">Remove this booking? Deletes it in GHL. The family gets no text. Logged with your name. Not for no-shows or cancellations.</div><select class="hb-in"><option value="">Why?</option><option>Duplicate booking</option><option>Test or spam</option><option>Booked by mistake</option></select><button type="button" class="hb-save" data-rmgo style="margin:0">Remove</button> <button type="button" class="hb-ghost" data-rmno style="margin:0">Keep</button> <span class="cl-msg hb-mini"></span>';
+ p.querySelector('[data-rmno]').onclick=function(){p.parentNode.removeChild(p)};
+ p.querySelector('[data-rmgo]').onclick=function(){var g=this,why=p.querySelector('select').value,m=p.querySelector('.cl-msg');if(!why){m.textContent='Choose why.';return}
+  g.disabled=true;m.textContent='Removing...';
+  P({kind:'trialremove',loc:row.getAttribute('data-loc'),date:rmYmd(row.getAttribute('data-t')),id:row.getAttribute('data-id'),reason:why}).then(function(r){
+   if(!r||!r.ok){g.disabled=false;m.innerHTML='<span class="hb-bad">'+E((r&&r.error)||'Not removed')+'</span>';return}
+   row.style.opacity='.4';row.style.pointerEvents='none';s.innerHTML='<span class="hb-mini">Removed ('+E(why)+').</span>';
+  }).catch(function(e){g.disabled=false;m.innerHTML='<span class="hb-bad">Not removed. Try again.</span>'});
+ };
+ s.appendChild(p);
+}
 
 function nameOf(el){var b=el.querySelector('b');if(!b)return '';var t='';for(var i=0;i<b.childNodes.length;i++){var n=b.childNodes[i];if(n.nodeType===3)t+=n.textContent;else break}return t.trim()}
 function targets(){
@@ -3590,7 +3608,7 @@ function decorate(){
   var k=keyOk(t.key), host=t.after?t.el.nextElementSibling:t.el.lastElementChild;
   if(host&&host.classList&&host.classList.contains('cl-strip')&&host.getAttribute('data-clk')===k)return;
   var s=document.createElement('div');s.className='cl-strip';s.setAttribute('data-clk',k);s.setAttribute('data-nm',nameOf(t.el).slice(0,80));
-  s.innerHTML='<span class="cl-ff"></span><span class="cl-live"></span><span class="cl-last"></span><button type="button" data-cla="call">I\'m calling</button><button type="button" data-cla="log">Log contact</button>'+(/^t:/.test(k)?'<button type="button" class="cl-ffb" data-cla="ff" hidden>Fact-finding done</button>':'')+(t.cx?'<button type="button" data-cla="wb">Coming back later</button>':'');
+  s.innerHTML='<span class="cl-ff"></span><span class="cl-live"></span><span class="cl-last"></span><button type="button" data-cla="call">I\'m calling</button><button type="button" data-cla="log">Log contact</button>'+(/^t:/.test(k)?'<button type="button" class="cl-ffb" data-cla="ff" hidden>Fact-finding done</button>':'')+(t.after?'<button type="button" class="cl-rmb" data-cla="rm" hidden title="Only for bookings that were never real: a duplicate, a test or spam, or booked by mistake">Remove trial</button>':'')+(t.cx?'<button type="button" data-cla="wb">Coming back later</button>':'');
   s.addEventListener('click',function(ev){ev.stopPropagation()});
   if(t.after)t.el.parentNode.insertBefore(s,t.el.nextSibling);else t.el.appendChild(s);
   paint(s);added=true;
@@ -3607,6 +3625,7 @@ function paint(s){
  var ffe=s.querySelector('.cl-ff'),ffb=s.querySelector('.cl-ffb'),f=(LAST.ff||{})[k];
  if(ffe){ffe.innerHTML=f&&ffOn()?'&#10003; Fact-finding done by '+E(f.by)+' &middot; '+E(f.w)+' <button type="button" class="cl-ffu" data-cla="ffundo">Undo</button>':''}
  if(ffb)ffb.hidden=!ffOn()||!!f;
+ var rmb=s.querySelector('.cl-rmb');if(rmb)rmb.hidden=!rmOk();
  var l=lg[0];s.querySelector('.cl-last').innerHTML=l?'Last: <b>'+E(l.by)+'</b> '+E(l.w)+' &middot; '+E(l.ty)+(l.n?': '+E(l.n):'')+(lg.length>1?' <span class="hb-mini">(+'+(lg.length-1)+' more)</span>':''):'<span class="hb-mini">No contact logged yet</span>';
 }
 var timer=null;
@@ -3675,6 +3694,7 @@ document.addEventListener('click',function(ev){
  var s=b.closest('.cl-strip'),k=s.getAttribute('data-clk'),a=b.getAttribute('data-cla');
  if(a==='log')return openPanel(s,'log');
  if(a==='wb')return wbPanel(s);
+ if(a==='rm')return rmPanel(s,b);
  if(a==='ff'||a==='ffundo'){
   b.disabled=true;
   P({kind:'clog',op:'add',key:k,name:s.getAttribute('data-nm'),type:a==='ff'?'Fact-finding completed':'Fact-finding undone',note:''}).then(function(r){
