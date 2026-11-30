@@ -18459,7 +18459,7 @@ function stuCardPeek9Nov() { ['Malachy Maloney-Grange', 'Thalia Reyes', 'Steven 
    is not counted against places, and nothing is sent. Messages stay off until Mark approves the wording (CAMP.textsOn). */
 const CAMP = {
   live: true, textsOn: false, // 27 Nov 2026 (Mark): camp page takes payments
-  emailOn: false, // 30 Nov 2026 (Mark): confirmation email after payment. OFF until Mark approves the wording
+  emailOn: true, // 30 Nov 2026 (Mark): confirmation email after payment. Wording approved by Mark 30 Nov 4:09pm
   /* running costs for the money report: DRAFT numbers for Mark to confirm (edit here) */
   costs: { staffHourly: 35, staffHours: 7, perChildDay: 4, perDayFixed: 0, squarePct: 2.2 },
   coordinator: 'Hakan', rosterAdmins: ['mark', 'hakan'], // only these can approve / remove / swap camp staff

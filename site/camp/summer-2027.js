@@ -234,7 +234,7 @@
       if (typeof fbq === 'function') fbq('track', 'Lead', { value: cv.total, currency: 'AUD' });
     }
   } catch (x) { }
-  if (Q.get('paid')) { $('book').scrollIntoView(); $('form').innerHTML = '<div class="done"><div style="font-size:54px">☀️</div><h3 style="color:var(--g)">Payment received. See you at camp!</h3><p>We\'ve texted you a confirmation. Questions? Call (02) 9569 1943.</p>' + shareBox(S.shareMsg) + '</div>'; }
+  if (Q.get('paid')) { $('book').scrollIntoView(); $('form').innerHTML = '<div class="done"><div style="font-size:54px">☀️</div><h3 style="color:var(--g)">Payment received. See you at camp!</h3><p>We\'ve sent your confirmation by text and email. Questions? Call (02) 9569 1943.</p>' + shareBox(S.shareMsg) + '</div>'; }
 
   ['input', 'change'].forEach(function (ev) { $('form').addEventListener(ev, function (e) { var n = e.target && e.target.name; if (n && /^(first|last|mobile|email|agree)$/.test(n)) clearErr(n, e.target); }); });
   drawSum(); drawKids();
