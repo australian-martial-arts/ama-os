@@ -5879,6 +5879,14 @@ function hubMgmt_(who, b) {
   const cache = CacheService.getScriptCache();
   const nm = mgmtNoMoney_(who), safe = function (o) { if (!nm || !o || !o.ok) return o; const s = mgmtStripMoney_(o); s.noMoney = true; return s; };
   if (b.month) return safe(mgmtMonth_(String(b.month)));
+  /* 30 Nov 2026 (Mark): an earlier executive meeting shows the numbers for its own week, not the latest week */
+  if (/^\d{4}-\d{2}-\d{2}$/.test(String(b.week || ''))) {
+    const wkey = 'mgmtw:' + b.week, wh = !b.fresh && cache.get(wkey);
+    if (wh) return safe(JSON.parse(wh));
+    const o = mgmtBuild_(false, String(b.week)), r = { ok: true, week: String(b.week), lastWeek: o.lastWeek };
+    try { cache.put(wkey, JSON.stringify(r), 1800); } catch (e) { }
+    return safe(r);
+  }
   if (!b.fresh) { const hit = cache.get(MGMT.cacheKey); if (hit) { const o = JSON.parse(hit); o.cached = true; return safe(o); } }
   const out = mgmtBuild_(false);
   mgmtKeepMonths_(out);
@@ -5910,7 +5918,7 @@ function mgmtSrc_(s) {
   return s;
 }
 
-function mgmtBuild_(sync) {
+function mgmtBuild_(sync, weekKey) { /* 30 Nov 2026 (Mark): weekKey = a meeting Monday (yyyy-MM-dd); lastWeek is then the 7 days before it */
   const tz = CONFIG.timezone, now = new Date(), today = hubStartOfDay_(now), DAY = 86400000;
   const from = new Date(today.getTime() - MGMT.lookbackDays * DAY), ahead = new Date(today.getTime() + (MGMT.aheadDays + 1) * DAY);
   const ss = SpreadsheetApp.openById(HOLD.sheetId), LOCS = HUBDASH.locations, notes = [];
@@ -6313,7 +6321,8 @@ function mgmtBuild_(sync) {
     periods[n] = period(a, b, true);
     prev[n] = period(new Date(a.getTime() - n * DAY), a, false);
   });
-  const monday = new Date(today.getTime() - ((today.getDay() + 6) % 7) * DAY);
+  let monday = new Date(today.getTime() - ((today.getDay() + 6) % 7) * DAY);
+  if (weekKey) { const wk = tcParseYmd_(weekKey); if (wk && wk <= monday && wk > new Date(today.getTime() - 120 * DAY)) monday = hubStartOfDay_(wk); }
   const lastWeek = period(new Date(monday.getTime() - 7 * DAY), monday, true);
   lastWeek.label = Utilities.formatDate(new Date(monday.getTime() - 7 * DAY), tz, 'd MMM') + ' to ' + Utilities.formatDate(new Date(monday.getTime() - DAY), tz, 'd MMM');
   let hist = null;
@@ -8747,6 +8756,10 @@ function mgmtPeople_(who, b) {
   if (/^\d{4}-\d{2}$/.test(String(b.month || ''))) {
     const p = String(b.month).split('-'); a = new Date(Number(p[0]), Number(p[1]) - 1, 1); z = new Date(Number(p[0]), Number(p[1]), 1);
     label = Utilities.formatDate(a, tz, 'MMMM yyyy');
+  } else if (/^\d{4}-\d{2}-\d{2}$/.test(String(b.week || '')) && tcParseYmd_(b.week)) {
+    /* 30 Nov 2026 (Mark): the names for an earlier executive meeting's week (the 7 days before that meeting) */
+    z = hubStartOfDay_(tcParseYmd_(b.week)); a = new Date(z.getTime() - 7 * DAY);
+    label = Utilities.formatDate(a, tz, 'd MMM') + ' to ' + Utilities.formatDate(new Date(z.getTime() - DAY), tz, 'd MMM');
   } else if (String(b.week || '') === 'last') {
     // 16 Nov 2026 (Mark): the executive meeting lists use the same Monday to Sunday week as its numbers
     const mon = new Date(today.getTime() - ((today.getDay() + 6) % 7) * DAY); a = new Date(mon.getTime() - 7 * DAY); z = mon;
