@@ -612,12 +612,23 @@ footer b{color:#fff}
         if (!r || !r.ok) { go.disabled = false; go.innerHTML = 'Book and pay <span id="goAmt">($' + total() + ')</span>'; err.textContent = (r && r.error) || 'Something went wrong. Please try again or call (02) 9569 1943.'; return; }
         S.shareMsg = r.share ? shareData(r.share) : null;
         try { if (S.shareMsg) sessionStorage.setItem('amaCampShare', JSON.stringify(S.shareMsg)); } catch (x) { }
+        /* 30 Nov 2026 (Mark): remember the booking so the ad conversion fires once when they come back paid (non-members only) */
+        try { sessionStorage.setItem('amaCampConv', JSON.stringify({ id: r.id, total: Number(r.total) || total(), nm: S.kids.some(function (k) { return k.member !== 'Yes'; }) })); } catch (x) { }
         if (r.pay) { location.href = r.pay; return; }
         f.innerHTML = '<div class="done"><div style="font-size:54px">🎉</div><h3 style="color:var(--g)">You\'re booked in!</h3><p>' + esc(r.message || '') + '</p><p>Booking <b>' + esc(r.id) + '</b> · Total $' + esc(r.total) + '</p>' +
           shareBox(S.shareMsg) + '</div>';
       }).catch(function () { go.disabled = false; go.textContent = 'Book and pay'; err.textContent = 'We couldn\'t reach our booking system. Please try again or call (02) 9569 1943.'; });
   };
   if (Q.get('paid')) try { S.shareMsg = JSON.parse(sessionStorage.getItem('amaCampShare') || 'null'); } catch (x) { }
+  /* 30 Nov 2026 (Mark): Google Ads and Meta conversion when a non-member comes back from Square paid. Once per booking. */
+  if (Q.get('paid')) try {
+    var cv = JSON.parse(sessionStorage.getItem('amaCampConv') || 'null'), pid = String(Q.get('paid'));
+    if (cv && cv.id === pid && cv.nm && !localStorage.getItem('amaCampConvSent_' + pid)) {
+      localStorage.setItem('amaCampConvSent_' + pid, '1');
+      if (typeof gtag === 'function') gtag('event', 'conversion', { send_to: 'AW-18057411899/OdLHCMbkv90cELv6uKJD', value: cv.total, currency: 'AUD', transaction_id: pid });
+      if (typeof fbq === 'function') fbq('track', 'Lead', { value: cv.total, currency: 'AUD' });
+    }
+  } catch (x) { }
   if (Q.get('paid')) { $('book').scrollIntoView(); $('form').innerHTML = '<div class="done"><div style="font-size:54px">☀️</div><h3 style="color:var(--g)">Payment received. See you at camp!</h3><p>We\'ve texted you a confirmation. Questions? Call (02) 9569 1943.</p>' + shareBox(S.shareMsg) + '</div>'; }
 
   ['input', 'change'].forEach(function (ev) { $('form').addEventListener(ev, function (e) { var n = e.target && e.target.name; if (n && /^(first|last|mobile|email|agree)$/.test(n)) clearErr(n, e.target); }); });
