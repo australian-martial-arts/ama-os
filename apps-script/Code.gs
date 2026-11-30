@@ -24900,6 +24900,7 @@ function evcalBook_(b) {
   if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { ok: false, error: 'Please check your email.' };
   const people = (b.people || []).slice(0, 8).map(function (k) { return { name: s(k.name, 80), age: s(k.age, 3) }; }).filter(function (k) { return k.name; });
   if (!people.length) return { ok: false, error: 'Please add who is coming.' };
+  let plan = []; try { plan = evagePlan_(e, school, day, people); } catch (x) { Logger.log('evage ' + x); } // 30 Nov 2026: each child's program and class time
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     const counts = evcalBookedCounts_(); if (EVCAL.live && e.cap && (counts[e.id] || 0) + people.length > e.cap) return { ok: false, full: true, error: 'Sorry, there are not enough places left. Please call us on (02) 9569 1943.' };
@@ -24910,15 +24911,15 @@ function evcalBook_(b) {
     let member = false; try { const sh = SpreadsheetApp.openById(HUB.sheetId).getSheetByName(EFC_LIVE.tab), H = EFC_LIVE.headers, iM = H.indexOf('Mobile'); if (sh && sh.getLastRow() > 1) member = sh.getRange(2, iM + 1, sh.getLastRow() - 1, 1).getValues().some(function (r) { return String(r[0] || '').replace(/\D/g, '').slice(-9) === mob.slice(-9); }); } catch (x) { }
     const status = EVCAL.live ? 'Booked' : 'TEST (not live yet)', now = new Date(), P = staffSheet_(EVT.cgd.pp, EVT.ppCols);
     const u = b.utm || {}, src = refBy ? 'Invited by a member' : (u.utm_source || u.fbclid) ? 'Facebook or Instagram' : u.gclid ? 'Google' : 'Events page';
-    const rows = people.map(function (k) {
-      const data = { age: k.age, parent: first + ' ' + last, email: email, day: day, bookingId: id, cal: e.id, broughtBy: refBy, source: src, notes: s(b.notes, 300), photos: b.photos ? 'Yes' : 'No', marketing: b.marketing ? 'Yes' : 'No' };
+    const rows = people.map(function (k, ki) {
+      const data = { age: k.age, program: (plan[ki] || {}).program || '', classTime: (plan[ki] || {}).classTime || '', parent: first + ' ' + last, email: email, day: day, bookingId: id, cal: e.id, broughtBy: refBy, source: src, notes: s(b.notes, 300), photos: b.photos ? 'Yes' : 'No', marketing: b.marketing ? 'Yes' : 'No' };
       return ['EP' + Date.now().toString(36).toUpperCase() + Math.floor(Math.random() * 900 + 100), L.id, k.name, mob, refBy ? 'Friend of a member' : member ? 'Member' : 'Non-member', status, JSON.stringify(data), 'Events page', now];
     });
     P.getRange(P.getLastRow() + 1, 1, rows.length, rows[0].length).setValues(rows);
     try { CacheService.getScriptCache().remove('evcal_pub'); } catch (x) { }
     if (EVCAL.live && EVCAL.ghlOn) { try { evcalGhl_(e, first, last, mob, email, b, refBy ? 'event friend of member' : member ? 'event member' : 'event lead', school); } catch (x) { Logger.log('evcalGhl_ ' + x); } }
     try { evmsgOnBooked_(id); } catch (x) { Logger.log('evmsg booked ' + x); } // 29 Nov 2026: confirmation + invited texts (off until approved)
-    return { ok: true, id: id, live: EVCAL.live, share: EVCAL.pageBase + '?e=' + e.id + '&ref=' + id, day: day, school: school,
+    return { ok: true, id: id, live: EVCAL.live, share: EVCAL.pageBase + '?e=' + e.id + '&ref=' + id, day: day, school: school, plan: plan.map(function (p) { return { name: p.name, program: p.program, classTime: p.classTime }; }),
       message: EVCAL.live ? '' : 'Bookings open soon. This was a test booking, so nothing was sent.' };
   } finally { lock.releaseLock(); }
 }
@@ -25222,6 +25223,12 @@ function evmsgSchool_(p) { try { const E = staffSheet_(EVT.cgd.ev, EVT.evCols).g
 function evmsgText_(kind, e, bk, school, x) {
   const first = String(bk.parent || '').trim().split(/\s+/)[0] || 'there', kids = evmsgNames_(bk.rows.map(function (p) { return p.name; })), when = evmsgDay_(bk.day || e.start) + evmsgTimes_(e, bk);
   const lead = /lead/i.test(e.job), member = bk.type === 'Member', place = 'AMA ' + school + (EVMSG.where[school] ? ' (' + EVMSG.where[school] + ')' : '');
+  const inClass = /class/i.test(e.times || ''), P = bk.rows.map(function (p) { return { first: String(p.name).trim().split(/\s+/)[0], prog: (p.data || {}).program || '', time: (p.data || {}).classTime || '' }; });
+  const mini = P.some(function (p) { return p.prog === 'Mini Dragons'; }), missing = P.filter(function (p) { return !p.time; }).map(function (p) { return p.first; });
+  const J = function (L) { return L.length < 2 ? L.join('') : L.slice(0, -1).join(', ') + ' and ' + L[L.length - 1]; }, plan = J(P.map(function (p) { return p.first + (p.prog ? ' in the ' + p.prog + ' class' + (p.time ? ' at ' + p.time : '') : ''); }));
+  const miniNote = mini ? ' Mini Dragons train with a parent on the mats, so please wear comfortable clothes too.' : '';
+  if (kind === 'confirm' && inClass && P.some(function (p) { return p.prog; })) return 'Hi ' + first + ', you\'re booked for ' + e.title + ' at AMA ' + school + ' on ' + evmsgDay_(bk.day || e.start) + ': ' + plan + '.' + (missing.length ? ' We\'ll text you the class time for ' + evmsgNames_(missing) + '.' : '') + miniNote + (lead ? ' Bring a friend too with your own invite link: ' + evmsgLink_(e, bk.id) : ' Details: ' + evmsgLink_(e)) + ' Questions? Just reply. AMA';
+  if (kind === 'remind' && inClass && P.some(function (p) { return p.time; })) return 'Hi ' + first + ', see you tomorrow at ' + place + ' for ' + e.title + ': ' + plan + '.' + (EVMSG.bring[e.kind] ? ' Bring ' + EVMSG.bring[e.kind] + (mini ? ', and comfortable clothes for you too (Mini Dragons train with a parent)' : '') + '.' : miniNote) + ' Please arrive 10 minutes early. Can\'t make it? Just reply. AMA';
   if (kind === 'confirm') return 'Hi ' + first + ', you\'re booked! ' + kids + (bk.rows.length > 1 ? ' are' : ' is') + ' coming to ' + e.title + ' at AMA ' + school + ' on ' + when + '.' + (lead ? ' Bring a friend too with your own invite link: ' + evmsgLink_(e, bk.id) : ' Details: ' + evmsgLink_(e)) + ' Questions? Just reply. AMA';
   if (kind === 'remind') return 'Hi ' + first + ', see you tomorrow for ' + e.title + ' at ' + place + (/class times|in class/i.test(e.times || '') && !member ? '' : evmsgTimes_(e, bk)) + '.' + (EVMSG.bring[e.kind] ? ' Bring ' + EVMSG.bring[e.kind] + '.' : '') + ' Please arrive 10 minutes early. Can\'t make it? Just reply. AMA';
   if (kind === 'after-new') return 'Hi ' + first + ', thanks for bringing ' + kids + ' to ' + e.title + '! We loved having ' + (bk.rows.length > 1 ? 'them' : kids) + ' on the mats. Want to keep going? Book a free trial class at AMA ' + school + ' here: ' + EVMSG.trial + ' or just reply and we\'ll find a time. AMA';
@@ -25232,7 +25239,9 @@ function evmsgText_(kind, e, bk, school, x) {
 }
 function evmsgOwnerText_(e, school, list) {
   const n = list.reduce(function (a, b) { return a + b.rows.length; }, 0), c = function (t) { return list.filter(function (b) { return b.type === t; }).reduce(function (a, b) { return a + b.rows.length; }, 0); };
-  return 'AMA event tomorrow: ' + e.title + ' at ' + school + (e.times && !/sent by|class times|all month|in class/i.test(e.times) ? ', ' + e.times : '') + '. ' + n + ' booked: ' + c('Non-member') + ' new to AMA, ' + c('Friend of a member') + ' friends of members, ' + c('Member') + ' from AMA families.' + (c('Non-member') + c('Friend of a member') ? ' New families need a class time confirmed.' : '') + ' Names and check-in: ' + EVMSG.hub;
+  const pg = {}, noTime = []; list.forEach(function (b) { b.rows.forEach(function (p) { const k = (p.data || {}).program || 'Age not given'; pg[k] = (pg[k] || 0) + 1; if (b.type !== 'Member' && !(p.data || {}).classTime) noTime.push(String(p.name).split(' ')[0]); }); });
+  const groups = EVAGE.programs.map(function (p) { return p.name; }).concat(['Age not given']).filter(function (k) { return pg[k]; }).map(function (k) { return pg[k] + ' ' + (pg[k] === 1 ? k.replace(/s$/, '') : k); }).join(', ');
+  return 'AMA event tomorrow: ' + e.title + ' at ' + school + (e.times && !/sent by|class times|all month|in class/i.test(e.times) ? ', ' + e.times : '') + '. ' + n + ' booked: ' + c('Non-member') + ' new to AMA, ' + c('Friend of a member') + ' friends of members, ' + c('Member') + ' from AMA families.' + (groups ? ' By class: ' + groups + '.' : '') + (noTime.length ? ' Class time still to confirm for ' + evmsgNames_(noTime) + '.' : '') + ' Names and check-in: ' + EVMSG.hub;
 }
 
 /* 1 + 4: straight after a booking (called from evcalBook_) */
@@ -25280,10 +25289,10 @@ function evmsgTick_(dry) {
 /* every message with real-looking examples, for Mark to approve (sends nothing) */
 function evmsgPreview() {
   const e = evcalRows_().filter(function (x) { return x.kind === 'bring-a-friend' && x.booking === 'Free booking'; })[0], m = evcalRows_().filter(function (x) { return x.kind === 'parents-week'; })[0] || e;
-  const bk = { id: 'EVABC123', parent: 'Sarah Jones', day: e.start, type: 'Non-member', rows: [{ name: 'Leo Jones' }, { name: 'Mia Jones' }] }, mb = { id: 'EVXYZ789', parent: 'Tom Nguyen', day: m.start, type: 'Member', rows: [{ name: 'Ava Nguyen' }] };
-  const L = [['1 Confirmation (friend event)', evmsgText_('confirm', e, bk, 'Marrickville')], ['1 Confirmation (members event)', evmsgText_('confirm', m, mb, 'Concord')], ['2 Reminder, day before', evmsgText_('remind', e, bk, 'Marrickville')],
-    ['3a After: came, new to AMA', evmsgText_('after-new', e, bk, 'Marrickville')], ['3b After: came, member', evmsgText_('after-member', m, mb, 'Concord')], ['3c After: booked, missed it (new)', evmsgText_('after-missed', e, bk, 'Marrickville')],
-    ['3d After: booked, missed it (member)', evmsgText_('after-missed', m, mb, 'Concord')], ['4 To the family who invited them', evmsgText_('invited', e, bk, 'Marrickville', { refFirst: 'Emma' })],
+  const bk = { id: 'EVABC123', parent: 'Sarah Jones', day: e.start, type: 'Non-member', rows: [{ name: 'Leo Jones', data: { program: 'Dragons', classTime: '4:00pm' } }, { name: 'Mia Jones', data: { program: 'Little Dragons', classTime: '4:00pm' } }] }, mb = { id: 'EVXYZ789', parent: 'Tom Nguyen', day: m.start, type: 'Member', rows: [{ name: 'Ava Nguyen', data: { program: 'Mini Dragons', classTime: '9:30am' } }] };
+  const L = [['1 Confirmation (friend event)', evmsgText_('confirm', e, bk, 'Marrickville')], ['1 Confirmation (members event)', evmsgText_('confirm', m, mb, 'Marrickville')], ['2 Reminder, day before', evmsgText_('remind', e, bk, 'Marrickville')],
+    ['3a After: came, new to AMA', evmsgText_('after-new', e, bk, 'Marrickville')], ['3b After: came, member', evmsgText_('after-member', m, mb, 'Marrickville')], ['3c After: booked, missed it (new)', evmsgText_('after-missed', e, bk, 'Marrickville')],
+    ['3d After: booked, missed it (member)', evmsgText_('after-missed', m, mb, 'Marrickville')], ['4 To the family who invited them', evmsgText_('invited', e, bk, 'Marrickville', { refFirst: 'Emma' })],
     ['5 Event owner, day before', evmsgOwnerText_(e, 'Marrickville', [bk, mb])]];
   L.forEach(function (x) { Logger.log(x[0] + ' (' + x[1].length + ' chars): ' + x[1]); }); return L;
 }
@@ -25298,3 +25307,43 @@ function evcalPhotoMap_() {
   try { ck.put('evcal_photos', JSON.stringify(map), 21600); } catch (e) { }
   return map;
 }
+
+
+/* 30 Nov 2026 (Mark): EVENTS BY AGE GROUP. Each child's age gives their program, and for in-class events (Registration Week,
+   Bring a Friend, Parents' Week...) the hub finds that program's class at their academy on the day they picked (from the same
+   GHL class calendars the hub uses to book trials), so the confirmation names the class and time. Mini Dragons train with a
+   parent on the mats, so their families get that in the wording (Little Dragons and up train on their own). */
+const EVAGE = { programs: [
+  { k: 'mini', name: 'Mini Dragons', lo: 1, hi: 2, re: /mini/i },
+  { k: 'little', name: 'Little Dragons', lo: 3, hi: 5, re: /little/i },
+  { k: 'dragons', name: 'Dragons', lo: 6, hi: 8, re: /dragon/i, not: /little|mini/i },
+  { k: 'ninjas', name: 'Ninjas', lo: 9, hi: 12, re: /ninja/i },
+  { k: 'teens', name: 'Teens', lo: 13, hi: 17, re: /teen/i },
+  { k: 'adults', name: 'Adults', lo: 18, hi: 120, re: /adult/i }] };
+function evageProgram_(age) { const a = parseInt(age, 10); if (isNaN(a)) return null; return EVAGE.programs.filter(function (p) { return a >= p.lo && a <= p.hi; })[0] || (a < 1 ? EVAGE.programs[0] : null); }
+function evageInClass_(e) { return /class/i.test(String(e.times || '')); }
+// the program's class start times at a school on a day, e.g. ['4:00pm'] (cached 6 hours)
+function evageClassTimes_(school, prog, ymd) {
+  if (!prog || !school || !/^\d{4}-\d{2}-\d{2}$/.test(ymd)) return [];
+  const ck = CacheService.getScriptCache(), key = 'evage_' + school + '_' + prog.k + '_' + ymd, hit = ck.get(key); if (hit) return JSON.parse(hit);
+  const tz = CONFIG.timezone, from = Utilities.parseDate(ymd + ' 00:01', tz, 'yyyy-MM-dd HH:mm').getTime(), to = from + 86340000, out = [];
+  let cals = []; try { const all = tbCalendars_().filter(function (c) { return c.loc === school && prog.re.test(c.cls) && !(prog.not && prog.not.test(c.cls)) && !/bjj|kick|trick|recovery|women/i.test(c.cls); }); cals = all.filter(function (c) { return !c.open; }); if (!cals.length) cals = all; } catch (e) { } // Marrickville books some programs through its open-day calendars
+  cals.forEach(function (c) { c.ids.forEach(function (id) {
+    try { const d = ghlFetch_('/calendars/' + id + '/free-slots', { startDate: from, endDate: to, timezone: tz });
+      Object.keys(d || {}).filter(function (k) { return /^\d{4}-\d{2}-\d{2}$/.test(k); }).forEach(function (k) { ((d[k] && d[k].slots) || []).forEach(function (s) { const t = Utilities.formatDate(new Date(s), tz, 'h:mma').toLowerCase(); if (out.indexOf(t) < 0) out.push(t); }); }); } catch (e) { }
+  }); });
+  out.sort(function (a, b) { const v = function (t) { const m = t.match(/(\d+):(\d+)(am|pm)/); return m ? (+m[1] % 12 + (m[3] === 'pm' ? 12 : 0)) * 60 + +m[2] : 0; }; return v(a) - v(b); });
+  try { ck.put(key, JSON.stringify(out), 21600); } catch (e) { }
+  return out;
+}
+// what each child's booking means: program and (for in-class events) the class time
+function evagePlan_(e, school, day, people) {
+  return people.map(function (k) {
+    const p = evageProgram_(k.age), times = p && evageInClass_(e) ? evageClassTimes_(school, p, day) : [];
+    return { name: k.name, age: k.age, program: p ? p.name : '', pk: p ? p.k : '', classTime: times[0] || '' };
+  });
+}
+// which classes exist at each school (diagnostic)
+function evageClasses30Nov() { const by = {}; tbCalendars_().forEach(function (c) { (by[c.loc] = by[c.loc] || []).push(c.cls + (c.open ? ' (open day)' : '') + ' x' + c.ids.length); }); Object.keys(by).forEach(function (s) { Logger.log(s + ': ' + by[s].join(' | ')); }); }
+// preview of a booking plan (no booking made): Marrickville, two kids aged 4 and 7, Registration Week
+function evagePreview30Nov() { const e = evcalRows_().filter(function (x) { return x.kind === 'registration'; })[0]; Logger.log(JSON.stringify(evagePlan_(e, 'Marrickville', Utilities.formatDate(new Date(Date.now() + 15 * 864e5), CONFIG.timezone, 'yyyy-MM-dd'), [{ name: 'Leo', age: '7' }, { name: 'Mia', age: '4' }, { name: 'Ava', age: '2' }]))); }

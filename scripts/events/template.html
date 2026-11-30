@@ -149,6 +149,7 @@ label.f{display:block;font-size:12.5px;color:var(--mut);margin:12px 0 4px;font-w
 .person{display:grid;grid-template-columns:1fr 84px 36px;gap:6px;margin-top:6px}
 .x{border:0;background:#eef1ee;border-radius:10px;cursor:pointer;font-size:18px}
 .err{color:#a33a2c;font-size:14px;margin-top:8px}
+.pg{font-size:12.5px;color:var(--mut);margin:4px 0 2px;min-height:0}.pg:empty{display:none}.pgp{display:inline-block;background:var(--y);color:var(--brand);font-weight:600;border-radius:99px;padding:1px 9px}.pgw{color:#9a5b00;font-weight:600}
 .ok{background:#e6f3ea;border:1px solid #bfe0c9;border-radius:14px;padding:16px}
 .share{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .hp{position:absolute;left:-9999px}
@@ -166,7 +167,7 @@ footer .wrap{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:28px}footer h4
   .two{grid-template-columns:1fr}.sticky{position:static}
   .q{display:none}
   .top .in{padding-top:30px;padding-bottom:28px}
-  .bar .wrap{flex-wrap:wrap;row-gap:8px}.bar .sel{flex:1}.chips{order:3;flex:0 0 100%;margin:0 -16px;padding:0 16px}
+  .bar .wrap{flex-wrap:wrap;row-gap:8px}.bar .sel{flex:1 1 40%;min-width:0}.bar .seg{order:2;flex:1 1 100%;justify-content:space-between}.bar .seg button{flex:1}.chips{order:3;flex:0 0 100%;margin:0 -16px;padding:0 16px}
   .grid .hd{font-size:9.5px}.cell{min-height:66px;font-size:10.5px;padding:3px}.pill{white-space:normal;font-size:10px;padding:1px 4px}
   .mnav h2{min-width:0;font-size:20px}.mh .th{font-size:17px}.theme{font-size:16px}
   .eh{min-height:440px}.eh .in{padding-top:120px}.eh .when{font-size:15px}
@@ -215,8 +216,20 @@ footer .wrap{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:28px}footer h4
   function theme(m) { var t = D && D.themes && D.themes[m]; return t && t[0] ? t[0] : ''; }
   var D = JSON.parse(document.getElementById('evd').textContent), BY = {}, SLUG = {};
   D.events.forEach(function (e) { BY[e.id] = e; if (e.slug) SLUG[e.slug] = e; });
-  var F = { school: '', type: 'all', q: '', view: 'next', mo: null };
-  if (!SSR) { try { F.school = localStorage.getItem('ama_ev_school') || ''; } catch (x) { } }
+  var F = { school: '', age: '', type: 'all', q: '', view: 'next', mo: null };
+  if (!SSR) { try { F.school = localStorage.getItem('ama_ev_school') || ''; F.age = localStorage.getItem('ama_ev_age') || ''; } catch (x) { } }
+  /* AMA programs by age (as on the website) */
+  var PROG = [['mini', 'Mini Dragons', 1, 2, '18\u201336 months'], ['little', 'Little Dragons', 3, 5, '3\u20135'], ['dragons', 'Dragons', 6, 8, '6\u20138'], ['ninjas', 'Ninjas', 9, 12, '9\u201312'], ['teens', 'Teens', 13, 17, '13\u201317'], ['adults', 'Adults', 18, 120, '18+']];
+  function progOf(age) { var a = parseInt(age, 10); if (isNaN(a)) return null; return PROG.filter(function (p) { return a >= p[2] && a <= p[3]; })[0] || (a < 1 ? PROG[0] : null); }
+  function ageRange(e) { var s = String(e.ages || ''), m; if ((m = s.match(/(\d+)\s*(?:to|-|\u2013)\s*(\d+)\s*months/i))) return [1, 2]; if ((m = s.match(/(\d+)\s*(?:to|-|\u2013)\s*(\d+)/))) return [+m[1], +m[2]]; if ((m = s.match(/(\d+)\s*(?:and up|\+|and over)/i))) return [+m[1], 120]; return null; }
+  function ageOk(e, k) {
+    if (!k || e.kind === 'closure') return true;
+    var fam = /famil|parent|everyone|all ages/i.test(e.ages || '') || ['parents-week', 'bootcamp', 'community'].indexOf(e.kind) > -1;
+    if (k === 'families') return fam;
+    var KR = { grading: [6, 120], 'belt-prep': [6, 120], 'bb-prep': [9, 120], 'bb-grading': [9, 120], womens: [13, 120], workshop: [6, 120], championships: [5, 120] };
+    var p = PROG.filter(function (x) { return x[0] === k; })[0], r = ageRange(e) || KR[e.kind]; if (!p || !r) return true;
+    return p[2] <= r[1] && p[3] >= r[0];
+  }
   var Q = new URLSearchParams(location.search), REF = Q.get('ref') || '', REFBY = null, EID = route();
   function route() { var p = location.pathname, s = p.indexOf(ROOT) === 0 ? p.slice(ROOT.length).replace(/\/+$/, '') : ''; if (s && SLUG[s]) return SLUG[s].id; var q = new URLSearchParams(location.search).get('e'); return q && BY[q] ? q : ''; }
   function url(e) { return e.slug ? ROOT + e.slug + '/' : ROOT + '?e=' + encodeURIComponent(e.id); }
@@ -237,6 +250,7 @@ footer .wrap{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:28px}footer h4
   function bookable(e) { return e.kind !== 'closure' && (e.end || e.start) >= today() && (e.open || !!e.link); }
   function shown(e) {
     if (F.school && e.schools.indexOf(F.school) < 0) return false;
+    if (F.age && !ageOk(e, F.age)) return false;
     if (F.type === 'friends' && !isLead(e)) return false;
     if (F.type === 'members' && (isLead(e) || e.kind === 'closure')) return false;
     if (F.type === 'holidays' && !(e.kind === 'closure' || e.kind === 'holiday-camp' || e.kind === 'pno')) return false;
@@ -254,6 +268,7 @@ footer .wrap{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:28px}footer h4
     var ch = function (k, v, l) { return '<button type="button" class="chip' + (F[k] === v ? ' on' : '') + '" data-k="' + k + '" data-v="' + v + '">' + l + '</button>'; };
     var vw = function (v, l) { return '<button type="button" class="' + (F.view === v ? 'on' : '') + '" data-k="view" data-v="' + v + '">' + l + '</button>'; };
     return '<div class="bar"><div class="wrap"><select class="sel" data-school aria-label="Academy"><option value="">All academies</option>' + D.schools.map(function (s) { return '<option' + (F.school === s ? ' selected' : '') + '>' + esc(s) + '</option>'; }).join('') + '</select>' +
+      '<select class="sel" data-age aria-label="Age group"><option value="">All ages</option>' + PROG.map(function (p) { return '<option value="' + p[0] + '"' + (F.age === p[0] ? ' selected' : '') + '>' + p[1] + ' (' + p[4] + ')</option>'; }).join('') + '<option value="families"' + (F.age === 'families' ? ' selected' : '') + '>Whole family</option></select>' +
       '<div class="chips">' + ch('type', 'all', 'Everything') + ch('type', 'friends', 'Bring a friend') + ch('type', 'members', 'For members') + ch('type', 'holidays', 'School holidays') + '</div>' +
       '<input class="q" data-q placeholder="Search" aria-label="Search events" value="' + esc(F.q) + '"><div class="seg">' + vw('next', 'List') + vw('month', 'Month') + vw('year', 'Year') + '</div></div></div>';
   }
@@ -362,7 +377,7 @@ footer .wrap{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:28px}footer h4
       '<label style="display:flex;gap:8px;margin-top:12px;font-size:13px;align-items:flex-start"><input type="checkbox" id="bMk" style="margin-top:3px"> Keep me posted about AMA events by text and email</label>' +
       '<div id="bErr" class="err" role="alert"></div><button type="button" class="btn" style="width:100%;margin-top:12px" data-book>Book now</button><p class="m" style="font-size:12.5px;margin:8px 0 0">' + (/free/i.test(price(e)) || !price(e) ? 'Free. ' : '') + 'You can cancel any time by replying or calling ' + PHONE + '.</p></div>';
   }
-  function personRow() { return '<div class="person"><input class="fin" data-pn placeholder="Name" aria-label="Name"><input class="fin" data-pa placeholder="Age" inputmode="numeric" aria-label="Age"><button type="button" class="x" data-rmp aria-label="Remove">&times;</button></div>'; }
+  function personRow() { return '<div class="person"><input class="fin" data-pn placeholder="Name" aria-label="Name"><input class="fin" data-pa placeholder="Age" inputmode="numeric" aria-label="Age"><button type="button" class="x" data-rmp aria-label="Remove">&times;</button></div><div class="pg"></div>'; }
   function related(e) {
     var t = today(), L = D.events.filter(function (x) { return x.id !== e.id && x.kind !== 'closure' && (x.end || x.start) >= t && x.schools.some(function (s) { return e.schools.indexOf(s) > -1; }); }).slice(0, 3);
     return L.length ? '<section style="margin:30px 0 0"><div class="mh" style="margin-top:10px"><h2>Also coming up</h2></div><div class="cards">' + L.map(card).join('') + '</div></section>' : '';
@@ -426,7 +441,12 @@ footer .wrap{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:28px}footer h4
   (function () { var q = Q.get('e'); if (q && BY[q] && BY[q].slug && location.pathname.replace(/\/+$/, '/') === ROOT) { var p = new URLSearchParams(location.search); p.delete('e'); var s = p.toString(); history.replaceState(null, '', url(BY[q]) + (s ? '?' + s : '')); } })();
   draw();
   window.addEventListener('popstate', function () { EID = route(); draw(); });
-  document.addEventListener('change', function (ev) { var t = ev.target; if (t.matches('[data-school]')) { F.school = t.value; try { localStorage.setItem('ama_ev_school', F.school); } catch (x) { } draw(); } });
+  document.addEventListener('change', function (ev) { var t = ev.target; if (t.matches('[data-school]')) { F.school = t.value; try { localStorage.setItem('ama_ev_school', F.school); } catch (x) { } draw(); }
+    if (t.matches('[data-age]')) { F.age = t.value; try { localStorage.setItem('ama_ev_age', F.age); } catch (x) { } draw(); } });
+  /* booking form: show each child's program as the age is typed, and say so gently if the event is for other ages */
+  document.addEventListener('input', function (ev) { var t = ev.target; if (!t.matches('[data-pa]')) return; var row = t.closest('.person'), hint = row && row.nextElementSibling; if (!hint || !hint.classList.contains('pg')) return;
+    var e = EID && BY[EID], p = progOf(t.value), r = e && ageRange(e), a = parseInt(t.value, 10);
+    hint.innerHTML = !t.value ? '' : p ? '<span class="pgp">' + esc(p[1]) + '</span>' + (p[0] === 'mini' ? ' Mini Dragons train with a parent on the mats.' : '') + (r && !isNaN(a) && (a < r[0] || a > r[1]) ? ' <span class="pgw">This event is for ages ' + esc(e.ages) + '.</span>' : '') : ''; });
   document.addEventListener('input', function (ev) { var t = ev.target; if (t.matches('[data-q]')) { F.q = t.value; var p = t.selectionStart; draw(); var n = document.querySelector('[data-q]'); if (n) { n.focus(); try { n.setSelectionRange(p, p); } catch (x) { } } } });
   document.addEventListener('click', function (ev) {
     var t = ev.target, x;
@@ -442,7 +462,7 @@ footer .wrap{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:28px}footer h4
     if ((x = t.closest('[data-share]'))) { if (navigator.share) navigator.share({ title: e.title, text: e.title + ' at AMA', url: lk }).catch(function () { }); else { try { navigator.clipboard.writeText(lk); x.textContent = 'Link copied'; } catch (x2) { } } return; }
     if ((x = t.closest('[data-copy]'))) { try { navigator.clipboard.writeText(lk); x.textContent = 'Copied'; } catch (x3) { prompt('Copy this link', lk); } return; }
     if (t.closest('[data-addp]')) { $('bPeople').insertAdjacentHTML('beforeend', personRow()); return; }
-    if ((x = t.closest('[data-rmp]'))) { if ($('bPeople').children.length > 1) x.parentNode.remove(); return; }
+    if ((x = t.closest('[data-rmp]'))) { if ($('bPeople').querySelectorAll('.person').length > 1) { var pr = x.parentNode, hn = pr.nextElementSibling; if (hn && hn.classList.contains('pg')) hn.remove(); pr.remove(); } return; }
     if ((x = t.closest('[data-book]'))) {
       var people = [].slice.call(document.querySelectorAll('#bPeople .person')).map(function (r) { return { name: r.querySelector('[data-pn]').value.trim(), age: r.querySelector('[data-pa]').value.trim() }; }).filter(function (p) { return p.name; });
       var body = { kind: 'evbook', id: e.id, school: $('bSchool').value, day: $('bDay').value, people: people, first: $('bFirst').value, last: $('bLast').value, mobile: $('bMob').value, email: $('bEmail').value, marketing: $('bMk').checked, website: $('bWeb').value, ref: REF,
@@ -453,7 +473,7 @@ footer .wrap{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:28px}footer h4
       post(body).then(function (j) {
         if (!j || !j.ok) { x.disabled = false; x.textContent = 'Book now'; $('bErr').textContent = (j && j.error) || 'That did not go through. Please call ' + PHONE + '.'; return; }
         window.__myRef = j.id; var inv = abs(e) + '?ref=' + j.id, msg = 'Come to ' + e.title + ' with us at AMA! Book free here: ' + inv;
-        $('bk').innerHTML = '<div class="ok"><h2 style="margin:0 0 6px">You’re booked</h2><p style="margin:0">' + esc(people.map(function (p) { return p.name.split(' ')[0]; }).join(', ')) + ' at ' + esc(j.school) + ' on ' + esc(nice(j.day)) + (times(e) ? ', ' + esc(times(e)) : '') + '. Booking ' + esc(j.id) + '.</p>' + (j.message ? '<p class="m" style="margin:8px 0 0">' + esc(j.message) + '</p>' : '') + '</div>' +
+        $('bk').innerHTML = '<div class="ok"><h2 style="margin:0 0 6px">You’re booked</h2><p style="margin:0">' + esc(people.map(function (p) { return p.name.split(' ')[0]; }).join(', ')) + ' at ' + esc(j.school) + ' on ' + esc(nice(j.day)) + (times(e) ? ', ' + esc(times(e)) : '') + '. Booking ' + esc(j.id) + '.</p>' + (j.plan && j.plan.some(function (q) { return q.program; }) ? '<ul style="margin:8px 0 0;padding-left:18px">' + j.plan.map(function (q) { return '<li><b>' + esc(String(q.name).split(' ')[0]) + '</b>' + (q.program ? ': ' + esc(q.program) + (/class/i.test(e.times || '') ? (q.classTime ? ' class at ' + esc(q.classTime) : ' (we\u2019ll text you the class time)') : '') : '') + '</li>'; }).join('') + '</ul>' : '') + (j.message ? '<p class="m" style="margin:8px 0 0">' + esc(j.message) + '</p>' : '') + '</div>' +
           '<h2 style="margin:18px 0 6px">Bring a friend</h2><p class="m" style="margin:0">Share your own invite link. Friends who book with it are linked to you.</p><div class="share"><a class="btn" href="sms:?&body=' + encodeURIComponent(msg) + '">Text a friend</a><a class="chip" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent(msg) + '">WhatsApp</a><button type="button" class="chip" data-copy>Copy link</button></div>' +
           '<div class="share" style="margin-top:14px"><button type="button" class="chip" data-ics>Add to Apple or Outlook</button><a class="chip" target="_blank" rel="noopener" href="' + esc(gcal(e)) + '">Add to Google Calendar</a></div>';
         var sb = $('sbar'); if (sb) sb.remove();
