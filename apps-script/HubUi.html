@@ -3557,6 +3557,7 @@ st.textContent='.cl-strip{display:flex;flex-wrap:wrap;gap:6px;align-items:center
 '.hb-trial+.cl-strip{margin:-2px 14px 8px 74px}'+
 '.cl-strip button{font-size:12px;padding:3px 9px;margin:0;border-radius:6px;border:1px solid #555;background:transparent;color:#ffd200;cursor:pointer}'+
 '.cl-live{font-weight:700}.cl-live.other{color:#ff8f7a}.cl-live.mine{color:#7ee07e}'+
+'.cl-ff{flex:1 1 100%;font-weight:700;color:#7ee07e}.cl-ff:empty{display:none}.cl-strip button.cl-ffb{border-color:#7ee07e;color:#7ee07e}.cl-strip button.cl-ffu{border:0;color:#999;text-decoration:underline;padding:0 4px}'+
 '.cl-last{flex:1 1 220px;min-width:0}'+
 '.cl-panel{width:100%;border:1px solid #444;border-radius:8px;padding:8px;margin-top:4px;background:rgba(255,255,255,.03)}'+
 '.cl-panel select,.cl-panel input{width:100%;box-sizing:border-box;margin:0 0 6px}'+
@@ -3567,7 +3568,9 @@ st.textContent='.cl-strip{display:flex;flex-wrap:wrap;gap:6px;align-items:center
 document.head.appendChild(st);
 
 var TYPES=['Called - spoke to them','Called - left a voicemail','Called - no answer','Sent a text','Sent a video message','Sent an email','Note only'];
-var LAST={log:{},claims:{},here:[],tally:null,me:''};
+var LAST={log:{},ff:{},claims:{},here:[],tally:null,me:''};
+/* 30 Nov 2026 (Mark): "Fact-finding done" on each trial so two people don't fact-find the same family. Mark only until he approves. */
+var FFON=false;function ffOn(){return FFON||/^mark\b/i.test(String(LAST.me||''))}
 
 function nameOf(el){var b=el.querySelector('b');if(!b)return '';var t='';for(var i=0;i<b.childNodes.length;i++){var n=b.childNodes[i];if(n.nodeType===3)t+=n.textContent;else break}return t.trim()}
 function targets(){
@@ -3587,7 +3590,7 @@ function decorate(){
   var k=keyOk(t.key), host=t.after?t.el.nextElementSibling:t.el.lastElementChild;
   if(host&&host.classList&&host.classList.contains('cl-strip')&&host.getAttribute('data-clk')===k)return;
   var s=document.createElement('div');s.className='cl-strip';s.setAttribute('data-clk',k);s.setAttribute('data-nm',nameOf(t.el).slice(0,80));
-  s.innerHTML='<span class="cl-live"></span><span class="cl-last"></span><button type="button" data-cla="call">I\'m calling</button><button type="button" data-cla="log">Log contact</button>'+(t.cx?'<button type="button" data-cla="wb">Coming back later</button>':'');
+  s.innerHTML='<span class="cl-ff"></span><span class="cl-live"></span><span class="cl-last"></span><button type="button" data-cla="call">I\'m calling</button><button type="button" data-cla="log">Log contact</button>'+(/^t:/.test(k)?'<button type="button" class="cl-ffb" data-cla="ff" hidden>Fact-finding done</button>':'')+(t.cx?'<button type="button" data-cla="wb">Coming back later</button>':'');
   s.addEventListener('click',function(ev){ev.stopPropagation()});
   if(t.after)t.el.parentNode.insertBefore(s,t.el.nextSibling);else t.el.appendChild(s);
   paint(s);added=true;
@@ -3601,6 +3604,9 @@ function paint(s){
  var k=s.getAttribute('data-clk'),c=LAST.claims[k],lg=LAST.log[k]||[];
  var live=s.querySelector('.cl-live');
  if(c){live.className='cl-live '+(c.by===LAST.me?'mine':'other');live.textContent=c.by===LAST.me?'You are on this':c.by+' is on this now ('+c.at+')'}else{live.className='cl-live';live.textContent=''}
+ var ffe=s.querySelector('.cl-ff'),ffb=s.querySelector('.cl-ffb'),f=(LAST.ff||{})[k];
+ if(ffe){ffe.innerHTML=f&&ffOn()?'&#10003; Fact-finding done by '+E(f.by)+' &middot; '+E(f.w)+' <button type="button" class="cl-ffu" data-cla="ffundo">Undo</button>':''}
+ if(ffb)ffb.hidden=!ffOn()||!!f;
  var l=lg[0];s.querySelector('.cl-last').innerHTML=l?'Last: <b>'+E(l.by)+'</b> '+E(l.w)+' &middot; '+E(l.ty)+(l.n?': '+E(l.n):'')+(lg.length>1?' <span class="hb-mini">(+'+(lg.length-1)+' more)</span>':''):'<span class="hb-mini">No contact logged yet</span>';
 }
 var timer=null;
@@ -3669,6 +3675,15 @@ document.addEventListener('click',function(ev){
  var s=b.closest('.cl-strip'),k=s.getAttribute('data-clk'),a=b.getAttribute('data-cla');
  if(a==='log')return openPanel(s,'log');
  if(a==='wb')return wbPanel(s);
+ if(a==='ff'||a==='ffundo'){
+  b.disabled=true;
+  P({kind:'clog',op:'add',key:k,name:s.getAttribute('data-nm'),type:a==='ff'?'Fact-finding completed':'Fact-finding undone',note:''}).then(function(r){
+   b.disabled=false;
+   if(!r||!r.ok){b.textContent=(r&&r.error)||'Try again';return}
+   refresh();
+  });
+  return;
+ }
  if(a==='call'){
   var force=b.getAttribute('data-force')==='1';
   b.disabled=true;

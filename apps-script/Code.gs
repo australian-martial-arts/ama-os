@@ -9478,6 +9478,8 @@ function hubTrialFfRaw_(who, b) {
   try { ghlPost_('/contacts/' + cid + '/notes', { body: 'Trial confirmed in the hub by ' + who.name + ' (' + s(b.loc, 40) + ', ' + s(b.cls, 60) + ', ' + s(b.when, 40) + ').' + (ffText ? '\n\nFact finding\n' + ffText : '') }); } catch (e) { Logger.log('trialff note: ' + e); }
   try { tbSheet_().appendRow([new Date(), who.name + ' (confirmed: ' + (status || 'fact find') + ')', s(b.eventId, 60), cid, s(b.parent, 120), s(b.phone, 30), kids.map(function (x) { return x.name; }).join(' & '), s(b.loc, 40), s(b.cls, 60), s(b.when, 40), whyCat, why, rec, '', ff.whyNow, ff.score, ff.tf, ff.dm, ff.dmAt, kids.map(function (x) { return x.dob; }).filter(String).join(', '), ff.exp, ff.days, ff.heard, ff.ref, ff.know, [ff.mem1, ff.mem2].filter(String).join(' + '), ff.promo]); } catch (e) { Logger.log('trialff log: ' + e); }
   try { CacheService.getScriptCache().removeAll([HUBDASH.cacheKey, 'tb_whyopts_unused']); } catch (e) { }
+  /* 30 Nov 2026 (Mark): saving the fact-finding form also marks the trial "Fact-finding done" on the trial list */
+  try { const fk = ('t:' + s(b.eventId, 60)).replace(/[^\w:.\-]/g, '').slice(0, 90); if (b.eventId && !/left a message|no answer/i.test(status)) { clogSheet_().appendRow([new Date(), fk, s(b.parent, 80), who.name, 'Fact-finding completed', 'Saved in the fact-finding form']); CacheService.getScriptCache().remove('clog:rows'); } } catch (e) { Logger.log('trialff clog: ' + e); }
   return { ok: true };
 }
 // Text to the family when a trial is moved (wording approved by Mark 27 Oct 2026).
@@ -12891,7 +12893,7 @@ function ytdByYear_(who) {
 const CLOG = {
   tab: 'Contact log', headers: ['At', 'Key', 'Family', 'By', 'Type', 'Note'], claimMins: 15, hereMins: 3,
   callTypes: ['Called - spoke to them', 'Called - left a voicemail', 'Called - no answer'],
-  otherTypes: ['Sent a text', 'Sent a video message', 'Sent an email', 'Note only']
+  otherTypes: ['Sent a text', 'Sent a video message', 'Sent an email', 'Note only', 'Fact-finding completed', 'Fact-finding undone'] /* 30 Nov 2026 (Mark): Fact-finding done button */
 };
 function clogSheet_() {
   const ss = SpreadsheetApp.openById(HOLD.sheetId);
@@ -12943,9 +12945,11 @@ function clog_(who, b) {
   // list: history for the cards on screen, who is on what right now, who else is working, and today's calls tally
   const keys = (Array.isArray(b.keys) ? b.keys : []).slice(0, 300).map(key).filter(String), want = {};
   keys.forEach(function (k) { want[k] = 1; });
-  const rows = clogAll_(), log = {}, t0 = hubStartOfDay_(new Date()).getTime(), by = {};
+  const rows = clogAll_(), log = {}, t0 = hubStartOfDay_(new Date()).getTime(), by = {}, ff = {};
   rows.forEach(function (r) {
     if (want[r.k]) (log[r.k] = log[r.k] || []).push({ w: r.w, by: r.by, ty: r.ty, n: r.n });
+    if (want[r.k] && r.ty === 'Fact-finding completed') ff[r.k] = { by: r.by, w: r.w, n: r.n };
+    if (want[r.k] && r.ty === 'Fact-finding undone') delete ff[r.k];
     if (r.t >= t0 && CLOG.callTypes.indexOf(r.ty) > -1) by[r.by] = (by[r.by] || 0) + 1;
   });
   Object.keys(log).forEach(function (k) { log[k] = log[k].slice(-6).reverse(); });
@@ -12960,7 +12964,7 @@ function clog_(who, b) {
   Object.keys(here).forEach(function (n) { if (nowMs - here[n] > CLOG.hereMins * 60000) delete here[n]; });
   cache.put('clog:here', JSON.stringify(here), 3600);
   const team = Object.keys(by).reduce(function (s, n) { return s + by[n]; }, 0);
-  return { ok: true, me: me, log: log, claims: claims, here: Object.keys(here).filter(function (n) { return n !== me; }),
+  return { ok: true, me: me, log: log, ff: ff, claims: claims, here: Object.keys(here).filter(function (n) { return n !== me; }),
     tally: { me: by[me] || 0, team: team, by: by }, types: CLOG.callTypes.concat(CLOG.otherTypes) };
 }
 
