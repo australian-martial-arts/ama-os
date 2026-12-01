@@ -18469,7 +18469,8 @@ const CAMP = {
   school: 'Marrickville', where: 'AMA Marrickville, 35/142 Addison Rd, Marrickville',
   hours: '9:00am to 3:00pm', cap: 50, ratio: 8, minAge: 5, maxAge: 13,
   first: '2026-12-21', last: '2027-01-27', // 27 Nov 2026 (Laurie): Fri 18 Dec removed
-  pageUrl: 'https://train.australianmartialarts.com.au/holiday-camp/summer-2027', refundHours: 48, parentTextsOn: true, staffAlertOn: true, remindOn: true, // 27 Nov 2026: camp texts, wording approved by Mark (staff alert to Hakan) linkTextOn: true, // linkTextOn: the admin 'send the booking link' text; wording approved by Mark 27 Nov 2026
+  pageUrl: 'https://train.australianmartialarts.com.au/holiday-camp/summer-2027', refundHours: 48, parentTextsOn: true, staffAlertOn: true, remindOn: true, // 27 Nov 2026: camp texts, wording approved by Mark (staff alert to Hakan)
+  linkTextOn: true, // the admin 'send the booking link' text; wording approved by Mark 27 Nov 2026 (1 Dec: was stuck inside the comment above)
   closed: ['2026-12-24', '2026-12-25', '2026-12-28', '2026-12-31', '2027-01-01', '2027-01-26'],
   price: { day: 80, threePlus: 80, fivePlus: 70, earlyBirdOff: 0, earlyBirdUntil: '2026-11-30', memberOff: 0 }, // 27 Nov 2026 (Laurie): $80 a day, $70 a day for 5+ days; no early bird, no referral discount
   themes: { // matches the activities on australianmartialarts.com.au/school-holiday-camps
@@ -18536,8 +18537,10 @@ function campUrgency_(n) { return n >= 15 ? 'Only a few spots left' : n >= 9 ? '
    (bookings, check-in, run sheet, results) shows them with no double entry. Test mode until Mark says go live:
    bookings are marked TEST, no payment is taken and nothing is sent. Texts stay off until Mark approves the wording. */
 const PNOPUB = {
-  live: true, date: '2026-12-19', title: "Christmas Parents' Night Out", // 27 Nov 2026 (Mark): go live label: 'Saturday 19 December',
-  start: '4:00pm', end: '7:00pm', startT: '16:00', endT: '19:00', price: 60, cap: 40, // 27 Nov 2026 (Mark): $60 for the 3 hours minAge: 3, maxAge: 12,
+  live: true, date: '2026-12-19', title: "Christmas Parents' Night Out", // 27 Nov 2026 (Mark): go live
+  label: 'Saturday 19 December', // 1 Dec 2026: was stuck inside the comment above (texts said 'on undefined')
+  start: '4:00pm', end: '7:00pm', startT: '16:00', endT: '19:00', price: 60, cap: 40, // 27 Nov 2026 (Mark): $60 for the 3 hours
+  minAge: 3, maxAge: 12, // 1 Dec 2026: was stuck inside the comment above (ages showed 'undefined' and every booking was refused)
   where: 'AMA Marrickville, Studio 35/142 Addison Rd, Marrickville', school: 'Marrickville',
   pageUrl: 'https://train.australianmartialarts.com.au/christmas-parents-night-out', refundHours: 48, coordinator: 'Hakan', // GHL page 'Christmas Parents Night Out 2026' in the AMA Admin Hub funnel
   parentTextsOn: true, staffAlertOn: false, remindOn: true // 27 Nov 2026: parent confirmation and day-before texts approved with go live; staff alert waits for Mark's OK
