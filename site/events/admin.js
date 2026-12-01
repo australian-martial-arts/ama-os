@@ -22,7 +22,9 @@
     if (!document.getElementById('ecCss')) { var st = document.createElement('style'); st.id = 'ecCss'; st.textContent = CSS; document.head.appendChild(st); }
     var D = null, F = { q: '', school: '', month: '', show: 'all' }, open = '', themesOpen = false, adding = false, msgsOpen = false, M = null;
     function P(b) { b.kind = 'evcal'; return Promise.resolve(post(b)).catch(function () { return { ok: false, error: 'Could not reach the hub.' }; }); }
-    function load() { el.innerHTML = '<div class="ec"><p class="m">Loading the events calendar...</p></div>'; P({ act: 'list' }).then(function (j) { if (!j || !j.ok) { el.innerHTML = '<div class="ec"><p>' + esc((j && j.error) || 'Could not load.') + '</p></div>'; return; } D = j; draw(); }); }
+    function load() { el.innerHTML = '<div class="ec"><p class="m">Loading the events calendar...</p></div>'; P({ act: 'list' }).then(function (j) { if (!j || !j.ok) { el.innerHTML = '<div class="ec"><p>' + esc((j && j.error) || 'Could not load.') + '</p></div>'; return; } D = j; draw();
+      // 1 Dec 2026 (Mark: "loads way too slow" in AMA OS): AMA OS shows its saved copy at once (cachedAt), then fetches the latest and redraws if it changed, unless an event is open for editing.
+      if (j.cachedAt) P({ act: 'list', _fresh: 1 }).then(function (j2) { if (!j2 || !j2.ok || open || adding || themesOpen) return; var a = Object.assign({}, j); delete a.cachedAt; if (JSON.stringify(a) !== JSON.stringify(j2)) { D = j2; draw(); } }); }); }
     function kindL(k) { var x = (D.kinds || []).filter(function (z) { return z.k === k; })[0]; return x ? x.l : k; }
     function schoolsOf(e) { return /^all$/i.test(String(e.schools).trim()) || !String(e.schools).trim() ? D.schools.slice() : String(e.schools).split(/\s*,\s*/).filter(function (s) { return D.schools.indexOf(s) > -1; }); }
     function ownerTxt(e) { var o = e.owners || {}, ks = Object.keys(o); if (!ks.length) return '<span class="c warn">No owner yet</span>'; return ks.map(function (k) { return '<span class="c">' + esc(o[k]) + ' · ' + esc(k) + '</span>'; }).join(''); }
@@ -96,7 +98,7 @@
       return ev;
     }
     function say(f, t, bad) { var m = f && f.querySelector('[data-ecmsg]'); if (m) { m.textContent = t; m.className = 'msg' + (bad ? ' err' : ''); } }
-    function reload(keep) { return P({ act: 'list' }).then(function (j) { if (j && j.ok) { D = j; if (!keep) open = ''; draw(); } }); }
+    function reload(keep) { return P({ act: 'list', _fresh: 1 }).then(function (j) { if (j && j.ok) { D = j; if (!keep) open = ''; draw(); } }); }
     el.addEventListener('input', function (ev) { var t = ev.target; if (t.matches('[data-ecq]')) { F.q = t.value; var p = t.selectionStart; draw(); var n = el.querySelector('[data-ecq]'); n.focus(); try { n.setSelectionRange(p, p); } catch (x) { } } });
     el.addEventListener('change', function (ev) { var t = ev.target; if (t.matches('[data-ecschool]')) { F.school = t.value; draw(); } else if (t.matches('[data-ecmonth]')) { F.month = t.value; draw(); }
       else if (t.matches('[data-f="kind"]')) { var k = (D.kinds || []).filter(function (z) { return z.k === t.value; })[0], f = t.closest('[data-ecform]'); if (k && f) { var j = f.querySelector('[data-f="job"]'), l = f.querySelector('[data-f="look"]'); if (j && !j.value) j.value = k.job; if (l) l.value = k.look; } }
