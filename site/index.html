@@ -728,8 +728,8 @@
     /* Holiday camp (preview; management): days with their children, the staff roster (approve, remove, swap) and camp follow-ups. Moving bookings, money and refunds stay in the hub. */
     var CPV = { tab: 'days' };
     /* 29 Nov 2026 (Mark): Events calendar. The same screen as the hub's (events/admin.js), saving through the hub (kind 'evcal'). Preview: Mark and Tate. */
-    function loadEvc() { var el = $('tabEvc'); var go = function () { if (el.dataset.on) return; el.dataset.on = '1'; window.AMA_EVCAL_MOUNT(el, function (b) { return hubAct(b, true); }); };
-      if (window.AMA_EVCAL_MOUNT) return go(); el.innerHTML = '<p class="note">Loading…</p>'; var s = document.createElement('script'); s.src = '/events/admin.js?v=20261129'; s.onload = go; s.onerror = function () { el.innerHTML = '<p class="note">Could not load the events calendar.</p>'; }; document.head.appendChild(s); }
+    function loadEvc() { var el = $('tabEvc'); var go = function () { if (el.dataset.on) return; el.dataset.on = '1'; window.AMA_EVCAL_MOUNT(el, function (b) { var f = !(b.act === 'list' && !b._fresh), x = Object.assign({}, b); delete x._fresh; return hubAct(x, f); }); }; // 1 Dec 2026: the calendar opens from the saved copy, then refreshes itself
+      if (window.AMA_EVCAL_MOUNT) return go(); el.innerHTML = '<p class="note">Loading…</p>'; var s = document.createElement('script'); s.src = '/events/admin.js?v=20261201'; s.onload = go; s.onerror = function () { el.innerHTML = '<p class="note">Could not load the events calendar.</p>'; }; document.head.appendChild(s); }
     function loadCamp(fresh) { var el = $('tabCamp'); if (!el.innerHTML) el.innerHTML = '<h2 class="sec">Holiday camp</h2><p class="note">Loading…</p>';
       var cb = function (j) { if (CUR !== 'camp' || Array.prototype.some.call(el.querySelectorAll('.cpf textarea,.cpf input'), function (i) { return i === document.activeElement; })) return; CPV.d = j; drawCamp(); };
       if (fresh) hubAct({ kind: 'camphub' }, true).then(cb); else hubRead({ kind: 'camphub' }, 'camp', cb); }
