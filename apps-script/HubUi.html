@@ -11693,7 +11693,7 @@ html.hb-light .hc-test{background:#fff6cc!important;border-color:#f0d36b!importa
 /* 1 Dec 2026 (Mark, for Sarah): Holds report. Coming off hold, still on hold, contact logged (when, by whom), back in class.
    Preview: Mark only for now. Add 'sarah' to HRP_WHO once Mark approves. */
 (function(){
-  var HRP_WHO=['mark'];
+  var HRP_WHO=['mark','sarah']; /* 1 Dec 2026: opened to Sarah */
   function who(){return String((window.AMA_HUB_USER||{}).name||'').toLowerCase().split(' ')[0];}
   function E(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
   var only='';
