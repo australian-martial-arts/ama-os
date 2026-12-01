@@ -22204,7 +22204,7 @@ const HUBREQ = { tab: 'Hub change requests', approver: 'mark', cols: ['Id', 'Dat
    A1 is only emailed once PRINTREQ.a1.on is true and the A1 address is set (Mark approves the email wording first). */
 const PRINTREQ = { tab: 'Print requests', approvers: ['mark', 'laurie'], sizes: ['A1 poster', 'A2 poster', 'A3 poster', 'A4', 'A5 flyer', 'DL flyer', 'Banner', 'Other'],
   statuses: ['New', 'Approved', 'Sent to A1', 'Done', 'Not now'],
-  a1: { on: false, email: 'printer@a1instantprinting.com.au', name: 'A1 Instant Printing', hi: 'Alam' }, // A1's own address (from their emails to info@)
+  a1: { on: true, email: 'printer@a1instantprinting.com.au', name: 'A1 Instant Printing', hi: 'Alam' }, // A1's own address (from their emails to info@). 1 Dec 2026 12:16pm: wording approved and switched on by Mark
   cols: ['Id', 'Date', 'From', 'What', 'Size', 'Quantity', 'Sides', 'Artwork link', 'Needed by', 'School', 'Notes', 'Status', 'Mark\'s note', 'Updated', 'Approved by', 'Approved at', 'Sent to A1', 'A1 email result'] };
 function printSheet_() {
   const ss = SpreadsheetApp.openById(HOLD.sheetId); let sh = ss.getSheetByName(PRINTREQ.tab);
