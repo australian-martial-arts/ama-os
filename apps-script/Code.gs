@@ -5684,6 +5684,7 @@ function hubHoldList_() {
       start: holdYmdText_(v[C['Freeze starts']]), end: holdYmdText_(v[C['Freeze ends']]), weeks: v[C['Weeks']], debit: holdYmdText_(v[C['Next payment']]),
       by: v[C['Taken by']], signed: v[C['Signed at']] ? holdYmdText_(v[C['Signed at']]) : '', pdf: String(v[C['Agreement PDF']] || ''), linkSent: String(v[C['Sign link sent']] || ''), email: String(v[C['Email']] || ''), approvedBy: v[C['Approved by']], outside: String(v[C['Meets terms']]) === 'no', ext: String(v[C['Extends']] || ''), endYmd: feD ? Utilities.formatDate(feD, CONFIG.timezone, 'yyyy-MM-dd') : '', canExtend: /^approved|^auto/i.test(st) && !String(v[C['Extended by']] || '') && !!feD && hubStartOfDay_(feD) >= today,
       efc: v[C['EFC actioned at']] ? holdYmdText_(v[C['EFC actioned at']]) + ' by ' + v[C['EFC actioned by']] : '',
+      s0: fsD ? Utilities.formatDate(fsD, CONFIG.timezone, 'yyyy-MM-dd') : '', e0: feD ? Utilities.formatDate(feD, CONFIG.timezone, 'yyyy-MM-dd') : '', // 1 Dec 2026: for Change dates on approval
       startsIn: fsD ? Math.round((hubStartOfDay_(fsD) - today) / DAY) : null, endsIn: feD ? Math.round((hubStartOfDay_(feD) - today) / DAY) : null });
   });
   return { ok: true, items: out };
@@ -5694,6 +5695,21 @@ function hubHoldAction_(b, who) {
     const first = String((who && who.name) || '').trim().toLowerCase().split(' ')[0];
     const ap = HOLD.approvers.filter(function (a) { return a.name.toLowerCase() === first; })[0];
     if (!ap) return { ok: false, error: 'Only Mark or Sarah can approve or decline a hold.' };
+    // 1 Dec 2026 (Mark): approve with different dates (e.g. a shorter hold agreed on the phone). The agreement then goes out with the new dates.
+    if (b.act === 'approve' && (b.start || b.end)) {
+      const s0 = tcParseYmd_(String(b.start || '')), e0 = tcParseYmd_(String(b.end || ''));
+      if (!s0 || !e0 || hubStartOfDay_(e0) <= hubStartOfDay_(s0)) return { ok: false, error: 'Check the dates: the hold must end after it starts.' };
+      const sh = holdSheet_(), last = sh.getLastRow(), ids = last > 1 ? sh.getRange(2, 1, last - 1, 1).getValues().map(function (r) { return String(r[0]); }) : [], i = ids.indexOf(String(b.id));
+      if (i < 0) return { ok: false, error: 'Not found' };
+      const row = i + 2, tz = CONFIG.timezone, ymd = function (d) { return Utilities.formatDate(d, tz, 'yyyy-MM-dd'); }, fmt = function (d) { return Utilities.formatDate(d, tz, 'd MMM yyyy'); };
+      if (!/awaiting/i.test(String(sh.getRange(row, holdCol_('Status')).getValue()))) return { ok: false, error: 'This hold has already been decided.' };
+      const was = holdYmdText_(sh.getRange(row, holdCol_('Freeze starts')).getValue()) + ' to ' + holdYmdText_(sh.getRange(row, holdCol_('Freeze ends')).getValue());
+      const wks = Math.round((hubStartOfDay_(e0) - hubStartOfDay_(s0)) / 86400000 / 7 * 10) / 10;
+      sh.getRange(row, holdCol_('Freeze starts')).setValue(ymd(s0)); sh.getRange(row, holdCol_('Freeze ends')).setValue(ymd(e0)); sh.getRange(row, holdCol_('Weeks')).setValue(wks);
+      const nc = holdCol_('Staff notes'), old = String(sh.getRange(row, nc).getValue() || '');
+      sh.getRange(row, nc).setValue((old ? old + '\n' : '') + 'Dates changed by ' + who.name + ' when approving (' + fmt(new Date()) + '): asked for ' + was + ', approved ' + fmt(s0) + ' to ' + fmt(e0) + ' (' + wks + ' weeks).');
+      SpreadsheetApp.flush();
+    }
     const r = holdHandleReply_({ from: ap.mobile, body: (b.act === 'approve' ? 'yes ' : 'no ') + String(b.id || '') });
     try { CacheService.getScriptCache().remove(HUBDASH.cacheKey); } catch (e) { }
     return r && r.ok && r.decision ? { ok: true, decision: r.decision } : (r && r.decision === undefined && r.ok ? { ok: true, decision: b.act === 'approve' ? 'approved' : 'declined' } : { ok: false, error: (r && r.error) || 'Not saved' });
