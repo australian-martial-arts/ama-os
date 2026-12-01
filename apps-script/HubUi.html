@@ -450,7 +450,7 @@ font-family:Inter,-apple-system,BlinkMacSystemFont,Helvetica,Arial,sans-serif;co
     sales:{l:'Sales',s:'Enquiries, trials, conversions',h:'#sales',k:'sales enquiries conversions',can:mgmt},
     marketing:{l:'Marketing',s:'Social, reviews, referrals',h:'#marketing',k:'marketing social reviews',can:mgmt},
     retention:{l:'Retention',s:'Holds, cancellations, attendance',h:'#retention',k:'retention churn',can:mgmt},
-    moves:{l:'Upgrades and downgrades',s:'Membership changes spotted in EFC',fn:'AMA_MOVES_OPEN',h:'#moves',k:'upgrade upgrades downgrade downgrades membership change switch',can:function(){ return me()==='mark'; }}, updates:{l:'Staff updates',s:'Live list of staff alerts: no-shows, clock-on checks, roster changes',fn:'AMA_UPD_OPEN',h:'#updates',k:'staff updates alerts deputy no show clock on location late roster',can:function(){ return ['mark','hakan','sarah','busra','ridvan'].indexOf(me())>-1; }}, evcal:{l:'Events calendar',s:'Every event for the year: dates, prices, owners, booking pages',fn:'AMA_EVCAL_OPEN',h:'#events',k:'events calendar 2027 dates buddy week grading camp bring a friend workshop bootcamp',can:function(){ return me()==='mark'; }} // 28 Nov 2026: preview on Mark's login first
+    moves:{l:'Upgrades and downgrades',s:'Membership changes spotted in EFC',fn:'AMA_MOVES_OPEN',h:'#moves',k:'upgrade upgrades downgrade downgrades membership change switch',can:function(){ return me()==='mark'; }}, updates:{l:'Staff updates',s:'Live list of staff alerts: no-shows, clock-on checks, roster changes',fn:'AMA_UPD_OPEN',h:'#updates',k:'staff updates alerts deputy no show clock on location late roster',can:function(){ return ['mark','hakan','sarah','busra','ridvan'].indexOf(me())>-1; }}, evcal:{l:'Events calendar',s:'Every event for the year: dates, prices, owners, booking pages',fn:'AMA_EVCAL_OPEN',h:'#events',k:'events calendar 2027 dates buddy week grading camp bring a friend workshop bootcamp',can:function(){ return me()==='mark'||me()==='laurie'; }} // 28 Nov 2026: preview on Mark's login first
   };
   var MENUS = [
     {n:'Families', g:[['Join',['book','trials','close','newmem','referrals']],['Keep',['absent','requests','holds','cancels','absvideo']]], badge:['requests','holds','cancels','close']},
@@ -7452,7 +7452,7 @@ body.pf-saving #pfWrap button,body.pf-saving #pfSheet button{opacity:.45;pointer
   function close(){ var w = E('prWrap'); if (w) w.remove(); if (location.hash === '#printreq') history.replaceState(null, '', location.pathname); }
   function form(msg){
     shell('<div class="hr-top"><h2>Print request</h2><button type="button" class="hr-b" data-prx>Close</button></div>' +
-      (msg ? '<div class="hr-card" style="border-color:#ffd200">' + esc(msg) + '</div>' : '<div class="hr-m" style="margin-top:6px">Ask for printing: A1 posters, flyers, banners. Mark gets a text and you can follow it here.</div>') +
+      (msg ? '<div class="hr-card" style="border-color:#ffd200">' + esc(msg) + '</div>' : '<div class="hr-m" style="margin-top:6px">Ask for printing: A1 posters, flyers, banners. Laurie or Mark approves it, then the hub emails the order to A1 Printing. Every request gets a ticket number you can follow here.</div>') +
       '<label>What needs printing?</label><input id="prWhat" placeholder="e.g. Summer camp poster for the front window">' +
       '<label>Size</label><select id="prSize">' + SIZES.map(function(s){ return '<option>' + s + '</option>'; }).join('') + '</select>' +
       '<label>How many</label><input id="prQty" type="number" min="1" value="1">' +
@@ -7461,20 +7461,21 @@ body.pf-saving #pfWrap button,body.pf-saving #pfSheet button{opacity:.45;pointer
       '<label>Needed by</label><input id="prBy" type="date">' +
       '<label>For which school</label><input id="prSchool" placeholder="e.g. Marrickville, or All">' +
       '<label>Notes</label><textarea id="prNotes" style="min-height:70px" placeholder="Paper, finish, where it goes, anything else"></textarea>' +
-      '<div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap"><button type="button" class="hr-b y" data-prsend>Send to Mark</button><button type="button" class="hr-b" data-prlist>See all print requests</button></div>');
+      '<div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap"><button type="button" class="hr-b y" data-prsend>Send for approval</button><button type="button" class="hr-b" data-prlist>See all print requests</button></div>');
   }
   function list(){
     shell('<div class="hr-top"><h2>Print requests</h2><button type="button" class="hr-b" data-prx>Close</button></div><div id="prList">Loading...</div>');
     P({ act: 'list' }).then(function(j){
       if (!j || !j.ok) { E('prList').textContent = (j && j.error) || 'Could not load.'; return; }
-      var L = j.list.filter(function(r){ return filt === 'all' || /^(New|Approved|Ordered)$/.test(r.status); });
-      E('prList').innerHTML = '<div class="hr-seg" style="margin:10px 0"><button type="button" class="hr-b y" data-prnew>+ New print request</button><button type="button" class="hr-b' + (filt === 'open' ? ' on' : '') + '" data-prf="open">Open</button><button type="button" class="hr-b' + (filt === 'all' ? ' on' : '') + '" data-prf="all">All</button></div>' +
+      var L = j.list.filter(function(r){ return filt === 'all' || !/^(Done|Not now)$/.test(r.status); });
+      E('prList').innerHTML = (j.boss && !j.a1On ? '<div class="hr-m" style="margin-top:8px">Approving does not email A1 yet: the A1 email is waiting for Mark to switch it on. <a href="#" data-prprev style="color:#ffd200">Preview the A1 email</a></div>' : '') + '<div class="hr-seg" style="margin:10px 0"><button type="button" class="hr-b y" data-prnew>+ New print request</button><button type="button" class="hr-b' + (filt === 'open' ? ' on' : '') + '" data-prf="open">Open</button><button type="button" class="hr-b' + (filt === 'all' ? ' on' : '') + '" data-prf="all">All</button></div>' +
         (L.length ? L.map(function(r){
-          return '<div class="hr-card"><div><b>' + esc(r.qty) + ' &times; ' + esc(r.size) + '</b> ' + esc(r.what) + '<span class="hr-pill ' + esc(r.status.replace(' ', '')) + '">' + esc(r.status) + '</span></div>' +
+          return '<div class="hr-card"><div class="hr-m">Ticket ' + esc(r.id) + '</div><div><b>' + esc(r.qty) + ' &times; ' + esc(r.size) + '</b> ' + esc(r.what) + '<span class="hr-pill ' + esc(r.status.replace(/ /g, '')) + '">' + esc(r.status) + '</span></div>' +
             '<div class="hr-m">' + esc(r.from) + ' &middot; ' + esc(r.at) + (r.by ? ' &middot; needed by ' + esc(r.by) : '') + ' &middot; ' + esc(r.sides) + (r.school ? ' &middot; ' + esc(r.school) : '') + '</div>' +
             (r.link ? '<div style="margin-top:4px"><a href="' + esc(r.link) + '" target="_blank" rel="noopener" style="color:#ffd200">Artwork</a></div>' : '') +
-            (r.notes ? '<div style="white-space:pre-wrap;margin-top:4px">' + esc(r.notes) + '</div>' : '') + (r.note ? '<div class="hr-m" style="margin-top:4px">Mark: ' + esc(r.note) + '</div>' : '') +
-            (j.boss ? '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">' + j.statuses.filter(function(s){ return s !== r.status; }).map(function(s){ return '<button type="button" class="hr-b' + (s === 'Approved' ? ' y' : '') + '" data-prset="' + esc(r.id) + '" data-st="' + s + '">' + s + '</button>'; }).join('') + '</div>' : '') + '</div>';
+            (r.notes ? '<div style="white-space:pre-wrap;margin-top:4px">' + esc(r.notes) + '</div>' : '') + (r.note ? '<div class="hr-m" style="margin-top:4px">Note: ' + esc(r.note) + '</div>' : '') +
+            (r.approvedBy ? '<div class="hr-m" style="margin-top:4px">Approved by ' + esc(r.approvedBy) + (r.approvedAt ? ' &middot; ' + esc(r.approvedAt) : '') + (r.sentAt ? ' &middot; emailed to A1 ' + esc(r.sentAt) : r.a1Result ? ' &middot; A1 email ' + esc(r.a1Result) : '') + '</div>' : '') +
+            (j.boss ? '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">' + j.statuses.filter(function(s){ return s !== r.status && s !== 'Sent to A1'; }).map(function(s){ return '<button type="button" class="hr-b' + (s === 'Approved' ? ' y' : '') + '" data-prset="' + esc(r.id) + '" data-st="' + s + '">' + (s === 'Approved' ? (j.a1On ? 'Approve and email A1' : 'Approve') : s) + '</button>'; }).join('') + (j.a1On && r.approvedBy && !r.sentAt ? '<button type="button" class="hr-b" data-prsend1="' + esc(r.id) + '">Email A1 now</button>' : '') + '</div>' : '') + '</div>';
         }).join('') : '<div class="hr-m">Nothing here yet.</div>');
     });
   }
@@ -7488,9 +7489,11 @@ body.pf-saving #pfWrap button,body.pf-saving #pfSheet button{opacity:.45;pointer
       var what = E('prWhat').value.trim(); if (what.length < 3) { E('prWhat').focus(); return; }
       x.disabled = true; x.textContent = 'Sending...';
       P({ act: 'add', what: what, size: E('prSize').value, qty: E('prQty').value, sides: E('prSides').value, link: E('prLink').value, by: E('prBy').value, school: E('prSchool').value, notes: E('prNotes').value }).then(function(j){
-        if (!j || !j.ok) { x.disabled = false; x.textContent = 'Send to Mark'; alert((j && j.error) || 'Could not send.'); return; } form('Sent. Mark will see it, and you can follow it under See all print requests.'); });
+        if (!j || !j.ok) { x.disabled = false; x.textContent = 'Send for approval'; alert((j && j.error) || 'Could not send.'); return; } form('Sent for approval. Laurie or Mark will approve it, and you can follow your ticket under See all print requests.'); });
       return;
     }
+    if (t.closest('[data-prprev]')) { e.preventDefault(); P({ act: 'preview' }).then(function(j){ if (j && j.ok) alert('Subject: ' + j.email.subject + '\n\n' + j.email.text); }); return; }
+    if ((x = t.closest('[data-prsend1]'))) { x.disabled = true; P({ act: 'send', id: x.getAttribute('data-prsend1') }).then(function(j){ if (j && j.result && j.result !== 'sent') alert('A1 email ' + j.result); list(); }); return; }
     if ((x = t.closest('[data-prset]'))) { var st = x.getAttribute('data-st'), note = st === 'Not now' ? (prompt('Note for the team (optional)') || '') : ''; x.disabled = true; P({ act: 'set', id: x.getAttribute('data-prset'), status: st, note: note }).then(function(){ list(); }); return; }
   });
   window.AMA_PRINTREQ_OPEN = function(){ if (location.hash !== '#printreq') history.replaceState(null, '', '#printreq'); list(); };

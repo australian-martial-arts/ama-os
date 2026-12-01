@@ -22198,35 +22198,93 @@ function promoPreview(day) {
    Requests go to the 'Hub change requests' tab and Mark gets a text. Mark approves / says not now / marks done in
    Team > Hub change requests. Approved ones are built one at a time, so nobody's changes overwrite anyone else's. ===== */
 const HUBREQ = { tab: 'Hub change requests', approver: 'mark', cols: ['Id', 'Date', 'From', 'Where in the hub', 'Request', 'How soon', 'Status', 'Mark\'s note', 'Updated'] };
-/* 27 Nov 2026 (Mark, from Laurie): PRINT REQUESTS (A1 posters, flyers...). Staff ask; Mark gets a text and sets the status. */
-const PRINTREQ = { tab: 'Print requests', approver: 'mark', sizes: ['A1 poster', 'A2 poster', 'A3 poster', 'A4', 'A5 flyer', 'DL flyer', 'Banner', 'Other'], statuses: ['New', 'Approved', 'Ordered', 'Done', 'Not now'],
-  cols: ['Id', 'Date', 'From', 'What', 'Size', 'Quantity', 'Sides', 'Artwork link', 'Needed by', 'School', 'Notes', 'Status', 'Mark\'s note', 'Updated'] };
-function printReq_(who, b) {
-  const act = String(b.act || 'list'), me = String((who && who.name) || '').trim(), key = me.split(/\s+/)[0].toLowerCase(), boss = key === PRINTREQ.approver, tz = CONFIG.timezone;
+/* 27 Nov 2026 (Mark, from Laurie): PRINT REQUESTS (A1 posters, flyers...).
+   1 Dec 2026 (Mark): a ticket system. Staff ask; Laurie or Mark approves; once approved the hub emails A1 Instant Printing the approved
+   selections (with who asked and who approved), and every order keeps its ticket number, approval and send record on the 'Print requests' tab.
+   A1 is only emailed once PRINTREQ.a1.on is true and the A1 address is set (Mark approves the email wording first). */
+const PRINTREQ = { tab: 'Print requests', approvers: ['mark', 'laurie'], sizes: ['A1 poster', 'A2 poster', 'A3 poster', 'A4', 'A5 flyer', 'DL flyer', 'Banner', 'Other'],
+  statuses: ['New', 'Approved', 'Sent to A1', 'Done', 'Not now'],
+  a1: { on: false, email: 'printer@a1instantprinting.com.au', name: 'A1 Instant Printing', hi: 'Alam' }, // A1's own address (from their emails to info@)
+  cols: ['Id', 'Date', 'From', 'What', 'Size', 'Quantity', 'Sides', 'Artwork link', 'Needed by', 'School', 'Notes', 'Status', 'Mark\'s note', 'Updated', 'Approved by', 'Approved at', 'Sent to A1', 'A1 email result'] };
+function printSheet_() {
   const ss = SpreadsheetApp.openById(HOLD.sheetId); let sh = ss.getSheetByName(PRINTREQ.tab);
   if (!sh) { sh = ss.insertSheet(PRINTREQ.tab); sh.appendRow(PRINTREQ.cols); sh.setFrozenRows(1); sh.getRange(1, 1, 1, PRINTREQ.cols.length).setFontWeight('bold'); }
+  if (sh.getLastColumn() < PRINTREQ.cols.length) sh.getRange(1, 1, 1, PRINTREQ.cols.length).setValues([PRINTREQ.cols]).setFontWeight('bold'); // 1 Dec 2026: ticket columns added
+  return sh;
+}
+function printRow_(r) {
+  const tz = CONFIG.timezone, fd = function (d) { return d instanceof Date ? Utilities.formatDate(d, tz, 'EEE d MMM') : String(d || ''); }, ft = function (d) { return d instanceof Date ? Utilities.formatDate(d, tz, 'EEE d MMM h:mma') : String(d || ''); };
+  return { id: String(r[0]), at: ft(r[1]), from: String(r[2]), what: String(r[3]), size: String(r[4]), qty: r[5], sides: String(r[6]), link: String(r[7]),
+    by: r[8] ? fd(r[8] instanceof Date ? r[8] : new Date(String(r[8]) + 'T12:00:00')) : '', school: String(r[9]), notes: String(r[10]), status: String(r[11] || 'New'), note: String(r[12] || ''),
+    approvedBy: String(r[14] || ''), approvedAt: ft(r[15]), sentAt: ft(r[16]), a1Result: String(r[17] || '') };
+}
+/* the email A1 receives (wording for Mark to approve: Team > Print requests > Preview the A1 email) */
+function printA1Email_(x) {
+  const L = ['Hi ' + (PRINTREQ.a1.hi || PRINTREQ.a1.name + ' team') + ',', '', 'Please quote and print the order below for Australian Martial Arts Academy.', '',
+    'Order number: ' + x.id, 'Item: ' + x.what, 'Size: ' + x.size, 'Quantity: ' + x.qty, 'Printing: ' + x.sides];
+  if (x.link) L.push('Artwork: ' + x.link);
+  if (x.by) L.push('Needed by: ' + x.by);
+  if (x.school) L.push('For: AMA ' + x.school);
+  if (x.notes) L.push('Notes: ' + x.notes);
+  L.push('', 'Requested by: ' + x.from, 'Approved by: ' + x.approvedBy, '', 'Please reply to this email with the quote, a proof if needed, and the pick-up or delivery time. Quote the order number on the invoice.', '',
+    'Thank you,', x.from + ', Australian Martial Arts Academy', 'Studio 35/142 Addison Rd, Marrickville NSW 2204 · (02) 9569 1943');
+  return { subject: 'AMA print order ' + x.id + ': ' + x.qty + ' x ' + x.size, text: L.join('\n') };
+}
+function printA1Send_(x) {
+  const to = String(PRINTREQ.a1.email || '').trim();
+  if (!PRINTREQ.a1.on) return 'not sent: A1 email not switched on yet';
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) return 'not sent: no A1 email address set';
+  const P = PropertiesService.getScriptProperties(); let cid = P.getProperty('PRINT_A1_CID') || '';
+  if (!cid) { const up = ghlPost_('/contacts/upsert', { locationId: CONFIG.locationId, email: to, firstName: 'A1', lastName: 'Instant Printing', companyName: PRINTREQ.a1.name, tags: ['supplier', 'a1 printing'] });
+    try { cid = (JSON.parse(up.body).contact || {}).id || ''; } catch (e) { } if (cid) P.setProperty('PRINT_A1_CID', cid); }
+  if (!cid) return 'not sent: could not set up A1 in GHL';
+  const m = printA1Email_(x), html = m.text.split('\n').map(function (l) { return l.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/(https:\/\/\S+)/g, '<a href="$1">$1</a>'); }).join('<br>');
+  const r = ghlPost_('/conversations/messages', { type: 'Email', contactId: cid, emailTo: to, subject: m.subject, html: html, message: m.text });
+  return r.code >= 200 && r.code < 300 ? 'sent' : 'failed (GHL ' + r.code + ')';
+}
+function printReq_(who, b) {
+  const act = String(b.act || 'list'), me = String((who && who.name) || '').trim(), key = me.split(/\s+/)[0].toLowerCase(), boss = PRINTREQ.approvers.indexOf(key) > -1, tz = CONFIG.timezone;
+  const sh = printSheet_(), N = PRINTREQ.cols.length;
   const s = function (x, n) { return String(x == null ? '' : x).replace(/[<>]/g, '').trim().slice(0, n); };
+  const findRow = function (id) { const v = sh.getLastRow() > 1 ? sh.getRange(2, 1, sh.getLastRow() - 1, 1).getValues() : []; for (let i = 0; i < v.length; i++) if (String(v[i][0]) === String(id)) return i + 2; return 0; };
   if (act === 'add') {
     const what = s(b.what, 300); if (what.length < 3) return { ok: false, error: 'Say what needs printing.' };
     const size = PRINTREQ.sizes.indexOf(String(b.size)) > -1 ? String(b.size) : 'Other', qty = Math.max(1, Math.min(100000, Math.round(Number(b.qty) || 1)));
     const sides = /^double/i.test(String(b.sides)) ? 'Double-sided' : 'Single-sided', link = s(b.link, 400), by = /^\d{4}-\d{2}-\d{2}$/.test(String(b.by || '')) ? String(b.by) : '';
     const id = 'P' + Utilities.formatDate(new Date(), tz, 'yyMMddHHmmss');
-    sh.appendRow([id, new Date(), me, what, size, qty, sides, link, by, s(b.school, 60), s(b.notes, 600), 'New', '', new Date()]);
-    if (!boss) { try { sendSms_(payPersonMobile_('mark'), 'Print request from ' + payFirst_(key) + ': ' + qty + ' x ' + size + ' - ' + what.slice(0, 160) + (by ? ', needed by ' + Utilities.formatDate(new Date(by + 'T12:00:00'), tz, 'EEE d MMM') : '') + '. See it in the hub: Team > Print requests.'); } catch (e) { } }
+    sh.appendRow([id, new Date(), me, what, size, qty, sides, link, by, s(b.school, 60), s(b.notes, 600), 'New', '', new Date(), '', '', '', '']);
+    PRINTREQ.approvers.filter(function (a) { return a !== key; }).forEach(function (a) { try { sendSms_(payPersonMobile_(a), 'Print request ' + id + ' from ' + payFirst_(key) + ': ' + qty + ' x ' + size + ' - ' + what.slice(0, 140) + (by ? ', needed by ' + Utilities.formatDate(new Date(by + 'T12:00:00'), tz, 'EEE d MMM') : '') + '. Approve it in the hub: Team > Print requests.'); } catch (e) { } });
     try { actRow_(me, 'Print requests', 'New print request', id, qty + ' x ' + size + ': ' + what.slice(0, 120)); } catch (e) { }
     return { ok: true, id: id };
   }
-  if (act === 'set') {
-    if (!boss) return { ok: false, error: 'Only Mark can change the status.' };
-    const st = PRINTREQ.statuses.indexOf(String(b.status)) > -1 ? String(b.status) : 'New';
-    const v = sh.getLastRow() > 1 ? sh.getRange(2, 1, sh.getLastRow() - 1, 1).getValues() : [];
-    for (let i = 0; i < v.length; i++) if (String(v[i][0]) === String(b.id)) { sh.getRange(i + 2, 12, 1, 3).setValues([[st, s(b.note, 300), new Date()]]); return { ok: true }; }
-    return { ok: false, error: 'Not found.' };
+  if (act === 'preview') { // the A1 email for one ticket (or a sample), without sending
+    const row = b.id ? findRow(b.id) : 0, x = row ? printRow_(sh.getRange(row, 1, 1, N).getValues()[0]) : { id: 'P261201103000', what: 'Summer camp poster for the front window', size: 'A1 poster', qty: 2, sides: 'Single-sided', link: 'https://www.canva.com/design/example', by: 'Fri 11 Dec', school: 'Marrickville', notes: 'Gloss finish', from: 'Laurie Mock' };
+    if (!x.approvedBy) x.approvedBy = payFirst_(key) || 'Mark';
+    return { ok: true, email: printA1Email_(x), on: PRINTREQ.a1.on, to: PRINTREQ.a1.email };
   }
-  const rows = sh.getLastRow() > 1 ? sh.getRange(2, 1, sh.getLastRow() - 1, PRINTREQ.cols.length).getValues() : [];
-  const fd = function (d) { return d instanceof Date ? Utilities.formatDate(d, tz, 'EEE d MMM') : String(d || ''); };
-  return { ok: true, boss: boss, sizes: PRINTREQ.sizes, statuses: PRINTREQ.statuses, list: rows.reverse().map(function (r) { return { id: String(r[0]), at: r[1] instanceof Date ? Utilities.formatDate(r[1], tz, 'EEE d MMM h:mma') : String(r[1]), from: String(r[2]),
-    what: String(r[3]), size: String(r[4]), qty: r[5], sides: String(r[6]), link: String(r[7]), by: r[8] ? fd(r[8] instanceof Date ? r[8] : new Date(String(r[8]) + 'T12:00:00')) : '', school: String(r[9]), notes: String(r[10]), status: String(r[11] || 'New'), note: String(r[12] || '') }; }) };
+  if (act === 'set' || act === 'send') {
+    if (!boss) return { ok: false, error: 'Only Laurie or Mark can approve print requests.' };
+    const row = findRow(b.id); if (!row) return { ok: false, error: 'Not found.' };
+    const R = sh.getRange(row, 1, 1, N).getValues()[0];
+    if (act === 'set') {
+      const st = PRINTREQ.statuses.indexOf(String(b.status)) > -1 ? String(b.status) : 'New';
+      sh.getRange(row, 12, 1, 3).setValues([[st, s(b.note, 300), new Date()]]);
+      if (st === 'Approved') { sh.getRange(row, 15, 1, 2).setValues([[payFirst_(key), new Date()]]); R[14] = payFirst_(key); }
+      try { actRow_(me, 'Print requests', 'Status: ' + st, String(R[0]), String(R[3]).slice(0, 120)); } catch (e) { }
+      if (st !== 'Approved') return { ok: true };
+    }
+    // approved (or "send again"): email A1 once
+    if (!R[14]) return { ok: false, error: 'Approve it first.' };
+    if (R[16] && !b.again) return { ok: true, result: 'already sent' };
+    const x = printRow_(sh.getRange(row, 1, 1, N).getValues()[0]), res = printA1Send_(x);
+    sh.getRange(row, 18).setValue(res + ' ' + Utilities.formatDate(new Date(), tz, 'd MMM h:mma'));
+    if (res === 'sent') { sh.getRange(row, 17).setValue(new Date()); sh.getRange(row, 12).setValue('Sent to A1'); sh.getRange(row, 14).setValue(new Date());
+      const fromKey = String(R[2]).split(/\s+/)[0].toLowerCase(); try { if (fromKey && fromKey !== key) sendSms_(payPersonMobile_(fromKey), 'Your print request ' + x.id + ' (' + x.qty + ' x ' + x.size + ') was approved by ' + payFirst_(key) + ' and sent to A1 Printing.'); } catch (e) { } }
+    try { actRow_(me, 'Print requests', 'A1 email: ' + res, x.id, x.what.slice(0, 120)); } catch (e) { }
+    return { ok: true, result: res };
+  }
+  const rows = sh.getLastRow() > 1 ? sh.getRange(2, 1, sh.getLastRow() - 1, N).getValues() : [];
+  return { ok: true, boss: boss, a1On: PRINTREQ.a1.on && !!PRINTREQ.a1.email, sizes: PRINTREQ.sizes, statuses: PRINTREQ.statuses, list: rows.reverse().map(printRow_) };
 }
 function hubReqSheet_() {
   const ss = SpreadsheetApp.openById(HOLD.sheetId); let sh = ss.getSheetByName(HUBREQ.tab);
