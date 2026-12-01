@@ -54,6 +54,7 @@ const D = await getData();
 const P = JSON.parse(fs.readFileSync(path.join(HERE, 'photos.json'), 'utf8'));
 fs.mkdirSync(OUT, { recursive: true });
 const have = await photos(P);
+const LOGO = 'https://www.australianmartialarts.com.au/wp-content/uploads/2019/12/logo1-273x300.png'; // 1 Dec 2026: placeholder when an event has no photo
 const pic = n => ROOT + 'img/' + n + '-720.webp', picBig = n => ROOT + 'img/' + n + '-1600.webp';
 const home = have(P.home) ? P.home : Object.keys(P.files).find(have);
 D.homePhoto = home ? pic(home) : ''; D.homePhotoBig = home ? picBig(home) : '';
@@ -67,9 +68,10 @@ D.events.forEach(e => {
   e.slug = e.kind === 'closure' ? '' : s;
   const list = (P.kinds[e.kind] || P.kinds.default).filter(have), i = perKind[e.kind] = (perKind[e.kind] || 0) + 1;
   const n = list.length ? list[(i - 1) % list.length] : home;
-  const own = (P.events || {})[e.id]; if (own && !/^https:\/\//.test(e.img || '')) e.img = own;
-  e.photo = /^(https:\/\/|\/)/.test(e.img || '') ? e.img : n ? pic(n) : '';
-  e.photoBig = /^(https:\/\/|\/)/.test(e.img || '') ? e.img : n ? picBig(n) : '';
+  // 1 Dec 2026 (Mark): only a photo Laurie or Mark sets on the event in the hub is shown; otherwise the AMA logo is the placeholder.
+  void n;
+  e.photo = /^(https:\/\/|\/)/.test(e.img || '') ? e.img : LOGO;
+  e.photoBig = e.photo;
   if (e.kind === 'closure') { e.photo = ''; e.photoBig = ''; }
 });
 
