@@ -8481,10 +8481,9 @@ body.pf-saving #pfWrap button,body.pf-saving #pfSheet button{opacity:.45;pointer
   var LOOK = {famsearch:1,family:1,stucard:1,stuinfo:1,ghlcid:1,execget:1,docopen:1,links:1,partylinks:1,trialopts:1,trialslots:1,cxlookup:1,myaccess:1,reqhistory:1,camphub:1,partyhub:1,dashboard:1,homeside:1,amasso:1,batch:1,whoami:1,trainmine:1,help:1,helpmiss:1,helptrain:1,helpstats:1,helpask:1,clog:1,selftest:1};
   var strip = function(r){ try { var o = JSON.parse(JSON.stringify(r)); ['now','ts','at','built','generated','age','cached','time','asOf'].forEach(function(k){ delete o[k]; }); return JSON.stringify(o); } catch(e){ return ''; } };
   var MAXAGE = 30*60*1000, QUIET = 15000, PFX = 'hbswr:';
-  /* 1 Dec 2026 (Mark: "about 1 second" for Bianca). Preview on Mark's login first: the home screen, parties, links and trial options also open
-     from the saved copy (then refresh in the background), and saved copies last 14 hours, so the first open of the day is instant too. */
-  (function(){ try { var s = JSON.parse(localStorage.getItem('amaHubSession') || 'null'), n = String((s && s.name) || '').trim().toLowerCase().split(' ')[0];
-    if (['mark'].indexOf(n) > -1) { ['dashboard','homeside','partyhub','links','trialopts'].forEach(function(k){ READ[k] = 1; delete LOOK[k]; }); MAXAGE = 14*60*60*1000; } } catch(e){} })();
+  /* 1 Dec 2026 (Mark: "about 1 second" for Bianca; rolled out to everyone 12:45pm after Mark's preview): the home screen, parties, links and trial options
+     also open from the saved copy (then refresh in the background), and saved copies last 14 hours, so the first open of the day is instant too. */
+  ['dashboard','homeside','partyhub','links','trialopts'].forEach(function(k){ READ[k] = 1; delete LOOK[k]; }); MAXAGE = 14*60*60*1000;
   /* 13 Nov 2026 (Bianca saw "Your work today, Mady"): on a shared computer another tab can still show the last person.
      If the sign-in saved on this computer belongs to someone else, reload so the screen matches who is signed in. */
   (function(){
