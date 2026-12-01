@@ -3718,6 +3718,7 @@ function hubRouteIn_(body, who) {
   if (body.kind === 'trialmove') return hubTrialMove_(who, body);
   if (body.kind === 'trialcall24') return hubTrialCall24_(who, body);
   if (body.kind === 'holdlist') return hubHoldList_();
+  if (body.kind === 'holdreport') return holdReport_(who); // 1 Dec 2026: holds report (Mark and Sarah)
   if (body.kind === 'holdaction') return hubHoldAction_(body, who);
   if (body.kind === 'holdextend') return holdExtend_(body, who);
   if (body.kind === 'reflist') return refList_(who);
@@ -25482,3 +25483,56 @@ function evcalPnoLink1Dec() {
   try { CacheService.getScriptCache().remove('evcal_pub'); } catch (x) { }
   Logger.log(n + ' event(s) moved to the new PNO page');
 }
+
+// 1 Dec 2026 (Mark, for Sarah): Holds report. Everyone on hold now, coming off hold, or back in the last 6 weeks:
+// who contacted them and when (contact log), billing restarted in EFC, and whether each student has trained since the hold ended (EFC students sheet).
+function holdReport_(who) {
+  const first = String((who && who.name) || '').toLowerCase().split(' ')[0];
+  if (['mark', 'sarah'].indexOf(first) < 0) return { ok: false, error: 'Only Mark and Sarah can see the holds report.' };
+  const tz = CONFIG.timezone, DMS = 86400000, today = hubStartOfDay_(new Date());
+  const sh = holdSheet_(), last = sh.getLastRow(); if (last < 2) return { ok: true, rows: [] };
+  const C = {}; HOLD.headers.forEach(function (h, i) { C[h] = i; });
+  const vals = sh.getRange(2, 1, last - 1, HOLD.headers.length).getValues();
+  const fmt = function (d) { return d ? Utilities.formatDate(d, tz, 'EEE d MMM') : ''; };
+  const day = function (x) { if (x instanceof Date) return hubStartOfDay_(x); const m = String(x || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; };
+  const att = {}; let pulled = null, latest = null;
+  try {
+    const st = SpreadsheetApp.openById(HOLD.sheetId).getSheetByName('EFC students').getDataRange().getValues(), S = {}; st[0].forEach(function (h, i) { S[String(h).trim()] = i; });
+    for (let i = 1; i < st.length; i++) {
+      const r = st[i], k = stuKey_((String(r[S['First name']] || '') + ' ' + String(r[S['Last name']] || '')).trim()); if (!k) continue;
+      const pa = r[S['Pulled at']] instanceof Date ? r[S['Pulled at']] : null; if (pa && (!pulled || pa > pulled)) pulled = pa;
+      const la = day(r[S['Last attended']]); if (la && (!latest || la > latest)) latest = la; if (!(k in att) || (la && (!att[k] || la > att[k]))) att[k] = la;
+    }
+  } catch (e) { Logger.log('holdReport att: ' + e); }
+  // EFC live: read from the EFC API every night, so it is the freshest attendance; take the newest date from either tab
+  try {
+    const lv = SpreadsheetApp.openById(HOLD.sheetId).getSheetByName(EFC_LIVE.tab).getDataRange().getValues(), L = {}; lv[0].forEach(function (h, i) { L[String(h).trim()] = i; });
+    for (let i = 1; i < lv.length; i++) { const k = stuKey_(lv[i][L['Student']]); if (!k) continue; const la = day(lv[i][L['Last attended']]); if (la && (!latest || la > latest)) latest = la; if (!(k in att) || (la && (!att[k] || la > att[k]))) att[k] = la; }
+  } catch (e) { Logger.log('holdReport live: ' + e); }
+  let logs = []; try { logs = clogAll_(); } catch (e) { }
+  const rows = [];
+  vals.forEach(function (v) {
+    const id = String(v[C['Request ID']] || ''), st = String(v[C['Status']] || '');
+    if (!id || /declin|awaiting|no freeze needed/i.test(st) || String(v[C['Extended by']] || '')) return;
+    const s = day(v[C['Freeze starts']]), e = day(v[C['Freeze ends']]); if (!s || !e || s > today) return;
+    const endsIn = Math.round((e - today) / DMS); if (endsIn < -42) return;
+    const holder = String(v[C['Account holder']] || '').trim(), hk = holder.toLowerCase();
+    const cs = logs.filter(function (r) { return (r.k === 'h:' + id || (hk && String(r.f).toLowerCase().trim() === hk)) && r.t >= s.getTime() - 3 * DMS && !/^Fact-finding/.test(r.ty); }).sort(function (a, b) { return b.t - a.t; });
+    const nearEnd = cs.filter(function (r) { return r.t >= e.getTime() - 10 * DMS; });
+    const kids = String(v[C['Students']] || '').split(/\s*,\s*|\s+and\s+|\s*&\s*/).map(function (x) { return x.trim(); }).filter(String).map(function (n) {
+      const k = stuKey_(n), la = att[k] || null; return { n: n, la: la ? fmt(la) : '', back: !!(la && endsIn < 0 && la >= e), known: k in att };
+    });
+    const back = kids.some(function (k) { return k.back; });
+    const stage = endsIn > 14 ? 'on' : endsIn >= 0 ? 'soon' : back ? 'back' : 'notback';
+    rows.push({ id: id, holder: holder, mobile: v[C['Mobile']] ? hubPrettyMobile_(v[C['Mobile']]) : '', loc: String(v[C['Trains at']] || ''), reason: String(v[C['Reason']] || ''),
+      start: fmt(s), end: fmt(e), endsIn: endsIn, stage: stage, ext: String(v[C['Extends']] || ''), by: String(v[C['Taken by']] || ''),
+      efc: v[C['EFC actioned at']] ? fmt(day(v[C['EFC actioned at']])) + (v[C['EFC actioned by']] ? ' by ' + v[C['EFC actioned by']] : '') : '',
+      resumed: v[C['Resumed at']] ? fmt(day(v[C['Resumed at']])) + (v[C['Resumed by']] ? ' by ' + v[C['Resumed by']] : '') : '',
+      kids: kids, n: cs.length, nearEnd: nearEnd.length, contacts: cs.slice(0, 4).map(function (r) { return { w: r.w, by: r.by, ty: r.ty, n: String(r.n || '').slice(0, 140) }; }) });
+  });
+  const ord = { notback: 0, soon: 1, back: 2, on: 3 };
+  rows.sort(function (a, b) { return ord[a.stage] - ord[b.stage] || (a.stage === 'notback' ? a.endsIn - b.endsIn : a.endsIn - b.endsIn); });
+  return { ok: true, rows: rows, pulled: pulled ? Utilities.formatDate(pulled, tz, 'EEE d MMM h:mma') : '', latest: latest ? fmt(latest) : '', at: Utilities.formatDate(new Date(), tz, 'h:mma') };
+}
+// 1 Dec 2026: read-only check of the holds report (counts per group, contacts, back in class)
+function holdReportCheck1Dec() { const r = holdReport_({ name: 'Mark' }); const c = {}; r.rows.forEach(function (x) { c[x.stage] = (c[x.stage] || 0) + 1; }); Logger.log('pulled ' + r.pulled + ' latest class ' + r.latest + ' | ' + JSON.stringify(c) + ' | with contact ' + r.rows.filter(function (x) { return x.n; }).length + ' | kids found ' + r.rows.reduce(function (a, x) { return a + x.kids.filter(function (k) { return k.known; }).length; }, 0) + '/' + r.rows.reduce(function (a, x) { return a + x.kids.length; }, 0)); r.rows.slice(0, 6).forEach(function (x) { Logger.log(x.id + ' ' + x.stage + ' ' + x.start + '-' + x.end + ' n=' + x.n + ' kids=' + x.kids.map(function (k) { return k.la + (k.back ? ' back' : ''); }).join('/')); }); }
