@@ -317,7 +317,17 @@ function ghlContactIdByPhone_(e164) {
   return match.id;
 }
 
+/* 1 Dec 2026 (Mark): no emoji in any SMS. One emoji (or a curly quote, long dash or bullet) switches a text to
+   Unicode, which cuts each SMS part from 160 to 70 characters, so every text costs 2-3 times more. Every hub text goes through this. */
+function smsClean_(s) {
+  return String(s == null ? '' : s)
+    .replace(/[\u2018\u2019\u201A\u201B\u2032]/g, "'").replace(/[\u201C\u201D\u201E\u2033]/g, '"')
+    .replace(/[\u2012\u2013\u2014\u2015]/g, '-').replace(/\u2026/g, '...').replace(/[\u2022\u00B7]/g, '-').replace(/\u00A0/g, ' ')
+    .replace(/[\u{1F000}-\u{1FAFF}\u{2190}-\u{21FF}\u{2300}-\u{23FF}\u{2460}-\u{24FF}\u{25A0}-\u{27BF}\u{2900}-\u{297F}\u{2B00}-\u{2BFF}\u{3030}\u{303D}\u{3297}\u{3299}\u{FE00}-\u{FE0F}\u{200D}\u{20E3}\u{E0020}-\u{E007F}]/gu, '')
+    .replace(/[ \t]{2,}/g, ' ').replace(/[ \t]+\n/g, '\n').replace(/\n[ \t]+/g, '\n').replace(/ +([!?.,])/g, '$1').trim();
+}
 function sendSms_(e164, body) {
+  body = smsClean_(body);
   if (!CONFIG.sendSms) {
     Logger.log('[DRY RUN] -> ' + e164 + '\n' + body);
     return true;
@@ -10952,7 +10962,7 @@ function absTextReplyRaw_(who, b) {
   let cid = p.getProperty('abscid_' + fam.e164) || '';
   if (!cid) { try { cid = ghlContactIdByPhone_(fam.e164) || ''; } catch (e) { } }
   if (!cid) return { ok: false, error: 'This family is not in GHL yet, so the text could not be sent.' };
-  try { ghlSend_('post', '/conversations/messages', { type: 'SMS', contactId: cid, message: text }); }
+  try { ghlSend_('post', '/conversations/messages', { type: 'SMS', contactId: cid, message: smsClean_(text) }); } // 1 Dec 2026: no emoji
   catch (e) { return { ok: false, error: 'Not sent: ' + String(e).slice(0, 120) }; }
   Logger.log('abstext ' + fam.parent + ' by ' + (who && who.name));
   return { ok: true };
@@ -18700,7 +18710,7 @@ function pnoPubRef_(ref) {
 function pnoPubTexts_(who) {
   if (!mgmtCanSee_(who)) return { ok: false, error: 'Management only.' };
   const ex = [{ name: 'Leo Smith', mobile: '0400 000 000', type: 'Non-member', data: { parent: 'Sarah Smith', age: 7, medical: 'Allergies: peanuts', bookingId: 'PX1127EXAMP' } }];
-  return { ok: true, on: { parent: PNOPUB.parentTextsOn, staff: PNOPUB.staffAlertOn, remind: PNOPUB.remindOn }, confirm: pnoPubConfirmText_(ex), remind: pnoPubRemindText_('Sarah', 'Leo'), staff: pnoPubStaffText_(ex) };
+  return { ok: true, on: { parent: PNOPUB.parentTextsOn, staff: PNOPUB.staffAlertOn, remind: PNOPUB.remindOn }, confirm: smsClean_(pnoPubConfirmText_(ex)), remind: smsClean_(pnoPubRemindText_('Sarah', 'Leo')), staff: smsClean_(pnoPubStaffText_(ex)) }; // previews show the text as sent (no emoji)
 }
 /* 27 Nov 2026 (Mark): before going live, move the TEST Parents' Night Out bookings to the 'PNO test archive' tab (not deleted) */
 function pnoPubClearTests27Nov() {
@@ -19129,7 +19139,7 @@ function campTexts_(who) {
   if (!mgmtCanSee_(who)) return { ok: false, error: 'Management only.' };
   const ex = [{ 'Booking ID': 'HC1127EXAMPLE', 'Parent first': 'Sarah', 'Parent last': 'Smith', Mobile: '0400 000 000', Child: 'Leo Smith', Age: 7, Member: 'No', Days: '2027-01-04, 2027-01-05, 2027-01-08', Medical: '', Allergies: 'Peanuts', Medication: '', 'Trial offered': 'Asked for a free trial before camp', Total: 240 }];
   const d = campDays_().filter(function (x) { return new Date(x.date + 'T12:00:00').getDay() === 5; })[0];
-  return { ok: true, on: { parent: CAMP.parentTextsOn, staff: CAMP.staffAlertOn, remind: CAMP.remindOn, email: CAMP.emailOn }, email: campEmailText_(ex), confirm: campConfirmText_(ex), remind: campRemindText_('Sarah', ['Leo'], d), staff: campStaffText_(ex) };
+  return { ok: true, on: { parent: CAMP.parentTextsOn, staff: CAMP.staffAlertOn, remind: CAMP.remindOn, email: CAMP.emailOn }, email: campEmailText_(ex), confirm: smsClean_(campConfirmText_(ex)), remind: smsClean_(campRemindText_('Sarah', ['Leo'], d)), staff: smsClean_(campStaffText_(ex)) }; // previews show the text as sent (no emoji)
 }
 function campRefund_(who, b) {
   if (!mgmtCanSee_(who) || mgmtNoMoney_(who)) return { ok: false, error: 'Only management with money access can do refunds.' };
@@ -22921,6 +22931,7 @@ function spkContact_(cid) {
 }
 function spkSms_(c, body) {
   if (!c || !c.id) return false;
+  body = smsClean_(body); // 1 Dec 2026 (Mark): no emoji in texts
   if (!CONFIG.sendSms) { Logger.log('[DRY RUN] SMS ' + c.id + ': ' + body); return true; }
   if (smsLimited_()) return smsEmailFallback_(c.id, body);
   const r = ghlPost_('/conversations/messages', { type: 'SMS', contactId: c.id, message: body });
