@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Christmas Parents' Night Out | AMA Marrickville</title>
-<meta name="description" content="AMA Christmas Parents' Night Out at AMA Marrickville. Saturday 19 December, 4pm to 7pm. Ages 3 to 12. $60 per child, dinner and snacks included.">
+<meta name="description" content="AMA Christmas Parents' Night Out at AMA Marrickville. Saturday 19 December, 4pm to 7pm. Ages 3 to 12. $60 per child, pizza dinner included.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <!-- AMA Christmas Parents' Night Out 2026. Built 27 Nov 2026 (Mark) from the summer camp page. Places and booking come from the AMA hub. -->
@@ -84,7 +84,7 @@ section{padding:84px 0}
 .card .v{font-size:21px;font-weight:800;color:var(--g);line-height:1.2;margin-top:4px}
 .card .s{font-size:13.5px;color:var(--mut);margin-top:4px}
 /* what they do */
-.fun{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.fun{display:grid;grid-template-columns:repeat(5,1fr);gap:14px}
 .fun div{background:#fff;border-radius:var(--r);padding:22px 20px;box-shadow:0 10px 30px rgba(0,61,41,.08);text-align:center}
 .fun .e{font-size:40px;line-height:1}
 .fun b{display:block;color:var(--g);font-size:17px;margin:10px 0 4px}
@@ -155,6 +155,7 @@ footer b{color:#fff}
 @media (max-width:980px){
   .cards{grid-template-columns:repeat(2,1fr)}
   .fun,.tl{grid-template-columns:repeat(2,1fr)}
+  .fun div:last-child:nth-child(odd){grid-column:1/-1}
   .hero .in{grid-template-columns:1fr;padding:84px 0 150px}.ticket{max-width:360px}
   .revs{grid-template-columns:1fr}
   .nav .links{display:none}
@@ -191,9 +192,9 @@ footer b{color:#fff}
       <span class="eyebrow">🎅 Kids have a ball, parents get a night off</span>
       <h1>Christmas <em>Parents' Night Out</em></h1>
       <div class="banner">SAT 19 DEC · 4–7PM</div>
-      <p class="lead">Three hours of Christmas fun at AMA: martial arts games, festive challenges, dinner, a Christmas disco and a movie. You get a night off for the Christmas shopping, a dinner out, or just some quiet time.</p>
+      <p class="lead">Three hours of Christmas fun at AMA: martial arts games, festive challenges, Christmas craft, a pizza dinner, a Christmas disco and a movie. You get a night off for the Christmas shopping, a dinner out, or just some quiet time.</p>
       <div class="ctas"><a class="btn y" href="#book">Book their spot →</a><a class="btn o" href="#night">See the night</a></div>
-      <div class="facts"><span>🧒 Ages 3–12</span><span>🍕 Dinner and snacks included</span><span>📍 AMA Marrickville</span></div>
+      <div class="facts"><span>🧒 Ages 3–12</span><span>🍕 Pizza dinner included</span><span>📍 AMA Marrickville</span></div>
     </div>
     <div class="ticket">
       <div class="bow">🎁</div>
@@ -201,7 +202,7 @@ footer b{color:#fff}
       <div class="tv">Saturday 19 December<br>4:00pm to 7:00pm</div>
       <div class="dash"></div>
       <div class="price"><b>$60</b><span>per child</span></div>
-      <ul><li>Dinner and snacks included</li><li>Run by AMA instructors</li><li>Members and non-members welcome</li></ul>
+      <ul><li>Pizza dinner included</li><li>Run by AMA instructors</li><li>Members and non-members welcome</li></ul>
       <a class="btn r" href="#book">Book now</a>
       <div style="text-align:center"><span class="urg ok" id="urg">Book now</span></div>
     </div>
@@ -210,7 +211,7 @@ footer b{color:#fff}
 </section>
 
 <div class="wrap"><div class="cards">
-  <div class="card"><div class="k">Price</div><div class="v">$60 per child</div><div class="s">Dinner and snacks included</div></div>
+  <div class="card"><div class="k">Price</div><div class="v">$60 per child</div><div class="s">Pizza dinner included</div></div>
   <div class="card"><div class="k">When</div><div class="v">Sat 19 Dec</div><div class="s">Drop-off 4pm, pick-up 7pm</div></div>
   <div class="card"><div class="k">Who</div><div class="v">Ages 3 to 12</div><div class="s">Members and non-members</div></div>
   <div class="card"><div class="k">Places</div><div class="v" id="placesV">Limited</div><div class="s">Supervised by AMA instructors</div></div>
@@ -221,7 +222,8 @@ footer b{color:#fff}
   <div class="fun">
     <div><div class="e">🥋</div><b>Ninja games</b><span>Martial arts games and challenges, run by AMA instructors</span></div>
     <div><div class="e">🎄</div><b>Christmas challenges</b><span>Festive themed games and team challenges</span></div>
-    <div><div class="e">🍕</div><b>Dinner and snacks</b><span>All included, so you don't need to pack anything</span></div>
+    <div><div class="e">✂️</div><b>Christmas craft</b><span>Make a festive decoration to take home</span></div>
+    <div><div class="e">🍕</div><b>Pizza dinner</b><span>All included, so you don't need to pack anything</span></div>
     <div><div class="e">🪩</div><b>Disco and movie</b><span>A Christmas disco, then a festive movie to wind down</span></div>
   </div>
   <div class="gal" id="gal"></div>
@@ -232,8 +234,8 @@ footer b{color:#fff}
   <div class="tl">
     <div><b>4:00pm</b><span>Arrival and Christmas free play</span></div>
     <div><b>4:15pm</b><span>Welcome and team game</span></div>
-    <div><b>4:30pm</b><span>Martial arts games and Christmas challenges</span></div>
-    <div><b>5:10pm</b><span>Dinner</span></div>
+    <div><b>4:30pm</b><span>Martial arts games, Christmas challenges and craft</span></div>
+    <div><b>5:10pm</b><span>Pizza dinner</span></div>
     <div><b>5:35pm</b><span>Christmas disco and games</span></div>
     <div><b>6:05pm</b><span>Festive movie and quiet activities</span></div>
     <div><b>6:50pm</b><span>Pack up and parent pick-up</span></div>
@@ -262,7 +264,7 @@ footer b{color:#fff}
       <b>Parents' Night Out terms</b><br>
       <b>Assumption of risk:</b> physical activities carry inherent risks. We take every reasonable step to keep kids safe, but AMA can't be held responsible for injuries during activities. By attending, you confirm your child is physically and medically fit to take part.<br>
       <b>Medical:</b> you consent to first aid if needed, and to emergency medical treatment, including calling an ambulance.<br>
-      <b>Food:</b> dinner and snacks are provided. Tell us about every allergy. Please don't send food containing peanuts or tree nuts.<br>
+      <b>Food:</b> a pizza dinner is provided. Tell us about every allergy. Please don't send food containing peanuts or tree nuts.<br>
       <b>Drop-off and pick-up:</b> children are signed in and out, and only go home with an adult listed above.<br>
       <b>Changes and refunds:</b> let us know at least <span id="refH">48</span> hours before the night for a full refund. Call (02) 9569 1943.
     </div>
@@ -287,7 +289,7 @@ footer b{color:#fff}
 <section id="faq" class="cream"><div class="wrap" style="max-width:860px">
   <div class="sh"><div class="tag">Questions</div><h2>Good to know</h2></div>
   <details class="q"><summary>Does my child need to be an AMA member?</summary><p>No. Parents' Night Out is open to all kids aged 3 to 12. It's a great way for friends to try AMA.</p></details>
-  <details class="q"><summary>Is dinner included?</summary><p>Yes. Dinner and snacks are included. Tell us about any allergies when you book, and please don't send food containing nuts.</p></details>
+  <details class="q"><summary>Is dinner included?</summary><p>Yes. A pizza dinner is included. Tell us about any allergies when you book, and please don't send food containing nuts.</p></details>
   <details class="q"><summary>What should they wear and bring?</summary><p>Comfortable clothes they can move in, and a water bottle. Christmas outfits and Santa hats are very welcome!</p></details>
   <details class="q"><summary>Who looks after the kids?</summary><p>Our AMA instructors run the whole night, with every child signed in and out.</p></details>
   <details class="q"><summary>How much does it cost?</summary><p>$60 per child, paid when you book.</p></details>
