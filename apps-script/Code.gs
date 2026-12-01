@@ -18552,7 +18552,7 @@ const PNOPUB = {
   start: '4:00pm', end: '7:00pm', startT: '16:00', endT: '19:00', price: 60, cap: 40, // 27 Nov 2026 (Mark): $60 for the 3 hours
   minAge: 3, maxAge: 12, // 1 Dec 2026: was stuck inside the comment above (ages showed 'undefined' and every booking was refused)
   where: 'AMA Marrickville, Studio 35/142 Addison Rd, Marrickville', school: 'Marrickville',
-  pageUrl: 'https://train.australianmartialarts.com.au/christmas-parents-night-out', refundHours: 48, coordinator: 'Hakan', // GHL page 'Christmas Parents Night Out 2026' in the AMA Admin Hub funnel
+  pageUrl: 'https://train.australianmartialarts.com.au/parents-night-out-christmas-2026', refundHours: 48, coordinator: 'Hakan', // GHL page 'Christmas Parents Night Out 2026' in the AMA Admin Hub funnel
   parentTextsOn: true, staffAlertOn: false, remindOn: true // 27 Nov 2026: parent confirmation and day-before texts approved with go live; staff alert waits for Mark's OK
 };
 function pnoPubSheets_() { return { E: staffSheet_(EVT.pno.ev, EVT.evCols), P: staffSheet_(EVT.pno.pp, EVT.ppCols) }; }
@@ -25287,7 +25287,7 @@ function evcalDec26_29Nov() {
    { id: 'E2693', kind: 'grading', title: 'Auburn Grading', schools: 'Auburn', start: '2026-12-04', end: '2026-12-04', times: 'Sent by text', ages: 'Invited students', price: '', booking: 'Grading (Toolkit)', link: '', blurb: gr },
    { id: 'E2694', kind: 'bb-grading', title: 'Black Belt Grading', schools: 'Sydenham', start: '2026-12-05', end: '2026-12-05', times: 'From 8:00am', ages: 'Black belt candidates', price: '', booking: 'Grading (Toolkit)', link: '', blurb: 'Black belt candidates grade in front of the full panel of master instructors. Families are welcome to watch and celebrate.' },
    { id: 'E2695', kind: 'grading', title: 'Marrickville Grading', schools: 'Marrickville', start: '2026-12-07', end: '2026-12-10', times: 'Sent by text', ages: 'Invited students', price: '', booking: 'Grading (Toolkit)', link: '', blurb: gr },
-   { id: 'E2696', kind: 'pno', title: "Christmas Parents' Night Out", schools: 'Marrickville', start: '2026-12-19', end: '2026-12-19', times: '4:00pm to 7:00pm', ages: '3 to 12', price: '$60 per child, dinner included', booking: "Parents' Night Out page", link: 'https://train.australianmartialarts.com.au/christmas-parents-night-out', blurb: 'A Christmas party for the kids, with games, martial arts, pizza and a movie, while parents get a night off before Christmas.', owners: { Marrickville: 'Hakan' } },
+   { id: 'E2696', kind: 'pno', title: "Christmas Parents' Night Out", schools: 'Marrickville', start: '2026-12-19', end: '2026-12-19', times: '4:00pm to 7:00pm', ages: '3 to 12', price: '$60 per child, dinner included', booking: "Parents' Night Out page", link: 'https://train.australianmartialarts.com.au/parents-night-out-christmas-2026', blurb: 'A Christmas party for the kids, with games, martial arts, pizza and a movie, while parents get a night off before Christmas.', owners: { Marrickville: 'Hakan' } },
    { id: 'E2697', kind: 'closure', title: 'Christmas: closed', schools: 'All', start: '2026-12-24', end: '2026-12-28', times: '', ages: '', price: '', booking: 'Info only', link: '', blurb: 'All academies are closed from Christmas Eve to Monday 28 December (Boxing Day public holiday). Classes are back on Tuesday 29 December.' }
   ].forEach(put);
   const camp = find('E2702'); if (camp && camp.start !== '2026-12-21') put({ id: 'E2702', start: '2026-12-21', end: '2027-01-27', blurb: 'Days of martial arts, games, weapons, Nerf and new friends, 9am to 3pm at AMA Marrickville. Runs 21 to 23 and 29 to 30 December, then through January. Members and non-members, ages 5 to 13.' });
@@ -25458,3 +25458,11 @@ function evagePlan_(e, school, day, people) {
 function evageClasses30Nov() { const by = {}; tbCalendars_().forEach(function (c) { (by[c.loc] = by[c.loc] || []).push(c.cls + (c.open ? ' (open day)' : '') + ' x' + c.ids.length); }); Object.keys(by).forEach(function (s) { Logger.log(s + ': ' + by[s].join(' | ')); }); }
 // preview of a booking plan (no booking made): Marrickville, two kids aged 4 and 7, Registration Week
 function evagePreview30Nov() { const e = evcalRows_().filter(function (x) { return x.kind === 'registration'; })[0]; Logger.log(JSON.stringify(evagePlan_(e, 'Marrickville', Utilities.formatDate(new Date(Date.now() + 15 * 864e5), CONFIG.timezone, 'yyyy-MM-dd'), [{ name: 'Leo', age: '7' }, { name: 'Mia', age: '4' }, { name: 'Ava', age: '2' }]))); }
+
+// 1 Dec 2026 (Laurie): the Christmas PNO page moved to /parents-night-out-christmas-2026. Run once to point the events calendar at it.
+function evcalPnoLink1Dec() {
+  const sh = evcalSheet_(), C = evcalCols_(), old = 'https://train.australianmartialarts.com.au/christmas-parents-night-out', nu = 'https://train.australianmartialarts.com.au/parents-night-out-christmas-2026';
+  let n = 0; evcalRows_().forEach(function (e) { if (e.link.replace(/\/$/, '') === old) { sh.getRange(e.row, C['Link'] + 1).setValue(nu); n++; } });
+  try { CacheService.getScriptCache().remove('evcal_pub'); } catch (x) { }
+  Logger.log(n + ' event(s) moved to the new PNO page');
+}
