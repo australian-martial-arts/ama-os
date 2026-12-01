@@ -1348,7 +1348,7 @@ function reqBlock(type,anchorId){
       btn.disabled=true;window.AMA_HUB_POST({kind:'reqact',id:card.getAttribute('data-req'),act:btn.getAttribute('data-ra'),note:note}).then(function(r){if(r&&r.ok){card.style.opacity='.45';m.innerHTML='<span class="hb-ok">Done: moved out of Received.</span>';}else{btn.disabled=false;m.innerHTML='<span class="hb-bad">'+esc((r&&r.error)||'Not saved')+'</span>';}});};});
   }).catch(function(){});
 }
-var __renderHoldList=renderHoldList; renderHoldList=function(){__renderHoldList.apply(this,arguments);try{reqBlock('hold','hbHlBody');}catch(e){}};
+var __renderHoldList=renderHoldList; renderHoldList=function(){__renderHoldList.apply(this,arguments);try{reqBlock('hold','hbHlBody');}catch(e){}}; window.AMA_RENDER_HOLDS=function(){renderHoldList();}; /* 1 Dec 2026: for the holds report Back button */
 var __renderCxList=renderCxList; renderCxList=function(){__renderCxList.apply(this,arguments);try{reqBlock('cancel','hbCxlBody');}catch(e){}};
 window.AMA_CX_RELOAD=function(){renderCxList();};
 
@@ -11686,5 +11686,53 @@ html.hb-light .hc-test{background:#fff6cc!important;border-color:#f0d36b!importa
     if(a==='fresh'){ b.disabled=true; b.textContent='Refreshing…'; load(true); }
     if(a==='print'){ var t=document.querySelector('#moPage .kj-tbl'); if(!t) return; var w=window.open('','_blank'); if(!w) return; w.document.write('<html><head><title>Social media opt-outs</title><style>body{font:13px system-ui;padding:16px}table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #ccc;padding:5px;text-align:left}img{width:36px;height:36px;border-radius:50%;object-fit:cover}</style></head><body><h2>AMA: do not post these students</h2>'+t.outerHTML+'</body></html>'); w.document.close(); setTimeout(function(){ w.print(); },600); }
   });
+})();
+</script>
+
+<script>
+/* 1 Dec 2026 (Mark, for Sarah): Holds report. Coming off hold, still on hold, contact logged (when, by whom), back in class.
+   Preview: Mark only for now. Add 'sarah' to HRP_WHO once Mark approves. */
+(function(){
+  var HRP_WHO=['mark'];
+  function who(){return String((window.AMA_HUB_USER||{}).name||'').toLowerCase().split(' ')[0];}
+  function E(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+  var only='';
+  function btn(){
+    var b=document.getElementById('hbHlBody'); if(!b||HRP_WHO.indexOf(who())<0||document.getElementById('hrpBtn'))return;
+    var d=document.createElement('div'); d.id='hrpBtn'; d.style.cssText='margin:10px 2px';
+    d.innerHTML='<button class="hb-save" type="button" style="margin:0">Holds report: coming off hold, contacted, back in class</button>';
+    d.querySelector('button').onclick=open; b.parentNode.insertBefore(d,b);
+  }
+  function when(n){return n===0?'ends today':n>0?'ends in '+n+(n===1?' day':' days'):'ended '+(-n)+(-n===1?' day':' days')+' ago';}
+  function open(){
+    var b=document.getElementById('hbHlBody'); b.innerHTML='<div class="hb-empty">Loading the holds report...</div>';
+    window.AMA_HUB_POST({kind:'holdreport'}).then(function(j){
+      if(!j||!j.ok){b.innerHTML='<div class="hb-empty">Could not load: '+E(j&&j.error||'unknown')+'</div>';return;}
+      var R=j.rows, nc=R.filter(function(x){return !x.n;}).length;
+      var h='<div class="hb-nav" style="flex-wrap:wrap;margin:6px 0 10px"><button class="hb-ghost" type="button" data-hr="back" style="margin:0">Back to Holds to action</button>'+
+        '<button class="hb-ghost" type="button" data-hr="all" style="margin:0'+(only?'':';border-color:#ffd200;color:#ffd200')+'">Everyone ('+R.length+')</button>'+
+        '<button class="hb-ghost" type="button" data-hr="nc" style="margin:0'+(only==='nc'?';border-color:#ffd200;color:#ffd200':'')+'">No contact logged ('+nc+')</button></div>'+
+        '<p class="hb-note" style="margin:0 2px 10px">Everyone on hold now, or whose hold ended in the last 6 weeks. Contact comes from I\'m calling / Log contact on the hold cards. "Back in class" uses EFC attendance'+(j.latest?' (newest class on file: '+E(j.latest)+')':'')+'. You can log a call straight from a card below.</p>';
+      var G=[['notback','Hold ended, not back in class yet'],['soon','Coming off hold in the next 2 weeks'],['back','Back in class'],['on','Still on hold']];
+      G.forEach(function(g){
+        var it=R.filter(function(x){return x.stage===g[0]&&(only!=='nc'||!x.n);}); if(!it.length)return;
+        h+='<div class="hb-label">'+g[1]+' ('+it.length+')</div>';
+        it.forEach(function(x){
+          var kids=x.kids.map(function(k){return '<div class="hb-fu-meta"><b style="color:#fff">'+E(k.n)+'</b> &middot; '+(k.la?'last trained '+E(k.la):(k.known?'no class recorded':'not found in EFC list'))+(x.endsIn<0?(k.back?' <span class="hb-ok">&#10003; back</span>':' <span class="hb-bad">not back yet</span>'):'')+'</div>';}).join('');
+          var c=x.contacts[0];
+          var con=c?'<div class="hb-fu-meta">Last contact: <b style="color:#fff">'+E(c.ty)+'</b> by <b style="color:#fff">'+E(c.by)+'</b>, '+E(c.w)+(c.n?' &middot; '+E(c.n):'')+(x.n>1?' ('+x.n+' contacts in total)':'')+'</div>':'<div class="hb-fu-meta"><span class="hb-bad">No contact logged since the hold started</span></div>';
+          var near=(x.stage==='soon'||x.stage==='notback')?'<div class="hb-fu-meta">Welcome-back call (from 10 days before the end): '+(x.nearEnd?'<span class="hb-ok">done</span>':'<span class="hb-bad">not logged yet</span>')+'</div>':'';
+          var bill=x.endsIn<0?'<div class="hb-fu-meta">Billing: '+(x.resumed?'<span class="hb-ok">restarted in EFC '+E(x.resumed)+'</span>':'<span class="hb-bad">not marked as restarted in EFC</span>')+'</div>':(x.efc?'<div class="hb-fu-meta">Paused in EFC '+E(x.efc)+'</div>':'<div class="hb-fu-meta"><span class="hb-bad">Not marked as paused in EFC yet</span></div>');
+          h+='<div class="hb-fu" data-id="'+E(x.id)+'"><div class="hb-fu-top"><b>'+E(x.holder)+' <span class="hb-tag">'+E(x.id)+'</span>'+(x.ext?' <span class="hb-tag">Extension of '+E(x.ext)+'</span>':'')+'</b><span class="hb-pill">'+E(x.loc)+'</span></div>'+
+            '<div class="hb-fu-meta">'+(x.mobile?'<a href="tel:'+E(x.mobile)+'">'+E(x.mobile)+'</a> &middot; ':'')+'Hold <b style="color:#fff">'+E(x.start)+'</b> to <b style="color:#fff">'+E(x.end)+'</b> &middot; '+when(x.endsIn)+' &middot; logged by '+E(x.by)+'</div>'+
+            kids+con+near+bill+'</div>';
+        });
+      });
+      if(!R.length)h+='<div class="hb-empty">Nobody is on hold or just back from one.</div>';
+      b.innerHTML=h; window._hlItems=[];
+      [].forEach.call(b.querySelectorAll('[data-hr]'),function(z){z.onclick=function(){var a=z.getAttribute('data-hr'); if(a==='back'){only='';if(window.AMA_RENDER_HOLDS)window.AMA_RENDER_HOLDS();return;} only=a==='nc'?'nc':''; open();};});
+    }).catch(function(){b.innerHTML='<div class="hb-empty">Could not load. Try again.</div>';});
+  }
+  var t=setInterval(function(){btn();},1500);
 })();
 </script>
