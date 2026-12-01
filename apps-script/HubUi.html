@@ -2708,14 +2708,20 @@ function addApprove(){
     if(c.querySelector('.hb-apv'))return; var id=c.getAttribute('data-id');
     var x=(window._hlItems||[]).filter(function(i){return i.id===id;})[0]; if(!x||x.stage!=='waiting')return;
     var d=document.createElement('div'); d.className='hb-nav hb-apv'; d.style.cssText='flex-wrap:wrap;margin-top:8px';
-    d.innerHTML='<button class="hb-save" type="button" data-a="approve">Approve</button><button class="hb-ghost" type="button" data-a="decline">Decline</button><span class="hb-msg"></span>';
-    c.appendChild(d); var msg=d.querySelector('.hb-msg');
+    d.innerHTML='<button class="hb-save" type="button" data-a="approve">Approve</button><button class="hb-ghost" type="button" data-a="decline">Decline</button><button class="hb-ghost" type="button" data-a="dates">Change dates</button><span class="hb-msg"></span>'+ /* 1 Dec 2026 (Mark): approve a different period */
+      '<div class="hb-apd" hidden style="flex-basis:100%;margin-top:8px"><div class="hb-note" style="margin:0 0 6px">Approve different dates, for example a shorter hold agreed on the phone. The family\'s agreement goes out with these dates.</div>'+
+      '<label class="hb-note" style="margin-right:12px">Hold starts <input type="date" data-d="s" value="'+esc(x.s0||'')+'" style="background:#0d1511;color:#fff;border:1px solid #2f4a3e;border-radius:6px;padding:4px 6px;color-scheme:dark"></label>'+
+      '<label class="hb-note" style="margin-right:12px">Hold ends <input type="date" data-d="e" value="'+esc(x.e0||'')+'" style="background:#0d1511;color:#fff;border:1px solid #2f4a3e;border-radius:6px;padding:4px 6px;color-scheme:dark"></label><b class="hb-note" data-d="w"></b></div>';
+    c.appendChild(d); var msg=d.querySelector('.hb-msg'), pd=d.querySelector('.hb-apd'), ab=d.querySelector('[data-a="approve"]');
+    var apdW=function(){var s=d.querySelector('[data-d="s"]').value,e=d.querySelector('[data-d="e"]').value,w=d.querySelector('[data-d="w"]'),n=(s&&e)?Math.round((new Date(e)-new Date(s))/864e5):null;w.textContent=n===null?'':n>0?(Math.round(n/7*10)/10)+' weeks':'The end must be after the start';ab.removeAttribute('data-sure');ab.textContent=pd.hidden?'Approve':'Approve with these dates';};
+    [].forEach.call(pd.querySelectorAll('input'),function(i){i.onchange=apdW;i.oninput=apdW;});
     [].forEach.call(d.querySelectorAll('button'),function(b){b.onclick=function(){
       var a=b.getAttribute('data-a');
-      if(b.getAttribute('data-sure')!=='1'){b.setAttribute('data-sure','1');b.textContent=(a==='approve'?'Tap again to approve':'Tap again to decline');return;}
+      if(a==='dates'){pd.hidden=!pd.hidden;b.textContent=pd.hidden?'Change dates':'Keep their dates';apdW();return;}
+      if(b.getAttribute('data-sure')!=='1'){b.setAttribute('data-sure','1');b.textContent=(a==='approve'?(pd.hidden?'Tap again to approve':'Tap again to approve these dates'):'Tap again to decline');return;}
       [].forEach.call(d.querySelectorAll('button'),function(z){z.disabled=true;}); msg.textContent='Saving...';
-      post({kind:'holdaction',act:a,id:id}).then(function(r){
-        if(r&&r.ok){msg.innerHTML='<span class="hb-ok">'+(a==='approve'?'Approved. The agreement is being sent to the family.':'Declined. Sarah has been told to call the family.')+'</span>';}
+      post(Object.assign({kind:'holdaction',act:a,id:id},(a==='approve'&&!pd.hidden)?{start:d.querySelector('[data-d="s"]').value,end:d.querySelector('[data-d="e"]').value}:{})).then(function(r){
+        if(r&&r.ok){msg.innerHTML='<span class="hb-ok">'+(a==='approve'?(pd.hidden?'Approved.':'Approved for the new dates.')+' The agreement is being sent to the family.':'Declined. Sarah has been told to call the family.')+'</span>';}
         else{[].forEach.call(d.querySelectorAll('button'),function(z){z.disabled=false;});msg.innerHTML='<span class="hb-bad">'+esc(r&&r.error||'Not saved')+'</span>';}
       }).catch(function(){[].forEach.call(d.querySelectorAll('button'),function(z){z.disabled=false;});msg.innerHTML='<span class="hb-bad">Not saved. Try again.</span>';});
     };});
