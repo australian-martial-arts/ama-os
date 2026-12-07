@@ -20,6 +20,21 @@ function mapRole(name: string, hubRole: string) {
 
 Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ ok: false, error: "POST only." }, 405);
+  // 7 Dec 2026 (Mark): hub code backup from the hub editor page (plain-text post, so no browser pre-check). Checked against the backup code's SHA-256.
+  if (new URL(req.url).searchParams.get("backup") === "1") {
+    try {
+      const b = JSON.parse(await req.text()) as { code?: string; version?: string; files?: { name: string; content: string }[] };
+      const want = await sql`select value from ama_os.settings where key = 'backup_code_sha'`;
+      if (!want.length || !b.code || (await sha256(String(b.code))) !== String(want[0].value)) return json({ ok: false, error: "Not allowed." }, 401);
+      const ok = ["Code.gs", "HubUi.html", "CalendarAdmin.gs", "appsscript.json"];
+      let n = 0;
+      for (const f of (b.files ?? []).filter((x) => ok.includes(String(x.name)))) {
+        await sql`insert into ama_os.hub_backup (name, content, version) values (${f.name}, ${String(f.content)}, ${String(b.version ?? "").slice(0, 80)})
+          on conflict (name) do update set content = excluded.content, version = excluded.version, at = now()`; n++;
+      }
+      return json({ ok: true, saved: n });
+    } catch (e) { return json({ ok: false, error: String((e as Error).message ?? e).slice(0, 200) }, 400); }
+  }
   const want = Deno.env.get("AMAOS_SYNC_KEY") ?? "";
   const got = req.headers.get("x-amaos-sync-key") ?? "";
   if (!want || !got || (await sha256(got)) !== (await sha256(want))) return json({ ok: false, error: "Not allowed." }, 401);

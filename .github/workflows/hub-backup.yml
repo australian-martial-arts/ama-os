@@ -1,0 +1,37 @@
+# 7 Dec 2026 (Mark): writes the hub's code (sent to AMA OS from the hub editor after a deploy) into apps-script/ and commits it.
+name: Hub backup
+on:
+  workflow_dispatch:
+    inputs:
+      message: { description: 'Commit message (e.g. Hub v562: ...)', required: true }
+permissions:
+  contents: write
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    env:
+      PGHOST: ${{ vars.SUPABASE_DB_HOST || 'aws-0-ap-southeast-2.pooler.supabase.com' }}
+      PGPORT: '5432'
+      PGDATABASE: postgres
+      PGUSER: ama_os_app.ptdrcxngaptcgswfbjhg
+      PGPASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      PGSSLMODE: require
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get install -y -qq postgresql-client >/dev/null
+      - name: Write the hub files
+        run: |
+          psql -c "select name, version, at, length(content) chars from ama_os.hub_backup order by name"
+          for f in Code.gs HubUi.html CalendarAdmin.gs appsscript.json; do
+            psql -tA -c "select encode(convert_to(content, 'UTF8'), 'base64') from ama_os.hub_backup where name = '$f' and at > now() - interval '2 hours'" | base64 -d > "/tmp/$f" || true
+            if [ -s "/tmp/$f" ]; then cp "/tmp/$f" "apps-script/$f"; echo "updated $f"; fi
+          done
+      - name: Commit
+        env: { MSG: '${{ github.event.inputs.message }}' }
+        run: |
+          git config user.name "Claude"; git config user.email "noreply@anthropic.com"
+          git add apps-script
+          if git diff --cached --quiet; then echo "No changes"; exit 0; fi
+          git diff --cached --stat
+          git commit -q -m "$MSG" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" -m "Claude-Session: https://claude.ai/code/session_018JoeEV4K8REvkFmuzfbDSo"
+          git push
