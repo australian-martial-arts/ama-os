@@ -23,3 +23,13 @@ console.log("ABS top", (ab.items as { key: string; group: string; days: number; 
   console.log("ENROL rows", n[0].n, "at", n[0].at, "| family m478122782 enrolments:", JSON.stringify(e));
   await q.end();
 }
+{
+  const { lastMessages } = await import("../supabase/functions/_shared/ghl.ts");
+  const { sql: q } = await import("../supabase/functions/_shared/amaos.ts");
+  const tok = await q`select count(*)::int n from ama_os.connections where name = 'GHL_TOKEN'`;
+  const rows = await q`select data->>'Mobile' m, data->>'Notes' n from ama_os.mirror where source = 'Absentees' and data->>'Notes' ~ 'System: (Day 9|Day 30|No-answer|Booking confirmation) text sent' and coalesce(data->>'Status','') !~* '^closed'`;
+  const e = [...new Set(rows.map((r) => "+61" + String(r.m ?? "").replace(/\D/g, "").slice(-9)).filter((x) => x.length === 12))];
+  const t0 = Date.now(), lm = await lastMessages(e, Date.now() + 60000);
+  const vals = Object.values(lm); console.log("REPLY token", tok[0].n, "want", e.length, "answered", vals.length, "null", vals.filter((x) => !x).length, "inbound", vals.filter((x) => x && x.dir === "inbound").length, "grading", vals.filter((x) => x && x.grading).length, "secs", Math.round((Date.now() - t0) / 1000));
+  await q.end();
+}
