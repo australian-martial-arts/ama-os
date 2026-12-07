@@ -26,8 +26,7 @@ export async function followupList(me: { name: string }, opt: { dry?: boolean } 
   const stageBy: Record<string, string> = {}; for (const o of opps) stageBy[o.cid] = o.stage;
   const num = await trialNumbers(fu).catch(() => null);
   // sheet order (the hub keeps rows in the order they were reported; equal waits keep that order)
-  const ord = new Map((await sql`select data->>'Event ID' as id, key from ama_os.mirror where source = 'Trial follow-up'`).map((r) => [s(r.id), Number(String(r.key).slice(1)) || 1e9]));
-  fu.sort((a, b) => (ord.get(s(a["Event ID"])) ?? 1e9) - (ord.get(s(b["Event ID"])) ?? 1e9));
+  await sheetOrder(fu, "Trial follow-up", "Event ID");
   const items: Row[] = [], reported = new Set<string>(), close: { id: string; f: Row }[] = [];
   for (const r of fu) {
     const id = s(r["Event ID"]); reported.add(id);
@@ -53,7 +52,7 @@ export async function followupList(me: { name: string }, opt: { dry?: boolean } 
   const tl = await sql`select data from ama_os.cache where key = 'trials_live'`, by: Record<string, number> = {};
   const from = addDays(t, -TC.lookback);
   for (const x of ((tl[0]?.data as { trials?: Row[] })?.trials ?? [])) {
-    if (x.walkin || reported.has(s(x.id)) || s(x.status) !== "No update") continue;
+    if (x.walkin || x.promo || reported.has(s(x.id)) || s(x.status) !== "No update") continue; // hub leaves promotion families out
     const d = new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date(Number(x.t)));
     if (d < from || d >= t) continue; const k = s(x.loc) + "|" + d; by[k] = (by[k] || 0) + 1;
   }
@@ -77,4 +76,38 @@ export async function followupDone(b: Row, me: { name: string }) {
   }
   await writeRecord("Trial follow-up", "trial_followups", id, { "Follow-up": outcome, "Next follow-up": retry ? { $day: retry } : "", "Followed up by": me.name, "Followed up at": stamp(), "Follow-up note": s(b.note).slice(0, 500) }, me.name, "set", "Event ID");
   return { ok: true, native: true };
+}
+
+/** Put record rows in the hub sheet's order (the hub reads sheets top to bottom; ties keep that order). */
+async function sheetOrder(list: Row[], source: string, keyCol: string) {
+  const ord = new Map((await sql`select data->>${keyCol} as id, key from ama_os.mirror where source = ${source}`).map((r) => [s(r.id), Number(String(r.key).slice(1)) || 1e9]));
+  list.sort((a, b) => (ord.get(s(a[keyCol])) ?? 1e9) - (ord.get(s(b[keyCol])) ?? 1e9));
+  return list;
+}
+
+// ---------------- Approvals (hub approvalsList_) ----------------
+// Cancellations and holds are read by AMA OS. Leave, cover and training requests come from Deputy and the training tab, which
+// the hub still reads: for the people who see those, the hub's answer for just those items is added (one owner per source).
+const APPR = { cx: ["mark", "sarah", "busra"], hold: ["mark", "sarah"], pay: ["mark", "sarah", "hakan", "ridvan", "busra"], train: "mark" };
+const ageOf = (v: unknown) => { const d = day(v); return d ? diff(today(), d) : null; };
+export async function approvalList(me: { first: string }, hubItems: () => Promise<Row[]>) {
+  const out: Row[] = [], f = (v: unknown) => fmtDay(day(v));
+  if (APPR.cx.includes(me.first)) for (const v of await sheetOrder(await rows("cancellations", "Cancellations"), "Cancellations", "Request ID")) {
+    if (s(v["Status"]) !== "awaiting approval") continue;
+    out.push({ kind: "cancel", id: s(v["Request ID"]), area: "Cancellation", title: s(v["Account holder"]) + (s(v["Students"]) ? " (" + s(v["Students"]) + ")" : ""), school: s(v["Trains at"]),
+      detail: "Wants to stop " + (s(v["Wanted last class"]) ? f(v["Wanted last class"]) : "?") + " instead of " + (s(v["Notice ends"]) ? f(v["Notice ends"]) : "the 30 days") + ". Reason: " + (s(v["Reason"]) || "-") + ". Logged by " + (s(v["Taken by"]) || "-") + ".",
+      words: s(v["In their words"]).slice(0, 400), complaint: /^yes/i.test(s(v["Complaint"])), age: ageOf(v["Logged at"]), yes: "Approve early stop", no: "Hold to 30 days" });
+  }
+  if (APPR.hold.includes(me.first)) for (const v of await sheetOrder(await rows("holds", "Holds"), "Holds", "Request ID")) {
+    if (s(v["Status"]) !== "awaiting approval") continue;
+    out.push({ kind: "hold", id: s(v["Request ID"]), area: "Hold", title: s(v["Account holder"]) + (s(v["Students"]) ? " (" + s(v["Students"]) + ")" : ""), school: s(v["Trains at"]),
+      detail: (s(v["Freeze starts"]) ? f(v["Freeze starts"]) : "?") + " to " + (s(v["Freeze ends"]) ? f(v["Freeze ends"]) : "?") + (s(v["Weeks"]) ? " (" + s(v["Weeks"]) + " weeks)" : "") + ". Reason: " + (s(v["Reason"]) || "-") + (s(v["Exception reason"]) ? ". Outside the terms: " + s(v["Exception reason"]) : "") + ". Logged by " + (s(v["Taken by"]) || "-") + ".",
+      words: s(v["In their words"]).slice(0, 400), age: ageOf(v["Logged at"]), yes: "Approve hold", no: "Decline" });
+  }
+  let hub: Row[] = [];
+  if (APPR.pay.includes(me.first) || me.first === APPR.train) { try { hub = await hubItems(); } catch { /* hub busy: cancels and holds still show */ } }
+  hub.filter((x) => ["leave", "cover"].includes(s(x.kind))).forEach((x) => out.push(x));
+  out.sort((a, b) => Number(b.age || 0) - Number(a.age || 0));
+  hub.filter((x) => s(x.kind) === "train").forEach((x) => out.push(x)); // the hub adds training requests after sorting
+  return { ok: true, items: out, native: true };
 }
