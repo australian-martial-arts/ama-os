@@ -21,7 +21,7 @@ console.log("ABS top", (ab.items as { key: string; group: string; days: number; 
   const n = await q`select count(*)::int n, max(synced_at) at from ama_os.mirror where source = 'Enrolments'`;
   const e = await q`select data->>'Enrolled date' d, data->>'Student name' ~* '^\s*zz\b|\btest\b' as test from ama_os.mirror where source = 'Enrolments' and right(regexp_replace(coalesce(data->>'Mobile',''), '\D', '', 'g'), 9) = '478122782'`;
   console.log("ENROL rows", n[0].n, "at", n[0].at, "| family m478122782 enrolments:", JSON.stringify(e));
-  await q.end();
+  
 }
 {
   const { lastMessages } = await import("../supabase/functions/_shared/ghl.ts");
