@@ -7,6 +7,7 @@
   <meta name="robots" content="noindex">
   <title>AMA OS</title>
   <link rel="icon" type="image/png" href="https://assets.cdn.filesafe.space/mJHWOMMUzCTf7U6UVESA/media/6abcae596c64b8e488a7587f.png">
+  <link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="https://assets.cdn.filesafe.space/mJHWOMMUzCTf7U6UVESA/media/6abcae596c64b8e488a7587f.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="AMA OS">
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <script>try { if (localStorage.getItem('amaosTheme') === 'dark') document.documentElement.setAttribute('data-theme', 'dark'); } catch (e) {}</script>
@@ -385,7 +386,7 @@
       else if (view === 'requests') { $('tabReq').hidden = false; loadReq(); window.scrollTo(0, 0); }
       else if (view === 'myday') { $('tabDay').hidden = false; loadDay(false); window.scrollTo(0, 0); }
       else if (view === 'approvals') { $('tabAppr').hidden = false; loadAppr(); window.scrollTo(0, 0); }
-      else if (view === 'passkeys') { $('tabPk').hidden = false; loadPasskeys(); window.scrollTo(0, 0); }
+      else if (view === 'passkeys') { $('tabPk').hidden = false; loadPasskeys(); loadAlerts(); window.scrollTo(0, 0); }
       else if (view === 'autos') { $('tabAuto').hidden = false; loadAutos(); window.scrollTo(0, 0); }
       else if (view === 'conns') { $('tabConn').hidden = false; loadConns(); window.scrollTo(0, 0); }
       else if (view.indexOf('list:') === 0) { $('tabList').hidden = false; loadList(view.slice(5)); window.scrollTo(0, 0); }
@@ -515,6 +516,40 @@
       }).catch(function (e) { pkBusy = false; pkBtn(false); pkFail(e); startCond(); });
     };
     $('pkSettingsBtn').onclick = function () { go('passkeys'); };
+    /* 8 Dec 2026 (Mark): staff alerts as free push notifications on this device instead of texts. Mark and Tate first. */
+    var PUSH_PREVIEW = ['mark', 'tate'];
+    function loadAlerts() {
+      if (PUSH_PREVIEW.indexOf(ME.first) < 0) return;
+      var box = document.createElement('div'); box.id = 'alertsBox'; $('tabPk').appendChild(box);
+      var ios = /iphone|ipad|ipod/i.test(navigator.userAgent), installed = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+      var can = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+      var head = '<h2 class="sec" style="margin-top:22px">Staff alerts on this device</h2><p class="note">Alerts such as a possible no-show come here as a notification instead of a text. It is free, so AMA saves on SMS.</p>';
+      var b64u = function (s) { var p = '='.repeat((4 - s.length % 4) % 4), r = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')), o = new Uint8Array(r.length); for (var i = 0; i < r.length; i++) o[i] = r.charCodeAt(i); return o; };
+      var say = function (t, ok) { var m = $('alMsg'); if (m) { m.textContent = t || ''; m.style.color = ok ? 'var(--ok)' : 'var(--err)'; } };
+      if (!can) { box.innerHTML = head + '<div class="box"><p>' + (ios && !installed ? 'On an iPhone, first add AMA OS to your Home Screen: tap the Share button, then <b>Add to Home Screen</b>. Open AMA OS from that icon, sign in, and come back here.' : 'This browser cannot show alerts. Try Chrome or Safari on your phone.') + '</p></div>'; return; }
+      box.innerHTML = head + '<div class="box"><div id="alState"><p class="note">Checking…</p></div><p class="tsum" id="alMsg" style="margin-top:10px"></p></div>';
+      var draw = function () {
+        navigator.serviceWorker.register('/sw.js').then(function (reg) { return reg.pushManager.getSubscription().then(function (sub) {
+          var on = !!sub && Notification.permission === 'granted';
+          $('alState').innerHTML = on ? '<p><b>Alerts are on</b> for this device.</p><button class="btn" type="button" id="alTest">Send me a test</button> <button class="chip" type="button" id="alOff" style="margin-left:8px">Turn off on this device</button>'
+            : Notification.permission === 'denied' ? '<p>Alerts are blocked for AMA OS in this browser. Allow notifications for ama-os.train-ama.com in your browser or phone settings, then come back.</p>'
+            : '<button class="btn" type="button" id="alOn">Turn on alerts on this device</button>';
+          if ($('alOn')) $('alOn').onclick = function () {
+            var x = $('alOn'); x.disabled = true; say('Allow notifications when your device asks…', true);
+            api('amaos-dash', { act: 'pushkey' }).then(function (k) {
+              if (!k || !k.ok) throw new Error('key');
+              return Notification.requestPermission().then(function (p) { if (p !== 'granted') throw new Error('denied');
+                return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(k.key) }); });
+            }).then(function (s) { return api('amaos-dash', { act: 'pushsub', sub: s.toJSON(), device: deviceName() }); })
+              .then(function (r) { if (!r || !r.ok) throw new Error((r && r.error) || 'save'); say('Alerts are on. Tap "Send me a test" to check.', true); draw(); })
+              .catch(function (e) { x.disabled = false; say(String(e && e.message) === 'denied' ? 'Notifications were not allowed, so alerts stay off.' : 'Could not turn alerts on. Please try again.'); });
+          };
+          if ($('alTest')) $('alTest').onclick = function () { var x = $('alTest'); x.disabled = true; api('amaos-dash', { act: 'pushtest' }).then(function (r) { x.disabled = false; say(r && r.sent && r.sent.length ? 'Sent. It should appear in a few seconds.' : 'No device took the alert. Turn alerts off and on again.', !!(r && r.sent && r.sent.length)); }); };
+          if ($('alOff')) $('alOff').onclick = function () { sub.unsubscribe().then(function () { return api('amaos-dash', { act: 'pushoff', endpoint: sub.endpoint }); }).then(function () { say('Alerts are off on this device.', true); draw(); }); };
+        }); }).catch(function () { $('alState').innerHTML = '<p class="msg err">Could not set up alerts in this browser.</p>'; });
+      };
+      draw();
+    }
     function loadPasskeys() {
       var el = $('tabPk'), head = '<h2 class="sec">Passkeys</h2><p class="note">Sign in with your face, fingerprint or phone instead of your mobile and PIN. One passkey works on the AMA Toolkit and AMA OS.</p>';
       if (!PK_OK) { el.innerHTML = head + '<div class="box"><p>' + (window.PublicKeyCredential ? 'Passkeys work on <b>ama-os.train-ama.com</b> (and the AMA Toolkit). Open AMA OS there to add or use one.' : 'This browser does not support passkeys.') + '</p></div>'; return; }

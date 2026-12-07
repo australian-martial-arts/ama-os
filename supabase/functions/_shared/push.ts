@@ -1,0 +1,49 @@
+// 8 Dec 2026 (Mark): staff alerts as push notifications (free) instead of SMS. Web Push with VAPID keys AMA OS makes for itself on first use;
+// the private key stays in the database (ama_os.connections) and never leaves the server.
+import webpush from "npm:web-push@3.6.7";
+import { sql } from "./amaos.ts";
+
+const SUBJECT = "mailto:info@australianmartialarts.com.au";
+async function keys() {
+  const r = await sql`select name, value from ama_os.connections where name in ('VAPID_PUBLIC', 'VAPID_PRIVATE')`;
+  const m = Object.fromEntries(r.map((x) => [String(x.name), String(x.value)]));
+  if (m.VAPID_PUBLIC && m.VAPID_PRIVATE) return { publicKey: m.VAPID_PUBLIC, privateKey: m.VAPID_PRIVATE };
+  const k = webpush.generateVAPIDKeys();
+  await sql`insert into ama_os.connections (name, value, set_by) values ('VAPID_PUBLIC', ${k.publicKey}, 'AMA OS'), ('VAPID_PRIVATE', ${k.privateKey}, 'AMA OS') on conflict (name) do nothing`;
+  const again = await sql`select name, value from ama_os.connections where name in ('VAPID_PUBLIC', 'VAPID_PRIVATE')`; // another request may have won the race
+  const a = Object.fromEntries(again.map((x) => [String(x.name), String(x.value)]));
+  return { publicKey: a.VAPID_PUBLIC, privateKey: a.VAPID_PRIVATE };
+}
+export async function pushPublicKey() { return (await keys()).publicKey; }
+
+export async function saveSub(me: { email: string; first: string }, sub: { endpoint?: string; keys?: { p256dh?: string; auth?: string } }, device: string) {
+  const ep = String(sub?.endpoint ?? ""), p = String(sub?.keys?.p256dh ?? ""), a = String(sub?.keys?.auth ?? "");
+  if (!/^https:\/\//.test(ep) || !p || !a) return { ok: false, error: "This device didn't give a proper alert address. Try again." };
+  await sql`insert into ama_os.push_subs (staff_email, first, endpoint, p256dh, auth, device) values (${me.email}, ${me.first}, ${ep}, ${p}, ${a}, ${device.slice(0, 80)})
+    on conflict (endpoint) do update set staff_email = excluded.staff_email, first = excluded.first, p256dh = excluded.p256dh, auth = excluded.auth, device = excluded.device, fails = 0`;
+  return { ok: true };
+}
+export async function dropSub(me: { email: string }, endpoint: string) { await sql`delete from ama_os.push_subs where staff_email = ${me.email} and endpoint = ${endpoint}`; return { ok: true }; }
+export async function mySubs(me: { email: string }) { return (await sql`select device, created_at, last_ok_at from ama_os.push_subs where staff_email = ${me.email} order by created_at`).map((r) => ({ device: r.device, since: r.created_at, lastOk: r.last_ok_at })); }
+
+/** Send one alert to each named staff member (first names) on every device they turned alerts on for.
+ *  Returns who got it and who has no device set up (the caller decides whether they still need a text). */
+export async function notify(to: string[], msg: { title: string; body: string; url?: string; tag?: string }) {
+  const k = await keys(), firsts = [...new Set(to.map((x) => String(x).trim().toLowerCase()).filter(Boolean))];
+  const subs = firsts.length ? await sql`select id, first, endpoint, p256dh, auth from ama_os.push_subs where first in ${sql(firsts)}` : [];
+  const payload = JSON.stringify({ title: msg.title.slice(0, 80), body: msg.body.slice(0, 300), url: msg.url ?? "/", tag: msg.tag ?? "" });
+  const got = new Set<string>();
+  await Promise.all(subs.map(async (s) => {
+    let result = "";
+    try {
+      const d = webpush.generateRequestDetails({ endpoint: String(s.endpoint), keys: { p256dh: String(s.p256dh), auth: String(s.auth) } }, payload, { vapidDetails: { subject: SUBJECT, ...k }, TTL: 6 * 3600, urgency: "high" });
+      const r = await fetch(d.endpoint, { method: "POST", headers: d.headers as Record<string, string>, body: d.body as unknown as BodyInit });
+      result = String(r.status);
+      if (r.status === 404 || r.status === 410) await sql`delete from ama_os.push_subs where id = ${s.id}`; // that device turned alerts off or the browser was reset
+      else if (r.ok) { got.add(String(s.first)); await sql`update ama_os.push_subs set last_ok_at = now(), fails = 0 where id = ${s.id}`; }
+      else await sql`update ama_os.push_subs set fails = fails + 1 where id = ${s.id}`;
+    } catch (e) { result = "error " + String((e as Error).message ?? e).slice(0, 80); }
+    await sql`insert into ama_os.push_log (first, title, body, result) values (${s.first}, ${msg.title.slice(0, 80)}, ${msg.body.slice(0, 300)}, ${result})`;
+  }));
+  return { ok: true, sent: [...got], none: firsts.filter((f) => !got.has(f)) };
+}

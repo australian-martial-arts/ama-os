@@ -10,6 +10,7 @@ import { sha256 } from "../_shared/amaos.ts";
 import { holdAction, holdList } from "../_shared/holds.ts";
 import { cancelAction, newMemberAction, trialCheckSave } from "../_shared/native.ts";
 import { absentList, cancelList, chaseList, privateList, stockList, cancelSent, newMemberList, referralList, requestAction, requestList } from "../_shared/wave1.ts";
+import { dropSub, mySubs, notify, pushPublicKey, saveSub } from "../_shared/push.ts";
 import { approvalList, followupDone, followupList, hubReqList, printList, replyDone, replyList, replyUndo } from "../_shared/wave2.ts";
 import { absentFamilies, cancelsToAction, holdsToAction, needsReplyCheck, newMemberCalls, replyOpen } from "../_shared/flows.ts";
 
@@ -357,6 +358,15 @@ Deno.serve(async (req) => {
     const OPEN = String(openRow[0]?.value ?? "").split(",").map((x) => x.trim()).filter(Boolean);
     const hubOn = HUB_PREVIEW.includes(me.first) || (OPEN.includes(me.first) && me.first !== "bianca");
     const hubRole = String((await sql`select coalesce(hub_role, '') as r from ama_os.staff where email = ${me.email}`)[0]?.r ?? "");
+    // 8 Dec 2026 (Mark): staff alerts as push notifications on this device (instead of SMS). Mark and Tate first.
+    if (String(b.act ?? "").startsWith("push")) {
+      const pb = b as { act: string; sub?: { endpoint?: string; keys?: { p256dh?: string; auth?: string } }; device?: string; endpoint?: string };
+      if (pb.act === "pushkey") return json({ ok: true, key: await pushPublicKey(), mine: await mySubs(me) });
+      if (pb.act === "pushsub") return json(await saveSub({ email: me.email, first: me.first }, pb.sub ?? {}, String(pb.device ?? "")));
+      if (pb.act === "pushoff") return json(await dropSub(me, String(pb.endpoint ?? "")));
+      if (pb.act === "pushtest") return json(await notify([me.first], { title: "AMA OS", body: "Alerts are on for this device. Staff alerts will come here instead of by text.", url: "/", tag: "test" }));
+      return json({ ok: false, error: "Unknown" });
+    }
     if (b.act === "access" || b.act === "accessset") {
       if (me.first !== "mark") return json({ ok: false, error: "Only Mark can change who uses AMA OS." }, 403);
       if (b.act === "accessset") {

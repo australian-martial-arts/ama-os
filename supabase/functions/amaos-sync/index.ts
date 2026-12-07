@@ -40,6 +40,9 @@ Deno.serve(async (req) => {
   if (!want || !got || (await sha256(got)) !== (await sha256(want))) return json({ ok: false, error: "Not allowed." }, 401);
   try {
     const b = await req.json() as { source?: string; rows?: { key: string; data: Record<string, unknown> }[]; outbox?: string; done?: { id: number; result: string }[] };
+    // 8 Dec 2026 (Mark): the hub sends staff alerts here first; AMA OS pushes them to each person's devices and says who has none set up.
+    const nb = b as { notify?: { to?: string[]; title?: string; body?: string; url?: string; tag?: string } };
+    if (nb.notify) { const { notify } = await import("../_shared/push.ts"); return json(await notify(nb.notify.to ?? [], { title: String(nb.notify.title ?? "AMA"), body: String(nb.notify.body ?? ""), url: nb.notify.url, tag: nb.notify.tag })); }
     // 7 Dec 2026 (Mark): the hub collects changes made natively in AMA OS and writes them into its sheets (oldest first).
     if (b.outbox === "take") {
       const list = await sql`update ama_os.hub_outbox set taken_at = now() where id in (select id from ama_os.hub_outbox where done_at is null and (taken_at is null or taken_at < now() - interval '5 minutes') order by id limit 100)

@@ -1,0 +1,10 @@
+{
+  "name": "AMA OS",
+  "short_name": "AMA OS",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#1B7A3D",
+  "icons": [{ "src": "https://assets.cdn.filesafe.space/mJHWOMMUzCTf7U6UVESA/media/6abcae596c64b8e488a7587f.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }]
+}
