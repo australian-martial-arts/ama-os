@@ -35,7 +35,7 @@ Deno.serve(async (req) => {
                 ${sql.json({ second_step: needs ? (aal === "aal2" ? "authenticator" : native ? "passkey sign-in" : "passkey") : (native ? "passkey sign-in" : "none"), ua: (req.headers.get("user-agent") ?? "").slice(0, 160) })})`;
     }
     const hr = await sql`select coalesce(hub_role, '') as r from ama_os.staff where email = ${s.email}`; // 7 Dec 2026: the hub role, for the hub screens running inside AMA OS
-    return json({ ok: true, email: s.email, name: s.name, role: s.role, hubRole: String(hr[0]?.r ?? ""), secondStep: needs, recOn: ["mark", "tate"].includes(String(s.name).trim().split(/\s+/)[0].toLowerCase()) }); // 8 Dec 2026: recommendation tool in AMA OS, Mark and Tate first
+    return json({ ok: true, email: s.email, name: s.name, role: s.role, hubRole: String(hr[0]?.r ?? ""), secondStep: needs, recOn: ["mark", "tate", "sarah"].includes(String(s.name).trim().split(/\s+/)[0].toLowerCase()) }); // 8 Dec 2026: recommendation tool in AMA OS, Mark and Tate first
   } catch (_e) {
     return json({ ok: false, error: "Something went wrong. Please try again." }, 500);
   }
