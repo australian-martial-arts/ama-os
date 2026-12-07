@@ -9,6 +9,7 @@ import { membersSaved, pullSchool, SCHOOLS as EFC_SCHOOLS } from "../_shared/efc
 import { sha256 } from "../_shared/amaos.ts";
 import { holdAction, holdList } from "../_shared/holds.ts";
 import { cancelAction, newMemberAction, trialCheckSave } from "../_shared/native.ts";
+import { newMemberList, referralList, requestAction, requestList } from "../_shared/wave1.ts";
 import { absentFamilies, cancelsToAction, holdsToAction, needsReplyCheck, newMemberCalls, replyOpen } from "../_shared/flows.ts";
 
 let refreshKeyHash = "", refreshKeyAt = 0, bgQueue: Promise<unknown> = Promise.resolve();
@@ -17,7 +18,7 @@ const HUB_OPEN: Record<string, string[]> = { evcal: ["laurie"] }; // 1 Dec 2026 
 const HUB_PREVIEW = ["mark", "tate"], HUB_KINDS = ["approvals", "apprhold", "cxapprove", "traindecide", "mywork", "mwtick", "partyupdate", "check", "checksave", "reqlist", "reqact", "trialopts", "trialslots", "trialbook", "hubreq", "shifts", "failpay", "stars", "absvideo", "liveatt", "reflist", "partyhub", "pvlist", "camphub", "stocklist", "stockmove", "links", "ihub", "staff", "trainreq", "ppf", "skills", "myavail", "epblist", "epbtoken", "epbnewstaff", "epbsave", "payroster", "payshift", "payshiftdel", "payextra", "payweek", "payleave", "payleaveact", "paycover", "paycoverset", "paystaff", "payclosed", "headleave", "holdlist", "holdaction", "holdextend", "cxlist", "cxsent", "cxaction", "chaselist", "chaseaction", "followups", "followupdone", "replylist", "replydone", "replyundo", "nmlist", "nmaction", "abslist", "absaction", "abstext", "abslogin", "absnsi", "refaction", "trialinfo", "trialcallback", "trialcall24", "trialmove", "trialremove", "gradelist", "gradesave", "gradefix", "pvbook", "pvstatus", "pvavail", "campupdate", "campapprove", "campswap", "campmove", "efcatt", "efcchecks", "efclive", "efcuse", "camplink", "campcash", "printreq", "evcal", "tcabsenttext", "tcresend", "trialff", "trialinfoev", "trialphones", "cgd", "curr", "mkreq", "reclast", "reclog", "absnsilist", "mvid", "clog", "mdspam", "reqadd", "reqhistory", "holdrecord", "holdreport", "cancel", "caudit", "cxdone", "cxfast", "cxlookup", "retention", "winback", "mcdone", "mclist", "mcstart", "moves", "upclass", "upd", "gcans", "gcask", "gcget", "gcwho", "gnums", "gradepace", "gradesend", "ldg", "prepadd", "preplink", "preplist", "preppaid", "prepsess", "prepview", "pno", "pnotexts", "promo", "xmashub", "partylinks", "partysettings", "partysupplier", "camprefund", "camptexts", "pvaddinst", "shopcancel", "shopcheckout", "shopsales", "shopstatus", "stockitem", "instrday", "ionb", "myaccess", "perflog", "staffcfg", "trainmine", "execaction", "execemail", "execget", "execnote", "gmoney", "mgmt", "mgmtextra", "mgmtpeople", "partners", "ytd", "family", "famnote", "famsearch", "ghlcid", "mediaopt", "stucard", "stuinfo", "docopen", "help", "myday", "todo", "upcoming", "campaddday"];
 // 7 Dec 2026 (Mark): every remaining staff action can open from AMA OS (still run by the hub, preview logins only until Friday)
 // 7 Dec 2026 (Mark): flows that now run natively in AMA OS. Switched on only once the hub copies AMA OS changes back (outbox) and pushes its Holds tab every 5 minutes.
-const NATIVE: Record<string, boolean> = { holds: true, cancels: true, newmembers: true, trials: true }; // on 7 Dec 2026 (hub v562 copies changes back); Mark and Tate only until Friday
+const NATIVE: Record<string, boolean> = { holds: true, cancels: true, newmembers: true, trials: true, wave1: false }; // on 7 Dec 2026 (hub v562 copies changes back); Mark and Tate only until Friday
 const HUB_READ_ACTS: Record<string, string[]> = { stars: ["cfg"], liveatt: ["day"], staff: ["me"], ppf: ["mine", "cal"], skills: ["mine", "queue"], myavail: ["get"] }; // other actions that only read, so a saved copy can be shown
 const HUB_LOOKUP: Record<string, string[]> = { stars: ["family"], ppf: ["get"], efcatt: ["members", "classes", "history"], camplink: [] }; // read-only look-ups that are not saved or logged
 const HUB_READ: Record<string, number> = { printreq: 300, efcchecks: 3600, efclive: 3600, efcuse: 3600, approvals: 900, mywork: 900, reqlist: 900, check: 600, trialopts: 21600, hubreq: 900, shifts: 900, failpay: 900, stars: 900, absvideo: 900, liveatt: 120, reflist: 900, partyhub: 600, pvlist: 900, camphub: 600, stocklist: 600, links: 3600, ihub: 600, staff: 900, ppf: 600, skills: 600, myavail: 600, epblist: 600, payroster: 300, payweek: 3600, payleave: 300, paycover: 300, paystaff: 600, holdlist: 600, cxlist: 600, cxsent: 900, chaselist: 600, followups: 600, replylist: 600, nmlist: 600, abslist: 600, gradelist: 900, evcal: 600 }; // seconds a saved copy may be shown
@@ -27,6 +28,11 @@ async function hubCall(who: string, mobile: string, body: Record<string, unknown
   const r = await fetch(HUB_EXEC, { method: "POST", headers: { "content-type": "application/json" }, redirect: "follow",
     body: JSON.stringify({ kind: "amaoswrite", key, who, act: "route", mobile, body }) });
   return await r.json().catch(() => ({ ok: false, error: "The hub didn't answer properly (" + r.status + ")." })) as Record<string, unknown>;
+}
+/** 7 Dec 2026: ask the hub to copy AMA OS changes into its sheets now (it also does every 5 minutes). */
+async function askHubToCopy(who: string) {
+  const p = fetch(HUB_EXEC, { method: "POST", headers: { "content-type": "application/json" }, redirect: "follow", body: JSON.stringify({ kind: "amaoswrite", key: Deno.env.get("AMAOS_SYNC_KEY") ?? "", who, act: "outbox" }) }).then((x) => x.text()).catch(() => "");
+  const rt = (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime; if (rt) rt.waitUntil(p); else await p;
 }
 async function hubSave(ck: string, data: Record<string, unknown>) {
   await sql`insert into ama_os.cache (key, data, at) values (${ck}, ${sql.json(data as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`;
@@ -345,6 +351,7 @@ Deno.serve(async (req) => {
     const openRow = await sql`select value from ama_os.settings where key = 'hub_open'`;
     const OPEN = String(openRow[0]?.value ?? "").split(",").map((x) => x.trim()).filter(Boolean);
     const hubOn = HUB_PREVIEW.includes(me.first) || (OPEN.includes(me.first) && me.first !== "bianca");
+    const hubRole = String((await sql`select coalesce(hub_role, '') as r from ama_os.staff where email = ${me.email}`)[0]?.r ?? "");
     if (b.act === "access" || b.act === "accessset") {
       if (me.first !== "mark") return json({ ok: false, error: "Only Mark can change who uses AMA OS." }, 403);
       if (b.act === "accessset") {
@@ -380,6 +387,11 @@ Deno.serve(async (req) => {
       if (kind === "efcuse" && !["mark", "sarah", "hakan", "ridvan", "tate"].includes(me.first)) return json({ ok: false, error: "Enrolled vs paying is for Mark, Sarah, Hakan and Ridvan." }, 403);
       if (kind === "staff" && body.act !== "me" && !MGMT.includes(me.first)) return json({ ok: false, error: "Staff management is for Mark, Sarah, Hakan and Ridvan." }); // 7 Dec 2026: staff management opens in AMA OS for managers (the hub checks each action too)
       if (NATIVE.holds && kind === "holdlist") return json(await holdList());
+      // 7 Dec 2026 (Mark): wave 1. New-member list for office staff (instructors still use the hub's), requests, referrals.
+      if (NATIVE.wave1 && kind === "nmlist" && !/^instructor$/i.test(hubRole)) return json(await newMemberList({ name: String(me.name) }));
+      if (NATIVE.wave1 && kind === "reqlist") return json(await requestList(body));
+      if (NATIVE.wave1 && kind === "reflist") return json(await referralList());
+      if (NATIVE.wave1 && kind === "reqact") { const r = await requestAction(body, { name: String(me.name) }); if (r) { if (r.ok) await askHubToCopy(me.name); await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, ${"reqact " + String(body.act) + " (native)"}, ${sql.json({ body, ok: r.ok } as never)})`; return json(r); } }
       if ((NATIVE.holds && kind === "holdaction") || (NATIVE.cancels && kind === "cxaction") || (NATIVE.newmembers && kind === "nmaction")) {
         const hr = String((await sql`select coalesce(hub_role, '') as r from ama_os.staff where email = ${me.email}`)[0]?.r ?? ""), who = { name: String(me.name), first: me.first, role: String(me.role) };
         const r = kind === "holdaction" ? await holdAction(body, who) : kind === "cxaction" ? await cancelAction(body, who, hr) : await newMemberAction(body, who, hr);
