@@ -52,12 +52,9 @@ const progMid = (t: string) => { const m = /\(([^()]+) (\d+) of (\d+)\) trial$/i
 type Ev = { id: string; contactId?: string; calendarId: string; startTime: string; title?: string; appointmentStatus?: string; dateAdded?: string };
 type Contact = { name: string; tags: string[]; kids: string[] };
 
-/** The hub's trial list (Trials card), built straight from GHL. Records (after-trial check, enrolments, hub bookings) come from AMA OS's copy for now. */
-export async function trialsFromGhl(rec: { followup: Record<string, unknown>[]; bookings: Record<string, unknown>[]; enrolledCids: Set<string> }) {
-  const now = Date.now(), today = ymd(now);
-  const sod = sydMidnight(today);
-  const from = sod - 60 * 864e5, to = sod + 15 * 864e5, showFrom = sod - 6 * 864e5, showTo = sod + 8 * 864e5;
-  const raw = await cached("ghl_trial_events", 180, async () => {
+/** GHL trial events from 60 days back to 15 ahead (cached 3 minutes), shared by the trial list and trial numbers. */
+async function trialEvents(from: number, to: number) {
+  return await cached("ghl_trial_events", 180, async () => {
     const groups = ((await ghl("/calendars/groups", { locationId: LOCATION })).groups ?? []) as { id: string; name: string }[];
     const cals = ((await ghl("/calendars/", { locationId: LOCATION })).calendars ?? []) as { id: string; name: string }[];
     const calName: Record<string, string> = Object.fromEntries(cals.map((c) => [c.id, c.name]));
@@ -76,6 +73,36 @@ export async function trialsFromGhl(rec: { followup: Record<string, unknown>[]; 
     }
     return out;
   });
+}
+/** "1st trial", "Trial 2 of 2"... same rules as the hub's tcTrialLabel_. */
+function trialNumFn(raw: { loc: string; e: Ev }[], fu: Record<string, Record<string, unknown>>, from: number) {
+  const absent = new Set(Object.keys(fu).filter((id) => fu[id]["Attended"] === "Absent"));
+  const byC: Record<string, Record<string, string[]>> = {};
+  raw.forEach(({ e }) => { if (!e.contactId) return; const d = ymd(new Date(e.startTime).getTime()); ((byC[e.contactId] ??= {})[d] ??= []).push(e.id); });
+  // Walk-ins count as visits too (hub tcTrialNums_): event IDs starting with W, by trial date.
+  Object.values(fu).forEach((r) => { const id = String(r["Event ID"]), cid = String(r["Contact ID"] ?? ""); if (id.charAt(0) !== "W" || !cid) return;
+    const d0 = String(r["Trial date"] ?? ""), m = /^(\d{4}-\d{2}-\d{2})/.exec(d0); const d = m ? m[1] : (d0 ? ymd(new Date(d0).getTime()) : ""); if (!d || sydMidnight(d) < from) return;
+    ((byC[cid] ??= {})[d] ??= []).push(id); });
+  const num = (cid: string, d: string) => { const days = Object.keys(byC[cid] ?? {}).sort(); if (!days.includes(d)) return "";
+    const counted = days.filter((x) => !byC[cid][x].every((id) => absent.has(id))); const k = counted.filter((x) => x < d).length + 1, n = counted.length;
+    return n === 2 ? "Trial " + Math.min(k, 2) + " of 2" : (k === 1 ? "1st" : k === 2 ? "2nd" : k === 3 ? "3rd" : k + "th") + " trial"; };
+  return num;
+}
+/** 8 Dec 2026: trial numbers for any trial in the last 60 days (trial follow-up list). */
+export async function trialNumbers(followup: Record<string, unknown>[]) {
+  const sod = sydMidnight(ymd(Date.now())), from = sod - 60 * 864e5, to = sod + 15 * 864e5;
+  const fu: Record<string, Record<string, unknown>> = {}; followup.forEach((r) => { if (r["Event ID"]) fu[String(r["Event ID"])] = r; });
+  return trialNumFn(await trialEvents(from, to), fu, from);
+}
+/** Trials with no after-trial report, for the "missing" note (hub tcFollowUps_). */
+export async function trialEventsRecent() { const sod = sydMidnight(ymd(Date.now())); return await trialEvents(sod - 60 * 864e5, sod + 15 * 864e5); }
+
+/** The hub's trial list (Trials card), built straight from GHL. Records (after-trial check, enrolments, hub bookings) come from AMA OS's copy for now. */
+export async function trialsFromGhl(rec: { followup: Record<string, unknown>[]; bookings: Record<string, unknown>[]; enrolledCids: Set<string> }) {
+  const now = Date.now(), today = ymd(now);
+  const sod = sydMidnight(today);
+  const from = sod - 60 * 864e5, to = sod + 15 * 864e5, showFrom = sod - 6 * 864e5, showTo = sod + 8 * 864e5;
+  const raw = await trialEvents(from, to);
   // Contacts for the trials on screen (names, tags), cached 15 minutes each.
   const shown = raw.filter((x) => { const t = new Date(x.e.startTime).getTime(); return t >= showFrom && t < showTo; });
   const cids = [...new Set(shown.map((x) => x.e.contactId).filter(Boolean))] as string[];
@@ -89,16 +116,7 @@ export async function trialsFromGhl(rec: { followup: Record<string, unknown>[]; 
   });
   // After-trial check rows by event, absent events, and trial numbers (same rules as the hub).
   const fu: Record<string, Record<string, unknown>> = {}; rec.followup.forEach((r) => { if (r["Event ID"]) fu[String(r["Event ID"])] = r; });
-  const absent = new Set(Object.keys(fu).filter((id) => fu[id]["Attended"] === "Absent"));
-  const byC: Record<string, Record<string, string[]>> = {};
-  raw.forEach(({ e }) => { if (!e.contactId) return; const d = ymd(new Date(e.startTime).getTime()); ((byC[e.contactId] ??= {})[d] ??= []).push(e.id); });
-  // Walk-ins count as visits too (hub tcTrialNums_): event IDs starting with W, by trial date.
-  Object.values(fu).forEach((r) => { const id = String(r["Event ID"]), cid = String(r["Contact ID"] ?? ""); if (id.charAt(0) !== "W" || !cid) return;
-    const d0 = String(r["Trial date"] ?? ""), m = /^(\d{4}-\d{2}-\d{2})/.exec(d0); const d = m ? m[1] : (d0 ? ymd(new Date(d0).getTime()) : ""); if (!d || sydMidnight(d) < from) return;
-    ((byC[cid] ??= {})[d] ??= []).push(id); });
-  const num = (cid: string, d: string) => { const days = Object.keys(byC[cid] ?? {}).sort(); if (!days.includes(d)) return "";
-    const counted = days.filter((x) => !byC[cid][x].every((id) => absent.has(id))); const k = counted.filter((x) => x < d).length + 1, n = counted.length;
-    return n === 2 ? "Trial " + Math.min(k, 2) + " of 2" : (k === 1 ? "1st" : k === 2 ? "2nd" : k === 3 ? "3rd" : k + "th") + " trial"; };
+  const num = trialNumFn(raw, fu, from);
   const src: Record<string, string> = {}; rec.bookings.forEach((r) => { const k = String(r["Event ID"] ?? ""); if (!k) return; if (/\(confirmed/i.test(String(r["Booked by"] ?? ""))) { src[k] ??= "confirmed"; } else src[k] = "hub"; });
   const promo = (c: Contact | null) => !!c && c.tags.some((t) => PROMO_TAGS.includes(t));
   // 26 Nov 2026 (Mark): promotion families count as trials too (they are all families to convert); marked so staff can see it.
