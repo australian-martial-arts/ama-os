@@ -34,7 +34,8 @@ Deno.serve(async (req) => {
         values (${s.name}, ${u.digits || u.email}, ${s.role}, 'signin',
                 ${sql.json({ second_step: needs ? (aal === "aal2" ? "authenticator" : native ? "passkey sign-in" : "passkey") : (native ? "passkey sign-in" : "none"), ua: (req.headers.get("user-agent") ?? "").slice(0, 160) })})`;
     }
-    return json({ ok: true, email: s.email, name: s.name, role: s.role, secondStep: needs });
+    const hr = await sql`select coalesce(hub_role, '') as r from ama_os.staff where email = ${s.email}`; // 7 Dec 2026: the hub role, for the hub screens running inside AMA OS
+    return json({ ok: true, email: s.email, name: s.name, role: s.role, hubRole: String(hr[0]?.r ?? ""), secondStep: needs });
   } catch (_e) {
     return json({ ok: false, error: "Something went wrong. Please try again." }, 500);
   }
