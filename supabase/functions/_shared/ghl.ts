@@ -125,6 +125,36 @@ export async function trialsFromGhl(rec: { followup: Record<string, unknown>[]; 
 /** Last message in each family's GHL conversation (for absentee replies), the same calls as the hub's absReplies_.
  *  Contact ids cached 7 days, "not in GHL" 6 hours, last message 10 minutes, grading check 6 hours. */
 /** 7 Dec 2026: the replies AMA OS already looked up (its 5-minute timer keeps them fresh), without asking GHL again. Up to maxMin old. */
+/** 7 Dec 2026: Close the sale. Open cards on the Enrolment 2026 pipeline (hub chaseOpps_), cached 2 minutes. */
+export async function chaseOpps() {
+  const pl = await cached("ghl_chase_pl", 21600, async () => {
+    const p = await ghl("/opportunities/pipelines", { locationId: LOCATION }); const x = ((p.pipelines ?? []) as { id: string; name: string; stages: { id: string; name: string }[] }[]).find((y) => /enrolment 2026/i.test(y.name));
+    if (!x) throw new Error("Pipeline Enrolment 2026 not found"); return { id: x.id, stages: x.stages.map((st) => ({ id: st.id, name: st.name })) };
+  });
+  const st: Record<string, string> = {}; pl.stages.forEach((x) => { st[x.id] = x.name; });
+  return await cached("ghl_chase_opps", 120, async () => {
+    let page = 1, all: Record<string, unknown>[] = [];
+    while (page <= 10) { const r = await ghl("/opportunities/search", { location_id: LOCATION, pipeline_id: pl.id, limit: 100, page, status: "open" }); const o = (r.opportunities ?? []) as Record<string, unknown>[]; all = all.concat(o); if (o.length < 100) break; page++; }
+    return all.map((o) => { const c = (o.contact ?? {}) as Record<string, unknown>;
+      return { id: String(o.id), cid: String(o.contactId ?? c.id ?? ""), stage: st[String(o.pipelineStageId)] ?? "", name: String(c.name ?? o.name ?? ""), phone: String(c.phone ?? ""), since: String(o.lastStageChangeAt ?? o.createdAt ?? ""), created: String(o.createdAt ?? "") }; });
+  });
+}
+/** 7 Dec 2026: last message in each contact's conversation (hub chaseReplies_), cached 10 minutes, shared with the absent check. */
+export async function lastByCid(cids: string[], deadline = Date.now() + 10000) {
+  const out: Record<string, { dir: string; t: string; ms: number } | null> = {};
+  await pool(cids, 5, async (cid) => {
+    if (Date.now() > deadline) return;
+    try {
+      const h = await cached("ghl_last_" + cid, 600, async () => {
+        const r = await ghl("/conversations/search", { locationId: LOCATION, contactId: cid }); const cv = (r.conversations ?? [])[0] ?? {};
+        const raw = cv.lastMessageDate, ms = raw ? (isNaN(Number(raw)) ? new Date(raw).getTime() : Number(raw)) : 0;
+        return { conv: String(cv.id ?? ""), dir: String(cv.lastMessageDirection ?? ""), t: String(cv.lastMessageBody ?? "").replace(/\s+/g, " ").replace(/\s*(On (Mon|Tue|Wed|Thu|Fri|Sat|Sun)\b.*|-+\s*Original Message.*|From: .*)$/i, "").trim().slice(0, 300), ms: ms || 0, raw: String(cv.lastMessageBody ?? "") };
+      });
+      out[cid] = h as never;
+    } catch { out[cid] = null; }
+  });
+  return out;
+}
 export async function lastMessagesSaved(e164s: string[], maxMin = 30) {
   const out: Record<string, { dir: string; t: string; ms: number; grading: boolean } | null> = {};
   if (!e164s.length) return out;

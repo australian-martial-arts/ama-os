@@ -315,3 +315,61 @@ export async function absentList(me: { name: string }, opt: { dry?: boolean } = 
   items.sort((p, q) => Number(q.rank) - Number(p.rank) || (Number(p.days) || 0) - (Number(q.days) || 0));
   return { ok: true, items, fixes, recentBack, sendOn: ABSC.sendOn, reasons: ABSC.reasons, saves: ABSC.saves, outcomes: ABSC.outcomes, rankTop: ABS2.rankTop, native: true, copyAge: await freshness("Absentees") };
 }
+
+
+// ---------------- Close the sale (hub chaseList_ / chaseListRaw_ / chaseReplies_) ----------------
+// Open cards come from GHL through AMA OS's own key. The Sales chase tab (attempts, due dates, notes) comes from the hub, which still
+// adds new families to it, closes joined ones and fills in details from GHL every 15 minutes. "Days late" counts the person's working days, from the roster.
+const CHASE2 = { stage: /^recommendation sent/i, setup: /pending enrolment|joining form completed|manual billing/i, days: [2, 4, 7, 14], from: "2026-10-25", reasons: [{"k":"price","t":"Price","say":"Is it the weekly amount or the upfront cost? We can start on a smaller package (from one class a week) and step up later, so they get going now."},{"k":"timing","t":"Wants to start later","say":"What date were you thinking? I can lock in the class and the price today and set the first payment for when you want to start."},{"k":"partner","t":"Talking to partner","say":"Of course. What questions do you think they'll have? I can text a quick summary you can show them, and call back tomorrow at a time that suits you both."},{"k":"child","t":"Child unsure","say":"That's really common after one class. Can I book a second free class with the same instructor? Most kids settle in by the second week."},{"k":"schedule","t":"Class times","say":"Which days and times work for you? There are other classes at this school and at our other schools, and I can find one that fits."},{"k":"comparing","t":"Comparing other options","say":"Good to compare. What matters most to you? I'm happy to go through how our classes, grading and instructors work so you can decide."},{"k":"other","t":"Something else","say":"Listen, write down what they say in their words, and see if any of the options above would help."}] };
+const dow = (d: string) => new Date(d + "T12:00:00Z").getUTCDay();
+async function workDays(first: string, hubPost: (b: Row) => Promise<Row>) {
+  const k = "wdays_" + first, hit = await sql`select data, at from ama_os.cache where key = ${k}`;
+  if (hit.length && Date.now() - new Date(hit[0].at as string).getTime() < 3600000) return (hit[0].data as { wd: Record<string, number> | null }).wd;
+  let wd: Record<string, number> | null = null; try { const r = await hubPost({ act: "wdays" }); wd = (r.wd as Record<string, number> | null) ?? null; } catch { return null; }
+  await sql`insert into ama_os.cache (key, data, at) values (${k}, ${sql.json({ wd } as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`;
+  return wd;
+}
+export async function chaseList(me: { name: string; first: string }, hubPost: (b: Row) => Promise<Row>) {
+  const t = today(), { chaseOpps, lastByCid } = await import("./ghl.ts");
+  const [opps, rows, recs, enr, extras] = await Promise.all([chaseOpps(), tab("Sales chase", "Opportunity ID"), tab("Recommendations", "Contact ID"), sql`select data->>'Contact ID' as c from ama_os.mirror where source = 'Enrolments'`, tab("Chase extras", "key")]);
+  const recBy: Record<string, Row> = {}; for (const r of recs) { const k = s(r["Contact ID"]); if (k) recBy[k] = r; }
+  const joined = new Set(enr.map((r) => s(r.c)).filter(Boolean)), byOpp: Record<string, Row & { _row: number }> = {};
+  for (const r of rows) byOpp[s(r["Opportunity ID"])] = r;
+  const eb: Record<string, Row> = {}; for (const x of extras) eb[s(x.key)] = x;
+  const newest: Record<string, { id: string; created: string }> = {};
+  for (const o of opps) if (CHASE2.stage.test(o.stage)) { const n = newest[o.cid]; if (!n || o.created > n.created) newest[o.cid] = o; }
+  const items: Row[] = [], setup: Row[] = [], dt = (d: string) => fmtDay(d, { weekday: "short", day: "numeric", month: "short" }), dm = (v: unknown) => s(v) ? fmtAt(v, { day: "numeric", month: "short" }) : "";
+  for (const o of opps) {
+    const ph = last9(o.phone), mob = o.phone ? (ph.length === 9 ? pretty(ph) : o.phone) : "";
+    if (CHASE2.setup.test(o.stage)) {
+      if (/test/i.test(o.name) || /^zz/i.test(o.name)) continue;
+      const key = "S:" + o.id, sv = byOpp[key]; if (sv && s(sv["Closed at"])) continue;
+      const sDue = sv && s(sv["Next due"]) ? day(sv["Next due"]) : t, x: Row = { key, opp: o.id, row: sv ? sv._row : null, name: o.name, mobile: mob, stage: o.stage, onEnrol: joined.has(o.cid),
+        days: diff(t, day(o.since)), cid: o.cid, attempts: Number(sv?.["Attempts"] || 0), lastAction: sv?.["Last action"] ?? "", lastAt: sv && s(sv["Last action at"]) ? dm(sv["Last action at"]) : "", lastBy: sv?.["Last action by"] ?? "",
+        notes: s(sv?.["Notes"]), reason: sv?.["Reason not joined"] ?? "", due: sDue <= t, dueText: dt(sDue) };
+      if (eb[key]) { x.efc = s(eb[key].text); x.efcLevel = s(eb[key].level); }
+      setup.push(x); continue;
+    }
+    if (!CHASE2.stage.test(o.stage) || /test/i.test(o.name) || /^zz/i.test(o.name)) continue;
+    if (newest[o.cid] && newest[o.cid].id !== o.id) continue;
+    const r = recBy[o.cid], e = byOpp[o.id];
+    const v: Row = e ?? { "Family": o.name, "Mobile": mob, "Recommended at": r && s(r["Logged at"]) ? r["Logged at"] : o.since, "School": r ? r["Location"] : "", "Students": r ? r["Students"] : "", "Recommended by": r ? r["Staff member"] : "", "Attempts": 0 };
+    if (s(v["Closed at"])) continue;
+    if (joined.has(o.cid)) continue;
+    const recD = day(v["Recommended at"] || o.since), age = diff(t, recD), attempts = Number(v["Attempts"] || 0);
+    let due = s(v["Next due"]) ? day(v["Next due"]) : addDays(recD, CHASE2.days[Math.min(attempts, CHASE2.days.length - 1)]);
+    const backlog = recD < CHASE2.from && attempts === 0 && due < t; if (backlog) due = t;
+    items.push({ opp: o.id, cid: o.cid, row: e ? e._row : null, family: v["Family"], mobile: v["Mobile"], school: v["School"], students: v["Students"], by: v["Recommended by"], recDate: dt(recD), age,
+      attempts, lastAction: v["Last action"] ?? "", lastAt: s(v["Last action at"]) ? dm(v["Last action at"]) : "", lastBy: v["Last action by"] ?? "", reason: v["Reason not joined"] ?? "", notes: s(v["Notes"]),
+      dueText: dt(due), late: diff(t, due), group: diff(t, due) >= 0 ? "due" : "later", backlog, weekly: s(v["Weekly"]), last: attempts >= CHASE2.days.length });
+  }
+  // replies (hub chaseReplies_)
+  const all = items.concat(setup), lm = await lastByCid([...new Set(all.map((x) => s(x.cid)).filter(Boolean))]);
+  for (const x of all) { const h = lm[s(x.cid)] as (Row | null | undefined); if (h && h.dir === "inbound" && s(h.raw ?? h.t)) x.replied = { t: s(h.raw ?? h.t).replace(/\s+/g, " ").slice(0, 160), at: h.ms ? new Intl.DateTimeFormat("en-AU", { timeZone: TZ, weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true }).format(new Date(Number(h.ms))).replace(",", "").replace(/\s?(am|pm)$/i, (y) => y.trim().toUpperCase()) : "" }; }
+  items.sort((a, b) => (Number(!!b.replied) - Number(!!a.replied)) || (Number(a.backlog) - Number(b.backlog)) || (Number(b.late) - Number(a.late)) || (Number(a.age) - Number(b.age)));
+  setup.sort((a, b) => (Number(b.due) - Number(a.due)) || (Number(a.onEnrol) - Number(b.onEnrol)) || (Number(b.days) - Number(a.days)));
+  // chaseList_: late counts the person's working days
+  const wd = await workDays(me.first, hubPost);
+  if (wd) for (const x of items) { const late = Number(x.late); if (late > 0) { let n = 0; for (let k = late; k >= 1; k--) if (wd[String(dow(addDays(t, -k)))]) n++; x.late = n; } }
+  return { ok: true, items, setup, reasons: CHASE2.reasons, resendOn: true, confirmOn: true, fixStageOn: true, native: true, copyAge: await freshness("Sales chase") };
+}
