@@ -305,16 +305,20 @@
       myday: { l: 'My Day', h: '#myday', os2: 'myday' }, today: { l: 'Today\'s trials', os: 'today' }, check: { l: 'After-trial check', h: '#check', os2: 'checkday' }, appr: { l: 'Approvals', h: '', os2: 'approvals' },
       book: { l: 'Book a trial', h: '#book', os2: 'book' }, trials: { l: 'Trials', os: 'list:followup', os2: 'follow2', n: 'trials' }, close: { l: 'Close the sale', os: 'list:close', os2: 'close2' }, newmem: { l: 'New members', os: 'list:newmembers', os2: 'newmem2', n: 'newmem' }, referrals: { l: 'Referrals', h: '#referrals', os2: 'referrals' },
       absent: { l: 'Absent follow-up', os: 'list:absent', os2: 'absent2', n: 'absent' }, requests: { l: 'Requests to log', h: '#cxlist', os2: 'requests' }, holds: { l: 'Holds', os: 'list:holds', os2: 'holds2', n: 'holds' }, cancels: { l: 'Cancels', os: 'list:cancels', os2: 'cancels2', n: 'cancels' }, absvideo: { l: 'Absentee videos', h: '#absvideo', os2: 'absvideo' },
-      attendance: { l: 'Live attendance', h: '#attendance', os2: 'liveatt' }, promos: { l: 'Promotions', os: 'list:promos' }, grading: { l: 'Gradings', os: 'list:grading', os2: 'grading2' }, parties: { l: 'Birthday parties', h: '#parties', os2: 'parties' }, camp: { l: 'Holiday camp', h: '#camp', os2: 'camp' }, evcal: { l: 'Events calendar', os: 'evcal', can: function () { return ['mark', 'tate', 'laurie'].indexOf(ME.first) > -1; } }, privates: { l: 'Private lessons', h: '', os2: 'privates' }, shop: { l: 'Shop and stock', h: '#stock', os2: 'stock' },
+      attendance: { l: 'Live attendance', h: '#attendance', os2: 'liveatt' }, grading: { l: 'Gradings', os: 'list:grading', os2: 'grading2' }, parties: { l: 'Birthday parties', h: '#parties', os2: 'parties' }, camp: { l: 'Holiday camp', h: '#camp', os2: 'camp' }, evcal: { l: 'Events calendar', os: 'evcal', can: function () { return ['mark', 'tate', 'laurie'].indexOf(ME.first) > -1; } }, privates: { l: 'Private lessons', h: '', os2: 'privates' }, shop: { l: 'Shop and stock', h: '#stock', os2: 'stock' },
       ihub: { l: 'Instructor Hub', h: '', os2: 'ihub' }, revcal: { l: 'My review calendar', h: '', os2: 'revcal' }, playbook: { l: 'AMA Playbook', os: 'playbook' }, clock: { l: 'Clock on (Deputy)', x: 'https://748e6a11114707.au.deputy.com' }, shifts: { l: 'Extra shifts', h: '#shifts', os2: 'shifts' }, efc: { l: 'Log into EFC', x: 'https://app.efcaquila.net' }, ghl: { l: 'Log into GHL', x: 'https://app.gohighlevel.com/' },
       pay: { l: 'Roster, leave and pay', h: '', os2: 'pay', can: function () { return ['mark', 'sarah', 'hakan', 'ridvan', 'busra', 'tate'].indexOf(ME.first) > -1; } }, epb: { l: 'Employment packs', h: '', os2: 'epb', can: function () { return ['mark', 'sarah', 'hakan', 'ridvan', 'tate'].indexOf(ME.first) > -1; } }, printreq: { l: 'Print requests', h: '#printreq', os2: 'printreq' }, hubreq: { l: 'Hub change requests', h: '#hubreq', os2: 'hubreq' }, printreq: { l: 'Print requests', h: '#printreq', os2: 'printreq' }, toolkit: { l: 'AMA Toolkit', x: 'https://app.train-ama.com' },
       mgmtd: { l: 'Management dashboard', os: 'mgmt', can: function () { return isMgmt() || ['busra', 'laurie', 'phu'].indexOf(ME.first) > -1; } }, efcchk: { l: 'EFC checks', h: '', os2: 'efcchk', can: function () { return isMgmt() || ['busra', 'laurie', 'phu'].indexOf(ME.first) > -1; } }, staffm: { l: 'Staff', os: 'list:staff', can: isMgmt }, students: { l: 'Students (EFC)', os: 'list:students' }, skillq: { l: 'Training and sign-off', h: '', os2: 'skillq', can: isMgmt }, sales: { l: 'Sales', h: '#sales', os2: 'sec:sales', can: isMgmt },
       marketing: { l: 'Marketing', h: '#marketing', os2: 'sec:marketing', can: isMgmt }, mediaopt: { l: 'Media opt-outs', os: 'list:mediaopt', can: isMgmt }, retention: { l: 'Retention', h: '#retention', os2: 'sec:retention', can: isMgmt }, failpay: { l: 'Failed payments', h: '', os2: 'failpay', can: function () { return ['mark', 'sarah', 'hakan', 'ridvan', 'busra', 'tate'].indexOf(ME.first) > -1; } },
-      stars: { l: 'AMA Stars', h: '', os2: 'stars', can: isMgmt }, mhub: { l: 'Member Hub', h: '', can: isMgmt }, conns: { l: 'Connections', os: 'conns', can: isMgmt }, autos: { l: 'Automations', os: 'autos', can: isMgmt }
+      promos: { l: 'Promotions', os: 'list:promos', fn: 'AMA_PROMO_OPEN' }, ldg: { l: 'Little Dragons gradings', fn: 'AMA_LDG_OPEN' }, prep: { l: 'Prep sessions', fn: 'AMA_PREP_OPEN' }, prepday: { l: 'Prep check-in', fn: 'AMA_PREPDAY_OPEN' },
+      staffcfg: { l: 'Staff settings', fn: 'AMA_STAFFCFG_OPEN', can: isMgmt }, partners: { l: 'Partners', fn: 'AMA_PARTNERS_OPEN', can: isMgmt }, pno: { l: 'Parents\' Night Out', fn: 'AMA_PNO_OPEN', can: isMgmt }, cgd: { l: 'Christmas grading day', fn: 'AMA_CGD_OPEN', can: isMgmt },
+      updates: { l: 'Staff updates', fn: 'AMA_UPD_OPEN', can: function () { return ['mark', 'hakan', 'sarah', 'busra', 'ridvan', 'tate'].indexOf(ME.first) > -1; } }, moves: { l: 'Upgrades and downgrades', fn: 'AMA_MOVES_OPEN', can: function () { return ['mark', 'tate'].indexOf(ME.first) > -1; } },
+      gnums: { l: 'Grading numbers', fn: 'AMA_GNUMS_OPEN', can: isMgmt }, family: { l: 'Find a family', fn: 'AMA_FAMILY_OPEN' },
+      stars: { l: 'AMA Stars', h: '', os2: 'stars', can: isMgmt }, mhub: { l: 'Member Hub', h: '', fn: 'AMA_MHUB_OPEN', can: isMgmt }, conns: { l: 'Connections', os: 'conns', can: isMgmt }, autos: { l: 'Automations', os: 'autos', can: isMgmt }
     };
-    var GROUPS = [['My work', ['myday', 'today', 'check', 'appr']], ['Families · Join', ['book', 'trials', 'close', 'newmem', 'referrals']], ['Families · Keep', ['absent', 'requests', 'holds', 'cancels', 'absvideo']],
-      ['Classes & events', ['attendance', 'promos', 'grading', 'parties', 'camp', 'evcal', 'privates', 'shop']], ['Team', ['ihub', 'revcal', 'playbook', 'clock', 'shifts', 'efc', 'ghl', 'pay', 'epb', 'hubreq', 'printreq', 'toolkit']],
-      ['Business', ['mgmtd', 'efcchk', 'students', 'staffm', 'skillq', 'sales', 'marketing', 'mediaopt', 'retention', 'failpay', 'stars', 'mhub', 'conns', 'autos']]];
+    var GROUPS = [['My work', ['myday', 'today', 'check', 'appr']], ['Families · Join', ['family', 'book', 'trials', 'close', 'newmem', 'referrals']], ['Families · Keep', ['absent', 'requests', 'holds', 'cancels', 'absvideo']],
+      ['Classes & events', ['attendance', 'promos', 'grading', 'ldg', 'prep', 'prepday', 'parties', 'camp', 'evcal', 'privates', 'shop']], ['Team', ['ihub', 'revcal', 'playbook', 'clock', 'shifts', 'efc', 'ghl', 'pay', 'epb', 'hubreq', 'printreq', 'toolkit']],
+      ['Business', ['mgmtd', 'efcchk', 'students', 'staffm', 'skillq', 'sales', 'marketing', 'mediaopt', 'retention', 'failpay', 'stars', 'mhub', 'staffcfg', 'partners', 'pno', 'cgd', 'updates', 'moves', 'gnums', 'conns', 'autos']]];
     var CUR = 'home';
     function ini(l) { var w = l.replace(/[^A-Za-z ]/g, '').split(/\s+/).filter(Boolean); return (((w[0] || '')[0] || '') + ((w[1] || '')[0] || '')).toUpperCase(); }
     function navBuild() {
@@ -322,7 +326,7 @@
       GROUPS.forEach(function (g) {
         var ids = g[1].filter(function (id) { var x = I[id]; return x && (!x.can || x.can()); }); if (!ids.length) return;
         h += '<div class="sd-h">' + esc(g[0]) + '</div>' + ids.map(function (id) {
-          var x = Object.assign({}, I[id]); if (x.os2 && DJ && DJ.me && DJ.me.hub) x.os = x.os2; var n = x.n && N[x.n] ? N[x.n] : 0, on = x.os && (CUR === x.os || (x.os === 'today' && CUR === 'home' && false));
+          var x = Object.assign({}, I[id]); if (x.os2 && DJ && DJ.me && DJ.me.hub) x.os = x.os2; if (x.fn && DJ && DJ.me && DJ.me.hub) x.os = 'fn:' + x.fn; var n = x.n && N[x.n] ? N[x.n] : 0, on = x.os && (CUR === x.os || (x.os === 'today' && CUR === 'home' && false));
           return '<button type="button" class="sd-i' + (on ? ' on' : '') + (x.os || x.x ? '' : ' hub') + '" data-id="' + id + '" title="' + esc(x.os ? x.l : x.x ? x.l + ' (opens in a new tab)' : x.l + ' (still in the hub)') + '"><i>' + esc(ini(x.l)) + '</i><span>' + esc(x.l) + '</span>' + (x.os ? (n ? '<em>' + n + '</em>' : '') : x.x ? '<em class="ext">&#8599;</em>' : '<em>Hub</em>') + '</button>';
         }).join('');
       });
@@ -382,7 +386,7 @@
     $('nav').addEventListener('click', function (e) {
       var b = e.target.closest('button'); if (!b) return;
       if (b.dataset.go) return go(b.dataset.go);
-      var x = I[b.dataset.id]; if (!x) return; if (x.os2 && DJ && DJ.me && DJ.me.hub) return go(x.os2); if (x.x) { window.open(x.x, '_blank', 'noopener'); return; } if (x.os) go(x.os); else hubCard(b.dataset.id);
+      var x = I[b.dataset.id]; if (!x) return; if (x.fn && DJ && DJ.me && DJ.me.hub && typeof window[x.fn] === 'function') { document.body.classList.remove('menu'); return window[x.fn](); } if (x.os2 && DJ && DJ.me && DJ.me.hub) return go(x.os2); if (x.x) { window.open(x.x, '_blank', 'noopener'); return; } if (x.os) go(x.os); else hubCard(b.dataset.id);
     });
     $('menuBtn').onclick = function () { document.body.classList.toggle('menu'); };
     $('scrim').onclick = function () { document.body.classList.remove('menu'); };
@@ -515,6 +519,7 @@
     }
     function appStart(j) {
       ME = { name: j.name, role: j.role, first: String(j.name || '').trim().split(/\s+/)[0].toLowerCase() };
+      window.AMA_HUB_USER = { name: j.name, role: j.hubRole || j.role }; // 7 Dec 2026: for the hub screens running inside AMA OS (hubscreens.js)
       $('whoName').textContent = j.name; $('whoRole').textContent = (ROLE[j.role] || j.role); $('barName').textContent = String(j.name || '').split(' ')[0];
       themeLabel(); show('stepIn'); msg(''); go('home'); loadDash();
     }
@@ -1992,6 +1997,7 @@
     }
     /* Approvals (preview on Mark's login): the hub's own approvals list and buttons, run as you through the hub. */
     function hubAct(body, fresh) { return api('amaos-dash', { act: 'hub', body: body, fresh: !!fresh }); }
+    window.AMAOS_HUBACT = function (b) { return hubAct(b, true); }; window.AMAOS_GO = function (v) { go(v); }; // hub screens (hubscreens.js)
     /* Read screens show the last saved copy at once, then quietly fetch the latest from the hub and redraw if anything changed. */
     function hubRead(body, view, cb) {
       return hubAct(body).catch(function () { return { ok: false, error: 'Could not reach AMA OS. Check your connection and try again.' }; }).then(function (j) { cb(j);
@@ -2224,5 +2230,6 @@
     whoAmI();
   })();
   </script>
+  <script src="hubscreens.js" defer></script><!-- 7 Dec 2026: the hub screens AMA OS hasn't rebuilt yet (generated by scripts/hubscreens.py) -->
 </body>
 </html>
