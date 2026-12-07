@@ -25,6 +25,9 @@ jobs:
           psql -c "select jobid, schedule, jobname, username, active from cron.job" || true
           if [ "${{ github.event.inputs.timers }}" = "pause" ]; then psql -c "select cron.unschedule(jobname) from cron.job where jobname like 'amaos-%'"; fi
           if [ "${{ github.event.inputs.timers }}" = "start" ]; then psql -c "select ama_os.start_timers()"; fi
+          echo "== Hub tabs received (latest) and the AMA OS change queue =="
+          psql -c "select source, rows, at, note from ama_os.mirror_runs order by id desc limit 8" || true
+          psql -c "select count(*) filter (where done_at is null) pending, count(*) filter (where done_at is not null) done, max(created_at) last from ama_os.hub_outbox" || true
           echo "== Recent hub actions from AMA OS =="
           psql -c "select at, actor, action, left(detail::text, 220) d from ama_os.audit where action like 'hub %' order by at desc limit 8" || true
           echo "== Busy database sessions =="
