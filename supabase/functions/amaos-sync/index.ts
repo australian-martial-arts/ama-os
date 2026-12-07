@@ -26,7 +26,7 @@ Deno.serve(async (req) => {
       const b = JSON.parse(await req.text()) as { code?: string; version?: string; files?: { name: string; content: string }[] };
       const want = await sql`select value from ama_os.settings where key = 'backup_code_sha'`;
       if (!want.length || !b.code || (await sha256(String(b.code))) !== String(want[0].value)) return json({ ok: false, error: "Not allowed." }, 401);
-      const ok = ["Code.gs", "HubUi.html", "CalendarAdmin.gs", "appsscript.json"];
+      const ok = ["Code.gs", "HubUi.html", "CalendarAdmin.gs", "appsscript.json", "staff-recommend.html"]; // 7 Dec 2026: + the recommendation page (to rebuild it in AMA OS)
       let n = 0;
       for (const f of (b.files ?? []).filter((x) => ok.includes(String(x.name)))) {
         await sql`insert into ama_os.hub_backup (name, content, version) values (${f.name}, ${String(f.content)}, ${String(b.version ?? "").slice(0, 80)})

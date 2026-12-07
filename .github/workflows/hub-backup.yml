@@ -22,6 +22,9 @@ jobs:
       - name: Write the hub files
         run: |
           psql -c "select name, version, at, length(content) chars from ama_os.hub_backup order by name"
+          mkdir -p pages
+          psql -tA -c "select encode(convert_to(content, 'UTF8'), 'base64') from ama_os.hub_backup where name = 'staff-recommend.html' and at > now() - interval '2 hours'" | base64 -d > /tmp/sr.html || true
+          if [ -s /tmp/sr.html ]; then cp /tmp/sr.html pages/staff-recommend.html; echo "updated staff-recommend.html"; fi
           for f in Code.gs HubUi.html CalendarAdmin.gs appsscript.json; do
             psql -tA -c "select encode(convert_to(content, 'UTF8'), 'base64') from ama_os.hub_backup where name = '$f' and at > now() - interval '2 hours'" | base64 -d > "/tmp/$f" || true
             if [ -s "/tmp/$f" ]; then cp "/tmp/$f" "apps-script/$f"; echo "updated $f"; fi
@@ -30,7 +33,7 @@ jobs:
         env: { MSG: '${{ github.event.inputs.message }}' }
         run: |
           git config user.name "Claude"; git config user.email "noreply@anthropic.com"
-          git add apps-script
+          git add apps-script pages
           if git diff --cached --quiet; then echo "No changes"; exit 0; fi
           git diff --cached --stat
           git commit -q -m "$MSG" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" -m "Claude-Session: https://claude.ai/code/session_018JoeEV4K8REvkFmuzfbDSo"
