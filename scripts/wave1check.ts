@@ -1,5 +1,5 @@
 // 7 Dec 2026: read-only check that AMA OS's own lists match the hub's (run by the "Wave check" GitHub job). Prints counts and ids only.
-import { absentList, cancelList, chaseList, cancelSent, newMemberList, referralList, requestList } from "../supabase/functions/_shared/wave1.ts";
+import { absentList, cancelList, chaseList, stockList, cancelSent, newMemberList, referralList, requestList } from "../supabase/functions/_shared/wave1.ts";
 import { sql } from "../supabase/functions/_shared/amaos.ts";
 const nm = await newMemberList({ name: "Mark Loughran" });
 const g: Record<string, number> = {}; for (const x of nm.items as { group: string }[]) g[x.group] = (g[x.group] ?? 0) + 1;
@@ -20,6 +20,8 @@ const ch = await chaseList({ name: "Zz Check", first: "zz" }, async () => ({ wd:
 console.log("CHASE items", ch.items.length, "setup", ch.setup.length, "replied", [...ch.items, ...ch.setup].filter((x) => (x as { replied?: unknown }).replied).length, "due", (ch.items as { group: string }[]).filter((x) => x.group === "due").length);
 console.log("CHASE top", (ch.items as { opp: string; late: number; age: number; replied?: unknown; backlog: boolean }[]).slice(0, 15).map((x) => x.opp.slice(0, 5) + ":" + x.late + ":" + x.age + ":" + (x.replied ? "R" : "") + (x.backlog ? "B" : "")).join(" "));
 console.log("CHASE setup", (ch.setup as { opp: string; days: number; due: boolean; efc?: string }[]).map((x) => x.opp.slice(0, 5) + ":" + x.days + ":" + (x.due ? "D" : "") + ":" + (x.efc ? "E" : "")).join(" "));
+const sk = await stockList("owner"); const tot = (sk.items as { q: Record<string, number> }[]).reduce((a, x) => a + (x.q.Marrickville || 0) + (x.q.Sydenham || 0), 0);
+console.log("STOCK items", sk.items.length, "total", tot, "log", sk.log.length, "first log", JSON.stringify(sk.log[0] ?? {}).slice(0, 160));
 {
   const { sql: q } = await import("../supabase/functions/_shared/amaos.ts");
   const n = await q`select count(*)::int n, max(synced_at) at from ama_os.mirror where source = 'Enrolments'`;

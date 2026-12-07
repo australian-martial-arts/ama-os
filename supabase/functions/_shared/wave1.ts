@@ -373,3 +373,17 @@ export async function chaseList(me: { name: string; first: string }, hubPost: (b
   if (wd) for (const x of items) { const late = Number(x.late); if (late > 0) { let n = 0; for (let k = late; k >= 1; k--) if (wd[String(dow(addDays(t, -k)))]) n++; x.late = n; } }
   return { ok: true, items, setup, reasons: CHASE2.reasons, resendOn: true, confirmOn: true, fixStageOn: true, native: true, copyAge: await freshness("Sales chase") };
 }
+
+// ---------------- Stock (hub stockList_) ----------------
+const STOCK2 = { locs: ["Marrickville", "Sydenham"], reasons: ["Sold", "Grading", "Given out", "Received", "Moved", "Damaged or lost", "Count"] };
+const ms = (v: unknown) => { const t = new Date(s(v)).getTime(); return s(v) && !isNaN(t) ? t : 0; };
+export async function stockList(hubRole: string) {
+  const rows = (await tab("Stock", "SKU")).filter((r) => s(r["SKU"]) && s(r["Active"]).toLowerCase() !== "no");
+  const items = rows.map((r) => { const q: Record<string, number> = {}, c: Record<string, number> = {};
+    for (const l of STOCK2.locs) { q[l] = Number(r[l]) || 0; c[l] = ms(r[l + " counted"]); }
+    return { sku: s(r["SKU"]), cat: s(r["Category"]), item: s(r["Item"]), opt: s(r["Option"]), price: Number(r["Price"]) || 0, reorder: Number(r["Reorder at"]) || 0, q, counted: c }; });
+  const lg = await tab("Stock log", "_none");
+  const log = lg.slice(-60).reverse().map((r) => ({ t: ms(r["When"]), who: s(r["Who"]), item: s(r["Item"]), opt: s(r["Option"]), loc: s(r["Location"]), ch: Number(r["Change"]) || 0, why: s(r["Reason"]), note: s(r["Note"]), after: Number(r["After"]) || 0 }));
+  const role = hubRole.toLowerCase();
+  return { ok: true, locs: STOCK2.locs, reasons: STOCK2.reasons, items, log, canEdit: role !== "instructor", admin: role === "owner" || role === "full" || role === "head", native: true, copyAge: await freshness("Stock") };
+}
