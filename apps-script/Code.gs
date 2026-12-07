@@ -26089,10 +26089,86 @@ function amaosOutboxTick() {
     const tabs = {}; items.forEach(function (it) { tabs[it.tab] = 1; }); Object.keys(tabs).forEach(function (t) { try { amaosSyncTab_(t); } catch (e) { } }); // send the updated tabs straight back
   } finally { lock.releaseLock(); }
 }
-function amaosHoldsPush() { ['Holds', 'Cancellations', 'New members', 'Trial follow-up'].forEach(function (t) { try { amaosSyncTab_(t); } catch (e) { } }); }
+function amaosHoldsPush() {
+  /* 7 Dec 2026 (Mark): wave 1. The hub's own tidy-up jobs run first (new families added to New members, system emails sorted out of Requests, referrals synced), so the tabs AMA OS reads are the same as the hub's own screens. */
+  /* Keeps within the hub's daily running-time allowance: 6:30am to 9:30pm only; the heavier jobs and slower-changing tabs every 15 minutes. */
+  const now = new Date(), hm = Number(Utilities.formatDate(now, CONFIG.timezone, 'HHmm')), slow = now.getMinutes() % 15 < 5;
+  if (hm < 630 || hm > 2130) return;
+  if (slow) {
+    try { nmFamilies_(); } catch (e) { Logger.log('push nm: ' + e); }
+    try { reqAutoSort_(); } catch (e) { Logger.log('push req: ' + e); }
+    try { refSync_(refSheet_()); } catch (e) { Logger.log('push ref: ' + e); }
+  }
+  (slow ? ['Holds', 'Cancellations', 'New members', 'Trial follow-up', REQ.tab, REF.tab, 'Later starts'] : ['Holds', 'Cancellations', 'Trial follow-up', REQ.tab]).forEach(function (t) { try { amaosSyncTab_(t); } catch (e) { } });
+}
 function amaosOutboxSetup() { Logger.log('Not needed: these run from payClockTick2 (Google allows 20 timers and the hub uses them all).'); return;
   const have = ScriptApp.getProjectTriggers().map(function (t) { return t.getHandlerFunction(); });
   if (have.indexOf('amaosOutboxTick') < 0) ScriptApp.newTrigger('amaosOutboxTick').timeBased().everyMinutes(1).create();
   if (have.indexOf('amaosHoldsPush') < 0) ScriptApp.newTrigger('amaosHoldsPush').timeBased().everyMinutes(5).create();
   Logger.log('AMA OS outbox timers: ' + ScriptApp.getProjectTriggers().map(function (t) { return t.getHandlerFunction(); }).filter(function (h) { return /^amaos/.test(h); }).join(', '));
+}
+
+
+/* 7 Dec 2026: read-only. Which hub functions made GHL message sends today (Mark: 1000 SMS today?). */
+function smsCheck7Dec() {
+  const C = CacheService.getScriptCache(), d = Utilities.formatDate(new Date(), 'Australia/Sydney', 'yyyyMMdd'), idx = (C.get('ufi_' + d) || '').split('|').filter(String);
+  const rows = idx.map(function (x) { return [x, +C.get('uf_' + d + '_' + x) || 0]; }).filter(function (r) { return /sms|send|text|msg|messag|notif|remind|alert|conv|post/i.test(r[0]); }).sort(function (a, b) { return b[1] - a[1]; });
+  Logger.log(JSON.stringify(rows.slice(0, 40)));
+}
+
+/* 7 Dec 2026: read-only. Every SMS GHL sent today, grouped by who/what sent it (Mark: 1000 SMS today?). */
+function smsDay7Dec() {
+  const tz = CONFIG.timezone, day = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd'), start = new Date(day + 'T00:00:00+11:00');
+  let cursor = '', all = [], pages = 0, total = null;
+  do {
+    const q = { locationId: CONFIG.locationId, channel: 'SMS', limit: 1000, sortOrder: 'desc', startDate: start.toISOString() }; if (cursor) q.cursor = cursor;
+    const r = ghlFetch_('/conversations/messages/export', q); total = r.total; (r.messages || []).forEach(function (x) { all.push(x); }); cursor = r.nextCursor || ''; pages++;
+    if ((r.messages || []).some(function (x) { return new Date(x.dateAdded) < start; })) break;
+  } while (cursor && pages < 10);
+  const out = all.filter(function (x) { return x.direction === 'outbound' && new Date(x.dateAdded) >= start; });
+  const by = function (f) { const o = {}; out.forEach(function (x) { const k = f(x); o[k] = (o[k] || 0) + 1; }); return Object.keys(o).map(function (k) { return [k, o[k]]; }).sort(function (a, b) { return b[1] - a[1]; }); };
+  Logger.log(JSON.stringify({ total: total, fetched: all.length, outboundToday: out.length, inboundToday: all.filter(function (x) { return x.direction === 'inbound' && new Date(x.dateAdded) >= start; }).length }));
+  Logger.log('SOURCE ' + JSON.stringify(by(function (x) { return x.source || '?'; })));
+  Logger.log('STATUS ' + JSON.stringify(by(function (x) { return x.status || '?'; })));
+  Logger.log('USER ' + JSON.stringify(by(function (x) { return x.userId || '-'; }).slice(0, 10)));
+  Logger.log('HOUR ' + JSON.stringify(by(function (x) { return Utilities.formatDate(new Date(x.dateAdded), tz, 'HH'); }).sort()));
+  Logger.log('TEXTS ' + JSON.stringify(by(function (x) { return (x.source || '?') + ' | ' + String(x.body || '').replace(/\s+/g, ' ').slice(0, 70); }).slice(0, 25)));
+}
+
+/* 7 Dec 2026: read-only. Today's API texts grouped by kind, and who sent the bulk send. */
+function smsApi7Dec() {
+  const tz = CONFIG.timezone, day = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd'), start = new Date(day + 'T00:00:00+11:00');
+  const r = ghlFetch_('/conversations/messages/export', { locationId: CONFIG.locationId, channel: 'SMS', limit: 1000, sortOrder: 'desc', startDate: start.toISOString() });
+  let all = r.messages || [], cur = r.nextCursor; if (cur) { const r2 = ghlFetch_('/conversations/messages/export', { locationId: CONFIG.locationId, channel: 'SMS', limit: 1000, sortOrder: 'desc', startDate: start.toISOString(), cursor: cur }); all = all.concat(r2.messages || []); }
+  const out = all.filter(function (x) { return x.direction === 'outbound' && new Date(x.dateAdded) >= start; });
+  const key = function (b) { return String(b || '').replace(/\s+/g, ' ').replace(/\d+/g, '#').split(' ').slice(0, 4).join(' '); };
+  const grp = {}; out.filter(function (x) { return x.source === 'api'; }).forEach(function (x) { const k = key(x.body), h = Utilities.formatDate(new Date(x.dateAdded), tz, 'HH'); grp[k] = grp[k] || { n: 0, h: {} }; grp[k].n++; grp[k].h[h] = (grp[k].h[h] || 0) + 1; });
+  Logger.log('API ' + JSON.stringify(Object.keys(grp).map(function (k) { return [grp[k].n, k, Object.keys(grp[k].h).sort().map(function (h) { return h + ':' + grp[k].h[h]; }).join(' ')]; }).sort(function (a, b) { return b[0] - a[0]; }).slice(0, 30)));
+  const bulk = out.filter(function (x) { return x.source === 'bulk_actions'; });
+  const u = {}; bulk.forEach(function (x) { const k = (x.userId || '-') + ' ' + Utilities.formatDate(new Date(x.dateAdded), tz, 'HH:mm').slice(0, 4); u[k] = (u[k] || 0) + 1; });
+  Logger.log('BULK ' + JSON.stringify(u) + ' first ' + (bulk.length ? bulk[bulk.length - 1].dateAdded : '') + ' last ' + (bulk.length ? bulk[0].dateAdded : '') + ' status ' + JSON.stringify(bulk.reduce(function (o, x) { o[x.status] = (o[x.status] || 0) + 1; return o; }, {})));
+  Logger.log('BULK TEXT ' + (bulk[0] ? String(bulk[0].body).slice(0, 600) : ''));
+  try { const us = ghlFetch_('/users/', { locationId: CONFIG.locationId }).users || []; Logger.log('USERS ' + JSON.stringify(us.map(function (x) { return [x.id, x.name || (x.firstName + ' ' + x.lastName)]; }))); } catch (e) { Logger.log('users ' + e); }
+}
+
+/* 7 Dec 2026: read-only. Today's API texts by kind. */
+function smsKinds7Dec() {
+  const tz = CONFIG.timezone, day = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd'), start = new Date(day + 'T00:00:00+11:00');
+  const r = ghlFetch_('/conversations/messages/export', { locationId: CONFIG.locationId, channel: 'SMS', limit: 1000, sortOrder: 'desc', startDate: start.toISOString() });
+  let all = r.messages || []; if (r.nextCursor) { const r2 = ghlFetch_('/conversations/messages/export', { locationId: CONFIG.locationId, channel: 'SMS', limit: 1000, sortOrder: 'desc', startDate: start.toISOString(), cursor: r.nextCursor }); all = all.concat(r2.messages || []); }
+  const api = all.filter(function (x) { return x.direction === 'outbound' && x.source === 'api' && new Date(x.dateAdded) >= start; });
+  const K = [['grading result', /grading (result|report)|'s grading|on your (new|grading)|Congratulations/i], ['grading day', /Grading started|grading today|FINISHED/i], ['staff not clocked on', /not clocked on/i], ['trials list to staff', /trials (today|tonight)/i], ['payment thanks', /Payment received/i], ['new enquiry alert', /new enquiry/i], ['good morning (staff day)', /^Good morning/i], ['reminder to family', /reminder/i], ['hold/freeze', /freeze|hold/i], ['close the sale', /close the sale/i], ['PNO / party', /Night Out|Christmas Party|PNO/i], ['camp', /camp/i], ['absent', /miss|absent/i], ['trial booking', /trial/i]];
+  const o = {}, other = {}; api.forEach(function (x) { const b = String(x.body || ''), k = (K.filter(function (q) { return q[1].test(b); })[0] || ['other'])[0], h = Utilities.formatDate(new Date(x.dateAdded), tz, 'HH'); o[k] = o[k] || { n: 0, h: {} }; o[k].n++; o[k].h[h] = (o[k].h[h] || 0) + 1; if (k === 'other') { const w = b.replace(/\s+/g, ' ').split(' ').slice(0, 3).join(' '); other[w] = (other[w] || 0) + 1; } });
+  Logger.log('KINDS ' + JSON.stringify(Object.keys(o).map(function (k) { return [o[k].n, k, Object.keys(o[k].h).sort().map(function (h) { return h + ':' + o[k].h[h]; }).join(' ')]; }).sort(function (a, b) { return b[0] - a[0]; })));
+  Logger.log('OTHER ' + JSON.stringify(Object.keys(other).map(function (k) { return [other[k], k]; }).sort(function (a, b) { return b[0] - a[0]; }).slice(0, 20)));
+}
+
+/* 7 Dec 2026: read-only comparison with AMA OS's own lists (same as opening the screens in the hub). */
+function wave1Compare7Dec() {
+  const who = { name: 'Mark Loughran', role: 'owner' };
+  const nm = nmList_(who), g = {}; nm.items.forEach(function (x) { g[x.group] = (g[x.group] || 0) + 1; });
+  Logger.log('NM ' + nm.items.length + ' ' + JSON.stringify(g));
+  Logger.log('NM office ' + nm.items.filter(function (x) { return x.group === 'office'; }).map(function (x) { return x.key + ':' + x.stage; }).join(' '));
+  const rq = reqList_(who, {}); Logger.log('REQ open ' + rq.open.length + ' recent ' + rq.recent.length + ' first ' + rq.open.slice(0, 6).map(function (x) { return x.id; }).join(' ') + ' last ' + rq.open.slice(-4).map(function (x) { return x.id; }).join(' '));
+  const rf = refList_(who), st = {}; rf.items.forEach(function (x) { st[x.stage] = (st[x.stage] || 0) + 1; }); Logger.log('REF ' + rf.items.length + ' ' + JSON.stringify(st) + ' rows ' + rf.items.map(function (x) { return x.row; }).join(' '));
 }
