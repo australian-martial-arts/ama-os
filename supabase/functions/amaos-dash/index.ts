@@ -260,6 +260,8 @@ async function refresh(what: string, school: string) {
       for (const b of SEED) { const k = hubKey(p.first, b); bodies[k] = b; seeded.add(k); }
       for (const [key, body] of Object.entries(bodies)) {
         const kind = String(body.kind); if (!HUB_READ[kind] || !can(p.first, kind)) continue;
+        // 8 Dec 2026: lists AMA OS now builds itself are never fetched from the hub in the background (the hub was slowing down for staff)
+        if (["holdlist", "cxlist", "cxsent", "chaselist", "followups", "replylist", "nmlist", "abslist", "reqlist", "reflist", "pvlist", "stocklist", "approvals", "printreq", "hubreq"].includes(kind)) continue;
         const age = ageOf[key] ?? Infinity, want = Math.max(HUB_READ[kind], ["approvals", "mywork", "abslist", "replylist"].includes(kind) ? 600 : 900) * 1000;
         if (age > want && (seeded.has(key) || age < 3 * 86400000)) jobs.push({ p, body, key, age });
       }
@@ -269,7 +271,7 @@ async function refresh(what: string, school: string) {
     const worker = async () => { while (i < jobs.length && Date.now() - t0 < 100000) { const j = jobs[i++];
       const o = await hubCall(j.p.name, j.p.phone, j.body).catch(() => ({ ok: false })) as Record<string, unknown>;
       if (o.ok) { await hubSave(j.key, { ...o, _req: j.body }); done.push(j.key); } else failed.push(j.key); } };
-    await Promise.all([worker(), worker(), worker(), worker()]);
+    await Promise.all([worker(), worker()]); // 8 Dec 2026: 2 at a time (was 4), so staff using the hub don't queue behind AMA OS
     return { warmed: done.length, failed, waiting: Math.max(0, jobs.length - i), ms: Date.now() - t0 };
   }
   if (what === "efcnext") {
