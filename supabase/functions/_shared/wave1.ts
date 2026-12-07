@@ -172,7 +172,7 @@ export async function referralList() {
 // ---------------- Cancellations (hub cxList_ / cxSent_) ----------------
 const isoLike = (v: unknown) => /^\d{4}-\d{2}-\d{2}T/.test(s(v));
 const cxDate = (v: unknown) => s(v) ? fmtAt(v, { weekday: "short", day: "numeric", month: "short", year: "numeric" }) : "";
-const cxStamp = (v: unknown) => !s(v) ? "" : isoLike(v) ? fmtAt(v, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true }).replace(/ (AM|PM)$/, (x) => x.trim().toLowerCase()).replace(/ (am|pm)$/, "$1").replace(":00", "") : s(v);
+const cxStamp = (v: unknown) => !s(v) ? "" : isoLike(v) ? new Intl.DateTimeFormat("en-AU", { timeZone: TZ, weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true }).format(new Date(s(v))).replace(/\s?(am|pm)$/i, (x) => x.trim().toUpperCase()).replace(":00", "") : s(v); // hub: EEE d MMM, h:mma
 export async function cancelList() {
   const out: Row[] = [];
   for (const v of await tab("Cancellations", "Request ID")) {
