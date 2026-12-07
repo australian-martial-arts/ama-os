@@ -1,0 +1,38 @@
+# 8 Dec 2026: read-only database security check. Prints table/function/bucket names and permission flags only, never data or secrets.
+name: Security check
+on: workflow_dispatch
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env:
+      PGHOST: ${{ vars.SUPABASE_DB_HOST || 'aws-0-ap-southeast-2.pooler.supabase.com' }}
+      PGPORT: '5432'
+      PGDATABASE: postgres
+      PGUSER: ama_os_app.ptdrcxngaptcgswfbjhg
+      PGPASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      PGSSLMODE: require
+    steps:
+      - run: sudo apt-get install -y -qq postgresql-client >/dev/null
+      - run: |
+          echo "== Tables in the API-exposed schema (public) and ama_os: RLS on? policies? what can anon / signed-in users do? =="
+          psql -P pager=off -c "
+            select n.nspname sch, c.relname tbl, c.relrowsecurity rls, c.relforcerowsecurity forced,
+              (select count(*) from pg_policies p where p.schemaname = n.nspname and p.tablename = c.relname) policies,
+              concat_ws(',', case when has_table_privilege('anon', c.oid, 'select') then 'S' end, case when has_table_privilege('anon', c.oid, 'insert') then 'I' end,
+                case when has_table_privilege('anon', c.oid, 'update') then 'U' end, case when has_table_privilege('anon', c.oid, 'delete') then 'D' end) anon,
+              concat_ws(',', case when has_table_privilege('authenticated', c.oid, 'select') then 'S' end, case when has_table_privilege('authenticated', c.oid, 'insert') then 'I' end,
+                case when has_table_privilege('authenticated', c.oid, 'update') then 'U' end, case when has_table_privilege('authenticated', c.oid, 'delete') then 'D' end) signed_in,
+              c.reltuples::bigint approx_rows
+            from pg_class c join pg_namespace n on n.oid = c.relnamespace
+            where c.relkind in ('r','p','v','m') and n.nspname in ('public','ama_os')
+            order by 1, 2" || true
+          echo "== Policies on public tables (who each lets in) =="
+          psql -P pager=off -c "select tablename, policyname, cmd, roles, left(coalesce(qual,''),120) using_rule, left(coalesce(with_check,''),80) check_rule from pg_policies where schemaname = 'public' order by 1, 2" || true
+          echo "== Functions callable through the API by anon / signed-in users (public schema) =="
+          psql -P pager=off -c "select p.proname, p.prosecdef security_definer, has_function_privilege('anon', p.oid, 'execute') anon, has_function_privilege('authenticated', p.oid, 'execute') signed_in
+            from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' order by 1" || true
+          echo "== Storage buckets (public = anyone with the link can read) =="
+          psql -P pager=off -c "select id, public from storage.buckets order by 1" || true
+          psql -P pager=off -c "select policyname, cmd, roles, left(coalesce(qual,''),120) using_rule from pg_policies where schemaname = 'storage' order by 1" || true
+          echo "== Exposed schemas and who can use them =="
+          psql -P pager=off -c "select nspname, has_schema_privilege('anon', oid, 'usage') anon, has_schema_privilege('authenticated', oid, 'usage') signed_in from pg_namespace where nspname in ('public','ama_os','graphql_public','storage')" || true
