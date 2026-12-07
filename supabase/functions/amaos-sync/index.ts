@@ -1,7 +1,7 @@
 // amaos-sync: receives the nightly read-only copy of the Apps Script hub sheets.
 // Called by the hub (Apps Script), not by people, so it is checked with a shared sync key
 // (AMAOS_SYNC_KEY, set by Tate in Supabase secrets and in the hub's script properties) instead of a sign-in.
-// Uses the ama_os_app database login only. Never writes to the hub, EFC or GHL.
+// Uses the ama_os_app database login only. Never writes to the hub, EFC or GHL itself: the hub collects AMA OS changes (outbox) and writes them.
 import { sha256, sql } from "../_shared/amaos.ts";
 
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { "content-type": "application/json" } });
@@ -24,7 +24,17 @@ Deno.serve(async (req) => {
   const got = req.headers.get("x-amaos-sync-key") ?? "";
   if (!want || !got || (await sha256(got)) !== (await sha256(want))) return json({ ok: false, error: "Not allowed." }, 401);
   try {
-    const b = await req.json() as { source?: string; rows?: { key: string; data: Record<string, unknown> }[] };
+    const b = await req.json() as { source?: string; rows?: { key: string; data: Record<string, unknown> }[]; outbox?: string; done?: { id: number; result: string }[] };
+    // 7 Dec 2026 (Mark): the hub collects changes made natively in AMA OS and writes them into its sheets (oldest first).
+    if (b.outbox === "take") {
+      const list = await sql`update ama_os.hub_outbox set taken_at = now() where id in (select id from ama_os.hub_outbox where done_at is null and (taken_at is null or taken_at < now() - interval '5 minutes') order by id limit 100)
+        returning id, tab, record_id, key_col, op, fields, actor, created_at`;
+      return json({ ok: true, items: list.sort((x, y) => Number(x.id) - Number(y.id)) });
+    }
+    if (b.outbox === "done") {
+      for (const d of (Array.isArray(b.done) ? b.done : []).slice(0, 100)) { const r = String(d.result ?? "").slice(0, 500); await sql`update ama_os.hub_outbox set done_at = case when ${r} = 'ok' then now() else null end, result = ${r} where id = ${Number(d.id)}`; } // a failed write is tried again 5 minutes later
+      return json({ ok: true });
+    }
     const source = String(b.source ?? "").slice(0, 80);
     const rows = Array.isArray(b.rows) ? b.rows.slice(0, 20000) : null;
     if (!source || !rows) return json({ ok: false, error: "Missing source or rows." }, 400);
