@@ -11814,3 +11814,24 @@ html.hb-light .hc-test{background:#fff6cc!important;border-color:#f0d36b!importa
   var t=setInterval(function(){btn();},1500);
 })();
 </script>
+
+
+<!-- 7 Dec 2026 (Mark): "Use AMA OS" banner on the hub home. Shown to the people in OS_BANNER_FOR only (Mark first, then everyone on Friday). -->
+<script>
+(function(){
+  var OS_BANNER_FOR = ['mark'];
+  var URL_OS = 'https://ama-os.train-ama.com';
+  function me(){ return String((window.AMA_HUB_USER || {}).name || '').toLowerCase().split(' ')[0]; }
+  function put(){
+    var h = document.getElementById('hbHome'); if (!h || !me()) return;
+    if (OS_BANNER_FOR.indexOf(me()) < 0) return;
+    if (document.getElementById('osBanner')) return;
+    var b = document.createElement('div'); b.id = 'osBanner';
+    b.style.cssText = 'display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 14px;padding:12px 16px;border-radius:12px;background:#0d1511;color:#fff;border:1px solid #ffd200';
+    b.innerHTML = '<div style="flex:1;min-width:200px"><b style="color:#ffd200">AMA OS is ready.</b> Do your work there from now on: the same screens, holds, cancels and trials, all in one place.</div>' +
+      '<a href="' + URL_OS + '" target="_blank" rel="noopener" style="background:#ffd200;color:#0d1511;font-weight:700;padding:8px 14px;border-radius:8px;text-decoration:none">Open AMA OS</a>';
+    h.insertBefore(b, h.firstChild);
+  }
+  setInterval(put, 1500);
+})();
+</script>
