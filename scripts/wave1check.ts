@@ -4,6 +4,7 @@ import { sql } from "../supabase/functions/_shared/amaos.ts";
 const nm = await newMemberList({ name: "Mark Loughran" });
 const g: Record<string, number> = {}; for (const x of nm.items as { group: string }[]) g[x.group] = (g[x.group] ?? 0) + 1;
 console.log("NM", nm.items.length, JSON.stringify(g), "copy age", nm.copyAge, "min");
+console.log("NM auto", (nm.items as { key: string; group: string; stage: string; days: number }[]).filter((x) => x.group === "auto").map((x) => x.key + ":" + x.stage + ":" + x.days).join(" "));
 console.log("NM office keys", (nm.items as { key: string; group: string; stage: string }[]).filter((x) => x.group === "office").map((x) => x.key + ":" + x.stage).join(" "));
 const rq = await requestList({}); console.log("REQ open", rq.open.length, "recent", rq.recent.length, "open ids", rq.open.map((x) => x.id).join(" "));
 const rf = await referralList(); const st: Record<string, number> = {}; for (const x of rf.items as { stage: string }[]) st[x.stage] = (st[x.stage] ?? 0) + 1;
