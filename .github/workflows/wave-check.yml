@@ -1,0 +1,16 @@
+# 7 Dec 2026: read-only. Runs AMA OS's own list code against the live data and prints counts and ids, to compare with the hub.
+name: Wave check
+on: workflow_dispatch
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with: { deno-version: v2.x }
+      - env:
+          PW: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          HOST: ${{ vars.SUPABASE_DB_HOST || 'aws-0-ap-southeast-2.pooler.supabase.com' }}
+        run: |
+          export AMA_OS_DB_URL="postgres://ama_os_app.ptdrcxngaptcgswfbjhg:$(python3 -c 'import os,urllib.parse;print(urllib.parse.quote(os.environ["PW"],safe=""))')@${HOST}:5432/postgres?sslmode=require"
+          deno run -A scripts/wave1check.ts

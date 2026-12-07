@@ -1,0 +1,11 @@
+// 7 Dec 2026: read-only check that AMA OS's own lists match the hub's (run by the "Wave check" GitHub job). Prints counts and ids only.
+import { newMemberList, referralList, requestList } from "../supabase/functions/_shared/wave1.ts";
+import { sql } from "../supabase/functions/_shared/amaos.ts";
+const nm = await newMemberList({ name: "Mark Loughran" });
+const g: Record<string, number> = {}; for (const x of nm.items as { group: string }[]) g[x.group] = (g[x.group] ?? 0) + 1;
+console.log("NM", nm.items.length, JSON.stringify(g), "copy age", nm.copyAge, "min");
+console.log("NM office keys", (nm.items as { key: string; group: string; stage: string }[]).filter((x) => x.group === "office").map((x) => x.key + ":" + x.stage).join(" "));
+const rq = await requestList({}); console.log("REQ open", rq.open.length, "recent", rq.recent.length, "open ids", rq.open.map((x) => x.id).join(" "));
+const rf = await referralList(); const st: Record<string, number> = {}; for (const x of rf.items as { stage: string }[]) st[x.stage] = (st[x.stage] ?? 0) + 1;
+console.log("REF", rf.items.length, JSON.stringify(st), "rows", (rf.items as { row: number }[]).map((x) => x.row).join(" "));
+await sql.end();
