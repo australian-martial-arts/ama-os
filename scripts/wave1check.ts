@@ -1,5 +1,5 @@
 // 7 Dec 2026: read-only check that AMA OS's own lists match the hub's (run by the "Wave check" GitHub job). Prints counts and ids only.
-import { cancelList, cancelSent, newMemberList, referralList, requestList } from "../supabase/functions/_shared/wave1.ts";
+import { absentList, cancelList, cancelSent, newMemberList, referralList, requestList } from "../supabase/functions/_shared/wave1.ts";
 import { sql } from "../supabase/functions/_shared/amaos.ts";
 const nm = await newMemberList({ name: "Mark Loughran" });
 const g: Record<string, number> = {}; for (const x of nm.items as { group: string }[]) g[x.group] = (g[x.group] ?? 0) + 1;
@@ -13,6 +13,9 @@ console.log("REF", rf.items.length, JSON.stringify(st), "rows", (rf.items as { r
 const cl = await cancelList(), cs = await cancelSent();
 console.log("CX list", cl.items.length, (cl.items as { id: string; status: string }[]).map((x) => x.id).join(" "));
 console.log("CX sent", cs.items.length, "first", (cs.items as unknown as { id: string; sent: string; signed: string }[]).slice(0, 5).map((x) => x.id + "|" + x.sent + "|" + x.signed).join(" ; "));
+const ab = await absentList({ name: "Mark Loughran" }, { dry: true }); const ag: Record<string, number> = {}; for (const x of ab.items as { group: string }[]) ag[x.group] = (ag[x.group] ?? 0) + 1;
+console.log("ABS", ab.items.length, JSON.stringify(ag), "replyOpen", (ab.items as { replyOpen?: boolean }[]).filter((x) => x.replyOpen).length, "fixes", ab.fixes.length, "back", ab.recentBack.length, "copy", ab.copyAge);
+console.log("ABS top", (ab.items as { key: string; group: string; days: number; rank: number }[]).slice(0, 15).map((x) => x.key.slice(0, 5) + ":" + x.group + ":" + x.days + ":" + x.rank).join(" "));
 {
   const { sql: q } = await import("../supabase/functions/_shared/amaos.ts");
   const n = await q`select count(*)::int n, max(synced_at) at from ama_os.mirror where source = 'Enrolments'`;

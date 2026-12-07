@@ -3,6 +3,7 @@
 // referrals synced), with any AMA OS change not yet copied to the hub laid on top. Same rules and wording as the hub.
 import { sql } from "./amaos.ts";
 import { stamp, unstamp } from "./holds.ts";
+import { lastMessages } from "./ghl.ts";
 
 type Row = Record<string, unknown>;
 const TZ = "Australia/Sydney";
@@ -198,4 +199,118 @@ export async function cancelSent() {
   }
   out.sort((a, b) => b.ts - a.ts);
   return { ok: true, items: out.slice(0, 150), native: true };
+}
+
+
+// ---------------- Absent follow-up (hub absList_: absFamilies_ + absReplies_ + absTagExtras_ + absRank_) ----------------
+// Reads the Absentees tab the hub sends (after its own clean-up has closed duplicates and members who came back), plus each
+// absentee's age and parent name and the "training, not signing in" pauses ("Abs extras"). Replies come from GHL through AMA OS's own key.
+const ABSC = {"stages": [{"k": "auto7", "d": 9, "owner": "auto", "t": "Day 9: automatic text"}, {"k": "call1", "d": 12, "owner": "office", "t": "Day 12: call"}, {"k": "video", "d": 15, "owner": "instructor", "t": "Day 15: instructor video"}, {"k": "call2", "d": 18, "owner": "office", "t": "Day 18: second call"}, {"k": "head", "d": 21, "owner": "head", "t": "Day 21: head instructor call"}, {"k": "auto30", "d": 30, "owner": "auto", "t": "Day 30: automatic text"}, {"k": "final", "d": 35, "owner": "office", "t": "Day 35: last try, then close"}], "reasons": [{"k": "busy", "t": "Busy / family schedule", "say": "Totally understand, life gets full. Is it the day or the time that is hard right now? Let us find one class a week that fits, so they keep their progress. Which day this week works best, their usual class or another one?"}, {"k": "sick", "t": "Sick or injured", "say": "Sorry to hear that, I hope they are feeling better. When the doctor says it is fine, let us ease them back with a lighter class. Shall I pencil them in for next week?"}, {"k": "times", "t": "Class times do not suit", "say": "Let us fix that. Which days and times work for you now? There are other classes at this school and at our other schools."}, {"k": "motivation", "t": "Lost motivation", "say": "That is really common, and it usually passes quickly once they are back with their friends. Their instructor would love to see them. Can we book one class this week and see how they go?"}, {"k": "money", "t": "Money", "say": "Thanks for telling me. We have options, like a smaller package or a short pause, so they do not lose their progress. Can I go through those with you?"}, {"k": "away", "t": "Holiday / away", "say": "Lovely, I hope it was a good break. When are you back? Let us lock in their first class home so they get straight back into the routine."}, {"k": "other", "t": "Something else", "say": "Listen, let them explain, and ask: is that the main thing stopping them? Then offer options and book a class."}], "saves": ["Reduce classes a week", "Change class time", "Catch-up session", "Buddy up with a friend", "Short pause / hold"], "outcomes": [{"k": "booked", "t": "Return class booked", "tip": ""}, {"k": "replied", "t": "Replied - no follow up required", "tip": ""}, {"k": "hold", "t": "Wants a hold", "tip": "Start a hold from the dashboard (Holds) while you are on the phone."}, {"k": "cancel", "t": "Wants to cancel", "tip": "Start a cancellation from the dashboard so the save offers come up."}, {"k": "efc", "t": "Was in class: add missed classes to live attendance in EFC", "tip": ""}, {"k": "other", "t": "Something else", "tip": ""}], "heads": {"Marrickville": ["Mark", "Sarah", "Hakan", "Lincoln", "Georgia", "Scarlett", "Mady", "Bianca"], "Sydenham": ["Lincoln", "Phu", "Richard", "Bella"], "Concord": ["Gericho", "Mady", "Phu"], "Auburn": ["Gericho", "Lincoln", "Derya", "Bianca"], "Sylvania": ["Phu", "Nicole"]}, "videoScript": "Hey {parent}, it's {instructor} from AMA {school}. I noticed we haven't seen {student} for a couple of weeks and wanted to check in. They've been doing really well and I don't want them losing momentum. We'd love to see them back this week. Can we book something in?", "sendOn": false} as { stages: { k: string; d: number; owner: string; t: string }[]; reasons: unknown; saves: unknown; outcomes: { k: string; t: string; tip: string }[]; heads: Record<string, string[]>; videoScript: string; sendOn: boolean };
+const ABS2 = { silenceDays: 90, fourteenFrom: "2026-10-26T21:20:00+11:00", repeatDays: 30, repeatMin: 2, rankTop: 25 };
+const XMAS2 = { from: "2026-12-21", to: "2027-01-11" };
+const absStageAt = (d: number) => { let x = -1; ABSC.stages.forEach((st, i) => { if (d >= st.d) x = i; }); return x; };
+const absStageIdx = (k: string) => ABSC.stages.findIndex((st) => st.k === k);
+const xmasPause = (from: string, to: string) => { const a = from > XMAS2.from ? from : XMAS2.from, b = to < XMAS2.to ? to : XMAS2.to; return b > a ? diff(b, a) : 0; };
+const absParent = (notes: unknown) => { const m = /Parent:\s*([^|]*)/i.exec(s(notes)); let p = m ? m[1].trim() : ""; if (p && p.indexOf(" ") < 0) p = p.replace(/([a-z])([A-Z])/g, "$1 $2"); return p; };
+const logDate = (p: string, t: string) => { const m = /^(\d{1,2}) ([A-Z][a-z]{2})/.exec(p.trim()); if (!m || !MON[m[2]]) return ""; const y = Number(t.slice(0, 4)); let d = `${y}-${String(MON[m[2]]).padStart(2, "0")}-${m[1].padStart(2, "0")}`; if (diff(d, t) > 40) d = `${y - 1}${d.slice(4)}`; return d; };
+export async function absentList(me: { name: string }, opt: { dry?: boolean } = {}) {
+  const t = today(), [rows, holds, cx, extras] = await Promise.all([tab("Absentees", "_row"), tab("Holds", "Request ID"), tab("Cancellations", "Request ID"), tab("Abs extras", "_none")]);
+  const P = pauses(holds, cx, t), KID: Record<string, { age: number; parent: string }> = {}, NSI: Record<string, { until: string; by: string }> = {};
+  for (const e of extras) { if (s(e.family)) NSI[s(e.family)] = { until: s(e.until), by: s(e.by) }; else KID[s(e.id) + "|" + s(e.name)] = { age: Number(e.age) || 0, parent: s(e.parent) }; }
+  const lk = (v: Row) => day(v["Last attended"]);
+  const silenced: Record<string, 1> = {}, has14: Record<string, 1> = {}, fixes: Row[] = [], recentBack: string[] = [];
+  for (const v of rows) {
+    const id = s(v["EFC member ID"]), out = s(v["Outcome"]), st = s(v["Status"]), rec = s(v["Received at"]), recD = day(rec);
+    if (id && (s(v["Days absent"]) === "14" || (rec && new Date(rec) < new Date(ABS2.fourteenFrom)))) has14[id + "|" + lk(v)] = 1;
+    if (out === "EFC record wrong" && id) { const at = recD || t; if (!/^EFC fixed/i.test(st) && diff(t, at) < ABS2.silenceDays) silenced[id] = 1;
+      if (!/^EFC fixed/i.test(st)) fixes.push({ row: v._row, name: (s(v["First name"]) + " " + s(v["Last name"])).trim(), school: s(v["School"]), note: absLog(v["Notes"]) }); }
+    if (/^Back/.test(out) && recD && diff(t, recD) < 10) recentBack.push((s(v["First name"]) + " " + s(v["Last name"])).trim() + " (" + out + ")");
+  }
+  const open: Record<string, { v: Row & { _row: number }; lk: string; id: string }> = {};
+  for (const v of rows) {
+    const st = s(v["Status"]), id = s(v["EFC member ID"]); if (/^closed|^efc fixed/i.test(st)) continue;
+    const name = (s(v["First name"]) + " " + s(v["Last name"])).trim(); if (/^\s*zz\b|\btest\b/i.test(name)) continue;
+    if (id && silenced[id] && s(v["Outcome"]) !== "EFC record wrong") continue;
+    const key = id || "r" + v._row, k = lk(v), prev = open[key];
+    if (prev && !(k > prev.lk)) continue;
+    open[key] = { v, lk: k, id };
+  }
+  type Fam = { key: string; rows: number[]; members: Row[]; parent: string; mobile: string; e164: string; school: string; status: string; by: string; log: string; done: number; reason: string; received: string; pause: { g: string; t: string } | null };
+  const fam: Record<string, Fam> = {};
+  for (const o of Object.values(open)) {
+    const v = o.v, lastAt = lk(v), mob0 = last9(v["Mobile"]), hp = P.hold[mob0], cp = P.can[mob0];
+    if (cp && cp.gone) continue;
+    let base = lastAt; if (hp && hp.end && hp.end < t && (!base || hp.end > base)) base = hp.end;
+    const days = base ? Math.max(0, diff(t, base) - xmasPause(base, t)) : null, rawDays = lastAt ? diff(t, lastAt) : null, rec = s(v["Received at"]);
+    if (o.id && /^(7|9)$/.test(s(v["Days absent"])) && !hp && rawDays !== null && rawDays >= 16 && !has14[o.id + "|" + o.lk] && rec && new Date(rec) >= new Date(ABS2.fourteenFrom)) continue;
+    const mob = s(v["Mobile"]), d9 = last9(mob), email = s(v["Email"]).toLowerCase(), fk = d9.length === 9 ? "m" + d9 : email ? "e" + email : "r" + v._row;
+    const parent = absParent(v["Notes"]);
+    const f = fam[fk] ??= { key: fk, rows: [], members: [], parent, mobile: d9.length === 9 ? pretty(d9) : mob, e164: d9.length === 9 ? "+61" + d9 : "", school: s(v["School"]), status: "", by: "", log: "", done: -1, reason: "", received: day(rec), pause: null };
+    if (hp && hp.active) f.pause = { g: "hold", t: hp.text };
+    if (cp) f.pause = { g: "cancel", t: cp.text };
+    const es = s(v["EFC status"]); if (es && !/^(enrolled|active)/i.test(es) && !f.pause) f.pause = { g: "inactive", t: "EFC status: " + es };
+    f.rows.push(v._row);
+    const rd = day(rec); if (rd && (!f.received || rd < f.received)) f.received = rd;
+    const lg = absLog(v["Notes"]); if (lg.length >= f.log.length) { f.log = lg; f.status = s(v["Status"]); f.by = s(v["Handled by"]); f.reason = s(v["Reason"]); }
+    f.done = Math.max(f.done, absStageIdx(s(v["Stage done"])));
+    const first = s(v["First name"]), lastN = s(v["Last name"]), kid = KID[s(v["EFC member ID"]) + "|" + (first + " " + lastN).trim()] ?? { age: 0, parent: "" };
+    const isSelf0 = !!parent && parent.replace(/\s+/g, "").toLowerCase() === (first + lastN).replace(/\s+/g, "").toLowerCase(), isSelf = isSelf0 && !(kid.age && kid.age < 18);
+    if (!isSelf && (isSelf0 || !f.parent) && kid.parent) f.parent = kid.parent; else if (isSelf0 && !isSelf) f.parent = "";
+    f.members.push({ name: (first + " " + lastN).trim(), first, self: !!isSelf, age: kid.age || null, days, lastAt: lastAt ? fmtDay(lastAt, { weekday: "short", day: "numeric", month: "short" }) : "" });
+  }
+  const items: Row[] = Object.values(fam).map((f) => {
+    const adult = f.members.every((m) => m.self) || (!f.parent && f.members.every((m) => !(m.age && Number(m.age) < 18)));
+    const days = f.members.reduce((a, x) => Math.max(a, Number(x.days) || 0), 0), cur = absStageAt(days), st = cur > -1 ? ABSC.stages[cur] : null;
+    const tries = (f.log.match(/: No answer/g) || []).length, m = /(\d{4}-\d{2}-\d{2})/.exec(f.status), when = m ? m[1] : "";
+    let group = "later", note = "";
+    if (f.pause) { group = f.pause.g; note = f.pause.t; }
+    else if (/^return booked/i.test(f.status)) { group = when < t ? "check" : "booked"; note = "Return class " + (when ? fmtDay(when, { weekday: "short", day: "numeric", month: "short" }) : ""); }
+    else if (/^call back/i.test(f.status) && when > t) { group = "later"; note = "Call back " + fmtDay(when, { weekday: "short", day: "numeric", month: "short" }); }
+    else if (/^call back/i.test(f.status)) { group = "office"; note = "Call back today"; }
+    else if (st && cur > f.done) { group = st.owner === "auto" ? "auto" : st.owner; note = st.t; }
+    else { const nxt = ABSC.stages[Math.max(cur, f.done) + 1]; group = "later"; note = nxt ? "Next: " + nxt.t : "All stages done"; }
+    return { key: f.key, rows: f.rows.join(","), parent: f.parent, adult, mobile: f.mobile, school: f.school, members: f.members, days, stage: st ? st.k : "", stageText: st ? st.t : "Not at day " + ABSC.stages[0].d + " yet",
+      group, note, head: (ABSC.heads[f.school] || []).join(", "), status: f.status, by: f.by, log: f.log, tries, reason: f.reason, e164: f.e164,
+      light: days >= 21 ? "red" : days >= 14 ? "orange" : "yellow", received: f.received ? fmtDay(f.received, { day: "numeric", month: "short" }) : "" };
+  });
+  // absTagExtras_: "training, not signing in" pauses and repeat absentees
+  const since = Date.now() - ABS2.repeatDays * 864e5, cnt: Record<string, Set<string>> = {}, idOfRow: Record<number, string> = {};
+  for (const v of rows) { const id = s(v["EFC member ID"]); if (!id) continue; idOfRow[v._row] = id; if (/duplicate|EFC record wrong/i.test(s(v["Outcome"]))) continue;
+    const rec = s(v["Received at"]); if (!rec || new Date(rec).getTime() < since) continue; (cnt[id] ??= new Set()).add(lk(v) || "r" + v._row); }
+  for (const x of items) {
+    const n = NSI[s(x.key)];
+    if (n && n.until >= t) { x.nsi = { until: n.until, by: n.by }; x.group = "later"; x.note = "Training, not signing in: paused until " + fmtDay(n.until, { weekday: "short", day: "numeric", month: "short" }) + " (" + n.by + ")"; continue; }
+    const rep = s(x.rows).split(",").reduce((a, r) => { const id = idOfRow[Number(r)]; return Math.max(a, id ? (cnt[id]?.size ?? 0) : 0); }, 0);
+    x.repeat = rep;
+    if (rep >= ABS2.repeatMin && x.group === "auto") { x.repeatHold = true; x.group = "office"; x.note = "Repeat absentee: " + rep + " times in 30 days. No automatic text. Check their sign-ins or call first."; }
+  }
+  // absReplies_: a family texted back after our absentee text
+  const SENT = /System: (Day 9|Day 30|No-answer|Booking confirmation) text sent/;
+  const want = items.filter((x) => s(x.e164) && SENT.test(s(x.log)));
+  const lm = want.length ? await lastMessages([...new Set(want.map((x) => s(x.e164)))], Date.now() + 12000) : {};
+  for (const x of want) {
+    const h = lm[s(x.e164)]; if (!h || h.dir !== "inbound" || !h.t || !h.ms || h.grading) continue;
+    let sent = "", staff = ""; s(x.log).split(" | ").forEach((p) => { if (SENT.test(p)) sent = logDate(p, t) || sent; else if (!/System:/.test(p)) staff = logDate(p, t) || staff; });
+    const atDay = new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date(h.ms));
+    if (!sent || atDay < sent) continue;
+    x.replied = { t: h.t, at: new Intl.DateTimeFormat("en-AU", { timeZone: TZ, weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true }).format(new Date(h.ms)).replace(",", "").replace(/\s?(am|pm)$/i, (y) => y.trim().toUpperCase()) };
+    if (staff && staff >= atDay) continue;
+    x.replyOpen = true;
+    // note the reply once on the Absentees tab (as the hub does), through the change queue
+    if (!s(x.log).split(" | ").some((p) => /System: Reply received/.test(p) && logDate(p, t) >= atDay)) {
+      const line = " | " + fmtDay(t, { day: "numeric", month: "short" }) + " System: Reply received";
+      if (!opt.dry) for (const r of s(x.rows).split(",").map(Number).filter((n) => n > 1)) await sql`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values ('Absentees', ${String(r)}, '_row', 'append', ${sql.json({ Notes: line } as never)}, ${me.name})`;
+      x.log = s(x.log) + line;
+    }
+    if (["hold", "cancel", "inactive"].includes(s(x.group))) { x.replyOpen = false; continue; }
+    if (x.group === "later" || x.group === "auto") { x.group = "office"; x.note = "Replied to our text: read it, then pick an outcome"; }
+  }
+  for (const x of items) { delete x.e164; if (x.group === "instructor") { x.note = "Waiting on: instructor video (" + x.school + ")"; x.script = ABSC.videoScript.replace("{parent}", x.adult ? s((x.members as Row[])[0].first) : (s(x.parent).split(" ")[0] || "there")).replace("{instructor}", "[instructor name]").replace("{school}", s(x.school)).replace("{student}", (x.members as Row[]).map((m) => s(m.first)).join(" and ")); } }
+  // absRank_
+  for (const x of items) { const note = s(x.note); let sc: number;
+    if (/^Replied/i.test(note)) sc = 1000; else if (/^Call back today/i.test(note)) sc = 900; else if (x.group === "check") sc = 800;
+    else sc = 500 - (Number(x.days) || 0) * 8 - (Number(x.tries) || 0) * 40 + Math.max(0, (x.members as Row[]).length - 1) * 25 + (x.group === "head" ? 15 : 0);
+    x.rank = Math.round(sc); }
+  items.sort((p, q) => Number(q.rank) - Number(p.rank) || (Number(p.days) || 0) - (Number(q.days) || 0));
+  return { ok: true, items, fixes, recentBack, sendOn: ABSC.sendOn, reasons: ABSC.reasons, saves: ABSC.saves, outcomes: ABSC.outcomes, rankTop: ABS2.rankTop, native: true, copyAge: await freshness("Absentees") };
 }
