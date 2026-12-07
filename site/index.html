@@ -418,7 +418,21 @@
         el.innerHTML = '<h2 class="sec">Automations</h2><p class="note">Every automatic text, email or change in GHL/EFC has one owner: the hub or AMA OS, never both, so nothing is sent twice. AMA OS sending is <b>' + (j.sending === 'on' ? 'ON' : 'OFF') + '</b>' + (j.sending === 'on' ? '' : ': AMA OS sends nothing at all') + '. Each one moves across only when you approve it: it is switched off in the hub and on here in the same step.</p>' +
           '<div class="box"><table class="t"><tr><th>Automation</th><th style="text-align:left">Sends</th><th style="text-align:left">Run by</th></tr>' + j.list.map(function (a) {
             return '<tr><td style="white-space:normal">' + esc(a.name) + '</td><td style="text-align:left">' + esc(a.what) + '</td><td style="text-align:left"><span class="st' + (a.owner === 'amaos' ? ' en' : '') + '">' + (a.owner === 'amaos' ? 'AMA OS' : 'Hub') + '</span></td></tr>'; }).join('') + '</table></div>';
+        if (ME.first === 'mark') loadAccess(el); // 7 Dec 2026: who can use AMA OS for hub work (Mark only)
       }).catch(function () { el.innerHTML = '<h2 class="sec">Automations</h2><p class="msg err">Could not reach AMA OS. Please try again.</p>'; });
+    }
+    function loadAccess(el, j0) {
+      var box = $('accBox'); if (!box) { box = document.createElement('div'); box.id = 'accBox'; el.appendChild(box); }
+      var draw = function (j) {
+        if (!j || !j.ok) { box.innerHTML = '<p class="msg err">' + esc((j && j.error) || 'Could not load who can use AMA OS.') + '</p>'; return; }
+        box.innerHTML = '<h2 class="sec">Who works in AMA OS</h2><p class="note">Switched on: they do their hub work here (screens, holds, cancels, trials and the rest), with the same permissions as in the hub. Switch people on one at a time. Bianca stays off.</p>' +
+          '<div class="box"><table class="t"><tr><th>Staff</th><th style="text-align:left">Hub role</th><th style="text-align:left">AMA OS</th></tr>' + j.list.map(function (p) {
+            var btn = p.always ? '<span class="st en">Always on</span>' : p.blocked ? '<span class="st">Off (Mark)</span>' : '<button type="button" class="hbtn' + (p.on ? '' : ' gold') + '" data-acc="' + esc(p.first) + '" data-on="' + (p.on ? '0' : '1') + '">' + (p.on ? 'On: switch off' : 'Switch on') + '</button>';
+            return '<tr><td style="white-space:normal">' + esc(p.name) + '</td><td style="text-align:left">' + esc(p.hubRole || '-') + '</td><td style="text-align:left">' + btn + '</td></tr>';
+          }).join('') + '</table></div>';
+      };
+      if (j0) draw(j0); else api('amaos-dash', { act: 'access' }).then(draw);
+      box.onclick = function (e) { var b = e.target.closest('[data-acc]'); if (!b) return; b.disabled = true; api('amaos-dash', { act: 'accessset', first: b.dataset.acc, on: b.dataset.on === '1' }).then(draw); };
     }
     /* ---------- Passkeys (Supabase Auth, shared with the AMA Toolkit: same login, Relying Party train-ama.com) ----------
        They only work on the addresses Tate listed (app.train-ama.com, ama-os.train-ama.com), so the buttons only show there. */

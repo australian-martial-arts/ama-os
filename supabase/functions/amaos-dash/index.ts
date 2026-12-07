@@ -341,6 +341,26 @@ Deno.serve(async (req) => {
     if (!g.staff) return json({ ok: false, error: g.error }, g.status ?? 403);
     const me = g.staff, money = MONEY.includes(me.first);
     const b = await req.json().catch(() => ({})) as { act?: string; q?: string };
+    // 7 Dec 2026 (Mark): who can do hub work from AMA OS. Mark and Tate always; Mark switches others on one at a time (ama_os.settings 'hub_open'). Never Bianca (Mark).
+    const openRow = await sql`select value from ama_os.settings where key = 'hub_open'`;
+    const OPEN = String(openRow[0]?.value ?? "").split(",").map((x) => x.trim()).filter(Boolean);
+    const hubOn = HUB_PREVIEW.includes(me.first) || (OPEN.includes(me.first) && me.first !== "bianca");
+    if (b.act === "access" || b.act === "accessset") {
+      if (me.first !== "mark") return json({ ok: false, error: "Only Mark can change who uses AMA OS." }, 403);
+      if (b.act === "accessset") {
+        const c = b as { first?: string; on?: boolean }, first = String(c.first ?? "").trim().toLowerCase();
+        if (!/^[a-z][a-z'-]{1,30}$/.test(first)) return json({ ok: false, error: "Who?" });
+        if (first === "bianca" && c.on) return json({ ok: false, error: "Bianca stays off AMA OS (Mark)." });
+        const next = c.on ? [...new Set([...OPEN, first])] : OPEN.filter((x) => x !== first);
+        await sql`insert into ama_os.settings (key, value, set_by) values ('hub_open', ${next.join(",")}, ${me.name}) on conflict (key) do update set value = excluded.value, set_by = excluded.set_by, set_at = now()`;
+        if (c.on) await sql`update ama_os.staff set preview = true, updated_at = now() where active and lower(split_part(trim(name), ' ', 1)) = ${first}`;
+        await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, 'access', ${sql.json({ first, on: !!c.on } as never)})`;
+        OPEN.splice(0, OPEN.length, ...next);
+      }
+      const ppl = await sql`select name, role, hub_role, preview from ama_os.staff where active order by name`;
+      return json({ ok: true, list: ppl.map((p) => { const f = String(p.name).trim().split(/\s+/)[0].toLowerCase();
+        return { name: p.name, first: f, hubRole: p.hub_role ?? "", signIn: !!p.preview, on: HUB_PREVIEW.includes(f) || (OPEN.includes(f) && f !== "bianca"), always: HUB_PREVIEW.includes(f), blocked: f === "bianca" }; }) });
+    }
     if (b.act === "autos") {
       const sw = await sql`select value, set_by, set_at from ama_os.settings where key = 'sending'`;
       const rows = await sql`select key, name, what, hub_trigger, owner, moved_at, moved_by from ama_os.automations order by owner desc, name`;
@@ -351,7 +371,7 @@ Deno.serve(async (req) => {
       // Screens that only read (approvals, My Day...) answer instantly from this person's last copy; the screen then asks again with fresh: true.
       const body = (b as { body?: Record<string, unknown> }).body ?? {}, kind = String(body.kind ?? ""), fresh = !!(b as { fresh?: boolean }).fresh;
       // 1 Dec 2026 (Mark): single screens opened to more people before the rest of AMA OS (the hub still checks their permissions)
-      if (!HUB_PREVIEW.includes(me.first) && !(HUB_OPEN[kind] ?? []).includes(me.first)) return json({ ok: false, error: "Not switched on for you yet." }, 403);
+      if (!hubOn && !(HUB_OPEN[kind] ?? []).includes(me.first)) return json({ ok: false, error: "Not switched on for you yet." }, 403);
       if (!HUB_KINDS.includes(kind)) return json({ ok: false, error: "Not available in AMA OS yet." });
       if (kind === "failpay" && !MONEY.includes(me.first)) return json({ ok: false, error: "Only Mark, Sarah, Hakan, Ridvan and Busra see payments." }, 403);
       if ((kind.startsWith("pay") || kind === "headleave") && !["mark", "sarah", "hakan", "ridvan", "busra", "tate"].includes(me.first)) return json({ ok: false, error: "Roster, leave and pay is for Mark, Sarah, Hakan, Ridvan and Busra." }, 403);
@@ -389,7 +409,7 @@ Deno.serve(async (req) => {
 
     if (b.act === "checksave") {
       // Preview on Mark's login only (26 Nov 2026). Saved by the hub, exactly as if done in the hub.
-      if (!HUB_PREVIEW.includes(me.first)) return json({ ok: false, error: "Not switched on for you yet." }, 403);
+      if (!hubOn) return json({ ok: false, error: "Not switched on for you yet." }, 403);
       const c = b as { id?: string; attended?: string; rec?: string; notes?: string };
       const id = String(c.id ?? ""), att = String(c.attended ?? ""), rec = c.rec == null ? null : String(c.rec), notes = c.notes == null || String(c.notes).trim() === "" ? null : String(c.notes).slice(0, 1000);
       if (!["Attended", "Absent", "Rebooked"].includes(att)) return json({ ok: false, error: "Choose Attended, Absent or Rebooked." });
@@ -421,7 +441,7 @@ Deno.serve(async (req) => {
       await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, 'lookup', ${sql.json({ q })})`;
       return json({ ok: true, ...(await find(q, money)) });
     }
-    return json({ ok: true, me: { name: me.name, role: me.role, check: HUB_PREVIEW.includes(me.first), hub: HUB_PREVIEW.includes(me.first) }, ...(await dashFast(money)) });
+    return json({ ok: true, me: { name: me.name, role: me.role, check: hubOn, hub: hubOn }, ...(await dashFast(money)) });
   } catch (e) {
     return json({ ok: false, error: "Something went wrong. Please try again.", detail: String((e as Error).message ?? e).slice(0, 200) }, 500);
   }
