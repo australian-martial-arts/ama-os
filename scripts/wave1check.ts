@@ -9,4 +9,11 @@ console.log("NM office keys", (nm.items as { key: string; group: string; stage: 
 const rq = await requestList({}); console.log("REQ open", rq.open.length, "recent", rq.recent.length, "open ids", rq.open.map((x) => x.id).join(" "));
 const rf = await referralList(); const st: Record<string, number> = {}; for (const x of rf.items as { stage: string }[]) st[x.stage] = (st[x.stage] ?? 0) + 1;
 console.log("REF", rf.items.length, JSON.stringify(st), "rows", (rf.items as { row: number }[]).map((x) => x.row).join(" "));
-await sql.end();
+
+{
+  const { sql: q } = await import("../supabase/functions/_shared/amaos.ts");
+  const n = await q`select count(*)::int n, max(synced_at) at from ama_os.mirror where source = 'Enrolments'`;
+  const e = await q`select data->>'Enrolled date' d, data->>'Student name' ~* '^\s*zz\b|\btest\b' as test from ama_os.mirror where source = 'Enrolments' and right(regexp_replace(coalesce(data->>'Mobile',''), '\D', '', 'g'), 9) = '478122782'`;
+  console.log("ENROL rows", n[0].n, "at", n[0].at, "| family m478122782 enrolments:", JSON.stringify(e));
+  await q.end();
+}
