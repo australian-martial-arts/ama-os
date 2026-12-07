@@ -156,3 +156,20 @@ export async function replyUndo(b: Row, me: { name: string }) {
 async function queue(source: string, keyCol: string, id: string, fields: Row, actor: string) {
   await sql`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values (${source}, ${id}, ${keyCol}, 'set', ${sql.json(fields as never)}, ${actor})`;
 }
+
+// ---------------- Print requests and hub change requests: lists (hub printReq_ / hubReq_). Adding and approving stay in the hub: they text and email. ----------------
+const isIso = (v: unknown) => /^\d{4}-\d{2}-\d{2}T/.test(s(v));
+const ftAt = (v: unknown) => isIso(v) ? new Intl.DateTimeFormat("en-AU", { timeZone: TZ, weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true }).format(new Date(s(v))).replace(/^(\w{3}),? /, "$1 ").replace(",", "").replace(/\s?(am|pm)$/i, (y) => y.trim().toUpperCase()) : s(v); // EEE d MMM h:mma
+const fdDay = (v: unknown) => isIso(v) ? fmtDay(day(v)) : s(v);
+const str = (v: unknown) => v === undefined || v === null ? "" : String(v);
+export async function printList(me: { first: string }) {
+  const rows = (await tab("Print requests", "Id")).filter((r) => s(r["Id"])).reverse();
+  const list = rows.map((r) => ({ id: str(r["Id"]), at: ftAt(r["Date"]), from: str(r["From"]), what: str(r["What"]), size: str(r["Size"]), qty: r["Quantity"] ?? "", sides: str(r["Sides"]), link: str(r["Artwork link"]),
+    by: s(r["Needed by"]) ? (isIso(r["Needed by"]) ? fdDay(r["Needed by"]) : fmtDay(s(r["Needed by"]).slice(0, 10))) : "", school: str(r["School"]), notes: str(r["Notes"]), status: str(r["Status"]) || "New", note: str(r["Mark's note"]),
+    approvedBy: str(r["Approved by"]), approvedAt: ftAt(r["Approved at"]), sentAt: ftAt(r["Sent to A1"]), a1Result: str(r["A1 email result"]) }));
+  return { ok: true, boss: ["mark", "laurie"].includes(me.first), a1On: true, sizes: ["A1 poster", "A2 poster", "A3 poster", "A4", "A5 flyer", "DL flyer", "Banner", "Other"], statuses: ["New", "Approved", "Sent to A1", "Done", "Not now"], list, native: true };
+}
+export async function hubReqList(me: { name: string; first: string }) {
+  const rows = (await tab("Hub change requests", "Id")).filter((r) => s(r["Id"])).reverse();
+  return { ok: true, boss: me.first === "mark", me: me.name, list: rows.map((r) => ({ id: str(r["Id"]), at: ftAt(r["Date"]), from: str(r["From"]), where: str(r["Where in the hub"]), text: str(r["Request"]), soon: str(r["How soon"]), status: str(r["Status"]), note: str(r["Mark's note"]) })), native: true };
+}
