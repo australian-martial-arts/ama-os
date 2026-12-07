@@ -124,6 +124,29 @@ export async function trialsFromGhl(rec: { followup: Record<string, unknown>[]; 
 
 /** Last message in each family's GHL conversation (for absentee replies), the same calls as the hub's absReplies_.
  *  Contact ids cached 7 days, "not in GHL" 6 hours, last message 10 minutes, grading check 6 hours. */
+/** 7 Dec 2026: the replies AMA OS already looked up (its 5-minute timer keeps them fresh), without asking GHL again. Up to maxMin old. */
+export async function lastMessagesSaved(e164s: string[], maxMin = 30) {
+  const out: Record<string, { dir: string; t: string; ms: number; grading: boolean } | null> = {};
+  if (!e164s.length) return out;
+  const GRADE = /\bgrad(e|es|ed|ing)\b|\bbelt\b|invitation to grade|book (their|your) spot/i, since = new Date(Date.now() - maxMin * 60000).toISOString();
+  const cid = await sql`select key, data from ama_os.cache where key = any(${e164s.map((e) => "ghl_cid_" + e)})`;
+  const idOf: Record<string, string> = {}; for (const r of cid) idOf[String(r.key).slice(8)] = String((r.data as { id?: string }).id ?? "");
+  const ids = Object.values(idOf).filter(Boolean);
+  const last = ids.length ? await sql`select key, data, at from ama_os.cache where key = any(${ids.map((i) => "ghl_last_" + i)}) and at > ${since}` : [];
+  const lastOf: Record<string, { conv: string; dir: string; t: string; ms: number }> = {}; for (const r of last) lastOf[String(r.key).slice(9)] = r.data as never;
+  const gk = Object.values(lastOf).filter((h) => h.dir === "inbound" && h.conv && h.ms).map((h) => "ghl_grade_" + h.conv + "_" + h.ms);
+  const gr = gk.length ? await sql`select key, data from ama_os.cache where key = any(${gk})` : [];
+  const gOf: Record<string, boolean> = {}; for (const r of gr) gOf[String(r.key)] = !!(r.data as { g?: boolean }).g;
+  for (const e of e164s) {
+    if (!(e in idOf)) continue; // never looked up: caller asks GHL
+    const id = idOf[e]; if (!id) { out[e] = null; continue; }
+    const h = lastOf[id]; if (!h) continue; // too old: caller asks GHL
+    let grading = false;
+    if (h.dir === "inbound" && h.t && h.ms) { if (GRADE.test(h.t)) grading = true; else { const k = "ghl_grade_" + h.conv + "_" + h.ms; if (!(k in gOf)) continue; grading = gOf[k]; } }
+    out[e] = { dir: h.dir, t: h.t, ms: h.ms, grading };
+  }
+  return out;
+}
 export async function lastMessages(e164s: string[], deadline = Date.now() + 90000) {
   const out: Record<string, { dir: string; t: string; ms: number; grading: boolean } | null> = {};
   const GRADE = /\bgrad(e|es|ed|ing)\b|\bbelt\b|invitation to grade|book (their|your) spot/i;

@@ -3,7 +3,7 @@
 // referrals synced), with any AMA OS change not yet copied to the hub laid on top. Same rules and wording as the hub.
 import { sql } from "./amaos.ts";
 import { stamp, unstamp } from "./holds.ts";
-import { lastMessages } from "./ghl.ts";
+import { lastMessages, lastMessagesSaved } from "./ghl.ts";
 
 type Row = Record<string, unknown>;
 const TZ = "Australia/Sydney";
@@ -287,7 +287,8 @@ export async function absentList(me: { name: string }, opt: { dry?: boolean } = 
   // absReplies_: a family texted back after our absentee text
   const SENT = /System: (Day 9|Day 30|No-answer|Booking confirmation) text sent/;
   const want = items.filter((x) => s(x.e164) && SENT.test(s(x.log)));
-  const lm = want.length ? await lastMessages([...new Set(want.map((x) => s(x.e164)))], Date.now() + 12000) : {};
+  const es = [...new Set(want.map((x) => s(x.e164)))], lm = await lastMessagesSaved(es);
+  const miss = es.filter((e) => !(e in lm)); if (miss.length) Object.assign(lm, await lastMessages(miss, Date.now() + 8000)); // anything not looked up recently: ask GHL now
   for (const x of want) {
     const h = lm[s(x.e164)]; if (!h || h.dir !== "inbound" || !h.t || !h.ms || h.grading) continue;
     let sent = "", staff = ""; s(x.log).split(" | ").forEach((p) => { if (SENT.test(p)) sent = logDate(p, t) || sent; else if (!/System:/.test(p)) staff = logDate(p, t) || staff; });
