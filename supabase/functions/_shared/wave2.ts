@@ -25,6 +25,9 @@ export async function followupList(me: { name: string }, opt: { dry?: boolean } 
     const n = s(d["Student name"]).toLowerCase().replace(/\s+/g, " "); if (n) enrNames.add(n); const m = last9(d["Mobile"]); if (m.length === 9) enrMobs.add(m); }
   const stageBy: Record<string, string> = {}; for (const o of opps) stageBy[o.cid] = o.stage;
   const num = await trialNumbers(fu).catch(() => null);
+  // sheet order (the hub keeps rows in the order they were reported; equal waits keep that order)
+  const ord = new Map((await sql`select data->>'Event ID' as id, key from ama_os.mirror where source = 'Trial follow-up'`).map((r) => [s(r.id), Number(String(r.key).slice(1)) || 1e9]));
+  fu.sort((a, b) => (ord.get(s(a["Event ID"])) ?? 1e9) - (ord.get(s(b["Event ID"])) ?? 1e9));
   const items: Row[] = [], reported = new Set<string>(), close: { id: string; f: Row }[] = [];
   for (const r of fu) {
     const id = s(r["Event ID"]); reported.add(id);

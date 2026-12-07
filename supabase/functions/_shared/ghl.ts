@@ -92,7 +92,21 @@ function trialNumFn(raw: { loc: string; e: Ev }[], fu: Record<string, Record<str
 export async function trialNumbers(followup: Record<string, unknown>[]) {
   const sod = sydMidnight(ymd(Date.now())), from = sod - 60 * 864e5, to = sod + 15 * 864e5;
   const fu: Record<string, Record<string, unknown>> = {}; followup.forEach((r) => { if (r["Event ID"]) fu[String(r["Event ID"])] = r; });
-  return trialNumFn(await trialEvents(from, to), fu, from);
+  const promo = new Set(await promoCids().catch(() => [] as string[])); // hub eventsForLocation_ leaves promotion families out of trial numbers
+  return trialNumFn((await trialEvents(from, to)).filter((x) => !x.e.contactId || !promo.has(x.e.contactId)), fu, from);
+}
+/** Contacts carrying a promotion tag (hub promoCids_), cached 10 minutes. */
+export async function promoCids() {
+  return await cached("ghl_promo_cids", 600, async () => {
+    const ids: string[] = [];
+    for (const tag of PROMO_TAGS) for (let page = 1; page <= 20; page++) {
+      const r = await fetch(BASE + "/contacts/search", { method: "POST", headers: { Authorization: "Bearer " + (await token()), Version: VERSION, Accept: "application/json", "content-type": "application/json" },
+        body: JSON.stringify({ locationId: LOCATION, pageLimit: 100, page, filters: [{ field: "tags", operator: "contains", value: tag }] }) });
+      if (!r.ok) throw new Error("GHL search " + r.status);
+      const cs = ((await r.json()).contacts ?? []) as { id: string }[]; cs.forEach((c) => { if (!ids.includes(c.id)) ids.push(c.id); }); if (cs.length < 100) break;
+    }
+    return ids;
+  });
 }
 /** Trials with no after-trial report, for the "missing" note (hub tcFollowUps_). */
 export async function trialEventsRecent() { const sod = sydMidnight(ymd(Date.now())); return await trialEvents(sod - 60 * 864e5, sod + 15 * 864e5); }
