@@ -53,8 +53,8 @@ type Ev = { id: string; contactId?: string; calendarId: string; startTime: strin
 type Contact = { name: string; tags: string[]; kids: string[] };
 
 /** GHL trial events from 60 days back to 15 ahead (cached 3 minutes), shared by the trial list and trial numbers. */
-async function trialEvents(from: number, to: number) {
-  return await cached("ghl_trial_events", 180, async () => {
+async function trialEvents(from: number, to: number, key = "ghl_trial_events") {
+  return await cached(key, 180, async () => {
     const groups = ((await ghl("/calendars/groups", { locationId: LOCATION })).groups ?? []) as { id: string; name: string }[];
     const cals = ((await ghl("/calendars/", { locationId: LOCATION })).calendars ?? []) as { id: string; name: string }[];
     const calName: Record<string, string> = Object.fromEntries(cals.map((c) => [c.id, c.name]));
@@ -241,4 +241,21 @@ export async function lastMessages(e164s: string[], deadline = Date.now() + 9000
     } catch { out[e] = null; }
   });
   return out;
+}
+
+/** 8 Dec 2026: families with a trial booked from 10 days ago to 60 ahead (hub replyTrialCids_), promotion families left out as the hub does. */
+export async function replyTrialCids() {
+  const sod = sydMidnight(ymd(Date.now())), promo = new Set(await promoCids().catch(() => [] as string[]));
+  const ev = await trialEvents(sod - 10 * 864e5, sod + 60 * 864e5, "ghl_trial_events_reply");
+  return new Set(ev.map((x) => x.e.contactId ?? "").filter((c) => c && !promo.has(c)));
+}
+/** A contact's name and phone (null if deleted in GHL), cached 15 minutes. */
+export async function contactBasic(cid: string) {
+  return await cached("ghl_cb_" + cid, 900, async () => {
+    const r = await fetch(BASE + "/contacts/" + cid, { headers: { Authorization: "Bearer " + (await token()), Version: VERSION, Accept: "application/json" } });
+    if (r.status === 404 || r.status === 400) return { gone: true } as Record<string, unknown>;
+    if (!r.ok) throw new Error("GHL contact " + r.status);
+    const c = ((await r.json()).contact ?? {}) as Record<string, unknown>;
+    return { firstName: c.firstName ?? "", lastName: c.lastName ?? "", contactName: c.contactName ?? "", name: c.name ?? "", email: c.email ?? "", phone: c.phone ?? "" } as Record<string, unknown>;
+  });
 }

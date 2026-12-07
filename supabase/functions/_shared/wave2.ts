@@ -2,7 +2,7 @@
 // hub sends, with AMA OS changes not yet copied to the hub laid on top. Anything that sends a message stays in the hub.
 import { sql } from "./amaos.ts";
 import { rows, stamp, writeRecord } from "./holds.ts";
-import { day } from "./wave1.ts";
+import { day, tab } from "./wave1.ts";
 
 type Row = Record<string, unknown>;
 const TZ = "Australia/Sydney";
@@ -110,4 +110,49 @@ export async function approvalList(me: { first: string }, hubItems: () => Promis
   out.sort((a, b) => Number(b.age || 0) - Number(a.age || 0));
   hub.filter((x) => s(x.kind) === "train").forEach((x) => out.push(x)); // the hub adds training requests after sorting
   return { ok: true, items: out, native: true };
+}
+
+// ---------------- Replies to action: new enquiries nobody has answered (hub hubReplyList_ / hubReplyDone_ / hubReplyUndo_) ----------------
+// Reads the hub's Lead sources tab (the hub's 15-minute speed-to-lead check still fills it in: one owner).
+const LOC_ID = "mJHWOMMUzCTf7U6UVESA";
+export async function replyList() {
+  const { chaseOpps, replyTrialCids, contactBasic } = await import("./ghl.ts");
+  const [leads, enr, opps, fu, trialC] = await Promise.all([tab("Lead sources", "Contact ID"), sql`select data->>'Contact ID' as c from ama_os.mirror where source = 'Enrolments'`, chaseOpps().catch(() => []),
+    rows("trial_followups", "Trial follow-up"), replyTrialCids().catch(() => new Set<string>())]);
+  const joined = new Set(enr.map((r) => s(r.c)).filter(Boolean)), elsewhere = new Set<string>([...opps.map((o) => o.cid), ...fu.map((r) => s(r["Contact ID"])).filter(Boolean), ...trialC]);
+  const now = Date.now(), DAY = 864e5;
+  const list = leads.map((r) => ({ cid: s(r["Contact ID"]), at: s(r["Enquiry at"]) ? new Date(s(r["Enquiry at"])).getTime() : 0, type: s(r["Reply type"]), channel: s(r["Channel"]) }))
+    .filter((k) => k.cid && k.at && now - k.at <= 7 * DAY && k.type && !/^staff/.test(k.type) && !joined.has(k.cid) && !elsewhere.has(k.cid))
+    .sort((a, b) => a.at - b.at).slice(0, 40);
+  const items: Row[] = [];
+  for (const k of list) {
+    let c: Record<string, unknown> = {}; try { c = await contactBasic(k.cid); } catch { /* shown with what we have */ }
+    if (c.gone) continue;
+    const name = (s(c.firstName) + " " + s(c.lastName)).trim() || s(c.contactName) || s(c.name) || s(c.email) || s(c.phone) || "No name (blank enquiry)";
+    if (isTest(name)) continue;
+    const hrs = (now - k.at) / 36e5;
+    items.push({ cid: k.cid, name, phone: s(c.phone), at: new Intl.DateTimeFormat("en-AU", { timeZone: TZ, weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true }).format(new Date(k.at)).replace(/^(\w{3}),? /, "$1 ").replace(/\s?(am|pm)$/i, (y) => " " + y.trim().toUpperCase()),
+      waited: hrs < 1 ? Math.max(1, Math.round(hrs * 60)) + " min" : hrs < 48 ? Math.round(hrs) + " hrs" : Math.round(hrs / 24) + " days",
+      type: k.type === "automatic only" ? "Automatic message only" : "No message yet", channel: k.channel, link: "https://app.gohighlevel.com/v2/location/" + LOC_ID + "/contacts/detail/" + k.cid });
+  }
+  return { ok: true, items, native: true };
+}
+/** Staff replied from their own phone. Marking spam also tags the GHL contact, so that one stays in the hub. */
+export async function replyDone(b: Row, me: { name: string }) {
+  if (/spam/i.test(s(b.how))) return null;
+  const cid = s(b.cid), k = (await tab("Lead sources", "Contact ID")).find((r) => s(r["Contact ID"]) === cid);
+  if (!k) return { ok: false, error: "Enquiry not found." };
+  const at = s(k["Enquiry at"]) ? new Date(s(k["Enquiry at"])).getTime() : 0, mins = at ? Math.max(0, Math.round((Date.now() - at) / 60000)) : "";
+  await queue("Lead sources", "Contact ID", cid, { "First reply at": stamp(), "Minutes to first reply": mins, "Reply type": "staff (marked by " + (me.name || "staff") + ")" + (s(b.how) && !/replied/i.test(s(b.how)) ? " - " + s(b.how).slice(0, 60) : ""), "Checked at": stamp() }, me.name);
+  return { ok: true, native: true };
+}
+export async function replyUndo(b: Row, me: { name: string }) {
+  if (/spam/i.test(s(b.how))) return null;
+  const cid = s(b.cid), k = (await tab("Lead sources", "Contact ID")).find((r) => s(r["Contact ID"]) === cid);
+  if (!k) return { ok: false, error: "Enquiry not found." };
+  await queue("Lead sources", "Contact ID", cid, { "First reply at": "", "Minutes to first reply": "", "Reply type": "", "Checked at": "" }, me.name);
+  return { ok: true, native: true };
+}
+async function queue(source: string, keyCol: string, id: string, fields: Row, actor: string) {
+  await sql`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values (${source}, ${id}, ${keyCol}, 'set', ${sql.json(fields as never)}, ${actor})`;
 }
