@@ -2681,3 +2681,55 @@ try {
 })();
 
 } catch (e) { console.warn("hub screen failed to load", e); }
+
+/* from HubUi: Confirm the trial and fact find (hub home), run in AMA OS */
+(function(){
+function $(i){return document.getElementById(i);}
+function esc(t){return String(t==null?'':t).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function post(b){return window.AMA_HUB_POST(b);}
+var opts=null, bk=null;
+var MEMS=['1 Per Week','Kickstarter','Gold','Unlimited'], PROMOS=['No promotion - normal pricing','Registration Week','Birthday Party','Event / Special Offer','School Promo Offer Free Uniform','Referral $50 off'];
+var FF=[['bkWhyNow','whyNow'],['bkScore','score'],['bkTf','tf'],['bkDm','dm'],['bkDmAt','dmAt'],['bkDob1','dob1'],['bkDob2','dob2'],['bkExp','exp'],['bkDays','days'],['bkHeard','heard'],['bkRef','ref'],['bkKnow','know'],['bkMem1','mem1'],['bkMem2','mem2'],['bkPromo','promo']];
+function sel(id,label,list,v){return '<label class="hb-fl">'+label+'<select class="hb-in" id="'+id+'"><option value="">Choose...</option>'+list.map(function(o){return '<option'+(o===v?' selected':'')+'>'+esc(o)+'</option>';}).join('')+'</select></label>';}
+function FORMHTML(pr){var f=function(id,label,v,ph,type){return '<label class="hb-fl">'+label+'<input class="hb-in" id="'+id+'" type="'+(type||'text')+'" value="'+esc(v||'')+'" placeholder="'+esc(ph||'')+'"></label>';};
+return '<div class="hb-label">Fact finding</div><div class="hb-card" style="padding:12px 14px">'+
+'<p class="hb-note" style="margin:0 0 8px">Ask these on the call. They go to the instructor before the trial and fill in the recommendation tool afterwards, so nobody asks the family twice.</p>'+
+(opts.why&&opts.why.length?'<label class="hb-fl">Main reason<select class="hb-in" id="bkWhyCat"><option value="">Choose...</option>'+opts.why.map(function(w){return '<option'+(w===pr.whyCat?' selected':'')+'>'+esc(w)+'</option>';}).join('')+'</select></label>':'')+
+'<label class="hb-fl">Why: in their words<textarea class="hb-in" id="bkWhy" rows="3" placeholder="e.g. He is shy at school and we want him to build confidence.">'+esc(pr.why||'')+'</textarea></label>'+
+'<label class="hb-fl">Why now: what has happened that made them look now?<textarea class="hb-in" id="bkWhyNow" rows="2" placeholder="e.g. Started a new school this term and is finding it hard.">'+esc(pr.whyNow||'')+'</textarea></label>'+
+sel('bkScore','How important is this to them? (out of 10)',['10','9','8','7','6','5','4','3','2','1'],pr.score)+
+sel('bkTf','When do they want to see a change?',['4 weeks','8 weeks','3 months','6 months','12 months','No fixed timeframe'],pr.tf)+
+f('bkDm','Who decides about joining?',pr.dm,'e.g. Mum and Dad together')+
+sel('bkDmAt','Will they all be at the trial?',['Yes','No','Not sure'],pr.dmAt)+
+sel('bkExp','Done martial arts before?',['No, first time','Yes, another style or club','Yes, trained at AMA before'],pr.exp)+
+f('bkDays','Days and times that suit them',pr.days,'e.g. Tuesdays after school, Saturday mornings')+
+sel('bkHeard','How did they hear about AMA?',['Google search','Google Maps','Facebook or Instagram','Friend or family','A current member','Walked or drove past','School or community event','Birthday party','Other'],pr.heard)+
+f('bkRef','Referred by a current member? Their name',pr.ref,'Leave blank if not')+
+'<label class="hb-fl">Anything the instructor should know (medical, shy, learning needs)<textarea class="hb-in" id="bkKnow" rows="2">'+esc(pr.know||'')+'</textarea></label></div>'+
+'<details class="hb-card" id="bkRecBox" style="padding:12px 14px;margin-top:12px"'+(pr.mem1||bk.rec?' open':'')+'><summary style="cursor:pointer;font-weight:600">Add a recommendation now (optional)</summary>'+
+'<p class="hb-note" style="margin:8px 0">If you already know what suits them, note it here. It fills in the recommendation tool after the trial. You can also open the full tool straight after booking.</p>'+
+sel('bkMem1','Membership: first student',MEMS,pr.mem1)+sel('bkMem2','Membership: second student (if there is one)',MEMS,pr.mem2)+
+sel('bkPromo','Promotion',PROMOS,pr.promo)+
+'<label class="hb-fl">Notes for the recommendation (staff only)<textarea class="hb-in" id="bkRec" rows="3" placeholder="e.g. Sibling may join too. Can only do Tuesdays. Ask about the 2x a week plan.">'+esc(bk.rec||'')+'</textarea></label></details>';}
+function val(i){var e=$(i);return e?e.value.trim():'';}
+function confirmTile(el,out,r,cid,id,loc){
+(function(){var j={ok:true,why:r.whyOpts||[],cals:(opts&&opts.cals)||[],pre:{first:r.first,last:r.last,phone:r.phone,email:r.email,kid1:r.kid1,kid2:r.kid2}};
+if($('hbBkBody'))$('hbBkBody').innerHTML='';
+opts=j; var pr=Object.assign({},j.pre||{},r.ff||{}); bk={pre:pr,rec:(r.ff&&r.ff.rec)||r.rec||''};
+var kids=[r.kid1,r.kid2].filter(Boolean); if(!kids.length)kids=[(el.querySelector('b')||{}).textContent||'Student'];
+var dobs=[pr.dob1||'',pr.dob2||''];
+out.innerHTML='<div class="hb-label">Confirm the trial</div><label class="hb-fl">How did it go?<select class="hb-in" id="cfStatus"><option>Called and confirmed</option><option>Texted, they confirmed</option><option>Left a message</option><option>No answer</option><option>Fact finding only</option></select></label>'+
+kids.map(function(k,i){return '<label class="hb-fl">Date of birth: '+esc(k)+'<input class="hb-in" id="cfDob'+i+'" type="date" value="'+esc(dobs[i]||'')+'"></label>';}).join('')+
+FORMHTML(pr)+'<div class="hb-nav" style="flex-wrap:wrap;margin:12px 0"><button class="hb-save" type="button" id="cfSave">Save</button><span class="hb-msg" id="cfMsg"></span></div><p class="hb-note">Every question is optional. Main reason and Why go into the same GHL fields as the online trial form, so they show on the trial list and the instructors\' trial text.</p>';
+$('cfSave').onclick=function(){
+var b=this, msg=$('cfMsg'); b.disabled=true; msg.textContent='Saving...';
+var ff={}; FF.forEach(function(x){if($(x[0]))ff[x[1]]=val(x[0]);});
+post({kind:'trialff',cid:cid,eventId:id||'',loc:loc||'',cls:el.getAttribute('data-cls')||'',when:el.getAttribute('data-when')||'',parent:r.parent||'',phone:r.phone||'',
+status:val('cfStatus'),why:val('bkWhy'),whyCat:val('bkWhyCat'),recNotes:val('bkRec'),ff:ff,kids:kids.map(function(k,i){return {name:k,dob:val('cfDob'+i)};})}).then(function(x){
+if(x&&x.ok){out.innerHTML='<span class="hb-ok">Saved. The instructor will see it on the trial details.</span>';}else{b.disabled=false;msg.innerHTML='<span class="hb-bad">'+esc(x&&x.error||'Not saved')+'</span>';}
+}).catch(function(){b.disabled=false;msg.innerHTML='<span class="hb-bad">Not saved. Try again.</span>';});
+};
+})();
+}
+window.AMA_FF_CONFIRM=function(out,r,t){var el={getAttribute:function(k){return ({'data-cls':t.cls||'','data-when':t.when||''})[k]||'';},querySelector:function(){return {textContent:t.who||'Student'};}};out.classList.add('ffwrap');confirmTile(el,out,r,t.cid,t.id,t.loc);};
+})();

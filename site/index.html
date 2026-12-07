@@ -115,7 +115,12 @@
       .trial { grid-template-columns: 70px 1fr; } .trial > :last-child { grid-column: 2; justify-self: start; }
       .nc b, .wc b { font-size: 24px; }
     }
-  </style>
+      /* 7 Dec 2026: the hub's fact-find form (hubscreens.js) in AMA OS's look */
+    .ffwrap .hb-label { font-weight: 700; margin: 10px 0 6px; } .ffwrap .hb-card { border: 1px solid var(--line, #dfe5e1); border-radius: 12px; background: var(--card, #fff); }
+    .ffwrap .hb-fl { display: block; margin: 8px 0; font-size: 13px; color: var(--muted, #5b6b62); } .ffwrap .hb-in { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; padding: 8px 10px; border: 1px solid var(--line, #cfd8d2); border-radius: 8px; font: inherit; font-size: 15px; color: inherit; background: var(--bg, #fff); }
+    .ffwrap .hb-note { font-size: 13px; color: var(--muted, #5b6b62); } .ffwrap .hb-nav { display: flex; gap: 8px; align-items: center; } .ffwrap .hb-save { background: var(--green, #1b7a3d); color: #fff; border: 0; border-radius: 999px; padding: 9px 18px; font: inherit; font-weight: 700; cursor: pointer; }
+    .ffwrap .hb-ok { color: var(--green, #1b7a3d); font-weight: 600; } .ffwrap .hb-bad { color: #b3261e; font-weight: 600; } .ffwrap summary { margin: 2px 0; }
+</style>
 </head>
 <body>
   <div class="gate" id="gate">
@@ -1531,10 +1536,10 @@
     var TMV = { open: '' };
     function trialPanel(t) {
       var ymdT = new Date(t.t).toLocaleDateString('en-CA', { timeZone: 'Australia/Sydney' }), tomorrow = ymdT === new Date(Date.now() + 864e5).toLocaleDateString('en-CA', { timeZone: 'Australia/Sydney' });
-      return '<div class="box tmp" data-id="' + esc(t.id) + '" style="margin:4px 0 10px"><div class="chips">' + (t.cid ? '<button type="button" class="chip tma" data-a="info">See details</button><button type="button" class="chip tma" data-a="cb">Confirmed</button>' : '') +
+      return '<div class="box tmp" data-id="' + esc(t.id) + '" style="margin:4px 0 10px"><div class="chips">' + (t.cid ? '<button type="button" class="chip tma" data-a="info">See details</button>' + (hubRoleKey() !== 'instructor' ? '<button type="button" class="chip tma" data-a="ff">' + (t.src === 'confirmed' ? 'View or edit fact find' : 'Confirm and fact find') + '</button>' : '') + '<button type="button" class="chip tma" data-a="cb">Confirmed</button>' : '') +
         (t.cid && tomorrow ? '<button type="button" class="chip tma" data-a="c24">24-hour call</button>' : '') + (!t.past ? '<button type="button" class="chip tma" data-a="move">Change class or time</button>' : '') +
         '<button type="button" class="chip tma" data-a="book">Rebook (Book a trial)</button>' + (['mark', 'mady', 'bianca', 'sarah', 'busra'].indexOf(ME.first) > -1 ? '<button type="button" class="chip tma" data-a="rm">Remove</button>' : '') +
-        '</div><div class="tmo"></div><p class="tsum">Confirming with the full fact finding and the recommendation tool are still in the hub.</p></div>';
+        '</div><div class="tmo"></div><p class="tsum">The recommendation tool is still in the hub (moving across this week).</p></div>';
     }
     function trialPanelBind(box) {
       Array.prototype.forEach.call(box.querySelectorAll('.tma'), function (b) { b.onclick = function () {
@@ -1561,6 +1566,7 @@
           }); return; }
         out.innerHTML = '<p class="note">Loading…</p>';
         hubAct({ kind: 'trialinfo', cid: t.cid }).then(function (r) { if (!r || !r.ok) { out.innerHTML = '<p class="msg err">' + esc((r && r.error) || 'Could not load.') + '</p>'; return; }
+          if (a === 'ff' && window.AMA_FF_CONFIRM) { window.AMA_FF_CONFIRM(out, r, { cid: t.cid, id: t.id, loc: t.loc, cls: t.cls, when: when, who: t.who }); return; } // 7 Dec 2026: the hub's confirm and fact-find form
           if (a === 'info') { var row = function (k, v) { return v ? '<p style="margin:6px 0"><span class="tsum" style="display:block">' + k + '</span>' + v + '</p>' : ''; };
             out.innerHTML = row('Parent', esc(r.parent)) + row('Mobile', r.phone ? '<a href="tel:' + esc(String(r.phone).replace(/\s/g, '')) + '">' + esc(r.phone) + '</a>' : '') + row('Email', esc(r.email)) + row('Students', esc(r.kids)) + row('Why they are coming', esc(r.why)) +
               (function (x) { x = x || {}; return row('Why now', esc(x.whyNow)) + row('Importance', x.score ? esc(x.score) + ' out of 10' : '') + row('Wants a change within', esc(x.tf)) + row('Decision maker', esc((x.dm || '') + (x.dmAt ? ' (all at the trial: ' + x.dmAt + ')' : ''))) + row('Martial arts before', esc(x.exp)) + row('Days and times that suit', esc(x.days)) + row('Good to know', esc(x.know)) + row('Heard about AMA', esc(x.heard)) + row('Referred by', esc(x.ref)) + row('Recommended', esc([x.mem1, x.mem2].filter(Boolean).join(' + ') + (x.promo ? ' (' + x.promo + ')' : ''))); })(r.ff) + /* 7 Dec 2026: the hub's labels (ffRows), not raw field names */ row('Notes for the recommendation', esc(r.rec) + (r.bookedBy ? ' <span class="tsum">(booked by ' + esc(r.bookedBy) + ')</span>' : '')) + (r.link ? '<a href="' + esc(r.link) + '" target="_blank" rel="noopener">Open in GHL &#8599;</a>' : ''); return; }
