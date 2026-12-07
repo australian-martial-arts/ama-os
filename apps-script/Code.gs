@@ -3680,7 +3680,7 @@ function hubRoute_(body) {
 }
 
 /* 26 Nov 2026 (Mark): hub levels (Role column on Hub staff). owner = Ridvan. full = full-access admin (Mark, Sarah, Hakan, Busra). Owner and full get every power, including the old Mark-or-Sarah-only ones. marketing = Laurie (on his own). admin = Bianca, Mady, Tate. junior = junior admin (Dilek, Justyn, Claire): trials, enrolments and students only. instructor = instructors and other staff. */
-const HUBROLE = { owners: ['ridvan', 'mark', 'sarah', 'hakan', 'busra'], managers: ['mark', 'sarah', 'hakan', 'ridvan', 'busra'],
+const HUBROLE = { owners: ['ridvan', 'mark', 'sarah', 'hakan', 'busra', 'tate'], managers: ['mark', 'sarah', 'hakan', 'ridvan', 'busra', 'tate'],
   juniorKinds: ['mvid', 'ionb', 'mediaopt', 'stocklist', 'whoami', 'myaccess', 'instrday', 'trainreq', 'trainmine', 'ui', 'dashboard', 'links', 'help', 'hubreq', 'promo', 'shifts', 'ihub', 'staff', 'ppf',
     'trialinfoev', 'trialopts', 'trialslots', 'trialbook', 'trialff', 'trialinfo', 'check', 'checksave', 'trialcallback', 'ghlcid', 'trialmove', 'trialcall24', 'trialphones', 'tcresend', 'followups', 'followupdone',
     'chaselist', 'chaseaction', 'nmlist', 'nmaction', 'reflist', 'refaction', 'liveatt', 'famsearch', 'family', 'famnote', 'stucard', 'myday', 'mywork', 'todo', 'clog', 'upcoming', 'upclass', 'skills', 'myavail'] };
@@ -3782,6 +3782,7 @@ function hubRouteIn_(body, who) {
     if (body.kind === 'camphub') return campHub_(who, body);
   if (body.kind === 'xmashub') return xmasHub_(who, body);
     if (body.kind === 'campupdate') return campUpdate_(who, body);
+    if (body.kind === 'campaddday') return campAddDay_(who, body);
     if (body.kind === 'campsquare') return campSquareSet_(who, body);
     if (body.kind === 'campmove') return campMove_(who, body);
     if (body.kind === 'campapprove') return campApprove_(who, body);
@@ -5892,7 +5893,7 @@ function holdSignRaw_(b) {
 // Built from: Enrolments, Cancellations, Holds, Trial follow-up and Recommendations tabs, Student counts,
 // GHL trial calendars, the Enquiries pipeline and the staff recommendation form.
 // Rebuilt every 30 minutes by hubMgmtWarm (run installMgmtWarm once) so the page opens instantly.
-const MGMT = { viewers: ['mark', 'sarah', 'hakan', 'ridvan', 'busra', 'laurie', 'phu'], noMoney: ['laurie', 'phu'], /* 16 Nov 2026 (Mark): Phu (senior instructor) sees everything except money */ marketingOnly: ['laurie'], cacheKey: 'mgmt_v1', cacheSecs: 2700, lookbackDays: 182, aheadDays: 30,
+const MGMT = { viewers: ['mark', 'sarah', 'hakan', 'ridvan', 'busra', 'laurie', 'phu','tate'], noMoney: ['laurie', 'phu'], /* 16 Nov 2026 (Mark): Phu (senior instructor) sees everything except money */ marketingOnly: ['laurie'], cacheKey: 'mgmt_v1', cacheSecs: 2700, lookbackDays: 182, aheadDays: 30,
   weeklySms: false /* 1 Nov 2026 (Mark): off - the 9am executive meeting text and page replace it */,           // Monday 8am summary to the viewers (wording approved by Mark 23 Oct)
   countReminder: true,       // 1st of the month, 9am: update student numbers from EFC (approved by Mark 23 Oct)
   countReminderTo: ['mark'],
@@ -9898,7 +9899,7 @@ function setupAbsenteesTab() {
 const ABS = {
   tab: 'Absentees',
   silenceDays: 90,
-  sendOn: true, // approved by Mark 26 Oct 2026
+  sendOn: false, // approved by Mark 26 Oct 2026. 7 Dec 2026 (Mark): OFF - families were annoyed by the automated 'we miss you' texts. Comes back in 2027, tied to the new sign-in system and more conversational.
   fourteenFrom: new Date(2026, 9, 26, 21, 20), // the 14-day Zap writes "14" in Days absent from here on
   heads: { // head / senior instructors per school (from Mark, 26 Oct)
     Marrickville: ['Mark', 'Sarah', 'Hakan', 'Lincoln', 'Georgia', 'Scarlett', 'Mady', 'Bianca'],
@@ -12451,7 +12452,7 @@ function mgmtLabel_(l, k) {
 // Money waiting, gradings, team activity and EFC data health, for the management dashboard.
 function mgmtExtra_(who, b) {
   const nm = String(who && who.name || '').toLowerCase().split(' ')[0];
-  if (['mark', 'sarah', 'hakan', 'ridvan', 'busra', 'laurie', 'phu'].indexOf(nm) < 0) return { ok: false, error: 'Management only.' }; const money = nm !== 'laurie' && nm !== 'phu', cache = CacheService.getScriptCache(), key = 'mgextra1';
+  if (['mark', 'sarah', 'hakan', 'ridvan', 'busra', 'laurie', 'phu', 'tate'].indexOf(nm) < 0) return { ok: false, error: 'Management only.' }; const money = nm !== 'laurie' && nm !== 'phu', cache = CacheService.getScriptCache(), key = 'mgextra1';
   let o = null;
   if (!(b && b.fresh)) { try { const hit = cache.get(key); if (hit) o = JSON.parse(hit); } catch (e) { } }
   if (!o) {
@@ -12590,7 +12591,7 @@ function reqLoadMissed1Nov() {
 /* 1 Nov 2026 (Mark): How to use the hub. Everyone gets the hub guide; management also gets the dashboard guide. Content is HELP_DOCS (below). */
 function helpDocs_(who) {
   const me = String((who && who.name) || '').toLowerCase().split(' ')[0];
-  const mg = ['mark', 'sarah', 'hakan', 'ridvan', 'busra', 'laurie', 'phu'].indexOf(me) >= 0;
+  const mg = ['mark', 'sarah', 'hakan', 'ridvan', 'busra', 'laurie', 'phu', 'tate'].indexOf(me) >= 0;
   const all = (typeof HELP_DOCS !== 'undefined' && HELP_DOCS) || [];
   return { ok: true, docs: all.filter(function (s) { return s.d === 'hub' || mg; }) };
 }
@@ -13879,7 +13880,7 @@ function evt_(who, b) {
 }
 
 /* 26 Nov 2026 (Mark): AMA Stars. Families earn stars (classes from EFC, gradings, parties, camp days, Parents' Night Out, Growth Day, referrals, engagement) and spend them on rewards. Every rate and reward is editable in the hub. Off until Mark switches it on; only activity after switch-on earns. */
-const STARS = { tab: 'Stars ledger', cols: ['At', 'Family', 'Mobile', 'Source', 'Ref', 'Stars', 'Note', 'By'], tally: 'Stars class tally', tallyCols: ['Member ID', 'Total classes', 'Updated'], prop: 'STARS_CFG', admins: ['mark', 'sarah', 'hakan', 'ridvan'], staff: ['mark', 'sarah', 'hakan', 'ridvan', 'busra'],
+const STARS = { tab: 'Stars ledger', cols: ['At', 'Family', 'Mobile', 'Source', 'Ref', 'Stars', 'Note', 'By'], tally: 'Stars class tally', tallyCols: ['Member ID', 'Total classes', 'Updated'], prop: 'STARS_CFG', admins: ['mark', 'sarah', 'hakan', 'ridvan'], staff: ['mark', 'sarah', 'hakan', 'ridvan', 'busra', 'tate'],
   def: { on: false, expireMonths: 12, earn: { cls: 1, grading: 15, party: 50, camp: 5, pno: 10, cgd: 10, referral: 100, review: 25, engage: 10 },
     rewards: [{ s: 150, t: '$10 pro shop voucher' }, { s: 300, t: '$25 pro shop voucher' }, { s: 400, t: '10% off a birthday party' }, { s: 600, t: '$50 pro shop voucher' }, { s: 1000, t: 'Free birthday party' }] },
   labels: { cls: 'Each class attended (from EFC)', grading: 'Each grading', party: 'Hosting a birthday party', camp: 'Each day of holiday camp', pno: "Each Parents' Night Out", cgd: 'Coming to Community Growth Day', referral: 'Each friend who joins (referral)', review: 'Leaving a Google review', engage: 'Engaging with us (social tag, helping at an event, feedback)' },
@@ -15056,7 +15057,7 @@ function payEosReply_(schools, st, body, N, U, mob) {
   }
   if (EOS.ack) try { sendSms_(mob, done.length ? 'Thanks, updated: ' + done.join(', ') + '.' + (notes.length ? ' Busra will check the rest.' : '') : 'Thanks, Busra will check this.'); } catch (e) { }
 }
-function payClockTick2() { try { payClockTick(); } catch (e) { Logger.log('clock: ' + e); } try { payLeaveTick_(); } catch (e) { Logger.log('leave: ' + e); } try { payEosTick_(); } catch (e) { Logger.log('eos: ' + e); } try { payCoverTick_(); } catch (e) { Logger.log('cover: ' + e); } try { payPreTick_(); } catch (e) { Logger.log('pre: ' + e); } try { partyTick_(); } catch (e) { Logger.log('party: ' + e); } }
+function payClockTick2() { try { amaosOutboxTick(); } catch (e) { Logger.log('amaos outbox: ' + e); } try { amaosHoldsPush(); } catch (e) { Logger.log('amaos push: ' + e); } /* 7 Dec 2026: AMA OS changes into the sheets + fresh flow tabs (no free timers left) */ try { payClockTick(); } catch (e) { Logger.log('clock: ' + e); } try { payLeaveTick_(); } catch (e) { Logger.log('leave: ' + e); } try { payEosTick_(); } catch (e) { Logger.log('eos: ' + e); } try { payCoverTick_(); } catch (e) { Logger.log('cover: ' + e); } try { payPreTick_(); } catch (e) { Logger.log('pre: ' + e); } try { partyTick_(); } catch (e) { Logger.log('party: ' + e); } }
 function payTicksSetup() {
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'payClockTick') ScriptApp.deleteTrigger(t); });
   if (!ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'payClockTick2'; })) ScriptApp.newTrigger('payClockTick2').timeBased().everyMinutes(5).create();
@@ -18570,7 +18571,7 @@ const PNOPUB = {
   minAge: 3, maxAge: 12, // 1 Dec 2026: was stuck inside the comment above (ages showed 'undefined' and every booking was refused)
   where: 'AMA Marrickville, Studio 35/142 Addison Rd, Marrickville', school: 'Marrickville',
   pageUrl: 'https://train.australianmartialarts.com.au/parents-night-out-christmas-2026', refundHours: 48, coordinator: 'Hakan', // GHL page 'Christmas Parents Night Out 2026' in the AMA Admin Hub funnel
-  parentTextsOn: true, staffAlertOn: false, remindOn: true // 27 Nov 2026: parent confirmation and day-before texts approved with go live; staff alert waits for Mark's OK
+  parentTextsOn: true, staffAlertOn: false, remindOn: true, emailOn: true // 7 Dec 2026 (Mark): confirmation email approved (wording 7 Dec 2:18pm). 27 Nov 2026: parent confirmation and day-before texts approved with go live; staff alert waits for Mark's OK
 };
 function pnoPubSheets_() { return { E: staffSheet_(EVT.pno.ev, EVT.evCols), P: staffSheet_(EVT.pno.pp, EVT.ppCols) }; }
 function pnoPubJ_(s) { try { const o = JSON.parse(s || '{}'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } }
@@ -18691,6 +18692,7 @@ function pnoPubAfterPaid_(id) {
   const sent = [];
   if (PNOPUB.parentTextsOn) { const e = normalisePhone_(rs[0].mobile); if (e && sendSms_(e, pnoPubConfirmText_(rs))) sent.push('confirm sent'); }
   if (PNOPUB.staffAlertOn) { const m = payPersonMobile_(String(PNOPUB.coordinator).toLowerCase()); if (m && sendSms_(m, pnoPubStaffText_(rs))) sent.push('staff alerted'); }
+  if (PNOPUB.emailOn) { try { if (pnoPubEmail_(rs)) sent.push('email sent'); } catch (e) { Logger.log('pnoPubEmail_ ' + e); } } // 7 Dec 2026 (Mark)
   if (sent.length) { const P = pnoPubSheets_().P; rs.forEach(function (r) { r.data.texts = sent.join(', '); P.getRange(r.row, 7).setValue(JSON.stringify(r.data)); }); }
 }
 function pnoPubKids_(rs) { const n = rs.map(function (r) { return String(r.name).trim().split(/\s+/)[0]; }); return n.length < 2 ? n[0] : n.slice(0, -1).join(', ') + ' and ' + n[n.length - 1]; }
@@ -18881,15 +18883,35 @@ function campCheckPaid_() {
   if (!sqReady_()) return 0;
   const sh = campSheet_(), v = sh.getDataRange().getValues(), H = v[0].map(String);
   const c = function (h) { return H.indexOf(h); }, cSt = c('Status'), cRef = c('Payment ref'), cPaid = c('Paid at'), cAt = c('At');
+  let n = 0;
+
+  // (1) held bookings -> paid
   const open = []; v.forEach(function (r, i) { if (i && /^held/i.test(String(r[cSt])) && r[cRef] && (!(r[cAt] instanceof Date) || Date.now() - r[cAt].getTime() < 3 * 864e5)) open.push(i); });
-  if (!open.length) return 0;
-  const ids = open.map(function (i) { return String(v[i][cRef]); }).filter(function (x, k, a) { return a.indexOf(x) === k; });
-  const paid = {}; (sq_('/orders/batch-retrieve', { location_id: sqLocation_(), order_ids: ids.slice(0, 100) }).orders || []).forEach(function (o) {
-    const due = o.net_amount_due_money ? o.net_amount_due_money.amount : null;
-    if (o.state === 'COMPLETED' || (o.tenders && o.tenders.length && due === 0)) paid[o.id] = 1;
-  });
-  let n = 0; const doneIds = {}; open.forEach(function (i) { if (paid[String(v[i][cRef])]) { sh.getRange(i + 1, cSt + 1).setValue('paid'); sh.getRange(i + 1, cPaid + 1).setValue(new Date()); n++; doneIds[String(v[i][H.indexOf('Booking ID')])] = 1; } });
-  Object.keys(doneIds).forEach(function (id) { try { campAfterPaid_(id); } catch (e) { Logger.log('campAfterPaid_ ' + e); } });
+  if (open.length) {
+    const ids = open.map(function (i) { return String(v[i][cRef]); }).filter(function (x, k, a) { return a.indexOf(x) === k; });
+    const paid = {}; (sq_('/orders/batch-retrieve', { location_id: sqLocation_(), order_ids: ids.slice(0, 100) }).orders || []).forEach(function (o) {
+      const due = o.net_amount_due_money ? o.net_amount_due_money.amount : null;
+      if (o.state === 'COMPLETED' || (o.tenders && o.tenders.length && due === 0)) paid[o.id] = 1;
+    });
+    const doneIds = {}; open.forEach(function (i) { if (paid[String(v[i][cRef])]) { sh.getRange(i + 1, cSt + 1).setValue('paid'); sh.getRange(i + 1, cPaid + 1).setValue(new Date()); n++; doneIds[String(v[i][H.indexOf('Booking ID')])] = 1; } });
+    Object.keys(doneIds).forEach(function (id) { try { campAfterPaid_(id); } catch (e) { Logger.log('campAfterPaid_ ' + e); } });
+  }
+
+  // (2) add-a-day top-ups on already-paid bookings -> stamp 'Top-up paid at'
+  try {
+    const col = campTopupCols_(sh);           // from camp-addday.gs; ensures the columns exist
+    const vt = sh.getDataRange().getValues();
+    const openT = []; vt.forEach(function (r, i) { if (i && r[col.ref - 1] && !r[col.paid - 1]) openT.push(i); });
+    if (openT.length) {
+      const tids = openT.map(function (i) { return String(vt[i][col.ref - 1]); }).filter(function (x, k, a) { return a.indexOf(x) === k; });
+      const tpaid = {}; (sq_('/orders/batch-retrieve', { location_id: sqLocation_(), order_ids: tids.slice(0, 100) }).orders || []).forEach(function (o) {
+        const due = o.net_amount_due_money ? o.net_amount_due_money.amount : null;
+        if (o.state === 'COMPLETED' || (o.tenders && o.tenders.length && due === 0)) tpaid[o.id] = 1;
+      });
+      openT.forEach(function (i) { if (tpaid[String(vt[i][col.ref - 1])]) { sh.getRange(i + 1, col.paid).setValue(new Date()); n++; } });
+    }
+  } catch (e) { Logger.log('camp topup check ' + e); }
+
   return n;
 }
 function campPaySafe_(id, total, email, mobile) { try { return campPayUrl_(id, total, email, mobile); } catch (e) { Logger.log('campPayUrl_ ' + e); return ''; } }
@@ -19017,10 +19039,11 @@ function campBookingList_(rows, noMoney, showTest) {
   const by = {};
   rows.forEach(function (r) {
     const st = String(r.Status || ''); if (/^TEST/i.test(st) && !showTest) return;
-    const id = String(r['Booking ID']); const o = by[id] = by[id] || { id: id, parent: (r['Parent first'] + ' ' + r['Parent last']).trim(), mobile: r.Mobile, email: r.Email, status: st, kids: [], total: 0, ref: r['Payment ref'] || '', at: r.At instanceof Date ? Utilities.formatDate(r.At, CONFIG.timezone, 'd MMM') : '' };
+    const id = String(r['Booking ID']); const o = by[id] = by[id] || { id: id, parent: (r['Parent first'] + ' ' + r['Parent last']).trim(), mobile: r.Mobile, email: r.Email, status: st, kids: [], total: 0, owing: 0, ref: r['Payment ref'] || '', at: r.At instanceof Date ? Utilities.formatDate(r.At, CONFIG.timezone, 'd MMM') : '' };
     o.kids.push({ row: r._row, child: r.Child, days: String(r.Days || ''), count: r['Day count'] }); o.total += Number(r.Total) || 0;
+    if (r['Top-up ref'] && !r['Top-up paid at']) o.owing += Number(r['Top-up owing']) || 0;
   });
-  return Object.keys(by).map(function (k) { const o = by[k]; if (noMoney) delete o.total; return o; }).reverse();
+  return Object.keys(by).map(function (k) { const o = by[k]; if (noMoney) { delete o.total; delete o.owing; } return o; }).reverse();
 }
 function campReferrals_(rows) {
   const n = {}; rows.forEach(function (r) { const m = /^Referred by (\w+) \((.*)\)/.exec(String(r['Heard about'] || '')); if (m) { const k = m[2] + ' (' + m[1] + ')'; n[k] = (n[k] || 0) + 1; } });
@@ -21424,7 +21447,7 @@ function dpaRecord_(days) {
 // 16 Nov 2026 (Mark): "We missed you" button on Live attendance. A teacher taps it for a regular who did not come today.
 // One text per family per day. Never to families on hold or serving notice. Off until Mark approves the wording.
 const MISSYOU = {
-  on: true, // approved by Mark 16 Nov 2026
+  on: false, // approved by Mark 16 Nov 2026. 7 Dec 2026 (Mark): OFF until the 2027 version (new sign-in system, more conversational)
   tab: 'Missed you texts',
   kid: "Hi {parent}, we missed {student} at {class} today! Hope everything is okay. We'd love to see them at their next class. {teacher}, AMA {school}",
   adult: "Hi {student}, we missed you at {class} today! Hope everything is okay. See you at your next class. {teacher}, AMA {school}"
@@ -21459,7 +21482,7 @@ function liveAttMiss_(who, b, ymd, today) {
   }
   const to = adult ? sFirst : pFirst;
   if (b.preview) return { ok: true, preview: true, msg: msg, to: to, on: MISSYOU.on };
-  if (!MISSYOU.on) return { ok: false, error: 'Not switched on yet (waiting for Mark to approve the wording).' };
+  if (!MISSYOU.on) return { ok: false, error: '"We missed you" texts are switched off for now (Mark, 7 Dec). Give the family a call instead if needed.' };
   let res = 'Not sent';
   try {
     if (!ghlContactIdByPhone_(e164)) { const nm = (adult ? sFull : String(row[H['Parent']] || '')).trim().split(/\s+/); ghlPost_('/contacts/upsert', { locationId: CONFIG.locationId, firstName: nm[0] || '', lastName: nm.slice(1).join(' '), phone: e164 }); }
@@ -24475,6 +24498,7 @@ function amaosWrite_(b) {
     if (r && r.ok) { try { amaosSyncTab_(TRIALCHECK.tab); } catch (e) { } }
     return r;
   }
+  if (b.act === 'outbox') { amaosOutboxTick(); return { ok: true }; } // 7 Dec 2026: AMA OS asks the hub to copy its changes in straight away
   if (b.act === 'route') {
     /* 27 Nov 2026 (Mark): AMA OS runs hub actions AS the signed-in staff member (matched by mobile on Hub staff, must be Active),
        through the hub's own handler, so the hub's permissions, texts, notes and logs apply exactly as in the hub. Allow-listed kinds only. */
@@ -24490,7 +24514,7 @@ function amaosWrite_(b) {
   }
   return { ok: false, error: 'Not available from AMA OS yet.' };
 }
-const AMAOS_ROUTE = ['approvals', 'apprhold', 'cxapprove', 'traindecide', 'mywork', 'mwtick', 'partyupdate', 'check', 'checksave', 'reqlist', 'reqact', 'trialopts', 'trialslots', 'trialbook', 'hubreq', 'shifts', 'failpay', 'stars', 'absvideo', 'liveatt', 'reflist', 'partyhub', 'pvlist', 'camphub', 'stocklist', 'stockmove', 'links', 'ihub', 'staff', 'trainreq', 'ppf', 'skills', 'myavail', 'epblist', 'epbtoken', 'epbnewstaff', 'epbsave', 'payroster', 'payshift', 'payshiftdel', 'payextra', 'payweek', 'payleave', 'payleaveact', 'paycover', 'paycoverset', 'paystaff', 'payclosed', 'headleave', 'holdlist', 'holdaction', 'holdextend', 'cxlist', 'cxsent', 'cxaction', 'chaselist', 'chaseaction', 'followups', 'followupdone', 'replylist', 'replydone', 'replyundo', 'nmlist', 'nmaction', 'abslist', 'absaction', 'abstext', 'abslogin', 'absnsi', 'absnsilist', 'refaction', 'trialinfo', 'trialcallback', 'trialcall24', 'trialmove', 'trialremove', 'gradelist', 'gradesave', 'gradefix', 'pvbook', 'pvstatus', 'pvavail', 'campupdate', 'campapprove', 'campswap', 'campmove', 'efcatt', 'efcchecks', 'efclive', 'efcuse', 'partylinks', 'partysettings', 'partysupplier', 'shopsales', 'shopcheckout', 'shopcancel', 'shopstatus', 'stockitem', 'trialff', 'winback', 'myday', 'todo', 'promo', 'tcresend', 'reclog', 'reclast', 'trialinfoev', 'tcabsenttext', 'camplink', 'campcash', 'printreq', 'camptexts', 'pnotexts', 'moves', 'evcal', 'upd']; // 27 Nov 2026: grows one feature at a time
+const AMAOS_ROUTE = ['approvals', 'apprhold', 'cxapprove', 'traindecide', 'mywork', 'mwtick', 'partyupdate', 'check', 'checksave', 'reqlist', 'reqact', 'trialopts', 'trialslots', 'trialbook', 'hubreq', 'shifts', 'failpay', 'stars', 'absvideo', 'liveatt', 'reflist', 'partyhub', 'pvlist', 'camphub', 'stocklist', 'stockmove', 'links', 'ihub', 'staff', 'trainreq', 'ppf', 'skills', 'myavail', 'epblist', 'epbtoken', 'epbnewstaff', 'epbsave', 'payroster', 'payshift', 'payshiftdel', 'payextra', 'payweek', 'payleave', 'payleaveact', 'paycover', 'paycoverset', 'paystaff', 'payclosed', 'headleave', 'holdlist', 'holdaction', 'holdextend', 'cxlist', 'cxsent', 'cxaction', 'chaselist', 'chaseaction', 'followups', 'followupdone', 'replylist', 'replydone', 'replyundo', 'nmlist', 'nmaction', 'abslist', 'absaction', 'abstext', 'abslogin', 'absnsi', 'absnsilist', 'refaction', 'trialinfo', 'trialcallback', 'trialcall24', 'trialmove', 'trialremove', 'gradelist', 'gradesave', 'gradefix', 'pvbook', 'pvstatus', 'pvavail', 'campupdate', 'campapprove', 'campswap', 'campmove', 'efcatt', 'efcchecks', 'efclive', 'efcuse', 'partylinks', 'partysettings', 'partysupplier', 'shopsales', 'shopcheckout', 'shopcancel', 'shopstatus', 'stockitem', 'trialff', 'winback', 'myday', 'todo', 'promo', 'tcresend', 'reclog', 'reclast', 'trialinfoev', 'tcabsenttext', 'camplink', 'campcash', 'printreq', 'camptexts', 'pnotexts', 'moves', 'evcal', 'upd', 'trialphones','cgd','curr','mkreq','mvid','clog','mdspam','reqadd','reqhistory','holdrecord','holdreport','cancel','caudit','cxdone','cxfast','cxlookup','retention','mcdone','mclist','mcstart','upclass','gcans','gcask','gcget','gcwho','gnums','gradepace','gradesend','ldg','prepadd','preplink','preplist','preppaid','prepsess','prepview','pno','xmashub','camprefund','pvaddinst','instrday','ionb','myaccess','perflog','staffcfg','trainmine','execaction','execemail','execget','execnote','gmoney','mgmt','mgmtextra','mgmtpeople','partners','ytd','family','famnote','famsearch','ghlcid','mediaopt','stucard','stuinfo','docopen','help','upcoming']; // 27 Nov 2026: grows one feature at a time
 function amaosLiveNow() { Logger.log(JSON.stringify(amaosLiveTick_())); }
 function amaosTrialsNow() { const d = hubDashboard_({ name: 'AMA OS', role: 'admin' }); CacheService.getScriptCache().remove('amaos_trh'); Logger.log(JSON.stringify(amaosTrialsPush_()) + ' | trials in hub: ' + (d.trials || []).length); }
 function amaosSyncTab_(tab) {
@@ -24836,7 +24860,7 @@ function revRebuild29Nov() { const r = revTick_(280000, false); Logger.log(r.don
 const EVCAL = { tab: 'Events calendar', year: 2027, live: false, ghlOn: false, textsOn: false,
   pageBase: 'https://ama-os.train-ama.com/events/', soonDays: 60,
   headers: ['Id', 'On', 'Title', 'Kind', 'Job', 'Look', 'Schools', 'Start', 'End', 'Times', 'Ages', 'Price', 'Cap', 'Booking', 'Link', 'Blurb', 'Owners', 'Data', 'Updated by', 'Updated at'],
-  editors: ['mark', 'sarah', 'hakan', 'ridvan', 'busra', 'laurie'],
+  editors: ['mark', 'sarah', 'hakan', 'ridvan', 'busra', 'laurie','tate'],
   schools: ['Marrickville', 'Concord', 'Sydenham', 'Auburn', 'Sylvania'],
   bookings: ['Free booking', 'Camp page', "Parents' Night Out page", 'Prep sessions', 'Grading (Toolkit)', 'Enquire', 'Info only'],
   jobs: ['Lead', 'Retention', 'Revenue', 'Brand', 'Ops'],
@@ -25540,3 +25564,535 @@ function holdReportCheck1Dec() { const r = holdReport_({ name: 'Mark' }); const 
 function rikuHoldLook1Dec() { const sh = holdSheet_(), v = sh.getDataRange().getValues(), C = {}; HOLD.headers.forEach(function (h, i) { C[h] = i; }); v.forEach(function (r, i) { if (!/miekk/i.test(String(r[C['Students']]) + ' ' + String(r[C['Account holder']]))) return; Logger.log('row ' + (i + 1) + ' | ' + r[C['Request ID']] + ' | ' + r[C['Status']] + ' | ' + holdYmdText_(r[C['Freeze starts']]) + ' to ' + holdYmdText_(r[C['Freeze ends']]) + ' | weeks ' + r[C['Weeks']] + ' | by ' + r[C['Taken by']] + ' | EFC ' + r[C['EFC actioned by']] + ' | agreement ' + r[C['Agreement sent at']] + ' | ext ' + r[C['Extends']]); }); }
 // 1 Dec 2026 (Mark): the Miekk-oja 'Record the hold' row duplicated H5164 (14-28 Jan) but started today. Set it aside (not deleted).
 function rikuHoldFix1Dec() { const sh = holdSheet_(), C = {}; HOLD.headers.forEach(function (h, i) { C[h] = i; }); const id = String(sh.getRange(58, C['Request ID'] + 1).getValue()); if (id !== 'HOLD-OLD-261201140736') { Logger.log('row 58 is ' + id + ' - nothing changed'); return; } sh.getRange(58, C['Status'] + 1).setValue('declined - duplicate of H5164 (14 Jan to 28 Jan 2027), recorded by mistake'); const n = C['Notes'] + 1; sh.getRange(58, n).setValue(String(sh.getRange(58, n).getValue()) + ' Set aside 1 Dec: duplicate of H5164.'); try { listBump_('abs'); } catch (e) { } Logger.log('set aside ' + id); }
+
+
+/* ============================================================ CAMP: ADD A DAY (2 Dec 2026, Tate)
+   Adds one camp day to a child on an existing booking, re-prices the WHOLE booking at the
+   current rate (5+ days -> the fivePlus rate, i.e. $70/day instead of $80), and makes a fresh
+   payment link for the new total.
+   - Unpaid ("held") booking: new Square link for the new total is returned.
+   - Paid booking: the day is added and the shortfall is reported; money is NOT touched
+     automatically (collect the difference at the desk or send a link from the booking row).
+   Paste this block near the other camp functions (e.g. just after campAddDay-related code, or
+   anywhere at top level in Code.gs). Then wire the route in (see note at the bottom). */
+function campAddDay_(who, b) {
+  if (typeof mgmtCanSee_ === 'function' && !mgmtCanSee_(who)) return { ok: false, error: 'Management only.' };
+  const id = String((b && b.id) || '').trim(), child = String((b && b.child) || '').trim();
+  let add = (b && b.days && b.days.length) ? b.days : (b && b.day ? [b.day] : []);
+  add = add.map(function (d) { return String(d).trim(); }).filter(Boolean);
+  if (!id) return { ok: false, error: 'Need the booking.' };
+  const valid = {}; campDays_().forEach(function (d) { valid[d.date] = d; });
+
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const sh = campSheet_(), v = sh.getDataRange().getValues(), H = v[0].map(String), c = function (h) { return H.indexOf(h); };
+    const cId = c('Booking ID'), cChild = c('Child'), cDays = c('Days'), cCount = c('Day count'),
+          cPer = c('Price per day'), cTotal = c('Total'), cStatus = c('Status'), cAt = c('At'), cMob = c('Mobile'), cEmail = c('Email');
+
+    let ix = -1;
+    for (let i = 1; i < v.length; i++) {
+      if (String(v[i][cId]) === id && (!child || String(v[i][cChild]).trim().toLowerCase() === child.toLowerCase())) { ix = i; break; }
+    }
+    if (ix < 0) return { ok: false, error: 'Booking not found.' };
+    const r = v[ix];
+    const days = String(r[cDays] || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean);
+    const paidNow = /^paid/i.test(String(r[cStatus] || ''));
+
+    // read any outstanding top-up on this row (columns self-provision)
+    const col = campTopupCols_(sh);
+    const exRef = sh.getRange(ix + 1, col.ref).getValue();
+    const exPaidAt = sh.getRange(ix + 1, col.paid).getValue();
+    const exOwe = (exRef && !exPaidAt) ? (Number(sh.getRange(ix + 1, col.owing).getValue()) || 0) : 0;
+
+    // --- preview: no days chosen yet -> show what they already have ---
+    if (!add.length) {
+      return { ok: true, preview: true, child: String(r[cChild] || ''), paid: paidNow, owing: exOwe,
+        booked: days.map(function (d) { return { date: d, label: (valid[d] && valid[d].label) || d }; }),
+        count: days.length, per: Number(r[cPer]) || 0, total: Number(r[cTotal]) || 0 };
+    }
+
+    // --- validate days to add ---
+    add = add.filter(function (x, k, a) { return a.indexOf(x) === k; });
+    const bad = add.filter(function (d) { return !valid[d]; });
+    if (bad.length) return { ok: false, error: 'Not a camp day: ' + bad.join(', ') };
+    const already = add.filter(function (d) { return days.indexOf(d) > -1; });
+    if (already.length) return { ok: false, error: 'Already booked for ' + already.map(function (d) { return valid[d].label || d; }).join(', ') + '.' };
+    if (CAMP.live) {
+      const taken = campTaken_(campRows_());
+      const full = add.filter(function (d) { return (taken[d] || 0) >= CAMP.cap; });
+      if (full.length) return { ok: false, error: full.map(function (d) { return valid[d].label || d; }).join(', ') + (full.length > 1 ? ' are' : ' is') + ' full.' };
+    }
+
+    const newDays = days.concat(add).sort();
+    const bookedOn = r[cAt] instanceof Date ? r[cAt] : new Date();
+    const p = campPrice_(newDays.length, bookedOn);
+    const oldTotal = Number(r[cTotal]) || 0;
+
+    // write new days + price for this child
+    sh.getRange(ix + 1, cDays + 1).setValue(newDays.join(', '));
+    sh.getRange(ix + 1, cCount + 1).setValue(newDays.length);
+    sh.getRange(ix + 1, cPer + 1).setValue(p.per);
+    sh.getRange(ix + 1, cTotal + 1).setValue(p.total);
+
+    const addedLabels = add.map(function (d) { return valid[d].label || d; }).join(', ');
+
+    if (paidNow) {
+      // actually-paid = oldTotal minus whatever was already outstanding; new link covers the cumulative owing
+      const owing = Math.max(0, (p.total - oldTotal) + exOwe);
+      if (owing <= 0) {
+        return { ok: true, added: add, label: addedLabels, total: p.total, per: p.per, paid: true, owing: 0,
+          message: 'Added ' + addedLabels + '. Booking is now $' + p.total + ' at $' + p.per + '/day — already covered, nothing more to collect.' };
+      }
+      const topup = campTopupLink_(id, owing, String(r[cEmail] || ''), String(r[cMob] || ''), ix + 1);
+      const msg = topup
+        ? 'Added ' + addedLabels + '. Booking is now $' + p.total + ' at $' + p.per + '/day. Send the link below for the $' + owing + ' owing.'
+        : 'Added ' + addedLabels + '. Booking is now $' + p.total + ', so $' + owing + ' is owing (Square not connected — collect at the desk).';
+      return { ok: true, added: add, label: addedLabels, total: p.total, per: p.per, paid: true, owing: owing, pay: topup, message: msg };
+    }
+
+    // unpaid: regenerate the booking's single link for the combined new total (covers all children on it)
+    let bookingTotal = 0; for (let i = 1; i < v.length; i++) { if (String(v[i][cId]) === id) bookingTotal += (i === ix ? p.total : (Number(v[i][cTotal]) || 0)); }
+    const link = campPayFresh_(id, bookingTotal, String(r[cEmail] || ''), String(r[cMob] || ''));
+    return { ok: true, added: add, label: addedLabels, total: bookingTotal, per: p.per, paid: false, pay: link,
+      message: 'Added ' + addedLabels + '. Booking is now $' + bookingTotal + ' (this child $' + p.total + ' at $' + p.per + '/day).' };
+  } finally { lock.releaseLock(); }
+}
+
+/* Square payment link for the FULL booking total (unpaid). Idempotency key includes the amount so a
+   re-price yields a NEW link. Writes the shared order id to Payment ref on every row of the booking. */
+function campPayFresh_(id, total, email, mobile) {
+  if (!sqReady_() || !(total > 0)) return '';
+  const m9 = String(mobile || '').replace(/\D/g, '').slice(-9);
+  const body = { idempotency_key: 'camp-' + id + '-' + Math.round(total * 100), description: 'AMA Holiday Camp ' + id, payment_note: 'Holiday camp booking ' + id,
+    quick_pay: { name: 'AMA Holiday Ninja Camp (booking ' + id + ')', price_money: { amount: Math.round(total * 100), currency: 'AUD' }, location_id: sqLocation_() },
+    checkout_options: { redirect_url: CAMP.pageUrl + '?paid=' + encodeURIComponent(id), ask_for_shipping_address: false }, pre_populated_data: {} };
+  if (email) body.pre_populated_data.buyer_email = email;
+  if (m9.length === 9 && m9[0] === '4') body.pre_populated_data.buyer_phone_number = '+61' + m9;
+  const j = sq_('/online-checkout/payment-links', body), link = j.payment_link || {};
+  const sh = campSheet_(), v = sh.getDataRange().getValues(), H = v[0].map(String), cId = H.indexOf('Booking ID'), cRef = H.indexOf('Payment ref');
+  v.forEach(function (r, i) { if (i && String(r[cId]) === String(id)) sh.getRange(i + 1, cRef + 1).setValue(link.order_id || ''); });
+  return link.url || '';
+}
+
+/* Square link for ONLY the owing on an already-paid booking (top-up for added days). Records the order
+   id + owing on the child's row (sheetRow) so the card/preview show "$X owing" and campCheckPaid_ clears
+   it when paid. Leaves Payment ref alone. */
+function campTopupLink_(id, owing, email, mobile, sheetRow) {
+  if (!sqReady_() || !(owing > 0)) return '';
+  const m9 = String(mobile || '').replace(/\D/g, '').slice(-9);
+  const body = { idempotency_key: 'camp-' + id + '-topup-' + Math.round(owing * 100),
+    description: 'AMA Holiday Camp ' + id + ' - extra day', payment_note: 'Holiday camp extra day ' + id,
+    quick_pay: { name: 'AMA Holiday Ninja Camp - extra day (booking ' + id + ')', price_money: { amount: Math.round(owing * 100), currency: 'AUD' }, location_id: sqLocation_() },
+    checkout_options: { redirect_url: CAMP.pageUrl + '?paid=' + encodeURIComponent(id), ask_for_shipping_address: false }, pre_populated_data: {} };
+  if (email) body.pre_populated_data.buyer_email = email;
+  if (m9.length === 9 && m9[0] === '4') body.pre_populated_data.buyer_phone_number = '+61' + m9;
+  const j = sq_('/online-checkout/payment-links', body), link = j.payment_link || {};
+  const sh = campSheet_(), col = campTopupCols_(sh);
+  if (sheetRow && link.order_id) { sh.getRange(sheetRow, col.ref).setValue(link.order_id); sh.getRange(sheetRow, col.paid).setValue(''); sh.getRange(sheetRow, col.owing).setValue(owing); }
+  return link.url || '';
+}
+
+/* Make sure the three top-up columns exist; returns their 1-based column numbers. Safe to call often. */
+function campTopupCols_(sh) {
+  sh = sh || campSheet_();
+  let H = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String);
+  ['Top-up ref', 'Top-up paid at', 'Top-up owing'].forEach(function (name) {
+    if (H.indexOf(name) < 0) { sh.getRange(1, sh.getLastColumn() + 1).setValue(name); H = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String); }
+  });
+  return { ref: H.indexOf('Top-up ref') + 1, paid: H.indexOf('Top-up paid at') + 1, owing: H.indexOf('Top-up owing') + 1 };
+}
+
+/* TEST FIRST (like Mark's campSquareTestLink9Nov): makes a real $1 top-up-style Square link and logs
+   the URL. Pay it in Square, then refund. Confirms the top-up link path + columns work. */
+function campTopupTest9Nov() {
+  campTopupCols_(campSheet_()); // provisions the columns
+  const url = campTopupLink_('TOPUPTEST', 1, '', '', 0); // row 0 = don't write to any booking row
+  Logger.log(url || 'No link (Square not connected?)');
+}
+
+// 7 Dec 2026: read-only. Cancellations logged since 23 Nov, to check the executive meeting stop count
+function cxCheck7Dec() { const ss = SpreadsheetApp.openById(HOLD.sheetId), t = hubRows_(ss, HUBDASH.cancelTab), H = {}; t.head.forEach(function (h, i) { H[h] = i; }); const from = new Date(2026, 10, 23), tz = CONFIG.timezone; let wk = 0, wkN = 0; const by = {}; t.rows.forEach(function (r) { const d = hubDay_(r[H['Logged at']]); if (!d || d < from) return; const st = String(r[H['Status']] || ''), n = Number(r[H['Student count']]) || 1, who = String(r[H['Account holder']] || ''); const inWk = d >= new Date(2026, 10, 30) && d < new Date(2026, 11, 7); const counted = !hubIsTest_(who) && !/withdrawn|saved|stayed|staying|^duplicate/i.test(st); if (inWk && counted) { wk += n; wkN++; } Logger.log(Utilities.formatDate(d, tz, 'EEE d MMM') + ' | ' + (r[H['Trains at']] || '-') + ' | n=' + n + ' | ' + st + ' | last ' + (r[H['Last class']] ? Utilities.formatDate(hubDay_(r[H['Last class']]) || new Date(0), tz, 'd MMM') : '-') + ' | by ' + (r[H['Taken by']] || '') + (counted ? '' : ' | NOT COUNTED') + (hubIsTest_(who) ? ' TEST' : '')); }); Logger.log('Mon 30 Nov - Sun 6 Dec: ' + wk + ' students from ' + wkN + ' families'); }
+
+// 7 Dec 2026: read-only. Starts vs stops for the last 6 weeks, and the same weeks in earlier years (History tab), for Mark's meeting
+function startStopCheck7Dec() {
+  const ss = SpreadsheetApp.openById(HOLD.sheetId), tz = CONFIG.timezone, DAY = 864e5, f = function (d) { return Utilities.formatDate(d, tz, 'd MMM yy'); };
+  const m9 = function (v) { return holdLast9_(String(v || '')); };
+  const mon = function (y) { const d = new Date(y, 9, 26); const off = (d.getDay() + 6) % 7; if (off > 3) d.setDate(d.getDate() + (7 - off)); else d.setDate(d.getDate() - off); return d; };
+  const enT = hubRows_(ss, HUBDASH.enrolTab), EH = {}; enT.head.forEach(function (h, i) { EH[h] = i; });
+  const en = []; enT.rows.forEach(function (r) { const d = hubDay_(r[EH['Enrolled date']]); if (!d || hubIsTest_(r[EH['Student name']])) return; en.push({ d: d, loc: String(r[EH['Location']] || ''), m9: m9(r[EH['Mobile']]), nm: String(r[EH['Student name']] || '').toLowerCase().split(/\s+/)[0], full: String(r[EH['Package']] || '') ? 1 : 0 }); });
+  mgmtEnrolDedupe_(en);
+  const cT = hubRows_(ss, HUBDASH.cancelTab), CH = {}; cT.head.forEach(function (h, i) { CH[h] = i; });
+  const cx = []; let saves = 0; cT.rows.forEach(function (r) { const d = hubDay_(r[CH['Logged at']]); if (!d || hubIsTest_(r[CH['Account holder']])) return; const st = String(r[CH['Status']] || ''); if (/^duplicate/i.test(st)) return; if (/outside( the)? hub/i.test(st) && !String(r[CH['Trains at']] || '')) return; const n = Number(r[CH['Student count']]) || 1; if (/^saved|withdrawn|stayed|staying/i.test(st)) { cx.push({ d: d, n: n, saved: 1, loc: String(r[CH['Trains at']] || '') }); return; } cx.push({ d: d, n: n, loc: String(r[CH['Trains at']] || '') }); });
+  const H = histRead_();
+  const out = [];
+  [2022, 2023, 2024, 2025, 2026].forEach(function (y) {
+    const a = mon(y), b = new Date(a.getTime() + 42 * DAY);
+    let s = 0, p = 0; const wk = [];
+    for (let w = 0; w < 6; w++) { const wa = new Date(a.getTime() + w * 7 * DAY), wb = new Date(wa.getTime() + 7 * DAY); let ws = 0, wp = 0;
+      if (y === 2026) { en.forEach(function (e) { if (e.d >= wa && e.d < wb) ws++; }); cx.forEach(function (c) { if (!c.saved && c.d >= wa && c.d < wb) wp += c.n; }); }
+      else { H.forEach(function (h) { if (h.d >= wa && h.d < wb) { if (h.type === 'Start') ws++; else if (h.type === 'Stop') wp++; } }); }
+      s += ws; p += wp; wk.push(ws + '/' + wp); }
+    const ya = new Date(y, 0, 1), yb = new Date(y, 11, 7); let ys = 0, yp = 0;
+    H.forEach(function (h) { if (h.d >= ya && h.d < yb && h.d < HIST.hubFrom) { if (h.type === 'Start') ys++; else if (h.type === 'Stop') yp++; } });
+    if (y === 2026) { en.forEach(function (e) { if (e.d >= HIST.hubFrom && e.d < yb) ys++; }); cx.forEach(function (c) { if (!c.saved && c.d >= HIST.hubFrom && c.d < yb) yp += c.n; }); }
+    Logger.log('Y ' + y + ' | ' + f(a) + ' to ' + f(new Date(b.getTime() - DAY)) + ' | starts ' + s + ' | stops ' + p + ' | net ' + (s - p) + ' | weeks s/p ' + wk.join(' ') + ' | year to 6 Dec: starts ' + ys + ' stops ' + yp + ' net ' + (ys - yp));
+  });
+  const a = mon(2026), byL = {}; en.forEach(function (e) { if (e.d >= a) { byL[e.loc] = byL[e.loc] || [0, 0, 0]; byL[e.loc][0]++; } }); cx.forEach(function (c) { if (c.d >= a) { byL[c.loc] = byL[c.loc] || [0, 0, 0]; if (c.saved) byL[c.loc][2] += c.n; else byL[c.loc][1] += c.n; } });
+  Logger.log('L 2026 by school (starts/stops/saved): ' + JSON.stringify(byL));
+  const hs = {}; H.forEach(function (h) { const k = h.d.getFullYear(); hs[k] = hs[k] || {}; hs[k][h.type] = (hs[k][h.type] || 0) + 1; }); Logger.log('L history rows by year: ' + JSON.stringify(hs));
+}
+
+// 7 Dec 2026: read-only. Leads (GHL opportunities) by pipeline, year and month, plus 2026 first-touch channels, for Mark
+function leadsCheck7Dec() {
+  const tz = CONFIG.timezone, ym = function (d) { return Utilities.formatDate(d, tz, 'yyyy-MM'); };
+  const p = ghlFetch_('/opportunities/pipelines', { locationId: CONFIG.locationId });
+  const out = {}, enqM = {}, enqSrc = {}, cids = {};
+  (p.pipelines || []).forEach(function (pipe) {
+    let params = { location_id: CONFIG.locationId, pipeline_id: pipe.id, limit: 100 }, n = 0;
+    for (let pg = 0; pg < 150; pg++) {
+      const r = ghlFetch_('/opportunities/search', params), ops = r.opportunities || [];
+      ops.forEach(function (o) { const d = new Date(o.createdAt || o.dateAdded || 0); if (isNaN(d) || d.getFullYear() < 2000) return; n++;
+        const y = d.getFullYear(); out[pipe.name] = out[pipe.name] || {}; out[pipe.name][y] = (out[pipe.name][y] || 0) + 1;
+        if (/enquir/i.test(pipe.name)) { enqM[ym(d)] = (enqM[ym(d)] || 0) + 1; const s = y + ' ' + mgmtSrc_(o.source); enqSrc[s] = (enqSrc[s] || 0) + 1; if (y === 2026) cids[o.contactId || ''] = ym(d); } });
+      const meta = r.meta || {}; if (!ops.length || !meta.startAfterId) break;
+      params = { location_id: CONFIG.locationId, pipeline_id: pipe.id, limit: 100, startAfter: meta.startAfter, startAfterId: meta.startAfterId };
+    }
+    Logger.log('P ' + pipe.name + ' | total ' + n + ' | by year ' + JSON.stringify(out[pipe.name] || {}));
+  });
+  Logger.log('M enquiries by month ' + JSON.stringify(Object.keys(enqM).sort().map(function (k) { return k + ':' + enqM[k]; })));
+  Logger.log('S enquiry source field by year ' + JSON.stringify(enqSrc));
+  const L = leadRead_(), ch = {};
+  Object.keys(cids).forEach(function (c) { const k = L[c]; const key = cids[c] + ' ' + (k && k.channel ? k.channel : 'not looked up'); ch[key] = (ch[key] || 0) + 1; });
+  Logger.log('C 2026 channel by month ' + JSON.stringify(Object.keys(ch).sort().map(function (k) { return k + ':' + ch[k]; })));
+  const camp = {}; Object.keys(cids).forEach(function (c) { const k = L[c]; if (k && k.campaign) { const key = k.campaign; camp[key] = (camp[key] || 0) + 1; } });
+  Logger.log('U 2026 UTM campaigns ' + JSON.stringify(camp));
+}
+
+// 7 Dec 2026: read-only. Every GHL pipeline by month (unique contacts too), to count leads since Laurie started (end of March)
+function leadsByMonth7Dec() {
+  const tz = CONFIG.timezone, ym = function (d) { return Utilities.formatDate(d, tz, 'yyyy-MM'); };
+  const p = ghlFetch_('/opportunities/pipelines', { locationId: CONFIG.locationId });
+  const allC = {}, since = new Date(2026, 2, 23);
+  (p.pipelines || []).forEach(function (pipe) {
+    let params = { location_id: CONFIG.locationId, pipeline_id: pipe.id, limit: 100 }; const mo = {};
+    for (let pg = 0; pg < 150; pg++) {
+      const r = ghlFetch_('/opportunities/search', params), ops = r.opportunities || [];
+      ops.forEach(function (o) { const d = new Date(o.createdAt || o.dateAdded || 0); if (isNaN(d)) return; mo[ym(d)] = (mo[ym(d)] || 0) + 1;
+        const c = o.contactId || ''; if (c && !/birthday/i.test(pipe.name)) { if (!allC[c] || d < allC[c].d) allC[c] = { d: d, p: pipe.name }; } });
+      const meta = r.meta || {}; if (!ops.length || !meta.startAfterId) break;
+      params = { location_id: CONFIG.locationId, pipeline_id: pipe.id, limit: 100, startAfter: meta.startAfter, startAfterId: meta.startAfterId };
+    }
+    if (Object.keys(mo).length) Logger.log('P ' + pipe.name + ' ' + JSON.stringify(Object.keys(mo).sort().map(function (k) { return k.slice(5) + ':' + mo[k]; })));
+  });
+  const uniq = {}; let pre = 0, post = 0; Object.keys(allC).forEach(function (c) { const x = allC[c]; if (x.d >= since) { post++; uniq[ym(x.d)] = (uniq[ym(x.d)] || 0) + 1; } else pre++; });
+  Logger.log('U unique people (not birthday parties) first seen before 23 Mar: ' + pre + ' | since: ' + post + ' | by month ' + JSON.stringify(Object.keys(uniq).sort().map(function (k) { return k.slice(5) + ':' + uniq[k]; })));
+}
+
+// 7 Dec 2026: read-only. Christmas PNO bookings: status, test or real, what was saved, payment state (for Laurie's check)
+function pnoCheck7Dec() {
+  const ev = pnoPubEvent_(), rows = pnoPubRows_(ev.id);
+  Logger.log('event ' + ev.id + ' | rows ' + rows.length + ' | places taken ' + pnoPubTaken_(rows));
+  rows.forEach(function (r) { const d = r.data, test = /test/i.test(r.status) || /australianmartialarts\.com\.au$/i.test(d.email || '') || /test|zz/i.test(String(d.parent || '') + ' ' + r.name);
+    Logger.log((test ? 'TEST ' : 'REAL ') + d.bookingId + ' | ' + r.status + ' | ' + Utilities.formatDate(r.at instanceof Date ? r.at : new Date(0), CONFIG.timezone, 'd MMM h:mma') + ' | child ' + (r.name ? 'yes' : 'NO') + ', age ' + (d.age || 'NO') +
+      ' | medical ' + (d.medical ? (d.medical === 'None' ? 'none given' : 'yes') : 'NO') + ' | pick-up ' + (d.collectors ? 'yes' : 'NO') + ' | emergency ' + (d.emergency ? 'yes' : 'NO') + ' | photos ' + (d.photos || 'NO') + ' | email ' + (d.email ? 'yes' : 'NO') +
+      ' | paid ' + (d.paid || '') + (d.paidAt ? ' ' + d.paidAt : '') + ' | payRef ' + (d.payRef ? 'yes' : 'NO') + ' | texts ' + (d.texts || 'none') + (d.note ? ' | note ' + d.note : '') + ' | source ' + (d.source || '') + ' / ' + (d.track || '')); });
+}
+
+/* 7 Dec 2026 (Mark): PNO confirmation email after payment, through GHL from the AMA email (wording approved by Mark 7 Dec) */
+function pnoPubEmailText_(rs) {
+  const d0 = rs[0].data, first = String(d0.parent || '').trim().split(/\s+/)[0], tot = rs.reduce(function (a, r) { return a + (Number(r.data.price) || PNOPUB.price); }, 0);
+  const L = ['Hi ' + first + ',', '', "You're all booked for AMA's " + PNOPUB.title + '! Here are your details.', '', 'Booking: ' + d0.bookingId];
+  rs.forEach(function (r) { L.push(String(r.name).trim() + (r.data.age ? ' (age ' + r.data.age + ')' : '')); });
+  L.push('Total paid: $' + tot, '', 'When: ' + PNOPUB.label + '. Drop-off ' + PNOPUB.start + ', pick-up ' + PNOPUB.end, 'Where: AMA Marrickville, Studio 35/142 Addison Rd, Marrickville', '',
+    'The night includes martial arts games, Christmas challenges and craft, and a pizza dinner. Christmas outfits and Santa hats welcome!', '',
+    "Pick-up: we'll only release children to the people you listed on your booking.", '',
+    "Know another family who'd love a night off? Send them this link to save their spot: " + pnoPubShare_(d0.bookingId), '',
+    'Need to change something or have a question? Just reply to this email or call us on (02) 9569 1943.', '', 'See you on the 19th!', 'The AMA team');
+  return { subject: "You're booked for AMA's " + PNOPUB.title, text: L.join('\n') };
+}
+function pnoPubEmail_(rs) {
+  const to = String(rs[0].data.email || '').trim(); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) return false;
+  const cid = ghlContactIdByPhone_(normalisePhone_(rs[0].mobile)); if (!cid) return false;
+  const m = pnoPubEmailText_(rs), html = m.text.split('\n').map(function (l) { return l.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/(https:\/\/\S+)/g, '<a href="$1">$1</a>'); }).join('<br>');
+  const r = ghlPost_('/conversations/messages', { type: 'Email', contactId: cid, emailTo: to, subject: m.subject, html: html, message: m.text });
+  if (!(r.code >= 200 && r.code < 300)) { Logger.log('pnoPubEmail_ ' + r.code + ' ' + String(r.body).slice(0, 200)); return false; }
+  return true;
+}
+// 7 Dec 2026 (Mark): send the new confirmation email to the family who booked on 6 Dec (booked before the email existed). Run once.
+function pnoEmailCatchUp7Dec() {
+  const rs = pnoPubFamily_('PX1206822DC'); if (!rs.length) { Logger.log('booking not found'); return; }
+  if (rs.some(function (r) { return /email sent/.test(String(r.data.texts || '')); })) { Logger.log('already emailed'); return; }
+  const ok = pnoPubEmail_(rs); Logger.log('email ' + (ok ? 'sent' : 'NOT sent') + ' to the ' + rs.length + '-child booking');
+  if (ok) { const P = pnoPubSheets_().P; rs.forEach(function (r) { r.data.texts = String(r.data.texts || '') + ', email sent'; P.getRange(r.row, 7).setValue(JSON.stringify(r.data)); }); }
+}
+// 7 Dec 2026: read-only preview of the PNO email for the 6 Dec booking
+function pnoEmailPreview7Dec() { const rs = pnoPubFamily_('PX1206822DC'); const m = pnoPubEmailText_(rs); Logger.log(m.subject + ' || ' + m.text.replace(/\n/g, ' / ')); }
+
+// 7 Dec 2026: read-only. Every 2026 start and stop (weekly sheets + hub) against who is enrolled in EFC now (EFC live). For Mark.
+function efcAudit7Dec() {
+  const ss = SpreadsheetApp.openById(HOLD.sheetId), tz = CONFIG.timezone, DAY = 864e5, today = hubStartOfDay_(new Date()), y0 = new Date(2026, 0, 1);
+  const f = function (d) { return d ? Utilities.formatDate(d, tz, 'd MMM') : '-'; };
+  const toks = function (s) { return stuKey_(s).split(' ').filter(function (t) { return t.length > 1; }); };
+  const fl = function (s) { const t = toks(s); return t.length >= 2 ? t[0] + ' ' + t[t.length - 1] : (t[0] || ''); };
+  const day = function (x) { if (x instanceof Date) return hubStartOfDay_(x); const mm = String(x || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return mm ? new Date(+mm[1], +mm[2] - 1, +mm[3]) : null; };
+  const lv = ss.getSheetByName(EFC_LIVE.tab).getDataRange().getValues(), L = {}; lv[0].forEach(function (h, i) { L[String(h).trim()] = i; });
+  const efc = {}, efcList = [];
+  for (let i = 1; i < lv.length; i++) { const r = lv[i], nm = String(r[L['Student']] || ''); if (!nm) continue; const o = { nm: nm, school: String(r[L['School']] || ''), en: day(r[L['Enrolled on']]), last: day(r[L['Last attended']]), inv: String(r[L['Next invoice']] || ''), amt: r[L['Next amount']] };
+    efcList.push(o); efc[fl(nm)] = efc[fl(nm)] || []; efc[fl(nm)].push(o); }
+  const starts = [], stops = [];
+  const hs = ss.getSheetByName(HIST.tab).getDataRange().getValues();
+  for (let i = 1; i < hs.length; i++) { const r = hs[i], d = r[1] instanceof Date ? r[1] : null; if (!d || d < y0 || d >= HIST.hubFrom) continue;
+    const o = { nm: String(r[3] || ''), school: String(r[0] || ''), d: d, by: staffAlias_(r[8]) || 'Not recorded', src: 'weekly sheet' };
+    if (r[2] === 'Start') starts.push(o); else if (r[2] === 'Stop') stops.push(o); }
+  const et = hubRows_(ss, HUBDASH.enrolTab), EH = {}; et.head.forEach(function (h, i) { EH[h] = i; });
+  const byCol = ['Taken by', 'Processed by', 'Entered by', 'Staff', 'Recommended by'].filter(function (h) { return EH[h] !== undefined; })[0];
+  Logger.log('H enrol by-column: ' + byCol + ' | headers: ' + et.head.slice(0, 30).join(', '));
+  et.rows.forEach(function (r) { const d = hubDay_(r[EH['Enrolled date']]); if (!d || d < HIST.hubFrom || hubIsTest_(r[EH['Student name']])) return;
+    starts.push({ nm: String(r[EH['Student name']] || ''), school: String(r[EH['Location']] || ''), d: d, by: staffAlias_(byCol ? r[EH[byCol]] : '') || 'Not recorded', src: 'hub' }); });
+  const ct = hubRows_(ss, HUBDASH.cancelTab), CH = {}; ct.head.forEach(function (h, i) { CH[h] = i; });
+  ct.rows.forEach(function (r) { const d = hubDay_(r[CH['Logged at']]); if (!d || d < y0 || hubIsTest_(r[CH['Account holder']])) return; const st = String(r[CH['Status']] || ''); if (/^duplicate|^saved|withdrawn|stayed|staying/i.test(st)) return;
+    String(r[CH['Students']] || '').split(/\s*,\s*|\s+and\s+|\s*&\s*/).filter(String).forEach(function (n) { let nm = n.trim(); if (toks(nm).length < 2) { const sur = toks(r[CH['Account holder']]).pop(); if (sur) nm += ' ' + sur; }
+      stops.push({ nm: nm, school: String(r[CH['Trains at']] || ''), d: d, last: hubDay_(r[CH['Last class']]) || hubDay_(r[CH['Notice ends']]), by: staffAlias_(r[CH['Taken by']]) || 'Not recorded', efcBy: staffAlias_(r[CH['EFC actioned by']]) || '', efcAt: hubDay_(r[CH['EFC actioned at']]), st: st, src: 'hub' }); }); });
+  const stopKey = {}; stops.forEach(function (s) { stopKey[fl(s.nm)] = 1; });
+  const startKey = {}; starts.forEach(function (s) { startKey[fl(s.nm)] = 1; });
+  const B = starts.filter(function (s) { const k = fl(s.nm); return k.indexOf(' ') > 0 && !efc[k] && !stopKey[k]; });
+  const C = stops.filter(function (s) { const k = fl(s.nm); const end = s.last || new Date(s.d.getTime() + 35 * DAY); return k.indexOf(' ') > 0 && efc[k] && end < new Date(today.getTime() - 14 * DAY) && efc[k].some(function (e) { return e.inv; }); });
+  const A = efcList.filter(function (e) { return e.en && e.en >= y0 && e.en < today && !startKey[fl(e.nm)]; });
+  const oneName = starts.filter(function (s) { return fl(s.nm).indexOf(' ') < 0; }).length + stops.filter(function (s) { return fl(s.nm).indexOf(' ') < 0; }).length;
+  const tally = function (list, key) { const t = {}; list.forEach(function (x) { const k = x[key] || 'Not recorded'; t[k] = (t[k] || 0) + 1; }); return JSON.stringify(t); };
+  Logger.log('T totals | starts ' + starts.length + ' (weekly ' + starts.filter(function (s) { return s.src !== 'hub'; }).length + ', hub ' + starts.filter(function (s) { return s.src === 'hub'; }).length + ') | stops ' + stops.length + ' | EFC enrolled now ' + efcList.length + ' (enrolled in 2026: ' + efcList.filter(function (e) { return e.en && e.en >= y0; }).length + ') | first-name-only records skipped ' + oneName);
+  Logger.log('A EFC enrolment in 2026 with no start logged: ' + A.length + ' | by school ' + tally(A, 'school'));
+  Logger.log('B start logged, not in EFC now, no stop: ' + B.length + ' | by staff ' + tally(B, 'by') + ' | by school ' + tally(B, 'school') + ' | by source ' + tally(B, 'src'));
+  Logger.log('C stop recorded, still enrolled and billing in EFC: ' + C.length + ' | taken by ' + tally(C, 'by') + ' | by school ' + tally(C, 'school') + ' | EFC marked done by ' + tally(C.filter(function (x) { return x.efcBy; }), 'efcBy'));
+  A.forEach(function (e) { Logger.log('AL ' + e.school + ' | ' + e.nm + ' | EFC enrolled ' + f(e.en) + ' | last class ' + f(e.last)); });
+  B.forEach(function (s) { Logger.log('BL ' + s.school + ' | ' + s.nm + ' | started ' + f(s.d) + ' | logged by ' + s.by + ' | ' + s.src); });
+  C.forEach(function (s) { const e = efc[fl(s.nm)][0]; Logger.log('CL ' + s.school + ' | ' + s.nm + ' | stop logged ' + f(s.d) + ' | last class ' + f(s.last) + ' | taken by ' + s.by + (s.efcBy ? ' | EFC marked done by ' + s.efcBy + ' ' + f(s.efcAt) : ' | EFC not marked done') + ' | EFC next invoice ' + e.inv + ' $' + e.amt + ' | last trained ' + f(e.last) + ' | ' + s.src); });
+}
+
+// 7 Dec 2026: EFC audit, written to its own new tab 'EFC audit 7 Dec' (nothing else changed). Adds a looser name match so near-misses are flagged, not counted.
+function efcAuditSheet7Dec() {
+  const ss = SpreadsheetApp.openById(HOLD.sheetId), tz = CONFIG.timezone, DAY = 864e5, today = hubStartOfDay_(new Date()), y0 = new Date(2026, 0, 1);
+  const toks = function (s) { return stuKey_(s).split(' ').filter(function (t) { return t.length > 1; }); };
+  const fl = function (s) { const t = toks(s); return t.length >= 2 ? t[0] + ' ' + t[t.length - 1] : (t[0] || ''); };
+  const loose = function (s) { const t = toks(s); return t.length >= 2 ? t[0].charAt(0) + ' ' + t[t.length - 1] : ''; };
+  const sur = function (s) { const t = toks(s); return t.length >= 2 ? t[t.length - 1] : ''; };
+  const day = function (x) { if (x instanceof Date) return hubStartOfDay_(x); const mm = String(x || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return mm ? new Date(+mm[1], +mm[2] - 1, +mm[3]) : null; };
+  const lv = ss.getSheetByName(EFC_LIVE.tab).getDataRange().getValues(), L = {}; lv[0].forEach(function (h, i) { L[String(h).trim()] = i; });
+  const efc = {}, efcL = {}, efcList = [];
+  for (let i = 1; i < lv.length; i++) { const r = lv[i], nm = String(r[L['Student']] || ''); if (!nm) continue; const o = { nm: nm, school: String(r[L['School']] || ''), en: day(r[L['Enrolled on']]), last: day(r[L['Last attended']]), inv: String(r[L['Next invoice']] || ''), amt: r[L['Next amount']] };
+    efcList.push(o); (efc[fl(nm)] = efc[fl(nm)] || []).push(o); (efcL[loose(nm)] = efcL[loose(nm)] || []).push(o); }
+  const starts = [], stops = [], everStart = {}, everStartL = {}, everStop = {};
+  const hs = ss.getSheetByName(HIST.tab).getDataRange().getValues();
+  for (let i = 1; i < hs.length; i++) { const r = hs[i], d = r[1] instanceof Date ? r[1] : null; if (!d) continue; const nm = String(r[3] || '');
+    if (r[2] === 'Start') { everStart[fl(nm)] = 1; everStartL[loose(nm)] = 1; } if (r[2] === 'Stop') everStop[fl(nm)] = 1;
+    if (d < y0 || d >= HIST.hubFrom) continue;
+    const o = { nm: nm, school: String(r[0] || ''), d: d, by: staffAlias_(r[8]) || 'Not recorded', src: 'Weekly sheet' };
+    if (r[2] === 'Start') starts.push(o); else if (r[2] === 'Stop') stops.push(o); }
+  const et = hubRows_(ss, HUBDASH.enrolTab), EH = {}; et.head.forEach(function (h, i) { EH[h] = i; });
+  et.rows.forEach(function (r) { const d = hubDay_(r[EH['Enrolled date']]), nm = String(r[EH['Student name']] || ''); if (!d || hubIsTest_(nm)) return; everStart[fl(nm)] = 1; everStartL[loose(nm)] = 1; if (d < HIST.hubFrom) return;
+    starts.push({ nm: nm, school: String(r[EH['Location']] || ''), d: d, by: staffAlias_(r[EH['Recommended by']]) || 'Not recorded', src: 'Hub' }); });
+  const ct = hubRows_(ss, HUBDASH.cancelTab), CH = {}; ct.head.forEach(function (h, i) { CH[h] = i; });
+  ct.rows.forEach(function (r) { const d = hubDay_(r[CH['Logged at']]); if (!d || hubIsTest_(r[CH['Account holder']])) return; const st = String(r[CH['Status']] || ''); if (/^duplicate|^saved|withdrawn|stayed|staying/i.test(st)) return;
+    String(r[CH['Students']] || '').split(/\s*,\s*|\s+and\s+|\s*&\s*/).filter(String).forEach(function (n) { let nm = n.trim(); if (toks(nm).length < 2) { const s2 = toks(r[CH['Account holder']]).pop(); if (s2) nm += ' ' + s2; }
+      everStop[fl(nm)] = 1; if (d < y0) return;
+      stops.push({ nm: nm, school: String(r[CH['Trains at']] || ''), d: d, last: hubDay_(r[CH['Last class']]) || hubDay_(r[CH['Notice ends']]), by: staffAlias_(r[CH['Taken by']]) || 'Not recorded', efcBy: staffAlias_(r[CH['EFC actioned by']]) || '', src: 'Hub' }); }); });
+  const out = [];
+  const near = function (k2, school, pool) { return (pool[k2] || []).map(function (e) { return e.nm + (e.school ? ' (' + e.school + ')' : ''); }).slice(0, 2).join('; '); };
+  // 1. Stop recorded, still enrolled and billing in EFC
+  stops.forEach(function (s) { const k = fl(s.nm); if (k.indexOf(' ') < 0 || !efc[k]) return; const end = s.last || new Date(s.d.getTime() + 35 * DAY); if (end >= new Date(today.getTime() - 14 * DAY)) return; const e = efc[k].filter(function (x) { return x.inv; })[0]; if (!e) return;
+    const recent = e.last && e.last > end; out.push(['1. Stop recorded but still billing in EFC', s.school, s.nm, s.d, s.last || '', s.by, s.efcBy ? 'Marked done in EFC by ' + s.efcBy : 'Not marked done', e.inv, e.amt, e.last || '', recent ? 'Still training after the stop: probably stayed, stop record not withdrawn' : 'Not training: EFC billing not stopped', s.src]); });
+  // 2. Start recorded, not enrolled in EFC now, no stop recorded
+  starts.forEach(function (s) { const k = fl(s.nm); if (k.indexOf(' ') < 0 || efc[k] || everStop[k]) return; const n2 = near(loose(s.nm), s.school, efcL);
+    out.push(['2. Start recorded, not in EFC now, no stop recorded', s.school, s.nm, s.d, '', s.by, '', '', '', '', n2 ? 'Possible EFC match (check spelling): ' + n2 : 'Not in EFC: never set up, or left with no stop recorded', s.src]); });
+  // 3. Enrolled in EFC in 2026, no start recorded
+  efcList.forEach(function (e) { if (!e.en || e.en < y0 || e.en >= today || everStart[fl(e.nm)]) return; const n2 = everStartL[loose(e.nm)] ? 'Possible match in starts (check spelling)' : '';
+    out.push(['3. In EFC (enrolled 2026), no start recorded', e.school, e.nm, e.en, '', '', '', e.inv, e.amt, e.last || '', n2 || 'Start not logged (or a re-enrolment / school transfer in EFC)', 'EFC']); });
+  const name = 'EFC audit 7 Dec', sh = ss.getSheetByName(name) || ss.insertSheet(name); sh.clear();
+  const head = ['Issue', 'School', 'Student', 'Date (start/stop/EFC enrolled)', 'Last class (stop)', 'Logged / taken by', 'EFC action', 'EFC next invoice', 'Next amount', 'Last trained (EFC)', 'What it looks like', 'Source'];
+  sh.getRange(1, 1, 1, head.length).setValues([head]).setFontWeight('bold').setBackground('#0d1511').setFontColor('#ffd200'); sh.setFrozenRows(1);
+  out.sort(function (a, b) { return a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0); });
+  if (out.length) { sh.getRange(2, 1, out.length, head.length).setValues(out); sh.getRange(2, 4, out.length, 2).setNumberFormat('d mmm yyyy'); sh.getRange(2, 10, out.length, 1).setNumberFormat('d mmm yyyy'); }
+  const cnt = {}; out.forEach(function (r) { const k = r[0] + ' | ' + (/Possible/.test(r[10]) ? 'possible match' : 'firm'); cnt[k] = (cnt[k] || 0) + 1; });
+  const st2 = {}; out.filter(function (r) { return /^2/.test(r[0]) && !/Possible/.test(r[10]); }).forEach(function (r) { const k = r[5]; st2[k] = (st2[k] || 0) + 1; });
+  const st1 = {}; out.filter(function (r) { return /^1/.test(r[0]); }).forEach(function (r) { const k = r[5] + (/billing not stopped/.test(r[10]) ? ' (billing)' : ' (stayed?)'); st1[k] = (st1[k] || 0) + 1; });
+  const sc3 = {}; out.filter(function (r) { return /^3/.test(r[0]) && !/Possible/.test(r[10]); }).forEach(function (r) { sc3[r[1]] = (sc3[r[1]] || 0) + 1; });
+  const mo3 = {}; out.filter(function (r) { return /^3/.test(r[0]) && !/Possible/.test(r[10]); }).forEach(function (r) { const k = Utilities.formatDate(r[3], tz, 'MM'); mo3[k] = (mo3[k] || 0) + 1; });
+  const mo2 = {}; out.filter(function (r) { return /^2/.test(r[0]) && !/Possible/.test(r[10]); }).forEach(function (r) { const k = Utilities.formatDate(r[3], tz, 'MM'); mo2[k] = (mo2[k] || 0) + 1; });
+  Logger.log('R ' + JSON.stringify(cnt)); Logger.log('S2 ' + JSON.stringify(st2)); Logger.log('S1 ' + JSON.stringify(st1)); Logger.log('S3 ' + JSON.stringify(sc3)); Logger.log('M3 ' + JSON.stringify(mo3)); Logger.log('M2 ' + JSON.stringify(mo2));
+  Logger.log('URL ' + ss.getUrl().replace(/\/edit.*$/, '') + ' gid ' + sh.getSheetId());
+}
+
+// 7 Dec 2026: read-only from EFC. Every 2026 start (enrolled on) and stop (expired on) per EFC, matched to the starts/stops we recorded. Writes tab 'EFC truth 7 Dec'.
+function efcTruth7Dec() {
+  const ss = SpreadsheetApp.openById(HOLD.sheetId), tz = CONFIG.timezone, y0 = '2026-01-01', yEnd = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
+  const toks = function (s) { return stuKey_(s).split(' ').filter(function (t) { return t.length > 1; }); };
+  const fl = function (s) { const t = toks(s); return t.length >= 2 ? t[0] + ' ' + t[t.length - 1] : (t[0] || ''); };
+  const ymd = function (x) { if (x instanceof Date) return Utilities.formatDate(x, tz, 'yyyy-MM-dd'); return String(x || '').slice(0, 10); };
+  const mem = []; let keysLogged = false;
+  EFC_API.schools.forEach(function (s) { if (!efcKey_(s)) return; const loc = efcLoc_(s);
+    ['enrolled', 'inactive'].forEach(function (status) { let cur = null, n = 0;
+      do { const r = efcGet_(s, '/version/1/locations/' + loc + '/members/query?status=' + status + '&pageSize=200' + (cur ? '&cursor=' + encodeURIComponent(cur) : ''));
+        if (r.code !== 200 || !r.body) { Logger.log('E ' + s + ' ' + status + ' ' + (r.code || r.error)); break; }
+        (r.body.records || []).forEach(function (x) { if (!keysLogged) { Logger.log('K ' + Object.keys(x).join(',')); keysLogged = true; }
+          mem.push({ school: s, id: String(x.id), nm: [x.firstName, x.lastName].filter(Boolean).join(' ').trim(), status: status, en: ymd(x.enrolledOn || x.enrolmentDate || x.joinedOn || x.createdOn), ex: ymd(x.expiredOn) }); });
+        cur = r.body.nextCursor; n++; } while (cur && n < 100); }); });
+  Logger.log('N members read ' + mem.length + ' | enrolled ' + mem.filter(function (x) { return x.status === 'enrolled'; }).length + ' | inactive ' + mem.filter(function (x) { return x.status === 'inactive'; }).length + ' | with enrol date ' + mem.filter(function (x) { return x.en; }).length);
+  const efcStart = mem.filter(function (x) { return x.en >= y0 && x.en < yEnd; }), efcStop = mem.filter(function (x) { return x.status === 'inactive' && x.ex >= y0 && x.ex < yEnd; });
+  // recorded
+  const recS = {}, recP = {};
+  const hs = ss.getSheetByName(HIST.tab).getDataRange().getValues();
+  for (let i = 1; i < hs.length; i++) { const r = hs[i], d = r[1] instanceof Date ? r[1] : null; if (!d) continue; const k = fl(r[3]); if (!k) continue; const o = { d: d, by: staffAlias_(r[8]) || 'Not recorded', school: String(r[0]) };
+    if (r[2] === 'Start') (recS[k] = recS[k] || []).push(o); else if (r[2] === 'Stop') (recP[k] = recP[k] || []).push(o); }
+  const et = hubRows_(ss, HUBDASH.enrolTab), EH = {}; et.head.forEach(function (h, i) { EH[h] = i; });
+  et.rows.forEach(function (r) { const d = hubDay_(r[EH['Enrolled date']]), k = fl(r[EH['Student name']]); if (!d || !k) return; (recS[k] = recS[k] || []).push({ d: d, by: staffAlias_(r[EH['Recommended by']]) || 'Not recorded', school: String(r[EH['Location']]) }); });
+  const ct = hubRows_(ss, HUBDASH.cancelTab), CH = {}; ct.head.forEach(function (h, i) { CH[h] = i; });
+  ct.rows.forEach(function (r) { const d = hubDay_(r[CH['Logged at']]); if (!d) return; const st = String(r[CH['Status']] || ''); if (/^duplicate|^saved|withdrawn|stayed|staying/i.test(st)) return;
+    String(r[CH['Students']] || '').split(/\s*,\s*|\s+and\s+|\s*&\s*/).filter(String).forEach(function (n) { let nm = n.trim(); if (toks(nm).length < 2) { const s2 = toks(r[CH['Account holder']]).pop(); if (s2) nm += ' ' + s2; }
+      (recP[fl(nm)] = recP[fl(nm)] || []).push({ d: d, by: staffAlias_(r[CH['Taken by']]) || 'Not recorded', school: String(r[CH['Trains at']]) }); }); });
+  const near = function (list, dstr, days) { const t = new Date(dstr + 'T12:00:00').getTime(); return (list || []).filter(function (o) { return Math.abs(o.d.getTime() - t) <= days * 864e5; })[0]; };
+  const out = [], tally = {};
+  const add = function (k, n) { tally[k] = (tally[k] || 0) + (n || 1); };
+  efcStart.forEach(function (x) { const k = fl(x.nm), hit = near(recS[k], x.en, 75); add('EFC start ' + (hit ? 'recorded' : 'NOT recorded'));
+    out.push(['Start', x.school, x.nm, x.en, x.status === 'inactive' ? 'Left ' + x.ex : 'Still enrolled', hit ? 'Recorded' : 'Not recorded as a start', hit ? hit.by : '', hit ? Utilities.formatDate(hit.d, tz, 'yyyy-MM-dd') : '']); });
+  efcStop.forEach(function (x) { const k = fl(x.nm), hit = near(recP[k], x.ex, 120); add('EFC stop ' + (hit ? 'recorded' : 'NOT recorded'));
+    out.push(['Stop', x.school, x.nm, x.ex, 'Enrolled ' + (x.en || '?'), hit ? 'Recorded' : 'Not recorded as a stop', hit ? hit.by : '', hit ? Utilities.formatDate(hit.d, tz, 'yyyy-MM-dd') : '']); });
+  // recorded 2026 but not in EFC at all
+  const inEfc = {}; mem.forEach(function (x) { inEfc[fl(x.nm)] = x; });
+  Object.keys(recS).forEach(function (k) { recS[k].forEach(function (o) { if (o.d < new Date(2026, 0, 1) || k.indexOf(' ') < 0) return; if (!inEfc[k]) { add('Recorded start, never in EFC'); out.push(['Recorded start, not in EFC at all', o.school, k, Utilities.formatDate(o.d, tz, 'yyyy-MM-dd'), '', 'Never set up in EFC (or name spelt differently)', o.by, '']); } }); });
+  Object.keys(recP).forEach(function (k) { recP[k].forEach(function (o) { if (o.d < new Date(2026, 0, 1) || k.indexOf(' ') < 0) return; const x = inEfc[k]; if (x && x.status === 'enrolled') { add('Recorded stop, still enrolled in EFC'); out.push(['Recorded stop, still enrolled in EFC', o.school, k, Utilities.formatDate(o.d, tz, 'yyyy-MM-dd'), 'Enrolled ' + x.en, 'EFC never cancelled (or the family stayed)', o.by, '']); } }); });
+  const by = function (pred) { const t = {}; out.filter(pred).forEach(function (r) { t[r[6] || 'Nobody (no record)'] = (t[r[6] || 'Nobody (no record)'] || 0) + 1; }); return JSON.stringify(t); };
+  const sch = function (list) { const t = {}; list.forEach(function (x) { t[x.school] = (t[x.school] || 0) + 1; }); return JSON.stringify(t); };
+  const mon = function (list, f) { const t = {}; list.forEach(function (x) { const k = x[f].slice(5, 7); t[k] = (t[k] || 0) + 1; }); return JSON.stringify(t); };
+  Logger.log('X EFC 2026: starts ' + efcStart.length + ' ' + sch(efcStart) + ' | stops ' + efcStop.length + ' ' + sch(efcStop));
+  Logger.log('XM starts by month ' + mon(efcStart, 'en') + ' | stops by month ' + mon(efcStop, 'ex'));
+  Logger.log('XT ' + JSON.stringify(tally));
+  Logger.log('XB unrecorded stops by school ' + JSON.stringify(out.filter(function (r) { return r[5] === 'Not recorded as a stop'; }).reduce(function (t, r) { t[r[1]] = (t[r[1]] || 0) + 1; return t; }, {})) + ' | unrecorded starts by school ' + JSON.stringify(out.filter(function (r) { return r[5] === 'Not recorded as a start'; }).reduce(function (t, r) { t[r[1]] = (t[r[1]] || 0) + 1; return t; }, {})));
+  Logger.log('XN never in EFC by who logged ' + by(function (r) { return /not in EFC at all/.test(r[0]); }) + ' | still enrolled after stop, taken by ' + by(function (r) { return /still enrolled/.test(r[0]); }));
+  const name = 'EFC truth 7 Dec', sh = ss.getSheetByName(name) || ss.insertSheet(name); sh.clear();
+  const head = ['Type', 'School', 'Student', 'EFC date (enrolled / left)', 'EFC status', 'Our record', 'Recorded by', 'Recorded date'];
+  sh.getRange(1, 1, 1, head.length).setValues([head]).setFontWeight('bold').setBackground('#0d1511').setFontColor('#ffd200'); sh.setFrozenRows(1);
+  out.sort(function (a, b) { return a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : (a[5] < b[5] ? -1 : a[5] > b[5] ? 1 : (a[3] < b[3] ? -1 : 1)); });
+  if (out.length) sh.getRange(2, 1, out.length, head.length).setValues(out);
+  Logger.log('URL #gid=' + sh.getSheetId());
+}
+
+// 7 Dec 2026: read-only from EFC. 2026 starts/stops cleaned for school transfers, re-joins and duplicate records. For Mark.
+function efcClean7Dec() {
+  const tz = CONFIG.timezone, y0 = '2026-01-01', yEnd = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
+  const toks = function (s) { return stuKey_(s).split(' ').filter(function (t) { return t.length > 1; }); };
+  const fl = function (s) { const t = toks(s); return t.length >= 2 ? t[0] + ' ' + t[t.length - 1] : (t[0] || ''); };
+  const ymd = function (x) { return String(x || '').slice(0, 10); };
+  const mem = [];
+  EFC_API.schools.forEach(function (s) { if (!efcKey_(s)) return; const loc = efcLoc_(s);
+    ['enrolled', 'inactive'].forEach(function (status) { let cur = null, n = 0;
+      do { const r = efcGet_(s, '/version/1/locations/' + loc + '/members/query?status=' + status + '&pageSize=200' + (cur ? '&cursor=' + encodeURIComponent(cur) : ''));
+        if (r.code !== 200 || !r.body) break;
+        (r.body.records || []).forEach(function (x) { mem.push({ school: s, k: fl([x.firstName, x.lastName].join(' ')), dob: ymd(x.dob), status: status, en: ymd(x.enrolledOn), ex: ymd(x.expiredOn), last: ymd(x.lastAttended) }); });
+        cur = r.body.nextCursor; n++; } while (cur && n < 100); }); });
+  const S = mem.filter(function (x) { return x.en >= y0 && x.en < yEnd; }), P = mem.filter(function (x) { return x.status === 'inactive' && x.ex >= y0 && x.ex < yEnd; });
+  const pid = function (x) { return x.k + '|' + (x.dob || ''); };
+  // same person started and stopped in 2026 in a different school within 60 days = transfer
+  const dd = function (a, b) { return Math.abs(new Date(a) - new Date(b)) / 864e5; };
+  let transfer = 0, rejoin = 0, dupS = 0, dupP = 0; const usedS = {}, usedP = {};
+  P.forEach(function (p, i) { const j = S.findIndex(function (s, jj) { return !usedS[jj] && pid(s) === pid(p) && s.school !== p.school && dd(s.en, p.ex) <= 60; }); if (j >= 0) { usedS[j] = 1; usedP[i] = 1; transfer++; } });
+  P.forEach(function (p, i) { if (usedP[i]) return; const j = S.findIndex(function (s, jj) { return !usedS[jj] && pid(s) === pid(p) && s.school === p.school && s.en >= p.ex; }); if (j >= 0) { usedS[j] = 1; usedP[i] = 1; rejoin++; } });
+  const seenS = {}; S.forEach(function (s, j) { if (usedS[j]) return; const key = pid(s) + '|' + s.school; if (seenS[key]) { usedS[j] = 1; dupS++; } else seenS[key] = 1; });
+  const seenP = {}; P.forEach(function (p, i) { if (usedP[i]) return; const key = pid(p) + '|' + p.school; if (seenP[key]) { usedP[i] = 1; dupP++; } else seenP[key] = 1; });
+  const netS = S.filter(function (s, j) { return !usedS[j]; }), netP = P.filter(function (p, i) { return !usedP[i]; });
+  const ghost = netP.filter(function (p) { return !p.last || dd(p.last, p.ex) > 60; });
+  const mon = function (list, f) { const t = {}; list.forEach(function (x) { const k = x[f].slice(5, 7); t[k] = (t[k] || 0) + 1; }); return JSON.stringify(t); };
+  const sch = function (list) { const t = {}; list.forEach(function (x) { t[x.school] = (t[x.school] || 0) + 1; }); return JSON.stringify(t); };
+  Logger.log('Q raw starts ' + S.length + ' stops ' + P.length + ' | transfers ' + transfer + ' | rejoined same school ' + rejoin + ' | duplicate start records ' + dupS + ' | duplicate stop records ' + dupP);
+  Logger.log('Q clean starts ' + netS.length + ' ' + sch(netS) + ' | clean stops ' + netP.length + ' ' + sch(netP) + ' | net ' + (netS.length - netP.length));
+  Logger.log('Q stops where billing ended 60+ days after last class (late clean-ups) ' + ghost.length + ' ' + sch(ghost));
+  Logger.log('Q clean starts by month ' + mon(netS, 'en') + ' | clean stops by month ' + mon(netP, 'ex'));
+  const cut = '2026-10-26'; Logger.log('Q since hub 26 Oct: starts ' + netS.filter(function (x) { return x.en >= cut; }).length + ' stops ' + netP.filter(function (x) { return x.ex >= cut; }).length + ' | last 6 weeks to 6 Dec: starts ' + netS.filter(function (x) { return x.en >= cut && x.en < '2026-12-07'; }).length + ' stops ' + netP.filter(function (x) { return x.ex >= cut && x.ex < '2026-12-07'; }).length);
+  Logger.log('Q enrolled now ' + mem.filter(function (x) { return x.status === 'enrolled'; }).length + ' | enrolled on 1 Jan (approx: enrolled before 2026 and not expired before 2026) ' + mem.filter(function (x) { return x.en && x.en < y0 && (x.status === 'enrolled' || x.ex >= y0); }).length);
+}
+
+// 7 Dec 2026: read-only from EFC. Finds parent/contact records EFC auto-enrolled (package changes on family billing) and recounts 2026 starts/stops without them.
+function efcParents7Dec() {
+  const ss = SpreadsheetApp.openById(HOLD.sheetId), tz = CONFIG.timezone, y0 = '2026-01-01', yEnd = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
+  const toks = function (s) { return stuKey_(s).split(' ').filter(function (t) { return t.length > 1; }); };
+  const fl = function (s) { const t = toks(s); return t.length >= 2 ? t[0] + ' ' + t[t.length - 1] : (t[0] || ''); };
+  const ymd = function (x) { return String(x || '').slice(0, 10); };
+  const m9 = function (x) { return String(x || '').replace(/\D/g, '').slice(-9); };
+  const mem = [];
+  EFC_API.schools.forEach(function (s) { if (!efcKey_(s)) return; const loc = efcLoc_(s);
+    ['enrolled', 'inactive'].forEach(function (status) { let cur = null, n = 0;
+      do { const r = efcGet_(s, '/version/1/locations/' + loc + '/members/query?status=' + status + '&pageSize=200' + (cur ? '&cursor=' + encodeURIComponent(cur) : ''));
+        if (r.code !== 200 || !r.body) break;
+        (r.body.records || []).forEach(function (x) { mem.push({ school: s, nm: [x.firstName, x.lastName].filter(Boolean).join(' ').trim(), k: fl([x.firstName, x.lastName].join(' ')), ck: fl([x.contactFirstName, x.contactLastName].join(' ')),
+          mob: m9(x.telephoneMobile), age: Number(x.age) || null, status: status, en: ymd(x.enrolledOn), ex: ymd(x.expiredOn), last: ymd(x.lastAttended), tot: Number(x.totalAttended) || 0, prog: String(x.programme || ''), groups: String(x.groups || '').slice(0, 80) }); });
+        cur = r.body.nextCursor; n++; } while (cur && n < 100); }); });
+  // contacts named on other members, per school; mobiles of child members
+  const contactOf = {}, kidMob = {};
+  mem.forEach(function (x) { if (x.ck && x.ck !== x.k) contactOf[x.school + '|' + x.ck] = 1; if (x.mob && x.age && x.age < 18) kidMob[x.school + '|' + x.mob] = 1; });
+  mem.forEach(function (x) {
+    const isContact = !!contactOf[x.school + '|' + x.k], adultKidMob = x.age && x.age >= 18 && x.mob && kidMob[x.school + '|' + x.mob];
+    x.parent = (isContact || adultKidMob) && x.tot === 0 ? 'parent, never trained' : (isContact && x.tot <= 2 ? 'parent, 1-2 visits' : '');
+    x.zero = x.tot === 0;
+  });
+  const S = mem.filter(function (x) { return x.en >= y0 && x.en < yEnd; }), P = mem.filter(function (x) { return x.status === 'inactive' && x.ex >= y0 && x.ex < yEnd; });
+  const cnt = function (l, f) { return l.filter(f).length; };
+  const sch = function (l) { const t = {}; l.forEach(function (x) { t[x.school] = (t[x.school] || 0) + 1; }); return JSON.stringify(t); };
+  const cS = S.filter(function (x) { return !x.parent; }), cP = P.filter(function (x) { return !x.parent; });
+  Logger.log('P parent records among 2026 starts ' + cnt(S, function (x) { return x.parent; }) + ' (never trained ' + cnt(S, function (x) { return x.parent === 'parent, never trained'; }) + ') | among 2026 stops ' + cnt(P, function (x) { return x.parent; }));
+  Logger.log('P other zero-attendance (not identified as parents): starts ' + cnt(cS, function (x) { return x.zero; }) + ' ' + sch(cS.filter(function (x) { return x.zero; })) + ' | stops ' + cnt(cP, function (x) { return x.zero; }) + ' | of those adults 18+: starts ' + cnt(cS, function (x) { return x.zero && x.age >= 18; }) + ', stops ' + cnt(cP, function (x) { return x.zero && x.age >= 18; }));
+  Logger.log('P clean (parents removed): starts ' + cS.length + ' ' + sch(cS) + ' | stops ' + cP.length + ' ' + sch(cP) + ' | net ' + (cS.length - cP.length));
+  const cS2 = cS.filter(function (x) { return !x.zero; }), cP2 = cP.filter(function (x) { return !x.zero; });
+  Logger.log('P strict (also removing anyone who never attended a class): starts ' + cS2.length + ' ' + sch(cS2) + ' | stops ' + cP2.length + ' ' + sch(cP2) + ' | net ' + (cS2.length - cP2.length));
+  const enrolledNow = mem.filter(function (x) { return x.status === 'enrolled'; }), parNow = enrolledNow.filter(function (x) { return x.parent; });
+  Logger.log('P enrolled now ' + enrolledNow.length + ' | of which parent records ' + parNow.length + ' ' + sch(parNow) + ' | real students enrolled now ' + (enrolledNow.length - parNow.length) + ' | never attended (any) ' + cnt(enrolledNow, function (x) { return x.zero; }));
+  const cut = '2026-10-26'; Logger.log('P last 6 weeks clean: starts ' + cnt(cS, function (x) { return x.en >= cut; }) + ' stops ' + cnt(cP, function (x) { return x.ex >= cut; }) + ' | strict: starts ' + cnt(cS2, function (x) { return x.en >= cut; }) + ' stops ' + cnt(cP2, function (x) { return x.ex >= cut; }));
+  const name = 'EFC parent records 7 Dec', sh = ss.getSheetByName(name) || ss.insertSheet(name); sh.clear();
+  const rows = mem.filter(function (x) { return x.parent && ((x.en >= y0) || (x.status === 'inactive' && x.ex >= y0) || x.status === 'enrolled'); }).map(function (x) { return [x.school, x.nm, x.status, x.en, x.ex, x.age || '', x.tot, x.prog, x.groups, x.parent]; });
+  const head = ['School', 'Name', 'EFC status', 'Enrolled on', 'Expired on', 'Age', 'Classes attended', 'Programme', 'Groups', 'Why flagged'];
+  sh.getRange(1, 1, 1, head.length).setValues([head]).setFontWeight('bold').setBackground('#0d1511').setFontColor('#ffd200'); sh.setFrozenRows(1);
+  if (rows.length) sh.getRange(2, 1, rows.length, head.length).setValues(rows);
+  Logger.log('P listed ' + rows.length + ' on tab gid ' + sh.getSheetId());
+}
+
+
+// ============================================================ AMA OS AS THE WRITER (7 Dec 2026, Mark)
+/* AMA OS saves records itself and queues each change; this copies them into the hub sheets every minute, then sends the
+   updated tabs straight back. amaosHoldsPush sends the flow tabs to AMA OS every 5 minutes so hub-side changes
+   (signing pages, SMS replies, timers) reach AMA OS quickly. Both run from payClockTick2 (every 5 minutes; the hub has no free timers),
+   and AMA OS asks for amaosOutboxTick straight after each change (amaoswrite act 'outbox'). */
+function amaosOutboxTick() {
+  const key = PropertiesService.getScriptProperties().getProperty(AMAOS_SYNC.keyProp); if (!key) return;
+  const lock = LockService.getScriptLock(); if (!lock.tryLock(5000)) return;
+  try {
+    const post = function (p) { const r = UF_.fetch(AMAOS_SYNC.url, { method: 'post', contentType: 'application/json', headers: { 'x-amaos-sync-key': key }, payload: JSON.stringify(p), muteHttpExceptions: true }); try { return JSON.parse(r.getContentText()); } catch (e) { return {}; } };
+    const got = post({ outbox: 'take' }); const items = (got && got.items) || []; if (!items.length) return;
+    const ss = SpreadsheetApp.openById(HOLD.sheetId), done = [];
+    items.forEach(function (it) {
+      try {
+        const sh = ss.getSheetByName(String(it.tab)); if (!sh) throw new Error('No tab ' + it.tab);
+        const H = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(function (h) { return String(h).trim(); });
+        const kc = H.indexOf(String(it.key_col || 'Request ID')); if (kc < 0) throw new Error('No column ' + it.key_col);
+        const f0 = it.fields || {}, f = {}; Object.keys(f0).forEach(function (k) { const x = f0[k]; f[k] = x && typeof x === 'object' && x.$date ? new Date(x.$date) : x && typeof x === 'object' && x.$day ? tcParseYmd_(String(x.$day)) : x; });
+        if (it.op === 'add') {
+          const row = H.map(function (h) { return Object.prototype.hasOwnProperty.call(f, h) ? f[h] : ''; }); row[kc] = it.record_id;
+          sh.appendRow(row);
+        } else {
+          const last = sh.getLastRow(); if (last < 2) throw new Error('Row not found');
+          const ids = sh.getRange(2, kc + 1, last - 1, 1).getValues(); let r = -1;
+          for (let i = 0; i < ids.length; i++) if (String(ids[i][0]) === String(it.record_id)) { r = i + 2; break; }
+          if (r < 0) throw new Error('Row not found: ' + it.record_id);
+          Object.keys(f).forEach(function (h) { const c = H.indexOf(h); if (c >= 0) sh.getRange(r, c + 1).setValue(f[h]); });
+        }
+        done.push({ id: it.id, result: 'ok' });
+      } catch (e) { done.push({ id: it.id, result: String(e.message || e).slice(0, 400) }); }
+    });
+    post({ outbox: 'done', done: done });
+    const tabs = {}; items.forEach(function (it) { tabs[it.tab] = 1; }); Object.keys(tabs).forEach(function (t) { try { amaosSyncTab_(t); } catch (e) { } }); // send the updated tabs straight back
+  } finally { lock.releaseLock(); }
+}
+function amaosHoldsPush() { ['Holds', 'Cancellations', 'New members', 'Trial follow-up'].forEach(function (t) { try { amaosSyncTab_(t); } catch (e) { } }); }
+function amaosOutboxSetup() { Logger.log('Not needed: these run from payClockTick2 (Google allows 20 timers and the hub uses them all).'); return;
+  const have = ScriptApp.getProjectTriggers().map(function (t) { return t.getHandlerFunction(); });
+  if (have.indexOf('amaosOutboxTick') < 0) ScriptApp.newTrigger('amaosOutboxTick').timeBased().everyMinutes(1).create();
+  if (have.indexOf('amaosHoldsPush') < 0) ScriptApp.newTrigger('amaosHoldsPush').timeBased().everyMinutes(5).create();
+  Logger.log('AMA OS outbox timers: ' + ScriptApp.getProjectTriggers().map(function (t) { return t.getHandlerFunction(); }).filter(function (h) { return /^amaos/.test(h); }).join(', '));
+}
