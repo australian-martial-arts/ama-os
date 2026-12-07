@@ -24498,7 +24498,8 @@ function amaosWrite_(b) {
     if (r && r.ok) { try { amaosSyncTab_(TRIALCHECK.tab); } catch (e) { } }
     return r;
   }
-  if (b.act === 'outbox') { amaosOutboxTick(); return { ok: true }; } // 7 Dec 2026: AMA OS asks the hub to copy its changes in straight away
+  if (b.act === 'outbox') { amaosOutboxTick(); return { ok: true }; }
+  if (b.act === 'push') { const okTabs = ['Holds', 'Cancellations', 'New members', 'Trial follow-up', REQ.tab, REF.tab, 'Absentees']; (b.tabs || []).forEach(function (t) { if (okTabs.indexOf(t) > -1) { try { amaosSyncTab_(t); } catch (e) { } } else if (t === 'Abs extras') { try { amaosAbsExtras_(); } catch (e) { } } }); return { ok: true }; } // 7 Dec 2026: AMA OS asks for a tab straight after a hub action, so its own lists are current // 7 Dec 2026: AMA OS asks the hub to copy its changes in straight away
   if (b.act === 'route') {
     /* 27 Nov 2026 (Mark): AMA OS runs hub actions AS the signed-in staff member (matched by mobile on Hub staff, must be Active),
        through the hub's own handler, so the hub's permissions, texts, notes and logs apply exactly as in the hub. Allow-listed kinds only. */
@@ -26070,17 +26071,18 @@ function amaosOutboxTick() {
       try {
         const sh = ss.getSheetByName(String(it.tab)); if (!sh) throw new Error('No tab ' + it.tab);
         const H = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(function (h) { return String(h).trim(); });
-        const kc = H.indexOf(String(it.key_col || 'Request ID')); if (kc < 0) throw new Error('No column ' + it.key_col);
+        const byRow = it.key_col === '_row', kc = byRow ? -1 : H.indexOf(String(it.key_col || 'Request ID')); if (!byRow && kc < 0) throw new Error('No column ' + it.key_col); // 7 Dec 2026: '_row' = a sheet row number (Absentees has no ID column)
         const f0 = it.fields || {}, f = {}; Object.keys(f0).forEach(function (k) { const x = f0[k]; f[k] = x && typeof x === 'object' && x.$date ? new Date(x.$date) : x && typeof x === 'object' && x.$day ? tcParseYmd_(String(x.$day)) : x; });
         if (it.op === 'add') {
           const row = H.map(function (h) { return Object.prototype.hasOwnProperty.call(f, h) ? f[h] : ''; }); row[kc] = it.record_id;
           sh.appendRow(row);
         } else {
           const last = sh.getLastRow(); if (last < 2) throw new Error('Row not found');
-          const ids = sh.getRange(2, kc + 1, last - 1, 1).getValues(); let r = -1;
-          for (let i = 0; i < ids.length; i++) if (String(ids[i][0]) === String(it.record_id)) { r = i + 2; break; }
+          let r = -1;
+          if (byRow) { r = Number(it.record_id); if (!(r > 1 && r <= last)) r = -1; }
+          else { const ids = sh.getRange(2, kc + 1, last - 1, 1).getValues(); for (let i = 0; i < ids.length; i++) if (String(ids[i][0]) === String(it.record_id)) { r = i + 2; break; } }
           if (r < 0) throw new Error('Row not found: ' + it.record_id);
-          Object.keys(f).forEach(function (h) { const c = H.indexOf(h); if (c >= 0) sh.getRange(r, c + 1).setValue(f[h]); });
+          Object.keys(f).forEach(function (h) { const c = H.indexOf(h); if (c < 0) return; if (it.op === 'append') sh.getRange(r, c + 1).setValue(String(sh.getRange(r, c + 1).getValue() || '') + f[h]); else sh.getRange(r, c + 1).setValue(f[h]); }); // 'append' adds to the end (notes logs)
         }
         done.push({ id: it.id, result: 'ok' });
       } catch (e) { done.push({ id: it.id, result: String(e.message || e).slice(0, 400) }); }
@@ -26098,6 +26100,8 @@ function amaosHoldsPush() {
     try { nmFamilies_(); } catch (e) { Logger.log('push nm: ' + e); }
     try { reqAutoSort_(); } catch (e) { Logger.log('push req: ' + e); }
     try { refSync_(refSheet_()); } catch (e) { Logger.log('push ref: ' + e); }
+    try { absFamilies_(); } catch (e) { Logger.log('push abs: ' + e); } // closes duplicates and members who came back
+    try { amaosSyncTab_('Absentees'); amaosAbsExtras_(); } catch (e) { Logger.log('push abs tab: ' + e); }
   }
   (slow ? ['Holds', 'Cancellations', 'New members', 'Trial follow-up', REQ.tab, REF.tab, 'Later starts'] : ['Holds', 'Cancellations', 'Trial follow-up', REQ.tab]).forEach(function (t) { try { amaosSyncTab_(t); } catch (e) { } });
 }
@@ -26171,4 +26175,38 @@ function wave1Compare7Dec() {
   Logger.log('NM office ' + nm.items.filter(function (x) { return x.group === 'office'; }).map(function (x) { return x.key + ':' + x.stage; }).join(' '));
   const rq = reqList_(who, {}); Logger.log('REQ open ' + rq.open.length + ' recent ' + rq.recent.length + ' first ' + rq.open.slice(0, 6).map(function (x) { return x.id; }).join(' ') + ' last ' + rq.open.slice(-4).map(function (x) { return x.id; }).join(' '));
   const rf = refList_(who), st = {}; rf.items.forEach(function (x) { st[x.stage] = (st[x.stage] || 0) + 1; }); Logger.log('REF ' + rf.items.length + ' ' + JSON.stringify(st) + ' rows ' + rf.items.map(function (x) { return x.row; }).join(' '));
+}
+
+/* 7 Dec 2026: read-only comparison with AMA OS's cancellation lists. */
+function cxCompare7Dec() {
+  const l = cxList_(), s = cxSent_();
+  Logger.log('CX list ' + l.items.length + ' ' + l.items.map(function (x) { return x.id; }).join(' '));
+  Logger.log('CX sent ' + s.items.length + ' first ' + s.items.slice(0, 5).map(function (x) { return x.id + '|' + x.sent + '|' + x.signed; }).join(' ; '));
+  Logger.log('CX sample ' + JSON.stringify(l.items[0]).slice(0, 600));
+}
+
+/* 7 Dec 2026 (Mark): what AMA OS's absent follow-up needs that only the hub has: each open absentee's age and parent name
+   (EFC students, EFC parents, prep bookings: absKid_) and the "training, not signing in" pauses (script property). */
+function amaosPushRows_(source, rows) {
+  const key = PropertiesService.getScriptProperties().getProperty(AMAOS_SYNC.keyProp); if (!key) return;
+  UF_.fetch(AMAOS_SYNC.url, { method: 'post', contentType: 'application/json', headers: { 'x-amaos-sync-key': key }, payload: JSON.stringify({ source: source, rows: rows }), muteHttpExceptions: true });
+}
+function amaosAbsExtras_() {
+  const R = absSheet_(), C = R.C, last = R.sh.getLastRow(); if (last < 2) return;
+  const seen = {}, kids = [];
+  R.sh.getRange(2, 1, last - 1, R.n).getValues().forEach(function (v) {
+    if (/^closed|^efc fixed/i.test(String(v[C['Status']] || ''))) return;
+    const id = String(v[C['EFC member ID']] || '').trim(), name = (String(v[C['First name']] || '').trim() + ' ' + String(v[C['Last name']] || '').trim()).trim(), k = id + '|' + name;
+    if (seen[k]) return; seen[k] = 1; const x = absKid_(id, name); kids.push({ key: k, data: { id: id, name: name, age: x.age || 0, parent: x.parent || '' } });
+  });
+  const N = absNsiGet_(), nsi = Object.keys(N).map(function (k) { return { key: 'nsi|' + k, data: { family: k, until: N[k].until, by: N[k].by } }; });
+  amaosPushRows_('Abs extras', kids.concat(nsi));
+}
+function amaosAbsPushNow() { absFamilies_(); amaosSyncTab_('Absentees'); amaosAbsExtras_(); Logger.log('sent Absentees and Abs extras'); }
+/* 7 Dec 2026: comparison with AMA OS's absent follow-up list. Does exactly what opening the hub's Absent screen does (incl. noting new replies). */
+function absCompare7Dec() {
+  const r = absFamilies_(); try { absReplies_(r.items); } catch (e) { Logger.log('absReplies_ ' + e); }
+  const x = absRank_({ ok: true, items: r.items }), g = {}; x.items.forEach(function (i) { g[i.group] = (g[i.group] || 0) + 1; });
+  Logger.log('ABS ' + x.items.length + ' ' + JSON.stringify(g) + ' replyOpen ' + x.items.filter(function (i) { return i.replyOpen; }).length + ' fixes ' + r.fixes.length + ' back ' + r.recentBack.length);
+  Logger.log('ABS top ' + x.items.slice(0, 15).map(function (i) { return i.key.slice(0, 5) + ':' + i.group + ':' + i.days + ':' + i.rank; }).join(' '));
 }
