@@ -14,6 +14,8 @@ const CF = { student_1: "8QGGhG1QgsH3ru76Xbfk", student_2: "BiDFU9Nl0hcpAvCxDjAV
 
 let TOKEN = "";
 async function token() { if (TOKEN) return TOKEN; const r = await sql`select value from ama_os.connections where name = 'GHL_TOKEN'`; TOKEN = r.length ? String(r[0].value) : ""; return TOKEN; }
+/** 7 Dec 2026: a contact's mobile for AMA OS's own trial records (cached 15 minutes). */
+export async function contactPhone(cid: string) { return await cached("ghl_ph_" + cid, 900, async () => { try { const d = await ghl("/contacts/" + cid); return String((d.contact ?? d).phone ?? ""); } catch { return ""; } }); }
 export async function ghlConnected() { return !!(await token()); }
 async function ghl(path: string, q: Record<string, string | number> = {}) {
   const u = new URL(BASE + path); for (const [k, v] of Object.entries(q)) u.searchParams.set(k, String(v));
@@ -102,14 +104,14 @@ export async function trialsFromGhl(rec: { followup: Record<string, unknown>[]; 
   // 26 Nov 2026 (Mark): promotion families count as trials too (they are all families to convert); marked so staff can see it.
   const trials = shown.map(({ loc, e }) => {
     const t = new Date(e.startTime).getTime(), c = e.contactId ? contacts[e.contactId] : null, past = t + 45 * 60000 < now;
-    const kids = (titleKids(e.title ?? "").length ? titleKids(e.title ?? "") : (c?.kids ?? [])).map(short);
+    const full = titleKids(e.title ?? "").length ? titleKids(e.title ?? "") : (c?.kids ?? []), kids = full.map(short);
     const row = fu[e.id], att = row ? String(row["Attended"] ?? "") : "", tags = c?.tags ?? [];
     const enrolled = tags.includes("enrolled") || (!!e.contactId && rec.enrolledCids.has(e.contactId));
     const recd = (row && String(row["Recommendation sent"]) === "Yes") || REC_TAGS.some((x) => tags.includes(x));
     const status = enrolled ? "Enrolled" : recd ? "Rec sent" : progMid(e.title ?? "") || (att === "Absent" ? "Absent" : att === "Attended" ? "Attended" : att === "Rebooked" ? "Rebooked" : past ? "No update" : "");
     return { t, id: e.id, cid: e.contactId ?? "", src: src[e.id] ?? "online", day: dayText(t), time: timeText(t), loc,
       who: kids.length ? kids.join(" & ") : short(c?.name ?? "") + " (parent)", cls: (e as Ev & { cls: string }).cls, num: e.contactId ? num(e.contactId, ymd(t)) : "", past: t < now, status, promo: promo(c ?? null),
-      att, rec: row ? String(row["Recommendation sent"] ?? "") : "" };
+      att, rec: row ? String(row["Recommendation sent"] ?? "") : "", kidsFull: full.join(" & "), parent: c?.name ?? "" }; // 7 Dec 2026: full names for AMA OS's own trial records
   });
   // Walk-ins: recommendations logged with no trial booked (event IDs start with W), as on the hub.
   Object.values(fu).forEach((r) => { const id = String(r["Event ID"]); if (id.charAt(0) !== "W") return;

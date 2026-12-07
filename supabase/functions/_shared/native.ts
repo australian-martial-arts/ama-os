@@ -3,6 +3,7 @@
 // (cancel resend) still goes through the hub until that message moves across, so nothing is ever sent twice.
 import { sql } from "./amaos.ts";
 import { rows, stamp, writeRecord } from "./holds.ts";
+import { contactPhone } from "./ghl.ts";
 
 type Row = Record<string, unknown>;
 type Me = { name: string; role?: string; first: string };
@@ -72,5 +73,20 @@ export async function newMemberAction(b: Row, me: Me, hubRole: string) {
   const f: Row = { Done: done.join(","), "Handled by": me.name, Notes: s(v["Notes"]) + " | " + `${dm()} ${me.name}: ${log}${note ? " - " + note : ""}`, "Updated at": stamp() };
   if (status !== null) f.Status = status;
   await writeRecord("New members", "new_members", key, f, me.name, "set", "Key");
+  return { ok: true, native: true };
+}
+
+/** After-trial check (hub tcSaveRaw_) for Attended and Rebooked. Absent stays in the hub: it sends the absent text. */
+export async function trialCheckSave(me: Me, tr: Row, date: string, att: string, rec: string | null, notes: string | null) {
+  if (att === "Absent") return null;
+  const id = s(tr.id), v = (await rows("trial_followups", "Trial follow-up")).find((r) => s(r["Event ID"]) === id);
+  if (v) {
+    await writeRecord("Trial follow-up", "trial_followups", id, { Attended: att, "Recommendation sent": rec ?? s(v["Recommendation sent"]), Notes: notes ?? s(v["Notes"]), "Reported by": me.name, "Reported at": stamp() }, me.name, "set", "Event ID");
+    return { ok: true, native: true };
+  }
+  if (!tr.kidsFull && !tr.parent) return null; // trial list not refreshed with full names yet: the hub saves it
+  const cid = s(tr.cid), time = new Intl.DateTimeFormat("en-AU", { timeZone: TZ, hour: "numeric", minute: "2-digit", hour12: true }).format(new Date(Number(tr.t))).toLowerCase().replace(/\s/g, " ");
+  await writeRecord("Trial follow-up", "trial_followups", id, { "Event ID": id, "Trial date": date, "Trial time": time, Location: s(tr.loc), Child: s(tr.kidsFull), Class: s(tr.cls), Parent: s(tr.parent),
+    Mobile: cid ? await contactPhone(cid) : "", "Contact ID": cid, Attended: att, "Recommendation sent": rec ?? "", Notes: notes ?? "", "Reported by": me.name, "Reported at": stamp() }, me.name, "add", "Event ID");
   return { ok: true, native: true };
 }
