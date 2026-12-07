@@ -70,7 +70,7 @@ boot = r'''<div id="amaOsWait">Loading…</div>
       var el = document.querySelector('#amaIntake [data-q="' + q + '"]'); if (el && String(el.value || '').trim() !== '') out[q] = el.value;
     });
     api('amaos-dash', { act: 'recsend', fields: out }).then(function (j) {
-      if (j && j.ok) return;
+      if (j && j.ok) { if (j.warn) { var d = document.getElementById('doneMsg'); if (d) d.textContent += ' ' + j.warn; } return; }
       var e2 = document.getElementById('err2'), s3 = document.getElementById('step3'), s2 = document.getElementById('step2'), b = document.getElementById('agree');
       if (s3) s3.classList.add('hide'); if (s2) s2.classList.remove('hide'); if (b) { b.disabled = false; b.textContent = 'Agree & send'; }
       if (e2) { e2.textContent = 'Not sent: ' + ((j && j.error) || 'AMA OS could not reach GHL') + '. Nothing went to the family. Try again, or tell the office before the family leaves.'; e2.classList.remove('hide'); }

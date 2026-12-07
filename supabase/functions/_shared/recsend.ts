@@ -33,7 +33,10 @@ export async function recSend(f: Record<string, unknown>, me: { name: string }) 
   const up = await ghl("/contacts/upsert", "POST", { locationId: LOCATION, firstName: first, lastName: s(f.last_name), phone: mobile(phone), email, customFields, source: "AMA OS recommendation" });
   const cid = s((up.contact as { id?: string })?.id ?? up.id);
   if (!cid) return { ok: false, error: "GHL didn't return the family's contact" };
+  // GHL keeps one contact per mobile and per email: if this email is on a contact whose mobile belongs to someone else, the mobile isn't saved and the text can't go
+  const saved = (up.contact ?? {}) as { phone?: string };
+  const warn = s(saved.phone) ? "" : "GHL didn't save the mobile on this family's contact (it may already be on another contact), so only the email went. Check the contact in GHL and text them the link.";
   await ghl(`/contacts/${cid}/workflow/${WORKFLOW}`, "POST", {}, "2021-07-28");
   await sql`insert into ama_os.audit (actor, action, detail) values (${me.name}, 'recsend', ${sql.json({ cid, loc: s(f.location), memberships: s(f.recommended_memberships), weekly: s(f.family_weekly) } as never)})`;
-  return { ok: true, cid };
+  return { ok: true, cid, warn };
 }
