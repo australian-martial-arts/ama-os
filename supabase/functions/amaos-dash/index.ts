@@ -358,6 +358,13 @@ Deno.serve(async (req) => {
     const OPEN = String(openRow[0]?.value ?? "").split(",").map((x) => x.trim()).filter(Boolean);
     const hubOn = HUB_PREVIEW.includes(me.first) || (OPEN.includes(me.first) && me.first !== "bianca");
     const hubRole = String((await sql`select coalesce(hub_role, '') as r from ama_os.staff where email = ${me.email}`)[0]?.r ?? "");
+    // 8 Dec 2026 (Mark): recommendation tool in AMA OS ("Agree & send"). Mark and Tate first; the hub page stays for everyone else.
+    if (b.act === "recsend") {
+      if (!["mark", "tate"].includes(me.first)) return json({ ok: false, error: "Not switched on for you yet" }, 403);
+      const { recSend } = await import("../_shared/recsend.ts");
+      try { return json(await recSend(((b as { fields?: Record<string, unknown> }).fields) ?? {}, { name: String(me.name) })); }
+      catch (e) { return json({ ok: false, error: String((e as Error).message ?? e).slice(0, 200) }); }
+    }
     // 8 Dec 2026 (Mark): staff alerts as push notifications on this device (instead of SMS). Mark and Tate first.
     if (String(b.act ?? "").startsWith("push")) {
       const pb = b as { act: string; sub?: { endpoint?: string; keys?: { p256dh?: string; auth?: string } }; device?: string; endpoint?: string };

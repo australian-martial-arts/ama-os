@@ -1,0 +1,137 @@
+<style>
+
+:root{--green:#1B7A3D;--blue:#2C4C9B;--gold:#C8961E;--ink:#1a1a1a;--line:#e3e6ea;--bg:#f4f6f8}
+.amawrap *{box-sizing:border-box}
+.amawrap{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;background:var(--bg);color:var(--ink)}
+.amawrap .wrap{max-width:760px;margin:0 auto;padding:18px 16px 60px}
+.amawrap header{text-align:center;padding:10px 0 18px}
+.amawrap header img{max-width:130px;height:auto}
+.amawrap header .t{font-size:12px;letter-spacing:2.5px;text-transform:uppercase;color:#7a8590;margin-top:8px;font-weight:600}
+.amawrap .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:20px;margin-bottom:16px;box-shadow:0 1px 3px rgba(16,24,40,.04)}
+.amawrap h2{font-size:13px;letter-spacing:1.6px;text-transform:uppercase;color:#7a8590;margin:0 0 16px;font-weight:700}
+.amawrap label{display:block;font-size:14px;font-weight:600;margin:0 0 6px}
+.amawrap .row{margin-bottom:16px}
+.amawrap .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:560px){.grid2{grid-template-columns:1fr}}
+.amawrap select,input,textarea{width:100%;padding:12px 13px;font-size:16px;font-family:inherit;
+  border:1.5px solid var(--line);border-radius:9px;background:#fff;color:var(--ink)}
+.amawrap select:focus,input:focus,textarea:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 3px rgba(44,76,155,.12)}
+.amawrap textarea{min-height:70px;resize:vertical}
+.amawrap .stu{background:#f8fafb;border:1px solid var(--line);border-radius:10px;padding:13px;margin-bottom:10px}
+.amawrap .stu .n{font-size:11px;letter-spacing:1.4px;text-transform:uppercase;color:#7a8590;font-weight:700;margin-bottom:7px}
+.amawrap .hide{display:none!important}
+.amawrap .quote{border:2px solid var(--green);border-radius:12px;overflow:hidden;background:#fff}
+.amawrap .quote h3{margin:0;background:var(--green);color:#fff;padding:14px 18px;font-size:16px}
+.amawrap .qbody{padding:18px}
+.amawrap .line{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px dashed #e8ecef;font-size:15px}
+.amawrap .line:last-of-type{border-bottom:none}
+.amawrap .line .d{color:#5b6670}
+.amawrap .tot{display:flex;justify-content:space-between;align-items:baseline;padding:14px 0 4px;margin-top:8px;border-top:2px solid var(--ink)}
+.amawrap .tot .l{font-weight:700;font-size:15px}
+.amawrap .tot .v{font-weight:800;font-size:26px}
+.amawrap .sub{font-size:13px;color:#5b6670;margin-top:4px}
+.amawrap .note{background:#fffbe6;border-left:4px solid var(--gold);padding:12px 14px;border-radius:0 8px 8px 0;font-size:13.5px;line-height:1.6;color:#5c4a00;margin-top:16px}
+.amawrap .warn{background:#fdecec;border-left:4px solid #c0392b;color:#7d2018}
+.amawrap .btns{display:flex;gap:12px;margin-top:20px}
+.amawrap button{flex:1;padding:15px;font-size:16px;font-weight:700;font-family:inherit;border:none;border-radius:10px;cursor:pointer}
+.amawrap .primary{background:var(--green);color:#fff}
+.amawrap .primary:disabled{background:#b9c2c9;cursor:not-allowed}
+.amawrap .ghost{background:#fff;color:var(--ink);border:1.5px solid var(--line)}
+.amawrap .err{color:#c0392b;font-size:13.5px;margin-top:10px;font-weight:600}
+.amawrap .done{text-align:center;padding:40px 20px}
+.amawrap .done .tick{font-size:46px}
+.amawrap .done h3{font-size:20px;margin:12px 0 8px}
+.amawrap .done p{color:#5b6670;margin:0 0 4px}
+
+</style>
+<div class="amawrap">
+<div class="wrap">
+<header><div class="ama-mast">
+<img alt="Australian Martial Arts Academy" src="https://assets.cdn.filesafe.space/mJHWOMMUzCTf7U6UVESA/media/6a602c3b3b71bfd7c039a65b.png"/>
+<div class="t"><small>Australian Martial Arts Academy</small>Enrolment recommendation</div>
+<div class="ama-steps"><b class="on" data-s="1">1 Details</b><b data-s="2">2 The numbers</b><b data-s="3">3 Sent</b></div><a class="amaback" href="/admin">Back</a></div></header>
+<div id="step1">
+<div class="card">
+<h2 data-n="01">Family</h2>
+<div class="grid2">
+<div class="row"><label>Parent / guardian first name</label><input id="fn"/></div>
+<div class="row"><label>Last name</label><input id="ln"/></div>
+</div>
+<div class="grid2">
+<div class="row"><label>Mobile</label><input id="ph" placeholder="04..." type="tel"/></div>
+<div class="row"><label>Email</label><input id="em" type="email"/></div>
+</div>
+</div>
+<div class="card">
+<h2 data-n="02">Fact finding</h2>
+<div class="row ama-hide"><label>Primary goal</label><input id="g1" placeholder="e.g. confidence, focus, fitness, self defence"/></div>
+<div class="row ama-hide"><label>Secondary goal <span style="font-weight:400;color:#7a8590">(optional)</span></label><input id="g2"/></div>
+<div class="row"><label>Why</label>
+<textarea id="why" placeholder="In their words. What isn't working right now?"></textarea></div>
+<div class="row"><label>Why now</label>
+<textarea id="whynow" placeholder="The trigger. What made them walk in this week rather than last year?"></textarea></div>
+<div class="grid2">
+<div class="row"><label>How important is solving this? (out of 10)</label>
+<select id="score"><option value="">Select…</option><option>10</option><option>9</option><option>8</option><option>7</option><option>6</option><option>5</option><option>4</option><option>3</option><option>2</option><option>1</option></select></div>
+<div class="row"><label>Timeframe they want results in</label>
+<select id="tf"><option value="">Select…</option><option>4 weeks</option><option>8 weeks</option><option>3 months</option><option>6 months</option><option>12 months</option><option>No fixed timeframe</option></select></div>
+</div>
+<div class="row ama-hide"><label>Desired outcome in 3–6 months <span style="font-weight:400;color:#7a8590">(optional)</span></label>
+<textarea id="outcome"></textarea></div>
+<div class="grid2">
+<div class="row"><label>Decision maker</label><input id="dm" placeholder="Who signs off?"/></div>
+<div class="row ama-hide"><label>Commitment level</label>
+<select id="commit"><option value="">Select…</option><option>High</option><option>Medium</option><option>Low</option></select></div>
+</div>
+</div><div class="card">
+<h2 data-n="03">Recommendation</h2>
+<div class="row"><label>Location</label>
+<select id="loc"><option value="">Select a venue…</option><option value="Marrickville">Marrickville</option><option value="Concord">Concord</option><option value="Sydenham">Sydenham</option><option value="Auburn">Auburn</option><option value="Sylvania">Sylvania</option></select></div>
+<div class="row"><label>How many are joining?</label>
+<select id="cnt"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select></div>
+<div id="students"></div>
+</div>
+<div class="card ama-half">
+<h2 data-n="04">Existing family</h2>
+<div class="row"><label>Does anyone in this family already train at AMA?</label>
+<select id="exist"><option value="No">No</option><option value="Yes">Yes</option></select></div>
+<div class="row hide" id="existNameRow"><label>Existing member's name</label><input id="existName"/></div>
+</div>
+<div class="card">
+<h2 data-n="06">Recommended by</h2>
+<div class="row"><label>Staff member</label>
+<select id="staff"><option value="">Select…</option><option value="Grand Master Ridvan">Grand Master Ridvan</option><option value="Mark Loughran">Mark Loughran</option><option value="Sarah Seargeant">Sarah Seargeant</option><option value="Dilek Manav">Dilek Manav</option><option value="Busra Manav">Busra Manav</option><option value="Hakan Manav">Hakan Manav</option><option value="Bianca Velkovski">Bianca Velkovski</option><option value="Madeleine Michaelsen">Madeleine Michaelsen</option><option value="Tate HeggatonKlenner">Tate HeggatonKlenner</option><option value="Phu Khong">Phu Khong</option><option value="Georgia Kirkwood">Georgia Kirkwood</option></select></div>
+<div class="row"><label>Notes for the office <span style="font-weight:400;color:#7a8590">(optional)</span></label>
+<textarea id="notes"></textarea></div>
+</div>
+<button class="primary" id="calc">See the numbers</button>
+<div class="err hide" id="err1"></div>
+</div>
+<div class="hide" id="step2">
+<div class="quote">
+<h3 id="qtitle">Your membership</h3>
+<div class="qbody">
+<div id="wklines"></div>
+<div class="tot"><span class="l">Weekly investment</span><span class="v" id="wktot"></span></div>
+<div class="sub">Direct debit, paid in advance. Third family member onwards receives 25% off.</div>
+<div style="height:22px"></div>
+<div id="uplines"></div>
+<div class="tot"><span class="l">Due today</span><span class="v" id="uptot"></span></div>
+<div class="sub" id="upsub"></div>
+<div class="note" id="whybox" style="border-left-color:#2C4C9B;background:#eef2fb;color:#1f3366"></div>
+<div class="note">Your weekly rate increases by <strong>3% every 52 weeks</strong> from the start of your membership. This happens automatically.</div>
+<div class="note warn hide" id="manual"></div>
+</div>
+</div>
+<div class="btns">
+<button class="ghost" id="back">Change</button>
+<button class="primary" data-ref-wired="1" id="agree">Agree &amp; send</button>
+</div>
+<div class="err hide" id="err2"></div>
+</div>
+<div class="hide" id="step3"><div class="card done">
+<div class="tick">✅</div><h3>Sent</h3>
+<p id="doneMsg"></p>
+<p style="margin-top:18px"><button class="ghost" onclick="location.reload()" style="max-width:220px;margin:0 auto">New recommendation</button></p>
+</div></div>
+</div></div>

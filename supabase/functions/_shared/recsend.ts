@@ -1,0 +1,39 @@
+// 8 Dec 2026 (Mark): "Agree & send" from the recommendation tool in AMA OS. The GHL page submits its intake form, which starts the
+// workflow "Enrolment 2026 - 1. Recommendation to Joining Link" (tag, opportunity, joining-link text and email, staff alert).
+// AMA OS saves the same fields on the GHL contact and puts the contact into that same workflow, so the same messages go out
+// from the same place (one owner). Nothing here sends a message itself.
+import { sql } from "./amaos.ts";
+
+const BASE = "https://services.leadconnectorhq.com", LOCATION = "mJHWOMMUzCTf7U6UVESA";
+const WORKFLOW = "ad6bee50-a9d7-49f0-80f4-4b0eef41adf7"; // Enrolment 2026 - 1. Recommendation to Joining Link
+// data-q on the GHL intake form -> GHL custom field id (from the form, pages/staff-recommend-fields.json)
+const CF: Record<string, string> = {
+  efc_link: "0LezTwJAuJXiCw0UrDJF", student_4_date_of_birth: "hq3JKtOpcv2qSj2d2WO4", student_3_date_of_birth: "8oeJnhRZBL1BEPXEWn9y", student_2_date_of_birth: "8hipQD1ARouWme7lUlDj",
+  staff_member: "4Kju42sAiEeqIz7NOTOT", student_1_date_of_birth: "UUs0AXBey0dweoqtL6bq", timeframe: "UpIxFBNdvA86S2XYUMpr", importance_score: "0tHXlxZoH2pbNGF6ZI3u",
+  "why_-_problem_identified": "XRepRs2KmpAjwZ6qzoRl", referral: "SVyKGUyVzZDHQKOMw3qs", referred_by_member: "X4IK5ALLuEj7ycDLW0RT", why_now: "AWJI6DZK2UUhnQjPPsQB",
+  membership_combination_key: "iXw03xG7y7ZMEzF2HVnH", recommendation_summary: "JOTO7ZiazslBKzZpSQen", needs_manual_billing: "bOeX84FOpkswU8hbwlnQ", joining_link_params: "LwJWZtNU9EL1Iqy9x8HI",
+  recommended_memberships: "dnzz95LxLHj3ks8rt25I", location: "xM7ipPRLADGnUba0UWYP", student_1_package: "O0htSbSSrCxkNVMrmRBe", student_2_package: "2oL5eUAco68KAOHasSkK",
+  student_3_package: "ICXrijQjlJjLKMIY61tc", student_4_package: "zO0NTgw3mBcPCcjBWPG0", student_1_weekly_rate: "iV39ioGPWuqx9qIYR3Lo", student_2_weekly_rate: "vI0uRqA8PDk9JKgjilFh",
+  student_3_weekly_rate: "e1DhGx4dqD2imeUbj24w", student_4_weekly_rate: "XkRVEIyu1d2KFb9Im9vi", family_size: "Vhl5ohTdFcYgLuhRr4qr", family_weekly: "QMD6qJroUahqukBeNrGc",
+  family_due_today: "u8qWQTnSFyXGWkNmMPVW", promotion: "cS1VKS2J3Lu9USdNy7Jt" };
+const s = (v: unknown) => String(v ?? "").trim();
+async function token() { const r = await sql`select value from ama_os.connections where name = 'GHL_TOKEN'`; return r.length ? String(r[0].value) : ""; }
+async function ghl(path: string, method: string, body?: unknown, version = "2021-07-28") {
+  const r = await fetch(BASE + path, { method, headers: { Authorization: "Bearer " + (await token()), Version: version, Accept: "application/json", "content-type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+  const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error("GHL " + r.status + ": " + s((j as { message?: string }).message ?? JSON.stringify(j)).slice(0, 160));
+  return j as Record<string, unknown>;
+}
+const mobile = (p: string) => { const d = p.replace(/\D/g, ""); return d.length === 10 && d[0] === "0" ? "+61" + d.slice(1) : d.length === 11 && d.startsWith("61") ? "+" + d : p; };
+
+export async function recSend(f: Record<string, unknown>, me: { name: string }) {
+  const first = s(f.first_name), phone = s(f.phone), email = s(f.email);
+  if (!first || !phone || !email) return { ok: false, error: "First name, mobile and email are needed" };
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { ok: false, error: "That email doesn't look right" };
+  const customFields = Object.entries(CF).filter(([q]) => s(f[q]) !== "").map(([q, id]) => ({ id, field_value: s(f[q]) }));
+  const up = await ghl("/contacts/upsert", "POST", { locationId: LOCATION, firstName: first, lastName: s(f.last_name), phone: mobile(phone), email, customFields, source: "AMA OS recommendation" });
+  const cid = s((up.contact as { id?: string })?.id ?? up.id);
+  if (!cid) return { ok: false, error: "GHL didn't return the family's contact" };
+  await ghl(`/contacts/${cid}/workflow/${WORKFLOW}`, "POST", {}, "2021-07-28");
+  await sql`insert into ama_os.audit (actor, action, detail) values (${me.name}, 'recsend', ${sql.json({ cid, loc: s(f.location), memberships: s(f.recommended_memberships), weekly: s(f.family_weekly) } as never)})`;
+  return { ok: true, cid };
+}

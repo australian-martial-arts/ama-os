@@ -1,0 +1,3 @@
+
+  /* AMA - Part 10. Puts the referred-by answer back when the promotion is changed away from the referral offer. Added 3 October 2026. Additive - delete this block to remove it. */
+  (function(){var R="Referral $50 off",was=false,saved="No";document.addEventListener("change",function(e){if(!e.target||e.target.id!=="promoSel")return;var el=document.getElementById("refYN"),isR=e.target.value===R;if(isR){if(!was)saved=el?el.value:"No";was=true;return;}if(was&&el&&el.value==="Yes"&&saved!=="Yes"){el.value=saved;var ev;try{ev=new Event("change",{bubbles:true});}catch(x){ev=document.createEvent("HTMLEvents");ev.initEvent("change",true,false);}el.dispatchEvent(ev);}was=false;},false);})();
