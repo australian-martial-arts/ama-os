@@ -1,0 +1,77 @@
+// 7 Dec 2026 (Mark): holds run natively in AMA OS. Records live in ama_os.holds (kept fresh by the hub's 5-minute push);
+// every change made here is written to ama_os.holds at once and queued in ama_os.hub_outbox, which the hub copies into
+// its Holds sheet every minute, so hub timers, the signing page and reports see the same record. One writer per change.
+// Approve / decline / resend still go through the hub until hold signing (PDF, emails, texts) moves across in January.
+import { sql } from "./amaos.ts";
+import { day, holdStages } from "./flows.ts";
+
+type Row = Record<string, unknown>;
+const TZ = "Australia/Sydney";
+const s = (v: unknown) => String(v ?? "").trim();
+const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date());
+const diff = (a: string, b: string) => Math.round((new Date(a + "T12:00:00Z").getTime() - new Date(b + "T12:00:00Z").getTime()) / 864e5);
+const nice = (d: string) => d ? new Intl.DateTimeFormat("en-AU", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" }).format(new Date(d + "T00:00:00Z")).replace(",", "") : "";
+const pretty = (m: unknown) => { const d = String(m ?? "").replace(/\D/g, "").slice(-9); return d.length === 9 ? "0" + d.slice(0, 3) + " " + d.slice(3, 6) + " " + d.slice(6) : s(m); };
+const stamp = () => ({ $date: new Date().toISOString() }); // the hub turns {$date} into a real sheet date
+
+/** Hold rows with any not-yet-copied AMA OS changes laid on top. */
+async function rows(): Promise<Row[]> {
+  const base = await sql`select id, data from ama_os.holds`;
+  const pend = await sql`select record_id, fields from ama_os.hub_outbox where tab = 'Holds' and done_at is null order by id`;
+  const by = new Map<string, Row>(base.map((r) => [String(r.id), { ...(r.data as Row) }]));
+  for (const p of pend) { const r = by.get(String(p.record_id)); if (r) Object.assign(r, unstamp(p.fields as Row)); }
+  return [...by.values()];
+}
+const unstamp = (f: Row) => Object.fromEntries(Object.entries(f).map(([k, v]) => [k, v && typeof v === "object" && "$date" in (v as Row) ? (v as Row).$date : v]));
+
+/** Same answer as the hub's holdlist. */
+export async function holdList() {
+  const t = today();
+  const items = holdStages(await rows()).map((v) => {
+    const fs = day(v["Freeze starts"]), fe = day(v["Freeze ends"]);
+    return {
+      id: s(v["Request ID"]), stage: v.stage, holder: v["Account holder"], mobile: v["Mobile"] ? pretty(v["Mobile"]) : "",
+      students: v["Students"], loc: v["Trains at"], reason: v["Reason"], detail: v["Detail"], words: v["In their words"], staffNotes: s(v["Staff notes"]),
+      start: nice(fs), end: nice(fe), weeks: v["Weeks"], debit: nice(day(v["Next payment"])), by: v["Taken by"],
+      signed: v["Signed at"] ? nice(day(v["Signed at"])) : "", pdf: s(v["Agreement PDF"]), linkSent: s(v["Sign link sent"]), email: s(v["Email"]),
+      approvedBy: v["Approved by"], outside: s(v["Meets terms"]) === "no", ext: s(v["Extends"]), endYmd: fe,
+      efc: v["EFC actioned at"] ? nice(day(v["EFC actioned at"])) + " by " + s(v["EFC actioned by"]) : "",
+      s0: fs, e0: fe, startsIn: fs ? diff(fs, t) : null, endsIn: fe ? diff(fe, t) : null,
+    };
+  });
+  return { ok: true, items, native: true };
+}
+
+async function write(id: string, fields: Row, actor: string) {
+  await sql.begin(async (tx) => {
+    await tx`update ama_os.holds set data = data || ${tx.json(unstamp(fields) as never)}, updated_at = now() where id = ${id}`;
+    await tx`insert into ama_os.hub_outbox (tab, record_id, op, fields, actor) values ('Holds', ${id}, 'set', ${tx.json(fields as never)}, ${actor})`;
+  });
+}
+
+/** Native hold actions. Returns null for actions that still go through the hub. */
+export async function holdAction(b: Row, me: { name: string }) {
+  const act = s(b.act), id = s(b.id);
+  if (!["cert", "efc", "resume", "cancelling", "note"].includes(act)) return null; // approve, decline, resend: hub
+  const all = await rows(), v = all.find((r) => s(r["Request ID"]) === id);
+  if (!v) return { ok: false, error: "Not found" };
+  if (act === "cert") await write(id, { Certificate: "received" }, me.name);
+  else if (act === "efc") await write(id, { "EFC actioned at": stamp(), "EFC actioned by": me.name }, me.name);
+  else if (act === "cancelling") {
+    const d = new Intl.DateTimeFormat("en-AU", { timeZone: TZ, day: "numeric", month: "short" }).format(new Date());
+    await write(id, { Status: `declined - family cancelling instead (${me.name}, ${d})` }, me.name);
+  } else if (act === "resume") {
+    await write(id, { "Resumed at": stamp(), "Resumed by": me.name }, me.name);
+    // an extension resumes the holds it extends too (hub: holdExtResumeChain_)
+    let cur = v, guard = 0;
+    while (s(cur["Extends"]) && guard++ < 10) {
+      const prev = all.find((r) => s(r["Request ID"]) === s(cur["Extends"])); if (!prev) break;
+      if (!s(prev["Resumed at"])) await write(s(prev["Request ID"]), { "Resumed at": stamp(), "Resumed by": me.name }, me.name);
+      cur = prev;
+    }
+    } else if (act === "note") {
+    const n = s(b.note).slice(0, 1000); if (!n) return { ok: false, error: "Type a note first." };
+    await write(id, { "Staff notes": (s(v["Staff notes"]) ? s(v["Staff notes"]) + "\n" : "") + `${me.name} (${nice(today())}): ${n}` }, me.name);
+  }
+  return { ok: true, native: true };
+}
