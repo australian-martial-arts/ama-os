@@ -1,0 +1,76 @@
+// 7 Dec 2026 (Mark): cancellations and new-member calls run natively in AMA OS, the same way as holds (see holds.ts):
+// AMA OS saves the change at once and queues it for the hub sheet. Anything that sends a text, email or signing link
+// (cancel resend) still goes through the hub until that message moves across, so nothing is ever sent twice.
+import { sql } from "./amaos.ts";
+import { rows, stamp, writeRecord } from "./holds.ts";
+
+type Row = Record<string, unknown>;
+type Me = { name: string; role?: string; first: string };
+const TZ = "Australia/Sydney";
+const s = (v: unknown) => String(v ?? "").trim();
+const dm = () => new Intl.DateTimeFormat("en-AU", { timeZone: TZ, day: "numeric", month: "short" }).format(new Date());
+const dmy = (d: string) => new Intl.DateTimeFormat("en-AU", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" }).format(new Date(d + "T00:00:00Z"));
+const ymd = (v: unknown) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s(v)); return m ? m[0] : ""; };
+const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date());
+const plus = (d: string, n: number) => { const t = new Date(d + "T12:00:00Z"); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
+const addNote = (old: unknown, line: string, sep = " | ") => (s(old) ? s(old) + sep : "") + line;
+const OWNERS = ["owner", "full"]; // hubIsOwner_: hub role owner or full
+const NOTICE_DAYS = 30; // CANCEL.noticeDays
+const staffName = (full: unknown, me: Me) => { const f = s(full).split(/\s+/)[0]; if (!f) return me.name; const a: Record<string, string> = { madeleine: "Mady", madeline: "Mady" }; return a[f.toLowerCase()] ?? f[0].toUpperCase() + f.slice(1); };
+
+/** Same as the hub's cxAction_ (except resend, which sends a signing link: hub). */
+export async function cancelAction(b: Row, me: Me, hubRole: string) {
+  const act = s(b.act), id = s(b.id);
+  if (!["email", "efc", "lastpay", "saved", "withdrawn", "complaint"].includes(act)) return null;
+  const v = (await rows("cancellations", "Cancellations")).find((r) => s(r["Request ID"]) === id);
+  if (!v) return { ok: false, error: "Not found" };
+  const w = (f: Row) => writeRecord("Cancellations", "cancellations", id, f, me.name);
+  if (act === "email") {
+    const recv = ymd(b.date) || today(), ends = plus(recv, NOTICE_DAYS);
+    await w({ "Notice email received": { $day: recv }, "Notice ends": { $day: ends }, "Last class": { $day: ends }, Status: "notice running" });
+  } else if (act === "efc") await w({ "EFC actioned at": stamp(), "EFC actioned by": me.name });
+  else if (act === "lastpay") {
+    if (!OWNERS.includes(hubRole.toLowerCase())) return { ok: false, error: "Only owners and full-access admins can change the last payment date." };
+    const lp = ymd(b.date); if (!lp) return { ok: false, error: "Choose a date" };
+    if (!s(v["Notice email received"])) return { ok: false, error: "Set this once they have signed and the notice has started." };
+    const was = ymd(v["Notice ends"]) ? dmy(ymd(v["Notice ends"])) : "-";
+    await w({ "Notice ends": { $day: lp }, "Last class": { $day: lp }, Notes: addNote(v["Notes"], `Last payment changed from ${was} to ${dmy(lp)} by ${me.name} on ${dm()}`) });
+  } else if (act === "saved") {
+    const by = staffName(b.by || me.name, me);
+    await w({ Status: "saved - kept by " + by, Notes: addNote(v["Notes"], `Saved by ${by}${b.note ? " (" + s(b.note).slice(0, 200) + ")" : ""}, recorded by ${me.name} ${dm()}`) });
+  } else if (act === "withdrawn") await w({ Status: "withdrawn - stayed", Notes: addNote(v["Notes"], `Withdrawn by ${me.name} ${dm()}`) });
+  else if (act === "complaint") {
+    const note = s(b.note); if (!note) return { ok: false, error: "Write what happened first" };
+    await w({ "Complaint outcome": `${note} - ${me.name} ${dm()}` });
+  }
+  return { ok: true, native: true };
+}
+
+const NM_STAGES: Record<string, string> = { first: "First class: welcome", call3: "Day 3: first class call", text7: "Day 7: automatic text", second: "Day 10: second class check",
+  call14: "Day 14: goals and grading call", goal21: "Day 21: goal-setting chat", text30: "Day 30: automatic text", call42: "Day 42: 6-week call", prog60: "Day 60: progress chat", text90: "Day 90: milestone text" };
+
+/** Same as the hub's nmAction_. The hub screen sends the sheet row; AMA OS finds the family by its key (or that row). */
+export async function newMemberAction(b: Row, me: Me, hubRole: string) {
+  const act = s(b.act), note = s(b.note).slice(0, 300), stageT = NM_STAGES[s(b.stage)];
+  if (!["done", "noanswer", "back2", "notback", "concern", "resolved", "remove"].includes(act)) return { ok: false, error: "Unknown action" };
+  if (hubRole.toLowerCase() === "instructor" && act !== "done") return { ok: false, error: "Not available on the instructor view." };
+  let key = s(b.key);
+  if (!key && Number(b.row) > 1) { const m = await sql`select data->>'Key' as k from ama_os.mirror where source = 'New members' and key = ${"r" + Number(b.row)}`; key = s(m[0]?.k); }
+  if (!key) return null; // not in the sheet yet: the hub adds the row
+  const v = (await rows("new_members", "New members")).find((r) => s(r["Key"]) === key);
+  if (!v) return null;
+  const done = s(v["Done"]).split(",").map((x) => x.trim()).filter(Boolean);
+  let log = "", status: string | null = null;
+  if (act === "done") log = stageT ? stageT + ": done" : "Done";
+  else if (act === "noanswer") log = (stageT ?? "Call") + ": no answer, left a message";
+  else if (act === "back2") log = "Second class confirmed";
+  else if (act === "notback") log = "No second class yet: called";
+  else if (act === "concern") { if (!note) return { ok: false, error: "Write what the concern is first." }; status = "Concern"; log = "Concern raised"; }
+  else if (act === "resolved") { status = ""; log = "Concern resolved"; }
+  else if (act === "remove") { status = "Removed"; log = "Removed from the list: not a member (cancelled or never joined)"; }
+  if (stageT && ["done", "noanswer", "back2", "notback", "concern"].includes(act) && !done.includes(s(b.stage))) done.push(s(b.stage));
+  const f: Row = { Done: done.join(","), "Handled by": me.name, Notes: s(v["Notes"]) + " | " + `${dm()} ${me.name}: ${log}${note ? " - " + note : ""}`, "Updated at": stamp() };
+  if (status !== null) f.Status = status;
+  await writeRecord("New members", "new_members", key, f, me.name, "set", "Key");
+  return { ok: true, native: true };
+}

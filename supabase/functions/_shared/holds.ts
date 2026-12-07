@@ -12,17 +12,17 @@ const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(ne
 const diff = (a: string, b: string) => Math.round((new Date(a + "T12:00:00Z").getTime() - new Date(b + "T12:00:00Z").getTime()) / 864e5);
 const nice = (d: string) => d ? new Intl.DateTimeFormat("en-AU", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" }).format(new Date(d + "T00:00:00Z")).replace(",", "") : "";
 const pretty = (m: unknown) => { const d = String(m ?? "").replace(/\D/g, "").slice(-9); return d.length === 9 ? "0" + d.slice(0, 3) + " " + d.slice(3, 6) + " " + d.slice(6) : s(m); };
-const stamp = () => ({ $date: new Date().toISOString() }); // the hub turns {$date} into a real sheet date
+export const stamp = () => ({ $date: new Date().toISOString() }); // the hub turns {$date} into a real sheet date
 
 /** Hold rows with any not-yet-copied AMA OS changes laid on top. */
-async function rows(): Promise<Row[]> {
-  const base = await sql`select id, data from ama_os.holds`;
-  const pend = await sql`select record_id, fields from ama_os.hub_outbox where tab = 'Holds' and done_at is null order by id`;
+export async function rows(table: "holds" | "cancellations" | "new_members" = "holds", tab = "Holds"): Promise<Row[]> {
+  const base = await sql`select id, data from ama_os.${sql(table)}`;
+  const pend = await sql`select record_id, fields from ama_os.hub_outbox where tab = ${tab} and done_at is null order by id`;
   const by = new Map<string, Row>(base.map((r) => [String(r.id), { ...(r.data as Row) }]));
   for (const p of pend) { const r = by.get(String(p.record_id)); if (r) Object.assign(r, unstamp(p.fields as Row)); }
   return [...by.values()];
 }
-const unstamp = (f: Row) => Object.fromEntries(Object.entries(f).map(([k, v]) => [k, v && typeof v === "object" && "$date" in (v as Row) ? (v as Row).$date : v]));
+export const unstamp = (f: Row) => Object.fromEntries(Object.entries(f).map(([k, v]) => [k, v && typeof v === "object" ? ((v as Row).$date ?? (v as Row).$day) : v])); // {$date}: a moment, {$day}: a calendar day
 
 /** Same answer as the hub's holdlist. */
 export async function holdList() {
@@ -42,12 +42,14 @@ export async function holdList() {
   return { ok: true, items, native: true };
 }
 
-async function write(id: string, fields: Row, actor: string) {
+export async function writeRecord(tab: string, table: "holds" | "cancellations" | "new_members", id: string, fields: Row, actor: string, op: "set" | "add" = "set", keyCol = "Request ID") {
   await sql.begin(async (tx) => {
-    await tx`update ama_os.holds set data = data || ${tx.json(unstamp(fields) as never)}, updated_at = now() where id = ${id}`;
-    await tx`insert into ama_os.hub_outbox (tab, record_id, op, fields, actor) values ('Holds', ${id}, 'set', ${tx.json(fields as never)}, ${actor})`;
+    if (op === "add") await tx`insert into ama_os.${tx(table)} (id, data) values (${id}, ${tx.json(unstamp(fields) as never)}) on conflict (id) do nothing`;
+    else await tx`update ama_os.${tx(table)} set data = data || ${tx.json(unstamp(fields) as never)}, updated_at = now() where id = ${id}`;
+    await tx`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values (${tab}, ${id}, ${keyCol}, ${op}, ${tx.json(fields as never)}, ${actor})`;
   });
 }
+const write = (id: string, fields: Row, actor: string) => writeRecord("Holds", "holds", id, fields, actor);
 
 /** Native hold actions. Returns null for actions that still go through the hub. */
 export async function holdAction(b: Row, me: { name: string }) {
