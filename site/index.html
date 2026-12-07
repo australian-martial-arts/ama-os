@@ -319,12 +319,20 @@
     var GROUPS = [['My work', ['myday', 'today', 'check', 'appr']], ['Families · Join', ['family', 'book', 'trials', 'close', 'newmem', 'referrals']], ['Families · Keep', ['absent', 'requests', 'holds', 'cancels', 'absvideo']],
       ['Classes & events', ['attendance', 'promos', 'grading', 'ldg', 'prep', 'prepday', 'parties', 'camp', 'evcal', 'privates', 'shop']], ['Team', ['ihub', 'revcal', 'playbook', 'clock', 'shifts', 'efc', 'ghl', 'pay', 'epb', 'hubreq', 'printreq', 'toolkit']],
       ['Business', ['mgmtd', 'efcchk', 'students', 'staffm', 'skillq', 'sales', 'marketing', 'mediaopt', 'retention', 'failpay', 'stars', 'mhub', 'staffcfg', 'partners', 'pno', 'cgd', 'updates', 'moves', 'gnums', 'conns', 'autos']]];
+    /* 7 Dec 2026 (Mark): the same menus as the hub for each role. Instructors get the hub's instructor view; junior admins the junior admin view.
+       The hub still checks every action, so this only keeps screens out of the way. */
+    var ROLE_MENU = {
+      instructor: ['myday', 'today', 'attendance', 'check', 'newmem', 'absvideo', 'book', 'shifts', 'clock', 'ihub', 'revcal', 'playbook', 'toolkit'],
+      junior: ['myday', 'today', 'check', 'book', 'trials', 'close', 'newmem', 'referrals', 'family', 'attendance', 'absvideo', 'promos', 'shop', 'ihub', 'revcal', 'playbook', 'clock', 'shifts', 'efc', 'ghl', 'hubreq', 'printreq', 'toolkit']
+    };
+    function hubRoleKey() { var r = String((window.AMA_HUB_USER && window.AMA_HUB_USER.role) || '').toLowerCase(); return r === 'instructor' ? 'instructor' : r === 'junior' ? 'junior' : ''; }
+    function roleSees(id) { var k = hubRoleKey(); return !k || ROLE_MENU[k].indexOf(id) > -1; }
     var CUR = 'home';
     function ini(l) { var w = l.replace(/[^A-Za-z ]/g, '').split(/\s+/).filter(Boolean); return (((w[0] || '')[0] || '') + ((w[1] || '')[0] || '')).toUpperCase(); }
     function navBuild() {
       var N = (DJ && DJ.needs) || {}, h = '<button type="button" class="sd-i' + (CUR === 'home' ? ' on' : '') + '" data-go="home"><i>&#8962;</i><span>Home</span></button>';
       GROUPS.forEach(function (g) {
-        var ids = g[1].filter(function (id) { var x = I[id]; return x && (!x.can || x.can()); }); if (!ids.length) return;
+        var ids = g[1].filter(function (id) { var x = I[id]; return x && (!x.can || x.can()) && roleSees(id); }); if (!ids.length) return;
         h += '<div class="sd-h">' + esc(g[0]) + '</div>' + ids.map(function (id) {
           var x = Object.assign({}, I[id]); if (x.os2 && DJ && DJ.me && DJ.me.hub) x.os = x.os2; if (x.fn && DJ && DJ.me && DJ.me.hub) x.os = 'fn:' + x.fn; var n = x.n && N[x.n] ? N[x.n] : 0, on = x.os && (CUR === x.os || (x.os === 'today' && CUR === 'home' && false));
           return '<button type="button" class="sd-i' + (on ? ' on' : '') + (x.os || x.x ? '' : ' hub') + '" data-id="' + id + '" title="' + esc(x.os ? x.l : x.x ? x.l + ' (opens in a new tab)' : x.l + ' (still in the hub)') + '"><i>' + esc(ini(x.l)) + '</i><span>' + esc(x.l) + '</span>' + (x.os ? (n ? '<em>' + n + '</em>' : '') : x.x ? '<em class="ext">&#8599;</em>' : '<em>Hub</em>') + '</button>';
