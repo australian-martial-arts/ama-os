@@ -24499,7 +24499,8 @@ function amaosWrite_(b) {
     return r;
   }
   if (b.act === 'outbox') { amaosOutboxTick(); return { ok: true }; }
-  if (b.act === 'push') { const okTabs = ['Holds', 'Cancellations', 'New members', 'Trial follow-up', REQ.tab, REF.tab, 'Absentees']; (b.tabs || []).forEach(function (t) { if (okTabs.indexOf(t) > -1) { try { amaosSyncTab_(t); } catch (e) { } } else if (t === 'Abs extras') { try { amaosAbsExtras_(); } catch (e) { } } }); return { ok: true }; } // 7 Dec 2026: AMA OS asks for a tab straight after a hub action, so its own lists are current // 7 Dec 2026: AMA OS asks the hub to copy its changes in straight away
+  if (b.act === 'wdays') return { ok: true, wd: myWorkDays_({ name: String(b.who || '') }) }; // 7 Dec 2026: the days this person works (roster), for 'days late' in AMA OS
+  if (b.act === 'push') { const okTabs = ['Holds', 'Cancellations', 'New members', 'Trial follow-up', REQ.tab, REF.tab, 'Absentees', 'Sales chase']; (b.tabs || []).forEach(function (t) { if (okTabs.indexOf(t) > -1) { try { amaosSyncTab_(t); } catch (e) { } } else if (t === 'Abs extras') { try { amaosAbsExtras_(); } catch (e) { } } }); return { ok: true }; } // 7 Dec 2026: AMA OS asks for a tab straight after a hub action, so its own lists are current // 7 Dec 2026: AMA OS asks the hub to copy its changes in straight away
   if (b.act === 'route') {
     /* 27 Nov 2026 (Mark): AMA OS runs hub actions AS the signed-in staff member (matched by mobile on Hub staff, must be Active),
        through the hub's own handler, so the hub's permissions, texts, notes and logs apply exactly as in the hub. Allow-listed kinds only. */
@@ -26102,6 +26103,8 @@ function amaosHoldsPush() {
     try { refSync_(refSheet_()); } catch (e) { Logger.log('push ref: ' + e); }
     try { absFamilies_(); } catch (e) { Logger.log('push abs: ' + e); } // closes duplicates and members who came back
     try { amaosSyncTab_('Absentees'); amaosAbsExtras_(); } catch (e) { Logger.log('push abs tab: ' + e); }
+    try { chaseListRaw_({ name: 'AMA OS', role: 'owner' }); } catch (e) { Logger.log('push chase: ' + e); } // adds new families to Sales chase, closes joined ones, fills details from GHL
+    try { ['Sales chase', 'Recommendations', 'Enrolments'].forEach(function (t) { amaosSyncTab_(t); }); amaosChaseExtras_(); } catch (e) { Logger.log('push chase tabs: ' + e); }
   }
   (slow ? ['Holds', 'Cancellations', 'New members', 'Trial follow-up', REQ.tab, REF.tab, 'Later starts'] : ['Holds', 'Cancellations', 'Trial follow-up', REQ.tab]).forEach(function (t) { try { amaosSyncTab_(t); } catch (e) { } });
 }
@@ -26210,3 +26213,8 @@ function absCompare7Dec() {
   Logger.log('ABS ' + x.items.length + ' ' + JSON.stringify(g) + ' replyOpen ' + x.items.filter(function (i) { return i.replyOpen; }).length + ' fixes ' + r.fixes.length + ' back ' + r.recentBack.length);
   Logger.log('ABS top ' + x.items.slice(0, 15).map(function (i) { return i.key.slice(0, 5) + ':' + i.group + ':' + i.days + ':' + i.rank; }).join(' '));
 }
+/* 7 Dec 2026: EFC billing status of families who filled in the joining form (shown on Close the sale), for AMA OS. */
+function amaosChaseExtras_() { const eb = efcBillState_(); amaosPushRows_('Chase extras', Object.keys(eb).map(function (k) { return { key: k, data: { key: k, text: eb[k].text || '', level: eb[k].level || '' } }; })); }
+function amaosChasePushNow() { chaseListRaw_({ name: 'AMA OS', role: 'owner' }); ['Sales chase', 'Recommendations', 'Enrolments'].forEach(function (t) { amaosSyncTab_(t); }); amaosChaseExtras_(); Logger.log('sent Sales chase'); }
+/* 7 Dec 2026: comparison with AMA OS's Close the sale list (same as opening the hub screen as Mark). */
+function chaseCompare7Dec() { const r = chaseList_({ name: 'Zz Check', role: 'owner' }); /* no roster: days late in calendar days, as the check job */ Logger.log('CHASE items ' + r.items.length + ' setup ' + r.setup.length + ' replied ' + r.items.concat(r.setup).filter(function (x) { return x.replied; }).length + ' due ' + r.items.filter(function (x) { return x.group === 'due'; }).length); Logger.log('CHASE top ' + r.items.slice(0, 15).map(function (x) { return String(x.opp).slice(0, 5) + ':' + x.late + ':' + x.age + ':' + (x.replied ? 'R' : '') + (x.backlog ? 'B' : ''); }).join(' ')); Logger.log('CHASE setup ' + r.setup.map(function (x) { return String(x.opp).slice(0, 5) + ':' + x.days + ':' + (x.due ? 'D' : '') + ':' + (x.efc ? 'E' : ''); }).join(' ')); }
