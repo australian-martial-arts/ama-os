@@ -30,6 +30,14 @@ export async function recSend(f: Record<string, unknown>, me: { name: string }) 
   if (!first || !phone || !email) return { ok: false, error: "First name, mobile and email are needed" };
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { ok: false, error: "That email doesn't look right" };
   const customFields = Object.entries(CF).filter(([q]) => s(f[q]) !== "").map(([q, id]) => ({ id, field_value: s(f[q]) }));
+  // 8 Dec 2026: a test send matched Mark's own contact by email and renamed it. Before saving anything, look up who already has
+  // this email and this mobile. If it's someone with a different first name, or the email and mobile are on two different
+  // contacts, stop: nothing is saved or sent, and staff check the contact in GHL first.
+  const dup = async (q: string) => { try { const j = await ghl(`/contacts/search/duplicate?locationId=${LOCATION}&${q}`, "GET"); return (j.contact ?? null) as { id?: string; firstName?: string; lastName?: string } | null; } catch { return null; } };
+  const [byEmail, byPhone] = await Promise.all([dup("email=" + encodeURIComponent(email)), dup("number=" + encodeURIComponent(mobile(phone)))]);
+  if (byEmail?.id && byPhone?.id && byEmail.id !== byPhone.id) return { ok: false, error: `that email is on GHL contact "${s(byEmail.firstName)} ${s(byEmail.lastName)}" and that mobile is on "${s(byPhone.firstName)} ${s(byPhone.lastName)}". Check both in GHL` };
+  const firstOf = (x: string) => x.toLowerCase().split(/\s+/)[0] ?? "";
+  for (const c of [byEmail, byPhone]) if (c?.id && s(c.firstName) && firstOf(s(c.firstName)) !== firstOf(first)) return { ok: false, error: `that ${c === byEmail ? "email" : "mobile"} is already on GHL contact "${s(c.firstName)} ${s(c.lastName)}", a different name. Check it in GHL` };
   const up = await ghl("/contacts/upsert", "POST", { locationId: LOCATION, firstName: first, lastName: s(f.last_name), phone: mobile(phone), email, customFields, source: "AMA OS recommendation" });
   const cid = s((up.contact as { id?: string })?.id ?? up.id);
   if (!cid) return { ok: false, error: "GHL didn't return the family's contact" };
