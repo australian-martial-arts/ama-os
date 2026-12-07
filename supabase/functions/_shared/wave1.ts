@@ -76,6 +76,9 @@ function fill(tpl: string, x: { parentFirst: string; students: string[]; school:
 /** Same answer as the hub's nmlist for office staff (instructors still use the hub's, which knows the roster). */
 export async function newMemberList(me: { name: string }) {
   const t = today(), [rows, holds, cx, later] = await Promise.all([tab("New members", "Key"), tab("Holds", "Request ID"), tab("Cancellations", "Request ID"), tab("Later starts", "Mobile")]);
+  // The hub lists only families still on the Enrolments tab. AMA OS's copy of that tab is nightly, so anyone added since then counts too.
+  const en = await sql`select data->>'Mobile' as m, data->>'Contact ID' as c, synced_at from ama_os.mirror where source = 'Enrolments'`;
+  const enKeys = new Set<string>(); let enAt = ""; for (const r of en) { const m = last9(r.m), c = s(r.c); if (m.length === 9) enKeys.add("m" + m); if (c) enKeys.add("c" + c); const a = day(r.synced_at); if (a > enAt) enAt = a; }
   const P = pauses(holds, cx, t), L: Record<string, string> = {};
   for (const r of later) { const m = last9(r["Mobile"]), d = day(r["Start date"]); if (m.length === 9 && d) L[m] = d; }
   const first = s(me.name).split(" ")[0], items: Row[] = [];
@@ -83,6 +86,7 @@ export async function newMemberList(me: { name: string }) {
     const key = s(v["Key"]); if (!key) continue;
     const status = s(v["Status"]); if (status === "Removed" || /^closed/i.test(status)) continue;
     const mob = last9(v["Mobile"]), joined = day(v["Start date"]); if (!joined) continue;
+    if (enKeys.size && !enKeys.has(key) && !(enAt && (joined >= addDays(enAt, -1) || day(v["Updated at"]) >= enAt))) continue;
     const start = mob && L[mob] && L[mob] > joined ? L[mob] : joined, days = diff(t, start); if (days > NM.maxDays) continue;
     const done = s(v["Done"]).split(",").map((x) => x.trim()).filter(Boolean);
     let cur = -1; NM.stages.forEach((st, i) => { if (days >= st.d) cur = i; }); const st = cur > -1 ? NM.stages[cur] : null;
