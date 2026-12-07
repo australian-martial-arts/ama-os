@@ -1516,7 +1516,7 @@ return top+'<div class="hb-nav" style="flex-wrap:wrap"><select class="hb-in" dat
 var sec=function(title,list,mode,blurb){return list.length?'<div class="hb-label">'+title+' ('+list.length+')</div>'+(blurb?'<p class="hb-note" style="margin:6px 2px">'+blurb+'</p>':'')+list.map(function(x){return card(x,mode);}).join(''):'';};
 var STG=[['replied','Replied'],['today','Call today'],['auto7','Day 9 text'],['call1','Day 12 call'],['video','Day 15 video'],['call2','Day 18 call'],['head','Day 21 head instructor'],['auto30','Day 30 text'],['final','Day 35 close'],['booked','Return booked'],['back','Came back'],['paused','On hold / cancelling'],['efc','EFC clean-up']];
 var BLURB={today:'Everything that needs a call today: day 12 and day 18 calls, day 35 last tries, call-backs that are due, head instructor calls, return classes to check, and families who replied to a text.',
-auto7:j.sendOn?'They get an automatic text. No call needed yet.':'Automatic texts are not switched on yet. Call if you have time; otherwise they move to the day 12 call.',
+auto7:j.sendOn?'They get an automatic text. No call needed yet.':'Automatic texts are switched off for now (Mark, 7 Dec). Call if you have time; otherwise they move to the day 12 call.',
 call1:'First call. Listen, find the real reason, and book a return class.',
 video:'The student\'s own instructor sends a short personal video (they see these on their Absentee Videos tile). Chase the instructor if one is waiting, or tick it off here if a head instructor sends it.',
 call2:'Second call, after the instructor video.',
@@ -1949,7 +1949,7 @@ function renderHoldList(){
 
 /* ---------- Management dashboard (#mgmt) - Mark, Sarah and Hakan only (the server checks too) ---------- */
 var mg=null, mgP='30', mgT='All schools', mgMonths={}, mgMonthNote='';
-function mgViewer(){return ['mark','sarah','hakan','ridvan','busra','laurie','phu'].indexOf(String(user().name||'').toLowerCase().split(' ')[0])>-1;}
+function mgViewer(){return ['mark','sarah','hakan','ridvan','busra','laurie','phu', 'tate'].indexOf(String(user().name||'').toLowerCase().split(' ')[0])>-1;}
 function mgN(v,suf){return v===null||v===undefined||v===''?'&ndash;':esc(String(v))+(suf||'');}
 function mgMoney(v){return v===null||v===undefined?'&ndash;':'$'+Math.round(v).toLocaleString('en-AU');}
 function mgDelta(cur,prev,lowGood,money){
@@ -4827,15 +4827,17 @@ setInterval(function(){try{box('cancel','hbCxlBody');box('hold','hbHlBody')}catc
     }; });
   }
   function bookings(){
-    var B = D.bookings || [], h = top('Bookings', true) + '<p class="hc-m">Plans changed? <b>Move the days first.</b> Only refund if no other camp day works. ' + esc(D.coordinator || 'Hakan') + ' does the refund in Square, then marks it here.</p>';
+    var B = D.bookings || [], h = top('Bookings', true) + '<p class="hc-noprint"><button class="hc-b y" id="hcNewBk">+ New manual booking</button></p><p class="hc-m">Plans changed? <b>Move the days first.</b> Only refund if no other camp day works. ' + esc(D.coordinator || 'Hakan') + ' does the refund in Square, then marks it here.</p>';
     if (!B.length) h += '<p class="hc-m">No bookings yet.</p>';
     B.forEach(function(b){
       var refundable = !/refund/i.test(b.status);
-      h += '<div class="hc-k" style="display:block;background:#141e18;border:1px solid #26332a;border-radius:10px;padding:10px;margin:8px 0"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>' + esc(b.id) + ' · ' + esc(b.parent) + '</b><span class="hc-m">' + esc(b.at) + ' · ' + esc(b.status) + (b.total != null ? ' · $' + b.total : '') + '</span></div>';
-      b.kids.forEach(function(k){ h += '<div style="margin:6px 0">' + esc(k.child) + ': <span class="hc-m">' + esc(hcDays(k.days)) + '</span> <button class="hc-b" data-mv="' + k.row + '" data-n="' + esc(k.count) + '" data-cur="' + esc(k.days) + '">Move days</button></div>'; });
+      h += '<div class="hc-k" style="display:block;background:#141e18;border:1px solid #26332a;border-radius:10px;padding:10px;margin:8px 0"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>' + esc(b.id) + ' · ' + esc(b.parent) + '</b><span class="hc-m">' + esc(b.at) + ' · ' + (b.owing ? 'part-paid · $' + (b.total - b.owing) + ' of $' + b.total + ' · <span style="color:#ffb020;font-weight:700">$' + b.owing + ' owing</span>' : esc(b.status) + (b.total != null ? ' · $' + b.total : '')) + '</span></div>';
+      b.kids.forEach(function(k){ h += '<div style="margin:6px 0">' + esc(k.child) + ': <span class="hc-m">' + esc(hcDays(k.days)) + '</span> <button class="hc-b" data-mv="' + k.row + '" data-n="' + esc(k.count) + '" data-cur="' + esc(k.days) + '">Move days</button> <button class="hc-b" data-ad="' + esc(b.id) + '" data-ch="' + esc(k.child) + '" data-adc="' + esc(k.days) + '">Add day</button></div>'; });
       h += '<div style="margin-top:6px">' + (refundable ? '<button class="hc-b" data-rf="' + esc(b.id) + '" data-step="request">Can’t make any day: refund</button> ' : '') + (/refund due/i.test(b.status) ? '<button class="hc-b y" data-rf="' + esc(b.id) + '" data-step="done">Refunded in Square ✓</button>' : '') + '<span class="hc-m" data-msg="' + esc(b.id) + '"></span></div></div>';
     });
     shell(h); wire();
+    var _nb = document.getElementById('hcNewBk'); if (_nb) _nb.onclick = manualBook;
+    [].forEach.call(document.querySelectorAll('#hcWrap [data-ad]'), function(btn){ btn.onclick = function(){ addDay(btn.getAttribute('data-ad'), btn.getAttribute('data-ch'), btn.getAttribute('data-adc')); }; });
     [].forEach.call(document.querySelectorAll('#hcWrap [data-mv]'), function(btn){ btn.onclick = function(){ moveDays(+btn.getAttribute('data-mv'), +btn.getAttribute('data-n'), btn.getAttribute('data-cur')); }; });
     [].forEach.call(document.querySelectorAll('#hcWrap [data-rf]'), function(btn){ btn.onclick = function(){
       var id = btn.getAttribute('data-rf'), step = btn.getAttribute('data-step'), msg = document.querySelector('#hcWrap [data-msg="' + id + '"]'), reason = '';
@@ -4872,6 +4874,82 @@ setInterval(function(){try{box('cancel','hbCxlBody');box('hold','hbHlBody')}catc
   }, 1200);
   document.addEventListener('click', function(e){ var a = e.target.closest && e.target.closest('#hcTile'); if (!a) return; e.preventDefault(); open(); });
   if (location.hash === '#camp') setTimeout(function(){ if (window.AMA_HUB_USER) open(); }, 2500);
+    function manualBook(){
+    var days = D.days || [];
+    var h = top('New manual booking', true) +
+      '<p class="hc-m">Walk-in or phone booking. Creates a real booking and a payment link to send. 5 or more days gets the lower per-day rate automatically.</p>' +
+      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;max-width:620px;margin-bottom:8px">' +
+      '<input id="mbPf" placeholder="Parent first name"><input id="mbPl" placeholder="Parent last name">' +
+      '<input id="mbMob" placeholder="Mobile 0412 345 678"><input id="mbEm" placeholder="Email">' +
+      '<input id="mbCh" placeholder="Child name"><input id="mbAge" placeholder="Age" inputmode="numeric">' +
+      '</div>' +
+      '<div style="margin:4px 0 10px"><label class="hc-m">Member? </label> <select id="mbMem"><option>Not sure</option><option>Yes</option><option>No</option></select></div>' +
+      '<p class="hc-m">Days:</p><div id="mbDays" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px;margin-bottom:12px">' +
+      days.map(function(d){ return '<button type="button" class="hc-b" data-d="' + d.date + '">' + esc(d.label) + '<br><span style="font-size:11px">' + d.left + ' left</span></button>'; }).join('') +
+      '</div>' +
+      '<p><button class="hc-b y" id="mbGo">Create booking</button> <span id="mbMsg" class="hc-m"></span></p>' +
+      '<div id="mbOut"></div>';
+    shell(h); wire();
+    var picked = {};
+    [].forEach.call(document.querySelectorAll('#mbDays [data-d]'), function(b){ b.onclick = function(){ var d = b.getAttribute('data-d'); if (picked[d]) { delete picked[d]; b.classList.remove('y'); } else { picked[d] = 1; b.classList.add('y'); } }; });
+    document.getElementById('mbGo').onclick = function(){
+      var msg = document.getElementById('mbMsg'), go = document.getElementById('mbGo');
+      var V = function(id){ return (document.getElementById(id).value || '').trim(); };
+      var kid = { name: V('mbCh'), age: V('mbAge'), member: V('mbMem'), days: Object.keys(picked) };
+      if (!V('mbPf') || !V('mbPl')) { msg.textContent = 'Add the parent first and last name.'; return; }
+      if (!kid.name) { msg.textContent = 'Add the child name.'; return; }
+      if (!kid.days.length) { msg.textContent = 'Pick at least one day.'; return; }
+      msg.textContent = 'Booking…'; go.disabled = true;
+      P({ kind: 'campbook', first: V('mbPf'), last: V('mbPl'), mobile: V('mbMob').replace(/\s/g, ''), email: V('mbEm'), kids: [kid] }).then(function(r){
+        go.disabled = false;
+        if (!r || !r.ok) { msg.textContent = (r && r.error) || 'Could not book.'; return; }
+        msg.textContent = '';
+        document.getElementById('mbOut').innerHTML = '<div style="background:#141e18;border:1px solid #26332a;border-radius:10px;padding:12px;margin-top:10px">' +
+          '<b>Booked ' + esc(r.id) + '</b> — total $' + esc(r.total) + (r.live ? '' : ' <span class="hc-m">(test mode)</span>') +
+          (r.pay ? '<div style="margin-top:8px"><input readonly value="' + esc(r.pay) + '" style="width:100%" id="mbPay"><div style="margin-top:6px"><button class="hc-b" id="mbCopy">Copy payment link</button></div></div>' : '<div class="hc-m" style="margin-top:6px">No payment link (test mode).</div>') +
+          '</div>';
+        var cp = document.getElementById('mbCopy'); if (cp) cp.onclick = function(){ var i = document.getElementById('mbPay'); i.select(); try { navigator.clipboard.writeText(i.value); cp.textContent = 'Copied'; } catch (e) {} };
+        P({ kind: 'camphub' }).then(function(j){ if (j && j.ok) D = j; });
+      }).catch(function(){ go.disabled = false; msg.textContent = 'Could not book.'; });
+    };
+  }
+ 
+  function addDay(id, child, cur){
+    shell(top('Add days', true) + '<p class="hc-m">Loading…</p>'); wire();
+    P({ kind: 'campaddday', id: id, child: child }).then(function(pv){
+      if (!pv || !pv.ok) { shell(top('Add days', true) + '<p>' + esc(pv && pv.error || 'Could not load.') + '</p>'); wire(); return; }
+      var bookedSet = {}; (pv.booked || []).forEach(function(d){ bookedSet[d.date] = 1; });
+      var h = top('Add days · ' + esc(pv.child || child), true) +
+        '<div style="background:#141e18;border:1px solid #26332a;border-radius:10px;padding:10px;margin-bottom:12px">' +
+          '<div><b>Already booked:</b> ' + ((pv.booked || []).length ? esc(pv.booked.map(function(d){ return d.label; }).join(', ')) : '—') + '</div>' +
+          '<div class="hc-m" style="margin-top:4px">' + pv.count + ' day' + (pv.count === 1 ? '' : 's') + ' · $' + pv.per + '/day · $' + pv.total + ' total · ' + (pv.owing > 0 ? '<span class="hc-al">$' + pv.owing + ' still owing</span>' : (pv.paid ? '<span class="hc-okc">PAID</span>' : 'not paid yet')) + '</div>' +
+        '</div>';
+      var opts = (D.days || []).filter(function(d){ return !bookedSet[d.date]; });
+      h += opts.length
+        ? '<p class="hc-m">Tick the days to add (reaching 5 days drops the whole booking to the lower rate):</p><div id="adDays" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px">' +
+            opts.map(function(d){ return '<button type="button" class="hc-b" data-d="' + d.date + '">' + esc(d.label) + '<br><span style="font-size:11px">' + d.left + ' left</span></button>'; }).join('') + '</div>' +
+            '<p style="margin-top:12px"><button class="hc-b y" id="adGo">Add days &amp; make link</button> <span id="adMsg" class="hc-m"></span></p>'
+        : '<p class="hc-m">Already booked for every camp day.</p>';
+      h += '<div id="adOut"></div>';
+      shell(h); wire();
+      var picked = {};
+      [].forEach.call(document.querySelectorAll('#adDays [data-d]'), function(b){ b.onclick = function(){ var d = b.getAttribute('data-d'); if (picked[d]) { delete picked[d]; b.classList.remove('y'); } else { picked[d] = 1; b.classList.add('y'); } }; });
+      var go = document.getElementById('adGo');
+      if (go) go.onclick = function(){
+        var msg = document.getElementById('adMsg'), days = Object.keys(picked);
+        if (!days.length) { msg.textContent = 'Pick at least one day.'; return; }
+        go.disabled = true; msg.textContent = 'Adding…';
+        P({ kind: 'campaddday', id: id, child: child, days: days }).then(function(r){
+          go.disabled = false;
+          if (!r || !r.ok) { msg.textContent = (r && r.error) || 'Could not add.'; return; }
+          msg.textContent = r.message || 'Days added.';
+          document.getElementById('adOut').innerHTML = r.pay ? '<div style="margin-top:8px"><input readonly value="' + esc(r.pay) + '" style="width:100%" id="adPay"><div style="margin-top:6px"><button class="hc-b" id="adCopy">Copy payment link</button></div></div>' : '';
+          var cp = document.getElementById('adCopy'); if (cp) cp.onclick = function(){ var i = document.getElementById('adPay'); i.select(); try { navigator.clipboard.writeText(i.value); cp.textContent = 'Copied'; } catch (e) {} };
+          P({ kind: 'camphub' }).then(function(j){ if (j && j.ok) D = j; });
+        }).catch(function(){ go.disabled = false; msg.textContent = 'Could not add.'; });
+      };
+    }).catch(function(){ shell(top('Add days', true) + '<p>Could not load.</p>'); wire(); });
+  }
   window.AMA_CAMP_OPEN = open;
 })();
 </script>
