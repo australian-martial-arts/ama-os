@@ -1,5 +1,5 @@
 // 7 Dec 2026: read-only check that AMA OS's own lists match the hub's (run by the "Wave check" GitHub job). Prints counts and ids only.
-import { newMemberList, referralList, requestList } from "../supabase/functions/_shared/wave1.ts";
+import { cancelList, cancelSent, newMemberList, referralList, requestList } from "../supabase/functions/_shared/wave1.ts";
 import { sql } from "../supabase/functions/_shared/amaos.ts";
 const nm = await newMemberList({ name: "Mark Loughran" });
 const g: Record<string, number> = {}; for (const x of nm.items as { group: string }[]) g[x.group] = (g[x.group] ?? 0) + 1;
@@ -10,6 +10,9 @@ const rq = await requestList({}); console.log("REQ open", rq.open.length, "recen
 const rf = await referralList(); const st: Record<string, number> = {}; for (const x of rf.items as { stage: string }[]) st[x.stage] = (st[x.stage] ?? 0) + 1;
 console.log("REF", rf.items.length, JSON.stringify(st), "rows", (rf.items as { row: number }[]).map((x) => x.row).join(" "));
 
+const cl = await cancelList(), cs = await cancelSent();
+console.log("CX list", cl.items.length, (cl.items as { id: string; status: string }[]).map((x) => x.id).join(" "));
+console.log("CX sent", cs.items.length, "first", (cs.items as unknown as { id: string; sent: string; signed: string }[]).slice(0, 5).map((x) => x.id + "|" + x.sent + "|" + x.signed).join(" ; "));
 {
   const { sql: q } = await import("../supabase/functions/_shared/amaos.ts");
   const n = await q`select count(*)::int n, max(synced_at) at from ama_os.mirror where source = 'Enrolments'`;

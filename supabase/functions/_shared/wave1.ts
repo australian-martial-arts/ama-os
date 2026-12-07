@@ -168,3 +168,34 @@ export async function referralList() {
   const staff = (await sql`select name from ama_os.staff where active order by name`).map((r) => String(r.name));
   return { ok: true, items: out, owner: REF.owner, rewards: REF.rewards, staff, native: true, copyAge: await freshness("Referral history") };
 }
+
+// ---------------- Cancellations (hub cxList_ / cxSent_) ----------------
+const isoLike = (v: unknown) => /^\d{4}-\d{2}-\d{2}T/.test(s(v));
+const cxDate = (v: unknown) => s(v) ? fmtAt(v, { weekday: "short", day: "numeric", month: "short", year: "numeric" }) : "";
+const cxStamp = (v: unknown) => !s(v) ? "" : isoLike(v) ? fmtAt(v, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true }).replace(/ (AM|PM)$/, (x) => x.trim().toLowerCase()).replace(/ (am|pm)$/, "$1").replace(":00", "") : s(v);
+export async function cancelList() {
+  const out: Row[] = [];
+  for (const v of await tab("Cancellations", "Request ID")) {
+    const st = s(v["Status"]);
+    if (/^saved|withdrawn|^duplicate/i.test(st) || (s(v["EFC actioned at"]) && !(/^yes/i.test(s(v["Complaint"])) && !s(v["Complaint outcome"])))) continue;
+    if (!s(v["Request ID"]) && !st) continue;
+    const m = last9(v["Mobile"]);
+    out.push({ id: v["Request ID"], status: st, holder: v["Account holder"], mobile: s(v["Mobile"]) ? (m.length === 9 ? pretty(m) : s(v["Mobile"])) : "", students: v["Students"], loc: v["Trains at"], reason: v["Reason"],
+      words: v["In their words"], staffNotes: s(v["Staff notes"]), logged: cxDate(v["Logged at"]), noticeEnds: cxDate(v["Notice ends"]), lastClass: cxDate(v["Last class"]), wanted: cxDate(v["Wanted last class"]),
+      uniform: v["Uniform balance"], by: v["Taken by"], approvedBy: v["Approved by"], complaint: v["Complaint"], complaintOutcome: s(v["Complaint outcome"]), efcDone: !!s(v["EFC actioned at"]),
+      signedAt: cxDate(v["Signed at"]), pdf: s(v["Agreement PDF"]), email: s(v["Email"]), linkSent: s(v["Sign link sent"]) });
+  }
+  return { ok: true, items: out, native: true, copyAge: await freshness("Cancellations") };
+}
+export async function cancelSent() {
+  const out: (Row & { ts: number })[] = [];
+  for (const v of await tab("Cancellations", "Request ID")) {
+    const sent = v["Sign link sent"]; if (!s(sent)) continue;
+    const ts = isoLike(sent) ? new Date(s(sent)).getTime() : (s(v["Logged at"]) ? new Date(s(v["Logged at"])).getTime() || 0 : 0), m = last9(v["Mobile"]);
+    out.push({ id: s(v["Request ID"]), approvedBy: s(v["Approved by"]), efcBy: s(v["EFC actioned by"]), holder: s(v["Account holder"]), students: s(v["Students"]), loc: s(v["Trains at"]),
+      mobile: s(v["Mobile"]) ? (m.length === 9 ? pretty(m) : s(v["Mobile"])) : "", sent: cxStamp(sent).replace(/^sent\s+/i, ""), sentOk: isoLike(sent) || !/^not sent/i.test(s(sent)),
+      signed: cxStamp(v["Signed at"]), status: s(v["Status"]), takenBy: s(v["Taken by"]), efc: cxStamp(v["EFC actioned at"]), ts });
+  }
+  out.sort((a, b) => b.ts - a.ts);
+  return { ok: true, items: out.slice(0, 150), native: true };
+}
