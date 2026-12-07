@@ -6,7 +6,7 @@ import re, json, pathlib
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 src = (ROOT / 'apps-script/HubUi.html').read_text()
 WANT = ['AMA_FAMILY_OPEN', 'AMA_PROMO_OPEN', 'AMA_LDG_OPEN', 'AMA_BBCF_OPEN', 'AMA_PREP_OPEN', 'AMA_PREPDAY_OPEN', 'AMA_MOVES_OPEN', 'AMA_UPD_OPEN',
-        'AMA_GNUMS_OPEN', 'AMA_RET_OPEN', 'AMA_PNO_OPEN', 'AMA_CGD_OPEN', 'AMA_MHUB_OPEN', 'AMA_STAFFCFG_OPEN', 'AMA_CURR_OPEN', 'AMA_KID_OPEN', 'AMA_PARTNERS_OPEN']
+        'AMA_GNUMS_OPEN', 'AMA_RET_OPEN', 'AMA_PNO_OPEN', 'AMA_CGD_OPEN', 'AMA_MHUB_OPEN', 'AMA_STAFFCFG_OPEN', 'AMA_CURR_OPEN', 'AMA_KID_OPEN', 'AMA_PARTNERS_OPEN', 'AMA_STAFFM_OPEN']
 GLOBAL = re.compile(r'^(body|html|h1|h2|h3|p|table|td|th|a|button|input|select|textarea|\*|:root)(\s*$|[\s:,>.#\[])')
 parts = list(re.finditer(r'<(script|style)>(.*?)</\1>', src, re.S))
 keep_js, keep_css, prev_end, pending_css = [], [], 0, []

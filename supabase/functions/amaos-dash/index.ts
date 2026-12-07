@@ -358,7 +358,7 @@ Deno.serve(async (req) => {
       if (kind.startsWith("epb") && !["mark", "sarah", "hakan", "ridvan", "tate"].includes(me.first)) return json({ ok: false, error: "Employment packs are for Mark, Sarah, Hakan and Ridvan." }, 403);
       if (kind.startsWith("efc") && (body.run || body.sync)) return json({ ok: false, error: "Running the EFC checks again is still done in the hub. The checks run every night." }); // heavy jobs stay in the hub
       if (kind === "efcuse" && !["mark", "sarah", "hakan", "ridvan", "tate"].includes(me.first)) return json({ ok: false, error: "Enrolled vs paying is for Mark, Sarah, Hakan and Ridvan." }, 403);
-      if (kind === "staff" && body.act !== "me") return json({ ok: false, error: "Staff management is still in the hub." }); // AMA OS only reads your own profile
+      if (kind === "staff" && body.act !== "me" && !MGMT.includes(me.first)) return json({ ok: false, error: "Staff management is for Mark, Sarah, Hakan and Ridvan." }); // 7 Dec 2026: staff management opens in AMA OS for managers (the hub checks each action too)
       if (NATIVE.holds && kind === "holdlist") return json(await holdList());
       if ((NATIVE.holds && kind === "holdaction") || (NATIVE.cancels && kind === "cxaction") || (NATIVE.newmembers && kind === "nmaction")) {
         const hr = String((await sql`select coalesce(hub_role, '') as r from ama_os.staff where email = ${me.email}`)[0]?.r ?? ""), who = { name: String(me.name), first: me.first, role: String(me.role) };
