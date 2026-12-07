@@ -3,7 +3,7 @@
 // referrals synced), with any AMA OS change not yet copied to the hub laid on top. Same rules and wording as the hub.
 import { sql } from "./amaos.ts";
 import { stamp, unstamp } from "./holds.ts";
-import { lastMessages, lastMessagesSaved } from "./ghl.ts";
+import { lastMessages, lastMessagesSaved, sydMidnight } from "./ghl.ts";
 
 type Row = Record<string, unknown>;
 const TZ = "Australia/Sydney";
@@ -224,7 +224,7 @@ export async function absentList(me: { name: string }, opt: { dry?: boolean } = 
     if (id && (s(v["Days absent"]) === "14" || (rec && new Date(rec) < new Date(ABS2.fourteenFrom)))) has14[id + "|" + lk(v)] = 1;
     if (out === "EFC record wrong" && id) { const at = recD || t; if (!/^EFC fixed/i.test(st) && diff(t, at) < ABS2.silenceDays) silenced[id] = 1;
       if (!/^EFC fixed/i.test(st)) fixes.push({ row: v._row, name: (s(v["First name"]) + " " + s(v["Last name"])).trim(), school: s(v["School"]), note: absLog(v["Notes"]) }); }
-    if (/^Back/.test(out) && recD && diff(t, recD) < 10) recentBack.push((s(v["First name"]) + " " + s(v["Last name"])).trim() + " (" + out + ")");
+    if (/^Back/.test(out) && rec && (sydMidnight(t) - new Date(rec).getTime()) / 864e5 < 10) recentBack.push((s(v["First name"]) + " " + s(v["Last name"])).trim() + " (" + out + ")");
   }
   const open: Record<string, { v: Row & { _row: number }; lk: string; id: string }> = {};
   for (const v of rows) {
