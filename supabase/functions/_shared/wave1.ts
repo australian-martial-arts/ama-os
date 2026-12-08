@@ -147,7 +147,7 @@ async function markDuplicates(rows: Row[], open: Row[]) {
     const same = (k: string[]) => k.some((y) => me.k.includes(y));
     const earlier = all.filter((r) => r.id !== me.id && r.type === me.type && same(r.k) && r.at && r.at <= me.at && (r.open || now - r.at < 30 * D)).sort((a, c) => a.at - c.at)[0];
     if (earlier) x.dup = { of: earlier.id, why: "Same " + (me.type === "hold" ? "hold" : "cancellation") + " request from the same person on " + fmt(earlier.at) + (earlier.open ? " (also still open)" : " (already done)") };
-    const lg = L.filter((v) => v.kind === me.type && same(v.k) && v.at && Math.abs(v.at - me.at) < 60 * D).sort((a, c) => c.at - a.at)[0];
+    const lg = L.filter((v) => v.kind === me.type && same(v.k) && v.at && Math.abs(v.at - me.at) < 60 * D && !/declin|withdraw|rejoin|test/i.test(v.status)).sort((a, c) => c.at - a.at)[0]; // a declined or withdrawn one may be a fresh request
     if (lg) x.logged = { of: lg.id, why: (lg.kind === "hold" ? "Hold" : "Cancellation") + " already logged " + fmt(lg.at) + (lg.status ? " (" + lg.status + ")" : "") };
   }
 }
