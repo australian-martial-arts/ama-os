@@ -2665,22 +2665,26 @@
     OS_TABS.fam = [function () { return CUR === 'find' ? FAM.key : ''; }, function (v) { FAM.want = v; }];
     var FAM_SRC = { enrol: 'Enrolments', efcparent: 'EFC', grading: 'EFC', request: 'Inbox request', cancel: 'Cancellation', hold: 'Hold', party: 'Party', trial: 'Trial' };
     function famHub() { return !!(DJ && DJ.me && DJ.me.hub && window.AMAOS_HUBACT); }
+    function famSub(f) { return [f.kids && f.kids.length ? f.kids.slice(0, 3).join(', ') + (f.kids.length > 3 ? ' +' + (f.kids.length - 3) : '') : '', f.school, f.mobile || 'no mobile on file', famSrcs(f)].filter(Boolean).join(' \u00b7 '); }
+    function famHubBtn() { return FAM.hub ? '' : '<button type="button" class="fd-all" data-famhub>Search the hub too (leads and enquiries, slower)</button>'; }
     function famSrcs(f) { return (f.srcs || []).map(function (x) { return FAM_SRC[x] || x; }).filter(function (v, i, a) { return a.indexOf(v) === i; }).join(', '); }
-    function famSearch(q, then) { var n = ++FAM.seq; FAM.q = q;
-      return window.AMAOS_HUBACT({ kind: 'famsearch', q: q }).then(function (j) { if (n !== FAM.seq) return; FAM.items = (j && j.ok && j.items) || []; FAM.err = j && !j.ok ? (j.error || 'Search failed.') : ''; then(); })
+    /* 8 Dec 2026 (Tate, "way too slow, should be using the nightly EFC update"): the search reads AMA OS's own EFC copy and the trial bookings
+       (act famq, a few milliseconds). The hub's slower search (GHL leads, enquiries...) only runs when asked, from "Search the hub too". */
+    function famSearch(q, then, hub) { var n = ++FAM.seq; FAM.q = q; FAM.hub = !!hub;
+      return (hub ? window.AMAOS_HUBACT({ kind: 'famsearch', q: q }) : api('amaos-dash', { act: 'famq', q: q })).then(function (j) { if (n !== FAM.seq) return; FAM.items = (j && j.ok && j.items) || []; FAM.err = j && !j.ok ? (j.error || 'Search failed.') : ''; then(); })
         .catch(function () { if (n !== FAM.seq) return; FAM.items = []; FAM.err = 'Could not reach AMA OS. Please try again.'; then(); }); }
     function famDrop() { var d = $('findDrop'), L = (FAM.items || []).slice(0, 8);
       if (!FAM.q || FAM.q.length < 3 || document.activeElement !== $('findQ')) { d.hidden = true; return; }
-      d.innerHTML = (L.length ? L.map(function (f, i) { return '<button type="button" role="option" class="fd-i' + (i === FAM.sel ? ' on' : '') + '" data-fk="' + esc(f.key) + '"><b>' + esc(f.title) + '</b><small>' + esc([f.mobile || 'no mobile on file', famSrcs(f)].filter(Boolean).join(' \u00b7 ')) + '</small></button>'; }).join('')
-        : '<p class="fd-none">' + esc(FAM.err || (FAM.items ? 'No family found for \u201c' + FAM.q + '\u201d.' : 'Searching\u2026')) + '</p>') +
-        ((FAM.items || []).length > 8 ? '<button type="button" class="fd-all" data-fdall>See all ' + FAM.items.length + ' matches</button>' : '');
+      d.innerHTML = (L.length ? L.map(function (f, i) { return '<button type="button" role="option" class="fd-i' + (i === FAM.sel ? ' on' : '') + '" data-fk="' + esc(f.key) + '"><b>' + esc(f.title) + '</b><small>' + esc(famSub(f)) + '</small></button>'; }).join('')
+        : '<p class="fd-none">' + esc(FAM.err || (FAM.items ? 'No family in the EFC copy or trial bookings for \u201c' + FAM.q + '\u201d.' : 'Searching\u2026')) + '</p>') +
+        ((FAM.items || []).length > 8 ? '<button type="button" class="fd-all" data-fdall>See all ' + FAM.items.length + ' matches</button>' : '') + (FAM.items && !FAM.items.length ? famHubBtn() : '');
       d.hidden = false; }
     function famResults() { var out = $('findOut'); $('findHead').textContent = 'Find a family';
       if (!FAM.items) { out.innerHTML = '<p class="note">Search by student, parent, mobile or email in the bar at the top. Families show as you type.</p>'; return; }
       if (FAM.err) { out.innerHTML = '<p class="msg err">' + esc(FAM.err) + '</p>'; return; }
       out.innerHTML = '<p class="tsum">' + FAM.items.length + ' famil' + (FAM.items.length === 1 ? 'y' : 'ies') + ' for \u201c' + esc(FAM.q) + '\u201d</p>' + (FAM.items.length ? '<div class="fr-list">' + FAM.items.map(function (f) {
-        return '<button type="button" class="fr-i" data-fk="' + esc(f.key) + '"><span class="cph-av" style="background:' + cphHue(f.title || '') + '">' + esc(cphIni(f.title || '?')) + '</span><span><b>' + esc(f.title) + '</b><small>' + esc([f.mobile || 'no mobile on file', 'found in ' + famSrcs(f)].join(' \u00b7 ')) + '</small></span><em>&#8250;</em></button>'; }).join('') + '</div>'
-        : '<p class="note">No family found. Try part of the surname, the mobile, or a student\u2019s first name.</p>'); }
+        return '<button type="button" class="fr-i" data-fk="' + esc(f.key) + '"><span class="cph-av" style="background:' + cphHue(f.title || '') + '">' + esc(cphIni(f.title || '?')) + '</span><span><b>' + esc(f.title) + '</b><small>' + esc(famSub(f)) + '</small></span><em>&#8250;</em></button>'; }).join('') + '</div>' + (FAM.hub ? '' : '<p class="tsum" style="margin-top:12px">From AMA OS\u2019s EFC copy and the trial bookings. Not here? ' + famHubBtn().replace('class="fd-all"', 'class="link"') + '</p>')
+        : '<p class="note">No family in the EFC copy or trial bookings. Try part of the surname, the mobile, or a student\u2019s first name.</p>' + famHubBtn().replace('class="fd-all"', 'class="btn"')); }
     function famOpen(key) { if (!key) return; FAM.key = key; var out = $('findOut');
       if (!FAM.show) { out.innerHTML = '<p class="note">Loading the family\u2026</p>'; var tries = 0, t = setInterval(function () { if (FAM.show) { clearInterval(t); famOpen(key); } else if (++tries > 40) { clearInterval(t); out.innerHTML = '<p class="msg err">The family card could not load. Reload and try again.</p>'; } }, 250); return; }
       FAM.show(key); var w = document.getElementById('famWrap'); if (!w) return;
@@ -2700,7 +2704,7 @@
       so.__os = so.__rv = oo.__rv = true; window.AMA_FAMILY_SHOW = so; window.AMA_FAMILY_OPEN = oo; })();
     $('findQ').oninput = function () { var q = this.value.trim(); FAM.sel = -1; clearTimeout(FAM.t);
       if (!famHub() || q.length < 3) { FAM.q = q; $('findDrop').hidden = true; return; }
-      FAM.q = q; FAM.items = null; famDrop(); FAM.t = setTimeout(function () { famSearch(q, famDrop); }, 250); };
+      FAM.q = q; FAM.items = null; famDrop(); FAM.t = setTimeout(function () { famSearch(q, famDrop); }, 120); };
     $('findQ').onkeydown = function (e) { var d = $('findDrop'), n = d.hidden ? 0 : d.querySelectorAll('.fd-i').length;
       if (e.key === 'ArrowDown' && n) { e.preventDefault(); FAM.sel = (FAM.sel + 1) % n; famDrop(); } else if (e.key === 'ArrowUp' && n) { e.preventDefault(); FAM.sel = (FAM.sel - 1 + n) % n; famDrop(); }
       else if (e.key === 'Escape') { d.hidden = true; } };
@@ -2708,8 +2712,10 @@
     $('findQ').onblur = function () { setTimeout(function () { if (document.activeElement !== $('findQ')) $('findDrop').hidden = true; }, 150); };
     $('findDrop').onmousedown = function (e) { e.preventDefault(); }; // keep the bar focused while choosing
     $('findDrop').onclick = function (e) { var b = e.target.closest('[data-fk]'); if (b) return famPick(b.dataset.fk);
+      if (e.target.closest('[data-famhub]')) { var q = FAM.q; $('findDrop').hidden = true; $('findQ').blur(); go('find'); $('findOut').innerHTML = '<p class="note">Searching the hub\u2026</p>'; famSearch(q, function () { FAM.key = ''; famResults(); osPlaceSave(); }, true); return; }
       if (e.target.closest('[data-fdall]')) { $('findDrop').hidden = true; $('findQ').blur(); go('find'); famResults(); osPlaceSave(); } };
     $('tabFind').addEventListener('click', function (e) { var b = e.target.closest('[data-fk]'); if (b) return famOpen(b.dataset.fk);
+      if (e.target.closest('[data-famhub]')) { $('findOut').innerHTML = '<p class="note">Searching the hub\u2026</p>'; famSearch(FAM.q, function () { famResults(); }, true); return; }
       if (e.target.closest('[data-famback]')) { FAM.key = ''; famResults(); OS_PLACE.last = ''; osPlaceSave(); window.scrollTo(0, 0); } });
     $('findForm').onsubmit = function (e) {
       e.preventDefault(); var q = $('findQ').value.trim(), out = $('findOut'), d = $('findDrop');
