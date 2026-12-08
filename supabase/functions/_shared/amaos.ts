@@ -76,6 +76,7 @@ export const SCREENS: [string, string, string][] = [ // [menu id, label, menu gr
   ["marketing", "Marketing", "Business"], ["mediaopt", "Media opt-outs", "Business"], ["retention", "Retention", "Business"], ["stars", "AMA Stars", "Business"],
   ["mhub", "Member Hub", "Business"], ["partners", "Partners", "Business"], ["moves", "Upgrades and downgrades", "Business"], ["gnums", "Grading numbers", "Business"],
   ["conns", "Connections", "Settings"], ["autos", "Automations", "Settings"],
+  ["checkin", "Class check-in (mock-up)", "Testing"], // 8 Dec 2026 (Tate): mock-ups being tried out; off for everyone but admins until switched on
 ];
 export const PERMS: { key: string; label: string; what: string; group: string }[] = [
   { key: "admin", label: "Admin", what: "Every screen and every action", group: "Admin" },
