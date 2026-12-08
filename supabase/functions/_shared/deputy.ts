@@ -210,3 +210,59 @@ export async function shiftDelete(who: { name: string }, b: Record<string, unkno
   OPEN = null; LEAVE = null;
   return gone ? { ok: true, native: true } : { ok: false, error: "Deputy did not remove the shift. Remove it in Deputy (Schedule)." };
 }
+
+// ---------------- Leave screen (hub payLeave_), closed dates (payClosed_ list) and cover assign (payCoverSet_) ----------------
+const HEADLV = { who: ["mark", "sarah", "hakan", "busra"], rules: [{ id: 1, name: "Annual leave" }, { id: 2, name: "Unpaid leave" }, { id: 8, name: "Long service leave" }, { id: 9, name: "Time off in lieu" }, { id: 10, name: "Other paid leave" }] };
+export async function closedMap(tab: Tab, day: (v: unknown) => string) {
+  const map: Record<string, string> = {};
+  for (const r of await tab("Closed dates", "Date")) { const v = str(r["Date"]).trim(), d = /^\d{4}-\d{2}-\d{2}T/.test(v) ? day(v) : v; if (/^\d{4}-\d{2}-\d{2}$/.test(d)) map[d] = str(r["Reason"]) || "Closed"; }
+  return map;
+}
+export async function closedList(tab: Tab, day: (v: unknown) => string) {
+  const map = await closedMap(tab, day), today = ymd(new Date());
+  return { ok: true, closed: map, list: Object.keys(map).filter((d) => d >= today).sort().map((d) => ({ date: d, reason: map[d] })) };
+}
+const hm12 = (t: string) => { const h = +t.slice(0, 2), mi = t.slice(3, 5); return ((h % 12) || 12) + (mi !== "00" ? ":" + mi : "") + (h < 12 ? "am" : "pm"); };
+const dowOf = (d: string) => { const w = new Date(d + "T12:00:00Z").getUTCDay(); return String(w === 0 ? 7 : w); }; // Apps Script 'u': 1 Monday .. 7 Sunday
+export async function leaveScreen(who: { first: string }, tab: Tab, day: (v: unknown) => string) {
+  const now = new Date(), today = ymd(now), from = ymd(new Date(now.getTime() - 30 * 864e5)), to = ymd(new Date(now.getTime() + 150 * 864e5));
+  const [m, lv0, ro, past, CLS] = await Promise.all([meta(), depAll("Leave", { s1: { field: "DateEnd", type: "ge", data: from } }),
+    depAll("Roster", { s1: { field: "Date", type: "ge", data: today }, s2: { field: "Date", type: "le", data: to } }),
+    depAll("Roster", { s1: { field: "Date", type: "ge", data: ymd(new Date(now.getTime() - 28 * 864e5)) }, s2: { field: "Date", type: "le", data: today } }).catch(() => [] as Record<string, unknown>[]),
+    closedMap(tab, day)]);
+  const U = new Map(m.units.map((u) => [u.id, u])), lv = lv0.filter((l) => str(l.DateStart).slice(0, 10) <= to);
+  const pat: Record<string, number> = {};
+  past.forEach((r) => { if (!r.Employee || !r.StartTime) return; const st = local(Number(r.StartTime)); const k = r.Employee + "|" + dowOf(st.slice(0, 10)) + "|" + st.slice(11) + "|" + local(Number(r.EndTime)).slice(11) + "|" + (U.get(Number(r.OperationalUnit))?.school ?? ""); pat[k] = (pat[k] || 0) + 1; });
+  const usualOf: Record<string, { dow: string; st: string; en: string; sc: string }[]> = {};
+  Object.keys(pat).forEach((k) => { if (pat[k] < 2) return; const p = k.split("|"); (usualOf[p[0]] = usualOf[p[0]] || []).push({ dow: p[1], st: p[2], en: p[3], sc: p[4] }); });
+  const nowS = now.getTime() / 1000;
+  const items: Record<string, unknown>[] = lv.map((l) => {
+    const sD = new Date(str(l.DateStart || l.Start)), eD = new Date(str(l.DateEnd || l.End)), sU = sD.getTime() / 1000, eU = eD.getTime() / 1000 + 86399;
+    const uc: string[] = [];
+    const pats = usualOf[String(l.Employee)] || [];
+    if (pats.length) {
+      const onRoster: Record<string, 1> = {}; ro.forEach((r) => { if (r.Employee === l.Employee) onRoster[local(Number(r.StartTime)).slice(0, 10)] = 1; });
+      let d = ymd(new Date(Math.max(sD.getTime(), now.getTime())));
+      for (let i = 0; i < 70 && localUnix(d + "T12:00") <= eU; i++) { const w = dowOf(d); if (!onRoster[d] && !CLS[d]) pats.forEach((p) => { if (p.dow === w) uc.push(fmtDay(d + "T12:00:00+11:00") + " " + hm12(p.st) + "–" + hm12(p.en) + (p.sc ? " " + p.sc : "")); }); d = addDay(d, 1); }
+    }
+    const clash = ro.filter((r) => r.Employee === l.Employee && Number(r.StartTime) <= eU && Number(r.EndTime) >= sU).map((r) => ({ id: Number(r.Id), when: payFmt(Number(r.StartTime)) + "–" + hm(Number(r.EndTime)), school: U.get(Number(r.OperationalUnit))?.school ?? "" }));
+    return { id: Number(l.Id), emp: Number(l.Employee), who: m.names[String(l.Employee)] || str(l.EmployeeName) || "Employee " + l.Employee, status: Number(l.Status), statusText: LEAVE_ST[Number(l.Status)] || String(l.Status),
+      type: m.rules[String(l.LeaveRule)] || "Leave type " + l.LeaveRule, start: ymd(sD), end: ymd(eD), hours: Number(l.TotalHours) || 0, comment: str(l.Comment), reply: str(l.ApprovalComment), clash, usual: uc };
+  }).sort((a, c) => (a.status === 0 ? 0 : 1) - (c.status === 0 ? 0 : 1) || str(a.start).localeCompare(str(c.start)));
+  void nowS;
+  for (const r of await tab("Head leave", "ID")) {
+    const f = /^\d{4}-\d{2}-\d{2}T/.test(str(r["From"])) ? day(r["From"]) : str(r["From"]), t = /^\d{4}-\d{2}-\d{2}T/.test(str(r["To"])) ? day(r["To"]) : str(r["To"]), st = str(r["Status"]);
+    if (!(t >= today && (st === "Waiting" || (st === "Approved" && !/^Added/.test(str(r["Deputy"])))))) continue;
+    items.push({ id: str(r["ID"]), emp: r["Deputy ID"] ?? "", who: str(r["Name"]), status: st === "Waiting" ? 0 : 1, statusText: st === "Waiting" ? "Waiting for Grand Master" : "Approved (not in Deputy yet)", type: str(r["Leave type"]), start: f, end: t, hours: 0, comment: str(r["Reason"]), reply: str(r["Reply"]), clash: [], usual: [], head: true });
+  }
+  return { ok: true, items, from, to, closed: CLS, canHead: HEADLV.who.includes(who.first), headRules: HEADLV.rules };
+}
+export async function coverSet(who: { name: string }, b: Record<string, unknown>, q: Queue) {
+  const r = await getRoster(Number(b.rid)), emp = Number(b.emp); if (!emp) return { ok: false, error: "Pick a person." };
+  const m = await meta(), U = new Map(m.units.map((u) => [u.id, u]));
+  await putRoster({ id: Number(r.Id), start: Number(r.StartTime), end: Number(r.EndTime), emp, unit: Number(r.OperationalUnit), brk: brkOf(r), note: str(r.Comment) });
+  const r2 = await getRoster(Number(r.Id)), ok = Number(r2?.Employee) === emp;
+  await logShift(q, who.name, "Cover assigned", m.names[String(emp)] || String(emp), U.get(Number(r.OperationalUnit))?.school ?? "", payFmt(Number(r.StartTime)) + " to " + hm(Number(r.EndTime)), "From " + (m.names[String(r.Employee)] || "open shift") + " to " + (m.names[String(emp)] || emp), str(b.reason), r.Id, ok ? "Saved in Deputy (AMA OS)" : "Deputy did not confirm");
+  OPEN = null; LEAVE = null;
+  return ok ? { ok: true, native: true } : { ok: false, error: "Deputy did not save the change. Try the Roster tab or Deputy." };
+}
