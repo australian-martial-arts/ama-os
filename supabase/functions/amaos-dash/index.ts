@@ -375,7 +375,9 @@ async function dashFast(money: boolean) {
 Deno.serve(async (req) => {
   const c = cors(req.headers.get("origin"));
   if (req.method === "OPTIONS") return new Response("ok", { headers: c.headers });
-  const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...c.headers, "content-type": "application/json" } });
+  // 8 Dec 2026 (Tate): requests over 1.5 seconds are noted in the function log (which screen and how long; no details), to find what to speed up
+  const t0 = Date.now(); let tag = "";
+  const json = (b: unknown, s = 200) => { const ms = Date.now() - t0; if (ms > 1500 && tag) console.log("slow " + tag + " " + ms + "ms"); return new Response(JSON.stringify(b), { status: s, headers: { ...c.headers, "content-type": "application/json" } }); };
   try {
     const rk = req.headers.get("x-amaos-refresh");
     if (rk) {
@@ -405,6 +407,7 @@ Deno.serve(async (req) => {
     if (!g.staff) return json({ ok: false, error: g.error }, g.status ?? 403);
     const me = g.staff, money = can(me, "pay"), mgmt = can(me, "mgmt");
     const b = await req.json().catch(() => ({})) as { act?: string; q?: string };
+    { const hb = (b as { body?: { kind?: unknown; act?: unknown } }).body; tag = String(b.act ?? "dash") + (hb && hb.kind ? ":" + String(hb.kind).slice(0, 30) + (hb.act ? "." + String(hb.act).slice(0, 20) : "") : "") + ((b as { fresh?: boolean }).fresh ? " fresh" : ""); }
     // 7 Dec 2026 (Mark): who can do hub work from AMA OS. Mark and Tate always; Mark switches others on one at a time (ama_os.settings 'hub_open'). Never Bianca (Mark).
     // 8 Dec 2026 (Tate): now the 'hub' permission (ama_os.permissions), filled from Mark and Tate plus the old hub_open list. Never Bianca.
     const hubOn = can(me, "hub") && me.first !== "bianca";
