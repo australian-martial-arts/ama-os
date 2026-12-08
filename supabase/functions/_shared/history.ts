@@ -47,3 +47,32 @@ export async function mcList(b: Row, tab: Tab) {
     starts: fmt(r["Starts"]), price: s(r["New price"]), billing: s(r["Billing"]), signed: !!s(r["Signed at"]) })).reverse();
   return { ok: true, items };
 }
+
+// ---------------- Cancellations done (hub cxDone_) and the family lookup on the cancellation form (cxLookup_) ----------------
+import { AU } from "./au.ts";
+import { day } from "./wave1.ts";
+const dText = (d: Date | null) => d ? AU({ timeZone: TZ, weekday: "short", day: "numeric", month: "short", year: "numeric" }).format(d).replace(/,/g, "") : "";
+const asDate = (v: unknown) => { const t = s(v).trim(); if (!t) return null; if (/^\d{4}-\d{2}-\d{2}$/.test(t)) return new Date(t + "T12:00:00+11:00"); const d = new Date(t); return isNaN(d.getTime()) ? null : d; };
+export async function cxDone(me: { first: string }) {
+  const can = ["mark", "sarah", "busra"].includes(me.first), cut = Date.now() - 60 * 864e5, out: Row[] = [];
+  for (const v of await sheetOrder(await rows("cancellations", "Cancellations"), "Cancellations", "Request ID")) {
+    const st = s(v["Status"]), efc = s(v["EFC actioned at"]), logged = s(v["Logged at"]), stayed = /^saved|withdrawn/i.test(st);
+    if (!efc && !stayed) continue;
+    const when = efc ? asDate(efc) : (logged ? asDate(logged) : null); if (!when || when.getTime() < cut) continue;
+    out.push({ id: v["Request ID"], holder: v["Account holder"], students: v["Students"], loc: v["Trains at"], outcome: stayed ? (/withdrawn/i.test(st) ? "Stayed (withdrew notice)" : "Stayed: " + st.replace(/^saved - /i, "")) : "Done in EFC",
+      by: stayed ? s(v["Taken by"]) : s(v["EFC actioned by"]), when: dText(when), t: when.getTime(), lastClass: s(v["Last class"]) ? dText(asDate(v["Last class"])) : "" });
+  }
+  out.sort((a, b) => Number(b.t) - Number(a.t));
+  return { ok: true, items: out.slice(0, 80), canApprove: can };
+}
+export async function cxLookup(b: Row, tab: Tab) {
+  const want = s(b.mobile).replace(/\D/g, "").slice(-9); if (want.length !== 9) return { ok: true, found: false };
+  const rs = (await tab("Enrolments", "Contact ID")).filter((r) => s(r["Mobile"]).replace(/\D/g, "").slice(-9) === want); if (!rs.length) return { ok: true, found: false };
+  let joined = ""; rs.forEach((r) => { const d = day(r["Enrolled date"]); if (d && (!joined || d < joined)) joined = d; });
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date());
+  const months = joined ? Math.floor((new Date(today + "T12:00:00Z").getTime() - new Date(joined + "T12:00:00Z").getTime()) / (864e5 * 30.44)) : null;
+  const uniq = (a: string[]) => a.filter((x, i) => x && a.indexOf(x) === i);
+  return { ok: true, found: true, joined, joinedText: joined ? dText(new Date(joined + "T12:00:00+11:00")) : "", months, under12: months !== null && months < 12,
+    students: uniq(rs.map((r) => s(r["Student name"]).trim())).join(", "), location: s(rs[0]["Location"]),
+    promos: uniq(rs.map((r) => s(r["Promotion"]).trim()).filter((p) => p && p !== "None")).join(", "), packages: uniq(rs.map((r) => s(r["Package"]).trim())).join(", ") };
+}
