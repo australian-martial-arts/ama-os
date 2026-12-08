@@ -62,6 +62,23 @@ function fits(groups: string[], className: string) {
 }
 const winOf = (c: Row) => { const st = mins(s(c.start)); return { opens: st - OPEN_BEFORE, closes: st + CLOSE_AFTER }; };
 
+/** AMA Stars (owned by the hub): the family's balance, from AMA OS's copy of the hub's Stars ledger and its Stars settings.
+    Class stars are given by the hub from EFC attendance, so a tablet sign-in earns a star only once it is booked into EFC.
+    Nothing shows while Stars is switched off in the hub. Balance follows the hub: stars expire after expireMonths, rewards use the oldest first. */
+async function starsOf(mobile: unknown) {
+  const k = s(mobile).replace(/\D/g, "").slice(-9); if (k.length !== 9) return null;
+  const c = await sql`select data from ama_os.cache where key like 'hub:%:stars:cfg' order by at desc limit 1`;
+  const cfg = (c[0]?.data as { cfg?: { on?: boolean; earn?: { cls?: number }; rewards?: { s: number; t: string }[]; expireMonths?: number } })?.cfg;
+  if (!cfg?.on) return null;
+  const rows = (await tab("Stars ledger", "Ref")).filter((r) => s(r["Mobile"]).replace(/\D/g, "").slice(-9) === k)
+    .map((r) => ({ at: new Date(s(r["At"])), n: Number(r["Stars"]) || 0 }));
+  const cut = new Date(); cut.setMonth(cut.getMonth() - (Number(cfg.expireMonths) || 12));
+  let spent = rows.filter((x) => x.n < 0).reduce((a, x) => a - x.n, 0), balance = 0;
+  for (const x of rows.filter((x) => x.n > 0).sort((a, b) => a.at.getTime() - b.at.getTime())) { let left = x.n; const use = Math.min(left, spent); left -= use; spent -= use; if (x.at >= cut) balance += left; }
+  const next = (cfg.rewards ?? []).filter((r) => r.s > balance).sort((a, b) => a.s - b.s)[0] ?? null;
+  return { balance, next, perClass: Number(cfg.earn?.cls) || 0 };
+}
+
 async function deviceOf(token: string) {
   if (!token || token.length < 20) return null;
   const r = await sql`select id, school, name from ama_os.checkin_devices where token_hash = ${await sha256(token)} and revoked_at is null`;
@@ -156,8 +173,8 @@ Deno.serve(async (req) => {
       if (act === "student") {
         if (!m) return json({ ok: false, error: "We couldn't find you. Please see a member of staff." });
         const ph = await sql`select mime, encode(img, 'base64') as b64 from ama_os.profile_photos where member_key = ${"efc:" + s(m["Member ID"])}`.catch(() => []);
-        const r = await classesFor(dev, m, !!b.all);
-        return json({ ok: true, id: m["Member ID"], name: m["Student"], prog: groupsOf(m).join(", "), age: m["Age"], away: m.school !== dev.school ? m.school : "",
+        const [r, stars] = await Promise.all([classesFor(dev, m, !!b.all), starsOf(m["Mobile"]).catch(() => null)]);
+        return json({ stars, ok: true, id: m["Member ID"], name: m["Student"], prog: groupsOf(m).join(", "), age: m["Age"], away: m.school !== dev.school ? m.school : "",
           photo: ph.length ? "data:" + ph[0].mime + ";base64," + s(ph[0].b64).replace(/\s/g, "") : "", ...r });
       }
       if (act === "signin") {
@@ -171,7 +188,9 @@ Deno.serve(async (req) => {
           const w = winOf(cl); if (!byStaff && (now < w.opens || now > w.closes)) { results.push({ id: sid, ok: false, error: now < w.opens ? "Sign-in hasn't opened yet" : "Sign-in has closed" }); continue; }
           results.push(await signIn(dev, m, cl, byStaff, st.efcOn));
         }
-        return json({ ok: results.every((r) => r.ok), results, efcOn: st.efcOn });
+        const stars = await starsOf(m["Mobile"]).catch(() => null), fresh = results.filter((r) => r.ok && !(r as { already?: boolean }).already).length;
+        if (stars) (stars as Row).earned = st.efcOn ? fresh * stars.perClass : 0; // given by the hub from EFC attendance (its daily Stars run)
+        return json({ ok: results.every((r) => r.ok), results, efcOn: st.efcOn, stars });
       }
       if (act === "staff") { const p = await pinOk(dev, s(b.pin)); return json(p.ok ? { ok: true } : { ok: false, error: p.error }); }
       if (act === "roster" || act === "remove") { // staff only (PIN): who is in each class today, and taking out a wrong sign-in
