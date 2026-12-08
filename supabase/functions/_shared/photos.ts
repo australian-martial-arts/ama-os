@@ -6,7 +6,7 @@ import { sql } from "./amaos.ts";
 
 const nameKey = (n: unknown) => String(n ?? "").toLowerCase().replace(/[^a-z ]/g, " ").replace(/\s+/g, " ").trim();
 const last9 = (p: unknown) => { const d = String(p ?? "").replace(/\D/g, ""); return d.length >= 9 ? d.slice(-9) : ""; };
-const schoolKey = (s: unknown) => nameKey(s).replace(/\b(ama|australian|martial|arts|school|dojo)\b/g, "").replace(/\s+/g, " ").trim();
+const schoolKey = (s: unknown) => nameKey(String(s ?? "").replace(/^\s*west\s*$/i, "Auburn")).replace(/\b(ama|australian|martial|arts|school|dojo)\b/g, "").replace(/\s+/g, " ").trim(); // the Toolkit calls Auburn "West"
 
 async function fetchImage(path: string): Promise<{ img: Uint8Array; mime: string } | null> {
   const url = Deno.env.get("SUPABASE_URL") ?? "", key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
@@ -48,6 +48,12 @@ export async function syncPhotos(maxMs = 90000) {
 
 /* Wanted as 'Name|School|Mobile' (like the hub: a name shared by several students needs the school or mobile to match, and a
    different school never matches) or by EFC reference / Toolkit key. Returns { [asked]: data URL }. */
+export async function famPhotos(mobile: string) { // every photo for a family, by the student's or parent's mobile (the family page key)
+  const m = last9(mobile); if (m.length !== 9) return [];
+  const rows = await sql`select name, name_key, mime, encode(img, 'base64') as b64 from ama_os.profile_photos where m9 = ${m} or m9b = ${m} order by name limit 12`;
+  return rows.map((r) => ({ name: String(r.name), nk: String(r.name_key), url: "data:" + r.mime + ";base64," + String(r.b64).replace(/\s/g, "") }));
+}
+
 export async function photosFor(names: string[], refs: string[]) {
   names = names.map(String).filter(Boolean).slice(0, 60); refs = refs.map(String).filter(Boolean).slice(0, 60);
   const keys = [...new Set(names.map((n) => nameKey(n.split("|")[0])).filter(Boolean))];

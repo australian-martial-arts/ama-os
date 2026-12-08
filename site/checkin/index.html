@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<!-- 8 Dec 2026 (Tate): the class check-in tablet page (train-ama check-in, replacing EFC's). Built from the Toolkit mock-up.
+     A tablet is connected once with a 6-digit code made in AMA OS (Testing > Check-in tablets); it then keeps its own device key
+     in this browser. Talks only to the amaos-checkin function. Sends no texts or emails. -->
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0b1510">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Class check-in · AMA</title>
+<link rel="icon" type="image/png" href="https://assets.cdn.filesafe.space/mJHWOMMUzCTf7U6UVESA/media/6abcae596c64b8e488a7587f.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Semi+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<script src="/config.js"></script>
+<style>
+  :root{ --bg:#0b1510; --panel:#122019; --raise:#182a21; --line:#22382c; --line2:#2e4a3a; --text:#eef3ef; --sub:#9db1a4; --faint:#6f8577;
+    --gold:#f5c518; --on-gold:#17140a; --green:#2f9e5b; --green-t:#7fd6a2; --red:#ef8a73;
+    --display:"Barlow Semi Condensed","Arial Narrow",Arial,sans-serif; --body:Barlow,"Segoe UI",Arial,sans-serif; color-scheme:dark; }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent} html,body{height:100%}
+  body{margin:0;background:var(--bg);color:var(--text);font:17px/1.45 var(--body);-webkit-font-smoothing:antialiased;display:flex;flex-direction:column;user-select:none;-webkit-user-select:none}
+  button,input{font:inherit;color:inherit} button{cursor:pointer} [hidden]{display:none!important}
+  .top{display:flex;align-items:center;gap:14px;padding:10px 18px;border-bottom:1px solid var(--line);background:#09110d}
+  .top img{width:30px;height:30px;border-radius:7px}
+  .top h1{margin:0;font:700 19px var(--display);letter-spacing:.04em;text-transform:uppercase}
+  .top .where{color:var(--sub);font-size:15px}
+  .top .practice{font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--on-gold);background:var(--gold);border-radius:999px;padding:2px 9px}
+  .top .clock{margin-left:auto;font:700 22px var(--display)}
+  .top .staffbtn{background:none;border:1px solid var(--line2);color:var(--faint);border-radius:10px;padding:6px 12px;font-size:13px;font-weight:600}
+  .top .staffbtn.on{border-color:var(--gold);color:var(--gold)}
+  main{flex:1;min-height:0;overflow:auto}
+  .wrap{max-width:1180px;margin:0 auto;padding:18px 18px 40px}
+  h2.big{margin:0 0 4px;font:700 40px/1.05 var(--display)}
+  .sub{color:var(--sub);margin:0 0 14px}
+  .soon{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}
+  .soon span{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:14px;color:var(--sub)}
+  .soon span b{color:var(--text);font-weight:600} .soon span.open{border-color:var(--gold);color:#f3e3a0} .soon span.now{border-color:var(--green);color:var(--green-t)}
+  .typed{background:var(--panel);border:2px solid var(--gold);border-radius:16px;padding:16px 20px;font:700 34px var(--display);letter-spacing:.02em;min-height:72px;display:flex;align-items:center}
+  .typed.ph{color:var(--faint);font:500 20px var(--body);border-color:var(--line2)}
+  .caret{display:inline-block;width:3px;height:34px;background:var(--gold);margin-left:4px;animation:blink 1s steps(1) infinite} .typed.ph .caret{display:none}
+  @keyframes blink{50%{opacity:0}}
+  .results{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px;margin:14px 0;min-height:76px;align-content:start}
+  .res{display:flex;align-items:center;gap:14px;background:var(--panel);border:1.5px solid var(--line2);border-radius:16px;padding:12px 16px;text-align:left}
+  .res:active{transform:scale(.98)} .res b{display:block;font-size:19px;line-height:1.2} .res span{font-size:13px;color:var(--faint)}
+  .empty{color:var(--sub);text-align:center;padding:18px;grid-column:1/-1}
+  .kb{background:#09110d;border:1px solid var(--line);border-radius:18px;padding:12px;display:grid;gap:8px}
+  .kr{display:flex;gap:8px;justify-content:center}
+  .k{flex:0 1 84px;height:62px;border-radius:12px;border:1px solid var(--line2);background:var(--raise);font:700 24px var(--display)}
+  .k:active{background:var(--gold);color:var(--on-gold)} .k.wide{flex-basis:130px;font-size:18px} .k.sp{flex:0 1 560px;font-size:17px}
+  .av{flex:none;width:52px;height:52px;border-radius:50%;display:grid;place-items:center;font:700 19px var(--display);color:#fff;background:#2a3d33;overflow:hidden}
+  .av img{width:100%;height:100%;object-fit:cover}
+  .av.lg{width:150px;height:150px;font-size:52px;margin:6px auto 14px;box-shadow:0 0 0 5px var(--line2)}
+  .me{display:grid;grid-template-columns:300px 1fr;gap:22px;align-items:start}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:22px;text-align:center}
+  .card h2{margin:0;font:700 34px/1.05 var(--display)} .card .meta{color:var(--sub);margin:6px 0 4px}
+  .away{display:inline-block;margin-top:8px;font-size:13px;font-weight:600;color:#f3e3a0;background:#2a2408;border:1px solid #5d5115;border-radius:999px;padding:3px 10px}
+  .back{background:none;border:1px solid var(--line2);border-radius:12px;padding:12px 16px;font-weight:600;color:var(--sub);margin-top:14px;width:100%;font-size:17px}
+  h3.cap{margin:2px 0 12px;font:700 15px var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--sub)}
+  .classes{display:grid;gap:12px}
+  .cls{display:flex;align-items:center;gap:16px;background:var(--panel);border:1.5px solid var(--line2);border-radius:18px;padding:16px 18px;text-align:left;width:100%}
+  .cls .tm{font:700 30px/1 var(--display);min-width:118px} .cls .tm small{display:block;font:500 13px var(--body);color:var(--faint);margin-top:4px}
+  .cls .info{flex:1} .cls .info b{font-size:21px;display:block;line-height:1.2} .cls .info span{color:var(--sub);font-size:14px}
+  .cls .go{font:700 17px var(--display);letter-spacing:.06em;text-transform:uppercase;background:var(--raise);color:var(--sub);border-radius:12px;padding:12px 18px;white-space:nowrap}
+  .cls.pick{border-color:var(--gold);box-shadow:0 0 0 2px rgba(245,197,24,.25)} .cls.pick .go{background:var(--gold);color:var(--on-gold)}
+  .cls.done{border-color:var(--green);background:#11261a} .cls.done .go{background:var(--green);color:#fff}
+  .cls.off{opacity:.55}
+  .signbig{margin-top:14px;width:100%;font:700 22px var(--display);letter-spacing:.06em;text-transform:uppercase;background:var(--gold);color:var(--on-gold);border:0;border-radius:16px;padding:18px}
+  .signbig:disabled{opacity:.4}
+  .link{background:none;border:0;color:var(--sub);text-decoration:underline;font-size:15px;margin-top:12px;padding:6px}
+  .hint{color:var(--faint);font-size:14px;margin-top:12px}
+  .ok{max-width:640px;margin:50px auto;text-align:center}
+  .ok .tick{width:120px;height:120px;border-radius:50%;background:var(--green);display:grid;place-items:center;margin:0 auto 18px}
+  .ok h2{font:700 46px/1.05 var(--display);margin:0 0 8px} .ok p{color:var(--sub);font-size:19px;margin:4px 0}
+  .ok .chip{display:inline-block;margin:6px 4px 0;background:var(--panel);border:1px solid var(--line2);border-radius:999px;padding:4px 12px;font-size:16px;color:var(--text)}
+  .ok.bad .tick{background:#c0392b} .ok.bad h2{color:#ffb4a3}
+  .stars{margin-top:12px;border-radius:14px;padding:10px 12px;background:#2a2408;border:1px solid #5d5115;color:#f3e3a0;font-size:15px;text-align:left}
+  .stars b{font:700 26px var(--display);color:var(--gold)} .stars svg{vertical-align:-3px;margin-right:4px}
+  .stars .bar{height:7px;border-radius:99px;background:#0b1510;overflow:hidden;margin:7px 0 3px} .stars .bar i{display:block;height:100%;background:var(--gold)}
+  .ok .starchip{display:inline-block;margin-top:12px;background:#2a2408;border:1px solid #5d5115;color:var(--gold);border-radius:999px;padding:6px 16px;font:700 20px var(--display)}
+  .note{margin-top:14px;border-radius:14px;padding:14px 16px;background:#2a1712;border:1px solid #7a3a2c;color:#ffd2c6}
+  /* connect */
+  .pair{max-width:520px;margin:40px auto;text-align:center}
+  .pair .codebox{display:flex;gap:10px;justify-content:center;margin:18px 0}
+  .pair .codebox i{width:56px;height:70px;border-radius:12px;border:2px solid var(--line2);display:grid;place-items:center;font:700 38px var(--display);font-style:normal;background:var(--panel)}
+  .pair .codebox i.cur{border-color:var(--gold)}
+  .pair input{width:100%;background:var(--panel);border:1.5px solid var(--line2);border-radius:12px;padding:12px 14px;font-size:18px;margin-top:6px;user-select:text;-webkit-user-select:text}
+  .pair input:focus{outline:none;border-color:var(--gold)}
+  .pair label{display:block;text-align:left;color:var(--sub);font-size:14px;margin-top:14px}
+  .keys{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:340px;margin:0 auto}
+  .keys button{background:var(--raise);border:1px solid var(--line2);border-radius:12px;padding:14px;font:700 24px var(--display)}
+  .keys button:active{background:var(--gold);color:var(--on-gold)}
+  .err{color:var(--red);text-align:center;min-height:24px;font-size:15px;margin:8px 0}
+  /* staff */
+  dialog{border:0;border-radius:20px;background:var(--panel);color:var(--text);padding:22px;width:min(380px,92vw);box-shadow:0 20px 60px rgba(0,0,0,.6)}
+  dialog::backdrop{background:rgba(0,0,0,.6)}
+  dialog h3{margin:0 0 6px;font:700 24px var(--display)} dialog p{margin:0 0 14px;color:var(--sub);font-size:15px}
+  .pin{display:flex;gap:10px;justify-content:center;margin-bottom:6px}
+  .pin i{width:16px;height:16px;border-radius:50%;border:2px solid var(--line2)} .pin i.f{background:var(--gold);border-color:var(--gold)}
+  .bar{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 16px}
+  .btn{background:var(--raise);border:1px solid var(--line2);border-radius:12px;padding:10px 16px;font-weight:600}
+  .btn.gold{background:var(--gold);color:var(--on-gold);border-color:var(--gold)} .btn.red{border-color:#a4503d;color:#ffd2c6}
+  .rc{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-bottom:12px}
+  .rc h4{margin:0 0 8px;font:700 20px var(--display);display:flex;gap:10px;align-items:baseline} .rc h4 small{font:500 14px var(--body);color:var(--faint)}
+  .rp{display:flex;align-items:center;gap:12px;padding:8px 0;border-top:1px solid var(--line)}
+  .rp b{flex:1;font-weight:600} .rp span{font-size:13px;color:var(--faint)} .rp .x{background:none;border:1px solid #a4503d;color:#ffd2c6;border-radius:10px;padding:6px 12px;font-size:14px}
+  .tag{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;border-radius:999px;padding:2px 8px;background:var(--raise);color:var(--sub)}
+  .tag.bad{background:#3a1a12;color:#ffb4a3} .tag.ok{background:#163a25;color:var(--green-t)}
+  .toast{position:fixed;left:50%;bottom:30px;transform:translateX(-50%);background:var(--raise);border:1px solid var(--line2);padding:12px 18px;border-radius:12px;font-weight:600;z-index:50}
+  @media (max-width:860px){ .me{grid-template-columns:1fr} .k{height:54px;font-size:21px} .cls .tm{min-width:90px;font-size:24px} }
+</style>
+</head>
+<body>
+<div class="top"><img src="https://assets.cdn.filesafe.space/mJHWOMMUzCTf7U6UVESA/media/6abcae596c64b8e488a7587f.png" alt="">
+  <h1>Class check-in</h1><span class="where" id="where"></span><span class="practice" id="practice" hidden title="Sign-ins are kept in AMA OS only for now, not sent to EFC">Practice</span>
+  <span class="clock" id="clock"></span><button class="staffbtn" id="staffBtn" hidden>Staff</button></div>
+<main id="main"><div class="wrap"><p class="sub">Loading…</p></div></main>
+<dialog id="pinDlg"><h3>Staff PIN</h3><p id="pinWhy">Enter the school's staff PIN.</p><div class="pin" id="pinDots"></div><div class="err" id="pinErr"></div>
+  <div class="keys" id="pinKeys"></div><button class="back" id="pinCancel">Cancel</button></dialog>
+<script>
+'use strict';
+(function () {
+  const CFG = window.AMAOS_CONFIG || {}, URL_ = (CFG.supabaseUrl || '') + '/functions/v1/amaos-checkin', KEY = 'amaCheckinDevice';
+  const $ = (id) => document.getElementById(id), main = $('main');
+  const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const initials = (n) => String(n || '?').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
+  const first = (n) => String(n || '').split(/\s+/)[0] || 'there';
+  const t12 = (hhmm) => { const [h, m] = String(hhmm || '').split(':').map(Number); if (isNaN(h)) return ''; return ((h % 12) || 12) + ':' + String(m || 0).padStart(2, '0') + (h < 12 ? 'am' : 'pm'); };
+  const STAR = '<svg width="20" height="20" viewBox="0 0 24 24" fill="#f5c518"><path d="M12 2.5l2.9 6 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.2 1.3-6.6L2.5 9.3l6.6-.8z"/></svg>';
+  const starsBox = (x) => !x ? '' : '<div class="stars">' + STAR + '<b>' + x.balance + '</b> star' + (x.balance === 1 ? '' : 's') +
+    (x.next ? '<div class="bar"><i style="width:' + Math.min(100, Math.round(100 * x.balance / x.next.s)) + '%"></i></div>' + (x.next.s - x.balance) + ' more for ' + esc(x.next.t) : '') + '</div>';
+  const mt12 = (mins) => t12(Math.floor(mins / 60) + ':' + (mins % 60));
+  let device = localStorage.getItem(KEY) || '', st = null, view = 'home', typed = '', results = [], me = null, picked = new Set(), staff = null, staffAt = 0, idle = 0, searchSeq = 0;
+
+  async function call(body) {
+    const r = await fetch(URL_, { method: 'POST', headers: { 'content-type': 'application/json', apikey: CFG.supabaseAnonKey || '', Authorization: 'Bearer ' + (CFG.supabaseAnonKey || '') },
+      body: JSON.stringify(Object.assign({ device }, body)) });
+    const j = await r.json().catch(() => ({ ok: false, error: 'No answer just now. Check the internet.' }));
+    if (j.unpaired) { forget(); throw new Error(j.error); }
+    return j;
+  }
+  function forget() { device = ''; localStorage.removeItem(KEY); st = null; staff = null; pairView(); }
+  function toast(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 3500); }
+  function poke() { idle = Date.now(); }
+  ['pointerdown', 'keydown'].forEach((e) => document.addEventListener(e, poke, true));
+
+  /* ---------- connecting ---------- */
+  let code = '';
+  function pairView() {
+    view = 'pair'; $('where').textContent = ''; $('practice').hidden = true; $('staffBtn').hidden = true;
+    main.innerHTML = '<div class="wrap"><div class="pair"><h2 class="big">Connect this tablet</h2>' +
+      '<p class="sub">In AMA OS, open <b>Testing &rsaquo; Check-in tablets</b>, choose the school and tap <b>Make a code</b>. Type the 6-digit code here.</p>' +
+      '<div class="codebox" id="codebox"></div><div class="keys" id="codeKeys"></div>' +
+      '<label>Name for this tablet (so staff can tell tablets apart)<input id="tabName" maxlength="40" placeholder="e.g. Front desk"></label>' +
+      '<div class="err" id="pairErr"></div><button class="signbig" id="pairGo" disabled>Connect</button></div></div>';
+    $('codeKeys').innerHTML = [1, 2, 3, 4, 5, 6, 7, 8, 9, '', 0, '⌫'].map((k) => k === '' ? '<span></span>' : '<button data-k="' + k + '">' + k + '</button>').join('');
+    $('codeKeys').onclick = (e) => { const k = e.target.closest('button'); if (!k) return; const v = k.dataset.k; code = v === '⌫' ? code.slice(0, -1) : (code + v).slice(0, 6); drawCode(); };
+    $('pairGo').onclick = doPair; drawCode();
+  }
+  function drawCode() {
+    $('codebox').innerHTML = [0, 1, 2, 3, 4, 5].map((i) => '<i class="' + (i === code.length ? 'cur' : '') + '">' + esc(code[i] || '') + '</i>').join('');
+    $('pairGo').disabled = code.length !== 6;
+  }
+  async function doPair() {
+    $('pairGo').disabled = true; $('pairErr').textContent = '';
+    try {
+      const r = await call({ act: 'pair', code, name: $('tabName').value });
+      if (!r.ok) { $('pairErr').textContent = r.error || 'That code didn\'t work.'; code = ''; drawCode(); return; }
+      device = r.token; localStorage.setItem(KEY, device); code = ''; await refresh(true); home();
+    } catch (e) { $('pairErr').textContent = e.message; drawCode(); }
+  }
+
+  /* ---------- today ---------- */
+  async function refresh(fresh) {
+    if (!device) return;
+    try {
+      const r = await call({ act: 'state', fresh: !!fresh }); if (!r.ok) return;
+      st = r; $('where').textContent = r.school + (r.name ? ' · ' + r.name : ''); $('practice').hidden = !!r.efcOn; $('staffBtn').hidden = false;
+      if (view === 'home') drawSoon();
+    } catch (e) { /* forget() already showed the connect screen if the tablet was disconnected */ }
+  }
+  function drawSoon() {
+    const el = $('soon'); if (!el || !st) return;
+    const list = st.classes || [];
+    el.innerHTML = st.error ? '<span>' + esc(st.error) + '</span>' : !list.length ? '<span>No more classes today</span>' :
+      list.slice(0, 6).map((c) => '<span class="' + (c.on ? 'now' : c.open ? 'open' : '') + '"><b>' + t12(c.start) + '</b> ' + esc(c.name) + (c.on ? ' · on now' : c.open ? ' · sign in now' : '') + '</span>').join('');
+  }
+
+  /* ---------- the student's screens ---------- */
+  const ROWS = ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'];
+  function home() {
+    view = 'home'; me = null; picked = new Set(); typed = ''; results = [];
+    main.innerHTML = '<div class="wrap"><h2 class="big">Type your name</h2><p class="sub">Type the first few letters of your first name, then tap your name.</p>' +
+      '<div class="soon" id="soon"></div><div class="typed ph" id="typed"></div><div class="results" id="results"></div>' +
+      '<div class="kb" id="kb">' + ROWS.map((r) => '<div class="kr">' + r.split('').map((l) => '<button class="k" data-k="' + l + '">' + l + '</button>').join('') + '</div>').join('') +
+      '<div class="kr"><button class="k wide" data-k="clear">Clear</button><button class="k sp" data-k=" ">Space</button><button class="k wide" data-k="del">⌫</button></div></div></div>';
+    $('kb').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; const k = b.dataset.k;
+      typed = k === 'clear' ? '' : k === 'del' ? typed.slice(0, -1) : (typed + k).replace(/^ +/, '').replace(/ {2,}/g, ' ').slice(0, 30); drawTyped(); search(); };
+    $('results').onclick = (e) => { const b = e.target.closest('[data-id]'); if (b) openStudent(b.dataset.id); };
+    drawTyped(); drawResults(); drawSoon();
+  }
+  function drawTyped() { const el = $('typed'); el.className = 'typed' + (typed ? '' : ' ph'); el.innerHTML = (typed ? esc(typed) : 'Your name') + '<span class="caret"></span>'; }
+  function drawResults() {
+    const el = $('results'); if (!el) return;
+    const n = typed.replace(/ /g, '').length;
+    el.innerHTML = n < 2 ? '<div class="empty">' + (n ? 'Keep typing…' : '') + '</div>' : !results.length ? '<div class="empty">No one found. Check the spelling, or see a member of staff.</div>' :
+      results.map((r) => '<button class="res" data-id="' + esc(r.id) + '"><span class="av">' + esc(initials(r.name)) + '</span><div><b>' + esc(r.name) + '</b><span>' + esc(r.prog || '') + (r.away ? ' · ' + esc(r.away) : '') + '</span></div></button>').join('');
+  }
+  let sTimer = 0;
+  function search() {
+    clearTimeout(sTimer); if (typed.replace(/ /g, '').length < 2) { results = []; drawResults(); return; }
+    sTimer = setTimeout(async () => { const my = ++searchSeq; try { const r = await call({ act: 'search', q: typed }); if (my === searchSeq && view === 'home') { results = r.results || []; drawResults(); } } catch (e) { toast(e.message); } }, 180);
+  }
+  async function openStudent(id, all) {
+    view = 'student'; main.innerHTML = '<div class="wrap"><p class="sub">Finding your classes…</p></div>';
+    try {
+      const r = await call({ act: 'student', id, all: !!all });
+      if (view !== 'student') return;
+      if (!r.ok) { done(false, r.error); return; }
+      me = r; me.all = !!all; picked = new Set((r.classes || []).filter((c) => c.open && !c.signed && (r.classes.filter((x) => x.open && !x.signed).length === 1)).map((c) => String(c.id)));
+      drawStudent();
+    } catch (e) { done(false, e.message); }
+  }
+  function drawStudent() {
+    const r = me, staffOn = isStaff(), cls = r.classes || [];
+    const now = st ? st.now : 0;
+    main.innerHTML = '<div class="wrap"><div class="me"><div class="card"><div class="av lg">' + (r.photo ? '<img alt="" src="' + esc(r.photo) + '">' : esc(initials(r.name))) + '</div>' +
+      '<h2>' + esc(r.name) + '</h2><div class="meta">' + esc(r.prog || '') + '</div>' + (r.away ? '<span class="away">Visiting from ' + esc(r.away) + '</span>' : '') + starsBox(r.stars) +
+      '<button class="back" id="notMe">Not me</button></div><div><h3 class="cap">' + (staffOn ? 'Staff: sign in to any class' : 'Tap your class') + '</h3><div class="classes" id="cls">' +
+      (r.error ? '<div class="note">' + esc(r.error) + '</div>' : '') +
+      (!cls.length ? '<div class="note">There are no more classes for you today here. Please see a member of staff.</div>' :
+        cls.map((c) => { const can = !c.signed && (c.open || staffOn), pick = picked.has(String(c.id));
+          const why = c.signed ? 'Signed in' : c.open ? (pick ? 'Selected' : 'Tap to choose') : staffOn ? (pick ? 'Selected' : 'Staff sign-in') : (now < c.opens ? 'Opens ' + mt12(c.opens) : 'Closed');
+          return '<button class="cls ' + (c.signed ? 'done' : pick ? 'pick' : can ? '' : 'off') + '" data-id="' + esc(c.id) + '"' + (can ? '' : ' disabled') + '>' +
+            '<div class="tm">' + t12(c.start) + '<small>to ' + t12(c.end) + '</small></div><div class="info"><b>' + esc(c.name) + '</b><span>' + (c.count ? c.count + ' in so far' : '') + '</span></div>' +
+            '<span class="go">' + esc(why) + '</span></button>'; }).join('')) +
+      '</div><button class="signbig" id="signGo" disabled>Sign in</button>' +
+      (!r.all ? '<button class="link" id="allCls">My class isn\'t here</button>' : '') +
+      '<p class="hint">Sign-in opens 30 minutes before class and closes 15 minutes after it starts.</p></div></div></div>';
+    $('notMe').onclick = home;
+    if ($('allCls')) $('allCls').onclick = () => openStudent(r.id, true);
+    $('cls').onclick = (e) => { const b = e.target.closest('.cls[data-id]'); if (!b || b.disabled) return; const id = b.dataset.id; picked.has(id) ? picked.delete(id) : picked.add(id); drawStudent(); };
+    $('signGo').disabled = !picked.size; $('signGo').onclick = doSign;
+  }
+  async function doSign() {
+    $('signGo').disabled = true; $('signGo').textContent = 'Signing in…';
+    try {
+      const body = { act: 'signin', id: me.id, sessions: [...picked] }; if (isStaff()) body.pin = staff;
+      const r = await call(body);
+      if (r.pinError) { staff = null; drawStaffBtn(); done(false, r.pinError); return; }
+      const names = (id) => { const c = (me.classes || []).find((x) => String(x.id) === String(id)); return c ? t12(c.start) + ' ' + c.name : 'Class'; };
+      const good = (r.results || []).filter((x) => x.ok), bad = (r.results || []).filter((x) => !x.ok);
+      STARS_NOW = r.stars || null;
+      if (!bad.length) done(true, '', good.map((x) => names(x.id)));
+      else done(false, bad.map((x) => names(x.id) + ': ' + (x.error || 'not signed in')).join('. ') + '. Please see a member of staff.', good.map((x) => names(x.id)));
+    } catch (e) { done(false, e.message); }
+  }
+  let doneTimer = 0, STARS_NOW = null;
+  function done(ok, msg, list) {
+    view = 'done'; clearTimeout(doneTimer); if (!ok) STARS_NOW = null;
+    main.innerHTML = '<div class="wrap"><div class="ok' + (ok ? '' : ' bad') + '"><div class="tick"><svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">' +
+      (ok ? '<path d="M5 12.5l4.5 4.5L19 7.5"/>' : '<path d="M6 6l12 12M18 6L6 18"/>') + '</svg></div>' +
+      '<h2>' + (ok ? 'Have a great class, ' + esc(first(me && me.name)) + '!' : 'Not signed in') + '</h2>' +
+      (list && list.length ? '<p>' + list.map((x) => '<span class="chip">' + esc(x) + '</span>').join('') + '</p>' : '') +
+      (msg ? '<p>' + esc(msg) + '</p>' : '') +
+      (ok && STARS_NOW && STARS_NOW.earned ? '<div class="starchip">' + STAR + '+' + STARS_NOW.earned + ' star' + (STARS_NOW.earned === 1 ? '' : 's') + '</div><p style="font-size:15px">Added to your stars by tomorrow morning.</p>' : '') +
+      '<button class="back" id="doneBack" style="max-width:300px">Done</button></div></div>';
+    $('doneBack').onclick = home; doneTimer = setTimeout(() => { if (view === 'done') home(); }, ok ? 4000 : 12000);
+    refresh();
+  }
+
+  /* ---------- staff ---------- */
+  const isStaff = () => !!staff && Date.now() - staffAt < 3 * 60000;
+  function drawStaffBtn() { const b = $('staffBtn'); b.classList.toggle('on', isStaff()); b.textContent = isStaff() ? 'Staff menu' : 'Staff'; }
+  let pinBuf = '', pinDone = null;
+  function askPin(why) {
+    return new Promise((res) => {
+      pinBuf = ''; pinDone = res; $('pinWhy').textContent = why; $('pinErr').textContent = ''; drawPin(); $('pinDlg').showModal();
+    });
+  }
+  function drawPin() { $('pinDots').innerHTML = Array.from({ length: Math.max(4, pinBuf.length) }, (_, i) => '<i class="' + (i < pinBuf.length ? 'f' : '') + '"></i>').join(''); }
+  $('pinKeys').innerHTML = [1, 2, 3, 4, 5, 6, 7, 8, 9, '⌫', 0, 'OK'].map((k) => '<button data-k="' + k + '">' + k + '</button>').join('');
+  $('pinKeys').onclick = async (e) => {
+    const k = e.target.closest('button'); if (!k) return; const v = k.dataset.k;
+    if (v === '⌫') pinBuf = pinBuf.slice(0, -1); else if (v !== 'OK') pinBuf = (pinBuf + v).slice(0, 8);
+    drawPin();
+    if (v === 'OK' && pinBuf.length >= 4) {
+      try { const r = await call({ act: 'staff', pin: pinBuf }); if (!r.ok) { $('pinErr').textContent = r.error; pinBuf = ''; drawPin(); return; }
+        staff = pinBuf; staffAt = Date.now(); $('pinDlg').close(); drawStaffBtn(); const d = pinDone; pinDone = null; d && d(true);
+      } catch (e2) { $('pinErr').textContent = e2.message; }
+    }
+  };
+  $('pinCancel').onclick = () => { $('pinDlg').close(); const d = pinDone; pinDone = null; d && d(false); };
+  $('staffBtn').onclick = async () => { if (!isStaff() && !(await askPin('Enter the staff PIN for ' + (st ? st.school : 'this school') + '.'))) return; staffMenu(); };
+
+  async function staffMenu() {
+    view = 'staff'; staffAt = Date.now(); drawStaffBtn();
+    main.innerHTML = '<div class="wrap"><h2 class="big">Staff</h2><p class="sub">' + esc(st ? st.school + (st.name ? ' · ' + st.name : '') : '') +
+      (st && !st.efcOn ? ' · Practice mode: sign-ins are kept in AMA OS only and not sent to EFC yet.' : st ? ' · Sign-ins are booked into EFC.' : '') + '</p>' +
+      '<div class="bar"><button class="btn gold" id="sBack">Back to sign-in</button><button class="btn" id="sRef">Refresh</button>' +
+      '<button class="btn" id="sOut">Leave staff mode</button><button class="btn red" id="sForget">Disconnect this tablet</button></div>' +
+      '<p class="hint" style="margin-top:0">In staff mode (3 minutes) you can find a student on the sign-in screen and sign them in to any class, even outside the sign-in times.</p>' +
+      '<h3 class="cap">Today\'s classes</h3><div id="roster"><p class="sub">Loading…</p></div></div>';
+    $('sBack').onclick = home; $('sRef').onclick = () => { refresh(true); staffMenu(); };
+    $('sOut').onclick = () => { staff = null; drawStaffBtn(); home(); };
+    $('sForget').onclick = () => { if (confirm('Disconnect this tablet? You will need a new code from AMA OS to connect it again.')) forget(); };
+    try {
+      const r = await call({ act: 'roster', pin: staff });
+      if (r.pinError) { staff = null; drawStaffBtn(); home(); toast(r.pinError); return; }
+      const el = $('roster'); if (!el) return;
+      el.innerHTML = !(r.classes || []).length ? '<p class="sub">No classes in EFC today.</p>' : r.classes.map((c) => '<div class="rc"><h4>' + t12(c.start) + ' ' + esc(c.name) + ' <small>' + c.people.length + ' in</small></h4>' +
+        (c.people.length ? c.people.map((p) => '<div class="rp"><b>' + esc(p.student) + '</b>' +
+          (p.efc ? '<span class="tag">In EFC</span>' : (p.staff ? '<span class="tag">By staff</span>' : '') + (p.efcOk === false ? '<span class="tag bad" title="' + esc(p.efcResult || '') + '">EFC didn\'t take it</span>' : p.efcOk ? '<span class="tag ok">In EFC</span>' : '') +
+            '<span>' + new Date(p.at).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' }) + '</span><button class="x" data-sid="' + esc(p.signin) + '">Take out</button>') + '</div>').join('') : '<span class="sub">No one yet.</span>') + '</div>').join('');
+      el.onclick = async (e) => { const b = e.target.closest('[data-sid]'); if (!b || !confirm('Take this sign-in out?')) return;
+        const x = await call({ act: 'remove', pin: staff, signin: b.dataset.sid }); if (x.note) alert(x.note); else if (!x.ok) toast(x.pinError || 'It was already taken out.'); staffMenu(); };
+    } catch (e) { toast(e.message); }
+  }
+
+  /* ---------- clock, idle, start ---------- */
+  function tick() {
+    $('clock').textContent = new Date().toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit', timeZone: 'Australia/Sydney' });
+    if (staff && !isStaff()) { staff = null; drawStaffBtn(); if (view === 'staff') home(); }
+    if ((view === 'student' || view === 'staff') && Date.now() - idle > 60000) home(); // a student who walks away goes back to the start after a minute
+    if (view === 'home' && typed && Date.now() - idle > 30000) home();
+  }
+  setInterval(tick, 1000); tick();
+  setInterval(() => refresh(), 60000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+  try { if (navigator.wakeLock) { const lock = () => navigator.wakeLock.request('screen').catch(() => {}); lock(); document.addEventListener('visibilitychange', () => { if (!document.hidden) lock(); }); } } catch (e) {}
+  if (!device) pairView(); else { home(); refresh(true); }
+})();
+</script>
+</body>
+</html>

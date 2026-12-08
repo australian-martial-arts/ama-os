@@ -72,7 +72,7 @@ export async function liveAtt(me: { first: string; name?: string; hubRole?: stri
    the member's home school (members visiting from another school are booked through their own school's EFC, or EFC answers 404);
    an existing booking for this class is just checked in; otherwise book the class and check in through the class's school.
    Logged on the hub's "Attendance added" tab (outbox). Never throws after EFC has been written, so the hub never repeats it. */
-async function liveAdd(me: { first: string; name?: string }, b: Row, ymd: string, tab: Tab) {
+export async function liveAdd(me: { first: string; name?: string }, b: Row, ymd: string, tab: Tab) { // 8 Dec 2026: also used by the check-in tablets (b.reason)
   const school = schoolOf(b.school), sid = s(b.session), mid = s(b.memberId), who = s(me.name || me.first);
   if (!school || !sid || !/^[0-9a-f-]{36}$/i.test(mid)) return { ok: false, error: "Choose the class and the student." };
   let home = "";
@@ -82,7 +82,7 @@ async function liveAdd(me: { first: string; name?: string }, b: Row, ymd: string
   if (!(await efcCanWrite(home)) || !(await efcCanWrite(school))) return { ok: false, error: "AMA OS can't write to EFC for " + (await efcCanWrite(home) ? school : home) + " yet. Add it in EFC for now." };
   const clear = () => sql`delete from ama_os.cache where key = ${"liveatt_" + school + "_" + ymd}`.catch(() => {});
   const log = (bid: string, res: string) => sql`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values ('Attendance added', ${bid || "-"}, 'Booking ID', 'add',
-    ${sql.json({ "Added at": { $date: new Date().toISOString() }, "Added by": who, "School": home, "Student": s(b.student), "Member ID": mid, "Class": s(b.className), "Class date": { $day: ymd }, "Class time": s(b.time), "Session ID": sid, "Reason": "Forgot to sign in (live attendance)", "Result": res } as never)}, ${who})`.catch((e) => console.log("liveatt log: " + e));
+    ${sql.json({ "Added at": { $date: new Date().toISOString() }, "Added by": who, "School": home, "Student": s(b.student), "Member ID": mid, "Class": s(b.className), "Class date": { $day: ymd }, "Class time": s(b.time), "Session ID": sid, "Reason": s(b.reason) || "Forgot to sign in (live attendance)", "Result": res } as never)}, ${who})`.catch((e) => console.log("liveatt log: " + e));
   try {
     const hL = "/version/1/locations/" + await efcLoc(home), cL = "/version/1/locations/" + await efcLoc(school);
     const bk = await efcGet(home, hL + "/members/" + encodeURIComponent(mid) + "/bookings?startDate=" + ymd + "&endDate=" + ymd);

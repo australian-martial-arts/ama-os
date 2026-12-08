@@ -51,8 +51,14 @@
     .fr-i { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; border: 1px solid var(--line); background: var(--panel); color: var(--ink); border-radius: 14px; padding: 12px 14px; cursor: pointer; }
     .fr-i:hover { border-color: var(--gold); } .fr-i > span:nth-child(2) { flex: 1; min-width: 0; } .fr-i b { display: block; font-size: 15px; } .fr-i small { color: var(--ink-3); font-size: 13px; } .fr-i em { font-style: normal; font-size: 20px; color: var(--ink-3); }
     .fp-top { margin: -4px 0 6px; }
+    .ck-frame { display: block; width: 100%; height: calc(100vh - 190px); min-height: 640px; border: 1px solid var(--line); border-radius: 14px; background: #0b130f; }
     .ama-ph { display: inline-block; width: 40px; height: 40px; border-radius: 50%; background: var(--panel-2) center/cover no-repeat; border: 2px solid var(--gold); vertical-align: middle; margin-right: 10px; flex: 0 0 auto; }
     .ama-ph.lg { width: 64px; height: 64px; } .ama-ph.none { display: none; }
+    .fp-pre { display: flex; flex-direction: column; gap: 3px; margin: 6px 0 12px; } .fp-pre b { font-size: 26px; font-weight: 800; color: var(--ink); } .fp-pre span { color: var(--ink-3); }
+    .fp-pre small { color: var(--ink-3); font-size: 12px; margin-top: 4px; } .fp-pre small::before { content: ''; display: inline-block; width: 10px; height: 10px; margin-right: 7px; border: 2px solid var(--line-2); border-top-color: var(--green); border-radius: 50%; animation: fpspin .8s linear infinite; vertical-align: -1px; }
+    @keyframes fpspin { to { transform: rotate(360deg); } } .fp-pre[hidden] { display: none; }
+    .fp-photos { display: flex; flex-wrap: wrap; gap: 14px; margin: 4px 0 14px; } .fp-photos figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; width: 84px; text-align: center; }
+    .fp-photos figure .ama-ph { margin: 0; } .fp-photos figcaption { font-size: 12px; font-weight: 600; color: var(--ink-2, var(--ink)); line-height: 1.25; } .fp-photos[hidden], .fp-photos figure[hidden] { display: none; }
     #famWrap.fw-page { position: static; inset: auto; background: none; z-index: auto; overflow: visible; color: var(--ink); font: inherit; display: block; }
     #famWrap.fw-page .fw-in { max-width: none; margin: 0; padding: 0; } #famWrap.fw-page .fw-in > .mw-head, #famWrap.fw-page #fwForm, #famWrap.fw-page .fw-q, #famWrap.fw-page .rv-again { display: none !important; }
     #famWrap.fw-page h2 { color: var(--ink); } #famWrap.fw-page a { color: var(--green); }
@@ -337,6 +343,8 @@
       <section id="tabConn" hidden></section>
       <section id="tabAuto" hidden></section>
       <section id="tabAccess" hidden></section>
+      <section id="tabTest" hidden></section>
+      <section id="tabCkA" hidden></section>
       <section id="tabPk" hidden></section>
       <section id="tabAppr" hidden></section>
       <section id="tabDay" hidden></section>
@@ -450,10 +458,24 @@
     (function () { var cache = {}, pending = {}, timer = null;
       function paint() { [].forEach.call(document.querySelectorAll('[data-ama-photo]'), function (el) { var n = el.getAttribute('data-ama-photo'); if (!n) return;
           if (cache[n]) { el.style.backgroundImage = 'url(' + cache[n] + ')'; el.classList.remove('none'); } else { el.classList.add('none'); if (cache[n] === undefined) pending[n] = 1; } });
+        try { famStrip(); } catch (e) { }
         var names = Object.keys(pending); if (!names.length) return; pending = {}; names.forEach(function (n) { cache[n] = false; });
         api('amaos-dash', { act: 'photos', names: names.slice(0, 60) }).then(function (j) { var any = false;
           if (j && j.ok && j.photos) Object.keys(j.photos).forEach(function (n) { cache[n] = j.photos[n]; any = true; });
           names.slice(60).forEach(function (n) { delete cache[n]; }); if (any || names.length > 60) paint(); }).catch(function () { names.forEach(function (n) { delete cache[n]; }); }); }
+      // the family page: a row with every child's photo, found by the family's mobile (the hub's Students box only lists some children)
+      var famPh = { key: '', list: null };
+      function famStrip() { var w = document.getElementById('famWrap'), top = document.querySelector('#findOut .fp-top');
+        if (!w || !w.classList.contains('fw-page') || !top || !FAM.key) return;
+        var pre = top.querySelector('.fp-pre'); if (pre) pre.hidden = !/Loading the family/i.test(w.textContent || '') && !!(w.textContent || '').trim();
+        var k = FAM.key; if (famPh.key !== k) { famPh = { key: k, list: null };
+          api('amaos-dash', { act: 'photos', fam: k }).then(function (j) { if (famPh.key !== k) return; famPh.list = (j && j.ok && j.fam) || []; famStrip(); }).catch(function () { }); return; }
+        if (!famPh.list || !famPh.list.length) return;
+        var box = top.querySelector('.fp-photos'); if (!box || box.getAttribute('data-k') !== k) { if (box) box.remove(); box = document.createElement('div'); box.className = 'fp-photos'; box.setAttribute('data-k', k);
+          box.innerHTML = famPh.list.map(function (p) { return '<figure data-nk="' + esc(p.nk) + '"><span class="ama-ph lg" style="background-image:url(' + p.url + ')"></span><figcaption>' + esc(p.name) + '</figcaption></figure>'; }).join(''); top.appendChild(box); }
+        var shown = {}; [].forEach.call(w.querySelectorAll('[data-ama-photo]:not(.none)'), function (el) { shown[String(el.getAttribute('data-ama-photo')).split('|')[0].toLowerCase().replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim()] = 1; });
+        [].forEach.call(box.querySelectorAll('figure'), function (f) { f.hidden = !!shown[f.getAttribute('data-nk')]; });
+        box.hidden = !box.querySelector('figure:not([hidden])'); }
       window.amaPhotoTag = function (name, big) { var n = String(name || '').replace(/[&<>"']/g, '').trim(); return n ? '<span class="ama-ph none' + (big ? ' lg' : '') + '" data-ama-photo="' + n + '"></span>' : ''; };
       try { new MutationObserver(function (m) { for (var i = 0; i < m.length; i++) if (m[i].addedNodes && m[i].addedNodes.length) { if (!timer) timer = setTimeout(function () { timer = null; paint(); }, 300); return; } })
         .observe(document.documentElement, { childList: true, subtree: true }); } catch (e) { } })();
@@ -479,7 +501,7 @@
       staffcfg: { l: 'Staff settings', fn: 'AMA_STAFFCFG_OPEN', can: isMgmt }, partners: { l: 'Partners', fn: 'AMA_PARTNERS_OPEN', can: isMgmt }, pno: { l: 'Parents\' Night Out', fn: 'AMA_PNO_OPEN', can: isMgmt }, cgd: { l: 'Christmas grading day', fn: 'AMA_CGD_OPEN', can: isMgmt },
       updates: { l: 'Staff updates', fn: 'AMA_UPD_OPEN', can: function () { return perm('updates'); } }, moves: { l: 'Upgrades and downgrades', fn: 'AMA_MOVES_OPEN', can: function () { return perm('moves'); } },
       gnums: { l: 'Grading numbers', fn: 'AMA_GNUMS_OPEN', can: isMgmt }, family: { l: 'Find a family', os: 'find' },
-      stars: { l: 'AMA Stars', h: '', os2: 'stars', can: isMgmt }, mhub: { l: 'Member Hub', h: '', fn: 'AMA_MHUB_OPEN', can: isMgmt }, conns: { l: 'Connections', os: 'conns', can: isMgmt }, access: { l: 'Staff access', os: 'access' }, autos: { l: 'Automations', os: 'autos', can: isMgmt }
+      stars: { l: 'AMA Stars', h: '', os2: 'stars', can: isMgmt }, mhub: { l: 'Member Hub', h: '', fn: 'AMA_MHUB_OPEN', can: isMgmt }, conns: { l: 'Connections', os: 'conns', can: isMgmt }, access: { l: 'Staff access', os: 'access' }, checkin: { l: 'Class check-in (mock-up)', os: 'checkin' }, ckadmin: { l: 'Check-in tablets', os: 'ckadmin' }, autos: { l: 'Automations', os: 'autos', can: isMgmt }
     };
     /* 8 Dec 2026 (Tate): the menu, in the same groups as the screen permissions (SCREENS in _shared/amaos.ts). A '-' entry is a small sub-heading.
        Links open other systems in a new tab and sit as a row at the bottom. */
@@ -490,8 +512,9 @@
       ['Team', ['ihub', 'revcal', 'playbook', 'shifts', 'updates', 'hubreq', 'printreq']],
       ['Staff and pay', ['pay', 'failpay', 'epb', 'staffm', 'skillq', 'staffcfg']],
       ['Business', ['mgmtd', 'efcchk', 'students', 'sales', 'marketing', 'mediaopt', 'retention', 'stars', 'mhub', 'partners', 'moves', 'gnums']],
-      ['Settings', ['access', 'conns', 'autos']]];
-    var NAV_LINKS = ['clock', 'efc', 'ghl', 'toolkit'], NAV_HUE = { 'My work': 150, 'Families': 205, 'Classes': 28, 'Events': 310, 'Team': 270, 'Staff and pay': 340, 'Business': 45, 'Settings': 220 };
+      ['Settings', ['access', 'conns', 'autos']],
+      ['Testing', ['ckadmin', 'checkin']]]; // 8 Dec 2026 (Tate): mock-ups being tried out
+    var NAV_LINKS = ['clock', 'efc', 'ghl', 'toolkit'], NAV_HUE = { 'My work': 150, 'Families': 205, 'Classes': 28, 'Events': 310, 'Team': 270, 'Staff and pay': 340, 'Business': 45, 'Settings': 220, 'Testing': 95 };
     var NAV = { q: '', shut: (function () { try { return JSON.parse(localStorage.getItem('amaosNavShut') || 'null'); } catch (e) { return null; } })() || { 'Business': 1, 'Staff and pay': 1, 'Settings': 1 } };
     /* 7 Dec 2026 (Mark): the same menus as the hub for each role. Instructors get the hub's instructor view; junior admins the junior admin view.
        The hub still checks every action, so this only keeps screens out of the way. */
@@ -587,7 +610,7 @@
     function go(view) {
       if (DJ && DJ.me && DJ.me.hub) { if (view === 'list:holds') view = 'holds2'; if (view === 'list:cancels') view = 'cancels2'; if (view === 'list:close') view = 'close2'; if (view === 'list:followup') view = 'follow2'; if (view === 'list:newmembers') view = 'newmem2'; if (view === 'list:absent') view = 'absent2'; if (view === 'list:grading') view = 'grading2'; }
       CUR = view; OS_PLACE.fn = ''; document.body.classList.remove('menu');
-      ['tabDash', 'tabMgmt', 'tabList', 'tabFind', 'tabHub', 'tabConn', 'tabAuto', 'tabPk', 'tabAppr', 'tabDay', 'tabChk', 'tabReq', 'tabBook', 'tabHreq', 'tabShift', 'tabFp', 'tabStars', 'tabAv', 'tabLa', 'tabRef', 'tabParty', 'tabPv', 'tabCamp', 'tabEfc', 'tabPrint', 'tabStock', 'tabSec', 'tabPb', 'tabIh', 'tabRc', 'tabSq', 'tabEpb', 'tabPay', 'tabHolds', 'tabCx', 'tabClose', 'tabFollow', 'tabNm', 'tabAbs', 'tabGr', 'tabEvc', 'tabAccess'].forEach(function (t) { $(t).hidden = true; });
+      ['tabDash', 'tabMgmt', 'tabList', 'tabFind', 'tabHub', 'tabConn', 'tabAuto', 'tabPk', 'tabAppr', 'tabDay', 'tabChk', 'tabReq', 'tabBook', 'tabHreq', 'tabShift', 'tabFp', 'tabStars', 'tabAv', 'tabLa', 'tabRef', 'tabParty', 'tabPv', 'tabCamp', 'tabEfc', 'tabPrint', 'tabStock', 'tabSec', 'tabPb', 'tabIh', 'tabRc', 'tabSq', 'tabEpb', 'tabPay', 'tabHolds', 'tabCx', 'tabClose', 'tabFollow', 'tabNm', 'tabAbs', 'tabGr', 'tabEvc', 'tabAccess', 'tabTest', 'tabCkA'].forEach(function (t) { $(t).hidden = true; });
       if (view === 'home' || view === 'today') { $('tabDash').hidden = false; if (view === 'today') setTimeout(function () { var b = $('osTrialsBox'); if (b) b.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 50); else window.scrollTo(0, 0); }
       else if (view === 'mgmt') { $('tabMgmt').hidden = false; window.scrollTo(0, 0); }
       else if (view === 'find') { $('tabFind').hidden = false; famRoute(); window.scrollTo(0, 0); }
@@ -627,12 +650,16 @@
       else if (view === 'passkeys') { $('tabPk').hidden = false; loadPasskeys(); loadAlerts(); window.scrollTo(0, 0); }
       else if (view === 'autos') { $('tabAuto').hidden = false; loadAutos(); window.scrollTo(0, 0); }
       else if (view === 'access') { var ae = $('tabAccess'); ae.hidden = false; window.scrollTo(0, 0); if (perm('access')) { if (!$('accBox')) ae.innerHTML = ''; loadAccess(ae); } else ae.innerHTML = '<p class="msg err">Staff access is for people with the Staff access permission.</p>'; }
+      else if (view === 'checkin') { var te = $('tabTest'); te.hidden = false; window.scrollTo(0, 0);
+        if (!perm('s.checkin')) te.innerHTML = '<p class="msg err">This screen isn\u2019t switched on for you. Ask Mark (Staff access).</p>';
+        else if (!$('ckFrame')) te.innerHTML = '<p class="note" style="margin:0 0 10px"><b>Testing.</b> A mock-up of the tablet class check-in that would replace EFC\u2019s. Fake students; nothing is saved outside this browser and nothing is sent. <a href="/testing/checkin/" target="_blank" rel="noopener">Open full screen</a></p><iframe id="ckFrame" class="ck-frame" src="/testing/checkin/" title="Class check-in mock-up"></iframe>'; }
+      else if (view === 'ckadmin') { $('tabCkA').hidden = false; window.scrollTo(0, 0); if (perm('s.ckadmin')) loadCkA(); else $('tabCkA').innerHTML = '<p class="msg err">This screen isn\u2019t switched on for you. Ask Mark (Staff access).</p>'; }
       else if (view === 'conns') { $('tabConn').hidden = false; loadConns(); window.scrollTo(0, 0); }
       else if (view.indexOf('list:') === 0) { $('tabList').hidden = false; loadList(view.slice(5)); window.scrollTo(0, 0); }
       navBuild(); osPlaceSave();
     }
     function hubCard(id) {
-      var x = I[id]; CUR = 'hub:' + id; OS_PLACE.fn = ''; ['tabDash', 'tabMgmt', 'tabList', 'tabFind', 'tabConn', 'tabAuto', 'tabPk', 'tabAppr', 'tabDay', 'tabChk', 'tabReq', 'tabBook', 'tabHreq', 'tabShift', 'tabFp', 'tabStars', 'tabAv', 'tabLa', 'tabRef', 'tabParty', 'tabPv', 'tabCamp', 'tabEfc', 'tabPrint', 'tabStock', 'tabSec', 'tabPb', 'tabIh', 'tabRc', 'tabSq', 'tabEpb', 'tabPay', 'tabHolds', 'tabCx', 'tabClose', 'tabFollow', 'tabNm', 'tabAbs', 'tabGr', 'tabEvc', 'tabAccess'].forEach(function (t) { $(t).hidden = true; }); $('tabHub').hidden = false; document.body.classList.remove('menu');
+      var x = I[id]; CUR = 'hub:' + id; OS_PLACE.fn = ''; ['tabDash', 'tabMgmt', 'tabList', 'tabFind', 'tabConn', 'tabAuto', 'tabPk', 'tabAppr', 'tabDay', 'tabChk', 'tabReq', 'tabBook', 'tabHreq', 'tabShift', 'tabFp', 'tabStars', 'tabAv', 'tabLa', 'tabRef', 'tabParty', 'tabPv', 'tabCamp', 'tabEfc', 'tabPrint', 'tabStock', 'tabSec', 'tabPb', 'tabIh', 'tabRc', 'tabSq', 'tabEpb', 'tabPay', 'tabHolds', 'tabCx', 'tabClose', 'tabFollow', 'tabNm', 'tabAbs', 'tabGr', 'tabEvc', 'tabAccess', 'tabTest', 'tabCkA'].forEach(function (t) { $(t).hidden = true; }); $('tabHub').hidden = false; document.body.classList.remove('menu');
       $('tabHub').innerHTML = '<h2 class="sec">' + esc(x.l) + '</h2><div class="box hubcard"><p>This part hasn\'t moved to AMA OS yet, so it still lives in the hub. Nothing is lost: use it in the hub as normal.</p><a class="btn" href="' + HUB_URL + (x.h || '') + '" target="_blank" rel="noopener">Open ' + esc(x.l) + ' in the hub</a></div>';
       navBuild(); window.scrollTo(0, 0); osPlaceSave();
     }
@@ -1147,6 +1174,49 @@
       if ($('prSend')) $('prSend').onclick = function () { var w = $('prWhat').value.trim(), m = $('prMsg'); if (w.length < 3) { m.textContent = 'Say what needs printing.'; return; } $('prSend').disabled = true; m.textContent = 'Sending…';
         hubAct({ kind: 'printreq', act: 'add', what: w, size: $('prSize').value, qty: $('prQty').value, sides: $('prSides').value, link: $('prLink').value, by: $('prBy').value, school: $('prSchool').value, notes: $('prNotes').value }).then(function (r) {
           if (r && r.ok) { PRV.form = false; loadPrint(true); } else { $('prSend').disabled = false; m.textContent = (r && r.error) || 'Not sent.'; } }); };
+    }
+    /* 8 Dec 2026 (Tate): Check-in tablets. Connect a tablet (train-ama.com/checkin) with a 6-digit code, see and disconnect tablets,
+       set each school's staff PIN, today's sign-ins. EFC booking stays off (practice mode) until an admin switches it on after Mark's OK. */
+    var CKA = { code: null };
+    function ckApi(b) { return api('amaos-checkin', b).catch(function () { return { ok: false, error: 'No answer just now.' }; }); }
+    function loadCkA() { var el = $('tabCkA'); if (!el.innerHTML) el.innerHTML = '<h2 class="sec">Check-in tablets</h2><p class="note">Loading…</p>';
+      ckApi({ act: 'admin' }).then(function (j) { if (CUR !== 'ckadmin') return; CKA.d = j; drawCkA(); }); }
+    function drawCkA() {
+      var el = $('tabCkA'), j = CKA.d || {}, h = '<h2 class="sec">Check-in tablets</h2><p class="note"><b>Testing.</b> The class sign-in tablets that will replace EFC’s check-in. On the tablet, open <a href="/checkin/" target="_blank" rel="noopener">' + esc(location.host) + '/checkin</a>, then make a code here and type it on the tablet. Each school starts in <b>practice mode</b>: sign-ins are kept in AMA OS only and nothing goes to EFC.</p>';
+      if (!j.ok) { el.innerHTML = h + '<p class="msg err">' + esc(j.error || 'Could not load.') + '</p>'; return; }
+      var S = j.schools || [], set = {}, cnt = {}; (j.settings || []).forEach(function (r) { set[r.school] = r; }); (j.counts || []).forEach(function (r) { cnt[r.school] = r; });
+      var when = function (v) { return v ? new Date(v).toLocaleString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : 'never'; };
+      h += '<div class="box" style="margin:8px 0"><b>Connect a tablet</b><div class="bkf"><label>School</label><select id="ckSchool">' + S.map(function (x) { return '<option>' + esc(x) + '</option>'; }).join('') + '</select>' +
+        '<label>Tablet name (optional)</label><input id="ckName" maxlength="40" placeholder="e.g. Front desk"></div><div class="chips"><button type="button" class="chip" id="ckCode">Make a code</button></div>' +
+        (CKA.code ? '<p style="font-size:40px;font-weight:700;line-height:1.1;letter-spacing:.18em;margin:8px 0 2px">' + esc(CKA.code.code) + '</p><p class="tsum" style="margin:0">For ' + esc(CKA.code.school) + '. Type it on the tablet within 10 minutes. It works once.</p>' : '') + '</div>';
+      h += '<h3 class="sec">Schools</h3>' + S.map(function (x) { var st = set[x] || {}, c = cnt[x] || {};
+        return '<div class="box" style="margin:6px 0"><b>' + esc(x) + '</b> <span class="pill">' + (st.efc_on ? 'Booking into EFC' : 'Practice mode') + '</span>' + (st.pin ? '' : ' <span class="pill">No staff PIN yet</span>') +
+          '<p class="tsum" style="margin:2px 0">Today: ' + (c.n || 0) + ' sign-in' + (c.n === 1 ? '' : 's') + (c.efc_failed ? ', ' + c.efc_failed + ' EFC didn’t take' : '') + '</p>' +
+          '<div class="chips"><button type="button" class="chip" data-ckpin="' + esc(x) + '">' + (st.pin ? 'Change staff PIN' : 'Set staff PIN') + '</button>' +
+          (j.canEfc ? '<button type="button" class="chip" data-ckefc="' + esc(x) + '" data-on="' + (st.efc_on ? '' : '1') + '"' + (!st.efc_on && !(j.writable || {})[x] ? ' disabled title="AMA OS can’t write to EFC for this school yet"' : '') + '>' + (st.efc_on ? 'Back to practice mode' : 'Book into EFC') + '</button>' : '') + '</div></div>'; }).join('');
+      var D = j.devices || [];
+      h += '<h3 class="sec">Connected tablets</h3>' + (!D.length ? '<p class="tsum">None yet.</p>' : D.map(function (d) {
+        return '<div class="box" style="margin:6px 0"><b>' + esc(d.name || 'Tablet') + '</b> <span class="pill">' + esc(d.school) + '</span><p class="tsum" style="margin:2px 0">Connected by ' + esc(d.created_by || '?') + ' ' + esc(when(d.created_at)) + ' · last used ' + esc(when(d.last_seen)) + '</p>' +
+          '<div class="chips"><button type="button" class="chip" data-ckren="' + esc(d.id) + '">Rename</button><button type="button" class="chip" data-ckrev="' + esc(d.id) + '">Disconnect</button></div></div>'; }).join(''));
+      var R = j.recent || [];
+      h += '<h3 class="sec">Today’s sign-ins</h3>' + (!R.length ? '<p class="tsum">None yet today.</p>' : R.map(function (r) {
+        return '<div class="box" style="margin:4px 0;padding:8px 12px"><b>' + esc(r.student) + '</b> · ' + esc(r.class_start) + ' ' + esc(r.class_name) + ' <span class="pill">' + esc(r.school) + '</span>' + (r.by_staff ? ' <span class="pill">By staff</span>' : '') +
+          (r.efc_ok === false ? ' <span class="pill" title="' + esc(r.efc_result || '') + '">EFC didn’t take it</span>' : r.efc_ok ? ' <span class="pill">In EFC</span>' : '') +
+          ' <span class="tsum">' + esc(new Date(r.at).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' })) + '</span> <button type="button" class="chip" data-ckrm="' + esc(r.id) + '">Take out</button></div>'; }).join(''));
+      h += '<p class="msg" id="ckMsg"></p>';
+      el.innerHTML = h;
+      var msg = function (t, bad) { var m = $('ckMsg'); if (m) { m.textContent = t || ''; m.className = 'msg' + (bad ? ' err' : ''); } };
+      var after = function (r, okText) { if (r && r.ok) { if (r.note) alert(r.note); loadCkA(); if (okText) setTimeout(function () { msg(okText); }, 400); } else msg((r && r.error) || 'Not done.', true); };
+      $('ckCode').onclick = function () { var b = this; b.disabled = true; ckApi({ act: 'code', school: $('ckSchool').value, name: $('ckName').value }).then(function (r) {
+        b.disabled = false; if (r && r.ok) { CKA.code = r; drawCkA(); setTimeout(function () { if (CKA.code === r) { CKA.code = null; if (CUR === 'ckadmin') loadCkA(); } }, 600000); } else msg((r && r.error) || 'No code made.', true); }); };
+      Array.prototype.forEach.call(el.querySelectorAll('[data-ckpin]'), function (b) { b.onclick = function () { var sc = b.dataset.ckpin, p = prompt('New staff PIN for ' + sc + ' (4 to 8 digits). Staff type it on the tablet to see the class lists and sign a student in late.'); if (!p) return;
+        ckApi({ act: 'pin', school: sc, pin: p.trim() }).then(function (r) { after(r, 'Staff PIN saved for ' + sc + '.'); }); }; });
+      Array.prototype.forEach.call(el.querySelectorAll('[data-ckefc]'), function (b) { b.onclick = function () { var sc = b.dataset.ckefc, on = !!b.dataset.on;
+        if (on && !confirm('Book every tablet sign-in at ' + sc + ' into EFC (and mark the student present)? Only do this after Mark has said OK.')) return;
+        ckApi({ act: 'efc', school: sc, on: on }).then(function (r) { after(r); }); }; });
+      Array.prototype.forEach.call(el.querySelectorAll('[data-ckren]'), function (b) { b.onclick = function () { var n = prompt('New name for this tablet'); if (n == null) return; ckApi({ act: 'rename', id: b.dataset.ckren, name: n }).then(function (r) { after(r); }); }; });
+      Array.prototype.forEach.call(el.querySelectorAll('[data-ckrev]'), function (b) { b.onclick = function () { if (!confirm('Disconnect this tablet? It will need a new code to connect again.')) return; ckApi({ act: 'revoke', id: b.dataset.ckrev }).then(function (r) { after(r, 'Disconnected.'); }); }; });
+      Array.prototype.forEach.call(el.querySelectorAll('[data-ckrm]'), function (b) { b.onclick = function () { if (!confirm('Take this sign-in out?')) return; ckApi({ act: 'remove', id: b.dataset.ckrm }).then(function (r) { after(r); }); }; });
     }
     /* Holiday camp (preview; management): days with their children, the staff roster (approve, remove, swap) and camp follow-ups. Moving bookings, money and refunds stay in the hub. */
     var CPV = { tab: 'days' };
@@ -2558,15 +2628,33 @@
       function warm() {
         if (warming || document.visibilityState !== 'visible' || !who()) return; warming = true;
         var todo = WARM.filter(function (b) { var h = get(keyOf(b)); return !h || Date.now() - h.t > 600000; }), i = 0;
-        var next = function () { if (i >= todo.length) { warming = false; return; } var b = todo[i++]; return api('amaos-dash', { act: 'hub', body: b, fresh: true }).then(function (r) { if (r && r.ok) put(keyOf(b), r); }).catch(function () {}).then(next); };
+        var next = function () { if (i >= todo.length) { warming = false; return; } var b = todo[i++]; // 8 Dec 2026: the server's kept answer (built at most every 10 minutes); gives up after 25 seconds
+          return Promise.race([api('amaos-dash', { act: 'hub', body: b, warm: true }), new Promise(function (ok) { setTimeout(function () { ok(null); }, 25000); })]).then(function (r) { if (r && r.ok) put(keyOf(b), r); }).catch(function () {}).then(next); };
         Promise.all([next(), next()]).then(function () { warming = false; });
       }
       setInterval(warm, 600000); document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') setTimeout(warm, 2000); });
       return { READ: READ, LOOK: LOOK, plain: plain, keyOf: keyOf, strip: strip, get: get, put: put, stale: stale, redraw: redraw, warm: warm, MAXAGE: MAXAGE, QUIET: QUIET };
     })();
     /* the hub screens running inside AMA OS (hubscreens.js) */
+    /* 8 Dec 2026 (Tate: "loading families takes forever"): the hub takes 9 to 15 seconds to build a family card. The card opens from the copy
+       AMA OS saved last time (on the server, for 7 days), then the latest is fetched quietly and the card redrawn if anything changed (not while
+       you're typing in it). Pointing at a family in the search drop-down starts loading it before you click. */
+    var FC = { mem: {}, fly: {}, ref: {}, pre: {} };
+    function fcClone(r) { return JSON.parse(JSON.stringify(r)); }
+    function famNet(key) { return hubAct({ kind: 'family', key: key }, true).then(function (r) { if (r && r.ok) FC.mem[key] = { t: Date.now(), d: r }; return r; }); }
+    function famRedraw(key) { if (CUR !== 'find' || FAM.key !== key) return; var w = document.getElementById('famWrap');
+      var busy = w && [].some.call(w.querySelectorAll('textarea, input[type=text], input:not([type])'), function (el) { return el.value || el === document.activeElement; });
+      if (busy || document.querySelector('dialog[open]')) return; var y = window.scrollY; famOpen(key, true); setTimeout(function () { window.scrollTo(0, y); }, 60); }
+    function famGet(key, pre) { var m = FC.mem[key];
+      if (m && Date.now() - m.t < 120000) return Promise.resolve(fcClone(m.d)); // fetched in the last 2 minutes
+      if (!FC.fly[key]) FC.fly[key] = hubAct({ kind: 'family', key: key }, false).then(function (r) { delete FC.fly[key]; if (r && r.ok && !r.cachedAt) FC.mem[key] = { t: Date.now(), d: r }; return r; }, function (e) { delete FC.fly[key]; throw e; });
+      return FC.fly[key].then(function (r) {
+        if (!pre && r && r.ok && r.cachedAt && !FC.ref[key]) { FC.ref[key] = 1; famNet(key).then(function (f) { delete FC.ref[key]; var a = fcClone(r); delete a.cachedAt; if (f && f.ok && JSON.stringify(f) !== JSON.stringify(a)) famRedraw(key); }, function () { delete FC.ref[key]; }); }
+        return fcClone(r); }); }
+    function famPrefetch(key) { if (!key || FC.mem[key] || FC.fly[key] || Date.now() - (FC.pre[key] || 0) < 600000) return; FC.pre[key] = Date.now(); famGet(key, true).catch(function () {}); }
     window.AMAOS_HUBACT = function (b) {
       b = b || {}; var kind = String(b.kind || '');
+      if (kind === 'family' && b.key && Object.keys(b).every(function (k) { return k === 'kind' || k === 'key'; })) return famGet(String(b.key));
       if (!SWR.READ[kind] || !SWR.plain(b)) { if (kind && !SWR.LOOK[kind] && !SWR.READ[kind]) SWR.stale(); return hubAct(b, true); }
       var k = SWR.keyOf(b), hit = b.fresh ? null : SWR.get(k), age = hit ? Date.now() - hit.t : Infinity;
       var net = function () { return hubAct(b, true).then(function (r) { if (r && r.ok) { var changed = hit && SWR.strip(r) !== SWR.strip(hit.d); SWR.put(k, r); if (changed) SWR.redraw(); } return r; }); };
@@ -2692,19 +2780,24 @@
       d.innerHTML = (L.length ? L.map(function (f, i) { return '<button type="button" role="option" class="fd-i' + (i === FAM.sel ? ' on' : '') + '" data-fk="' + esc(f.key) + '"><b>' + esc(f.title) + '</b><small>' + esc(famSub(f)) + '</small></button>'; }).join('')
         : '<p class="fd-none">' + esc(FAM.err || (FAM.items ? 'No family in the EFC copy or trial bookings for \u201c' + FAM.q + '\u201d.' : 'Searching\u2026')) + '</p>') +
         ((FAM.items || []).length > 8 ? '<button type="button" class="fd-all" data-fdall>See all ' + FAM.items.length + ' matches</button>' : '') + (FAM.items && !FAM.items.length ? famHubBtn() : '');
-      d.hidden = false; }
+      d.hidden = false; if (L.length === 1) famPrefetch(L[0].key); else if (FAM.sel > -1 && L[FAM.sel]) famPrefetch(L[FAM.sel].key); }
+    $('findDrop').addEventListener('mouseover', function (e) { var b = e.target.closest && e.target.closest('[data-fk]'); if (b) famPrefetch(b.getAttribute('data-fk')); });
+    $('findDrop').addEventListener('touchstart', function (e) { var b = e.target.closest && e.target.closest('[data-fk]'); if (b) famPrefetch(b.getAttribute('data-fk')); }, { passive: true });
+    $('findOut').addEventListener('mouseover', function (e) { var b = e.target.closest && e.target.closest('.fr-i[data-fk]'); if (b) famPrefetch(b.getAttribute('data-fk')); });
     function famResults() { var out = $('findOut'); $('findHead').textContent = 'Find a family';
       if (!FAM.items) { out.innerHTML = '<p class="note">Search by student, parent, mobile or email in the bar at the top. Families show as you type.</p>'; return; }
       if (FAM.err) { out.innerHTML = '<p class="msg err">' + esc(FAM.err) + '</p>'; return; }
       out.innerHTML = '<p class="tsum">' + FAM.items.length + ' famil' + (FAM.items.length === 1 ? 'y' : 'ies') + ' for \u201c' + esc(FAM.q) + '\u201d</p>' + (FAM.items.length ? '<div class="fr-list">' + FAM.items.map(function (f) {
         return '<button type="button" class="fr-i" data-fk="' + esc(f.key) + '"><span class="cph-av" style="background:' + cphHue(f.title || '') + '">' + esc(cphIni(f.title || '?')) + '</span><span><b>' + esc(f.title) + '</b><small>' + esc(famSub(f)) + '</small></span><em>&#8250;</em></button>'; }).join('') + '</div>' + (FAM.hub ? '' : '<p class="tsum" style="margin-top:12px">From AMA OS\u2019s EFC copy and the trial bookings. Not here? ' + famHubBtn().replace('class="fd-all"', 'class="link"') + '</p>')
         : '<p class="note">No family in the EFC copy or trial bookings. Try part of the surname, the mobile, or a student\u2019s first name.</p>' + famHubBtn().replace('class="fd-all"', 'class="btn"')); }
-    function famOpen(key) { if (!key) return; FAM.key = key; var out = $('findOut');
+    function famOpen(key, quiet) { if (!key) return; FAM.key = key; var out = $('findOut');
       if (!FAM.show) { out.innerHTML = '<p class="note">Loading the family\u2026</p>'; var tries = 0, t = setInterval(function () { if (FAM.show) { clearInterval(t); famOpen(key); } else if (++tries > 40) { clearInterval(t); out.innerHTML = '<p class="msg err">The family card could not load. Reload and try again.</p>'; } }, 250); return; }
       FAM.show(key); var w = document.getElementById('famWrap'); if (!w) return;
-      out.innerHTML = '<div class="fp-top">' + (FAM.items && FAM.items.length > 1 ? '<button type="button" class="link" data-famback>&#8249; All ' + FAM.items.length + ' results for \u201c' + esc(FAM.q) + '\u201d</button>' : '') + '</div>';
+      var fi = (FAM.items || []).filter(function (f) { return f.key === key; })[0]; // what AMA OS already knows, shown while the hub builds the card
+      out.innerHTML = '<div class="fp-top">' + (FAM.items && FAM.items.length > 1 ? '<button type="button" class="link" data-famback>&#8249; All ' + FAM.items.length + ' results for \u201c' + esc(FAM.q) + '\u201d</button>' : '') +
+        (fi ? '<div class="fp-pre"><b>' + esc(fi.title) + '</b><span>' + esc([fi.kids && fi.kids.length ? fi.kids.join(', ') : '', fi.school, fi.mobile].filter(Boolean).join(' \u00b7 ')) + '</span><small>Getting the rest of the family card\u2026</small></div>' : '') + '</div>';
       out.appendChild(w); w.style.display = 'block'; w.classList.add('fw-page'); $('findHead').textContent = 'Family';
-      OS_PLACE.last = ''; osPlaceSave(); }
+      if (!quiet) { OS_PLACE.last = ''; osPlaceSave(); } }
     function famRoute() { if (FAM.want) { var k = FAM.want; FAM.want = ''; famOpen(k); return; } FAM.key = '';
       if (!famHub()) { if (!FAM.items) $('findOut').innerHTML = '<p class="note">Search by student, parent, mobile, email or EFC reference in the bar above. Read-only; each search is logged.</p>'; return; }
       famResults(); if (!FAM.items) setTimeout(function () { $('findQ').focus(); }, 30); }
