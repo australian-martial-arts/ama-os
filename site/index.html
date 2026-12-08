@@ -455,9 +455,12 @@
     function hubRoleKey() { var r = String((window.AMA_HUB_USER && window.AMA_HUB_USER.role) || '').toLowerCase(); return r === 'instructor' ? 'instructor' : r === 'junior' ? 'junior' : ''; }
     function roleSees(id) { return id === 'access' ? perm('access') : perm('s.' + id); } // 8 Dec 2026 (Tate): each screen is a permission now (filled from the hub role's menu)
     var CUR = 'home';
-    /* 8 Dec 2026 (Tate): a reload opens the screen you were on. The place (screen, plus any hub pop-up screen on top) is kept for this tab only
-       (sessionStorage, 12 hours) and cleared on sign-out. Restored once, as soon as the dashboard data is in. */
-    var OS_PLACE = { fn: '', restored: false };
+    /* 8 Dec 2026 (Tate): the address shows where you are, so a reload opens the same place and a link can be shared:
+       #/<screen>[/<hub pop-up screen>][?<tab>=<choice>&...], e.g. #/camp?camp=helpers. Opening a screen adds a history step (Back works);
+       changing a tab only updates the address. A link opened while signed out is kept (this tab only) until sign-in, then opened.
+       Someone without that screen switched on lands on Home. */
+    var OS_PLACE = { fn: '', restored: false, last: '', tabs0: null };
+    (function () { try { if (/^#\//.test(location.hash)) sessionStorage.setItem('amaosLink', location.hash); } catch (e) {} })();
     /* 8 Dec 2026 (Tate): the tab (or school) chosen inside each screen comes back too. Each entry reads and sets one screen's choice. */
     var OS_TABS = {
       camp: [function () { return CPV.tab; }, function (v) { CPV.tab = v; }], camphelp: [function () { return CPH.view; }, function (v) { CPH.view = v; }],
@@ -469,19 +472,38 @@
     };
     function osTabsGet() { var o = {}; Object.keys(OS_TABS).forEach(function (k) { try { var v = OS_TABS[k][0](); if (typeof v === 'string' && v) o[k] = v; } catch (e) {} }); return o; }
     function osTabsSet(o) { Object.keys(o || {}).forEach(function (k) { try { if (OS_TABS[k] && typeof o[k] === 'string') OS_TABS[k][1](o[k]); } catch (e) {} }); }
-    function osPlaceSave() { if (!OS_PLACE.restored) return; try { sessionStorage.setItem('amaosPlace', JSON.stringify({ v: CUR, fn: OS_PLACE.fn, tabs: osTabsGet(), t: Date.now() })); } catch (e) {} }
-    document.addEventListener('click', function () { setTimeout(osPlaceSave, 0); }, true); // a tab tap is saved straight away
-    function osPlaceRestore() { if (OS_PLACE.restored) return; OS_PLACE.restored = true; var p = null;
-      try { p = JSON.parse(sessionStorage.getItem('amaosPlace') || 'null'); } catch (e) {}
-      if (!p || !p.v || Date.now() - (p.t || 0) > 12 * 3600e3) return;
-      osTabsSet(p.tabs); if (p.tabs && p.tabs.trials) try { renderTrials(); } catch (e) {}
-      try { if (p.v.indexOf('hub:') === 0) { if (I[p.v.slice(4)]) hubCard(p.v.slice(4)); } else if (p.v !== 'home') go(p.v); } catch (e) {}
-      var x = p.fn && I[p.fn]; if (!x || !x.fn) return; OS_PLACE.fn = p.fn; osPlaceSave();
-      var tries = 0, t = setInterval(function () { if (typeof window[x.fn] === 'function') { clearInterval(t); try { window[x.fn](); } catch (e) {} } else if (++tries > 40) clearInterval(t); }, 250); }
+    function osViewId(v) { var hub = DJ && DJ.me && DJ.me.hub; for (var id in I) { var x = I[id]; if ((hub && x.os2 === v) || x.os === v) return id; } return ''; } // the menu id for a screen
+    function osUrl() { var tabs = osTabsGet(), q = [], t0 = OS_PLACE.tabs0 || {};
+      Object.keys(tabs).forEach(function (k) { if (tabs[k] !== t0[k]) q.push(k + '=' + encodeURIComponent(tabs[k])); });
+      var v = CUR || 'home', slug = v.indexOf('hub:') === 0 ? v : (osViewId(v) || v);
+      return (slug === 'home' && !OS_PLACE.fn && !q.length) ? '' : '#/' + encodeURIComponent(slug).replace(/%3A/g, ':') + (OS_PLACE.fn ? '/' + OS_PLACE.fn : '') + (q.length ? '?' + q.join('&') : ''); }
+    function osPlaceSave() { if (!OS_PLACE.restored || OS_PLACE.applying) return; var h = osUrl(), here = location.pathname + location.search;
+      if (h === (location.hash === '#' ? '' : location.hash)) return;
+      var step = h.split('?')[0] !== OS_PLACE.last; OS_PLACE.last = h.split('?')[0];
+      try { history[step ? 'pushState' : 'replaceState']({ os: 1 }, '', here + h); } catch (e) {} }
+    document.addEventListener('click', function () { setTimeout(osPlaceSave, 0); }, true); // a tab tap shows in the address straight away
+    function osOpen(id) { var x = I[id]; if (!x) return; // open a menu item, as a tap in the menu does
+      if (x.fn && DJ && DJ.me && DJ.me.hub) { OS_PLACE.fn = id; var tries = 0, t = setInterval(function () { if (typeof window[x.fn] === 'function') { clearInterval(t); try { window[x.fn](); } catch (e) {} } else if (++tries > 40) clearInterval(t); }, 250); return; }
+      if (x.os2 && DJ && DJ.me && DJ.me.hub) return go(x.os2); if (x.os) return go(x.os); if (!x.x) hubCard(id); }
+    function osApply(h) { // go to the place an address describes
+      var m = /^#\/([^/?]*)(?:\/([^?]*))?(?:\?(.*))?$/.exec(h || ''), slug = m ? decodeURIComponent(m[1]) : 'home', fn = m && m[2] ? decodeURIComponent(m[2]) : '', tabs = {};
+      ((m && m[3]) || '').split('&').forEach(function (kv) { var i = kv.indexOf('='); if (i > 0) tabs[kv.slice(0, i)] = decodeURIComponent(kv.slice(i + 1)); });
+      OS_PLACE.applying = true;
+      try { osTabsSet(Object.assign({}, OS_PLACE.tabs0 || {}, tabs)); if (tabs.trials || tabs.trialloc) try { renderTrials(); } catch (e) {}
+        if (slug.indexOf('hub:') === 0) { var hid = slug.slice(4); if (I[hid] && roleSees(hid)) hubCard(hid); else go('home'); }
+        else if (I[slug]) { if (roleSees(slug)) osOpen(slug); else go('home'); }
+        else if (slug && slug !== 'home' && /^(list:|sec:)?[a-z0-9]+$/.test(slug)) go(slug); else go('home');
+        if (fn && I[fn] && I[fn].fn && roleSees(fn)) osOpen(fn);
+      } catch (e) {}
+      OS_PLACE.applying = false; OS_PLACE.last = osUrl().split('?')[0]; }
+    function osPlaceRestore() { if (OS_PLACE.restored) return; OS_PLACE.restored = true; OS_PLACE.tabs0 = osTabsGet();
+      var h = /^#\//.test(location.hash) ? location.hash : ''; try { h = h || sessionStorage.getItem('amaosLink') || ''; sessionStorage.removeItem('amaosLink'); sessionStorage.removeItem('amaosPlace'); } catch (e) {}
+      if (h) { osApply(h); try { history.replaceState({ os: 1 }, '', location.pathname + location.search + osUrl()); } catch (e) {} } }
+    window.addEventListener('popstate', function () { if (OS_PLACE.restored) osApply(location.hash); }); // Back and Forward
     window.addEventListener('pagehide', function () {
       try { var ihw = document.getElementById('ihWrap'), pk = sessionStorage.getItem('aoPicked'); // Instructor Hub open or not, so a reload matches what was on screen
         if (pk === 'ih' && !(ihw && ihw.style.display !== 'none')) sessionStorage.setItem('aoPicked', 'admin'); else if (pk && pk !== 'ih' && ihw && ihw.style.display !== 'none') sessionStorage.setItem('aoPicked', 'ih'); } catch (e) {}
-      if (OS_PLACE.fn) { var el = document.elementFromPoint(innerWidth * 0.6, innerHeight * 0.6); if (!el || el === document.body || el === document.documentElement || (el.closest && el.closest('.main, #side'))) OS_PLACE.fn = ''; } osPlaceSave(); });
+      if (OS_PLACE.fn) { var el = document.elementFromPoint(innerWidth * 0.6, innerHeight * 0.6); if (!el || el === document.body || el === document.documentElement || (el.closest && el.closest('.main, #side'))) { OS_PLACE.fn = ''; try { history.replaceState({ os: 1 }, '', location.pathname + location.search + osUrl()); } catch (e) {} } } });
     function ini(l) { var w = l.replace(/[^A-Za-z ]/g, '').split(/\s+/).filter(Boolean); return (((w[0] || '')[0] || '') + ((w[1] || '')[0] || '')).toUpperCase(); }
     function navBuild() {
       var N = (DJ && DJ.needs) || {}, q = NAV.q.trim().toLowerCase(), h = '';
@@ -875,7 +897,7 @@
     function paintDash(j) {
         var el = $('tabDash');
         if (!j || !j.ok) { el.innerHTML = '<p class="msg err">' + esc((j && j.error) || 'Could not load.') + (j && j.detail ? '<br><small>' + esc(j.detail) + '</small>' : '') + '</p>'; return; }
-        DJ = j; if (!OS_PLACE.restored && j.me) setTimeout(osPlaceRestore, 0); var N = j.needs || {}, W = j.week || {}, T = j.totals, B = j.by; if (!window.__osWarmed && j.me && j.me.hub) { window.__osWarmed = 1; setTimeout(function () { try { SWR.warm(); } catch (e) {} }, 3000); } // 8 Dec 2026: fill this device's copies
+        DJ = j; if (!OS_PLACE.restored && j.me && ME.perms) setTimeout(osPlaceRestore, 0); var N = j.needs || {}, W = j.week || {}, T = j.totals, B = j.by; if (!window.__osWarmed && j.me && j.me.hub) { window.__osWarmed = 1; setTimeout(function () { try { SWR.warm(); } catch (e) {} }, 3000); } // 8 Dec 2026: fill this device's copies
         var sod = new Date(); sod.setHours(0, 0, 0, 0); var now = Date.now(), tr = j.trials || [];
         var toFinish = tr.filter(function (t) { return t.t >= sod.getTime() && t.t < now && !t.walkin && (!t.status || t.status === 'No update'); }).length;
         var wkTrials = tr.filter(function (t) { return t.t >= sod.getTime() - 6 * 864e5 && t.t < sod.getTime() + 864e5 && !t.walkin; }).length;
