@@ -420,6 +420,18 @@ Deno.serve(async (req) => {
       // 1 Dec 2026 (Mark): single screens opened to more people before the rest of AMA OS (the hub still checks their permissions)
       // 8 Dec 2026: side-by-side check of a native list against the hub's own answer (ids and field names only, no family details).
       if (kind === "ping") return json({ ok: true, isolate: ISOLATE, up: Math.round((Date.now() - ISOLATE_AT) / 1000), bg: BG_RUNNING });
+      if (kind === "seccheck" && ["mark", "tate"].includes(me.first)) { // 8 Dec 2026: the read-only security check (same queries as security-check.yml): names and permission flags only
+        const q = async (f: () => Promise<unknown>) => { try { return await f(); } catch (e) { return { error: String((e as Error).message ?? e).slice(0, 160) }; } };
+        const tables = await q(() => sql`select n.nspname sch, c.relname tbl, c.relrowsecurity rls, (select count(*)::int from pg_policies p where p.schemaname = n.nspname and p.tablename = c.relname) policies,
+            concat_ws(',', case when has_table_privilege('anon', c.oid, 'select') then 'S' end, case when has_table_privilege('anon', c.oid, 'insert') then 'I' end, case when has_table_privilege('anon', c.oid, 'update') then 'U' end, case when has_table_privilege('anon', c.oid, 'delete') then 'D' end) anon,
+            concat_ws(',', case when has_table_privilege('authenticated', c.oid, 'select') then 'S' end, case when has_table_privilege('authenticated', c.oid, 'insert') then 'I' end, case when has_table_privilege('authenticated', c.oid, 'update') then 'U' end, case when has_table_privilege('authenticated', c.oid, 'delete') then 'D' end) signed_in
+          from pg_class c join pg_namespace n on n.oid = c.relnamespace where c.relkind in ('r','p','v','m') and n.nspname in ('public','ama_os') order by 1, 2`);
+        const policies = await q(() => sql`select tablename, policyname, cmd, roles::text, left(coalesce(qual,''),120) using_rule from pg_policies where schemaname = 'public' order by 1, 2`);
+        const funcs = await q(() => sql`select p.proname, p.prosecdef security_definer, has_function_privilege('anon', p.oid, 'execute') anon, has_function_privilege('authenticated', p.oid, 'execute') signed_in from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname in ('public','ama_os') order by 1`);
+        const buckets = await q(() => sql`select id, public from storage.buckets order by 1`);
+        const schemas = await q(() => sql`select nspname, has_schema_privilege('anon', oid, 'usage') anon, has_schema_privilege('authenticated', oid, 'usage') signed_in from pg_namespace where nspname in ('public','ama_os','graphql_public','storage')`);
+        return json({ ok: true, tables, policies, funcs, buckets, schemas });
+      }
       if (kind === "dbactivity" && ["mark", "tate"].includes(me.first)) { // 8 Dec 2026: what the database is busy with (no family data: query text cut to its first words)
         const rows = await sql`select pid, usename, state, wait_event_type, wait_event, extract(epoch from now() - query_start)::int as secs, extract(epoch from now() - xact_start)::int as xact, left(regexp_replace(query, '\s+', ' ', 'g'), 90) as q from pg_stat_activity where datname = current_database() and pid <> pg_backend_pid() order by query_start nulls last`;
         const locks = await sql`select l.pid, l.mode, l.granted, c.relname from pg_locks l left join pg_class c on c.oid = l.relation where not l.granted or c.relname in ('cache','mirror','hub_outbox')`.catch(() => []);
