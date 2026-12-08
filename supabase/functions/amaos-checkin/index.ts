@@ -8,48 +8,18 @@
 //   sign-ins, the staff PIN; EFC booking on/off needs admin.
 // Deployed with --no-verify-jwt. Uses the ama_os_app login only.
 import { can, cors, requireStaff, sha256, sql } from "../_shared/amaos.ts";
-import { efcCanWrite, efcGet, efcLoc, SCHOOLS } from "../_shared/efc.ts";
+import { efcCanWrite, SCHOOLS } from "../_shared/efc.ts";
+import { dayAt, groupsOf, members, mins, minsNow, type Row, s, ymdNow } from "../_shared/checkday.ts";
 import { liveAdd } from "../_shared/liveatt.ts";
 import { tab } from "../_shared/wave1.ts";
+import { classStar, famKey, famWallet, starsCfg, studentGame, voidClassStar, weekBoard } from "../_shared/stars.ts";
 
-type Row = Record<string, unknown>;
-const TZ = "Australia/Sydney", s = (v: unknown) => String(v ?? "");
-const ymdNow = () => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date());
-const minsNow = () => { const [h, m] = new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date()).split(":").map(Number); return h * 60 + m; };
-const mins = (hhmm: string) => { const [h, m] = hhmm.split(":").map(Number); return (h || 0) * 60 + (m || 0); };
 const OPEN_BEFORE = 30, CLOSE_AFTER = 15; // sign-in opens 30 minutes before a class and closes 15 minutes after it starts
-const NOT_PROGRAMMES = /^(birthday parties|holds|manual payment|old leads|ndis)$/i;
 const nameKey = (n: unknown) => s(n).toLowerCase().replace(/[^a-z ]/g, " ").replace(/\s+/g, " ").trim();
 
 function newToken(n = 24) { const b = new Uint8Array(n); crypto.getRandomValues(b); return btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); }
 function newCode() { const b = new Uint32Array(1); crypto.getRandomValues(b); return String(b[0] % 1000000).padStart(6, "0"); }
 
-/** Today's classes at a school from EFC, and who is booked or present in each (kept for 60 seconds). */
-async function dayAt(school: string, fresh = false) {
-  const ymd = ymdNow(), k = "checkin_day_" + school + "_" + ymd;
-  if (!fresh) { const hit = await sql`select data from ama_os.cache where key = ${k} and at > now() - interval '60 seconds'`; if (hit.length) return hit[0].data as { classes: Row[]; booked: Record<string, Record<string, boolean>>; error: string }; }
-  const loc = await efcLoc(school), L = "/version/1/locations/" + loc;
-  const [ses, bk] = await Promise.all([efcGet(school, L + "/calendar/sessions?dateFrom=" + ymd + "&dateTo=" + ymd), efcGet(school, L + "/calendar/sessions/" + ymd + "/bookings")]);
-  const classes = (Array.isArray(ses.body) ? ses.body as Row[] : []).filter((x) => (x.location as Row)?.id === loc && s(x.date).slice(0, 10) === ymd)
-    .map((x) => ({ id: s(x.id), name: s(x.name), prog: s((x.programme as Row)?.name), start: s(x.startTime).slice(0, 5), end: s(x.endTime).slice(0, 5) }))
-    .sort((a, b) => a.start.localeCompare(b.start) || a.name.localeCompare(b.name));
-  const booked: Record<string, Record<string, boolean>> = {}; // session id -> member id -> present
-  for (const x of (Array.isArray(bk.body) ? bk.body as Row[] : [])) {
-    if (x.status === "cancelled") continue; const sid = s((x.bookable as Row)?.id), mid = s((x.member as Row)?.id); if (!sid || !mid) continue;
-    (booked[sid] = booked[sid] || {})[mid] = !!(x.attended || (x.checkIn as Row)?.status === "present");
-  }
-  const out = { classes, booked, error: ses.code !== 200 ? "EFC didn't send today's classes just now." : "" };
-  if (!out.error) await sql`insert into ama_os.cache (key, data, at) values (${k}, ${sql.json(out as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`;
-  return out;
-}
-
-/** Every enrolled member AMA OS has from EFC (all schools), with their home school. */
-async function members() {
-  const out: (Row & { school: string })[] = [];
-  for (const h of await sql`select key, data from ama_os.cache where key like 'efc_school_%'`) for (const r of (h.data as { rows: Row[] }).rows) out.push({ ...r, school: s(h.key).replace("efc_school_", "") });
-  return out;
-}
-const groupsOf = (m: Row) => s(m["Groups"]).split(",").map((g) => g.trim()).filter((g) => g && !NOT_PROGRAMMES.test(g));
 /** Does this class suit this student? By their EFC groups against the class name (Little/Mini Dragons only see their own). */
 function fits(groups: string[], className: string) {
   const c = className.toLowerCase();
@@ -62,21 +32,13 @@ function fits(groups: string[], className: string) {
 }
 const winOf = (c: Row) => { const st = mins(s(c.start)); return { opens: st - OPEN_BEFORE, closes: st + CLOSE_AFTER }; };
 
-/** AMA Stars (owned by the hub): the family's balance, from AMA OS's copy of the hub's Stars ledger and its Stars settings.
-    Class stars are given by the hub from EFC attendance, so a tablet sign-in earns a star only once it is booked into EFC.
-    Nothing shows while Stars is switched off in the hub. Balance follows the hub: stars expire after expireMonths, rewards use the oldest first. */
-async function starsOf(mobile: unknown) {
-  const k = s(mobile).replace(/\D/g, "").slice(-9); if (k.length !== 9) return null;
-  const c = await sql`select data from ama_os.cache where key like 'hub:%:stars:cfg' order by at desc limit 1`;
-  const cfg = (c[0]?.data as { cfg?: { on?: boolean; earn?: { cls?: number }; rewards?: { s: number; t: string }[]; expireMonths?: number } })?.cfg;
-  if (!cfg?.on) return null;
-  const rows = (await tab("Stars ledger", "Ref")).filter((r) => s(r["Mobile"]).replace(/\D/g, "").slice(-9) === k)
-    .map((r) => ({ at: new Date(s(r["At"])), n: Number(r["Stars"]) || 0 }));
-  const cut = new Date(); cut.setMonth(cut.getMonth() - (Number(cfg.expireMonths) || 12));
-  let spent = rows.filter((x) => x.n < 0).reduce((a, x) => a - x.n, 0), balance = 0;
-  for (const x of rows.filter((x) => x.n > 0).sort((a, b) => a.at.getTime() - b.at.getTime())) { let left = x.n; const use = Math.min(left, spent); left -= use; spent -= use; if (x.at >= cut) balance += left; }
-  const next = (cfg.rewards ?? []).filter((r) => r.s > balance).sort((a, b) => a.s - b.s)[0] ?? null;
-  return { balance, next, perClass: Number(cfg.earn?.cls) || 0 };
+/** A student's stars for the tablet: their level, badges and streak, and the family's balance. Null while Stars is off. */
+async function starsFor(m: Row) {
+  try {
+    const cfg = await starsCfg(); if (!cfg.on) return null;
+    const fam = famKey(m["Mobile"]), [game, wallet] = await Promise.all([studentGame(s(m["Member ID"]), cfg), fam ? famWallet(fam, cfg) : Promise.resolve(null)]);
+    return { game, wallet, perClass: Number(cfg.earn.cls) || 0, streakWeeks: cfg.game.streak.weeks };
+  } catch (e) { console.error("stars", String(e)); return null; }
 }
 
 async function deviceOf(token: string) {
@@ -117,7 +79,8 @@ async function signIn(dev: { id: string; school: string; name: string }, m: Row 
   else await sql`insert into ama_os.checkin_signins (school, ymd, session_id, class_name, class_start, member_id, student, device_id, by_staff, efc_result, efc_ok)
     values (${dev.school}, ${ymd}, ${sid}, ${s(c.name)}, ${s(c.start)}, ${mid}, ${s(m["Student"])}, ${dev.id}, ${byStaff || null}, ${efcResult}, ${efcOk}) on conflict do nothing`;
   if (efcOn) await sql`delete from ama_os.cache where key = ${"checkin_day_" + dev.school + "_" + ymd}`;
-  return { id: sid, ok: efcOn ? !!efcOk : true, error: efcOn && !efcOk ? "EFC didn't take it" : "" };
+  const star = had.length ? null : await classStar(m, { ymd, sessionId: sid, className: s(c.name), school: dev.school }, byStaff ? "Staff (check-in tablet)" : "Check-in tablet").catch((e) => { console.error("stars", String(e)); return null; });
+  return { id: sid, ok: efcOn ? !!efcOk : true, error: efcOn && !efcOk ? "EFC didn't take it" : "", star };
 }
 
 /** One student's classes today at this tablet's school. */
@@ -158,8 +121,8 @@ Deno.serve(async (req) => {
       if (!dev) return json({ ok: false, unpaired: true, error: "This tablet isn't connected. Ask a staff member for a code." }, 401);
       const st = await settingsOf(dev.school);
       if (act === "state") {
-        const day = await dayAt(dev.school, !!b.fresh), now = minsNow();
-        return json({ ok: true, school: dev.school, name: dev.name, efcOn: st.efcOn, pin: !!st.pinHash, now, error: day.error,
+        const day = await dayAt(dev.school, !!b.fresh), now = minsNow(), sc = await starsCfg();
+        return json({ ok: true, starsOn: sc.on, board: sc.on && sc.game.board ? await weekBoard(dev.school) : null, school: dev.school, name: dev.name, efcOn: st.efcOn, pin: !!st.pinHash, now, error: day.error,
           classes: day.classes.filter((x) => mins(s(x.end || x.start)) + 5 > now).map((x) => { const w = winOf(x); return { id: x.id, name: x.name, start: x.start, end: x.end, open: now >= w.opens && now <= w.closes, on: now >= mins(s(x.start)) && now < mins(s(x.end || x.start)) }; }) });
       }
       if (act === "search") { // names only show after 2 letters, and only up to 12, so no one can scroll the member list
@@ -173,7 +136,7 @@ Deno.serve(async (req) => {
       if (act === "student") {
         if (!m) return json({ ok: false, error: "We couldn't find you. Please see a member of staff." });
         const ph = await sql`select mime, encode(img, 'base64') as b64 from ama_os.profile_photos where member_key = ${"efc:" + s(m["Member ID"])}`.catch(() => []);
-        const [r, stars] = await Promise.all([classesFor(dev, m, !!b.all), starsOf(m["Mobile"]).catch(() => null)]);
+        const [r, stars] = await Promise.all([classesFor(dev, m, !!b.all), starsFor(m)]);
         return json({ stars, ok: true, id: m["Member ID"], name: m["Student"], prog: groupsOf(m).join(", "), age: m["Age"], away: m.school !== dev.school ? m.school : "",
           photo: ph.length ? "data:" + ph[0].mime + ";base64," + s(ph[0].b64).replace(/\s/g, "") : "", ...r });
       }
@@ -188,15 +151,18 @@ Deno.serve(async (req) => {
           const w = winOf(cl); if (!byStaff && (now < w.opens || now > w.closes)) { results.push({ id: sid, ok: false, error: now < w.opens ? "Sign-in hasn't opened yet" : "Sign-in has closed" }); continue; }
           results.push(await signIn(dev, m, cl, byStaff, st.efcOn));
         }
-        const stars = await starsOf(m["Mobile"]).catch(() => null), fresh = results.filter((r) => r.ok && !(r as { already?: boolean }).already).length;
-        if (stars) (stars as Row).earned = st.efcOn ? fresh * stars.perClass : 0; // given by the hub from EFC attendance (its daily Stars run)
-        return json({ ok: results.every((r) => r.ok), results, efcOn: st.efcOn, stars });
+        // the stars were given there and then; the tablet celebrates the stars, any badge or streak bonus, and a level-up
+        const got = results.map((r) => (r as { star?: Awaited<ReturnType<typeof classStar>> }).star).filter(Boolean) as NonNullable<Awaited<ReturnType<typeof classStar>>>[];
+        const stars = got.length ? { earned: got.reduce((a, x) => a + x.earned, 0), unlocked: got.flatMap((x) => x.unlocked), levelUp: got.map((x) => x.levelUp).filter(Boolean).pop() ?? null,
+          ...(await starsFor(m)) } : await starsFor(m);
+        return json({ ok: results.every((r) => r.ok), results: results.map((r) => ({ ...r, star: undefined })), efcOn: st.efcOn, stars });
       }
       if (act === "staff") { const p = await pinOk(dev, s(b.pin)); return json(p.ok ? { ok: true } : { ok: false, error: p.error }); }
       if (act === "roster" || act === "remove") { // staff only (PIN): who is in each class today, and taking out a wrong sign-in
         const p = await pinOk(dev, s(b.pin)); if (!p.ok) return json({ ok: false, pinError: p.error });
         if (act === "remove") {
-          const r = await sql`update ama_os.checkin_signins set removed_at = now(), removed_by = 'Staff (check-in tablet)' where id = ${Number(b.signin) || 0} and school = ${dev.school} and ymd = ${ymdNow()} and removed_at is null returning efc_ok`;
+          const r = await sql`update ama_os.checkin_signins set removed_at = now(), removed_by = 'Staff (check-in tablet)' where id = ${Number(b.signin) || 0} and school = ${dev.school} and ymd = ${ymdNow()} and removed_at is null returning efc_ok, ymd::text, session_id, member_id`;
+          if (r.length) await voidClassStar(s(r[0].ymd), s(r[0].session_id), s(r[0].member_id), "Staff (check-in tablet)");
           return json({ ok: !!r.length, note: r.length && r[0].efc_ok ? "Taken out of AMA OS's list. It was booked in EFC too: take it out in EFC." : "" });
         }
         const day = await dayAt(dev.school, true), list = await sql`select id, session_id, member_id, student, at, by_staff, efc_ok, efc_result from ama_os.checkin_signins where school = ${dev.school} and ymd = ${ymdNow()} and removed_at is null order by student`;
@@ -260,7 +226,8 @@ Deno.serve(async (req) => {
       return json({ ok: true });
     }
     if (act === "remove") {
-      const r = await sql`update ama_os.checkin_signins set removed_at = now(), removed_by = ${me.name} where id = ${Number(b.id) || 0} and removed_at is null returning efc_ok, school, student, class_name`;
+      const r = await sql`update ama_os.checkin_signins set removed_at = now(), removed_by = ${me.name} where id = ${Number(b.id) || 0} and removed_at is null returning efc_ok, school, student, class_name, ymd::text, session_id, member_id`;
+      if (r.length) await voidClassStar(s(r[0].ymd), s(r[0].session_id), s(r[0].member_id), me.name);
       if (r.length) await audit("check-in sign-in taken out", { id: Number(b.id), school: r[0].school, class: r[0].class_name });
       return json({ ok: !!r.length, note: r.length && r[0].efc_ok ? "It was booked in EFC too: take it out in EFC." : "" });
     }

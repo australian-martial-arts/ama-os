@@ -3,6 +3,7 @@
 // Uses the ama_os_app database login only. Screens read saved results; the only write is the after-trial check,
 // which goes through the hub (the hub stays in charge until the switch-over, so nothing is sent twice).
 // EFC money (next invoice amounts, overdue amounts) is shown to Mark, Sarah, Hakan, Ridvan and Busra only (Mark's rule).
+import { starsEfcTick } from "../_shared/stars.ts";
 import { famPhotos, photosFor, syncPhotos } from "../_shared/photos.ts";
 import { AU } from "../_shared/au.ts";
 import { closedList, coverList, coverSet, extraTime, payWeek, staffTab, leaveAct, leaveApprovalItems, leaveScreen, RAW1, rosterWeek, shiftDelete, shiftSave, shiftsList } from "../_shared/deputy.ts";
@@ -316,6 +317,7 @@ async function refresh(what: string, school: string) {
     await Promise.all([worker(), worker()]); // 8 Dec 2026: 2 at a time (was 4), so staff using the hub don't queue behind AMA OS
     return { warmed: done.length, failed, waiting: Math.max(0, jobs.length - i), ms: Date.now() - t0 };
   }
+  if (what === "stars") return await starsEfcTick(); // 8 Dec 2026 (Tate): AMA Stars for classes marked present in EFC, every 5 minutes (only while Stars is on)
   if (what === "photos") { await sql`delete from ama_os.cache where (key like 'famcard:%' and at < now() - interval '7 days') or (key like 'warm:%' and at < now() - interval '1 day')`; return await syncPhotos(); } // 8 Dec 2026 (Tate): Toolkit profile photos, every 10 minutes (new or newer ones only)
   if (what === "efcnext") {
     // Database timer, every minute: carry on a half-done school, else refresh the school saved longest ago (if over 10 minutes old).
