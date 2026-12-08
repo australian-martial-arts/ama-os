@@ -115,20 +115,20 @@ export type Parts = { ok?: boolean; error?: string; name?: string; info?: Row; g
 export async function mydayQueues(parts: Parts) {
   const S = { name: "My day", first: "my" }, noHub = async () => ({ ok: false }) as Row;
   const timing: Record<string, number> = {};
-  // Each list gets 20 seconds. A list that is slow or fails uses its last good copy (up to 30 minutes old), so it never holds up My Day.
+  // Each list gets 10 seconds. A list that is slow or fails uses its last good copy (up to 30 minutes old), so it never holds up My Day.
   const safe = async (n: string, f: () => Promise<Row>): Promise<Row | null> => {
     const t = Date.now(); let timer: ReturnType<typeof setTimeout> | undefined;
     try {
       // the copy is saved whenever the list finishes, even after My Day has answered, so the next My Day has it
       const run = f().then((r) => { if (r && r.ok !== false) sql`insert into ama_os.cache (key, data, at) values (${"myday_" + n}, ${sql.json(r as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`.catch(() => {}); return r; }).catch(() => null);
-      const r = await Promise.race([run, new Promise<null>((ok) => { timer = setTimeout(() => ok(null), 20000); })]);
+      const r = await Promise.race([run, new Promise<null>((ok) => { timer = setTimeout(() => ok(null), 10000); })]);
       if (r && r.ok !== false) return r;
       const old = await sql`select data, at from ama_os.cache where key = ${"myday_" + n} and at > now() - interval '30 minutes'`;
       timing[n + "_saved"] = 1; return old.length ? old[0].data as Row : null;
     } catch (_) { return null; } finally { clearTimeout(timer); timing[n] = Date.now() - t; }
   };
-  // one at a time: AMA OS has 3 database connections, and a session busy over 60 seconds is cut
-  const rep = await safe("reply", () => replyList()), fu = await safe("follow", () => followupList(S, { dry: true })), ch = await safe("close", () => chaseList(S, noHub));
+  // the three that wait on GHL run side by side; the six that only read AMA OS's own copy follow (each takes well under a second)
+  const [rep, fu, ch] = await Promise.all([safe("reply", () => replyList()), safe("follow", () => followupList(S, { dry: true })), safe("close", () => chaseList(S, noHub))]);
   const nm = await safe("newmem", () => newMemberList(S)), ab = await safe("absent", () => absentList(S, { dry: true })), rf = await safe("ref", () => referralList());
   const rq = await safe("req", () => requestList({})), hl = await safe("hold", () => holdList()), cx = await safe("cx", () => cancelList());
   const hubG = new Map(((parts.groups ?? []) as Row[]).map((g) => [s(g.k), g]));
