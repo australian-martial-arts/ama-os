@@ -10614,7 +10614,11 @@ function mydayRecNow_() {
 
 function mydayQueues_(fresh) {
   const cache = CacheService.getScriptCache();
-  if (!fresh) { const hit = cache.get(MYDAY.cacheKey); if (hit) return JSON.parse(hit); }
+  /* 8 Dec 2026 (Mark: staff waiting 2 minutes): a staff member never waits for a full rebuild (31 to 55 seconds). mydayWarm rebuilds
+     every 10 minutes; a page load uses the saved list, or the last good one (kept 6 hours) if that has run out. The My Day refresh
+     button ('user') rebuilds only when the saved list is over 5 minutes old. */
+  if (fresh === 'user') { const at = Number(cache.get('myday_at') || 0), hit = cache.get(MYDAY.cacheKey); if (hit && Date.now() - at < 300000) return JSON.parse(hit); }
+  else if (!fresh) { const hit = cache.get(MYDAY.cacheKey) || cache.get(MYDAY.cacheKey + '_s'); if (hit) return JSON.parse(hit); }
   const q = [], S = { name: 'My day', role: 'staff' }; let __fu = null;
   const add = function (k, title, href, items, why, f) { if (!items.length) return; q.push({ k: k, title: title, href: href, n: items.length, why: why, cards: mydayCards_(k, items), names: items.slice(0, 8).map(function (x) { try { return String(f(x) || '').trim(); } catch (e) { return ''; } }).filter(String) }); };
   try { add('reply', 'New enquiries waiting for a reply', '#followup', hubReplyList_(S).items || [], 'Reply within 15 minutes. The longer they wait, the less likely they book.', function (x) { return x.name; }); } catch (e) { Logger.log('myday reply: ' + e); }
@@ -10651,7 +10655,7 @@ function mydayQueues_(fresh) {
   // 21 Nov 2026 (Mark): coloured belt grading calls join the plan, soonest grading first. 7 days or less = urgent.
   try { const G = mydayGradeRows_(); add('gradeurg', 'Grading in 7 days or less, not booked', '#myday', G.filter(function (x) { return x.until <= 7; }), 'Grading is days away. Goal: booked and paid today.', function (x) { return x.student; }); add('grade', 'Grading invites not booked yet', '#myday', G.filter(function (x) { return x.until > 7; }), 'Each booking is a $70 grading fee. Goal: booked and paid.', function (x) { return x.student; }); } catch (e) { Logger.log('myday grade: ' + e); }
   try { q.push({ k: '__desk', n: 0, desk: mydayDeskData_(__fu) }); } catch (e) { Logger.log('myday desk: ' + e); }
-  try { let js = JSON.stringify(q); if (js.length > 95000) { q.forEach(function (g) { if (g.cards && g.cards.length > 25) g.cards = g.cards.slice(0, 25); }); js = JSON.stringify(q); } cache.put(MYDAY.cacheKey, js, MYDAY.cacheSecs); } catch (e) { }
+  try { let js = JSON.stringify(q); if (js.length > 95000) { q.forEach(function (g) { if (g.cards && g.cards.length > 25) g.cards = g.cards.slice(0, 25); }); js = JSON.stringify(q); } cache.put(MYDAY.cacheKey, js, MYDAY.cacheSecs); cache.put(MYDAY.cacheKey + '_s', js, 21600); cache.put('myday_at', String(Date.now()), 21600); } catch (e) { }
   return q;
 }
 // Who is on shift today, with their targets and progress.
@@ -10668,7 +10672,7 @@ function mydayTeam_(d, by) {
 }
 function myday_(who, b) {
   const now = new Date(), by = actRowsByName_(now), sh = mydayShift_(who.name, now);
-  const Q = mydayQueues_(b && b.fresh); let plan = null; try { plan = mydayPlan_(who, sh, Q, now); } catch (e) { Logger.log('mydayPlan_ ' + e); }
+  const Q = mydayQueues_(b && b.fresh ? 'user' : false); let plan = null; try { plan = mydayPlan_(who, sh, Q, now); } catch (e) { Logger.log('mydayPlan_ ' + e); }
   try { const sp = mdSpamList_(); if (plan && plan.cards && sp.length) plan.cards = plan.cards.filter(function (c) { return sp.indexOf(c.key) < 0; }); } catch (e) { }
   return { ok: true, plan: plan, name: String(who.name).split(' ')[0], now: Utilities.formatDate(now, CONFIG.timezone, 'EEE d MMM, h:mm a'), shift: sh, targets: mydayTargets_(sh),
     done: actScore_(by[who.name] || []), team: mydayTeam_(now, by), queues: Q.filter(function (g) { return g.k !== '__desk'; }).map(function (g) { const o = Object.assign({}, g); delete o.cards; return o; }), rules: { perHourBefore: MYDAY.perHourBefore, perHourAfter: MYDAY.perHourAfter, reach: MYDAY.reach } };
