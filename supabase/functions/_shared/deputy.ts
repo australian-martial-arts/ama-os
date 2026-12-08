@@ -292,3 +292,45 @@ export async function extraTime(who: { name: string }, b: Record<string, unknown
   await logShift(q, who.name, "Extra time", m.names[String(r.Employee)] || "?", U.get(Number(r.OperationalUnit))?.school ?? "", payFmt(Number(r.StartTime)) + " to " + hm(oldEnd), "+" + mins + " min, now finishes " + hm(newEnd), reason + " (asked by " + asked + ")", r.Id, tsMsg);
   return { ok: true, newEnd, message: tsMsg, native: true };
 }
+
+// ---------------- Cover suggestions (hub payCoverList_ / payNeedsCover_ / payCoverCands_), from Deputy + staff levels ----------------
+const STAFFLV = { roles: ["Head Instructor", "Senior Instructor", "Instructor", "Administrator", "Reception"], schools: ["Marrickville", "Sydenham", "Concord", "Auburn", "Sylvania"] };
+const payFirst = (n: unknown) => { const f = str(n).trim().split(/\s+/)[0]; return f.charAt(0).toUpperCase() + f.slice(1).toLowerCase(); };
+const roleFor = (u?: Unit) => { const n = u?.name ?? ""; if (/head/i.test(n)) return "Head Instructor"; if (/senior/i.test(n)) return "Senior Instructor"; if (/reception/i.test(n)) return "Reception"; if (/admin|sales|manager/i.test(n)) return "Administrator"; return "Instructor"; };
+/** Settings the hub keeps in its script properties, as sent by the hub ("My work ticks" source, "setting:<name>" rows). */
+export async function hubSetting(tab: Tab, name: string): Promise<Record<string, unknown>> {
+  const r = (await tab("My work ticks", "Name")).find((x) => str(x["Name"]) === "setting:" + name); try { return JSON.parse(str(r?.["Ticks"]) || "{}"); } catch { return {}; }
+}
+/** hub staffLevels_: who can do which role at which school ("Staff levels" tab + extra roles from staff settings). */
+export async function staffLevels(tab: Tab) {
+  const out: Record<string, { name: string; roles: string[]; schools: string[]; notes: string }> = {};
+  for (const r of await tab("Staff levels", "Deputy ID")) {
+    const id = str(r["Deputy ID"]); if (!id) continue;
+    out[id] = { name: str(r["Name"]), roles: STAFFLV.roles.filter((x) => r["Can do: " + x] === true), schools: STAFFLV.schools.filter((x) => r["Works at: " + x] === true), notes: str(r["Notes"]) };
+  }
+  const ok = ((await hubSetting(tab, "STAFFCFG")).roles ?? []) as string[];
+  if (ok.length) for (const r of await tab("Staff extra roles", "Deputy id")) { const id = str(r["Deputy id"]); if (!id || !out[id]) continue; out[id].roles = out[id].roles.concat(str(r["Roles"]).split(",").map((x) => x.trim()).filter((x) => ok.includes(x))); }
+  return out;
+}
+const isoWeek = (u: number) => { const d = local(u).slice(0, 10), t = new Date(d + "T12:00:00Z"), w = t.getUTCDay() || 7; t.setUTCDate(t.getUTCDate() + 4 - w); const y = t.getUTCFullYear(), n = Math.ceil(((t.getTime() - Date.UTC(y, 0, 1)) / 864e5 + 1) / 7); return y + "-" + String(n).padStart(2, "0"); };
+export async function coverList(tab: Tab) {
+  const days = 14, now = new Date(), nowS = Math.floor(now.getTime() / 1000), w = Number(dowOf(ymd(now)));
+  const from = ymd(new Date(now.getTime() - (w - 1) * 864e5)), to = ymd(new Date(now.getTime() + (days + 7) * 864e5));
+  const [m, ro, lv0, lvl] = await Promise.all([meta(), depAll("Roster", { s1: { field: "Date", type: "ge", data: from }, s2: { field: "Date", type: "le", data: to } }), depAll("Leave", { s1: { field: "DateEnd", type: "ge", data: ymd(now) } }), staffLevels(tab)]);
+  const lv = lv0.filter((l) => l.Status === 0 || l.Status === 1), U = new Map(m.units.map((u) => [u.id, u]));
+  const onLeave = (emp: number, r: Record<string, unknown>, approvedOnly: boolean) => lv.find((l) => { if (Number(l.Employee) !== emp || (approvedOnly && l.Status !== 1)) return false; const s = new Date(str(l.DateStart || l.Start)).getTime() / 1000, e = new Date(str(l.DateEnd || l.End)).getTime() / 1000 + 86399; return Number(r.StartTime) <= e && Number(r.EndTime) >= s; });
+  const cands = (r: Record<string, unknown>) => { const u = U.get(Number(r.OperationalUnit)), role = roleFor(u), school = u?.school ?? "", wk = isoWeek(Number(r.StartTime));
+    return Object.keys(lvl).map(Number).filter((id) => { const p = lvl[String(id)]; if (id === Number(r.Employee)) return false; if (!p.roles.includes(role) || !p.schools.includes(school)) return false; if (onLeave(id, r, false)) return false;
+      return !ro.some((x) => Number(x.Employee) === id && x.Id !== r.Id && Number(x.StartTime) < Number(r.EndTime) && Number(x.EndTime) > Number(r.StartTime)); })
+      .map((id) => { const hrs = ro.filter((x) => Number(x.Employee) === id && isoWeek(Number(x.StartTime)) === wk).reduce((s, x) => s + (Number(x.EndTime) - Number(x.StartTime)) / 3600, 0);
+        return { id, name: m.names[String(id)] || lvl[String(id)].name, hrs: Math.round(hrs * 10) / 10, notes: lvl[String(id)].notes }; })
+      .sort((a, b) => a.hrs - b.hrs || a.name.localeCompare(b.name)); };
+  const end = nowS + days * 86400;
+  const needs = ro.filter((r) => r.Published && Number(r.StartTime) > nowS && Number(r.StartTime) < end).map((r) => {
+    let reason = ""; if (!r.Employee) reason = "Open shift (no one rostered)"; else if (onLeave(Number(r.Employee), r, true)) reason = payFirst(m.names[String(r.Employee)]) + " is on approved leave";
+    if (!reason) return null; const u = U.get(Number(r.OperationalUnit));
+    return { r, id: Number(r.Id), when: payFmt(Number(r.StartTime)) + "–" + hm(Number(r.EndTime)), school: u?.school ?? "", role: roleFor(u), reason, hoursAway: Math.round((Number(r.StartTime) - nowS) / 3600) };
+  }).filter(Boolean).sort((a, b) => Number(a!.r.StartTime) - Number(b!.r.StartTime)) as { r: Record<string, unknown>; id: number; when: string; school: string; role: string; reason: string; hoursAway: number }[];
+  return { ok: true, needs: needs.map((n) => { const c = cands(n.r); return { id: n.id, when: n.when, school: n.school, role: n.role, reason: n.reason, hoursAway: n.hoursAway, cands: c.slice(0, 6), more: Math.max(0, c.length - 6) }; }),
+    levelsSet: Object.keys(lvl).some((k) => lvl[k].roles.length) };
+}
