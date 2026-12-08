@@ -90,7 +90,7 @@ async function sheetOrder(list: Row[], source: string, keyCol: string) {
 // the hub still reads: for the people who see those, the hub's answer for just those items is added (one owner per source).
 const APPR = { cx: ["mark", "sarah", "busra", "tate"], hold: ["mark", "sarah", "tate"], pay: ["mark", "sarah", "hakan", "ridvan", "busra", "tate"], train: "mark" }; // 8 Dec 2026 (Mark): Tate full access (training sign-off stays Mark's)
 const ageOf = (v: unknown) => { const d = day(v); return d ? diff(today(), d) : null; };
-export async function approvalList(me: { first: string }, hubItems: () => Promise<Row[]>) {
+export async function approvalList(me: { first: string }, hubItems: () => Promise<Row[]>, leaveItems?: () => Promise<Row[]>) { // 8 Dec 2026: leaveItems = leave and cover read from Deputy by AMA OS (the hub is then asked only for Mark's training sign-offs)
   const out: Row[] = [], f = (v: unknown) => fmtDay(day(v));
   if (APPR.cx.includes(me.first)) for (const v of await sheetOrder(await rows("cancellations", "Cancellations"), "Cancellations", "Request ID")) {
     if (s(v["Status"]) !== "awaiting approval") continue;
@@ -105,8 +105,13 @@ export async function approvalList(me: { first: string }, hubItems: () => Promis
       words: s(v["In their words"]).slice(0, 400), age: ageOf(v["Logged at"]), yes: "Approve hold", no: "Decline" });
   }
   let hub: Row[] = [];
-  if (APPR.pay.includes(me.first) || me.first === APPR.train) { try { hub = await hubItems(); } catch { /* hub busy: cancels and holds still show */ } }
-  hub.filter((x) => ["leave", "cover"].includes(s(x.kind))).forEach((x) => out.push(x));
+  if (leaveItems) {
+    if (me.first === APPR.train) { try { hub = await hubItems(); } catch { /* hub busy */ } }
+    if (APPR.pay.includes(me.first)) { try { (await leaveItems()).forEach((x) => out.push(x)); } catch { /* Deputy busy: cancels and holds still show */ } }
+  } else {
+    if (APPR.pay.includes(me.first) || me.first === APPR.train) { try { hub = await hubItems(); } catch { /* hub busy: cancels and holds still show */ } }
+    hub.filter((x) => ["leave", "cover"].includes(s(x.kind))).forEach((x) => out.push(x));
+  }
   out.sort((a, b) => Number(b.age || 0) - Number(a.age || 0));
   hub.filter((x) => s(x.kind) === "train").forEach((x) => out.push(x)); // the hub adds training requests after sorting
   return { ok: true, items: out, native: true };
