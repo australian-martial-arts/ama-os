@@ -1,387 +1,296 @@
 <!DOCTYPE html>
-<!-- 8 Dec 2026 (Tate): the class check-in tablet page (train-ama check-in, replacing EFC's). Built from the Toolkit mock-up.
-     A tablet is connected once with a 6-digit code made in AMA OS (Testing > Check-in tablets); it then keeps its own device key
-     in this browser. Talks only to the amaos-checkin function. Sends no texts or emails. -->
+<!-- 8 Dec 2026 (Tate): the class check-in tablet page. 9 Dec: modelled as closely as possible on the EFC kiosk AMA uses now
+     (screen recording from Tate), AMA branding only: type your name, Search, tap Check in, "Thank you", pre-check in to more of
+     today's sessions, I'm done; gradings say "Booking required". Kept from AMA OS: AMA Stars on the thank-you card, a sound,
+     check-ins saved on the tablet when the internet drops (top bar shows Offline), and the staff menu (one staff PIN).
+     A tablet is connected once with a 6-digit code made in AMA OS (Testing > Check-in tablets). Talks only to amaos-checkin.
+     Sends no texts or emails. -->
 <html lang="en-AU">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="robots" content="noindex, nofollow">
-<meta name="theme-color" content="#0b1510">
+<meta name="theme-color" content="#13304d">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <title>Class check-in · AMA</title>
 <link rel="icon" type="image/png" href="https://assets.cdn.filesafe.space/mJHWOMMUzCTf7U6UVESA/media/6abcae596c64b8e488a7587f.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Semi+Condensed:wght@600;700&display=swap" rel="stylesheet">
 <script src="/config.js"></script>
 <style>
-  :root{ --bg:#0b1510; --panel:#122019; --raise:#182a21; --line:#22382c; --line2:#2e4a3a; --text:#eef3ef; --sub:#9db1a4; --faint:#6f8577;
-    --gold:#f5c518; --on-gold:#17140a; --green:#2f9e5b; --green-t:#7fd6a2; --red:#ef8a73;
-    --display:"Barlow Semi Condensed","Arial Narrow",Arial,sans-serif; --body:Barlow,"Segoe UI",Arial,sans-serif; color-scheme:dark; }
+  :root{ --bar:#13304d; --bg:#15171a; --card:#1c1f23; --line:#2b2f35; --line2:#363b42; --text:#f2f4f6; --sub:#a3aab3; --faint:#6e7680;
+    --navy:#163a5f; --navy-t:#e3ecf5; --green:#2f9e4f; --red:#e5483b; --gold:#f5c518;
+    --font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,Helvetica,Arial,sans-serif; color-scheme:dark; }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent} html,body{height:100%}
-  body{margin:0;background:var(--bg);color:var(--text);font:17px/1.45 var(--body);-webkit-font-smoothing:antialiased;display:flex;flex-direction:column;user-select:none;-webkit-user-select:none}
-  button,input{font:inherit;color:inherit} button{cursor:pointer} [hidden]{display:none!important}
-  .top{display:flex;align-items:center;gap:14px;padding:10px 18px;border-bottom:1px solid var(--line);background:#09110d}
-  .top img{width:30px;height:30px;border-radius:7px}
-  .top h1{margin:0;font:700 19px var(--display);letter-spacing:.04em;text-transform:uppercase}
-  .top .where{color:var(--sub);font-size:15px}
-  .top .practice{font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--on-gold);background:var(--gold);border-radius:999px;padding:2px 9px}
-  .top .clock{margin-left:auto;font:700 22px var(--display)}
-  .top .staffbtn{background:none;border:1px solid var(--line2);color:var(--faint);border-radius:10px;padding:6px 12px;font-size:13px;font-weight:600}
-  .top .staffbtn.on{border-color:var(--gold);color:var(--gold)}
-  main{flex:1;min-height:0;overflow:auto}
-  .wrap{max-width:1180px;margin:0 auto;padding:18px 18px 40px}
-  h2.big{margin:0 0 4px;font:700 40px/1.05 var(--display)}
-  .sub{color:var(--sub);margin:0 0 14px}
-  .soon{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}
-  .soon span{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:14px;color:var(--sub)}
-  .soon span b{color:var(--text);font-weight:600} .soon span.open{border-color:var(--gold);color:#f3e3a0} .soon span.now{border-color:var(--green);color:var(--green-t)}
-  .typed{background:var(--panel);border:2px solid var(--gold);border-radius:16px;padding:16px 20px;font:700 34px var(--display);letter-spacing:.02em;min-height:72px;display:flex;align-items:center}
-  .typed.ph{color:var(--faint);font:500 20px var(--body);border-color:var(--line2)}
-  .caret{display:inline-block;width:3px;height:34px;background:var(--gold);margin-left:4px;animation:blink 1s steps(1) infinite} .typed.ph .caret{display:none}
-  @keyframes blink{50%{opacity:0}}
-  .results{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px;margin:14px 0;min-height:76px;align-content:start}
-  .res{display:flex;align-items:center;gap:14px;background:var(--panel);border:1.5px solid var(--line2);border-radius:16px;padding:12px 16px;text-align:left}
-  .res:active{transform:scale(.98)} .res b{display:block;font-size:19px;line-height:1.2} .res span{font-size:13px;color:var(--faint)}
-  .empty{color:var(--sub);text-align:center;padding:18px;grid-column:1/-1}
-  .kb{background:#09110d;border:1px solid var(--line);border-radius:18px;padding:12px;display:grid;gap:8px}
+  body{margin:0;background:var(--bg);color:var(--text);font:17px/1.4 var(--font);-webkit-font-smoothing:antialiased;display:flex;flex-direction:column;user-select:none;-webkit-user-select:none;overflow:hidden}
+  button,input{font:inherit;color:inherit} button{cursor:pointer;border:0;background:none} [hidden]{display:none!important}
+  /* top bar */
+  .bar{flex:none;background:var(--bar);display:flex;align-items:center;gap:14px;padding:14px 20px;padding-top:max(14px,env(safe-area-inset-top))}
+  .bar .t{font-weight:700;font-size:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+  .bar .on{display:flex;align-items:center;gap:7px;color:var(--sub);font-size:16px;white-space:nowrap}
+  .bar .on i{width:18px;height:18px;border-radius:50%;background:var(--green);box-shadow:inset 0 0 0 3px rgba(0,0,0,.25)} .bar .on.off i{background:var(--red)}
+  .bar .dev{color:#7f93a8;font-size:13px;letter-spacing:.08em;white-space:nowrap;margin-left:auto}
+  .bar .practice{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#17140a;background:var(--gold);border-radius:999px;padding:2px 8px;white-space:nowrap}
+  .bar .staff{color:#7f93a8;font-size:13px;border:1px solid #2c4c6d;border-radius:8px;padding:4px 10px;white-space:nowrap}
+  .bar .staff.on{color:var(--gold);border-color:var(--gold)}
+  /* body with the faint AMA logo */
+  .body{flex:1;min-height:0;position:relative;overflow:hidden}
+  .body::before{content:"";position:absolute;inset:0;background:url(https://assets.cdn.filesafe.space/mJHWOMMUzCTf7U6UVESA/media/6abcae596c64b8e488a7587f.png) center 45%/min(60%,420px) no-repeat;opacity:.1;filter:grayscale(1);pointer-events:none}
+  .col{position:relative;height:100%;max-width:760px;margin:0 auto;padding:22px 20px 0;display:flex;flex-direction:column}
+  .box{flex:none;background:var(--card);border:1px solid var(--line);border-radius:14px;min-height:70px;display:flex;align-items:center;justify-content:center;font-size:26px;padding:10px 18px;text-align:center;word-break:break-word}
+  .box.ph{color:var(--faint)}
+  .content{flex:1;min-height:0;overflow-y:auto;padding:14px 0 16px;-webkit-overflow-scrolling:touch}
+  .newhere{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);background:var(--card);border:1px solid var(--line2);border-radius:999px;padding:12px 26px;font-weight:600;font-size:17px;white-space:nowrap}
+  /* session cards */
+  .ses{display:flex;align-items:center;gap:16px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:12px}
+  .ses.done{border-color:var(--green)}
+  .ses .l{flex:none;width:46px;height:46px;border-radius:50%;background:#1e3550;color:#c9d7e6;display:grid;place-items:center;font-weight:600;font-size:18px}
+  .ses .i{flex:1;min-width:0} .ses .i b{display:block;font-size:19px;font-weight:600;line-height:1.25} .ses .i span{font-size:15px;color:var(--faint)}
+  .ci{flex:none;background:var(--navy);color:var(--navy-t);border-radius:10px;padding:13px 20px;font-weight:600;font-size:17px;white-space:nowrap}
+  .ci:active{filter:brightness(1.25)} .ci.busy{opacity:.6;pointer-events:none}
+  .ckd{flex:none;background:var(--green);color:#fff;border-radius:10px;padding:11px 18px;font-weight:600;font-size:17px;white-space:nowrap}
+  /* people (more than one name found) */
+  .who{display:flex;align-items:center;gap:16px;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 16px;margin-bottom:12px}
+  .who .av{flex:none;width:52px;height:52px;border-radius:50%;background:#1e3550;color:#c9d7e6;display:grid;place-items:center;font-weight:600;font-size:18px;overflow:hidden}
+  .who .av img{width:100%;height:100%;object-fit:cover} .who b{display:block;font-size:19px;font-weight:600} .who span span{font-size:15px;color:var(--faint)}
+  /* thank you / booking required */
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:30px 22px;text-align:center;margin-bottom:16px}
+  .card h2{margin:12px 0 8px;font-size:26px;font-weight:600} .card p{margin:0;color:var(--sub);font-size:18px}
+  .card .stars{margin-top:14px;display:inline-flex;align-items:center;gap:8px;color:var(--gold);font-weight:600;font-size:17px;flex-wrap:wrap;justify-content:center}
+  .card .stars small{color:var(--sub);font-weight:500;font-size:16px}
+  .card.big{min-height:46vh;display:flex;flex-direction:column;align-items:center;justify-content:center}
+  .more{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px 26px}
+  .more h3{margin:0 0 16px;text-align:center;font-size:19px;font-weight:600;line-height:1.4}
+  .row{display:flex;align-items:center;gap:16px;border:1.5px solid var(--line);border-radius:12px;padding:14px 18px;margin-bottom:12px}
+  .row.done{border-color:var(--green)} .row .tm{flex:none;width:92px;color:var(--sub);font-size:18px} .row .n{flex:1;font-size:19px;font-weight:600;line-height:1.25}
+  .done-btn{display:block;width:100%;margin-top:8px;border:1px solid var(--line);border-radius:12px;padding:14px;color:var(--sub);font-size:17px;background:var(--bg)}
+  .empty{color:var(--sub);text-align:center;padding:30px 10px;font-size:18px}
+  /* keyboard */
+  .kb{flex:none;background:#101215;border-top:1px solid var(--line);padding:10px 8px;padding-bottom:max(12px,env(safe-area-inset-bottom));display:grid;gap:9px}
   .kr{display:flex;gap:8px;justify-content:center}
-  .k{flex:0 1 84px;height:62px;border-radius:12px;border:1px solid var(--line2);background:var(--raise);font:700 24px var(--display)}
-  .k:active{background:var(--gold);color:var(--on-gold)} .k.wide{flex-basis:130px;font-size:18px} .k.sp{flex:0 1 560px;font-size:17px}
-  .av{flex:none;width:52px;height:52px;border-radius:50%;display:grid;place-items:center;font:700 19px var(--display);color:#fff;background:#2a3d33;overflow:hidden}
-  .av img{width:100%;height:100%;object-fit:cover}
-  .av.lg{width:150px;height:150px;font-size:52px;margin:6px auto 14px;box-shadow:0 0 0 5px var(--line2)}
-  .me{display:grid;grid-template-columns:300px 1fr;gap:22px;align-items:start}
-  .card{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:22px;text-align:center}
-  .card h2{margin:0;font:700 34px/1.05 var(--display)} .card .meta{color:var(--sub);margin:6px 0 4px}
-  .away{display:inline-block;margin-top:8px;font-size:13px;font-weight:600;color:#f3e3a0;background:#2a2408;border:1px solid #5d5115;border-radius:999px;padding:3px 10px}
-  .back{background:none;border:1px solid var(--line2);border-radius:12px;padding:12px 16px;font-weight:600;color:var(--sub);margin-top:14px;width:100%;font-size:17px}
-  h3.cap{margin:2px 0 12px;font:700 15px var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--sub)}
-  .classes{display:grid;gap:12px}
-  .cls{display:flex;align-items:center;gap:16px;background:var(--panel);border:1.5px solid var(--line2);border-radius:18px;padding:16px 18px;text-align:left;width:100%}
-  .cls .tm{font:700 30px/1 var(--display);min-width:118px} .cls .tm small{display:block;font:500 13px var(--body);color:var(--faint);margin-top:4px}
-  .cls .info{flex:1} .cls .info b{font-size:21px;display:block;line-height:1.2} .cls .info span{color:var(--sub);font-size:14px}
-  .cls .go{font:700 17px var(--display);letter-spacing:.06em;text-transform:uppercase;background:var(--raise);color:var(--sub);border-radius:12px;padding:12px 18px;white-space:nowrap}
-  .cls.pick{border-color:var(--gold);box-shadow:0 0 0 2px rgba(245,197,24,.25)} .cls.pick .go{background:var(--gold);color:var(--on-gold)}
-  .cls.done{border-color:var(--green);background:#11261a} .cls.done .go{background:var(--green);color:#fff}
-  .cls.off{opacity:.55}
-  .signbig{margin-top:14px;width:100%;font:700 22px var(--display);letter-spacing:.06em;text-transform:uppercase;background:var(--gold);color:var(--on-gold);border:0;border-radius:16px;padding:18px}
-  .signbig:disabled{opacity:.4}
-  .link{background:none;border:0;color:var(--sub);text-decoration:underline;font-size:15px;margin-top:12px;padding:6px}
-  .hint{color:var(--faint);font-size:14px;margin-top:12px}
-  .ok{max-width:640px;margin:50px auto;text-align:center}
-  .ok .tick{width:120px;height:120px;border-radius:50%;background:var(--green);display:grid;place-items:center;margin:0 auto 18px}
-  .ok h2{font:700 46px/1.05 var(--display);margin:0 0 8px} .ok p{color:var(--sub);font-size:19px;margin:4px 0}
-  .ok .chip{display:inline-block;margin:6px 4px 0;background:var(--panel);border:1px solid var(--line2);border-radius:999px;padding:4px 12px;font-size:16px;color:var(--text)}
-  .ok.bad .tick{background:#c0392b} .ok.bad h2{color:#ffb4a3}
-  .stars{margin-top:12px;border-radius:14px;padding:10px 12px;background:#2a2408;border:1px solid #5d5115;color:#f3e3a0;font-size:15px;text-align:left}
-  .stars b{font:700 26px var(--display);color:var(--gold)} .stars svg{vertical-align:-3px;margin-right:4px}
-  .stars .bar{height:7px;border-radius:99px;background:#0b1510;overflow:hidden;margin:7px 0 3px} .stars .bar i{display:block;height:100%;background:var(--gold)}
-  .lvl{display:flex;align-items:center;gap:10px;margin-bottom:6px} .lvl .n{width:42px;height:42px;border-radius:12px;background:var(--gold);color:var(--on-gold);display:grid;place-items:center;font:700 22px var(--display)}
-  .lvl .t{font:700 20px/1.1 var(--display);color:#fff} .lvl small{display:block;font:500 13px var(--body);color:#f3e3a0}
-  .sline{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px} .sline span{background:#0b1510;border-radius:999px;padding:3px 10px;font-size:13px;color:#f3e3a0}
-  .sline svg{vertical-align:-3px;margin-right:2px}
-  .board{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:10px 14px;margin:0 0 14px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
-  .board b{font:700 14px var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--gold)} .board span{font-size:15px;color:var(--sub)} .board span i{font-style:normal;color:var(--text);font-weight:600}
-  /* the celebration */
-  .burst{position:relative;width:170px;height:170px;margin:0 auto 6px}
-  .burst .big{position:absolute;inset:0;display:grid;place-items:center;animation:pop .6s cubic-bezier(.2,1.6,.4,1) both}
-  .burst .big svg{width:170px;height:170px;filter:drop-shadow(0 0 22px rgba(245,197,24,.55))}
-  .burst .num{position:absolute;inset:0;display:grid;place-items:center;font:700 44px var(--display);color:var(--on-gold);padding-top:10px;animation:pop .6s .15s cubic-bezier(.2,1.6,.4,1) both}
-  .burst i{position:absolute;left:50%;top:50%;width:14px;height:14px;margin:-7px;border-radius:3px;background:var(--gold);opacity:0;animation:fly 1s ease-out both}
-  @keyframes pop{0%{transform:scale(.2);opacity:0}100%{transform:scale(1);opacity:1}}
-  @keyframes fly{0%{transform:translate(0,0) rotate(0);opacity:1}100%{transform:translate(var(--x),var(--y)) rotate(320deg);opacity:0}}
-  .ok .gain{font:700 30px var(--display);color:var(--gold);margin:4px 0}
-  .unl{display:inline-flex;align-items:center;gap:8px;margin:6px 4px 0;background:#2a2408;border:1px solid #5d5115;border-radius:14px;padding:8px 14px;font-size:17px;color:#f3e3a0;animation:pop .5s .5s both}
-  .unl b{color:#fff}
-  .lvup{margin:14px auto 0;max-width:460px;border-radius:18px;padding:14px 18px;background:linear-gradient(135deg,#3a2f05,#1d1a0b);border:2px solid var(--gold);animation:pop .6s .7s cubic-bezier(.2,1.6,.4,1) both}
-  .lvup small{display:block;font:700 14px var(--display);letter-spacing:.2em;text-transform:uppercase;color:var(--gold)} .lvup b{font:700 36px/1.1 var(--display);color:#fff}
-  .prog{max-width:460px;margin:14px auto 0;text-align:left;font-size:15px;color:var(--sub)} .prog .bar{height:12px;border-radius:99px;background:var(--panel);border:1px solid var(--line2);overflow:hidden;margin:6px 0}
-  .prog .bar i{display:block;height:100%;background:var(--gold);transition:width 1.2s ease-out}
-  .ok .starchip{display:inline-block;margin-top:12px;background:#2a2408;border:1px solid #5d5115;color:var(--gold);border-radius:999px;padding:6px 16px;font:700 20px var(--display)}
-  .note{margin-top:14px;border-radius:14px;padding:14px 16px;background:#2a1712;border:1px solid #7a3a2c;color:#ffd2c6}
-  /* connect */
-  .pair{max-width:520px;margin:40px auto;text-align:center}
-  .pair .codebox{display:flex;gap:10px;justify-content:center;margin:18px 0}
-  .pair .codebox i{width:56px;height:70px;border-radius:12px;border:2px solid var(--line2);display:grid;place-items:center;font:700 38px var(--display);font-style:normal;background:var(--panel)}
-  .pair .codebox i.cur{border-color:var(--gold)}
-  .pair input{width:100%;background:var(--panel);border:1.5px solid var(--line2);border-radius:12px;padding:12px 14px;font-size:18px;margin-top:6px;user-select:text;-webkit-user-select:text}
-  .pair input:focus{outline:none;border-color:var(--gold)}
+  .k{flex:1 1 0;max-width:96px;height:64px;border-radius:10px;background:#1d2024;border:1px solid #2c3036;font-size:24px;font-weight:500;color:#fff;display:grid;place-items:center;padding:0}
+  .k:active{background:#2c3138} .k.wide{flex:1.6 1 0;max-width:150px;font-size:20px;font-weight:600}
+  .k.go{background:var(--navy);border-color:var(--navy);color:#fff} .k.go.dim{background:#1d2024;border-color:#2c3036;color:#5e6670}
+  .k.sp{flex:1;max-width:none}
+  /* connect, PIN, staff */
+  .pair{max-width:520px;margin:10px auto;text-align:center}
+  .pair h2{font-size:30px;margin:0 0 8px} .pair p{color:var(--sub)}
+  .codebox{display:flex;gap:10px;justify-content:center;margin:18px 0}
+  .codebox i{width:56px;height:70px;border-radius:12px;border:2px solid var(--line2);display:grid;place-items:center;font-size:34px;font-weight:600;font-style:normal;background:var(--card)} .codebox i.cur{border-color:#4a7bab}
+  .pair input{width:100%;background:var(--card);border:1.5px solid var(--line2);border-radius:12px;padding:12px 14px;font-size:18px;margin-top:6px;user-select:text;-webkit-user-select:text}
   .pair label{display:block;text-align:left;color:var(--sub);font-size:14px;margin-top:14px}
   .keys{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:340px;margin:0 auto}
-  .keys button{background:var(--raise);border:1px solid var(--line2);border-radius:12px;padding:14px;font:700 24px var(--display)}
-  .keys button:active{background:var(--gold);color:var(--on-gold)}
+  .keys button{background:#1d2024;border:1px solid #2c3036;border-radius:12px;padding:14px;font-size:24px;font-weight:500}
+  .keys button:active{background:#2c3138}
+  .big-btn{display:block;width:100%;margin-top:16px;background:var(--navy);color:#fff;border-radius:12px;padding:16px;font-size:19px;font-weight:600} .big-btn:disabled{opacity:.4}
   .err{color:var(--red);text-align:center;min-height:24px;font-size:15px;margin:8px 0}
-  /* staff */
-  dialog{border:0;border-radius:20px;background:var(--panel);color:var(--text);padding:22px;width:min(380px,92vw);box-shadow:0 20px 60px rgba(0,0,0,.6)}
-  dialog::backdrop{background:rgba(0,0,0,.6)}
-  dialog h3{margin:0 0 6px;font:700 24px var(--display)} dialog p{margin:0 0 14px;color:var(--sub);font-size:15px}
-  .pin{display:flex;gap:10px;justify-content:center;margin-bottom:6px}
-  .pin i{width:16px;height:16px;border-radius:50%;border:2px solid var(--line2)} .pin i.f{background:var(--gold);border-color:var(--gold)}
-  .bar{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 16px}
-  .btn{background:var(--raise);border:1px solid var(--line2);border-radius:12px;padding:10px 16px;font-weight:600}
-  .btn.gold{background:var(--gold);color:var(--on-gold);border-color:var(--gold)} .btn.red{border-color:#a4503d;color:#ffd2c6}
-  .rc{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-bottom:12px}
-  .rc h4{margin:0 0 8px;font:700 20px var(--display);display:flex;gap:10px;align-items:baseline} .rc h4 small{font:500 14px var(--body);color:var(--faint)}
-  .rp{display:flex;align-items:center;gap:12px;padding:8px 0;border-top:1px solid var(--line)}
-  .rp .av.sm{width:36px;height:36px;font-size:14px} .rp b{flex:1;font-weight:600} .rp span{font-size:13px;color:var(--faint)} .rp .x{background:none;border:1px solid #a4503d;color:#ffd2c6;border-radius:10px;padding:6px 12px;font-size:14px}
-  .tag{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;border-radius:999px;padding:2px 8px;background:var(--raise);color:var(--sub)}
-  .tag.bad{background:#3a1a12;color:#ffb4a3} .tag.ok{background:#163a25;color:var(--green-t)}
-  .res.busy{opacity:.5;pointer-events:none}
-  .after{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:18px}
-  .after .btn{font-size:17px;padding:12px 18px;display:flex;align-items:center;gap:10px} .after .btn .av{width:36px;height:36px;font-size:14px}
-  .after .undo{background:none;border:1px solid var(--line2);color:var(--sub)}
-  .queued{font-size:12px;font-weight:700;color:var(--on-gold);background:#e8a948;border-radius:999px;padding:3px 10px}
-  .toast{position:fixed;left:50%;bottom:30px;transform:translateX(-50%);background:var(--raise);border:1px solid var(--line2);padding:12px 18px;border-radius:12px;font-weight:600;z-index:50}
-  @media (max-width:860px){ .me{grid-template-columns:1fr} .k{height:54px;font-size:21px} .cls .tm{min-width:90px;font-size:24px} }
+  dialog{border:0;border-radius:18px;background:var(--card);color:var(--text);padding:22px;width:min(380px,92vw);box-shadow:0 20px 60px rgba(0,0,0,.6)}
+  dialog::backdrop{background:rgba(0,0,0,.6)} dialog h3{margin:0 0 6px;font-size:22px} dialog p{margin:0 0 14px;color:var(--sub);font-size:15px}
+  .pin{display:flex;gap:10px;justify-content:center;margin-bottom:6px} .pin i{width:16px;height:16px;border-radius:50%;border:2px solid var(--line2)} .pin i.f{background:#e3ecf5;border-color:#e3ecf5}
+  .sbar{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px} .btn{background:#1d2024;border:1px solid var(--line2);border-radius:10px;padding:10px 16px;font-weight:600}
+  .btn.navy{background:var(--navy);border-color:var(--navy)} .btn.red{border-color:#8e3a2f;color:#ffc9bf}
+  .rc{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:12px}
+  .rc h4{margin:0 0 8px;font-size:19px;display:flex;gap:10px;align-items:baseline} .rc h4 small{font-size:14px;color:var(--faint);font-weight:500}
+  .rp{display:flex;align-items:center;gap:12px;padding:8px 0;border-top:1px solid var(--line)} .rp b{flex:1;font-weight:600} .rp span{font-size:13px;color:var(--faint)}
+  .rp .x{border:1px solid #8e3a2f;color:#ffc9bf;border-radius:10px;padding:6px 12px;font-size:14px}
+  .rp .av{width:36px;height:36px;border-radius:50%;background:#1e3550;display:grid;place-items:center;font-size:13px;overflow:hidden;flex:none} .rp .av img{width:100%;height:100%;object-fit:cover}
+  .tag{font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;border-radius:999px;padding:2px 8px;background:#262a30;color:var(--sub)} .tag.bad{background:#3a1a12;color:#ffb4a3} .tag.ok{background:#163a25;color:#7fd6a2}
+  .cap{font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--sub);margin:14px 0 4px}
+  .toast{position:fixed;left:50%;top:90px;transform:translateX(-50%);background:#262a30;border:1px solid var(--line2);padding:12px 18px;border-radius:12px;font-weight:600;z-index:50;max-width:90vw;text-align:center}
+  @media (max-width:600px){ .k{height:52px;font-size:21px} .k.wide{font-size:16px} .row .tm{width:72px;font-size:16px} .bar .dev{display:none} .bar .t{font-size:17px} .ci{padding:11px 14px} }
 </style>
 </head>
 <body>
-<div class="top"><img src="https://assets.cdn.filesafe.space/mJHWOMMUzCTf7U6UVESA/media/6abcae596c64b8e488a7587f.png" alt="">
-  <h1>Class check-in</h1><span class="where" id="where"></span><span class="practice" id="practice" hidden title="Sign-ins are kept in AMA OS only for now, not sent to EFC">Practice</span>
-  <span class="queued" id="queued" hidden></span><span class="clock" id="clock"></span><button class="staffbtn" id="staffBtn" hidden>Staff</button></div>
-<main id="main"><div class="wrap"><p class="sub">Loading…</p></div></main>
-<dialog id="pinDlg"><h3>Staff PIN</h3><p id="pinWhy">Enter the staff PIN.</p><div class="pin" id="pinDots"></div><div class="err" id="pinErr"></div>
-  <div class="keys" id="pinKeys"></div><button class="back" id="pinCancel">Cancel</button></dialog>
+<div class="bar"><span class="t" id="title">Australian Martial Arts</span><span class="on" id="online"><i></i><span>Online</span></span>
+  <span class="practice" id="practice" hidden title="Check-ins are kept in AMA OS only for now, not sent to EFC">Practice</span>
+  <span class="dev" id="dev"></span><button class="staff" id="staffBtn" hidden>Staff</button></div>
+<div class="body"><div class="col" id="col"></div></div>
+<div class="kb" id="kb" hidden></div>
+<dialog id="pinDlg"><h3>Staff PIN</h3><p>Enter the staff PIN.</p><div class="pin" id="pinDots"></div><div class="err" id="pinErr"></div>
+  <div class="keys" id="pinKeys"></div><button class="done-btn" id="pinCancel">Cancel</button></dialog>
 <script>
 'use strict';
 (function () {
   const CFG = window.AMAOS_CONFIG || {}, URL_ = (CFG.supabaseUrl || '') + '/functions/v1/amaos-checkin', KEY = 'amaCheckinDevice';
-  const $ = (id) => document.getElementById(id), main = $('main');
+  const $ = (id) => document.getElementById(id), col = $('col');
   const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const initials = (n) => String(n || '?').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
   const first = (n) => String(n || '').split(/\s+/)[0] || 'there';
-  const t12 = (hhmm) => { const [h, m] = String(hhmm || '').split(':').map(Number); if (isNaN(h)) return ''; return ((h % 12) || 12) + ':' + String(m || 0).padStart(2, '0') + (h < 12 ? 'am' : 'pm'); };
+  const t12 = (hhmm) => { const [h, m] = String(hhmm || '').split(':').map(Number); if (isNaN(h)) return ''; return ((h % 12) || 12) + ':' + String(m || 0).padStart(2, '0') + ' ' + (h < 12 ? 'AM' : 'PM'); };
   const STAR = '<svg width="20" height="20" viewBox="0 0 24 24" fill="#f5c518"><path d="M12 2.5l2.9 6 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.2 1.3-6.6L2.5 9.3l6.6-.8z"/></svg>';
-  const FLAME = '<svg width="16" height="16" viewBox="0 0 24 24" fill="#f5a524"><path d="M12 2c1 4 5 6 5 11a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5 0 2 1 3 2 3 0-3-1-6 1-9.5z"/></svg>';
-  const MEDAL = '<svg width="16" height="16" viewBox="0 0 24 24" fill="#f5c518"><circle cx="12" cy="15" r="6"/><path d="M8 2h3l1 6-3 1zM16 2h-3l-1 6 3 1z" fill="#c9a20f"/></svg>';
-  const lvlPct = (g) => !g.level.next ? 100 : Math.max(3, Math.min(100, Math.round(100 * (g.stars - g.level.at) / (g.level.next.s - g.level.at))));
-  /* the student's card: level, progress to the next level, streak and badges, and the family's stars to spend */
-  const starsBox = (x) => { if (!x || !x.game) return ''; const g = x.game, w = x.wallet;
-    return '<div class="stars"><div class="lvl"><span class="n">' + g.level.n + '</span><div><span class="t">' + esc(g.level.t) + '</span><small>' + g.stars + ' star' + (g.stars === 1 ? '' : 's') + ' earned</small></div></div>' +
-      '<div class="bar"><i style="width:' + lvlPct(g) + '%"></i></div>' + (g.level.next ? (g.level.next.s - g.stars) + ' to ' + esc(g.level.next.t) : 'Top level!') +
-      '<div class="sline">' + (g.streak ? '<span>' + FLAME + g.streak + ' week' + (g.streak === 1 ? '' : 's') + ' in a row</span>' : '') + (g.badges.length ? '<span>' + MEDAL + g.badges.length + ' badge' + (g.badges.length === 1 ? '' : 's') + '</span>' : '') +
-      (w ? '<span>' + STAR.replace('width="20" height="20"', 'width="14" height="14"') + w.balance + ' to spend</span>' : '') + '</div>' +
-      (w && w.next ? '<div style="margin-top:6px;font-size:13px">' + (w.next.s - w.balance) + ' more for ' + esc(w.next.t) + '</div>' : '') + '</div>'; };
-  const mt12 = (mins) => t12(Math.floor(mins / 60) + ':' + (mins % 60));
-  /* photos: fetched once and kept while the page runs */
-  const PH = {}, phWant = new Set(); let phT = 0;
-  const av = (id, name, cls) => '<span class="av' + (cls ? ' ' + cls : '') + '" data-ph="' + esc(id) + '">' + (PH[id] ? '<img alt="" src="' + esc(PH[id]) + '">' : esc(initials(name))) + '</span>';
-  function wantPh(ids) { ids.forEach((id) => { if (id && PH[id] === undefined) phWant.add(id); }); clearTimeout(phT); if (phWant.size) phT = setTimeout(fetchPh, 60); }
-  async function fetchPh() {
-    const ids = [...phWant].slice(0, 60); ids.forEach((id) => phWant.delete(id)); if (!ids.length) return;
-    try { const r = await call({ act: 'photos', ids }); ids.forEach((id) => { PH[id] = (r.photos || {})[id] || ''; }); paintPh(); } catch (e) { ids.forEach((id) => { delete PH[id]; }); }
-    if (phWant.size) fetchPh();
+  const TICK = '<svg width="54" height="54" viewBox="0 0 24 24" fill="none" stroke="#2f9e4f" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12.5l5 5L19.5 6"/></svg>';
+  const CROSS = '<svg width="50" height="50" viewBox="0 0 24 24" fill="none" stroke="#e5483b" stroke-width="2.4" stroke-linecap="round"><path d="M5.5 5.5l13 13M18.5 5.5l-13 13"/></svg>';
+  const NOBOOK = 'This session can’t be booked at the kiosk. Please speak to a member of staff.';
+  // view: pair | idle | typing | loading | people | sessions | thanks | stop | staff
+  let device = localStorage.getItem(KEY) || '', st = null, view = 'idle', typed = '', person = null, list = [], found = [], msg = '', sub = '', starsHtml = '', staff = null, staffAt = 0, idle = Date.now(), online = navigator.onLine !== false;
+
+  async function call(body) {
+    const r = await fetch(URL_, { method: 'POST', headers: { 'content-type': 'application/json', apikey: CFG.supabaseAnonKey || '', Authorization: 'Bearer ' + (CFG.supabaseAnonKey || '') },
+      body: JSON.stringify(Object.assign({ device }, body)) });
+    setOnline(true);
+    const j = await r.json().catch(() => ({ ok: false, error: 'No answer just now. Please try again.' }));
+    if (j.unpaired) { forget(); throw new Error(j.error); }
+    return j;
   }
-  function paintPh() { document.querySelectorAll('[data-ph]').forEach((el) => { const u = PH[el.dataset.ph]; if (u && !el.querySelector('img')) el.innerHTML = '<img alt="" src="' + esc(u) + '">'; }); }
-  /* a little sound and buzz: two notes for a sign-in, four for a level-up, low for a problem */
+  function setOnline(on) { online = on; const o = $('online'); o.classList.toggle('off', !on);
+    o.querySelector('span').textContent = (on ? 'Online' : 'Offline') + (queue.length ? ' · ' + queue.length + (on ? ' to send' : ' saved') : ''); }
+  function forget() { device = ''; localStorage.removeItem(KEY); st = null; staff = null; pairView(); }
+  function toast(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 3500); }
+  ['pointerdown', 'keydown'].forEach((e) => document.addEventListener(e, () => { idle = Date.now(); }, true));
+
+  /* photos for the name list (fetched once, kept while the page runs) */
+  const PH = {};
+  const avatar = (id, name) => '<span class="av" data-ph="' + esc(id) + '">' + (PH[id] ? '<img alt="" src="' + esc(PH[id]) + '">' : esc(initials(name))) + '</span>';
+  async function photos(ids) { ids = [...new Set(ids)].filter((id) => PH[id] === undefined).slice(0, 60); if (!ids.length) return;
+    try { const r = await call({ act: 'photos', ids }); ids.forEach((id) => { PH[id] = (r.photos || {})[id] || ''; });
+      document.querySelectorAll('[data-ph]').forEach((el) => { const u = PH[el.dataset.ph]; if (u && !el.querySelector('img')) el.innerHTML = '<img alt="" src="' + esc(u) + '">'; }); } catch (e) {} }
+  /* a little sound and buzz */
   let AC = null;
   function chime(kind) {
     try { AC = AC || new (window.AudioContext || window.webkitAudioContext)();
       const notes = kind === 'big' ? [523, 659, 784, 1047] : kind === 'bad' ? [330, 247] : [659, 988];
       notes.forEach((f, i) => { const o = AC.createOscillator(), g = AC.createGain(), at = AC.currentTime + i * 0.11; o.type = 'triangle'; o.frequency.value = f;
-        g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.22, at + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.38); o.connect(g); g.connect(AC.destination); o.start(at); o.stop(at + 0.42); });
-      if (navigator.vibrate) navigator.vibrate(kind === 'bad' ? [80, 60, 80] : 60); } catch (e) {}
+        g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.2, at + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.38); o.connect(g); g.connect(AC.destination); o.start(at); o.stop(at + 0.42); });
+      if (navigator.vibrate) navigator.vibrate(kind === 'bad' ? [80, 60, 80] : 50); } catch (e) {}
   }
-  /* sign-ins made while the internet is down are kept on the tablet and sent when it is back (judged at the time they were tapped) */
+  /* no internet: the check-in is kept on the tablet and sent when it is back (judged at the time it was tapped) */
   const QK = 'amaCheckinQueue'; let queue = []; try { queue = JSON.parse(localStorage.getItem(QK) || '[]') || []; } catch (e) {}
-  const saveQ = () => { localStorage.setItem(QK, JSON.stringify(queue)); const q = $('queued'); q.hidden = !queue.length; q.textContent = queue.length + ' waiting to send'; };
+  const saveQ = () => { localStorage.setItem(QK, JSON.stringify(queue)); setOnline(online); };
   let flushing = false;
   async function flush() {
     if (flushing || !queue.length || !device) return; flushing = true;
     try { while (queue.length) { const x = queue[0]; if (Date.now() - x.at > 2 * 3600e3) { queue.shift(); saveQ(); continue; }
-      try { await call(x); } catch (e) { break; } queue.shift(); saveQ(); } } finally { flushing = false; }
+      try { await call(x); } catch (e) { if (e instanceof TypeError) setOnline(false); break; } queue.shift(); saveQ(); } } finally { flushing = false; }
   }
-  let device = localStorage.getItem(KEY) || '', st = null, view = 'home', typed = '', results = [], me = null, picked = new Set(), staff = null, staffAt = 0, idle = 0, searchSeq = 0;
-  let SIGNINS = [], SIBS = [], ALREADY = false, OFFLINE = false;
-
-  async function call(body) {
-    const r = await fetch(URL_, { method: 'POST', headers: { 'content-type': 'application/json', apikey: CFG.supabaseAnonKey || '', Authorization: 'Bearer ' + (CFG.supabaseAnonKey || '') },
-      body: JSON.stringify(Object.assign({ device }, body)) });
-    const j = await r.json().catch(() => ({ ok: false, error: 'No answer just now. Check the internet.' }));
-    if (j.unpaired) { forget(); throw new Error(j.error); }
-    return j;
-  }
-  function forget() { device = ''; localStorage.removeItem(KEY); st = null; staff = null; pairView(); }
-  function toast(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 3500); }
-  function poke() { idle = Date.now(); }
-  ['pointerdown', 'keydown'].forEach((e) => document.addEventListener(e, poke, true));
 
   /* ---------- connecting ---------- */
   let code = '';
   function pairView() {
-    view = 'pair'; $('where').textContent = ''; $('practice').hidden = true; $('staffBtn').hidden = true;
-    main.innerHTML = '<div class="wrap"><div class="pair"><h2 class="big">Connect this tablet</h2>' +
-      '<p class="sub">In AMA OS, open <b>Testing &rsaquo; Check-in tablets</b>, choose the school and tap <b>Make a code</b>. Type the 6-digit code here.</p>' +
+    view = 'pair'; $('kb').hidden = true; $('staffBtn').hidden = true; $('practice').hidden = true; $('dev').textContent = ''; $('title').textContent = 'Australian Martial Arts';
+    col.innerHTML = '<div class="content"><div class="pair"><h2>Connect this tablet</h2><p>In AMA OS, open <b>Testing &rsaquo; Check-in tablets</b>, choose the school and tap <b>Make a code</b>. Type the 6-digit code here.</p>' +
       '<div class="codebox" id="codebox"></div><div class="keys" id="codeKeys"></div>' +
       '<label>Name for this tablet (so staff can tell tablets apart)<input id="tabName" maxlength="40" placeholder="e.g. Front desk"></label>' +
-      '<div class="err" id="pairErr"></div><button class="signbig" id="pairGo" disabled>Connect</button></div></div>';
+      '<div class="err" id="pairErr"></div><button class="big-btn" id="pairGo" disabled>Connect</button></div></div>';
     $('codeKeys').innerHTML = [1, 2, 3, 4, 5, 6, 7, 8, 9, '', 0, '⌫'].map((k) => k === '' ? '<span></span>' : '<button data-k="' + k + '">' + k + '</button>').join('');
     $('codeKeys').onclick = (e) => { const k = e.target.closest('button'); if (!k) return; const v = k.dataset.k; code = v === '⌫' ? code.slice(0, -1) : (code + v).slice(0, 6); drawCode(); };
     $('pairGo').onclick = doPair; drawCode();
   }
-  function drawCode() {
-    $('codebox').innerHTML = [0, 1, 2, 3, 4, 5].map((i) => '<i class="' + (i === code.length ? 'cur' : '') + '">' + esc(code[i] || '') + '</i>').join('');
-    $('pairGo').disabled = code.length !== 6;
-  }
+  function drawCode() { $('codebox').innerHTML = [0, 1, 2, 3, 4, 5].map((i) => '<i class="' + (i === code.length ? 'cur' : '') + '">' + esc(code[i] || '') + '</i>').join(''); $('pairGo').disabled = code.length !== 6; }
   async function doPair() {
     $('pairGo').disabled = true; $('pairErr').textContent = '';
-    try {
-      const r = await call({ act: 'pair', code, name: $('tabName').value });
-      if (!r.ok) { $('pairErr').textContent = r.error || 'That code didn\'t work.'; code = ''; drawCode(); return; }
-      device = r.token; localStorage.setItem(KEY, device); code = ''; await refresh(true); home();
-    } catch (e) { $('pairErr').textContent = e.message; drawCode(); }
+    try { const r = await call({ act: 'pair', code, name: $('tabName').value });
+      if (!r.ok) { $('pairErr').textContent = r.error || 'That code didn’t work.'; code = ''; drawCode(); return; }
+      device = r.token; localStorage.setItem(KEY, device); code = ''; start(); await refresh();
+    } catch (e) { $('pairErr').textContent = e instanceof TypeError ? 'No internet just now.' : e.message; drawCode(); }
   }
-
-  /* ---------- today ---------- */
-  async function refresh(fresh) {
+  async function refresh() {
     if (!device) return;
-    try {
-      const r = await call({ act: 'state', fresh: !!fresh }); if (!r.ok) return;
-      st = r; $('where').textContent = r.school + (r.name ? ' · ' + r.name : ''); $('practice').hidden = !!r.efcOn; $('staffBtn').hidden = false;
-      if (view === 'home') drawSoon();
-    } catch (e) { /* forget() already showed the connect screen if the tablet was disconnected */ }
-  }
-  function drawSoon() {
-    const bd = $('board'); if (bd) { const B = (st && st.board) || []; bd.hidden = !B.length; bd.innerHTML = '<b>' + STAR + ' Top stars this week</b>' + B.map((x, i) => '<span>' + (i + 1) + '. <i>' + esc(x.name) + '</i> ' + x.stars + '</span>').join(''); }
-    const el = $('soon'); if (!el || !st) return;
-    const list = st.classes || [];
-    el.innerHTML = st.error ? '<span>' + esc(st.error) + '</span>' : !list.length ? '<span>No more classes today</span>' :
-      list.slice(0, 6).map((c) => '<span class="' + (c.on ? 'now' : c.open ? 'open' : '') + '"><b>' + t12(c.start) + '</b> ' + esc(c.name) + (c.on ? ' · on now' : c.open ? ' · sign in now' : '') + '</span>').join('');
+    try { const r = await call({ act: 'state' }); if (!r.ok) return; st = r;
+      $('title').textContent = 'Australian Martial Arts ' + (r.school || ''); $('dev').textContent = String(r.name || '').toUpperCase(); $('practice').hidden = !!r.efcOn; $('staffBtn').hidden = false;
+    } catch (e) { if (e instanceof TypeError) setOnline(false); }
   }
 
-  /* ---------- the student's screens ---------- */
-  const ROWS = ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'];
-  function home() {
-    view = 'home'; me = null; picked = new Set(); typed = ''; results = [];
-    main.innerHTML = '<div class="wrap"><h2 class="big">Type your name</h2><p class="sub">Type the first few letters of your first name, then tap your name.</p>' +
-      '<div class="soon" id="soon"></div><div class="board" id="board" hidden></div><div class="typed ph" id="typed"></div><div class="results" id="results"></div>' +
-      '<div class="kb" id="kb">' + ROWS.map((r) => '<div class="kr">' + r.split('').map((l) => '<button class="k" data-k="' + l + '">' + l + '</button>').join('') + '</div>').join('') +
-      '<div class="kr"><button class="k wide" data-k="clear">Clear</button><button class="k sp" data-k=" ">Space</button><button class="k wide" data-k="del">⌫</button></div></div></div>';
-    $('kb').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; const k = b.dataset.k;
-      typed = k === 'clear' ? '' : k === 'del' ? typed.slice(0, -1) : (typed + k).replace(/^ +/, '').replace(/ {2,}/g, ' ').slice(0, 30); drawTyped(); search(); };
-    $('results').onclick = (e) => { const b = e.target.closest('[data-id]'); if (b) { b.classList.add('busy'); openStudent(b.dataset.id, false, true); } };
-    drawTyped(); drawResults(); drawSoon();
+  /* ---------- the kiosk ---------- */
+  const DEL = '<svg width="28" height="20" viewBox="0 0 28 20" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"><path d="M9 2h16a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H9l-7-8z"/><path d="M13 7l6 6M19 7l-6 6" stroke-linecap="round"/></svg>';
+  const ROWS = [['Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P', 'del'], ['A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L', 'go'], ['-', 'Z', 'X', 'C', 'V', 'B', 'N', 'M', ',', '.', "'"]];
+  function start() {
+    $('kb').hidden = false;
+    $('kb').innerHTML = ROWS.map((r) => '<div class="kr">' + r.map((k) => k === 'del' ? '<button class="k" data-k="del" aria-label="Delete">' + DEL + '</button>'
+      : k === 'go' ? '<button class="k wide go" id="goKey" data-k="go">Search</button>' : '<button class="k" data-k="' + esc(k) + '">' + esc(k) + '</button>').join('') + '</div>').join('') +
+      '<div class="kr"><button class="k sp" data-k=" " aria-label="Space"></button></div>';
+    $('kb').onclick = (e) => { const b = e.target.closest('button'); if (b) key(b.dataset.k); };
+    reset();
   }
-  function drawTyped() { const el = $('typed'); el.className = 'typed' + (typed ? '' : ' ph'); el.innerHTML = (typed ? esc(typed) : 'Your name') + '<span class="caret"></span>'; }
-  function drawResults() {
-    const el = $('results'); if (!el) return;
-    const n = typed.replace(/ /g, '').length;
-    el.innerHTML = n < 2 ? '<div class="empty">' + (n ? 'Keep typing…' : '') + '</div>' : !results.length ? '<div class="empty">No one found. Check the spelling, or see a member of staff.</div>' :
-      results.map((r) => '<button class="res" data-id="' + esc(r.id) + '">' + av(r.id, r.name) + '<div><b>' + esc(r.name) + '</b><span>' + esc(r.prog || '') + (r.away ? ' · ' + esc(r.away) : '') + '</span></div></button>').join('');
+  const finished = () => view === 'thanks' || view === 'stop';
+  function key(k) {
+    if (view === 'staff' || view === 'pair') return;
+    if (k === 'go') { if (finished()) reset(); else search(); return; }
+    if (finished()) typed = '';
+    typed = k === 'del' ? typed.slice(0, -1) : (typed + k).replace(/^ +/, '').replace(/ {2,}/g, ' ').slice(0, 40);
+    person = null; found = []; list = []; view = typed ? 'typing' : 'idle'; draw();
   }
-  let sTimer = 0;
-  function search() {
-    clearTimeout(sTimer); if (typed.replace(/ /g, '').length < 2) { results = []; drawResults(); return; }
-    sTimer = setTimeout(async () => { const my = ++searchSeq; try { const r = await call({ act: 'search', q: typed }); if (my === searchSeq && view === 'home') { results = r.results || []; drawResults(); wantPh(results.map((x) => x.id)); } } catch (e) { toast(e.message); } }, 180);
+  function reset() { view = 'idle'; typed = ''; person = null; list = []; found = []; msg = sub = starsHtml = ''; draw(); }
+  function stop(title, text) { view = 'stop'; msg = title; sub = text; typed = ''; chime('bad'); draw(); }
+  function sesBtn(c) { return c.signed ? '<span class="ckd">✓ Checked in</span>' : '<button class="ci" data-ci="' + esc(c.id) + '">Check in</button>'; }
+  function draw() {
+    if (view === 'pair' || view === 'staff') return;
+    let h = '<div class="box' + (typed ? '' : ' ph') + '">' + (typed ? esc(typed) : 'Type your name') + '</div><div class="content" id="content">';
+    if (view === 'loading') h += '<div class="empty">Searching…</div>';
+    if (view === 'people') h += found.length ? found.map((p) => '<button class="who" data-id="' + esc(p.id) + '">' + avatar(p.id, p.name) + '<span><b>' + esc(p.name) + '</b><span>' + esc(p.prog || '') + (p.away ? (p.prog ? ' · ' : '') + esc(p.away) : '') + '</span></span></button>').join('')
+      : '<div class="empty">We couldn’t find that name. Check the spelling, or speak to a member of staff.</div>';
+    if (view === 'sessions') h += list.length ? list.map((c) => '<div class="ses' + (c.signed ? ' done' : '') + '"><span class="l">' + esc(String(c.name || '?').trim()[0].toUpperCase()) + '</span><div class="i"><b>' + esc(c.name) + '</b><span>' + t12(c.start) + ' – ' + t12(c.end || c.start) + '</span></div>' + sesBtn(c) + '</div>').join('')
+      : '<div class="empty">Hi ' + esc(first(person && person.name)) + ', there are no sessions left to check in to today. Please speak to a member of staff.</div>';
+    if (view === 'thanks') {
+      h += '<div class="card">' + TICK + '<h2>Thank you ' + esc(first(person.name)) + '</h2><p>' + esc(msg) + '</p>' + starsHtml + '</div>';
+      if (list.some((c) => !c.signed) || list.filter((c) => c.signed).length > 1)
+        h += '<div class="more"><h3>You have more sessions today — pre-check in for any of them now?</h3>' +
+          list.map((c) => '<div class="row' + (c.signed ? ' done' : '') + '"><span class="tm">' + t12(c.start) + '</span><span class="n">' + esc(c.name) + '</span>' + sesBtn(c) + '</div>').join('') +
+          '<button class="done-btn" id="imDone">I’m done</button></div>';
+      else h += '<button class="done-btn" id="imDone">I’m done</button>';
+    }
+    if (view === 'stop') h += '<div class="card big">' + CROSS + '<h2>' + esc(msg) + '</h2><p>' + esc(sub) + '</p></div>';
+    h += '</div>' + (view === 'idle' ? '<button class="newhere" id="newHere">New here? Register your interest</button>' : '');
+    col.innerHTML = h;
+    const go = $('goKey'); if (go) { go.textContent = finished() ? 'Clear' : 'Search'; go.classList.toggle('dim', !finished() && typed.replace(/ /g, '').length < 2); }
+    $('content').onclick = (e) => {
+      const w = e.target.closest('.who[data-id]'); if (w) { openPerson(w.dataset.id, w.querySelector('b').textContent); return; }
+      const b = e.target.closest('[data-ci]'); if (b) { b.classList.add('busy'); checkIn(b.dataset.ci); return; }
+      if (e.target.closest('#imDone')) reset(); };
+    if ($('newHere')) $('newHere').onclick = () => { view = 'stop'; msg = 'Welcome to AMA!'; sub = 'Please speak to a member of staff and we’ll book you in for a free trial class.'; draw(); };
+    if (view === 'people') photos(found.map((p) => p.id));
   }
-  async function openStudent(id, all, quick) {
-    view = 'student'; main.innerHTML = '<div class="wrap"><p class="sub">Finding your classes…</p></div>';
-    try {
-      const r = await call({ act: 'student', id, all: !!all });
-      if (view !== 'student') return;
-      if (!r.ok) { done(false, r.error); return; }
-      me = r; me.all = !!all; picked = new Set((r.classes || []).filter((c) => c.open && !c.signed && (r.classes.filter((x) => x.open && !x.signed).length === 1)).map((c) => String(c.id)));
-      const openNow = (r.classes || []).filter((c) => c.open);
-      if (quick && !isStaff() && openNow.length === 1) { // only one class open for them: straight in (Undo is on the next screen)
-        const c = openNow[0]; PH[r.id] = PH[r.id] || r.photo || '';
-        sendSign(r.id, r.name, [String(c.id)], () => t12(c.start) + ' ' + c.name); return; }
-      drawStudent();
-    } catch (e) { done(false, e.message); }
+  async function search() {
+    const q = typed.trim(); if (q.replace(/ /g, '').length < 2) return;
+    view = 'loading'; draw();
+    try { const r = await call({ act: 'search', q }); found = r.results || [];
+      if (found.length === 1) { openPerson(found[0].id, found[0].name); return; }
+      view = 'people'; draw();
+    } catch (e) { if (e instanceof TypeError) { setOnline(false); stop('No internet just now', 'Please try again in a moment, or speak to a member of staff.'); } else stop('Something went wrong', e.message); }
   }
-  function drawStudent() {
-    const r = me, staffOn = isStaff(), cls = r.classes || [];
-    const now = st ? st.now : 0;
-    main.innerHTML = '<div class="wrap"><div class="me"><div class="card"><div class="av lg">' + (r.photo ? '<img alt="" src="' + esc(r.photo) + '">' : esc(initials(r.name))) + '</div>' +
-      '<h2>' + esc(r.name) + '</h2><div class="meta">' + esc(r.prog || '') + '</div>' + (r.away ? '<span class="away">Visiting from ' + esc(r.away) + '</span>' : '') + starsBox(r.stars) +
-      '<button class="back" id="notMe">Not me</button></div><div><h3 class="cap">' + (staffOn ? 'Staff: sign in to any class' : 'Tap your class') + '</h3><div class="classes" id="cls">' +
-      (r.error ? '<div class="note">' + esc(r.error) + '</div>' : '') +
-      (!cls.length ? '<div class="note">There are no more classes for you today here. Please see a member of staff.</div>' :
-        cls.map((c) => { const can = !c.signed && (c.open || staffOn), pick = picked.has(String(c.id));
-          const why = c.signed ? 'Signed in' : c.open ? (pick ? 'Selected' : 'Tap to choose') : staffOn ? (pick ? 'Selected' : 'Staff sign-in') : (now < c.opens ? 'Opens ' + mt12(c.opens) : 'Closed');
-          return '<button class="cls ' + (c.signed ? 'done' : pick ? 'pick' : can ? '' : 'off') + '" data-id="' + esc(c.id) + '"' + (can ? '' : ' disabled') + '>' +
-            '<div class="tm">' + t12(c.start) + '<small>to ' + t12(c.end) + '</small></div><div class="info"><b>' + esc(c.name) + '</b><span>' + (c.count ? c.count + ' in so far' : '') + '</span></div>' +
-            '<span class="go">' + esc(why) + '</span></button>'; }).join('')) +
-      '</div><button class="signbig" id="signGo" disabled>Sign in</button>' +
-      (!r.all ? '<button class="link" id="allCls">My class isn\'t here</button>' : '') +
-      '<p class="hint">Sign-in opens 30 minutes before class and closes 15 minutes after it starts.</p></div></div></div>';
-    $('notMe').onclick = home;
-    if ($('allCls')) $('allCls').onclick = () => openStudent(r.id, true);
-    $('cls').onclick = (e) => { const b = e.target.closest('.cls[data-id]'); if (!b || b.disabled) return; const id = b.dataset.id; picked.has(id) ? picked.delete(id) : picked.add(id); drawStudent(); };
-    $('signGo').disabled = !picked.size; $('signGo').onclick = doSign;
+  async function openPerson(id, name) {
+    person = { id, name }; view = 'loading'; draw();
+    try { const r = await call({ act: 'student', id, all: true });
+      if (!r.ok) { stop('We couldn’t find you', 'Please speak to a member of staff.'); return; }
+      person = { id: r.id, name: r.name }; typed = r.name || typed;
+      // like the EFC kiosk: every class at this school today that can still be checked in to (staff mode also shows closed ones)
+      list = (r.classes || []).filter((c) => c.signed || c.open || isStaff()).sort((a, b) => String(a.start).localeCompare(String(b.start)));
+      view = 'sessions'; draw();
+    } catch (e) { if (e instanceof TypeError) { setOnline(false); stop('No internet just now', 'Please try again in a moment, or speak to a member of staff.'); } else stop('Something went wrong', e.message); }
   }
-  async function doSign() {
-    $('signGo').disabled = true; $('signGo').textContent = 'Signing in…';
-    const label = (id) => { const c = (me.classes || []).find((x) => String(x.id) === String(id)); return c ? t12(c.start) + ' ' + c.name : 'Class'; };
-    sendSign(me.id, me.name, [...picked], label);
+  function starLine(S) {
+    if (!S || !S.earned) return '';
+    const up = S.levelUp ? ' · Level up! ' + esc(S.levelUp.t) : '', lv = !up && S.game && S.game.level ? ' <small>· Level ' + esc(S.game.level.n) + ' ' + esc(S.game.level.t) + '</small>' : '';
+    const bd = (S.unlocked || []).length ? ' <small>· ' + esc(S.unlocked.map((u) => u.t).join(', ')) + '</small>' : '';
+    return '<div class="stars">' + STAR + '+' + S.earned + ' star' + (S.earned === 1 ? '' : 's') + up + lv + bd + '</div>';
   }
-  async function sendSign(id, name, sessions, label) {
-    const body = { act: 'signin', id, sessions }; if (isStaff()) body.pin = staff;
-    SIGNINS = []; SIBS = []; ALREADY = false; OFFLINE = false; STARS_NOW = null;
+  async function checkIn(sid) {
+    const c = list.find((x) => String(x.id) === String(sid)); if (!c || c.signed) return;
+    if (c.grading && !isStaff()) { stop('Booking required', NOBOOK); return; }
+    const body = { act: 'signin', id: person.id, sessions: [String(c.id)] }; if (isStaff()) body.pin = staff;
+    const thanks = (extra) => { c.signed = true; msg = 'You’re checked in to ' + c.name + ' at ' + t12(c.start) + '.' + (extra || ''); typed = ''; view = 'thanks'; draw(); };
     try {
       const r = await call(body);
-      if (r.pinError) { staff = null; drawStaffBtn(); done(false, r.pinError); return; }
-      const good = (r.results || []).filter((x) => x.ok), bad = (r.results || []).filter((x) => !x.ok);
-      STARS_NOW = r.stars || null; SIBS = r.siblings || []; me = me || {}; me.name = r.name || name;
-      SIGNINS = good.filter((x) => x.signin && !x.already).map((x) => x.signin); ALREADY = good.length > 0 && good.every((x) => x.already);
-      if (!bad.length) done(true, '', good.map((x) => label(x.id)));
-      else done(false, bad.map((x) => label(x.id) + ': ' + (x.error || 'not signed in')).join('. ') + '. Please see a member of staff.', good.map((x) => label(x.id)));
+      if (r.pinError) { staff = null; drawStaff(); toast(r.pinError); draw(); return; }
+      const x = (r.results || [])[0] || {};
+      if (!x.ok) {
+        if (x.booking) stop('Booking required', NOBOOK);
+        else if (x.error === 'Sign-in has closed') stop('Check-in has closed', 'It’s too late to check in to ' + c.name + '. Please speak to a member of staff.');
+        else stop('Not checked in', (x.error ? x.error + '. ' : '') + 'Please speak to a member of staff.');
+        return;
+      }
+      const S = r.stars; starsHtml = starLine(S);
+      chime(S && (S.levelUp || (S.unlocked || []).length) ? 'big' : 'ok'); thanks();
     } catch (e) {
-      if (e instanceof TypeError) { // no internet: keep it on the tablet and send it when the connection is back
-        queue.push(Object.assign({}, body, { at: Date.now() })); saveQ(); OFFLINE = true; me = me || {}; me.name = name;
-        done(true, 'Saved on this tablet. It will be sent when the internet is back.', sessions.map(label));
-      } else done(false, e.message);
+      if (e instanceof TypeError) { queue.push(Object.assign({}, body, { at: Date.now() })); saveQ(); setOnline(false); starsHtml = ''; chime('ok');
+        thanks(' (Saved on this tablet; it will be sent when the internet is back.)');
+      } else stop('Not checked in', e.message);
     }
-  }
-  let doneTimer = 0, STARS_NOW = null;
-  /* what the student just won: stars, any badge or streak bonus, a level-up, and the bar to the next level */
-  function celebrate(S) {
-    const g = S.game || null, unl = S.unlocked || [];
-    let h = '<div class="gain">+' + S.earned + ' star' + (S.earned === 1 ? '' : 's') + '!</div>';
-    h += unl.map((u) => '<span class="unl">' + (u.kind === 'streak' ? FLAME : MEDAL) + '<span>' + (u.kind === 'streak' ? 'Streak: ' : 'New badge: ') + '<b>' + esc(u.t) + '</b>' + (u.s ? ' +' + u.s : '') + '</span></span>').join('');
-    if (S.levelUp) h += '<div class="lvup"><small>Level up!</small><b>Level ' + S.levelUp.n + ': ' + esc(S.levelUp.t) + '</b></div>';
-    if (g) { const to = lvlPct(g), from = S.levelUp ? 0 : Math.max(0, Math.min(to, Math.round(100 * (g.stars - S.earned - g.level.at) / Math.max(1, ((g.level.next ? g.level.next.s : g.stars) - g.level.at)))));
-      h += '<div class="prog"><b style="color:#fff">Level ' + g.level.n + ' · ' + esc(g.level.t) + '</b><div class="bar"><i id="progBar" data-to="' + to + '" style="width:' + from + '%"></i></div>' +
-        (g.level.next ? (g.level.next.s - g.stars) + ' more stars to ' + esc(g.level.next.t) : 'You have reached the top level!') +
-        (g.streak ? ' · ' + FLAME + ' ' + g.streak + ' week' + (g.streak === 1 ? '' : 's') + ' in a row' : '') + '</div>'; }
-    return h;
-  }
-  function done(ok, msg, list) {
-    view = 'done'; clearTimeout(doneTimer); if (!ok) STARS_NOW = null; const S = STARS_NOW;
-    main.innerHTML = '<div class="wrap"><div class="ok' + (ok ? '' : ' bad') + '"><div class="tick"><svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">' +
-      (ok ? '<path d="M5 12.5l4.5 4.5L19 7.5"/>' : '<path d="M6 6l12 12M18 6L6 18"/>') + '</svg></div>' +
-      '<h2>' + (ok ? (ALREADY ? 'You\u2019re already in, ' : 'Have a great class, ') + esc(first(me && me.name)) + '!' : 'Not signed in') + '</h2>' +
-      (list && list.length ? '<p>' + list.map((x) => '<span class="chip">' + esc(x) + '</span>').join('') + '</p>' : '') +
-      (msg ? '<p>' + esc(msg) + '</p>' : '') +
-      (ok && S && S.earned ? celebrate(S) : '') +
-      '<div class="after">' + (ok ? SIBS.map((x) => '<button class="btn gold" data-sib="' + esc(x.id) + '">' + av(x.id, x.name) + 'Sign in ' + esc(first(x.name)) + ' too</button>').join('') : '') +
-      (ok && SIGNINS.length ? '<button class="btn undo" id="undoBtn">Not me? Undo</button>' : '') + '<button class="btn" id="doneBack">Done</button></div></div></div>';
-    if (ok && S && S.earned) { // the big star replaces the tick, and the level bar fills up from where it was
-      const tk = main.querySelector('.tick'); if (tk) tk.outerHTML = '<div class="burst"><div class="big">' + STAR.replace('width="20" height="20"', '') + '</div><div class="num">+' + S.earned + '</div>' +
-        Array.from({ length: 16 }, (_, i) => { const a = i / 16 * 6.283, r = 120 + (i % 3) * 30; return '<i style="--x:' + Math.round(Math.cos(a) * r) + 'px;--y:' + Math.round(Math.sin(a) * r) + 'px;animation-delay:' + (0.15 + (i % 4) * 0.05) + 's;background:' + (i % 3 ? '#f5c518' : '#fff3b0') + '"></i>'; }).join('') + '</div>';
-      const bar = $('progBar'); if (bar) requestAnimationFrame(() => requestAnimationFrame(() => { bar.style.width = bar.dataset.to + '%'; }));
-    }
-    chime(!ok ? 'bad' : S && (S.levelUp || (S.unlocked || []).length) ? 'big' : 'ok');
-    wantPh(SIBS.map((x) => x.id));
-    main.querySelectorAll('[data-sib]').forEach((b) => { b.onclick = () => openStudent(b.dataset.sib, false, true); }); // a brother or sister: straight in when one class is open for them
-    if ($('undoBtn')) $('undoBtn').onclick = async () => { const ids = SIGNINS; SIGNINS = [];
-      try { const r = await call({ act: 'undo', signins: ids }); if (r.note) alert(r.note); toast(r.ok ? 'Undone. Type your own name.' : 'Too late to undo here. Please see a member of staff.'); } catch (e) { toast(e.message); }
-      home(); };
-    $('doneBack').onclick = home; doneTimer = setTimeout(() => { if (view === 'done') home(); }, !ok ? 12000 : SIBS.length ? 15000 : S && (S.levelUp || (S.unlocked || []).length) ? 9000 : S && S.earned ? 6000 : 5000);
-    refresh();
   }
 
-  /* ---------- staff ---------- */
+  /* ---------- staff (one PIN for every school) ---------- */
   const isStaff = () => !!staff && Date.now() - staffAt < 3 * 60000;
-  function drawStaffBtn() { const b = $('staffBtn'); b.classList.toggle('on', isStaff()); b.textContent = isStaff() ? 'Staff menu' : 'Staff'; }
+  function drawStaff() { const b = $('staffBtn'); b.classList.toggle('on', isStaff()); b.textContent = isStaff() ? 'Staff menu' : 'Staff'; }
   let pinBuf = '', pinDone = null;
-  function askPin(why) {
-    return new Promise((res) => {
-      pinBuf = ''; pinDone = res; $('pinWhy').textContent = why; $('pinErr').textContent = ''; drawPin(); $('pinDlg').showModal();
-    });
-  }
+  function askPin() { return new Promise((res) => { pinBuf = ''; pinDone = res; $('pinErr').textContent = ''; drawPin(); $('pinDlg').showModal(); }); }
   function drawPin() { $('pinDots').innerHTML = Array.from({ length: Math.max(4, pinBuf.length) }, (_, i) => '<i class="' + (i < pinBuf.length ? 'f' : '') + '"></i>').join(''); }
   $('pinKeys').innerHTML = [1, 2, 3, 4, 5, 6, 7, 8, 9, '⌫', 0, 'OK'].map((k) => '<button data-k="' + k + '">' + k + '</button>').join('');
   $('pinKeys').onclick = async (e) => {
@@ -389,55 +298,55 @@
     if (v === '⌫') pinBuf = pinBuf.slice(0, -1); else if (v !== 'OK') pinBuf = (pinBuf + v).slice(0, 8);
     drawPin();
     if (v === 'OK' && pinBuf.length >= 4) {
-      try { const r = await call({ act: 'staff', pin: pinBuf }); if (!r.ok) { $('pinErr').textContent = r.error; pinBuf = ''; drawPin(); return; }
-        staff = pinBuf; staffAt = Date.now(); $('pinDlg').close(); drawStaffBtn(); const d = pinDone; pinDone = null; d && d(true);
-      } catch (e2) { $('pinErr').textContent = e2.message; }
+      try { const r = await call({ act: 'staff', pin: pinBuf }); if (!r.ok) { $('pinErr').textContent = r.error || 'That PIN isn’t right.'; pinBuf = ''; drawPin(); return; }
+        staff = pinBuf; staffAt = Date.now(); $('pinDlg').close(); drawStaff(); const d = pinDone; pinDone = null; if (d) d(true);
+      } catch (e2) { $('pinErr').textContent = e2 instanceof TypeError ? 'No internet just now.' : e2.message; }
     }
   };
-  $('pinCancel').onclick = () => { $('pinDlg').close(); const d = pinDone; pinDone = null; d && d(false); };
-  $('staffBtn').onclick = async () => { if (!isStaff() && !(await askPin('Enter the staff PIN.'))) return; staffMenu(); };
-
+  $('pinCancel').onclick = () => { $('pinDlg').close(); const d = pinDone; pinDone = null; if (d) d(false); };
+  $('staffBtn').onclick = async () => { if (!isStaff() && !(await askPin())) return; staffMenu(); };
+  function backToKiosk() { $('kb').hidden = false; view = 'idle'; reset(); }
   async function staffMenu() {
-    view = 'staff'; staffAt = Date.now(); drawStaffBtn();
-    main.innerHTML = '<div class="wrap"><h2 class="big">Staff</h2><p class="sub">' + esc(st ? st.school + (st.name ? ' · ' + st.name : '') : '') +
-      (st && !st.efcOn ? ' · Practice mode: sign-ins are kept in AMA OS only and not sent to EFC yet.' : st ? ' · Sign-ins are booked into EFC.' : '') + '</p>' +
-      '<div class="bar"><button class="btn gold" id="sBack">Back to sign-in</button><button class="btn" id="sRef">Refresh</button>' +
-      '<button class="btn" id="sOut">Leave staff mode</button><button class="btn red" id="sForget">Disconnect this tablet</button></div>' +
-      '<p class="hint" style="margin-top:0">In staff mode (3 minutes) you can find a student on the sign-in screen and sign them in to any class, even outside the sign-in times.</p>' +
-      '<h3 class="cap">Today\'s classes</h3><div id="roster"><p class="sub">Loading…</p></div></div>';
-    $('sBack').onclick = home; $('sRef').onclick = () => { refresh(true); staffMenu(); };
-    $('sOut').onclick = () => { staff = null; drawStaffBtn(); home(); };
+    view = 'staff'; staffAt = Date.now(); drawStaff(); $('kb').hidden = true;
+    col.innerHTML = '<div class="content"><h2 style="margin:0 0 4px">Staff</h2><p style="color:var(--sub);margin:0 0 14px">' + esc(st ? st.school + (st.name ? ' · ' + st.name : '') : '') +
+      (st && !st.efcOn ? ' · Practice mode: check-ins are kept in AMA OS only and not sent to EFC yet.' : st ? ' · Check-ins are booked into EFC.' : '') + '</p>' +
+      '<div class="sbar"><button class="btn navy" id="sBack">Back to check-in</button><button class="btn" id="sRef">Refresh</button><button class="btn" id="sOut">Leave staff mode</button><button class="btn red" id="sForget">Disconnect this tablet</button></div>' +
+      '<p style="color:var(--faint);font-size:14px;margin:0 0 10px">In staff mode (3 minutes) you can type a student’s name and check them in to any class today, gradings included, even after check-in has closed.</p>' +
+      '<div id="roster"><p style="color:var(--sub)">Loading…</p></div></div>';
+    $('sBack').onclick = backToKiosk; $('sRef').onclick = () => { refresh(); staffMenu(); };
+    $('sOut').onclick = () => { staff = null; drawStaff(); backToKiosk(); };
     $('sForget').onclick = () => { if (confirm('Disconnect this tablet? You will need a new code from AMA OS to connect it again.')) forget(); };
     try {
       const r = await call({ act: 'roster', pin: staff });
-      if (r.pinError) { staff = null; drawStaffBtn(); home(); toast(r.pinError); return; }
-      const el = $('roster'); if (!el) return;
-      el.innerHTML = !(r.classes || []).length ? '<p class="sub">No classes in EFC today.</p>' : r.classes.map((c) => '<div class="rc"><h4>' + t12(c.start) + ' ' + esc(c.name) + ' <small>' + c.people.length + ' in</small></h4>' +
-        (c.people.length ? c.people.map((p) => '<div class="rp">' + av(p.member_id, p.student, 'sm') + '<b>' + esc(p.student) + '</b>' +
-          (p.efc ? '<span class="tag">In EFC</span>' : (p.staff ? '<span class="tag">By staff</span>' : '') + (p.efcOk === false ? '<span class="tag bad" title="' + esc(p.efcResult || '') + '">EFC didn\'t take it</span>' : p.efcOk ? '<span class="tag ok">In EFC</span>' : '') +
-            '<span>' + new Date(p.at).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' }) + '</span><button class="x" data-sid="' + esc(p.signin) + '">Take out</button>') + '</div>').join('') : '<span class="sub">No one yet.</span>') +
-        ((c.waiting || []).length ? '<p class="cap" style="margin:12px 0 2px;font-size:13px">Booked in EFC, not here yet (' + c.waiting.length + ')</p>' + c.waiting.map((p) => '<div class="rp">' + av(p.member_id, p.student, 'sm') + '<b>' + esc(p.student) + '</b><button class="btn" data-in="' + esc(p.member_id) + '" data-cl="' + esc(c.id) + '">Sign in</button></div>').join('') : '') + '</div>').join('');
-      wantPh(r.classes.flatMap((c) => c.people.map((p) => p.member_id).concat((c.waiting || []).map((p) => p.member_id))));
+      if (r.pinError) { staff = null; drawStaff(); backToKiosk(); toast(r.pinError); return; }
+      const el = $('roster'); if (!el || view !== 'staff') return; const cls = r.classes || [];
+      el.innerHTML = !cls.length ? '<p style="color:var(--sub)">No classes in EFC today.</p>' : cls.map((c) => '<div class="rc"><h4>' + t12(c.start) + ' ' + esc(c.name) + ' <small>' + c.people.length + ' in</small></h4>' +
+        (c.people.length ? c.people.map((p) => '<div class="rp">' + avatar(p.member_id, p.student) + '<b>' + esc(p.student) + '</b>' +
+          (p.efc ? '<span class="tag">In EFC</span>' : (p.staff ? '<span class="tag">By staff</span>' : '') + (p.efcOk === false ? '<span class="tag bad" title="' + esc(p.efcResult || '') + '">EFC didn’t take it</span>' : p.efcOk ? '<span class="tag ok">In EFC</span>' : '') +
+            '<span>' + new Date(p.at).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' }) + '</span><button class="x" data-sid="' + esc(p.signin) + '">Take out</button>') + '</div>').join('') : '<span style="color:var(--faint)">No one yet.</span>') +
+        ((c.waiting || []).length ? '<p class="cap">Booked in EFC, not here yet (' + c.waiting.length + ')</p>' + c.waiting.map((p) => '<div class="rp">' + avatar(p.member_id, p.student) + '<b>' + esc(p.student) + '</b><button class="btn" data-in="' + esc(p.member_id) + '" data-cl="' + esc(c.id) + '">Check in</button></div>').join('') : '') + '</div>').join('');
+      photos(cls.flatMap((c) => c.people.map((p) => p.member_id).concat((c.waiting || []).map((p) => p.member_id))));
       el.onclick = async (e) => {
-        const g = e.target.closest('[data-in]'); if (g) { g.disabled = true; const x = await call({ act: 'signin', id: g.dataset.in, sessions: [g.dataset.cl], pin: staff }); if (x.pinError) toast(x.pinError); else if (!x.ok) toast(((x.results || [])[0] || {}).error || 'Not signed in.'); staffMenu(); return; }
-        const b = e.target.closest('[data-sid]'); if (!b || !confirm('Take this sign-in out?')) return;
+        const g = e.target.closest('[data-in]'); if (g) { g.disabled = true; const x = await call({ act: 'signin', id: g.dataset.in, sessions: [g.dataset.cl], pin: staff }); if (x.pinError) toast(x.pinError); else if (!x.ok) toast(((x.results || [])[0] || {}).error || 'Not checked in.'); staffMenu(); return; }
+        const b = e.target.closest('[data-sid]'); if (!b || !confirm('Take this check-in out?')) return;
         const x = await call({ act: 'remove', pin: staff, signin: b.dataset.sid }); if (x.note) alert(x.note); else if (!x.ok) toast(x.pinError || 'It was already taken out.'); staffMenu(); };
-    } catch (e) { toast(e.message); }
+    } catch (e) { toast(e instanceof TypeError ? 'No internet just now.' : e.message); }
   }
 
-  /* ---------- clock, idle, start ---------- */
-  function tick() {
-    $('clock').textContent = new Date().toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit', timeZone: 'Australia/Sydney' });
-    if (staff && !isStaff()) { staff = null; drawStaffBtn(); if (view === 'staff') home(); }
-    if ((view === 'student' || view === 'staff') && Date.now() - idle > 60000) home(); // a student who walks away goes back to the start after a minute
-    if (view === 'home' && typed && Date.now() - idle > 30000) home();
-  }
-  setInterval(tick, 1000); tick();
-  setInterval(() => refresh(), 60000);
-  setInterval(flush, 20000); window.addEventListener('online', flush); saveQ(); flush();
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+  /* ---------- idle, timers, start ---------- */
+  setInterval(() => {
+    if (staff && !isStaff()) { staff = null; drawStaff(); if (view === 'staff') backToKiosk(); }
+    const quiet = Date.now() - idle;
+    if (view === 'staff' && quiet > 90000) backToKiosk();
+    else if (finished() && quiet > 20000) reset(); // the next student finds a clean screen
+    else if ((view === 'typing' || view === 'people' || view === 'sessions') && quiet > 45000) reset();
+  }, 1000);
+  setInterval(refresh, 120000);
+  setInterval(flush, 20000); window.addEventListener('online', flush); window.addEventListener('offline', () => setOnline(false));
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { refresh(); flush(); } });
   try { if (navigator.wakeLock) { const lock = () => navigator.wakeLock.request('screen').catch(() => {}); lock(); document.addEventListener('visibilitychange', () => { if (!document.hidden) lock(); }); } } catch (e) {}
-  if (!device) pairView(); else { home(); refresh(true); }
+  setOnline(online);
+  if (!device) pairView(); else { start(); refresh(); flush(); }
 })();
 </script>
 </body>

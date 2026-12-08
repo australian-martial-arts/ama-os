@@ -14,7 +14,10 @@ import { liveAdd } from "../_shared/liveatt.ts";
 import { tab } from "../_shared/wave1.ts";
 import { classStar, famKey, famWallet, starsCfg, studentGame, voidClassStar, weekBoard } from "../_shared/stars.ts";
 
-const OPEN_BEFORE = 30, CLOSE_AFTER = 15; // sign-in opens 30 minutes before a class and closes 15 minutes after it starts
+// 9 Dec 2026 (Tate): modelled on the EFC kiosk AMA uses now: a student can pre-check in to any of today's classes, up to
+// 15 minutes after it starts; gradings can't be booked at the kiosk ("Booking required"), staff book those.
+const OPEN_BEFORE = 24 * 60, CLOSE_AFTER = 15;
+const isGrading = (name: unknown) => /grading/i.test(s(name));
 const nameKey = (n: unknown) => s(n).toLowerCase().replace(/[^a-z ]/g, " ").replace(/\s+/g, " ").trim();
 
 function newToken(n = 24) { const b = new Uint8Array(n); crypto.getRandomValues(b); return btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); }
@@ -92,7 +95,7 @@ async function classesFor(dev: { id: string; school: string }, m: Row, all: bool
   const signed = new Set(mine.map((r) => s(r.session_id)));
   return { error: day.error, classes: day.classes.filter((c) => all || fits(g, s(c.name)) || day.booked[s(c.id)]?.[mid] !== undefined).filter((c) => mins(s(c.end || c.start)) + 5 > now || signed.has(s(c.id)))
     .map((c) => { const w = winOf(c), inEfc = day.booked[s(c.id)]?.[mid] === true;
-      return { id: c.id, name: c.name, start: c.start, end: c.end, signed: signed.has(s(c.id)) || inEfc, open: now >= w.opens && now <= w.closes, opens: w.opens, closes: w.closes,
+      return { id: c.id, name: c.name, start: c.start, end: c.end, grading: isGrading(c.name), signed: signed.has(s(c.id)) || inEfc, open: now >= w.opens && now <= w.closes, opens: w.opens, closes: w.closes,
         count: Object.values(day.booked[s(c.id)] ?? {}).filter(Boolean).length }; }) };
 }
 
@@ -163,6 +166,7 @@ Deno.serve(async (req) => {
         const results = [];
         for (const sid of want) {
           const cl = day.classes.find((x) => s(x.id) === sid); if (!cl) { results.push({ id: sid, ok: false, error: "That class isn't on today" }); continue; }
+          if (!byStaff && isGrading(cl.name)) { results.push({ id: sid, ok: false, booking: true, error: "Booking required" }); continue; }
           const w = winOf(cl); if (!byStaff && (now < w.opens || now > w.closes)) { results.push({ id: sid, ok: false, error: now < w.opens ? "Sign-in hasn't opened yet" : "Sign-in has closed" }); continue; }
           results.push(await signIn(dev, m, cl, byStaff, st.efcOn));
         }
