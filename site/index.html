@@ -599,7 +599,7 @@
     function paintDash(j) {
         var el = $('tabDash');
         if (!j || !j.ok) { el.innerHTML = '<p class="msg err">' + esc((j && j.error) || 'Could not load.') + (j && j.detail ? '<br><small>' + esc(j.detail) + '</small>' : '') + '</p>'; return; }
-        DJ = j; var N = j.needs || {}, W = j.week || {}, T = j.totals, B = j.by;
+        DJ = j; var N = j.needs || {}, W = j.week || {}, T = j.totals, B = j.by; if (!window.__osWarmed && j.me && j.me.hub) { window.__osWarmed = 1; setTimeout(function () { try { SWR.warm(); } catch (e) {} }, 3000); } // 8 Dec 2026: fill this device's copies
         var sod = new Date(); sod.setHours(0, 0, 0, 0); var now = Date.now(), tr = j.trials || [];
         var toFinish = tr.filter(function (t) { return t.t >= sod.getTime() && t.t < now && !t.walkin && (!t.status || t.status === 'No update'); }).length;
         var wkTrials = tr.filter(function (t) { return t.t >= sod.getTime() - 6 * 864e5 && t.t < sod.getTime() + 864e5 && !t.walkin; }).length;
@@ -2098,7 +2098,19 @@
       var redrawT = null;
       function redrawNow() { var y = window.scrollY, v = CUR; if (v.indexOf('hub:') === 0) return; go(v); setTimeout(function () { window.scrollTo(0, y); }, 60); setTimeout(function () { window.scrollTo(0, y); }, 600); }
       function redraw() { clearTimeout(redrawT); redrawT = setTimeout(function () { if (busy()) chip(); else redrawNow(); }, 400); }
-      return { READ: READ, LOOK: LOOK, plain: plain, keyOf: keyOf, strip: strip, get: get, put: put, stale: stale, redraw: redraw, MAXAGE: MAXAGE, QUIET: QUIET };
+      /* so the first open of the day is instant too: after sign-in (and every 10 minutes while AMA OS is on screen) the main screens are
+         fetched quietly, two at a time, into this device's copies. Screens someone can't use are simply refused by the server and skipped. */
+      var WARM = [{ kind: 'myday' }, { kind: 'approvals' }, { kind: 'mywork' }, { kind: 'chaselist' }, { kind: 'followups' }, { kind: 'replylist' }, { kind: 'nmlist' }, { kind: 'abslist' },
+        { kind: 'holdlist' }, { kind: 'cxlist' }, { kind: 'reqlist' }, { kind: 'reflist' }, { kind: 'stocklist' }, { kind: 'pvlist' }, { kind: 'trialopts' }, { kind: 'links' }, { kind: 'shifts' }, { kind: 'hubreq' }, { kind: 'printreq' }];
+      var warming = false;
+      function warm() {
+        if (warming || document.visibilityState !== 'visible' || !who()) return; warming = true;
+        var todo = WARM.filter(function (b) { var h = get(keyOf(b)); return !h || Date.now() - h.t > 600000; }), i = 0;
+        var next = function () { if (i >= todo.length) { warming = false; return; } var b = todo[i++]; return api('amaos-dash', { act: 'hub', body: b, fresh: true }).then(function (r) { if (r && r.ok) put(keyOf(b), r); }).catch(function () {}).then(next); };
+        Promise.all([next(), next()]).then(function () { warming = false; });
+      }
+      setInterval(warm, 600000); document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') setTimeout(warm, 2000); });
+      return { READ: READ, LOOK: LOOK, plain: plain, keyOf: keyOf, strip: strip, get: get, put: put, stale: stale, redraw: redraw, warm: warm, MAXAGE: MAXAGE, QUIET: QUIET };
     })();
     /* the hub screens running inside AMA OS (hubscreens.js) */
     window.AMAOS_HUBACT = function (b) {
