@@ -126,9 +126,31 @@
   .rc{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-bottom:12px}
   .rc h4{margin:0 0 8px;font:700 20px var(--display);display:flex;gap:10px;align-items:baseline} .rc h4 small{font:500 14px var(--body);color:var(--faint)}
   .rp{display:flex;align-items:center;gap:12px;padding:8px 0;border-top:1px solid var(--line)}
-  .rp b{flex:1;font-weight:600} .rp span{font-size:13px;color:var(--faint)} .rp .x{background:none;border:1px solid #a4503d;color:#ffd2c6;border-radius:10px;padding:6px 12px;font-size:14px}
+  .rp .av.sm{width:36px;height:36px;font-size:14px} .rp b{flex:1;font-weight:600} .rp span{font-size:13px;color:var(--faint)} .rp .x{background:none;border:1px solid #a4503d;color:#ffd2c6;border-radius:10px;padding:6px 12px;font-size:14px}
   .tag{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;border-radius:999px;padding:2px 8px;background:var(--raise);color:var(--sub)}
   .tag.bad{background:#3a1a12;color:#ffb4a3} .tag.ok{background:#163a25;color:var(--green-t)}
+  /* the photo wall */
+  .hhead{display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:10px} .hhead > div{flex:1;min-width:260px}
+  .typebtn{background:var(--panel);border:1.5px solid var(--line2);border-radius:14px;padding:12px 18px;font-weight:600;font-size:17px;color:var(--text);display:flex;align-items:center;gap:8px}
+  .typebtn:active{border-color:var(--gold)}
+  .ctabs{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px} .ctabs button{background:var(--panel);border:1.5px solid var(--line2);border-radius:14px;padding:10px 16px;text-align:left}
+  .ctabs button b{display:block;font:700 20px/1.1 var(--display)} .ctabs button span{font-size:13px;color:var(--sub)}
+  .ctabs button.on{border-color:var(--gold);background:#1d1a0b;box-shadow:0 0 0 2px rgba(245,197,24,.2)}
+  .az{display:flex;gap:4px;flex-wrap:wrap;margin:0 0 12px} .az button{min-width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--panel);font-weight:700;color:var(--sub)}
+  .az button.on{background:var(--gold);color:var(--on-gold);border-color:var(--gold)} .az button:disabled{opacity:.3}
+  .faces{display:grid;grid-template-columns:repeat(auto-fill,minmax(136px,1fr));gap:12px}
+  .face{position:relative;background:var(--panel);border:1.5px solid var(--line);border-radius:18px;padding:14px 8px 12px;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;transition:transform .08s}
+  .face:active{transform:scale(.95);border-color:var(--gold)}
+  .face .av{width:84px;height:84px;font-size:28px} .face .nm{font-weight:600;font-size:16px;line-height:1.2}
+  .face.in{border-color:var(--green);background:#11261a} .face.in .av{opacity:.75}
+  .face .ck{position:absolute;top:10px;right:10px;width:28px;height:28px;border-radius:50%;background:var(--green);display:grid;place-items:center}
+  .face.busy{opacity:.5;pointer-events:none}
+  .nowall{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:22px;text-align:center;color:var(--sub);margin-bottom:14px}
+  .nowall b{color:var(--text);font:700 24px var(--display);display:block;margin-bottom:4px}
+  .after{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:18px}
+  .after .btn{font-size:17px;padding:12px 18px;display:flex;align-items:center;gap:10px} .after .btn .av{width:36px;height:36px;font-size:14px}
+  .after .undo{background:none;border:1px solid var(--line2);color:var(--sub)}
+  .queued{font-size:12px;font-weight:700;color:var(--on-gold);background:#e8a948;border-radius:999px;padding:3px 10px}
   .toast{position:fixed;left:50%;bottom:30px;transform:translateX(-50%);background:var(--raise);border:1px solid var(--line2);padding:12px 18px;border-radius:12px;font-weight:600;z-index:50}
   @media (max-width:860px){ .me{grid-template-columns:1fr} .k{height:54px;font-size:21px} .cls .tm{min-width:90px;font-size:24px} }
 </style>
@@ -136,7 +158,7 @@
 <body>
 <div class="top"><img src="https://assets.cdn.filesafe.space/mJHWOMMUzCTf7U6UVESA/media/6abcae596c64b8e488a7587f.png" alt="">
   <h1>Class check-in</h1><span class="where" id="where"></span><span class="practice" id="practice" hidden title="Sign-ins are kept in AMA OS only for now, not sent to EFC">Practice</span>
-  <span class="clock" id="clock"></span><button class="staffbtn" id="staffBtn" hidden>Staff</button></div>
+  <span class="queued" id="queued" hidden></span><span class="clock" id="clock"></span><button class="staffbtn" id="staffBtn" hidden>Staff</button></div>
 <main id="main"><div class="wrap"><p class="sub">Loading…</p></div></main>
 <dialog id="pinDlg"><h3>Staff PIN</h3><p id="pinWhy">Enter the school's staff PIN.</p><div class="pin" id="pinDots"></div><div class="err" id="pinErr"></div>
   <div class="keys" id="pinKeys"></div><button class="back" id="pinCancel">Cancel</button></dialog>
@@ -161,7 +183,36 @@
       (w ? '<span>' + STAR.replace('width="20" height="20"', 'width="14" height="14"') + w.balance + ' to spend</span>' : '') + '</div>' +
       (w && w.next ? '<div style="margin-top:6px;font-size:13px">' + (w.next.s - w.balance) + ' more for ' + esc(w.next.t) + '</div>' : '') + '</div>'; };
   const mt12 = (mins) => t12(Math.floor(mins / 60) + ':' + (mins % 60));
+  /* photos: fetched once and kept while the page runs */
+  const PH = {}, phWant = new Set(); let phT = 0;
+  const av = (id, name, cls) => '<span class="av' + (cls ? ' ' + cls : '') + '" data-ph="' + esc(id) + '">' + (PH[id] ? '<img alt="" src="' + esc(PH[id]) + '">' : esc(initials(name))) + '</span>';
+  function wantPh(ids) { ids.forEach((id) => { if (id && PH[id] === undefined) phWant.add(id); }); clearTimeout(phT); if (phWant.size) phT = setTimeout(fetchPh, 60); }
+  async function fetchPh() {
+    const ids = [...phWant].slice(0, 60); ids.forEach((id) => phWant.delete(id)); if (!ids.length) return;
+    try { const r = await call({ act: 'photos', ids }); ids.forEach((id) => { PH[id] = (r.photos || {})[id] || ''; }); paintPh(); } catch (e) { ids.forEach((id) => { delete PH[id]; }); }
+    if (phWant.size) fetchPh();
+  }
+  function paintPh() { document.querySelectorAll('[data-ph]').forEach((el) => { const u = PH[el.dataset.ph]; if (u && !el.querySelector('img')) el.innerHTML = '<img alt="" src="' + esc(u) + '">'; }); }
+  /* a little sound and buzz: two notes for a sign-in, four for a level-up, low for a problem */
+  let AC = null;
+  function chime(kind) {
+    try { AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+      const notes = kind === 'big' ? [523, 659, 784, 1047] : kind === 'bad' ? [330, 247] : [659, 988];
+      notes.forEach((f, i) => { const o = AC.createOscillator(), g = AC.createGain(), at = AC.currentTime + i * 0.11; o.type = 'triangle'; o.frequency.value = f;
+        g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.22, at + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.38); o.connect(g); g.connect(AC.destination); o.start(at); o.stop(at + 0.42); });
+      if (navigator.vibrate) navigator.vibrate(kind === 'bad' ? [80, 60, 80] : 60); } catch (e) {}
+  }
+  /* sign-ins made while the internet is down are kept on the tablet and sent when it is back (judged at the time they were tapped) */
+  const QK = 'amaCheckinQueue'; let queue = []; try { queue = JSON.parse(localStorage.getItem(QK) || '[]') || []; } catch (e) {}
+  const saveQ = () => { localStorage.setItem(QK, JSON.stringify(queue)); const q = $('queued'); q.hidden = !queue.length; q.textContent = queue.length + ' waiting to send'; };
+  let flushing = false;
+  async function flush() {
+    if (flushing || !queue.length || !device) return; flushing = true;
+    try { while (queue.length) { const x = queue[0]; if (Date.now() - x.at > 2 * 3600e3) { queue.shift(); saveQ(); continue; }
+      try { await call(x); } catch (e) { break; } queue.shift(); saveQ(); } } finally { flushing = false; }
+  }
   let device = localStorage.getItem(KEY) || '', st = null, view = 'home', typed = '', results = [], me = null, picked = new Set(), staff = null, staffAt = 0, idle = 0, searchSeq = 0;
+  let FACES = [], fClass = '', fLetter = '', mode = 'wall', SIGNINS = [], SIBS = [], ALREADY = false, OFFLINE = false;
 
   async function call(body) {
     const r = await fetch(URL_, { method: 'POST', headers: { 'content-type': 'application/json', apikey: CFG.supabaseAnonKey || '', Authorization: 'Bearer ' + (CFG.supabaseAnonKey || '') },
@@ -208,7 +259,14 @@
       const r = await call({ act: 'state', fresh: !!fresh }); if (!r.ok) return;
       st = r; $('where').textContent = r.school + (r.name ? ' · ' + r.name : ''); $('practice').hidden = !!r.efcOn; $('staffBtn').hidden = false;
       if (view === 'home') drawSoon();
+      await loadFaces();
     } catch (e) { /* forget() already showed the connect screen if the tablet was disconnected */ }
+  }
+  async function loadFaces() {
+    try { const r = await call({ act: 'faces' }); if (!r.ok) return; FACES = r.classes || [];
+      if (!FACES.some((c) => String(c.id) === fClass)) { fClass = FACES.length ? String(FACES[0].id) : ''; fLetter = ''; }
+      if (view === 'home') drawWall();
+    } catch (e) {}
   }
   function drawSoon() {
     const bd = $('board'); if (bd) { const B = (st && st.board) || []; bd.hidden = !B.length; bd.innerHTML = '<b>' + STAR + ' Top stars this week</b>' + B.map((x, i) => '<span>' + (i + 1) + '. <i>' + esc(x.name) + '</i> ' + x.stars + '</span>').join(''); }
@@ -221,27 +279,62 @@
   /* ---------- the student's screens ---------- */
   const ROWS = ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'];
   function home() {
-    view = 'home'; me = null; picked = new Set(); typed = ''; results = [];
-    main.innerHTML = '<div class="wrap"><h2 class="big">Type your name</h2><p class="sub">Type the first few letters of your first name, then tap your name.</p>' +
-      '<div class="soon" id="soon"></div><div class="board" id="board" hidden></div><div class="typed ph" id="typed"></div><div class="results" id="results"></div>' +
+    view = 'home'; me = null; picked = new Set(); typed = ''; results = []; mode = 'wall';
+    main.innerHTML = '<div class="wrap"><div class="hhead"><div><h2 class="big" id="hTitle">Tap your photo</h2><p class="sub" id="hSub" style="margin:0"></p></div>' +
+      '<button class="typebtn" id="typeBtn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg><span id="typeLbl">Type my name instead</span></button></div>' +
+      '<div class="soon" id="soon"></div><div class="board" id="board" hidden></div><div id="wall"></div>' +
+      '<div id="typeBox" hidden><div class="typed ph" id="typed"></div><div class="results" id="results"></div>' +
       '<div class="kb" id="kb">' + ROWS.map((r) => '<div class="kr">' + r.split('').map((l) => '<button class="k" data-k="' + l + '">' + l + '</button>').join('') + '</div>').join('') +
-      '<div class="kr"><button class="k wide" data-k="clear">Clear</button><button class="k sp" data-k=" ">Space</button><button class="k wide" data-k="del">⌫</button></div></div></div>';
+      '<div class="kr"><button class="k wide" data-k="clear">Clear</button><button class="k sp" data-k=" ">Space</button><button class="k wide" data-k="del">⌫</button></div></div></div></div>';
     $('kb').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; const k = b.dataset.k;
       typed = k === 'clear' ? '' : k === 'del' ? typed.slice(0, -1) : (typed + k).replace(/^ +/, '').replace(/ {2,}/g, ' ').slice(0, 30); drawTyped(); search(); };
     $('results').onclick = (e) => { const b = e.target.closest('[data-id]'); if (b) openStudent(b.dataset.id); };
-    drawTyped(); drawResults(); drawSoon();
+    $('typeBtn').onclick = () => { mode = mode === 'type' ? 'wall' : 'type'; typed = ''; results = []; drawTyped(); drawResults(); drawWall(); };
+    $('wall').onclick = (e) => {
+      const tab = e.target.closest('[data-cl]'); if (tab) { fClass = tab.dataset.cl; fLetter = ''; drawWall(); return; }
+      const lt = e.target.closest('[data-l]'); if (lt) { fLetter = fLetter === lt.dataset.l ? '' : lt.dataset.l; drawWall(); return; }
+      const f = e.target.closest('.face[data-id]'); if (!f) return;
+      const c = FACES.find((x) => String(x.id) === fClass), p = c && c.people.find((x) => x.id === f.dataset.id); if (!c || !p) return;
+      if (p.signed) { toast(first(p.name) + ', you are already signed in. Have a great class!'); return; }
+      f.classList.add('busy'); quickSign(p, c);
+    };
+    drawTyped(); drawResults(); drawSoon(); drawWall();
+  }
+  /* the photo wall: everyone expected in the class open now; one tap signs you in */
+  function drawWall() {
+    const w = $('wall'); if (!w) return;
+    const hasWall = FACES.some((c) => c.people.length);
+    const typing = mode === 'type' || !hasWall;
+    $('typeBox').hidden = !typing; $('typeLbl').textContent = typing ? (hasWall ? 'Back to photos' : 'Type my name') : 'Type my name instead';
+    $('typeBtn').hidden = !hasWall && typing;
+    $('hTitle').textContent = typing ? 'Type your name' : 'Tap your photo';
+    $('hSub').textContent = typing ? 'Type the first few letters of your first name, then tap your name.' : "Can't see yourself? Tap Type my name instead.";
+    if (typing) { w.innerHTML = !hasWall && st && !(st.classes || []).some((c) => c.open) ? nextUp() : ''; return; }
+    const c = FACES.find((x) => String(x.id) === fClass) || FACES[0]; if (!c) { w.innerHTML = ''; return; }
+    let ppl = c.people; const letters = [...new Set(ppl.map((p) => (p.name[0] || '').toUpperCase()))].sort();
+    if (fLetter) ppl = ppl.filter((p) => (p.name[0] || '').toUpperCase() === fLetter);
+    w.innerHTML = (FACES.length > 1 ? '<div class="ctabs">' + FACES.map((x) => '<button data-cl="' + esc(x.id) + '" class="' + (String(x.id) === String(c.id) ? 'on' : '') + '"><b>' + t12(x.start) + ' ' + esc(x.name) + '</b><span>' + x.people.filter((p) => p.signed).length + ' of ' + x.people.length + ' in</span></button>').join('') + '</div>'
+        : '<p class="sub" style="margin:0 0 10px"><b style="color:var(--text)">' + t12(c.start) + ' ' + esc(c.name) + '</b> · ' + c.people.filter((p) => p.signed).length + ' of ' + c.people.length + ' in so far</p>') +
+      (c.people.length > 24 ? '<div class="az">' + letters.map((l) => '<button data-l="' + esc(l) + '" class="' + (fLetter === l ? 'on' : '') + '">' + esc(l) + '</button>').join('') + '</div>' : '') +
+      '<div class="faces">' + ppl.map((p) => '<button class="face' + (p.signed ? ' in' : '') + '" data-id="' + esc(p.id) + '">' + av(p.id, p.name) + '<span class="nm">' + esc(p.name) + '</span>' +
+        (p.signed ? '<span class="ck"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>' : '') + '</button>').join('') + '</div>';
+    wantPh(ppl.filter((p) => p.ph).map((p) => p.id));
+  }
+  function nextUp() {
+    const n = ((st && st.classes) || []).find((c) => !c.open);
+    return '<div class="nowall"><b>' + (n ? 'Next: ' + t12(n.start) + ' ' + esc(n.name) : 'No more classes today') + '</b>' + (n ? 'Sign-in opens 30 minutes before class.' : 'See you next time!') + '</div>';
   }
   function drawTyped() { const el = $('typed'); el.className = 'typed' + (typed ? '' : ' ph'); el.innerHTML = (typed ? esc(typed) : 'Your name') + '<span class="caret"></span>'; }
   function drawResults() {
     const el = $('results'); if (!el) return;
     const n = typed.replace(/ /g, '').length;
     el.innerHTML = n < 2 ? '<div class="empty">' + (n ? 'Keep typing…' : '') + '</div>' : !results.length ? '<div class="empty">No one found. Check the spelling, or see a member of staff.</div>' :
-      results.map((r) => '<button class="res" data-id="' + esc(r.id) + '"><span class="av">' + esc(initials(r.name)) + '</span><div><b>' + esc(r.name) + '</b><span>' + esc(r.prog || '') + (r.away ? ' · ' + esc(r.away) : '') + '</span></div></button>').join('');
+      results.map((r) => '<button class="res" data-id="' + esc(r.id) + '">' + av(r.id, r.name) + '<div><b>' + esc(r.name) + '</b><span>' + esc(r.prog || '') + (r.away ? ' · ' + esc(r.away) : '') + '</span></div></button>').join('');
   }
   let sTimer = 0;
   function search() {
     clearTimeout(sTimer); if (typed.replace(/ /g, '').length < 2) { results = []; drawResults(); return; }
-    sTimer = setTimeout(async () => { const my = ++searchSeq; try { const r = await call({ act: 'search', q: typed }); if (my === searchSeq && view === 'home') { results = r.results || []; drawResults(); } } catch (e) { toast(e.message); } }, 180);
+    sTimer = setTimeout(async () => { const my = ++searchSeq; try { const r = await call({ act: 'search', q: typed }); if (my === searchSeq && view === 'home') { results = r.results || []; drawResults(); wantPh(results.map((x) => x.id)); } } catch (e) { toast(e.message); } }, 180);
   }
   async function openStudent(id, all) {
     view = 'student'; main.innerHTML = '<div class="wrap"><p class="sub">Finding your classes…</p></div>';
@@ -276,16 +369,30 @@
   }
   async function doSign() {
     $('signGo').disabled = true; $('signGo').textContent = 'Signing in…';
+    const label = (id) => { const c = (me.classes || []).find((x) => String(x.id) === String(id)); return c ? t12(c.start) + ' ' + c.name : 'Class'; };
+    sendSign(me.id, me.name, [...picked], label);
+  }
+  /* one tap on the photo wall: straight in (with Undo on the next screen) */
+  function quickSign(p, c) { me = { id: p.id, name: p.name }; sendSign(p.id, p.name, [String(c.id)], () => t12(c.start) + ' ' + c.name); }
+  async function sendSign(id, name, sessions, label) {
+    const body = { act: 'signin', id, sessions }; if (isStaff()) body.pin = staff;
+    SIGNINS = []; SIBS = []; ALREADY = false; OFFLINE = false; STARS_NOW = null;
     try {
-      const body = { act: 'signin', id: me.id, sessions: [...picked] }; if (isStaff()) body.pin = staff;
       const r = await call(body);
       if (r.pinError) { staff = null; drawStaffBtn(); done(false, r.pinError); return; }
-      const names = (id) => { const c = (me.classes || []).find((x) => String(x.id) === String(id)); return c ? t12(c.start) + ' ' + c.name : 'Class'; };
       const good = (r.results || []).filter((x) => x.ok), bad = (r.results || []).filter((x) => !x.ok);
-      STARS_NOW = r.stars || null;
-      if (!bad.length) done(true, '', good.map((x) => names(x.id)));
-      else done(false, bad.map((x) => names(x.id) + ': ' + (x.error || 'not signed in')).join('. ') + '. Please see a member of staff.', good.map((x) => names(x.id)));
-    } catch (e) { done(false, e.message); }
+      STARS_NOW = r.stars || null; SIBS = r.siblings || []; me = me || {}; me.name = r.name || name;
+      SIGNINS = good.filter((x) => x.signin && !x.already).map((x) => x.signin); ALREADY = good.length > 0 && good.every((x) => x.already);
+      good.forEach((x) => FACES.forEach((c) => { if (String(c.id) === String(x.id)) c.people.forEach((pp) => { if (pp.id === id) pp.signed = true; }); }));
+      if (!bad.length) done(true, '', good.map((x) => label(x.id)));
+      else done(false, bad.map((x) => label(x.id) + ': ' + (x.error || 'not signed in')).join('. ') + '. Please see a member of staff.', good.map((x) => label(x.id)));
+    } catch (e) {
+      if (e instanceof TypeError) { // no internet: keep it on the tablet and send it when the connection is back
+        queue.push(Object.assign({}, body, { at: Date.now() })); saveQ(); OFFLINE = true; me = me || {}; me.name = name;
+        FACES.forEach((c) => { if (sessions.includes(String(c.id))) c.people.forEach((pp) => { if (pp.id === id) pp.signed = true; }); });
+        done(true, 'Saved on this tablet. It will be sent when the internet is back.', sessions.map(label));
+      } else done(false, e.message);
+    }
   }
   let doneTimer = 0, STARS_NOW = null;
   /* what the student just won: stars, any badge or streak bonus, a level-up, and the bar to the next level */
@@ -304,17 +411,26 @@
     view = 'done'; clearTimeout(doneTimer); if (!ok) STARS_NOW = null; const S = STARS_NOW;
     main.innerHTML = '<div class="wrap"><div class="ok' + (ok ? '' : ' bad') + '"><div class="tick"><svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">' +
       (ok ? '<path d="M5 12.5l4.5 4.5L19 7.5"/>' : '<path d="M6 6l12 12M18 6L6 18"/>') + '</svg></div>' +
-      '<h2>' + (ok ? 'Have a great class, ' + esc(first(me && me.name)) + '!' : 'Not signed in') + '</h2>' +
+      '<h2>' + (ok ? (ALREADY ? 'You\u2019re already in, ' : 'Have a great class, ') + esc(first(me && me.name)) + '!' : 'Not signed in') + '</h2>' +
       (list && list.length ? '<p>' + list.map((x) => '<span class="chip">' + esc(x) + '</span>').join('') + '</p>' : '') +
       (msg ? '<p>' + esc(msg) + '</p>' : '') +
       (ok && S && S.earned ? celebrate(S) : '') +
-      '<button class="back" id="doneBack" style="max-width:300px">Done</button></div></div>';
+      '<div class="after">' + (ok ? SIBS.map((x) => '<button class="btn gold" data-sib="' + esc(x.id) + '">' + av(x.id, x.name) + 'Sign in ' + esc(first(x.name)) + ' too</button>').join('') : '') +
+      (ok && SIGNINS.length ? '<button class="btn undo" id="undoBtn">Not me? Undo</button>' : '') + '<button class="btn" id="doneBack">Done</button></div></div></div>';
     if (ok && S && S.earned) { // the big star replaces the tick, and the level bar fills up from where it was
       const tk = main.querySelector('.tick'); if (tk) tk.outerHTML = '<div class="burst"><div class="big">' + STAR.replace('width="20" height="20"', '') + '</div><div class="num">+' + S.earned + '</div>' +
         Array.from({ length: 16 }, (_, i) => { const a = i / 16 * 6.283, r = 120 + (i % 3) * 30; return '<i style="--x:' + Math.round(Math.cos(a) * r) + 'px;--y:' + Math.round(Math.sin(a) * r) + 'px;animation-delay:' + (0.15 + (i % 4) * 0.05) + 's;background:' + (i % 3 ? '#f5c518' : '#fff3b0') + '"></i>'; }).join('') + '</div>';
       const bar = $('progBar'); if (bar) requestAnimationFrame(() => requestAnimationFrame(() => { bar.style.width = bar.dataset.to + '%'; }));
     }
-    $('doneBack').onclick = home; doneTimer = setTimeout(() => { if (view === 'done') home(); }, !ok ? 12000 : S && (S.levelUp || (S.unlocked || []).length) ? 9000 : S && S.earned ? 6000 : 4000);
+    chime(!ok ? 'bad' : S && (S.levelUp || (S.unlocked || []).length) ? 'big' : 'ok');
+    wantPh(SIBS.map((x) => x.id));
+    main.querySelectorAll('[data-sib]').forEach((b) => { b.onclick = () => { // a brother or sister: straight in if they're on the photo wall, else choose their class
+      const sid = b.dataset.sib, c = FACES.find((x) => x.people.some((pp) => pp.id === sid && !pp.signed)), p = c && c.people.find((pp) => pp.id === sid);
+      if (c && FACES.filter((x) => x.people.some((pp) => pp.id === sid && !pp.signed)).length === 1) quickSign(p, c); else openStudent(sid); }; });
+    if ($('undoBtn')) $('undoBtn').onclick = async () => { const ids = SIGNINS; SIGNINS = [];
+      try { const r = await call({ act: 'undo', signins: ids }); if (r.note) alert(r.note); toast(r.ok ? 'Undone. Tap your own photo.' : 'Too late to undo here. Please see a member of staff.'); } catch (e) { toast(e.message); }
+      loadFaces(); home(); };
+    $('doneBack').onclick = home; doneTimer = setTimeout(() => { if (view === 'done') home(); }, !ok ? 12000 : SIBS.length ? 15000 : S && (S.levelUp || (S.unlocked || []).length) ? 9000 : S && S.earned ? 6000 : 5000);
     refresh();
   }
 
@@ -358,10 +474,14 @@
       if (r.pinError) { staff = null; drawStaffBtn(); home(); toast(r.pinError); return; }
       const el = $('roster'); if (!el) return;
       el.innerHTML = !(r.classes || []).length ? '<p class="sub">No classes in EFC today.</p>' : r.classes.map((c) => '<div class="rc"><h4>' + t12(c.start) + ' ' + esc(c.name) + ' <small>' + c.people.length + ' in</small></h4>' +
-        (c.people.length ? c.people.map((p) => '<div class="rp"><b>' + esc(p.student) + '</b>' +
+        (c.people.length ? c.people.map((p) => '<div class="rp">' + av(p.member_id, p.student, 'sm') + '<b>' + esc(p.student) + '</b>' +
           (p.efc ? '<span class="tag">In EFC</span>' : (p.staff ? '<span class="tag">By staff</span>' : '') + (p.efcOk === false ? '<span class="tag bad" title="' + esc(p.efcResult || '') + '">EFC didn\'t take it</span>' : p.efcOk ? '<span class="tag ok">In EFC</span>' : '') +
-            '<span>' + new Date(p.at).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' }) + '</span><button class="x" data-sid="' + esc(p.signin) + '">Take out</button>') + '</div>').join('') : '<span class="sub">No one yet.</span>') + '</div>').join('');
-      el.onclick = async (e) => { const b = e.target.closest('[data-sid]'); if (!b || !confirm('Take this sign-in out?')) return;
+            '<span>' + new Date(p.at).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' }) + '</span><button class="x" data-sid="' + esc(p.signin) + '">Take out</button>') + '</div>').join('') : '<span class="sub">No one yet.</span>') +
+        ((c.waiting || []).length ? '<p class="cap" style="margin:12px 0 2px;font-size:13px">Booked in EFC, not here yet (' + c.waiting.length + ')</p>' + c.waiting.map((p) => '<div class="rp">' + av(p.member_id, p.student, 'sm') + '<b>' + esc(p.student) + '</b><button class="btn" data-in="' + esc(p.member_id) + '" data-cl="' + esc(c.id) + '">Sign in</button></div>').join('') : '') + '</div>').join('');
+      wantPh(r.classes.flatMap((c) => c.people.map((p) => p.member_id).concat((c.waiting || []).map((p) => p.member_id))));
+      el.onclick = async (e) => {
+        const g = e.target.closest('[data-in]'); if (g) { g.disabled = true; const x = await call({ act: 'signin', id: g.dataset.in, sessions: [g.dataset.cl], pin: staff }); if (x.pinError) toast(x.pinError); else if (!x.ok) toast(((x.results || [])[0] || {}).error || 'Not signed in.'); staffMenu(); loadFaces(); return; }
+        const b = e.target.closest('[data-sid]'); if (!b || !confirm('Take this sign-in out?')) return;
         const x = await call({ act: 'remove', pin: staff, signin: b.dataset.sid }); if (x.note) alert(x.note); else if (!x.ok) toast(x.pinError || 'It was already taken out.'); staffMenu(); };
     } catch (e) { toast(e.message); }
   }
@@ -371,10 +491,11 @@
     $('clock').textContent = new Date().toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit', timeZone: 'Australia/Sydney' });
     if (staff && !isStaff()) { staff = null; drawStaffBtn(); if (view === 'staff') home(); }
     if ((view === 'student' || view === 'staff') && Date.now() - idle > 60000) home(); // a student who walks away goes back to the start after a minute
-    if (view === 'home' && typed && Date.now() - idle > 30000) home();
+    if (view === 'home' && (typed || (mode === 'type' && FACES.some((c) => c.people.length))) && Date.now() - idle > 30000) home();
   }
   setInterval(tick, 1000); tick();
   setInterval(() => refresh(), 60000);
+  setInterval(flush, 20000); window.addEventListener('online', flush); saveQ(); flush();
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
   try { if (navigator.wakeLock) { const lock = () => navigator.wakeLock.request('screen').catch(() => {}); lock(); document.addEventListener('visibilitychange', () => { if (!document.hidden) lock(); }); } } catch (e) {}
   if (!device) pairView(); else { home(); refresh(true); }
