@@ -106,3 +106,40 @@ export async function holdRecord(me: { name: string }, hubRole: string, b: Row, 
   const endText = AU({ timeZone: TZ, weekday: "short", day: "numeric", month: "short", year: "numeric" }).format(new Date(end + "T12:00:00+11:00")).replace(/,/g, "");
   return { ok: true, text: (students || "Family") + " on hold until " + endText + ".", native: true };
 }
+
+// ---------------- Holds report (hub holdReport_): who is back in class after a hold ----------------
+// Attendance comes from AMA OS's own EFC copy (refreshed through the day) plus the EFC live tab, newest date wins; the hub used
+// its overnight EFC students tab, so AMA OS can show a family back in class sooner.
+export async function holdReport(me: { first: string }, tab: Tab) {
+  if (!["mark", "sarah"].includes(me.first)) return { ok: false, error: "Only Mark and Sarah can see the holds report." };
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date()), DMS = 864e5, dd = (a: string, b: string) => Math.round((new Date(a + "T12:00:00Z").getTime() - new Date(b + "T12:00:00Z").getTime()) / DMS);
+  const fmt = (d: string) => d ? AU({ timeZone: "UTC", weekday: "short", day: "numeric", month: "short" }).format(new Date(d + "T00:00:00Z")).replace(",", "") : "";
+  const key = (x: unknown) => s(x).toLowerCase().replace(/[^a-z' -]/g, " ").replace(/\s+/g, " ").trim();
+  const att: Record<string, string> = {}; let pulled = "", latest = "";
+  const put = (k: string, la: string) => { if (!k) return; if (la && (!latest || la > latest)) latest = la; if (!(k in att) || (la && (!att[k] || la > att[k]))) att[k] = la; };
+  for (const h of await sql`select data from ama_os.cache where key like 'efc_school_%'`) { const d = h.data as { at: string; rows: Row[] }; if (!pulled || d.at > pulled) pulled = d.at; d.rows.forEach((r) => put(key(r["Student"]), day(r["Last attended"]))); }
+  (await tab("EFC live", "Student")).forEach((r) => put(key(r["Student"]), day(r["Last attended"])));
+  const cut90 = Date.now() - 90 * DMS, logs = (await tab("Contact log", "Key")).map((r) => ({ t: new Date(s(r["At"])).getTime(), k: s(r["Key"]), f: s(r["Family"]), by: s(r["By"]), ty: s(r["Type"]), n: s(r["Note"]).slice(0, 300) }))
+    .filter((r) => r.k && !isNaN(r.t) && r.t >= cut90).map((r) => ({ ...r, w: AU({ timeZone: TZ, weekday: "short", day: "numeric", month: "numeric", hour: "numeric", minute: "2-digit", hour12: true }).format(new Date(r.t)).replace(",", "").replace(/(\d+)\/(\d+)/, "$1/$2").replace(/\s?(am|pm)$/i, (x) => " " + x.trim().toUpperCase()) }));
+  const out: Row[] = [];
+  for (const v of await sheetOrder(await rows("holds", "Holds"), "Holds", "Request ID")) {
+    const id = s(v["Request ID"]), st = s(v["Status"]); if (!id || /declin|awaiting|no freeze needed/i.test(st) || s(v["Extended by"])) continue;
+    const sd = day(v["Freeze starts"]), ed = day(v["Freeze ends"]); if (!sd || !ed || sd > today) continue;
+    const endsIn = dd(ed, today); if (endsIn < -42) continue;
+    const holder = s(v["Account holder"]).trim(), hk = holder.toLowerCase(), sMs = new Date(sd + "T00:00:00+11:00").getTime(), eMs = new Date(ed + "T00:00:00+11:00").getTime();
+    const cs = logs.filter((r) => (r.k === "h:" + id || (hk && r.f.toLowerCase().trim() === hk)) && r.t >= sMs - 3 * DMS && !/^Fact-finding/.test(r.ty)).sort((a, b) => b.t - a.t);
+    const nearEnd = cs.filter((r) => r.t >= eMs - 10 * DMS);
+    const kids = s(v["Students"]).split(/\s*,\s*|\s+and\s+|\s*&\s*/).map((x) => x.trim()).filter(Boolean).map((n) => { const k = key(n), la = att[k] || ""; return { n, la: la ? fmt(la) : "", back: !!(la && endsIn < 0 && la >= ed), known: k in att }; });
+    const back = kids.some((k) => k.back), stage = endsIn > 14 ? "on" : endsIn >= 0 ? "soon" : back ? "back" : "notback";
+    out.push({ id, holder, mobile: s(v["Mobile"]) ? (() => { const d = s(v["Mobile"]).replace(/\D/g, "").slice(-9); return d.length === 9 ? "0" + d.slice(0, 3) + " " + d.slice(3, 6) + " " + d.slice(6) : s(v["Mobile"]); })() : "",
+      loc: s(v["Trains at"]), reason: s(v["Reason"]), start: fmt(sd), end: fmt(ed), endsIn, stage, ext: s(v["Extends"]), by: s(v["Taken by"]),
+      efc: s(v["EFC actioned at"]) ? fmt(day(v["EFC actioned at"])) + (s(v["EFC actioned by"]) ? " by " + s(v["EFC actioned by"]) : "") : "",
+      resumed: s(v["Resumed at"]) ? fmt(day(v["Resumed at"])) + (s(v["Resumed by"]) ? " by " + s(v["Resumed by"]) : "") : "",
+      kids, n: cs.length, nearEnd: nearEnd.length, contacts: cs.slice(0, 4).map((r) => ({ w: r.w, by: r.by, ty: r.ty, n: r.n.slice(0, 140) })) });
+  }
+  const ord: Record<string, number> = { notback: 0, soon: 1, back: 2, on: 3 };
+  out.sort((a, b) => ord[s(a.stage)] - ord[s(b.stage)] || Number(a.endsIn) - Number(b.endsIn));
+  const hm = (d: Date) => AU({ timeZone: TZ, hour: "numeric", minute: "2-digit", hour12: true }).format(d).replace(/\s/g, "").toUpperCase();
+  return { ok: true, rows: out, pulled: pulled ? fmt(new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date(pulled))) + " " + hm(new Date(pulled)) : "", latest: latest ? fmt(latest) : "", at: hm(new Date()) };
+}
+import { sql } from "./amaos.ts";
