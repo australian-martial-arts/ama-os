@@ -129,24 +129,7 @@
   .rp .av.sm{width:36px;height:36px;font-size:14px} .rp b{flex:1;font-weight:600} .rp span{font-size:13px;color:var(--faint)} .rp .x{background:none;border:1px solid #a4503d;color:#ffd2c6;border-radius:10px;padding:6px 12px;font-size:14px}
   .tag{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;border-radius:999px;padding:2px 8px;background:var(--raise);color:var(--sub)}
   .tag.bad{background:#3a1a12;color:#ffb4a3} .tag.ok{background:#163a25;color:var(--green-t)}
-  /* the photo wall */
-  .hhead{display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:10px} .hhead > div{flex:1;min-width:260px}
-  .typebtn{background:var(--panel);border:1.5px solid var(--line2);border-radius:14px;padding:12px 18px;font-weight:600;font-size:17px;color:var(--text);display:flex;align-items:center;gap:8px}
-  .typebtn:active{border-color:var(--gold)}
-  .ctabs{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px} .ctabs button{background:var(--panel);border:1.5px solid var(--line2);border-radius:14px;padding:10px 16px;text-align:left}
-  .ctabs button b{display:block;font:700 20px/1.1 var(--display)} .ctabs button span{font-size:13px;color:var(--sub)}
-  .ctabs button.on{border-color:var(--gold);background:#1d1a0b;box-shadow:0 0 0 2px rgba(245,197,24,.2)}
-  .az{display:flex;gap:4px;flex-wrap:wrap;margin:0 0 12px} .az button{min-width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--panel);font-weight:700;color:var(--sub)}
-  .az button.on{background:var(--gold);color:var(--on-gold);border-color:var(--gold)} .az button:disabled{opacity:.3}
-  .faces{display:grid;grid-template-columns:repeat(auto-fill,minmax(136px,1fr));gap:12px}
-  .face{position:relative;background:var(--panel);border:1.5px solid var(--line);border-radius:18px;padding:14px 8px 12px;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;transition:transform .08s}
-  .face:active{transform:scale(.95);border-color:var(--gold)}
-  .face .av{width:84px;height:84px;font-size:28px} .face .nm{font-weight:600;font-size:16px;line-height:1.2}
-  .face.in{border-color:var(--green);background:#11261a} .face.in .av{opacity:.75}
-  .face .ck{position:absolute;top:10px;right:10px;width:28px;height:28px;border-radius:50%;background:var(--green);display:grid;place-items:center}
-  .face.busy{opacity:.5;pointer-events:none}
-  .nowall{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:22px;text-align:center;color:var(--sub);margin-bottom:14px}
-  .nowall b{color:var(--text);font:700 24px var(--display);display:block;margin-bottom:4px}
+  .res.busy{opacity:.5;pointer-events:none}
   .after{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:18px}
   .after .btn{font-size:17px;padding:12px 18px;display:flex;align-items:center;gap:10px} .after .btn .av{width:36px;height:36px;font-size:14px}
   .after .undo{background:none;border:1px solid var(--line2);color:var(--sub)}
@@ -212,7 +195,7 @@
       try { await call(x); } catch (e) { break; } queue.shift(); saveQ(); } } finally { flushing = false; }
   }
   let device = localStorage.getItem(KEY) || '', st = null, view = 'home', typed = '', results = [], me = null, picked = new Set(), staff = null, staffAt = 0, idle = 0, searchSeq = 0;
-  let FACES = [], fClass = '', fLetter = '', mode = 'wall', SIGNINS = [], SIBS = [], ALREADY = false, OFFLINE = false;
+  let SIGNINS = [], SIBS = [], ALREADY = false, OFFLINE = false;
 
   async function call(body) {
     const r = await fetch(URL_, { method: 'POST', headers: { 'content-type': 'application/json', apikey: CFG.supabaseAnonKey || '', Authorization: 'Bearer ' + (CFG.supabaseAnonKey || '') },
@@ -259,14 +242,7 @@
       const r = await call({ act: 'state', fresh: !!fresh }); if (!r.ok) return;
       st = r; $('where').textContent = r.school + (r.name ? ' · ' + r.name : ''); $('practice').hidden = !!r.efcOn; $('staffBtn').hidden = false;
       if (view === 'home') drawSoon();
-      await loadFaces();
     } catch (e) { /* forget() already showed the connect screen if the tablet was disconnected */ }
-  }
-  async function loadFaces() {
-    try { const r = await call({ act: 'faces' }); if (!r.ok) return; FACES = r.classes || [];
-      if (!FACES.some((c) => String(c.id) === fClass)) { fClass = FACES.length ? String(FACES[0].id) : ''; fLetter = ''; }
-      if (view === 'home') drawWall();
-    } catch (e) {}
   }
   function drawSoon() {
     const bd = $('board'); if (bd) { const B = (st && st.board) || []; bd.hidden = !B.length; bd.innerHTML = '<b>' + STAR + ' Top stars this week</b>' + B.map((x, i) => '<span>' + (i + 1) + '. <i>' + esc(x.name) + '</i> ' + x.stars + '</span>').join(''); }
@@ -279,50 +255,15 @@
   /* ---------- the student's screens ---------- */
   const ROWS = ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'];
   function home() {
-    view = 'home'; me = null; picked = new Set(); typed = ''; results = []; mode = 'wall';
-    main.innerHTML = '<div class="wrap"><div class="hhead"><div><h2 class="big" id="hTitle">Tap your photo</h2><p class="sub" id="hSub" style="margin:0"></p></div>' +
-      '<button class="typebtn" id="typeBtn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg><span id="typeLbl">Type my name instead</span></button></div>' +
-      '<div class="soon" id="soon"></div><div class="board" id="board" hidden></div><div id="wall"></div>' +
-      '<div id="typeBox" hidden><div class="typed ph" id="typed"></div><div class="results" id="results"></div>' +
+    view = 'home'; me = null; picked = new Set(); typed = ''; results = [];
+    main.innerHTML = '<div class="wrap"><h2 class="big">Type your name</h2><p class="sub">Type the first few letters of your first name, then tap your name.</p>' +
+      '<div class="soon" id="soon"></div><div class="board" id="board" hidden></div><div class="typed ph" id="typed"></div><div class="results" id="results"></div>' +
       '<div class="kb" id="kb">' + ROWS.map((r) => '<div class="kr">' + r.split('').map((l) => '<button class="k" data-k="' + l + '">' + l + '</button>').join('') + '</div>').join('') +
-      '<div class="kr"><button class="k wide" data-k="clear">Clear</button><button class="k sp" data-k=" ">Space</button><button class="k wide" data-k="del">⌫</button></div></div></div></div>';
+      '<div class="kr"><button class="k wide" data-k="clear">Clear</button><button class="k sp" data-k=" ">Space</button><button class="k wide" data-k="del">⌫</button></div></div></div>';
     $('kb').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; const k = b.dataset.k;
       typed = k === 'clear' ? '' : k === 'del' ? typed.slice(0, -1) : (typed + k).replace(/^ +/, '').replace(/ {2,}/g, ' ').slice(0, 30); drawTyped(); search(); };
-    $('results').onclick = (e) => { const b = e.target.closest('[data-id]'); if (b) openStudent(b.dataset.id); };
-    $('typeBtn').onclick = () => { mode = mode === 'type' ? 'wall' : 'type'; typed = ''; results = []; drawTyped(); drawResults(); drawWall(); };
-    $('wall').onclick = (e) => {
-      const tab = e.target.closest('[data-cl]'); if (tab) { fClass = tab.dataset.cl; fLetter = ''; drawWall(); return; }
-      const lt = e.target.closest('[data-l]'); if (lt) { fLetter = fLetter === lt.dataset.l ? '' : lt.dataset.l; drawWall(); return; }
-      const f = e.target.closest('.face[data-id]'); if (!f) return;
-      const c = FACES.find((x) => String(x.id) === fClass), p = c && c.people.find((x) => x.id === f.dataset.id); if (!c || !p) return;
-      if (p.signed) { toast(first(p.name) + ', you are already signed in. Have a great class!'); return; }
-      f.classList.add('busy'); quickSign(p, c);
-    };
-    drawTyped(); drawResults(); drawSoon(); drawWall();
-  }
-  /* the photo wall: everyone expected in the class open now; one tap signs you in */
-  function drawWall() {
-    const w = $('wall'); if (!w) return;
-    const hasWall = FACES.some((c) => c.people.length);
-    const typing = mode === 'type' || !hasWall;
-    $('typeBox').hidden = !typing; $('typeLbl').textContent = typing ? (hasWall ? 'Back to photos' : 'Type my name') : 'Type my name instead';
-    $('typeBtn').hidden = !hasWall && typing;
-    $('hTitle').textContent = typing ? 'Type your name' : 'Tap your photo';
-    $('hSub').textContent = typing ? 'Type the first few letters of your first name, then tap your name.' : "Can't see yourself? Tap Type my name instead.";
-    if (typing) { w.innerHTML = !hasWall && st && !(st.classes || []).some((c) => c.open) ? nextUp() : ''; return; }
-    const c = FACES.find((x) => String(x.id) === fClass) || FACES[0]; if (!c) { w.innerHTML = ''; return; }
-    let ppl = c.people; const letters = [...new Set(ppl.map((p) => (p.name[0] || '').toUpperCase()))].sort();
-    if (fLetter) ppl = ppl.filter((p) => (p.name[0] || '').toUpperCase() === fLetter);
-    w.innerHTML = (FACES.length > 1 ? '<div class="ctabs">' + FACES.map((x) => '<button data-cl="' + esc(x.id) + '" class="' + (String(x.id) === String(c.id) ? 'on' : '') + '"><b>' + t12(x.start) + ' ' + esc(x.name) + '</b><span>' + x.people.filter((p) => p.signed).length + ' of ' + x.people.length + ' in</span></button>').join('') + '</div>'
-        : '<p class="sub" style="margin:0 0 10px"><b style="color:var(--text)">' + t12(c.start) + ' ' + esc(c.name) + '</b> · ' + c.people.filter((p) => p.signed).length + ' of ' + c.people.length + ' in so far</p>') +
-      (c.people.length > 24 ? '<div class="az">' + letters.map((l) => '<button data-l="' + esc(l) + '" class="' + (fLetter === l ? 'on' : '') + '">' + esc(l) + '</button>').join('') + '</div>' : '') +
-      '<div class="faces">' + ppl.map((p) => '<button class="face' + (p.signed ? ' in' : '') + '" data-id="' + esc(p.id) + '">' + av(p.id, p.name) + '<span class="nm">' + esc(p.name) + '</span>' +
-        (p.signed ? '<span class="ck"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>' : '') + '</button>').join('') + '</div>';
-    wantPh(ppl.filter((p) => p.ph).map((p) => p.id));
-  }
-  function nextUp() {
-    const n = ((st && st.classes) || []).find((c) => !c.open);
-    return '<div class="nowall"><b>' + (n ? 'Next: ' + t12(n.start) + ' ' + esc(n.name) : 'No more classes today') + '</b>' + (n ? 'Sign-in opens 30 minutes before class.' : 'See you next time!') + '</div>';
+    $('results').onclick = (e) => { const b = e.target.closest('[data-id]'); if (b) { b.classList.add('busy'); openStudent(b.dataset.id, false, true); } };
+    drawTyped(); drawResults(); drawSoon();
   }
   function drawTyped() { const el = $('typed'); el.className = 'typed' + (typed ? '' : ' ph'); el.innerHTML = (typed ? esc(typed) : 'Your name') + '<span class="caret"></span>'; }
   function drawResults() {
@@ -336,13 +277,17 @@
     clearTimeout(sTimer); if (typed.replace(/ /g, '').length < 2) { results = []; drawResults(); return; }
     sTimer = setTimeout(async () => { const my = ++searchSeq; try { const r = await call({ act: 'search', q: typed }); if (my === searchSeq && view === 'home') { results = r.results || []; drawResults(); wantPh(results.map((x) => x.id)); } } catch (e) { toast(e.message); } }, 180);
   }
-  async function openStudent(id, all) {
+  async function openStudent(id, all, quick) {
     view = 'student'; main.innerHTML = '<div class="wrap"><p class="sub">Finding your classes…</p></div>';
     try {
       const r = await call({ act: 'student', id, all: !!all });
       if (view !== 'student') return;
       if (!r.ok) { done(false, r.error); return; }
       me = r; me.all = !!all; picked = new Set((r.classes || []).filter((c) => c.open && !c.signed && (r.classes.filter((x) => x.open && !x.signed).length === 1)).map((c) => String(c.id)));
+      const openNow = (r.classes || []).filter((c) => c.open);
+      if (quick && !isStaff() && openNow.length === 1) { // only one class open for them: straight in (Undo is on the next screen)
+        const c = openNow[0]; PH[r.id] = PH[r.id] || r.photo || '';
+        sendSign(r.id, r.name, [String(c.id)], () => t12(c.start) + ' ' + c.name); return; }
       drawStudent();
     } catch (e) { done(false, e.message); }
   }
@@ -372,8 +317,6 @@
     const label = (id) => { const c = (me.classes || []).find((x) => String(x.id) === String(id)); return c ? t12(c.start) + ' ' + c.name : 'Class'; };
     sendSign(me.id, me.name, [...picked], label);
   }
-  /* one tap on the photo wall: straight in (with Undo on the next screen) */
-  function quickSign(p, c) { me = { id: p.id, name: p.name }; sendSign(p.id, p.name, [String(c.id)], () => t12(c.start) + ' ' + c.name); }
   async function sendSign(id, name, sessions, label) {
     const body = { act: 'signin', id, sessions }; if (isStaff()) body.pin = staff;
     SIGNINS = []; SIBS = []; ALREADY = false; OFFLINE = false; STARS_NOW = null;
@@ -383,13 +326,11 @@
       const good = (r.results || []).filter((x) => x.ok), bad = (r.results || []).filter((x) => !x.ok);
       STARS_NOW = r.stars || null; SIBS = r.siblings || []; me = me || {}; me.name = r.name || name;
       SIGNINS = good.filter((x) => x.signin && !x.already).map((x) => x.signin); ALREADY = good.length > 0 && good.every((x) => x.already);
-      good.forEach((x) => FACES.forEach((c) => { if (String(c.id) === String(x.id)) c.people.forEach((pp) => { if (pp.id === id) pp.signed = true; }); }));
       if (!bad.length) done(true, '', good.map((x) => label(x.id)));
       else done(false, bad.map((x) => label(x.id) + ': ' + (x.error || 'not signed in')).join('. ') + '. Please see a member of staff.', good.map((x) => label(x.id)));
     } catch (e) {
       if (e instanceof TypeError) { // no internet: keep it on the tablet and send it when the connection is back
         queue.push(Object.assign({}, body, { at: Date.now() })); saveQ(); OFFLINE = true; me = me || {}; me.name = name;
-        FACES.forEach((c) => { if (sessions.includes(String(c.id))) c.people.forEach((pp) => { if (pp.id === id) pp.signed = true; }); });
         done(true, 'Saved on this tablet. It will be sent when the internet is back.', sessions.map(label));
       } else done(false, e.message);
     }
@@ -424,12 +365,10 @@
     }
     chime(!ok ? 'bad' : S && (S.levelUp || (S.unlocked || []).length) ? 'big' : 'ok');
     wantPh(SIBS.map((x) => x.id));
-    main.querySelectorAll('[data-sib]').forEach((b) => { b.onclick = () => { // a brother or sister: straight in if they're on the photo wall, else choose their class
-      const sid = b.dataset.sib, c = FACES.find((x) => x.people.some((pp) => pp.id === sid && !pp.signed)), p = c && c.people.find((pp) => pp.id === sid);
-      if (c && FACES.filter((x) => x.people.some((pp) => pp.id === sid && !pp.signed)).length === 1) quickSign(p, c); else openStudent(sid); }; });
+    main.querySelectorAll('[data-sib]').forEach((b) => { b.onclick = () => openStudent(b.dataset.sib, false, true); }); // a brother or sister: straight in when one class is open for them
     if ($('undoBtn')) $('undoBtn').onclick = async () => { const ids = SIGNINS; SIGNINS = [];
-      try { const r = await call({ act: 'undo', signins: ids }); if (r.note) alert(r.note); toast(r.ok ? 'Undone. Tap your own photo.' : 'Too late to undo here. Please see a member of staff.'); } catch (e) { toast(e.message); }
-      loadFaces(); home(); };
+      try { const r = await call({ act: 'undo', signins: ids }); if (r.note) alert(r.note); toast(r.ok ? 'Undone. Type your own name.' : 'Too late to undo here. Please see a member of staff.'); } catch (e) { toast(e.message); }
+      home(); };
     $('doneBack').onclick = home; doneTimer = setTimeout(() => { if (view === 'done') home(); }, !ok ? 12000 : SIBS.length ? 15000 : S && (S.levelUp || (S.unlocked || []).length) ? 9000 : S && S.earned ? 6000 : 5000);
     refresh();
   }
@@ -480,7 +419,7 @@
         ((c.waiting || []).length ? '<p class="cap" style="margin:12px 0 2px;font-size:13px">Booked in EFC, not here yet (' + c.waiting.length + ')</p>' + c.waiting.map((p) => '<div class="rp">' + av(p.member_id, p.student, 'sm') + '<b>' + esc(p.student) + '</b><button class="btn" data-in="' + esc(p.member_id) + '" data-cl="' + esc(c.id) + '">Sign in</button></div>').join('') : '') + '</div>').join('');
       wantPh(r.classes.flatMap((c) => c.people.map((p) => p.member_id).concat((c.waiting || []).map((p) => p.member_id))));
       el.onclick = async (e) => {
-        const g = e.target.closest('[data-in]'); if (g) { g.disabled = true; const x = await call({ act: 'signin', id: g.dataset.in, sessions: [g.dataset.cl], pin: staff }); if (x.pinError) toast(x.pinError); else if (!x.ok) toast(((x.results || [])[0] || {}).error || 'Not signed in.'); staffMenu(); loadFaces(); return; }
+        const g = e.target.closest('[data-in]'); if (g) { g.disabled = true; const x = await call({ act: 'signin', id: g.dataset.in, sessions: [g.dataset.cl], pin: staff }); if (x.pinError) toast(x.pinError); else if (!x.ok) toast(((x.results || [])[0] || {}).error || 'Not signed in.'); staffMenu(); return; }
         const b = e.target.closest('[data-sid]'); if (!b || !confirm('Take this sign-in out?')) return;
         const x = await call({ act: 'remove', pin: staff, signin: b.dataset.sid }); if (x.note) alert(x.note); else if (!x.ok) toast(x.pinError || 'It was already taken out.'); staffMenu(); };
     } catch (e) { toast(e.message); }
@@ -491,7 +430,7 @@
     $('clock').textContent = new Date().toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit', timeZone: 'Australia/Sydney' });
     if (staff && !isStaff()) { staff = null; drawStaffBtn(); if (view === 'staff') home(); }
     if ((view === 'student' || view === 'staff') && Date.now() - idle > 60000) home(); // a student who walks away goes back to the start after a minute
-    if (view === 'home' && (typed || (mode === 'type' && FACES.some((c) => c.people.length))) && Date.now() - idle > 30000) home();
+    if (view === 'home' && typed && Date.now() - idle > 30000) home();
   }
   setInterval(tick, 1000); tick();
   setInterval(() => refresh(), 60000);

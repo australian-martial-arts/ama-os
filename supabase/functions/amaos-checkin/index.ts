@@ -117,7 +117,7 @@ Deno.serve(async (req) => {
     }
 
     // ---------- the tablet ----------
-    if (["state", "search", "student", "signin", "staff", "remove", "roster", "faces", "photos", "undo"].includes(act)) {
+    if (["state", "search", "student", "signin", "staff", "remove", "roster", "photos", "undo"].includes(act)) {
       const dev = await deviceOf(s(b.device));
       if (!dev) return json({ ok: false, unpaired: true, error: "This tablet isn't connected. Ask a staff member for a code." }, 401);
       const st = await settingsOf(dev.school);
@@ -132,21 +132,6 @@ Deno.serve(async (req) => {
         const hits = all.filter((m) => { const n = nameKey(m["Student"]).split(" "); return words.every((w) => n.some((x) => x.startsWith(w))); })
           .sort((x, y) => (x.school === dev.school ? 0 : 1) - (y.school === dev.school ? 0 : 1) || s(x["Student"]).localeCompare(s(y["Student"]))).slice(0, 12);
         return json({ ok: true, results: hits.map((m) => ({ id: m["Member ID"], name: m["Student"], prog: groupsOf(m).join(", "), away: m.school !== dev.school ? m.school : "" })) });
-      }
-      if (act === "faces") { // the photo wall: who we expect in each class that is open now (booked in EFC, or comes to it lately)
-        const day = await dayAt(dev.school), now = minsNow(), all = await members(), ymd = ymdNow();
-        const signedRows = await sql`select session_id, member_id from ama_os.checkin_signins where school = ${dev.school} and ymd = ${ymd} and removed_at is null`;
-        const signed = new Set(signedRows.map((r) => s(r.session_id) + "|" + s(r.member_id)));
-        const recent = new Date(Date.now() - 35 * 864e5).toISOString().slice(0, 10), byId = new Map(all.map((m) => [s(m["Member ID"]), m]));
-        const havePh = new Set((await sql`select member_key from ama_os.profile_photos`).map((r) => s(r.member_key).replace(/^efc:/, "")));
-        const open = day.classes.filter((c) => { const w = winOf(c); return now >= w.opens && now <= w.closes; });
-        return json({ ok: true, classes: open.map((c) => {
-          const bk = day.booked[s(c.id)] ?? {}, ids = new Set(Object.keys(bk));
-          for (const m of all) if (m.school === dev.school && s(m["Last attended"]) >= recent && fits(groupsOf(m), s(c.name))) ids.add(s(m["Member ID"]));
-          const people = [...ids].map((id) => byId.get(id)).filter(Boolean).map((m) => { const id = s(m!["Member ID"]);
-            return { id, name: s(m!["Student"]), booked: id in bk, signed: signed.has(s(c.id) + "|" + id) || bk[id] === true, ph: havePh.has(id) }; })
-            .sort((x, y) => x.name.localeCompare(y.name)).slice(0, 150);
-          return { id: c.id, name: c.name, start: c.start, end: c.end, people }; }) });
       }
       if (act === "photos") { // photos for the tablet to keep while it runs (up to 60 at a time)
         const ids = (Array.isArray(b.ids) ? b.ids : []).map(s).filter(Boolean).slice(0, 60).map((x) => "efc:" + x);
