@@ -29,7 +29,7 @@ const hubKey = (first: string, body: Record<string, unknown>) => "hub:" + first 
 async function hubCall(who: string, mobile: string, body: Record<string, unknown>) {
   const key = Deno.env.get("AMAOS_SYNC_KEY") ?? ""; if (!key) return { ok: false, error: "AMA OS can't reach the hub yet (no sync key)." } as Record<string, unknown>;
   const r = await fetch(HUB_EXEC, { method: "POST", headers: { "content-type": "application/json" }, redirect: "follow",
-    body: JSON.stringify({ kind: "amaoswrite", key, who, act: "route", mobile, body }) });
+    body: JSON.stringify({ kind: "amaoswrite", key, who, act: "route", mobile, body }), signal: AbortSignal.timeout(100000) }).catch(() => new Response(JSON.stringify({ ok: false, error: "The hub took too long to answer. Try again." }), { status: 504 }));
   return await r.json().catch(() => ({ ok: false, error: "The hub didn't answer properly (" + r.status + ")." })) as Record<string, unknown>;
 }
 /** 7 Dec 2026: ask the hub to copy AMA OS changes into its sheets now (it also does every 5 minutes). */
@@ -38,7 +38,8 @@ async function askHubToCopy(who: string) {
   const rt = (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime; if (rt) rt.waitUntil(p); else await p;
 }
 async function hubCallAct(who: string, b: Record<string, unknown>) {
-  const r = await fetch(HUB_EXEC, { method: "POST", headers: { "content-type": "application/json" }, redirect: "follow", body: JSON.stringify({ kind: "amaoswrite", key: Deno.env.get("AMAOS_SYNC_KEY") ?? "", who, ...b }) });
+  const r = await fetch(HUB_EXEC, { method: "POST", headers: { "content-type": "application/json" }, redirect: "follow", body: JSON.stringify({ kind: "amaoswrite", key: Deno.env.get("AMAOS_SYNC_KEY") ?? "", who, ...b }), signal: AbortSignal.timeout(60000) }).catch(() => null);
+  if (!r) return { ok: false, error: "The hub took too long to answer." } as Record<string, unknown>;
   return await r.json().catch(() => ({ ok: false })) as Record<string, unknown>;
 }
 async function hubSave(ck: string, data: Record<string, unknown>) {

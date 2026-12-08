@@ -19,7 +19,8 @@ export async function contactPhone(cid: string) { return await cached("ghl_ph_" 
 export async function ghlConnected() { return !!(await token()); }
 async function ghl(path: string, q: Record<string, string | number> = {}) {
   const u = new URL(BASE + path); for (const [k, v] of Object.entries(q)) u.searchParams.set(k, String(v));
-  const r = await fetch(u, { headers: { Authorization: "Bearer " + (await token()), Version: VERSION, Accept: "application/json" } });
+  // 8 Dec 2026: never wait more than 12 seconds for GHL (one slow answer was holding Close the sale for over a minute)
+  const r = await fetch(u, { headers: { Authorization: "Bearer " + (await token()), Version: VERSION, Accept: "application/json" }, signal: AbortSignal.timeout(12000) });
   if (!r.ok) throw new Error("GHL " + path + " " + r.status);
   return await r.json();
 }
@@ -100,7 +101,7 @@ export async function promoCids() {
   return await cached("ghl_promo_cids", 600, async () => {
     const ids: string[] = [];
     for (const tag of PROMO_TAGS) for (let page = 1; page <= 20; page++) {
-      const r = await fetch(BASE + "/contacts/search", { method: "POST", headers: { Authorization: "Bearer " + (await token()), Version: VERSION, Accept: "application/json", "content-type": "application/json" },
+      const r = await fetch(BASE + "/contacts/search", { signal: AbortSignal.timeout(12000), method: "POST", headers: { Authorization: "Bearer " + (await token()), Version: VERSION, Accept: "application/json", "content-type": "application/json" },
         body: JSON.stringify({ locationId: LOCATION, pageLimit: 100, page, filters: [{ field: "tags", operator: "contains", value: tag }] }) });
       if (!r.ok) throw new Error("GHL search " + r.status);
       const cs = ((await r.json()).contacts ?? []) as { id: string }[]; cs.forEach((c) => { if (!ids.includes(c.id)) ids.push(c.id); }); if (cs.length < 100) break;
@@ -252,7 +253,7 @@ export async function replyTrialCids() {
 /** A contact's name and phone (null if deleted in GHL), cached 15 minutes. */
 export async function contactBasic(cid: string) {
   return await cached("ghl_cb_" + cid, 900, async () => {
-    const r = await fetch(BASE + "/contacts/" + cid, { headers: { Authorization: "Bearer " + (await token()), Version: VERSION, Accept: "application/json" } });
+    const r = await fetch(BASE + "/contacts/" + cid, { signal: AbortSignal.timeout(12000), headers: { Authorization: "Bearer " + (await token()), Version: VERSION, Accept: "application/json" } });
     if (r.status === 404 || r.status === 400) return { gone: true } as Record<string, unknown>;
     if (!r.ok) throw new Error("GHL contact " + r.status);
     const c = ((await r.json()).contact ?? {}) as Record<string, unknown>;

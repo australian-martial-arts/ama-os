@@ -325,7 +325,7 @@ const dow = (d: string) => new Date(d + "T12:00:00Z").getUTCDay();
 async function workDays(first: string, hubPost: (b: Row) => Promise<Row>) {
   const k = "wdays_" + first, hit = await sql`select data, at from ama_os.cache where key = ${k}`;
   if (hit.length && Date.now() - new Date(hit[0].at as string).getTime() < 3600000) return (hit[0].data as { wd: Record<string, number> | null }).wd;
-  let wd: Record<string, number> | null = null; try { const r = await hubPost({ act: "wdays" }); wd = (r.wd as Record<string, number> | null) ?? null; } catch { return null; }
+  let wd: Record<string, number> | null = null; try { const r = await Promise.race([hubPost({ act: "wdays" }), new Promise<Row>((_, no) => setTimeout(() => no(new Error("hub slow")), 8000))]); wd = (r.wd as Record<string, number> | null) ?? null; } catch { return null; }
   await sql`insert into ama_os.cache (key, data, at) values (${k}, ${sql.json({ wd } as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`;
   return wd;
 }
