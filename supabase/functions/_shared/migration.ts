@@ -1,15 +1,16 @@
 // 8 Dec 2026 (Mark): the live "moving to AMA OS" bar at the top of AMA OS (Mark and Tate only). Update with every build,
 // together with the Progress tracker in the Claude Doc "Hub to AMA OS: what's left to move".
 export const MIGRATION = {
-  at: "2026-12-08T19:55:00+11:00",
-  actions: { total: 235, native: 71, viaHub: 119, hubOnly: 45 }, // hub actions: done by AMA OS itself / work from AMA OS but the hub does it / not in AMA OS yet
+  at: "2026-12-08T20:20:00+11:00",
+  actions: { total: 235, native: 74, viaHub: 116, hubOnly: 45 }, // hub actions: done by AMA OS itself / work from AMA OS but the hub does it / not in AMA OS yet
   lists: { native: 18, total: 18 }, // daily staff lists
   timers: { moved: 0, total: 26 },
   automations: { moved: 0, total: 21 },
   connections: ["EFC (read and write)", "GHL", "Deputy (read and write)", "Google"],
   friday: "Fri 11 Dec: every staff member works in AMA OS",
-  next: ["Staff settings, staff levels and parties owned by AMA OS (not the hub)", "Holds and cancellations actions", "Texts and timers move from the hub (from 14 Dec)"],
+  next: ["Parties owned by AMA OS (not the hub)", "Holds and cancellations actions", "Texts and timers move from the hub (from 14 Dec)"],
   recent: [
+    { at: "Tue 8 Dec, 8:20pm", what: "Staff settings owned by AMA OS: the lists (extra roles, record types, pathways, class audit lines, programmes) and each person's roles and schools, identical to the hub (39 staff). Changes are copied into the hub. Hub v576." },
     { at: "Tue 8 Dec, 7:55pm", what: "My Day's Online bookings to confirm and Trials tomorrow: confirm by phone are built by AMA OS, and recording a 24-hour call (Confirmed / Rescheduled / No answer + GHL note) is saved by AMA OS." },
     { at: "Tue 8 Dec, 7:35pm", what: "Removing a trial (duplicate, test, booked by mistake) done by AMA OS: GHL booking removed, its report cleared, logged on Trials removed. Hub v575." },
     { at: "Tue 8 Dec, 7:20pm", what: "Family attendance from EFC and Add missed class now done by AMA OS (family students + Black Belt Club / Masters Club, a student's classes this year, the day's timetable, booking and marking present). Checked identical to the hub." },
