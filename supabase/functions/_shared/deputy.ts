@@ -114,3 +114,20 @@ export async function shiftsList(who: { name: string; first: string }, tab: Tab,
   }
   return out;
 }
+
+// ---------------- Leave approve / decline (hub payLeaveAct_), written to Deputy by AMA OS ----------------
+const LEAVE_ST: Record<number, string> = { 0: "Awaiting approval", 1: "Approved", 2: "Declined", 3: "Cancelled" };
+/** Approve or decline a Deputy leave request, then log it on the hub's "Shift changes" tab (through the outbox) like the hub does. */
+export async function leaveAct(who: { name: string }, b: Record<string, unknown>, queue: (tab: string, keyCol: string, id: string, fields: Record<string, unknown>) => Promise<void>) {
+  const st = b.action === "approve" ? 1 : b.action === "decline" ? 2 : -1; if (st < 0) return { ok: false, error: "Unknown action." };
+  const note = str(b.comment).trim().slice(0, 300) || (st === 1 ? "Approved" : "Declined") + " by " + (who.name || "manager");
+  const id = Number(b.id); if (!id) return { ok: false, error: "Leave request not found in Deputy." };
+  const l = await dep("resource/Leave/" + id) as Record<string, unknown>; if (!l || !l.Id) return { ok: false, error: "Leave request not found in Deputy." };
+  await dep("resource/Leave/" + id, { method: "POST", body: JSON.stringify({ Status: st, ApprovalComment: note }) });
+  const l2 = await dep("resource/Leave/" + id) as Record<string, unknown>, okd = Number(l2?.Status) === st;
+  const m = await meta().catch(() => null);
+  await queue("Shift changes", "Deputy roster id", String(id), { At: { $date: new Date().toISOString() }, By: who.name || "?", Action: st === 1 ? "Leave approved" : "Leave declined", Person: m?.names[String(l.Employee)] ?? "", School: "",
+    Shift: str(l.DateStart).slice(0, 10) + " to " + str(l.DateEnd).slice(0, 10), Change: LEAVE_ST[st], Reason: note, Result: okd ? "Saved in Deputy (AMA OS)" : "Deputy did not confirm" }).catch(() => {});
+  LEAVE = null;
+  return okd ? { ok: true, native: true } : { ok: false, error: "Deputy did not save it. Approve or decline in Deputy (Me, Needs approval)." };
+}
