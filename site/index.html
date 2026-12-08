@@ -875,42 +875,56 @@
         $('cpSwGo').onclick = function () { var to = +$('cpIn').value; if (!to) return; hubAct({ kind: 'campswap', out: emp, 'in': to, day: day }).then(done); };
       }; });
     }
-    /* Camp helpers (preview; management): helpers book which camp days they can do, via a personal link or the shared link. Backend amaos-camphelp. */
-    var CPH = { slots: [], helpers: [] };
-    function cphLink(suffix){ return location.origin + '/camp/helpers/' + (suffix||''); }
-    function loadCampHelpers(){
-      var wrap = $('cphWrap'); if (!wrap) return;
-      Promise.all([ api('amaos-camphelp',{act:'admin_slots'}), api('amaos-camphelp',{act:'admin_helpers'}) ]).then(function(res){
-        var sj=res[0], hj=res[1];
-        if (!sj || !sj.ok){ wrap.innerHTML = '<p class="msg err">'+esc((sj&&sj.error)||'Could not load helpers.')+'</p>'; return; }
-        CPH.slots = sj.slots||[]; CPH.helpers = (hj&&hj.helpers)||[]; drawCampHelpers();
-      });
-    }
-    function drawCampHelpers(){
-      var wrap=$('cphWrap'); if(!wrap) return;
-      var days=(CPV.d&&CPV.d.days)||[];
-      var h='<p class="note">Helpers tick the camp days they can help at. Shared link: <a href="'+esc(cphLink('#join'))+'" target="_blank" rel="noopener">'+esc(cphLink('#join'))+'</a></p>';
-      h+='<button type="button" class="btn" id="cphGen" style="width:auto;padding:8px 14px">Generate slots from the '+days.length+' camp day'+(days.length===1?'':'s')+'</button> <span id="cphGenMsg" class="tsum"></span>';
-      h+='<div class="tday" style="margin-top:12px">Slots</div>';
-      h+= CPH.slots.length ? CPH.slots.map(function(s){
-          return '<div class="box" style="margin:6px 0" data-sid="'+s.slot_id+'"><b>'+esc(s.label||nice(s.slot_date))+'</b> <span class="tsum">'+esc(s.session==='all'?'':s.session)+' \u00b7 '+s.count+'/'+s.cap+'</span> '
-            +'<button type="button" class="chip cphTg">'+(s.is_open?'Close':'Open')+'</button> <button type="button" class="chip cphDel">Delete</button></div>';
-        }).join('') : '<p class="tsum">No slots yet \u2014 use Generate, or add them on the camp days.</p>';
-      h+='<div class="tday" style="margin-top:12px">Helpers</div>';
-      h+='<div class="bkf"><input id="cphName" placeholder="Add helper name"><input id="cphMob" placeholder="Mobile (optional)"><button type="button" class="btn" id="cphAdd" style="width:auto;padding:8px 14px">Add</button></div>';
-      h+= CPH.helpers.map(function(x){
-          return '<div class="box" style="margin:6px 0" data-hid="'+x.helper_id+'"><b>'+esc(x.full_name)+'</b> <span class="tsum">'+x.slots+' slot'+(x.slots===1?'':'s')+(x.active?'':' \u00b7 off')+'</span> '
-            +'<button type="button" class="chip cphCopy" data-tok="'+esc(x.token)+'">Copy link</button></div>';
-        }).join('');
-      wrap.innerHTML=h;
-      $('cphGen').onclick=function(){ var dd=(CPV.d&&CPV.d.days)||[]; if(!dd.length){ $('cphGenMsg').textContent='No camp days loaded.'; return; }
-        $('cphGen').disabled=true; $('cphGenMsg').textContent='Working\u2026';
-        api('amaos-camphelp',{act:'admin_gen', days: dd.map(function(d){ return { slot_date:d.date, label:(d.theme||d.label||'') }; })}).then(function(r){
-          $('cphGen').disabled=false; $('cphGenMsg').textContent = r&&r.ok ? ('Added '+r.added+(r.skipped?(', '+r.skipped+' already there'):'')) : ((r&&r.error)||'Failed'); if(r&&r.ok) loadCampHelpers(); }); };
-      $('cphAdd').onclick=function(){ var n=$('cphName').value.trim(); if(!n) return; api('amaos-camphelp',{act:'admin_helper_set', full_name:n, mobile:$('cphMob').value.trim()}).then(function(r){ if(r&&r.ok) loadCampHelpers(); }); };
-      Array.prototype.forEach.call(wrap.querySelectorAll('.cphCopy'),function(bn){ bn.onclick=function(){ try{ navigator.clipboard.writeText(cphLink('#'+bn.dataset.tok)); bn.textContent='Copied'; setTimeout(function(){bn.textContent='Copy link';},1000);}catch(e){} }; });
-      Array.prototype.forEach.call(wrap.querySelectorAll('.cphTg'),function(bn){ bn.onclick=function(){ var id=bn.closest('[data-sid]').dataset.sid, s=CPH.slots.filter(function(x){return x.slot_id===id;})[0]; api('amaos-camphelp',{act:'admin_slot_set',slot_id:id,slot_date:s.slot_date,session:s.session,location:s.location,label:s.label,cap:s.cap,is_open:!s.is_open,sort:s.sort}).then(function(r){ if(r&&r.ok) loadCampHelpers(); }); }; });
-      Array.prototype.forEach.call(wrap.querySelectorAll('.cphDel'),function(bn){ bn.onclick=function(){ var id=bn.closest('[data-sid]').dataset.sid; if(!confirm('Delete this slot and its sign-ups?')) return; api('amaos-camphelp',{act:'admin_slot_del',slot_id:id}).then(function(r){ if(r&&r.ok) loadCampHelpers(); }); }; });
+    /* Camp helpers (8 Dec 2026): the Toolkit's camp helpers (app.train-ama.com/camp-helpers/) shown inside AMA OS. One system: the Toolkit owns the helpers,
+       the sign-up page and Hakan's 7am text; this tab reads and changes the same data through the Toolkit's cb function (camp_helper_admin) with this sign-in.
+       Needs the Toolkit Coloured Belts "helpers", "days", "settings" or "admin" permission on the person's hub login. The old amaos-camphelp tables are no longer used here. */
+    var CPH = { days: null, view: 'days', past: false, gaps: false, q: '' };
+    function tkCb(body) { // no x-amaos-stepup header: the Toolkit function doesn't allow it
+      return sb.auth.getSession().then(function (r) { var s = r.data && r.data.session;
+        return fetch(C.supabaseUrl + '/functions/v1/cb', { method: 'POST', headers: { Authorization: 'Bearer ' + (s ? s.access_token : ''), apikey: C.supabaseAnonKey, 'content-type': 'application/json' }, body: JSON.stringify(body || {}) }).then(function (x) { return x.json(); }); })
+        .catch(function () { return { error: 'Network error. Try again.' }; }); }
+    function cphToday() { return new Date(Date.now() + 11 * 3600e3).toISOString().slice(0, 10); }
+    function loadCampHelpers() { var wrap = $('cphWrap'); if (!wrap) return; if (CPH.days) drawCampHelpers();
+      tkCb({ action: 'camp_helper_admin' }).then(function (r) { if (CPV.tab !== 'helpers' || !$('cphWrap')) return;
+        if (!r || !r.ok) { $('cphWrap').innerHTML = '<p class="msg err">' + (/not allowed|cannot use/i.test((r && r.error) || '') ? 'Your login can’t see camp helpers yet. Ask Tate for the Helpers permission in the Toolkit.' : esc((r && r.error) || 'Could not load camp helpers.')) + '</p>'; return; }
+        CPH.days = r.days || []; CPH.link = r.link || 'https://app.train-ama.com/camp-helpers/'; drawCampHelpers(); }); }
+    function cphSave(body, said) { var m = $('cphMsg'); if (m) m.textContent = 'Saving…';
+      tkCb(Object.assign({ action: 'camp_helper_admin' }, body)).then(function (r) { var m2 = $('cphMsg');
+        if (r && r.ok) { CPH.days = r.days || []; drawCampHelpers(); if ($('cphMsg')) $('cphMsg').textContent = said; } else if (m2) m2.textContent = (r && r.error) || 'Could not change it.'; }); }
+    function drawCampHelpers() {
+      var wrap = $('cphWrap'); if (!wrap || !CPH.days) return;
+      var t = cphToday(), D = CPH.days, up = D.filter(function (d) { return d.day >= t && !d.closed; }), people = {};
+      D.forEach(function (d) { d.helpers.forEach(function (x) { (people[x.helper_id] = people[x.helper_id] || { name: x.name, days: [] }).days.push(d.day); }); });
+      var ppl = Object.keys(people).map(function (k) { return people[k]; });
+      var booked = up.reduce(function (n, d) { return n + d.helpers.length; }, 0), full = up.filter(function (d) { return d.helpers.length >= d.cap; }).length,
+        none = up.filter(function (d) { return !d.helpers.length; }).length, spots = up.reduce(function (n, d) { return n + Math.max(0, d.cap - d.helpers.length); }, 0);
+      var h = '<p class="note">Helpers sign up on the Toolkit page: they type their name, pick days and can take themselves off, up to each day’s limit. Hakan gets a text at 7am on each camp day with who’s helping.</p>' +
+        '<div class="box"><b>Sign-up link for helpers</b><p class="tsum" style="word-break:break-all"><a href="' + esc(CPH.link) + '" target="_blank" rel="noopener">' + esc(CPH.link) + '</a></p><button type="button" class="chip" id="cphCopy">Copy link</button></div>' +
+        '<p class="note" style="margin-top:10px">' + ppl.length + ' helper' + (ppl.length === 1 ? '' : 's') + ' signed up · ' + booked + ' helper day' + (booked === 1 ? '' : 's') + ' booked · ' + full + ' of ' + up.length + ' days full · ' + spots + ' spot' + (spots === 1 ? '' : 's') + ' left' + (none ? ' · <b style="color:var(--err)">' + none + ' day' + (none === 1 ? '' : 's') + ' with no helpers</b>' : '') + '</p>' +
+        '<div class="chips">' + [['days', 'By day'], ['people', 'By person']].map(function (x) { return '<button type="button" class="chip" data-cphv="' + x[0] + '" aria-pressed="' + (CPH.view === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div><p class="tmsg note" id="cphMsg"></p>';
+      if (CPH.view === 'days') {
+        var rows = D.filter(function (d) { return (CPH.past || d.day >= t) && (!CPH.gaps || (!d.closed && d.helpers.length < d.cap)); });
+        h += '<p class="tsum"><label><input type="checkbox" id="cphPast"' + (CPH.past ? ' checked' : '') + '> Show past days</label> &nbsp; <label><input type="checkbox" id="cphGaps"' + (CPH.gaps ? ' checked' : '') + '> Only days needing helpers</label></p>' +
+          (rows.map(function (d) { var n = d.helpers.length;
+            return '<div class="box" style="margin:6px 0' + (d.closed ? ';opacity:.55' : '') + '"><b>' + esc(nice(d.day)) + '</b> <span class="tsum">' + esc(d.title || '') + (d.notified_at ? ' · Hakan texted' : '') + '</span>' +
+              '<p style="margin:4px 0"><b style="color:' + (n >= d.cap ? 'var(--ok,inherit)' : n ? 'inherit' : 'var(--err)') + '">' + n + ' / ' + d.cap + '</b> ' +
+              (n ? d.helpers.map(function (x) { return '<button type="button" class="chip cphRm" data-day="' + esc(d.day) + '" data-hid="' + esc(x.helper_id) + '" data-nm="' + esc(x.name) + '" title="Take off this day">' + esc(x.name) + ' ×</button>'; }).join(' ') : '<span class="tsum">No one yet</span>') + '</p>' +
+              '<p class="tsum" style="margin:2px 0">Limit <input type="number" class="cphCap" data-day="' + esc(d.day) + '" min="0" max="50" value="' + d.cap + '" style="width:64px"> &nbsp; <label><input type="checkbox" class="cphOpen" data-day="' + esc(d.day) + '"' + (d.closed ? '' : ' checked') + '> ' + (d.closed ? 'Closed' : 'Open') + '</label></p></div>'; }).join('') || '<div class="box"><p>Nothing to show.</p></div>');
+      } else {
+        var q = CPH.q.trim().toLowerCase();
+        h += '<div class="bkf"><input id="cphQ" placeholder="Search a name" value="' + esc(CPH.q) + '"></div>' +
+          (ppl.filter(function (p) { return !q || p.name.toLowerCase().indexOf(q) > -1; }).sort(function (a, b) { return b.days.length - a.days.length || a.name.localeCompare(b.name); }).map(function (p) {
+            return '<div class="box" style="margin:6px 0"><b>' + esc(p.name) + '</b> <span class="tsum">' + p.days.length + ' day' + (p.days.length === 1 ? '' : 's') + '</span><p class="tsum" style="margin:2px 0">' + p.days.sort().map(function (x) { return esc(nice(x)); }).join(' · ') + '</p></div>'; }).join('') || '<div class="box"><p>No helpers yet.</p></div>');
+      }
+      wrap.innerHTML = h;
+      $('cphCopy').onclick = function () { try { navigator.clipboard.writeText(CPH.link); $('cphCopy').textContent = 'Copied'; } catch (e) { } };
+      Array.prototype.forEach.call(wrap.querySelectorAll('[data-cphv]'), function (b) { b.onclick = function () { CPH.view = b.dataset.cphv; drawCampHelpers(); }; });
+      if ($('cphPast')) $('cphPast').onchange = function () { CPH.past = this.checked; drawCampHelpers(); };
+      if ($('cphGaps')) $('cphGaps').onchange = function () { CPH.gaps = this.checked; drawCampHelpers(); };
+      if ($('cphQ')) $('cphQ').oninput = function () { CPH.q = this.value; var p = this.selectionStart; drawCampHelpers(); var i = $('cphQ'); i.focus(); try { i.setSelectionRange(p, p); } catch (e) { } };
+      Array.prototype.forEach.call(wrap.querySelectorAll('.cphRm'), function (b) { b.onclick = function () { if (!confirm('Take ' + b.dataset.nm + ' off ' + nice(b.dataset.day) + '?')) return; cphSave({ remove: { day: b.dataset.day, helper_id: b.dataset.hid } }, 'Taken off.'); }; });
+      Array.prototype.forEach.call(wrap.querySelectorAll('.cphCap'), function (i) { i.onchange = function () { cphSave({ day_set: { day: i.dataset.day, cap: +i.value } }, 'Limit changed.'); }; });
+      Array.prototype.forEach.call(wrap.querySelectorAll('.cphOpen'), function (i) { i.onchange = function () { cphSave({ day_set: { day: i.dataset.day, closed: !i.checked } }, i.checked ? 'Day open.' : 'Day closed.'); }; });
     }
     /* Shop and stock (preview): stock at each school, low items flagged; record sold, received, moved or counted (the hub's stock log). */
     var SK = { loc: 'Marrickville' };
