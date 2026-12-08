@@ -413,7 +413,8 @@ export async function stockList(hubRole: string) {
   const items = rows.map((r) => { const q: Record<string, number> = {}, c: Record<string, number> = {};
     for (const l of STOCK2.locs) { q[l] = Number(r[l]) || 0; c[l] = ms(r[l + " counted"]); }
     return { sku: s(r["SKU"]), cat: s(r["Category"]), item: s(r["Item"]), opt: s(r["Option"]), price: Number(r["Price"]) || 0, reorder: Number(r["Reorder at"]) || 0, q, counted: c }; });
-  const lg = await tab("Stock log", "_none");
+  const lg: Row[] = await tab("Stock log", "_none");
+  for (const p of await sql`select fields from ama_os.hub_outbox where tab = 'Stock log' and op = 'add' and done_at is null order by id`) lg.push(unstamp(p.fields as Row)); // 8 Dec 2026: changes made in AMA OS not yet copied back
   const log = lg.slice(-60).reverse().map((r) => ({ t: ms(r["When"]), who: s(r["Who"]), item: s(r["Item"]), opt: s(r["Option"]), loc: s(r["Location"]), ch: Number(r["Change"]) || 0, why: s(r["Reason"]), note: s(r["Note"]), after: Number(r["After"]) || 0 }));
   const role = hubRole.toLowerCase();
   return { ok: true, locs: STOCK2.locs, reasons: STOCK2.reasons, items, log, canEdit: role !== "instructor", admin: role === "owner" || role === "full" || role === "head", native: true, copyAge: await freshness("Stock") };
@@ -454,4 +455,54 @@ export async function privateList(me: { name: string }) {
   const from62 = new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date(now - 62 * 864e5));
   return { ok: true, me: mine ? mine.name : "", months, today: t, endYmd, schools: PV2.schools, types: PV2.types, levels: PV2.levels, prices: PV2.prices, till: PV2.till, instructors: insts,
     avail: avail.filter((a) => a.date >= t.slice(0, 8) + "01"), books: books.filter((b) => b.date >= from62).sort((a, c) => (a.date + a.time).localeCompare(c.date + c.time)), open, summary: sum, sending: PV2.send, native: true };
+}
+
+/* 8 Dec 2026 (Mark): stock changes done by AMA OS (hub stockMove_ / stockItem_): sold, grading, given out, received, moved between
+   schools, damaged or lost, counts; and admin changes to price, reorder level, hiding or adding an item. Saved on the hub's Stock and
+   Stock log tabs through the outbox (one change at a time, so two people saving together never overwrite each other). */
+export async function stockMove(who: { name: string }, hubRole: string, b: Row) {
+  if (hubRole.toLowerCase() === "instructor") return { ok: false, error: "Not available on the instructor view." };
+  const loc = STOCK2.locs.includes(s(b.loc)) ? s(b.loc) : ""; if (!loc) return { ok: false, error: "Pick Marrickville or Sydenham." };
+  const reason = STOCK2.reasons.includes(s(b.reason)) ? s(b.reason) : ""; if (!reason) return { ok: false, error: "Pick a reason." };
+  const other = STOCK2.locs.find((l) => l !== loc)!, lines = (Array.isArray(b.lines) ? b.lines as Row[] : [{ sku: b.sku, n: b.n }]).slice(0, 60), note = s(b.note).slice(0, 200), name = s(who.name) || "Staff";
+  let n0 = 0;
+  await sql.begin(async (tx) => {
+    await tx`select pg_advisory_xact_lock(84017)`;
+    const map: Record<string, Row> = {}; (await tab("Stock", "SKU")).forEach((r) => { map[s(r["SKU"])] = r; });
+    const now = { $date: new Date().toISOString() }, sets: Record<string, Row> = {}, log: Row[] = [];
+    const L = (r: Row, at: string, ch: number, why: string, after: number) => log.push({ When: now, Who: name, SKU: r["SKU"], Item: r["Item"], Option: r["Option"], Location: at, Change: ch, Reason: why, Note: note, After: after });
+    for (const l of lines) {
+      const r = map[s(l?.sku)]; if (!r) continue; const n = Math.round(Number(l.n)); if (!isFinite(n) || n < 0 || n > 5000) continue;
+      const sk = s(r["SKU"]), set = sets[sk] || (sets[sk] = {}), cur = Number(r[loc]) || 0;
+      if (reason === "Count") { set[loc] = n; set[loc + " counted"] = now; r[loc] = n; L(r, loc, n - cur, reason, n); continue; }
+      if (!n) continue;
+      if (reason === "Moved") { const oc = Number(r[other]) || 0; set[loc] = cur - n; set[other] = oc + n; r[loc] = cur - n; r[other] = oc + n;
+        L(r, loc, -n, "Moved to " + other, cur - n); L(r, other, n, "Moved from " + loc, oc + n); continue; }
+      const ch = reason === "Received" ? n : -n; set[loc] = cur + ch; r[loc] = cur + ch; L(r, loc, ch, reason, cur + ch);
+    }
+    n0 = log.length; if (!n0) return;
+    for (const [sk, f] of Object.entries(sets)) await tx`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values ('Stock', ${sk}, 'SKU', 'set', ${tx.json(f as never)}, ${name})`;
+    for (const x of log) await tx`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values ('Stock log', ${s(x.SKU)}, 'SKU', 'add', ${tx.json(x as never)}, ${name})`;
+  });
+  if (!n0) return { ok: false, error: "Nothing changed." };
+  return await stockList(hubRole);
+}
+export async function stockItem(who: { name: string }, hubRole: string, b: Row) {
+  if (!/^(owner|full|head)$/i.test(hubRole)) return { ok: false, error: "Only admin can change items and prices." };
+  const rows = await tab("Stock", "SKU"), r = rows.find((x) => s(x["SKU"]) === s(b.sku));
+  if (r) {
+    const f: Row = {};
+    if (b.price !== undefined && b.price !== "" && isFinite(Number(b.price))) f["Price"] = Number(b.price);
+    if (b.reorder !== undefined && b.reorder !== "" && isFinite(Number(b.reorder))) f["Reorder at"] = Math.max(0, Math.round(Number(b.reorder)));
+    if (b.hide) f["Active"] = "No";
+    if (Object.keys(f).length) await sql`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values ('Stock', ${s(r["SKU"])}, 'SKU', 'set', ${sql.json(f as never)}, ${who.name})`;
+    return await stockList(hubRole);
+  }
+  const item = s(b.item).trim().slice(0, 80), opt = s(b.opt).trim().slice(0, 40), cat = (s(b.cat) || "Other").trim().slice(0, 40);
+  if (!item) return { ok: false, error: "Item name needed." };
+  const sku = (item + (opt ? "-" + opt : "")).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 70);
+  if (rows.some((x) => s(x["SKU"]) === sku) || (await sql`select 1 from ama_os.hub_outbox where tab = 'Stock' and op = 'add' and record_id = ${sku} and done_at is null`).length) return { ok: false, error: "That item and option already exist." };
+  await sql`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values ('Stock', ${sku}, 'SKU', 'add',
+    ${sql.json({ SKU: sku, Category: cat, Item: item, Option: opt, Price: Number(b.price) || 0, "Reorder at": Math.max(0, Number(b.reorder) || 0), Marrickville: 0, Sydenham: 0, "Marrickville counted": "", "Sydenham counted": "", Active: "Yes" } as never)}, ${who.name})`;
+  return await stockList(hubRole);
 }
