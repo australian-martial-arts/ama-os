@@ -37,15 +37,18 @@ const ymd = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).form
 const fmtDay = (d: string) => d ? new Intl.DateTimeFormat("en-AU", { timeZone: TZ, weekday: "short", day: "numeric", month: "short" }).format(new Date(d)).replace(",", "") : "";
 const hm = (u: number) => new Intl.DateTimeFormat("en-AU", { timeZone: TZ, hour: "numeric", minute: "2-digit", hour12: true }).format(new Date(u * 1000)).replace(/\s/g, "").toLowerCase();
 const payFmt = (u: number) => fmtDay(new Date(u * 1000).toISOString()) + ", " + hm(u); // hub payFmt_ "EEE d MMM, h:mma"
-let META: { at: number; names: Record<string, string>; school: Record<string, string>; rules: Record<string, string> } | null = null;
+type Unit = { id: number; name: string; school: string; co: number };
+let META: { at: number; names: Record<string, string>; school: Record<string, string>; rules: Record<string, string>; units: Unit[]; people: { id: number; name: string }[] } | null = null;
 async function meta() { // hub payMeta_ + payLeaveRules_ (10 minutes)
   if (META && Date.now() - META.at < 600000) return META;
   const [cos, units, emps, rules] = await Promise.all([dep("resource/Company"), dep("resource/OperationalUnit"), depAll("Employee", { s1: { field: "Active", type: "eq", data: true } }), dep("resource/LeaveRules")]) as Record<string, unknown>[][];
   const co: Record<string, string> = {}; cos.forEach((c) => { if (c.Active !== false) co[String(c.Id)] = String(c.CompanyName).replace(/^Australian Martial Arts Academy\s*/, "") || String(c.CompanyName); });
-  const school: Record<string, string> = {}; units.forEach((u) => { if (co[String(u.Company)] && u.Active !== false) school[String(u.Id)] = co[String(u.Company)]; });
+  const school: Record<string, string> = {}, ulist: Unit[] = [];
+  units.forEach((u) => { if (co[String(u.Company)] && u.Active !== false) { school[String(u.Id)] = co[String(u.Company)]; ulist.push({ id: Number(u.Id), name: String(u.OperationalUnitName).replace(/^Australian Martial Arts Academy\s*/, "") || "General", school: co[String(u.Company)], co: Number(u.Company) }); } });
+  const people = emps.map((e) => ({ id: Number(e.Id), name: String(e.DisplayName) })).sort((a, b) => a.name.localeCompare(b.name));
   const names: Record<string, string> = {}; emps.forEach((e) => { names[String(e.Id)] = String(e.DisplayName); });
   const rl: Record<string, string> = {}; rules.forEach((r) => { rl[String(r.Id)] = String(r.Name).replace(/\s*\(.*?\)\s*/g, " ").replace(/\s+-\s+Leave$/, "").trim(); });
-  META = { at: Date.now(), names, school, rules: rl }; return META;
+  META = { at: Date.now(), names, school, rules: rl, units: ulist, people }; return META;
 }
 let LEAVE: { at: number; items: Record<string, unknown>[] } | null = null;
 /** The leave and cover items the hub's Approvals shows (Deputy leave ending today or later: awaiting approval, or approved with rostered shifts to cover). 2 minutes. */
@@ -66,4 +69,46 @@ export async function leaveApprovalItems(): Promise<Record<string, unknown>[]> {
     else if (l.status === 1 && l.clash.length) out.push({ kind: "cover", id: l.id, area: "Cover", title: l.who + " is on leave", school: l.clash[0]?.school ?? "", detail: l.clash.map((c) => c.when + (c.school ? " at " + c.school : "")).join("; ") + " still need cover.", age: null, open: "Find cover" });
   }
   LEAVE = { at: Date.now(), items: out }; return out;
+}
+
+// ---------------- Extra shifts list (hub osHub_ act list / count, "Shift offers" tab + Deputy open shifts) ----------------
+const SHIFTOFF = { tab: "Shift offers", parts: ["Morning", "Afternoon", "All day"] };
+const PAYWHO = ["mark", "sarah", "hakan", "ridvan", "busra"]; // hub PAYTILE.who (payCan_)
+const str = (v: unknown) => String(v ?? "");
+const local = (u: number) => { const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date(u * 1000)).map((x) => [x.type, x.value])); return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`; };
+const atFmt = (v: unknown, withTime: boolean) => { const t = str(v); if (!/^\d{4}-\d{2}-\d{2}T/.test(t)) return t; const d = new Date(t);
+  const day = new Intl.DateTimeFormat("en-AU", { timeZone: TZ, day: "numeric", month: "short" }).format(d);
+  return withTime ? day + " " + new Intl.DateTimeFormat("en-AU", { timeZone: TZ, hour: "numeric", minute: "2-digit", hour12: true }).format(d).replace(/\s/g, "").toUpperCase() : day; };
+let OPEN: { at: number; v: Record<string, unknown>[] } | null = null;
+async function openShifts(units: Unit[]) { // hub osOpen_ (5 minutes)
+  if (OPEN && Date.now() - OPEN.at < 300000) return OPEN.v;
+  const U = new Map(units.map((u) => [u.id, u])), now = new Date(), nowS = Math.floor(now.getTime() / 1000);
+  const ro = await depAll("Roster", { s1: { field: "Date", type: "ge", data: ymd(now) }, s2: { field: "Date", type: "le", data: ymd(new Date(now.getTime() + 42 * 864e5)) } });
+  const v = ro.filter((r) => !r.Employee && Number(r.StartTime) > nowS && U.has(Number(r.OperationalUnit))).map((r) => { const u = U.get(Number(r.OperationalUnit))!, st = Number(r.StartTime), en = Number(r.EndTime);
+    return { id: Number(r.Id), date: local(st).slice(0, 10), when: payFmt(st) + "–" + hm(en), school: u.school, area: u.name, unit: u.id, start: local(st), end: local(en) } as Record<string, unknown>; })
+    .sort((a, b) => str(a.start) < str(b.start) ? -1 : 1);
+  OPEN = { at: Date.now(), v }; return v;
+}
+type Tab = (source: string, keyCol: string) => Promise<(Record<string, unknown> & { _row: number })[]>;
+export async function shiftsList(who: { name: string; first: string }, tab: Tab, day: (v: unknown) => string, act = "list") {
+  const boss = PAYWHO.includes(who.first), today = ymd(new Date());
+  const rows = (await tab(SHIFTOFF.tab, "Id")).map((r) => ({ row: r._row, id: str(r["Id"]), at: atFmt(r["At"], true), person: str(r["Person"]), emp: Number(r["Deputy id"]) || 0, date: /^\d{4}-\d{2}-\d{2}T/.test(str(r["Date"])) ? day(r["Date"]) : str(r["Date"]).slice(0, 10), school: str(r["School"]),
+    part: str(r["Part"]), start: str(r["Start"]).replace(/^'/, "").slice(0, 5), end: str(r["End"]).replace(/^'/, "").slice(0, 5), note: str(r["Note"]), status: str(r["Status"]), kind: str(r["Kind"]) || "offer", open: Number(r["Open shift id"]) || 0, by: str(r["Decided by"]),
+    byAt: atFmt(r["Decided at"], false), rid: str(r["Deputy roster id"]), logged: str(r["Logged by"]) })).filter((o) => o.id);
+  if (act === "count") return { ok: true, n: boss ? rows.filter((o) => o.status === "Offered" && o.date >= today).length : null };
+  const m = await meta(), nm = who.name.trim().toLowerCase(), first = nm.split(/\s+/)[0];
+  let me = m.people.find((x) => x.name.toLowerCase() === nm) ?? null;
+  if (!me) { const f = m.people.filter((x) => x.name.toLowerCase().split(/\s+/)[0] === first); if (f.length === 1) me = f[0]; }
+  const schools: string[] = []; m.units.forEach((u) => { if (!schools.includes(u.school)) schools.push(u.school); });
+  let open: Record<string, unknown>[] = []; try { open = (await openShifts(m.units)).map((x) => ({ ...x })); } catch { /* Deputy busy */ }
+  const mine = me ? rows.filter((o) => o.emp === me!.id && (o.date >= today || o.status === "Offered")).slice(-30) : [];
+  open.forEach((x) => { x.mine = !!(me && rows.some((o) => o.open === x.id && o.emp === me!.id && o.status === "Offered")); x.hands = rows.filter((o) => o.open === x.id && o.status === "Offered").length; });
+  const out: Record<string, unknown> = { ok: true, boss, me: me ? me.name : "", schools, parts: SHIFTOFF.parts, mine: mine.reverse(), open };
+  if (boss) {
+    out.queue = rows.filter((o) => o.status === "Offered" && o.date >= today).sort((a, b) => (a.date + a.start) < (b.date + b.start) ? -1 : 1);
+    out.done = rows.filter((o) => o.status !== "Offered" && o.date >= today).slice(-15).reverse();
+    out.units = m.units.map((u) => ({ id: u.id, name: u.name, school: u.school }));
+    out.people = m.people;
+  }
+  return out;
 }

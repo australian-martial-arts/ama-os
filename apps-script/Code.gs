@@ -24504,7 +24504,7 @@ function amaosWrite_(b) {
   }
   if (b.act === 'outbox') { amaosOutboxTick(); return { ok: true }; }
   if (b.act === 'wdays') return { ok: true, wd: myWorkDays_({ name: String(b.who || '') }) }; // 7 Dec 2026: the days this person works (roster), for 'days late' in AMA OS
-  if (b.act === 'push') { const okTabs = ['Holds', 'Cancellations', 'New members', 'Trial follow-up', REQ.tab, REF.tab, 'Absentees', 'Sales chase', STOCK.tab, STOCK.logTab, PV.tabs.inst[0], PV.tabs.avail[0], PV.tabs.book[0]]; if ((b.tabs || []).indexOf(STOCK.tab) > -1 && (b.tabs || []).indexOf(STOCK.logTab) < 0) b.tabs = (b.tabs || []).concat([STOCK.logTab]); (b.tabs || []).forEach(function (t) { if (okTabs.indexOf(t) > -1) { try { amaosSyncTab_(t); } catch (e) { } } else if (t === 'Abs extras') { try { amaosAbsExtras_(); } catch (e) { } } }); return { ok: true }; } // 7 Dec 2026: AMA OS asks for a tab straight after a hub action, so its own lists are current // 7 Dec 2026: AMA OS asks the hub to copy its changes in straight away
+  if (b.act === 'push') { const okTabs = ['Holds', 'Cancellations', 'New members', 'Trial follow-up', REQ.tab, REF.tab, 'Absentees', 'Sales chase', STOCK.tab, STOCK.logTab, PV.tabs.inst[0], PV.tabs.avail[0], PV.tabs.book[0], HEADLV.tab, TRAINREQ.tab, SHIFTOFF.tab]; if ((b.tabs || []).indexOf(STOCK.tab) > -1 && (b.tabs || []).indexOf(STOCK.logTab) < 0) b.tabs = (b.tabs || []).concat([STOCK.logTab]); (b.tabs || []).forEach(function (t) { if (okTabs.indexOf(t) > -1) { try { amaosSyncTab_(t); } catch (e) { } } else if (t === 'Abs extras') { try { amaosAbsExtras_(); } catch (e) { } } }); return { ok: true }; } // 7 Dec 2026: AMA OS asks for a tab straight after a hub action, so its own lists are current // 7 Dec 2026: AMA OS asks the hub to copy its changes in straight away
   if (b.act === 'route') {
     /* 27 Nov 2026 (Mark): AMA OS runs hub actions AS the signed-in staff member (matched by mobile on Hub staff, must be Active),
        through the hub's own handler, so the hub's permissions, texts, notes and logs apply exactly as in the hub. Allow-listed kinds only. */
@@ -26113,7 +26113,7 @@ function amaosHoldsPush() {
     try { [STOCK.tab, STOCK.logTab].forEach(function (t) { amaosSyncTab_(t); }); } catch (e) { Logger.log('push stock: ' + e); }
     try { ['inst', 'avail', 'book'].forEach(function (k) { amaosSyncTab_(PV.tabs[k][0]); }); } catch (e) { Logger.log('push privates: ' + e); }
   }
-  (slow ? ['Holds', 'Cancellations', 'New members', 'Trial follow-up', REQ.tab, REF.tab, 'Later starts', HEADLV.tab, TRAINREQ.tab] : ['Holds', 'Cancellations', 'Trial follow-up', REQ.tab, HEADLV.tab, TRAINREQ.tab]).forEach(function (t) { try { amaosSyncTab_(t); } catch (e) { } });
+  (slow ? ['Holds', 'Cancellations', 'New members', 'Trial follow-up', REQ.tab, REF.tab, 'Later starts', HEADLV.tab, TRAINREQ.tab, SHIFTOFF.tab] : ['Holds', 'Cancellations', 'Trial follow-up', REQ.tab, HEADLV.tab, TRAINREQ.tab, SHIFTOFF.tab]).forEach(function (t) { try { amaosSyncTab_(t); } catch (e) { } });
 }
 function amaosOutboxSetup() { Logger.log('Not needed: these run from payClockTick2 (Google allows 20 timers and the hub uses them all).'); return;
   const have = ScriptApp.getProjectTriggers().map(function (t) { return t.getHandlerFunction(); });
