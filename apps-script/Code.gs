@@ -24509,11 +24509,12 @@ function amaosWrite_(b) {
     /* 27 Nov 2026 (Mark): AMA OS runs hub actions AS the signed-in staff member (matched by mobile on Hub staff, must be Active),
        through the hub's own handler, so the hub's permissions, texts, notes and logs apply exactly as in the hub. Allow-listed kinds only. */
     const sub = b.body || {}, kind = String(sub.kind || '');
-    if (AMAOS_ROUTE.indexOf(kind) < 0) return { ok: false, error: 'Not available from AMA OS yet.' };
+    if (AMAOS_ROUTE.indexOf(kind) < 0 && kind !== 'mydayparts') return { ok: false, error: 'Not available from AMA OS yet.' };
     const m9 = holdLast9_(String(b.mobile || '')); if (m9.length !== 9) return { ok: false, error: 'Who is this?' };
     const sh = hubSheet_(), last = sh.getLastRow(), C = hubCols_(); let staff = null;
     if (last > 1) sh.getRange(2, 1, last - 1, HUB.headers.length).getValues().some(function (v) { if (holdLast9_(v[C['Mobile']]) === m9 && hubActive_(v[C['Active']])) { staff = { name: String(v[C['Name']]).trim(), role: String(v[C['Role']] || 'staff').trim() }; return true; } return false; });
     if (!staff) return { ok: false, error: 'Not an active hub staff member.' };
+    if (kind === 'mydayparts') { try { actSeen_(staff.name, 'myday'); } catch (e) { } return mydayParts_(staff); } // 8 Dec 2026: native My Day in AMA OS
     const res = hubRouteIn_(sub, staff);
     try { actLog_(staff, sub, res); } catch (e) { }
     return res;
@@ -26228,3 +26229,18 @@ function amaosStockPushNow() { [STOCK.tab, STOCK.logTab].forEach(function (t) { 
 function stockCompare7Dec() { const r = stockList_({ name: 'Mark Loughran', role: 'owner' }); const tot = r.items.reduce(function (a, x) { return a + (x.q.Marrickville || 0) + (x.q.Sydenham || 0); }, 0); Logger.log('STOCK items ' + r.items.length + ' total ' + tot + ' log ' + r.log.length + ' first log ' + JSON.stringify(r.log[0] || {}).slice(0, 160)); }
 function amaosPvPushNow() { ['inst', 'avail', 'book'].forEach(function (k) { amaosSyncTab_(PV.tabs[k][0]); }); Logger.log('sent privates'); }
 function pvCompare7Dec() { const r = pvList_({ name: 'Mark Loughran', role: 'owner' }, {}); let slots = 0; Object.keys(r.open).forEach(function (i) { Object.keys(r.open[i]).forEach(function (d) { Object.keys(r.open[i][d]).forEach(function (mm) { slots += r.open[i][d][mm].length; }); }); }); Logger.log('PV me ' + r.me + ' insts ' + r.instructors.length + ' avail ' + r.avail.length + ' books ' + r.books.length + ' slots ' + slots + ' summary ' + JSON.stringify(r.summary).slice(0, 200)); }
+
+/* 8 Dec 2026 (Mark): AMA OS builds My Day itself from its own lists. The hub sends only what AMA OS can't build yet, from the hub's
+   saved My Day (no rebuild): online bookings to confirm, tomorrow's confirmation calls, trials just finished, win-backs, grading calls and
+   desk counts, plus the shift roster, today's activity (for targets) and the promotion desk tasks. */
+function mydayParts_(who) {
+  const keep = { recnow: 1, winback: 1, confirm: 1, call24: 1, gradeurg: 1, grade: 1, __desk: 1 };
+  const groups = mydayQueues_(false).filter(function (g) { return keep[g.k]; });
+  const by = actRowsByName_(new Date()), acts = {};
+  Object.keys(by).forEach(function (k) { acts[k] = by[k].map(function (r) { return [String(r[3] || ''), String(r[4] || '')]; }); });
+  const roster = alertTabVals_().map(function (r) { return r.slice(0, 8).map(function (c) { return String(c == null ? '' : c); }); });
+  let promo = null, promobook = null;
+  try { promo = promoDeskTask_(); } catch (e) { }
+  try { const tb = promoToBook_(); if (tb.length) promobook = { t: 'Promotion families to book in', n: tb.length, d: tb.slice(0, 4).map(function (x) { return x.name + ' (' + x.promo + (x.done ? ', ' + x.label.toLowerCase() : ', not started') + ')'; }).join('; ') + (tb.length > 4 ? ' and more' : '') + '. They have paid but have no class booked. Book them from Events > Promotions.', href: '#promos' }; } catch (e) { }
+  return { ok: true, name: who.name, info: MYPLAN.info, groups: groups, roster: roster, acts: acts, spam: mdSpamList_(), gradeCan: gradeCan_(who), promo: promo, promobook: promobook, builtAt: Number(CacheService.getScriptCache().get('myday_at') || 0) };
+}
