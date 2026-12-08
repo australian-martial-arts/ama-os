@@ -51,6 +51,9 @@ const NATIVE: Record<string, boolean> = { misc: true, parties: true, staffcfg: t
 const HUB_READ_ACTS: Record<string, string[]> = { stars: ["cfg"], liveatt: ["day"], staff: ["me"], ppf: ["mine", "cal"], skills: ["mine", "queue"], myavail: ["get"] }; // other actions that only read, so a saved copy can be shown
 const HUB_LOOKUP: Record<string, string[]> = { stars: ["family"], ppf: ["get"], efcatt: ["members", "classes", "history"], camplink: [] }; // read-only look-ups that are not saved or logged
 const HUB_READ: Record<string, number> = { printreq: 300, efcchecks: 3600, efclive: 3600, efcuse: 3600, approvals: 900, mywork: 900, reqlist: 900, check: 600, trialopts: 21600, hubreq: 900, shifts: 900, failpay: 900, stars: 900, absvideo: 900, liveatt: 120, reflist: 900, partyhub: 600, pvlist: 900, camphub: 600, stocklist: 600, links: 3600, ihub: 600, staff: 900, ppf: 600, skills: 600, myavail: 600, epblist: 600, payroster: 300, payweek: 3600, payleave: 300, paycover: 300, paystaff: 600, holdlist: 600, cxlist: 600, cxsent: 900, chaselist: 600, followups: 600, replylist: 600, nmlist: 600, abslist: 600, gradelist: 900, evcal: 600 }; // seconds a saved copy may be shown
+const WARM_KINDS = new Set(["myday", "approvals", "mywork", "chaselist", "followups", "replylist", "nmlist", "abslist", "holdlist", "cxlist", "reqlist", "reflist", "stocklist", "pvlist", "trialopts", "links", "shifts", "hubreq", "printreq"]); // the page's background refresh list (SWR.warm in site/index.html)
+const HUB_LOOKUP_KINDS = new Set(["famsearch", "family", "stucard", "stuinfo", "ghlcid", "trialslots", "trialinfo", "trialinfoev", "cxlookup", "reqhistory", "myaccess", "whoami", "help", "clog", "docopen", "efcatt", "camplink", "epbtoken", "reclast", "gcget", "gcwho", "execget", "photos"]); // look-ups that change nothing
+const READ_KINDS = new Set(["myday", "mywork", "approvals", "nmlist", "abslist", "chaselist", "cxlist", "cxsent", "followups", "holdlist", "reqlist", "replylist", "reflist", "stocklist", "pvlist", "printreq", "hubreq", "check", "shifts", "failpay", "absvideo", "liveatt", "partyhub", "camphub", "links", "ihub", "epblist", "payroster", "payweek", "payleave", "paycover", "paystaff", "gradelist", "efcchecks", "efclive", "efcuse", "trialopts", "todo", "upcoming", "stars", "staff", "ppf", "skills", "myavail", "evcal", "mgmt", "mgmtpeople", "ytd", "retention", "moves", "upd"]); // screens that only read (SWR.READ in site/index.html)
 const hubKey = (first: string, body: Record<string, unknown>) => "hub:" + first + ":" + String(body.kind) + ["act", "loc", "school", "date", "from", "days", "mon"].filter((k) => body[k] != null && body[k] !== "").map((k) => ":" + String(body[k])).join("");
 async function hubCall(who: string, mobile: string, body: Record<string, unknown>) {
   const key = Deno.env.get("AMAOS_SYNC_KEY") ?? ""; if (!key) return { ok: false, error: "AMA OS can't reach the hub yet (no sync key)." } as Record<string, unknown>;
@@ -313,7 +316,7 @@ async function refresh(what: string, school: string) {
     await Promise.all([worker(), worker()]); // 8 Dec 2026: 2 at a time (was 4), so staff using the hub don't queue behind AMA OS
     return { warmed: done.length, failed, waiting: Math.max(0, jobs.length - i), ms: Date.now() - t0 };
   }
-  if (what === "photos") { await sql`delete from ama_os.cache where key like 'famcard:%' and at < now() - interval '7 days'`; return await syncPhotos(); } // 8 Dec 2026 (Tate): Toolkit profile photos, every 10 minutes (new or newer ones only)
+  if (what === "photos") { await sql`delete from ama_os.cache where (key like 'famcard:%' and at < now() - interval '7 days') or (key like 'warm:%' and at < now() - interval '1 day')`; return await syncPhotos(); } // 8 Dec 2026 (Tate): Toolkit profile photos, every 10 minutes (new or newer ones only)
   if (what === "efcnext") {
     // Database timer, every minute: carry on a half-done school, else refresh the school saved longest ago (if over 10 minutes old).
     const c = await sql`select key, at from ama_os.cache where key like 'efc_pull_%' or key like 'efc_school_%'`;
@@ -376,8 +379,11 @@ Deno.serve(async (req) => {
   const c = cors(req.headers.get("origin"));
   if (req.method === "OPTIONS") return new Response("ok", { headers: c.headers });
   // 8 Dec 2026 (Tate): requests over 1.5 seconds are noted in the function log (which screen and how long; no details), to find what to speed up
-  const t0 = Date.now(); let tag = "";
-  const json = (b: unknown, s = 200) => { const ms = Date.now() - t0; if (ms > 1500 && tag) console.log("slow " + tag + " " + ms + "ms"); return new Response(JSON.stringify(b), { status: s, headers: { ...c.headers, "content-type": "application/json" } }); };
+  const t0 = Date.now(); let tag = "", warmKey = "";
+  const json = (b: unknown, s = 200) => { const ms = Date.now() - t0; if (ms > 1500 && tag) console.log("slow " + tag + " " + ms + "ms");
+    if (warmKey && s === 200 && b && (b as { ok?: unknown }).ok !== false) { const k = warmKey; warmKey = ""; const p = sql`insert into ama_os.cache (key, data, at) values (${k}, ${sql.json(b as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`.catch(() => {});
+      (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime?.waitUntil(p); }
+    return new Response(JSON.stringify(b), { status: s, headers: { ...c.headers, "content-type": "application/json" } }); };
   try {
     const rk = req.headers.get("x-amaos-refresh");
     if (rk) {
@@ -483,6 +489,14 @@ Deno.serve(async (req) => {
       // 27 Nov 2026: hub actions run AS this staff member through the hub (its permissions, texts and logs apply). Preview list only.
       // Screens that only read (approvals, My Day...) answer instantly from this person's last copy; the screen then asks again with fresh: true.
       const body = (b as { body?: Record<string, unknown> }).body ?? {}, kind = String(body.kind ?? ""), fresh = !!(b as { fresh?: boolean }).fresh;
+      // 8 Dec 2026 (Tate): the page keeps these screens ready in the background. Each person's last answer is kept, and the background
+      // refresh (warm: true) gets it if under 10 minutes old, so a list is built at most once every 10 minutes however many tabs are open.
+      // Opening a screen still builds it fresh. Anything else (a change) clears that person's kept answers.
+      if (WARM_KINDS.has(kind) && Object.keys(body).length === 1) {
+        warmKey = "warm:" + me.first + ":" + kind;
+        if ((b as { warm?: boolean }).warm) { const hit = await sql`select data from ama_os.cache where key = ${warmKey} and at > now() - interval '10 minutes'`; if (hit.length) { warmKey = ""; return json(hit[0].data); } }
+      } else if (kind && !HUB_LOOKUP_KINDS.has(kind) && !(READ_KINDS.has(kind) && (!body.act || ["list", "me", "mine", "cal", "queue", "get", "cfg", "day"].includes(String(body.act)))) && !(HUB_LOOKUP[kind] ?? []).includes(String(body.act)))
+        await sql`delete from ama_os.cache where key like ${"warm:" + me.first + ":%"}`.catch(() => {}); // a change: this person's kept answers may be out of date
       // 1 Dec 2026 (Mark): single screens opened to more people before the rest of AMA OS (the hub still checks their permissions)
       // 8 Dec 2026: side-by-side check of a native list against the hub's own answer (ids and field names only, no family details).
       if (kind === "outboxcheck" && can(me, "diag")) return json({ ok: true, items: await sql`select id, tab, op, record_id, created_at, taken_at, done_at, left(result, 200) as result from ama_os.hub_outbox order by id desc limit ${Math.min(Number(body.n) || 20, 100)}` }); // 8 Dec 2026: what AMA OS has queued for the hub and how it went (no field values)

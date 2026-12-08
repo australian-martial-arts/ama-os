@@ -2583,7 +2583,8 @@
       function warm() {
         if (warming || document.visibilityState !== 'visible' || !who()) return; warming = true;
         var todo = WARM.filter(function (b) { var h = get(keyOf(b)); return !h || Date.now() - h.t > 600000; }), i = 0;
-        var next = function () { if (i >= todo.length) { warming = false; return; } var b = todo[i++]; return api('amaos-dash', { act: 'hub', body: b, fresh: true }).then(function (r) { if (r && r.ok) put(keyOf(b), r); }).catch(function () {}).then(next); };
+        var next = function () { if (i >= todo.length) { warming = false; return; } var b = todo[i++]; // 8 Dec 2026: the server's kept answer (built at most every 10 minutes); gives up after 25 seconds
+          return Promise.race([api('amaos-dash', { act: 'hub', body: b, warm: true }), new Promise(function (ok) { setTimeout(function () { ok(null); }, 25000); })]).then(function (r) { if (r && r.ok) put(keyOf(b), r); }).catch(function () {}).then(next); };
         Promise.all([next(), next()]).then(function () { warming = false; });
       }
       setInterval(warm, 600000); document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') setTimeout(warm, 2000); });
