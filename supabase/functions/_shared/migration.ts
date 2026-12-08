@@ -1,8 +1,8 @@
 // 8 Dec 2026 (Mark): the live "moving to AMA OS" bar at the top of AMA OS (Mark and Tate only). Update with every build,
 // together with the Progress tracker in the Claude Doc "Hub to AMA OS: what's left to move".
 export const MIGRATION = {
-  at: "2026-12-08T22:25:00+11:00",
-  actions: { total: 235, native: 84, viaHub: 106, hubOnly: 45 }, // hub actions: done by AMA OS itself / work from AMA OS but the hub does it / not in AMA OS yet
+  at: "2026-12-08T22:35:00+11:00",
+  actions: { total: 235, native: 85, viaHub: 105, hubOnly: 45 }, // hub actions: done by AMA OS itself / work from AMA OS but the hub does it / not in AMA OS yet
   lists: { native: 18, total: 18 }, // daily staff lists
   timers: { moved: 0, total: 26 },
   automations: { moved: 0, total: 21 },
@@ -10,6 +10,7 @@ export const MIGRATION = {
   friday: "Fri 11 Dec: every staff member works in AMA OS",
   next: ["Holds and cancellations actions", "Texts and timers move from the hub (from 14 Dec)"],
   recent: [
+    { at: "Tue 8 Dec, 10:35pm", what: "Personal to-do lists owned by AMA OS (each person's hub list comes across the first time they open it). Class audits built; they switch over by themselves once the hub sends Staff profiles and Class audits (from 6:30am)." },
     { at: "Tue 8 Dec, 10:25pm", what: "Stock changes done by AMA OS: sold, grading, given out, received, moved between schools, damaged or lost, counts, and admin price / reorder / hide / new item. Two people saving at once never overwrite each other." },
     { at: "Tue 8 Dec, 7:55pm", what: "Training access (asking, seeing your own, Mark's Access given / Not now) and notes on a family's GHL contact done by AMA OS." },
     { at: "Tue 8 Dec, 7:45pm", what: "Parties owned by AMA OS: the parties list, open slots (staff availability and the staffing rule), staff, scorecard, and every change to a party (stage, checklist, details, price, slot) with the GHL Birthday Parties card kept in step; suppliers and the party payment link too. Identical to the hub. Hub v577. Party texts stay off and in the hub." },
