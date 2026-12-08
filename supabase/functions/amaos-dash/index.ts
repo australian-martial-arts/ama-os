@@ -3,7 +3,7 @@
 // Uses the ama_os_app database login only. Screens read saved results; the only write is the after-trial check,
 // which goes through the hub (the hub stays in charge until the switch-over, so nothing is sent twice).
 // EFC money (next invoice amounts, overdue amounts) is shown to Mark, Sarah, Hakan, Ridvan and Busra only (Mark's rule).
-import { leaveApprovalItems, shiftsList } from "../_shared/deputy.ts";
+import { leaveApprovalItems, RAW1, shiftsList } from "../_shared/deputy.ts";
 import { cors, requireStaff, sql } from "../_shared/amaos.ts";
 import { ghlConnected, lastMessages, trialsFromGhl } from "../_shared/ghl.ts";
 import { membersSaved, pullSchool, SCHOOLS as EFC_SCHOOLS } from "../_shared/efc.ts";
@@ -482,7 +482,7 @@ Deno.serve(async (req) => {
         const runs: Record<string, () => Promise<unknown>> = { followups: () => followupList(who, { dry: true }), approvals: () => approvalList(who, hubItems), approvals_deputy: () => approvalList(who, hubItems, leaveApprovalItems), shifts: () => shiftsList(who, tab, day, String((body.args as Record<string, unknown> | undefined)?.act ?? "list")), replylist: () => replyList(), printreq: () => printList(who), hubreq: () => hubReqList(who) };
         if (!runs[k]) return json({ ok: false, error: "No native list called " + k });
         const [nat, hub] = await Promise.all([runs[k](), hubCall(me.name, String(me.login ?? ""), { kind: k.replace(/_deputy$/, ""), ...(body.args as Record<string, unknown> ?? {}) })]);
-        return json({ ok: true, list: k, diff: listDiff(nat as Record<string, unknown>, hub as Record<string, unknown>) });
+        return json({ ok: true, list: k, diff: listDiff(nat as Record<string, unknown>, hub as Record<string, unknown>), copied: (nat as Record<string, unknown>).copied, sample: k === "shifts" ? Object.keys((RAW1 ?? {}) as Record<string, unknown>).map((x) => x + "=" + typeof ((RAW1 as Record<string, unknown>)[x])) : undefined, hubMine: k === "shifts" ? ((hub as Record<string, unknown>).mine as Record<string, unknown>[] ?? []).slice(0, 1).map((o) => ({ date: o.date, start: o.start, status: o.status })) : undefined });
       }
       if (!hubOn && !(HUB_OPEN[kind] ?? []).includes(me.first)) return json({ ok: false, error: "Not switched on for you yet." }, 403);
       if (!HUB_KINDS.includes(kind)) return json({ ok: false, error: "Not available in AMA OS yet." });

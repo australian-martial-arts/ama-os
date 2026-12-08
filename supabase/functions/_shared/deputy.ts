@@ -79,6 +79,7 @@ const local = (u: number) => { const p = Object.fromEntries(new Intl.DateTimeFor
 const atFmt = (v: unknown, withTime: boolean) => { const t = str(v); if (!/^\d{4}-\d{2}-\d{2}T/.test(t)) return t; const d = new Date(t);
   const day = new Intl.DateTimeFormat("en-AU", { timeZone: TZ, day: "numeric", month: "short" }).format(d);
   return withTime ? day + " " + new Intl.DateTimeFormat("en-AU", { timeZone: TZ, hour: "numeric", minute: "2-digit", hour12: true }).format(d).replace(/\s/g, "").toUpperCase() : day; };
+export let RAW1: unknown = null;
 let OPEN: { at: number; v: Record<string, unknown>[] } | null = null;
 async function openShifts(units: Unit[]) { // hub osOpen_ (5 minutes)
   if (OPEN && Date.now() - OPEN.at < 300000) return OPEN.v;
@@ -92,7 +93,8 @@ async function openShifts(units: Unit[]) { // hub osOpen_ (5 minutes)
 type Tab = (source: string, keyCol: string) => Promise<(Record<string, unknown> & { _row: number })[]>;
 export async function shiftsList(who: { name: string; first: string }, tab: Tab, day: (v: unknown) => string, act = "list") {
   const boss = PAYWHO.includes(who.first), today = ymd(new Date());
-  const rows = (await tab(SHIFTOFF.tab, "Id")).map((r) => ({ row: r._row, id: str(r["Id"]), at: atFmt(r["At"], true), person: str(r["Person"]), emp: Number(r["Deputy id"]) || 0, date: /^\d{4}-\d{2}-\d{2}T/.test(str(r["Date"])) ? day(r["Date"]) : str(r["Date"]).slice(0, 10), school: str(r["School"]),
+  const raw = await tab(SHIFTOFF.tab, "Id"); RAW1 = raw[0] ?? null;
+  const rows = raw.map((r) => ({ row: r._row, id: str(r["Id"]), at: atFmt(r["At"], true), person: str(r["Person"]), emp: Number(r["Deputy id"]) || 0, date: /^\d{4}-\d{2}-\d{2}T/.test(str(r["Date"])) ? day(r["Date"]) : str(r["Date"]).slice(0, 10), school: str(r["School"]),
     part: str(r["Part"]), start: str(r["Start"]).replace(/^'/, "").slice(0, 5), end: str(r["End"]).replace(/^'/, "").slice(0, 5), note: str(r["Note"]), status: str(r["Status"]), kind: str(r["Kind"]) || "offer", open: Number(r["Open shift id"]) || 0, by: str(r["Decided by"]),
     byAt: atFmt(r["Decided at"], false), rid: str(r["Deputy roster id"]), logged: str(r["Logged by"]) })).filter((o) => o.id);
   if (act === "count") return { ok: true, n: boss ? rows.filter((o) => o.status === "Offered" && o.date >= today).length : null };
@@ -103,7 +105,7 @@ export async function shiftsList(who: { name: string; first: string }, tab: Tab,
   let open: Record<string, unknown>[] = []; try { open = (await openShifts(m.units)).map((x) => ({ ...x })); } catch { /* Deputy busy */ }
   const mine = me ? rows.filter((o) => o.emp === me!.id && (o.date >= today || o.status === "Offered")).slice(-30) : [];
   open.forEach((x) => { x.mine = !!(me && rows.some((o) => o.open === x.id && o.emp === me!.id && o.status === "Offered")); x.hands = rows.filter((o) => o.open === x.id && o.status === "Offered").length; });
-  const out: Record<string, unknown> = { ok: true, boss, me: me ? me.name : "", schools, parts: SHIFTOFF.parts, mine: mine.reverse(), open };
+  const out: Record<string, unknown> = { ok: true, copied: rows.length, boss, me: me ? me.name : "", schools, parts: SHIFTOFF.parts, mine: mine.reverse(), open };
   if (boss) {
     out.queue = rows.filter((o) => o.status === "Offered" && o.date >= today).sort((a, b) => (a.date + a.start) < (b.date + b.start) ? -1 : 1);
     out.done = rows.filter((o) => o.status !== "Offered" && o.date >= today).slice(-15).reverse();
