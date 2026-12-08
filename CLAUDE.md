@@ -41,6 +41,10 @@ Full record of what has been built, what is on and what is left: `docs/HANDOVER-
   secrets. `site/config.js` holds only the public anon key.
 - Never change Supabase passkey settings or the RP ID `train-ama.com`.
 - Deletions need Mark's confirmation; prefer archiving. No card details, refunds or moving money; never pay test payments.
+- Payments (Mark, 8 Dec): Square is connected inside GHL (no separate Square key); use it only for holiday camps and Parents Night
+  Out, through the GHL token. Every other payment goes through Stripe (`STRIPE_SECRET_KEY` Supabase secret).
+- Deputy: AMA OS reads it with the `DEPUTY_TOKEN` Supabase secret (`_shared/deputy.ts`). Never refresh or touch the Toolkit's
+  Deputy sign-in (`public.cb_deputy_auth`).
 - AMA voice for AMA families (no MAM or ADA branding). Bianca stays read-only and is not opened to AMA OS until Mark says.
 
 ## How things connect (short)
