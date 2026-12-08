@@ -6,6 +6,7 @@
 import { holdList } from "./holds.ts";
 import { absentList, cancelList, chaseList, newMemberList, referralList, requestList } from "./wave1.ts";
 import { followupList, replyList } from "./wave2.ts";
+import { sql } from "./amaos.ts";
 
 type Row = Record<string, unknown>;
 const TZ = "Australia/Sydney";
@@ -114,8 +115,16 @@ export type Parts = { ok?: boolean; error?: string; name?: string; info?: Row; g
 export async function mydayQueues(parts: Parts) {
   const S = { name: "My day", first: "my" }, noHub = async () => ({ ok: false }) as Row;
   const timing: Record<string, number> = {};
-  // each list gets 25 seconds; one that doesn't answer is left out (and named) rather than holding up My Day
-  const safe = async <T>(n: string, f: () => Promise<T>) => { const t = Date.now(); try { return await Promise.race([f(), new Promise<null>((ok) => setTimeout(() => { timing[n + "_timeout"] = 1; ok(null); }, 25000))]); } catch (_) { return null; } finally { timing[n] = Date.now() - t; } };
+  // Each list gets 20 seconds. A list that is slow or fails uses its last good copy (up to 30 minutes old), so it never holds up My Day.
+  const safe = async (n: string, f: () => Promise<Row>): Promise<Row | null> => {
+    const t = Date.now(); let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const r = await Promise.race([f().catch(() => null), new Promise<null>((ok) => { timer = setTimeout(() => ok(null), 20000); })]);
+      if (r && r.ok !== false) { sql`insert into ama_os.cache (key, data, at) values (${"myday_" + n}, ${sql.json(r as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`.catch(() => {}); return r; }
+      const old = await sql`select data, at from ama_os.cache where key = ${"myday_" + n} and at > now() - interval '30 minutes'`;
+      timing[n + "_saved"] = 1; return old.length ? old[0].data as Row : null;
+    } catch (_) { return null; } finally { clearTimeout(timer); timing[n] = Date.now() - t; }
+  };
   // one at a time: AMA OS has 3 database connections, and a session busy over 60 seconds is cut
   const rep = await safe("reply", () => replyList()), fu = await safe("follow", () => followupList(S, { dry: true })), ch = await safe("close", () => chaseList(S, noHub));
   const nm = await safe("newmem", () => newMemberList(S)), ab = await safe("absent", () => absentList(S, { dry: true })), rf = await safe("ref", () => referralList());
