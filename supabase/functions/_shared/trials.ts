@@ -132,3 +132,87 @@ export async function trialMove(who: { name: string }, b: Row, q: Queue) {
   await q("Hub trial bookings", "Event ID", id, { School: cal.loc, Class: cal.cls, Trial: when }).catch(() => {});
   return { ok: true, loc: cal.loc, cls: cal.cls, when, texted: "", native: true };
 }
+
+// ---------------- Book a trial (hub hubTrialBookRaw_), done by AMA OS in GHL ----------------
+// GHL sends the usual confirmation texts itself when the first booking is made (toNotify), exactly as when the hub books: the hub
+// sends nothing of its own here, so ownership of any message does not change.
+import { sql } from "./amaos.ts";
+import { rows as recRows, writeRecord } from "./holds.ts";
+const STUDENT_COUNT = "Pqc0EEkq5i0G973sSVdB";
+const normPhone = (raw: unknown) => { const d = s(raw).replace(/[^\d]/g, ""); if (!d) return ""; if (d.startsWith("61") && d.length === 11) return "+" + d; if (d.length === 10 && d.startsWith("0")) return "+61" + d.slice(1); if (d.length === 9) return "+61" + d; return "+" + d; };
+function sydIso(d: Date) { const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23", timeZoneName: "longOffset" }).formatToParts(d).map((x) => [x.type, x.value])); return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}:${p.second}${s(p.timeZoneName).replace("GMT", "") || "+00:00"}`; }
+function whenText(d: Date) { return new Intl.DateTimeFormat("en-AU", { timeZone: TZ, weekday: "short", day: "numeric", month: "short" }).format(d).replace(",", "") + ", " + new Intl.DateTimeFormat("en-AU", { timeZone: TZ, hour: "numeric", minute: "2-digit", hour12: true }).format(d).replace(/\s/g, " ").replace(/am|pm/i, (x) => x.toUpperCase()); }
+export async function trialBook(who: { name: string }, b: Row, q: Queue) {
+  const t = (x: unknown, n = 200) => s(x).trim().slice(0, n);
+  const first = t(b.first, 60), last = t(b.last, 60), email = t(b.email, 120).toLowerCase(), phone = normPhone(b.phone);
+  if (!first) return { ok: false, error: "Add the parent's first name." };
+  if (!phone) return { ok: false, error: "Add a valid mobile number." };
+  type Stud = { name: string; dob: string; calendarId: string; slot: string; more: { calendarId: string; slot: string }[]; cal?: Awaited<ReturnType<typeof calendars>>[0]; start?: Date };
+  let raw = (Array.isArray(b.students) && (b.students as Row[]).length ? (b.students as Row[]).slice(0, 4) : [{ name: b.kid1, calendarId: b.calendarId, slot: b.slot } as Row].concat(b.kid2 ? [{ name: b.kid2, calendarId: b.calendarId, slot: b.slot }] : []));
+  const studs: Stud[] = raw.map((x) => ({ name: t(x.name, 80), dob: t(x.dob, 10), calendarId: s(x.calendarId), slot: s(x.slot), more: (Array.isArray(x.more) ? (x.more as Row[]).slice(0, 11) : []).map((m) => ({ calendarId: s(m?.calendarId), slot: s(m?.slot) })) }));
+  raw = [];
+  const cals = await calendars(), nowMs = Date.now();
+  for (let i = 0; i < studs.length; i++) {
+    const x = studs[i];
+    if (!x.name) return { ok: false, error: "Add student " + (i + 1) + "'s name (the parent's name if the adult is training)." };
+    x.cal = cals.find((c) => c.ids.includes(x.calendarId)); if (!x.cal) return { ok: false, error: "Choose a class for " + x.name + "." };
+    x.start = new Date(x.slot); if (isNaN(x.start.getTime()) || x.start.getTime() < nowMs) return { ok: false, error: "Choose a time for " + x.name + "." };
+  }
+  type G = { cal: NonNullable<Stud["cal"]>; calId: string; start: Date; kids: string[]; of?: number; weeks?: number; lbl?: string; extra?: boolean };
+  const groups: G[] = [], byKey: Record<string, G> = {};
+  studs.forEach((x, i) => { const k = x.calendarId + "|" + x.start!.getTime() + "|" + i; if (!byKey[k]) { byKey[k] = { cal: x.cal!, calId: x.calendarId, start: x.start!, kids: [] }; groups.push(byKey[k]); } byKey[k].kids.push(x.name); });
+  const weeks = Math.max(1, Math.min(10, parseInt(s(b.weeks), 10) || 1)), blockLbl = t(b.blockLabel, 40) || "Block";
+  if (weeks > 1) groups.slice().forEach((g) => { g.of = 1; g.weeks = weeks; for (let k = 1; k < weeks; k++) groups.push({ cal: g.cal, calId: g.calId, start: new Date(g.start.getTime() + 7 * k * 864e5), kids: g.kids, of: k + 1, weeks, extra: true }); });
+  const prog = t(b.program, 50) || "Trial program", progBad: string[] = [];
+  studs.forEach((x) => {
+    if (!x.more.length) return; const n = x.more.length + 1;
+    const g0 = groups.find((g) => g.kids.length === 1 && g.kids[0] === x.name && g.start.getTime() === x.start!.getTime()); if (g0) { g0.of = 1; g0.weeks = n; g0.lbl = prog; }
+    x.more.forEach((m, k) => { const cal = cals.find((c) => c.ids.includes(m.calendarId)), st = new Date(m.slot); if (!cal || isNaN(st.getTime()) || st.getTime() < Date.now()) { progBad.push(x.name + " class " + (k + 2)); return; } groups.push({ cal, calId: m.calendarId, start: st, kids: [x.name], of: k + 2, weeks: n, lbl: prog, extra: true }); });
+  });
+  if (progBad.length) return { ok: false, error: "Check these classes, the time is missing or has passed: " + progBad.join(", ") + ". Nothing was booked." };
+  const kid1 = studs[0].name, kid2 = studs[1] ? studs[1].name : "", why = t(b.why, 1000), whyCat = t(b.whyCat, 100), rec = t(b.recNotes, 2000), fin = (b.ff || {}) as Row, ff: Record<string, string> = {};
+  for (const k of ["whyNow", "score", "tf", "dm", "dmAt", "exp", "days", "heard", "ref", "know", "mem1", "mem2", "promo"]) ff[k] = t(fin[k], k === "know" || k === "whyNow" ? 600 : 120);
+  ff.dob1 = studs[0].dob; ff.dob2 = studs[1] ? studs[1].dob : "";
+  const dobs = studs.filter((x) => x.dob).map((x) => x.name.split(" ")[0] + " " + x.dob).join(", ");
+  const ffText = ([["Why now", ff.whyNow], ["Importance (out of 10)", ff.score], ["Wants a change within", ff.tf], ["Decision maker", ff.dm], ["Decision maker at the trial", ff.dmAt], ["Date of birth", dobs], ["Martial arts before", ff.exp], ["Days and times that suit", ff.days], ["Heard about AMA", ff.heard], ["Referred by", ff.ref],
+    ["Good to know", ff.know], ["Recommended membership", [ff.mem1, ff.mem2].filter(Boolean).join(" + ")], ["Promotion", ff.promo]] as [string, string][]).filter((x) => x[1]).map((x) => x[0] + ": " + x[1]).join("\n");
+  const cf: Row[] = [{ id: F.student_1, field_value: kid1 }, { id: STUDENT_COUNT, field_value: String(studs.length) }];
+  if (kid2) cf.push({ id: F.student_2, field_value: kid2 }); if (why) cf.push({ id: F.trial_why, field_value: why }); if (whyCat) cf.push({ id: F.trial_why_category, field_value: whyCat });
+  const body: Row = { locationId: LOCATION, firstName: first, lastName: last, phone, customFields: cf, source: "Hub - staff booking" }; if (email) body.email = email;
+  const up = await ghlSend("POST", "/contacts/upsert", body);
+  if (up.code < 200 || up.code >= 300) return { ok: false, error: "GHL would not save the contact (" + up.code + "): " + up.body.slice(0, 160) };
+  let cid = ""; try { cid = s((JSON.parse(up.body).contact || {}).id); } catch { /* none */ }
+  if (!cid) return { ok: false, error: "GHL did not return a contact." };
+  const isBlock = (parseInt(s(b.weeks), 10) || 1) > 1 || studs.some((x) => x.more.length);
+  if (!b.allowDouble && !isBlock) {
+    try {
+      const ex = (((await ghl("/contacts/" + cid + "/appointments")).events || []) as Row[]).filter((e) => { const st = s(e.appointmentStatus).toLowerCase(); return !e.deleted && !/cancel|noshow|no-show|invalid/.test(st) && s(e.id) !== s(b.rebookOf) && new Date(s(e.startTime).replace(" ", "T") + "+11:00").getTime() > Date.now() - 3600000; });
+      if (ex.length) {
+        const names: Record<string, string> = {}; try { (((await ghl("/calendars/", { locationId: LOCATION })).calendars || []) as Row[]).forEach((c) => { names[s(c.id)] = s(c.name); }); } catch { /* names only */ }
+        const when = ex.map((e) => whenText(new Date(s(e.startTime).replace(" ", "T") + "+11:00")) + " (" + (names[s(e.calendarId)] || "trial") + ")").join(" and ");
+        return { ok: false, dup: true, error: "This family already has a trial booked: " + when + ". Nothing new was booked. To change it, use Change class or time on that booking." };
+      }
+    } catch (e) { console.log("trial double check: " + e); }
+  }
+  if (ff.dob1) { try { await ghlSend("POST", "/contacts/upsert", { locationId: LOCATION, phone, customFields: [{ id: DOB1, field_value: ff.dob1 }] }); } catch { /* dob only */ } }
+  const done: { kids: string; loc: string; cls: string; when: string; eventId: string }[] = [], failed: string[] = [];
+  for (const g of groups) { // one at a time, in the hub's order (the first booking is the one GHL texts about)
+    const names = g.kids.join(" & ");
+    const ap = await ghlSend("POST", "/calendars/events/appointments", { calendarId: g.calId, locationId: LOCATION, contactId: cid, startTime: sydIso(g.start), title: names + " - " + g.cal.cls + (g.weeks ? " (" + (g.lbl || blockLbl) + " " + g.of + " of " + g.weeks + ")" : "") + " trial", appointmentStatus: "confirmed", toNotify: !g.extra });
+    if (ap.code < 200 || ap.code >= 300) { failed.push(names + " (" + g.cal.cls + "): GHL said " + ap.code + " " + ap.body.slice(0, 120)); continue; }
+    let eid = ""; try { eid = s(JSON.parse(ap.body).id); } catch { /* none */ }
+    done.push({ kids: names, loc: g.cal.loc, cls: g.cal.cls, when: whenText(g.start), eventId: eid });
+  }
+  if (!done.length) return { ok: false, error: "GHL would not book: " + failed.join(" | ") };
+  const note = "Trial booked in the hub by " + who.name + ":\n" + done.map((d) => d.kids + ": " + d.loc + ", " + d.cls + ", " + d.when).join("\n") + (b.rebookOf ? "\nRebooked (earlier trial " + t(b.rebookOf, 60) + ")." : "") + (why ? "\nWhy they are coming: " + why : "") + (rec ? "\nNotes for the enrolment recommendation: " + rec : "") + (ffText ? "\n\nFact finding\n" + ffText : "");
+  try { await ghlSend("POST", "/contacts/" + cid + "/notes", { body: note }); } catch { /* note only */ }
+  const now = { $date: new Date().toISOString() };
+  for (const d of done) await q("Hub trial bookings", "Event ID", d.eventId, { "Booked at": now, "Booked by": who.name, "Contact ID": cid, Parent: (first + " " + last).trim(), Mobile: phone, Child: d.kids, School: d.loc, Class: d.cls, Trial: d.when, "Why category": whyCat, Why: why, "Recommendation notes": rec, "Rebook of": t(b.rebookOf, 60),
+    "Why now": ff.whyNow, Importance: ff.score, Timeframe: ff.tf, "Decision maker": ff.dm, "Decision maker at trial": ff.dmAt, "Dates of birth": studs.map((x) => x.dob).filter(Boolean).join(", "), Experience: ff.exp, "Days and times": ff.days, "How they heard": ff.heard, "Referred by": ff.ref, "Good to know": ff.know, "Rec membership": [ff.mem1, ff.mem2].filter(Boolean).join(" + "), "Rec promotion": ff.promo }).catch(() => {});
+  if (b.rebookOf) { // hub tcMarkRebooked_: the earlier trial's after-trial row becomes "Rebooked"
+    try { const rb = s(b.rebookOf); const have = (await recRows("trial_followups", "Trial follow-up")).find((r) => s(r["Event ID"]) === rb);
+      if (have) await writeRecord("Trial follow-up", "trial_followups", rb, { Attended: "Rebooked", Notes: s(have["Notes"]) + (s(have["Notes"]) ? " | " : "") + "Rebooked for " + done[0].when + " by " + who.name }, who.name, "set", "Event ID"); } catch (e) { console.log("rebook mark: " + e); }
+  }
+  await sql`delete from ama_os.cache where key like 'ghl_trial_events%'`.catch(() => {});
+  return { ok: true, bookings: done, warn: failed.length ? "Not booked: " + failed.join(" | ") : "", when: done[0].when, loc: done[0].loc, cls: done[0].cls, eventId: done[0].eventId, cid, native: true };
+}
