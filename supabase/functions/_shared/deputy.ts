@@ -486,3 +486,12 @@ function payHtml(r: any) {
   o += '<div style="font-size:12px;color:#888;margin-top:26px;border-top:1px solid #e6e6e6;padding-top:10px">Sent automatically every Monday from the AMA Admin Hub. Deputy rostered shifts checked: ' + r.roCount + ". Timesheets checked: " + r.tsCount + ". Questions: reply to this email.</div></div>";
   return o;
 }
+
+/** 8 Dec 2026: the schools this person is rostered at today in Deputy (for Live attendance's "my school"). */
+export async function schoolsToday(first: string) {
+  const m = await meta(), t = ymd(new Date()), ids = new Set(m.people.filter((p) => p.name.toLowerCase().split(/\s+/)[0] === first).map((p) => p.id));
+  if (!ids.size) return [] as string[];
+  const ro = await depAll("Roster", { s1: { field: "Date", type: "eq", data: t } }), U = new Map(m.units.map((u) => [u.id, u.school])), out: string[] = [];
+  ro.forEach((r) => { if (ids.has(Number(r.Employee))) { const sc = U.get(Number(r.OperationalUnit)); if (sc && !out.includes(sc)) out.push(sc); } });
+  return out;
+}
