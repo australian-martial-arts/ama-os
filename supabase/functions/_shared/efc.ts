@@ -20,19 +20,25 @@ async function writeKey(school: string) { if (wkeys[school] !== undefined) retur
 export async function efcCanWrite(school: string) { return !!(await writeKey(school)); }
 export async function efcWrite(school: string, method: string, path: string, body?: unknown): Promise<{ code: number; body: Record<string, unknown> | null; text: string }> {
   const k = await writeKey(school); if (!k) return { code: 0, body: null, text: "No EFC write key for " + school };
-  const base = BASE || BASES[0];
-  try { const r = await fetch(base + path, { method: method.toUpperCase(), headers: { "X-API-KEY": k, Accept: "application/json", ...(body ? { "Content-Type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined });
-    const t = await r.text(); let j = null; try { j = JSON.parse(t); } catch { /* not json */ } return { code: r.status, body: j, text: t.slice(0, 300) }; }
-  catch (e) { return { code: -1, body: null, text: String((e as Error).message ?? e).slice(0, 160) }; }
+  const order = WBASE ? [WBASE, ...BASES.filter((x) => x !== WBASE)] : BASE ? [BASE, ...BASES.filter((x) => x !== BASE)] : BASES;
+  let out = { code: 0, body: null as Record<string, unknown> | null, text: "" };
+  for (const base of order) { // a key refused (401/403) on one EFC address did nothing there, so the other address is tried
+    try { const r = await fetch(base + path, { method: method.toUpperCase(), headers: { "X-API-KEY": k, Accept: "application/json", ...(body ? { "Content-Type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined });
+      const t = await r.text(); let j = null; try { j = JSON.parse(t); } catch { /* not json */ } out = { code: r.status, body: j, text: t.slice(0, 300) };
+      if (r.status !== 401 && r.status !== 403) { WBASE = base; return out; } }
+    catch (e) { return { code: -1, body: null, text: String((e as Error).message ?? e).slice(0, 160) }; }
+  }
+  return out;
 }
 /** Diagnostic: each write key reaches the same EFC location as that school's read key (no values returned). */
 export async function efcWriteCheck() {
   return await Promise.all(SCHOOLS.map(async (school) => { const k = await writeKey(school); if (!k) return { school, write: false };
-    const r = await fetch((BASE || BASES[0]) + "/version/1/identity", { headers: { "X-API-KEY": k, Accept: "application/json" } }); const j = await r.json().catch(() => null) as { locations?: { id?: string; locationId?: string; name?: string }[] } | null;
+    let r = await fetch(BASES[0] + "/version/1/identity", { headers: { "X-API-KEY": k, Accept: "application/json" } }); if (r.status === 401 || r.status === 403) r = await fetch(BASES[1] + "/version/1/identity", { headers: { "X-API-KEY": k, Accept: "application/json" } });
+    const j = await r.json().catch(() => null) as { locations?: { id?: string; locationId?: string; name?: string }[] } | null;
     const l = j?.locations?.[0], wid = String(l?.id ?? l?.locationId ?? ""); let rid = ""; try { rid = await efcLoc(school); } catch { /* no read key */ }
     return { school, write: true, code: r.status, name: l?.name ?? "", sameLocation: !!wid && wid === rid, locations: j?.locations?.length ?? 0 }; }));
 }
-let BASE = "";
+let BASE = "", WBASE = "";
 export async function efcGet(school: string, path: string): Promise<{ code: number; body: unknown }> {
   const k = await key(school); if (!k) return { code: 0, body: null };
   const order = BASE ? [BASE, ...BASES.filter((b) => b !== BASE)] : BASES;
