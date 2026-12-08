@@ -334,3 +334,48 @@ export async function coverList(tab: Tab) {
   return { ok: true, needs: needs.map((n) => { const c = cands(n.r); return { id: n.id, when: n.when, school: n.school, role: n.role, reason: n.reason, hoursAway: n.hoursAway, cands: c.slice(0, 6), more: Math.max(0, c.length - 6) }; }),
     levelsSet: Object.keys(lvl).some((k) => lvl[k].roles.length) };
 }
+
+// ---------------- Staff tab (hub payStaff_ + dpaRecord_ + dpaChecks_): Deputy + the Shift changes log ----------------
+const DPA = { on: true, send: true };
+export async function staffTab(b: Record<string, unknown>, tab: Tab) {
+  const now = new Date(), nowS = Math.floor(now.getTime() / 1000), today = ymd(now), days = Math.min(90, Math.max(7, Number(b.days) || 28));
+  const from = ymd(new Date(now.getTime() - days * 864e5)), ahead = ymd(new Date(now.getTime() + 14 * 864e5)), mon = ymd(new Date(now.getTime() - (Number(dowOf(today)) - 1) * 864e5));
+  const [m, ro0, ts0, lv0, emps0, log] = await Promise.all([meta(), depAll("Roster", { s1: { field: "Date", type: "ge", data: from }, s2: { field: "Date", type: "le", data: ahead } }),
+    depAll("Timesheet", { s1: { field: "Date", type: "ge", data: from }, s2: { field: "Date", type: "le", data: today } }), depAll("Leave", { s1: { field: "DateEnd", type: "ge", data: today } }),
+    dep("resource/Employee") as Promise<Record<string, unknown>[]>, tab("Shift changes", "Deputy roster id")]);
+  const U = new Map(m.units.map((u) => [u.id, u])), ro = ro0.filter((r) => r.Employee), ts = ts0.filter((t) => !t.Discarded), lv = lv0.filter((l) => l.Status === 0 || l.Status === 1), emps = emps0.filter((e) => e.Active);
+  const cids = emps.map((e) => e.Contact).filter(Boolean), mob: Record<string, boolean> = {};
+  try { (await depAll("Contact", { s1: { field: "Id", type: "in", data: cids } })).forEach((c) => { mob[String(c.Id)] = !!(c.Mobile || c.Phone1); }); } catch { /* no contacts */ }
+  const T = new Map(ts.map((t) => [Number(t.Id), t])), sch = (u: unknown) => U.get(Number(u))?.school ?? "";
+  const list = emps.map((e) => {
+    const mine = ro.filter((r) => r.Employee === e.Id), myTs = ts.filter((t) => t.Employee === e.Id);
+    let rostered = 0, worked = 0, missed = 0, late = 0, lateMins = 0; const missedList: string[] = [], lateList: string[] = [];
+    mine.forEach((r) => {
+      if (Number(r.EndTime) > nowS) return; rostered++;
+      const t: Record<string, unknown> | undefined = (r.MatchedByTimesheet ? T.get(Number(r.MatchedByTimesheet)) : undefined) || myTs.filter((x) => Number(x.StartTime) < Number(r.EndTime) && (x.IsInProgress ? nowS : Number(x.EndTime)) > Number(r.StartTime)).sort((a, c) => Number(a.StartTime) - Number(c.StartTime))[0];
+      if (!t) { missed++; missedList.push(payFmt(Number(r.StartTime)) + " " + sch(r.OperationalUnit)); return; }
+      worked++; const mm = Math.round((Number(t.StartTime) - Number(r.StartTime)) / 60); if (mm > 5) { late++; lateMins += mm; lateList.push(payFmt(Number(r.StartTime)) + " (" + mm + " min)"); }
+    });
+    const live = myTs.find((t) => t.IsInProgress);
+    const todayR = mine.filter((r) => local(Number(r.StartTime)).slice(0, 10) === today).sort((a, c) => Number(a.StartTime) - Number(c.StartTime));
+    let status = "Not rostered today";
+    if (live) status = "On shift since " + hm(Number(live.StartTime));
+    else if (todayR.length) { const r = todayR.find((x) => Number(x.EndTime) > nowS) || todayR[todayR.length - 1]; status = Number(r.StartTime) > nowS ? "Starts " + hm(Number(r.StartTime)) : (myTs.some((t) => local(Number(t.StartTime)).slice(0, 10) === today) ? "Worked today" : "Not clocked on"); }
+    const next = mine.filter((r) => Number(r.StartTime) > nowS).sort((a, c) => Number(a.StartTime) - Number(c.StartTime))[0];
+    const week = myTs.filter((t) => local(Number(t.StartTime)).slice(0, 10) >= mon).reduce((s, t) => s + (Number(t.TotalTime) || 0), 0);
+    const myLv = lv.filter((l) => l.Employee === e.Id).map((l) => (l.Status === 0 ? "Requested " : "On leave ") + str(l.DateStart).slice(0, 10) + (str(l.DateStart).slice(0, 10) === str(l.DateEnd).slice(0, 10) ? "" : " to " + str(l.DateEnd).slice(0, 10)));
+    return { id: Number(e.Id), name: str(e.DisplayName), status, live: !!live, next: next ? payFmt(Number(next.StartTime)) + " " + sch(next.OperationalUnit) : "", weekHrs: week,
+      rostered, worked, missed, late, avgLate: late ? Math.round(lateMins / late) : 0, missedList: missedList.slice(-8), lateList: lateList.slice(-8), mobile: !!mob[String(e.Contact)], leave: myLv } as Record<string, unknown>;
+  }).sort((a, c) => str(a.name).localeCompare(str(c.name)));
+  // autopilot record (hub dpaRecord_) and checks (dpaChecks_) from the Shift changes log
+  const since = Date.now() - days * 864e5, kinds: Record<string, string> = { "Late clock-on": "late", "Forgot to clock on": "forgotOn", "Forgot to clock off": "forgotOff", "Not working (texted)": "off", "No-show alert": "noShow", "No-show (manager)": "noShow" };
+  const at = (r: Record<string, unknown>) => { const t = new Date(str(r["At"])).getTime(); return isNaN(t) ? 0 : t; };
+  const by: Record<string, Record<string, unknown> & { reasons: string[] }> = {};
+  log.forEach((r) => { const t = at(r); if (!t || t < since) return; const k = kinds[str(r["Action"])]; if (!k) return; if (/^(Preview|Already|Waiting)/.test(str(r["Result"])) || /^Already/.test(str(r["Change"]))) return;
+    const p = str(r["Person"]).trim(); if (!p) return; const x = by[p] = by[p] || { name: p, late: 0, forgotOn: 0, forgotOff: 0, off: 0, noShow: 0, reasons: [] };
+    (x as Record<string, number>)[k]++; if (r["Reason"]) x.reasons.push(new Intl.DateTimeFormat("en-AU", { timeZone: TZ, day: "numeric", month: "short" }).format(new Date(t)) + ": " + str(r["Reason"]).slice(0, 80)); });
+  list.forEach((x) => { const d = by[str(x.name)]; x.forgotOff = d ? d.forgotOff : 0; x.forgotOn = d ? d.forgotOn : 0; x.offTexted = d ? d.off : 0; x.reasons = d ? d.reasons.slice(-5) : []; });
+  const since3 = Date.now() - 3 * 864e5;
+  const checks = log.filter((r) => at(r) >= since3 && str(r["Result"]) === "Needs checking").map((r) => ({ when: (fmtDay(new Date(at(r)).toISOString()) + " " + hm(at(r) / 1000)), what: str(r["Action"]), person: str(r["Person"]), school: str(r["School"]), shift: str(r["Shift"]), detail: str(r["Change"]), reply: str(r["Reason"]) })).reverse().slice(0, 30);
+  return { ok: true, days, from, staff: list, checks, autopilot: { on: DPA.on, send: DPA.send } };
+}
