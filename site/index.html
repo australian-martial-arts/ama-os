@@ -2174,7 +2174,7 @@
         if ((LA.q[key] || '').trim() !== q) return;
         if (!r || !r.ok) { box.innerHTML = '<p class="msg err">' + esc((r && r.error) || 'Search failed.') + '</p>'; return; }
         var inIds = {}; f.c.people.forEach(function (p) { inIds[p.id] = 1; });
-        box.innerHTML = (r.results || []).length ? r.results.map(function (m) { return inIds[m.id] ? '<div class="la-u"><span>' + esc(m.name) + ' <i>· already signed in</i></span></div>' : laRow(f.d, f.c, { id: m.id, name: m.name }, [m.parent ? 'parent ' + m.parent : '', m.groups, m.last ? 'last in ' + m.last : ''].filter(Boolean).join(', ')); }).join('') : '<p class="note">No enrolled student at any AMA school matches that name.</p>';
+        box.innerHTML = (r.results || []).length ? r.results.map(function (m) { return inIds[m.id] ? '<div class="la-u"><span>' + esc(m.name) + ' <i>· already signed in</i></span></div>' : laRow(f.d, f.c, { id: m.id, name: m.name }, [m.parent ? 'parent ' + m.parent : '', m.groups, m.last ? 'last in ' + new Date(m.last + 'T12:00:00').toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' }) : ''].filter(Boolean).join(', ')); }).join('') : '<p class="note">No enrolled student at any AMA school matches that name.</p>';
         laWire(box);
       });
     }
