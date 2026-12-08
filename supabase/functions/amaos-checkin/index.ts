@@ -49,8 +49,9 @@ async function deviceOf(token: string) {
   return r[0] as { id: string; school: string; name: string };
 }
 async function settingsOf(school: string) {
-  const r = await sql`select efc_on, staff_pin_hash from ama_os.checkin_settings where school = ${school}`;
-  return { efcOn: !!r[0]?.efc_on, pinHash: s(r[0]?.staff_pin_hash) };
+  // one staff PIN for every school (kept on the row for school '*'); EFC booking is still switched on school by school
+  const r = await sql`select school, efc_on, staff_pin_hash from ama_os.checkin_settings where school in (${school}, '*')`;
+  return { efcOn: !!r.find((x) => x.school === school)?.efc_on, pinHash: s(r.find((x) => x.school === "*")?.staff_pin_hash) };
 }
 /** A staff PIN typed on a tablet. 5 wrong tries lock that tablet's PIN pad for 5 minutes. */
 async function pinOk(dev: { id: string; school: string }, pin: string) {
@@ -58,8 +59,8 @@ async function pinOk(dev: { id: string; school: string }, pin: string) {
   const fails = f.length ? Number((f[0].data as { n?: number }).n ?? 0) : 0;
   if (fails >= 5) return { ok: false, error: "Too many wrong PINs. Wait 5 minutes." };
   const st = await settingsOf(dev.school);
-  if (!st.pinHash) return { ok: false, error: "No staff PIN is set for " + dev.school + " yet. Set it in AMA OS (Check-in tablets)." };
-  if (/^\d{4,8}$/.test(pin) && (await sha256(dev.school + ":" + pin)) === st.pinHash) { await sql`delete from ama_os.cache where key = ${lk}`; return { ok: true, error: "" }; }
+  if (!st.pinHash) return { ok: false, error: "No staff PIN is set yet. Set it in AMA OS (Check-in tablets)." };
+  if (/^\d{4,8}$/.test(pin) && (await sha256("all:" + pin)) === st.pinHash) { await sql`delete from ama_os.cache where key = ${lk}`; return { ok: true, error: "" }; }
   await sql`insert into ama_os.cache (key, data, at) values (${lk}, ${sql.json({ n: fails + 1 } as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`;
   return { ok: false, error: "Wrong PIN." };
 }
@@ -224,12 +225,11 @@ Deno.serve(async (req) => {
       return json({ ok: !!r.length });
     }
     if (act === "pin") {
-      const school = SCHOOLS.find((x) => x === s(b.school)), pin = s(b.pin);
-      if (!school) return json({ ok: false, error: "Choose the school." });
+      const pin = s(b.pin);
       if (!/^\d{4,8}$/.test(pin) || /^(\d)\1+$/.test(pin) || "0123456789".includes(pin)) return json({ ok: false, error: "Use 4 to 8 digits, not all the same and not in order." });
-      await sql`insert into ama_os.checkin_settings (school, staff_pin_hash, updated_by, updated_at) values (${school}, ${await sha256(school + ":" + pin)}, ${me.name}, now())
+      await sql`insert into ama_os.checkin_settings (school, staff_pin_hash, updated_by, updated_at) values ('*', ${await sha256("all:" + pin)}, ${me.name}, now())
         on conflict (school) do update set staff_pin_hash = excluded.staff_pin_hash, updated_by = excluded.updated_by, updated_at = now()`;
-      await audit("check-in staff PIN set", { school });
+      await audit("check-in staff PIN set", { schools: "all" });
       return json({ ok: true });
     }
     if (act === "efc") {

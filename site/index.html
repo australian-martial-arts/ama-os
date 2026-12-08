@@ -1213,10 +1213,13 @@
       h += '<div class="box" style="margin:8px 0"><b>Connect a tablet</b><div class="bkf"><label>School</label><select id="ckSchool">' + S.map(function (x) { return '<option>' + esc(x) + '</option>'; }).join('') + '</select>' +
         '<label>Tablet name (optional)</label><input id="ckName" maxlength="40" placeholder="e.g. Front desk"></div><div class="chips"><button type="button" class="chip" id="ckCode">Make a code</button></div>' +
         (CKA.code ? '<p style="font-size:40px;font-weight:700;line-height:1.1;letter-spacing:.18em;margin:8px 0 2px">' + esc(CKA.code.code) + '</p><p class="tsum" style="margin:0">For ' + esc(CKA.code.school) + '. Type it on the tablet within 10 minutes. It works once.</p>' : '') + '</div>';
+      var pinSet = set['*'];
+      h += '<div class="box" style="margin:8px 0"><b>Staff PIN</b> <span class="pill">' + (pinSet && pinSet.pin ? 'Set' : 'Not set yet') + '</span><p class="tsum" style="margin:2px 0">One PIN for every school\u2019s tablets. Staff type it (tap Staff on the tablet) to see the class lists, sign a student in late or to another class, and take out a wrong sign-in.' + (pinSet && pinSet.updated_by ? ' Last changed by ' + esc(pinSet.updated_by) + '.' : '') + '</p>' +
+        '<div class="chips"><button type="button" class="chip" id="ckPin">' + (pinSet && pinSet.pin ? 'Change staff PIN' : 'Set staff PIN') + '</button></div></div>';
       h += '<h3 class="sec">Schools</h3>' + S.map(function (x) { var st = set[x] || {}, c = cnt[x] || {};
-        return '<div class="box" style="margin:6px 0"><b>' + esc(x) + '</b> <span class="pill">' + (st.efc_on ? 'Booking into EFC' : 'Practice mode') + '</span>' + (st.pin ? '' : ' <span class="pill">No staff PIN yet</span>') +
+        return '<div class="box" style="margin:6px 0"><b>' + esc(x) + '</b> <span class="pill">' + (st.efc_on ? 'Booking into EFC' : 'Practice mode') + '</span>' + '' +
           '<p class="tsum" style="margin:2px 0">Today: ' + (c.n || 0) + ' sign-in' + (c.n === 1 ? '' : 's') + (c.efc_failed ? ', ' + c.efc_failed + ' EFC didn’t take' : '') + '</p>' +
-          '<div class="chips"><button type="button" class="chip" data-ckpin="' + esc(x) + '">' + (st.pin ? 'Change staff PIN' : 'Set staff PIN') + '</button>' +
+          '<div class="chips">' +
           (j.canEfc ? '<button type="button" class="chip" data-ckefc="' + esc(x) + '" data-on="' + (st.efc_on ? '' : '1') + '"' + (!st.efc_on && !(j.writable || {})[x] ? ' disabled title="AMA OS can’t write to EFC for this school yet"' : '') + '>' + (st.efc_on ? 'Back to practice mode' : 'Book into EFC') + '</button>' : '') + '</div></div>'; }).join('');
       var D = j.devices || [];
       h += '<h3 class="sec">Connected tablets</h3>' + (!D.length ? '<p class="tsum">None yet.</p>' : D.map(function (d) {
@@ -1233,8 +1236,8 @@
       var after = function (r, okText) { if (r && r.ok) { if (r.note) alert(r.note); loadCkA(); if (okText) setTimeout(function () { msg(okText); }, 400); } else msg((r && r.error) || 'Not done.', true); };
       $('ckCode').onclick = function () { var b = this; b.disabled = true; ckApi({ act: 'code', school: $('ckSchool').value, name: $('ckName').value }).then(function (r) {
         b.disabled = false; if (r && r.ok) { CKA.code = r; drawCkA(); setTimeout(function () { if (CKA.code === r) { CKA.code = null; if (CUR === 'ckadmin') loadCkA(); } }, 600000); } else msg((r && r.error) || 'No code made.', true); }); };
-      Array.prototype.forEach.call(el.querySelectorAll('[data-ckpin]'), function (b) { b.onclick = function () { var sc = b.dataset.ckpin, p = prompt('New staff PIN for ' + sc + ' (4 to 8 digits). Staff type it on the tablet to see the class lists and sign a student in late.'); if (!p) return;
-        ckApi({ act: 'pin', school: sc, pin: p.trim() }).then(function (r) { after(r, 'Staff PIN saved for ' + sc + '.'); }); }; });
+      $('ckPin').onclick = function () { var p = prompt('New staff PIN for every school (4 to 8 digits, not all the same and not in order). The old one stops working straight away.'); if (!p) return;
+        ckApi({ act: 'pin', pin: p.trim() }).then(function (r) { after(r, 'Staff PIN saved for every school.'); }); };
       Array.prototype.forEach.call(el.querySelectorAll('[data-ckefc]'), function (b) { b.onclick = function () { var sc = b.dataset.ckefc, on = !!b.dataset.on;
         if (on && !confirm('Book every tablet sign-in at ' + sc + ' into EFC (and mark the student present)? Only do this after Mark has said OK.')) return;
         ckApi({ act: 'efc', school: sc, on: on }).then(function (r) { after(r); }); }; });

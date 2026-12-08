@@ -143,7 +143,7 @@
   <h1>Class check-in</h1><span class="where" id="where"></span><span class="practice" id="practice" hidden title="Sign-ins are kept in AMA OS only for now, not sent to EFC">Practice</span>
   <span class="queued" id="queued" hidden></span><span class="clock" id="clock"></span><button class="staffbtn" id="staffBtn" hidden>Staff</button></div>
 <main id="main"><div class="wrap"><p class="sub">Loading…</p></div></main>
-<dialog id="pinDlg"><h3>Staff PIN</h3><p id="pinWhy">Enter the school's staff PIN.</p><div class="pin" id="pinDots"></div><div class="err" id="pinErr"></div>
+<dialog id="pinDlg"><h3>Staff PIN</h3><p id="pinWhy">Enter the staff PIN.</p><div class="pin" id="pinDots"></div><div class="err" id="pinErr"></div>
   <div class="keys" id="pinKeys"></div><button class="back" id="pinCancel">Cancel</button></dialog>
 <script>
 'use strict';
@@ -395,7 +395,7 @@
     }
   };
   $('pinCancel').onclick = () => { $('pinDlg').close(); const d = pinDone; pinDone = null; d && d(false); };
-  $('staffBtn').onclick = async () => { if (!isStaff() && !(await askPin('Enter the staff PIN for ' + (st ? st.school : 'this school') + '.'))) return; staffMenu(); };
+  $('staffBtn').onclick = async () => { if (!isStaff() && !(await askPin('Enter the staff PIN.'))) return; staffMenu(); };
 
   async function staffMenu() {
     view = 'staff'; staffAt = Date.now(); drawStaffBtn();
