@@ -21,7 +21,12 @@ const LOCS = ["Marrickville", "Sydenham", "Concord", "Auburn", "Sylvania"];
 export const FAMILY_SOURCES = ["Enrolments", "EFC parents", "Grading EFC", "EFC students", "Requests received", "Cancellations", "Holds", "Parties", "Trial follow-up", "Membership changes", "Shop sales"];
 
 /** hub famSourcesRaw_: every row, from every family source, as names + mobile. */
-async function sources(tab: Tab): Promise<Src[]> {
+let SRC: { at: number; v: Src[] } | null = null;
+async function sources(tab: Tab): Promise<Src[]> { // 9 Dec 2026: kept for a minute (the tabs only change when the hub sends them)
+  if (SRC && Date.now() - SRC.at < 60000) return SRC.v;
+  const v = await sourcesRaw(tab); SRC = { at: Date.now(), v }; return v;
+}
+async function sourcesRaw(tab: Tab): Promise<Src[]> {
   const out: Src[] = [];
   const add = async (src: string, source: string, nameCols: (string | string[])[], mobCols: string[]) => {
     const rows = (await tab(source, "_none")).sort((a, b) => a._row - b._row);
@@ -141,7 +146,10 @@ async function familyRaw(key: string, all: Src[], withGhl: boolean): Promise<Row
         const conv = await ghl("/conversations/search?locationId=" + LOC + "&contactId=" + cid);
         for (const c of ((conv.conversations as Row[]) || []).slice(0, 1)) {
           const j = await ghl("/conversations/" + s(c.id) + "/messages?limit=15"), mm = j.messages as Row | Row[], list = ((mm as Row)?.messages as Row[]) || (Array.isArray(mm) ? mm : []);
-          list.forEach((x) => { if (!x.body) return; msgs.push({ t: ms(x.dateAdded), when: fmt(x.dateAdded), dir: x.direction === "inbound" ? "From family" : "From AMA", type: s(x.messageType || x.type).replace(/^TYPE_/, "").toLowerCase(), text: s(x.body).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").slice(0, 300) }); });
+          list.forEach((x) => { if (!x.body) return; const ty = s(x.messageType || x.type).replace(/^TYPE_/, "").toLowerCase(), em = /email/.test(ty);
+            const subj = s(((x.meta as Row)?.email as Row)?.subject); // 9 Dec 2026 (Mark): emails read cleanly (no logo or link clutter); the kind of message is shown
+            const txt = s(x.body).replace(/<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/\[(?:https?:)?\/\/[^\]]*\]/g, " ").replace(/\bDefault Logo\b/gi, " ").replace(/https?:\/\/\S{40,}/g, "(link)").replace(/\s+/g, " ").trim();
+            msgs.push({ t: ms(x.dateAdded), when: fmt(x.dateAdded), dir: (x.direction === "inbound" ? "From family" : "From AMA") + (em ? " · email" : /sms|call|whatsapp/.test(ty) ? " · " + (ty === "sms" ? "text" : ty) : ""), type: ty, text: ((em && subj ? subj + ": " : "") + txt).slice(0, 300) }); }); });
         }
       }
     } catch (e) { console.log("family ghl " + String((e as Error).message ?? e).slice(0, 120)); }
@@ -182,8 +190,14 @@ async function shopEvents(r: Row, tab: Tab) { // hub shopFamEvents_: paid shop s
 
 /** The family page (hub familyGet_): main key + second mobiles, signed documents, GHL contact, booked trials, shop purchases. */
 export async function familyGet(b: Row, tab: Tab, instructor: boolean): Promise<Row> {
-  const keys = s(b.key).split("|").filter(Boolean), all = await sources(tab);
+  const keys = s(b.key).split("|").filter(Boolean), m0 = /^n:/.test(keys[0] || "") ? "" : m9Of(keys[0]);
+  // 9 Dec 2026 (Mark: slow to load): the GHL contact, its appointments and the calendar names are fetched while the family is put together
+  const { cached } = await import("./ghl.ts");
+  const early = (m0 ? cidByPhone("+61" + m0) : Promise.resolve("")).then((cid) => cid ? Promise.all([ghl("/contacts/" + cid).catch(() => ({})), ghl("/contacts/" + cid + "/appointments").catch(() => ({})),
+    cached("fam_calnames", 21600, async () => { const c = await ghl("/calendars/?locationId=" + LOC); const o: Record<string, string> = {}; ((c.calendars as Row[]) || []).forEach((x) => { o[s(x.id)] = s(x.name); }); return o; }).catch(() => ({} as Record<string, string>)), cid] as const) : null);
+  const all = await sources(tab);
   const r = await familyRaw(keys[0] || "", all, true);
+  const pre = await early.catch(() => null), preOk = pre && pre[3] === s(r.cid);
   if (keys.length > 1 && r.ok) for (const k of keys.slice(1)) { // hub famMergeAlt_
     const o = await familyRaw(k, all, true); if (!o.ok) continue;
     ((o.names as string[]) || []).forEach((n) => { if (!(r.names as string[]).includes(n)) (r.names as string[]).push(n); });
@@ -198,7 +212,7 @@ export async function familyGet(b: Row, tab: Tab, instructor: boolean): Promise<
   if (r.ok && r.mobile && !instructor) r.docs = await docs(m9Of(r.mobile), tab);
   if (!r.ok || !r.cid) { if (r.ok) await shopEvents(r, tab); return tidy(r); }
   try { // the GHL contact: name, email, children named on it
-    const c = (await ghl("/contacts/" + s(r.cid))).contact as Row || {}, name = [c.firstName, c.lastName].filter(Boolean).join(" ") || s(c.name) || "Unknown";
+    const c = ((preOk ? pre![0] : await ghl("/contacts/" + s(r.cid))) as Row).contact as Row || {}, name = [c.firstName, c.lastName].filter(Boolean).join(" ") || s(c.name) || "Unknown";
     if (name && name !== "Unknown") { if (!(r.names as string[]).includes(name)) (r.names as string[]).unshift(name); if (!r.title || r.title === "Family" || /'s family$/.test(s(r.title))) r.title = name; }
     if (!r.email && c.email) r.email = c.email;
     const cf: Record<string, string> = {}; ((c.customFields as Row[]) || []).forEach((f) => { cf[s(f.id)] = s(f.value).trim(); });
@@ -207,9 +221,9 @@ export async function familyGet(b: Row, tab: Tab, instructor: boolean): Promise<
   } catch (e) { console.log("family contact " + String((e as Error).message ?? e).slice(0, 100)); }
   try { // trials booked in GHL (last 21 days on), not yet on the after-trial list
     const have = new Set(((r.trials as Row[]) || []).map((t) => s(t.id))), since = Date.now() - 21 * 864e5;
-    const cals = await ghl("/calendars/?locationId=" + LOC).catch(() => ({ calendars: [] })) as Row, calName: Record<string, string> = {};
-    ((cals.calendars as Row[]) || []).forEach((c) => { calName[s(c.id)] = s(c.name); });
-    for (const e of (((await ghl("/contacts/" + s(r.cid) + "/appointments")).events as Row[]) || [])) {
+    const calName: Record<string, string> = preOk ? pre![2] as Record<string, string> : {};
+    if (!preOk) { const cals = await ghl("/calendars/?locationId=" + LOC).catch(() => ({ calendars: [] })) as Row; ((cals.calendars as Row[]) || []).forEach((c) => { calName[s(c.id)] = s(c.name); }); }
+    for (const e of ((((preOk ? pre![1] : await ghl("/contacts/" + s(r.cid) + "/appointments")) as Row).events as Row[]) || [])) {
       const st = s(e.appointmentStatus || e.status).toLowerCase(); if (/cancel|invalid/.test(st) || have.has(s(e.id))) continue;
       const t = ms(e.startTime); if (isNaN(t) || t < since) continue;
       const cn = calName[s(e.calendarId)] || "", loc = LOCS.find((l) => cn.indexOf(l) > -1) || "";
