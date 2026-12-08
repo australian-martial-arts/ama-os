@@ -97,6 +97,8 @@ const kids = (a: unknown) => typeof a === "string" ? a.trim() : ((a as unknown[]
 function cards(k: string, items: Row[]) {
   return items.slice(0, 80).map((x) => {
     switch (k) {
+      case "confirm": return { n: s(x.who), s: s(x.loc), d: "Trial " + s(x.day) + " " + s(x.time) + " · " + s(x.cls), f: s(x.who), t: { id: x.id, cid: x.cid, who: x.who, cls: x.cls, loc: x.loc, when: s(x.day) + " " + s(x.time) } };
+      case "call24": return { n: s(x.who), s: s(x.loc), d: "Trial " + s(x.when) + " · " + s(x.cls) + (x.tried ? " · " + s(x.tried) : ""), f: s(x.who), t: x };
       case "reply": return { n: s(x.name), p: ph(x.phone), d: "Enquired " + s(x.at) + (x.channel ? " · " + s(x.channel) : "") + " · waiting " + s(x.waited), f: s(x.name), w: parseFloat(s(x.waited)) || 0 };
       case "follow": return { n: s(x.child || x.parent), s: s(x.loc), p: ph(x.mobile), d: s(x.num || "Trial") + " " + s(x.trialDate) + " · " + s(x.cls) + (x.last ? " · last time: " + s(x.last) : ""), f: s(x.child || x.parent), a: Number(x.days) || 0, par: s(x.parent) };
       case "close": return { n: s(x.family), s: s(x.school), p: ph(x.mobile), d: "Recommendation sent " + s(x.recDate) + (kids(x.students) ? " for " + kids(x.students) : "") + (Number(x.attempts) ? " · " + x.attempts + " tries so far" : ""), v: Number(x.weekly) || 0, f: s(x.family) };
@@ -147,7 +149,15 @@ export async function mydayQueues(parts: Parts, mk: (x: string) => void = () => 
   const items = (r: Row | null, key = "items") => ((r?.[key] ?? []) as Row[]);
   const hub = (k: string) => { const g = hubG.get(k); if (g) q.push(g); };
   add("reply", "New enquiries waiting for a reply", "#followup", items(rep), "Reply within 15 minutes. The longer they wait, the less likely they book.", (x) => x.name);
-  hub("recnow"); hub("winback"); hub("confirm"); hub("call24");
+  hub("recnow"); hub("winback");
+  { const cl = await safe("confirm", () => confirmLists()); // 8 Dec 2026: online bookings to confirm + tomorrow's 24-hour calls, built by AMA OS
+    if (cl && cl.ok) {
+      const cf = items(cl, "confirm"), c24 = items(cl, "call24");
+      add("confirm", "Online bookings to confirm (next 2 days)", "#", cf, "Tap a name to confirm the trial and do the fact finding.", (x) => s(x.who) + " (" + s(x.day) + " " + s(x.time) + ", " + s(x.loc) + ")");
+      if (q.length && q[q.length - 1].k === "confirm") q[q.length - 1].trials = cf.slice(0, 40).map((x) => ({ id: x.id, cid: x.cid, who: x.who, cls: x.cls, loc: x.loc, when: s(x.day) + " " + s(x.time) }));
+      add("call24", "Trials tomorrow: confirm by phone", "#", c24, "Call each family the day before. Confirm the time and invite a friend ($50 off sign up for both).", (x) => x.who);
+      if (q.length && q[q.length - 1].k === "call24") q[q.length - 1].trials = c24.slice(0, 40);
+    } else { hub("confirm"); hub("call24"); } }
   add("follow", "After-trial follow-up calls", "#followup", items(fu).filter((x) => (Number(x.days) || 0) <= 21), "Every family who trialled gets a call. Goal: enrolled, or rebooked.", (x) => x.child || x.parent);
   add("close", "Close the sale calls", "#close", items(ch).filter((x) => x.group === "due"), "Recommendation sent, not joined yet. Goal: payment set up today.", (x) => x.family);
   add("newmem", "New member calls", "#newmem", items(nm).filter((x) => x.group === "office" || x.group === "concern"), "First 90 days. A family that settles in stays for years.", (x) => ((x.students as string[]) || []).join(" & "));
@@ -232,4 +242,26 @@ export async function myday(name: string, parts: Parts, mk: (x: string) => void 
   return { ok: true, plan: p, name: s(who).split(" ")[0], now: nowText(now), shift: sh, targets: targets(sh, now), done: score(acts[who] || []), team,
     queues: q.filter((g) => g.k !== "__desk").map((g) => { const o = { ...g }; delete o.cards; return o; }),
     rules: { perHourBefore: MYDAY.perHourBefore, perHourAfter: MYDAY.perHourAfter, reach: MYDAY.reach }, native: true, hubAt: parts.builtAt ?? 0, failed, timing };
+}
+
+/* 8 Dec 2026 (Mark): "Online bookings to confirm" and "Trials tomorrow: confirm by phone", built by AMA OS (hub mydayQueues_ /
+   call24List_). Trials from AMA OS's own GHL copy (trials_live); the hub's bookings tab and its "24h confirm calls" log (plus calls
+   recorded in AMA OS not yet copied across). Returns ok:false until the call log has reached AMA OS, so the hub's lists are used. */
+export async function confirmLists(): Promise<Row> {
+  const [tl, tb, cl, pend] = await Promise.all([sql`select data, at from ama_os.cache where key = 'trials_live'`, sql`select data from ama_os.mirror where source = 'Hub trial bookings'`,
+    sql`select data from ama_os.mirror where source = '24h confirm calls'`, sql`select fields from ama_os.hub_outbox where tab = '24h confirm calls' and op = 'add' and done_at is null order by id`]);
+  if (!tl.length || !cl.length || Date.now() - new Date(tl[0].at as string).getTime() > 15 * 60000) return { ok: false };
+  const trials = ((tl[0].data as Row).trials as Row[]) || [], now = Date.now();
+  const ids: Record<string, 1> = {}, recent: Record<string, 1> = {}, since = now - 30 * 3600000;
+  tb.forEach((r) => { const d = r.data as Row, id = s(d["Event ID"]); if (!id) return; ids[id] = 1; const t = new Date(s(d["Booked at"])).getTime() || 0;
+    if (t >= since && !/left a message|no answer|fact finding only/i.test(s(d["Booked by"]))) recent[id] = 1; });
+  const out: Record<string, { o: string; at: string; by: string }> = {};
+  cl.map((r) => r.data as Row).concat(pend.map((r) => r.fields as Row)).forEach((d) => { if (d["Event ID"]) out[s(d["Event ID"])] = { o: s(d["Outcome"]), at: s((d["When"] as Row)?.$date ?? d["When"]), by: s(d["Staff"]) }; });
+  const confirm = trials.filter((x) => Number(x.t) > now && Number(x.t) < now + 2 * 864e5 && !ids[s(x.id)]);
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(new Date(now)), tmr = new Date(new Date(today + "T12:00:00Z").getTime() + 864e5).toISOString().slice(0, 10);
+  const dayOf = (t: number) => new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(new Date(t));
+  const call24 = trials.filter((x) => { const id = s(x.id); if (!id || x.walkin || dayOf(Number(x.t)) !== tmr) return false; if (!ids[id] || recent[id]) return false; const o = out[id]; return !o || /no answer/i.test(o.o); })
+    .map((x) => { const o = out[s(x.id)]; return { id: x.id, cid: x.cid, who: x.who, cls: x.cls, loc: x.loc, when: s(x.day) + " " + s(x.time), time: x.time,
+      tried: o ? "No answer " + AU({ timeZone: "Australia/Sydney", hour: "numeric", minute: "2-digit", hour12: true }).format(new Date(o.at)).replace(/\s/g, "").toLowerCase() + " (" + o.by.split(" ")[0] + ")" : "" }; });
+  return { ok: true, confirm, call24 };
 }

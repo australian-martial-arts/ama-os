@@ -247,3 +247,16 @@ export async function trialRemove(who: { name: string }, b: Row) {
   await sql`delete from ama_os.cache where key like 'ghl_trial_events%'`.catch(() => {});
   return { ok: true };
 }
+
+/* 8 Dec 2026 (Mark): record a 24-hour confirmation call (hub hubTrialCall24_), done by AMA OS: logged on the hub's "24h confirm calls"
+   tab (outbox) and as a note on the family's GHL contact. Sends nothing to the family. */
+export async function trialCall24(who: { name: string }, b: Row) {
+  const { sql } = await import("./amaos.ts");
+  const id = s(b.eventId), cid = s(b.cid), oc = ({ confirmed: "Confirmed", rescheduled: "Rescheduled", noanswer: "No answer" } as Record<string, string>)[s(b.outcome)];
+  if (!id || !oc) return { ok: false, error: "Choose Confirmed, Rescheduled or No answer." };
+  const note = s(b.note).trim().slice(0, 300), trial = [b.loc, b.cls, b.when].map(s).filter(Boolean).join(", ").slice(0, 160);
+  await sql`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values ('24h confirm calls', ${id}, 'Event ID', 'add',
+    ${sql.json({ When: { $date: new Date().toISOString() }, Staff: who.name, "Contact ID": cid, Family: s(b.who).slice(0, 120), Trial: trial, Outcome: oc, Note: note } as never)}, ${who.name})`;
+  if (cid) await ghlSend("POST", "/contacts/" + encodeURIComponent(cid) + "/notes", { body: "24-hour trial confirmation call (" + trial + "): " + oc + ". Logged in AMA OS by " + who.name + "." + (note ? "\n" + note : "") }).catch(() => null);
+  return { ok: true, outcome: oc };
+}
