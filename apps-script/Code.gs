@@ -24504,7 +24504,7 @@ function amaosWrite_(b) {
   }
   if (b.act === 'outbox') { amaosOutboxTick(); return { ok: true }; }
   if (b.act === 'wdays') return { ok: true, wd: myWorkDays_({ name: String(b.who || '') }) }; // 7 Dec 2026: the days this person works (roster), for 'days late' in AMA OS
-  if (b.act === 'push') { const okTabs = ['Holds', 'Cancellations', 'New members', 'Trial follow-up', REQ.tab, REF.tab, 'Absentees', 'Sales chase', STOCK.tab, STOCK.logTab, PV.tabs.inst[0], PV.tabs.avail[0], PV.tabs.book[0], HEADLV.tab, TRAINREQ.tab, SHIFTOFF.tab, CLOSED.tab]; if ((b.tabs || []).indexOf(STOCK.tab) > -1 && (b.tabs || []).indexOf(STOCK.logTab) < 0) b.tabs = (b.tabs || []).concat([STOCK.logTab]); (b.tabs || []).forEach(function (t) { if (okTabs.indexOf(t) > -1) { try { amaosSyncTab_(t); } catch (e) { } } else if (t === 'Abs extras') { try { amaosAbsExtras_(); } catch (e) { } } }); return { ok: true }; } // 7 Dec 2026: AMA OS asks for a tab straight after a hub action, so its own lists are current // 7 Dec 2026: AMA OS asks the hub to copy its changes in straight away
+  if (b.act === 'push') { const okTabs = ['Holds', 'Cancellations', 'New members', 'Trial follow-up', REQ.tab, REF.tab, 'Absentees', 'Sales chase', STOCK.tab, STOCK.logTab, PV.tabs.inst[0], PV.tabs.avail[0], PV.tabs.book[0], HEADLV.tab, TRAINREQ.tab, SHIFTOFF.tab, CLOSED.tab, PARTY.tabs.parties, MC.tab, BBCF.tab, STAFFLV.tab, STAFFCFG.extraTab, PAYTILE.logTab]; if ((b.tabs || []).indexOf(STOCK.tab) > -1 && (b.tabs || []).indexOf(STOCK.logTab) < 0) b.tabs = (b.tabs || []).concat([STOCK.logTab]); (b.tabs || []).forEach(function (t) { if (okTabs.indexOf(t) > -1) { try { amaosSyncTab_(t); } catch (e) { } } else if (t === 'Abs extras') { try { amaosAbsExtras_(); } catch (e) { } } }); return { ok: true }; } // 7 Dec 2026: AMA OS asks for a tab straight after a hub action, so its own lists are current // 7 Dec 2026: AMA OS asks the hub to copy its changes in straight away
   if (b.act === 'route') {
     /* 27 Nov 2026 (Mark): AMA OS runs hub actions AS the signed-in staff member (matched by mobile on Hub staff, must be Active),
        through the hub's own handler, so the hub's permissions, texts, notes and logs apply exactly as in the hub. Allow-listed kinds only. */
@@ -24526,7 +24526,7 @@ function amaosLiveNow() { Logger.log(JSON.stringify(amaosLiveTick_())); }
 function amaosTrialsNow() { const d = hubDashboard_({ name: 'AMA OS', role: 'admin' }); CacheService.getScriptCache().remove('amaos_trh'); Logger.log(JSON.stringify(amaosTrialsPush_()) + ' | trials in hub: ' + (d.trials || []).length); }
 function amaosSyncTab_(tab) {
   const key = PropertiesService.getScriptProperties().getProperty(AMAOS_SYNC.keyProp); if (!key) return { ok: false, error: 'No sync key yet.' };
-  const sh = SpreadsheetApp.openById(HOLD.sheetId).getSheetByName(tab); if (!sh) return { ok: false, error: 'No tab called ' + tab + '.' };
+  const sh = SpreadsheetApp.openById(tab === BBCF.tab ? HUB.sheetId : HOLD.sheetId).getSheetByName(tab); if (!sh) return { ok: false, error: 'No tab called ' + tab + '.' }; /* 8 Dec 2026: BBC sign-ups live in the hub's own sheet */
   const v = sh.getDataRange().getValues(); if (!v.length) return { ok: true, rows: 0 };
   const tz = CONFIG.timezone, H = v[0].map(function (h) { return String(h).trim(); }), keep = H.map(function (h) { return !!h && !AMAOS_SYNC.skip.test(h); });
   const rows = v.slice(1).map(function (r, i) { const d = {}; let any = false; r.forEach(function (x, j) { if (!keep[j] || x === '' || x === null) return; any = true; d[H[j]] = x instanceof Date ? Utilities.formatDate(x, tz, "yyyy-MM-dd'T'HH:mm:ssXXX") : x; }); return any ? { key: 'r' + (i + 2), data: d } : null; }).filter(Boolean);
@@ -26113,7 +26113,7 @@ function amaosHoldsPush() {
     try { [STOCK.tab, STOCK.logTab].forEach(function (t) { amaosSyncTab_(t); }); } catch (e) { Logger.log('push stock: ' + e); }
     try { ['inst', 'avail', 'book'].forEach(function (k) { amaosSyncTab_(PV.tabs[k][0]); }); } catch (e) { Logger.log('push privates: ' + e); }
   }
-  (slow ? ['Holds', 'Cancellations', 'New members', 'Trial follow-up', REQ.tab, REF.tab, 'Later starts', HEADLV.tab, TRAINREQ.tab, SHIFTOFF.tab, CLOSED.tab] : ['Holds', 'Cancellations', 'Trial follow-up', REQ.tab, HEADLV.tab, TRAINREQ.tab, SHIFTOFF.tab, CLOSED.tab]).forEach(function (t) { try { amaosSyncTab_(t); } catch (e) { } });
+  (slow ? ['Holds', 'Cancellations', 'New members', 'Trial follow-up', REQ.tab, REF.tab, 'Later starts', HEADLV.tab, TRAINREQ.tab, SHIFTOFF.tab, CLOSED.tab, PARTY.tabs.parties, MC.tab, BBCF.tab, STAFFLV.tab, STAFFCFG.extraTab, PAYTILE.logTab] : ['Holds', 'Cancellations', 'Trial follow-up', REQ.tab, HEADLV.tab, TRAINREQ.tab, SHIFTOFF.tab, CLOSED.tab, PARTY.tabs.parties, MC.tab, BBCF.tab, STAFFLV.tab, STAFFCFG.extraTab]).forEach(function (t) { try { amaosSyncTab_(t); } catch (e) { } }); try { amaosTicksPush_(); } catch (e) { }
 }
 function amaosOutboxSetup() { Logger.log('Not needed: these run from payClockTick2 (Google allows 20 timers and the hub uses them all).'); return;
   const have = ScriptApp.getProjectTriggers().map(function (t) { return t.getHandlerFunction(); });
@@ -26233,6 +26233,15 @@ function pvCompare7Dec() { const r = pvList_({ name: 'Mark Loughran', role: 'own
 /* 8 Dec 2026 (Mark): AMA OS builds My Day itself from its own lists. The hub sends only what AMA OS can't build yet, from the hub's
    saved My Day (no rebuild): online bookings to confirm, tomorrow's confirmation calls, trials just finished, win-backs, grading calls and
    desk counts, plus the shift roster, today's activity (for targets) and the promotion desk tasks. */
+/* 8 Dec 2026: My work ticks (kept 7 days per person) sent to AMA OS, so AMA OS's own My work hides the same items. */
+function amaosTicksPush_() {
+  const key = PropertiesService.getScriptProperties().getProperty(AMAOS_SYNC.keyProp); if (!key) return;
+  const all = PropertiesService.getScriptProperties().getProperties(), rows = [];
+  Object.keys(all).forEach(function (k) { if (/^mwt_[a-z]+$/.test(k)) rows.push({ key: k, data: { Name: k.slice(4), Ticks: all[k] } }); });
+  /* the hub's own settings AMA OS needs (no keys or PINs): staff settings */
+  if (all[STAFFCFG.prop]) rows.push({ key: 'setting_' + STAFFCFG.prop, data: { Name: 'setting:' + STAFFCFG.prop, Ticks: all[STAFFCFG.prop] } });
+  UF_.fetch(AMAOS_SYNC.url, { method: 'post', contentType: 'application/json', headers: { 'x-amaos-sync-key': key }, payload: JSON.stringify({ source: 'My work ticks', rows: rows }), muteHttpExceptions: true });
+}
 function mydayParts_(who) {
   const keep = { recnow: 1, winback: 1, confirm: 1, call24: 1, gradeurg: 1, grade: 1, __desk: 1 };
   const groups = mydayQueues_(false).filter(function (g) { return keep[g.k]; });
