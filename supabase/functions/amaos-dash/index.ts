@@ -410,9 +410,18 @@ Deno.serve(async (req) => {
     }
     // 8 Dec 2026 (Tate): Staff access. Everyone's AMA OS permissions as ticks (ama_os.permissions); 'access' needed to see or change them.
     // accessset is the old hub on/off switch, kept for open pages: it now ticks 'hub'. Bianca gets nothing new (Mark).
-    if (b.act === "access" || b.act === "accessset" || b.act === "permset") {
+    if (b.act === "access" || b.act === "accessset" || b.act === "permset" || b.act === "signinset") {
       if (!can(me, "access")) return json({ ok: false, error: "Only people with Staff access can change permissions." }, 403);
-      if (b.act !== "access") {
+      if (b.act === "signinset") { // 8 Dec 2026 (Tate): who can sign in to AMA OS at all (ama_os.staff.preview)
+        const c = b as { email?: string; on?: boolean };
+        const who = await sql`select email, name from ama_os.staff where email = ${String(c.email ?? "")}`;
+        if (!who.length) return json({ ok: false, error: "Who?" });
+        const first = String(who[0].name).trim().split(/\s+/)[0].toLowerCase();
+        if (c.on && first === "bianca") return json({ ok: false, error: "Bianca stays off AMA OS until Mark says." });
+        if (!c.on && who[0].email === me.email) return json({ ok: false, error: "You can't stop yourself signing in." });
+        await sql`update ama_os.staff set preview = ${!!c.on}, updated_at = now() where email = ${who[0].email}`;
+        await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, 'signin access', ${sql.json({ who: who[0].name, on: !!c.on } as never)})`;
+      } else if (b.act !== "access") {
         const c = b as { email?: string; first?: string; perm?: string; on?: boolean };
         const perm = b.act === "accessset" ? "hub" : String(c.perm ?? "");
         if (!PERMS.some((x) => x.key === perm)) return json({ ok: false, error: "Unknown permission." });
@@ -429,10 +438,10 @@ Deno.serve(async (req) => {
         if (c.on) await sql`update ama_os.staff set preview = true, updated_at = now() where email = any(${who.map((w) => String(w.email))})`; // a permission means they can sign in
         await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, 'permission', ${sql.json({ who: who[0].name, perm, on: !!c.on } as never)})`;
       }
-      const ppl = await sql`select s.email, s.name, s.role, s.hub_role, s.preview, array(select perm from ama_os.permissions p where p.email = s.email order by perm) as perms
+      const ppl = await sql`select s.email, s.name, s.role, s.hub_role, s.preview, right(regexp_replace(coalesce(s.phone, ''), '[^0-9]', '', 'g'), 9) as m9, array(select perm from ama_os.permissions p where p.email = s.email order by perm) as perms
         from ama_os.staff s where s.active order by s.name`;
       return json({ ok: true, perms: PERMS, me: me.email, list: ppl.map((p) => { const f = String(p.name).trim().split(/\s+/)[0].toLowerCase(), perms = (p.perms ?? []) as string[];
-        return { email: p.email, name: p.name, first: f, role: p.role, hubRole: p.hub_role ?? "", signIn: !!p.preview, perms, on: (perms.includes("admin") || perms.includes("hub")) && f !== "bianca", always: perms.includes("admin"), blocked: f === "bianca" }; }) });
+        return { email: p.email, m9: String(p.m9 ?? ""), name: p.name, first: f, role: p.role, hubRole: p.hub_role ?? "", signIn: !!p.preview, perms, on: (perms.includes("admin") || perms.includes("hub")) && f !== "bianca", always: perms.includes("admin"), blocked: f === "bianca" }; }) });
     }
     if (b.act === "autos") {
       const sw = await sql`select value, set_by, set_at from ama_os.settings where key = 'sending'`;

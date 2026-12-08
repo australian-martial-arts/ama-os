@@ -121,6 +121,8 @@
     .acc-t { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); cursor: pointer; }
     .acc-t b { display: block; font-size: 13.5px; } .acc-t small { display: block; color: var(--ink-3); font-size: 12px; line-height: 1.35; } .acc-t .cph-sw { margin-top: 2px; }
     .acc-t.inc { opacity: .6; cursor: default; }
+    .acc-sub { padding: 10px 14px 6px; font-size: 11.5px; letter-spacing: .06em; text-transform: uppercase; font-weight: 800; color: var(--gold-ink); } .acc-sub small { text-transform: none; letter-spacing: 0; font-weight: 600; color: var(--ink-3); margin-left: 6px; }
+    .acc-t select { border: 1px solid var(--line-2); border-radius: 10px; padding: 6px 8px; background: var(--panel); color: var(--ink); font: inherit; font-size: 13px; }
     table.t { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
     table.t th, table.t td { padding: 8px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; } table.t th:first-child, table.t td:first-child { text-align: left; }
     table.t th { color: var(--ink-3); font-weight: 600; font-size: 12px; } table.t tr.tot td { font-weight: 800; border-bottom: 0; }
@@ -548,30 +550,78 @@
         if (perm('access')) loadAccess(el); // 7 Dec 2026: who can use AMA OS for hub work (8 Dec: Mark and Tate)
       }).catch(function () { el.innerHTML = '<h2 class="sec">Automations</h2><p class="msg err">Could not reach AMA OS. Please try again.</p>'; });
     }
-    /* 8 Dec 2026 (Tate): Staff access. Everyone's AMA OS permissions as ticks, like the Toolkit's staff logins page. Needs 'access'.
-       Admin covers everything. A tick saves at once (ama_os.permissions) and is logged. Bianca can't be given anything new (Mark). */
+    /* 8 Dec 2026 (Tate): Staff access. Everyone's AMA OS permissions as switches, like the Toolkit's staff logins page. Needs 'access'.
+       Admin covers everything. A switch saves at once (ama_os.permissions) and is logged. Bianca can't be given anything new (Mark).
+       Also: who can sign in to AMA OS, and each person's Toolkit permissions, read and saved through the Toolkit's own staff function
+       (its rules apply: Toolkit Staff admins only, only the owner makes admins, you can only give what you have). */
     var ACC = { q: '', open: '' };
+    var TKL = { card: [['admin', 'Admin', 'Everything in AMA ID Cards'], ['edit', 'Edit people', ''], ['delete', 'Delete people', ''], ['send', 'Send to print', ''], ['approve', 'Approve prints', ''], ['viewer', 'View only', ''], ['printer', 'Print station', '']],
+      cb: [['admin', 'Admin', 'Everything in Coloured Belts'], ['view', 'View gradings', 'Grading days, students and where each family is up to'], ['ops', 'Operations dashboard', 'What needs doing now across schools and programmes'], ['days', 'Manage grading days', 'Days, times and EFC sessions; who is on each day'], ['belts', 'Edit student belts', 'Current and grading-for belt'], ['readiness', 'Approve readiness', 'Ready or not yet, Black Belt Club invitations'], ['results', 'Results and photos', 'Check-in, results and photos on the day'], ['calls', 'Follow-up calls', 'The My Day call list'], ['helpers', 'Manage helpers', 'Grading and camp helpers'], ['payments', 'Record payments', 'Cash, EFTPOS and bank transfer'], ['text_invite', 'Texts: invites & reminders', ''], ['text_result', 'Texts: results', ''], ['text_followup', 'Texts: follow-ups', ''], ['set_general', 'Settings: structure', ''], ['set_fees', 'Settings: fees', ''], ['set_wording', 'Settings: message wording', '']],
+      bb: [['admin', 'Admin', 'Everything in Black Belt Gradings'], ['view', 'View', 'Students, cycles, sessions and the grading list'], ['attendance', 'Attendance', 'Prep sessions and payments at the door'], ['readiness', 'Approve readiness', 'Readiness and nominations'], ['essays', 'Essays', 'Feedback and marking'], ['days', 'Manage grading days', ''], ['grading', 'Grading list', 'Candidates and eligibility'], ['results', 'Results and report cards', ''], ['scoring', 'Scoring on the day', ''], ['calls', 'Follow-up calls', ''], ['payments', 'Payments', 'Fees, balances and money reports'], ['text_invite', 'Texts: invites', ''], ['text_result', 'Texts: results', ''], ['text_followup', 'Texts: follow-ups', ''], ['certificates', 'Certificates', ''], ['idcards', 'ID card photos', ''], ['polos', 'Polo shirts', ''], ['set_general', 'Settings: structure', ''], ['set_fees', 'Settings: fees', ''], ['set_wording', 'Settings: message wording', '']],
+      aw: [['admin', 'Admin', 'Everything in Long Service Awards'], ['view', 'View', 'Who is due for 5, 10, 15 years and more'], ['edit', 'Mark ordered and presented', 'Update awards and send memory links']],
+      tv: [['edit', 'Editor', 'Everything on the dojang TV'], ['slides', 'Slides', ''], ['screens', 'Screens', ''], ['party', 'Party mode', ''], ['remote', 'Remote', '']] };
+    var TKAPPS = [['card', 'AMA ID Cards', 'card_perms'], ['cb', 'Coloured Belts', 'cb_perms'], ['bb', 'Black Belt Gradings', 'bb_perms'], ['aw', 'Long Service Awards', 'aw_perms'], ['tv', 'Dojang TV', 'tv_perms']];
+    var TKFLOOR = [['', 'Automatic (from their ticks)'], ['floor_admin', 'Admin: groups, cones and the floor'], ['floor_sarah', 'Sarah: call-out flow and profiles'], ['floor_master', 'Master: the full floor and scoring'], ['floor_staff', 'Floor staff: group counts and helpers'], ['floor_signin', 'Sign-in kiosk']];
+    function tkStaff(body) { return sb.auth.getSession().then(function (r) { var s = r.data && r.data.session;
+      return fetch(C.supabaseUrl + '/functions/v1/staff', { method: 'POST', headers: { Authorization: 'Bearer ' + (s ? s.access_token : ''), apikey: C.supabaseAnonKey, 'content-type': 'application/json' }, body: JSON.stringify(body || {}) }).then(function (x) { return x.json(); }); })
+      .catch(function () { return { error: 'Network error. Try again.' }; }); }
+    function tkLoad(then) { tkStaff({ action: 'list' }).then(function (d) { ACC.tk = d && d.users ? d : null; ACC.tkErr = d && d.users ? '' : ((d && d.error) || 'Could not load the Toolkit.'); if (then) then(); }); }
+    function accSw(attrs, on, dis, title, sub) { return '<label class="acc-t' + (dis === 'inc' ? ' inc' : '') + '"><span class="cph-sw"><input type="checkbox" ' + attrs + (on ? ' checked' : '') + (dis ? ' disabled' : '') + '><i></i></span><span><b>' + esc(title) + '</b>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span></label>'; }
+    /* A person's Toolkit login: the one linked to their mobile (hub mobile link), else the one with the same email. Some people sign in to the Toolkit with a real email. */
+    function tkUserOf(x) { var L = (ACC.tk && ACC.tk.users) || [], d9 = function (v) { return String(v || '').replace(/\D/g, '').slice(-9); };
+      return (x.m9 && L.filter(function (y) { return y.has_login !== false && d9(y.hub_mobile) === x.m9; })[0]) || L.filter(function (y) { return y.email === x.email; })[0] || null; }
+    function accToolkit(x) {
+      if (!ACC.tk) return '<p class="tsum">' + (ACC.tkErr ? esc(/staff admin/i.test(ACC.tkErr) ? 'Toolkit permissions need the Toolkit’s Staff admin permission (Mark, Tate and Hakan now). Tate, as the owner, can switch it on for others here once he has it.' : ACC.tkErr) : 'Loading Toolkit permissions…') + '</p>';
+      var d = ACC.tk, u = tkUserOf(x);
+      if (!u && x.m9 && x.m9.length === 9) return '<p class="tsum">No Toolkit login is linked to ' + esc(x.name.split(' ')[0]) + '\u2019s mobile (0' + x.m9.replace(/^(\d{3})(\d{3})(\d{3})$/, '$1 $2 $3') + ') yet.</p><button type="button" class="btn" data-tkmk="' + esc(x.email) + '">Create their Toolkit login</button><p class="tsum" style="margin-top:6px">They sign in to the Toolkit with this mobile, the same as the hub. It starts with no Toolkit permissions; switch on what they need here.</p>';
+      if (!u) return '<p class="tsum">No Toolkit login is linked to this person\u2019s mobile or email. Link it on the Toolkit’s <a href="https://app.train-ama.com/staff/" target="_blank" rel="noopener">Staff logins</a> page.</p>';
+      if (u.owner && u.email !== d.me) return '<p class="tsum">The owner’s Toolkit access can only be changed by the owner.</p>';
+      var h = u.email !== x.email ? '<p class="tsum">Toolkit login: <b>' + esc(/@staff\.amatoolkit\.local$/.test(u.email) ? 'mobile ' + (u.hub_mobile || u.email) : u.email) + '</b></p>' : '';
+      if (d.me_owner) h += '<div class="acc-g">' + accSw('data-tksa="' + esc(u.email) + '"', u.staff_admin, u.owner || u.email === d.me, 'Toolkit Staff admin', u.owner ? 'The owner is always a Staff admin' : 'Can manage Toolkit logins and permissions') + '</div>';
+      TKAPPS.forEach(function (ap) { var allowed = ap[0] === 'card' ? d.card_perms : ap[0] === 'tv' ? d.tv_perms : d[ap[2]]; if (!allowed) return;
+        var cur = u[ap[2]] || [], adm = cur.indexOf('admin') > -1 || (ap[0] === 'tv' && cur.indexOf('edit') > -1), defs = TKL[ap[0]].filter(function (f) { return allowed.indexOf(f[0]) > -1; });
+        h += '<div class="acc-sub">' + esc(ap[1]) + ' <small>' + (cur.length ? '' : 'no access') + '</small></div><div class="acc-g">' + defs.map(function (f) { var has = cur.indexOf(f[0]) > -1, inc = adm && !has && f[0] !== (ap[0] === 'tv' ? 'edit' : 'admin');
+          return accSw('data-tka="' + ap[0] + '" data-tkp="' + esc(f[0]) + '" data-tke="' + esc(u.email) + '"', has || inc, inc ? 'inc' : '', f[1], inc ? 'Included in ' + (ap[0] === 'tv' ? 'Editor' : 'Admin') : f[2]); }).join('');
+        if (ap[0] === 'cb') { var fl = cur.filter(function (p) { return p.indexOf('floor_') === 0; })[0] || '';
+          h += '<label class="acc-t"><span><b>Floor plan screen</b><small>What they see on grading day</small><select data-tkfloor="' + esc(u.email) + '" style="margin-top:6px;width:100%">' + TKFLOOR.filter(function (o) { return !o[0] || allowed.indexOf(o[0]) > -1; }).map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === fl ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select></span></label>'; }
+        h += '</div>'; });
+      return h;
+    }
     function loadAccess(el, j0) {
       var box = $('accBox'); if (!box) { box = document.createElement('div'); box.id = 'accBox'; el.appendChild(box); }
       var draw = function (j) {
         if (j && j.ok) ACC.d = j; j = ACC.d;
         if (!j || !j.ok) { box.innerHTML = '<p class="msg err">' + esc((j && j.error) || 'Could not load staff access.') + '</p>'; return; }
         var P = j.perms || [], q = ACC.q.trim().toLowerCase(), list = j.list.filter(function (x) { return !q || x.name.toLowerCase().indexOf(q) > -1; });
-        var h = '<h2 class="sec">Staff access</h2><p class="note">What each person can use in AMA OS. Admin covers everything. A tick saves straight away and the server checks it on every request. Hub work still follows each person\u2019s hub permissions too. Bianca stays read-only.</p>' +
+        var h = '<h2 class="sec">Staff access</h2><p class="note">Who can sign in, and what each person can use in AMA OS and the Toolkit. Admin covers everything in its app. A switch saves straight away and the server checks it on every request. Hub work still follows each person’s hub permissions too. Bianca stays read-only.</p>' +
           '<div class="srch"><input id="accQ" placeholder="Search a name" value="' + esc(ACC.q) + '"></div><p class="tmsg note" id="accMsg" style="min-height:1em"></p><div class="acc-list">';
         h += list.map(function (x) { var adm = x.perms.indexOf('admin') > -1, n = adm ? P.length - 1 : x.perms.length, open = ACC.open === x.email;
           return '<div class="acc-p' + (open ? ' on' : '') + '"><button type="button" class="acc-h" data-acco="' + esc(x.email) + '"><span class="cph-av" style="background:' + cphHue(x.name) + '">' + esc(cphIni(x.name)) + '</span>' +
-            '<span class="acc-n"><b>' + esc(x.name) + '</b><small>' + esc([x.hubRole ? 'hub: ' + x.hubRole : '', x.signIn ? '' : 'can\u2019t sign in yet', x.blocked ? 'read-only (Mark)' : ''].filter(Boolean).join(' \u00b7 ') || 'staff') + '</small></span>' +
-            '<span class="acc-c">' + (adm ? '<span class="cph-tag full">Admin</span>' : n ? n + ' permission' + (n === 1 ? '' : 's') : '<span class="tsum">No access</span>') + '</span><span class="acc-ch">' + (open ? '\u25b4' : '\u25be') + '</span></button>' +
-            (open ? '<div class="acc-g">' + P.map(function (pp) { var has = x.perms.indexOf(pp.key) > -1, inc = adm && pp.key !== 'admin';
-              return '<label class="acc-t' + (inc ? ' inc' : '') + '"><span class="cph-sw"><input type="checkbox" data-accp="' + esc(pp.key) + '" data-acce="' + esc(x.email) + '"' + (has || inc ? ' checked' : '') + (inc || (x.blocked && !has) ? ' disabled' : '') + '><i></i></span><span><b>' + esc(pp.label) + '</b><small>' + esc(inc ? 'Included in Admin' : pp.what) + '</small></span></label>'; }).join('') + '</div>' : '') + '</div>'; }).join('') || '<p class="tempty">No one matches that name.</p>';
+            '<span class="acc-n"><b>' + esc(x.name) + '</b><small>' + esc([x.hubRole ? 'hub: ' + x.hubRole : '', x.signIn ? '' : 'can’t sign in', x.blocked ? 'read-only (Mark)' : ''].filter(Boolean).join(' · ') || 'staff') + '</small></span>' +
+            '<span class="acc-c">' + (adm ? '<span class="cph-tag full">Admin</span>' : n ? n + ' permission' + (n === 1 ? '' : 's') : '<span class="tsum">No access</span>') + '</span><span class="acc-ch">' + (open ? '▴' : '▾') + '</span></button>' +
+            (open ? '<div class="acc-g">' + accSw('data-accsi="' + esc(x.email) + '"', x.signIn, (x.blocked && !x.signIn) || x.email === j.me, 'Can sign in to AMA OS', x.email === j.me ? 'This is you' : 'Off: they see “AMA OS is coming soon”. They also need a login (made on the Toolkit’s Staff logins page).') + '</div>' +
+              '<div class="acc-sub">AMA OS</div><div class="acc-g">' + P.map(function (pp) { var has = x.perms.indexOf(pp.key) > -1, inc = adm && pp.key !== 'admin';
+              return accSw('data-accp="' + esc(pp.key) + '" data-acce="' + esc(x.email) + '"', has || inc, inc ? 'inc' : (x.blocked && !has), pp.label, inc ? 'Included in Admin' : pp.what); }).join('') + '</div>' +
+              '<div class="acc-sub">Toolkit</div>' + accToolkit(x) : '') + '</div>'; }).join('') || '<p class="tempty">No one matches that name.</p>';
         box.innerHTML = h + '</div>';
         $('accQ').oninput = function () { ACC.q = this.value; var c = this.selectionStart; draw(); var i = $('accQ'); i.focus(); try { i.setSelectionRange(c, c); } catch (e) { } };
       };
+      var say = function (t) { var m = $('accMsg'); if (m) m.textContent = t; };
       if (j0) draw(j0); else api('amaos-dash', { act: 'access' }).then(draw);
-      box.onclick = function (e) { var b = e.target.closest('[data-acco]'); if (!b) return; ACC.open = ACC.open === b.dataset.acco ? '' : b.dataset.acco; draw(); };
-      box.onchange = function (e) { var i = e.target.closest('[data-accp]'); if (!i) return; var on = i.checked, m = $('accMsg'); i.disabled = true; if (m) m.textContent = 'Saving\u2026';
-        api('amaos-dash', { act: 'permset', email: i.dataset.acce, perm: i.dataset.accp, on: on }).then(function (r) { if (r && r.ok) { draw(r); if ($('accMsg')) $('accMsg').textContent = 'Saved.'; } else { draw(); if ($('accMsg')) $('accMsg').textContent = (r && r.error) || 'Not saved.'; } }); };
+      box.onclick = function (e) { var mk = e.target.closest('[data-tkmk]');
+        if (mk) { var x = (ACC.d.list || []).filter(function (y) { return y.email === mk.dataset.tkmk; })[0]; if (!x) return; mk.disabled = true; say('Creating ' + x.name + '\u2019s Toolkit login\u2026');
+          tkStaff({ action: 'create', name: x.name, mobile: x.m9 }).then(function (r) { var t = r && r.ok ? 'Toolkit login created for ' + x.name + '.' : ((r && r.error) || 'Could not create it.'); tkLoad(function () { draw(); say(t); }); }); return; }
+        var b = e.target.closest('[data-acco]'); if (!b) return; ACC.open = ACC.open === b.dataset.acco ? '' : b.dataset.acco; draw(); if (ACC.open && !ACC.tk && !ACC.tkBusy) { ACC.tkBusy = 1; tkLoad(function () { ACC.tkBusy = 0; draw(); }); } };
+      box.onchange = function (e) { var i = e.target, on = i.checked; say('Saving…');
+        var done = function (r, again) { if (r && (r.ok || r.users)) { say('Saved.'); again(); } else { say((r && r.error) || 'Not saved.'); draw(); } };
+        if (i.dataset.accp || i.dataset.accsi) { i.disabled = true; api('amaos-dash', i.dataset.accsi ? { act: 'signinset', email: i.dataset.accsi, on: on } : { act: 'permset', email: i.dataset.acce, perm: i.dataset.accp, on: on }).then(function (r) { done(r, function () { draw(r); }); }); return; }
+        var u = ACC.tk && (ACC.tk.users || []).filter(function (y) { return y.email === (i.dataset.tke || i.dataset.tkfloor || i.dataset.tksa); })[0]; if (!u) { draw(); return; } i.disabled = true;
+        var reload = function () { tkLoad(draw); };
+        if (i.dataset.tksa) return tkStaff({ action: 'staff_admin', email: u.email, on: on }).then(function (r) { done(r, reload); });
+        var app = i.dataset.tka || 'cb', key = { card: 'card_perms', cb: 'cb_perms', bb: 'bb_perms', aw: 'aw_perms', tv: 'tv_perms' }[app], cur = (u[key] || []).slice(), body = { action: 'roles', email: u.email };
+        if (i.dataset.tkfloor !== undefined) cur = cur.filter(function (p) { return p.indexOf('floor_') !== 0; }).concat(i.value ? [i.value] : []);
+        else if (on) { if (cur.indexOf(i.dataset.tkp) < 0) cur.push(i.dataset.tkp); } else cur = cur.filter(function (p) { return p !== i.dataset.tkp; });
+        body[key] = cur; tkStaff(body).then(function (r) { done(r, reload); }); };
     }
     /* ---------- Passkeys (Supabase Auth, shared with the AMA Toolkit: same login, Relying Party train-ama.com) ----------
        They only work on the addresses Tate listed (app.train-ama.com, ama-os.train-ama.com), so the buttons only show there. */
