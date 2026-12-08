@@ -114,7 +114,8 @@ export type Parts = { ok?: boolean; error?: string; name?: string; info?: Row; g
 export async function mydayQueues(parts: Parts) {
   const S = { name: "My day", first: "my" }, noHub = async () => ({ ok: false }) as Row;
   const timing: Record<string, number> = {};
-  const safe = async <T>(n: string, f: () => Promise<T>) => { const t = Date.now(); try { return await f(); } catch (_) { return null; } finally { timing[n] = Date.now() - t; } };
+  // each list gets 25 seconds; one that doesn't answer is left out (and named) rather than holding up My Day
+  const safe = async <T>(n: string, f: () => Promise<T>) => { const t = Date.now(); try { return await Promise.race([f(), new Promise<null>((ok) => setTimeout(() => { timing[n + "_timeout"] = 1; ok(null); }, 25000))]); } catch (_) { return null; } finally { timing[n] = Date.now() - t; } };
   // one at a time: AMA OS has 3 database connections, and a session busy over 60 seconds is cut
   const rep = await safe("reply", () => replyList()), fu = await safe("follow", () => followupList(S, { dry: true })), ch = await safe("close", () => chaseList(S, noHub));
   const nm = await safe("newmem", () => newMemberList(S)), ab = await safe("absent", () => absentList(S, { dry: true })), rf = await safe("ref", () => referralList());
