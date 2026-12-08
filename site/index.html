@@ -307,8 +307,8 @@
     if (!C.supabaseAnonKey || /PASTE/.test(C.supabaseAnonKey)) { msg('Sign-in is being connected. Check back shortly.', 'err'); $('sendBtn').disabled = true; return; }
     var sb = supabase.createClient(C.supabaseUrl, C.supabaseAnonKey, { auth: { persistSession: true, detectSessionInUrl: true } });
     var email = '', justSignedIn = false, mfaFactor = null, mfaChallenge = null, idleTimer = null;
-    var IDLE_MIN = 30; // shared front-desk computers: sign out after 30 minutes with no activity
-    function idle() { clearTimeout(idleTimer); idleTimer = setTimeout(function () { setStep(''); sb.auth.signOut().then(function () { show('stepEmail'); msg('Signed out after ' + IDLE_MIN + ' minutes of no activity.'); }); }, IDLE_MIN * 60000); }
+    var IDLE_MIN = 30; // shared front-desk computers: sign out after 30 minutes with no activity (8 Dec 2026: this device only; it used to end the person's sign-in on every device)
+    function idle() { clearTimeout(idleTimer); idleTimer = setTimeout(function () { setStep(''); try { Object.keys(localStorage).forEach(function (k) { if (k.indexOf('amaosDash:') === 0 || k.indexOf('osswr:') === 0) localStorage.removeItem(k); }); } catch (e) {} sb.auth.signOut({ scope: 'local' }).then(function () { show('stepEmail'); msg('Signed out after ' + IDLE_MIN + ' minutes of no activity.'); }); }, IDLE_MIN * 60000); }
     ['click', 'keydown', 'touchstart', 'scroll'].forEach(function (ev) { document.addEventListener(ev, function () { if (!$('stepIn').hidden) idle(); }, { passive: true }); });
     function getStep() { try { return sessionStorage.getItem('amaosStepup') || ''; } catch (e) { return ''; } }
     function setStep(t) { try { if (t) sessionStorage.setItem('amaosStepup', t); else { sessionStorage.removeItem('amaosStepup'); sessionStorage.removeItem('amaosDash'); sessionStorage.removeItem('amaosPlace'); } } catch (e) {} }
@@ -2385,7 +2385,7 @@
           .then(function (res) { return res.json(); })
           .then(function (j) {
             if (!j.ok && j.mfa) { msg(''); return startMfa(j.passkeys || 0); }
-            if (!j.ok) { msg(j.error || 'Not allowed.', 'err'); sb.auth.signOut(); show('stepEmail'); return; }
+            if (!j.ok) { msg(j.error || 'Not allowed.', 'err'); sb.auth.signOut({ scope: 'local' }); show('stepEmail'); return; }
             idle(); $('pkAddBtn').hidden = true;
             appStart(j);
           });
@@ -2468,7 +2468,7 @@
         .catch(function (e) { $('pkAddBtn').disabled = false; msg((e && e.message && !/NotAllowed|abort/i.test(e.name || '')) ? e.message : 'Passkey set-up cancelled.', 'err'); });
     };
     $('backBtn').onclick = function () { show('stepEmail'); msg(''); };
-    $('outBtn').onclick = function () { try { sessionStorage.removeItem('amaosDash'); Object.keys(localStorage).forEach(function (k) { if (k.indexOf('amaosDash:') === 0 || k.indexOf('osswr:') === 0) localStorage.removeItem(k); }); } catch (e) {} /* 8 Dec 2026: saved copies leave with the person */ setStep(''); sb.auth.signOut().then(function () { show('stepEmail'); msg('Signed out.'); pkGate(); }); };
+    $('outBtn').onclick = function () { try { sessionStorage.removeItem('amaosDash'); Object.keys(localStorage).forEach(function (k) { if (k.indexOf('amaosDash:') === 0 || k.indexOf('osswr:') === 0) localStorage.removeItem(k); }); } catch (e) {} /* 8 Dec 2026: saved copies leave with the person */ setStep(''); sb.auth.signOut({ scope: 'local' }).then(function () { show('stepEmail'); msg('Signed out.'); pkGate(); }); };
 
     whoAmI();
   })();
