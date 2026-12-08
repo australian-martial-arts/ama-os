@@ -331,8 +331,9 @@ async function workDays(first: string, hubPost: (b: Row) => Promise<Row>) {
 }
 export async function chaseList(me: { name: string; first: string }, hubPost: (b: Row) => Promise<Row>, tm: Record<string, number> = {}) {
   const T0 = Date.now(), mark = (n: string) => { tm[n] = Date.now() - T0; };
-  const t = today(), { chaseOpps, lastByCid } = await import("./ghl.ts");
-  const [opps, rows, recs, enr, extras] = await Promise.all([chaseOpps(), tab("Sales chase", "Opportunity ID"), tab("Recommendations", "Contact ID"), sql`select data->>'Contact ID' as c from ama_os.mirror where source = 'Enrolments'`, tab("Chase extras", "key")]);
+  const t = today(), { chaseOpps, lastByCid } = await import("./ghl.ts"); mark("import");
+  const w = <T>(n: string, p: Promise<T>) => p.then((x) => { mark(n); return x; });
+  const [opps, rows, recs, enr, extras] = await Promise.all([w("opps", chaseOpps()), w("chase", tab("Sales chase", "Opportunity ID")), w("recs", tab("Recommendations", "Contact ID")), w("enr", sql`select data->>'Contact ID' as c from ama_os.mirror where source = 'Enrolments'`), w("extras", tab("Chase extras", "key"))]);
   mark("loaded");
   const recBy: Record<string, Row> = {}; for (const r of recs) { const k = s(r["Contact ID"]); if (k) recBy[k] = r; }
   const joined = new Set(enr.map((r) => s(r.c)).filter(Boolean)), byOpp: Record<string, Row & { _row: number }> = {};
