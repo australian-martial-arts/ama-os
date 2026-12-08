@@ -6,7 +6,7 @@ import { sql } from "./amaos.ts";
 
 const nameKey = (n: unknown) => String(n ?? "").toLowerCase().replace(/[^a-z ]/g, " ").replace(/\s+/g, " ").trim();
 const last9 = (p: unknown) => { const d = String(p ?? "").replace(/\D/g, ""); return d.length >= 9 ? d.slice(-9) : ""; };
-const schoolKey = (s: unknown) => nameKey(String(s ?? "").replace(/^\s*west\s*$/i, "Auburn")) // the Toolkit calls Auburn "West".replace(/\b(ama|australian|martial|arts|school|dojo)\b/g, "").replace(/\s+/g, " ").trim();
+const schoolKey = (s: unknown) => nameKey(String(s ?? "").replace(/^\s*west\s*$/i, "Auburn")).replace(/\b(ama|australian|martial|arts|school|dojo)\b/g, "").replace(/\s+/g, " ").trim(); // the Toolkit calls Auburn "West"
 
 async function fetchImage(path: string): Promise<{ img: Uint8Array; mime: string } | null> {
   const url = Deno.env.get("SUPABASE_URL") ?? "", key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
