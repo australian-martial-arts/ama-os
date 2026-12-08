@@ -192,7 +192,8 @@
     <main class="card">
       <img class="logo" src="https://assets.cdn.filesafe.space/mJHWOMMUzCTf7U6UVESA/media/6abcae596c64b8e488a7587f.png" alt="AMA">
       <h1>AMA <span>OS</span></h1>
-      <section id="stepEmail">
+      <section id="stepLoad"><p class="note" style="margin:8px auto 0">Signing you in…</p></section>
+      <section id="stepEmail" hidden>
         <div id="pkSignWrap" hidden style="margin-bottom:16px">
           <button class="btn" type="button" id="pkSignBtn" style="width:100%">Sign in with a passkey</button>
           <p class="note" style="margin:8px auto 0">Sign in with your face, fingerprint or phone instead of your mobile and PIN. One passkey works on the AMA Toolkit and AMA OS.</p>
@@ -294,6 +295,8 @@
       <section id="tabSec" hidden></section>
     </div>
   </div>
+  <script>/* 9 Dec 2026: "Signing you in…" shows while the saved sign-in is checked, so the form doesn't flash up and vanish. If the check never finishes, show the form. */
+    setTimeout(function () { var l = document.getElementById('stepLoad'), f = document.getElementById('stepEmail'); if (l && !l.hidden) { l.hidden = true; if (f) f.hidden = false; } }, 12000);</script>
 
   <script src="config.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
@@ -303,7 +306,7 @@
     var C = window.AMAOS_CONFIG || {}, $ = function (id) { return document.getElementById(id); };
     var ROLE = { owner: 'Owner', full: 'Full-access admin', marketing: 'Marketing', admin: 'Admin', junior: 'Junior admin', instructor: 'Instructor' };
     function msg(t, kind) { var m = $('msg'); m.textContent = t || ''; m.className = 'msg' + (kind ? ' ' + kind : ''); }
-    function show(id) { ['stepEmail', 'stepCode', 'stepMfa', 'stepIn'].forEach(function (s) { $(s).hidden = s !== id; }); $('gate').hidden = id === 'stepIn'; document.body.classList.toggle('app', id === 'stepIn'); }
+    function show(id) { ['stepLoad', 'stepEmail', 'stepCode', 'stepMfa', 'stepIn'].forEach(function (s) { $(s).hidden = s !== id; }); $('gate').hidden = id === 'stepIn'; document.body.classList.toggle('app', id === 'stepIn'); }
     if (!C.supabaseAnonKey || /PASTE/.test(C.supabaseAnonKey)) { msg('Sign-in is being connected. Check back shortly.', 'err'); $('sendBtn').disabled = true; return; }
     var sb = supabase.createClient(C.supabaseUrl, C.supabaseAnonKey, { auth: { persistSession: true, detectSessionInUrl: true } });
     var email = '', justSignedIn = false, mfaFactor = null, mfaChallenge = null, idleTimer = null;
@@ -2402,7 +2405,7 @@
             idle(); $('pkAddBtn').hidden = true;
             appStart(j);
           });
-      }).catch(function () { msg('Could not reach AMA OS. Please try again.', 'err'); });
+      }).catch(function () { show('stepEmail'); msg('Could not reach AMA OS. Please try again.', 'err'); });
     }
 
     $('emailForm').onsubmit = function (e) {
