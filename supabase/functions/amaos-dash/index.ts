@@ -44,6 +44,8 @@ async function hubCallAct(who: string, b: Record<string, unknown>) {
   if (!r) return { ok: false, error: "The hub took too long to answer." } as Record<string, unknown>;
   return await r.json().catch(() => ({ ok: false })) as Record<string, unknown>;
 }
+/** 8 Dec 2026: a list opened on its own screen is also saved as My Day's copy (My Day reads the GHL-heavy lists from these). */
+async function mydaySave(n: string, r: Record<string, unknown>) { if (r && r.ok !== false) await sql`insert into ama_os.cache (key, data, at) values (${"myday_" + n}, ${sql.json(r as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`.catch(() => {}); return r; }
 async function hubSave(ck: string, data: Record<string, unknown>) {
   await sql`insert into ama_os.cache (key, data, at) values (${ck}, ${sql.json(data as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`;
 }
@@ -458,9 +460,9 @@ Deno.serve(async (req) => {
       if (NATIVE.approvals && kind === "approvals") return json(await approvalList({ first: me.first }, async () => ((await hubCall(me.name, String(me.login ?? ""), { kind: "approvals" })).items ?? []) as Record<string, unknown>[]));
       if (NATIVE.requests2 && kind === "printreq" && (!body.act || body.act === "list")) return json(await printList({ first: me.first }));
       if (NATIVE.requests2 && kind === "hubreq" && (!body.act || body.act === "list")) return json(await hubReqList({ name: String(me.name), first: me.first }));
-      if (NATIVE.replies && kind === "replylist") return json(await replyList());
+      if (NATIVE.replies && kind === "replylist") return json(await mydaySave("reply", await replyList()));
       if (NATIVE.replies && (kind === "replydone" || kind === "replyundo")) { const r = kind === "replydone" ? await replyDone(body, { name: String(me.name) }) : await replyUndo(body, { name: String(me.name) }); if (r) { if (r.ok) await askHubToCopy(me.name); await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, ${kind + " (native)"}, ${sql.json({ body, ok: r.ok } as never)})`; return json(r); } }
-      if (NATIVE.followups && kind === "followups") return json(await followupList({ name: String(me.name) }));
+      if (NATIVE.followups && kind === "followups") return json(await mydaySave("follow", await followupList({ name: String(me.name) })));
       if (NATIVE.myday && kind === "myday" && !/^instructor$/i.test(hubRole)) { // the hub's part is reused for 3 minutes (it changes slowly), and refreshed in the background after that
         const tr: string[] = [], T0 = Date.now(), mk = (x: string) => tr.push(x + "@" + (Date.now() - T0));
         const work = (async () => {
@@ -489,7 +491,7 @@ Deno.serve(async (req) => {
       if (NATIVE.abs && kind === "abslist") return json(await absentList({ name: String(me.name) }));
       if (NATIVE.pv && kind === "pvlist") return json(await privateList({ name: String(me.name) }));
       if (NATIVE.stock && kind === "stocklist") return json(await stockList(hubRole));
-      if (NATIVE.chase && kind === "chaselist") return json(await chaseList({ name: String(me.name), first: me.first }, (x) => hubCallAct(String(me.name), x)));
+      if (NATIVE.chase && kind === "chaselist") return json(await mydaySave("close", await chaseList({ name: String(me.name), first: me.first }, (x) => hubCallAct(String(me.name), x))));
       if (NATIVE.cxlists && kind === "cxlist") return json(await cancelList());
       if (NATIVE.cxlists && kind === "cxsent") return json(await cancelSent());
       if (NATIVE.wave1 && kind === "reqact") { const r = await requestAction(body, { name: String(me.name) }); if (r) { if (r.ok) await askHubToCopy(me.name); await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, ${"reqact " + String(body.act) + " (native)"}, ${sql.json({ body, ok: r.ok } as never)})`; return json(r); } }

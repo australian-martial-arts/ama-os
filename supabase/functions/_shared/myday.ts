@@ -9,6 +9,7 @@ import { followupList, replyList } from "./wave2.ts";
 import { sql } from "./amaos.ts";
 
 type Row = Record<string, unknown>;
+const REFRESHING = new Set<string>(); let BG: Promise<unknown> = Promise.resolve(); // background refreshes of the GHL lists, one at a time
 const TZ = "Australia/Sydney";
 const s = (v: unknown) => String(v ?? "").trim();
 const last9 = (v: unknown) => String(v ?? "").replace(/\D/g, "").slice(-9);
@@ -115,21 +116,25 @@ export type Parts = { ok?: boolean; error?: string; name?: string; info?: Row; g
 export async function mydayQueues(parts: Parts, mk: (x: string) => void = () => {}) {
   const S = { name: "My day", first: "my" }, noHub = async () => ({ ok: false }) as Row;
   const timing: Record<string, number> = {};
-  // Each list gets 12 seconds (new enquiries 25). A list that is slow or fails uses its last good copy (up to 30 minutes old), so it never holds up My Day.
-  const safe = async (n: string, f: () => Promise<Row>, limit = 12000): Promise<Row | null> => {
-    const t = Date.now(); let timer: ReturnType<typeof setTimeout> | undefined; mk(n + ">");
+  // The three lists that wait on GHL (enquiries, after-trial follow-up, close the sale) are read from their saved copy, which is
+  // refreshed in the background one at a time (never side by side) when it is over 3 minutes old. Only the very first My Day waits.
+  const save = (n: string, r: Row | null) => r && r.ok !== false ? sql`insert into ama_os.cache (key, data, at) values (${"myday_" + n}, ${sql.json(r as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`.then(() => r).catch(() => r) : Promise.resolve(r);
+  const limit = <T>(p: Promise<T>, ms: number) => Promise.race([p, new Promise<null>((ok) => setTimeout(() => ok(null), ms))]);
+  const heavy = async (n: string, f: () => Promise<Row>): Promise<Row | null> => {
+    const t = Date.now(); mk(n + ">");
     try {
-      // the copy is saved whenever the list finishes, even after My Day has answered, so the next My Day has it
-      const run = f().then(async (r) => { if (r && r.ok !== false) await sql`insert into ama_os.cache (key, data, at) values (${"myday_" + n}, ${sql.json(r as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`.catch(() => {}); return r; }).catch(() => null);
-      const rt = (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime; if (rt) rt.waitUntil(run); // finishes and saves even after My Day has answered
-      const r = await Promise.race([run, new Promise<null>((ok) => { timer = setTimeout(() => ok(null), limit); })]);
-      if (r && r.ok !== false) return r;
-      const old = await sql`select data, at from ama_os.cache where key = ${"myday_" + n} and at > now() - interval '30 minutes'`;
-      timing[n + "_saved"] = 1; return old.length ? old[0].data as Row : null;
-    } catch (_) { return null; } finally { clearTimeout(timer); timing[n] = Date.now() - t; mk(n + "<"); }
+      const old = await sql`select data, at from ama_os.cache where key = ${"myday_" + n}`, age = old.length ? Date.now() - new Date(old[0].at as string).getTime() : Infinity;
+      if (age < 180000) return old[0].data as Row;
+      if (age < 3600000) {
+        timing[n + "_saved"] = 1;
+        if (!REFRESHING.has(n)) { REFRESHING.add(n); BG = BG.then(() => limit(f().then((r) => save(n, r)), 60000)).catch(() => null).finally(() => REFRESHING.delete(n)); const rt = (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime; if (rt) rt.waitUntil(BG); }
+        return old[0].data as Row;
+      }
+      return await limit(f().then((r) => save(n, r)).catch(() => null), 25000);
+    } catch (_) { return null; } finally { timing[n] = Date.now() - t; mk(n + "<"); }
   };
-  // the three that wait on GHL run side by side; the six that only read AMA OS's own copy follow (each takes well under a second)
-  const [rep, fu, ch] = await Promise.all([safe("reply", () => replyList(), 25000), safe("follow", () => followupList(S, { dry: true })), safe("close", () => chaseList(S, noHub))]);
+  const safe = async (n: string, f: () => Promise<Row>): Promise<Row | null> => { const t = Date.now(); mk(n + ">"); try { return await limit(f().catch(() => null), 12000); } finally { timing[n] = Date.now() - t; mk(n + "<"); } };
+  const rep = await heavy("reply", () => replyList()), fu = await heavy("follow", () => followupList(S, { dry: true })), ch = await heavy("close", () => chaseList(S, noHub));
   const nm = await safe("newmem", () => newMemberList(S)), ab = await safe("absent", () => absentList(S, { dry: true })), rf = await safe("ref", () => referralList());
   const rq = await safe("req", () => requestList({})), hl = await safe("hold", () => holdList()), cx = await safe("cx", () => cancelList());
   const hubG = new Map(((parts.groups ?? []) as Row[]).map((g) => [s(g.k), g]));
