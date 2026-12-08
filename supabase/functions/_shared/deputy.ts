@@ -155,3 +155,58 @@ export async function rosterWeek(b: Record<string, unknown>) {
   shifts.sort((a, c) => Number(a.start) - Number(c.start) || str(a.who).localeCompare(str(c.who)));
   return { ok: true, from, to, now: Math.floor(Date.now() / 1000), shifts, people: m.people, units: m.units, schools: m.schools };
 }
+
+// ---------------- Roster changes written to Deputy by AMA OS (hub payShiftSave_ / payShiftDelete_) ----------------
+type Queue = (tab: string, keyCol: string, id: string, fields: Record<string, unknown>) => Promise<void>;
+/** "yyyy-MM-ddTHH:mm" in Sydney time -> unix seconds (hub payLocal_). */
+function localUnix(s: string) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/.exec(s); if (!m) return NaN;
+  const guess = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) / 1000;
+  const off = (u: number) => { const l = local(u); return (Date.UTC(+l.slice(0, 4), +l.slice(5, 7) - 1, +l.slice(8, 10), +l.slice(11, 13), +l.slice(14, 16)) / 1000) - u; };
+  let u = guess - off(guess); u = guess - off(u); return u;
+}
+const brkOf = (r: Record<string, unknown>) => Math.max(0, Math.round(((Number(r.EndTime) - Number(r.StartTime)) / 3600 - (Number(r.TotalTime) || 0)) * 60));
+async function getRoster(id: number) { const r = await dep("resource/Roster/" + id) as Record<string, unknown>; if (!r || !r.Id) throw new Error("Shift " + id + " not found in Deputy"); return r; }
+async function putRoster(o: { id: number; start: number; end: number; emp: number; unit: number; brk: number; note: string }) {
+  const body: Record<string, unknown> = { intStartTimestamp: o.start, intEndTimestamp: o.end, intRosterEmployee: o.emp || 0, intOpunitId: o.unit, intMealbreakMinute: o.brk || 0, strComment: o.note || "", blnPublish: 1, blnForceOverwrite: 1 };
+  if (o.id) body.intRosterId = o.id;
+  return await dep("supervise/roster", { method: "POST", body: JSON.stringify(body) }) as Record<string, unknown>;
+}
+const logShift = (q: Queue, who: string, action: string, person: string, school: string, shift: string, change: string, reason: string, rid: unknown, result: string) =>
+  q("Shift changes", "Deputy roster id", String(rid ?? ""), { At: { $date: new Date().toISOString() }, By: who || "?", Action: action, Person: person, School: school, Shift: shift, Change: change, Reason: reason, Result: result }).catch(() => {});
+export async function shiftSave(who: { name: string }, b: Record<string, unknown>, q: Queue) {
+  const m = await meta(), U = new Map(m.units.map((u) => [u.id, u])), N = (e: unknown) => m.names[String(e)];
+  const start = localUnix(str(b.start)), end = localUnix(str(b.end));
+  if (!(end > start)) return { ok: false, error: "The finish time must be after the start time." };
+  if (end - start > 14 * 3600) return { ok: false, error: "That shift is over 14 hours. Check the times." };
+  const unit = Number(b.unit), emp = Number(b.emp) || 0, u = U.get(unit); if (!u) return { ok: false, error: "Pick a school and area." };
+  const reason = str(b.reason).trim().slice(0, 300);
+  let before: Record<string, unknown> | null = null;
+  if (b.id) { before = await getRoster(Number(b.id)); if (!reason) return { ok: false, error: 'Add a reason for the change (for example "Phu covering for Lincoln").' }; }
+  const brk = b.brk != null && b.brk !== "" ? Math.max(0, Math.min(120, Number(b.brk) || 0)) : (before ? brkOf(before) : 0);
+  const note = str(b.note != null ? b.note : (before ? before.Comment ?? "" : "")).slice(0, 500);
+  const r = await putRoster({ id: b.id ? Number(b.id) : 0, start, end, emp, unit, brk, note });
+  const rid = (r && (r.Id || r.id)) || b.id || "";
+  const shiftTxt = payFmt(start) + " to " + hm(end);
+  let change = "New shift";
+  if (before) {
+    const bits: string[] = [];
+    if ((Number(before.Employee) || 0) !== emp) bits.push((N(before.Employee) || "Open shift") + " → " + (N(emp) || "Open shift"));
+    if (Number(before.StartTime) !== start || Number(before.EndTime) !== end) bits.push(payFmt(Number(before.StartTime)) + "–" + hm(Number(before.EndTime)) + " → " + hm(start) + "–" + hm(end));
+    if (Number(before.OperationalUnit) !== unit) bits.push((U.get(Number(before.OperationalUnit))?.school ?? "?") + " → " + u.school + " " + u.name);
+    change = bits.join("; ") || "No change";
+  }
+  await logShift(q, who.name, before ? "Changed shift" : "Added shift", N(emp) || "Open shift", u.school, shiftTxt, change, reason, rid, "Saved and published in Deputy (AMA OS)");
+  OPEN = null; LEAVE = null;
+  return { ok: true, id: rid, change, native: true };
+}
+export async function shiftDelete(who: { name: string }, b: Record<string, unknown>, q: Queue) {
+  const reason = str(b.reason).trim(); if (!reason) return { ok: false, error: "Add a reason for removing the shift." };
+  const r = await getRoster(Number(b.id)), m = await meta(), U = new Map(m.units.map((u) => [u.id, u]));
+  if (r.MatchedByTimesheet) return { ok: false, error: "Someone has already clocked on for this shift, so it cannot be removed. Edit the timesheet in Deputy instead." };
+  await dep("supervise/roster/discard", { method: "POST", body: JSON.stringify({ intRosterArray: [r.Id] }) });
+  let gone = false; try { const chk = await dep("resource/Roster/" + r.Id) as Record<string, unknown>; gone = !chk || !chk.Id; } catch (e) { gone = /404|not found/i.test(String(e)); }
+  await logShift(q, who.name, "Removed shift", m.names[String(r.Employee)] || "Open shift", U.get(Number(r.OperationalUnit))?.school ?? "", payFmt(Number(r.StartTime)) + " to " + hm(Number(r.EndTime)), "Removed", reason, r.Id, gone ? "Removed from Deputy (AMA OS)" : "Deputy did not confirm");
+  OPEN = null; LEAVE = null;
+  return gone ? { ok: true, native: true } : { ok: false, error: "Deputy did not remove the shift. Remove it in Deputy (Schedule)." };
+}
