@@ -293,7 +293,15 @@ async function refresh(what: string, school: string) {
     const fuRows = await src("Trial follow-up"), enr = await src("Enrolments"), tb = await src("Hub trial bookings");
     const trials = await trialsFromGhl({ followup: fuRows, bookings: tb, enrolledCids: new Set(enr.map((r) => String(r["Contact ID"] ?? "").trim()).filter(Boolean)) });
     await sql`insert into ama_os.cache (key, data, at) values ('trials_live', ${sql.json({ trials } as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`;
-    return { trials: trials.length };
+    // 8 Dec 2026: keep My Day's copies of the three GHL lists fresh (one after another, 7am to 9pm), so My Day itself only reads
+    const h = Number(new Intl.DateTimeFormat("en-AU", { timeZone: "Australia/Sydney", hour: "numeric", hourCycle: "h23" }).format(new Date())), md: Record<string, unknown> = {};
+    if (NATIVE.myday && h >= 7 && h <= 21) {
+      const S = { name: "My day", first: "my" }, lim = <T>(p: Promise<T>) => Promise.race([p, new Promise<null>((ok) => setTimeout(() => ok(null), 40000))]);
+      for (const [n, f] of [["reply", () => replyList()], ["follow", () => followupList(S, { dry: true })], ["close", () => chaseList(S, async () => ({ ok: false }))]] as [string, () => Promise<Record<string, unknown>>][]) {
+        const t = Date.now(); const r = await lim(f().catch(() => null)); if (r) await mydaySave(n, r); md[n] = r ? Date.now() - t : "slow";
+      }
+    }
+    return { trials: trials.length, myday: md };
   }
   if (what === "absent") {
     // Hub absentee rules (read-only) + parents' replies read straight from GHL.
