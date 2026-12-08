@@ -76,6 +76,10 @@
     #famWrap [style*="color:#8fa697"], #famWrap [style*="color:#9fb3a6"], #famWrap [style*="color:#c9d6cd"] { color: var(--ink-3) !important; }
     #famWrap [style*="background:#121a15"], #famWrap [style*="background:#131b16"], #famWrap [style*="background:#1b241e"], #famWrap [style*="background:#0d1511"] { background: var(--panel) !important; border-color: var(--line) !important; color: var(--ink) !important; }
     #famWrap [style*="border:1px solid #2a3a30"], #famWrap [style*="border:1px solid #33433a"], #famWrap [style*="border:1px solid #2f4236"] { border-color: var(--line) !important; }
+    #famWrap .fx-clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; } #famWrap .fx-clamp.open { display: block; -webkit-line-clamp: unset; }
+    #famWrap .fx-need { margin-top: 16px; border-color: var(--gold) !important; } #famWrap .fx-need-row { padding: 6px 0; border-top: 1px solid var(--line); font-size: 14px; } #famWrap .fx-need-row .fw-area { font-weight: 700; margin-right: 6px; color: var(--gold-ink, #8a6d00) !important; }
+    #famWrap .fx-filt { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; } #famWrap .fx-more { margin-top: 8px; }
+    @media (min-width: 1100px) { #famWrap .fw-grid > div:first-child { flex: 1 1 420px !important; } #famWrap .fw-grid > .fw-card:last-child { flex: 1.4 1 520px !important; } }
     #famWrap:not(.fw-page) { background: var(--bg) !important; color: var(--ink); } /* 9 Dec 2026 (Mark): the family card opened over a screen uses AMA OS colours (light or dark), not the hub's black */
     .sd-find { padding: 0 12px 6px; } .sd-find input { width: 100%; padding: 8px 10px; border-radius: 9px; font-size: 13px; }
     .sd-g { margin-top: 2px; }
@@ -2888,6 +2892,45 @@
       famResults(); if (!FAM.items) setTimeout(function () { $('findQ').focus(); }, 30); }
     function famPick(key) { $('findDrop').hidden = true; $('findQ').blur(); if (CUR !== 'find') go('find'); famOpen(key); }
     // the hub screens' own ways in (Upgrades, My work search, the review screens...) open this page
+    /* 9 Dec 2026 (Mark): the family card, tidier. What needs doing goes at the top; each message shows two lines (tap to read it all);
+       the history can be filtered (Holds, Cancellations, Trials, Messages) and shows the newest 12 until "Show all". */
+    function famPolish(f, b) {
+      if (!b || !f) return;
+      var now = Date.now(), DAY = 864e5, need = [], mon = { Jan: 0, Feb: 1, Mar: 2, Apr: 3, May: 4, Jun: 5, Jul: 6, Aug: 7, Sep: 8, Oct: 9, Nov: 10, Dec: 11 };
+      var dt = function (t) { var m = /(\d{1,2}) ([A-Z][a-z]{2}) (\d{4})/.exec(t || ''); return m ? new Date(+m[3], mon[m[2]], +m[1]).getTime() : 0; };
+      (f.events || []).forEach(function (e) {
+        var st = ((/\(([^)]+)\)/.exec(e.text || '') || [])[1] || '');
+        if (e.area === 'Hold' && /^Hold /.test(e.text) && !/declined|withdrawn|cancel/i.test(st)) { var to = dt(String(e.text).split(' to ')[1]); if (to && to >= now - DAY) need.push(['Hold', 'On hold until ' + new Date(to).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' }) + (st ? ' (' + st + ')' : '')]); }
+        if (e.area === 'Cancel' && /^Cancellation /.test(e.text) && e.t && now - e.t < 90 * DAY && !/withdrawn|saved|stayed|declined|closed/i.test(st)) need.push(['Cancel', 'Cancellation ' + (st ? st.toLowerCase() : 'open') + ((/Last payment ([^,.]+)/.exec(e.text) || [])[1] ? ', last payment ' + /Last payment ([^,.]+)/.exec(e.text)[1] : '')]);
+        if (/^Request \(/.test(e.text || '') && e.t && now - e.t < 30 * DAY) { var rs = String(e.text).split(' · ').pop(); if (rs && !/done|closed|logged|handled|replied|actioned|spam/i.test(rs)) need.push([e.area, 'Request waiting (' + rs + '): ' + String(e.text).replace(/^Request \([^)]*\): /, '').split(' · ')[0].slice(0, 90)]); }
+      });
+      (f.trials || []).forEach(function (t) {
+        if (t.t > now) need.push(['Trial', 'Trial ' + (t.date || '') + ': ' + (t.child || '') + (t.cls ? ', ' + t.cls : '') + (t.loc ? ' at ' + t.loc : '')]);
+        else if (t.t > now - 7 * DAY && !t.attended) need.push(['Trial', 'Trial on ' + (t.date || '') + ' not marked yet (' + (t.child || 'child') + ')']);
+      });
+      var grid = b.querySelector('.fw-grid');
+      if (need.length && grid && !b.querySelector('.fx-need')) { var box = document.createElement('div'); box.className = 'fw-card fx-need';
+        box.innerHTML = '<div class="fw-lab">Needs attention</div>' + need.slice(0, 8).map(function (n) { return '<div class="fx-need-row"><span class="fw-area">' + esc(n[0]) + '</span> ' + esc(n[1]) + '</div>'; }).join('');
+        grid.parentNode.insertBefore(box, grid); }
+      Array.prototype.forEach.call(b.querySelectorAll('.fw-card'), function (c) {
+        var lab = (c.querySelector('.fw-lab') || {}).textContent || '';
+        if (/texts and emails/i.test(lab)) Array.prototype.forEach.call(c.querySelectorAll('.fw-ev > div:last-child'), function (d) { d.classList.add('fx-clamp'); d.title = 'Tap to read it all'; d.onclick = function () { d.classList.toggle('open'); }; });
+        if (/Everything with this family/i.test(lab) && !c.querySelector('.fx-filt')) {
+          var rows = Array.prototype.slice.call(c.querySelectorAll('.fw-ev')), area = function (r) { return ((r.querySelector('.fw-area') || {}).textContent || '').trim(); };
+          var kinds = [['All', null], ['Holds', /^Hold$/], ['Cancellations', /^Cancel$/], ['Trials', /^Trial$/], ['Messages', /^Message$/], ['Other', /^(?!Hold$|Cancel$|Trial$|Message$)/]].filter(function (k) { return !k[1] || rows.some(function (r) { return k[1].test(area(r)); }); });
+          var bar = document.createElement('div'); bar.className = 'fx-filt chips'; var lim = 12, cur = null;
+          var more = document.createElement('button'); more.type = 'button'; more.className = 'link fx-more';
+          var draw = function () { var shown = 0; rows.forEach(function (r) { var ok = !cur || cur.test(area(r)); r.style.display = ok && (lim === Infinity || shown < lim) ? '' : 'none'; if (ok) shown++; }); var tot = rows.filter(function (r) { return !cur || cur.test(area(r)); }).length; more.hidden = tot <= lim; more.textContent = 'Show all ' + tot; };
+          more.onclick = function () { lim = Infinity; draw(); };
+          bar.innerHTML = kinds.length > 2 ? kinds.map(function (k, i) { return '<button type="button" class="chip" data-fk="' + i + '" aria-pressed="' + (i === 0) + '">' + k[0] + '</button>'; }).join('') : '';
+          Array.prototype.forEach.call(bar.querySelectorAll('[data-fk]'), function (x) { x.onclick = function () { cur = kinds[+x.dataset.fk][1]; lim = 12; Array.prototype.forEach.call(bar.querySelectorAll('[data-fk]'), function (y) { y.setAttribute('aria-pressed', y === x); }); draw(); }; });
+          c.querySelector('.fw-lab').insertAdjacentElement('afterend', bar); c.appendChild(more); draw();
+        }
+      });
+    }
+    (function hookPolish() { var a = window.AMA_FAMILY_AFTER; if (typeof a !== 'function') return setTimeout(hookPolish, 400); if (a.__polish) return;
+      var w = function (f, b) { try { a(f, b); } catch (e) {} try { famPolish(f, b); } catch (e) {} }; w.__polish = 1; w.__ff = a.__ff; w.__att = a.__att; w.__hr = a.__hr; window.AMA_FAMILY_AFTER = w;
+      setTimeout(function () { if (window.AMA_FAMILY_AFTER !== w && !window.AMA_FAMILY_AFTER.__polish) hookPolish(); }, 3000); })();
     (function hook() { var o = window.AMA_FAMILY_OPEN, sh = window.AMA_FAMILY_SHOW;
       if (typeof o !== 'function' || typeof sh !== 'function') return setTimeout(hook, 400); if (sh.__os) return;
       FAM.show = sh;
