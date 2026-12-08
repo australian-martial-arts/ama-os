@@ -13,6 +13,8 @@ const m9Of = (m: unknown) => { const d = s(m).replace(/\D/g, ""); return d.lengt
 const norm = (n: unknown) => s(n).toLowerCase().replace(/[^a-z ]/g, " ").replace(/\s+/g, " ").trim();
 const fmt = (v: unknown) => { const t = (v as Row)?.$date ?? v; if (!t) return ""; const d = new Date(s(t)); return isNaN(d.getTime()) ? "" : AU({ timeZone: TZ, day: "numeric", month: "short", year: "numeric" }).format(d); };
 const ms = (v: unknown) => { const t = s((v as Row)?.$date ?? v);
+  const lm = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}(?::\d{2})?)$/.exec(t); // a date and time with no zone (GHL appointments) is Sydney time
+  if (lm) { const u = new Date(lm[1] + "T" + lm[2] + "Z").getTime(), off = new Date(new Date(u).toLocaleString("en-US", { timeZone: TZ })).getTime() - new Date(new Date(u).toLocaleString("en-US", { timeZone: "UTC" })).getTime(); return u - off; }
   if (/^\d{4}-\d{2}-\d{2}$/.test(t)) { const u = new Date(t + "T00:00:00Z").getTime(), off = new Date(new Date(u).toLocaleString("en-US", { timeZone: TZ })).getTime() - new Date(new Date(u).toLocaleString("en-US", { timeZone: "UTC" })).getTime(); return u - off; } // a plain date is midnight in Sydney (as the hub's sheet holds it)
   const d = new Date(t || 0); return isNaN(d.getTime()) ? NaN : d.getTime(); };
 const LOCS = ["Marrickville", "Sydenham", "Concord", "Auburn", "Sylvania"];
