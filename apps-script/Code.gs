@@ -26244,3 +26244,10 @@ function mydayParts_(who) {
   try { const tb = promoToBook_(); if (tb.length) promobook = { t: 'Promotion families to book in', n: tb.length, d: tb.slice(0, 4).map(function (x) { return x.name + ' (' + x.promo + (x.done ? ', ' + x.label.toLowerCase() : ', not started') + ')'; }).join('; ') + (tb.length > 4 ? ' and more' : '') + '. They have paid but have no class booked. Book them from Events > Promotions.', href: '#promos' }; } catch (e) { }
   return { ok: true, name: who.name, info: MYPLAN.info, groups: groups, roster: roster, acts: acts, spam: mdSpamList_(), gradeCan: gradeCan_(who), promo: promo, promobook: promobook, builtAt: Number(CacheService.getScriptCache().get('myday_at') || 0) };
 }
+
+/* 8 Dec 2026 (Mark: "give Tate full access to everything in AMA OS"): one-off. Sets Tate's Role on Hub staff to full, then sends the staff tab to AMA OS. */
+function setTateFull8Dec() {
+  const sh = hubSheet_(), C = hubCols_(), last = sh.getLastRow(), v = sh.getRange(2, 1, last - 1, HUB.headers.length).getValues(); let n = 0;
+  v.forEach(function (r, i) { if (String(r[C['Name']] || '').trim().toLowerCase().split(' ')[0] === 'tate') { Logger.log('Row ' + (i + 2) + ' ' + r[C['Name']] + ': role was ' + r[C['Role']]); sh.getRange(i + 2, C['Role'] + 1).setValue('full'); n++; } });
+  Logger.log('changed ' + n); try { Logger.log(JSON.stringify(amaosSyncTab_('Hub staff'))); } catch (e) { Logger.log('sync ' + e); }
+}
