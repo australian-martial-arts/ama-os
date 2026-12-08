@@ -26088,7 +26088,7 @@ function amaosOutboxTick() {
           if (byRow) { r = Number(it.record_id); if (!(r > 1 && r <= last)) r = -1; }
           else { const ids = sh.getRange(2, kc + 1, last - 1, 1).getValues(); for (let i = 0; i < ids.length; i++) if (String(ids[i][0]) === String(it.record_id)) { r = i + 2; break; } }
           if (r < 0) throw new Error('Row not found: ' + it.record_id);
-          Object.keys(f).forEach(function (h) { const c = H.indexOf(h); if (c < 0) return; if (it.op === 'append') sh.getRange(r, c + 1).setValue(String(sh.getRange(r, c + 1).getValue() || '') + f[h]); else sh.getRange(r, c + 1).setValue(f[h]); }); // 'append' adds to the end (notes logs)
+          if (it.op === 'delete') sh.deleteRow(r); /* 8 Dec 2026: AMA OS removed this record (e.g. a trial removed from GHL) */ else Object.keys(f).forEach(function (h) { const c = H.indexOf(h); if (c < 0) return; if (it.op === 'append') sh.getRange(r, c + 1).setValue(String(sh.getRange(r, c + 1).getValue() || '') + f[h]); else sh.getRange(r, c + 1).setValue(f[h]); }); // 'append' adds to the end (notes logs)
         }
         done.push({ id: it.id, result: 'ok' });
       } catch (e) { done.push({ id: it.id, result: String(e.message || e).slice(0, 400) }); }
