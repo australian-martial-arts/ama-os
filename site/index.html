@@ -122,6 +122,22 @@
     .ffwrap .hb-note { font-size: 13px; color: var(--muted, #5b6b62); } .ffwrap .hb-nav { display: flex; gap: 8px; align-items: center; } .ffwrap .hb-save { background: var(--green, #1b7a3d); color: #fff; border: 0; border-radius: 999px; padding: 9px 18px; font: inherit; font-weight: 700; cursor: pointer; }
     .ffwrap .hb-ok { color: var(--green, #1b7a3d); font-weight: 600; } .ffwrap .hb-bad { color: #b3261e; font-weight: 600; } .ffwrap summary { margin: 2px 0; }
 </style>
+<style id="hrCss">/* 8 Dec 2026 (Tate: Upgrades and downgrades drawn under the menu): the hub's pop-up styles for its screens (hr-wrap: moves, staff updates, events calendar...) were never copied into AMA OS */
+.hr-wrap{position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:10000;overflow:auto;padding:18px 10px}
+.hr-box{max-width:760px;margin:0 auto;background:#0d1511;color:#e8efe9;border:1px solid #3a4a40;border-radius:16px;padding:16px;font:14px/1.45 Inter,-apple-system,sans-serif}
+.hr-top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.hr-b{padding:7px 12px;border-radius:10px;border:1px solid #3a4a40;background:transparent;color:#e8efe9;cursor:pointer;font:inherit;font-size:13px}
+.hr-card{border:1px solid #3a4a40;border-radius:12px;padding:10px 12px;margin:8px 0;background:rgba(255,255,255,.03)}
+.hr-m{font-size:12px;color:#9fb3a6}
+.hr-pill{display:inline-block;font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid #3a4a40;margin-left:6px}
+.hr-seg{display:flex;gap:6px;flex-wrap:wrap}
+.hr-row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px;padding-top:8px;border-top:1px dashed #2f4236}
+.hr-b{padding:7px 12px;border-radius:9px;border:1px solid #3a4a40;background:transparent;color:#e8efe9;font:inherit;font-size:13px;cursor:pointer;text-decoration:none}
+.hr-p{display:flex;gap:6px;flex-wrap:wrap;align-items:center;width:100%;margin-top:6px}
+.hr-m{font-size:13px;color:#9fb3a6}
+.hr-ok{color:#8fe3a8}
+.hr-bad{color:#ffb4a8}
+</style>
 </head>
 <body>
   <div class="gate" id="gate">
