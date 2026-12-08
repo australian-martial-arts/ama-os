@@ -1,0 +1,30 @@
+// 8 Dec 2026 (Mark: "all the connections should be in secrets in Supabase already"): one place AMA OS gets its keys.
+// First the keys AMA OS already saved and uses (ama_os.connections, set on its Connections screen or handed over by the hub),
+// then the project's Supabase secrets, which the Toolkit also uses (same Supabase project). Values are never logged or returned.
+import { sql } from "./amaos.ts";
+
+// AMA OS name -> the Supabase secret name the Toolkit uses for the same thing
+const SECRET: Record<string, string> = {
+  GHL_TOKEN: "GHL_TOKEN",
+  EFC_KEY_MARRICKVILLE: "EFC_API_KEY_MARRICKVILLE", EFC_KEY_CONCORD: "EFC_API_KEY_CONCORD", EFC_KEY_SYDENHAM: "EFC_API_KEY_SYDENHAM",
+  EFC_KEY_SYLVANIA: "EFC_API_KEY_SYLVANIA", EFC_KEY_AUBURN: "EFC_API_KEY_WEST", // West is Auburn
+  DEPUTY_TOKEN: "DEPUTY_TOKEN", DEPUTY_HOST: "DEPUTY_HOST",
+};
+const memo: Record<string, { v: string; at: number }> = {};
+
+/** A key by AMA OS's name. Saved AMA OS key first, then the Supabase secret. "" if neither is set. */
+export async function key(name: string): Promise<string> {
+  const m = memo[name]; if (m && Date.now() - m.at < 300000) return m.v;
+  let v = "";
+  try { const r = await sql`select value from ama_os.connections where name = ${name}`; v = r.length ? String(r[0].value ?? "").trim() : ""; } catch (_) { /* fall through to the secret */ }
+  if (!v && SECRET[name]) v = (Deno.env.get(SECRET[name]) ?? "").trim();
+  memo[name] = { v, at: Date.now() };
+  return v;
+}
+
+/** Where a key would come from (for the Connections screen and checks): "saved", "secret" or "missing". Never the value. */
+export async function source(name: string): Promise<string> {
+  try { const r = await sql`select 1 from ama_os.connections where name = ${name} and coalesce(value, '') <> ''`; if (r.length) return "saved"; } catch (_) { /* ignore */ }
+  return SECRET[name] && (Deno.env.get(SECRET[name]) ?? "").trim() ? "secret" : "missing";
+}
+export const KEY_NAMES = Object.keys(SECRET);

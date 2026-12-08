@@ -1,6 +1,7 @@
 // AMA OS reads EFC directly (its own keys from ama_os.connections), the same way the hub's "EFC live" pull does.
 // The slow pull runs on a schedule (amaos-dash act "refresh", one school at a time) and is saved in ama_os.cache;
 // screens only ever read the saved copy, so they open instantly.
+import { key as secretKey } from "./keys.ts";
 import { sql } from "./amaos.ts";
 import { cached } from "./ghl.ts";
 
@@ -8,8 +9,7 @@ export const SCHOOLS = ["Marrickville", "Concord", "Sydenham", "Auburn", "Sylvan
 const BASES = ["https://api.efcaquila.com", "https://api.efcaquila.net"];
 const TZ = "Australia/Sydney";
 const keys: Record<string, string> = {};
-async function key(school: string) { if (keys[school] !== undefined) return keys[school];
-  const r = await sql`select value from ama_os.connections where name = ${"EFC_KEY_" + school.toUpperCase()}`; keys[school] = r.length ? String(r[0].value) : ""; return keys[school]; }
+async function key(school: string) { if (keys[school] !== undefined) return keys[school]; keys[school] = await secretKey("EFC_KEY_" + school.toUpperCase()); return keys[school]; } // 8 Dec 2026: saved key, else the Supabase secret
 export async function efcConnected() { return (await Promise.all(SCHOOLS.map(key))).some(Boolean); }
 
 let BASE = "";

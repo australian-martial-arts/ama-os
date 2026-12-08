@@ -422,7 +422,9 @@ Deno.serve(async (req) => {
       if (kind === "secretnames" && ["mark", "tate"].includes(me.first)) { // 8 Dec 2026: which project secrets exist, NAMES ONLY (values are never read out or returned)
         const names = Object.keys(Deno.env.toObject()).filter((k) => !/^(DENO_|SB_|PATH|HOME|HOSTNAME|LANG|TERM|PWD|SHLVL|_)/.test(k)).sort();
         const conns = (await sql`select name from ama_os.connections order by name`).map((r) => String(r.name));
-        return json({ ok: true, secrets: names, connections: conns });
+        const { KEY_NAMES, source } = await import("../_shared/keys.ts");
+        const sources = Object.fromEntries(await Promise.all(KEY_NAMES.map(async (k) => [k, await source(k)])));
+        return json({ ok: true, secrets: names, connections: conns, sources });
       }
       if (kind === "ping") return json({ ok: true, isolate: ISOLATE, up: Math.round((Date.now() - ISOLATE_AT) / 1000), bg: BG_RUNNING });
       if (kind === "seccheck" && ["mark", "tate"].includes(me.first)) { // 8 Dec 2026: the read-only security check (same queries as security-check.yml): names and permission flags only

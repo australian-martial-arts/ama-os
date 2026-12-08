@@ -2,6 +2,7 @@
 // workflow "Enrolment 2026 - 1. Recommendation to Joining Link" (tag, opportunity, joining-link text and email, staff alert).
 // AMA OS saves the same fields on the GHL contact and puts the contact into that same workflow, so the same messages go out
 // from the same place (one owner). Nothing here sends a message itself.
+import { key as secretKey } from "./keys.ts";
 import { sql } from "./amaos.ts";
 
 const BASE = "https://services.leadconnectorhq.com", LOCATION = "mJHWOMMUzCTf7U6UVESA";
@@ -17,7 +18,7 @@ const CF: Record<string, string> = {
   student_3_weekly_rate: "e1DhGx4dqD2imeUbj24w", student_4_weekly_rate: "XkRVEIyu1d2KFb9Im9vi", family_size: "Vhl5ohTdFcYgLuhRr4qr", family_weekly: "QMD6qJroUahqukBeNrGc",
   family_due_today: "u8qWQTnSFyXGWkNmMPVW", promotion: "cS1VKS2J3Lu9USdNy7Jt" };
 const s = (v: unknown) => String(v ?? "").trim();
-async function token() { const r = await sql`select value from ama_os.connections where name = 'GHL_TOKEN'`; return r.length ? String(r[0].value) : ""; }
+async function token() { return await secretKey("GHL_TOKEN"); } // 8 Dec 2026: saved key, else the Supabase secret
 async function ghl(path: string, method: string, body?: unknown, version = "2021-07-28") {
   const r = await fetch(BASE + path, { method, headers: { Authorization: "Bearer " + (await token()), Version: version, Accept: "application/json", "content-type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
   const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error("GHL " + r.status + ": " + s((j as { message?: string }).message ?? JSON.stringify(j)).slice(0, 160));

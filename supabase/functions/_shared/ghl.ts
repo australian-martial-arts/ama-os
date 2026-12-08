@@ -1,4 +1,5 @@
 // AMA OS reads GHL directly (its own key from ama_os.connections), the same way the hub does.
+import { key as secretKey } from "./keys.ts";
 import { sql } from "./amaos.ts";
 
 const BASE = "https://services.leadconnectorhq.com", VERSION = "2021-04-15", LOCATION = "mJHWOMMUzCTf7U6UVESA", TZ = "Australia/Sydney";
@@ -13,7 +14,7 @@ const REC_TAGS = ["in joining chase", "efc link sent automatically", "awaiting e
 const CF = { student_1: "8QGGhG1QgsH3ru76Xbfk", student_2: "BiDFU9Nl0hcpAvCxDjAV" };
 
 let TOKEN = "";
-async function token() { if (TOKEN) return TOKEN; const r = await sql`select value from ama_os.connections where name = 'GHL_TOKEN'`; TOKEN = r.length ? String(r[0].value) : ""; return TOKEN; }
+async function token() { if (TOKEN) return TOKEN; TOKEN = await secretKey("GHL_TOKEN"); return TOKEN; } // 8 Dec 2026: saved key, else the Supabase secret
 /** 7 Dec 2026: a contact's mobile for AMA OS's own trial records (cached 15 minutes). */
 export async function contactPhone(cid: string) { return await cached("ghl_ph_" + cid, 900, async () => { try { const d = await ghl("/contacts/" + cid); return String((d.contact ?? d).phone ?? ""); } catch { return ""; } }); }
 export async function ghlConnected() { return !!(await token()); }
