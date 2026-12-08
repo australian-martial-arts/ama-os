@@ -106,7 +106,12 @@ export async function approvalList(me: { first: string }, hubItems: () => Promis
   }
   let hub: Row[] = [];
   if (leaveItems) {
-    if (me.first === APPR.train) { try { hub = await hubItems(); } catch { /* hub busy */ } }
+    if (me.first === APPR.train) { // Mark's training sign-offs (hub approvalsList_, "Training requests" tab); the hub is asked only until that tab has arrived
+      const tr = await tab("Training requests", "Request ID").catch(() => [] as Row[]);
+      if (tr.length) hub = tr.filter((r) => s(r["Status"]) === "requested").map((r) => ({ kind: "train", id: s(r["Request ID"]), area: "Training", title: s(r["Name"]) + ": " + s(r["Program"]), school: "",
+        detail: s(r["Name"]) + " (" + (s(r["Role"]) || "staff") + ") asked for free access to the " + s(r["Program"]) + ". Give access in Martial Arts Mentors, then tap Access given.", age: ageOf(r["Requested at"]), yes: "Access given", no: "Not now" }));
+      else { try { hub = await hubItems(); } catch { /* hub busy */ } }
+    }
     if (APPR.pay.includes(me.first)) {
       try { (await leaveItems()).forEach((x) => out.push(x)); } catch { /* Deputy busy: cancels and holds still show */ }
       try { // head instructors' leave still waiting for Grand Master's text reply (hub headLeaveItems_, "Head leave" tab)
