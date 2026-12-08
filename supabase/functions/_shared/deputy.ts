@@ -379,3 +379,109 @@ export async function staffTab(b: Record<string, unknown>, tab: Tab) {
   const checks = log.filter((r) => at(r) >= since3 && str(r["Result"]) === "Needs checking").map((r) => ({ when: (fmtDay(new Date(at(r)).toISOString()) + " " + hm(at(r) / 1000)), what: str(r["Action"]), person: str(r["Person"]), school: str(r["School"]), shift: str(r["Shift"]), detail: str(r["Change"]), reply: str(r["Reason"]) })).reverse().slice(0, 30);
   return { ok: true, days, from, staff: list, checks, autopilot: { on: DPA.on, send: DPA.send } };
 }
+
+// ---------------- Pay week report (hub payWeek_ + payReportHtml_ + payExtraForWeek_), from Deputy ----------------
+const lastMon = () => { const t = ymd(new Date()), w = Number(dowOf(t)); return addDay(t, -(w - 1 + 7)); };
+export async function payWeek(b: Record<string, unknown>, tab: Tab) {
+  const mon = /^\d{4}-\d{2}-\d{2}$/.test(str(b.mon)) ? str(b.mon) : lastMon(), sun = addDay(mon, 6);
+  const range = { s1: { field: "Date", type: "ge", data: mon }, s2: { field: "Date", type: "le", data: sun } };
+  const [E0, C0, U0, ts0, ro, log] = await Promise.all([dep("resource/Employee"), dep("resource/Company"), dep("resource/OperationalUnit"), depAll("Timesheet", range), depAll("Roster", range), tab("Shift changes", "Deputy roster id")]) as Record<string, unknown>[][];
+  const emps: Record<string, Record<string, unknown>> = {}; E0.forEach((e) => { emps[String(e.Id)] = e; });
+  const cos: Record<string, string> = {}; C0.forEach((c) => { cos[String(c.Id)] = str(c.CompanyName).replace(/^Australian Martial Arts Academy\s*/, "") || str(c.CompanyName); });
+  const units: Record<string, { name: string; school: string }> = {}; U0.forEach((u) => { units[String(u.Id)] = { name: str(u.OperationalUnitName), school: cos[String(u.Company)] || "" }; });
+  const ts = ts0.filter((t) => !t.Discarded);
+  let prs: Record<string, unknown>[] = []; const rules: Record<string, Record<string, unknown>> = {};
+  if (ts.length) {
+    try { prs = await depAll("TimesheetPayReturn", { s1: { field: "Timesheet", type: "in", data: ts.map((t) => t.Id) } }); } catch { /* none */ }
+    const rids = [...new Set(prs.map((p) => p.PayRule).filter(Boolean))];
+    if (rids.length) try { (await depAll("PayRules", { s1: { field: "Id", type: "in", data: rids } })).forEach((r) => { rules[String(r.Id)] = r; }); } catch { /* none */ }
+  }
+  const T = (u: unknown) => u ? payFmt(Number(u)) : "", name = (id: unknown) => emps[String(id)] ? str(emps[String(id)].DisplayName) : "Employee " + id;
+  const tsById: Record<string, Record<string, unknown>> = {}; ts.forEach((t) => { tsById[String(t.Id)] = t; });
+  type Person = { name: string; shifts: number; hrs: number; apprHrs: number; unHrs: number; cost: number; lines: Record<string, { hrs: number; cost: number; rate: unknown }>; schools: Record<string, 1> };
+  const people: Record<string, Person> = {}, fix: Record<string, unknown>[] = [], note: Record<string, unknown>[] = [];
+  const P = (id: unknown) => people[String(id)] = people[String(id)] || { name: name(id), shifts: 0, hrs: 0, apprHrs: 0, unHrs: 0, cost: 0, lines: {}, schools: {} };
+  ts.forEach((t) => {
+    const p = P(t.Employee), u = units[String(t.OperationalUnit)] || { name: "", school: "" }, h = Number(t.TotalTime) || 0, it = { who: p.name, when: T(t.StartTime), school: u.school || "", hrs: h };
+    p.shifts++; p.hrs += h; p.cost += Number(t.Cost) || 0; if (u.school) p.schools[u.school] = 1;
+    if (t.IsInProgress) fix.push({ type: "open", ...it }); else if (!t.TimeApproved) { p.unHrs += h; fix.push({ type: "unapproved", ...it }); } else { p.apprHrs += h; if (h > 0 && !(Number(t.Cost))) fix.push({ type: "norate", ...it }); }
+    if (h > 10) fix.push({ type: "long", ...it });
+    if (!t.Roster) note.push({ type: "noroster", ...it });
+  });
+  prs.forEach((r) => { const t = tsById[String(r.Timesheet)]; if (!t) return; const p = P(t.Employee), rule = rules[String(r.PayRule)] || {}, k = str(rule.PayTitle) || "Pay rule " + r.PayRule;
+    const l = p.lines[k] = p.lines[k] || { hrs: 0, cost: 0, rate: rule.HourlyRate }; l.hrs += Number(r.Value) || 0; l.cost += Number(r.Cost) || 0; });
+  const now = Date.now() / 1000;
+  ro.forEach((r) => { if (!r.Employee || Number(r.StartTime) > now) return; const u = units[String(r.OperationalUnit)] || { name: "", school: "" }, it = { who: name(r.Employee), when: T(r.StartTime), school: u.school || "", hrs: Number(r.TotalTime) || 0 };
+    const t = r.MatchedByTimesheet ? tsById[String(r.MatchedByTimesheet)] : null; if (!t) { fix.push({ type: "nots", ...it }); return; }
+    const late = Math.round((Number(t.StartTime) - Number(r.StartTime)) / 60); if (late > 5) note.push({ type: "late", mins: late, ...it }); });
+  const list = Object.values(people).sort((a, c) => a.name.localeCompare(c.name));
+  list.forEach((p) => { const wk = Object.keys(p.lines).filter((k) => /weekday/i.test(k)).map((k) => p.lines[k].rate)[0];
+    Object.keys(p.lines).forEach((k) => { if (/sat|sun/i.test(k) && wk != null && p.lines[k].rate === wk) note.push({ type: "flat", who: p.name, rule: k, rate: wk }); }); });
+  const sum = (f: (p: Person) => number) => list.reduce((s, p) => s + f(p), 0);
+  const pulledD = new Date(), pulled = fmtDay(pulledD.toISOString()) + " " + new Intl.DateTimeFormat("en-AU", { timeZone: TZ, year: "numeric" }).format(pulledD) + ", " + hm(pulledD.getTime() / 1000).toUpperCase();
+  const sunNext = addDay(sun, 1);
+  const extra = log.filter((r) => { if (str(r["Action"]) !== "Extra time") return false; const t = new Date(str(r["At"])); if (isNaN(t.getTime())) return false; const d = ymd(t); return d >= mon && d <= sunNext; })
+    .map((r) => ({ who: str(r["Person"]), school: str(r["School"]), shift: str(r["Shift"]), change: str(r["Change"]), reason: str(r["Reason"]), by: str(r["By"]) }));
+  const r = { mon, sun, pulled, people: list, fix, note, extra, totalHrs: sum((p) => p.hrs), apprHrs: sum((p) => p.apprHrs), unHrs: sum((p) => p.unHrs), totalCost: sum((p) => p.cost), tsCount: ts.length, roCount: ro.length, draft: fix.length > 0 };
+  return { ok: true, mon, sun, html: payHtml(r), draft: r.draft, fix: fix.length };
+}
+// deno-lint-ignore no-explicit-any
+function payHtml(r: any) {
+  const E = (s: unknown) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" } as Record<string, string>)[c]);
+  const $ = (n: unknown) => "$" + (Number(n) || 0).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ","), h = (n: unknown) => (Number(n) || 0).toFixed(2);
+  const fd = (d: string) => fmtDay(d + "T12:00:00+11:00"), wk = fd(r.mon) + " to " + fd(r.sun);
+  // deno-lint-ignore no-explicit-any
+  const G = (t: string) => r.fix.filter((x: any) => x.type === t), N = (t: string) => r.note.filter((x: any) => x.type === t);
+  const font = "font-family:-apple-system,Segoe UI,Arial,sans-serif;", cell = "padding:7px 8px;border-bottom:1px solid #e6e6e6;vertical-align:top;font-size:13px;";
+  const head = "padding:7px 8px;border-bottom:2px solid #222;text-align:left;font-size:12px;color:#555;text-transform:uppercase;letter-spacing:.03em;";
+  const sec = (title: string, sub: string) => '<h2 style="font-size:16px;margin:26px 0 4px;color:#111">' + title + "</h2>" + (sub ? '<div style="font-size:13px;color:#666;margin:0 0 8px">' + sub + "</div>" : "");
+  // deno-lint-ignore no-explicit-any
+  const items = (L: any[], f: (x: any) => string) => '<ul style="margin:6px 0 0 18px;padding:0;font-size:13px;line-height:1.55">' + L.map((x) => "<li>" + f(x) + "</li>").join("") + "</ul>";
+  // deno-lint-ignore no-explicit-any
+  const where = (x: any) => "<b>" + E(x.who) + "</b>, " + E(x.when) + (x.school ? " at " + E(x.school) : "");
+  let o = '<div style="' + font + 'max-width:760px;margin:0 auto;color:#222">';
+  o += '<div style="background:#111;color:#fff;padding:16px 18px;border-radius:8px 8px 0 0"><div style="font-size:12px;opacity:.7;letter-spacing:.05em">AUSTRALIAN MARTIAL ARTS · PAYROLL</div><div style="font-size:20px;font-weight:700;margin-top:4px">Pay week ' + E(wk) + '</div><div style="font-size:12px;opacity:.7;margin-top:4px">From Deputy, pulled ' + E(r.pulled) + "</div></div>";
+  o += r.draft
+    ? '<div style="background:#fdecea;border:1px solid #f5c2bd;border-top:0;padding:12px 18px;font-size:14px;color:#8a1c12"><b>DRAFT, not ready for MYOB.</b> ' + r.fix.length + " item" + (r.fix.length === 1 ? "" : "s") + " below need fixing in Deputy first. Once they are fixed, the final report is sent automatically.</div>"
+    : '<div style="background:#e8f5ec;border:1px solid #b9e0c4;border-top:0;padding:12px 18px;font-size:14px;color:#1e5e33"><b>FINAL, ready for MYOB.</b> Every rostered shift has an approved timesheet and every timesheet has a pay rate.</div>';
+  const tile = (v: unknown, l: string) => '<td style="padding:12px;border:1px solid #e6e6e6;text-align:center;width:25%"><div style="font-size:20px;font-weight:700">' + v + '</div><div style="font-size:12px;color:#666;margin-top:2px">' + l + "</div></td>";
+  o += '<table style="border-collapse:collapse;width:100%;margin-top:14px"><tr>' + tile(r.people.length, "people paid") + tile(h(r.totalHrs), "hours worked") + tile(h(r.unHrs), "hours not approved yet") + tile($(r.totalCost), "gross pay so far") + "</tr></table>";
+  o += '<div style="font-size:12px;color:#666;margin-top:6px">Gross pay is before tax and super (MYOB works those out). Hours that are not approved have no pay yet, so the gross will go up once they are approved.</div>';
+  if (r.fix.length) {
+    o += sec("Must fix before the pay run", "Busra: fix these in Deputy (Timesheets). The report re-checks every hour and sends the final version once this list is empty.");
+    // deno-lint-ignore no-explicit-any
+    const grp: [string, string, (x: any) => string][] = [
+      ["unapproved", "Timesheets not approved yet", (x) => where(x) + " · " + h(x.hrs) + " h"],
+      ["nots", "Rostered, but no timesheet (if they worked, add the timesheet; if not, delete the shift from the roster)", (x) => where(x)],
+      ["open", "Still clocked on", (x) => where(x) + " · no clock-out"],
+      ["norate", "Approved, but $0 pay", (x) => where(x) + " · " + h(x.hrs) + " h with no pay rate. Check their pay rate in Deputy (People, Pay details)."],
+      ["long", "Very long shift", (x) => where(x) + " · " + h(x.hrs) + " h, check the clock-out time"]];
+    grp.forEach((g) => { const L = G(g[0]); if (L.length) o += '<div style="margin-top:12px;font-size:14px"><b>' + g[1] + " (" + L.length + ")</b></div>" + items(L, g[2]); });
+  }
+  o += sec("Pay by person", "Hours are from approved Deputy timesheets. Rates are the pay rates set in Deputy.");
+  o += '<table style="border-collapse:collapse;width:100%"><tr><th style="' + head + '">Name</th><th style="' + head + '">School</th><th style="' + head + 'text-align:right">Shifts</th><th style="' + head + 'text-align:right">Hours</th><th style="' + head + '">Pay lines</th><th style="' + head + 'text-align:right">Gross</th></tr>';
+  // deno-lint-ignore no-explicit-any
+  r.people.forEach((p: any) => {
+    const lines = Object.keys(p.lines).map((k) => { const l = p.lines[k]; return E(k.replace(/\s*\$[\d.]+$/, "")) + ": " + h(l.hrs) + " h × " + (l.rate == null ? "?" : $(l.rate)) + " = " + $(l.cost); });
+    // deno-lint-ignore no-explicit-any
+    const nrH = r.fix.filter((x: any) => x.type === "norate" && x.who === p.name).reduce((a: number, x: any) => a + x.hrs, 0);
+    if (nrH > 0) lines.push('<span style="color:#b3261e">' + h(nrH) + " h approved with no pay rate</span>");
+    if (p.unHrs > 0) lines.push('<span style="color:#b3261e">' + h(p.unHrs) + " h not approved yet</span>");
+    o += '<tr><td style="' + cell + 'font-weight:600">' + E(p.name) + '</td><td style="' + cell + 'color:#555">' + E(Object.keys(p.schools).join(", ")) + '</td><td style="' + cell + 'text-align:right">' + p.shifts + '</td><td style="' + cell + 'text-align:right">' + h(p.hrs) + '</td><td style="' + cell + '">' + (lines.join("<br>") || '<span style="color:#b3261e">No pay yet</span>') + '</td><td style="' + cell + 'text-align:right;font-weight:600">' + $(p.cost) + "</td></tr>";
+  });
+  o += '<tr><td style="' + cell + 'font-weight:700" colspan="3">Total</td><td style="' + cell + 'text-align:right;font-weight:700">' + h(r.totalHrs) + '</td><td style="' + cell + '"></td><td style="' + cell + 'text-align:right;font-weight:700">' + $(r.totalCost) + "</td></tr></table>";
+  // deno-lint-ignore no-explicit-any
+  if (r.extra && r.extra.length) { o += sec("Extra time added in the hub", "Shifts extended because someone was asked to stay back or do an extra task."); o += items(r.extra, (x: any) => "<b>" + E(x.who) + "</b>, " + E(x.shift) + (x.school ? " at " + E(x.school) : "") + " · " + E(x.change) + " · " + E(x.reason) + " · added by " + E(x.by)); }
+  const late = N("late"), nr = N("noroster"), flat = N("flat");
+  if (late.length || nr.length || flat.length) {
+    o += sec("Worth a look", "These do not stop the pay run.");
+    // deno-lint-ignore no-explicit-any
+    if (late.length) o += '<div style="margin-top:8px;font-size:14px"><b>Clocked on late (more than 5 min after the rostered start) (' + late.length + ")</b></div>" + items(late, (x: any) => where(x).replace(", ", ", rostered ") + " · " + x.mins + " min late");
+    // deno-lint-ignore no-explicit-any
+    if (nr.length) o += '<div style="margin-top:12px;font-size:14px"><b>Worked without a rostered shift (' + nr.length + ")</b></div>" + items(nr, (x: any) => where(x) + (x.hrs > 0 ? " · " + h(x.hrs) + " h" : ""));
+    // deno-lint-ignore no-explicit-any
+    if (flat.length) o += '<div style="margin-top:12px;font-size:14px"><b>Weekend rate is the same as the weekday rate (' + flat.length + ")</b></div>" + items(flat, (x: any) => "<b>" + E(x.who) + "</b>: " + E(String(x.rule).replace(/\s*\$[\d.]+$/, "")) + " paid at " + $(x.rate) + ", same as weekdays. Check this is correct.");
+  }
+  o += '<div style="font-size:12px;color:#888;margin-top:26px;border-top:1px solid #e6e6e6;padding-top:10px">Sent automatically every Monday from the AMA Admin Hub. Deputy rostered shifts checked: ' + r.roCount + ". Timesheets checked: " + r.tsCount + ". Questions: reply to this email.</div></div>";
+  return o;
+}
