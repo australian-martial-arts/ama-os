@@ -19,6 +19,7 @@ import { myday, mydayQueues, type Parts } from "../_shared/myday.ts";
 import { mywork, tick as myworkTick } from "../_shared/mywork.ts";
 import { chaseAction } from "../_shared/chase.ts";
 import { liveAtt } from "../_shared/liveatt.ts";
+import { efcWriteCheck } from "../_shared/efc.ts";
 import { cxDone, cxLookup, holdRecord, holdReport, mcList, reqHistory } from "../_shared/history.ts";
 import { trialBook, trialCallback, trialFf, trialInfo, trialMove, trialOpts, trialSlots } from "../_shared/trials.ts";
 
@@ -474,6 +475,7 @@ Deno.serve(async (req) => {
       const body = (b as { body?: Record<string, unknown> }).body ?? {}, kind = String(body.kind ?? ""), fresh = !!(b as { fresh?: boolean }).fresh;
       // 1 Dec 2026 (Mark): single screens opened to more people before the rest of AMA OS (the hub still checks their permissions)
       // 8 Dec 2026: side-by-side check of a native list against the hub's own answer (ids and field names only, no family details).
+      if (kind === "efcwritecheck" && can(me, "diag")) return json({ ok: true, schools: await efcWriteCheck() }); // 8 Dec 2026: write keys reach the right EFC location (no values)
       if (kind === "secretnames" && can(me, "diag")) { // 8 Dec 2026: which project secrets exist, NAMES ONLY (values are never read out or returned)
         const names = Object.keys(Deno.env.toObject()).filter((k) => !/^(DENO_|SB_|PATH|HOME|HOSTNAME|LANG|TERM|PWD|SHLVL|_)/.test(k)).sort();
         const conns = (await sql`select name from ama_os.connections order by name`).map((r) => String(r.name));
@@ -606,7 +608,7 @@ Deno.serve(async (req) => {
       if (NATIVE.history && kind === "reqhistory") return json(await reqHistory(body));
       if (NATIVE.holds && kind === "holdrecord") { const r = await holdRecord({ name: String(me.name) }, hubRole, body, tab); if (r.ok) { await askHubToCopy(me.name); await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, ${"holdrecord (native)"}, ${sql.json({ end: body.end, ok: r.ok } as never)})`; } return json(r); } // 8 Dec 2026: record an existing EFC hold natively (dates only, no message)
       if (NATIVE.chaseact && kind === "chaseaction" && hubRole !== "instructor") { const r = await chaseAction(body, { name: String(me.name) }, tab); if (r) { await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, ${"chaseaction (native)"}, ${sql.json({ act: body.act, opp: body.opp, ok: r.ok } as never)})`; if (r.ok) await askHubToCopy(me.name); return json(r); } } // 8 Dec 2026: Close the sale outcomes by AMA OS (resend/confirm/fixstage stay in the hub)
-      if (NATIVE.liveatt && kind === "liveatt") { try { const r = await liveAtt({ first: me.first, hubRole }, body, tab); if (r) return json(r); } catch (e) { console.log("liveatt native failed, hub instead: " + String((e as Error).message ?? e).slice(0, 120)); } }
+      if (NATIVE.liveatt && kind === "liveatt") { try { const r = await liveAtt({ first: me.first, name: String(me.name), hubRole }, body, tab); if (r) return json(r); } catch (e) { console.log("liveatt native failed, hub instead: " + String((e as Error).message ?? e).slice(0, 120)); } }
       if (NATIVE.holdreport && kind === "holdreport") return json(await holdReport({ first: me.first }, tab));
       if (NATIVE.cxreads && kind === "cxdone") return json(await cxDone({ first: me.first }));
       if (NATIVE.cxreads && kind === "cxlookup") return json(await cxLookup(body, tab));

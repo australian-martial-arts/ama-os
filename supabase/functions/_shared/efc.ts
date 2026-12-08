@@ -12,6 +12,26 @@ const keys: Record<string, string> = {};
 async function key(school: string) { if (keys[school] !== undefined) return keys[school]; keys[school] = await secretKey("EFC_KEY_" + school.toUpperCase()); return keys[school]; } // 8 Dec 2026: saved key, else the Supabase secret
 export async function efcConnected() { return (await Promise.all(SCHOOLS.map(key))).some(Boolean); }
 
+// 8 Dec 2026 (Mark): the EFC_API_KEY_<SCHOOL> Supabase secrets are full access (read and write). Auburn's is named WEST.
+// Used only for writes (adding attendance); reads stay on the read keys above.
+const wkeys: Record<string, string> = {};
+async function writeKey(school: string) { if (wkeys[school] !== undefined) return wkeys[school];
+  const n = school.toUpperCase(); wkeys[school] = Deno.env.get("EFC_API_KEY_" + n) || (n === "AUBURN" ? Deno.env.get("EFC_API_KEY_WEST") || "" : ""); return wkeys[school]; }
+export async function efcCanWrite(school: string) { return !!(await writeKey(school)); }
+export async function efcWrite(school: string, method: string, path: string, body?: unknown): Promise<{ code: number; body: Record<string, unknown> | null; text: string }> {
+  const k = await writeKey(school); if (!k) return { code: 0, body: null, text: "No EFC write key for " + school };
+  const base = BASE || BASES[0];
+  try { const r = await fetch(base + path, { method: method.toUpperCase(), headers: { "X-API-KEY": k, Accept: "application/json", ...(body ? { "Content-Type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined });
+    const t = await r.text(); let j = null; try { j = JSON.parse(t); } catch { /* not json */ } return { code: r.status, body: j, text: t.slice(0, 300) }; }
+  catch (e) { return { code: -1, body: null, text: String((e as Error).message ?? e).slice(0, 160) }; }
+}
+/** Diagnostic: each write key reaches the same EFC location as that school's read key (no values returned). */
+export async function efcWriteCheck() {
+  return await Promise.all(SCHOOLS.map(async (school) => { const k = await writeKey(school); if (!k) return { school, write: false };
+    const r = await fetch((BASE || BASES[0]) + "/version/1/identity", { headers: { "X-API-KEY": k, Accept: "application/json" } }); const j = await r.json().catch(() => null) as { locations?: { id?: string; locationId?: string; name?: string }[] } | null;
+    const l = j?.locations?.[0], wid = String(l?.id ?? l?.locationId ?? ""); let rid = ""; try { rid = await efcLoc(school); } catch { /* no read key */ }
+    return { school, write: true, code: r.status, name: l?.name ?? "", sameLocation: !!wid && wid === rid, locations: j?.locations?.length ?? 0 }; }));
+}
 let BASE = "";
 export async function efcGet(school: string, path: string): Promise<{ code: number; body: unknown }> {
   const k = await key(school); if (!k) return { code: 0, body: null };

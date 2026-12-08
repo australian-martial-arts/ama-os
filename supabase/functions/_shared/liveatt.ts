@@ -1,7 +1,7 @@
 // 8 Dec 2026 (Mark): Live attendance built in AMA OS, straight from EFC (hub liveAtt_ day/search + liveAttSchool_).
 // Who is signed in to each class today, and the regulars (2 of the last 4 same weekdays) not in yet. Adding a student stays in the hub for now.
 import { cached } from "./ghl.ts";
-import { efcGet, efcLoc, SCHOOLS } from "./efc.ts";
+import { efcCanWrite, efcGet, efcLoc, efcWrite, SCHOOLS } from "./efc.ts";
 import { key as secretKey } from "./keys.ts";
 import { schoolsToday } from "./deputy.ts";
 import { sql } from "./amaos.ts";
@@ -37,13 +37,13 @@ async function schoolDay(school: string, ymd: string, fresh: boolean, active: Re
       people.concat(usual).forEach((p) => { const a = (active && active[s(p.id)]) || stu[s(p.id)]; if (a) p.prog = prog(a); });
       return { id: x.id, name: x.name, prog: s((x.programme as Row)?.name), start: s(x.startTime).slice(0, 5), end: s(x.endTime).slice(0, 5), count: people.length, people, usual };
     }).sort((a, c) => a.start.localeCompare(c.start) || s(a.name).localeCompare(s(c.name)));
-    return { school, write: !!(await secretKey("EFC_KEY_" + school.toUpperCase())), total: classes.reduce((t, c) => t + c.count, 0), classes, error: ses.code !== 200 ? "EFC did not return the timetable just now." : "" };
+    return { school, write: await efcCanWrite(school), total: classes.reduce((t, c) => t + c.count, 0), classes, error: ses.code !== 200 ? "EFC did not return the timetable just now." : "" };
   };
   const k = "liveatt_" + school + "_" + ymd;
   if (fresh) { const v = await build(); await sql`insert into ama_os.cache (key, data, at) values (${k}, ${sql.json(v as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`.catch(() => {}); return v; }
   return await cached(k, 120, build);
 }
-export async function liveAtt(me: { first: string; hubRole?: string }, b: Row, tab: Tab) {
+export async function liveAtt(me: { first: string; name?: string; hubRole?: string }, b: Row, tab: Tab) {
   const act = s(b.act || "day"), today = ymdOf(new Date()), ymd = /^\d{4}-\d{2}-\d{2}$/.test(s(b.date)) ? s(b.date) : today;
   if (ymd > today) return { ok: false, error: "You can only see today or earlier." };
   const schools = (await Promise.all(SCHOOLS.map(async (x) => (await secretKey("EFC_KEY_" + x.toUpperCase())) ? x : ""))).filter(Boolean);
@@ -56,6 +56,7 @@ export async function liveAtt(me: { first: string; hubRole?: string }, b: Row, t
     const now = new Date(), hhmm = new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(now), at = new Intl.DateTimeFormat("en-AU", { timeZone: TZ, hour: "numeric", minute: "2-digit", hour12: true }).format(now).replace(/\s/g, " ").replace(/am|pm/i, (x) => x.toUpperCase());
     return { ok: true, date: ymd, today, schools, mine, now: hhmm, at, data: await Promise.all(want.map((x) => schoolDay(x, ymd, !!b.fresh, Object.keys(active).length >= 50 ? active : null, stu))) };
   }
+  if (act === "add") return await liveAdd(me, b, ymd, tab);
   if (act === "search") {
     const school = schoolOf(b.school), q = s(b.q).trim().toLowerCase(); if (!school) return { ok: false, error: "Choose a school." }; if (q.length < 2) return { ok: true, results: [] };
     const words = q.split(/\s+/);
@@ -65,4 +66,38 @@ export async function liveAtt(me: { first: string; hubRole?: string }, b: Row, t
     return { ok: true, results: res };
   }
   return null; // add / miss: the hub
+}
+
+/* 8 Dec 2026 (Mark): "add a student who forgot to sign in", done by AMA OS (was the hub's liveAtt_ add). Same steps as the hub:
+   the member's home school (members visiting from another school are booked through their own school's EFC, or EFC answers 404);
+   an existing booking for this class is just checked in; otherwise book the class and check in through the class's school.
+   Logged on the hub's "Attendance added" tab (outbox). Never throws after EFC has been written, so the hub never repeats it. */
+async function liveAdd(me: { first: string; name?: string }, b: Row, ymd: string, tab: Tab) {
+  const school = schoolOf(b.school), sid = s(b.session), mid = s(b.memberId), who = s(me.name || me.first);
+  if (!school || !sid || !/^[0-9a-f-]{36}$/i.test(mid)) return { ok: false, error: "Choose the class and the student." };
+  let home = "";
+  const live = (await tab("EFC live", "Member ID")).find((r) => s(r["Member ID"]) === mid); if (live) home = schoolOf(live["School"]);
+  if (!home) for (const h of await sql`select key, data from ama_os.cache where key like 'efc_school_%'`) if ((h.data as { rows: Row[] }).rows.some((r) => s(r["Member ID"]) === mid)) { home = s(h.key).replace("efc_school_", ""); break; }
+  home = home || school;
+  if (!(await efcCanWrite(home)) || !(await efcCanWrite(school))) return { ok: false, error: "AMA OS can't write to EFC for " + (await efcCanWrite(home) ? school : home) + " yet. Add it in EFC for now." };
+  const clear = () => sql`delete from ama_os.cache where key = ${"liveatt_" + school + "_" + ymd}`.catch(() => {});
+  const log = (bid: string, res: string) => sql`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values ('Attendance added', ${bid || "-"}, 'Booking ID', 'add',
+    ${sql.json({ "Added at": { $date: new Date().toISOString() }, "Added by": who, "School": home, "Student": s(b.student), "Member ID": mid, "Class": s(b.className), "Class date": { $day: ymd }, "Class time": s(b.time), "Session ID": sid, "Reason": "Forgot to sign in (live attendance)", "Result": res } as never)}, ${who})`.catch((e) => console.log("liveatt log: " + e));
+  try {
+    const hL = "/version/1/locations/" + await efcLoc(home), cL = "/version/1/locations/" + await efcLoc(school);
+    const bk = await efcGet(home, hL + "/members/" + encodeURIComponent(mid) + "/bookings?startDate=" + ymd + "&endDate=" + ymd);
+    const x = (Array.isArray(bk.body) ? bk.body as (B & { id?: string })[] : []).find((y) => y.status !== "cancelled" && y.bookable?.id === sid);
+    if (x) {
+      if (x.attended || x.checkIn?.status === "present") return { ok: true, result: "Already signed in" };
+      const ck = await efcWrite(school, "post", cL + "/calendar/bookings/" + encodeURIComponent(s(x.id)) + "/checkin?date=" + ymd), ok = ck.code >= 200 && ck.code < 300;
+      const res = ok ? "Checked in on existing booking" : "EFC did not mark present (" + ck.code + ")"; await log(s(x.id), res); await clear();
+      return { ok, result: ok ? res : "", error: ok ? "" : res };
+    }
+    const nb = await efcWrite(home, "post", hL + "/calendar/sessions/" + encodeURIComponent(sid) + "/" + ymd + "/bookings", { memberId: mid });
+    const bid = s(nb.body?.id);
+    if (!(nb.code >= 200 && nb.code < 300 && bid)) { const res = "EFC refused (" + nb.code + " " + s(nb.body?.detail || nb.body?.title || nb.text).slice(0, 160) + ")"; await log("", res); return { ok: false, error: res }; }
+    const ck = await efcWrite(school, "post", cL + "/calendar/bookings/" + encodeURIComponent(bid) + "/checkin?date=" + ymd), ok = ck.code >= 200 && ck.code < 300;
+    const res = ok ? "Added and marked present" : "Booked, but EFC did not mark present (" + ck.code + " " + ck.text.slice(0, 120) + ")"; await log(bid, res); await clear();
+    return { ok, result: ok ? res : "", error: ok ? "" : res };
+  } catch (e) { return { ok: false, error: "Something went wrong talking to EFC: " + String((e as Error).message ?? e).slice(0, 120) + ". Check EFC before trying again." }; }
 }
