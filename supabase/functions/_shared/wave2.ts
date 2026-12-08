@@ -88,7 +88,7 @@ async function sheetOrder(list: Row[], source: string, keyCol: string) {
 // ---------------- Approvals (hub approvalsList_) ----------------
 // Cancellations and holds are read by AMA OS. Leave, cover and training requests come from Deputy and the training tab, which
 // the hub still reads: for the people who see those, the hub's answer for just those items is added (one owner per source).
-const APPR = { cx: ["mark", "sarah", "busra"], hold: ["mark", "sarah"], pay: ["mark", "sarah", "hakan", "ridvan", "busra"], train: "mark" };
+const APPR = { cx: ["mark", "sarah", "busra", "tate"], hold: ["mark", "sarah", "tate"], pay: ["mark", "sarah", "hakan", "ridvan", "busra", "tate"], train: "mark" }; // 8 Dec 2026 (Mark): Tate full access (training sign-off stays Mark's)
 const ageOf = (v: unknown) => { const d = day(v); return d ? diff(today(), d) : null; };
 export async function approvalList(me: { first: string }, hubItems: () => Promise<Row[]>) {
   const out: Row[] = [], f = (v: unknown) => fmtDay(day(v));
@@ -167,9 +167,9 @@ export async function printList(me: { first: string }) {
   const list = rows.map((r) => ({ id: str(r["Id"]), at: ftAt(r["Date"]), from: str(r["From"]), what: str(r["What"]), size: str(r["Size"]), qty: r["Quantity"] ?? "", sides: str(r["Sides"]), link: str(r["Artwork link"]),
     by: s(r["Needed by"]) ? (isIso(r["Needed by"]) ? fdDay(r["Needed by"]) : fmtDay(s(r["Needed by"]).slice(0, 10))) : "", school: str(r["School"]), notes: str(r["Notes"]), status: str(r["Status"]) || "New", note: str(r["Mark's note"]),
     approvedBy: str(r["Approved by"]), approvedAt: ftAt(r["Approved at"]), sentAt: ftAt(r["Sent to A1"]), a1Result: str(r["A1 email result"]) }));
-  return { ok: true, boss: ["mark", "laurie"].includes(me.first), a1On: true, sizes: ["A1 poster", "A2 poster", "A3 poster", "A4", "A5 flyer", "DL flyer", "Banner", "Other"], statuses: ["New", "Approved", "Sent to A1", "Done", "Not now"], list, native: true };
+  return { ok: true, boss: ["mark", "laurie", "tate"].includes(me.first), a1On: true, sizes: ["A1 poster", "A2 poster", "A3 poster", "A4", "A5 flyer", "DL flyer", "Banner", "Other"], statuses: ["New", "Approved", "Sent to A1", "Done", "Not now"], list, native: true };
 }
 export async function hubReqList(me: { name: string; first: string }) {
   const rows = (await tab("Hub change requests", "Id")).filter((r) => s(r["Id"])).reverse();
-  return { ok: true, boss: me.first === "mark", me: me.name, list: rows.map((r) => ({ id: str(r["Id"]), at: ftAt(r["Date"]), from: str(r["From"]), where: str(r["Where in the hub"]), text: str(r["Request"]), soon: str(r["How soon"]), status: str(r["Status"]), note: str(r["Mark's note"]) })), native: true };
+  return { ok: true, boss: ["mark", "tate"].includes(me.first), me: me.name, list: rows.map((r) => ({ id: str(r["Id"]), at: ftAt(r["Date"]), from: str(r["From"]), where: str(r["Where in the hub"]), text: str(r["Request"]), soon: str(r["How soon"]), status: str(r["Status"]), note: str(r["Mark's note"]) })), native: true };
 }

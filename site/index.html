@@ -448,7 +448,7 @@
         el.innerHTML = '<h2 class="sec">Automations</h2><p class="note">Every automatic text, email or change in GHL/EFC has one owner: the hub or AMA OS, never both, so nothing is sent twice. AMA OS sending is <b>' + (j.sending === 'on' ? 'ON' : 'OFF') + '</b>' + (j.sending === 'on' ? '' : ': AMA OS sends nothing at all') + '. Each one moves across only when you approve it: it is switched off in the hub and on here in the same step.</p>' +
           '<div class="box"><table class="t"><tr><th>Automation</th><th style="text-align:left">Sends</th><th style="text-align:left">Run by</th></tr>' + j.list.map(function (a) {
             return '<tr><td style="white-space:normal">' + esc(a.name) + '</td><td style="text-align:left">' + esc(a.what) + '</td><td style="text-align:left"><span class="st' + (a.owner === 'amaos' ? ' en' : '') + '">' + (a.owner === 'amaos' ? 'AMA OS' : 'Hub') + '</span></td></tr>'; }).join('') + '</table></div>';
-        if (ME.first === 'mark') loadAccess(el); // 7 Dec 2026: who can use AMA OS for hub work (Mark only)
+        if (ME.first === 'mark' || ME.first === 'tate') loadAccess(el); // 7 Dec 2026: who can use AMA OS for hub work (8 Dec: Mark and Tate)
       }).catch(function () { el.innerHTML = '<h2 class="sec">Automations</h2><p class="msg err">Could not reach AMA OS. Please try again.</p>'; });
     }
     function loadAccess(el, j0) {
@@ -2031,7 +2031,7 @@
     /* Requests to log (preview on Mark's login): hold and cancellation requests that came in by email or text, from the hub. */
     /* 8 Dec 2026: duplicate hints on Requests to log, preview on Mark's login first (his rule for layout changes) */
     var DUPV = false;
-    function loadReq() { DUPV = /^mark\b/i.test(String((ME && ME.name) || (DJ && DJ.me && DJ.me.name) || ''));
+    function loadReq() { DUPV = /^(mark|tate)\b/i.test(String((ME && ME.name) || (DJ && DJ.me && DJ.me.name) || ''));
       var el = $('tabReq'); el.innerHTML = '<h2 class="sec">Requests to log</h2><p class="note">Loading…</p>';
       hubRead({ kind: 'reqlist' }, 'requests', function (j) {
         if (!j || !j.ok) { el.innerHTML = '<h2 class="sec">Requests to log</h2><p class="msg err">' + esc((j && j.error) || 'Could not load.') + '</p>'; return; }

@@ -393,7 +393,7 @@ Deno.serve(async (req) => {
       return json({ ok: false, error: "Unknown" });
     }
     if (b.act === "access" || b.act === "accessset") {
-      if (me.first !== "mark") return json({ ok: false, error: "Only Mark can change who uses AMA OS." }, 403);
+      if (!["mark", "tate"].includes(me.first)) return json({ ok: false, error: "Only Mark and Tate can change who uses AMA OS." }, 403); // 8 Dec 2026 (Mark): Tate full access
       if (b.act === "accessset") {
         const c = b as { first?: string; on?: boolean }, first = String(c.first ?? "").trim().toLowerCase();
         if (!/^[a-z][a-z'-]{1,30}$/.test(first)) return json({ ok: false, error: "Who?" });

@@ -4,7 +4,7 @@
 // that call is checked with the AMA OS sync key, not a sign-in.
 import { cors, requireStaff, sha256, sql } from "../_shared/amaos.ts";
 
-const OWNERS = ["mark", "sarah", "hakan", "ridvan"];
+const OWNERS = ["mark", "sarah", "hakan", "ridvan", "tate"]; // 8 Dec 2026 (Mark): Tate full access
 const SCHOOLS = ["Marrickville", "Concord", "Sydenham", "Auburn", "Sylvania"];
 const NAMES: Record<string, string> = {
   GHL_TOKEN: "GHL (GoHighLevel) private integration token",
