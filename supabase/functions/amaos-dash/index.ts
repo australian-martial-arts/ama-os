@@ -478,6 +478,7 @@ Deno.serve(async (req) => {
       const body = (b as { body?: Record<string, unknown> }).body ?? {}, kind = String(body.kind ?? ""), fresh = !!(b as { fresh?: boolean }).fresh;
       // 1 Dec 2026 (Mark): single screens opened to more people before the rest of AMA OS (the hub still checks their permissions)
       // 8 Dec 2026: side-by-side check of a native list against the hub's own answer (ids and field names only, no family details).
+      if (kind === "outboxcheck" && can(me, "diag")) return json({ ok: true, items: await sql`select id, tab, op, record_id, created_at, taken_at, done_at, left(result, 200) as result from ama_os.hub_outbox order by id desc limit ${Math.min(Number(body.n) || 20, 100)}` }); // 8 Dec 2026: what AMA OS has queued for the hub and how it went (no field values)
       if (kind === "efcwritecheck" && can(me, "diag")) return json({ ok: true, schools: await efcWriteCheck() }); // 8 Dec 2026: write keys reach the right EFC location (no values)
       if (kind === "secretnames" && can(me, "diag")) { // 8 Dec 2026: which project secrets exist, NAMES ONLY (values are never read out or returned)
         const names = Object.keys(Deno.env.toObject()).filter((k) => !/^(DENO_|SB_|PATH|HOME|HOSTNAME|LANG|TERM|PWD|SHLVL|_)/.test(k)).sort();
