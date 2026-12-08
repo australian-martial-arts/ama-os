@@ -51,6 +51,7 @@
     .fr-i { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; border: 1px solid var(--line); background: var(--panel); color: var(--ink); border-radius: 14px; padding: 12px 14px; cursor: pointer; }
     .fr-i:hover { border-color: var(--gold); } .fr-i > span:nth-child(2) { flex: 1; min-width: 0; } .fr-i b { display: block; font-size: 15px; } .fr-i small { color: var(--ink-3); font-size: 13px; } .fr-i em { font-style: normal; font-size: 20px; color: var(--ink-3); }
     .fp-top { margin: -4px 0 6px; }
+    .stln { margin: 4px 0; display: flex; gap: 6px; align-items: center; }
     .ck-frame { display: block; width: 100%; height: calc(100vh - 190px); min-height: 640px; border: 1px solid var(--line); border-radius: 14px; background: #0b130f; }
     .ama-ph { display: inline-block; width: 40px; height: 40px; border-radius: 50%; background: var(--panel-2) center/cover no-repeat; border: 2px solid var(--gold); vertical-align: middle; margin-right: 10px; flex: 0 0 auto; }
     .ama-ph.lg { width: 64px; height: 64px; } .ama-ph.none { display: none; }
@@ -2387,27 +2388,84 @@
           hubAct({ kind: 'failpay', act: 'log', key: f.key, school: f.school, family: f.parent, outcome: b.dataset.o, note: note }).then(function (r) { m.textContent = r && r.ok ? 'Logged: ' + b.dataset.o : (r && r.error) || 'Not saved.'; }); }; });
       });
     }
-    /* AMA Stars (preview; office and management): look up a family by mobile, award or redeem. Saved by the hub. */
-    function loadStars() {
-      var el = $('tabStars'); el.innerHTML = '<h2 class="sec">AMA Stars</h2><div class="box bkf"><div><label for="stM">Family mobile</label><input id="stM" type="tel" placeholder="04xx xxx xxx"></div><button type="button" class="btn" id="stGo" style="width:auto;padding:10px 18px;margin-top:10px">Look up</button><div id="stOut"></div></div><div id="stTop"><p class="note">Loading…</p></div>';
-      hubRead({ kind: 'stars', act: 'cfg' }, 'stars', function (j) {
-        var t = $('stTop'); if (!t) return; if (!j || !j.ok) { t.innerHTML = '<p class="msg err">' + esc((j && j.error) || 'Could not load.') + '</p>'; return; }
-        STC = j; t.innerHTML = '<div class="tday" style="margin-top:14px">Top families, last 12 months</div>' + (j.top || []).map(function (f) { return '<div class="trial"><div class="t">' + esc(String(f.earned12)) + '</div><div class="w"><b>' + esc(f.name) + '</b><span>Balance ' + esc(String(f.balance)) + '</span></div><div></div></div>'; }).join('');
-      });
-      $('stGo').onclick = function () { var mob = $('stM').value, o = $('stOut'); o.innerHTML = '<p class="note">Looking up…</p>';
-        hubAct({ kind: 'stars', act: 'family', mobile: mob }).then(function (f) {
-          if (!f || !f.ok) { o.innerHTML = '<p class="msg err">' + esc((f && f.error) || 'Not found.') + '</p>'; return; }
-          var man = (STC && STC.manual) || [], lab = f.labels || {};
-          o.innerHTML = '<p style="margin:12px 0 4px"><b>' + esc(String(f.balance)) + ' stars</b> · ' + esc(String(f.earned12)) + ' earned in 12 months' + (f.next ? ' · next reward at ' + f.next.s + ': ' + esc(f.next.t) : '') + '</p>' +
-            '<div class="tsum">Award</div><div class="chips">' + man.map(function (k) { return '<button type="button" class="chip" data-aw="' + esc(k) + '">' + esc(lab[k] || k) + (f.earn && f.earn[k] ? ' (+' + f.earn[k] + ')' : '') + '</button>'; }).join('') + '</div>' +
-            '<div class="tsum">Redeem</div><div class="chips">' + (f.rewards || []).map(function (r, i) { return '<button type="button" class="chip" data-rd="' + i + '"' + (r.s > f.balance ? ' disabled' : '') + '>' + esc(r.t) + ' (' + r.s + ')</button>'; }).join('') + '</div><p class="tmsg note" id="stMsg"></p>' +
-            '<div class="tday" style="margin-top:10px">History</div>' + (f.history || []).map(function (h) { return '<p class="tsum" style="margin:2px 0">' + esc(h.at) + ' · ' + (h.n > 0 ? '+' : '') + h.n + ' · ' + esc(lab[h.src] || h.src) + (h.note ? ' · ' + esc(h.note) : '') + '</p>'; }).join('');
-          var act = function (body, label) { if (!confirm(label + '?')) return; $('stMsg').textContent = 'Saving…'; hubAct(Object.assign({ kind: 'stars', mobile: mob }, body)).then(function (r) { if (r && r.ok) $('stGo').onclick(); else $('stMsg').textContent = (r && r.error) || 'Not saved.'; }); };
-          Array.prototype.forEach.call(o.querySelectorAll('[data-aw]'), function (b) { b.onclick = function () { act({ act: 'award', src: b.dataset.aw, note: prompt('Note (optional)') || '' }, 'Award stars for ' + b.textContent); }; });
-          Array.prototype.forEach.call(o.querySelectorAll('[data-rd]'), function (b) { b.onclick = function () { act({ act: 'redeem', reward: +b.dataset.rd }, 'Redeem ' + b.textContent); }; });
-        }); };
+    /* 8 Dec 2026 (Tate): AMA Stars, the game, owned by AMA OS (amaos-stars). Stars land the moment a student signs in on a
+       check-in tablet, and within 5 minutes of being marked present in EFC. Levels, badges and weekly streaks per student;
+       the family spends its stars on rewards. Find a family, award, spend, take back a wrong entry; settings for management. */
+    var STV = { q: '', fams: [], fam: null, set: false };
+    function stApi(b) { return api('amaos-stars', b).catch(function () { return { ok: false, error: 'No answer just now.' }; }); }
+    function loadStars() { var el = $('tabStars'); if (!el.innerHTML) el.innerHTML = '<h2 class="sec">AMA Stars</h2><p class="note">Loading…</p>';
+      stApi({ act: 'home' }).then(function (j) { if (CUR !== 'stars') return; STV.d = j; drawStars(); }); }
+    function stLvl(g) { var to = !g.level.next ? 100 : Math.max(3, Math.min(100, Math.round(100 * (g.stars - g.level.at) / (g.level.next.s - g.level.at))));
+      return '<div style="height:8px;border-radius:99px;background:var(--line);overflow:hidden;margin:6px 0 2px"><i style="display:block;height:100%;width:' + to + '%;background:#e0b100"></i></div>'; }
+    function drawStars() {
+      var el = $('tabStars'), j = STV.d || {}, h = '<h2 class="sec">AMA Stars</h2>';
+      if (!j.ok) { el.innerHTML = h + '<p class="msg err">' + esc(j.error || 'Could not load.') + '</p>'; return; }
+      var c = j.cfg, td = j.today || {};
+      h += '<p class="note"><b>' + (c.on ? 'On.' : 'Off.') + '</b> Students earn ' + c.earn.cls + ' star' + (c.earn.cls === 1 ? '' : 's') + ' for every class, the moment they sign in on a check-in tablet (or within 5 minutes of being marked present in EFC). ' +
+        'They level up, win badges and keep weekly streaks; the family spends the stars on rewards.' + (c.on ? ' Today: ' + (td.stars || 0) + ' stars to ' + (td.kids || 0) + ' students.' : ' Nothing is given while it is off.') + '</p>';
+      if (j.hubOn) h += '<p class="msg err">The hub’s own Stars is switched on. Switch it off in the hub before switching AMA Stars on, so stars are only given once.</p>';
+      h += '<div class="chips">' + (j.canSwitch ? '<button type="button" class="chip" id="stSw">' + (c.on ? 'Switch AMA Stars off' : 'Switch AMA Stars on') + '</button>' : '') + (j.canEdit ? '<button type="button" class="chip" id="stSet" aria-pressed="' + STV.set + '">Settings</button>' : '') + '</div>';
+      if (STV.set && j.canEdit) h += stSettings(c, j);
+      h += '<div class="box bkf" style="margin:10px 0"><label for="stQ">Find a family (mobile, parent or student name)</label><input id="stQ" value="' + esc(STV.q) + '" placeholder="e.g. 0412 345 678 or Alannah" autocomplete="off"><div id="stRes"></div></div><div id="stFam"></div>';
+      h += '<h3 class="sec">Top students, last 30 days</h3>' + (!(j.top || []).length ? '<p class="tsum">No stars yet.</p>' : '<div class="box">' + j.top.map(function (x, i) { return '<p style="margin:3px 0"><b>' + (i + 1) + '. ' + esc(x.student) + '</b> <span class="tsum">' + esc(x.school) + '</span> · ' + x.n + ' stars</p>'; }).join('') + '</div>');
+      h += '<h3 class="sec">Latest</h3>' + (!(j.recent || []).length ? '<p class="tsum">Nothing yet.</p>' : j.recent.map(stRow).join(''));
+      el.innerHTML = h; stWire(el); stDrawFam();
     }
-    var STC = null;
+    function stRow(r) { var when = new Date(r.at).toLocaleString('en-AU', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+      return '<div class="box" style="margin:3px 0;padding:7px 12px' + (r.voided ? ';opacity:.5;text-decoration:line-through' : '') + '"><b>' + (r.stars > 0 ? '+' : '') + r.stars + '</b> · ' + esc(r.source) + ' · ' + esc(r.student || r.family) +
+        (r.note ? ' <span class="tsum">' + esc(r.note) + '</span>' : '') + ' <span class="tsum">' + esc(when) + (r.by_who ? ' · ' + esc(r.by_who) : '') + '</span>' + (r.voided ? '' : ' <button type="button" class="chip" data-stvoid="' + r.id + '">Take back</button>') + '</div>'; }
+    function stSettings(c, j) {
+      var L = j.labels || {}, num = function (id, v, w) { return '<input id="' + id + '" type="number" min="0" value="' + esc(v) + '" style="width:' + (w || 90) + 'px">'; };
+      var cell = function (lab, inp) { return '<label style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px">' + esc(lab) + inp + '</label>'; };
+      var h = '<div class="box" style="margin:10px 0"><b>Stars for each thing</b><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:6px 18px;margin-top:8px">' +
+        Object.keys(c.earn).map(function (k) { return cell(L[k] || k, num('stE_' + k, c.earn[k], 80)); }).join('') + cell('Stars expire after (months)', num('stExp', c.expireMonths, 80)) + '</div>';
+      h += '<p style="margin:12px 0 4px"><b>Rewards</b> (stars, reward)</p><div id="stRw">' + c.rewards.map(function (r) { return '<div class="stln">' + num('', r.s) + ' <input value="' + esc(r.t) + '" style="width:60%"></div>'; }).join('') + '</div><button type="button" class="chip" data-stadd="stRw">+ Reward</button>';
+      h += '<p style="margin:12px 0 4px"><b>Levels</b> (lifetime stars, name). Spending stars never lowers a level.</p><div id="stLv">' + c.game.levels.map(function (r) { return '<div class="stln">' + num('', r.s) + ' <input value="' + esc(r.t) + '" style="width:60%"></div>'; }).join('') + '</div><button type="button" class="chip" data-stadd="stLv">+ Level</button>';
+      h += '<p style="margin:12px 0 4px"><b>Badges</b> (classes, name, bonus stars)</p><div id="stBg">' + c.game.badges.map(function (r) { return '<div class="stln">' + num('', r.n) + ' <input value="' + esc(r.t) + '" style="width:40%"> ' + num('', r.s) + '</div>'; }).join('') + '</div><button type="button" class="chip" data-stadd="stBg">+ Badge</button>';
+      h += '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:6px 18px;margin-top:12px">' + cell('Streak: every this many weeks in a row (0 = off)', num('stSw1', c.game.streak.weeks, 80)) + cell('Streak bonus stars', num('stSw2', c.game.streak.bonus, 80)) + '</div>';
+      h += '<label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="stBoard"' + (c.game.board ? ' checked' : '') + '> Show this week’s top 5 students on the tablets (first name and initial)</label>';
+      return h + '<div class="chips" style="margin-top:10px"><button type="button" class="chip" id="stSave">Save settings</button></div><p class="msg" id="stSetMsg"></p></div>';
+    }
+    function stWire(el) {
+      var j = STV.d;
+      if ($('stSw')) $('stSw').onclick = function () { var on = !j.cfg.on; if (!confirm(on ? 'Switch AMA Stars on? Every class from now earns stars, straight away.' : 'Switch AMA Stars off? No more stars are given until it is back on.')) return;
+        stApi({ act: 'switch', on: on }).then(function (r) { if (r && r.ok) loadStars(); else alert((r && r.error) || 'Not changed.'); }); };
+      if ($('stSet')) $('stSet').onclick = function () { STV.set = !STV.set; drawStars(); };
+      Array.prototype.forEach.call(el.querySelectorAll('[data-stadd]'), function (b) { b.onclick = function () { var box = $(b.dataset.stadd), d = document.createElement('div'); d.className = 'stln';
+        d.innerHTML = '<input type="number" min="0" style="width:90px"> <input style="width:' + (b.dataset.stadd === 'stBg' ? '40%' : '60%') + '">' + (b.dataset.stadd === 'stBg' ? ' <input type="number" min="0" style="width:90px">' : ''); box.appendChild(d); }; });
+      if ($('stSave')) $('stSave').onclick = function () {
+        var rows = function (id, f) { return Array.prototype.map.call($(id).querySelectorAll('.stln'), function (d) { var i = d.querySelectorAll('input'); return f(i); }).filter(function (x) { return x.t; }); };
+        var earn = {}; Object.keys(j.cfg.earn).forEach(function (k) { earn[k] = +$('stE_' + k).value || 0; });
+        var cfg = { earn: earn, expireMonths: +$('stExp').value || 12, rewards: rows('stRw', function (i) { return { s: +i[0].value, t: i[1].value.trim() }; }),
+          game: { levels: rows('stLv', function (i) { return { s: +i[0].value, t: i[1].value.trim() }; }), badges: rows('stBg', function (i) { return { n: +i[0].value, t: i[1].value.trim(), s: +i[2].value || 0 }; }),
+            streak: { weeks: +$('stSw1').value || 0, bonus: +$('stSw2').value || 0 }, board: $('stBoard').checked } };
+        $('stSetMsg').textContent = 'Saving…'; stApi({ act: 'save', cfg: cfg }).then(function (r) { if (r && r.ok) { STV.set = false; loadStars(); } else $('stSetMsg').textContent = (r && r.error) || 'Not saved.'; }); };
+      var tm = null; $('stQ').oninput = function () { var q = this.value; STV.q = q; clearTimeout(tm); tm = setTimeout(function () { stApi({ act: 'find', q: q }).then(function (r) { if (STV.q !== q) return; STV.fams = (r && r.families) || []; stDrawRes(); }); }, 200); };
+      stDrawRes(); stVoids(el);
+    }
+    function stVoids(el) { Array.prototype.forEach.call(el.querySelectorAll('[data-stvoid]'), function (b) { b.onclick = function () { if (!confirm('Take these stars back? The entry is kept, crossed out.')) return;
+      stApi({ act: 'void', id: +b.dataset.stvoid }).then(function () { if (STV.fam) stOpen(STV.fam.key); loadStars(); }); }; }); }
+    function stDrawRes() { var o = $('stRes'); if (!o) return;
+      o.innerHTML = STV.fams.map(function (f) { return '<button type="button" class="chip" data-stfam="' + esc(f.key) + '" style="margin:6px 6px 0 0;text-align:left"><b>' + esc(f.family) + '</b> · ' + esc(f.students.map(function (x) { return x.name; }).join(', ')) + '</button>'; }).join('') || (STV.q.length > 1 ? '<p class="tsum">No family found.</p>' : '');
+      Array.prototype.forEach.call(o.querySelectorAll('[data-stfam]'), function (b) { b.onclick = function () { stOpen(b.dataset.stfam); }; }); }
+    function stOpen(key) { $('stFam').innerHTML = '<p class="note">Loading…</p>'; stApi({ act: 'family', key: key }).then(function (f) { STV.fam = f && f.ok ? f : null; if (!STV.fam) $('stFam').innerHTML = '<p class="msg err">' + esc((f && f.error) || 'Not found.') + '</p>'; else stDrawFam(); }); }
+    function stDrawFam() { var o = $('stFam'), f = STV.fam, j = STV.d; if (!o || !f) return; var w = f.wallet, man = j.manual || {};
+      var h = '<div class="box" style="margin:10px 0"><h3 style="margin:0 0 4px">' + esc(f.family || 'Family') + '</h3><p style="margin:0 0 8px"><b style="font-size:22px">' + w.balance + '</b> stars to spend · ' + w.earned12 + ' earned in 12 months' + (w.next ? ' · ' + (w.next.s - w.balance) + ' more for ' + esc(w.next.t) : '') + '</p>';
+      h += (f.students || []).map(function (g) { return '<div class="box" style="margin:6px 0"><b>' + esc(g.name) + '</b> <span class="pill">Level ' + g.level.n + ': ' + esc(g.level.t) + '</span> <span class="tsum">' + esc(g.school) + '</span>' + stLvl(g) +
+        '<p class="tsum" style="margin:0">' + g.stars + ' lifetime stars' + (g.level.next ? ', ' + (g.level.next.s - g.stars) + ' to ' + esc(g.level.next.t) : ', top level') + ' · ' + g.classes + ' classes · ' + (g.streak ? g.streak + '-week streak' : 'no streak yet') +
+        (g.badges.length ? ' · badges: ' + esc(g.badges.join(', ')) : '') + (g.nextBadge ? ' · next badge at ' + g.nextBadge.n + ' classes' : '') + '</p></div>'; }).join('');
+      h += '<p style="margin:10px 0 4px"><b>Award stars</b></p><div class="chips">' + Object.keys(man).map(function (k) { return '<button type="button" class="chip" data-staw="' + esc(k) + '">' + esc(man[k]) + (f.earn[k] ? ' (+' + f.earn[k] + ')' : '') + '</button>'; }).join('') + '</div>';
+      h += '<p style="margin:10px 0 4px"><b>Spend on a reward</b></p><div class="chips">' + (f.rewards || []).map(function (r, i) { return '<button type="button" class="chip" data-strd="' + i + '"' + (r.s > w.balance ? ' disabled' : '') + '>' + esc(r.t) + ' (' + r.s + ')</button>'; }).join('') + '</div><p class="msg" id="stMsg"></p>';
+      h += '<p style="margin:10px 0 4px"><b>History</b></p>' + ((f.history || []).map(stRow).join('') || '<p class="tsum">Nothing yet.</p>') + '</div>';
+      o.innerHTML = h; stVoids(o);
+      var kids = f.students || [];
+      Array.prototype.forEach.call(o.querySelectorAll('[data-staw]'), function (b) { b.onclick = function () { var k = b.dataset.staw, n = prompt('How many stars for ' + man[k] + '?', f.earn[k] || ''); if (!n) return;
+        var who = kids.length > 1 ? prompt('Which child? ' + kids.map(function (x, i) { return (i + 1) + ' ' + x.name; }).join(', ') + ' (leave blank for the family)', '') : (kids.length ? '1' : ''), kid = kids[(+who || 0) - 1];
+        var note = prompt('Note (optional)') || ''; $('stMsg').textContent = 'Saving…';
+        stApi({ act: 'award', key: f.key, family: f.family, src: k, stars: +n, note: note, member: kid ? kid.id : '', student: kid ? kid.name : '' }).then(function (r) { if (r && r.ok) stOpen(f.key); else $('stMsg').textContent = (r && r.error) || 'Not saved.'; }); }; });
+      Array.prototype.forEach.call(o.querySelectorAll('[data-strd]'), function (b) { b.onclick = function () { var r0 = f.rewards[+b.dataset.strd]; if (!confirm('Spend ' + r0.s + ' stars on ' + r0.t + '?')) return; $('stMsg').textContent = 'Saving…';
+        stApi({ act: 'redeem', key: f.key, family: f.family, reward: +b.dataset.strd, note: '' }).then(function (r) { if (r && r.ok) stOpen(f.key); else $('stMsg').textContent = (r && r.error) || 'Not saved.'; }); }; });
+    }
     /* Absentee videos (preview): families waiting on a short video from their instructor, with the script. Recording stays in the hub for now. */
     function loadAv() {
       var el = $('tabAv'); if (!el.innerHTML) el.innerHTML = '<h2 class="sec">Absentee videos</h2><p class="note">Loading…</p>';
