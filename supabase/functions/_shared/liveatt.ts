@@ -43,12 +43,12 @@ async function schoolDay(school: string, ymd: string, fresh: boolean, active: Re
   if (fresh) { const v = await build(); await sql`insert into ama_os.cache (key, data, at) values (${k}, ${sql.json(v as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`.catch(() => {}); return v; }
   return await cached(k, 120, build);
 }
-export async function liveAtt(me: { first: string }, b: Row, tab: Tab) {
+export async function liveAtt(me: { first: string; hubRole?: string }, b: Row, tab: Tab) {
   const act = s(b.act || "day"), today = ymdOf(new Date()), ymd = /^\d{4}-\d{2}-\d{2}$/.test(s(b.date)) ? s(b.date) : today;
   if (ymd > today) return { ok: false, error: "You can only see today or earlier." };
   const schools = (await Promise.all(SCHOOLS.map(async (x) => (await secretKey("EFC_KEY_" + x.toUpperCase())) ? x : ""))).filter(Boolean);
   if (act === "day") {
-    const mine = await schoolsToday(me.first).catch(() => [] as string[]);
+    const mine = /^(owner|full|head)$/i.test(s(me.hubRole)) ? schools : await schoolsToday(me.first).catch(() => [] as string[]); // owners and heads: every school (as the hub)
     if (!b.school) return { ok: true, date: ymd, today, schools, mine, data: [] };
     const want = s(b.school) === "All" ? schools : schools.filter((x) => x === schoolOf(b.school)); if (!want.length) return { ok: false, error: "Choose a school." };
     const live = await tab("EFC live", "Member ID"), active: Record<string, { g: string; a: number }> = {}; live.forEach((r) => { active[s(r["Member ID"])] = { g: s(r["Groups"]), a: Number(r["Age"]) }; });
