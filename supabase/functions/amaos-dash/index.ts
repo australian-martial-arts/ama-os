@@ -22,7 +22,7 @@ import { liveAtt } from "../_shared/liveatt.ts";
 import { efcWriteCheck } from "../_shared/efc.ts";
 import { efcAtt } from "../_shared/efcatt.ts";
 import { staffSettings } from "../_shared/staffcfg.ts";
-import { partyHub, partyUpdate } from "../_shared/party.ts";
+import { partyHub, partySettings, partySupplier, partyUpdate } from "../_shared/party.ts";
 import { meta as deputyMeta } from "../_shared/deputy.ts";
 import { cxDone, cxLookup, holdRecord, holdReport, mcList, reqHistory } from "../_shared/history.ts";
 import { trialBook, trialCallback, trialFf, trialInfo, trialMove, trialOpts, trialCall24, trialRemove, trialSlots } from "../_shared/trials.ts";
@@ -595,6 +595,8 @@ Deno.serve(async (req) => {
         } catch (e) { console.log("trialff native failed, hub instead: " + String((e as Error).message ?? e).slice(0, 120)); }
       }
       if (NATIVE.parties && kind === "partyhub") { try { return json(await partyHub({ name: String(me.name) }, tab, (await deputyMeta()).people)); } catch (e) { console.log("partyhub native failed, hub instead: " + String((e as Error).message ?? e).slice(0, 120)); } } // 8 Dec 2026
+      if (NATIVE.parties && kind === "partysupplier") return json(await partySupplier({ name: String(me.name) }, body).catch((e) => ({ ok: false, error: "Not saved: " + String((e as Error).message ?? e).slice(0, 120) })));
+      if (NATIVE.parties && kind === "partysettings") return json(await partySettings({ name: String(me.name) }, body).catch((e) => ({ ok: false, error: "Not saved: " + String((e as Error).message ?? e).slice(0, 120) })));
       if (NATIVE.parties && kind === "partyupdate") return json(await partyUpdate({ name: String(me.name) }, body, tab).catch((e) => ({ ok: false, error: "Not saved: " + String((e as Error).message ?? e).slice(0, 120) })));
       if (NATIVE.staffcfg && kind === "staffcfg") { // 8 Dec 2026: staff settings owned by AMA OS (copied to the hub)
         const act = String(body.act ?? "get");

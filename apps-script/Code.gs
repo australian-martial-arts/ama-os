@@ -26075,7 +26075,7 @@ function amaosOutboxTick() {
     const ss = SpreadsheetApp.openById(HOLD.sheetId), done = [];
     items.forEach(function (it) {
       try {
-        if (it.op === 'prop') { /* 8 Dec 2026: a setting AMA OS now owns (staff settings), copied into the hub's own settings */ if (['STAFFCFG'].indexOf(String(it.record_id)) < 0) throw new Error('Setting not allowed: ' + it.record_id); PropertiesService.getScriptProperties().setProperty(String(it.record_id), JSON.stringify(it.fields || {})); done.push({ id: it.id, result: 'ok' }); return; }
+        if (it.op === 'prop') { /* 8 Dec 2026: a setting AMA OS now owns (staff settings), copied into the hub's own settings */ if (['STAFFCFG', 'party_paylink'].indexOf(String(it.record_id)) < 0) throw new Error('Setting not allowed: ' + it.record_id); PropertiesService.getScriptProperties().setProperty(String(it.record_id), it.record_id === 'party_paylink' ? String((it.fields || {}).v || '') : JSON.stringify(it.fields || {})); done.push({ id: it.id, result: 'ok' }); return; }
         const sh = ss.getSheetByName(String(it.tab)); if (!sh) throw new Error('No tab ' + it.tab);
         const H = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(function (h) { return String(h).trim(); });
         const byRow = it.key_col === '_row', kc = byRow ? -1 : H.indexOf(String(it.key_col || 'Request ID')); if (!byRow && kc < 0) throw new Error('No column ' + it.key_col); // 7 Dec 2026: '_row' = a sheet row number (Absentees has no ID column)

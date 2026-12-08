@@ -98,7 +98,7 @@ function score(ps: Row[]) {
 
 export async function partyHub(who: { name: string }, tab: Tab, people: { id: number; name: string }[]) {
   const ps = await rows(tab), staff = await staffList(tab, people), av = await availMap(tab), sl = await slots(ps, tab, staff, av.m, { all: true });
-  const supRows = await tab("Party suppliers", "Name"); if (!supRows.length) throw new Error("suppliers not copied to AMA OS yet"); // the hub always has at least its 3 starting suppliers
+  const supRows = await tab("Party suppliers", "_row"); if (!supRows.length) throw new Error("suppliers not copied to AMA OS yet"); // the hub always has at least its 3 starting suppliers
   const sup = supRows.map((r) => ({ row: r._row, type: r["Type"] ?? "", name: r["Name"] ?? "", contact: r["Contact"] ?? "", phone: r["Phone"] ?? "", email: r["Email"] ?? "", link: r["Link"] ?? "", orderBy: r["Order by (days before)"] ?? "", notes: r["Notes"] ?? "", active: r["Active"] !== false }));
   const today = new Date(ymdOf(new Date()) + "T12:00:00Z").getTime();
   const parties = ps.map((p) => {
@@ -112,7 +112,8 @@ export async function partyHub(who: { name: string }, tab: Tab, people: { id: nu
       host: p.Host, assistants: p.Assistants, checks: ck, notes: p.Notes, source: p.Source, extras: ex, opp: p["Opportunity ID"] ? "https://app.gohighlevel.com/v2/location/" + LOC + "/opportunities/list" : "",
       days: d ? Math.round((new Date(d + "T12:00:00Z").getTime() - today) / 864e5) : null };
   }).reverse();
-  const pl = await hubSetting(tab, "party_paylink");
+  const pp = await sql`select fields from ama_os.hub_outbox where op = 'prop' and record_id = 'party_paylink' and done_at is null order by id desc limit 1`;
+  const pl = pp.length ? pp[0].fields as Row : await hubSetting(tab, "party_paylink");
   return { ok: true, parties, slots: sl, stages: PARTY.stages, checks: CHECKS, pkg: PARTY.pkg, upgrades: PARTY.upgrades, deposit: PARTY.deposit, suppliers: sup,
     staff: staff.map((x) => ({ id: x.id, name: x.name, host: x.host, schools: x.schools, saved: av.saved[String(x.id)] ? fmt(new Date(av.saved[String(x.id)]).toISOString(), { day: "numeric", month: "short" }) : "" })),
     payLink: s(pl.v), familyTextsOn: PARTY.familyTextsOn, staffTextsOn: PARTY.staffTextsOn, canManage: MANAGE.includes(s(who.name).toLowerCase().split(" ")[0]), score: score(ps) };
@@ -166,4 +167,22 @@ async function ghlSync(p: Row, actor: string) {
   if (oid) { const r = await ghl("PUT", "/opportunities/" + oid, body); if (r.code < 200 || r.code >= 300) oid = ""; }
   if (!oid) { const o = await ghl("POST", "/opportunities/", { locationId: LOC, contactId: cid, source: "AMA party page", ...body }); oid = s((o.j.opportunity as Row)?.id); }
   if (cid !== s(p["Contact ID"]) || oid !== s(p["Opportunity ID"])) await sql`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values ('Parties', ${s(p.Id)}, 'Id', 'set', ${sql.json({ "Contact ID": cid, "Opportunity ID": oid } as never)}, ${actor})`;
+}
+
+/** Suppliers (hub partySupplier_): add or change one, saved in AMA OS and copied onto the hub's "Party suppliers" tab. */
+export async function partySupplier(who: { name: string }, b: Row) {
+  if (!who?.name) return { ok: false, error: "Sign in again." };
+  const f: Row = { Type: s(b.type).slice(0, 30), Name: s(b.name).slice(0, 80), Contact: s(b.contact).slice(0, 60), Phone: s(b.phone).slice(0, 30), Email: s(b.email).slice(0, 80), Link: s(b.link).slice(0, 200),
+    "Order by (days before)": Number(b.orderBy) || "", Notes: s(b.notes).slice(0, 300), Active: b.active !== false };
+  if (!f.Name) return { ok: false, error: "Enter the supplier name." };
+  const row = Number(b.row);
+  await sql`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values ('Party suppliers', ${row > 1 ? String(row) : "new"}, '_row', ${row > 1 ? "set" : "add"}, ${sql.json(f as never)}, ${who.name})`;
+  return { ok: true };
+}
+/** Party settings (hub partySettings_): the payment link, management only; copied into the hub's own settings. */
+export async function partySettings(who: { name: string }, b: Row) {
+  if (!MANAGE.includes(s(who.name).toLowerCase().split(" ")[0])) return { ok: false, error: "Only management can change party settings." };
+  if (b.payLink !== undefined) { const l = s(b.payLink).trim(); if (l && !/^https:\/\//.test(l)) return { ok: false, error: "The payment link must start with https://" };
+    await sql`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values ('(setting)', 'party_paylink', '', 'prop', ${sql.json({ v: l } as never)}, ${who.name})`; }
+  return { ok: true };
 }
