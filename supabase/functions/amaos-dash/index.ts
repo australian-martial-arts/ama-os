@@ -594,18 +594,22 @@ Deno.serve(async (req) => {
           return json(r);
         } catch (e) { console.log("trialff native failed, hub instead: " + String((e as Error).message ?? e).slice(0, 120)); }
       }
+      // 8 Dec 2026: a change saved by AMA OS: ask the hub to copy it now (not just on its 1-minute timer) and keep the audit record
+      const wrote = async (r: Record<string, unknown> | null) => { if (r?.ok) await askHubToCopy(String(me.name)).catch(() => {});
+        if (r) await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, ${kind + " " + String(body.act ?? "") + " (native)"}, ${sql.json({ body, ok: !!r.ok, error: (r as { error?: string }).error ?? null } as never)})`.catch(() => {});
+        return json(r); };
       if (NATIVE.parties && kind === "partyhub") { try { return json(await partyHub({ name: String(me.name) }, tab, (await deputyMeta()).people)); } catch (e) { console.log("partyhub native failed, hub instead: " + String((e as Error).message ?? e).slice(0, 120)); } } // 8 Dec 2026
-      if (NATIVE.parties && kind === "partysupplier") return json(await partySupplier({ name: String(me.name) }, body).catch((e) => ({ ok: false, error: "Not saved: " + String((e as Error).message ?? e).slice(0, 120) })));
-      if (NATIVE.parties && kind === "partysettings") return json(await partySettings({ name: String(me.name) }, body).catch((e) => ({ ok: false, error: "Not saved: " + String((e as Error).message ?? e).slice(0, 120) })));
-      if (NATIVE.parties && kind === "partyupdate") return json(await partyUpdate({ name: String(me.name) }, body, tab).catch((e) => ({ ok: false, error: "Not saved: " + String((e as Error).message ?? e).slice(0, 120) })));
+      if (NATIVE.parties && kind === "partysupplier") return await wrote(await partySupplier({ name: String(me.name) }, body).catch((e) => ({ ok: false, error: "Not saved: " + String((e as Error).message ?? e).slice(0, 120) })));
+      if (NATIVE.parties && kind === "partysettings") return await wrote(await partySettings({ name: String(me.name) }, body).catch((e) => ({ ok: false, error: "Not saved: " + String((e as Error).message ?? e).slice(0, 120) })));
+      if (NATIVE.parties && kind === "partyupdate") return await wrote(await partyUpdate({ name: String(me.name) }, body, tab).catch((e) => ({ ok: false, error: "Not saved: " + String((e as Error).message ?? e).slice(0, 120) })));
       if (NATIVE.staffcfg && kind === "staffcfg") { // 8 Dec 2026: staff settings owned by AMA OS (copied to the hub)
         const act = String(body.act ?? "get");
         if (act === "get") { try { return json(await staffSettings({ name: String(me.name) }, body, tab, (await deputyMeta()).people)); } catch (e) { console.log("staffcfg native failed, hub instead: " + String((e as Error).message ?? e).slice(0, 120)); } }
-        else return json(await staffSettings({ name: String(me.name) }, body, tab, (await deputyMeta()).people).catch((e) => ({ ok: false, error: "Not saved: " + String((e as Error).message ?? e).slice(0, 120) })));
+        else return await wrote(await staffSettings({ name: String(me.name) }, body, tab, (await deputyMeta()).people).catch((e) => ({ ok: false, error: "Not saved: " + String((e as Error).message ?? e).slice(0, 120) })));
       }
-      if (NATIVE.call24 && kind === "trialcall24") return json(await trialCall24({ name: String(me.name) }, body).catch((e) => ({ ok: false, error: "Not saved: " + String((e as Error).message ?? e).slice(0, 120) }))); // 8 Dec 2026
+      if (NATIVE.call24 && kind === "trialcall24") return await wrote(await trialCall24({ name: String(me.name) }, body).catch((e) => ({ ok: false, error: "Not saved: " + String((e as Error).message ?? e).slice(0, 120) }))); // 8 Dec 2026
       if (NATIVE.trialremove && kind === "trialremove") { // 8 Dec 2026: removing a trial done by AMA OS (GHL event deleted; never retried through the hub)
-        return json(await trialRemove({ name: String(me.name) }, body).catch((e) => ({ ok: false, error: "Not removed: " + String((e as Error).message ?? e).slice(0, 120) })));
+        return await wrote(await trialRemove({ name: String(me.name) }, body).catch((e) => ({ ok: false, error: "Not removed: " + String((e as Error).message ?? e).slice(0, 120) })));
       }
       if (NATIVE.trialbook && kind === "trialbook" && hubRole !== "instructor") { // 8 Dec 2026: booking done by AMA OS in GHL (GHL sends its own confirmation, as when the hub books)
         try {
@@ -627,9 +631,9 @@ Deno.serve(async (req) => {
       if (NATIVE.holds && kind === "holdrecord") { const r = await holdRecord({ name: String(me.name) }, hubRole, body, tab); if (r.ok) { await askHubToCopy(me.name); await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, ${"holdrecord (native)"}, ${sql.json({ end: body.end, ok: r.ok } as never)})`; } return json(r); } // 8 Dec 2026: record an existing EFC hold natively (dates only, no message)
       if (NATIVE.chaseact && kind === "chaseaction" && hubRole !== "instructor") { const r = await chaseAction(body, { name: String(me.name) }, tab); if (r) { await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, ${"chaseaction (native)"}, ${sql.json({ act: body.act, opp: body.opp, ok: r.ok } as never)})`; if (r.ok) await askHubToCopy(me.name); return json(r); } } // 8 Dec 2026: Close the sale outcomes by AMA OS (resend/confirm/fixstage stay in the hub)
       if (NATIVE.efcatt && kind === "efcatt") { // 8 Dec 2026: Add missed class + attendance history done by AMA OS. An add never retries through the hub.
-        if (String(body.act ?? "") === "add") { const r = await efcAtt({ name: String(me.name) }, body, tab).catch((e) => ({ ok: false, error: "Not added: " + String((e as Error).message ?? e).slice(0, 120) })); if (r) return json(r); }
+        if (String(body.act ?? "") === "add") { const r = await efcAtt({ name: String(me.name) }, body, tab).catch((e) => ({ ok: false, error: "Not added: " + String((e as Error).message ?? e).slice(0, 120) })); if (r) return await wrote(r); }
         else { try { const r = await efcAtt({ name: String(me.name) }, body, tab); if (r) return json(r); } catch (e) { console.log("efcatt native failed, hub instead: " + String((e as Error).message ?? e).slice(0, 120)); } } }
-      if (NATIVE.liveatt && kind === "liveatt") { try { const r = await liveAtt({ first: me.first, name: String(me.name), hubRole }, body, tab); if (r) return json(r); } catch (e) { console.log("liveatt native failed, hub instead: " + String((e as Error).message ?? e).slice(0, 120)); } }
+      if (NATIVE.liveatt && kind === "liveatt") { try { const r = await liveAtt({ first: me.first, name: String(me.name), hubRole }, body, tab); if (r) return String(body.act ?? "") === "add" ? await wrote(r as Record<string, unknown>) : json(r); } catch (e) { console.log("liveatt native failed, hub instead: " + String((e as Error).message ?? e).slice(0, 120)); } }
       if (NATIVE.holdreport && kind === "holdreport") return json(await holdReport({ first: me.first }, tab));
       if (NATIVE.cxreads && kind === "cxdone") return json(await cxDone({ first: me.first }));
       if (NATIVE.cxreads && kind === "cxlookup") return json(await cxLookup(body, tab));
