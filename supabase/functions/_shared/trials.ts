@@ -76,3 +76,33 @@ export async function trialInfo(b: Row, tab: Tab) {
     kids: [f[F.student_1], f[F.student_2]].filter(Boolean).join(" & "), kid1: s(f[F.student_1]), kid2: s(f[F.student_2]), why: [f[F.trial_why_category], f[F.trial_why]].filter(Boolean).join(" - "),
     rec: nb ? nb.rec : "", bookedBy: nb ? nb.by : "", ff: nb ? nb.ff : null, whyOpts, link: "https://app.gohighlevel.com/v2/location/" + LOCATION + "/contacts/detail/" + cid };
 }
+
+// ---------------- Confirm and fact find (hub hubTrialFfRaw_), written by AMA OS. Sends no message. ----------------
+const DOB1 = "UUs0AXBey0dweoqtL6bq";
+import { key as secretKey } from "./keys.ts";
+async function ghlSend(method: string, path: string, body: unknown) {
+  const r = await fetch("https://services.leadconnectorhq.com" + path, { method, signal: AbortSignal.timeout(15000), headers: { Authorization: "Bearer " + (await secretKey("GHL_TOKEN")), Version: "2021-07-28", Accept: "application/json", "content-type": "application/json" }, body: JSON.stringify(body) });
+  return { code: r.status, body: await r.text() };
+}
+type Queue = (tab: string, keyCol: string, id: string, fields: Row) => Promise<void>;
+export async function trialFf(who: { name: string }, b: Row, q: Queue) {
+  const t = (x: unknown, n = 200) => s(x).trim().slice(0, n);
+  const cid = t(b.cid, 60); if (!cid) return { ok: false, error: "No contact on this trial." };
+  const why = t(b.why, 1000), whyCat = t(b.whyCat, 100), rec = t(b.recNotes, 2000), status = t(b.status, 60), fin = (b.ff || {}) as Row, ff: Record<string, string> = {};
+  for (const k of ["whyNow", "score", "tf", "dm", "dmAt", "exp", "days", "heard", "ref", "know", "mem1", "mem2", "promo"]) ff[k] = t(fin[k], k === "know" || k === "whyNow" ? 600 : 120);
+  const kids = (Array.isArray(b.kids) ? b.kids as Row[] : []).map((x) => ({ name: t(x.name, 80), dob: t(x.dob, 10) })).filter((x) => x.name);
+  const cf: Row[] = []; if (why) cf.push({ id: F.trial_why, field_value: why }); if (whyCat) cf.push({ id: F.trial_why_category, field_value: whyCat });
+  if (cf.length) { try { await ghlSend("PUT", "/contacts/" + cid, { customFields: cf }); } catch (e) { console.log("trialff why: " + e); } }
+  if (kids[0] && kids[0].dob) { try { await ghlSend("PUT", "/contacts/" + cid, { customFields: [{ id: DOB1, field_value: kids[0].dob }] }); } catch (e) { console.log("trialff dob: " + e); } }
+  const dobs = kids.filter((x) => x.dob).map((x) => x.name.split(" ")[0] + " " + x.dob).join(", ");
+  const ffText = ([["Confirmation", status], ["Main reason", whyCat], ["Why", why], ["Why now", ff.whyNow], ["Importance (out of 10)", ff.score], ["Wants a change within", ff.tf], ["Decision maker", ff.dm], ["Decision maker at the trial", ff.dmAt],
+    ["Date of birth", dobs], ["Martial arts before", ff.exp], ["Days and times that suit", ff.days], ["Heard about AMA", ff.heard], ["Referred by", ff.ref], ["Good to know", ff.know], ["Recommended membership", [ff.mem1, ff.mem2].filter(Boolean).join(" + ")], ["Promotion", ff.promo], ["Notes for the recommendation", rec]] as [string, string][])
+    .filter((x) => x[1]).map((x) => x[0] + ": " + x[1]).join("\n");
+  try { await ghlSend("POST", "/contacts/" + cid + "/notes", { body: "Trial confirmed in the hub by " + who.name + " (" + t(b.loc, 40) + ", " + t(b.cls, 60) + ", " + t(b.when, 40) + ")." + (ffText ? "\n\nFact finding\n" + ffText : "") }); } catch (e) { console.log("trialff note: " + e); }
+  const eventId = t(b.eventId, 60), now = { $date: new Date().toISOString() };
+  await q("Hub trial bookings", "Event ID", eventId, { "Booked at": now, "Booked by": who.name + " (confirmed: " + (status || "fact find") + ")", "Contact ID": cid, Parent: t(b.parent, 120), Mobile: t(b.phone, 30), Child: kids.map((x) => x.name).join(" & "), School: t(b.loc, 40), Class: t(b.cls, 60), Trial: t(b.when, 40),
+    "Why category": whyCat, Why: why, "Recommendation notes": rec, "Why now": ff.whyNow, Importance: ff.score, Timeframe: ff.tf, "Decision maker": ff.dm, "Decision maker at trial": ff.dmAt, "Dates of birth": kids.map((x) => x.dob).filter(Boolean).join(", "),
+    Experience: ff.exp, "Days and times": ff.days, "How they heard": ff.heard, "Referred by": ff.ref, "Good to know": ff.know, "Rec membership": [ff.mem1, ff.mem2].filter(Boolean).join(" + "), "Rec promotion": ff.promo }).catch((e) => console.log("trialff log: " + e));
+  if (eventId && !/left a message|no answer/i.test(status)) { const fk = ("t:" + eventId).replace(/[^\w:.\-]/g, "").slice(0, 90); await q("Contact log", "Key", fk, { At: now, Family: t(b.parent, 80), By: who.name, Type: "Fact-finding completed", Note: "Saved in the fact-finding form" }).catch(() => {}); }
+  return { ok: true, native: true };
+}
