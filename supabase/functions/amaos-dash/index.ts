@@ -639,6 +639,18 @@ Deno.serve(async (req) => {
       if (NATIVE.shifts && kind === "shifts" && (!body.act || body.act === "list" || body.act === "count")) return json(await shiftsList({ name: String(me.name), first: me.first }, tab, day, String(body.act || "list")));
       if (NATIVE.requests2 && kind === "printreq" && (!body.act || body.act === "list")) return json(await printList({ first: me.first, perms: me.perms }));
       if (NATIVE.requests2 && kind === "hubreq" && (!body.act || body.act === "list")) return json(await hubReqList({ name: String(me.name), first: me.first, perms: me.perms }));
+      if (kind === "hubreq" && body.act === "set") { // 8 Dec 2026 (Tate): the status of a hub change request, saved by AMA OS for anyone with "Handle hub change requests"
+        // (the hub lets only Mark set it). It only writes the sheet (Status, note, Updated); nothing is sent to anyone.
+        if (!can(me, "hubreqboss")) return json({ ok: false, error: "Changing the status needs \"Handle hub change requests\" (Staff access)." }, 403);
+        const st = ["New", "Approved", "Not now", "Done"].includes(String(body.status)) ? String(body.status) : "New", id = String(body.id ?? "").trim();
+        if (!id) return json({ ok: false, error: "Which request?" });
+        const f: Record<string, unknown> = { "Status": st, "Updated": { $date: new Date().toISOString() } };
+        if (body.note !== undefined) f["Mark's note"] = String(body.note).slice(0, 300); // left alone when no note is given (the hub used to blank it)
+        await sql`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values (${"Hub change requests"}, ${id}, ${"Id"}, 'set', ${sql.json(f as never)}, ${me.name})`;
+        await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, ${"hubreq status (native)"}, ${sql.json({ id, status: st } as never)})`;
+        await askHubToCopy(me.name);
+        return json({ ok: true });
+      }
       if (NATIVE.replies && kind === "replylist") return json(await mydaySave("reply", await replyList()));
       if (NATIVE.replies && (kind === "replydone" || kind === "replyundo")) { const r = kind === "replydone" ? await replyDone(body, { name: String(me.name) }) : await replyUndo(body, { name: String(me.name) }); if (r) { if (r.ok) await askHubToCopy(me.name); await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, ${kind + " (native)"}, ${sql.json({ body, ok: r.ok } as never)})`; return json(r); } }
       if (NATIVE.followups && kind === "followups") return json(await mydaySave("follow", await followupList({ name: String(me.name) })));
