@@ -419,6 +419,11 @@ Deno.serve(async (req) => {
       const body = (b as { body?: Record<string, unknown> }).body ?? {}, kind = String(body.kind ?? ""), fresh = !!(b as { fresh?: boolean }).fresh;
       // 1 Dec 2026 (Mark): single screens opened to more people before the rest of AMA OS (the hub still checks their permissions)
       // 8 Dec 2026: side-by-side check of a native list against the hub's own answer (ids and field names only, no family details).
+      if (kind === "secretnames" && ["mark", "tate"].includes(me.first)) { // 8 Dec 2026: which project secrets exist, NAMES ONLY (values are never read out or returned)
+        const names = Object.keys(Deno.env.toObject()).filter((k) => !/^(DENO_|SB_|PATH|HOME|HOSTNAME|LANG|TERM|PWD|SHLVL|_)/.test(k)).sort();
+        const conns = (await sql`select name from ama_os.connections order by name`).map((r) => String(r.name));
+        return json({ ok: true, secrets: names, connections: conns });
+      }
       if (kind === "ping") return json({ ok: true, isolate: ISOLATE, up: Math.round((Date.now() - ISOLATE_AT) / 1000), bg: BG_RUNNING });
       if (kind === "seccheck" && ["mark", "tate"].includes(me.first)) { // 8 Dec 2026: the read-only security check (same queries as security-check.yml): names and permission flags only
         const q = async (f: () => Promise<unknown>) => { try { return await f(); } catch (e) { return { error: String((e as Error).message ?? e).slice(0, 160) }; } };
