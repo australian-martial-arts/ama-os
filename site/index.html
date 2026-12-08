@@ -567,19 +567,22 @@
       .catch(function () { return { error: 'Network error. Try again.' }; }); }
     function tkLoad(then) { tkStaff({ action: 'list' }).then(function (d) { ACC.tk = d && d.users ? d : null; ACC.tkErr = d && d.users ? '' : ((d && d.error) || 'Could not load the Toolkit.'); if (then) then(); }); }
     function accSw(attrs, on, dis, title, sub) { return '<label class="acc-t' + (dis === 'inc' ? ' inc' : '') + '"><span class="cph-sw"><input type="checkbox" ' + attrs + (on ? ' checked' : '') + (dis ? ' disabled' : '') + '><i></i></span><span><b>' + esc(title) + '</b>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span></label>'; }
+    /* A person's Toolkit login: the one linked to their mobile (hub mobile link), else the one with the same email. Some people sign in to the Toolkit with a real email. */
+    function tkUserOf(x) { var L = (ACC.tk && ACC.tk.users) || [], d9 = function (v) { return String(v || '').replace(/\D/g, '').slice(-9); };
+      return (x.m9 && L.filter(function (y) { return y.has_login !== false && d9(y.hub_mobile) === x.m9; })[0]) || L.filter(function (y) { return y.email === x.email; })[0] || null; }
     function accToolkit(x) {
-      if (!ACC.tk) return '<p class="tsum">' + (ACC.tkErr ? esc(/staff admin/i.test(ACC.tkErr) ? 'Toolkit permissions need the Toolkit’s Staff admin permission (Tate and Hakan now). Tate, as the owner, can switch it on for others here once he has it.' : ACC.tkErr) : 'Loading Toolkit permissions…') + '</p>';
-      var d = ACC.tk, u = (d.users || []).filter(function (y) { return y.email === x.email; })[0];
-      if (!u) return '<p class="tsum">No Toolkit login for this person yet. Add it on the Toolkit’s <a href="https://app.train-ama.com/staff/" target="_blank" rel="noopener">Staff logins</a> page.</p>';
-      if (u.owner && x.email !== d.me) return '<p class="tsum">The owner’s Toolkit access can only be changed by the owner.</p>';
-      var h = '';
-      if (d.me_owner) h += '<div class="acc-g">' + accSw('data-tksa="' + esc(x.email) + '"', u.staff_admin, u.owner || x.email === d.me, 'Toolkit Staff admin', u.owner ? 'The owner is always a Staff admin' : 'Can manage Toolkit logins and permissions') + '</div>';
+      if (!ACC.tk) return '<p class="tsum">' + (ACC.tkErr ? esc(/staff admin/i.test(ACC.tkErr) ? 'Toolkit permissions need the Toolkit’s Staff admin permission (Mark, Tate and Hakan now). Tate, as the owner, can switch it on for others here once he has it.' : ACC.tkErr) : 'Loading Toolkit permissions…') + '</p>';
+      var d = ACC.tk, u = tkUserOf(x);
+      if (!u) return '<p class="tsum">No Toolkit login is linked to this person\u2019s mobile or email. Link it on the Toolkit’s <a href="https://app.train-ama.com/staff/" target="_blank" rel="noopener">Staff logins</a> page.</p>';
+      if (u.owner && u.email !== d.me) return '<p class="tsum">The owner’s Toolkit access can only be changed by the owner.</p>';
+      var h = u.email !== x.email ? '<p class="tsum">Toolkit login: <b>' + esc(/@staff\.amatoolkit\.local$/.test(u.email) ? 'mobile ' + (u.hub_mobile || u.email) : u.email) + '</b></p>' : '';
+      if (d.me_owner) h += '<div class="acc-g">' + accSw('data-tksa="' + esc(u.email) + '"', u.staff_admin, u.owner || u.email === d.me, 'Toolkit Staff admin', u.owner ? 'The owner is always a Staff admin' : 'Can manage Toolkit logins and permissions') + '</div>';
       TKAPPS.forEach(function (ap) { var allowed = ap[0] === 'card' ? d.card_perms : ap[0] === 'tv' ? d.tv_perms : d[ap[2]]; if (!allowed) return;
         var cur = u[ap[2]] || [], adm = cur.indexOf('admin') > -1 || (ap[0] === 'tv' && cur.indexOf('edit') > -1), defs = TKL[ap[0]].filter(function (f) { return allowed.indexOf(f[0]) > -1; });
         h += '<div class="acc-sub">' + esc(ap[1]) + ' <small>' + (cur.length ? '' : 'no access') + '</small></div><div class="acc-g">' + defs.map(function (f) { var has = cur.indexOf(f[0]) > -1, inc = adm && !has && f[0] !== (ap[0] === 'tv' ? 'edit' : 'admin');
-          return accSw('data-tka="' + ap[0] + '" data-tkp="' + esc(f[0]) + '" data-tke="' + esc(x.email) + '"', has || inc, inc ? 'inc' : '', f[1], inc ? 'Included in ' + (ap[0] === 'tv' ? 'Editor' : 'Admin') : f[2]); }).join('');
+          return accSw('data-tka="' + ap[0] + '" data-tkp="' + esc(f[0]) + '" data-tke="' + esc(u.email) + '"', has || inc, inc ? 'inc' : '', f[1], inc ? 'Included in ' + (ap[0] === 'tv' ? 'Editor' : 'Admin') : f[2]); }).join('');
         if (ap[0] === 'cb') { var fl = cur.filter(function (p) { return p.indexOf('floor_') === 0; })[0] || '';
-          h += '<label class="acc-t"><span><b>Floor plan screen</b><small>What they see on grading day</small><select data-tkfloor="' + esc(x.email) + '" style="margin-top:6px;width:100%">' + TKFLOOR.filter(function (o) { return !o[0] || allowed.indexOf(o[0]) > -1; }).map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === fl ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select></span></label>'; }
+          h += '<label class="acc-t"><span><b>Floor plan screen</b><small>What they see on grading day</small><select data-tkfloor="' + esc(u.email) + '" style="margin-top:6px;width:100%">' + TKFLOOR.filter(function (o) { return !o[0] || allowed.indexOf(o[0]) > -1; }).map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === fl ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select></span></label>'; }
         h += '</div>'; });
       return h;
     }
@@ -608,7 +611,7 @@
       box.onchange = function (e) { var i = e.target, on = i.checked; say('Saving…');
         var done = function (r, again) { if (r && (r.ok || r.users)) { say('Saved.'); again(); } else { say((r && r.error) || 'Not saved.'); draw(); } };
         if (i.dataset.accp || i.dataset.accsi) { i.disabled = true; api('amaos-dash', i.dataset.accsi ? { act: 'signinset', email: i.dataset.accsi, on: on } : { act: 'permset', email: i.dataset.acce, perm: i.dataset.accp, on: on }).then(function (r) { done(r, function () { draw(r); }); }); return; }
-        var u = ACC.tk && (ACC.tk.users || []).filter(function (y) { return y.email === (i.dataset.tke || i.dataset.tkfloor || i.dataset.tksa); })[0]; if (!u) return; i.disabled = true;
+        var u = ACC.tk && (ACC.tk.users || []).filter(function (y) { return y.email === (i.dataset.tke || i.dataset.tkfloor || i.dataset.tksa); })[0]; if (!u) { draw(); return; } i.disabled = true;
         var reload = function () { tkLoad(draw); };
         if (i.dataset.tksa) return tkStaff({ action: 'staff_admin', email: u.email, on: on }).then(function (r) { done(r, reload); });
         var app = i.dataset.tka || 'cb', key = { card: 'card_perms', cb: 'cb_perms', bb: 'bb_perms', aw: 'aw_perms', tv: 'tv_perms' }[app], cur = (u[key] || []).slice(), body = { action: 'roles', email: u.email };
