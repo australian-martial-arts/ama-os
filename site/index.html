@@ -573,6 +573,7 @@
     function accToolkit(x) {
       if (!ACC.tk) return '<p class="tsum">' + (ACC.tkErr ? esc(/staff admin/i.test(ACC.tkErr) ? 'Toolkit permissions need the Toolkit’s Staff admin permission (Mark, Tate and Hakan now). Tate, as the owner, can switch it on for others here once he has it.' : ACC.tkErr) : 'Loading Toolkit permissions…') + '</p>';
       var d = ACC.tk, u = tkUserOf(x);
+      if (!u && x.m9 && x.m9.length === 9) return '<p class="tsum">No Toolkit login is linked to ' + esc(x.name.split(' ')[0]) + '\u2019s mobile (0' + x.m9.replace(/^(\d{3})(\d{3})(\d{3})$/, '$1 $2 $3') + ') yet.</p><button type="button" class="btn" data-tkmk="' + esc(x.email) + '">Create their Toolkit login</button><p class="tsum" style="margin-top:6px">They sign in to the Toolkit with this mobile, the same as the hub. It starts with no Toolkit permissions; switch on what they need here.</p>';
       if (!u) return '<p class="tsum">No Toolkit login is linked to this person\u2019s mobile or email. Link it on the Toolkit’s <a href="https://app.train-ama.com/staff/" target="_blank" rel="noopener">Staff logins</a> page.</p>';
       if (u.owner && u.email !== d.me) return '<p class="tsum">The owner’s Toolkit access can only be changed by the owner.</p>';
       var h = u.email !== x.email ? '<p class="tsum">Toolkit login: <b>' + esc(/@staff\.amatoolkit\.local$/.test(u.email) ? 'mobile ' + (u.hub_mobile || u.email) : u.email) + '</b></p>' : '';
@@ -607,7 +608,10 @@
       };
       var say = function (t) { var m = $('accMsg'); if (m) m.textContent = t; };
       if (j0) draw(j0); else api('amaos-dash', { act: 'access' }).then(draw);
-      box.onclick = function (e) { var b = e.target.closest('[data-acco]'); if (!b) return; ACC.open = ACC.open === b.dataset.acco ? '' : b.dataset.acco; draw(); if (ACC.open && !ACC.tk && !ACC.tkBusy) { ACC.tkBusy = 1; tkLoad(function () { ACC.tkBusy = 0; draw(); }); } };
+      box.onclick = function (e) { var mk = e.target.closest('[data-tkmk]');
+        if (mk) { var x = (ACC.d.list || []).filter(function (y) { return y.email === mk.dataset.tkmk; })[0]; if (!x) return; mk.disabled = true; say('Creating ' + x.name + '\u2019s Toolkit login\u2026');
+          tkStaff({ action: 'create', name: x.name, mobile: x.m9 }).then(function (r) { var t = r && r.ok ? 'Toolkit login created for ' + x.name + '.' : ((r && r.error) || 'Could not create it.'); tkLoad(function () { draw(); say(t); }); }); return; }
+        var b = e.target.closest('[data-acco]'); if (!b) return; ACC.open = ACC.open === b.dataset.acco ? '' : b.dataset.acco; draw(); if (ACC.open && !ACC.tk && !ACC.tkBusy) { ACC.tkBusy = 1; tkLoad(function () { ACC.tkBusy = 0; draw(); }); } };
       box.onchange = function (e) { var i = e.target, on = i.checked; say('Saving…');
         var done = function (r, again) { if (r && (r.ok || r.users)) { say('Saved.'); again(); } else { say((r && r.error) || 'Not saved.'); draw(); } };
         if (i.dataset.accp || i.dataset.accsi) { i.disabled = true; api('amaos-dash', i.dataset.accsi ? { act: 'signinset', email: i.dataset.accsi, on: on } : { act: 'permset', email: i.dataset.acce, perm: i.dataset.accp, on: on }).then(function (r) { done(r, function () { draw(r); }); }); return; }
