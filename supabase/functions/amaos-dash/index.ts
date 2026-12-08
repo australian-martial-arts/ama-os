@@ -3,7 +3,7 @@
 // Uses the ama_os_app database login only. Screens read saved results; the only write is the after-trial check,
 // which goes through the hub (the hub stays in charge until the switch-over, so nothing is sent twice).
 // EFC money (next invoice amounts, overdue amounts) is shown to Mark, Sarah, Hakan, Ridvan and Busra only (Mark's rule).
-import { closedList, coverSet, leaveAct, leaveApprovalItems, leaveScreen, RAW1, rosterWeek, shiftDelete, shiftSave, shiftsList } from "../_shared/deputy.ts";
+import { closedList, coverSet, extraTime, leaveAct, leaveApprovalItems, leaveScreen, RAW1, rosterWeek, shiftDelete, shiftSave, shiftsList } from "../_shared/deputy.ts";
 import { cors, requireStaff, sql } from "../_shared/amaos.ts";
 import { ghlConnected, lastMessages, trialsFromGhl } from "../_shared/ghl.ts";
 import { membersSaved, pullSchool, SCHOOLS as EFC_SCHOOLS } from "../_shared/efc.ts";
@@ -518,13 +518,13 @@ Deno.serve(async (req) => {
       const PAYOK = ["mark", "sarah", "hakan", "ridvan", "busra", "tate"].includes(me.first);
       if (NATIVE.leavescreen && PAYOK && kind === "payleave") { try { return json(await leaveScreen({ first: me.first }, tab, day)); } catch (e) { console.log("payleave native failed, hub instead: " + String((e as Error).message ?? e).slice(0, 120)); } }
       if (NATIVE.leavescreen && PAYOK && kind === "payclosed" && (!body.act || body.act === "list")) return json(await closedList(tab, day));
-      if (NATIVE.deputywrite && PAYOK && kind === "paycoverset") {
+      if (NATIVE.deputywrite && PAYOK && (kind === "paycoverset" || kind === "payextra")) {
         try {
-          const r = await coverSet({ name: String(me.name) }, body, async (t, kc, id, f) => { await sql`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values (${t}, ${id}, ${kc}, 'add', ${sql.json(f as never)}, ${me.name})`; });
-          await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, ${"paycoverset (native)"}, ${sql.json({ body, ok: r.ok } as never)})`;
+          const r = await (kind === "payextra" ? extraTime : coverSet)({ name: String(me.name) }, body, async (t, kc, id, f) => { await sql`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values (${t}, ${id}, ${kc}, 'add', ${sql.json(f as never)}, ${me.name})`; });
+          await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, ${kind + " (native)"}, ${sql.json({ body, ok: r.ok } as never)})`;
           if (r.ok) await askHubToCopy(me.name);
           return json(r);
-        } catch (e) { console.log("paycoverset native failed, hub instead: " + String((e as Error).message ?? e).slice(0, 120)); }
+        } catch (e) { console.log(kind + " native failed, hub instead: " + String((e as Error).message ?? e).slice(0, 120)); }
       }
       if (NATIVE.roster && kind === "payroster" && ["mark", "sarah", "hakan", "ridvan", "busra", "tate"].includes(me.first)) { try { return json(await rosterWeek(body)); } catch (e) { console.log("payroster native failed, hub instead: " + String((e as Error).message ?? e).slice(0, 120)); } }
       if (NATIVE.shifts && kind === "shifts" && (!body.act || body.act === "list" || body.act === "count")) return json(await shiftsList({ name: String(me.name), first: me.first }, tab, day, String(body.act || "list")));

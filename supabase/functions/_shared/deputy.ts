@@ -266,3 +266,29 @@ export async function coverSet(who: { name: string }, b: Record<string, unknown>
   OPEN = null; LEAVE = null;
   return ok ? { ok: true, native: true } : { ok: false, error: "Deputy did not save the change. Try the Roster tab or Deputy." };
 }
+
+// ---------------- Extra time on a shift (hub payExtra_), written to Deputy by AMA OS ----------------
+export async function extraTime(who: { name: string }, b: Record<string, unknown>, q: Queue) {
+  const mins = Math.round(Number(b.mins) || 0), reason = str(b.reason).trim().slice(0, 300), asked = str(b.asked || who.name).trim();
+  if (!(mins > 0 && mins <= 240)) return { ok: false, error: "Extra time must be between 1 and 240 minutes." };
+  if (!reason) return { ok: false, error: 'Add the reason (for example "stayed back to lock up").' };
+  const r = await getRoster(Number(b.id)), m = await meta(), U = new Map(m.units.map((u) => [u.id, u]));
+  const oldEnd = Number(r.EndTime), newEnd = oldEnd + mins * 60, tag = "Extra time +" + mins + " min: " + reason + " (asked by " + asked + ", added by " + (who.name || "?") + ")";
+  await putRoster({ id: Number(r.Id), start: Number(r.StartTime), end: newEnd, emp: Number(r.Employee), unit: Number(r.OperationalUnit), brk: brkOf(r), note: (str(r.Comment) + (r.Comment ? " | " : "") + tag).slice(0, 500) });
+  let tsMsg = "They have not clocked off yet, so Deputy will pay to the new finish time when they do.";
+  if (r.MatchedByTimesheet) {
+    const t = await dep("resource/Timesheet/" + r.MatchedByTimesheet) as Record<string, unknown>;
+    if (t && !t.IsInProgress) {
+      if (t.TimeApproved) tsMsg = "Their timesheet is already approved. Un-approve it in Deputy and set the finish to " + hm(newEnd) + ".";
+      else if (Number(t.EndTime) >= oldEnd - 60) {
+        try {
+          await dep("supervise/timesheet/update", { method: "POST", body: JSON.stringify({ intTimesheetId: t.Id, intStartTimestamp: t.StartTime, intEndTimestamp: newEnd, intMealbreakMinute: brkOf(t), intOpunitId: t.OperationalUnit, strComment: tag }) });
+          const t2 = await dep("resource/Timesheet/" + t.Id) as Record<string, unknown>;
+          tsMsg = t2 && Number(t2.EndTime) === newEnd ? "Their timesheet now finishes at " + hm(newEnd) + "." : "Deputy did not update the timesheet. Set the finish to " + hm(newEnd) + " when approving.";
+        } catch (e) { tsMsg = "Deputy did not update the timesheet (" + String(e).slice(0, 80) + "). Set the finish to " + hm(newEnd) + " when approving."; }
+      } else tsMsg = "They clocked off at " + hm(Number(t.EndTime)) + ", before the rostered finish, so the timesheet was not changed. Check with them.";
+    }
+  }
+  await logShift(q, who.name, "Extra time", m.names[String(r.Employee)] || "?", U.get(Number(r.OperationalUnit))?.school ?? "", payFmt(Number(r.StartTime)) + " to " + hm(oldEnd), "+" + mins + " min, now finishes " + hm(newEnd), reason + " (asked by " + asked + ")", r.Id, tsMsg);
+  return { ok: true, newEnd, message: tsMsg, native: true };
+}
