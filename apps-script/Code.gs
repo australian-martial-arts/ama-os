@@ -14881,7 +14881,7 @@ function payProbe2() {
 
 /* ===== 3 Nov 2026 (Mark): leave, staff overview, end-of-shift manager texts ===== */
 const PAYLEAVE = { notify: ['busra', 'sarah', 'mark', 'hakan'], hub: 'https://train.australianmartialarts.com.au/admin' };
-const EOS = { on: true, ack: true, afterMins: 15, mgr: {
+const EOS = { on: true, ack: true, afterMins: 15, push: ['mark'] /* 8 Dec 2026 (Mark): these managers get it as an AMA OS alert and confirm in AMA OS; a text only if no device is set up */, mgr: {
   Marrickville: { 1: 'mark', 2: 'mark', 3: 'mark', 4: 'hakan', 5: 'mark', 6: 'hakan', 7: 'mark' },
   Sydenham: { 1: 'busra', 2: 'phu', 3: 'mark', 4: 'phu', 7: 'mark' },
   Concord: { 2: 'gericho', 4: 'gericho', 5: 'phu' },
@@ -15022,6 +15022,10 @@ function payEosTick_() {
     ts.filter(function (t) { return !used[t.Id] && (U[t.OperationalUnit] || {}).school === school; }).forEach(function (t) { lines.push(payFirst_(N[t.Employee]) + ' worked ' + payFmt_(t.StartTime, 'h:mma') + '–' + (t.IsInProgress ? 'now' : payFmt_(t.EndTime, 'h:mma')) + ' (not rostered)'); });
     const ex = absent[0] ? absent[0] + ' not in' : payFirst_(N[list[0].Employee]) + ' left 5:30';
     const txt = 'AMA ' + school + ', ' + Utilities.formatDate(now, tz, 'EEE d MMM') + ': ' + lines.join('. ') + '. Reply OK if correct, or tell us what happened, e.g. "' + ex + '".';
+    if (EOS.push.indexOf(String(mgr).toLowerCase()) > -1) { /* 8 Dec 2026: AMA OS alert instead of a text */
+      let pr = null; try { pr = amaosNotify_([mgr], 'End of shift: ' + school, txt.replace(/ Reply OK if correct.*$/, ' Tap to confirm or say what happened.'), '/#/eos', 'eos-' + school, { school: school, text: txt.replace(/ Reply OK if correct.*$/, '') }); } catch (e) { Logger.log('eos push ' + e); }
+      if (pr && (pr.sent || []).indexOf(String(mgr).toLowerCase()) > -1) { st.s[school] = { sentAt: nowS, mgr: mgr, push: true, ids: list.map(function (r) { return r.Id; }) }; try { payLog_({ name: 'Hub' }, 'End-of-shift check sent (AMA OS alert)', payFirst_(mgr), school, Utilities.formatDate(now, tz, 'EEE d MMM'), '', '', '', ''); } catch (e) { } return; }
+    }
     const mob = payPersonMobile_(mgr);
     if (!mob) { st.s[school] = { sentAt: nowS, mgr: mgr, err: 'no mobile' }; Logger.log('eos: no mobile for ' + mgr); return; }
     try { sendSms_(mob, txt); st.s[school] = { sentAt: nowS, mgr: mgr, mob: mob, seen: nowS, ids: list.map(function (r) { return r.Id; }) }; payLog_({ name: 'Hub' }, 'End-of-shift check sent', payFirst_(mgr), school, Utilities.formatDate(now, tz, 'EEE d MMM'), lines.join(' | ').slice(0, 450), '', '', 'Sent'); }
@@ -15038,6 +15042,23 @@ function payEosTick_() {
     payEosReply_(schools, st, rep.body, N, U, mob);
   });
   P.setProperty('eos', JSON.stringify(st));
+}
+/* 8 Dec 2026 (Mark): AMA OS alerts (push) through AMA OS, and the end-of-shift reply made in AMA OS */
+function amaosNotify_(to, title, body, url, tag, eos) {
+  const key = PropertiesService.getScriptProperties().getProperty(AMAOS_SYNC.keyProp); if (!key) return null;
+  const r = UF_.fetch(AMAOS_SYNC.url, { method: 'post', contentType: 'application/json', headers: { 'x-amaos-sync-key': key }, payload: JSON.stringify({ notify: { to: to, title: title, body: body, url: url, tag: tag, eos: eos || null } }), muteHttpExceptions: true });
+  try { return JSON.parse(r.getContentText()); } catch (e) { return null; }
+}
+function amaosEosReply_(who, b) {
+  const P = PropertiesService.getScriptProperties(); let st = {}; try { st = JSON.parse(P.getProperty('eos') || '{}'); } catch (e) { }
+  const me = String((who && who.name) || '').toLowerCase().split(' ')[0], txt = String(b.text || '').trim().slice(0, 500); if (!txt) return { ok: false, error: 'Tap OK or say what happened.' };
+  const schools = Object.keys((st && st.s) || {}).filter(function (k) { const x = st.s[k]; return x.push && !x.done && String(x.mgr).toLowerCase() === me && (!b.school || b.school === k); });
+  if (!schools.length) return { ok: false, error: 'Nothing waiting for you to confirm.' };
+  const meta = payMeta_(), N = {}, U = {}; meta.people.forEach(function (p) { N[p.id] = p.name; }); meta.units.forEach(function (u) { U[u.id] = u; });
+  payEosReply_(schools, st, txt, N, U, '');
+  schools.forEach(function (k) { st.s[k].done = 1; });
+  P.setProperty('eos', JSON.stringify(st));
+  return { ok: true, schools: schools };
 }
 function payEosReply_(schools, st, body, N, U, mob) {
   const txt = String(body || '').trim(), low = txt.toLowerCase(), mgr = st.s[schools[0]].mgr;
@@ -24503,6 +24524,7 @@ function amaosWrite_(b) {
     return r;
   }
   if (b.act === 'outbox') { amaosOutboxTick(); return { ok: true }; }
+  if (b.act === 'eosreply') return amaosEosReply_(who, b); // 8 Dec 2026: end-of-shift check confirmed in AMA OS
   if (b.act === 'wdays') return { ok: true, wd: myWorkDays_({ name: String(b.who || '') }) }; // 7 Dec 2026: the days this person works (roster), for 'days late' in AMA OS
   if (b.act === 'push') { const okTabs = ['Holds', 'Cancellations', 'New members', 'Trial follow-up', REQ.tab, REF.tab, 'Absentees', 'Sales chase', STOCK.tab, STOCK.logTab, PV.tabs.inst[0], PV.tabs.avail[0], PV.tabs.book[0], HEADLV.tab, TRAINREQ.tab, SHIFTOFF.tab, CLOSED.tab, PARTY.tabs.parties, MC.tab, BBCF.tab, STAFFLV.tab, STAFFCFG.extraTab, PAYTILE.logTab, TBOOK.tab, EFCATT.tab]; if ((b.tabs || []).indexOf(STOCK.tab) > -1 && (b.tabs || []).indexOf(STOCK.logTab) < 0) b.tabs = (b.tabs || []).concat([STOCK.logTab]); (b.tabs || []).forEach(function (t) { if (okTabs.indexOf(t) > -1) { try { amaosSyncTab_(t); } catch (e) { } } else if (t === 'Abs extras') { try { amaosAbsExtras_(); } catch (e) { } } }); return { ok: true }; } // 7 Dec 2026: AMA OS asks for a tab straight after a hub action, so its own lists are current // 7 Dec 2026: AMA OS asks the hub to copy its changes in straight away
   if (b.act === 'route') {

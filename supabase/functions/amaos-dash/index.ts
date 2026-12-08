@@ -628,6 +628,12 @@ Deno.serve(async (req) => {
       if (NATIVE.misc && kind === "clog") { const op = String(body.op ?? "list"); // 8 Dec 2026: contact log done by AMA OS
         if (op === "add") return await wrote(await contactLog({ name: String(me.name) }, body, tab).catch((e) => ({ ok: false, error: "Not saved: " + String((e as Error).message ?? e).slice(0, 120) })));
         try { return json(await contactLog({ name: String(me.name) }, body, tab)); } catch (e) { console.log("clog native failed, hub instead: " + String((e as Error).message ?? e).slice(0, 120)); } }
+      if (kind === "eospending") { const r = await sql`select data from ama_os.cache where key = ${"eos_" + me.first}`; const items = (((r[0]?.data as { items?: Record<string, unknown>[] })?.items) ?? []).filter((x) => Date.now() - new Date(String(x.at)).getTime() < 8 * 3600e3); return json({ ok: true, items }); } // 8 Dec 2026
+      if (kind === "eosreply") { const r = await hubCallAct(String(me.name), { act: "eosreply", text: String(body.text ?? ""), school: String(body.school ?? "") });
+        if (r.ok) { const c = await sql`select data from ama_os.cache where key = ${"eos_" + me.first}`; const left = (((c[0]?.data as { items?: Record<string, unknown>[] })?.items) ?? []).filter((x) => body.school && x.school !== body.school);
+          await sql`insert into ama_os.cache (key, data, at) values (${"eos_" + me.first}, ${sql.json({ items: left } as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`; }
+        await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, ${"end-of-shift confirm"}, ${sql.json({ school: body.school ?? null, text: String(body.text ?? "").slice(0, 300), ok: !!r.ok, error: r.error ?? null } as never)})`.catch(() => {});
+        return json(r); }
       if (NATIVE.misc && kind === "trainmine") return json(await trainMine({ name: String(me.name) }, tab)); // 8 Dec 2026: training access + family notes done by AMA OS
       if (NATIVE.misc && kind === "trainreq") return await wrote(await trainReq({ name: String(me.name), role: hubRole }, body, tab).catch((e) => ({ ok: false, error: "Not saved: " + String((e as Error).message ?? e).slice(0, 120) })));
       if (NATIVE.misc && kind === "traindecide") return await wrote(await trainDecide({ name: String(me.name) }, body, tab).catch((e) => ({ ok: false, error: "Not saved: " + String((e as Error).message ?? e).slice(0, 120) })));

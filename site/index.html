@@ -107,6 +107,10 @@
     #tabLa .la-p i, #tabLa .la-u i { font-style: normal; color: var(--ink-3); font-size: 12px; } #tabLa .la-p.late { border-color: #e0a800; } #tabLa .la-p.late i:last-child { color: #b37400; }
     #tabLa .la-u { display: flex; align-items: center; gap: 8px; padding: 7px 0; border-top: 1px solid var(--line); font-size: 14px; flex-wrap: wrap; } #tabLa .la-u span { flex: 1; min-width: 180px; }
     #tabLa .la-u .chip.on { background: #ffd600; color: #111; border-color: #ffd600; font-weight: 700; } #tabLa .ok { color: #1B7A3D; }
+    #eosBar { margin: -6px 0 16px; } #eosBar .eosCard { background: #fff8d6; border: 1px solid #e6c200; border-radius: 14px; padding: 12px 14px; margin-bottom: 10px; color: #1d1d1d; }
+    :root[data-theme="dark"] #eosBar .eosCard { background: #2a2610; border-color: #6b5a00; color: var(--ink); }
+    #eosBar .eosCard p { margin: 0 0 8px; } #eosBar .eosT { font-size: 14px; line-height: 1.45; } #eosBar .eosRow { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    #eosBar .eosN { flex: 1; min-width: 200px; border: 1px solid var(--line-2); border-radius: 10px; padding: 8px 12px; background: var(--panel); color: var(--ink); }
     #migBar { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; margin: -6px 0 16px; }
     #migBar .migHead { all: unset; display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; width: 100%; cursor: pointer; color: var(--ink); font-size: 14px; }
     #migBar .migNums { color: var(--ink-2); font-size: 13px; } #migBar .migChev { margin-left: auto; color: var(--ink-3); }
@@ -334,6 +338,7 @@
         <button type="button" class="hbtn" id="themeBtn">Dark</button>
       </header>
       <div id="migBar" hidden></div>
+      <div id="eosBar" hidden></div>
       <button class="btn" type="button" id="pkAddBtn" hidden style="margin-bottom:12px">Add a passkey on this device (Face ID / fingerprint)</button>
       <section id="tabDash"><p class="note">Loading…</p></section>
       <section id="tabMgmt" hidden></section>
@@ -946,10 +951,28 @@
       ME = { name: j.name, role: j.role, perms: j.perms || [], email: j.email || '', first: String(j.name || '').trim().split(/\s+/)[0].toLowerCase() };
       window.AMA_HUB_USER = { name: j.name, role: j.hubRole || j.role }; // 7 Dec 2026: for the hub screens running inside AMA OS (hubscreens.js)
       $('whoName').textContent = j.name; $('whoRole').textContent = (ROLE[j.role] || j.role); $('barName').textContent = String(j.name || '').split(' ')[0];
-      themeLabel(); show('stepIn'); msg(''); go('home'); loadDash(); loadMig();
+      themeLabel(); show('stepIn'); msg(''); go('home'); loadDash(); loadMig(); loadEos(); setInterval(function () { if (document.visibilityState === 'visible') loadEos(); }, 120000);
     }
     /* 8 Dec 2026 (Mark): live "moving to AMA OS" bar at the top, Mark and Tate only. Updated with every build; refreshes every 2 minutes. */
     var MIG_OPEN = false;
+    /* 8 Dec 2026 (Mark): end-of-shift check as an AMA OS alert. Waiting checks show at the top of every screen: OK, or say what happened
+       (e.g. "Laurie not in": the hub removes that shift in Deputy, anything else goes to Busra to check), exactly as a text reply did. */
+    function loadEos() {
+      if (!ME) return;
+      hubAct({ kind: 'eospending' }, true).then(function (r) {
+        var el = $('eosBar'), it = (r && r.ok && r.items) || []; if (!it.length) { el.hidden = true; el.innerHTML = ''; return; }
+        el.hidden = false;
+        el.innerHTML = it.map(function (x) { return '<div class="eosCard" data-eos="' + esc(x.school) + '"><p><b>End of shift: ' + esc(x.school) + '</b></p><p class="eosT">' + esc(x.text) + '</p>' +
+          '<div class="eosRow"><button type="button" class="btn eosOk" style="width:auto;padding:8px 16px">OK, all correct</button><input class="eosN" placeholder="Or say what happened, e.g. Laurie not in"><button type="button" class="chip eosSend">Send</button></div><p class="note eosM"></p></div>'; }).join('');
+        Array.prototype.forEach.call(el.querySelectorAll('.eosCard'), function (c) {
+          var send = function (t) { var m = c.querySelector('.eosM'); if (!t) { m.textContent = 'Tap OK or say what happened.'; return; } m.textContent = 'Saving…';
+            Array.prototype.forEach.call(c.querySelectorAll('button'), function (b) { b.disabled = true; });
+            hubAct({ kind: 'eosreply', school: c.dataset.eos, text: t }).then(function (r2) { if (r2 && r2.ok) { m.textContent = 'Thanks, confirmed.'; setTimeout(loadEos, 2500); } else { m.textContent = (r2 && r2.error) || 'Not saved. Try again.'; Array.prototype.forEach.call(c.querySelectorAll('button'), function (b) { b.disabled = false; }); } }); };
+          c.querySelector('.eosOk').onclick = function () { send('OK'); };
+          c.querySelector('.eosSend').onclick = function () { send(c.querySelector('.eosN').value.trim()); };
+        });
+      });
+    }
     function loadMig() {
       if (!ME || !perm('diag')) { $('migBar').hidden = true; return; }
       var paint = function (m) {

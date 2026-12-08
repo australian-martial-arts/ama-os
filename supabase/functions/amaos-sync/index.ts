@@ -41,7 +41,14 @@ Deno.serve(async (req) => {
   try {
     const b = await req.json() as { source?: string; rows?: { key: string; data: Record<string, unknown> }[]; outbox?: string; done?: { id: number; result: string }[] };
     // 8 Dec 2026 (Mark): the hub sends staff alerts here first; AMA OS pushes them to each person's devices and says who has none set up.
-    const nb = b as { notify?: { to?: string[]; title?: string; body?: string; url?: string; tag?: string } };
+    const nb = b as { notify?: { to?: string[]; title?: string; body?: string; url?: string; tag?: string; eos?: { school: string; text: string } | null } };
+    if (nb.notify && nb.notify.eos) { /* 8 Dec 2026: an end-of-shift check waiting for the manager to confirm in AMA OS */
+      for (const f of (nb.notify.to ?? []).map((x: string) => String(x).trim().toLowerCase().split(" ")[0])) {
+        const k = "eos_" + f, cur = await sql`select data from ama_os.cache where key = ${k}`, list = ((cur[0]?.data as { items?: unknown[] })?.items ?? []) as { school: string }[];
+        const e = nb.notify.eos as { school: string; text: string };
+        const items = list.filter((x) => x.school !== e.school).concat([{ school: String(e.school), text: String(e.text).slice(0, 1500), at: new Date().toISOString() } as never]);
+        await sql`insert into ama_os.cache (key, data, at) values (${k}, ${sql.json({ items } as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`;
+      } }
     if (nb.notify) { const { notify } = await import("../_shared/push.ts"); return json(await notify(nb.notify.to ?? [], { title: String(nb.notify.title ?? "AMA"), body: String(nb.notify.body ?? ""), url: nb.notify.url, tag: nb.notify.tag })); }
     // 7 Dec 2026 (Mark): the hub collects changes made natively in AMA OS and writes them into its sheets (oldest first).
     if (b.outbox === "take") {
