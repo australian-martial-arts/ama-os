@@ -5,7 +5,7 @@
 // EFC money (next invoice amounts, overdue amounts) is shown to Mark, Sarah, Hakan, Ridvan and Busra only (Mark's rule).
 import { AU } from "../_shared/au.ts";
 import { closedList, coverList, coverSet, extraTime, payWeek, staffTab, leaveAct, leaveApprovalItems, leaveScreen, RAW1, rosterWeek, shiftDelete, shiftSave, shiftsList } from "../_shared/deputy.ts";
-import { can, cors, PERMS, requireStaff, sql } from "../_shared/amaos.ts";
+import { can, cors, effectivePerms, PERMS, requireStaff, sql } from "../_shared/amaos.ts";
 import { ghlConnected, lastMessages, trialsFromGhl } from "../_shared/ghl.ts";
 import { membersSaved, pullSchool, SCHOOLS as EFC_SCHOOLS } from "../_shared/efc.ts";
 import { sha256 } from "../_shared/amaos.ts";
@@ -24,7 +24,17 @@ let refreshKeyHash = "", refreshKeyAt = 0, bgQueue: Promise<unknown> = Promise.r
 let BG_RUNNING = "";
 const ISOLATE = crypto.randomUUID().slice(0, 6), ISOLATE_AT = Date.now(); // 8 Dec 2026: which server copy answered (diagnostics)
 // 27 Nov 2026 (Mark): Tate tests every new system as it comes across, so he gets each preview too.
-const HUB_OPEN: Record<string, string> = { evcal: "evcal", reclog: "recsend" }; // 8 Dec 2026: now permissions (was evcal: Laurie, reclog: Sarah) // 8 Dec 2026: the recommendation tool logs each recommendation to the hub (Sarah has the tool before the rest of AMA OS) // 1 Dec 2026 (Mark): Events calendar opened to Laurie
+/** 8 Dec 2026 (Tate): the screen(s) a hub kind belongs to; any one of them is enough. Kinds shared by many screens are not listed (the hub checks them). */
+function kindScreens(kind: string, body: Record<string, unknown>): string[] | null {
+  if (kind.startsWith("pay") || kind === "headleave") return ["pay"];
+  if (kind.startsWith("epb")) return ["epb"];
+  if (kind === "staff") return body.act === "me" ? null : ["staffm", "staffcfg", "epb", "skillq"];
+  const M: Record<string, string[]> = { failpay: ["failpay"], staffcfg: ["staffcfg"], partners: ["partners"], pno: ["pno"], pnotexts: ["pno"], cgd: ["cgd"], upd: ["updates"],
+    moves: ["moves"], upclass: ["moves"], gnums: ["gnums"], stars: ["stars", "mhub"], retention: ["retention"], winback: ["retention"], evcal: ["evcal"], efcchecks: ["efcchk"],
+    efcuse: ["efcchk", "mgmtd"], mediaopt: ["mediaopt"] };
+  return M[kind] ?? null;
+}
+const HUB_OPEN: Record<string, string> = { evcal: "s.evcal", reclog: "recsend" }; // 8 Dec 2026: now permissions (was evcal: Laurie, reclog: Sarah) // 8 Dec 2026: the recommendation tool logs each recommendation to the hub (Sarah has the tool before the rest of AMA OS) // 1 Dec 2026 (Mark): Events calendar opened to Laurie
 const HUB_PREVIEW = ["mark", "tate"], HUB_KINDS = ["approvals", "apprhold", "cxapprove", "traindecide", "mywork", "mwtick", "partyupdate", "check", "checksave", "reqlist", "reqact", "trialopts", "trialslots", "trialbook", "hubreq", "shifts", "failpay", "stars", "absvideo", "liveatt", "reflist", "partyhub", "pvlist", "camphub", "stocklist", "stockmove", "links", "ihub", "staff", "trainreq", "ppf", "skills", "myavail", "epblist", "epbtoken", "epbnewstaff", "epbsave", "payroster", "payshift", "payshiftdel", "payextra", "payweek", "payleave", "payleaveact", "paycover", "paycoverset", "paystaff", "payclosed", "headleave", "holdlist", "holdaction", "holdextend", "cxlist", "cxsent", "cxaction", "chaselist", "chaseaction", "followups", "followupdone", "replylist", "replydone", "replyundo", "nmlist", "nmaction", "abslist", "absaction", "abstext", "abslogin", "absnsi", "refaction", "trialinfo", "trialcallback", "trialcall24", "trialmove", "trialremove", "gradelist", "gradesave", "gradefix", "pvbook", "pvstatus", "pvavail", "campupdate", "campapprove", "campswap", "campmove", "efcatt", "efcchecks", "efclive", "efcuse", "camplink", "campcash", "printreq", "evcal", "tcabsenttext", "tcresend", "trialff", "trialinfoev", "trialphones", "cgd", "curr", "mkreq", "reclast", "reclog", "absnsilist", "mvid", "clog", "mdspam", "reqadd", "reqhistory", "holdrecord", "holdreport", "cancel", "caudit", "cxdone", "cxfast", "cxlookup", "retention", "winback", "mcdone", "mclist", "mcstart", "moves", "upclass", "upd", "gcans", "gcask", "gcget", "gcwho", "gnums", "gradepace", "gradesend", "ldg", "prepadd", "preplink", "preplist", "preppaid", "prepsess", "prepview", "pno", "pnotexts", "promo", "xmashub", "partylinks", "partysettings", "partysupplier", "camprefund", "camptexts", "pvaddinst", "shopcancel", "shopcheckout", "shopsales", "shopstatus", "stockitem", "instrday", "ionb", "myaccess", "perflog", "staffcfg", "trainmine", "execaction", "execemail", "execget", "execnote", "gmoney", "mgmt", "mgmtextra", "mgmtpeople", "partners", "ytd", "family", "famnote", "famsearch", "ghlcid", "mediaopt", "stucard", "stuinfo", "docopen", "help", "myday", "todo", "upcoming", "campaddday"];
 // 7 Dec 2026 (Mark): every remaining staff action can open from AMA OS (still run by the hub, preview logins only until Friday)
 // 7 Dec 2026 (Mark): flows that now run natively in AMA OS. Switched on only once the hub copies AMA OS changes back (outbox) and pushes its Holds tab every 5 minutes.
@@ -266,7 +276,7 @@ async function refresh(what: string, school: string) {
     if (h < 7 || h > 21) return { skipped: "night" };
     const t0 = Date.now(), done: string[] = [], failed: string[] = [];
     const ppl = (await sql`select name, phone, array(select perm from ama_os.permissions p where p.email = staff.email) as perms from ama_os.staff where active and coalesce(phone, '') <> ''`).map((p) => ({ name: String(p.name), phone: String(p.phone), perms: (p.perms ?? []) as string[], first: String(p.name).trim().split(/\s+/)[0].toLowerCase() })).filter((p) => HUB_PREVIEW.includes(p.first));
-    const canK = (p: { perms: string[] }, kind: string) => !(kind === "failpay" && !can(p, "pay")) && !((kind.startsWith("pay") || kind === "headleave") && !can(p, "pay")) && !(kind.startsWith("epb") && !can(p, "mgmt")) && !(kind === "efcuse" && !can(p, "mgmt")); // 8 Dec 2026: permissions
+    const canK = (p: { perms: string[] }, kind: string) => { const need = kindScreens(kind, {}); return !(need && !need.some((id) => can(p, "s." + id))) && !(kind === "efcuse" && !can(p, "mgmt")); }; // 8 Dec 2026: permissions
     const SEED: Record<string, unknown>[] = ["approvals", "mywork", "reqlist", "hubreq", "shifts", "failpay", "absvideo", "reflist", "partyhub", "pvlist", "camphub", "stocklist", "links", "ihub", "epblist", "holdlist", "cxlist", "chaselist", "followups", "replylist", "nmlist", "abslist", "gradelist", "printreq", "efcchecks", "efclive", "efcuse", "payleave", "paycover", "trialopts"].map((kind) => ({ kind }))
       .concat([{ kind: "staff", act: "me" }, { kind: "stars", act: "cfg" }, { kind: "ppf", act: "mine" }, { kind: "ppf", act: "cal" }, { kind: "skills", act: "mine" }, { kind: "skills", act: "queue" }, { kind: "myavail", act: "get" }])
       .concat(EFC_SCHOOLS.map((school) => ({ kind: "liveatt", act: "day", school })));
@@ -424,26 +434,32 @@ Deno.serve(async (req) => {
         await sql`update ama_os.staff set preview = ${!!c.on}, updated_at = now() where email = ${who[0].email}`;
         await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, 'signin access', ${sql.json({ who: who[0].name, on: !!c.on } as never)})`;
       } else if (b.act !== "access") {
-        const c = b as { email?: string; first?: string; perm?: string; on?: boolean };
-        const perm = b.act === "accessset" ? "hub" : String(c.perm ?? "");
-        if (!PERMS.some((x) => x.key === perm)) return json({ ok: false, error: "Unknown permission." });
+        const c = b as { email?: string; first?: string; perm?: string; perms?: string[]; on?: boolean };
+        const list = b.act === "accessset" ? ["hub"] : Array.isArray(c.perms) ? c.perms.map(String) : [String(c.perm ?? "")], perm = list.join(", ");
+        if (!list.length || list.some((k) => !PERMS.some((x) => x.key === k))) return json({ ok: false, error: "Unknown permission." });
         const who = c.email ? await sql`select email, name from ama_os.staff where email = ${String(c.email)}`
           : await sql`select email, name from ama_os.staff where active and lower(split_part(trim(name), ' ', 1)) = ${String(c.first ?? "").trim().toLowerCase()}`;
         if (!who.length) return json({ ok: false, error: "Who?" });
         const first = String(who[0].name).trim().split(/\s+/)[0].toLowerCase();
         if (c.on && first === "bianca") return json({ ok: false, error: "Bianca stays read-only and off AMA OS (Mark)." });
-        if (!c.on && who.some((w) => w.email === me.email) && (perm === "access" || perm === "admin")) return json({ ok: false, error: "You can't take Staff access or Admin off yourself. Ask someone else with Staff access." });
+        if (!c.on && who.some((w) => w.email === me.email) && (list.includes("access") || list.includes("admin"))) return json({ ok: false, error: "You can't take Staff access or Admin off yourself. Ask someone else with Staff access." });
         for (const w of who) {
-          if (c.on) await sql`insert into ama_os.permissions (email, perm, set_by) values (${w.email}, ${perm}, ${me.name}) on conflict do nothing`;
-          else await sql`delete from ama_os.permissions where email = ${w.email} and perm = ${perm}`;
+          if (list.some((k) => k.startsWith("s."))) { // someone still on their hub role's default screens: write those down first, so this change keeps the rest
+            const r = await sql`select coalesce(s.hub_role, '') as hr, array(select perm from ama_os.permissions p where p.email = s.email) as perms from ama_os.staff s where s.email = ${w.email}`;
+            const cur = (r[0]?.perms ?? []) as string[];
+            if (!cur.some((k) => k.startsWith("s."))) for (const k of effectivePerms(cur, String(r[0]?.hr ?? "")).filter((k) => k.startsWith("s.")))
+              await sql`insert into ama_os.permissions (email, perm, set_by) values (${w.email}, ${k}, ${"role default"}) on conflict do nothing`;
+          }
+          if (c.on) await sql`insert into ama_os.permissions ${sql(list.map((k) => ({ email: w.email, perm: k, set_by: me.name })))} on conflict do nothing`;
+          else await sql`delete from ama_os.permissions where email = ${w.email} and perm = any(${list})`;
         }
         if (c.on) await sql`update ama_os.staff set preview = true, updated_at = now() where email = any(${who.map((w) => String(w.email))})`; // a permission means they can sign in
         await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, 'permission', ${sql.json({ who: who[0].name, perm, on: !!c.on } as never)})`;
       }
       const ppl = await sql`select s.email, s.name, s.role, s.hub_role, s.preview, right(regexp_replace(coalesce(s.phone, ''), '[^0-9]', '', 'g'), 9) as m9, array(select perm from ama_os.permissions p where p.email = s.email order by perm) as perms
         from ama_os.staff s where s.active order by s.name`;
-      return json({ ok: true, perms: PERMS, me: me.email, list: ppl.map((p) => { const f = String(p.name).trim().split(/\s+/)[0].toLowerCase(), perms = (p.perms ?? []) as string[];
-        return { email: p.email, m9: String(p.m9 ?? ""), name: p.name, first: f, role: p.role, hubRole: p.hub_role ?? "", signIn: !!p.preview, perms, on: (perms.includes("admin") || perms.includes("hub")) && f !== "bianca", always: perms.includes("admin"), blocked: f === "bianca" }; }) });
+      return json({ ok: true, perms: PERMS, me: me.email, list: ppl.map((p) => { const f = String(p.name).trim().split(/\s+/)[0].toLowerCase(), raw = (p.perms ?? []) as string[], perms = effectivePerms(raw, String(p.hub_role ?? ""));
+        return { email: p.email, m9: String(p.m9 ?? ""), name: p.name, first: f, role: p.role, hubRole: p.hub_role ?? "", signIn: !!p.preview, perms, roleDefault: perms.length !== raw.length, on: (perms.includes("admin") || perms.includes("hub")) && f !== "bianca", always: perms.includes("admin"), blocked: f === "bianca" }; }) });
     }
     if (b.act === "autos") {
       const sw = await sql`select value, set_by, set_at from ama_os.settings where key = 'sending'`;
@@ -526,14 +542,13 @@ Deno.serve(async (req) => {
       }
       if (!hubOn && !(HUB_OPEN[kind] && can(me, HUB_OPEN[kind]))) return json({ ok: false, error: "Not switched on for you yet." }, 403);
       if (!HUB_KINDS.includes(kind)) return json({ ok: false, error: "Not available in AMA OS yet." });
-      if (kind === "failpay" && !money) return json({ ok: false, error: "Only Mark, Sarah, Hakan, Ridvan and Busra see payments." }, 403);
-      if ((kind.startsWith("pay") || kind === "headleave") && !money) return json({ ok: false, error: "Roster, leave and pay is for Mark, Sarah, Hakan, Ridvan and Busra." }, 403);
-      if (kind.startsWith("epb") && !mgmt) return json({ ok: false, error: "Employment packs are for Mark, Sarah, Hakan and Ridvan." }, 403);
+      { const need = kindScreens(kind, body); // 8 Dec 2026 (Tate): screen permissions, checked here as well as in the menu
+        if (need && !need.some((id) => can(me, "s." + id))) return json({ ok: false, error: "This screen isn't switched on for you. Ask Mark (Staff access)." }, 403); }
       if (kind.startsWith("efc") && (body.run || body.sync)) return json({ ok: false, error: "Running the EFC checks again is still done in the hub. The checks run every night." }); // heavy jobs stay in the hub
       if (kind === "efcuse" && !mgmt) return json({ ok: false, error: "Enrolled vs paying is for Mark, Sarah, Hakan and Ridvan." }, 403);
-      if (kind === "staff" && body.act !== "me" && !mgmt) return json({ ok: false, error: "Staff management is for Mark, Sarah, Hakan and Ridvan." }); // 7 Dec 2026: staff management opens in AMA OS for managers (the hub checks each action too)
+      // (staff management: the screen check above)
       if (NATIVE.approvals && kind === "approvals") return json(await approvalList({ first: me.first }, async () => ((await hubCall(me.name, String(me.login ?? ""), { kind: "approvals" })).items ?? []) as Record<string, unknown>[], NATIVE.leave ? leaveApprovalItems : undefined));
-      if (NATIVE.deputywrite && kind === "payleaveact" && money) { // 8 Dec 2026 (Mark: "make sure Deputy can write"): AMA OS writes the decision to Deputy itself; if Deputy can't be reached the hub does it as before
+      if (NATIVE.deputywrite && kind === "payleaveact" && can(me, "s.pay")) { // 8 Dec 2026 (Mark: "make sure Deputy can write"): AMA OS writes the decision to Deputy itself; if Deputy can't be reached the hub does it as before
         try {
           const r = await leaveAct({ name: String(me.name) }, body, async (t, kc, id, f) => { await sql`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values (${t}, ${id}, ${kc}, 'add', ${sql.json(f as never)}, ${me.name})`; });
           await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, ${"payleaveact (native)"}, ${sql.json({ body, ok: r.ok } as never)})`;
@@ -541,7 +556,7 @@ Deno.serve(async (req) => {
           return json(r);
         } catch (e) { console.log("payleaveact native failed, hub instead: " + String((e as Error).message ?? e).slice(0, 120)); }
       }
-      if (NATIVE.deputywrite && (kind === "payshift" || kind === "payshiftdel") && money) { // 8 Dec 2026: roster changes written to Deputy by AMA OS (the hub does it if Deputy can't be reached)
+      if (NATIVE.deputywrite && (kind === "payshift" || kind === "payshiftdel") && can(me, "s.pay")) { // 8 Dec 2026: roster changes written to Deputy by AMA OS (the hub does it if Deputy can't be reached)
         try {
           const q = async (t: string, kc: string, id: string, f: Record<string, unknown>) => { await sql`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values (${t}, ${id}, ${kc}, 'add', ${sql.json(f as never)}, ${me.name})`; };
           const r = kind === "payshift" ? await shiftSave({ name: String(me.name) }, body, q) : await shiftDelete({ name: String(me.name) }, body, q);
@@ -550,7 +565,7 @@ Deno.serve(async (req) => {
           return json(r);
         } catch (e) { console.log(kind + " native failed, hub instead: " + String((e as Error).message ?? e).slice(0, 120)); }
       }
-      const PAYOK = money; // 8 Dec 2026: the pay permission
+      const PAYOK = can(me, "s.pay"); // 8 Dec 2026: the Roster, leave and pay screen
       if (NATIVE.leavescreen && PAYOK && kind === "payleave") { try { return json(await leaveScreen({ first: me.first }, tab, day)); } catch (e) { console.log("payleave native failed, hub instead: " + String((e as Error).message ?? e).slice(0, 120)); } }
       if (NATIVE.trialreads && ["trialopts", "trialslots", "trialinfo", "trialinfoev"].includes(kind)) { try { return json(kind === "trialopts" ? await trialOpts(body) : kind === "trialslots" ? await trialSlots(body) : await trialInfo(body, tab)); } catch (e) { console.log(kind + " native failed, hub instead: " + String((e as Error).message ?? e).slice(0, 120)); } }
       if (NATIVE.trialff && kind === "trialff" && hubRole !== "instructor") { // 8 Dec 2026: confirm and fact find written by AMA OS (GHL fields + note, booking row and contact log through the outbox). Sends no message.
@@ -593,7 +608,7 @@ Deno.serve(async (req) => {
           return json(r);
         } catch (e) { console.log(kind + " native failed, hub instead: " + String((e as Error).message ?? e).slice(0, 120)); }
       }
-      if (NATIVE.roster && kind === "payroster" && money) { try { return json(await rosterWeek(body)); } catch (e) { console.log("payroster native failed, hub instead: " + String((e as Error).message ?? e).slice(0, 120)); } }
+      if (NATIVE.roster && kind === "payroster" && PAYOK) { try { return json(await rosterWeek(body)); } catch (e) { console.log("payroster native failed, hub instead: " + String((e as Error).message ?? e).slice(0, 120)); } }
       if (NATIVE.shifts && kind === "shifts" && (!body.act || body.act === "list" || body.act === "count")) return json(await shiftsList({ name: String(me.name), first: me.first }, tab, day, String(body.act || "list")));
       if (NATIVE.requests2 && kind === "printreq" && (!body.act || body.act === "list")) return json(await printList({ first: me.first, perms: me.perms }));
       if (NATIVE.requests2 && kind === "hubreq" && (!body.act || body.act === "list")) return json(await hubReqList({ name: String(me.name), first: me.first, perms: me.perms }));

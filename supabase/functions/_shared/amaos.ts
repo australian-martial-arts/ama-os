@@ -55,37 +55,66 @@ export async function hasStepUp(req: Request, userId: string) {
 
 const SECOND_STEP = ["owner", "full", "admin"];
 export type Staff = { name: string; role: string; email: string; first: string; login: string; perms: string[] };
-/** 8 Dec 2026 (Tate): AMA OS permissions (ama_os.permissions). 'admin' means every permission. */
-export const PERMS: { key: string; label: string; what: string }[] = [
-  { key: "admin", label: "Admin", what: "Everything below" },
-  { key: "hub", label: "Hub work in AMA OS", what: "Screens, holds, cancels, trials and the rest, with their hub permissions" },
-  { key: "pay", label: "Roster, leave and pay", what: "Roster, leave, pay and failed payments" },
-  { key: "mgmt", label: "Management", what: "Staff, employment packs, enrolled vs paying and the management screens" },
-  { key: "reports", label: "Management dashboard", what: "Management dashboard and EFC checks" },
-  { key: "updates", label: "Staff updates", what: "Write staff updates" },
-  { key: "moves", label: "Upgrades and downgrades", what: "Upgrades and downgrades" },
-  { key: "evcal", label: "Events calendar", what: "Events calendar" },
-  { key: "recsend", label: "Recommendations", what: "Send a recommendation from a trial" },
-  { key: "trialrm", label: "Remove trials", what: "Remove a trial from the list" },
-  { key: "printboss", label: "Approve print requests", what: "Approve and send print requests" },
-  { key: "hubreqboss", label: "Hub change requests", what: "Handle hub change requests" },
-  { key: "access", label: "Staff access", what: "Change everyone's permissions (this screen)" },
-  { key: "diag", label: "Diagnostics", what: "Checks, diagnostics and the move progress bar" },
+/** 8 Dec 2026 (Tate): AMA OS permissions (ama_os.permissions). 'admin' means every permission.
+ *  Two kinds: a switch for each screen in the menu ("s.<menu id>"), and actions/data inside screens. Edited on Staff access. */
+export const SCREENS: [string, string, string][] = [ // [menu id, label, menu group]; keep in step with the menu (I and GROUPS) in site/index.html
+  ["myday", "My Day", "My work"], ["today", "Today's trials", "My work"], ["check", "After-trial check", "My work"], ["appr", "Approvals", "My work"],
+  ["family", "Find a family", "Families"], ["book", "Book a trial", "Families"], ["trials", "Trials", "Families"], ["close", "Close the sale", "Families"],
+  ["newmem", "New members", "Families"], ["referrals", "Referrals", "Families"], ["absent", "Absent follow-up", "Families"], ["requests", "Requests to log", "Families"],
+  ["holds", "Holds", "Families"], ["cancels", "Cancels", "Families"], ["absvideo", "Absentee videos", "Families"],
+  ["attendance", "Live attendance", "Classes and events"], ["promos", "Promotions", "Classes and events"], ["grading", "Gradings", "Classes and events"],
+  ["ldg", "Little Dragons gradings", "Classes and events"], ["prep", "Prep sessions", "Classes and events"], ["prepday", "Prep check-in", "Classes and events"],
+  ["parties", "Birthday parties", "Classes and events"], ["camp", "Holiday camp", "Classes and events"], ["evcal", "Events calendar", "Classes and events"],
+  ["privates", "Private lessons", "Classes and events"], ["shop", "Shop and stock", "Classes and events"], ["pno", "Parents' Night Out", "Classes and events"],
+  ["cgd", "Christmas grading day", "Classes and events"],
+  ["ihub", "Instructor Hub", "Team"], ["revcal", "My review calendar", "Team"], ["playbook", "AMA Playbook", "Team"], ["shifts", "Extra shifts", "Team"],
+  ["hubreq", "Hub change requests", "Team"], ["printreq", "Print requests", "Team"], ["updates", "Staff updates", "Team"],
+  ["clock", "Clock on (Deputy)", "Links"], ["efc", "Log into EFC", "Links"], ["ghl", "Log into GHL", "Links"], ["toolkit", "AMA Toolkit", "Links"],
+  ["pay", "Roster, leave and pay", "Staff and pay"], ["failpay", "Failed payments", "Staff and pay"], ["epb", "Employment packs", "Staff and pay"],
+  ["staffm", "Staff", "Staff and pay"], ["skillq", "Training and sign-off", "Staff and pay"], ["staffcfg", "Staff settings", "Staff and pay"],
+  ["mgmtd", "Management dashboard", "Business"], ["efcchk", "EFC checks", "Business"], ["students", "Students (EFC)", "Business"], ["sales", "Sales", "Business"],
+  ["marketing", "Marketing", "Business"], ["mediaopt", "Media opt-outs", "Business"], ["retention", "Retention", "Business"], ["stars", "AMA Stars", "Business"],
+  ["mhub", "Member Hub", "Business"], ["partners", "Partners", "Business"], ["moves", "Upgrades and downgrades", "Business"], ["gnums", "Grading numbers", "Business"],
+  ["conns", "Connections", "Settings"], ["autos", "Automations", "Settings"],
 ];
+export const PERMS: { key: string; label: string; what: string; group: string }[] = [
+  { key: "admin", label: "Admin", what: "Every screen and every action", group: "Admin" },
+  ...SCREENS.map(([id, label, group]) => ({ key: "s." + id, label, what: "", group: "Screens: " + group })),
+  { key: "hub", label: "Hub work in AMA OS", what: "Run hub screens and actions inside AMA OS (their hub permissions still apply)", group: "Actions" },
+  { key: "pay", label: "Money figures", what: "Takings, overdue and next invoices on the dashboard, family money and money columns in lists", group: "Actions" },
+  { key: "mgmt", label: "Management data", what: "Enrolled vs paying, staff and media opt-out lists, EFC tools", group: "Actions" },
+  { key: "recsend", label: "Send recommendations", what: "Send a recommendation from a trial", group: "Actions" },
+  { key: "trialrm", label: "Remove trials", what: "Remove a trial from the list", group: "Actions" },
+  { key: "printboss", label: "Approve print requests", what: "Approve and send print requests", group: "Actions" },
+  { key: "hubreqboss", label: "Handle hub change requests", what: "Decide hub change requests", group: "Actions" },
+  { key: "access", label: "Staff access", what: "Change everyone's sign-in and permissions (this screen)", group: "Actions" },
+  { key: "diag", label: "Diagnostics", what: "Checks, diagnostics and the move progress bar", group: "Actions" },
+];
+/** Screens someone gets when none have been set for them yet (a new staff member): the hub's menu for their hub role. */
+const ROLE_SCREENS: Record<string, string[]> = {
+  instructor: ["myday", "today", "attendance", "check", "newmem", "absvideo", "book", "shifts", "clock", "ihub", "revcal", "playbook", "toolkit"],
+  junior: ["myday", "today", "check", "book", "trials", "close", "newmem", "referrals", "family", "attendance", "absvideo", "promos", "shop", "ihub", "revcal", "playbook", "clock", "shifts", "efc", "ghl", "hubreq", "printreq", "toolkit"],
+  other: ["myday", "today", "check", "appr", "family", "book", "trials", "close", "newmem", "referrals", "absent", "requests", "holds", "cancels", "absvideo", "attendance", "promos", "grading", "ldg", "prep", "prepday", "parties", "camp", "privates", "shop", "ihub", "revcal", "playbook", "shifts", "hubreq", "printreq", "clock", "efc", "ghl", "toolkit", "students"],
+};
+export function effectivePerms(perms: string[], hubRole: string): string[] {
+  if (perms.some((p) => p.startsWith("s."))) return perms;
+  const r = String(hubRole || "").toLowerCase();
+  return perms.concat((ROLE_SCREENS[r === "instructor" || r === "junior" ? r : "other"]).map((id) => "s." + id));
+}
 export function can(s: { perms?: string[] } | null | undefined, perm: string) { const p = s?.perms ?? []; return p.includes("admin") || p.includes(perm); }
 /** Signed-in, active, preview staff only; owners/full/admins must have done their second step. Returns staff or an error. */
 export async function requireStaff(req: Request): Promise<{ staff?: Staff; error?: string; status?: number }> {
   const auth = req.headers.get("authorization") ?? "";
   const u = await getUser(auth);
   if (!u) return { error: "Please sign in again.", status: 401 };
-  const rows = await sql`select name, role, preview, email, phone, array(select perm from ama_os.permissions p where p.email = staff.email) as perms from ama_os.staff
+  const rows = await sql`select name, role, preview, email, phone, coalesce(hub_role, '') as hub_role, array(select perm from ama_os.permissions p where p.email = staff.email) as perms from ama_os.staff
     where active and ((${u.digits} <> '' and regexp_replace(coalesce(phone, ''), '\\D', '', 'g') = ${u.digits})
                       or (${u.email} <> '' and email = ${u.email}))
     order by (role = 'full') desc, preview desc limit 1`;
   if (!rows.length || !rows[0].preview) return { error: "Not allowed.", status: 403 };
   const s = rows[0];
   if (SECOND_STEP.includes(s.role) && String(claims(auth).aal ?? "aal1") !== "aal2" && !passkeySignIn(auth) && !(await hasStepUp(req, u.id))) return { error: "Confirm it's you first.", status: 403 };
-  return { staff: { name: s.name, role: s.role, email: s.email, first: String(s.name).trim().split(/\s+/)[0].toLowerCase(), login: u.digits || String(s.phone ?? "").replace(/\D/g, "") || u.email, perms: (s.perms ?? []) as string[] } };
+  return { staff: { name: s.name, role: s.role, email: s.email, first: String(s.name).trim().split(/\s+/)[0].toLowerCase(), login: u.digits || String(s.phone ?? "").replace(/\D/g, "") || u.email, perms: effectivePerms((s.perms ?? []) as string[], String(s.hub_role ?? "")) } };
 }
 
 /** The ONLY way AMA OS may send a text/email or write to GHL/EFC/calendars: the master switch must be on AND
