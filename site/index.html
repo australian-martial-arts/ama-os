@@ -2063,12 +2063,64 @@
         });
     }
     /* Approvals (preview on Mark's login): the hub's own approvals list and buttons, run as you through the hub. */
-    function hubAct(body, fresh) { return api('amaos-dash', { act: 'hub', body: body, fresh: !!fresh }); }
-    window.AMAOS_HUBACT = function (b) { return hubAct(b, true); }; window.AMAOS_GO = function (v) { go(v); }; // hub screens (hubscreens.js)
-    /* Read screens show the last saved copy at once, then quietly fetch the latest from the hub and redraw if anything changed. */
+    function hubAct(body, fresh) { var k = String((body && body.kind) || ''); if (k && typeof SWR !== 'undefined' && !SWR.READ[k] && !SWR.LOOK[k]) SWR.stale(); else if (k && typeof SWR !== 'undefined' && SWR.READ[k] && !SWR.plain(body)) SWR.stale(); return api('amaos-dash', { act: 'hub', body: body, fresh: !!fresh }); } // 8 Dec 2026: a change marks this device's saved copies as old
+    /* 8 Dec 2026 (Mark: "the purpose of the OS is to have everything load instantly"): every screen that only reads opens from the copy
+       saved on this device (no waiting at all), then fetches the latest in the background and redraws only if something changed. If you are
+       typing or a pop-up is open it doesn't redraw; a small "Updated - tap to refresh" button appears instead. A change you make marks the
+       saved copies as old, so the next screen still opens at once and then shows the change. Copies belong to the person signed in. */
+    var SWR = (function () {
+      var READ = { myday: 1, mywork: 1, approvals: 1, nmlist: 1, abslist: 1, chaselist: 1, cxlist: 1, cxsent: 1, followups: 1, holdlist: 1, reqlist: 1, replylist: 1, reflist: 1, stocklist: 1, pvlist: 1,
+        printreq: 1, hubreq: 1, check: 1, shifts: 1, failpay: 1, absvideo: 1, liveatt: 1, partyhub: 1, camphub: 1, links: 1, ihub: 1, epblist: 1, payroster: 1, payweek: 1, payleave: 1, paycover: 1, paystaff: 1,
+        gradelist: 1, efcchecks: 1, efclive: 1, efcuse: 1, trialopts: 1, todo: 1, upcoming: 1, stars: 1, staff: 1, ppf: 1, skills: 1, myavail: 1, evcal: 1, mgmt: 1, mgmtpeople: 1, ytd: 1, retention: 1, moves: 1, upd: 1 };
+      var LOOK = { famsearch: 1, family: 1, stucard: 1, stuinfo: 1, ghlcid: 1, trialslots: 1, trialinfo: 1, trialinfoev: 1, cxlookup: 1, reqhistory: 1, myaccess: 1, whoami: 1, help: 1, clog: 1, docopen: 1, efcatt: 1, camplink: 1, epbtoken: 1, reclast: 1, gcget: 1, gcwho: 1, execget: 1 };
+      var READ_ACTS = { list: 1, me: 1, mine: 1, cal: 1, queue: 1, get: 1, cfg: 1, day: 1 }, FILTERS = { kind: 1, loc: 1, date: 1, view: 1, week: 1, school: 1, type: 1, month: 1, period: 1, mon: 1, days: 1, from: 1, fresh: 1 };
+      var PFX = 'osswr:', MAXAGE = 14 * 3600e3, QUIET = 15000;
+      var who = function () { return String((DJ && DJ.me && DJ.me.name) || (window.AMA_HUB_USER || {}).name || '').toLowerCase(); };
+      var plain = function (b) { return Object.keys(b).every(function (k) { return FILTERS[k] || ((k === 'act' || k === 'op') && READ_ACTS[b[k]]); }); };
+      var keyOf = function (b) { var o = {}; Object.keys(b).sort().forEach(function (k) { if (k !== 'fresh') o[k] = b[k]; }); return PFX + who() + ':' + JSON.stringify(o); };
+      var strip = function (r) { try { var o = JSON.parse(JSON.stringify(r)); ['cachedAt', 'now', 'ts', 'at', 'built', 'generated', 'age', 'copyAge', 'hubAt', 'timing', 'failed', 'time', 'asOf'].forEach(function (k) { delete o[k]; }); return JSON.stringify(o); } catch (e) { return ''; } };
+      var get = function (k) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch (e) { return null; } };
+      var put = function (k, d) { try { var x = Object.assign({}, d); delete x.cachedAt; var v = JSON.stringify({ t: Date.now(), d: x }); if (v.length < 1500000) localStorage.setItem(k, v); } catch (e) { clear(); } };
+      function clear() { try { Object.keys(localStorage).forEach(function (k) { if (k.indexOf(PFX) === 0) localStorage.removeItem(k); }); } catch (e) {} }
+      function stale() { try { Object.keys(localStorage).forEach(function (k) { if (k.indexOf(PFX) !== 0) return; var v = get(k); if (v) { v.t = 1; localStorage.setItem(k, JSON.stringify(v)); } }); } catch (e) {} }
+      try { var tot = 0; Object.keys(localStorage).forEach(function (k) { if (k.indexOf(PFX) === 0) tot += (localStorage.getItem(k) || '').length; }); if (tot > 3000000) clear(); } catch (e) {}
+      var busy = function () {
+        var a = document.activeElement; if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return true;
+        if (document.querySelector('dialog[open], #hbPop, #hcSwap, #hcWrap, #famWrap[style*="block"]')) return true;
+        return [].some.call(document.querySelectorAll('textarea'), function (t) { return t.offsetParent && t.value.trim(); });
+      };
+      function chip() {
+        if (document.getElementById('osSwrChip')) return;
+        var c = document.createElement('button'); c.id = 'osSwrChip'; c.type = 'button'; c.textContent = 'Updated \u2013 tap to refresh';
+        c.style.cssText = 'position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:9998;background:#ffd600;color:#111;border:0;border-radius:20px;padding:8px 16px;font:600 13px system-ui,-apple-system,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.3);cursor:pointer';
+        c.onclick = function () { c.remove(); redrawNow(); }; document.body.appendChild(c); setTimeout(function () { if (c.parentNode) c.remove(); }, 60000);
+      }
+      var redrawT = null;
+      function redrawNow() { var y = window.scrollY, v = CUR; if (v.indexOf('hub:') === 0) return; go(v); setTimeout(function () { window.scrollTo(0, y); }, 60); setTimeout(function () { window.scrollTo(0, y); }, 600); }
+      function redraw() { clearTimeout(redrawT); redrawT = setTimeout(function () { if (busy()) chip(); else redrawNow(); }, 400); }
+      return { READ: READ, LOOK: LOOK, plain: plain, keyOf: keyOf, strip: strip, get: get, put: put, stale: stale, redraw: redraw, MAXAGE: MAXAGE, QUIET: QUIET };
+    })();
+    /* the hub screens running inside AMA OS (hubscreens.js) */
+    window.AMAOS_HUBACT = function (b) {
+      b = b || {}; var kind = String(b.kind || '');
+      if (!SWR.READ[kind] || !SWR.plain(b)) { if (kind && !SWR.LOOK[kind] && !SWR.READ[kind]) SWR.stale(); return hubAct(b, true); }
+      var k = SWR.keyOf(b), hit = b.fresh ? null : SWR.get(k), age = hit ? Date.now() - hit.t : Infinity;
+      var net = function () { return hubAct(b, true).then(function (r) { if (r && r.ok) { var changed = hit && SWR.strip(r) !== SWR.strip(hit.d); SWR.put(k, r); if (changed) SWR.redraw(); } return r; }); };
+      if (!hit || age > SWR.MAXAGE) return net();
+      if (age > SWR.QUIET) net().catch(function () {});
+      return Promise.resolve(JSON.parse(JSON.stringify(hit.d)));
+    };
+    window.AMAOS_GO = function (v) { go(v); };
+    /* AMA OS's own screens: draw from this device's copy at once, then from the latest if anything changed */
     function hubRead(body, view, cb) {
-      return hubAct(body).catch(function () { return { ok: false, error: 'Could not reach AMA OS. Check your connection and try again.' }; }).then(function (j) { cb(j);
-        if (j && j.cachedAt) hubAct(body, true).then(function (j2) { if (CUR !== view || !j2 || !j2.ok) return; var a = Object.assign({}, j); delete a.cachedAt; if (JSON.stringify(a) !== JSON.stringify(j2)) cb(j2); }).catch(function () {}); });
+      var k = SWR.READ[body.kind] && SWR.plain(body) ? SWR.keyOf(body) : '', hit = k && !body.fresh ? SWR.get(k) : null, age = hit ? Date.now() - hit.t : Infinity, shown = null;
+      if (hit && age < SWR.MAXAGE) { shown = hit.d; cb(JSON.parse(JSON.stringify(hit.d))); if (age < SWR.QUIET) return Promise.resolve(); }
+      var fresh = function (prev) { return hubAct(body, true).then(function (j2) { if (!j2 || !j2.ok) { if (!prev) cb(j2); return; } if (k) SWR.put(k, j2); if (CUR !== view && prev) return; if (!prev || SWR.strip(prev) !== SWR.strip(j2)) cb(j2); }); };
+      if (shown) return fresh(shown).catch(function () {});
+      return hubAct(body).catch(function () { return { ok: false, error: 'Could not reach AMA OS. Check your connection and try again.' }; }).then(function (j) {
+        cb(j); if (j && j.ok && k) SWR.put(k, j);
+        if (j && j.cachedAt) return fresh(j).catch(function () {});
+      });
     }
     function loadAppr() {
       var el = $('tabAppr'); el.innerHTML = '<h2 class="sec">Approvals</h2><p class="note">Loading what is waiting on you…</p>';
