@@ -587,13 +587,16 @@
     }
 
     /* ---------- Home (Needs you now, This week, Today's trials) and the management dashboard ---------- */
-    /* Instant open: show the last copy straight away (kept for this browser session only), then update when the new one arrives. */
+    /* Instant open: show the last copy straight away (8 Dec 2026: kept on this device for the person signed in, up to 14 hours, so a new tab
+       or the first open of the day is instant too), then update when the new one arrives, only redrawing if something changed. */
     function loadDash() {
-      var el = $('tabDash'), last = null; try { last = JSON.parse(sessionStorage.getItem('amaosDash') || 'null'); } catch (e) {}
+      var el = $('tabDash'), last = null, dk = 'amaosDash:' + String($('whoName').textContent || '').toLowerCase();
+      try { var v = JSON.parse(localStorage.getItem(dk) || 'null'); if (v && v.d && Date.now() - v.t < 14 * 3600e3) last = v.d; } catch (e) {}
       if (last && last.ok) paintDash(last); else el.innerHTML = '<p class="note">Loading…</p>';
       api('amaos-dash', { act: 'dash' }).then(function (j) {
-        if (j && j.ok) { try { sessionStorage.setItem('amaosDash', JSON.stringify(j)); } catch (e) {} }
-        if (!(j && !j.ok && last)) paintDash(j);
+        if (j && j.ok) { try { localStorage.setItem(dk, JSON.stringify({ t: Date.now(), d: j })); } catch (e) {} }
+        if (last && j && j.ok && JSON.stringify(last) === JSON.stringify(j)) return;
+        if (!(j && !j.ok && last)) { var y = window.scrollY; paintDash(j); if (last && CUR === 'home') setTimeout(function () { window.scrollTo(0, y); }, 30); }
       }).catch(function () { if (!last) el.innerHTML = '<p class="msg err">Could not reach AMA OS. Please try again.</p>'; });
     }
     function paintDash(j) {
@@ -1957,7 +1960,7 @@
           if (!r || !r.ok) { $('bkGo').disabled = false; m.textContent = (r && r.error) || 'Not booked.'; return; }
           $('tabBook').innerHTML = '<h2 class="sec">Book a trial</h2><div class="box"><p><b>Booked.</b> ' + esc([r.cls, r.loc, r.when].filter(Boolean).join(' · ')) + '</p>' + (r.warn ? '<p class="msg err">' + esc(r.warn) + '</p>' : '') + '<button type="button" class="btn" id="bkNew" style="width:auto;padding:10px 18px">Book another</button></div>';
           BK.cal = ''; BK.slots = null; BK.slot = null; BK.kids = 1; $('bkNew').onclick = function () { drawBook(); };
-          try { sessionStorage.removeItem('amaosDash'); } catch (e) {}
+          try { sessionStorage.removeItem('amaosDash'); Object.keys(localStorage).forEach(function (k) { if (k.indexOf('amaosDash:') === 0) localStorage.removeItem(k); }); } catch (e) {}
         }).catch(function () { $('bkGo').disabled = false; m.textContent = 'Could not reach AMA OS. Please try again.'; });
       };
     }
@@ -2005,7 +2008,7 @@
         hubAct({ kind: 'checksave', loc: CK.loc, date: CK.date, id: t.id, attended: att, rec: rec, notes: notes }).then(function (r) {
           if (!r || !r.ok) { sb2.disabled = false; m.textContent = (r && r.error) || 'Not saved.'; return; }
           t.attended = att; t.rec = rec; t.notes = notes; t.by = ME.name; CK.open = ''; CK.pick = {}; drawChk();
-          try { sessionStorage.removeItem('amaosDash'); } catch (e) {}
+          try { sessionStorage.removeItem('amaosDash'); Object.keys(localStorage).forEach(function (k) { if (k.indexOf('amaosDash:') === 0) localStorage.removeItem(k); }); } catch (e) {}
         }).catch(function () { sb2.disabled = false; m.textContent = 'Could not reach AMA OS. Please try again.'; });
       };
     }
@@ -2186,7 +2189,7 @@
         api('amaos-dash', body).then(function (j) {
           if (!j || !j.ok) { sb2.disabled = false; m.textContent = (j && j.error) || 'Could not save. Please try again.'; return; }
           t.att = att; if (body.rec != null) t.rec = body.rec; t.status = j.status || t.status;
-          try { sessionStorage.removeItem('amaosDash'); } catch (e) {}
+          try { sessionStorage.removeItem('amaosDash'); Object.keys(localStorage).forEach(function (k) { if (k.indexOf('amaosDash:') === 0) localStorage.removeItem(k); }); } catch (e) {}
           chkOpen = ''; chkPick = {}; renderTrials();
         }).catch(function () { sb2.disabled = false; m.textContent = 'Could not reach AMA OS. Please try again.'; });
       };
@@ -2356,7 +2359,7 @@
         .catch(function (e) { $('pkAddBtn').disabled = false; msg((e && e.message && !/NotAllowed|abort/i.test(e.name || '')) ? e.message : 'Passkey set-up cancelled.', 'err'); });
     };
     $('backBtn').onclick = function () { show('stepEmail'); msg(''); };
-    $('outBtn').onclick = function () { try { sessionStorage.removeItem('amaosDash'); } catch (e) {} setStep(''); sb.auth.signOut().then(function () { show('stepEmail'); msg('Signed out.'); pkGate(); }); };
+    $('outBtn').onclick = function () { try { sessionStorage.removeItem('amaosDash'); Object.keys(localStorage).forEach(function (k) { if (k.indexOf('amaosDash:') === 0 || k.indexOf('osswr:') === 0) localStorage.removeItem(k); }); } catch (e) {} /* 8 Dec 2026: saved copies leave with the person */ setStep(''); sb.auth.signOut().then(function () { show('stepEmail'); msg('Signed out.'); pkGate(); }); };
 
     whoAmI();
   })();
