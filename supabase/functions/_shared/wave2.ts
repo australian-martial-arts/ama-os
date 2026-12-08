@@ -1,6 +1,6 @@
 // 8 Dec 2026 (Mark): wave 2 of moving the hub into AMA OS. Same rules and wording as the hub; records come from the tabs the
 // hub sends, with AMA OS changes not yet copied to the hub laid on top. Anything that sends a message stays in the hub.
-import { sql } from "./amaos.ts";
+import { can, sql } from "./amaos.ts";
 import { rows, stamp, writeRecord } from "./holds.ts";
 import { day, tab } from "./wave1.ts";
 
@@ -186,14 +186,14 @@ const isIso = (v: unknown) => /^\d{4}-\d{2}-\d{2}T/.test(s(v));
 const ftAt = (v: unknown) => isIso(v) ? new Intl.DateTimeFormat("en-AU", { timeZone: TZ, weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true }).format(new Date(s(v))).replace(/^(\w{3}),? /, "$1 ").replace(",", "").replace(/\s?(am|pm)$/i, (y) => y.trim().toUpperCase()) : s(v); // EEE d MMM h:mma
 const fdDay = (v: unknown) => isIso(v) ? fmtDay(day(v)) : s(v);
 const str = (v: unknown) => v === undefined || v === null ? "" : String(v);
-export async function printList(me: { first: string }) {
+export async function printList(me: { first: string; perms?: string[] }) {
   const rows = (await tab("Print requests", "Id")).filter((r) => s(r["Id"])).reverse();
   const list = rows.map((r) => ({ id: str(r["Id"]), at: ftAt(r["Date"]), from: str(r["From"]), what: str(r["What"]), size: str(r["Size"]), qty: r["Quantity"] ?? "", sides: str(r["Sides"]), link: str(r["Artwork link"]),
     by: s(r["Needed by"]) ? (isIso(r["Needed by"]) ? fdDay(r["Needed by"]) : fmtDay(s(r["Needed by"]).slice(0, 10))) : "", school: str(r["School"]), notes: str(r["Notes"]), status: str(r["Status"]) || "New", note: str(r["Mark's note"]),
     approvedBy: str(r["Approved by"]), approvedAt: ftAt(r["Approved at"]), sentAt: ftAt(r["Sent to A1"]), a1Result: str(r["A1 email result"]) }));
-  return { ok: true, boss: ["mark", "laurie", "tate"].includes(me.first), a1On: true, sizes: ["A1 poster", "A2 poster", "A3 poster", "A4", "A5 flyer", "DL flyer", "Banner", "Other"], statuses: ["New", "Approved", "Sent to A1", "Done", "Not now"], list, native: true };
+  return { ok: true, boss: can(me, "printboss"), a1On: true, sizes: ["A1 poster", "A2 poster", "A3 poster", "A4", "A5 flyer", "DL flyer", "Banner", "Other"], statuses: ["New", "Approved", "Sent to A1", "Done", "Not now"], list, native: true };
 }
-export async function hubReqList(me: { name: string; first: string }) {
+export async function hubReqList(me: { name: string; first: string; perms?: string[] }) {
   const rows = (await tab("Hub change requests", "Id")).filter((r) => s(r["Id"])).reverse();
-  return { ok: true, boss: ["mark", "tate"].includes(me.first), me: me.name, list: rows.map((r) => ({ id: str(r["Id"]), at: ftAt(r["Date"]), from: str(r["From"]), where: str(r["Where in the hub"]), text: str(r["Request"]), soon: str(r["How soon"]), status: str(r["Status"]), note: str(r["Mark's note"]) })), native: true };
+  return { ok: true, boss: can(me, "hubreqboss"), me: me.name, list: rows.map((r) => ({ id: str(r["Id"]), at: ftAt(r["Date"]), from: str(r["From"]), where: str(r["Where in the hub"]), text: str(r["Request"]), soon: str(r["How soon"]), status: str(r["Status"]), note: str(r["Mark's note"]) })), native: true };
 }

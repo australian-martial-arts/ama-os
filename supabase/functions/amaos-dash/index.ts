@@ -4,7 +4,7 @@
 // which goes through the hub (the hub stays in charge until the switch-over, so nothing is sent twice).
 // EFC money (next invoice amounts, overdue amounts) is shown to Mark, Sarah, Hakan, Ridvan and Busra only (Mark's rule).
 import { leaveAct, leaveApprovalItems, RAW1, rosterWeek, shiftsList } from "../_shared/deputy.ts";
-import { cors, requireStaff, sql } from "../_shared/amaos.ts";
+import { can, cors, PERMS, requireStaff, sql } from "../_shared/amaos.ts";
 import { ghlConnected, lastMessages, trialsFromGhl } from "../_shared/ghl.ts";
 import { membersSaved, pullSchool, SCHOOLS as EFC_SCHOOLS } from "../_shared/efc.ts";
 import { sha256 } from "../_shared/amaos.ts";
@@ -20,7 +20,7 @@ let refreshKeyHash = "", refreshKeyAt = 0, bgQueue: Promise<unknown> = Promise.r
 let BG_RUNNING = "";
 const ISOLATE = crypto.randomUUID().slice(0, 6), ISOLATE_AT = Date.now(); // 8 Dec 2026: which server copy answered (diagnostics)
 // 27 Nov 2026 (Mark): Tate tests every new system as it comes across, so he gets each preview too.
-const HUB_OPEN: Record<string, string[]> = { evcal: ["laurie"], reclog: ["sarah"] }; // 8 Dec 2026: the recommendation tool logs each recommendation to the hub (Sarah has the tool before the rest of AMA OS) // 1 Dec 2026 (Mark): Events calendar opened to Laurie
+const HUB_OPEN: Record<string, string> = { evcal: "evcal", reclog: "recsend" }; // 8 Dec 2026: now permissions (was evcal: Laurie, reclog: Sarah) // 8 Dec 2026: the recommendation tool logs each recommendation to the hub (Sarah has the tool before the rest of AMA OS) // 1 Dec 2026 (Mark): Events calendar opened to Laurie
 const HUB_PREVIEW = ["mark", "tate"], HUB_KINDS = ["approvals", "apprhold", "cxapprove", "traindecide", "mywork", "mwtick", "partyupdate", "check", "checksave", "reqlist", "reqact", "trialopts", "trialslots", "trialbook", "hubreq", "shifts", "failpay", "stars", "absvideo", "liveatt", "reflist", "partyhub", "pvlist", "camphub", "stocklist", "stockmove", "links", "ihub", "staff", "trainreq", "ppf", "skills", "myavail", "epblist", "epbtoken", "epbnewstaff", "epbsave", "payroster", "payshift", "payshiftdel", "payextra", "payweek", "payleave", "payleaveact", "paycover", "paycoverset", "paystaff", "payclosed", "headleave", "holdlist", "holdaction", "holdextend", "cxlist", "cxsent", "cxaction", "chaselist", "chaseaction", "followups", "followupdone", "replylist", "replydone", "replyundo", "nmlist", "nmaction", "abslist", "absaction", "abstext", "abslogin", "absnsi", "refaction", "trialinfo", "trialcallback", "trialcall24", "trialmove", "trialremove", "gradelist", "gradesave", "gradefix", "pvbook", "pvstatus", "pvavail", "campupdate", "campapprove", "campswap", "campmove", "efcatt", "efcchecks", "efclive", "efcuse", "camplink", "campcash", "printreq", "evcal", "tcabsenttext", "tcresend", "trialff", "trialinfoev", "trialphones", "cgd", "curr", "mkreq", "reclast", "reclog", "absnsilist", "mvid", "clog", "mdspam", "reqadd", "reqhistory", "holdrecord", "holdreport", "cancel", "caudit", "cxdone", "cxfast", "cxlookup", "retention", "winback", "mcdone", "mclist", "mcstart", "moves", "upclass", "upd", "gcans", "gcask", "gcget", "gcwho", "gnums", "gradepace", "gradesend", "ldg", "prepadd", "preplink", "preplist", "preppaid", "prepsess", "prepview", "pno", "pnotexts", "promo", "xmashub", "partylinks", "partysettings", "partysupplier", "camprefund", "camptexts", "pvaddinst", "shopcancel", "shopcheckout", "shopsales", "shopstatus", "stockitem", "instrday", "ionb", "myaccess", "perflog", "staffcfg", "trainmine", "execaction", "execemail", "execget", "execnote", "gmoney", "mgmt", "mgmtextra", "mgmtpeople", "partners", "ytd", "family", "famnote", "famsearch", "ghlcid", "mediaopt", "stucard", "stuinfo", "docopen", "help", "myday", "todo", "upcoming", "campaddday"];
 // 7 Dec 2026 (Mark): every remaining staff action can open from AMA OS (still run by the hub, preview logins only until Friday)
 // 7 Dec 2026 (Mark): flows that now run natively in AMA OS. Switched on only once the hub copies AMA OS changes back (outbox) and pushes its Holds tab every 5 minutes.
@@ -51,8 +51,7 @@ async function hubSave(ck: string, data: Record<string, unknown>) {
   await sql`insert into ama_os.cache (key, data, at) values (${ck}, ${sql.json(data as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`;
 }
 const HUB_EXEC = "https://script.google.com/macros/s/AKfycby0ZH6268IMypMEv7gjQFRdBxZ0L1jxe7LB780wEya8XRjiOAKf4pbO6MOFOrJVO35J/exec";
-const MGMT = ["mark", "sarah", "hakan", "ridvan", "tate"];
-const MONEY = ["mark", "sarah", "hakan", "ridvan", "busra", "tate"]; // 26 Nov 2026 (Mark): Busra added
+// 8 Dec 2026 (Tate): who sees money (pay) and management (mgmt) is now in ama_os.permissions (was the MONEY and MGMT name lists)
 const SCHOOLS = ["Marrickville", "Concord", "Sydenham", "Auburn", "Sylvania"];
 type Row = Record<string, unknown>;
 
@@ -252,8 +251,8 @@ async function refresh(what: string, school: string) {
     const h = Number(new Intl.DateTimeFormat("en-AU", { timeZone: "Australia/Sydney", hour: "numeric", hourCycle: "h23" }).format(new Date()));
     if (h < 7 || h > 21) return { skipped: "night" };
     const t0 = Date.now(), done: string[] = [], failed: string[] = [];
-    const ppl = (await sql`select name, phone from ama_os.staff where active and coalesce(phone, '') <> ''`).map((p) => ({ name: String(p.name), phone: String(p.phone), first: String(p.name).trim().split(/\s+/)[0].toLowerCase() })).filter((p) => HUB_PREVIEW.includes(p.first));
-    const can = (first: string, kind: string) => !(kind === "failpay" && !MONEY.includes(first)) && !((kind.startsWith("pay") || kind === "headleave") && !MONEY.includes(first)) && !(kind.startsWith("epb") && !MGMT.includes(first)) && !(kind === "efcuse" && !MGMT.includes(first));
+    const ppl = (await sql`select name, phone, array(select perm from ama_os.permissions p where p.email = staff.email) as perms from ama_os.staff where active and coalesce(phone, '') <> ''`).map((p) => ({ name: String(p.name), phone: String(p.phone), perms: (p.perms ?? []) as string[], first: String(p.name).trim().split(/\s+/)[0].toLowerCase() })).filter((p) => HUB_PREVIEW.includes(p.first));
+    const canK = (p: { perms: string[] }, kind: string) => !(kind === "failpay" && !can(p, "pay")) && !((kind.startsWith("pay") || kind === "headleave") && !can(p, "pay")) && !(kind.startsWith("epb") && !can(p, "mgmt")) && !(kind === "efcuse" && !can(p, "mgmt")); // 8 Dec 2026: permissions
     const SEED: Record<string, unknown>[] = ["approvals", "mywork", "reqlist", "hubreq", "shifts", "failpay", "absvideo", "reflist", "partyhub", "pvlist", "camphub", "stocklist", "links", "ihub", "epblist", "holdlist", "cxlist", "chaselist", "followups", "replylist", "nmlist", "abslist", "gradelist", "printreq", "efcchecks", "efclive", "efcuse", "payleave", "paycover", "trialopts"].map((kind) => ({ kind }))
       .concat([{ kind: "staff", act: "me" }, { kind: "stars", act: "cfg" }, { kind: "ppf", act: "mine" }, { kind: "ppf", act: "cal" }, { kind: "skills", act: "mine" }, { kind: "skills", act: "queue" }, { kind: "myavail", act: "get" }])
       .concat(EFC_SCHOOLS.map((school) => ({ kind: "liveatt", act: "day", school })));
@@ -266,7 +265,7 @@ async function refresh(what: string, school: string) {
       for (const k of Object.keys(reqOf)) if (k.startsWith("hub:" + p.first + ":")) bodies[k] = reqOf[k]; // screens opened before (dates, schools): kept warm for 3 days
       for (const b of SEED) { const k = hubKey(p.first, b); bodies[k] = b; seeded.add(k); }
       for (const [key, body] of Object.entries(bodies)) {
-        const kind = String(body.kind); if (!HUB_READ[kind] || !can(p.first, kind)) continue;
+        const kind = String(body.kind); if (!HUB_READ[kind] || !canK(p, kind)) continue;
         // 8 Dec 2026: lists AMA OS now builds itself are never fetched from the hub in the background (the hub was slowing down for staff)
         if (["holdlist", "cxlist", "cxsent", "chaselist", "followups", "replylist", "nmlist", "abslist", "reqlist", "reflist", "pvlist", "stocklist", "approvals", "printreq", "hubreq"].includes(kind) || (NATIVE.myday && kind === "myday")) continue;
         const age = ageOf[key] ?? Infinity, want = Math.max(HUB_READ[kind], ["approvals", "mywork", "abslist", "replylist"].includes(kind) ? 600 : 900) * 1000;
@@ -370,16 +369,15 @@ Deno.serve(async (req) => {
     }
     const g = await requireStaff(req);
     if (!g.staff) return json({ ok: false, error: g.error }, g.status ?? 403);
-    const me = g.staff, money = MONEY.includes(me.first);
+    const me = g.staff, money = can(me, "pay"), mgmt = can(me, "mgmt");
     const b = await req.json().catch(() => ({})) as { act?: string; q?: string };
     // 7 Dec 2026 (Mark): who can do hub work from AMA OS. Mark and Tate always; Mark switches others on one at a time (ama_os.settings 'hub_open'). Never Bianca (Mark).
-    const openRow = await sql`select value from ama_os.settings where key = 'hub_open'`;
-    const OPEN = String(openRow[0]?.value ?? "").split(",").map((x) => x.trim()).filter(Boolean);
-    const hubOn = HUB_PREVIEW.includes(me.first) || (OPEN.includes(me.first) && me.first !== "bianca");
+    // 8 Dec 2026 (Tate): now the 'hub' permission (ama_os.permissions), filled from Mark and Tate plus the old hub_open list. Never Bianca.
+    const hubOn = can(me, "hub") && me.first !== "bianca";
     const hubRole = String((await sql`select coalesce(hub_role, '') as r from ama_os.staff where email = ${me.email}`)[0]?.r ?? "");
     // 8 Dec 2026 (Mark): recommendation tool in AMA OS ("Agree & send"). Mark and Tate first; the hub page stays for everyone else.
     if (b.act === "recsend") {
-      if (!["mark", "tate", "sarah"].includes(me.first)) return json({ ok: false, error: "Not switched on for you yet" }, 403);
+      if (!can(me, "recsend")) return json({ ok: false, error: "Not switched on for you yet" }, 403);
       const { recSend } = await import("../_shared/recsend.ts");
       try { return json(await recSend(((b as { fields?: Record<string, unknown> }).fields) ?? {}, { name: String(me.name) })); }
       catch (e) { return json({ ok: false, error: String((e as Error).message ?? e).slice(0, 200) }); }
@@ -394,25 +392,35 @@ Deno.serve(async (req) => {
       return json({ ok: false, error: "Unknown" });
     }
     if (b.act === "migration") { // 8 Dec 2026 (Mark): the live progress bar at the top of AMA OS, Mark and Tate only
-      if (!["mark", "tate"].includes(me.first)) return json({ ok: false }, 403);
+      if (!can(me, "diag")) return json({ ok: false }, 403);
       const { MIGRATION } = await import("../_shared/migration.ts");
       return json({ ok: true, ...MIGRATION, nativeSwitches: Object.values(NATIVE).filter(Boolean).length });
     }
-    if (b.act === "access" || b.act === "accessset") {
-      if (!["mark", "tate"].includes(me.first)) return json({ ok: false, error: "Only Mark and Tate can change who uses AMA OS." }, 403); // 8 Dec 2026 (Mark): Tate full access
-      if (b.act === "accessset") {
-        const c = b as { first?: string; on?: boolean }, first = String(c.first ?? "").trim().toLowerCase();
-        if (!/^[a-z][a-z'-]{1,30}$/.test(first)) return json({ ok: false, error: "Who?" });
-        if (first === "bianca" && c.on) return json({ ok: false, error: "Bianca stays off AMA OS (Mark)." });
-        const next = c.on ? [...new Set([...OPEN, first])] : OPEN.filter((x) => x !== first);
-        await sql`insert into ama_os.settings (key, value, set_by) values ('hub_open', ${next.join(",")}, ${me.name}) on conflict (key) do update set value = excluded.value, set_by = excluded.set_by, set_at = now()`;
-        if (c.on) await sql`update ama_os.staff set preview = true, updated_at = now() where active and lower(split_part(trim(name), ' ', 1)) = ${first}`;
-        await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, 'access', ${sql.json({ first, on: !!c.on } as never)})`;
-        OPEN.splice(0, OPEN.length, ...next);
+    // 8 Dec 2026 (Tate): Staff access. Everyone's AMA OS permissions as ticks (ama_os.permissions); 'access' needed to see or change them.
+    // accessset is the old hub on/off switch, kept for open pages: it now ticks 'hub'. Bianca gets nothing new (Mark).
+    if (b.act === "access" || b.act === "accessset" || b.act === "permset") {
+      if (!can(me, "access")) return json({ ok: false, error: "Only people with Staff access can change permissions." }, 403);
+      if (b.act !== "access") {
+        const c = b as { email?: string; first?: string; perm?: string; on?: boolean };
+        const perm = b.act === "accessset" ? "hub" : String(c.perm ?? "");
+        if (!PERMS.some((x) => x.key === perm)) return json({ ok: false, error: "Unknown permission." });
+        const who = c.email ? await sql`select email, name from ama_os.staff where email = ${String(c.email)}`
+          : await sql`select email, name from ama_os.staff where active and lower(split_part(trim(name), ' ', 1)) = ${String(c.first ?? "").trim().toLowerCase()}`;
+        if (!who.length) return json({ ok: false, error: "Who?" });
+        const first = String(who[0].name).trim().split(/\s+/)[0].toLowerCase();
+        if (c.on && first === "bianca") return json({ ok: false, error: "Bianca stays read-only and off AMA OS (Mark)." });
+        if (!c.on && who.some((w) => w.email === me.email) && (perm === "access" || perm === "admin")) return json({ ok: false, error: "You can't take Staff access or Admin off yourself. Ask someone else with Staff access." });
+        for (const w of who) {
+          if (c.on) await sql`insert into ama_os.permissions (email, perm, set_by) values (${w.email}, ${perm}, ${me.name}) on conflict do nothing`;
+          else await sql`delete from ama_os.permissions where email = ${w.email} and perm = ${perm}`;
+        }
+        if (c.on) await sql`update ama_os.staff set preview = true, updated_at = now() where email = any(${who.map((w) => String(w.email))})`; // a permission means they can sign in
+        await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, 'permission', ${sql.json({ who: who[0].name, perm, on: !!c.on } as never)})`;
       }
-      const ppl = await sql`select name, role, hub_role, preview from ama_os.staff where active order by name`;
-      return json({ ok: true, list: ppl.map((p) => { const f = String(p.name).trim().split(/\s+/)[0].toLowerCase();
-        return { name: p.name, first: f, hubRole: p.hub_role ?? "", signIn: !!p.preview, on: HUB_PREVIEW.includes(f) || (OPEN.includes(f) && f !== "bianca"), always: HUB_PREVIEW.includes(f), blocked: f === "bianca" }; }) });
+      const ppl = await sql`select s.email, s.name, s.role, s.hub_role, s.preview, array(select perm from ama_os.permissions p where p.email = s.email order by perm) as perms
+        from ama_os.staff s where s.active order by s.name`;
+      return json({ ok: true, perms: PERMS, me: me.email, list: ppl.map((p) => { const f = String(p.name).trim().split(/\s+/)[0].toLowerCase(), perms = (p.perms ?? []) as string[];
+        return { email: p.email, name: p.name, first: f, role: p.role, hubRole: p.hub_role ?? "", signIn: !!p.preview, perms, on: (perms.includes("admin") || perms.includes("hub")) && f !== "bianca", always: perms.includes("admin"), blocked: f === "bianca" }; }) });
     }
     if (b.act === "autos") {
       const sw = await sql`select value, set_by, set_at from ama_os.settings where key = 'sending'`;
@@ -425,14 +433,14 @@ Deno.serve(async (req) => {
       const body = (b as { body?: Record<string, unknown> }).body ?? {}, kind = String(body.kind ?? ""), fresh = !!(b as { fresh?: boolean }).fresh;
       // 1 Dec 2026 (Mark): single screens opened to more people before the rest of AMA OS (the hub still checks their permissions)
       // 8 Dec 2026: side-by-side check of a native list against the hub's own answer (ids and field names only, no family details).
-      if (kind === "secretnames" && ["mark", "tate"].includes(me.first)) { // 8 Dec 2026: which project secrets exist, NAMES ONLY (values are never read out or returned)
+      if (kind === "secretnames" && can(me, "diag")) { // 8 Dec 2026: which project secrets exist, NAMES ONLY (values are never read out or returned)
         const names = Object.keys(Deno.env.toObject()).filter((k) => !/^(DENO_|SB_|PATH|HOME|HOSTNAME|LANG|TERM|PWD|SHLVL|_)/.test(k)).sort();
         const conns = (await sql`select name from ama_os.connections order by name`).map((r) => String(r.name));
         const { KEY_NAMES, source } = await import("../_shared/keys.ts");
         const sources = Object.fromEntries(await Promise.all(KEY_NAMES.map(async (k) => [k, await source(k)])));
         return json({ ok: true, secrets: names, connections: conns, sources });
       }
-      if (kind === "deputycheck" && ["mark", "tate"].includes(me.first)) { // 8 Dec 2026: read-only Deputy check (counts only, no names)
+      if (kind === "deputycheck" && can(me, "diag")) { // 8 Dec 2026: read-only Deputy check (counts only, no names)
         const { depQuery } = await import("../_shared/deputy.ts"), out: Record<string, unknown> = {};
         try { out.staff = (await depQuery("Employee", { s1: { field: "Active", type: "eq", data: true } })).length; } catch (e) { out.staffError = String((e as Error).message ?? e).slice(0, 160); }
         try { out.leavePending = (await depQuery("Leave", { s1: { field: "Status", type: "eq", data: 0 } })).length; } catch (e) { out.leaveError = String((e as Error).message ?? e).slice(0, 160); }
@@ -440,7 +448,7 @@ Deno.serve(async (req) => {
         return json({ ok: true, ...out });
       }
       if (kind === "ping") return json({ ok: true, isolate: ISOLATE, up: Math.round((Date.now() - ISOLATE_AT) / 1000), bg: BG_RUNNING });
-      if (kind === "seccheck" && ["mark", "tate"].includes(me.first)) { // 8 Dec 2026: the read-only security check (same queries as security-check.yml): names and permission flags only
+      if (kind === "seccheck" && can(me, "diag")) { // 8 Dec 2026: the read-only security check (same queries as security-check.yml): names and permission flags only
         const q = async (f: () => Promise<unknown>) => { try { return await f(); } catch (e) { return { error: String((e as Error).message ?? e).slice(0, 160) }; } };
         const tables = await q(() => sql`select n.nspname sch, c.relname tbl, c.relrowsecurity rls, (select count(*)::int from pg_policies p where p.schemaname = n.nspname and p.tablename = c.relname) policies,
             concat_ws(',', case when has_table_privilege('anon', c.oid, 'select') then 'S' end, case when has_table_privilege('anon', c.oid, 'insert') then 'I' end, case when has_table_privilege('anon', c.oid, 'update') then 'U' end, case when has_table_privilege('anon', c.oid, 'delete') then 'D' end) anon,
@@ -452,13 +460,13 @@ Deno.serve(async (req) => {
         const schemas = await q(() => sql`select nspname, has_schema_privilege('anon', oid, 'usage') anon, has_schema_privilege('authenticated', oid, 'usage') signed_in from pg_namespace where nspname in ('public','ama_os','graphql_public','storage')`);
         return json({ ok: true, tables, policies, funcs, buckets, schemas });
       }
-      if (kind === "dbactivity" && ["mark", "tate"].includes(me.first)) { // 8 Dec 2026: what the database is busy with (no family data: query text cut to its first words)
+      if (kind === "dbactivity" && can(me, "diag")) { // 8 Dec 2026: what the database is busy with (no family data: query text cut to its first words)
         const rows = await sql`select pid, usename, state, wait_event_type, wait_event, extract(epoch from now() - query_start)::int as secs, extract(epoch from now() - xact_start)::int as xact, left(regexp_replace(query, '\s+', ' ', 'g'), 90) as q from pg_stat_activity where datname = current_database() and pid <> pg_backend_pid() order by query_start nulls last`;
         const locks = await sql`select l.pid, l.mode, l.granted, c.relname from pg_locks l left join pg_class c on c.oid = l.relation where not l.granted or c.relname in ('cache','mirror','hub_outbox')`.catch(() => []);
         const beat = await sql`select data, at from ama_os.cache where key = 'timer_beat'`;
         return json({ ok: true, rows, locks, beat: beat[0] ?? null, isolate: ISOLATE, up: Math.round((Date.now() - ISOLATE_AT) / 1000) });
       }
-      if (kind === "chasetime" && ["mark", "tate"].includes(me.first)) { // 8 Dec 2026: time each step of Close the sale
+      if (kind === "chasetime" && can(me, "diag")) { // 8 Dec 2026: time each step of Close the sale
         const t: Record<string, number> = {}, T = Date.now(), { chaseOpps } = await import("../_shared/ghl.ts");
         const step = async (n: string, f: () => Promise<unknown>) => { const a = Date.now(); try { const r = await f(); t[n] = Date.now() - a; return r; } catch (e) { t[n] = -(Date.now() - a); t[n + "_err"] = String(e).slice(0, 80) as never; return null; } };
         const o = await step("opps", () => chaseOpps()) as unknown[] | null;
@@ -470,8 +478,8 @@ Deno.serve(async (req) => {
         t.inner = tm as never;
         return json({ ok: true, t, opps: o?.length ?? null, total: Date.now() - T });
       }
-      if (kind === "nativecheck" && ["mark", "tate"].includes(me.first)) {
-        const k = String(body.list ?? ""), who = { name: String(me.name), first: me.first }, tm: Record<string, number> = {};
+      if (kind === "nativecheck" && can(me, "diag")) {
+        const k = String(body.list ?? ""), who = { name: String(me.name), first: me.first, perms: me.perms }, tm: Record<string, number> = {};
         const hubItems = async () => ((await hubCall(me.name, String(me.login ?? ""), { kind: "approvals" })).items ?? []) as Record<string, unknown>[];
         if (k === "myday") { // 8 Dec 2026: native My Day vs the hub's, same person, same moment: queue counts and the order of the plan
           const T0 = Date.now(), [parts, hub] = await Promise.all([hubCall(me.name, String(me.login ?? ""), { kind: "mydayparts" }).then((x) => { tm.parts = Date.now() - T0; return x; }), body.nohub ? Promise.resolve({}) : hubCall(me.name, String(me.login ?? ""), { kind: "myday" }).then((x) => { tm.hub = Date.now() - T0; return x; })]);
@@ -489,16 +497,16 @@ Deno.serve(async (req) => {
         const [nat, hub] = await Promise.all([runs[k](), hubCall(me.name, String(me.login ?? ""), { kind: k.replace(/_deputy$/, ""), ...(body.args as Record<string, unknown> ?? {}) })]);
         return json({ ok: true, list: k, diff: listDiff(nat as Record<string, unknown>, hub as Record<string, unknown>), copied: (nat as Record<string, unknown>).copied, sample: k === "shifts" ? Object.keys((RAW1 ?? {}) as Record<string, unknown>).map((x) => x + "=" + typeof ((RAW1 as Record<string, unknown>)[x])) : undefined, hubMine: k === "shifts" ? ((hub as Record<string, unknown>).mine as Record<string, unknown>[] ?? []).slice(0, 1).map((o) => ({ date: o.date, start: o.start, status: o.status })) : undefined });
       }
-      if (!hubOn && !(HUB_OPEN[kind] ?? []).includes(me.first)) return json({ ok: false, error: "Not switched on for you yet." }, 403);
+      if (!hubOn && !(HUB_OPEN[kind] && can(me, HUB_OPEN[kind]))) return json({ ok: false, error: "Not switched on for you yet." }, 403);
       if (!HUB_KINDS.includes(kind)) return json({ ok: false, error: "Not available in AMA OS yet." });
-      if (kind === "failpay" && !MONEY.includes(me.first)) return json({ ok: false, error: "Only Mark, Sarah, Hakan, Ridvan and Busra see payments." }, 403);
-      if ((kind.startsWith("pay") || kind === "headleave") && !["mark", "sarah", "hakan", "ridvan", "busra", "tate"].includes(me.first)) return json({ ok: false, error: "Roster, leave and pay is for Mark, Sarah, Hakan, Ridvan and Busra." }, 403);
-      if (kind.startsWith("epb") && !["mark", "sarah", "hakan", "ridvan", "tate"].includes(me.first)) return json({ ok: false, error: "Employment packs are for Mark, Sarah, Hakan and Ridvan." }, 403);
+      if (kind === "failpay" && !money) return json({ ok: false, error: "Only Mark, Sarah, Hakan, Ridvan and Busra see payments." }, 403);
+      if ((kind.startsWith("pay") || kind === "headleave") && !money) return json({ ok: false, error: "Roster, leave and pay is for Mark, Sarah, Hakan, Ridvan and Busra." }, 403);
+      if (kind.startsWith("epb") && !mgmt) return json({ ok: false, error: "Employment packs are for Mark, Sarah, Hakan and Ridvan." }, 403);
       if (kind.startsWith("efc") && (body.run || body.sync)) return json({ ok: false, error: "Running the EFC checks again is still done in the hub. The checks run every night." }); // heavy jobs stay in the hub
-      if (kind === "efcuse" && !["mark", "sarah", "hakan", "ridvan", "tate"].includes(me.first)) return json({ ok: false, error: "Enrolled vs paying is for Mark, Sarah, Hakan and Ridvan." }, 403);
-      if (kind === "staff" && body.act !== "me" && !MGMT.includes(me.first)) return json({ ok: false, error: "Staff management is for Mark, Sarah, Hakan and Ridvan." }); // 7 Dec 2026: staff management opens in AMA OS for managers (the hub checks each action too)
+      if (kind === "efcuse" && !mgmt) return json({ ok: false, error: "Enrolled vs paying is for Mark, Sarah, Hakan and Ridvan." }, 403);
+      if (kind === "staff" && body.act !== "me" && !mgmt) return json({ ok: false, error: "Staff management is for Mark, Sarah, Hakan and Ridvan." }); // 7 Dec 2026: staff management opens in AMA OS for managers (the hub checks each action too)
       if (NATIVE.approvals && kind === "approvals") return json(await approvalList({ first: me.first }, async () => ((await hubCall(me.name, String(me.login ?? ""), { kind: "approvals" })).items ?? []) as Record<string, unknown>[], NATIVE.leave ? leaveApprovalItems : undefined));
-      if (NATIVE.deputywrite && kind === "payleaveact" && ["mark", "sarah", "hakan", "ridvan", "busra", "tate"].includes(me.first)) { // 8 Dec 2026 (Mark: "make sure Deputy can write"): AMA OS writes the decision to Deputy itself; if Deputy can't be reached the hub does it as before
+      if (NATIVE.deputywrite && kind === "payleaveact" && money) { // 8 Dec 2026 (Mark: "make sure Deputy can write"): AMA OS writes the decision to Deputy itself; if Deputy can't be reached the hub does it as before
         try {
           const r = await leaveAct({ name: String(me.name) }, body, async (t, kc, id, f) => { await sql`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values (${t}, ${id}, ${kc}, 'add', ${sql.json(f as never)}, ${me.name})`; });
           await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, ${"payleaveact (native)"}, ${sql.json({ body, ok: r.ok } as never)})`;
@@ -506,10 +514,10 @@ Deno.serve(async (req) => {
           return json(r);
         } catch (e) { console.log("payleaveact native failed, hub instead: " + String((e as Error).message ?? e).slice(0, 120)); }
       }
-      if (NATIVE.roster && kind === "payroster" && ["mark", "sarah", "hakan", "ridvan", "busra", "tate"].includes(me.first)) { try { return json(await rosterWeek(body)); } catch (e) { console.log("payroster native failed, hub instead: " + String((e as Error).message ?? e).slice(0, 120)); } }
+      if (NATIVE.roster && kind === "payroster" && money) { try { return json(await rosterWeek(body)); } catch (e) { console.log("payroster native failed, hub instead: " + String((e as Error).message ?? e).slice(0, 120)); } }
       if (NATIVE.shifts && kind === "shifts" && (!body.act || body.act === "list" || body.act === "count")) return json(await shiftsList({ name: String(me.name), first: me.first }, tab, day, String(body.act || "list")));
-      if (NATIVE.requests2 && kind === "printreq" && (!body.act || body.act === "list")) return json(await printList({ first: me.first }));
-      if (NATIVE.requests2 && kind === "hubreq" && (!body.act || body.act === "list")) return json(await hubReqList({ name: String(me.name), first: me.first }));
+      if (NATIVE.requests2 && kind === "printreq" && (!body.act || body.act === "list")) return json(await printList({ first: me.first, perms: me.perms }));
+      if (NATIVE.requests2 && kind === "hubreq" && (!body.act || body.act === "list")) return json(await hubReqList({ name: String(me.name), first: me.first, perms: me.perms }));
       if (NATIVE.replies && kind === "replylist") return json(await mydaySave("reply", await replyList()));
       if (NATIVE.replies && (kind === "replydone" || kind === "replyundo")) { const r = kind === "replydone" ? await replyDone(body, { name: String(me.name) }) : await replyUndo(body, { name: String(me.name) }); if (r) { if (r.ok) await askHubToCopy(me.name); await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, ${kind + " (native)"}, ${sql.json({ body, ok: r.ok } as never)})`; return json(r); } }
       if (NATIVE.followups && kind === "followups") return json(await mydaySave("follow", await followupList({ name: String(me.name) })));
@@ -604,7 +612,7 @@ Deno.serve(async (req) => {
       await refresh("dash", "");
       return json({ ok: true, status: tr.status });
     }
-    if (b.act === "list") return json(await list(String((b as { kind?: string }).kind ?? ""), money, MGMT.includes(me.first) || me.role === "owner"));
+    if (b.act === "list") return json(await list(String((b as { kind?: string }).kind ?? ""), money, mgmt || me.role === "owner"));
     if (b.act === "find") {
       const q = String(b.q ?? "").trim().slice(0, 60);
       if (q.replace(/\s/g, "").length < 2) return json({ ok: false, error: "Type at least 2 letters, or a mobile number." });
