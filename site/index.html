@@ -401,10 +401,23 @@
     /* 8 Dec 2026 (Tate): a reload opens the screen you were on. The place (screen, plus any hub pop-up screen on top) is kept for this tab only
        (sessionStorage, 12 hours) and cleared on sign-out. Restored once, as soon as the dashboard data is in. */
     var OS_PLACE = { fn: '', restored: false };
-    function osPlaceSave() { if (!OS_PLACE.restored) return; try { sessionStorage.setItem('amaosPlace', JSON.stringify({ v: CUR, fn: OS_PLACE.fn, t: Date.now() })); } catch (e) {} }
+    /* 8 Dec 2026 (Tate): the tab (or school) chosen inside each screen comes back too. Each entry reads and sets one screen's choice. */
+    var OS_TABS = {
+      camp: [function () { return CPV.tab; }, function (v) { CPV.tab = v; }], camphelp: [function () { return CPH.view; }, function (v) { CPH.view = v; }],
+      cx: [function () { return CXV.tab; }, function (v) { CXV.tab = v; }], efc: [function () { return EFV.tab; }, function (v) { EFV.tab = v; }],
+      ih: [function () { return IHV.tab; }, function (v) { IHV.tab = v; }], pv: [function () { return PVV.tab; }, function (v) { PVV.tab = v; }],
+      pay: [function () { return PY.tab; }, function (v) { PY.tab = v; }], stock: [function () { return SK.loc; }, function (v) { SK.loc = v; }],
+      book: [function () { return BK.loc; }, function (v) { BK.loc = v; }], chk: [function () { return CK.loc; }, function (v) { CK.loc = v; }],
+      trials: [function () { return trialMode; }, function (v) { trialMode = v; }], trialloc: [function () { return trialLoc; }, function (v) { trialLoc = v; }]
+    };
+    function osTabsGet() { var o = {}; Object.keys(OS_TABS).forEach(function (k) { try { var v = OS_TABS[k][0](); if (typeof v === 'string' && v) o[k] = v; } catch (e) {} }); return o; }
+    function osTabsSet(o) { Object.keys(o || {}).forEach(function (k) { try { if (OS_TABS[k] && typeof o[k] === 'string') OS_TABS[k][1](o[k]); } catch (e) {} }); }
+    function osPlaceSave() { if (!OS_PLACE.restored) return; try { sessionStorage.setItem('amaosPlace', JSON.stringify({ v: CUR, fn: OS_PLACE.fn, tabs: osTabsGet(), t: Date.now() })); } catch (e) {} }
+    document.addEventListener('click', function () { setTimeout(osPlaceSave, 0); }, true); // a tab tap is saved straight away
     function osPlaceRestore() { if (OS_PLACE.restored) return; OS_PLACE.restored = true; var p = null;
       try { p = JSON.parse(sessionStorage.getItem('amaosPlace') || 'null'); } catch (e) {}
       if (!p || !p.v || Date.now() - (p.t || 0) > 12 * 3600e3) return;
+      osTabsSet(p.tabs); if (p.tabs && p.tabs.trials) try { renderTrials(); } catch (e) {}
       try { if (p.v.indexOf('hub:') === 0) { if (I[p.v.slice(4)]) hubCard(p.v.slice(4)); } else if (p.v !== 'home') go(p.v); } catch (e) {}
       var x = p.fn && I[p.fn]; if (!x || !x.fn) return; OS_PLACE.fn = p.fn; osPlaceSave();
       var tries = 0, t = setInterval(function () { if (typeof window[x.fn] === 'function') { clearInterval(t); try { window[x.fn](); } catch (e) {} } else if (++tries > 40) clearInterval(t); }, 250); }
