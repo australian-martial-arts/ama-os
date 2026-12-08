@@ -41,14 +41,27 @@
     .side .top { display: flex; align-items: center; gap: 10px; padding: 14px 14px 10px; } .side .top img { width: 46px; height: 46px; }
     .brand { font-size: 20px; font-weight: 800; } .brand span { color: #c9a100; } :root[data-theme="dark"] .brand span { color: var(--gold); }
     .side .scroll { flex: 1; overflow: auto; padding: 4px 8px 10px; }
-    .sd-h { font-size: 10px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-3); padding: 12px 8px 4px; }
-    .sd-i { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; background: transparent; color: var(--ink); text-align: left; padding: 6px 8px; border-radius: 8px; font-size: 14px; }
+    .sd-find { padding: 0 12px 6px; } .sd-find input { width: 100%; padding: 8px 10px; border-radius: 9px; font-size: 13px; }
+    .sd-g { margin-top: 2px; }
+    .sd-h { display: flex; align-items: center; gap: 6px; width: 100%; border: 0; background: transparent; color: var(--ink-3); padding: 9px 8px 5px; border-radius: 8px; text-align: left; cursor: pointer; }
+    .sd-h b { flex: 1; font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; } .sd-h:hover { color: var(--ink); }
+    .sd-h small { font-size: 11px; color: var(--ink-3); opacity: .7; } .sd-g.open .sd-h small { display: none; }
+    .sd-h em { font-style: normal; background: var(--gold); color: #111; border-radius: 999px; font-size: 10px; font-weight: 800; padding: 0 6px; }
+    .sd-cv { display: inline-block; font-size: 15px; line-height: 1; transition: transform .15s; } .sd-g.open .sd-cv { transform: rotate(90deg); }
+    .sd-b { display: none; padding-bottom: 4px; } .sd-g.open .sd-b { display: block; }
+    .sd-sub { font-size: 11px; color: var(--ink-3); padding: 6px 10px 2px 44px; }
+    .sd-i { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; background: transparent; color: var(--ink); text-align: left; padding: 5px 8px; border-radius: 8px; font-size: 13.5px; }
     .sd-i:hover { background: var(--panel-2); } .sd-i.on { background: var(--green); color: #fff; }
-    .sd-i i { font-style: normal; flex: 0 0 26px; height: 26px; border-radius: 7px; background: var(--icon); color: var(--green); display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 800; }
-    :root[data-theme="dark"] .sd-i i { color: #7fd6a2; } .sd-i.on i { background: rgba(255,255,255,.2); color: #fff; }
+    .sd-i i { --h: 150; font-style: normal; flex: 0 0 24px; height: 24px; border-radius: 7px; background: hsl(var(--h) 55% 92%); color: hsl(var(--h) 55% 32%); display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 800; }
+    :root[data-theme="dark"] .sd-i i { background: hsl(var(--h) 30% 22%); color: hsl(var(--h) 60% 75%); } .sd-i.on i { background: rgba(255,255,255,.2); color: #fff; }
+    .sd-home { margin-bottom: 4px; font-weight: 700; } .sd-home i { background: var(--icon); color: var(--green); font-size: 14px; }
     .sd-i span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .sd-i em { font-style: normal; background: var(--gold); color: #111; border-radius: 999px; font-size: 11px; font-weight: 800; padding: 1px 7px; }
-    .sd-i.hub span { color: var(--ink-3); } .sd-i.hub em { background: transparent; color: var(--ink-3); border: 1px solid var(--line-2); font-weight: 600; }
+    .sd-i.hub span { color: var(--ink-3); } .sd-i.hub em { background: transparent; color: var(--ink-3); border: 1px solid var(--line-2); font-weight: 600; font-size: 10px; padding: 0 5px; }
+    .sd-links { display: flex; flex-wrap: wrap; gap: 6px; padding: 12px 8px 4px; margin-top: 8px; border-top: 1px solid var(--line); }
+    .sd-links button { border: 1px solid var(--line-2); background: var(--panel); color: var(--ink-2); border-radius: 999px; padding: 4px 10px; font-size: 12px; }
+    .sd-links button:hover { background: var(--panel-2); color: var(--ink); }
+    .sd-none { font-size: 13px; color: var(--ink-3); padding: 10px; }
     .side .foot { border-top: 1px solid var(--line); padding: 10px 14px; font-size: 12px; color: var(--ink-3); }
     .main { margin-left: 232px; padding: 18px 22px 60px; max-width: 1400px; }
     #migBar { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; margin: -6px 0 16px; }
@@ -122,6 +135,12 @@
     .acc-t b { display: block; font-size: 13.5px; } .acc-t small { display: block; color: var(--ink-3); font-size: 12px; line-height: 1.35; } .acc-t .cph-sw { margin-top: 2px; }
     .acc-t.inc { opacity: .6; cursor: default; }
     .acc-sub { padding: 10px 14px 6px; font-size: 11.5px; letter-spacing: .06em; text-transform: uppercase; font-weight: 800; color: var(--gold-ink); } .acc-sub small { text-transform: none; letter-spacing: 0; font-weight: 600; color: var(--ink-3); margin-left: 6px; }
+    .acc-grp { border: 1px solid var(--line); border-radius: 12px; margin: 8px 14px; background: var(--panel); } .acc-grp .acc-g { padding: 4px 12px 10px; }
+    .acc-gh { display: flex; align-items: center; gap: 8px; padding: 8px 10px; } .acc-gh > button:first-child { flex: 1; display: flex; align-items: center; gap: 8px; border: 0; background: none; color: var(--ink); text-align: left; padding: 2px; }
+    .acc-gh b { font-size: 14px; } .acc-gh small { color: var(--ink-3); font-size: 12px; } .acc-grp.open .sd-cv { transform: rotate(90deg); }
+    .acc-gn { font-size: 12px; color: var(--ink-3); white-space: nowrap; }
+    .acc-bk { border: 1px solid var(--line-2); background: var(--panel); color: var(--ink-2); border-radius: 999px; padding: 3px 10px; font-size: 12px; } .acc-bk:disabled { opacity: .4; }
+    .acc-g2 { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 6px; } .acc-g2 .acc-t { padding: 7px 10px; align-items: center; }
     .acc-t select { border: 1px solid var(--line-2); border-radius: 10px; padding: 6px 8px; background: var(--panel); color: var(--ink); font: inherit; font-size: 13px; }
     table.t { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
     table.t th, table.t td { padding: 8px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; } table.t th:first-child, table.t td:first-child { text-align: left; }
@@ -256,6 +275,7 @@
   <div id="stepIn" hidden>
     <aside class="side" id="side">
       <div class="top"><img src="https://assets.cdn.filesafe.space/mJHWOMMUzCTf7U6UVESA/media/6abcae596c64b8e488a7587f.png" alt="AMA"><span class="brand">AMA <span>OS</span></span></div>
+      <div class="sd-find"><input id="navQ" type="search" placeholder="Find a screen" autocomplete="off" aria-label="Find a screen"></div>
       <nav class="scroll" id="nav"></nav>
       <div class="foot">Signed in as <b id="whoName"></b> · <span id="whoRole"></span><br><button class="link" type="button" id="pkSettingsBtn" style="padding:4px 0">Passkeys</button> · <button class="link" type="button" id="outBtn" style="padding:4px 0">Sign out</button></div>
     </aside>
@@ -410,9 +430,17 @@
       gnums: { l: 'Grading numbers', fn: 'AMA_GNUMS_OPEN', can: isMgmt }, family: { l: 'Find a family', fn: 'AMA_FAMILY_OPEN' },
       stars: { l: 'AMA Stars', h: '', os2: 'stars', can: isMgmt }, mhub: { l: 'Member Hub', h: '', fn: 'AMA_MHUB_OPEN', can: isMgmt }, conns: { l: 'Connections', os: 'conns', can: isMgmt }, autos: { l: 'Automations', os: 'autos', can: isMgmt }
     };
-    var GROUPS = [['My work', ['myday', 'today', 'check', 'appr']], ['Families · Join', ['family', 'book', 'trials', 'close', 'newmem', 'referrals']], ['Families · Keep', ['absent', 'requests', 'holds', 'cancels', 'absvideo']],
-      ['Classes & events', ['attendance', 'promos', 'grading', 'ldg', 'prep', 'prepday', 'parties', 'camp', 'evcal', 'privates', 'shop']], ['Team', ['ihub', 'revcal', 'playbook', 'clock', 'shifts', 'efc', 'ghl', 'pay', 'epb', 'hubreq', 'printreq', 'toolkit']],
-      ['Business', ['mgmtd', 'efcchk', 'students', 'staffm', 'skillq', 'sales', 'marketing', 'mediaopt', 'retention', 'failpay', 'stars', 'mhub', 'staffcfg', 'partners', 'pno', 'cgd', 'updates', 'moves', 'gnums', 'conns', 'autos']]];
+    /* 8 Dec 2026 (Tate): the menu, in the same groups as the screen permissions (SCREENS in _shared/amaos.ts). A '-' entry is a small sub-heading.
+       Links open other systems in a new tab and sit as a row at the bottom. */
+    var GROUPS = [['My work', ['myday', 'today', 'check', 'appr']],
+      ['Families', ['-Join', 'family', 'book', 'trials', 'close', 'newmem', 'referrals', '-Keep', 'absent', 'requests', 'holds', 'cancels', 'absvideo']],
+      ['Classes and events', ['attendance', 'grading', 'promos', 'ldg', 'prep', 'prepday', 'parties', 'camp', 'privates', 'evcal', 'pno', 'cgd', 'shop']],
+      ['Team', ['ihub', 'revcal', 'playbook', 'shifts', 'updates', 'hubreq', 'printreq']],
+      ['Staff and pay', ['pay', 'failpay', 'epb', 'staffm', 'skillq', 'staffcfg']],
+      ['Business', ['mgmtd', 'efcchk', 'students', 'sales', 'marketing', 'mediaopt', 'retention', 'stars', 'mhub', 'partners', 'moves', 'gnums']],
+      ['Settings', ['conns', 'autos']]];
+    var NAV_LINKS = ['clock', 'efc', 'ghl', 'toolkit'], NAV_HUE = { 'My work': 150, 'Families': 205, 'Classes and events': 28, 'Team': 270, 'Staff and pay': 340, 'Business': 45, 'Settings': 220 };
+    var NAV = { q: '', shut: (function () { try { return JSON.parse(localStorage.getItem('amaosNavShut') || 'null'); } catch (e) { return null; } })() || { 'Business': 1, 'Staff and pay': 1, 'Settings': 1 } };
     /* 7 Dec 2026 (Mark): the same menus as the hub for each role. Instructors get the hub's instructor view; junior admins the junior admin view.
        The hub still checks every action, so this only keeps screens out of the way. */
     var ROLE_MENU = {
@@ -420,7 +448,7 @@
       junior: ['myday', 'today', 'check', 'book', 'trials', 'close', 'newmem', 'referrals', 'family', 'attendance', 'absvideo', 'promos', 'shop', 'ihub', 'revcal', 'playbook', 'clock', 'shifts', 'efc', 'ghl', 'hubreq', 'printreq', 'toolkit']
     };
     function hubRoleKey() { var r = String((window.AMA_HUB_USER && window.AMA_HUB_USER.role) || '').toLowerCase(); return r === 'instructor' ? 'instructor' : r === 'junior' ? 'junior' : ''; }
-    function roleSees(id) { var k = hubRoleKey(); return !k || ROLE_MENU[k].indexOf(id) > -1; }
+    function roleSees(id) { return perm('s.' + id); } // 8 Dec 2026 (Tate): each screen is a permission now (filled from the hub role's menu)
     var CUR = 'home';
     /* 8 Dec 2026 (Tate): a reload opens the screen you were on. The place (screen, plus any hub pop-up screen on top) is kept for this tab only
        (sessionStorage, 12 hours) and cleared on sign-out. Restored once, as soon as the dashboard data is in. */
@@ -451,14 +479,24 @@
       if (OS_PLACE.fn) { var el = document.elementFromPoint(innerWidth * 0.6, innerHeight * 0.6); if (!el || el === document.body || el === document.documentElement || (el.closest && el.closest('.main, #side'))) OS_PLACE.fn = ''; } osPlaceSave(); });
     function ini(l) { var w = l.replace(/[^A-Za-z ]/g, '').split(/\s+/).filter(Boolean); return (((w[0] || '')[0] || '') + ((w[1] || '')[0] || '')).toUpperCase(); }
     function navBuild() {
-      var N = (DJ && DJ.needs) || {}, h = '<button type="button" class="sd-i' + (CUR === 'home' ? ' on' : '') + '" data-go="home"><i>&#8962;</i><span>Home</span></button>';
+      var N = (DJ && DJ.needs) || {}, q = NAV.q.trim().toLowerCase(), h = '';
+      var item = function (id, hue) { var x = Object.assign({}, I[id]); if (x.os2 && DJ && DJ.me && DJ.me.hub) x.os = x.os2; if (x.fn && DJ && DJ.me && DJ.me.hub) x.os = 'fn:' + x.fn;
+        var n = x.n && N[x.n] ? N[x.n] : 0, on = x.os && (CUR === x.os || OS_PLACE.fn === id);
+        return { n: n, on: on, h: '<button type="button" class="sd-i' + (on ? ' on' : '') + (x.os || x.x ? '' : ' hub') + '" data-id="' + id + '" title="' + esc(x.os ? x.l : x.l + ' (still in the hub)') + '"><i style="--h:' + hue + '">' + esc(ini(x.l)) + '</i><span>' + esc(x.l) + '</span>' + (x.os ? (n ? '<em>' + n + '</em>' : '') : '<em>Hub</em>') + '</button>' }; };
+      h += '<button type="button" class="sd-i sd-home' + (CUR === 'home' ? ' on' : '') + '" data-go="home"><i>&#8962;</i><span>Home</span></button>';
       GROUPS.forEach(function (g) {
-        var ids = g[1].filter(function (id) { var x = I[id]; return x && (!x.can || x.can()) && roleSees(id); }); if (!ids.length) return;
-        h += '<div class="sd-h">' + esc(g[0]) + '</div>' + ids.map(function (id) {
-          var x = Object.assign({}, I[id]); if (x.os2 && DJ && DJ.me && DJ.me.hub) x.os = x.os2; if (x.fn && DJ && DJ.me && DJ.me.hub) x.os = 'fn:' + x.fn; var n = x.n && N[x.n] ? N[x.n] : 0, on = x.os && (CUR === x.os || (x.os === 'today' && CUR === 'home' && false));
-          return '<button type="button" class="sd-i' + (on ? ' on' : '') + (x.os || x.x ? '' : ' hub') + '" data-id="' + id + '" title="' + esc(x.os ? x.l : x.x ? x.l + ' (opens in a new tab)' : x.l + ' (still in the hub)') + '"><i>' + esc(ini(x.l)) + '</i><span>' + esc(x.l) + '</span>' + (x.os ? (n ? '<em>' + n + '</em>' : '') : x.x ? '<em class="ext">&#8599;</em>' : '<em>Hub</em>') + '</button>';
-        }).join('');
+        var hue = NAV_HUE[g[0]] || 150, sub = '', body = '', cnt = 0, need = 0, here = false;
+        g[1].forEach(function (id) {
+          if (id.charAt(0) === '-') { sub = id.slice(1); return; }
+          var x = I[id]; if (!x || !roleSees(id) || (q && x.l.toLowerCase().indexOf(q) < 0)) return;
+          var it = item(id, hue); if (sub) { body += '<div class="sd-sub">' + esc(sub) + '</div>'; sub = ''; } body += it.h; cnt++; need += it.n; if (it.on) here = true; });
+        if (!cnt) return;
+        var open = q || here || !NAV.shut[g[0]];
+        h += '<div class="sd-g' + (open ? ' open' : '') + '"><button type="button" class="sd-h" data-grp="' + esc(g[0]) + '"><b>' + esc(g[0]) + '</b>' + (!open && need ? '<em>' + need + '</em>' : '') + '<small>' + cnt + '</small><span class="sd-cv">&#8250;</span></button><div class="sd-b">' + body + '</div></div>';
       });
+      var links = NAV_LINKS.filter(function (id) { return I[id] && roleSees(id) && (!q || I[id].l.toLowerCase().indexOf(q) > -1); });
+      if (links.length) h += '<div class="sd-links">' + links.map(function (id) { return '<button type="button" data-id="' + id + '" title="' + esc(I[id].l) + ' (opens in a new tab)">' + esc(I[id].l.replace(/^Log into /, '').replace(/ \(Deputy\)$/, '')) + ' &#8599;</button>'; }).join('') + '</div>';
+      if (q && h.indexOf('data-id=') < 0) h += '<p class="sd-none">No screen called \u201c' + esc(NAV.q) + '\u201d.</p>';
       $('nav').innerHTML = h;
     }
     function go(view) {
@@ -514,9 +552,13 @@
     }
     $('nav').addEventListener('click', function (e) {
       var b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.grp) { var k = b.dataset.grp, g = b.parentNode, op = !g.classList.contains('open'); g.classList.toggle('open', op); if (op) delete NAV.shut[k]; else NAV.shut[k] = 1;
+        try { localStorage.setItem('amaosNavShut', JSON.stringify(NAV.shut)); } catch (x) {} return; }
       if (b.dataset.go) return go(b.dataset.go);
       var x = I[b.dataset.id]; if (!x) return; if (x.fn && DJ && DJ.me && DJ.me.hub && typeof window[x.fn] === 'function') { document.body.classList.remove('menu'); OS_PLACE.fn = b.dataset.id; osPlaceSave(); return window[x.fn](); } if (x.os2 && DJ && DJ.me && DJ.me.hub) return go(x.os2); if (x.x) { window.open(x.x, '_blank', 'noopener'); return; } if (x.os) go(x.os); else hubCard(b.dataset.id);
     });
+    $('navQ').oninput = function () { NAV.q = this.value; navBuild(); };
+    $('navQ').onkeydown = function (e) { if (e.key === 'Enter') { var f = $('nav').querySelector('[data-id]'); if (f) { f.click(); this.value = ''; NAV.q = ''; navBuild(); } } else if (e.key === 'Escape') { this.value = ''; NAV.q = ''; navBuild(); } };
     $('menuBtn').onclick = function () { document.body.classList.toggle('menu'); };
     $('scrim').onclick = function () { document.body.classList.remove('menu'); };
     function themeLabel() { $('themeBtn').textContent = document.documentElement.getAttribute('data-theme') === 'dark' ? 'Light' : 'Dark'; }
@@ -587,6 +629,20 @@
         h += '</div>'; });
       return h;
     }
+    /* 8 Dec 2026 (Tate): AMA OS permissions in groups: Admin, a group of screen switches for each part of the menu, then actions.
+       Each group folds away and has All on / All off. */
+    function accGroups(x, P, adm) {
+      var G = [], by = {}; P.forEach(function (pp) { var g = pp.group || 'Other'; if (!by[g]) { by[g] = []; G.push(g); } by[g].push(pp); });
+      ACC.og = ACC.og || { Admin: 1, Actions: 1 };
+      return (x.roleDefault ? '<p class="tsum">' + esc(x.name.split(' ')[0]) + ' has the standard screens for their hub role (' + esc(x.hubRole || 'staff') + '). Change any switch to set their own.</p>' : '') +
+        G.map(function (g) { var L = by[g], on = L.filter(function (pp) { return x.perms.indexOf(pp.key) > -1; }).length, isAdm = g === 'Admin', op = isAdm || !!ACC.og[g];
+          var sw = L.map(function (pp) { var has = x.perms.indexOf(pp.key) > -1, inc = adm && pp.key !== 'admin';
+            return accSw('data-accp="' + esc(pp.key) + '" data-acce="' + esc(x.email) + '"', has || inc, inc ? 'inc' : (x.blocked && !has), pp.label, inc ? '' : pp.what); }).join('');
+          if (isAdm) return '<div class="acc-g">' + sw + '</div>';
+          return '<div class="acc-grp' + (op ? ' open' : '') + '"><div class="acc-gh"><button type="button" data-accog="' + esc(g) + '"><span class="sd-cv">&#8250;</span><b>' + esc(g.replace(/^Screens: /, '')) + '</b>' + (/^Screens/.test(g) ? '<small>screens</small>' : '') + '</button>' +
+            '<span class="acc-gn">' + (adm ? 'all (Admin)' : on + ' of ' + L.length) + '</span>' + (adm || x.blocked ? '' : '<button type="button" class="acc-bk" data-accbulk="' + esc(g) + '" data-acce="' + esc(x.email) + '" data-on="1"' + (on === L.length ? ' disabled' : '') + '>All on</button><button type="button" class="acc-bk" data-accbulk="' + esc(g) + '" data-acce="' + esc(x.email) + '" data-on=""' + (!on ? ' disabled' : '') + '>All off</button>') + '</div>' +
+            (op ? '<div class="acc-g' + (/^Screens/.test(g) ? ' acc-g2' : '') + '">' + sw + '</div>' : '') + '</div>'; }).join('');
+    }
     function loadAccess(el, j0) {
       var box = $('accBox'); if (!box) { box = document.createElement('div'); box.id = 'accBox'; el.appendChild(box); }
       var draw = function (j) {
@@ -595,13 +651,12 @@
         var P = j.perms || [], q = ACC.q.trim().toLowerCase(), list = j.list.filter(function (x) { return !q || x.name.toLowerCase().indexOf(q) > -1; });
         var h = '<h2 class="sec">Staff access</h2><p class="note">Who can sign in, and what each person can use in AMA OS and the Toolkit. Admin covers everything in its app. A switch saves straight away and the server checks it on every request. Hub work still follows each person’s hub permissions too. Bianca stays read-only.</p>' +
           '<div class="srch"><input id="accQ" placeholder="Search a name" value="' + esc(ACC.q) + '"></div><p class="tmsg note" id="accMsg" style="min-height:1em"></p><div class="acc-list">';
-        h += list.map(function (x) { var adm = x.perms.indexOf('admin') > -1, n = adm ? P.length - 1 : x.perms.length, open = ACC.open === x.email;
+        h += list.map(function (x) { var adm = x.perms.indexOf('admin') > -1, nS = x.perms.filter(function (k) { return k.indexOf('s.') === 0; }).length, nA = x.perms.length - nS, open = ACC.open === x.email;
           return '<div class="acc-p' + (open ? ' on' : '') + '"><button type="button" class="acc-h" data-acco="' + esc(x.email) + '"><span class="cph-av" style="background:' + cphHue(x.name) + '">' + esc(cphIni(x.name)) + '</span>' +
             '<span class="acc-n"><b>' + esc(x.name) + '</b><small>' + esc([x.hubRole ? 'hub: ' + x.hubRole : '', x.signIn ? '' : 'can’t sign in', x.blocked ? 'read-only (Mark)' : ''].filter(Boolean).join(' · ') || 'staff') + '</small></span>' +
-            '<span class="acc-c">' + (adm ? '<span class="cph-tag full">Admin</span>' : n ? n + ' permission' + (n === 1 ? '' : 's') : '<span class="tsum">No access</span>') + '</span><span class="acc-ch">' + (open ? '▴' : '▾') + '</span></button>' +
+            '<span class="acc-c">' + (adm ? '<span class="cph-tag full">Admin</span>' : nS || nA ? [nS ? nS + ' screen' + (nS === 1 ? '' : 's') : '', nA ? nA + ' action' + (nA === 1 ? '' : 's') : ''].filter(Boolean).join(' · ') : '<span class="tsum">No access</span>') + '</span><span class="acc-ch">' + (open ? '▴' : '▾') + '</span></button>' +
             (open ? '<div class="acc-g">' + accSw('data-accsi="' + esc(x.email) + '"', x.signIn, (x.blocked && !x.signIn) || x.email === j.me, 'Can sign in to AMA OS', x.email === j.me ? 'This is you' : 'Off: they see “AMA OS is coming soon”. They also need a login (made on the Toolkit’s Staff logins page).') + '</div>' +
-              '<div class="acc-sub">AMA OS</div><div class="acc-g">' + P.map(function (pp) { var has = x.perms.indexOf(pp.key) > -1, inc = adm && pp.key !== 'admin';
-              return accSw('data-accp="' + esc(pp.key) + '" data-acce="' + esc(x.email) + '"', has || inc, inc ? 'inc' : (x.blocked && !has), pp.label, inc ? 'Included in Admin' : pp.what); }).join('') + '</div>' +
+              '<div class="acc-sub">AMA OS</div>' + accGroups(x, P, adm) +
               '<div class="acc-sub">Toolkit</div>' + accToolkit(x) : '') + '</div>'; }).join('') || '<p class="tempty">No one matches that name.</p>';
         box.innerHTML = h + '</div>';
         $('accQ').oninput = function () { ACC.q = this.value; var c = this.selectionStart; draw(); var i = $('accQ'); i.focus(); try { i.setSelectionRange(c, c); } catch (e) { } };
@@ -611,6 +666,11 @@
       box.onclick = function (e) { var mk = e.target.closest('[data-tkmk]');
         if (mk) { var x = (ACC.d.list || []).filter(function (y) { return y.email === mk.dataset.tkmk; })[0]; if (!x) return; mk.disabled = true; say('Creating ' + x.name + '\u2019s Toolkit login\u2026');
           tkStaff({ action: 'create', name: x.name, mobile: x.m9 }).then(function (r) { var t = r && r.ok ? 'Toolkit login created for ' + x.name + '.' : ((r && r.error) || 'Could not create it.'); tkLoad(function () { draw(); say(t); }); }); return; }
+        var og = e.target.closest('[data-accog]'); if (og) { ACC.og[og.dataset.accog] = !ACC.og[og.dataset.accog]; draw(); return; }
+        var bk = e.target.closest('[data-accbulk]');
+        if (bk) { var g = bk.dataset.accbulk, keys = (ACC.d.perms || []).filter(function (pp) { return pp.group === g; }).map(function (pp) { return pp.key; }), on = !!bk.dataset.on;
+          if (!on && keys.indexOf('access') > -1 && bk.dataset.acce === ACC.d.me) keys = keys.filter(function (k) { return k !== 'access'; });
+          bk.disabled = true; say('Saving\u2026'); api('amaos-dash', { act: 'permset', email: bk.dataset.acce, perms: keys, on: on }).then(function (r) { if (r && r.ok) { draw(r); say('Saved.'); } else { say((r && r.error) || 'Not saved.'); draw(); } }); return; }
         var b = e.target.closest('[data-acco]'); if (!b) return; ACC.open = ACC.open === b.dataset.acco ? '' : b.dataset.acco; draw(); if (ACC.open && !ACC.tk && !ACC.tkBusy) { ACC.tkBusy = 1; tkLoad(function () { ACC.tkBusy = 0; draw(); }); } };
       box.onchange = function (e) { var i = e.target, on = i.checked; say('Saving…');
         var done = function (r, again) { if (r && (r.ok || r.users)) { say('Saved.'); again(); } else { say((r && r.error) || 'Not saved.'); draw(); } };
