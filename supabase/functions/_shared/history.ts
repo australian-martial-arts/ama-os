@@ -120,7 +120,7 @@ export async function holdReport(me: { first: string }, tab: Tab) {
   for (const h of await sql`select data from ama_os.cache where key like 'efc_school_%'`) { const d = h.data as { at: string; rows: Row[] }; if (!pulled || d.at > pulled) pulled = d.at; d.rows.forEach((r) => put(key(r["Student"]), day(r["Last attended"]))); }
   (await tab("EFC live", "Student")).forEach((r) => put(key(r["Student"]), day(r["Last attended"])));
   const cut90 = Date.now() - 90 * DMS, logs = (await tab("Contact log", "Key")).map((r) => ({ t: new Date(s(r["At"])).getTime(), k: s(r["Key"]), f: s(r["Family"]), by: s(r["By"]), ty: s(r["Type"]), n: s(r["Note"]).slice(0, 300) }))
-    .filter((r) => r.k && !isNaN(r.t) && r.t >= cut90).map((r) => ({ ...r, w: AU({ timeZone: TZ, weekday: "short", day: "numeric", month: "numeric", hour: "numeric", minute: "2-digit", hour12: true }).format(new Date(r.t)).replace(",", "").replace(/(\d+)\/(\d+)/, "$1/$2").replace(/\s?(am|pm)$/i, (x) => " " + x.trim().toUpperCase()) }));
+    .filter((r) => r.k && !isNaN(r.t) && r.t >= cut90).map((r) => ({ ...r, w: AU({ timeZone: TZ, weekday: "short", day: "numeric", month: "numeric", hour: "numeric", minute: "2-digit", hour12: true }).format(new Date(r.t)).replace(/,/g, "").replace(/\s?(am|pm)$/i, (x) => " " + x.trim().toUpperCase()) }));
   const out: Row[] = [];
   for (const v of await sheetOrder(await rows("holds", "Holds"), "Holds", "Request ID")) {
     const id = s(v["Request ID"]), st = s(v["Status"]); if (!id || /declin|awaiting|no freeze needed/i.test(st) || s(v["Extended by"])) continue;
