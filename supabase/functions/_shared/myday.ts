@@ -119,8 +119,10 @@ export async function mydayQueues(parts: Parts) {
   const safe = async (n: string, f: () => Promise<Row>): Promise<Row | null> => {
     const t = Date.now(); let timer: ReturnType<typeof setTimeout> | undefined;
     try {
-      const r = await Promise.race([f().catch(() => null), new Promise<null>((ok) => { timer = setTimeout(() => ok(null), 20000); })]);
-      if (r && r.ok !== false) { sql`insert into ama_os.cache (key, data, at) values (${"myday_" + n}, ${sql.json(r as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`.catch(() => {}); return r; }
+      // the copy is saved whenever the list finishes, even after My Day has answered, so the next My Day has it
+      const run = f().then((r) => { if (r && r.ok !== false) sql`insert into ama_os.cache (key, data, at) values (${"myday_" + n}, ${sql.json(r as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`.catch(() => {}); return r; }).catch(() => null);
+      const r = await Promise.race([run, new Promise<null>((ok) => { timer = setTimeout(() => ok(null), 20000); })]);
+      if (r && r.ok !== false) return r;
       const old = await sql`select data, at from ama_os.cache where key = ${"myday_" + n} and at > now() - interval '30 minutes'`;
       timing[n + "_saved"] = 1; return old.length ? old[0].data as Row : null;
     } catch (_) { return null; } finally { clearTimeout(timer); timing[n] = Date.now() - t; }
