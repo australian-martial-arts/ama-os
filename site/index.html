@@ -49,7 +49,9 @@
     .sd-h em { font-style: normal; background: var(--gold); color: #111; border-radius: 999px; font-size: 10px; font-weight: 800; padding: 0 6px; }
     .sd-cv { display: inline-block; font-size: 15px; line-height: 1; transition: transform .15s; } .sd-g.open .sd-cv { transform: rotate(90deg); }
     .sd-b { display: none; padding-bottom: 4px; } .sd-g.open .sd-b { display: block; }
-    .sd-sub { font-size: 11px; color: var(--ink-3); padding: 6px 10px 2px 44px; }
+    .sd-sub { display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 800; color: var(--ink); padding: 10px 8px 4px; }
+    .sd-sub::before { content: ''; width: 4px; height: 14px; border-radius: 2px; background: hsl(205 60% 50%); }
+    .sd-sub::after { content: ''; flex: 1; height: 1px; background: var(--line); }
     .sd-i { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; background: transparent; color: var(--ink); text-align: left; padding: 5px 8px; border-radius: 8px; font-size: 13.5px; }
     .sd-i:hover { background: var(--panel-2); } .sd-i.on { background: var(--green); color: #fff; }
     .sd-i i { --h: 150; font-style: normal; flex: 0 0 24px; height: 24px; border-radius: 7px; background: hsl(var(--h) 55% 92%); color: hsl(var(--h) 55% 32%); display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 800; }
@@ -138,6 +140,7 @@
     .acc-grp { border: 1px solid var(--line); border-radius: 12px; margin: 8px 14px; background: var(--panel); } .acc-grp .acc-g { padding: 4px 12px 10px; }
     .acc-gh { display: flex; align-items: center; gap: 8px; padding: 8px 10px; } .acc-gh > button:first-child { flex: 1; display: flex; align-items: center; gap: 8px; border: 0; background: none; color: var(--ink); text-align: left; padding: 2px; }
     .acc-gh b { font-size: 14px; } .acc-gh small { color: var(--ink-3); font-size: 12px; } .acc-grp.open .sd-cv { transform: rotate(90deg); }
+    .acc-p > .tsum, .acc-p > .btn { margin-left: 14px; margin-right: 14px; }
     .acc-gn { font-size: 12px; color: var(--ink-3); white-space: nowrap; }
     .acc-bk { border: 1px solid var(--line-2); background: var(--panel); color: var(--ink-2); border-radius: 999px; padding: 3px 10px; font-size: 12px; } .acc-bk:disabled { opacity: .4; }
     .acc-g2 { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 6px; } .acc-g2 .acc-t { padding: 7px 10px; align-items: center; }
@@ -620,13 +623,19 @@
       if (u.owner && u.email !== d.me) return '<p class="tsum">The owner’s Toolkit access can only be changed by the owner.</p>';
       var h = u.email !== x.email ? '<p class="tsum">Toolkit login: <b>' + esc(/@staff\.amatoolkit\.local$/.test(u.email) ? 'mobile ' + (u.hub_mobile || u.email) : u.email) + '</b></p>' : '';
       if (d.me_owner) h += '<div class="acc-g">' + accSw('data-tksa="' + esc(u.email) + '"', u.staff_admin, u.owner || u.email === d.me, 'Toolkit Staff admin', u.owner ? 'The owner is always a Staff admin' : 'Can manage Toolkit logins and permissions') + '</div>';
+      ACC.otk = ACC.otk || {};
       TKAPPS.forEach(function (ap) { var allowed = ap[0] === 'card' ? d.card_perms : ap[0] === 'tv' ? d.tv_perms : d[ap[2]]; if (!allowed) return;
-        var cur = u[ap[2]] || [], adm = cur.indexOf('admin') > -1 || (ap[0] === 'tv' && cur.indexOf('edit') > -1), defs = TKL[ap[0]].filter(function (f) { return allowed.indexOf(f[0]) > -1; });
-        h += '<div class="acc-sub">' + esc(ap[1]) + ' <small>' + (cur.length ? '' : 'no access') + '</small></div><div class="acc-g">' + defs.map(function (f) { var has = cur.indexOf(f[0]) > -1, inc = adm && !has && f[0] !== (ap[0] === 'tv' ? 'edit' : 'admin');
+        var cur = u[ap[2]] || [], top = ap[0] === 'tv' ? 'edit' : 'admin', adm = cur.indexOf(top) > -1, defs = TKL[ap[0]].filter(function (f) { return allowed.indexOf(f[0]) > -1; }),
+          on = defs.filter(function (f) { return cur.indexOf(f[0]) > -1; }).length, op = !!ACC.otk[ap[0]];
+        var sw = defs.map(function (f) { var has = cur.indexOf(f[0]) > -1, inc = adm && !has && f[0] !== top;
           return accSw('data-tka="' + ap[0] + '" data-tkp="' + esc(f[0]) + '" data-tke="' + esc(u.email) + '"', has || inc, inc ? 'inc' : '', f[1], inc ? 'Included in ' + (ap[0] === 'tv' ? 'Editor' : 'Admin') : f[2]); }).join('');
         if (ap[0] === 'cb') { var fl = cur.filter(function (p) { return p.indexOf('floor_') === 0; })[0] || '';
-          h += '<label class="acc-t"><span><b>Floor plan screen</b><small>What they see on grading day</small><select data-tkfloor="' + esc(u.email) + '" style="margin-top:6px;width:100%">' + TKFLOOR.filter(function (o) { return !o[0] || allowed.indexOf(o[0]) > -1; }).map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === fl ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select></span></label>'; }
-        h += '</div>'; });
+          sw += '<label class="acc-t"><span><b>Floor plan screen</b><small>What they see on grading day</small><select data-tkfloor="' + esc(u.email) + '" style="margin-top:6px;width:100%">' + TKFLOOR.filter(function (o) { return !o[0] || allowed.indexOf(o[0]) > -1; }).map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === fl ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select></span></label>'; }
+        h += '<div class="acc-grp' + (op ? ' open' : '') + '"><div class="acc-gh"><button type="button" data-tkog="' + ap[0] + '"><span class="sd-cv">&#8250;</span><b>' + esc(ap[1]) + '</b></button>' +
+          '<span class="acc-gn">' + (adm ? (ap[0] === 'tv' ? 'Editor' : 'Admin') : cur.length ? on + ' of ' + defs.length : 'no access') + '</span>' +
+          '<button type="button" class="acc-bk" data-tkbulk="' + ap[0] + '" data-tke="' + esc(u.email) + '" data-on="1"' + (adm ? ' disabled' : '') + ' title="Switch on everything except ' + (ap[0] === 'tv' ? 'Editor' : 'Admin') + '">All on</button>' +
+          '<button type="button" class="acc-bk" data-tkbulk="' + ap[0] + '" data-tke="' + esc(u.email) + '" data-on=""' + (!cur.length ? ' disabled' : '') + '>All off</button></div>' +
+          (op ? '<div class="acc-g">' + sw + '</div>' : '') + '</div>'; });
       return h;
     }
     /* 8 Dec 2026 (Tate): AMA OS permissions in groups: Admin, a group of screen switches for each part of the menu, then actions.
@@ -666,6 +675,14 @@
       box.onclick = function (e) { var mk = e.target.closest('[data-tkmk]');
         if (mk) { var x = (ACC.d.list || []).filter(function (y) { return y.email === mk.dataset.tkmk; })[0]; if (!x) return; mk.disabled = true; say('Creating ' + x.name + '\u2019s Toolkit login\u2026');
           tkStaff({ action: 'create', name: x.name, mobile: x.m9 }).then(function (r) { var t = r && r.ok ? 'Toolkit login created for ' + x.name + '.' : ((r && r.error) || 'Could not create it.'); tkLoad(function () { draw(); say(t); }); }); return; }
+        var tog = e.target.closest('[data-tkog]'); if (tog) { ACC.otk[tog.dataset.tkog] = !ACC.otk[tog.dataset.tkog]; draw(); return; }
+        var tb = e.target.closest('[data-tkbulk]');
+        if (tb) { var tu = ACC.tk && (ACC.tk.users || []).filter(function (y) { return y.email === tb.dataset.tke; })[0]; if (!tu) return;
+          var app = tb.dataset.tkbulk, ap = TKAPPS.filter(function (a) { return a[0] === app; })[0], top = app === 'tv' ? 'edit' : 'admin',
+            allowed = app === 'card' ? ACC.tk.card_perms : app === 'tv' ? ACC.tk.tv_perms : ACC.tk[ap[2]], cur = tu[ap[2]] || [];
+          var want = tb.dataset.on ? TKL[app].map(function (f) { return f[0]; }).filter(function (k) { return k !== top && allowed.indexOf(k) > -1; }).concat(cur.filter(function (k) { return k.indexOf('floor_') === 0; })) : [];
+          var tbody = { action: 'roles', email: tu.email }; tbody[ap[2]] = want; tb.disabled = true; say('Saving\u2026');
+          tkStaff(tbody).then(function (r) { var t = r && (r.ok || r.users) ? 'Saved.' : ((r && r.error) || 'Not saved.'); tkLoad(function () { draw(); say(t); }); }); return; }
         var og = e.target.closest('[data-accog]'); if (og) { ACC.og[og.dataset.accog] = !ACC.og[og.dataset.accog]; draw(); return; }
         var bk = e.target.closest('[data-accbulk]');
         if (bk) { var g = bk.dataset.accbulk, keys = (ACC.d.perms || []).filter(function (pp) { return pp.group === g; }).map(function (pp) { return pp.key; }), on = !!bk.dataset.on;
