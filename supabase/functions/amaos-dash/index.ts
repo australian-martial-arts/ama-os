@@ -479,6 +479,15 @@ Deno.serve(async (req) => {
         const sources = Object.fromEntries(await Promise.all(KEY_NAMES.map(async (k) => [k, await source(k)])));
         return json({ ok: true, secrets: names, connections: conns, sources });
       }
+      if (kind === "replywhy" && can(me, "diag")) { // 8 Dec 2026: why an enquiry is or isn't on Replies to action (read-only)
+        const cid = String(body.cid ?? ""), { chaseOpps, replyTrialCids } = await import("../_shared/ghl.ts");
+        const lead = (await sql`select data, synced_at from ama_os.mirror where source = 'Lead sources' and data->>'Contact ID' = ${cid}`)[0];
+        const runs = await sql`select max(at) as at from ama_os.mirror_runs where source = 'Lead sources'`.catch(() => [] as Record<string, unknown>[]);
+        const enr = (await sql`select 1 from ama_os.mirror where source = 'Enrolments' and data->>'Contact ID' = ${cid}`).length > 0;
+        const fu = (await sql`select 1 from ama_os.trial_followups where data->>'Contact ID' = ${cid}`.catch(() => [])).length > 0;
+        const opp = (await chaseOpps().catch(() => [])).some((o) => o.cid === cid), tr = (await replyTrialCids().catch(() => new Set<string>())).has(cid);
+        return json({ ok: true, lead: lead ? { ...(lead.data as Record<string, unknown>), synced: lead.synced_at } : null, lastSync: runs[0]?.at ?? null, enrolled: enr, followup: fu, chase: opp, trial: tr });
+      }
       if (kind === "deputycheck" && can(me, "diag")) { // 8 Dec 2026: read-only Deputy check (counts only, no names)
         const { depQuery } = await import("../_shared/deputy.ts"), out: Record<string, unknown> = {};
         try { out.staff = (await depQuery("Employee", { s1: { field: "Active", type: "eq", data: true } })).length; } catch (e) { out.staffError = String((e as Error).message ?? e).slice(0, 160); }
