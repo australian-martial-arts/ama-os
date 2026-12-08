@@ -49,7 +49,6 @@ export async function mcList(b: Row, tab: Tab) {
 }
 
 // ---------------- Cancellations done (hub cxDone_) and the family lookup on the cancellation form (cxLookup_) ----------------
-import { AU } from "./au.ts";
 import { day } from "./wave1.ts";
 const dText = (d: Date | null) => d ? AU({ timeZone: TZ, weekday: "short", day: "numeric", month: "short", year: "numeric" }).format(d).replace(/,/g, "") : "";
 const asDate = (v: unknown) => { const t = s(v).trim(); if (!t) return null; if (/^\d{4}-\d{2}-\d{2}$/.test(t)) return new Date(t + "T12:00:00+11:00"); const d = new Date(t); return isNaN(d.getTime()) ? null : d; };
