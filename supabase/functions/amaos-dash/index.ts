@@ -416,6 +416,9 @@ Deno.serve(async (req) => {
         const o = await step("opps", () => chaseOpps()) as unknown[] | null;
         await step("tabs", () => Promise.all([sql`select count(*) from ama_os.mirror where source = 'Sales chase'`, sql`select count(*) from ama_os.mirror where source = 'Recommendations'`]));
         await step("cachewrite", () => sql`insert into ama_os.cache (key, data, at) values ('zz_probe', ${sql.json({ a: 1 } as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`);
+        const tm: Record<string, number> = {}; const ac = new AbortController();
+        await Promise.race([step("chaselist", () => chaseList({ name: String(me.name), first: me.first }, (x) => hubCallAct(String(me.name), x), tm)), new Promise((ok) => setTimeout(ok, 100000))]);
+        t.inner = tm as never;
         return json({ ok: true, t, opps: o?.length ?? null, total: Date.now() - T });
       }
       if (kind === "nativecheck" && ["mark", "tate"].includes(me.first)) {

@@ -329,9 +329,11 @@ async function workDays(first: string, hubPost: (b: Row) => Promise<Row>) {
   await sql`insert into ama_os.cache (key, data, at) values (${k}, ${sql.json({ wd } as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`;
   return wd;
 }
-export async function chaseList(me: { name: string; first: string }, hubPost: (b: Row) => Promise<Row>) {
+export async function chaseList(me: { name: string; first: string }, hubPost: (b: Row) => Promise<Row>, tm: Record<string, number> = {}) {
+  const T0 = Date.now(), mark = (n: string) => { tm[n] = Date.now() - T0; };
   const t = today(), { chaseOpps, lastByCid } = await import("./ghl.ts");
   const [opps, rows, recs, enr, extras] = await Promise.all([chaseOpps(), tab("Sales chase", "Opportunity ID"), tab("Recommendations", "Contact ID"), sql`select data->>'Contact ID' as c from ama_os.mirror where source = 'Enrolments'`, tab("Chase extras", "key")]);
+  mark("loaded");
   const recBy: Record<string, Row> = {}; for (const r of recs) { const k = s(r["Contact ID"]); if (k) recBy[k] = r; }
   const joined = new Set(enr.map((r) => s(r.c)).filter(Boolean)), byOpp: Record<string, Row & { _row: number }> = {};
   for (const r of rows) byOpp[s(r["Opportunity ID"])] = r;
@@ -364,12 +366,14 @@ export async function chaseList(me: { name: string; first: string }, hubPost: (b
       dueText: dt(due), late: diff(t, due), group: diff(t, due) >= 0 ? "due" : "later", backlog, weekly: s(v["Weekly"]), last: attempts >= CHASE2.days.length });
   }
   // replies (hub chaseReplies_)
+  mark("built");
   const all = items.concat(setup), lm = await lastByCid([...new Set(all.map((x) => s(x.cid)).filter(Boolean))]);
   for (const x of all) { const h = lm[s(x.cid)] as (Row | null | undefined); if (h && h.dir === "inbound" && s(h.raw ?? h.t)) x.replied = { t: s(h.raw ?? h.t).replace(/\s+/g, " ").slice(0, 160), at: h.ms ? new Intl.DateTimeFormat("en-AU", { timeZone: TZ, weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true }).format(new Date(Number(h.ms))).replace(",", "").replace(/\s?(am|pm)$/i, (y) => y.trim().toUpperCase()) : "" }; }
+  mark("replies");
   items.sort((a, b) => (Number(!!b.replied) - Number(!!a.replied)) || (Number(a.backlog) - Number(b.backlog)) || (Number(b.late) - Number(a.late)) || (Number(a.age) - Number(b.age)));
   setup.sort((a, b) => (Number(b.due) - Number(a.due)) || (Number(a.onEnrol) - Number(b.onEnrol)) || (Number(b.days) - Number(a.days)));
   // chaseList_: late counts the person's working days
-  const wd = await workDays(me.first, hubPost);
+  const wd = await workDays(me.first, hubPost); mark("workdays");
   if (wd) for (const x of items) { const late = Number(x.late); if (late > 0) { let n = 0; for (let k = late; k >= 1; k--) if (wd[String(dow(addDays(t, -k)))]) n++; x.late = n; } }
   return { ok: true, items, setup, reasons: CHASE2.reasons, resendOn: true, confirmOn: true, fixStageOn: true, native: true, copyAge: await freshness("Sales chase") };
 }
