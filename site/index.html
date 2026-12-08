@@ -441,7 +441,7 @@
         if (!j || !j.ok) { box.innerHTML = '<p class="msg err">' + esc((j && j.error) || 'Could not load who can use AMA OS.') + '</p>'; return; }
         box.innerHTML = '<h2 class="sec">Who works in AMA OS</h2><p class="note">Switched on: they do their hub work here (screens, holds, cancels, trials and the rest), with the same permissions as in the hub. Switch people on one at a time. Bianca stays off.</p>' +
           '<div class="box"><table class="t"><tr><th>Staff</th><th style="text-align:left">Hub role</th><th style="text-align:left">AMA OS</th></tr>' + j.list.map(function (p) {
-            var btn = p.always ? '<span class="st en">Always on</span>' : p.blocked ? '<span class="st">Off (Mark)</span>' : '<button type="button" class="hbtn' + (p.on ? '' : ' gold') + '" data-acc="' + esc(p.first) + '" data-on="' + (p.on ? '0' : '1') + '">' + (p.on ? 'On: switch off' : 'Switch on') + '</button>';
+            var btn = p.always ? '<span class="st en">Always on</span>' : p.blocked ? '<span class="st">Off (Mark)</span>' : (p.on ? '<span class="st en">On</span> <button type="button" class="chip" data-acc="' + esc(p.first) + '" data-on="0" style="margin-left:6px">Switch off</button>' /* 8 Dec 2026: was white on white in the light theme */ : '<button type="button" class="hbtn gold" data-acc="' + esc(p.first) + '" data-on="1">Switch on</button>');
             return '<tr><td style="white-space:normal">' + esc(p.name) + '</td><td style="text-align:left">' + esc(p.hubRole || '-') + '</td><td style="text-align:left">' + btn + '</td></tr>';
           }).join('') + '</table></div>';
       };
