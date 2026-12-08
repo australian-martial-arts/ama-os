@@ -1,5 +1,6 @@
 // 8 Dec 2026 (Mark): hold and cancellation history, and membership changes, read by AMA OS (hub reqHistory_ and mcList_).
 // Records are AMA OS's own hold/cancel records (with changes not yet copied to the hub), in the hub sheet's order.
+import { AU } from "./au.ts";
 import { rows } from "./holds.ts";
 import { sheetOrder } from "./wave2.ts";
 
@@ -8,7 +9,7 @@ type Tab = (source: string, keyCol: string) => Promise<(Row & { _row: number })[
 const TZ = "Australia/Sydney";
 const s = (v: unknown) => String(v ?? "");
 const D = (v: unknown) => { if (!v) return null; const d = new Date(s(v)); return isNaN(d.getTime()) ? null : d; };
-const fmtY = (v: unknown) => { const d = D(v); if (!d) return v ? s(v) : ""; const day = /^\d{4}-\d{2}-\d{2}$/.test(s(v)) ? new Date(s(v) + "T12:00:00+11:00") : d; return new Intl.DateTimeFormat("en-AU", { timeZone: TZ, weekday: "short", day: "numeric", month: "short", year: "numeric" }).format(day).replace(/,/g, ""); };
+const fmtY = (v: unknown) => { const d = D(v); if (!d) return v ? s(v) : ""; const day = /^\d{4}-\d{2}-\d{2}$/.test(s(v)) ? new Date(s(v) + "T12:00:00+11:00") : d; return AU({ timeZone: TZ, weekday: "short", day: "numeric", month: "short", year: "numeric" }).format(day).replace(/,/g, ""); };
 const ym = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit" }).format(d);
 const pretty = (m: unknown) => { const d = s(m).replace(/\D/g, "").slice(-9); return d.length === 9 ? "0" + d.slice(0, 3) + " " + d.slice(3, 6) + " " + d.slice(6) : s(m); };
 
@@ -41,7 +42,7 @@ export async function reqHistory(b: Row) {
 export async function mcList(b: Row, tab: Tab) {
   const m9 = s(b.mobile).replace(/\D/g, "").length >= 9 ? s(b.mobile).replace(/\D/g, "").slice(-9) : "";
   const r9 = (v: unknown) => { const d = s(v).replace(/\D/g, ""); return d.length >= 9 ? d.slice(-9) : ""; };
-  const fmt = (v: unknown) => { const d = D(v); if (!d) return ""; const day = /^\d{4}-\d{2}-\d{2}$/.test(s(v)) ? new Date(s(v) + "T12:00:00+11:00") : d; return new Intl.DateTimeFormat("en-AU", { timeZone: TZ, weekday: "short", day: "numeric", month: "short", year: "numeric" }).format(day).replace(/,/g, ""); };
+  const fmt = (v: unknown) => { const d = D(v); if (!d) return ""; const day = /^\d{4}-\d{2}-\d{2}$/.test(s(v)) ? new Date(s(v) + "T12:00:00+11:00") : d; return AU({ timeZone: TZ, weekday: "short", day: "numeric", month: "short", year: "numeric" }).format(day).replace(/,/g, ""); };
   const items = (await tab("Membership changes", "Request ID")).filter((r) => !m9 || r9(r["Mobile"]) === m9).map((r) => ({ id: s(r["Request ID"]), status: s(r["Status"]), holder: s(r["Account holder"]), current: s(r["Current membership"]), next: s(r["New membership"]),
     starts: fmt(r["Starts"]), price: s(r["New price"]), billing: s(r["Billing"]), signed: !!s(r["Signed at"]) })).reverse();
   return { ok: true, items };

@@ -1,5 +1,6 @@
 // 8 Dec 2026 (Mark): Deputy for AMA OS, using the project's DEPUTY_TOKEN secret (a permanent token, the same one the Toolkit can use).
 // AMA OS never refreshes the Toolkit's own Deputy sign-in (public.cb_deputy_auth): two systems renewing one sign-in would break it.
+import { AU } from "./au.ts";
 import { key } from "./keys.ts";
 
 const DEFAULT_HOST = "748e6a11114707.au.deputy.com";
@@ -34,8 +35,8 @@ export async function depAll(resource: string, search: Record<string, unknown> =
 // ---------------- Leave for Approvals (hub payLeave_ + the leave/cover part of myApprovals_) ----------------
 const TZ = "Australia/Sydney";
 const ymd = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(d);
-const fmtDay = (d: string) => d ? new Intl.DateTimeFormat("en-AU", { timeZone: TZ, weekday: "short", day: "numeric", month: "short" }).format(new Date(d)).replace(",", "") : "";
-const hm = (u: number) => new Intl.DateTimeFormat("en-AU", { timeZone: TZ, hour: "numeric", minute: "2-digit", hour12: true }).format(new Date(u * 1000)).replace(/\s/g, "").toLowerCase();
+const fmtDay = (d: string) => d ? AU({ timeZone: TZ, weekday: "short", day: "numeric", month: "short" }).format(new Date(d)).replace(",", "") : "";
+const hm = (u: number) => AU({ timeZone: TZ, hour: "numeric", minute: "2-digit", hour12: true }).format(new Date(u * 1000)).replace(/\s/g, "").toLowerCase();
 const payFmt = (u: number) => fmtDay(new Date(u * 1000).toISOString()) + ", " + hm(u); // hub payFmt_ "EEE d MMM, h:mma"
 type Unit = { id: number; name: string; school: string; co: number };
 let META: { at: number; names: Record<string, string>; school: Record<string, string>; rules: Record<string, string>; units: Unit[]; people: { id: number; name: string }[]; schools: { id: number; name: string }[] } | null = null;
@@ -78,8 +79,8 @@ const PAYWHO = ["mark", "sarah", "hakan", "ridvan", "busra"]; // hub PAYTILE.who
 const str = (v: unknown) => String(v ?? "");
 const local = (u: number) => { const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date(u * 1000)).map((x) => [x.type, x.value])); return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`; };
 const atFmt = (v: unknown, withTime: boolean) => { const t = str(v); if (!/^\d{4}-\d{2}-\d{2}T/.test(t)) return t; const d = new Date(t);
-  const day = new Intl.DateTimeFormat("en-AU", { timeZone: TZ, day: "numeric", month: "short" }).format(d);
-  return withTime ? day + " " + new Intl.DateTimeFormat("en-AU", { timeZone: TZ, hour: "numeric", minute: "2-digit", hour12: true }).format(d).replace(/\s/g, "").toUpperCase() : day; };
+  const day = AU({ timeZone: TZ, day: "numeric", month: "short" }).format(d);
+  return withTime ? day + " " + AU({ timeZone: TZ, hour: "numeric", minute: "2-digit", hour12: true }).format(d).replace(/\s/g, "").toUpperCase() : day; };
 export let RAW1: unknown = null;
 let OPEN: { at: number; v: Record<string, unknown>[] } | null = null;
 async function openShifts(units: Unit[]) { // hub osOpen_ (5 minutes)
@@ -373,7 +374,7 @@ export async function staffTab(b: Record<string, unknown>, tab: Tab) {
   const by: Record<string, Record<string, unknown> & { reasons: string[] }> = {};
   log.forEach((r) => { const t = at(r); if (!t || t < since) return; const k = kinds[str(r["Action"])]; if (!k) return; if (/^(Preview|Already|Waiting)/.test(str(r["Result"])) || /^Already/.test(str(r["Change"]))) return;
     const p = str(r["Person"]).trim(); if (!p) return; const x = by[p] = by[p] || { name: p, late: 0, forgotOn: 0, forgotOff: 0, off: 0, noShow: 0, reasons: [] };
-    (x as Record<string, number>)[k]++; if (r["Reason"]) x.reasons.push(new Intl.DateTimeFormat("en-AU", { timeZone: TZ, day: "numeric", month: "short" }).format(new Date(t)) + ": " + str(r["Reason"]).slice(0, 80)); });
+    (x as Record<string, number>)[k]++; if (r["Reason"]) x.reasons.push(AU({ timeZone: TZ, day: "numeric", month: "short" }).format(new Date(t)) + ": " + str(r["Reason"]).slice(0, 80)); });
   list.forEach((x) => { const d = by[str(x.name)]; x.forgotOff = d ? d.forgotOff : 0; x.forgotOn = d ? d.forgotOn : 0; x.offTexted = d ? d.off : 0; x.reasons = d ? d.reasons.slice(-5) : []; });
   const since3 = Date.now() - 3 * 864e5;
   const checks = log.filter((r) => at(r) >= since3 && str(r["Result"]) === "Needs checking").map((r) => ({ when: (fmtDay(new Date(at(r)).toISOString()) + " " + hm(at(r) / 1000)), what: str(r["Action"]), person: str(r["Person"]), school: str(r["School"]), shift: /^\d{4}-\d{2}-\d{2}T/.test(str(r["Shift"])) ? payFmt(new Date(str(r["Shift"])).getTime() / 1000) : str(r["Shift"]), detail: str(r["Change"]), reply: str(r["Reason"]) })).reverse().slice(0, 30); // 8 Dec 2026: a shift the sheet turned into a date shows as "Tue 8 Dec, 3:55pm" (the hub showed the raw date)
@@ -418,7 +419,7 @@ export async function payWeek(b: Record<string, unknown>, tab: Tab) {
   list.forEach((p) => { const wk = Object.keys(p.lines).filter((k) => /weekday/i.test(k)).map((k) => p.lines[k].rate)[0];
     Object.keys(p.lines).forEach((k) => { if (/sat|sun/i.test(k) && wk != null && p.lines[k].rate === wk) note.push({ type: "flat", who: p.name, rule: k, rate: wk }); }); });
   const sum = (f: (p: Person) => number) => list.reduce((s, p) => s + f(p), 0);
-  const pulledD = new Date(), pulled = fmtDay(pulledD.toISOString()) + " " + new Intl.DateTimeFormat("en-AU", { timeZone: TZ, year: "numeric" }).format(pulledD) + ", " + hm(pulledD.getTime() / 1000).toUpperCase();
+  const pulledD = new Date(), pulled = fmtDay(pulledD.toISOString()) + " " + AU({ timeZone: TZ, year: "numeric" }).format(pulledD) + ", " + hm(pulledD.getTime() / 1000).toUpperCase();
   const sunNext = addDay(sun, 1);
   const extra = log.filter((r) => { if (str(r["Action"]) !== "Extra time") return false; const t = new Date(str(r["At"])); if (isNaN(t.getTime())) return false; const d = ymd(t); return d >= mon && d <= sunNext; })
     .map((r) => ({ who: str(r["Person"]), school: str(r["School"]), shift: str(r["Shift"]), change: str(r["Change"]), reason: str(r["Reason"]), by: str(r["By"]) }));

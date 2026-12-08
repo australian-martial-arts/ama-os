@@ -1,4 +1,5 @@
 // AMA OS reads GHL directly (its own key from ama_os.connections), the same way the hub does.
+import { AU } from "./au.ts";
 import { key as secretKey } from "./keys.ts";
 import { sql } from "./amaos.ts";
 
@@ -42,7 +43,7 @@ export function sydMidnight(day: string) {
     const m = /GMT([+-])(\d+)(?::(\d+))?/.exec(p); return m ? (m[1] === "-" ? -1 : 1) * (+m[2] * 60 + +(m[3] ?? 0)) : 600; };
   return guess - off(guess - 12 * 36e5) * 60000;
 }
-const fmt = (ms: number, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-AU", { timeZone: TZ, ...o }).format(new Date(ms));
+const fmt = (ms: number, o: Intl.DateTimeFormatOptions) => AU({ timeZone: TZ, ...o }).format(new Date(ms));
 const ymd = (ms: number) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date(ms));
 const dayText = (ms: number) => fmt(ms, { weekday: "short", day: "numeric", month: "short" }).replace(",", "");
 const timeText = (ms: number) => fmt(ms, { hour: "numeric", minute: "2-digit", hour12: true }).toLowerCase().replace(/\s/g, " ");
