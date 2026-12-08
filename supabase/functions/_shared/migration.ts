@@ -1,8 +1,8 @@
 // 8 Dec 2026 (Mark): the live "moving to AMA OS" bar at the top of AMA OS (Mark and Tate only). Update with every build,
 // together with the Progress tracker in the Claude Doc "Hub to AMA OS: what's left to move".
 export const MIGRATION = {
-  at: "2026-12-08T18:05:00+11:00",
-  actions: { total: 235, native: 61, viaHub: 129, hubOnly: 45 }, // hub actions: done by AMA OS itself / work from AMA OS but the hub does it / not in AMA OS yet
+  at: "2026-12-08T18:20:00+11:00",
+  actions: { total: 235, native: 62, viaHub: 128, hubOnly: 45 }, // hub actions: done by AMA OS itself / work from AMA OS but the hub does it / not in AMA OS yet
   lists: { native: 18, total: 18 }, // daily staff lists
   timers: { moved: 0, total: 26 },
   automations: { moved: 0, total: 21 },
@@ -10,6 +10,7 @@ export const MIGRATION = {
   friday: "Fri 11 Dec: every staff member works in AMA OS",
   next: ["Staff settings, staff levels and parties owned by AMA OS (not the hub)", "The 24-hour confirm call and removing a trial", "Holds and cancellations actions", "Texts and timers move from the hub (from 14 Dec)"],
   recent: [
+    { at: "Tue 8 Dec, 6:20pm", what: "Close the sale outcomes saved by AMA OS (no answer, spoke, joining, joined, not going ahead + GHL card moved, notes). Resend link and confirm payment stay in the hub." },
     { at: "Tue 8 Dec, 6:05pm", what: "Holds report native (37 holds identical); attendance now from AMA OS's own EFC copy, so families show back in class sooner." },
     { at: "Tue 8 Dec, 6:10pm", what: "Recording a hold that was already set up in EFC is saved by AMA OS itself (no message)." },
     { at: "Tue 8 Dec, 6:00pm", what: "Cancellations done list and the family lookup on the cancellation form read by AMA OS (checked identical)." },
