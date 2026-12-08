@@ -41,6 +41,32 @@
     .side .top { display: flex; align-items: center; gap: 10px; padding: 14px 14px 10px; } .side .top img { width: 46px; height: 46px; }
     .brand { font-size: 20px; font-weight: 800; } .brand span { color: #c9a100; } :root[data-theme="dark"] .brand span { color: var(--gold); }
     .side .scroll { flex: 1; overflow: auto; padding: 4px 8px 10px; }
+    /* Find a family (8 Dec 2026): the drop-down under the top bar, the results list and the family card as a page */
+    #findForm { position: relative; }
+    .fdrop { position: absolute; left: 0; right: 0; top: calc(100% + 6px); background: var(--panel); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 12px 32px rgba(0,0,0,.18); z-index: 60; padding: 6px; max-height: 70vh; overflow: auto; }
+    .fd-i { display: block; width: 100%; text-align: left; border: 0; background: transparent; color: var(--ink); padding: 9px 12px; border-radius: 10px; cursor: pointer; }
+    .fd-i b { display: block; font-size: 14.5px; } .fd-i small { color: var(--ink-3); font-size: 12.5px; } .fd-i:hover, .fd-i.on { background: var(--panel-2); }
+    .fd-none { margin: 0; padding: 10px 12px; color: var(--ink-3); font-size: 14px; } .fd-all { width: 100%; border: 0; border-top: 1px solid var(--line); background: none; color: var(--green); font-weight: 700; padding: 10px; margin-top: 4px; cursor: pointer; }
+    .fr-list { display: flex; flex-direction: column; gap: 8px; }
+    .fr-i { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; border: 1px solid var(--line); background: var(--panel); color: var(--ink); border-radius: 14px; padding: 12px 14px; cursor: pointer; }
+    .fr-i:hover { border-color: var(--gold); } .fr-i > span:nth-child(2) { flex: 1; min-width: 0; } .fr-i b { display: block; font-size: 15px; } .fr-i small { color: var(--ink-3); font-size: 13px; } .fr-i em { font-style: normal; font-size: 20px; color: var(--ink-3); }
+    .fp-top { margin: -4px 0 6px; }
+    #famWrap.fw-page { position: static; inset: auto; background: none; z-index: auto; overflow: visible; color: var(--ink); font: inherit; display: block; }
+    #famWrap.fw-page .fw-in { max-width: none; margin: 0; padding: 0; } #famWrap.fw-page .fw-in > .mw-head, #famWrap.fw-page #fwForm, #famWrap.fw-page .fw-q, #famWrap.fw-page .rv-again { display: none !important; }
+    #famWrap.fw-page h2 { color: var(--ink); } #famWrap.fw-page a { color: var(--green); }
+    #famWrap.fw-page .fx-ff, #famWrap.fw-page .fx-att { background: var(--panel) !important; border-color: var(--line) !important; color: var(--ink) !important; }
+    #famWrap.fw-page .fx-att button { background: var(--panel-2) !important; color: var(--ink) !important; border: 1px solid var(--line-2) !important; }
+    #famWrap.fw-page .fw-card, #famWrap.fw-page .fx-note, #famWrap.fw-page .dx-card, #famWrap.fw-page .fw-res { background: var(--panel); border-color: var(--line); color: var(--ink); }
+    #famWrap.fw-page .fw-lab, #famWrap.fw-page .fw-when, #famWrap.fw-page .fw-m, #famWrap.fw-page .dx-row small, #famWrap.fw-page .hr-m, #famWrap.fw-page .hb-empty { color: var(--ink-3); }
+    #famWrap.fw-page .fw-ev, #famWrap.fw-page .dx-row { border-top-color: var(--line); } #famWrap.fw-page .hr-row { border-top-color: var(--line-2); }
+    #famWrap.fw-page .fx-next { background: var(--warn-bg, #fff8db); border-color: var(--warn-line, #f0dc8a); color: var(--ink); } #famWrap.fw-page .fx-next b { color: var(--gold-ink); }
+    #famWrap.fw-page textarea, #famWrap.fw-page input, #famWrap.fw-page select { background: var(--panel-2) !important; color: var(--ink) !important; border-color: var(--line-2) !important; }
+    #famWrap.fw-page .mw-more, #famWrap.fw-page .hr-b:not(.y) { background: var(--panel) !important; color: var(--ink) !important; border: 1px solid var(--line-2) !important; }
+    #famWrap.fw-page .mw-go, #famWrap.fw-page .hr-b.y { background: var(--gold) !important; color: #111 !important; border-color: var(--gold) !important; }
+    #famWrap.fw-page [style*="color:#e8efe9"], #famWrap.fw-page [style*="color:#fff"] { color: var(--ink) !important; }
+    #famWrap.fw-page [style*="color:#8fa697"], #famWrap.fw-page [style*="color:#9fb3a6"], #famWrap.fw-page [style*="color:#c9d6cd"] { color: var(--ink-3) !important; }
+    #famWrap.fw-page [style*="background:#121a15"], #famWrap.fw-page [style*="background:#131b16"], #famWrap.fw-page [style*="background:#1b241e"], #famWrap.fw-page [style*="background:#0d1511"] { background: var(--panel) !important; border-color: var(--line) !important; color: var(--ink) !important; }
+    #famWrap.fw-page [style*="border:1px solid #2a3a30"], #famWrap.fw-page [style*="border:1px solid #33433a"], #famWrap.fw-page [style*="border:1px solid #2f4236"] { border-color: var(--line) !important; }
     .sd-find { padding: 0 12px 6px; } .sd-find input { width: 100%; padding: 8px 10px; border-radius: 9px; font-size: 13px; }
     .sd-g { margin-top: 2px; }
     .sd-h { display: flex; align-items: center; gap: 6px; width: 100%; border: 0; background: transparent; color: var(--ink-3); padding: 9px 8px 5px; border-radius: 8px; text-align: left; cursor: pointer; }
@@ -295,7 +321,7 @@
         <button type="button" class="hbtn menuBtn" id="menuBtn" aria-label="Menu">☰</button>
         <img src="https://assets.cdn.filesafe.space/mJHWOMMUzCTf7U6UVESA/media/6abcae596c64b8e488a7587f.png" alt="">
         <span class="brand">AMA <span>OS</span></span>
-        <form id="findForm"><input id="findQ" placeholder="Find a family or student" autocomplete="off" aria-label="Find a family or student"></form>
+        <form id="findForm"><input id="findQ" placeholder="Find a family or student" autocomplete="off" aria-label="Find a family or student" aria-controls="findDrop" aria-autocomplete="list"><div id="findDrop" class="fdrop" hidden role="listbox"></div></form>
         <span class="me" id="barName"></span>
         <button type="button" class="hbtn" id="themeBtn">Dark</button>
       </header>
@@ -304,7 +330,7 @@
       <section id="tabDash"><p class="note">Loading…</p></section>
       <section id="tabMgmt" hidden></section>
       <section id="tabList" hidden></section>
-      <section id="tabFind" hidden><h2 class="sec">Find a family</h2><div id="findOut"><p class="note">Search by student, parent, mobile, email or EFC reference in the bar above. Read-only; each search is logged.</p></div></section>
+      <section id="tabFind" hidden><h2 class="sec" id="findHead">Find a family</h2><div id="findOut"><p class="note">Search by student, parent, mobile, email or EFC reference in the bar above. Read-only; each search is logged.</p></div></section>
       <section id="tabHub" hidden></section>
       <section id="tabConn" hidden></section>
       <section id="tabAuto" hidden></section>
@@ -438,7 +464,7 @@
       promos: { l: 'Promotions', os: 'list:promos', fn: 'AMA_PROMO_OPEN' }, ldg: { l: 'Little Dragons gradings', fn: 'AMA_LDG_OPEN' }, prep: { l: 'Prep sessions', fn: 'AMA_PREP_OPEN' }, prepday: { l: 'Prep check-in', fn: 'AMA_PREPDAY_OPEN' },
       staffcfg: { l: 'Staff settings', fn: 'AMA_STAFFCFG_OPEN', can: isMgmt }, partners: { l: 'Partners', fn: 'AMA_PARTNERS_OPEN', can: isMgmt }, pno: { l: 'Parents\' Night Out', fn: 'AMA_PNO_OPEN', can: isMgmt }, cgd: { l: 'Christmas grading day', fn: 'AMA_CGD_OPEN', can: isMgmt },
       updates: { l: 'Staff updates', fn: 'AMA_UPD_OPEN', can: function () { return perm('updates'); } }, moves: { l: 'Upgrades and downgrades', fn: 'AMA_MOVES_OPEN', can: function () { return perm('moves'); } },
-      gnums: { l: 'Grading numbers', fn: 'AMA_GNUMS_OPEN', can: isMgmt }, family: { l: 'Find a family', fn: 'AMA_FAMILY_OPEN' },
+      gnums: { l: 'Grading numbers', fn: 'AMA_GNUMS_OPEN', can: isMgmt }, family: { l: 'Find a family', os: 'find' },
       stars: { l: 'AMA Stars', h: '', os2: 'stars', can: isMgmt }, mhub: { l: 'Member Hub', h: '', fn: 'AMA_MHUB_OPEN', can: isMgmt }, conns: { l: 'Connections', os: 'conns', can: isMgmt }, access: { l: 'Staff access', os: 'access' }, autos: { l: 'Automations', os: 'autos', can: isMgmt }
     };
     /* 8 Dec 2026 (Tate): the menu, in the same groups as the screen permissions (SCREENS in _shared/amaos.ts). A '-' entry is a small sub-heading.
@@ -550,7 +576,7 @@
       ['tabDash', 'tabMgmt', 'tabList', 'tabFind', 'tabHub', 'tabConn', 'tabAuto', 'tabPk', 'tabAppr', 'tabDay', 'tabChk', 'tabReq', 'tabBook', 'tabHreq', 'tabShift', 'tabFp', 'tabStars', 'tabAv', 'tabLa', 'tabRef', 'tabParty', 'tabPv', 'tabCamp', 'tabEfc', 'tabPrint', 'tabStock', 'tabSec', 'tabPb', 'tabIh', 'tabRc', 'tabSq', 'tabEpb', 'tabPay', 'tabHolds', 'tabCx', 'tabClose', 'tabFollow', 'tabNm', 'tabAbs', 'tabGr', 'tabEvc', 'tabAccess'].forEach(function (t) { $(t).hidden = true; });
       if (view === 'home' || view === 'today') { $('tabDash').hidden = false; if (view === 'today') setTimeout(function () { var b = $('osTrialsBox'); if (b) b.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 50); else window.scrollTo(0, 0); }
       else if (view === 'mgmt') { $('tabMgmt').hidden = false; window.scrollTo(0, 0); }
-      else if (view === 'find') { $('tabFind').hidden = false; }
+      else if (view === 'find') { $('tabFind').hidden = false; famRoute(); window.scrollTo(0, 0); }
       else if (view.indexOf('sec:') === 0) { $('tabSec').hidden = false; loadSec(view.slice(4)); window.scrollTo(0, 0); }
       else if (view === 'efcchk') { $('tabEfc').hidden = false; loadEfc(); window.scrollTo(0, 0); }
       else if (view === 'camp') { $('tabCamp').hidden = false; loadCamp(); window.scrollTo(0, 0); }
@@ -2631,8 +2657,69 @@
         (f.absent ? '<div class="hist"><b>Absentee follow-ups:</b> ' + f.absent + '</div>' : '') +
         (DJ && DJ.me && DJ.me.hub && f.mobile ? '<div class="famx" data-mob="' + esc(f.mobile) + '"><div class="chips" style="margin-top:8px"><button type="button" class="chip" data-fx="att">Attendance (EFC)</button><button type="button" class="chip" data-fx="add">Add missed class</button></div><div class="famxo"></div></div>' : '') + '</div>';
     }
+    /* 8 Dec 2026 (Tate): Find a family. The bar at the top is the one way in: families show as you type (the hub's family search, so leads
+       and trial families are found too), and a family opens as a page with the hub's full family card (next step, fact finding, notes,
+       documents...). The address names the family (#/family?fam=...), so it can be shared. Screens that used to open the family pop-up
+       open this page instead. Without hub work switched on it falls back to the read-only EFC copy. */
+    var FAM = { key: '', want: '', q: '', items: null, sel: -1, t: 0, seq: 0, show: null };
+    OS_TABS.fam = [function () { return CUR === 'find' ? FAM.key : ''; }, function (v) { FAM.want = v; }];
+    var FAM_SRC = { enrol: 'Enrolments', efcparent: 'EFC', grading: 'EFC', request: 'Inbox request', cancel: 'Cancellation', hold: 'Hold', party: 'Party', trial: 'Trial' };
+    function famHub() { return !!(DJ && DJ.me && DJ.me.hub && window.AMAOS_HUBACT); }
+    function famSrcs(f) { return (f.srcs || []).map(function (x) { return FAM_SRC[x] || x; }).filter(function (v, i, a) { return a.indexOf(v) === i; }).join(', '); }
+    function famSearch(q, then) { var n = ++FAM.seq; FAM.q = q;
+      return window.AMAOS_HUBACT({ kind: 'famsearch', q: q }).then(function (j) { if (n !== FAM.seq) return; FAM.items = (j && j.ok && j.items) || []; FAM.err = j && !j.ok ? (j.error || 'Search failed.') : ''; then(); })
+        .catch(function () { if (n !== FAM.seq) return; FAM.items = []; FAM.err = 'Could not reach AMA OS. Please try again.'; then(); }); }
+    function famDrop() { var d = $('findDrop'), L = (FAM.items || []).slice(0, 8);
+      if (!FAM.q || FAM.q.length < 3 || document.activeElement !== $('findQ')) { d.hidden = true; return; }
+      d.innerHTML = (L.length ? L.map(function (f, i) { return '<button type="button" role="option" class="fd-i' + (i === FAM.sel ? ' on' : '') + '" data-fk="' + esc(f.key) + '"><b>' + esc(f.title) + '</b><small>' + esc([f.mobile || 'no mobile on file', famSrcs(f)].filter(Boolean).join(' \u00b7 ')) + '</small></button>'; }).join('')
+        : '<p class="fd-none">' + esc(FAM.err || (FAM.items ? 'No family found for \u201c' + FAM.q + '\u201d.' : 'Searching\u2026')) + '</p>') +
+        ((FAM.items || []).length > 8 ? '<button type="button" class="fd-all" data-fdall>See all ' + FAM.items.length + ' matches</button>' : '');
+      d.hidden = false; }
+    function famResults() { var out = $('findOut'); $('findHead').textContent = 'Find a family';
+      if (!FAM.items) { out.innerHTML = '<p class="note">Search by student, parent, mobile or email in the bar at the top. Families show as you type.</p>'; return; }
+      if (FAM.err) { out.innerHTML = '<p class="msg err">' + esc(FAM.err) + '</p>'; return; }
+      out.innerHTML = '<p class="tsum">' + FAM.items.length + ' famil' + (FAM.items.length === 1 ? 'y' : 'ies') + ' for \u201c' + esc(FAM.q) + '\u201d</p>' + (FAM.items.length ? '<div class="fr-list">' + FAM.items.map(function (f) {
+        return '<button type="button" class="fr-i" data-fk="' + esc(f.key) + '"><span class="cph-av" style="background:' + cphHue(f.title || '') + '">' + esc(cphIni(f.title || '?')) + '</span><span><b>' + esc(f.title) + '</b><small>' + esc([f.mobile || 'no mobile on file', 'found in ' + famSrcs(f)].join(' \u00b7 ')) + '</small></span><em>&#8250;</em></button>'; }).join('') + '</div>'
+        : '<p class="note">No family found. Try part of the surname, the mobile, or a student\u2019s first name.</p>'); }
+    function famOpen(key) { if (!key) return; FAM.key = key; var out = $('findOut');
+      if (!FAM.show) { out.innerHTML = '<p class="note">Loading the family\u2026</p>'; var tries = 0, t = setInterval(function () { if (FAM.show) { clearInterval(t); famOpen(key); } else if (++tries > 40) { clearInterval(t); out.innerHTML = '<p class="msg err">The family card could not load. Reload and try again.</p>'; } }, 250); return; }
+      FAM.show(key); var w = document.getElementById('famWrap'); if (!w) return;
+      out.innerHTML = '<div class="fp-top">' + (FAM.items && FAM.items.length > 1 ? '<button type="button" class="link" data-famback>&#8249; All ' + FAM.items.length + ' results for \u201c' + esc(FAM.q) + '\u201d</button>' : '') + '</div>';
+      out.appendChild(w); w.style.display = 'block'; w.classList.add('fw-page'); $('findHead').textContent = 'Family';
+      OS_PLACE.last = ''; osPlaceSave(); }
+    function famRoute() { if (FAM.want) { var k = FAM.want; FAM.want = ''; famOpen(k); return; } FAM.key = '';
+      if (!famHub()) { if (!FAM.items) $('findOut').innerHTML = '<p class="note">Search by student, parent, mobile, email or EFC reference in the bar above. Read-only; each search is logged.</p>'; return; }
+      famResults(); if (!FAM.items) setTimeout(function () { $('findQ').focus(); }, 30); }
+    function famPick(key) { $('findDrop').hidden = true; $('findQ').blur(); if (CUR !== 'find') go('find'); famOpen(key); }
+    // the hub screens' own ways in (Upgrades, My work search, the review screens...) open this page
+    (function hook() { var o = window.AMA_FAMILY_OPEN, sh = window.AMA_FAMILY_SHOW;
+      if (typeof o !== 'function' || typeof sh !== 'function') return setTimeout(hook, 400); if (sh.__os) return;
+      FAM.show = sh;
+      var so = function (k) { famPick(String(k || '')); }, oo = function (q) { q = String(q || ''); $('findQ').value = q; if (CUR !== 'find') go('find');
+        if (q.trim().length >= 3 && famHub()) famSearch(q.trim(), function () { if (FAM.items.length === 1) famOpen(FAM.items[0].key); else { FAM.key = ''; famResults(); osPlaceSave(); } }); };
+      so.__os = so.__rv = oo.__rv = true; window.AMA_FAMILY_SHOW = so; window.AMA_FAMILY_OPEN = oo; })();
+    $('findQ').oninput = function () { var q = this.value.trim(); FAM.sel = -1; clearTimeout(FAM.t);
+      if (!famHub() || q.length < 3) { FAM.q = q; $('findDrop').hidden = true; return; }
+      FAM.q = q; FAM.items = null; famDrop(); FAM.t = setTimeout(function () { famSearch(q, famDrop); }, 250); };
+    $('findQ').onkeydown = function (e) { var d = $('findDrop'), n = d.hidden ? 0 : d.querySelectorAll('.fd-i').length;
+      if (e.key === 'ArrowDown' && n) { e.preventDefault(); FAM.sel = (FAM.sel + 1) % n; famDrop(); } else if (e.key === 'ArrowUp' && n) { e.preventDefault(); FAM.sel = (FAM.sel - 1 + n) % n; famDrop(); }
+      else if (e.key === 'Escape') { d.hidden = true; } };
+    $('findQ').onfocus = function () { if (FAM.q && FAM.q.length >= 3 && famHub()) famDrop(); };
+    $('findQ').onblur = function () { setTimeout(function () { if (document.activeElement !== $('findQ')) $('findDrop').hidden = true; }, 150); };
+    $('findDrop').onmousedown = function (e) { e.preventDefault(); }; // keep the bar focused while choosing
+    $('findDrop').onclick = function (e) { var b = e.target.closest('[data-fk]'); if (b) return famPick(b.dataset.fk);
+      if (e.target.closest('[data-fdall]')) { $('findDrop').hidden = true; $('findQ').blur(); go('find'); famResults(); osPlaceSave(); } };
+    $('tabFind').addEventListener('click', function (e) { var b = e.target.closest('[data-fk]'); if (b) return famOpen(b.dataset.fk);
+      if (e.target.closest('[data-famback]')) { FAM.key = ''; famResults(); OS_PLACE.last = ''; osPlaceSave(); window.scrollTo(0, 0); } });
     $('findForm').onsubmit = function (e) {
-      e.preventDefault(); go('find'); var q = $('findQ').value.trim(), out = $('findOut'); out.innerHTML = '<p class="note">Searching…</p>';
+      e.preventDefault(); var q = $('findQ').value.trim(), out = $('findOut'), d = $('findDrop');
+      if (famHub()) {
+        if (!d.hidden && FAM.sel > -1) { var it = d.querySelectorAll('.fd-i')[FAM.sel]; if (it) return famPick(it.dataset.fk); }
+        if (q.length < 3) { go('find'); out.innerHTML = '<p class="note">Type at least 3 letters or digits.</p>'; return; }
+        d.hidden = true; $('findQ').blur(); go('find'); out.innerHTML = '<p class="note">Searching\u2026</p>';
+        clearTimeout(FAM.t); famSearch(q, function () { if (FAM.items.length === 1) famOpen(FAM.items[0].key); else { famResults(); osPlaceSave(); } }); return;
+      }
+      go('find'); out.innerHTML = '<p class="note">Searching…</p>';
       api('amaos-dash', { act: 'find', q: q }).then(function (j) {
         if (!j || !j.ok) { out.innerHTML = '<p class="msg err">' + esc((j && j.error) || 'Search failed.') + '</p>'; return; }
         out.innerHTML = j.families.length ? j.families.map(famHtml).join('') + (j.more ? '<p class="note">More matches. Add more of the name or mobile to narrow it down.</p>' : '') : '<p class="note">No current EFC members match. (Families who have left are not in the nightly copy.)</p>';
