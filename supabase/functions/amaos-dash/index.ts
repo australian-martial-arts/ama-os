@@ -456,13 +456,23 @@ Deno.serve(async (req) => {
       if (NATIVE.replies && (kind === "replydone" || kind === "replyundo")) { const r = kind === "replydone" ? await replyDone(body, { name: String(me.name) }) : await replyUndo(body, { name: String(me.name) }); if (r) { if (r.ok) await askHubToCopy(me.name); await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, ${kind + " (native)"}, ${sql.json({ body, ok: r.ok } as never)})`; return json(r); } }
       if (NATIVE.followups && kind === "followups") return json(await followupList({ name: String(me.name) }));
       if (NATIVE.myday && kind === "myday" && !/^instructor$/i.test(hubRole)) { // the hub's part is reused for 3 minutes (it changes slowly), and refreshed in the background after that
+        const tr: string[] = [], T0 = Date.now(), mk = (x: string) => tr.push(x + "@" + (Date.now() - T0));
+        const work = (async () => {
+        mk("start");
         const pk = "mydayparts:" + me.first, saved = await sql`select data, at from ama_os.cache where key = ${pk}`, age = saved.length ? Date.now() - new Date(saved[0].at as string).getTime() : Infinity;
+        mk("saved " + Math.round(age / 1000));
         const fetchParts = () => hubCall(me.name, String(me.login ?? ""), { kind: "mydayparts" }).then(async (p) => { if (p.ok) await hubSave(pk, p); return p; });
         let parts: Record<string, unknown> | null = null;
         if (age < 180000) parts = saved[0].data as Record<string, unknown>;
         else if (age < 3600000) { parts = saved[0].data as Record<string, unknown>; const p = fetchParts().catch(() => null); const rt = (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime; if (rt) rt.waitUntil(p); }
         else parts = await fetchParts();
-        if (parts?.ok) return json(await myday(String(me.name), parts as Parts));
+        mk("parts");
+        if (parts?.ok) { const r = await myday(String(me.name), parts as Parts, mk); mk("built"); return r; }
+        return null;
+        })();
+        const out = await Promise.race([work, new Promise<"slow">((ok) => setTimeout(() => ok("slow"), 60000))]);
+        if (out === "slow") return json({ ok: false, error: "My Day is taking too long. Try again in a minute.", trace: tr });
+        if (out) return json(out);
       } // 8 Dec 2026: My Day built by AMA OS (falls back to the hub's if the hub can't send its part)
       if (NATIVE.followups && kind === "followupdone") { const r = await followupDone(body, { name: String(me.name) }); if (r) { if (r.ok) await askHubToCopy(me.name); await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, ${"followupdone (native)"}, ${sql.json({ body, ok: r.ok } as never)})`; return json(r); } }
       if (NATIVE.holds && kind === "holdlist") return json(await holdList());

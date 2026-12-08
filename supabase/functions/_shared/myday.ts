@@ -112,12 +112,12 @@ function cards(k: string, items: Row[]) {
 export type Parts = { ok?: boolean; error?: string; name?: string; info?: Row; groups?: Row[]; roster?: string[][]; acts?: Record<string, string[][]>; spam?: string[]; gradeCan?: boolean; promo?: Row | null; promobook?: Row | null; builtAt?: number };
 
 /** The queues, in the hub's order. */
-export async function mydayQueues(parts: Parts) {
+export async function mydayQueues(parts: Parts, mk: (x: string) => void = () => {}) {
   const S = { name: "My day", first: "my" }, noHub = async () => ({ ok: false }) as Row;
   const timing: Record<string, number> = {};
   // Each list gets 12 seconds (new enquiries 25). A list that is slow or fails uses its last good copy (up to 30 minutes old), so it never holds up My Day.
   const safe = async (n: string, f: () => Promise<Row>, limit = 12000): Promise<Row | null> => {
-    const t = Date.now(); let timer: ReturnType<typeof setTimeout> | undefined;
+    const t = Date.now(); let timer: ReturnType<typeof setTimeout> | undefined; mk(n + ">");
     try {
       // the copy is saved whenever the list finishes, even after My Day has answered, so the next My Day has it
       const run = f().then(async (r) => { if (r && r.ok !== false) await sql`insert into ama_os.cache (key, data, at) values (${"myday_" + n}, ${sql.json(r as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`.catch(() => {}); return r; }).catch(() => null);
@@ -126,7 +126,7 @@ export async function mydayQueues(parts: Parts) {
       if (r && r.ok !== false) return r;
       const old = await sql`select data, at from ama_os.cache where key = ${"myday_" + n} and at > now() - interval '30 minutes'`;
       timing[n + "_saved"] = 1; return old.length ? old[0].data as Row : null;
-    } catch (_) { return null; } finally { clearTimeout(timer); timing[n] = Date.now() - t; }
+    } catch (_) { return null; } finally { clearTimeout(timer); timing[n] = Date.now() - t; mk(n + "<"); }
   };
   // the three that wait on GHL run side by side; the six that only read AMA OS's own copy follow (each takes well under a second)
   const [rep, fu, ch] = await Promise.all([safe("reply", () => replyList(), 25000), safe("follow", () => followupList(S, { dry: true })), safe("close", () => chaseList(S, noHub))]);
@@ -215,9 +215,9 @@ function plan(who: string, sh: Shift, q: Row[], now: Date, parts: Parts, info: R
 }
 
 /** The whole My Day answer, in the same shape as the hub's myday_ (card scripts come from the hub's MYPLAN.info). */
-export async function myday(name: string, parts: Parts) {
+export async function myday(name: string, parts: Parts, mk: (x: string) => void = () => {}) {
   const who = s(parts.name) || name, info = parts.info ?? {}, now = new Date(), roster = parts.roster ?? [], acts = parts.acts ?? {};
-  const sh = shiftOf(roster, who, now), { q, failed, timing } = await mydayQueues(parts);
+  const sh = shiftOf(roster, who, now), { q, failed, timing } = await mydayQueues(parts, mk);
   const p = plan(who, sh, q, now, parts, info);
   const spam = parts.spam ?? []; if (spam.length) p.cards = p.cards.filter((c) => !spam.includes(s(c.key)));
   const byFirst = (nm: string) => Object.keys(acts).filter((k) => k.toLowerCase().split(" ")[0] === nm.toLowerCase().split(" ")[0]).flatMap((k) => acts[k]);
