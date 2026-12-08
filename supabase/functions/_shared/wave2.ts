@@ -79,7 +79,7 @@ export async function followupDone(b: Row, me: { name: string }) {
 }
 
 /** Put record rows in the hub sheet's order (the hub reads sheets top to bottom; ties keep that order). */
-async function sheetOrder(list: Row[], source: string, keyCol: string) {
+export async function sheetOrder(list: Row[], source: string, keyCol: string) {
   const ord = new Map((await sql`select data->>${keyCol} as id, key from ama_os.mirror where source = ${source}`).map((r) => [s(r.id), Number(String(r.key).slice(1)) || 1e9]));
   list.sort((a, b) => (ord.get(s(a[keyCol])) ?? 1e9) - (ord.get(s(b[keyCol])) ?? 1e9));
   return list;
