@@ -16,6 +16,8 @@ import { absentFamilies, cancelsToAction, holdsToAction, needsReplyCheck, newMem
 import { myday, type Parts } from "../_shared/myday.ts";
 
 let refreshKeyHash = "", refreshKeyAt = 0, bgQueue: Promise<unknown> = Promise.resolve();
+let BG_RUNNING = "";
+const ISOLATE = crypto.randomUUID().slice(0, 6), ISOLATE_AT = Date.now(); // 8 Dec 2026: which server copy answered (diagnostics)
 // 27 Nov 2026 (Mark): Tate tests every new system as it comes across, so he gets each preview too.
 const HUB_OPEN: Record<string, string[]> = { evcal: ["laurie"], reclog: ["sarah"] }; // 8 Dec 2026: the recommendation tool logs each recommendation to the hub (Sarah has the tool before the rest of AMA OS) // 1 Dec 2026 (Mark): Events calendar opened to Laurie
 const HUB_PREVIEW = ["mark", "tate"], HUB_KINDS = ["approvals", "apprhold", "cxapprove", "traindecide", "mywork", "mwtick", "partyupdate", "check", "checksave", "reqlist", "reqact", "trialopts", "trialslots", "trialbook", "hubreq", "shifts", "failpay", "stars", "absvideo", "liveatt", "reflist", "partyhub", "pvlist", "camphub", "stocklist", "stockmove", "links", "ihub", "staff", "trainreq", "ppf", "skills", "myavail", "epblist", "epbtoken", "epbnewstaff", "epbsave", "payroster", "payshift", "payshiftdel", "payextra", "payweek", "payleave", "payleaveact", "paycover", "paycoverset", "paystaff", "payclosed", "headleave", "holdlist", "holdaction", "holdextend", "cxlist", "cxsent", "cxaction", "chaselist", "chaseaction", "followups", "followupdone", "replylist", "replydone", "replyundo", "nmlist", "nmaction", "abslist", "absaction", "abstext", "abslogin", "absnsi", "refaction", "trialinfo", "trialcallback", "trialcall24", "trialmove", "trialremove", "gradelist", "gradesave", "gradefix", "pvbook", "pvstatus", "pvavail", "campupdate", "campapprove", "campswap", "campmove", "efcatt", "efcchecks", "efclive", "efcuse", "camplink", "campcash", "printreq", "evcal", "tcabsenttext", "tcresend", "trialff", "trialinfoev", "trialphones", "cgd", "curr", "mkreq", "reclast", "reclog", "absnsilist", "mvid", "clog", "mdspam", "reqadd", "reqhistory", "holdrecord", "holdreport", "cancel", "caudit", "cxdone", "cxfast", "cxlookup", "retention", "winback", "mcdone", "mclist", "mcstart", "moves", "upclass", "upd", "gcans", "gcask", "gcget", "gcwho", "gnums", "gradepace", "gradesend", "ldg", "prepadd", "preplink", "preplist", "preppaid", "prepsess", "prepview", "pno", "pnotexts", "promo", "xmashub", "partylinks", "partysettings", "partysupplier", "camprefund", "camptexts", "pvaddinst", "shopcancel", "shopcheckout", "shopsales", "shopstatus", "stockitem", "instrday", "ionb", "myaccess", "perflog", "staffcfg", "trainmine", "execaction", "execemail", "execget", "execnote", "gmoney", "mgmt", "mgmtextra", "mgmtpeople", "partners", "ytd", "family", "famnote", "famsearch", "ghlcid", "mediaopt", "stucard", "stuinfo", "docopen", "help", "myday", "todo", "upcoming", "campaddday"];
@@ -345,9 +347,11 @@ Deno.serve(async (req) => {
         // shared web-call queue (also used by the Toolkit's timers) is never held open by a slow refresh.
         const what = String(rb.what ?? ""), school = String(rb.school ?? "");
         const job = (bgQueue = bgQueue.then(async () => {
+          BG_RUNNING = what + "@" + new Date().toISOString().slice(11, 19);
           await sql`insert into ama_os.cache (key, data, at) values ('timer_beat', ${sql.json({ what } as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`;
           await refresh(what, school);
-        }).catch((e) => console.error("refresh", what, String(e))));
+          BG_RUNNING = "";
+        }).catch((e) => { BG_RUNNING = ""; console.error("refresh", what, String(e)); }));
         (globalThis as unknown as { EdgeRuntime?: { waitUntil(p: Promise<unknown>): void } }).EdgeRuntime?.waitUntil(job);
         return json({ ok: true, started: what }, 202);
       }
@@ -405,10 +409,12 @@ Deno.serve(async (req) => {
       const body = (b as { body?: Record<string, unknown> }).body ?? {}, kind = String(body.kind ?? ""), fresh = !!(b as { fresh?: boolean }).fresh;
       // 1 Dec 2026 (Mark): single screens opened to more people before the rest of AMA OS (the hub still checks their permissions)
       // 8 Dec 2026: side-by-side check of a native list against the hub's own answer (ids and field names only, no family details).
+      if (kind === "ping") return json({ ok: true, isolate: ISOLATE, up: Math.round((Date.now() - ISOLATE_AT) / 1000), bg: BG_RUNNING });
       if (kind === "dbactivity" && ["mark", "tate"].includes(me.first)) { // 8 Dec 2026: what the database is busy with (no family data: query text cut to its first words)
         const rows = await sql`select pid, usename, state, wait_event_type, wait_event, extract(epoch from now() - query_start)::int as secs, extract(epoch from now() - xact_start)::int as xact, left(regexp_replace(query, '\s+', ' ', 'g'), 90) as q from pg_stat_activity where datname = current_database() and pid <> pg_backend_pid() order by query_start nulls last`;
         const locks = await sql`select l.pid, l.mode, l.granted, c.relname from pg_locks l left join pg_class c on c.oid = l.relation where not l.granted or c.relname in ('cache','mirror','hub_outbox')`.catch(() => []);
-        return json({ ok: true, rows, locks });
+        const beat = await sql`select data, at from ama_os.cache where key = 'timer_beat'`;
+        return json({ ok: true, rows, locks, beat: beat[0] ?? null, isolate: ISOLATE, up: Math.round((Date.now() - ISOLATE_AT) / 1000) });
       }
       if (kind === "chasetime" && ["mark", "tate"].includes(me.first)) { // 8 Dec 2026: time each step of Close the sale
         const t: Record<string, number> = {}, T = Date.now(), { chaseOpps } = await import("../_shared/ghl.ts");
