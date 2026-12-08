@@ -115,20 +115,21 @@ export type Parts = { ok?: boolean; error?: string; name?: string; info?: Row; g
 export async function mydayQueues(parts: Parts) {
   const S = { name: "My day", first: "my" }, noHub = async () => ({ ok: false }) as Row;
   const timing: Record<string, number> = {};
-  // Each list gets 10 seconds. A list that is slow or fails uses its last good copy (up to 30 minutes old), so it never holds up My Day.
-  const safe = async (n: string, f: () => Promise<Row>): Promise<Row | null> => {
+  // Each list gets 12 seconds (new enquiries 25). A list that is slow or fails uses its last good copy (up to 30 minutes old), so it never holds up My Day.
+  const safe = async (n: string, f: () => Promise<Row>, limit = 12000): Promise<Row | null> => {
     const t = Date.now(); let timer: ReturnType<typeof setTimeout> | undefined;
     try {
       // the copy is saved whenever the list finishes, even after My Day has answered, so the next My Day has it
-      const run = f().then((r) => { if (r && r.ok !== false) sql`insert into ama_os.cache (key, data, at) values (${"myday_" + n}, ${sql.json(r as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`.catch(() => {}); return r; }).catch(() => null);
-      const r = await Promise.race([run, new Promise<null>((ok) => { timer = setTimeout(() => ok(null), 10000); })]);
+      const run = f().then(async (r) => { if (r && r.ok !== false) await sql`insert into ama_os.cache (key, data, at) values (${"myday_" + n}, ${sql.json(r as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`.catch(() => {}); return r; }).catch(() => null);
+      const rt = (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime; if (rt) rt.waitUntil(run); // finishes and saves even after My Day has answered
+      const r = await Promise.race([run, new Promise<null>((ok) => { timer = setTimeout(() => ok(null), limit); })]);
       if (r && r.ok !== false) return r;
       const old = await sql`select data, at from ama_os.cache where key = ${"myday_" + n} and at > now() - interval '30 minutes'`;
       timing[n + "_saved"] = 1; return old.length ? old[0].data as Row : null;
     } catch (_) { return null; } finally { clearTimeout(timer); timing[n] = Date.now() - t; }
   };
   // the three that wait on GHL run side by side; the six that only read AMA OS's own copy follow (each takes well under a second)
-  const [rep, fu, ch] = await Promise.all([safe("reply", () => replyList()), safe("follow", () => followupList(S, { dry: true })), safe("close", () => chaseList(S, noHub))]);
+  const [rep, fu, ch] = await Promise.all([safe("reply", () => replyList(), 25000), safe("follow", () => followupList(S, { dry: true })), safe("close", () => chaseList(S, noHub))]);
   const nm = await safe("newmem", () => newMemberList(S)), ab = await safe("absent", () => absentList(S, { dry: true })), rf = await safe("ref", () => referralList());
   const rq = await safe("req", () => requestList({})), hl = await safe("hold", () => holdList()), cx = await safe("cx", () => cancelList());
   const hubG = new Map(((parts.groups ?? []) as Row[]).map((g) => [s(g.k), g]));

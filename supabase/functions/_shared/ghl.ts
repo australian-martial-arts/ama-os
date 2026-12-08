@@ -55,7 +55,7 @@ type Contact = { name: string; tags: string[]; kids: string[] };
 
 /** GHL trial events from 60 days back to 15 ahead (cached 3 minutes), shared by the trial list and trial numbers. */
 async function trialEvents(from: number, to: number, key = "ghl_trial_events") {
-  return await cached(key, 180, async () => {
+  return await cached(key, key === "ghl_trial_events_reply" ? 600 : 180, async () => { // 8 Dec 2026: the enquiry check's wide window is kept 10 minutes (it is slow to fetch)
     const groups = ((await ghl("/calendars/groups", { locationId: LOCATION })).groups ?? []) as { id: string; name: string }[];
     const cals = ((await ghl("/calendars/", { locationId: LOCATION })).calendars ?? []) as { id: string; name: string }[];
     const calName: Record<string, string> = Object.fromEntries(cals.map((c) => [c.id, c.name]));
