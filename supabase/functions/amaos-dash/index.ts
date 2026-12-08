@@ -393,6 +393,11 @@ Deno.serve(async (req) => {
       if (pb.act === "pushtest") return json(await notify([me.first], { title: "AMA OS", body: "Alerts are on for this device. Staff alerts will come here instead of by text.", url: "/", tag: "test" }));
       return json({ ok: false, error: "Unknown" });
     }
+    if (b.act === "migration") { // 8 Dec 2026 (Mark): the live progress bar at the top of AMA OS, Mark and Tate only
+      if (!["mark", "tate"].includes(me.first)) return json({ ok: false }, 403);
+      const { MIGRATION } = await import("../_shared/migration.ts");
+      return json({ ok: true, ...MIGRATION, nativeSwitches: Object.values(NATIVE).filter(Boolean).length });
+    }
     if (b.act === "access" || b.act === "accessset") {
       if (!["mark", "tate"].includes(me.first)) return json({ ok: false, error: "Only Mark and Tate can change who uses AMA OS." }, 403); // 8 Dec 2026 (Mark): Tate full access
       if (b.act === "accessset") {

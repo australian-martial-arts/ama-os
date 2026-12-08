@@ -51,6 +51,13 @@
     .sd-i.hub span { color: var(--ink-3); } .sd-i.hub em { background: transparent; color: var(--ink-3); border: 1px solid var(--line-2); font-weight: 600; }
     .side .foot { border-top: 1px solid var(--line); padding: 10px 14px; font-size: 12px; color: var(--ink-3); }
     .main { margin-left: 232px; padding: 18px 22px 60px; max-width: 1400px; }
+    #migBar { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; margin: -6px 0 16px; }
+    #migBar .migHead { all: unset; display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; width: 100%; cursor: pointer; color: var(--ink); font-size: 14px; }
+    #migBar .migNums { color: var(--ink-2); font-size: 13px; } #migBar .migChev { margin-left: auto; color: var(--ink-3); }
+    #migBar .migTrack { display: flex; height: 10px; border-radius: 6px; overflow: hidden; margin: 8px 0 6px; background: var(--line); } #migBar .migTrack span { display: block; height: 100%; }
+    #migBar .migSub { color: var(--ink-3); font-size: 12px; }
+    #migBar .migMore { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-top: 10px; font-size: 13px; color: var(--ink-2); }
+    #migBar .migMore ol, #migBar .migMore ul { margin: 4px 0 0; padding-left: 18px; } #migBar .migMore p { margin: 4px 0; } #migBar .migMore li span { color: var(--ink-3); }
     .bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; background: linear-gradient(135deg, #1B7A3D 0%, #14592d 100%); border-radius: 16px; padding: 12px 14px; color: #fff; box-shadow: 0 6px 18px rgba(20,60,35,.15); margin-bottom: 18px; }
     .bar img { width: 52px; height: 52px; filter: drop-shadow(0 1px 2px rgba(0,0,0,.25)); } .bar .brand { color: #fff; font-size: 24px; font-weight: 500; } .bar .brand span { color: var(--gold); }
     .bar form { flex: 1; min-width: 220px; position: relative; } .bar form input { width: 100%; border: 0; border-radius: 12px; padding: 12px 14px 12px 40px; background: #fff; color: #15241b; }
@@ -251,6 +258,7 @@
         <span class="me" id="barName"></span>
         <button type="button" class="hbtn" id="themeBtn">Dark</button>
       </header>
+      <div id="migBar" hidden></div>
       <button class="btn" type="button" id="pkAddBtn" hidden style="margin-bottom:12px">Add a passkey on this device (Face ID / fingerprint)</button>
       <section id="tabDash"><p class="note">Loading…</p></section>
       <section id="tabMgmt" hidden></section>
@@ -311,7 +319,7 @@
     var sb = supabase.createClient(C.supabaseUrl, C.supabaseAnonKey, { auth: { persistSession: true, detectSessionInUrl: true } });
     var email = '', justSignedIn = false, mfaFactor = null, mfaChallenge = null, idleTimer = null;
     var IDLE_MIN = 30; // shared front-desk computers: sign out after 30 minutes with no activity (8 Dec 2026: this device only; it used to end the person's sign-in on every device)
-    function idle() { clearTimeout(idleTimer); idleTimer = setTimeout(function () { setStep(''); try { Object.keys(localStorage).forEach(function (k) { if (k.indexOf('amaosDash:') === 0 || k.indexOf('osswr:') === 0) localStorage.removeItem(k); }); } catch (e) {} sb.auth.signOut({ scope: 'local' }).then(function () { show('stepEmail'); msg('Signed out after ' + IDLE_MIN + ' minutes of no activity.'); }); }, IDLE_MIN * 60000); }
+    function idle() { clearTimeout(idleTimer); idleTimer = setTimeout(function () { setStep(''); try { Object.keys(localStorage).forEach(function (k) { if (k.indexOf('amaosDash:') === 0 || k.indexOf('osswr:') === 0 || k === 'amaosMig') localStorage.removeItem(k); }); } catch (e) {} sb.auth.signOut({ scope: 'local' }).then(function () { show('stepEmail'); msg('Signed out after ' + IDLE_MIN + ' minutes of no activity.'); }); }, IDLE_MIN * 60000); }
     ['click', 'keydown', 'touchstart', 'scroll'].forEach(function (ev) { document.addEventListener(ev, function () { if (!$('stepIn').hidden) idle(); }, { passive: true }); });
     function getStep() { try { return sessionStorage.getItem('amaosStepup') || ''; } catch (e) { return ''; } }
     function setStep(t) { try { if (t) sessionStorage.setItem('amaosStepup', t); else { sessionStorage.removeItem('amaosStepup'); sessionStorage.removeItem('amaosDash'); sessionStorage.removeItem('amaosPlace'); } } catch (e) {} }
@@ -677,7 +685,24 @@
       ME = { name: j.name, role: j.role, first: String(j.name || '').trim().split(/\s+/)[0].toLowerCase() };
       window.AMA_HUB_USER = { name: j.name, role: j.hubRole || j.role }; // 7 Dec 2026: for the hub screens running inside AMA OS (hubscreens.js)
       $('whoName').textContent = j.name; $('whoRole').textContent = (ROLE[j.role] || j.role); $('barName').textContent = String(j.name || '').split(' ')[0];
-      themeLabel(); show('stepIn'); msg(''); go('home'); loadDash();
+      themeLabel(); show('stepIn'); msg(''); go('home'); loadDash(); loadMig();
+    }
+    /* 8 Dec 2026 (Mark): live "moving to AMA OS" bar at the top, Mark and Tate only. Updated with every build; refreshes every 2 minutes. */
+    var MIG_OPEN = false;
+    function loadMig() {
+      if (!ME || ['mark', 'tate'].indexOf(ME.first) < 0) { $('migBar').hidden = true; return; }
+      var paint = function (m) {
+        var el = $('migBar'); if (!m || !m.ok) return; var A = m.actions, pc = function (n) { return (100 * n / A.total).toFixed(1) + '%'; };
+        var seg = function (n, c, t) { return '<span title="' + esc(t) + '" style="width:' + pc(n) + ';background:' + c + '"></span>'; };
+        el.innerHTML = '<button type="button" class="migHead" aria-expanded="' + MIG_OPEN + '"><b>Moving to AMA OS</b><span class="migNums"><b>' + Math.round(100 * (A.native + A.viaHub) / A.total) + '%</b> works in AMA OS · <b>' + A.native + '</b> native · <b>' + A.viaHub + '</b> run by the hub · <b>' + A.hubOnly + '</b> not moved</span><span class="migChev">' + (MIG_OPEN ? '▴' : '▾') + '</span></button>'
+          + '<div class="migTrack">' + seg(A.native, '#1B7A3D', 'Native: AMA OS does it') + seg(A.viaHub, '#ffd600', 'Works from AMA OS, the hub does it') + seg(A.hubOnly, 'var(--line-2)', 'Not in AMA OS yet') + '</div>'
+          + '<div class="migSub">Daily lists ' + m.lists.native + '/' + m.lists.total + ' native · Timers ' + m.timers.moved + '/' + m.timers.total + ' moved · Texts and emails ' + m.automations.moved + '/' + m.automations.total + ' moved · Updated ' + esc(new Date(m.at).toLocaleString('en-AU', { weekday: 'short', hour: 'numeric', minute: '2-digit' })) + '</div>'
+          + (MIG_OPEN ? '<div class="migMore"><div><b>Next</b><ol>' + m.next.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ol></div><div><b>Latest</b><ul>' + m.recent.map(function (x) { return '<li><span>' + esc(x.at) + '</span> ' + esc(x.what) + '</li>'; }).join('') + '</ul></div><div><b>Connected</b><p>' + esc(m.connections.join(', ')) + '</p><p>' + esc(m.friday) + '</p></div></div>' : '');
+        el.hidden = false; el.querySelector('.migHead').onclick = function () { MIG_OPEN = !MIG_OPEN; paint(m); };
+      };
+      try { var c = JSON.parse(localStorage.getItem('amaosMig') || 'null'); if (c) paint(c); } catch (e) {}
+      var get = function () { api('amaos-dash', { act: 'migration' }).then(function (m) { if (m && m.ok) { try { localStorage.setItem('amaosMig', JSON.stringify(m)); } catch (e) {} paint(m); } }).catch(function () {}); };
+      get(); if (!window.__migT) window.__migT = setInterval(function () { if (document.visibilityState === 'visible') get(); }, 120000);
     }
 
     /* ---------- Home (Needs you now, This week, Today's trials) and the management dashboard ---------- */
@@ -2484,7 +2509,7 @@
         .catch(function (e) { $('pkAddBtn').disabled = false; msg((e && e.message && !/NotAllowed|abort/i.test(e.name || '')) ? e.message : 'Passkey set-up cancelled.', 'err'); });
     };
     $('backBtn').onclick = function () { show('stepEmail'); msg(''); };
-    $('outBtn').onclick = function () { try { sessionStorage.removeItem('amaosDash'); Object.keys(localStorage).forEach(function (k) { if (k.indexOf('amaosDash:') === 0 || k.indexOf('osswr:') === 0) localStorage.removeItem(k); }); } catch (e) {} /* 8 Dec 2026: saved copies leave with the person */ setStep(''); sb.auth.signOut({ scope: 'local' }).then(function () { show('stepEmail'); msg('Signed out.'); pkGate(); }); };
+    $('outBtn').onclick = function () { try { sessionStorage.removeItem('amaosDash'); Object.keys(localStorage).forEach(function (k) { if (k.indexOf('amaosDash:') === 0 || k.indexOf('osswr:') === 0 || k === 'amaosMig') localStorage.removeItem(k); }); } catch (e) {} /* 8 Dec 2026: saved copies leave with the person */ setStep(''); sb.auth.signOut({ scope: 'local' }).then(function () { show('stepEmail'); msg('Signed out.'); pkGate(); }); };
 
     whoAmI();
   })();
