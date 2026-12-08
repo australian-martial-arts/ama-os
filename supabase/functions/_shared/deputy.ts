@@ -40,7 +40,7 @@ const hm = (u: number) => AU({ timeZone: TZ, hour: "numeric", minute: "2-digit",
 const payFmt = (u: number) => fmtDay(new Date(u * 1000).toISOString()) + ", " + hm(u); // hub payFmt_ "EEE d MMM, h:mma"
 type Unit = { id: number; name: string; school: string; co: number };
 let META: { at: number; names: Record<string, string>; school: Record<string, string>; rules: Record<string, string>; units: Unit[]; people: { id: number; name: string }[]; schools: { id: number; name: string }[] } | null = null;
-async function meta() { // hub payMeta_ + payLeaveRules_ (10 minutes)
+export async function meta() { // hub payMeta_ + payLeaveRules_ (10 minutes)
   if (META && Date.now() - META.at < 600000) return META;
   const [cos, units, emps, rules] = await Promise.all([dep("resource/Company"), dep("resource/OperationalUnit"), depAll("Employee", { s1: { field: "Active", type: "eq", data: true } }), dep("resource/LeaveRules")]) as Record<string, unknown>[][];
   const co: Record<string, string> = {}; cos.forEach((c) => { if (c.Active !== false) co[String(c.Id)] = String(c.CompanyName).replace(/^Australian Martial Arts Academy\s*/, "") || String(c.CompanyName); });

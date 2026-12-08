@@ -26075,6 +26075,7 @@ function amaosOutboxTick() {
     const ss = SpreadsheetApp.openById(HOLD.sheetId), done = [];
     items.forEach(function (it) {
       try {
+        if (it.op === 'prop') { /* 8 Dec 2026: a setting AMA OS now owns (staff settings), copied into the hub's own settings */ if (['STAFFCFG'].indexOf(String(it.record_id)) < 0) throw new Error('Setting not allowed: ' + it.record_id); PropertiesService.getScriptProperties().setProperty(String(it.record_id), JSON.stringify(it.fields || {})); done.push({ id: it.id, result: 'ok' }); return; }
         const sh = ss.getSheetByName(String(it.tab)); if (!sh) throw new Error('No tab ' + it.tab);
         const H = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(function (h) { return String(h).trim(); });
         const byRow = it.key_col === '_row', kc = byRow ? -1 : H.indexOf(String(it.key_col || 'Request ID')); if (!byRow && kc < 0) throw new Error('No column ' + it.key_col); // 7 Dec 2026: '_row' = a sheet row number (Absentees has no ID column)
@@ -26094,7 +26095,8 @@ function amaosOutboxTick() {
       } catch (e) { done.push({ id: it.id, result: String(e.message || e).slice(0, 400) }); }
     });
     post({ outbox: 'done', done: done });
-    const tabs = {}; items.forEach(function (it) { tabs[it.tab] = 1; }); Object.keys(tabs).forEach(function (t) { try { amaosSyncTab_(t); } catch (e) { } }); // send the updated tabs straight back
+    if (items.some(function (it) { return it.op === 'prop'; })) { try { amaosTicksPush_(); } catch (e) { } }
+    const tabs = {}; items.forEach(function (it) { if (it.op !== 'prop') tabs[it.tab] = 1; }); Object.keys(tabs).forEach(function (t) { try { amaosSyncTab_(t); } catch (e) { } }); // send the updated tabs straight back
   } finally { lock.releaseLock(); }
 }
 function amaosHoldsPush() {
