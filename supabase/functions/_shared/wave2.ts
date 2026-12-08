@@ -105,15 +105,19 @@ export async function approvalList(me: { first: string }, hubItems: () => Promis
       words: s(v["In their words"]).slice(0, 400), age: ageOf(v["Logged at"]), yes: "Approve hold", no: "Decline" });
   }
   let hub: Row[] = [];
+  const T0 = Date.now(), tm: Record<string, number> = {};
   if (leaveItems) {
     if (me.first === APPR.train) { // Mark's training sign-offs (hub approvalsList_, "Training requests" tab); the hub is asked only until that tab has arrived
       const tr = await tab("Training requests", "Request ID").catch(() => [] as Row[]);
-      if (tr.length) hub = tr.filter((r) => s(r["Status"]) === "requested").map((r) => ({ kind: "train", id: s(r["Request ID"]), area: "Training", title: s(r["Name"]) + ": " + s(r["Program"]), school: "",
+      const seen = tr.length || (await sql`select 1 from ama_os.mirror_runs where source = 'Training requests' limit 1`.catch(() => [])).length > 0; // the hub has sent the tab (even with no rows)
+      tm.train = Date.now() - T0;
+      if (seen) hub = tr.filter((r) => s(r["Status"]) === "requested").map((r) => ({ kind: "train", id: s(r["Request ID"]), area: "Training", title: s(r["Name"]) + ": " + s(r["Program"]), school: "",
         detail: s(r["Name"]) + " (" + (s(r["Role"]) || "staff") + ") asked for free access to the " + s(r["Program"]) + ". Give access in Martial Arts Mentors, then tap Access given.", age: ageOf(r["Requested at"]), yes: "Access given", no: "Not now" }));
-      else { try { hub = await hubItems(); } catch { /* hub busy */ } }
+      else { try { hub = await hubItems(); tm.hub = Date.now() - T0; } catch { /* hub busy */ } }
     }
     if (APPR.pay.includes(me.first)) {
       try { (await leaveItems()).forEach((x) => out.push(x)); } catch { /* Deputy busy: cancels and holds still show */ }
+      tm.deputy = Date.now() - T0;
       try { // head instructors' leave still waiting for Grand Master's text reply (hub headLeaveItems_, "Head leave" tab)
         const t = today();
         for (const r of await tab("Head leave", "ID")) {
@@ -129,7 +133,7 @@ export async function approvalList(me: { first: string }, hubItems: () => Promis
   }
   out.sort((a, b) => Number(b.age || 0) - Number(a.age || 0));
   hub.filter((x) => s(x.kind) === "train").forEach((x) => out.push(x)); // the hub adds training requests after sorting
-  return { ok: true, items: out, native: true };
+  return { ok: true, items: out, native: true, timing: tm };
 }
 
 // ---------------- Replies to action: new enquiries nobody has answered (hub hubReplyList_ / hubReplyDone_ / hubReplyUndo_) ----------------
