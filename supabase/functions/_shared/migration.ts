@@ -1,8 +1,8 @@
 // 8 Dec 2026 (Mark): the live "moving to AMA OS" bar at the top of AMA OS (Mark and Tate only). Update with every build,
 // together with the Progress tracker in the Claude Doc "Hub to AMA OS: what's left to move".
 export const MIGRATION = {
-  at: "2026-12-08T22:50:00+11:00",
-  actions: { total: 235, native: 86, viaHub: 104, hubOnly: 45 }, // hub actions: done by AMA OS itself / work from AMA OS but the hub does it / not in AMA OS yet
+  at: "2026-12-09T09:15:00+11:00",
+  actions: { total: 235, native: 87, viaHub: 103, hubOnly: 45 }, // hub actions: done by AMA OS itself / work from AMA OS but the hub does it / not in AMA OS yet
   lists: { native: 18, total: 18 }, // daily staff lists
   timers: { moved: 0, total: 26 },
   automations: { moved: 0, total: 21 },
@@ -10,6 +10,7 @@ export const MIGRATION = {
   friday: "Fri 11 Dec: every staff member works in AMA OS",
   next: ["Holds and cancellations actions", "Texts and timers move from the hub (from 14 Dec)"],
   recent: [
+    { at: "Wed 9 Dec, 9:15am", what: "Class audits now done by AMA OS (identical to the hub). Family page and Find a family built by AMA OS: Find a family identical on 5 searches; 15 family pages identical (names, students, holds, cancellations, trials, signed documents, GHL messages). On for Mark and Tate first." },
     { at: "Tue 8 Dec, 10:50pm", what: "Contact log on the call screens done by AMA OS (each card's calls, who's on which call, who's working, today's tally). Mark's end-of-shift check now comes as an AMA OS alert with OK / what happened at the top of AMA OS (others still by text). Hub v578." },
     { at: "Tue 8 Dec, 10:35pm", what: "Personal to-do lists owned by AMA OS (each person's hub list comes across the first time they open it). Class audits built; they switch over by themselves once the hub sends Staff profiles and Class audits (from 6:30am)." },
     { at: "Tue 8 Dec, 10:25pm", what: "Stock changes done by AMA OS: sold, grading, given out, received, moved between schools, damaged or lost, counts, and admin price / reorder / hide / new item. Two people saving at once never overwrite each other." },
