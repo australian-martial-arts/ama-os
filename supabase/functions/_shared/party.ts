@@ -98,7 +98,8 @@ function score(ps: Row[]) {
 
 export async function partyHub(who: { name: string }, tab: Tab, people: { id: number; name: string }[]) {
   const ps = await rows(tab), staff = await staffList(tab, people), av = await availMap(tab), sl = await slots(ps, tab, staff, av.m, { all: true });
-  const sup = (await tab("Party suppliers", "Name")).map((r) => ({ row: r._row, type: r["Type"] ?? "", name: r["Name"] ?? "", contact: r["Contact"] ?? "", phone: r["Phone"] ?? "", email: r["Email"] ?? "", link: r["Link"] ?? "", orderBy: r["Order by (days before)"] ?? "", notes: r["Notes"] ?? "", active: r["Active"] !== false }));
+  const supRows = await tab("Party suppliers", "Name"); if (!supRows.length) throw new Error("suppliers not copied to AMA OS yet"); // the hub always has at least its 3 starting suppliers
+  const sup = supRows.map((r) => ({ row: r._row, type: r["Type"] ?? "", name: r["Name"] ?? "", contact: r["Contact"] ?? "", phone: r["Phone"] ?? "", email: r["Email"] ?? "", link: r["Link"] ?? "", orderBy: r["Order by (days before)"] ?? "", notes: r["Notes"] ?? "", active: r["Active"] !== false }));
   const today = new Date(ymdOf(new Date()) + "T12:00:00Z").getTime();
   const parties = ps.map((p) => {
     let ck = {}; try { ck = JSON.parse(s(p.Checklist) || "{}"); } catch { /* */ }
