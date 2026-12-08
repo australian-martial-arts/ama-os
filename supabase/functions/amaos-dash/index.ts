@@ -24,7 +24,7 @@ import { efcWriteCheck } from "../_shared/efc.ts";
 import { efcAtt } from "../_shared/efcatt.ts";
 import { staffSettings } from "../_shared/staffcfg.ts";
 import { classAudit } from "../_shared/caudit.ts";
-import { famNote, trainDecide, trainMine, trainReq } from "../_shared/misc.ts";
+import { famNote, todo, trainDecide, trainMine, trainReq } from "../_shared/misc.ts";
 import { partyHub, partySettings, partySupplier, partyUpdate } from "../_shared/party.ts";
 import { meta as deputyMeta } from "../_shared/deputy.ts";
 import { cxDone, cxLookup, holdRecord, holdReport, mcList, reqHistory } from "../_shared/history.ts";
@@ -623,6 +623,7 @@ Deno.serve(async (req) => {
       if (NATIVE.stockwrite && kind === "stockitem") return await wrote(await stockItem({ name: String(me.name) }, hubRole, body).catch((e) => ({ ok: false, error: "Not saved: " + String((e as Error).message ?? e).slice(0, 120) })));
       if (NATIVE.misc && kind === "caudit") { const r = await classAudit({ name: String(me.name) }, body, tab).catch((e) => String(body.act ?? "") === "add" ? { ok: false, error: "Not saved: " + String((e as Error).message ?? e).slice(0, 120) } : null);
         if (r) return String(body.act ?? "") === "add" ? await wrote(r) : json(r); } // 8 Dec 2026: class audits done by AMA OS
+      if (NATIVE.misc && kind === "todo") return json(await todo({ name: String(me.name) }, body, () => hubCall(me.name, String(me.login ?? ""), { kind: "todo", act: "list" }) as Promise<Record<string, unknown>>).catch((e) => ({ ok: false, error: "Not saved: " + String((e as Error).message ?? e).slice(0, 120) }))); // 8 Dec 2026: to-do lists owned by AMA OS
       if (NATIVE.misc && kind === "trainmine") return json(await trainMine({ name: String(me.name) }, tab)); // 8 Dec 2026: training access + family notes done by AMA OS
       if (NATIVE.misc && kind === "trainreq") return await wrote(await trainReq({ name: String(me.name), role: hubRole }, body, tab).catch((e) => ({ ok: false, error: "Not saved: " + String((e as Error).message ?? e).slice(0, 120) })));
       if (NATIVE.misc && kind === "traindecide") return await wrote(await trainDecide({ name: String(me.name) }, body, tab).catch((e) => ({ ok: false, error: "Not saved: " + String((e as Error).message ?? e).slice(0, 120) })));

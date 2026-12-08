@@ -47,3 +47,24 @@ export async function famNote(who: { name: string }, b: Row) {
     headers: { Authorization: "Bearer " + (await secretKey("GHL_TOKEN")), Version: "2021-07-28", Accept: "application/json", "content-type": "application/json" }, body: JSON.stringify({ body: text + "\n\n(" + who.name + ", AMA OS)" }) });
   return r.ok ? { ok: true } : { ok: false, error: "GHL did not save the note." };
 }
+
+/* 8 Dec 2026 (Mark): personal to-do lists owned by AMA OS (hub todo_). The first time someone opens theirs, their hub list is brought
+   across once; from then on AMA OS keeps it (ama_os.cache "todo_<name>"). Ticked items drop off after 2 days; up to 60 kept. */
+export async function todo(who: { name: string }, b: Row, fromHub: () => Promise<Row>) {
+  if (!who?.name) return { ok: false, error: "Sign in again." };
+  const key = "todo_" + s(who.name).toLowerCase().replace(/[^a-z0-9]+/g, "_").slice(0, 40), now = Date.now();
+  return await sql.begin(async (tx) => {
+    await tx`select pg_advisory_xact_lock(hashtext(${key}))`;
+    const have = await tx`select data from ama_os.cache where key = ${key}`;
+    let list: { id: string; text: string; at: number; done: number }[];
+    if (have.length) list = ((have[0].data as Row).items as typeof list) || [];
+    else { const h = await fromHub().catch(() => null); if (!h || !h.ok) return { ok: false, error: "Could not load your list. Try again." }; list = (h.items as typeof list) || []; }
+    const act = s(b.act || "list");
+    if (act === "add") { const text = s(b.text).replace(/\s+/g, " ").trim().slice(0, 200); if (!text) return { ok: false, error: "Type the to-do first." }; list.push({ id: crypto.randomUUID().slice(0, 8), text, at: now, done: 0 }); }
+    else if (act === "done" || act === "undo") list.forEach((t) => { if (t.id === b.id) t.done = act === "done" ? now : 0; });
+    else if (act === "del") list = list.filter((t) => t.id !== b.id);
+    list = list.filter((t) => !t.done || now - t.done < 2 * 864e5).slice(-60);
+    if (act !== "list" || !have.length) await tx`insert into ama_os.cache (key, data, at) values (${key}, ${tx.json({ items: list } as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`;
+    return { ok: true, items: list };
+  });
+}
