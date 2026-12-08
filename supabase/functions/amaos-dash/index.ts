@@ -759,6 +759,37 @@ Deno.serve(async (req) => {
       return json({ ok: true, status: tr.status });
     }
     if (b.act === "list") return json(await list(String((b as { kind?: string }).kind ?? ""), money, mgmt || me.role === "owner"));
+    if (b.act === "famq") { // 8 Dec 2026 (Tate): Find a family as you type, from AMA OS's own EFC copy (refreshed from EFC through the day and every night)
+      // plus the hub's trial bookings, searched in the database so only the matches come back. The family card itself still opens through the hub.
+      const q = String((b as { q?: string }).q ?? "").trim(), ql = q.toLowerCase().replace(/[%_\\]/g, ""), qd = q.replace(/\D/g, "");
+      if (ql.length < 2 && qd.length < 6) return json({ ok: true, items: [] });
+      const like = "%" + ql + "%", dl = "%" + qd.slice(-9) + "%", byNum = qd.length >= 6, byName = ql.replace(/[^a-z]/g, "").length >= 2;
+      const rows = await sql`
+        select 'efc' as src, m->>'Student' as kid, m->>'Parent' as parent, m->>'Mobile' as mobile, m->>'School' as school
+        from ama_os.cache c cross join lateral jsonb_array_elements(c.data->'rows') m
+        where c.key like 'efc_school_%' and ((${byNum} and regexp_replace(coalesce(m->>'Mobile', ''), '[^0-9]', '', 'g') like ${dl})
+          or (${byName} and (lower(coalesce(m->>'Student', '')) like ${like} or lower(coalesce(m->>'Parent', '')) like ${like} or lower(coalesce(m->>'Email', '')) like ${like} or lower(coalesce(m->>'Reference', '')) like ${like})))
+        union all
+        select 'trial', data->>'Child', data->>'Parent', data->>'Mobile', data->>'School' from ama_os.mirror
+        where source = 'Hub trial bookings' and ((${byNum} and regexp_replace(coalesce(data->>'Mobile', ''), '[^0-9]', '', 'g') like ${dl})
+          or (${byName} and (lower(coalesce(data->>'Child', '')) like ${like} or lower(coalesce(data->>'Parent', '')) like ${like})))
+        limit 300`;
+      const fams = new Map<string, { key: string; title: string; mobile: string; school: string; kids: string[]; srcs: string[]; rank: number }>();
+      for (const r of rows) {
+        const m9 = last9(r.mobile); if (m9.length !== 9) continue; // the family card is found by mobile
+        const f = fams.get(m9) ?? { key: "0" + m9, title: "", mobile: "0" + m9.replace(/^(\d{3})(\d{3})(\d{3})$/, "$1 $2 $3"), school: "", kids: [], srcs: [], rank: 9 };
+        const parent = String(r.parent ?? "").trim(), kid = String(r.kid ?? "").trim();
+        if (!f.title || (r.src === "efc" && parent)) f.title = parent || f.title || kid;
+        if (!f.school && r.school) f.school = String(r.school);
+        if (kid && !f.kids.some((k) => k.toLowerCase() === kid.toLowerCase())) f.kids.push(kid);
+        const src = r.src === "efc" ? "efcparent" : "trial"; if (!f.srcs.includes(src)) f.srcs.push(src);
+        const words = (parent + " " + kid).toLowerCase().split(/\s+/);
+        f.rank = Math.min(f.rank, byNum ? 0 : words.some((w) => w.startsWith(ql)) ? 1 : 2) - (r.src === "efc" ? 0.5 : 0);
+        fams.set(m9, f);
+      }
+      const items = [...fams.values()].sort((x, y) => x.rank - y.rank || x.title.localeCompare(y.title)).slice(0, 30).map(({ rank: _r, ...f }) => f);
+      return json({ ok: true, items, more: fams.size > 30 });
+    }
     if (b.act === "find") {
       const q = String(b.q ?? "").trim().slice(0, 60);
       if (q.replace(/\s/g, "").length < 2) return json({ ok: false, error: "Type at least 2 letters, or a mobile number." });
