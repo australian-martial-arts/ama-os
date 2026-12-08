@@ -64,7 +64,7 @@ async function notesFor(tab: Tab, cid: string) {
   const rows = (await tab("Hub trial bookings", "Event ID")).filter((r) => s(r["Contact ID"]) === cid); const r = rows[rows.length - 1]; if (!r) return null;
   const g = (h: string) => { const v = s(r[h]); return /^\d{4}-\d{2}-\d{2}T/.test(v) ? new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date(v)) : v; };
   const dob = g("Dates of birth").split(", "), mem = g("Rec membership").split(" + ");
-  return { by: r["Booked by"], whyCat: r["Why category"], why: r["Why"], rec: r["Recommendation notes"], ff: { whyCat: g("Why category"), why: g("Why"), rec: g("Recommendation notes"), whyNow: g("Why now"), score: g("Importance"), tf: g("Timeframe"), dm: g("Decision maker"), dmAt: g("Decision maker at trial"),
+  return { by: s(r["Booked by"]), whyCat: s(r["Why category"]), why: s(r["Why"]), rec: s(r["Recommendation notes"]), ff: { whyCat: g("Why category"), why: g("Why"), rec: g("Recommendation notes"), whyNow: g("Why now"), score: g("Importance"), tf: g("Timeframe"), dm: g("Decision maker"), dmAt: g("Decision maker at trial"),
     dob1: dob[0] || "", dob2: dob[1] || "", exp: g("Experience"), days: g("Days and times"), heard: g("How they heard"), ref: g("Referred by"), know: g("Good to know"), mem1: mem[0] || "", mem2: mem[1] || "", promo: g("Rec promotion") } };
 }
 export async function trialInfo(b: Row, tab: Tab) {
