@@ -66,6 +66,13 @@
     .sd-none { font-size: 13px; color: var(--ink-3); padding: 10px; }
     .side .foot { border-top: 1px solid var(--line); padding: 10px 14px; font-size: 12px; color: var(--ink-3); }
     .main { margin-left: 232px; padding: 18px 22px 60px; max-width: 1400px; }
+    #tabLa .la-cls summary .a { white-space: normal; } #tabLa .la-now { font-size: 11px; font-weight: 700; color: #1B7A3D; border: 1px solid #1B7A3D; border-radius: 999px; padding: 1px 8px; margin-left: 6px; }
+    #tabLa .la-body { padding: 0 4px 10px; } #tabLa .la-grp { margin: 12px 0 6px; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #b38f00; }
+    :root[data-theme="dark"] #tabLa .la-grp { color: #ffd600; } :root[data-theme="dark"] #tabLa .la-now { color: #7ee2a0; border-color: #2e5c3e; }
+    #tabLa .la-ppl { display: flex; flex-wrap: wrap; gap: 6px; } #tabLa .la-p { background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; font-size: 13px; }
+    #tabLa .la-p i, #tabLa .la-u i { font-style: normal; color: var(--ink-3); font-size: 12px; } #tabLa .la-p.late { border-color: #e0a800; } #tabLa .la-p.late i:last-child { color: #b37400; }
+    #tabLa .la-u { display: flex; align-items: center; gap: 8px; padding: 7px 0; border-top: 1px solid var(--line); font-size: 14px; flex-wrap: wrap; } #tabLa .la-u span { flex: 1; min-width: 180px; }
+    #tabLa .la-u .chip.on { background: #ffd600; color: #111; border-color: #ffd600; font-weight: 700; } #tabLa .ok { color: #1B7A3D; }
     #migBar { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; margin: -6px 0 16px; }
     #migBar .migHead { all: unset; display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; width: 100%; cursor: pointer; color: var(--ink); font-size: 14px; }
     #migBar .migNums { color: var(--ink-2); font-size: 13px; } #migBar .migChev { margin-left: auto; color: var(--ink-3); }
@@ -2072,27 +2079,92 @@
       var sa = $('pvSaveA'); if (sa) sa.onclick = function () { var R = read(), m = $('pvAMsg'); sa.disabled = true; m.textContent = 'Saving…';
         hubAct({ kind: 'pvavail', instructor: PVV.ainst, month: PVV.amonth, slots: R }).then(function (j) { sa.disabled = false; if (j && j.ok) { PVV.rows = null; PVV.editing = false; loadPv(true, function () { var a2 = $('pvAMsg'); if (a2) a2.textContent = 'Saved ' + j.saved + ' times.'; }); } else m.textContent = (j && j.error) || 'Not saved.'; }); };
     }
-    /* Live attendance (preview): who is signed in to each class today (from EFC through the hub), and regulars who haven't signed in yet,
-       with one tap to add them (the hub checks them in through their home school's EFC, as in the hub). */
-    var LA = { school: '' };
+    /* Live attendance: who is signed in to each class (straight from EFC), grouped by programme in belt order, the regulars who
+       haven't signed in, and an Add for anyone who forgot (two taps; the hub checks them in through their home school's EFC).
+       8 Dec 2026 (Mark): rebuilt like the hub's screen plus: all schools, any past day, refreshes itself every minute on today,
+       counts per programme, late sign-ins marked, the class on now opened, your school remembered. */
+    var LA = { school: '', date: '', open: {}, q: {}, timer: null, busy: false, d: null };
+    var LA_PROG = ['Little Dragons', 'Dragons', 'Ninjas', 'Teens', 'Adults', 'Family'];
+    function laToday() { return new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Sydney' }).format(new Date()); }
+    function laHm(t) { if (!t) return ''; var h = +t.slice(0, 2), m = t.slice(3, 5); return ((h % 12) || 12) + (m !== '00' ? ':' + m : '') + (h < 12 ? 'am' : 'pm'); }
+    function laBelt(b) { var s = String(b || '').toLowerCase().replace(/black\s*belt:?/g, '').replace(/\bbelt\b/g, '').replace(/level one/g, 'level 1').replace(/level two/g, 'level 2').replace(/level three/g, 'level 3').replace(/\b1st\b/g, 'first').replace(/\b2nd\b/g, 'second').replace(/\b3rd\b/g, 'third').replace(/\s+/g, ' ').trim(), m;
+      var cols = ['white', 'yellow', 'orange', 'green', 'blue', 'purple', 'brown']; for (var i = 0; i < cols.length; i++) if (s.indexOf(cols[i]) === 0) return i;
+      if (/^red/.test(s)) return /3|three/.test(s) ? 9 : (/2|two/.test(s) ? 8 : 7); if (/cho\s*dan/.test(s)) return 10; if (/probation/.test(s)) return 11;
+      var dan = /first/.test(s) ? 1 : /second/.test(s) ? 2 : /third/.test(s) ? 3 : /(fourth|fifth|sixth|seventh|eighth|ninth|4th|5th|6th|7th|8th|9th)/.test(s) ? 4 : 0; if (!dan) return 99; if (dan === 4) return 21;
+      var lv = (m = /level (\d)/.exec(s)) ? +m[1] : 0; return dan === 1 ? 12 + Math.min(lv, 1) : dan === 2 ? 14 + Math.min(lv, 2) : 17 + Math.min(lv, 3); }
+    function laGroups(list) { var g = {}, keys = []; list.forEach(function (p) { var k = p.prog || 'Other'; if (!g[k]) { g[k] = []; keys.push(k); } g[k].push(p); });
+      keys.sort(function (a, b) { var ia = LA_PROG.indexOf(a), ib = LA_PROG.indexOf(b); return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib); });
+      return keys.map(function (k) { return { k: k, l: g[k].slice().sort(function (a, b) { return laBelt(a.belt) - laBelt(b.belt) || a.name.localeCompare(b.name); }) }; }); }
     function loadLa() {
-      var el = $('tabLa'), sc = ['Marrickville', 'Concord', 'Sydenham', 'Auburn', 'Sylvania'];
-      el.innerHTML = '<h2 class="sec">Live attendance</h2><div class="chips">' + sc.map(function (x) { return '<button type="button" class="chip" data-ls="' + x + '" aria-pressed="' + (x === LA.school) + '">' + x + '</button>'; }).join('') + '<button type="button" class="chip" id="laRf">Refresh</button></div><div id="laBody">' + (LA.school ? '<p class="note">Loading classes from EFC…</p>' : '<p class="note">Pick a school.</p>') + '</div>';
-      Array.prototype.forEach.call(el.querySelectorAll('[data-ls]'), function (b) { b.onclick = function () { LA.school = b.dataset.ls; loadLa(); }; });
-      $('laRf').onclick = function () { if (!LA.school) return; $('laBody').innerHTML = '<p class="note">Refreshing from EFC…</p>'; hubAct({ kind: 'liveatt', act: 'day', school: LA.school, fresh: true }, true).then(drawLa); };
-      if (LA.school) { var want = LA.school; hubRead({ kind: 'liveatt', act: 'day', school: want }, 'liveatt', function (j) { if (LA.school === want) drawLa(j); }); }
+      var el = $('tabLa'), sc = ['Marrickville', 'Concord', 'Sydenham', 'Auburn', 'Sylvania', 'All'];
+      if (!LA.school) { try { LA.school = localStorage.getItem('laSchool') || ''; } catch (e) {} }
+      if (!LA.date) LA.date = laToday();
+      el.innerHTML = '<h2 class="sec">Live attendance</h2><div class="chips">' + sc.map(function (x) { return '<button type="button" class="chip" data-ls="' + x + '" aria-pressed="' + (x === LA.school) + '">' + x + '</button>'; }).join('') +
+        '<input type="date" id="laDate" value="' + LA.date + '" max="' + laToday() + '" style="border:1px solid var(--line-2);border-radius:20px;padding:6px 10px;background:var(--panel);color:var(--ink)"><button type="button" class="chip" id="laRf">Refresh</button></div><p class="note" id="laSum"></p><div id="laBody">' + (LA.school ? '<p class="note">Loading classes from EFC…</p>' : '<p class="note">Loading…</p>') + '</div>';
+      Array.prototype.forEach.call(el.querySelectorAll('[data-ls]'), function (b) { b.onclick = function () { LA.school = b.dataset.ls; LA.open = {}; try { localStorage.setItem('laSchool', LA.school); } catch (e) {} loadLa(); }; });
+      $('laDate').onchange = function () { LA.date = this.value || laToday(); LA.open = {}; loadLa(); };
+      $('laRf').onclick = function () { laFetch(true); };
+      laFetch(false);
+      if (LA.timer) clearInterval(LA.timer);
+      LA.timer = setInterval(function () { if (CUR !== 'liveatt' || document.visibilityState !== 'visible' || LA.date !== laToday() || LA.busy) return; var a = document.activeElement; if (a && a.closest && a.closest('#laBody') && a.tagName === 'INPUT') return; laFetch(true, true); }, 60000);
     }
-    function drawLa(j) {
-      var box = $('laBody'); if (!box) return;
-      if (!j || !j.ok) { box.innerHTML = '<p class="msg err">' + esc((j && j.error) || 'Could not load.') + '</p>'; return; }
-      var d = (j.data || [])[0] || {}, C = d.classes || [];
-      box.innerHTML = '<p class="note">' + esc(String(d.total || 0)) + ' signed in so far' + (j.at ? ', checked ' + esc(j.at) : '') + (d.error ? '. ' + esc(d.error) : '') + '</p>' + (C.length ? C.map(function (c, ci) {
-        return '<details class="row"' + (c.start <= (j.now || '') && c.end >= (j.now || '') ? ' open' : '') + '><summary><span class="a">' + esc(c.start + ' ' + c.name) + '</span><span class="b">' + esc(c.prog || '') + '</span><span class="c st">' + c.count + ' in</span></summary>' +
-          '<p class="tsum" style="margin:8px 0 4px">Signed in</p><p style="margin:0">' + (c.people.length ? c.people.map(function (p) { return esc(p.name) + (p.belt ? ' <span class="tsum">' + esc(p.belt) + '</span>' : ''); }).join(', ') : '<span class="note">Nobody yet</span>') + '</p>' +
-          (c.usual.length ? '<p class="tsum" style="margin:10px 0 4px">Usually here, not signed in</p><div class="chips">' + c.usual.map(function (u, ui) { return '<button type="button" class="chip" data-la="' + ci + ':' + ui + '"' + (d.write ? '' : ' disabled') + '>+ ' + esc(u.name) + '</button>'; }).join('') + '</div>' : '') + '</details>'; }).join('') : '<div class="box"><p>No classes today.</p></div>');
-      Array.prototype.forEach.call(box.querySelectorAll('[data-la]'), function (b) { b.onclick = function () {
-        var k = b.dataset.la.split(':'), c = C[+k[0]], u = c.usual[+k[1]]; if (!confirm('Add ' + u.name + ' to ' + c.start + ' ' + c.name + ' in EFC?')) return; b.disabled = true; b.textContent = 'Adding…';
-        hubAct({ kind: 'liveatt', act: 'add', school: LA.school, session: c.id, memberId: u.id, student: u.name, className: c.name, time: c.start }).then(function (r) { b.textContent = r && r.ok ? '✓ ' + u.name : (r && r.error) || 'Not added'; if (!(r && r.ok)) b.disabled = false; }); }; });
+    function laFetch(fresh, quiet) {
+      var want = LA.school, body = { kind: 'liveatt', act: 'day', school: want, date: LA.date };
+      if (!quiet && fresh && $('laBody')) $('laBody').innerHTML = '<p class="note">Refreshing from EFC…</p>';
+      LA.busy = true;
+      var done = function (j) { LA.busy = false; if (!j || !j.ok) { if (!quiet && $('laBody')) $('laBody').innerHTML = '<p class="msg err">' + esc((j && j.error) || 'Could not load.') + '</p>'; return; }
+        if (!LA.school) { LA.school = (j.mine && j.mine[0]) || (j.schools || [])[0] || 'Marrickville'; loadLa(); return; }
+        if (LA.school !== want) return; LA.d = j; drawLa(); };
+      if (fresh) hubAct(Object.assign(body, { fresh: true }), true).then(done, function () { LA.busy = false; }); else hubRead(body, 'liveatt', done);
+    }
+    function drawLa() {
+      var j = LA.d, box = $('laBody'); if (!box || !j) return;
+      var isToday = j.date === j.today, tot = 0, ncls = 0; (j.data || []).forEach(function (d) { tot += d.total || 0; ncls += (d.classes || []).length; });
+      $('laSum').innerHTML = '<b>' + tot + '</b> signed in across ' + ncls + ' class' + (ncls === 1 ? '' : 'es') + (isToday ? ' today' : ' on ' + esc(j.date)) + (j.at ? ' · updated ' + esc(j.at) : '') + (isToday ? ' (refreshes every minute)' : '');
+      var nextKey = '';
+      if (isToday) (j.data || []).forEach(function (d) { (d.classes || []).forEach(function (c) { var k = d.school + '|' + c.id; if (!nextKey && c.end >= (j.now || '')) nextKey = k; }); });
+      box.innerHTML = (j.data || []).map(function (d) {
+        var h = ((j.data || []).length > 1 ? '<h3 class="sec" style="margin:18px 0 6px">' + esc(d.school) + ' · ' + (d.total || 0) + '</h3>' : '') + (d.error ? '<p class="msg err">' + esc(d.error) + '</p>' : '');
+        if (!(d.classes || []).length) return h + '<p class="note">No classes in EFC for this day.</p>';
+        return h + d.classes.map(function (c) {
+          var key = d.school + '|' + c.id, now = isToday && (j.now || '') >= c.start && (j.now || '') <= c.end, isOpen = key in LA.open ? LA.open[key] : (now || key === nextKey);
+          var pg = laGroups(c.people), late = function (p) { if (!p.at || !c.start) return false; var a = +p.at.slice(0, 2) * 60 + +p.at.slice(3, 5), s0 = +c.start.slice(0, 2) * 60 + +c.start.slice(3, 5); return a - s0 > 5; };
+          var mix = pg.length > 1 ? pg.map(function (g) { return g.k + ' ' + g.l.length; }).join(' · ') : (c.prog || '');
+          var sum = '<summary><span class="a">' + esc(laHm(c.start) + '–' + laHm(c.end) + '  ' + c.name) + (now ? ' <span class="la-now">ON NOW</span>' : '') + '</span><span class="b">' + esc(mix) + (c.usual.length ? ' · ' + c.usual.length + ' usual not in' : '') + '</span><span class="c st">' + c.count + ' in</span></summary>';
+          var b = '<p class="tsum" style="margin:10px 0 4px">Signed in (' + c.count + ')</p>' + (c.people.length ? pg.map(function (g) { return (pg.length > 1 ? '<p class="la-grp">' + esc(g.k) + ' (' + g.l.length + ')</p>' : '') + '<div class="la-ppl">' + g.l.map(function (p) { return '<span class="la-p' + (late(p) ? ' late' : '') + '">' + esc(p.name) + (p.belt ? ' <i>' + esc(p.belt) + '</i>' : '') + (p.at ? ' <i>' + esc(laHm(p.at)) + (late(p) ? ' late' : '') + '</i>' : '') + '</span>'; }).join('') + '</div>'; }).join('') : '<p class="note">Nobody yet.</p>');
+          b += '<p class="tsum" style="margin:14px 0 4px">Usually here, not signed in' + (c.usual.length ? ' (' + c.usual.length + ')' : '') + '</p>' + (c.usual.length ? laGroups(c.usual).map(function (g) { return g.l.map(function (u) { return laRow(d, c, u, (g.k !== 'Other' ? g.k + ' · ' : '') + 'came ' + u.n + ' of the last 4 weeks'); }).join(''); }).join('') : '<p class="note">Everyone who usually comes has signed in.</p>');
+          b += '<p class="tsum" style="margin:14px 0 4px">Add someone else</p><input type="search" placeholder="Type a student or parent name (2+ letters)" data-laq="' + esc(key) + '" value="' + esc(LA.q[key] || '') + '" style="width:100%;box-sizing:border-box;border:1px solid var(--line-2);border-radius:10px;padding:9px 12px;background:var(--panel);color:var(--ink)"><div data-lares="' + esc(key) + '"></div>';
+          if (!d.write) b += '<p class="msg err">Attendance can\'t be added at ' + esc(d.school) + ' from here yet. Add it in EFC for now.</p>';
+          return '<details class="row la-cls" data-lakey="' + esc(key) + '"' + (isOpen ? ' open' : '') + '>' + sum + '<div class="la-body">' + b + '</div></details>';
+        }).join('');
+      }).join('');
+      Array.prototype.forEach.call(box.querySelectorAll('details[data-lakey]'), function (dt) { dt.addEventListener('toggle', function () { LA.open[dt.dataset.lakey] = dt.open; }); });
+      Array.prototype.forEach.call(box.querySelectorAll('[data-laq]'), function (inp) { var t = null; inp.oninput = function () { LA.q[inp.dataset.laq] = inp.value; clearTimeout(t); t = setTimeout(function () { laSearch(inp.dataset.laq); }, 300); }; if (LA.q[inp.dataset.laq]) laSearch(inp.dataset.laq); });
+      laWire(box);
+    }
+    function laRow(d, c, u, note) { return '<div class="la-u"><span>' + esc(u.name) + (u.belt ? ' <i>' + esc(u.belt) + '</i>' : '') + (note ? ' <i>· ' + esc(note) + '</i>' : '') + '</span>' + (d.write ? '<button type="button" class="chip" data-laadd="1" data-sch="' + esc(d.school) + '" data-sid="' + esc(c.id) + '" data-cn="' + esc(c.name) + '" data-t="' + esc(c.start) + '" data-mid="' + esc(u.id) + '" data-mn="' + esc(u.name) + '">Add</button>' : '') + '</div>'; }
+    function laFind(key) { var p = key.split('|'), d = ((LA.d && LA.d.data) || []).filter(function (x) { return x.school === p[0]; })[0]; return { d: d, c: d && d.classes.filter(function (x) { return String(x.id) === p[1]; })[0] }; }
+    function laSearch(key) {
+      var box = document.querySelector('[data-lares="' + key.replace(/"/g, '') + '"]'), q = (LA.q[key] || '').trim(), f = laFind(key); if (!box || !f.c) return;
+      if (q.length < 2) { box.innerHTML = ''; return; }
+      box.innerHTML = '<p class="note">Searching…</p>';
+      hubAct({ kind: 'liveatt', act: 'search', school: f.d.school, q: q }).then(function (r) {
+        if ((LA.q[key] || '').trim() !== q) return;
+        if (!r || !r.ok) { box.innerHTML = '<p class="msg err">' + esc((r && r.error) || 'Search failed.') + '</p>'; return; }
+        var inIds = {}; f.c.people.forEach(function (p) { inIds[p.id] = 1; });
+        box.innerHTML = (r.results || []).length ? r.results.map(function (m) { return inIds[m.id] ? '<div class="la-u"><span>' + esc(m.name) + ' <i>· already signed in</i></span></div>' : laRow(f.d, f.c, { id: m.id, name: m.name }, [m.parent ? 'parent ' + m.parent : '', m.groups, m.last ? 'last in ' + m.last : ''].filter(Boolean).join(', ')); }).join('') : '<p class="note">No enrolled student at any AMA school matches that name.</p>';
+        laWire(box);
+      });
+    }
+    function laWire(root) {
+      Array.prototype.forEach.call(root.querySelectorAll('[data-laadd]'), function (x) { if (x.dataset.w) return; x.dataset.w = 1; x.onclick = function () {
+        if (x.dataset.sure !== '1') { x.dataset.sure = '1'; x.classList.add('on'); x.textContent = 'Confirm: add to ' + laHm(x.dataset.t) + ' ' + x.dataset.cn; return; }
+        x.disabled = true; x.textContent = 'Adding…'; var row = x.closest('.la-u');
+        hubAct({ kind: 'liveatt', act: 'add', school: x.dataset.sch, date: LA.date, session: x.dataset.sid, className: x.dataset.cn, time: x.dataset.t, memberId: x.dataset.mid, student: x.dataset.mn }).then(function (r) {
+          if (r && r.ok) { row.innerHTML = '<span class="ok">✓ ' + esc(x.dataset.mn) + ': added and marked present in EFC.</span>'; setTimeout(function () { laFetch(true, true); }, 1200); }
+          else { x.disabled = false; x.dataset.sure = ''; x.classList.remove('on'); x.textContent = 'Add'; row.insertAdjacentHTML('beforeend', '<div class="msg err" style="width:100%">' + esc((r && r.error) || 'EFC did not accept it.') + '</div>'); }
+        });
+      }; });
     }
     /* Referrals (preview): families who joined through a referral and where each reward is up to. Actions stay in the hub for now. */
     function loadRef(fresh) {
