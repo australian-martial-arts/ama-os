@@ -1,15 +1,16 @@
 // 8 Dec 2026 (Mark): the live "moving to AMA OS" bar at the top of AMA OS (Mark and Tate only). Update with every build,
 // together with the Progress tracker in the Claude Doc "Hub to AMA OS: what's left to move".
 export const MIGRATION = {
-  at: "2026-12-08T16:25:00+11:00",
-  actions: { total: 235, native: 42, viaHub: 148, hubOnly: 45 }, // hub actions: done by AMA OS itself / work from AMA OS but the hub does it / not in AMA OS yet
-  lists: { native: 17, total: 18 }, // daily staff lists
+  at: "2026-12-08T17:15:00+11:00",
+  actions: { total: 235, native: 47, viaHub: 143, hubOnly: 45 }, // hub actions: done by AMA OS itself / work from AMA OS but the hub does it / not in AMA OS yet
+  lists: { native: 18, total: 18 }, // daily staff lists
   timers: { moved: 0, total: 26 },
   automations: { moved: 0, total: 21 },
   connections: ["EFC (read)", "GHL", "Deputy (read and write)", "Google"],
   friday: "Fri 11 Dec: every staff member works in AMA OS",
-  next: ["Cover suggestions and the pay week from Deputy", "My work", "Texts and timers move from the hub (from 14 Dec)"],
+  next: ["Staff settings, staff levels and parties owned by AMA OS (not the hub)", "Trials and confirm/fact find", "Texts and timers move from the hub (from 14 Dec)"],
   recent: [
+    { at: "Tue 8 Dec, 5:15pm", what: "My work, cover suggestions, the Staff tab and the pay week built in AMA OS. Pay week report identical to the hub's. Hub v573 sends the lists they need." },
     { at: "Tue 8 Dec, 4:30pm", what: "Extra time on a shift writes to Deputy from AMA OS (roster and timesheet)." },
     { at: "Tue 8 Dec, 4:25pm", what: "Leave screen and closed dates native (checked identical). Assigning cover writes to Deputy. Hub v572 sends the closed dates." },
     { at: "Tue 8 Dec, 4:20pm", what: "Deputy writes from AMA OS: approve or decline leave, add, change and remove shifts. Roster week read from Deputy (checked identical, 96 shifts)." },

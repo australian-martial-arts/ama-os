@@ -35,7 +35,8 @@ async function access(tab: Tab, me: { name: string; hubRole: string }) {
   const areas = r ? s(r["Areas"]).split(",").map((x) => x.trim()).filter(Boolean) : [];
   return { all: role === "owner" || role === "full" || role === "head", areas, instructor: false };
 }
-/** hub myWorkDays_: weekdays (0 Sunday) this person is rostered on in the next 7 days (Deputy). */
+/** hub myWorkDays_: weekdays (0 Sunday) this person is rostered on in the next 7 days. 8 Dec 2026: from Deputy (the hub used the
+ *  trial-text roster sheet, which leaves out anyone not on it, so their items counted calendar days instead of shifts). */
 async function workDays(first: string): Promise<Record<number, 1> | null> {
   const k = "wdaysdep_" + first, hit = await sql`select data, at from ama_os.cache where key = ${k}`.catch(() => []);
   if (hit.length && Date.now() - new Date(hit[0].at as string).getTime() < 3600000) return (hit[0].data as { wd: Record<number, 1> | null }).wd;
@@ -114,7 +115,7 @@ export async function mywork(me: { name: string; first: string; hubRole: string 
       if (!g.n || MYQ.skip.includes(s(g.k))) continue;
       if (!acc.all) { const need = s(MYQ.areaOf[s(g.k)]).toLowerCase(); if (need && !(areas.includes(need) && !areas.includes("-" + s(g.k)))) continue; }
       const names = ((g.names as string[]) || []).slice(0, 3).join(", "), n = Number(g.n);
-      add({ area: "Members", stage: g.title, who: n + (n === 1 ? " family" : " families") + (names ? ": " + names + (n > 3 ? " and more" : "") : ""), why: s(g.why).slice(0, 160), days: 0, href: g.href && g.href !== "#" ? g.href : "#myday", team: true, verb: MYQ.verb[s(g.k)] || "Open" });
+      add({ area: "Members", stage: g.title || g.t || "My Day list", who: n + (n === 1 ? " family" : " families") + (names ? ": " + names + (n > 3 ? " and more" : "") : ""), why: s(g.why).slice(0, 160), days: 0, href: g.href && g.href !== "#" ? g.href : "#myday", team: true, verb: MYQ.verb[s(g.k)] || "Open" });
     }
   });
   await step("mc", async () => { // hub mcWork_
