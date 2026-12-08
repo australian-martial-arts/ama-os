@@ -35,7 +35,9 @@ Deno.serve(async (req) => {
                 ${sql.json({ second_step: needs ? (aal === "aal2" ? "authenticator" : native ? "passkey sign-in" : "passkey") : (native ? "passkey sign-in" : "none"), ua: (req.headers.get("user-agent") ?? "").slice(0, 160) })})`;
     }
     const hr = await sql`select coalesce(hub_role, '') as r, array(select perm from ama_os.permissions p where p.email = staff.email order by perm) as perms from ama_os.staff where email = ${s.email}`;
-    const perms = effectivePerms((hr[0]?.perms ?? []) as string[], String(hr[0]?.r ?? "")); // 8 Dec 2026 (Tate): AMA OS permissions, so the app shows only what this person may use // 7 Dec 2026: the hub role, for the hub screens running inside AMA OS
+    const perms0 = effectivePerms((hr[0]?.perms ?? []) as string[], String(hr[0]?.r ?? ""));
+    // 8 Dec 2026: the old screen permission names too, for pages still open from before the screen switches (and the site until it is updated)
+    const perms = perms0.concat(([["s.evcal", "evcal"], ["s.updates", "updates"], ["s.moves", "moves"], ["s.mgmtd", "reports"]] as const).filter(([s1]) => perms0.includes(s1)).map(([, o]) => o)); // 8 Dec 2026 (Tate): AMA OS permissions, so the app shows only what this person may use // 7 Dec 2026: the hub role, for the hub screens running inside AMA OS
     return json({ ok: true, email: s.email, name: s.name, role: s.role, hubRole: String(hr[0]?.r ?? ""), secondStep: needs, perms, recOn: can({ perms }, "recsend") }); // 8 Dec 2026: recommendation tool in AMA OS, Mark and Tate first
   } catch (_e) {
     return json({ ok: false, error: "Something went wrong. Please try again." }, 500);
