@@ -405,6 +405,19 @@ Deno.serve(async (req) => {
       const body = (b as { body?: Record<string, unknown> }).body ?? {}, kind = String(body.kind ?? ""), fresh = !!(b as { fresh?: boolean }).fresh;
       // 1 Dec 2026 (Mark): single screens opened to more people before the rest of AMA OS (the hub still checks their permissions)
       // 8 Dec 2026: side-by-side check of a native list against the hub's own answer (ids and field names only, no family details).
+      if (kind === "dbactivity" && ["mark", "tate"].includes(me.first)) { // 8 Dec 2026: what the database is busy with (no family data: query text cut to its first words)
+        const rows = await sql`select pid, usename, state, wait_event_type, wait_event, extract(epoch from now() - query_start)::int as secs, extract(epoch from now() - xact_start)::int as xact, left(regexp_replace(query, '\s+', ' ', 'g'), 90) as q from pg_stat_activity where datname = current_database() and pid <> pg_backend_pid() order by query_start nulls last`;
+        const locks = await sql`select l.pid, l.mode, l.granted, c.relname from pg_locks l left join pg_class c on c.oid = l.relation where not l.granted or c.relname in ('cache','mirror','hub_outbox')`.catch(() => []);
+        return json({ ok: true, rows, locks });
+      }
+      if (kind === "chasetime" && ["mark", "tate"].includes(me.first)) { // 8 Dec 2026: time each step of Close the sale
+        const t: Record<string, number> = {}, T = Date.now(), { chaseOpps } = await import("../_shared/ghl.ts");
+        const step = async (n: string, f: () => Promise<unknown>) => { const a = Date.now(); try { const r = await f(); t[n] = Date.now() - a; return r; } catch (e) { t[n] = -(Date.now() - a); t[n + "_err"] = String(e).slice(0, 80) as never; return null; } };
+        const o = await step("opps", () => chaseOpps()) as unknown[] | null;
+        await step("tabs", () => Promise.all([sql`select count(*) from ama_os.mirror where source = 'Sales chase'`, sql`select count(*) from ama_os.mirror where source = 'Recommendations'`]));
+        await step("cachewrite", () => sql`insert into ama_os.cache (key, data, at) values ('zz_probe', ${sql.json({ a: 1 } as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`);
+        return json({ ok: true, t, opps: o?.length ?? null, total: Date.now() - T });
+      }
       if (kind === "nativecheck" && ["mark", "tate"].includes(me.first)) {
         const k = String(body.list ?? ""), who = { name: String(me.name), first: me.first }, tm: Record<string, number> = {};
         const hubItems = async () => ((await hubCall(me.name, String(me.login ?? ""), { kind: "approvals" })).items ?? []) as Record<string, unknown>[];
