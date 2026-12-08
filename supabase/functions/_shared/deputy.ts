@@ -376,7 +376,7 @@ export async function staffTab(b: Record<string, unknown>, tab: Tab) {
     (x as Record<string, number>)[k]++; if (r["Reason"]) x.reasons.push(new Intl.DateTimeFormat("en-AU", { timeZone: TZ, day: "numeric", month: "short" }).format(new Date(t)) + ": " + str(r["Reason"]).slice(0, 80)); });
   list.forEach((x) => { const d = by[str(x.name)]; x.forgotOff = d ? d.forgotOff : 0; x.forgotOn = d ? d.forgotOn : 0; x.offTexted = d ? d.off : 0; x.reasons = d ? d.reasons.slice(-5) : []; });
   const since3 = Date.now() - 3 * 864e5;
-  const checks = log.filter((r) => at(r) >= since3 && str(r["Result"]) === "Needs checking").map((r) => ({ when: (fmtDay(new Date(at(r)).toISOString()) + " " + hm(at(r) / 1000)), what: str(r["Action"]), person: str(r["Person"]), school: str(r["School"]), shift: str(r["Shift"]), detail: str(r["Change"]), reply: str(r["Reason"]) })).reverse().slice(0, 30);
+  const checks = log.filter((r) => at(r) >= since3 && str(r["Result"]) === "Needs checking").map((r) => ({ when: (fmtDay(new Date(at(r)).toISOString()) + " " + hm(at(r) / 1000)), what: str(r["Action"]), person: str(r["Person"]), school: str(r["School"]), shift: /^\d{4}-\d{2}-\d{2}T/.test(str(r["Shift"])) ? payFmt(new Date(str(r["Shift"])).getTime() / 1000) : str(r["Shift"]), detail: str(r["Change"]), reply: str(r["Reason"]) })).reverse().slice(0, 30); // 8 Dec 2026: a shift the sheet turned into a date shows as "Tue 8 Dec, 3:55pm" (the hub showed the raw date)
   return { ok: true, days, from, staff: list, checks, autopilot: { on: DPA.on, send: DPA.send } };
 }
 
