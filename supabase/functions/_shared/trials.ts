@@ -46,15 +46,16 @@ export async function trialSlots(b: Row) {
   const cal = (await calendars()).find((c) => c.ids.includes(s(b.calendarId))); if (!cal) return { ok: false, error: "Choose a class." };
   const now = Date.now(), end = now + DAYS * 864e5, byDay: Record<string, { iso: string; cal: string; t: string }[]> = {};
   const tfmt = new Intl.DateTimeFormat("en-AU", { timeZone: TZ, hour: "numeric", minute: "2-digit", hour12: true });
-  await Promise.all(cal.ids.map(async (id) => {
+  const perCal = await Promise.all(cal.ids.map(async (id) => {
     const data: Record<string, string[]> = {};
     for (let from = now; from < end; from += 28 * 864e5) {
       const to = Math.min(end, from + 28 * 864e5);
       try { const part = await ghl("/calendars/" + id + "/free-slots", { startDate: from, endDate: to, timezone: TZ }) as Record<string, { slots?: string[] }>;
         for (const k of Object.keys(part || {})) if (/^\d{4}-\d{2}-\d{2}$/.test(k)) data[k] = [...new Set([...(data[k] || []), ...((part[k] && part[k].slots) || [])])]; } catch { /* that piece failed */ }
     }
-    for (const k of Object.keys(data)) for (const x of data[k]) if (new Date(x).getTime() > now) (byDay[k] = byDay[k] || []).push({ iso: x, cal: id, t: tfmt.format(new Date(x)).replace(/\s/g, " ").toLowerCase() });
+    return { id, data };
   }));
+  for (const { id, data } of perCal) for (const k of Object.keys(data)) for (const x of data[k]) if (new Date(x).getTime() > now) (byDay[k] = byDay[k] || []).push({ iso: x, cal: id, t: tfmt.format(new Date(x)).replace(/\s/g, " ").toLowerCase() }); // in calendar order, like the hub
   const label = (k: string) => new Intl.DateTimeFormat("en-AU", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" }).format(new Date(k + "T00:00:00Z")).replace(",", "");
   return { ok: true, days: Object.keys(byDay).sort().map((k) => ({ ymd: k, label: label(k), slots: byDay[k].sort((a, c) => new Date(a.iso).getTime() - new Date(c.iso).getTime()) })) };
 }
