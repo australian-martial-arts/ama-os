@@ -1,0 +1,215 @@
+// 8 Dec 2026 (Mark: "keep building"): My Day built by AMA OS. The hub's My Day (mydayQueues_ / mydayPlan_ / myday_) ported unchanged.
+// The ten lists AMA OS already runs natively (enquiries, after-trial follow-up, close the sale, new members, absentees, referrals,
+// requests, holds, cancellations) are built here. The hub sends the rest in one quick call from its saved My Day (no rebuild):
+// online bookings to confirm, tomorrow's confirmation calls, trials just finished, win-backs, grading calls and desk counts, plus the
+// shift roster, today's activity and promotion desk tasks (hub mydayParts_). Same order, ranking, owners and wording as the hub.
+import { holdList } from "./holds.ts";
+import { absentList, cancelList, chaseList, newMemberList, referralList, requestList } from "./wave1.ts";
+import { followupList, replyList } from "./wave2.ts";
+
+type Row = Record<string, unknown>;
+const TZ = "Australia/Sydney";
+const s = (v: unknown) => String(v ?? "").trim();
+const last9 = (v: unknown) => String(v ?? "").replace(/\D/g, "").slice(-9);
+const e164 = (v: unknown) => { const m = last9(v); return m.length === 9 ? "+61" + m : ""; };
+
+const MYDAY = { sundayCalls: 20, customerFrom: 16 * 60, perHourBefore: 10, perHourAfter: 3, reach: 0.5, winsPerHours: 3, minWins: 2 };
+const MYPLAN = {
+  roles: { bianca: "sales", mady: "holds", busra: "cancels" } as Record<string, string>,
+  school: { Concord: "mady", Auburn: "bianca" } as Record<string, string>,
+  owner: { gradeurg: "sales", grade: "sales", recnow: "sales", close: "sales", follow: "sales", hold: "holds", cx: "cancels", winback: "cancels" } as Record<string, string>,
+  backup: { cancels: ["cancels", "holds", "sales"], holds: ["holds", "cancels", "sales"], sales: ["sales", "holds", "cancels"] } as Record<string, string[]>,
+  rank: {
+    sales: { reply: 1, recnow: 1.5, confirm: 2, winback: 6, gradeurg: 2.5, grade: 10.5, call24: 3, absreply: 4, req: 5, close: 10, follow: 11, newmem: 20, absent: 21, hold: 30, cx: 31, ref: 40 },
+    cancels: { reply: 1, recnow: 1.5, confirm: 2, winback: 6, gradeurg: 2.5, grade: 10.5, call24: 3, absreply: 4, req: 5, cx: 10, hold: 12, close: 13, follow: 14, newmem: 20, absent: 21, ref: 40 },
+    holds: { reply: 1, recnow: 1.5, confirm: 2, winback: 6, gradeurg: 2.5, grade: 10.5, call24: 3, absreply: 4, req: 5, hold: 10, cx: 11, close: 12, follow: 13, newmem: 20, absent: 21, ref: 40 },
+    all: { reply: 1, recnow: 1.5, confirm: 2, winback: 6, gradeurg: 2.5, grade: 10.5, call24: 3, absreply: 4, req: 5, close: 10, follow: 11, hold: 12, newmem: 20, absent: 21, cx: 30, ref: 40 },
+  } as Record<string, Record<string, number>>,
+};
+const MYDESK = {
+  callFrom: { 1: 540, 2: 540, 3: 540, 4: 540, 5: 540, 6: 540, 7: 570 } as Record<number, number>,
+  classes: {
+    Marrickville: { 1: [[570, 675], [960, 1230]], 2: [[960, 1230]], 3: [[960, 1230]], 4: [[570, 675], [960, 1230]], 5: [[450, 490], [570, 675], [960, 1230]], 6: [[480, 760]], 7: [[480, 800]] },
+    Sydenham: { 1: [[960, 1260]], 2: [[960, 1260]], 3: [[960, 1260]], 4: [[960, 1260]], 5: [[960, 1075]], 6: [[540, 645], [750, 990]], 7: [[810, 1050]] },
+    Concord: { 2: [[960, 1120]], 4: [[960, 1120]], 5: [[960, 1120]] },
+    Auburn: { 1: [[1030, 1200]], 5: [[1030, 1200]] },
+    Sylvania: { 1: [[960, 1080]], 3: [[960, 1080]], 6: [[540, 660]] },
+  } as Record<string, Record<number, number[][]>>,
+  lastGrading: "2026-12-11",
+};
+
+/** Sydney clock: ISO weekday (1 = Monday), minutes after midnight, yyyy-MM-dd. */
+function clock(d: Date) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: TZ, weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(d).map((x) => [x.type, x.value]));
+  const dow = ({ Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6, Sun: 7 } as Record<string, number>)[p.weekday] ?? 1;
+  return { dow, min: (Number(p.hour) % 24) * 60 + Number(p.minute), ymd: `${p.year}-${p.month}-${p.day}` };
+}
+/** Same text as the hub's Utilities.formatDate(now, tz, 'EEE d MMM, h:mm a'), e.g. "Tue 8 Dec, 11:20 AM". */
+function nowText(d: Date) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-AU", { timeZone: TZ, weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true }).formatToParts(d).map((x) => [x.type, x.value]));
+  return `${p.weekday} ${p.day} ${p.month}, ${p.hour}:${p.minute} ${String(p.dayPeriod ?? "").toUpperCase()}`;
+}
+
+function parseHours(v: unknown): number[][] {
+  return s(v).split(/,|;|&| and /).map((part) => {
+    const m = part.trim().toLowerCase().replace(/\s+/g, "").match(/^(\d{1,2})(?:[:.](\d{2}))?(am|pm)?(?:-|–|to)(\d{1,2})(?:[:.](\d{2}))?(am|pm)?$/);
+    if (!m) return null;
+    const t = (h: string, mi: string | undefined, ap: string | undefined) => { let x = Number(h); if (ap === "pm" && x < 12) x += 12; if (ap === "am" && x === 12) x = 0; return x * 60 + Number(mi || 0); };
+    let a = t(m[1], m[2], m[3]), b = t(m[4], m[5], m[6]);
+    if (!m[3] && m[6] === "pm" && a + 720 < b) a += 720;
+    if (!m[3] && !m[6] && b <= a) b += 720;
+    return b > a ? [a, b] : null;
+  }).filter(Boolean) as number[][];
+}
+type Shift = { text: string; on: boolean; now: boolean; pre: number; post: number };
+function shiftOf(roster: string[][], name: string, d: Date): Shift {
+  const first = s(name).toLowerCase().split(" ")[0], c = clock(d), col = 1 + (c.dow - 1);
+  const r = roster.slice(1).find((x) => s(x[0]).toLowerCase().split(" ")[0] === first);
+  const spans = r ? parseHours(r[col]) : [];
+  let pre = 0, post = 0;
+  for (const sp of spans) { pre += Math.max(0, Math.min(sp[1], MYDAY.customerFrom) - sp[0]); post += Math.max(0, sp[1] - Math.max(sp[0], MYDAY.customerFrom)); }
+  return { text: r ? s(r[col]) : "", on: spans.length > 0, now: spans.some((sp) => c.min >= sp[0] - 15 && c.min < sp[1]), pre: Math.round(pre / 6) / 10, post: Math.round(post / 6) / 10 };
+}
+function targets(sh: Shift, d: Date) {
+  const hrs = sh.pre + sh.post; let calls = Math.round(sh.pre * MYDAY.perHourBefore + sh.post * MYDAY.perHourAfter);
+  if (clock(d).dow === 7) calls = Math.min(calls, MYDAY.sundayCalls);
+  return { calls, reached: Math.round(calls * MYDAY.reach), wins: hrs ? Math.max(MYDAY.minWins, Math.round(hrs / MYDAY.winsPerHours)) : 0 };
+}
+function actKind(a: string) {
+  if (/not saved/i.test(a)) return "none";
+  if (/no answer|left a message/i.test(a)) return "attempt";
+  if (/enrolled|joining now|recommendation sent|trial booked|return class booked|second class confirmed|saved - family stayed|came back to class|reward booked/i.test(a)) return "win";
+  if (/^call:|absentee call|trial follow-up|trial confirmed|new member call|member thanked|enquiry marked replied|already joined|not going ahead|concern raised|did not come/i.test(a)) return "reached";
+  return "admin";
+}
+function score(rows: string[][]) {
+  const o = { calls: 0, reached: 0, wins: 0, admin: 0, winList: [] as string[] };
+  for (const r of rows || []) { const k = actKind(s(r[0])); if (k === "none") continue; if (k === "admin") { o.admin++; continue; } o.calls++; if (k !== "attempt") o.reached++; if (k === "win") { o.wins++; o.winList.push(s(r[0]) + (r[1] ? " - " + r[1] : "")); } }
+  return o;
+}
+
+const ph = (v: unknown) => s(v).replace(/[^\d+]/g, "");
+const kids = (a: unknown) => typeof a === "string" ? a.trim() : ((a as unknown[]) || []).map((m) => typeof m === "string" ? m : s((m as Row)?.name)).filter(Boolean).join(" & ");
+/** hub mydayCards_ for the lists AMA OS builds (the hub's own groups arrive with their cards). */
+function cards(k: string, items: Row[]) {
+  return items.slice(0, 80).map((x) => {
+    switch (k) {
+      case "reply": return { n: s(x.name), p: ph(x.phone), d: "Enquired " + s(x.at) + (x.channel ? " · " + s(x.channel) : "") + " · waiting " + s(x.waited), f: s(x.name), w: parseFloat(s(x.waited)) || 0 };
+      case "follow": return { n: s(x.child || x.parent), s: s(x.loc), p: ph(x.mobile), d: s(x.num || "Trial") + " " + s(x.trialDate) + " · " + s(x.cls) + (x.last ? " · last time: " + s(x.last) : ""), f: s(x.child || x.parent), a: Number(x.days) || 0, par: s(x.parent) };
+      case "close": return { n: s(x.family), s: s(x.school), p: ph(x.mobile), d: "Recommendation sent " + s(x.recDate) + (kids(x.students) ? " for " + kids(x.students) : "") + (Number(x.attempts) ? " · " + x.attempts + " tries so far" : ""), v: Number(x.weekly) || 0, f: s(x.family) };
+      case "newmem": return { n: kids(x.students) || s(x.parent), s: s(x.school), p: e164(x.mobile), d: s(x.stageText) + " · started " + s(x.start), f: kids(x.students).split(" & ")[0] || s(x.parent), par: s(x.parent) };
+      case "absreply": case "absent": { const mem = (x.members as Row[]) || []; return { n: kids(mem) || s(x.parent), s: s(x.school), p: e164(x.mobile), d: s(x.stageText) + (mem[0] && mem[0].lastAt ? " · last class " + mem[0].lastAt : ""), a: Number(x.days) || 0, f: s(mem[0]?.name) || s(x.parent), par: s(x.parent) }; }
+      case "req": return { n: s(x.from), s: s(x.school), p: s(x.mobile), d: (({ cancel: "Cancellation request", hold: "Hold request", billing: "Billing question", enquiry: "New enquiry" } as Record<string, string>)[s(x.type)] || "Request") + (x.students ? " for " + s(x.students) : "") + " · " + s(x.summary), f: s(x.from), href: x.type === "cancel" ? "#cxlist" : x.type === "hold" ? "#holdlist" : (/^https?:/.test(s(x.link)) ? s(x.link) : "#holdlist"), a: x.age || 0 };
+      case "ref": return { n: s(x.by || x.student), s: s(x.loc), p: ph(x.mobile), d: "Referred " + s(x.student) + " · " + s(x.date), f: s(x.by || x.student) };
+      case "hold": return { n: s(x.holder), s: s(x.loc), p: ph(x.mobile), d: "Hold for " + kids(typeof x.students === "string" ? [x.students] : x.students) + " · " + s(x.start) + " to " + s(x.end) + " · stage: " + s(x.stage), f: s(x.holder) };
+      case "cx": return { n: s(x.holder), s: s(x.loc), p: ph(x.mobile), d: "Cancellation signed · " + kids(typeof x.students === "string" ? [x.students] : x.students), f: s(x.holder) };
+    }
+    return null;
+  }).filter((c) => c && c.n) as Row[];
+}
+
+export type Parts = { ok?: boolean; error?: string; name?: string; info?: Row; groups?: Row[]; roster?: string[][]; acts?: Record<string, string[][]>; spam?: string[]; gradeCan?: boolean; promo?: Row | null; promobook?: Row | null; builtAt?: number };
+
+/** The queues, in the hub's order. */
+export async function mydayQueues(parts: Parts) {
+  const S = { name: "My day", first: "my" }, noHub = async () => ({ ok: false }) as Row;
+  const safe = async <T>(p: Promise<T>) => { try { return await p; } catch (_) { return null; } };
+  const [rep, fu, ch, nm, ab, rf, rq, hl, cx] = await Promise.all([
+    safe(replyList()), safe(followupList(S, { dry: true })), safe(chaseList(S, noHub)), safe(newMemberList(S)), safe(absentList(S, { dry: true })),
+    safe(referralList()), safe(requestList({})), safe(holdList()), safe(cancelList()),
+  ]) as (Row | null)[];
+  const hubG = new Map(((parts.groups ?? []) as Row[]).map((g) => [s(g.k), g]));
+  const q: Row[] = [];
+  const add = (k: string, title: string, href: string, items: Row[], why: string, f: (x: Row) => unknown) => {
+    if (!items.length) return;
+    q.push({ k, title, href, n: items.length, why, cards: cards(k, items), names: items.slice(0, 8).map((x) => { try { return s(f(x)); } catch (_) { return ""; } }).filter(Boolean) });
+  };
+  const items = (r: Row | null, key = "items") => ((r?.[key] ?? []) as Row[]);
+  const hub = (k: string) => { const g = hubG.get(k); if (g) q.push(g); };
+  add("reply", "New enquiries waiting for a reply", "#followup", items(rep), "Reply within 15 minutes. The longer they wait, the less likely they book.", (x) => x.name);
+  hub("recnow"); hub("winback"); hub("confirm"); hub("call24");
+  add("follow", "After-trial follow-up calls", "#followup", items(fu).filter((x) => (Number(x.days) || 0) <= 21), "Every family who trialled gets a call. Goal: enrolled, or rebooked.", (x) => x.child || x.parent);
+  add("close", "Close the sale calls", "#close", items(ch).filter((x) => x.group === "due"), "Recommendation sent, not joined yet. Goal: payment set up today.", (x) => x.family);
+  add("newmem", "New member calls", "#newmem", items(nm).filter((x) => x.group === "office" || x.group === "concern"), "First 90 days. A family that settles in stays for years.", (x) => ((x.students as string[]) || []).join(" & "));
+  const af = items(ab), names = (x: Row) => ((x.members as Row[]) || []).map((m) => m.name).join(" & ");
+  add("absreply", "Absentee replies to action", "#absent/replied", af.filter((x) => !!x.replyOpen), "They texted back. Read the reply on the card and pick an outcome. Most need no call.", names);
+  add("absent", "Absentee calls", "#absent", af.filter((x) => { const dd = Number(x.days) || 0; return !x.replyOpen && (x.group === "office" || x.group === "check") && dd >= 7 && dd <= 21; }), "Goal of every call: a booked return class.", names);
+  q.push({ k: "__absnew", n: af.filter((x) => !x.replyOpen && (x.group === "office" || x.group === "check") && (Number(x.days) || 0) > 21).length });
+  { const ki = q.map((x) => x.k), k = ki.indexOf("absreply"); if (k > -1) { const it = q.splice(k, 1)[0], pos = Math.max(ki.indexOf("reply"), ki.indexOf("confirm")) + 1; q.splice(pos, 0, it); } }
+  add("ref", "Referral thank-you calls", "#referrals", items(rf).filter((x) => x.stage === "call"), "Thank the member who referred a family, and book their reward.", (x) => x.by || x.student);
+  add("req", "Hold and cancel requests to log", "#holdlist", items(rq, "open").filter((x) => /^(hold|cancel)/i.test(s(x.type))), "A family asked to hold or cancel. Log it today so nothing is missed.", (x) => x.from);
+  add("hold", "Holds to action", "#holdlist", items(hl).filter((x) => x.stage !== "waiting" && x.stage !== "sign" && x.stage !== "onhold"), "Put on, restart or chase in EFC.", (x) => x.holder);
+  add("cx", "Cancellations to action in EFC", "#cxlist", items(cx).filter((x) => !/test/i.test(s(x.status)) && x.signedAt && !x.efcDone), "Signed: finish them in EFC.", (x) => x.holder);
+  hub("gradeurg"); hub("grade"); hub("__desk");
+  return { q, failed: ([["enquiries", rep], ["follow-up", fu], ["close the sale", ch], ["new members", nm], ["absentees", ab], ["referrals", rf], ["requests", rq], ["holds", hl], ["cancellations", cx]] as [string, Row | null][]).filter(([, r]) => !r || r.ok === false).map(([n]) => n) };
+}
+
+function hash(t: string) { let h = 0; for (const c of String(t || "")) h = (h * 31 + c.charCodeAt(0)) % 100003; return h; }
+function owner(k: string, c: Row, on: Record<string, number>) {
+  const o = k === "req" ? (c.href === "#cxlist" ? "cancels" : c.href === "#holdlist" ? "holds" : "sales") : MYPLAN.owner[k];
+  if (!o) return "";
+  for (const r of MYPLAN.backup[o] || [o]) if (on[r]) return r;
+  return "";
+}
+function callInfo(now: Date) {
+  const c = clock(now), from = MYDESK.callFrom[c.dow] || 540;
+  const on = Object.keys(MYDESK.classes).filter((sc) => ((MYDESK.classes[sc] || {})[c.dow] || []).some((w) => c.min >= w[0] && c.min < w[1]));
+  return { can: c.min >= from, from: (from % 60 ? Math.floor(from / 60) + ":" + ("0" + from % 60).slice(-2) : String(from / 60)) + "am", inClass: on.length > 0, schools: on };
+}
+const join = (a: string[]) => a.length < 2 ? (a[0] || "") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1];
+function desk(role: string, q: Row[], now: Date, call: ReturnType<typeof callInfo>, parts: Parts) {
+  const D = ((q.find((g) => g.k === "__desk") ?? {}) as Row).desk as { reports: Row[]; efcFix: number; holdsWeek: number } | undefined ?? { reports: [], efcFix: 0, holdsWeek: 0 };
+  const cnt = (k: string) => Number((q.find((x) => x.k === k) ?? {}).n ?? 0);
+  const T: Record<string, Row> = {};
+  if (call.inClass) {
+    const at = join(call.schools);
+    T.attend = { t: "EFC attendance: check students are being logged in live", d: "Classes are on now at " + at + ". Make sure every student in class is checked in on EFC as they arrive.", href: "" };
+    T.social = { t: "Social media stories for Laurie", d: "Classes are on now at " + at + ". Check the social media opt-out list first (Business menu), then film a few short stories of class (good stances, smiling students) and send them to Laurie.", href: "" };
+  }
+  if (D.reports?.length) T.reports = { t: "Trial reports not in yet", n: D.reports.length, d: D.reports.map((r) => r.loc + " " + r.day).join(", ") + ". Chase the instructor so these families can be followed up.", href: "#check/" + encodeURIComponent(s(D.reports[0].loc)) + "/" + s(D.reports[0].date) };
+  if (parts.gradeCan && clock(now).ymd <= MYDESK.lastGrading) T.grading = { t: "Gradings: review your schools' lists", d: "Decisions and technique notes for each student, then send the texts once a list is reviewed.", href: "#grading" };
+  if (D.efcFix) T.efc = { t: "To fix in EFC", n: D.efcFix, d: "Wrong belts, cancelled members still active, missing parent names or mobiles. Each fix stops the wrong family getting a message.", href: "#grading" };
+  if (D.holdsWeek) T.holds = { t: "Holds paperwork: starting or ending this week", n: D.holdsWeek, d: "Check each one is set up correctly in EFC so billing pauses and restarts on the right date.", href: "#holdlist" };
+  if (cnt("close")) T.close = { t: "Close-the-sale prep", n: cnt("close"), d: "Check each family's recommendation and fee in EFC so the calls are quick once calling starts.", href: "#close" };
+  if (cnt("__absnew")) T.absent = { t: "Absentee last-try texts: missing over 3 weeks", n: cnt("__absnew"), d: "Text instead of calling: send the last-try text from the Absentee page, and close them if there is no reply. Families missing 7 to 21 days are in your call plan.", href: "#absent" };
+  T.desk = { t: "Front desk tidy", d: "Desk, reception and uniform display tidy and ready for families.", href: "" };
+  T.uniforms = { t: "Uniform orders", d: "Check stock and any outstanding uniform orders.", href: "" };
+  if (parts.promo) T.promo = parts.promo;
+  if (parts.promobook) T.promobook = parts.promobook;
+  const order = role === "holds" ? ["promo", "promobook", "attend", "social", "holds", "efc", "reports", "grading", "close", "absent", "desk", "uniforms"]
+    : ["promo", "promobook", "attend", "social", "reports", "grading", "efc", "close", "absent", "holds", "desk", "uniforms"];
+  return order.filter((k) => T[k]).map((k) => ({ ...T[k], k }));
+}
+function plan(who: string, sh: Shift, q: Row[], now: Date, parts: Parts, info: Row) {
+  const roster = parts.roster ?? [], me = s(who).toLowerCase().split(" ")[0], role = MYPLAN.roles[me] || "all", R = MYPLAN.rank[role];
+  let partner = ""; const onRoles: Record<string, number> = { [role]: 1 };
+  if (role !== "all") for (const p of Object.keys(MYPLAN.roles)) if (p !== me && shiftOf(roster, p, now).now) { if (!partner) partner = p; onRoles[MYPLAN.roles[p]] = 1; }
+  const seen: Record<string, Row> = {}, out: Row[] = [];
+  for (const g of q) for (const c of (g.cards as Row[]) || []) {
+    const key = g.k + "|" + (c.p || c.n);
+    if (seen[key]) { seen[key].more = (Number(seen[key].more) || 0) + 1; continue; }
+    if (partner) {
+      const own = owner(s(g.k), c, onRoles);
+      if (own && own !== role) continue;
+      if (!own && (g.k === "newmem" || g.k === "absent" || g.k === "ref")) { const sk = MYPLAN.school[s(c.s)]; if (sk ? sk !== me : (hash(s(c.p || c.n)) % 2) !== (me < partner ? 0 : 1)) continue; }
+    }
+    const x = { k: g.k, href: g.href, r: R[s(g.k)] || 50, key, ...c }; seen[key] = x; out.push(x);
+  }
+  out.sort((a, b) => (Number(a.r) - Number(b.r)) || ((Number(b.v) || 0) - (Number(a.v) || 0)) || (a.k === "reply" ? (Number(b.w) || 0) - (Number(a.w) || 0) : (Number(a.a) || 0) - (Number(b.a) || 0)));
+  const call = callInfo(now), cap = sh.on ? Math.max(10, targets(sh, now).calls) : out.length;
+  return { role, partner: partner ? partner.charAt(0).toUpperCase() + partner.slice(1) : "", cap, call, desk: desk(role, q, now, call, parts), total: out.length, cards: out.slice(0, 150), info };
+}
+
+/** The whole My Day answer, in the same shape as the hub's myday_ (card scripts come from the hub's MYPLAN.info). */
+export async function myday(name: string, parts: Parts) {
+  const who = s(parts.name) || name, info = parts.info ?? {}, now = new Date(), roster = parts.roster ?? [], acts = parts.acts ?? {};
+  const sh = shiftOf(roster, who, now), { q, failed } = await mydayQueues(parts);
+  const p = plan(who, sh, q, now, parts, info);
+  const spam = parts.spam ?? []; if (spam.length) p.cards = p.cards.filter((c) => !spam.includes(s(c.key)));
+  const byFirst = (nm: string) => Object.keys(acts).filter((k) => k.toLowerCase().split(" ")[0] === nm.toLowerCase().split(" ")[0]).flatMap((k) => acts[k]);
+  const team = roster.slice(1).map((r) => s(r[0])).filter((nm) => nm && !/^working hours/i.test(nm)).map((nm) => ({ nm, sh: shiftOf(roster, nm, now) })).filter((x) => x.sh.on && x.sh.now)
+    .map((x) => ({ name: x.nm, shift: x.sh, targets: targets(x.sh, now), done: score(byFirst(x.nm)) }));
+  return { ok: true, plan: p, name: s(who).split(" ")[0], now: nowText(now), shift: sh, targets: targets(sh, now), done: score(acts[who] || []), team,
+    queues: q.filter((g) => g.k !== "__desk").map((g) => { const o = { ...g }; delete o.cards; return o; }),
+    rules: { perHourBefore: MYDAY.perHourBefore, perHourAfter: MYDAY.perHourAfter, reach: MYDAY.reach }, native: true, hubAt: parts.builtAt ?? 0, failed };
+}
