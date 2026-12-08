@@ -1221,6 +1221,27 @@
       var pinSet = set['*'];
       h += '<div class="box" style="margin:8px 0"><b>Staff PIN</b> <span class="pill">' + (pinSet && pinSet.pin ? 'Set' : 'Not set yet') + '</span><p class="tsum" style="margin:2px 0">One PIN for every school\u2019s tablets. Staff type it (tap Staff on the tablet) to see the class lists, sign a student in late or to another class, and take out a wrong sign-in.' + (pinSet && pinSet.updated_by ? ' Last changed by ' + esc(pinSet.updated_by) + '.' : '') + '</p>' +
         '<div class="chips"><button type="button" class="chip" id="ckPin">' + (pinSet && pinSet.pin ? 'Change staff PIN' : 'Set staff PIN') + '</button></div></div>';
+      var L = j.leads || [], lo = L.filter(function (l) { return !l.done_at; });
+      h += '<h3 class="sec">New here (from the tablets)</h3><p class="tsum" style="margin:0 0 4px">Families who tapped \u201cNew here? Register your interest\u201d. Kept in AMA OS only: nothing goes to GHL and no text or email is sent. Call them, then tap Done.</p>' +
+        (!L.length ? '<p class="tsum">None yet.</p>' : L.map(function (l) {
+          return '<div class="box" style="margin:4px 0;padding:8px 12px' + (l.done_at ? ';opacity:.6' : '') + '"><b>' + esc(l.child) + '</b>' + (l.age ? ' (' + esc(l.age) + ')' : '') + (l.parent ? ' · ' + esc(l.parent) : '') + ' · <a href="tel:' + esc(l.mobile) + '">' + esc(l.mobile) + '</a> <span class="pill">' + esc(l.school) + '</span> <span class="tsum">' + esc(when(l.at)) + '</span> ' +
+            (l.done_at ? '<span class="tsum">Done by ' + esc(l.done_by || '?') + '</span> <button type="button" class="chip" data-cklead="' + esc(l.id) + '" data-undo="1">Not done</button>' : '<button type="button" class="chip" data-cklead="' + esc(l.id) + '">Done</button>') + '</div>'; }).join(''));
+      var RU = j.rules || {}, DF = j.defaults || {}, num = function (k, lab, unit, lo2, hi) { return '<div><label style="display:block;font-weight:600;font-size:14px">' + lab + '</label><span style="display:flex;gap:6px;align-items:center"><input type="number" id="ckr_' + k + '" min="' + lo2 + '" max="' + hi + '" value="' + esc(RU[k]) + '" style="width:80px"> <span class="tsum">' + unit + ' (normally ' + esc(DF[k]) + ')</span></span></div>'; };
+      h += '<div class="box" style="margin:8px 0"><b>Tablet rules</b><p class="tsum" style="margin:2px 0">For every school\u2019s tablets. Tablets pick up a change within 2 minutes.</p><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:8px 18px;margin:6px 0">' +
+        num('closeAfter', 'Check-in closes', 'minutes after the class starts', 0, 120) + num('staffMinutes', 'Staff mode lasts', 'minutes', 1, 30) +
+        num('clearAfter', 'Thank-you screen clears after', 'seconds', 5, 120) + num('idleAfter', 'Half-done screen clears after', 'seconds', 15, 300) +
+        num('offlineHours', 'Check-ins saved offline are kept for', 'hours, then dropped', 0, 12) + '</div>' +
+        '<label style="display:block;margin-top:6px"><input type="checkbox" id="ckr_offlineNames"' + (RU.offlineNames ? ' checked' : '') + '> Keep the student names list on the tablets, so students can still find themselves when the internet drops (names and programmes only; cleared when a tablet is disconnected)</label>' +
+        '<label style="display:block;margin-top:4px"><input type="checkbox" id="ckr_newHere"' + (RU.newHere ? ' checked' : '') + '> Show \u201cNew here? Register your interest\u201d</label>' +
+        '<div class="chips"><button type="button" class="chip" id="ckRules">Save rules</button></div></div>';
+      var CN = CKA.cn, KL = { '': 'Automatic', open: 'Students check in', booking: 'Booking required (staff check in)', hidden: 'Not on the tablets' };
+      h += '<div class="box" style="margin:8px 0"><b>Classes</b><p class="tsum" style="margin:2px 0">How each EFC class is checked in at the tablets. Automatic: a class with \u201cgrading\u201d in its name says \u201cBooking required\u201d, the rest are open. Staff in staff mode can check anyone in to any class.</p>' +
+        (!CN ? '<div class="chips"><button type="button" class="chip" id="ckCn">Show the classes (next 2 weeks, from EFC)</button></div>' : CN.loading ? '<p class="tsum">Loading from EFC\u2026</p>' : !CN.ok ? '<p class="msg err">' + esc(CN.error || 'EFC didn\u2019t answer.') + '</p>' :
+          (CN.failed ? '<p class="tsum">EFC didn\u2019t answer for ' + CN.failed + ' school' + (CN.failed === 1 ? '' : 's') + ', so some classes may be missing.</p>' : '') +
+          (CN.classes || []).map(function (c) { var v = (RU.classes || {})[c.key] || '';
+            return '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:5px 0;border-top:1px solid var(--line,#e5e5e5)"><span style="flex:1;min-width:180px"><b>' + esc(c.name) + '</b> <span class="tsum">' + esc(c.schools.join(', ')) + (v ? '' : ' · now: ' + (c.auto === 'booking' ? 'booking required' : 'students check in')) + '</span></span>' +
+              '<select data-ckcls="' + esc(c.key) + '">' + ['', 'open', 'booking', 'hidden'].map(function (k) { return '<option value="' + k + '"' + (k === v ? ' selected' : '') + '>' + KL[k] + '</option>'; }).join('') + '</select></div>'; }).join('') +
+          '<div class="chips"><button type="button" class="chip" id="ckClsSave">Save classes</button><button type="button" class="chip" id="ckCnRe">Reload from EFC</button></div>') + '</div>';
       h += '<h3 class="sec">Schools</h3>' + S.map(function (x) { var st = set[x] || {}, c = cnt[x] || {};
         return '<div class="box" style="margin:6px 0"><b>' + esc(x) + '</b> <span class="pill">' + (st.efc_on ? 'Booking into EFC' : 'Practice mode') + '</span>' + '' +
           '<p class="tsum" style="margin:2px 0">Today: ' + (c.n || 0) + ' sign-in' + (c.n === 1 ? '' : 's') + (c.efc_failed ? ', ' + c.efc_failed + ' EFC didn’t take' : '') + '</p>' +
@@ -1248,6 +1269,17 @@
         ckApi({ act: 'efc', school: sc, on: on }).then(function (r) { after(r); }); }; });
       Array.prototype.forEach.call(el.querySelectorAll('[data-ckren]'), function (b) { b.onclick = function () { var n = prompt('New name for this tablet'); if (n == null) return; ckApi({ act: 'rename', id: b.dataset.ckren, name: n }).then(function (r) { after(r); }); }; });
       Array.prototype.forEach.call(el.querySelectorAll('[data-ckrev]'), function (b) { b.onclick = function () { if (!confirm('Disconnect this tablet? It will need a new code to connect again.')) return; ckApi({ act: 'revoke', id: b.dataset.ckrev }).then(function (r) { after(r, 'Disconnected.'); }); }; });
+      var saveRules = function (extra, okText) { var r = {}; ['closeAfter', 'staffMinutes', 'clearAfter', 'idleAfter', 'offlineHours'].forEach(function (k) { var i = $('ckr_' + k); r[k] = i ? i.value : RU[k]; });
+        r.offlineNames = $('ckr_offlineNames').checked; r.newHere = $('ckr_newHere').checked; r.classes = extra || RU.classes || {};
+        ckApi({ act: 'rules', rules: r }).then(function (x) { after(x, okText); }); };
+      $('ckRules').onclick = function () { saveRules(null, 'Tablet rules saved.'); };
+      var loadCn = function (fresh) { CKA.cn = { loading: true }; drawCkA(); ckApi({ act: 'classnames', fresh: !!fresh }).then(function (r) { CKA.cn = r; if (CUR === 'ckadmin') drawCkA(); }); };
+      if ($('ckCn')) $('ckCn').onclick = function () { loadCn(false); };
+      if ($('ckCnRe')) $('ckCnRe').onclick = function () { loadCn(true); };
+      if ($('ckClsSave')) $('ckClsSave').onclick = function () { var c = Object.assign({}, RU.classes || {});
+        Array.prototype.forEach.call(el.querySelectorAll('[data-ckcls]'), function (s) { if (s.value) c[s.dataset.ckcls] = s.value; else delete c[s.dataset.ckcls]; });
+        saveRules(c, 'Classes saved.'); };
+      Array.prototype.forEach.call(el.querySelectorAll('[data-cklead]'), function (b) { b.onclick = function () { ckApi({ act: 'leaddone', id: b.dataset.cklead, undo: !!b.dataset.undo }).then(function (r) { after(r); }); }; });
       Array.prototype.forEach.call(el.querySelectorAll('[data-ckrm]'), function (b) { b.onclick = function () { if (!confirm('Take this sign-in out?')) return; ckApi({ act: 'remove', id: b.dataset.ckrm }).then(function (r) { after(r); }); }; });
     }
     /* Holiday camp (preview; management): days with their children, the staff roster (approve, remove, swap) and camp follow-ups. Moving bookings, money and refunds stay in the hub. */

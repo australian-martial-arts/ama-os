@@ -96,6 +96,11 @@
   .tag{font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;border-radius:999px;padding:2px 8px;background:#262a30;color:var(--sub)} .tag.bad{background:#3a1a12;color:#ffb4a3} .tag.ok{background:#163a25;color:#7fd6a2}
   .cap{font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--sub);margin:14px 0 4px}
   .toast{position:fixed;left:50%;top:90px;transform:translateX(-50%);background:#262a30;border:1px solid var(--line2);padding:12px 18px;border-radius:12px;font-weight:600;z-index:50;max-width:90vw;text-align:center}
+  .form{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px 22px 18px}
+  .form h2{margin:0 0 4px;font-size:24px;text-align:center} .form p{margin:0 0 12px;color:var(--sub);text-align:center}
+  .form label{display:block;color:var(--sub);font-size:15px;margin-top:12px} .form input{width:100%;background:var(--bg);border:1.5px solid var(--line2);border-radius:12px;padding:13px 14px;font-size:20px;margin-top:4px;user-select:text;-webkit-user-select:text}
+  .form .two{display:flex;gap:10px} .form .two>*{flex:1} .form .err{text-align:left}
+  .rp .ph{border:1px solid var(--line2);color:var(--sub);border-radius:10px;padding:6px 10px;font-size:14px}
   @media (max-width:600px){ .k{height:52px;font-size:21px} .k.wide{font-size:16px} .row .tm{width:72px;font-size:16px} .bar .dev{display:none} .bar .t{font-size:17px} .ci{padding:11px 14px} }
 </style>
 </head>
@@ -105,6 +110,7 @@
   <span class="dev" id="dev"></span><button class="staff" id="staffBtn" hidden>Staff</button></div>
 <div class="body"><div class="col" id="col"></div></div>
 <div class="kb" id="kb" hidden></div>
+<input type="file" id="camIn" accept="image/*" capture="user" hidden>
 <dialog id="pinDlg"><h3>Staff PIN</h3><p>Enter the staff PIN.</p><div class="pin" id="pinDots"></div><div class="err" id="pinErr"></div>
   <div class="keys" id="pinKeys"></div><button class="done-btn" id="pinCancel">Cancel</button></dialog>
 <script>
@@ -121,6 +127,9 @@
   const CROSS = '<svg width="50" height="50" viewBox="0 0 24 24" fill="none" stroke="#e5483b" stroke-width="2.4" stroke-linecap="round"><path d="M5.5 5.5l13 13M18.5 5.5l-13 13"/></svg>';
   const NOBOOK = 'This session can’t be booked at the kiosk. Please speak to a member of staff.';
   // view: pair | idle | typing | loading | people | sessions | thanks | stop | staff
+  const RULES = { closeAfter: 15, staffMinutes: 3, clearAfter: 20, idleAfter: 45, offlineHours: 2, offlineNames: true, newHere: true };
+  const rule = (k) => (st && st.rules && st.rules[k] !== undefined ? st.rules[k] : RULES[k]);
+  const SK = 'amaCheckinState', NK = 'amaCheckinNames';
   let device = localStorage.getItem(KEY) || '', st = null, view = 'idle', typed = '', person = null, list = [], found = [], msg = '', sub = '', starsHtml = '', staff = null, staffAt = 0, idle = Date.now(), online = navigator.onLine !== false;
 
   async function call(body) {
@@ -133,7 +142,7 @@
   }
   function setOnline(on) { online = on; const o = $('online'); o.classList.toggle('off', !on);
     o.querySelector('span').textContent = (on ? 'Online' : 'Offline') + (queue.length ? ' · ' + queue.length + (on ? ' to send' : ' saved') : ''); }
-  function forget() { device = ''; localStorage.removeItem(KEY); st = null; staff = null; pairView(); }
+  function forget() { device = ''; localStorage.removeItem(KEY); localStorage.removeItem(SK); localStorage.removeItem(NK); NAMES = null; st = null; staff = null; pairView(); }
   function toast(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 3500); }
   ['pointerdown', 'keydown'].forEach((e) => document.addEventListener(e, () => { idle = Date.now(); }, true));
 
@@ -158,7 +167,7 @@
   let flushing = false;
   async function flush() {
     if (flushing || !queue.length || !device) return; flushing = true;
-    try { while (queue.length) { const x = queue[0]; if (Date.now() - x.at > 2 * 3600e3) { queue.shift(); saveQ(); continue; }
+    try { while (queue.length) { const x = queue[0]; if (x.act === 'signin' && Date.now() - x.at > rule('offlineHours') * 3600e3) { queue.shift(); saveQ(); continue; }
       try { await call(x); } catch (e) { if (e instanceof TypeError) setOnline(false); break; } queue.shift(); saveQ(); } } finally { flushing = false; }
   }
 
@@ -184,9 +193,32 @@
   }
   async function refresh() {
     if (!device) return;
-    try { const r = await call({ act: 'state' }); if (!r.ok) return; st = r;
-      $('title').textContent = 'Australian Martial Arts ' + (r.school || ''); $('dev').textContent = String(r.name || '').toUpperCase(); $('practice').hidden = !!r.efcOn; $('staffBtn').hidden = false;
+    try { const r = await call({ act: 'state' }); if (!r.ok) return; st = r; r.ymd = ymdHere(); localStorage.setItem(SK, JSON.stringify(r)); showState(); keepNames();
     } catch (e) { if (e instanceof TypeError) setOnline(false); }
+  }
+  function showState() { const r = st; if (!r) return;
+      $('title').textContent = 'Australian Martial Arts ' + (r.school || ''); $('dev').textContent = String(r.name || '').toUpperCase(); $('practice').hidden = !!r.efcOn; $('staffBtn').hidden = false;
+      if (view === 'idle') draw();
+  }
+  const ymdHere = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Sydney' }).format(new Date());
+  const minsHere = () => { const [h, m] = new Intl.DateTimeFormat('en-GB', { timeZone: 'Australia/Sydney', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date()).split(':').map(Number); return h * 60 + m; };
+  /* the names list on the tablet, for when the internet drops (staff can switch this off in AMA OS; cleared when the tablet is disconnected) */
+  let NAMES = null; try { NAMES = JSON.parse(localStorage.getItem(NK) || 'null'); } catch (e) {}
+  async function keepNames() {
+    if (!rule('offlineNames')) { NAMES = null; localStorage.removeItem(NK); return; }
+    if (NAMES && Date.now() - NAMES.at < 6 * 3600e3) return;
+    try { const r = await call({ act: 'names' }); if (r.ok && !r.off) { NAMES = { at: Date.now(), names: r.names }; try { localStorage.setItem(NK, JSON.stringify(NAMES)); } catch (e) {} } } catch (e) {}
+  }
+  const nk = (v) => String(v || '').toLowerCase().replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim();
+  function searchHere(q) { // the same matching as the server: every word starts a word of the name; this school first; up to 12
+    const words = nk(q).split(' ').filter(Boolean), school = st && st.school; if (!NAMES || !words.length) return null;
+    return NAMES.names.filter((n) => { const p = nk(n[1]).split(' '); return words.every((w) => p.some((x) => x.startsWith(w))); })
+      .sort((a, b) => (a[2] === school ? 0 : 1) - (b[2] === school ? 0 : 1) || a[1].localeCompare(b[1])).slice(0, 12)
+      .map((n) => ({ id: n[0], name: n[1], prog: n[3], away: n[2] !== school ? n[2] : '' }));
+  }
+  function classesHere(id) { // today's classes from the last state the tablet had, judged by the tablet's clock
+    if (!st || st.ymd !== ymdHere()) return null; const now = minsHere(), mine = queue.filter((x) => x.act === 'signin' && x.id === id).flatMap((x) => x.sessions);
+    return (st.classes || []).map((c) => ({ ...c, open: c.opens !== undefined ? now >= c.opens && now <= c.closes : c.open, signed: mine.includes(String(c.id)) }));
   }
 
   /* ---------- the kiosk ---------- */
@@ -202,7 +234,7 @@
   }
   const finished = () => view === 'thanks' || view === 'stop';
   function key(k) {
-    if (view === 'staff' || view === 'pair') return;
+    if (view === 'staff' || view === 'pair' || view === 'newhere') return;
     if (k === 'go') { if (finished()) reset(); else search(); return; }
     if (finished()) typed = '';
     typed = k === 'del' ? typed.slice(0, -1) : (typed + k).replace(/^ +/, '').replace(/ {2,}/g, ' ').slice(0, 40);
@@ -212,7 +244,7 @@
   function stop(title, text) { view = 'stop'; msg = title; sub = text; typed = ''; chime('bad'); draw(); }
   function sesBtn(c) { return c.signed ? '<span class="ckd">✓ Checked in</span>' : '<button class="ci" data-ci="' + esc(c.id) + '">Check in</button>'; }
   function draw() {
-    if (view === 'pair' || view === 'staff') return;
+    if (view === 'pair' || view === 'staff' || view === 'newhere') return;
     let h = '<div class="box' + (typed ? '' : ' ph') + '">' + (typed ? esc(typed) : 'Type your name') + '</div><div class="content" id="content">';
     if (view === 'loading') h += '<div class="empty">Searching…</div>';
     if (view === 'people') h += found.length ? found.map((p) => '<button class="who" data-id="' + esc(p.id) + '">' + avatar(p.id, p.name) + '<span><b>' + esc(p.name) + '</b><span>' + esc(p.prog || '') + (p.away ? (p.prog ? ' · ' : '') + esc(p.away) : '') + '</span></span></button>').join('')
@@ -228,14 +260,14 @@
       else h += '<button class="done-btn" id="imDone">I’m done</button>';
     }
     if (view === 'stop') h += '<div class="card big">' + CROSS + '<h2>' + esc(msg) + '</h2><p>' + esc(sub) + '</p></div>';
-    h += '</div>' + (view === 'idle' ? '<button class="newhere" id="newHere">New here? Register your interest</button>' : '');
+    h += '</div>' + (view === 'idle' && rule('newHere') ? '<button class="newhere" id="newHere">New here? Register your interest</button>' : '');
     col.innerHTML = h;
     const go = $('goKey'); if (go) { go.textContent = finished() ? 'Clear' : 'Search'; go.classList.toggle('dim', !finished() && typed.replace(/ /g, '').length < 2); }
     $('content').onclick = (e) => {
       const w = e.target.closest('.who[data-id]'); if (w) { openPerson(w.dataset.id, w.querySelector('b').textContent); return; }
       const b = e.target.closest('[data-ci]'); if (b) { b.classList.add('busy'); checkIn(b.dataset.ci); return; }
       if (e.target.closest('#imDone')) reset(); };
-    if ($('newHere')) $('newHere').onclick = () => { view = 'stop'; msg = 'Welcome to AMA!'; sub = 'Please speak to a member of staff and we’ll book you in for a free trial class.'; draw(); };
+    if ($('newHere')) $('newHere').onclick = newHere;
     if (view === 'people') photos(found.map((p) => p.id));
   }
   async function search() {
@@ -244,7 +276,10 @@
     try { const r = await call({ act: 'search', q }); found = r.results || [];
       if (found.length === 1) { openPerson(found[0].id, found[0].name); return; }
       view = 'people'; draw();
-    } catch (e) { if (e instanceof TypeError) { setOnline(false); stop('No internet just now', 'Please try again in a moment, or speak to a member of staff.'); } else stop('Something went wrong', e.message); }
+    } catch (e) {
+      if (e instanceof TypeError) { setOnline(false); const here = searchHere(q);
+        if (here) { found = here; if (found.length === 1) { openPerson(found[0].id, found[0].name); return; } view = 'people'; draw(); return; }
+        stop('No internet just now', 'Please try again in a moment, or speak to a member of staff.'); } else stop('Something went wrong', e.message); }
   }
   async function openPerson(id, name) {
     person = { id, name }; view = 'loading'; draw();
@@ -252,9 +287,12 @@
       if (!r.ok) { stop('We couldn’t find you', 'Please speak to a member of staff.'); return; }
       person = { id: r.id, name: r.name }; typed = r.name || typed;
       // like the EFC kiosk: every class at this school today that can still be checked in to (staff mode also shows closed ones)
-      list = (r.classes || []).filter((c) => c.signed || c.open || isStaff()).sort((a, b) => String(a.start).localeCompare(String(b.start)));
+      list = (r.classes || []).filter((c) => (c.signed || c.open || isStaff()) && (c.kind !== 'hidden' || isStaff())).sort((a, b) => String(a.start).localeCompare(String(b.start)));
       view = 'sessions'; draw();
-    } catch (e) { if (e instanceof TypeError) { setOnline(false); stop('No internet just now', 'Please try again in a moment, or speak to a member of staff.'); } else stop('Something went wrong', e.message); }
+    } catch (e) {
+      if (e instanceof TypeError) { setOnline(false); const here = classesHere(id);
+        if (here) { typed = name || typed; list = here.filter((c) => (c.signed || c.open || isStaff()) && (c.kind !== 'hidden' || isStaff())).sort((a, b) => String(a.start).localeCompare(String(b.start))); view = 'sessions'; draw(); return; }
+        stop('No internet just now', 'Please try again in a moment, or speak to a member of staff.'); } else stop('Something went wrong', e.message); }
   }
   function starLine(S) {
     if (!S || !S.earned) return '';
@@ -286,8 +324,28 @@
     }
   }
 
+  /* "New here?": a parent leaves the child's name and a mobile; kept in AMA OS for staff to follow up (nothing is sent) */
+  function newHere() {
+    view = 'newhere'; $('kb').hidden = true;
+    col.innerHTML = '<div class="content"><div class="form"><h2>Welcome to AMA!</h2><p>Leave your details and our team will be in touch about a free trial class.</p>' +
+      '<label>Child\u2019s name<input id="nhChild" maxlength="80" autocomplete="off"></label><div class="two"><label>Parent\u2019s name<input id="nhParent" maxlength="80" autocomplete="off"></label>' +
+      '<label>Child\u2019s age<input id="nhAge" maxlength="3" inputmode="numeric" autocomplete="off"></label></div><label>Mobile<input id="nhMob" maxlength="15" inputmode="tel" autocomplete="off" placeholder="04"></label>' +
+      '<div class="err" id="nhErr"></div><button class="big-btn" id="nhGo">Send</button><button class="done-btn" id="nhBack">Back</button></div></div>';
+    $('nhChild').focus();
+    $('nhBack').onclick = () => { $('kb').hidden = false; reset(); };
+    $('nhGo').onclick = async () => {
+      const body = { act: 'lead', child: $('nhChild').value, parent: $('nhParent').value, age: $('nhAge').value, mobile: $('nhMob').value.replace(/[^\d+]/g, '') };
+      if (body.child.trim().length < 2) { $('nhErr').textContent = 'Add the child\u2019s name.'; return; }
+      if (!/^(\+?61|0)4\d{8}$/.test(body.mobile)) { $('nhErr').textContent = 'Add a mobile number, like 0412 345 678.'; return; }
+      $('nhGo').disabled = true; let saved = false;
+      try { const r = await call(body); if (!r.ok) { $('nhErr').textContent = r.error || 'Please speak to a member of staff.'; $('nhGo').disabled = false; return; } saved = true; }
+      catch (e) { if (e instanceof TypeError) { queue.push(Object.assign({}, body, { at: Date.now() })); saveQ(); setOnline(false); saved = true; } else { $('nhErr').textContent = e.message; $('nhGo').disabled = false; return; } }
+      if (saved) { $('kb').hidden = false; view = 'stop'; msg = 'Thank you!'; sub = 'Our team will be in touch soon. If you\u2019d like to try a class today, please speak to a member of staff.'; typed = ''; chime('ok'); draw(); }
+    };
+  }
+
   /* ---------- staff (one PIN for every school) ---------- */
-  const isStaff = () => !!staff && Date.now() - staffAt < 3 * 60000;
+  const isStaff = () => !!staff && Date.now() - staffAt < rule('staffMinutes') * 60000;
   function drawStaff() { const b = $('staffBtn'); b.classList.toggle('on', isStaff()); b.textContent = isStaff() ? 'Staff menu' : 'Staff'; }
   let pinBuf = '', pinDone = null;
   function askPin() { return new Promise((res) => { pinBuf = ''; pinDone = res; $('pinErr').textContent = ''; drawPin(); $('pinDlg').showModal(); }); }
@@ -311,7 +369,7 @@
     col.innerHTML = '<div class="content"><h2 style="margin:0 0 4px">Staff</h2><p style="color:var(--sub);margin:0 0 14px">' + esc(st ? st.school + (st.name ? ' · ' + st.name : '') : '') +
       (st && !st.efcOn ? ' · Practice mode: check-ins are kept in AMA OS only and not sent to EFC yet.' : st ? ' · Check-ins are booked into EFC.' : '') + '</p>' +
       '<div class="sbar"><button class="btn navy" id="sBack">Back to check-in</button><button class="btn" id="sRef">Refresh</button><button class="btn" id="sOut">Leave staff mode</button><button class="btn red" id="sForget">Disconnect this tablet</button></div>' +
-      '<p style="color:var(--faint);font-size:14px;margin:0 0 10px">In staff mode (3 minutes) you can type a student’s name and check them in to any class today, gradings included, even after check-in has closed.</p>' +
+      '<p style="color:var(--faint);font-size:14px;margin:0 0 10px">In staff mode (' + rule('staffMinutes') + ' minute' + (rule('staffMinutes') === 1 ? '' : 's') + ') you can type a student’s name and check them in to any class today, gradings included, even after check-in has closed.</p>' +
       '<div id="roster"><p style="color:var(--sub)">Loading…</p></div></div>';
     $('sBack').onclick = backToKiosk; $('sRef').onclick = () => { refresh(); staffMenu(); };
     $('sOut').onclick = () => { staff = null; drawStaff(); backToKiosk(); };
@@ -320,33 +378,51 @@
       const r = await call({ act: 'roster', pin: staff });
       if (r.pinError) { staff = null; drawStaff(); backToKiosk(); toast(r.pinError); return; }
       const el = $('roster'); if (!el || view !== 'staff') return; const cls = r.classes || [];
+      const owe = (p) => p.overdue ? '<span class="tag bad" title="Staff only. Overdue in EFC.">Owes $' + esc(p.overdue) + '</span>' : '';
+      const phBtn = (p) => p.member_id ? '<button class="ph" data-photo="' + esc(p.member_id) + '" data-pn="' + esc(p.student) + '">Photo</button>' : '';
       el.innerHTML = !cls.length ? '<p style="color:var(--sub)">No classes in EFC today.</p>' : cls.map((c) => '<div class="rc"><h4>' + t12(c.start) + ' ' + esc(c.name) + ' <small>' + c.people.length + ' in</small></h4>' +
-        (c.people.length ? c.people.map((p) => '<div class="rp">' + avatar(p.member_id, p.student) + '<b>' + esc(p.student) + '</b>' +
+        (c.people.length ? c.people.map((p) => '<div class="rp">' + avatar(p.member_id, p.student) + '<b>' + esc(p.student) + '</b>' + owe(p) + phBtn(p) +
           (p.efc ? '<span class="tag">In EFC</span>' : (p.staff ? '<span class="tag">By staff</span>' : '') + (p.efcOk === false ? '<span class="tag bad" title="' + esc(p.efcResult || '') + '">EFC didn’t take it</span>' : p.efcOk ? '<span class="tag ok">In EFC</span>' : '') +
             '<span>' + new Date(p.at).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' }) + '</span><button class="x" data-sid="' + esc(p.signin) + '">Take out</button>') + '</div>').join('') : '<span style="color:var(--faint)">No one yet.</span>') +
-        ((c.waiting || []).length ? '<p class="cap">Booked in EFC, not here yet (' + c.waiting.length + ')</p>' + c.waiting.map((p) => '<div class="rp">' + avatar(p.member_id, p.student) + '<b>' + esc(p.student) + '</b><button class="btn" data-in="' + esc(p.member_id) + '" data-cl="' + esc(c.id) + '">Check in</button></div>').join('') : '') + '</div>').join('');
+        ((c.waiting || []).length ? '<p class="cap">Booked in EFC, not here yet (' + c.waiting.length + ')</p>' + c.waiting.map((p) => '<div class="rp">' + avatar(p.member_id, p.student) + '<b>' + esc(p.student) + '</b>' + owe(p) + phBtn(p) + '<button class="btn" data-in="' + esc(p.member_id) + '" data-cl="' + esc(c.id) + '">Check in</button></div>').join('') : '') + '</div>').join('');
       photos(cls.flatMap((c) => c.people.map((p) => p.member_id).concat((c.waiting || []).map((p) => p.member_id))));
       el.onclick = async (e) => {
+        const ph = e.target.closest('[data-photo]'); if (ph) { takePhoto(ph.dataset.photo, ph.dataset.pn); return; }
         const g = e.target.closest('[data-in]'); if (g) { g.disabled = true; const x = await call({ act: 'signin', id: g.dataset.in, sessions: [g.dataset.cl], pin: staff }); if (x.pinError) toast(x.pinError); else if (!x.ok) toast(((x.results || [])[0] || {}).error || 'Not checked in.'); staffMenu(); return; }
         const b = e.target.closest('[data-sid]'); if (!b || !confirm('Take this check-in out?')) return;
         const x = await call({ act: 'remove', pin: staff, signin: b.dataset.sid }); if (x.note) alert(x.note); else if (!x.ok) toast(x.pinError || 'It was already taken out.'); staffMenu(); };
     } catch (e) { toast(e instanceof TypeError ? 'No internet just now.' : e.message); }
   }
 
+  /* staff mode: take a student's photo with the tablet's camera (square, small), shown on the tablet from then on */
+  let camFor = null;
+  function takePhoto(id, name) { if (!confirm('Take a new photo of ' + name + '?')) return; camFor = { id, name }; $('camIn').value = ''; $('camIn').click(); }
+  $('camIn').onchange = async () => {
+    const f = $('camIn').files[0], who = camFor; camFor = null; if (!f || !who) return;
+    try { const bmp = await createImageBitmap(f), sz = Math.min(bmp.width, bmp.height), cv = document.createElement('canvas'); cv.width = cv.height = 360;
+      cv.getContext('2d').drawImage(bmp, (bmp.width - sz) / 2, (bmp.height - sz) / 2, sz, sz, 0, 0, 360, 360);
+      const img = cv.toDataURL('image/jpeg', 0.85), r = await call({ act: 'photo', pin: staff, member: who.id, img });
+      if (r.pinError) { toast(r.pinError); return; } if (!r.ok) { toast(r.error || 'Photo not saved.'); return; }
+      PH[who.id] = img; toast('Photo saved for ' + who.name + '.'); if (view === 'staff') staffMenu();
+    } catch (e) { toast(e instanceof TypeError ? 'No internet just now.' : 'That photo didn\u2019t work. Try again.'); }
+  };
+
   /* ---------- idle, timers, start ---------- */
   setInterval(() => {
     if (staff && !isStaff()) { staff = null; drawStaff(); if (view === 'staff') backToKiosk(); }
     const quiet = Date.now() - idle;
     if (view === 'staff' && quiet > 90000) backToKiosk();
-    else if (finished() && quiet > 20000) reset(); // the next student finds a clean screen
-    else if ((view === 'typing' || view === 'people' || view === 'sessions') && quiet > 45000) reset();
+    else if (finished() && quiet > rule('clearAfter') * 1000) reset(); // the next student finds a clean screen
+    else if ((view === 'typing' || view === 'people' || view === 'sessions') && quiet > rule('idleAfter') * 1000) reset();
+    else if (view === 'newhere' && quiet > 120000) { $('kb').hidden = false; reset(); }
   }, 1000);
   setInterval(refresh, 120000);
   setInterval(flush, 20000); window.addEventListener('online', flush); window.addEventListener('offline', () => setOnline(false));
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { refresh(); flush(); } });
   try { if (navigator.wakeLock) { const lock = () => navigator.wakeLock.request('screen').catch(() => {}); lock(); document.addEventListener('visibilitychange', () => { if (!document.hidden) lock(); }); } } catch (e) {}
   setOnline(online);
-  if (!device) pairView(); else { start(); refresh(); flush(); }
+  try { st = JSON.parse(localStorage.getItem(SK) || 'null'); } catch (e) {}
+  if (!device) pairView(); else { start(); showState(); refresh(); flush(); }
 })();
 </script>
 </body>
