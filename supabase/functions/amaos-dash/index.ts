@@ -16,7 +16,7 @@ import { approvalList, followupDone, followupList, hubReqList, printList, replyD
 import { absentFamilies, cancelsToAction, holdsToAction, needsReplyCheck, newMemberCalls, replyOpen } from "../_shared/flows.ts";
 import { myday, mydayQueues, type Parts } from "../_shared/myday.ts";
 import { mywork, tick as myworkTick } from "../_shared/mywork.ts";
-import { trialFf, trialInfo, trialOpts, trialSlots } from "../_shared/trials.ts";
+import { trialCallback, trialFf, trialInfo, trialMove, trialOpts, trialSlots } from "../_shared/trials.ts";
 
 let refreshKeyHash = "", refreshKeyAt = 0, bgQueue: Promise<unknown> = Promise.resolve();
 let BG_RUNNING = "";
@@ -557,6 +557,14 @@ Deno.serve(async (req) => {
           if (r.ok) await askHubToCopy(me.name);
           return json(r);
         } catch (e) { console.log("trialff native failed, hub instead: " + String((e as Error).message ?? e).slice(0, 120)); }
+      }
+      if (NATIVE.trialff && hubRole !== "instructor" && (kind === "trialcallback" || (kind === "trialmove" && !body.notify))) { // 8 Dec 2026: called back / move (no text) done by AMA OS
+        try {
+          const r = kind === "trialcallback" ? await trialCallback({ name: String(me.name) }, body) : await trialMove({ name: String(me.name) }, body, async (t, kc, id, f) => { await sql`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values (${t}, ${id}, ${kc}, 'set', ${sql.json(f as never)}, ${me.name})`; });
+          await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, ${kind + " (native)"}, ${sql.json({ body, ok: r.ok } as never)})`;
+          if (r.ok) await askHubToCopy(me.name);
+          return json(r);
+        } catch (e) { console.log(kind + " native failed, hub instead: " + String((e as Error).message ?? e).slice(0, 120)); }
       }
       if (NATIVE.mywork && kind === "mywork") { try { return json(await myworkNative(me, hubRole, async () => ((await approvalList({ first: me.first }, async () => ((await hubCall(me.name, String(me.login ?? ""), { kind: "approvals" })).items ?? []) as Record<string, unknown>[], NATIVE.leave ? leaveApprovalItems : undefined)).items ?? []) as Record<string, unknown>[])); } catch (e) { console.log("mywork native failed, hub instead: " + String((e as Error).message ?? e).slice(0, 120)); } }
       if (NATIVE.mywork && kind === "mwtick") return json(await myworkTick(me.first, body));

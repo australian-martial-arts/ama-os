@@ -106,3 +106,29 @@ export async function trialFf(who: { name: string }, b: Row, q: Queue) {
   if (eventId && !/left a message|no answer/i.test(status)) { const fk = ("t:" + eventId).replace(/[^\w:.\-]/g, "").slice(0, 90); await q("Contact log", "Key", fk, { At: now, Family: t(b.parent, 80), By: who.name, Type: "Fact-finding completed", Note: "Saved in the fact-finding form" }).catch(() => {}); }
   return { ok: true, native: true };
 }
+
+// ---------------- Called back (hub hubTrialCallbackRaw_) and move without a text (hubTrialMoveRaw_), written by AMA OS ----------------
+export async function trialCallback(who: { name: string }, b: Row) {
+  const cid = s(b.cid), note = s(b.note).trim().slice(0, 300); if (!cid) return { ok: false, error: "No contact on this trial." };
+  const r = await ghlSend("POST", "/contacts/" + cid + "/notes", { body: "Family called back and confirmed the trial (" + s(b.loc).slice(0, 40) + ", " + s(b.when).slice(0, 60) + "). Logged in the hub by " + (who.name || "staff") + "." + (note ? "\n" + note : "") });
+  if (r.code >= 300) return { ok: false, error: "Could not save the note: GHL " + r.code };
+  return { ok: true, status: "", native: true };
+}
+/** Only when no text is asked for (b.notify): a move that texts the family still goes through the hub. */
+export async function trialMove(who: { name: string }, b: Row, q: Queue) {
+  const id = s(b.eventId); if (!id) return { ok: false, error: "No booking on this trial." };
+  const cal = (await calendars()).find((c) => c.ids.includes(s(b.calendarId))); if (!cal) return { ok: false, error: "Choose a class." };
+  const start = new Date(s(b.slot)); if (isNaN(start.getTime()) || start.getTime() < Date.now()) return { ok: false, error: "Choose a time." };
+  let ev: Row = {}; try { const d = await ghl("/calendars/events/appointments/" + id); ev = (d.appointment || d.event || d || {}) as Row; } catch { /* keep going */ }
+  const m = /^(.+?) - .+ trial$/i.exec(s(ev.title).trim()), kids = m ? m[1].split(" & ").map((x) => x.trim()).filter(Boolean) : [];
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23", timeZoneName: "longOffset" }).formatToParts(start).map((x) => [x.type, x.value]));
+  const off = s(p.timeZoneName).replace("GMT", "") || "+00:00", startTime = `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}:${p.second}${off}`;
+  const body: Row = { calendarId: s(b.calendarId), startTime, toNotify: false }; if (kids.length) body.title = kids.join(" & ") + " - " + cal.cls + " trial";
+  const r = await ghlSend("PUT", "/calendars/events/appointments/" + id, body);
+  if (r.code < 200 || r.code >= 300) return { ok: false, error: "GHL would not move it (" + r.code + "): " + r.body.slice(0, 160) };
+  const when = new Intl.DateTimeFormat("en-AU", { timeZone: TZ, weekday: "short", day: "numeric", month: "short" }).format(start).replace(",", "") + ", " + new Intl.DateTimeFormat("en-AU", { timeZone: TZ, hour: "numeric", minute: "2-digit", hour12: true }).format(start).replace(/\s/g, " ").replace(/am|pm/i, (x) => x.toUpperCase());
+  const was = s(b.was).slice(0, 120);
+  if (ev.contactId) { try { await ghlSend("POST", "/contacts/" + s(ev.contactId) + "/notes", { body: "Trial moved in the hub by " + who.name + (was ? " from " + was : "") + " to " + cal.loc + ", " + cal.cls + ", " + when + "." }); } catch { /* note only */ } }
+  await q("Hub trial bookings", "Event ID", id, { School: cal.loc, Class: cal.cls, Trial: when }).catch(() => {});
+  return { ok: true, loc: cal.loc, cls: cal.cls, when, texted: "", native: true };
+}
