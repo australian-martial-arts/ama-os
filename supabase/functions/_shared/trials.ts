@@ -1,5 +1,6 @@
 // 8 Dec 2026 (Mark): booking-form reads built in AMA OS, straight from GHL (hub hubTrialOpts_, hubTrialSlots_, hubTrialInfo_, trialinfoev).
 // Same answers as the hub. Booking, moving and texting still go through the hub until each is moved with its texts.
+import { AU } from "./au.ts";
 import { cached, ghl } from "./ghl.ts";
 
 type Row = Record<string, unknown>;
@@ -45,7 +46,7 @@ export async function trialOpts(b: Row) {
 export async function trialSlots(b: Row) {
   const cal = (await calendars()).find((c) => c.ids.includes(s(b.calendarId))); if (!cal) return { ok: false, error: "Choose a class." };
   const now = Date.now(), end = now + DAYS * 864e5, byDay: Record<string, { iso: string; cal: string; t: string }[]> = {};
-  const tfmt = new Intl.DateTimeFormat("en-AU", { timeZone: TZ, hour: "numeric", minute: "2-digit", hour12: true });
+  const tfmt = AU({ timeZone: TZ, hour: "numeric", minute: "2-digit", hour12: true });
   const perCal = await Promise.all(cal.ids.map(async (id) => {
     const data: Record<string, string[]> = {};
     for (let from = now; from < end; from += 28 * 864e5) {
@@ -56,7 +57,7 @@ export async function trialSlots(b: Row) {
     return { id, data };
   }));
   for (const { id, data } of perCal) for (const k of Object.keys(data)) for (const x of data[k]) if (new Date(x).getTime() > now) (byDay[k] = byDay[k] || []).push({ iso: x, cal: id, t: tfmt.format(new Date(x)).replace(/\s/g, " ").toLowerCase() }); // in calendar order, like the hub
-  const label = (k: string) => new Intl.DateTimeFormat("en-AU", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" }).format(new Date(k + "T00:00:00Z")).replace(",", "");
+  const label = (k: string) => AU({ timeZone: "UTC", weekday: "short", day: "numeric", month: "short" }).format(new Date(k + "T00:00:00Z")).replace(",", "");
   return { ok: true, days: Object.keys(byDay).sort().map((k) => ({ ymd: k, label: label(k), slots: byDay[k].sort((a, c) => new Date(a.iso).getTime() - new Date(c.iso).getTime()) })) };
 }
 /** hub tbNotesFor_ + tbFf_: the newest hub booking row for this contact ("Hub trial bookings" tab). */
@@ -126,7 +127,7 @@ export async function trialMove(who: { name: string }, b: Row, q: Queue) {
   const body: Row = { calendarId: s(b.calendarId), startTime, toNotify: false }; if (kids.length) body.title = kids.join(" & ") + " - " + cal.cls + " trial";
   const r = await ghlSend("PUT", "/calendars/events/appointments/" + id, body);
   if (r.code < 200 || r.code >= 300) return { ok: false, error: "GHL would not move it (" + r.code + "): " + r.body.slice(0, 160) };
-  const when = new Intl.DateTimeFormat("en-AU", { timeZone: TZ, weekday: "short", day: "numeric", month: "short" }).format(start).replace(",", "") + ", " + new Intl.DateTimeFormat("en-AU", { timeZone: TZ, hour: "numeric", minute: "2-digit", hour12: true }).format(start).replace(/\s/g, " ").replace(/am|pm/i, (x) => x.toUpperCase());
+  const when = AU({ timeZone: TZ, weekday: "short", day: "numeric", month: "short" }).format(start).replace(",", "") + ", " + AU({ timeZone: TZ, hour: "numeric", minute: "2-digit", hour12: true }).format(start).replace(/\s/g, " ").replace(/am|pm/i, (x) => x.toUpperCase());
   const was = s(b.was).slice(0, 120);
   if (ev.contactId) { try { await ghlSend("POST", "/contacts/" + s(ev.contactId) + "/notes", { body: "Trial moved in the hub by " + who.name + (was ? " from " + was : "") + " to " + cal.loc + ", " + cal.cls + ", " + when + "." }); } catch { /* note only */ } }
   await q("Hub trial bookings", "Event ID", id, { School: cal.loc, Class: cal.cls, Trial: when }).catch(() => {});
@@ -141,7 +142,7 @@ import { rows as recRows, writeRecord } from "./holds.ts";
 const STUDENT_COUNT = "Pqc0EEkq5i0G973sSVdB";
 const normPhone = (raw: unknown) => { const d = s(raw).replace(/[^\d]/g, ""); if (!d) return ""; if (d.startsWith("61") && d.length === 11) return "+" + d; if (d.length === 10 && d.startsWith("0")) return "+61" + d.slice(1); if (d.length === 9) return "+61" + d; return "+" + d; };
 function sydIso(d: Date) { const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23", timeZoneName: "longOffset" }).formatToParts(d).map((x) => [x.type, x.value])); return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}:${p.second}${s(p.timeZoneName).replace("GMT", "") || "+00:00"}`; }
-function whenText(d: Date) { return new Intl.DateTimeFormat("en-AU", { timeZone: TZ, weekday: "short", day: "numeric", month: "short" }).format(d).replace(",", "") + ", " + new Intl.DateTimeFormat("en-AU", { timeZone: TZ, hour: "numeric", minute: "2-digit", hour12: true }).format(d).replace(/\s/g, " ").replace(/am|pm/i, (x) => x.toUpperCase()); }
+function whenText(d: Date) { return AU({ timeZone: TZ, weekday: "short", day: "numeric", month: "short" }).format(d).replace(",", "") + ", " + AU({ timeZone: TZ, hour: "numeric", minute: "2-digit", hour12: true }).format(d).replace(/\s/g, " ").replace(/am|pm/i, (x) => x.toUpperCase()); }
 export async function trialBook(who: { name: string }, b: Row, q: Queue) {
   const t = (x: unknown, n = 200) => s(x).trim().slice(0, n);
   const first = t(b.first, 60), last = t(b.last, 60), email = t(b.email, 120).toLowerCase(), phone = normPhone(b.phone);

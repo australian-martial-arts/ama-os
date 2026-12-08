@@ -1,8 +1,8 @@
 // 8 Dec 2026 (Mark): the live "moving to AMA OS" bar at the top of AMA OS (Mark and Tate only). Update with every build,
 // together with the Progress tracker in the Claude Doc "Hub to AMA OS: what's left to move".
 export const MIGRATION = {
-  at: "2026-12-08T18:10:00+11:00",
-  actions: { total: 235, native: 55, viaHub: 135, hubOnly: 45 }, // hub actions: done by AMA OS itself / work from AMA OS but the hub does it / not in AMA OS yet
+  at: "2026-12-08T17:50:00+11:00",
+  actions: { total: 235, native: 57, viaHub: 133, hubOnly: 45 }, // hub actions: done by AMA OS itself / work from AMA OS but the hub does it / not in AMA OS yet
   lists: { native: 18, total: 18 }, // daily staff lists
   timers: { moved: 0, total: 26 },
   automations: { moved: 0, total: 21 },
@@ -10,6 +10,7 @@ export const MIGRATION = {
   friday: "Fri 11 Dec: every staff member works in AMA OS",
   next: ["Staff settings, staff levels and parties owned by AMA OS (not the hub)", "The 24-hour confirm call and removing a trial", "Holds and cancellations actions", "Texts and timers move from the hub (from 14 Dec)"],
   recent: [
+    { at: "Tue 8 Dec, 5:50pm", what: "Hold and cancellation history and the membership changes list read by AMA OS (checked identical). Dates now say Jun, Jul and Sep like the hub." },
     { at: "Tue 8 Dec, 6:10pm", what: "Booking a trial done by AMA OS in GHL (contact, bookings, notes, double-booking check). GHL sends its usual confirmation, as before." },
     { at: "Tue 8 Dec, 5:55pm", what: "Family called back, and moving a trial (when no text is sent), done by AMA OS in GHL." },
     { at: "Tue 8 Dec, 5:45pm", what: "Confirm and fact find saved by AMA OS itself (GHL fields and note, booking notes, fact-finding done). Sends no message." },

@@ -1,6 +1,7 @@
 // 7 Dec 2026 (Mark): wave 1 of moving the hub into AMA OS. New-member calls, requests and referrals are read by AMA OS itself,
 // from the hub tabs the hub sends every 5 minutes (after running its own tidy-up jobs: new families added, system emails sorted,
 // referrals synced), with any AMA OS change not yet copied to the hub laid on top. Same rules and wording as the hub.
+import { AU } from "./au.ts";
 import { sql } from "./amaos.ts";
 import { stamp, unstamp } from "./holds.ts";
 import { lastMessages, lastMessagesSaved, sydMidnight } from "./ghl.ts";
@@ -20,8 +21,8 @@ export function day(v: unknown): string {
 }
 const diff = (a: string, b: string) => Math.round((new Date(a + "T12:00:00Z").getTime() - new Date(b + "T12:00:00Z").getTime()) / 864e5);
 const addDays = (d: string, n: number) => { const t = new Date(d + "T12:00:00Z"); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
-const fmtDay = (d: string, o: Intl.DateTimeFormatOptions) => d ? new Intl.DateTimeFormat("en-AU", { timeZone: "UTC", ...o }).format(new Date(d + "T00:00:00Z")).replace(",", "") : "";
-const fmtAt = (v: unknown, o: Intl.DateTimeFormatOptions) => { const d = new Date(s(v)); return isNaN(d.getTime()) ? s(v) : new Intl.DateTimeFormat("en-AU", { timeZone: TZ, ...o }).format(d).replace(",", "").replace(/\s?(am|pm)$/i, (x) => " " + x.trim().toUpperCase()); };
+const fmtDay = (d: string, o: Intl.DateTimeFormatOptions) => d ? AU({ timeZone: "UTC", ...o }).format(new Date(d + "T00:00:00Z")).replace(",", "") : "";
+const fmtAt = (v: unknown, o: Intl.DateTimeFormatOptions) => { const d = new Date(s(v)); return isNaN(d.getTime()) ? s(v) : AU({ timeZone: TZ, ...o }).format(d).replace(",", "").replace(/\s?(am|pm)$/i, (x) => " " + x.trim().toUpperCase()); };
 
 /** A hub tab as AMA OS last received it, with AMA OS changes not yet copied to the hub laid on top. _row = sheet row. */
 export async function tab(source: string, keyCol: string): Promise<(Row & { _row: number })[]> {
@@ -141,7 +142,7 @@ async function markDuplicates(rows: Row[], open: Row[]) {
   const [cx, hl] = await Promise.all([need ? tab("Cancellations", "Request ID") : Promise.resolve([] as Row[]), needH ? tab("Holds", "Request ID") : Promise.resolve([] as Row[])]);
   const logged = (src: Row[], kind: string) => src.map((v) => ({ id: s(v["Request ID"]), at: when(v["Logged at"]) || when(v["Created at"]), status: s(v["Status"]), kind, k: keys(v["Account holder"], v["Email"], v["Mobile"]) }));
   const L = [...logged(cx as Row[], "canc"), ...logged(hl as Row[], "hold")];
-  const fmt = (t: number) => new Intl.DateTimeFormat("en-AU", { timeZone: TZ, weekday: "short", day: "numeric", month: "short" }).format(new Date(t));
+  const fmt = (t: number) => AU({ timeZone: TZ, weekday: "short", day: "numeric", month: "short" }).format(new Date(t));
   for (const x of open) {
     const me = all.find((r) => r.id === s(x.id)); if (!me || !me.k.length) continue;
     const same = (k: string[]) => k.some((y) => me.k.includes(y));
@@ -197,7 +198,7 @@ export async function referralList() {
 // ---------------- Cancellations (hub cxList_ / cxSent_) ----------------
 const isoLike = (v: unknown) => /^\d{4}-\d{2}-\d{2}T/.test(s(v));
 const cxDate = (v: unknown) => s(v) ? fmtAt(v, { weekday: "short", day: "numeric", month: "short", year: "numeric" }) : "";
-const cxStamp = (v: unknown) => !s(v) ? "" : isoLike(v) ? new Intl.DateTimeFormat("en-AU", { timeZone: TZ, weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true }).format(new Date(s(v))).replace(/^(\w{3}), /, "$1 ").replace(/\s?(am|pm)$/i, (x) => x.trim().toUpperCase()).replace(":00", "") : s(v); // hub: EEE d MMM, h:mma
+const cxStamp = (v: unknown) => !s(v) ? "" : isoLike(v) ? AU({ timeZone: TZ, weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true }).format(new Date(s(v))).replace(/^(\w{3}), /, "$1 ").replace(/\s?(am|pm)$/i, (x) => x.trim().toUpperCase()).replace(":00", "") : s(v); // hub: EEE d MMM, h:mma
 export async function cancelList() {
   const out: Row[] = [];
   for (const v of await tab("Cancellations", "Request ID")) {
@@ -318,7 +319,7 @@ export async function absentList(me: { name: string }, opt: { dry?: boolean } = 
     let sent = "", staff = ""; s(x.log).split(" | ").forEach((p) => { if (SENT.test(p)) sent = logDate(p, t) || sent; else if (!/System:/.test(p)) staff = logDate(p, t) || staff; });
     const atDay = new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date(h.ms));
     if (!sent || atDay < sent) continue;
-    x.replied = { t: h.t, at: new Intl.DateTimeFormat("en-AU", { timeZone: TZ, weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true }).format(new Date(h.ms)).replace(",", "").replace(/\s?(am|pm)$/i, (y) => y.trim().toUpperCase()) };
+    x.replied = { t: h.t, at: AU({ timeZone: TZ, weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true }).format(new Date(h.ms)).replace(",", "").replace(/\s?(am|pm)$/i, (y) => y.trim().toUpperCase()) };
     if (staff && staff >= atDay) continue;
     x.replyOpen = true;
     // note the reply once on the Absentees tab (as the hub does), through the change queue
@@ -394,7 +395,7 @@ export async function chaseList(me: { name: string; first: string }, hubPost: (b
   // replies (hub chaseReplies_)
   mark("built");
   const all = items.concat(setup), lm = await lastByCid([...new Set(all.map((x) => s(x.cid)).filter(Boolean))]);
-  for (const x of all) { const h = lm[s(x.cid)] as (Row | null | undefined); if (h && h.dir === "inbound" && s(h.raw ?? h.t)) x.replied = { t: s(h.raw ?? h.t).replace(/\s+/g, " ").slice(0, 160), at: h.ms ? new Intl.DateTimeFormat("en-AU", { timeZone: TZ, weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true }).format(new Date(Number(h.ms))).replace(",", "").replace(/\s?(am|pm)$/i, (y) => y.trim().toUpperCase()) : "" }; }
+  for (const x of all) { const h = lm[s(x.cid)] as (Row | null | undefined); if (h && h.dir === "inbound" && s(h.raw ?? h.t)) x.replied = { t: s(h.raw ?? h.t).replace(/\s+/g, " ").slice(0, 160), at: h.ms ? AU({ timeZone: TZ, weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true }).format(new Date(Number(h.ms))).replace(",", "").replace(/\s?(am|pm)$/i, (y) => y.trim().toUpperCase()) : "" }; }
   mark("replies");
   items.sort((a, b) => (Number(!!b.replied) - Number(!!a.replied)) || (Number(a.backlog) - Number(b.backlog)) || (Number(b.late) - Number(a.late)) || (Number(a.age) - Number(b.age)));
   setup.sort((a, b) => (Number(b.due) - Number(a.due)) || (Number(a.onEnrol) - Number(b.onEnrol)) || (Number(b.days) - Number(a.days)));

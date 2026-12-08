@@ -2,6 +2,7 @@
 // every change made here is written to ama_os.holds at once and queued in ama_os.hub_outbox, which the hub copies into
 // its Holds sheet every minute, so hub timers, the signing page and reports see the same record. One writer per change.
 // Approve / decline / resend still go through the hub until hold signing (PDF, emails, texts) moves across in January.
+import { AU } from "./au.ts";
 import { sql } from "./amaos.ts";
 import { day, holdStages } from "./flows.ts";
 
@@ -10,7 +11,7 @@ const TZ = "Australia/Sydney";
 const s = (v: unknown) => String(v ?? "").trim();
 const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date());
 const diff = (a: string, b: string) => Math.round((new Date(a + "T12:00:00Z").getTime() - new Date(b + "T12:00:00Z").getTime()) / 864e5);
-const nice = (d: string) => d ? new Intl.DateTimeFormat("en-AU", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" }).format(new Date(d + "T00:00:00Z")).replace(",", "") : "";
+const nice = (d: string) => d ? AU({ timeZone: "UTC", weekday: "short", day: "numeric", month: "short" }).format(new Date(d + "T00:00:00Z")).replace(",", "") : "";
 const pretty = (m: unknown) => { const d = String(m ?? "").replace(/\D/g, "").slice(-9); return d.length === 9 ? "0" + d.slice(0, 3) + " " + d.slice(3, 6) + " " + d.slice(6) : s(m); };
 export const stamp = () => ({ $date: new Date().toISOString() }); // the hub turns {$date} into a real sheet date
 
@@ -60,7 +61,7 @@ export async function holdAction(b: Row, me: { name: string }) {
   if (act === "cert") await write(id, { Certificate: "received" }, me.name);
   else if (act === "efc") await write(id, { "EFC actioned at": stamp(), "EFC actioned by": me.name }, me.name);
   else if (act === "cancelling") {
-    const d = new Intl.DateTimeFormat("en-AU", { timeZone: TZ, day: "numeric", month: "short" }).format(new Date());
+    const d = AU({ timeZone: TZ, day: "numeric", month: "short" }).format(new Date());
     await write(id, { Status: `declined - family cancelling instead (${me.name}, ${d})` }, me.name);
   } else if (act === "resume") {
     await write(id, { "Resumed at": stamp(), "Resumed by": me.name }, me.name);

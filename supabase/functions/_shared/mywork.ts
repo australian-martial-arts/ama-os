@@ -2,6 +2,7 @@
 // Same items, wording and order as the hub's myworkRaw_ + mywork_. Records come from the tabs the hub sends (until each moves into
 // AMA OS for good), leave from Deputy, the front-desk queues from AMA OS's own My Day, approvals from AMA OS's own Approvals.
 // Ticks: the hub's ticks (sent with its tabs) plus ticks made in AMA OS (ama_os.cache "mwt_<first>"), AMA OS's winning.
+import { AU } from "./au.ts";
 import { sql } from "./amaos.ts";
 import { depAll, depQuery } from "./deputy.ts";
 
@@ -15,7 +16,7 @@ const dayOf = (v: unknown) => { const t = s(v); if (!t) return ""; if (isoish(t)
 const diff = (a: string, b: string) => Math.round((new Date(a + "T12:00:00Z").getTime() - new Date(b + "T12:00:00Z").getTime()) / 864e5);
 /** hub myDays_: whole days from that day to today (Sydney), null if no date */
 const myDays = (v: unknown) => { const d = dayOf(v); return d ? diff(ymd(new Date()), d) : null; };
-const fmt = (v: unknown, o: Intl.DateTimeFormatOptions) => { const t = s(v); if (!t) return ""; const d = new Date(isoish(t) || !/^\d{4}-\d{2}-\d{2}$/.test(t) ? t : t + "T12:00:00+11:00"); return isNaN(d.getTime()) ? t.slice(0, 10) : new Intl.DateTimeFormat("en-AU", { timeZone: TZ, ...o }).format(d).replace(/,/g, ""); };
+const fmt = (v: unknown, o: Intl.DateTimeFormatOptions) => { const t = s(v); if (!t) return ""; const d = new Date(isoish(t) || !/^\d{4}-\d{2}-\d{2}$/.test(t) ? t : t + "T12:00:00+11:00"); return isNaN(d.getTime()) ? t.slice(0, 10) : AU({ timeZone: TZ, ...o }).format(d).replace(/,/g, ""); };
 const eeeDMMM = (v: unknown) => fmt(v, { weekday: "short", day: "numeric", month: "short" });
 
 const BBCF_WHO = ["mark", "sarah", "busra", "bianca", "mady", "tate", "dilek", "di"];

@@ -1,6 +1,7 @@
 // 7 Dec 2026 (Mark): cancellations and new-member calls run natively in AMA OS, the same way as holds (see holds.ts):
 // AMA OS saves the change at once and queues it for the hub sheet. Anything that sends a text, email or signing link
 // (cancel resend) still goes through the hub until that message moves across, so nothing is ever sent twice.
+import { AU } from "./au.ts";
 import { sql } from "./amaos.ts";
 import { rows, stamp, writeRecord } from "./holds.ts";
 import { contactPhone } from "./ghl.ts";
@@ -9,8 +10,8 @@ type Row = Record<string, unknown>;
 type Me = { name: string; role?: string; first: string };
 const TZ = "Australia/Sydney";
 const s = (v: unknown) => String(v ?? "").trim();
-const dm = () => new Intl.DateTimeFormat("en-AU", { timeZone: TZ, day: "numeric", month: "short" }).format(new Date());
-const dmy = (d: string) => new Intl.DateTimeFormat("en-AU", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" }).format(new Date(d + "T00:00:00Z"));
+const dm = () => AU({ timeZone: TZ, day: "numeric", month: "short" }).format(new Date());
+const dmy = (d: string) => AU({ timeZone: "UTC", day: "numeric", month: "short", year: "numeric" }).format(new Date(d + "T00:00:00Z"));
 const ymd = (v: unknown) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s(v)); return m ? m[0] : ""; };
 const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date());
 const plus = (d: string, n: number) => { const t = new Date(d + "T12:00:00Z"); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
@@ -85,7 +86,7 @@ export async function trialCheckSave(me: Me, tr: Row, date: string, att: string,
     return { ok: true, native: true };
   }
   if (!tr.kidsFull && !tr.parent) return null; // trial list not refreshed with full names yet: the hub saves it
-  const cid = s(tr.cid), time = new Intl.DateTimeFormat("en-AU", { timeZone: TZ, hour: "numeric", minute: "2-digit", hour12: true }).format(new Date(Number(tr.t))).toLowerCase().replace(/\s/g, " ");
+  const cid = s(tr.cid), time = AU({ timeZone: TZ, hour: "numeric", minute: "2-digit", hour12: true }).format(new Date(Number(tr.t))).toLowerCase().replace(/\s/g, " ");
   await writeRecord("Trial follow-up", "trial_followups", id, { "Event ID": id, "Trial date": date, "Trial time": time, Location: s(tr.loc), Child: s(tr.kidsFull), Class: s(tr.cls), Parent: s(tr.parent),
     Mobile: cid ? await contactPhone(cid) : "", "Contact ID": cid, Attended: att, "Recommendation sent": rec ?? "", Notes: notes ?? "", "Reported by": me.name, "Reported at": stamp() }, me.name, "add", "Event ID");
   return { ok: true, native: true };

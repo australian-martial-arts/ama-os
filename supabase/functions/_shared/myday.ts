@@ -3,6 +3,7 @@
 // requests, holds, cancellations) are built here. The hub sends the rest in one quick call from its saved My Day (no rebuild):
 // online bookings to confirm, tomorrow's confirmation calls, trials just finished, win-backs, grading calls and desk counts, plus the
 // shift roster, today's activity and promotion desk tasks (hub mydayParts_). Same order, ranking, owners and wording as the hub.
+import { AU } from "./au.ts";
 import { holdList } from "./holds.ts";
 import { absentList, cancelList, chaseList, newMemberList, referralList, requestList } from "./wave1.ts";
 import { followupList, replyList } from "./wave2.ts";
@@ -48,7 +49,7 @@ function clock(d: Date) {
 }
 /** Same text as the hub's Utilities.formatDate(now, tz, 'EEE d MMM, h:mm a'), e.g. "Tue 8 Dec, 11:20 AM". */
 function nowText(d: Date) {
-  const p = Object.fromEntries(new Intl.DateTimeFormat("en-AU", { timeZone: TZ, weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true }).formatToParts(d).map((x) => [x.type, x.value]));
+  const p = Object.fromEntries(AU({ timeZone: TZ, weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true }).formatToParts(d).map((x) => [x.type, x.value]));
   return `${p.weekday} ${p.day} ${p.month}, ${p.hour}:${p.minute} ${String(p.dayPeriod ?? "").toUpperCase()}`;
 }
 

@@ -1,5 +1,6 @@
 // 8 Dec 2026 (Mark): wave 2 of moving the hub into AMA OS. Same rules and wording as the hub; records come from the tabs the
 // hub sends, with AMA OS changes not yet copied to the hub laid on top. Anything that sends a message stays in the hub.
+import { AU } from "./au.ts";
 import { can, sql } from "./amaos.ts";
 import { rows, stamp, writeRecord } from "./holds.ts";
 import { day, tab } from "./wave1.ts";
@@ -11,7 +12,7 @@ const last9 = (v: unknown) => String(v ?? "").replace(/\D/g, "").slice(-9);
 const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date());
 const diff = (a: string, b: string) => Math.round((new Date(a + "T12:00:00Z").getTime() - new Date(b + "T12:00:00Z").getTime()) / 864e5);
 const addDays = (d: string, n: number) => { const t = new Date(d + "T12:00:00Z"); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
-const fmtDay = (d: string) => d ? new Intl.DateTimeFormat("en-AU", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" }).format(new Date(d + "T00:00:00Z")).replace(",", "") : "";
+const fmtDay = (d: string) => d ? AU({ timeZone: "UTC", weekday: "short", day: "numeric", month: "short" }).format(new Date(d + "T00:00:00Z")).replace(",", "") : "";
 const isTest = (v: unknown) => /^\s*zz\b|\btest\b/i.test(s(v)); // hubIsTest_
 
 // ---------------- Trial follow-up (hub tcFollowUps_ / tcDone_) ----------------
@@ -155,7 +156,7 @@ export async function replyList() {
     const name = (s(c.firstName) + " " + s(c.lastName)).trim() || s(c.contactName) || s(c.name) || s(c.email) || s(c.phone) || "No name (blank enquiry)";
     if (isTest(name)) continue;
     const hrs = (now - k.at) / 36e5;
-    items.push({ cid: k.cid, name, phone: s(c.phone), at: new Intl.DateTimeFormat("en-AU", { timeZone: TZ, weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true }).format(new Date(k.at)).replace(/^(\w{3}),? /, "$1 ").replace(/\s?(am|pm)$/i, (y) => " " + y.trim().toUpperCase()),
+    items.push({ cid: k.cid, name, phone: s(c.phone), at: AU({ timeZone: TZ, weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true }).format(new Date(k.at)).replace(/^(\w{3}),? /, "$1 ").replace(/\s?(am|pm)$/i, (y) => " " + y.trim().toUpperCase()),
       waited: hrs < 1 ? Math.max(1, Math.round(hrs * 60)) + " min" : hrs < 48 ? Math.round(hrs) + " hrs" : Math.round(hrs / 24) + " days",
       type: k.type === "automatic only" ? "Automatic message only" : "No message yet", channel: k.channel, link: "https://app.gohighlevel.com/v2/location/" + LOC_ID + "/contacts/detail/" + k.cid });
   }
@@ -183,7 +184,7 @@ async function queue(source: string, keyCol: string, id: string, fields: Row, ac
 
 // ---------------- Print requests and hub change requests: lists (hub printReq_ / hubReq_). Adding and approving stay in the hub: they text and email. ----------------
 const isIso = (v: unknown) => /^\d{4}-\d{2}-\d{2}T/.test(s(v));
-const ftAt = (v: unknown) => isIso(v) ? new Intl.DateTimeFormat("en-AU", { timeZone: TZ, weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true }).format(new Date(s(v))).replace(/^(\w{3}),? /, "$1 ").replace(",", "").replace(/\s?(am|pm)$/i, (y) => y.trim().toUpperCase()) : s(v); // EEE d MMM h:mma
+const ftAt = (v: unknown) => isIso(v) ? AU({ timeZone: TZ, weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true }).format(new Date(s(v))).replace(/^(\w{3}),? /, "$1 ").replace(",", "").replace(/\s?(am|pm)$/i, (y) => y.trim().toUpperCase()) : s(v); // EEE d MMM h:mma
 const fdDay = (v: unknown) => isIso(v) ? fmtDay(day(v)) : s(v);
 const str = (v: unknown) => v === undefined || v === null ? "" : String(v);
 export async function printList(me: { first: string; perms?: string[] }) {
