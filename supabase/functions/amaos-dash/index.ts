@@ -313,7 +313,7 @@ async function refresh(what: string, school: string) {
     await Promise.all([worker(), worker()]); // 8 Dec 2026: 2 at a time (was 4), so staff using the hub don't queue behind AMA OS
     return { warmed: done.length, failed, waiting: Math.max(0, jobs.length - i), ms: Date.now() - t0 };
   }
-  if (what === "photos") return await syncPhotos(); // 8 Dec 2026 (Tate): Toolkit profile photos, every 10 minutes (new or newer ones only)
+  if (what === "photos") { await sql`delete from ama_os.cache where key like 'famcard:%' and at < now() - interval '7 days'`; return await syncPhotos(); } // 8 Dec 2026 (Tate): Toolkit profile photos, every 10 minutes (new or newer ones only)
   if (what === "efcnext") {
     // Database timer, every minute: carry on a half-done school, else refresh the school saved longest ago (if over 10 minutes old).
     const c = await sql`select key, at from ama_os.cache where key like 'efc_pull_%' or key like 'efc_school_%'`;
@@ -717,6 +717,16 @@ Deno.serve(async (req) => {
           const p = fetch(HUB_EXEC, { method: "POST", headers: { "content-type": "application/json" }, redirect: "follow", body: JSON.stringify({ kind: "amaoswrite", key: k, who: me.name, act: "outbox" }) }).then((x) => x.text()).catch(() => "");
           const rt = (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime; if (rt) rt.waitUntil(p); else await p; }
         if (r) { await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, ${kind + " " + String(body.act) + " (native)"}, ${sql.json({ body, ok: r.ok, error: (r as { error?: string }).error ?? null } as never)})`; return json(r); }
+      }
+      // 8 Dec 2026 (Tate: "loading families takes forever"): the hub takes 9 to 15 seconds to build a family card, so each staff member's
+      // last copy of each card is kept for 7 days and shown at once; the page then asks again with fresh: true and redraws if it changed.
+      if (kind === "family" && Object.keys(body).every((k) => k === "kind" || k === "key")) {
+        const ck = "famcard:" + me.first + ":" + String(body.key ?? "").slice(0, 120);
+        const hit = fresh ? [] : await sql`select data, at from ama_os.cache where key = ${ck} and at > now() - interval '7 days'`;
+        const out = hit.length ? { ...(hit[0].data as Record<string, unknown>), cachedAt: new Date(hit[0].at as string).toISOString() } : await hubCall(me.name, String(me.login ?? ""), body);
+        if (!hit.length && out.ok) await sql`insert into ama_os.cache (key, data, at) values (${ck}, ${sql.json(out as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`;
+        await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, ${hit.length ? "hub family (saved copy)" : "hub family"}, ${sql.json({ body, ok: !!out.ok, error: (out as { error?: string }).error ?? null } as never)})`;
+        return json(out);
       }
       const ttl = body.act && body.act !== "list" && !(HUB_READ_ACTS[kind] ?? []).includes(String(body.act)) ? 0 : HUB_READ[kind];
       if (ttl) {

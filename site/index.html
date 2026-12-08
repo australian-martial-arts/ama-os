@@ -54,6 +54,9 @@
     .ck-frame { display: block; width: 100%; height: calc(100vh - 190px); min-height: 640px; border: 1px solid var(--line); border-radius: 14px; background: #0b130f; }
     .ama-ph { display: inline-block; width: 40px; height: 40px; border-radius: 50%; background: var(--panel-2) center/cover no-repeat; border: 2px solid var(--gold); vertical-align: middle; margin-right: 10px; flex: 0 0 auto; }
     .ama-ph.lg { width: 64px; height: 64px; } .ama-ph.none { display: none; }
+    .fp-pre { display: flex; flex-direction: column; gap: 3px; margin: 6px 0 12px; } .fp-pre b { font-size: 26px; font-weight: 800; color: var(--ink); } .fp-pre span { color: var(--ink-3); }
+    .fp-pre small { color: var(--ink-3); font-size: 12px; margin-top: 4px; } .fp-pre small::before { content: ''; display: inline-block; width: 10px; height: 10px; margin-right: 7px; border: 2px solid var(--line-2); border-top-color: var(--green); border-radius: 50%; animation: fpspin .8s linear infinite; vertical-align: -1px; }
+    @keyframes fpspin { to { transform: rotate(360deg); } } .fp-pre[hidden] { display: none; }
     .fp-photos { display: flex; flex-wrap: wrap; gap: 14px; margin: 4px 0 14px; } .fp-photos figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; width: 84px; text-align: center; }
     .fp-photos figure .ama-ph { margin: 0; } .fp-photos figcaption { font-size: 12px; font-weight: 600; color: var(--ink-2, var(--ink)); line-height: 1.25; } .fp-photos[hidden], .fp-photos figure[hidden] { display: none; }
     #famWrap.fw-page { position: static; inset: auto; background: none; z-index: auto; overflow: visible; color: var(--ink); font: inherit; display: block; }
@@ -463,6 +466,7 @@
       var famPh = { key: '', list: null };
       function famStrip() { var w = document.getElementById('famWrap'), top = document.querySelector('#findOut .fp-top');
         if (!w || !w.classList.contains('fw-page') || !top || !FAM.key) return;
+        var pre = top.querySelector('.fp-pre'); if (pre) pre.hidden = !/Loading the family/i.test(w.textContent || '') && !!(w.textContent || '').trim();
         var k = FAM.key; if (famPh.key !== k) { famPh = { key: k, list: null };
           api('amaos-dash', { act: 'photos', fam: k }).then(function (j) { if (famPh.key !== k) return; famPh.list = (j && j.ok && j.fam) || []; famStrip(); }).catch(function () { }); return; }
         if (!famPh.list || !famPh.list.length) return;
@@ -2586,8 +2590,25 @@
       return { READ: READ, LOOK: LOOK, plain: plain, keyOf: keyOf, strip: strip, get: get, put: put, stale: stale, redraw: redraw, warm: warm, MAXAGE: MAXAGE, QUIET: QUIET };
     })();
     /* the hub screens running inside AMA OS (hubscreens.js) */
+    /* 8 Dec 2026 (Tate: "loading families takes forever"): the hub takes 9 to 15 seconds to build a family card. The card opens from the copy
+       AMA OS saved last time (on the server, for 7 days), then the latest is fetched quietly and the card redrawn if anything changed (not while
+       you're typing in it). Pointing at a family in the search drop-down starts loading it before you click. */
+    var FC = { mem: {}, fly: {}, ref: {}, pre: {} };
+    function fcClone(r) { return JSON.parse(JSON.stringify(r)); }
+    function famNet(key) { return hubAct({ kind: 'family', key: key }, true).then(function (r) { if (r && r.ok) FC.mem[key] = { t: Date.now(), d: r }; return r; }); }
+    function famRedraw(key) { if (CUR !== 'find' || FAM.key !== key) return; var w = document.getElementById('famWrap');
+      var busy = w && [].some.call(w.querySelectorAll('textarea, input[type=text], input:not([type])'), function (el) { return el.value || el === document.activeElement; });
+      if (busy || document.querySelector('dialog[open]')) return; var y = window.scrollY; famOpen(key, true); setTimeout(function () { window.scrollTo(0, y); }, 60); }
+    function famGet(key, pre) { var m = FC.mem[key];
+      if (m && Date.now() - m.t < 120000) return Promise.resolve(fcClone(m.d)); // fetched in the last 2 minutes
+      if (!FC.fly[key]) FC.fly[key] = hubAct({ kind: 'family', key: key }, false).then(function (r) { delete FC.fly[key]; if (r && r.ok && !r.cachedAt) FC.mem[key] = { t: Date.now(), d: r }; return r; }, function (e) { delete FC.fly[key]; throw e; });
+      return FC.fly[key].then(function (r) {
+        if (!pre && r && r.ok && r.cachedAt && !FC.ref[key]) { FC.ref[key] = 1; famNet(key).then(function (f) { delete FC.ref[key]; var a = fcClone(r); delete a.cachedAt; if (f && f.ok && JSON.stringify(f) !== JSON.stringify(a)) famRedraw(key); }, function () { delete FC.ref[key]; }); }
+        return fcClone(r); }); }
+    function famPrefetch(key) { if (!key || FC.mem[key] || FC.fly[key] || Date.now() - (FC.pre[key] || 0) < 600000) return; FC.pre[key] = Date.now(); famGet(key, true).catch(function () {}); }
     window.AMAOS_HUBACT = function (b) {
       b = b || {}; var kind = String(b.kind || '');
+      if (kind === 'family' && b.key && Object.keys(b).every(function (k) { return k === 'kind' || k === 'key'; })) return famGet(String(b.key));
       if (!SWR.READ[kind] || !SWR.plain(b)) { if (kind && !SWR.LOOK[kind] && !SWR.READ[kind]) SWR.stale(); return hubAct(b, true); }
       var k = SWR.keyOf(b), hit = b.fresh ? null : SWR.get(k), age = hit ? Date.now() - hit.t : Infinity;
       var net = function () { return hubAct(b, true).then(function (r) { if (r && r.ok) { var changed = hit && SWR.strip(r) !== SWR.strip(hit.d); SWR.put(k, r); if (changed) SWR.redraw(); } return r; }); };
@@ -2713,19 +2734,24 @@
       d.innerHTML = (L.length ? L.map(function (f, i) { return '<button type="button" role="option" class="fd-i' + (i === FAM.sel ? ' on' : '') + '" data-fk="' + esc(f.key) + '"><b>' + esc(f.title) + '</b><small>' + esc(famSub(f)) + '</small></button>'; }).join('')
         : '<p class="fd-none">' + esc(FAM.err || (FAM.items ? 'No family in the EFC copy or trial bookings for \u201c' + FAM.q + '\u201d.' : 'Searching\u2026')) + '</p>') +
         ((FAM.items || []).length > 8 ? '<button type="button" class="fd-all" data-fdall>See all ' + FAM.items.length + ' matches</button>' : '') + (FAM.items && !FAM.items.length ? famHubBtn() : '');
-      d.hidden = false; }
+      d.hidden = false; if (L.length === 1) famPrefetch(L[0].key); else if (FAM.sel > -1 && L[FAM.sel]) famPrefetch(L[FAM.sel].key); }
+    $('findDrop').addEventListener('mouseover', function (e) { var b = e.target.closest && e.target.closest('[data-fk]'); if (b) famPrefetch(b.getAttribute('data-fk')); });
+    $('findDrop').addEventListener('touchstart', function (e) { var b = e.target.closest && e.target.closest('[data-fk]'); if (b) famPrefetch(b.getAttribute('data-fk')); }, { passive: true });
+    $('findOut').addEventListener('mouseover', function (e) { var b = e.target.closest && e.target.closest('.fr-i[data-fk]'); if (b) famPrefetch(b.getAttribute('data-fk')); });
     function famResults() { var out = $('findOut'); $('findHead').textContent = 'Find a family';
       if (!FAM.items) { out.innerHTML = '<p class="note">Search by student, parent, mobile or email in the bar at the top. Families show as you type.</p>'; return; }
       if (FAM.err) { out.innerHTML = '<p class="msg err">' + esc(FAM.err) + '</p>'; return; }
       out.innerHTML = '<p class="tsum">' + FAM.items.length + ' famil' + (FAM.items.length === 1 ? 'y' : 'ies') + ' for \u201c' + esc(FAM.q) + '\u201d</p>' + (FAM.items.length ? '<div class="fr-list">' + FAM.items.map(function (f) {
         return '<button type="button" class="fr-i" data-fk="' + esc(f.key) + '"><span class="cph-av" style="background:' + cphHue(f.title || '') + '">' + esc(cphIni(f.title || '?')) + '</span><span><b>' + esc(f.title) + '</b><small>' + esc(famSub(f)) + '</small></span><em>&#8250;</em></button>'; }).join('') + '</div>' + (FAM.hub ? '' : '<p class="tsum" style="margin-top:12px">From AMA OS\u2019s EFC copy and the trial bookings. Not here? ' + famHubBtn().replace('class="fd-all"', 'class="link"') + '</p>')
         : '<p class="note">No family in the EFC copy or trial bookings. Try part of the surname, the mobile, or a student\u2019s first name.</p>' + famHubBtn().replace('class="fd-all"', 'class="btn"')); }
-    function famOpen(key) { if (!key) return; FAM.key = key; var out = $('findOut');
+    function famOpen(key, quiet) { if (!key) return; FAM.key = key; var out = $('findOut');
       if (!FAM.show) { out.innerHTML = '<p class="note">Loading the family\u2026</p>'; var tries = 0, t = setInterval(function () { if (FAM.show) { clearInterval(t); famOpen(key); } else if (++tries > 40) { clearInterval(t); out.innerHTML = '<p class="msg err">The family card could not load. Reload and try again.</p>'; } }, 250); return; }
       FAM.show(key); var w = document.getElementById('famWrap'); if (!w) return;
-      out.innerHTML = '<div class="fp-top">' + (FAM.items && FAM.items.length > 1 ? '<button type="button" class="link" data-famback>&#8249; All ' + FAM.items.length + ' results for \u201c' + esc(FAM.q) + '\u201d</button>' : '') + '</div>';
+      var fi = (FAM.items || []).filter(function (f) { return f.key === key; })[0]; // what AMA OS already knows, shown while the hub builds the card
+      out.innerHTML = '<div class="fp-top">' + (FAM.items && FAM.items.length > 1 ? '<button type="button" class="link" data-famback>&#8249; All ' + FAM.items.length + ' results for \u201c' + esc(FAM.q) + '\u201d</button>' : '') +
+        (fi ? '<div class="fp-pre"><b>' + esc(fi.title) + '</b><span>' + esc([fi.kids && fi.kids.length ? fi.kids.join(', ') : '', fi.school, fi.mobile].filter(Boolean).join(' \u00b7 ')) + '</span><small>Getting the rest of the family card\u2026</small></div>' : '') + '</div>';
       out.appendChild(w); w.style.display = 'block'; w.classList.add('fw-page'); $('findHead').textContent = 'Family';
-      OS_PLACE.last = ''; osPlaceSave(); }
+      if (!quiet) { OS_PLACE.last = ''; osPlaceSave(); } }
     function famRoute() { if (FAM.want) { var k = FAM.want; FAM.want = ''; famOpen(k); return; } FAM.key = '';
       if (!famHub()) { if (!FAM.items) $('findOut').innerHTML = '<p class="note">Search by student, parent, mobile, email or EFC reference in the bar above. Read-only; each search is logged.</p>'; return; }
       famResults(); if (!FAM.items) setTimeout(function () { $('findQ').focus(); }, 30); }
