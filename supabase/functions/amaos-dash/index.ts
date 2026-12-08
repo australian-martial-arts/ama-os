@@ -426,6 +426,13 @@ Deno.serve(async (req) => {
         const sources = Object.fromEntries(await Promise.all(KEY_NAMES.map(async (k) => [k, await source(k)])));
         return json({ ok: true, secrets: names, connections: conns, sources });
       }
+      if (kind === "deputycheck" && ["mark", "tate"].includes(me.first)) { // 8 Dec 2026: read-only Deputy check (counts only, no names)
+        const { depQuery } = await import("../_shared/deputy.ts"), out: Record<string, unknown> = {};
+        try { out.staff = (await depQuery("Employee", { s1: { field: "Active", type: "eq", data: true } })).length; } catch (e) { out.staffError = String((e as Error).message ?? e).slice(0, 160); }
+        try { out.leavePending = (await depQuery("Leave", { s1: { field: "Status", type: "eq", data: 0 } })).length; } catch (e) { out.leaveError = String((e as Error).message ?? e).slice(0, 160); }
+        try { out.areas = (await depQuery("OperationalUnit", { s1: { field: "Active", type: "eq", data: true } })).length; } catch (e) { out.areaError = String((e as Error).message ?? e).slice(0, 160); }
+        return json({ ok: true, ...out });
+      }
       if (kind === "ping") return json({ ok: true, isolate: ISOLATE, up: Math.round((Date.now() - ISOLATE_AT) / 1000), bg: BG_RUNNING });
       if (kind === "seccheck" && ["mark", "tate"].includes(me.first)) { // 8 Dec 2026: the read-only security check (same queries as security-check.yml): names and permission flags only
         const q = async (f: () => Promise<unknown>) => { try { return await f(); } catch (e) { return { error: String((e as Error).message ?? e).slice(0, 160) }; } };
