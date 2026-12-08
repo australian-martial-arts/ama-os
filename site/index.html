@@ -51,6 +51,8 @@
     .fr-i { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; border: 1px solid var(--line); background: var(--panel); color: var(--ink); border-radius: 14px; padding: 12px 14px; cursor: pointer; }
     .fr-i:hover { border-color: var(--gold); } .fr-i > span:nth-child(2) { flex: 1; min-width: 0; } .fr-i b { display: block; font-size: 15px; } .fr-i small { color: var(--ink-3); font-size: 13px; } .fr-i em { font-style: normal; font-size: 20px; color: var(--ink-3); }
     .fp-top { margin: -4px 0 6px; }
+    .ama-ph { display: inline-block; width: 40px; height: 40px; border-radius: 50%; background: var(--panel-2) center/cover no-repeat; border: 2px solid var(--gold); vertical-align: middle; margin-right: 10px; flex: 0 0 auto; }
+    .ama-ph.lg { width: 64px; height: 64px; } .ama-ph.none { display: none; }
     #famWrap.fw-page { position: static; inset: auto; background: none; z-index: auto; overflow: visible; color: var(--ink); font: inherit; display: block; }
     #famWrap.fw-page .fw-in { max-width: none; margin: 0; padding: 0; } #famWrap.fw-page .fw-in > .mw-head, #famWrap.fw-page #fwForm, #famWrap.fw-page .fw-q, #famWrap.fw-page .rv-again { display: none !important; }
     #famWrap.fw-page h2 { color: var(--ink); } #famWrap.fw-page a { color: var(--green); }
@@ -443,6 +445,18 @@
       });
     }
     function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+    /* 8 Dec 2026 (Tate): students' profile photos (cropped from grading photos by the Toolkit, kept by AMA OS until a newer one).
+       Any element with data-ama-photo="Name|School|Mobile" shows the photo if there is one, otherwise it stays hidden (as in the hub). */
+    (function () { var cache = {}, pending = {}, timer = null;
+      function paint() { [].forEach.call(document.querySelectorAll('[data-ama-photo]'), function (el) { var n = el.getAttribute('data-ama-photo'); if (!n) return;
+          if (cache[n]) { el.style.backgroundImage = 'url(' + cache[n] + ')'; el.classList.remove('none'); } else { el.classList.add('none'); if (cache[n] === undefined) pending[n] = 1; } });
+        var names = Object.keys(pending); if (!names.length) return; pending = {}; names.forEach(function (n) { cache[n] = false; });
+        api('amaos-dash', { act: 'photos', names: names.slice(0, 60) }).then(function (j) { var any = false;
+          if (j && j.ok && j.photos) Object.keys(j.photos).forEach(function (n) { cache[n] = j.photos[n]; any = true; });
+          names.slice(60).forEach(function (n) { delete cache[n]; }); if (any || names.length > 60) paint(); }).catch(function () { names.forEach(function (n) { delete cache[n]; }); }); }
+      window.amaPhotoTag = function (name, big) { var n = String(name || '').replace(/[&<>"']/g, '').trim(); return n ? '<span class="ama-ph none' + (big ? ' lg' : '') + '" data-ama-photo="' + n + '"></span>' : ''; };
+      try { new MutationObserver(function (m) { for (var i = 0; i < m.length; i++) if (m[i].addedNodes && m[i].addedNodes.length) { if (!timer) timer = setTimeout(function () { timer = null; paint(); }, 300); return; } })
+        .observe(document.documentElement, { childList: true, subtree: true }); } catch (e) { } })();
     function fmtN(n) { return Number(n || 0).toLocaleString('en-AU'); }
     function nice(d) { if (!d) return ''; var t = new Date(String(d).length === 10 ? d + 'T12:00:00' : d); return isNaN(t) ? String(d) : t.toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short' }); }
     function when(d) { var t = new Date(d); return isNaN(t) ? '' : t.toLocaleString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }); }

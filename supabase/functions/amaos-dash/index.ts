@@ -3,6 +3,7 @@
 // Uses the ama_os_app database login only. Screens read saved results; the only write is the after-trial check,
 // which goes through the hub (the hub stays in charge until the switch-over, so nothing is sent twice).
 // EFC money (next invoice amounts, overdue amounts) is shown to Mark, Sarah, Hakan, Ridvan and Busra only (Mark's rule).
+import { photosFor, syncPhotos } from "../_shared/photos.ts";
 import { AU } from "../_shared/au.ts";
 import { closedList, coverList, coverSet, extraTime, payWeek, staffTab, leaveAct, leaveApprovalItems, leaveScreen, RAW1, rosterWeek, shiftDelete, shiftSave, shiftsList } from "../_shared/deputy.ts";
 import { can, cors, effectivePerms, PERMS, requireStaff, sql } from "../_shared/amaos.ts";
@@ -312,6 +313,7 @@ async function refresh(what: string, school: string) {
     await Promise.all([worker(), worker()]); // 8 Dec 2026: 2 at a time (was 4), so staff using the hub don't queue behind AMA OS
     return { warmed: done.length, failed, waiting: Math.max(0, jobs.length - i), ms: Date.now() - t0 };
   }
+  if (what === "photos") return await syncPhotos(); // 8 Dec 2026 (Tate): Toolkit profile photos, every 10 minutes (new or newer ones only)
   if (what === "efcnext") {
     // Database timer, every minute: carry on a half-done school, else refresh the school saved longest ago (if over 10 minutes old).
     const c = await sql`select key, at from ama_os.cache where key like 'efc_pull_%' or key like 'efc_school_%'`;
@@ -768,6 +770,10 @@ Deno.serve(async (req) => {
       return json({ ok: true, status: tr.status });
     }
     if (b.act === "list") return json(await list(String((b as { kind?: string }).kind ?? ""), money, mgmt || me.role === "owner"));
+    if (b.act === "photos") { // 8 Dec 2026 (Tate): students' profile photos (from the Toolkit, kept by AMA OS) for any signed-in staff member
+      const pb = b as { names?: unknown; refs?: unknown };
+      return json({ ok: true, photos: await photosFor(Array.isArray(pb.names) ? pb.names as string[] : [], Array.isArray(pb.refs) ? pb.refs as string[] : []) });
+    }
     if (b.act === "famq") { // 8 Dec 2026 (Tate): Find a family as you type, from AMA OS's own EFC copy (refreshed from EFC through the day and every night)
       // plus the hub's trial bookings, searched in the database so only the matches come back. The family card itself still opens through the hub.
       const q = String((b as { q?: string }).q ?? "").trim(), ql = q.toLowerCase().replace(/[%_\\]/g, ""), qd = q.replace(/\D/g, "");
