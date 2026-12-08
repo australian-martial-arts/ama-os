@@ -75,3 +75,34 @@ export async function cxLookup(b: Row, tab: Tab) {
     students: uniq(rs.map((r) => s(r["Student name"]).trim())).join(", "), location: s(rs[0]["Location"]),
     promos: uniq(rs.map((r) => s(r["Promotion"]).trim()).filter((p) => p && p !== "None")).join(", "), packages: uniq(rs.map((r) => s(r["Package"]).trim())).join(", ") };
 }
+
+// ---------------- Record a hold already set up in EFC (hub holdRecord_). Dates only; nothing is sent to the family. ----------------
+import { writeRecord } from "./holds.ts";
+export async function holdRecord(me: { name: string }, hubRole: string, b: Row, tab: Tab) {
+  if (/^instructor$/i.test(hubRole)) return { ok: false, error: "Not available on the instructor view." };
+  const ymdOf = (v: unknown) => { const t = s(v).trim(); const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(t); if (m) return m[0]; const d = new Date(t); return t && !isNaN(d.getTime()) ? new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(d) : ""; };
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date());
+  const end = ymdOf(b.end); if (!end) return { ok: false, error: "Pick the date they come back." };
+  if (end < today) return { ok: false, error: "That date has passed. Pick the date they come back." };
+  const start = ymdOf(b.start) || today;
+  let mobile = s(b.mobile), holder = s(b.holder).trim(), students = s(b.students).trim(), loc = s(b.loc).trim(), email = s(b.email).trim();
+  const want = s(b.rows).split(",").map(Number).filter((n) => n > 1);
+  if (want.length) {
+    const abs = await tab("Absentees", "_row"), names: string[] = [];
+    for (const r of want) { const v = abs.find((x) => x._row === r); if (!v) continue; const H = Object.keys(v), col = (re: RegExp) => H.find((h) => re.test(h));
+      const cF = col(/^first/i), cL = col(/^last name|^surname|^last$/i), cM = col(/^mobile/i), cE = col(/^email/i), cS = col(/^school/i), cN = col(/^notes/i);
+      if (cF) names.push((s(v[cF]) + " " + (cL ? s(v[cL]) : "")).trim());
+      if (!mobile && cM) mobile = s(v[cM]); if (!email && cE) email = s(v[cE]); if (!loc && cS) loc = s(v[cS]);
+      if (!holder && cN) { const m = /Parent:\s*([^|]*)/i.exec(s(v[cN])); let p = m ? m[1].trim() : ""; if (p && !p.includes(" ")) p = p.replace(/([a-z])([A-Z])/g, "$1 $2"); holder = p; } }
+    if (!students) students = names.filter(Boolean).join(", ");
+  }
+  const m9 = mobile.replace(/\D/g, "").slice(-9); if (m9.length !== 9) return { ok: false, error: "No mobile number for this family, so the hold cannot be matched. Add it in EFC first." };
+  const now = new Date(), stampNow = { $date: now.toISOString() }, p = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ, ...o }).format(now);
+  const id = "HOLD-OLD-" + p({ year: "2-digit" }) + p({ month: "2-digit" }) + p({ day: "2-digit" }) + new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }).format(now).replace(/:/g, "");
+  const dm = AU({ timeZone: TZ, day: "numeric", month: "short" }).format(now);
+  await writeRecord("Holds", "holds", id, { "Request ID": id, "Logged at": stampNow, Status: "Active (set up before the hub)", "Account holder": holder || "Family", Mobile: "0" + m9, Email: email, Students: students, "Trains at": loc,
+    Reason: "Hold set up before the hub", "Freeze starts": { $day: start }, "Freeze ends": { $day: end }, "Taken by": me.name, "EFC actioned at": stampNow, "EFC actioned by": "Already in EFC",
+    Notes: "Recorded in the hub by " + me.name + " on " + dm + ". Set up the old way, no agreement on file." + (b.note ? " " + s(b.note).slice(0, 200) : "") }, me.name, "add");
+  const endText = AU({ timeZone: TZ, weekday: "short", day: "numeric", month: "short", year: "numeric" }).format(new Date(end + "T12:00:00+11:00")).replace(/,/g, "");
+  return { ok: true, text: (students || "Family") + " on hold until " + endText + ".", native: true };
+}

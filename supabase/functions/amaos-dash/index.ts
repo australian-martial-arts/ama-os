@@ -17,7 +17,7 @@ import { approvalList, followupDone, followupList, hubReqList, printList, replyD
 import { absentFamilies, cancelsToAction, holdsToAction, needsReplyCheck, newMemberCalls, replyOpen } from "../_shared/flows.ts";
 import { myday, mydayQueues, type Parts } from "../_shared/myday.ts";
 import { mywork, tick as myworkTick } from "../_shared/mywork.ts";
-import { cxDone, cxLookup, mcList, reqHistory } from "../_shared/history.ts";
+import { cxDone, cxLookup, holdRecord, mcList, reqHistory } from "../_shared/history.ts";
 import { trialBook, trialCallback, trialFf, trialInfo, trialMove, trialOpts, trialSlots } from "../_shared/trials.ts";
 
 let refreshKeyHash = "", refreshKeyAt = 0, bgQueue: Promise<unknown> = Promise.resolve();
@@ -602,6 +602,7 @@ Deno.serve(async (req) => {
         } catch (e) { console.log(kind + " native failed, hub instead: " + String((e as Error).message ?? e).slice(0, 120)); }
       }
       if (NATIVE.history && kind === "reqhistory") return json(await reqHistory(body));
+      if (NATIVE.holds && kind === "holdrecord") { const r = await holdRecord({ name: String(me.name) }, hubRole, body, tab); if (r.ok) { await askHubToCopy(me.name); await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, ${"holdrecord (native)"}, ${sql.json({ end: body.end, ok: r.ok } as never)})`; } return json(r); } // 8 Dec 2026: record an existing EFC hold natively (dates only, no message)
       if (NATIVE.cxreads && kind === "cxdone") return json(await cxDone({ first: me.first }));
       if (NATIVE.cxreads && kind === "cxlookup") return json(await cxLookup(body, tab));
       if (NATIVE.history && kind === "mclist") return json(await mcList(body, tab));
