@@ -3,7 +3,7 @@
 // Uses the ama_os_app database login only. Screens read saved results; the only write is the after-trial check,
 // which goes through the hub (the hub stays in charge until the switch-over, so nothing is sent twice).
 // EFC money (next invoice amounts, overdue amounts) is shown to Mark, Sarah, Hakan, Ridvan and Busra only (Mark's rule).
-import { photosFor, syncPhotos } from "../_shared/photos.ts";
+import { famPhotos, photosFor, syncPhotos } from "../_shared/photos.ts";
 import { AU } from "../_shared/au.ts";
 import { closedList, coverList, coverSet, extraTime, payWeek, staffTab, leaveAct, leaveApprovalItems, leaveScreen, RAW1, rosterWeek, shiftDelete, shiftSave, shiftsList } from "../_shared/deputy.ts";
 import { can, cors, effectivePerms, PERMS, requireStaff, sql } from "../_shared/amaos.ts";
@@ -771,7 +771,8 @@ Deno.serve(async (req) => {
     }
     if (b.act === "list") return json(await list(String((b as { kind?: string }).kind ?? ""), money, mgmt || me.role === "owner"));
     if (b.act === "photos") { // 8 Dec 2026 (Tate): students' profile photos (from the Toolkit, kept by AMA OS) for any signed-in staff member
-      const pb = b as { names?: unknown; refs?: unknown };
+      const pb = b as { names?: unknown; refs?: unknown; fam?: unknown };
+      if (pb.fam) return json({ ok: true, fam: await famPhotos(String(pb.fam)) });
       return json({ ok: true, photos: await photosFor(Array.isArray(pb.names) ? pb.names as string[] : [], Array.isArray(pb.refs) ? pb.refs as string[] : []) });
     }
     if (b.act === "famq") { // 8 Dec 2026 (Tate): Find a family as you type, from AMA OS's own EFC copy (refreshed from EFC through the day and every night)

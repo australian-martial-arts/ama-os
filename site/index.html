@@ -53,6 +53,8 @@
     .fp-top { margin: -4px 0 6px; }
     .ama-ph { display: inline-block; width: 40px; height: 40px; border-radius: 50%; background: var(--panel-2) center/cover no-repeat; border: 2px solid var(--gold); vertical-align: middle; margin-right: 10px; flex: 0 0 auto; }
     .ama-ph.lg { width: 64px; height: 64px; } .ama-ph.none { display: none; }
+    .fp-photos { display: flex; flex-wrap: wrap; gap: 14px; margin: 4px 0 14px; } .fp-photos figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; width: 84px; text-align: center; }
+    .fp-photos figure .ama-ph { margin: 0; } .fp-photos figcaption { font-size: 12px; font-weight: 600; color: var(--ink-2, var(--ink)); line-height: 1.25; } .fp-photos[hidden], .fp-photos figure[hidden] { display: none; }
     #famWrap.fw-page { position: static; inset: auto; background: none; z-index: auto; overflow: visible; color: var(--ink); font: inherit; display: block; }
     #famWrap.fw-page .fw-in { max-width: none; margin: 0; padding: 0; } #famWrap.fw-page .fw-in > .mw-head, #famWrap.fw-page #fwForm, #famWrap.fw-page .fw-q, #famWrap.fw-page .rv-again { display: none !important; }
     #famWrap.fw-page h2 { color: var(--ink); } #famWrap.fw-page a { color: var(--green); }
@@ -450,10 +452,23 @@
     (function () { var cache = {}, pending = {}, timer = null;
       function paint() { [].forEach.call(document.querySelectorAll('[data-ama-photo]'), function (el) { var n = el.getAttribute('data-ama-photo'); if (!n) return;
           if (cache[n]) { el.style.backgroundImage = 'url(' + cache[n] + ')'; el.classList.remove('none'); } else { el.classList.add('none'); if (cache[n] === undefined) pending[n] = 1; } });
+        try { famStrip(); } catch (e) { }
         var names = Object.keys(pending); if (!names.length) return; pending = {}; names.forEach(function (n) { cache[n] = false; });
         api('amaos-dash', { act: 'photos', names: names.slice(0, 60) }).then(function (j) { var any = false;
           if (j && j.ok && j.photos) Object.keys(j.photos).forEach(function (n) { cache[n] = j.photos[n]; any = true; });
           names.slice(60).forEach(function (n) { delete cache[n]; }); if (any || names.length > 60) paint(); }).catch(function () { names.forEach(function (n) { delete cache[n]; }); }); }
+      // the family page: a row with every child's photo, found by the family's mobile (the hub's Students box only lists some children)
+      var famPh = { key: '', list: null };
+      function famStrip() { var w = document.getElementById('famWrap'), top = document.querySelector('#findOut .fp-top');
+        if (!w || !w.classList.contains('fw-page') || !top || !FAM.key) return;
+        var k = FAM.key; if (famPh.key !== k) { famPh = { key: k, list: null };
+          api('amaos-dash', { act: 'photos', fam: k }).then(function (j) { if (famPh.key !== k) return; famPh.list = (j && j.ok && j.fam) || []; famStrip(); }).catch(function () { }); return; }
+        if (!famPh.list || !famPh.list.length) return;
+        var box = top.querySelector('.fp-photos'); if (!box || box.getAttribute('data-k') !== k) { if (box) box.remove(); box = document.createElement('div'); box.className = 'fp-photos'; box.setAttribute('data-k', k);
+          box.innerHTML = famPh.list.map(function (p) { return '<figure data-nk="' + esc(p.nk) + '"><span class="ama-ph lg" style="background-image:url(' + p.url + ')"></span><figcaption>' + esc(p.name) + '</figcaption></figure>'; }).join(''); top.appendChild(box); }
+        var shown = {}; [].forEach.call(w.querySelectorAll('[data-ama-photo]:not(.none)'), function (el) { shown[String(el.getAttribute('data-ama-photo')).split('|')[0].toLowerCase().replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim()] = 1; });
+        [].forEach.call(box.querySelectorAll('figure'), function (f) { f.hidden = !!shown[f.getAttribute('data-nk')]; });
+        box.hidden = !box.querySelector('figure:not([hidden])'); }
       window.amaPhotoTag = function (name, big) { var n = String(name || '').replace(/[&<>"']/g, '').trim(); return n ? '<span class="ama-ph none' + (big ? ' lg' : '') + '" data-ama-photo="' + n + '"></span>' : ''; };
       try { new MutationObserver(function (m) { for (var i = 0; i < m.length; i++) if (m[i].addedNodes && m[i].addedNodes.length) { if (!timer) timer = setTimeout(function () { timer = null; paint(); }, 300); return; } })
         .observe(document.documentElement, { childList: true, subtree: true }); } catch (e) { } })();
