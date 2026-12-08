@@ -149,7 +149,7 @@ async function familyRaw(key: string, all: Src[], withGhl: boolean): Promise<Row
           list.forEach((x) => { if (!x.body) return; const ty = s(x.messageType || x.type).replace(/^TYPE_/, "").toLowerCase(), em = /email/.test(ty);
             const subj = s(((x.meta as Row)?.email as Row)?.subject); // 9 Dec 2026 (Mark): emails read cleanly (no logo or link clutter); the kind of message is shown
             const txt = s(x.body).replace(/<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/\[(?:https?:)?\/\/[^\]]*\]/g, " ").replace(/\bDefault Logo\b/gi, " ").replace(/https?:\/\/\S{40,}/g, "(link)").replace(/\s+/g, " ").trim();
-            msgs.push({ t: ms(x.dateAdded), when: fmt(x.dateAdded), dir: (x.direction === "inbound" ? "From family" : "From AMA") + (em ? " · email" : /sms|call|whatsapp/.test(ty) ? " · " + (ty === "sms" ? "text" : ty) : ""), type: ty, text: ((em && subj ? subj + ": " : "") + txt).slice(0, 300) }); }); });
+            msgs.push({ t: ms(x.dateAdded), when: fmt(x.dateAdded), dir: (x.direction === "inbound" ? "From family" : "From AMA") + (em ? " · email" : /sms|call|whatsapp/.test(ty) ? " · " + (ty === "sms" ? "text" : ty) : ""), type: ty, text: ((em && subj ? subj + ": " : "") + txt).slice(0, 300) }); });
         }
       }
     } catch (e) { console.log("family ghl " + String((e as Error).message ?? e).slice(0, 120)); }
