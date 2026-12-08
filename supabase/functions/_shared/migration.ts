@@ -1,15 +1,16 @@
 // 8 Dec 2026 (Mark): the live "moving to AMA OS" bar at the top of AMA OS (Mark and Tate only). Update with every build,
 // together with the Progress tracker in the Claude Doc "Hub to AMA OS: what's left to move".
 export const MIGRATION = {
-  at: "2026-12-08T18:50:00+11:00",
-  actions: { total: 235, native: 63, viaHub: 127, hubOnly: 45 }, // hub actions: done by AMA OS itself / work from AMA OS but the hub does it / not in AMA OS yet
+  at: "2026-12-08T19:05:00+11:00",
+  actions: { total: 235, native: 64, viaHub: 126, hubOnly: 45 }, // hub actions: done by AMA OS itself / work from AMA OS but the hub does it / not in AMA OS yet
   lists: { native: 18, total: 18 }, // daily staff lists
   timers: { moved: 0, total: 26 },
   automations: { moved: 0, total: 21 },
-  connections: ["EFC (read)", "GHL", "Deputy (read and write)", "Google"],
+  connections: ["EFC (read and write)", "GHL", "Deputy (read and write)", "Google"],
   friday: "Fri 11 Dec: every staff member works in AMA OS",
   next: ["Staff settings, staff levels and parties owned by AMA OS (not the hub)", "The 24-hour confirm call and removing a trial", "Holds and cancellations actions", "Texts and timers move from the hub (from 14 Dec)"],
   recent: [
+    { at: "Tue 8 Dec, 7:05pm", what: "Adding a student in Live attendance now done by AMA OS straight into EFC (books the class through their home school and marks them present), logged on Attendance added. EFC write keys connected for all 5 schools." },
     { at: "Tue 8 Dec, 6:50pm", what: "Live attendance screen rebuilt: grouped by age group in belt order, check-in times with late marked, Add someone else search, the class on now opened, All schools, any past day, refreshes every minute." },
     { at: "Tue 8 Dec, 6:40pm", what: "Live attendance reads EFC directly in AMA OS (who's signed in, regulars not in yet, search). Adding a student stays in the hub for now." },
     { at: "Tue 8 Dec, 6:20pm", what: "Close the sale outcomes saved by AMA OS (no answer, spoke, joining, joined, not going ahead + GHL card moved, notes). Resend link and confirm payment stay in the hub." },
