@@ -414,7 +414,8 @@ Deno.serve(async (req) => {
         const t: Record<string, number> = {}, T = Date.now(), { chaseOpps } = await import("../_shared/ghl.ts");
         const step = async (n: string, f: () => Promise<unknown>) => { const a = Date.now(); try { const r = await f(); t[n] = Date.now() - a; return r; } catch (e) { t[n] = -(Date.now() - a); t[n + "_err"] = String(e).slice(0, 80) as never; return null; } };
         const o = await step("opps", () => chaseOpps()) as unknown[] | null;
-        await step("tabs", () => Promise.all([sql`select count(*) from ama_os.mirror where source = 'Sales chase'`, sql`select count(*) from ama_os.mirror where source = 'Recommendations'`]));
+        const sz = await step("tabs", () => Promise.all([sql`select source, count(*)::int as n, sum(pg_column_size(data))::bigint as bytes, max(synced_at) as at from ama_os.mirror where source in ('Sales chase', 'Recommendations', 'Chase extras', 'Enrolments') group by source`, sql`select tab, count(*)::int as n from ama_os.hub_outbox where done_at is null group by tab`]));
+        t.sizes = sz as never;
         await step("cachewrite", () => sql`insert into ama_os.cache (key, data, at) values ('zz_probe', ${sql.json({ a: 1 } as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`);
         const tm: Record<string, number> = {}; const ac = new AbortController();
         await Promise.race([step("chaselist", () => chaseList({ name: String(me.name), first: me.first }, (x) => hubCallAct(String(me.name), x), tm)), new Promise((ok) => setTimeout(ok, 100000))]);
