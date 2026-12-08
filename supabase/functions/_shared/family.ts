@@ -24,7 +24,7 @@ async function sources(tab: Tab): Promise<Src[]> {
     const mc = mobCols.find((c) => rows.some((r) => r[c] !== undefined && r[c] !== ""));
     rows.forEach((r) => {
       const names = nameCols.map((n) => ([] as string[]).concat(n).map((c) => s(r[c]).trim()).filter(Boolean).join(" ").trim()).filter(Boolean)
-        .reduce((acc: string[], n) => acc.concat(n.split(/\s*(?:,|&|\band\b|\/)\s*/i)), []).map((x) => x.trim()).filter(Boolean);
+        .reduce((acc: string[], n) => acc.concat(n.split(/\s*(?:,|&|\band\b|\/)\s*/i)), []).map((x) => x.replace(/\s+/g, " ").trim()).filter(Boolean);
       const m9 = mc ? m9Of(r[mc]) : "";
       if (!names.length && !m9) return;
       out.push({ src, names, m9, row: r });
