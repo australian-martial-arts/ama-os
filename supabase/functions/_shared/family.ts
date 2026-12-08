@@ -12,7 +12,9 @@ const TZ = "Australia/Sydney", LOC = "mJHWOMMUzCTf7U6UVESA", s = (v: unknown) =>
 const m9Of = (m: unknown) => { const d = s(m).replace(/\D/g, ""); return d.length >= 9 ? d.slice(-9) : ""; };
 const norm = (n: unknown) => s(n).toLowerCase().replace(/[^a-z ]/g, " ").replace(/\s+/g, " ").trim();
 const fmt = (v: unknown) => { const t = (v as Row)?.$date ?? v; if (!t) return ""; const d = new Date(s(t)); return isNaN(d.getTime()) ? "" : AU({ timeZone: TZ, day: "numeric", month: "short", year: "numeric" }).format(d); };
-const ms = (v: unknown) => { const d = new Date(s(v) || 0); return isNaN(d.getTime()) ? NaN : d.getTime(); };
+const ms = (v: unknown) => { const t = s((v as Row)?.$date ?? v);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(t)) { const u = new Date(t + "T00:00:00Z").getTime(), off = new Date(new Date(u).toLocaleString("en-US", { timeZone: TZ })).getTime() - new Date(new Date(u).toLocaleString("en-US", { timeZone: "UTC" })).getTime(); return u - off; } // a plain date is midnight in Sydney (as the hub's sheet holds it)
+  const d = new Date(t || 0); return isNaN(d.getTime()) ? NaN : d.getTime(); };
 const LOCS = ["Marrickville", "Sydenham", "Concord", "Auburn", "Sylvania"];
 export const FAMILY_SOURCES = ["Enrolments", "EFC parents", "Grading EFC", "EFC students", "Requests received", "Cancellations", "Holds", "Parties", "Trial follow-up", "Membership changes", "Shop sales"];
 
