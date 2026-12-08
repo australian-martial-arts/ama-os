@@ -123,10 +123,34 @@ function reqView(r: Row) {
 export async function requestList(b: Row) {
   const type = s(b.type), rows = (await tab("Requests received", "ID")).filter((r) => !type || r["Type"] === type);
   const open = rows.filter((r) => s(r["Status"]) === "received").map(reqView);
+  try { await markDuplicates(rows, open); } catch (_) { /* the list still shows without the duplicate hints */ }
   const recent = rows.filter((r) => s(r["Status"]) !== "received" && s(r["Actioned at"]) && Date.now() - new Date(s(r["Actioned at"])).getTime() < 14 * 864e5).map(reqView);
   return { ok: true, open, recent: recent.reverse().slice(0, 30), native: true, copyAge: await freshness("Requests received") };
 }
-const REQ_OK: Record<string, string> = { logged: "logged in the hub", agreed: "agreed by email", notreq: "not a request", stayed: "staying (saved)", reopen: "received" };
+const REQ_OK: Record<string, string> = { logged: "logged in the hub", agreed: "agreed by email", notreq: "not a request", stayed: "staying (saved)", reopen: "received", duplicate: "duplicate" };
+/** 8 Dec 2026 (Sarah, Mark): spot repeats. An open hold or cancel request is marked when the same person (name, email or mobile) sent the same
+ * kind of request earlier (open or done in the last 30 days), or when their cancellation or hold is already logged (within 60 days). Nothing is
+ * changed: the card shows why, and staff tap Duplicate to clear it (no one is contacted). */
+async function markDuplicates(rows: Row[], open: Row[]) {
+  const nm = (v: unknown) => s(v).toLowerCase().replace(/\(.*?\)/g, "").replace(/cancellation form:?|hold form:?|fwd?:|re:/gi, "").replace(/[^a-z ]/g, " ").replace(/\s+/g, " ").trim();
+  const keys = (name: unknown, email: unknown, mob: unknown) => [nm(name) && nm(name).split(" ").length > 1 ? "n:" + nm(name) : "", s(email) ? "e:" + s(email).toLowerCase() : "", last9(mob).length === 9 ? "m:" + last9(mob) : ""].filter(Boolean);
+  const when = (v: unknown) => { const t = new Date(s(v)).getTime(); return isNaN(t) ? 0 : t; };
+  const D = 864e5, now = Date.now();
+  const all = rows.filter((r) => /^(hold|cancel)/i.test(s(r["Type"]))).map((r) => ({ id: s(r["ID"]), type: s(r["Type"]).toLowerCase().slice(0, 4), at: when(r["Received at"]), open: s(r["Status"]) === "received", k: keys(r["From"], r["Email"], r["Mobile"]) }));
+  const need = open.some((x) => /^cancel/i.test(s(x.type))), needH = open.some((x) => /^hold/i.test(s(x.type)));
+  const [cx, hl] = await Promise.all([need ? tab("Cancellations", "Request ID") : Promise.resolve([] as Row[]), needH ? tab("Holds", "Request ID") : Promise.resolve([] as Row[])]);
+  const logged = (src: Row[], kind: string) => src.map((v) => ({ id: s(v["Request ID"]), at: when(v["Logged at"]) || when(v["Created at"]), status: s(v["Status"]), kind, k: keys(v["Account holder"], v["Email"], v["Mobile"]) }));
+  const L = [...logged(cx as Row[], "canc"), ...logged(hl as Row[], "hold")];
+  const fmt = (t: number) => new Intl.DateTimeFormat("en-AU", { timeZone: TZ, weekday: "short", day: "numeric", month: "short" }).format(new Date(t));
+  for (const x of open) {
+    const me = all.find((r) => r.id === s(x.id)); if (!me || !me.k.length) continue;
+    const same = (k: string[]) => k.some((y) => me.k.includes(y));
+    const earlier = all.filter((r) => r.id !== me.id && r.type === me.type && same(r.k) && r.at && r.at <= me.at && (r.open || now - r.at < 30 * D)).sort((a, c) => a.at - c.at)[0];
+    if (earlier) x.dup = { of: earlier.id, why: "Same " + (me.type === "hold" ? "hold" : "cancellation") + " request from the same person on " + fmt(earlier.at) + (earlier.open ? " (also still open)" : " (already done)") };
+    const lg = L.filter((v) => v.kind === me.type && same(v.k) && v.at && Math.abs(v.at - me.at) < 60 * D).sort((a, c) => c.at - a.at)[0];
+    if (lg) x.logged = { of: lg.id, why: (lg.kind === "hold" ? "Hold" : "Cancellation") + " already logged " + fmt(lg.at) + (lg.status ? " (" + lg.status + ")" : "") };
+  }
+}
 /** Simple status changes. Moving a request to a hold, cancellation or party, or fast-tracking it, still goes through the hub. */
 export async function requestAction(b: Row, me: { name: string }) {
   const act = s(b.act), id = s(b.id);

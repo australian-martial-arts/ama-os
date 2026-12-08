@@ -2013,7 +2013,9 @@
       };
     }
     /* Requests to log (preview on Mark's login): hold and cancellation requests that came in by email or text, from the hub. */
-    function loadReq() {
+    /* 8 Dec 2026: duplicate hints on Requests to log, preview on Mark's login first (his rule for layout changes) */
+    var DUPV = false;
+    function loadReq() { DUPV = /^mark\b/i.test(String((ME && ME.name) || (DJ && DJ.me && DJ.me.name) || ''));
       var el = $('tabReq'); el.innerHTML = '<h2 class="sec">Requests to log</h2><p class="note">Loading…</p>';
       hubRead({ kind: 'reqlist' }, 'requests', function (j) {
         if (!j || !j.ok) { el.innerHTML = '<h2 class="sec">Requests to log</h2><p class="msg err">' + esc((j && j.error) || 'Could not load.') + '</p>'; return; }
@@ -2021,7 +2023,8 @@
         var card = function (r, open) {
           return '<div class="box rq" data-id="' + esc(r.id) + '" style="margin:8px 0"><div class="chips" style="margin:0 0 4px"><span class="chip" aria-pressed="true">' + esc(r.type === 'hold' ? 'Hold' : r.type === 'cancel' ? 'Cancellation' : (r.type || 'Request')) + '</span><span class="tsum" style="margin:6px 0 0 4px">' + esc(r.at || '') + (r.source ? ' · ' + esc(r.source) : '') + '</span></div>' +
             '<b>' + esc(r.from || '') + '</b>' + (r.students || r.school ? '<p class="tsum" style="margin:2px 0">' + esc([r.students, r.school].filter(Boolean).join(' · ')) + '</p>' : '') + (r.summary ? '<p style="margin:6px 0;white-space:pre-wrap">' + esc(String(r.summary).slice(0, 600)) + '</p>' : '') +
-            (open ? '<div class="chips"><button type="button" class="chip" data-ra="logged">Logged in the hub</button><button type="button" class="chip" data-ra="agreed">Agreed by email</button><button type="button" class="chip" data-ra="stayed">Staying</button><button type="button" class="chip" data-ra="notreq">Not a request</button><a class="chip" href="' + HUB_URL + '#cxlist" target="_blank" rel="noopener">Log it in the hub &#8599;</a></div><p class="tmsg note" style="margin:6px 0 0"></p>'
+            (open && DUPV && (r.dup || r.logged) ? '<p class="note" style="margin:6px 0;padding:6px 10px;background:#fff6d6;border-radius:8px;color:#5a4500">Looks like a duplicate: ' + esc([r.logged && r.logged.why, r.dup && r.dup.why].filter(Boolean).join('. ')) + '.</p>' : '') +
+            (open ? '<div class="chips">' + (DUPV && (r.dup || r.logged) ? '<button type="button" class="chip" data-ra="duplicate" data-of="' + esc((r.logged && r.logged.of) || (r.dup && r.dup.of) || '') + '" style="background:#ffd600;color:#111">Duplicate</button>' : '') + '<button type="button" class="chip" data-ra="logged">Logged in the hub</button><button type="button" class="chip" data-ra="agreed">Agreed by email</button><button type="button" class="chip" data-ra="stayed">Staying</button><button type="button" class="chip" data-ra="notreq">Not a request</button><a class="chip" href="' + HUB_URL + '#cxlist" target="_blank" rel="noopener">Log it in the hub &#8599;</a></div><p class="tmsg note" style="margin:6px 0 0"></p>'
               : '<p class="tsum">' + esc(r.status || '') + (r.by ? ' by ' + esc(r.by) : '') + (r.done ? ', ' + esc(r.done) : '') + '</p>') + '</div>';
         };
         el.innerHTML = '<h2 class="sec">Requests to log</h2><p class="note">Hold and cancellation requests that arrived by email or text. Log the hold or cancellation in the hub, then mark it here. Saved by the hub.</p>' +
@@ -2029,7 +2032,7 @@
           (R.length ? '<div class="tday" style="margin-top:16px">Done in the last 14 days</div>' + R.map(function (r) { return card(r, false); }).join('') : '');
         Array.prototype.forEach.call(el.querySelectorAll('.rq [data-ra]'), function (b) { b.onclick = function () {
           var c = b.closest('.rq'), m = c.querySelector('.tmsg'); Array.prototype.forEach.call(c.querySelectorAll('button'), function (x) { x.disabled = true; }); m.textContent = 'Saving…';
-          hubAct({ kind: 'reqact', id: c.dataset.id, act: b.dataset.ra }).then(function (r) { if (r && r.ok) { m.textContent = 'Done.'; c.style.opacity = '.5'; } else { m.textContent = (r && r.error) || 'Not saved.'; Array.prototype.forEach.call(c.querySelectorAll('button'), function (x) { x.disabled = false; }); } });
+          hubAct(b.dataset.ra === 'duplicate' ? { kind: 'reqact', id: c.dataset.id, act: 'duplicate', linked: b.dataset.of || '', note: 'Duplicate' + (b.dataset.of ? ' of ' + b.dataset.of : '') + ' (' + String((ME && ME.name) || '').split(' ')[0] + ')' } : { kind: 'reqact', id: c.dataset.id, act: b.dataset.ra }).then(function (r) { if (r && r.ok) { m.textContent = 'Done.'; c.style.opacity = '.5'; } else { m.textContent = (r && r.error) || 'Not saved.'; Array.prototype.forEach.call(c.querySelectorAll('button'), function (x) { x.disabled = false; }); } });
         }; });
       }).catch(function () { el.innerHTML = '<h2 class="sec">Requests to log</h2><p class="msg err">Could not reach AMA OS. Please try again.</p>'; });
     }
