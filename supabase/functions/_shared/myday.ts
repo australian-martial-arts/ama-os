@@ -113,11 +113,12 @@ export type Parts = { ok?: boolean; error?: string; name?: string; info?: Row; g
 /** The queues, in the hub's order. */
 export async function mydayQueues(parts: Parts) {
   const S = { name: "My day", first: "my" }, noHub = async () => ({ ok: false }) as Row;
-  const safe = async <T>(p: Promise<T>) => { try { return await p; } catch (_) { return null; } };
-  const [rep, fu, ch, nm, ab, rf, rq, hl, cx] = await Promise.all([
-    safe(replyList()), safe(followupList(S, { dry: true })), safe(chaseList(S, noHub)), safe(newMemberList(S)), safe(absentList(S, { dry: true })),
-    safe(referralList()), safe(requestList({})), safe(holdList()), safe(cancelList()),
-  ]) as (Row | null)[];
+  const timing: Record<string, number> = {};
+  const safe = async <T>(n: string, f: () => Promise<T>) => { const t = Date.now(); try { return await f(); } catch (_) { return null; } finally { timing[n] = Date.now() - t; } };
+  // one at a time: AMA OS has 3 database connections, and a session busy over 60 seconds is cut
+  const rep = await safe("reply", () => replyList()), fu = await safe("follow", () => followupList(S, { dry: true })), ch = await safe("close", () => chaseList(S, noHub));
+  const nm = await safe("newmem", () => newMemberList(S)), ab = await safe("absent", () => absentList(S, { dry: true })), rf = await safe("ref", () => referralList());
+  const rq = await safe("req", () => requestList({})), hl = await safe("hold", () => holdList()), cx = await safe("cx", () => cancelList());
   const hubG = new Map(((parts.groups ?? []) as Row[]).map((g) => [s(g.k), g]));
   const q: Row[] = [];
   const add = (k: string, title: string, href: string, items: Row[], why: string, f: (x: Row) => unknown) => {
@@ -141,7 +142,7 @@ export async function mydayQueues(parts: Parts) {
   add("hold", "Holds to action", "#holdlist", items(hl).filter((x) => x.stage !== "waiting" && x.stage !== "sign" && x.stage !== "onhold"), "Put on, restart or chase in EFC.", (x) => x.holder);
   add("cx", "Cancellations to action in EFC", "#cxlist", items(cx).filter((x) => !/test/i.test(s(x.status)) && x.signedAt && !x.efcDone), "Signed: finish them in EFC.", (x) => x.holder);
   hub("gradeurg"); hub("grade"); hub("__desk");
-  return { q, failed: ([["enquiries", rep], ["follow-up", fu], ["close the sale", ch], ["new members", nm], ["absentees", ab], ["referrals", rf], ["requests", rq], ["holds", hl], ["cancellations", cx]] as [string, Row | null][]).filter(([, r]) => !r || r.ok === false).map(([n]) => n) };
+  return { q, timing, failed: ([["enquiries", rep], ["follow-up", fu], ["close the sale", ch], ["new members", nm], ["absentees", ab], ["referrals", rf], ["requests", rq], ["holds", hl], ["cancellations", cx]] as [string, Row | null][]).filter(([, r]) => !r || r.ok === false).map(([n]) => n) };
 }
 
 function hash(t: string) { let h = 0; for (const c of String(t || "")) h = (h * 31 + c.charCodeAt(0)) % 100003; return h; }
@@ -203,7 +204,7 @@ function plan(who: string, sh: Shift, q: Row[], now: Date, parts: Parts, info: R
 /** The whole My Day answer, in the same shape as the hub's myday_ (card scripts come from the hub's MYPLAN.info). */
 export async function myday(name: string, parts: Parts) {
   const who = s(parts.name) || name, info = parts.info ?? {}, now = new Date(), roster = parts.roster ?? [], acts = parts.acts ?? {};
-  const sh = shiftOf(roster, who, now), { q, failed } = await mydayQueues(parts);
+  const sh = shiftOf(roster, who, now), { q, failed, timing } = await mydayQueues(parts);
   const p = plan(who, sh, q, now, parts, info);
   const spam = parts.spam ?? []; if (spam.length) p.cards = p.cards.filter((c) => !spam.includes(s(c.key)));
   const byFirst = (nm: string) => Object.keys(acts).filter((k) => k.toLowerCase().split(" ")[0] === nm.toLowerCase().split(" ")[0]).flatMap((k) => acts[k]);
@@ -211,5 +212,5 @@ export async function myday(name: string, parts: Parts) {
     .map((x) => ({ name: x.nm, shift: x.sh, targets: targets(x.sh, now), done: score(byFirst(x.nm)) }));
   return { ok: true, plan: p, name: s(who).split(" ")[0], now: nowText(now), shift: sh, targets: targets(sh, now), done: score(acts[who] || []), team,
     queues: q.filter((g) => g.k !== "__desk").map((g) => { const o = { ...g }; delete o.cards; return o; }),
-    rules: { perHourBefore: MYDAY.perHourBefore, perHourAfter: MYDAY.perHourAfter, reach: MYDAY.reach }, native: true, hubAt: parts.builtAt ?? 0, failed };
+    rules: { perHourBefore: MYDAY.perHourBefore, perHourAfter: MYDAY.perHourAfter, reach: MYDAY.reach }, native: true, hubAt: parts.builtAt ?? 0, failed, timing };
 }

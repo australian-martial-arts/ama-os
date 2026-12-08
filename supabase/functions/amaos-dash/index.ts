@@ -405,16 +405,16 @@ Deno.serve(async (req) => {
       // 1 Dec 2026 (Mark): single screens opened to more people before the rest of AMA OS (the hub still checks their permissions)
       // 8 Dec 2026: side-by-side check of a native list against the hub's own answer (ids and field names only, no family details).
       if (kind === "nativecheck" && ["mark", "tate"].includes(me.first)) {
-        const k = String(body.list ?? ""), who = { name: String(me.name), first: me.first };
+        const k = String(body.list ?? ""), who = { name: String(me.name), first: me.first }, tm: Record<string, number> = {};
         const hubItems = async () => ((await hubCall(me.name, String(me.login ?? ""), { kind: "approvals" })).items ?? []) as Record<string, unknown>[];
         if (k === "myday") { // 8 Dec 2026: native My Day vs the hub's, same person, same moment: queue counts and the order of the plan
-          const [parts, hub] = await Promise.all([hubCall(me.name, String(me.login ?? ""), { kind: "mydayparts" }), hubCall(me.name, String(me.login ?? ""), { kind: "myday" })]);
-          if (!parts.ok) return json({ ok: false, error: "mydayparts: " + String(parts.error ?? "no answer") });
-          const nat = await myday(String(me.name), parts as Parts) as Record<string, unknown>, P = (x: Record<string, unknown>) => (x.plan ?? {}) as Record<string, unknown>;
+          const T0 = Date.now(), [parts, hub] = await Promise.all([hubCall(me.name, String(me.login ?? ""), { kind: "mydayparts" }).then((x) => { tm.parts = Date.now() - T0; return x; }), body.nohub ? Promise.resolve({}) : hubCall(me.name, String(me.login ?? ""), { kind: "myday" }).then((x) => { tm.hub = Date.now() - T0; return x; })]);
+          if (!parts.ok) return json({ ok: false, error: "mydayparts: " + String(parts.error ?? "no answer"), tm });
+          const T1 = Date.now(), nat = await myday(String(me.name), parts as Parts) as Record<string, unknown>; tm.native = Date.now() - T1; const P = (x: Record<string, unknown>) => (x.plan ?? {}) as Record<string, unknown>;
           const qn = (x: Record<string, unknown>) => Object.fromEntries(((x.queues ?? []) as Record<string, unknown>[]).map((g) => [String(g.k), g.n]));
           const keys = (x: Record<string, unknown>) => ((P(x).cards ?? []) as Record<string, unknown>[]).map((c) => String(c.key));
           const a = keys(nat), b = keys(hub as Record<string, unknown>), firstDiff = a.findIndex((v, i) => v !== b[i]);
-          return json({ ok: true, list: k, os: { queues: qn(nat), total: P(nat).total, cap: P(nat).cap, role: P(nat).role, partner: P(nat).partner, desk: ((P(nat).desk ?? []) as Record<string, unknown>[]).map((d) => d.k), done: nat.done, team: ((nat.team ?? []) as Record<string, unknown>[]).map((t) => t.name), failed: nat.failed },
+          return json({ ok: true, list: k, tm, timing: nat.timing, os: { queues: qn(nat), total: P(nat).total, cap: P(nat).cap, role: P(nat).role, partner: P(nat).partner, desk: ((P(nat).desk ?? []) as Record<string, unknown>[]).map((d) => d.k), done: nat.done, team: ((nat.team ?? []) as Record<string, unknown>[]).map((t) => t.name), failed: nat.failed },
             hub: { queues: qn(hub as Record<string, unknown>), total: P(hub as Record<string, unknown>).total, cap: P(hub as Record<string, unknown>).cap, role: P(hub as Record<string, unknown>).role, partner: P(hub as Record<string, unknown>).partner, desk: ((P(hub as Record<string, unknown>).desk ?? []) as Record<string, unknown>[]).map((d) => d.k), done: (hub as Record<string, unknown>).done, team: (((hub as Record<string, unknown>).team ?? []) as Record<string, unknown>[]).map((t) => t.name) },
             onlyOs: a.filter((x) => !b.includes(x)).slice(0, 15), onlyHub: b.filter((x) => !a.includes(x)).slice(0, 15), sameOrder: firstDiff < 0 && a.length === b.length, firstDiff, around: firstDiff < 0 ? null : { os: a.slice(Math.max(0, firstDiff - 1), firstDiff + 3), hub: b.slice(Math.max(0, firstDiff - 1), firstDiff + 3) } });
         }
