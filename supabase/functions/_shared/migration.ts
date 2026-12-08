@@ -1,20 +1,21 @@
 // 8 Dec 2026 (Mark): the live "moving to AMA OS" bar at the top of AMA OS (Mark and Tate only). Update with every build,
 // together with the Progress tracker in the Claude Doc "Hub to AMA OS: what's left to move".
 export const MIGRATION = {
-  at: "2026-12-08T20:20:00+11:00",
-  actions: { total: 235, native: 74, viaHub: 116, hubOnly: 45 }, // hub actions: done by AMA OS itself / work from AMA OS but the hub does it / not in AMA OS yet
+  at: "2026-12-08T19:35:00+11:00",
+  actions: { total: 235, native: 76, viaHub: 114, hubOnly: 45 }, // hub actions: done by AMA OS itself / work from AMA OS but the hub does it / not in AMA OS yet
   lists: { native: 18, total: 18 }, // daily staff lists
   timers: { moved: 0, total: 26 },
   automations: { moved: 0, total: 21 },
   connections: ["EFC (read and write)", "GHL", "Deputy (read and write)", "Google"],
   friday: "Fri 11 Dec: every staff member works in AMA OS",
-  next: ["Parties owned by AMA OS (not the hub)", "Holds and cancellations actions", "Texts and timers move from the hub (from 14 Dec)"],
+  next: ["Holds and cancellations actions", "Texts and timers move from the hub (from 14 Dec)"],
   recent: [
-    { at: "Tue 8 Dec, 8:20pm", what: "Staff settings owned by AMA OS: the lists (extra roles, record types, pathways, class audit lines, programmes) and each person's roles and schools, identical to the hub (39 staff). Changes are copied into the hub. Hub v576." },
-    { at: "Tue 8 Dec, 7:55pm", what: "My Day's Online bookings to confirm and Trials tomorrow: confirm by phone are built by AMA OS, and recording a 24-hour call (Confirmed / Rescheduled / No answer + GHL note) is saved by AMA OS." },
-    { at: "Tue 8 Dec, 7:35pm", what: "Removing a trial (duplicate, test, booked by mistake) done by AMA OS: GHL booking removed, its report cleared, logged on Trials removed. Hub v575." },
-    { at: "Tue 8 Dec, 7:20pm", what: "Family attendance from EFC and Add missed class now done by AMA OS (family students + Black Belt Club / Masters Club, a student's classes this year, the day's timetable, booking and marking present). Checked identical to the hub." },
-    { at: "Tue 8 Dec, 7:05pm", what: "Adding a student in Live attendance now done by AMA OS straight into EFC (books the class through their home school and marks them present), logged on Attendance added. EFC write keys connected for all 5 schools." },
+    { at: "Tue 8 Dec, 7:35pm", what: "Parties owned by AMA OS: the parties list, open slots (staff availability and the staffing rule), staff, scorecard, and every change to a party (stage, checklist, details, price, slot) with the GHL Birthday Parties card kept in step. Identical to the hub. Party texts stay off and in the hub." },
+    { at: "Tue 8 Dec, 7:20pm", what: "Staff settings owned by AMA OS: the lists (extra roles, record types, pathways, class audit lines, programmes) and each person's roles and schools, identical to the hub (39 staff). Changes are copied into the hub. Hub v576." },
+    { at: "Tue 8 Dec, 7:10pm", what: "My Day's Online bookings to confirm and Trials tomorrow: confirm by phone are built by AMA OS, and recording a 24-hour call (Confirmed / Rescheduled / No answer + GHL note) is saved by AMA OS." },
+    { at: "Tue 8 Dec, 7:02pm", what: "Removing a trial (duplicate, test, booked by mistake) done by AMA OS: GHL booking removed, its report cleared, logged on Trials removed. Hub v575." },
+    { at: "Tue 8 Dec, 6:58pm", what: "Family attendance from EFC and Add missed class now done by AMA OS (family students + Black Belt Club / Masters Club, a student's classes this year, the day's timetable, booking and marking present). Checked identical to the hub." },
+    { at: "Tue 8 Dec, 6:52pm", what: "Adding a student in Live attendance now done by AMA OS straight into EFC (books the class through their home school and marks them present), logged on Attendance added. EFC write keys connected for all 5 schools." },
     { at: "Tue 8 Dec, 6:50pm", what: "Live attendance screen rebuilt: grouped by age group in belt order, check-in times with late marked, Add someone else search, the class on now opened, All schools, any past day, refreshes every minute." },
     { at: "Tue 8 Dec, 6:40pm", what: "Live attendance reads EFC directly in AMA OS (who's signed in, regulars not in yet, search). Adding a student stays in the hub for now." },
     { at: "Tue 8 Dec, 6:20pm", what: "Close the sale outcomes saved by AMA OS (no answer, spoke, joining, joined, not going ahead + GHL card moved, notes). Resend link and confirm payment stay in the hub." },
