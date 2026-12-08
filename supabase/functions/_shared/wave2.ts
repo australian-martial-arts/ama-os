@@ -107,7 +107,17 @@ export async function approvalList(me: { first: string }, hubItems: () => Promis
   let hub: Row[] = [];
   if (leaveItems) {
     if (me.first === APPR.train) { try { hub = await hubItems(); } catch { /* hub busy */ } }
-    if (APPR.pay.includes(me.first)) { try { (await leaveItems()).forEach((x) => out.push(x)); } catch { /* Deputy busy: cancels and holds still show */ } }
+    if (APPR.pay.includes(me.first)) {
+      try { (await leaveItems()).forEach((x) => out.push(x)); } catch { /* Deputy busy: cancels and holds still show */ }
+      try { // head instructors' leave still waiting for Grand Master's text reply (hub headLeaveItems_, "Head leave" tab)
+        const t = today();
+        for (const r of await tab("Head leave", "ID")) {
+          const from = day(r["From"]), to = day(r["To"]) || from;
+          if (!from || to < t || s(r["Status"]) !== "Waiting") continue;
+          out.push({ kind: "leave", id: s(r["ID"]), area: "Leave", title: s(r["Name"]) + ": " + s(r["Leave type"]), school: "", detail: f(from) + (to !== from ? " to " + f(to) : "") + (s(r["Reason"]) ? '. "' + s(r["Reason"]).slice(0, 160) + '"' : ""), age: null, open: "Open leave" });
+        }
+      } catch { /* tab not copied yet */ }
+    }
   } else {
     if (APPR.pay.includes(me.first) || me.first === APPR.train) { try { hub = await hubItems(); } catch { /* hub busy: cancels and holds still show */ } }
     hub.filter((x) => ["leave", "cover"].includes(s(x.kind))).forEach((x) => out.push(x));
