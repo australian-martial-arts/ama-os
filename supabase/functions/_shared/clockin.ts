@@ -9,7 +9,7 @@ import { addShift, dep, depQuery, extraTime, meta as depMeta, replaceShift } fro
 import { cached } from "./ghl.ts";
 
 // 9 Dec 2026 (Tate): which app the tablets clock staff in to: Deputy (as before) or Matside (AMA's own rostering app, the rs_* tables in this
-// project, reached only through the ama_os.ms_* functions). The "clockApp" check-in rule, set in AMA OS (Check-in tablets) by Mark or Tate.
+// project, reached only through the ama_ms.ms_* functions, set up by an owner: supabase/owner/0051_matside_clock_owner.sql). The "clockApp" check-in rule, set in AMA OS (Check-in tablets) by Mark or Tate.
 // Everything else here is the same for both: Matside's answers come back in Deputy's shape (ids as numbers).
 export type App = "deputy" | "matside";
 let APPC: { at: number; v: App } | null = null;
@@ -25,7 +25,7 @@ type Unit = { id: number; name: string; school: string };
 type Meta = { names: Record<string, string>; units: Unit[]; people: { id: number; name: string }[] };
 const msJ = async (q: Promise<Record<string, unknown>[]>) => (await q)[0]?.j as unknown;
 async function msMeta(): Promise<Meta> {
-  const j = await msJ(sql`select ama_os.ms_meta() as j`) as { people: { id: number; name: string }[]; units: Unit[] };
+  const j = await msJ(sql`select ama_ms.ms_meta() as j`) as { people: { id: number; name: string }[]; units: Unit[] };
   const people = (j.people ?? []).map((p) => ({ id: Number(p.id), name: s(p.name) })), names: Record<string, string> = {};
   people.forEach((p) => { names[String(p.id)] = p.name; });
   return { people, names, units: (j.units ?? []).map((u) => ({ id: Number(u.id), name: s(u.name), school: s(u.school) })) };
@@ -33,17 +33,17 @@ async function msMeta(): Promise<Meta> {
 type TS = Record<string, unknown> | null;
 /** Start a timesheet (to a rostered shift when given). */
 async function startTs(emp: number, unit: number, rid: number, at = 0, note = ""): Promise<TS> {
-  if (await clockApp() === "matside") return await msJ(sql`select ama_os.ms_start(${emp}, ${unit}, ${rid || 0}, ${at || 0}, ${note}) as j`) as TS;
+  if (await clockApp() === "matside") return await msJ(sql`select ama_ms.ms_start(${emp}, ${unit}, ${rid || 0}, ${at || 0}, ${note}) as j`) as TS;
   return await dep("supervise/timesheet/start", { method: "POST", body: JSON.stringify({ intEmployeeId: emp, intOpunitId: unit, ...(rid ? { intRosterId: rid } : {}) }) }) as TS;
 }
 /** This person's timesheets in progress. */
 async function openTs(emp: number): Promise<Record<string, unknown>[]> {
-  if (await clockApp() === "matside") return (await msJ(sql`select ama_os.ms_open(${emp}) as j`) ?? []) as Record<string, unknown>[];
+  if (await clockApp() === "matside") return (await msJ(sql`select ama_ms.ms_open(${emp}) as j`) ?? []) as Record<string, unknown>[];
   return (await depQuery("Timesheet", { s1: { field: "Employee", type: "eq", data: emp }, s2: { field: "IsInProgress", type: "eq", data: true } })).filter((t) => !t.Discarded);
 }
 /** End a timesheet now. */
 async function endTs(id: number): Promise<TS> {
-  if (await clockApp() === "matside") return await msJ(sql`select ama_os.ms_end(${id}, 0, '') as j`) as TS;
+  if (await clockApp() === "matside") return await msJ(sql`select ama_ms.ms_end(${id}, 0, '') as j`) as TS;
   return await dep("supervise/timesheet/end", { method: "POST", body: JSON.stringify({ intTimesheetId: id, intMealbreakMinute: 0 }) }) as TS;
 }
 
@@ -92,7 +92,7 @@ let DAY: { at: number; day: string; app: App; ro: Record<string, unknown>[]; ts:
 async function today(fresh = false) { // today's roster and open timesheets (90 seconds, so typing a name doesn't call Deputy each time)
   const a = await clockApp(), d0 = ymd(new Date()), d = a === "matside" ? "ms_" + d0 : d0; // Matside's copy is kept apart from Deputy's
   if (!fresh && DAY && DAY.day === d && DAY.app === a && Date.now() - DAY.at < 60000) return DAY;
-  const load = async () => { if (a === "matside") { const j = await msJ(sql`select ama_os.ms_today(${d0}::date) as j`) as { ro: Record<string, unknown>[]; ts: Record<string, unknown>[] }; return { ro: j.ro ?? [], ts: j.ts ?? [] }; }
+  const load = async () => { if (a === "matside") { const j = await msJ(sql`select ama_ms.ms_today(${d0}::date) as j`) as { ro: Record<string, unknown>[]; ts: Record<string, unknown>[] }; return { ro: j.ro ?? [], ts: j.ts ?? [] }; }
     const [ro, ts] = await Promise.all([depQuery("Roster", { s1: { field: "Date", type: "eq", data: d0 } }), depQuery("Timesheet", { s1: { field: "Date", type: "eq", data: d0 } })]);
     return { ro: ro ?? [], ts: (ts ?? []).filter((t) => !t.Discarded) }; };
   const save = async () => { const v = await load();
@@ -172,7 +172,7 @@ async function coverable(school: string, me: number): Promise<Cover[]> {
 /** Take over a shift (replacing someone) and clock in to it. */
 async function coverAndStart(school: string, emp: number, rid: number, by: string, who: string) {
   if (!(await coverable(school, emp)).some((c) => c.rid === rid)) { DAY = null; if (!(await coverable(school, emp)).some((c) => c.rid === rid)) return { ok: false, error: "That shift can't be taken over now (someone may have clocked in to it). Search your name again." }; }
-  const r = await clockApp() === "matside" ? await msJ(sql`select ama_os.ms_reassign(${rid}, ${emp}) as j`) as { ok: boolean; was: string; start: number; end: number; unit: number }
+  const r = await clockApp() === "matside" ? await msJ(sql`select ama_ms.ms_reassign(${rid}, ${emp}) as j`) as { ok: boolean; was: string; start: number; end: number; unit: number }
     : await replaceShift(by, rid, emp, who + " replacing, on the check-in tablet" + (by !== who ? " (" + by + ")" : ""), async (tab, kc, id, f) => {
     await sql`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values (${tab}, ${id}, ${kc}, 'add', ${sql.json(f as never)}, ${by})`; });
   if (!r.ok) return { ok: false, error: "Deputy didn't move the shift to you. Ask a manager." };
@@ -371,7 +371,7 @@ async function clockFor0(dev: { id: string; school: string; name: string }, b: R
     const st0 = from0 || nowS;
     if (until < nowS + 10 * 60) return { ok: false, error: "The finish time has to be later than now." };
     if (until - st0 > 14 * 3600) return { ok: false, error: "That shift would be over 14 hours. Check the times." };
-    made = app === "matside" ? Number(await msJ(sql`select ama_os.ms_add_shift(${emp}, ${unit}, ${st0}, ${until}, ${"Extra shift, approved by " + boss.name + " on the check-in tablet"}) as j`).catch((e) => { console.error("extra shift", String(e)); return 0; })) || 0
+    made = app === "matside" ? Number(await msJ(sql`select ama_ms.ms_add_shift(${emp}, ${unit}, ${st0}, ${until}, ${"Extra shift, approved by " + boss.name + " on the check-in tablet"}) as j`).catch((e) => { console.error("extra shift", String(e)); return 0; })) || 0
       : await addShift(boss.name, emp, unit, st0, until, "Extra shift, approved by " + boss.name + " on the check-in tablet", async (tab, kc, id, f) => {
       await sql`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values (${tab}, ${id}, ${kc}, 'add', ${sql.json(f as never)}, ${boss.name})`; }).catch((e) => { console.error("extra shift", String(e)); return 0; });
   }
@@ -399,13 +399,13 @@ async function clockOut(emp: number, live: { id: number; start: number; unit: nu
   let extra = "";
   if (over && why === "extended" && boss && live.rid) {
     const mins = Math.min(240, Math.ceil((now - live.rEnd) / 60));
-    const r = app === "matside" ? await msJ(sql`select ama_os.ms_extend(${live.rid}, ${mins}) as j`).then((j) => ({ ok: !!(j as { ok?: boolean })?.ok, error: "" })).catch((e) => ({ ok: false, error: String(e).slice(0, 120) }))
+    const r = app === "matside" ? await msJ(sql`select ama_ms.ms_extend(${live.rid}, ${mins}) as j`).then((j) => ({ ok: !!(j as { ok?: boolean })?.ok, error: "" })).catch((e) => ({ ok: false, error: String(e).slice(0, 120) }))
       : await extraTime({ name: boss }, { id: live.rid, mins, reason: "Hours extended, confirmed on the check-in tablet", asked: who }, async (tab, kc, id, f) => {
       await sql`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values (${tab}, ${id}, ${kc}, 'add', ${sql.json(f as never)}, ${boss})`; }).catch((e) => ({ ok: false, error: String(e).slice(0, 120) }));
     extra = r.ok ? " Shift extended by " + mins + " min to " + hm(live.rEnd + mins * 60) + "." : " The shift couldn't be extended in Deputy (" + String((r as { error?: string }).error ?? "") + "): fix it when approving.";
   }
   if (app === "matside" && over && why === "forgot" && live.rEnd > live.start) { // finish at the rostered time, in one step
-    await msJ(sql`select ama_os.ms_end(${live.id}, ${live.rEnd}, ${"Forgot to clock out: finished at the rostered time (check-in tablet" + (boss ? ", " + boss : "") + ")"}) as j`); await forget();
+    await msJ(sql`select ama_ms.ms_end(${live.id}, ${live.rEnd}, ${"Forgot to clock out: finished at the rostered time (check-in tablet" + (boss ? ", " + boss : "") + ")"}) as j`); await forget();
     return { ok: true, msg: "Clocked out at your rostered finish, " + hm(live.rEnd) + "." };
   }
   const e = await endTs(live.id);
