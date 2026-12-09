@@ -48,9 +48,9 @@ function newCode6() { const b = new Uint32Array(1); crypto.getRandomValues(b); r
 function newCode() { const b = new Uint32Array(1); crypto.getRandomValues(b); return String(b[0] % 100000000).padStart(8, "0"); }
 
 async function settings() {
-  const r = await sql`select is_open, send_codes, game, updated_by, updated_at from ama_os.mh_settings where id = 1`;
+  const r = await sql`select is_open, send_codes, game, updated_by, updated_at, testers from ama_os.mh_settings where id = 1`;
   const x = r[0] ?? { is_open: false, send_codes: false, game: {} }, g = (x.game ?? {}) as Row;
-  return { open: !!x.is_open, sendCodes: !!x.send_codes, updatedBy: s(x.updated_by), game: { start: int(g.start ?? GAME_DEF.start, 1, 100), perClass: int(g.perClass ?? GAME_DEF.perClass, 1, 100), worldStarEvery: int(g.worldStarEvery ?? GAME_DEF.worldStarEvery, 5, 500), bossStars: int(g.bossStars ?? GAME_DEF.bossStars, 0, 50), weekCap: int(g.weekCap ?? GAME_DEF.weekCap, 0, 20), coinMax: GAME_DEF.coinMax } };
+  return { open: !!x.is_open, sendCodes: !!x.send_codes, testers: ((x as Row).testers ?? []) as string[], updatedBy: s(x.updated_by), game: { start: int(g.start ?? GAME_DEF.start, 1, 100), perClass: int(g.perClass ?? GAME_DEF.perClass, 1, 100), worldStarEvery: int(g.worldStarEvery ?? GAME_DEF.worldStarEvery, 5, 500), bossStars: int(g.bossStars ?? GAME_DEF.bossStars, 0, 50), weekCap: int(g.weekCap ?? GAME_DEF.weekCap, 0, 20), coinMax: GAME_DEF.coinMax } };
 }
 // 9 Dec 2026 (Tate): the move check from the hub's Member Hub (mvAi_), same wording. Frames are JPEGs the family's phone takes from
 // the video; nothing is kept but the verdict and feedback. "achieved" signs the move off (as in the hub); instructors can change it.
@@ -184,18 +184,19 @@ Deno.serve(async (req) => {
       const set = await settings(), code = s(b.code).replace(/\D/g, "");
       const fk0 = "mh_codefail", f = await sql`select data from ama_os.cache where key = ${fk0} and at > now() - interval '15 minutes'`;
       if (f.length && Number((f[0].data as Row).n ?? 0) >= 40) return json({ ok: false, error: "Too many tries. Wait 15 minutes, then try again." });
-      if (!set.open) return json({ ok: false, error: "The AMA Member Hub opens soon. We'll let you know when it's ready." });
+      if (!set.open && !set.testers.length) return json({ ok: false, error: "The AMA Member Hub opens soon. We'll let you know when it's ready." });
       const r = code.length === 8 ? await sql`update ama_os.mh_codes set used_at = now() where code_hash = ${await sha256("mh:" + code)} and used_at is null and expires_at > now() returning fam_key, family` : [];
       if (!r.length) { await sql`insert into ama_os.cache (key, data, at) values (${fk0}, ${sql.json({ n: 1 } as never)}, now()) on conflict (key) do update set data = jsonb_build_object('n', coalesce((ama_os.cache.data->>'n')::int, 0) + 1)`; return json({ ok: false, error: "That code didn't work. Ask the front desk for a new one." }); }
+      if (!set.open && !set.testers.includes(s(r[0].fam_key))) return json({ ok: false, error: "The AMA Member Hub opens soon. We'll let you know when it's ready." });
       const token = newToken();
       await sql`insert into ama_os.mh_sessions (token_hash, fam_key, family, via, device) values (${await sha256(token)}, ${r[0].fam_key}, ${r[0].family}, 'code', ${txt(b.device, 80)})`;
       return json({ ok: true, token });
     }
 
-    if (act === "signin") { const set = await settings(); return json({ ok: true, open: set.open, sms: set.open && set.sendCodes }); }
+    if (act === "signin") { const set = await settings(); return json({ ok: true, open: set.open, sms: set.sendCodes && (set.open || set.testers.length > 0) }); } // testers can sign in by text while the hub is closed
     if (act === "textcode") { // a 6-digit code by text to a mobile on a child's record (lasts 10 minutes)
       const set = await settings(), fk = famKey(b.mobile);
-      if (!set.open) return json({ ok: false, error: "The AMA Member Hub opens soon. We'll let you know when it's ready." });
+      if (!set.open && !set.testers.includes(fk)) return json({ ok: false, error: "The AMA Member Hub opens soon. We'll let you know when it's ready." });
       if (!set.sendCodes) return json({ ok: false, error: "Signing in by text isn't switched on yet. Ask the front desk for a code." });
       if (!fk || !/^4/.test(fk)) return json({ ok: false, error: "Type your mobile number, e.g. 0412 345 678." });
       const lim = await sql`select count(*)::int as n, max(created_at) as last from ama_os.mh_codes where fam_key = ${fk} and created_by = 'Text' and created_at > now() - interval '1 hour'`;
@@ -213,7 +214,7 @@ Deno.serve(async (req) => {
     }
     if (act === "textsignin") {
       const set = await settings(), fk = famKey(b.mobile), code = s(b.code).replace(/\D/g, "");
-      if (!set.open) return json({ ok: false, error: "The AMA Member Hub opens soon." });
+      if (!set.open && !set.testers.includes(fk)) return json({ ok: false, error: "The AMA Member Hub opens soon." });
       const fkey = "mh_textfail_" + fk, f = fk ? await sql`select data from ama_os.cache where key = ${fkey} and at > now() - interval '15 minutes'` : [];
       if (f.length && Number((f[0].data as Row).n ?? 0) >= 6) return json({ ok: false, error: "Too many tries. Ask for a new code in 15 minutes." });
       const r = fk && code.length === 6 ? await sql`update ama_os.mh_codes set used_at = now() where code_hash = ${await sha256("mht:" + fk + ":" + code)} and used_at is null and expires_at > now() returning fam_key, family` : [];
@@ -232,7 +233,7 @@ Deno.serve(async (req) => {
       await sql`update ama_os.mh_sessions set last_seen = now() where id = ${S.id} and (last_seen is null or last_seen < now() - interval '5 minutes')`;
       if (act === "signout") { await sql`update ama_os.mh_sessions set revoked_at = now(), revoked_by = 'Signed out' where id = ${S.id}`; return json({ ok: true }); }
       const set = await settings();
-      if (!set.open && !view) return json({ ok: false, signedOut: true, error: "The AMA Member Hub is closed just now." }, 401);
+      if (!set.open && !view && !set.testers.includes(fk)) return json({ ok: false, signedOut: true, error: "The AMA Member Hub is closed just now." }, 401);
       const kids = await family(fk);
       if (!kids.length) return json({ ok: false, error: "We couldn't find your family in our records. Please talk to the front desk." });
       const kid = (id: unknown) => kids.find((k) => s(k["Member ID"]) === s(id));
@@ -357,6 +358,13 @@ Deno.serve(async (req) => {
       const byId: Record<string, string> = {};
       if (need) for (const m of await members()) if (need.has(s(m["Member ID"]))) byId[s(m["Member ID"])] = s(m["Student"]);
       return json({ ok: true, settings: set, sessions: sess, practice: prac, videos: vids, events: ev.map((e) => ({ ...e, student: s(e.student) || byId[s(e.member_id)] || "" })), players: Number(games[0]?.n ?? 0), curriculum: curr, canOpen: can(me, "admin"), defaults: GAME_DEF, smsText: SMS_TEXT, requests: reqs });
+    }
+    if (act === "tester") { // 9 Dec 2026: let a family test the Member Hub while it is closed (or take them off)
+      const fk = s(b.key).replace(/\D/g, ""); if (!/^4\d{8}$/.test(fk)) return json({ ok: false, error: "Pick a family." });
+      if (b.on) await sql`update ama_os.mh_settings set testers = array(select distinct unnest(testers || array[${fk}]::text[])) where id = 1`;
+      else await sql`update ama_os.mh_settings set testers = array_remove(testers, ${fk}) where id = 1`;
+      await audit("member hub tester", { fam: fk, on: !!b.on });
+      return json({ ok: true });
     }
     if (act === "currsave") { // 9 Dec 2026 (Tate): the belt curriculum copied from the hub by the admin screen (hub "curr" list + "mvid" moves, run as this staff member)
       const list = Array.isArray(b.belts) ? (b.belts as Row[]).slice(0, 400) : []; if (!list.length) return json({ ok: false, error: "Nothing to save." });
