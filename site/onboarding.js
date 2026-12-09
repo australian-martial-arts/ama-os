@@ -86,6 +86,13 @@
     '#tabOnb .ob-cert h3{font:800 28px/1.2 Georgia,serif;margin:12px 0}',
     '#tabOnb .ob-in{width:100%;box-sizing:border-box;border:1.5px solid var(--line-2);border-radius:12px;padding:13px 14px;font:600 17px/1.2 inherit;background:var(--panel);color:var(--ink)}',
     '#tabOnb .ob-team td,#tabOnb .ob-team th{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;font-size:14px}',
+    '#tabOnb .ob-sort{border:2px dashed var(--line-2);border-radius:18px;padding:16px}',
+    '#tabOnb .ob-si{display:flex;gap:8px;align-items:center;padding:8px 10px;border-radius:12px;background:var(--panel-2);margin:0 0 6px;transition:background .3s}',
+    '#tabOnb .ob-si span{flex:1;font-size:15px}',
+    '#tabOnb .ob-si button{border:1.5px solid var(--line-2);background:var(--panel);border-radius:10px;padding:7px 10px;font:700 13px/1 inherit;cursor:pointer;color:var(--ink)}',
+    '#tabOnb .ob-si.ok{background:#e8f6ec}#tabOnb .ob-si.ok button{opacity:.35;cursor:default}#tabOnb .ob-si.ok button.pick{opacity:1;border-color:#1b7a3d;background:#1b7a3d;color:#fff}',
+    '#tabOnb .ob-si.bad{animation:obShake .35s;background:#fdeceb}',
+    '#tabOnb .ob-sortdone{font-weight:700;color:#1b7a3d;margin:8px 0 0}',
     '#tabOnb .ob-conf{position:fixed;inset:0;pointer-events:none;z-index:9999;overflow:hidden}',
     '#tabOnb .ob-conf i{position:absolute;top:-20px;width:10px;height:14px;border-radius:2px;animation:obFall 1.6s ease-in forwards}',
     '@keyframes obUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}',
@@ -159,7 +166,12 @@
     var x = L[S.l], qn = 0, h = '<div style="' + theme(S.m) + '"><div class="ob-top"><button class="ob-back">← All modules</button><span class="note" style="margin:0">Module ' + mi + ' · ' + esc(M.title) + '</span><div class="ob-dots">' + L.map(function (_, j) { return '<i class="' + (j === S.l ? 'on' : '') + '" style="' + (j <= S.l || done('m' + mi + 'l' + (j + 1)) ? 'background:var(--obh)' : '') + '"></i>'; }).join('') + '<i style="' + (modDone(S.m) ? 'background:var(--obh)' : '') + '"></i></div></div>';
     h += '<div class="ob-card"><p class="ob-k" style="color:var(--obh)">Lesson ' + (S.l + 1) + ' of ' + L.length + '</p><div style="display:flex;gap:10px;align-items:flex-start;justify-content:space-between"><h3>' + esc(x.title) + '</h3><button class="ob-listen" id="obSay">🔊 Listen</button></div>';
     var need = [];
-    x.blocks.forEach(function (b, i) { var key = ''; if (b.k === 'q' || b.k === 's') { qn++; key = 'm' + mi + (b.k === 'q' ? 'q' : 's') + (S.l + 1) + (b.k === 's' ? '_' + qn : ''); key = key.replace(/_/, ''); need.push(key); } h += block(b, key, i); });
+    var bIs = x.blocks.filter(function (b) { return b.k === 'is'; })[0], bNot = x.blocks.filter(function (b) { return b.k === 'isnot'; })[0], sortDone = false;
+    x.blocks.forEach(function (b, i) { var key = '';
+      if (bIs && bNot && (b === bIs || b === bNot)) { if (b === bNot) return; // 9 Dec 2026: the Yes / No lists become a quick sorting game first
+        var all = shuffle(bIs.items.map(function (t) { return { t: t, ok: 1 }; }).concat(bNot.items.map(function (t) { return { t: t, ok: 0 }; })), x.title);
+        h += '<div class="ob-b ob-sort"><p class="ob-k" style="color:var(--obh)">Sort it</p><p class="qq" style="font:700 17px/1.35 inherit;margin:0 0 10px">Yes or no? Tap the right one for each.</p>' + all.map(function (o, j) { return '<div class="ob-si" data-ok="' + o.ok + '"><span>' + esc(o.t) + '</span><button data-v="1">✓ Yes</button><button data-v="0">✕ No</button></div>'; }).join('') + '<p class="ob-sortdone" hidden>✓ All sorted. Here’s the full list.</p></div><div class="ob-sortres" hidden><div class="ob-two">' + block(bIs, '', i) + block(bNot, '', i) + '</div></div>';
+        return; } if (b.k === 'q' || b.k === 's') { qn++; key = 'm' + mi + (b.k === 'q' ? 'q' : 's') + (S.l + 1) + (b.k === 's' ? '_' + qn : ''); key = key.replace(/_/, ''); need.push(key); } h += block(b, key, i); });
     var last = S.l === L.length - 1;
     h += '<div class="ob-nav"><button class="ob-btn ghost" id="obPrevL"' + (S.l ? '' : ' style="visibility:hidden"') + '>← Back</button><button class="ob-btn" id="obNext">' + (last ? 'Finish module →' : 'Next lesson →') + '</button></div></div></div>';
     S.el.innerHTML = h; window.scrollTo(0, 0);
@@ -173,6 +185,11 @@
         else { o.classList.remove('wrong'); void o.offsetWidth; o.classList.add('wrong'); o.disabled = true; var w = q.querySelector('.ob-why'); w.hidden = false; w.textContent = 'Not quite. Have another go.'; }
       }; });
     });
+    var sortEl = S.el.querySelector('.ob-sort');
+    if (sortEl) { var left = sortEl.querySelectorAll('.ob-si').length;
+      sortEl.querySelectorAll('.ob-si button').forEach(function (bt) { bt.onclick = function () { var row = bt.closest('.ob-si'); if (row.classList.contains('ok')) return;
+        if (bt.getAttribute('data-v') === row.getAttribute('data-ok')) { row.classList.add('ok'); bt.classList.add('pick'); left--; if (!left) { sortEl.querySelector('.ob-sortdone').hidden = false; S.el.querySelector('.ob-sortres').hidden = false; } }
+        else { row.classList.remove('bad'); void row.offsetWidth; row.classList.add('bad'); } }; }); }
     S.el.querySelector('#obSay').onclick = function () { var t = [x.title].concat(x.blocks.map(function (b) { return b.t || ((b.h ? b.h + '. ' : '') + (b.items || []).join('. ')) || (b.q ? b.q : ''); })).join('. '); say(t); };
     S.el.querySelector('.ob-back').onclick = home;
     S.el.querySelector('#obPrevL').onclick = function () { S.l--; lesson(); };

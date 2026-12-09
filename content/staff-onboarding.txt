@@ -313,6 +313,7 @@ q: What does floor ready allow you to do? | *Assist safely and professionally un
 l: Once floor ready, you may | Assist lead instructors ~ Support students during drills ~ Reinforce instructions already given ~ Help manage transitions and organisation ~ Keep up safety and awareness
 l: When staff go beyond their role | Authority becomes unclear ~ Students get mixed messages ~ Safety risks increase ~ Leadership has to step in more often
 mind: Do what you're approved to do, and do it well.
+q: Which of these are you approved to do once floor ready? | *Support students during drills | Run the class on your own when the lead is running late | Change the drill to suit your group :: You assist and reinforce. You don't lead or change the class.
 ## What you're not approved to do (yet)
 isnot: Teaching on your own ~ Disciplining students alone ~ Handling parent complaints alone ~ Changing the curriculum or class structure ~ Promising belts, results or progression
 l: These need | Experience ~ Training ~ Authority ~ Accountability
@@ -333,4 +334,5 @@ l: After onboarding, your next steps may include | More supervised floor work ~ 
 p: Not everyone progresses at the same pace. That's normal and intentional.
 l: Your focus | Doing your current role well ~ Applying feedback ~ Staying professional ~ Building trust over time
 mind: Do the role you have exceptionally well.
+q: A colleague who started after you moves up first. What's the right way to see it? | *Everyone progresses at their own pace, based on performance and reliability | It's unfair, progression should go by who started first | It means you'll never progress :: Not everyone progresses at the same pace. That's normal and intentional.
 ack: I understand what I'm approved to do ~ I understand my boundaries ~ I accept supervision and feedback ~ I understand progression is earned ~ I understand finishing onboarding means I'm ready to work within my role, not beyond it
