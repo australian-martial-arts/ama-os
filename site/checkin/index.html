@@ -103,6 +103,7 @@
   .clk{display:flex;align-items:center;gap:14px;width:100%;text-align:left;background:#14324f;border:1.5px solid #3f7cb8;border-radius:14px;padding:14px 16px;margin-bottom:14px}
   .clk .ic{flex:none;width:46px;height:46px;border-radius:50%;background:#1f4c78;display:grid;place-items:center} .clk b{display:block;font-size:19px;font-weight:600} .clk span span{font-size:15px;color:#b9cde2}
   .clk .go{flex:none;margin-left:auto;background:var(--green);color:#fff;border-radius:10px;padding:12px 18px;font-weight:600;font-size:17px;white-space:nowrap} .clk.out .go{background:#8e3a2f}
+  .ptag{display:inline-block;margin-left:8px;vertical-align:2px;font-size:12px;font-weight:700;font-style:normal;letter-spacing:.04em;text-transform:uppercase;color:#17140a;background:var(--gold);border-radius:999px;padding:2px 9px}
   .rp .ph{border:1px solid var(--line2);color:var(--sub);border-radius:10px;padding:6px 10px;font-size:14px}
   @media (max-width:600px){ .k{height:52px;font-size:21px} .k.wide{font-size:16px} .row .tm{width:72px;font-size:16px} .bar .dev{display:none} .bar .t{font-size:17px} .ci{padding:11px 14px} }
 </style>
@@ -251,12 +252,12 @@
   function sesBtn(c) { return c.signed ? '<span class="ckd">✓ Checked in</span>' : '<button class="ci" data-ci="' + esc(c.id) + '">Check in</button>'; }
   function draw() {
     if (view === 'pair' || view === 'staff' || view === 'newhere') return;
-    let h = '<div class="box' + (typed ? '' : ' ph') + '">' + (typed ? esc(typed) : 'Type your name') + '</div><div class="content" id="content">';
+    let h = '<div class="box' + (typed ? '' : ' ph') + '">' + (typed ? esc(typed) : 'Type your name') + (person && person.promo && view !== 'idle' && view !== 'typing' ? '<em class="ptag">' + esc(person.promo) + '</em>' : '') + '</div><div class="content" id="content">';
     if (view === 'loading') h += '<div class="empty">Searching…</div>';
     // 9 Dec 2026: a staff member who typed their name and is rostered today (or clocked in) gets a Deputy clock button at the top
     if (view === 'people') h += clk.map((c, i) => '<button class="clk' + (c.can === 'out' ? ' out' : '') + '" data-clk="' + i + '"><span class="ic">' + CLOCK + '</span><span><b>' + esc(c.name) + '</b><span>' +
       esc(c.can === 'out' ? 'Clocked in since ' + c.since + (c.school ? ' at ' + c.school : '') : 'Rostered ' + c.when + (c.school ? ' at ' + c.school : '')) + '</span></span><span class="go">' + (c.can === 'out' ? 'Clock out' : 'Clock in') + '</span></button>').join('');
-    if (view === 'people') h += found.length || clk.length ? found.map((p) => '<button class="who" data-id="' + esc(p.id) + '">' + avatar(p.id, p.name) + '<span><b>' + esc(p.name) + '</b><span>' + esc(p.prog || '') + (p.away ? (p.prog ? ' · ' : '') + esc(p.away) : '') + '</span></span></button>').join('')
+    if (view === 'people') h += found.length || clk.length ? found.map((p) => '<button class="who" data-id="' + esc(p.id) + '">' + avatar(p.id, p.name) + '<span><b>' + esc(p.name) + (p.promo ? '<em class="ptag">' + esc(p.promo) + '</em>' : '') + '</b><span>' + esc(p.prog || '') + (p.away ? (p.prog ? ' · ' : '') + esc(p.away) : '') + '</span></span></button>').join('')
       : '<div class="empty">We couldn’t find that name. Check the spelling, or speak to a member of staff.</div>';
     if (view === 'sessions') h += list.length ? list.map((c) => '<div class="ses' + (c.signed ? ' done' : '') + '"><span class="l">' + esc(String(c.name || '?').trim()[0].toUpperCase()) + '</span><div class="i"><b>' + esc(c.name) + '</b><span>' + t12(c.start) + ' – ' + t12(c.end || c.start) + '</span></div>' + sesBtn(c) + '</div>').join('')
       : '<div class="empty">Hi ' + esc(first(person && person.name)) + ', there are no sessions left to check in to today. Please speak to a member of staff.</div>';
@@ -296,7 +297,7 @@
     person = { id, name }; view = 'loading'; draw();
     try { const r = await call({ act: 'student', id, all: true });
       if (!r.ok) { stop('We couldn’t find you', 'Please speak to a member of staff.'); return; }
-      person = { id: r.id, name: r.name }; typed = r.name || typed;
+      person = { id: r.id, name: r.name, promo: r.promo || '' }; typed = r.name || typed;
       // like the EFC kiosk: every class at this school today that can still be checked in to (staff mode also shows closed ones)
       list = (r.classes || []).filter((c) => (c.signed || c.open || isStaff()) && (c.kind !== 'hidden' || isStaff())).sort((a, b) => String(a.start).localeCompare(String(b.start)));
       view = 'sessions'; draw();
@@ -412,9 +413,9 @@
       if (r.pinError) { staff = null; drawStaff(); backToKiosk(); toast(r.pinError); return; }
       const el = $('roster'); if (!el || view !== 'staff') return; const cls = r.classes || [];
       const owe = (p) => p.overdue ? '<span class="tag bad" title="Staff only. Overdue in EFC.">Owes $' + esc(p.overdue) + '</span>' : '';
-      const phBtn = (p) => p.member_id ? '<button class="ph" data-photo="' + esc(p.member_id) + '" data-pn="' + esc(p.student) + '">Photo</button>' : '';
+      const phBtn = (p) => p.member_id && !p.promo ? '<button class="ph" data-photo="' + esc(p.member_id) + '" data-pn="' + esc(p.student) + '">Photo</button>' : '';
       el.innerHTML = !cls.length ? '<p style="color:var(--sub)">No classes in EFC today.</p>' : cls.map((c) => '<div class="rc"><h4>' + t12(c.start) + ' ' + esc(c.name) + ' <small>' + c.people.length + ' in</small></h4>' +
-        (c.people.length ? c.people.map((p) => '<div class="rp">' + avatar(p.member_id, p.student) + '<b>' + esc(p.student) + '</b>' + owe(p) + phBtn(p) +
+        (c.people.length ? c.people.map((p) => '<div class="rp">' + avatar(p.member_id, p.student) + '<b>' + esc(p.student) + (p.promo ? '<em class="ptag">' + esc(p.promo) + '</em>' : '') + '</b>' + owe(p) + phBtn(p) +
           (p.efc ? '<span class="tag">In EFC</span>' : (p.staff ? '<span class="tag">By staff</span>' : '') + (p.efcOk === false ? '<span class="tag bad" title="' + esc(p.efcResult || '') + '">EFC didn’t take it</span>' : p.efcOk ? '<span class="tag ok">In EFC</span>' : '') +
             '<span>' + new Date(p.at).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' }) + '</span><button class="x" data-sid="' + esc(p.signin) + '">Take out</button>') + '</div>').join('') : '<span style="color:var(--faint)">No one yet.</span>') +
         ((c.waiting || []).length ? '<p class="cap">Booked in EFC, not here yet (' + c.waiting.length + ')</p>' + c.waiting.map((p) => '<div class="rp">' + avatar(p.member_id, p.student) + '<b>' + esc(p.student) + '</b>' + owe(p) + phBtn(p) + '<button class="btn" data-in="' + esc(p.member_id) + '" data-cl="' + esc(c.id) + '">Check in</button></div>').join('') : '') + '</div>').join('');
