@@ -1,12 +1,36 @@
 // 9 Dec 2026 (Tate): staff PINs and staff from Deputy, from AMA OS's Staff access screen.
 // - A manager sets someone's PIN: it goes in the hub's "New PIN" column (through the outbox), the way the hub itself issues PINs;
 //   the hub hashes it and clears it at their first sign-in. AMA OS strips the PIN from the outbox once the hub has it.
-// - A one-time link (72 hours) for the person to choose their own PIN at /pin/. AMA OS doesn't text it: the manager shares it
-//   (texting staff from AMA OS needs Mark's OK of the wording first).
+// - A one-time link (72 hours) for the person to choose their own PIN at /pin/. The manager can copy it, or have AMA OS text it
+//   through GHL to the person's existing GHL contact (never creates one). Texting stays off until Mark OKs PIN_SMS (Mark or Tate
+//   switch it on; setting 'staffpin_sms').
 // - "Text a new PIN": the hub's own Forgot PIN text (the hub owns that text; it's the same as the person tapping Forgot PIN).
 // - Deputy staff not on Hub staff yet, with the mobile Deputy has for them, to add in one go.
 import { sha256, sql } from "./amaos.ts";
 import { dep, meta } from "./deputy.ts";
+import { key as secretKey } from "./keys.ts";
+
+export const PIN_SMS = "AMA: Hi {first}, choose your AMA staff PIN here: {link} The link works once and runs out in 3 days.";
+const BOSSES = ["mark", "tate"];
+async function smsOn() { const r = await sql`select value from ama_os.settings where key = 'staffpin_sms'`; try { return !!JSON.parse(s(r[0]?.value) || "{}").on; } catch (_) { return false; } }
+export async function pinSmsCfg(me: { name: string; first: string }, b: Record<string, unknown>) {
+  if (b.on !== undefined) {
+    if (!BOSSES.includes(s(me.first).toLowerCase())) return { ok: false, error: "Only Mark or Tate can switch this on or off." };
+    await sql`insert into ama_os.settings (key, value, set_by, set_at) values ('staffpin_sms', ${JSON.stringify({ on: !!b.on })}, ${me.name}, now())
+      on conflict (key) do update set value = excluded.value, set_by = excluded.set_by, set_at = now()`;
+    await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, '', '', 'staff pin text setting', ${sql.json({ on: !!b.on } as never)})`.catch(() => {});
+  }
+  return { ok: true, on: await smsOn(), text: PIN_SMS, boss: BOSSES.includes(s(me.first).toLowerCase()) };
+}
+async function ghlText(m9: string, message: string) { // the person's existing GHL contact (never creates one), then an SMS in that conversation
+  const tok = await secretKey("GHL_TOKEN"), H = { Authorization: "Bearer " + tok, Accept: "application/json", "content-type": "application/json" };
+  const f = await fetch("https://services.leadconnectorhq.com/contacts/search/duplicate?locationId=mJHWOMMUzCTf7U6UVESA&number=" + encodeURIComponent("+61" + m9), { headers: { ...H, Version: "2021-07-28" }, signal: AbortSignal.timeout(12000) }).catch(() => null);
+  if (!f || !f.ok) return "GHL didn't answer.";
+  const cid = s(((await f.json().catch(() => ({}))) as { contact?: { id?: string } }).contact?.id);
+  if (!cid) return "They aren't a contact in GHL, so copy the link and send it yourself.";
+  const m = await fetch("https://services.leadconnectorhq.com/conversations/messages", { method: "POST", headers: { ...H, Version: "2021-04-15" }, body: JSON.stringify({ type: "SMS", contactId: cid, message }), signal: AbortSignal.timeout(12000) }).catch(() => null);
+  return m && m.ok ? "" : "GHL didn't send it (" + (m ? m.status : "no answer") + ").";
+}
 
 const s = (v: unknown) => String(v ?? "");
 const m9of = (v: unknown) => s(v).replace(/\D/g, "").slice(-9);
@@ -42,8 +66,14 @@ export async function pinLink(me: { name: string; login: string; role: string },
   const t = [...crypto.getRandomValues(new Uint8Array(24))].map((x) => x.toString(16).padStart(2, "0")).join("");
   await sql`insert into ama_os.cache (key, data, at) values (${"pinlink_" + await sha256("pin:" + t)}, ${sql.json({ email: row.email, name: row.name, by: me.name } as never)}, now())`;
   await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, 'staff pin link', ${sql.json({ who: row.name } as never)})`;
-  const base = /^https:\/\/[a-z0-9.-]+$/.test(origin) ? origin : "https://ama-os.train-ama.com";
-  return { ok: true, link: base + "/pin/#" + t, name: row.name, msg: "Link made for " + row.name + ". It works once, for 3 days." };
+  const base = /^https:\/\/[a-z0-9.-]+$/.test(origin) ? origin : "https://ama-os.train-ama.com", link = base + "/pin/#" + t;
+  if (b.send) {
+    if (!(await smsOn())) return { ok: true, link, name: row.name, msg: "Link made. Texting it is off until Mark OKs the message, so copy it and send it yourself." };
+    const why = await ghlText(row.m9, PIN_SMS.replace("{first}", row.name.split(" ")[0]).replace("{link}", link));
+    await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, 'staff pin link texted', ${sql.json({ who: row.name, ok: !why } as never)})`;
+    return { ok: true, link, name: row.name, sent: !why, msg: why ? "Link made, but not texted: " + why : "Texted " + row.name + " the link through GHL. It works once, for 3 days." };
+  }
+  return { ok: true, link, name: row.name, msg: "Link made for " + row.name + ". It works once, for 3 days." };
 }
 
 /** The /pin/ page (no sign-in): look up the link, then save the PIN they chose. */
