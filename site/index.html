@@ -1013,7 +1013,7 @@
     function paintDash(j) {
         var el = $('tabDash');
         if (!j || !j.ok) { el.innerHTML = '<p class="msg err">' + esc((j && j.error) || 'Could not load.') + (j && j.detail ? '<br><small>' + esc(j.detail) + '</small>' : '') + '</p>'; return; }
-        DJ = j; if (!OS_PLACE.restored && j.me && ME.perms) setTimeout(osPlaceRestore, 0); var N = j.needs || {}, W = j.week || {}, T = j.totals, B = j.by; if (!window.__osWarmed && j.me && j.me.hub) { window.__osWarmed = 1; setTimeout(function () { try { SWR.warm(); } catch (e) {} }, 3000); } // 8 Dec 2026: fill this device's copies
+        DJ = j; if (!OS_PLACE.restored && j.me && ME.perms) setTimeout(osPlaceRestore, 0); var N = j.needs || {}, W = j.week || {}, T = j.totals, B = j.by; if (!window.__osWarmed && j.me && j.me.hub) { window.__osWarmed = 1; setTimeout(function () { try { SWR.warm(); } catch (e) {} }, 3000); } if (isMgmt() && Date.now() - (window.__stWarm || 0) > 600000) { window.__stWarm = Date.now(); setTimeout(stPrefetch, 1500); } // 9 Dec 2026: AMA Stars opens instantly // 8 Dec 2026: fill this device's copies
         var sod = new Date(); sod.setHours(0, 0, 0, 0); var now = Date.now(), tr = j.trials || [];
         var toFinish = tr.filter(function (t) { return t.t >= sod.getTime() && t.t < now && !t.walkin && (!t.status || t.status === 'No update'); }).length;
         var wkTrials = tr.filter(function (t) { return t.t >= sod.getTime() - 6 * 864e5 && t.t < sod.getTime() + 864e5 && !t.walkin; }).length;
@@ -2511,11 +2511,13 @@
     var STV = { q: '', fams: [], fam: null, set: false };
     function stApi(b) { return api('amaos-stars', b).catch(function () { return { ok: false, error: 'No answer just now.' }; }); }
     function loadStars() { var el = $('tabStars'), K = 'amaosDash:stars:' + String($('whoName').textContent || '').toLowerCase(); // 9 Dec 2026: show the last copy at once (the Stars server is often asleep and takes a few seconds to wake), then refresh
-      if (!STV.d) { try { var c = JSON.parse(localStorage.getItem(K) || 'null'); if (c && c.ok) { STV.d = c; drawStars(); } } catch (e) {} }
-      if (!STV.d) el.innerHTML = '<h2 class="sec">AMA Stars</h2><p class="note">Loading…</p>';
+      if (!STV.d) { try { var c = JSON.parse(localStorage.getItem(K) || 'null'); if (c && c.ok) STV.d = c; } catch (e) {} }
+      if (STV.d) drawStars(); else el.innerHTML = '<h2 class="sec">AMA Stars</h2><p class="note">Loading…</p>';
       var done = false, t = setTimeout(function () { if (done || CUR !== 'stars' || STV.d) return; el.innerHTML = '<h2 class="sec">AMA Stars</h2><p class="msg err">No answer yet. Check the internet, then try again.</p><div class="chips"><button type="button" class="chip" id="stRetry">Try again</button></div>'; $('stRetry').onclick = loadStars; }, 15000);
       stApi({ act: 'home' }).then(function (j) { done = true; clearTimeout(t); if (j && j.ok) try { localStorage.setItem(K, JSON.stringify(j)); } catch (e) {}
         if (CUR !== 'stars') return; if (!j.ok && STV.d && STV.d.ok) return; if (document.activeElement && document.activeElement.id === 'stQ') { STV.d = j; return; } STV.d = j; drawStars(); }); }
+    function stPrefetch() { if (CUR === 'stars') return; stApi({ act: 'home' }).then(function (j) { if (!j || !j.ok || CUR === 'stars') return; STV.d = j; // fetched in the background when AMA OS opens (and every 10 minutes), so the screen opens instantly
+      try { localStorage.setItem('amaosDash:stars:' + String($('whoName').textContent || '').toLowerCase(), JSON.stringify(j)); } catch (e) {} }); }
     function stLvl(g) { var to = !g.level.next ? 100 : Math.max(3, Math.min(100, Math.round(100 * (g.stars - g.level.at) / (g.level.next.s - g.level.at))));
       return '<div style="height:8px;border-radius:99px;background:var(--line);overflow:hidden;margin:6px 0 2px"><i style="display:block;height:100%;width:' + to + '%;background:#e0b100"></i></div>'; }
     function drawStars() {
