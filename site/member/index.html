@@ -9,7 +9,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
-<meta name="theme-color" content="#141432">
+<meta name="theme-color" content="#c8102e">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <title>AMA Member Hub</title>
@@ -18,39 +18,56 @@
 <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
 <script src="/config.js"></script>
 <style>
-  :root{--bg:#141432;--p:#1f1f48;--p2:#2a2a5c;--ln:#3b3b78;--ink:#f4f1ff;--sub:#b9b5dd;--gold:#ffc83d;--red:#e8433a;--green:#3ccf7a;--blue:#4aa3ff}
+  /* 9 Dec 2026: the look of the hub's Member Hub preview (Mark, 26 Nov): AMA red hero, star chip, tiles, cards, five tabs */
+  :root{--bg:#f3f4f6;--card:#fff;--ink:#16181d;--sub:#5d6470;--ln:#e3e5ea;--red:#c8102e;--gold:#ffd200;--green:#0f6b3a;--blue:#1f6fd1;--soft:#f7f7f9}
+  @media (prefers-color-scheme:dark){:root{--bg:#121417;--card:#1c1f24;--ink:#f1f2f4;--sub:#a5abb5;--ln:#2d3139;--soft:#23272d}}
   *{box-sizing:border-box;min-width:0}
   html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Nunito,system-ui,sans-serif;-webkit-text-size-adjust:100%}
   button,input,textarea,select{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none}[hidden]{display:none!important}
   a{color:var(--blue)}
-  h1,h2,h3{font-family:"Lilita One",system-ui,sans-serif;font-weight:400;margin:0}h1{font-size:30px;line-height:1.05}h2{font-size:24px;line-height:1.1;margin:0 0 8px}h3{font-size:19px;margin:0 0 6px}
-  .sub{color:var(--sub);margin:0 0 12px;font-size:15px}
-  .wrap{max-width:860px;margin:0 auto;padding:14px 14px calc(96px + env(safe-area-inset-bottom))}
-  header{display:flex;align-items:center;gap:10px;padding:12px 14px;max-width:860px;margin:0 auto}
-  header img{width:40px;height:40px;border-radius:10px}header .t{flex:1}header .t small{display:block;color:var(--sub);font-size:13px}
-  .card{background:var(--p);border:1px solid var(--ln);border-radius:16px;padding:14px;margin-bottom:12px}
+  h1,h2,h3{font-weight:800;margin:0}h1{font-size:22px;line-height:1.1}h2{font-size:21px;line-height:1.15;margin:0 0 6px}h3{font-size:17px;margin:0 0 6px}
+  .sub{color:var(--sub);margin:0 0 10px;font-size:14px}
+  .wrap{max-width:600px;margin:0 auto;padding:0 12px calc(92px + env(safe-area-inset-bottom))}
+  header{display:flex;align-items:center;gap:10px;padding:12px;max-width:600px;margin:0 auto}
+  header img{width:38px;height:38px;border-radius:50%}header .t{flex:1}header .t small{display:block;color:var(--sub);font-size:13px}
+  .hero{background:var(--red);color:#fff;border-radius:16px;padding:18px;margin:4px 0 12px}.hero h2{font-size:24px;margin:0 0 2px;color:#fff}
+  .star{display:inline-block;background:var(--gold);color:#111;border-radius:999px;padding:4px 12px;font-weight:800;margin-top:10px}
+  .card{background:var(--card);border:1px solid var(--ln);border-radius:14px;padding:14px;margin:0 0 10px}
+  .note{background:#fff7d1;border-color:#f0d36b;color:#4d3b00}.proud{background:#e9f6ee;border-color:#9fd2b3;color:#0d3d22}
+  @media (prefers-color-scheme:dark){.note{background:#3a3314;color:#ffe9a3;border-color:#6b5a12}.proud{background:#163322;color:#c9f0d8;border-color:#2c6a46}}
   .btn{background:var(--red);color:#fff;border-radius:12px;padding:11px 16px;font-weight:800;min-height:46px;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none}
-  .btn.alt{background:var(--p2);border:1px solid var(--ln)}.btn.gold{background:var(--gold);color:#2a1d00}.btn.sm{min-height:38px;padding:7px 12px;font-size:14px}.btn:disabled{opacity:.5;cursor:default}
-  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-  .kids{display:flex;gap:8px;overflow-x:auto;margin:0 0 12px;padding-bottom:2px}
-  .kid{flex:none;padding:9px 15px;border-radius:999px;background:var(--p);border:2px solid var(--ln);font-weight:800;min-height:44px}.kid.on{border-color:var(--gold);background:#3a3260}
-  .belt{display:inline-block;width:34px;height:11px;border-radius:3px;box-shadow:inset 0 0 0 1px #0007;vertical-align:middle}
-  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
-  .stat{background:var(--p2);border-radius:14px;padding:12px}.stat b{display:block;font:28px/1 "Lilita One",system-ui,sans-serif;font-weight:400}.stat span{color:var(--sub);font-size:14px}
-  .pill{display:inline-block;font-size:12px;font-weight:800;border-radius:999px;padding:2px 9px;background:var(--p2);color:var(--sub)}.pill.g{background:#1d6b42;color:#d4ffe6}.pill.y{background:#6b5a12;color:#fff2c4}
-  .list>div{padding:10px 0;border-top:1px solid var(--ln)}.list>div:first-child{border-top:0}
+  .btn.alt{background:var(--soft);color:var(--ink);border:1px solid var(--ln)}.btn.gold{background:var(--gold);color:#111}.btn.green{background:var(--green)}.btn.sm{min-height:38px;padding:7px 12px;font-size:14px}.btn.w{width:100%}.btn:disabled{opacity:.5;cursor:default}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.hd{display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:0 0 10px}
+  .tiles button{background:var(--card);border:1px solid var(--ln);border-radius:14px;padding:10px 4px;font-weight:700;font-size:12px;line-height:1.2;min-height:78px}.tiles button span{display:block;font-size:24px;margin-bottom:4px}
+  .kids{display:flex;gap:8px;overflow-x:auto;margin:0 0 10px;padding-bottom:2px}
+  .kid{flex:none;padding:8px 14px;border-radius:999px;background:var(--card);border:2px solid var(--ln);font-weight:800;min-height:42px}.kid.on{border-color:var(--red);color:var(--red)}
+  .belt{display:inline-block;width:30px;height:10px;border-radius:3px;box-shadow:inset 0 0 0 1px #0005;vertical-align:middle}
+  .stats{display:flex;gap:8px;margin-top:10px;text-align:center}.stats div{flex:1;background:var(--soft);border-radius:12px;padding:8px 4px}.stats b{display:block;font-size:20px}.stats span{color:var(--sub);font-size:12px}
+  .pill{display:inline-block;font-size:12px;font-weight:800;border-radius:999px;padding:2px 9px;background:var(--soft);color:var(--sub);border:1px solid var(--ln);white-space:nowrap}.pill.g{background:#dff3e7;color:#0d5a30;border-color:#9fd2b3}.pill.r{background:#fde3e6;color:#9b0d22;border-color:#f3a5b0}
+  .bar{height:10px;border-radius:6px;background:var(--soft);overflow:hidden;margin-top:4px}.bar i{display:block;height:100%;background:var(--gold)}
+  .li{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-top:1px solid var(--ln)}.li:first-of-type{border-top:0}.li .i{font-size:18px;width:24px;text-align:center;flex:none}.li .w{flex:1}.li .r{color:var(--sub);font-size:13px;white-space:nowrap}
+  .menu button{display:flex;width:100%;justify-content:space-between;align-items:center;padding:13px 2px;border-top:1px solid var(--ln);font-weight:700;font-size:15px;text-align:left;min-height:48px}.menu button:first-child{border-top:0}.menu small{color:var(--sub);font-size:18px}
+  .av{width:52px;height:52px;border-radius:50%;background:var(--red);color:#fff;display:grid;place-items:center;font-weight:800;font-size:20px;flex:none;object-fit:cover}
+  .back{font-weight:800;padding:8px 0;color:var(--sub)}
+  .seg{display:flex;gap:6px;margin:0 0 10px;overflow-x:auto}.seg button{flex:1 0 auto;white-space:nowrap;padding:9px 10px;border-radius:10px;border:1px solid var(--ln);background:var(--card);font-weight:700;font-size:14px;min-height:42px}.seg button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+  .f label{display:block;margin:10px 0 0;font-weight:700;font-size:14px}.f input,.f select,.f textarea{display:block;width:100%;margin-top:4px;padding:10px 12px;border-radius:10px;border:1px solid var(--ln);background:var(--soft);color:var(--ink);font-size:16px}.f textarea{min-height:70px;resize:vertical}.f .btn{margin-top:12px}
+  input[type=text],input[type=tel],textarea{background:var(--soft);border:2px solid var(--ln);border-radius:12px;padding:11px 13px;width:100%;color:var(--ink)}
+  .code{font:800 32px/1 Nunito,system-ui,sans-serif;letter-spacing:6px;text-align:center}
+  .bkf{display:block;width:100%;height:calc(100vh - 250px);min-height:520px;border:0;border-radius:12px;margin-top:12px;background:#fff}.bkp .hd{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+  .mvsec{font-weight:800;font-size:13px;letter-spacing:.02em;color:var(--mut,#667);margin:14px 0 2px}.mv{display:flex;align-items:flex-start;gap:10px;padding:10px 4px;border-top:1px solid var(--ln)}.mv.has{cursor:pointer}.mv.has:hover,.mv.on{background:var(--soft)}.mvi{width:26px;height:26px;flex:0 0 26px;border-radius:50%;display:grid;place-items:center;font-size:11px;background:var(--soft);color:var(--ink)}.mv.has .mvi{background:#c8102e;color:#fff}.mv .w{flex:1;min-width:0}.mvl{white-space:nowrap;margin:0}.mvp{padding:0 0 10px}
+  .mv.done .mvi{background:#1f9d55}.mvr{display:flex;flex-direction:column;align-items:flex-end;gap:4px}.mvsend{margin-top:10px;padding:12px;border:1px solid var(--ln);border-radius:12px}.mvai{margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--soft)}.mvai.achieved{background:#e6f6ec;color:#14532d}.mvai div{margin-top:4px}
   .vid{position:relative;padding-top:56.25%;border-radius:12px;overflow:hidden;background:#000;margin:8px 0}.vid iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
-  input[type=text],input[type=tel],textarea{background:var(--p2);border:2px solid var(--ln);border-radius:12px;padding:11px 13px;width:100%;color:var(--ink)}textarea{min-height:70px;resize:vertical}
-  .code{font:34px/1 "Lilita One",system-ui,sans-serif;letter-spacing:6px;text-align:center}
-  nav{position:fixed;left:0;right:0;bottom:0;background:#0f0f28f2;border-top:1px solid var(--ln);display:flex;justify-content:center;padding:6px 6px calc(6px + env(safe-area-inset-bottom));z-index:5}
-  nav div{display:flex;gap:4px;max-width:620px;width:100%}
+  .msg{background:var(--soft);border-left:4px solid var(--gold);border-radius:10px;padding:9px 12px;margin-top:6px}
+  .prog{height:8px;background:var(--soft);border-radius:4px;overflow:hidden;margin-top:8px}.prog i{display:block;height:100%;background:var(--green);width:0}
+  .qr{display:flex;justify-content:center;padding:14px;background:#fff;border-radius:12px}.qr svg{width:220px;height:220px}
+  .quest{background:linear-gradient(135deg,#1f1f48,#3a2f6b);color:#fff;border:0}.quest .sub{color:#d9d4ff}
+  nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--ln);display:flex;justify-content:center;padding:6px 6px calc(6px + env(safe-area-inset-bottom));z-index:5}
+  nav div{display:flex;gap:4px;max-width:600px;width:100%}
   nav button{flex:1;border-radius:12px;padding:6px 2px;font-size:12px;font-weight:800;color:var(--sub);display:flex;flex-direction:column;align-items:center;gap:2px;min-height:52px}
-  nav button svg{width:24px;height:24px}nav button.on{color:var(--gold);background:var(--p)}
+  nav button .ic{font-size:20px;line-height:1}nav button.on{color:#fff;background:var(--red)}
   .banner{background:#6b1d24;color:#ffe1de;padding:8px 14px;text-align:center;font-weight:800;font-size:14px}.banner button{text-decoration:underline;font-weight:800}
-  .bar{height:12px;background:var(--p2);border-radius:6px;overflow:hidden}.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--gold),#ff9a3d)}
-  .prog{height:8px;background:var(--p2);border-radius:4px;overflow:hidden;margin-top:8px}.prog i{display:block;height:100%;background:var(--green);width:0}
-  .msg{background:#2b2b60;border-left:4px solid var(--gold);border-radius:10px;padding:9px 12px;margin-top:6px}
-  .toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--gold);color:#2a1d00;font-weight:800;padding:11px 16px;border-radius:12px;z-index:99;max-width:90vw;text-align:center}
+  .toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#111;color:#fff;font-weight:700;padding:11px 16px;border-radius:12px;z-index:99;max-width:90vw;text-align:center}
   .center{text-align:center}.mt{margin-top:12px}
 </style>
 </head>
@@ -59,11 +76,11 @@
 <header><img src="https://assets.cdn.filesafe.space/mJHWOMMUzCTf7U6UVESA/media/6abcae596c64b8e488a7587f.png" alt=""><div class="t"><h1>Member Hub</h1><small id="hdr">AMA families</small></div></header>
 <main class="wrap" id="app"><p class="sub">Loading…</p></main>
 <nav id="nav" hidden><div>
-  <button data-v="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Home</button>
-  <button data-v="videos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9l5 3-5 3z" fill="currentColor"/></svg>Grading</button>
-  <button data-v="practice"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 10l5-3v10l-5-3"/><rect x="3" y="6" width="12" height="12" rx="2"/></svg>Practice</button>
-  <button data-v="game"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="11" rx="5"/><path d="M7 10v5M4.5 12.5h5"/><circle cx="16" cy="11.5" r="1" fill="currentColor"/><circle cx="18" cy="14" r="1" fill="currentColor"/></svg>Dojo Quest</button>
-  <button data-v="stars"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg>Stars</button>
+  <button data-v="home"><span class="ic">&#127968;</span>Home</button>
+  <button data-v="kids"><span class="ic">&#129490;</span>My kids</button>
+  <button data-v="book"><span class="ic">&#128197;</span>Book</button>
+  <button data-v="stars"><span class="ic">&#11088;</span>Stars</button>
+  <button data-v="more"><span class="ic">&#9776;</span>More</button>
 </div></nav>
 <script src="/member/game.js"></script>
 <script>
@@ -136,106 +153,306 @@
     $('go').onclick = go; $('code').onkeydown = (e) => { if (e.key === 'Enter') go(); }; if ($('txt')) $('txt').onclick = () => textStep1();
   }
 
-  /* ---------- the app ---------- */
+  /* ---------- the app: laid out like the hub's Member Hub preview (Mark, 26 Nov): Home, My kids, Book, Stars, More ---------- */
+  let tab = 'home', kp = null, ki = 0, mp = null, bk = 'pv';
+  const EX = {}; // per child: classes coming up, attendance, payments (EFC, loaded after the main page)
+  const nice = (ymd) => { if (!ymd) return ''; const p = String(ymd).slice(0, 10).split('-'); return new Date(+p[0], +p[1] - 1, +p[2]).toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short' }); };
+  const tm = (t) => { if (!t) return ''; const p = String(t).split(':'), h = +p[0], m = p[1] || '00'; return isNaN(h) ? t : (h % 12 || 12) + (m !== '00' ? ':' + m : '') + (h < 12 ? 'am' : 'pm'); };
+  const money = (n) => '$' + (+n || 0).toFixed(2);
+  const li = (i, main, sub, right) => '<div class="li"><span class="i">' + i + '</span><div class="w">' + main + (sub ? '<div class="sub" style="margin:0">' + sub + '</div>' : '') + '</div>' + (right ? '<span class="r">' + right + '</span>' : '') + '</div>';
+  const back = (to) => '<button class="back" data-go="' + to + '">&larr; Back</button>';
+  const wait = '<div class="card"><p class="sub" style="margin:0">Loading from EFC…</p></div>';
   async function load() {
-    app.innerHTML = '<p class="sub">Loading…</p>';
+    app.innerHTML = '<p class="sub mt">Loading…</p>';
     const j = await api('me').catch(() => null); if (!j) return;
-    if (!j.ok) { app.innerHTML = '<div class="card"><h2>Hmm</h2><p class="sub">' + esc(j.error || 'Something went wrong.') + '</p><button class="btn alt" id="rt">Try again</button></div>'; $('rt').onclick = load; return; }
-    ME = j; $('pv').hidden = !j.view; $('hdr').textContent = j.family ? 'Hi ' + first(j.family) : 'AMA families';
+    if (!j.ok) { app.innerHTML = '<div class="card mt"><h2>Hmm</h2><p class="sub">' + esc(j.error || 'Something went wrong.') + '</p><button class="btn alt" id="rt">Try again</button></div>'; $('rt').onclick = load; return; }
+    ME = j; $('pv').hidden = !j.view; $('hdr').textContent = j.family ? j.family : 'AMA families';
     if (!ME.kids.find((k) => k.id === kidId)) kidId = ME.kids[0].id;
-    $('nav').hidden = false; show(view);
+    $('nav').hidden = false; show(tab);
+    ME.kids.forEach((k) => { if (EX[k.id]) return; api('extra', { member: k.id }).then((r) => { EX[k.id] = r && r.ok ? r : { err: (r && r.error) || 'EFC isn’t answering just now.', upcoming: [], att: [], payments: [] }; if (['home', 'kids', 'more'].includes(tab) && !document.querySelector('#app input:focus,#app textarea:focus,#app select:focus')) show(tab, true); }).catch(() => {}); });
   }
   const kid = () => ME.kids.find((k) => k.id === kidId) || ME.kids[0];
   function kidsBar() { return ME.kids.length < 2 ? '' : '<div class="kids">' + ME.kids.map((k) => '<button class="kid' + (k.id === kidId ? ' on' : '') + '" data-kid="' + esc(k.id) + '">' + esc(first(k.name)) + '</button>').join('') + '</div>'; }
-  function wireKids() { app.querySelectorAll('[data-kid]').forEach((b) => { b.onclick = () => { kidId = b.dataset.kid; localStorage.setItem('amaMemberKid', kidId); game = null; show(view); }; }); }
-  function show(v) {
+  function show(v, keep) {
     if (game && game.stop) game.stop(); game = null;
-    view = v; document.querySelectorAll('nav [data-v]').forEach((b) => b.classList.toggle('on', b.dataset.v === v));
-    ({ home, videos, practice, game: play, stars })[v](); wireKids(); scrollTo(0, 0);
+    if (v !== tab && !keep) { kp = null; mp = null; }
+    tab = v; document.querySelectorAll('nav [data-v]').forEach((b) => b.classList.toggle('on', b.dataset.v === (v === 'game' ? '' : v)));
+    const y = scrollY;
+    if (v === 'game') return play();
+    const wal = ME.wallet;
+    app.innerHTML = (v === 'home' ? '<div class="hero"><h2>Hi ' + esc(first(ME.family) || 'there') + '!</h2><div>Welcome to your AMA Member Hub.</div>' + (ME.starsOn && wal ? '<span class="star">&#9733; ' + wal.balance + ' stars</span>' : '') + '</div>' : '') +
+      ({ home, kids, book, stars, more })[v]();
+    wire(); if (keep) scrollTo(0, y); else scrollTo(0, 0);
   }
-  document.querySelectorAll('nav [data-v]').forEach((b) => { b.onclick = () => show(b.dataset.v); });
+  document.querySelectorAll('nav [data-v]').forEach((b) => { b.onclick = () => { kp = null; mp = null; show(b.dataset.v); }; });
 
+  /* ----- Home ----- */
   function home() {
-    const k = kid(), b = k.belts || [];
-    app.innerHTML = kidsBar() + '<div class="card"><h2>' + esc(k.name) + '</h2><p class="sub">' + esc(k.groups && k.groups.length ? k.groups.join(', ') : 'AMA') + '</p>' +
-      (b.length ? b.map((x) => '<div class="row" style="margin:6px 0"><span class="belt" style="background:' + beltCol(x.belt) + '"></span><b>' + esc(x.belt) + '</b><span class="sub" style="margin:0">' + esc(x.programme) + (x.since ? ' · ' + since(x.since) : '') + '</span>' + (x.ready ? '<span class="pill y">Ready to grade</span>' : '') + '</div>').join('') : '<p class="sub">Belt details will show here soon.</p>') + '</div>' +
-      '<div class="stats"><div class="stat"><b>' + k.month + '</b><span>classes this month</span></div><div class="stat"><b>' + k.total + '</b><span>classes in total</span></div><div class="stat"><b>' + esc(k.last ? ago(k.last) : '-') + '</b><span>last class</span></div>' +
-      (ME.starsOn && k.stars ? '<div class="stat"><b>' + k.stars.stars + '</b><span>AMA Stars earned</span></div>' : '') + '</div>' +
-      '<div class="card mt"><h3>Things to do</h3><div class="list">' +
-      b.filter((x) => x.video).map((x) => '<div class="row"><span style="flex:1">' + (x.video.watched ? 'Watched the ' : 'Watch the ') + esc(x.belt.toLowerCase()) + ' grading video' + (x.video.watched ? '' : ' (opens a bonus world in Dojo Quest)') + '</span>' + (x.video.watched ? '<span class="pill g">Done</span>' : '<button class="btn sm" data-go="videos">Watch</button>') + '</div>').join('') +
-      '<div class="row"><span style="flex:1">Send a practice video to ' + esc(first(k.name)) + '’s instructor (gives a golden key in Dojo Quest)</span><button class="btn sm alt" data-go="practice">Send</button></div>' +
-      '<div class="row"><span style="flex:1">Every class opens 10 new levels in Dojo Quest</span><button class="btn sm alt" data-go="game">Play</button></div></div></div>' +
-      '<p class="center mt"><button class="btn alt sm" id="out">Sign out on this phone</button></p>';
-    app.querySelectorAll('[data-go]').forEach((x) => { x.onclick = () => show(x.dataset.go); });
-    $('out').onclick = async () => { if (!confirm('Sign out of the Member Hub on this phone? You will need a new code from the front desk to sign in again.')) return; await api('signout').catch(() => null); localStorage.removeItem(TOK); location.reload(); };
+    let h = '<div class="tiles">' + [['pv', '&#129355;', 'Private lesson'], ['party', '&#127874;', 'Birthday party'], ['pno', '&#127769;', 'Parents’ Night Out'], ['camp', '&#127957;&#65039;', 'Holiday camp']].map((t) => '<button data-tile="' + t[0] + '"><span>' + t[1] + '</span>' + t[2] + '</button>').join('') + '</div>';
+    (ME.notices || []).forEach((n) => { h += '<div class="card note"><b>&#128227; ' + esc(n.t) + '</b><p style="margin:6px 0 0">' + esc(n.b) + '</p></div>'; });
+    const proud = []; ME.kids.forEach((k) => (k.belts || []).forEach((b) => { if (b.since && Date.now() - new Date(b.since + 'T12:00:00') < 30 * 864e5 && !/white|no belt/i.test(b.belt) && k.media !== false) proud.push({ kid: first(k.name), t: 'Earned ' + b.belt + ' in ' + b.programme }); }));
+    if (proud[0]) h += '<div class="card proud"><b>&#127881; ' + esc(proud[0].kid) + ': ' + esc(proud[0].t) + '</b><p class="sub" style="margin:6px 0 10px;color:inherit">A proud moment! Know a family who would love AMA? Share it and they can try a free class.</p><button class="btn green sm" data-share="1">Share with a friend</button></div>';
+    h += '<div class="card quest"><div class="hd"><div><h3 style="margin:0">Dojo Quest</h3><p class="sub" style="margin:4px 0 0">Every class opens 10 new levels. Watch the grading video for a bonus world.</p></div><button class="btn gold sm" data-go="game">Play</button></div></div>';
+    ME.kids.forEach((k, i) => (k.belts || []).forEach((b) => { const X = EX[k.id], cls = X && b.since ? (X.att || []).filter((a) => a.d >= b.since).length : null;
+      h += '<div class="card"><div class="hd"><b>' + esc(first(k.name)) + ': road to the next ' + esc(b.programme) + ' belt</b><span class="pill' + (b.ready ? ' g' : '') + '">' + (b.ready ? 'Ready to grade' : esc(b.belt)) + '</span></div>' +
+        (cls != null ? '<div class="sub" style="margin:8px 0 0">' + cls + ' class' + (cls === 1 ? '' : 'es') + ' since ' + esc(b.belt) + (b.since ? ' (' + esc(nice(b.since)) + ')' : '') + '</div>' : '') +
+        '<div class="sub" style="margin:6px 0 0">' + (b.video ? (b.video.watched ? '&#9989; Grading video watched' : '&#9654;&#65039; Grading video ready to watch') : 'Your instructor will show you what to work on for your next belt.') + '</div>' +
+        '<button class="btn alt sm mt" data-kj="' + i + '">Belt journey and practice videos &rarr;</button></div>'; }));
+    const up = []; ME.kids.forEach((k) => ((EX[k.id] || {}).upcoming || []).forEach((u) => up.push({ ...u, who: first(k.name) }))); up.sort((a, b) => (a.d + a.t).localeCompare(b.d + b.t));
+    const loading = ME.kids.some((k) => !EX[k.id]);
+    h += '<div class="card"><b>Coming up</b>' + (up.length ? up.slice(0, 6).map((u) => li('&#129355;', esc(u.n || 'Class') + ' · <b>' + esc(u.who) + '</b>', esc(nice(u.d)) + (u.t ? ' · ' + esc(tm(u.t)) : ''))).join('') : '<p class="sub" style="margin:6px 0 0">' + (loading ? 'Loading from EFC…' : 'No classes booked ahead in EFC. Come along to any class on the timetable.') + '</p>') + '</div>';
+    const F = []; ME.kids.forEach((k) => { const n = first(k.name); (k.belts || []).forEach((b) => { if (b.since && !/white|no belt/i.test(b.belt) && Date.now() - new Date(b.since + 'T12:00:00') < 120 * 864e5) F.push({ d: b.since, i: '&#129355;', t: '<b>' + esc(n) + '</b> · Earned ' + esc(b.belt) }); if (b.ready) F.push({ d: ME.today, i: '&#127881;', t: '<b>' + esc(n) + '</b> · Ready for the next ' + esc(b.programme) + ' grading' }); });
+      ((EX[k.id] || {}).att || []).slice(0, 6).forEach((a) => F.push({ d: a.d, i: '&#10004;&#65039;', t: '<b>' + esc(n) + '</b> · Trained' + (a.n ? ': ' + esc(a.n) : '') + (a.t ? ' at ' + esc(tm(a.t)) : '') }));
+      (k.practice || []).forEach((p) => F.push({ d: String(p.at).slice(0, 10), i: p.feedback ? '&#128172;' : '&#128249;', t: '<b>' + esc(n) + '</b> · ' + (p.feedback ? 'Instructor replied to a practice video' : 'Sent a practice video') })); });
+    F.sort((a, b) => String(b.d).localeCompare(String(a.d)));
+    h += '<div class="card"><b>Recent activity</b>' + (F.length ? F.slice(0, 8).map((f) => li(f.i, f.t, '', esc(nice(f.d)))).join('') : '<p class="sub" style="margin:6px 0 0">' + (loading ? 'Loading…' : 'Nothing yet. Every class counts!') + '</p>') + '</div>';
+    return h;
   }
 
-  function embed(url) {
-    const y = String(url).match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([\w-]{6,})/); if (y) return 'https://www.youtube-nocookie.com/embed/' + y[1] + '?rel=0';
-    const v = String(url).match(/vimeo\.com\/(\d+)/); if (v) return 'https://player.vimeo.com/video/' + v[1];
+  /* ----- My kids ----- */
+  function stats(k) { return '<div class="stats"><div><b>' + k.month + '</b><span>this month</span></div><div><b>' + k.total + '</b><span>in total</span></div><div><b style="font-size:15px;line-height:1.5">' + esc(k.last ? ago(k.last) : '–') + '</b><span>last class</span></div></div>'; }
+  function belts(k) { return (k.belts || []).map((x) => '<div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--ln)"><span class="belt" style="background:' + beltCol(x.belt) + '"></span> <b>' + esc(x.programme) + ': ' + esc(x.belt) + '</b>' + (x.since ? ' <span class="sub">since ' + esc(nice(x.since)) + '</span>' : '') + (x.ready ? ' <span class="pill g">Ready for the next grading</span>' : '') + '</div>').join(''); }
+  function kids() {
+    if (kp) return kidPage();
+    return ME.kids.map((k, i) => '<div class="card"><div class="row" style="flex-wrap:nowrap"><div class="av">' + esc(first(k.name).charAt(0)) + '</div><div><b style="font-size:17px">' + esc(k.name) + '</b><div class="sub" style="margin:0">' + esc(k.school) + (k.groups && k.groups.length ? ' · ' + esc(k.groups.join(', ')) : '') + '</div></div></div>' +
+      stats(k) + belts(k) + '<div class="menu" style="margin-top:8px">' + [['kj', '&#129355; Belt journey and videos'], ['game', '&#127918; Play Dojo Quest'], ['up', '&#128197; Classes coming up'], ['att', '&#10004;&#65039; Attendance'], ['qr', '&#128307; Check-in QR code'], ['abs', '&#129298; Report an absence'], ['mk', '&#128257; Book a make-up class'], ['det', '&#9999;&#65039; Update their details']].map((a) => '<button data-kp="' + a[0] + '" data-i="' + i + '">' + a[1] + '<small>&rsaquo;</small></button>').join('') + '</div>' +
+      (k.since ? '<div class="sub" style="margin:8px 0 0">Training with AMA since ' + esc(nice(k.since)) + '</div>' : '') + '</div>').join('');
+  }
+  function kidPage() {
+    const k = ME.kids[ki], X = EX[k.id]; let h = back('kback') + '<div class="card"><b style="font-size:17px">' + esc(k.name) + '</b>';
+    if (kp === 'kj') return back('kback') + journey(k);
+    if (kp === 'abs') return h + '<p class="sub mt">Let us know when ' + esc(first(k.name)) + ' can’t make it. Your instructor will know, and you can book a make-up class.</p><div class="f"><label>Date they will miss<input type="date" data-f="date" min="' + ME.today + '"></label><label>Until (if more than one day)<input type="date" data-f="until"></label><label>Reason<select data-f="reason">' + (ME.absReasons || []).map((r) => '<option>' + esc(r) + '</option>').join('') + '</select></label><label>Anything else we should know<textarea data-f="note"></textarea></label><button class="btn w" data-req="absence" data-m="' + esc(k.id) + '">Send</button></div></div>';
+    if (kp === 'mk') return h + '<p class="sub mt">Missed a class? Tell us when suits and the front desk will book the make-up class and confirm.</p><div class="f"><label>Which day and time suits<input type="text" data-f="when" placeholder="e.g. Thursday 4pm or Saturday morning"></label><label>Class they missed (optional)<input type="text" data-f="missed"></label><button class="btn w" data-req="makeup" data-m="' + esc(k.id) + '">Ask for a make-up class</button></div></div>';
+    if (kp === 'det') return h + '<p class="sub mt">Tell us what has changed and the office will update it.</p><div class="f"><label>What has changed<select data-f="field"><option>Medical or allergies</option><option>Emergency contact</option><option>Address</option><option>School they attend</option><option>Name or date of birth</option><option>Something else</option></select></label><label>New details<textarea data-f="value"></textarea></label><button class="btn w" data-req="details" data-m="' + esc(k.id) + '">Send to the office</button></div></div>';
+    if (kp === 'qr') { setTimeout(() => qrDraw('AMA:' + (k.ref || k.id)), 0); return h + '<p class="sub mt">Show this at the front desk to check in.</p><div class="qr" id="qr">Making the code…</div><p class="sub center mt">Member number ' + esc(k.ref || '') + '</p></div>'; }
+    if (!X) return h + '</div>' + wait;
+    if (kp === 'up') return h + '<div class="sub">Classes booked ahead in EFC</div>' + ((X.upcoming || []).length ? X.upcoming.map((u) => li('&#129355;', esc(u.n || 'Class'), esc(u.p), esc(nice(u.d)) + (u.t ? ' · ' + esc(tm(u.t)) : ''))).join('') : '<p class="sub">Nothing booked ahead. Come to any class on the timetable.</p>') + (X.err ? '<p class="sub">' + esc(X.err) + '</p>' : '') + '</div>';
+    if (kp === 'att') { const a = X.att || [], c30 = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10), n30 = a.filter((r) => r.d >= c30).length;
+      return h + '<div class="stats"><div><b>' + n30 + '</b><span>last 30 days</span></div><div><b>' + k.total + '</b><span>all time</span></div></div>' + (X.err ? '<p class="sub mt">' + esc(X.err) + '</p>' : '') + '<div class="mt">' + (a.length ? a.slice(0, 30).map((r) => li('&#10004;&#65039;', esc(r.n || 'Class'), esc(r.p), esc(nice(r.d)) + (r.t ? ' · ' + esc(tm(r.t)) : ''))).join('') : '<p class="sub">No classes recorded in the last 4 months.</p>') + '</div></div>'; }
+    return h + '</div>';
+  }
+  function qrDraw(tx) { const el = $('qr'); if (!el) return; const draw = () => { try { const q = window.qrcode(0, 'M'); q.addData(tx); q.make(); el.innerHTML = q.createSvgTag({ cellSize: 6, margin: 2 }); } catch (e) { el.textContent = 'Could not make the code.'; } };
+    if (window.qrcode) draw(); else { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js'; s.onload = draw; s.onerror = () => { el.textContent = 'Could not load the QR maker.'; }; document.head.appendChild(s); } }
+
+  /* belt journey: the grading video for their belt and practice videos for the instructor */
+  const secs = (v) => { v = String(v || ''); if (/^\d+$/.test(v)) return +v; const m = v.match(/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/); return m ? (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0) : 0; };
+  function clipOf(url) { // the part of the video to play: ?start= or ?t= (seconds or 1m30s) and ?end=
+    const u = String(url || ''), q = (k) => (u.match(new RegExp('[?&#]' + k + '=([\\dhms]+)')) || [])[1];
+    return { start: secs(q('start') || q('t')), end: secs(q('end')) };
+  }
+  function embed(url, auto) {
+    const c = clipOf(url), a = auto ? '&autoplay=1' : '';
+    const y = String(url).match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([\w-]{6,})/);
+    if (y) return 'https://www.youtube-nocookie.com/embed/' + y[1] + '?rel=0&playsinline=1&modestbranding=1' + (c.start ? '&start=' + c.start : '') + (c.end ? '&end=' + c.end : '') + a;
+    const v = String(url).match(/vimeo\.com\/(\d+)/); if (v) return 'https://player.vimeo.com/video/' + v[1] + '?dnt=1' + a + (c.start ? '#t=' + c.start + 's' : '');
+    const d = String(url).match(/drive\.google\.com\/file\/d\/([\w-]+)/); if (d) return 'https://drive.google.com/file/d/' + d[1] + '/preview';
     return '';
   }
-  function videos() {
-    const k = kid(), list = (k.belts || []);
-    app.innerHTML = kidsBar() + '<h2>Grading videos</h2><p class="sub">What ' + esc(first(k.name)) + ' needs to know for their next grading. Watching it opens a bonus world in Dojo Quest.</p>' +
-      (list.length ? list.map((x) => { const v = x.video; return '<div class="card"><div class="row"><span class="belt" style="background:' + beltCol(x.belt) + '"></span><h3 style="margin:0">' + esc(x.belt) + '</h3><span class="sub" style="margin:0">' + esc(x.programme) + '</span></div>' +
-        (v ? '<p style="margin:8px 0 0;font-weight:800">' + esc(v.title) + '</p>' + (v.notes ? '<p class="sub" style="margin:4px 0 0">' + esc(v.notes) + '</p>' : '') +
-          (embed(v.url) ? '<div class="vid" data-vw="' + v.id + '"><button class="btn gold" style="position:absolute;inset:0;margin:auto;width:150px;height:50px" data-play="' + v.id + '">Play video</button></div>' : '<p class="mt"><a class="btn gold" href="' + esc(v.url) + '" target="_blank" rel="noopener" data-open="' + v.id + '">Watch the video</a></p>') +
-          (v.watched ? '<span class="pill g">Watched</span>' : '') : '<p class="sub mt">The video for this belt is coming soon.</p>') + '</div>'; }).join('') : '<div class="card"><p class="sub">Belt details will show here soon.</p></div>');
-    const mark = async (id) => { const v = list.map((x) => x.video).find((x) => x && String(x.id) === String(id)); if (!v || v.watched) return; const r = await api('watched', { member: k.id, video: id }).catch(() => null);
-      if (r && r.ok && !r.preview) { v.watched = true; if (r.first) toast('Bonus world opened in Dojo Quest!'); } };
-    app.querySelectorAll('[data-play]').forEach((b) => { b.onclick = () => { const v = list.map((x) => x.video).find((x) => x && String(x.id) === b.dataset.play), box = b.parentNode;
-      box.innerHTML = '<iframe src="' + esc(embed(v.url)) + '&autoplay=1" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen title="Grading video"></iframe>'; setTimeout(() => mark(v.id), 20000); }; });
-    app.querySelectorAll('[data-open]').forEach((a) => { a.onclick = () => { setTimeout(() => mark(a.dataset.open), 1000); }; });
+  const mmss = (n) => Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0');
+  /* the belt's moves from the curriculum, each with its own clip (starts and stops on just that move) */
+  function moveList(x, ki) {
+    const c = x.curr; if (!c || !(c.moves || []).length) return '';
+    const groups = []; c.moves.forEach((m, i) => { const sec = m.sec || 'Also on this belt'; let g = groups.find((y) => y.sec === sec); if (!g) groups.push(g = { sec, list: [] }); g.list.push([m, i]); });
+    const n = c.moves.filter((m) => m.video).length, P = (KIDP || []).filter((p) => p.move_key), film = c.moves.filter((m) => !m.cls);
+    const st = (m) => { const mine = P.filter((p) => p.move_key === m.key); return mine.some((p) => p.signed) ? 'ok' : mine.length ? (mine[0].coach_verdict || mine[0].ai_verdict || 'sent') : ''; };
+    const done = film.filter((m) => st(m) === 'ok').length;
+    return '<div class="card"><div class="hd"><h3 style="margin:0">Moves for this belt</h3>' + (c.draft ? '<span class="pill">Draft</span>' : '') + '</div>' +
+      '<p class="sub" style="margin:4px 0 0">' + (c.towards ? 'Working towards ' + esc(c.towards) + '. ' : '') + (c.min ? 'At least ' + c.min + ' classes. ' : '') + (n ? 'Tap a move to watch just that part' + (film.length ? ', then film yours and send it' : '') + '.' : film.length ? 'Tap a move to film it and send it.' : '') + '</p>' +
+      (film.length ? '<div class="bar mt"><i style="width:' + Math.round(done / film.length * 100) + '%"></i></div><p class="sub" style="margin:4px 0 0;font-size:13px">' + done + ' of ' + film.length + ' moves signed off' + (done === film.length ? '. Every move done!' : '') + '</p>' : '') +
+      groups.map((g) => '<div class="mvsec">' + esc(g.sec) + '</div>' + g.list.map(([m, i]) => { const cl = clipOf(m.video), len = cl.end > cl.start ? mmss(cl.end - cl.start) : '';
+        const ms = m.cls ? '' : st(m), tap = m.video || !m.cls, pill = ms === 'ok' ? '<span class="pill g">&#10003; Signed off</span>' : ms === 'work' ? '<span class="pill">Keep practising</span>' : ms === 'unclear' ? '<span class="pill">Film again</span>' : ms ? '<span class="pill">Sent</span>' : '';
+        return '<div class="mv' + (tap ? ' has' : '') + (ms === 'ok' ? ' done' : '') + '"' + (tap ? ' data-mv="' + ki + ':' + i + '" role="button" tabindex="0"' : '') + '><span class="mvi">' + (m.video ? '&#9654;' : '&#8226;') + '</span><div class="w"><b>' + esc(m.text) + '</b>' +
+          (m.subs && m.subs.length ? '<div class="sub" style="margin:2px 0 0">' + m.subs.map(esc).join(' · ') + '</div>' : '') + '</div>' + '<span class="mvr">' + pill + (len ? '<span class="sub mvl">' + len + '</span>' : m.cls ? '<span class="pill">In class</span>' : '') + '</span></div><div class="mvp" hidden></div>'; }).join('')).join('') + '</div>';
   }
-
-  function practice() {
-    const k = kid(), p = k.practice || [];
-    app.innerHTML = kidsBar() + '<h2>Practice videos</h2><p class="sub">Film ' + esc(first(k.name)) + ' practising at home (under 2 minutes) and send it to their instructor. Their reply shows here. Each video gives a golden key in Dojo Quest.</p>' +
-      '<div class="card"><input type="file" id="file" accept="video/*" capture="environment" hidden><button class="btn" id="pick" style="width:100%">Choose or film a video</button><p class="sub mt" id="fname"></p>' +
-      '<label for="note" style="font-weight:800">A note for the instructor (optional)</label><textarea id="note" class="mt" maxlength="300" placeholder="e.g. Practising my yellow belt form"></textarea>' +
-      '<button class="btn gold mt" id="send" style="width:100%" disabled>Send to the instructor</button><div class="prog" id="pg" hidden><i></i></div>' +
-      '<p class="sub mt" style="font-size:13px">Only AMA instructors can see these videos. They are not shared anywhere else.</p></div>' +
-      '<h3 class="mt">Sent</h3>' + (p.length ? '<div class="card list">' + p.map((x) => '<div><div class="row"><b style="flex:1">' + esc(fmtDate(x.at)) + (x.note ? ': ' + esc(x.note) : '') + '</b><span class="pill' + (x.status === 'new' ? '' : ' g') + '">' + (x.status === 'new' ? 'Waiting for the instructor' : 'Seen') + '</span></div>' + (x.feedback ? '<div class="msg">' + esc(x.feedback) + '</div>' : '') + '</div>').join('') + '</div>' : '<p class="sub">Nothing sent yet.</p>');
-    let file = null;
+  let KIDP = [];
+  function journey(k) {
+    const list = k.belts || [], p = k.practice || []; KIDP = p;
+    return '<h2>' + esc(first(k.name)) + '’s belt journey</h2>' +
+      (list.length ? list.map((x, xi) => { const v = x.video; return '<div class="card"><div class="row"><span class="belt" style="background:' + beltCol(x.belt) + '"></span><h3 style="margin:0">' + esc(x.belt) + '</h3><span class="sub" style="margin:0">' + esc(x.programme) + '</span>' + (x.ready ? '<span class="pill g">Ready to grade</span>' : '') + '</div>' +
+        (v ? '<p style="margin:8px 0 0;font-weight:800">' + esc(v.title) + '</p>' + (v.notes ? '<p class="sub" style="margin:4px 0 0">' + esc(v.notes) + '</p>' : '') +
+          (embed(v.url) ? '<div class="vid"><button class="btn gold" style="position:absolute;inset:0;margin:auto;width:150px;height:50px" data-play="' + v.id + '">Play video</button></div>' : '<p class="mt"><a class="btn gold" href="' + esc(v.url) + '" target="_blank" rel="noopener" data-open="' + v.id + '">Watch the video</a></p>') +
+          (v.watched ? '<span class="pill g">Watched</span>' : '<span class="sub">Watching it opens a bonus world in Dojo Quest.</span>') : (x.curr && (x.curr.moves || []).length ? '' : '<p class="sub mt">Your instructor will show you what to work on for your next belt. The video for this belt is coming soon.</p>')) + '</div>' + moveList(x, xi); }).join('') : '<div class="card"><p class="sub" style="margin:0">Belt details will show here soon.</p></div>') +
+      '<div class="card"><h3>Send a practice video</h3><p class="sub">Film ' + esc(first(k.name)) + ' practising at home (under 2 minutes). Their instructor will reply here. Each video gives a golden key in Dojo Quest.</p>' +
+      '<input type="file" id="file" accept="video/*" hidden><button class="btn w" id="pick">Choose or film a video</button><p class="sub mt" id="fname"></p>' +
+      '<div class="f"><label>A note for the instructor (optional)<textarea id="note" maxlength="300" placeholder="e.g. Practising my yellow belt form"></textarea></label></div>' +
+      '<button class="btn gold w mt" id="send" disabled>Send to the instructor</button><div class="prog" id="pg" hidden><i></i></div>' +
+      '<p class="sub mt" style="font-size:13px">Only AMA instructors can see these videos.</p></div>' +
+      '<div class="card"><b>Sent</b>' + (p.length ? p.map((x) => '<div class="li"><span class="i">' + (x.feedback ? '&#128172;' : '&#128249;') + '</span><div class="w"><b>' + esc(nice(String(x.at).slice(0, 10))) + (x.note ? ': ' + esc(x.note) : '') + '</b> <span class="pill' + (x.status === 'new' ? '' : ' g') + '">' + (x.status === 'new' ? 'Waiting for the instructor' : 'Seen') + '</span>' + (x.feedback ? '<div class="msg">' + esc(x.feedback) + '</div>' : '') + '</div></div>').join('') : '<p class="sub" style="margin:6px 0 0">Nothing sent yet.</p>') + '</div>';
+  }
+  /* 8 frames from the video, taken on the phone (small JPEGs), for the move check. Nothing else leaves the phone but the video itself. */
+  function framesOf(file, n) {
+    return new Promise((res) => {
+      const v = document.createElement('video'), out = [], url = URL.createObjectURL(file); let i = 0, done = false;
+      const end = () => { if (done) return; done = true; URL.revokeObjectURL(url); res(out); };
+      const t = setTimeout(end, 20000);
+      v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = url;
+      const grab = () => { try { const w = Math.min(512, v.videoWidth || 512), h = Math.round(w * (v.videoHeight || 288) / (v.videoWidth || 512)), c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(v, 0, 0, w, h); out.push(c.toDataURL('image/jpeg', 0.7)); } catch (e) {}
+        if (++i >= n) { clearTimeout(t); end(); } else v.currentTime = Math.min(v.duration - 0.05, v.duration * (i + 0.5) / n); };
+      v.onseeked = grab; v.onerror = () => { clearTimeout(t); end(); };
+      v.onloadedmetadata = () => { if (!isFinite(v.duration) || !v.duration) { clearTimeout(t); end(); return; } v.currentTime = v.duration * 0.5 / n; };
+    });
+  }
+  async function sendMove(k, b, m, file, box, btn) {
+    const res = box.querySelector('.mvres'), pg = box.querySelector('.prog');
+    if (file.size > 150 * 1048576) { res.innerHTML = '<p class="sub">That video is too big. Keep it under a minute.</p>'; return; }
+    btn.disabled = true; btn.textContent = 'Sending…'; res.innerHTML = '';
+    const mime = file.type || (/\.mov$/i.test(file.name) ? 'video/quicktime' : 'video/mp4'), reset = () => { btn.disabled = false; btn.textContent = 'Film it again'; };
+    const framesP = framesOf(file, 8);
+    const r = await api('upload', { member: k.id, mime, size: file.size, programme: b.programme, belt: b.belt, move: m.key, note: m.text }).catch(() => null);
+    if (!r || !r.ok) { toast(r && r.error || 'No internet just now.'); reset(); return; }
+    if (r.preview) { toast('Staff preview: nothing is sent.'); reset(); return; }
+    pg.hidden = false;
+    const ok = await new Promise((done) => { const x = new XMLHttpRequest(); x.open('PUT', r.put); x.setRequestHeader('content-type', mime); x.upload.onprogress = (e) => { if (e.lengthComputable) pg.firstChild.style.width = Math.round(e.loaded / e.total * 100) + '%'; }; x.onload = () => done(x.status < 300); x.onerror = () => done(false); x.send(file); });
+    if (!ok) { toast('The upload stopped. Check the internet and try again.'); reset(); pg.hidden = true; return; }
+    btn.textContent = 'Checking the move…';
+    const frames = await framesP, d = await api('uploaded', { id: r.id, frames }).catch(() => null);
+    pg.hidden = true;
+    if (!d || !d.ok) { toast(d && d.error || 'Not saved. Please try again.'); reset(); return; }
+    const a = d.ai;
+    res.innerHTML = '<div class="mvai ' + (a ? a.verdict : 'sent') + '"><b>' + (!a ? 'Sent! An instructor will look at it and reply here.' : a.verdict === 'achieved' ? '&#127881; Move signed off!' : a.verdict === 'work' ? 'Nice work. Keep practising this one.' : 'We couldn’t see the move clearly.') + '</b>' + (a && a.feedback ? '<div>' + esc(a.feedback) + '</div>' : '') + (a && a.verdict === 'unclear' ? '<div class="sub">Try again with the whole body in the picture and good light.</div>' : '') + '</div>';
+    btn.disabled = false; btn.textContent = 'Film it again';
+    (k.practice = k.practice || []).unshift({ id: r.id, at: new Date().toISOString(), status: 'new', move_key: m.key, move: m.text, signed: !!(a && a.verdict === 'achieved'), ai_verdict: a ? a.verdict : '', ai_feedback: a ? a.feedback : '', coach_verdict: '', feedback: '' });
+    const row = box.previousElementSibling, pl = row && row.querySelector('.mvr'); if (pl && a && a.verdict === 'achieved') { row.classList.add('done'); pl.insertAdjacentHTML('afterbegin', '<span class="pill g">&#10003; Signed off</span>'); }
+  }
+  function wireJourney(k) {
+    const mark = async (id) => { const v = (k.belts || []).map((x) => x.video).find((x) => x && String(x.id) === String(id)); if (!v || v.watched) return; const r = await api('watched', { member: k.id, video: id }).catch(() => null); if (r && r.ok && !r.preview) { v.watched = true; if (r.first) toast('Bonus world opened in Dojo Quest!'); } };
+    app.querySelectorAll('[data-play]').forEach((b) => { b.onclick = () => { const v = (k.belts || []).map((x) => x.video).find((x) => x && String(x.id) === b.dataset.play); b.parentNode.innerHTML = '<iframe src="' + esc(embed(v.url, true)) + '" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen title="Grading video"></iframe>'; setTimeout(() => mark(v.id), 20000); }; });
+    app.querySelectorAll('[data-open]').forEach((a) => { a.onclick = () => setTimeout(() => mark(a.dataset.open), 1000); });
+    app.querySelectorAll('[data-mv]').forEach((row) => { const go = () => { const [bi, mi] = row.dataset.mv.split(':').map(Number), m = (k.belts[bi].curr.moves || [])[mi], box = row.nextElementSibling;
+      const open = !box.hidden; app.querySelectorAll('.mvp').forEach((b) => { b.hidden = true; b.innerHTML = ''; }); app.querySelectorAll('.mv.on').forEach((r) => r.classList.remove('on'));
+      if (open || !m) return; row.classList.add('on'); box.hidden = false;
+      const src = m.video ? embed(m.video, true) : '', b = k.belts[bi], mine = (k.practice || []).filter((p) => p.move_key === m.key);
+      box.innerHTML = (src ? '<div class="vid"><iframe src="' + esc(src) + '" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen title="' + esc(m.text) + '"></iframe></div><button class="btn alt sm" data-again>Watch again</button>' : m.video ? '<a class="btn gold sm" href="' + esc(m.video) + '" target="_blank" rel="noopener">Open the video</a>' : '') +
+        (m.cls ? '<p class="sub mt" style="font-size:13px">This one is checked in class.</p>' :
+        '<div class="mvsend"><b>Film ' + esc(first(k.name)) + ' doing this move</b><p class="sub" style="margin:2px 0 8px;font-size:13px">Under a minute, the whole body in the picture, in good light. AMA checks it and replies here. ' + (ME.starsOn ? 'Each video gives a golden key in Dojo Quest.' : '') + '</p>' +
+        '<input type="file" accept="video/*" hidden data-mvfile><button class="btn w sm" data-mvpick>' + (mine.length ? 'Film it again' : 'Choose or film a video') + '</button><div class="prog" hidden><i></i></div><div class="mvres"></div>' +
+        mine.slice(0, 3).map((p) => '<div class="li"><span class="i">' + (p.signed ? '&#9989;' : '&#128249;') + '</span><div class="w"><b>' + esc(nice(String(p.at).slice(0, 10))) + (p.signed ? ': signed off' : '') + '</b>' +
+          (p.coach_verdict ? '<div class="sub">' + (p.coach_verdict === 'achieved' ? 'Signed off by your instructor.' : 'Your instructor says keep practising.') + (p.feedback ? ' ' + esc(p.feedback) : '') + '</div>' : p.ai_feedback ? '<div class="sub">' + esc(p.ai_feedback) + '</div>' : p.feedback ? '<div class="sub">' + esc(p.feedback) + '</div>' : '<div class="sub">Sent. An instructor will look at it.</div>') + '</div></div>').join('') + '</div>');
+      const pk = box.querySelector('[data-mvpick]'), fi = box.querySelector('[data-mvfile]');
+      if (pk) { pk.onclick = (e) => { e.stopPropagation(); fi.click(); }; fi.onchange = () => { if (fi.files[0]) sendMove(k, b, m, fi.files[0], box, pk); }; }
+      const ag = box.querySelector('[data-again]'); if (ag) ag.onclick = () => { const f = box.querySelector('iframe'); f.src = f.src; };
+      setTimeout(() => row.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50); };
+      row.onclick = go; row.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } }; });
+    let file = null; if (!$('pick')) return;
     $('pick').onclick = () => $('file').click();
-    $('file').onchange = () => { file = $('file').files[0] || null; $('fname').textContent = file ? file.name + ' (' + Math.round(file.size / 1048576) + ' MB)' : ''; $('send').disabled = !file;
-      if (file && file.size > 150 * 1048576) { $('fname').textContent = 'That video is too big. Keep it under 2 minutes.'; $('send').disabled = true; } };
+    $('file').onchange = () => { file = $('file').files[0] || null; $('fname').textContent = file ? file.name + ' (' + Math.round(file.size / 1048576) + ' MB)' : ''; $('send').disabled = !file; if (file && file.size > 150 * 1048576) { $('fname').textContent = 'That video is too big. Keep it under 2 minutes.'; $('send').disabled = true; } };
     $('send').onclick = async () => {
       if (!file) return; $('send').disabled = true; $('send').textContent = 'Sending…';
-      const mime = file.type || (/\.mov$/i.test(file.name) ? 'video/quicktime' : 'video/mp4');
+      const mime = file.type || (/\.mov$/i.test(file.name) ? 'video/quicktime' : 'video/mp4'), reset = () => { $('send').disabled = false; $('send').textContent = 'Send to the instructor'; };
       const r = await api('upload', { member: k.id, mime, size: file.size, note: $('note').value }).catch(() => null);
-      if (!r || !r.ok) { toast(r && r.error || 'No internet just now.'); $('send').disabled = false; $('send').textContent = 'Send to the instructor'; return; }
-      if (r.preview) { toast('Staff preview: nothing is sent.'); $('send').textContent = 'Send to the instructor'; return; }
+      if (!r || !r.ok) { toast(r && r.error || 'No internet just now.'); reset(); return; }
+      if (r.preview) { toast('Staff preview: nothing is sent.'); reset(); return; }
       $('pg').hidden = false;
-      const ok = await new Promise((res) => { const x = new XMLHttpRequest(); x.open('PUT', r.put); x.setRequestHeader('content-type', mime);
-        x.upload.onprogress = (e) => { if (e.lengthComputable) $('pg').firstChild.style.width = Math.round(e.loaded / e.total * 100) + '%'; };
-        x.onload = () => res(x.status < 300); x.onerror = () => res(false); x.send(file); });
-      if (!ok) { toast('The upload stopped. Check the internet and try again.'); $('send').disabled = false; $('send').textContent = 'Send to the instructor'; $('pg').hidden = true; return; }
+      const ok = await new Promise((res) => { const x = new XMLHttpRequest(); x.open('PUT', r.put); x.setRequestHeader('content-type', mime); x.upload.onprogress = (e) => { if (e.lengthComputable) $('pg').firstChild.style.width = Math.round(e.loaded / e.total * 100) + '%'; }; x.onload = () => res(x.status < 300); x.onerror = () => res(false); x.send(file); });
+      if (!ok) { toast('The upload stopped. Check the internet and try again.'); reset(); $('pg').hidden = true; return; }
       const d = await api('uploaded', { id: r.id }).catch(() => null);
       if (d && d.ok) { toast('Sent! A golden key is waiting in Dojo Quest.'); load(); } else toast(d && d.error || 'Not saved. Please try again.');
     };
   }
 
+  /* ----- Book: Parents' Night Out and camp open AMA's own booking pages inside the app, filled in with this family's details
+     (9 Dec 2026, Tate). The pages book and take payment exactly as they do on the website. After an event ends, back to asking the office. ----- */
+  const BOOKPAGES = {
+    pno: [{ t: 'Christmas Parents’ Night Out', d: 'Saturday 19 December, 4pm to 7pm at AMA Marrickville. Ages 3 to 12, pizza dinner included.', u: '/pno/christmas-2026.html', until: '2026-12-19' }],
+    camp: [{ t: 'Summer Holiday Ninja Camp', d: '21 December to 27 January, 9am to 3pm at AMA Marrickville. Ages 5 to 13.', u: '/camp/summer-2027.html', until: '2027-01-27' }] };
+  function bookPage(kind) { const today = ME.today || new Date().toISOString().slice(0, 10); return (BOOKPAGES[kind] || []).find((p) => p.until >= today) || null; }
+  function fillCode() {
+    const nm = String(ME.family || '').trim().split(/\s+/), d = { first: nm[0] || '', last: nm.slice(1).join(' '), mobile: String(ME.mobile || '').replace(/^\+?61(?=4)/, '0'), email: ME.email || '',
+      kids: ME.kids.map((k) => ({ name: k.name, age: k.age })) };
+    return btoa(unescape(encodeURIComponent(JSON.stringify(d)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  /* ----- Book: the office books it and confirms (nothing is paid here) ----- */
+  function book() {
+    const kidOpts = ME.kids.map((k) => '<option value="' + esc(k.id) + '">' + esc(k.name) + '</option>').join(''), who = '<label>For<select data-f="child" data-kidsel="1">' + kidOpts + '</select></label>';
+    const F = {
+      pv: ['Private lesson', 'One-on-one time with an instructor to work on grading, sparring or confidence. Tell us what suits and the office will call to book it.', who + '<label>Which days and times suit<input type="text" data-f="when" placeholder="e.g. weekday afternoons"></label><label>What to work on (optional)<textarea data-f="note"></textarea></label>', 'Ask for a private lesson'],
+      party: ['Birthday party', 'A martial arts birthday party at AMA run by our instructors. Tell us the date you have in mind.', who + '<label>Turning<input type="text" data-f="turning" inputmode="numeric"></label><label>Date or weekend you have in mind<input type="text" data-f="when"></label><label>Anything else (optional)<textarea data-f="note"></textarea></label>', 'Ask about a party'],
+      pno: ['Parents’ Night Out', 'Drop the kids at AMA for a fun night of games and martial arts while you have a night out.', who + '<label>Which night<input type="text" data-f="when" placeholder="e.g. the next one"></label><label>Medical or allergies (optional)<textarea data-f="medical"></textarea></label>', 'Ask for a place'],
+      camp: ['Holiday camp', 'Fun-filled holiday camp days at AMA. Tell us which days you’re interested in.', who + '<label>Which days<input type="text" data-f="when" placeholder="e.g. 5 to 9 January"></label><label>Anything else (optional)<textarea data-f="note"></textarea></label>', 'Ask about camp'] };
+    const x = F[bk], pg = bookPage(bk);
+    if (pg) return '<h2>Book</h2><div class="seg">' + [['pv', 'Private lesson'], ['party', 'Party'], ['pno', 'Parents’ Night Out'], ['camp', 'Camp']].map((t) => '<button class="' + (bk === t[0] ? 'on' : '') + '" data-bk="' + t[0] + '">' + t[1] + '</button>').join('') + '</div>' +
+      '<div class="card bkp"><div class="hd"><div><b>' + esc(pg.t) + '</b><div class="sub">' + esc(pg.d) + '</div></div><a class="btn sm" href="' + esc(pg.u + '#fill=' + fillCode()) + '" target="_blank" rel="noopener">Full page</a></div>' +
+      '<p class="sub" style="margin:8px 0 0;font-size:13px">Your details and ' + (ME.kids.length > 1 ? 'children are' : esc(first(ME.kids[0] && ME.kids[0].name || 'your child')) + ' is') + ' already filled in. Check them, pick what you need and pay to book.</p>' + (ME.view ? '<p class="sub" style="margin:6px 0 0;font-size:13px;color:#c8102e"><b>Staff preview:</b> this is the real booking page. Don’t book or pay here.</p>' : '') +
+      '<iframe class="bkf" src="' + esc(pg.u + '#fill=' + fillCode()) + '" title="' + esc(pg.t) + '"></iframe></div>';
+    return '<h2>Book</h2><div class="seg">' + [['pv', 'Private lesson'], ['party', 'Party'], ['pno', 'Parents’ Night Out'], ['camp', 'Camp']].map((t) => '<button class="' + (bk === t[0] ? 'on' : '') + '" data-bk="' + t[0] + '">' + t[1] + '</button>').join('') + '</div>' +
+      '<div class="card"><h3>' + x[0] + '</h3><p class="sub">' + x[1] + '</p><div class="f">' + x[2] + '<button class="btn w" data-req="' + bk + '">' + x[3] + '</button></div><p class="sub mt" style="font-size:13px">Nothing is paid here. The office confirms the booking with you.</p></div>';
+  }
+
+  /* ----- Stars ----- */
+  function stars() {
+    const k = kid();
+    if (!ME.starsOn) return kidsBar() + '<div class="card"><h2>AMA Stars</h2><p class="sub" style="margin:0">AMA Stars are coming soon. Kids will earn stars for coming to class and trying their best, and swap them for rewards.</p></div>';
+    const s = k.stars || { stars: 0, level: { n: 1, t: '', at: 0 }, badges: [], streak: 0 }, w = ME.wallet || { balance: 0 }, nx = s.level.next;
+    return kidsBar() + '<div class="hero"><h2>' + esc(first(k.name)) + '’s stars</h2><div>Level ' + s.level.n + (s.level.t ? ': ' + esc(s.level.t) : '') + ' · ' + s.streak + ' week' + (s.streak === 1 ? '' : 's') + ' in a row</div><span class="star">&#9733; ' + s.stars + ' earned</span></div>' +
+      (nx ? '<div class="card"><b>' + (nx.s - s.stars) + ' more stars to ' + esc(nx.t) + '</b><div class="bar"><i style="width:' + Math.min(100, Math.round((s.stars - s.level.at) / Math.max(1, nx.s - s.level.at) * 100)) + '%"></i></div>' + (s.badges && s.badges.length ? '<p class="mt" style="margin-bottom:0">' + s.badges.map((b) => '<span class="pill g" style="margin:0 4px 4px 0">' + esc(b) + '</span>').join('') + '</p>' : '') + '</div>' : '') +
+      '<div class="card"><div class="hd"><b>Family stars to spend</b><span class="star" style="margin:0">&#9733; ' + w.balance + '</span></div><p class="sub mt">Swap stars for a reward. The front desk checks your stars and hands it over.</p>' +
+      (ME.rewards || []).map((r) => li('&#127873;', esc(r.t), r.s + ' stars', w.balance >= r.s ? '<button class="btn sm gold" data-claim="' + esc(r.t) + '">Claim</button>' : (r.s - w.balance) + ' to go')).join('') + '</div>';
+  }
+
+  /* ----- More ----- */
+  function more() {
+    if (mp === 'account') return back('mback') + account();
+    if (mp === 'docs') return back('mback') + docs();
+    if (mp === 'team') return back('mback') + '<div class="card"><b>Meet the team</b><p class="sub" style="margin:6px 0 0">Coming soon: the instructors and staff at your school, with their photos and stories.</p></div>';
+    if (mp === 'notices') return back('mback') + ((ME.notices || []).length ? ME.notices.map((n) => '<div class="card note"><b>' + esc(n.t) + '</b><p style="margin:6px 0 0">' + esc(n.b) + '</p></div>').join('') : '<div class="card"><p class="sub" style="margin:0">No notices right now.</p></div>');
+    if (mp === 'requests') return back('mback') + '<div class="card"><b>My requests</b>' + ((ME.requests || []).length ? ME.requests.map((r) => li(r.status === 'done' ? '&#9989;' : '&#9203;', esc(RQ[r.what] || r.what) + (r.student ? ' · ' + esc(first(r.student)) : ''), r.status === 'done' ? 'Done' : 'With the office', esc(nice(String(r.at).slice(0, 10))))).join('') : '<p class="sub" style="margin:6px 0 0">Nothing yet.</p>') + '</div>';
+    if (mp === 'welcome') return back('mback') + '<div class="card"><h2>Welcome to AMA</h2><p>We’re so glad you’re part of the AMA family. Martial arts at AMA builds confidence, focus, respect and fitness, one class at a time.</p><p><b>Before class:</b> arrive 5 to 10 minutes early in a clean uniform, with a water bottle. Long hair tied back, no jewellery.</p><p><b>In class:</b> bow when you step on and off the mat, listen to your instructor and try your best. Every class counts towards the next belt.</p><p><b>Gradings:</b> your instructor lets you know when your child is ready. The grading video for their belt is in My kids, under Belt journey and videos.</p><p style="margin-bottom:0"><b>Questions?</b> Talk to the front desk any time.</p></div>';
+    return '<div class="card menu">' + [['account', '&#128100; Account, payments and guardians'], ['docs', '&#128196; Signed documents'], ['requests', '&#128233; My requests'], ['team', '&#128075; Meet the team'], ['notices', '&#128227; Notices'], ['welcome', '&#128216; Welcome to AMA']].map((a) => '<button data-mp="' + a[0] + '">' + a[1] + '<small>&rsaquo;</small></button>').join('') + '</div>' +
+      '<div class="card"><b>Add AMA to your home screen</b><p class="sub" style="margin:6px 0 0">On iPhone, tap Share then “Add to Home Screen”. On Android, tap the menu then “Add to Home screen”. It opens like an app.</p></div>';
+  }
+  const RQ = { absence: 'Absence', makeup: 'Make-up class', details: 'Update details', guardian: 'Add a guardian', pv: 'Private lesson', party: 'Birthday party', pno: 'Parents’ Night Out', camp: 'Holiday camp', claim: 'Reward claim', deletion: 'Delete my login' };
+  function account() {
+    let h = '<div class="card"><b>Payments</b><p class="sub" style="margin:4px 0 6px">From EFC, our billing partner. To change your bank or card details, ask the front desk and EFC will send you their secure link. AMA never sees or stores them.</p>';
+    ME.kids.forEach((k) => { const X = EX[k.id]; h += '<div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--ln)"><b>' + esc(k.name) + '</b>' + (k.overdue > 0 ? '<div style="color:var(--red);font-weight:800;margin:6px 0">' + money(k.overdue) + ' overdue</div>' : '') + (k.next ? '<div class="sub" style="margin:2px 0">Next payment: ' + (k.nextAmt ? money(k.nextAmt) + ' on ' : '') + esc(nice(k.next)) + '</div>' : '') +
+      (!X ? '<p class="sub">Loading from EFC…</p>' : (X.payments || []).length ? X.payments.map((p) => li(p.st === 'Failed' ? '&#9888;&#65039;' : '&#128179;', money(p.amt) + ' · ' + esc(p.st), '', esc(nice(p.d)))).join('') : '<p class="sub">No payments to show.</p>') + '</div>'; });
+    h += '</div><div class="card"><b>Parents and guardians</b>' + li('&#11088;', esc(ME.family || 'Primary contact') + ' <span class="pill">Primary</span>', esc(ME.mobile || '')) +
+      '<details style="margin-top:8px"><summary style="font-weight:700">Add another parent or guardian</summary><div class="f"><label>Full name<input type="text" data-f="name"></label><label>Mobile<input type="tel" data-f="mobile" inputmode="tel"></label><label>Relationship<select data-f="relationship"><option>Parent</option><option>Step-parent</option><option>Grandparent</option><option>Guardian</option><option>Other</option></select></label><label style="font-weight:400"><input type="checkbox" data-f="collect" value="yes" style="width:auto;display:inline"> They can collect the children</label><button class="btn w" data-req="guardian">Send request</button></div></details></div>' +
+      '<div class="card"><b>Login</b><div class="menu"><button id="out">Log out on this phone<small>&rsaquo;</small></button><button id="del">Request account deletion<small>&rsaquo;</small></button></div><p class="sub" style="font-size:12px;margin:6px 0 0">Deleting your Member Hub login doesn’t cancel your membership. To pause or cancel, talk to the front desk.</p></div>';
+    return h;
+  }
+  function docs() {
+    let h = '';
+    (ME.oaths || []).forEach((o) => { const sg = /signed/i.test(o.status); h += '<div class="card"><div class="hd"><b>&#129355; Black Belt Oath</b><span class="pill' + (sg ? ' g' : '') + '">' + (sg ? 'Signed' : 'Waiting to be signed') + '</span></div><div class="sub" style="margin:4px 0 0">' + esc(o.kid) + ' · ' + esc(o.rank) + (o.grading ? ' · graded ' + esc(nice(o.grading)) : '') + '</div>' + (sg ? '<p style="margin:8px 0 0">Signed by <b>' + esc(o.name) + '</b>' + (o.date ? ' on ' + esc(nice(o.date)) : '') + '</p>' : '<p class="sub" style="margin:8px 0 0">The oath link has been emailed. It will show here once it is signed.</p>') + '</div>'; });
+    h += '<div class="card"><b>Signed documents</b>' + ((ME.docs || []).length ? ME.docs.map((d) => li('&#9989;', esc(d.form), 'Joining form, terms and conditions' + (d.photos ? ' · Photos and video: ' + esc(d.photos) : ''), esc(nice(d.at)))).join('') : '<p class="sub" style="margin:6px 0 0">Your joining form and terms were signed when you started with us. Ask the front desk if you would like a copy.</p>') + '</div>';
+    h += '<div class="card"><b>Photos and video</b>' + ME.kids.map((k) => li(k.media !== false ? '&#128248;' : '&#128683;', esc(k.name), k.media !== false ? 'OK to use in AMA photos and videos' : 'Please don’t use in photos or videos')).join('') + '<p class="sub" style="font-size:12px;margin:8px 0 0">Changed your mind? Tell the front desk and we’ll update it straight away.</p></div>';
+    h += '<div class="card"><b>Our policies</b><div class="menu">' + ['Terms and conditions', 'Privacy policy', 'Child safe policy'].map((t) => '<button data-ext="https://australianmartialarts.com.au">' + t + '<small>&rsaquo;</small></button>').join('') + '</div></div>';
+    return h;
+  }
+
+  /* ----- Dojo Quest ----- */
   async function play() {
     const k = kid();
-    app.innerHTML = kidsBar() + '<div id="dq"><p class="sub">Loading Dojo Quest…</p></div>';
-    wireKids();
+    app.innerHTML = back('home') + kidsBar() + '<div id="dq"><p class="sub">Loading Dojo Quest…</p></div>'; wire(); scrollTo(0, 0);
     const r = await api('game', { member: k.id }).catch(() => null);
-    if (view !== 'game' || kid().id !== k.id) return;
-    if (!r || !r.ok) { $('dq').innerHTML = '<div class="card"><p class="sub">' + esc(r && r.error || 'No internet just now.') + '</p></div>'; return; }
+    if (tab !== 'game' || kid().id !== k.id) return;
+    if (!r || !r.ok) { $('dq').innerHTML = '<div class="card"><p class="sub" style="margin:0">' + esc(r && r.error || 'No internet just now.') + '</p></div>'; return; }
     game = window.DojoQuest.mount($('dq'), { game: r.game, kid: k, view: !!ME.view, starsLevel: ME.starsOn && k.stars ? k.stars.level.n - 1 : null,
       api: (act, body) => api(act, body), onStars: () => api('me').then((j) => { if (j && j.ok) ME = j; }).catch(() => null) });
   }
 
-  function stars() {
-    const k = kid();
-    if (!ME.starsOn) { app.innerHTML = kidsBar() + '<div class="card"><h2>AMA Stars</h2><p class="sub">AMA Stars are coming soon. Kids will earn stars for coming to class and trying their best, and swap them for rewards.</p></div>'; return; }
-    const s = k.stars || { stars: 0, level: { n: 1, t: '' }, classes: 0, badges: [], streak: 0 }, w = ME.wallet || { balance: 0 }, nx = s.level.next;
-    app.innerHTML = kidsBar() + '<div class="card"><h2>' + esc(first(k.name)) + '’s stars</h2><div class="stats"><div class="stat"><b>' + s.stars + '</b><span>stars earned</span></div><div class="stat"><b>' + esc(s.level.t || ('Level ' + s.level.n)) + '</b><span>level ' + s.level.n + '</span></div><div class="stat"><b>' + s.streak + '</b><span>week' + (s.streak === 1 ? '' : 's') + ' in a row</span></div></div>' +
-      (nx ? '<p class="sub mt">' + (nx.s - s.stars) + ' more stars to ' + esc(nx.t) + '</p><div class="bar"><i style="width:' + Math.min(100, Math.round((s.stars - s.level.at) / Math.max(1, nx.s - s.level.at) * 100)) + '%"></i></div>' : '') +
-      (s.badges && s.badges.length ? '<p class="mt">' + s.badges.map((b) => '<span class="pill y" style="margin:0 4px 4px 0">' + esc(b) + '</span>').join('') + '</p>' : '') + '</div>' +
-      '<div class="card"><h3>Family stars to spend: ' + w.balance + '</h3><p class="sub">Swap stars for a reward at the front desk.</p><div class="list">' + (ME.rewards || []).map((r) => '<div class="row"><span style="flex:1">' + esc(r.t) + '</span><span class="pill' + (w.balance >= r.s ? ' g' : '') + '">' + r.s + ' stars</span></div>').join('') + '</div></div>';
+  /* ----- one click handler for every screen ----- */
+  function collect(el) { const d = {}; (el || app).querySelectorAll('[data-f]').forEach((i) => { d[i.dataset.f] = i.type === 'checkbox' ? (i.checked ? 'yes' : '') : i.value; }); return d; }
+  async function send(what, member, d, btn) {
+    if (btn) btn.disabled = true;
+    const r = await api('request', { what, member, d }).catch(() => null); if (btn) btn.disabled = false;
+    if (!r || !r.ok) { toast(r && r.error || 'No internet just now.'); return false; }
+    toast(r.preview ? 'Staff preview: nothing is sent.' : r.msg || 'Sent.'); if (!r.preview) { (ME.requests = ME.requests || []).unshift({ at: new Date().toISOString(), what, student: '', status: 'new' }); } return true;
+  }
+  function wire() {
+    app.querySelectorAll('[data-kid]').forEach((b) => { b.onclick = () => { kidId = b.dataset.kid; localStorage.setItem('amaMemberKid', kidId); show(tab, true); }; });
+    app.querySelectorAll('[data-go]').forEach((b) => { b.onclick = () => { const g = b.dataset.go; if (g === 'kback') { kp = null; show('kids', true); } else if (g === 'mback') { mp = null; show('more', true); } else show(g); }; });
+    app.querySelectorAll('[data-tile]').forEach((b) => { b.onclick = () => { bk = b.dataset.tile; show('book'); }; });
+    app.querySelectorAll('[data-bk]').forEach((b) => { b.onclick = () => { bk = b.dataset.bk; show('book', true); }; });
+    app.querySelectorAll('[data-kj]').forEach((b) => { b.onclick = () => { ki = +b.dataset.kj; kp = 'kj'; tab = 'kids'; show('kids', true); }; });
+    app.querySelectorAll('[data-kp]').forEach((b) => { b.onclick = () => { ki = +b.dataset.i; if (b.dataset.kp === 'game') { kidId = ME.kids[ki].id; show('game'); return; } kp = b.dataset.kp; show('kids', true); scrollTo(0, 0); }; });
+    app.querySelectorAll('[data-mp]').forEach((b) => { b.onclick = () => { mp = b.dataset.mp; show('more', true); scrollTo(0, 0); }; });
+    app.querySelectorAll('[data-ext]').forEach((b) => { b.onclick = () => window.open(b.dataset.ext, '_blank', 'noopener'); });
+    app.querySelectorAll('[data-req]').forEach((b) => { b.onclick = async () => { const box = b.closest('.f') || app, d = collect(box), m = b.dataset.m || d.child || ''; delete d.child; if (await send(b.dataset.req, m, d, b)) box.querySelectorAll('input[type=text],input[type=tel],input[type=date],textarea').forEach((i) => { i.value = ''; }); }; });
+    app.querySelectorAll('[data-claim]').forEach((b) => { b.onclick = () => { if (confirm('Claim "' + b.dataset.claim + '"? The front desk will check your stars and hand it over.')) send('claim', kid().id, { reward: b.dataset.claim }, b); }; });
+    app.querySelectorAll('[data-share]').forEach((b) => { b.onclick = () => { const t = 'Our family loves AMA (Australian Martial Arts). Come and try a free class: https://australianmartialarts.com.au'; if (navigator.share) navigator.share({ title: 'AMA', text: t }).catch(() => {}); else { try { navigator.clipboard.writeText(t); toast('Copied. Paste it in a message to a friend.'); } catch (e) { prompt('Copy this', t); } } }; });
+    if ($('out')) $('out').onclick = async () => { if (!confirm('Log out of the Member Hub on this phone?')) return; await api('signout').catch(() => null); localStorage.removeItem(TOK); location.reload(); };
+    if ($('del')) $('del').onclick = () => { if (confirm('Ask the office to delete your Member Hub login? This doesn’t cancel your membership.')) send('deletion', '', { confirm: 'yes' }, $('del')); };
+    if (tab === 'kids' && kp === 'kj') wireJourney(ME.kids[ki]);
   }
 
   $('pvEnd').onclick = () => { localStorage.removeItem('amaMemberView'); location.href = '/member/'; };

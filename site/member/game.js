@@ -193,37 +193,45 @@
       g.strokeStyle = '#00000030'; g.lineWidth = 2; for (let i = 0; i < 12; i++) { g.beginPath(); g.moveTo(i * 80 - 40, FLOOR - 40); g.lineTo(i * 90 - 120, H); g.stroke(); }
       BG = c;
     }
-    const MOVES = { punch: { dur: .28, reach: 62, dmg: 6, at: .45 }, kick: { dur: .42, reach: 74, dmg: 9, at: .5 }, jab: { dur: .2, reach: 60, dmg: 5, at: .4 } };
-    const SPM = { kick: { dur: .5, reach: 82, dmg: 16 }, jab: { dur: .6, reach: 66, dmg: 15, multi: 3 }, power: { dur: .55, reach: 70, dmg: 20 }, spin: { dur: .7, reach: 84, dmg: 18 }, counter: { dur: .6, reach: 70, dmg: 16 }, fly: { dur: .7, reach: 100, dmg: 22 }, combo: { dur: .9, reach: 80, dmg: 8, multi: 3 } };
-    const mkF = (c, x, f, belt, cpu) => ({ c, x, y: 0, vy: 0, f, belt, hp: 100, max: 100, act: 'idle', t: 0, dur: 0, cd: 0, meter: 0, cpu, blocking: false, wt: 0 });
+    const MOVES = { punch: { dur: .2, reach: 64, dmg: 10, at: .45 }, kick: { dur: .3, reach: 78, dmg: 15, at: .5 }, jab: { dur: .15, reach: 62, dmg: 8, at: .4 } }; // 9 Dec 2026: quicker and harder hitting (fights were too slow)
+    const SPM = { kick: { dur: .42, reach: 90, dmg: 24 }, jab: { dur: .5, reach: 70, dmg: 10, multi: 3 }, power: { dur: .45, reach: 76, dmg: 30 }, spin: { dur: .55, reach: 92, dmg: 27 }, counter: { dur: .5, reach: 76, dmg: 24 }, fly: { dur: .6, reach: 120, dmg: 32 }, combo: { dur: .7, reach: 86, dmg: 12, multi: 3 } };
+    const mkF = (c, x, f, belt, cpu) => ({ c, x, y: 0, vy: 0, f, belt, hp: 100, max: 100, act: 'idle', t: 0, dur: 0, cd: 0, meter: 0, cpu, blocking: false, wt: 0, dash: 0, combo: 0, lastHit: -9, best: 0, taken: 0 });
     function startFight(L) {
       const me = charOf(local.fighter), spOk = MOVEBELT[me.sp] <= G.belt, oc = { name: L.name, gi: L.gi, band: L.boss ? '#e8433a' : '#888', spd: L.dummy ? 0 : 2 + L.d * 3, pow: 2 + L.d * 3, def: 2 + L.d * 3, sp: 'kick' };
       drawBG(L.w);
-      stage.innerHTML = '<div class="dq-arena"><canvas width="800" height="400"></canvas><div class="dq-hud"><div class="dq-hp"><div class="n">' + esc(me.name) + '</div><div class="bar"><i id="dqH1" style="width:100%"></i></div><div class="dq-meter"><i id="dqM" style="width:0"></i></div></div><div class="dq-clock" id="dqClock">60</div><div class="dq-hp r"><div class="n">' + esc(L.name) + '</div><div class="bar"><i id="dqH2" style="width:100%"></i></div></div></div><div class="dq-over" id="dqOver" hidden></div></div>' +
-        '<div class="dq-pad"><div class="g"><button class="dq-k" data-k="left" aria-label="Left">&#9664;</button><button class="dq-k" data-k="right" aria-label="Right">&#9654;</button><button class="dq-k" data-k="jump" aria-label="Jump">&#9650;</button></div><div class="g"><button class="dq-k p" data-k="punch">Punch</button><button class="dq-k kk" data-k="kick">Kick</button><button class="dq-k" data-k="block">Block</button><button class="dq-k s off" id="dqSp" data-k="special">Special</button></div></div>' +
-        '<p class="sub" style="margin:8px 0 0">' + (L.kind === 'level' ? 'Level ' + L.n : L.kind === 'daily' ? 'Daily challenge' : L.kind === 'boss' ? 'Boss level' : 'Bonus level ' + L.n) + '. Keys: arrows, A punch, S kick, D block, F special. Special: ' + esc(MOVENAME[spOk ? me.sp : 'kick']) + (spOk ? '' : ' (' + esc(MOVENAME[me.sp]) + ' needs a ' + BELTS[MOVEBELT[me.sp]][0] + ' belt)') + '.</p>';
+      stage.innerHTML = '<div class="dq-arena"><canvas width="800" height="400"></canvas><div class="dq-hud"><div class="dq-hp"><div class="n">' + esc(me.name) + '</div><div class="bar"><i id="dqH1" style="width:100%"></i></div><div class="dq-meter"><i id="dqM" style="width:0"></i></div></div><div class="dq-clock" id="dqClock">45</div><div class="dq-hp r"><div class="n">' + esc(L.name) + '</div><div class="bar"><i id="dqH2" style="width:100%"></i></div></div></div><div class="dq-over" id="dqOver" hidden></div></div>' +
+        '<div class="dq-pad"><div class="g"><button class="dq-k" data-k="left" aria-label="Left">&#9664;</button><button class="dq-k" data-k="right" aria-label="Right">&#9654;</button><button class="dq-k" data-k="jump" aria-label="Jump">&#9650;</button><button class="dq-k" data-k="dash" aria-label="Dash">Dash</button></div><div class="g"><button class="dq-k p" data-k="punch">Punch</button><button class="dq-k kk" data-k="kick">Kick</button><button class="dq-k" data-k="block">Block</button><button class="dq-k s off" id="dqSp" data-k="special">Special</button></div></div>' +
+        '<p class="sub" style="margin:8px 0 0">' + (L.kind === 'level' ? 'Level ' + L.n : L.kind === 'daily' ? 'Daily challenge' : L.kind === 'boss' ? 'Boss level' : 'Bonus level ' + L.n) + '. Dash (or double-tap a direction) to zip in. Hit fast for combos and grab the glowing orbs. Keys: arrows, A punch, S kick, D block, F special, Shift dash. Special: ' + esc(MOVENAME[spOk ? me.sp : 'kick']) + (spOk ? '' : ' (' + esc(MOVENAME[me.sp]) + ' needs a ' + BELTS[MOVEBELT[me.sp]][0] + ' belt)') + '.</p>';
       const cv = stage.querySelector('canvas'), g = cv.getContext('2d'), dpr = Math.min(2, window.devicePixelRatio || 1);
       const size = () => { const w = cv.clientWidth || 800; cv.width = Math.round(w * dpr); cv.height = Math.round(w / 2 * dpr); };
       size(); const ro = new ResizeObserver(size); ro.observe(cv);
-      const F = { L, keys: {}, a: mkF({ ...me, sp: spOk ? me.sp : 'kick' }, 220, 1, beltFor(me), false), b: mkF(oc, 580, -1, L.belt, true), time: 60, sparks: [], shake: 0, end: null, t0: performance.now(), last: performance.now(), ro, g, cv };
+      const F = { L, keys: {}, a: mkF({ ...me, sp: spOk ? me.sp : 'kick' }, 220, 1, beltFor(me), false), b: mkF(oc, 580, -1, L.belt, true), time: 45, sparks: [], fx: [], orbs: [], orbT: 5, hs: 0, intro: 1.1, slow: 0, clock: 0, tap: {}, shake: 0, end: null, t0: performance.now(), last: performance.now(), ro, g, cv };
       F.b.hp = F.b.max = L.hp; fight = F;
-      const press = (k, on) => { F.keys[k] = on; if (on && ['punch', 'kick', 'special', 'jump'].includes(k)) act(F.a, k, F); };
+      const press = (k, on) => { if (on && (k === 'left' || k === 'right')) { const n = performance.now(); if (n - (F.tap[k] || 0) < 260) dash(F.a, k === 'right' ? 1 : -1, F); F.tap[k] = n; }
+        if (on && k === 'dash') { dash(F.a, F.keys.left ? -1 : F.keys.right ? 1 : F.a.f, F); return; }
+        F.keys[k] = on; if (on && ['punch', 'kick', 'special', 'jump'].includes(k)) act(F.a, k, F); };
       stage.querySelectorAll('.dq-k').forEach((b) => { const k = b.dataset.k;
         b.addEventListener('pointerdown', (e) => { e.preventDefault(); b.classList.add('dn'); press(k, true); try { b.setPointerCapture(e.pointerId); } catch (x) {} });
         ['pointerup', 'pointercancel', 'pointerleave'].forEach((ev) => b.addEventListener(ev, () => { b.classList.remove('dn'); F.keys[k] = false; })); });
-      const KM = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'jump', a: 'punch', s: 'kick', d: 'block', f: 'special', A: 'punch', S: 'kick', D: 'block', F: 'special' };
+      const KM = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'jump', a: 'punch', s: 'kick', d: 'block', f: 'special', A: 'punch', S: 'kick', D: 'block', F: 'special', Shift: 'dash' };
       F.kd = (e) => { const m = KM[e.key]; if (!m || e.target.tagName === 'INPUT') return; e.preventDefault(); if (!e.repeat) press(m, true); else F.keys[m] = true; };
       F.ku = (e) => { const m = KM[e.key]; if (m) F.keys[m] = false; };
       addEventListener('keydown', F.kd); addEventListener('keyup', F.ku);
       F.raf = requestAnimationFrame(loop);
     }
+    function dash(p, dir, F) { if (F.end || F.intro > 0 || p.dash > 0 || p.act === 'down' || p.act === 'hit') return; p.dash = .16; p.dd = dir; p.dur = 0; p.act = 'walk'; beep(520, .04); }
     function act(p, k, F) {
-      if (F.end || p.act === 'down' || (p.dur && p.t < p.dur) || p.cd > 0) return;
+      if (F.end || F.intro > 0 || p.act === 'down' || (p.dur && p.t < p.dur) || p.cd > 0) return;
       if (k === 'jump') { if (p.y === 0) p.vy = 9; return; }
       if (k === 'special') { if (p.meter < 100) return; p.meter = 0; const mv = SPM[p.c.sp] || SPM.kick; p.act = p.c.sp; p.t = 0; p.dur = mv.dur; p.hits = 0; p.mv = { ...mv, sp: 1 }; return; }
       const mv = MOVES[k === 'punch' && p.c.spd >= 4 ? 'jab' : k]; p.act = k; p.t = 0; p.dur = mv.dur * (1.15 - p.c.spd * .05); p.hits = 0; p.mv = mv;
     }
-    function loop(now) { const F = fight; if (!F) return; const dt = Math.min(.05, (now - F.last) / 1000); F.last = now; if (!F.end) step(F, dt); render(F); F.raf = requestAnimationFrame(loop); }
+    function loop(now) { const F = fight; if (!F) return; let dt = Math.min(.05, (now - F.last) / 1000); F.last = now;
+      if (F.hs > 0) { F.hs -= dt; dt = 0; } // hit-stop: a tiny freeze on each hit
+      if (F.slow > 0) { F.slow -= dt; dt *= .3; } // K.O. in slow motion
+      F.fx = F.fx.filter((x) => (x.t -= Math.max(dt, .016)) > 0);
+      if (F.intro > 0) F.intro -= dt; else if (!F.end) step(F, dt); else if (F.slow > 0) { for (const p of [F.a, F.b]) { if (p.y > 0 || p.vy > 0) { p.y += p.vy; p.vy -= 28 * dt; if (p.y <= 0) { p.y = 0; p.vy = 0; } } } }
+      render(F); F.raf = requestAnimationFrame(loop); }
     function step(F, dt) {
       F.time -= dt; const A = F.a, B = F.b, L = F.L;
       for (const p of [A, B]) { const q = p === A ? B : A; p.cd = Math.max(0, p.cd - dt); if (p.act !== 'down') p.f = q.x > p.x ? 1 : -1;
@@ -232,16 +240,23 @@
           for (let h = p.hits; h < multi; h++) { const at = mv.sp ? (h + .5) / multi : mv.at; if (fr >= at) { p.hits = h + 1; strike(p, q, mv, F); } else break; }
           if (p.t >= p.dur) { p.dur = 0; p.act = 'idle'; p.cd = .08; } }
         if (p.act === 'hit' && (p.ht -= dt) <= 0) p.act = 'idle'; }
+      F.clock += dt;
+      for (const p of [A, B]) if (p.dash > 0) { p.dash -= dt; p.x += p.dd * 900 * dt; F.fx.push({ ghost: 1, x: p.x, y: p.y, f: p.f, c: p.c, t: .12 }); if (p.dash <= 0) p.act = 'idle'; }
       A.blocking = !!F.keys.block && !A.dur;
-      if (!A.dur && !A.blocking && A.act !== 'hit') { const mv = (F.keys.right ? 1 : 0) - (F.keys.left ? 1 : 0); A.x += mv * (1.6 + A.c.spd * .45) * 60 * dt; A.act = mv ? 'walk' : 'idle'; if (mv) A.wt += dt; }
+      if (!A.dur && !A.blocking && A.act !== 'hit') { const mv = (F.keys.right ? 1 : 0) - (F.keys.left ? 1 : 0); A.x += mv * (2.6 + A.c.spd * .7) * 60 * dt; A.act = mv ? 'walk' : 'idle'; if (mv) A.wt += dt; }
       const dist = Math.abs(A.x - B.x);
       if (!L.dummy && !B.dur && B.act !== 'hit') {
         B.blocking = !!A.dur && dist < 110 && (B.blocking || Math.random() < L.d * .12);
-        if (!B.blocking) { if (dist > 70) { B.x += B.f * (1.2 + L.d * 2.2) * 60 * dt; B.act = 'walk'; B.wt += dt; }
+        if (!B.blocking && B.dash <= 0) { if (dist > 220 && Math.random() < dt * (.4 + L.d)) dash(B, B.f, F);
+          else if (dist > 90 && dist < 170 && B.y === 0 && Math.random() < dt * L.d * .8) { B.vy = 9; act(B, 'kick', F); } // jump-kick in
+          else if (dist > 70) { B.x += B.f * (2 + L.d * 3) * 60 * dt; B.act = 'walk'; B.wt += dt; }
           else { B.act = 'idle'; if (Math.random() < dt * (.6 + L.d * 2.4)) act(B, B.meter >= 100 ? 'special' : Math.random() < .5 ? 'punch' : 'kick', F); else if (Math.random() < dt * .6) B.x -= B.f * 30; } }
       }
       for (const p of [A, B]) p.x = Math.max(60, Math.min(W - 60, p.x));
       if (Math.abs(A.x - B.x) < 44) { const push = (44 - Math.abs(A.x - B.x)) / 2, sg = A.x < B.x ? -1 : 1; A.x += sg * push; B.x -= sg * push; }
+      // power-up orbs: grab them for health or a full special
+      if ((F.orbT -= dt) <= 0) { F.orbT = 6 + Math.random() * 4; F.orbs.push({ x: 120 + Math.random() * (W - 240), y: -20, k: Math.random() < .5 ? 'hp' : 'sp', t: 7 }); }
+      F.orbs = F.orbs.filter((o) => { o.y = Math.min(FLOOR - 30, o.y + 260 * dt); o.t -= dt; if (Math.abs(o.x - A.x) < 40 && A.y < 90 && o.y > FLOOR - 140) { if (o.k === 'hp') A.hp = Math.min(A.max, A.hp + 18); else A.meter = 100; F.fx.push({ x: o.x, y: FLOOR - 150, t: .9, txt: o.k === 'hp' ? '+HEALTH' : 'SPECIAL READY', c: o.k === 'hp' ? '#5ee08a' : '#ffc83d', big: 1 }); beep(990, .08); return false; } return o.t > 0; });
       F.sparks = F.sparks.filter((s) => (s.t -= dt) > 0); F.shake = Math.max(0, F.shake - dt * 30);
       $('dqH1').style.width = Math.max(0, A.hp / A.max * 100) + '%'; $('dqH2').style.width = Math.max(0, B.hp / B.max * 100) + '%'; $('dqM').style.width = A.meter + '%'; $('dqSp').classList.toggle('off', A.meter < 100); $('dqClock').textContent = Math.max(0, Math.ceil(F.time));
       if (A.hp <= 0 || B.hp <= 0 || F.time <= 0) finish(F, B.hp <= 0 || (F.time <= 0 && A.hp / A.max > B.hp / B.max));
@@ -249,9 +264,12 @@
     function strike(p, q, mv, F) {
       if (Math.abs(p.x - q.x) > mv.reach + 10 || q.act === 'down' || Math.abs(p.y - q.y) > 60) return;
       let dmg = mv.dmg * (.7 + p.c.pow * .12) * (1.15 - q.c.def * .07);
-      if (q.blocking && !(mv.sp && p.act === 'counter')) { dmg *= .2; F.sparks.push({ x: q.x - q.f * 20, y: FLOOR - 100, t: .2, c: '#9fd2ff' }); }
+      const now = F.clock; p.combo = now - p.lastHit < .9 ? p.combo + 1 : 1; p.lastHit = now; p.best = Math.max(p.best, p.combo); dmg *= 1 + Math.min(p.combo - 1, 6) * .12;
+      if (q.blocking && !(mv.sp && p.act === 'counter')) { dmg *= .2; p.combo = 0; F.sparks.push({ x: q.x - q.f * 20, y: FLOOR - 100, t: .2, c: '#9fd2ff' }); }
       else { q.act = 'hit'; q.ht = .22; q.dur = 0; q.x += p.f * (mv.sp ? 26 : 12); F.shake = mv.sp ? 8 : 3; F.sparks.push({ x: q.x - q.f * 14, y: FLOOR - 90 - Math.random() * 30, t: .25, c: mv.sp ? '#ffc83d' : '#fff' }); }
-      q.hp -= dmg; p.meter = Math.min(100, p.meter + (mv.sp ? 0 : 14)); q.meter = Math.min(100, q.meter + 5); beep(mv.sp ? 180 : 320, .06);
+      q.hp -= dmg; q.taken += dmg; p.meter = Math.min(100, p.meter + (mv.sp ? 0 : 22)); q.meter = Math.min(100, q.meter + 6); beep(mv.sp ? 180 : 320 + Math.min(p.combo, 6) * 40, .06);
+      if (!q.blocking) { F.hs = mv.sp ? .12 : .05; F.fx.push({ x: q.x, y: FLOOR - 150 - Math.random() * 20, t: .7, txt: String(Math.round(dmg)), c: mv.sp ? '#ffc83d' : '#fff' });
+        if (p.combo >= 3) F.fx.push({ x: p.cpu ? W - 150 : 150, y: 120, t: .8, txt: p.combo + ' HIT COMBO!', c: p.cpu ? '#ff9a92' : '#ffc83d', big: 1, key: p.cpu ? 'cb' : 'ca' }); }
     }
     function drawFig(g, p, F) {
       const kind = p.act === 'walk' ? 'walk' : p.blocking ? 'block' : p.act, prog = kind === 'walk' ? p.wt : p.dur ? p.t / p.dur : 0, P = pose(kind, prog), sc = 1.15;
@@ -270,21 +288,32 @@
       g.fillStyle = boss ? '#ff5a4e' : '#141432'; g.beginPath(); g.arc(hd[0] + 6 * p.f, hd[1], 2.2, 0, 7); g.fill();
     }
     function render(F) {
-      const g = F.g, k = F.cv.width / W; g.setTransform(k, 0, 0, k, (Math.random() - .5) * F.shake * k, 0); g.drawImage(BG, 0, 0); drawFig(g, F.b, F); drawFig(g, F.a, F);
+      const g = F.g, k = F.cv.width / W; g.setTransform(k, 0, 0, k, (Math.random() - .5) * F.shake * k, 0); g.drawImage(BG, 0, 0);
+      for (const x of F.fx) if (x.ghost) { g.globalAlpha = x.t * 3; drawFig(g, { ...(x.c === F.a.c ? F.a : F.b), x: x.x, act: 'walk', dur: 0, blocking: false }, F); g.globalAlpha = 1; }
+      drawFig(g, F.b, F); drawFig(g, F.a, F);
+      for (const o of F.orbs) { const gl = 10 + Math.sin(F.clock * 8) * 4; g.fillStyle = o.k === 'hp' ? '#5ee08a' : '#ffc83d'; g.shadowColor = g.fillStyle; g.shadowBlur = gl; g.beginPath(); g.arc(o.x, o.y, 13, 0, 7); g.fill(); g.shadowBlur = 0; g.fillStyle = '#0008'; g.font = '900 14px system-ui'; g.textAlign = 'center'; g.fillText(o.k === 'hp' ? '+' : '\u2605', o.x, o.y + 5); }
       for (const s of F.sparks) { g.fillStyle = s.c; g.globalAlpha = Math.min(1, s.t * 4); g.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, r = i % 2 ? 8 : 20; g.lineTo(s.x + Math.cos(a) * r, s.y + Math.sin(a) * r); } g.fill(); g.globalAlpha = 1; }
+      const seen = {}; g.textAlign = 'center';
+      for (let i = F.fx.length - 1; i >= 0; i--) { const x = F.fx[i]; if (x.ghost || !x.txt) continue; if (x.key) { if (seen[x.key]) continue; seen[x.key] = 1; }
+        g.globalAlpha = Math.min(1, x.t * 3); g.font = (x.big ? '900 30px ' : '900 22px ') + '"Lilita One",system-ui,sans-serif'; g.lineWidth = 5; g.strokeStyle = '#000a'; const yy = x.y - (x.big ? 0 : (0.7 - x.t) * 60);
+        g.strokeText(x.txt, x.x, yy); g.fillStyle = x.c; g.fillText(x.txt, x.x, yy); g.globalAlpha = 1; }
+      const banner = (t, c) => { g.font = '900 64px "Lilita One",system-ui,sans-serif'; g.lineWidth = 8; g.strokeStyle = '#000b'; g.strokeText(t, W / 2, 190); g.fillStyle = c; g.fillText(t, W / 2, 190); };
+      if (F.intro > 0) banner(F.intro > .45 ? 'READY...' : 'FIGHT!', F.intro > .45 ? '#fff' : '#ffc83d');
+      if (F.end && F.end.text) banner(F.end.text, F.end.win ? '#ffc83d' : '#ff9a92');
+      if (F.end && F.end.perfect) { g.font = '900 30px "Lilita One",system-ui,sans-serif'; g.fillStyle = '#5ee08a'; g.strokeText('PERFECT!', W / 2, 240); g.fillText('PERFECT!', W / 2, 240); }
     }
     async function finish(F, win) {
-      F.end = { win }; if (!win) F.a.act = 'down'; else { F.b.act = 'down'; F.a.act = 'cheer'; F.a.dur = 0; }
+      const ko = F.a.hp <= 0 || F.b.hp <= 0; F.end = { win, text: ko ? 'K.O.!' : 'TIME!', perfect: win && F.a.taken === 0 }; F.slow = ko ? .9 : 0; if (!win) F.a.act = 'down'; else { F.b.act = 'down'; F.a.act = 'cheer'; F.a.dur = 0; }
       const L = F.L, score = win ? (F.a.hp / F.a.max > .66 ? 3 : F.a.hp / F.a.max > .33 ? 2 : 1) : 0;
       if (win) { beep(660, .12); setTimeout(() => beep(880, .18), 130); }
       const r = await save(L, win, score);
       setTimeout(() => { const ov = $('dqOver'); if (!ov) return; ov.hidden = false;
         const nxt = L.kind === 'level' && win && L.n < (G.worlds[L.w] || 0);
-        ov.innerHTML = '<div><h2>' + (win ? 'You win!' : 'Good try!') + '</h2><p style="font-weight:800;margin:6px 0 4px">' + (win ? '&#9733;'.repeat(score) + ' &nbsp;+' + (L.coins + (L.kind === 'daily' ? 40 : 0)) + ' coins' : '+2 coins. Practise in class and come back stronger!') + '</p>' + (r && r.stars ? '<p style="color:var(--gold);font-weight:800">+' + r.stars + ' AMA Star' + (r.stars === 1 ? '' : 's') + '!</p>' : '') +
+        ov.innerHTML = '<div><h2>' + (win ? 'You win!' : 'Good try!') + '</h2><p style="font-weight:800;margin:6px 0 4px">' + (win ? '&#9733;'.repeat(score) + ' &nbsp;+' + (L.coins + (L.kind === 'daily' ? 40 : 0)) + ' coins' : '+2 coins. Practise in class and come back stronger!') + '</p>' + (win && F.a.best >= 3 ? '<p style="margin:0">Best combo: ' + F.a.best + ' hits' + (F.end.perfect ? ' &middot; Perfect!' : '') + '</p>' : '') + (r && r.stars ? '<p style="color:var(--gold);font-weight:800">+' + r.stars + ' AMA Star' + (r.stars === 1 ? '' : 's') + '!</p>' : '') +
           '<p style="margin-top:14px">' + (nxt ? '<button class="dq-btn gold" id="dqNx">Next level</button> ' : '') + '<button class="dq-btn alt" id="dqAgain">Play again</button> <button class="dq-btn alt" id="dqMap">Map</button></p></div>';
         $('dqMap').onclick = () => go('play'); $('dqAgain').onclick = () => { stop(); startFight(L); };
         if (nxt) $('dqNx').onclick = () => { stop(); const N = levelOf(L.w, L.n + 1, 'level'); if (N.quiz) quiz(N); else startFight(N); };
-      }, 700);
+      }, F.slow > 0 ? 1100 : 450);
     }
     function stop() { if (!fight) return; cancelAnimationFrame(fight.raf); fight.ro.disconnect(); removeEventListener('keydown', fight.kd); removeEventListener('keyup', fight.ku); fight = null; }
     let AC = null;

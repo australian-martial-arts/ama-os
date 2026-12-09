@@ -430,6 +430,11 @@ Deno.serve(async (req) => {
     { const hb = (b as { body?: { kind?: unknown; act?: unknown } }).body; tag = String(b.act ?? "dash") + (hb && hb.kind ? ":" + String(hb.kind).slice(0, 30) + (hb.act ? "." + String(hb.act).slice(0, 20) : "") : "") + ((b as { fresh?: boolean }).fresh ? " fresh" : ""); }
     // 7 Dec 2026 (Mark): who can do hub work from AMA OS. Mark and Tate always; Mark switches others on one at a time (ama_os.settings 'hub_open'). Never Bianca (Mark).
     // 8 Dec 2026 (Tate): now the 'hub' permission (ama_os.permissions), filled from Mark and Tate plus the old hub_open list. Never Bianca.
+    // 9 Dec 2026 (Tate): AMA OS Control. Screens report in (beat) and pick up commands; the Control screen (diag) sees and sends them.
+    if (b.act === "beat" || b.act === "cmdack" || b.act === "ctl") {
+      const C = await import("../_shared/control.ts"), body = b as unknown as Record<string, unknown>, who = { email: me.email, name: me.name, first: me.first, perms: me.perms };
+      return json(b.act === "beat" ? await C.beat(who, body) : b.act === "cmdack" ? await C.cmdAck(who, body) : await C.ctl(who, body));
+    }
     const hubOn = can(me, "hub") && me.first !== "bianca";
     const hubRole = String((await sql`select coalesce(hub_role, '') as r from ama_os.staff where email = ${me.email}`)[0]?.r ?? "");
     // 8 Dec 2026 (Mark): recommendation tool in AMA OS ("Agree & send"). Mark and Tate first; the hub page stays for everyone else.

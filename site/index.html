@@ -357,6 +357,7 @@
       <section id="tabTest" hidden></section>
       <section id="tabCkA" hidden></section>
       <section id="tabMhA" hidden></section>
+      <section id="tabCtl" hidden></section>
       <section id="tabPk" hidden></section>
       <section id="tabAppr" hidden></section>
       <section id="tabDay" hidden></section>
@@ -513,7 +514,7 @@
       staffcfg: { l: 'Staff settings', fn: 'AMA_STAFFCFG_OPEN', can: isMgmt }, partners: { l: 'Partners', fn: 'AMA_PARTNERS_OPEN', can: isMgmt }, pno: { l: 'Parents\' Night Out', fn: 'AMA_PNO_OPEN', can: isMgmt }, cgd: { l: 'Christmas grading day', fn: 'AMA_CGD_OPEN', can: isMgmt },
       updates: { l: 'Staff updates', fn: 'AMA_UPD_OPEN', can: function () { return perm('updates'); } }, moves: { l: 'Upgrades and downgrades', fn: 'AMA_MOVES_OPEN', can: function () { return perm('moves'); } },
       gnums: { l: 'Grading numbers', fn: 'AMA_GNUMS_OPEN', can: isMgmt }, family: { l: 'Find a family', os: 'find' },
-      stars: { l: 'AMA Stars', h: '', os2: 'stars', can: isMgmt }, mhub: { l: 'Member Hub', h: '', fn: 'AMA_MHUB_OPEN', can: isMgmt }, conns: { l: 'Connections', os: 'conns', can: isMgmt }, access: { l: 'Staff access', os: 'access' }, checkin: { l: 'Class check-in (mock-up)', os: 'checkin' }, ckadmin: { l: 'Check-in tablets', os: 'ckadmin' }, mhadmin: { l: 'Member Hub admin', os: 'mhadmin' }, autos: { l: 'Automations', os: 'autos', can: isMgmt }
+      stars: { l: 'AMA Stars', h: '', os2: 'stars', can: isMgmt }, mhub: { l: 'Member Hub', h: '', fn: 'AMA_MHUB_OPEN', can: isMgmt }, conns: { l: 'Connections', os: 'conns', can: isMgmt }, access: { l: 'Staff access', os: 'access' }, checkin: { l: 'Class check-in (mock-up)', os: 'checkin' }, ckadmin: { l: 'Check-in tablets', os: 'ckadmin' }, mhadmin: { l: 'Member Hub admin', os: 'mhadmin' }, control: { l: 'Control (screens)', os: 'control' }, autos: { l: 'Automations', os: 'autos', can: isMgmt }
     };
     /* 8 Dec 2026 (Tate): the menu, in the same groups as the screen permissions (SCREENS in _shared/amaos.ts). A '-' entry is a small sub-heading.
        Links open other systems in a new tab and sit as a row at the bottom. */
@@ -525,7 +526,7 @@
       ['Staff and pay', ['pay', 'failpay', 'epb', 'staffm', 'skillq', 'staffcfg']],
       ['Business', ['mgmtd', 'efcchk', 'students', 'sales', 'marketing', 'mediaopt', 'retention', 'mhub', 'partners', 'moves', 'gnums']],
       ['Settings', ['access', 'conns', 'autos']],
-      ['Testing', ['ckadmin', 'checkin', 'mhadmin', 'stars']]]; // 8 Dec 2026 (Tate): mock-ups being tried out
+      ['Testing', ['ckadmin', 'checkin', 'control', 'mhadmin', 'stars']]]; // 8 Dec 2026 (Tate): mock-ups being tried out
     var NAV_LINKS = ['clock', 'efc', 'ghl', 'toolkit'], NAV_HUE = { 'My work': 150, 'Families': 205, 'Classes': 28, 'Events': 310, 'Team': 270, 'Staff and pay': 340, 'Business': 45, 'Settings': 220, 'Testing': 95 };
     var NAV = { q: '', shut: (function () { try { return JSON.parse(localStorage.getItem('amaosNavShut') || 'null'); } catch (e) { return null; } })() || { 'Business': 1, 'Staff and pay': 1, 'Settings': 1 } };
     /* 7 Dec 2026 (Mark): the same menus as the hub for each role. Instructors get the hub's instructor view; junior admins the junior admin view.
@@ -620,9 +621,11 @@
       $('nav').innerHTML = h;
     }
     function go(view) {
+      var lk = null; try { lk = localStorage.getItem('amaosLock'); } catch (e) {} // 9 Dec 2026: kept on one screen from Control
+      if (lk && view !== lk && view !== 'control' && !go._lk) { go._lk = 1; try { ctlOpen(lk); } finally { go._lk = 0; } return; }
       if (DJ && DJ.me && DJ.me.hub) { if (view === 'list:holds') view = 'holds2'; if (view === 'list:cancels') view = 'cancels2'; if (view === 'list:close') view = 'close2'; if (view === 'list:followup') view = 'follow2'; if (view === 'list:newmembers') view = 'newmem2'; if (view === 'list:absent') view = 'absent2'; if (view === 'list:grading') view = 'grading2'; }
       CUR = view; OS_PLACE.fn = ''; document.body.classList.remove('menu');
-      ['tabDash', 'tabMgmt', 'tabList', 'tabFind', 'tabHub', 'tabConn', 'tabAuto', 'tabPk', 'tabAppr', 'tabDay', 'tabChk', 'tabReq', 'tabBook', 'tabHreq', 'tabShift', 'tabFp', 'tabStars', 'tabAv', 'tabLa', 'tabRef', 'tabParty', 'tabPv', 'tabCamp', 'tabEfc', 'tabPrint', 'tabStock', 'tabSec', 'tabPb', 'tabIh', 'tabRc', 'tabSq', 'tabEpb', 'tabPay', 'tabHolds', 'tabCx', 'tabClose', 'tabFollow', 'tabNm', 'tabAbs', 'tabGr', 'tabEvc', 'tabAccess', 'tabTest', 'tabCkA', 'tabMhA'].forEach(function (t) { $(t).hidden = true; });
+      ['tabDash', 'tabMgmt', 'tabList', 'tabFind', 'tabHub', 'tabConn', 'tabAuto', 'tabPk', 'tabAppr', 'tabDay', 'tabChk', 'tabReq', 'tabBook', 'tabHreq', 'tabShift', 'tabFp', 'tabStars', 'tabAv', 'tabLa', 'tabRef', 'tabParty', 'tabPv', 'tabCamp', 'tabEfc', 'tabPrint', 'tabStock', 'tabSec', 'tabPb', 'tabIh', 'tabRc', 'tabSq', 'tabEpb', 'tabPay', 'tabHolds', 'tabCx', 'tabClose', 'tabFollow', 'tabNm', 'tabAbs', 'tabGr', 'tabEvc', 'tabAccess', 'tabTest', 'tabCkA', 'tabMhA', 'tabCtl'].forEach(function (t) { $(t).hidden = true; });
       if (view === 'home' || view === 'today') { $('tabDash').hidden = false; if (view === 'today') setTimeout(function () { var b = $('osTrialsBox'); if (b) b.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 50); else window.scrollTo(0, 0); }
       else if (view === 'mgmt') { $('tabMgmt').hidden = false; window.scrollTo(0, 0); }
       else if (view === 'find') { $('tabFind').hidden = false; famRoute(); window.scrollTo(0, 0); }
@@ -665,6 +668,7 @@
       else if (view === 'checkin') { var te = $('tabTest'); te.hidden = false; window.scrollTo(0, 0);
         if (!perm('s.checkin')) te.innerHTML = '<p class="msg err">This screen isn\u2019t switched on for you. Ask Mark (Staff access).</p>';
         else if (!$('ckFrame')) te.innerHTML = '<p class="note" style="margin:0 0 10px"><b>Testing.</b> A mock-up of the tablet class check-in that would replace EFC\u2019s. Fake students; nothing is saved outside this browser and nothing is sent. <a href="/testing/checkin/" target="_blank" rel="noopener">Open full screen</a></p><iframe id="ckFrame" class="ck-frame" src="/testing/checkin/" title="Class check-in mock-up"></iframe>'; }
+      else if (view === 'control') { $('tabCtl').hidden = false; window.scrollTo(0, 0); if (perm('s.control') && perm('diag')) loadCtl(); else $('tabCtl').innerHTML = '<p class="msg err">Control is for Mark and Tate only.</p>'; }
       else if (view === 'mhadmin') { $('tabMhA').hidden = false; window.scrollTo(0, 0); if (perm('s.mhadmin')) loadMhA(); else $('tabMhA').innerHTML = '<p class="msg err">This screen isn\u2019t switched on for you. Ask Mark (Staff access).</p>'; }
       else if (view === 'ckadmin') { $('tabCkA').hidden = false; window.scrollTo(0, 0); if (perm('s.ckadmin')) loadCkA(); else $('tabCkA').innerHTML = '<p class="msg err">This screen isn\u2019t switched on for you. Ask Mark (Staff access).</p>'; }
       else if (view === 'conns') { $('tabConn').hidden = false; loadConns(); window.scrollTo(0, 0); }
@@ -672,7 +676,7 @@
       navBuild(); osPlaceSave();
     }
     function hubCard(id) {
-      var x = I[id]; CUR = 'hub:' + id; OS_PLACE.fn = ''; ['tabDash', 'tabMgmt', 'tabList', 'tabFind', 'tabConn', 'tabAuto', 'tabPk', 'tabAppr', 'tabDay', 'tabChk', 'tabReq', 'tabBook', 'tabHreq', 'tabShift', 'tabFp', 'tabStars', 'tabAv', 'tabLa', 'tabRef', 'tabParty', 'tabPv', 'tabCamp', 'tabEfc', 'tabPrint', 'tabStock', 'tabSec', 'tabPb', 'tabIh', 'tabRc', 'tabSq', 'tabEpb', 'tabPay', 'tabHolds', 'tabCx', 'tabClose', 'tabFollow', 'tabNm', 'tabAbs', 'tabGr', 'tabEvc', 'tabAccess', 'tabTest', 'tabCkA', 'tabMhA'].forEach(function (t) { $(t).hidden = true; }); $('tabHub').hidden = false; document.body.classList.remove('menu');
+      var x = I[id]; CUR = 'hub:' + id; OS_PLACE.fn = ''; ['tabDash', 'tabMgmt', 'tabList', 'tabFind', 'tabConn', 'tabAuto', 'tabPk', 'tabAppr', 'tabDay', 'tabChk', 'tabReq', 'tabBook', 'tabHreq', 'tabShift', 'tabFp', 'tabStars', 'tabAv', 'tabLa', 'tabRef', 'tabParty', 'tabPv', 'tabCamp', 'tabEfc', 'tabPrint', 'tabStock', 'tabSec', 'tabPb', 'tabIh', 'tabRc', 'tabSq', 'tabEpb', 'tabPay', 'tabHolds', 'tabCx', 'tabClose', 'tabFollow', 'tabNm', 'tabAbs', 'tabGr', 'tabEvc', 'tabAccess', 'tabTest', 'tabCkA', 'tabMhA', 'tabCtl'].forEach(function (t) { $(t).hidden = true; }); $('tabHub').hidden = false; document.body.classList.remove('menu');
       $('tabHub').innerHTML = '<h2 class="sec">' + esc(x.l) + '</h2><div class="box hubcard"><p>This part hasn\'t moved to AMA OS yet, so it still lives in the hub. Nothing is lost: use it in the hub as normal.</p><a class="btn" href="' + HUB_URL + (x.h || '') + '" target="_blank" rel="noopener">Open ' + esc(x.l) + ' in the hub</a></div>';
       navBuild(); window.scrollTo(0, 0); osPlaceSave();
     }
@@ -959,7 +963,7 @@
       ME = { name: j.name, role: j.role, perms: j.perms || [], email: j.email || '', first: String(j.name || '').trim().split(/\s+/)[0].toLowerCase() };
       window.AMA_HUB_USER = { name: j.name, role: j.hubRole || j.role }; // 7 Dec 2026: for the hub screens running inside AMA OS (hubscreens.js)
       $('whoName').textContent = j.name; $('whoRole').textContent = (ROLE[j.role] || j.role); $('barName').textContent = String(j.name || '').split(' ')[0];
-      themeLabel(); show('stepIn'); msg(''); go('home'); loadDash(); loadMig(); loadEos(); setInterval(function () { if (document.visibilityState === 'visible') loadEos(); }, 120000);
+      themeLabel(); show('stepIn'); msg(''); go('home'); loadDash(); loadMig(); loadEos(); setTimeout(ctlStart, 2500); setInterval(function () { if (document.visibilityState === 'visible') loadEos(); }, 120000);
     }
     /* 8 Dec 2026 (Mark): live "moving to AMA OS" bar at the top, Mark and Tate only. Updated with every build; refreshes every 2 minutes. */
     var MIG_OPEN = false;
@@ -1304,20 +1308,31 @@
         (j.canOpen ? '<div class="chips"><button type="button" class="chip" id="mhOpen">' + (S.open ? 'Close the Member Hub' : 'Open the Member Hub') + '</button></div>' : '<p class="tsum">Only an admin can open or close it.</p>') + '</div>';
       h += '<div class="box" style="margin:8px 0"><b>Sign in by text</b> <span class="pill">' + (S.sendCodes ? 'On' : 'Off') + '</span><p class="tsum" style="margin:2px 0">Parents type the mobile number on their child\u2019s EFC record and get a 6-digit code by text (through GHL, to their existing GHL contact; never more than 5 an hour per number). ' + (S.sendCodes ? '' : 'While it is off, parents sign in with a code from the front desk. ') + 'The exact text:</p>' +
         '<p style="margin:4px 0;padding:8px 10px;border-left:3px solid var(--line,#ccc)">' + esc(String(j.smsText || '').replace('{code}', '123456')) + '</p>' +
+        (!S.open ? '<p class="tsum" style="margin:6px 0 0"><b>' + (S.testers || []).length + ' test famil' + ((S.testers || []).length === 1 ? 'y' : 'ies') + '</b> can sign in (by text or a code) while the Member Hub is closed. Add one with Find a family below, then Let them test.</p>' : '') +
         (j.canOpen ? '<div class="chips"><button type="button" class="chip" id="mhSms">' + (S.sendCodes ? 'Switch sign-in texts off' : 'Switch sign-in texts on') + '</button></div>' : '<p class="tsum">Only an admin can switch it on or off.</p>') + '</div>';
       h += '<div class="box" style="margin:8px 0"><b>Find a family</b><p class="tsum" style="margin:2px 0">By child or parent name, or mobile. Make a sign-in code (8 digits, works once, lasts 7 days) and give it to the family in person, or see the app as they see it.</p>' +
         '<div class="bkf"><input id="mhQ" placeholder="Name or mobile" style="max-width:320px"></div><div class="chips"><button type="button" class="chip" id="mhFind">Search</button></div>' +
         (MHA.code ? '<p style="font-size:40px;font-weight:700;line-height:1.1;letter-spacing:.18em;margin:8px 0 2px">' + esc(MHA.code.code) + '</p><p class="tsum" style="margin:0">For ' + esc(MHA.code.family) + '. They open ' + esc(location.host) + '/member on their phone and type it. Works once, for ' + esc(MHA.code.days) + ' days.' + (S.open ? '' : ' <b>The Member Hub is closed, so it won’t work until it is opened.</b>') + '</p>' : '') +
         (MHA.fams ? (!MHA.fams.length ? '<p class="tsum">No family found.</p>' : MHA.fams.map(function (f) {
           return '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:6px 0;border-top:1px solid var(--line,#e5e5e5)"><span style="flex:1;min-width:200px"><b>' + esc(f.family) + '</b> <span class="tsum">' + esc(f.students.join(', ')) + ' · ' + esc(f.school) + '</span></span>' +
-            '<button type="button" class="chip" data-mhcode="' + esc(f.key) + '">Make a code</button><button type="button" class="chip" data-mhview="' + esc(f.key) + '">View as family</button></div>'; }).join('')) : '') + '</div>';
+            '<button type="button" class="chip" data-mhcode="' + esc(f.key) + '">Make a code</button><button type="button" class="chip" data-mhview="' + esc(f.key) + '">View as family</button>' + (j.settings && !j.settings.open ? ((j.settings.testers || []).indexOf(f.key) > -1 ? '<button type="button" class="chip" data-mhtest="' + esc(f.key) + '" data-on="">Tester \u2713 (take off)</button>' : '<button type="button" class="chip" data-mhtest="' + esc(f.key) + '" data-on="1">Let them test</button>') : '') + '</div>'; }).join('')) : '') + '</div>';
+      var RQ = j.requests || [], RQL = { absence: 'Absence', makeup: 'Make-up class', details: 'Update details', guardian: 'Add a guardian', pv: 'Private lesson', party: 'Birthday party', pno: 'Parents\u2019 Night Out', camp: 'Holiday camp', claim: 'Reward claim', deletion: 'Delete their Member Hub login' };
+      h += '<h3 class="sec">Requests from families</h3><p class="tsum" style="margin:0 0 4px">Sent from the app (absences, make-ups, detail changes, bookings, reward claims). Call or action them, then tap Done. Nothing is texted or emailed to the family.</p>' +
+        (!RQ.length ? '<p class="tsum">None yet.</p>' : RQ.map(function (r) { var d = r.data || {}; return '<div class="box" style="margin:4px 0;padding:8px 12px' + (r.status === 'done' ? ';opacity:.6' : '') + '"><b>' + esc(RQL[r.what] || r.what) + '</b> · ' + esc(r.student || r.family) + (r.family && r.student ? ' <span class="tsum">(' + esc(r.family) + ')</span>' : '') + ' <span class="pill">' + esc(r.school) + '</span> <span class="tsum">' + esc(when(r.at)) + '</span>' +
+          '<p class="tsum" style="margin:2px 0">' + Object.keys(d).filter(function (k) { return d[k]; }).map(function (k) { return '<b>' + esc(k) + ':</b> ' + esc(d[k]); }).join(' · ') + '</p>' +
+          (r.status === 'done' ? '<span class="tsum">Done by ' + esc(r.done_by || '?') + '</span> <button type="button" class="chip" data-mhreq="' + esc(r.id) + '" data-undo="1">Not done</button>' : '<button type="button" class="chip" data-mhreq="' + esc(r.id) + '">Done</button>') + '</div>'; }).join(''));
       var P = j.practice || [];
-      h += '<h3 class="sec">Practice videos</h3><p class="tsum" style="margin:0 0 4px">Sent by families from the app. Watch, then reply: the reply shows in the family’s app (no text or email).</p>' +
+      h += '<h3 class="sec">Practice videos</h3><p class="tsum" style="margin:0 0 4px">Sent by families from the app, most of them under one move of their child’s belt. Claude gives a first check (Achieved signs the move off, as in the hub); watch it and sign off or say keep practising. Replies show in the family’s app (no text or email).</p>' +
         (!P.length ? '<p class="tsum">None waiting.</p>' : P.map(function (p) {
-          return '<div class="box" style="margin:4px 0;padding:8px 12px' + (p.status === 'seen' ? ';opacity:.75' : '') + '"><b>' + esc(p.student) + '</b> <span class="pill">' + esc(p.school) + '</span>' + (p.belt ? ' <span class="pill">' + esc(p.belt) + '</span>' : '') + ' <span class="pill">' + (p.status === 'new' ? 'New' : 'Seen') + '</span> <span class="tsum">' + esc(when(p.at)) + '</span>' +
+          return '<div class="box" style="margin:4px 0;padding:8px 12px' + (p.status === 'seen' ? ';opacity:.75' : '') + '"><b>' + esc(p.student) + '</b> <span class="pill">' + esc(p.school) + '</span>' + (p.belt ? ' <span class="pill">' + esc(p.belt) + '</span>' : '') + ' <span class="pill">' + (p.status === 'new' ? 'New' : 'Seen') + '</span>' + (p.signed ? ' <span class="pill" style="background:#e6f6ec;color:#14532d">Signed off</span>' : '') + ' <span class="tsum">' + esc(when(p.at)) + '</span>' +
+            (p.move ? '<p style="margin:4px 0 0"><b>Move:</b> ' + esc(p.move) + '</p>' + (p.ai_verdict && p.ai_verdict !== 'error' ? '<p class="tsum" style="margin:2px 0">Claude check: <b>' + esc({ achieved: 'Achieved', work: 'Keep practising', unclear: 'Couldn\u2019t see it' }[p.ai_verdict] || p.ai_verdict) + '</b>' + (p.ai_feedback ? ' \u2014 ' + esc(p.ai_feedback) : '') + '</p>' : '<p class="tsum" style="margin:2px 0">No Claude check' + (p.ai_verdict === 'error' ? ' (it didn\u2019t answer)' : '') + '. Please review.</p>') +
+              (p.coach_verdict ? '<p class="tsum" style="margin:2px 0">Instructor: <b>' + (p.coach_verdict === 'achieved' ? 'Signed off' : 'Keep practising') + '</b> (' + esc(p.by_who || '') + ')</p>' : '') : '') +
             (p.note ? '<p class="tsum" style="margin:2px 0">Note: ' + esc(p.note) + '</p>' : '') + (p.feedback ? '<p class="tsum" style="margin:2px 0">Reply from ' + esc(p.by_who || '?') + ': ' + esc(p.feedback) + '</p>' : '') +
             '<div id="mhv' + esc(p.id) + '"></div><div class="chips"><button type="button" class="chip" data-mhwatch="' + esc(p.id) + '">Watch</button><button type="button" class="chip" data-mhreply="' + esc(p.id) + '">' + (p.feedback ? 'Change reply' : 'Reply') + '</button>' +
-            (p.status === 'new' ? '<button type="button" class="chip" data-mhst="' + esc(p.id) + '" data-st="seen">Mark seen</button>' : '') + '<button type="button" class="chip" data-mhst="' + esc(p.id) + '" data-st="archived">Archive</button></div></div>'; }).join(''));
+            (p.move ? '<button type="button" class="chip" data-mhcv="' + esc(p.id) + '" data-v="achieved">Sign off the move</button><button type="button" class="chip" data-mhcv="' + esc(p.id) + '" data-v="work">Keep practising</button>' : '') + (p.status === 'new' ? '<button type="button" class="chip" data-mhst="' + esc(p.id) + '" data-st="seen">Mark seen</button>' : '') + '<button type="button" class="chip" data-mhst="' + esc(p.id) + '" data-st="archived">Archive</button></div></div>'; }).join(''));
+      var CU = j.curriculum || []; // 9 Dec 2026: the belt curriculum copied from the hub (each move with its own clip)
+      if (CU.length) h += '<h3 class="sec">Belt curriculum</h3><p class="tsum" style="margin:0 0 4px">Copied from the hub’s Belt curriculum and Move tutorials. Families see the moves for their child’s belt; each clip plays just that move. A belt shows to families once it is published in the hub (staff preview shows every belt).</p><div class="box" style="padding:8px 12px">' +
+        CU.filter(function (c) { return c.moves; }).map(function (c) { return '<div style="display:flex;gap:8px;align-items:center;padding:3px 0"><b style="flex:1">' + esc(c.programme) + ' ' + esc(c.belt) + '</b><span class="tsum">' + c.moves + ' moves · ' + c.clips + ' clips</span><span class="pill">' + (c.published ? 'Published' : 'Not published') + '</span></div>'; }).join('') + '</div>';
       var V = j.videos || [];
       h += '<h3 class="sec">Grading videos</h3><p class="tsum" style="margin:0 0 4px">One video for each programme and belt, named as EFC names them. Families see the video for their child’s current belt. YouTube (unlisted) and Vimeo links play inside the app.</p>' +
         (!V.length ? '<p class="tsum">None yet.</p>' : V.map(function (v) {
@@ -1351,14 +1366,18 @@
         mhApi({ act: 'settings', sendCodes: on }).then(function (r) { after(r, on ? 'Sign-in texts are on.' : 'Sign-in texts are off.'); }); };
       var find = function () { var q = $('mhQ').value.trim(); MHA.q = q; mhApi({ act: 'famfind', q: q }).then(function (r) { if (!r.ok) return msg(r.error, true); MHA.fams = r.families || []; drawMhA(); if ($('mhQ')) $('mhQ').value = q; }); };
       $('mhFind').onclick = find; $('mhQ').onkeydown = function (e) { if (e.key === 'Enter') find(); }; if (MHA.q) $('mhQ').value = MHA.q;
+      each('[data-mhtest]', function (b) { b.onclick = function () { b.disabled = true; mhApi({ act: 'tester', key: b.dataset.mhtest, on: !!b.dataset.on }).then(function (r) { after(r, b.dataset.on ? 'They can now sign in (by text or a code) while the Member Hub is closed.' : 'Taken off the testers.'); }); }; });
       each('[data-mhcode]', function (b) { b.onclick = function () { b.disabled = true; mhApi({ act: 'code', key: b.dataset.mhcode }).then(function (r) { b.disabled = false; if (r && r.ok) { MHA.code = r; drawMhA(); } else msg((r && r.error) || 'No code made.', true); }); }; });
       each('[data-mhview]', function (b) { b.onclick = function () { var w = window.open('about:blank', '_blank'); mhApi({ act: 'viewas', key: b.dataset.mhview }).then(function (r) {
         if (!r || !r.ok) { if (w) w.close(); return msg((r && r.error) || 'Could not open.', true); } localStorage.setItem('amaMemberView', r.token); if (w) w.location = '/member/?view=1'; else location.href = '/member/?view=1'; }); }; });
+      each('[data-mhreq]', function (b) { b.onclick = function () { mhApi({ act: 'reqdone', id: b.dataset.mhreq, undo: !!b.dataset.undo }).then(function (r) { after(r); }); }; });
       each('[data-mhrev]', function (b) { b.onclick = function () { if (!confirm('Sign this phone out of the Member Hub? The family will need a new code.')) return; mhApi({ act: 'revoke', id: b.dataset.mhrev }).then(function (r) { after(r, 'Signed out.'); }); }; });
       each('[data-mhwatch]', function (b) { b.onclick = function () { b.disabled = true; mhApi({ act: 'watch', id: b.dataset.mhwatch }).then(function (r) { b.disabled = false; var box = $('mhv' + b.dataset.mhwatch);
         if (r && r.ok && r.url) box.innerHTML = '<video src="' + esc(r.url) + '" controls playsinline style="width:100%;max-width:480px;max-height:420px;border-radius:8px;margin:6px 0;background:#000"></video>'; else msg((r && r.error) || 'Could not open the video.', true); }); }; });
       each('[data-mhreply]', function (b) { b.onclick = function () { var p = P.find(function (x) { return String(x.id) === b.dataset.mhreply; }), t = prompt('Your reply to ' + (p ? p.student : 'the family') + ' (shows in their Member Hub app)', (p && p.feedback) || ''); if (t == null) return;
         mhApi({ act: 'practice', id: b.dataset.mhreply, status: 'seen', feedback: t }).then(function (r) { after(r, 'Reply saved.'); }); }; });
+      each('[data-mhcv]', function (b) { b.onclick = function () { b.disabled = true; // 9 Dec 2026: the instructor's verdict on a move video (overrides the Claude check)
+        mhApi({ act: 'practice', id: b.dataset.mhcv, status: 'seen', verdict: b.dataset.v }).then(function (r) { after(r); }); }; });
       each('[data-mhst]', function (b) { b.onclick = function () { var p = P.find(function (x) { return String(x.id) === b.dataset.mhst; });
         mhApi({ act: 'practice', id: b.dataset.mhst, status: b.dataset.st, feedback: (p && p.feedback) || '' }).then(function (r) { after(r); }); }; });
       each('[data-mhvedit]', function (b) { b.onclick = function () { var v = V.find(function (x) { return String(x.id) === b.dataset.mhvedit; }); if (!v) return;
@@ -2866,6 +2885,158 @@
         if (!pre && r && r.ok && r.cachedAt && !FC.ref[key]) { FC.ref[key] = 1; famNet(key).then(function (f) { delete FC.ref[key]; var a = fcClone(r); delete a.cachedAt; if (f && f.ok && JSON.stringify(f) !== JSON.stringify(a)) famRedraw(key); }, function () { delete FC.ref[key]; }); }
         return fcClone(r); }); }
     function famPrefetch(key) { if (!key || FC.mem[key] || FC.fly[key] || Date.now() - (FC.pre[key] || 0) < 600000) return; FC.pre[key] = Date.now(); famGet(key, true).catch(function () {}); }
+    /* ===== 9 Dec 2026 (Tate): AMA OS Control (remade from the Toolkit's Control page, better). =====
+       Every signed-in AMA OS screen reports which screen it is on (amaos-dash act beat: every 15 s, every 3 s while Control is open,
+       60 s when hidden) and runs commands sent from Control: open a screen, reload, update to the newest version, message (OK = read),
+       lock to a screen, follow me, keep awake, flash, snapshot, clear saved copies, sign out. Lock, follow and keep-awake are kept on the
+       device until turned off. Control itself is for Mark and Tate (permission diag; Mark can't send to Tate's screens). */
+    var CTLA = { dev: '', busy: false, last: 0, sig: '', timer: 0, fast: false, errs: [], ver: '', wake: null, leadAt: 0 };
+    function ctlLs(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { return null; } }
+    function ctlDev() { var d = ctlLs('amaosDevice'); if (!d) { try { d = crypto.randomUUID(); } catch (e) { d = 'd-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10); } ctlLs('amaosDevice', d); } return d; }
+    function ctlLabel() { var ua = navigator.userAgent || ''; return /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) || (/Macintosh/.test(ua) && 'ontouchend' in document) ? 'iPad' : /Android/.test(ua) ? (/Mobile/.test(ua) ? 'Android phone' : 'Android tablet') : /Macintosh|Mac OS X/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows' : /CrOS/.test(ua) ? 'Chromebook' : 'Device'; }
+    function ctlFlags() { return { lock: ctlLs('amaosLock') || null, follow: ctlLs('amaosFollow') || null, awake: ctlLs('amaosAwake') === '1' }; }
+    function ctlViewName(v) { v = String(v || ''); if (v === 'home') return 'Home'; if (v.indexOf('hub:') === 0) v = v.slice(4); return (I[v] && I[v].l) || v; }
+    window.addEventListener('error', function (e) { CTLA.errs.push(String((e && e.message) || 'Error').slice(0, 160) + (e && e.filename ? ' (' + String(e.filename).split('/').pop() + ':' + e.lineno + ')' : '')); if (CTLA.errs.length > 5) CTLA.errs.shift(); });
+    function ctlStart() {
+      if (CTLA.timer) return; CTLA.dev = ctlDev();
+      fetch('/', { method: 'HEAD', cache: 'no-store' }).then(function (r) { CTLA.ver = r.headers.get('etag') || r.headers.get('last-modified') || ''; }).catch(function () {});
+      CTLA.timer = setInterval(function () { ctlBeat(false); }, 1000); ctlAwake();
+      document.addEventListener('visibilitychange', function () { ctlAwake(); ctlBeat(true); });
+    }
+    function ctlBeat(force) {
+      if (CTLA.busy || !ME || !ME.perms) return;
+      var hid = document.visibilityState !== 'visible', gap = hid ? 60000 : CTLA.fast ? 3000 : 15000, f = ctlFlags(), sig = CUR + '|' + hid + '|' + JSON.stringify(f);
+      if (!force && sig === CTLA.sig && Date.now() - CTLA.last < gap) return;
+      CTLA.busy = true; CTLA.sig = sig; CTLA.last = Date.now();
+      var errs = CTLA.errs.slice(); CTLA.errs = [];
+      api('amaos-dash', { act: 'beat', device: CTLA.dev, view: CUR, title: ctlViewName(CUR), hidden: hid, label: ctlLabel(), flags: f, ver: CTLA.ver, errs: errs }).then(function (j) {
+        CTLA.busy = false; if (!j || !j.ok) return; CTLA.fast = !!j.fast;
+        (j.cmds || []).forEach(function (c) { ctlRun(c.id, c.cmd || {}); });
+        if (j.lead && f.follow && j.lead !== CUR && j.lead !== 'control') { ctlOpen(j.lead); }
+      }, function () { CTLA.busy = false; });
+    }
+    function ctlOpen(v) { v = String(v || ''); if (v.indexOf('hub:') === 0 && I[v.slice(4)]) hubCard(v.slice(4)); else if (I[v] && typeof osOpen === 'function') osOpen(v); else go(v); }
+    function ctlAck(id, extra) { var b = { act: 'cmdack', id: id }; if (extra) for (var k in extra) b[k] = extra[k]; return api('amaos-dash', b).catch(function () {}); }
+    function ctlBanner(t) { var b = document.createElement('div'); b.textContent = t; b.style.cssText = 'position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:2147483400;background:var(--panel);color:var(--ink);border:1px solid var(--line-2);border-radius:999px;padding:9px 16px;font-weight:700;font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.25)'; document.body.appendChild(b); setTimeout(function () { b.remove(); }, 3500); }
+    function ctlAwake() { if (ctlLs('amaosAwake') !== '1') { if (CTLA.wake) { try { CTLA.wake.release(); } catch (e) {} CTLA.wake = null; } return; }
+      if (CTLA.wake || document.hidden || !navigator.wakeLock) return; navigator.wakeLock.request('screen').then(function (w) { CTLA.wake = w; w.addEventListener('release', function () { CTLA.wake = null; }); }, function () {}); }
+    function ctlRun(id, c) {
+      switch (c.do) {
+        case 'reload': location.reload(); return;
+        case 'update': try { Object.keys(localStorage).forEach(function (k) { if (k.indexOf('osswr:') === 0) localStorage.removeItem(k); }); } catch (e) {} location.replace('/?u=' + Date.now()); return;
+        case 'clearcache': try { Object.keys(localStorage).forEach(function (k) { if (k.indexOf('amaosDash:') === 0 || k.indexOf('osswr:') === 0 || k === 'amaosMig') localStorage.removeItem(k); }); sessionStorage.removeItem('amaosDash'); } catch (e) {} location.reload(); return;
+        case 'open': if (c.view) { ctlBanner(c.from + ' opened ' + ctlViewName(c.view)); ctlOpen(c.view); } ctlBeat(true); return;
+        case 'message': {
+          var box = document.createElement('div'); box.setAttribute('role', 'alertdialog');
+          box.style.cssText = 'position:fixed;inset:0;z-index:2147483600;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(6,12,9,.72);backdrop-filter:blur(4px)';
+          box.innerHTML = '<div style="background:var(--panel);color:var(--ink);border:1px solid var(--line-2);border-radius:20px;max-width:520px;width:100%;padding:26px;box-shadow:0 20px 60px rgba(0,0,0,.5);text-align:center"><div style="font-size:13px;font-weight:800;color:var(--gold-ink);margin-bottom:10px">Message from ' + esc(c.from || 'AMA OS') + '</div><div style="font-size:clamp(20px,4.5vw,28px);font-weight:700;line-height:1.3;white-space:pre-wrap;margin-bottom:22px">' + esc(c.text || '') + '</div><button class="btn" style="min-width:160px">OK</button></div>';
+          document.body.appendChild(box); try { navigator.vibrate && navigator.vibrate([120, 60, 120]); } catch (e) {}
+          box.querySelector('button').onclick = function () { box.remove(); ctlAck(id); }; return; }
+        case 'signout': ctlLs('amaosLock', null); ctlLs('amaosFollow', null); $('outBtn').click(); return;
+        case 'follow': if (c.leader) { ctlLs('amaosFollow', String(c.leader)); ctlBanner('Following ' + (c.from || '')); } ctlBeat(true); return;
+        case 'unfollow': ctlLs('amaosFollow', null); ctlBanner('Stopped following'); ctlBeat(true); return;
+        case 'lock': if (c.view) { ctlLs('amaosLock', c.view); ctlOpen(c.view); ctlBanner('This screen is kept on ' + ctlViewName(c.view)); } ctlBeat(true); return;
+        case 'unlock': ctlLs('amaosLock', null); ctlBanner('Screen unlocked'); ctlBeat(true); return;
+        case 'awake': ctlLs('amaosAwake', c.on === false ? null : '1'); ctlAwake(); ctlBeat(true); return;
+        case 'buzz': { var st = document.createElement('style'); st.textContent = '@keyframes osflash{50%{border-color:transparent}}'; document.head.appendChild(st);
+          var fl = document.createElement('div'); fl.style.cssText = 'position:fixed;inset:0;z-index:2147483500;pointer-events:none;border:14px solid #ffd200;animation:osflash .35s steps(1) 8'; document.body.appendChild(fl); try { navigator.vibrate && navigator.vibrate(400); } catch (e) {} setTimeout(function () { fl.remove(); st.remove(); }, 3000); return; }
+        case 'snap': {
+          var shoot = function () { try { window.html2canvas(document.body, { scale: Math.min(1, 900 / Math.max(1, innerWidth)), width: innerWidth, height: innerHeight, x: scrollX, y: scrollY, logging: false, useCORS: true }).then(function (cv) { ctlAck(id, { img: cv.toDataURL('image/jpeg', .6) }); }, function () {}); } catch (e) {} };
+          if (window.html2canvas) shoot(); else { var sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/html2canvas-pro@1.5.8/dist/html2canvas-pro.min.js'; sc.onload = shoot; document.head.appendChild(sc); } return; }
+      }
+    }
+
+    /* ---- the Control screen ---- */
+    var CTL = { d: null, sel: {}, showOff: false, timer: 0, sent: {}, q: '' };
+    function ctlApi(b) { b.act = 'ctl'; return api('amaos-dash', b).catch(function () { return { ok: false, error: 'No answer just now.' }; }); }
+    function loadCtl() {
+      if (!CTL.d) $('tabCtl').innerHTML = '<h2 class="sec">Control</h2><p class="note">Loading screens…</p>';
+      ctlPull(); if (!CTL.timer) CTL.timer = setInterval(function () { if (CUR === 'control' && document.visibilityState === 'visible') ctlPull(); else if (CUR !== 'control') { clearInterval(CTL.timer); CTL.timer = 0; } }, 2500);
+    }
+    function ctlPull() { ctlApi({ op: 'list', hours: CTL.showOff ? 72 : 12 }).then(function (j) { if (CUR !== 'control') return; if (!j || !j.ok) { $('tabCtl').innerHTML = '<h2 class="sec">Control</h2><p class="msg err">' + esc((j && j.error) || 'Could not load the screens.') + '</p>'; return; }
+      CTL.d = j; (j.screens || []).forEach(function (s) { if (s.last && s.last.shown) delete CTL.sent[s.device_id]; }); var a = document.activeElement; if (a && $('tabCtl').contains(a) && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) { ctlCards(); return; } drawCtl(); }); }
+    function ctlStatus(s, now) { var a = now - s.at; return a < 25 && !s.hidden ? 'live' : a < 90 ? 'idle' : 'off'; }
+    function ctlAgo(t, now) { var x = Math.max(0, Math.round(now - t)); return x < 60 ? x + 's' : x < 3600 ? Math.round(x / 60) + ' min' : x < 86400 ? Math.round(x / 3600) + ' h' : Math.round(x / 86400) + ' d'; }
+    var CTLN = { reload: 'Reload', update: 'Update', message: 'Message', signout: 'Sign out', follow: 'Follow', unfollow: 'Stop following', lock: 'Lock', unlock: 'Unlock', snap: 'Snapshot', awake: 'Keep awake', buzz: 'Flash', clearcache: 'Fresh data' };
+    function ctlCmdText(c) { return c.do === 'open' ? 'Open ' + ctlViewName(c.view) : c.do === 'lock' ? 'Lock to ' + ctlViewName(c.view) : c.do === 'awake' && c.on === false ? 'Let sleep' : c.do === 'message' ? 'Message: “' + String(c.text || '').slice(0, 40) + '”' : (CTLN[c.do] || c.do); }
+    function ctlVis() { var j = CTL.d || {}, now = j.now || Date.now() / 1000, q = CTL.q.toLowerCase();
+      return (j.screens || []).filter(function (s) { return (CTL.showOff || ctlStatus(s, now) !== 'off' || CTL.sel[s.device_id]) && (!q || (s.name + ' ' + s.label + ' ' + ctlViewName(s.view)).toLowerCase().indexOf(q) > -1); }); }
+    function ctlCards() {
+      var j = CTL.d || {}, now = j.now || Date.now() / 1000, vis = ctlVis(), box = $('ctlList'); if (!box) return;
+      var newest = {}; (j.screens || []).forEach(function (s) { if (s.ver && ctlStatus(s, now) !== 'off') newest[s.ver] = (newest[s.ver] || 0) + 1; });
+      var mineVer = CTLA.ver, people = {};
+      vis.forEach(function (s) { (people[s.name || s.email] = people[s.name || s.email] || []).push(s); });
+      var names = Object.keys(people).sort(function (a, b) { return a.localeCompare(b); });
+      var live = (j.screens || []).filter(function (s) { return ctlStatus(s, now) === 'live'; }).length, idle = (j.screens || []).filter(function (s) { return ctlStatus(s, now) === 'idle'; }).length;
+      $('ctlCount').innerHTML = '<b>' + live + '</b> live · ' + idle + ' idle · ' + new Set((j.screens || []).filter(function (s) { return ctlStatus(s, now) !== 'off'; }).map(function (s) { return s.email; })).size + ' people';
+      box.innerHTML = !names.length ? '<p class="note">No one has AMA OS open right now.' + ((j.screens || []).length ? ' Tick “Earlier screens” to see the rest.' : '') + '</p>' : names.map(function (n) { var L = people[n];
+        return '<div class="ctl-p"><h3>' + esc(n) + '</h3>' + (L.length > 1 ? '<button type="button" class="lnk" data-ctlall="' + esc(n) + '">Pick all ' + L.length + '</button>' : '') + '</div><div class="ctl-g">' + L.map(function (s) {
+          var st = ctlStatus(s, now), f = s.flags || {}, last = s.last, ack = '', sent = CTL.sent[s.device_id], old = mineVer && s.ver && s.ver !== mineVer;
+          if (last && now - last.at < 600) ack = last.read ? '<span class="ctl-ack">✓✓ ' + esc(ctlCmdText(last.cmd)) + ' read</span>' : last.shown ? '<span class="ctl-ack">✓ ' + esc(ctlCmdText(last.cmd)) + '</span>' : '<span class="ctl-ack w">Sending ' + esc(ctlCmdText(last.cmd)) + '…</span>';
+          else if (sent) ack = '<span class="ctl-ack w">Sending ' + esc(sent) + '…</span>';
+          var b = []; if (f.lock) b.push('<span class="pill">Locked: ' + esc(ctlViewName(f.lock)) + '</span>'); if (f.follow) b.push('<span class="pill">Following</span>'); if (f.awake) b.push('<span class="pill">Kept awake</span>'); if (old) b.push('<span class="pill" style="background:var(--warn-bg);border-color:var(--warn-line)">Older version</span>');
+          if ((s.errs || []).length) b.push('<span class="pill" style="background:var(--hot-bg);border-color:var(--hot-line)" title="' + esc((s.errs || []).join('\n')) + '">' + s.errs.length + ' error' + (s.errs.length === 1 ? '' : 's') + '</span>');
+          return '<button type="button" class="ctl-s' + (CTL.sel[s.device_id] ? ' on' : '') + (st === 'off' ? ' off' : '') + '" data-ctld="' + esc(s.device_id) + '"><span class="ctl-tick"></span>' +
+            '<div class="ctl-top"><span class="ctl-dot ' + st + '"></span><b>' + esc(s.label || 'Device') + '</b>' + (s.device_id === CTLA.dev ? '<span class="pill">This screen</span>' : '') + (s.tate && !/^tate/i.test(String(ME.name || '')) ? '<span class="pill">Tate’s</span>' : '') + '</div>' +
+            '<div class="ctl-v">' + esc(ctlViewName(s.view) || 'AMA OS') + '</div><div class="tsum">' + (st === 'live' ? 'On it for ' + ctlAgo(s.since, now) : s.hidden ? 'In the background · ' + ctlAgo(s.at, now) + ' ago' : 'Seen ' + ctlAgo(s.at, now) + ' ago') + '</div>' +
+            '<div class="ctl-st">' + ack + '</div>' + (b.length ? '<div class="ctl-b">' + b.join('') + '</div>' : '') +
+            (s.snap_at ? '<span class="ctl-snap" data-ctlsnap="' + esc(s.device_id) + '">Snapshot · ' + ctlAgo(s.snap_at, now) + ' ago</span>' : '') + '</button>'; }).join('') + '</div>'; }).join('');
+      Array.prototype.forEach.call(box.querySelectorAll('[data-ctld]'), function (b) { b.onclick = function (e) { if (e.target.closest('[data-ctlsnap]')) return; var d = b.dataset.ctld; if (CTL.sel[d]) delete CTL.sel[d]; else CTL.sel[d] = 1; ctlCards(); ctlTray(); }; });
+      Array.prototype.forEach.call(box.querySelectorAll('[data-ctlsnap]'), function (b) { b.onclick = function (e) { e.stopPropagation(); ctlSnapOpen(b.dataset.ctlsnap); }; });
+      Array.prototype.forEach.call(box.querySelectorAll('[data-ctlall]'), function (b) { b.onclick = function () { people[b.dataset.ctlall].forEach(function (s) { CTL.sel[s.device_id] = 1; }); ctlCards(); ctlTray(); }; });
+      ctlTray(); ctlLog();
+    }
+    function ctlPicked() { return ((CTL.d || {}).screens || []).filter(function (s) { return CTL.sel[s.device_id]; }); }
+    function ctlTray() { var p = ctlPicked(), t = $('ctlPick'); if (!t) return;
+      t.innerHTML = p.length ? 'Sending to <b>' + esc(p.map(function (s) { return (s.name || '').split(' ')[0] + ' (' + (s.label || 'device') + ')'; }).join(', ')) + '</b>' : 'Tap screens to pick them, or pick a group: <button type="button" class="lnk" data-ctlpg="live">everyone live</button> · <button type="button" class="lnk" data-ctlpg="old">older versions</button> · <button type="button" class="lnk" data-ctlpg="err">screens with errors</button>';
+      Array.prototype.forEach.call(t.querySelectorAll('[data-ctlpg]'), function (b) { b.onclick = function () { var j = CTL.d || {}, now = j.now; (j.screens || []).forEach(function (s) { var g = b.dataset.ctlpg, on = ctlStatus(s, now) !== 'off';
+        if (on && (g === 'live' ? s.device_id !== CTLA.dev : g === 'old' ? CTLA.ver && s.ver && s.ver !== CTLA.ver : (s.errs || []).length)) CTL.sel[s.device_id] = 1; }); ctlCards(); }; });
+      Array.prototype.forEach.call($('tabCtl').querySelectorAll('[data-ctlgo]'), function (b) { b.disabled = !p.length; }); }
+    function ctlLog() { var j = CTL.d || {}, now = j.now || Date.now() / 1000, el = $('ctlLog'); if (!el) return;
+      el.innerHTML = (j.log || []).slice(0, 15).map(function (l) { return '<div class="ctl-l"><span class="tsum" style="min-width:56px">' + ctlAgo(l.at, now) + ' ago</span><span style="flex:1">' + esc(ctlCmdText(l.cmd)) + ' → ' + esc((l.name || '?').split(' ')[0] + ' (' + (l.label || '') + ')') + '</span><span class="tsum">' + (l.read ? '✓✓ read' : l.shown ? '✓ done' : 'waiting') + ' · ' + esc(String(l.by_name || '').split(' ')[0]) + '</span></div>'; }).join('') || '<p class="tsum">Nothing sent yet.</p>'; }
+    function ctlSend(cmd, label) { var ids = Object.keys(CTL.sel); if (!ids.length) return;
+      ctlApi({ op: 'send', devices: ids, cmd: cmd }).then(function (r) { if (!r || !r.ok) { msg((r && r.error) || 'Not sent.', 'err'); return; }
+        ids.forEach(function (d) { CTL.sent[d] = label; }); msg(label + ' sent to ' + r.sent + ' screen' + (r.sent === 1 ? '' : 's') + (r.skipped ? ' (' + r.skipped + ' of Tate’s skipped)' : '') + '. It arrives within a few seconds.'); ctlPull(); }); }
+    function ctlSnapOpen(dev) { ctlApi({ op: 'snap', device: dev }).then(function (r) { if (!r || !r.img) { msg('No snapshot yet.', 'err'); return; }
+      var s = ((CTL.d || {}).screens || []).find(function (x) { return x.device_id === dev; }) || {}, ov = document.createElement('div');
+      ov.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.75);display:flex;align-items:center;justify-content:center;padding:16px';
+      ov.innerHTML = '<div style="background:var(--panel);border-radius:16px;padding:12px;max-width:min(96vw,1000px);max-height:94vh;overflow:auto"><div style="display:flex;gap:8px;align-items:center;margin-bottom:8px"><b style="flex:1">' + esc((s.name || '') + ' · ' + (s.label || '') + ' · ' + ctlAgo(r.at, Date.now() / 1000) + ' ago') + '</b><button type="button" class="chip" data-a>Take another</button><button type="button" class="chip" data-x>Close</button></div><img alt="Their screen" style="max-width:100%;border-radius:8px;display:block" src="' + r.img + '"></div>';
+      document.body.appendChild(ov); ov.onclick = function (e) { if (e.target === ov) ov.remove(); }; ov.querySelector('[data-x]').onclick = function () { ov.remove(); };
+      ov.querySelector('[data-a]').onclick = function () { ov.remove(); CTL.sel = {}; CTL.sel[dev] = 1; ctlSend({ do: 'snap' }, 'Snapshot'); ctlWaitSnap(dev, Date.now() / 1000); }; }); }
+    function ctlWaitSnap(dev, since) { var n = 0, t = setInterval(function () { n++; ctlApi({ op: 'snap', device: dev }).then(function (r) { if (r && r.at >= since - 2) { clearInterval(t); ctlSnapOpen(dev); } else if (n > 15) { clearInterval(t); msg('No snapshot came back: the screen may be asleep.', 'err'); } }); }, 2000); }
+    function drawCtl() {
+      var el = $('tabCtl'), views = Object.keys(I).filter(function (id) { return I[id].os || I[id].os2 || I[id].h !== undefined; }).sort(function (a, b) { return I[a].l.localeCompare(I[b].l); });
+      var opts = '<option value="home">Home</option>' + views.map(function (id) { return '<option value="' + esc(id) + '">' + esc(I[id].l) + '</option>'; }).join('');
+      el.innerHTML = '<style>.ctl-bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:6px 0 10px}.ctl-bar input[type=search]{flex:1;min-width:160px}.ctl-p{display:flex;align-items:center;gap:10px;margin:14px 0 6px}.ctl-p h3{margin:0;font-size:15px}.ctl-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}' +
+        '.ctl-s{position:relative;text-align:left;background:var(--panel);border:1.5px solid var(--line);border-radius:14px;padding:12px 12px 10px;color:var(--ink);font:inherit;cursor:pointer;min-height:118px}.ctl-s.on{border-color:var(--green);box-shadow:0 0 0 3px color-mix(in srgb,var(--green) 25%,transparent)}.ctl-s.off{opacity:.55}' +
+        '.ctl-tick{position:absolute;right:10px;top:10px;width:20px;height:20px;border-radius:50%;border:2px solid var(--line-2)}.ctl-s.on .ctl-tick{background:var(--green);border-color:var(--green)}.ctl-s.on .ctl-tick::after{content:"✓";color:#fff;font-size:12px;font-weight:900;display:block;text-align:center;line-height:16px}' +
+        '.ctl-top{display:flex;align-items:center;gap:6px;padding-right:24px}.ctl-dot{width:9px;height:9px;border-radius:50%;background:#999}.ctl-dot.live{background:#22c55e;box-shadow:0 0 0 3px #22c55e33}.ctl-dot.idle{background:#f5b301}.ctl-v{font-weight:800;margin:6px 0 2px}.ctl-st{min-height:18px;margin-top:4px}.ctl-ack{font-size:12px;font-weight:700;color:var(--green)}.ctl-ack.w{color:var(--gold-ink)}.ctl-b{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}.ctl-snap{display:inline-block;margin-top:6px;font-size:12px;font-weight:700;text-decoration:underline}' +
+        '.ctl-tray{position:sticky;bottom:0;z-index:5;background:var(--panel);border:1px solid var(--line-2);border-radius:16px;padding:12px;margin-top:14px;box-shadow:0 -6px 24px rgba(0,0,0,.12)}.ctl-tray .r{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;align-items:center}.ctl-tray textarea{flex:1;min-width:200px;min-height:44px}.ctl-l{display:flex;gap:10px;padding:5px 0;border-top:1px solid var(--line);font-size:13px}</style>' +
+        '<h2 class="sec">Control</h2><p class="note"><b>Testing.</b> Every AMA OS screen that is open, live. Pick screens, then open a screen on them, send a message (they tap OK so you know it was read), keep them on one screen, have them follow you, get a snapshot, or fix a stuck screen (reload, newest version, fresh data). Mark and Tate only. Only AMA OS screens: the Toolkit has its own Control.</p>' +
+        '<div class="ctl-bar"><span id="ctlCount"></span><input type="search" id="ctlQ" placeholder="Find a person, device or screen" value="' + esc(CTL.q) + '"><label class="tsum"><input type="checkbox" id="ctlOff"' + (CTL.showOff ? ' checked' : '') + '> Earlier screens</label><button type="button" class="lnk" id="ctlClear">Clear picks</button></div>' +
+        '<div id="ctlList"></div>' +
+        '<div class="ctl-tray"><div id="ctlPick"></div>' +
+        '<div class="r"><select id="ctlView">' + opts + '</select><button type="button" class="btn" data-ctlgo="open">Open screen</button><button type="button" class="chip" data-ctlgo="lock">Keep on this screen</button><button type="button" class="chip" data-ctlgo="unlock">Unlock</button></div>' +
+        '<div class="r"><textarea id="ctlMsg" maxlength="500" placeholder="Message to show on their screen, e.g. Can you check the front desk?"></textarea><button type="button" class="btn" data-ctlgo="message">Send message</button></div>' +
+        '<div class="r"><button type="button" class="chip" data-ctlgo="follow">Follow me</button><button type="button" class="chip" data-ctlgo="unfollow">Stop following</button><button type="button" class="chip" data-ctlgo="snap">See screen</button><button type="button" class="chip" data-ctlgo="buzz">Flash</button><button type="button" class="chip" data-ctlgo="awake">Keep awake</button><button type="button" class="chip" data-ctlgo="sleep">Let sleep</button></div>' +
+        '<div class="r"><span class="tsum">Fix a stuck screen:</span><button type="button" class="chip" data-ctlgo="reload">Reload</button><button type="button" class="chip" data-ctlgo="update">Newest version</button><button type="button" class="chip" data-ctlgo="clearcache">Fresh data</button><button type="button" class="chip" data-ctlgo="signout" style="color:var(--err)">Sign out</button></div></div>' +
+        '<h3 class="sec">Sent lately</h3><div id="ctlLog"></div>';
+      $('ctlQ').oninput = function () { CTL.q = this.value; ctlCards(); };
+      $('ctlOff').onchange = function () { CTL.showOff = this.checked; ctlPull(); };
+      $('ctlClear').onclick = function () { CTL.sel = {}; ctlCards(); };
+      $('ctlMsg').onkeydown = function (e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); el.querySelector('[data-ctlgo=message]').click(); } };
+      Array.prototype.forEach.call(el.querySelectorAll('[data-ctlgo]'), function (b) { b.onclick = function () { var k = b.dataset.ctlgo, v = $('ctlView'), vn = v.selectedOptions[0].textContent;
+        if (k === 'open') return ctlSend({ do: 'open', view: v.value }, 'Open ' + vn);
+        if (k === 'lock') return ctlSend({ do: 'lock', view: v.value }, 'Lock to ' + vn);
+        if (k === 'message') { var t = $('ctlMsg').value.trim(); if (!t) return $('ctlMsg').focus(); $('ctlMsg').value = ''; return ctlSend({ do: 'message', text: t }, 'Message'); }
+        if (k === 'follow') return ctlSend({ do: 'follow', leader: CTLA.dev || ctlDev() }, 'Follow me');
+        if (k === 'awake') return ctlSend({ do: 'awake', on: true }, 'Keep awake');
+        if (k === 'sleep') return ctlSend({ do: 'awake', on: false }, 'Let sleep');
+        if (k === 'signout' && !confirm('Sign out the picked screens? They will need to sign in again.')) return;
+        if (k === 'snap') { var ids = Object.keys(CTL.sel); ctlSend({ do: 'snap' }, 'Snapshot'); if (ids.length === 1) ctlWaitSnap(ids[0], Date.now() / 1000); return; }
+        ctlSend({ do: k }, CTLN[k] || k); }; });
+      ctlCards();
+    }
     window.AMAOS_HUBACT = function (b) {
       b = b || {}; var kind = String(b.kind || '');
       if (kind === 'family' && b.key && Object.keys(b).every(function (k) { return k === 'kind' || k === 'key'; })) return famGet(String(b.key));
