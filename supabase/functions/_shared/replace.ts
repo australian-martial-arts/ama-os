@@ -38,12 +38,15 @@ async function buildDep(): Promise<DepPart> {
   const busy = ro.filter((r) => Number(r.Employee)).map((r) => ({ emp: Number(r.Employee), start: Number(r.StartTime), end: Number(r.EndTime) }));
   const leave = lv.map((l) => ({ emp: Number(l.Employee), start: Number(l.Start) || Math.floor(new Date(s(l.DateStart)).getTime() / 1000), end: Number(l.End) || Math.floor(new Date(s(l.DateEnd)).getTime() / 1000) + 86399 }));
   // 9 Dec 2026: each open offer's invitations (Deputy v2): waiting or declined per person. Deputy doesn't record whether someone opened it.
-  const inv: DepPart["inv"] = {};
+  const inv: DepPart["inv"] = {}, raw: Record<string, string> = {};
   await Promise.all(offers.map((o) => Number(o.roster_id)).filter((rid) => state[String(rid)]?.open).slice(0, 15).map(async (rid) => {
     try { const j = await depV2("shifts/" + rid + "/open:invitations", null, "GET"), d = (Array.isArray(j.data) ? j.data : []) as Record<string, unknown>[];
+      // TEMP 9 Dec 2026: what Deputy answers, to see where a decline shows (removed once known)
+      const c2 = await depV2("shifts/" + rid + "/open:statusCounts", null, "GET").catch((e) => ({ err: String(e).slice(0, 200) }));
+      raw[String(rid)] = JSON.stringify({ inv: j, counts: c2 }).slice(0, 1500);
       inv[String(rid)] = Object.fromEntries(d.map((x) => [String((x.employee as { id?: number })?.id ?? 0), String(x.status ?? "AWAITING") === "DECLINED" ? "declined" : "waiting"])); }
     catch (e) { console.log("repl inv " + rid + " " + String(e).slice(0, 120)); } }));
-  const out: DepPart = { at: Date.now(), shifts, busy, leave, people: m.people, state, inv };
+  const out: DepPart = { at: Date.now(), shifts, busy, leave, people: m.people, state, inv, raw } as DepPart;
   await sql`insert into ama_os.cache (key, data, at) values ('repl_dep', ${sql.json(out as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`;
   return out;
 }
