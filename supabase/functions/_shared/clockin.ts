@@ -2,7 +2,7 @@
 // A staff member types their name on the tablet; if Deputy has them rostered today (or they are clocked in), a button shows at the
 // top. They enter their own AMA OS PIN (the hub mobile + PIN sign-in, checked by the hub with its lockouts, the same check as the
 // AMA OS sign-in page), and AMA OS starts or ends their Deputy timesheet with the project's DEPUTY_TOKEN.
-// Until Mark says, only Mark and Tate see the button; the check-in rule clockAll opens it to every active staff member.
+// On for every active staff member (9 Dec 2026, Tate); with the check-in rule clockAll off, only Mark and Tate see the button.
 import { sql } from "./amaos.ts";
 import { AU } from "./au.ts";
 import { dep, depQuery, meta } from "./deputy.ts";
