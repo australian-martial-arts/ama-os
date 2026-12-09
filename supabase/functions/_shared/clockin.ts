@@ -49,7 +49,7 @@ async function endTs(id: number): Promise<TS> {
 
 // 9 Dec 2026: the app's people and areas kept in AMA OS's cache for 10 minutes, so a fresh copy of the function doesn't wait on it
 let MC: { at: number; app: App; v: Meta } | null = null;
-async function meta(): Promise<Meta> { const a = await clockApp(); if (MC && MC.app === a && Date.now() - MC.at < 300000) return MC.v;
+async function meta(): Promise<Meta> { const a = await clockApp(); if (MC && MC.app === a && Date.now() - MC.at < (a === "matside" ? 60000 : 300000)) return MC.v;
   const v = a === "matside" ? await msMeta() : await cached("clk_meta", 600, () => depMeta()) as Meta; MC = { at: Date.now(), app: a, v }; return v; }
 
 const TZ = "Australia/Sydney";
@@ -91,7 +91,10 @@ async function employeeOf(name: string) {
 let DAY: { at: number; day: string; app: App; ro: Record<string, unknown>[]; ts: Record<string, unknown>[] } | null = null;
 async function today(fresh = false) { // today's roster and open timesheets (90 seconds, so typing a name doesn't call Deputy each time)
   const a = await clockApp(), d0 = ymd(new Date()), d = a === "matside" ? "ms_" + d0 : d0; // Matside's copy is kept apart from Deputy's
-  if (!fresh && DAY && DAY.day === d && DAY.app === a && Date.now() - DAY.at < 60000) return DAY;
+  if (!fresh && DAY && DAY.day === d && DAY.app === a && Date.now() - DAY.at < (a === "matside" ? 5000 : 60000)) return DAY;
+  // 9 Dec 2026 (Tate: who is working should be instant): Matside lives in this database and answers in ~20 ms, so it is always read live
+  if (a === "matside") { const j = await msJ(sql`select ama_ms.ms_today(${d0}::date) as j`) as { ro: Record<string, unknown>[]; ts: Record<string, unknown>[] };
+    DAY = { at: Date.now(), day: d, app: a, ro: j.ro ?? [], ts: j.ts ?? [] }; return DAY; }
   const load = async () => { if (a === "matside") { const j = await msJ(sql`select ama_ms.ms_today(${d0}::date) as j`) as { ro: Record<string, unknown>[]; ts: Record<string, unknown>[] }; return { ro: j.ro ?? [], ts: j.ts ?? [] }; }
     const [ro, ts] = await Promise.all([depQuery("Roster", { s1: { field: "Date", type: "eq", data: d0 } }), depQuery("Timesheet", { s1: { field: "Date", type: "eq", data: d0 } })]);
     return { ro: ro ?? [], ts: (ts ?? []).filter((t) => !t.Discarded) }; };
