@@ -100,6 +100,9 @@
   .form h2{margin:0 0 4px;font-size:24px;text-align:center} .form p{margin:0 0 12px;color:var(--sub);text-align:center}
   .form label{display:block;color:var(--sub);font-size:15px;margin-top:12px} .form input{width:100%;background:var(--bg);border:1.5px solid var(--line2);border-radius:12px;padding:13px 14px;font-size:20px;margin-top:4px;user-select:text;-webkit-user-select:text}
   .form .two{display:flex;gap:10px} .form .two>*{flex:1} .form .err{text-align:left}
+  .clk{display:flex;align-items:center;gap:14px;width:100%;text-align:left;background:#14324f;border:1.5px solid #3f7cb8;border-radius:14px;padding:14px 16px;margin-bottom:14px}
+  .clk .ic{flex:none;width:46px;height:46px;border-radius:50%;background:#1f4c78;display:grid;place-items:center} .clk b{display:block;font-size:19px;font-weight:600} .clk span span{font-size:15px;color:#b9cde2}
+  .clk .go{flex:none;margin-left:auto;background:var(--green);color:#fff;border-radius:10px;padding:12px 18px;font-weight:600;font-size:17px;white-space:nowrap} .clk.out .go{background:#8e3a2f}
   .rp .ph{border:1px solid var(--line2);color:var(--sub);border-radius:10px;padding:6px 10px;font-size:14px}
   @media (max-width:600px){ .k{height:52px;font-size:21px} .k.wide{font-size:16px} .row .tm{width:72px;font-size:16px} .bar .dev{display:none} .bar .t{font-size:17px} .ci{padding:11px 14px} }
 </style>
@@ -113,6 +116,8 @@
 <input type="file" id="camIn" accept="image/*" capture="user" hidden>
 <dialog id="pinDlg"><h3>Staff PIN</h3><p>Enter the staff PIN.</p><div class="pin" id="pinDots"></div><div class="err" id="pinErr"></div>
   <div class="keys" id="pinKeys"></div><button class="done-btn" id="pinCancel">Cancel</button></dialog>
+<dialog id="clkDlg"><h3 id="clkT">Clock in?</h3><p id="clkP"></p><div class="pin" id="clkDots"></div><div class="err" id="clkErr"></div>
+  <div class="keys" id="clkKeys"></div><button class="done-btn" id="clkCancel">Cancel</button></dialog>
 <script>
 'use strict';
 (function () {
@@ -124,13 +129,14 @@
   const t12 = (hhmm) => { const [h, m] = String(hhmm || '').split(':').map(Number); if (isNaN(h)) return ''; return ((h % 12) || 12) + ':' + String(m || 0).padStart(2, '0') + ' ' + (h < 12 ? 'AM' : 'PM'); };
   const STAR = '<svg width="20" height="20" viewBox="0 0 24 24" fill="#f5c518"><path d="M12 2.5l2.9 6 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.2 1.3-6.6L2.5 9.3l6.6-.8z"/></svg>';
   const TICK = '<svg width="54" height="54" viewBox="0 0 24 24" fill="none" stroke="#2f9e4f" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12.5l5 5L19.5 6"/></svg>';
+  const CLOCK = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#e3ecf5" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
   const CROSS = '<svg width="50" height="50" viewBox="0 0 24 24" fill="none" stroke="#e5483b" stroke-width="2.4" stroke-linecap="round"><path d="M5.5 5.5l13 13M18.5 5.5l-13 13"/></svg>';
   const NOBOOK = 'This session can’t be booked at the kiosk. Please speak to a member of staff.';
   // view: pair | idle | typing | loading | people | sessions | thanks | stop | staff
   const RULES = { closeAfter: 15, staffMinutes: 3, clearAfter: 20, idleAfter: 45, offlineHours: 2, offlineNames: true, newHere: true };
   const rule = (k) => (st && st.rules && st.rules[k] !== undefined ? st.rules[k] : RULES[k]);
   const SK = 'amaCheckinState', NK = 'amaCheckinNames';
-  let device = localStorage.getItem(KEY) || '', st = null, view = 'idle', typed = '', person = null, list = [], found = [], msg = '', sub = '', starsHtml = '', staff = null, staffAt = 0, idle = Date.now(), online = navigator.onLine !== false;
+  let device = localStorage.getItem(KEY) || '', st = null, view = 'idle', typed = '', person = null, list = [], found = [], clk = [], msg = '', sub = '', starsHtml = '', staff = null, staffAt = 0, idle = Date.now(), online = navigator.onLine !== false;
 
   async function call(body) {
     const r = await fetch(URL_, { method: 'POST', headers: { 'content-type': 'application/json', apikey: CFG.supabaseAnonKey || '', Authorization: 'Bearer ' + (CFG.supabaseAnonKey || '') },
@@ -232,22 +238,25 @@
     $('kb').onclick = (e) => { const b = e.target.closest('button'); if (b) key(b.dataset.k); };
     reset();
   }
-  const finished = () => view === 'thanks' || view === 'stop';
+  const finished = () => view === 'thanks' || view === 'stop' || view === 'clocked';
   function key(k) {
     if (view === 'staff' || view === 'pair' || view === 'newhere') return;
     if (k === 'go') { if (finished()) reset(); else search(); return; }
     if (finished()) typed = '';
     typed = k === 'del' ? typed.slice(0, -1) : (typed + k).replace(/^ +/, '').replace(/ {2,}/g, ' ').slice(0, 40);
-    person = null; found = []; list = []; view = typed ? 'typing' : 'idle'; draw();
+    person = null; found = []; clk = []; list = []; view = typed ? 'typing' : 'idle'; draw();
   }
-  function reset() { view = 'idle'; typed = ''; person = null; list = []; found = []; msg = sub = starsHtml = ''; draw(); }
+  function reset() { if ($('clkDlg').open) $('clkDlg').close(); view = 'idle'; typed = ''; person = null; list = []; found = []; clk = []; msg = sub = starsHtml = ''; draw(); }
   function stop(title, text) { view = 'stop'; msg = title; sub = text; typed = ''; chime('bad'); draw(); }
   function sesBtn(c) { return c.signed ? '<span class="ckd">✓ Checked in</span>' : '<button class="ci" data-ci="' + esc(c.id) + '">Check in</button>'; }
   function draw() {
     if (view === 'pair' || view === 'staff' || view === 'newhere') return;
     let h = '<div class="box' + (typed ? '' : ' ph') + '">' + (typed ? esc(typed) : 'Type your name') + '</div><div class="content" id="content">';
     if (view === 'loading') h += '<div class="empty">Searching…</div>';
-    if (view === 'people') h += found.length ? found.map((p) => '<button class="who" data-id="' + esc(p.id) + '">' + avatar(p.id, p.name) + '<span><b>' + esc(p.name) + '</b><span>' + esc(p.prog || '') + (p.away ? (p.prog ? ' · ' : '') + esc(p.away) : '') + '</span></span></button>').join('')
+    // 9 Dec 2026: a staff member who typed their name and is rostered today (or clocked in) gets a Deputy clock button at the top
+    if (view === 'people') h += clk.map((c, i) => '<button class="clk' + (c.can === 'out' ? ' out' : '') + '" data-clk="' + i + '"><span class="ic">' + CLOCK + '</span><span><b>' + esc(c.name) + '</b><span>' +
+      esc(c.can === 'out' ? 'Clocked in since ' + c.since + (c.school ? ' at ' + c.school : '') : 'Rostered ' + c.when + (c.school ? ' at ' + c.school : '')) + '</span></span><span class="go">' + (c.can === 'out' ? 'Clock out' : 'Clock in') + '</span></button>').join('');
+    if (view === 'people') h += found.length || clk.length ? found.map((p) => '<button class="who" data-id="' + esc(p.id) + '">' + avatar(p.id, p.name) + '<span><b>' + esc(p.name) + '</b><span>' + esc(p.prog || '') + (p.away ? (p.prog ? ' · ' : '') + esc(p.away) : '') + '</span></span></button>').join('')
       : '<div class="empty">We couldn’t find that name. Check the spelling, or speak to a member of staff.</div>';
     if (view === 'sessions') h += list.length ? list.map((c) => '<div class="ses' + (c.signed ? ' done' : '') + '"><span class="l">' + esc(String(c.name || '?').trim()[0].toUpperCase()) + '</span><div class="i"><b>' + esc(c.name) + '</b><span>' + t12(c.start) + ' – ' + t12(c.end || c.start) + '</span></div>' + sesBtn(c) + '</div>').join('')
       : '<div class="empty">Hi ' + esc(first(person && person.name)) + ', there are no sessions left to check in to today. Please speak to a member of staff.</div>';
@@ -259,11 +268,13 @@
           '<button class="done-btn" id="imDone">I’m done</button></div>';
       else h += '<button class="done-btn" id="imDone">I’m done</button>';
     }
+    if (view === 'clocked') h += '<div class="card big">' + TICK + '<h2>' + esc(msg) + '</h2><p>' + esc(sub) + '</p></div>';
     if (view === 'stop') h += '<div class="card big">' + CROSS + '<h2>' + esc(msg) + '</h2><p>' + esc(sub) + '</p></div>';
     h += '</div>' + (view === 'idle' && rule('newHere') ? '<button class="newhere" id="newHere">New here? Register your interest</button>' : '');
     col.innerHTML = h;
     const go = $('goKey'); if (go) { go.textContent = finished() ? 'Clear' : 'Search'; go.classList.toggle('dim', !finished() && typed.replace(/ /g, '').length < 2); }
     $('content').onclick = (e) => {
+      const ck = e.target.closest('[data-clk]'); if (ck) { clockGo(clk[Number(ck.dataset.clk)]); return; }
       const w = e.target.closest('.who[data-id]'); if (w) { openPerson(w.dataset.id, w.querySelector('b').textContent); return; }
       const b = e.target.closest('[data-ci]'); if (b) { b.classList.add('busy'); checkIn(b.dataset.ci); return; }
       if (e.target.closest('#imDone')) reset(); };
@@ -273,8 +284,8 @@
   async function search() {
     const q = typed.trim(); if (q.replace(/ /g, '').length < 2) return;
     view = 'loading'; draw();
-    try { const r = await call({ act: 'search', q }); found = r.results || [];
-      if (found.length === 1) { openPerson(found[0].id, found[0].name); return; }
+    try { const r = await call({ act: 'search', q }); found = r.results || []; clk = r.clock || [];
+      if (found.length === 1 && !clk.length) { openPerson(found[0].id, found[0].name); return; }
       view = 'people'; draw();
     } catch (e) {
       if (e instanceof TypeError) { setOnline(false); const here = searchHere(q);
@@ -346,6 +357,28 @@
 
   /* ---------- staff (one PIN for every school) ---------- */
   const isStaff = () => !!staff && Date.now() - staffAt < rule('staffMinutes') * 60000;
+  // ---- 9 Dec 2026: clock in / out of Deputy with the person's own AMA OS PIN ----
+  let clkBuf = '', clkFor = null;
+  function drawClk() { $('clkDots').innerHTML = Array.from({ length: Math.max(4, clkBuf.length) }, (_, i) => '<i class="' + (i < clkBuf.length ? 'f' : '') + '"></i>').join(''); }
+  function clockGo(c) { if (!c) return; clkFor = c; clkBuf = '';
+    $('clkT').textContent = (c.can === 'out' ? 'Clock out, ' : 'Clock in, ') + first(c.name) + '?';
+    $('clkP').textContent = (c.can === 'out' ? 'You clocked in at ' + c.since + '. ' : 'Your shift: ' + c.when + (c.school ? ' at ' + c.school : '') + '. ') + 'Enter your AMA OS PIN.';
+    $('clkErr').textContent = ''; drawClk(); $('clkDlg').showModal(); }
+  $('clkKeys').innerHTML = [1, 2, 3, 4, 5, 6, 7, 8, 9, '⌫', 0, 'OK'].map((k) => '<button data-k="' + k + '">' + k + '</button>').join('');
+  $('clkKeys').onclick = async (e) => {
+    const k = e.target.closest('button'); if (!k || !clkFor || $('clkKeys').dataset.busy) return; const v = k.dataset.k;
+    if (v === '⌫') clkBuf = clkBuf.slice(0, -1); else if (v !== 'OK') clkBuf = (clkBuf + v).slice(0, 8);
+    drawClk(); if (v !== 'OK' || clkBuf.length < 4) return;
+    $('clkKeys').dataset.busy = '1'; $('clkErr').textContent = clkFor.can === 'out' ? 'Clocking you out…' : 'Clocking you in…';
+    try { const r = await call({ act: 'clock', staff: clkFor.key, pin: clkBuf, op: clkFor.can });
+      if (r.pinError) { $('clkErr').textContent = r.pinError; clkBuf = ''; drawClk(); return; }
+      $('clkDlg').close();
+      if (r.ok) { view = 'clocked'; msg = clkFor.can === 'out' ? 'Clocked out' : 'Clocked in'; sub = r.msg || ''; typed = ''; clk = []; chime('good'); draw(); }
+      else stop(clkFor.can === 'out' ? 'Not clocked out' : 'Not clocked in', r.error || 'Please use the Deputy app.');
+    } catch (e2) { $('clkErr').textContent = e2 instanceof TypeError ? 'No internet just now.' : e2.message; }
+    finally { delete $('clkKeys').dataset.busy; }
+  };
+  $('clkCancel').onclick = () => { $('clkDlg').close(); clkFor = null; };
   function drawStaff() { const b = $('staffBtn'); b.classList.toggle('on', isStaff()); b.textContent = isStaff() ? 'Staff menu' : 'Staff'; }
   let pinBuf = '', pinDone = null;
   function askPin() { return new Promise((res) => { pinBuf = ''; pinDone = res; $('pinErr').textContent = ''; drawPin(); $('pinDlg').showModal(); }); }
