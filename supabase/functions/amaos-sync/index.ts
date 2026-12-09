@@ -57,7 +57,7 @@ Deno.serve(async (req) => {
       return json({ ok: true, items: list.sort((x, y) => Number(x.id) - Number(y.id)) });
     }
     if (b.outbox === "done") {
-      for (const d of (Array.isArray(b.done) ? b.done : []).slice(0, 100)) { const r = String(d.result ?? "").slice(0, 500); await sql`update ama_os.hub_outbox set done_at = case when ${r} = 'ok' then now() else null end, result = ${r} where id = ${Number(d.id)}`; } // a failed write is tried again 5 minutes later
+      for (const d of (Array.isArray(b.done) ? b.done : []).slice(0, 100)) { const r = String(d.result ?? "").slice(0, 500); await sql`update ama_os.hub_outbox set done_at = case when ${r} = 'ok' then now() else null end, result = ${r}, fields = case when ${r} = 'ok' and fields ? 'New PIN' then fields - 'New PIN' else fields end where id = ${Number(d.id)}`; } // 9 Dec 2026: a PIN isn't kept once the hub has it // a failed write is tried again 5 minutes later
       return json({ ok: true });
     }
     const source = String(b.source ?? "").slice(0, 80);

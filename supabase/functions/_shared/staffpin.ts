@@ -1,0 +1,94 @@
+// 9 Dec 2026 (Tate): staff PINs and staff from Deputy, from AMA OS's Staff access screen.
+// - A manager sets someone's PIN: it goes in the hub's "New PIN" column (through the outbox), the way the hub itself issues PINs;
+//   the hub hashes it and clears it at their first sign-in. AMA OS strips the PIN from the outbox once the hub has it.
+// - A one-time link (72 hours) for the person to choose their own PIN at /pin/. AMA OS doesn't text it: the manager shares it
+//   (texting staff from AMA OS needs Mark's OK of the wording first).
+// - "Text a new PIN": the hub's own Forgot PIN text (the hub owns that text; it's the same as the person tapping Forgot PIN).
+// - Deputy staff not on Hub staff yet, with the mobile Deputy has for them, to add in one go.
+import { sha256, sql } from "./amaos.ts";
+import { dep, meta } from "./deputy.ts";
+
+const s = (v: unknown) => String(v ?? "");
+const m9of = (v: unknown) => s(v).replace(/\D/g, "").slice(-9);
+const HUB_EXEC = "https://script.google.com/macros/s/AKfycby0ZH6268IMypMEv7gjQFRdBxZ0L1jxe7LB780wEya8XRjiOAKf4pbO6MOFOrJVO35J/exec";
+const nk = (n: unknown) => s(n).toLowerCase().replace(/[^a-z ]/g, " ").replace(/\s+/g, " ").trim();
+
+/** The Hub staff row for a staff member (by their AMA OS email), with the Mobile exactly as the hub keeps it (the outbox key). */
+async function hubRow(email: string) {
+  const st = await sql`select email, name, phone from ama_os.staff where email = ${email}`;
+  if (!st.length) return null;
+  const m9 = m9of(st[0].phone);
+  const r = await sql`select data from ama_os.mirror where source = 'Hub staff' and right(regexp_replace(coalesce(data->>'Mobile', ''), '\\D', '', 'g'), 9) = ${m9} limit 1`;
+  if (!r.length || m9.length !== 9) return null;
+  return { email: s(st[0].email), name: s(st[0].name), m9, key: s((r[0].data as Record<string, unknown>)["Mobile"]) };
+}
+async function writePin(row: { m9: string; key: string; name: string }, pin: string, actor: string) {
+  await sql`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values ('Hub staff', ${row.key}, 'Mobile', 'set', ${sql.json({ "New PIN": pin, "Failed tries": 0, "Locked until": "" } as never)}, ${actor})`;
+  await sql`delete from ama_os.staff_pins where right(regexp_replace(phone, '\\D', '', 'g'), 9) = ${row.m9}`.catch(() => {}); // the tablet forgets the old PIN
+}
+const pinOkShape = (p: string) => /^\d{4}$|^\d{6}$/.test(p) && !/^(\d)\1+$/.test(p) && !["1234", "123456", "654321", "4321"].includes(p);
+const PIN_RULE = "Use 4 or 6 digits, not all the same and not 1234 or 123456.";
+
+export async function pinSet(me: { name: string; login: string; role: string }, b: Record<string, unknown>) {
+  const row = await hubRow(s(b.email)); if (!row) return { ok: false, error: "That person isn't on Hub staff with a mobile yet." };
+  const pin = s(b.pin).replace(/\D/g, ""); if (!pinOkShape(pin)) return { ok: false, error: PIN_RULE };
+  await writePin(row, pin, me.name);
+  await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, 'staff pin set', ${sql.json({ who: row.name } as never)})`;
+  return { ok: true, msg: "Saved. " + row.name + "'s new PIN works within about 5 minutes (once the hub picks it up). Tell them in person." };
+}
+
+export async function pinLink(me: { name: string; login: string; role: string }, b: Record<string, unknown>, origin: string) {
+  const row = await hubRow(s(b.email)); if (!row) return { ok: false, error: "That person isn't on Hub staff with a mobile yet." };
+  const t = [...crypto.getRandomValues(new Uint8Array(24))].map((x) => x.toString(16).padStart(2, "0")).join("");
+  await sql`insert into ama_os.cache (key, data, at) values (${"pinlink_" + await sha256("pin:" + t)}, ${sql.json({ email: row.email, name: row.name, by: me.name } as never)}, now())`;
+  await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, 'staff pin link', ${sql.json({ who: row.name } as never)})`;
+  const base = /^https:\/\/[a-z0-9.-]+$/.test(origin) ? origin : "https://ama-os.train-ama.com";
+  return { ok: true, link: base + "/pin/#" + t, name: row.name, msg: "Link made for " + row.name + ". It works once, for 3 days." };
+}
+
+/** The /pin/ page (no sign-in): look up the link, then save the PIN they chose. */
+export async function pinPublic(b: Record<string, unknown>) {
+  const t = s(b.t).replace(/[^0-9a-f]/g, ""); if (t.length !== 48) return { ok: false, error: "This link isn't right. Ask your manager for a new one." };
+  const key = "pinlink_" + await sha256("pin:" + t);
+  const r = await sql`select data from ama_os.cache where key = ${key} and at > now() - interval '72 hours'`;
+  if (!r.length) return { ok: false, error: "This link has been used or has run out. Ask your manager for a new one." };
+  const d = r[0].data as { email: string; name: string };
+  if (!b.pin) return { ok: true, name: s(d.name).split(" ")[0] };
+  const pin = s(b.pin).replace(/\D/g, ""); if (!pinOkShape(pin)) return { ok: false, error: PIN_RULE };
+  const row = await hubRow(d.email); if (!row) return { ok: false, error: "Your staff record isn't ready. Ask your manager." };
+  const used = await sql`delete from ama_os.cache where key = ${key} returning key`; if (!used.length) return { ok: false, error: "This link has just been used." };
+  await writePin(row, pin, row.name + " (own link)");
+  await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${row.name}, ${row.email}, 'staff', 'staff pin chosen', ${sql.json({ via: "link" } as never)})`;
+  return { ok: true, msg: "Done. Your PIN works within about 5 minutes. Sign in with your mobile and this PIN." };
+}
+
+/** The hub's own Forgot PIN text to this person's mobile. */
+export async function pinText(me: { name: string; login: string; role: string }, b: Record<string, unknown>) {
+  const row = await hubRow(s(b.email)); if (!row) return { ok: false, error: "That person isn't on Hub staff with a mobile yet." };
+  const r = await fetch(Deno.env.get("HUB_URL") || HUB_EXEC, { method: "POST", headers: { "content-type": "text/plain" }, redirect: "follow", signal: AbortSignal.timeout(30000),
+    body: JSON.stringify({ kind: "pinreset", mobile: "0" + row.m9 }) }).catch(() => null);
+  const j = r ? await r.json().catch(() => null) as { ok?: boolean; error?: string } | null : null;
+  await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, 'staff pin texted', ${sql.json({ who: row.name, ok: !!(j && j.ok) } as never)})`;
+  return j && j.ok ? { ok: true, msg: "Saved. The hub is texting " + row.name + " a new PIN." } : { ok: false, error: (j && j.error) || "The hub didn't answer. Try again." };
+}
+
+/** Deputy staff (active) not on Hub staff, with the mobile Deputy has. Matched by mobile, then by name (first names and nicknames). */
+export async function deputyMissing() {
+  const m = await meta(), hub = await sql`select data->>'Name' as n, data->>'Mobile' as mob from ama_os.mirror where source = 'Hub staff'`;
+  const hubM = new Set(hub.map((h) => m9of(h.mob))), hubF = hub.map((h) => nk(h.n).split(" ")[0]);
+  const NICK: Record<string, string> = { madeleine: "mady", gericho: "geri", jin: "jinwoo" };
+  const emps = await dep("resource/Employee/QUERY", { method: "POST", body: JSON.stringify({ search: { s1: { field: "Active", type: "eq", data: true } }, max: 500 }) }) as Record<string, unknown>[];
+  const cids = emps.map((e) => Number(e.Contact)).filter(Boolean);
+  const cons = cids.length ? await dep("resource/Contact/QUERY", { method: "POST", body: JSON.stringify({ search: { s1: { field: "Id", type: "in", data: cids } }, max: 500 }) }) as Record<string, unknown>[] : [];
+  const C = new Map(cons.map((c) => [Number(c.Id), c]));
+  const out: { id: number; name: string; mobile: string; first: string }[] = [];
+  for (const e of emps) {
+    const name = s(e.DisplayName), c = C.get(Number(e.Contact)) ?? {}, mob = [c.Phone1, c.Phone2, c.Phone].map(m9of).find((x) => /^4\d{8}$/.test(x)) ?? "";
+    const f = nk(name).split(" ")[0];
+    if (mob && hubM.has(mob)) continue;
+    if (hubF.some((h) => h === f || h === NICK[f] || (h.length >= 3 && f.length >= 3 && (h.startsWith(f) || f.startsWith(h))))) continue;
+    out.push({ id: Number(e.Id), name, mobile: mob ? "0" + mob : "", first: name.split(" ")[0] });
+  }
+  void m;
+  return { ok: true, people: out.sort((a, b) => a.name.localeCompare(b.name)) };
+}

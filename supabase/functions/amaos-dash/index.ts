@@ -429,6 +429,7 @@ Deno.serve(async (req) => {
       }
       return json({ ok: true, ...(await refresh(String(rb.what ?? ""), String(rb.school ?? ""))) });
     }
+    if (new URL(req.url).searchParams.get("pin") === "1") { tag = "pin"; const P = await import("../_shared/staffpin.ts"); return json(await P.pinPublic(await req.json().catch(() => ({})))); } // 9 Dec 2026: /pin/ page, a one-time link
     const g = await requireStaff(req);
     if (!g.staff) return json({ ok: false, error: g.error }, g.status ?? 403);
     const me = g.staff, money = can(me, "pay"), mgmt = can(me, "mgmt");
@@ -547,8 +548,13 @@ Deno.serve(async (req) => {
     }
     // 8 Dec 2026 (Tate): Staff access. Everyone's AMA OS permissions as ticks (ama_os.permissions); 'access' needed to see or change them.
     // accessset is the old hub on/off switch, kept for open pages: it now ticks 'hub'. Bianca gets nothing new (Mark).
-    if (b.act === "access" || b.act === "accessset" || b.act === "permset" || b.act === "signinset" || b.act === "staffadd") {
+    if (b.act === "access" || b.act === "accessset" || b.act === "permset" || b.act === "signinset" || b.act === "staffadd" || b.act === "pinset" || b.act === "pinlink" || b.act === "pintext" || b.act === "depmissing") {
       if (!can(me, "access")) return json({ ok: false, error: "Only people with Staff access can change permissions." }, 403);
+      if (b.act === "pinset" || b.act === "pinlink" || b.act === "pintext" || b.act === "depmissing") { // 9 Dec 2026 (Tate): PINs and staff from Deputy
+        const P = await import("../_shared/staffpin.ts"), who = { name: String(me.name), login: String(me.login), role: String(me.role) }, x = b as unknown as Record<string, unknown>;
+        if (String(x.email ?? "").length && /^bianca/i.test(String((await sql`select name from ama_os.staff where email = ${String(x.email)}`)[0]?.name ?? ""))) return json({ ok: false, error: "Bianca stays read-only until Mark says." });
+        return json(b.act === "pinset" ? await P.pinSet(who, x) : b.act === "pinlink" ? await P.pinLink(who, x, String(req.headers.get("origin") ?? "")) : b.act === "pintext" ? await P.pinText(who, x) : await P.deputyMissing());
+      }
       if (b.act === "staffadd") { // 9 Dec 2026 (Tate): add someone to the hub's Hub staff tab (the hub is still the master for staff); AMA OS picks them up from there
         const c = b as { name?: string; mobile?: string; role?: string }, name = String(c.name ?? "").trim().replace(/\s+/g, " ").slice(0, 60), mob = String(c.mobile ?? "").replace(/\D/g, "");
         const m9 = mob.slice(-9), role = ["instructor", "staff", "junior", "admin"].includes(String(c.role)) ? String(c.role) : "instructor";

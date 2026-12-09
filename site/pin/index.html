@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Choose your PIN · AMA</title>
+<script src="/config.js"></script>
+<style>
+  :root { --ink: #16181d; --ink-3: #6b7280; --line: #e5e7eb; --red: #c8102e; --bg: #f6f6f4; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 28px 24px; width: 100%; max-width: 380px; }
+  h1 { font-size: 22px; margin: 0 0 6px; }
+  p { margin: 0 0 16px; color: var(--ink-3); }
+  label { display: block; font-size: 14px; font-weight: 600; margin: 12px 0 6px; }
+  input { width: 100%; font: inherit; font-size: 24px; letter-spacing: .3em; text-align: center; padding: 12px; border: 1px solid var(--line); border-radius: 10px; }
+  input:focus { outline: 2px solid var(--ink); border-color: transparent; }
+  button { width: 100%; margin-top: 20px; padding: 14px; font: inherit; font-weight: 600; color: #fff; background: var(--red); border: 0; border-radius: 10px; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: default; }
+  .err { color: var(--red); margin: 12px 0 0; min-height: 1.5em; }
+  .ok { color: #157f3b; font-weight: 600; }
+</style>
+</head>
+<body>
+<main class="card" id="c"><p>Loading…</p></main>
+<script>
+(function () {
+  var CFG = window.AMAOS_CONFIG || {}, t = (location.hash || '').replace('#', '').trim(), c = document.getElementById('c');
+  var URL_ = CFG.supabaseUrl + '/functions/v1/amaos-dash?pin=1';
+  function call(body) {
+    return fetch(URL_, { method: 'POST', headers: { 'content-type': 'application/json', apikey: CFG.supabaseAnonKey || '', Authorization: 'Bearer ' + (CFG.supabaseAnonKey || '') }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json(); }).catch(function () { return { ok: false, error: 'No answer just now. Please try again.' }; });
+  }
+  function esc(s) { return String(s || '').replace(/[&<>"]/g, function (ch) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]; }); }
+  function stop(msg) { c.innerHTML = '<h1>Choose your PIN</h1><p>' + esc(msg) + '</p>'; }
+  if (!t) return stop('This link isn’t complete. Ask your manager for a new one.');
+  history.replaceState(null, '', location.pathname); // keep the token out of the address bar once read
+  call({ t: t }).then(function (r) {
+    if (!r.ok) return stop(r.error);
+    c.innerHTML = '<h1>Hi ' + esc(r.name) + '</h1><p>Choose the PIN you’ll use to sign in to AMA OS and clock in on the tablets. 4 or 6 digits, not all the same and not 1234.</p>' +
+      '<label for="a">New PIN</label><input id="a" type="password" inputmode="numeric" autocomplete="new-password" maxlength="6">' +
+      '<label for="b">Type it again</label><input id="b" type="password" inputmode="numeric" autocomplete="new-password" maxlength="6">' +
+      '<button id="go">Save my PIN</button><div class="err" id="e"></div>';
+    var a = document.getElementById('a'), b = document.getElementById('b'), go = document.getElementById('go'), e = document.getElementById('e');
+    a.focus();
+    go.onclick = function () {
+      var p = a.value.replace(/\D/g, '');
+      if (!(p.length === 4 || p.length === 6)) { e.textContent = 'Use 4 or 6 digits.'; return; }
+      if (p !== b.value.replace(/\D/g, '')) { e.textContent = 'The two PINs don’t match.'; return; }
+      go.disabled = true; e.textContent = '';
+      call({ t: t, pin: p }).then(function (r2) {
+        if (r2.ok) { c.innerHTML = '<h1>All set</h1><p class="ok">' + esc(r2.msg) + '</p>'; return; }
+        go.disabled = false; e.textContent = r2.error || 'Not saved. Try again.';
+      });
+    };
+    b.onkeydown = function (ev) { if (ev.key === 'Enter') go.onclick(); };
+  });
+})();
+</script>
+</body>
+</html>
