@@ -57,7 +57,7 @@
   document.head.appendChild(css);
 
   function weekNow() { var t = Date.now() + 11 * 3600e3, w = Math.floor((t - WEEK1) / (7 * 864e5)) + 1; return w; }
-  function weekDate(w) { var d = new Date(WEEK1 + (w - 1) * 7 * 864e5); return d.toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }); }
+  function weekDate(w) { var d = new Date(WEEK1 + (w - 1) * 7 * 864e5); return d.toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).replace(',', ''); }
   function info(head) { // main skill and mission from the start of a lesson
     head = String(head || '');
     var ms = /Main skill:\s*([^\n·]+(?:·[^\n]+)?)/.exec(head), mi = /[“"]([^”"]{8,200})[”"]/.exec(head);
