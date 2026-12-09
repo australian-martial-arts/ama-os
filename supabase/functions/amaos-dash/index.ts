@@ -8,7 +8,7 @@ import { famPhotos, photosFor, syncPhotos } from "../_shared/photos.ts";
 import { AU } from "../_shared/au.ts";
 import { closedList, coverList, coverSet, extraTime, payWeek, staffTab, leaveAct, leaveApprovalItems, leaveScreen, RAW1, rosterWeek, shiftDelete, shiftSave, shiftsList } from "../_shared/deputy.ts";
 import { can, cors, effectivePerms, PERMS, requireStaff, sql } from "../_shared/amaos.ts";
-import { ghlConnected, lastMessages, trialsFromGhl } from "../_shared/ghl.ts";
+import { ghlConnected, ghlProbe, lastMessages, trialsFromGhl } from "../_shared/ghl.ts";
 import { membersSaved, pullSchool, SCHOOLS as EFC_SCHOOLS } from "../_shared/efc.ts";
 import { sha256 } from "../_shared/amaos.ts";
 import { holdAction, holdList } from "../_shared/holds.ts";
@@ -522,6 +522,7 @@ Deno.serve(async (req) => {
       // 8 Dec 2026: side-by-side check of a native list against the hub's own answer (ids and field names only, no family details).
       if (kind === "mirrorpeek" && can(me, "diag")) { const r = await sql`select key, data from ama_os.mirror where source = ${String(body.source ?? "")} order by key limit 3`; const n = await sql`select count(*)::int as n from ama_os.mirror where source = ${String(body.source ?? "")}`; const last = await sql`select rows, note, at from ama_os.mirror_runs where source = ${String(body.source ?? "")} order by id desc limit 1`;
         return json({ ok: true, n: n[0].n, last: last[0] ?? null, keys: r.map((x) => x.key), cols: r[0] ? Object.keys(r[0].data as Record<string, unknown>) : [] }); } // 9 Dec 2026: column names only, no values
+      if (kind === "ghlprobe" && can(me, "diag")) return json({ ok: true, rows: await ghlProbe() }); // 9 Dec 2026: what the AMA GHL connection can read about courses
       if (kind === "mirrorruns" && can(me, "diag")) return json({ ok: true, rows: await sql`select source, max(at) as at, count(*)::int as n from ama_os.mirror_runs where at > now() - interval '2 hours' group by source order by max(at) desc` }); // 9 Dec 2026: which hub tabs arrived lately
       if (kind === "hubusage" && can(me, "diag")) return json({ ok: true, rows: await sql`select action, count(*)::int as n, count(distinct actor)::int as people from ama_os.audit where at > now() - make_interval(days => ${Math.min(Number(body.days) || 3, 30)}) and action like 'hub %' group by action order by n desc limit 60` }); // 9 Dec 2026: which hub actions staff use most (what to move next)
       if (kind === "outboxcheck" && can(me, "diag")) return json({ ok: true, items: await sql`select id, tab, op, record_id, created_at, taken_at, done_at, left(result, 200) as result from ama_os.hub_outbox order by id desc limit ${Math.min(Number(body.n) || 20, 100)}` }); // 8 Dec 2026: what AMA OS has queued for the hub and how it went (no field values)

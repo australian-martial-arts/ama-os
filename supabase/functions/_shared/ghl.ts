@@ -280,3 +280,19 @@ export async function promoToday(school: string) {
   }
   return out;
 }
+
+/** 9 Dec 2026 (Mark): which GHL course and membership endpoints AMA's connection can read (status, keys and names only). Read only. */
+export async function ghlProbe() {
+  const paths = ["/courses", "/courses/", "/memberships", "/memberships/products", "/membership/products", "/products/", "/courses/products", "/offers"];
+  const out: Record<string, unknown>[] = [];
+  for (const p of paths) {
+    const u = new URL(BASE + p); u.searchParams.set("locationId", LOCATION); u.searchParams.set("altId", LOCATION); u.searchParams.set("altType", "location");
+    try {
+      const r = await fetch(u, { headers: { Authorization: "Bearer " + (await token()), Version: VERSION, Accept: "application/json" }, signal: AbortSignal.timeout(12000) });
+      const txt = await r.text(); let j: Record<string, unknown> = {}; try { j = JSON.parse(txt); } catch { /* */ }
+      const arr = Object.values(j).find((v) => Array.isArray(v)) as Record<string, unknown>[] | undefined;
+      out.push({ path: p, status: r.status, keys: Object.keys(j).slice(0, 10), n: arr?.length ?? null, names: (arr ?? []).slice(0, 40).map((x) => String(x.title ?? x.name ?? "")), msg: r.ok ? "" : String(j.message ?? txt).slice(0, 160) });
+    } catch (e) { out.push({ path: p, error: String((e as Error).message).slice(0, 120) }); }
+  }
+  return out;
+}
