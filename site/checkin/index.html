@@ -78,6 +78,7 @@
   .codebox i{width:56px;height:70px;border-radius:12px;border:2px solid var(--line2);display:grid;place-items:center;font-size:34px;font-weight:600;font-style:normal;background:var(--card)} .codebox i.cur{border-color:#4a7bab}
   .pair input{width:100%;background:var(--card);border:1.5px solid var(--line2);border-radius:12px;padding:12px 14px;font-size:18px;margin-top:6px;user-select:text;-webkit-user-select:text}
   .pair label{display:block;text-align:left;color:var(--sub);font-size:14px;margin-top:14px}
+  .k.hit{background:#3a4048}
   .keys{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:340px;margin:0 auto}
   .keys button{background:#1d2024;border:1px solid #2c3036;border-radius:12px;padding:14px;font-size:24px;font-weight:500}
   .keys button:active{background:#2c3138}
@@ -625,6 +626,35 @@
       PH[who.id] = img; toast('Photo saved for ' + who.name + '.'); if (view === 'staff') staffMenu();
     } catch (e) { toast(e instanceof TypeError ? 'No internet just now.' : 'That photo didn\u2019t work. Try again.'); }
   };
+
+  /* 9 Dec 2026 (Tate): a real keyboard works too (Bluetooth or USB). Keys press the same buttons as the on-screen keys: names on the
+     kiosk (Enter searches, Esc clears), digits on the code and PIN pads (Enter = OK, Esc = Cancel). Typing in a real text box is left alone. */
+  const tap = (box, k) => { const b = box && [...box.querySelectorAll('button[data-k]')].find((x) => x.dataset.k === k); if (b) { b.click(); return true; } return false; };
+  document.addEventListener('keydown', (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+    const t = e.target, typing = t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable), k = e.key;
+    const dlg = document.querySelector('dialog[open]');
+    if (dlg) {
+      if (k === 'Escape') { e.preventDefault(); const c = dlg.querySelector('#pinCancel,#clkCancel,#mgrCancel'); if (c) c.click(); else dlg.close(); return; }
+      if (typing) return;
+      const pad = dlg.querySelector('#pinKeys,#clkKeys,#mgrKeys'); if (!pad) return;
+      const v = /^[0-9]$/.test(k) ? k : k === 'Backspace' ? '⌫' : k === 'Enter' ? 'OK' : '';
+      if (v && tap(pad, v)) e.preventDefault();
+      return;
+    }
+    if (typing) return;
+    if (view === 'pair') { const v = /^[0-9]$/.test(k) ? k : k === 'Backspace' ? '⌫' : '';
+      if (v) { e.preventDefault(); tap($('codeKeys'), v); } else if (k === 'Enter' && !$('pairGo').disabled) { e.preventDefault(); doPair(); }
+      return; }
+    if (view === 'staff' || view === 'newhere' || $('kb').hidden) return;
+    let v = '';
+    if (k === 'Enter') v = 'go'; else if (k === 'Backspace') v = 'del'; else if (k === 'Escape') v = 'clear'; else if (k === ' ') v = ' ';
+    else if (/^[a-z]$/i.test(k)) v = k.toUpperCase(); else if (/^[-,.'’]$/.test(k)) v = k === '’' ? "'" : k;
+    if (!v) return;
+    e.preventDefault(); if (document.activeElement && document.activeElement.tagName === 'BUTTON') document.activeElement.blur();
+    idle = Date.now(); key(v);
+    const b = [...$('kb').querySelectorAll('button[data-k]')].find((x) => x.dataset.k === v); if (b) { b.classList.add('hit'); setTimeout(() => b.classList.remove('hit'), 120); }
+  });
 
   /* ---------- idle, timers, start ---------- */
   setInterval(() => {
