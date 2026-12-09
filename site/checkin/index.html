@@ -240,13 +240,14 @@
     $('kb').hidden = false;
     $('kb').innerHTML = ROWS.map((r) => '<div class="kr">' + r.map((k) => k === 'del' ? '<button class="k" data-k="del" aria-label="Delete">' + DEL + '</button>'
       : k === 'go' ? '<button class="k wide go" id="goKey" data-k="go">Search</button>' : '<button class="k" data-k="' + esc(k) + '">' + esc(k) + '</button>').join('') + '</div>').join('') +
-      '<div class="kr"><button class="k sp" data-k=" " aria-label="Space"></button></div>';
+      '<div class="kr"><button class="k wide clr" data-k="clear">Clear</button><button class="k sp" data-k=" " aria-label="Space"></button></div>';
     $('kb').onclick = (e) => { const b = e.target.closest('button'); if (b) key(b.dataset.k); };
     reset();
   }
   const finished = () => view === 'thanks' || view === 'stop' || view === 'clocked';
   function key(k) {
     if (view === 'staff' || view === 'pair' || view === 'newhere') return;
+    if (k === 'clear') { reset(); return; } // 9 Dec 2026 (Tate): start again in one tap
     if (k === 'go') { if (finished()) reset(); else search(); return; }
     if (finished()) typed = '';
     typed = k === 'del' ? typed.slice(0, -1) : (typed + k).replace(/^ +/, '').replace(/ {2,}/g, ' ').slice(0, 40);
