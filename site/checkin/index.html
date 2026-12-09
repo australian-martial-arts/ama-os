@@ -121,8 +121,8 @@
 <dialog id="pinDlg"><h3>Staff PIN</h3><p>Enter the staff PIN.</p><div class="pin" id="pinDots"></div><div class="err" id="pinErr"></div>
   <div class="keys" id="pinKeys"></div><button class="done-btn" id="pinCancel">Cancel</button></dialog>
 <dialog id="mgrDlg"><h3 id="mgrT">Clock in?</h3><p id="mgrP"></p><div id="mgrBody"></div><div class="err" id="mgrErr"></div><button class="done-btn" id="mgrCancel">Cancel</button></dialog>
-<dialog id="clkDlg"><h3 id="clkT">Clock in?</h3><p id="clkP"></p><div class="pin" id="clkDots"></div><div class="err" id="clkErr"></div>
-  <div class="keys" id="clkKeys"></div><button class="done-btn" id="clkCancel">Cancel</button></dialog>
+<dialog id="clkDlg"><h3 id="clkT">Clock in?</h3><p id="clkP"></p><div id="clkMgr" hidden></div><div class="pin" id="clkDots"></div><div class="err" id="clkErr"></div>
+  <div class="keys" id="clkKeys"></div><button class="done-btn" id="clkMode" style="margin-top:10px">I’m a manager, clocking them in</button><button class="done-btn" id="clkCancel">Cancel</button></dialog>
 <script>
 'use strict';
 (function () {
@@ -141,7 +141,7 @@
   const RULES = { closeAfter: 15, staffMinutes: 3, clearAfter: 20, idleAfter: 45, offlineHours: 2, offlineNames: true, newHere: true };
   const rule = (k) => (st && st.rules && st.rules[k] !== undefined ? st.rules[k] : RULES[k]);
   const SK = 'amaCheckinState', NK = 'amaCheckinNames';
-  let device = localStorage.getItem(KEY) || '', st = null, view = 'idle', typed = '', person = null, list = [], found = [], clk = [], msg = '', sub = '', starsHtml = '', staff = null, staffAt = 0, idle = Date.now(), online = navigator.onLine !== false;
+  let device = localStorage.getItem(KEY) || '', st = null, view = 'idle', typed = '', person = null, list = [], found = [], clk = [], clkMgrs = [], msg = '', sub = '', starsHtml = '', staff = null, staffAt = 0, idle = Date.now(), online = navigator.onLine !== false;
 
   async function call(body) {
     const r = await fetch(URL_, { method: 'POST', headers: { 'content-type': 'application/json', apikey: CFG.supabaseAnonKey || '', Authorization: 'Bearer ' + (CFG.supabaseAnonKey || '') },
@@ -260,7 +260,7 @@
     if (view === 'loading') h += '<div class="empty">Searching…</div>';
     // 9 Dec 2026: a staff member who typed their name and is rostered today (or clocked in) gets a Deputy clock button at the top
     if (view === 'people') h += clk.map((c, i) => '<button class="clk' + (c.can === 'out' ? ' out' : '') + '" data-clk="' + i + '"><span class="ic">' + CLOCK + '</span><span><b>' + esc(c.name) + '</b><span>' +
-      esc(c.can === 'out' ? 'Clocked in since ' + c.since + (c.school ? ' at ' + c.school : '') : 'Rostered ' + c.when + (c.school ? ' at ' + c.school : '')) + '</span></span><span class="go">' + (c.can === 'out' ? 'Clock out' : 'Clock in') + '</span></button>').join('');
+      esc(c.can === 'out' ? 'Clocked in since ' + c.since + (c.school ? ' at ' + c.school : '') : c.rostered === false ? 'Not rostered today (a manager can clock them in)' : 'Rostered ' + c.when + (c.school ? ' at ' + c.school : '')) + '</span></span><span class="go">' + (c.can === 'out' ? 'Clock out' : 'Clock in') + '</span></button>').join('');
     if (view === 'people') h += found.length || clk.length ? found.map((p) => '<button class="who" data-id="' + esc(p.id) + '">' + avatar(p.id, p.name) + '<span><b>' + esc(p.name) + (p.promo ? '<em class="ptag">' + esc(p.promo) + '</em>' : '') + '</b><span>' + esc(p.prog || '') + (p.away ? (p.prog ? ' · ' : '') + esc(p.away) : '') + '</span></span></button>').join('')
       : '<div class="empty">We couldn’t find that name. Check the spelling, or speak to a member of staff.</div>';
     if (view === 'sessions') h += list.length ? list.map((c) => '<div class="ses' + (c.signed ? ' done' : '') + '"><span class="l">' + esc(String(c.name || '?').trim()[0].toUpperCase()) + '</span><div class="i"><b>' + esc(c.name) + '</b><span>' + t12(c.start) + ' – ' + t12(c.end || c.start) + '</span></div>' + sesBtn(c) + '</div>').join('')
@@ -289,7 +289,7 @@
   async function search() {
     const q = typed.trim(); if (q.replace(/ /g, '').length < 2) return;
     view = 'loading'; draw();
-    try { const r = await call({ act: 'search', q }); found = r.results || []; clk = r.clock || [];
+    try { const r = await call({ act: 'search', q }); found = r.results || []; clk = r.clock || []; clkMgrs = r.managers || [];
       if (found.length === 1 && !clk.length) { openPerson(found[0].id, found[0].name); return; }
       view = 'people'; draw();
     } catch (e) {
@@ -363,21 +363,36 @@
   /* ---------- staff (one PIN for every school) ---------- */
   const isStaff = () => !!staff && Date.now() - staffAt < rule('staffMinutes') * 60000;
   // ---- 9 Dec 2026: clock in / out of Deputy with the person's own AMA OS PIN ----
-  let clkBuf = '', clkFor = null;
+  let clkBuf = '', clkFor = null, clkM = { on: false, key: '', from: 'now' };
   function drawClk() { $('clkDots').innerHTML = Array.from({ length: Math.max(4, clkBuf.length) }, (_, i) => '<i class="' + (i < clkBuf.length ? 'f' : '') + '"></i>').join(''); }
+  function drawClkMode() { // 9 Dec 2026: a manager can clock someone in or out from the same button, with their own PIN
+    const c = clkFor, on = clkM.on, m = $('clkMgr');
+    $('clkT').textContent = on ? (c.can === 'out' ? 'Clock out ' : 'Clock in ') + c.name + '?' : (c.can === 'out' ? 'Clock out, ' : 'Clock in, ') + first(c.name) + '?';
+    $('clkP').textContent = (c.can === 'out' ? (on ? 'In since ' : 'You clocked in at ') + c.since + '. ' : c.rostered === false ? 'Not rostered today: they will be clocked in to ' + (st ? st.school : 'this school') + ' and a manager should check it. ' : (on ? 'Rostered ' : 'Your shift: ') + c.when + (c.school ? ' at ' + c.school : '') + '. ') +
+      (on ? (clkM.key ? 'Enter your own AMA OS PIN.' : 'Pick your name.') : 'Enter your AMA OS PIN.');
+    m.hidden = !on;
+    m.innerHTML = on ? '<div class="mchips">' + clkMgrs.map((x) => '<button data-mk="' + esc(x.key) + '" class="' + (x.key === clkM.key ? 'on' : '') + '">' + esc(x.name) + '</button>').join('') + '</div>' +
+      (c.can === 'in' && c.late ? '<label class="mopt"><input type="checkbox" id="clkLate"' + (clkM.from === 'roster' ? ' checked' : '') + '> They forgot: start at the rostered time</label>' : '') : '';
+    m.querySelectorAll('[data-mk]').forEach((b) => { b.onclick = () => { clkM.key = b.dataset.mk; clkBuf = ''; drawClk(); drawClkMode(); }; });
+    if ($('clkLate')) $('clkLate').onchange = (e) => { clkM.from = e.target.checked ? 'roster' : 'now'; };
+    $('clkMode').hidden = c.rostered === false || !clkMgrs.length; $('clkMode').textContent = on ? 'It’s me, I’m clocking myself' : 'I’m a manager, clocking them in';
+    $('clkDots').hidden = $('clkKeys').hidden = on && !clkM.key;
+  }
   function clockGo(c) { if (!c) return; clkFor = c; clkBuf = '';
-    $('clkT').textContent = (c.can === 'out' ? 'Clock out, ' : 'Clock in, ') + first(c.name) + '?';
-    $('clkP').textContent = (c.can === 'out' ? 'You clocked in at ' + c.since + '. ' : 'Your shift: ' + c.when + (c.school ? ' at ' + c.school : '') + '. ') + 'Enter your AMA OS PIN.';
-    $('clkErr').textContent = ''; drawClk(); $('clkDlg').showModal(); }
+    const k = localStorage.getItem('amaCkMgr') || ''; clkM = { on: c.rostered === false, key: clkMgrs.some((x) => x.key === k) ? k : '', from: 'now' };
+    if (clkM.on && !clkMgrs.length) { toast('No managers are set up for this.'); return; }
+    $('clkErr').textContent = ''; drawClk(); drawClkMode(); $('clkDlg').showModal(); }
+  $('clkMode').onclick = () => { clkM.on = !clkM.on; clkBuf = ''; $('clkErr').textContent = ''; drawClk(); drawClkMode(); };
   $('clkKeys').innerHTML = [1, 2, 3, 4, 5, 6, 7, 8, 9, '⌫', 0, 'OK'].map((k) => '<button data-k="' + k + '">' + k + '</button>').join('');
   $('clkKeys').onclick = async (e) => {
     const k = e.target.closest('button'); if (!k || !clkFor || $('clkKeys').dataset.busy) return; const v = k.dataset.k;
     if (v === '⌫') clkBuf = clkBuf.slice(0, -1); else if (v !== 'OK') clkBuf = (clkBuf + v).slice(0, 8);
     drawClk(); if (v !== 'OK' || clkBuf.length < 4) return;
-    $('clkKeys').dataset.busy = '1'; $('clkErr').textContent = clkFor.can === 'out' ? 'Clocking you out…' : 'Clocking you in…';
-    try { const r = await call({ act: 'clock', staff: clkFor.key, pin: clkBuf, op: clkFor.can });
+    if (clkM.on && !clkM.key) { $('clkErr').textContent = 'Pick your name first.'; return; }
+    $('clkKeys').dataset.busy = '1'; $('clkErr').textContent = clkFor.can === 'out' ? 'Clocking out…' : 'Clocking in…';
+    try { const r = await call(clkM.on ? { act: 'clockfor', mgr: clkM.key, pin: clkBuf, emp: clkFor.emp, op: clkFor.can, from: clkM.from } : { act: 'clock', staff: clkFor.key, pin: clkBuf, op: clkFor.can });
       if (r.pinError) { $('clkErr').textContent = r.pinError; clkBuf = ''; drawClk(); return; }
-      $('clkDlg').close();
+      $('clkDlg').close(); if (clkM.on && r.ok) localStorage.setItem('amaCkMgr', clkM.key);
       if (r.ok) { view = 'clocked'; msg = clkFor.can === 'out' ? 'Clocked out' : 'Clocked in'; sub = r.msg || ''; typed = ''; clk = []; chime('good'); draw(); }
       else stop(clkFor.can === 'out' ? 'Not clocked out' : 'Not clocked in', r.error || 'Please use the Deputy app.');
     } catch (e2) { $('clkErr').textContent = e2 instanceof TypeError ? 'No internet just now.' : e2.message; }

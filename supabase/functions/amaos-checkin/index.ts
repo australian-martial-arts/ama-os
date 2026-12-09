@@ -12,7 +12,7 @@ import { efcCanWrite, efcGet, efcLoc, SCHOOLS } from "../_shared/efc.ts";
 import { dayAt, groupsOf, members, mins, minsNow, type Row, s, ymdNow } from "../_shared/checkday.ts";
 import { liveAdd } from "../_shared/liveatt.ts";
 import { tab } from "../_shared/wave1.ts";
-import { clock, clockButtons, clockFor, clockList, staffOnNow } from "../_shared/clockin.ts";
+import { clock, clockButtons, clockFor, clockList, managerRows, staffOnNow } from "../_shared/clockin.ts";
 import { promoToday } from "../_shared/ghl.ts";
 import { notify } from "../_shared/push.ts";
 import { classStar, famKey, famWallet, starsCfg, studentGame, voidClassStar, weekBoard } from "../_shared/stars.ts";
@@ -173,7 +173,8 @@ Deno.serve(async (req) => {
         const promo = st.rules.promoIn ? (await promosHere(dev.school).catch((e) => { console.error("promo", String(e)); return [] as Promo[]; }))
           .filter((p) => { const n = nameKey(p.name).split(" "); return words.every((w) => n.some((x) => x.startsWith(w))); }).slice(0, 4).map((p) => ({ id: p.id, name: p.name, prog: p.cls + " " + t12(p.start), promo: p.promo, away: "" })) : [];
         const clk = await clockButtons(q, dev.school, st.rules.clockAll).catch((e) => { console.error("clock", String(e)); return []; }); // 9 Dec 2026: staff clock in to Deputy
-        return json({ ok: true, clock: clk, results: [...promo, ...hits.map((m) => ({ id: m["Member ID"], name: m["Student"], prog: groupsOf(m).join(", "), away: m.school !== dev.school ? m.school : "" }))] });
+        const managers = clk.length ? (await managerRows()).map((x) => ({ key: x.key, name: x.name })) : []; // 9 Dec 2026: a manager can clock them in from the same button
+        return json({ ok: true, clock: clk, managers, results: [...promo, ...hits.map((m) => ({ id: m["Member ID"], name: m["Student"], prog: groupsOf(m).join(", "), away: m.school !== dev.school ? m.school : "" }))] });
       }
       if (act === "names") { // the names list kept on the tablet so students can still find themselves when the internet drops
         if (!st.rules.offlineNames) return json({ ok: true, off: true, names: [] });

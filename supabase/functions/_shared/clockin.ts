@@ -17,7 +17,7 @@ const HUB_EXEC = "https://script.google.com/macros/s/AKfycby0ZH6268IMypMEv7gjQFR
 const TESTERS = ["mark", "tate"]; // until Mark turns on clockAll in AMA OS (Check-in tablets)
 type Staff = { key: string; name: string; phone: string };
 type Shift = { roster: number; start: number; end: number; unit: number; school: string; area: string };
-export type Clock = { key: string; name: string; can: "in" | "out"; when: string; school: string; since?: string; here: boolean };
+export type Clock = { key: string; emp: number; name: string; can: "in" | "out"; when: string; school: string; since?: string; here: boolean; rostered: boolean; late?: boolean };
 
 /** Active staff whose name matches what was typed (every word starts a word of their name; the first word 3+ letters). */
 async function staffMatches(q: string, all: boolean): Promise<Staff[]> {
@@ -68,8 +68,10 @@ export async function clockButtons(q: string, school: string, all: boolean): Pro
   for (const st of await staffMatches(q, all)) {
     try {
       const x = await stateOf(st, school);
-      if ("live" in x && x.live) out.push({ key: st.key, name: st.name, can: "out", when: "", since: hm(x.live.start), school: x.live.school, here: x.here });
-      else if ("shift" in x && x.shift) out.push({ key: st.key, name: st.name, can: "in", when: hm(x.shift.start) + "–" + hm(x.shift.end), school: x.shift.school + (x.shift.area && x.shift.area !== "General" ? " " + x.shift.area : ""), here: x.here });
+      if ("error" in x) continue;
+      if ("live" in x && x.live) out.push({ key: st.key, emp: x.emp, name: st.name, can: "out", when: "", since: hm(x.live.start), school: x.live.school, here: x.here, rostered: true });
+      else if ("shift" in x && x.shift) out.push({ key: st.key, emp: x.emp, name: st.name, can: "in", when: hm(x.shift.start) + "–" + hm(x.shift.end), school: x.shift.school + (x.shift.area && x.shift.area !== "General" ? " " + x.shift.area : ""), here: x.here, rostered: true, late: x.shift.start < Date.now() / 1000 });
+      else out.push({ key: st.key, emp: (x as { emp: number }).emp, name: st.name, can: "in", when: "", school: "", here: false, rostered: false }); // 9 Dec 2026: no shift today: only a manager can clock them in
     } catch (e) { console.error("clock", String(e)); }
   }
   return out;
@@ -138,7 +140,7 @@ export async function staffOnNow(school: string) {
 // (to this school's staff area) and can start the timesheet at the rostered start ("they forgot to clock in").
 const BOSSES = ["mark", "sarah", "hakan", "ridvan", "busra"];
 const sameSchool = (sc: string, school: string) => !!sc && !!school && (sc.toLowerCase().includes(school.toLowerCase()) || school.toLowerCase().includes(sc.toLowerCase()));
-async function managerRows() {
+export async function managerRows() {
   const r = await sql`select s.email, s.name, s.phone, array(select perm from ama_os.permissions p where p.email = s.email) as perms from ama_os.staff s where s.active and coalesce(s.phone, '') <> ''`;
   return r.filter((x) => { const pm = (x.perms ?? []) as string[]; return pm.includes("admin") || pm.includes("mgmt") || pm.includes("clockboss") || BOSSES.includes(nk(x.name).split(" ")[0]); })
     .map((x) => ({ key: s(x.email), name: s(x.name), phone: s(x.phone) })).sort((a, b) => a.name.localeCompare(b.name));
