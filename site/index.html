@@ -1369,7 +1369,8 @@
       if (RPL.view === 'offers') {
         // Deputy says per person only "waiting" (hasn't answered) or "declined"; it doesn't record whether someone opened the offer
         var row = function (x) { var live = /^Offered/.test(x.result) && !x.taken_by && !x.cancelled_at, sent = /^Offered/.test(x.result);
-          var st = x.taken_by ? '<span class="rp-tag yes">Taken by ' + esc(x.taken_by.split(' ')[0]) + '</span>' : x.cancelled_at ? '<span class="rp-tag">Cancelled</span>' : !sent ? '<span class="rp-tag no">Not sent</span>' : '<span class="rp-tag live">Waiting</span>';
+          var allNo = live && (x.seen || []).length && x.seen.every(function (p) { return p.st === 'declined'; });
+          var st = x.taken_by ? '<span class="rp-tag yes">Taken by ' + esc(x.taken_by.split(' ')[0]) + '</span>' : x.cancelled_at ? '<span class="rp-tag">Cancelled</span>' : !sent ? '<span class="rp-tag no">Not sent</span>' : allNo ? '<span class="rp-tag no">Everyone declined</span>' : '<span class="rp-tag live">Waiting</span>';
           var ppl = live ? '<div class="l2">' + (x.seen || []).map(function (p) { var dn = p.st === 'declined'; return '<span class="' + (dn ? 'no' : '') + '">' + esc(p.name.split(' ')[0]) + (dn ? ' <i>declined</i>' : '') + '</span>'; }).join('') + '</div>' : !sent ? '<div class="l2">' + esc(x.result) + '</div>' : '';
           return '<div class="rp-o' + (live ? '' : ' old') + '"><div class="l1"><div><b>' + esc(x.shift) + '</b><small>' + esc(x.school) + (x.was ? ' · was ' + esc(x.was) : '') + '</small></div>' + st + '</div>' + ppl +
             (live ? '<div class="l3"><span class="rp-can">Sent to ' + (x.seen || []).length + ' by ' + esc(x.by_name) + '</span><button type="button" class="rp-x" data-rplx="' + x.id + '">Cancel offer</button></div>' : '') + '</div>'; };
@@ -1388,7 +1389,8 @@
           cx.disabled = true; cx.textContent = 'Cancelling…'; rplApi({ op: 'cancel', id: o.id }).then(function (r) { alert(r && r.ok ? r.msg : ((r && r.error) || 'Not cancelled.')); loadRepl(); }); return; }
         if (t.closest('#rplBack')) { RPL.sel = 0; RPL.msg = ''; drawRepl(); return; }
         if (t.closest('#rplDone')) { RPL.done = null; drawRepl(); return; }
-        var vv = t.closest('[data-rplv]'); if (vv) { e.preventDefault(); RPL.done = null; RPL.view = vv.dataset.rplv; RPL.sel = 0; RPL.msg = ''; drawRepl(); return; }
+        var vv = t.closest('[data-rplv]'); if (vv) { e.preventDefault(); RPL.done = null; RPL.view = vv.dataset.rplv; RPL.sel = 0; RPL.msg = ''; drawRepl();
+          if (RPL.view === 'offers') rplApi({ op: 'home' }).then(function (k) { if (k && k.ok && RPL.view === 'offers') { RPL.d = k; drawRepl(); } }); return; }
         var dd = t.closest('[data-rpld]'); if (dd) { RPL.day = dd.dataset.rpld; drawRepl(); return; }
         var ty = t.closest('[data-rplt]'); if (ty) { RPL.type = ty.dataset.rplt; RPL.off = {}; drawRepl(); return; }
         var st = t.closest('[data-rplty]'); if (st) { var bits = st.dataset.rplty.split(':'), p = j.people.filter(function (x) { return x.id === +bits[0]; })[0]; if (!p) return;
