@@ -137,6 +137,7 @@
     '.dq.app.fighting .dq-tabs{display:none}.dq.app.fighting{padding-bottom:calc(16px + env(safe-area-inset-bottom))}' +
     '.dq.app #dqStage{animation:dqIn .22s ease-out}@keyframes dqIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}' +
     '@media (min-width:760px){.dq.app{padding-left:24px;padding-right:24px}.dq.app .dq-bar{margin:0 -24px 12px;padding-left:24px;padding-right:24px}}' +
+    '.dq-how{margin:8px 0 0;color:var(--sub);font-size:14px}.dq-how summary{cursor:pointer;font-weight:800;color:var(--sub);list-style:none;display:inline-flex;gap:6px;align-items:center;padding:4px 0}.dq-how summary::before{content:"?";display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;border:1.5px solid var(--ln);font-size:12px}.dq-how summary::-webkit-details-marker{display:none}.dq-how p{margin:4px 0 0}' +
     '.dq-toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--gold);color:#2a1d00;font-weight:800;padding:11px 16px;border-radius:12px;z-index:99;max-width:90vw;text-align:center}' +
     '@media(max-width:760px){.dq-studio{grid-template-columns:minmax(0,1fr)}}@media(max-width:480px){.dq-k{height:56px}.dq{padding:10px}}' +
     '</style>';
@@ -520,7 +521,8 @@
     /* 9 Dec 2026 (Tate: better phone controls): a thumb joystick (drag left/right to move, flick up to jump, flick fast sideways to dash),
        big arcade buttons on the right that work at the same time as the joystick, a buzz on each press where the phone allows it, and a
        full-screen button (landscape on phones, controls over the fight). */
-    const padHtml = (block) => '<div class="dq-pad2"><div class="dq-joy" id="dqJoy"><div class="base" id="dqBase"><i class="ar l">&#9664;</i><i class="ar r">&#9654;</i><i class="ar u">&#9650;</i><i class="knob" id="dqKnob"></i></div><span>Drag to move. Flick up to jump, flick fast to dash.</span></div>' +
+    const howTo = (t, keys) => '<details class="dq-how"><summary>How to play</summary><p>' + esc(t) + (matchMedia('(pointer:fine)').matches ? ' Keys: arrows to move, ' + esc(keys) + '.' : '') + ' The square button makes it full screen.</p></details>';
+    const padHtml = (block) => '<div class="dq-pad2"><div class="dq-joy" id="dqJoy"><div class="base" id="dqBase"><i class="ar l">&#9664;</i><i class="ar r">&#9654;</i><i class="ar u">&#9650;</i><i class="knob" id="dqKnob"></i></div><span>Drag to move, flick up to jump</span></div>' +
       '<div class="dq-acts"><button class="dq-a s off" id="dqSp" data-k="special">Special</button><button class="dq-a kk" data-k="kick">Kick</button>' + (block ? '<button class="dq-a bl" data-k="block">Block</button>' : '') + '<button class="dq-a d" data-k="dash">Dash</button><button class="dq-a p" data-k="punch">Punch</button></div></div>';
     const fsBtn = '<button class="dq-fs" id="dqFs" aria-label="Full screen">&#x26F6;</button>';
     const buzz = (ms) => { try { navigator.vibrate && navigator.vibrate(ms); } catch (x) {} };
@@ -561,7 +563,9 @@
       drawBG(L.w);
       stage.innerHTML = '<div class="dq-arena"><canvas width="800" height="400"></canvas><div class="dq-hud"><div class="dq-hp"><div class="n">' + esc(me.name) + '</div><div class="bar"><i id="dqH1" style="width:100%"></i></div><div class="dq-meter"><i id="dqM" style="width:0"></i></div></div><div class="dq-clock" id="dqClock">' + (L.twist === 'speed' ? 20 : 45) + '</div><div class="dq-hp r"><div class="n" id="dqN2">' + esc(L.name) + '</div><div class="bar"><i id="dqH2" style="width:100%"></i></div></div></div>' + fsBtn + '<div class="dq-over" id="dqOver" hidden></div></div>' +
         padHtml(true) +
-        '<p class="sub" style="margin:8px 0 0">' + (L.kind === 'level' ? 'Level ' + L.n : L.kind === 'daily' ? 'Daily challenge' : L.kind === 'boss' ? 'Boss level' : 'Bonus level ' + L.n) + (tagLine ? ': ' + esc(tagLine) : '') + (/!$/.test(tagLine) ? ' ' : '. ') + (STYLES[sty] ? esc(STYLES[sty].tip) + ' ' : '') + (TWISTS[L.twist] ? esc(TWISTS[L.twist].d) + ' ' : '') + 'Flick the joystick (or dash) to zip in. Hit fast for combos and grab the glowing orbs. Tap the square for full screen. Keys: arrows, A punch, S kick, D block, F special, Shift dash. Special: ' + esc(MOVENAME[spOk ? me.sp : 'kick']) + (spOk ? '' : ' (' + esc(MOVENAME[me.sp]) + ' needs a ' + BELTS[MOVEBELT[me.sp]][0] + ' belt)') + '.</p>';
+        // 9 Dec 2026 (Tate: "do you need all this text"): one short line about this fight; the controls are behind How to play
+        '<p class="sub" style="margin:8px 0 0"><b>' + (L.kind === 'level' ? 'Level ' + L.n : L.kind === 'daily' ? 'Daily challenge' : L.kind === 'boss' ? 'Boss level' : 'Bonus level ' + L.n) + (tagLine ? ': ' + esc(tagLine) : '') + '</b>' + (STYLES[sty] ? ' \u00b7 ' + esc(STYLES[sty].tip) : TWISTS[L.twist] ? ' \u00b7 ' + esc(TWISTS[L.twist].d) : '') + '</p>' +
+        howTo('Flick the joystick or tap Dash to zip in. Hit fast for combos and grab the glowing orbs. Your special: ' + MOVENAME[spOk ? me.sp : 'kick'] + (spOk ? '' : ' (the ' + MOVENAME[me.sp] + ' needs a ' + BELTS[MOVEBELT[me.sp]][0] + ' belt)') + '.', 'A punch, S kick, D block, F special, Shift dash');
       const cv = stage.querySelector('canvas'), g = cv.getContext('2d'), dpr = Math.min(2, window.devicePixelRatio || 1);
       const size = () => { const w = cv.clientWidth || 800; cv.width = Math.round(w * dpr); cv.height = Math.round(w / 2 * dpr); };
       size(); const ro = new ResizeObserver(size); ro.observe(cv);
@@ -756,7 +760,8 @@
       drawBG(G.belt);
       stage.innerHTML = '<div class="dq-arena"><canvas width="800" height="400"></canvas><div class="dq-hud"><div class="dq-hp"><div class="n">' + esc(me.name) + '</div><div class="bar"><i id="dqH1" style="width:100%"></i></div><div class="dq-meter"><i id="dqM" style="width:0"></i></div></div><div class="dq-clock" id="dqClock">0</div><div class="dq-hp r"><div class="n" id="dqWv">Wave 1</div><div class="bar"><i id="dqH2" style="width:100%;background:#9fd2ff"></i></div></div></div>' + fsBtn + '<div class="dq-over" id="dqOver" hidden></div></div>' +
         padHtml(false) +
-        '<p class="sub" style="margin:8px 0 0">Dojo Rush: fighters come from both sides. Turn and hit whoever is closest, keep your combo going and send them flying into each other. Dash to dodge. Keys: arrows, A punch, S kick, F special, Shift dash.' + (best.score ? ' Your best: ' + best.score + ' (wave ' + best.wave + ').' : '') + '</p>';
+        (best.score ? '<p class="sub" style="margin:8px 0 0">Your best: <b>' + best.score + '</b> (wave ' + best.wave + ')</p>' : '') +
+        howTo('Fighters come from both sides. Hit whoever is closest, keep your combo going and knock them into each other. Dash to dodge.', 'A punch, S kick, F special, Shift dash');
       const cv = stage.querySelector('canvas'), g = cv.getContext('2d'), dpr = Math.min(2, window.devicePixelRatio || 1);
       const size = () => { const w = cv.clientWidth || 800; cv.width = Math.round(w * dpr); cv.height = Math.round(w / 2 * dpr); };
       size(); const ro = new ResizeObserver(size); ro.observe(cv);
