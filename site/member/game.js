@@ -52,6 +52,16 @@
     '.dq-hud{position:absolute;inset:8px 10px auto;display:flex;gap:10px;pointer-events:none}.dq-hp{flex:1}.dq-hp .n{font:15px/1 "Lilita One",system-ui,sans-serif;margin-bottom:3px;text-shadow:0 1px 2px #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dq-hp .bar{height:12px;background:#000a;border-radius:6px;overflow:hidden;border:2px solid #fff3}.dq-hp .bar i{display:block;height:100%;background:linear-gradient(var(--green),#1f9a55)}.dq-hp.r{text-align:right}.dq-hp.r .bar i{margin-left:auto;background:linear-gradient(#ff7a6e,var(--red))}' +
     '.dq-meter{height:5px;margin-top:3px;background:#0008;border-radius:3px;overflow:hidden}.dq-meter i{display:block;height:100%;background:var(--gold)}.dq-clock{font:22px/1 "Lilita One",system-ui,sans-serif;min-width:36px;text-align:center;text-shadow:0 2px 3px #000}' +
     '.dq-pad{display:flex;justify-content:space-between;gap:10px;margin-top:10px;flex-wrap:wrap;user-select:none;-webkit-user-select:none}.dq-pad .g{display:flex;gap:8px;flex:1 1 200px}.dq-pad .g:last-child{justify-content:flex-end}.dq-k{flex:1;max-width:76px;height:62px;padding:0;border-radius:16px;background:var(--p2);border:2px solid var(--ln);font-weight:800;font-size:12px;display:grid;place-items:center;touch-action:none;box-shadow:0 4px 0 #0b0b22}.dq-k.dn{transform:translateY(3px);box-shadow:0 1px 0 #0b0b22}.dq-k.p{background:#2e5bd6}.dq-k.kk{background:#c7362f}.dq-k.s{background:var(--gold);color:#2a1d00}.dq-k.s.off{opacity:.4}' +
+    '.dq-pad2{display:flex;gap:12px;margin-top:10px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}' +
+    '.dq-joy{flex:1 1 0;position:relative;min-height:150px;border-radius:18px;background:#ffffff08;border:2px dashed #ffffff1c;touch-action:none;overflow:hidden}.dq-joy span{position:absolute;inset:auto 0 8px;text-align:center;font-size:11px;font-weight:700;color:var(--sub);pointer-events:none}' +
+    '.dq-joy .base{position:absolute;width:110px;height:110px;margin:-55px 0 0 -55px;left:50%;top:46%;border-radius:50%;background:radial-gradient(#ffffff14,#ffffff06);border:2px solid #ffffff30;pointer-events:none;transition:opacity .15s}.dq-joy .knob{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;background:linear-gradient(#fff,#cfd3ff);box-shadow:0 4px 10px #0008}' +
+    '.dq-joy .base i.ar{position:absolute;top:50%;margin-top:-8px;font-style:normal;font-size:13px;color:#ffffff60}.dq-joy .base i.l{left:6px}.dq-joy .base i.r{right:6px}.dq-joy .base i.u{left:50%;top:6px;margin:0 0 0 -6px}' +
+    '.dq-acts{flex:0 0 auto;display:grid;grid-template-columns:repeat(3,64px);grid-template-rows:repeat(3,58px);gap:6px;align-content:center}.dq-a{border-radius:50%;font-weight:800;font-size:12px;color:#fff!important;display:grid;place-items:center;touch-action:none;box-shadow:0 4px 0 #0008,inset 0 -3px 0 #0003;transition:transform .05s}.dq-a.dn{transform:scale(.9);box-shadow:0 1px 0 #0008}' +
+    '.dq-a.p{grid-area:2/2/4/4;background:radial-gradient(circle at 35% 30%,#6f93ff,#2e5bd6);font-size:17px;width:100%;height:100%}.dq-a.kk{grid-area:1/2/2/4;border-radius:999px;background:linear-gradient(#ff6a60,#c7362f);font-size:15px}.dq-a.bl{grid-area:2/1/3/2;background:#3d3d82}.dq-a.d{grid-area:3/1/4/2;background:#2a7a5a}.dq-a.s{grid-area:1/1/2/2;background:var(--gold);color:#2a1d00!important}.dq-a.s.off{opacity:.35}.dq-a.s:not(.off){animation:dqGlow 1s infinite alternate}@keyframes dqGlow{to{box-shadow:0 0 18px var(--gold),0 4px 0 #0008}}' +
+    '.dq-fs{position:absolute;right:8px;top:44px;z-index:3;width:38px;height:38px;border-radius:10px;background:#0009!important;color:#fff!important;font-size:18px;display:grid;place-items:center;pointer-events:auto}' +
+    '.dq-full{position:fixed!important;inset:0;z-index:9999;background:#05050f;display:flex;flex-direction:column;justify-content:center;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);overscroll-behavior:none}.dq-full>.sub{display:none}.dq-full .dq-arena{border-radius:0;width:min(100vw,200dvh);margin:0 auto}.dq-full .dq-pad2{padding:0 10px 10px}' +
+    '@media (orientation:landscape){.dq-full .dq-arena{width:min(100vw,200dvh)}.dq-full .dq-pad2{position:absolute;inset:auto 0 0 0;margin:0;padding:0 max(14px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));pointer-events:none}.dq-full .dq-pad2>*{pointer-events:auto}.dq-full .dq-pad2{justify-content:space-between;align-items:flex-end}.dq-full .dq-joy{flex:0 0 38%;min-height:62dvh;background:none;border:0}.dq-full .dq-joy span{display:none}.dq-full .dq-acts{opacity:.6;grid-template-columns:repeat(3,54px);grid-template-rows:repeat(3,50px);gap:5px}.dq-full .dq-a.p{font-size:15px}}' +
+    '@media (hover:hover) and (pointer:fine){.dq-joy span:after{content:" (or use the keys)"}}' +
     '.dq-over{position:absolute;inset:0;display:grid;place-items:center;background:#0b0b22d9;text-align:center;padding:14px}.dq-over h2{font-size:clamp(30px,6vw,52px)}' +
     '.dq-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}.dq-fc{background:var(--p2);border:2px solid var(--ln);border-radius:14px;padding:10px;text-align:left}.dq-fc.sel{border-color:var(--gold)}.dq-fc.lk{opacity:.6}.dq-fc svg{width:100%;height:110px;display:block;background:radial-gradient(circle at 50% 80%,#34347a,#1b1b44);border-radius:10px}.dq-fc b{display:block;font:17px/1.1 "Lilita One",system-ui,sans-serif;font-weight:400;margin:7px 0 4px}' +
     '.dq-st{display:grid;grid-template-columns:58px minmax(0,1fr);gap:2px 8px;align-items:center;font-size:12px;color:var(--sub)}.dq-st i{display:block;height:6px;border-radius:3px;background:var(--blue)}' +
@@ -120,7 +130,7 @@
       $('dqTop').innerHTML = '<span class="dq-chip"><span class="dq-belt" style="background:' + BELTS[G.belt][1] + '"></span>' + BELTS[G.belt][0] + ' belt</span><span class="dq-chip">Level ' + (lvl() + 1) + ' ' + LEVELS[lvl()][0] + '</span>' +
         '<span class="dq-chip" style="color:var(--gold)">&#9679; ' + G.coins + ' coins</span><span class="dq-chip">' + done() + ' levels done</span>' + (o.view ? '<span class="dq-chip" style="color:#ff9a92">Staff preview: not saved</span>' : '');
     }
-    function go(t) { stop(); tab = t; root.querySelectorAll('[data-t]').forEach((b) => b.classList.toggle('on', b.dataset.t === t)); ({ play, fighters, shop, studio })[t](); top(); }
+    function go(t) { stop(); if (stage.classList.contains('dq-full')) full(false); tab = t; root.querySelectorAll('[data-t]').forEach((b) => b.classList.toggle('on', b.dataset.t === t)); ({ play, fighters, shop, studio })[t](); top(); }
     function after(r) { if (r && r.coins !== undefined) G.coins = r.coins; if (r && r.stars) { toast('+' + r.stars + ' AMA Star' + (r.stars === 1 ? '' : 's') + '!'); if (o.onStars) o.onStars(); } top(); }
 
     /* ---------- levels: endless, made from the world and the level number ---------- */
@@ -198,12 +208,49 @@
     const MOVES = { punch: { dur: .2, reach: 64, dmg: 10, at: .45 }, kick: { dur: .3, reach: 78, dmg: 15, at: .5 }, jab: { dur: .15, reach: 62, dmg: 8, at: .4 } }; // 9 Dec 2026: quicker and harder hitting (fights were too slow)
     const SPM = { kick: { dur: .42, reach: 90, dmg: 24 }, jab: { dur: .5, reach: 70, dmg: 10, multi: 3 }, power: { dur: .45, reach: 76, dmg: 30 }, spin: { dur: .55, reach: 92, dmg: 27 }, counter: { dur: .5, reach: 76, dmg: 24 }, fly: { dur: .6, reach: 120, dmg: 32 }, combo: { dur: .7, reach: 86, dmg: 12, multi: 3 } };
     const mkF = (c, x, f, belt, cpu) => ({ c, x, y: 0, vy: 0, f, belt, hp: 100, max: 100, act: 'idle', t: 0, dur: 0, cd: 0, meter: 0, cpu, blocking: false, wt: 0, dash: 0, combo: 0, lastHit: -9, best: 0, taken: 0 });
+    /* 9 Dec 2026 (Tate: better phone controls): a thumb joystick (drag left/right to move, flick up to jump, flick fast sideways to dash),
+       big arcade buttons on the right that work at the same time as the joystick, a buzz on each press where the phone allows it, and a
+       full-screen button (landscape on phones, controls over the fight). */
+    const padHtml = (block) => '<div class="dq-pad2"><div class="dq-joy" id="dqJoy"><div class="base" id="dqBase"><i class="ar l">&#9664;</i><i class="ar r">&#9654;</i><i class="ar u">&#9650;</i><i class="knob" id="dqKnob"></i></div><span>Drag to move. Flick up to jump, flick fast to dash.</span></div>' +
+      '<div class="dq-acts"><button class="dq-a s off" id="dqSp" data-k="special">Special</button><button class="dq-a kk" data-k="kick">Kick</button>' + (block ? '<button class="dq-a bl" data-k="block">Block</button>' : '') + '<button class="dq-a d" data-k="dash">Dash</button><button class="dq-a p" data-k="punch">Punch</button></div></div>';
+    const fsBtn = '<button class="dq-fs" id="dqFs" aria-label="Full screen">&#x26F6;</button>';
+    const buzz = (ms) => { try { navigator.vibrate && navigator.vibrate(ms); } catch (x) {} };
+    function wirePad(S, press) {
+      stage.querySelectorAll('.dq-a').forEach((b) => { const k = b.dataset.k;
+        b.addEventListener('pointerdown', (e) => { e.preventDefault(); b.classList.add('dn'); buzz(8); press(k, true); try { b.setPointerCapture(e.pointerId); } catch (x) {} });
+        ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((ev) => b.addEventListener(ev, () => { b.classList.remove('dn'); S.keys[k] = false; }));
+        b.addEventListener('contextmenu', (e) => e.preventDefault()); });
+      const joy = $('dqJoy'), base = $('dqBase'), knob = $('dqKnob'); let J = null;
+      const dir = (d) => { const was = S.keys.left ? -1 : S.keys.right ? 1 : 0; if (d === was) return;
+        S.keys.left = false; S.keys.right = false; if (d) { S.tap.left = S.tap.right = 0; press(d < 0 ? 'left' : 'right', true); } };
+      joy.addEventListener('pointerdown', (e) => { e.preventDefault(); if (J) return; const r = joy.getBoundingClientRect();
+        J = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), up: false, dashed: false };
+        base.style.left = (e.clientX - r.left) + 'px'; base.style.top = (e.clientY - r.top) + 'px'; try { joy.setPointerCapture(e.pointerId); } catch (x) {} });
+      joy.addEventListener('pointermove', (e) => { if (!J || e.pointerId !== J.id) return;
+        const dx = e.clientX - J.x, dy = e.clientY - J.y, d = Math.hypot(dx, dy), m = Math.min(d, 42), kx = d ? dx / d * m : 0, ky = d ? dy / d * m : 0;
+        knob.style.transform = 'translate(' + kx + 'px,' + ky + 'px)';
+        const held = S.keys.left ? -1 : S.keys.right ? 1 : 0; dir(Math.abs(dx) > (held ? 10 : 16) ? Math.sign(dx) : 0);
+        if (!J.dashed && Math.abs(dx) > 52 && performance.now() - J.t < 170) { J.dashed = true; buzz(12); press('dash', true); } // a fast flick sideways
+        if (dy < -38 && !J.up) { J.up = true; buzz(8); press('jump', true); S.keys.jump = false; }
+        if (dy > -18) J.up = false; });
+      const end = (e) => { if (!J || e.pointerId !== J.id) return; J = null; dir(0); knob.style.transform = ''; base.style.left = ''; base.style.top = ''; };
+      ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((ev) => joy.addEventListener(ev, end));
+      const fs = $('dqFs'); if (fs) fs.onclick = () => full(!stage.classList.contains('dq-full'));
+      if (matchMedia('(pointer:coarse)').matches && innerWidth > innerHeight && innerHeight < 520) full(true); // a phone already sideways: straight to full screen
+    }
+    function full(on) {
+      stage.classList.toggle('dq-full', on); document.documentElement.style.overflow = on ? 'hidden' : '';
+      try { if (on && stage.requestFullscreen && !document.fullscreenElement) stage.requestFullscreen({ navigationUI: 'hide' }).then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {})).catch(() => {});
+        if (!on && document.fullscreenElement) document.exitFullscreen().catch(() => {}); } catch (x) {}
+      if (fight && fight.cv) { const w = fight.cv.clientWidth; if (w) { const dpr = Math.min(2, window.devicePixelRatio || 1); fight.cv.width = Math.round(w * dpr); fight.cv.height = Math.round(w / 2 * dpr); } }
+    }
+    document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && stage.classList.contains('dq-full') && !matchMedia('(pointer:coarse)').matches) full(false); });
     function startFight(L) {
       const me = charOf(local.fighter), spOk = MOVEBELT[me.sp] <= G.belt, oc = { name: L.name, gi: L.gi, band: L.boss ? '#e8433a' : '#888', spd: L.dummy ? 0 : 2 + L.d * 3, pow: 2 + L.d * 3, def: 2 + L.d * 3, sp: 'kick' };
       drawBG(L.w);
-      stage.innerHTML = '<div class="dq-arena"><canvas width="800" height="400"></canvas><div class="dq-hud"><div class="dq-hp"><div class="n">' + esc(me.name) + '</div><div class="bar"><i id="dqH1" style="width:100%"></i></div><div class="dq-meter"><i id="dqM" style="width:0"></i></div></div><div class="dq-clock" id="dqClock">45</div><div class="dq-hp r"><div class="n">' + esc(L.name) + '</div><div class="bar"><i id="dqH2" style="width:100%"></i></div></div></div><div class="dq-over" id="dqOver" hidden></div></div>' +
-        '<div class="dq-pad"><div class="g"><button class="dq-k" data-k="left" aria-label="Left">&#9664;</button><button class="dq-k" data-k="right" aria-label="Right">&#9654;</button><button class="dq-k" data-k="jump" aria-label="Jump">&#9650;</button><button class="dq-k" data-k="dash" aria-label="Dash">Dash</button></div><div class="g"><button class="dq-k p" data-k="punch">Punch</button><button class="dq-k kk" data-k="kick">Kick</button><button class="dq-k" data-k="block">Block</button><button class="dq-k s off" id="dqSp" data-k="special">Special</button></div></div>' +
-        '<p class="sub" style="margin:8px 0 0">' + (L.kind === 'level' ? 'Level ' + L.n : L.kind === 'daily' ? 'Daily challenge' : L.kind === 'boss' ? 'Boss level' : 'Bonus level ' + L.n) + '. Dash (or double-tap a direction) to zip in. Hit fast for combos and grab the glowing orbs. Keys: arrows, A punch, S kick, D block, F special, Shift dash. Special: ' + esc(MOVENAME[spOk ? me.sp : 'kick']) + (spOk ? '' : ' (' + esc(MOVENAME[me.sp]) + ' needs a ' + BELTS[MOVEBELT[me.sp]][0] + ' belt)') + '.</p>';
+      stage.innerHTML = '<div class="dq-arena"><canvas width="800" height="400"></canvas><div class="dq-hud"><div class="dq-hp"><div class="n">' + esc(me.name) + '</div><div class="bar"><i id="dqH1" style="width:100%"></i></div><div class="dq-meter"><i id="dqM" style="width:0"></i></div></div><div class="dq-clock" id="dqClock">45</div><div class="dq-hp r"><div class="n">' + esc(L.name) + '</div><div class="bar"><i id="dqH2" style="width:100%"></i></div></div></div>' + fsBtn + '<div class="dq-over" id="dqOver" hidden></div></div>' +
+        padHtml(true) +
+        '<p class="sub" style="margin:8px 0 0">' + (L.kind === 'level' ? 'Level ' + L.n : L.kind === 'daily' ? 'Daily challenge' : L.kind === 'boss' ? 'Boss level' : 'Bonus level ' + L.n) + '. Flick the joystick (or dash) to zip in. Hit fast for combos and grab the glowing orbs. Tap the square for full screen. Keys: arrows, A punch, S kick, D block, F special, Shift dash. Special: ' + esc(MOVENAME[spOk ? me.sp : 'kick']) + (spOk ? '' : ' (' + esc(MOVENAME[me.sp]) + ' needs a ' + BELTS[MOVEBELT[me.sp]][0] + ' belt)') + '.</p>';
       const cv = stage.querySelector('canvas'), g = cv.getContext('2d'), dpr = Math.min(2, window.devicePixelRatio || 1);
       const size = () => { const w = cv.clientWidth || 800; cv.width = Math.round(w * dpr); cv.height = Math.round(w / 2 * dpr); };
       size(); const ro = new ResizeObserver(size); ro.observe(cv);
@@ -212,9 +259,7 @@
       const press = (k, on) => { if (on && (k === 'left' || k === 'right')) { const n = performance.now(); if (n - (F.tap[k] || 0) < 260) dash(F.a, k === 'right' ? 1 : -1, F); F.tap[k] = n; }
         if (on && k === 'dash') { dash(F.a, F.keys.left ? -1 : F.keys.right ? 1 : F.a.f, F); return; }
         F.keys[k] = on; if (on && ['punch', 'kick', 'special', 'jump'].includes(k)) act(F.a, k, F); };
-      stage.querySelectorAll('.dq-k').forEach((b) => { const k = b.dataset.k;
-        b.addEventListener('pointerdown', (e) => { e.preventDefault(); b.classList.add('dn'); press(k, true); try { b.setPointerCapture(e.pointerId); } catch (x) {} });
-        ['pointerup', 'pointercancel', 'pointerleave'].forEach((ev) => b.addEventListener(ev, () => { b.classList.remove('dn'); F.keys[k] = false; })); });
+      wirePad(F, press);
       const KM = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'jump', a: 'punch', s: 'kick', d: 'block', f: 'special', A: 'punch', S: 'kick', D: 'block', F: 'special', Shift: 'dash' };
       F.kd = (e) => { const m = KM[e.key]; if (!m || e.target.tagName === 'INPUT') return; e.preventDefault(); if (!e.repeat) press(m, true); else F.keys[m] = true; };
       F.ku = (e) => { const m = KM[e.key]; if (m) F.keys[m] = false; };
@@ -323,8 +368,8 @@
     function startRush() {
       const me = charOf(local.fighter), spOk = MOVEBELT[me.sp] <= G.belt, best = local.rush || { score: 0, wave: 0 };
       drawBG(G.belt);
-      stage.innerHTML = '<div class="dq-arena"><canvas width="800" height="400"></canvas><div class="dq-hud"><div class="dq-hp"><div class="n">' + esc(me.name) + '</div><div class="bar"><i id="dqH1" style="width:100%"></i></div><div class="dq-meter"><i id="dqM" style="width:0"></i></div></div><div class="dq-clock" id="dqClock">0</div><div class="dq-hp r"><div class="n" id="dqWv">Wave 1</div><div class="bar"><i id="dqH2" style="width:100%;background:#9fd2ff"></i></div></div></div><div class="dq-over" id="dqOver" hidden></div></div>' +
-        '<div class="dq-pad"><div class="g"><button class="dq-k" data-k="left" aria-label="Left">&#9664;</button><button class="dq-k" data-k="right" aria-label="Right">&#9654;</button><button class="dq-k" data-k="jump" aria-label="Jump">&#9650;</button><button class="dq-k" data-k="dash" aria-label="Dash">Dash</button></div><div class="g"><button class="dq-k p" data-k="punch">Punch</button><button class="dq-k kk" data-k="kick">Kick</button><button class="dq-k s off" id="dqSp" data-k="special">Special</button></div></div>' +
+      stage.innerHTML = '<div class="dq-arena"><canvas width="800" height="400"></canvas><div class="dq-hud"><div class="dq-hp"><div class="n">' + esc(me.name) + '</div><div class="bar"><i id="dqH1" style="width:100%"></i></div><div class="dq-meter"><i id="dqM" style="width:0"></i></div></div><div class="dq-clock" id="dqClock">0</div><div class="dq-hp r"><div class="n" id="dqWv">Wave 1</div><div class="bar"><i id="dqH2" style="width:100%;background:#9fd2ff"></i></div></div></div>' + fsBtn + '<div class="dq-over" id="dqOver" hidden></div></div>' +
+        padHtml(false) +
         '<p class="sub" style="margin:8px 0 0">Dojo Rush: fighters come from both sides. Turn and hit whoever is closest, keep your combo going and send them flying into each other. Dash to dodge. Keys: arrows, A punch, S kick, F special, Shift dash.' + (best.score ? ' Your best: ' + best.score + ' (wave ' + best.wave + ').' : '') + '</p>';
       const cv = stage.querySelector('canvas'), g = cv.getContext('2d'), dpr = Math.min(2, window.devicePixelRatio || 1);
       const size = () => { const w = cv.clientWidth || 800; cv.width = Math.round(w * dpr); cv.height = Math.round(w / 2 * dpr); };
@@ -336,9 +381,7 @@
         if (on && k === 'dash') { dash(R.a, R.keys.left ? -1 : R.keys.right ? 1 : R.a.f, R); return; }
         R.keys[k] = on; if (on && (k === 'left' || k === 'right') && !R.a.dur) R.a.f = k === 'right' ? 1 : -1;
         if (on && ['punch', 'kick', 'special', 'jump'].includes(k)) { if (k !== 'jump') { const n = rushNear(R, R.a); if (n && !R.keys.left && !R.keys.right) R.a.f = n.x > R.a.x ? 1 : -1; } act(R.a, k, R); } };
-      stage.querySelectorAll('.dq-k').forEach((b) => { const k = b.dataset.k;
-        b.addEventListener('pointerdown', (e) => { e.preventDefault(); b.classList.add('dn'); press(k, true); try { b.setPointerCapture(e.pointerId); } catch (x) {} });
-        ['pointerup', 'pointercancel', 'pointerleave'].forEach((ev) => b.addEventListener(ev, () => { b.classList.remove('dn'); R.keys[k] = false; })); });
+      wirePad(R, press);
       const KM = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'jump', a: 'punch', s: 'kick', f: 'special', A: 'punch', S: 'kick', F: 'special', Shift: 'dash' };
       R.kd = (e) => { const m = KM[e.key]; if (!m || e.target.tagName === 'INPUT') return; e.preventDefault(); if (!e.repeat) press(m, true); else R.keys[m] = true; };
       R.ku = (e) => { const m = KM[e.key]; if (m) R.keys[m] = false; };
