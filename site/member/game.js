@@ -10,6 +10,21 @@
   const LEVELS = [['Rookie', 0], ['Fighter', 20], ['Warrior', 50], ['Champion', 100], ['Hero', 200], ['Legend', 400], ['Grand Master', 750]];
   const MOVEBELT = { kick: 0, jab: 1, power: 2, spin: 3, fly: 4, counter: 3, combo: 6 }; // a special move needs this real belt
   const MOVENAME = { kick: 'Front snap kick', jab: 'Lightning jab', power: 'Power punch', spin: 'Whirlwind kick', fly: 'Flying side kick', counter: 'Iron block counter', combo: 'Dragon combo' };
+  /* 9 Dec 2026 (Tate: "interested for 5 minutes, then it's the same over and over"): opponents fight in different styles, and levels
+     have twists (tag team, speed round, giant, lights out, coin storm, board break). */
+  const STYLES = {
+    rusher: { t: 'Rusher', tip: 'Comes at you fast. Block, then hit back.', c: '#ff7a45' },
+    blocker: { t: 'Blocker', tip: 'Guards a lot. Three hits on a guard breaks it.', c: '#7fb8ff' },
+    jumper: { t: 'Jumper', tip: 'Loves jump kicks. Step back and punish the landing.', c: '#b48cff' },
+    tank: { t: 'Tank', tip: 'Big and slow, and punches don’t stop it. Use kicks and keep moving.', c: '#d8b27a' },
+    speedy: { t: 'Speedy', tip: 'Very quick but low on health. Land a combo.', c: '#5ee0d0' },
+    counter: { t: 'Counter master', tip: 'Waits for you to swing, then hits back. Break the guard.', c: '#ffc83d' } };
+  const STK = Object.keys(STYLES);
+  const TWISTS = {
+    tag: { t: 'Tag team', d: 'Beat two fighters in a row.' }, speed: { t: 'Speed round', d: '20 seconds. Go go go!' },
+    giant: { t: 'Giant!', d: 'A giant fighter. Hit and move.' }, dark: { t: 'Lights out', d: 'The dojo lights keep going out.' },
+    coins: { t: 'Coin storm', d: 'Grab the falling coins for extra coins.' }, boards: { t: 'Board break', d: 'Strike when the marker is in the gold zone.' } };
+  const TWL = Object.keys(TWISTS);
   const CHARS = [
     { id: 'you', name: 'My fighter', lvl: 0, gi: '#ffffff', band: '#e8433a', spd: 3, pow: 3, def: 3, sp: 'kick' },
     { id: 'gericho', name: 'Mister Gericho', title: '3rd Dan Black Belt', lvl: 1, gi: '#1b1b1b', band: '#ff8a1f', spd: 2, pow: 5, def: 3, sp: 'power', bb: 1 },
@@ -63,6 +78,25 @@
     '.dq-lv{aspect-ratio:1;border-radius:50%;background:var(--blue);border:3px solid #bfe0ff;font:17px/1 "Lilita One",system-ui,sans-serif;display:grid;place-items:center;box-shadow:0 4px 0 #0b0b22;position:relative}.dq-lv.done{background:var(--green);border-color:#c9ffe0}.dq-lv.lk{background:#2a2a5c;border-color:#3b3b78;color:#77739f}.dq-lv.q{background:#8e5cf7;border-color:#dccbff}.dq-lv.b{background:var(--red);border-color:#ffd0cc}' +
     '.dq-lv i{position:absolute;bottom:-7px;left:50%;transform:translateX(-50%);font-style:normal;font-size:10px;color:var(--gold);white-space:nowrap;letter-spacing:-1px}' +
     '.dq-pg{display:flex;gap:8px;justify-content:space-between;align-items:center;margin-top:10px;flex-wrap:wrap}' +
+    '.dq-path{position:relative;background:linear-gradient(#22225a,#191940);border-radius:14px;overflow:hidden}.dq-path svg.ln{position:absolute;inset:0;width:100%;height:100%}' +
+    '.dq-node{position:absolute;width:54px;transform:translate(-50%,-50%)}.dq-lv.cur{background:var(--gold);border-color:#fff3c4;color:#3a2a00;animation:dqPulse 1.3s infinite}' +
+    '@keyframes dqPulse{0%,100%{box-shadow:0 4px 0 #0b0b22,0 0 0 0 #ffc83daa}50%{box-shadow:0 4px 0 #0b0b22,0 0 0 14px #ffc83d00}}' +
+    '.dq-lv.pop{animation:dqPop .8s}@keyframes dqPop{0%{transform:translate(-50%,-50%) scale(.3)}55%{transform:translate(-50%,-50%) scale(1.3)}100%{transform:translate(-50%,-50%) scale(1)}}' +
+    '.dq-lv.bk{background:#c46a1f;border-color:#ffd2a6}.dq-lv .ck{position:absolute;top:-6px;right:-6px;width:20px;height:20px;border-radius:50%;background:#fff;color:#1d7a43;font:900 13px/20px system-ui}' +
+    '.dq-tw{position:absolute;top:calc(100% + 9px);left:50%;transform:translateX(-50%);font:800 10px/1.3 system-ui;color:#dfe2ff;white-space:nowrap;background:#0b0b22cc;border-radius:6px;padding:1px 6px}' +
+    '.dq-me{position:absolute;bottom:calc(100% - 6px);left:50%;transform:translateX(-50%);width:46px;height:52px;pointer-events:none}' +
+    '.dq-pop{position:fixed;inset:0;background:#0b0b22d0;display:grid;place-items:center;z-index:60;padding:14px}.dq-pop>div{background:var(--p);border:1px solid var(--ln);border-radius:18px;padding:18px;max-width:360px;width:100%;text-align:center}' +
+    '.dq-tag{background:var(--p2);border:2px solid var(--ln);border-radius:12px;padding:8px 10px;margin:0 0 8px;font-size:14px;text-align:left}.dq-tag b{display:block;font:17px/1.1 "Lilita One",system-ui,sans-serif;font-weight:400}' +
+    '.dq-rs{display:grid;gap:10px}.dq-rsc{display:grid;grid-template-columns:48px 1fr;column-gap:12px;text-align:left;background:var(--p2);border:2px solid var(--ln);border-radius:14px;padding:12px}.dq-rsc .k{grid-row:span 4;width:48px;height:48px;border-radius:50%;display:grid;place-items:center;background:var(--blue);font:22px "Lilita One",system-ui,sans-serif}' +
+    '.dq-rsc b{font:18px/1.1 "Lilita One",system-ui,sans-serif;font-weight:400}.dq-rsc .s{color:var(--sub);font-size:14px}.dq-rsc.done .k{background:var(--green)}.dq-rsc.cur{border-color:var(--gold);box-shadow:0 0 0 3px #ffc83d33}.dq-rsc.cur .k{background:var(--gold);color:#3a2a00}.dq-rsc.lk{opacity:.5}' +
+    '.dq-brd{position:relative;background:linear-gradient(#2b1d12,#4a3220);border-radius:14px;padding:14px;text-align:center;overflow:hidden}.dq-brdtop{display:flex;justify-content:space-between;align-items:center;font-weight:800;gap:8px}.dq-brdtop b{font:22px "Lilita One",system-ui,sans-serif;font-weight:400}' +
+    '.dq-brdmid{display:flex;justify-content:center;align-items:flex-end;gap:6px;height:190px;margin:8px 0}.dq-brdme{width:150px;height:170px}.dq-stack{display:flex;flex-direction:column-reverse;gap:4px;margin-bottom:8px}' +
+    '.dq-stack .bd{display:block;width:120px;height:16px;border-radius:3px;background:linear-gradient(#e2b47a,#b9834a);box-shadow:inset 0 -3px 0 #8a5a2b}.dq-stack .bd.brk{animation:dqBrk .5s forwards}' +
+    '@keyframes dqBrk{0%{transform:none}30%{transform:scaleX(1.05) rotate(-3deg)}100%{transform:translateY(40px) rotate(18deg);opacity:0}}.dq-stack .bd.nx{box-shadow:inset 0 -3px 0 #8a5a2b,0 0 0 3px var(--gold)}' +
+    '.dq-mbar{position:relative;height:34px;border-radius:17px;background:#1a110a;border:2px solid #6b4a2c;margin:6px auto 12px;max-width:520px;overflow:hidden}.dq-mbar .zone{position:absolute;top:0;bottom:0;background:#ffc83d88;border-left:2px solid var(--gold);border-right:2px solid var(--gold)}' +
+    '.dq-mbar .zone::after{content:"";position:absolute;left:38%;right:38%;top:0;bottom:0;background:#fff6}.dq-mbar .mk{position:absolute;top:-2px;bottom:-2px;width:6px;margin-left:-3px;background:#fff;border-radius:3px;box-shadow:0 0 8px #fff}' +
+    '.dq-strike{font:24px "Lilita One",system-ui,sans-serif!important;padding:14px 40px!important;min-height:60px}.dq-brd.shk{animation:dqShk .3s}@keyframes dqShk{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}' +
+    '.dq-pf{position:absolute;left:50%;top:40%;transform:translateX(-50%);font:30px "Lilita One",system-ui,sans-serif;color:var(--gold);text-shadow:0 3px 0 #000;animation:dqUp .8s forwards;pointer-events:none}@keyframes dqUp{to{transform:translate(-50%,-50px);opacity:0}}' +
     '.dq-arena{position:relative;border-radius:14px;overflow:hidden;background:#0d0d24}.dq-arena canvas{display:block;width:100%;aspect-ratio:2/1}' +
     '.dq-hud{position:absolute;inset:8px 10px auto;display:flex;gap:10px;pointer-events:none}.dq-hp{flex:1}.dq-hp .n{font:15px/1 "Lilita One",system-ui,sans-serif;margin-bottom:3px;text-shadow:0 1px 2px #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dq-hp .bar{height:12px;background:#000a;border-radius:6px;overflow:hidden;border:2px solid #fff3}.dq-hp .bar i{display:block;height:100%;background:linear-gradient(var(--green),#1f9a55)}.dq-hp.r{text-align:right}.dq-hp.r .bar i{margin-left:auto;background:linear-gradient(#ff7a6e,var(--red))}' +
     '.dq-meter{height:5px;margin-top:3px;background:#0008;border-radius:3px;overflow:hidden}.dq-meter i{display:block;height:100%;background:var(--gold)}.dq-clock{font:22px/1 "Lilita One",system-ui,sans-serif;min-width:36px;text-align:center;text-shadow:0 2px 3px #000}' +
@@ -206,7 +240,7 @@
       $('dqTop').innerHTML = '<span class="dq-chip"><span class="dq-belt" style="background:' + BELTS[G.belt][1] + '"></span>' + BELTS[G.belt][0] + ' belt</span><span class="dq-chip">Level ' + (lvl() + 1) + ' ' + LEVELS[lvl()][0] + '</span>' +
         '<span class="dq-chip" style="color:var(--gold)">&#9679; ' + G.coins + ' coins</span><span class="dq-chip">' + done() + ' levels done</span>' + (o.view ? '<span class="dq-chip" style="color:#ff9a92">Staff preview: not saved</span>' : '');
     }
-    function go(t) { stop(); if (stage.classList.contains('dq-full')) full(false); tab = t; root.querySelectorAll('[data-t]').forEach((b) => b.classList.toggle('on', b.dataset.t === t)); ({ play, fighters, shop, studio })[t](); top(); }
+    function go(t) { if (t === 'play' && fight) { autoPage = true; scrollMe = true; } stop(); if (stage.classList.contains('dq-full')) full(false); tab = t; root.querySelectorAll('[data-t]').forEach((b) => b.classList.toggle('on', b.dataset.t === t)); ({ play, fighters, shop, studio })[t](); top(); }
     function after(r) { if (r && r.coins !== undefined) G.coins = r.coins; if (r && r.stars) { toast('+' + r.stars + ' AMA Star' + (r.stars === 1 ? '' : 's') + '!'); if (o.onStars) o.onStars(); } top(); }
 
     /* ---------- levels: endless, made from the world and the level number ---------- */
@@ -214,13 +248,18 @@
       const r = rnd(w * 100003 + n * 7919 + (kind === 'bonus' ? 55 : kind === 'daily' ? 991 : 0));
       const boss = kind === 'boss', big = kind === 'level' && n % 25 === 0, quiz = kind === 'level' && n % 7 === 0 && !big, target = kind === 'level' && n % 10 === 0 && !big;
       const d = Math.min(.94, (kind === 'bonus' ? .2 : .1) + w * .07 + Math.min(n, 400) * .0022 + (boss ? .25 : big ? .12 : 0));
-      const name = boss ? 'The ' + BELTS[w][0] + ' Belt Boss' : big ? 'Champion ' + NAMES[Math.floor(r() * NAMES.length)] : target ? 'Target practice' : kind === 'bonus' ? 'Shadow ' + NAMES[Math.floor(r() * NAMES.length)] : NAMES[Math.floor(r() * NAMES.length)];
-      return { w, n, kind, quiz, d, name, dummy: target, boss, big, hp: boss ? 160 : big ? 130 : target ? 70 : 100, gi: boss ? '#2a0b16' : kind === 'bonus' ? '#151515' : GICOL[Math.floor(r() * GICOL.length)], belt: boss ? Math.min(8, w + 1) : w,
-        coins: Math.min(60, 5 + Math.floor(n / 4) + w * 2 + (big ? 15 : 0) + (boss ? 30 : 0)), seed: r };
+      // 9 Dec 2026: a twist every third level (bonus and daily levels always have one), and a fighting style for (nearly) every opponent
+      const twist = kind === 'level' && !quiz && !target && !big && n > 3 && n % 3 === 0 ? TWL[(Math.floor(n / 3) + w) % TWL.length] : kind === 'bonus' ? TWL[(n + w) % TWL.length] : kind === 'daily' ? TWL[Math.floor(r() * TWL.length)] : '';
+      const style = target || twist === 'boards' || (kind === 'level' && w === 0 && n <= 2) ? '' : boss ? ['rusher', 'counter', 'blocker', 'tank'][w % 4] : STK[(n * 5 + w * 3 + Math.floor(r() * 2)) % STK.length];
+      const name = boss ? 'The ' + BELTS[w][0] + ' Belt Boss' : big ? 'Champion ' + NAMES[Math.floor(r() * NAMES.length)] : target ? 'Target practice' : twist === 'boards' ? 'Board break' : kind === 'bonus' ? 'Shadow ' + NAMES[Math.floor(r() * NAMES.length)] : NAMES[Math.floor(r() * NAMES.length)];
+      const hp = Math.round((boss ? 160 : big ? 130 : target ? 70 : 100) * (style === 'tank' ? 1.4 : style === 'speedy' ? .75 : 1) * (twist === 'giant' ? 1.6 : twist === 'tag' ? .8 : 1));
+      return { w, n, kind, quiz, d, name, dummy: target, boss, big, twist, style, hp, gi: boss ? '#2a0b16' : kind === 'bonus' ? '#151515' : GICOL[Math.floor(r() * GICOL.length)], belt: boss ? Math.min(8, w + 1) : w,
+        coins: Math.min(60, 5 + Math.floor(n / 4) + w * 2 + (big ? 15 : 0) + (boss ? 30 : 0) + (twist ? 4 : 0)), seed: r };
     }
     function play() {
-      const open = G.worlds[world] || 0, wNums = Object.keys(G.worlds).map(Number).sort((a, b) => a - b), per = 40, maxPage = Math.floor((open + 5) / per);
-      if (page > maxPage) page = maxPage;
+      const open = G.worlds[world] || 0, wNums = Object.keys(G.worlds).map(Number).sort((a, b) => a - b), per = 20, maxPage = Math.floor((open + 4) / per);
+      let cur = 1; while (cur <= open && G.best['level:' + world + ':' + cur]) cur++; // the next level to beat
+      if (autoPage) { page = Math.floor((Math.min(cur, open) - 1) / per); autoPage = false; } if (page > maxPage) page = maxPage; if (page < 0) page = 0;
       const from = page * per + 1, to = Math.min(from + per - 1, open + 5), bossOpen = world === G.belt && !G.bossDone.includes(world), bonusOpen = G.bonus.includes(world), dailyOpen = G.daily !== today;
       stage.innerHTML = '<div class="dq-worlds">' + wNums.map((w) => '<button class="dq-world' + (w === world ? ' on' : '') + '" data-w="' + w + '"><span class="dq-belt" style="background:' + BELTS[w][1] + '"></span>' + BELTS[w][0] + ' world <span class="dq-lock" style="color:#fff">' + G.worlds[w] + '</span></button>').join('') +
         (G.belt < 8 ? '<span class="dq-world" style="opacity:.55"><span class="dq-belt" style="background:' + BELTS[G.belt + 1][1] + '"></span>' + BELTS[G.belt + 1][0] + ' world ' + lock('grade to open') + '</span>' : '') + '</div>' +
@@ -228,29 +267,92 @@
         '<button class="dq-card' + (dailyOpen ? ' hot' : '') + '" data-sp="daily"><b>Daily challenge</b><span class="s">' + (dailyOpen ? 'A new fight every day. +40 bonus coins.' : 'Done today. A new one tomorrow!') + '</span></button>' +
         (world === G.belt ? '<button class="dq-card' + (bossOpen ? ' hot' : '') + '" data-sp="boss"><b>' + BELTS[world][0] + ' belt boss</b><span class="s">' + (bossOpen ? 'Beat the boss your belt opened. Real AMA Stars!' : 'Beaten! Grade to your next belt for a new boss.') + '</span></button>' : '') +
         '<button class="dq-card' + (bonusOpen ? ' hot' : '') + '" data-sp="bonus"><b>' + BELTS[world][0] + ' bonus world</b><span class="s">' + (bonusOpen ? '20 shadow fighters to beat.' : 'Watch your ' + BELTS[world][0].toLowerCase() + ' belt grading video in the Member Hub to open it.') + '</span></button>' +
-        '<button class="dq-card hot" data-sp="rush"><b>Dojo Rush</b><span class="s">Endless waves from both sides. How far can you go?' + (local.rush && local.rush.score ? ' Best: ' + local.rush.score + ', wave ' + local.rush.wave + '.' : '') + '</span></button>' +
+        '<button class="dq-card hot" data-sp="rush"><b>Dojo Rush</b><span class="s">Waves from both sides, a boss every 5 waves. ' + (local.rs && local.rs.st ? local.rs.st + ' stage' + (local.rs.st === 1 ? '' : 's') + ' cleared.' : 'How far can you go?') + (local.rush && local.rush.score ? ' Best: ' + local.rush.score + '.' : '') + '</span></button>' +
         '<div class="dq-card"><b>Open more levels</b><span class="s">Every class opens ' + G.rules.perClass + ' more. ' + G.classesHere + ' class' + (G.classesHere === 1 ? '' : 'es') + ' at this belt so far. A practice video gives you a golden key' + (G.keys ? ' (you have ' + G.keys + ')' : '') + '.</span></div></div>' +
-        '<h3>' + BELTS[world][0] + ' world: levels ' + from + ' to ' + to + '</h3><p class="sub" style="margin:-2px 0 10px;font-style:italic">' + BELTS[world][0] + ' belt: ' + esc(MEANING[world][1]) + '</p><div class="dq-levels">' +
-        Array.from({ length: to - from + 1 }, (_, i) => { const n = from + i, L = levelOf(world, n, 'level'), b = G.best['level:' + world + ':' + n], lk = n > open;
-          return '<button class="dq-lv' + (lk ? ' lk' : b ? ' done' : L.quiz ? ' q' : L.big ? ' b' : '') + '" data-lv="' + n + '" aria-label="Level ' + n + '">' + (lk ? '&#128274;' : n) + (b ? '<i>' + '&#9733;'.repeat(b) + '</i>' : '') + '</button>'; }).join('') + '</div>' +
+        '<h3>' + BELTS[world][0] + ' world: levels ' + from + ' to ' + to + '</h3><p class="sub" style="margin:-2px 0 10px;font-style:italic">' + BELTS[world][0] + ' belt: ' + esc(MEANING[world][1]) + '</p>' + pathHtml(from, to, open, cur) +
         '<div class="dq-pg"><button class="dq-btn alt" id="dqPrev"' + (page ? '' : ' disabled') + '>Back</button><span class="sub" style="margin:0">' + open + ' levels open. Come to class to open more.</span><button class="dq-btn alt" id="dqNext"' + (page < maxPage ? '' : ' disabled') + '>Next</button></div>';
       stage.querySelectorAll('[data-w]').forEach((b) => { b.onclick = () => { world = +b.dataset.w; page = 0; play(); }; });
       $('dqPrev').onclick = () => { page--; play(); }; $('dqNext').onclick = () => { page++; play(); };
-      stage.querySelectorAll('[data-lv]').forEach((b) => { b.onclick = () => { const n = +b.dataset.lv; if (n > open) return toast('Come to your next class to open ' + G.rules.perClass + ' more levels!'); const L = levelOf(world, n, 'level'); if (L.quiz) quiz(L); else startFight(L); }; });
+      stage.querySelectorAll('[data-lv]').forEach((b) => { b.onclick = () => { const n = +b.dataset.lv; if (n > open) return toast('Come to your next class to open ' + G.rules.perClass + ' more levels!'); lvPop(n); }; });
+      const pj = stage.querySelector('.dq-lv.pop') || (scrollMe && stage.querySelector('.dq-lv.cur')); if (pj && scrollMe) setTimeout(() => pj.scrollIntoView({ block: 'center', behavior: 'smooth' }), 60); scrollMe = false; justWon = '';
       stage.querySelectorAll('[data-sp]').forEach((b) => { b.onclick = () => { const k = b.dataset.sp;
         if (k === 'daily') { if (!dailyOpen) return toast('You did today’s challenge. Come back tomorrow!'); const n = +today.replace(/-/g, '') % 997; startFight(levelOf(G.belt, 30 + n % 60, 'daily')); }
         if (k === 'boss') { if (!bossOpen) return toast('Grade to your next belt in real life to open a new boss.'); startFight(levelOf(world, 50, 'boss')); }
-        if (k === 'rush') { startRush(); return; }
+        if (k === 'rush') { rushMenu(); return; }
         if (k === 'bonus') { if (!bonusOpen) return toast('Watch your grading video in the Member Hub to open this world.'); bonusPick(); } }; });
+    }
+    // 9 Dec 2026 (Tate: "once you do a level you can see it"): the levels as a winding path. Beaten levels are green with a tick and
+    // their stars, the next one glows with your fighter on it, twists are named under the level, and a level just beaten pops.
+    let autoPage = true, scrollMe = true, justWon = '';
+    function pathHtml(from, to, open, cur) {
+      const cols = 5, rowH = 104, cnt = to - from + 1, rows = Math.ceil(cnt / cols), H = rows * rowH + 24, pts = [];
+      for (let i = 0; i < cnt; i++) { const row = (i / cols) | 0, c = i % cols, col = row % 2 ? cols - 1 - c : c; pts.push([10 + col * 20, 56 + row * rowH]); }
+      let ln = '';
+      for (let i = 0; i < cnt - 1; i++) { const dn = G.best['level:' + world + ':' + (from + i)] && G.best['level:' + world + ':' + (from + i + 1)];
+        ln += '<line x1="' + pts[i][0] + '" y1="' + pts[i][1] + '" x2="' + pts[i + 1][0] + '" y2="' + pts[i + 1][1] + '" stroke="' + (dn ? '#ffc83d' : from + i + 1 <= open ? '#5a5ab0' : '#2f2f66') + '" stroke-width="' + (dn ? 7 : 6) + '" stroke-linecap="round"' + (from + i + 1 > open ? ' stroke-dasharray="2 12"' : '') + ' vector-effect="non-scaling-stroke"/>'; }
+      const me = charOf(local.fighter), meSvg = '<svg class="dq-me" viewBox="20 40 160 170">' + figSVG(me, 'idle', 0, 100, 205, 1, beltFor(me)) + '</svg>';
+      return '<div class="dq-path" style="height:' + H + 'px"><svg class="ln" viewBox="0 0 100 ' + H + '" preserveAspectRatio="none">' + ln + '</svg>' +
+        pts.map((pt, i) => { const n = from + i, L = levelOf(world, n, 'level'), key = 'level:' + world + ':' + n, b = G.best[key], lk = n > open;
+          const cls = lk ? ' lk' : b ? ' done' : n === cur ? ' cur' : L.quiz ? ' q' : L.big ? ' b' : L.twist === 'boards' ? ' bk' : '';
+          const tag = lk ? '' : L.quiz ? 'Quiz' : L.dummy ? 'Targets' : L.big ? 'Champion' : L.twist ? TWISTS[L.twist].t : '';
+          return '<button class="dq-lv dq-node' + cls + (key === justWon ? ' pop' : '') + '" style="left:' + pt[0] + '%;top:' + pt[1] + 'px" data-lv="' + n + '" aria-label="Level ' + n + (b ? ', beaten' : '') + '">' + (lk ? '&#128274;' : n) +
+            (b ? '<span class="ck">&#10003;</span><i>' + '&#9733;'.repeat(b) + '</i>' : '') + (tag ? '<span class="dq-tw">' + esc(tag) + '</span>' : '') + (n === cur && !lk ? meSvg : '') + '</button>'; }).join('') + '</div>';
+    }
+    function lvPop(n) {
+      const L = levelOf(world, n, 'level'), b = G.best['level:' + world + ':' + n], st = STYLES[L.style], tw = TWISTS[L.twist], d = document.createElement('div');
+      d.className = 'dq-pop';
+      d.innerHTML = '<div><h2>Level ' + n + '</h2><p class="sub" style="margin:2px 0 10px">' + (L.quiz ? 'Dojo quiz: answer 3 questions' : L.dummy ? 'Target practice' : L.twist === 'boards' ? 'Break 6 boards' : (L.big ? 'Champion fight' : 'Fight') + ' vs ' + esc(L.name)) + '</p>' +
+        (b ? '<p style="color:var(--gold);font-size:30px;margin:0;letter-spacing:2px">' + '&#9733;'.repeat(b) + '<span style="opacity:.25">' + '&#9733;'.repeat(3 - b) + '</span></p><p class="sub" style="margin:0 0 10px">Beaten!' + (b < 3 ? ' Play again for ' + (3 - b) + ' more star' + (b === 2 ? '' : 's') + '.' : ' All 3 stars.') + '</p>' : '') +
+        (tw ? '<div class="dq-tag" style="border-color:var(--gold)"><b style="color:var(--gold)">' + tw.t + '</b>' + tw.d + '</div>' : '') +
+        (st ? '<div class="dq-tag" style="border-color:' + st.c + '"><b style="color:' + st.c + '">' + st.t + '</b>' + st.tip + '</div>' : '') +
+        '<p class="sub" style="margin:4px 0 0">Win: +' + L.coins + ' coins</p><p style="margin:12px 0 0"><button class="dq-btn gold" id="dqPp">' + (b ? 'Play again' : 'Play') + '</button> <button class="dq-btn alt" id="dqPc">Close</button></p></div>';
+      root.querySelector('.dq').appendChild(d);
+      d.onclick = (e) => { if (e.target === d) d.remove(); }; d.querySelector('#dqPc').onclick = () => d.remove();
+      d.querySelector('#dqPp').onclick = () => { d.remove(); if (L.quiz) quiz(L); else startFight(L); };
+    }
+    // 9 Dec 2026: Board break: tap STRIKE when the marker is in the gold zone. 6 boards, each zone smaller and the marker faster; 3 misses and you're out.
+    function boards(L) {
+      stop(); const me = charOf(local.fighter), N = 6, r = L.seed, B = { i: 0, miss: 0, perf: 0, pos: 0, dir: 1, spd: 55 + L.w * 7 + Math.min(L.n, 200) * .15, busy: 0, done: 0 };
+      const zone = () => { const w = Math.max(8, 24 - B.i * 2.6 - L.w * .8); return { w, x: 6 + r() * (88 - w) }; }; let Z = zone();
+      const fig = (k, p) => '<svg class="dq-brdme" viewBox="0 0 200 210">' + figSVG(me, k, p, 100, 205, 1, beltFor(me)) + '</svg>';
+      stage.innerHTML = '<div class="dq-brd" id="dqBrd"><div class="dq-brdtop"><b>Level ' + L.n + ': Board break</b><span id="dqBl">Board 1 of ' + N + '</span><span id="dqLv" style="color:#ff6b6b;letter-spacing:2px">&#10084;&#10084;&#10084;</span></div>' +
+        '<div class="dq-brdmid"><span id="dqBme">' + fig('idle', 0) + '</span><div class="dq-stack" id="dqStk">' + Array.from({ length: N }, (_, k) => '<i class="bd' + (k ? '' : ' nx') + '"></i>').join('') + '</div></div>' +
+        '<div class="dq-mbar"><i class="zone" id="dqZ"></i><i class="mk" id="dqMk"></i></div><button class="dq-btn gold dq-strike" id="dqStrike">STRIKE!</button><div class="dq-over" id="dqOver" hidden></div></div>' +
+        '<p class="sub" style="margin:8px 0 0">Tap STRIKE (or press space) when the white marker is in the gold zone. The middle of the zone is a perfect strike for bonus coins. 3 misses and you’re out.</p>';
+      const el = (id) => $(id), place = () => { el('dqZ').style.left = Z.x + '%'; el('dqZ').style.width = Z.w + '%'; }; place();
+      const F = { raf: 0, ro: { disconnect() {} }, kd: null, ku: () => {}, last: performance.now() }; fight = F;
+      const end = async (win) => { B.done = 1; const score = win ? (B.miss === 0 ? 3 : B.miss === 1 ? 2 : 1) : 0, bonus = win ? B.perf * 2 : 0;
+        if (win) { beep(660, .12); setTimeout(() => beep(880, .18), 130); }
+        const res = await save(L, win, score, bonus); if (fight !== F) return; const ov = el('dqOver'); ov.hidden = false;
+        const nxt = L.kind === 'level' && win && L.n < (G.worlds[L.w] || 0);
+        ov.innerHTML = '<div><h2>' + (win ? 'Boards broken!' : 'So close!') + '</h2><p style="font-weight:800;margin:6px 0 4px">' + (win ? '&#9733;'.repeat(score) + ' &nbsp;+' + Math.min(60, L.coins + bonus) + ' coins' : B.i + ' of ' + N + ' boards. +2 coins') + '</p><p style="margin:0">' + B.perf + ' perfect strike' + (B.perf === 1 ? '' : 's') + '</p>' + (res && res.stars ? '<p style="color:var(--gold);font-weight:800">+' + res.stars + ' AMA Star' + (res.stars === 1 ? '' : 's') + '!</p>' : '') +
+          '<p style="margin-top:14px">' + (nxt ? '<button class="dq-btn gold" id="dqNx">Next level</button> ' : '') + '<button class="dq-btn alt" id="dqAgain">Play again</button> <button class="dq-btn alt" id="dqMap">Map</button></p></div>';
+        el('dqMap').onclick = () => go('play'); el('dqAgain').onclick = () => boards(L);
+        if (nxt) el('dqNx').onclick = () => { stop(); const Nx = levelOf(L.w, L.n + 1, 'level'); if (Nx.quiz) quiz(Nx); else startFight(Nx); }; };
+      const hit = () => {
+        if (B.busy || B.done) return; const p = B.pos, inZ = p >= Z.x && p <= Z.x + Z.w, mid = Math.abs(p - (Z.x + Z.w / 2)) <= Z.w * .14;
+        if (inZ) { const bd = el('dqStk').children[B.i]; bd.classList.remove('nx'); bd.classList.add('brk'); el('dqBme').innerHTML = fig(B.i % 2 ? 'punch' : 'kick', .5); buzz(15);
+          beep(mid ? 980 : 700, .08); if (mid) { B.perf++; const pf = document.createElement('div'); pf.className = 'dq-pf'; pf.textContent = 'PERFECT!'; el('dqBrd').appendChild(pf); setTimeout(() => pf.remove(), 800); }
+          B.i++; B.busy = 1; setTimeout(() => { B.busy = 0; if (B.done || fight !== F) return; el('dqBme').innerHTML = fig('idle', 0);
+            if (B.i >= N) return end(true); const nb = el('dqStk').children[B.i]; if (nb) nb.classList.add('nx'); Z = zone(); B.spd *= 1.13; place(); el('dqBl').textContent = 'Board ' + (B.i + 1) + ' of ' + N; }, 420); }
+        else { B.miss++; beep(140, .15); buzz(40); const b = el('dqBrd'); b.classList.remove('shk'); void b.offsetWidth; b.classList.add('shk');
+          el('dqLv').innerHTML = '&#10084;'.repeat(3 - B.miss) + '<span style="opacity:.25">' + '&#10084;'.repeat(B.miss) + '</span>'; if (B.miss >= 3) end(false); }
+      };
+      el('dqStrike').onclick = hit;
+      F.kd = (e) => { if ((e.key === ' ' || e.key === 'Enter') && e.target.tagName !== 'INPUT') { e.preventDefault(); if (!e.repeat) hit(); } }; addEventListener('keydown', F.kd);
+      const loop = (now) => { if (fight !== F) return; const dt = Math.min(.05, (now - F.last) / 1000); F.last = now;
+        if (!B.busy && !B.done) { B.pos += B.dir * B.spd * dt; if (B.pos >= 100) { B.pos = 100; B.dir = -1; } if (B.pos <= 0) { B.pos = 0; B.dir = 1; } el('dqMk').style.left = B.pos + '%'; }
+        F.raf = requestAnimationFrame(loop); };
+      F.raf = requestAnimationFrame(loop);
     }
     function bonusPick() {
       stage.innerHTML = '<h3>' + BELTS[world][0] + ' bonus world</h3><div class="dq-levels">' + Array.from({ length: 20 }, (_, i) => { const n = i + 1, b = G.best['bonus:' + world + ':' + n]; return '<button class="dq-lv b' + (b ? ' done' : '') + '" data-bn="' + n + '">' + n + (b ? '<i>' + '&#9733;'.repeat(b) + '</i>' : '') + '</button>'; }).join('') + '</div><div class="dq-pg"><button class="dq-btn alt" id="dqBack">Back to the map</button></div>';
       $('dqBack').onclick = play; stage.querySelectorAll('[data-bn]').forEach((b) => { b.onclick = () => startFight(levelOf(world, +b.dataset.bn, 'bonus')); });
     }
-    async function save(L, win, score) {
-      const r = await api('gamesave', { world: L.w, level: L.n, kind: L.kind, win, coins: win ? L.coins : 2, score }).catch(() => null);
-      if (r && r.ok && !r.preview) { if (win) G.best[L.kind + ':' + L.w + ':' + L.n] = Math.max(G.best[L.kind + ':' + L.w + ':' + L.n] || 0, score); if (win && L.kind === 'boss') G.bossDone.push(L.w); if (win && L.kind === 'daily') G.daily = today; after(r); return r; }
-      if (r && r.preview) { if (win) G.best[L.kind + ':' + L.w + ':' + L.n] = score; return r; }
+    async function save(L, win, score, bonus) {
+      const r = await api('gamesave', { world: L.w, level: L.n, kind: L.kind, win, coins: win ? Math.min(60, L.coins + (bonus || 0)) : 2, score }).catch(() => null);
+      if (r && r.ok && !r.preview) { if (win && !G.best[L.kind + ':' + L.w + ':' + L.n]) justWon = L.kind + ':' + L.w + ':' + L.n; if (win) G.best[L.kind + ':' + L.w + ':' + L.n] = Math.max(G.best[L.kind + ':' + L.w + ':' + L.n] || 0, score); if (win && L.kind === 'boss') G.bossDone.push(L.w); if (win && L.kind === 'daily') G.daily = today; after(r); return r; }
+      if (r && r.preview) { if (win) { if (!G.best[L.kind + ':' + L.w + ':' + L.n]) justWon = L.kind + ':' + L.w + ':' + L.n; G.best[L.kind + ':' + L.w + ':' + L.n] = Math.max(G.best[L.kind + ':' + L.w + ':' + L.n] || 0, score); } return r; }
       toast(r && r.error ? r.error : 'Not saved: no internet just now.'); return r;
     }
 
@@ -432,17 +534,19 @@
     }
     document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && stage.classList.contains('dq-full') && !matchMedia('(pointer:coarse)').matches) full(false); });
     function startFight(L) {
-      const me = charOf(local.fighter), spOk = MOVEBELT[me.sp] <= G.belt, oc = { name: L.name, gi: L.gi, band: L.boss ? '#e8433a' : '#888', spd: L.dummy ? 0 : 2 + L.d * 3, pow: 2 + L.d * 3, def: 2 + L.d * 3, sp: 'kick' };
+      if (L.twist === 'boards') return boards(L);
+      const giant = L.twist === 'giant', sty = L.style, tagLine = [STYLES[sty] && STYLES[sty].t, TWISTS[L.twist] && TWISTS[L.twist].t].filter(Boolean).join(' \u00b7 ');
+      const me = charOf(local.fighter), spOk = MOVEBELT[me.sp] <= G.belt, oc = { name: L.name, gi: L.gi, band: L.boss ? '#e8433a' : '#888', spd: L.dummy ? 0 : (2 + L.d * 3) * (sty === 'speedy' ? 1.5 : sty === 'tank' ? .65 : 1) * (giant ? .7 : 1), pow: (2 + L.d * 3) * (sty === 'tank' || giant ? 1.3 : 1), def: 2 + L.d * 3, sp: 'kick', style: sty, armor: sty === 'tank' || giant };
       drawBG(L.w);
-      stage.innerHTML = '<div class="dq-arena"><canvas width="800" height="400"></canvas><div class="dq-hud"><div class="dq-hp"><div class="n">' + esc(me.name) + '</div><div class="bar"><i id="dqH1" style="width:100%"></i></div><div class="dq-meter"><i id="dqM" style="width:0"></i></div></div><div class="dq-clock" id="dqClock">45</div><div class="dq-hp r"><div class="n">' + esc(L.name) + '</div><div class="bar"><i id="dqH2" style="width:100%"></i></div></div></div>' + fsBtn + '<div class="dq-over" id="dqOver" hidden></div></div>' +
+      stage.innerHTML = '<div class="dq-arena"><canvas width="800" height="400"></canvas><div class="dq-hud"><div class="dq-hp"><div class="n">' + esc(me.name) + '</div><div class="bar"><i id="dqH1" style="width:100%"></i></div><div class="dq-meter"><i id="dqM" style="width:0"></i></div></div><div class="dq-clock" id="dqClock">' + (L.twist === 'speed' ? 20 : 45) + '</div><div class="dq-hp r"><div class="n" id="dqN2">' + esc(L.name) + '</div><div class="bar"><i id="dqH2" style="width:100%"></i></div></div></div>' + fsBtn + '<div class="dq-over" id="dqOver" hidden></div></div>' +
         padHtml(true) +
-        '<p class="sub" style="margin:8px 0 0">' + (L.kind === 'level' ? 'Level ' + L.n : L.kind === 'daily' ? 'Daily challenge' : L.kind === 'boss' ? 'Boss level' : 'Bonus level ' + L.n) + '. Flick the joystick (or dash) to zip in. Hit fast for combos and grab the glowing orbs. Tap the square for full screen. Keys: arrows, A punch, S kick, D block, F special, Shift dash. Special: ' + esc(MOVENAME[spOk ? me.sp : 'kick']) + (spOk ? '' : ' (' + esc(MOVENAME[me.sp]) + ' needs a ' + BELTS[MOVEBELT[me.sp]][0] + ' belt)') + '.</p>';
+        '<p class="sub" style="margin:8px 0 0">' + (L.kind === 'level' ? 'Level ' + L.n : L.kind === 'daily' ? 'Daily challenge' : L.kind === 'boss' ? 'Boss level' : 'Bonus level ' + L.n) + (tagLine ? ': ' + esc(tagLine) : '') + (/!$/.test(tagLine) ? ' ' : '. ') + (STYLES[sty] ? esc(STYLES[sty].tip) + ' ' : '') + (TWISTS[L.twist] ? esc(TWISTS[L.twist].d) + ' ' : '') + 'Flick the joystick (or dash) to zip in. Hit fast for combos and grab the glowing orbs. Tap the square for full screen. Keys: arrows, A punch, S kick, D block, F special, Shift dash. Special: ' + esc(MOVENAME[spOk ? me.sp : 'kick']) + (spOk ? '' : ' (' + esc(MOVENAME[me.sp]) + ' needs a ' + BELTS[MOVEBELT[me.sp]][0] + ' belt)') + '.</p>';
       const cv = stage.querySelector('canvas'), g = cv.getContext('2d'), dpr = Math.min(2, window.devicePixelRatio || 1);
       const size = () => { const w = cv.clientWidth || 800; cv.width = Math.round(w * dpr); cv.height = Math.round(w / 2 * dpr); };
       size(); const ro = new ResizeObserver(size); ro.observe(cv);
       spNote(me, spOk);
-      const F = { L, keys: {}, a: mkF({ ...me, sp: spOk ? me.sp : 'kick' }, 220, 1, beltFor(me), false), b: mkF(oc, 580, -1, L.belt, true), time: 45, sparks: [], fx: [], orbs: [], orbT: 5, hs: 0, intro: 1.1, slow: 0, clock: 0, tap: {}, shake: 0, end: null, t0: performance.now(), last: performance.now(), ro, g, cv };
-      F.b.hp = F.b.max = L.hp; fight = F;
+      const F = { L, keys: {}, a: mkF({ ...me, sp: spOk ? me.sp : 'kick' }, 220, 1, beltFor(me), false), b: mkF(oc, 580, -1, L.belt, true), time: L.twist === 'speed' ? 20 : 45, sparks: [], fx: [], orbs: [], orbT: L.twist === 'coins' ? 1 : 5, hs: 0, intro: tagLine ? 1.7 : 1.1, sub: tagLine, tag: L.twist === 'tag' ? 1 : 0, bonus: 0, slow: 0, clock: 0, tap: {}, shake: 0, end: null, t0: performance.now(), last: performance.now(), ro, g, cv };
+      F.b.hp = F.b.max = L.hp; F.b.scale = giant ? 1.5 : sty === 'tank' ? 1.2 : L.boss ? 1.1 : 1; fight = F;
       const press = (k, on) => { if (on && (k === 'left' || k === 'right')) { const n = performance.now(); if (n - (F.tap[k] || 0) < 260) dash(F.a, k === 'right' ? 1 : -1, F); F.tap[k] = n; }
         if (on && k === 'dash') { dash(F.a, F.keys.left ? -1 : F.keys.right ? 1 : F.a.f, F); return; }
         F.keys[k] = on; if (on && ['punch', 'kick', 'special', 'jump'].includes(k)) act(F.a, k, F); };
@@ -507,40 +611,56 @@
         if (p.act === 'hit' && (p.ht -= dt) <= 0) p.act = 'idle'; }
       F.clock += dt;
       for (const p of [A, B]) if (p.dash > 0) { p.dash -= dt; p.x += p.dd * 900 * dt; F.fx.push({ ghost: 1, x: p.x, y: p.y, f: p.f, c: p.c, t: .12 }); if (p.dash <= 0) p.act = 'idle'; }
-      A.blocking = !!F.keys.block && !A.dur;
+      A.blocking = !!F.keys.block && !A.dur && A.act !== 'hit';
       if (!A.dur && !A.blocking && A.act !== 'hit') { const mv = (F.keys.right ? 1 : 0) - (F.keys.left ? 1 : 0); A.x += mv * (2.6 + A.c.spd * .7) * 60 * dt; A.act = mv ? 'walk' : 'idle'; if (mv) A.wt += dt; }
       const dist = Math.abs(A.x - B.x);
-      if (!L.dummy && !B.dur && B.act !== 'hit') {
-        B.blocking = !!A.dur && dist < 110 && (B.blocking || Math.random() < L.d * .12);
-        if (!B.blocking && B.dash <= 0) { if (dist > 220 && Math.random() < dt * (.4 + L.d)) dash(B, B.f, F);
-          else if (dist > 90 && dist < 170 && B.y === 0 && Math.random() < dt * L.d * .8) { B.vy = 9; act(B, 'kick', F); } // jump-kick in
-          else if (dist > 70) { B.x += B.f * (2 + L.d * 3) * 60 * dt; B.act = 'walk'; B.wt += dt; }
-          else { B.act = 'idle'; if (Math.random() < dt * (.6 + L.d * 2.4)) act(B, B.meter >= 100 ? 'special' : Math.random() < .5 ? 'punch' : 'kick', F); else if (Math.random() < dt * .6) B.x -= B.f * 30; } }
+      if (!L.dummy && !B.dur && B.act !== 'hit') { // 9 Dec 2026: each style fights its own way
+        const S = B.c.style, agg = S === 'rusher' ? 1.7 : S === 'blocker' ? .7 : S === 'counter' ? .55 : S === 'tank' ? .85 : 1, bp = S === 'blocker' ? .5 + L.d * .3 : S === 'counter' ? .4 : L.d * .12;
+        if (B.riposte > 0) { if ((B.riposte -= dt) <= 0) { B.blocking = false; B.cd = 0; act(B, Math.random() < .5 ? 'punch' : 'kick', F); F.fx.push({ x: B.x, y: FLOOR - 190, t: .7, txt: 'COUNTER!', c: '#ffc83d', big: 1, key: 'rp' }); } }
+        else { B.blocking = !!A.dur && dist < 110 && (B.blocking || Math.random() < bp);
+        if (!B.blocking && B.dash <= 0) { if (S === 'speedy' && dist < 80 && Math.random() < dt * 1.3) dash(B, -B.f, F); // hit and run
+          else if (dist > 220 && Math.random() < dt * (.4 + L.d) * agg) dash(B, B.f, F);
+          else if (dist > 90 && dist < (S === 'jumper' ? 240 : 170) && B.y === 0 && Math.random() < dt * (S === 'jumper' ? 1.4 + L.d : L.d * .8)) { B.vy = S === 'jumper' ? 10 : 9; act(B, 'kick', F); } // jump-kick in
+          else if (dist > 70 * (B.scale || 1)) { B.x += B.f * B.c.spd * 60 * dt * (S === 'rusher' ? 1.3 : 1); B.act = 'walk'; B.wt += dt; }
+          else { B.act = 'idle'; if (Math.random() < dt * (.6 + L.d * 2.4) * agg) act(B, B.meter >= 100 ? 'special' : Math.random() < (S === 'tank' ? .3 : .5) ? 'punch' : 'kick', F); else if (Math.random() < dt * .6) B.x -= B.f * 30; } } }
       }
       for (const p of [A, B]) p.x = Math.max(60, Math.min(W - 60, p.x));
-      if (Math.abs(A.x - B.x) < 44) { const push = (44 - Math.abs(A.x - B.x)) / 2, sg = A.x < B.x ? -1 : 1; A.x += sg * push; B.x -= sg * push; }
+      const gap = 44 + ((B.scale || 1) - 1) * 40; if (Math.abs(A.x - B.x) < gap) { const push = (gap - Math.abs(A.x - B.x)) / 2, sg = A.x < B.x ? -1 : 1; A.x += sg * push; B.x -= sg * push; }
       // power-up orbs: grab them for health or a full special
-      if ((F.orbT -= dt) <= 0) { F.orbT = 6 + Math.random() * 4; F.orbs.push({ x: 120 + Math.random() * (W - 240), y: -20, k: Math.random() < .5 ? 'hp' : 'sp', t: 7 }); }
-      F.orbs = F.orbs.filter((o) => { o.y = Math.min(FLOOR - 30, o.y + 260 * dt); o.t -= dt; if (Math.abs(o.x - A.x) < 40 && A.y < 90 && o.y > FLOOR - 140) { if (o.k === 'hp') A.hp = Math.min(A.max, A.hp + 18); else A.meter = 100; F.fx.push({ x: o.x, y: FLOOR - 150, t: .9, txt: o.k === 'hp' ? '+HEALTH' : 'SPECIAL READY', c: o.k === 'hp' ? '#5ee08a' : '#ffc83d', big: 1 }); beep(990, .08); return false; } return o.t > 0; });
+      if ((F.orbT -= dt) <= 0) { const cs = L.twist === 'coins'; F.orbT = cs ? .8 + Math.random() * .7 : 6 + Math.random() * 4; F.orbs.push({ x: 90 + Math.random() * (W - 180), y: -20, k: cs && Math.random() < .8 ? 'coin' : Math.random() < .5 ? 'hp' : 'sp', t: 7 }); }
+      F.orbs = F.orbs.filter((o) => { o.y = Math.min(FLOOR - 30, o.y + 260 * dt); o.t -= dt; if (Math.abs(o.x - A.x) < 40 && A.y < 90 && o.y > FLOOR - 140) { if (o.k === 'coin') { F.bonus++; F.fx.push({ x: o.x, y: FLOOR - 150, t: .7, txt: '+1 COIN', c: '#ffd34d', big: 1, key: 'cn' }); beep(1320, .05); return false; }
+          if (o.k === 'hp') A.hp = Math.min(A.max, A.hp + 18); else A.meter = 100; F.fx.push({ x: o.x, y: FLOOR - 150, t: .9, txt: o.k === 'hp' ? '+HEALTH' : 'SPECIAL READY', c: o.k === 'hp' ? '#5ee08a' : '#ffc83d', big: 1 }); beep(990, .08); return false; } return o.t > 0; });
       F.sparks = F.sparks.filter((s) => (s.t -= dt) > 0); F.shake = Math.max(0, F.shake - dt * 30);
       $('dqH1').style.width = Math.max(0, A.hp / A.max * 100) + '%'; $('dqH2').style.width = Math.max(0, B.hp / B.max * 100) + '%'; $('dqM').style.width = A.meter + '%'; $('dqSp').classList.toggle('off', A.meter < 100); $('dqClock').textContent = Math.max(0, Math.ceil(F.time));
+      if (B.hp <= 0 && F.tag > 0 && A.hp > 0) { tagIn(F); return; }
       if (A.hp <= 0 || B.hp <= 0 || F.time <= 0) finish(F, B.hp <= 0 || (F.time <= 0 && A.hp / A.max > B.hp / B.max));
+    }
+    function tagIn(F) { // tag team: the next fighter jumps in
+      F.tag--; const L = F.L, r = rnd(L.w * 31 + L.n * 7 + 5), st = STK[Math.floor(r() * STK.length)], nm = NAMES[Math.floor(r() * NAMES.length)];
+      const nb = mkF({ ...F.b.c, name: nm, gi: GICOL[Math.floor(r() * GICOL.length)], style: st, armor: st === 'tank', spd: (2 + L.d * 3) * (st === 'speedy' ? 1.5 : st === 'tank' ? .65 : 1) }, W + 30, -1, L.belt, true);
+      nb.hp = nb.max = L.hp; nb.scale = st === 'tank' ? 1.2 : 1; F.b = nb; F.a.hp = Math.min(F.a.max, F.a.hp + 15); F.time += 10; F.hs = .25;
+      const n2 = $('dqN2'); if (n2) n2.textContent = nm;
+      F.fx.push({ x: W / 2, y: 150, t: 1.5, txt: 'TAG IN: ' + nm.toUpperCase() + '!', c: '#ff7ad9', big: 1, key: 'tg' }, { x: W / 2, y: 190, t: 1.5, txt: STYLES[st].t, c: STYLES[st].c, key: 'tg2' }); beep(440, .1); setTimeout(() => beep(660, .12), 120);
     }
     function strike(p, q, mv, F) {
       if (q.dur && q.mv && q.mv.sp) { F.sparks.push({ x: q.x - q.f * 20, y: FLOOR - 100, t: .2, c: q.mv.c }); return; }
-      if (Math.abs(p.x - q.x) > mv.reach + 10 || q.act === 'down' || Math.abs(p.y - q.y) > (mv.sp ? 140 : 60)) return;
+      if (Math.abs(p.x - q.x) > mv.reach * (p.scale || 1) + 10 + ((q.scale || 1) - 1) * 40 || q.act === 'down' || Math.abs(p.y - q.y) > (mv.sp ? 140 : 60)) return;
       let dmg = mv.dmg * (.7 + p.c.pow * .12) * (1.15 - q.c.def * .07);
       const now = F.clock; p.combo = now - p.lastHit < .9 ? p.combo + 1 : 1; p.lastHit = now; p.best = Math.max(p.best, p.combo); dmg *= 1 + Math.min(p.combo - 1, 6) * .12;
-      if (q.blocking && !(mv.sp && p.act === 'counter')) { dmg *= .2; p.combo = 0; F.sparks.push({ x: q.x - q.f * 20, y: FLOOR - 100, t: .2, c: '#9fd2ff' }); }
-      else { q.act = 'hit'; q.ht = .22; q.dur = 0; q.x += p.f * (mv.sp ? 26 : 12); F.shake = mv.sp ? 8 : 3; F.sparks.push({ x: q.x - q.f * 14, y: FLOOR - 90 - Math.random() * 30, t: .25, c: mv.sp ? '#ffc83d' : '#fff' }); }
+      if (q.blocking && !(mv.sp && p.act === 'counter')) { dmg *= .2; p.combo = 0; F.sparks.push({ x: q.x - q.f * 20, y: FLOOR - 100, t: .2, c: '#9fd2ff' });
+        q.gb = (now - (q.gbT || -9) < 2 ? q.gb || 0 : 0) + 1; q.gbT = now; // 9 Dec 2026: three hits on a guard break it
+        if (q.gb >= 3) { q.gb = 0; q.blocking = false; q.act = 'hit'; q.ht = .75; q.dur = 0; q.riposte = 0; F.shake = 7; F.hs = .1; beep(150, .12); F.fx.push({ x: q.x, y: FLOOR - 195, t: 1, txt: 'GUARD BREAK!', c: '#ff7a45', big: 1, key: q.cpu ? 'gbb' : 'gba' }); }
+        else if (q.cpu && q.c.style === 'counter') q.riposte = .14; }
+      else if (q.c.armor && !mv.sp && p.act !== 'kick') { F.sparks.push({ x: q.x - q.f * 14, y: FLOOR - 100, t: .2, c: '#d8b27a' }); if (Math.random() < .3) F.fx.push({ x: q.x, y: FLOOR - 195, t: .6, txt: 'KICK IT!', c: '#d8b27a', key: 'ar' }); } // tanks and giants don't stop for punches
+      else { q.act = 'hit'; q.ht = .22; q.dur = 0; q.x += p.f * (mv.sp ? 26 : 12) * (q.c.armor ? .4 : 1); F.shake = mv.sp ? 8 : 3; F.sparks.push({ x: q.x - q.f * 14, y: FLOOR - 90 - Math.random() * 30, t: .25, c: mv.sp ? '#ffc83d' : '#fff' }); }
       q.hp -= dmg; q.taken += dmg; p.meter = Math.min(100, p.meter + (mv.sp ? 0 : 22)); q.meter = Math.min(100, q.meter + 6); beep(mv.sp ? 180 : 320 + Math.min(p.combo, 6) * 40, .06);
       if (!q.blocking) { F.hs = mv.sp ? .12 : .05; F.fx.push({ x: q.x, y: FLOOR - 150 - Math.random() * 20, t: .7, txt: String(Math.round(dmg)), c: mv.sp ? '#ffc83d' : '#fff' });
         if (p.combo >= 3) F.fx.push({ x: p.cpu ? W - 150 : 150, y: 120, t: .8, txt: p.combo + ' HIT COMBO!', c: p.cpu ? '#ff9a92' : '#ffc83d', big: 1, key: p.cpu ? 'cb' : 'ca' }); }
     }
     function drawFig(g, p, F) {
-      const kind = p.act === 'walk' ? 'walk' : p.blocking ? 'block' : p.act, prog = kind === 'walk' ? p.wt : p.dur ? p.t / p.dur : 0, P = pose(kind, prog), sc = 1.15;
+      const kind = p.act === 'walk' ? 'walk' : p.blocking ? 'block' : p.act, prog = kind === 'walk' ? p.wt : p.dur ? p.t / p.dur : 0, P = pose(kind, prog), sc = 1.15 * (p.scale || 1);
       const m = (pt) => [p.x + pt[0] * sc * p.f, FLOOR + pt[1] * sc - (P.lift + p.y) * sc], seg = (a, b, bd) => { const A = m(a), B = m(b), K = limb(A, B, bd * sc * p.f); g.beginPath(); g.moveTo(A[0], A[1]); g.quadraticCurveTo(K[0], K[1], B[0], B[1]); g.stroke(); };
-      g.fillStyle = '#0005'; g.beginPath(); g.ellipse(p.x, FLOOR + 4, 34, 7, 0, 0, 7); g.fill();
+      g.fillStyle = '#0005'; g.beginPath(); g.ellipse(p.x, FLOOR + 4, 34 * (p.scale || 1), 7, 0, 0, 7); g.fill();
       if (p.cpu && F.L.dummy) { g.fillStyle = '#c49a6c'; g.fillRect(p.x - 16, FLOOR - 120, 32, 120); g.fillStyle = '#8a6440'; g.fillRect(p.x - 22, FLOOR - 8, 44, 8); g.fillStyle = '#e8433a'; g.beginPath(); g.arc(p.x, FLOOR - 92, 10, 0, 7); g.fill(); return; }
       const boss = p.cpu && (F.L.boss || p.boss);
       paintFig(g, p.c, P, m, sc, p.f, p.belt, { boss, shadow: !!p.c.shadow, hurt: p.act === 'hit' || p.act === 'down', t: F.clock || 0 });
@@ -549,25 +669,36 @@
       const g = F.g, k = F.cv.width / W; g.setTransform(k, 0, 0, k, (Math.random() - .5) * F.shake * k, 0); g.drawImage(BG, 0, 0); bgFx(g);
       for (const x of F.fx) if (x.ghost) { g.globalAlpha = x.t * 3; drawFig(g, { ...(x.c === F.a.c ? F.a : F.b), x: x.x, ...(x.act ? { y: x.y, f: x.f, act: x.act, t: .5, dur: 1 } : { act: 'walk', dur: 0 }), blocking: false }, F); g.globalAlpha = 1; }
       drawFig(g, F.b, F); drawFig(g, F.a, F); spFx(g, F.a, F); spFx(g, F.b, F, 1);
-      for (const o of F.orbs) { const gl = 10 + Math.sin(F.clock * 8) * 4; g.fillStyle = o.k === 'hp' ? '#5ee08a' : '#ffc83d'; g.shadowColor = g.fillStyle; g.shadowBlur = gl; g.beginPath(); g.arc(o.x, o.y, 13, 0, 7); g.fill(); g.shadowBlur = 0; g.fillStyle = '#0008'; g.font = '900 14px system-ui'; g.textAlign = 'center'; g.fillText(o.k === 'hp' ? '+' : '\u2605', o.x, o.y + 5); }
+      for (const o of F.orbs) { const gl = 10 + Math.sin(F.clock * 8) * 4; if (o.k === 'coin') { g.fillStyle = '#ffd34d'; g.shadowColor = '#ffd34d'; g.shadowBlur = gl; g.beginPath(); g.ellipse(o.x, o.y, 11 * Math.abs(Math.cos(F.clock * 5 + o.x)) + 2, 12, 0, 0, 7); g.fill(); g.shadowBlur = 0; g.strokeStyle = '#b8860b'; g.lineWidth = 2; g.stroke(); continue; }
+        g.fillStyle = o.k === 'hp' ? '#5ee08a' : '#ffc83d'; g.shadowColor = g.fillStyle; g.shadowBlur = gl; g.beginPath(); g.arc(o.x, o.y, 13, 0, 7); g.fill(); g.shadowBlur = 0; g.fillStyle = '#0008'; g.font = '900 14px system-ui'; g.textAlign = 'center'; g.fillText(o.k === 'hp' ? '+' : '\u2605', o.x, o.y + 5); }
+      if (F.L.twist === 'dark') darkness(g, [F.a, F.b], F.clock);
       for (const s of F.sparks) { g.fillStyle = s.c; g.globalAlpha = Math.min(1, s.t * 4); g.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, r = i % 2 ? 8 : 20; g.lineTo(s.x + Math.cos(a) * r, s.y + Math.sin(a) * r); } g.fill(); g.globalAlpha = 1; }
       const seen = {}; g.textAlign = 'center';
       for (let i = F.fx.length - 1; i >= 0; i--) { const x = F.fx[i]; if (x.ghost || !x.txt) continue; if (x.key) { if (seen[x.key]) continue; seen[x.key] = 1; }
         g.globalAlpha = Math.min(1, x.t * 3); g.font = (x.big ? '900 30px ' : '900 22px ') + '"Lilita One",system-ui,sans-serif'; g.lineWidth = 5; g.strokeStyle = '#000a'; const yy = x.y - (x.big ? 0 : (0.7 - x.t) * 60);
         g.strokeText(x.txt, x.x, yy); g.fillStyle = x.c; g.fillText(x.txt, x.x, yy); g.globalAlpha = 1; }
       const banner = (t, c) => { g.font = '900 64px "Lilita One",system-ui,sans-serif'; g.lineWidth = 8; g.strokeStyle = '#000b'; g.strokeText(t, W / 2, 190); g.fillStyle = c; g.fillText(t, W / 2, 190); };
-      if (F.intro > 0) banner(F.intro > .45 ? 'READY...' : 'FIGHT!', F.intro > .45 ? '#fff' : '#ffc83d');
+      if (F.intro > 0) { banner(F.intro > .45 ? 'READY...' : 'FIGHT!', F.intro > .45 ? '#fff' : '#ffc83d'); if (F.sub && F.intro > .45) { g.font = '900 30px "Lilita One",system-ui,sans-serif'; g.lineWidth = 6; g.strokeText(F.sub, W / 2, 240); g.fillStyle = '#ff9a3d'; g.fillText(F.sub, W / 2, 240); } }
       if (F.end && F.end.text) banner(F.end.text, F.end.win ? '#ffc83d' : '#ff9a92');
       if (F.end && F.end.perfect) { g.font = '900 30px "Lilita One",system-ui,sans-serif'; g.fillStyle = '#5ee08a'; g.strokeText('PERFECT!', W / 2, 240); g.fillText('PERFECT!', W / 2, 240); }
+    }
+    // 9 Dec 2026: lights out: the dojo goes dark around the fighters, the lights flicker and lightning flashes now and then
+    function darkness(g, ps, t) {
+      const fl = Math.sin(t * 1.7) * Math.sin(t * 5.3), flash = (t % 6.5) > 6.3, a = flash ? 0 : .8 + (fl > .85 ? -.35 : 0);
+      if (a <= 0) return; g.save(); g.fillStyle = 'rgba(4,4,16,' + a + ')'; g.beginPath(); g.rect(0, 0, W, H);
+      const xs = ps.filter((p) => p && p.hp > 0 || p === ps[0]).map((p) => p.x).sort((x, y) => x - y);
+      if (xs.length > 1 && xs[xs.length - 1] - xs[0] < 230) { const m = (xs[0] + xs[xs.length - 1]) / 2, rx = (xs[xs.length - 1] - xs[0]) / 2 + 105; g.moveTo(m + rx, FLOOR - 80); g.ellipse(m, FLOOR - 80, rx, 125, 0, 0, Math.PI * 2, true); }
+      else for (const x of xs) { g.moveTo(x + 105, FLOOR - 80); g.arc(x, FLOOR - 80, 105, 0, Math.PI * 2, true); }
+      g.fill('evenodd'); g.restore();
     }
     async function finish(F, win) {
       const ko = F.a.hp <= 0 || F.b.hp <= 0; F.end = { win, text: ko ? 'K.O.!' : 'TIME!', perfect: win && F.a.taken === 0 }; F.slow = ko ? .9 : 0; if (!win) F.a.act = 'down'; else { F.b.act = 'down'; F.a.act = 'cheer'; F.a.dur = 0; }
       const L = F.L, score = win ? (F.a.hp / F.a.max > .66 ? 3 : F.a.hp / F.a.max > .33 ? 2 : 1) : 0;
       if (win) { beep(660, .12); setTimeout(() => beep(880, .18), 130); }
-      const r = await save(L, win, score);
+      const r = await save(L, win, score, F.bonus);
       setTimeout(() => { const ov = $('dqOver'); if (!ov) return; ov.hidden = false;
         const nxt = L.kind === 'level' && win && L.n < (G.worlds[L.w] || 0);
-        ov.innerHTML = '<div><h2>' + (win ? 'You win!' : 'Good try!') + '</h2><p style="font-weight:800;margin:6px 0 4px">' + (win ? '&#9733;'.repeat(score) + ' &nbsp;+' + (L.coins + (L.kind === 'daily' ? 40 : 0)) + ' coins' : '+2 coins. Practise in class and come back stronger!') + '</p>' + (win && F.a.best >= 3 ? '<p style="margin:0">Best combo: ' + F.a.best + ' hits' + (F.end.perfect ? ' &middot; Perfect!' : '') + '</p>' : '') + (r && r.stars ? '<p style="color:var(--gold);font-weight:800">+' + r.stars + ' AMA Star' + (r.stars === 1 ? '' : 's') + '!</p>' : '') +
+        ov.innerHTML = '<div><h2>' + (win ? 'You win!' : 'Good try!') + '</h2><p style="font-weight:800;margin:6px 0 4px">' + (win ? '&#9733;'.repeat(score) + ' &nbsp;+' + (Math.min(60, L.coins + (F.bonus || 0)) + (L.kind === 'daily' ? 40 : 0)) + ' coins' : '+2 coins. Practise in class and come back stronger!') + '</p>' + (win && F.a.best >= 3 ? '<p style="margin:0">Best combo: ' + F.a.best + ' hits' + (F.end.perfect ? ' &middot; Perfect!' : '') + '</p>' : '') + (r && r.stars ? '<p style="color:var(--gold);font-weight:800">+' + r.stars + ' AMA Star' + (r.stars === 1 ? '' : 's') + '!</p>' : '') +
           '<p style="margin-top:14px">' + (nxt ? '<button class="dq-btn gold" id="dqNx">Next level</button> ' : '') + '<button class="dq-btn alt" id="dqAgain">Play again</button> <button class="dq-btn alt" id="dqMap">Map</button></p></div>';
         $('dqMap').onclick = () => go('play'); $('dqAgain').onclick = () => { stop(); startFight(L); };
         if (nxt) $('dqNx').onclick = () => { stop(); const N = levelOf(L.w, L.n + 1, 'level'); if (N.quiz) quiz(N); else startFight(N); };
@@ -576,8 +707,31 @@
     /* ---------- 9 Dec 2026: Dojo Rush, an endless crowd brawl (our own mode): waves of shadow fighters from both sides,
        combos, enemies sent flying into each other, slow motion on the last one of a wave. Best score kept on this device only. ---------- */
     const RUSH_GI = ['#2b2b3a', '#3a2440', '#1f3346', '#40302a', '#263a2a'];
-    function startRush() {
-      const me = charOf(local.fighter), spOk = MOVEBELT[me.sp] <= G.belt, best = local.rush || { score: 0, wave: 0 };
+    /* 9 Dec 2026 (Tate: more interesting, and see what you've done): Rush is in stages of 5 waves, each with its own twist and boss
+       (Big Brute's ground slams you jump over, the Shadow Ninja who appears behind you, the Twin Masters). Clear a stage and you can
+       start from the next one. Knock-outs can drop power-ups: health, rage (double damage) and a shield. Kept on this device. */
+    const RST = [
+      { t: 'Shadow dojo', d: 'Learn the rush.', tw: '', boss: 'brute' },
+      { t: 'Speed shadows', d: 'Quick shadows that leap in.', tw: 'fast', boss: 'ninja' },
+      { t: 'Armoured guards', d: 'Armour comes off with a launch, then knock them out.', tw: 'armor', boss: 'twins' },
+      { t: 'Lights out', d: 'Fight in the dark.', tw: 'dark', boss: 'brute' },
+      { t: 'Giant hall', d: 'Big fighters who hit hard.', tw: 'giants', boss: 'ninja' },
+      { t: 'Master gauntlet', d: 'Everything at once.', tw: 'all', boss: 'twins' } ];
+    const BOSSN = { brute: 'Big Brute', ninja: 'Shadow Ninja', twins: 'Twin Masters' };
+    const rStage = (k) => { const S = RST[(k - 1) % RST.length], lap = Math.floor((k - 1) / RST.length); return { ...S, t: S.t + (lap ? ' ' + ['II', 'III', 'IV', 'V', 'VI'][Math.min(lap - 1, 4)] : '') }; };
+    const rTw = (k, x) => { const tw = rStage(k).tw; return tw === x || (tw === 'all' && x !== 'dark'); };
+    function rushMenu() {
+      stop(); const rs = local.rs || { st: 0, sc: {} }, n = Math.max(6, rs.st + 3);
+      stage.innerHTML = '<h3>Dojo Rush</h3><p class="sub">Every 5 waves is a stage with its own twist and a boss. Clear a stage and you can start from the next one.' + (local.rush && local.rush.score ? ' Best score: ' + local.rush.score + ' (wave ' + local.rush.wave + ').' : '') + '</p><div class="dq-rs">' +
+        Array.from({ length: n }, (_, i) => { const k = i + 1, S = rStage(k), dn = k <= rs.st, can = k <= rs.st + 1;
+          return '<button class="dq-rsc' + (dn ? ' done' : can ? ' cur' : ' lk') + '" data-rs="' + k + '"><span class="k">' + (dn ? '&#10003;' : can ? k : '&#128274;') + '</span><b>Stage ' + k + ': ' + esc(S.t) + '</b><span class="s">Waves ' + (k * 5 - 4) + ' to ' + k * 5 + ' &middot; Boss: ' + BOSSN[S.boss] + '</span><span class="s">' + esc(S.d) + '</span>' +
+            (dn ? '<span class="s" style="color:var(--gold)">Cleared' + (rs.sc[k] ? ' &middot; best ' + rs.sc[k] : '') + '</span>' : can ? '<span class="s" style="color:var(--gold)">Start here</span>' : '') + '</button>'; }).join('') +
+        '</div><div class="dq-pg"><button class="dq-btn alt" id="dqBack">Back to the map</button></div>';
+      $('dqBack').onclick = () => go('play');
+      stage.querySelectorAll('[data-rs]').forEach((b) => { b.onclick = () => { const k = +b.dataset.rs; if (k > rs.st + 1) return toast('Clear stage ' + (k - 1) + ' first.'); startRush(k); }; });
+    }
+    function startRush(st0) {
+      stop(); st0 = st0 || 1; const me = charOf(local.fighter), spOk = MOVEBELT[me.sp] <= G.belt, best = local.rush || { score: 0, wave: 0 };
       drawBG(G.belt);
       stage.innerHTML = '<div class="dq-arena"><canvas width="800" height="400"></canvas><div class="dq-hud"><div class="dq-hp"><div class="n">' + esc(me.name) + '</div><div class="bar"><i id="dqH1" style="width:100%"></i></div><div class="dq-meter"><i id="dqM" style="width:0"></i></div></div><div class="dq-clock" id="dqClock">0</div><div class="dq-hp r"><div class="n" id="dqWv">Wave 1</div><div class="bar"><i id="dqH2" style="width:100%;background:#9fd2ff"></i></div></div></div>' + fsBtn + '<div class="dq-over" id="dqOver" hidden></div></div>' +
         padHtml(false) +
@@ -586,7 +740,7 @@
       const size = () => { const w = cv.clientWidth || 800; cv.width = Math.round(w * dpr); cv.height = Math.round(w / 2 * dpr); };
       size(); const ro = new ResizeObserver(size); ro.observe(cv);
       spNote(me, spOk);
-      const R = { rush: 1, L: { dummy: false, boss: false }, keys: {}, a: mkF({ ...me, sp: spOk ? me.sp : 'kick' }, W / 2, 1, beltFor(me), false), en: [], wave: 0, left: 0, spawnT: 0, brk: 0, score: 0, ko: 0, chain: 0,
+      const R = { rush: 1, L: { dummy: false, boss: false }, keys: {}, a: mkF({ ...me, sp: spOk ? me.sp : 'kick' }, W / 2, 1, beltFor(me), false), en: [], wave: (st0 - 1) * 5, st0, cleared: 0, shock: [], left: 0, spawnT: 0, brk: 0, score: 0, ko: 0, chain: 0,
         sparks: [], fx: [], orbs: [], hs: 0, intro: 1.1, slow: 0, clock: 0, tap: {}, shake: 0, end: null, last: performance.now(), ro, g, cv, best };
       fight = R; rushWave(R);
       const press = (k, on) => { if (on && (k === 'left' || k === 'right')) { const n = performance.now(); if (n - (R.tap[k] || 0) < 260) dash(R.a, k === 'right' ? 1 : -1, R); R.tap[k] = n; }
@@ -600,13 +754,20 @@
       addEventListener('keydown', R.kd); addEventListener('keyup', R.ku);
       R.raf = requestAnimationFrame(rushLoop);
     }
-    function rushWave(R) { R.wave++; R.left = 4 + R.wave * 2 + (R.wave % 5 === 0 ? 1 : 0); R.total = R.left; R.spawnT = .3; R.bossDue = R.wave % 5 === 0;
-      R.fx.push({ x: W / 2, y: 150, t: 1.2, txt: R.bossDue ? 'WAVE ' + R.wave + ': BIG BOSS!' : 'WAVE ' + R.wave, c: R.bossDue ? '#ff9a92' : '#9fd2ff', big: 1, key: 'wv' }); }
+    function rushWave(R) { R.wave++; R.stage = Math.ceil(R.wave / 5); const S = rStage(R.stage), bk = S.boss;
+      R.left = 4 + R.wave * 2 + (R.wave % 5 === 0 ? (bk === 'twins' ? 2 : 1) : 0); R.total = R.left; R.spawnT = .3; R.bossDue = R.wave % 5 === 0;
+      if (R.wave % 5 === 1) R.fx.push({ x: W / 2, y: 105, t: 2.2, txt: 'STAGE ' + R.stage + ': ' + S.t.toUpperCase(), c: '#ffc83d', big: 1, key: 'stg' }, { x: W / 2, y: 140, t: 2.2, txt: S.d, c: '#fff', key: 'stg2' });
+      R.fx.push({ x: W / 2, y: 180, t: 1.4, txt: R.bossDue ? 'WAVE ' + R.wave + ': ' + BOSSN[bk].toUpperCase() + '!' : 'WAVE ' + R.wave, c: R.bossDue ? '#ff9a92' : '#9fd2ff', big: 1, key: 'wv' }); }
     function rushSpawn(R) {
-      const w = R.wave, side = Math.random() < .5 ? -1 : 1, boss = R.bossDue && R.left === 1;
-      const c = { name: boss ? 'Boss' : 'Shadow', shadow: 1, gi: boss ? '#5a1020' : RUSH_GI[(Math.random() * RUSH_GI.length) | 0], band: boss ? '#e8433a' : '#666', spd: 2, pow: 2 + w * .25, def: 2, sp: 'kick' };
+      const w = R.wave, side = Math.random() < .5 ? -1 : 1, bk = rStage(R.stage).boss, boss = R.bossDue && R.left <= (bk === 'twins' ? 2 : 1);
+      const c = { name: boss ? 'Boss' : 'Shadow', shadow: 1, gi: boss ? (bk === 'ninja' ? '#0c0c12' : bk === 'twins' ? '#3a1060' : '#5a1020') : RUSH_GI[(Math.random() * RUSH_GI.length) | 0], band: boss ? '#e8433a' : '#666', spd: 2, pow: 2 + w * .25, def: 2, sp: 'kick' };
       const e = mkF(c, side < 0 ? -30 : W + 30, -side, Math.min(7, (w / 2) | 0), true);
       e.hp = e.max = boss ? 120 + w * 12 : 18 + w * 3; e.boss = boss; e.spd = (boss ? 1.4 : 1.7 + Math.random() * .6) + w * .08; e.atk = 1 + Math.random(); e.vx = 0; e.rot = 0; e.fly = 0; e.gone = 0; e.dmgv = (boss ? 12 : 5) + w * .5;
+      if (boss) { e.bk = bk; if (bk === 'brute') { e.scale = 1.6; e.hp = e.max = Math.round(e.hp * 1.3); e.spd *= .7; } if (bk === 'ninja') { e.spd *= 1.4; e.hp = e.max = Math.round(e.hp * .8); e.tp = 2.5; } if (bk === 'twins') { e.hp = e.max = Math.round(e.hp * .6); e.x = R.left === 2 ? -30 : W + 30; e.f = R.left === 2 ? 1 : -1; } }
+      else { const k = R.stage;
+        if (rTw(k, 'fast') && Math.random() < .6) { e.spd *= 1.5; e.jumpy = 1; }
+        if (rTw(k, 'armor') && Math.random() < .35) { e.armor = 1; e.c = { ...c, gi: '#59606b', band: '#cfd6e0', shadow: 0 }; e.hp = e.max = Math.round(e.hp * 1.3); }
+        if (rTw(k, 'giants') && Math.random() < .3) { e.scale = 1.4; e.hp = e.max = e.hp * 2; e.dmgv *= 1.5; e.spd *= .75; } }
       R.en.push(e); R.left--;
     }
     const rushNear = (R, p) => { let b = null, d = 1e9; for (const e of R.en) { if (e.fly || e.act === 'down') continue; const x = Math.abs(e.x - p.x); if (x < d) { d = x; b = e; } } return b; };
@@ -644,44 +805,63 @@
       // waves: up to 3 + wave/3 on screen, a short breather and some health between waves
       const live = R.en.filter((e) => e.hp > 0).length;
       if (R.left > 0 && (R.spawnT -= dt) <= 0 && live < Math.min(7, 3 + ((R.wave / 3) | 0))) { rushSpawn(R); R.spawnT = Math.max(.35, 1.1 - R.wave * .05); }
-      if (R.left === 0 && !R.en.length) { if (!R.brk) { R.brk = 1.6; A.hp = Math.min(A.max, A.hp + 20); R.score += 200 * R.wave; R.fx.push({ x: W / 2, y: 150, t: 1.4, txt: 'WAVE CLEAR! +' + 200 * R.wave, c: '#ffc83d', big: 1, key: 'wv' }); beep(660, .1); setTimeout(() => beep(880, .15), 120); }
+      A.rage = Math.max(0, (A.rage || 0) - dt);
+      if (R.left === 0 && !R.en.length) { if (!R.brk) { R.brk = 1.6; A.hp = Math.min(A.max, A.hp + 20); R.score += 200 * R.wave; R.fx.push({ x: W / 2, y: 150, t: 1.4, txt: 'WAVE CLEAR! +' + 200 * R.wave, c: '#ffc83d', big: 1, key: 'wv' }); beep(660, .1); setTimeout(() => beep(880, .15), 120);
+          if (R.wave % 5 === 0) { const k = R.wave / 5, rs = local.rs || { st: 0, sc: {} }; rs.st = Math.max(rs.st, k); rs.sc[k] = Math.max(rs.sc[k] || 0, R.score); local.rs = rs; keep(); R.cleared++; R.brk = 2.6; A.hp = A.max; R.score += 1000 * k;
+            R.fx.push({ x: W / 2, y: 110, t: 2.4, txt: 'STAGE ' + k + ' CLEAR!', c: '#5ee08a', big: 1, key: 'stg' }, { x: W / 2, y: 150, t: 2.4, txt: '+' + 1000 * k + '  Full health!', c: '#fff', key: 'wv' }); setTimeout(() => beep(1100, .2), 260); } }
         else if ((R.brk -= dt) <= 0) { R.brk = 0; rushWave(R); } }
       let attackers = R.en.filter((e) => e.dur).length;
       for (const e of R.en) {
         if (e.fly || e.act === 'down' || e.hp <= 0) continue;
         if (e.act === 'hit') { if ((e.ht -= dt) <= 0) e.act = 'idle'; continue; }
         const d = A.x - e.x; e.f = d > 0 ? 1 : -1; e.atk -= dt;
+        if (e.y > 0 || e.vy > 0) { e.y += e.vy; e.vy -= 28 * dt; e.x += e.f * 330 * dt; if (e.y <= 0) { e.y = 0; e.vy = 0; } continue; } // leaping in
+        if (e.jumpy && !e.dur && Math.abs(d) > 110 && Math.abs(d) < 240 && Math.random() < dt * .7) { e.vy = 8; e.y = 1; continue; }
+        if (e.bk === 'ninja' && !e.dur && (e.tp -= dt) <= 0) { // the Shadow Ninja vanishes and appears behind you
+          for (let i = 0; i < 3; i++) R.sparks.push({ x: e.x + (Math.random() - .5) * 40, y: FLOOR - 60 - Math.random() * 80, t: .35, c: '#6b5a8f' });
+          e.x = Math.max(40, Math.min(W - 40, A.x - A.f * 75)); e.f = A.x > e.x ? 1 : -1; e.tp = 2.2 + Math.random() * 1.6; e.atk = .3;
+          for (let i = 0; i < 3; i++) R.sparks.push({ x: e.x + (Math.random() - .5) * 40, y: FLOOR - 60 - Math.random() * 80, t: .35, c: '#6b5a8f' });
+          R.fx.push({ x: e.x, y: FLOOR - 200, t: .7, txt: 'BEHIND YOU!', c: '#c9a6ff', big: 1, key: 'nj' }); beep(260, .06); continue; }
         if (e.dur) { e.t += dt; if (!e.hits && e.t / e.dur >= e.mv.at) { e.hits = 1;
-            if (Math.abs(A.x - e.x) < e.mv.reach + 8 && A.dash <= 0 && A.act !== 'down' && !(A.dur && A.mv && A.mv.sp) && Math.abs(A.y - e.y) < 60) { A.hp -= e.dmgv; A.taken += e.dmgv; A.act = 'hit'; A.ht = .2; A.dur = 0; A.combo = 0; A.x += e.f * 16; R.shake = 5; R.hs = .04; beep(140, .08);
-              R.sparks.push({ x: A.x - e.f * 10, y: FLOOR - 95, t: .25, c: '#ff9a92' }); } }
+            if (e.bk === 'brute' && Math.random() < .65) { R.shock.push({ x: e.x, d: -1, t: 1.8 }, { x: e.x, d: 1, t: 1.8 }); R.shake = 9; beep(90, .2); R.fx.push({ x: e.x, y: FLOOR - 230, t: .9, txt: 'JUMP!', c: '#ff9a3d', big: 1, key: 'jp' }); } // ground slam: jump over the shock waves
+            if (Math.abs(A.x - e.x) < e.mv.reach * (e.scale || 1) + 8 && A.dash <= 0 && A.act !== 'down' && !(A.dur && A.mv && A.mv.sp) && Math.abs(A.y - e.y) < 60) rushHurt(R, e.dmgv, e.f); }
           if (e.t >= e.dur) { e.dur = 0; e.act = 'idle'; e.atk = Math.max(.5, 1.5 - R.wave * .06) + Math.random() * .6; } continue; }
-        if (Math.abs(d) > 60) { e.x += e.f * e.spd * 60 * dt; e.act = 'walk'; e.wt += dt; }
+        if (Math.abs(d) > 60 * (e.scale || 1)) { e.x += e.f * e.spd * 60 * dt; e.act = 'walk'; e.wt += dt; }
         else { e.act = 'idle'; if (e.atk <= 0 && attackers < 2 + ((R.wave / 4) | 0)) { e.act = Math.random() < .6 || e.boss ? 'punch' : 'kick'; e.t = 0; e.hits = 0; e.mv = e.act === 'kick' ? { dur: .5, reach: 74, at: .6 } : { dur: .42, reach: 64, at: .6 }; e.dur = e.mv.dur; attackers++; } }
       }
       for (let i = 0; i < R.en.length; i++) for (let j = i + 1; j < R.en.length; j++) { const p = R.en[i], q = R.en[j]; if (p.fly || q.fly || p.act === 'down' || q.act === 'down') continue; const dd = q.x - p.x; if (Math.abs(dd) < 30) { const s = dd >= 0 ? 1 : -1, push = (30 - Math.abs(dd)) / 2; p.x -= s * push; q.x += s * push; } }
       rushPhysics(R, dt);
-      R.orbs = R.orbs.filter((o) => { o.y = Math.min(FLOOR - 30, o.y + 260 * dt); o.t -= dt; if (Math.abs(o.x - A.x) < 40 && A.y < 90 && o.y > FLOOR - 140) { A.hp = Math.min(A.max, A.hp + 15); R.fx.push({ x: o.x, y: FLOOR - 150, t: .9, txt: '+HEALTH', c: '#5ee08a', big: 1 }); beep(990, .08); return false; } return o.t > 0; });
+      R.shock = R.shock.filter((s) => { s.x += s.d * 360 * dt; s.t -= dt; if (!s.hit && Math.abs(s.x - A.x) < 22 && A.y < 22 && A.dash <= 0 && !(A.dur && A.mv && A.mv.sp)) { s.hit = 1; rushHurt(R, 8 + R.wave * .4, s.d); } return s.t > 0 && s.x > -40 && s.x < W + 40; });
+      R.orbs = R.orbs.filter((o) => { o.y = Math.min(FLOOR - 30, o.y + 260 * dt); o.t -= dt; if (Math.abs(o.x - A.x) < 40 && A.y < 90 && o.y > FLOOR - 140) {
+          if (o.k === 'rage') { A.rage = 7; R.fx.push({ x: o.x, y: FLOOR - 150, t: 1.1, txt: 'RAGE MODE! x2', c: '#ff5a4e', big: 1 }); } else if (o.k === 'shield') { A.shield = 3; R.fx.push({ x: o.x, y: FLOOR - 150, t: 1.1, txt: 'SHIELD x3', c: '#7fb8ff', big: 1 }); }
+          else { A.hp = Math.min(A.max, A.hp + 15); R.fx.push({ x: o.x, y: FLOOR - 150, t: .9, txt: '+HEALTH', c: '#5ee08a', big: 1 }); } beep(990, .08); return false; } return o.t > 0; });
       R.sparks = R.sparks.filter((s) => (s.t -= dt) > 0); R.shake = Math.max(0, R.shake - dt * 30);
       $('dqH1').style.width = Math.max(0, A.hp / A.max * 100) + '%'; $('dqM').style.width = A.meter + '%'; $('dqSp').classList.toggle('off', A.meter < 100); $('dqClock').textContent = R.score;
       $('dqWv').textContent = 'Wave ' + R.wave; $('dqH2').style.width = Math.max(0, (R.left + R.en.filter((e) => e.hp > 0).length) / R.total * 100) + '%';
       if (A.hp <= 0) rushOver(R);
     }
+    function rushHurt(R, dmg, dir) { const A = R.a;
+      if (A.shield > 0) { A.shield--; R.sparks.push({ x: A.x - dir * 10, y: FLOOR - 95, t: .3, c: '#7fb8ff' }); R.fx.push({ x: A.x, y: FLOOR - 190, t: .6, txt: A.shield ? 'BLOCKED! (' + A.shield + ')' : 'SHIELD GONE', c: '#7fb8ff', key: 'sh' }); beep(700, .05); return; }
+      A.hp -= dmg; A.taken += dmg; A.act = 'hit'; A.ht = .2; A.dur = 0; A.combo = 0; A.x += dir * 16; R.shake = 5; R.hs = .04; beep(140, .08); R.sparks.push({ x: A.x - dir * 10, y: FLOOR - 95, t: .25, c: '#ff9a92' }); }
     function rushStrike(R, p, mv) {
       let hit = 0;
       for (const e of R.en) {
         if (e.fly || e.act === 'down' || e.hp <= 0) continue;
         if (mv.sp && e.fk === p.spId && (e.fkN >= (mv.multi || 1) || R.clock - e.fkT < spGap(p))) continue;
-        const d = (e.x - p.x) * p.f; if ((mv.around ? Math.abs(e.x - p.x) > mv.reach + 12 : d < -24 || d > mv.reach + 12) || Math.abs(p.y - e.y) > (mv.sp ? 140 : 70)) continue;
+        const big = ((e.scale || 1) - 1) * 40, d = (e.x - p.x) * p.f; if ((mv.around ? Math.abs(e.x - p.x) > mv.reach + 12 + big : d < -24 || d > mv.reach + 12 + big) || Math.abs(p.y - e.y) > (mv.sp ? 140 : 70)) continue;
         if (mv.sp) { if (e.fk !== p.spId) { e.fk = p.spId; e.fkN = 0; } e.fkN++; e.fkT = R.clock; }
         const dir = mv.around ? (Math.sign(e.x - p.x) || p.f) : p.f;
         hit++; p.combo = R.clock - p.lastHit < 1.2 ? p.combo + 1 : 1; p.lastHit = R.clock; p.best = Math.max(p.best, p.combo);
-        const dmg = mv.dmg * (.8 + p.c.pow * .12) * (1 + Math.min(p.combo, 20) * .05) * (e.boss ? .7 : 1); e.hp -= dmg; R.score += Math.round(10 * (1 + p.combo * .25));
+        const dmg = mv.dmg * (.8 + p.c.pow * .12) * (1 + Math.min(p.combo, 20) * .05) * (e.boss ? .7 : 1) * (p.rage > 0 ? 2 : 1) * (e.armor ? .6 : 1); e.hp -= dmg; R.score += Math.round(10 * (1 + p.combo * .25));
         R.sparks.push({ x: e.x - e.f * 12, y: FLOOR - 90 - Math.random() * 30, t: .25, c: mv.sp ? mv.c : '#fff' });
         R.fx.push({ x: e.x, y: FLOOR - 150 - Math.random() * 20, t: .6, txt: String(Math.round(dmg)), c: mv.sp ? '#ffc83d' : '#fff' });
         const fin = e.hp <= 0 || (mv.sp && !e.boss && e.fkN >= (mv.multi || 1)) || (p.act === 'kick' && p.combo % 5 === 0 && !e.boss);
-        if (fin) { rushLaunch(R, e, dir, mv.dmg + (e.hp <= 0 ? 10 : 0)); R.chain = 0;
-          if (e.hp <= 0) { R.ko++; R.score += e.boss ? 1000 : 100; if (Math.random() < .12) R.orbs.push({ x: e.x, y: FLOOR - 120, t: 6 });
+        if (fin && e.armor && e.hp > 0) { e.armor = 0; e.c = { ...e.c, gi: RUSH_GI[(Math.random() * RUSH_GI.length) | 0], band: '#666', shadow: 1 }; e.act = 'hit'; e.ht = .45; e.dur = 0; e.x += dir * 34; R.shake = 6; beep(500, .08);
+          for (let i = 0; i < 4; i++) R.sparks.push({ x: e.x + (Math.random() - .5) * 30, y: FLOOR - 70 - Math.random() * 70, t: .3, c: '#cfd6e0' }); R.fx.push({ x: e.x, y: FLOOR - 190, t: .8, txt: 'ARMOUR OFF!', c: '#cfd6e0', big: 1, key: 'arm' }); }
+        else if (fin) { rushLaunch(R, e, dir, mv.dmg + (e.hp <= 0 ? 10 : 0)); R.chain = 0;
+          if (e.hp <= 0) { R.ko++; R.score += e.boss ? 1000 : 100; if (Math.random() < (e.boss ? 1 : .14)) { const q = Math.random(); R.orbs.push({ x: e.x, y: FLOOR - 120, t: 6, k: q < .45 ? 'hp' : q < .75 ? 'rage' : 'shield' }); }
             if (R.left === 0 && !R.en.some((o) => o !== e && o.hp > 0)) { R.slow = 1.1; R.fx.push({ x: W / 2, y: 110, t: 1.6, txt: 'FINISH!', c: '#ffc83d', big: 1, key: 'fin' }); } } }
+        else if ((e.scale || 1) > 1.3 && !mv.sp) { e.x += dir * 4; } // giants barely move for normal hits
         else { e.act = 'hit'; e.ht = .25; e.dur = 0; e.x += dir * (mv.sp ? 18 : 14); }
         if (!mv.multi && !mv.sp && hit >= 3) break;
       }
@@ -697,8 +877,13 @@
         if (e.fly) { const cy = FLOOR - e.y * 1.15 - 60; g.save(); g.translate(e.x, cy); g.rotate(e.rot); g.translate(-e.x, -cy); drawFig(g, e, R); g.restore(); } else drawFig(g, e, R);
         g.globalAlpha = 1;
         if (e.boss && e.hp > 0) { g.fillStyle = '#0008'; g.fillRect(e.x - 40, FLOOR - 200, 80, 7); g.fillStyle = '#ff5a4e'; g.fillRect(e.x - 40, FLOOR - 200, 80 * Math.max(0, e.hp / e.max), 7); } }
-      R.L.boss = false; drawFig(g, R.a, R); spFx(g, R.a, R);
-      for (const o of R.orbs) { g.fillStyle = '#5ee08a'; g.shadowColor = g.fillStyle; g.shadowBlur = 12; g.beginPath(); g.arc(o.x, o.y, 13, 0, 7); g.fill(); g.shadowBlur = 0; g.fillStyle = '#0008'; g.font = '900 14px system-ui'; g.textAlign = 'center'; g.fillText('+', o.x, o.y + 5); }
+      R.L.boss = false; const A = R.a;
+      if (A.rage > 0) { g.fillStyle = 'rgba(255,70,50,' + (.25 + Math.sin(R.clock * 14) * .1) + ')'; g.beginPath(); g.ellipse(A.x, FLOOR - 70 - A.y * 1.15, 52, 92, 0, 0, 7); g.fill(); }
+      drawFig(g, A, R); spFx(g, A, R);
+      if (A.shield > 0) { g.strokeStyle = '#7fb8ffcc'; g.lineWidth = 4; g.beginPath(); g.ellipse(A.x, FLOOR - 75 - A.y * 1.15, 50, 90, 0, 0, 7); g.stroke(); }
+      for (const s of R.shock) { g.fillStyle = 'rgba(255,150,60,' + Math.min(1, s.t) + ')'; g.beginPath(); g.ellipse(s.x, FLOOR, 22, 16, 0, Math.PI, 0); g.fill(); g.fillStyle = '#fff6'; g.beginPath(); g.ellipse(s.x, FLOOR, 10, 8, 0, Math.PI, 0); g.fill(); }
+      for (const o of R.orbs) { const k = o.k || 'hp'; g.fillStyle = k === 'rage' ? '#ff5a4e' : k === 'shield' ? '#7fb8ff' : '#5ee08a'; g.shadowColor = g.fillStyle; g.shadowBlur = 12; g.beginPath(); g.arc(o.x, o.y, 14, 0, 7); g.fill(); g.shadowBlur = 0; g.fillStyle = '#000a'; g.font = '900 14px system-ui'; g.textAlign = 'center'; g.fillText(k === 'rage' ? 'x2' : k === 'shield' ? 'S' : '+', o.x, o.y + 5); }
+      if (rStage(R.stage || 1).tw === 'dark') darkness(g, [A], R.clock);
       for (const s of R.sparks) { g.fillStyle = s.c; g.globalAlpha = Math.min(1, s.t * 4); g.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, r = i % 2 ? 8 : 20; g.lineTo(s.x + Math.cos(a) * r, s.y + Math.sin(a) * r); } g.fill(); g.globalAlpha = 1; }
       const seen = {}; g.textAlign = 'center';
       for (let i = R.fx.length - 1; i >= 0; i--) { const x = R.fx[i]; if (x.ghost || !x.txt) continue; if (x.key) { if (seen[x.key]) continue; seen[x.key] = 1; }
@@ -712,10 +897,10 @@
       R.end = 1; R.a.act = 'down'; R.slow = .9; beep(200, .3);
       const nb = R.score > (R.best.score || 0); if (nb) { local.rush = { score: R.score, wave: R.wave }; keep(); }
       setTimeout(() => { const ov = $('dqOver'); if (!ov || fight !== R) return; ov.hidden = false;
-        ov.innerHTML = '<div><h2>' + (nb ? 'New best!' : 'Great rush!') + '</h2><p style="font-weight:800;margin:6px 0 4px">Score ' + R.score + ' &middot; Wave ' + R.wave + '</p><p style="margin:0">' + R.ko + ' knocked out &middot; best combo ' + R.a.best + ' hits</p>' +
+        ov.innerHTML = '<div><h2>' + (nb ? 'New best!' : 'Great rush!') + '</h2><p style="font-weight:800;margin:6px 0 4px">Score ' + R.score + ' &middot; Wave ' + R.wave + ' &middot; Stage ' + R.stage + '</p><p style="margin:0">' + R.ko + ' knocked out &middot; best combo ' + R.a.best + ' hits' + (R.cleared ? ' &middot; ' + R.cleared + ' stage' + (R.cleared === 1 ? '' : 's') + ' cleared!' : '') + '</p>' +
           (!nb && R.best.score ? '<p style="margin:4px 0 0;opacity:.8">Your best: ' + R.best.score + ' (wave ' + R.best.wave + ')</p>' : '') +
-          '<p style="margin-top:14px"><button class="dq-btn gold" id="dqAgain">Rush again</button> <button class="dq-btn alt" id="dqMap">Map</button></p></div>';
-        $('dqMap').onclick = () => go('play'); $('dqAgain').onclick = () => { stop(); startRush(); }; }, 1200);
+          '<p style="margin-top:14px"><button class="dq-btn gold" id="dqAgain">Try stage ' + R.stage + ' again</button> <button class="dq-btn alt" id="dqStg">Stages</button> <button class="dq-btn alt" id="dqMap">Map</button></p></div>';
+        $('dqMap').onclick = () => go('play'); $('dqStg').onclick = () => rushMenu(); $('dqAgain').onclick = () => startRush(R.stage); }, 1200);
     }
     function stop() { if (!fight) return; cancelAnimationFrame(fight.raf); fight.ro.disconnect(); removeEventListener('keydown', fight.kd); removeEventListener('keyup', fight.ku); fight = null; }
     let AC = null;
