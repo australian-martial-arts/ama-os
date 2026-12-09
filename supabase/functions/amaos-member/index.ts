@@ -1,0 +1,266 @@
+// amaos-member: the AMA Member Hub (9 Dec 2026, Tate). Migration 0031.
+// Family actions (no AMA OS sign-in; deployed with --no-verify-jwt): a family signs in once with a one-time code made by staff
+//   (given in person; texting codes stays off until Mark approves the wording) and the app keeps a device key (only its hash
+//   is stored). The family sees their children (from AMA OS's copy of EFC), belts (EFC), AMA Stars, grading videos, can send a
+//   practice video, and plays Dojo Quest, whose new levels and worlds open from real life: classes, watching the grading video,
+//   sending a practice video, grading. Game coins are unlimited (they cost nothing); real AMA Stars from the game are capped
+//   (gameStars in _shared/stars.ts) and only given while AMA Stars is on.
+// Staff actions (signed in to AMA OS, screen permission s.mhadmin): settings, sign-in codes, view as a family (read-only),
+//   sessions, grading videos, practice videos to watch and reply to. Opening the Member Hub to families needs an admin.
+// Sends no texts or emails. Uses the ama_os_app login, and the service key only for its own private video bucket.
+import { can, cors, requireStaff, sha256, sql } from "../_shared/amaos.ts";
+import { efcGet, efcLoc } from "../_shared/efc.ts";
+import { groupsOf, members, type Row, s, ymdNow } from "../_shared/checkday.ts";
+import { famKey, famWallet, gameStars, starsCfg, studentGame } from "../_shared/stars.ts";
+
+const BUCKET = "amaos-member-videos";
+const BELTS = ["white", "yellow", "orange", "green", "blue", "purple", "brown", "red", "black"];
+const GAME_DEF = { start: 10, perClass: 10, worldStarEvery: 25, bossStars: 5, weekCap: 3, coinMax: 60 };
+// the game shop: coins only (unlimited, cost AMA nothing). Some items are opened by real life instead of coins.
+const SHOP: Record<string, { t: string; kind: string; c: number; v: string; needs?: string }> = {
+  gi_blue: { t: "Blue uniform", kind: "gi", c: 120, v: "#2f7de1" }, gi_red: { t: "Red uniform", kind: "gi", c: 150, v: "#d8302a" },
+  gi_purple: { t: "Purple uniform", kind: "gi", c: 200, v: "#8e5cf7" }, gi_black: { t: "Black uniform", kind: "gi", c: 300, v: "#1b1b1b" },
+  gi_gold: { t: "Golden uniform", kind: "gi", c: 0, v: "#e0b030", needs: "practice" }, gi_streak: { t: "Champion uniform", kind: "gi", c: 0, v: "#14a39a", needs: "streak" },
+  band_gold: { t: "Gold headband", kind: "band", c: 80, v: "#ffc83d" }, band_blue: { t: "Blue headband", kind: "band", c: 60, v: "#2f7de1" },
+  band_green: { t: "Green headband", kind: "band", c: 60, v: "#2fb35a" }, band_black: { t: "Black headband", kind: "band", c: 100, v: "#151515" },
+  mv_spin: { t: "Whirlwind kick", kind: "move", c: 250, v: "spin" }, mv_fly: { t: "Flying side kick", kind: "move", c: 400, v: "fly" }, mv_power: { t: "Power punch", kind: "move", c: 180, v: "power" },
+  dj_lantern: { t: "Dojo lanterns", kind: "dojo", c: 90, v: "lantern" }, dj_trophy: { t: "Trophy shelf", kind: "dojo", c: 150, v: "trophy" }, dj_dragon: { t: "Dragon banner", kind: "dojo", c: 220, v: "dragon" } };
+
+const beltIx = (name: unknown) => { const n = s(name).toLowerCase(); let best = -1; BELTS.forEach((b, i) => { if (new RegExp("\\b" + b + "\\b").test(n)) best = Math.max(best, i); }); return Math.max(0, best); };
+const txt = (v: unknown, n: number) => s(v).replace(/[\u0000-\u001f<>]/g, " ").replace(/\s+/g, " ").trim().slice(0, n);
+const int = (v: unknown, lo: number, hi: number) => Math.max(lo, Math.min(hi, Math.round(Number(v) || 0)));
+function newToken(n = 32) { const b = new Uint8Array(n); crypto.getRandomValues(b); return btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); }
+function newCode() { const b = new Uint32Array(1); crypto.getRandomValues(b); return String(b[0] % 100000000).padStart(8, "0"); }
+
+async function settings() {
+  const r = await sql`select is_open, send_codes, game, updated_by, updated_at from ama_os.mh_settings where id = 1`;
+  const x = r[0] ?? { is_open: false, send_codes: false, game: {} }, g = (x.game ?? {}) as Row;
+  return { open: !!x.is_open, sendCodes: !!x.send_codes, updatedBy: s(x.updated_by), game: { start: int(g.start ?? GAME_DEF.start, 1, 100), perClass: int(g.perClass ?? GAME_DEF.perClass, 1, 100), worldStarEvery: int(g.worldStarEvery ?? GAME_DEF.worldStarEvery, 5, 500), bossStars: int(g.bossStars ?? GAME_DEF.bossStars, 0, 50), weekCap: int(g.weekCap ?? GAME_DEF.weekCap, 0, 20), coinMax: GAME_DEF.coinMax } };
+}
+async function family(fk: string) { // the family's children from AMA OS's copy of EFC (one row per child)
+  const rows = (await members()).filter((m) => famKey(m["Mobile"]) === fk);
+  return [...new Map(rows.map((m) => [s(m["Member ID"]), m])).values()];
+}
+async function enrolment(m: Row & { school: string }) { // belts from EFC, kept 6 hours
+  const id = s(m["Member ID"]), k = "mh_enrol_" + id, hit = await sql`select data from ama_os.cache where key = ${k} and at > now() - interval '6 hours'`;
+  if (hit.length) return hit[0].data as { programme: string; belt: string; since: string; ready: boolean }[];
+  try {
+    const loc = await efcLoc(m.school), r = await efcGet(m.school, "/version/1/locations/" + loc + "/members/" + id + "/enrolment");
+    if (r.code !== 200) return [];
+    const out = (((r.body as Row)?.programmes ?? []) as Row[]).filter((p) => (p.grade as Row)?.name).map((p) => ({ programme: s(p.name), belt: s((p.grade as Row).name), since: s((p.grade as Row).promoted).slice(0, 10), ready: !!p.readyToPromote }));
+    await sql`insert into ama_os.cache (key, data, at) values (${k}, ${sql.json(out as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`;
+    return out;
+  } catch { return []; }
+}
+const event = (mid: string, fk: string, kind: string, ref: string, data: Row = {}) =>
+  sql`insert into ama_os.mh_events (member_id, fam_key, kind, ref, data) values (${mid}, ${fk}, ${kind}, ${ref}, ${sql.json(data as never)}) on conflict (ref) do nothing returning id`;
+
+/** The child's game, with what real life has opened. Notices a new belt (a new world and its boss) and keeps the class count each world started from. */
+async function gameOf(m: Row & { school: string }, fk: string, belts: { belt: string }[], G: Awaited<ReturnType<typeof settings>>["game"], save: boolean) {
+  const mid = s(m["Member ID"]), r = await sql`select state from ama_os.mh_game where member_id = ${mid}`, st = (r[0]?.state ?? {}) as Row;
+  const total = int(m["Total classes"], 0, 1e6), belt = belts.length ? Math.max(...belts.map((b) => beltIx(b.belt))) : 0;
+  const worlds = (st.worlds ?? {}) as Record<string, { base: number; open?: number }>;
+  let changed = !r.length;
+  if (!worlds[belt]) { // a new belt (or the first time): the old world keeps the levels it had, the new one starts fresh with a boss waiting
+    for (const [k, w] of Object.entries(worlds)) if (w.open === undefined) w.open = G.start + G.perClass * Math.max(0, total - w.base);
+    worlds[belt] = { base: total }; changed = true;
+    if (r.length) await event(mid, fk, "grade", "grade:" + mid + ":" + belt, { belt: BELTS[belt] });
+  }
+  const ev = await sql`select kind, ref, data from ama_os.mh_events where member_id = ${mid}`;
+  const openOf = (w: string) => worlds[w].open ?? (G.start + G.perClass * Math.max(0, total - worlds[w].base));
+  const out = { belt, beltName: BELTS[belt], total, coins: int(st.coins, 0, 1e9), best: (st.best ?? {}) as Record<string, number>, owned: (st.owned ?? []) as string[], wear: (st.wear ?? {}) as Row,
+    daily: s(st.daily), bossDone: (st.bossDone ?? []) as number[], worlds: Object.fromEntries(Object.keys(worlds).map((w) => [w, openOf(w)])),
+    bonus: ev.filter((e) => e.kind === "video").map((e) => int((e.data as Row).belt, 0, 8)), keys: ev.filter((e) => e.kind === "practice").length,
+    streak: ev.some((e) => e.kind === "streak"), classesHere: Math.max(0, total - worlds[belt].base), rules: G, shop: SHOP };
+  if (changed && save) await sql`insert into ama_os.mh_game (member_id, fam_key, state) values (${mid}, ${fk}, ${sql.json({ ...st, worlds } as never)}) on conflict (member_id) do update set state = excluded.state, updated_at = now()`;
+  return { out, st: { ...st, worlds } };
+}
+
+async function storage(path: string, body: unknown) {
+  const url = Deno.env.get("SUPABASE_URL") ?? "", key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+  const r = await fetch(url + "/storage/v1" + path, { method: "POST", headers: { apikey: key, Authorization: "Bearer " + key, "content-type": "application/json" }, body: JSON.stringify(body) });
+  return { code: r.status, body: await r.json().catch(() => ({})) as Row, base: url + "/storage/v1" };
+}
+let bucketOk = false;
+async function ensureBucket() { if (bucketOk) return; const r = await storage("/bucket", { id: BUCKET, name: BUCKET, public: false, file_size_limit: 157286400, allowed_mime_types: ["video/mp4", "video/quicktime", "video/webm", "video/3gpp"] }); if (r.code < 300 || r.code === 409 || /exist/i.test(JSON.stringify(r.body))) bucketOk = true; }
+async function viewUrl(path: string) { const r = await storage("/object/sign/" + BUCKET + "/" + path, { expiresIn: 3600 }); return r.body.signedURL ? r.base + s(r.body.signedURL) : ""; }
+
+Deno.serve(async (req) => {
+  const c = cors(req.headers.get("origin"));
+  if (req.method === "OPTIONS") return new Response("ok", { headers: c.headers });
+  const json = (b: unknown, st = 200) => new Response(JSON.stringify(b), { status: st, headers: { ...c.headers, "content-type": "application/json" } });
+  try {
+    const b = await req.json().catch(() => ({})) as Row, act = s(b.act);
+
+    // ---------- signing in (families) ----------
+    if (act === "redeem") {
+      const set = await settings(), code = s(b.code).replace(/\D/g, "");
+      const fk0 = "mh_codefail", f = await sql`select data from ama_os.cache where key = ${fk0} and at > now() - interval '15 minutes'`;
+      if (f.length && Number((f[0].data as Row).n ?? 0) >= 40) return json({ ok: false, error: "Too many tries. Wait 15 minutes, then try again." });
+      if (!set.open) return json({ ok: false, error: "The AMA Member Hub opens soon. We'll let you know when it's ready." });
+      const r = code.length === 8 ? await sql`update ama_os.mh_codes set used_at = now() where code_hash = ${await sha256("mh:" + code)} and used_at is null and expires_at > now() returning fam_key, family` : [];
+      if (!r.length) { await sql`insert into ama_os.cache (key, data, at) values (${fk0}, ${sql.json({ n: 1 } as never)}, now()) on conflict (key) do update set data = jsonb_build_object('n', coalesce((ama_os.cache.data->>'n')::int, 0) + 1)`; return json({ ok: false, error: "That code didn't work. Ask the front desk for a new one." }); }
+      const token = newToken();
+      await sql`insert into ama_os.mh_sessions (token_hash, fam_key, family, via, device) values (${await sha256(token)}, ${r[0].fam_key}, ${r[0].family}, 'code', ${txt(b.device, 80)})`;
+      return json({ ok: true, token });
+    }
+
+    // ---------- the family app ----------
+    if (["me", "watched", "upload", "uploaded", "game", "gamesave", "shop", "wear", "signout"].includes(act)) {
+      const t = s(b.t), ses = t.length >= 30 ? await sql`select id, fam_key, family, via, staff from ama_os.mh_sessions where token_hash = ${await sha256(t)} and revoked_at is null` : [];
+      if (!ses.length) return json({ ok: false, signedOut: true, error: "Please sign in again." }, 401);
+      const S = ses[0], fk = s(S.fam_key), view = S.via === "staff";
+      await sql`update ama_os.mh_sessions set last_seen = now() where id = ${S.id} and (last_seen is null or last_seen < now() - interval '5 minutes')`;
+      if (act === "signout") { await sql`update ama_os.mh_sessions set revoked_at = now(), revoked_by = 'Signed out' where id = ${S.id}`; return json({ ok: true }); }
+      const set = await settings();
+      if (!set.open && !view) return json({ ok: false, signedOut: true, error: "The AMA Member Hub is closed just now." }, 401);
+      const kids = await family(fk);
+      if (!kids.length) return json({ ok: false, error: "We couldn't find your family in our records. Please talk to the front desk." });
+      const kid = (id: unknown) => kids.find((k) => s(k["Member ID"]) === s(id));
+      if (view && ["watched", "upload", "uploaded", "gamesave", "shop", "wear"].includes(act)) return json({ ok: true, preview: true, note: "Staff preview: nothing is saved." });
+
+      if (act === "me") {
+        const cfg = await starsCfg(), wallet = cfg.on ? await famWallet(fk, cfg) : null;
+        const vids = await sql`select id, programme, belt, title, url, notes from ama_os.mh_belt_videos where archived_at is null`;
+        const prac = await sql`select id, at, member_id, status, feedback, note from ama_os.mh_practice where fam_key = ${fk} and status <> 'uploading' order by at desc limit 30`;
+        const watched = new Set((await sql`select ref from ama_os.mh_events where fam_key = ${fk} and kind = 'video'`).map((r) => s(r.ref)));
+        const out = await Promise.all(kids.map(async (m) => {
+          const mid = s(m["Member ID"]), belts = await enrolment(m), game = cfg.on ? await studentGame(mid, cfg) : null;
+          return { id: mid, name: s(m["Student"]), age: s(m["Age"]), school: m.school, groups: groupsOf(m), last: s(m["Last attended"]).slice(0, 10), total: int(m["Total classes"], 0, 1e6), month: int(m["Classes this month"], 0, 999),
+            belts: belts.map((x) => { const v = vids.find((v) => s(v.programme).toLowerCase() === x.programme.toLowerCase() && s(v.belt).toLowerCase() === x.belt.toLowerCase());
+              return { ...x, video: v ? { id: v.id, title: s(v.title) || x.belt + " grading video", url: s(v.url), notes: s(v.notes), watched: watched.has("video:" + mid + ":" + v.id) } : null }; }),
+            stars: game, practice: prac.filter((p) => s(p.member_id) === mid) };
+        }));
+        return json({ ok: true, view, family: s(kids[0]["Parent"]) || s(S.family), kids: out, wallet, rewards: cfg.on ? cfg.rewards : [], starsOn: cfg.on, today: ymdNow() });
+      }
+      const m = kid(b.member); if (!m) return json({ ok: false, error: "Choose your child." });
+      const mid = s(m["Member ID"]), who = { fam: fk, family: s(m["Parent"]), mid, student: s(m["Student"]), school: m.school };
+      if (act === "watched") { // the grading video for their belt: opens that belt's bonus world in the game
+        const v = await sql`select id, belt from ama_os.mh_belt_videos where id = ${int(b.video, 0, 2e12)} and archived_at is null`; if (!v.length) return json({ ok: false, error: "Video not found." });
+        const e = await event(mid, fk, "video", "video:" + mid + ":" + v[0].id, { belt: beltIx(v[0].belt) });
+        return json({ ok: true, first: e.length > 0 });
+      }
+      if (act === "upload") { // a practice video: the app uploads straight to private storage with a one-time link
+        const mime = s(b.mime), size = Number(b.size) || 0;
+        if (!/^video\/(mp4|quicktime|webm|3gpp)$/.test(mime)) return json({ ok: false, error: "Please choose a video (MP4 or MOV)." });
+        if (size > 150 * 1024 * 1024) return json({ ok: false, error: "That video is too big. Keep it under 2 minutes." });
+        const n = await sql`select count(*)::int as n from ama_os.mh_practice where fam_key = ${fk} and at > now() - interval '1 day'`; if (n[0].n >= 10) return json({ ok: false, error: "You've sent 10 videos today. Try again tomorrow." });
+        await ensureBucket();
+        const path = fk + "/" + mid + "/" + Date.now() + "-" + newToken(6) + "." + (mime.split("/")[1] === "quicktime" ? "mov" : mime.split("/")[1]);
+        const sg = await storage("/object/upload/sign/" + BUCKET + "/" + path, {});
+        if (!sg.body.url) return json({ ok: false, error: "Uploads aren't working just now. Please try later." });
+        const belts = await enrolment(m);
+        const row = await sql`insert into ama_os.mh_practice (member_id, fam_key, student, school, belt, path, note, status) values (${mid}, ${fk}, ${who.student}, ${m.school}, ${belts.map((x) => x.belt).join(", ")}, ${path}, ${txt(b.note, 300)}, 'uploading') returning id`;
+        return json({ ok: true, id: row[0].id, put: sg.base + s(sg.body.url) });
+      }
+      if (act === "uploaded") {
+        const r = await sql`update ama_os.mh_practice set status = 'new' where id = ${int(b.id, 0, 2e12)} and fam_key = ${fk} and status = 'uploading' returning id`;
+        if (!r.length) return json({ ok: false, error: "Upload not found." });
+        await event(mid, fk, "practice", "practice:" + r[0].id);
+        return json({ ok: true });
+      }
+      const G = set.game, { out, st } = await gameOf(m, fk, await enrolment(m), G, true);
+      if (act === "game") return json({ ok: true, game: out, name: who.student });
+      const put = (x: Row) => sql`update ama_os.mh_game set state = ${sql.json(x as never)}, updated_at = now() where member_id = ${mid}`;
+      if (act === "gamesave") { // a finished level: coins always; a real star every few levels finished and for each belt boss (capped, only while Stars is on)
+        const w = int(b.world, 0, 8), lvl = int(b.level, 0, 100000), kind = s(b.kind), win = !!b.win;
+        const opened = kind === "boss" ? w === out.belt && !out.bossDone.includes(w) : kind === "bonus" ? out.bonus.includes(w) && lvl <= 20 : kind === "daily" ? out.daily !== ymdNow() : (out.worlds[w] ?? 0) >= lvl;
+        if (!opened) return json({ ok: false, error: "That level isn't open yet." });
+        const coins = win ? int(b.coins, 0, G.coinMax) + (kind === "daily" ? 40 : 0) : int(b.coins, 0, 10), best = { ...out.best }, key = kind + ":" + w + ":" + lvl;
+        let stars = 0;
+        const isNew = win && !best[key];
+        if (win) best[key] = Math.max(best[key] ?? 0, int(b.score, 1, 3));
+        const ns: Row = { ...st, coins: out.coins + coins, best };
+        if (kind === "daily" && win) ns.daily = ymdNow();
+        if (kind === "boss" && win) { ns.bossDone = [...out.bossDone, w]; stars = await gameStars(who, "game:" + mid + ":boss:" + w, G.bossStars, "Beat the " + BELTS[w] + " belt boss", G.weekCap + G.bossStars); }
+        if (isNew && kind === "level") { const done = Object.keys(best).filter((k) => k.startsWith("level:")).length; if (done % G.worldStarEvery === 0) stars = await gameStars(who, "game:" + mid + ":levels:" + done, 1, done + " levels finished", G.weekCap); }
+        await put(ns);
+        return json({ ok: true, coins: ns.coins, stars });
+      }
+      if (act === "shop" || act === "wear") {
+        const it = SHOP[s(b.item)]; if (!it) return json({ ok: false, error: "Not in the shop." });
+        const has = out.owned.includes(s(b.item)) || (it.needs === "practice" && out.keys > 0) || (it.needs === "streak" && out.streak);
+        if (act === "shop") { if (has) return json({ ok: true, coins: out.coins }); if (it.needs || out.coins < it.c) return json({ ok: false, error: it.needs ? "Unlocked in real life, not with coins." : "Not enough coins yet." });
+          await put({ ...st, coins: out.coins - it.c, owned: [...out.owned, s(b.item)] }); return json({ ok: true, coins: out.coins - it.c }); }
+        if (!has) return json({ ok: false, error: "You don't have that yet." });
+        await put({ ...st, wear: { ...out.wear, [it.kind]: s(b.item) } }); return json({ ok: true });
+      }
+    }
+
+    // ---------- staff, in AMA OS ----------
+    const a = await requireStaff(req);
+    if (!a.staff) return json({ ok: false, error: a.error }, a.status ?? 401);
+    const me = a.staff;
+    if (!can(me, "s.mhadmin")) return json({ ok: false, error: "Member Hub admin isn't switched on for you. Ask Mark (Staff access)." }, 403);
+    const audit = (action: string, detail: Row) => sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, ${action}, ${sql.json(detail as never)})`;
+    if (act === "admin") {
+      const [set, sess, prac, vids, ev, games] = await Promise.all([settings(),
+        sql`select id, fam_key, family, via, staff, device, created_at, last_seen from ama_os.mh_sessions where revoked_at is null order by coalesce(last_seen, created_at) desc limit 100`,
+        sql`select id, at, member_id, student, school, belt, note, status, feedback, by_who from ama_os.mh_practice where status in ('new', 'seen') order by (status = 'new') desc, at desc limit 60`,
+        sql`select id, programme, belt, title, url, notes, updated_by from ama_os.mh_belt_videos where archived_at is null order by programme, belt`,
+        sql`select e.at, e.kind, e.member_id, e.data from ama_os.mh_events e order by e.id desc limit 40`,
+        sql`select count(*)::int as n from ama_os.mh_game`]);
+      const byId = Object.fromEntries((await members()).map((m) => [s(m["Member ID"]), s(m["Student"])]));
+      return json({ ok: true, settings: set, sessions: sess, practice: prac, videos: vids, events: ev.map((e) => ({ ...e, student: byId[s(e.member_id)] ?? "" })), players: games[0].n, canOpen: can(me, "admin"), defaults: GAME_DEF });
+    }
+    if (act === "famfind") {
+      const q = s(b.q).toLowerCase().trim(), qd = q.replace(/\D/g, ""), fams = new Map<string, { key: string; family: string; students: string[]; school: string }>();
+      if (q.length < 2) return json({ ok: true, families: [] });
+      for (const m of await members()) { const fk = famKey(m["Mobile"]); if (!fk) continue;
+        const hit = (qd.length >= 4 && s(m["Mobile"]).replace(/\D/g, "").includes(qd)) || (qd.length < 4 && (s(m["Student"]) + " " + s(m["Parent"])).toLowerCase().includes(q)); if (!hit) continue;
+        const f = fams.get(fk) ?? { key: fk, family: s(m["Parent"]) || s(m["Student"]), students: [], school: m.school }; if (!f.students.includes(s(m["Student"]))) f.students.push(s(m["Student"])); fams.set(fk, f); if (fams.size >= 15) break; }
+      return json({ ok: true, families: [...fams.values()] });
+    }
+    const fk = famKey(b.key);
+    if (act === "code") { // a sign-in code for one family, given in person (lasts 7 days, works once)
+      const kids = fk ? await family(fk) : []; if (!kids.length) return json({ ok: false, error: "Family not found." });
+      const code = newCode(), fam = s(kids[0]["Parent"]) || s(kids[0]["Student"]);
+      await sql`insert into ama_os.mh_codes (code_hash, fam_key, family, created_by, expires_at) values (${await sha256("mh:" + code)}, ${fk}, ${fam}, ${me.name}, now() + interval '7 days')`;
+      await audit("member hub sign-in code", { fam: fk });
+      return json({ ok: true, code, family: fam, days: 7 });
+    }
+    if (act === "viewas") { // a read-only session so staff can see the app as this family sees it (signed out after 2 hours)
+      const kids = fk ? await family(fk) : []; if (!kids.length) return json({ ok: false, error: "Family not found." });
+      await sql`update ama_os.mh_sessions set revoked_at = now(), revoked_by = 'Preview ended' where via = 'staff' and created_at < now() - interval '2 hours' and revoked_at is null`;
+      const token = newToken();
+      await sql`insert into ama_os.mh_sessions (token_hash, fam_key, family, via, staff, device) values (${await sha256(token)}, ${fk}, ${s(kids[0]["Parent"])}, 'staff', ${me.name}, 'AMA OS preview')`;
+      await audit("member hub view as family", { fam: fk });
+      return json({ ok: true, token });
+    }
+    if (act === "revoke") { const r = await sql`update ama_os.mh_sessions set revoked_at = now(), revoked_by = ${me.name} where id = ${s(b.id)} and revoked_at is null returning id`; return json({ ok: !!r.length }); }
+    if (act === "settings") {
+      const cur = await settings(), g = (b.game ?? {}) as Row;
+      const open = b.open === undefined ? cur.open : !!b.open;
+      if (open !== cur.open && !can(me, "admin")) return json({ ok: false, error: "Only an admin can open or close the Member Hub." }, 403);
+      const game = { start: int(g.start ?? cur.game.start, 1, 100), perClass: int(g.perClass ?? cur.game.perClass, 1, 100), worldStarEvery: int(g.worldStarEvery ?? cur.game.worldStarEvery, 5, 500), bossStars: int(g.bossStars ?? cur.game.bossStars, 0, 50), weekCap: int(g.weekCap ?? cur.game.weekCap, 0, 20) };
+      await sql`update ama_os.mh_settings set is_open = ${open}, game = ${sql.json(game as never)}, updated_by = ${me.name}, updated_at = now() where id = 1`;
+      await audit("member hub settings", { open, game });
+      return json({ ok: true });
+    }
+    if (act === "video") { // add or change a grading video for a programme and belt; archive one (never deleted)
+      if (b.archive) { await sql`update ama_os.mh_belt_videos set archived_at = now(), updated_by = ${me.name} where id = ${int(b.id, 0, 2e12)}`; return json({ ok: true }); }
+      const prog = txt(b.programme, 60), belt = txt(b.belt, 60), url = s(b.url).trim();
+      if (!prog || !belt) return json({ ok: false, error: "Add the programme and the belt, as EFC names them." });
+      if (!/^https:\/\/[^\s<>"]+$/.test(url)) return json({ ok: false, error: "Add the video link (https://...)." });
+      await sql`insert into ama_os.mh_belt_videos (programme, belt, title, url, notes, updated_by) values (${prog}, ${belt}, ${txt(b.title, 80)}, ${url}, ${txt(b.notes, 400)}, ${me.name})
+        on conflict (programme, belt) do update set title = excluded.title, url = excluded.url, notes = excluded.notes, updated_by = excluded.updated_by, updated_at = now(), archived_at = null`;
+      await audit("member hub grading video", { prog, belt });
+      return json({ ok: true });
+    }
+    if (act === "beltlist") { // programme and belt names as EFC has them, from the belts AMA OS has fetched for families
+      const r = await sql`select data from ama_os.cache where key like 'mh_enrol_%'`, seen = new Set<string>();
+      for (const x of r) for (const p of (x.data as { programme: string; belt: string }[])) seen.add(p.programme + "|" + p.belt);
+      return json({ ok: true, list: [...seen].sort().map((x) => ({ programme: x.split("|")[0], belt: x.split("|")[1] })) });
+    }
+    if (act === "watch") { const r = await sql`select path from ama_os.mh_practice where id = ${int(b.id, 0, 2e12)}`; if (!r.length) return json({ ok: false, error: "Not found." }); return json({ ok: true, url: await viewUrl(s(r[0].path)) }); }
+    if (act === "practice") { // staff reply to a practice video: shown to the family in the Member Hub (not texted or emailed)
+      const status = ["seen", "archived", "new"].includes(s(b.status)) ? s(b.status) : "seen";
+      const r = await sql`update ama_os.mh_practice set status = ${status}, feedback = ${txt(b.feedback, 600)}, by_who = ${me.name}, seen_at = now() where id = ${int(b.id, 0, 2e12)} returning id`;
+      return json({ ok: !!r.length });
+    }
+    return json({ ok: false, error: "Unknown action." }, 400);
+  } catch (e) {
+    console.error("member", String((e as Error).message ?? e));
+    return json({ ok: false, error: "Something went wrong. Please try again." }, 500);
+  }
+});

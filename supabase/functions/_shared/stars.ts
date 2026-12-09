@@ -141,6 +141,15 @@ export async function weekBoard(school: string) {
 export async function manualStars(fam: string, family: string, src: string, n: number, note: string, by: string, mid = "", student = "") {
   return give({ fam, family, mid: mid || null, student, school: "", source: MANUAL[src] ?? "Other", ref: "manual:" + crypto.randomUUID(), stars: n, note, by });
 }
+/** 9 Dec 2026 (Tate): stars from the Member Hub game. Only while AMA Stars is on; at most `cap` a week for each child
+ *  (Monday to Sunday, Sydney time) so real training stays the main way to earn; each ref is given once. */
+export async function gameStars(m: { fam: string; family: string; mid: string; student: string; school: string }, ref: string, n: number, note: string, cap = 3) {
+  const cfg = await starsCfg(); if (!cfg.on || !m.fam || !m.mid || n <= 0) return 0;
+  const wk = await sql`select coalesce(sum(stars), 0)::int as n from ama_os.stars_ledger where member_id = ${m.mid} and source = 'Game' and voided_at is null
+    and at >= date_trunc('week', now() at time zone 'Australia/Sydney') at time zone 'Australia/Sydney'`;
+  const give_ = Math.min(n, Math.max(0, cap - Number(wk[0].n))); if (!give_) return 0;
+  return (await give({ fam: m.fam, family: m.family, mid: m.mid, student: m.student, school: m.school, source: "Game", ref, stars: give_, note, by: "Member Hub game" })) ? give_ : 0;
+}
 export async function redeem(fam: string, family: string, reward: { s: number; t: string }, note: string, by: string) {
   const w = await famWallet(fam); if (w.balance < reward.s) return { ok: false, error: "They have " + w.balance + " stars; this reward needs " + reward.s + "." };
   await give({ fam, family, mid: null, student: "", school: "", source: "Reward", ref: "reward:" + crypto.randomUUID(), stars: -reward.s, note: reward.t + (note ? " (" + note + ")" : ""), by });
