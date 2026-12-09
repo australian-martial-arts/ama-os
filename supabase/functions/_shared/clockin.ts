@@ -115,3 +115,14 @@ export async function clock(dev: { id: string; school: string; name: string }, b
   return t ? { ok: true, msg: "Clocked in at " + hm(Number(t.StartTime) || Date.now() / 1000) + " for your " + hm(sh.start) + "–" + hm(sh.end) + " shift" + (sh.school ? " at " + sh.school : "") + ". Have a great shift, " + first + "!" }
     : { ok: false, error: "Deputy didn't confirm it. Clock in on the Deputy app." };
 }
+
+/** 9 Dec 2026: who to tell that someone has arrived: everyone clocked in at this school, and whoever is on an Admin shift now
+ *  (rostered now or clocked in to an Admin area anywhere). First names, as AMA OS alerts are sent by first name. */
+export async function staffOnNow(school: string) {
+  const m = await meta(), d = await today(), now = Date.now() / 1000, U = new Map(m.units.map((u) => [u.id, u]));
+  const here = (sc: string) => !!sc && (sc.toLowerCase().includes(school.toLowerCase()) || school.toLowerCase().includes(sc.toLowerCase()));
+  const ids = new Set<number>();
+  for (const t of d.ts) { if (!t.IsInProgress) continue; const u = U.get(Number(t.OperationalUnit)); if (u && (here(u.school) || /admin/i.test(u.name))) ids.add(Number(t.Employee)); }
+  for (const r of d.ro) { const u = U.get(Number(r.OperationalUnit)); if (u && /admin/i.test(u.name) && Number(r.StartTime) <= now && Number(r.EndTime) >= now && r.Employee) ids.add(Number(r.Employee)); }
+  return [...ids].map((id) => nk(m.names[String(id)] ?? "").split(" ")[0]).filter(Boolean);
+}

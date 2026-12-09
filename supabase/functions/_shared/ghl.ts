@@ -262,3 +262,21 @@ export async function contactBasic(cid: string) {
     return { firstName: c.firstName ?? "", lastName: c.lastName ?? "", contactName: c.contactName ?? "", name: c.name ?? "", email: c.email ?? "", phone: c.phone ?? "" } as Record<string, unknown>;
   });
 }
+
+/** 9 Dec 2026: today's promotion bookings at one school (e.g. Black Friday first classes), for the check-in tablet.
+ *  Each child named on the booking (Student 1 / Student 2 fields, else the contact) with the class and start time (Sydney "HH:MM"). */
+export async function promoToday(school: string) {
+  const day = ymd(Date.now()), sod = sydMidnight(day), promo = new Set(await promoCids());
+  const ev = (await trialEvents(sod, sod + 864e5, "ghl_trial_events_d_" + day)).filter((x) => x.loc === school && x.e.contactId && promo.has(x.e.contactId));
+  const out: { ev: string; cid: string; i: number; name: string; tags: string[]; cls: string; start: string }[] = [];
+  for (const { e } of ev) {
+    const c = await cached("ghl_c_" + e.contactId, 900, async () => {
+      try { const d = await ghl("/contacts/" + e.contactId); const c = d.contact ?? d; const f: Record<string, string> = {}; (c.customFields ?? []).forEach((x: { id: string; value: string }) => { f[x.id] = x.value; });
+        return { name: [c.firstName, c.lastName].filter(Boolean).join(" ") || c.name || "Unknown", tags: (c.tags ?? []).map((t: string) => String(t).trim().toLowerCase()), kids: [f[CF.student_1], f[CF.student_2]].filter(Boolean).map(String) } as Contact;
+      } catch { return null; } });
+    if (!c) continue;
+    const start = new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(e.startTime));
+    (c.kids.length ? c.kids : [c.name]).forEach((name, i) => out.push({ ev: e.id, cid: String(e.contactId), i, name: String(name).trim(), tags: c.tags, cls: String((e as Ev & { cls?: string }).cls || "Class"), start }));
+  }
+  return out;
+}
