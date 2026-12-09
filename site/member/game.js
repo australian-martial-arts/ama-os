@@ -142,6 +142,7 @@
         '<button class="dq-card' + (dailyOpen ? ' hot' : '') + '" data-sp="daily"><b>Daily challenge</b><span class="s">' + (dailyOpen ? 'A new fight every day. +40 bonus coins.' : 'Done today. A new one tomorrow!') + '</span></button>' +
         (world === G.belt ? '<button class="dq-card' + (bossOpen ? ' hot' : '') + '" data-sp="boss"><b>' + BELTS[world][0] + ' belt boss</b><span class="s">' + (bossOpen ? 'Beat the boss your belt opened. Real AMA Stars!' : 'Beaten! Grade to your next belt for a new boss.') + '</span></button>' : '') +
         '<button class="dq-card' + (bonusOpen ? ' hot' : '') + '" data-sp="bonus"><b>' + BELTS[world][0] + ' bonus world</b><span class="s">' + (bonusOpen ? '20 shadow fighters to beat.' : 'Watch your ' + BELTS[world][0].toLowerCase() + ' belt grading video in the Member Hub to open it.') + '</span></button>' +
+        '<button class="dq-card hot" data-sp="rush"><b>Dojo Rush</b><span class="s">Endless waves from both sides. How far can you go?' + (local.rush && local.rush.score ? ' Best: ' + local.rush.score + ', wave ' + local.rush.wave + '.' : '') + '</span></button>' +
         '<div class="dq-card"><b>Open more levels</b><span class="s">Every class opens ' + G.rules.perClass + ' more. ' + G.classesHere + ' class' + (G.classesHere === 1 ? '' : 'es') + ' at this belt so far. A practice video gives you a golden key' + (G.keys ? ' (you have ' + G.keys + ')' : '') + '.</span></div></div>' +
         '<h3>' + BELTS[world][0] + ' world: levels ' + from + ' to ' + to + '</h3><div class="dq-levels">' +
         Array.from({ length: to - from + 1 }, (_, i) => { const n = from + i, L = levelOf(world, n, 'level'), b = G.best['level:' + world + ':' + n], lk = n > open;
@@ -153,6 +154,7 @@
       stage.querySelectorAll('[data-sp]').forEach((b) => { b.onclick = () => { const k = b.dataset.sp;
         if (k === 'daily') { if (!dailyOpen) return toast('You did today’s challenge. Come back tomorrow!'); const n = +today.replace(/-/g, '') % 997; startFight(levelOf(G.belt, 30 + n % 60, 'daily')); }
         if (k === 'boss') { if (!bossOpen) return toast('Grade to your next belt in real life to open a new boss.'); startFight(levelOf(world, 50, 'boss')); }
+        if (k === 'rush') { startRush(); return; }
         if (k === 'bonus') { if (!bonusOpen) return toast('Watch your grading video in the Member Hub to open this world.'); bonusPick(); } }; });
     }
     function bonusPick() {
@@ -314,6 +316,147 @@
         $('dqMap').onclick = () => go('play'); $('dqAgain').onclick = () => { stop(); startFight(L); };
         if (nxt) $('dqNx').onclick = () => { stop(); const N = levelOf(L.w, L.n + 1, 'level'); if (N.quiz) quiz(N); else startFight(N); };
       }, F.slow > 0 ? 1100 : 450);
+    }
+    /* ---------- 9 Dec 2026: Dojo Rush, an endless crowd brawl (our own mode): waves of shadow fighters from both sides,
+       combos, enemies sent flying into each other, slow motion on the last one of a wave. Best score kept on this device only. ---------- */
+    const RUSH_GI = ['#2b2b3a', '#3a2440', '#1f3346', '#40302a', '#263a2a'];
+    function startRush() {
+      const me = charOf(local.fighter), spOk = MOVEBELT[me.sp] <= G.belt, best = local.rush || { score: 0, wave: 0 };
+      drawBG(G.belt);
+      stage.innerHTML = '<div class="dq-arena"><canvas width="800" height="400"></canvas><div class="dq-hud"><div class="dq-hp"><div class="n">' + esc(me.name) + '</div><div class="bar"><i id="dqH1" style="width:100%"></i></div><div class="dq-meter"><i id="dqM" style="width:0"></i></div></div><div class="dq-clock" id="dqClock">0</div><div class="dq-hp r"><div class="n" id="dqWv">Wave 1</div><div class="bar"><i id="dqH2" style="width:100%;background:#9fd2ff"></i></div></div></div><div class="dq-over" id="dqOver" hidden></div></div>' +
+        '<div class="dq-pad"><div class="g"><button class="dq-k" data-k="left" aria-label="Left">&#9664;</button><button class="dq-k" data-k="right" aria-label="Right">&#9654;</button><button class="dq-k" data-k="jump" aria-label="Jump">&#9650;</button><button class="dq-k" data-k="dash" aria-label="Dash">Dash</button></div><div class="g"><button class="dq-k p" data-k="punch">Punch</button><button class="dq-k kk" data-k="kick">Kick</button><button class="dq-k s off" id="dqSp" data-k="special">Special</button></div></div>' +
+        '<p class="sub" style="margin:8px 0 0">Dojo Rush: fighters come from both sides. Turn and hit whoever is closest, keep your combo going and send them flying into each other. Dash to dodge. Keys: arrows, A punch, S kick, F special, Shift dash.' + (best.score ? ' Your best: ' + best.score + ' (wave ' + best.wave + ').' : '') + '</p>';
+      const cv = stage.querySelector('canvas'), g = cv.getContext('2d'), dpr = Math.min(2, window.devicePixelRatio || 1);
+      const size = () => { const w = cv.clientWidth || 800; cv.width = Math.round(w * dpr); cv.height = Math.round(w / 2 * dpr); };
+      size(); const ro = new ResizeObserver(size); ro.observe(cv);
+      const R = { rush: 1, L: { dummy: false, boss: false }, keys: {}, a: mkF({ ...me, sp: spOk ? me.sp : 'kick' }, W / 2, 1, beltFor(me), false), en: [], wave: 0, left: 0, spawnT: 0, brk: 0, score: 0, ko: 0, chain: 0,
+        sparks: [], fx: [], orbs: [], hs: 0, intro: 1.1, slow: 0, clock: 0, tap: {}, shake: 0, end: null, last: performance.now(), ro, g, cv, best };
+      fight = R; rushWave(R);
+      const press = (k, on) => { if (on && (k === 'left' || k === 'right')) { const n = performance.now(); if (n - (R.tap[k] || 0) < 260) dash(R.a, k === 'right' ? 1 : -1, R); R.tap[k] = n; }
+        if (on && k === 'dash') { dash(R.a, R.keys.left ? -1 : R.keys.right ? 1 : R.a.f, R); return; }
+        R.keys[k] = on; if (on && (k === 'left' || k === 'right') && !R.a.dur) R.a.f = k === 'right' ? 1 : -1;
+        if (on && ['punch', 'kick', 'special', 'jump'].includes(k)) { if (k !== 'jump') { const n = rushNear(R, R.a); if (n && !R.keys.left && !R.keys.right) R.a.f = n.x > R.a.x ? 1 : -1; } act(R.a, k, R); } };
+      stage.querySelectorAll('.dq-k').forEach((b) => { const k = b.dataset.k;
+        b.addEventListener('pointerdown', (e) => { e.preventDefault(); b.classList.add('dn'); press(k, true); try { b.setPointerCapture(e.pointerId); } catch (x) {} });
+        ['pointerup', 'pointercancel', 'pointerleave'].forEach((ev) => b.addEventListener(ev, () => { b.classList.remove('dn'); R.keys[k] = false; })); });
+      const KM = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'jump', a: 'punch', s: 'kick', f: 'special', A: 'punch', S: 'kick', F: 'special', Shift: 'dash' };
+      R.kd = (e) => { const m = KM[e.key]; if (!m || e.target.tagName === 'INPUT') return; e.preventDefault(); if (!e.repeat) press(m, true); else R.keys[m] = true; };
+      R.ku = (e) => { const m = KM[e.key]; if (m) R.keys[m] = false; };
+      addEventListener('keydown', R.kd); addEventListener('keyup', R.ku);
+      R.raf = requestAnimationFrame(rushLoop);
+    }
+    function rushWave(R) { R.wave++; R.left = 4 + R.wave * 2 + (R.wave % 5 === 0 ? 1 : 0); R.total = R.left; R.spawnT = .3; R.bossDue = R.wave % 5 === 0;
+      R.fx.push({ x: W / 2, y: 150, t: 1.2, txt: R.bossDue ? 'WAVE ' + R.wave + ': BIG BOSS!' : 'WAVE ' + R.wave, c: R.bossDue ? '#ff9a92' : '#9fd2ff', big: 1, key: 'wv' }); }
+    function rushSpawn(R) {
+      const w = R.wave, side = Math.random() < .5 ? -1 : 1, boss = R.bossDue && R.left === 1;
+      const c = { name: boss ? 'Boss' : 'Shadow', gi: boss ? '#5a1020' : RUSH_GI[(Math.random() * RUSH_GI.length) | 0], band: boss ? '#e8433a' : '#666', spd: 2, pow: 2 + w * .25, def: 2, sp: 'kick' };
+      const e = mkF(c, side < 0 ? -30 : W + 30, -side, Math.min(7, (w / 2) | 0), true);
+      e.hp = e.max = boss ? 120 + w * 12 : 18 + w * 3; e.boss = boss; e.spd = (boss ? 1.4 : 1.7 + Math.random() * .6) + w * .08; e.atk = 1 + Math.random(); e.vx = 0; e.rot = 0; e.fly = 0; e.gone = 0; e.dmgv = (boss ? 12 : 5) + w * .5;
+      R.en.push(e); R.left--;
+    }
+    const rushNear = (R, p) => { let b = null, d = 1e9; for (const e of R.en) { if (e.fly || e.act === 'down') continue; const x = Math.abs(e.x - p.x); if (x < d) { d = x; b = e; } } return b; };
+    function rushLoop(now) { const R = fight; if (!R || !R.rush) return; let dt = Math.min(.05, (now - R.last) / 1000); R.last = now;
+      if (R.hs > 0) { R.hs -= dt; dt = 0; }
+      if (R.slow > 0) { R.slow -= dt; dt *= .25; }
+      R.fx = R.fx.filter((x) => (x.t -= Math.max(dt, .016)) > 0);
+      if (R.intro > 0) R.intro -= dt; else if (!R.end) rushStep(R, dt); else rushPhysics(R, dt);
+      rushRender(R); R.raf = requestAnimationFrame(rushLoop); }
+    function rushLaunch(R, e, dir, pow) { e.fly = 1; e.vx = dir * (420 + pow * 9); e.vy = 7 + pow * .08; e.y = Math.max(e.y, 1); e.dur = 0; e.act = 'hit'; e.spin = dir * (8 + Math.random() * 6); }
+    function rushPhysics(R, dt) { // flying fighters: arcs, spins, knock others over, then land
+      for (const e of R.en) {
+        if (e.fly) { e.x += e.vx * dt; e.y += e.vy; e.vy -= 26 * dt; e.rot += e.spin * dt;
+          if (Math.abs(e.vx) > 250) for (const o of R.en) { if (o === e || o.fly || o.act === 'down' || Math.abs(o.x - e.x) > 34 || e.y > 120) continue;
+            o.hp -= 14; R.chain++; R.score += 50 * R.chain; rushLaunch(R, o, Math.sign(e.vx), 30); e.vx *= .8; R.shake = 6; beep(220, .06);
+            R.fx.push({ x: o.x, y: FLOOR - 170, t: .9, txt: R.chain > 1 ? 'CHAIN x' + R.chain + '!' : 'CHAIN!', c: '#ff7ad9', big: 1, key: 'ch' }); }
+          if (e.y <= 0) { e.y = 0; e.fly = 0; e.rot = 0; R.shake = Math.max(R.shake, 4); e.act = 'down'; e.ht = e.hp <= 0 ? 1.1 : .55; if (e.hp > 0) e.x = Math.max(30, Math.min(W - 30, e.x)); } }
+        else if (e.act === 'down') { e.ht -= dt; if (e.ht <= 0) { if (e.hp <= 0) e.gone = 1; else { e.act = 'idle'; e.atk = .6; } } }
+      }
+      const was = R.en.length; R.en = R.en.filter((e) => !e.gone && !(e.hp <= 0 && (e.x < -80 || e.x > W + 80)));
+      if (R.en.length < was) R.chain = R.en.some((e) => e.fly) ? R.chain : 0;
+    }
+    function rushStep(R, dt) {
+      const A = R.a; R.clock += dt; A.cd = Math.max(0, A.cd - dt);
+      if (A.y > 0 || A.vy > 0) { A.y += A.vy; A.vy -= 28 * dt; if (A.y <= 0) { A.y = 0; A.vy = 0; } }
+      if (A.dur) { A.t += dt; const mv = A.mv, fr = A.t / A.dur, multi = mv.multi || 1;
+        for (let h = A.hits; h < multi; h++) { const at = mv.sp ? (h + .5) / multi : mv.at; if (fr >= at) { A.hits = h + 1; rushStrike(R, A, mv); } else break; }
+        if (A.t >= A.dur) { A.dur = 0; A.act = 'idle'; A.cd = .05; } }
+      if (A.act === 'hit' && (A.ht -= dt) <= 0) A.act = 'idle';
+      if (A.dash > 0) { A.dash -= dt; A.x += A.dd * 900 * dt; R.fx.push({ ghost: 1, x: A.x, y: A.y, f: A.f, c: A.c, t: .12 }); if (A.dash <= 0) A.act = 'idle'; }
+      if (!A.dur && A.act !== 'hit' && A.dash <= 0) { const mv = (R.keys.right ? 1 : 0) - (R.keys.left ? 1 : 0); A.x += mv * (3 + A.c.spd * .7) * 60 * dt; A.act = mv ? 'walk' : 'idle'; if (mv) { A.wt += dt; A.f = mv; } }
+      A.x = Math.max(40, Math.min(W - 40, A.x));
+      if (R.clock - A.lastHit > 1.4 && A.combo) A.combo = 0;
+      // waves: up to 3 + wave/3 on screen, a short breather and some health between waves
+      const live = R.en.filter((e) => e.hp > 0).length;
+      if (R.left > 0 && (R.spawnT -= dt) <= 0 && live < Math.min(7, 3 + ((R.wave / 3) | 0))) { rushSpawn(R); R.spawnT = Math.max(.35, 1.1 - R.wave * .05); }
+      if (R.left === 0 && !R.en.length) { if (!R.brk) { R.brk = 1.6; A.hp = Math.min(A.max, A.hp + 20); R.score += 200 * R.wave; R.fx.push({ x: W / 2, y: 150, t: 1.4, txt: 'WAVE CLEAR! +' + 200 * R.wave, c: '#ffc83d', big: 1, key: 'wv' }); beep(660, .1); setTimeout(() => beep(880, .15), 120); }
+        else if ((R.brk -= dt) <= 0) { R.brk = 0; rushWave(R); } }
+      let attackers = R.en.filter((e) => e.dur).length;
+      for (const e of R.en) {
+        if (e.fly || e.act === 'down' || e.hp <= 0) continue;
+        if (e.act === 'hit') { if ((e.ht -= dt) <= 0) e.act = 'idle'; continue; }
+        const d = A.x - e.x; e.f = d > 0 ? 1 : -1; e.atk -= dt;
+        if (e.dur) { e.t += dt; if (!e.hits && e.t / e.dur >= e.mv.at) { e.hits = 1;
+            if (Math.abs(A.x - e.x) < e.mv.reach + 8 && A.dash <= 0 && A.act !== 'down' && Math.abs(A.y - e.y) < 60) { A.hp -= e.dmgv; A.taken += e.dmgv; A.act = 'hit'; A.ht = .2; A.dur = 0; A.combo = 0; A.x += e.f * 16; R.shake = 5; R.hs = .04; beep(140, .08);
+              R.sparks.push({ x: A.x - e.f * 10, y: FLOOR - 95, t: .25, c: '#ff9a92' }); } }
+          if (e.t >= e.dur) { e.dur = 0; e.act = 'idle'; e.atk = Math.max(.5, 1.5 - R.wave * .06) + Math.random() * .6; } continue; }
+        if (Math.abs(d) > 60) { e.x += e.f * e.spd * 60 * dt; e.act = 'walk'; e.wt += dt; }
+        else { e.act = 'idle'; if (e.atk <= 0 && attackers < 2 + ((R.wave / 4) | 0)) { e.act = Math.random() < .6 || e.boss ? 'punch' : 'kick'; e.t = 0; e.hits = 0; e.mv = e.act === 'kick' ? { dur: .5, reach: 74, at: .6 } : { dur: .42, reach: 64, at: .6 }; e.dur = e.mv.dur; attackers++; } }
+      }
+      for (let i = 0; i < R.en.length; i++) for (let j = i + 1; j < R.en.length; j++) { const p = R.en[i], q = R.en[j]; if (p.fly || q.fly || p.act === 'down' || q.act === 'down') continue; const dd = q.x - p.x; if (Math.abs(dd) < 30) { const s = dd >= 0 ? 1 : -1, push = (30 - Math.abs(dd)) / 2; p.x -= s * push; q.x += s * push; } }
+      rushPhysics(R, dt);
+      R.orbs = R.orbs.filter((o) => { o.y = Math.min(FLOOR - 30, o.y + 260 * dt); o.t -= dt; if (Math.abs(o.x - A.x) < 40 && A.y < 90 && o.y > FLOOR - 140) { A.hp = Math.min(A.max, A.hp + 15); R.fx.push({ x: o.x, y: FLOOR - 150, t: .9, txt: '+HEALTH', c: '#5ee08a', big: 1 }); beep(990, .08); return false; } return o.t > 0; });
+      R.sparks = R.sparks.filter((s) => (s.t -= dt) > 0); R.shake = Math.max(0, R.shake - dt * 30);
+      $('dqH1').style.width = Math.max(0, A.hp / A.max * 100) + '%'; $('dqM').style.width = A.meter + '%'; $('dqSp').classList.toggle('off', A.meter < 100); $('dqClock').textContent = R.score;
+      $('dqWv').textContent = 'Wave ' + R.wave; $('dqH2').style.width = Math.max(0, (R.left + R.en.filter((e) => e.hp > 0).length) / R.total * 100) + '%';
+      if (A.hp <= 0) rushOver(R);
+    }
+    function rushStrike(R, p, mv) {
+      let hit = 0;
+      for (const e of R.en) {
+        if (e.fly || e.act === 'down' || e.hp <= 0) continue;
+        const d = (e.x - p.x) * p.f; if (d < -24 || d > mv.reach + 12 || Math.abs(p.y - e.y) > 70) continue;
+        hit++; p.combo = R.clock - p.lastHit < 1.2 ? p.combo + 1 : 1; p.lastHit = R.clock; p.best = Math.max(p.best, p.combo);
+        const dmg = mv.dmg * (.8 + p.c.pow * .12) * (1 + Math.min(p.combo, 20) * .05) * (e.boss ? .7 : 1); e.hp -= dmg; R.score += Math.round(10 * (1 + p.combo * .25));
+        R.sparks.push({ x: e.x - e.f * 12, y: FLOOR - 90 - Math.random() * 30, t: .25, c: mv.sp ? '#ffc83d' : '#fff' });
+        R.fx.push({ x: e.x, y: FLOOR - 150 - Math.random() * 20, t: .6, txt: String(Math.round(dmg)), c: mv.sp ? '#ffc83d' : '#fff' });
+        const fin = e.hp <= 0 || (mv.sp && !e.boss) || (p.act === 'kick' && p.combo % 5 === 0 && !e.boss);
+        if (fin) { rushLaunch(R, e, p.f, mv.dmg + (e.hp <= 0 ? 10 : 0)); R.chain = 0;
+          if (e.hp <= 0) { R.ko++; R.score += e.boss ? 1000 : 100; if (Math.random() < .12) R.orbs.push({ x: e.x, y: FLOOR - 120, t: 6 });
+            if (R.left === 0 && !R.en.some((o) => o !== e && o.hp > 0)) { R.slow = 1.1; R.fx.push({ x: W / 2, y: 110, t: 1.6, txt: 'FINISH!', c: '#ffc83d', big: 1, key: 'fin' }); } } }
+        else { e.act = 'hit'; e.ht = .25; e.dur = 0; e.x += p.f * (mv.sp ? 30 : 14); }
+        if (!mv.multi && !mv.sp && hit >= 3) break;
+      }
+      if (hit) { p.meter = Math.min(100, p.meter + (mv.sp ? 0 : 14 * hit)); R.hs = mv.sp ? .1 : .04; R.shake = mv.sp ? 8 : 3; beep(mv.sp ? 180 : 300 + Math.min(p.combo, 10) * 30, .05);
+        if (p.combo >= 3) R.fx.push({ x: 150, y: 120, t: .9, txt: p.combo + ' HITS!', c: p.combo >= 20 ? '#ff7ad9' : p.combo >= 10 ? '#ff9a3d' : '#ffc83d', big: 1, key: 'ca' }); }
+    }
+    function rushRender(R) {
+      const g = R.g, k = R.cv.width / W; g.setTransform(k, 0, 0, k, (Math.random() - .5) * R.shake * k, 0); g.drawImage(BG, 0, 0);
+      if (R.slow > 0) { g.fillStyle = 'rgba(20,10,40,.25)'; g.fillRect(0, 0, W, H); }
+      for (const x of R.fx) if (x.ghost) { g.globalAlpha = x.t * 3; drawFig(g, { ...R.a, x: x.x, act: 'walk', dur: 0, blocking: false }, R); g.globalAlpha = 1; }
+      const order = R.en.slice().sort((a, b) => (a.fly ? 1 : 0) - (b.fly ? 1 : 0));
+      for (const e of order) { R.L.boss = !!e.boss; const fade = e.act === 'down' && e.hp <= 0 ? Math.min(1, e.ht * 2) : 1; g.globalAlpha = fade;
+        if (e.fly) { const cy = FLOOR - e.y * 1.15 - 60; g.save(); g.translate(e.x, cy); g.rotate(e.rot); g.translate(-e.x, -cy); drawFig(g, e, R); g.restore(); } else drawFig(g, e, R);
+        g.globalAlpha = 1;
+        if (e.boss && e.hp > 0) { g.fillStyle = '#0008'; g.fillRect(e.x - 40, FLOOR - 200, 80, 7); g.fillStyle = '#ff5a4e'; g.fillRect(e.x - 40, FLOOR - 200, 80 * Math.max(0, e.hp / e.max), 7); } }
+      R.L.boss = false; drawFig(g, R.a, R);
+      for (const o of R.orbs) { g.fillStyle = '#5ee08a'; g.shadowColor = g.fillStyle; g.shadowBlur = 12; g.beginPath(); g.arc(o.x, o.y, 13, 0, 7); g.fill(); g.shadowBlur = 0; g.fillStyle = '#0008'; g.font = '900 14px system-ui'; g.textAlign = 'center'; g.fillText('+', o.x, o.y + 5); }
+      for (const s of R.sparks) { g.fillStyle = s.c; g.globalAlpha = Math.min(1, s.t * 4); g.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, r = i % 2 ? 8 : 20; g.lineTo(s.x + Math.cos(a) * r, s.y + Math.sin(a) * r); } g.fill(); g.globalAlpha = 1; }
+      const seen = {}; g.textAlign = 'center';
+      for (let i = R.fx.length - 1; i >= 0; i--) { const x = R.fx[i]; if (x.ghost || !x.txt) continue; if (x.key) { if (seen[x.key]) continue; seen[x.key] = 1; }
+        g.globalAlpha = Math.min(1, x.t * 3); g.font = (x.big ? '900 30px ' : '900 22px ') + '"Lilita One",system-ui,sans-serif'; g.lineWidth = 5; g.strokeStyle = '#000a'; const yy = x.y - (x.big ? 0 : (0.6 - x.t) * 60);
+        g.strokeText(x.txt, x.x, yy); g.fillStyle = x.c; g.fillText(x.txt, x.x, yy); g.globalAlpha = 1; }
+      const banner = (t, c) => { g.font = '900 64px "Lilita One",system-ui,sans-serif'; g.lineWidth = 8; g.strokeStyle = '#000b'; g.strokeText(t, W / 2, 190); g.fillStyle = c; g.fillText(t, W / 2, 190); };
+      if (R.intro > 0) banner(R.intro > .45 ? 'READY...' : 'RUSH!', R.intro > .45 ? '#fff' : '#ffc83d');
+      if (R.end) banner('K.O.', '#ff9a92');
+    }
+    function rushOver(R) {
+      R.end = 1; R.a.act = 'down'; R.slow = .9; beep(200, .3);
+      const nb = R.score > (R.best.score || 0); if (nb) { local.rush = { score: R.score, wave: R.wave }; keep(); }
+      setTimeout(() => { const ov = $('dqOver'); if (!ov || fight !== R) return; ov.hidden = false;
+        ov.innerHTML = '<div><h2>' + (nb ? 'New best!' : 'Great rush!') + '</h2><p style="font-weight:800;margin:6px 0 4px">Score ' + R.score + ' &middot; Wave ' + R.wave + '</p><p style="margin:0">' + R.ko + ' knocked out &middot; best combo ' + R.a.best + ' hits</p>' +
+          (!nb && R.best.score ? '<p style="margin:4px 0 0;opacity:.8">Your best: ' + R.best.score + ' (wave ' + R.best.wave + ')</p>' : '') +
+          '<p style="margin-top:14px"><button class="dq-btn gold" id="dqAgain">Rush again</button> <button class="dq-btn alt" id="dqMap">Map</button></p></div>';
+        $('dqMap').onclick = () => go('play'); $('dqAgain').onclick = () => { stop(); startRush(); }; }, 1200);
     }
     function stop() { if (!fight) return; cancelAnimationFrame(fight.raf); fight.ro.disconnect(); removeEventListener('keydown', fight.kd); removeEventListener('keyup', fight.ku); fight = null; }
     let AC = null;
