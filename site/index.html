@@ -351,6 +351,7 @@
       </header>
       <div id="migBar" hidden></div>
       <div id="eosBar" hidden></div>
+      <div id="alertBar" hidden style="margin:0 0 12px;padding:12px 14px;border-radius:12px;background:#fff7d6;border:1px solid #e8cf6a;color:#3d3200"></div>
       <button class="btn" type="button" id="pkAddBtn" hidden style="margin-bottom:12px">Add a passkey on this device (Face ID / fingerprint)</button>
       <section id="tabDash"><p class="note">Loading…</p></section>
       <section id="tabMgmt" hidden></section>
@@ -915,8 +916,24 @@
     $('pkSettingsBtn').onclick = function () { go('passkeys'); };
     /* 8 Dec 2026 (Mark): staff alerts as free push notifications on this device instead of texts. Mark and Tate first. */
     var PUSH_PREVIEW = ['mark', 'tate'];
+    /* 9 Dec 2026 (Mark): staff messages go by AMA OS alert. Anyone without alerts on THIS device sees a bar asking them to turn them on.
+       Preview first: PUSH_PREVIEW only. Opening it to all staff = PUSH_ALL true. */
+    var PUSH_ALL = false;
+    function loadAlertBar() {
+      var el = $('alertBar'); if (!el || !ME || !(PUSH_ALL || PUSH_PREVIEW.indexOf(ME.first) >= 0)) return;
+      try { if (sessionStorage.getItem('amaosAlertLater')) return; } catch (e) {}
+      var ios = /iphone|ipad|ipod/i.test(navigator.userAgent), installed = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+      var can = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+      var show = function (html) { el.innerHTML = html + ' <button type="button" class="chip" id="abLater" style="margin-left:6px">Later</button>'; el.hidden = false;
+        $('abLater').onclick = function () { el.hidden = true; try { sessionStorage.setItem('amaosAlertLater', '1'); } catch (e) {} };
+        var g = $('abGo'); if (g) g.onclick = function () { el.hidden = true; go('passkeys'); setTimeout(function () { var b = $('alertsBox'); if (b) b.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 400); }; };
+      var ask = '<b>Turn on AMA OS alerts on this phone.</b> Staff messages, like your yearly onboarding, now come here instead of by text. ';
+      if (!can) { if (ios && !installed) show(ask + 'On an iPhone, first add AMA OS to your Home Screen: tap Share, then <b>Add to Home Screen</b>, open AMA OS from that icon and sign in.'); return; }
+      if (Notification.permission === 'granted') navigator.serviceWorker.getRegistration().then(function (r) { return r && r.pushManager.getSubscription(); }).then(function (sub) { if (!sub) show(ask + '<button type="button" class="btn" id="abGo" style="width:auto;padding:8px 16px">Turn on alerts</button>'); }).catch(function () {});
+      else show(ask + '<button type="button" class="btn" id="abGo" style="width:auto;padding:8px 16px">Turn on alerts</button>');
+    }
     function loadAlerts() {
-      if (PUSH_PREVIEW.indexOf(ME.first) < 0) return;
+      if (!PUSH_ALL && PUSH_PREVIEW.indexOf(ME.first) < 0) return;
       var box = document.createElement('div'); box.id = 'alertsBox'; $('tabPk').appendChild(box);
       var ios = /iphone|ipad|ipod/i.test(navigator.userAgent), installed = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
       var can = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
@@ -980,7 +997,7 @@
       ME = { name: j.name, role: j.role, perms: j.perms || [], email: j.email || '', first: String(j.name || '').trim().split(/\s+/)[0].toLowerCase() };
       window.AMA_HUB_USER = { name: j.name, role: j.hubRole || j.role }; // 7 Dec 2026: for the hub screens running inside AMA OS (hubscreens.js)
       $('whoName').textContent = j.name; $('whoRole').textContent = (ROLE[j.role] || j.role); $('barName').textContent = String(j.name || '').split(' ')[0];
-      themeLabel(); show('stepIn'); msg(''); go('home'); loadDash(); loadMig(); loadEos(); setTimeout(ctlStart, 2500); setInterval(function () { if (document.visibilityState === 'visible') loadEos(); }, 120000);
+      themeLabel(); show('stepIn'); msg(''); go('home'); loadDash(); loadMig(); loadEos(); setTimeout(ctlStart, 2500); setTimeout(loadAlertBar, 3000); setInterval(function () { if (document.visibilityState === 'visible') loadEos(); }, 120000);
     }
     /* 8 Dec 2026 (Mark): live "moving to AMA OS" bar at the top, Mark and Tate only. Updated with every build; refreshes every 2 minutes. */
     var MIG_OPEN = false;

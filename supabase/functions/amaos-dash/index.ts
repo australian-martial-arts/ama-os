@@ -483,7 +483,7 @@ Deno.serve(async (req) => {
       }
       if (op === "team") {
         if (!(can(me, "mgmt") || HUB_PREVIEW.includes(me.first))) return json({ ok: false, error: "Management only." }, 403);
-        const r = await sql`select s.name, s.email, (select count(*) from ama_os.onb_progress p where p.email = s.email and p.item like '%ack')::int as mods, (select max(at) from ama_os.onb_progress p where p.email = s.email) as last, (select max(signed_at) from ama_os.onb_signoff o where o.email = s.email) as signed, (select max(signed_at) + interval '365 days' from ama_os.onb_signoff o where o.email = s.email) as due from ama_os.staff s where s.active order by s.name`;
+        const r = await sql`select s.name, s.email, s.role, (select count(*) from ama_os.push_subs ps where ps.staff_email = s.email)::int as alerts, (select count(*) from ama_os.onb_progress p where p.email = s.email and p.item like '%ack')::int as mods, (select max(at) from ama_os.onb_progress p where p.email = s.email) as last, (select max(signed_at) from ama_os.onb_signoff o where o.email = s.email) as signed, (select max(signed_at) + interval '365 days' from ama_os.onb_signoff o where o.email = s.email) as due from ama_os.staff s where s.active order by s.name`;
         return json({ ok: true, team: r });
       }
       return json({ ok: false, error: "Unknown." });
