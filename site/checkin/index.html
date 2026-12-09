@@ -250,9 +250,9 @@
     if (k === 'go') { if (finished()) reset(); else search(); return; }
     if (finished()) typed = '';
     typed = k === 'del' ? typed.slice(0, -1) : (typed + k).replace(/^ +/, '').replace(/ {2,}/g, ' ').slice(0, 40);
-    person = null; found = []; clk = []; list = []; view = typed ? 'typing' : 'idle'; draw();
+    person = null; found = []; clk = []; clkWait = false; list = []; view = typed ? 'typing' : 'idle'; draw();
   }
-  function reset() { if ($('clkDlg').open) $('clkDlg').close(); if ($('mgrDlg').open) $('mgrDlg').close(); view = 'idle'; typed = ''; person = null; list = []; found = []; clk = []; msg = sub = starsHtml = ''; draw(); }
+  function reset() { if ($('clkDlg').open) $('clkDlg').close(); if ($('mgrDlg').open) $('mgrDlg').close(); view = 'idle'; typed = ''; person = null; list = []; found = []; clk = []; clkWait = false; msg = sub = starsHtml = ''; draw(); }
   function stop(title, text) { view = 'stop'; msg = title; sub = text; typed = ''; chime('bad'); draw(); }
   function sesBtn(c) { return c.signed ? '<span class="ckd">✓ Checked in</span>' : '<button class="ci" data-ci="' + esc(c.id) + '">Check in</button>'; }
   function draw() {
@@ -262,7 +262,8 @@
     // 9 Dec 2026: a staff member who typed their name and is rostered today (or clocked in) gets a Deputy clock button at the top
     if (view === 'people') h += clk.map((c, i) => '<button class="clk' + (c.can === 'out' ? ' out' : '') + '" data-clk="' + i + '"><span class="ic">' + CLOCK + '</span><span><b>' + esc(c.name) + '</b><span>' +
       esc(c.can === 'out' ? 'Clocked in since ' + c.since + (c.school ? ' at ' + c.school : '') : c.rostered === false ? 'Not rostered today (a manager can clock them in)' : 'Rostered ' + c.when + (c.school ? ' at ' + c.school : '')) + '</span></span><span class="go">' + (c.can === 'out' ? 'Clock out' : 'Clock in') + '</span></button>').join('');
-    if (view === 'people') h += found.length || clk.length ? found.map((p) => '<button class="who" data-id="' + esc(p.id) + '">' + avatar(p.id, p.name) + '<span><b>' + esc(p.name) + (p.promo ? '<em class="ptag">' + esc(p.promo) + '</em>' : '') + '</b><span>' + esc(p.prog || '') + (p.away ? (p.prog ? ' · ' : '') + esc(p.away) : '') + '</span></span></button>').join('')
+    if (view === 'people' && clkWait) h += '<div class="clk" style="opacity:.6;justify-content:center"><span>Checking Deputy for your shift…</span></div>';
+    if (view === 'people') h += found.length || clk.length || clkWait ? found.map((p) => '<button class="who" data-id="' + esc(p.id) + '">' + avatar(p.id, p.name) + '<span><b>' + esc(p.name) + (p.promo ? '<em class="ptag">' + esc(p.promo) + '</em>' : '') + '</b><span>' + esc(p.prog || '') + (p.away ? (p.prog ? ' · ' : '') + esc(p.away) : '') + '</span></span></button>').join('')
       : '<div class="empty">We couldn’t find that name. Check the spelling, or speak to a member of staff.</div>';
     if (view === 'sessions') h += list.length ? list.map((c) => '<div class="ses' + (c.signed ? ' done' : '') + '"><span class="l">' + esc(String(c.name || '?').trim()[0].toUpperCase()) + '</span><div class="i"><b>' + esc(c.name) + '</b><span>' + t12(c.start) + ' – ' + t12(c.end || c.start) + '</span></div>' + sesBtn(c) + '</div>').join('')
       : '<div class="empty">Hi ' + esc(first(person && person.name)) + ', there are no sessions left to check in to today. Please speak to a member of staff.</div>';
@@ -287,11 +288,18 @@
     if ($('newHere')) $('newHere').onclick = newHere;
     if (view === 'people') photos(found.map((p) => p.id));
   }
+  let clkWait = false;
+  async function clockFind(q) {
+    try { const r = await call({ act: 'clockfind', q }); if (typed.trim() !== q || (view !== 'people' && view !== 'loading')) return;
+      clk = r.clock || []; clkMgrs = r.managers || []; } catch (e) { /* the names are already showing */ }
+    clkWait = false; if (typed.trim() === q && view === 'people') draw();
+  }
   async function search() {
     const q = typed.trim(); if (q.replace(/ /g, '').length < 2) return;
     view = 'loading'; draw();
-    try { const r = await call({ act: 'search', q }); found = r.results || []; clk = r.clock || []; clkMgrs = r.managers || [];
-      if (found.length === 1 && !clk.length) { openPerson(found[0].id, found[0].name); return; }
+    try { const r = await call({ act: 'search', q }); found = r.results || []; clk = []; clkMgrs = []; clkWait = !!r.staffHit;
+      if (r.staffHit) clockFind(q); // 9 Dec 2026: names show at once; a staff member's clock button follows from Deputy
+      if (found.length === 1 && !r.staffHit) { openPerson(found[0].id, found[0].name); return; }
       view = 'people'; draw();
     } catch (e) {
       if (e instanceof TypeError) { setOnline(false); const here = searchHere(q);

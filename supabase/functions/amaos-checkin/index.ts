@@ -12,7 +12,7 @@ import { efcCanWrite, efcGet, efcLoc, SCHOOLS } from "../_shared/efc.ts";
 import { dayAt, groupsOf, members, mins, minsNow, type Row, s, ymdNow } from "../_shared/checkday.ts";
 import { liveAdd } from "../_shared/liveatt.ts";
 import { tab } from "../_shared/wave1.ts";
-import { clock, clockButtons, clockFor, clockList, managerRows, staffOnNow } from "../_shared/clockin.ts";
+import { clock, clockButtons, clockFor, clockList, managerRows, staffNameHit, staffOnNow } from "../_shared/clockin.ts";
 import { promoToday } from "../_shared/ghl.ts";
 import { notify } from "../_shared/push.ts";
 import { classStar, famKey, famWallet, starsCfg, studentGame, voidClassStar, weekBoard } from "../_shared/stars.ts";
@@ -156,7 +156,7 @@ Deno.serve(async (req) => {
     }
 
     // ---------- the tablet ----------
-    if (["state", "search", "student", "signin", "staff", "remove", "roster", "photos", "undo", "names", "lead", "photo", "clock", "clocklist", "clockfor"].includes(act)) {
+    if (["state", "search", "student", "signin", "staff", "remove", "roster", "photos", "undo", "names", "lead", "photo", "clock", "clocklist", "clockfor", "clockfind"].includes(act)) {
       const dev = await deviceOf(s(b.device));
       if (!dev) return json({ ok: false, unpaired: true, error: "This tablet isn't connected. Ask a staff member for a code." }, 401);
       const st = await settingsOf(dev.school);
@@ -172,9 +172,8 @@ Deno.serve(async (req) => {
           .sort((x, y) => (x.school === dev.school ? 0 : 1) - (y.school === dev.school ? 0 : 1) || s(x["Student"]).localeCompare(s(y["Student"]))).slice(0, 12);
         const promo = st.rules.promoIn ? (await promosHere(dev.school).catch((e) => { console.error("promo", String(e)); return [] as Promo[]; }))
           .filter((p) => { const n = nameKey(p.name).split(" "); return words.every((w) => n.some((x) => x.startsWith(w))); }).slice(0, 4).map((p) => ({ id: p.id, name: p.name, prog: p.cls + " " + t12(p.start), promo: p.promo, away: "" })) : [];
-        const clk = await clockButtons(q, dev.school, st.rules.clockAll).catch((e) => { console.error("clock", String(e)); return []; }); // 9 Dec 2026: staff clock in to Deputy
-        const managers = clk.length ? (await managerRows()).map((x) => ({ key: x.key, name: x.name })) : []; // 9 Dec 2026: a manager can clock them in from the same button
-        return json({ ok: true, clock: clk, managers, results: [...promo, ...hits.map((m) => ({ id: m["Member ID"], name: m["Student"], prog: groupsOf(m).join(", "), away: m.school !== dev.school ? m.school : "" }))] });
+        const staffHit = await staffNameHit(q, st.rules.clockAll).catch(() => false); // 9 Dec 2026: the clock buttons come from a second call (act clockfind), so names show at once
+        return json({ ok: true, staffHit, results: [...promo, ...hits.map((m) => ({ id: m["Member ID"], name: m["Student"], prog: groupsOf(m).join(", "), away: m.school !== dev.school ? m.school : "" }))] });
       }
       if (act === "names") { // the names list kept on the tablet so students can still find themselves when the internet drops
         if (!st.rules.offlineNames) return json({ ok: true, off: true, names: [] });
@@ -249,6 +248,10 @@ Deno.serve(async (req) => {
         return json({ ok: results.every((r) => r.ok), results: results.map((r) => ({ ...r, star: undefined })), efcOn: st.efcOn, stars, siblings, name: m["Student"] });
       }
       if (act === "clock") return json(await clock(dev, b, st.rules.clockAll));
+      if (act === "clockfind") { // the staff clock buttons for a name typed on the tablet (Deputy), with the managers who can do it for them
+        const q = nameKey(b.q), [clk, mg] = await Promise.all([clockButtons(q, dev.school, st.rules.clockAll).catch((e) => { console.error("clock", String(e)); return []; }), managerRows()]);
+        return json({ ok: true, clock: clk, managers: clk.length ? mg.map((x) => ({ key: x.key, name: x.name })) : [] });
+      }
       if (act === "clocklist") { const p = await pinOk(dev, s(b.pin)); if (!p.ok) return json({ ok: false, pinError: p.error }); return json(await clockList(dev.school)); } // staff menu (tablet staff PIN)
       if (act === "clockfor") return json(await clockFor(dev, b)); // the manager's own PIN is checked inside
       if (act === "staff") { const p = await pinOk(dev, s(b.pin)); return json(p.ok ? { ok: true } : { ok: false, error: p.error }); }
