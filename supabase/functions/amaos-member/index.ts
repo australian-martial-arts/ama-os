@@ -25,7 +25,7 @@ const SHOP: Record<string, { t: string; kind: string; c: number; v: string; need
   gi_gold: { t: "Golden uniform", kind: "gi", c: 0, v: "#e0b030", needs: "practice" }, gi_streak: { t: "Champion uniform", kind: "gi", c: 0, v: "#14a39a", needs: "streak" },
   band_gold: { t: "Gold headband", kind: "band", c: 80, v: "#ffc83d" }, band_blue: { t: "Blue headband", kind: "band", c: 60, v: "#2f7de1" },
   band_green: { t: "Green headband", kind: "band", c: 60, v: "#2fb35a" }, band_black: { t: "Black headband", kind: "band", c: 100, v: "#151515" },
-  mv_spin: { t: "Whirlwind kick", kind: "move", c: 250, v: "spin" }, mv_fly: { t: "Flying side kick", kind: "move", c: 400, v: "fly" }, mv_power: { t: "Power punch", kind: "move", c: 180, v: "power" },
+  mv_kick: { t: "Front snap kick", kind: "move", c: 0, v: "kick" }, mv_spin: { t: "Whirlwind kick", kind: "move", c: 250, v: "spin" }, mv_fly: { t: "Flying side kick", kind: "move", c: 400, v: "fly" }, mv_power: { t: "Power punch", kind: "move", c: 180, v: "power" },
   dj_lantern: { t: "Dojo lanterns", kind: "dojo", c: 90, v: "lantern" }, dj_trophy: { t: "Trophy shelf", kind: "dojo", c: 150, v: "trophy" }, dj_dragon: { t: "Dragon banner", kind: "dojo", c: 220, v: "dragon" } };
 
 const beltIx = (name: unknown) => { const n = s(name).toLowerCase(); let best = -1; BELTS.forEach((b, i) => { if (new RegExp("\\b" + b + "\\b").test(n)) best = Math.max(best, i); }); return Math.max(0, best); };
@@ -361,7 +361,7 @@ Deno.serve(async (req) => {
       }
       if (act === "shop" || act === "wear") {
         const it = SHOP[s(b.item)]; if (!it) return json({ ok: false, error: "Not in the shop." });
-        const has = out.owned.includes(s(b.item)) || (it.needs === "practice" && out.keys > 0) || (it.needs === "streak" && out.streak);
+        const has = out.owned.includes(s(b.item)) || (!it.c && !it.needs) || (it.needs === "practice" && out.keys > 0) || (it.needs === "streak" && out.streak);
         if (act === "shop") { if (has) return json({ ok: true, coins: out.coins }); if (it.needs || out.coins < it.c) return json({ ok: false, error: it.needs ? "Unlocked in real life, not with coins." : "Not enough coins yet." });
           await put({ ...st, coins: out.coins - it.c, owned: [...out.owned, s(b.item)] }); return json({ ok: true, coins: out.coins - it.c }); }
         if (!has) return json({ ok: false, error: "You don't have that yet." });
