@@ -20,6 +20,19 @@ export async function dep(path: string, init: RequestInit = {}): Promise<unknown
   if (!r.ok) throw new Error("Deputy " + r.status + ": " + String(typeof j === "string" ? j : JSON.stringify(j)).slice(0, 160));
   return j;
 }
+/** 9 Dec 2026 (Tate): a Deputy management v2 call (path after /api/management/v2/), e.g. shifts/offers:notify. Same token and host as dep(). */
+export async function depV2(path: string, body: unknown): Promise<Record<string, unknown>> {
+  const tok = (await key("DEPUTY_TOKEN")).replace(/^(Bearer|OAuth)\s+/i, "");
+  if (!tok) throw new Error("Deputy isn't connected to AMA OS (no DEPUTY_TOKEN secret).");
+  const host = ((await key("DEPUTY_HOST")) || DEFAULT_HOST).replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+  const go = (scheme: string) => fetch("https://" + host + "/api/management/v2/" + path, { method: "POST", body: JSON.stringify(body), signal: AbortSignal.timeout(25000),
+    headers: { Authorization: scheme + " " + tok, "Content-Type": "application/json", Accept: "application/json" } });
+  let r = await go("Bearer");
+  if (r.status === 401 || r.status === 403) r = await go("OAuth");
+  const t = await r.text(); let j: Record<string, unknown> = {}; try { j = JSON.parse(t); } catch (_) { j = { raw: t.slice(0, 300) }; }
+  if (!r.ok || j.success === false) throw new Error("Deputy " + r.status + ": " + JSON.stringify(j.error ?? j).slice(0, 200));
+  return j;
+}
 /** Deputy QUERY on a resource (read only). */
 export async function depQuery(resource: string, search: Record<string, unknown> = {}, extra: Record<string, unknown> = {}) {
   return await dep("resource/" + resource + "/QUERY", { method: "POST", body: JSON.stringify({ search, max: 500, ...extra }) }) as Record<string, unknown>[];

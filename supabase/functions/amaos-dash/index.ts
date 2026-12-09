@@ -295,16 +295,6 @@ async function find(q: string, money: boolean) {
 /* Scheduled refresh (GitHub Actions every 5 minutes, key read from the database): does all the slow work so screens open instantly.
    what: "efc" (one school), "trials" (GHL), "dash" (both home page versions). */
 async function refresh(what: string, school: string) {
-  if (what === "efcnext" && !(await sql`select 1 from ama_os.cache where key = 'depprobe' and data->>'v' = '2'`).length) await refresh("depprobe", "").catch((e) => console.log("depprobe " + String(e).slice(0, 120))); // runs once per probe version (out.v)
-  if (what === "depprobe") { // 9 Dec 2026 (Tate): read only. How Deputy holds open shifts and shift offers, for the replacements screen. Answers kept in ama_os.cache.
-    const { dep, depQuery } = await import("../_shared/deputy.ts"), out: Record<string, unknown> = {};
-    out.v = "2"; const ro = await depQuery("RosterOpen", {}, { max: 20 }).catch((e) => String(e).slice(0, 200)); out.rosterOpen = ro;
-    const rid = Array.isArray(ro) && ro.length ? Number(ro[0].Roster) : 0;
-    if (rid) out.roster = await dep("resource/Roster/" + rid).catch((e) => String(e).slice(0, 200));
-    out.openNow = await depQuery("Roster", { s1: { field: "Open", type: "eq", data: true }, s2: { field: "Date", type: "ge", data: new Date().toISOString().slice(0, 10) } }, { max: 20 }).then((x) => x.map((r) => ({ Id: r.Id, Employee: r.Employee, Date: r.Date, Comment: r.Comment, Published: r.Published, Unit: r.OperationalUnit }))).catch((e) => String(e).slice(0, 200));
-    await sql`insert into ama_os.cache (key, data, at) values ('depprobe', ${sql.json(out as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`;
-    return { ok: true };
-  }
   if (what === "efc") return await pullSchool(EFC_SCHOOLS.includes(school) ? school : "Marrickville");
   if (what === "hubwarm") {
     // 27 Nov 2026 (Mark: "far too slow to load"): keeps EVERY screen of each preview person ready, so it opens at once (7am to 9pm).
@@ -537,6 +527,15 @@ Deno.serve(async (req) => {
       }
       const r = await sql`select id, programme, kind, month, week, ord, title, left(body, 900) as head from ama_os.instr_course order by programme, ord`;
       return json({ ok: true, items: r });
+    }
+    if (b.act === "repl") { // 9 Dec 2026 (Tate): Replacements (screen s.replace): offer a shift in Deputy to the teachers of one type
+      if (!can(me, "s.replace")) return json({ ok: false, error: "Replacements isn't switched on for you. Ask Mark (Staff access)." }, 403);
+      const R = await import("../_shared/replace.ts"), x = b as Record<string, unknown>, op = String(x.op ?? "home");
+      if (op === "home") return json(await R.replHome());
+      if (op === "types") return json(await R.replTypes(me, x));
+      if (op === "cfg") return json(await R.replCfg(me, x));
+      if (op === "offer") return json(await R.replOffer(me, x));
+      return json({ ok: false, error: "Unknown." });
     }
     if (b.act === "migration") { // 8 Dec 2026 (Mark): the live progress bar at the top of AMA OS, Mark and Tate only
       if (!can(me, "diag")) return json({ ok: false }, 403);
