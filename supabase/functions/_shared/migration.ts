@@ -1,8 +1,8 @@
 // 8 Dec 2026 (Mark): the live "moving to AMA OS" bar at the top of AMA OS (Mark and Tate only). Update with every build,
 // together with the Progress tracker in the Claude Doc "Hub to AMA OS: what's left to move".
 export const MIGRATION = {
-  at: "2026-12-09T10:45:00+11:00",
-  actions: { total: 235, native: 89, viaHub: 101, hubOnly: 45 }, // hub actions: done by AMA OS itself / work from AMA OS but the hub does it / not in AMA OS yet
+  at: "2026-12-09T12:50:00+11:00",
+  actions: { total: 235, native: 99, viaHub: 91, hubOnly: 45 }, // hub actions: done by AMA OS itself / work from AMA OS but the hub does it / not in AMA OS yet
   lists: { native: 18, total: 18 }, // daily staff lists
   timers: { moved: 0, total: 26 },
   automations: { moved: 0, total: 21 },
@@ -10,6 +10,9 @@ export const MIGRATION = {
   friday: "Fri 11 Dec: every staff member works in AMA OS",
   next: ["Holds and cancellations actions", "Texts and timers move from the hub (from 14 Dec)"],
   recent: [
+    { at: "Wed 9 Dec, 12:50pm", what: "The executive meeting page (notes by section, the actions list, adding, ticking off, status, notes and removing actions) and a family's last recommendation done by AMA OS, identical to the hub. Hub links switched over (41 links, identical). The Monday 9am text and the follow-up email stay with the hub." },
+    { at: "Wed 9 Dec, 12:40pm", what: "The Sell screen's sales list (last 14 days) done by AMA OS, identical to the hub. While a sale is still waiting for payment the hub answers, because it checks Stripe and finishes the sale." },
+    { at: "Wed 9 Dec, 12:25pm", what: "Upgrades and downgrades (the list, reason and Checked, 207 moves identical to the hub), instructor onboarding (checklists, ticks, team view, paid-since dates, the step list), community partners, hub links and hub help now done by AMA OS. Hub v579." },
     { at: "Wed 9 Dec, 10:45am", what: "Family page and Find a family done by AMA OS for all staff: about 1 second to open, emails read cleanly, Needs attention at the top, two-line messages (tap for all), history filters (Holds, Cancellations, Trials, Messages) and Show all." },
     { at: "Wed 9 Dec, 9:15am", what: "Class audits now done by AMA OS (identical to the hub). Family page and Find a family built by AMA OS: Find a family identical on 5 searches; 15 family pages identical (names, students, holds, cancellations, trials, signed documents, GHL messages). On for Mark and Tate first." },
     { at: "Tue 8 Dec, 10:50pm", what: "Contact log on the call screens done by AMA OS (each card's calls, who's on which call, who's working, today's tally). Mark's end-of-shift check now comes as an AMA OS alert with OK / what happened at the top of AMA OS (others still by text). Hub v578." },

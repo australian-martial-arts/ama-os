@@ -26097,7 +26097,7 @@ function amaosOutboxTick() {
     const ss = SpreadsheetApp.openById(HOLD.sheetId), done = [];
     items.forEach(function (it) {
       try {
-        if (it.op === 'prop') { /* 8 Dec 2026: a setting AMA OS now owns (staff settings), copied into the hub's own settings */ if (['STAFFCFG', 'party_paylink'].indexOf(String(it.record_id)) < 0) throw new Error('Setting not allowed: ' + it.record_id); PropertiesService.getScriptProperties().setProperty(String(it.record_id), it.record_id === 'party_paylink' ? String((it.fields || {}).v || '') : JSON.stringify(it.fields || {})); done.push({ id: it.id, result: 'ok' }); return; }
+        if (it.op === 'prop') { /* 8 Dec 2026: a setting AMA OS now owns (staff settings), copied into the hub's own settings */ if (['STAFFCFG', 'party_paylink', 'IONB_LIST'].indexOf(String(it.record_id)) < 0) throw new Error('Setting not allowed: ' + it.record_id); PropertiesService.getScriptProperties().setProperty(String(it.record_id), it.record_id === 'party_paylink' ? String((it.fields || {}).v || '') : JSON.stringify(it.fields || {})); done.push({ id: it.id, result: 'ok' }); return; }
         const sh = ss.getSheetByName(String(it.tab)); if (!sh) throw new Error('No tab ' + it.tab);
         const H = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(function (h) { return String(h).trim(); });
         const byRow = it.key_col === '_row', kc = byRow ? -1 : H.indexOf(String(it.key_col || 'Request ID')); if (!byRow && kc < 0) throw new Error('No column ' + it.key_col); // 7 Dec 2026: '_row' = a sheet row number (Absentees has no ID column)
@@ -26137,7 +26137,7 @@ function amaosHoldsPush() {
     try { [STOCK.tab, STOCK.logTab].forEach(function (t) { amaosSyncTab_(t); }); } catch (e) { Logger.log('push stock: ' + e); }
     try { ['inst', 'avail', 'book'].forEach(function (k) { amaosSyncTab_(PV.tabs[k][0]); }); } catch (e) { Logger.log('push privates: ' + e); }
   }
-  (slow ? ['Holds', 'Cancellations', 'New members', 'Trial follow-up', REQ.tab, REF.tab, 'Later starts', HEADLV.tab, TRAINREQ.tab, SHIFTOFF.tab, CLOSED.tab, PARTY.tabs.parties, MC.tab, BBCF.tab, STAFFLV.tab, STAFFCFG.extraTab, PAYTILE.logTab, TBOOK.tab, LEADSRC.tab, EFCATT.tab, CALL24.tab, PARTY.tabs.avail, PARTY.tabs.suppliers, STAFFM.profTab, CAUDIT.tab, 'EFC parents', GRADE.dataTab, 'EFC students', SHOP.tab] : ['Holds', 'Cancellations', 'Trial follow-up', REQ.tab, HEADLV.tab, TRAINREQ.tab, SHIFTOFF.tab, CLOSED.tab, PARTY.tabs.parties, MC.tab, BBCF.tab, STAFFLV.tab, STAFFCFG.extraTab, TBOOK.tab, LEADSRC.tab, CLOG.tab, CALL24.tab]).forEach(function (t) { try { amaosSyncTab_(t); } catch (e) { } }); try { amaosTicksPush_(); } catch (e) { }
+  (slow ? ['Holds', 'Cancellations', 'New members', 'Trial follow-up', REQ.tab, REF.tab, 'Later starts', HEADLV.tab, TRAINREQ.tab, SHIFTOFF.tab, CLOSED.tab, PARTY.tabs.parties, MC.tab, BBCF.tab, STAFFLV.tab, STAFFCFG.extraTab, PAYTILE.logTab, TBOOK.tab, LEADSRC.tab, EFCATT.tab, CALL24.tab, PARTY.tabs.avail, PARTY.tabs.suppliers, STAFFM.profTab, CAUDIT.tab, 'EFC parents', GRADE.dataTab, 'EFC students', SHOP.tab, MOVES.tab, CPART.tab, IONB.tab, HUBLINKS.tab, EXEC.tabs.notes[0], EXEC.tabs.actions[0], WINBACK.tab] : ['Holds', 'Cancellations', 'Trial follow-up', REQ.tab, HEADLV.tab, TRAINREQ.tab, SHIFTOFF.tab, CLOSED.tab, PARTY.tabs.parties, MC.tab, BBCF.tab, STAFFLV.tab, STAFFCFG.extraTab, TBOOK.tab, LEADSRC.tab, CLOG.tab, CALL24.tab]).forEach(function (t) { try { amaosSyncTab_(t); } catch (e) { } }); try { amaosTicksPush_(); } catch (e) { }
 }
 function amaosOutboxSetup() { Logger.log('Not needed: these run from payClockTick2 (Google allows 20 timers and the hub uses them all).'); return;
   const have = ScriptApp.getProjectTriggers().map(function (t) { return t.getHandlerFunction(); });
@@ -26264,6 +26264,8 @@ function amaosTicksPush_() {
   Object.keys(all).forEach(function (k) { if (/^mwt_[a-z]+$/.test(k)) rows.push({ key: k, data: { Name: k.slice(4), Ticks: all[k] } }); });
   /* the hub's own settings AMA OS needs (no keys or PINs): staff settings */
   if (all[STAFFCFG.prop]) rows.push({ key: 'setting_' + STAFFCFG.prop, data: { Name: 'setting:' + STAFFCFG.prop, Ticks: all[STAFFCFG.prop] } });
+  rows.push({ key: 'setting_IONB_LIST', data: { Name: 'setting:IONB_LIST', Ticks: all.IONB_LIST || 'null' } }); /* 9 Dec 2026: instructor onboarding steps in AMA OS */
+  rows.push({ key: 'setting_MOVES_SINCE', data: { Name: 'setting:MOVES_SINCE', Ticks: JSON.stringify({ v: all.MOVES_SINCE || '' }) } }); /* 9 Dec 2026: upgrades and downgrades in AMA OS */
   rows.push({ key: 'setting_party_paylink', data: { Name: 'setting:party_paylink', Ticks: JSON.stringify({ v: all.party_paylink || '' }) } }); /* 8 Dec 2026: parties in AMA OS (a public payment link, not a key) */
   UF_.fetch(AMAOS_SYNC.url, { method: 'post', contentType: 'application/json', headers: { 'x-amaos-sync-key': key }, payload: JSON.stringify({ source: 'My work ticks', rows: rows }), muteHttpExceptions: true });
 }
