@@ -135,7 +135,7 @@
       case 'l': return '<div class="ob-b"' + dl + '><div class="ob-lh">' + esc(b.h) + '</div><ul class="ob-list">' + li(b.items) + '</ul></div>';
       case 'steps': return '<div class="ob-b"' + dl + '><div class="ob-lh">' + esc(b.h) + '</div><ol class="ob-steps">' + li(b.items) + '</ol></div>';
       case 'roles': return '<div class="ob-b ob-role"' + dl + '><div class="ob-lh">' + esc(b.h) + '</div><ul class="ob-list">' + li(b.items) + '</ul></div>';
-      case 'is': case 'isnot': return '<div class="ob-b ' + (b.k === 'is' ? 'ob-is' : 'ob-not') + '"' + dl + '><div class="ob-lh">' + (b.k === 'is' ? '✓ Do' : '✕ Don’t') + '</div><ul class="ob-list">' + b.items.map(function (x) { return '<li><span>' + (b.k === 'is' ? '✓' : '✕') + '</span>' + esc(x) + '</li>'; }).join('') + '</ul></div>';
+      case 'is': case 'isnot': return '<div class="ob-b ' + (b.k === 'is' ? 'ob-is' : 'ob-not') + '"' + dl + '><div class="ob-lh">' + (b.k === 'is' ? '✓ Yes' : '✕ No') + '</div><ul class="ob-list">' + b.items.map(function (x) { return '<li><span>' + (b.k === 'is' ? '✓' : '✕') + '</span>' + esc(x) + '</li>'; }).join('') + '</ul></div>';
       case 'quote': return '<div class="ob-b"' + dl + '><div class="ob-lh" style="margin:0 0 8px">Words that work</div><div class="ob-quote">' + b.items.map(function (x) { return '<div>“' + esc(x) + '”</div>'; }).join('') + '</div></div>';
       case 'rule': return '<div class="ob-b ob-rule"' + dl + '><span>⚑</span><span>' + esc(b.t) + '</span></div>';
       case 'mind': return '<div class="ob-b ob-mind"' + dl + '><small>Staff mindset</small>' + esc(b.t) + '</div>';
