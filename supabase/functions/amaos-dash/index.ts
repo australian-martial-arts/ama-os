@@ -294,6 +294,7 @@ async function find(q: string, money: boolean) {
 /* Scheduled refresh (GitHub Actions every 5 minutes, key read from the database): does all the slow work so screens open instantly.
    what: "efc" (one school), "trials" (GHL), "dash" (both home page versions). */
 async function refresh(what: string, school: string) {
+  if (what === "efcnext" && !(await sql`select 1 from ama_os.cache where key = 'depprobe'`).length) await refresh("depprobe", "").catch((e) => console.log("depprobe " + String(e).slice(0, 120))); // runs once; delete the cache row to run again
   if (what === "depprobe") { // 9 Dec 2026 (Tate): read only. How Deputy holds open shifts and shift offers, for the replacements screen. Answers kept in ama_os.cache.
     const { dep, depQuery } = await import("../_shared/deputy.ts"), out: Record<string, unknown> = {};
     for (const r of ["Roster", "RosterOpen", "RosterSwap", "RosterOffer", "RosterAvailability", "EmployeeAvailability"]) out[r] = await dep("resource/" + r + "/INFO").catch((e) => String(e).slice(0, 200));
