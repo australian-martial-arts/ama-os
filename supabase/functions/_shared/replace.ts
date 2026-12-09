@@ -134,7 +134,7 @@ export async function replOffer(me: { name: string }, b: Record<string, unknown>
   } catch (e) { err = String((e as Error).message ?? e).slice(0, 200); result = "Not sent: " + err; }
   await sql`insert into ama_os.replacements (roster_id, shift, school, was, type, offered_to, skipped, names, by_name, result)
     values (${rid}, ${sh}, ${u?.school ?? ""}, ${m.names[String(was)] || ""}, ${s(b.type).slice(0, 20)}, ${ids}, ${skipped}, ${names}, ${me.name}, ${result})`;
-  if (!err) await sql`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values ('Shift changes', ${String(rid)}, 'Deputy roster id', 'set', ${sql.json({
+  if (!err) await sql`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values ('Shift changes', ${String(rid)}, 'Deputy roster id', 'add', ${sql.json({
     At: { $date: new Date().toISOString() }, By: me.name, Action: "Offered shift", Person: m.names[String(was)] || "Open shift", School: u?.school ?? "", Shift: sh,
     Change: "Offered in Deputy to " + names.join(", "), Reason: s(b.reason).slice(0, 200) || "Replacement", Result: result + " (AMA OS Replacements)" } as never)}, ${me.name})`.catch(() => {});
   if (!err) depLater();
@@ -159,7 +159,7 @@ export async function replCancel(me: { name: string }, b: Record<string, unknown
   const r = (await depQuery("Roster", { s1: { field: "Id", type: "eq", data: rid } }))[0];
   const now = !r ? "removed" : Number(r.Employee) ? "with " + (m.names[s(r.Employee)] || "?") : r.Open ? "an open shift" : "unassigned";
   await sql`update ama_os.replacements set cancelled_at = now(), cancelled_by = ${me.name} where id = ${x.id}`;
-  await sql`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values ('Shift changes', ${String(rid)}, 'Deputy roster id', 'set', ${sql.json({
+  await sql`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values ('Shift changes', ${String(rid)}, 'Deputy roster id', 'add', ${sql.json({
     At: { $date: new Date().toISOString() }, By: me.name, Action: "Cancelled offer", Person: x.was || "Open shift", School: x.school, Shift: x.shift,
     Change: "Offer to " + (x.names as string[]).join(", ") + " cancelled", Reason: s(b.reason).slice(0, 200) || "Replacement offer cancelled", Result: "Cancelled in Deputy (AMA OS Replacements); shift now " + now } as never)}, ${me.name})`.catch(() => {});
   depLater();

@@ -132,7 +132,7 @@ async function coverable(school: string, me: number): Promise<Cover[]> {
 async function coverAndStart(school: string, emp: number, rid: number, by: string, who: string) {
   if (!(await coverable(school, emp)).some((c) => c.rid === rid)) { DAY = null; if (!(await coverable(school, emp)).some((c) => c.rid === rid)) return { ok: false, error: "That shift can't be taken over now (someone may have clocked in to it). Search your name again." }; }
   const r = await replaceShift(by, rid, emp, who + " replacing, on the check-in tablet" + (by !== who ? " (" + by + ")" : ""), async (tab, kc, id, f) => {
-    await sql`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values (${tab}, ${id}, ${kc}, 'set', ${sql.json(f as never)}, ${by})`; });
+    await sql`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values (${tab}, ${id}, ${kc}, 'add', ${sql.json(f as never)}, ${by})`; });
   if (!r.ok) return { ok: false, error: "Deputy didn't move the shift to you. Ask a manager." };
   const started = await dep("supervise/timesheet/start", { method: "POST", body: JSON.stringify({ intEmployeeId: emp, intOpunitId: r.unit, intRosterId: rid }) }) as Record<string, unknown> | null;
   await forget();
@@ -302,7 +302,7 @@ export async function clockFor(dev: { id: string; school: string; name: string }
     if (until < nowS + 10 * 60) return { ok: false, error: "The finish time has to be later than now." };
     if (until - st0 > 14 * 3600) return { ok: false, error: "That shift would be over 14 hours. Check the times." };
     made = await addShift(boss.name, emp, unit, st0, until, "Extra shift, approved by " + boss.name + " on the check-in tablet", async (tab, kc, id, f) => {
-      await sql`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values (${tab}, ${id}, ${kc}, 'set', ${sql.json(f as never)}, ${boss.name})`; }).catch((e) => { console.error("extra shift", String(e)); return 0; });
+      await sql`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values (${tab}, ${id}, ${kc}, 'add', ${sql.json(f as never)}, ${boss.name})`; }).catch((e) => { console.error("extra shift", String(e)); return 0; });
   }
   const rid = sh ? sh.roster : made;
   const started = await dep("supervise/timesheet/start", { method: "POST", body: JSON.stringify({ intEmployeeId: emp, intOpunitId: unit, ...(rid ? { intRosterId: rid } : {}) }) }) as Record<string, unknown> | null;
@@ -329,7 +329,7 @@ async function clockOut(emp: number, live: { id: number; start: number; unit: nu
   if (over && why === "extended" && boss && live.rid) {
     const mins = Math.min(240, Math.ceil((now - live.rEnd) / 60));
     const r = await extraTime({ name: boss }, { id: live.rid, mins, reason: "Hours extended, confirmed on the check-in tablet", asked: who }, async (tab, kc, id, f) => {
-      await sql`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values (${tab}, ${id}, ${kc}, 'set', ${sql.json(f as never)}, ${boss})`; }).catch((e) => ({ ok: false, error: String(e).slice(0, 120) }));
+      await sql`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values (${tab}, ${id}, ${kc}, 'add', ${sql.json(f as never)}, ${boss})`; }).catch((e) => ({ ok: false, error: String(e).slice(0, 120) }));
     extra = r.ok ? " Shift extended by " + mins + " min to " + hm(live.rEnd + mins * 60) + "." : " The shift couldn't be extended in Deputy (" + String((r as { error?: string }).error ?? "") + "): fix it when approving.";
   }
   const e = await dep("supervise/timesheet/end", { method: "POST", body: JSON.stringify({ intTimesheetId: live.id, intMealbreakMinute: 0 }) }) as Record<string, unknown> | null;
