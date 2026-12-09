@@ -62,8 +62,8 @@ const HUB_EXEC = "https://script.google.com/macros/s/AKfycby0ZH6268IMypMEv7gjQFR
 const TESTERS = ["mark", "tate"]; // until Mark turns on clockAll in AMA OS (Check-in tablets)
 type Staff = { key: string; name: string; phone: string };
 type Shift = { roster: number; start: number; end: number; unit: number; school: string; area: string };
-export type Cover = { rid: number; name: string; when: string; area: string };
-export type Clock = { cover?: Cover[]; key: string; emp: number; name: string; can: "in" | "out"; when: string; school: string; since?: string; here: boolean; rostered: boolean; late?: boolean; over?: number; rEnd?: string };
+export type Cover = { rid: number; name: string; when: string; area: string; note?: string; mine?: boolean };
+export type Clock = { note?: string; cover?: Cover[]; key: string; emp: number; name: string; can: "in" | "out"; when: string; school: string; since?: string; here: boolean; rostered: boolean; late?: boolean; over?: number; rEnd?: string };
 const GRACE = 10 * 60; // clocking out more than 10 minutes after the rostered finish asks why
 const overOf = (live: { rEnd: number }) => live.rEnd && Date.now() / 1000 > live.rEnd + GRACE ? Math.round((Date.now() / 1000 - live.rEnd) / 60) : 0;
 
@@ -156,7 +156,7 @@ export async function clockButtons(q: string, school: string, all: boolean): Pro
       const x = await stateOf(st, school);
       if ("error" in x) continue;
       if ("live" in x && x.live) out.push({ key: st.key, emp: x.emp, name: st.name, can: "out", when: "", since: hm(x.live.start), school: x.live.school, here: x.here, rostered: true, over: overOf(x.live), rEnd: x.live.rEnd ? hm(x.live.rEnd) : "" });
-      else if ("shift" in x && x.shift) out.push({ key: st.key, emp: x.emp, name: st.name, can: "in", when: hm(x.shift.start) + "–" + hm(x.shift.end), school: x.shift.school + (x.shift.area && x.shift.area !== "General" ? " " + x.shift.area : ""), here: x.here, rostered: true, late: x.shift.start < Date.now() / 1000 });
+      else if ("shift" in x && x.shift) out.push({ cover: await coverable(school, x.emp), note: await swapNote(x.emp, x.shift.roster), key: st.key, emp: x.emp, name: st.name, can: "in", when: hm(x.shift.start) + "–" + hm(x.shift.end), school: x.shift.school + (x.shift.area && x.shift.area !== "General" ? " " + x.shift.area : ""), here: x.here, rostered: true, late: x.shift.start < Date.now() / 1000 });
       else out.push({ key: st.key, emp: (x as { emp: number }).emp, name: st.name, can: "in", when: "", school: "", here: false, rostered: false, cover: await coverable(school, (x as { emp: number }).emp) }); // 9 Dec 2026: no shift today: only a manager can clock them in
     } catch (e) { console.error("clock", String(e)); }
   }
@@ -168,21 +168,35 @@ export async function clockButtons(q: string, school: string, all: boolean): Pro
 async function coverable(school: string, me: number): Promise<Cover[]> {
   const m = await meta(), d = await today(), now = Date.now() / 1000, U = new Map(m.units.map((u) => [u.id, u]));
   const inNow = new Set(d.ts.filter((t) => t.IsInProgress).map((t) => Number(t.Employee)));
+  // 9 Dec 2026 (Tate: shift swaps): a Matside request on the shift that names this person (a swap with them, a giveaway, an offer)
+  const ask = (r: Record<string, unknown>) => { const q = r.Req as { kind: string; from: number; to: number; side: string; oStart: number; oEnd: number } | null | undefined;
+    if (!q) return null; const who = (m.names[String(q.from)] ?? "They").split(" ")[0];
+    if (q.kind === "swap" && q.side === "a" && q.to === me) return { mine: true, note: "Swap you agreed: you take this, " + who + " takes your " + hm(q.oStart) + "–" + hm(q.oEnd) + " shift" };
+    if (q.kind === "giveaway" && (!q.to || q.to === me) && q.from !== me) return { mine: !!q.to, note: who + " is giving this shift away" };
+    if (q.kind === "offer" && q.to === me) return { mine: true, note: "Offered to you" };
+    return null; };
   return d.ro.filter((r) => { const u = U.get(Number(r.OperationalUnit)); return u && sameSchool(u.school, school) && !r.MatchedByTimesheet && Number(r.EndTime) > now && Number(r.Employee) !== me && !inNow.has(Number(r.Employee)); })
-    .sort((a, b) => Number(a.StartTime) - Number(b.StartTime)).slice(0, 12)
-    .map((r) => ({ rid: Number(r.Id), name: r.Employee ? m.names[String(r.Employee)] ?? "Employee " + r.Employee : "Open shift", when: hm(Number(r.StartTime)) + "–" + hm(Number(r.EndTime)), area: U.get(Number(r.OperationalUnit))?.name ?? "" }));
+    .map((r) => ({ r, a: ask(r) })).sort((x, y) => (x.a ? (x.a.mine ? 0 : 1) : 2) - (y.a ? (y.a.mine ? 0 : 1) : 2) || Number(x.r.StartTime) - Number(y.r.StartTime)).slice(0, 12)
+    .map(({ r, a }) => ({ rid: Number(r.Id), name: r.Employee ? m.names[String(r.Employee)] ?? "Employee " + r.Employee : "Open shift", when: hm(Number(r.StartTime)) + "–" + hm(Number(r.EndTime)), area: U.get(Number(r.OperationalUnit))?.name ?? "", ...(a ?? {}) }));
+}
+/** 9 Dec 2026: a Matside request waiting on this person's own shift (shown on their button). */
+async function swapNote(me: number, rid: number) {
+  const m = await meta(), r = (await today()).ro.find((x) => Number(x.Id) === rid), q = r?.Req as { kind: string; from: number; to: number; status: string } | null | undefined;
+  if (!q || q.from !== me) return "";
+  const to = q.to ? (m.names[String(q.to)] ?? "someone").split(" ")[0] : "";
+  return q.kind === "swap" ? "Swap with " + to + (q.status === "awaiting_manager" ? " waiting for a manager" : " waiting for " + to) : q.kind === "giveaway" ? "You offered this shift" + (to ? " to " + to : "") : "";
 }
 /** Take over a shift (replacing someone) and clock in to it. */
 async function coverAndStart(school: string, emp: number, rid: number, by: string, who: string) {
   if (!(await coverable(school, emp)).some((c) => c.rid === rid)) { DAY = null; if (!(await coverable(school, emp)).some((c) => c.rid === rid)) return { ok: false, error: "That shift can't be taken over now (someone may have clocked in to it). Search your name again." }; }
-  const r = await clockApp() === "matside" ? await msJ(sql`select ama_ms.ms_reassign(${rid}, ${emp}) as j`) as { ok: boolean; was: string; start: number; end: number; unit: number }
+  const r = await clockApp() === "matside" ? await msJ(sql`select ama_ms.ms_reassign(${rid}, ${emp}) as j`) as { ok: boolean; was: string; start: number; end: number; unit: number; kind?: string; swapTo?: string; oStart?: number; oEnd?: number }
     : await replaceShift(by, rid, emp, who + " replacing, on the check-in tablet" + (by !== who ? " (" + by + ")" : ""), async (tab, kc, id, f) => {
     await sql`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values (${tab}, ${id}, ${kc}, 'add', ${sql.json(f as never)}, ${by})`; });
   if (!r.ok) return { ok: false, error: "Deputy didn't move the shift to you. Ask a manager." };
   const started = await startTs(emp, Number(r.unit), rid, 0, "Replacing " + (r.was || "an open shift") + " (check-in tablet)");
   await forget();
   const t = isTs(started, emp) ? started! : (await openTs(emp))[0];
-  return t ? { ok: true, msg: "Clocked in at " + hm(Number(t.StartTime) || Date.now() / 1000) + ", covering " + (r.was || "an open shift") + " (" + hm(r.start) + "–" + hm(r.end) + "). The shift is now yours in Deputy.", roster: rid, was: r.was }
+  return t ? { ok: true, msg: "Clocked in at " + hm(Number(t.StartTime) || Date.now() / 1000) + ", covering " + (r.was || "an open shift") + " (" + hm(r.start) + "–" + hm(r.end) + "). The shift is now yours in Deputy." + ("kind" in r && r.kind === "swap" && r.swapTo ? " Swap done: " + r.swapTo + " now has the " + hm(Number(r.oStart)) + "–" + hm(Number(r.oEnd)) + " shift." : ""), roster: rid, was: r.was }
     : { ok: false, error: "The shift is yours in Deputy, but the clock-in didn't go through. Clock in on the Deputy app." };
 }
 
@@ -281,7 +295,7 @@ async function clockRun(st: Staff, dev: { id: string; school: string; name: stri
     return r.ok ? { ok: true, msg: r.msg + " See you next time, " + first + "." } : r;
   }
   if (x.live) return { ok: true, msg: "You're already clocked in (since " + hm(x.live.start) + ")." };
-  if (!x.shift && Number(b.replace)) { const r = await coverAndStart(dev.school, (x as { emp: number }).emp, Number(b.replace), st.name, st.name); await audit("replaced someone on check-in tablet", { roster: Number(b.replace), was: (r as { was?: string }).was ?? "", ok: r.ok });
+  if (Number(b.replace)) { const r = await coverAndStart(dev.school, (x as { emp: number }).emp, Number(b.replace), st.name, st.name); await audit("replaced someone on check-in tablet", { roster: Number(b.replace), was: (r as { was?: string }).was ?? "", ok: r.ok });
     return r.ok ? { ok: true, msg: r.msg + " Have a great shift, " + first + "!" } : r; }
   if (!x.shift) return { ok: false, error: "Deputy doesn't have a shift for you today. If you're replacing someone, pick who; otherwise a manager can clock you in." };
   const sh = x.shift; // the same call as the Toolkit's deputy_clock_in (links the timesheet to the rostered shift)
@@ -359,7 +373,7 @@ async function clockFor0(dev: { id: string; school: string; name: string }, b: R
   }
   if ("live" in x && x.live) return { ok: true, msg: first + " is already clocked in (since " + hm(x.live.start) + ")." };
   const sh = "shift" in x ? x.shift : null;
-  if (!sh && Number(b.replace)) { const r = await coverAndStart(dev.school, emp, Number(b.replace), boss.name, who); await audit("clocked someone in on check-in tablet", { roster: Number(b.replace), replacing: (r as { was?: string }).was ?? "", ok: r.ok });
+  if (Number(b.replace)) { const r = await coverAndStart(dev.school, emp, Number(b.replace), boss.name, who); await audit("clocked someone in on check-in tablet", { roster: Number(b.replace), replacing: (r as { was?: string }).was ?? "", ok: r.ok });
     return r.ok ? { ok: true, msg: String(r.msg).replace("The shift is now yours", "The shift is now " + first + "'s") + " Done by " + boss.name.split(" ")[0] + "." } : r; }
   let unit = sh?.unit ?? 0;
   if (!sh) { const us = m.units.filter((u) => sameSchool(u.school, dev.school)); const u = us.find((u) => /staff|instruct/i.test(u.name)) ?? us.find((u) => !/admin/i.test(u.name)) ?? us[0];
