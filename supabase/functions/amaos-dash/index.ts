@@ -8,7 +8,7 @@ import { famPhotos, photosFor, syncPhotos } from "../_shared/photos.ts";
 import { AU } from "../_shared/au.ts";
 import { closedList, coverList, coverSet, extraTime, payWeek, staffTab, leaveAct, leaveApprovalItems, leaveScreen, RAW1, rosterWeek, shiftDelete, shiftSave, shiftsList } from "../_shared/deputy.ts";
 import { can, cors, effectivePerms, PERMS, requireStaff, sql } from "../_shared/amaos.ts";
-import { ghlConnected, ghlProbe, lastMessages, trialsFromGhl } from "../_shared/ghl.ts";
+import { ghlConnected, ghlMediaList, ghlProbe, lastMessages, trialsFromGhl } from "../_shared/ghl.ts";
 import { membersSaved, pullSchool, SCHOOLS as EFC_SCHOOLS } from "../_shared/efc.ts";
 import { sha256 } from "../_shared/amaos.ts";
 import { holdAction, holdList } from "../_shared/holds.ts";
@@ -455,6 +455,43 @@ Deno.serve(async (req) => {
       if (pb.act === "pushtest") return json(await notify([me.first], { title: "AMA OS", body: "Alerts are on for this device. Staff alerts will come here instead of by text.", url: "/", tag: "test" }));
       return json({ ok: false, error: "Unknown" });
     }
+    if (b.act === "course") { // 9 Dec 2026 (Mark): the instructor courses (kids curriculum 2027) in AMA OS. Preview: Mark and Tate first.
+      if (!(HUB_PREVIEW.includes(me.first) || can(me, "s.curr"))) return json({ ok: false, error: "The curriculum isn't switched on for you yet." }, 403);
+      const cb = b as unknown as Record<string, unknown>;
+      if (cb.op === "get") {
+        const r = await sql`select id, programme, kind, month, week, title, body from ama_os.instr_course where id = ${Number(cb.id) || 0}`;
+        if (!r.length) return json({ ok: false, error: "Not found." });
+        await sql`insert into ama_os.instr_course_views (email, name, item) values (${me.email}, ${me.name}, ${r[0].id})`.catch(() => {});
+        return json({ ok: true, item: r[0] });
+      }
+      if (cb.op === "pages") { // the designed pages (JPGs in AMA's GHL media library, "<Programme> Curriculum" folders): newest copy of each page wins
+        const c = await sql`select data from ama_os.cache where key = 'ghl_media'`, fs = ((c[0]?.data as { files?: Record<string, unknown>[] })?.files ?? []);
+        const PFX: Record<string, string> = { ld: "Little Dragons", dg: "Dragons", nj: "Ninjas" }, best: Record<string, { at: string; url: string }> = {};
+        for (const f of fs) {
+          const n = String(f.name), m = /^(ld|dg|nj)\d*-(?:th-)?(?:(w|m|s)(\d+)-p(\d+)(b?)|lesson_(w|m|s)(\d+)|module_(\d+)|course_cover)\.jpe?g$/i.exec(n) || /^(?:)(lesson)_(w|m|s)(\d+)\.jpe?g$/i.exec(n);
+          if (!m || !f.url) continue;
+          let prog = "", key = "";
+          if (m[1] === "lesson") { const par = fs.find((x) => x.id === f.parent); prog = /little/i.test(String(par?.name)) ? "Little Dragons" : ""; key = "th|" + m[2].toLowerCase() + "|" + Number(m[3]); }
+          else { prog = PFX[m[1].toLowerCase()]; key = m[2] ? "pg|" + m[2].toLowerCase() + "|" + Number(m[3]) + "|" + Number(m[4]) + (m[5] ? "b" : "") : m[6] ? "th|" + m[6].toLowerCase() + "|" + Number(m[7]) : m[8] ? "th|module|" + Number(m[8]) : "th|cover|0"; }
+          if (!prog) continue; const k = prog + "|" + key, at = String(f.at);
+          if (!best[k] || at > best[k].at) best[k] = { at, url: String(f.url) };
+        }
+        const out: Record<string, Record<string, string[] | string>> = {};
+        for (const k of Object.keys(best).sort((a, b) => a.localeCompare(b, "en", { numeric: true }))) {
+          const [prog, t2, kind, num, page] = k.split("|"); const o = out[prog] = out[prog] || {};
+          if (t2 === "pg") { const kk = kind + num; ((o[kk] = (o[kk] as string[]) || []) as string[]).push(best[k].url); } else o["th:" + kind + num] = best[k].url;
+          void page;
+        }
+        return json({ ok: true, pages: out });
+      }
+      if (cb.op === "search") {
+        const q = String(cb.q ?? "").trim().slice(0, 60); if (q.length < 3) return json({ ok: true, hits: [] });
+        const r = await sql`select id, programme, kind, month, week, title, substr(body, greatest(1, strpos(lower(body), lower(${q})) - 60), 160) as snip from ama_os.instr_course where body ilike ${"%" + q.replace(/[%_]/g, "") + "%"} or title ilike ${"%" + q.replace(/[%_]/g, "") + "%"} order by programme, ord limit 40`;
+        return json({ ok: true, hits: r });
+      }
+      const r = await sql`select id, programme, kind, month, week, ord, title, left(body, 900) as head from ama_os.instr_course order by programme, ord`;
+      return json({ ok: true, items: r });
+    }
     if (b.act === "migration") { // 8 Dec 2026 (Mark): the live progress bar at the top of AMA OS, Mark and Tate only
       if (!can(me, "diag")) return json({ ok: false }, 403);
       const { MIGRATION } = await import("../_shared/migration.ts");
@@ -522,6 +559,11 @@ Deno.serve(async (req) => {
       // 8 Dec 2026: side-by-side check of a native list against the hub's own answer (ids and field names only, no family details).
       if (kind === "mirrorpeek" && can(me, "diag")) { const r = await sql`select key, data from ama_os.mirror where source = ${String(body.source ?? "")} order by key limit 3`; const n = await sql`select count(*)::int as n from ama_os.mirror where source = ${String(body.source ?? "")}`; const last = await sql`select rows, note, at from ama_os.mirror_runs where source = ${String(body.source ?? "")} order by id desc limit 1`;
         return json({ ok: true, n: n[0].n, last: last[0] ?? null, keys: r.map((x) => x.key), cols: r[0] ? Object.keys(r[0].data as Record<string, unknown>) : [] }); } // 9 Dec 2026: column names only, no values
+      if (kind === "ghlmedianames" && can(me, "diag")) { const c = await sql`select data from ama_os.cache where key = 'ghl_media'`; const fs = ((c[0]?.data as { files?: Record<string, unknown>[] })?.files ?? []);
+        const fid = fs.filter((x) => x.type === "folder" && x.name === String(body.folder ?? "")).map((x) => String(x.id)); const inF = fs.filter((x) => fid.includes(String(x.parent)));
+        const mimes: Record<string, number> = {}; inF.forEach((x) => { const m = String(x.mime || String(x.name).split(".").pop()); mimes[m] = (mimes[m] ?? 0) + 1; });
+        return json({ ok: true, n: inF.length, mimes, names: inF.map((x) => String(x.name)).sort().slice(Number(body.from) || 0, (Number(body.from) || 0) + 300) }); }
+      if (kind === "ghlmedia" && can(me, "diag")) return json({ ok: true, ...(await ghlMediaList()) }); // 9 Dec 2026: list the GHL media library (curriculum pages)
       if (kind === "ghlprobe" && can(me, "diag")) return json({ ok: true, rows: await ghlProbe() }); // 9 Dec 2026: what the AMA GHL connection can read about courses
       if (kind === "mirrorruns" && can(me, "diag")) return json({ ok: true, rows: await sql`select source, max(at) as at, count(*)::int as n from ama_os.mirror_runs where at > now() - interval '2 hours' group by source order by max(at) desc` }); // 9 Dec 2026: which hub tabs arrived lately
       if (kind === "hubusage" && can(me, "diag")) return json({ ok: true, rows: await sql`select action, count(*)::int as n, count(distinct actor)::int as people from ama_os.audit where at > now() - make_interval(days => ${Math.min(Number(body.days) || 3, 30)}) and action like 'hub %' group by action order by n desc limit 60` }); // 9 Dec 2026: which hub actions staff use most (what to move next)
