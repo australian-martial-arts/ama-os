@@ -1326,7 +1326,7 @@
       var el = $('tabRepl'), j = RPL.d, boss = /^(mark|tate)$/.test(ME.first), T = j.types, sh = j.shifts.filter(function (x) { return x.id === RPL.sel; })[0], h = '';
       var nSet = j.people.filter(function (p) { return p.types.length; }).length;
       // 9 Dec 2026 (Tate: still crowded): two tabs (Find cover / Offers), one day of shifts at a time, types and settings behind the menu
-      var liveN = j.log.filter(function (x) { return /^Offered/.test(x.result) && !x.taken_by && !x.cancelled_at; }).length;
+      var liveR = {}; j.log.forEach(function (x) { if (/^Offered/.test(x.result) && !x.taken_by && !x.cancelled_at) liveR[x.roster_id] = 1; }); var liveN = Object.keys(liveR).length;
       RPL.types = RPL.view === 'types'; RPL.set = RPL.view === 'set' && boss;
       h += '<h2 class="sec" style="margin-bottom:2px">Replacements</h2>';
       h += '<div class="rp-tabs"><button type="button" data-rplv="cover" aria-pressed="' + (RPL.view === 'cover') + '">Find cover</button><button type="button" data-rplv="offers" aria-pressed="' + (RPL.view === 'offers') + '">Offers' + (liveN ? ' <span>' + liveN + '</span>' : '') + '</button>' +
@@ -1374,7 +1374,7 @@
           var ppl = live ? '<div class="l2">' + (x.seen || []).map(function (p) { var dn = p.st === 'declined'; return '<span class="' + (dn ? 'no' : '') + '">' + esc(p.name.split(' ')[0]) + (dn ? ' <i>declined</i>' : '') + '</span>'; }).join('') + '</div>' : !sent ? '<div class="l2">' + esc(x.result) + '</div>' : '';
           return '<div class="rp-o' + (live ? '' : ' old') + '"><div class="l1"><div><b>' + esc(x.shift) + '</b><small>' + esc(x.school) + (x.was ? ' · was ' + esc(x.was) : '') + '</small></div>' + st + '</div>' + ppl +
             (live ? '<div class="l3"><span class="rp-can">Sent to ' + (x.seen || []).length + ' by ' + esc(x.by_name) + '</span><button type="button" class="rp-x" data-rplx="' + x.id + '">Cancel offer</button></div>' : '') + '</div>'; };
-        var lv = j.log.filter(function (x) { return /^Offered/.test(x.result) && !x.taken_by && !x.cancelled_at; }), done = j.log.filter(function (x) { return lv.indexOf(x) < 0; });
+        var seenR = {}, lv = j.log.filter(function (x) { if (!/^Offered/.test(x.result) || x.taken_by || x.cancelled_at || seenR[x.roster_id]) return false; seenR[x.roster_id] = 1; return true; }), done = j.log.filter(function (x) { return lv.indexOf(x) < 0; });
         h += lv.length ? '<div class="rp-card">' + lv.map(row).join('') + '</div>' : '<p class="rp-sub">No offers waiting.</p>';
         if (done.length) h += '<p class="rp-sec">Earlier</p><div class="rp-card">' + done.map(row).join('') + '</div>';
         h += '<p class="rp-can" style="margin:-6px 2px 0">Names with nothing next to them haven’t answered yet. Deputy doesn’t say whether someone has opened an offer. Once someone accepts, the shift is theirs and no one else can take it.</p>';
