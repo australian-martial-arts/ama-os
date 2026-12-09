@@ -68,6 +68,8 @@ async function today(fresh = false) { // today's roster and open timesheets (90 
 /** Deputy's answer to timesheet/start is the new timesheet: use it when it is one, for this person and running. */
 const isTs = (t: Record<string, unknown> | null, emp: number) => !!t && Number(t.Id) > 0 && Number(t.Employee) === emp && Number(t.StartTime) > 0 && !t.Discarded;
 async function forget() { DAY = null; await sql`delete from ama_os.cache where key like 'clk_day_%'`.catch(() => {}); }
+function bg(p: Promise<unknown>) { const q = p.catch((e) => console.error("bg", String(e)));
+  try { (globalThis as unknown as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime?.waitUntil(q); } catch (_) { /* runs anyway */ } }
 let BUSY: Promise<unknown> | null = null;
 function later(p: Promise<unknown>) { if (BUSY) return; BUSY = p.catch((e) => console.error("clock day", String(e))).finally(() => { BUSY = null; });
   try { (globalThis as unknown as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime?.waitUntil(BUSY); } catch (_) { /* runs anyway */ } }
@@ -136,8 +138,38 @@ async function coverAndStart(school: string, emp: number, rid: number, by: strin
     : { ok: false, error: "The shift is yours in Deputy, but the clock-in didn't go through. Clock in on the Deputy app." };
 }
 
-/** The hub checks the mobile and PIN (with its own lockouts), as on the AMA OS sign-in page. */
+// 9 Dec 2026 (Tate: keep the PIN in Supabase): a PIN the hub has confirmed is remembered as a salted PBKDF2 hash (keyed with the
+// HUB_SECRET server secret, so the table alone can't be guessed against) in ama_os.staff_pins. A matching PIN skips the hub's wait and is
+// re-checked with the hub in the background (forgotten if the hub says no); anything else goes to the hub as before.
+const PIN_ITERS = 150000, PIN_DAYS = 30;
+const hex = (b: ArrayBuffer | Uint8Array) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
+async function pinHash(pin: string, salt: string, iters: number) {
+  const pepper = Deno.env.get("HUB_SECRET") ?? ""; if (!pepper) return "";
+  const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(pepper + ":" + pin), "PBKDF2", false, ["deriveBits"]);
+  return hex(await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: new TextEncoder().encode(salt), iterations: iters }, k, 256));
+}
+const same = (a: string, b: string) => { if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; };
+async function pinRemember(phone: string, pin: string) {
+  const salt = hex(crypto.getRandomValues(new Uint8Array(16))), h = await pinHash(pin, salt, PIN_ITERS); if (!h) return;
+  await sql`insert into ama_os.staff_pins (phone, salt, hash, iters, verified_at) values (${phone}, ${salt}, ${h}, ${PIN_ITERS}, now())
+    on conflict (phone) do update set salt = excluded.salt, hash = excluded.hash, iters = excluded.iters, verified_at = now()`.catch((e) => console.error("pin save", String(e)));
+}
 async function pinOk(phone: string, pin: string): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const r = await sql`select salt, hash, iters from ama_os.staff_pins where phone = ${phone} and verified_at > now() - make_interval(days => ${PIN_DAYS})`;
+    if (r.length && same(await pinHash(pin, s(r[0].salt), Number(r[0].iters)), s(r[0].hash))) {
+      bg(pinHub(phone, pin).then(async (p) => { if (p.ok) await sql`update ama_os.staff_pins set verified_at = now() where phone = ${phone}`;
+        else if (p.error && !/too long/i.test(p.error)) await sql`delete from ama_os.staff_pins where phone = ${phone}`; }));
+      return { ok: true };
+    }
+  } catch (e) { console.error("pin check", String(e)); }
+  const p = await pinHub(phone, pin);
+  if (p.ok) await pinRemember(phone, pin);
+  return p;
+}
+
+/** The hub checks the mobile and PIN (with its own lockouts), as on the AMA OS sign-in page. */
+async function pinHub(phone: string, pin: string): Promise<{ ok: boolean; error?: string }> {
   const secret = Deno.env.get("HUB_SECRET") ?? ""; if (!secret) return { ok: false, error: "The PIN check isn't set up yet (HUB_SECRET)." };
   const r = await fetch(Deno.env.get("HUB_URL") || HUB_EXEC, { method: "POST", headers: { "content-type": "text/plain" }, redirect: "follow", signal: AbortSignal.timeout(30000),
     body: JSON.stringify({ kind: "login", mobile: phone, pin, secret }) }).catch(() => null);
