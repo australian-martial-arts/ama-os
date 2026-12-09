@@ -199,6 +199,16 @@ export async function replaceShift(by: string, rid: number, emp: number, reason:
     (m.names[String(was)] || "Open shift") + " → " + (m.names[String(emp)] || "?"), reason, rid, ok ? "Saved and published in Deputy (AMA OS check-in tablet)" : "Deputy did not confirm");
   return { ok, was: m.names[String(was)] || "", start: Number(r.StartTime), end: Number(r.EndTime), unit: Number(r.OperationalUnit) };
 }
+/** 9 Dec 2026 (Tate): an extra shift a manager approves on the check-in tablet: a new published Deputy shift for that person, logged on
+ *  the hub's "Shift changes" tab. Returns the new roster id (0 if Deputy didn't make it). */
+export async function addShift(by: string, emp: number, unit: number, start: number, end: number, reason: string, q: Queue) {
+  const m = await meta(), U = new Map(m.units.map((u) => [u.id, u]));
+  const r = await putRoster({ id: 0, start, end, emp, unit, brk: 0, note: reason });
+  const id = Number(r?.Id) || 0;
+  await logShift(q, by, "Added shift", m.names[String(emp)] || "?", U.get(unit)?.school ?? "", payFmt(start) + " to " + hm(end), "New shift", reason, id || "",
+    id ? "Saved and published in Deputy (AMA OS check-in tablet)" : "Deputy did not confirm");
+  return id;
+}
 export async function shiftSave(who: { name: string }, b: Record<string, unknown>, q: Queue) {
   const m = await meta(), U = new Map(m.units.map((u) => [u.id, u])), N = (e: unknown) => m.names[String(e)];
   const start = localUnix(str(b.start)), end = localUnix(str(b.end));

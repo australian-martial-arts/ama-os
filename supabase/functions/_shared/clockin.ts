@@ -5,7 +5,7 @@
 // On for every active staff member (9 Dec 2026, Tate); with the check-in rule clockAll off, only Mark and Tate see the button.
 import { sql } from "./amaos.ts";
 import { AU } from "./au.ts";
-import { dep, depQuery, extraTime, meta as depMeta, replaceShift } from "./deputy.ts";
+import { addShift, dep, depQuery, extraTime, meta as depMeta, replaceShift } from "./deputy.ts";
 import { cached } from "./ghl.ts";
 
 // 9 Dec 2026: Deputy's people and areas kept in AMA OS's cache for 10 minutes, so a fresh copy of the function doesn't wait on Deputy
@@ -287,15 +287,31 @@ export async function clockFor(dev: { id: string; school: string; name: string }
   let unit = sh?.unit ?? 0;
   if (!sh) { const us = m.units.filter((u) => sameSchool(u.school, dev.school)); const u = us.find((u) => /staff|instruct/i.test(u.name)) ?? us.find((u) => !/admin/i.test(u.name)) ?? us[0];
     if (!u) return { ok: false, error: "AMA OS couldn't find a Deputy area for " + dev.school + "." }; unit = u.id; }
-  const started = await dep("supervise/timesheet/start", { method: "POST", body: JSON.stringify({ intEmployeeId: emp, intOpunitId: unit, ...(sh ? { intRosterId: sh.roster } : {}) }) }) as Record<string, unknown> | null;
+  // 9 Dec 2026 (Tate): the manager can say when they started (didn't clock in on time) and, for an extra shift, when it finishes:
+  // the extra shift is then made in Deputy (published, on the hub's Shift changes tab) and the timesheet linked to it
+  const nowS = Math.floor(Date.now() / 1000), startAt = Math.floor(Number(b.startAt) || 0), until = Math.floor(Number(b.until) || 0);
+  if (startAt && (startAt > nowS + 120 || startAt < nowS - 10 * 3600)) return { ok: false, error: "The start time has to be within the last 10 hours." };
+  const from0 = startAt && startAt < nowS - 60 ? startAt : 0;
+  let made = 0;
+  if (!sh && until) {
+    const st0 = from0 || nowS;
+    if (until < nowS + 10 * 60) return { ok: false, error: "The finish time has to be later than now." };
+    if (until - st0 > 14 * 3600) return { ok: false, error: "That shift would be over 14 hours. Check the times." };
+    made = await addShift(boss.name, emp, unit, st0, until, "Extra shift, approved by " + boss.name + " on the check-in tablet", async (tab, kc, id, f) => {
+      await sql`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values (${tab}, ${id}, ${kc}, 'set', ${sql.json(f as never)}, ${boss.name})`; }).catch((e) => { console.error("extra shift", String(e)); return 0; });
+  }
+  const rid = sh ? sh.roster : made;
+  const started = await dep("supervise/timesheet/start", { method: "POST", body: JSON.stringify({ intEmployeeId: emp, intOpunitId: unit, ...(rid ? { intRosterId: rid } : {}) }) }) as Record<string, unknown> | null;
   await forget(); let t = isTs(started, emp) ? started! : (await open())[0];
   let note = "";
-  if (t && sh && s(b.from) === "roster" && sh.start < Date.now() / 1000 && sh.start > Date.now() / 1000 - 8 * 3600) { // they forgot: start at the rostered time
-    try { await dep("resource/Timesheet/" + Number(t.Id), { method: "POST", body: JSON.stringify({ StartTime: sh.start }) }); t = { ...t, StartTime: sh.start }; }
-    catch (e) { note = " Deputy wouldn't change the start time, so set it to " + hm(sh.start) + " when approving."; console.error("clock start time", String(e)); }
+  const fixTo = from0 || (sh && s(b.from) === "roster" && sh.start < nowS && sh.start > nowS - 8 * 3600 ? sh.start : 0);
+  if (t && fixTo) { // they forgot to clock in: start at the time the manager gave (or the rostered start)
+    try { await dep("resource/Timesheet/" + Number(t.Id), { method: "POST", body: JSON.stringify({ StartTime: fixTo }) }); t = { ...t, StartTime: fixTo }; }
+    catch (e) { note = " Deputy wouldn't change the start time, so set it to " + hm(fixTo) + " when approving."; console.error("clock start time", String(e)); }
   }
-  await audit("clocked someone in on check-in tablet", { roster: sh?.roster ?? null, unrostered: !sh, from: s(b.from) || "now", timesheet: t ? Number(t.Id) : null, ok: !!t });
-  return t ? { ok: true, msg: first + " is clocked in from " + hm(Number(t.StartTime) || Date.now() / 1000) + (sh ? " for " + hm(sh.start) + "–" + hm(sh.end) : " (no rostered shift, so a manager needs to check it)") + ". Done by " + boss.name.split(" ")[0] + "." + note }
+  if (!sh && until && !made) note += " Deputy didn't make the shift, so add it in Deputy (finishing " + hm(until) + ").";
+  await audit("clocked someone in on check-in tablet", { roster: rid || null, unrostered: !sh, added: made || null, until: until || null, startAt: from0 || null, from: s(b.from) || "now", timesheet: t ? Number(t.Id) : null, ok: !!t });
+  return t ? { ok: true, msg: first + " is clocked in from " + hm(Number(t.StartTime) || Date.now() / 1000) + (sh ? " for " + hm(sh.start) + "–" + hm(sh.end) : made ? " until " + hm(until) + " (extra shift added in Deputy)" : " (no rostered shift, so a manager needs to check it)") + ". Done by " + boss.name.split(" ")[0] + "." + note }
     : { ok: false, error: "Deputy didn't confirm it. Clock them in in Deputy." };
 }
 
