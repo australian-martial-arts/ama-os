@@ -455,6 +455,34 @@ Deno.serve(async (req) => {
       if (pb.act === "pushtest") return json(await notify([me.first], { title: "AMA OS", body: "Alerts are on for this device. Staff alerts will come here instead of by text.", url: "/", tag: "test" }));
       return json({ ok: false, error: "Unknown" });
     }
+    if (b.act === "onb") { // 9 Dec 2026 (Mark): Staff Onboarding in AMA OS (was the GHL "Staff Onboarding 2026" course). Preview: Mark and Tate first.
+      if (!(HUB_PREVIEW.includes(me.first) || can(me, "s.onb"))) return json({ ok: false, error: "Staff onboarding isn't switched on for you yet." }, 403);
+      const ob = b as unknown as Record<string, unknown>, op = String(ob.op ?? "get");
+      if (op === "get") {
+        const [c, p, s] = await Promise.all([sql`select data from ama_os.onb_course where id = 'staff'`, sql`select item, at, tries from ama_os.onb_progress where email = ${me.email}`, sql`select typed_name, version, signed_at from ama_os.onb_signoff where email = ${me.email} order by signed_at desc limit 1`]);
+        return json({ ok: true, course: c[0]?.data ?? null, done: Object.fromEntries(p.map((r) => [String(r.item), { at: r.at, tries: r.tries }])), signed: s[0] ?? null, me: me.name, admin: can(me, "mgmt") || HUB_PREVIEW.includes(me.first) });
+      }
+      if (op === "mark") {
+        const item = String(ob.item ?? "").slice(0, 20); if (!/^m\d+(l|q|s|ack)\d*$/.test(item)) return json({ ok: false, error: "Bad item." });
+        await sql`insert into ama_os.onb_progress (email, name, item, tries) values (${me.email}, ${me.name}, ${item}, ${Math.max(1, Number(ob.tries) || 1)}) on conflict (email, item) do nothing`;
+        return json({ ok: true });
+      }
+      if (op === "sign") {
+        const typed = String(ob.typed ?? "").trim().slice(0, 80); if (typed.length < 3) return json({ ok: false, error: "Type your full name to sign." });
+        const c = await sql`select data from ama_os.onb_course where id = 'staff'`, course = c[0]?.data as { version: string; modules: { ack: string[] }[] };
+        const need = course.modules.length, got = (await sql`select count(*)::int as n from ama_os.onb_progress where email = ${me.email} and item like '%ack'`)[0].n;
+        if (got < need) return json({ ok: false, error: "Finish every module first." });
+        await sql`insert into ama_os.onb_signoff (email, name, typed_name, version, statements) values (${me.email}, ${me.name}, ${typed}, ${course.version}, ${sql.json(course.modules.flatMap((m) => m.ack) as never)})`;
+        await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, 'staff onboarding signed', ${sql.json({ typed, version: course.version } as never)})`;
+        return json({ ok: true });
+      }
+      if (op === "team") {
+        if (!(can(me, "mgmt") || HUB_PREVIEW.includes(me.first))) return json({ ok: false, error: "Management only." }, 403);
+        const r = await sql`select s.name, s.email, (select count(*) from ama_os.onb_progress p where p.email = s.email and p.item like '%ack')::int as mods, (select max(at) from ama_os.onb_progress p where p.email = s.email) as last, (select max(signed_at) from ama_os.onb_signoff o where o.email = s.email) as signed from ama_os.staff s where s.active order by s.name`;
+        return json({ ok: true, team: r });
+      }
+      return json({ ok: false, error: "Unknown." });
+    }
     if (b.act === "course") { // 9 Dec 2026 (Mark): the instructor courses (kids curriculum 2027) in AMA OS. Preview: Mark and Tate first.
       if (!(HUB_PREVIEW.includes(me.first) || can(me, "s.curr"))) return json({ ok: false, error: "The curriculum isn't switched on for you yet." }, 403);
       const cb = b as unknown as Record<string, unknown>;
