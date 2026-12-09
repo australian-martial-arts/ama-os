@@ -100,6 +100,60 @@ let bucketOk = false;
 async function ensureBucket() { if (bucketOk) return; const r = await storage("/bucket", { id: BUCKET, name: BUCKET, public: false, file_size_limit: 157286400, allowed_mime_types: ["video/mp4", "video/quicktime", "video/webm", "video/3gpp"] }); if (r.code < 300 || r.code === 409 || /exist/i.test(JSON.stringify(r.body))) bucketOk = true; }
 async function viewUrl(path: string) { const r = await storage("/object/sign/" + BUCKET + "/" + path, { expiresIn: 3600 }); return r.body.signedURL ? r.base + s(r.body.signedURL) : ""; }
 
+// ---------- 9 Dec 2026: the rest of the hub's Member Hub preview (Mark, 26 Nov): payments, attendance, coming up, documents, requests ----------
+const ABS_REASONS = ["Sick", "Injured", "Holiday", "School or family commitment", "Other"];
+const REQ: Record<string, { f: string[]; msg: string }> = {
+  absence: { f: ["date", "reason"], msg: "Thanks. We've let the team know." },
+  makeup: { f: ["when"], msg: "Thanks. The front desk will confirm your make-up class." },
+  details: { f: ["field", "value"], msg: "Thanks. The office will update it." },
+  guardian: { f: ["name", "mobile"], msg: "Thanks. The office will add them and may call to check." },
+  pv: { f: ["when"], msg: "Thanks. The office will call you to book the private lesson." },
+  party: { f: ["when", "turning"], msg: "Thanks. Our parties team will be in touch about the party." },
+  pno: { f: ["when"], msg: "Thanks. The office will confirm your Parents' Night Out place." },
+  camp: { f: ["when"], msg: "Thanks. The office will be in touch about holiday camp." },
+  claim: { f: ["reward"], msg: "Thanks. Collect your reward at the front desk; they'll check your stars." },
+  deletion: { f: ["confirm"], msg: "Thanks. The office will remove your Member Hub login. This doesn't cancel your membership." } };
+const ymdOf = (v: unknown) => { const x = s(v); return /^\d{4}-\d{2}-\d{2}/.test(x) ? x.slice(0, 10) : ""; };
+async function mirrorRows(source: string) { return (await sql`select data from ama_os.mirror where source = ${source}`).map((r) => r.data as Row); }
+async function famInfo(fk: string, kids: Row[]) { // payments due (EFC live copy), documents, photo consent, oaths, notices, this family's requests
+  const ids = new Set(kids.map((k) => s(k["Member ID"]))), refs = new Set(kids.map((k) => s(k["Reference"])).filter(Boolean)), today = ymdNow();
+  const [live, opt, docs, closed, oaths, reqs] = await Promise.all([mirrorRows("EFC live"), mirrorRows("Media opt-out"), mirrorRows("Member docs"), mirrorRows("Closed dates"),
+    refs.size ? sql`select efc_reference, full_name, rank, grading_date, status, signed_name, signed_date from ama_os.bb_oath where efc_reference = any(${[...refs]})` : Promise.resolve([] as Row[]),
+    sql`select at, what, student, status from ama_os.mh_requests where fam_key = ${fk} order by at desc limit 20`]);
+  const kid: Record<string, Row> = {};
+  for (const k of kids) { const id = s(k["Member ID"]), L = live.find((r) => s(r["Member ID"]) === id) ?? {};
+    kid[id] = { ref: s(k["Reference"]) || s(L["Reference"]), since: ymdOf(L["Enrolled on"]), next: ymdOf(L["Next invoice"]), nextAmt: Number(L["Next amount"]) || 0, overdue: Number(k["Overdue"] ?? L["Overdue"]) || 0,
+      media: !opt.some((r) => s(r["Member ID"]) === id) }; }
+  const cl = closed.map((r) => ({ d: ymdOf(r["Date"]), why: s(r["Reason"]) })).filter((r) => r.d && r.d >= today && r.d <= new Date(Date.now() + 45 * 864e5).toISOString().slice(0, 10)).sort((a, b) => a.d.localeCompare(b.d));
+  return { kid,
+    docs: docs.filter((r) => famKey(r["Family key"]) === fk).map((r) => ({ form: s(r["Form"]), at: ymdOf(r["Signed at"]), photos: s(r["Photos"]) })).sort((a, b) => b.at.localeCompare(a.at)),
+    notices: cl.length ? [{ t: "AMA is closed on these days", b: cl.map((c) => new Date(c.d + "T12:00:00").toLocaleDateString("en-AU", { weekday: "short", day: "numeric", month: "short" }) + (c.why ? " (" + c.why + ")" : "")).join(", ") + "." }] : [],
+    oaths: oaths.map((o) => ({ kid: s(o.full_name), rank: s(o.rank), grading: ymdOf(o.grading_date), status: s(o.status), name: s(o.signed_name), date: ymdOf(o.signed_date) })),
+    requests: reqs.map((r) => ({ at: r.at, what: s(r.what), student: s(r.student), status: s(r.status) })), ids };
+}
+async function efcExtra(m: Row & { school: string }) { // classes booked ahead, attendance and payments from EFC (view only), kept 10 minutes
+  const id = s(m["Member ID"]), k = "mh_extra_" + id, hit = await sql`select data from ama_os.cache where key = ${k} and at > now() - interval '10 minutes'`;
+  if (hit.length) return hit[0].data as Row;
+  const today = ymdNow(), from = new Date(Date.now() - 120 * 864e5).toISOString().slice(0, 10), to = new Date(Date.now() + 21 * 864e5).toISOString().slice(0, 10);
+  const out: Row = { upcoming: [], att: [], payments: [], err: "" };
+  try {
+    const loc = await efcLoc(m.school), base = "/version/1/locations/" + loc + "/members/" + encodeURIComponent(id);
+    const [bk, pay] = await Promise.all([efcGet(m.school, base + "/bookings?startDate=" + from + "&endDate=" + to), efcGet(m.school, base + "/payments?limit=50")]);
+    const B = Array.isArray(bk.body) ? bk.body as Row[] : (((bk.body as Row)?.records ?? (bk.body as Row)?.items ?? []) as Row[]);
+    if (bk.code !== 200) out.err = "EFC didn't return classes just now.";
+    const up: Row[] = [], att: Row[] = [];
+    for (const x of B) { if (x.status === "cancelled") continue; const bb = (x.bookable ?? {}) as Row, d = s(x.date).slice(0, 10), row = { d, t: s(x.startTime ?? bb.startTime).slice(0, 5), n: s(bb.name), p: s((bb.programme as Row)?.name) };
+      if (d >= today) up.push(row); else if (x.attended || (x.checkIn as Row)?.status === "present") att.push(row); }
+    up.sort((a, b) => (s(a.d) + s(a.t)).localeCompare(s(b.d) + s(b.t))); att.sort((a, b) => (s(b.d) + s(b.t)).localeCompare(s(a.d) + s(a.t)));
+    const P = Array.isArray(pay.body) ? pay.body as Row[] : (((pay.body as Row)?.records ?? (pay.body as Row)?.items ?? []) as Row[]);
+    const dOf = (p: Row) => s(p.dateProcessed ?? p.dateFailed ?? p.dueDate ?? p.date).slice(0, 10);
+    out.upcoming = up.slice(0, 8); out.att = att.slice(0, 40);
+    out.payments = P.slice().sort((a, b) => dOf(b).localeCompare(dOf(a))).slice(0, 8).map((p) => { const st = s(p.status); return { d: dOf(p), amt: Number(p.amount) || 0, st: st === "failed" ? "Failed" : /success|processed|paid|settled/i.test(st) ? "Paid" : st ? st.charAt(0).toUpperCase() + st.slice(1) : "" }; });
+  } catch { out.err = "EFC isn't answering just now."; }
+  await sql`insert into ama_os.cache (key, data, at) values (${k}, ${sql.json(out as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`;
+  return out;
+}
+
 Deno.serve(async (req) => {
   const c = cors(req.headers.get("origin"));
   if (req.method === "OPTIONS") return new Response("ok", { headers: c.headers });
@@ -153,7 +207,7 @@ Deno.serve(async (req) => {
     }
 
     // ---------- the family app ----------
-    if (["me", "watched", "upload", "uploaded", "game", "gamesave", "shop", "wear", "signout"].includes(act)) {
+    if (["me", "watched", "upload", "uploaded", "game", "gamesave", "shop", "wear", "signout", "extra", "request"].includes(act)) {
       const t = s(b.t), ses = t.length >= 30 ? await sql`select id, fam_key, family, via, staff from ama_os.mh_sessions where token_hash = ${await sha256(t)} and revoked_at is null` : [];
       if (!ses.length) return json({ ok: false, signedOut: true, error: "Please sign in again." }, 401);
       const S = ses[0], fk = s(S.fam_key), view = S.via === "staff";
@@ -164,7 +218,7 @@ Deno.serve(async (req) => {
       const kids = await family(fk);
       if (!kids.length) return json({ ok: false, error: "We couldn't find your family in our records. Please talk to the front desk." });
       const kid = (id: unknown) => kids.find((k) => s(k["Member ID"]) === s(id));
-      if (view && ["watched", "upload", "uploaded", "gamesave", "shop", "wear"].includes(act)) return json({ ok: true, preview: true, note: "Staff preview: nothing is saved." });
+      if (view && ["watched", "upload", "uploaded", "gamesave", "shop", "wear", "request"].includes(act)) return json({ ok: true, preview: true, note: "Staff preview: nothing is saved." });
 
       if (act === "me") {
         const cfg = await starsCfg(), wallet = cfg.on ? await famWallet(fk, cfg) : null;
@@ -178,10 +232,23 @@ Deno.serve(async (req) => {
               return { ...x, video: v ? { id: v.id, title: s(v.title) || x.belt + " grading video", url: s(v.url), notes: s(v.notes), watched: watched.has("video:" + mid + ":" + v.id) } : null }; }),
             stars: game, practice: prac.filter((p) => s(p.member_id) === mid) };
         }));
-        return json({ ok: true, view, family: s(kids[0]["Parent"]) || s(S.family), kids: out, wallet, rewards: cfg.on ? cfg.rewards : [], starsOn: cfg.on, today: ymdNow() });
+        const fam = await famInfo(fk, kids);
+        out.forEach((k) => Object.assign(k, fam.kid[k.id] ?? {}));
+        return json({ ok: true, view, family: s(kids[0]["Parent"]) || s(S.family), mobile: s(kids[0]["Mobile"]), kids: out, wallet, rewards: cfg.on ? cfg.rewards : [], starsOn: cfg.on, today: ymdNow(),
+          docs: fam.docs, notices: fam.notices, oaths: fam.oaths, requests: fam.requests, absReasons: ABS_REASONS });
       }
-      const m = kid(b.member); if (!m) return json({ ok: false, error: "Choose your child." });
+      const m = kid(b.member) ?? (act === "request" && !b.member ? kids[0] : undefined); if (!m) return json({ ok: false, error: "Choose your child." });
       const mid = s(m["Member ID"]), who = { fam: fk, family: s(m["Parent"]), mid, student: s(m["Student"]), school: m.school };
+      if (act === "extra") return json({ ok: true, ...(await efcExtra(m)) });
+      if (act === "request") { // the office actions it in AMA OS (Member Hub admin); nothing is texted or emailed
+        const what = s(b.what), d = (b.d ?? {}) as Row, need = REQ[what];
+        if (!need) return json({ ok: false, error: "Unknown request." });
+        const clean: Row = {}; for (const [k, v] of Object.entries(d).slice(0, 20)) clean[txt(k, 30)] = txt(v, 600);
+        const miss = need.f.filter((k) => !s(clean[k]).trim()); if (miss.length) return json({ ok: false, error: "Please fill in: " + miss.join(", ") + "." });
+        const n = await sql`select count(*)::int as n from ama_os.mh_requests where fam_key = ${fk} and at > now() - interval '1 day'`; if (n[0].n >= 20) return json({ ok: false, error: "That's a lot of requests today. Please call the front desk." });
+        await sql`insert into ama_os.mh_requests (fam_key, family, member_id, student, school, what, data) values (${fk}, ${who.family}, ${mid}, ${who.student}, ${m.school}, ${what}, ${sql.json(clean as never)})`;
+        return json({ ok: true, msg: need.msg });
+      }
       if (act === "watched") { // the grading video for their belt: opens that belt's bonus world in the game
         const v = await sql`select id, belt from ama_os.mh_belt_videos where id = ${int(b.video, 0, 2e12)} and archived_at is null`; if (!v.length) return json({ ok: false, error: "Video not found." });
         const e = await event(mid, fk, "video", "video:" + mid + ":" + v[0].id, { belt: beltIx(v[0].belt) });
@@ -247,10 +314,11 @@ Deno.serve(async (req) => {
       const vids = await sql`select id, programme, belt, title, url, notes, updated_by from ama_os.mh_belt_videos where archived_at is null order by programme, belt`;
       const ev = await sql`select e.at, e.kind, e.member_id, e.data, coalesce(p.student, '') as student from ama_os.mh_events e left join lateral (select student from ama_os.mh_practice x where x.member_id = e.member_id limit 1) p on true order by e.id desc limit 40`;
       const games = await sql`select count(*)::int as n from ama_os.mh_game`;
+      const reqs = await sql`select id, at, family, student, school, what, data, status, done_by from ama_os.mh_requests where status = 'new' or at > now() - interval '14 days' order by (status = 'new') desc, at desc limit 80`;
       const need = ev.filter((e) => !e.student).length ? new Set(ev.filter((e) => !e.student).map((e) => s(e.member_id))) : null;
       const byId: Record<string, string> = {};
       if (need) for (const m of await members()) if (need.has(s(m["Member ID"]))) byId[s(m["Member ID"])] = s(m["Student"]);
-      return json({ ok: true, settings: set, sessions: sess, practice: prac, videos: vids, events: ev.map((e) => ({ ...e, student: s(e.student) || byId[s(e.member_id)] || "" })), players: Number(games[0]?.n ?? 0), canOpen: can(me, "admin"), defaults: GAME_DEF, smsText: SMS_TEXT });
+      return json({ ok: true, settings: set, sessions: sess, practice: prac, videos: vids, events: ev.map((e) => ({ ...e, student: s(e.student) || byId[s(e.member_id)] || "" })), players: Number(games[0]?.n ?? 0), canOpen: can(me, "admin"), defaults: GAME_DEF, smsText: SMS_TEXT, requests: reqs });
     }
     if (act === "famfind") {
       const q = s(b.q).toLowerCase().trim(), qd = q.replace(/\D/g, ""), fams = new Map<string, { key: string; family: string; students: string[]; school: string }>();
@@ -276,6 +344,7 @@ Deno.serve(async (req) => {
       await audit("member hub view as family", { fam: fk });
       return json({ ok: true, token });
     }
+    if (act === "reqdone") { const r = await sql`update ama_os.mh_requests set status = ${b.undo ? "new" : "done"}, done_by = ${b.undo ? null : me.name}, done_at = ${b.undo ? null : new Date()} where id = ${int(b.id, 0, 2e12)} returning id`; return json({ ok: !!r.length }); }
     if (act === "revoke") { const r = await sql`update ama_os.mh_sessions set revoked_at = now(), revoked_by = ${me.name} where id = ${s(b.id)} and revoked_at is null returning id`; return json({ ok: !!r.length }); }
     if (act === "settings") {
       const cur = await settings(), g = (b.game ?? {}) as Row;
