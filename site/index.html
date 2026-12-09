@@ -3338,8 +3338,9 @@
       return sb.auth.getSession().then(function (r) {
         var s = r.data && r.data.session; if (!s) { show('stepEmail'); pkGate(); return; }
         var hdr = { Authorization: 'Bearer ' + s.access_token, apikey: C.supabaseAnonKey }; var su = getStep(); if (su) hdr['x-amaos-stepup'] = su; if (justSignedIn) { hdr['x-amaos-event'] = 'signin'; justSignedIn = false; }
-        return fetch(C.supabaseUrl + '/functions/v1/amaos-me', { method: 'POST', headers: hdr })
-          .then(function (res) { return res.json(); })
+        // 9 Dec 2026 (Mark): ask amaos-dash first (always running, so no start-up wait); amaos-me if that fails
+        var meUrl = function (u) { return fetch(C.supabaseUrl + '/functions/v1/' + u, { method: 'POST', headers: hdr }).then(function (res) { if (res.status >= 500) throw new Error('down'); return res.json(); }); };
+        return meUrl('amaos-dash?me=1').catch(function () { return meUrl('amaos-me'); })
           .then(function (j) {
             if (!j.ok && j.mfa) { msg(''); return startMfa(j.passkeys || 0); }
             if (!j.ok) { msg(j.error || 'Not allowed.', 'err'); sb.auth.signOut({ scope: 'local' }); show('stepEmail'); return; }

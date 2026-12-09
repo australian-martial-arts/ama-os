@@ -15,6 +15,7 @@ import { holdAction, holdList } from "../_shared/holds.ts";
 import { cancelAction, newMemberAction, trialCheckSave } from "../_shared/native.ts";
 import { absentList, cancelList, chaseList, privateList, stockItem, stockList, stockMove, cancelSent, newMemberList, referralList, requestAction, requestList, tab, day } from "../_shared/wave1.ts";
 import { dropSub, mySubs, notify, pushPublicKey, saveSub } from "../_shared/push.ts";
+import { whoAmI } from "../_shared/me.ts";
 import { approvalList, followupDone, followupList, hubReqList, printList, replyDone, replyList, replyUndo } from "../_shared/wave2.ts";
 import { absentFamilies, cancelsToAction, holdsToAction, needsReplyCheck, newMemberCalls, replyOpen } from "../_shared/flows.ts";
 import { myday, mydayQueues, type Parts } from "../_shared/myday.ts";
@@ -411,6 +412,7 @@ Deno.serve(async (req) => {
       (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime?.waitUntil(p); }
     return new Response(JSON.stringify(b), { status: s, headers: { ...c.headers, "content-type": "application/json" } }); };
   try {
+    if (new URL(req.url).searchParams.get("me") === "1") { tag = "me"; return await whoAmI(req, json); } // 9 Dec 2026 (Mark): sign-in "who am I" here, as this function is always warm
     const rk = req.headers.get("x-amaos-refresh");
     if (rk) {
       // The refresh key is kept in memory for 10 minutes, so a timer call can be answered without waiting for the database.
