@@ -12,6 +12,7 @@ import { can, cors, requireStaff, sha256, sql } from "../_shared/amaos.ts";
 import { efcGet, efcLoc } from "../_shared/efc.ts";
 import { groupsOf, members, type Row, s, ymdNow } from "../_shared/checkday.ts";
 import { famKey, famWallet, gameStars, starsCfg, studentGame } from "../_shared/stars.ts";
+import { key as secretKey } from "../_shared/keys.ts";
 
 const BUCKET = "amaos-member-videos";
 const BELTS = ["white", "yellow", "orange", "green", "blue", "purple", "brown", "red", "black"];
@@ -30,6 +31,20 @@ const beltIx = (name: unknown) => { const n = s(name).toLowerCase(); let best = 
 const txt = (v: unknown, n: number) => s(v).replace(/[\u0000-\u001f<>]/g, " ").replace(/\s+/g, " ").trim().slice(0, n);
 const int = (v: unknown, lo: number, hi: number) => Math.max(lo, Math.min(hi, Math.round(Number(v) || 0)));
 function newToken(n = 32) { const b = new Uint8Array(n); crypto.getRandomValues(b); return btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); }
+// 9 Dec 2026: signing in with the family's mobile and a 6-digit code by text (sent through GHL). Off until Mark approves the
+// wording (mh_settings.send_codes). Only a number already on a child's record in EFC gets a text, and only to a contact already in GHL.
+export const SMS_TEXT = "AMA Member Hub: your sign-in code is {code}. It expires in 10 minutes. If you didn't ask for this, you can ignore this message.";
+const e164 = (fk: string) => "+61" + fk;
+async function ghlSms(fk: string, message: string) { // the family's existing GHL contact (never creates one), then an SMS in that conversation
+  const tok = await secretKey("GHL_TOKEN"), H = { Authorization: "Bearer " + tok, Accept: "application/json", "content-type": "application/json" };
+  const f = await fetch("https://services.leadconnectorhq.com/contacts/search/duplicate?locationId=mJHWOMMUzCTf7U6UVESA&number=" + encodeURIComponent(e164(fk)), { headers: { ...H, Version: "2021-07-28" }, signal: AbortSignal.timeout(12000) });
+  if (!f.ok) return { ok: false, why: "GHL search " + f.status };
+  const cid = s((((await f.json()) as Row).contact as Row | undefined)?.id);
+  if (!cid) return { ok: false, why: "no GHL contact" };
+  const m = await fetch("https://services.leadconnectorhq.com/conversations/messages", { method: "POST", headers: { ...H, Version: "2021-04-15" }, body: JSON.stringify({ type: "SMS", contactId: cid, message }), signal: AbortSignal.timeout(12000) });
+  return m.ok ? { ok: true, why: "" } : { ok: false, why: "GHL send " + m.status };
+}
+function newCode6() { const b = new Uint32Array(1); crypto.getRandomValues(b); return String(b[0] % 1000000).padStart(6, "0"); }
 function newCode() { const b = new Uint32Array(1); crypto.getRandomValues(b); return String(b[0] % 100000000).padStart(8, "0"); }
 
 async function settings() {
@@ -102,6 +117,38 @@ Deno.serve(async (req) => {
       if (!r.length) { await sql`insert into ama_os.cache (key, data, at) values (${fk0}, ${sql.json({ n: 1 } as never)}, now()) on conflict (key) do update set data = jsonb_build_object('n', coalesce((ama_os.cache.data->>'n')::int, 0) + 1)`; return json({ ok: false, error: "That code didn't work. Ask the front desk for a new one." }); }
       const token = newToken();
       await sql`insert into ama_os.mh_sessions (token_hash, fam_key, family, via, device) values (${await sha256(token)}, ${r[0].fam_key}, ${r[0].family}, 'code', ${txt(b.device, 80)})`;
+      return json({ ok: true, token });
+    }
+
+    if (act === "signin") { const set = await settings(); return json({ ok: true, open: set.open, sms: set.open && set.sendCodes }); }
+    if (act === "textcode") { // a 6-digit code by text to a mobile on a child's record (lasts 10 minutes)
+      const set = await settings(), fk = famKey(b.mobile);
+      if (!set.open) return json({ ok: false, error: "The AMA Member Hub opens soon. We'll let you know when it's ready." });
+      if (!set.sendCodes) return json({ ok: false, error: "Signing in by text isn't switched on yet. Ask the front desk for a code." });
+      if (!fk || !/^4/.test(fk)) return json({ ok: false, error: "Type your mobile number, e.g. 0412 345 678." });
+      const lim = await sql`select count(*)::int as n, max(created_at) as last from ama_os.mh_codes where fam_key = ${fk} and created_by = 'Text' and created_at > now() - interval '1 hour'`;
+      if (lim[0].n >= 5) return json({ ok: false, error: "Too many codes for this number. Wait an hour, or ask the front desk." });
+      if (lim[0].last && Date.now() - new Date(lim[0].last as string).getTime() < 45000) return json({ ok: true, sent: true, again: true });
+      const all = await sql`select count(*)::int as n from ama_os.mh_codes where created_by = 'Text' and created_at > now() - interval '1 hour'`;
+      if (all[0].n >= 200) return json({ ok: false, error: "Signing in by text is busy. Please try again later or ask the front desk." });
+      const kids = await family(fk);
+      if (!kids.length) return json({ ok: false, error: "We couldn't find that number on a child's record. Use the mobile you gave AMA, or ask the front desk." });
+      const code = newCode6(), fam = s(kids[0]["Parent"]) || s(kids[0]["Student"]);
+      const r = await ghlSms(fk, SMS_TEXT.replace("{code}", code)).catch((e) => ({ ok: false, why: String((e as Error).message ?? e) }));
+      if (!r.ok) { console.error("member text", r.why); return json({ ok: false, error: "We couldn't send a text to that number just now. Ask the front desk for a code." }); }
+      await sql`insert into ama_os.mh_codes (code_hash, fam_key, family, created_by, expires_at) values (${await sha256("mht:" + fk + ":" + code)}, ${fk}, ${fam}, 'Text', now() + interval '10 minutes')`;
+      return json({ ok: true, sent: true });
+    }
+    if (act === "textsignin") {
+      const set = await settings(), fk = famKey(b.mobile), code = s(b.code).replace(/\D/g, "");
+      if (!set.open) return json({ ok: false, error: "The AMA Member Hub opens soon." });
+      const fkey = "mh_textfail_" + fk, f = fk ? await sql`select data from ama_os.cache where key = ${fkey} and at > now() - interval '15 minutes'` : [];
+      if (f.length && Number((f[0].data as Row).n ?? 0) >= 6) return json({ ok: false, error: "Too many tries. Ask for a new code in 15 minutes." });
+      const r = fk && code.length === 6 ? await sql`update ama_os.mh_codes set used_at = now() where code_hash = ${await sha256("mht:" + fk + ":" + code)} and used_at is null and expires_at > now() returning fam_key, family` : [];
+      if (!r.length) { if (fk) await sql`insert into ama_os.cache (key, data, at) values (${fkey}, ${sql.json({ n: 1 } as never)}, now()) on conflict (key) do update set data = jsonb_build_object('n', coalesce((ama_os.cache.data->>'n')::int, 0) + 1)`;
+        return json({ ok: false, error: "That code didn't work. Check the text, or ask for a new code." }); }
+      const token = newToken();
+      await sql`insert into ama_os.mh_sessions (token_hash, fam_key, family, via, device) values (${await sha256(token)}, ${r[0].fam_key}, ${r[0].family}, 'text', ${txt(b.device, 80)})`;
       return json({ ok: true, token });
     }
 
@@ -203,7 +250,7 @@ Deno.serve(async (req) => {
       const need = ev.filter((e) => !e.student).length ? new Set(ev.filter((e) => !e.student).map((e) => s(e.member_id))) : null;
       const byId: Record<string, string> = {};
       if (need) for (const m of await members()) if (need.has(s(m["Member ID"]))) byId[s(m["Member ID"])] = s(m["Student"]);
-      return json({ ok: true, settings: set, sessions: sess, practice: prac, videos: vids, events: ev.map((e) => ({ ...e, student: s(e.student) || byId[s(e.member_id)] || "" })), players: Number(games[0]?.n ?? 0), canOpen: can(me, "admin"), defaults: GAME_DEF });
+      return json({ ok: true, settings: set, sessions: sess, practice: prac, videos: vids, events: ev.map((e) => ({ ...e, student: s(e.student) || byId[s(e.member_id)] || "" })), players: Number(games[0]?.n ?? 0), canOpen: can(me, "admin"), defaults: GAME_DEF, smsText: SMS_TEXT });
     }
     if (act === "famfind") {
       const q = s(b.q).toLowerCase().trim(), qd = q.replace(/\D/g, ""), fams = new Map<string, { key: string; family: string; students: string[]; school: string }>();
@@ -234,9 +281,11 @@ Deno.serve(async (req) => {
       const cur = await settings(), g = (b.game ?? {}) as Row;
       const open = b.open === undefined ? cur.open : !!b.open;
       if (open !== cur.open && !can(me, "admin")) return json({ ok: false, error: "Only an admin can open or close the Member Hub." }, 403);
+      const sendCodes = b.sendCodes === undefined ? cur.sendCodes : !!b.sendCodes;
+      if (sendCodes !== cur.sendCodes && !can(me, "admin")) return json({ ok: false, error: "Only an admin can switch sign-in texts on or off." }, 403);
       const game = { start: int(g.start ?? cur.game.start, 1, 100), perClass: int(g.perClass ?? cur.game.perClass, 1, 100), worldStarEvery: int(g.worldStarEvery ?? cur.game.worldStarEvery, 5, 500), bossStars: int(g.bossStars ?? cur.game.bossStars, 0, 50), weekCap: int(g.weekCap ?? cur.game.weekCap, 0, 20) };
-      await sql`update ama_os.mh_settings set is_open = ${open}, game = ${sql.json(game as never)}, updated_by = ${me.name}, updated_at = now() where id = 1`;
-      await audit("member hub settings", { open, game });
+      await sql`update ama_os.mh_settings set is_open = ${open}, send_codes = ${sendCodes}, game = ${sql.json(game as never)}, updated_by = ${me.name}, updated_at = now() where id = 1`;
+      await audit("member hub settings", { open, sendCodes, game });
       return json({ ok: true });
     }
     if (act === "video") { // add or change a grading video for a programme and belt; archive one (never deleted)

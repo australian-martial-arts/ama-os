@@ -87,23 +87,53 @@
     const r = await fetch(URL_, { method: 'POST', headers: { 'content-type': 'application/json', apikey: CFG.supabaseAnonKey || '', Authorization: 'Bearer ' + (CFG.supabaseAnonKey || '') },
       body: JSON.stringify(Object.assign({ act, t: token }, body || {})) });
     const j = await r.json().catch(() => ({ ok: false, error: 'No internet just now.' }));
-    if (j.signedOut && act !== 'redeem') { signedOut(j.error); throw new Error(j.error); }
+    if (j.signedOut && !['redeem', 'signin', 'textcode', 'textsignin'].includes(act)) { signedOut(j.error); throw new Error(j.error); }
     return j;
   }
   function signedOut(why) { localStorage.removeItem(TOK); token = ''; ME = null; if (PREVIEW) { app.innerHTML = '<div class="card center"><h2>Preview ended</h2><p class="sub">Start a new preview from AMA OS.</p></div>'; $('nav').hidden = true; return; } signIn(why); }
 
-  /* ---------- sign in ---------- */
-  function signIn(why) {
+  /* ---------- sign in: mobile number and a texted code (when switched on), or a code from the front desk ---------- */
+  const device = () => (navigator.userAgent.match(/iPhone|iPad|Android|Windows|Mac/) || ['Phone'])[0];
+  const done = (j) => { token = j.token; localStorage.setItem(TOK, token); load(); };
+  let SMS = null, MOB = '';
+  async function signIn(why) {
     $('nav').hidden = true; $('hdr').textContent = 'AMA families';
-    app.innerHTML = '<div class="card"><h2>Welcome to the AMA Member Hub</h2><p class="sub">See your child’s belt and classes, watch their grading video, send practice videos to their instructor and play Dojo Quest.</p>' +
+    if (SMS === null) { app.innerHTML = '<p class="sub">Loading…</p>'; const j = await api('signin').catch(() => null); SMS = !!(j && j.sms); }
+    if (SMS) textStep1(why); else deskCode(why);
+  }
+  const intro = '<h2>Welcome to the AMA Member Hub</h2><p class="sub">See your child\u2019s belt and classes, watch their grading video, send practice videos to their instructor and play Dojo Quest.</p>';
+  function textStep1(why) {
+    app.innerHTML = '<div class="card">' + intro + '<label for="mob" style="font-weight:800">Your mobile number</label><input type="tel" id="mob" class="mt" inputmode="tel" autocomplete="tel" placeholder="0412 345 678" value="' + esc(MOB) + '" style="font-size:22px">' +
+      '<p class="sub mt" id="err" style="color:#ff9a92">' + esc(why || '') + '</p><button class="btn" id="go" style="width:100%">Text me a code</button>' +
+      '<p class="sub mt">Use the mobile number you gave AMA when your child joined. We\u2019ll text you a 6-digit code. You only sign in once on this phone.</p><p class="center"><button class="btn alt sm" id="desk">I have a code from the front desk</button></p></div>';
+    const go = async () => { const m = $('mob').value.replace(/[^\d+]/g, ''); if (m.replace(/\D/g, '').length < 9) { $('err').textContent = 'Type your mobile number, e.g. 0412 345 678.'; return; }
+      $('go').disabled = true; $('go').textContent = 'Sending…'; const j = await api('textcode', { mobile: m }).catch(() => ({ ok: false, error: 'No internet just now.' }));
+      $('go').disabled = false; $('go').textContent = 'Text me a code'; if (!j.ok) { $('err').textContent = j.error || 'That didn\u2019t work.'; return; } MOB = m; textStep2(); };
+    $('go').onclick = go; $('mob').onkeydown = (e) => { if (e.key === 'Enter') go(); }; $('desk').onclick = () => deskCode(); $('mob').focus();
+  }
+  function textStep2(why) {
+    app.innerHTML = '<div class="card"><h2>Check your texts</h2><p class="sub">We sent a 6-digit code to ' + esc(MOB) + '. It lasts 10 minutes.</p>' +
+      '<label for="code" style="font-weight:800">Code</label><input type="tel" id="code" class="code mt" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="000000">' +
+      '<p class="sub mt" id="err" style="color:#ff9a92">' + esc(why || '') + '</p><button class="btn" id="go" style="width:100%">Sign in</button>' +
+      '<p class="row mt" style="justify-content:space-between"><button class="btn alt sm" id="back">Change number</button><button class="btn alt sm" id="again" disabled>Send again in 45s</button></p></div>';
+    let left = 45; const tick = setInterval(() => { const b = $('again'); if (!b) return clearInterval(tick); if (--left <= 0) { clearInterval(tick); b.disabled = false; b.textContent = 'Send it again'; } else b.textContent = 'Send again in ' + left + 's'; }, 1000);
+    const go = async () => { const code = $('code').value.replace(/\D/g, ''); if (code.length !== 6) { $('err').textContent = 'Type the 6 numbers from the text.'; return; }
+      $('go').disabled = true; const j = await api('textsignin', { mobile: MOB, code, device: device() }).catch(() => ({ ok: false, error: 'No internet just now.' }));
+      $('go').disabled = false; if (!j.ok) { $('err').textContent = j.error || 'That didn\u2019t work.'; return; } clearInterval(tick); done(j); };
+    $('go').onclick = go; $('code').oninput = () => { if ($('code').value.replace(/\D/g, '').length === 6) go(); };
+    $('back').onclick = () => { clearInterval(tick); textStep1(); };
+    $('again').onclick = async () => { $('again').disabled = true; const j = await api('textcode', { mobile: MOB }).catch(() => ({ ok: false, error: 'No internet just now.' })); clearInterval(tick); textStep2(j.ok ? 'Sent again.' : j.error); };
+    $('code').focus();
+  }
+  function deskCode(why) {
+    app.innerHTML = '<div class="card">' + intro +
       '<label for="code" style="font-weight:800">Your 8-digit code from the front desk</label><input type="tel" id="code" class="code mt" inputmode="numeric" maxlength="9" autocomplete="one-time-code" placeholder="00000000">' +
       '<p class="sub mt" id="err" style="color:#ff9a92">' + esc(why || '') + '</p><button class="btn" id="go" style="width:100%">Sign in</button>' +
-      '<p class="sub mt">No code? Ask at the front desk next class. You only sign in once on this phone.</p></div>';
+      (SMS ? '<p class="center mt"><button class="btn alt sm" id="txt">Sign in with my mobile number instead</button></p>' : '<p class="sub mt">No code? Ask at the front desk next class. You only sign in once on this phone.</p>') + '</div>';
     const go = async () => { const code = $('code').value.replace(/\D/g, ''); if (code.length !== 8) { $('err').textContent = 'Type the 8 numbers from your code.'; return; }
-      $('go').disabled = true; const j = await api('redeem', { code, device: (navigator.userAgent.match(/iPhone|iPad|Android|Windows|Mac/) || ['Phone'])[0] }).catch(() => ({ ok: false, error: 'No internet just now.' }));
-      $('go').disabled = false; if (!j.ok) { $('err').textContent = j.error || 'That didn’t work.'; return; }
-      token = j.token; localStorage.setItem(TOK, token); load(); };
-    $('go').onclick = go; $('code').onkeydown = (e) => { if (e.key === 'Enter') go(); };
+      $('go').disabled = true; const j = await api('redeem', { code, device: device() }).catch(() => ({ ok: false, error: 'No internet just now.' }));
+      $('go').disabled = false; if (!j.ok) { $('err').textContent = j.error || 'That didn\u2019t work.'; return; } done(j); };
+    $('go').onclick = go; $('code').onkeydown = (e) => { if (e.key === 'Enter') go(); }; if ($('txt')) $('txt').onclick = () => textStep1();
   }
 
   /* ---------- the app ---------- */
