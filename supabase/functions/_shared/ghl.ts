@@ -296,3 +296,24 @@ export async function ghlProbe() {
   }
   return out;
 }
+
+/** 9 Dec 2026 (Mark): AMA's GHL media library (files and folders), listed into ama_os.cache 'ghl_media' so the curriculum pages
+ *  can be found and copied. Names, folders, types and links only. */
+export async function ghlMediaList() {
+  const all: Record<string, unknown>[] = [];
+  for (const type of ["folder", "file"]) {
+    for (let off = 0; off < 5000; off += 100) {
+      const u = new URL(BASE + "/medias/files");
+      for (const [k, v] of Object.entries({ altId: LOCATION, altType: "location", type, limit: "100", offset: String(off), sortBy: "createdAt", sortOrder: "desc" })) u.searchParams.set(k, v);
+      const r = await fetch(u, { headers: { Authorization: "Bearer " + (await token()), Version: VERSION, Accept: "application/json" }, signal: AbortSignal.timeout(15000) });
+      if (!r.ok) throw new Error("GHL media " + r.status);
+      const j = await r.json(), f = (j.files ?? []) as Record<string, unknown>[];
+      for (const x of f) all.push({ id: x._id ?? x.id, name: x.name, type: x.type, parent: x.parentId ?? "", url: x.url ?? "", size: x.size ?? x.contentLength ?? 0, mime: x.contentType ?? x.mimeType ?? "", at: x.createdAt ?? "" });
+      if (f.length < 100) break;
+    }
+  }
+  await sql`insert into ama_os.cache (key, data, at) values ('ghl_media', ${sql.json({ files: all } as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`;
+  const folders: Record<string, string> = {}; all.filter((x) => x.type === "folder").forEach((x) => { folders[String(x.id)] = String(x.name); });
+  const byFolder: Record<string, number> = {}; all.filter((x) => x.type !== "folder").forEach((x) => { const k = folders[String(x.parent)] ?? (x.parent ? "?" : "(top)"); byFolder[k] = (byFolder[k] ?? 0) + 1; });
+  return { n: all.length, folders: Object.values(folders), byFolder };
+}
