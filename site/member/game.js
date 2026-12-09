@@ -103,7 +103,7 @@
     if (kind === 'power') { P.rh = [20 + 46 * s, -98]; P.sh = [8 * s, -100]; }
     if (kind === 'kick') { P.rf = [15 + 48 * s, -60 * s]; P.lh = [0, -92]; }
     if (kind === 'block' || kind === 'counter') { P.lh = [16, -116]; P.rh = [22, -108]; if (kind === 'counter' && p > .5) P.rh = [60, -100]; }
-    if (kind === 'spin') { const a = p * Math.PI * 2; P.rf = [Math.cos(a) * 58, -62 + Math.sin(a) * 30 - 20 * s]; P.lh = [-20, -104]; P.rh = [24, -104]; }
+    if (kind === 'spin') { const a = p * Math.PI * 4; P.rf = [Math.cos(a) * 58, -62 + Math.sin(a) * 30 - 20 * s]; P.lh = [-20, -104]; P.rh = [24, -104]; }
     if (kind === 'fly') { P.lift = 46 * s; P.rf = [15 + 58 * s, -66]; P.lf = [-10, -30 * s]; P.lh = [-18, -100]; P.rh = [10, -106]; }
     if (kind === 'combo') { const k = Math.floor(p * 3) % 3, q = (p * 3) % 1, t = Math.sin(q * Math.PI); if (k === 1) P.rf = [15 + 50 * t, -62 * t]; else P.rh = [20 + 40 * t, -100 + (k === 2 ? -10 : 0)]; }
     if (kind === 'hit') { P.sh = [-12, -98]; P.head = [-16, -113]; P.lh = [-4, -84]; }
@@ -382,7 +382,17 @@
       if (S.day) for (const d of FXP.dust) { d.y -= 6 * d.v * dt; d.x += Math.sin(t * .6 + d.p) * 4 * dt; if (d.y < WY + WH) d.y = WY + WH + 150; g.fillStyle = 'rgba(255,240,200,' + (.25 + .3 * Math.sin(t + d.p)) + ')'; g.fillRect(d.x, d.y, 1.5, 1.5); }
     }
     const MOVES = { punch: { dur: .2, reach: 64, dmg: 10, at: .45 }, kick: { dur: .3, reach: 78, dmg: 15, at: .5 }, jab: { dur: .15, reach: 62, dmg: 8, at: .4 } }; // 9 Dec 2026: quicker and harder hitting (fights were too slow)
-    const SPM = { kick: { dur: .42, reach: 90, dmg: 24 }, jab: { dur: .5, reach: 70, dmg: 10, multi: 3 }, power: { dur: .45, reach: 76, dmg: 30 }, spin: { dur: .55, reach: 92, dmg: 27 }, counter: { dur: .5, reach: 76, dmg: 24 }, fly: { dur: .78, reach: 46, dmg: 32, fly: 1 }, combo: { dur: .7, reach: 86, dmg: 12, multi: 3 } };
+    /* 9 Dec 2026 (Tate: make every special feel special): each special has its own movement (go: [speed, from, to] as parts of
+       the move), a hit window (win), hits (multi), a colour, a big call-out and its own effect (spFx). While a special runs the
+       fighter can't be hurt. around: hits both sides. charge: stands still, powering up, for that part of the move. */
+    const SPM = {
+      kick: { dur: .55, reach: 70, dmg: 26, go: [460, 0, .42], win: [.22, .6], c: '#ffc83d' },
+      jab: { dur: .62, reach: 74, dmg: 8, multi: 5, go: [220, 0, .9], win: [.08, .95], c: '#9fdcff' },
+      power: { dur: .85, reach: 92, dmg: 36, go: [820, .45, .62], win: [.5, .78], charge: .45, c: '#ff8a1f' },
+      spin: { dur: .8, reach: 74, dmg: 20, multi: 3, go: [430, 0, 1], win: [.05, 1], around: 1, c: '#b9f3ff' },
+      counter: { dur: .75, reach: 130, dmg: 28, win: [.5, .72], around: 1, shield: .5, c: '#7fb8ff' },
+      fly: { dur: .78, reach: 46, dmg: 32, go: [640, 0, .85], vy: 6, win: [.12, 1], end: 1, c: '#ffc83d' },
+      combo: { dur: .95, reach: 68, dmg: 12, multi: 4, go: [540, 0, .9], win: [.05, 1], c: '#ff5a2a' } };
     const mkF = (c, x, f, belt, cpu) => ({ c, x, y: 0, vy: 0, f, belt, hp: 100, max: 100, act: 'idle', t: 0, dur: 0, cd: 0, meter: 0, cpu, blocking: false, wt: 0, dash: 0, combo: 0, lastHit: -9, best: 0, taken: 0 });
     /* 9 Dec 2026 (Tate: better phone controls): a thumb joystick (drag left/right to move, flick up to jump, flick fast sideways to dash),
        big arcade buttons on the right that work at the same time as the joystick, a buzz on each press where the phone allows it, and a
@@ -447,7 +457,8 @@
     function act(p, k, F) {
       if (F.end || F.intro > 0 || p.act === 'down' || (p.dur && p.t < p.dur) || p.cd > 0) return;
       if (k === 'jump') { if (p.y === 0) p.vy = 9; return; }
-      if (k === 'special') { if (p.meter < 100) return; p.meter = 0; const mv = SPM[p.c.sp] || SPM.kick; p.act = p.c.sp; p.t = 0; p.dur = mv.dur; p.hits = 0; p.mv = { ...mv, sp: 1 }; if (mv.fly) { p.vy = Math.max(p.vy, 6); p.flyId = Math.random(); p.dash = 0; } return; }
+      if (k === 'special') { if (p.meter < 100) return; p.meter = 0; const mv = SPM[p.c.sp] || SPM.kick; p.act = p.c.sp; p.t = 0; p.dur = mv.dur; p.hits = 0; p.mv = { ...mv, sp: 1 }; p.spId = Math.random(); p.spT = -9; p.dash = 0; if (mv.vy) p.vy = Math.max(p.vy, mv.vy);
+        (F.rings = F.rings || []).push({ x: p.x, y: FLOOR - 80, r: 20, v: 260, t: .35, c: mv.c }); if (!p.cpu) F.fx.push({ x: W / 2, y: 112, t: 1.1, txt: MOVENAME[p.act].toUpperCase() + '!', c: mv.c, big: 1, key: 'sp' }); beep(520, .06); return; }
       const mv = MOVES[k === 'punch' && p.c.spd >= 4 ? 'jab' : k]; p.act = k; p.t = 0; p.dur = mv.dur * (1.15 - p.c.spd * .05); p.hits = 0; p.mv = mv;
     }
     function loop(now) { const F = fight; if (!F) return; let dt = Math.min(.05, (now - F.last) / 1000); F.last = now;
@@ -456,16 +467,39 @@
       F.fx = F.fx.filter((x) => (x.t -= Math.max(dt, .016)) > 0);
       if (F.intro > 0) F.intro -= dt; else if (!F.end) step(F, dt); else if (F.slow > 0) { for (const p of [F.a, F.b]) { if (p.y > 0 || p.vy > 0) { p.y += p.vy; p.vy -= 28 * dt; if (p.y <= 0) { p.y = 0; p.vy = 0; } } } }
       render(F); F.raf = requestAnimationFrame(loop); }
-    /* 9 Dec 2026 (Tate): the flying side kick really flies: a big jump across the screen with a trail, hitting on the way */
-    const FLYV = 640;
-    function flyMove(p, S, dt) { const fr = p.t / p.dur; p.x += p.f * FLYV * (fr < .85 ? 1 : .4) * dt; p.x = Math.max(40, Math.min(W - 40, p.x));
-      if (((S.clock * 60) | 0) % 2 === 0) S.fx.push({ ghost: 1, x: p.x, y: p.y, f: p.f, c: p.c, t: .18, act: 'fly' }); return fr; }
+    const spGap = (p) => p.dur * (p.mv.win[1] - p.mv.win[0]) / (p.mv.multi || 1) * .7;
+    function spMove(p, S, dt, q) { const mv = p.mv, fr = p.t / p.dur;
+      if (mv.go && fr >= mv.go[1] && fr <= mv.go[2] && !(q && (q.x - p.x) * p.f < 52 && (q.x - p.x) * p.f > -10)) { p.x += p.f * mv.go[0] * dt; p.x = Math.max(40, Math.min(W - 40, p.x));
+        if (((S.clock * 60) | 0) % 2 === 0) S.fx.push({ ghost: 1, x: p.x, y: p.y, f: p.f, c: p.c, t: .18, act: p.act, col: mv.c }); }
+      if (mv.charge && fr < mv.charge) S.shake = Math.max(S.shake, 1.5);
+      if (mv.charge && fr >= mv.charge && !p.spBoom) { p.spBoom = p.spId; (S.rings = S.rings || []).push({ x: p.x + p.f * 60, y: FLOOR - 90, r: 10, v: 520, t: .4, c: mv.c }); S.shake = 9; }
+      if (mv.shield && fr >= mv.shield && p.spBoom !== p.spId) { p.spBoom = p.spId; (S.rings = S.rings || []).push({ x: p.x, y: FLOOR - 80, r: 20, v: 600, t: .45, c: mv.c }); S.shake = 8; }
+      return fr; }
+    /* the look of each special, drawn over the fighters */
+    function spFx(g, p, S, noRings) {
+      const rg = noRings ? [] : S.rings || []; for (let i = rg.length - 1; i >= 0; i--) { const r = rg[i]; r.t -= 1 / 60; r.r += r.v / 60; if (r.t <= 0) { rg.splice(i, 1); continue; }
+        g.globalAlpha = Math.min(1, r.t * 3); g.strokeStyle = r.c; g.lineWidth = 6; g.shadowColor = r.c; g.shadowBlur = 16; g.beginPath(); g.ellipse(r.x, r.y, r.r, r.r * .55, 0, 0, 7); g.stroke(); g.shadowBlur = 0; g.globalAlpha = 1; }
+      if (!p || !p.dur || !p.mv || !p.mv.sp) return;
+      const mv = p.mv, fr = p.t / p.dur, c = mv.c, sc = 1.15, cy = FLOOR - (70 + p.y) * sc, t = S.clock || 0, k = p.act;
+      g.save(); g.shadowColor = c; g.shadowBlur = 18;
+      if (k === 'power' && fr < mv.charge) { const a = fr / mv.charge; g.globalAlpha = .35 + .3 * Math.sin(t * 40); g.fillStyle = c; g.beginPath(); g.ellipse(p.x, cy, 38 + 34 * a, 70 + 30 * a, 0, 0, 7); g.fill();
+        g.globalAlpha = .9; for (let i = 0; i < 8; i++) { const an = t * 6 + i * .8, rr = 70 - 50 * ((t * 2 + i / 8) % 1); g.fillRect(p.x + Math.cos(an) * rr, cy + Math.sin(an) * rr * 1.3, 4, 4); } }
+      if (k === 'jab') { g.strokeStyle = '#e8f7ff'; g.lineWidth = 3; for (let n = 0; n < 2; n++) { let x = p.x + p.f * 62, y = FLOOR - 115 * sc + (n ? 8 : -6); g.beginPath(); g.moveTo(x, y);
+          for (let i = 0; i < 5; i++) { x += p.f * 14; y += (Math.random() - .5) * 22; g.lineTo(x, y); } g.stroke(); } }
+      if (k === 'spin') { g.strokeStyle = c; g.lineWidth = 5; g.globalAlpha = .75; for (let i = 0; i < 3; i++) { const a0 = t * 14 + i * 2.1; g.beginPath(); g.ellipse(p.x, cy - 10 + i * 18, 58 - i * 6, 18, 0, a0, a0 + 2.2); g.stroke(); } }
+      if (k === 'counter' && fr < mv.shield) { g.globalAlpha = .55 + .2 * Math.sin(t * 30); g.strokeStyle = c; g.fillStyle = 'rgba(127,184,255,.18)'; g.lineWidth = 5; g.beginPath();
+        for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3 + Math.PI / 6; g.lineTo(p.x + p.f * 34 + Math.cos(a) * 30, cy - 20 + Math.sin(a) * 62); } g.closePath(); g.fill(); g.stroke(); }
+      if (k === 'combo') { for (let i = 0; i < 10; i++) { const b = Math.random(); g.globalAlpha = .7 * (1 - b); g.fillStyle = b < .4 ? '#ffd23d' : b < .7 ? '#ff7a1f' : '#e8433a'; g.beginPath(); g.arc(p.x - p.f * (10 + b * 90), cy + (Math.random() - .5) * 70, 6 + 10 * (1 - b), 0, 7); g.fill(); } }
+      if (k === 'fly' || k === 'kick') { const n = k === 'fly' ? 1 : (fr > .3 && fr < .6 ? 1 : 0); if (n) { g.globalAlpha = .8; g.strokeStyle = c; g.lineWidth = 4; for (let i = 0; i < 4; i++) { const yy = cy - 30 + i * 16; g.beginPath(); g.moveTo(p.x - p.f * (30 + i * 6), yy); g.lineTo(p.x - p.f * (110 + i * 20), yy); g.stroke(); } } }
+      g.restore(); g.globalAlpha = 1;
+    }
     function step(F, dt) {
       F.time -= dt; const A = F.a, B = F.b, L = F.L;
-      for (const p of [A, B]) { const q = p === A ? B : A; p.cd = Math.max(0, p.cd - dt); if (p.act !== 'down' && !(p.dur && p.mv && p.mv.fly)) p.f = q.x > p.x ? 1 : -1;
+      for (const p of [A, B]) { const q = p === A ? B : A; p.cd = Math.max(0, p.cd - dt); if (p.act !== 'down' && !(p.dur && p.mv && p.mv.sp)) p.f = q.x > p.x ? 1 : -1;
         if (p.y > 0 || p.vy > 0) { p.y += p.vy; p.vy -= 28 * dt; if (p.y <= 0) { p.y = 0; p.vy = 0; } }
-        if (p.dur && p.mv.fly) { p.t += dt; const fr = flyMove(p, F, dt), d = (q.x - p.x) * p.f;
-          if (!p.hits && fr > .12 && d > -10 && d < 70) { p.hits = 1; strike(p, q, { ...p.mv, reach: 80 }, F); p.x = q.x - p.f * 60; p.t = Math.max(p.t, p.dur * .85); }
+        if (p.dur && p.mv.sp) { p.t += dt; const mv = p.mv, fr = spMove(p, F, dt, q), d = (q.x - p.x) * p.f, multi = mv.multi || 1;
+          if (fr >= mv.win[0] && fr <= mv.win[1] && p.hits < multi && F.clock - p.spT >= spGap(p) && (mv.around ? Math.abs(q.x - p.x) < mv.reach + 20 : d > -20 && d < mv.reach + 20)) {
+            p.hits++; p.spT = F.clock; strike(p, q, { ...mv, reach: mv.reach + 40 }, F); if (mv.end) { p.x = q.x - p.f * 60; p.t = Math.max(p.t, p.dur * .85); } }
           if (p.t >= p.dur) { p.dur = 0; p.act = 'idle'; p.cd = .08; } }
         else if (p.dur) { p.t += dt; const mv = p.mv, fr = p.t / p.dur, multi = mv.multi || 1;
           for (let h = p.hits; h < multi; h++) { const at = mv.sp ? (h + .5) / multi : mv.at; if (fr >= at) { p.hits = h + 1; strike(p, q, mv, F); } else break; }
@@ -493,7 +527,8 @@
       if (A.hp <= 0 || B.hp <= 0 || F.time <= 0) finish(F, B.hp <= 0 || (F.time <= 0 && A.hp / A.max > B.hp / B.max));
     }
     function strike(p, q, mv, F) {
-      if (Math.abs(p.x - q.x) > mv.reach + 10 || q.act === 'down' || Math.abs(p.y - q.y) > (mv.fly ? 140 : 60)) return;
+      if (q.dur && q.mv && q.mv.sp) { F.sparks.push({ x: q.x - q.f * 20, y: FLOOR - 100, t: .2, c: q.mv.c }); return; }
+      if (Math.abs(p.x - q.x) > mv.reach + 10 || q.act === 'down' || Math.abs(p.y - q.y) > (mv.sp ? 140 : 60)) return;
       let dmg = mv.dmg * (.7 + p.c.pow * .12) * (1.15 - q.c.def * .07);
       const now = F.clock; p.combo = now - p.lastHit < .9 ? p.combo + 1 : 1; p.lastHit = now; p.best = Math.max(p.best, p.combo); dmg *= 1 + Math.min(p.combo - 1, 6) * .12;
       if (q.blocking && !(mv.sp && p.act === 'counter')) { dmg *= .2; p.combo = 0; F.sparks.push({ x: q.x - q.f * 20, y: FLOOR - 100, t: .2, c: '#9fd2ff' }); }
@@ -513,7 +548,7 @@
     function render(F) {
       const g = F.g, k = F.cv.width / W; g.setTransform(k, 0, 0, k, (Math.random() - .5) * F.shake * k, 0); g.drawImage(BG, 0, 0); bgFx(g);
       for (const x of F.fx) if (x.ghost) { g.globalAlpha = x.t * 3; drawFig(g, { ...(x.c === F.a.c ? F.a : F.b), x: x.x, ...(x.act ? { y: x.y, f: x.f, act: x.act, t: .5, dur: 1 } : { act: 'walk', dur: 0 }), blocking: false }, F); g.globalAlpha = 1; }
-      drawFig(g, F.b, F); drawFig(g, F.a, F);
+      drawFig(g, F.b, F); drawFig(g, F.a, F); spFx(g, F.a, F); spFx(g, F.b, F, 1);
       for (const o of F.orbs) { const gl = 10 + Math.sin(F.clock * 8) * 4; g.fillStyle = o.k === 'hp' ? '#5ee08a' : '#ffc83d'; g.shadowColor = g.fillStyle; g.shadowBlur = gl; g.beginPath(); g.arc(o.x, o.y, 13, 0, 7); g.fill(); g.shadowBlur = 0; g.fillStyle = '#0008'; g.font = '900 14px system-ui'; g.textAlign = 'center'; g.fillText(o.k === 'hp' ? '+' : '\u2605', o.x, o.y + 5); }
       for (const s of F.sparks) { g.fillStyle = s.c; g.globalAlpha = Math.min(1, s.t * 4); g.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, r = i % 2 ? 8 : 20; g.lineTo(s.x + Math.cos(a) * r, s.y + Math.sin(a) * r); } g.fill(); g.globalAlpha = 1; }
       const seen = {}; g.textAlign = 'center';
@@ -597,7 +632,7 @@
     function rushStep(R, dt) {
       const A = R.a; R.clock += dt; A.cd = Math.max(0, A.cd - dt);
       if (A.y > 0 || A.vy > 0) { A.y += A.vy; A.vy -= 28 * dt; if (A.y <= 0) { A.y = 0; A.vy = 0; } }
-      if (A.dur && A.mv.fly) { A.t += dt; if (flyMove(A, R, dt) > .1) rushStrike(R, A, A.mv); if (A.t >= A.dur) { A.dur = 0; A.act = 'idle'; A.cd = .05; } }
+      if (A.dur && A.mv.sp) { A.t += dt; const fr = spMove(A, R, dt, null); if (fr >= A.mv.win[0] && fr <= A.mv.win[1]) rushStrike(R, A, A.mv); if (A.t >= A.dur) { A.dur = 0; A.act = 'idle'; A.cd = .05; } }
       else if (A.dur) { A.t += dt; const mv = A.mv, fr = A.t / A.dur, multi = mv.multi || 1;
         for (let h = A.hits; h < multi; h++) { const at = mv.sp ? (h + .5) / multi : mv.at; if (fr >= at) { A.hits = h + 1; rushStrike(R, A, mv); } else break; }
         if (A.t >= A.dur) { A.dur = 0; A.act = 'idle'; A.cd = .05; } }
@@ -617,7 +652,7 @@
         if (e.act === 'hit') { if ((e.ht -= dt) <= 0) e.act = 'idle'; continue; }
         const d = A.x - e.x; e.f = d > 0 ? 1 : -1; e.atk -= dt;
         if (e.dur) { e.t += dt; if (!e.hits && e.t / e.dur >= e.mv.at) { e.hits = 1;
-            if (Math.abs(A.x - e.x) < e.mv.reach + 8 && A.dash <= 0 && A.act !== 'down' && Math.abs(A.y - e.y) < 60) { A.hp -= e.dmgv; A.taken += e.dmgv; A.act = 'hit'; A.ht = .2; A.dur = 0; A.combo = 0; A.x += e.f * 16; R.shake = 5; R.hs = .04; beep(140, .08);
+            if (Math.abs(A.x - e.x) < e.mv.reach + 8 && A.dash <= 0 && A.act !== 'down' && !(A.dur && A.mv && A.mv.sp) && Math.abs(A.y - e.y) < 60) { A.hp -= e.dmgv; A.taken += e.dmgv; A.act = 'hit'; A.ht = .2; A.dur = 0; A.combo = 0; A.x += e.f * 16; R.shake = 5; R.hs = .04; beep(140, .08);
               R.sparks.push({ x: A.x - e.f * 10, y: FLOOR - 95, t: .25, c: '#ff9a92' }); } }
           if (e.t >= e.dur) { e.dur = 0; e.act = 'idle'; e.atk = Math.max(.5, 1.5 - R.wave * .06) + Math.random() * .6; } continue; }
         if (Math.abs(d) > 60) { e.x += e.f * e.spd * 60 * dt; e.act = 'walk'; e.wt += dt; }
@@ -634,18 +669,20 @@
     function rushStrike(R, p, mv) {
       let hit = 0;
       for (const e of R.en) {
-        if (e.fly || e.act === 'down' || e.hp <= 0 || (mv.fly && e.fk === p.flyId)) continue;
-        const d = (e.x - p.x) * p.f; if (d < -24 || d > mv.reach + 12 || Math.abs(p.y - e.y) > (mv.fly ? 140 : 70)) continue;
-        if (mv.fly) e.fk = p.flyId;
+        if (e.fly || e.act === 'down' || e.hp <= 0) continue;
+        if (mv.sp && e.fk === p.spId && (e.fkN >= (mv.multi || 1) || R.clock - e.fkT < spGap(p))) continue;
+        const d = (e.x - p.x) * p.f; if ((mv.around ? Math.abs(e.x - p.x) > mv.reach + 12 : d < -24 || d > mv.reach + 12) || Math.abs(p.y - e.y) > (mv.sp ? 140 : 70)) continue;
+        if (mv.sp) { if (e.fk !== p.spId) { e.fk = p.spId; e.fkN = 0; } e.fkN++; e.fkT = R.clock; }
+        const dir = mv.around ? (Math.sign(e.x - p.x) || p.f) : p.f;
         hit++; p.combo = R.clock - p.lastHit < 1.2 ? p.combo + 1 : 1; p.lastHit = R.clock; p.best = Math.max(p.best, p.combo);
         const dmg = mv.dmg * (.8 + p.c.pow * .12) * (1 + Math.min(p.combo, 20) * .05) * (e.boss ? .7 : 1); e.hp -= dmg; R.score += Math.round(10 * (1 + p.combo * .25));
-        R.sparks.push({ x: e.x - e.f * 12, y: FLOOR - 90 - Math.random() * 30, t: .25, c: mv.sp ? '#ffc83d' : '#fff' });
+        R.sparks.push({ x: e.x - e.f * 12, y: FLOOR - 90 - Math.random() * 30, t: .25, c: mv.sp ? mv.c : '#fff' });
         R.fx.push({ x: e.x, y: FLOOR - 150 - Math.random() * 20, t: .6, txt: String(Math.round(dmg)), c: mv.sp ? '#ffc83d' : '#fff' });
-        const fin = e.hp <= 0 || (mv.sp && !e.boss) || (p.act === 'kick' && p.combo % 5 === 0 && !e.boss);
-        if (fin) { rushLaunch(R, e, p.f, mv.dmg + (e.hp <= 0 ? 10 : 0)); R.chain = 0;
+        const fin = e.hp <= 0 || (mv.sp && !e.boss && e.fkN >= (mv.multi || 1)) || (p.act === 'kick' && p.combo % 5 === 0 && !e.boss);
+        if (fin) { rushLaunch(R, e, dir, mv.dmg + (e.hp <= 0 ? 10 : 0)); R.chain = 0;
           if (e.hp <= 0) { R.ko++; R.score += e.boss ? 1000 : 100; if (Math.random() < .12) R.orbs.push({ x: e.x, y: FLOOR - 120, t: 6 });
             if (R.left === 0 && !R.en.some((o) => o !== e && o.hp > 0)) { R.slow = 1.1; R.fx.push({ x: W / 2, y: 110, t: 1.6, txt: 'FINISH!', c: '#ffc83d', big: 1, key: 'fin' }); } } }
-        else { e.act = 'hit'; e.ht = .25; e.dur = 0; e.x += p.f * (mv.sp ? 30 : 14); }
+        else { e.act = 'hit'; e.ht = .25; e.dur = 0; e.x += dir * (mv.sp ? 18 : 14); }
         if (!mv.multi && !mv.sp && hit >= 3) break;
       }
       if (hit) { p.meter = Math.min(100, p.meter + (mv.sp ? 0 : 14 * hit)); R.hs = mv.sp ? .1 : .04; R.shake = mv.sp ? 8 : 3; beep(mv.sp ? 180 : 300 + Math.min(p.combo, 10) * 30, .05);
@@ -660,7 +697,7 @@
         if (e.fly) { const cy = FLOOR - e.y * 1.15 - 60; g.save(); g.translate(e.x, cy); g.rotate(e.rot); g.translate(-e.x, -cy); drawFig(g, e, R); g.restore(); } else drawFig(g, e, R);
         g.globalAlpha = 1;
         if (e.boss && e.hp > 0) { g.fillStyle = '#0008'; g.fillRect(e.x - 40, FLOOR - 200, 80, 7); g.fillStyle = '#ff5a4e'; g.fillRect(e.x - 40, FLOOR - 200, 80 * Math.max(0, e.hp / e.max), 7); } }
-      R.L.boss = false; drawFig(g, R.a, R);
+      R.L.boss = false; drawFig(g, R.a, R); spFx(g, R.a, R);
       for (const o of R.orbs) { g.fillStyle = '#5ee08a'; g.shadowColor = g.fillStyle; g.shadowBlur = 12; g.beginPath(); g.arc(o.x, o.y, 13, 0, 7); g.fill(); g.shadowBlur = 0; g.fillStyle = '#0008'; g.font = '900 14px system-ui'; g.textAlign = 'center'; g.fillText('+', o.x, o.y + 5); }
       for (const s of R.sparks) { g.fillStyle = s.c; g.globalAlpha = Math.min(1, s.t * 4); g.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, r = i % 2 ? 8 : 20; g.lineTo(s.x + Math.cos(a) * r, s.y + Math.sin(a) * r); } g.fill(); g.globalAlpha = 1; }
       const seen = {}; g.textAlign = 'center';
