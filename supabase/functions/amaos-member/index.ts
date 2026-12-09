@@ -193,15 +193,17 @@ Deno.serve(async (req) => {
     const me = a.staff;
     if (!can(me, "s.mhadmin")) return json({ ok: false, error: "Member Hub admin isn't switched on for you. Ask Mark (Staff access)." }, 403);
     const audit = (action: string, detail: Row) => sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, ${action}, ${sql.json(detail as never)})`;
-    if (act === "admin") {
-      const [set, sess, prac, vids, ev, games] = await Promise.all([settings(),
-        sql`select id, fam_key, family, via, staff, device, created_at, last_seen from ama_os.mh_sessions where revoked_at is null order by coalesce(last_seen, created_at) desc limit 100`,
-        sql`select id, at, member_id, student, school, belt, note, status, feedback, by_who from ama_os.mh_practice where status in ('new', 'seen') order by (status = 'new') desc, at desc limit 60`,
-        sql`select id, programme, belt, title, url, notes, updated_by from ama_os.mh_belt_videos where archived_at is null order by programme, belt`,
-        sql`select e.at, e.kind, e.member_id, e.data from ama_os.mh_events e order by e.id desc limit 40`,
-        sql`select count(*)::int as n from ama_os.mh_game`]);
-      const byId = Object.fromEntries((await members()).map((m) => [s(m["Member ID"]), s(m["Student"])]));
-      return json({ ok: true, settings: set, sessions: sess, practice: prac, videos: vids, events: ev.map((e) => ({ ...e, student: byId[s(e.member_id)] ?? "" })), players: games[0].n, canOpen: can(me, "admin"), defaults: GAME_DEF });
+    if (act === "admin") { // 9 Dec 2026: one query at a time (six at once could queue behind the five-connection pool and hang)
+      const set = await settings();
+      const sess = await sql`select id, fam_key, family, via, staff, device, created_at, last_seen from ama_os.mh_sessions where revoked_at is null order by coalesce(last_seen, created_at) desc limit 100`;
+      const prac = await sql`select id, at, member_id, student, school, belt, note, status, feedback, by_who from ama_os.mh_practice where status in ('new', 'seen') order by (status = 'new') desc, at desc limit 60`;
+      const vids = await sql`select id, programme, belt, title, url, notes, updated_by from ama_os.mh_belt_videos where archived_at is null order by programme, belt`;
+      const ev = await sql`select e.at, e.kind, e.member_id, e.data, coalesce(p.student, '') as student from ama_os.mh_events e left join lateral (select student from ama_os.mh_practice x where x.member_id = e.member_id limit 1) p on true order by e.id desc limit 40`;
+      const games = await sql`select count(*)::int as n from ama_os.mh_game`;
+      const need = ev.filter((e) => !e.student).length ? new Set(ev.filter((e) => !e.student).map((e) => s(e.member_id))) : null;
+      const byId: Record<string, string> = {};
+      if (need) for (const m of await members()) if (need.has(s(m["Member ID"]))) byId[s(m["Member ID"])] = s(m["Student"]);
+      return json({ ok: true, settings: set, sessions: sess, practice: prac, videos: vids, events: ev.map((e) => ({ ...e, student: s(e.student) || byId[s(e.member_id)] || "" })), players: Number(games[0]?.n ?? 0), canOpen: can(me, "admin"), defaults: GAME_DEF });
     }
     if (act === "famfind") {
       const q = s(b.q).toLowerCase().trim(), qd = q.replace(/\D/g, ""), fams = new Map<string, { key: string; family: string; students: string[]; school: string }>();

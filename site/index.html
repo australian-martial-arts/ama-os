@@ -1289,8 +1289,12 @@
        to (the reply shows in the app; nothing is texted or emailed), the Dojo Quest rules. Opening it to families is an admin switch (Mark's OK). */
     var MHA = { code: null, fams: null };
     function mhApi(b) { return api('amaos-member', b).catch(function () { return { ok: false, error: 'No answer just now.' }; }); }
-    function loadMhA() { var el = $('tabMhA'); if (!el.innerHTML) el.innerHTML = '<h2 class="sec">Member Hub admin</h2><p class="note">Loading…</p>';
-      mhApi({ act: 'admin' }).then(function (j) { if (CUR !== 'mhadmin') return; MHA.d = j; drawMhA(); }); }
+    function loadMhA() { var el = $('tabMhA'), K = 'amaosDash:mha:' + String($('whoName').textContent || '').toLowerCase(); // 9 Dec 2026: the last copy at once, then refresh; Try again if no answer
+      if (!MHA.d) { try { var c = JSON.parse(localStorage.getItem(K) || 'null'); if (c && c.ok) MHA.d = c; } catch (e) {} }
+      if (MHA.d) drawMhA(); else el.innerHTML = '<h2 class="sec">Member Hub admin</h2><p class="note">Loading…</p>';
+      var done = false, t = setTimeout(function () { if (done || CUR !== 'mhadmin' || (MHA.d && MHA.d.ok)) return; el.innerHTML = '<h2 class="sec">Member Hub admin</h2><p class="msg err">No answer yet. Check the internet, then try again.</p><div class="chips"><button type="button" class="chip" id="mhRetry">Try again</button></div>'; $('mhRetry').onclick = loadMhA; }, 15000);
+      mhApi({ act: 'admin' }).then(function (j) { done = true; clearTimeout(t); if (j && j.ok) try { localStorage.setItem(K, JSON.stringify(j)); } catch (e) {}
+        if (CUR !== 'mhadmin') return; if (!(j && j.ok) && MHA.d && MHA.d.ok) return; var a = document.activeElement; if (a && el.contains(a) && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) { MHA.d = j; return; } MHA.d = j; drawMhA(); }); }
     function drawMhA() {
       var el = $('tabMhA'), j = MHA.d || {}, h = '<h2 class="sec">Member Hub admin</h2><p class="note"><b>Testing.</b> The app for AMA families at <a href="/member/" target="_blank" rel="noopener">' + esc(location.host) + '/member</a>. Each family signs in once on their phone with a code made here and given to them in person. They see their children’s belts and classes, AMA Stars, the grading video for their belt, can send a practice video, and play Dojo Quest (new levels open when they come to class). It sends no texts or emails.</p>';
       if (!j.ok) { el.innerHTML = h + '<p class="msg err">' + esc(j.error || 'Could not load.') + '</p>'; return; }
