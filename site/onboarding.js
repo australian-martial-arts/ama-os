@@ -165,6 +165,7 @@
     if (S.l >= L.length) return ack();
     var x = L[S.l], qn = 0, h = '<div style="' + theme(S.m) + '"><div class="ob-top"><button class="ob-back">← All modules</button><span class="note" style="margin:0">Module ' + mi + ' · ' + esc(M.title) + '</span><div class="ob-dots">' + L.map(function (_, j) { return '<i class="' + (j === S.l ? 'on' : '') + '" style="' + (j <= S.l || done('m' + mi + 'l' + (j + 1)) ? 'background:var(--obh)' : '') + '"></i>'; }).join('') + '<i style="' + (modDone(S.m) ? 'background:var(--obh)' : '') + '"></i></div></div>';
     h += '<div class="ob-card"><p class="ob-k" style="color:var(--obh)">Lesson ' + (S.l + 1) + ' of ' + L.length + '</p><div style="display:flex;gap:10px;align-items:flex-start;justify-content:space-between"><h3>' + esc(x.title) + '</h3><button class="ob-listen" id="obSay">🔊 Listen</button></div>';
+    var hasIntro = window.AMA_ONB_SCENES && window.AMA_ONB_SCENES.hasIntro && window.AMA_ONB_SCENES.hasIntro(x.title); if (hasIntro) h += '<div class="ob-intro" style="margin:4px 0 14px"></div>'; // 9 Dec 2026: short animated opener
     var need = [];
     var bIs = x.blocks.filter(function (b) { return b.k === 'is'; })[0], bNot = x.blocks.filter(function (b) { return b.k === 'isnot'; })[0], sortDone = false;
     x.blocks.forEach(function (b, i) { var key = '';
@@ -174,7 +175,7 @@
         return; } if (b.k === 'q' || b.k === 's') { qn++; key = 'm' + mi + (b.k === 'q' ? 'q' : 's') + (S.l + 1) + (b.k === 's' ? '_' + qn : ''); key = key.replace(/_/, ''); need.push(key); } h += block(b, key, i); });
     var last = S.l === L.length - 1;
     h += '<div class="ob-nav"><button class="ob-btn ghost" id="obPrevL"' + (S.l ? '' : ' style="visibility:hidden"') + '>← Back</button><button class="ob-btn" id="obNext">' + (last ? 'Finish module →' : 'Next lesson →') + '</button></div></div></div>';
-    S.el.innerHTML = h; window.scrollTo(0, 0);
+    S.el.innerHTML = h; window.scrollTo(0, 0); if (hasIntro) window.AMA_ONB_SCENES.mount(S.el.querySelector('.ob-intro'), x.title, { intro: true });
     var nx = S.el.querySelector('#obNext'), refresh = function () { var left = need.filter(function (k) { return !(done(k) || S.answered[k]); }).length; nx.disabled = left > 0; nx.title = left ? 'Answer the question' + (left > 1 ? 's' : '') + ' above to continue' : ''; };
     refresh();
     S.el.querySelectorAll('[data-q]').forEach(function (q) {
