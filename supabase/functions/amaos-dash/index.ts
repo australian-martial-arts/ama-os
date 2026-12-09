@@ -302,6 +302,7 @@ async function refresh(what: string, school: string) {
     // Screens never opened yet are seeded from the list below; screens with dates or schools are kept warm once opened.
     const h = Number(AU({ timeZone: "Australia/Sydney", hour: "numeric", hourCycle: "h23" }).format(new Date()));
     if (h < 7 || h > 21) return { skipped: "night" };
+    await import("../_shared/replace.ts").then((R) => R.replWarm()).catch((e) => console.log("repl warm " + String(e).slice(0, 120))); // 9 Dec 2026: Replacements' Deputy copy
     const t0 = Date.now(), done: string[] = [], failed: string[] = [];
     const ppl = (await sql`select name, phone, array(select perm from ama_os.permissions p where p.email = staff.email) as perms from ama_os.staff where active and coalesce(phone, '') <> ''`).map((p) => ({ name: String(p.name), phone: String(p.phone), perms: (p.perms ?? []) as string[], first: String(p.name).trim().split(/\s+/)[0].toLowerCase() })).filter((p) => HUB_PREVIEW.includes(p.first));
     const canK = (p: { perms: string[] }, kind: string) => { const need = kindScreens(kind, {}); return !(need && !need.some((id) => can(p, "s." + id))) && !(kind === "efcuse" && !can(p, "mgmt")); }; // 8 Dec 2026: permissions
@@ -531,7 +532,7 @@ Deno.serve(async (req) => {
     if (b.act === "repl") { // 9 Dec 2026 (Tate): Replacements (screen s.replace): offer a shift in Deputy to the teachers of one type
       if (!can(me, "s.replace")) return json({ ok: false, error: "Replacements isn't switched on for you. Ask Mark (Staff access)." }, 403);
       const R = await import("../_shared/replace.ts"), x = b as Record<string, unknown>, op = String(x.op ?? "home");
-      if (op === "home") return json(await R.replHome());
+      if (op === "home") return json(await R.replHome(!!x.fresh));
       if (op === "types") return json(await R.replTypes(me, x));
       if (op === "cfg") return json(await R.replCfg(me, x));
       if (op === "offer") return json(await R.replOffer(me, x));

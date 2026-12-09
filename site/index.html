@@ -1270,8 +1270,14 @@
        shift in Deputy: they get a notification in the Deputy app and the first to accept gets it. Teachers' types are set at the bottom. */
     var RPL = { d: null, sel: 0, type: '', off: {}, q: '', msg: '', types: false, set: false, busy: false };
     function rplApi(b) { return api('amaos-dash', Object.assign({ act: 'repl' }, b)).catch(function () { return { ok: false, error: 'No answer just now.' }; }); }
-    function loadRepl() { var el = $('tabRepl'); if (!RPL.d) el.innerHTML = '<h2 class="sec">Replacements</h2><p class="note">Loading the roster from Deputy…</p>';
-      rplApi({ op: 'home' }).then(function (j) { if (CUR !== 'replace') return; if (!j || !j.ok) { el.innerHTML = '<h2 class="sec">Replacements</h2><p class="msg err">' + esc((j && j.error) || 'Could not load.') + '</p>'; return; } RPL.d = j; drawRepl(); }); }
+    // 9 Dec 2026: the last copy shows at once (kept on this device), then the server's answer replaces it
+    function loadRepl() { var el = $('tabRepl'), K = 'amaosDash:repl';
+      if (!RPL.d) { try { var c = JSON.parse(localStorage.getItem(K) || 'null'); if (c && c.ok) { RPL.d = c; drawRepl(); } } catch (e) {} }
+      if (!RPL.d) el.innerHTML = '<h2 class="sec">Replacements</h2><p class="rp-sub">Getting the roster from Deputy. The first time can take up to half a minute…</p>';
+      var tries = 0, go = function () { rplApi({ op: 'home' }).then(function (j) { if (CUR !== 'replace') return;
+        if (!j || !j.ok) { if (++tries < 2 && !(j && j.error)) return setTimeout(go, 1500); if (RPL.d) return;
+          el.innerHTML = '<h2 class="sec">Replacements</h2><p class="msg err">' + esc((j && j.error) || 'Deputy is slow to answer just now.') + '</p><button type="button" class="chip" id="rplRetry">Try again</button>'; $('rplRetry').onclick = loadRepl; return; }
+        RPL.d = j; try { localStorage.setItem(K, JSON.stringify(j)); } catch (e) {} drawRepl(); }); }; go(); }
     function rplFree(j, p, sh) { // already working then, or on approved leave
       if (j.busy.some(function (b) { return b.emp === p.id && b.start < sh.end && b.end > sh.start; })) return 'working then';
       if (j.leave.some(function (l) { return l.emp === p.id && l.start < sh.end && l.end > sh.start; })) return 'on leave';

@@ -20,31 +20,56 @@ async function cfg() {
   return { on: !!v.on, msg: s(v.msg).trim() || DEF_MSG, setBy: s(r[0]?.set_by), setAt: r[0]?.set_at ?? null };
 }
 
-/** Shifts in the next 14 days, Deputy people with their types, busy times and approved leave (for "already working then"), recent offers. */
-export async function replHome() {
-  const now = Math.floor(Date.now() / 1000), from = ymd(new Date()), to = ymd(new Date(Date.now() + 14 * 864e5));
-  const [m, ro, lv, types, log, c] = await Promise.all([meta(), depAll("Roster", { s1: { field: "Date", type: "ge", data: from }, s2: { field: "Date", type: "le", data: to } }),
-    depAll("Leave", { s1: { field: "DateEnd", type: "ge", data: from } }).catch(() => [] as Record<string, unknown>[]),
-    sql`select deputy_id, types from ama_os.staff_types`, sql`select * from ama_os.replacements order by id desc limit 30`, cfg()]);
-  const U = new Map(m.units.map((u) => [u.id, u])), T = new Map(types.map((t) => [Number(t.deputy_id), (t.types ?? []) as string[]]));
-  const R = new Map(ro.map((r) => [Number(r.Id), r]));
-  for (const x of log) { // someone accepted in Deputy: the shift is theirs and no longer open
-    if (x.taken_by || x.cancelled_at || !x.result.startsWith("Offered")) continue; const r = R.get(Number(x.roster_id)); if (!r) continue;
-    if (!r.Open && Number(r.Employee)) { x.taken_by = m.names[s(r.Employee)] || "Someone"; await sql`update ama_os.replacements set taken_by = ${x.taken_by} where id = ${x.id}`; }
-  }
-  // Each person's offer in Deputy (RosterOpen): opened (Seen), accepted or declined. Read for offers still live or recent.
-  const rids = [...new Set(log.filter((x) => x.result.startsWith("Offered") && Date.now() - new Date(x.at).getTime() < 14 * 864e5).map((x) => Number(x.roster_id)))];
-  const ro2 = rids.length ? await depQuery("RosterOpen", { s1: { field: "Roster", type: "in", data: rids } }, { max: 500 }).catch(() => [] as Record<string, unknown>[]) : [];
-  for (const x of log) x.seen = (x.offered_to as number[]).map((id, i) => { const o = ro2.filter((q) => Number(q.Roster) === Number(x.roster_id) && Number(q.Employee) === id).pop();
-    return { id, name: (x.names as string[])[i] || m.names[String(id)] || String(id), st: !o ? "" : o.Accepted ? "accepted" : o.Declined ? "declined" : o.Seen ? "seen" : "sent" }; });
+type DepPart = { at: number; shifts: Record<string, unknown>[]; busy: { emp: number; start: number; end: number }[]; leave: { emp: number; start: number; end: number }[];
+  people: { id: number; name: string }[]; state: Record<string, { open: boolean; emp: number; who: string }>; ro: { r: number; e: number; st: string }[] };
+/** 9 Dec 2026 (Tate): everything the screen needs from Deputy, built in one go and kept in ama_os.cache ('repl_dep'). Deputy is slow
+ *  (all staff, 14 days of roster, leave, offers), so the screen answers from the kept copy and refreshes it in the background. */
+async function buildDep(): Promise<DepPart> {
+  const now = Math.floor(Date.now() / 1000), from = ymd(new Date()), to = ymd(new Date(Date.now() + 14 * 864e5)), since = ymd(new Date(Date.now() - 14 * 864e5));
+  const [m, ro, lv, ro2] = await Promise.all([meta(), depAll("Roster", { s1: { field: "Date", type: "ge", data: from }, s2: { field: "Date", type: "le", data: to } }, 2000),
+    depAll("Leave", { s1: { field: "DateEnd", type: "ge", data: from }, s2: { field: "DateStart", type: "le", data: to }, s3: { field: "Status", type: "eq", data: 1 } }, 1000).catch(() => [] as Record<string, unknown>[]),
+    depAll("RosterOpen", { s1: { field: "Created", type: "ge", data: since } }, 1000).catch(() => [] as Record<string, unknown>[])]);
+  const U = new Map(m.units.map((u) => [u.id, u])), state: DepPart["state"] = {};
+  for (const r of ro) state[s(r.Id)] = { open: !!r.Open, emp: Number(r.Employee) || 0, who: m.names[s(r.Employee)] || "" };
   const shifts = ro.filter((r) => r.Published && Number(r.EndTime) > now && !r.MatchedByTimesheet).map((r) => { const u = U.get(Number(r.OperationalUnit));
     return { id: Number(r.Id), emp: Number(r.Employee) || 0, who: Number(r.Employee) ? m.names[s(r.Employee)] || "?" : "Open shift", start: Number(r.StartTime), end: Number(r.EndTime),
-      when: when(Number(r.StartTime)) + "–" + hm(Number(r.EndTime)), day: ymd(new Date(Number(r.StartTime) * 1000)), school: u?.school ?? "", area: u?.name ?? "", note: s(r.Comment), open: !!r.Open }; })
+      when: when(Number(r.StartTime)) + "–" + hm(Number(r.EndTime)), day: ymd(new Date(Number(r.StartTime) * 1000)), school: u?.school ?? "", area: u?.name ?? "", note: s(r.Comment).slice(0, 80), open: !!r.Open }; })
     .sort((a, b) => a.start - b.start);
   const busy = ro.filter((r) => Number(r.Employee)).map((r) => ({ emp: Number(r.Employee), start: Number(r.StartTime), end: Number(r.EndTime) }));
-  const leave = lv.filter((l) => l.Status === 1).map((l) => ({ emp: Number(l.Employee), start: Number(l.Start) || Math.floor(new Date(s(l.DateStart)).getTime() / 1000), end: Number(l.End) || Math.floor(new Date(s(l.DateEnd)).getTime() / 1000) + 86399 }));
-  const people = m.people.map((p) => ({ id: p.id, name: p.name, types: T.get(p.id) ?? [] }));
-  return { ok: true, types: TYPES, shifts, people, busy, leave, log, on: c.on, msg: c.msg, setBy: c.setBy, now };
+  const leave = lv.map((l) => ({ emp: Number(l.Employee), start: Number(l.Start) || Math.floor(new Date(s(l.DateStart)).getTime() / 1000), end: Number(l.End) || Math.floor(new Date(s(l.DateEnd)).getTime() / 1000) + 86399 }));
+  const out: DepPart = { at: Date.now(), shifts, busy, leave, people: m.people, state,
+    ro: ro2.map((o) => ({ r: Number(o.Roster), e: Number(o.Employee), st: o.Accepted ? "accepted" : o.Declined ? "declined" : o.Seen ? "seen" : "sent" })) };
+  await sql`insert into ama_os.cache (key, data, at) values ('repl_dep', ${sql.json(out as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`;
+  return out;
+}
+let depBusy: Promise<DepPart> | null = null;
+const refreshDep = () => depBusy ??= buildDep().finally(() => { depBusy = null; });
+/** The kept copy: fresh (under 90 seconds) as is; older (under 6 hours) at once while a new one is built in the background; else built now. */
+async function depPart(fresh = false): Promise<DepPart> {
+  if (fresh) return await refreshDep();
+  const hit = await sql`select data, extract(epoch from now() - at)::int as age from ama_os.cache where key = 'repl_dep'`;
+  if (hit.length && hit[0].age < 90) return hit[0].data as DepPart;
+  if (hit.length && hit[0].age < 6 * 3600) { const p = refreshDep().catch((e) => console.log("repl refresh " + String(e).slice(0, 120))) as Promise<unknown>;
+    (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime?.waitUntil(p); return hit[0].data as DepPart; }
+  return await refreshDep();
+}
+/** The 5-minute timer keeps the copy current (7am to 9pm), so the screen never waits on Deputy. */
+export async function replWarm() { await refreshDep(); return { ok: true }; }
+/** Background refresh after a change (offer, cancel), so the next look is current. */
+function depLater() { const p = refreshDep().catch(() => null) as Promise<unknown>; (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime?.waitUntil(p); }
+
+/** Shifts in the next 14 days, Deputy people with their types, busy times and approved leave (for "already working then"), recent offers. */
+export async function replHome(fresh = false) {
+  const [d, types, log, c] = await Promise.all([depPart(fresh), sql`select deputy_id, types from ama_os.staff_types`, sql`select * from ama_os.replacements order by id desc limit 30`, cfg()]);
+  const T = new Map(types.map((t) => [Number(t.deputy_id), (t.types ?? []) as string[]]));
+  for (const x of log) { // someone accepted in Deputy: the shift is theirs and no longer open
+    if (x.taken_by || x.cancelled_at || !x.result.startsWith("Offered")) continue; const r = d.state[s(x.roster_id)]; if (!r) continue;
+    if (!r.open && r.emp && (x.offered_to as number[]).includes(r.emp)) { x.taken_by = r.who || "Someone"; await sql`update ama_os.replacements set taken_by = ${x.taken_by} where id = ${x.id}`; }
+  }
+  for (const x of log) x.seen = (x.offered_to as number[]).map((id, i) => { const o = d.ro.filter((q) => q.r === Number(x.roster_id) && q.e === id).pop();
+    return { id, name: (x.names as string[])[i] || String(id), st: o ? o.st : "" }; });
+  const people = d.people.map((p) => ({ id: p.id, name: p.name, types: T.get(p.id) ?? [] }));
+  return { ok: true, types: TYPES, shifts: d.shifts, people, busy: d.busy, leave: d.leave, log, on: c.on, msg: c.msg, setBy: c.setBy, now: Math.floor(Date.now() / 1000), asOf: d.at };
 }
 
 export async function replTypes(me: { name: string }, b: Record<string, unknown>) {
@@ -91,6 +116,7 @@ export async function replOffer(me: { name: string }, b: Record<string, unknown>
   if (!err) await sql`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values ('Shift changes', ${String(rid)}, 'Deputy roster id', 'set', ${sql.json({
     At: { $date: new Date().toISOString() }, By: me.name, Action: "Offered shift", Person: m.names[String(was)] || "Open shift", School: u?.school ?? "", Shift: sh,
     Change: "Offered in Deputy to " + names.join(", "), Reason: s(b.reason).slice(0, 200) || "Replacement", Result: result + " (AMA OS Replacements)" } as never)}, ${me.name})`.catch(() => {});
+  if (!err) depLater();
   return err ? { ok: false, error: "Deputy didn't send the offer: " + err } : { ok: true, msg: result + ". The first to accept in the Deputy app gets the shift." };
 }
 
@@ -115,5 +141,6 @@ export async function replCancel(me: { name: string }, b: Record<string, unknown
   await sql`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values ('Shift changes', ${String(rid)}, 'Deputy roster id', 'set', ${sql.json({
     At: { $date: new Date().toISOString() }, By: me.name, Action: "Cancelled offer", Person: x.was || "Open shift", School: x.school, Shift: x.shift,
     Change: "Offer to " + (x.names as string[]).join(", ") + " cancelled", Reason: s(b.reason).slice(0, 200) || "Replacement offer cancelled", Result: "Cancelled in Deputy (AMA OS Replacements); shift now " + now } as never)}, ${me.name})`.catch(() => {});
+  depLater();
   return { ok: true, msg: "Offer cancelled in Deputy. The shift is now " + now + "." };
 }
