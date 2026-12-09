@@ -81,11 +81,19 @@ async function moveCheck(p: string, g: string, move: string, subs: string[], fra
     return { verdict: "error", feedback: "" };
   }
 }
+// 9 Dec 2026 (Tate): test children (ama_os.mh_test_kids), never in EFC, added to the family with that mobile
+const isTest = (id: unknown) => s(id).startsWith("TEST-");
+async function testKids(fk: string): Promise<(Row & { school: string })[]> {
+  const r = await sql`select * from ama_os.mh_test_kids`.catch(() => []);
+  return r.filter((t) => famKey(t.mobile) === fk).map((t) => ({ "Member ID": s(t.member_id), Student: s(t.student), Parent: s(t.parent), Mobile: s(t.mobile), Age: s(t.age), Email: "",
+    school: s(t.school), _prog: s(t.programme), _belt: s(t.belt) }));
+}
 async function family(fk: string) { // the family's children from AMA OS's copy of EFC (one row per child)
-  const rows = (await members()).filter((m) => famKey(m["Mobile"]) === fk);
+  const rows = [...(await members()).filter((m) => famKey(m["Mobile"]) === fk), ...(await testKids(fk))];
   return [...new Map(rows.map((m) => [s(m["Member ID"]), m])).values()];
 }
 async function enrolment(m: Row & { school: string }) { // belts from EFC, kept 6 hours
+  if (isTest(m["Member ID"])) return [{ programme: s(m._prog), belt: s(m._belt), since: "", ready: false }];
   const id = s(m["Member ID"]), k = "mh_enrol_" + id, hit = await sql`select data from ama_os.cache where key = ${k} and at > now() - interval '6 hours'`;
   if (hit.length) return hit[0].data as { programme: string; belt: string; since: string; ready: boolean }[];
   try {
@@ -161,6 +169,7 @@ async function famInfo(fk: string, kids: Row[]) { // payments due (EFC live copy
     requests: reqs.map((r) => ({ at: r.at, what: s(r.what), student: s(r.student), status: s(r.status) })), ids };
 }
 async function efcExtra(m: Row & { school: string }) { // classes booked ahead, attendance and payments from EFC (view only), kept 10 minutes
+  if (isTest(m["Member ID"])) return { upcoming: [], att: [], payments: [], err: "Test child: nothing from EFC." };
   const id = s(m["Member ID"]), k = "mh_extra_" + id, hit = await sql`select data from ama_os.cache where key = ${k} and at > now() - interval '10 minutes'`;
   if (hit.length) return hit[0].data as Row;
   const today = ymdNow(), from = new Date(Date.now() - 120 * 864e5).toISOString().slice(0, 10), to = new Date(Date.now() + 21 * 864e5).toISOString().slice(0, 10);
@@ -253,7 +262,7 @@ Deno.serve(async (req) => {
       if (act === "me") {
         const cfg = await starsCfg(), wallet = cfg.on ? await famWallet(fk, cfg) : null;
         const vids = await sql`select id, programme, belt, title, url, notes from ama_os.mh_belt_videos where archived_at is null`;
-        const currs = await sql`select programme, belt, video, published, towards, min_classes, moves from ama_os.mh_curriculum where published or ${view}`; // families see a belt once it is published (as in the hub); staff preview sees every belt, marked Draft
+        const currs = await sql`select programme, belt, video, published, towards, min_classes, moves from ama_os.mh_curriculum where published or ${view || kids.some((k) => isTest(k["Member ID"]))}`; // families see a belt once it is published (as in the hub); staff preview sees every belt, marked Draft
         const prac = await sql`select id, at, member_id, status, feedback, note, programme, belt, move_key, move, ai_verdict, ai_feedback, coach_verdict, signed from ama_os.mh_practice where fam_key = ${fk} and status <> 'uploading' order by at desc limit 200`;
         const watched = new Set((await sql`select ref from ama_os.mh_events where fam_key = ${fk} and kind = 'video'`).map((r) => s(r.ref)));
         const out = await Promise.all(kids.map(async (m) => {
@@ -397,7 +406,8 @@ Deno.serve(async (req) => {
     if (act === "famfind") {
       const q = s(b.q).toLowerCase().trim(), qd = q.replace(/\D/g, ""), fams = new Map<string, { key: string; family: string; students: string[]; school: string }>();
       if (q.length < 2) return json({ ok: true, families: [] });
-      for (const m of await members()) { const fk = famKey(m["Mobile"]); if (!fk) continue;
+      const tk = (await sql`select * from ama_os.mh_test_kids`.catch(() => [])).map((t) => ({ "Member ID": s(t.member_id), Student: s(t.student), Parent: s(t.parent) + " (test)", Mobile: s(t.mobile), school: s(t.school) } as Row & { school: string }));
+      for (const m of [...tk, ...(await members())]) { const fk = famKey(m["Mobile"]); if (!fk) continue;
         const hit = (qd.length >= 4 && s(m["Mobile"]).replace(/\D/g, "").includes(qd)) || (qd.length < 4 && (s(m["Student"]) + " " + s(m["Parent"])).toLowerCase().includes(q)); if (!hit) continue;
         const f = fams.get(fk) ?? { key: fk, family: s(m["Parent"]) || s(m["Student"]), students: [], school: m.school }; if (!f.students.includes(s(m["Student"]))) f.students.push(s(m["Student"])); fams.set(fk, f); if (fams.size >= 15) break; }
       return json({ ok: true, families: [...fams.values()] });
