@@ -14,6 +14,7 @@ import { groupsOf, members, type Row, s, ymdNow } from "../_shared/checkday.ts";
 import { famKey, famWallet, gameStars, starsCfg, studentGame } from "../_shared/stars.ts";
 import { key as secretKey } from "../_shared/keys.ts";
 import Anthropic from "npm:@anthropic-ai/sdk@1.18.0";
+import { AGREE as IDM_AGREE, allKeys as idmKeys, ASK as IDM_ASK, content as idmContent, LEVELS as IDM_LEVELS, STEPS as IDM_STEPS } from "../_shared/idm.ts";
 
 const BUCKET = "amaos-member-videos";
 const BELTS = ["white", "yellow", "orange", "green", "blue", "purple", "brown", "red", "black"];
@@ -97,6 +98,11 @@ async function markMove(p: Row, frames: string[]) { // Claude's first mark on a 
 }
 // 9 Dec 2026 (Tate): test children (ama_os.mh_test_kids), never in EFC, added to the family with that mobile
 const isTest = (id: unknown) => s(id).startsWith("TEST-");
+// 9 Dec 2026 (Tate): IDM (the helper / Leadership Development Program). Where a student is up to: getting started, then the first level not yet passed.
+const mlt = (v: unknown, n: number) => s(v).replace(/[\u0000-\u0009\u000b-\u001f<>]/g, " ").replace(/\n{3,}/g, "\n\n").trim().slice(0, n);
+function idmWhere(r: Row) { const st = (r.steps ?? {}) as Row, ps = (r.passed ?? {}) as Row;
+  const ready = IDM_STEPS.every((k) => st[k]), lv = IDM_LEVELS.find((l) => !ps[l.k]);
+  return { ready, nsteps: IDM_STEPS.filter((k) => st[k]).length, level: lv ? lv.k : "done", done: IDM_LEVELS.filter((l) => ps[l.k]).map((l) => l.k) }; }
 async function testKids(fk: string): Promise<(Row & { school: string })[]> {
   const r = await sql`select * from ama_os.mh_test_kids`.catch(() => []);
   return r.filter((t) => famKey(t.mobile) === fk).map((t) => ({ "Member ID": s(t.member_id), Student: s(t.student), Parent: s(t.parent), Mobile: s(t.mobile), Age: s(t.age), Email: "",
@@ -260,7 +266,7 @@ Deno.serve(async (req) => {
     }
 
     // ---------- the family app ----------
-    if (["me", "watched", "upload", "uploaded", "game", "gamesave", "shop", "wear", "signout", "extra", "request"].includes(act)) {
+    if (["me", "watched", "upload", "uploaded", "game", "gamesave", "shop", "wear", "signout", "extra", "request", "idm", "idmstep", "idmself", "idmlog"].includes(act)) {
       const t = s(b.t), ses = t.length >= 30 ? await sql`select id, fam_key, family, via, staff from ama_os.mh_sessions where token_hash = ${await sha256(t)} and revoked_at is null` : [];
       if (!ses.length) return json({ ok: false, signedOut: true, error: "Please sign in again." }, 401);
       const S = ses[0], fk = s(S.fam_key), view = S.via === "staff";
@@ -271,7 +277,7 @@ Deno.serve(async (req) => {
       const kids = await family(fk);
       if (!kids.length) return json({ ok: false, error: "We couldn't find your family in our records. Please talk to the front desk." });
       const kid = (id: unknown) => kids.find((k) => s(k["Member ID"]) === s(id));
-      if (view && ["watched", "upload", "uploaded", "gamesave", "shop", "wear", "request"].includes(act)) return json({ ok: true, preview: true, note: "Staff preview: nothing is saved." });
+      if (view && ["watched", "upload", "uploaded", "gamesave", "shop", "wear", "request", "idmstep", "idmself", "idmlog"].includes(act)) return json({ ok: true, preview: true, note: "Staff preview: nothing is saved." });
 
       if (act === "me") {
         const cfg = await starsCfg(), wallet = cfg.on ? await famWallet(fk, cfg) : null;
@@ -290,12 +296,42 @@ Deno.serve(async (req) => {
         }));
         const fam = await famInfo(fk, kids);
         out.forEach((k) => Object.assign(k, fam.kid[k.id] ?? {}));
+        const idm = await sql`select member_id, steps, passed from ama_os.mh_idm where status = 'active' and member_id = any(${out.map((k) => k.id)})`.catch(() => []);
+        out.forEach((k) => { const r = idm.find((x) => s(x.member_id) === k.id); if (r) Object.assign(k, { idm: idmWhere(r) }); });
         return json({ ok: true, view, family: s(kids[0]["Parent"]) || s(S.family), mobile: s(kids[0]["Mobile"]), email: s(kids[0]["Email"]), kids: out, wallet, rewards: cfg.on ? cfg.rewards : [], starsOn: cfg.on, today: ymdNow(),
           docs: fam.docs, notices: fam.notices, oaths: fam.oaths, requests: fam.requests, absReasons: ABS_REASONS });
       }
       const m = kid(b.member) ?? (act === "request" && !b.member ? kids[0] : undefined); if (!m) return json({ ok: false, error: "Choose your child." });
       const mid = s(m["Member ID"]), who = { fam: fk, family: s(m["Parent"]), mid, student: s(m["Student"]), school: m.school };
       if (act === "extra") return json({ ok: true, ...(await efcExtra(m)) });
+      if (act.startsWith("idm")) { // 9 Dec 2026: IDM, only for students staff have added
+        const r = (await sql`select * from ama_os.mh_idm where member_id = ${mid} and status = 'active'`)[0];
+        if (!r) return json({ ok: false, error: "IDM isn't open for " + (who.student.split(" ")[0] || "this student") + ". Ask your instructor." });
+        const age = parseInt(s(m["Age"]), 10), adult = age >= 18;
+        if (act === "idm") { const logs = await sql`select id, d, start_t, end_t, class, reflection, reply, reply_by, reply_at, at from ama_os.mh_idm_log where member_id = ${mid} order by d desc, id desc limit 40`;
+          return json({ ok: true, content: idmContent(), adult, state: { steps: r.steps, ticks: r.ticks, self: r.self, passed: r.passed, ...idmWhere(r) }, logs }); }
+        if (act === "idmstep") { const step = s(b.step), d = (b.d ?? {}) as Row, st = { ...(r.steps as Row) };
+          if (!(IDM_STEPS as readonly string[]).includes(step)) return json({ ok: false, error: "Unknown step." });
+          const student = txt(d.student, 80), parent = txt(d.parent, 80);
+          if (step !== "course") { if (student.length < 2) return json({ ok: false, error: "Type your name to sign." }); if (!adult && parent.length < 2) return json({ ok: false, error: "A parent types their name to sign too." }); }
+          const rec: Row = { at: new Date().toISOString(), student, parent };
+          if (step === "welcome") { const ans: Row = {}; for (const q of IDM_ASK) { ans[q.k] = mlt((d.answers as Row ?? {})[q.k], 800); if (s(ans[q.k]).length < 3) return json({ ok: false, error: "Answer: " + q.t } ); }
+            const ag = (d.agree ?? {}) as Row; if (!IDM_AGREE.every((x) => ag[x.k])) return json({ ok: false, error: "Tick each statement you agree with. Talk to your instructor if you're not sure." });
+            const days = txt(d.days, 200); if (days.length < 3) return json({ ok: false, error: "Add the days and times you'll come each week." });
+            Object.assign(rec, { answers: ans, days }); }
+          if (step === "course") { if (!st.safety) return json({ ok: false, error: "Read and sign the student safety page first." }); delete rec.student; delete rec.parent; }
+          st[step] = rec;
+          await sql`update ama_os.mh_idm set steps = ${sql.json(st as never)}, updated_at = now() where member_id = ${mid}`;
+          return json({ ok: true, state: idmWhere({ ...r, steps: st }) }); }
+        if (act === "idmself") { const k = s(b.key); if (!idmKeys().has(k)) return json({ ok: false, error: "Unknown item." });
+          const sf = { ...(r.self as Row) }; if (b.on) sf[k] = new Date().toISOString(); else delete sf[k];
+          await sql`update ama_os.mh_idm set self = ${sql.json(sf as never)}, updated_at = now() where member_id = ${mid}`; return json({ ok: true, self: sf }); }
+        if (act === "idmlog") { const dd = s(b.date).slice(0, 10); if (!/^\d{4}-\d{2}-\d{2}$/.test(dd) || dd > ymdNow()) return json({ ok: false, error: "Pick the date (today or before)." });
+          const refl = mlt(b.reflection, 2000); if (refl.length < 5) return json({ ok: false, error: "Write a few words about how it went." });
+          const n = await sql`select count(*)::int as n from ama_os.mh_idm_log where member_id = ${mid} and at > now() - interval '1 day'`; if (n[0].n >= 10) return json({ ok: false, error: "That's 10 entries today. Add more tomorrow." });
+          await sql`insert into ama_os.mh_idm_log (member_id, d, start_t, end_t, class, reflection) values (${mid}, ${dd}, ${txt(b.start, 10)}, ${txt(b.end, 10)}, ${txt(b.cls, 80)}, ${refl})`;
+          return json({ ok: true }); }
+      }
       if (act === "request") { // the office actions it in AMA OS (Member Hub admin); nothing is texted or emailed
         const what = s(b.what), d = (b.d ?? {}) as Row, need = REQ[what];
         if (!need) return json({ ok: false, error: "Unknown request." });
@@ -389,6 +425,33 @@ Deno.serve(async (req) => {
       const byId: Record<string, string> = {};
       if (need) for (const m of await members()) if (need.has(s(m["Member ID"]))) byId[s(m["Member ID"])] = s(m["Student"]);
       return json({ ok: true, settings: set, sessions: sess, practice: prac, refs, videos: vids, events: ev.map((e) => ({ ...e, student: s(e.student) || byId[s(e.member_id)] || "" })), players: Number(games[0]?.n ?? 0), curriculum: curr, canOpen: can(me, "admin"), defaults: GAME_DEF, smsText: SMS_TEXT, requests: reqs });
+    }
+    if (act.startsWith("idm")) { // 9 Dec 2026: IDM (helper program) admin: add a student, sign items off, pass a level, reply to a log
+      if (act === "idmlist") { const rows = await sql`select member_id, student, school, status, steps, ticks, self, passed, added_by, added_at, updated_at from ama_os.mh_idm order by status, student`;
+        const logs = await sql`select id, member_id, d, start_t, end_t, class, reflection, reply, reply_by, reply_at, at from ama_os.mh_idm_log order by at desc limit 120`;
+        return json({ ok: true, content: idmContent(), rows: rows.map((r) => ({ ...r, ...idmWhere(r) })), logs }); }
+      if (act === "idmfind") { const q = s(b.q).toLowerCase().trim(); if (q.length < 2) return json({ ok: true, found: [] });
+        const tk = (await sql`select * from ama_os.mh_test_kids`.catch(() => [])).map((t) => ({ "Member ID": s(t.member_id), Student: s(t.student) + " (test)", school: s(t.school), Age: "" } as Row & { school: string }));
+        const found = [...tk, ...(await members())].filter((m) => s(m["Student"]).toLowerCase().includes(q)).slice(0, 12).map((m) => ({ id: s(m["Member ID"]), name: s(m["Student"]), school: s(m.school), age: s(m["Age"]) }));
+        return json({ ok: true, found }); }
+      const mid = s(b.member); if (!mid) return json({ ok: false, error: "Choose a student." });
+      if (act === "idmadd") { const tk = (await sql`select member_id, student, school from ama_os.mh_test_kids where member_id = ${mid}`.catch(() => []))[0];
+        const m = tk ? { Student: s(tk.student), school: s(tk.school) } : (await members()).find((x) => s(x["Member ID"]) === mid); if (!m) return json({ ok: false, error: "Student not found." });
+        await sql`insert into ama_os.mh_idm (member_id, student, school, added_by) values (${mid}, ${s(m["Student"])}, ${s((m as Row).school)}, ${me.name}) on conflict (member_id) do update set status = 'active', updated_at = now()`;
+        await audit("idm add", { member: mid, student: s(m["Student"]) }); return json({ ok: true }); }
+      const r = (await sql`select * from ama_os.mh_idm where member_id = ${mid}`)[0]; if (!r) return json({ ok: false, error: "Not in IDM." });
+      if (act === "idmpause") { await sql`update ama_os.mh_idm set status = ${b.on ? "paused" : "active"}, updated_at = now() where member_id = ${mid}`; await audit("idm " + (b.on ? "pause" : "resume"), { member: mid }); return json({ ok: true }); }
+      if (act === "idmtick") { const k = s(b.key); if (!idmKeys().has(k)) return json({ ok: false, error: "Unknown item." });
+        const tk = { ...(r.ticks as Row) }; if (b.on) tk[k] = { by: me.name, at: new Date().toISOString() }; else delete tk[k];
+        await sql`update ama_os.mh_idm set ticks = ${sql.json(tk as never)}, updated_at = now() where member_id = ${mid}`; await audit("idm sign off", { member: mid, item: k, on: !!b.on }); return json({ ok: true, ticks: tk }); }
+      if (act === "idmpass") { const lv = IDM_LEVELS.find((l) => l.k === s(b.level)); if (!lv) return json({ ok: false, error: "Unknown level." });
+        const ps = { ...(r.passed as Row) }, tk = (r.ticks ?? {}) as Row;
+        if (b.on) { const left = lv.items.filter((i) => !tk[i.k]).length; if (left && !b.force) return json({ ok: false, left, error: left + " " + lv.t + " item" + (left === 1 ? " isn't" : "s aren't") + " signed off yet." });
+          ps[lv.k] = { by: me.name, at: new Date().toISOString(), note: txt(b.note, 300) }; } else delete ps[lv.k];
+        await sql`update ama_os.mh_idm set passed = ${sql.json(ps as never)}, updated_at = now() where member_id = ${mid}`; await audit("idm level " + (b.on ? "passed" : "unpassed"), { member: mid, level: lv.k }); return json({ ok: true, passed: ps }); }
+      if (act === "idmreply") { const x = await sql`update ama_os.mh_idm_log set reply = ${mlt(b.text, 1000)}, reply_by = ${me.name}, reply_at = now() where id = ${int(b.id, 0, 2e12)} and member_id = ${mid} returning id`;
+        await audit("idm log reply", { member: mid, log: int(b.id, 0, 2e12) }); return json({ ok: !!x.length }); }
+      return json({ ok: false, error: "Unknown IDM action." });
     }
     if (act === "testcoins") { // 9 Dec 2026 (Tate): Mark or Tate add coins to a TEST- game account only (never a real family's)
       if (!["mark", "tate"].includes(s(me.first).toLowerCase())) return json({ ok: false, error: "Only Mark or Tate can do this." }, 403);

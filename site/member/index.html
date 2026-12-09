@@ -69,6 +69,13 @@
   .banner{background:#6b1d24;color:#ffe1de;padding:8px 14px;text-align:center;font-weight:800;font-size:14px}.banner button{text-decoration:underline;font-weight:800}
   .toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#111;color:#fff;font-weight:700;padding:11px 16px;border-radius:12px;z-index:99;max-width:90vw;text-align:center}
   .center{text-align:center}.mt{margin-top:12px}
+  .idlv{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.idlv span{border-radius:10px;padding:8px 6px;text-align:center;background:var(--soft);border:1px solid var(--ln);color:var(--sub)}.idlv b{display:block;font-size:14px}.idlv small{display:block;font-size:11px;line-height:1.2}
+  .idlv .ok{background:#dff3e7;border-color:#9fd2b3;color:#0d5a30}.idlv .cur{background:var(--gold);border-color:var(--gold);color:#111}
+  .idsh{display:flex;width:100%;gap:10px;align-items:center;text-align:left;padding:10px 0;border-top:1px solid var(--ln)}.card>.idsh:first-child,.idst:first-of-type .idsh{border-top:0}.idsh b{flex:1}.idsh small{color:var(--sub);font-size:12px;text-align:right}
+  .ck{width:24px;height:24px;border-radius:50%;flex:none;display:grid;place-items:center;font-weight:900;font-size:14px;border:2px solid var(--ln);color:#fff}.ok>.ck,.idst.ok .ck,.ck.ok{background:#1f9d55;border-color:#1f9d55}
+  .idb{padding:0 0 10px 34px;font-size:15px}.idb ol{padding-left:20px;margin:6px 0}.idb li{margin:0 0 6px}.idag{display:flex!important;gap:8px;align-items:flex-start;font-weight:600!important}.idag input{width:auto!important;margin-top:4px!important;flex:none}
+  .idi{display:flex;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--ln)}.idi .w{flex:1}.idi.me .ck{border-color:var(--gold);background:#fff4bf}.idi .btn{flex:none}
+  .lnk{color:var(--blue);text-decoration:underline;font-weight:700;font-size:13px}.idlk{opacity:.65}.idcur{border:2px solid var(--gold)}.idlog{border-top:1px solid var(--ln);padding:10px 0 2px;margin-top:10px}
 </style>
 </head>
 <body>
@@ -192,6 +199,8 @@
     (ME.notices || []).forEach((n) => { h += '<div class="card note"><b>&#128227; ' + esc(n.t) + '</b><p style="margin:6px 0 0">' + esc(n.b) + '</p></div>'; });
     const proud = []; ME.kids.forEach((k) => (k.belts || []).forEach((b) => { if (b.since && Date.now() - new Date(b.since + 'T12:00:00') < 30 * 864e5 && !/white|no belt/i.test(b.belt) && k.media !== false) proud.push({ kid: first(k.name), t: 'Earned ' + b.belt + ' in ' + b.programme }); }));
     if (proud[0]) h += '<div class="card proud"><b>&#127881; ' + esc(proud[0].kid) + ': ' + esc(proud[0].t) + '</b><p class="sub" style="margin:6px 0 10px;color:inherit">A proud moment! Know a family who would love AMA? Share it and they can try a free class.</p><button class="btn green sm" data-share="1">Share with a friend</button></div>';
+    ME.kids.forEach((k, i) => { if (!k.idm) return; const L = { bronze: 'Bronze', silver: 'Silver', gold: 'Gold', platinum: 'Platinum' };
+      h += '<div class="card"><div class="hd"><div><b>&#127941; ' + esc(first(k.name)) + ': IDM Leadership</b><div class="sub" style="margin:4px 0 0">' + (!k.idm.ready ? 'Getting started: ' + k.idm.nsteps + ' of 4 done' : k.idm.level === 'done' ? 'All four levels passed!' : 'Working on ' + L[k.idm.level]) + '</div></div><button class="btn sm" data-kp="idm" data-i="' + i + '">Open</button></div></div>'; });
     h += '<div class="card quest"><div class="hd"><div><h3 style="margin:0">Dojo Quest</h3><p class="sub" style="margin:4px 0 0">Every class opens 10 new levels. Watch the grading video for a bonus world.</p></div><button class="btn gold sm" data-go="game">Play</button></div></div>';
     ME.kids.forEach((k, i) => (k.belts || []).forEach((b) => { const X = EX[k.id], cls = X && b.since ? (X.att || []).filter((a) => a.d >= b.since).length : null;
       h += '<div class="card"><div class="hd"><b>' + esc(first(k.name)) + ': road to the next ' + esc(b.programme) + ' belt</b><span class="pill' + (b.ready ? ' g' : '') + '">' + (b.ready ? 'Ready to grade' : esc(b.belt)) + '</span></div>' +
@@ -215,12 +224,13 @@
   function kids() {
     if (kp) return kidPage();
     return ME.kids.map((k, i) => '<div class="card"><div class="row" style="flex-wrap:nowrap"><div class="av">' + esc(first(k.name).charAt(0)) + '</div><div><b style="font-size:17px">' + esc(k.name) + '</b><div class="sub" style="margin:0">' + esc(k.school) + (k.groups && k.groups.length ? ' · ' + esc(k.groups.join(', ')) : '') + '</div></div></div>' +
-      stats(k) + belts(k) + '<div class="menu" style="margin-top:8px">' + [['kj', '&#129355; Belt journey and videos'], ['game', '&#127918; Play Dojo Quest'], ['up', '&#128197; Classes coming up'], ['att', '&#10004;&#65039; Attendance'], ['qr', '&#128307; Check-in QR code'], ['abs', '&#129298; Report an absence'], ['mk', '&#128257; Book a make-up class'], ['det', '&#9999;&#65039; Update their details']].map((a) => '<button data-kp="' + a[0] + '" data-i="' + i + '">' + a[1] + '<small>&rsaquo;</small></button>').join('') + '</div>' +
+      stats(k) + belts(k) + '<div class="menu" style="margin-top:8px">' + [...(k.idm ? [['idm', '&#127941; ' + 'IDM Leadership']] : []), ['kj', '&#129355; Belt journey and videos'], ['game', '&#127918; Play Dojo Quest'], ['up', '&#128197; Classes coming up'], ['att', '&#10004;&#65039; Attendance'], ['qr', '&#128307; Check-in QR code'], ['abs', '&#129298; Report an absence'], ['mk', '&#128257; Book a make-up class'], ['det', '&#9999;&#65039; Update their details']].map((a) => '<button data-kp="' + a[0] + '" data-i="' + i + '">' + a[1] + '<small>&rsaquo;</small></button>').join('') + '</div>' +
       (k.since ? '<div class="sub" style="margin:8px 0 0">Training with AMA since ' + esc(nice(k.since)) + '</div>' : '') + '</div>').join('');
   }
   function kidPage() {
     const k = ME.kids[ki], X = EX[k.id]; let h = back('kback') + '<div class="card"><b style="font-size:17px">' + esc(k.name) + '</b>';
     if (kp === 'kj') return back('kback') + journey(k);
+    if (kp === 'idm') return idmPage(k);
     if (kp === 'abs') return h + '<p class="sub mt">Let us know when ' + esc(first(k.name)) + ' can’t make it. Your instructor will know, and you can book a make-up class.</p><div class="f"><label>Date they will miss<input type="date" data-f="date" min="' + ME.today + '"></label><label>Until (if more than one day)<input type="date" data-f="until"></label><label>Reason<select data-f="reason">' + (ME.absReasons || []).map((r) => '<option>' + esc(r) + '</option>').join('') + '</select></label><label>Anything else we should know<textarea data-f="note"></textarea></label><button class="btn w" data-req="absence" data-m="' + esc(k.id) + '">Send</button></div></div>';
     if (kp === 'mk') return h + '<p class="sub mt">Missed a class? Tell us when suits and the front desk will book the make-up class and confirm.</p><div class="f"><label>Which day and time suits<input type="text" data-f="when" placeholder="e.g. Thursday 4pm or Saturday morning"></label><label>Class they missed (optional)<input type="text" data-f="missed"></label><button class="btn w" data-req="makeup" data-m="' + esc(k.id) + '">Ask for a make-up class</button></div></div>';
     if (kp === 'det') return h + '<p class="sub mt">Tell us what has changed and the office will update it.</p><div class="f"><label>What has changed<select data-f="field"><option>Medical or allergies</option><option>Emergency contact</option><option>Address</option><option>School they attend</option><option>Name or date of birth</option><option>Something else</option></select></label><label>New details<textarea data-f="value"></textarea></label><button class="btn w" data-req="details" data-m="' + esc(k.id) + '">Send to the office</button></div></div>';
@@ -438,6 +448,75 @@
     if (!r || !r.ok) { toast(r && r.error || 'No internet just now.'); return false; }
     toast(r.preview ? 'Staff preview: nothing is sent.' : r.msg || 'Sent.'); if (!r.preview) { (ME.requests = ME.requests || []).unshift({ at: new Date().toISOString(), what, student: '', status: 'new' }); } return true;
   }
+  /* ----- 9 Dec 2026 (Tate): IDM, the helper / Leadership Development Program (only for students staff have added) ----- */
+  const IDM = {}; let idmOpen = '';
+  async function idmLoad(k) { const j = await api('idm', { member: k.id }).catch(() => ({ ok: false, error: 'No internet just now.' })); IDM[k.id] = j; if (tab === 'kids' && kp === 'idm') show('kids', true); }
+  const idmDate = (v) => v ? new Date(v).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+  function idmItem(it, S, open) {
+    const t = (S.ticks || {})[it.k], me = (S.self || {})[it.k];
+    return '<div class="idi' + (t ? ' ok' : me ? ' me' : '') + '"><span class="ck">' + (t ? '&#10003;' : '') + '</span><div class="w">' + esc(it.t) +
+      (t ? '<div class="sub" style="margin:0">Signed off by ' + esc(t.by) + ' · ' + esc(idmDate(t.at)) + '</div>' : me ? '<div class="sub" style="margin:0">You said you’ve done this. Waiting for your instructor. <button class="lnk" data-idself="' + esc(it.k) + '" data-on="">Undo</button></div>' : '') + '</div>' +
+      (!t && !me && open ? '<button class="btn alt sm" data-idself="' + esc(it.k) + '" data-on="1">I’ve done this</button>' : '') + '</div>';
+  }
+  function idmPage(k) {
+    const D = IDM[k.id], top = back('kback');
+    if (!D) { idmLoad(k); return top + '<div class="card"><p class="sub" style="margin:0">Loading IDM…</p></div>'; }
+    if (!D.ok) return top + '<div class="card"><p class="sub">' + esc(D.error || 'Could not load.') + '</p><button class="btn alt sm" data-idre="1">Try again</button></div>';
+    const C = D.content, S = D.state, st = S.steps || {}, ps = S.passed || {}, nm = first(k.name), sig = (who) => '<label>' + who + ' signs: type your full name<input type="text" data-f="student" autocomplete="name"></label>' + (D.adult ? '' : '<label>Parent or guardian signs: type your full name<input type="text" data-f="parent"></label>');
+    let h = top + '<div class="card idh"><h2 style="margin:0">' + esc(C.name) + '</h2><p class="sub" style="margin:2px 0 10px">' + esc(nm) + '’s leadership journey</p><div class="idlv">' +
+      C.levels.map((l) => { const done = ps[l.k], cur = S.level === l.k; return '<span class="' + (done ? 'ok' : cur && S.ready ? 'cur' : 'lk') + '"><b>' + (done ? '&#10003; ' : !cur || !S.ready ? '&#128274; ' : '') + esc(l.t) + '</b><small>' + esc(l.sub) + '</small></span>'; }).join('') + '</div>' +
+      (S.level === 'done' ? '<p class="msg" style="margin-top:10px">All four levels passed. Amazing work, ' + esc(nm) + '!</p>' : '') + '</div>';
+    // getting started
+    const STEP = [['welcome', 'Welcome and is it right for me?'], ['rules', 'Your commitment and the rules'], ['safety', 'Positive and safe student relationships'], ['course', 'Safeguarding course (online)']];
+    const next = STEP.find((x) => !st[x[0]]);
+    h += '<div class="card"><div class="hd"><b>Getting started</b><span class="pill' + (S.ready ? ' g' : '') + '">' + (S.ready ? 'Done' : S.nsteps + ' of 4') + '</span></div>' +
+      STEP.map((x) => { const done = st[x[0]], open = next && next[0] === x[0] || idmOpen === x[0];
+        let b = '<div class="idst' + (done ? ' ok' : '') + '"><button class="idsh" data-idopen="' + x[0] + '"><span class="ck">' + (done ? '&#10003;' : '') + '</span><b>' + x[1] + '</b><small>' + (done ? (done.at ? 'Signed ' + esc(idmDate(done.at)) : 'Done') : open ? '' : 'To do') + '</small></button>';
+        if (open && x[0] === 'welcome') b += '<div class="idb">' + C.welcome.map((p) => '<p>' + esc(p) + '</p>').join('') + '<b>Overview</b><ol>' + C.overview.map((p) => '<li>' + esc(p) + '</li>').join('') + '</ol>' +
+          (done ? '<p class="sub">Your answers</p>' + C.ask.map((q) => '<p><b>' + esc(q.t) + '</b><br>' + esc((done.answers || {})[q.k] || '') + '</p>').join('') + '<p><b>Days and times each week:</b> ' + esc(done.days || '') + '</p>'
+            : '<div class="f" data-idform="welcome"><b style="display:block;margin-top:10px">Is the Leadership Program right for me?</b>' + C.ask.map((q) => '<label>' + esc(q.t) + '<textarea data-ans="' + esc(q.k) + '" maxlength="800"></textarea></label>').join('') +
+              C.agree.map((q) => '<label class="idag"><input type="checkbox" data-agree="' + esc(q.k) + '"> ' + esc(q.t) + '</label>').join('') +
+              '<label>The days and times I will come every week<input type="text" data-f="days" placeholder="e.g. Tuesday 4pm to 6pm and Saturday 9am to 11am"></label>' + sig(nm) +
+              '<p class="sub mt">Please make sure your parents support your commitment. Parents can talk to a head instructor with any questions.</p><button class="btn w mt" data-idsign="welcome">Sign and continue</button></div>') + '</div>';
+        if (open && x[0] === 'rules') b += '<div class="idb"><ol>' + C.rules.map((p) => '<li>' + esc(p) + '</li>').join('') + '</ol>' + (done ? '<p class="sub">Signed by ' + esc(done.student) + (done.parent ? ' and ' + esc(done.parent) : '') + '.</p>' : '<div class="f" data-idform="rules"><p class="sub">Sign if you understand and can follow these responsibilities and rules.</p>' + sig(nm) + '<button class="btn w mt" data-idsign="rules">Sign</button></div>') + '</div>';
+        if (open && x[0] === 'safety') b += '<div class="idb"><p>' + esc(C.safetyIntro) + '</p><ol>' + C.safety.map((p) => '<li>' + esc(p) + '</li>').join('') + '</ol>' + (done ? '<p class="sub">Signed by ' + esc(done.student) + (done.parent ? ' and ' + esc(done.parent) : '') + '.</p>' : '<div class="f" data-idform="safety"><p class="sub">Sign if you understand and can follow the guidelines and rules about student safety.</p>' + sig(nm) + '<button class="btn w mt" data-idsign="safety">Sign</button></div>') + '</div>';
+        if (open && x[0] === 'course') b += '<div class="idb"><p>Complete the free online course: <b>' + esc(C.course.t) + '</b>.</p><button class="btn alt w" data-ext="' + esc(C.course.url) + '">Open the course</button>' + (done ? '' : '<button class="btn w mt" data-idsign="course"' + (st.safety ? '' : ' disabled') + '>I’ve finished the course</button>') + '</div>';
+        return b + '</div>'; }).join('') + '</div>';
+    // the four levels: passed ones, the one being worked on, then locked
+    C.levels.forEach((l, i) => { const done = ps[l.k], cur = S.level === l.k, prev = C.levels[i - 1], n = l.items.filter((x) => (S.ticks || {})[x.k]).length;
+      if (done) { h += '<div class="card"><button class="idsh" data-idopen="lv_' + l.k + '"><span class="ck ok">&#10003;</span><b>' + esc(l.t) + ': ' + esc(l.sub) + '</b><small>Passed ' + esc(idmDate(done.at)) + (done.by ? ' · ' + esc(done.by) : '') + '</small></button>' + (idmOpen === 'lv_' + l.k ? l.items.map((x) => idmItem(x, S, false)).join('') : '') + '</div>'; return; }
+      if (cur && S.ready) { h += '<div class="card idcur"><div class="hd"><b>' + esc(l.t) + ': ' + esc(l.sub) + '</b><span class="pill">' + n + ' of ' + l.items.length + '</span></div><div class="bar"><i style="width:' + Math.round(n / l.items.length * 100) + '%"></i></div>' +
+        '<p class="mt" style="margin-bottom:4px"><b>Goal:</b> ' + esc(l.goal) + '</p><p class="sub">' + esc(l.means) + '</p>' + l.items.map((x) => idmItem(x, S, true)).join('') +
+        '<p class="sub mt">Your instructor signs each one off. When they’re all done, book your ' + esc(l.t) + ' assessment with your lead teacher (assessments are in the school holidays).</p></div>'; return; }
+      h += '<div class="card idlk"><b>&#128274; ' + esc(l.t) + ': ' + esc(l.sub) + '</b><p class="sub" style="margin:4px 0 0">' + (cur ? 'Opens when you finish getting started.' : 'Opens when you pass ' + esc(prev ? prev.t : '') + '.') + ' ' + esc(l.goal) + '</p></div>'; });
+    // roles and duties across all levels
+    h += '<div class="card"><button class="idsh" data-idopen="every"><span class="ck">&#9733;</span><b>Roles and duties at every level</b><small>' + C.every.reduce((a, g) => a + g.items.filter((x) => (S.ticks || {})[x.k]).length, 0) + ' of ' + C.every.reduce((a, g) => a + g.items.length, 0) + '</small></button>' +
+      (idmOpen === 'every' ? C.every.map((g) => '<p class="mvsec">' + esc(g.t) + (g.sub ? ': ' + esc(g.sub) : '') + '</p>' + g.items.map((x) => idmItem(x, S, S.ready)).join('')).join('') : '') + '</div>';
+    // weekly log
+    const L = D.logs || [];
+    h += '<div class="card"><b>My log and reflections</b><p class="sub" style="margin:2px 0 0">Record your start and finish times each session and how it went. Your instructors can reply.</p>' +
+      '<div class="f" data-idform="log"><div class="row" style="flex-wrap:nowrap"><label style="flex:1.4">Date<input type="date" data-f="date" value="' + esc(ME.today) + '" max="' + esc(ME.today) + '"></label><label style="flex:1">Start<input type="time" data-f="start"></label><label style="flex:1">Finish<input type="time" data-f="end"></label></div>' +
+      '<label>Class<input type="text" data-f="cls" placeholder="e.g. Little Dragons 4pm"></label><label>Reflection: what went well, what I learned, what I’ll work on<textarea data-f="reflection" maxlength="2000"></textarea></label><button class="btn w mt" data-idlog="1">Add to my log</button></div>' +
+      (L.length ? L.map((x) => '<div class="idlog"><b>' + esc(nice(String(x.d).slice(0, 10))) + (x.start_t ? ' · ' + esc(x.start_t) + (x.end_t ? ' to ' + esc(x.end_t) : '') : '') + (x.class ? ' · ' + esc(x.class) : '') + '</b><p style="margin:4px 0;white-space:pre-wrap">' + esc(x.reflection) + '</p>' +
+        (x.reply ? '<p class="msg" style="white-space:pre-wrap"><b>' + esc(x.reply_by || 'Instructor') + ':</b> ' + esc(x.reply) + '</p>' : '') + '</div>').join('') : '<p class="sub mt">No entries yet.</p>') + '</div>';
+    return h;
+  }
+  function wireIdm(k) {
+    const D = IDM[k.id]; app.querySelectorAll('[data-idre]').forEach((b) => { b.onclick = () => { delete IDM[k.id]; show('kids', true); }; });
+    app.querySelectorAll('[data-idopen]').forEach((b) => { b.onclick = () => { idmOpen = idmOpen === b.dataset.idopen ? '' : b.dataset.idopen; show('kids', true); }; });
+    app.querySelectorAll('[data-idself]').forEach((b) => { b.onclick = async () => { b.disabled = true; const j = await api('idmself', { member: k.id, key: b.dataset.idself, on: !!b.dataset.on }).catch(() => null);
+      if (j && j.ok && !j.preview) D.state.self = j.self; else if (j && j.preview) toast('Staff preview: nothing is saved.'); else toast((j && j.error) || 'No internet just now.'); show('kids', true); }; });
+    app.querySelectorAll('[data-idsign]').forEach((b) => { b.onclick = async () => { const step = b.dataset.idsign, box = b.closest('[data-idform]') || app, d = collect(box);
+      if (step === 'welcome') { d.answers = {}; box.querySelectorAll('[data-ans]').forEach((t) => { d.answers[t.dataset.ans] = t.value; }); d.agree = {}; box.querySelectorAll('[data-agree]').forEach((c) => { if (c.checked) d.agree[c.dataset.agree] = 1; }); }
+      b.disabled = true; const j = await api('idmstep', { member: k.id, step, d }).catch(() => null); b.disabled = false;
+      if (j && j.preview) return toast('Staff preview: nothing is saved.');
+      if (!(j && j.ok)) return toast((j && j.error) || 'No internet just now.');
+      toast(step === 'course' ? 'Great! Getting started is done.' : 'Signed. Thank you!'); idmOpen = ''; delete IDM[k.id]; ME.kids.forEach((x) => { if (x.id === k.id && x.idm) Object.assign(x.idm, j.state); }); show('kids', true); }; });
+    app.querySelectorAll('[data-idlog]').forEach((b) => { b.onclick = async () => { const box = b.closest('[data-idform]'), d = collect(box);
+      b.disabled = true; const j = await api('idmlog', { member: k.id, date: d.date, start: d.start, end: d.end, cls: d.cls, reflection: d.reflection }).catch(() => null); b.disabled = false;
+      if (j && j.preview) return toast('Staff preview: nothing is saved.');
+      if (!(j && j.ok)) return toast((j && j.error) || 'No internet just now.'); toast('Added to your log.'); delete IDM[k.id]; show('kids', true); }; });
+  }
   function wire() {
     app.querySelectorAll('[data-kid]').forEach((b) => { b.onclick = () => { kidId = b.dataset.kid; localStorage.setItem('amaMemberKid', kidId); show(tab, true); }; });
     app.querySelectorAll('[data-go]').forEach((b) => { b.onclick = () => { const g = b.dataset.go; if (g === 'kback') { kp = null; show('kids', true); } else if (g === 'mback') { mp = null; show('more', true); } else show(g); }; });
@@ -453,6 +532,7 @@
     if ($('out')) $('out').onclick = async () => { if (!confirm('Log out of the Member Hub on this phone?')) return; await api('signout').catch(() => null); localStorage.removeItem(TOK); location.reload(); };
     if ($('del')) $('del').onclick = () => { if (confirm('Ask the office to delete your Member Hub login? This doesn’t cancel your membership.')) send('deletion', '', { confirm: 'yes' }, $('del')); };
     if (tab === 'kids' && kp === 'kj') wireJourney(ME.kids[ki]);
+    if (tab === 'kids' && kp === 'idm') wireIdm(ME.kids[ki]);
   }
 
   $('pvEnd').onclick = () => { localStorage.removeItem('amaMemberView'); location.href = '/member/'; };

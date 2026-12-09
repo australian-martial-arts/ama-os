@@ -95,7 +95,7 @@ async function today(fresh = false) { // today's roster and open timesheets (90 
   // 9 Dec 2026 (Tate: who is working should be instant): Matside lives in this database and answers in ~20 ms, so it is always read live
   if (a === "matside") { const j = await msJ(sql`select ama_ms.ms_today(${d0}::date) as j`) as { ro: Record<string, unknown>[]; ts: Record<string, unknown>[] };
     DAY = { at: Date.now(), day: d, app: a, ro: j.ro ?? [], ts: j.ts ?? [] }; return DAY; }
-  const load = async () => { if (a === "matside") { const j = await msJ(sql`select ama_ms.ms_today(${d0}::date) as j`) as { ro: Record<string, unknown>[]; ts: Record<string, unknown>[] }; return { ro: j.ro ?? [], ts: j.ts ?? [] }; }
+  const load = async () => { if ((a as App) === "matside") { const j = await msJ(sql`select ama_ms.ms_today(${d0}::date) as j`) as { ro: Record<string, unknown>[]; ts: Record<string, unknown>[] }; return { ro: j.ro ?? [], ts: j.ts ?? [] }; }
     const [ro, ts] = await Promise.all([depQuery("Roster", { s1: { field: "Date", type: "eq", data: d0 } }), depQuery("Timesheet", { s1: { field: "Date", type: "eq", data: d0 } })]);
     return { ro: ro ?? [], ts: (ts ?? []).filter((t) => !t.Discarded) }; };
   const save = async () => { const v = await load();
@@ -196,7 +196,7 @@ async function coverAndStart(school: string, emp: number, rid: number, by: strin
   const started = await startTs(emp, Number(r.unit), rid, 0, "Replacing " + (r.was || "an open shift") + " (check-in tablet)");
   await forget();
   const t = isTs(started, emp) ? started! : (await openTs(emp))[0];
-  return t ? { ok: true, msg: "Clocked in at " + hm(Number(t.StartTime) || Date.now() / 1000) + ", covering " + (r.was || "an open shift") + " (" + hm(r.start) + "–" + hm(r.end) + "). The shift is now yours in Deputy." + ("kind" in r && r.kind === "swap" && r.swapTo ? " Swap done: " + r.swapTo + " now has the " + hm(Number(r.oStart)) + "–" + hm(Number(r.oEnd)) + " shift." : ""), roster: rid, was: r.was }
+  return t ? { ok: true, msg: "Clocked in at " + hm(Number(t.StartTime) || Date.now() / 1000) + ", covering " + (r.was || "an open shift") + " (" + hm(r.start) + "–" + hm(r.end) + "). The shift is now yours in Deputy." + ((r as { kind?: string }).kind === "swap" && (r as { swapTo?: string }).swapTo ? " Swap done: " + (r as { swapTo?: string }).swapTo + " now has the " + hm(Number((r as { oStart?: number }).oStart)) + "–" + hm(Number((r as { oEnd?: number }).oEnd)) + " shift." : ""), roster: rid, was: r.was }
     : { ok: false, error: "The shift is yours in Deputy, but the clock-in didn't go through. Clock in on the Deputy app." };
 }
 

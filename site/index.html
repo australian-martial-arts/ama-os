@@ -1546,6 +1546,68 @@
       var done = false, t = setTimeout(function () { if (done || CUR !== 'mhadmin' || (MHA.d && MHA.d.ok)) return; el.innerHTML = '<h2 class="sec">Member Hub admin</h2><p class="msg err">No answer yet. Check the internet, then try again.</p><div class="chips"><button type="button" class="chip" id="mhRetry">Try again</button></div>'; $('mhRetry').onclick = loadMhA; }, 15000);
       mhApi({ act: 'admin' }).then(function (j) { done = true; clearTimeout(t); if (j && j.ok) try { localStorage.setItem(K, JSON.stringify(j)); } catch (e) {}
         if (CUR !== 'mhadmin') return; if (!(j && j.ok) && MHA.d && MHA.d.ok) return; var a = document.activeElement; if (a && el.contains(a) && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) { MHA.d = j; return; } MHA.d = j; drawMhA(); }); }
+    var IDMA = { d: null, open: '', found: null, busy: false }; // 9 Dec 2026: IDM Leadership (the helper program) — staff side, drawn in its own box so ticks don't redraw the page
+    function idmALoad() { return mhApi({ act: 'idmlist' }).then(function (j) { IDMA.d = j; idmA(); }); }
+    function idmA() {
+      var el = $('mhIdm'); if (!el) return; var j = IDMA.d;
+      var h = '<h3 class="sec">IDM Leadership</h3><p class="tsum" style="margin:0 0 4px">The helper program (the Leadership Development booklet). Add a student here and IDM opens in their family’s Member Hub: they read and sign the getting-started pages, then work through Bronze, Silver, Gold and Platinum. Instructors sign each item off here; the next level opens when you pass the one before. Nothing is texted or emailed.</p>';
+      if (!j) { el.innerHTML = h + '<p class="tsum">Loading…</p>'; if (!IDMA.busy) { IDMA.busy = true; idmALoad().then(function () { IDMA.busy = false; }); } return; }
+      if (!j.ok) { el.innerHTML = h + '<p class="msg err">' + esc(j.error || 'Could not load.') + '</p><div class="chips"><button type="button" class="chip" id="idmRe">Try again</button></div>'; $('idmRe').onclick = function () { IDMA.d = null; idmA(); }; return; }
+      var C = j.content || {}, LV = C.levels || [], EV = C.every || [], ST = ['welcome', 'rules', 'safety', 'course'], STL = { welcome: 'Welcome', rules: 'Rules', safety: 'Safety', course: 'Course' };
+      var dt = function (v) { return v ? new Date(v).toLocaleDateString('en-AU', { day: 'numeric', month: 'short' }) : ''; };
+      var lvName = function (k) { var l = LV.filter(function (x) { return x.k === k; })[0]; return k === 'done' ? 'All levels passed' : l ? l.t : k; };
+      h += '<div class="box" style="margin:8px 0"><b>Add a student</b><div class="bkf"><input id="idmQ" placeholder="Student name" style="max-width:320px"></div><div class="chips"><button type="button" class="chip" id="idmFind">Search</button></div>' +
+        (IDMA.found ? (!IDMA.found.length ? '<p class="tsum">No student found.</p>' : IDMA.found.map(function (f) { var on = (j.rows || []).some(function (r) { return r.member_id === f.id && r.status === 'active'; });
+          return '<div style="display:flex;gap:8px;align-items:center;padding:4px 0;border-top:1px solid var(--line,#e5e5e5)"><span style="flex:1"><b>' + esc(f.name) + '</b> <span class="tsum">' + esc(f.school || '') + (f.age ? ' · ' + esc(f.age) : '') + '</span></span>' +
+            (on ? '<span class="pill">In IDM</span>' : '<button type="button" class="chip" data-idmadd="' + esc(f.id) + '">Add to IDM</button>') + '</div>'; }).join('')) : '') + '</div>';
+      var R = j.rows || [], LG = j.logs || [];
+      if (!R.length) h += '<p class="tsum">No students in IDM yet.</p>';
+      R.forEach(function (r) {
+        var open = IDMA.open === r.member_id, tk = r.ticks || {}, sf = r.self || {}, ps = r.passed || {}, st = r.steps || {}, mine = LG.filter(function (l) { return l.member_id === r.member_id; });
+        var waiting = Object.keys(sf).filter(function (k) { return sf[k] && !tk[k]; }).length, unrep = mine.filter(function (l) { return !l.reply; }).length;
+        h += '<div class="box" style="margin:4px 0;padding:8px 12px' + (r.status === 'paused' ? ';opacity:.6' : '') + '"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span style="flex:1;min-width:200px"><b>' + esc(r.student) + '</b> <span class="pill">' + esc(r.school || '') + '</span> ' +
+          '<span class="pill">' + (r.status === 'paused' ? 'Paused' : !r.ready ? 'Getting started ' + r.nsteps + '/4' : esc(lvName(r.level))) + '</span>' +
+          (waiting ? ' <span class="pill" style="font-weight:800">' + waiting + ' to check</span>' : '') + (unrep ? ' <span class="pill" style="font-weight:800">' + unrep + ' log' + (unrep === 1 ? '' : 's') + ' to reply</span>' : '') + '</span>' +
+          '<button type="button" class="chip" data-idmopen="' + esc(r.member_id) + '">' + (open ? 'Close' : 'Open') + '</button></div>';
+        if (open) {
+          h += '<p class="tsum" style="margin:6px 0 2px"><b>Getting started:</b> ' + ST.map(function (k) { var x = st[k]; return esc(STL[k]) + ' ' + (x ? '✓ ' + dt(x.at) + (x.student ? ' (' + esc(x.student) + (x.parent ? ', ' + esc(x.parent) : '') + ')' : '') : '–'); }).join(' · ') + '</p>';
+          if (st.welcome && st.welcome.answers) h += '<details style="margin:2px 0"><summary class="tsum">Their answers and days</summary>' + (C.ask || []).map(function (q) { return '<p class="tsum" style="margin:2px 0"><b>' + esc(q.t) + '</b> ' + esc(st.welcome.answers[q.k] || '') + '</p>'; }).join('') + '<p class="tsum" style="margin:2px 0"><b>Days:</b> ' + esc(st.welcome.days || '') + '</p></details>';
+          var item = function (it) { var t = tk[it.k]; return '<div style="display:flex;gap:8px;align-items:flex-start;padding:3px 0;border-top:1px solid var(--line,#eee)"><span style="flex:1">' + esc(it.t) +
+            (t ? '<span class="tsum"> — signed off by ' + esc(t.by) + ', ' + dt(t.at) + '</span>' : sf[it.k] ? ' <span class="pill">They say done</span>' : '') + '</span>' +
+            '<button type="button" class="chip" data-idmtick="' + esc(it.k) + '" data-m="' + esc(r.member_id) + '"' + (t ? '' : ' data-on="1"') + '>' + (t ? 'Undo' : 'Sign off') + '</button></div>'; };
+          var prevOk = true;
+          LV.forEach(function (l) { var passed = ps[l.k], cur = prevOk && !passed, n = l.items.filter(function (i) { return tk[i.k]; }).length;
+            h += '<details style="margin:6px 0"' + (cur ? ' open' : '') + '><summary><b>' + esc(l.t) + '</b> <span class="tsum">' + n + '/' + l.items.length + ' signed off' + (passed ? ' · passed ' + dt(passed.at) + ' by ' + esc(passed.by) : cur ? ' · current level' : prevOk ? '' : ' · locked') + '</span></summary>' +
+              l.items.map(item).join('') + '<div class="chips">' + (passed ? '<button type="button" class="chip" data-idmpass="' + esc(l.k) + '" data-m="' + esc(r.member_id) + '">Undo pass</button>' : cur ? '<button type="button" class="chip" style="font-weight:800" data-idmpass="' + esc(l.k) + '" data-m="' + esc(r.member_id) + '" data-on="1">Pass ' + esc(l.t) + '</button>' : '') + '</div></details>';
+            if (!passed) prevOk = false; });
+          h += '<details style="margin:6px 0"><summary><b>Every level</b> <span class="tsum">roles and duties</span></summary>' + EV.map(function (g) { return '<p class="tsum" style="margin:6px 0 0"><b>' + esc(g.t) + '</b></p>' + g.items.map(item).join(''); }).join('') + '</details>';
+          h += '<p class="tsum" style="margin:6px 0 2px"><b>Weekly log</b></p>' + (!mine.length ? '<p class="tsum">No entries yet.</p>' : mine.map(function (l) {
+            return '<div style="padding:4px 0;border-top:1px solid var(--line,#eee)"><span class="tsum"><b>' + esc(l.d) + '</b> ' + esc((l.start_t || '') + (l.end_t ? '–' + l.end_t : '')) + (l.class ? ' · ' + esc(l.class) : '') + '</span><p style="margin:2px 0;white-space:pre-wrap">' + esc(l.reflection || '') + '</p>' +
+              (l.reply ? '<p class="tsum" style="margin:2px 0">Reply from ' + esc(l.reply_by || '?') + ': ' + esc(l.reply) + '</p>' : '') + '<button type="button" class="chip" data-idmrep="' + esc(l.id) + '" data-m="' + esc(r.member_id) + '">' + (l.reply ? 'Change reply' : 'Reply') + '</button></div>'; }).join(''));
+          h += '<div class="chips"><button type="button" class="chip" data-idmpause="' + esc(r.member_id) + '"' + (r.status === 'paused' ? '' : ' data-on="1"') + '>' + (r.status === 'paused' ? 'Resume' : 'Pause (hide from the family)') + '</button></div>';
+        }
+        h += '</div>';
+      });
+      h += '<p class="msg" id="idmMsg"></p>';
+      el.innerHTML = h;
+      var msg = function (t, bad) { var m = $('idmMsg'); if (m) { m.textContent = t || ''; m.className = 'msg' + (bad ? ' err' : ''); } };
+      var each = function (sel, fn) { Array.prototype.forEach.call(el.querySelectorAll(sel), fn); };
+      var run = function (b, ok) { msg('Saving…'); return mhApi(b).then(function (r) { if (r && r.ok) return idmALoad().then(function () { if (ok) msg(ok); }); msg((r && r.error) || 'Not done.', true); return r; }); };
+      var find = function () { var q = ($('idmQ').value || '').trim(); if (q.length < 2) return msg('Type at least 2 letters.', true); mhApi({ act: 'idmfind', q: q }).then(function (r) { IDMA.found = (r && r.found) || []; IDMA.q = q; idmA(); if ($('idmQ')) $('idmQ').value = q; }); };
+      if (IDMA.q && $('idmQ')) $('idmQ').value = IDMA.q;
+      $('idmFind').onclick = find; $('idmQ').onkeydown = function (e) { if (e.key === 'Enter') find(); };
+      each('[data-idmadd]', function (b) { b.onclick = function () { b.disabled = true; run({ act: 'idmadd', member: b.dataset.idmadd }, 'Added. IDM now shows in their family’s Member Hub.'); }; });
+      each('[data-idmopen]', function (b) { b.onclick = function () { IDMA.open = IDMA.open === b.dataset.idmopen ? '' : b.dataset.idmopen; idmA(); }; });
+      each('[data-idmtick]', function (b) { b.onclick = function () { b.disabled = true; run({ act: 'idmtick', member: b.dataset.m, key: b.dataset.idmtick, on: !!b.dataset.on }); }; });
+      each('[data-idmpass]', function (b) { b.onclick = function () { var on = !!b.dataset.on, m = b.dataset.m, lv = b.dataset.idmpass;
+        if (!on && !confirm('Undo this level pass?')) return;
+        mhApi({ act: 'idmpass', member: m, level: lv, on: on }).then(function (r) {
+          if (r && r.ok) return idmALoad().then(function () { msg(on ? 'Level passed. The next level is open for them.' : 'Pass undone.'); });
+          if (r && r.left && confirm(r.error + ' Pass the level anyway?')) return run({ act: 'idmpass', member: m, level: lv, on: true, force: true }, 'Level passed.');
+          if (!(r && r.left)) msg((r && r.error) || 'Not done.', true); }); }; });
+      each('[data-idmrep]', function (b) { b.onclick = function () { var l = (j.logs || []).filter(function (x) { return String(x.id) === b.dataset.idmrep; })[0] || {}; var t = prompt('Reply (the student and family see this in the app):', l.reply || ''); if (t == null) return; run({ act: 'idmreply', member: b.dataset.m, id: Number(b.dataset.idmrep), text: t }, 'Reply saved.'); }; });
+      each('[data-idmpause]', function (b) { b.onclick = function () { run({ act: 'idmpause', member: b.dataset.idmpause, on: !!b.dataset.on }); }; });
+    }
     function drawMhA() {
       var el = $('tabMhA'), j = MHA.d || {}, h = '<h2 class="sec">Member Hub admin</h2><p class="note"><b>Testing.</b> The app for AMA families at <a href="/member/" target="_blank" rel="noopener">' + esc(location.host) + '/member</a>. Each family signs in once on their phone with a code made here and given to them in person. They see their children’s belts and classes, AMA Stars, the grading video for their belt, can send a practice video, and play Dojo Quest (new levels open when they come to class). It sends no texts or emails.</p>';
       if (!j.ok) { el.innerHTML = h + '<p class="msg err">' + esc(j.error || 'Could not load.') + '</p>'; return; }
@@ -1564,6 +1626,7 @@
           return '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:6px 0;border-top:1px solid var(--line,#e5e5e5)"><span style="flex:1;min-width:200px"><b>' + esc(f.family) + '</b> <span class="tsum">' + esc(f.students.join(', ')) + ' · ' + esc(f.school) + '</span></span>' +
             '<button type="button" class="chip" data-mhcode="' + esc(f.key) + '">Make a code</button><button type="button" class="chip" data-mhview="' + esc(f.key) + '">View as family</button>' + (j.settings && !j.settings.open ? ((j.settings.testers || []).indexOf(f.key) > -1 ? '<button type="button" class="chip" data-mhtest="' + esc(f.key) + '" data-on="">Tester \u2713 (take off)</button>' : '<button type="button" class="chip" data-mhtest="' + esc(f.key) + '" data-on="1">Let them test</button>') : '') + '</div>'; }).join('')) : '') + '</div>';
       var RQ = j.requests || [], RQL = { absence: 'Absence', makeup: 'Make-up class', details: 'Update details', guardian: 'Add a guardian', pv: 'Private lesson', party: 'Birthday party', pno: 'Parents\u2019 Night Out', camp: 'Holiday camp', claim: 'Reward claim', deletion: 'Delete their Member Hub login' };
+      h += '<div id="mhIdm"></div>';
       h += '<h3 class="sec">Requests from families</h3><p class="tsum" style="margin:0 0 4px">Sent from the app (absences, make-ups, detail changes, bookings, reward claims). Call or action them, then tap Done. Nothing is texted or emailed to the family.</p>' +
         (!RQ.length ? '<p class="tsum">None yet.</p>' : RQ.map(function (r) { var d = r.data || {}; return '<div class="box" style="margin:4px 0;padding:8px 12px' + (r.status === 'done' ? ';opacity:.6' : '') + '"><b>' + esc(RQL[r.what] || r.what) + '</b> · ' + esc(r.student || r.family) + (r.family && r.student ? ' <span class="tsum">(' + esc(r.family) + ')</span>' : '') + ' <span class="pill">' + esc(r.school) + '</span> <span class="tsum">' + esc(when(r.at)) + '</span>' +
           '<p class="tsum" style="margin:2px 0">' + Object.keys(d).filter(function (k) { return d[k]; }).map(function (k) { return '<b>' + esc(k) + ':</b> ' + esc(d[k]); }).join(' · ') + '</p>' +
@@ -1614,7 +1677,7 @@
       var EV = j.events || [], EL = { video: 'watched a grading video', practice: 'sent a practice video', grade: 'opened a new belt world', streak: 'opened the streak chest', referral: 'unlocked a friend character' };
       h += '<h3 class="sec">Recent activity</h3>' + (!EV.length ? '<p class="tsum">Nothing yet.</p>' : '<div class="box" style="margin:4px 0;padding:8px 12px">' + EV.map(function (e) { return '<div class="tsum">' + esc(when(e.at)) + ' · <b>' + esc(e.student || e.member_id) + '</b> ' + esc(EL[e.kind] || e.kind) + '</div>'; }).join('') + '</div>');
       h += '<p class="msg" id="mhMsg"></p>';
-      el.innerHTML = h;
+      el.innerHTML = h; idmA();
       var msg = function (t, bad) { var m = $('mhMsg'); if (m) { m.textContent = t || ''; m.className = 'msg' + (bad ? ' err' : ''); } };
       var after = function (r, okText) { if (r && r.ok) { loadMhA(); if (okText) setTimeout(function () { msg(okText); }, 400); } else msg((r && r.error) || 'Not done.', true); };
       var each = function (sel, fn) { Array.prototype.forEach.call(el.querySelectorAll(sel), fn); };
