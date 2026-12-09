@@ -271,6 +271,7 @@ export async function clockFor(dev: { id: string; school: string; name: string }
     return { ok: false, pinError: p.error };
   }
   await sql`delete from ama_os.cache where key = ${lk}`;
+  if (b.check) return { ok: true, checked: true }; // 9 Dec 2026 (Tate): the tablet checks the manager's PIN first, then asks the start and finish times
   const m = await meta(), emp = Number(b.emp), who = m.names[String(emp)]; if (!who) return { ok: false, error: "That person isn't in Deputy." };
   const x0 = await sp; if ("error" in x0) return { ok: false, error: String(x0.error) };
   const x = x0, first = who.split(" ")[0];
