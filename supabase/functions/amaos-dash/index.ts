@@ -455,6 +455,23 @@ Deno.serve(async (req) => {
       if (pb.act === "pushtest") return json(await notify([me.first], { title: "AMA OS", body: "Alerts are on for this device. Staff alerts will come here instead of by text.", url: "/", tag: "test" }));
       return json({ ok: false, error: "Unknown" });
     }
+    if (b.act === "course") { // 9 Dec 2026 (Mark): the instructor courses (kids curriculum 2027) in AMA OS. Preview: Mark and Tate first.
+      if (!(HUB_PREVIEW.includes(me.first) || can(me, "s.curr"))) return json({ ok: false, error: "The curriculum isn't switched on for you yet." }, 403);
+      const cb = b as unknown as Record<string, unknown>;
+      if (cb.op === "get") {
+        const r = await sql`select id, programme, kind, month, week, title, body from ama_os.instr_course where id = ${Number(cb.id) || 0}`;
+        if (!r.length) return json({ ok: false, error: "Not found." });
+        await sql`insert into ama_os.instr_course_views (email, name, item) values (${me.email}, ${me.name}, ${r[0].id})`.catch(() => {});
+        return json({ ok: true, item: r[0] });
+      }
+      if (cb.op === "search") {
+        const q = String(cb.q ?? "").trim().slice(0, 60); if (q.length < 3) return json({ ok: true, hits: [] });
+        const r = await sql`select id, programme, kind, month, week, title, substr(body, greatest(1, strpos(lower(body), lower(${q})) - 60), 160) as snip from ama_os.instr_course where body ilike ${"%" + q.replace(/[%_]/g, "") + "%"} or title ilike ${"%" + q.replace(/[%_]/g, "") + "%"} order by programme, ord limit 40`;
+        return json({ ok: true, hits: r });
+      }
+      const r = await sql`select id, programme, kind, month, week, ord, title, left(body, 900) as head from ama_os.instr_course order by programme, ord`;
+      return json({ ok: true, items: r });
+    }
     if (b.act === "migration") { // 8 Dec 2026 (Mark): the live progress bar at the top of AMA OS, Mark and Tate only
       if (!can(me, "diag")) return json({ ok: false }, 403);
       const { MIGRATION } = await import("../_shared/migration.ts");

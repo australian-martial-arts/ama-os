@@ -1,0 +1,191 @@
+/* 9 Dec 2026 (Mark): the instructor courses in AMA OS: the AMA kids curriculum 2027 (Little Dragons, Dragons, Ninjas).
+   This week's lesson first, then every month (month pack, lessons, family sheets), the Start Here guides and a search.
+   The text is the course as exported from the GHL instructor courses; this screen tidies how it reads (pages, timings,
+   scripts, goals) without changing a word. Preview: Mark and Tate first. */
+(function () {
+  var PROGS = ['Little Dragons', 'Dragons', 'Ninjas'], AGES = { 'Little Dragons': '3–5 · 30 min', 'Dragons': '6–8 · 40 min', 'Ninjas': '9–12 · 45 min' };
+  var MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  var WEEK1 = Date.UTC(2027, 0, 4); // Mon 4 Jan 2027 = week 1
+  var S = { items: null, prog: null, el: null, open: {} };
+  var esc = function (v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var call = function (b) { return window.AMAOS_API({ act: 'course' }, b); };
+  try { S.prog = localStorage.getItem('amaosCurProg'); } catch (e) {}
+  if (PROGS.indexOf(S.prog) < 0) S.prog = 'Little Dragons';
+
+  var css = document.createElement('style');
+  css.textContent = [
+    '#tabCur .cu-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}',
+    '#tabCur .cu-tab{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:999px;padding:8px 14px;font:600 14px/1 inherit;cursor:pointer}',
+    '#tabCur .cu-tab.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}',
+    '#tabCur .cu-now{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin:0 0 18px}',
+    '#tabCur .cu-card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;cursor:pointer;text-align:left;color:var(--ink);font:inherit;width:100%}',
+    '#tabCur .cu-card:hover{border-color:var(--ink-3)}',
+    '#tabCur .cu-k{font:700 11px/1.2 inherit;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3);margin:0 0 6px}',
+    '#tabCur .cu-t{font:700 18px/1.25 inherit;margin:0 0 6px}',
+    '#tabCur .cu-m{font-size:14px;color:var(--ink-2);margin:4px 0 0}',
+    '#tabCur .cu-mission{font-style:italic}',
+    '#tabCur details.cu-mon{background:var(--panel);border:1px solid var(--line);border-radius:14px;margin:0 0 10px;overflow:hidden}',
+    '#tabCur details.cu-mon>summary{cursor:pointer;padding:14px 16px;font:700 16px/1.2 inherit;list-style:none;display:flex;justify-content:space-between;gap:10px}',
+    '#tabCur details.cu-mon>summary::-webkit-details-marker{display:none}',
+    '#tabCur .cu-row{display:flex;gap:12px;align-items:baseline;padding:10px 16px;border-top:1px solid var(--line);cursor:pointer}',
+    '#tabCur .cu-row:hover{background:var(--panel-2)}',
+    '#tabCur .cu-wk{flex:0 0 64px;font:700 13px/1.3 inherit;color:var(--ink-3)}',
+    '#tabCur .cu-row b{display:block;font-size:15px}',
+    '#tabCur .cu-row span{font-size:13px;color:var(--ink-2)}',
+    '#tabCur .cu-row.now{background:var(--warn-bg)}',
+    '#tabCur .cu-guides{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px}',
+    '#tabCur .cu-g{border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:8px 12px;cursor:pointer;font:600 13px/1.2 inherit;color:var(--ink)}',
+    '#tabCur .cu-h3{font:700 13px/1.2 inherit;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3);margin:18px 0 10px}',
+    '#tabCur .cu-back{border:0;background:none;color:var(--ink-2);font:600 14px/1 inherit;cursor:pointer;padding:0;margin:0 0 12px}',
+    '#tabCur .cu-head{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;margin:0 0 12px}',
+    '#tabCur .cu-head .cu-t{font-size:22px}',
+    '#tabCur .cu-quote{border-left:4px solid var(--gold);padding:6px 0 6px 12px;margin:12px 0;font:600 16px/1.4 inherit}',
+    '#tabCur .cu-pages{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px;position:sticky;top:0;background:var(--bg);padding:8px 0;z-index:2}',
+    '#tabCur .cu-body{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;line-height:1.55;font-size:15px}',
+    '#tabCur .cu-body p{margin:0 0 10px}',
+    '#tabCur .cu-body h4{font:700 16px/1.3 inherit;margin:18px 0 6px}',
+    '#tabCur .cu-time{display:inline-block;background:var(--ink);color:var(--bg);border-radius:8px;padding:3px 9px;font:700 12px/1.4 inherit;margin:16px 0 4px}',
+    '#tabCur .cu-say{background:var(--warn-bg);border:1px solid var(--warn-line);border-radius:10px;padding:10px 12px;margin:0 0 10px}',
+    '#tabCur .cu-tag{display:inline-block;border:1px solid var(--line-2);border-radius:999px;padding:2px 9px;font:600 12px/1.5 inherit;color:var(--ink-2);margin:2px 4px 2px 0}',
+    '#tabCur .cu-goal{font-weight:700}',
+    '#tabCur .cu-nav{display:flex;justify-content:space-between;gap:10px;margin:12px 0 0}',
+    '#tabCur .cu-q{width:100%;box-sizing:border-box;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:12px;padding:11px 14px;font:inherit;margin:0 0 14px}',
+    '#tabCur .cu-hit{padding:10px 0;border-top:1px solid var(--line);cursor:pointer}',
+    '#tabCur .cu-hit small{display:block;color:var(--ink-2)}',
+    '#tabCur mark{background:#ffd60066;color:inherit}'
+  ].join('\n');
+  document.head.appendChild(css);
+
+  function weekNow() { var t = Date.now() + 11 * 3600e3, w = Math.floor((t - WEEK1) / (7 * 864e5)) + 1; return w; }
+  function weekDate(w) { var d = new Date(WEEK1 + (w - 1) * 7 * 864e5); return d.toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }); }
+  function info(head) { // main skill and mission from the start of a lesson
+    head = String(head || '');
+    var ms = /Main skill:\s*([^\n·]+(?:·[^\n]+)?)/.exec(head), mi = /[“"]([^”"]{8,200})[”"]/.exec(head);
+    return { skill: ms ? ms[1].replace(/\s*·\s*Equipment:.*$/, '').trim() : '', mission: mi ? mi[1] : '' };
+  }
+
+  /* ---------- reading view: tidy the exported text without changing it ---------- */
+  function pages(body) {
+    var lines = String(body).split('\n'), out = [], cur = [], name = '';
+    lines.forEach(function (l) {
+      var f = /^Week \d+ · page \d+ · (.+)$/.exec(l.trim());
+      if (f) { out.push({ name: f[1], lines: cur }); cur = []; return; }
+      if (/^Australian Martial Arts Academy · .*Curriculum/.test(l.trim())) return;
+      cur.push(l);
+    });
+    if (cur.join('').trim()) out.push({ name: out.length ? 'More' : 'Read', lines: cur });
+    return out;
+  }
+  function isTitle(s) { return s.length < 90 && / · /.test(s) && !/[.!?:”"]$/.test(s) && !/^(White|Green|Brown|Beginner)/.test(s) && /^[A-Z]/.test(s); }
+  function tidy(lines, setup) {
+    var blocks = [], b = [];
+    lines.forEach(function (l) { if (!l.trim()) { if (b.length) blocks.push(b); b = []; } else b.push(l.replace(/\s+$/, '')); });
+    if (b.length) blocks.push(b);
+    var h = '', time = null, seen = {};
+    blocks.forEach(function (bl) {
+      if (setup) bl = bl.filter(function (l) { var k = l.trim(); if (!/[a-z]/.test(k) || k.split(/\s+/).length < 3 || seen[k]) return false; seen[k] = 1; return true; }); // room diagrams: keep the sentences once, drop the labels
+      if (!bl.length) return;
+      // a time slot: "0–2" then "2 MIN"
+      if (bl.every(function (l) { return /^\d+–\d+$/.test(l.trim()) || /^\d+ MIN$/.test(l.trim()); })) {
+        bl.forEach(function (l) { l = l.trim(); if (/–/.test(l)) time = l; else { h += '<div><span class="cu-time">' + esc((time ? time + ' min · ' : '') + l.replace(' MIN', ' min')) + '</span></div>'; time = null; } });
+        return;
+      }
+      // join wrapped lines back into sentences
+      var paras = [], p = '';
+      var TAG = /^(Beginner|Intermediate|Advanced|Little Dragon Master|All class|Top rank)$/;
+      bl.forEach(function (l) { var t = l.trim(), lead = /^(\d+[.)]|[•\-–]|Round \d|Say:|Goal:|Why|Script|Step \d)/.test(t);
+        var wrap = p && !TAG.test(t) && !TAG.test(p) && !lead && ((p.length >= 70 && !/[.!?”]$/.test(p)) || (/^[a-z(]/.test(t) && !/[.!?:”]$/.test(p)));
+        if (wrap) p += ' ' + t; else { if (p) paras.push(p); p = t; } });
+      if (p) paras.push(p);
+      paras.forEach(function (t) {
+        if (/^(Beginner|Intermediate|Advanced|Little Dragon Master|All class|Top rank)$/.test(t) || /^(White|Green|Brown)( · [A-Za-z& 0-9]+)+$/.test(t)) { h += '<span class="cu-tag">' + esc(t) + '</span>'; return; }
+        if (isTitle(t)) { h += '<h4>' + esc(t) + '</h4>'; return; }
+        var e = esc(t).replace(/^(Goal:)/, '<span class="cu-goal">$1</span>').replace(/^(Why( this game)?:)/, '<b>$1</b>');
+        if (/^Say:|^“/.test(t) || /^Script \d/.test(t)) h += '<div class="cu-say">' + e + '</div>';
+        else h += '<p>' + e + '</p>';
+      });
+    });
+    return h;
+  }
+
+  function draw() {
+    var el = S.el; if (!el) return;
+    if (!S.items) { el.innerHTML = '<h2 class="sec">Curriculum</h2><p class="note">Loading the curriculum…</p>'; return; }
+    var P = S.prog, all = S.items.filter(function (x) { return x.programme === P; }), wk = weekNow();
+    var lessons = all.filter(function (x) { return x.kind === 'lesson'; }), byWeek = {}; lessons.forEach(function (x) { byWeek[x.week] = x; });
+    var h = '<h2 class="sec">Curriculum</h2><p class="note" style="margin-top:-6px">AMA kids curriculum 2027. <b>Preview</b>: only Mark and Tate can see this screen for now.</p>';
+    h += '<div class="cu-tabs">' + PROGS.map(function (p) { return '<button class="cu-tab' + (p === P ? ' on' : '') + '" data-prog="' + esc(p) + '">' + esc(p) + ' <span style="font-weight:400;opacity:.7">' + esc(AGES[p]) + '</span></button>'; }).join('') + '</div>';
+    h += '<input class="cu-q" id="cuQ" placeholder="Search the ' + esc(P) + ' curriculum (a kick, a game, a value…)">';
+    h += '<div id="cuHits"></div>';
+    var showW = wk < 1 ? 1 : wk > 52 ? 52 : wk, nextW = showW + 1 <= 52 ? showW + 1 : 0;
+    var card = function (x, label) { if (!x) return ''; var i = info(x.head); return '<button class="cu-card" data-id="' + x.id + '"><p class="cu-k">' + esc(label) + '</p><p class="cu-t">Week ' + x.week + ': ' + esc(x.title) + '</p>' + (i.skill ? '<p class="cu-m">' + esc(i.skill) + '</p>' : '') + (i.mission ? '<p class="cu-m cu-mission">“' + esc(i.mission) + '”</p>' : '') + '</button>'; };
+    h += '<div class="cu-now">' + card(byWeek[showW], wk < 1 ? 'First week · starts Mon 4 Jan 2027' : 'This week · from ' + weekDate(showW)) + (nextW ? card(byWeek[nextW], 'Next week · from ' + weekDate(nextW)) : '') + '</div>';
+    var guides = all.filter(function (x) { return x.kind === 'guide' || x.kind === 'intro'; });
+    h += '<p class="cu-h3">Start here</p><div class="cu-guides">' + guides.map(function (g) { return '<button class="cu-g" data-id="' + g.id + '">' + esc(g.title) + '</button>'; }).join('') + '</div>';
+    h += '<p class="cu-h3">The year, month by month</p>';
+    for (var m = 1; m <= 12; m++) {
+      var mi = all.filter(function (x) { return x.month === m; }); if (!mi.length) continue;
+      var pack = mi.filter(function (x) { return x.kind === 'month'; })[0], ls = mi.filter(function (x) { return x.kind === 'lesson'; }), sh = mi.filter(function (x) { return x.kind === 'sheet'; });
+      var value = (/·\s*Value:\s*([^·\n]+)/.exec((ls[0] || {}).head || '') || /^[A-Za-z]+ · ([^·\n]+)/m.exec(((ls[0] || {}).head || '').split('\n').slice(1).join('\n')) || [])[1] || '';
+      var openNow = ls.some(function (x) { return x.week === showW; });
+      h += '<details class="cu-mon"' + (openNow || S.open[P + m] ? ' open' : '') + ' data-m="' + m + '"><summary><span>' + MON[m - 1] + (value ? ' · ' + esc(value.trim()) : '') + '</span><span class="note" style="margin:0">' + ls.length + ' lessons</span></summary>';
+      if (pack) h += '<div class="cu-row" data-id="' + pack.id + '"><span class="cu-wk">Month</span><div><b>Month pack</b><span>For parents: the value, the skills and how to help at home</span></div></div>';
+      ls.forEach(function (x) { var i = info(x.head); h += '<div class="cu-row' + (x.week === showW ? ' now' : '') + '" data-id="' + x.id + '"><span class="cu-wk">Week ' + x.week + '<br><span style="font-weight:400">' + weekDate(x.week) + '</span></span><div><b>' + esc(x.title) + '</b><span>' + esc(i.skill) + '</span></div></div>'; });
+      sh.forEach(function (x) { h += '<div class="cu-row" data-id="' + x.id + '"><span class="cu-wk">' + (x.week ? 'Week ' + x.week : 'Sheet') + '</span><div><b>' + esc(x.title.replace(/^Week \d+ /, '').replace(/^\w/, function (c) { return c.toUpperCase(); })) + '</b><span>To send home</span></div></div>'; });
+      h += '</details>';
+    }
+    el.innerHTML = h;
+    wire();
+  }
+  function wire() {
+    var el = S.el;
+    el.querySelectorAll('[data-prog]').forEach(function (b) { b.onclick = function () { S.prog = b.getAttribute('data-prog'); try { localStorage.setItem('amaosCurProg', S.prog); } catch (e) {} draw(); }; });
+    el.querySelectorAll('[data-id]').forEach(function (b) { b.onclick = function () { openItem(Number(b.getAttribute('data-id'))); }; });
+    el.querySelectorAll('details.cu-mon').forEach(function (d) { d.addEventListener('toggle', function () { S.open[S.prog + d.getAttribute('data-m')] = d.open; }); });
+    var q = el.querySelector('#cuQ'), tm = null;
+    if (q) q.oninput = function () { clearTimeout(tm); tm = setTimeout(function () { search(q.value); }, 350); };
+  }
+  function search(q) {
+    var out = S.el.querySelector('#cuHits'); if (!out) return;
+    if (q.trim().length < 3) { out.innerHTML = ''; return; }
+    call({ op: 'search', q: q }).then(function (j) {
+      var hits = ((j && j.hits) || []).filter(function (x) { return x.programme === S.prog; });
+      var re = new RegExp('(' + q.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'ig');
+      out.innerHTML = '<div class="box">' + (hits.length ? hits.map(function (x) { return '<div class="cu-hit" data-id="' + x.id + '"><b>' + (x.week ? 'Week ' + x.week + ': ' : '') + esc(x.title) + '</b><small>' + esc(String(x.snip || '').replace(/\s+/g, ' ')).replace(re, '<mark>$1</mark>') + '</small></div>'; }).join('') : '<p class="note" style="margin:0">Nothing in ' + esc(S.prog) + ' matches that.</p>') + '</div>';
+      out.querySelectorAll('[data-id]').forEach(function (b) { b.onclick = function () { openItem(Number(b.getAttribute('data-id'))); }; });
+    });
+  }
+  function openItem(id) {
+    var el = S.el, meta = (S.items || []).filter(function (x) { return x.id === id; })[0] || {};
+    el.innerHTML = '<button class="cu-back">← ' + esc(S.prog) + ' curriculum</button><p class="note">Opening…</p>';
+    el.querySelector('.cu-back').onclick = draw; window.scrollTo(0, 0);
+    call({ op: 'get', id: id }).then(function (j) {
+      if (!j || !j.ok) { el.innerHTML = '<button class="cu-back">← Back</button><p class="msg err">' + esc((j && j.error) || 'Could not open that.') + '</p>'; el.querySelector('.cu-back').onclick = draw; return; }
+      var x = j.item, pg = x.kind === 'lesson' ? pages(x.body) : [{ name: 'Read', lines: String(x.body).split('\n') }], i = info(x.body);
+      var h = '<button class="cu-back">← ' + esc(x.programme) + ' curriculum</button><div class="cu-head"><p class="cu-k">' + esc(x.programme) + (x.week ? ' · Week ' + x.week + ' · from ' + weekDate(x.week) : '') + (x.month ? ' · ' + MON[x.month - 1] : '') + '</p><p class="cu-t">' + esc(x.title) + '</p>';
+      if (x.kind === 'lesson') h += (i.skill ? '<p class="cu-m"><b>Main skill:</b> ' + esc(i.skill) + '</p>' : '') + (i.mission ? '<div class="cu-quote">“' + esc(i.mission) + '”</div>' : '');
+      h += '</div>';
+      if (pg.length > 1) h += '<div class="cu-pages">' + pg.map(function (p, k) { return '<button class="cu-tab' + (k ? '' : ' on') + '" data-pg="' + k + '">' + esc(p.name) + '</button>'; }).join('') + '</div>';
+      h += '<div class="cu-body" id="cuBody"></div>';
+      var L = (S.items || []).filter(function (y) { return y.programme === x.programme && y.kind === 'lesson'; }), prev = L.filter(function (y) { return y.week === x.week - 1; })[0], next = L.filter(function (y) { return y.week === x.week + 1; })[0];
+      if (x.kind === 'lesson') h += '<div class="cu-nav">' + (prev ? '<button class="cu-g" data-go="' + prev.id + '">← Week ' + prev.week + ': ' + esc(prev.title) + '</button>' : '<span></span>') + (next ? '<button class="cu-g" data-go="' + next.id + '">Week ' + next.week + ': ' + esc(next.title) + ' →</button>' : '') + '</div>';
+      el.innerHTML = h;
+      var show = function (k) { el.querySelector('#cuBody').innerHTML = tidy(pg[k].lines, /set-?up/i.test(pg[k].name)) || '<p class="note">Nothing on this page.</p>'; el.querySelectorAll('[data-pg]').forEach(function (b) { b.classList.toggle('on', Number(b.getAttribute('data-pg')) === k); }); };
+      show(0);
+      el.querySelectorAll('[data-pg]').forEach(function (b) { b.onclick = function () { show(Number(b.getAttribute('data-pg'))); }; });
+      el.querySelectorAll('[data-go]').forEach(function (b) { b.onclick = function () { openItem(Number(b.getAttribute('data-go'))); }; });
+      el.querySelectorAll('.cu-back').forEach(function (b) { b.onclick = draw; });
+    });
+  }
+  window.AMA_CURR = {
+    open: function (el) {
+      S.el = el; draw();
+      if (S.items) return;
+      call({ op: 'index' }).then(function (j) {
+        if (!j || !j.ok) { el.innerHTML = '<h2 class="sec">Curriculum</h2><p class="msg err">' + esc((j && j.error) || 'Could not load the curriculum.') + '</p>'; return; }
+        S.items = j.items.map(function (x) { x.id = Number(x.id); return x; }); draw();
+      });
+    },
+    _tidy: tidy, _pages: pages, _info: info
+  };
+})();
