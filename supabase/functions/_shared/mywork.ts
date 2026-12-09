@@ -2,6 +2,7 @@
 // Same items, wording and order as the hub's myworkRaw_ + mywork_. Records come from the tabs the hub sends (until each moves into
 // AMA OS for good), leave from Deputy, the front-desk queues from AMA OS's own My Day, approvals from AMA OS's own Approvals.
 // Ticks: the hub's ticks (sent with its tabs) plus ticks made in AMA OS (ama_os.cache "mwt_<first>"), AMA OS's winning.
+import { workingToday } from "./clockin.ts";
 import { AU } from "./au.ts";
 import { sql } from "./amaos.ts";
 import { depAll, depQuery } from "./deputy.ts";
@@ -83,6 +84,8 @@ export async function mywork(me: { name: string; first: string; hubRole: string 
   });
   await step("bbc", async () => {
     if (!BBCF_WHO.includes(first)) return;
+    // 9 Dec 2026 (Tate): Mark and Tate always; the rest of the team only on a day Deputy has them rostered or clocked in (shown if Deputy can't be read)
+    if (first !== "mark" && first !== "tate" && !(await workingToday(first).catch(() => true))) return;
     (await tab("BBC sign-ups", "Member key")).filter((x) => !s(x["Done at"])).forEach((x) => add({ area: "Members", stage: "Black Belt Club sign-up", who: s(x["Name"]) + (s(x["Phone"]) ? " (" + s(x["Phone"]) + ")" : ""),
       why: "Call them, set up the +$20/week in EFC" + (x["Uniform ($65)"] === "Yes" ? " and sort their $65 half-price uniform" : "") + ". Tap Done on the sign-ups page once it is set up.", days: myDays(x["Signed at"] || new Date().toISOString()), href: "#bbcsignups" }));
   });
