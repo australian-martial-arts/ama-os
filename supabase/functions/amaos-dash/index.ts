@@ -302,6 +302,7 @@ async function refresh(what: string, school: string) {
     // Screens never opened yet are seeded from the list below; screens with dates or schools are kept warm once opened.
     const h = Number(AU({ timeZone: "Australia/Sydney", hour: "numeric", hourCycle: "h23" }).format(new Date()));
     if (h < 7 || h > 21) return { skipped: "night" };
+    await import("../_shared/clockin.ts").then((C) => C.clockWarm()).catch((e) => console.log("clock warm " + String(e).slice(0, 120))); // 9 Dec 2026: the tablets' copy of today's roster
     await import("../_shared/replace.ts").then((R) => R.replWarm()).catch((e) => console.log("repl warm " + String(e).slice(0, 120))); // 9 Dec 2026: Replacements' Deputy copy
     const t0 = Date.now(), done: string[] = [], failed: string[] = [];
     const ppl = (await sql`select name, phone, array(select perm from ama_os.permissions p where p.email = staff.email) as perms from ama_os.staff where active and coalesce(phone, '') <> ''`).map((p) => ({ name: String(p.name), phone: String(p.phone), perms: (p.perms ?? []) as string[], first: String(p.name).trim().split(/\s+/)[0].toLowerCase() })).filter((p) => HUB_PREVIEW.includes(p.first));
