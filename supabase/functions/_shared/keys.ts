@@ -9,6 +9,7 @@ const SECRET: Record<string, string> = {
   EFC_KEY_MARRICKVILLE: "EFC_API_KEY_MARRICKVILLE", EFC_KEY_CONCORD: "EFC_API_KEY_CONCORD", EFC_KEY_SYDENHAM: "EFC_API_KEY_SYDENHAM",
   EFC_KEY_SYLVANIA: "EFC_API_KEY_SYLVANIA", EFC_KEY_AUBURN: "EFC_API_KEY_WEST", // West is Auburn
   DEPUTY_TOKEN: "DEPUTY_TOKEN", DEPUTY_HOST: "DEPUTY_HOST",
+  ANTHROPIC_API_KEY: "ANTHROPIC_API_KEY", // 9 Dec 2026: the Member Hub move check (Claude), as the hub used
 };
 const memo: Record<string, { v: string; at: number }> = {};
 

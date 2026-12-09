@@ -55,6 +55,8 @@
   input[type=text],input[type=tel],textarea{background:var(--soft);border:2px solid var(--ln);border-radius:12px;padding:11px 13px;width:100%;color:var(--ink)}
   .code{font:800 32px/1 Nunito,system-ui,sans-serif;letter-spacing:6px;text-align:center}
   .bkf{display:block;width:100%;height:calc(100vh - 250px);min-height:520px;border:0;border-radius:12px;margin-top:12px;background:#fff}.bkp .hd{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+  .mvsec{font-weight:800;font-size:13px;letter-spacing:.02em;color:var(--mut,#667);margin:14px 0 2px}.mv{display:flex;align-items:flex-start;gap:10px;padding:10px 4px;border-top:1px solid var(--ln)}.mv.has{cursor:pointer}.mv.has:hover,.mv.on{background:var(--soft)}.mvi{width:26px;height:26px;flex:0 0 26px;border-radius:50%;display:grid;place-items:center;font-size:11px;background:var(--soft);color:var(--ink)}.mv.has .mvi{background:#c8102e;color:#fff}.mv .w{flex:1;min-width:0}.mvl{white-space:nowrap;margin:0}.mvp{padding:0 0 10px}
+  .mv.done .mvi{background:#1f9d55}.mvr{display:flex;flex-direction:column;align-items:flex-end;gap:4px}.mvsend{margin-top:10px;padding:12px;border:1px solid var(--ln);border-radius:12px}.mvai{margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--soft)}.mvai.achieved{background:#e6f6ec;color:#14532d}.mvai div{margin-top:4px}
   .vid{position:relative;padding-top:56.25%;border-radius:12px;overflow:hidden;background:#000;margin:8px 0}.vid iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
   .msg{background:var(--soft);border-left:4px solid var(--gold);border-radius:10px;padding:9px 12px;margin-top:6px}
   .prog{height:8px;background:var(--soft);border-radius:4px;overflow:hidden;margin-top:8px}.prog i{display:block;height:100%;background:var(--green);width:0}
@@ -233,18 +235,43 @@
     if (window.qrcode) draw(); else { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js'; s.onload = draw; s.onerror = () => { el.textContent = 'Could not load the QR maker.'; }; document.head.appendChild(s); } }
 
   /* belt journey: the grading video for their belt and practice videos for the instructor */
-  function embed(url) {
-    const y = String(url).match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([\w-]{6,})/); if (y) return 'https://www.youtube-nocookie.com/embed/' + y[1] + '?rel=0';
-    const v = String(url).match(/vimeo\.com\/(\d+)/); if (v) return 'https://player.vimeo.com/video/' + v[1];
+  const secs = (v) => { v = String(v || ''); if (/^\d+$/.test(v)) return +v; const m = v.match(/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/); return m ? (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0) : 0; };
+  function clipOf(url) { // the part of the video to play: ?start= or ?t= (seconds or 1m30s) and ?end=
+    const u = String(url || ''), q = (k) => (u.match(new RegExp('[?&#]' + k + '=([\\dhms]+)')) || [])[1];
+    return { start: secs(q('start') || q('t')), end: secs(q('end')) };
+  }
+  function embed(url, auto) {
+    const c = clipOf(url), a = auto ? '&autoplay=1' : '';
+    const y = String(url).match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([\w-]{6,})/);
+    if (y) return 'https://www.youtube-nocookie.com/embed/' + y[1] + '?rel=0&playsinline=1&modestbranding=1' + (c.start ? '&start=' + c.start : '') + (c.end ? '&end=' + c.end : '') + a;
+    const v = String(url).match(/vimeo\.com\/(\d+)/); if (v) return 'https://player.vimeo.com/video/' + v[1] + '?dnt=1' + a + (c.start ? '#t=' + c.start + 's' : '');
+    const d = String(url).match(/drive\.google\.com\/file\/d\/([\w-]+)/); if (d) return 'https://drive.google.com/file/d/' + d[1] + '/preview';
     return '';
   }
+  const mmss = (n) => Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0');
+  /* the belt's moves from the curriculum, each with its own clip (starts and stops on just that move) */
+  function moveList(x, ki) {
+    const c = x.curr; if (!c || !(c.moves || []).length) return '';
+    const groups = []; c.moves.forEach((m, i) => { const sec = m.sec || 'Also on this belt'; let g = groups.find((y) => y.sec === sec); if (!g) groups.push(g = { sec, list: [] }); g.list.push([m, i]); });
+    const n = c.moves.filter((m) => m.video).length, P = (KIDP || []).filter((p) => p.move_key), film = c.moves.filter((m) => !m.cls);
+    const st = (m) => { const mine = P.filter((p) => p.move_key === m.key); return mine.some((p) => p.signed) ? 'ok' : mine.length ? (mine[0].coach_verdict || mine[0].ai_verdict || 'sent') : ''; };
+    const done = film.filter((m) => st(m) === 'ok').length;
+    return '<div class="card"><div class="hd"><h3 style="margin:0">Moves for this belt</h3>' + (c.draft ? '<span class="pill">Draft</span>' : '') + '</div>' +
+      '<p class="sub" style="margin:4px 0 0">' + (c.towards ? 'Working towards ' + esc(c.towards) + '. ' : '') + (c.min ? 'At least ' + c.min + ' classes. ' : '') + (n ? 'Tap a move to watch just that part' + (film.length ? ', then film yours and send it' : '') + '.' : film.length ? 'Tap a move to film it and send it.' : '') + '</p>' +
+      (film.length ? '<div class="bar mt"><i style="width:' + Math.round(done / film.length * 100) + '%"></i></div><p class="sub" style="margin:4px 0 0;font-size:13px">' + done + ' of ' + film.length + ' moves signed off' + (done === film.length ? '. Every move done!' : '') + '</p>' : '') +
+      groups.map((g) => '<div class="mvsec">' + esc(g.sec) + '</div>' + g.list.map(([m, i]) => { const cl = clipOf(m.video), len = cl.end > cl.start ? mmss(cl.end - cl.start) : '';
+        const ms = m.cls ? '' : st(m), tap = m.video || !m.cls, pill = ms === 'ok' ? '<span class="pill g">&#10003; Signed off</span>' : ms === 'work' ? '<span class="pill">Keep practising</span>' : ms === 'unclear' ? '<span class="pill">Film again</span>' : ms ? '<span class="pill">Sent</span>' : '';
+        return '<div class="mv' + (tap ? ' has' : '') + (ms === 'ok' ? ' done' : '') + '"' + (tap ? ' data-mv="' + ki + ':' + i + '" role="button" tabindex="0"' : '') + '><span class="mvi">' + (m.video ? '&#9654;' : '&#8226;') + '</span><div class="w"><b>' + esc(m.text) + '</b>' +
+          (m.subs && m.subs.length ? '<div class="sub" style="margin:2px 0 0">' + m.subs.map(esc).join(' · ') + '</div>' : '') + '</div>' + '<span class="mvr">' + pill + (len ? '<span class="sub mvl">' + len + '</span>' : m.cls ? '<span class="pill">In class</span>' : '') + '</span></div><div class="mvp" hidden></div>'; }).join('')).join('') + '</div>';
+  }
+  let KIDP = [];
   function journey(k) {
-    const list = k.belts || [], p = k.practice || [];
+    const list = k.belts || [], p = k.practice || []; KIDP = p;
     return '<h2>' + esc(first(k.name)) + '’s belt journey</h2>' +
-      (list.length ? list.map((x) => { const v = x.video; return '<div class="card"><div class="row"><span class="belt" style="background:' + beltCol(x.belt) + '"></span><h3 style="margin:0">' + esc(x.belt) + '</h3><span class="sub" style="margin:0">' + esc(x.programme) + '</span>' + (x.ready ? '<span class="pill g">Ready to grade</span>' : '') + '</div>' +
+      (list.length ? list.map((x, xi) => { const v = x.video; return '<div class="card"><div class="row"><span class="belt" style="background:' + beltCol(x.belt) + '"></span><h3 style="margin:0">' + esc(x.belt) + '</h3><span class="sub" style="margin:0">' + esc(x.programme) + '</span>' + (x.ready ? '<span class="pill g">Ready to grade</span>' : '') + '</div>' +
         (v ? '<p style="margin:8px 0 0;font-weight:800">' + esc(v.title) + '</p>' + (v.notes ? '<p class="sub" style="margin:4px 0 0">' + esc(v.notes) + '</p>' : '') +
           (embed(v.url) ? '<div class="vid"><button class="btn gold" style="position:absolute;inset:0;margin:auto;width:150px;height:50px" data-play="' + v.id + '">Play video</button></div>' : '<p class="mt"><a class="btn gold" href="' + esc(v.url) + '" target="_blank" rel="noopener" data-open="' + v.id + '">Watch the video</a></p>') +
-          (v.watched ? '<span class="pill g">Watched</span>' : '<span class="sub">Watching it opens a bonus world in Dojo Quest.</span>') : '<p class="sub mt">Your instructor will show you what to work on for your next belt. The video for this belt is coming soon.</p>') + '</div>'; }).join('') : '<div class="card"><p class="sub" style="margin:0">Belt details will show here soon.</p></div>') +
+          (v.watched ? '<span class="pill g">Watched</span>' : '<span class="sub">Watching it opens a bonus world in Dojo Quest.</span>') : (x.curr && (x.curr.moves || []).length ? '' : '<p class="sub mt">Your instructor will show you what to work on for your next belt. The video for this belt is coming soon.</p>')) + '</div>' + moveList(x, xi); }).join('') : '<div class="card"><p class="sub" style="margin:0">Belt details will show here soon.</p></div>') +
       '<div class="card"><h3>Send a practice video</h3><p class="sub">Film ' + esc(first(k.name)) + ' practising at home (under 2 minutes). Their instructor will reply here. Each video gives a golden key in Dojo Quest.</p>' +
       '<input type="file" id="file" accept="video/*" hidden><button class="btn w" id="pick">Choose or film a video</button><p class="sub mt" id="fname"></p>' +
       '<div class="f"><label>A note for the instructor (optional)<textarea id="note" maxlength="300" placeholder="e.g. Practising my yellow belt form"></textarea></label></div>' +
@@ -252,10 +279,60 @@
       '<p class="sub mt" style="font-size:13px">Only AMA instructors can see these videos.</p></div>' +
       '<div class="card"><b>Sent</b>' + (p.length ? p.map((x) => '<div class="li"><span class="i">' + (x.feedback ? '&#128172;' : '&#128249;') + '</span><div class="w"><b>' + esc(nice(String(x.at).slice(0, 10))) + (x.note ? ': ' + esc(x.note) : '') + '</b> <span class="pill' + (x.status === 'new' ? '' : ' g') + '">' + (x.status === 'new' ? 'Waiting for the instructor' : 'Seen') + '</span>' + (x.feedback ? '<div class="msg">' + esc(x.feedback) + '</div>' : '') + '</div></div>').join('') : '<p class="sub" style="margin:6px 0 0">Nothing sent yet.</p>') + '</div>';
   }
+  /* 8 frames from the video, taken on the phone (small JPEGs), for the move check. Nothing else leaves the phone but the video itself. */
+  function framesOf(file, n) {
+    return new Promise((res) => {
+      const v = document.createElement('video'), out = [], url = URL.createObjectURL(file); let i = 0, done = false;
+      const end = () => { if (done) return; done = true; URL.revokeObjectURL(url); res(out); };
+      const t = setTimeout(end, 20000);
+      v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = url;
+      const grab = () => { try { const w = Math.min(512, v.videoWidth || 512), h = Math.round(w * (v.videoHeight || 288) / (v.videoWidth || 512)), c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(v, 0, 0, w, h); out.push(c.toDataURL('image/jpeg', 0.7)); } catch (e) {}
+        if (++i >= n) { clearTimeout(t); end(); } else v.currentTime = Math.min(v.duration - 0.05, v.duration * (i + 0.5) / n); };
+      v.onseeked = grab; v.onerror = () => { clearTimeout(t); end(); };
+      v.onloadedmetadata = () => { if (!isFinite(v.duration) || !v.duration) { clearTimeout(t); end(); return; } v.currentTime = v.duration * 0.5 / n; };
+    });
+  }
+  async function sendMove(k, b, m, file, box, btn) {
+    const res = box.querySelector('.mvres'), pg = box.querySelector('.prog');
+    if (file.size > 150 * 1048576) { res.innerHTML = '<p class="sub">That video is too big. Keep it under a minute.</p>'; return; }
+    btn.disabled = true; btn.textContent = 'Sending…'; res.innerHTML = '';
+    const mime = file.type || (/\.mov$/i.test(file.name) ? 'video/quicktime' : 'video/mp4'), reset = () => { btn.disabled = false; btn.textContent = 'Film it again'; };
+    const framesP = framesOf(file, 8);
+    const r = await api('upload', { member: k.id, mime, size: file.size, programme: b.programme, belt: b.belt, move: m.key, note: m.text }).catch(() => null);
+    if (!r || !r.ok) { toast(r && r.error || 'No internet just now.'); reset(); return; }
+    if (r.preview) { toast('Staff preview: nothing is sent.'); reset(); return; }
+    pg.hidden = false;
+    const ok = await new Promise((done) => { const x = new XMLHttpRequest(); x.open('PUT', r.put); x.setRequestHeader('content-type', mime); x.upload.onprogress = (e) => { if (e.lengthComputable) pg.firstChild.style.width = Math.round(e.loaded / e.total * 100) + '%'; }; x.onload = () => done(x.status < 300); x.onerror = () => done(false); x.send(file); });
+    if (!ok) { toast('The upload stopped. Check the internet and try again.'); reset(); pg.hidden = true; return; }
+    btn.textContent = 'Checking the move…';
+    const frames = await framesP, d = await api('uploaded', { id: r.id, frames }).catch(() => null);
+    pg.hidden = true;
+    if (!d || !d.ok) { toast(d && d.error || 'Not saved. Please try again.'); reset(); return; }
+    const a = d.ai;
+    res.innerHTML = '<div class="mvai ' + (a ? a.verdict : 'sent') + '"><b>' + (!a ? 'Sent! An instructor will look at it and reply here.' : a.verdict === 'achieved' ? '&#127881; Move signed off!' : a.verdict === 'work' ? 'Nice work. Keep practising this one.' : 'We couldn’t see the move clearly.') + '</b>' + (a && a.feedback ? '<div>' + esc(a.feedback) + '</div>' : '') + (a && a.verdict === 'unclear' ? '<div class="sub">Try again with the whole body in the picture and good light.</div>' : '') + '</div>';
+    btn.disabled = false; btn.textContent = 'Film it again';
+    (k.practice = k.practice || []).unshift({ id: r.id, at: new Date().toISOString(), status: 'new', move_key: m.key, move: m.text, signed: !!(a && a.verdict === 'achieved'), ai_verdict: a ? a.verdict : '', ai_feedback: a ? a.feedback : '', coach_verdict: '', feedback: '' });
+    const row = box.previousElementSibling, pl = row && row.querySelector('.mvr'); if (pl && a && a.verdict === 'achieved') { row.classList.add('done'); pl.insertAdjacentHTML('afterbegin', '<span class="pill g">&#10003; Signed off</span>'); }
+  }
   function wireJourney(k) {
     const mark = async (id) => { const v = (k.belts || []).map((x) => x.video).find((x) => x && String(x.id) === String(id)); if (!v || v.watched) return; const r = await api('watched', { member: k.id, video: id }).catch(() => null); if (r && r.ok && !r.preview) { v.watched = true; if (r.first) toast('Bonus world opened in Dojo Quest!'); } };
-    app.querySelectorAll('[data-play]').forEach((b) => { b.onclick = () => { const v = (k.belts || []).map((x) => x.video).find((x) => x && String(x.id) === b.dataset.play); b.parentNode.innerHTML = '<iframe src="' + esc(embed(v.url)) + '&autoplay=1" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen title="Grading video"></iframe>'; setTimeout(() => mark(v.id), 20000); }; });
+    app.querySelectorAll('[data-play]').forEach((b) => { b.onclick = () => { const v = (k.belts || []).map((x) => x.video).find((x) => x && String(x.id) === b.dataset.play); b.parentNode.innerHTML = '<iframe src="' + esc(embed(v.url, true)) + '" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen title="Grading video"></iframe>'; setTimeout(() => mark(v.id), 20000); }; });
     app.querySelectorAll('[data-open]').forEach((a) => { a.onclick = () => setTimeout(() => mark(a.dataset.open), 1000); });
+    app.querySelectorAll('[data-mv]').forEach((row) => { const go = () => { const [bi, mi] = row.dataset.mv.split(':').map(Number), m = (k.belts[bi].curr.moves || [])[mi], box = row.nextElementSibling;
+      const open = !box.hidden; app.querySelectorAll('.mvp').forEach((b) => { b.hidden = true; b.innerHTML = ''; }); app.querySelectorAll('.mv.on').forEach((r) => r.classList.remove('on'));
+      if (open || !m) return; row.classList.add('on'); box.hidden = false;
+      const src = m.video ? embed(m.video, true) : '', b = k.belts[bi], mine = (k.practice || []).filter((p) => p.move_key === m.key);
+      box.innerHTML = (src ? '<div class="vid"><iframe src="' + esc(src) + '" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen title="' + esc(m.text) + '"></iframe></div><button class="btn alt sm" data-again>Watch again</button>' : m.video ? '<a class="btn gold sm" href="' + esc(m.video) + '" target="_blank" rel="noopener">Open the video</a>' : '') +
+        (m.cls ? '<p class="sub mt" style="font-size:13px">This one is checked in class.</p>' :
+        '<div class="mvsend"><b>Film ' + esc(first(k.name)) + ' doing this move</b><p class="sub" style="margin:2px 0 8px;font-size:13px">Under a minute, the whole body in the picture, in good light. AMA checks it and replies here. ' + (ME.starsOn ? 'Each video gives a golden key in Dojo Quest.' : '') + '</p>' +
+        '<input type="file" accept="video/*" hidden data-mvfile><button class="btn w sm" data-mvpick>' + (mine.length ? 'Film it again' : 'Choose or film a video') + '</button><div class="prog" hidden><i></i></div><div class="mvres"></div>' +
+        mine.slice(0, 3).map((p) => '<div class="li"><span class="i">' + (p.signed ? '&#9989;' : '&#128249;') + '</span><div class="w"><b>' + esc(nice(String(p.at).slice(0, 10))) + (p.signed ? ': signed off' : '') + '</b>' +
+          (p.coach_verdict ? '<div class="sub">' + (p.coach_verdict === 'achieved' ? 'Signed off by your instructor.' : 'Your instructor says keep practising.') + (p.feedback ? ' ' + esc(p.feedback) : '') + '</div>' : p.ai_feedback ? '<div class="sub">' + esc(p.ai_feedback) + '</div>' : p.feedback ? '<div class="sub">' + esc(p.feedback) + '</div>' : '<div class="sub">Sent. An instructor will look at it.</div>') + '</div></div>').join('') + '</div>');
+      const pk = box.querySelector('[data-mvpick]'), fi = box.querySelector('[data-mvfile]');
+      if (pk) { pk.onclick = (e) => { e.stopPropagation(); fi.click(); }; fi.onchange = () => { if (fi.files[0]) sendMove(k, b, m, fi.files[0], box, pk); }; }
+      const ag = box.querySelector('[data-again]'); if (ag) ag.onclick = () => { const f = box.querySelector('iframe'); f.src = f.src; };
+      setTimeout(() => row.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50); };
+      row.onclick = go; row.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } }; });
     let file = null; if (!$('pick')) return;
     $('pick').onclick = () => $('file').click();
     $('file').onchange = () => { file = $('file').files[0] || null; $('fname').textContent = file ? file.name + ' (' + Math.round(file.size / 1048576) + ' MB)' : ''; $('send').disabled = !file; if (file && file.size > 150 * 1048576) { $('fname').textContent = 'That video is too big. Keep it under 2 minutes.'; $('send').disabled = true; } };

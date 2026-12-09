@@ -52,6 +52,24 @@ async function settings() {
   const x = r[0] ?? { is_open: false, send_codes: false, game: {} }, g = (x.game ?? {}) as Row;
   return { open: !!x.is_open, sendCodes: !!x.send_codes, updatedBy: s(x.updated_by), game: { start: int(g.start ?? GAME_DEF.start, 1, 100), perClass: int(g.perClass ?? GAME_DEF.perClass, 1, 100), worldStarEvery: int(g.worldStarEvery ?? GAME_DEF.worldStarEvery, 5, 500), bossStars: int(g.bossStars ?? GAME_DEF.bossStars, 0, 50), weekCap: int(g.weekCap ?? GAME_DEF.weekCap, 0, 20), coinMax: GAME_DEF.coinMax } };
 }
+// 9 Dec 2026 (Tate): the move check from the hub's Member Hub (mvAi_), same wording. Frames are JPEGs the family's phone takes from
+// the video; nothing is kept but the verdict and feedback. "achieved" signs the move off (as in the hub); instructors can change it.
+const MV_MODEL = "claude-sonnet-5-5";
+async function moveCheck(p: string, g: string, move: string, subs: string[], frames: string[]): Promise<{ verdict: string; feedback: string } | null> {
+  const k = await secretKey("ANTHROPIC_API_KEY"); if (!k || !frames.length) return null;
+  const content: unknown[] = frames.slice(0, 10).map((f) => ({ type: "image", source: { type: "base64", media_type: "image/jpeg", data: f.replace(/^data:image\/\w+;base64,/, "") } }));
+  content.push({ type: "text", text: "These are " + content.length + " frames, in order, from a short video of a martial arts student at Australian Martial Arts (AMA) doing one move from their " + p + " " + g + " curriculum.\n\nThe move: " + move + (subs.length ? "\nDetails: " + subs.join("; ") : "") +
+    "\n\nYou are giving a friendly check. If you say achieved, the move is signed off automatically with no instructor review, so only say achieved when it is clearly recognisable. Judge the intention of the move: is it recognisably the right technique, with the right stance, chamber and target? Do not expect black belt perfection from a junior.\n" +
+    "If the frames do not show the move clearly (too dark, cut off, wrong move, nobody in frame) say so.\n" +
+    'Reply with JSON only, no other text: {"verdict":"achieved" or "work" or "unclear","feedback":"one or two short, encouraging sentences written to the student. If work, name the one thing to fix first."}' });
+  try {
+    const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { "x-api-key": k, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+      body: JSON.stringify({ model: MV_MODEL, max_tokens: 300, messages: [{ role: "user", content }] }), signal: AbortSignal.timeout(45000) });
+    if (r.status !== 200) { console.log("move check " + r.status); return { verdict: "error", feedback: "" }; }
+    const j = await r.json() as { content?: { text?: string }[] }, t = s(j.content?.[0]?.text), m = t.match(/\{[\s\S]*\}/), o = m ? JSON.parse(m[0]) as Row : {};
+    return { verdict: /^(achieved|work|unclear)$/.test(s(o.verdict)) ? s(o.verdict) : "unclear", feedback: s(o.feedback).slice(0, 500) };
+  } catch (e) { console.log("move check failed " + String((e as Error).message ?? e).slice(0, 80)); return { verdict: "error", feedback: "" }; }
+}
 async function family(fk: string) { // the family's children from AMA OS's copy of EFC (one row per child)
   const rows = (await members()).filter((m) => famKey(m["Mobile"]) === fk);
   return [...new Map(rows.map((m) => [s(m["Member ID"]), m])).values()];
@@ -223,13 +241,16 @@ Deno.serve(async (req) => {
       if (act === "me") {
         const cfg = await starsCfg(), wallet = cfg.on ? await famWallet(fk, cfg) : null;
         const vids = await sql`select id, programme, belt, title, url, notes from ama_os.mh_belt_videos where archived_at is null`;
-        const prac = await sql`select id, at, member_id, status, feedback, note from ama_os.mh_practice where fam_key = ${fk} and status <> 'uploading' order by at desc limit 30`;
+        const currs = await sql`select programme, belt, video, published, towards, min_classes, moves from ama_os.mh_curriculum where published or ${view}`; // families see a belt once it is published (as in the hub); staff preview sees every belt, marked Draft
+        const prac = await sql`select id, at, member_id, status, feedback, note, programme, belt, move_key, move, ai_verdict, ai_feedback, coach_verdict, signed from ama_os.mh_practice where fam_key = ${fk} and status <> 'uploading' order by at desc limit 200`;
         const watched = new Set((await sql`select ref from ama_os.mh_events where fam_key = ${fk} and kind = 'video'`).map((r) => s(r.ref)));
         const out = await Promise.all(kids.map(async (m) => {
           const mid = s(m["Member ID"]), belts = await enrolment(m), game = cfg.on ? await studentGame(mid, cfg) : null;
           return { id: mid, name: s(m["Student"]), age: s(m["Age"]), school: m.school, groups: groupsOf(m), last: s(m["Last attended"]).slice(0, 10), total: int(m["Total classes"], 0, 1e6), month: int(m["Classes this month"], 0, 999),
             belts: belts.map((x) => { const v = vids.find((v) => s(v.programme).toLowerCase() === x.programme.toLowerCase() && s(v.belt).toLowerCase() === x.belt.toLowerCase());
-              return { ...x, video: v ? { id: v.id, title: s(v.title) || x.belt + " grading video", url: s(v.url), notes: s(v.notes), watched: watched.has("video:" + mid + ":" + v.id) } : null }; }),
+              const c = currs.find((c) => s(c.programme).toLowerCase() === x.programme.toLowerCase() && s(c.belt).toLowerCase() === x.belt.toLowerCase());
+              return { ...x, video: v ? { id: v.id, title: s(v.title) || x.belt + " grading video", url: s(v.url), notes: s(v.notes), watched: watched.has("video:" + mid + ":" + v.id) } : null,
+                curr: c ? { video: s(c.video), draft: !c.published, towards: s(c.towards), min: Number(c.min_classes) || 0, moves: c.moves } : null }; }),
             stars: game, practice: prac.filter((p) => s(p.member_id) === mid) };
         }));
         const fam = await famInfo(fk, kids);
@@ -264,14 +285,30 @@ Deno.serve(async (req) => {
         const sg = await storage("/object/upload/sign/" + BUCKET + "/" + path, {});
         if (!sg.body.url) return json({ ok: false, error: "Uploads aren't working just now. Please try later." });
         const belts = await enrolment(m);
-        const row = await sql`insert into ama_os.mh_practice (member_id, fam_key, student, school, belt, path, note, status) values (${mid}, ${fk}, ${who.student}, ${m.school}, ${belts.map((x) => x.belt).join(", ")}, ${path}, ${txt(b.note, 300)}, 'uploading') returning id`;
+        let mv = { p: "", g: belts.map((x) => x.belt).join(", "), key: "", text: "" };
+        if (s(b.move)) { // sent under one move of the child's current belt
+          const cur = await sql`select programme, belt, moves from ama_os.mh_curriculum where lower(programme) = lower(${s(b.programme)}) and lower(belt) = lower(${s(b.belt)})`;
+          const ok = cur.length && belts.some((x) => x.programme.toLowerCase() === s(cur[0].programme).toLowerCase() && x.belt.toLowerCase() === s(cur[0].belt).toLowerCase());
+          const hit = ok ? ((cur[0].moves ?? []) as Row[]).find((x) => s(x.key) === s(b.move)) : undefined;
+          if (!hit) return json({ ok: false, error: "That move isn't on " + (s(who.student).split(" ")[0] || "your child") + "'s belt." });
+          mv = { p: s(cur[0].programme), g: s(cur[0].belt), key: s(hit.key), text: s(hit.text) };
+        }
+        const row = await sql`insert into ama_os.mh_practice (member_id, fam_key, student, school, belt, programme, move_key, move, path, note, status) values (${mid}, ${fk}, ${who.student}, ${m.school}, ${mv.g}, ${mv.p}, ${mv.key}, ${mv.text}, ${path}, ${txt(b.note, 300)}, 'uploading') returning id`;
         return json({ ok: true, id: row[0].id, put: sg.base + s(sg.body.url) });
       }
       if (act === "uploaded") {
-        const r = await sql`update ama_os.mh_practice set status = 'new' where id = ${int(b.id, 0, 2e12)} and fam_key = ${fk} and status = 'uploading' returning id`;
+        const r = await sql`update ama_os.mh_practice set status = 'new' where id = ${int(b.id, 0, 2e12)} and fam_key = ${fk} and status = 'uploading' returning id, programme, belt, move_key, move`;
         if (!r.length) return json({ ok: false, error: "Upload not found." });
         await event(mid, fk, "practice", "practice:" + r[0].id);
-        return json({ ok: true });
+        let ai: { verdict: string; feedback: string } | null = null;
+        const frames = (Array.isArray(b.frames) ? (b.frames as unknown[]) : []).map(s).filter((f) => /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(f) && f.length < 400000).slice(0, 10);
+        if (s(r[0].move_key) && frames.length >= 3) {
+          const cur = await sql`select moves from ama_os.mh_curriculum where programme = ${s(r[0].programme)} and belt = ${s(r[0].belt)}`;
+          const hit = ((cur[0]?.moves ?? []) as Row[]).find((x) => s(x.key) === s(r[0].move_key));
+          ai = await moveCheck(s(r[0].programme), s(r[0].belt), s(r[0].move), ((hit?.subs ?? []) as unknown[]).map(s), frames);
+          if (ai) await sql`update ama_os.mh_practice set ai_verdict = ${ai.verdict}, ai_feedback = ${ai.feedback}, signed = ${ai.verdict === "achieved"} where id = ${r[0].id}`;
+        }
+        return json({ ok: true, ai: ai && ai.verdict !== "error" ? ai : null });
       }
       const G = set.game, { out, st } = await gameOf(m, fk, await enrolment(m), G, true);
       if (act === "game") return json({ ok: true, game: out, name: who.student });
@@ -310,15 +347,33 @@ Deno.serve(async (req) => {
     if (act === "admin") { // 9 Dec 2026: one query at a time (six at once could queue behind the five-connection pool and hang)
       const set = await settings();
       const sess = await sql`select id, fam_key, family, via, staff, device, created_at, last_seen from ama_os.mh_sessions where revoked_at is null order by coalesce(last_seen, created_at) desc limit 100`;
-      const prac = await sql`select id, at, member_id, student, school, belt, note, status, feedback, by_who from ama_os.mh_practice where status in ('new', 'seen') order by (status = 'new') desc, at desc limit 60`;
+      const prac = await sql`select id, at, member_id, student, school, belt, note, status, feedback, by_who, move, ai_verdict, ai_feedback, coach_verdict, signed from ama_os.mh_practice where status in ('new', 'seen') order by (status = 'new') desc, at desc limit 60`;
       const vids = await sql`select id, programme, belt, title, url, notes, updated_by from ama_os.mh_belt_videos where archived_at is null order by programme, belt`;
       const ev = await sql`select e.at, e.kind, e.member_id, e.data, coalesce(p.student, '') as student from ama_os.mh_events e left join lateral (select student from ama_os.mh_practice x where x.member_id = e.member_id limit 1) p on true order by e.id desc limit 40`;
       const games = await sql`select count(*)::int as n from ama_os.mh_game`;
+      const curr = await sql`select programme, belt, published, jsonb_array_length(moves)::int as moves, (select count(*)::int from jsonb_array_elements(moves) x where coalesce(x->>'video', '') <> '') as clips, video <> '' as has_video, updated_by, updated_at from ama_os.mh_curriculum order by programme, ord, belt`;
       const reqs = await sql`select id, at, family, student, school, what, data, status, done_by from ama_os.mh_requests where status = 'new' or at > now() - interval '14 days' order by (status = 'new') desc, at desc limit 80`;
       const need = ev.filter((e) => !e.student).length ? new Set(ev.filter((e) => !e.student).map((e) => s(e.member_id))) : null;
       const byId: Record<string, string> = {};
       if (need) for (const m of await members()) if (need.has(s(m["Member ID"]))) byId[s(m["Member ID"])] = s(m["Student"]);
-      return json({ ok: true, settings: set, sessions: sess, practice: prac, videos: vids, events: ev.map((e) => ({ ...e, student: s(e.student) || byId[s(e.member_id)] || "" })), players: Number(games[0]?.n ?? 0), canOpen: can(me, "admin"), defaults: GAME_DEF, smsText: SMS_TEXT, requests: reqs });
+      return json({ ok: true, settings: set, sessions: sess, practice: prac, videos: vids, events: ev.map((e) => ({ ...e, student: s(e.student) || byId[s(e.member_id)] || "" })), players: Number(games[0]?.n ?? 0), curriculum: curr, canOpen: can(me, "admin"), defaults: GAME_DEF, smsText: SMS_TEXT, requests: reqs });
+    }
+    if (act === "currsave") { // 9 Dec 2026 (Tate): the belt curriculum copied from the hub by the admin screen (hub "curr" list + "mvid" moves, run as this staff member)
+      const list = Array.isArray(b.belts) ? (b.belts as Row[]).slice(0, 400) : []; if (!list.length) return json({ ok: false, error: "Nothing to save." });
+      const url = (u: unknown) => { const x = s(u).trim().slice(0, 600); return /^https:\/\//.test(x) ? x : ""; };
+      let n = 0;
+      for (const [i, x] of list.entries()) {
+        const prog = txt(x.p, 80), belt = txt(x.g, 120); if (!prog || !belt) continue;
+        const moves = (Array.isArray(x.moves) ? (x.moves as Row[]) : []).slice(0, 120).map((m) => ({ key: txt(m.key, 40), sec: txt(m.sec, 120), text: txt(m.text, 400),
+          subs: (Array.isArray(m.subs) ? (m.subs as unknown[]) : []).slice(0, 12).map((y) => txt(y, 300)), cls: !!m.cls, video: url(m.video) }));
+        await sql`insert into ama_os.mh_curriculum (programme, belt, ord, content, video, published, towards, min_classes, moves, source, updated_by, updated_at)
+          values (${prog}, ${belt}, ${i}, ${s(x.content).replace(/[\u0000-\u0009\u000b-\u001f]/g, " ").slice(0, 20000)}, ${url(x.video)}, ${!!x.pub}, ${txt(x.towards, 200)}, ${int(x.min, 0, 999)}, ${sql.json(moves as never)}, 'hub', ${me.name}, now())
+          on conflict (programme, belt) do update set ord = excluded.ord, content = excluded.content, video = excluded.video, published = excluded.published, towards = excluded.towards,
+            min_classes = excluded.min_classes, moves = excluded.moves, source = 'hub', updated_by = excluded.updated_by, updated_at = now()`;
+        n++;
+      }
+      await audit("member hub curriculum copied", { belts: n });
+      return json({ ok: true, saved: n });
     }
     if (act === "famfind") {
       const q = s(b.q).toLowerCase().trim(), qd = q.replace(/\D/g, ""), fams = new Map<string, { key: string; family: string; students: string[]; school: string }>();
@@ -375,7 +430,9 @@ Deno.serve(async (req) => {
     if (act === "watch") { const r = await sql`select path from ama_os.mh_practice where id = ${int(b.id, 0, 2e12)}`; if (!r.length) return json({ ok: false, error: "Not found." }); return json({ ok: true, url: await viewUrl(s(r[0].path)) }); }
     if (act === "practice") { // staff reply to a practice video: shown to the family in the Member Hub (not texted or emailed)
       const status = ["seen", "archived", "new"].includes(s(b.status)) ? s(b.status) : "seen";
-      const r = await sql`update ama_os.mh_practice set status = ${status}, feedback = ${txt(b.feedback, 600)}, by_who = ${me.name}, seen_at = now() where id = ${int(b.id, 0, 2e12)} returning id`;
+      const cv = ["achieved", "work"].includes(s(b.verdict)) ? s(b.verdict) : null; // instructor's sign-off for a move video (overrides the Claude check)
+      const r = cv ? await sql`update ama_os.mh_practice set status = ${status}, feedback = ${b.feedback === undefined ? sql`feedback` : txt(b.feedback, 600)}, coach_verdict = ${cv}, signed = ${cv === "achieved"}, by_who = ${me.name}, seen_at = now() where id = ${int(b.id, 0, 2e12)} returning id`
+        : await sql`update ama_os.mh_practice set status = ${status}, feedback = ${txt(b.feedback, 600)}, by_who = ${me.name}, seen_at = now() where id = ${int(b.id, 0, 2e12)} returning id`;
       return json({ ok: !!r.length });
     }
     return json({ ok: false, error: "Unknown action." }, 400);
