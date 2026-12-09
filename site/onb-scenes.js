@@ -83,80 +83,256 @@
     '@media (prefers-reduced-motion:reduce){.sc-p,.sc-bub,.sc-emo,.sc-wig,.sc-pun{animation:none!important;transition:none!important}}';
   document.head.appendChild(css);
 
-  /* ---------- the scenes ---------- */
+  /* ---------- more styles: floor plan, whiteboard sketch, conversation, comic strip ---------- */
+  var fl = document.createElement('link'); fl.rel = 'stylesheet'; fl.href = 'https://fonts.googleapis.com/css2?family=Bangers&family=Patrick+Hand&display=swap'; document.head.appendChild(fl);
+  var css2 = document.createElement('style');
+  css2.textContent = '.sc-plan .dot{transition:transform 1s ease-in-out,opacity .4s}.sc-plan .ring{transition:opacity .3s}.sc-plan .zone{transition:all 1s ease-in-out}' +
+    '.sc-sk path,.sc-sk circle,.sc-sk line{fill:none;stroke:#1d2733;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}.sc-sk .red{stroke:#d33}.sc-sk .grn{stroke:#1b7a3d}' +
+    '.sc-sk text{font-family:"Patrick Hand",cursive;fill:#1d2733;stroke:none;font-size:21px}.sc-sk text.red{fill:#d33}.sc-sk text.grn{fill:#1b7a3d}.sc-sk .fade{animation:scIn .5s both}' +
+    '.sc-chat{background:#e9eef3;padding:16px 16px 44px;min-height:250px;display:flex;flex-direction:column;gap:8px}.sc-chat .who{font:700 12px/1 system-ui;color:#567;text-align:center;margin:0 0 4px}' +
+    '.sc-chat .m{max-width:72%;padding:10px 13px;border-radius:16px;font:500 14px/1.35 system-ui;animation:scIn .35s both}.sc-chat .in{background:#fff;border-bottom-left-radius:4px;align-self:flex-start}' +
+    '.sc-chat .out{background:#1b7a3d;color:#fff;border-bottom-right-radius:4px;align-self:flex-end}.sc-chat .note{align-self:center;background:transparent;color:#678;font-size:12px;font-style:italic}' +
+    '.sc-chat .typing{align-self:flex-start;background:#fff;border-radius:16px;padding:10px 14px;font-size:18px;letter-spacing:2px;animation:scIn .3s both}' +
+    '.sc-comic{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:8px 8px 44px;background:#fff}.sc-comic .pn{border:4px solid #111;border-radius:6px;position:relative;overflow:hidden;min-height:210px;transition:opacity .5s,transform .5s}' +
+    '.sc-comic .pn.hide{opacity:0;transform:scale(.92)}.sc-comic .pn svg{position:absolute;left:0;right:0;bottom:0;width:100%;height:150px}' +
+    '.sc-comic .bb{position:absolute;left:8px;right:8px;top:30px;background:#fff;border:3px solid #111;border-radius:14px;padding:6px 8px;font:400 16px/1.15 "Bangers",system-ui;letter-spacing:.04em;z-index:2}' +
+    '.sc-comic .nn{position:absolute;top:6px;left:6px;background:#111;color:#fff;font:400 14px/1 "Bangers",system-ui;padding:4px 7px;border-radius:4px;letter-spacing:.05em;z-index:2}' +
+    '.sc-comic .q{display:flex;align-items:center;justify-content:center;font:400 54px/1 "Bangers",system-ui;color:#111}';
+  document.head.appendChild(css2);
+  var DOT = { white: '#fff', yellow: '#f5c400', orange: '#f08a00', green: '#2e9e44', blue: '#2563c9', red: '#d33', lead: '#111', you: '#111', parent: '#b5536b' };
+
+  function drawPlan(box, sc) {
+    box.innerHTML = ''; var svg = el('svg', { viewBox: '0 0 640 300', width: '100%', 'class': 'sc-plan', role: 'img', 'aria-label': sc.alt || 'Floor plan' }); box.appendChild(svg);
+    el('rect', { x: 0, y: 0, width: 640, height: 300, fill: '#0f5a2f' }, svg);
+    for (var j = 0; j < 9; j++) el('rect', { x: 30 + j * 64, y: 40, width: 64, height: 220, fill: j % 2 ? '#1f6b3a' : '#24783f' }, svg);
+    var lab = el('text', { x: 34, y: 28, fill: '#cfe8d6', 'font-size': 11, 'font-weight': 800, 'letter-spacing': 2 }, svg); lab.textContent = sc.top || 'MIRROR WALL';
+    var lab2 = el('text', { x: 34, y: 284, fill: '#cfe8d6', 'font-size': 11, 'font-weight': 800, 'letter-spacing': 2 }, svg); lab2.textContent = sc.bottom || 'PARENTS · DOOR';
+    var zone = el('ellipse', { 'class': 'zone', cx: -200, cy: 150, rx: 110, ry: 80, fill: 'rgba(255,214,0,.18)', stroke: '#ffd600', 'stroke-width': 2, 'stroke-dasharray': '7 6' }, svg);
+    var marks = el('g', {}, svg), dots = {};
+    (sc.dots || []).forEach(function (d) {
+      var g = el('g', { 'class': 'dot' }, svg); g.style.transform = 'translate(' + d.x + 'px,' + d.y + 'px)';
+      var ring = el('circle', { 'class': 'ring', r: 21, fill: 'none', stroke: '#ff4d4d', 'stroke-width': 4, opacity: 0 }, g);
+      el('circle', { r: 15, fill: DOT[d.c] || '#fff', stroke: '#fff', 'stroke-width': 3 }, g);
+      var tx = el('text', { y: 5, 'text-anchor': 'middle', 'font-size': 12, 'font-weight': 800, fill: d.c === 'lead' || d.c === 'you' ? '#ffd600' : '#111' }, g); tx.textContent = d.t || '';
+      dots[d.id] = { g: g, ring: ring, x: d.x, y: d.y };
+    });
+    return { dots: dots, zone: zone, marks: marks };
+  }
+  function playPlan(st, steps, cap, voice, done) {
+    return run(steps, cap, voice, done, function (s) {
+      var d = st.dots[s.id];
+      if (s.a === 'move' && d) { d.x = s.x; d.y = s.y; d.g.style.transform = 'translate(' + s.x + 'px,' + s.y + 'px)'; }
+      if (s.a === 'flag' && d) d.ring.setAttribute('opacity', s.on ? 1 : 0);
+      if (s.a === 'zone') { st.zone.setAttribute('cx', s.x); st.zone.setAttribute('cy', s.y); if (s.rx) st.zone.setAttribute('rx', s.rx); if (s.ry) st.zone.setAttribute('ry', s.ry); }
+      if (s.a === 'arrow') { var p = el('path', { d: s.d, stroke: s.c || '#ffd600', 'stroke-width': 4, fill: 'none', 'stroke-dasharray': '9 7', opacity: 0 }, st.marks); p.style.transition = 'opacity .4s'; setTimeout(function () { p.setAttribute('opacity', 1); }, 30); }
+      if (s.a === 'tag') { var g = el('g', {}, st.marks), w = 16 + s.text.length * 6.6; el('rect', { x: s.x - w / 2, y: s.y - 14, width: w, height: 24, rx: 12, fill: s.c || '#fff' }, g); var tx = el('text', { x: s.x, y: s.y + 3, 'text-anchor': 'middle', 'font-size': 12, 'font-weight': 700, fill: s.c ? '#fff' : '#111' }, g); tx.textContent = s.text; g.style.animation = 'scIn .3s both'; if (s.ms) setTimeout(function () { g.remove(); }, s.ms); }
+    });
+  }
+  function drawSketch(box, sc) {
+    box.innerHTML = ''; var svg = el('svg', { viewBox: '0 0 640 300', width: '100%', 'class': 'sc-sk', role: 'img', 'aria-label': sc.alt || 'Whiteboard sketch' }); box.appendChild(svg);
+    el('rect', { x: 0, y: 0, width: 640, height: 300, fill: '#fdfdfb', style: 'stroke:none' }, svg);
+    return { svg: svg };
+  }
+  function fig(svg, f, cls) { // a stick figure that draws itself
+    var s = f.kid ? 0.72 : 1, g = el('g', { transform: 'translate(' + f.x + ',' + (f.y || 230) + ') scale(' + s + ')' }, svg), parts = [];
+    parts.push(el('circle', { cx: 0, cy: -112, r: 17, 'class': cls || '' }, g));
+    parts.push(el('path', { d: 'M0 -95 L0 -40 M0 -80 L' + (f.reach ? '28 -88' : '-22 -58') + ' M0 -80 L22 -58 M0 -40 L-16 0 M0 -40 L16 0', 'class': cls || '' }, g));
+    if (f.label) { var t = el('text', { x: 0, y: 26, 'text-anchor': 'middle', 'class': 'fade' }, g); t.textContent = f.label; }
+    parts.forEach(function (p) { try { var L = p.getTotalLength ? p.getTotalLength() : 200; p.style.strokeDasharray = L; p.style.strokeDashoffset = L; p.style.transition = 'stroke-dashoffset .9s ease'; setTimeout(function () { p.style.strokeDashoffset = 0; }, 40); } catch (e) {} });
+    return g;
+  }
+  function playSketch(st, steps, cap, voice, done) {
+    return run(steps, cap, voice, done, function (s) {
+      if (s.a === 'fig') fig(st.svg, s, s.cls);
+      if (s.a === 'write') { var t = el('text', { x: s.x, y: s.y, 'class': 'fade ' + (s.cls || ''), 'text-anchor': s.anchor || 'start' }, st.svg); t.textContent = s.text; if (s.size) t.style.fontSize = s.size + 'px'; }
+      if (s.a === 'line') { var p = el('path', { d: s.d, 'class': s.cls || '' }, st.svg); var L = p.getTotalLength(); p.style.strokeDasharray = L; p.style.strokeDashoffset = L; p.style.transition = 'stroke-dashoffset .8s ease'; setTimeout(function () { p.style.strokeDashoffset = 0; }, 30); }
+      if (s.a === 'wipe') { st.svg.querySelectorAll('.wipe').forEach(function (x) { x.remove(); }); }
+    });
+  }
+  function drawChat(box, sc) { box.innerHTML = '<div class="sc-chat"><div class="who">' + (sc.who || 'Parent · after class') + '</div></div>'; return { list: box.querySelector('.sc-chat') }; }
+  function playChat(st, steps, cap, voice, done) {
+    return run(steps, cap, voice, done, function (s) {
+      if (s.a === 'typing') { var ty = document.createElement('div'); ty.className = 'typing'; ty.textContent = '•••'; st.list.appendChild(ty); setTimeout(function () { ty.remove(); }, s.ms || 900); }
+      if (s.a === 'msg') { var m = document.createElement('div'); m.className = 'm ' + (s.from === 'you' ? 'out' : s.from === 'note' ? 'note' : 'in'); m.textContent = s.text; st.list.appendChild(m); }
+    });
+  }
+  function drawComic(box, sc) {
+    box.innerHTML = '<div class="sc-comic"></div>'; var c = box.querySelector('.sc-comic'), P = [];
+    sc.panels.forEach(function (p, i) {
+      var d = document.createElement('div'); d.className = 'pn' + (i === 2 ? ' hide' : ''); d.style.background = ['radial-gradient(#7fb6ff 18%,transparent 19%) 0 0/10px 10px,#dcebff', 'radial-gradient(#ffb36b 18%,transparent 19%) 0 0/10px 10px,#ffe8d2', 'radial-gradient(#7ddc95 18%,transparent 19%) 0 0/10px 10px,#e1f7e6'][i];
+      d.innerHTML = '<span class="nn">' + (i + 1) + '</span>' + (p.say ? '<div class="bb">' + p.say + '</div>' : '');
+      var svg = el('svg', { viewBox: '-110 -20 220 130' }); d.appendChild(svg);
+      (p.people || []).forEach(function (q) { person(svg, q); });
+      if (p.big) { var t = el('text', { x: 0, y: 70, 'text-anchor': 'middle', 'font-size': 58 }, svg); t.textContent = p.big; }
+      c.appendChild(d); P.push(d);
+    });
+    if (sc.panels.length < 3) { var d = document.createElement('div'); d.className = 'pn q'; d.textContent = '?'; c.appendChild(d); P.push(d); }
+    return { panels: P, c: c };
+  }
+  function playComic(st, steps, cap, voice, done) { return run(steps, cap, voice, done, function (s) { if (s.a === 'show') { st.panels.forEach(function (p, i) { if (i === s.i) p.classList.remove('hide'); }); } }); }
+  function run(steps, cap, voice, done, fn) {
+    var timers = [], end = 0;
+    steps.forEach(function (s) {
+      end = Math.max(end, s.t + (s.ms || 0));
+      timers.push(setTimeout(function () {
+        if (s.a === 'cap') { cap.textContent = s.text; if (voice()) { try { speechSynthesis.cancel(); var u = new SpeechSynthesisUtterance(s.text); u.lang = 'en-AU'; speechSynthesis.speak(u); } catch (e) {} } }
+        else fn(s);
+      }, s.t));
+    });
+    timers.push(setTimeout(function () { if (done) done(); }, end + 900));
+    return function () { timers.forEach(clearTimeout); };
+  }
+
+  /* ---------- the scenes (20 judgement calls) ---------- */
   var line = function (n, x0, gap, y, belts) { var a = []; for (var i = 0; i < n; i++) a.push({ id: 'k' + i, kind: 'kid', x: x0 + i * gap, y: y, belt: belts[i % belts.length], skin: ['#f1c9a5', '#c68e64', '#e7b58b', '#8d5a3b'][i % 4], hair: ['#3b2a20', '#111', '#a0522d', '#d9b36b'][i % 4] }); return a; };
   var KIDS = line(5, 150, 85, 175, ['white', 'yellow', 'orange', 'yellow', 'white']);
+  var CLASS_DOTS = function () { return [{ id: 'L', x: 80, y: 150, c: 'lead', t: 'L' }, { id: 'a', x: 200, y: 90, c: 'white', t: '' }, { id: 'b', x: 200, y: 150, c: 'yellow', t: '' }, { id: 'c', x: 200, y: 210, c: 'white', t: '' }, { id: 'd', x: 300, y: 90, c: 'orange', t: '' }, { id: 'e', x: 300, y: 150, c: 'white', t: '' }, { id: 'f', x: 300, y: 210, c: 'yellow', t: '' }, { id: 'g', x: 400, y: 90, c: 'white', t: '' }, { id: 'h', x: 400, y: 150, c: 'yellow', t: '' }, { id: 'i', x: 400, y: 210, c: 'green', t: '' }, { id: 'Y', x: 570, y: 245, c: 'you', t: 'Y' }]; };
   var SCENES = {
-    'Students become distracted during drills.': {
-      alt: 'A class doing a punching drill while two students start chatting',
+    /* Module 2: floor plan */
+    'Students become distracted during drills.': { style: 'plan', alt: 'Floor plan: two students at the back stop working', dots: CLASS_DOTS(),
+      setup: [{ t: 0, a: 'cap', text: 'Floor plan view. L is the lead, Y is you. The class is in a punching drill.' }, { t: 300, a: 'zone', x: 560, y: 230, rx: 90, ry: 60 },
+        { t: 2200, a: 'flag', id: 'g', on: 1 }, { t: 2200, a: 'flag', id: 'h', on: 1 }, { t: 2300, a: 'move', id: 'g', x: 418, y: 108 }, { t: 2300, a: 'tag', x: 410, y: 60, text: 'chatting', c: '#d33' },
+        { t: 3600, a: 'cap', text: 'Two students at the back stop working and start chatting. You are in the corner. What would you do?' }],
+      good: [{ t: 0, a: 'cap', text: 'Move closer, calmly, while the drill keeps going.' }, { t: 200, a: 'arrow', d: 'M570 245 C 540 200, 500 160, 470 140' }, { t: 600, a: 'move', id: 'Y', x: 470, y: 140 }, { t: 600, a: 'zone', x: 420, y: 150, rx: 120, ry: 95 },
+        { t: 1800, a: 'tag', x: 470, y: 66, text: '"Eyes on the lead, guard up!"', ms: 2400 }, { t: 2600, a: 'move', id: 'g', x: 400, y: 90 }, { t: 2600, a: 'flag', id: 'g', on: 0 }, { t: 2600, a: 'flag', id: 'h', on: 0 },
+        { t: 3000, a: 'cap', text: 'You can now see the whole back row, and focus is back without stopping the class.' }] },
+    'You disagree with the lead instructor’s drill choice.': null,
+    'One student is falling behind.': { style: 'plan', alt: 'Floor plan: one student struggling in the middle row', dots: CLASS_DOTS(),
+      setup: [{ t: 0, a: 'cap', text: 'The class is learning a new kick combination.' }, { t: 1200, a: 'flag', id: 'e', on: 1 }, { t: 1300, a: 'tag', x: 300, y: 115, text: 'keeps getting it wrong', c: '#d33', ms: 3000 },
+        { t: 3200, a: 'cap', text: 'One student keeps losing the order and is getting frustrated. What would you do?' }],
+      good: [{ t: 0, a: 'cap', text: 'Step in beside them for a few seconds. The class keeps going.' }, { t: 200, a: 'move', id: 'Y', x: 335, y: 150 }, { t: 1400, a: 'tag', x: 330, y: 115, text: '"Front first, then turn."', ms: 2000 },
+        { t: 2400, a: 'flag', id: 'e', on: 0 }, { t: 2900, a: 'move', id: 'Y', x: 570, y: 245 }, { t: 3300, a: 'cap', text: 'Brief support without stopping the flow, then back to your spot.' }] },
+    'The class energy is escalating.': { style: 'plan', alt: 'Floor plan: students spreading out and rushing during a game', dots: CLASS_DOTS(),
+      setup: [{ t: 0, a: 'cap', text: 'A fast game at the end of class.' }, { t: 600, a: 'move', id: 'a', x: 240, y: 70 }, { t: 600, a: 'move', id: 'd', x: 350, y: 120 }, { t: 900, a: 'move', id: 'i', x: 470, y: 190 }, { t: 1100, a: 'move', id: 'c', x: 250, y: 235 },
+        { t: 1300, a: 'flag', id: 'd', on: 1 }, { t: 1300, a: 'flag', id: 'i', on: 1 }, { t: 1400, a: 'tag', x: 330, y: 45, text: 'louder, faster, careless', c: '#d33' }, { t: 3000, a: 'cap', text: 'The energy keeps climbing and students are running into each other. What would you do?' }],
+      good: [{ t: 0, a: 'cap', text: 'Back the lead: reduce intensity and add structure.' }, { t: 200, a: 'tag', x: 90, y: 115, text: '"Freeze! Lines!"', c: '#111' },
+        { t: 900, a: 'move', id: 'a', x: 200, y: 90 }, { t: 900, a: 'move', id: 'd', x: 300, y: 90 }, { t: 900, a: 'move', id: 'i', x: 400, y: 210 }, { t: 900, a: 'move', id: 'c', x: 200, y: 210 }, { t: 1000, a: 'flag', id: 'd', on: 0 }, { t: 1000, a: 'flag', id: 'i', on: 0 },
+        { t: 1400, a: 'move', id: 'Y', x: 470, y: 150 }, { t: 1400, a: 'zone', x: 400, y: 150, rx: 150, ry: 100 }, { t: 2400, a: 'cap', text: 'Back in lines, everyone in view. When energy rises, increase structure.' }] },
+
+    /* Module 3: whiteboard sketch (abstract on purpose) */
+    'A child asks to speak to you privately.': { style: 'sketch', alt: 'Sketch: a child asks an instructor for a private chat',
+      setup: [{ t: 0, a: 'cap', text: 'After class, a student comes up to you.' }, { t: 200, a: 'fig', x: 380, adult: 1, label: 'You' }, { t: 900, a: 'fig', x: 300, kid: 1 },
+        { t: 1900, a: 'write', x: 160, y: 70, text: '"Can I tell you something?' }, { t: 2300, a: 'write', x: 190, y: 98, text: 'Just us, somewhere private?"' }, { t: 3400, a: 'cap', text: 'What would you do?' }],
+      good: [{ t: 0, a: 'fig', x: 380, adult: 1, label: 'You' }, { t: 0, a: 'fig', x: 300, kid: 1 }, { t: 200, a: 'cap', text: 'Stay where you can be seen, and bring in another staff member.' },
+        { t: 700, a: 'fig', x: 560, adult: 1, label: 'Staff', cls: 'grn' }, { t: 1700, a: 'line', d: 'M535 110 C 500 85, 450 85, 415 105', cls: 'grn' },
+        { t: 2200, a: 'write', x: 40, y: 60, text: '✓ stay visible', cls: 'grn' }, { t: 2600, a: 'write', x: 40, y: 92, text: '✓ involve another adult', cls: 'grn' }, { t: 3000, a: 'write', x: 40, y: 124, text: '✓ escalate if needed', cls: 'grn' },
+        { t: 3400, a: 'cap', text: 'Listen in the open, involve another adult, and escalate anything that worries you. Never promise to keep a secret.' }] },
+    'A student becomes upset and wants comfort.': { style: 'sketch', alt: 'Sketch: an upset student and an instructor offering calm words',
+      setup: [{ t: 0, a: 'cap', text: 'During class, a student becomes upset.' }, { t: 200, a: 'fig', x: 260, kid: 1 }, { t: 900, a: 'write', x: 230, y: 120, text: '):', size: 30 }, { t: 1200, a: 'fig', x: 400, adult: 1, label: 'You' },
+        { t: 2300, a: 'write', x: 150, y: 80, text: 'They want a hug and comfort.' }, { t: 3200, a: 'cap', text: 'What would you do?' }],
+      good: [{ t: 0, a: 'fig', x: 260, kid: 1 }, { t: 0, a: 'fig', x: 400, adult: 1, label: 'You' }, { t: 300, a: 'cap', text: 'Offer calm, kind words, keep your boundaries, and stay in view of others.' },
+        { t: 900, a: 'write', x: 300, y: 80, text: '"It’s okay. Let’s take a breath."', cls: 'grn' }, { t: 1900, a: 'line', d: 'M30 250 L610 250', cls: 'grn' }, { t: 2100, a: 'write', x: 40, y: 285, text: 'in the open, with others around', cls: 'grn' },
+        { t: 3000, a: 'cap', text: 'Calm verbal support, boundaries kept, observable by others.' }] },
+    'You see another staff member correcting a student physically.': { style: 'sketch', alt: 'Sketch: a staff member using physical correction while you watch',
+      setup: [{ t: 0, a: 'cap', text: 'You notice another staff member physically correcting a student’s behaviour.' }, { t: 300, a: 'fig', x: 250, adult: 1, reach: 1, label: 'Staff member' }, { t: 900, a: 'fig', x: 330, kid: 1 },
+        { t: 1500, a: 'fig', x: 520, adult: 1, label: 'You' }, { t: 2400, a: 'write', x: 260, y: 60, text: '!', size: 40, cls: 'red' }, { t: 3200, a: 'cap', text: 'What would you do?' }],
+      good: [{ t: 0, a: 'fig', x: 250, adult: 1, label: 'Staff member' }, { t: 0, a: 'fig', x: 330, kid: 1 }, { t: 0, a: 'fig', x: 520, adult: 1, label: 'You' },
+        { t: 300, a: 'cap', text: 'Make sure the student is safe, then escalate it to management.' }, { t: 900, a: 'write', x: 40, y: 60, text: '1. make sure the student is safe', cls: 'grn' }, { t: 1700, a: 'write', x: 40, y: 92, text: '2. tell management straight away', cls: 'grn' },
+        { t: 2500, a: 'write', x: 40, y: 124, text: '✗ don’t confront them in front of the class', cls: 'red' }, { t: 3300, a: 'cap', text: 'Safety first, then escalate. Leadership decides next steps.' }] },
+    'A student doesn’t want to line up near another student.': { style: 'sketch', alt: 'Sketch: a student stepping away from another student in line',
+      setup: [{ t: 0, a: 'cap', text: 'Line-up. One student keeps stepping away from another.' }, { t: 200, a: 'fig', x: 220, kid: 1 }, { t: 600, a: 'fig', x: 300, kid: 1 }, { t: 1000, a: 'fig', x: 420, kid: 1 },
+        { t: 1600, a: 'line', d: 'M330 150 L380 150 M370 140 L382 150 L370 160', cls: 'red' }, { t: 2200, a: 'write', x: 250, y: 80, text: '"I don’t want to stand next to them."' }, { t: 3200, a: 'cap', text: 'What would you do?' }],
+      good: [{ t: 0, a: 'fig', x: 220, kid: 1 }, { t: 0, a: 'fig', x: 300, kid: 1 }, { t: 0, a: 'fig', x: 500, kid: 1 }, { t: 300, a: 'cap', text: 'Separate them calmly, keep watching, and escalate any concern.' },
+        { t: 1000, a: 'write', x: 40, y: 60, text: '✓ quietly give them a new spot', cls: 'grn' }, { t: 1800, a: 'write', x: 40, y: 92, text: '✓ observe', cls: 'grn' }, { t: 2500, a: 'write', x: 40, y: 124, text: '✓ tell management if anything worries you', cls: 'grn' },
+        { t: 3300, a: 'cap', text: 'Act on it calmly and escalate. When unsure: pause, protect, escalate.' }] },
+
+    /* Module 4: flat characters */
+    'The class is overcrowded.': { style: 'flat', alt: 'A crowded class bumping into each other',
+      actors: [{ id: 'lead', kind: 'lead', x: 60, y: 120, label: 'Lead' }, { id: 'you', kind: 'you', x: 600, y: 140, label: 'You' }].concat(line(8, 130, 60, 175, ['white', 'yellow', 'orange', 'white', 'yellow', 'green', 'white', 'orange'])),
+      setup: [{ t: 0, a: 'cap', text: 'A packed class doing a moving drill at full speed.' }, { t: 600, a: 'wiggle', id: 'k2', on: 1 }, { t: 700, a: 'wiggle', id: 'k3', on: 1 }, { t: 1300, a: 'emote', id: 'k3', text: '💥' }, { t: 1400, a: 'mood', id: 'k3', m: 'sad' },
+        { t: 1800, a: 'say', id: 'k2', text: 'Ow! He kicked me!', ms: 1600 }, { t: 3200, a: 'cap', text: 'Students keep bumping into each other. What would you do?' }],
+      good: [{ t: 0, a: 'cap', text: 'Reduce intensity, adjust spacing, and escalate to the lead.' }, { t: 300, a: 'wiggle', id: 'k2', on: 0 }, { t: 300, a: 'wiggle', id: 'k3', on: 0 }, { t: 500, a: 'say', id: 'you', text: 'Slow motion, arm’s length apart!', ms: 2000 },
+        { t: 1500, a: 'move', id: 'k6', x: 540, y: 215 }, { t: 1500, a: 'move', id: 'k7', x: 600, y: 215 }, { t: 2600, a: 'say', id: 'lead', text: 'Thanks, half the class to the back.', ms: 2000 }, { t: 3600, a: 'cap', text: 'More bodies means more collisions. Adjust and escalate.' }] },
+    'A student slips but says they’re fine.': { style: 'flat', alt: 'A student slips and says they are fine',
+      actors: [{ id: 'lead', kind: 'lead', x: 70, y: 120, label: 'Lead' }, { id: 'you', kind: 'you', x: 560, y: 140, label: 'You' }].concat(KIDS),
+      setup: [{ t: 0, a: 'cap', text: 'During a drill, a student slips on the mat.' }, { t: 700, a: 'move', id: 'k2', x: 330, y: 200, ms: 400 }, { t: 900, a: 'emote', id: 'k2', text: '💫' }, { t: 1100, a: 'mood', id: 'k2', m: 'sad' },
+        { t: 1900, a: 'say', id: 'k2', text: 'I’m fine! I’m fine!', ms: 1800 }, { t: 3200, a: 'cap', text: 'They want to jump straight back in. What would you do?' }],
+      good: [{ t: 0, a: 'move', id: 'k2', x: 330, y: 200, ms: 1 }, { t: 100, a: 'cap', text: 'Pause, observe, and tell the lead instructor.' }, { t: 300, a: 'move', id: 'you', x: 400, y: 150 }, { t: 1300, a: 'say', id: 'you', text: 'Sit with me for a sec. Where does it hurt?', ms: 2200 },
+        { t: 2000, a: 'say', id: 'lead', text: 'Thanks, I’ll check them.', ms: 1800 }, { t: 3400, a: 'cap', text: 'Students often play it down. Don’t rely on "I’m fine".' }] },
+    'A student becomes upset mid-drill.': { style: 'flat', alt: 'A student becomes upset during a drill',
       actors: [{ id: 'lead', kind: 'lead', x: 70, y: 120, label: 'Lead' }, { id: 'you', kind: 'you', x: 590, y: 140, label: 'You' }].concat(KIDS),
-      setup: [
-        { t: 0, a: 'cap', text: 'Punching drill. The lead is counting the class through it.' },
-        { t: 300, a: 'say', id: 'lead', text: 'Jab! Cross! Kihap!', ms: 1800 }, { t: 500, a: 'punch', id: 'k0' }, { t: 500, a: 'punch', id: 'k2' }, { t: 500, a: 'punch', id: 'k4' },
-        { t: 2200, a: 'cap', text: 'Two students at the end of the line stop and start chatting.' },
-        { t: 2400, a: 'wiggle', id: 'k3', on: 1 }, { t: 2400, a: 'mood', id: 'k3', m: 'happy' }, { t: 2600, a: 'say', id: 'k3', text: 'Did you see my new shoes?', ms: 2000 }, { t: 2800, a: 'mood', id: 'k4', m: 'happy' },
-        { t: 3600, a: 'emote', id: 'k2', text: '👀' }, { t: 4200, a: 'cap', text: 'You are the assistant. What would you do?' }],
-      good: [
-        { t: 0, a: 'cap', text: 'You move closer, calmly, without stopping the class.' }, { t: 200, a: 'move', id: 'you', x: 520, ms: 1100 },
-        { t: 1400, a: 'say', id: 'you', text: 'Eyes on the lead, guard up!', ms: 1800 }, { t: 1700, a: 'wiggle', id: 'k3', on: 0 }, { t: 1800, a: 'mood', id: 'k3', m: 'flat' }, { t: 1800, a: 'mood', id: 'k4', m: 'flat' },
-        { t: 2600, a: 'say', id: 'lead', text: 'Jab! Cross! Kihap!', ms: 1600 }, { t: 2800, a: 'punch', id: 'k3' }, { t: 2800, a: 'punch', id: 'k4' }, { t: 2800, a: 'punch', id: 'k1' },
-        { t: 3200, a: 'emote', id: 'you', text: '👍' }, { t: 3400, a: 'cap', text: 'Focus is back and the drill never stopped. Move closer, redirect quietly, reinforce focus.' }]
-    },
-    'One student is falling behind.': {
-      alt: 'A student struggling with a combination while the class carries on',
+      setup: [{ t: 0, a: 'cap', text: 'A partner drill. One student gets frustrated.' }, { t: 600, a: 'mood', id: 'k3', m: 'sad' }, { t: 900, a: 'emote', id: 'k3', text: '😤' }, { t: 1300, a: 'wiggle', id: 'k3', on: 1 },
+        { t: 1800, a: 'say', id: 'k3', text: 'This is stupid!', ms: 1600 }, { t: 2200, a: 'punch', id: 'k3' }, { t: 3200, a: 'cap', text: 'They’re getting reckless. What would you do?' }],
+      good: [{ t: 0, a: 'cap', text: 'Reduce the load, separate them safely, and escalate if needed.' }, { t: 300, a: 'wiggle', id: 'k3', on: 0 }, { t: 400, a: 'move', id: 'you', x: 470, y: 150 }, { t: 1400, a: 'say', id: 'you', text: 'Let’s take a quick water break.', ms: 2000 },
+        { t: 2300, a: 'move', id: 'k3', x: 560, y: 200 }, { t: 2300, a: 'move', id: 'you', x: 610, y: 150 }, { t: 3200, a: 'cap', text: 'An upset student can move recklessly. Lower the load and keep everyone safe.' }] },
+    'A piece of equipment becomes unsafe.': { style: 'flat', alt: 'A torn pad being used in a drill',
       actors: [{ id: 'lead', kind: 'lead', x: 70, y: 120, label: 'Lead' }, { id: 'you', kind: 'you', x: 590, y: 140, label: 'You' }].concat(KIDS),
-      setup: [
-        { t: 0, a: 'cap', text: 'The class is learning a new kick combination.' }, { t: 300, a: 'say', id: 'lead', text: 'Front kick, then turning kick!', ms: 1900 },
-        { t: 2100, a: 'cap', text: 'One student keeps getting the order wrong and looks frustrated.' }, { t: 2300, a: 'mood', id: 'k1', m: 'sad' }, { t: 2500, a: 'emote', id: 'k1', text: '😣' },
-        { t: 3600, a: 'cap', text: 'What would you do?' }],
-      good: [
-        { t: 0, a: 'cap', text: 'You step in beside them for a few seconds while the class keeps going.' }, { t: 200, a: 'move', id: 'you', x: 260, y: 150, ms: 1300 },
-        { t: 1600, a: 'say', id: 'you', text: 'Front first, then turn. Watch me.', ms: 1900 }, { t: 2200, a: 'punch', id: 'you' },
-        { t: 3000, a: 'mood', id: 'k1', m: 'happy' }, { t: 3100, a: 'emote', id: 'k1', text: '⭐' }, { t: 3300, a: 'move', id: 'you', x: 590, y: 140, ms: 1300 },
-        { t: 3600, a: 'cap', text: 'Brief support, no stopping the flow. They rejoin the class straight away.' }]
-    },
-    'The class energy is escalating.': {
-      alt: 'Students getting overexcited and loud during a game',
-      actors: [{ id: 'lead', kind: 'lead', x: 70, y: 120, label: 'Lead' }, { id: 'you', kind: 'you', x: 590, y: 140, label: 'You' }].concat(KIDS),
-      setup: [
-        { t: 0, a: 'cap', text: 'A fast game near the end of class.' }, { t: 400, a: 'wiggle', id: 'k0', on: 1 }, { t: 500, a: 'wiggle', id: 'k2', on: 1 }, { t: 600, a: 'wiggle', id: 'k4', on: 1 },
-        { t: 900, a: 'say', id: 'k2', text: 'Faster! Faster!', ms: 1500 }, { t: 1600, a: 'emote', id: 'k0', text: '💥' }, { t: 1900, a: 'say', id: 'k4', text: 'WOOOO!', ms: 1300 },
-        { t: 2400, a: 'cap', text: 'The energy keeps climbing and students are getting careless.' }, { t: 3600, a: 'cap', text: 'What would you do?' }],
-      good: [
-        { t: 0, a: 'cap', text: 'Support the lead to bring intensity down and add structure.' }, { t: 300, a: 'say', id: 'lead', text: 'Freeze! Horse stance!', ms: 1800 },
-        { t: 900, a: 'wiggle', id: 'k0', on: 0 }, { t: 900, a: 'wiggle', id: 'k2', on: 0 }, { t: 900, a: 'wiggle', id: 'k4', on: 0 }, { t: 1100, a: 'move', id: 'you', x: 500, ms: 1000 },
-        { t: 2200, a: 'say', id: 'you', text: 'Strong and still. Nice!', ms: 1700 }, { t: 2600, a: 'mood', id: 'k2', m: 'happy' },
-        { t: 3000, a: 'cap', text: 'When energy rises, reduce intensity and increase structure.' }]
-    },
-    'A parent asks your opinion on fees or policies.': {
-      alt: 'A parent asking an assistant about fees after class',
-      actors: [{ id: 'parent', kind: 'parent', x: 230, y: 160, label: 'Parent', shirt: '#b5536b', hair: '#6b3a1e' }, { id: 'you', kind: 'you', x: 420, y: 150, label: 'You' }, { id: 'k0', kind: 'kid', x: 170, y: 185, belt: 'yellow' }],
-      setup: [
-        { t: 0, a: 'cap', text: 'After class, a parent catches you at the door.' }, { t: 400, a: 'say', id: 'parent', text: 'Are the fees going up next year?', ms: 2200 },
-        { t: 2600, a: 'say', id: 'parent', text: 'What do you honestly think?', ms: 1800 }, { t: 3400, a: 'mood', id: 'you', m: 'o' }, { t: 3600, a: 'cap', text: 'What would you do?' }],
-      good: [
-        { t: 0, a: 'mood', id: 'you', m: 'happy' }, { t: 200, a: 'say', id: 'you', text: 'Great question. I’ll pass it to the office.', ms: 2600 },
-        { t: 3000, a: 'mood', id: 'parent', m: 'happy' }, { t: 3100, a: 'emote', id: 'parent', text: '🙂' },
-        { t: 3300, a: 'cap', text: 'Fees and policies are for management. Refer it on: calm, clear, professional.' }]
-    }
+      setup: [{ t: 0, a: 'cap', text: 'Pad drill. You notice a kick shield with its handle torn off.' }, { t: 600, a: 'punch', id: 'k1' }, { t: 900, a: 'emote', id: 'k1', text: '🛡️' }, { t: 1500, a: 'emote', id: 'k1', text: '⚠️' },
+        { t: 2200, a: 'say', id: 'k0', text: 'It keeps slipping!', ms: 1600 }, { t: 3200, a: 'cap', text: 'What would you do?' }],
+      good: [{ t: 0, a: 'cap', text: 'Stop the activity using it, then fix it or escalate straight away.' }, { t: 300, a: 'move', id: 'you', x: 260, y: 150 }, { t: 1300, a: 'say', id: 'you', text: 'Pause, swap pads please.', ms: 1800 },
+        { t: 2200, a: 'emote', id: 'you', text: '✅' }, { t: 2600, a: 'say', id: 'lead', text: 'Good catch. Bin it after class.', ms: 1800 }, { t: 3400, a: 'cap', text: 'Stop, then fix or escalate.' }] },
+
+    /* Module 5: conversation */
+    'A parent asks why their child was corrected.': { style: 'chat', who: 'Parent · at the door after class',
+      setup: [{ t: 0, a: 'cap', text: 'After class, a parent comes over.' }, { t: 300, a: 'typing' }, { t: 1300, a: 'msg', from: 'parent', text: 'Why did the instructor pull Mia up in front of everyone?' }, { t: 2400, a: 'typing' }, { t: 3300, a: 'msg', from: 'parent', text: 'She was really embarrassed.' }, { t: 4000, a: 'cap', text: 'What would you say?' }],
+      good: [{ t: 0, a: 'msg', from: 'parent', text: 'Why did the instructor pull Mia up in front of everyone?' }, { t: 0, a: 'msg', from: 'parent', text: 'She was really embarrassed.' }, { t: 600, a: 'msg', from: 'you', text: 'Thanks for telling me. I understand it upset her.' }, { t: 1700, a: 'msg', from: 'you', text: 'I’ll pass this on to the head instructor so they can talk it through with you.' },
+        { t: 2700, a: 'msg', from: 'note', text: 'Acknowledged · neutral · escalated' }, { t: 2900, a: 'cap', text: 'Acknowledge it, keep it neutral, and escalate.' }] },
+    'A parent compares their child to another student.': { style: 'chat', who: 'Parent · in the viewing area',
+      setup: [{ t: 0, a: 'typing' }, { t: 900, a: 'msg', from: 'parent', text: 'Why is Jack already on green and my son is still yellow?' }, { t: 2000, a: 'typing' }, { t: 2900, a: 'msg', from: 'parent', text: 'Is Jack better than him?' }, { t: 3600, a: 'cap', text: 'What would you say?' }],
+      good: [{ t: 0, a: 'msg', from: 'parent', text: 'Why is Jack already on green and my son is still yellow?' }, { t: 600, a: 'msg', from: 'you', text: 'Every student moves at their own pace, so I won’t compare them.' }, { t: 1700, a: 'msg', from: 'you', text: 'He’s working really hard. Would you like the head instructor to go through his progress with you?' },
+        { t: 2700, a: 'msg', from: 'note', text: 'No comparison · redirected' }, { t: 2900, a: 'cap', text: 'Never discuss other students. Redirect the conversation.' }] },
+    'A parent asks your opinion on fees or policies.': { style: 'chat', who: 'Parent · after class',
+      setup: [{ t: 0, a: 'typing' }, { t: 900, a: 'msg', from: 'parent', text: 'Are the fees going up next year?' }, { t: 2000, a: 'typing' }, { t: 2900, a: 'msg', from: 'parent', text: 'What do you honestly think of the prices?' }, { t: 3600, a: 'cap', text: 'What would you say?' }],
+      good: [{ t: 0, a: 'msg', from: 'parent', text: 'Are the fees going up next year?' }, { t: 600, a: 'msg', from: 'you', text: 'Great question. That’s one for the office.' }, { t: 1600, a: 'msg', from: 'you', text: 'I’ll pass it on and they’ll get back to you.' },
+        { t: 2600, a: 'msg', from: 'note', text: 'Referred to management' }, { t: 2800, a: 'cap', text: 'Fees and policies are for management.' }] },
+    'A parent is emotional after class.': { style: 'chat', who: 'Parent · after class',
+      setup: [{ t: 0, a: 'typing' }, { t: 800, a: 'msg', from: 'parent', text: 'This is the third time he’s come out crying!!' }, { t: 1900, a: 'typing' }, { t: 2700, a: 'msg', from: 'parent', text: 'Nobody here seems to care!' }, { t: 3500, a: 'cap', text: 'The parent is upset and raising their voice. What would you say?' }],
+      good: [{ t: 0, a: 'msg', from: 'parent', text: 'This is the third time he’s come out crying!!' }, { t: 700, a: 'msg', from: 'you', text: 'I can hear how upsetting this is. Thank you for telling me.' }, { t: 1800, a: 'msg', from: 'you', text: 'I’m getting the head instructor now so we can sort this out properly.' },
+        { t: 2800, a: 'msg', from: 'note', text: 'Listened · stayed calm · escalated' }, { t: 3000, a: 'cap', text: 'Listen calmly, don’t match their emotion, and escalate.' }] },
+
+    /* Module 6: comic strip */
+    'A staff member disagrees with instructions mid-class.': { style: 'comic',
+      panels: [{ say: 'LEAD: "ROUND KICKS, TEN EACH SIDE!"', people: [{ kind: 'lead', x: -40, y: 0 }, { kind: 'you', x: 40, y: 0 }] }, { say: 'YOU: "THAT DRILL’S POINTLESS..."', people: [{ kind: 'lead', x: -40, y: 0 }, { kind: 'you', x: 40, y: 0 }] },
+        { say: 'FOLLOW IT NOW. TALK PRIVATELY AFTER CLASS.', people: [{ kind: 'lead', x: -40, y: 0 }, { kind: 'you', x: 40, y: 0 }] }],
+      setup: [{ t: 0, a: 'cap', text: 'You don’t agree with the drill the lead has chosen.' }, { t: 2600, a: 'cap', text: 'What would you do?' }], good: [{ t: 0, a: 'show', i: 2 }, { t: 300, a: 'cap', text: 'Follow direction now, discuss it privately later. Never in front of students.' }] },
+    'You’re frustrated after a difficult class.': { style: 'comic',
+      panels: [{ say: 'THAT CLASS WAS CHAOS.', big: '😩', people: [] }, { say: 'NEXT CLASS LINES UP IN 2 MINUTES...', people: line(3, -70, 70, 0, ['white', 'yellow', 'orange']).map(function (k) { return Object.assign(k, { y: 10 }); }) },
+        { say: 'DEEP BREATH. FRESH START.', big: '😌', people: [] }],
+      setup: [{ t: 0, a: 'cap', text: 'A tough class just finished and you’re frustrated.' }, { t: 2600, a: 'cap', text: 'What would you do?' }], good: [{ t: 0, a: 'show', i: 2 }, { t: 300, a: 'cap', text: 'Reset before the next group. Every class deserves a fresh start.' }] },
+    'A parent asks your opinion on another instructor.': { style: 'comic',
+      panels: [{ say: 'PARENT: "WHAT DO YOU THINK OF MR J?"', people: [{ kind: 'parent', x: -40, y: 0, shirt: '#6b8fb5' }, { kind: 'you', x: 40, y: 0 }] }, { say: '"HE’S A BIT STRICT, ISN’T HE?"', people: [{ kind: 'parent', x: -40, y: 0, shirt: '#6b8fb5' }, { kind: 'you', x: 40, y: 0 }] },
+        { say: 'STAY NEUTRAL. PASS IT ON.', people: [{ kind: 'parent', x: -40, y: 0, shirt: '#6b8fb5' }, { kind: 'you', x: 40, y: 0 }] }],
+      setup: [{ t: 0, a: 'cap', text: 'A parent wants your opinion on another instructor.' }, { t: 2600, a: 'cap', text: 'What would you do?' }], good: [{ t: 0, a: 'show', i: 2 }, { t: 300, a: 'cap', text: 'Keep it neutral and escalate. Never discuss other staff.' }] },
+    'You see a colleague cutting corners.': { style: 'comic',
+      panels: [{ say: 'NO MAT CHECK AGAIN...', people: [{ kind: 'you', x: 0, y: 0 }] }, { say: 'CALL THEM OUT IN FRONT OF EVERYONE?', big: '🤔', people: [] },
+        { say: 'RAISE IT PROPERLY, NOT PUBLICLY.', people: [{ kind: 'lead', x: -40, y: 0 }, { kind: 'you', x: 40, y: 0 }] }],
+      setup: [{ t: 0, a: 'cap', text: 'You notice a colleague keeps skipping the safety checks.' }, { t: 2600, a: 'cap', text: 'What would you do?' }], good: [{ t: 0, a: 'show', i: 2 }, { t: 300, a: 'cap', text: 'Raise it with the right person, privately. Professionally, not emotionally.' }] }
   };
+  // the drill-choice disagreement: shown as a comic (not a floor plan question)
+  SCENES['You disagree with the lead instructor’s drill choice.'] = { style: 'comic',
+    panels: [{ say: 'LEAD: "PARTNER PAD DRILL!"', people: [{ kind: 'lead', x: -40, y: 0 }, { kind: 'you', x: 40, y: 0 }] }, { say: 'YOU THINK A GAME WOULD WORK BETTER...', big: '🤔', people: [] },
+      { say: 'SUPPORT THE CLASS NOW. CHAT AFTER.', people: [{ kind: 'lead', x: -40, y: 0 }, { kind: 'you', x: 40, y: 0 }] }],
+    setup: [{ t: 0, a: 'cap', text: 'You’d run a different drill from the one the lead picked.' }, { t: 2600, a: 'cap', text: 'What would you do?' }], good: [{ t: 0, a: 'show', i: 2 }, { t: 300, a: 'cap', text: 'Support the class now, and discuss it privately later.' }] };
+
+  var NAMES = { flat: 'Scenario', plan: 'Floor plan', sketch: 'Scenario', chat: 'Conversation', comic: 'Comic' };
   window.AMA_ONB_SCENES = {
-    has: function (q) { return !!SCENES[q]; },
+    has: function (q) { return !!SCENES[norm(q)]; },
     mount: function (box, q) {
-      var sc = SCENES[q]; if (!sc) return null;
+      var sc = SCENES[norm(q)]; if (!sc) return null; var style = sc.style || 'flat';
       var wrap = document.createElement('div'); wrap.className = 'sc-box'; box.appendChild(wrap);
       var stage = document.createElement('div'); wrap.appendChild(stage);
-      var tag = document.createElement('div'); tag.className = 'sc-tag'; tag.textContent = 'Scenario'; wrap.appendChild(tag);
+      var tag = document.createElement('div'); tag.className = 'sc-tag'; tag.textContent = NAMES[style]; wrap.appendChild(tag);
       var cap = document.createElement('div'); cap.className = 'sc-cap'; wrap.appendChild(cap);
       var ctl = document.createElement('div'); ctl.className = 'sc-ctl'; ctl.innerHTML = '<button data-v>🔇 Voice</button><button data-r>↺ Replay</button>'; wrap.appendChild(ctl);
-      var voiceOn = false, stop = null, st = null;
+      if (style === 'chat' || style === 'comic') { ctl.style.top = 'auto'; ctl.style.bottom = '8px'; tag.style.display = 'none'; cap.style.background = 'rgba(0,0,0,.78)'; cap.style.paddingRight = '170px'; }
+      var voiceOn = false, stop = null;
       var vb = ctl.querySelector('[data-v]'); vb.onclick = function () { voiceOn = !voiceOn; vb.textContent = voiceOn ? '🔊 Voice' : '🔇 Voice'; if (!voiceOn) try { speechSynthesis.cancel(); } catch (e) {} };
-      var run = function (which) { if (stop) stop(); st = draw(stage, sc); cap.textContent = ''; stop = play(st, which === 'good' ? sc.setup.filter(function (s) { return s.a !== 'cap' && s.a !== 'say' && s.a !== 'emote'; }).map(function (s) { return { t: 0, a: s.a, id: s.id, x: s.x, y: s.y, m: s.m, on: s.on }; }).concat(sc.good.map(function (s) { return Object.assign({}, s, { t: s.t + 200 }); })) : sc.setup, cap, function () { return voiceOn; }); };
-      ctl.querySelector('[data-r]').onclick = function () { run(api.state); };
-      var api = { state: 'setup', play: function () { api.state = 'setup'; run('setup'); }, good: function () { api.state = 'good'; tag.textContent = 'What good looks like'; tag.style.background = '#1b7a3d'; run('good'); } };
-      var io = 'IntersectionObserver' in window ? new IntersectionObserver(function (es) { if (es[0].isIntersecting) { io.disconnect(); api.play(); } }, { threshold: 0.5 }) : null;
+      var voice = function () { return voiceOn; };
+      var go = function (which) {
+        if (stop) stop(); cap.textContent = '';
+        var steps = which === 'good' ? sc.good : sc.setup;
+        if (style === 'flat') { var st = draw(stage, sc); if (which === 'good') steps = sc.setup.filter(function (s) { return s.a === 'move' || s.a === 'mood'; }).map(function (s) { return Object.assign({}, s, { t: 0, ms: 1 }); }).concat(sc.good.map(function (s) { return Object.assign({}, s, { t: s.t + 150 }); })); stop = play(st, steps, cap, voice); }
+        if (style === 'plan') { var sp = drawPlan(stage, sc); if (which === 'good') steps = sc.setup.filter(function (s) { return s.a === 'move' || s.a === 'flag' || s.a === 'zone'; }).map(function (s) { return Object.assign({}, s, { t: 0 }); }).concat(sc.good.map(function (s) { return Object.assign({}, s, { t: s.t + 1100 }); })); stop = playPlan(sp, steps, cap, voice); }
+        if (style === 'sketch') { stop = playSketch(drawSketch(stage, sc), steps, cap, voice); }
+        if (style === 'chat') { stop = playChat(drawChat(stage, sc), steps, cap, voice); }
+        if (style === 'comic') { var sm = drawComic(stage, sc); if (which === 'good') sm.panels.forEach(function (p, i) { if (i < 2) p.classList.remove('hide'); }); stop = playComic(sm, steps, cap, voice); }
+      };
+      ctl.querySelector('[data-r]').onclick = function () { go(api.state); };
+      var api = { state: 'setup', play: function () { api.state = 'setup'; go('setup'); }, good: function () { api.state = 'good'; tag.textContent = 'What good looks like'; tag.style.background = '#1b7a3d'; go('good'); } };
+      var io = 'IntersectionObserver' in window ? new IntersectionObserver(function (es) { if (es[0].isIntersecting) { io.disconnect(); api.play(); } }, { threshold: 0.4 }) : null;
       if (io) io.observe(wrap); else api.play();
       return api;
     }
   };
+  function norm(q) { return String(q || '').replace(/'/g, '’'); }
 })();

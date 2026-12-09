@@ -1,6 +1,6 @@
 """Turns content/staff-onboarding.txt into the Staff Onboarding course (JSON) and its migration seed.
 Format: '# Module | minutes | tagline' , '## Lesson', then lines 'kind: ...'. Lists use ' ~ ' between items.
-q:/s: 'question | *right | wrong | wrong :: why'. Run: python3 scripts/onboarding.py"""
+q:/s: 'question | *right | wrong | wrong :: why'. Run: python3 scripts/onboarding.py supabase/migrations/00NN_staff_onboarding_update.sql (a new file for each change)"""
 import json, re, sys
 src = open('content/staff-onboarding.txt', encoding='utf-8').read().split('\n')
 mods, m, l = [], None, None
@@ -31,6 +31,11 @@ for raw in src:
 course = {'title': 'Staff Onboarding', 'version': '2027.1', 'modules': mods}
 js = json.dumps(course, ensure_ascii=False)
 assert '$ob$' not in js
+out = sys.argv[1] if len(sys.argv) > 1 else ''
+if out:  # a content update: a new migration that only replaces the course
+    open(out, 'w').write('-- Staff Onboarding content update, made by scripts/onboarding.py from content/staff-onboarding.txt.\n'
+        "insert into ama_os.onb_course (id, data) values ('staff', $ob$" + js + "$ob$::jsonb)\non conflict (id) do update set data = excluded.data, updated_at = now();\n")
+    print('wrote', out); sys.exit(0)
 open('supabase/migrations/0040_staff_onboarding.sql', 'w').write(
 """-- 9 Dec 2026 (Mark): the Staff Onboarding course, rebuilt in AMA OS from the GHL "Staff Onboarding 2026" course (content kept, re-laid out
 -- with checks, judgement calls and sign-offs). Made by scripts/onboarding.py from content/staff-onboarding.txt.
