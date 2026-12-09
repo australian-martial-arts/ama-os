@@ -294,6 +294,13 @@ async function find(q: string, money: boolean) {
 /* Scheduled refresh (GitHub Actions every 5 minutes, key read from the database): does all the slow work so screens open instantly.
    what: "efc" (one school), "trials" (GHL), "dash" (both home page versions). */
 async function refresh(what: string, school: string) {
+  if (what === "depprobe") { // 9 Dec 2026 (Tate): read only. How Deputy holds open shifts and shift offers, for the replacements screen. Answers kept in ama_os.cache.
+    const { dep, depQuery } = await import("../_shared/deputy.ts"), out: Record<string, unknown> = {};
+    for (const r of ["Roster", "RosterOpen", "RosterSwap", "RosterOffer", "RosterAvailability", "EmployeeAvailability"]) out[r] = await dep("resource/" + r + "/INFO").catch((e) => String(e).slice(0, 200));
+    out.openSample = await depQuery("Roster", { s1: { field: "Open", type: "eq", data: true }, s2: { field: "Date", type: "ge", data: new Date(Date.now() - 60 * 864e5).toISOString().slice(0, 10) } }, { max: 3 }).catch((e) => String(e).slice(0, 200));
+    await sql`insert into ama_os.cache (key, data, at) values ('depprobe', ${sql.json(out as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`;
+    return { ok: true };
+  }
   if (what === "efc") return await pullSchool(EFC_SCHOOLS.includes(school) ? school : "Marrickville");
   if (what === "hubwarm") {
     // 27 Nov 2026 (Mark: "far too slow to load"): keeps EVERY screen of each preview person ready, so it opens at once (7am to 9pm).
