@@ -539,6 +539,10 @@ Deno.serve(async (req) => {
       // 8 Dec 2026: side-by-side check of a native list against the hub's own answer (ids and field names only, no family details).
       if (kind === "mirrorpeek" && can(me, "diag")) { const r = await sql`select key, data from ama_os.mirror where source = ${String(body.source ?? "")} order by key limit 3`; const n = await sql`select count(*)::int as n from ama_os.mirror where source = ${String(body.source ?? "")}`; const last = await sql`select rows, note, at from ama_os.mirror_runs where source = ${String(body.source ?? "")} order by id desc limit 1`;
         return json({ ok: true, n: n[0].n, last: last[0] ?? null, keys: r.map((x) => x.key), cols: r[0] ? Object.keys(r[0].data as Record<string, unknown>) : [] }); } // 9 Dec 2026: column names only, no values
+      if (kind === "ghlmedianames" && can(me, "diag")) { const c = await sql`select data from ama_os.cache where key = 'ghl_media'`; const fs = ((c[0]?.data as { files?: Record<string, unknown>[] })?.files ?? []);
+        const fid = fs.filter((x) => x.type === "folder" && x.name === String(body.folder ?? "")).map((x) => String(x.id)); const inF = fs.filter((x) => fid.includes(String(x.parent)));
+        const mimes: Record<string, number> = {}; inF.forEach((x) => { const m = String(x.mime || String(x.name).split(".").pop()); mimes[m] = (mimes[m] ?? 0) + 1; });
+        return json({ ok: true, n: inF.length, mimes, names: inF.map((x) => String(x.name)).sort().slice(Number(body.from) || 0, (Number(body.from) || 0) + 300) }); }
       if (kind === "ghlmedia" && can(me, "diag")) return json({ ok: true, ...(await ghlMediaList()) }); // 9 Dec 2026: list the GHL media library (curriculum pages)
       if (kind === "ghlprobe" && can(me, "diag")) return json({ ok: true, rows: await ghlProbe() }); // 9 Dec 2026: what the AMA GHL connection can read about courses
       if (kind === "mirrorruns" && can(me, "diag")) return json({ ok: true, rows: await sql`select source, max(at) as at, count(*)::int as n from ama_os.mirror_runs where at > now() - interval '2 hours' group by source order by max(at) desc` }); // 9 Dec 2026: which hub tabs arrived lately
