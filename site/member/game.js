@@ -1,0 +1,349 @@
+/* 9 Dec 2026 (Tate): Dojo Quest, the AMA Member Hub game. A stick-figure fighter with endless levels in a world for each
+   real belt. Kids play as much as they like; what opens new levels and worlds is real life (counted by amaos-member):
+   each class opens the next levels, watching the grading video opens a bonus world, a practice video gives a golden key
+   (golden uniform), a new belt opens a new world and its boss. Coins are unlimited (spent in the shop). Real AMA Stars
+   from the game are capped by the server. Instructors are cartoon stick figures (no photos), unlocked by level.
+   Mounted by /member: DojoQuest.mount(el, { game, kid, api, view, starsLevel }). No chat, no public scores. */
+(function () {
+  'use strict';
+  const BELTS = [['White', '#f4f4f4'], ['Yellow', '#ffd21f'], ['Orange', '#ff8a1f'], ['Green', '#2fb35a'], ['Blue', '#2f7de1'], ['Purple', '#8e5cf7'], ['Brown', '#7a4a22'], ['Red', '#d8302a'], ['Black', '#151515']];
+  const LEVELS = [['Rookie', 0], ['Fighter', 20], ['Warrior', 50], ['Champion', 100], ['Hero', 200], ['Legend', 400], ['Grand Master', 750]];
+  const MOVEBELT = { kick: 0, jab: 1, power: 2, spin: 3, fly: 4, counter: 3, combo: 6 }; // a special move needs this real belt
+  const MOVENAME = { kick: 'Front snap kick', jab: 'Lightning jab', power: 'Power punch', spin: 'Whirlwind kick', fly: 'Flying side kick', counter: 'Iron block counter', combo: 'Dragon combo' };
+  const CHARS = [
+    { id: 'you', name: 'My fighter', lvl: 0, gi: '#ffffff', band: '#e8433a', spd: 3, pow: 3, def: 3, sp: 'kick' },
+    { id: 'lincoln', name: 'Mr Lincoln', lvl: 1, gi: '#2f7de1', band: '#ffffff', spd: 4, pow: 3, def: 3, sp: 'jab', bb: 1 },
+    { id: 'gericho', name: 'Mr Gericho', lvl: 2, gi: '#1b1b1b', band: '#ff8a1f', spd: 2, pow: 5, def: 3, sp: 'power', bb: 1 },
+    { id: 'georgia', name: 'Miss Georgia', lvl: 2, gi: '#ff5d8f', band: '#ffffff', spd: 5, pow: 2, def: 3, sp: 'spin', bb: 1 },
+    { id: 'phu', name: 'Mr Phu', lvl: 3, gi: '#2fb35a', band: '#111111', spd: 3, pow: 3, def: 5, sp: 'counter', bb: 1 },
+    { id: 'mark', name: 'Mr Mark', lvl: 4, gi: '#d8302a', band: '#ffc83d', spd: 4, pow: 4, def: 3, sp: 'fly', bb: 1 },
+    { id: 'sarah', name: 'Miss Sarah', lvl: 4, gi: '#8e5cf7', band: '#ffffff', spd: 5, pow: 3, def: 4, sp: 'spin', bb: 1 },
+    { id: 'hakan', name: 'Master Hakan', lvl: 5, gi: '#151515', band: '#ffc83d', spd: 4, pow: 5, def: 4, sp: 'combo', bb: 2 },
+    { id: 'ridvan', name: 'Grand Master Ridvan', lvl: 6, gi: '#ffffff', band: '#ffc83d', spd: 5, pow: 5, def: 5, sp: 'fly', bb: 3, beard: 1 }];
+  const NAMES = ['Kai', 'Mia', 'Leo', 'Ava', 'Noah', 'Isla', 'Zara', 'Eli', 'Ruby', 'Jack', 'Lily', 'Max', 'Sofia', 'Omar', 'Ivy', 'Finn', 'Nina', 'Theo'];
+  const GICOL = ['#ffffff', '#2f7de1', '#d8302a', '#151515', '#2fb35a', '#ff5d8f', '#8e5cf7'];
+  const VALUES = ['Respect', 'Focus', 'Courage', 'Kindness', 'Discipline', 'Never give up'];
+  const QUIZ = [ // sample questions; belt curriculum questions can replace these
+    { q: 'What do you do before you step on the mat?', a: ['Bow', 'Run', 'Shout'] }, { q: 'Your partner falls during sparring. What do you do?', a: ['Stop and help them up', 'Keep going', 'Laugh'] },
+    { q: 'Where should your eyes be when you strike?', a: ['On your target', 'On the clock', 'On the floor'] }, { q: 'You keep missing a kick. Best plan?', a: ['Slow down and practise it', 'Give up', 'Blame your shoes'] },
+    { q: 'Your instructor is talking. Respect looks like…', a: ['Eyes on them, listening', 'Practising kicks', 'Chatting'] }, { q: 'At the end of sparring you…', a: ['Bow and say thank you', 'Walk off', 'Ask who won'] },
+    { q: 'In a front stance, most of your weight is…', a: ['On the front leg', 'On the back leg', 'On your toes'] }, { q: 'Courage means…', a: ['Trying even when it is hard', 'Never feeling scared', 'Being the loudest'] },
+    { q: 'Focus means…', a: ['Full attention on the task', 'Going as fast as you can', 'Doing two things at once'] }, { q: 'A friend is new to class. You…', a: ['Say hi and help them', 'Ignore them', 'Show off'] }];
+  const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const rnd = (seed) => { let x = seed % 2147483647; if (x <= 0) x += 2147483646; return () => (x = x * 16807 % 2147483647) / 2147483647; };
+  const lock = (t) => '<span class="dq-lock">&#128274; ' + esc(t) + '</span>';
+  const ymd = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Sydney' }).format(new Date());
+
+  const CSS = '<style>' +
+    '.dq{--p:#1f1f48;--p2:#2a2a5c;--ln:#3b3b78;--ink:#f4f1ff;--sub:#b9b5dd;--gold:#ffc83d;--red:#e8433a;--green:#3ccf7a;--blue:#4aa3ff;background:#141432;color:var(--ink);border-radius:18px;padding:14px;font:16px/1.45 Nunito,system-ui,sans-serif}' +
+    '.dq *{box-sizing:border-box;min-width:0}:where(.dq) button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}.dq [hidden]{display:none!important}' +
+    '.dq h2{font:28px/1.05 "Lilita One",system-ui,sans-serif;margin:0 0 4px;font-weight:400}.dq h3{font:20px/1.1 "Lilita One",system-ui,sans-serif;margin:0 0 6px;font-weight:400}.dq .sub{color:var(--sub);margin:0 0 10px;font-size:15px}' +
+    '.dq-top{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}.dq-chip{display:inline-flex;gap:6px;align-items:center;background:var(--p);border:1px solid var(--ln);border-radius:999px;padding:5px 11px;font-weight:800;white-space:nowrap;font-size:15px}' +
+    '.dq-belt{display:inline-block;width:24px;height:8px;border-radius:3px;box-shadow:inset 0 0 0 1px #0006}.dq-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}.dq-tab{padding:9px 14px;border-radius:12px;background:var(--p);border:1px solid var(--ln);font-weight:800;min-height:44px}.dq-tab.on{background:var(--gold);color:#2a1d00;border-color:var(--gold)}' +
+    '.dq-btn{background:var(--red);color:#fff!important;border-radius:12px;padding:10px 16px;font-weight:800;min-height:44px}.dq-btn.alt{background:var(--p2);border:1px solid var(--ln)}.dq-btn.gold{background:var(--gold);color:#2a1d00!important}.dq-btn:disabled{opacity:.45;cursor:default}' +
+    '.dq-lock{display:inline-flex;gap:4px;align-items:center;font-size:12px;font-weight:800;color:var(--sub);background:#111130;border-radius:999px;padding:2px 8px;white-space:nowrap}' +
+    '.dq-worlds{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:10px}.dq-world{flex:none;padding:8px 12px;border-radius:12px;background:var(--p);border:2px solid var(--ln);font-weight:800;display:flex;gap:6px;align-items:center;min-height:44px}.dq-world.on{border-color:var(--gold)}' +
+    '.dq-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-bottom:12px}.dq-card{background:var(--p2);border:1px solid var(--ln);border-radius:14px;padding:12px;text-align:left}.dq-card b{display:block;font:18px/1.1 "Lilita One",system-ui,sans-serif;font-weight:400;margin-bottom:4px}.dq-card.hot{border-color:var(--gold);box-shadow:0 0 0 3px #ffc83d33}.dq-card .s{color:var(--sub);font-size:14px}' +
+    '.dq-levels{display:grid;grid-template-columns:repeat(auto-fill,minmax(54px,1fr));gap:8px;background:linear-gradient(#22225a,#191940 70%,#5b3a1f 70%,#7a4e29);border-radius:14px;padding:12px}' +
+    '.dq-lv{aspect-ratio:1;border-radius:50%;background:var(--blue);border:3px solid #bfe0ff;font:17px/1 "Lilita One",system-ui,sans-serif;display:grid;place-items:center;box-shadow:0 4px 0 #0b0b22;position:relative}.dq-lv.done{background:var(--green);border-color:#c9ffe0}.dq-lv.lk{background:#2a2a5c;border-color:#3b3b78;color:#77739f}.dq-lv.q{background:#8e5cf7;border-color:#dccbff}.dq-lv.b{background:var(--red);border-color:#ffd0cc}' +
+    '.dq-lv i{position:absolute;bottom:-7px;left:50%;transform:translateX(-50%);font-style:normal;font-size:10px;color:var(--gold);white-space:nowrap;letter-spacing:-1px}' +
+    '.dq-pg{display:flex;gap:8px;justify-content:space-between;align-items:center;margin-top:10px;flex-wrap:wrap}' +
+    '.dq-arena{position:relative;border-radius:14px;overflow:hidden;background:#0d0d24}.dq-arena canvas{display:block;width:100%;aspect-ratio:2/1}' +
+    '.dq-hud{position:absolute;inset:8px 10px auto;display:flex;gap:10px;pointer-events:none}.dq-hp{flex:1}.dq-hp .n{font:15px/1 "Lilita One",system-ui,sans-serif;margin-bottom:3px;text-shadow:0 1px 2px #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dq-hp .bar{height:12px;background:#000a;border-radius:6px;overflow:hidden;border:2px solid #fff3}.dq-hp .bar i{display:block;height:100%;background:linear-gradient(var(--green),#1f9a55)}.dq-hp.r{text-align:right}.dq-hp.r .bar i{margin-left:auto;background:linear-gradient(#ff7a6e,var(--red))}' +
+    '.dq-meter{height:5px;margin-top:3px;background:#0008;border-radius:3px;overflow:hidden}.dq-meter i{display:block;height:100%;background:var(--gold)}.dq-clock{font:22px/1 "Lilita One",system-ui,sans-serif;min-width:36px;text-align:center;text-shadow:0 2px 3px #000}' +
+    '.dq-pad{display:flex;justify-content:space-between;gap:10px;margin-top:10px;flex-wrap:wrap;user-select:none;-webkit-user-select:none}.dq-pad .g{display:flex;gap:8px;flex:1 1 200px}.dq-pad .g:last-child{justify-content:flex-end}.dq-k{flex:1;max-width:76px;height:62px;padding:0;border-radius:16px;background:var(--p2);border:2px solid var(--ln);font-weight:800;font-size:12px;display:grid;place-items:center;touch-action:none;box-shadow:0 4px 0 #0b0b22}.dq-k.dn{transform:translateY(3px);box-shadow:0 1px 0 #0b0b22}.dq-k.p{background:#2e5bd6}.dq-k.kk{background:#c7362f}.dq-k.s{background:var(--gold);color:#2a1d00}.dq-k.s.off{opacity:.4}' +
+    '.dq-over{position:absolute;inset:0;display:grid;place-items:center;background:#0b0b22d9;text-align:center;padding:14px}.dq-over h2{font-size:clamp(30px,6vw,52px)}' +
+    '.dq-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}.dq-fc{background:var(--p2);border:2px solid var(--ln);border-radius:14px;padding:10px;text-align:left}.dq-fc.sel{border-color:var(--gold)}.dq-fc.lk{opacity:.6}.dq-fc svg{width:100%;height:110px;display:block;background:radial-gradient(circle at 50% 80%,#34347a,#1b1b44);border-radius:10px}.dq-fc b{display:block;font:17px/1.1 "Lilita One",system-ui,sans-serif;font-weight:400;margin:7px 0 4px}' +
+    '.dq-st{display:grid;grid-template-columns:58px minmax(0,1fr);gap:2px 8px;align-items:center;font-size:12px;color:var(--sub)}.dq-st i{display:block;height:6px;border-radius:3px;background:var(--blue)}' +
+    '.dq-sw{display:inline-block;width:18px;height:18px;border-radius:50%;vertical-align:middle;box-shadow:inset 0 0 0 2px #0005}' +
+    '.dq-quiz{max-width:600px;margin:0 auto;text-align:center}.dq-quiz .q{font:22px/1.2 "Lilita One",system-ui,sans-serif;margin:14px 0}.dq-ans{display:grid;gap:10px}.dq-ans button{background:var(--p2);border:2px solid var(--ln);border-radius:12px;padding:13px;font-weight:800;min-height:50px}.dq-ans button.ok{background:#1d6b42;border-color:var(--green)}.dq-ans button.no{background:#6b1d24;border-color:var(--red)}' +
+    '.dq-studio{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:14px}.dq-canvas{background:#0e0e2a;border-radius:14px;display:grid;place-items:center;padding:10px}.dq-canvas svg{width:100%;max-width:420px;aspect-ratio:1}' +
+    '.dq-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0 12px}.dq-opt{padding:7px 11px;border-radius:10px;background:var(--p);border:2px solid var(--ln);font-weight:700;font-size:14px;min-height:40px}.dq-opt.on{border-color:var(--gold);background:#3a3260}.dq-opt:disabled{opacity:.45}.dq-c{width:38px;height:38px;border-radius:50%;border:3px solid transparent;box-shadow:inset 0 0 0 2px #0004}.dq-c.on{border-color:#fff}.dq-c:disabled{opacity:.3}' +
+    '.dq label.l{display:block;font-weight:800;font-size:14px;color:var(--sub);margin-top:6px}.dq input[type=text]{background:var(--p);border:2px solid var(--ln);border-radius:10px;padding:8px 11px;font-size:16px;width:220px;max-width:100%;color:var(--ink)}' +
+    '.dq-gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px;margin-top:10px}.dq-gal div{background:#0e0e2a;border-radius:10px;padding:4px;text-align:center;font-size:12px;color:var(--sub)}.dq-gal svg{width:100%;aspect-ratio:1;display:block}' +
+    '.dq-toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--gold);color:#2a1d00;font-weight:800;padding:11px 16px;border-radius:12px;z-index:99;max-width:90vw;text-align:center}' +
+    '@media(max-width:760px){.dq-studio{grid-template-columns:minmax(0,1fr)}}@media(max-width:480px){.dq-k{height:56px}.dq{padding:10px}}' +
+    '</style>';
+
+  /* ---------- stick figures ---------- */
+  function limb(a, b, bend) { const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1; return [mx - dy / l * bend, my + dx / l * bend]; }
+  function pose(kind, p) {
+    const s = Math.sin(Math.min(1, p) * Math.PI), P = { hip: [0, -62], sh: [0, -102], head: [0, -118], lf: [-15, 0], rf: [15, 0], lh: [12, -96], rh: [20, -90], lift: 0 };
+    if (kind === 'walk') { P.lf = [-15 + Math.sin(p * 12) * 8, 0]; P.rf = [15 - Math.sin(p * 12) * 8, 0]; }
+    if (kind === 'punch' || kind === 'jab') P.rh = [20 + 38 * s, -100];
+    if (kind === 'power') { P.rh = [20 + 46 * s, -98]; P.sh = [8 * s, -100]; }
+    if (kind === 'kick') { P.rf = [15 + 48 * s, -60 * s]; P.lh = [0, -92]; }
+    if (kind === 'block' || kind === 'counter') { P.lh = [16, -116]; P.rh = [22, -108]; if (kind === 'counter' && p > .5) P.rh = [60, -100]; }
+    if (kind === 'spin') { const a = p * Math.PI * 2; P.rf = [Math.cos(a) * 58, -62 + Math.sin(a) * 30 - 20 * s]; P.lh = [-20, -104]; P.rh = [24, -104]; }
+    if (kind === 'fly') { P.lift = 46 * s; P.rf = [15 + 58 * s, -66]; P.lf = [-10, -30 * s]; P.lh = [-18, -100]; P.rh = [10, -106]; }
+    if (kind === 'combo') { const k = Math.floor(p * 3) % 3, q = (p * 3) % 1, t = Math.sin(q * Math.PI); if (k === 1) P.rf = [15 + 50 * t, -62 * t]; else P.rh = [20 + 40 * t, -100 + (k === 2 ? -10 : 0)]; }
+    if (kind === 'hit') { P.sh = [-12, -98]; P.head = [-16, -113]; P.lh = [-4, -84]; }
+    if (kind === 'down') { P.hip = [-30, -10]; P.sh = [-70, -10]; P.head = [-86, -12]; P.lf = [10, 0]; P.rf = [20, -4]; P.lh = [-60, 0]; P.rh = [-40, -2]; }
+    if (kind === 'bow') { P.sh = [16, -92]; P.head = [26, -104]; P.lh = [8, -66]; P.rh = [12, -66]; }
+    if (kind === 'cheer') { P.lh = [-26, -150]; P.rh = [26, -150]; }
+    if (kind === 'jump') { P.lift = 40 * s; P.lf = [-18, -22]; P.rf = [18, -22]; P.lh = [-28, -140]; P.rh = [28, -140]; }
+    if (kind === 'salute') { P.rh = [6, -118]; P.lh = [-14, -70]; }
+    return P;
+  }
+  function figSVG(c, kind, p, x, y, sc, belt) {
+    const P = pose(kind, p || 0), m = (pt) => [x + pt[0] * sc, y + pt[1] * sc - P.lift * sc], L = (a, b, bd) => { const A = m(a), B = m(b), K = limb(A, B, bd * sc); return '<path d="M' + A + 'Q' + K + ' ' + B + '"/>'; };
+    const hip = m(P.hip), sh = m(P.sh), hd = m(P.head), bc = BELTS[belt][1];
+    return '<g fill="none" stroke="#f4f1ff" stroke-width="' + 5 * sc + '" stroke-linecap="round">' + L(P.hip, P.lf, 8) + L(P.hip, P.rf, -8) + L(P.sh, P.lh, 10) + L(P.sh, P.rh, -10) +
+      '<path d="M' + hip + 'L' + sh + '" stroke="' + c.gi + '" stroke-width="' + 14 * sc + '"/><rect x="' + (hip[0] - 9 * sc) + '" y="' + (hip[1] - 4 * sc) + '" width="' + 18 * sc + '" height="' + 7 * sc + '" rx="' + 2 * sc + '" fill="' + bc + '" stroke="#0007" stroke-width="' + sc + '"/>' +
+      '<path d="M' + (hip[0] + 4 * sc) + ',' + (hip[1] + 3 * sc) + 'l' + 6 * sc + ',' + 10 * sc + '" stroke="' + bc + '" stroke-width="' + 3 * sc + '"/><circle cx="' + hd[0] + '" cy="' + hd[1] + '" r="' + 12 * sc + '" fill="#f4f1ff" stroke="none"/>' +
+      '<path d="M' + (hd[0] - 12 * sc) + ',' + (hd[1] - 4 * sc) + 'h' + 24 * sc + '" stroke="' + c.band + '" stroke-width="' + 4 * sc + '"/>' + (c.beard ? '<path d="M' + (hd[0] - 6 * sc) + ',' + (hd[1] + 8 * sc) + 'q' + 6 * sc + ',' + 12 * sc + ' ' + 12 * sc + ',0" fill="#bbb" stroke="none"/>' : '') +
+      '<circle cx="' + (hd[0] + 5 * sc) + '" cy="' + (hd[1] - sc) + '" r="' + 1.8 * sc + '" fill="#141432" stroke="none"/></g>';
+  }
+
+  function mount(root, o) {
+    let G = o.game, tab = 'play', world = G.belt, page = 0, fight = null, dType = 'uniform', dOpt = {};
+    const kid = o.kid, KEY = 'amaDQ_' + kid.id, today = ymd();
+    let L0 = {}; try { L0 = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) {}
+    const local = Object.assign({ fighter: 'you', designs: [] }, L0), keep = () => { try { localStorage.setItem(KEY, JSON.stringify(local)); } catch (e) {} };
+    const toast = (t) => { const d = document.createElement('div'); d.className = 'dq-toast'; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 2800); };
+    const done = () => Object.keys(G.best).filter((k) => k.startsWith('level:')).length;
+    const gameLvl = () => { let i = 0; LEVELS.forEach((l, k) => { if (done() >= l[1]) i = k; }); return i; };
+    const lvl = () => Math.max(gameLvl(), o.starsLevel || 0);
+    const owns = (id) => G.owned.includes(id) || (G.shop[id] && ((G.shop[id].needs === 'practice' && G.keys > 0) || (G.shop[id].needs === 'streak' && G.streak)));
+    const wearOf = (k) => { const id = G.wear && G.wear[k]; return id && G.shop[id] ? G.shop[id].v : null; };
+    function charOf(id) {
+      const c = CHARS.find((x) => x.id === id) || CHARS[0]; if (c.id !== 'you') return c;
+      const mv = wearOf('move') || 'kick';
+      return { ...c, name: (kid.name || '').split(' ')[0] || 'My fighter', gi: wearOf('gi') || c.gi, band: wearOf('band') || c.band, sp: mv };
+    }
+    const beltFor = (c) => c.id === 'you' ? G.belt : 8;
+    const api = (act, b) => o.api(act, Object.assign({ member: kid.id }, b || {}));
+    root.innerHTML = CSS + '<div class="dq"><div class="dq-top" id="dqTop"></div><div class="dq-tabs">' + [['play', 'Play'], ['fighters', 'Fighters'], ['shop', 'Shop'], ['studio', 'Design studio']].map((t) => '<button class="dq-tab" data-t="' + t[0] + '">' + t[1] + '</button>').join('') + '</div><div id="dqStage"></div></div>';
+    const $ = (id) => root.querySelector('#' + id), stage = $('dqStage');
+    root.querySelectorAll('[data-t]').forEach((b) => { b.onclick = () => go(b.dataset.t); });
+    function top() {
+      $('dqTop').innerHTML = '<span class="dq-chip"><span class="dq-belt" style="background:' + BELTS[G.belt][1] + '"></span>' + BELTS[G.belt][0] + ' belt</span><span class="dq-chip">Level ' + (lvl() + 1) + ' ' + LEVELS[lvl()][0] + '</span>' +
+        '<span class="dq-chip" style="color:var(--gold)">&#9679; ' + G.coins + ' coins</span><span class="dq-chip">' + done() + ' levels done</span>' + (o.view ? '<span class="dq-chip" style="color:#ff9a92">Staff preview: not saved</span>' : '');
+    }
+    function go(t) { stop(); tab = t; root.querySelectorAll('[data-t]').forEach((b) => b.classList.toggle('on', b.dataset.t === t)); ({ play, fighters, shop, studio })[t](); top(); }
+    function after(r) { if (r && r.coins !== undefined) G.coins = r.coins; if (r && r.stars) { toast('+' + r.stars + ' AMA Star' + (r.stars === 1 ? '' : 's') + '!'); if (o.onStars) o.onStars(); } top(); }
+
+    /* ---------- levels: endless, made from the world and the level number ---------- */
+    function levelOf(w, n, kind) {
+      const r = rnd(w * 100003 + n * 7919 + (kind === 'bonus' ? 55 : kind === 'daily' ? 991 : 0));
+      const boss = kind === 'boss', big = kind === 'level' && n % 25 === 0, quiz = kind === 'level' && n % 7 === 0 && !big, target = kind === 'level' && n % 10 === 0 && !big;
+      const d = Math.min(.94, (kind === 'bonus' ? .2 : .1) + w * .07 + Math.min(n, 400) * .0022 + (boss ? .25 : big ? .12 : 0));
+      const name = boss ? 'The ' + BELTS[w][0] + ' Belt Boss' : big ? 'Champion ' + NAMES[Math.floor(r() * NAMES.length)] : target ? 'Target practice' : kind === 'bonus' ? 'Shadow ' + NAMES[Math.floor(r() * NAMES.length)] : NAMES[Math.floor(r() * NAMES.length)];
+      return { w, n, kind, quiz, d, name, dummy: target, boss, big, hp: boss ? 160 : big ? 130 : target ? 70 : 100, gi: boss ? '#2a0b16' : kind === 'bonus' ? '#151515' : GICOL[Math.floor(r() * GICOL.length)], belt: boss ? Math.min(8, w + 1) : w,
+        coins: Math.min(60, 5 + Math.floor(n / 4) + w * 2 + (big ? 15 : 0) + (boss ? 30 : 0)), seed: r };
+    }
+    function play() {
+      const open = G.worlds[world] || 0, wNums = Object.keys(G.worlds).map(Number).sort((a, b) => a - b), per = 40, maxPage = Math.floor((open + 5) / per);
+      if (page > maxPage) page = maxPage;
+      const from = page * per + 1, to = Math.min(from + per - 1, open + 5), bossOpen = world === G.belt && !G.bossDone.includes(world), bonusOpen = G.bonus.includes(world), dailyOpen = G.daily !== today;
+      stage.innerHTML = '<div class="dq-worlds">' + wNums.map((w) => '<button class="dq-world' + (w === world ? ' on' : '') + '" data-w="' + w + '"><span class="dq-belt" style="background:' + BELTS[w][1] + '"></span>' + BELTS[w][0] + ' world <span class="dq-lock" style="color:#fff">' + G.worlds[w] + '</span></button>').join('') +
+        (G.belt < 8 ? '<span class="dq-world" style="opacity:.55"><span class="dq-belt" style="background:' + BELTS[G.belt + 1][1] + '"></span>' + BELTS[G.belt + 1][0] + ' world ' + lock('grade to open') + '</span>' : '') + '</div>' +
+        '<div class="dq-cards">' +
+        '<button class="dq-card' + (dailyOpen ? ' hot' : '') + '" data-sp="daily"><b>Daily challenge</b><span class="s">' + (dailyOpen ? 'A new fight every day. +40 bonus coins.' : 'Done today. A new one tomorrow!') + '</span></button>' +
+        (world === G.belt ? '<button class="dq-card' + (bossOpen ? ' hot' : '') + '" data-sp="boss"><b>' + BELTS[world][0] + ' belt boss</b><span class="s">' + (bossOpen ? 'Beat the boss your belt opened. Real AMA Stars!' : 'Beaten! Grade to your next belt for a new boss.') + '</span></button>' : '') +
+        '<button class="dq-card' + (bonusOpen ? ' hot' : '') + '" data-sp="bonus"><b>' + BELTS[world][0] + ' bonus world</b><span class="s">' + (bonusOpen ? '20 shadow fighters to beat.' : 'Watch your ' + BELTS[world][0].toLowerCase() + ' belt grading video in the Member Hub to open it.') + '</span></button>' +
+        '<div class="dq-card"><b>Open more levels</b><span class="s">Every class opens ' + G.rules.perClass + ' more. ' + G.classesHere + ' class' + (G.classesHere === 1 ? '' : 'es') + ' at this belt so far. A practice video gives you a golden key' + (G.keys ? ' (you have ' + G.keys + ')' : '') + '.</span></div></div>' +
+        '<h3>' + BELTS[world][0] + ' world: levels ' + from + ' to ' + to + '</h3><div class="dq-levels">' +
+        Array.from({ length: to - from + 1 }, (_, i) => { const n = from + i, L = levelOf(world, n, 'level'), b = G.best['level:' + world + ':' + n], lk = n > open;
+          return '<button class="dq-lv' + (lk ? ' lk' : b ? ' done' : L.quiz ? ' q' : L.big ? ' b' : '') + '" data-lv="' + n + '" aria-label="Level ' + n + '">' + (lk ? '&#128274;' : n) + (b ? '<i>' + '&#9733;'.repeat(b) + '</i>' : '') + '</button>'; }).join('') + '</div>' +
+        '<div class="dq-pg"><button class="dq-btn alt" id="dqPrev"' + (page ? '' : ' disabled') + '>Back</button><span class="sub" style="margin:0">' + open + ' levels open. Come to class to open more.</span><button class="dq-btn alt" id="dqNext"' + (page < maxPage ? '' : ' disabled') + '>Next</button></div>';
+      stage.querySelectorAll('[data-w]').forEach((b) => { b.onclick = () => { world = +b.dataset.w; page = 0; play(); }; });
+      $('dqPrev').onclick = () => { page--; play(); }; $('dqNext').onclick = () => { page++; play(); };
+      stage.querySelectorAll('[data-lv]').forEach((b) => { b.onclick = () => { const n = +b.dataset.lv; if (n > open) return toast('Come to your next class to open ' + G.rules.perClass + ' more levels!'); const L = levelOf(world, n, 'level'); if (L.quiz) quiz(L); else startFight(L); }; });
+      stage.querySelectorAll('[data-sp]').forEach((b) => { b.onclick = () => { const k = b.dataset.sp;
+        if (k === 'daily') { if (!dailyOpen) return toast('You did today’s challenge. Come back tomorrow!'); const n = +today.replace(/-/g, '') % 997; startFight(levelOf(G.belt, 30 + n % 60, 'daily')); }
+        if (k === 'boss') { if (!bossOpen) return toast('Grade to your next belt in real life to open a new boss.'); startFight(levelOf(world, 50, 'boss')); }
+        if (k === 'bonus') { if (!bonusOpen) return toast('Watch your grading video in the Member Hub to open this world.'); bonusPick(); } }; });
+    }
+    function bonusPick() {
+      stage.innerHTML = '<h3>' + BELTS[world][0] + ' bonus world</h3><div class="dq-levels">' + Array.from({ length: 20 }, (_, i) => { const n = i + 1, b = G.best['bonus:' + world + ':' + n]; return '<button class="dq-lv b' + (b ? ' done' : '') + '" data-bn="' + n + '">' + n + (b ? '<i>' + '&#9733;'.repeat(b) + '</i>' : '') + '</button>'; }).join('') + '</div><div class="dq-pg"><button class="dq-btn alt" id="dqBack">Back to the map</button></div>';
+      $('dqBack').onclick = play; stage.querySelectorAll('[data-bn]').forEach((b) => { b.onclick = () => startFight(levelOf(world, +b.dataset.bn, 'bonus')); });
+    }
+    async function save(L, win, score) {
+      const r = await api('gamesave', { world: L.w, level: L.n, kind: L.kind, win, coins: win ? L.coins : 2, score }).catch(() => null);
+      if (r && r.ok && !r.preview) { if (win) G.best[L.kind + ':' + L.w + ':' + L.n] = Math.max(G.best[L.kind + ':' + L.w + ':' + L.n] || 0, score); if (win && L.kind === 'boss') G.bossDone.push(L.w); if (win && L.kind === 'daily') G.daily = today; after(r); return r; }
+      if (r && r.preview) { if (win) G.best[L.kind + ':' + L.w + ':' + L.n] = score; return r; }
+      toast(r && r.error ? r.error : 'Not saved: no internet just now.'); return r;
+    }
+
+    /* ---------- quiz levels ---------- */
+    function quiz(L) {
+      const r = L.seed, qs = [0, 1, 2].map(() => QUIZ[Math.floor(r() * QUIZ.length)]); let i = 0, right = 0;
+      const draw = () => {
+        if (i >= 3) { const win = right >= 2; stage.innerHTML = '<div class="dq-quiz"><h2>' + (win ? 'Level complete!' : 'Nearly!') + '</h2><p class="q">' + right + ' of 3 right</p><p class="sub">' + (win ? '+' + L.coins + ' coins' : 'Get 2 right to finish. Ask your instructor in class!') + '</p><button class="dq-btn gold" id="dqBack">Back to the map</button></div>'; $('dqBack').onclick = play; save(L, win, right); return; }
+        const q = qs[i], order = q.a.map((x, k) => [x, k, r()]).sort((a, b) => a[2] - b[2]);
+        stage.innerHTML = '<div class="dq-quiz"><h2>Level ' + L.n + ': dojo quiz</h2><p class="sub">' + (i + 1) + ' of 3 · value of the month: ' + VALUES[new Date().getMonth() % VALUES.length] + '</p><p class="q">' + esc(q.q) + '</p><div class="dq-ans">' + order.map((x) => '<button data-a="' + x[1] + '">' + esc(x[0]) + '</button>').join('') + '</div></div>';
+        stage.querySelectorAll('[data-a]').forEach((b) => { b.onclick = () => { const ok = b.dataset.a === '0'; if (ok) right++; b.classList.add(ok ? 'ok' : 'no'); if (!ok) stage.querySelector('[data-a="0"]').classList.add('ok'); stage.querySelectorAll('[data-a]').forEach((x) => { x.disabled = true; }); i++; setTimeout(draw, 850); }; });
+      };
+      draw();
+    }
+
+    /* ---------- the fight ---------- */
+    const W = 800, H = 400, FLOOR = 340; let BG = null;
+    function drawBG(w) {
+      const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), bc = BELTS[w][1];
+      let gr = g.createLinearGradient(0, 0, 0, FLOOR); gr.addColorStop(0, '#24245e'); gr.addColorStop(1, '#3a2f6b'); g.fillStyle = gr; g.fillRect(0, 0, W, FLOOR);
+      g.strokeStyle = '#ffffff22'; g.lineWidth = 3; g.fillStyle = '#ffffff10'; for (let i = 0; i < 6; i++) { g.fillRect(40 + i * 130, 40, 100, 180); g.strokeRect(40 + i * 130, 40, 100, 180); g.beginPath(); g.moveTo(90 + i * 130, 40); g.lineTo(90 + i * 130, 220); g.moveTo(40 + i * 130, 130); g.lineTo(140 + i * 130, 130); g.stroke(); }
+      g.fillStyle = '#fff6d8'; g.beginPath(); g.arc(612, 92, 26, 0, 7); g.fill();
+      g.fillStyle = bc; g.fillRect(352, 18, 96, 150); g.fillStyle = '#e8433a'; g.fillRect(360, 18, 80, 150); g.beginPath(); g.moveTo(360, 168); g.lineTo(400, 150); g.lineTo(440, 168); g.fill();
+      g.fillStyle = '#fff'; g.font = '28px "Lilita One", sans-serif'; g.textAlign = 'center'; g.fillText('AMA', 400, 70); g.font = '15px Nunito, sans-serif'; g.fillText(BELTS[w][0] + ' world', 400, 100);
+      if (wearOf('dojo') === 'lantern') [90, 710].forEach((x) => { g.fillStyle = '#e8433a'; g.beginPath(); g.arc(x, 60, 18, 0, 7); g.fill(); });
+      if (wearOf('dojo') === 'trophy') { g.fillStyle = '#ffc83d'; g.fillRect(660, 230, 18, 30); g.fillRect(690, 222, 18, 38); }
+      gr = g.createLinearGradient(0, FLOOR, 0, H); gr.addColorStop(0, '#c4834a'); gr.addColorStop(1, '#7a4a22'); g.fillStyle = gr; g.fillRect(0, FLOOR - 40, W, H);
+      g.strokeStyle = '#00000030'; g.lineWidth = 2; for (let i = 0; i < 12; i++) { g.beginPath(); g.moveTo(i * 80 - 40, FLOOR - 40); g.lineTo(i * 90 - 120, H); g.stroke(); }
+      BG = c;
+    }
+    const MOVES = { punch: { dur: .28, reach: 62, dmg: 6, at: .45 }, kick: { dur: .42, reach: 74, dmg: 9, at: .5 }, jab: { dur: .2, reach: 60, dmg: 5, at: .4 } };
+    const SPM = { kick: { dur: .5, reach: 82, dmg: 16 }, jab: { dur: .6, reach: 66, dmg: 15, multi: 3 }, power: { dur: .55, reach: 70, dmg: 20 }, spin: { dur: .7, reach: 84, dmg: 18 }, counter: { dur: .6, reach: 70, dmg: 16 }, fly: { dur: .7, reach: 100, dmg: 22 }, combo: { dur: .9, reach: 80, dmg: 8, multi: 3 } };
+    const mkF = (c, x, f, belt, cpu) => ({ c, x, y: 0, vy: 0, f, belt, hp: 100, max: 100, act: 'idle', t: 0, dur: 0, cd: 0, meter: 0, cpu, blocking: false, wt: 0 });
+    function startFight(L) {
+      const me = charOf(local.fighter), spOk = MOVEBELT[me.sp] <= G.belt, oc = { name: L.name, gi: L.gi, band: L.boss ? '#e8433a' : '#888', spd: L.dummy ? 0 : 2 + L.d * 3, pow: 2 + L.d * 3, def: 2 + L.d * 3, sp: 'kick' };
+      drawBG(L.w);
+      stage.innerHTML = '<div class="dq-arena"><canvas width="800" height="400"></canvas><div class="dq-hud"><div class="dq-hp"><div class="n">' + esc(me.name) + '</div><div class="bar"><i id="dqH1" style="width:100%"></i></div><div class="dq-meter"><i id="dqM" style="width:0"></i></div></div><div class="dq-clock" id="dqClock">60</div><div class="dq-hp r"><div class="n">' + esc(L.name) + '</div><div class="bar"><i id="dqH2" style="width:100%"></i></div></div></div><div class="dq-over" id="dqOver" hidden></div></div>' +
+        '<div class="dq-pad"><div class="g"><button class="dq-k" data-k="left" aria-label="Left">&#9664;</button><button class="dq-k" data-k="right" aria-label="Right">&#9654;</button><button class="dq-k" data-k="jump" aria-label="Jump">&#9650;</button></div><div class="g"><button class="dq-k p" data-k="punch">Punch</button><button class="dq-k kk" data-k="kick">Kick</button><button class="dq-k" data-k="block">Block</button><button class="dq-k s off" id="dqSp" data-k="special">Special</button></div></div>' +
+        '<p class="sub" style="margin:8px 0 0">' + (L.kind === 'level' ? 'Level ' + L.n : L.kind === 'daily' ? 'Daily challenge' : L.kind === 'boss' ? 'Boss level' : 'Bonus level ' + L.n) + '. Keys: arrows, A punch, S kick, D block, F special. Special: ' + esc(MOVENAME[spOk ? me.sp : 'kick']) + (spOk ? '' : ' (' + esc(MOVENAME[me.sp]) + ' needs a ' + BELTS[MOVEBELT[me.sp]][0] + ' belt)') + '.</p>';
+      const cv = stage.querySelector('canvas'), g = cv.getContext('2d'), dpr = Math.min(2, window.devicePixelRatio || 1);
+      const size = () => { const w = cv.clientWidth || 800; cv.width = Math.round(w * dpr); cv.height = Math.round(w / 2 * dpr); };
+      size(); const ro = new ResizeObserver(size); ro.observe(cv);
+      const F = { L, keys: {}, a: mkF({ ...me, sp: spOk ? me.sp : 'kick' }, 220, 1, beltFor(me), false), b: mkF(oc, 580, -1, L.belt, true), time: 60, sparks: [], shake: 0, end: null, t0: performance.now(), last: performance.now(), ro, g, cv };
+      F.b.hp = F.b.max = L.hp; fight = F;
+      const press = (k, on) => { F.keys[k] = on; if (on && ['punch', 'kick', 'special', 'jump'].includes(k)) act(F.a, k, F); };
+      stage.querySelectorAll('.dq-k').forEach((b) => { const k = b.dataset.k;
+        b.addEventListener('pointerdown', (e) => { e.preventDefault(); b.classList.add('dn'); press(k, true); try { b.setPointerCapture(e.pointerId); } catch (x) {} });
+        ['pointerup', 'pointercancel', 'pointerleave'].forEach((ev) => b.addEventListener(ev, () => { b.classList.remove('dn'); F.keys[k] = false; })); });
+      const KM = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'jump', a: 'punch', s: 'kick', d: 'block', f: 'special', A: 'punch', S: 'kick', D: 'block', F: 'special' };
+      F.kd = (e) => { const m = KM[e.key]; if (!m || e.target.tagName === 'INPUT') return; e.preventDefault(); if (!e.repeat) press(m, true); else F.keys[m] = true; };
+      F.ku = (e) => { const m = KM[e.key]; if (m) F.keys[m] = false; };
+      addEventListener('keydown', F.kd); addEventListener('keyup', F.ku);
+      F.raf = requestAnimationFrame(loop);
+    }
+    function act(p, k, F) {
+      if (F.end || p.act === 'down' || (p.dur && p.t < p.dur) || p.cd > 0) return;
+      if (k === 'jump') { if (p.y === 0) p.vy = 9; return; }
+      if (k === 'special') { if (p.meter < 100) return; p.meter = 0; const mv = SPM[p.c.sp] || SPM.kick; p.act = p.c.sp; p.t = 0; p.dur = mv.dur; p.hits = 0; p.mv = { ...mv, sp: 1 }; return; }
+      const mv = MOVES[k === 'punch' && p.c.spd >= 4 ? 'jab' : k]; p.act = k; p.t = 0; p.dur = mv.dur * (1.15 - p.c.spd * .05); p.hits = 0; p.mv = mv;
+    }
+    function loop(now) { const F = fight; if (!F) return; const dt = Math.min(.05, (now - F.last) / 1000); F.last = now; if (!F.end) step(F, dt); render(F); F.raf = requestAnimationFrame(loop); }
+    function step(F, dt) {
+      F.time -= dt; const A = F.a, B = F.b, L = F.L;
+      for (const p of [A, B]) { const q = p === A ? B : A; p.cd = Math.max(0, p.cd - dt); if (p.act !== 'down') p.f = q.x > p.x ? 1 : -1;
+        if (p.y > 0 || p.vy > 0) { p.y += p.vy; p.vy -= 28 * dt; if (p.y <= 0) { p.y = 0; p.vy = 0; } }
+        if (p.dur) { p.t += dt; const mv = p.mv, fr = p.t / p.dur, multi = mv.multi || 1;
+          for (let h = p.hits; h < multi; h++) { const at = mv.sp ? (h + .5) / multi : mv.at; if (fr >= at) { p.hits = h + 1; strike(p, q, mv, F); } else break; }
+          if (p.t >= p.dur) { p.dur = 0; p.act = 'idle'; p.cd = .08; } }
+        if (p.act === 'hit' && (p.ht -= dt) <= 0) p.act = 'idle'; }
+      A.blocking = !!F.keys.block && !A.dur;
+      if (!A.dur && !A.blocking && A.act !== 'hit') { const mv = (F.keys.right ? 1 : 0) - (F.keys.left ? 1 : 0); A.x += mv * (1.6 + A.c.spd * .45) * 60 * dt; A.act = mv ? 'walk' : 'idle'; if (mv) A.wt += dt; }
+      const dist = Math.abs(A.x - B.x);
+      if (!L.dummy && !B.dur && B.act !== 'hit') {
+        B.blocking = !!A.dur && dist < 110 && (B.blocking || Math.random() < L.d * .12);
+        if (!B.blocking) { if (dist > 70) { B.x += B.f * (1.2 + L.d * 2.2) * 60 * dt; B.act = 'walk'; B.wt += dt; }
+          else { B.act = 'idle'; if (Math.random() < dt * (.6 + L.d * 2.4)) act(B, B.meter >= 100 ? 'special' : Math.random() < .5 ? 'punch' : 'kick', F); else if (Math.random() < dt * .6) B.x -= B.f * 30; } }
+      }
+      for (const p of [A, B]) p.x = Math.max(60, Math.min(W - 60, p.x));
+      if (Math.abs(A.x - B.x) < 44) { const push = (44 - Math.abs(A.x - B.x)) / 2, sg = A.x < B.x ? -1 : 1; A.x += sg * push; B.x -= sg * push; }
+      F.sparks = F.sparks.filter((s) => (s.t -= dt) > 0); F.shake = Math.max(0, F.shake - dt * 30);
+      $('dqH1').style.width = Math.max(0, A.hp / A.max * 100) + '%'; $('dqH2').style.width = Math.max(0, B.hp / B.max * 100) + '%'; $('dqM').style.width = A.meter + '%'; $('dqSp').classList.toggle('off', A.meter < 100); $('dqClock').textContent = Math.max(0, Math.ceil(F.time));
+      if (A.hp <= 0 || B.hp <= 0 || F.time <= 0) finish(F, B.hp <= 0 || (F.time <= 0 && A.hp / A.max > B.hp / B.max));
+    }
+    function strike(p, q, mv, F) {
+      if (Math.abs(p.x - q.x) > mv.reach + 10 || q.act === 'down' || Math.abs(p.y - q.y) > 60) return;
+      let dmg = mv.dmg * (.7 + p.c.pow * .12) * (1.15 - q.c.def * .07);
+      if (q.blocking && !(mv.sp && p.act === 'counter')) { dmg *= .2; F.sparks.push({ x: q.x - q.f * 20, y: FLOOR - 100, t: .2, c: '#9fd2ff' }); }
+      else { q.act = 'hit'; q.ht = .22; q.dur = 0; q.x += p.f * (mv.sp ? 26 : 12); F.shake = mv.sp ? 8 : 3; F.sparks.push({ x: q.x - q.f * 14, y: FLOOR - 90 - Math.random() * 30, t: .25, c: mv.sp ? '#ffc83d' : '#fff' }); }
+      q.hp -= dmg; p.meter = Math.min(100, p.meter + (mv.sp ? 0 : 14)); q.meter = Math.min(100, q.meter + 5); beep(mv.sp ? 180 : 320, .06);
+    }
+    function drawFig(g, p, F) {
+      const kind = p.act === 'walk' ? 'walk' : p.blocking ? 'block' : p.act, prog = kind === 'walk' ? p.wt : p.dur ? p.t / p.dur : 0, P = pose(kind, prog), sc = 1.15;
+      const m = (pt) => [p.x + pt[0] * sc * p.f, FLOOR + pt[1] * sc - (P.lift + p.y) * sc], seg = (a, b, bd) => { const A = m(a), B = m(b), K = limb(A, B, bd * sc * p.f); g.beginPath(); g.moveTo(A[0], A[1]); g.quadraticCurveTo(K[0], K[1], B[0], B[1]); g.stroke(); };
+      g.fillStyle = '#0005'; g.beginPath(); g.ellipse(p.x, FLOOR + 4, 34, 7, 0, 0, 7); g.fill();
+      if (p.cpu && F.L.dummy) { g.fillStyle = '#c49a6c'; g.fillRect(p.x - 16, FLOOR - 120, 32, 120); g.fillStyle = '#8a6440'; g.fillRect(p.x - 22, FLOOR - 8, 44, 8); g.fillStyle = '#e8433a'; g.beginPath(); g.arc(p.x, FLOOR - 92, 10, 0, 7); g.fill(); return; }
+      const boss = p.cpu && F.L.boss;
+      g.lineCap = 'round'; g.strokeStyle = boss ? '#ff9a92' : '#f4f1ff'; g.lineWidth = 6; seg(P.hip, P.lf, 8); seg(P.hip, P.rf, -8); seg(P.sh, P.lh, 10); seg(P.sh, P.rh, -10);
+      const hip = m(P.hip), sh = m(P.sh), hd = m(P.head), bc = BELTS[p.belt][1];
+      g.strokeStyle = p.c.gi; g.lineWidth = 17; g.beginPath(); g.moveTo(hip[0], hip[1]); g.lineTo(sh[0], sh[1]); g.stroke();
+      g.fillStyle = bc; g.fillRect(hip[0] - 11, hip[1] - 5, 22, 8); g.strokeStyle = bc; g.lineWidth = 3.5; g.beginPath(); g.moveTo(hip[0] + 4 * p.f, hip[1] + 3); g.lineTo(hip[0] + 11 * p.f, hip[1] + 15); g.stroke();
+      if (p.c.bb > 1) { g.fillStyle = '#ffc83d'; for (let i = 0; i < p.c.bb - 1; i++) g.fillRect(hip[0] - 9 + i * 5, hip[1] - 5, 2, 8); }
+      g.fillStyle = boss ? '#2a0b16' : '#f4f1ff'; g.beginPath(); g.arc(hd[0], hd[1], 14, 0, 7); g.fill();
+      g.strokeStyle = p.c.band; g.lineWidth = 5; g.beginPath(); g.moveTo(hd[0] - 14, hd[1] - 5); g.lineTo(hd[0] + 14, hd[1] - 5); g.lineTo(hd[0] - 18 * p.f, hd[1] + 4); g.stroke();
+      if (p.c.beard) { g.fillStyle = '#c9c9c9'; g.beginPath(); g.moveTo(hd[0] - 7, hd[1] + 9); g.quadraticCurveTo(hd[0], hd[1] + 24, hd[0] + 7, hd[1] + 9); g.fill(); }
+      g.fillStyle = boss ? '#ff5a4e' : '#141432'; g.beginPath(); g.arc(hd[0] + 6 * p.f, hd[1], 2.2, 0, 7); g.fill();
+    }
+    function render(F) {
+      const g = F.g, k = F.cv.width / W; g.setTransform(k, 0, 0, k, (Math.random() - .5) * F.shake * k, 0); g.drawImage(BG, 0, 0); drawFig(g, F.b, F); drawFig(g, F.a, F);
+      for (const s of F.sparks) { g.fillStyle = s.c; g.globalAlpha = Math.min(1, s.t * 4); g.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, r = i % 2 ? 8 : 20; g.lineTo(s.x + Math.cos(a) * r, s.y + Math.sin(a) * r); } g.fill(); g.globalAlpha = 1; }
+    }
+    async function finish(F, win) {
+      F.end = { win }; if (!win) F.a.act = 'down'; else { F.b.act = 'down'; F.a.act = 'cheer'; F.a.dur = 0; }
+      const L = F.L, score = win ? (F.a.hp / F.a.max > .66 ? 3 : F.a.hp / F.a.max > .33 ? 2 : 1) : 0;
+      if (win) { beep(660, .12); setTimeout(() => beep(880, .18), 130); }
+      const r = await save(L, win, score);
+      setTimeout(() => { const ov = $('dqOver'); if (!ov) return; ov.hidden = false;
+        const nxt = L.kind === 'level' && win && L.n < (G.worlds[L.w] || 0);
+        ov.innerHTML = '<div><h2>' + (win ? 'You win!' : 'Good try!') + '</h2><p style="font-weight:800;margin:6px 0 4px">' + (win ? '&#9733;'.repeat(score) + ' &nbsp;+' + (L.coins + (L.kind === 'daily' ? 40 : 0)) + ' coins' : '+2 coins. Practise in class and come back stronger!') + '</p>' + (r && r.stars ? '<p style="color:var(--gold);font-weight:800">+' + r.stars + ' AMA Star' + (r.stars === 1 ? '' : 's') + '!</p>' : '') +
+          '<p style="margin-top:14px">' + (nxt ? '<button class="dq-btn gold" id="dqNx">Next level</button> ' : '') + '<button class="dq-btn alt" id="dqAgain">Play again</button> <button class="dq-btn alt" id="dqMap">Map</button></p></div>';
+        $('dqMap').onclick = () => go('play'); $('dqAgain').onclick = () => { stop(); startFight(L); };
+        if (nxt) $('dqNx').onclick = () => { stop(); const N = levelOf(L.w, L.n + 1, 'level'); if (N.quiz) quiz(N); else startFight(N); };
+      }, 700);
+    }
+    function stop() { if (!fight) return; cancelAnimationFrame(fight.raf); fight.ro.disconnect(); removeEventListener('keydown', fight.kd); removeEventListener('keyup', fight.ku); fight = null; }
+    let AC = null;
+    function beep(f, d) { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); const os = AC.createOscillator(), g = AC.createGain(); os.type = 'square'; os.frequency.value = f; g.gain.setValueAtTime(.04, AC.currentTime); g.gain.exponentialRampToValueAtTime(.0001, AC.currentTime + d); os.connect(g); g.connect(AC.destination); os.start(); os.stop(AC.currentTime + d); } catch (e) {} }
+
+    /* ---------- fighters ---------- */
+    function fighters() {
+      const lv = lvl(), stat = (l, v) => '<span>' + l + '</span><i style="width:' + v * 20 + '%"></i>';
+      stage.innerHTML = '<h2>Fighters</h2><p class="sub">Your instructors unlock as you level up (finish levels' + (o.starsLevel != null ? ' or earn AMA Stars' : '') + '). Each has their own strengths. A special move works once your real belt is ready.</p><div class="dq-grid">' +
+        CHARS.map((c0) => { const c = charOf(c0.id), lk = lv < c.lvl, spLk = MOVEBELT[c.sp] > G.belt;
+          return '<button class="dq-fc' + (local.fighter === c.id ? ' sel' : '') + (lk ? ' lk' : '') + '" data-c="' + c.id + '"><svg viewBox="0 0 200 110">' + figSVG(c, c.id === 'you' ? 'kick' : ['punch', 'kick', 'block', 'fly', 'spin', 'power', 'combo'][c.lvl], .5, 100, 104, .66, beltFor(c)) + '</svg><b>' + esc(c.name) + '</b><div class="dq-st">' + stat('Speed', c.spd) + stat('Power', c.pow) + stat('Defence', c.def) + '</div>' +
+            '<div style="font-size:13px;margin-top:6px">Special: <b style="display:inline;font:inherit;font-weight:800">' + esc(MOVENAME[c.sp]) + '</b> ' + (spLk ? lock(BELTS[MOVEBELT[c.sp]][0] + ' belt') : '') + '</div><div style="margin-top:6px">' + (lk ? lock('Unlocks at ' + LEVELS[c.lvl][0]) : local.fighter === c.id ? '<span class="dq-lock" style="color:var(--gold)">Fighting as</span>' : '') + '</div></button>'; }).join('') + '</div>' +
+        '<p class="sub" style="margin-top:12px">Your own fighter wears your real belt (' + BELTS[G.belt][0] + '). Change its uniform, headband and special move in the Shop.</p>';
+      stage.querySelectorAll('[data-c]').forEach((b) => { b.onclick = () => { const c = CHARS.find((x) => x.id === b.dataset.c); if (lv < c.lvl) return toast(c.name + ' unlocks at ' + LEVELS[c.lvl][0] + ' (' + LEVELS[c.lvl][1] + ' levels).'); local.fighter = c.id; keep(); fighters(); }; });
+    }
+
+    /* ---------- shop: coins only; some things are opened by real life ---------- */
+    function shop() {
+      const groups = [['gi', 'Uniforms'], ['band', 'Headbands'], ['move', 'Special moves for your fighter'], ['dojo', 'Dojo decorations']];
+      stage.innerHTML = '<h2>Shop</h2><p class="sub">Spend your coins. Coins come from playing. The golden uniform comes from sending a practice video in the Member Hub.</p>' +
+        groups.map(([k, t]) => '<h3 style="margin-top:12px">' + t + '</h3><div class="dq-cards">' + Object.entries(G.shop).filter(([, it]) => it.kind === k).map(([id, it]) => { const has = owns(id), on = G.wear && G.wear[k] === id, mvLk = k === 'move' && MOVEBELT[it.v] > G.belt;
+          return '<div class="dq-card' + (on ? ' hot' : '') + '"><b>' + (k === 'gi' || k === 'band' ? '<span class="dq-sw" style="background:' + it.v + '"></span> ' : '') + esc(it.t) + '</b><span class="s">' + (it.needs ? (it.needs === 'practice' ? 'Send a practice video to unlock' : 'Train 4 weeks in a row to unlock') : it.c + ' coins') + (mvLk ? ' · works at ' + BELTS[MOVEBELT[it.v]][0] + ' belt' : '') + '</span><div style="margin-top:8px">' +
+            (on ? '<span class="dq-lock" style="color:var(--gold)">Wearing</span>' : has ? '<button class="dq-btn alt" data-wear="' + id + '">Use</button>' : it.needs ? lock('Real life') : '<button class="dq-btn gold" data-buy="' + id + '"' + (G.coins < it.c ? ' disabled' : '') + '>Buy</button>') + '</div></div>'; }).join('') + '</div>').join('');
+      stage.querySelectorAll('[data-buy]').forEach((b) => { b.onclick = async () => { b.disabled = true; const r = await api('shop', { item: b.dataset.buy }).catch(() => null); if (r && r.ok && !r.preview) { G.owned.push(b.dataset.buy); after(r); toast('Bought!'); } else toast(r && (r.note || r.error) || 'No internet just now.'); shop(); }; });
+      stage.querySelectorAll('[data-wear]').forEach((b) => { b.onclick = async () => { const id = b.dataset.wear, r = await api('wear', { item: id }).catch(() => null); if (r && r.ok) { G.wear = Object.assign({}, G.wear, { [G.shop[id].kind]: id }); } else toast(r && r.error || 'No internet just now.'); shop(); }; });
+    }
+
+    /* ---------- design studio: open to every child; the belt opens extra pieces ---------- */
+    const COLS = [['Red', '#e8433a'], ['Blue', '#2f7de1'], ['Green', '#2fb35a'], ['Gold', '#ffc83d'], ['Purple', '#8e5cf7'], ['Black', '#1b1b1b']];
+    function emblem(k, x, y, r, c) {
+      if (k === 'bolt') return '<path d="M' + (x + r * .2) + ' ' + (y - r) + 'L' + (x - r * .6) + ' ' + (y + r * .1) + 'H' + x + 'L' + (x - r * .2) + ' ' + (y + r) + 'L' + (x + r * .6) + ' ' + (y - r * .1) + 'H' + x + 'Z" fill="' + c + '" stroke="#0006" stroke-width="2"/>';
+      if (k === 'dragon') return '<path d="M' + (x - r) + ' ' + (y + r * .4) + 'Q' + (x - r * .2) + ' ' + (y - r * 1.2) + ' ' + (x + r * .5) + ' ' + (y - r * .2) + 'L' + (x + r) + ' ' + (y - r * .5) + 'L' + (x + r * .7) + ' ' + y + 'Q' + x + ' ' + (y + r * .2) + ' ' + (x - r * .3) + ' ' + (y + r * .8) + 'Z" fill="' + c + '" stroke="#0006" stroke-width="2"/>';
+      const pts = []; for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * .45 : r; pts.push((x + Math.cos(a) * rr).toFixed(1) + ',' + (y + Math.sin(a) * rr).toFixed(1)); }
+      return '<polygon points="' + pts.join(' ') + '" fill="' + c + '" stroke="#0006" stroke-width="2"/>';
+    }
+    const D = {
+      uniform: { n: 'Uniform', o: [['gi', 'Uniform', [['White', '#ffffff'], ['Black', '#1b1b1b'], ['Blue', '#2f7de1', 2], ['Red', '#d8302a', 3]]], ['trim', 'Trim', [['None', 'none'], ['Red', '#e8433a'], ['Gold', '#ffc83d', 3], ['Silver', '#cfd6e6', 5]]], ['patch', 'Patch', [['Star', 'star'], ['Lightning', 'bolt'], ['Dragon', 'dragon', 4]]]],
+        d: (x) => '<rect width="300" height="300" fill="#22224e"/><path d="M90 70 L130 55 L150 80 L170 55 L210 70 L250 140 L220 155 L205 125 L205 255 L95 255 L95 125 L80 155 L50 140 Z" fill="' + x.gi + '" stroke="#0006" stroke-width="3"/>' + (x.trim !== 'none' ? '<path d="M130 55 L150 80 L170 55 M150 80 L118 190" stroke="' + x.trim + '" stroke-width="7" fill="none"/>' : '') + '<rect x="93" y="175" width="114" height="18" fill="' + BELTS[G.belt][1] + '" stroke="#0006" stroke-width="2"/><path d="M150 193 l-10 40 M154 193 l12 38" stroke="' + BELTS[G.belt][1] + '" stroke-width="9"/>' + emblem(x.patch, 210, 105, 22, x.trim !== 'none' ? x.trim : '#e8433a') },
+      rack: { n: 'Belt display', o: [['wood', 'Wood', [['Oak', '#b8763e'], ['Dark', '#5a3418'], ['White', '#e9e4da'], ['Black', '#222', 3]]], ['frame', 'Frame', [['Plain', 'plain'], ['Gold edge', 'gold', 2]]]],
+        d: (x) => '<rect width="300" height="300" fill="#2a2a5c"/><rect x="40" y="30" width="220" height="240" rx="8" fill="' + x.wood + '" stroke="' + (x.frame === 'gold' ? '#ffc83d' : '#0005') + '" stroke-width="' + (x.frame === 'gold' ? 8 : 3) + '"/>' + BELTS.map((b, i) => { const y = 46 + i * 24, h = i <= G.belt; return '<rect x="66" y="' + y + '" width="168" height="12" rx="3" fill="' + (h ? b[1] : 'none') + '" stroke="' + (h ? '#0006' : '#fff5') + '" stroke-dasharray="' + (h ? '' : '4 4') + '"/>'; }).join('') + '<text x="150" y="292" fill="#fff" font-size="14" text-anchor="middle" font-family="Nunito">' + (G.belt + 1) + ' of ' + BELTS.length + ' belts</text>' },
+      banner: { n: 'Team banner', o: [['shape', 'Shape', [['Flag', 'flag'], ['Pennant', 'pennant'], ['Shield', 'shield', 2]]], ['c1', 'Main colour', COLS], ['c2', 'Second colour', COLS], ['em', 'Emblem', [['Star', 'star'], ['Lightning', 'bolt'], ['Dragon', 'dragon', 4]]], ['team', 'Team name', 'text']],
+        d: (x) => { const sh = x.shape === 'pennant' ? 'M40 50H260L150 270Z' : x.shape === 'shield' ? 'M60 40H240V150Q240 230 150 270Q60 230 60 150Z' : 'M40 50H260V230H40Z'; return '<rect width="300" height="300" fill="#22224e"/><path d="' + sh + '" fill="' + x.c1 + '" stroke="' + x.c2 + '" stroke-width="10"/>' + emblem(x.em, 150, 130, 40, x.c2) + '<text x="150" y="' + (x.shape === 'pennant' ? 78 : 210) + '" text-anchor="middle" font-family="Lilita One" font-size="22" fill="#fff" stroke="#0007" stroke-width="3" paint-order="stroke">' + esc(x.team || 'Team') + '</text>'; } },
+      routine: { n: 'Celebration routine', o: [1, 2, 3, 4].map((n) => ['p' + n, 'Move ' + n, [['Bow', 'bow'], ['Punch', 'punch'], ['Cheer', 'cheer'], ['Salute', 'salute'], ['Kick', 'kick', 1], ['Jump', 'jump', 2], ['Spin kick', 'spin', 3], ['Flying kick', 'fly', 4]]]),
+        d: (x) => '<rect width="300" height="300" fill="#22224e"/><rect y="230" width="300" height="70" fill="#7a4a22"/>' + [x.p1, x.p2, x.p3, x.p4].map((p, i) => figSVG(charOf(local.fighter), p, .5, 45 + i * 70, 226, .62, beltFor(charOf(local.fighter))) + '<text x="' + (45 + i * 70) + '" y="262" text-anchor="middle" fill="#fff" font-family="Nunito" font-size="12">' + (i + 1) + '</text>').join('') } };
+    function studio() {
+      const T = D[dType]; T.o.forEach(([k, , ch]) => { if (dOpt[k] === undefined) dOpt[k] = ch === 'text' ? 'Dragons' : ch[k === 'c2' ? 3 : 0][1]; });
+      stage.innerHTML = '<h2>Design studio</h2><p class="sub">Open to everyone. Your belt opens extra pieces. Designs are kept on this phone or tablet.</p><div class="dq-row">' + Object.entries(D).map(([k, d]) => '<button class="dq-opt' + (k === dType ? ' on' : '') + '" data-dt="' + k + '">' + d.n + '</button>').join('') + '</div>' +
+        '<div class="dq-studio"><div class="dq-canvas"><svg viewBox="0 0 300 300" id="dqSvg">' + T.d(dOpt) + '</svg></div><div class="dq-card">' +
+        T.o.map(([k, l, ch]) => '<label class="l">' + l + '</label>' + (ch === 'text' ? '<input type="text" id="dqTxt" maxlength="14" value="' + esc(dOpt[k]) + '">' : '<div class="dq-row">' + ch.map((c) => { const lk = (c[2] || 0) > G.belt, col = /^#/.test(c[1]);
+          return '<button class="' + (col ? 'dq-c' : 'dq-opt') + (dOpt[k] === c[1] ? ' on' : '') + '" data-o="' + k + '" data-v="' + esc(c[1]) + '"' + (lk ? ' disabled title="' + BELTS[c[2]][0] + ' belt"' : '') + (col ? ' style="background:' + c[1] + '" aria-label="' + esc(c[0]) + '">' : '>' + esc(c[0]) + (lk ? ' ' + lock(BELTS[c[2]][0]) : '')) + '</button>'; }).join('') + '</div>')).join('') +
+        '<button class="dq-btn gold" id="dqSave" style="margin-top:8px">Save design</button></div></div>' +
+        (local.designs.length ? '<h3 style="margin-top:14px">My designs</h3><div class="dq-gal">' + local.designs.slice().reverse().map((x) => D[x.t] ? '<div><svg viewBox="0 0 300 300">' + D[x.t].d(x.o) + '</svg>' + D[x.t].n + '</div>' : '').join('') + '</div>' : '');
+      stage.querySelectorAll('[data-dt]').forEach((b) => { b.onclick = () => { dType = b.dataset.dt; dOpt = {}; studio(); }; });
+      stage.querySelectorAll('[data-o]').forEach((b) => { b.onclick = () => { dOpt[b.dataset.o] = b.dataset.v; studio(); }; });
+      const tx = $('dqTxt'); if (tx) tx.oninput = () => { dOpt.team = tx.value.replace(/[^A-Za-z0-9 '-]/g, '').slice(0, 14); $('dqSvg').innerHTML = T.d(dOpt); };
+      $('dqSave').onclick = () => { local.designs.push({ t: dType, o: { ...dOpt } }); if (local.designs.length > 24) local.designs.shift(); keep(); toast('Saved to My designs!'); studio(); };
+    }
+    go('play');
+    return { stop };
+  }
+  window.DojoQuest = { mount };
+})();
