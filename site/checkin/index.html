@@ -104,6 +104,9 @@
   .clk .ic{flex:none;width:46px;height:46px;border-radius:50%;background:#1f4c78;display:grid;place-items:center} .clk b{display:block;font-size:19px;font-weight:600} .clk span span{font-size:15px;color:#b9cde2}
   .clk .go{flex:none;margin-left:auto;background:var(--green);color:#fff;border-radius:10px;padding:12px 18px;font-weight:600;font-size:17px;white-space:nowrap} .clk.out .go{background:#8e3a2f}
   .ptag{display:inline-block;margin-left:8px;vertical-align:2px;font-size:12px;font-weight:700;font-style:normal;letter-spacing:.04em;text-transform:uppercase;color:#17140a;background:var(--gold);border-radius:999px;padding:2px 9px}
+  .mchips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px} .mchips button{background:#1d2024;border:1px solid var(--line2);border-radius:999px;padding:9px 14px;font-weight:600;font-size:15px}
+  .mchips button.on{background:var(--navy);border-color:#3f7cb8;color:#fff} .mopt{display:flex;gap:10px;align-items:center;color:var(--sub);font-size:15px;margin:0 0 12px}
+  .csearch{width:100%;background:var(--bg);border:1.5px solid var(--line2);border-radius:12px;padding:12px 14px;font-size:17px;color:var(--text);user-select:text;-webkit-user-select:text;margin:4px 0 10px}
   .rp .ph{border:1px solid var(--line2);color:var(--sub);border-radius:10px;padding:6px 10px;font-size:14px}
   @media (max-width:600px){ .k{height:52px;font-size:21px} .k.wide{font-size:16px} .row .tm{width:72px;font-size:16px} .bar .dev{display:none} .bar .t{font-size:17px} .ci{padding:11px 14px} }
 </style>
@@ -117,6 +120,7 @@
 <input type="file" id="camIn" accept="image/*" capture="user" hidden>
 <dialog id="pinDlg"><h3>Staff PIN</h3><p>Enter the staff PIN.</p><div class="pin" id="pinDots"></div><div class="err" id="pinErr"></div>
   <div class="keys" id="pinKeys"></div><button class="done-btn" id="pinCancel">Cancel</button></dialog>
+<dialog id="mgrDlg"><h3 id="mgrT">Clock in?</h3><p id="mgrP"></p><div id="mgrBody"></div><div class="err" id="mgrErr"></div><button class="done-btn" id="mgrCancel">Cancel</button></dialog>
 <dialog id="clkDlg"><h3 id="clkT">Clock in?</h3><p id="clkP"></p><div class="pin" id="clkDots"></div><div class="err" id="clkErr"></div>
   <div class="keys" id="clkKeys"></div><button class="done-btn" id="clkCancel">Cancel</button></dialog>
 <script>
@@ -247,7 +251,7 @@
     typed = k === 'del' ? typed.slice(0, -1) : (typed + k).replace(/^ +/, '').replace(/ {2,}/g, ' ').slice(0, 40);
     person = null; found = []; clk = []; list = []; view = typed ? 'typing' : 'idle'; draw();
   }
-  function reset() { if ($('clkDlg').open) $('clkDlg').close(); view = 'idle'; typed = ''; person = null; list = []; found = []; clk = []; msg = sub = starsHtml = ''; draw(); }
+  function reset() { if ($('clkDlg').open) $('clkDlg').close(); if ($('mgrDlg').open) $('mgrDlg').close(); view = 'idle'; typed = ''; person = null; list = []; found = []; clk = []; msg = sub = starsHtml = ''; draw(); }
   function stop(title, text) { view = 'stop'; msg = title; sub = text; typed = ''; chime('bad'); draw(); }
   function sesBtn(c) { return c.signed ? '<span class="ckd">✓ Checked in</span>' : '<button class="ci" data-ci="' + esc(c.id) + '">Check in</button>'; }
   function draw() {
@@ -397,16 +401,69 @@
   };
   $('pinCancel').onclick = () => { $('pinDlg').close(); const d = pinDone; pinDone = null; if (d) d(false); };
   $('staffBtn').onclick = async () => { if (!isStaff() && !(await askPin())) return; staffMenu(); };
+  // ---- 9 Dec 2026: managers clock other staff in and out (Staff menu, then the manager's own AMA OS PIN) ----
+  let CL = null;
+  async function clockPanel() {
+    staffAt = Date.now(); const el = $('roster'); if (!el) return; el.innerHTML = '<p style="color:var(--sub)">Loading Deputy…</p>';
+    try { const r = await call({ act: 'clocklist', pin: staff });
+      if (r.pinError) { staff = null; drawStaff(); backToKiosk(); toast(r.pinError); return; }
+      if (!r.ok) { el.innerHTML = '<p class="err">' + esc(r.error || 'Deputy didn’t answer.') + '</p>'; return; }
+      CL = r; drawClockPanel('');
+    } catch (e) { el.innerHTML = '<p class="err">' + esc(e instanceof TypeError ? 'No internet just now.' : e.message) + '</p>'; }
+  }
+  function drawClockPanel(q) {
+    const el = $('roster'); if (!el || !CL) return;
+    const row = (p) => '<div class="rp"><span class="av">' + esc(initials(p.name)) + '</span><b>' + esc(p.name) + '</b><span>' + esc(p.can === 'out' ? 'In since ' + p.since + (p.area ? ' · ' + p.area : '') : p.when ? p.when + (p.area ? ' · ' + p.area : '') : 'Not rostered here') + '</span>' +
+      '<button class="btn' + (p.can === 'out' ? ' red' : ' navy') + '" data-emp="' + esc(p.emp) + '">' + (p.can === 'out' ? 'Clock out' : 'Clock in') + '</button></div>';
+    const words = q.toLowerCase().split(/\s+/).filter(Boolean), more = words.length ? CL.everyone.filter((p) => words.every((w) => p.name.toLowerCase().split(/[\s-]+/).some((x) => x.startsWith(w)))).slice(0, 8) : [];
+    el.innerHTML = '<div class="rc"><h4>Clock staff in or out <small>' + esc(st ? st.school : '') + ' today</small></h4>' +
+      '<p style="color:var(--faint);font-size:14px;margin:0 0 8px">A manager picks their name and enters their own AMA OS PIN. Every change is logged with the manager’s name.</p>' +
+      (CL.people.length ? CL.people.map(row).join('') : '<p style="color:var(--sub)">No one is rostered here today.</p>') +
+      '<p class="cap">Someone else</p><input class="csearch" id="clkQ" placeholder="Type a name" autocomplete="off" value="' + esc(q) + '">' + more.map((p) => row({ ...p, can: 'in', when: '' })).join('') +
+      '<button class="btn" id="clkBack" style="margin-top:10px">Back to class lists</button></div>';
+    const qi = $('clkQ'); qi.oninput = () => { const v = qi.value; drawClockPanel(v); const n = $('clkQ'); n.focus(); n.setSelectionRange(v.length, v.length); };
+    $('clkBack').onclick = staffMenu;
+    el.querySelectorAll('[data-emp]').forEach((b) => { b.onclick = () => { const id = +b.dataset.emp, p = CL.people.find((x) => x.emp === id) || { ...CL.everyone.find((x) => x.emp === id), can: 'in', when: '' }; mgrGo(p); }; });
+  }
+  let mgr = { p: null, key: '', pin: '', from: 'now' };
+  function mgrGo(p) {
+    mgr = { p, key: localStorage.getItem('amaCkMgr') || '', pin: '', from: 'now' };
+    if (!CL.managers.some((m) => m.key === mgr.key)) mgr.key = '';
+    $('mgrT').textContent = (p.can === 'out' ? 'Clock out ' : 'Clock in ') + p.name + '?';
+    $('mgrP').textContent = p.can === 'out' ? 'In since ' + p.since + '.' : p.when && !/^Done/.test(p.when) ? 'Rostered ' + p.when + '.' : 'No rostered shift here today: they will be clocked in to ' + (st ? st.school : 'this school') + ' and a manager should check it.';
+    $('mgrErr').textContent = ''; drawMgr(); $('mgrDlg').showModal();
+  }
+  function drawMgr() {
+    const p = mgr.p, late = p.can === 'in' && p.when && !/^Done/.test(p.when);
+    $('mgrBody').innerHTML = '<p style="margin:0 0 6px;color:var(--sub)">Manager:</p><div class="mchips">' + CL.managers.map((m) => '<button data-mk="' + esc(m.key) + '" class="' + (m.key === mgr.key ? 'on' : '') + '">' + esc(m.name) + '</button>').join('') + '</div>' +
+      (late ? '<label class="mopt"><input type="checkbox" id="mgrRoster"' + (mgr.from === 'roster' ? ' checked' : '') + '> They forgot: start at the rostered time</label>' : '') +
+      (mgr.key ? '<div class="pin" id="mgrDots">' + Array.from({ length: Math.max(4, mgr.pin.length) }, (_, i) => '<i class="' + (i < mgr.pin.length ? 'f' : '') + '"></i>').join('') + '</div><div class="keys" id="mgrKeys">' + [1, 2, 3, 4, 5, 6, 7, 8, 9, '⌫', 0, 'OK'].map((k) => '<button data-k="' + k + '">' + k + '</button>').join('') + '</div>' : '<p style="color:var(--faint);font-size:14px">Pick your name, then enter your own AMA OS PIN.</p>');
+    $('mgrBody').querySelectorAll('[data-mk]').forEach((b) => { b.onclick = () => { mgr.key = b.dataset.mk; mgr.pin = ''; drawMgr(); }; });
+    if ($('mgrRoster')) $('mgrRoster').onchange = (e) => { mgr.from = e.target.checked ? 'roster' : 'now'; };
+    if ($('mgrKeys')) $('mgrKeys').onclick = async (e) => {
+      const k = e.target.closest('button'); if (!k || mgr.busy) return; const v = k.dataset.k;
+      if (v === '⌫') mgr.pin = mgr.pin.slice(0, -1); else if (v !== 'OK') mgr.pin = (mgr.pin + v).slice(0, 8);
+      if (v !== 'OK') { drawMgr(); return; } if (mgr.pin.length < 4) return;
+      mgr.busy = true; $('mgrErr').textContent = 'Saving in Deputy…';
+      try { const r = await call({ act: 'clockfor', mgr: mgr.key, pin: mgr.pin, emp: mgr.p.emp, op: mgr.p.can, from: mgr.from });
+        if (r.pinError) { $('mgrErr').textContent = r.pinError; mgr.pin = ''; drawMgr(); return; }
+        if (!r.ok) { $('mgrErr').textContent = r.error || 'Deputy didn’t take it.'; return; }
+        localStorage.setItem('amaCkMgr', mgr.key); $('mgrDlg').close(); toast(r.msg || 'Done'); chime('ok'); clockPanel();
+      } catch (e2) { $('mgrErr').textContent = e2 instanceof TypeError ? 'No internet just now.' : e2.message; }
+      finally { mgr.busy = false; }
+    };
+  }
+  $('mgrCancel').onclick = () => $('mgrDlg').close();
   function backToKiosk() { $('kb').hidden = false; view = 'idle'; reset(); }
   async function staffMenu() {
     view = 'staff'; staffAt = Date.now(); drawStaff(); $('kb').hidden = true;
     col.innerHTML = '<div class="content"><h2 style="margin:0 0 4px">Staff</h2><p style="color:var(--sub);margin:0 0 14px">' + esc(st ? st.school + (st.name ? ' · ' + st.name : '') : '') +
       (st && !st.efcOn ? ' · Practice mode: check-ins are kept in AMA OS only and not sent to EFC yet.' : st ? ' · Check-ins are booked into EFC.' : '') + '</p>' +
-      '<div class="sbar"><button class="btn navy" id="sBack">Back to check-in</button><button class="btn" id="sRef">Refresh</button><button class="btn" id="sOut">Leave staff mode</button><button class="btn red" id="sForget">Disconnect this tablet</button></div>' +
+      '<div class="sbar"><button class="btn navy" id="sBack">Back to check-in</button><button class="btn" id="sRef">Refresh</button><button class="btn navy" id="sClk">Clock staff in / out</button><button class="btn" id="sOut">Leave staff mode</button><button class="btn red" id="sForget">Disconnect this tablet</button></div>' +
       '<p style="color:var(--faint);font-size:14px;margin:0 0 10px">In staff mode (' + rule('staffMinutes') + ' minute' + (rule('staffMinutes') === 1 ? '' : 's') + ') you can type a student’s name and check them in to any class today, gradings included, even after check-in has closed.</p>' +
       '<div id="roster"><p style="color:var(--sub)">Loading…</p></div></div>';
     $('sBack').onclick = backToKiosk; $('sRef').onclick = () => { refresh(); staffMenu(); };
-    $('sOut').onclick = () => { staff = null; drawStaff(); backToKiosk(); };
+    $('sOut').onclick = () => { staff = null; drawStaff(); backToKiosk(); }; $('sClk').onclick = clockPanel;
     $('sForget').onclick = () => { if (confirm('Disconnect this tablet? You will need a new code from AMA OS to connect it again.')) forget(); };
     try {
       const r = await call({ act: 'roster', pin: staff });

@@ -48,6 +48,10 @@ async function today(fresh = false) { // today's roster and open timesheets (90 
 /** What this staff member can do now: clock out (a timesheet in progress) or clock in (a shift today that hasn't finished). */
 async function stateOf(st: Staff, school: string, fresh = false) {
   const e = await employeeOf(st.name); if (!e) return { error: "AMA OS couldn't find " + st.name + " in Deputy." };
+  return await stateOfEmp(e.id, school, fresh);
+}
+async function stateOfEmp(emp: number, school: string, fresh = false) {
+  const e = { id: emp, m: await meta() };
   const d = await today(fresh), now = Date.now() / 1000, U = new Map(e.m.units.map((u) => [u.id, u]));
   const live = d.ts.find((t) => Number(t.Employee) === e.id && t.IsInProgress);
   const here = (sc: string) => !!sc && !!school && (sc.toLowerCase().includes(school.toLowerCase()) || school.toLowerCase().includes(sc.toLowerCase()));
@@ -125,4 +129,70 @@ export async function staffOnNow(school: string) {
   for (const t of d.ts) { if (!t.IsInProgress) continue; const u = U.get(Number(t.OperationalUnit)); if (u && (here(u.school) || /admin/i.test(u.name))) ids.add(Number(t.Employee)); }
   for (const r of d.ro) { const u = U.get(Number(r.OperationalUnit)); if (u && /admin/i.test(u.name) && Number(r.StartTime) <= now && Number(r.EndTime) >= now && r.Employee) ids.add(Number(r.Employee)); }
   return [...ids].map((id) => nk(m.names[String(id)] ?? "").split(" ")[0]).filter(Boolean);
+}
+
+// ---------------- 9 Dec 2026 (Tate): managers clock other staff in and out on the tablet ----------------
+// In the tablet's Staff menu (shared staff PIN) a manager sees who is rostered at this school today (and can find anyone else in Deputy),
+// taps a person, picks their own name and enters their own AMA OS PIN. Managers: Admin or Management data permission, the
+// "Clock staff in on the tablets" permission, or the pay approvers. A manager can clock someone in without a rostered shift
+// (to this school's staff area) and can start the timesheet at the rostered start ("they forgot to clock in").
+const BOSSES = ["mark", "sarah", "hakan", "ridvan", "busra"];
+const sameSchool = (sc: string, school: string) => !!sc && !!school && (sc.toLowerCase().includes(school.toLowerCase()) || school.toLowerCase().includes(sc.toLowerCase()));
+async function managerRows() {
+  const r = await sql`select s.email, s.name, s.phone, array(select perm from ama_os.permissions p where p.email = s.email) as perms from ama_os.staff s where s.active and coalesce(s.phone, '') <> ''`;
+  return r.filter((x) => { const pm = (x.perms ?? []) as string[]; return pm.includes("admin") || pm.includes("mgmt") || pm.includes("clockboss") || BOSSES.includes(nk(x.name).split(" ")[0]); })
+    .map((x) => ({ key: s(x.email), name: s(x.name), phone: s(x.phone) })).sort((a, b) => a.name.localeCompare(b.name));
+}
+/** The Staff menu's list: everyone rostered at this school today or clocked in here, then the rest of Deputy to search. */
+export async function clockList(school: string) {
+  const m = await meta(), d = await today(true), now = Date.now() / 1000, U = new Map(m.units.map((u) => [u.id, u]));
+  const rows = new Map<number, { emp: number; name: string; can: "in" | "out"; when: string; since: string; area: string }>();
+  for (const t of d.ts) { if (!t.IsInProgress) continue; const u = U.get(Number(t.OperationalUnit)); if (!u || !sameSchool(u.school, school)) continue;
+    rows.set(Number(t.Employee), { emp: Number(t.Employee), name: m.names[String(t.Employee)] ?? "Employee " + t.Employee, can: "out", when: "", since: hm(Number(t.StartTime)), area: u.name }); }
+  for (const r of d.ro.slice().sort((a, b) => Number(a.StartTime) - Number(b.StartTime))) { const u = U.get(Number(r.OperationalUnit)), e = Number(r.Employee);
+    if (!e || !u || !sameSchool(u.school, school) || rows.has(e) || Number(r.EndTime) < now - 3600) continue;
+    const done = d.ts.some((t) => Number(t.Employee) === e && !t.IsInProgress && Number(r.MatchedByTimesheet) === Number(t.Id));
+    rows.set(e, { emp: e, name: m.names[String(e)] ?? "Employee " + e, can: "in", when: (done ? "Done: " : "") + hm(Number(r.StartTime)) + "–" + hm(Number(r.EndTime)), since: "", area: u.name }); }
+  const managers = (await managerRows()).map((x) => ({ key: x.key, name: x.name }));
+  return { ok: true, people: [...rows.values()], everyone: m.people.filter((p) => !rows.has(p.id)).map((p) => ({ emp: p.id, name: p.name })), managers };
+}
+/** A manager clocks someone in or out: the manager's own AMA OS PIN, then Deputy. */
+export async function clockFor(dev: { id: string; school: string; name: string }, b: Record<string, unknown>) {
+  const lk = "clock_pinfail_" + dev.id, f = await sql`select data from ama_os.cache where key = ${lk} and at > now() - interval '10 minutes'`;
+  if (f.length && Number((f[0].data as { n?: number }).n ?? 0) >= 6) return { ok: false, error: "Too many wrong PINs on this tablet. Wait 10 minutes." };
+  const boss = (await managerRows()).find((x) => x.key === s(b.mgr)); if (!boss) return { ok: false, error: "Only managers can clock other people in." };
+  const pin = s(b.pin).replace(/\D/g, ""); if (pin.length < 4) return { ok: false, pinError: "Enter your AMA OS PIN." };
+  const p = await pinOk(boss.phone, pin);
+  if (!p.ok) {
+    await sql`insert into ama_os.cache (key, data, at) values (${lk}, ${sql.json({ n: 1 } as never)}, now()) on conflict (key) do update set data = jsonb_build_object('n', case when ama_os.cache.at > now() - interval '10 minutes' then coalesce((ama_os.cache.data->>'n')::int, 0) + 1 else 1 end), at = now()`;
+    return { ok: false, pinError: p.error };
+  }
+  await sql`delete from ama_os.cache where key = ${lk}`;
+  const m = await meta(), emp = Number(b.emp), who = m.names[String(emp)]; if (!who) return { ok: false, error: "That person isn't in Deputy." };
+  const x = await stateOfEmp(emp, dev.school, true), first = who.split(" ")[0];
+  const audit = (action: string, detail: Record<string, unknown>) =>
+    sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${boss.name}, ${boss.key}, 'staff', ${action}, ${sql.json({ school: dev.school, device: dev.id, tablet: dev.name, employee: emp, name: who, ...detail } as never)})`.catch(() => {});
+  const open = async () => (await depQuery("Timesheet", { s1: { field: "Employee", type: "eq", data: emp }, s2: { field: "IsInProgress", type: "eq", data: true } })).filter((t) => !t.Discarded);
+  if (s(b.op) === "out") {
+    if (!("live" in x) || !x.live) return { ok: false, error: first + " isn't clocked in on Deputy." };
+    await dep("supervise/timesheet/end", { method: "POST", body: JSON.stringify({ intTimesheetId: x.live.id, intMealbreakMinute: 0 }) });
+    DAY = null; const still = (await open()).some((t) => Number(t.Id) === x.live!.id);
+    await audit("clocked someone out on check-in tablet", { timesheet: x.live.id, ok: !still });
+    return still ? { ok: false, error: "Deputy didn't confirm it. Clock them out in Deputy." } : { ok: true, msg: first + " is clocked out (" + hm(Date.now() / 1000) + "). Done by " + boss.name.split(" ")[0] + "." };
+  }
+  if ("live" in x && x.live) return { ok: true, msg: first + " is already clocked in (since " + hm(x.live.start) + ")." };
+  const sh = "shift" in x ? x.shift : null;
+  let unit = sh?.unit ?? 0;
+  if (!sh) { const us = m.units.filter((u) => sameSchool(u.school, dev.school)); const u = us.find((u) => /staff|instruct/i.test(u.name)) ?? us.find((u) => !/admin/i.test(u.name)) ?? us[0];
+    if (!u) return { ok: false, error: "AMA OS couldn't find a Deputy area for " + dev.school + "." }; unit = u.id; }
+  const started = await dep("supervise/timesheet/start", { method: "POST", body: JSON.stringify({ intEmployeeId: emp, intOpunitId: unit, ...(sh ? { intRosterId: sh.roster } : {}) }) }) as Record<string, unknown> | null;
+  DAY = null; let t = (await open()).find((o) => Number(o.Id) === Number(started?.Id)) ?? (await open())[0];
+  let note = "";
+  if (t && sh && s(b.from) === "roster" && sh.start < Date.now() / 1000 && sh.start > Date.now() / 1000 - 8 * 3600) { // they forgot: start at the rostered time
+    try { await dep("resource/Timesheet/" + Number(t.Id), { method: "POST", body: JSON.stringify({ StartTime: sh.start }) }); t = { ...t, StartTime: sh.start }; }
+    catch (e) { note = " Deputy wouldn't change the start time, so set it to " + hm(sh.start) + " when approving."; console.error("clock start time", String(e)); }
+  }
+  await audit("clocked someone in on check-in tablet", { roster: sh?.roster ?? null, unrostered: !sh, from: s(b.from) || "now", timesheet: t ? Number(t.Id) : null, ok: !!t });
+  return t ? { ok: true, msg: first + " is clocked in from " + hm(Number(t.StartTime) || Date.now() / 1000) + (sh ? " for " + hm(sh.start) + "–" + hm(sh.end) : " (no rostered shift, so a manager needs to check it)") + ". Done by " + boss.name.split(" ")[0] + "." + note }
+    : { ok: false, error: "Deputy didn't confirm it. Clock them in in Deputy." };
 }

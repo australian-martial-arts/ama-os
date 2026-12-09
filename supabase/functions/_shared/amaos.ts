@@ -90,6 +90,7 @@ export const PERMS: { key: string; label: string; what: string; group: string }[
   { key: "printboss", label: "Approve print requests", what: "Approve and send print requests", group: "Actions" },
   { key: "hubreqboss", label: "Handle hub change requests", what: "Decide hub change requests", group: "Actions" },
   { key: "access", label: "Staff access", what: "Change everyone's sign-in and permissions (this screen)", group: "Actions" },
+  { key: "clockboss", label: "Clock staff in on the tablets", what: "Clock other staff in and out of Deputy on the check-in tablets, with their own PIN (managers)", group: "Actions" },
   { key: "diag", label: "Diagnostics", what: "Checks, diagnostics and the move progress bar", group: "Actions" },
 ];
 /** Screens someone gets when none have been set for them yet (a new staff member): the hub's menu for their hub role. */
