@@ -189,7 +189,10 @@
     .acc-t.inc { opacity: .6; cursor: default; }
     .rpl-l { padding: 6px; } .rpl-d { font-weight: 800; font-size: 13px; color: var(--ink-2); margin: 10px 8px 4px; } /* 9 Dec 2026: Replacements */
     .rpl-s { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; width: 100%; text-align: left; background: none; border: 0; border-top: 1px solid var(--line); padding: 9px 8px; color: var(--ink); font: inherit; cursor: pointer; } .rpl-s:hover { background: var(--line); } .rpl-s span { color: var(--ink-2); font-size: 13.5px; }
-    .rpl-p { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 6px; } .rpl-ty { padding: 4px 12px 12px; } .rpl-tr { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; padding: 6px 0; border-top: 1px solid var(--line); }
+.rpl-o { padding: 10px 0; border-top: 1px solid var(--line); } .rpl-o:first-child { border-top: 0; padding-top: 0; }
+    .rpl-st { display: flex; flex-wrap: wrap; gap: 5px; } .rpl-pill { font-size: 12.5px; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--line-2); color: var(--ink-2); }
+    .rpl-pill.seen { background: #e3f0ff; color: #0b4a8b; border-color: #b9d6f5; } .rpl-pill.yes { background: #e2f4e8; color: #1B7A3D; border-color: #b8e0c4; font-weight: 700; } .rpl-pill.no { background: #fbe9e7; color: #a33; border-color: #f2c4bf; }
+        .rpl-p { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 6px; } .rpl-ty { padding: 4px 12px 12px; } .rpl-tr { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; padding: 6px 0; border-top: 1px solid var(--line); }
     .acc-t.lock { opacity: .55; cursor: not-allowed; } /* 9 Dec 2026 (Tate): a switch that can't change shows it, and tapping it says why */
     #accToast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 60; background: var(--ink); color: var(--panel); padding: 10px 16px; border-radius: 12px; font-size: 14px; max-width: min(92vw, 520px); box-shadow: 0 6px 20px rgba(0,0,0,.25); }
     #accToast.err { background: #b3261e; color: #fff; }
@@ -1278,7 +1281,13 @@
             : '<p class="tempty">No one is set as ' + esc(T[RPL.type]) + ' yet. Set teachers’ types below.</p>'; }
         h += '<p class="msg" id="rplMsg">' + esc(RPL.msg) + '</p></div>';
       }
-      if (j.log.length) h += '<h3 class="sec">Offers sent</h3><div class="box">' + j.log.map(function (x) { return '<p style="margin:4px 0"><b>' + esc(x.shift) + '</b> ' + esc(x.school) + (x.was ? ' (was ' + esc(x.was) + ')' : '') + '<br><span class="tsum">' + esc(x.result) + (x.names.length ? ': ' + esc(x.names.join(', ')) : '') + ' · by ' + esc(x.by_name) + '</span>' + (x.taken_by ? ' <span class="cph-tag full">Taken by ' + esc(x.taken_by) + '</span>' : '') + '</p>'; }).join('') + '</div>';
+      // 9 Dec 2026 (Tate): each person's offer as Deputy has it (not opened yet, seen, declined, accepted), and cancel while no one has taken it
+      var RST = { '': ['', 'Waiting'], sent: ['', 'Not opened'], seen: ['seen', 'Seen'], declined: ['no', 'Declined'], accepted: ['yes', 'Accepted'] };
+      if (j.log.length) h += '<h3 class="sec">Offers sent</h3><div class="box">' + j.log.map(function (x) { var live = /^Offered/.test(x.result) && !x.taken_by && !x.cancelled_at;
+        return '<div class="rpl-o"><p style="margin:0"><b>' + esc(x.shift) + '</b> ' + esc(x.school) + (x.was ? ' (was ' + esc(x.was) + ')' : '') + (x.taken_by ? ' <span class="cph-tag full">Taken by ' + esc(x.taken_by) + '</span>' : '') + (x.cancelled_at ? ' <span class="cph-tag">Cancelled by ' + esc(x.cancelled_by) + '</span>' : '') + '</p>' +
+          '<p class="tsum" style="margin:2px 0 6px">' + esc(x.result) + ' · by ' + esc(x.by_name) + '</p>' +
+          ((x.seen || []).length && /^Offered/.test(x.result) ? '<div class="rpl-st">' + x.seen.map(function (p) { var r = RST[p.st] || RST['']; return '<span class="rpl-pill ' + r[0] + '">' + esc(p.name) + ' · ' + r[1] + '</span>'; }).join('') + '</div>' : '') +
+          (live ? '<button type="button" class="chip" data-rplx="' + x.id + '" style="margin-top:6px">Cancel offer</button>' : '') + '</div>'; }).join('') + '</div>';
       h += '<div class="acc-grp' + (RPL.types ? ' open' : '') + '"><div class="acc-gh"><button type="button" id="rplTy"><span class="sd-cv">&#8250;</span><b>Teachers’ types</b></button><span class="acc-gn">' + j.people.filter(function (p) { return p.types.length; }).length + ' of ' + j.people.length + ' set</span></div>' +
         (RPL.types ? '<div class="rpl-ty">' + j.people.map(function (p) { return '<div class="rpl-tr"><b>' + esc(p.name) + '</b><span class="chips" style="margin:0">' + Object.keys(T).map(function (t) { return '<button type="button" class="chip" data-rplty="' + p.id + ':' + t + '" aria-pressed="' + (p.types.indexOf(t) > -1) + '">' + esc(T[t]) + '</button>'; }).join('') + '</span></div>'; }).join('') + '</div>' : '') + '</div>';
       if (boss) h += '<div class="box" style="margin-top:14px"><h3 style="margin:0 0 6px">Sending (Mark and Tate)</h3><label class="acc-t" style="margin-bottom:10px"><span class="cph-sw"><input type="checkbox" id="rplOn"' + (j.on ? ' checked' : '') + '><i></i></span><span><b>Offers can be sent</b><small>Only once Mark has OK’d the message. Deputy may also text it if SMS is on in Deputy (Deputy charges for those texts).</small></span></label>' +
@@ -1289,6 +1298,8 @@
     function rplWire() { var el = $('tabRepl'); if (el._w) return; el._w = 1;
       el.addEventListener('click', function (e) { var t = e.target, j = RPL.d; if (!j) return;
         var s0 = t.closest('[data-rpls]'); if (s0) { RPL.sel = +s0.dataset.rpls; RPL.off = {}; RPL.msg = ''; var sh = j.shifts.filter(function (x) { return x.id === RPL.sel; })[0], p0 = sh && j.people.filter(function (p) { return p.id === sh.emp; })[0]; RPL.type = p0 && p0.types.length === 1 ? p0.types[0] : ''; drawRepl(); window.scrollTo(0, 0); return; }
+        var cx = t.closest('[data-rplx]'); if (cx) { var o = j.log.filter(function (x) { return String(x.id) === cx.dataset.rplx; })[0]; if (!o || !confirm('Cancel the offer for ' + o.shift + '? The people offered it can no longer accept it in Deputy.')) return;
+          cx.disabled = true; cx.textContent = 'Cancelling…'; rplApi({ op: 'cancel', id: o.id }).then(function (r) { alert(r && r.ok ? r.msg : ((r && r.error) || 'Not cancelled.')); loadRepl(); }); return; }
         if (t.closest('#rplBack')) { RPL.sel = 0; RPL.msg = ''; drawRepl(); return; }
         var ty = t.closest('[data-rplt]'); if (ty) { RPL.type = ty.dataset.rplt; RPL.off = {}; drawRepl(); return; }
         if (t.closest('#rplTy')) { RPL.types = !RPL.types; drawRepl(); return; }

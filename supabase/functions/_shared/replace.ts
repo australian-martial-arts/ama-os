@@ -29,9 +29,14 @@ export async function replHome() {
   const U = new Map(m.units.map((u) => [u.id, u])), T = new Map(types.map((t) => [Number(t.deputy_id), (t.types ?? []) as string[]]));
   const R = new Map(ro.map((r) => [Number(r.Id), r]));
   for (const x of log) { // someone accepted in Deputy: the shift is theirs and no longer open
-    if (x.taken_by || !x.result.startsWith("Offered")) continue; const r = R.get(Number(x.roster_id)); if (!r) continue;
+    if (x.taken_by || x.cancelled_at || !x.result.startsWith("Offered")) continue; const r = R.get(Number(x.roster_id)); if (!r) continue;
     if (!r.Open && Number(r.Employee)) { x.taken_by = m.names[s(r.Employee)] || "Someone"; await sql`update ama_os.replacements set taken_by = ${x.taken_by} where id = ${x.id}`; }
   }
+  // Each person's offer in Deputy (RosterOpen): opened (Seen), accepted or declined. Read for offers still live or recent.
+  const rids = [...new Set(log.filter((x) => x.result.startsWith("Offered") && Date.now() - new Date(x.at).getTime() < 14 * 864e5).map((x) => Number(x.roster_id)))];
+  const ro2 = rids.length ? await depQuery("RosterOpen", { s1: { field: "Roster", type: "in", data: rids } }, { max: 500 }).catch(() => [] as Record<string, unknown>[]) : [];
+  for (const x of log) x.seen = (x.offered_to as number[]).map((id, i) => { const o = ro2.filter((q) => Number(q.Roster) === Number(x.roster_id) && Number(q.Employee) === id).pop();
+    return { id, name: (x.names as string[])[i] || m.names[String(id)] || String(id), st: !o ? "" : o.Accepted ? "accepted" : o.Declined ? "declined" : o.Seen ? "seen" : "sent" }; });
   const shifts = ro.filter((r) => r.Published && Number(r.EndTime) > now && !r.MatchedByTimesheet).map((r) => { const u = U.get(Number(r.OperationalUnit));
     return { id: Number(r.Id), emp: Number(r.Employee) || 0, who: Number(r.Employee) ? m.names[s(r.Employee)] || "?" : "Open shift", start: Number(r.StartTime), end: Number(r.EndTime),
       when: when(Number(r.StartTime)) + "–" + hm(Number(r.EndTime)), day: ymd(new Date(Number(r.StartTime) * 1000)), school: u?.school ?? "", area: u?.name ?? "", note: s(r.Comment), open: !!r.Open }; })
@@ -87,4 +92,28 @@ export async function replOffer(me: { name: string }, b: Record<string, unknown>
     At: { $date: new Date().toISOString() }, By: me.name, Action: "Offered shift", Person: m.names[String(was)] || "Open shift", School: u?.school ?? "", Shift: sh,
     Change: "Offered in Deputy to " + names.join(", "), Reason: s(b.reason).slice(0, 200) || "Replacement", Result: result + " (AMA OS Replacements)" } as never)}, ${me.name})`.catch(() => {});
   return err ? { ok: false, error: "Deputy didn't send the offer: " + err } : { ok: true, msg: result + ". The first to accept in the Deputy app gets the shift." };
+}
+
+/** Cancel an offer in Deputy (management v2 shifts/offers:cancel, as a manager). The shift stays as Deputy leaves it; we report what that is. */
+export async function replCancel(me: { name: string }, b: Record<string, unknown>) {
+  const x = (await sql`select * from ama_os.replacements where id = ${Number(b.id) || 0}`)[0];
+  if (!x) return { ok: false, error: "Offer not found." };
+  if (x.cancelled_at) return { ok: false, error: "That offer was already cancelled." };
+  if (x.taken_by) return { ok: false, error: x.taken_by + " has already taken the shift. Change it on the roster instead." };
+  const m = await meta(), rid = Number(x.roster_id);
+  const r0 = (await depQuery("Roster", { s1: { field: "Id", type: "eq", data: rid } }))[0];
+  if (r0 && !r0.Open && Number(r0.Employee) && !(x.offered_to as number[]).length) return { ok: false, error: "Nothing to cancel." };
+  if (r0 && !r0.Open && Number(r0.Employee) && (x.offered_to as number[]).includes(Number(r0.Employee))) {
+    const who = m.names[s(r0.Employee)] || "Someone"; await sql`update ama_os.replacements set taken_by = ${who} where id = ${x.id}`;
+    return { ok: false, error: who + " has already taken the shift. Change it on the roster instead." };
+  }
+  try { await depV2("shifts/offers:cancel", { shiftIds: [rid], employeeIds: x.offered_to, role: "MANAGER" }); }
+  catch (e) { return { ok: false, error: "Deputy didn't cancel it: " + String((e as Error).message ?? e).slice(0, 200) }; }
+  const r = (await depQuery("Roster", { s1: { field: "Id", type: "eq", data: rid } }))[0];
+  const now = !r ? "removed" : Number(r.Employee) ? "with " + (m.names[s(r.Employee)] || "?") : r.Open ? "an open shift" : "unassigned";
+  await sql`update ama_os.replacements set cancelled_at = now(), cancelled_by = ${me.name} where id = ${x.id}`;
+  await sql`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values ('Shift changes', ${String(rid)}, 'Deputy roster id', 'set', ${sql.json({
+    At: { $date: new Date().toISOString() }, By: me.name, Action: "Cancelled offer", Person: x.was || "Open shift", School: x.school, Shift: x.shift,
+    Change: "Offer to " + (x.names as string[]).join(", ") + " cancelled", Reason: s(b.reason).slice(0, 200) || "Replacement offer cancelled", Result: "Cancelled in Deputy (AMA OS Replacements); shift now " + now } as never)}, ${me.name})`.catch(() => {});
+  return { ok: true, msg: "Offer cancelled in Deputy. The shift is now " + now + "." };
 }

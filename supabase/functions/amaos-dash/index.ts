@@ -535,6 +535,7 @@ Deno.serve(async (req) => {
       if (op === "types") return json(await R.replTypes(me, x));
       if (op === "cfg") return json(await R.replCfg(me, x));
       if (op === "offer") return json(await R.replOffer(me, x));
+      if (op === "cancel") return json(await R.replCancel(me, x));
       return json({ ok: false, error: "Unknown." });
     }
     if (b.act === "migration") { // 8 Dec 2026 (Mark): the live progress bar at the top of AMA OS, Mark and Tate only
