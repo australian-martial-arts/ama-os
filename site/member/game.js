@@ -184,6 +184,8 @@
     const kid = o.kid, KEY = 'amaDQ_' + kid.id, today = ymd();
     let L0 = {}; try { L0 = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) {}
     const local = Object.assign({ fighter: 'you', designs: [] }, L0), keep = () => { try { localStorage.setItem(KEY, JSON.stringify(local)); } catch (e) {} };
+    // 9 Dec 2026 (Tate): say why a bought special isn't the one used (it needs a higher real belt), 
+    const spNote = (me, ok) => { if (!ok) toast(MOVENAME[me.sp] + ' works at ' + BELTS[MOVEBELT[me.sp]][0] + ' belt. Your special is the ' + MOVENAME.kick.toLowerCase() + ' for now.'); };
     const toast = (t) => { const d = document.createElement('div'); d.className = 'dq-toast'; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 2800); };
     const done = () => Object.keys(G.best).filter((k) => k.startsWith('level:')).length;
     const gameLvl = () => { let i = 0; LEVELS.forEach((l, k) => { if (done() >= l[1]) i = k; }); return i; };
@@ -428,6 +430,7 @@
       const cv = stage.querySelector('canvas'), g = cv.getContext('2d'), dpr = Math.min(2, window.devicePixelRatio || 1);
       const size = () => { const w = cv.clientWidth || 800; cv.width = Math.round(w * dpr); cv.height = Math.round(w / 2 * dpr); };
       size(); const ro = new ResizeObserver(size); ro.observe(cv);
+      spNote(me, spOk);
       const F = { L, keys: {}, a: mkF({ ...me, sp: spOk ? me.sp : 'kick' }, 220, 1, beltFor(me), false), b: mkF(oc, 580, -1, L.belt, true), time: 45, sparks: [], fx: [], orbs: [], orbT: 5, hs: 0, intro: 1.1, slow: 0, clock: 0, tap: {}, shake: 0, end: null, t0: performance.now(), last: performance.now(), ro, g, cv };
       F.b.hp = F.b.max = L.hp; fight = F;
       const press = (k, on) => { if (on && (k === 'left' || k === 'right')) { const n = performance.now(); if (n - (F.tap[k] || 0) < 260) dash(F.a, k === 'right' ? 1 : -1, F); F.tap[k] = n; }
@@ -547,6 +550,7 @@
       const cv = stage.querySelector('canvas'), g = cv.getContext('2d'), dpr = Math.min(2, window.devicePixelRatio || 1);
       const size = () => { const w = cv.clientWidth || 800; cv.width = Math.round(w * dpr); cv.height = Math.round(w / 2 * dpr); };
       size(); const ro = new ResizeObserver(size); ro.observe(cv);
+      spNote(me, spOk);
       const R = { rush: 1, L: { dummy: false, boss: false }, keys: {}, a: mkF({ ...me, sp: spOk ? me.sp : 'kick' }, W / 2, 1, beltFor(me), false), en: [], wave: 0, left: 0, spawnT: 0, brk: 0, score: 0, ko: 0, chain: 0,
         sparks: [], fx: [], orbs: [], hs: 0, intro: 1.1, slow: 0, clock: 0, tap: {}, shake: 0, end: null, last: performance.now(), ro, g, cv, best };
       fight = R; rushWave(R);
@@ -702,7 +706,7 @@
         groups.map(([k, t]) => '<h3 style="margin-top:12px">' + t + '</h3><div class="dq-cards">' + Object.entries(G.shop).filter(([, it]) => it.kind === k).map(([id, it]) => { const has = owns(id), on = G.wear && G.wear[k] === id, mvLk = k === 'move' && MOVEBELT[it.v] > G.belt;
           return '<div class="dq-card' + (on ? ' hot' : '') + '"><b>' + (k === 'gi' || k === 'band' ? '<span class="dq-sw" style="background:' + it.v + '"></span> ' : '') + esc(it.t) + '</b><span class="s">' + (it.needs ? (it.needs === 'practice' ? 'Send a practice video to unlock' : 'Train 4 weeks in a row to unlock') : it.c + ' coins') + (mvLk ? ' · works at ' + BELTS[MOVEBELT[it.v]][0] + ' belt' : '') + '</span><div style="margin-top:8px">' +
             (on ? '<span class="dq-lock" style="color:var(--gold)">Wearing</span>' : has ? '<button class="dq-btn alt" data-wear="' + id + '">Use</button>' : it.needs ? lock('Real life') : '<button class="dq-btn gold" data-buy="' + id + '"' + (G.coins < it.c ? ' disabled' : '') + '>Buy</button>') + '</div></div>'; }).join('') + '</div>').join('');
-      stage.querySelectorAll('[data-buy]').forEach((b) => { b.onclick = async () => { b.disabled = true; const r = await api('shop', { item: b.dataset.buy }).catch(() => null); if (r && r.ok && !r.preview) { G.owned.push(b.dataset.buy); after(r); toast('Bought!'); } else toast(r && (r.note || r.error) || 'No internet just now.'); shop(); }; });
+      stage.querySelectorAll('[data-buy]').forEach((b) => { b.onclick = async () => { const it0 = G.shop[b.dataset.buy]; if (it0 && it0.kind === 'move' && MOVEBELT[it0.v] > G.belt && !confirm(it0.t + ' only works once you reach ' + BELTS[MOVEBELT[it0.v]][0] + ' belt in real life. Until then your special is the front snap kick. Buy it now anyway?')) return; b.disabled = true; const r = await api('shop', { item: b.dataset.buy }).catch(() => null); if (r && r.ok && !r.preview) { G.owned.push(b.dataset.buy); after(r); toast('Bought!'); } else toast(r && (r.note || r.error) || 'No internet just now.'); shop(); }; });
       stage.querySelectorAll('[data-wear]').forEach((b) => { b.onclick = async () => { const id = b.dataset.wear, r = await api('wear', { item: id }).catch(() => null); if (r && r.ok) { G.wear = Object.assign({}, G.wear, { [G.shop[id].kind]: id }); } else toast(r && r.error || 'No internet just now.'); shop(); }; });
     }
 
