@@ -283,7 +283,7 @@ export async function promoToday(school: string) {
 
 /** 9 Dec 2026 (Mark): which GHL course and membership endpoints AMA's connection can read (status, keys and names only). Read only. */
 export async function ghlProbe() {
-  const paths = ["/courses", "/courses/", "/memberships", "/memberships/products", "/membership/products", "/products/", "/courses/products", "/offers"];
+  const paths = ["/medias/files?type=file&limit=100&sortBy=createdAt&sortOrder=desc", "/medias/files?type=folder&limit=100", "/courses/"];
   const out: Record<string, unknown>[] = [];
   for (const p of paths) {
     const u = new URL(BASE + p); u.searchParams.set("locationId", LOCATION); u.searchParams.set("altId", LOCATION); u.searchParams.set("altType", "location");
