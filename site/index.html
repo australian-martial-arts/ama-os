@@ -222,6 +222,17 @@
     .rp-o { padding: 12px 16px; border-top: 1px solid var(--line); } .rp-o:first-child { border-top: 0; } .rp-o .l1 { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; } .rp-o .l1 span { color: var(--ink-3); font-size: 13px; white-space: nowrap; }
     .rp-o .l2 { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; font-size: 13.5px; color: var(--ink-2); } .rp-o .l2 i { font-style: normal; color: var(--ink-3); }
     .rp-o .l2 .yes { color: var(--green); font-weight: 700; } .rp-o .l2 .no { color: var(--err); } .rp-o .l2 .seen i { color: #2a6db5; }
+    .rp-tabs { display: flex; gap: 22px; overflow-x: auto; scrollbar-width: none; white-space: nowrap; border-bottom: 1px solid var(--line); margin: 6px 0 16px; } .rp-tabs button { background: none; border: 0; border-bottom: 2px solid transparent; padding: 8px 0 10px; margin-bottom: -1px; font: inherit; font-size: 15px; font-weight: 600; color: var(--ink-3); cursor: pointer; }
+    .rp-tabs button[aria-pressed="true"] { color: var(--ink); border-bottom-color: var(--green); } .rp-tabs span { display: inline-block; min-width: 20px; padding: 0 6px; border-radius: 999px; background: var(--green); color: #fff; font-size: 12px; line-height: 20px; text-align: center; margin-left: 4px; }
+    .rp-q2 { width: 100%; border: 1px solid var(--line); border-radius: 12px; padding: 11px 14px; font: inherit; font-size: 15px; background: var(--panel); color: var(--ink); margin-bottom: 12px; }
+    .rp-days { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 12px; scrollbar-width: none; } .rp-days::-webkit-scrollbar { display: none; }
+    .rp-days button { flex: none; min-width: 74px; text-align: left; border: 1px solid var(--line); background: var(--panel); border-radius: 12px; padding: 8px 12px; font: inherit; color: var(--ink); cursor: pointer; }
+    .rp-days button b { display: block; font-size: 14px; } .rp-days button small { display: block; font-size: 12px; color: var(--ink-3); margin-top: 1px; white-space: nowrap; }
+    .rp-days button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--panel); } .rp-days button[aria-pressed="true"] small { color: inherit; opacity: .7; }
+    .rp-row .w { min-width: 0; } .rp-row .w small { display: block; margin: 1px 0 0 !important; } .rp-row { align-items: center; padding: 11px 16px; border-top: 1px solid var(--line); } .rp-row:first-child { border-top: 0; } .rp-row em.on { color: var(--green); font-weight: 700; }
+    .rp-o .l1 small { display: block; font-size: 13px; color: var(--ink-3); margin-top: 1px; } .rp-o.old { padding: 10px 16px; } .rp-o.old b { font-weight: 600; color: var(--ink-2); }
+    .rp-o .l3 { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; } .rp-o .l3 .rp-x { margin: 0; }
+    .rp-tag { font-size: 12px; font-weight: 700; border-radius: 999px; padding: 3px 10px; white-space: nowrap; background: var(--panel-2); color: var(--ink-3) !important; } .rp-tag.yes { background: #e6f6ec; color: #14532d !important; } .rp-tag.live { background: var(--warn-bg); color: var(--gold-ink) !important; } .rp-tag.no { color: var(--err) !important; }
     .rp-x { background: none; border: 0; padding: 0; font: inherit; font-size: 13px; color: var(--err); cursor: pointer; margin-top: 6px; } .rp-done { font-size: 12.5px; font-weight: 700; color: var(--green); } .rp-can { font-size: 12.5px; color: var(--ink-3); }
     .rp-ty { display: grid; grid-template-columns: 1fr auto; gap: 0; align-items: stretch; } .rp-ty > div { display: flex; align-items: center; } .rp-ty > div { padding: 8px 16px; border-top: 1px solid var(--line); } .rp-ty > div:nth-child(-n+2) { border-top: 0; } .rp-ty .seg2 { display: flex; gap: 4px; }
     .rp-ty .seg2 button { border: 1px solid var(--line-2); background: none; border-radius: 999px; padding: 4px 10px; font: inherit; font-size: 12.5px; font-weight: 600; color: var(--ink-3); cursor: pointer; } .rp-ty .seg2 button[aria-pressed="true"] { background: var(--chip-on); border-color: var(--chip-on); color: #111; }
@@ -282,6 +293,7 @@
       .bar img { width: 40px; height: 40px; } .bar .brand { font-size: 20px; } .bar form { order: 9; flex-basis: 100%; } .bar .me { display: none; }
       .trial { grid-template-columns: 70px 1fr; } .trial > :last-child { grid-column: 2; justify-self: start; }
       .nc b, .wc b { font-size: 24px; }
+      .rp-tabs { gap: 14px; } .rp-tabs button { font-size: 14px; } .rp-ty { grid-template-columns: 1fr; } .rp-ty > div:nth-child(odd) { padding-bottom: 0; } .rp-ty > div:nth-child(even) { border-top: 0; padding-top: 6px; } .rp-ty > div:nth-child(2) { border-top: 0; }
       .hm-top { grid-template-columns: 1fr; gap: 12px; } .hw-s b { font-size: 20px; } .hw-s { padding-left: 8px; } .hw-s span { font-size: 12px; }
       .tc-head { gap: 8px; } .tc-head h3 { flex-basis: 100%; } .tc-seg, .tc-loc { flex: 1 1 100%; } .tc-seg button { flex: 1; padding: 7px 4px; white-space: nowrap; }
       .box.tcard { padding: 14px; } .hm-c { padding: 14px 16px 8px; } .trial { grid-template-columns: 62px 1fr; padding: 10px 12px; gap: 8px; } .tright .st, .tright .chip { padding: 4px 10px; }
@@ -1290,7 +1302,7 @@
     /* 9 Dec 2026 (Tate): Replacements. Pick the shift that needs covering, pick a type of teacher (Little Dragons, Outside, Admin):
        everyone of that type shows, ticked (not anyone already working then or on leave). Untick anyone already asked, then offer the
        shift in Deputy: they get a notification in the Deputy app and the first to accept gets it. Teachers' types are set at the bottom. */
-    var RPL = { d: null, sel: 0, type: '', off: {}, q: '', msg: '', types: false, set: false, busy: false };
+    var RPL = { d: null, sel: 0, type: '', off: {}, q: '', msg: '', types: false, set: false, busy: false, view: 'cover', day: '' };
     function rplApi(b) { return api('amaos-dash', Object.assign({ act: 'repl' }, b)).catch(function () { return { ok: false, error: 'No answer just now.' }; }); }
     // 9 Dec 2026: the last copy shows at once (kept on this device), then the server's answer replaces it
     function loadRepl() { var el = $('tabRepl'), K = 'amaosDash:repl';
@@ -1308,18 +1320,30 @@
     function drawRepl() {
       var el = $('tabRepl'), j = RPL.d, boss = /^(mark|tate)$/.test(ME.first), T = j.types, sh = j.shifts.filter(function (x) { return x.id === RPL.sel; })[0], h = '';
       var nSet = j.people.filter(function (p) { return p.types.length; }).length;
-      h += '<div class="rp-top"><h2 class="sec">Replacements</h2><div class="rp-tl"><button type="button" id="rplTy" aria-pressed="' + !!RPL.types + '">Teacher types</button>' + (boss ? '<button type="button" id="rplSet" aria-pressed="' + !!RPL.set + '">Settings</button>' : '') + '</div></div>';
-      h += '<p class="rp-sub">Pick a shift, choose who can cover, and Deputy offers it to them. First to accept gets it.</p>';
-      if (!j.on) h += '<p class="rp-off">Sending is off until Mark approves the message staff receive.</p>';
+      // 9 Dec 2026 (Tate: still crowded): two tabs (Find cover / Offers), one day of shifts at a time, types and settings behind the menu
+      var liveN = j.log.filter(function (x) { return /^Offered/.test(x.result) && !x.taken_by && !x.cancelled_at; }).length;
+      RPL.types = RPL.view === 'types'; RPL.set = RPL.view === 'set' && boss;
+      h += '<h2 class="sec" style="margin-bottom:2px">Replacements</h2>';
+      h += '<div class="rp-tabs"><button type="button" data-rplv="cover" aria-pressed="' + (RPL.view === 'cover') + '">Find cover</button><button type="button" data-rplv="offers" aria-pressed="' + (RPL.view === 'offers') + '">Offers' + (liveN ? ' <span>' + liveN + '</span>' : '') + '</button>' +
+        '<button type="button" data-rplv="types" aria-pressed="' + RPL.types + '">Teacher types</button>' + (boss ? '<button type="button" data-rplv="set" aria-pressed="' + RPL.set + '">Settings</button>' : '') + '</div>';
+      if (!j.on && RPL.view === 'cover') h += '<p class="rp-off">Sending is off until Mark approves the message staff receive.</p>';
       if (RPL.set && boss) h += '<div class="rp-card rp-set"><label class="rp-p" style="padding:0"><input type="checkbox" id="rplOn"' + (j.on ? ' checked' : '') + '><span><b>Offers can be sent</b> <small>only once Mark has approved the message</small></span></label>' +
         '<p class="rp-lab" style="margin:14px 0 0">Message staff receive <span style="font-weight:400">({area}, {school} and {when} are filled in; no emoji)</span></p><textarea id="rplTxt" rows="3">' + esc(j.msg) + '</textarea>' +
         '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><small class="rp-can">If SMS is on in Deputy, Deputy may also text it (charged by Deputy).</small><button type="button" class="chip" id="rplSave">Save message</button></div></div>';
-      if (RPL.types) h += '<p class="rp-sec">Teacher types · ' + nSet + ' of ' + j.people.length + ' set</p><div class="rp-card"><div class="rp-ty">' + j.people.map(function (p) { return '<div>' + esc(p.name) + '</div><div class="seg2">' + Object.keys(T).map(function (t) { return '<button type="button" data-rplty="' + p.id + ':' + t + '" aria-pressed="' + (p.types.indexOf(t) > -1) + '">' + esc(T[t]) + '</button>'; }).join('') + '</div>'; }).join('') + '</div></div>';
-      if (!sh) {
-        var q = RPL.q.trim().toLowerCase(), list = j.shifts.filter(function (x) { return !q || (x.who + ' ' + x.school + ' ' + x.area + ' ' + x.note).toLowerCase().indexOf(q) > -1; }), day = '';
-        h += '<div class="rp-card"><input class="rp-q" id="rplQ" placeholder="Search a name or school" value="' + esc(RPL.q) + '">';
-        h += list.slice(0, 150).map(function (x) { var d = x.when.split(',')[0], hd = d !== day ? '<div class="rp-day">' + esc(d) + '</div>' : ''; day = d;
-          return hd + '<button type="button" class="rp-row" data-rpls="' + x.id + '"><span class="t">' + esc((x.when.split(', ')[1] || '').split('–')[0]) + '</span><span><b>' + esc(x.who) + '</b><small>' + esc(x.school + (x.area && x.area !== 'Staff' ? ' · ' + x.area : '') + (x.note ? ' · ' + x.note : '')) + '</small></span>' + (x.open ? '<em>Open</em>' : '<em></em>') + '</button>'; }).join('') || '<p class="rp-sub" style="padding:16px;margin:0">No shifts match.</p>';
+      if (RPL.types) h += '<p class="rp-sec">' + nSet + ' of ' + j.people.length + ' set. Tap to switch a type on or off.</p><div class="rp-card"><div class="rp-ty">' + j.people.map(function (p) { return '<div>' + esc(p.name) + '</div><div class="seg2">' + Object.keys(T).map(function (t) { return '<button type="button" data-rplty="' + p.id + ':' + t + '" aria-pressed="' + (p.types.indexOf(t) > -1) + '">' + esc(T[t]) + '</button>'; }).join('') + '</div>'; }).join('') + '</div></div>';
+      var offered = {}; j.log.forEach(function (x) { if (/^Offered/.test(x.result) && !x.taken_by && !x.cancelled_at) offered[x.roster_id] = 1; });
+      if (RPL.view !== 'cover') { /* offers drawn below; types and settings above */ }
+      else if (!sh) {
+        var days = []; j.shifts.forEach(function (x) { if (days.indexOf(x.day) < 0) days.push(x.day); });
+        if (days.indexOf(RPL.day) < 0) RPL.day = days[0] || '';
+        var q = RPL.q.trim().toLowerCase(), list = j.shifts.filter(function (x) { return q ? (x.who + ' ' + x.school + ' ' + x.area + ' ' + x.note).toLowerCase().indexOf(q) > -1 : x.day === RPL.day; }), day = '';
+        var today = new Date(), ymdL = function (d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }, t0 = ymdL(today), t1 = ymdL(new Date(today.getTime() + 864e5));
+        var dl = function (d) { if (d === t0) return ['Today', '']; if (d === t1) return ['Tomorrow', '']; var x = new Date(d + 'T12:00:00'); return [x.toLocaleDateString('en-AU', { weekday: 'short' }), x.getDate() + ' ' + x.toLocaleDateString('en-AU', { month: 'short' })]; };
+        h += '<input class="rp-q2" id="rplQ" placeholder="Search a name or school" value="' + esc(RPL.q) + '">';
+        if (!q) h += '<div class="rp-days">' + days.map(function (d) { var L = dl(d), n = j.shifts.filter(function (x) { return x.day === d; }).length; return '<button type="button" data-rpld="' + d + '" aria-pressed="' + (d === RPL.day) + '"><b>' + L[0] + '</b><small>' + (L[1] ? L[1] + ' · ' : '') + n + '</small></button>'; }).join('') + '</div>';
+        h += '<div class="rp-card">';
+        h += list.slice(0, 150).map(function (x) { var d = x.when.split(',')[0], hd = q && d !== day ? '<div class="rp-day">' + esc(d) + '</div>' : ''; day = d;
+          return hd + '<button type="button" class="rp-row" data-rpls="' + x.id + '"><span class="t">' + esc((x.when.split(', ')[1] || '').split('–')[0]) + '</span><span class="w"><b>' + esc(x.who) + '</b><small>' + esc(x.school + (x.area && x.area !== 'Staff' && x.area !== 'General' ? ' · ' + x.area : '')) + '</small></span>' + (offered[x.id] ? '<em class="on">Offered</em>' : x.open ? '<em>Open</em>' : '<em>›</em>') + '</button>'; }).join('') || '<p class="rp-sub" style="padding:16px;margin:0">No shifts match.</p>';
         h += '</div>';
       } else {
         h += '<div class="rp-card"><div class="rp-h"><button type="button" class="rp-back" id="rplBack">‹ All shifts</button><h3>' + esc(sh.who) + '</h3><p>' + esc(sh.when) + ' · ' + esc(sh.school) + (sh.area && sh.area !== 'Staff' ? ' ' + esc(sh.area) : '') + (sh.note ? ' · ' + esc(sh.note) : '') + '</p></div><div class="rp-b">';
@@ -1331,12 +1355,18 @@
           return '<label class="rp-p' + (on ? '' : ' dim') + '"><input type="checkbox" data-rplp="' + p.id + '"' + (on ? ' checked' : '') + '><span>' + esc(p.name) + (why ? ' <small>' + esc(why) + '</small>' : '') + '</span></label>'; }).join('') + '</div>';
         h += '</div>' + (P.length ? '<div class="rp-foot"><button type="button" class="btn" id="rplGo"' + (!n || !j.on || RPL.busy ? ' disabled' : '') + '>' + (RPL.busy ? 'Sending…' : 'Offer to ' + n) + '</button><span class="rp-can">Untick anyone already asked.</span><p class="msg" id="rplMsg">' + esc(RPL.msg) + '</p></div>' : (RPL.msg ? '<div class="rp-foot"><p class="msg" id="rplMsg">' + esc(RPL.msg) + '</p></div>' : '')) + '</div>';
       }
-      var RST = { '': 'waiting', sent: 'not opened', seen: 'seen', declined: 'declined', accepted: 'accepted' }, CL = { seen: 'seen', declined: 'no', accepted: 'yes' };
-      if (j.log.length) h += '<p class="rp-sec">Offers</p><div class="rp-card">' + j.log.map(function (x) { var live = /^Offered/.test(x.result) && !x.taken_by && !x.cancelled_at, sent = /^Offered/.test(x.result);
-        return '<div class="rp-o"><div class="l1"><div><b>' + esc(x.shift) + '</b> <span class="rp-can">' + esc(x.school) + (x.was ? ', was ' + esc(x.was) : '') + '</span></div><span>' +
-          (x.taken_by ? '<span class="rp-done">Taken by ' + esc(x.taken_by) + '</span>' : x.cancelled_at ? 'Cancelled' : !sent ? '<span style="color:var(--err)">Not sent</span>' : 'by ' + esc(x.by_name)) + '</span></div>' +
-          (sent && (x.seen || []).length ? '<div class="l2">' + x.seen.map(function (p) { return '<span class="' + (CL[p.st] || '') + '">' + esc(p.name.split(' ')[0]) + ' <i>' + (RST[p.st] || RST['']) + '</i></span>'; }).join('') + '</div>' : !sent ? '<div class="l2">' + esc(x.result) + '</div>' : '') +
-          (live ? '<button type="button" class="rp-x" data-rplx="' + x.id + '">Cancel offer</button>' : '') + '</div>'; }).join('') + '</div>';
+      if (RPL.view === 'offers') {
+        // Deputy says per person only "waiting" (hasn't answered) or "declined"; it doesn't record whether someone opened the offer
+        var row = function (x) { var live = /^Offered/.test(x.result) && !x.taken_by && !x.cancelled_at, sent = /^Offered/.test(x.result);
+          var st = x.taken_by ? '<span class="rp-tag yes">Taken by ' + esc(x.taken_by.split(' ')[0]) + '</span>' : x.cancelled_at ? '<span class="rp-tag">Cancelled</span>' : !sent ? '<span class="rp-tag no">Not sent</span>' : '<span class="rp-tag live">Waiting</span>';
+          var ppl = live ? '<div class="l2">' + (x.seen || []).map(function (p) { var dn = p.st === 'declined'; return '<span class="' + (dn ? 'no' : '') + '">' + esc(p.name.split(' ')[0]) + (dn ? ' <i>declined</i>' : '') + '</span>'; }).join('') + '</div>' : !sent ? '<div class="l2">' + esc(x.result) + '</div>' : '';
+          return '<div class="rp-o' + (live ? '' : ' old') + '"><div class="l1"><div><b>' + esc(x.shift) + '</b><small>' + esc(x.school) + (x.was ? ' · was ' + esc(x.was) : '') + '</small></div>' + st + '</div>' + ppl +
+            (live ? '<div class="l3"><span class="rp-can">Sent to ' + (x.seen || []).length + ' by ' + esc(x.by_name) + '</span><button type="button" class="rp-x" data-rplx="' + x.id + '">Cancel offer</button></div>' : '') + '</div>'; };
+        var lv = j.log.filter(function (x) { return /^Offered/.test(x.result) && !x.taken_by && !x.cancelled_at; }), done = j.log.filter(function (x) { return lv.indexOf(x) < 0; });
+        h += lv.length ? '<div class="rp-card">' + lv.map(row).join('') + '</div>' : '<p class="rp-sub">No offers waiting.</p>';
+        if (done.length) h += '<p class="rp-sec">Earlier</p><div class="rp-card">' + done.map(row).join('') + '</div>';
+        h += '<p class="rp-can" style="margin:-6px 2px 0">Names with nothing next to them haven’t answered yet. Deputy doesn’t say whether someone has opened an offer. Once someone accepts, the shift is theirs and no one else can take it.</p>';
+      }
       el.innerHTML = h;
       var qi = $('rplQ'); if (qi) qi.oninput = function () { RPL.q = this.value; var c = this.selectionStart; drawRepl(); var i = $('rplQ'); i.focus(); try { i.setSelectionRange(c, c); } catch (e) { } };
     }
@@ -1346,9 +1376,9 @@
         var cx = t.closest('[data-rplx]'); if (cx) { var o = j.log.filter(function (x) { return String(x.id) === cx.dataset.rplx; })[0]; if (!o || !confirm('Cancel the offer for ' + o.shift + '? The people offered it can no longer accept it in Deputy.')) return;
           cx.disabled = true; cx.textContent = 'Cancelling…'; rplApi({ op: 'cancel', id: o.id }).then(function (r) { alert(r && r.ok ? r.msg : ((r && r.error) || 'Not cancelled.')); loadRepl(); }); return; }
         if (t.closest('#rplBack')) { RPL.sel = 0; RPL.msg = ''; drawRepl(); return; }
+        var vv = t.closest('[data-rplv]'); if (vv) { RPL.view = vv.dataset.rplv; RPL.sel = 0; RPL.msg = ''; drawRepl(); return; }
+        var dd = t.closest('[data-rpld]'); if (dd) { RPL.day = dd.dataset.rpld; drawRepl(); return; }
         var ty = t.closest('[data-rplt]'); if (ty) { RPL.type = ty.dataset.rplt; RPL.off = {}; drawRepl(); return; }
-        if (t.closest('#rplTy')) { RPL.types = !RPL.types; drawRepl(); return; }
-        if (t.closest('#rplSet')) { RPL.set = !RPL.set; drawRepl(); return; }
         var st = t.closest('[data-rplty]'); if (st) { var bits = st.dataset.rplty.split(':'), p = j.people.filter(function (x) { return x.id === +bits[0]; })[0]; if (!p) return;
           var nt = p.types.indexOf(bits[1]) > -1 ? p.types.filter(function (x) { return x !== bits[1]; }) : p.types.concat([bits[1]]), was = p.types; p.types = nt; drawRepl();
           rplApi({ op: 'types', id: p.id, types: nt }).then(function (r) { if (!r || !r.ok) { p.types = was; drawRepl(); alert((r && r.error) || 'Not saved.'); } }); return; }

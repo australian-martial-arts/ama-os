@@ -22,11 +22,11 @@ export async function dep(path: string, init: RequestInit = {}): Promise<unknown
   return j;
 }
 /** 9 Dec 2026 (Tate): a Deputy management v2 call (path after /api/management/v2/), e.g. shifts/offers:notify. Same token and host as dep(). */
-export async function depV2(path: string, body: unknown): Promise<Record<string, unknown>> {
+export async function depV2(path: string, body: unknown, method = "POST"): Promise<Record<string, unknown>> {
   const tok = (await key("DEPUTY_TOKEN")).replace(/^(Bearer|OAuth)\s+/i, "");
   if (!tok) throw new Error("Deputy isn't connected to AMA OS (no DEPUTY_TOKEN secret).");
   const host = ((await key("DEPUTY_HOST")) || DEFAULT_HOST).replace(/^https?:\/\//, "").replace(/\/.*$/, "");
-  const go = (scheme: string) => fetch("https://" + host + "/api/management/v2/" + path, { method: "POST", body: JSON.stringify(body), signal: AbortSignal.timeout(25000),
+  const go = (scheme: string) => fetch("https://" + host + "/api/management/v2/" + path, { method, body: method === "GET" ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(25000),
     headers: { Authorization: scheme + " " + tok, "Content-Type": "application/json", Accept: "application/json" } });
   let r = await go(SCHEME);
   if (r.status === 401 || r.status === 403) { const o = SCHEME === "Bearer" ? "OAuth" : "Bearer", r2 = await go(o); if (r2.ok) SCHEME = o; r = r2; }
