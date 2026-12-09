@@ -270,3 +270,11 @@ async function clockOut(emp: number, live: { id: number; start: number; unit: nu
   }
   return { ok: true, msg: "Clocked out at " + hm(now) + "." + extra };
 }
+
+/** 9 Dec 2026 (Tate): is this person working today? Rostered today or clocked in today in Deputy (first name, as AMA OS staff are
+ *  mostly first names). Uses the shared 1-minute copy of today's roster. */
+export async function workingToday(first: string) {
+  const f = nk(first).split(" ")[0]; if (!f) return false;
+  const m = await meta(), d = await today(), ids = new Set(m.people.filter((p) => nk(p.name).split(" ")[0] === f).map((p) => p.id));
+  return d.ro.some((r) => ids.has(Number(r.Employee))) || d.ts.some((t) => ids.has(Number(t.Employee)));
+}
