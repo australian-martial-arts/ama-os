@@ -124,6 +124,19 @@
     '.dq-acts2{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:10px}.dq-canvas{flex-direction:column}.dq-opts{max-height:620px;overflow:auto}.dq-opts input[type=text]{width:100%;font:inherit;font-size:16px;padding:10px 12px;border-radius:10px;border:2px solid var(--ln);background:var(--p);color:var(--ink);margin:6px 0 12px}' +
     '.dq-gal div{position:relative;cursor:pointer}.dq-del{position:absolute;top:2px;right:2px;width:24px;height:24px;border-radius:50%;background:#000a!important;color:#fff!important;font-size:16px;line-height:1}' +
     '.dq-gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px;margin-top:10px}.dq-gal div{background:#0e0e2a;border-radius:10px;padding:4px;text-align:center;font-size:12px;color:var(--sub)}.dq-gal svg{width:100%;aspect-ratio:1;display:block}' +
+    /* 9 Dec 2026 (Tate: "make the game feel like a full app"): inside the Member Hub the game takes the whole screen, with its own top bar and tab bar */
+    '.dq.app{border-radius:0;min-height:100dvh;padding:0 12px calc(84px + env(safe-area-inset-bottom));background:radial-gradient(120% 60% at 50% 0,#2a2366 0,#141432 55%,#0d0d26 100%)}' +
+    '.dq-bar{position:sticky;top:0;z-index:40;display:flex;align-items:center;gap:10px;margin:0 -12px 10px;padding:max(10px,env(safe-area-inset-top)) 12px 10px;background:#141432e8;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border-bottom:1px solid #ffffff14}' +
+    '.dq-x{width:42px;height:42px;border-radius:12px;background:var(--p);border:1px solid var(--ln);display:grid;place-items:center;flex:none}.dq-x svg{display:block}' +
+    '.dq-ttl{flex:1;font:24px/1 "Lilita One",system-ui,sans-serif;letter-spacing:.02em;background:linear-gradient(#fff3b0,#ffc83d 60%,#f59e0b);-webkit-background-clip:text;background-clip:text;color:transparent;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+    '.dq-ttl small{display:block;font:800 12px/1.2 Nunito,system-ui,sans-serif;color:var(--sub);-webkit-text-fill-color:var(--sub);letter-spacing:0;margin-top:3px}' +
+    '.dq-kids{display:flex;gap:6px;flex:none}.dq-kid{padding:6px 11px;border-radius:999px;background:var(--p);border:1px solid var(--ln);font-weight:800;font-size:14px;min-height:36px}.dq-kid.on{background:var(--gold);color:#2a1d00;border-color:var(--gold)}' +
+    '.dq.app .dq-tabs{position:fixed;left:0;right:0;bottom:0;z-index:45;margin:0;gap:4px;flex-wrap:nowrap;justify-content:center;padding:6px 8px calc(6px + env(safe-area-inset-bottom));background:#101030f2;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border-top:1px solid #ffffff1a}' +
+    '.dq.app .dq-tab{flex:1;max-width:150px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px;font-size:12px;min-height:54px;background:none;border:0;color:var(--sub);border-radius:14px}' +
+    '.dq.app .dq-tab i{font-style:normal;font-size:22px;line-height:1;filter:grayscale(.4)}.dq.app .dq-tab.on{background:#ffc83d22;color:var(--gold)}.dq.app .dq-tab.on i{filter:none;transform:scale(1.12)}' +
+    '.dq.app.fighting .dq-tabs{display:none}.dq.app.fighting{padding-bottom:calc(16px + env(safe-area-inset-bottom))}' +
+    '.dq.app #dqStage{animation:dqIn .22s ease-out}@keyframes dqIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}' +
+    '@media (min-width:760px){.dq.app{padding-left:24px;padding-right:24px}.dq.app .dq-bar{margin:0 -24px 12px;padding-left:24px;padding-right:24px}}' +
     '.dq-toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--gold);color:#2a1d00;font-weight:800;padding:11px 16px;border-radius:12px;z-index:99;max-width:90vw;text-align:center}' +
     '@media(max-width:760px){.dq-studio{grid-template-columns:minmax(0,1fr)}}@media(max-width:480px){.dq-k{height:56px}.dq{padding:10px}}' +
     '</style>';
@@ -233,14 +246,22 @@
     }
     const beltFor = (c) => c.id === 'you' ? G.belt : 8;
     const api = (act, b) => o.api(act, Object.assign({ member: kid.id }, b || {}));
-    root.innerHTML = CSS + '<div class="dq"><div class="dq-top" id="dqTop"></div><div class="dq-tabs">' + [['play', 'Play'], ['fighters', 'Fighters'], ['shop', 'Shop'], ['studio', 'Design studio']].map((t) => '<button class="dq-tab" data-t="' + t[0] + '">' + t[1] + '</button>').join('') + '</div><div id="dqStage"></div></div>';
+    const APP = !!o.app, KIDS = o.kids || [];
+    const bar = APP ? '<div class="dq-bar"><button class="dq-x" id="dqExit" aria-label="Back to the Member Hub"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12.5 4 6.5 10l6 6"/></svg></button>' +
+      '<div class="dq-ttl">Dojo Quest<small>' + esc((kid.name || '').split(' ')[0]) + '\u2019s game</small></div>' +
+      (KIDS.length > 1 ? '<div class="dq-kids">' + KIDS.map((k) => '<button class="dq-kid' + (k.id === kid.id ? ' on' : '') + '" data-dqkid="' + esc(k.id) + '">' + esc(String(k.name || '').split(' ')[0]) + '</button>').join('') + '</div>' : '') + '</div>' : '';
+    const TABI = { play: '&#9876;&#65039;', fighters: '&#129355;', shop: '&#128717;&#65039;', studio: '&#127912;' };
+    root.innerHTML = CSS + '<div class="dq' + (APP ? ' app' : '') + '">' + bar + '<div class="dq-top" id="dqTop"></div><div class="dq-tabs">' + [['play', 'Play'], ['fighters', 'Fighters'], ['shop', 'Shop'], ['studio', APP ? 'Studio' : 'Design studio']].map((t) => '<button class="dq-tab" data-t="' + t[0] + '">' + (APP ? '<i>' + TABI[t[0]] + '</i>' : '') + t[1] + '</button>').join('') + '</div><div id="dqStage"></div></div>';
+    const dqEl = root.querySelector('.dq'), fighting = (on) => dqEl.classList.toggle('fighting', !!on);
+    if (APP) { root.querySelector('#dqExit').onclick = () => { stop(); if (o.onExit) o.onExit(); };
+      root.querySelectorAll('[data-dqkid]').forEach((b) => { b.onclick = () => { if (b.dataset.dqkid !== kid.id && o.onKid) { stop(); o.onKid(b.dataset.dqkid); } }; }); }
     const $ = (id) => root.querySelector('#' + id), stage = $('dqStage');
     root.querySelectorAll('[data-t]').forEach((b) => { b.onclick = () => go(b.dataset.t); });
     function top() {
       $('dqTop').innerHTML = '<span class="dq-chip"><span class="dq-belt" style="background:' + BELTS[G.belt][1] + '"></span>' + BELTS[G.belt][0] + ' belt</span><span class="dq-chip">Level ' + (lvl() + 1) + ' ' + LEVELS[lvl()][0] + '</span>' +
         '<span class="dq-chip" style="color:var(--gold)">&#9679; ' + G.coins + ' coins</span><span class="dq-chip">' + done() + ' levels done</span>' + (o.view ? '<span class="dq-chip" style="color:#ff9a92">Staff preview: not saved</span>' : '');
     }
-    function go(t) { if (t === 'play' && fight) { autoPage = true; scrollMe = true; } stop(); if (stage.classList.contains('dq-full')) full(false); tab = t; root.querySelectorAll('[data-t]').forEach((b) => b.classList.toggle('on', b.dataset.t === t)); ({ play, fighters, shop, studio })[t](); top(); }
+    function go(t) { if (t === 'play' && fight) { autoPage = true; scrollMe = true; } stop(); if (stage.classList.contains('dq-full')) full(false); tab = t; root.querySelectorAll('[data-t]').forEach((b) => b.classList.toggle('on', b.dataset.t === t)); ({ play, fighters, shop, studio })[t](); top(); if (APP && t !== 'play') scrollTo(0, 0); }
     function after(r) { if (r && r.coins !== undefined) G.coins = r.coins; if (r && r.stars) { toast('+' + r.stars + ' AMA Star' + (r.stars === 1 ? '' : 's') + '!'); if (o.onStars) o.onStars(); } top(); }
 
     /* ---------- levels: endless, made from the world and the level number ---------- */
@@ -320,7 +341,7 @@
         '<div class="dq-mbar"><i class="zone" id="dqZ"></i><i class="mk" id="dqMk"></i></div><button class="dq-btn gold dq-strike" id="dqStrike">STRIKE!</button><div class="dq-over" id="dqOver" hidden></div></div>' +
         '<p class="sub" style="margin:8px 0 0">Tap STRIKE (or press space) when the white marker is in the gold zone. The middle of the zone is a perfect strike for bonus coins. 3 misses and you’re out.</p>';
       const el = (id) => $(id), place = () => { el('dqZ').style.left = Z.x + '%'; el('dqZ').style.width = Z.w + '%'; }; place();
-      const F = { raf: 0, ro: { disconnect() {} }, kd: null, ku: () => {}, last: performance.now() }; fight = F;
+      const F = { raf: 0, ro: { disconnect() {} }, kd: null, ku: () => {}, last: performance.now() }; fight = F; fighting(true);
       const end = async (win) => { B.done = 1; const score = win ? (B.miss === 0 ? 3 : B.miss === 1 ? 2 : 1) : 0, bonus = win ? B.perf * 2 : 0;
         if (win) { beep(660, .12); setTimeout(() => beep(880, .18), 130); }
         const res = await save(L, win, score, bonus); if (fight !== F) return; const ov = el('dqOver'); ov.hidden = false;
@@ -546,7 +567,7 @@
       size(); const ro = new ResizeObserver(size); ro.observe(cv);
       spNote(me, spOk);
       const F = { L, keys: {}, a: mkF({ ...me, sp: spOk ? me.sp : 'kick' }, 220, 1, beltFor(me), false), b: mkF(oc, 580, -1, L.belt, true), time: L.twist === 'speed' ? 20 : 45, sparks: [], fx: [], orbs: [], orbT: L.twist === 'coins' ? 1 : 5, hs: 0, intro: tagLine ? 1.7 : 1.1, sub: tagLine, tag: L.twist === 'tag' ? 1 : 0, bonus: 0, slow: 0, clock: 0, tap: {}, shake: 0, end: null, t0: performance.now(), last: performance.now(), ro, g, cv };
-      F.b.hp = F.b.max = L.hp; F.b.scale = giant ? 1.5 : sty === 'tank' ? 1.2 : L.boss ? 1.1 : 1; fight = F;
+      F.b.hp = F.b.max = L.hp; F.b.scale = giant ? 1.5 : sty === 'tank' ? 1.2 : L.boss ? 1.1 : 1; fight = F; fighting(true);
       const press = (k, on) => { if (on && (k === 'left' || k === 'right')) { const n = performance.now(); if (n - (F.tap[k] || 0) < 260) dash(F.a, k === 'right' ? 1 : -1, F); F.tap[k] = n; }
         if (on && k === 'dash') { dash(F.a, F.keys.left ? -1 : F.keys.right ? 1 : F.a.f, F); return; }
         F.keys[k] = on; if (on && ['punch', 'kick', 'special', 'jump'].includes(k)) act(F.a, k, F); };
@@ -742,7 +763,7 @@
       spNote(me, spOk);
       const R = { rush: 1, L: { dummy: false, boss: false }, keys: {}, a: mkF({ ...me, sp: spOk ? me.sp : 'kick' }, W / 2, 1, beltFor(me), false), en: [], wave: (st0 - 1) * 5, st0, cleared: 0, shock: [], left: 0, spawnT: 0, brk: 0, score: 0, ko: 0, chain: 0,
         sparks: [], fx: [], orbs: [], hs: 0, intro: 1.1, slow: 0, clock: 0, tap: {}, shake: 0, end: null, last: performance.now(), ro, g, cv, best };
-      fight = R; rushWave(R);
+      fight = R; fighting(true); rushWave(R);
       const press = (k, on) => { if (on && (k === 'left' || k === 'right')) { const n = performance.now(); if (n - (R.tap[k] || 0) < 260) dash(R.a, k === 'right' ? 1 : -1, R); R.tap[k] = n; }
         if (on && k === 'dash') { dash(R.a, R.keys.left ? -1 : R.keys.right ? 1 : R.a.f, R); return; }
         R.keys[k] = on; if (on && (k === 'left' || k === 'right') && !R.a.dur) R.a.f = k === 'right' ? 1 : -1;
@@ -902,7 +923,7 @@
           '<p style="margin-top:14px"><button class="dq-btn gold" id="dqAgain">Try stage ' + R.stage + ' again</button> <button class="dq-btn alt" id="dqStg">Stages</button> <button class="dq-btn alt" id="dqMap">Map</button></p></div>';
         $('dqMap').onclick = () => go('play'); $('dqStg').onclick = () => rushMenu(); $('dqAgain').onclick = () => startRush(R.stage); }, 1200);
     }
-    function stop() { if (!fight) return; cancelAnimationFrame(fight.raf); fight.ro.disconnect(); removeEventListener('keydown', fight.kd); removeEventListener('keyup', fight.ku); fight = null; }
+    function stop() { fighting(false); if (!fight) return; cancelAnimationFrame(fight.raf); fight.ro.disconnect(); removeEventListener('keydown', fight.kd); removeEventListener('keyup', fight.ku); fight = null; }
     let AC = null;
     function beep(f, d) { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); const os = AC.createOscillator(), g = AC.createGain(); os.type = 'square'; os.frequency.value = f; g.gain.setValueAtTime(.04, AC.currentTime); g.gain.exponentialRampToValueAtTime(.0001, AC.currentTime + d); os.connect(g); g.connect(AC.destination); os.start(); os.stop(AC.currentTime + d); } catch (e) {} }
 

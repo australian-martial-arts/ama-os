@@ -1,0 +1,24 @@
+{
+  "id": "/member/",
+  "name": "AMA Member Hub",
+  "short_name": "AMA Hub",
+  "description": "Your child's belts, classes, grading videos, IDM and Dojo Quest.",
+  "start_url": "/member/?app=1",
+  "scope": "/member/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#c8102e",
+  "theme_color": "#c8102e",
+  "lang": "en-AU",
+  "categories": ["education", "sports", "kids"],
+  "icons": [
+    { "src": "/member/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/member/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/member/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Dojo Quest", "short_name": "Dojo Quest", "url": "/member/?app=1#play", "icons": [{ "src": "/member/icons/quest-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "My kids", "url": "/member/?app=1#kids", "icons": [{ "src": "/member/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] }
+  ]
+}
