@@ -13,6 +13,7 @@ import { efcGet, efcLoc } from "../_shared/efc.ts";
 import { groupsOf, members, type Row, s, ymdNow } from "../_shared/checkday.ts";
 import { famKey, famWallet, gameStars, starsCfg, studentGame } from "../_shared/stars.ts";
 import { key as secretKey } from "../_shared/keys.ts";
+import Anthropic from "npm:@anthropic-ai/sdk@1.18.0";
 
 const BUCKET = "amaos-member-videos";
 const BELTS = ["white", "yellow", "orange", "green", "blue", "purple", "brown", "red", "black"];
@@ -54,21 +55,31 @@ async function settings() {
 }
 // 9 Dec 2026 (Tate): the move check from the hub's Member Hub (mvAi_), same wording. Frames are JPEGs the family's phone takes from
 // the video; nothing is kept but the verdict and feedback. "achieved" signs the move off (as in the hub); instructors can change it.
-const MV_MODEL = "claude-sonnet-5-5";
+// 9 Dec 2026 (Tate): on Anthropic's SDK. The current models put their thinking before the answer, so the answer is read from the text
+// blocks (not the first block), and the reply is held to a JSON schema. A refused check falls back to Anthropic's recommended model.
+const MV_MODEL = "claude-opus-5-5";
+const MV_FORMAT: Anthropic.Beta.BetaJSONOutputFormat = { type: "json_schema", schema: { type: "object", additionalProperties: false, required: ["verdict", "feedback"],
+  properties: { verdict: { type: "string", enum: ["achieved", "work", "unclear"] }, feedback: { type: "string" } } } };
+let mvClient: Anthropic | null = null, mvKey = "";
 async function moveCheck(p: string, g: string, move: string, subs: string[], frames: string[]): Promise<{ verdict: string; feedback: string } | null> {
   const k = await secretKey("ANTHROPIC_API_KEY"); if (!k || !frames.length) return null;
-  const content: unknown[] = frames.slice(0, 10).map((f) => ({ type: "image", source: { type: "base64", media_type: "image/jpeg", data: f.replace(/^data:image\/\w+;base64,/, "") } }));
+  if (!mvClient || mvKey !== k) { mvClient = new Anthropic({ apiKey: k, timeout: 100000, maxRetries: 1 }); mvKey = k; }
+  const content: Anthropic.Beta.BetaContentBlockParam[] = frames.slice(0, 10).map((f) => ({ type: "image" as const, source: { type: "base64" as const, media_type: "image/jpeg" as const, data: f.replace(/^data:image\/\w+;base64,/, "") } }));
   content.push({ type: "text", text: "These are " + content.length + " frames, in order, from a short video of a martial arts student at Australian Martial Arts (AMA) doing one move from their " + p + " " + g + " curriculum.\n\nThe move: " + move + (subs.length ? "\nDetails: " + subs.join("; ") : "") +
     "\n\nYou are giving a friendly check. If you say achieved, the move is signed off automatically with no instructor review, so only say achieved when it is clearly recognisable. Judge the intention of the move: is it recognisably the right technique, with the right stance, chamber and target? Do not expect black belt perfection from a junior.\n" +
-    "If the frames do not show the move clearly (too dark, cut off, wrong move, nobody in frame) say so.\n" +
-    'Reply with JSON only, no other text: {"verdict":"achieved" or "work" or "unclear","feedback":"one or two short, encouraging sentences written to the student. If work, name the one thing to fix first."}' });
+    "If the frames do not show the move clearly (too dark, cut off, wrong move, nobody in frame) say unclear.\n" +
+    "verdict is achieved, work or unclear. feedback is one or two short, encouraging sentences written to the student; if work, name the one thing to fix first." });
   try {
-    const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { "x-api-key": k, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-      body: JSON.stringify({ model: MV_MODEL, max_tokens: 300, messages: [{ role: "user", content }] }), signal: AbortSignal.timeout(45000) });
-    if (r.status !== 200) { console.log("move check " + r.status); return { verdict: "error", feedback: "" }; }
-    const j = await r.json() as { content?: { text?: string }[] }, t = s(j.content?.[0]?.text), m = t.match(/\{[\s\S]*\}/), o = m ? JSON.parse(m[0]) as Row : {};
+    const r = await mvClient.beta.messages.create({ model: MV_MODEL, max_tokens: 16000, betas: ["server-side-fallback-2026-07-01"], fallbacks: "default",
+      output_config: { effort: "medium", format: MV_FORMAT }, messages: [{ role: "user", content }] });
+    if (r.stop_reason === "refusal" || r.stop_reason === "max_tokens") { console.log("move check stopped: " + r.stop_reason); return { verdict: "error", feedback: "" }; }
+    const t = r.content.map((b) => b.type === "text" ? b.text : "").join(""), o = JSON.parse(t) as Row;
     return { verdict: /^(achieved|work|unclear)$/.test(s(o.verdict)) ? s(o.verdict) : "unclear", feedback: s(o.feedback).slice(0, 500) };
-  } catch (e) { console.log("move check failed " + String((e as Error).message ?? e).slice(0, 80)); return { verdict: "error", feedback: "" }; }
+  } catch (e) {
+    if (e instanceof Anthropic.APIError) console.log("move check " + e.status + " " + String(e.message).slice(0, 120));
+    else console.log("move check failed " + String((e as Error).message ?? e).slice(0, 120));
+    return { verdict: "error", feedback: "" };
+  }
 }
 async function family(fk: string) { // the family's children from AMA OS's copy of EFC (one row per child)
   const rows = (await members()).filter((m) => famKey(m["Mobile"]) === fk);

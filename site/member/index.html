@@ -285,7 +285,7 @@
       const v = document.createElement('video'), out = [], url = URL.createObjectURL(file); let i = 0, done = false;
       const end = () => { if (done) return; done = true; URL.revokeObjectURL(url); res(out); };
       const t = setTimeout(end, 20000);
-      v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = url;
+      v.muted = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.preload = 'auto'; v.src = url; try { v.load(); } catch (e) {} // iPhones only seek a video once it is loaded
       const grab = () => { try { const w = Math.min(512, v.videoWidth || 512), h = Math.round(w * (v.videoHeight || 288) / (v.videoWidth || 512)), c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(v, 0, 0, w, h); out.push(c.toDataURL('image/jpeg', 0.7)); } catch (e) {}
         if (++i >= n) { clearTimeout(t); end(); } else v.currentTime = Math.min(v.duration - 0.05, v.duration * (i + 0.5) / n); };
       v.onseeked = grab; v.onerror = () => { clearTimeout(t); end(); };

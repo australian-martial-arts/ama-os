@@ -187,6 +187,9 @@
     .acc-t { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); cursor: pointer; }
     .acc-t b { display: block; font-size: 13.5px; } .acc-t small { display: block; color: var(--ink-3); font-size: 12px; line-height: 1.35; } .acc-t .cph-sw { margin-top: 2px; }
     .acc-t.inc { opacity: .6; cursor: default; }
+    .acc-t.lock { opacity: .55; cursor: not-allowed; } /* 9 Dec 2026 (Tate): a switch that can't change shows it, and tapping it says why */
+    #accToast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 60; background: var(--ink); color: var(--panel); padding: 10px 16px; border-radius: 12px; font-size: 14px; max-width: min(92vw, 520px); box-shadow: 0 6px 20px rgba(0,0,0,.25); }
+    #accToast.err { background: #b3261e; color: #fff; }
     .acc-sub { padding: 10px 14px 6px; font-size: 11.5px; letter-spacing: .06em; text-transform: uppercase; font-weight: 800; color: var(--gold-ink); } .acc-sub small { text-transform: none; letter-spacing: 0; font-weight: 600; color: var(--ink-3); margin-left: 6px; }
     .acc-grp { border: 1px solid var(--line); border-radius: 12px; margin: 8px 14px; background: var(--panel); } .acc-grp .acc-g { padding: 4px 12px 10px; }
     .acc-gh { display: flex; align-items: center; gap: 8px; padding: 8px 10px; } .acc-gh > button:first-child { flex: 1; display: flex; align-items: center; gap: 8px; border: 0; background: none; color: var(--ink); text-align: left; padding: 2px; }
@@ -741,7 +744,7 @@
       return fetch(C.supabaseUrl + '/functions/v1/staff', { method: 'POST', headers: { Authorization: 'Bearer ' + (s ? s.access_token : ''), apikey: C.supabaseAnonKey, 'content-type': 'application/json' }, body: JSON.stringify(body || {}) }).then(function (x) { return x.json(); }); })
       .catch(function () { return { error: 'Network error. Try again.' }; }); }
     function tkLoad(then) { tkStaff({ action: 'list' }).then(function (d) { ACC.tk = d && d.users ? d : null; ACC.tkErr = d && d.users ? '' : ((d && d.error) || 'Could not load the Toolkit.'); if (then) then(); }); }
-    function accSw(attrs, on, dis, title, sub) { return '<label class="acc-t' + (dis === 'inc' ? ' inc' : '') + '"><span class="cph-sw"><input type="checkbox" ' + attrs + (on ? ' checked' : '') + (dis ? ' disabled' : '') + '><i></i></span><span><b>' + esc(title) + '</b>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span></label>'; }
+    function accSw(attrs, on, dis, title, sub) { return '<label class="acc-t' + (dis === 'inc' ? ' inc' : dis ? ' lock' : '') + '"><span class="cph-sw"><input type="checkbox" ' + attrs + (on ? ' checked' : '') + (dis ? ' disabled' : '') + '><i></i></span><span><b>' + esc(title) + '</b>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span></label>'; }
     /* A person's Toolkit login: the one linked to their mobile (hub mobile link), else the one with the same email. Some people sign in to the Toolkit with a real email. */
     function tkUserOf(x) { var L = (ACC.tk && ACC.tk.users) || [], d9 = function (v) { return String(v || '').replace(/\D/g, '').slice(-9); };
       return (x.m9 && L.filter(function (y) { return y.has_login !== false && d9(y.hub_mobile) === x.m9; })[0]) || L.filter(function (y) { return y.email === x.email; })[0] || null; }
@@ -800,9 +803,14 @@
         box.innerHTML = h + '</div>';
         $('accQ').oninput = function () { ACC.q = this.value; var c = this.selectionStart; draw(); var i = $('accQ'); i.focus(); try { i.setSelectionRange(c, c); } catch (e) { } };
       };
-      var say = function (t) { var m = $('accMsg'); if (m) m.textContent = t; };
+      // 9 Dec 2026 (Tate): the message also shows at the bottom of the screen, so a refusal is seen when the switch is far down the page
+      var say = function (t) { var m = $('accMsg'); if (m) m.textContent = t; var o = $('accToast'); if (!o) { o = document.createElement('div'); o.id = 'accToast'; document.body.appendChild(o); }
+        o.textContent = t; o.className = /^(Saved|Saving|Creating|Toolkit login created)/.test(t) ? '' : 'err'; o.hidden = !t; clearTimeout(say.t); if (!/^(Saving|Creating)/.test(t)) say.t = setTimeout(function () { o.hidden = true; }, 6000); };
       if (j0) draw(j0); else api('amaos-dash', { act: 'access' }).then(draw);
-      box.onclick = function (e) { var mk = e.target.closest('[data-tkmk]');
+      box.onclick = function (e) { var lk = e.target.closest('label.acc-t'), li = lk && lk.querySelector('input');
+        if (li && li.disabled) { var lx = (ACC.d.list || []).filter(function (y) { return y.email === (li.dataset.acce || li.dataset.accsi); })[0], ln = lx ? lx.name.split(' ')[0] : 'They';
+          say(lk.classList.contains('inc') ? ln + ' has Admin, which already includes every screen. Turn Admin off first to choose screens one by one.' : li.dataset.accsi && li.dataset.accsi === ACC.d.me ? 'You can\u2019t stop yourself signing in.' : lx && lx.blocked ? ln + ' stays read-only until Mark says (nothing new can be switched on).' : 'Still saving the last change\u2026'); return; }
+        var mk = e.target.closest('[data-tkmk]');
         if (mk) { var x = (ACC.d.list || []).filter(function (y) { return y.email === mk.dataset.tkmk; })[0]; if (!x) return; mk.disabled = true; say('Creating ' + x.name + '\u2019s Toolkit login\u2026');
           tkStaff({ action: 'create', name: x.name, mobile: x.m9 }).then(function (r) { var t = r && r.ok ? 'Toolkit login created for ' + x.name + '.' : ((r && r.error) || 'Could not create it.'); tkLoad(function () { draw(); say(t); }); }); return; }
         var tog = e.target.closest('[data-tkog]'); if (tog) { ACC.otk[tog.dataset.tkog] = !ACC.otk[tog.dataset.tkog]; draw(); return; }
