@@ -187,6 +187,9 @@
     .acc-t { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); cursor: pointer; }
     .acc-t b { display: block; font-size: 13.5px; } .acc-t small { display: block; color: var(--ink-3); font-size: 12px; line-height: 1.35; } .acc-t .cph-sw { margin-top: 2px; }
     .acc-t.inc { opacity: .6; cursor: default; }
+    .rpl-l { padding: 6px; } .rpl-d { font-weight: 800; font-size: 13px; color: var(--ink-2); margin: 10px 8px 4px; } /* 9 Dec 2026: Replacements */
+    .rpl-s { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; width: 100%; text-align: left; background: none; border: 0; border-top: 1px solid var(--line); padding: 9px 8px; color: var(--ink); font: inherit; cursor: pointer; } .rpl-s:hover { background: var(--line); } .rpl-s span { color: var(--ink-2); font-size: 13.5px; }
+    .rpl-p { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 6px; } .rpl-ty { padding: 4px 12px 12px; } .rpl-tr { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; padding: 6px 0; border-top: 1px solid var(--line); }
     .acc-t.lock { opacity: .55; cursor: not-allowed; } /* 9 Dec 2026 (Tate): a switch that can't change shows it, and tapping it says why */
     #accToast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 60; background: var(--ink); color: var(--panel); padding: 10px 16px; border-radius: 12px; font-size: 14px; max-width: min(92vw, 520px); box-shadow: 0 6px 20px rgba(0,0,0,.25); }
     #accToast.err { background: #b3261e; color: #fff; }
@@ -359,6 +362,7 @@
       <section id="tabAccess" hidden></section>
       <section id="tabTest" hidden></section>
       <section id="tabCkA" hidden></section>
+      <section id="tabRepl" hidden></section>
       <section id="tabMhA" hidden></section>
       <section id="tabCur" hidden></section>
       <section id="tabOnb" hidden></section>
@@ -519,7 +523,7 @@
       staffcfg: { l: 'Staff settings', fn: 'AMA_STAFFCFG_OPEN', can: isMgmt }, partners: { l: 'Partners', fn: 'AMA_PARTNERS_OPEN', can: isMgmt }, pno: { l: 'Parents\' Night Out', fn: 'AMA_PNO_OPEN', can: isMgmt }, cgd: { l: 'Christmas grading day', fn: 'AMA_CGD_OPEN', can: isMgmt },
       updates: { l: 'Staff updates', fn: 'AMA_UPD_OPEN', can: function () { return perm('updates'); } }, moves: { l: 'Upgrades and downgrades', fn: 'AMA_MOVES_OPEN', can: function () { return perm('moves'); } },
       gnums: { l: 'Grading numbers', fn: 'AMA_GNUMS_OPEN', can: isMgmt }, family: { l: 'Find a family', os: 'find' },
-      stars: { l: 'AMA Stars', h: '', os2: 'stars', can: isMgmt }, mhub: { l: 'Member Hub', h: '', fn: 'AMA_MHUB_OPEN', can: isMgmt }, conns: { l: 'Connections', os: 'conns', can: isMgmt }, access: { l: 'Staff access', os: 'access' }, checkin: { l: 'Class check-in (mock-up)', os: 'checkin' }, ckadmin: { l: 'Check-in tablets', os: 'ckadmin' }, mhadmin: { l: 'Member Hub admin', os: 'mhadmin' }, onb: { l: 'Staff onboarding (preview)', os: 'onb', can: function () { return /^(mark|tate)\b/i.test(String((ME && ME.name) || '')) || perm('s.onb'); } }, curr: { l: 'Curriculum (preview)', os: 'curr', can: function () { return /^(mark|tate)\b/i.test(String((ME && ME.name) || '')) || perm('s.curr'); } }, control: { l: 'Control (screens)', os: 'control' }, autos: { l: 'Automations', os: 'autos', can: isMgmt }
+      stars: { l: 'AMA Stars', h: '', os2: 'stars', can: isMgmt }, mhub: { l: 'Member Hub', h: '', fn: 'AMA_MHUB_OPEN', can: isMgmt }, conns: { l: 'Connections', os: 'conns', can: isMgmt }, access: { l: 'Staff access', os: 'access' }, checkin: { l: 'Class check-in (mock-up)', os: 'checkin' }, replace: { l: 'Replacements', os: 'replace' }, ckadmin: { l: 'Check-in tablets', os: 'ckadmin' }, mhadmin: { l: 'Member Hub admin', os: 'mhadmin' }, onb: { l: 'Staff onboarding (preview)', os: 'onb', can: function () { return /^(mark|tate)\b/i.test(String((ME && ME.name) || '')) || perm('s.onb'); } }, curr: { l: 'Curriculum (preview)', os: 'curr', can: function () { return /^(mark|tate)\b/i.test(String((ME && ME.name) || '')) || perm('s.curr'); } }, control: { l: 'Control (screens)', os: 'control' }, autos: { l: 'Automations', os: 'autos', can: isMgmt }
     };
     /* 8 Dec 2026 (Tate): the menu, in the same groups as the screen permissions (SCREENS in _shared/amaos.ts). A '-' entry is a small sub-heading.
        Links open other systems in a new tab and sit as a row at the bottom. */
@@ -531,7 +535,7 @@
       ['Staff and pay', ['pay', 'failpay', 'epb', 'staffm', 'skillq', 'staffcfg']],
       ['Business', ['mgmtd', 'efcchk', 'students', 'sales', 'marketing', 'mediaopt', 'retention', 'mhub', 'partners', 'moves', 'gnums']],
       ['Settings', ['access', 'conns', 'autos']],
-      ['Testing', ['onb', 'curr', 'ckadmin', 'checkin', 'control', 'mhadmin', 'stars']]]; // 8 Dec 2026 (Tate): mock-ups being tried out
+      ['Testing', ['onb', 'curr', 'replace', 'ckadmin', 'checkin', 'control', 'mhadmin', 'stars']]]; // 8 Dec 2026 (Tate): mock-ups being tried out
     var NAV_LINKS = ['clock', 'efc', 'ghl', 'toolkit'], NAV_HUE = { 'My work': 150, 'Families': 205, 'Classes': 28, 'Events': 310, 'Team': 270, 'Staff and pay': 340, 'Business': 45, 'Settings': 220, 'Testing': 95 };
     var NAV = { q: '', shut: (function () { try { return JSON.parse(localStorage.getItem('amaosNavShut') || 'null'); } catch (e) { return null; } })() || { 'Business': 1, 'Staff and pay': 1, 'Settings': 1 } };
     /* 7 Dec 2026 (Mark): the same menus as the hub for each role. Instructors get the hub's instructor view; junior admins the junior admin view.
@@ -630,7 +634,7 @@
       if (lk && view !== lk && view !== 'control' && !go._lk) { go._lk = 1; try { ctlOpen(lk); } finally { go._lk = 0; } return; }
       if (DJ && DJ.me && DJ.me.hub) { if (view === 'list:holds') view = 'holds2'; if (view === 'list:cancels') view = 'cancels2'; if (view === 'list:close') view = 'close2'; if (view === 'list:followup') view = 'follow2'; if (view === 'list:newmembers') view = 'newmem2'; if (view === 'list:absent') view = 'absent2'; if (view === 'list:grading') view = 'grading2'; }
       CUR = view; OS_PLACE.fn = ''; document.body.classList.remove('menu');
-      ['tabDash', 'tabMgmt', 'tabList', 'tabFind', 'tabHub', 'tabConn', 'tabAuto', 'tabPk', 'tabAppr', 'tabDay', 'tabChk', 'tabReq', 'tabBook', 'tabHreq', 'tabShift', 'tabFp', 'tabStars', 'tabAv', 'tabLa', 'tabRef', 'tabParty', 'tabPv', 'tabCamp', 'tabEfc', 'tabPrint', 'tabStock', 'tabSec', 'tabPb', 'tabIh', 'tabRc', 'tabSq', 'tabEpb', 'tabPay', 'tabHolds', 'tabCx', 'tabClose', 'tabFollow', 'tabNm', 'tabAbs', 'tabGr', 'tabEvc', 'tabAccess', 'tabTest', 'tabCkA', 'tabMhA', 'tabCtl', 'tabCur', 'tabOnb'].forEach(function (t) { $(t).hidden = true; });
+      ['tabDash', 'tabMgmt', 'tabList', 'tabFind', 'tabHub', 'tabConn', 'tabAuto', 'tabPk', 'tabAppr', 'tabDay', 'tabChk', 'tabReq', 'tabBook', 'tabHreq', 'tabShift', 'tabFp', 'tabStars', 'tabAv', 'tabLa', 'tabRef', 'tabParty', 'tabPv', 'tabCamp', 'tabEfc', 'tabPrint', 'tabStock', 'tabSec', 'tabPb', 'tabIh', 'tabRc', 'tabSq', 'tabEpb', 'tabPay', 'tabHolds', 'tabCx', 'tabClose', 'tabFollow', 'tabNm', 'tabAbs', 'tabGr', 'tabEvc', 'tabAccess', 'tabTest', 'tabCkA', 'tabRepl', 'tabMhA', 'tabCtl', 'tabCur', 'tabOnb'].forEach(function (t) { $(t).hidden = true; });
       if (view === 'home' || view === 'today') { $('tabDash').hidden = false; if (view === 'today') setTimeout(function () { var b = $('osTrialsBox'); if (b) b.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 50); else window.scrollTo(0, 0); }
       else if (view === 'mgmt') { $('tabMgmt').hidden = false; window.scrollTo(0, 0); }
       else if (view === 'find') { $('tabFind').hidden = false; famRoute(); window.scrollTo(0, 0); }
@@ -675,6 +679,7 @@
         else if (!$('ckFrame')) te.innerHTML = '<p class="note" style="margin:0 0 10px"><b>Testing.</b> A mock-up of the tablet class check-in that would replace EFC\u2019s. Fake students; nothing is saved outside this browser and nothing is sent. <a href="/testing/checkin/" target="_blank" rel="noopener">Open full screen</a></p><iframe id="ckFrame" class="ck-frame" src="/testing/checkin/" title="Class check-in mock-up"></iframe>'; }
       else if (view === 'control') { $('tabCtl').hidden = false; window.scrollTo(0, 0); if (perm('s.control') && perm('diag')) loadCtl(); else $('tabCtl').innerHTML = '<p class="msg err">Control is for Mark and Tate only.</p>'; }
       else if (view === 'mhadmin') { $('tabMhA').hidden = false; window.scrollTo(0, 0); if (perm('s.mhadmin')) loadMhA(); else $('tabMhA').innerHTML = '<p class="msg err">This screen isn\u2019t switched on for you. Ask Mark (Staff access).</p>'; }
+      else if (view === 'replace') { $('tabRepl').hidden = false; window.scrollTo(0, 0); rplWire(); if (perm('s.replace')) loadRepl(); else $('tabRepl').innerHTML = '<p class="msg err">This screen isn\u2019t switched on for you. Ask Mark (Staff access).</p>'; }
       else if (view === 'ckadmin') { $('tabCkA').hidden = false; window.scrollTo(0, 0); if (perm('s.ckadmin')) loadCkA(); else $('tabCkA').innerHTML = '<p class="msg err">This screen isn\u2019t switched on for you. Ask Mark (Staff access).</p>'; }
       else if (view === 'onb') { $('tabOnb').hidden = false; window.scrollTo(0, 0); if (window.AMA_ONB) window.AMA_ONB.open($('tabOnb')); else $('tabOnb').innerHTML = '<p class="note">Loading…</p>'; } // 9 Dec 2026 (Mark): Staff Onboarding
       else if (view === 'curr') { $('tabCur').hidden = false; window.scrollTo(0, 0); if (window.AMA_CURR) window.AMA_CURR.open($('tabCur')); else $('tabCur').innerHTML = '<p class="note">Loading…</p>'; } // 9 Dec 2026 (Mark): instructor courses
@@ -683,7 +688,7 @@
       navBuild(); osPlaceSave();
     }
     function hubCard(id) {
-      var x = I[id]; CUR = 'hub:' + id; OS_PLACE.fn = ''; ['tabDash', 'tabMgmt', 'tabList', 'tabFind', 'tabConn', 'tabAuto', 'tabPk', 'tabAppr', 'tabDay', 'tabChk', 'tabReq', 'tabBook', 'tabHreq', 'tabShift', 'tabFp', 'tabStars', 'tabAv', 'tabLa', 'tabRef', 'tabParty', 'tabPv', 'tabCamp', 'tabEfc', 'tabPrint', 'tabStock', 'tabSec', 'tabPb', 'tabIh', 'tabRc', 'tabSq', 'tabEpb', 'tabPay', 'tabHolds', 'tabCx', 'tabClose', 'tabFollow', 'tabNm', 'tabAbs', 'tabGr', 'tabEvc', 'tabAccess', 'tabTest', 'tabCkA', 'tabMhA', 'tabCtl', 'tabCur', 'tabOnb'].forEach(function (t) { $(t).hidden = true; }); $('tabHub').hidden = false; document.body.classList.remove('menu');
+      var x = I[id]; CUR = 'hub:' + id; OS_PLACE.fn = ''; ['tabDash', 'tabMgmt', 'tabList', 'tabFind', 'tabConn', 'tabAuto', 'tabPk', 'tabAppr', 'tabDay', 'tabChk', 'tabReq', 'tabBook', 'tabHreq', 'tabShift', 'tabFp', 'tabStars', 'tabAv', 'tabLa', 'tabRef', 'tabParty', 'tabPv', 'tabCamp', 'tabEfc', 'tabPrint', 'tabStock', 'tabSec', 'tabPb', 'tabIh', 'tabRc', 'tabSq', 'tabEpb', 'tabPay', 'tabHolds', 'tabCx', 'tabClose', 'tabFollow', 'tabNm', 'tabAbs', 'tabGr', 'tabEvc', 'tabAccess', 'tabTest', 'tabCkA', 'tabRepl', 'tabMhA', 'tabCtl', 'tabCur', 'tabOnb'].forEach(function (t) { $(t).hidden = true; }); $('tabHub').hidden = false; document.body.classList.remove('menu');
       $('tabHub').innerHTML = '<h2 class="sec">' + esc(x.l) + '</h2><div class="box hubcard"><p>This part hasn\'t moved to AMA OS yet, so it still lives in the hub. Nothing is lost: use it in the hub as normal.</p><a class="btn" href="' + HUB_URL + (x.h || '') + '" target="_blank" rel="noopener">Open ' + esc(x.l) + ' in the hub</a></div>';
       navBuild(); window.scrollTo(0, 0); osPlaceSave();
     }
@@ -1226,6 +1231,67 @@
        set each school's staff PIN, today's sign-ins. EFC booking stays off (practice mode) until an admin switches it on after Mark's OK. */
     var CKA = { code: null };
     function ckApi(b) { return api('amaos-checkin', b).catch(function () { return { ok: false, error: 'No answer just now.' }; }); }
+    /* 9 Dec 2026 (Tate): Replacements. Pick the shift that needs covering, pick a type of teacher (Little Dragons, Outside, Admin):
+       everyone of that type shows, ticked (not anyone already working then or on leave). Untick anyone already asked, then offer the
+       shift in Deputy: they get a notification in the Deputy app and the first to accept gets it. Teachers' types are set at the bottom. */
+    var RPL = { d: null, sel: 0, type: '', off: {}, q: '', msg: '', types: false, busy: false };
+    function rplApi(b) { return api('amaos-dash', Object.assign({ act: 'repl' }, b)).catch(function () { return { ok: false, error: 'No answer just now.' }; }); }
+    function loadRepl() { var el = $('tabRepl'); if (!RPL.d) el.innerHTML = '<h2 class="sec">Replacements</h2><p class="note">Loading the roster from Deputy…</p>';
+      rplApi({ op: 'home' }).then(function (j) { if (CUR !== 'replace') return; if (!j || !j.ok) { el.innerHTML = '<h2 class="sec">Replacements</h2><p class="msg err">' + esc((j && j.error) || 'Could not load.') + '</p>'; return; } RPL.d = j; drawRepl(); }); }
+    function rplFree(j, p, sh) { // already working then, or on approved leave
+      if (j.busy.some(function (b) { return b.emp === p.id && b.start < sh.end && b.end > sh.start; })) return 'working then';
+      if (j.leave.some(function (l) { return l.emp === p.id && l.start < sh.end && l.end > sh.start; })) return 'on leave';
+      return ''; }
+    function rplPeople(j, sh) { return j.people.filter(function (p) { return p.id !== sh.emp && RPL.type && p.types.indexOf(RPL.type) > -1; }); }
+    function drawRepl() {
+      var el = $('tabRepl'), j = RPL.d, boss = /^(mark|tate)$/.test(ME.first), T = j.types, sh = j.shifts.filter(function (x) { return x.id === RPL.sel; })[0];
+      var h = '<h2 class="sec">Replacements</h2><p class="note"><b>Testing.</b> Pick the shift that needs covering and a type of teacher. Untick anyone already asked, then offer it in Deputy: they get a notification in the Deputy app and the first to accept gets the shift.</p>';
+      if (!j.on) h += '<p class="msg err">Sending offers is off until Mark has OK’d the message staff get (below).</p>';
+      if (!sh) {
+        var q = RPL.q.trim().toLowerCase(), list = j.shifts.filter(function (x) { return !q || (x.who + ' ' + x.school + ' ' + x.area + ' ' + x.note).toLowerCase().indexOf(q) > -1; }), day = '';
+        h += '<h3 class="sec">Which shift needs covering?</h3><div class="srch"><input id="rplQ" placeholder="Search a name or school" value="' + esc(RPL.q) + '"></div><div class="box rpl-l">';
+        h += list.slice(0, 120).map(function (x) { var d = x.when.split(',')[0], hd = d !== day ? '<div class="rpl-d">' + esc(d) + '</div>' : ''; day = d;
+          return hd + '<button type="button" class="rpl-s" data-rpls="' + x.id + '"><b>' + esc(x.who) + '</b><span>' + esc(x.when.split(', ')[1] || x.when) + ' · ' + esc(x.school) + ' ' + esc(x.area) + (x.note ? ' · ' + esc(x.note) : '') + '</span>' + (x.open ? '<span class="cph-tag">Open in Deputy</span>' : '') + '</button>'; }).join('') || '<p class="tempty">No shifts match.</p>';
+        h += '</div>';
+      } else {
+        var me0 = j.people.filter(function (p) { return p.id === sh.emp; })[0];
+        h += '<div class="box"><button type="button" class="chip" id="rplBack">‹ Pick another shift</button><h3 style="margin:10px 0 2px">' + esc(sh.who) + '</h3><p class="tsum">' + esc(sh.when) + ' · ' + esc(sh.school) + ' ' + esc(sh.area) + (sh.note ? ' · ' + esc(sh.note) : '') + (me0 && me0.types.length ? ' · ' + me0.types.map(function (t) { return esc(T[t]); }).join(', ') : '') + '</p>';
+        h += '<p style="margin:12px 0 6px"><b>Who can cover?</b></p><div class="chips">' + Object.keys(T).map(function (t) { return '<button type="button" class="chip" data-rplt="' + t + '" aria-pressed="' + (RPL.type === t) + '">' + esc(T[t]) + '</button>'; }).join('') + '</div>';
+        if (RPL.type) { var P = rplPeople(j, sh), n = 0;
+          h += P.length ? '<p class="tsum">Untick anyone already asked or who can’t.</p><div class="rpl-p">' + P.map(function (p) { var why = rplFree(j, p, sh), on = !RPL.off[p.id] && !(why && RPL.off[p.id] !== false); if (on) n++;
+            return '<label class="acc-t"><span class="cph-sw"><input type="checkbox" data-rplp="' + p.id + '"' + (on ? ' checked' : '') + '><i></i></span><span><b>' + esc(p.name) + '</b>' + (why ? '<small>' + esc(why) + '</small>' : '') + '</span></label>'; }).join('') + '</div>' +
+            '<button type="button" class="btn" id="rplGo" style="width:auto;padding:10px 18px;margin-top:12px"' + (!n || !j.on || RPL.busy ? ' disabled' : '') + '>' + (RPL.busy ? 'Sending…' : 'Offer it to ' + n + ' in Deputy') + '</button>'
+            : '<p class="tempty">No one is set as ' + esc(T[RPL.type]) + ' yet. Set teachers’ types below.</p>'; }
+        h += '<p class="msg" id="rplMsg">' + esc(RPL.msg) + '</p></div>';
+      }
+      if (j.log.length) h += '<h3 class="sec">Offers sent</h3><div class="box">' + j.log.map(function (x) { return '<p style="margin:4px 0"><b>' + esc(x.shift) + '</b> ' + esc(x.school) + (x.was ? ' (was ' + esc(x.was) + ')' : '') + '<br><span class="tsum">' + esc(x.result) + (x.names.length ? ': ' + esc(x.names.join(', ')) : '') + ' · by ' + esc(x.by_name) + '</span>' + (x.taken_by ? ' <span class="cph-tag full">Taken by ' + esc(x.taken_by) + '</span>' : '') + '</p>'; }).join('') + '</div>';
+      h += '<div class="acc-grp' + (RPL.types ? ' open' : '') + '"><div class="acc-gh"><button type="button" id="rplTy"><span class="sd-cv">&#8250;</span><b>Teachers’ types</b></button><span class="acc-gn">' + j.people.filter(function (p) { return p.types.length; }).length + ' of ' + j.people.length + ' set</span></div>' +
+        (RPL.types ? '<div class="rpl-ty">' + j.people.map(function (p) { return '<div class="rpl-tr"><b>' + esc(p.name) + '</b><span class="chips" style="margin:0">' + Object.keys(T).map(function (t) { return '<button type="button" class="chip" data-rplty="' + p.id + ':' + t + '" aria-pressed="' + (p.types.indexOf(t) > -1) + '">' + esc(T[t]) + '</button>'; }).join('') + '</span></div>'; }).join('') + '</div>' : '') + '</div>';
+      if (boss) h += '<div class="box" style="margin-top:14px"><h3 style="margin:0 0 6px">Sending (Mark and Tate)</h3><label class="acc-t" style="margin-bottom:10px"><span class="cph-sw"><input type="checkbox" id="rplOn"' + (j.on ? ' checked' : '') + '><i></i></span><span><b>Offers can be sent</b><small>Only once Mark has OK’d the message. Deputy may also text it if SMS is on in Deputy (Deputy charges for those texts).</small></span></label>' +
+        '<p style="margin:6px 0 4px"><b>Message staff get</b> <span class="tsum">{area}, {school} and {when} are filled in. No emoji.</span></p><textarea id="rplTxt" rows="3" style="width:100%;font:inherit;padding:8px;border-radius:10px;border:1px solid var(--line-2)">' + esc(j.msg) + '</textarea><button type="button" class="chip" id="rplSave">Save message</button></div>';
+      el.innerHTML = h;
+      var qi = $('rplQ'); if (qi) qi.oninput = function () { RPL.q = this.value; var c = this.selectionStart; drawRepl(); var i = $('rplQ'); i.focus(); try { i.setSelectionRange(c, c); } catch (e) { } };
+    }
+    function rplWire() { var el = $('tabRepl'); if (el._w) return; el._w = 1;
+      el.addEventListener('click', function (e) { var t = e.target, j = RPL.d; if (!j) return;
+        var s0 = t.closest('[data-rpls]'); if (s0) { RPL.sel = +s0.dataset.rpls; RPL.off = {}; RPL.msg = ''; var sh = j.shifts.filter(function (x) { return x.id === RPL.sel; })[0], p0 = sh && j.people.filter(function (p) { return p.id === sh.emp; })[0]; RPL.type = p0 && p0.types.length === 1 ? p0.types[0] : ''; drawRepl(); window.scrollTo(0, 0); return; }
+        if (t.closest('#rplBack')) { RPL.sel = 0; RPL.msg = ''; drawRepl(); return; }
+        var ty = t.closest('[data-rplt]'); if (ty) { RPL.type = ty.dataset.rplt; RPL.off = {}; drawRepl(); return; }
+        if (t.closest('#rplTy')) { RPL.types = !RPL.types; drawRepl(); return; }
+        var st = t.closest('[data-rplty]'); if (st) { var bits = st.dataset.rplty.split(':'), p = j.people.filter(function (x) { return x.id === +bits[0]; })[0]; if (!p) return;
+          var nt = p.types.indexOf(bits[1]) > -1 ? p.types.filter(function (x) { return x !== bits[1]; }) : p.types.concat([bits[1]]), was = p.types; p.types = nt; drawRepl();
+          rplApi({ op: 'types', id: p.id, types: nt }).then(function (r) { if (!r || !r.ok) { p.types = was; drawRepl(); alert((r && r.error) || 'Not saved.'); } }); return; }
+        if (t.closest('#rplSave')) { var tx = $('rplTxt').value; rplApi({ op: 'cfg', msg: tx }).then(function (r) { if (r && r.ok) { RPL.d.msg = tx; alert('Message saved.'); loadRepl(); } else alert((r && r.error) || 'Not saved.'); }); return; }
+        if (t.closest('#rplGo')) { var sh2 = j.shifts.filter(function (x) { return x.id === RPL.sel; })[0], ids = [], sk = [];
+          Array.prototype.forEach.call(el.querySelectorAll('[data-rplp]'), function (i) { (i.checked ? ids : sk).push(+i.dataset.rplp); });
+          if (!ids.length || !confirm('Offer ' + sh2.who + '’s shift (' + sh2.when + ') to ' + ids.length + ' ' + (ids.length === 1 ? 'person' : 'people') + ' in Deputy? The first to accept gets it.')) return;
+          RPL.busy = true; drawRepl(); rplApi({ op: 'offer', roster: sh2.id, ids: ids, skipped: sk, type: RPL.type }).then(function (r) { RPL.busy = false; RPL.msg = r && r.ok ? r.msg : ((r && r.error) || 'Not sent.'); drawRepl(); var m = $('rplMsg'); if (m) m.className = 'msg ' + (r && r.ok ? 'ok' : 'err'); if (r && r.ok) rplApi({ op: 'home' }).then(function (k) { if (k && k.ok) { RPL.d = k; drawRepl(); var m2 = $('rplMsg'); if (m2) { m2.textContent = RPL.msg; m2.className = 'msg ok'; } } }); }); return; }
+      });
+      el.addEventListener('change', function (e) { var t = e.target;
+        if (t.dataset.rplp) { RPL.off[t.dataset.rplp] = !t.checked; drawRepl(); return; }
+        if (t.id === 'rplOn') { var on = t.checked; if (on && !confirm('Switch offers on? Only do this once Mark has OK’d the message staff get.')) { t.checked = false; return; } rplApi({ op: 'cfg', on: on }).then(function (r) { if (!r || !r.ok) alert((r && r.error) || 'Not saved.'); loadRepl(); }); }
+      });
+    }
     function loadCkA() { var el = $('tabCkA'); if (!el.innerHTML) el.innerHTML = '<h2 class="sec">Check-in tablets</h2><p class="note">Loading…</p>';
       ckApi({ act: 'admin' }).then(function (j) { if (CUR !== 'ckadmin') return; CKA.d = j; drawCkA(); }); }
     function drawCkA() {
