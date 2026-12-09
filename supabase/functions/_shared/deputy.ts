@@ -175,6 +175,16 @@ async function putRoster(o: { id: number; start: number; end: number; emp: numbe
 }
 const logShift = (q: Queue, who: string, action: string, person: string, school: string, shift: string, change: string, reason: string, rid: unknown, result: string) =>
   q("Shift changes", "Deputy roster id", String(rid ?? ""), { At: { $date: new Date().toISOString() }, By: who || "?", Action: action, Person: person, School: school, Shift: shift, Change: change, Reason: reason, Result: result }).catch(() => {});
+/** 9 Dec 2026 (Tate): someone covering a rostered shift on the check-in tablet: the shift is moved to them in Deputy (published),
+ *  logged on the hub's "Shift changes" tab like any AMA OS roster change. */
+export async function replaceShift(by: string, rid: number, emp: number, reason: string, q: Queue) {
+  const r = await getRoster(rid), m = await meta(), U = new Map(m.units.map((u) => [u.id, u])), was = Number(r.Employee) || 0;
+  await putRoster({ id: rid, start: Number(r.StartTime), end: Number(r.EndTime), emp, unit: Number(r.OperationalUnit), brk: brkOf(r), note: str(r.Comment) });
+  const r2 = await getRoster(rid), ok = Number(r2.Employee) === emp;
+  await logShift(q, by, "Changed shift", m.names[String(emp)] || "?", U.get(Number(r.OperationalUnit))?.school ?? "", payFmt(Number(r.StartTime)) + " to " + hm(Number(r.EndTime)),
+    (m.names[String(was)] || "Open shift") + " → " + (m.names[String(emp)] || "?"), reason, rid, ok ? "Saved and published in Deputy (AMA OS check-in tablet)" : "Deputy did not confirm");
+  return { ok, was: m.names[String(was)] || "", start: Number(r.StartTime), end: Number(r.EndTime), unit: Number(r.OperationalUnit) };
+}
 export async function shiftSave(who: { name: string }, b: Record<string, unknown>, q: Queue) {
   const m = await meta(), U = new Map(m.units.map((u) => [u.id, u])), N = (e: unknown) => m.names[String(e)];
   const start = localUnix(str(b.start)), end = localUnix(str(b.end));
