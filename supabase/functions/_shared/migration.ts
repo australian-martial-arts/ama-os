@@ -1,8 +1,8 @@
 // 8 Dec 2026 (Mark): the live "moving to AMA OS" bar at the top of AMA OS (Mark and Tate only). Update with every build,
 // together with the Progress tracker in the Claude Doc "Hub to AMA OS: what's left to move".
 export const MIGRATION = {
-  at: "2026-12-09T14:55:00+11:00",
-  actions: { total: 235, native: 100, viaHub: 90, hubOnly: 45 }, // hub actions: done by AMA OS itself / work from AMA OS but the hub does it / not in AMA OS yet
+  at: "2026-12-09T15:05:00+11:00",
+  actions: { total: 235, native: 101, viaHub: 89, hubOnly: 45 }, // hub actions: done by AMA OS itself / work from AMA OS but the hub does it / not in AMA OS yet
   lists: { native: 18, total: 18 }, // daily staff lists
   timers: { moved: 0, total: 26 },
   automations: { moved: 0, total: 21 },
@@ -10,6 +10,7 @@ export const MIGRATION = {
   friday: "Fri 11 Dec: every staff member works in AMA OS",
   next: ["Holds and cancellations actions", "Texts and timers move from the hub (from 14 Dec)"],
   recent: [
+    { at: "Wed 9 Dec, 3:05pm", what: "Student details on the class and trial cards (age, group, style, belt, last graded, package, classes, usual times) done by AMA OS: 1,761 students identical to the hub. In AMA OS these had not been coming through from the hub at all; they do now." },
     { at: "Wed 9 Dec, 2:55pm", what: "The win-back list (adding a family from a cancellation card, recording the outcome) done by AMA OS, identical to the hub; the reminder text stays with the hub. Promotions and curriculum pop-ups now open at once from the saved copy." },
     { at: "Wed 9 Dec, 12:50pm", what: "The executive meeting page (notes by section, the actions list, adding, ticking off, status, notes and removing actions) and a family's last recommendation done by AMA OS, identical to the hub. Hub links switched over (41 links, identical). The Monday 9am text and the follow-up email stay with the hub." },
     { at: "Wed 9 Dec, 12:40pm", what: "The Sell screen's sales list (last 14 days) done by AMA OS, identical to the hub. While a sale is still waiting for payment the hub answers, because it checks Stripe and finishes the sale." },
