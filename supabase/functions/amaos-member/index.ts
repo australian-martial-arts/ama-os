@@ -379,6 +379,15 @@ Deno.serve(async (req) => {
       if (need) for (const m of await members()) if (need.has(s(m["Member ID"]))) byId[s(m["Member ID"])] = s(m["Student"]);
       return json({ ok: true, settings: set, sessions: sess, practice: prac, videos: vids, events: ev.map((e) => ({ ...e, student: s(e.student) || byId[s(e.member_id)] || "" })), players: Number(games[0]?.n ?? 0), curriculum: curr, canOpen: can(me, "admin"), defaults: GAME_DEF, smsText: SMS_TEXT, requests: reqs });
     }
+    if (act === "testcoins") { // 9 Dec 2026 (Tate): Mark or Tate add coins to a TEST- game account only (never a real family's)
+      if (!["mark", "tate"].includes(s(me.first).toLowerCase())) return json({ ok: false, error: "Only Mark or Tate can do this." }, 403);
+      const mid = s(b.member), n = int(b.coins, 1, 100000);
+      if (!isTest(mid)) return json({ ok: false, error: "Only test accounts (TEST-...)." });
+      const r = await sql`update ama_os.mh_game set state = jsonb_set(state, '{coins}', to_jsonb(coalesce((state->>'coins')::int, 0) + ${n}::int)), updated_at = now() where member_id = ${mid} returning (state->>'coins')::int as coins`;
+      if (!r.length) return json({ ok: false, error: "No game for that test account yet. Play one level first." });
+      await audit("test coins", { member: mid, coins: n });
+      return json({ ok: true, coins: r[0].coins });
+    }
     if (act === "tester") { // 9 Dec 2026: let a family test the Member Hub while it is closed (or take them off)
       const fk = s(b.key).replace(/\D/g, ""); if (!/^4\d{8}$/.test(fk)) return json({ ok: false, error: "Pick a family." });
       if (b.on) await sql`update ama_os.mh_settings set testers = array(select distinct unnest(testers || array[${fk}]::text[])) where id = 1`;
