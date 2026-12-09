@@ -5,7 +5,7 @@
 // On for every active staff member (9 Dec 2026, Tate); with the check-in rule clockAll off, only Mark and Tate see the button.
 import { sql } from "./amaos.ts";
 import { AU } from "./au.ts";
-import { dep, depQuery, meta } from "./deputy.ts";
+import { dep, depQuery, extraTime, meta } from "./deputy.ts";
 
 const TZ = "Australia/Sydney";
 const s = (v: unknown) => String(v ?? "");
@@ -17,7 +17,9 @@ const HUB_EXEC = "https://script.google.com/macros/s/AKfycby0ZH6268IMypMEv7gjQFR
 const TESTERS = ["mark", "tate"]; // until Mark turns on clockAll in AMA OS (Check-in tablets)
 type Staff = { key: string; name: string; phone: string };
 type Shift = { roster: number; start: number; end: number; unit: number; school: string; area: string };
-export type Clock = { key: string; emp: number; name: string; can: "in" | "out"; when: string; school: string; since?: string; here: boolean; rostered: boolean; late?: boolean };
+export type Clock = { key: string; emp: number; name: string; can: "in" | "out"; when: string; school: string; since?: string; here: boolean; rostered: boolean; late?: boolean; over?: number; rEnd?: string };
+const GRACE = 10 * 60; // clocking out more than 10 minutes after the rostered finish asks why
+const overOf = (live: { rEnd: number }) => live.rEnd && Date.now() / 1000 > live.rEnd + GRACE ? Math.round((Date.now() / 1000 - live.rEnd) / 60) : 0;
 
 /** Active staff whose name matches what was typed (every word starts a word of their name; the first word 3+ letters). */
 async function staffMatches(q: string, all: boolean): Promise<Staff[]> {
@@ -55,7 +57,11 @@ async function stateOfEmp(emp: number, school: string, fresh = false) {
   const d = await today(fresh), now = Date.now() / 1000, U = new Map(e.m.units.map((u) => [u.id, u]));
   const live = d.ts.find((t) => Number(t.Employee) === e.id && t.IsInProgress);
   const here = (sc: string) => !!sc && !!school && (sc.toLowerCase().includes(school.toLowerCase()) || school.toLowerCase().includes(sc.toLowerCase()));
-  if (live) { const u = U.get(Number(live.OperationalUnit)); return { emp: e.id, live: { id: Number(live.Id), start: Number(live.StartTime), unit: Number(live.OperationalUnit), school: u?.school ?? "", area: u?.name ?? "" }, here: here(u?.school ?? "") }; }
+  if (live) { const u = U.get(Number(live.OperationalUnit)), ls = Number(live.StartTime);
+    // 9 Dec 2026: the shift they clocked in for (linked to the timesheet, else their shift today around that time), for "over the rostered finish"
+    const r = d.ro.find((x) => Number(x.MatchedByTimesheet) === Number(live.Id)) ?? d.ro.find((x) => Number(x.Employee) === e.id && Number(x.StartTime) <= ls + 3 * 3600 && Number(x.EndTime) >= ls);
+    return { emp: e.id, live: { id: Number(live.Id), start: ls, unit: Number(live.OperationalUnit), school: u?.school ?? "", area: u?.name ?? "",
+      rid: r ? Number(r.Id) : 0, rEnd: r ? Number(r.EndTime) : 0 }, here: here(u?.school ?? "") }; }
   const shifts: Shift[] = d.ro.filter((r) => Number(r.Employee) === e.id && Number(r.EndTime) > now && !r.MatchedByTimesheet).map((r) => { const u = U.get(Number(r.OperationalUnit));
     return { roster: Number(r.Id), start: Number(r.StartTime), end: Number(r.EndTime), unit: Number(r.OperationalUnit), school: u?.school ?? "", area: u?.name ?? "" }; })
     .sort((a, b) => (here(a.school) ? 0 : 1) - (here(b.school) ? 0 : 1) || a.start - b.start);
@@ -69,7 +75,7 @@ export async function clockButtons(q: string, school: string, all: boolean): Pro
     try {
       const x = await stateOf(st, school);
       if ("error" in x) continue;
-      if ("live" in x && x.live) out.push({ key: st.key, emp: x.emp, name: st.name, can: "out", when: "", since: hm(x.live.start), school: x.live.school, here: x.here, rostered: true });
+      if ("live" in x && x.live) out.push({ key: st.key, emp: x.emp, name: st.name, can: "out", when: "", since: hm(x.live.start), school: x.live.school, here: x.here, rostered: true, over: overOf(x.live), rEnd: x.live.rEnd ? hm(x.live.rEnd) : "" });
       else if ("shift" in x && x.shift) out.push({ key: st.key, emp: x.emp, name: st.name, can: "in", when: hm(x.shift.start) + "–" + hm(x.shift.end), school: x.shift.school + (x.shift.area && x.shift.area !== "General" ? " " + x.shift.area : ""), here: x.here, rostered: true, late: x.shift.start < Date.now() / 1000 });
       else out.push({ key: st.key, emp: (x as { emp: number }).emp, name: st.name, can: "in", when: "", school: "", here: false, rostered: false }); // 9 Dec 2026: no shift today: only a manager can clock them in
     } catch (e) { console.error("clock", String(e)); }
@@ -107,10 +113,10 @@ export async function clock(dev: { id: string; school: string; name: string }, b
   const mine = async () => (await depQuery("Timesheet", { s1: { field: "Employee", type: "eq", data: x.emp }, s2: { field: "IsInProgress", type: "eq", data: true } })).filter((t) => !t.Discarded);
   if (s(b.op) === "out") {
     if (!x.live) return { ok: false, error: "You aren't clocked in on Deputy." };
-    await dep("supervise/timesheet/end", { method: "POST", body: JSON.stringify({ intTimesheetId: x.live.id, intMealbreakMinute: 0 }) });
-    DAY = null; const still = (await mine()).some((t) => Number(t.Id) === x.live!.id);
-    await audit("clocked out on check-in tablet", { timesheet: x.live.id, ok: !still });
-    return still ? { ok: false, error: "Deputy didn't confirm it. Clock out in the Deputy app." } : { ok: true, msg: "Clocked out at " + hm(Date.now() / 1000) + ". See you next time, " + first + "." };
+    if (s(b.why) === "extended") return { ok: false, error: "A manager needs to confirm extended hours. Tap \u201cI\u2019m a manager\u201d and have them enter their PIN." };
+    const r = await clockOut(x.emp, x.live, s(b.why), null, st.name);
+    await audit("clocked out on check-in tablet", { timesheet: x.live.id, why: s(b.why) || "", ok: r.ok });
+    return r.ok ? { ok: true, msg: r.msg + " See you next time, " + first + "." } : r;
   }
   if (x.live) return { ok: true, msg: "You're already clocked in (since " + hm(x.live.start) + ")." };
   if (!x.shift) return { ok: false, error: "Deputy doesn't have a shift for you today, so you can't clock in here. Ask your manager." };
@@ -148,9 +154,11 @@ export async function managerRows() {
 /** The Staff menu's list: everyone rostered at this school today or clocked in here, then the rest of Deputy to search. */
 export async function clockList(school: string) {
   const m = await meta(), d = await today(true), now = Date.now() / 1000, U = new Map(m.units.map((u) => [u.id, u]));
-  const rows = new Map<number, { emp: number; name: string; can: "in" | "out"; when: string; since: string; area: string }>();
+  const rows = new Map<number, { emp: number; name: string; can: "in" | "out"; when: string; since: string; area: string; over?: number; rEnd?: string }>();
   for (const t of d.ts) { if (!t.IsInProgress) continue; const u = U.get(Number(t.OperationalUnit)); if (!u || !sameSchool(u.school, school)) continue;
-    rows.set(Number(t.Employee), { emp: Number(t.Employee), name: m.names[String(t.Employee)] ?? "Employee " + t.Employee, can: "out", when: "", since: hm(Number(t.StartTime)), area: u.name }); }
+    const ro = d.ro.find((x) => Number(x.MatchedByTimesheet) === Number(t.Id)) ?? d.ro.find((x) => Number(x.Employee) === Number(t.Employee) && Number(x.StartTime) <= Number(t.StartTime) + 3 * 3600 && Number(x.EndTime) >= Number(t.StartTime));
+    const rEnd = ro ? Number(ro.EndTime) : 0;
+    rows.set(Number(t.Employee), { emp: Number(t.Employee), name: m.names[String(t.Employee)] ?? "Employee " + t.Employee, can: "out", when: "", since: hm(Number(t.StartTime)), area: u.name, over: overOf({ rEnd }), rEnd: rEnd ? hm(rEnd) : "" }); }
   for (const r of d.ro.slice().sort((a, b) => Number(a.StartTime) - Number(b.StartTime))) { const u = U.get(Number(r.OperationalUnit)), e = Number(r.Employee);
     if (!e || !u || !sameSchool(u.school, school) || rows.has(e) || Number(r.EndTime) < now - 3600) continue;
     const done = d.ts.some((t) => Number(t.Employee) === e && !t.IsInProgress && Number(r.MatchedByTimesheet) === Number(t.Id));
@@ -177,10 +185,9 @@ export async function clockFor(dev: { id: string; school: string; name: string }
   const open = async () => (await depQuery("Timesheet", { s1: { field: "Employee", type: "eq", data: emp }, s2: { field: "IsInProgress", type: "eq", data: true } })).filter((t) => !t.Discarded);
   if (s(b.op) === "out") {
     if (!("live" in x) || !x.live) return { ok: false, error: first + " isn't clocked in on Deputy." };
-    await dep("supervise/timesheet/end", { method: "POST", body: JSON.stringify({ intTimesheetId: x.live.id, intMealbreakMinute: 0 }) });
-    DAY = null; const still = (await open()).some((t) => Number(t.Id) === x.live!.id);
-    await audit("clocked someone out on check-in tablet", { timesheet: x.live.id, ok: !still });
-    return still ? { ok: false, error: "Deputy didn't confirm it. Clock them out in Deputy." } : { ok: true, msg: first + " is clocked out (" + hm(Date.now() / 1000) + "). Done by " + boss.name.split(" ")[0] + "." };
+    const r = await clockOut(emp, x.live, s(b.why), boss.name, who);
+    await audit("clocked someone out on check-in tablet", { timesheet: x.live.id, why: s(b.why) || "", ok: r.ok });
+    return r.ok ? { ok: true, msg: r.msg + " Done by " + boss.name.split(" ")[0] + "." } : r;
   }
   if ("live" in x && x.live) return { ok: true, msg: first + " is already clocked in (since " + hm(x.live.start) + ")." };
   const sh = "shift" in x ? x.shift : null;
@@ -197,4 +204,29 @@ export async function clockFor(dev: { id: string; school: string; name: string }
   await audit("clocked someone in on check-in tablet", { roster: sh?.roster ?? null, unrostered: !sh, from: s(b.from) || "now", timesheet: t ? Number(t.Id) : null, ok: !!t });
   return t ? { ok: true, msg: first + " is clocked in from " + hm(Number(t.StartTime) || Date.now() / 1000) + (sh ? " for " + hm(sh.start) + "–" + hm(sh.end) : " (no rostered shift, so a manager needs to check it)") + ". Done by " + boss.name.split(" ")[0] + "." + note }
     : { ok: false, error: "Deputy didn't confirm it. Clock them in in Deputy." };
+}
+
+/** 9 Dec 2026 (Tate): clock out, with the reason when it is past the rostered finish.
+ *  forgot: the timesheet finishes at the rostered time. extended (a manager only): the Deputy shift is extended to now (AMA OS's
+ *  extra time, logged on the hub's Shift changes tab) and they are clocked out now. */
+async function clockOut(emp: number, live: { id: number; start: number; unit: number; rid: number; rEnd: number }, why: string, boss: string | null, who: string) {
+  const now = Math.floor(Date.now() / 1000), over = overOf(live);
+  const ended = async () => !(await depQuery("Timesheet", { s1: { field: "Employee", type: "eq", data: emp }, s2: { field: "IsInProgress", type: "eq", data: true } })).some((t) => Number(t.Id) === live.id);
+  let extra = "";
+  if (over && why === "extended" && boss && live.rid) {
+    const mins = Math.min(240, Math.ceil((now - live.rEnd) / 60));
+    const r = await extraTime({ name: boss }, { id: live.rid, mins, reason: "Hours extended, confirmed on the check-in tablet", asked: who }, async (tab, kc, id, f) => {
+      await sql`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values (${tab}, ${id}, ${kc}, 'set', ${sql.json(f as never)}, ${boss})`; }).catch((e) => ({ ok: false, error: String(e).slice(0, 120) }));
+    extra = r.ok ? " Shift extended by " + mins + " min to " + hm(live.rEnd + mins * 60) + "." : " The shift couldn't be extended in Deputy (" + String((r as { error?: string }).error ?? "") + "): fix it when approving.";
+  }
+  await dep("supervise/timesheet/end", { method: "POST", body: JSON.stringify({ intTimesheetId: live.id, intMealbreakMinute: 0 }) });
+  DAY = null;
+  if (!(await ended())) return { ok: false, error: "Deputy didn't confirm it. Clock out in the Deputy app." };
+  if (over && why === "forgot" && live.rEnd > live.start) { // finish at the rostered time
+    try { await dep("supervise/timesheet/update", { method: "POST", body: JSON.stringify({ intTimesheetId: live.id, intStartTimestamp: live.start, intEndTimestamp: live.rEnd, intMealbreakMinute: 0, intOpunitId: live.unit, strComment: "Forgot to clock out: finished at the rostered time (check-in tablet" + (boss ? ", " + boss : "") + ")" }) });
+      const t2 = await dep("resource/Timesheet/" + live.id) as Record<string, unknown>;
+      return { ok: true, msg: Number(t2?.EndTime) === live.rEnd ? "Clocked out at your rostered finish, " + hm(live.rEnd) + "." : "Clocked out. Deputy didn't take the " + hm(live.rEnd) + " finish, so a manager will fix it when approving." };
+    } catch (e) { console.error("clock forgot", String(e)); return { ok: true, msg: "Clocked out. Deputy didn't take the " + hm(live.rEnd) + " finish, so a manager will fix it when approving." }; }
+  }
+  return { ok: true, msg: "Clocked out at " + hm(now) + "." + extra };
 }

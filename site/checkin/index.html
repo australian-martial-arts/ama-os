@@ -107,6 +107,7 @@
   .mchips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px} .mchips button{background:#1d2024;border:1px solid var(--line2);border-radius:999px;padding:9px 14px;font-weight:600;font-size:15px}
   .mchips button.on{background:var(--navy);border-color:#3f7cb8;color:#fff} .mopt{display:flex;gap:10px;align-items:center;color:var(--sub);font-size:15px;margin:0 0 12px}
   .csearch{width:100%;background:var(--bg);border:1.5px solid var(--line2);border-radius:12px;padding:12px 14px;font-size:17px;color:var(--text);user-select:text;-webkit-user-select:text;margin:4px 0 10px}
+  .why{display:block;width:100%;text-align:left;background:#1d2024;border:1.5px solid var(--line2);border-radius:14px;padding:14px 16px;margin:0 0 10px} .why b{display:block;font-size:18px} .why span{color:var(--sub);font-size:14px}
   .rp .ph{border:1px solid var(--line2);color:var(--sub);border-radius:10px;padding:6px 10px;font-size:14px}
   @media (max-width:600px){ .k{height:52px;font-size:21px} .k.wide{font-size:16px} .row .tm{width:72px;font-size:16px} .bar .dev{display:none} .bar .t{font-size:17px} .ci{padding:11px 14px} }
 </style>
@@ -363,10 +364,19 @@
   /* ---------- staff (one PIN for every school) ---------- */
   const isStaff = () => !!staff && Date.now() - staffAt < rule('staffMinutes') * 60000;
   // ---- 9 Dec 2026: clock in / out of Deputy with the person's own AMA OS PIN ----
-  let clkBuf = '', clkFor = null, clkM = { on: false, key: '', from: 'now' };
+  let clkBuf = '', clkFor = null, clkM = { on: false, key: '', from: 'now', why: '' };
   function drawClk() { $('clkDots').innerHTML = Array.from({ length: Math.max(4, clkBuf.length) }, (_, i) => '<i class="' + (i < clkBuf.length ? 'f' : '') + '"></i>').join(''); }
   function drawClkMode() { // 9 Dec 2026: a manager can clock someone in or out from the same button, with their own PIN
     const c = clkFor, on = clkM.on, m = $('clkMgr');
+    if (c.can === 'out' && c.over && !clkM.why) { // 9 Dec 2026: past the rostered finish: forgot to clock out, or hours extended (a manager confirms)
+      $('clkT').textContent = 'Clock out, ' + first(c.name) + '?';
+      $('clkP').textContent = 'Your shift finished at ' + c.rEnd + ' (' + c.over + ' min ago). What happened?';
+      m.hidden = false; $('clkDots').hidden = $('clkKeys').hidden = $('clkMode').hidden = true;
+      m.innerHTML = '<button class="why" data-why="forgot"><b>I forgot to clock out</b><span>You finish at ' + esc(c.rEnd) + '. Your own PIN.</span></button>' +
+        '<button class="why" data-why="extended"><b>My hours got extended</b><span>Your shift is extended to now. A manager enters their PIN.</span></button>';
+      m.querySelectorAll('[data-why]').forEach((b) => { b.onclick = () => { clkM.why = b.dataset.why; clkM.on = clkM.why === 'extended'; clkBuf = ''; drawClk(); drawClkMode(); }; });
+      return;
+    }
     $('clkT').textContent = on ? (c.can === 'out' ? 'Clock out ' : 'Clock in ') + c.name + '?' : (c.can === 'out' ? 'Clock out, ' : 'Clock in, ') + first(c.name) + '?';
     $('clkP').textContent = (c.can === 'out' ? (on ? 'In since ' : 'You clocked in at ') + c.since + '. ' : c.rostered === false ? 'Not rostered today: they will be clocked in to ' + (st ? st.school : 'this school') + ' and a manager should check it. ' : (on ? 'Rostered ' : 'Your shift: ') + c.when + (c.school ? ' at ' + c.school : '') + '. ') +
       (on ? (clkM.key ? 'Enter your own AMA OS PIN.' : 'Pick your name.') : 'Enter your AMA OS PIN.');
@@ -375,11 +385,12 @@
       (c.can === 'in' && c.late ? '<label class="mopt"><input type="checkbox" id="clkLate"' + (clkM.from === 'roster' ? ' checked' : '') + '> They forgot: start at the rostered time</label>' : '') : '';
     m.querySelectorAll('[data-mk]').forEach((b) => { b.onclick = () => { clkM.key = b.dataset.mk; clkBuf = ''; drawClk(); drawClkMode(); }; });
     if ($('clkLate')) $('clkLate').onchange = (e) => { clkM.from = e.target.checked ? 'roster' : 'now'; };
-    $('clkMode').hidden = c.rostered === false || !clkMgrs.length; $('clkMode').textContent = on ? 'It’s me, I’m clocking myself' : 'I’m a manager, clocking them in';
+    $('clkMode').hidden = c.rostered === false || !clkMgrs.length || clkM.why === 'extended';
+    if (clkM.why) $('clkP').textContent = (clkM.why === 'extended' ? 'Hours extended: the shift is extended to now. ' : 'Forgot to clock out: you finish at ' + c.rEnd + '. ') + (on ? (clkM.key ? 'Manager, enter your own AMA OS PIN.' : 'Manager, pick your name.') : 'Enter your AMA OS PIN.'); $('clkMode').textContent = on ? 'It’s me, I’m clocking myself' : 'I’m a manager, clocking them in';
     $('clkDots').hidden = $('clkKeys').hidden = on && !clkM.key;
   }
   function clockGo(c) { if (!c) return; clkFor = c; clkBuf = '';
-    const k = localStorage.getItem('amaCkMgr') || ''; clkM = { on: c.rostered === false, key: clkMgrs.some((x) => x.key === k) ? k : '', from: 'now' };
+    const k = localStorage.getItem('amaCkMgr') || ''; clkM = { on: c.rostered === false, key: clkMgrs.some((x) => x.key === k) ? k : '', from: 'now', why: '' };
     if (clkM.on && !clkMgrs.length) { toast('No managers are set up for this.'); return; }
     $('clkErr').textContent = ''; drawClk(); drawClkMode(); $('clkDlg').showModal(); }
   $('clkMode').onclick = () => { clkM.on = !clkM.on; clkBuf = ''; $('clkErr').textContent = ''; drawClk(); drawClkMode(); };
@@ -390,7 +401,7 @@
     drawClk(); if (v !== 'OK' || clkBuf.length < 4) return;
     if (clkM.on && !clkM.key) { $('clkErr').textContent = 'Pick your name first.'; return; }
     $('clkKeys').dataset.busy = '1'; $('clkErr').textContent = clkFor.can === 'out' ? 'Clocking out…' : 'Clocking in…';
-    try { const r = await call(clkM.on ? { act: 'clockfor', mgr: clkM.key, pin: clkBuf, emp: clkFor.emp, op: clkFor.can, from: clkM.from } : { act: 'clock', staff: clkFor.key, pin: clkBuf, op: clkFor.can });
+    try { const r = await call(clkM.on ? { act: 'clockfor', mgr: clkM.key, pin: clkBuf, emp: clkFor.emp, op: clkFor.can, from: clkM.from, why: clkM.why } : { act: 'clock', staff: clkFor.key, pin: clkBuf, op: clkFor.can, why: clkM.why });
       if (r.pinError) { $('clkErr').textContent = r.pinError; clkBuf = ''; drawClk(); return; }
       $('clkDlg').close(); if (clkM.on && r.ok) localStorage.setItem('amaCkMgr', clkM.key);
       if (r.ok) { view = 'clocked'; msg = clkFor.can === 'out' ? 'Clocked out' : 'Clocked in'; sub = r.msg || ''; typed = ''; clk = []; chime('good'); draw(); }
@@ -442,7 +453,7 @@
   }
   let mgr = { p: null, key: '', pin: '', from: 'now' };
   function mgrGo(p) {
-    mgr = { p, key: localStorage.getItem('amaCkMgr') || '', pin: '', from: 'now' };
+    mgr = { p, key: localStorage.getItem('amaCkMgr') || '', pin: '', from: 'now', why: p.can === 'out' && p.over ? 'extended' : '' };
     if (!CL.managers.some((m) => m.key === mgr.key)) mgr.key = '';
     $('mgrT').textContent = (p.can === 'out' ? 'Clock out ' : 'Clock in ') + p.name + '?';
     $('mgrP').textContent = p.can === 'out' ? 'In since ' + p.since + '.' : p.when && !/^Done/.test(p.when) ? 'Rostered ' + p.when + '.' : 'No rostered shift here today: they will be clocked in to ' + (st ? st.school : 'this school') + ' and a manager should check it.';
@@ -450,17 +461,20 @@
   }
   function drawMgr() {
     const p = mgr.p, late = p.can === 'in' && p.when && !/^Done/.test(p.when);
-    $('mgrBody').innerHTML = '<p style="margin:0 0 6px;color:var(--sub)">Manager:</p><div class="mchips">' + CL.managers.map((m) => '<button data-mk="' + esc(m.key) + '" class="' + (m.key === mgr.key ? 'on' : '') + '">' + esc(m.name) + '</button>').join('') + '</div>' +
+    $('mgrBody').innerHTML = (p.can === 'out' && p.over ? '<p style="margin:0 0 6px;color:var(--sub)">Their shift finished at ' + esc(p.rEnd) + ' (' + p.over + ' min ago):</p><div class="mchips">' +
+        [['extended', 'Hours extended (extend to now)'], ['forgot', 'Forgot to clock out (finish ' + p.rEnd + ')']].map((w) => '<button data-why="' + w[0] + '" class="' + (mgr.why === w[0] ? 'on' : '') + '">' + esc(w[1]) + '</button>').join('') + '</div>' : '') +
+      '<p style="margin:0 0 6px;color:var(--sub)">Manager:</p><div class="mchips">' + CL.managers.map((m) => '<button data-mk="' + esc(m.key) + '" class="' + (m.key === mgr.key ? 'on' : '') + '">' + esc(m.name) + '</button>').join('') + '</div>' +
       (late ? '<label class="mopt"><input type="checkbox" id="mgrRoster"' + (mgr.from === 'roster' ? ' checked' : '') + '> They forgot: start at the rostered time</label>' : '') +
       (mgr.key ? '<div class="pin" id="mgrDots">' + Array.from({ length: Math.max(4, mgr.pin.length) }, (_, i) => '<i class="' + (i < mgr.pin.length ? 'f' : '') + '"></i>').join('') + '</div><div class="keys" id="mgrKeys">' + [1, 2, 3, 4, 5, 6, 7, 8, 9, '⌫', 0, 'OK'].map((k) => '<button data-k="' + k + '">' + k + '</button>').join('') + '</div>' : '<p style="color:var(--faint);font-size:14px">Pick your name, then enter your own AMA OS PIN.</p>');
     $('mgrBody').querySelectorAll('[data-mk]').forEach((b) => { b.onclick = () => { mgr.key = b.dataset.mk; mgr.pin = ''; drawMgr(); }; });
+    $('mgrBody').querySelectorAll('[data-why]').forEach((b) => { b.onclick = () => { mgr.why = b.dataset.why; drawMgr(); }; });
     if ($('mgrRoster')) $('mgrRoster').onchange = (e) => { mgr.from = e.target.checked ? 'roster' : 'now'; };
     if ($('mgrKeys')) $('mgrKeys').onclick = async (e) => {
       const k = e.target.closest('button'); if (!k || mgr.busy) return; const v = k.dataset.k;
       if (v === '⌫') mgr.pin = mgr.pin.slice(0, -1); else if (v !== 'OK') mgr.pin = (mgr.pin + v).slice(0, 8);
       if (v !== 'OK') { drawMgr(); return; } if (mgr.pin.length < 4) return;
       mgr.busy = true; $('mgrErr').textContent = 'Saving in Deputy…';
-      try { const r = await call({ act: 'clockfor', mgr: mgr.key, pin: mgr.pin, emp: mgr.p.emp, op: mgr.p.can, from: mgr.from });
+      try { const r = await call({ act: 'clockfor', mgr: mgr.key, pin: mgr.pin, emp: mgr.p.emp, op: mgr.p.can, from: mgr.from, why: mgr.why });
         if (r.pinError) { $('mgrErr').textContent = r.pinError; mgr.pin = ''; drawMgr(); return; }
         if (!r.ok) { $('mgrErr').textContent = r.error || 'Deputy didn’t take it.'; return; }
         localStorage.setItem('amaCkMgr', mgr.key); $('mgrDlg').close(); toast(r.msg || 'Done'); chime('ok'); clockPanel();
