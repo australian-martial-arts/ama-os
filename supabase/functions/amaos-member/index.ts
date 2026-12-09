@@ -234,7 +234,7 @@ Deno.serve(async (req) => {
         }));
         const fam = await famInfo(fk, kids);
         out.forEach((k) => Object.assign(k, fam.kid[k.id] ?? {}));
-        return json({ ok: true, view, family: s(kids[0]["Parent"]) || s(S.family), mobile: s(kids[0]["Mobile"]), kids: out, wallet, rewards: cfg.on ? cfg.rewards : [], starsOn: cfg.on, today: ymdNow(),
+        return json({ ok: true, view, family: s(kids[0]["Parent"]) || s(S.family), mobile: s(kids[0]["Mobile"]), email: s(kids[0]["Email"]), kids: out, wallet, rewards: cfg.on ? cfg.rewards : [], starsOn: cfg.on, today: ymdNow(),
           docs: fam.docs, notices: fam.notices, oaths: fam.oaths, requests: fam.requests, absReasons: ABS_REASONS });
       }
       const m = kid(b.member) ?? (act === "request" && !b.member ? kids[0] : undefined); if (!m) return json({ ok: false, error: "Choose your child." });

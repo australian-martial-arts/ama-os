@@ -54,6 +54,7 @@
   .f label{display:block;margin:10px 0 0;font-weight:700;font-size:14px}.f input,.f select,.f textarea{display:block;width:100%;margin-top:4px;padding:10px 12px;border-radius:10px;border:1px solid var(--ln);background:var(--soft);color:var(--ink);font-size:16px}.f textarea{min-height:70px;resize:vertical}.f .btn{margin-top:12px}
   input[type=text],input[type=tel],textarea{background:var(--soft);border:2px solid var(--ln);border-radius:12px;padding:11px 13px;width:100%;color:var(--ink)}
   .code{font:800 32px/1 Nunito,system-ui,sans-serif;letter-spacing:6px;text-align:center}
+  .bkf{display:block;width:100%;height:calc(100vh - 250px);min-height:520px;border:0;border-radius:12px;margin-top:12px;background:#fff}.bkp .hd{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
   .vid{position:relative;padding-top:56.25%;border-radius:12px;overflow:hidden;background:#000;margin:8px 0}.vid iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
   .msg{background:var(--soft);border-left:4px solid var(--gold);border-radius:10px;padding:9px 12px;margin-top:6px}
   .prog{height:8px;background:var(--soft);border-radius:4px;overflow:hidden;margin-top:8px}.prog i{display:block;height:100%;background:var(--green);width:0}
@@ -272,6 +273,17 @@
     };
   }
 
+  /* ----- Book: Parents' Night Out and camp open AMA's own booking pages inside the app, filled in with this family's details
+     (9 Dec 2026, Tate). The pages book and take payment exactly as they do on the website. After an event ends, back to asking the office. ----- */
+  const BOOKPAGES = {
+    pno: [{ t: 'Christmas Parents’ Night Out', d: 'Saturday 19 December, 4pm to 7pm at AMA Marrickville. Ages 3 to 12, pizza dinner included.', u: '/pno/christmas-2026.html', until: '2026-12-19' }],
+    camp: [{ t: 'Summer Holiday Ninja Camp', d: '21 December to 27 January, 9am to 3pm at AMA Marrickville. Ages 5 to 13.', u: '/camp/summer-2027.html', until: '2027-01-27' }] };
+  function bookPage(kind) { const today = ME.today || new Date().toISOString().slice(0, 10); return (BOOKPAGES[kind] || []).find((p) => p.until >= today) || null; }
+  function fillCode() {
+    const nm = String(ME.family || '').trim().split(/\s+/), d = { first: nm[0] || '', last: nm.slice(1).join(' '), mobile: String(ME.mobile || '').replace(/^\+?61(?=4)/, '0'), email: ME.email || '',
+      kids: ME.kids.map((k) => ({ name: k.name, age: k.age })) };
+    return btoa(unescape(encodeURIComponent(JSON.stringify(d)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
   /* ----- Book: the office books it and confirms (nothing is paid here) ----- */
   function book() {
     const kidOpts = ME.kids.map((k) => '<option value="' + esc(k.id) + '">' + esc(k.name) + '</option>').join(''), who = '<label>For<select data-f="child" data-kidsel="1">' + kidOpts + '</select></label>';
@@ -280,7 +292,11 @@
       party: ['Birthday party', 'A martial arts birthday party at AMA run by our instructors. Tell us the date you have in mind.', who + '<label>Turning<input type="text" data-f="turning" inputmode="numeric"></label><label>Date or weekend you have in mind<input type="text" data-f="when"></label><label>Anything else (optional)<textarea data-f="note"></textarea></label>', 'Ask about a party'],
       pno: ['Parents’ Night Out', 'Drop the kids at AMA for a fun night of games and martial arts while you have a night out.', who + '<label>Which night<input type="text" data-f="when" placeholder="e.g. the next one"></label><label>Medical or allergies (optional)<textarea data-f="medical"></textarea></label>', 'Ask for a place'],
       camp: ['Holiday camp', 'Fun-filled holiday camp days at AMA. Tell us which days you’re interested in.', who + '<label>Which days<input type="text" data-f="when" placeholder="e.g. 5 to 9 January"></label><label>Anything else (optional)<textarea data-f="note"></textarea></label>', 'Ask about camp'] };
-    const x = F[bk];
+    const x = F[bk], pg = bookPage(bk);
+    if (pg) return '<h2>Book</h2><div class="seg">' + [['pv', 'Private lesson'], ['party', 'Party'], ['pno', 'Parents’ Night Out'], ['camp', 'Camp']].map((t) => '<button class="' + (bk === t[0] ? 'on' : '') + '" data-bk="' + t[0] + '">' + t[1] + '</button>').join('') + '</div>' +
+      '<div class="card bkp"><div class="hd"><div><b>' + esc(pg.t) + '</b><div class="sub">' + esc(pg.d) + '</div></div><a class="btn sm" href="' + esc(pg.u + '#fill=' + fillCode()) + '" target="_blank" rel="noopener">Full page</a></div>' +
+      '<p class="sub" style="margin:8px 0 0;font-size:13px">Your details and ' + (ME.kids.length > 1 ? 'children are' : esc(first(ME.kids[0] && ME.kids[0].name || 'your child')) + ' is') + ' already filled in. Check them, pick what you need and pay to book.</p>' + (ME.view ? '<p class="sub" style="margin:6px 0 0;font-size:13px;color:#c8102e"><b>Staff preview:</b> this is the real booking page. Don’t book or pay here.</p>' : '') +
+      '<iframe class="bkf" src="' + esc(pg.u + '#fill=' + fillCode()) + '" title="' + esc(pg.t) + '"></iframe></div>';
     return '<h2>Book</h2><div class="seg">' + [['pv', 'Private lesson'], ['party', 'Party'], ['pno', 'Parents’ Night Out'], ['camp', 'Camp']].map((t) => '<button class="' + (bk === t[0] ? 'on' : '') + '" data-bk="' + t[0] + '">' + t[1] + '</button>').join('') + '</div>' +
       '<div class="card"><h3>' + x[0] + '</h3><p class="sub">' + x[1] + '</p><div class="f">' + x[2] + '<button class="btn w" data-req="' + bk + '">' + x[3] + '</button></div><p class="sub mt" style="font-size:13px">Nothing is paid here. The office confirms the booking with you.</p></div>';
   }

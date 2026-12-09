@@ -473,7 +473,7 @@ footer b{color:#fff}
         if (!r || !r.ok) { go.disabled = false; drawTot(); $('err').textContent = (r && r.error) || 'Something went wrong. Please try again or call (02) 9569 1943.'; return; }
         S.shareMsg = r.share ? shareData(r.share) : null;
         try { if (S.shareMsg) sessionStorage.setItem('amaPnoShare', JSON.stringify(S.shareMsg)); } catch (x) { }
-        if (r.pay) { location.href = r.pay; return; }
+        if (r.pay) { payGo(r.pay); return; }
         var mb = D.querySelector('.mbar'); if (mb) mb.style.display = 'none';
         f.innerHTML = '<div class="done"><div style="font-size:54px">🎄</div><h3>You\'re booked in!</h3><p>' + esc(r.message || '') + '</p><p>Booking <b>' + esc(r.id) + '</b> · Total $' + esc(r.total) + '</p>' + shareBox(S.shareMsg) + '</div>';
         f.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -486,6 +486,21 @@ footer b{color:#fff}
     setTimeout(function () { $('book').scrollIntoView(); }, 300);
   }
 
+  /* From the AMA Member Hub (9 Dec 2026, Tate): the family's details come in the link (#fill=...), kept out of the address the server sees,
+     so a signed-in parent doesn't type them again. Only fills empty boxes; the parent can still change anything. */
+  var FILL = null;
+  try { var fm = /[#&]fill=([^&]+)/.exec(location.hash || ''); if (fm) FILL = JSON.parse(decodeURIComponent(escape(atob(fm[1].replace(/-/g, '+').replace(/_/g, '/'))))); } catch (e) { FILL = null; }
+  var INAPP = (function () { try { return window.top !== window; } catch (e) { return true; } })();
+  if (FILL) {
+    (function () { var f = $('form'); ['first', 'last', 'mobile', 'email'].forEach(function (n) { var el = f.elements[n]; if (el && !el.value && FILL[n]) el.value = String(FILL[n]).slice(0, 120); });
+      var kids = (FILL.kids || []).filter(function (k) { return k && k.name; }).slice(0, 6);
+      if (kids.length) S.kids = kids.map(function (k) { var o = JSON.parse(JSON.stringify(S.kids[0])); o.name = String(k.name).slice(0, 80); o.age = /^\d{1,2}$/.test(String(k.age || '')) ? String(k.age) : ''; o.member = 'Yes'; return o; });
+      UTM.src = UTM.src || 'memberhub'; var se = D.querySelector('#form [name="utm_source"]'); if (se && !se.value) se.value = 'memberhub';
+      if (INAPP) { var css = document.createElement('style'); css.textContent = '.strip,header.nav,.mbar{display:none!important}'; (D.head || D).appendChild(css); }
+      setTimeout(function () { var b = $('book'); if (b) b.scrollIntoView({ block: 'start' }); }, INAPP ? 50 : 400); })();
+  }
+  /* inside the Member Hub the payment page opens over the whole app (card pages won't run in a frame) */
+  function payGo(u) { if (INAPP) { try { window.top.location.href = u; return; } catch (e) { } } location.href = u; }
   drawKids(); drawTot();
   var refP = (Q.get('ref') || '').trim() ? post({ kind: 'pnoref', ref: Q.get('ref').trim() }) : null;
   if (refP) refP.then(function (j) { if (!j || !j.ok || !j.kids || !j.kids.length) return; var fb = $('friendBox'); fb.hidden = false; fb.textContent = '🎄 ' + andList(j.kids) + (j.kids.length > 1 ? ' are' : ' is') + ' coming on the 19th. Book yours in so they can party together!'; }).catch(function () { });

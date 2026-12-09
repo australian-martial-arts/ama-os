@@ -219,7 +219,7 @@
         try { if (S.shareMsg) sessionStorage.setItem('amaCampShare', JSON.stringify(S.shareMsg)); } catch (x) { }
         /* 30 Nov 2026 (Mark): remember the booking so the ad conversion fires once when they come back paid (non-members only) */
         try { sessionStorage.setItem('amaCampConv', JSON.stringify({ id: r.id, total: Number(r.total) || total(), nm: S.kids.some(function (k) { return k.member !== 'Yes'; }) })); } catch (x) { }
-        if (r.pay) { location.href = r.pay; return; }
+        if (r.pay) { payGo(r.pay); return; }
         f.innerHTML = '<div class="done"><div style="font-size:54px">🎉</div><h3 style="color:var(--g)">You\'re booked in!</h3><p>' + esc(r.message || '') + '</p><p>Booking <b>' + esc(r.id) + '</b> · Total $' + esc(r.total) + '</p>' +
           shareBox(S.shareMsg) + '</div>';
       }).catch(function () { go.disabled = false; go.textContent = 'Book and pay'; err.textContent = 'We couldn\'t reach our booking system. Please try again or call (02) 9569 1943.'; });
@@ -239,6 +239,21 @@
   ['input', 'change'].forEach(function (ev) { $('form').addEventListener(ev, function (e) { var n = e.target && e.target.name; if (n && /^(first|last|mobile|email|agree)$/.test(n)) clearErr(n, e.target); }); });
   drawSum(); drawKids();
   S.refP = (Q.get('ref') || '').trim() ? post({ kind: 'campref', ref: Q.get('ref').trim() }) : null; // asked at the same time as the camp days, so it shows straight away
+  /* From the AMA Member Hub (9 Dec 2026, Tate): the family's details come in the link (#fill=...), kept out of the address the server sees,
+     so a signed-in parent doesn't type them again. Only fills empty boxes; the parent can still change anything. */
+  var FILL = null;
+  try { var fm = /[#&]fill=([^&]+)/.exec(location.hash || ''); if (fm) FILL = JSON.parse(decodeURIComponent(escape(atob(fm[1].replace(/-/g, '+').replace(/_/g, '/'))))); } catch (e) { FILL = null; }
+  var INAPP = (function () { try { return window.top !== window; } catch (e) { return true; } })();
+  if (FILL) {
+    (function () { var f = $('form'); ['first', 'last', 'mobile', 'email'].forEach(function (n) { var el = f.elements[n]; if (el && !el.value && FILL[n]) el.value = String(FILL[n]).slice(0, 120); });
+      var kids = (FILL.kids || []).filter(function (k) { return k && k.name; }).slice(0, 6);
+      if (kids.length) S.kids = kids.map(function (k) { var o = JSON.parse(JSON.stringify(S.kids[0])); o.name = String(k.name).slice(0, 80); o.age = /^\d{1,2}$/.test(String(k.age || '')) ? String(k.age) : ''; o.member = 'Yes'; return o; });
+      UTM.src = UTM.src || 'memberhub'; var se = D.querySelector('#form [name="utm_source"]'); if (se && !se.value) se.value = 'memberhub';
+      if (INAPP) { var css = document.createElement('style'); css.textContent = '.strip,header.nav,.mbar{display:none!important}'; (D.head || D).appendChild(css); }
+      setTimeout(function () { var b = $('book'); if (b) b.scrollIntoView({ block: 'start' }); }, INAPP ? 50 : 400); })();
+  }
+  /* inside the Member Hub the payment page opens over the whole app (card pages won't run in a frame) */
+  function payGo(u) { if (INAPP) { try { window.top.location.href = u; return; } catch (e) { } } location.href = u; }
   post({ kind: 'campinfo' }).then(function (j) {
     if (!j || !j.ok) throw new Error('no');
     S.info = j; $('previewBar').hidden = !!j.live; $('refH').textContent = j.refundHours || 48;
