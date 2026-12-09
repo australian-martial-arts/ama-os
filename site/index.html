@@ -2510,8 +2510,12 @@
        the family spends its stars on rewards. Find a family, award, spend, take back a wrong entry; settings for management. */
     var STV = { q: '', fams: [], fam: null, set: false };
     function stApi(b) { return api('amaos-stars', b).catch(function () { return { ok: false, error: 'No answer just now.' }; }); }
-    function loadStars() { var el = $('tabStars'); if (!el.innerHTML) el.innerHTML = '<h2 class="sec">AMA Stars</h2><p class="note">Loading…</p>';
-      stApi({ act: 'home' }).then(function (j) { if (CUR !== 'stars') return; STV.d = j; drawStars(); }); }
+    function loadStars() { var el = $('tabStars'), K = 'amaosDash:stars:' + String($('whoName').textContent || '').toLowerCase(); // 9 Dec 2026: show the last copy at once (the Stars server is often asleep and takes a few seconds to wake), then refresh
+      if (!STV.d) { try { var c = JSON.parse(localStorage.getItem(K) || 'null'); if (c && c.ok) { STV.d = c; drawStars(); } } catch (e) {} }
+      if (!STV.d) el.innerHTML = '<h2 class="sec">AMA Stars</h2><p class="note">Loading…</p>';
+      var done = false, t = setTimeout(function () { if (done || CUR !== 'stars' || STV.d) return; el.innerHTML = '<h2 class="sec">AMA Stars</h2><p class="msg err">No answer yet. Check the internet, then try again.</p><div class="chips"><button type="button" class="chip" id="stRetry">Try again</button></div>'; $('stRetry').onclick = loadStars; }, 15000);
+      stApi({ act: 'home' }).then(function (j) { done = true; clearTimeout(t); if (j && j.ok) try { localStorage.setItem(K, JSON.stringify(j)); } catch (e) {}
+        if (CUR !== 'stars') return; if (!j.ok && STV.d && STV.d.ok) return; if (document.activeElement && document.activeElement.id === 'stQ') { STV.d = j; return; } STV.d = j; drawStars(); }); }
     function stLvl(g) { var to = !g.level.next ? 100 : Math.max(3, Math.min(100, Math.round(100 * (g.stars - g.level.at) / (g.level.next.s - g.level.at))));
       return '<div style="height:8px;border-radius:99px;background:var(--line);overflow:hidden;margin:6px 0 2px"><i style="display:block;height:100%;width:' + to + '%;background:#e0b100"></i></div>'; }
     function drawStars() {
