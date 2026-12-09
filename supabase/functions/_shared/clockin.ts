@@ -37,7 +37,7 @@ async function staffMatches(q: string, all: boolean): Promise<Staff[]> {
     .slice(0, 3).map((r) => ({ key: s(r.email), name: s(r.name), phone: s(r.phone) }));
 }
 
-const NICK: Record<string, string> = { mady: "madeleine", maddy: "madeleine", geri: "gericho" };
+const NICK: Record<string, string> = { mady: "madeleine", maddy: "madeleine", geri: "gericho", jinwoo: "jin" }; // confirmed by Tate, 9 Dec 2026
 /** The Deputy employee for a staff member: the same full name, else the only one with that first name and last-name start. */
 async function employeeOf(name: string) {
   const m = await meta(), n = nk(name), [f, ...rest] = n.split(" "), l = rest.join(" ");
