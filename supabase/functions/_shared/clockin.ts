@@ -183,9 +183,9 @@ async function pinHub(phone: string, pin: string): Promise<{ ok: boolean; error?
 
 /** Clock in or out: the person's own AMA OS PIN, then Deputy. */
 export async function clock(dev: { id: string; school: string; name: string }, b: Record<string, unknown>, all: boolean) {
-  const lk = "clock_pinfail_" + dev.id, f = await sql`select data from ama_os.cache where key = ${lk} and at > now() - interval '10 minutes'`;
+  const lk = "clock_pinfail_" + dev.id, [f, r] = await Promise.all([sql`select data from ama_os.cache where key = ${lk} and at > now() - interval '10 minutes'`,
+    sql`select email, name, phone from ama_os.staff where email = ${s(b.staff)} and active and coalesce(phone, '') <> ''`]);
   if (f.length && Number((f[0].data as { n?: number }).n ?? 0) >= 6) return { ok: false, error: "Too many wrong PINs on this tablet. Wait 10 minutes." };
-  const r = await sql`select email, name, phone from ama_os.staff where email = ${s(b.staff)} and active and coalesce(phone, '') <> ''`;
   if (!r.length || !(all || TESTERS.includes(nk(r[0].name).split(" ")[0]))) return { ok: false, error: "Clocking in on the tablet isn't on for you yet." };
   const st: Staff = { key: s(r[0].email), name: s(r[0].name), phone: s(r[0].phone) };
   const pin = s(b.pin).replace(/\D/g, ""); if (pin.length < 4) return { ok: false, pinError: "Enter your AMA OS PIN." };
@@ -197,6 +197,31 @@ export async function clock(dev: { id: string; school: string; name: string }, b
     return { ok: false, pinError: p.error };
   }
   await sql`delete from ama_os.cache where key = ${lk}`;
+  const first = st.name.split(" ")[0];
+  // 9 Dec 2026 (Tate: still too slow, "make it way faster"): once the PIN is right and the tablets' copy of today's roster (at most
+  // 10 minutes old) says plainly what to do (a plain clock-in to a rostered shift, or a plain clock-out), the tablet is answered at once and
+  // Deputy is done in the background, re-checked fresh first. The tablet asks for the outcome (clockres) and shows it if Deputy said no.
+  if (!Number(b.replace) && !s(b.why)) {
+    const w = await stateOf(st, dev.school, false).catch(() => null), now = Date.now() / 1000;
+    const plain = w && !("error" in w) && (s(b.op) === "out" ? !!w.live && !overOf(w.live) : !w.live && !!w.shift && w.shift.start - now < 3 * 3600);
+    if (plain && w && !("error" in w)) {
+      const ticket = hex(crypto.getRandomValues(new Uint8Array(12))), key = "clk_res_" + dev.id + "_" + ticket;
+      bg(clockRun(st, dev, b, sp).catch((e) => ({ ok: false, error: "Deputy didn't answer (" + String(e).slice(0, 80) + "). Try again or use the Deputy app." }))
+        .then((r) => sql`insert into ama_os.cache (key, data, at) values (${key}, ${sql.json(r as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`));
+      return s(b.op) === "out" ? { ok: true, ticket, msg: "Clocked out at " + hm(now) + ". See you next time, " + first + "." }
+        : { ok: true, ticket, msg: "Clocked in at " + hm(now) + " for your " + hm(w.shift!.start) + "–" + hm(w.shift!.end) + " shift" + (w.shift!.school ? " at " + w.shift!.school : "") + ". Have a great shift, " + first + "!" };
+    }
+  }
+  return await clockRun(st, dev, b, sp);
+}
+/** The tablet asks how a quick clock-in/out went in Deputy. */
+export async function clockRes(dev: { id: string }, ticket: string) {
+  const t = s(ticket).replace(/[^0-9a-f]/g, ""); if (!t) return { ok: false, error: "No ticket." };
+  const r = await sql`select data from ama_os.cache where key = ${"clk_res_" + dev.id + "_" + t}`;
+  return r.length ? { ok: true, done: true, result: r[0].data } : { ok: true, done: false };
+}
+type StateX = Awaited<ReturnType<typeof stateOf>>;
+async function clockRun(st: Staff, dev: { id: string; school: string; name: string }, b: Record<string, unknown>, sp: Promise<StateX | { error: string }>) {
   const x = await sp; if ("error" in x) return { ok: false, error: String(x.error) };
   const first = st.name.split(" ")[0], audit = (action: string, detail: Record<string, unknown>) =>
     sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${st.name}, ${st.key}, 'staff', ${action}, ${sql.json({ school: dev.school, device: dev.id, tablet: dev.name, ...detail } as never)})`.catch(() => {});

@@ -457,6 +457,17 @@
     }
     await clkSend();
   };
+  // 9 Dec 2026 (Tate: faster): a quick clock-in/out is answered at once and Deputy is done in the background; ask how it went, and if
+  // Deputy said no, show it on the tablet whatever screen it is on.
+  function clkWatch(ticket, op, name) {
+    const waits = [1500, 2500, 3000, 5000, 8000, 12000, 20000]; let i = 0;
+    const tick = async () => { if (i >= waits.length) return; await new Promise((ok) => setTimeout(ok, waits[i++]));
+      let r = null; try { r = await call({ act: 'clockres', ticket }); } catch (_) { return tick(); }
+      if (!r || !r.ok || !r.done) return tick();
+      const x = r.result || {}; if (x.ok) return;
+      stop((op === 'out' ? 'Not clocked out' : 'Not clocked in') + (name ? ': ' + name : ''), (x.error || 'Deputy didn’t take it.') + ' Please try again, or use the Deputy app.'); };
+    tick();
+  }
   let clkPin = '';
   async function clkSend() {
     const who = clkM.on ? clkM.key : clkFor.key; if ($('clkKeys').dataset.busy) return;
@@ -465,7 +476,7 @@
       if (r.pinError) { $('clkErr').textContent = r.pinError; clkBuf = ''; clkM.step = ''; drawClk(); drawClkMode(); return; }
       $('clkDlg').close(); if (clkM.on && r.ok) localStorage.setItem('amaCkMgr', clkM.key);
       try { localStorage.setItem('amaCkLen:' + who, String(clkPin.length)); } catch (_) { /* PIN was right: remember how long it is (never the PIN) */ }
-      if (r.ok) { view = 'clocked'; msg = clkFor.can === 'out' ? 'Clocked out' : 'Clocked in'; sub = r.msg || ''; typed = ''; clk = []; chime('good'); draw(); }
+      if (r.ok) { view = 'clocked'; msg = clkFor.can === 'out' ? 'Clocked out' : 'Clocked in'; sub = r.msg || ''; typed = ''; clk = []; chime('good'); draw(); if (r.ticket) clkWatch(r.ticket, clkFor.can, clkFor.name || ''); }
       else stop(clkFor.can === 'out' ? 'Not clocked out' : 'Not clocked in', r.error || 'Please use the Deputy app.');
     } catch (e2) { $('clkErr').textContent = e2 instanceof TypeError ? 'No internet just now.' : e2.message; }
     finally { delete $('clkKeys').dataset.busy; }

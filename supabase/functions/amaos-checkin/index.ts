@@ -12,7 +12,7 @@ import { efcCanWrite, efcGet, efcLoc, SCHOOLS } from "../_shared/efc.ts";
 import { dayAt, groupsOf, members, mins, minsNow, type Row, s, ymdNow } from "../_shared/checkday.ts";
 import { liveAdd } from "../_shared/liveatt.ts";
 import { tab } from "../_shared/wave1.ts";
-import { clock, clockButtons, clockFor, clockList, managerRows, staffNameHit, staffOnNow } from "../_shared/clockin.ts";
+import { clock, clockButtons, clockRes, clockFor, clockList, managerRows, staffNameHit, staffOnNow } from "../_shared/clockin.ts";
 import { promoToday } from "../_shared/ghl.ts";
 import { notify } from "../_shared/push.ts";
 import { classStar, famKey, famWallet, starsCfg, studentGame, voidClassStar, weekBoard } from "../_shared/stars.ts";
@@ -156,7 +156,7 @@ Deno.serve(async (req) => {
     }
 
     // ---------- the tablet ----------
-    if (["state", "search", "student", "signin", "staff", "remove", "roster", "photos", "undo", "names", "lead", "photo", "clock", "clocklist", "clockfor", "clockfind"].includes(act)) {
+    if (["state", "search", "student", "signin", "staff", "remove", "roster", "photos", "undo", "names", "lead", "photo", "clock", "clocklist", "clockfor", "clockfind", "clockres"].includes(act)) {
       const dev = await deviceOf(s(b.device));
       if (!dev) return json({ ok: false, unpaired: true, error: "This tablet isn't connected. Ask a staff member for a code." }, 401);
       const st = await settingsOf(dev.school);
@@ -248,6 +248,7 @@ Deno.serve(async (req) => {
         return json({ ok: results.every((r) => r.ok), results: results.map((r) => ({ ...r, star: undefined })), efcOn: st.efcOn, stars, siblings, name: m["Student"] });
       }
       if (act === "clock") return json(await clock(dev, b, st.rules.clockAll));
+      if (act === "clockres") return json(await clockRes(dev, s(b.ticket)));
       if (act === "clockfind") { // the staff clock buttons for a name typed on the tablet (Deputy), with the managers who can do it for them
         const q = nameKey(b.q), [clk, mg] = await Promise.all([clockButtons(q, dev.school, st.rules.clockAll).catch((e) => { console.error("clock", String(e)); return []; }), managerRows()]);
         return json({ ok: true, clock: clk, managers: clk.length ? mg.map((x) => ({ key: x.key, name: x.name })) : [] });
