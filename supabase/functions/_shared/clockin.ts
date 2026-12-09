@@ -8,9 +8,49 @@ import { AU } from "./au.ts";
 import { addShift, dep, depQuery, extraTime, meta as depMeta, replaceShift } from "./deputy.ts";
 import { cached } from "./ghl.ts";
 
-// 9 Dec 2026: Deputy's people and areas kept in AMA OS's cache for 10 minutes, so a fresh copy of the function doesn't wait on Deputy
-let MC: { at: number; v: Awaited<ReturnType<typeof depMeta>> } | null = null;
-async function meta() { if (MC && Date.now() - MC.at < 300000) return MC.v; const v = await cached("clk_meta", 600, () => depMeta()); MC = { at: Date.now(), v }; return v; }
+// 9 Dec 2026 (Tate): which app the tablets clock staff in to: Deputy (as before) or Matside (AMA's own rostering app, the rs_* tables in this
+// project, reached only through the ama_os.ms_* functions). The "clockApp" check-in rule, set in AMA OS (Check-in tablets) by Mark or Tate.
+// Everything else here is the same for both: Matside's answers come back in Deputy's shape (ids as numbers).
+export type App = "deputy" | "matside";
+let APPC: { at: number; v: App } | null = null;
+export async function clockApp(): Promise<App> {
+  if (APPC && Date.now() - APPC.at < 15000) return APPC.v;
+  const r = await sql`select rules->>'clockApp' as a from ama_os.checkin_settings where school = '*'`.catch(() => []);
+  const v: App = s(r[0]?.a) === "matside" ? "matside" : "deputy"; APPC = { at: Date.now(), v }; return v;
+}
+export const appName = (a: App) => a === "matside" ? "Matside" : "Deputy";
+/** Messages name the app in use. */
+function say<T>(r: T, a: App): T { return a === "deputy" ? r : JSON.parse(JSON.stringify(r).replace(/Deputy/g, "Matside")) as T; }
+type Unit = { id: number; name: string; school: string };
+type Meta = { names: Record<string, string>; units: Unit[]; people: { id: number; name: string }[] };
+const msJ = async (q: Promise<Record<string, unknown>[]>) => (await q)[0]?.j as unknown;
+async function msMeta(): Promise<Meta> {
+  const j = await msJ(sql`select ama_os.ms_meta() as j`) as { people: { id: number; name: string }[]; units: Unit[] };
+  const people = (j.people ?? []).map((p) => ({ id: Number(p.id), name: s(p.name) })), names: Record<string, string> = {};
+  people.forEach((p) => { names[String(p.id)] = p.name; });
+  return { people, names, units: (j.units ?? []).map((u) => ({ id: Number(u.id), name: s(u.name), school: s(u.school) })) };
+}
+type TS = Record<string, unknown> | null;
+/** Start a timesheet (to a rostered shift when given). */
+async function startTs(emp: number, unit: number, rid: number, at = 0, note = ""): Promise<TS> {
+  if (await clockApp() === "matside") return await msJ(sql`select ama_os.ms_start(${emp}, ${unit}, ${rid || 0}, ${at || 0}, ${note}) as j`) as TS;
+  return await dep("supervise/timesheet/start", { method: "POST", body: JSON.stringify({ intEmployeeId: emp, intOpunitId: unit, ...(rid ? { intRosterId: rid } : {}) }) }) as TS;
+}
+/** This person's timesheets in progress. */
+async function openTs(emp: number): Promise<Record<string, unknown>[]> {
+  if (await clockApp() === "matside") return (await msJ(sql`select ama_os.ms_open(${emp}) as j`) ?? []) as Record<string, unknown>[];
+  return (await depQuery("Timesheet", { s1: { field: "Employee", type: "eq", data: emp }, s2: { field: "IsInProgress", type: "eq", data: true } })).filter((t) => !t.Discarded);
+}
+/** End a timesheet now. */
+async function endTs(id: number): Promise<TS> {
+  if (await clockApp() === "matside") return await msJ(sql`select ama_os.ms_end(${id}, 0, '') as j`) as TS;
+  return await dep("supervise/timesheet/end", { method: "POST", body: JSON.stringify({ intTimesheetId: id, intMealbreakMinute: 0 }) }) as TS;
+}
+
+// 9 Dec 2026: the app's people and areas kept in AMA OS's cache for 10 minutes, so a fresh copy of the function doesn't wait on it
+let MC: { at: number; app: App; v: Meta } | null = null;
+async function meta(): Promise<Meta> { const a = await clockApp(); if (MC && MC.app === a && Date.now() - MC.at < 300000) return MC.v;
+  const v = a === "matside" ? await msMeta() : await cached("clk_meta", 600, () => depMeta()) as Meta; MC = { at: Date.now(), app: a, v }; return v; }
 
 const TZ = "Australia/Sydney";
 const s = (v: unknown) => String(v ?? "");
@@ -48,21 +88,22 @@ async function employeeOf(name: string) {
   return e ? { id: e.id, m } : null;
 }
 
-let DAY: { at: number; day: string; ro: Record<string, unknown>[]; ts: Record<string, unknown>[] } | null = null;
+let DAY: { at: number; day: string; app: App; ro: Record<string, unknown>[]; ts: Record<string, unknown>[] } | null = null;
 async function today(fresh = false) { // today's roster and open timesheets (90 seconds, so typing a name doesn't call Deputy each time)
-  const d = ymd(new Date());
-  if (!fresh && DAY && DAY.day === d && Date.now() - DAY.at < 60000) return DAY;
-  const load = async () => { const [ro, ts] = await Promise.all([depQuery("Roster", { s1: { field: "Date", type: "eq", data: d } }), depQuery("Timesheet", { s1: { field: "Date", type: "eq", data: d } })]);
+  const a = await clockApp(), d0 = ymd(new Date()), d = a === "matside" ? "ms_" + d0 : d0; // Matside's copy is kept apart from Deputy's
+  if (!fresh && DAY && DAY.day === d && DAY.app === a && Date.now() - DAY.at < 60000) return DAY;
+  const load = async () => { if (a === "matside") { const j = await msJ(sql`select ama_os.ms_today(${d0}::date) as j`) as { ro: Record<string, unknown>[]; ts: Record<string, unknown>[] }; return { ro: j.ro ?? [], ts: j.ts ?? [] }; }
+    const [ro, ts] = await Promise.all([depQuery("Roster", { s1: { field: "Date", type: "eq", data: d0 } }), depQuery("Timesheet", { s1: { field: "Date", type: "eq", data: d0 } })]);
     return { ro: ro ?? [], ts: (ts ?? []).filter((t) => !t.Discarded) }; };
   const save = async () => { const v = await load();
     await sql`insert into ama_os.cache (key, data, at) values (${"clk_day_" + d}, ${sql.json(v as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`.catch(() => {});
-    DAY = { at: Date.now(), day: d, ...v }; return DAY; };
+    DAY = { at: Date.now(), day: d, app: a, ...v }; return DAY; };
   if (fresh) return await save();
   // 9 Dec 2026 (Tate: too slow): showing the buttons uses the shared copy up to 10 minutes old and refreshes it in the background once it
   // is over a minute old (the 5-minute timer keeps it warm). Clocking in or out always reads Deputy fresh, so a stale copy never acts.
   const hit = await sql`select data, extract(epoch from now() - at) as age from ama_os.cache where key = ${"clk_day_" + d}`.catch(() => []);
   if (hit.length && Number(hit[0].age) < 600) { const v = hit[0].data as { ro: Record<string, unknown>[]; ts: Record<string, unknown>[] };
-    DAY = { at: Date.now() - Number(hit[0].age) * 1000, day: d, ro: v.ro ?? [], ts: v.ts ?? [] };
+    DAY = { at: Date.now() - Number(hit[0].age) * 1000, day: d, app: a, ro: v.ro ?? [], ts: v.ts ?? [] };
     if (Number(hit[0].age) > 60) later(save());
     return DAY; }
   return await save();
@@ -131,12 +172,13 @@ async function coverable(school: string, me: number): Promise<Cover[]> {
 /** Take over a shift (replacing someone) and clock in to it. */
 async function coverAndStart(school: string, emp: number, rid: number, by: string, who: string) {
   if (!(await coverable(school, emp)).some((c) => c.rid === rid)) { DAY = null; if (!(await coverable(school, emp)).some((c) => c.rid === rid)) return { ok: false, error: "That shift can't be taken over now (someone may have clocked in to it). Search your name again." }; }
-  const r = await replaceShift(by, rid, emp, who + " replacing, on the check-in tablet" + (by !== who ? " (" + by + ")" : ""), async (tab, kc, id, f) => {
+  const r = await clockApp() === "matside" ? await msJ(sql`select ama_os.ms_reassign(${rid}, ${emp}) as j`) as { ok: boolean; was: string; start: number; end: number; unit: number }
+    : await replaceShift(by, rid, emp, who + " replacing, on the check-in tablet" + (by !== who ? " (" + by + ")" : ""), async (tab, kc, id, f) => {
     await sql`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values (${tab}, ${id}, ${kc}, 'add', ${sql.json(f as never)}, ${by})`; });
   if (!r.ok) return { ok: false, error: "Deputy didn't move the shift to you. Ask a manager." };
-  const started = await dep("supervise/timesheet/start", { method: "POST", body: JSON.stringify({ intEmployeeId: emp, intOpunitId: r.unit, intRosterId: rid }) }) as Record<string, unknown> | null;
+  const started = await startTs(emp, Number(r.unit), rid, 0, "Replacing " + (r.was || "an open shift") + " (check-in tablet)");
   await forget();
-  const t = isTs(started, emp) ? started! : (await depQuery("Timesheet", { s1: { field: "Employee", type: "eq", data: emp }, s2: { field: "IsInProgress", type: "eq", data: true } })).filter((t) => !t.Discarded)[0];
+  const t = isTs(started, emp) ? started! : (await openTs(emp))[0];
   return t ? { ok: true, msg: "Clocked in at " + hm(Number(t.StartTime) || Date.now() / 1000) + ", covering " + (r.was || "an open shift") + " (" + hm(r.start) + "–" + hm(r.end) + "). The shift is now yours in Deputy.", roster: rid, was: r.was }
     : { ok: false, error: "The shift is yours in Deputy, but the clock-in didn't go through. Clock in on the Deputy app." };
 }
@@ -182,7 +224,8 @@ async function pinHub(phone: string, pin: string): Promise<{ ok: boolean; error?
 }
 
 /** Clock in or out: the person's own AMA OS PIN, then Deputy. */
-export async function clock(dev: { id: string; school: string; name: string }, b: Record<string, unknown>, all: boolean) {
+export async function clock(dev: { id: string; school: string; name: string }, b: Record<string, unknown>, all: boolean) { return say(await clock0(dev, b, all), await clockApp()); }
+async function clock0(dev: { id: string; school: string; name: string }, b: Record<string, unknown>, all: boolean) {
   const lk = "clock_pinfail_" + dev.id, [f, r] = await Promise.all([sql`select data from ama_os.cache where key = ${lk} and at > now() - interval '10 minutes'`,
     sql`select email, name, phone from ama_os.staff where email = ${s(b.staff)} and active and coalesce(phone, '') <> ''`]);
   if (f.length && Number((f[0].data as { n?: number }).n ?? 0) >= 6) return { ok: false, error: "Too many wrong PINs on this tablet. Wait 10 minutes." };
@@ -215,7 +258,8 @@ export async function clock(dev: { id: string; school: string; name: string }, b
   return await clockRun(st, dev, b, sp);
 }
 /** The tablet asks how a quick clock-in/out went in Deputy. */
-export async function clockRes(dev: { id: string }, ticket: string) {
+export async function clockRes(dev: { id: string }, ticket: string) { return say(await clockRes0(dev, ticket), await clockApp()); }
+async function clockRes0(dev: { id: string }, ticket: string) {
   const t = s(ticket).replace(/[^0-9a-f]/g, ""); if (!t) return { ok: false, error: "No ticket." };
   const r = await sql`select data from ama_os.cache where key = ${"clk_res_" + dev.id + "_" + t}`;
   return r.length ? { ok: true, done: true, result: r[0].data } : { ok: true, done: false };
@@ -225,7 +269,7 @@ async function clockRun(st: Staff, dev: { id: string; school: string; name: stri
   const x = await sp; if ("error" in x) return { ok: false, error: String(x.error) };
   const first = st.name.split(" ")[0], audit = (action: string, detail: Record<string, unknown>) =>
     sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${st.name}, ${st.key}, 'staff', ${action}, ${sql.json({ school: dev.school, device: dev.id, tablet: dev.name, ...detail } as never)})`.catch(() => {});
-  const mine = async () => (await depQuery("Timesheet", { s1: { field: "Employee", type: "eq", data: x.emp }, s2: { field: "IsInProgress", type: "eq", data: true } })).filter((t) => !t.Discarded);
+  const mine = () => openTs(x.emp);
   if (s(b.op) === "out") {
     if (!x.live) return { ok: false, error: "You aren't clocked in on Deputy." };
     if (s(b.why) === "extended") return { ok: false, error: "A manager needs to confirm extended hours. Tap \u201cI\u2019m a manager\u201d and have them enter their PIN." };
@@ -238,7 +282,7 @@ async function clockRun(st: Staff, dev: { id: string; school: string; name: stri
     return r.ok ? { ok: true, msg: r.msg + " Have a great shift, " + first + "!" } : r; }
   if (!x.shift) return { ok: false, error: "Deputy doesn't have a shift for you today. If you're replacing someone, pick who; otherwise a manager can clock you in." };
   const sh = x.shift; // the same call as the Toolkit's deputy_clock_in (links the timesheet to the rostered shift)
-  const started = await dep("supervise/timesheet/start", { method: "POST", body: JSON.stringify({ intEmployeeId: x.emp, intOpunitId: sh.unit, intRosterId: sh.roster }) }) as Record<string, unknown> | null;
+  const started = await startTs(x.emp, sh.unit, sh.roster);
   await forget(); const t = isTs(started, x.emp) ? started! : (await mine())[0]; // Deputy answers with the new timesheet; ask again only if it didn't
   await audit("clocked in on check-in tablet", { roster: sh.roster, timesheet: t ? Number(t.Id) : null, ok: !!t });
   return t ? { ok: true, msg: "Clocked in at " + hm(Number(t.StartTime) || Date.now() / 1000) + " for your " + hm(sh.start) + "–" + hm(sh.end) + " shift" + (sh.school ? " at " + sh.school : "") + ". Have a great shift, " + first + "!" }
@@ -284,7 +328,8 @@ export async function clockList(school: string) {
   return { ok: true, people: [...rows.values()], everyone: m.people.filter((p) => !rows.has(p.id)).map((p) => ({ emp: p.id, name: p.name })), managers };
 }
 /** A manager clocks someone in or out: the manager's own AMA OS PIN, then Deputy. */
-export async function clockFor(dev: { id: string; school: string; name: string }, b: Record<string, unknown>) {
+export async function clockFor(dev: { id: string; school: string; name: string }, b: Record<string, unknown>) { return say(await clockFor0(dev, b), await clockApp()); }
+async function clockFor0(dev: { id: string; school: string; name: string }, b: Record<string, unknown>) {
   const lk = "clock_pinfail_" + dev.id, f = await sql`select data from ama_os.cache where key = ${lk} and at > now() - interval '10 minutes'`;
   if (f.length && Number((f[0].data as { n?: number }).n ?? 0) >= 6) return { ok: false, error: "Too many wrong PINs on this tablet. Wait 10 minutes." };
   const boss = (await managerRows()).find((x) => x.key === s(b.mgr)); if (!boss) return { ok: false, error: "Only managers can clock other people in." };
@@ -302,7 +347,7 @@ export async function clockFor(dev: { id: string; school: string; name: string }
   const x = x0, first = who.split(" ")[0];
   const audit = (action: string, detail: Record<string, unknown>) =>
     sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${boss.name}, ${boss.key}, 'staff', ${action}, ${sql.json({ school: dev.school, device: dev.id, tablet: dev.name, employee: emp, name: who, ...detail } as never)})`.catch(() => {});
-  const open = async () => (await depQuery("Timesheet", { s1: { field: "Employee", type: "eq", data: emp }, s2: { field: "IsInProgress", type: "eq", data: true } })).filter((t) => !t.Discarded);
+  const open = () => openTs(emp), app = await clockApp();
   if (s(b.op) === "out") {
     if (!("live" in x) || !x.live) return { ok: false, error: first + " isn't clocked in on Deputy." };
     const r = await clockOut(emp, x.live, s(b.why), boss.name, who);
@@ -326,15 +371,16 @@ export async function clockFor(dev: { id: string; school: string; name: string }
     const st0 = from0 || nowS;
     if (until < nowS + 10 * 60) return { ok: false, error: "The finish time has to be later than now." };
     if (until - st0 > 14 * 3600) return { ok: false, error: "That shift would be over 14 hours. Check the times." };
-    made = await addShift(boss.name, emp, unit, st0, until, "Extra shift, approved by " + boss.name + " on the check-in tablet", async (tab, kc, id, f) => {
+    made = app === "matside" ? Number(await msJ(sql`select ama_os.ms_add_shift(${emp}, ${unit}, ${st0}, ${until}, ${"Extra shift, approved by " + boss.name + " on the check-in tablet"}) as j`).catch((e) => { console.error("extra shift", String(e)); return 0; })) || 0
+      : await addShift(boss.name, emp, unit, st0, until, "Extra shift, approved by " + boss.name + " on the check-in tablet", async (tab, kc, id, f) => {
       await sql`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values (${tab}, ${id}, ${kc}, 'add', ${sql.json(f as never)}, ${boss.name})`; }).catch((e) => { console.error("extra shift", String(e)); return 0; });
   }
   const rid = sh ? sh.roster : made;
-  const started = await dep("supervise/timesheet/start", { method: "POST", body: JSON.stringify({ intEmployeeId: emp, intOpunitId: unit, ...(rid ? { intRosterId: rid } : {}) }) }) as Record<string, unknown> | null;
+  const fixTo = from0 || (sh && s(b.from) === "roster" && sh.start < nowS && sh.start > nowS - 8 * 3600 ? sh.start : 0);
+  const started = await startTs(emp, unit, rid, app === "matside" ? fixTo : 0, app === "matside" ? "Clocked in by " + boss.name + " on the check-in tablet" : ""); // Matside takes the earlier start at once
   await forget(); let t = isTs(started, emp) ? started! : (await open())[0];
   let note = "";
-  const fixTo = from0 || (sh && s(b.from) === "roster" && sh.start < nowS && sh.start > nowS - 8 * 3600 ? sh.start : 0);
-  if (t && fixTo) { // they forgot to clock in: start at the time the manager gave (or the rostered start)
+  if (t && fixTo && app !== "matside") { // they forgot to clock in: start at the time the manager gave (or the rostered start)
     try { await dep("resource/Timesheet/" + Number(t.Id), { method: "POST", body: JSON.stringify({ StartTime: fixTo }) }); t = { ...t, StartTime: fixTo }; }
     catch (e) { note = " Deputy wouldn't change the start time, so set it to " + hm(fixTo) + " when approving."; console.error("clock start time", String(e)); }
   }
@@ -349,15 +395,20 @@ export async function clockFor(dev: { id: string; school: string; name: string }
  *  extra time, logged on the hub's Shift changes tab) and they are clocked out now. */
 async function clockOut(emp: number, live: { id: number; start: number; unit: number; rid: number; rEnd: number }, why: string, boss: string | null, who: string) {
   const now = Math.floor(Date.now() / 1000), over = overOf(live);
-  const ended = async () => !(await depQuery("Timesheet", { s1: { field: "Employee", type: "eq", data: emp }, s2: { field: "IsInProgress", type: "eq", data: true } })).some((t) => Number(t.Id) === live.id);
+  const ended = async () => !(await openTs(emp)).some((t) => Number(t.Id) === live.id), app = await clockApp();
   let extra = "";
   if (over && why === "extended" && boss && live.rid) {
     const mins = Math.min(240, Math.ceil((now - live.rEnd) / 60));
-    const r = await extraTime({ name: boss }, { id: live.rid, mins, reason: "Hours extended, confirmed on the check-in tablet", asked: who }, async (tab, kc, id, f) => {
+    const r = app === "matside" ? await msJ(sql`select ama_os.ms_extend(${live.rid}, ${mins}) as j`).then((j) => ({ ok: !!(j as { ok?: boolean })?.ok, error: "" })).catch((e) => ({ ok: false, error: String(e).slice(0, 120) }))
+      : await extraTime({ name: boss }, { id: live.rid, mins, reason: "Hours extended, confirmed on the check-in tablet", asked: who }, async (tab, kc, id, f) => {
       await sql`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values (${tab}, ${id}, ${kc}, 'add', ${sql.json(f as never)}, ${boss})`; }).catch((e) => ({ ok: false, error: String(e).slice(0, 120) }));
     extra = r.ok ? " Shift extended by " + mins + " min to " + hm(live.rEnd + mins * 60) + "." : " The shift couldn't be extended in Deputy (" + String((r as { error?: string }).error ?? "") + "): fix it when approving.";
   }
-  const e = await dep("supervise/timesheet/end", { method: "POST", body: JSON.stringify({ intTimesheetId: live.id, intMealbreakMinute: 0 }) }) as Record<string, unknown> | null;
+  if (app === "matside" && over && why === "forgot" && live.rEnd > live.start) { // finish at the rostered time, in one step
+    await msJ(sql`select ama_os.ms_end(${live.id}, ${live.rEnd}, ${"Forgot to clock out: finished at the rostered time (check-in tablet" + (boss ? ", " + boss : "") + ")"}) as j`); await forget();
+    return { ok: true, msg: "Clocked out at your rostered finish, " + hm(live.rEnd) + "." };
+  }
+  const e = await endTs(live.id);
   await forget();
   const done = !!e && Number(e.Id) === live.id && e.IsInProgress === false && Number(e.EndTime) > 0; // Deputy answers with the ended timesheet; ask again only if it didn't
   if (!done && !(await ended())) return { ok: false, error: "Deputy didn't confirm it. Clock out in the Deputy app." };

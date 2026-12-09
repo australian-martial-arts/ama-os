@@ -1468,7 +1468,8 @@
         num('offlineHours', 'Check-ins saved offline are kept for', 'hours, then dropped', 0, 12) + '</div>' +
         '<label style="display:block;margin-top:6px"><input type="checkbox" id="ckr_offlineNames"' + (RU.offlineNames ? ' checked' : '') + '> Keep the student names list on the tablets, so students can still find themselves when the internet drops (names and programmes only; cleared when a tablet is disconnected)</label>' +
         '<label style="display:block;margin-top:4px"><input type="checkbox" id="ckr_newHere"' + (RU.newHere ? ' checked' : '') + '> Show \u201cNew here? Register your interest\u201d</label>' +
-        '<label style="display:block;margin-top:4px"><input type="checkbox" id="ckr_clockAll"' + (RU.clockAll ? ' checked' : '') + '> Staff can clock in and out of Deputy on the tablets (type their name, then their own AMA OS PIN). Off: only Mark and Tate</label>' +
+        '<label style="display:block;margin-top:4px"><input type="checkbox" id="ckr_clockAll"' + (RU.clockAll ? ' checked' : '') + '> Staff can clock in and out on the tablets (type their name, then their own AMA OS PIN). Off: only Mark and Tate</label>' +
+        '<div style="margin:8px 0 2px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>Clock in to</b><span class="chips" style="margin:0">' + ['deputy', 'matside'].map(function (k) { return '<button type="button" class="chip' + ((RU.clockApp || 'deputy') === k ? ' on' : '') + '" data-ckapp="' + k + '"' + ((RU.clockApp || 'deputy') === k ? ' aria-pressed="true" style="font-weight:800;outline:2px solid currentColor"' : '') + '>' + (k === 'deputy' ? 'Deputy' : 'Matside') + '</button>'; }).join('') + '</span><span class="tsum">Which app the tablets clock staff in and out of (rosters, timesheets and covering shifts). Mark or Tate only. Saved with the rules.</span></div>' +
         '<label style="display:block;margin-top:4px"><input type="checkbox" id="ckr_promoIn"' + (RU.promoIn ? ' checked' : '') + '> Promotion families (Black Friday and the like) can check in on the tablet for their booked first class, tagged with the promotion; staff clocked in at the school and whoever is on Admin get an AMA OS alert</label>' +
         '<div class="chips"><button type="button" class="chip" id="ckRules">Save rules</button></div></div>';
       var CN = CKA.cn, KL = { '': 'Automatic', open: 'Students check in', booking: 'Booking required (staff check in)', hidden: 'Not on the tablets' };
@@ -1506,10 +1507,13 @@
         ckApi({ act: 'efc', school: sc, on: on }).then(function (r) { after(r); }); }; });
       Array.prototype.forEach.call(el.querySelectorAll('[data-ckren]'), function (b) { b.onclick = function () { var n = prompt('New name for this tablet'); if (n == null) return; ckApi({ act: 'rename', id: b.dataset.ckren, name: n }).then(function (r) { after(r); }); }; });
       Array.prototype.forEach.call(el.querySelectorAll('[data-ckrev]'), function (b) { b.onclick = function () { if (!confirm('Disconnect this tablet? It will need a new code to connect again.')) return; ckApi({ act: 'revoke', id: b.dataset.ckrev }).then(function (r) { after(r, 'Disconnected.'); }); }; });
+      var CKAPP = null;
       var saveRules = function (extra, okText) { var r = {}; ['closeAfter', 'staffMinutes', 'clearAfter', 'idleAfter', 'offlineHours'].forEach(function (k) { var i = $('ckr_' + k); r[k] = i ? i.value : RU[k]; });
-        r.offlineNames = $('ckr_offlineNames').checked; r.newHere = $('ckr_newHere').checked; r.clockAll = $('ckr_clockAll').checked; r.promoIn = $('ckr_promoIn').checked; r.classes = extra || RU.classes || {};
+        r.offlineNames = $('ckr_offlineNames').checked; r.newHere = $('ckr_newHere').checked; r.clockAll = $('ckr_clockAll').checked; r.clockApp = CKAPP || RU.clockApp || 'deputy'; r.promoIn = $('ckr_promoIn').checked; r.classes = extra || RU.classes || {};
         ckApi({ act: 'rules', rules: r }).then(function (x) { after(x, okText); }); };
       $('ckRules').onclick = function () { saveRules(null, 'Tablet rules saved.'); };
+      Array.prototype.forEach.call(el.querySelectorAll('[data-ckapp]'), function (b) { b.onclick = function () { var k = b.dataset.ckapp, nm = k === 'matside' ? 'Matside' : 'Deputy'; if (k === (RU.clockApp || 'deputy')) return; // 9 Dec 2026 (Tate): Deputy or Matside
+        if (!confirm('Switch every tablet to clock staff in and out of ' + nm + '? Rosters, timesheets and covering shifts will use ' + nm + ' from now on.')) return; CKAPP = k; saveRules(null, 'Tablets now clock in to ' + nm + '.'); }; });
       var loadCn = function (fresh) { CKA.cn = { loading: true }; drawCkA(); ckApi({ act: 'classnames', fresh: !!fresh }).then(function (r) { CKA.cn = r; if (CUR === 'ckadmin') drawCkA(); }); };
       if ($('ckCn')) $('ckCn').onclick = function () { loadCn(false); };
       if ($('ckCnRe')) $('ckCnRe').onclick = function () { loadCn(true); };

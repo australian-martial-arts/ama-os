@@ -20,7 +20,7 @@ import { classStar, famKey, famWallet, starsCfg, studentGame, voidClassStar, wee
 // 9 Dec 2026 (Tate): modelled on the EFC kiosk AMA uses now: a student can pre-check in to any of today's classes, up to
 // closeAfter minutes after it starts; a class marked "booking" (a grading, unless staff set it otherwise) says "Booking required"
 // at the kiosk and staff check those in. The rules are changed in AMA OS (Check-in tablets), kept on the settings row for '*'.
-const RULES_DEF = { closeAfter: 15, staffMinutes: 3, clearAfter: 20, idleAfter: 45, offlineHours: 2, offlineNames: true, newHere: true, clockAll: true, promoIn: false }; // 9 Dec 2026 (Tate): every staff member can clock in on the tablets
+const RULES_DEF = { closeAfter: 15, staffMinutes: 3, clearAfter: 20, idleAfter: 45, offlineHours: 2, offlineNames: true, newHere: true, clockAll: true, promoIn: false, clockApp: "deputy" }; // 9 Dec 2026 (Tate): every staff member can clock in on the tablets
 type Rules = typeof RULES_DEF & { classes: Record<string, string> };
 const KINDS = ["open", "booking", "hidden"];
 const isGrading = (name: unknown) => /grading/i.test(s(name));
@@ -31,7 +31,7 @@ function cleanRules(x: unknown): Rules {
   return { closeAfter: between(r.closeAfter, 0, 120, RULES_DEF.closeAfter), staffMinutes: between(r.staffMinutes, 1, 30, RULES_DEF.staffMinutes),
     clearAfter: between(r.clearAfter, 5, 120, RULES_DEF.clearAfter), idleAfter: between(r.idleAfter, 15, 300, RULES_DEF.idleAfter),
     offlineHours: between(r.offlineHours, 0, 12, RULES_DEF.offlineHours), offlineNames: r.offlineNames === undefined ? RULES_DEF.offlineNames : !!r.offlineNames,
-    newHere: r.newHere === undefined ? RULES_DEF.newHere : !!r.newHere, clockAll: r.clockAll === undefined ? RULES_DEF.clockAll : !!r.clockAll, promoIn: !!r.promoIn,
+    newHere: r.newHere === undefined ? RULES_DEF.newHere : !!r.newHere, clockAll: r.clockAll === undefined ? RULES_DEF.clockAll : !!r.clockAll, promoIn: !!r.promoIn, clockApp: s(r.clockApp) === "matside" ? "matside" : "deputy",
     classes: Object.fromEntries(Object.entries(cls).map(([k, v]) => [classKey(k), s(v)]).filter(([k, v]) => k && KINDS.includes(v)).slice(0, 300)) };
 }
 const kindOf = (name: unknown, r: Rules) => r.classes[classKey(name)] ?? (isGrading(name) ? "booking" : "open");
@@ -347,7 +347,7 @@ Deno.serve(async (req) => {
     }
     if (act === "rules") {
       const r = cleanRules(b.rules);
-      if (!["mark", "tate"].includes(s(me.name).trim().split(/\s+/)[0].toLowerCase())) { const was = (await settingsOf("*")).rules; r.clockAll = was.clockAll; r.promoIn = was.promoIn; } // Mark's call // 9 Dec 2026: Deputy clock-in for all staff is Mark's call
+      if (!["mark", "tate"].includes(s(me.name).trim().split(/\s+/)[0].toLowerCase())) { const was = (await settingsOf("*")).rules; r.clockAll = was.clockAll; r.promoIn = was.promoIn; r.clockApp = was.clockApp; } // Mark's call // 9 Dec 2026: Deputy clock-in for all staff is Mark's call
       await sql`insert into ama_os.checkin_settings (school, rules, updated_by, updated_at) values ('*', ${sql.json(r as never)}, ${me.name}, now())
         on conflict (school) do update set rules = excluded.rules, updated_by = excluded.updated_by, updated_at = now()`;
       await audit("check-in tablet rules saved", { ...r, classes: Object.keys(r.classes).length });
