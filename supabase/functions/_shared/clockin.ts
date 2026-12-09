@@ -37,11 +37,14 @@ async function staffMatches(q: string, all: boolean): Promise<Staff[]> {
     .slice(0, 3).map((r) => ({ key: s(r.email), name: s(r.name), phone: s(r.phone) }));
 }
 
+const NICK: Record<string, string> = { mady: "madeleine", maddy: "madeleine", geri: "gericho" };
 /** The Deputy employee for a staff member: the same full name, else the only one with that first name and last-name start. */
 async function employeeOf(name: string) {
   const m = await meta(), n = nk(name), [f, ...rest] = n.split(" "), l = rest.join(" ");
   let e = m.people.find((x) => nk(x.name) === n);
-  if (!e) { const c = m.people.filter((x) => { const p = nk(x.name).split(" "); return p[0] === f && (!l || p.slice(1).join(" ").startsWith(l[0])); }); if (c.length === 1) e = c[0]; }
+  if (!e) { const c = m.people.filter((x) => { const p = nk(x.name).split(" "); return p[0] === f && (!l || !p[1] || p.slice(1).join(" ").startsWith(l[0])); }); if (c.length === 1) e = c[0]; }
+  // 9 Dec 2026 (Tate): hub nicknames vs Deputy names (Geri / Gericho, Jinwoo / Jin, Mady / Madeleine): one name starting the other, or a known nickname, if only one fits
+  if (!e) { const f2 = NICK[f] ?? f, c = m.people.filter((x) => { const p0 = nk(x.name).split(" ")[0]; return p0.length >= 3 && f2.length >= 3 && (p0.startsWith(f2) || f2.startsWith(p0)); }); if (c.length === 1) e = c[0]; }
   return e ? { id: e.id, m } : null;
 }
 
@@ -345,6 +348,7 @@ async function clockOut(emp: number, live: { id: number; start: number; unit: nu
  *  mostly first names). Uses the shared 1-minute copy of today's roster. */
 export async function workingToday(first: string) {
   const f = nk(first).split(" ")[0]; if (!f) return false;
-  const m = await meta(), d = await today(), ids = new Set(m.people.filter((p) => nk(p.name).split(" ")[0] === f).map((p) => p.id));
+  const m = await meta(), d = await today(); let ids = new Set(m.people.filter((p) => nk(p.name).split(" ")[0] === f).map((p) => p.id));
+  if (!ids.size) { const e = await employeeOf(f); if (e) ids = new Set([e.id]); } // nicknames (Geri, Mady, Jinwoo)
   return d.ro.some((r) => ids.has(Number(r.Employee))) || d.ts.some((t) => ids.has(Number(t.Employee)));
 }

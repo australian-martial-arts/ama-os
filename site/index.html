@@ -854,7 +854,9 @@
         if (!j || !j.ok) { box.innerHTML = '<p class="msg err">' + esc((j && j.error) || 'Could not load staff access.') + '</p>'; return; }
         var P = j.perms || [], q = ACC.q.trim().toLowerCase(), list = j.list.filter(function (x) { return !q || x.name.toLowerCase().indexOf(q) > -1; });
         var h = '<h2 class="sec">Staff access</h2><p class="note">Who can sign in, and what each person can use in AMA OS and the Toolkit. Admin covers everything in its app. A switch saves straight away and the server checks it on every request. Hub work still follows each person’s hub permissions too. Bianca stays read-only.</p>' +
-          '<div class="srch"><input id="accQ" placeholder="Search a name" value="' + esc(ACC.q) + '"></div><p class="tmsg note" id="accMsg" style="min-height:1em"></p><div class="acc-list">';
+          '<div class="srch" style="display:flex;gap:8px"><input id="accQ" placeholder="Search a name" value="' + esc(ACC.q) + '" style="flex:1"><button type="button" class="chip" id="accAddB">Add staff</button></div>' +
+          (ACC.add ? '<div class="box" id="accAdd" style="margin:8px 0"><b>Add someone to Hub staff</b><div class="bkf"><label>Name (as they go by)</label><input id="accAN" placeholder="e.g. Ting"><label>Mobile</label><input id="accAM" inputmode="tel" placeholder="0412 345 678"><label>Role</label><select id="accAR"><option value="instructor">Instructor</option><option value="junior">Junior admin</option><option value="admin">Admin</option><option value="staff">Staff</option></select></div><button type="button" class="btn" id="accAGo" style="width:auto;margin-top:8px">Add</button></div>' : '') +
+          '<p class="tmsg note" id="accMsg" style="min-height:1em"></p><div class="acc-list">';
         h += list.map(function (x) { var adm = x.perms.indexOf('admin') > -1, nS = x.perms.filter(function (k) { return k.indexOf('s.') === 0; }).length, nA = x.perms.length - nS, open = ACC.open === x.email;
           return '<div class="acc-p' + (open ? ' on' : '') + '"><button type="button" class="acc-h" data-acco="' + esc(x.email) + '"><span class="cph-av" style="background:' + cphHue(x.name) + '">' + esc(cphIni(x.name)) + '</span>' +
             '<span class="acc-n"><b>' + esc(x.name) + '</b><small>' + esc([x.hubRole ? 'hub: ' + x.hubRole : '', x.signIn ? '' : 'can’t sign in', x.blocked ? 'read-only (Mark)' : ''].filter(Boolean).join(' · ') || 'staff') + '</small></span>' +
@@ -863,6 +865,10 @@
               '<div class="acc-sub">AMA OS</div>' + accGroups(x, P, adm) +
               '<div class="acc-sub">Toolkit</div>' + accToolkit(x) : '') + '</div>'; }).join('') || '<p class="tempty">No one matches that name.</p>';
         box.innerHTML = h + '</div>';
+        $('accAddB').onclick = function () { ACC.add = !ACC.add; draw(); };
+        if ($('accAGo')) $('accAGo').onclick = function () { var bt = this; bt.disabled = true; bt.textContent = 'Adding…';
+          api('amaos-dash', { act: 'staffadd', name: $('accAN').value, mobile: $('accAM').value, role: $('accAR').value }).then(function (r) { bt.disabled = false; bt.textContent = 'Add';
+            if (r && r.ok) { ACC.add = false; draw(); } say(r && r.ok ? r.msg : ((r && r.error) || 'Not added.')); }).catch(function () { bt.disabled = false; bt.textContent = 'Add'; say('Not added. Try again.'); }); };
         $('accQ').oninput = function () { ACC.q = this.value; var c = this.selectionStart; draw(); var i = $('accQ'); i.focus(); try { i.setSelectionRange(c, c); } catch (e) { } };
       };
       // 9 Dec 2026 (Tate): the message also shows at the bottom of the screen, so a refusal is seen when the switch is far down the page

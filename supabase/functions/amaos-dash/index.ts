@@ -547,8 +547,20 @@ Deno.serve(async (req) => {
     }
     // 8 Dec 2026 (Tate): Staff access. Everyone's AMA OS permissions as ticks (ama_os.permissions); 'access' needed to see or change them.
     // accessset is the old hub on/off switch, kept for open pages: it now ticks 'hub'. Bianca gets nothing new (Mark).
-    if (b.act === "access" || b.act === "accessset" || b.act === "permset" || b.act === "signinset") {
+    if (b.act === "access" || b.act === "accessset" || b.act === "permset" || b.act === "signinset" || b.act === "staffadd") {
       if (!can(me, "access")) return json({ ok: false, error: "Only people with Staff access can change permissions." }, 403);
+      if (b.act === "staffadd") { // 9 Dec 2026 (Tate): add someone to the hub's Hub staff tab (the hub is still the master for staff); AMA OS picks them up from there
+        const c = b as { name?: string; mobile?: string; role?: string }, name = String(c.name ?? "").trim().replace(/\s+/g, " ").slice(0, 60), mob = String(c.mobile ?? "").replace(/\D/g, "");
+        const m9 = mob.slice(-9), role = ["instructor", "staff", "junior", "admin"].includes(String(c.role)) ? String(c.role) : "instructor";
+        if (!name) return json({ ok: false, error: "Type their name." });
+        if (!/^4\d{8}$/.test(m9) || !(mob.length === 9 || mob.length === 10 || mob.length === 11)) return json({ ok: false, error: "Type their mobile, e.g. 0412 345 678." });
+        const dup = await sql`select data->>'Name' as n from ama_os.mirror where source = 'Hub staff' and right(regexp_replace(coalesce(data->>'Mobile', ''), '\D', '', 'g'), 9) = ${m9} limit 1`;
+        if (dup.length) return json({ ok: false, error: "That mobile is already on Hub staff (" + String(dup[0].n) + ")." });
+        const pos = { instructor: "Instructor", staff: "", junior: "Junior Admin", admin: "Admin" }[role] ?? "";
+        await sql`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values ('Hub staff', ${"0" + m9}, 'Mobile', 'add', ${sql.json({ Name: name, Role: role, Position: pos, Active: true, Notes: "Added in AMA OS by " + me.name } as never)}, ${me.name})`;
+        await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, 'staff added', ${sql.json({ name, role } as never)})`;
+        return json({ ok: true, msg: "Saved. " + name + " is being added to Hub staff. They show here within about 10 minutes; they set a PIN in the hub (New PIN) before they can sign in." });
+      }
       if (b.act === "signinset") { // 8 Dec 2026 (Tate): who can sign in to AMA OS at all (ama_os.staff.preview)
         const c = b as { email?: string; on?: boolean };
         const who = await sql`select email, name from ama_os.staff where email = ${String(c.email ?? "")}`;
