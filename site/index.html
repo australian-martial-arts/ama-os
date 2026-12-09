@@ -3041,6 +3041,7 @@
         ctlSend({ do: k }, CTLN[k] || k); }; });
       ctlCards();
     }
+    window.AMAOS_ME = function () { return { name: String((ME && ME.name) || '') }; };
     window.AMAOS_API = function (a, b) { return api('amaos-dash', Object.assign({}, a || {}, b || {})); }; // 9 Dec 2026: for screens in their own file (curriculum.js)
     window.AMAOS_HUBACT = function (b) {
       b = b || {}; var kind = String(b.kind || '');

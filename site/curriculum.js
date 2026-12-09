@@ -52,7 +52,14 @@
     '#tabCur .cu-q{width:100%;box-sizing:border-box;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:12px;padding:11px 14px;font:inherit;margin:0 0 14px}',
     '#tabCur .cu-hit{padding:10px 0;border-top:1px solid var(--line);cursor:pointer}',
     '#tabCur .cu-hit small{display:block;color:var(--ink-2)}',
-    '#tabCur mark{background:#ffd60066;color:inherit}'
+    '#tabCur mark{background:#ffd60066;color:inherit}',
+    '#tabCur .cu-pgs{display:flex;flex-direction:column;gap:14px}',
+    '#tabCur .cu-pg{position:relative;border-radius:12px;overflow:hidden;border:1px solid var(--line);background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.06)}',
+    '#tabCur .cu-pg img{display:block;width:100%;height:auto;-webkit-user-drag:none;user-select:none}',
+    '#tabCur .cu-wm{position:absolute;inset:0;pointer-events:none;opacity:.07;background-repeat:repeat}',
+    '#tabCur .cu-th{flex:0 0 96px;width:96px;height:54px;object-fit:cover;border-radius:8px;border:1px solid var(--line)}',
+    '#tabCur .cu-card img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:10px;margin:0 0 10px;border:1px solid var(--line)}',
+    '#tabCur .cu-mode{margin-left:auto}'
   ].join('\n');
   document.head.appendChild(css);
 
@@ -64,6 +71,11 @@
     return { skill: ms ? ms[1].replace(/\s*·\s*Equipment:.*$/, '').trim() : '', mission: mi ? mi[1] : '' };
   }
 
+  function guideNo(x) { var g = (S.items || []).filter(function (y) { return y.programme === x.programme && y.kind === 'guide'; }); return g.indexOf(x) + 1; }
+  function imgsFor(x) { var P = (S.pages || {})[x.programme] || {}; return (x.kind === 'lesson' ? P['w' + x.week] : x.kind === 'month' ? P['m' + x.month] : x.kind === 'guide' ? P['s' + guideNo(x)] : null) || []; }
+  function thumbFor(x) { var P = (S.pages || {})[x.programme] || {}; return x.kind === 'lesson' ? P['th:w' + x.week] || (P['w' + x.week] || [])[0] : x.kind === 'month' ? P['th:m' + x.month] || P['th:module' + x.month] || (P['m' + x.month] || [])[0] : x.kind === 'guide' ? P['th:s' + guideNo(x)] || (P['s' + guideNo(x)] || [])[0] : ''; }
+  function wm() { var n = String((window.AMAOS_ME && window.AMAOS_ME().name) || 'AMA staff') + ' · AMA'; var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="200"><text x="20" y="120" transform="rotate(-24 160 100)" font-family="Arial" font-size="20" font-weight="700" fill="#000">' + esc(n) + '</text></svg>'; return 'url("data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg) + '")'; }
+  function pageImg(u) { return '<div class="cu-pg"><img src="' + esc(u) + '" alt="" loading="lazy" oncontextmenu="return false"><div class="cu-wm" style="background-image:' + wm().replace(/"/g, '&quot;') + '"></div></div>'; }
   /* ---------- reading view: tidy the exported text without changing it ---------- */
   function pages(body) {
     var lines = String(body).split('\n'), out = [], cur = [], name = '';
@@ -118,7 +130,7 @@
     h += '<input class="cu-q" id="cuQ" placeholder="Search the ' + esc(P) + ' curriculum (a kick, a game, a value…)">';
     h += '<div id="cuHits"></div>';
     var showW = wk < 1 ? 1 : wk > 52 ? 52 : wk, nextW = showW + 1 <= 52 ? showW + 1 : 0;
-    var card = function (x, label) { if (!x) return ''; var i = info(x.head); return '<button class="cu-card" data-id="' + x.id + '"><p class="cu-k">' + esc(label) + '</p><p class="cu-t">Week ' + x.week + ': ' + esc(x.title) + '</p>' + (i.skill ? '<p class="cu-m">' + esc(i.skill) + '</p>' : '') + (i.mission ? '<p class="cu-m cu-mission">“' + esc(i.mission) + '”</p>' : '') + '</button>'; };
+    var card = function (x, label) { if (!x) return ''; var i = info(x.head); var th = thumbFor(x); return '<button class="cu-card" data-id="' + x.id + '">' + (th ? '<img src="' + esc(th) + '" alt="" loading="lazy">' : '') + '<p class="cu-k">' + esc(label) + '</p><p class="cu-t">Week ' + x.week + ': ' + esc(x.title) + '</p>' + (i.skill ? '<p class="cu-m">' + esc(i.skill) + '</p>' : '') + (i.mission ? '<p class="cu-m cu-mission">“' + esc(i.mission) + '”</p>' : '') + '</button>'; };
     h += '<div class="cu-now">' + card(byWeek[showW], wk < 1 ? 'First week · starts Mon 4 Jan 2027' : 'This week · from ' + weekDate(showW)) + (nextW ? card(byWeek[nextW], 'Next week · from ' + weekDate(nextW)) : '') + '</div>';
     var guides = all.filter(function (x) { return x.kind === 'guide' || x.kind === 'intro'; });
     h += '<p class="cu-h3">Start here</p><div class="cu-guides">' + guides.map(function (g) { return '<button class="cu-g" data-id="' + g.id + '">' + esc(g.title) + '</button>'; }).join('') + '</div>';
@@ -129,8 +141,8 @@
       var value = (/·\s*Value:\s*([^·\n]+)/.exec((ls[0] || {}).head || '') || /^[A-Za-z]+ · ([^·\n]+)/m.exec(((ls[0] || {}).head || '').split('\n').slice(1).join('\n')) || [])[1] || '';
       var openNow = ls.some(function (x) { return x.week === showW; });
       h += '<details class="cu-mon"' + (openNow || S.open[P + m] ? ' open' : '') + ' data-m="' + m + '"><summary><span>' + MON[m - 1] + (value ? ' · ' + esc(value.trim()) : '') + '</span><span class="note" style="margin:0">' + ls.length + ' lessons</span></summary>';
-      if (pack) h += '<div class="cu-row" data-id="' + pack.id + '"><span class="cu-wk">Month</span><div><b>Month pack</b><span>For parents: the value, the skills and how to help at home</span></div></div>';
-      ls.forEach(function (x) { var i = info(x.head); h += '<div class="cu-row' + (x.week === showW ? ' now' : '') + '" data-id="' + x.id + '"><span class="cu-wk">Week ' + x.week + '<br><span style="font-weight:400">' + weekDate(x.week) + '</span></span><div><b>' + esc(x.title) + '</b><span>' + esc(i.skill) + '</span></div></div>'; });
+      if (pack) h += '<div class="cu-row" data-id="' + pack.id + '">' + (thumbFor(pack) ? '<img class="cu-th" src="' + esc(thumbFor(pack)) + '" alt="" loading="lazy">' : '') + '<span class="cu-wk">Month</span><div><b>Month pack</b><span>For parents: the value, the skills and how to help at home</span></div></div>';
+      ls.forEach(function (x) { var i = info(x.head); var th = thumbFor(x); h += '<div class="cu-row' + (x.week === showW ? ' now' : '') + '" data-id="' + x.id + '">' + (th ? '<img class="cu-th" src="' + esc(th) + '" alt="" loading="lazy">' : '') + '<span class="cu-wk">Week ' + x.week + '<br><span style="font-weight:400">' + weekDate(x.week) + '</span></span><div><b>' + esc(x.title) + '</b><span>' + esc(i.skill) + '</span></div></div>'; });
       sh.forEach(function (x) { h += '<div class="cu-row" data-id="' + x.id + '"><span class="cu-wk">' + (x.week ? 'Week ' + x.week : 'Sheet') + '</span><div><b>' + esc(x.title.replace(/^Week \d+ /, '').replace(/^\w/, function (c) { return c.toUpperCase(); })) + '</b><span>To send home</span></div></div>'; });
       h += '</details>';
     }
@@ -165,12 +177,20 @@
       var h = '<button class="cu-back">← ' + esc(x.programme) + ' curriculum</button><div class="cu-head"><p class="cu-k">' + esc(x.programme) + (x.week ? ' · Week ' + x.week + ' · from ' + weekDate(x.week) : '') + (x.month ? ' · ' + MON[x.month - 1] : '') + '</p><p class="cu-t">' + esc(x.title) + '</p>';
       if (x.kind === 'lesson') h += (i.skill ? '<p class="cu-m"><b>Main skill:</b> ' + esc(i.skill) + '</p>' : '') + (i.mission ? '<div class="cu-quote">“' + esc(i.mission) + '”</div>' : '');
       h += '</div>';
-      if (pg.length > 1) h += '<div class="cu-pages">' + pg.map(function (p, k) { return '<button class="cu-tab' + (k ? '' : ' on') + '" data-pg="' + k + '">' + esc(p.name) + '</button>'; }).join('') + '</div>';
+      var im = imgsFor(x); S.mode = S.mode || 'pages'; var useImg = im.length && S.mode === 'pages';
+      var names = im.length === pg.length || im.length === pg.length + 1 ? pg.map(function (p) { return p.name; }) : null;
+      var tabs = useImg ? (names || im.map(function (_, k) { return 'Page ' + (k + 1); })).slice(0, Math.max(1, Math.min(im.length, (names || im).length))) : pg.map(function (p) { return p.name; });
+      h += '<div class="cu-pages">' + (tabs.length > 1 ? tabs.map(function (n, k) { return '<button class="cu-tab' + (k ? '' : ' on') + '" data-pg="' + k + '">' + esc(n) + '</button>'; }).join('') : '') + (im.length ? '<button class="cu-tab cu-mode" data-mode="1">' + (useImg ? 'Text version' : 'Designed pages') + '</button>' : '') + '</div>';
       h += '<div class="cu-body" id="cuBody"></div>';
       var L = (S.items || []).filter(function (y) { return y.programme === x.programme && y.kind === 'lesson'; }), prev = L.filter(function (y) { return y.week === x.week - 1; })[0], next = L.filter(function (y) { return y.week === x.week + 1; })[0];
       if (x.kind === 'lesson') h += '<div class="cu-nav">' + (prev ? '<button class="cu-g" data-go="' + prev.id + '">← Week ' + prev.week + ': ' + esc(prev.title) + '</button>' : '<span></span>') + (next ? '<button class="cu-g" data-go="' + next.id + '">Week ' + next.week + ': ' + esc(next.title) + ' →</button>' : '') + '</div>';
       el.innerHTML = h;
-      var show = function (k) { el.querySelector('#cuBody').innerHTML = tidy(pg[k].lines, /set-?up/i.test(pg[k].name)) || '<p class="note">Nothing on this page.</p>'; el.querySelectorAll('[data-pg]').forEach(function (b) { b.classList.toggle('on', Number(b.getAttribute('data-pg')) === k); }); };
+      var body = el.querySelector('#cuBody'); if (useImg) { body.className = 'cu-pgs'; }
+      var show = function (k) {
+        if (useImg) { var last = k === tabs.length - 1; body.innerHTML = (last ? im.slice(k) : [im[k]]).map(pageImg).join(''); }
+        else body.innerHTML = tidy(pg[k].lines, /set-?up/i.test(pg[k].name)) || '<p class="note">Nothing on this page.</p>';
+        el.querySelectorAll('[data-pg]').forEach(function (b) { b.classList.toggle('on', Number(b.getAttribute('data-pg')) === k); }); };
+      var mb = el.querySelector('[data-mode]'); if (mb) mb.onclick = function () { S.mode = useImg ? 'text' : 'pages'; openItem(id); };
       show(0);
       el.querySelectorAll('[data-pg]').forEach(function (b) { b.onclick = function () { show(Number(b.getAttribute('data-pg'))); }; });
       el.querySelectorAll('[data-go]').forEach(function (b) { b.onclick = function () { openItem(Number(b.getAttribute('data-go'))); }; });
@@ -184,6 +204,7 @@
       call({ op: 'index' }).then(function (j) {
         if (!j || !j.ok) { el.innerHTML = '<h2 class="sec">Curriculum</h2><p class="msg err">' + esc((j && j.error) || 'Could not load the curriculum.') + '</p>'; return; }
         S.items = j.items.map(function (x) { x.id = Number(x.id); return x; }); draw();
+        call({ op: 'pages' }).then(function (p) { if (p && p.ok) { S.pages = p.pages; if (S.el && !S.el.querySelector('.cu-back')) draw(); } });
       });
     },
     _tidy: tidy, _pages: pages, _info: info
