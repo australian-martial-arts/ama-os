@@ -468,10 +468,11 @@ Deno.serve(async (req) => {
         const c = await sql`select data from ama_os.cache where key = 'ghl_media'`, fs = ((c[0]?.data as { files?: Record<string, unknown>[] })?.files ?? []);
         const PFX: Record<string, string> = { ld: "Little Dragons", dg: "Dragons", nj: "Ninjas" }, best: Record<string, { at: string; url: string }> = {};
         for (const f of fs) {
-          const n = String(f.name), m = /^(ld|dg|nj)\d*-(?:th-)?(?:(w|m|s)(\d+)-p(\d+)(b?)|lesson_(w|m|s)(\d+)|module_(\d+)|course_cover)\.jpe?g$/i.exec(n) || /^(?:)(lesson)_(w|m|s)(\d+)\.jpe?g$/i.exec(n);
+          const n = String(f.name), m = /^(ld|dg|nj)\d*-(?:th-)?(?:(w|m|s)(\d+)-p(\d+)(b?)|lesson_(w|m|s)(\d+)|module_(\d+)|course_cover)\.jpe?g$/i.exec(n) || /^(lesson)_(w|m|s)(\d+)\.jpe?g$/i.exec(n) || /^()(module)_(\d+)\.jpe?g$/i.exec(n) || /^()(course)_cover\.jpe?g$/i.exec(n);
           if (!m || !f.url) continue;
           let prog = "", key = "";
-          if (m[1] === "lesson") { const par = fs.find((x) => x.id === f.parent); prog = /little/i.test(String(par?.name)) ? "Little Dragons" : ""; key = "th|" + m[2].toLowerCase() + "|" + Number(m[3]); }
+          if (m[1] === "lesson" || m[1] === "") { const par = fs.find((x) => x.id === f.parent); prog = /little/i.test(String(par?.name)) ? "Little Dragons" : "";
+            key = m[2] === "module" ? "th|module|" + Number(m[3]) : m[2] === "course" ? "th|cover|0" : "th|" + m[2].toLowerCase() + "|" + Number(m[3]); }
           else { prog = PFX[m[1].toLowerCase()]; key = m[2] ? "pg|" + m[2].toLowerCase() + "|" + Number(m[3]) + "|" + Number(m[4]) + (m[5] ? "b" : "") : m[6] ? "th|" + m[6].toLowerCase() + "|" + Number(m[7]) : m[8] ? "th|module|" + Number(m[8]) : "th|cover|0"; }
           if (!prog) continue; const k = prog + "|" + key, at = String(f.at);
           if (!best[k] || at > best[k].at) best[k] = { at, url: String(f.url) };

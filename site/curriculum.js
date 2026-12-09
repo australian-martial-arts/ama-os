@@ -72,7 +72,10 @@
   }
 
   function guideNo(x) { var g = (S.items || []).filter(function (y) { return y.programme === x.programme && y.kind === 'guide'; }); return g.indexOf(x) + 1; }
-  function imgsFor(x) { var P = (S.pages || {})[x.programme] || {}; return (x.kind === 'lesson' ? P['w' + x.week] : x.kind === 'month' ? P['m' + x.month] : x.kind === 'guide' ? P['s' + guideNo(x)] : null) || []; }
+  function imgsFor(x) { var P = (S.pages || {})[x.programme] || {}, last = function (l) { return l && l.length ? [l[l.length - 1]] : null; };
+    if (x.kind === 'sheet') { var w = P['w' + x.week] || [], m = P['m' + x.month] || []; return (x.week ? (w.length >= 5 ? [w[4]] : null) : (m.length >= 3 ? last(m) : null)) || []; } // take-home / family info = the lesson's page 5; send-home = the month's last page
+    if (x.kind === 'month') { var mm = P['m' + x.month] || []; return x.programme === 'Ninjas' && mm.length >= 3 ? mm.slice(0, mm.length - 1) : mm; }
+    return (x.kind === 'lesson' ? P['w' + x.week] : x.kind === 'guide' ? P['s' + guideNo(x)] : null) || []; }
   function thumbFor(x) { var P = (S.pages || {})[x.programme] || {}; return x.kind === 'lesson' ? P['th:w' + x.week] || (P['w' + x.week] || [])[0] : x.kind === 'month' ? P['th:m' + x.month] || P['th:module' + x.month] || (P['m' + x.month] || [])[0] : x.kind === 'guide' ? P['th:s' + guideNo(x)] || (P['s' + guideNo(x)] || [])[0] : ''; }
   function wm() { var n = String((window.AMAOS_ME && window.AMAOS_ME().name) || 'AMA staff') + ' · AMA'; var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="200"><text x="20" y="120" transform="rotate(-24 160 100)" font-family="Arial" font-size="20" font-weight="700" fill="#000">' + esc(n) + '</text></svg>'; return 'url("data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg) + '")'; }
   function pageImg(u) { return '<div class="cu-pg"><img src="' + esc(u) + '" alt="" loading="lazy" oncontextmenu="return false"><div class="cu-wm" style="background-image:' + wm().replace(/"/g, '&quot;') + '"></div></div>'; }
@@ -127,12 +130,14 @@
     var lessons = all.filter(function (x) { return x.kind === 'lesson'; }), byWeek = {}; lessons.forEach(function (x) { byWeek[x.week] = x; });
     var h = '<h2 class="sec">Curriculum</h2><p class="note" style="margin-top:-6px">AMA kids curriculum 2027. <b>Preview</b>: only Mark and Tate can see this screen for now.</p>';
     h += '<div class="cu-tabs">' + PROGS.map(function (p) { return '<button class="cu-tab' + (p === P ? ' on' : '') + '" data-prog="' + esc(p) + '">' + esc(p) + ' <span style="font-weight:400;opacity:.7">' + esc(AGES[p]) + '</span></button>'; }).join('') + '</div>';
+    var cover = ((S.pages || {})[P] || {})['th:cover0'];
+    if (cover) h += '<div class="cu-pg" style="margin:0 0 14px;max-height:240px"><img src="' + esc(cover) + '" alt="' + esc(P) + '" style="object-fit:cover;max-height:240px"></div>';
     h += '<input class="cu-q" id="cuQ" placeholder="Search the ' + esc(P) + ' curriculum (a kick, a game, a value…)">';
     h += '<div id="cuHits"></div>';
     var showW = wk < 1 ? 1 : wk > 52 ? 52 : wk, nextW = showW + 1 <= 52 ? showW + 1 : 0;
     var card = function (x, label) { if (!x) return ''; var i = info(x.head); var th = thumbFor(x); return '<button class="cu-card" data-id="' + x.id + '">' + (th ? '<img src="' + esc(th) + '" alt="" loading="lazy">' : '') + '<p class="cu-k">' + esc(label) + '</p><p class="cu-t">Week ' + x.week + ': ' + esc(x.title) + '</p>' + (i.skill ? '<p class="cu-m">' + esc(i.skill) + '</p>' : '') + (i.mission ? '<p class="cu-m cu-mission">“' + esc(i.mission) + '”</p>' : '') + '</button>'; };
     h += '<div class="cu-now">' + card(byWeek[showW], wk < 1 ? 'First week · starts Mon 4 Jan 2027' : 'This week · from ' + weekDate(showW)) + (nextW ? card(byWeek[nextW], 'Next week · from ' + weekDate(nextW)) : '') + '</div>';
-    var guides = all.filter(function (x) { return x.kind === 'guide' || x.kind === 'intro'; });
+    var guides = all.filter(function (x) { return x.kind === 'guide'; });
     h += '<p class="cu-h3">Start here</p><div class="cu-guides">' + guides.map(function (g) { return '<button class="cu-g" data-id="' + g.id + '">' + esc(g.title) + '</button>'; }).join('') + '</div>';
     h += '<p class="cu-h3">The year, month by month</p>';
     for (var m = 1; m <= 12; m++) {
@@ -140,10 +145,10 @@
       var pack = mi.filter(function (x) { return x.kind === 'month'; })[0], ls = mi.filter(function (x) { return x.kind === 'lesson'; }), sh = mi.filter(function (x) { return x.kind === 'sheet'; });
       var value = (/·\s*Value:\s*([^·\n]+)/.exec((ls[0] || {}).head || '') || /^[A-Za-z]+ · ([^·\n]+)/m.exec(((ls[0] || {}).head || '').split('\n').slice(1).join('\n')) || [])[1] || '';
       var openNow = ls.some(function (x) { return x.week === showW; });
-      h += '<details class="cu-mon"' + (openNow || S.open[P + m] ? ' open' : '') + ' data-m="' + m + '"><summary><span>' + MON[m - 1] + (value ? ' · ' + esc(value.trim()) : '') + '</span><span class="note" style="margin:0">' + ls.length + ' lessons</span></summary>';
+      h += '<details class="cu-mon"' + (openNow || S.open[P + m] ? ' open' : '') + ' data-m="' + m + '"><summary><span style="display:flex;gap:12px;align-items:center">' + ((((S.pages || {})[P] || {})['th:module' + m]) ? '<img class="cu-th" src="' + esc(((S.pages || {})[P] || {})['th:module' + m]) + '" alt="" loading="lazy">' : '') + '<span>' + MON[m - 1] + (value ? ' · ' + esc(value.trim()) : '') + '</span></span><span class="note" style="margin:0">' + ls.length + ' lessons</span></summary>';
       if (pack) h += '<div class="cu-row" data-id="' + pack.id + '">' + (thumbFor(pack) ? '<img class="cu-th" src="' + esc(thumbFor(pack)) + '" alt="" loading="lazy">' : '') + '<span class="cu-wk">Month</span><div><b>Month pack</b><span>For parents: the value, the skills and how to help at home</span></div></div>';
       ls.forEach(function (x) { var i = info(x.head); var th = thumbFor(x); h += '<div class="cu-row' + (x.week === showW ? ' now' : '') + '" data-id="' + x.id + '">' + (th ? '<img class="cu-th" src="' + esc(th) + '" alt="" loading="lazy">' : '') + '<span class="cu-wk">Week ' + x.week + '<br><span style="font-weight:400">' + weekDate(x.week) + '</span></span><div><b>' + esc(x.title) + '</b><span>' + esc(i.skill) + '</span></div></div>'; });
-      sh.forEach(function (x) { h += '<div class="cu-row" data-id="' + x.id + '"><span class="cu-wk">' + (x.week ? 'Week ' + x.week : 'Sheet') + '</span><div><b>' + esc(x.title.replace(/^Week \d+ /, '').replace(/^\w/, function (c) { return c.toUpperCase(); })) + '</b><span>To send home</span></div></div>'; });
+      sh.forEach(function (x) { var st = imgsFor(x)[0]; h += '<div class="cu-row" data-id="' + x.id + '">' + (st ? '<img class="cu-th" src="' + esc(st) + '" alt="" loading="lazy" style="object-position:top">' : '') + '<span class="cu-wk">' + (x.week ? 'Week ' + x.week : 'Sheet') + '</span><div><b>' + esc(x.title.replace(/^Week \d+ /, '').replace(/^\w/, function (c) { return c.toUpperCase(); })) + '</b><span>To send home</span></div></div>'; });
       h += '</details>';
     }
     el.innerHTML = h;
