@@ -107,6 +107,7 @@
     '.dq-joy .base i.ar{position:absolute;top:50%;margin-top:-8px;font-style:normal;font-size:13px;color:#ffffff60}.dq-joy .base i.l{left:6px}.dq-joy .base i.r{right:6px}.dq-joy .base i.u{left:50%;top:6px;margin:0 0 0 -6px}' +
     '.dq-acts{flex:0 0 auto;display:grid;grid-template-columns:repeat(3,64px);grid-template-rows:repeat(3,58px);gap:6px;align-content:center}.dq-a{border-radius:50%;font-weight:800;font-size:12px;color:#fff!important;display:grid;place-items:center;touch-action:none;box-shadow:0 4px 0 #0008,inset 0 -3px 0 #0003;transition:transform .05s}.dq-a.dn{transform:scale(.9);box-shadow:0 1px 0 #0008}' +
     '.dq-a.p{grid-area:2/2/4/4;background:radial-gradient(circle at 35% 30%,#6f93ff,#2e5bd6);font-size:17px;width:100%;height:100%}.dq-a.kk{grid-area:1/2/2/4;border-radius:999px;background:linear-gradient(#ff6a60,#c7362f);font-size:15px}.dq-a.bl{grid-area:2/1/3/2;background:#3d3d82}.dq-a.d{grid-area:3/1/4/2;background:#2a7a5a}.dq-a.s{grid-area:1/1/2/2;background:var(--gold);color:#2a1d00!important}.dq-a.s.off{opacity:.35}.dq-a.s:not(.off){animation:dqGlow 1s infinite alternate}@keyframes dqGlow{to{box-shadow:0 0 18px var(--gold),0 4px 0 #0008}}' +
+    '.dq-quit{position:absolute;left:8px;top:44px;z-index:3;width:38px;height:38px;border-radius:10px;background:#0009!important;color:#fff!important;display:grid;place-items:center;pointer-events:auto;border:0;padding:0;cursor:pointer}.dq-brd{position:relative}.dq-brd .dq-quit{top:auto;bottom:8px}.dq-arena:has(.dq-over:not([hidden])) .dq-quit,.dq-brd:has(.dq-over:not([hidden])) .dq-quit{display:none}.dq-pz h2{margin:0 0 6px}.dq-pz p{margin:0 0 14px;opacity:.85}' +
     '.dq-fs{position:absolute;right:8px;top:44px;z-index:3;width:38px;height:38px;border-radius:10px;background:#0009!important;color:#fff!important;font-size:18px;display:grid;place-items:center;pointer-events:auto}' +
     '.dq-full{position:fixed!important;inset:0;z-index:9999;background:#05050f;display:flex;flex-direction:column;justify-content:center;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);overscroll-behavior:none}.dq-full>.sub{display:none}.dq-full .dq-arena{border-radius:0;width:min(100vw,200dvh);margin:0 auto}.dq-full .dq-pad2{padding:0 10px 10px}' +
     '@media (orientation:landscape){.dq-full .dq-arena{width:min(100vw,200dvh)}.dq-full .dq-pad2{position:absolute;inset:auto 0 0 0;margin:0;padding:0 max(14px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));pointer-events:none}.dq-full .dq-pad2>*{pointer-events:auto}.dq-full .dq-pad2{justify-content:space-between;align-items:flex-end}.dq-full .dq-joy{flex:0 0 38%;min-height:62dvh;background:none;border:0}.dq-full .dq-joy span{display:none}.dq-full .dq-acts{opacity:.6;grid-template-columns:repeat(3,54px);grid-template-rows:repeat(3,50px);gap:5px}.dq-full .dq-a.p{font-size:15px}}' +
@@ -523,11 +524,11 @@
       const fig = (k, p) => '<svg class="dq-brdme" viewBox="0 0 200 210">' + figSVG(me, k, p, 100, 205, 1, beltFor(me)) + '</svg>';
       stage.innerHTML = '<div class="dq-brd" id="dqBrd"><div class="dq-brdtop"><b>Level ' + L.n + ': Board break</b><span id="dqBl">Board 1 of ' + N + '</span><span id="dqLv" style="color:#ff6b6b;letter-spacing:2px">&#10084;&#10084;&#10084;</span></div>' +
         '<div class="dq-brdmid"><span id="dqBme">' + fig('idle', 0) + '</span><div class="dq-stack" id="dqStk">' + Array.from({ length: N }, (_, k) => '<i class="bd' + (k ? '' : ' nx') + '"></i>').join('') + '</div></div>' +
-        '<div class="dq-mbar"><i class="zone" id="dqZ"></i><i class="mk" id="dqMk"></i></div><button class="dq-btn gold dq-strike" id="dqStrike">STRIKE!</button><div class="dq-over" id="dqOver" hidden></div></div>' +
+        '<div class="dq-mbar"><i class="zone" id="dqZ"></i><i class="mk" id="dqMk"></i></div><button class="dq-btn gold dq-strike" id="dqStrike">STRIKE!</button>' + quitBtn + '<div class="dq-over" id="dqOver" hidden></div></div>' +
         '<p class="sub" style="margin:8px 0 0">Tap STRIKE (or press space) when the white marker is in the gold zone. The middle of the zone is a perfect strike for bonus coins. 3 misses and you’re out.</p>';
       const el = (id) => $(id), place = () => { el('dqZ').style.left = Z.x + '%'; el('dqZ').style.width = Z.w + '%'; }; place();
       const F = { raf: 0, ro: { disconnect() {} }, kd: null, ku: () => {}, last: performance.now() }; fight = F; fighting(true); autoFull();
-      const end = async (win) => { B.done = 1; const score = win ? (B.miss === 0 ? 3 : B.miss === 1 ? 2 : 1) : 0, bonus = win ? B.perf * 2 : 0;
+      const end = async (win) => { B.done = 1; F.done = 1; const score = win ? (B.miss === 0 ? 3 : B.miss === 1 ? 2 : 1) : 0, bonus = win ? B.perf * 2 : 0;
         if (win) { beep(660, .12); setTimeout(() => beep(880, .18), 130); }
         const res = await save(L, win, score, bonus); if (fight !== F) return; const ov = el('dqOver'); ov.hidden = false;
         const nxt = L.kind === 'level' && win && L.n < (G.worlds[L.w] || 0);
@@ -546,7 +547,7 @@
       };
       el('dqStrike').onclick = hit;
       F.kd = (e) => { if ((e.key === ' ' || e.key === 'Enter') && e.target.tagName !== 'INPUT') { e.preventDefault(); if (!e.repeat) hit(); } }; addEventListener('keydown', F.kd);
-      const loop = (now) => { if (fight !== F) return; const dt = Math.min(.05, (now - F.last) / 1000); F.last = now;
+      const loop = (now) => { if (fight !== F) return; if (F.pause) { F.last = now; F.raf = requestAnimationFrame(loop); return; } const dt = Math.min(.05, (now - F.last) / 1000); F.last = now;
         if (!B.busy && !B.done) { B.pos += B.dir * B.spd * dt; if (B.pos >= 100) { B.pos = 100; B.dir = -1; } if (B.pos <= 0) { B.pos = 0; B.dir = 1; } el('dqMk').style.left = B.pos + '%'; }
         F.raf = requestAnimationFrame(loop); };
       F.raf = requestAnimationFrame(loop);
@@ -717,7 +718,8 @@
     const howTo = (t, keys) => '<details class="dq-how"><summary>How to play</summary><p>' + esc(t) + (matchMedia('(pointer:fine)').matches ? ' Keys: arrows to move, ' + esc(keys) + '.' : '') + ' The square button makes it full screen.</p></details>';
     const padHtml = (block) => '<div class="dq-pad2"><div class="dq-joy" id="dqJoy"><div class="base" id="dqBase"><i class="ar l">&#9664;</i><i class="ar r">&#9654;</i><i class="ar u">&#9650;</i><i class="knob" id="dqKnob"></i></div><span>Drag to move, flick up to jump</span></div>' +
       '<div class="dq-acts"><button class="dq-a s off" id="dqSp" data-k="special">Special</button><button class="dq-a kk" data-k="kick">Kick</button>' + (block ? '<button class="dq-a bl" data-k="block">Block</button>' : '') + '<button class="dq-a d" data-k="dash">Dash</button><button class="dq-a p" data-k="punch">Punch</button></div></div>';
-    const fsBtn = '<button class="dq-fs" id="dqFs" aria-label="Full screen">&#x26F6;</button>';
+    const quitBtn = '<button class="dq-quit" id="dqQuit" aria-label="Pause or leave"><svg width="18" height="18" viewBox="0 0 18 18" fill="#fff"><rect x="4" y="3" width="3.5" height="12" rx="1"/><rect x="10.5" y="3" width="3.5" height="12" rx="1"/></svg></button>';
+    const fsBtn = quitBtn + '<button class="dq-fs" id="dqFs" aria-label="Full screen">&#x26F6;</button>';
     const buzz = (ms) => { try { navigator.vibrate && navigator.vibrate(ms); } catch (x) {} };
     function wirePad(S, press) {
       stage.querySelectorAll('.dq-a').forEach((b) => { const k = b.dataset.k;
@@ -748,6 +750,20 @@
         if (!on && document.fullscreenElement) document.exitFullscreen().catch(() => {}); } catch (x) {}
       if (fight && fight.cv) { const w = fight.cv.clientWidth; if (w) { const dpr = Math.min(2, window.devicePixelRatio || 1); fight.cv.width = Math.round(w * dpr); fight.cv.height = Math.round((fight.cv.clientHeight || w / 2) * dpr); } }
     }
+    // 10 Dec 2026 (Tate: "what happens if i want to exit"): a pause button on every fight: keep playing or leave (no coins, nothing saved)
+    function pauseFight(on) {
+      const F = fight, ov = $('dqOver'); if (!F || !ov || F.end || F.done) return;
+      if (on) { if (F.pause) return; F.pause = 1; F.wasHidden = ov.hidden;
+        ov.innerHTML = '<div class="dq-pz"><h2>Paused</h2><p>Leave now and this fight won’t count.</p><p><button class="dq-btn gold" id="dqResume">Keep playing</button> <button class="dq-btn alt" id="dqLeave">Leave fight</button></p></div>';
+        ov.hidden = false; $('dqResume').onclick = () => pauseFight(false);
+        $('dqLeave').onclick = () => { const rush = !!F.rush; stop(); if (rush && typeof rushMenu === 'function') rushMenu(); else go('play'); };
+        try { if (F.kd) removeEventListener('keydown', F.kd); } catch (x) {} }
+      else { if (!F.pause) return; F.pause = 0; ov.hidden = true; ov.innerHTML = ''; try { if (F.kd) addEventListener('keydown', F.kd); } catch (x) {} }
+    }
+    stage.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('#dqQuit')) { e.preventDefault(); pauseFight(true); } });
+    if (window.__dqPk) removeEventListener('keydown', window.__dqPk); // one handler, even when the game is opened again
+    window.__dqPk = (e) => { if ((e.key === 'Escape' || e.key === 'p' || e.key === 'P') && !e.repeat && fight && root.isConnected && e.target.tagName !== 'INPUT') { if (fight.pause) pauseFight(false); else pauseFight(true); } };
+    addEventListener('keydown', window.__dqPk);
     document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && stage.classList.contains('dq-full') && !matchMedia('(pointer:coarse)').matches) full(false); });
     function startFight(L) {
       if (L.twist === 'boards') return boards(L);
@@ -783,7 +799,7 @@
         (F.rings = F.rings || []).push({ x: p.x, y: FLOOR - 80, r: 20, v: 260, t: .35, c: mv.c }); if (!p.cpu) F.fx.push({ x: W / 2, y: 112, t: 1.1, txt: MOVENAME[p.act].toUpperCase() + '!', c: mv.c, big: 1, key: 'sp' }); beep(520, .06); return; }
       const mv = MOVES[k === 'punch' && p.c.spd >= 4 ? 'jab' : k]; p.act = k; p.t = 0; p.dur = mv.dur * (1.15 - p.c.spd * .05); p.hits = 0; p.mv = mv;
     }
-    function loop(now) { const F = fight; if (!F) return; let dt = Math.min(.05, (now - F.last) / 1000); F.last = now;
+    function loop(now) { const F = fight; if (!F) return; if (F.pause) { F.last = now; F.raf = requestAnimationFrame(loop); return; } let dt = Math.min(.05, (now - F.last) / 1000); F.last = now;
       if (F.hs > 0) { F.hs -= dt; dt = 0; } // hit-stop: a tiny freeze on each hit
       if (F.slow > 0) { F.slow -= dt; dt *= .3; } // K.O. in slow motion
       F.fx = F.fx.filter((x) => (x.t -= Math.max(dt, .016)) > 0);
@@ -1031,7 +1047,7 @@
       R.en.push(e); R.left--;
     }
     const rushNear = (R, p) => { let b = null, d = 1e9; for (const e of R.en) { if (e.fly || e.act === 'down') continue; const x = Math.abs(e.x - p.x); if (x < d) { d = x; b = e; } } return b; };
-    function rushLoop(now) { const R = fight; if (!R || !R.rush) return; let dt = Math.min(.05, (now - R.last) / 1000); R.last = now;
+    function rushLoop(now) { const R = fight; if (!R || !R.rush) return; if (R.pause) { R.last = now; R.raf = requestAnimationFrame(rushLoop); return; } let dt = Math.min(.05, (now - R.last) / 1000); R.last = now;
       if (R.hs > 0) { R.hs -= dt; dt = 0; }
       if (R.slow > 0) { R.slow -= dt; dt *= .25; }
       R.fx = R.fx.filter((x) => (x.t -= Math.max(dt, .016)) > 0);
