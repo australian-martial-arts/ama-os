@@ -2452,6 +2452,7 @@
     window.AMA_OPEN_REC = function (p) {
       p = p || {};
       try { localStorage.setItem('ama_rec_prefill', JSON.stringify({ ts: Date.now(), first: p.first || '', last: p.last || '', phone: p.phone || '', email: p.email || '', loc: p.loc || '', kid1: p.kid1 || '', kid2: p.kid2 || '', cls: p.cls || '', eventId: p.eventId || '', cid: p.cid || '' })); } catch (e) {}
+      try { if (p.ff) localStorage.setItem('ama_rec_ff', JSON.stringify(Object.assign({ ts: Date.now() }, p.ff))); } catch (e) {}
       location.href = '/recommend/'; return true;
     };
     function drawHolds() {
@@ -2735,7 +2736,7 @@
         hubAct({ kind: 'trialinfo', cid: t.cid }).then(function (r) { if (!r || !r.ok) { out.innerHTML = '<p class="msg err">' + esc((r && r.error) || 'Could not load.') + '</p>'; return; }
           if (a === 'rec') { // 8 Dec 2026: the recommendation tool in AMA OS, filled in from this trial (Mark and Tate first)
             var nm = String(r.parent || '').trim().split(/\s+/), kids = String(r.kids || t.who || '').split(/\s*(?:&|,| and )\s*/).filter(Boolean);
-            try { localStorage.setItem('ama_rec_prefill', JSON.stringify({ ts: Date.now(), first: nm[0] || '', last: nm.slice(1).join(' '), phone: r.phone || '', email: r.email || '', loc: t.loc || '', kid1: kids[0] || '', kid2: kids[1] || '' })); } catch (e) {}
+            try { localStorage.setItem('ama_rec_prefill', JSON.stringify({ ts: Date.now(), first: nm[0] || '', last: nm.slice(1).join(' '), phone: r.phone || '', email: r.email || '', loc: t.loc || '', kid1: kids[0] || '', kid2: kids[1] || '' })); if (r.ff) localStorage.setItem('ama_rec_ff', JSON.stringify(Object.assign({ ts: Date.now() }, r.ff))); } catch (e) {}
             location.href = '/recommend/'; return; }
           if (a === 'ff' && window.AMA_FF_CONFIRM) { window.AMA_FF_CONFIRM(out, r, { cid: t.cid, id: t.id, loc: t.loc, cls: t.cls, when: when, who: t.who }); return; } // 7 Dec 2026: the hub's confirm and fact-find form
           if (a === 'info') { var row = function (k, v) { return v ? '<p style="margin:6px 0"><span class="tsum" style="display:block">' + k + '</span>' + v + '</p>' : ''; };
