@@ -227,6 +227,29 @@ export async function emailWork(me: Me, b: Row): Promise<Row | null> {
       return { id: s(t.id), subject: hdr(ms[0] ?? {}, "Subject") || "(no subject)", at: Number(last.internalDate) || 0, n: ms.length, ours: isUs(hdr(last, "From")), snippet: s(last.snippet).slice(0, 160) }; }));
     return { ok: true, items: items.sort((p, q) => q.at - p.at) };
   }
+  if (op === "auto") { // the automatic (nurture) emails: view, edit, switch, AI, add. Still sent by the hub; nothing here sends.
+    const a = s(b.a), k = s(b.key);
+    if (a === "list") { const r = await sql`select key, system, stage, name, trigger, hub_subject, hub_text, subject, text, owner, want_on, note, custom, ord, edited_by, edited_at, (hub_html <> '') as has_html from ama_os.email_auto order by ord, name`;
+      return { ok: true, canEdit: canTpl(me), items: r.map((x) => ({ key: s(x.key), system: s(x.system), stage: s(x.stage), name: s(x.name), trigger: s(x.trigger), hubSubject: s(x.hub_subject), hubText: s(x.hub_text), subject: s(x.subject), text: s(x.text),
+        owner: s(x.owner), wantOn: !!x.want_on, note: s(x.note), custom: !!x.custom, html: !!x.has_html, edited: x.edited_at ? s(x.edited_by) + ", " + new Date(x.edited_at as string).toLocaleDateString("en-AU", { timeZone: TZ, day: "numeric", month: "short" }) : "" })) }; }
+    if (a === "html") { const r = (await sql`select hub_html from ama_os.email_auto where key = ${k}`)[0]; return { ok: true, html: s(r?.hub_html) }; }
+    if (!canTpl(me)) return { ok: false, error: "Only Mark and Tate change these." };
+    if (a === "save") { await sql`update ama_os.email_auto set subject = ${s(b.subject).trim()}, text = ${s(b.text).trim()}, edited_by = ${me.name}, edited_at = now(), updated_at = now() where key = ${k}`; return { ok: true }; }
+    if (a === "reset") { await sql`update ama_os.email_auto set subject = '', text = '', edited_by = ${me.name}, edited_at = now() where key = ${k}`; return { ok: true }; }
+    if (a === "toggle") { await sql`update ama_os.email_auto set want_on = ${!!b.on}, edited_by = ${me.name}, edited_at = now() where key = ${k}`; return { ok: true }; }
+    if (a === "meta") { await sql`update ama_os.email_auto set name = ${s(b.name).trim() || "Untitled"}, system = ${s(b.system).trim() || "Other"}, trigger = ${s(b.trigger).trim()}, note = ${s(b.note).trim()}, edited_by = ${me.name}, edited_at = now() where key = ${k}`; return { ok: true }; }
+    if (a === "add") { const nk = "a" + Date.now().toString(36), mx = Number((await sql`select coalesce(max(ord), 0) as m from ama_os.email_auto`)[0]?.m) || 0;
+      await sql`insert into ama_os.email_auto (key, system, name, trigger, subject, text, owner, custom, ord, edited_by, edited_at) values (${nk}, ${s(b.system).trim() || "Other"}, ${s(b.name).trim() || "New email"}, ${s(b.trigger).trim()}, ${s(b.subject).trim()}, ${s(b.text).trim() || "Hi [first],\n\n\n\nThe AMA team"}, 'none', true, ${mx + 10}, ${me.name}, now())`;
+      return { ok: true, key: nk }; }
+    if (a === "remove") { const r = await sql`delete from ama_os.email_auto where key = ${k} and custom returning key`; return r.length ? { ok: true } : { ok: false, error: "Only emails added here can be removed; switch the others off." }; }
+    if (a === "ai") { const x = (await sql`select * from ama_os.email_auto where key = ${k}`)[0]; if (!x) return { ok: false, error: "Not found." };
+      const t = await ai("You improve automatic emails that Australian Martial Arts Academy (AMA, a family martial arts school in Sydney with five schools) sends to families. This one: " + s(x.name) + " (sent " + s(x.trigger) + ", part of: " + s(x.system) + "). " +
+        "Make it warmer, clearer and more likely to get the outcome (families coming to class, joining, staying, replying). Short paragraphs, Australian spelling, AMA's own voice, no emoji, no discounts or promises it can't keep. Keep every [placeholder] in square brackets exactly as written. " +
+        "AMA doesn't think in school terms (avoid 'new term'). Answer with JSON only: {\"subject\": \"...\", \"text\": \"...\", \"why\": \"one or two sentences on what you changed and why\"}\n\nSubject: " + (s(x.subject) || s(x.hub_subject)) + "\n\n" + (s(x.text) || s(x.hub_text)), "claude-sonnet-5-5", 2500);
+      const o = jsonIn(t) as Row | null; if (!o || !o.text) return { ok: false, error: "The AI didn't answer properly. Try again." };
+      await sql`update ama_os.email_auto set ai = ${sql.json(o as never)} where key = ${k}`; return { ok: true, subject: s(o.subject), text: s(o.text), why: s(o.why) }; }
+    return { ok: false, error: "Unknown." };
+  }
   if (op === "tpl") { // email templates: everyone uses approved ones; Mark and Tate edit; Mark approves
     const a = s(b.a);
     if (a === "list") { const r = await sql`select * from ama_os.email_templates order by section, ord, name`;

@@ -70,7 +70,7 @@
     var C = S.counts || { tags: {}, waiting: 0, mine: 0 };
     var h = '<div class="em-top"><button type="button" class="btn" id="emNew" style="width:auto;padding:9px 16px">New email</button>' +
       [['inbox', 'Inbox'], ['unread', 'Unread'], ['starred', 'Starred'], ['sent', 'Sent'], ['all', 'All mail']].map(function (b) { return '<button type="button" class="chip" data-box="' + b[0] + '" aria-pressed="' + (!S.tag && S.box === b[0]) + '">' + b[1] + '</button>'; }).join('') +
-      '<input id="emQ" placeholder="Search email (name, subject, words)" value="' + esc(S.q) + '"></div>' +
+      '<input id="emQ" placeholder="Search email (name, subject, words)" value="' + esc(S.q) + '"><button type="button" class="chip" id="emTpls">Templates and automatic emails</button></div>' +
       '<div class="em-q"><button type="button" class="chip" data-tag="waiting" aria-pressed="' + (S.tag === 'waiting') + '"><span class="em-wt"></span> Waiting for a reply<b>' + (C.waiting || 0) + '</b></button>' +
       '<button type="button" class="chip" data-tag="mine" aria-pressed="' + (S.tag === 'mine') + '">I\'m handling<b>' + (C.mine || 0) + '</b></button>' +
       Object.keys(S.labels).filter(function (k) { return (C.tags || {})[k]; }).map(function (k) { return '<button type="button" class="chip" data-tag="' + k + '" aria-pressed="' + (S.tag === k) + '">' + esc(S.labels[k]) + '<b>' + C.tags[k] + '</b></button>'; }).join('') + '</div>';
@@ -88,6 +88,7 @@
     Array.prototype.forEach.call(S.el.querySelectorAll('[data-box]'), function (b) { b.onclick = function () { S.box = b.dataset.box; S.tag = ''; list(); }; });
     Array.prototype.forEach.call(S.el.querySelectorAll('[data-tag]'), function (b) { b.onclick = function () { S.tag = S.tag === b.dataset.tag ? '' : b.dataset.tag; list(); }; });
     var q = S.el.querySelector('#emQ'); q.onkeydown = function (e) { if (e.key === 'Enter') { S.q = q.value.trim(); S.tag = ''; list(); } };
+    var tp = S.el.querySelector('#emTpls'); if (tp) tp.onclick = function () { if (typeof window.AMAOS_GO === 'function') window.AMAOS_GO('emtpl'); else location.hash = '#/emtpl'; };
     S.el.querySelector('#emNew').onclick = function () { S.compose = { to: '', subject: '', body: sig() }; drawList(); };
     var m = S.el.querySelector('#emMore'); if (m) m.onclick = function () { list(true); };
     Array.prototype.forEach.call(S.el.querySelectorAll('[data-th]'), function (r) { r.onclick = function (e) { if (e.target.closest('[data-star]')) return; openThread(r.dataset.th); }; });
