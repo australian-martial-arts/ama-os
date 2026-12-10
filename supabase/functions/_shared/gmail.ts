@@ -69,7 +69,7 @@ export function parts(p: Row, out: { text: string; html: string; files: Row[] })
   else if (mt === "text/html" && body.data && !out.html) out.html = b64(s(body.data));
   ((p.parts ?? []) as Row[]).forEach((x) => parts(x, out));
 }
-export async function gmail(me: { name: string; first: string; role: string }, b: Row) {
+export async function gmail(me: { name: string; first: string; role: string }, b: Row): Promise<Row> {
   const op = s(b.op);
   try {
     if (op === "status") { try { const p = await g("/profile"); return { ok: true, connected: true, box: s(p.emailAddress), staff: me.name.split(" ")[0] }; } catch (e) { return { ok: true, connected: false, why: String((e as Error).message) === "NOTCONNECTED" ? "" : String((e as Error).message), canConnect: me.first === "mark" || me.first === "tate" }; } }
@@ -82,14 +82,15 @@ export async function gmail(me: { name: string; first: string; role: string }, b
         const th = await g("/threads/" + s(t.id) + "?format=metadata&metadataHeaders=From&metadataHeaders=Subject&metadataHeaders=Date&metadataHeaders=To");
         const ms = (th.messages ?? []) as Row[], last = ms[ms.length - 1] ?? {}, first = ms[0] ?? {};
         const W = await import("./emailwork.ts"); await W.upsertThread(th).catch(() => null);
-        return { id: s(t.id), subject: hdr(first, "Subject") || "(no subject)", from: hdr(last, "From"), to: hdr(last, "To"), at: Number(last.internalDate) || 0, snippet: s(last.snippet),
+        return { id: s(t.id), subject: hdr(first, "Subject") || "(no subject)", from: hdr(last, "From"), to: hdr(last, "To"), at: Number(last.internalDate) || 0, snippet: W.decodeEnt(s(last.snippet)),
           n: ms.length, unread: ms.some((m) => ((m.labelIds ?? []) as string[]).includes("UNREAD")), starred: ms.some((m) => ((m.labelIds ?? []) as string[]).includes("STARRED")) };
       }));
       const W = await import("./emailwork.ts"), ids = items.map((x) => x.id);
       const need = ids.length ? await sql`select id from ama_os.email_threads where id in ${sql(ids)} and (tag = '' or tag_n <> n)` : [];
-      if (need.length) { const job = W.tagThreads(need.map((r) => s(r.id))).catch(() => 0); (globalThis as unknown as { EdgeRuntime?: { waitUntil(p: Promise<unknown>): void } }).EdgeRuntime?.waitUntil(job); }
+      let tagError = "";
+      if (need.length) await W.tagThreads(need.map((r) => s(r.id))).catch((e) => { tagError = String((e as Error).message ?? e).slice(0, 160); console.log("email tag " + tagError); }); // 10 Dec 2026: tagged before answering (only new ones, so later loads are quick)
       const meta = (await W.emailWork(me, { op: "meta", ids }))?.meta ?? {};
-      return { ok: true, items: items.map((x) => ({ ...x, meta: (meta as Row)[x.id] ?? null })), next: s(L.nextPageToken), tagging: need.length };
+      return { ok: true, items: items.map((x) => ({ ...x, meta: (meta as Row)[x.id] ?? null })), next: s(L.nextPageToken), tagError };
     }
     if (op === "thread") {
       const th = await g("/threads/" + encodeURIComponent(s(b.id)) + "?format=full"), ms = (th.messages ?? []) as Row[];
@@ -122,6 +123,7 @@ export async function gmail(me: { name: string; first: string; role: string }, b
       await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, '', ${me.role}, 'email sent', ${sql.json({ to, subject, thread: s(b.threadId) } as never)})`.catch(() => {});
       return { ok: true, id: s(r.id) };
     }
+    if (op === "suggest") { const W = await import("./emailwork.ts"); return await W.suggested(me, s(b.id), () => gmail(me, { op: "draft", id: b.id }) as Promise<Row>); }
     if (op === "draft") { // AI reply draft in AMA's voice; staff read and edit it before sending
       const th = await gmail(me, { op: "thread", id: b.id, nofam: true }) as Row; if (!th.ok) return th;
       const W = await import("./emailwork.ts"), ctx = await W.draftContext(s(th.email)).catch(() => W.AMA_FACTS);

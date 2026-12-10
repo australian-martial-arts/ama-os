@@ -14,8 +14,12 @@ type Row = Record<string, unknown>;
 type Me = { name: string; first: string; role: string };
 const s = (v: unknown) => String(v ?? "");
 const TZ = "Australia/Sydney";
-export const TAGS: Record<string, string> = { cancel: "Cancellation", hold: "Hold", enquiry: "Enquiry / trial", billing: "Billing", classes: "Classes and gradings", events: "Parties and camps", staff: "Staff and jobs", supplier: "Suppliers and admin", spam: "Newsletters and spam", other: "Other" };
-const NOT_WAITING = ["spam", "supplier"];
+export const TAGS: Record<string, string> = { cancel: "Cancellation", hold: "Hold", enquiry: "Enquiry / trial", billing: "Billing", classes: "Classes and gradings", events: "Parties and camps", staff: "Staff and jobs", supplier: "Suppliers and admin", spam: "Newsletters and spam", system: "Automatic emails", other: "Other" };
+const NOT_WAITING = ["spam", "supplier", "system"];
+// Senders and subjects that are never a person waiting for us: our own systems (GHL reminders, booking notices), Google, Amazon, banks, software.
+const AUTO_FROM = /(no-?reply|do-?not-?reply|notifications?@|notify@|alerts?@|mailer-daemon|postmaster|bounce|news(letter)?@|marketing@|hello@mail|@lc\.train-ama\.com|@msgsndr|@gohighlevel|@leadconnectorhq|@email\.usercontent|@google\.com|@accounts\.google|@amazon\.|@stripe\.com|@xero|@deputy|@facebookmail|@zapier|@square|@calendly)/i;
+const AUTO_SUBJ = /^(reminder: upcoming|new recommendation|new (trial|booking|lead|enquiry form|form submission)|appointment (booked|confirmed|cancelled|rescheduled)|your (receipt|invoice|statement|order)|ama daily team report|ama hub)/i;
+export const decodeEnt = (t: string) => t.replace(/&#(\d+);/g, (_m, d) => String.fromCharCode(Number(d))).replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&");
 // The alert when a family email has had no reply for a while. Off until Mark OKs the wording and who gets it.
 export const EMAIL_ALERT = { on: false, hours: 4, to: [] as string[], title: "Email waiting for a reply", body: (who: string, h: number, subj: string) => `${who} has waited ${h} working hours for a reply: ${subj}` };
 
@@ -39,7 +43,7 @@ export async function upsertThread(th: Row) {
   const first = ms[0], last = ms[ms.length - 1], other = ms.find((m) => !isUs(hdr(m, "From"))) ?? first;
   const fromH = isUs(hdr(other, "From")) ? hdr(other, "To") : hdr(other, "From");
   const labels = new Set(ms.flatMap((m) => (m.labelIds ?? []) as string[]));
-  const v = { id: s(th.id), subject: hdr(first, "Subject") || "(no subject)", from_addr: addrOf(fromH), from_name: nameOf(fromH), snippet: s(last.snippet).slice(0, 300), n: ms.length,
+  const v = { id: s(th.id), subject: hdr(first, "Subject") || "(no subject)", from_addr: addrOf(fromH), from_name: nameOf(fromH), snippet: decodeEnt(s(last.snippet)).slice(0, 300), n: ms.length,
     last_at: new Date(Number(last.internalDate) || Date.now()), last_in: !isUs(hdr(last, "From")), unread: ms.some((m) => ((m.labelIds ?? []) as string[]).includes("UNREAD")),
     in_inbox: labels.has("INBOX"), hist: s(th.historyId) };
   await sql`insert into ama_os.email_threads (id, subject, from_addr, from_name, snippet, n, last_at, last_in, unread, in_inbox, hist, updated_at)
@@ -48,6 +52,7 @@ export async function upsertThread(th: Row) {
       last_in = excluded.last_in, unread = excluded.unread, in_inbox = excluded.in_inbox, hist = excluded.hist, updated_at = now(),
       status = case when ama_os.email_threads.status = 'done' and excluded.last_in and excluded.last_at > coalesce(ama_os.email_threads.done_at, 'epoch') then 'open' else ama_os.email_threads.status end,
       alerted_at = case when excluded.last_at > coalesce(ama_os.email_threads.last_at, 'epoch') then null else ama_os.email_threads.alerted_at end`;
+  if (AUTO_FROM.test(v.from_addr) || AUTO_SUBJ.test(v.subject)) await sql`update ama_os.email_threads set tag = 'system', tag_n = n, summary = case when summary = '' then 'Automatic email' else summary end where id = ${v.id} and (tag = '' or tag_n <> n)`;
   return v;
 }
 
@@ -61,7 +66,7 @@ export async function tagThreads(ids?: string[]) {
   const t = await ai("Sort these emails to the front desk of Australian Martial Arts (a family martial arts school in Sydney). For each, give a tag and a summary of 12 words or fewer.\n" +
     "Tags: cancel (a family wants to cancel or stop), hold (pause/hold a membership, holiday, injury break), enquiry (new family asking about classes or a trial), billing (payments, invoices, direct debits, refunds), " +
     "classes (class times, make-ups, belts, gradings, uniforms for current students), events (parties, holiday camps, Parents' Night Out), staff (job applications, staff matters), supplier (suppliers, accounts, councils, software, business admin), " +
-    "spam (newsletters, marketing, automatic notifications), other.\nAnswer with JSON only: [{\"i\":0,\"tag\":\"...\",\"summary\":\"...\"}]\n\n" + list, "claude-haiku-5-5", 2500);
+    "system (automatic emails: AMA's own trial reminders, booking or recommendation notices, reports, and notifications from Google, Amazon, banks or software), spam (newsletters, marketing), other.\nAnswer with JSON only: [{\"i\":0,\"tag\":\"...\",\"summary\":\"...\"}]\n\n" + list, "claude-sonnet-5-5", 3000);
   const out = (jsonIn(t) ?? []) as { i: number; tag: string; summary: string }[];
   for (const o of out) { const r = rows[Number(o.i)]; if (!r) continue; const tag = TAGS[o.tag] ? o.tag : "other";
     await sql`update ama_os.email_threads set tag = ${tag}, tag_n = ${Number(r.n)}, summary = ${s(o.summary).slice(0, 160)} where id = ${s(r.id)}`; }
@@ -143,7 +148,7 @@ async function insight(id: string, fam: Row | null) {
   const n = Number((await sql`select n from ama_os.email_threads where id = ${id}`)[0]?.n) || 0, ck = "em_ins_" + id + "_" + n;
   const c = await sql`select data from ama_os.cache where key = ${ck}`; if (c.length) return c[0].data as Row;
   const t = await ai("You help the front desk of Australian Martial Arts (AMA), a family martial arts school in Sydney. Read this email conversation and the family's AMA record.\n" +
-    "Answer with JSON only: {\"tag\": one of cancel|hold|enquiry|billing|classes|events|staff|supplier|spam|other, \"summary\": \"what they want, 20 words or fewer\", " +
+    "Answer with JSON only: {\"tag\": one of cancel|hold|enquiry|billing|classes|events|staff|supplier|system|spam|other, \"summary\": \"what they want, 20 words or fewer\", " +
     "\"action\": one of cancel|hold|trial|none (cancel = they ask to cancel; hold = they ask to pause; trial = a new family who should book a trial), \"students\": \"children named, comma separated\", \"school\": \"AMA school if known\", " +
     "\"from\": \"the parent's full name\", \"mobile\": \"their mobile if written\", \"request\": \"for cancel/hold: one line to log, e.g. Cancel Ava and Leo from end of term, moving house\"}\n\n" + famText(fam) + "\n\nThe conversation:\n\n" + await threadText(id), "claude-sonnet-5-5", 800);
   const o = (jsonIn(t) ?? {}) as Row; if (!TAGS[s(o.tag)]) o.tag = "other";
@@ -250,6 +255,14 @@ export async function emailWork(me: Me, b: Row): Promise<Row | null> {
     return { ok: false, error: "Unknown." };
   }
   return null;
+}
+
+/** The suggested reply shown when an email is opened (kept per conversation size, so it isn't written twice). */
+export async function suggested(me: Me, id: string, make: () => Promise<Row>) {
+  const n = Number((await sql`select n from ama_os.email_threads where id = ${id}`)[0]?.n) || 0, ck = "em_sug_" + id + "_" + n + "_" + me.first;
+  const c = await sql`select data from ama_os.cache where key = ${ck}`; if (c.length) return c[0].data as Row;
+  const r = await make(); if (r.ok) await sql`insert into ama_os.cache (key, data, at) values (${ck}, ${sql.json(r as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`;
+  return r;
 }
 
 /** Context for the AI reply draft: the family's record and AMA's facts. */

@@ -60,7 +60,7 @@
       S.busy = false; if (!j || !j.ok) { if (!S.open) shell('<p class="msg err">' + esc((j && j.error) || 'Couldn\'t load.') + '</p>'); return; }
       if (j.tags) S.labels = j.tags;
       S.items = S.items.concat(j.items); S.next = j.next || ''; if (!S.open) drawList();
-      if (j.tagging) setTimeout(refreshMeta, 9000); // the AI is tagging new conversations in the background
+      S.tagError = j.tagError || ''; if (S.tagError && !S.open) drawList();
     }).catch(function () { S.busy = false; if (!S.open) drawList(); });
   }
   function refreshMeta() { var ids = S.items.map(function (x) { return x.id; }); if (!ids.length) return;
@@ -74,6 +74,7 @@
       '<div class="em-q"><button type="button" class="chip" data-tag="waiting" aria-pressed="' + (S.tag === 'waiting') + '"><span class="em-wt"></span> Waiting for a reply<b>' + (C.waiting || 0) + '</b></button>' +
       '<button type="button" class="chip" data-tag="mine" aria-pressed="' + (S.tag === 'mine') + '">I\'m handling<b>' + (C.mine || 0) + '</b></button>' +
       Object.keys(S.labels).filter(function (k) { return (C.tags || {})[k]; }).map(function (k) { return '<button type="button" class="chip" data-tag="' + k + '" aria-pressed="' + (S.tag === k) + '">' + esc(S.labels[k]) + '<b>' + C.tags[k] + '</b></button>'; }).join('') + '</div>';
+    if (S.tagError && !S.tag) h += '<p class="msg err" style="margin:0 0 10px">The AI couldn\'t sort these emails just now (' + esc(S.tagError) + '). Tags will appear on the next try.</p>';
     if (S.tag === 'waiting') h += '<p class="note" style="margin:-4px 0 10px">Emails in the inbox where the last message is theirs, oldest first' + (C.oldestHours ? ' (the oldest has waited ' + C.oldestHours + ' working hours)' : '') + '. Press Done when it\'s sorted.</p>';
     if (S.compose && !S.open) h += composeBox();
     h += '<div class="em-list">' + (S.items.length ? S.items.map(function (x) { var m = x.meta || {};
@@ -98,15 +99,17 @@
   function sig() { return '\n\nKind regards,\n' + staffFirst() + '\nAustralian Martial Arts'; }
 
   function openThread(id) {
-    S.open = id; S.th = null; S.compose = null; S.work = null; S.ins = null; S.fam = undefined; shell('<p class="note">Opening…</p>');
+    S.open = id; S.th = null; S.compose = null; S.work = null; S.ins = null; S.sug = null; S.fam = undefined; shell('<p class="note">Opening…</p>');
     API({ op: 'thread', id: id }).then(function (j) {
       if (S.open !== id) return;
       if (!j || !j.ok) { shell('<p class="msg err">' + esc((j && j.error) || 'Couldn\'t open it.') + '</p><button type="button" class="chip" id="emBack">Back</button>'); S.el.querySelector('#emBack').onclick = back; return; }
       S.th = j; S.fam = j.family || null; var it = S.items.filter(function (x) { return x.id === id; })[0]; if (it) it.unread = false; drawThread();
       API({ op: 'work', id: id }).then(function (w) { if (S.open !== id || !w || !w.ok) return; S.work = w; if (w.tags) S.labels = w.tags; drawSide(); });
-      API({ op: 'insight', id: id, email: j.email }).then(function (r) { if (S.open !== id) return; S.ins = r && r.ok ? r.insight : { error: (r && r.error) || 'No answer' }; drawSide(); });
+      API({ op: 'insight', id: id, email: j.email }).then(function (r) { if (S.open !== id) return; S.ins = r && r.ok ? r.insight : { error: (r && r.error) || 'No answer' }; drawSide();
+        if (S.ins && !S.ins.error && ['system', 'spam', 'supplier'].indexOf(S.ins.tag) < 0) { S.sug = { busy: true }; drawSide(); suggest(id); } });
     });
   }
+  function suggest(id) { API({ op: 'suggest', id: id }).then(function (r) { if (S.open !== id) return; S.sug = r && r.ok ? { text: r.text } : { error: (r && r.error) || 'The AI didn\'t answer.' }; drawSide(); }); }
   function back() { S.open = null; S.th = null; S.compose = null; if (!S.items.length) list(); else drawList(); counts(); }
 
   function drawThread() {
@@ -159,6 +162,8 @@
       h += '<button type="button" class="chip" id="emAiR">Draft a reply with AI</button></div><div id="emReqMsg" class="note" style="margin-top:6px"></div>';
     }
     h += '</div>';
+    if (S.sug) h += '<div class="em-card" style="border-color:#9bc4a8"><h4>Suggested reply</h4>' + (S.sug.busy ? '<small>Writing a reply using the family\'s details…</small>' : S.sug.error ? '<small>' + esc(S.sug.error) + '</small>' :
+      '<div style="white-space:pre-wrap;font-size:13.5px;line-height:1.45;max-height:260px;overflow:auto">' + esc(S.sug.text).replace(/\[check:[^\]]*\]/g, function (m) { return '<mark>' + m + '</mark>'; }) + '</div><div class="acts"><button type="button" class="btn" style="width:auto;padding:7px 14px" id="emSugUse">Use this reply</button><button type="button" class="chip" id="emSugNew">Write another</button></div><small>Read it and fill in anything highlighted before sending.</small>') + '</div>';
     h += '<div class="em-card"><h4>Who\'s on it</h4>';
     if (!W) h += '<small>Loading…</small>';
     else {
@@ -175,6 +180,8 @@
     Array.prototype.forEach.call(el.querySelectorAll('[data-w]'), function (b) { b.onclick = function () { var op = b.dataset.w; b.disabled = true;
       API({ op: op, id: S.th.id }).then(function () { if (op === 'done') { var id = S.th.id; S.items = S.items.filter(function (x) { return x.id !== id; }); back(); return; } reload(); }); }; });
     var ng = el.querySelector('#emNoteGo'); if (ng) ng.onclick = function () { var t = el.querySelector('#emNote').value.trim(); if (!t) return; ng.disabled = true; API({ op: 'note', id: S.th.id, text: t }).then(reload); };
+    var su = el.querySelector('#emSugUse'); if (su) su.onclick = function () { S.compose = null; startReply(S.sug.text); };
+    var sn = el.querySelector('#emSugNew'); if (sn) sn.onclick = function () { var id = S.th.id; S.sug = { busy: true }; drawSide(); API({ op: 'draft', id: id }).then(function (r) { if (S.open !== id) return; S.sug = r && r.ok ? { text: r.text } : { error: (r && r.error) || 'The AI didn\'t answer.' }; drawSide(); }); };
     var air = el.querySelector('#emAiR'); if (air) air.onclick = function () { startReply(''); var d = S.el.querySelector('#emDraft'); if (d) d.click(); };
     Array.prototype.forEach.call(el.querySelectorAll('[data-req]'), function (b) { b.onclick = function () { var type = b.dataset.req, m = el.querySelector('#emReqMsg');
       var p = { op: 'logreq', id: S.th.id, type: type, from: (f && f.title) || I.from || who(S.th.messages[0].from), email: S.th.email, mobile: (f && f.mobile) || I.mobile || '', school: (f && f.school) || I.school || '', students: I.students || (f ? (f.students || []).filter(function (x) { return !x.trial; }).map(function (x) { return x.name; }).join(', ') : ''), summary: I.request || I.summary || S.th.messages[0].subject };
