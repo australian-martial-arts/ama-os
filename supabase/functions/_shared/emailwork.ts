@@ -232,11 +232,11 @@ export async function emailWork(me: Me, b: Row): Promise<Row | null> {
   if (op === "sync") { const r = await emailSync(Number(b.max) || 50) as Row; return { ok: true, changed: Number(r.changed) || 0 }; }
   if (op === "bulk") { // several at once: archive, done or mark read
     const ids = ((b.ids ?? []) as string[]).map(s).filter(Boolean).slice(0, 100), a = s(b.action); if (!ids.length) return { ok: false, error: "Pick some emails first." };
-    const lab = a === "read" ? { removeLabelIds: ["UNREAD"] } : { removeLabelIds: ["INBOX", ...(a === "done" ? ["UNREAD"] : [])] };
+    const lab = a === "read" ? { removeLabelIds: ["UNREAD"] } : a === "unread" ? { addLabelIds: ["UNREAD"] } : { removeLabelIds: ["INBOX", ...(a === "done" ? ["UNREAD"] : [])] };
     for (let i = 0; i < ids.length; i += 10) await Promise.all(ids.slice(i, i + 10).map((id) => g("/threads/" + encodeURIComponent(id) + "/modify", { method: "POST", body: JSON.stringify(lab) }).catch(() => null)));
     if (a === "done") await sql`update ama_os.email_threads set status = 'done', done_by = ${me.name}, done_at = now(), in_inbox = false where id = any(${ids})`;
     else if (a === "archive") await sql`update ama_os.email_threads set in_inbox = false where id = any(${ids})`;
-    else await sql`update ama_os.email_threads set unread = false where id = any(${ids})`;
+    else await sql`update ama_os.email_threads set unread = ${a === "unread"} where id = any(${ids})`;
     await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, '', ${me.role}, ${"email bulk " + a}, ${sql.json({ n: ids.length } as never)})`.catch(() => {});
     return { ok: true, n: ids.length };
   }
