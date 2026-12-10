@@ -75,6 +75,7 @@
         if (en && en.n) { var ms = months(j.from, j.to), max = Math.max.apply(null, ms.map(function (k) { return en.months[k] || 0; }).concat([1]));
           h += '<p style="margin:16px 0 0;font-weight:600">Enrolments credited each month</p><div class="rv-bars">' + ms.map(function (k) { var v = en.months[k] || 0; return '<div class="rv-bar"><b>' + v + '</b><i style="height:' + Math.round(90 * v / max) + '%"></i>' + MON[+k.slice(5) - 1] + '</div>'; }).join('') + '</div>' +
             '<p style="margin:12px 0 6px;font-weight:600">Enrolments by school</p>' + pills(j.outcomes.enrolSchools); }
+        var R = j.retention; if (R && Object.keys(R.mine || {}).length) h += '<p style="margin:14px 0 6px;font-weight:600">Are the students they enrolled still training? <span class="rv-sub" style="font-weight:400">' + R.minePct + '% still training · team ' + R.teamPct + '%</span></p>' + pills(R.mine) + '<p class="rv-sub" style="margin-top:6px">Students who joined on a joining form in this period, at least 2 weeks ago. Still training = a class in the last 3 weeks.</p>';
         if (Object.keys(j.outcomes.trialsReported).length) h += '<p style="margin:14px 0 6px;font-weight:600">Trials they reported on</p>' + pills(j.outcomes.trialsReported);
         if (Object.keys(j.outcomes.followUps).length) h += '<p style="margin:14px 0 6px;font-weight:600">Trial follow-ups they did</p>' + pills(j.outcomes.followUps);
         if (Object.keys(j.outcomes.chase).length) h += '<p style="margin:14px 0 6px;font-weight:600">Families they recommended</p>' + pills(j.outcomes.chase);
