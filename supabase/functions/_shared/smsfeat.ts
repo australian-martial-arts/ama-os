@@ -37,7 +37,7 @@ export async function smsFeatures(me: { name: string; first: string }, b: Row) {
   }
   if (!canEdit) return { ok: false, error: "Only Mark can change SMS features." };
   const key = s(b.key), cur = key ? (await sql`select * from ama_os.sms_features where key = ${key}`)[0] : null;
-  if (op !== "recommend" && op !== "addrec" && !cur) return { ok: false, error: "That text wasn't found." };
+  if (op !== "recommend" && op !== "addrec" && op !== "add" && !cur) return { ok: false, error: "That text wasn't found." };
   if (op === "save") {
     const t = s(b.text).trim(); if (!t) return { ok: false, error: "The message can't be empty." };
     await sql`update ama_os.sms_features set text = ${t === s(cur!.hub_text) ? null : t}, edited_by = ${me.name}, edited_at = now(), updated_at = now() where key = ${key}`;
@@ -77,7 +77,20 @@ export async function smsFeatures(me: { name: string; first: string }, b: Row) {
       values (${k}, ${s(r.system) || "Other"}, ${s(r.audience) === "staff" ? "staff" : "families"}, ${s(r.name)}, ${s(r.trigger)}, ${s(r.text)}, 'new', false, ${"Recommended: " + s(r.why).slice(0, 300)}, true, 900, ${me.name}, now())`;
     return { ok: true, key: k };
   }
-  if (op === "remove") { if (!cur!.custom) return { ok: false, error: "Only added recommendations can be removed." }; await sql`delete from ama_os.sms_features where key = ${key} and custom`; return { ok: true }; }
+  if (op === "add") { // 10 Dec 2026 (Mark): add a text of his own, in any section (or a new one)
+    const sys = s(b.system).trim().slice(0, 60), name = s(b.name).trim().slice(0, 120), text = s(b.text).trim();
+    if (!sys || !name || !text) return { ok: false, error: "Add a section, a name and the message." };
+    const k = "own_" + Date.now().toString(36), o = (await sql`select coalesce(max(ord), 0) + 1 as o from ama_os.sms_features where system = ${sys}`)[0]?.o ?? 999;
+    await sql`insert into ama_os.sms_features (key, system, audience, name, trigger, hub_text, status, want_on, note, custom, ord, edited_by, edited_at)
+      values (${k}, ${sys}, ${s(b.audience) === "staff" ? "staff" : "families"}, ${name}, ${s(b.trigger).trim().slice(0, 200)}, ${text}, 'new', false, 'Added by ' || ${me.name}, true, ${Number(o)}, ${me.name}, now())`;
+    return { ok: true, key: k };
+  }
+  if (op === "meta") { // rename a text, change when it's sent, who it goes to, or move it to another section
+    const f: Row = {}; if (s(b.system).trim()) f.system = s(b.system).trim().slice(0, 60); if (s(b.name).trim()) f.name = s(b.name).trim().slice(0, 120);
+    if (b.trigger !== undefined) f.trigger = s(b.trigger).trim().slice(0, 200); if (b.audience) f.audience = s(b.audience) === "staff" ? "staff" : "families";
+    await sql`update ama_os.sms_features set ${sql(f)}, updated_at = now() where key = ${key}`; return { ok: true };
+  }
+  if (op === "remove") { if (!cur!.custom) return { ok: false, error: "Only texts you added can be removed (switch the others off instead)." }; await sql`delete from ama_os.sms_features where key = ${key} and custom`; return { ok: true }; }
   return { ok: false, error: "Unknown request." };
 }
 export async function smsRecommendLast() { const r = await sql`select data from ama_os.cache where key = 'sms_recommend'`; return (r[0]?.data ?? null) as Row | null; }

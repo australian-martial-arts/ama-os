@@ -4,7 +4,7 @@
 (function () {
   var API = function (b) { return window.AMAOS_API({ act: 'sms' }, b); };
   var esc = function (v) { return String(v == null ? '' : v).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
-  var S = { el: null, list: [], canEdit: false, live: {}, q: '', who: 'all', open: '', recs: null, busy: '' };
+  var S = { el: null, list: [], canEdit: false, live: {}, q: '', who: 'all', open: '', recs: null, busy: '', adding: null };
   var EMOJI = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{1F000}-\u{1F2FF}\u{FE0F}]/u;
   function cur(x) { return x.text != null ? x.text : x.hub_text; }
   function isOn(x) { return x.want_on != null ? x.want_on : x.status === 'on'; }
@@ -38,6 +38,7 @@
       '<div style="margin-top:8px">' + S.list.length + ' texts · ' + on + ' set to on · ' + ed + ' with your wording' + (emo ? ' · <span style="color:#a3201b">' + emo + ' still have emoji</span>' : '') + (S.live.live_at ? ' · Live since ' + esc(new Date(S.live.live_at).toLocaleString('en-AU')) : '') + '</div>' +
       (S.canEdit ? '<div class="sf-btns"><button type="button" class="btn" disabled style="width:auto;padding:8px 16px;opacity:.55" title="Once the build is finished">Go live (when the build is finished)</button></div>' : '<div class="sf-meta">Only Mark can change these.</div>') + '</div>' +
       '<div class="sf-top"><input id="sfQ" placeholder="Search texts" value="' + esc(S.q) + '">' + [['all', 'All'], ['families', 'To families'], ['staff', 'To staff']].map(function (o) { return '<button type="button" class="chip" data-who="' + o[0] + '" aria-pressed="' + (S.who === o[0]) + '">' + o[1] + '</button>'; }).join('') + '</div>';
+    if (S.canEdit) h += S.adding !== null ? addForm() : '<div class="sf-btns" style="margin:0 0 12px"><button type="button" class="btn" data-add="" style="width:auto;padding:9px 18px">+ Add a text</button><button type="button" class="chip" data-add="__new">+ New section</button></div>';
     // Recommended texts (AI)
     h += '<div class="sf-grp"><h3>Recommended texts <span>' + (S.canEdit ? '<button type="button" class="chip" id="sfRec">' + (S.busy === 'rec' ? 'Thinking…' : S.recs && S.recs.length ? 'Ask AI again' : 'Ask AI for recommendations') + '</button>' : '') + '</span></h3><div style="padding:4px 16px 12px">' +
       (S.recs && S.recs.length ? '<p class="sf-meta">Texts AMA doesn\'t send yet that AI thinks would help most' + (S.recsAt ? ' (' + esc(new Date(S.recsAt).toLocaleDateString('en-AU')) + ')' : '') + '. Add any you like; they start switched off.</p>' + S.recs.map(function (r, i) {
@@ -45,7 +46,7 @@
           (S.canEdit ? '<div class="sf-btns"><button type="button" class="chip" data-addrec="' + i + '">Add to my SMS features</button></div>' : '') + '</div>'; }).join('') : '<p class="sf-meta">' + (S.canEdit ? 'Ask AI to look over every text AMA sends and suggest the ones that are missing.' : 'None yet.') + '</p>') + '</div></div>';
     var groups = {}; L.forEach(function (x) { (groups[x.system] = groups[x.system] || []).push(x); });
     Object.keys(groups).forEach(function (g) {
-      h += '<div class="sf-grp"><h3>' + esc(g) + '<span class="sf-meta" style="margin:0">' + groups[g].filter(isOn).length + ' of ' + groups[g].length + ' on</span></h3>' + groups[g].map(row).join('') + '</div>';
+      h += '<div class="sf-grp"><h3>' + esc(g) + '<span class="sf-meta" style="margin:0">' + groups[g].filter(isOn).length + ' of ' + groups[g].length + ' on' + (S.canEdit ? ' <button type="button" class="chip" data-add="' + esc(g) + '" style="margin-left:8px">+ Add text</button>' : '') + '</span></h3>' + groups[g].map(row).join('') + '</div>';
     });
     if (!L.length) h += '<p class="note">No texts match.</p>';
     S.el.innerHTML = h + '</div>';
@@ -63,6 +64,10 @@
         '<p class="sf-meta">Words in [brackets] are filled in for each family or person. ' + (sg.uni ? '<b style="color:#a3201b">Contains emoji or special characters, so each text holds only 70 characters and costs more.</b> ' : '') + sg.n + ' characters = ' + sg.parts + ' text' + (sg.parts > 1 ? 's' : '') + ' per send.</p>' +
         (S.canEdit ? '<textarea data-ed="' + esc(x.key) + '">' + esc(t) + '</textarea><p class="sf-meta" data-cnt="' + esc(x.key) + '"></p><div class="sf-btns"><button type="button" class="btn" data-save="' + esc(x.key) + '" style="width:auto;padding:8px 16px">Save wording</button>' +
           '<button type="button" class="chip" data-ai="' + esc(x.key) + '">' + (S.busy === x.key ? 'Thinking…' : 'Suggest better wording (AI)') + '</button>' + (x.text != null ? '<button type="button" class="chip" data-reset="' + esc(x.key) + '">Back to the hub\'s wording</button>' : '') + (x.custom ? '<button type="button" class="chip" data-rm="' + esc(x.key) + '">Remove</button>' : '') + '<span class="sf-meta" data-msg="' + esc(x.key) + '"></span></div>' : '') +
+        (S.canEdit ? '<details class="sf-meta" style="margin-top:10px"><summary>Name, section, who and when</summary><div style="display:grid;gap:6px;margin-top:6px;max-width:560px">' +
+          '<input data-mname="' + esc(x.key) + '" value="' + esc(x.name) + '" placeholder="Name" style="' + INP + '">' + secSelect('data-msys="' + esc(x.key) + '"', x.system) +
+          '<select data-maud="' + esc(x.key) + '" style="' + INP + '"><option value="families"' + (x.audience === 'families' ? ' selected' : '') + '>To families</option><option value="staff"' + (x.audience === 'staff' ? ' selected' : '') + '>To staff</option></select>' +
+          '<input data-mtrig="' + esc(x.key) + '" value="' + esc(x.trigger) + '" placeholder="When it\'s sent" style="' + INP + '"><button type="button" class="chip" data-meta="' + esc(x.key) + '" style="justify-self:start">Save details</button></div></details>' : '') +
         (x.ai ? '<div class="sf-ai"><b>AI suggestion</b><div class="sf-msg" style="background:#fff">' + hl(x.ai.text) + '</div><div class="sf-meta">' + esc(x.ai.why) + '</div>' + (S.canEdit ? '<button type="button" class="chip" data-use="' + esc(x.key) + '" data-t="' + esc(x.ai.text) + '">Use this</button>' : '') +
           (x.ai.alts || []).map(function (a) { return '<div class="alt"><div class="sf-msg" style="background:#fff">' + hl(a) + '</div>' + (S.canEdit ? '<button type="button" class="chip" data-use="' + esc(x.key) + '" data-t="' + esc(a) + '">Use this</button>' : '') + '</div>'; }).join('') + '</div>' : '') +
         (x.text != null ? '<details class="sf-meta"><summary>The hub\'s wording today</summary><div class="sf-msg">' + hl(x.hub_text) + '</div></details>' : '') + '</div>';
@@ -83,9 +88,35 @@
     Array.prototype.forEach.call(S.el.querySelectorAll('[data-ai]'), function (b) { b.onclick = function () { var k = b.dataset.ai, t = S.el.querySelector('[data-ed="' + k + '"]'); S.busy = k; draw();
       API({ op: 'ai', key: k, text: t ? t.value : '' }).then(function (r) { S.busy = ''; if (r && r.ok) find(k).ai = r.ai; else alert((r && r.error) || 'The AI didn\'t answer. Try again.'); draw(); }).catch(function () { S.busy = ''; draw(); }); }; });
     Array.prototype.forEach.call(S.el.querySelectorAll('[data-use]'), function (b) { b.onclick = function () { var t = S.el.querySelector('[data-ed="' + b.dataset.use + '"]'); if (t) { t.value = b.dataset.t; t.oninput(); t.focus(); t.scrollIntoView({ block: 'center', behavior: 'smooth' }); } }; });
+    Array.prototype.forEach.call(S.el.querySelectorAll('[data-add]'), function (b) { b.onclick = function () { S.adding = b.dataset.add; S.draft = {}; draw(); var f = S.el.querySelector('#sfAdd'); if (f) f.scrollIntoView({ block: 'center', behavior: 'smooth' }); }; });
+    var sel = S.el.querySelector('#sfSys'), n2 = S.el.querySelector('#sfNSys2'); if (sel) sel.onchange = function () { n2.style.display = sel.value === '__new' ? '' : 'none'; if (sel.value === '__new') n2.focus(); };
+    var tx = S.el.querySelector('#sfText'), cn = S.el.querySelector('#sfCnt'); if (tx) { tx.oninput = function () { var g = segs(tx.value); cn.innerHTML = g.n + ' characters = ' + g.parts + ' text' + (g.parts > 1 ? 's' : '') + (EMOJI.test(tx.value) ? ' · <b style="color:#a3201b">has emoji</b>' : ''); }; tx.oninput(); }
+    var ac = S.el.querySelector('#sfAddCancel'); if (ac) ac.onclick = function () { S.adding = null; draw(); };
+    var as = S.el.querySelector('#sfAddSave'); if (as) as.onclick = function () {
+      var sys = S.adding === '__new' ? S.el.querySelector('#sfNSys').value : (sel.value === '__new' ? n2.value : sel.value), m = S.el.querySelector('#sfAddMsg');
+      var body = { op: 'add', system: sys, audience: S.el.querySelector('#sfAud').value, name: S.el.querySelector('#sfName').value, trigger: S.el.querySelector('#sfTrig').value, text: tx.value };
+      if (!String(sys).trim()) { m.textContent = 'Name the section.'; return; } as.disabled = true; m.textContent = 'Adding…';
+      API(body).then(function (r) { if (r && r.ok) { S.adding = null; S.open = r.key; load(); } else { as.disabled = false; m.textContent = (r && r.error) || 'Not added.'; } }); };
+    Array.prototype.forEach.call(S.el.querySelectorAll('[data-msys]'), function (se) { se.onchange = function () { if (se.value === '__new') { var v = prompt('New section name'); if (v && v.trim()) { se.insertAdjacentHTML('beforeend', '<option selected>' + esc(v.trim()) + '</option>'); } else se.value = find(se.dataset.msys).system; } }; });
+    Array.prototype.forEach.call(S.el.querySelectorAll('[data-meta]'), function (b) { b.onclick = function () { var k = b.dataset.meta, q = function (a) { return S.el.querySelector('[' + a + '="' + k + '"]').value; };
+      API({ op: 'meta', key: k, name: q('data-mname'), system: q('data-msys'), audience: q('data-maud'), trigger: q('data-mtrig') }).then(function (r) { if (r && r.ok) load(); else alert((r && r.error) || 'Not saved.'); }); }; });
     var rb = S.el.querySelector('#sfRec'); if (rb) rb.onclick = function () { S.busy = 'rec'; draw(); API({ op: 'recommend' }).then(function (r) { S.busy = ''; if (r && r.ok) { S.recs = r.recs; S.recsAt = new Date().toISOString(); } else alert((r && r.error) || 'The AI didn\'t answer. Try again.'); draw(); }).catch(function () { S.busy = ''; draw(); }); };
     Array.prototype.forEach.call(S.el.querySelectorAll('[data-addrec]'), function (b) { b.onclick = function () { var r = S.recs[+b.dataset.addrec]; b.disabled = true; b.textContent = 'Adding…';
       API({ op: 'addrec', rec: r }).then(function (j) { if (j && j.ok) { S.recs.splice(+b.dataset.addrec, 1); S.open = j.key; load(); } else { b.disabled = false; b.textContent = 'Add to my SMS features'; alert((j && j.error) || 'Not added.'); } }); }; });
+  }
+  var INP = 'padding:8px 10px;border-radius:9px;border:1px solid var(--line,#ddd);font:inherit;background:var(--card,#fff);color:inherit';
+  function systems() { var o = []; S.list.forEach(function (x) { if (o.indexOf(x.system) < 0) o.push(x.system); }); return o; }
+  function secSelect(attr, val) { return '<select ' + attr + ' style="' + INP + '">' + systems().map(function (g) { return '<option' + (g === val ? ' selected' : '') + '>' + esc(g) + '</option>'; }).join('') + '<option value="__new">New section…</option></select>'; }
+  function addForm() {
+    var isNew = S.adding === '__new', d = S.draft || {};
+    return '<div class="sf-grp" id="sfAdd"><h3>' + (isNew ? 'New section and its first text' : 'Add a text') + '</h3><div style="padding:12px 16px;display:grid;gap:8px;max-width:640px">' +
+      (isNew ? '<input id="sfNSys" placeholder="Section name, e.g. Uniform shop" value="' + esc(d.sys || '') + '" style="' + INP + '">' : secSelect('id="sfSys"', S.adding || systems()[0])) +
+      '<input id="sfNSys2" placeholder="New section name" style="' + INP + ';display:none">' +
+      '<select id="sfAud" style="' + INP + '"><option value="families">To families</option><option value="staff">To staff</option></select>' +
+      '<input id="sfName" placeholder="Name, e.g. Uniform ready to collect" value="' + esc(d.name || '') + '" style="' + INP + '">' +
+      '<input id="sfTrig" placeholder="When it\'s sent, e.g. When the uniform arrives" value="' + esc(d.trig || '') + '" style="' + INP + '">' +
+      '<textarea id="sfText" placeholder="The message. Use [first], [child], [school] or [link] for the parts filled in for each family." style="min-height:110px;padding:10px;border-radius:10px;border:1px solid var(--line,#ddd);font:inherit">' + esc(d.text || '') + '</textarea><span class="sf-meta" id="sfCnt"></span>' +
+      '<div class="sf-btns"><button type="button" class="btn" id="sfAddSave" style="width:auto;padding:8px 16px">Add it (starts switched off)</button><button type="button" class="chip" id="sfAddCancel">Cancel</button><span class="sf-meta" id="sfAddMsg"></span></div></div></div>';
   }
   function find(k) { return S.list.filter(function (x) { return x.key === k; })[0]; }
 
