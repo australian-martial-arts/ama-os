@@ -81,6 +81,11 @@
   .dqsplash p{color:#b9b5dd;margin:0;font-weight:700}.dqsplash .bar{width:160px;height:6px;border-radius:9px;background:#ffffff1a;overflow:hidden}.dqsplash .bar i{display:block;height:100%;width:40%;background:#ffc83d;border-radius:9px;animation:dqb 1s ease-in-out infinite}
   @keyframes dqp{50%{transform:scale(1.05)}}@keyframes dqb{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
   .install{display:flex;gap:12px;align-items:center}.install img{width:48px;height:48px;border-radius:12px;flex:none}
+  .isheet{position:fixed;inset:0;z-index:80;background:#0008;display:flex;flex-direction:column;justify-content:flex-end;opacity:0;transition:opacity .25s}.isheet.on{opacity:1}
+  .ibox{background:var(--card);color:var(--ink);border-radius:20px 20px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom));max-width:600px;width:100%;margin:0 auto;transform:translateY(30px);transition:transform .25s}.isheet.on .ibox{transform:none}
+  .ibox ol{margin:10px 0 0;padding-left:22px}.ibox li{margin:6px 0}.ibox p{margin:10px 0 0}
+  .iarrow{position:fixed;left:50%;bottom:calc(4px + env(safe-area-inset-bottom));transform:translateX(-50%);font-size:28px;color:#fff;animation:ib 1s ease-in-out infinite;pointer-events:none;display:none}
+  @media (max-width:500px){.iarrow{display:block}.ibox{margin-bottom:34px;border-radius:20px}}@keyframes ib{50%{transform:translate(-50%,-8px)}}
   .offline{background:#5b4a00;color:#fff3c4;text-align:center;font-weight:800;font-size:13px;padding:6px 10px}
   .banner{background:#6b1d24;color:#ffe1de;padding:8px 14px;text-align:center;font-weight:800;font-size:14px}.banner button{text-decoration:underline;font-weight:800}
   .toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#111;color:#fff;font-weight:700;padding:11px 16px;border-radius:12px;z-index:99;max-width:90vw;text-align:center}
@@ -574,7 +579,7 @@
   /* 9 Dec 2026 (Tate): install as an app. Android/desktop Chrome: a real Install button. iPhone: how to add it from Share. */
   let BIP = null; const STANDALONE = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
   const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); BIP = e; if (tab === 'more' || tab === 'home') show(tab, true); });
+  addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); BIP = e; askInstall(); if (tab === 'more' || tab === 'home') show(tab, true); });
   addEventListener('appinstalled', () => { BIP = null; toast('Added. Open AMA Hub from your home screen.'); if (tab === 'more' || tab === 'home') show(tab, true); });
   function installCard(small) {
     if (STANDALONE || PREVIEW) return '';
@@ -597,6 +602,31 @@
   if (START) history.replaceState(null, '', location.pathname + location.search);
   if (START === 'game') { history.pushState({ g: 1 }, '', '#play'); }
   $('pvEnd').onclick = () => { localStorage.removeItem('amaMemberView'); location.href = '/member/'; };
+  /* 10 Dec 2026 (Tate: "prompt it when you first load the page"): a pop-up asking to add the app. Android/desktop Chrome: a real Install
+     button. iPhone can't be prompted by a website, so it shows the Share steps. Shown on the first visit, then at most twice more, 3 days apart. */
+  const SHARE = '<svg width="18" height="22" viewBox="0 0 18 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-4px"><path d="M9 14V2M4.5 6.5 9 2l4.5 4.5"/><path d="M6 9H3a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1h-3"/></svg>';
+  const INAPP = /FBAN|FBAV|Instagram|Line\/|GSA\/|Snapchat|TikTok/i.test(navigator.userAgent);
+  let asked = false;
+  function askInstall() {
+    if (asked || STANDALONE || PREVIEW || $('instSheet')) return;
+    let A = {}; try { A = JSON.parse(localStorage.getItem('amaMemberAsk') || '{}'); } catch (e) {}
+    if ((A.n || 0) >= 3 || (A.at && Date.now() - A.at < 3 * 864e5) || A.done) return;
+    if (!BIP && !IOS) return; // other browsers: the card in More explains it
+    asked = true;
+    const steps = IOS ? (INAPP ? '<p>Open this page in <b>Safari</b> first (tap <b>&middot;&middot;&middot;</b> then <b>Open in Safari</b>), then:</p>' : '') +
+      '<ol><li>Tap the <b>Share</b> button ' + SHARE + ' in Safari\u2019s toolbar (if you can\u2019t see it, tap <b>&middot;&middot;&middot;</b> first).</li><li>Scroll down and tap <b>Add to Home Screen</b>.</li><li>Tap <b>Add</b>. Then open <b>AMA Hub</b> from your home screen.</li></ol>'
+      : '<p>Opens straight from your home screen, full screen, and loads even with a weak signal.</p>';
+    const d = document.createElement('div'); d.id = 'instSheet'; d.className = 'isheet';
+    d.innerHTML = '<div class="ibox" role="dialog" aria-label="Add AMA Hub to your home screen"><div class="install"><img src="/member/icons/icon-192.png" alt=""><div style="flex:1"><b style="font-size:18px">Add AMA Hub to your home screen</b><div class="sub" style="margin:2px 0 0">It works like an app, with Dojo Quest one tap away.</div></div></div>' +
+      steps + '<div class="row" style="justify-content:flex-end;gap:8px;margin-top:10px">' + (BIP ? '<button class="btn alt sm" data-ask="later">Not now</button><button class="btn sm" data-ask="install">Install</button>' : '<button class="btn alt sm" data-ask="later">Not now</button><button class="btn sm" data-ask="done">Got it</button>') + '</div></div>' +
+      (IOS && !INAPP ? '<div class="iarrow">&#11015;</div>' : '');
+    document.body.appendChild(d); requestAnimationFrame(() => d.classList.add('on'));
+    const close = (rec) => { A.n = (A.n || 0) + 1; A.at = Date.now(); if (rec) A.done = 1; try { localStorage.setItem('amaMemberAsk', JSON.stringify(A)); } catch (e) {} d.classList.remove('on'); setTimeout(() => d.remove(), 250); };
+    d.onclick = async (e) => { const b = e.target.closest('[data-ask]'); if (!b) { if (e.target === d) close(false); return; }
+      if (b.dataset.ask === 'install' && BIP) { BIP.prompt(); const c = await BIP.userChoice.catch(() => null); BIP = null; close(c && c.outcome === 'accepted'); }
+      else close(b.dataset.ask === 'done'); };
+  }
+  setTimeout(askInstall, 1500);
   if (token) load(); else if (PREVIEW) signedOut(); else signIn();
 })();
 </script>
