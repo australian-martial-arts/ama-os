@@ -535,6 +535,12 @@ Deno.serve(async (req) => {
       }
       return json({ ok: false, error: "Unknown." });
     }
+    if (b.act === "sms") { // 10 Dec 2026 (Mark): Settings > SMS features (Mark and Tate change; full-access managers can look)
+      if (!(HUB_PREVIEW.includes(me.first) || ["sarah", "hakan", "busra", "ridvan"].includes(me.first))) return json({ ok: false, error: "SMS features are for management." }, 403);
+      tag = "sms"; const { smsFeatures, smsRecommendLast } = await import("../_shared/smsfeat.ts"); const rb = b as unknown as Record<string, unknown>;
+      if (String(rb.op ?? "") === "lastrec") return json({ ok: true, last: await smsRecommendLast() });
+      return json(await smsFeatures({ name: me.name, first: me.first }, rb));
+    }
     if (b.act === "review") { // 10 Dec 2026 (Mark): one-button staff review pack for managers. Preview: Mark and Tate first; then managers ('mgmt').
       if (!(REVIEW_PEOPLE.includes(me.first) || (REVIEW_OPEN && can(me, "mgmt")))) return json({ ok: false, error: "Staff reviews are for managers." }, 403);
       const rb = b as unknown as Record<string, unknown>; tag = "review";
