@@ -553,27 +553,7 @@ Deno.serve(async (req) => {
         await sql`insert into ama_os.instr_course_views (email, name, item) values (${me.email}, ${me.name}, ${r[0].id})`.catch(() => {});
         return json({ ok: true, item: r[0] });
       }
-      if (cb.op === "pages") { // the designed pages (JPGs in AMA's GHL media library, "<Programme> Curriculum" folders): newest copy of each page wins
-        const c = await sql`select data from ama_os.cache where key = 'ghl_media'`, fs = ((c[0]?.data as { files?: Record<string, unknown>[] })?.files ?? []);
-        const PFX: Record<string, string> = { ld: "Little Dragons", dg: "Dragons", nj: "Ninjas" }, best: Record<string, { at: string; url: string }> = {};
-        for (const f of fs) {
-          const n = String(f.name), m = /^(ld|dg|nj)\d*-(?:th-)?(?:(w|m|s)(\d+)-p(\d+)(b?)|lesson_(w|m|s)(\d+)|module_(\d+)|course_cover)\.jpe?g$/i.exec(n) || /^(lesson)_(w|m|s)(\d+)\.jpe?g$/i.exec(n) || /^()(module)_(\d+)\.jpe?g$/i.exec(n) || /^()(course)_cover\.jpe?g$/i.exec(n);
-          if (!m || !f.url) continue;
-          let prog = "", key = "";
-          if (m[1] === "lesson" || m[1] === "") { const par = fs.find((x) => x.id === f.parent); prog = /little/i.test(String(par?.name)) ? "Little Dragons" : "";
-            key = m[2] === "module" ? "th|module|" + Number(m[3]) : m[2] === "course" ? "th|cover|0" : "th|" + m[2].toLowerCase() + "|" + Number(m[3]); }
-          else { prog = PFX[m[1].toLowerCase()]; key = m[2] ? "pg|" + m[2].toLowerCase() + "|" + Number(m[3]) + "|" + Number(m[4]) + (m[5] ? "b" : "") : m[6] ? "th|" + m[6].toLowerCase() + "|" + Number(m[7]) : m[8] ? "th|module|" + Number(m[8]) : "th|cover|0"; }
-          if (!prog) continue; const k = prog + "|" + key, at = String(f.at);
-          if (!best[k] || at > best[k].at) best[k] = { at, url: String(f.url) };
-        }
-        const out: Record<string, Record<string, string[] | string>> = {};
-        for (const k of Object.keys(best).sort((a, b) => a.localeCompare(b, "en", { numeric: true }))) {
-          const [prog, t2, kind, num, page] = k.split("|"); const o = out[prog] = out[prog] || {};
-          if (t2 === "pg") { const kk = kind + num; ((o[kk] = (o[kk] as string[]) || []) as string[]).push(best[k].url); } else o["th:" + kind + num] = best[k].url;
-          void page;
-        }
-        return json({ ok: true, pages: out });
-      }
+      if (cb.op === "pages") { const C = await import("../_shared/currmine.ts"); return json({ ok: true, pages: await C.coursePages() }); } // the designed pages (shared with Matside)
       if (cb.op === "search") {
         const q = String(cb.q ?? "").trim().slice(0, 60); if (q.length < 3) return json({ ok: true, hits: [] });
         const r = await sql`select id, programme, kind, month, week, title, substr(body, greatest(1, strpos(lower(body), lower(${q})) - 60), 160) as snip from ama_os.instr_course where body ilike ${"%" + q.replace(/[%_]/g, "") + "%"} or title ilike ${"%" + q.replace(/[%_]/g, "") + "%"} order by programme, ord limit 40`;

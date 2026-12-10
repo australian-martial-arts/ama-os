@@ -28,6 +28,42 @@ async function timetable(school: string, from: string, to: string) {
   }).catch((e) => { console.error("curr timetable", school, String(e).slice(0, 120)); return null; });
 }
 
+type Pages = Record<string, Record<string, string[] | string>>;
+/** The designed curriculum pages (JPGs in AMA's GHL media library, "<Programme> Curriculum" folders): per programme, page lists by
+ *  w<week> / m<month> / s<guide> and thumbnails as th:w<week> etc. Newest copy of each page wins. Moved here from amaos-dash 10 Dec 2026. */
+export async function coursePages(): Promise<Pages> {
+  const c = await sql`select data from ama_os.cache where key = 'ghl_media'`, fs = ((c[0]?.data as { files?: Record<string, unknown>[] })?.files ?? []);
+  const PFX: Record<string, string> = { ld: "Little Dragons", dg: "Dragons", nj: "Ninjas" }, best: Record<string, { at: string; url: string }> = {};
+  for (const f of fs) {
+    const n = String(f.name), m = /^(ld|dg|nj)\d*-(?:th-)?(?:(w|m|s)(\d+)-p(\d+)(b?)|lesson_(w|m|s)(\d+)|module_(\d+)|course_cover)\.jpe?g$/i.exec(n) || /^(lesson)_(w|m|s)(\d+)\.jpe?g$/i.exec(n) || /^()(module)_(\d+)\.jpe?g$/i.exec(n) || /^()(course)_cover\.jpe?g$/i.exec(n);
+    if (!m || !f.url) continue;
+    let prog = "", key = "";
+    if (m[1] === "lesson" || m[1] === "") { const par = fs.find((x) => x.id === f.parent); prog = /little/i.test(String(par?.name)) ? "Little Dragons" : "";
+      key = m[2] === "module" ? "th|module|" + Number(m[3]) : m[2] === "course" ? "th|cover|0" : "th|" + m[2].toLowerCase() + "|" + Number(m[3]); }
+    else { prog = PFX[m[1].toLowerCase()]; key = m[2] ? "pg|" + m[2].toLowerCase() + "|" + Number(m[3]) + "|" + Number(m[4]) + (m[5] ? "b" : "") : m[6] ? "th|" + m[6].toLowerCase() + "|" + Number(m[7]) : m[8] ? "th|module|" + Number(m[8]) : "th|cover|0"; }
+    if (!prog) continue; const k = prog + "|" + key, at = String(f.at);
+    if (!best[k] || at > best[k].at) best[k] = { at, url: String(f.url) };
+  }
+  const out: Record<string, Record<string, string[] | string>> = {};
+  for (const k of Object.keys(best).sort((a, b) => a.localeCompare(b, "en", { numeric: true }))) {
+    const [prog, t2, kind, num, page] = k.split("|"); const o = out[prog] = out[prog] || {};
+    if (t2 === "pg") { const kk = kind + num; ((o[kk] = (o[kk] as string[]) || []) as string[]).push(best[k].url); } else o["th:" + kind + num] = best[k].url;
+    void page;
+  }
+  return out;
+}
+/** The images for one curriculum item, the same pick as site/curriculum.js (imgsFor / thumbFor). */
+async function imagesOf(P: Pages, x: Row) {
+  const pp = (P[s(x.programme)] ?? {}) as Record<string, string[] | string>, list = (k: string) => (pp[k] as string[] | undefined) ?? [], kind = s(x.kind), w = Number(x.week) || 0, m = Number(x.month) || 0;
+  let gi = 0; if (kind === "guide") { const g = await sql`select id from ama_os.instr_course where programme = ${s(x.programme)} and kind = 'guide' order by ord`; gi = g.findIndex((y) => Number(y.id) === Number(x.id)) + 1; }
+  let pages: string[] = [];
+  if (kind === "lesson") pages = list("w" + w);
+  else if (kind === "guide") pages = list("s" + gi);
+  else if (kind === "month") { const mm = list("m" + m); pages = s(x.programme) === "Ninjas" && mm.length >= 3 ? mm.slice(0, -1) : mm; }
+  else if (kind === "sheet") { const ww = list("w" + w), mm = list("m" + m); pages = w ? (ww.length >= 5 ? [ww[4]] : []) : (mm.length >= 3 ? [mm[mm.length - 1]] : []); }
+  const thumb = kind === "lesson" ? s(pp["th:w" + w]) || pages[0] || "" : kind === "month" ? s(pp["th:m" + m] || pp["th:module" + m]) || pages[0] || "" : kind === "guide" ? s(pp["th:s" + gi]) || pages[0] || "" : pages[0] || "";
+  return { pages, thumb };
+}
 export async function myCurriculum(me: { email?: string; name?: string }, uid: string | null = null) {
   const st = await sql`select phone, email from ama_os.staff where email = ${s(me.email)} limit 1`;
   if (!st.length) return { ok: true, linked: false, shifts: [] };
@@ -56,8 +92,10 @@ export async function myCurriculum(me: { email?: string; name?: string }, uid: s
   // each shift's lessons (id and title), so a caller without the curriculum index (Matside) can show them
   const need = [...new Set(shifts.flatMap((x) => x.progs.map((p) => p + "|" + x.week)))];
   const L = need.length ? await sql`select id, programme, week, title from ama_os.instr_course where kind = 'lesson' and (programme || '|' || week) = any(${need})` : [];
+  const P = need.length ? await coursePages().catch(() => ({} as Pages)) : {} as Pages; // each lesson's cover picture
+  const thumbOf = (P: Pages, prog: string, w: number) => { const pp = (P[prog] ?? {}) as Record<string, string[] | string>; return s(pp["th:w" + w]) || s(((pp["w" + w] as string[] | undefined) ?? [])[0]); };
   return { ok: true, linked: true, shifts: shifts.map((x) => ({ ...x, lessons: x.progs.map((p) => L.find((l) => l.programme === p && Number(l.week) === x.week)).filter(Boolean)
-    .map((l) => ({ id: Number(l!.id), programme: s(l!.programme), week: Number(l!.week), title: s(l!.title) })) })) };
+    .map((l) => ({ id: Number(l!.id), programme: s(l!.programme), week: Number(l!.week), title: s(l!.title), thumb: thumbOf(P, s(l!.programme), Number(l!.week)) })) })) };
 }
 
 /** 10 Dec 2026 (Tate): Matside (its own sign-in): this week's lessons for their shifts, and one lesson's text. Same preview rule as AMA OS. */
@@ -71,7 +109,8 @@ export async function matsideCurriculum(uid: string, body: Record<string, unknow
     const r = await sql`select id, programme, kind, month, week, title, body from ama_os.instr_course where id = ${Number(body.id) || 0}`;
     if (!r.length) return { ok: false, error: "Not found." };
     await sql`insert into ama_os.instr_course_views (email, name, item) values (${me.email}, ${me.name + " (Matside)"}, ${r[0].id})`.catch(() => {});
-    return { ok: true, item: r[0] };
+    const im = await imagesOf(await coursePages().catch(() => ({} as Pages)), r[0]); // the designed pages, in order (the text is the same lesson)
+    return { ok: true, item: { ...r[0], pages: im.pages, thumb: im.thumb } };
   }
   return await myCurriculum(me, uid);
 }
