@@ -6743,7 +6743,7 @@ function enquiryAlerts() {
     const crew = first.length ? mgmtMobiles_(alertOnShiftNames_(now)) : [];
     if (first.length && crew.length) {
       const txt = alertStaffText_(first, now);
-      const got = crew.filter(function (p) { try { return sendSms_(p.mobile, txt); } catch (e) { Logger.log('alert sms ' + p.name + ': ' + e); return false; } });
+      const got = staffAlert_(crew, 'New enquiry waiting', txt, '/', 'staff-enq'); // 10 Dec 2026: AMA OS alert where they have alerts on, text otherwise
       Logger.log('Enquiry alert to ' + crew.map(function (p) { return p.name + (got.indexOf(p) > -1 ? ' sent' : ' NOT SENT'); }).join(', '));
       const to = got.length ? got.map(function (c) { return c.name.split(' ')[0]; }).join(' and ') : 'Nobody (' + crew.map(function (c) { return c.name.split(' ')[0]; }).join(' and ') + '\'s text failed)';
       first.forEach(function (x) { st[x.cid] = { a: now.getTime(), to: to }; });
@@ -6751,7 +6751,7 @@ function enquiryAlerts() {
     const esc = waiting.filter(function (x) { return st[x.cid] && !st[x.cid].e && now - st[x.cid].a >= ALERT.escalateMins * 60000; });
     if (esc.length) {
       const txt = alertMarkText_(esc, st);
-      mgmtMobiles_(ALERT.escalateTo).forEach(function (p) { try { sendSms_(p.mobile, txt); } catch (e) { Logger.log('escalate sms ' + p.name + ': ' + e); } });
+      staffAlert_(mgmtMobiles_(ALERT.escalateTo), 'Enquiry still waiting', txt, '/', 'staff-enq-esc');
       esc.forEach(function (x) { st[x.cid].e = now.getTime(); });
     }
   }
@@ -9791,7 +9791,7 @@ function laterDaily() {
     const people = mgmtMobiles_(LATER.team);
     try { rosterRows_(sd).forEach(function (x) { if (x.loc === loc && !people.some(function (p) { return holdLast9_(p.mobile) === holdLast9_(x.phone); })) people.push({ name: x.name, mobile: x.phone }); }); } catch (e) { Logger.log('later roster: ' + e); }
     const sent = [];
-    people.forEach(function (p) { try { if (sendSms_(p.mobile, txt)) sent.push(String(p.name).split(' ')[0]); } catch (e) { } });
+    staffAlert_(people, 'Later start this week', txt, '/', 'staff-later').forEach(function (p) { sent.push(String(p.name).split(' ')[0]); }); // 10 Dec 2026: alert or text
     sh.getRange(i + 2, 10).setValue(Utilities.formatDate(new Date(), tz, 'd MMM') + ': ' + (sent.join(', ') || 'not sent'));
   });
 }
@@ -15055,6 +15055,16 @@ function amaosNotify_(to, title, body, url, tag, eos) {
   const key = PropertiesService.getScriptProperties().getProperty(AMAOS_SYNC.keyProp); if (!key) return null;
   const r = UF_.fetch(AMAOS_SYNC.url, { method: 'post', contentType: 'application/json', headers: { 'x-amaos-sync-key': key }, payload: JSON.stringify({ notify: { to: to, title: title, body: body, url: url, tag: tag, eos: eos || null } }), muteHttpExceptions: true });
   try { return JSON.parse(r.getContentText()); } catch (e) { return null; }
+}
+/* 10 Dec 2026 (Mark): staff alerts go as an AMA OS alert to anyone with alerts on, and as a text to everyone else (same words).
+   AMA OS decides whether alerts are switched on yet (tag 'staff-...'); until then everyone gets the text as before. Returns who got it. */
+function staffAlert_(people, title, txt, url, tag) {
+  let sent = [];
+  try { const r = amaosNotify_(people.map(function (p) { return String(p.name || '').split(' ')[0]; }), title, txt, url || '/', tag || 'staff-alert'); sent = (r && r.sent) || []; } catch (e) { Logger.log('staff alert push: ' + e); }
+  return people.filter(function (p) {
+    if (sent.indexOf(String(p.name || '').toLowerCase().split(' ')[0]) > -1) return true;
+    try { return sendSms_(p.mobile, txt); } catch (e) { Logger.log('staff alert sms ' + p.name + ': ' + e); return false; }
+  });
 }
 function amaosEosReply_(who, b) {
   const P = PropertiesService.getScriptProperties(); let st = {}; try { st = JSON.parse(P.getProperty('eos') || '{}'); } catch (e) { }
@@ -26144,7 +26154,7 @@ function amaosHoldsPush() {
     try { [STOCK.tab, STOCK.logTab].forEach(function (t) { amaosSyncTab_(t); }); } catch (e) { Logger.log('push stock: ' + e); }
     try { ['inst', 'avail', 'book'].forEach(function (k) { amaosSyncTab_(PV.tabs[k][0]); }); } catch (e) { Logger.log('push privates: ' + e); }
   }
-  (slow ? ['Holds', 'Cancellations', 'New members', 'Trial follow-up', REQ.tab, REF.tab, 'Later starts', HEADLV.tab, TRAINREQ.tab, SHIFTOFF.tab, CLOSED.tab, PARTY.tabs.parties, MC.tab, BBCF.tab, STAFFLV.tab, STAFFCFG.extraTab, PAYTILE.logTab, TBOOK.tab, LEADSRC.tab, EFCATT.tab, CALL24.tab, PARTY.tabs.avail, PARTY.tabs.suppliers, STAFFM.profTab, CAUDIT.tab, 'EFC parents', GRADE.dataTab, 'EFC students', SHOP.tab, MOVES.tab, CPART.tab, IONB.tab, HUBLINKS.tab, EXEC.tabs.notes[0], EXEC.tabs.actions[0], WINBACK.tab] : ['Holds', 'Cancellations', 'Trial follow-up', REQ.tab, HEADLV.tab, TRAINREQ.tab, SHIFTOFF.tab, CLOSED.tab, PARTY.tabs.parties, MC.tab, BBCF.tab, STAFFLV.tab, STAFFCFG.extraTab, TBOOK.tab, LEADSRC.tab, CLOG.tab, CALL24.tab]).forEach(function (t) { try { amaosSyncTab_(t); } catch (e) { } }); try { amaosTicksPush_(); } catch (e) { }
+  (slow ? ['Holds', 'Cancellations', 'New members', 'Trial follow-up', REQ.tab, REF.tab, 'Later starts', HEADLV.tab, TRAINREQ.tab, SHIFTOFF.tab, CLOSED.tab, PARTY.tabs.parties, MC.tab, BBCF.tab, STAFFLV.tab, STAFFCFG.extraTab, PAYTILE.logTab, TBOOK.tab, LEADSRC.tab, EFCATT.tab, CALL24.tab, PARTY.tabs.avail, PARTY.tabs.suppliers, STAFFM.profTab, CAUDIT.tab, 'EFC parents', GRADE.dataTab, 'EFC students', SHOP.tab, MOVES.tab, CPART.tab, IONB.tab, HUBLINKS.tab, EXEC.tabs.notes[0], EXEC.tabs.actions[0], WINBACK.tab, TARGETS.tab] : ['Holds', 'Cancellations', 'Trial follow-up', REQ.tab, HEADLV.tab, TRAINREQ.tab, SHIFTOFF.tab, CLOSED.tab, PARTY.tabs.parties, MC.tab, BBCF.tab, STAFFLV.tab, STAFFCFG.extraTab, TBOOK.tab, LEADSRC.tab, CLOG.tab, CALL24.tab]).forEach(function (t) { try { amaosSyncTab_(t); } catch (e) { } }); try { amaosTicksPush_(); } catch (e) { }
 }
 function amaosOutboxSetup() { Logger.log('Not needed: these run from payClockTick2 (Google allows 20 timers and the hub uses them all).'); return;
   const have = ScriptApp.getProjectTriggers().map(function (t) { return t.getHandlerFunction(); });

@@ -5,6 +5,7 @@
 import { sha256, sql } from "../_shared/amaos.ts";
 
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { "content-type": "application/json" } });
+const STAFF_PUSH_ON = false; // 10 Dec 2026: true = staff alerts (new enquiry, later starts) go as AMA OS alerts to people with alerts on
 const SECRET = /pin|password|passcode|token|secret|api.?key|card|bsb|account.?number/i;
 const FULL = ["mark", "sarah", "hakan", "ridvan", "tate"]; // 8 Dec 2026 (Mark): Tate has full access to everything in AMA OS
 const PREVIEW = ["mark", "sarah", "hakan", "ridvan", "busra", "laurie", "bianca", "mady", "tate"];
@@ -49,6 +50,8 @@ Deno.serve(async (req) => {
         const items = list.filter((x) => x.school !== e.school).concat([{ school: String(e.school), text: String(e.text).slice(0, 1500), at: new Date().toISOString() } as never]);
         await sql`insert into ama_os.cache (key, data, at) values (${k}, ${sql.json({ items } as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`;
       } }
+    // 10 Dec 2026 (Mark): staff alerts the hub used to text (tag "staff-..."): pushed only once Mark has OK'd it; until then the hub texts everyone as before.
+    if (nb.notify && String(nb.notify.tag ?? "").startsWith("staff-") && !STAFF_PUSH_ON) return json({ ok: true, sent: [], none: nb.notify.to ?? [], off: true });
     if (nb.notify) { const { notify } = await import("../_shared/push.ts"); return json(await notify(nb.notify.to ?? [], { title: String(nb.notify.title ?? "AMA"), body: String(nb.notify.body ?? ""), url: nb.notify.url, tag: nb.notify.tag })); }
     // 7 Dec 2026 (Mark): the hub collects changes made natively in AMA OS and writes them into its sheets (oldest first).
     if (b.outbox === "take") {
