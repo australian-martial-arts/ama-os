@@ -65,6 +65,7 @@
         (j.check.length ? '<b>Things to check with them</b><ul class="rv-tp">' + j.check.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '') +
         '<p class="rv-sub">Worked out from the numbers below. They are points to talk through, not conclusions.</p></div>';
     }
+    h += '<div class="rv-card" id="rvOoo"></div>'; // 10 Dec 2026 (Mark): the one-on-one review form, written to their staff profile
     Object.keys(SECT).forEach(function (sk) {
       var L = j.metrics.filter(function (m) { return m.section === sk && (m.n || m.team); }); if (!L.length) return;
       h += '<div class="rv-card"><h3>' + SECT[sk] + '</h3><table class="rv-t"><tr><th>What</th><th style="text-align:right">' + esc(j.name.split(' ')[0]) + '</th><th style="text-align:right">Team total</th><th style="text-align:right">Share</th><th>Place</th></tr>' +
@@ -100,9 +101,72 @@
       if (Object.keys(j.outcomes.shiftAlerts).length) h += '<p style="margin:14px 0 6px;font-weight:600">Shift alerts logged</p>' + pills(j.outcomes.shiftAlerts);
     }
     h += '</div><div class="rv-card rv-sub">Not included yet: their GHL calls and texts (including how fast new leads are contacted), whether the students they enrolled are still training, and feedback from families or staff. Counts come from records with their name on them, so work logged under someone else\'s name isn\'t counted.</div>';
-    out.innerHTML = h;
+    out.innerHTML = h; ooo(out.querySelector('#rvOoo'));
     var pb = out.querySelector('#rvPrint'); if (pb) pb.onclick = function () { window.print(); };
   }
+
+
+  /* ---------- One-on-one review form (10 Dec 2026, Mark): saved in AMA OS and written to their staff profile in the hub ---------- */
+  var KINDS = ['Monthly one-on-one', 'Quarterly check-in', 'Annual review', 'Career conversation', 'Other chat'];
+  var RATE = ['Reliability and punctuality', 'Quality of work', 'Communication', 'Teamwork and culture', 'Following AMA systems'];
+  var DRAFT = {};
+  function ooo(box) {
+    if (!box) return; var j = S.data, first = esc(j.name.split(' ')[0]), d = DRAFT[S.email] || {}, F = d.form || {}, today = ymd(new Date());
+    var ta = function (k, label, hint) { return '<label style="display:block;margin:12px 0 4px;font-weight:600">' + label + (hint ? ' <span class="rv-sub" style="font-weight:400">' + hint + '</span>' : '') + '</label><textarea data-f="' + k + '" rows="3" style="width:100%;box-sizing:border-box;padding:9px;border-radius:10px;border:1px solid var(--line,#ddd);font:inherit">' + esc(F[k] || '') + '</textarea>'; };
+    var inp = 'padding:8px;border-radius:9px;border:1px solid var(--line,#ddd);font:inherit;background:var(--card,#fff);color:inherit';
+    var rates = (F.ratings || []);
+    var acts = (F.actions && F.actions.length ? F.actions : [{}, {}, {}]);
+    var dep = j.deputy && !j.deputy.error && j.deputy.id;
+    var h = '<div class="rv-head"><h3 style="margin:0">One-on-one notes</h3><button type="button" class="chip rv-noprint" id="oooHist">Earlier one-on-ones</button></div>' +
+      '<p class="rv-sub" style="margin:6px 0 10px">Fill this in during the meeting. Saving writes it to ' + first + '\'s staff profile' + (dep ? '' : ' <b style="color:#b3261e">(no Deputy profile matched, so it will only be kept in AMA OS)</b>') + '. ' + first + ' can see it on their profile, except the private notes.</p>' +
+      '<div style="display:flex;flex-wrap:wrap;gap:8px"><select id="oooKind" style="' + inp + '">' + KINDS.map(function (k) { return '<option' + ((d.kind || 'Monthly one-on-one') === k ? ' selected' : '') + '>' + k + '</option>'; }).join('') + '</select><input type="date" id="oooHeld" value="' + esc(d.held || today) + '" style="' + inp + '"></div>' +
+      ta('wins', 'Wins to recognise', 'Start here.') + ta('theirView', 'How they feel it\'s going', 'They talk first.') + ta('well', 'What\'s going well') + ta('work', 'What to work on', 'Use the pack below for examples.') +
+      '<p style="margin:14px 0 4px;font-weight:600">Ratings <span class="rv-sub" style="font-weight:400">1 = needs a lot of work, 5 = excellent. Back each one with an example.</span></p>' +
+      RATE.map(function (r, i) { var R = rates[i] || {}; return '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0"><span style="min-width:210px">' + r + '</span><span class="rv-pills">' + [1, 2, 3, 4, 5].map(function (n) { return '<button type="button" class="chip" data-rate="' + i + '" data-n="' + n + '" aria-pressed="' + (R.n === n) + '">' + n + '</button>'; }).join('') + '</span><input data-why="' + i + '" placeholder="Example" value="' + esc(R.why || '') + '" style="' + inp + ';flex:1;min-width:180px"></div>'; }).join('') +
+      '<label style="display:block;margin:12px 0 4px;font-weight:600">Focus for the next period <span class="rv-sub" style="font-weight:400">One KPI or habit.</span></label><input data-f="kpi" value="' + esc(F.kpi || '') + '" style="' + inp + ';width:100%;box-sizing:border-box">' +
+      '<p style="margin:14px 0 4px;font-weight:600">Actions <span class="rv-sub" style="font-weight:400">Each with an owner and a date.</span></p><div id="oooActs">' + acts.map(actRow).join('') + '</div><button type="button" class="chip rv-noprint" id="oooAdd">Add another action</button>' +
+      '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0 0"><b>Next meeting</b><input type="date" data-f="next" value="' + esc(F.next || '') + '" style="' + inp + '"></div>' +
+      '<label style="display:block;margin:14px 0 4px;font-weight:600">Private notes <span class="rv-sub" style="font-weight:400">Managers only. Not shown to ' + first + '.</span></label><textarea id="oooPriv" rows="2" style="width:100%;box-sizing:border-box;padding:9px;border-radius:10px;border:1px solid var(--line,#ddd);font:inherit">' + esc(d.private || '') + '</textarea>' +
+      '<div class="rv-noprint" style="display:flex;gap:10px;align-items:center;margin-top:14px"><button type="button" class="btn" id="oooSave" style="width:auto;padding:10px 20px">Save to ' + first + '\'s profile</button><span id="oooMsg" class="rv-sub"></span></div><div id="oooList"></div>';
+    box.innerHTML = h;
+    function actRow(a) { a = a || {}; return '<div class="ooo-act" style="display:flex;flex-wrap:wrap;gap:6px;margin:4px 0"><input data-a="what" placeholder="Action" value="' + esc(a.what || '') + '" style="' + inp + ';flex:2;min-width:200px"><select data-a="who" style="' + inp + '">' + ['Them', 'Manager', 'Both'].map(function (o) { return '<option' + ((a.who || 'Them') === o ? ' selected' : '') + '>' + o + '</option>'; }).join('') + '</select><input type="date" data-a="due" value="' + esc(a.due || '') + '" style="' + inp + '"></div>'; }
+    function collect() {
+      var f = {}; Array.prototype.forEach.call(box.querySelectorAll('[data-f]'), function (x) { f[x.dataset.f] = x.value; });
+      f.ratings = RATE.map(function (r, i) { var on = box.querySelector('[data-rate="' + i + '"][aria-pressed="true"]'); return { n: on ? +on.dataset.n : 0, why: box.querySelector('[data-why="' + i + '"]').value }; });
+      f.actions = Array.prototype.map.call(box.querySelectorAll('.ooo-act'), function (r) { return { what: r.querySelector('[data-a="what"]').value, who: r.querySelector('[data-a="who"]').value, due: r.querySelector('[data-a="due"]').value }; });
+      DRAFT[S.email] = { kind: box.querySelector('#oooKind').value, held: box.querySelector('#oooHeld').value, form: f, private: box.querySelector('#oooPriv').value };
+      try { sessionStorage.setItem('amaosOooDraft', JSON.stringify(DRAFT)); } catch (e) {}
+      return DRAFT[S.email];
+    }
+    box.oninput = function () { collect(); };
+    Array.prototype.forEach.call(box.querySelectorAll('[data-rate]'), function (b) { b.onclick = function () { var i = b.dataset.rate; Array.prototype.forEach.call(box.querySelectorAll('[data-rate="' + i + '"]'), function (x) { x.setAttribute('aria-pressed', String(x === b)); }); collect(); }; });
+    box.querySelector('#oooAdd').onclick = function () { box.querySelector('#oooActs').insertAdjacentHTML('beforeend', actRow({})); };
+    box.querySelector('#oooHist').onclick = function () { hist(box.querySelector('#oooList')); };
+    box.querySelector('#oooSave').onclick = function () {
+      var d2 = collect(), btn = this, msg = box.querySelector('#oooMsg'); btn.disabled = true; msg.textContent = 'Saving…';
+      var pack = { period: j.from + ' to ' + j.to, metrics: j.metrics.map(function (m) { return [m.label, m.n, m.team]; }), deputy: j.deputy && !j.deputy.error ? { shifts: (j.deputy.shifts || []).length, late: j.deputy.late, noClock: j.deputy.noClock } : null };
+      API({ op: 'ooosave', email: S.email, kind: d2.kind, held: d2.held, form: d2.form, private: d2.private, deputyId: dep || 0, deputyName: j.deputy && j.deputy.dname, pack: pack }).then(function (r) {
+        btn.disabled = false;
+        if (!r || !r.ok) { msg.innerHTML = '<span style="color:#b3261e">' + esc((r && r.error) || 'That didn\'t save. Please try again.') + '</span>'; return; }
+        delete DRAFT[S.email]; try { sessionStorage.setItem('amaosOooDraft', JSON.stringify(DRAFT)); } catch (e) {}
+        msg.innerHTML = '<span class="rv-ok">Saved.' + (r.profile ? ' It will show on ' + first + '\'s staff profile within 5 minutes.' : ' Kept in AMA OS (no Deputy profile matched).') + '</span>';
+        hist(box.querySelector('#oooList'));
+      }).catch(function () { btn.disabled = false; msg.innerHTML = '<span style="color:#b3261e">Couldn\'t reach AMA OS. Your notes are still here; try again.</span>'; });
+    };
+  }
+  function hist(el) {
+    el.innerHTML = '<p class="rv-sub" style="margin-top:12px">Loading earlier one-on-ones…</p>';
+    API({ op: 'ooolist', email: S.email }).then(function (r) {
+      if (!r || !r.ok) { el.innerHTML = '<p class="msg err">' + esc((r && r.error) || 'Couldn\'t load them.') + '</p>'; return; }
+      if (!r.list.length) { el.innerHTML = '<p class="rv-sub" style="margin-top:12px">No one-on-ones saved in AMA OS yet. Earlier ones from the hub are on their hub staff profile.</p>'; return; }
+      el.innerHTML = '<p style="margin:16px 0 6px;font-weight:600">Earlier one-on-ones</p>' + r.list.map(function (x) { var f = x.form || {};
+        var bits = [['Wins', f.wins], ['Their view', f.theirView], ['Going well', f.well], ['To work on', f.work], ['Focus', f.kpi]].filter(function (b) { return b[1]; }).map(function (b) { return '<div><b>' + b[0] + ':</b> ' + esc(b[1]) + '</div>'; }).join('');
+        var rt = (f.ratings || []).filter(function (q) { return q.n; }).map(function (q) { return esc(q.k) + ' ' + q.n + '/5'; }).join(' · ');
+        var ac = (f.actions || []).map(function (a) { return '<li>' + esc(a.what) + ' (' + esc(a.who) + (a.due ? ', by ' + nice(a.due) : '') + ')</li>'; }).join('');
+        return '<details style="border-top:1px solid var(--line,#eee);padding:8px 0"><summary><b>' + esc(x.kind) + '</b>, ' + nice(x.held_on) + ' <span class="rv-sub">by ' + esc(x.by_name) + '</span></summary><div style="font-size:14px;margin-top:6px;display:grid;gap:4px">' + bits + (rt ? '<div><b>Ratings:</b> ' + rt + '</div>' : '') + (ac ? '<div><b>Actions:</b><ul style="margin:4px 0 0 18px">' + ac + '</ul></div>' : '') + (x.private ? '<div class="rv-sub"><b>Private:</b> ' + esc(x.private) + '</div>' : '') + '</div></details>'; }).join('');
+    }).catch(function () { el.innerHTML = '<p class="msg err">Couldn\'t reach AMA OS.</p>'; });
+  }
+  try { DRAFT = JSON.parse(sessionStorage.getItem('amaosOooDraft') || '{}') || {}; } catch (e) { DRAFT = {}; }
 
   window.AMA_REVIEW = { open: function (el) {
     S.el = el; if (S.staff) { shell(); if (S.data) draw(); return; }
