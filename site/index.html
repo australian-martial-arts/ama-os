@@ -406,7 +406,7 @@
       <div class="top"><img src="https://assets.cdn.filesafe.space/mJHWOMMUzCTf7U6UVESA/media/6abcae596c64b8e488a7587f.png" alt="AMA"><span class="brand">AMA <span>OS</span></span></div>
       <div class="sd-find"><input id="navQ" type="search" placeholder="Find a screen" autocomplete="off" aria-label="Find a screen"></div>
       <nav class="scroll" id="nav"></nav>
-      <div class="foot">Signed in as <b id="whoName"></b> · <span id="whoRole"></span><br><button class="link" type="button" id="pkSettingsBtn" style="padding:4px 0">Passkeys</button> · <button class="link" type="button" id="outBtn" style="padding:4px 0">Sign out</button></div>
+      <div class="foot">Signed in as <b id="whoName"></b> · <span id="whoRole"></span><br><button class="link" type="button" id="pkSettingsBtn" style="padding:4px 0">Passkeys</button> · <span id="instLink" hidden><button class="link" type="button" id="instBtn" style="padding:4px 0">Install app</button> · </span><button class="link" type="button" id="outBtn" style="padding:4px 0">Sign out</button></div>
     </aside>
     <div class="scrim" id="scrim"></div>
     <div class="main">
@@ -1019,8 +1019,8 @@
     /* 10 Dec 2026 (Tate: "prompt AMA OS to install as a PWA on iPhone and computer like the app"): after signing in, a pop-up asking to
        add AMA OS. Chrome and Edge (Android, Windows, Mac): a real Install button. iPhone/iPad Safari can't be prompted by a website, so it
        shows the Share steps; Safari on a Mac: File, Add to Dock. Shown once, then at most twice more, 3 days apart.
-       Preview first (Mark's rule for new things staff see): INSTALL_PREVIEW only. Opening it to all staff = INSTALL_ALL true. */
-    var INSTALL_ALL = false, INSTALL_PREVIEW = ['mark', 'tate'], BIP = null;
+       Preview first (Mark's rule for new things staff see): INSTALL_PREVIEW only. Opening it to all staff = INSTALL_ALL true (on for all staff, Tate 10 Dec). */
+    var INSTALL_ALL = true, INSTALL_PREVIEW = ['mark', 'tate'], BIP = null;
     var STANDALONE = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
     var IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     var MACSAFARI = !IOS && /Macintosh/.test(navigator.userAgent) && /Version\/(1[7-9]|[2-9]\d)/.test(navigator.userAgent) && /Safari/.test(navigator.userAgent) && !/Chrome|Chromium|Edg|Firefox/.test(navigator.userAgent);
@@ -1051,6 +1051,10 @@
         else close(b.getAttribute('data-ask') === 'done'); };
     }
     window.AMAOS_INSTALL = function () { askInstall(true); };
+    // an "Install app" link under the menu (next to Passkeys), for anyone who said Not now: always opens the pop-up
+    function instLink() { var l = $('instLink'); if (l) l.hidden = STANDALONE || !(BIP || IOS || MACSAFARI); }
+    window.addEventListener('beforeinstallprompt', instLink); window.addEventListener('appinstalled', function () { STANDALONE = true; instLink(); });
+    setTimeout(function () { instLink(); var b = $('instBtn'); if (b) b.onclick = function () { document.body.classList.remove('menu'); askInstall(true); }; }, 0);
     function loadAlertBar() {
       var el = $('alertBar'); if (!el || !ME || !(PUSH_ALL || PUSH_PREVIEW.indexOf(ME.first) >= 0)) return;
       try { if (sessionStorage.getItem('amaosAlertLater')) return; } catch (e) {}
