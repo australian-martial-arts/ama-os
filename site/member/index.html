@@ -63,6 +63,31 @@
   .bkt button span{font-size:26px;line-height:1}.bkt button:active{transform:scale(.95)}.bkt button.on{background:var(--tg);color:#fff;border-color:transparent;box-shadow:0 6px 14px #0000002a}
   .bkh{position:relative;overflow:hidden;color:#fff;border-radius:20px;padding:18px 18px 16px;margin:0 0 10px;box-shadow:0 8px 22px #0000001f}.bkh .em{position:absolute;right:-6px;top:-8px;font-size:92px;line-height:1;opacity:.28;transform:rotate(-10deg)}
   .bkh b{position:relative;display:block;font-size:22px;line-height:1.1;margin:0 70px 6px 0}.bkh p{position:relative;margin:0;font-size:14.5px;opacity:.95}.bkh .ch{position:relative;display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}.bkh .ch span{background:#ffffff2e;border-radius:999px;padding:4px 10px;font-size:12.5px;font-weight:800}.bkp .hd{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+  /* 10 Dec 2026 (Tate: "make this all better"): My kids as a profile (header card with their belt, feature cards, icon grid) and forms
+     with tap-to-choose cards and chips instead of drop-downs */
+  .kh{position:relative;overflow:hidden;border-radius:22px;padding:18px 16px 14px;margin:0 0 12px;color:#fff;background:radial-gradient(circle at 100% 0,#ffffff26,transparent 45%),linear-gradient(140deg,#d8142f,#8d0a1f);box-shadow:0 10px 24px #c8102e33}
+  .kh-top{display:flex;align-items:center;gap:12px}.kh-av{width:62px;height:62px;border-radius:50%;background:#fff;color:var(--red);display:grid;place-items:center;font-weight:900;font-size:26px;flex:none;box-shadow:0 0 0 4px var(--bc,#fff8),0 6px 14px #0003}
+  .kh-n b{display:block;font-size:21px;line-height:1.1}.kh-n span{display:block;opacity:.85;font-size:14px;margin-top:3px}
+  .kh-band{position:relative;height:12px;margin:14px -16px 12px;background:var(--bc);box-shadow:inset 0 -2px 0 #0002,inset 0 2px 0 #fff3}.kh-band:after{content:"";position:absolute;right:56px;top:-6px;width:20px;height:24px;border-radius:5px;background:var(--bc);box-shadow:0 2px 5px #0004,inset 0 0 0 2px #0001}
+  .kh-ch{display:flex;flex-wrap:wrap;gap:6px}.kh-ch span{display:inline-flex;align-items:center;gap:6px;background:#ffffff26;border-radius:999px;padding:5px 11px;font-weight:800;font-size:13px}.kh-ch .rd{background:#ffd200;color:#3a2a00}
+  .kh-st{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}.kh-st div{background:#00000026;border-radius:14px;padding:9px 4px;text-align:center}.kh-st b{display:block;font-size:22px;line-height:1.1}.kh-st span{font-size:12px;opacity:.85}
+  .kfs{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 12px}.kf{position:relative;overflow:hidden;text-align:left;border-radius:20px;padding:14px 14px 13px;min-height:116px;color:#fff;display:flex;flex-direction:column;justify-content:flex-end;box-shadow:0 8px 18px #0000001f}
+  .kf .e{position:absolute;right:-4px;top:-6px;font-size:64px;line-height:1;opacity:.9;transform:rotate(-8deg)}.kf b{font-size:17px;line-height:1.15;position:relative}.kf span{font-size:12.5px;opacity:.9;margin-top:3px;position:relative}.kf:active,.kg button:active,.opt:active{transform:scale(.97)}
+  .kf.j{background:linear-gradient(140deg,#2b2f3a,#11131a)}.kf.g{background:linear-gradient(140deg,#5b3df5,#24186b)}.kf.i{grid-column:1/-1;min-height:84px;background:linear-gradient(140deg,#0f8a5f,#0b4f3a)}
+  .kf .dot{position:absolute;left:12px;top:12px;background:#ffd200;color:#3a2a00;border-radius:999px;padding:3px 9px;font-size:11px;font-weight:900}
+  .kg{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:0 0 10px}.kg button{background:var(--card);border:1px solid var(--ln);border-radius:18px;padding:12px 4px 11px;display:flex;flex-direction:column;align-items:center;gap:7px;font-weight:800;font-size:13px;line-height:1.15;box-shadow:0 2px 6px #0000000a}
+  .kg i{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;font-size:23px;font-style:normal;background:var(--tc)}
+  .ksince{color:var(--sub);font-size:13px;text-align:center;margin:2px 0 14px}
+  .ph{display:flex;align-items:center;gap:12px;margin:2px 0 12px}.ph .em{width:50px;height:50px;border-radius:16px;display:grid;place-items:center;font-size:26px;background:var(--tc,var(--soft));flex:none}.ph b{display:block;font-size:20px;line-height:1.15}.ph span{display:block;color:var(--sub);font-size:14px;margin-top:2px}
+  .fx{background:var(--card);border:1px solid var(--ln);border-radius:20px;padding:16px;margin:0 0 10px}.fx h4{margin:16px 0 8px;font-size:15px}.fx h4:first-child{margin-top:0}.fx h4 small{font-weight:600;color:var(--sub)}
+  .fx input[type=date],.fx input[type=text],.fx input[type=tel],.fx textarea{display:block;width:100%;padding:13px 14px;border-radius:14px;border:2px solid var(--ln);background:var(--soft);color:var(--ink);font-size:16px;margin:0 0 8px}.fx textarea{min-height:92px;resize:vertical}
+  .fx input:focus,.fx textarea:focus{outline:0;border-color:var(--red);background:var(--card)}.fx .lb{display:block;font-size:13px;font-weight:700;color:var(--sub);margin:0 0 5px}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 6px}.chips button{padding:10px 14px;border-radius:999px;border:2px solid var(--ln);background:var(--card);font-weight:800;font-size:14px;min-height:44px}.chips button.on{border-color:var(--red);background:#c8102e12;color:var(--red)}
+  .opts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 6px}.opt{display:flex;align-items:center;gap:10px;text-align:left;padding:12px;border-radius:16px;border:2px solid var(--ln);background:var(--card);font-weight:800;font-size:14px;line-height:1.2;min-height:60px}.opt i{font-style:normal;font-size:22px;width:30px;text-align:center;flex:none}.opt.on{border-color:var(--red);background:#c8102e10}
+  .fx .go{width:100%;margin-top:12px;min-height:54px;font-size:17px;border-radius:16px}.fx .hint{color:var(--sub);font-size:13px;margin:10px 0 0;text-align:center}
+  .done{text-align:center;padding:18px 6px 8px}.done .tk{width:76px;height:76px;margin:0 auto 12px;border-radius:50%;background:#0f8a5f;color:#fff;display:grid;place-items:center;font-size:40px;animation:pop .4s cubic-bezier(.2,1.6,.4,1)}.done b{display:block;font-size:20px}.done p{color:var(--sub);margin:6px 0 14px}
+  @keyframes pop{from{transform:scale(.3);opacity:0}}
+  @media (prefers-color-scheme:dark){.kg i,.ph .em{background:#ffffff14!important}.chips button.on,.opt.on{background:#c8102e2a}}
   .mvsec{font-weight:800;font-size:13px;letter-spacing:.02em;color:var(--mut,#667);margin:14px 0 2px}.mv{display:flex;align-items:flex-start;gap:10px;padding:10px 4px;border-top:1px solid var(--ln)}.mv.has{cursor:pointer}.mv.has:hover,.mv.on{background:var(--soft)}.mvi{width:26px;height:26px;flex:0 0 26px;border-radius:50%;display:grid;place-items:center;font-size:11px;background:var(--soft);color:var(--ink)}.mv.has .mvi{background:#c8102e;color:#fff}.mv .w{flex:1;min-width:0}.mvl{white-space:nowrap;margin:0}.mvp{padding:0 0 10px}
   .mv.done .mvi{background:#1f9d55}.mvr{display:flex;flex-direction:column;align-items:flex-end;gap:4px}.mvsend{margin-top:10px;padding:12px;border:1px solid var(--ln);border-radius:12px}.mvai{margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--soft)}.mvai.achieved{background:#e6f6ec;color:#14532d}.mvai div{margin-top:4px}
   .vid{position:relative;padding-top:56.25%;border-radius:12px;overflow:hidden;background:#000;margin:8px 0}.vid iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
@@ -258,24 +283,55 @@
   /* ----- My kids ----- */
   function stats(k) { return '<div class="stats"><div><b>' + k.month + '</b><span>this month</span></div><div><b>' + k.total + '</b><span>in total</span></div><div><b style="font-size:15px;line-height:1.5">' + esc(k.last ? ago(k.last) : '–') + '</b><span>last class</span></div></div>'; }
   function belts(k) { return (k.belts || []).map((x) => '<div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--ln)"><span class="belt" style="background:' + beltCol(x.belt) + '"></span> <b>' + esc(x.programme) + ': ' + esc(x.belt) + '</b>' + (x.since ? ' <span class="sub">since ' + esc(nice(x.since)) + '</span>' : '') + (x.ready ? ' <span class="pill g">Ready for the next grading</span>' : '') + '</div>').join(''); }
+  function kidHero(k) {
+    const bl = k.belts || [], bc = bl.length ? beltCol(bl[0].belt) : '#ffffff';
+    return '<div class="kh" style="--bc:' + bc + '"><div class="kh-top"><div class="kh-av">' + esc(first(k.name).charAt(0)) + '</div><div class="kh-n"><b>' + esc(k.name) + '</b><span>' + esc(k.school) + (k.groups && k.groups.length ? ' · ' + esc(k.groups.join(', ')) : '') + '</span></div></div>' +
+      (bl.length ? '<div class="kh-band"></div><div class="kh-ch">' + bl.map((x) => '<span><span class="belt" style="background:' + beltCol(x.belt) + ';width:18px;height:8px"></span>' + esc(x.programme) + ' · ' + esc(x.belt) + '</span>' + (x.ready ? '<span class="rd">Ready to grade</span>' : '')).join('') + '</div>' : '') +
+      '<div class="kh-st"><div><b>' + k.month + '</b><span>this month</span></div><div><b>' + k.total + '</b><span>in total</span></div><div><b style="font-size:16px;line-height:1.6">' + esc(k.last ? ago(k.last) : '–') + '</b><span>last class</span></div></div></div>';
+  }
+  const KG = [['up', '&#128197;', 'Classes', '#e3efff'], ['att', '&#9989;', 'Attendance', '#dff5e8'], ['qr', '&#128307;', 'Check-in QR', '#ececf1'], ['abs', '&#129298;', 'Absence', '#fff0dc'], ['mk', '&#128257;', 'Make-up class', '#efe6ff'], ['det', '&#9999;&#65039;', 'Update details', '#ffe4ea']];
   function kids() {
     if (kp) return kidPage();
-    return ME.kids.map((k, i) => '<div class="card"><div class="row" style="flex-wrap:nowrap"><div class="av">' + esc(first(k.name).charAt(0)) + '</div><div><b style="font-size:17px">' + esc(k.name) + '</b><div class="sub" style="margin:0">' + esc(k.school) + (k.groups && k.groups.length ? ' · ' + esc(k.groups.join(', ')) : '') + '</div></div></div>' +
-      stats(k) + belts(k) + '<div class="menu" style="margin-top:8px">' + [...(k.idm ? [['idm', '&#127941; ' + 'IDM Leadership']] : []), ['kj', '&#129355; Belt journey and videos'], ['game', '&#127918; Play Dojo Quest'], ['up', '&#128197; Classes coming up'], ['att', '&#10004;&#65039; Attendance'], ['qr', '&#128307; Check-in QR code'], ['abs', '&#129298; Report an absence'], ['mk', '&#128257; Book a make-up class'], ['det', '&#9999;&#65039; Update their details']].map((a) => '<button data-kp="' + a[0] + '" data-i="' + i + '">' + a[1] + '<small>&rsaquo;</small></button>').join('') + '</div>' +
-      (k.since ? '<div class="sub" style="margin:8px 0 0">Training with AMA since ' + esc(nice(k.since)) + '</div>' : '') + '</div>').join('');
+    return ME.kids.map((k, i) => { const v = (k.belts || []).map((b) => b.video).find(Boolean), newVid = v && !v.watched;
+      return kidHero(k) + '<div class="kfs">' +
+        '<button class="kf j" data-kp="kj" data-i="' + i + '">' + (newVid ? '<span class="dot">NEW VIDEO</span>' : '') + '<span class="e">&#129355;</span><b>Belt journey</b><span>' + (v ? (v.watched ? 'Moves and practice videos' : 'Grading video to watch') : 'Moves and practice videos') + '</span></button>' +
+        '<button class="kf g" data-kp="game" data-i="' + i + '"><span class="e">&#127918;</span><b>Dojo Quest</b><span>Every class opens 10 new levels</span></button>' +
+        (k.idm ? '<button class="kf i" data-kp="idm" data-i="' + i + '"><span class="e">&#127941;</span><b>IDM Leadership</b><span>' + (!k.idm.ready ? 'Getting started: ' + k.idm.nsteps + ' of 4 done' : k.idm.level === 'done' ? 'All four levels passed!' : 'Keep going') + '</span></button>' : '') + '</div>' +
+        '<div class="kg">' + KG.map((a) => '<button data-kp="' + a[0] + '" data-i="' + i + '"><i style="--tc:' + a[3] + '">' + a[1] + '</i>' + a[2] + '</button>').join('') + '</div>' +
+        (k.since ? '<p class="ksince">Training with AMA since ' + esc(nice(k.since)) + '</p>' : ''); }).join('<div style="height:10px"></div>');
   }
+  const ph = (em, tc, t, s) => back('kback') + '<div class="ph"><span class="em" style="--tc:' + tc + '">' + em + '</span><div><b>' + t + '</b><span>' + s + '</span></div></div>';
+  const DET = [['med', '&#129657;', 'Medical or allergies', [['t', 'What should we know?', 'e.g. Asthma: uses a puffer before training. Allergic to peanuts.']]],
+    ['emerg', '&#128222;', 'Emergency contact', [['Name', 'Full name', ''], ['Mobile', 'Mobile', '04xx xxx xxx', 'tel'], ['Relationship', 'Relationship to ' , 'e.g. Grandma, neighbour']]],
+    ['addr', '&#127968;', 'Address', [['Street', 'Street address', ''], ['Suburb', 'Suburb', ''], ['Postcode', 'Postcode', '', 'tel']]],
+    ['school', '&#127979;', 'School they attend', [['School', 'School name', ''], ['Year', 'Year (optional)', 'e.g. Year 3']]],
+    ['name', '&#129706;', 'Name or date of birth', [['Name', 'Correct full name', ''], ['Date of birth', 'Date of birth', '', 'date']]],
+    ['other', '&#128172;', 'Something else', [['t', 'What has changed?', '']]]];
   function kidPage() {
-    const k = ME.kids[ki], X = EX[k.id]; let h = back('kback') + '<div class="card"><b style="font-size:17px">' + esc(k.name) + '</b>';
+    const k = ME.kids[ki], X = EX[k.id], nm = esc(first(k.name)); let h = back('kback') + '<div class="card"><b style="font-size:17px">' + esc(k.name) + '</b>';
     if (kp === 'kj') return back('kback') + journey(k);
     if (kp === 'idm') return idmPage(k);
-    if (kp === 'abs') return h + '<p class="sub mt">Let us know when ' + esc(first(k.name)) + ' can’t make it. Your instructor will know, and you can book a make-up class.</p><div class="f"><label>Date they will miss<input type="date" data-f="date" min="' + ME.today + '"></label><label>Until (if more than one day)<input type="date" data-f="until"></label><label>Reason<select data-f="reason">' + (ME.absReasons || []).map((r) => '<option>' + esc(r) + '</option>').join('') + '</select></label><label>Anything else we should know<textarea data-f="note"></textarea></label><button class="btn w" data-req="absence" data-m="' + esc(k.id) + '">Send</button></div></div>';
-    if (kp === 'mk') return h + '<p class="sub mt">Missed a class? Tell us when suits and the front desk will book the make-up class and confirm.</p><div class="f"><label>Which day and time suits<input type="text" data-f="when" placeholder="e.g. Thursday 4pm or Saturday morning"></label><label>Class they missed (optional)<input type="text" data-f="missed"></label><button class="btn w" data-req="makeup" data-m="' + esc(k.id) + '">Ask for a make-up class</button></div></div>';
-    if (kp === 'det') return h + '<p class="sub mt">Tell us what has changed and the office will update it.</p><div class="f"><label>What has changed<select data-f="field"><option>Medical or allergies</option><option>Emergency contact</option><option>Address</option><option>School they attend</option><option>Name or date of birth</option><option>Something else</option></select></label><label>New details<textarea data-f="value"></textarea></label><button class="btn w" data-req="details" data-m="' + esc(k.id) + '">Send to the office</button></div></div>';
-    if (kp === 'qr') { setTimeout(() => qrDraw('AMA:' + (k.ref || k.id)), 0); return h + '<p class="sub mt">Show this at the front desk to check in.</p><div class="qr" id="qr">Making the code…</div><p class="sub center mt">Member number ' + esc(k.ref || '') + '</p></div>'; }
+    if (kp === 'abs') { const dd = (n) => { const x = new Date(ME.today + 'T12:00:00'); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10); };
+      return ph('&#129298;', '#fff0dc', 'Report an absence', 'For ' + nm + '. Your instructor will know.') + '<div class="fx" data-kind="absence" data-m="' + esc(k.id) + '">' +
+        '<h4>Which day will ' + nm + ' miss?</h4><div class="chips" data-chip="date"><button data-v="' + ME.today + '">Today</button><button data-v="' + dd(1) + '">Tomorrow</button><button data-v="pick">Another day</button></div><input type="date" data-f="date" min="' + ME.today + '" hidden>' +
+        '<div class="chips"><button data-more="until" style="border-style:dashed">+ More than one day</button></div><div data-box="until" hidden><span class="lb">Back on (last day away)</span><input type="date" data-f="until" min="' + ME.today + '"></div>' +
+        '<h4>Why?</h4><div class="chips" data-chip="reason">' + (ME.absReasons || []).map((r) => '<button data-v="' + esc(r) + '">' + esc(r) + '</button>').join('') + '</div><input type="hidden" data-f="reason">' +
+        '<h4>Anything else? <small>(optional)</small></h4><textarea data-f="note" placeholder="e.g. Back next week"></textarea>' +
+        '<button class="btn go" data-send="absence">Send to ' + nm + '’s instructor</button></div>'; }
+    if (kp === 'mk') return ph('&#128257;', '#efe6ff', 'Book a make-up class', 'The front desk books it and confirms with you.') + '<div class="fx" data-kind="makeup" data-m="' + esc(k.id) + '">' +
+      '<h4>When suits? <small>(pick any)</small></h4><div class="chips" data-chip="when" data-multi="1"><button data-v="Weekday afternoon">Weekday afternoon</button><button data-v="Weekday evening">Weekday evening</button><button data-v="Saturday">Saturday</button></div>' +
+      '<input type="text" data-f="whenx" placeholder="Or a day and time, e.g. Thursday 4pm"><input type="hidden" data-f="when">' +
+      '<h4>Class they missed <small>(optional)</small></h4><input type="text" data-f="missed" placeholder="e.g. Monday 5pm Taekwondo">' +
+      '<button class="btn go" data-send="makeup">Ask for a make-up class</button><p class="hint">Nothing is booked until the front desk confirms.</p></div>';
+    if (kp === 'det') return ph('&#9999;&#65039;', '#ffe4ea', 'Update ' + nm + '’s details', 'Tell us what has changed and the office will update it.') + '<div class="fx" data-kind="details" data-m="' + esc(k.id) + '">' +
+      '<h4>What has changed?</h4><div class="opts">' + DET.map((o) => '<button class="opt" data-opt="' + o[0] + '"><i>' + o[1] + '</i>' + o[2] + '</button>').join('') + '</div>' +
+      DET.map((o) => '<div data-dbox="' + o[0] + '" hidden><h4>' + (o[0] === 'med' || o[0] === 'other' ? '' : 'New details') + '</h4>' + o[3].map((f) => (f[0] === 't' ? '<span class="lb">' + f[1] + '</span><textarea data-g="t" placeholder="' + esc(f[2]) + '"></textarea>' : '<span class="lb">' + f[1] + (f[1].endsWith('to ') ? nm : '') + '</span><input type="' + (f[3] === 'tel' ? 'tel' : f[3] === 'date' ? 'date' : 'text') + '"' + (f[3] === 'tel' ? ' inputmode="tel"' : '') + ' data-g="' + f[0] + '" placeholder="' + esc(f[2]) + '">')).join('') + '</div>').join('') +
+      '<button class="btn go" data-send="details" hidden>Send to the office</button></div>';
+    if (kp === 'qr') { setTimeout(() => qrDraw('AMA:' + (k.ref || k.id)), 0); return ph('&#128307;', '#ececf1', 'Check-in QR code', 'Show this at the front desk to check ' + nm + ' in.') + '<div class="card"><div class="qr" id="qr">Making the code…</div><p class="sub center mt">Member number ' + esc(k.ref || '') + '</p></div>'; }
     if (!X) return h + '</div>' + wait;
-    if (kp === 'up') return h + '<div class="sub">Classes booked ahead in EFC</div>' + ((X.upcoming || []).length ? X.upcoming.map((u) => li('&#129355;', esc(u.n || 'Class'), esc(u.p), esc(nice(u.d)) + (u.t ? ' · ' + esc(tm(u.t)) : ''))).join('') : '<p class="sub">Nothing booked ahead. Come to any class on the timetable.</p>') + (X.err ? '<p class="sub">' + esc(X.err) + '</p>' : '') + '</div>';
+    if (kp === 'up') return ph('&#128197;', '#e3efff', 'Classes coming up', 'Classes ' + nm + ' is booked into') + '<div class="card">' + ((X.upcoming || []).length ? X.upcoming.map((u) => li('&#129355;', esc(u.n || 'Class'), esc(u.p), esc(nice(u.d)) + (u.t ? ' · ' + esc(tm(u.t)) : ''))).join('') : '<p class="sub">Nothing booked ahead. Come to any class on the timetable.</p>') + (X.err ? '<p class="sub">' + esc(X.err) + '</p>' : '') + '</div>';
     if (kp === 'att') { const a = X.att || [], c30 = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10), n30 = a.filter((r) => r.d >= c30).length;
-      return h + '<div class="stats"><div><b>' + n30 + '</b><span>last 30 days</span></div><div><b>' + k.total + '</b><span>all time</span></div></div>' + (X.err ? '<p class="sub mt">' + esc(X.err) + '</p>' : '') + '<div class="mt">' + (a.length ? a.slice(0, 30).map((r) => li('&#10004;&#65039;', esc(r.n || 'Class'), esc(r.p), esc(nice(r.d)) + (r.t ? ' · ' + esc(tm(r.t)) : ''))).join('') : '<p class="sub">No classes recorded in the last 4 months.</p>') + '</div></div>'; }
+      return ph('&#9989;', '#dff5e8', 'Attendance', nm + '’s classes') + '<div class="card"><div class="stats" style="margin-top:0"><div><b>' + n30 + '</b><span>last 30 days</span></div><div><b>' + k.total + '</b><span>all time</span></div></div>' + (X.err ? '<p class="sub mt">' + esc(X.err) + '</p>' : '') + '<div class="mt">' + (a.length ? a.slice(0, 30).map((r) => li('&#10004;&#65039;', esc(r.n || 'Class'), esc(r.p), esc(nice(r.d)) + (r.t ? ' · ' + esc(tm(r.t)) : ''))).join('') : '<p class="sub">No classes recorded in the last 4 months.</p>') + '</div></div>'; }
     return h + '</div>';
   }
   function qrDraw(tx) { const el = $('qr'); if (!el) return; const draw = () => { try { const q = window.qrcode(0, 'M'); q.addData(tx); q.make(); el.innerHTML = q.createSvgTag({ cellSize: 6, margin: 2 }); } catch (e) { el.textContent = 'Could not make the code.'; } };
@@ -505,11 +561,11 @@
 
   /* ----- one click handler for every screen ----- */
   function collect(el) { const d = {}; (el || app).querySelectorAll('[data-f]').forEach((i) => { d[i.dataset.f] = i.type === 'checkbox' ? (i.checked ? 'yes' : '') : i.value; }); return d; }
-  async function send(what, member, d, btn) {
+  async function send(what, member, d, btn, quiet) {
     if (btn) btn.disabled = true;
     const r = await api('request', { what, member, d }).catch(() => null); if (btn) btn.disabled = false;
     if (!r || !r.ok) { toast(r && r.error || 'No internet just now.'); return false; }
-    toast(r.preview ? 'Staff preview: nothing is sent.' : r.msg || 'Sent.'); if (!r.preview) { (ME.requests = ME.requests || []).unshift({ at: new Date().toISOString(), what, student: '', status: 'new' }); } return true;
+    if (r.preview || !quiet) toast(r.preview ? 'Staff preview: nothing is sent.' : r.msg || 'Sent.'); if (!r.preview) { (ME.requests = ME.requests || []).unshift({ at: new Date().toISOString(), what, student: '', status: 'new' }); } return true;
   }
   /* ----- 9 Dec 2026 (Tate): IDM, the helper / Leadership Development Program (only for students staff have added) ----- */
   const IDM = {}; let idmOpen = '';
@@ -591,6 +647,27 @@
     app.querySelectorAll('[data-mp]').forEach((b) => { b.onclick = () => { mp = b.dataset.mp; show('more', true); scrollTo(0, 0); }; });
     app.querySelectorAll('[data-ext]').forEach((b) => { b.onclick = () => window.open(b.dataset.ext, '_blank', 'noopener'); });
     app.querySelectorAll('[data-req]').forEach((b) => { b.onclick = async () => { const box = b.closest('.f') || app, d = collect(box), m = b.dataset.m || d.child || ''; delete d.child; if (await send(b.dataset.req, m, d, b)) box.querySelectorAll('input[type=text],input[type=tel],input[type=date],textarea').forEach((i) => { i.value = ''; }); }; });
+    // 10 Dec 2026: chips, choice cards and the new kid forms
+    app.querySelectorAll('.chips[data-chip]').forEach((c) => { const box = c.closest('.fx'), f = c.dataset.chip, multi = !!c.dataset.multi;
+      c.querySelectorAll('button').forEach((b) => { b.onclick = () => { if (multi) b.classList.toggle('on'); else { c.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); }
+        const inp = box.querySelector('[data-f="' + f + '"]'), on = [...c.querySelectorAll('button.on')].map((x) => x.dataset.v);
+        if (f === 'date') { inp.hidden = b.dataset.v !== 'pick'; inp.value = b.dataset.v === 'pick' ? '' : b.dataset.v; if (!inp.hidden) inp.focus(); } else inp.value = on.join(', '); }; }); });
+    app.querySelectorAll('[data-more]').forEach((b) => { b.onclick = () => { const x = b.closest('.fx').querySelector('[data-box="' + b.dataset.more + '"]'); x.hidden = false; b.parentNode.hidden = true; }; });
+    app.querySelectorAll('[data-opt]').forEach((b) => { b.onclick = () => { const box = b.closest('.fx'); box.querySelectorAll('[data-opt]').forEach((x) => x.classList.toggle('on', x === b));
+      box.querySelectorAll('[data-dbox]').forEach((x) => { x.hidden = x.dataset.dbox !== b.dataset.opt; }); box.dataset.opt = b.dataset.opt; box.querySelector('[data-send]').hidden = false;
+      const f = box.querySelector('[data-dbox="' + b.dataset.opt + '"] input,[data-dbox="' + b.dataset.opt + '"] textarea'); if (f) setTimeout(() => f.focus(), 50); }; });
+    app.querySelectorAll('[data-send]').forEach((b) => { b.onclick = async () => { const box = b.closest('.fx'), kind = b.dataset.send, d = collect(box); let err = '';
+      if (kind === 'absence' && !d.date) err = 'Pick the day they will miss.'; else if (kind === 'absence' && !d.reason) err = 'Pick a reason.';
+      if (kind === 'makeup') { d.when = [d.when, d.whenx].filter(Boolean).join('; '); delete d.whenx; if (!d.when) err = 'Pick when suits, or type a day and time.'; }
+      if (kind === 'details') { const o = DET.find((x) => x[0] === box.dataset.opt); if (!o) err = 'Choose what has changed.'; else {
+        const g = {}; box.querySelectorAll('[data-dbox="' + o[0] + '"] [data-g]').forEach((i) => { if (i.value.trim()) g[i.dataset.g] = i.value.trim(); });
+        if (!Object.keys(g).length) err = 'Add the new details.'; else { d.field = o[2].replace(/&[^;]+;/g, ''); d.value = g.t || Object.entries(g).map(([k, v]) => k + ': ' + v).join(' · '); Object.assign(d, g); delete d.t; } } }
+      if (err) return toast(err);
+      if (await send(kind, box.dataset.m, d, b, true)) { const k = ME.kids[ki], n = esc(first(k.name));
+        box.innerHTML = '<div class="done"><div class="tk">&#10003;</div><b>' + (kind === 'absence' ? 'Thanks, we’ve let the team know' : kind === 'makeup' ? 'Request sent' : 'Sent to the office') + '</b><p>' + (kind === 'absence' ? 'Hope to see ' + n + ' back soon.' : kind === 'makeup' ? 'The front desk will confirm the class with you.' : 'They’ll update ' + n + '’s details.') + '</p>' +
+          (kind === 'absence' ? '<button class="btn w" data-kp="mk" data-i="' + ki + '">Book a make-up class</button><div style="height:8px"></div>' : '') + '<button class="btn alt w" data-go="kback">Done</button></div>';
+        box.querySelectorAll('[data-go]').forEach((x) => { x.onclick = () => { kp = null; show('kids', true); }; });
+        box.querySelectorAll('[data-kp]').forEach((x) => { x.onclick = () => { kp = 'mk'; show('kids', true); scrollTo(0, 0); }; }); } }; });
     app.querySelectorAll('[data-claim]').forEach((b) => { b.onclick = () => { if (confirm('Claim "' + b.dataset.claim + '"? The front desk will check your stars and hand it over.')) send('claim', kid().id, { reward: b.dataset.claim }, b); }; });
     app.querySelectorAll('[data-share]').forEach((b) => { b.onclick = () => { const t = 'Our family loves AMA (Australian Martial Arts). Come and try a free class: https://australianmartialarts.com.au'; if (navigator.share) navigator.share({ title: 'AMA', text: t }).catch(() => {}); else { try { navigator.clipboard.writeText(t); toast('Copied. Paste it in a message to a friend.'); } catch (e) { prompt('Copy this', t); } } }; });
     if ($('out')) $('out').onclick = async () => { if (!confirm('Log out of the Member Hub on this phone?')) return; await api('signout').catch(() => null); localStorage.removeItem(TOK); localStorage.removeItem('amaMemberMe'); location.reload(); };
