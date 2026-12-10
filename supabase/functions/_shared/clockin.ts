@@ -63,7 +63,7 @@ const TESTERS = ["mark", "tate"]; // until Mark turns on clockAll in AMA OS (Che
 type Staff = { key: string; name: string; phone: string };
 type Shift = { roster: number; start: number; end: number; unit: number; school: string; area: string };
 export type Cover = { rid: number; name: string; when: string; area: string; note?: string; mine?: boolean };
-export type Clock = { note?: string; cover?: Cover[]; key: string; emp: number; name: string; can: "in" | "out"; when: string; school: string; since?: string; here: boolean; rostered: boolean; late?: boolean; over?: number; rEnd?: string };
+export type Clock = { note?: string; cover?: Cover[]; key: string; emp: number; name: string; can: "in" | "out"; when: string; school: string; since?: string; here: boolean; rostered: boolean; away?: string; late?: boolean; over?: number; rEnd?: string };
 const GRACE = 10 * 60; // clocking out more than 10 minutes after the rostered finish asks why
 const overOf = (live: { rEnd: number }) => live.rEnd && Date.now() / 1000 > live.rEnd + GRACE ? Math.round((Date.now() / 1000 - live.rEnd) / 60) : 0;
 
@@ -140,8 +140,11 @@ async function stateOfEmp(emp: number, school: string, fresh = false) {
       rid: r ? Number(r.Id) : 0, rEnd: r ? Number(r.EndTime) : 0 }, here: here(u?.school ?? "") }; }
   const shifts: Shift[] = d.ro.filter((r) => Number(r.Employee) === e.id && Number(r.EndTime) > now && !r.MatchedByTimesheet).map((r) => { const u = U.get(Number(r.OperationalUnit));
     return { roster: Number(r.Id), start: Number(r.StartTime), end: Number(r.EndTime), unit: Number(r.OperationalUnit), school: u?.school ?? "", area: u?.name ?? "" }; })
-    .sort((a, b) => (here(a.school) ? 0 : 1) - (here(b.school) ? 0 : 1) || a.start - b.start);
-  return { emp: e.id, shift: shifts[0] ?? null, here: shifts[0] ? here(shifts[0].school) : false };
+    .sort((a, b) => a.start - b.start);
+  // 10 Dec 2026 (Tate): a tablet only clocks people in to shifts at its own school. A shift at another school today counts as not
+  // rostered here (a manager can still clock them in to this school), and the tablet says where they are rostered instead.
+  const mine = school ? shifts.filter((x) => here(x.school)) : shifts, away = school ? shifts.find((x) => !here(x.school)) ?? null : null;
+  return { emp: e.id, shift: mine[0] ?? null, here: !!mine[0], away: away ? away.school + " " + hm(away.start) + "–" + hm(away.end) : "" };
 }
 
 /** 9 Dec 2026: does what was typed match a staff name? (AMA OS only, no Deputy) The tablet then asks for the clock buttons separately. */
@@ -157,7 +160,7 @@ export async function clockButtons(q: string, school: string, all: boolean): Pro
       if ("error" in x) continue;
       if ("live" in x && x.live) out.push({ key: st.key, emp: x.emp, name: st.name, can: "out", when: "", since: hm(x.live.start), school: x.live.school, here: x.here, rostered: true, over: overOf(x.live), rEnd: x.live.rEnd ? hm(x.live.rEnd) : "" });
       else if ("shift" in x && x.shift) out.push({ cover: await coverable(school, x.emp), note: await swapNote(x.emp, x.shift.roster), key: st.key, emp: x.emp, name: st.name, can: "in", when: hm(x.shift.start) + "–" + hm(x.shift.end), school: x.shift.school + (x.shift.area && x.shift.area !== "General" ? " " + x.shift.area : ""), here: x.here, rostered: true, late: x.shift.start < Date.now() / 1000 });
-      else out.push({ key: st.key, emp: (x as { emp: number }).emp, name: st.name, can: "in", when: "", school: "", here: false, rostered: false, cover: await coverable(school, (x as { emp: number }).emp) }); // 9 Dec 2026: no shift today: only a manager can clock them in
+      else out.push({ key: st.key, emp: (x as { emp: number }).emp, name: st.name, can: "in", when: "", school: "", here: false, rostered: false, away: (x as { away?: string }).away ?? "", cover: await coverable(school, (x as { emp: number }).emp) }); // 9 Dec 2026: no shift today: only a manager can clock them in
     } catch (e) { console.error("clock", String(e)); }
   }
   return out;
@@ -297,7 +300,7 @@ async function clockRun(st: Staff, dev: { id: string; school: string; name: stri
   if (x.live) return { ok: true, msg: "You're already clocked in (since " + hm(x.live.start) + ")." };
   if (Number(b.replace)) { const r = await coverAndStart(dev.school, (x as { emp: number }).emp, Number(b.replace), st.name, st.name); await audit("replaced someone on check-in tablet", { roster: Number(b.replace), was: (r as { was?: string }).was ?? "", ok: r.ok });
     return r.ok ? { ok: true, msg: r.msg + " Have a great shift, " + first + "!" } : r; }
-  if (!x.shift) return { ok: false, error: "Deputy doesn't have a shift for you today. If you're replacing someone, pick who; otherwise a manager can clock you in." };
+  if (!x.shift) return { ok: false, error: "Deputy doesn't have a shift for you at " + (dev.school || "this school") + " today" + ((x as { away?: string }).away ? " (you're rostered at " + (x as { away?: string }).away + ")" : "") + ". If you're replacing someone, pick who; otherwise a manager can clock you in here." };
   const sh = x.shift; // the same call as the Toolkit's deputy_clock_in (links the timesheet to the rostered shift)
   const started = await startTs(x.emp, sh.unit, sh.roster);
   await forget(); const t = isTs(started, x.emp) ? started! : (await mine())[0]; // Deputy answers with the new timesheet; ask again only if it didn't
