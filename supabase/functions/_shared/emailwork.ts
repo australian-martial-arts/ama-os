@@ -68,7 +68,7 @@ export async function tagThreads(ids?: string[]) {
   const list = rows.map((r, i) => `${i}. From: ${s(r.from_name)} <${s(r.from_addr)}>\nSubject: ${s(r.subject)}\nLatest: ${s(r.snippet).slice(0, 240)}`).join("\n\n");
   const t = await ai("Sort these emails to the front desk of Australian Martial Arts (a family martial arts school in Sydney). For each, give a tag and a summary of 12 words or fewer.\n" +
     "Tags: cancel (a family wants to cancel or stop), hold (pause/hold a membership, holiday, injury break), enquiry (new family asking about classes or a trial), billing (payments, invoices, direct debits, refunds), " +
-    "classes (class times, make-ups, belts, gradings, uniforms for current students), events (parties, holiday camps, Parents' Night Out), staff (job applications, staff matters), supplier (suppliers, accounts, councils, software, business admin), " +
+    "classes (class times, make-ups, absences, belts, gradings including missing a grading, uniforms for current students), events (only birthday parties, holiday camps and Parents' Night Out; a grading is never an event), staff (job applications, staff matters), supplier (suppliers, accounts, councils, software, business admin), " +
     "system (automatic emails: AMA's own trial reminders, booking or recommendation notices, reports, and notifications from Google, Amazon, banks or software), spam (newsletters, marketing), other.\nAnswer with JSON only: [{\"i\":0,\"tag\":\"...\",\"summary\":\"...\"}]\n\n" + list, "claude-sonnet-5-5", 3000);
   const out = (jsonIn(t) ?? []) as { i: number; tag: string; summary: string }[];
   for (const o of out) { const r = rows[Number(o.i)]; if (!r) continue; const tag = TAGS[o.tag] ? o.tag : "other";
@@ -194,7 +194,7 @@ async function insight(id: string, fam: Row | null) {
   const n = Number((await sql`select n from ama_os.email_threads where id = ${id}`)[0]?.n) || 0, ck = "em_ins2_" + id + "_" + n;
   const c = await sql`select data from ama_os.cache where key = ${ck}`; if (c.length) return c[0].data as Row;
   const t = await ai("You help the front desk of Australian Martial Arts (AMA), a family martial arts school in Sydney. Read this email conversation and the family's AMA record.\n" +
-    "Answer with JSON only: {\"tag\": one of cancel|hold|enquiry|billing|classes|events|staff|supplier|system|spam|other, \"summary\": \"what they want, 20 words or fewer\", " +
+    "Answer with JSON only: {\"tag\": one of cancel|hold|enquiry|billing|classes (class times, absences, belts, gradings, uniforms)|events (only parties, holiday camps, Parents' Night Out)|staff|supplier|system|spam|other, \"summary\": \"what they want, 20 words or fewer\", " +
     "\"action\": one of cancel|hold|trial|none (cancel = they ask to cancel; hold = they ask to pause; trial = a new family who should book a trial), \"students\": \"children named, comma separated\", \"school\": \"AMA school if known\", " +
     "\"from\": \"the parent's full name\", \"mobile\": \"their mobile if written\", \"request\": \"for cancel/hold: one line to log, e.g. Cancel Ava and Leo from end of term, moving house\", " +
     "\"quick\": [up to 3 short replies staff could send as they are, each {\"label\": \"3 to 5 words\", \"text\": \"the reply: Hi <first name>, then 1 to 3 short sentences, no sign-off\"}; only facts the email or the family record give; [check: ...] for anything staff must fill in; none for automatic emails or spam]}\n\n" + famText(fam) + "\n\nThe conversation:\n\n" + await threadText(id), "claude-sonnet-5-5", 800);
