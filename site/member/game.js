@@ -204,6 +204,8 @@
     '.dq-full .dq-pad2{flex:1;margin:0;padding:14px 16px max(14px,env(safe-area-inset-bottom))!important;gap:10px;align-items:stretch;background:linear-gradient(#1b1b40,#0a0a1c);border-top:1px solid #ffffff1c;box-shadow:0 -14px 30px #000a}' +
     '.dq-full .dq-joy{min-height:0;border:0;background:radial-gradient(ellipse at 50% 56%,#ffffff10,transparent 68%)}.dq-full .dq-joy .base{top:52%;width:128px;height:128px;margin:-64px 0 0 -64px}.dq-full .dq-joy span{opacity:.6}' +
     '.dq-full .dq-acts{grid-template-columns:repeat(3,68px);grid-template-rows:repeat(3,68px);gap:8px;align-self:center}.dq-full .dq-a{font-size:14px}.dq-full .dq-a.p{font-size:20px}}' +
+    /* 10 Dec 2026 (Tate: spamming a button zoomed the page): no double-tap zoom, text selection or tap flash anywhere in the game */
+    '.dq,.dq-full{touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}.dq button{touch-action:manipulation}.dq input,.dq textarea{-webkit-user-select:text;user-select:text}' +
     '@keyframes dqShk{25%{transform:rotate(-4deg)}75%{transform:rotate(4deg)}}@keyframes dqSpin{to{transform:rotate(360deg)}}' +
     '.dq-prz{animation:dqZoom .4s cubic-bezier(.2,1.5,.4,1)}.dq-prz svg{width:140px;height:150px}.dq-trial{display:inline-block;margin:6px 0 0;padding:5px 12px;border-radius:999px;background:#ffc83d22;color:var(--gold);font-weight:800;font-size:12px}' +
     '.dq-pop{-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px);animation:dqFade .15s}.dq-pop>div{position:relative;background:linear-gradient(#302b7c,#1d1d50);border:2px solid #ffffff24;border-radius:26px;box-shadow:0 24px 60px #000b;animation:dqZoom .28s cubic-bezier(.2,1.5,.4,1)}' +
