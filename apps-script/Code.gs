@@ -4786,7 +4786,7 @@ function cxSubmitRaw_(b, who) {
       if (cxSelfApprover_(who.name)) {
         status = 'approved early stop'; set('Last class', wanted); set('Notice ends', wanted);
         r[C['Approved by']] = who.name + ' (co-coordinator)'; r[C['Approved by'] + 1] = now;
-        try { holdSmsApprovers_('FYI ' + who.name + ' approved an early stop: ' + holder + ' (' + (b.location || '-') + '). Last class ' + Utilities.formatDate(wanted, CONFIG.timezone, 'EEE d MMM') + ' instead of ' + Utilities.formatDate(ends, CONFIG.timezone, 'EEE d MMM') + '. Reason: ' + (b.reasonText || b.reason || '-') + '. No reply needed.'); } catch (e) { Logger.log('self approve fyi ' + e); }
+        try { if (!amaosOwns_('cancels')) holdSmsApprovers_('FYI ' + who.name + ' approved an early stop: ' + holder + ' (' + (b.location || '-') + '). Last class ' + Utilities.formatDate(wanted, CONFIG.timezone, 'EEE d MMM') + ' instead of ' + Utilities.formatDate(ends, CONFIG.timezone, 'EEE d MMM') + '. Reason: ' + (b.reasonText || b.reason || '-') + '. No reply needed.'); } catch (e) { Logger.log('self approve fyi ' + e); }
       } else {
         status = 'awaiting approval'; set('Last class', ends); smsApprovers = true;
       }
@@ -4797,6 +4797,7 @@ function cxSubmitRaw_(b, who) {
   set('Status', status);
   sh.appendRow(r);
   CacheService.getScriptCache().remove(HUBDASH.cacheKey);
+  if (amaosOwns_('cancels')) return { ok: true, id: id, status: status, emailed: b.saved ? '' : 'AMA OS sends', noticeEnds: r[C['Notice ends']] ? cxDateText_(r[C['Notice ends']]) : '' }; // 11 Dec 2026: AMA OS sends the sign link, asks and alerts
 
   if (smsApprovers) {
     holdSmsApprovers_('AMA cancellation needs a yes/no: ' + id + ' ' + holder + ' (' + (b.location || '?') + ', ' + (b.students || '') + '). ' +
@@ -4823,6 +4824,7 @@ function cxDecide_(row, v, yes, who) {
   if (yes && wanted) sh.getRange(row, C['Notice ends'] + 1).setValue(wanted); // early stop: payments stop then too (Mark, 24 Oct)
   sh.getRange(row, C['Approved by'] + 1, 1, 2).setValues([[who.name + (yes ? '' : ' (held to 30 days)'), new Date()]]);
   CacheService.getScriptCache().remove(HUBDASH.cacheKey);
+  if (amaosOwns_('cancels')) { try { SpreadsheetApp.flush(); amaosSyncTab_('Cancellations'); } catch (e) { } return { ok: true, id: id, decision: yes ? 'approved' : 'held', by: who.name, amaos: true }; }
   const lastTxt = yes && wanted ? Utilities.formatDate(new Date(wanted), CONFIG.timezone, 'EEE d MMM') : Utilities.formatDate(new Date(ends), CONFIG.timezone, 'EEE d MMM');
   holdSmsOthers_(who, who.name + (yes ? ' approved the early stop for ' : ' held to 30 days: ') + id + ' - ' + holder + '. Nothing needed from you.');
   if (yes && wanted && CANCEL.emailEarlyStop) { try { const f2 = cxFind_(id); cxGhlEmail_(v[C['Mobile']], v[C['Email']], 'Updated cancellation dates \u2013 AMA reference ' + id, cxEarlyStopText_(cxDetails_(f2))); } catch (e) { Logger.log('early stop email: ' + e); } }
@@ -5313,6 +5315,7 @@ function cxSignedText_(d, attached) {
 
 // Email the signing link (used when a cancellation is logged, and by Resend on the to-action list).
 function cxSendSignLink_(row, v) {
+  if (amaosOwns_('cancels')) return 'AMA OS sends';
   const C = cxCols_(), d = cxDetails_({ v: v, C: C });
   const r = cxGhlEmail_(v[C['Mobile']], v[C['Email']], 'Please confirm your AMA cancellation', cxSignLinkText_(d, cxSignUrl_(d.id)));
   cxSheet_().getRange(row, C['Sign link sent'] + 1).setValue(r);
@@ -5322,6 +5325,8 @@ function cxSendSignLink_(row, v) {
 function cxSendSigned_(v, C, d, pdf, onUrl) {
   const mobile = v[C['Mobile']], email = String(v[C['Email']] || '').trim();
   let att = [];
+  if (pdf && amaosOwns_('cancels')) { try { const cid0 = cxContactForEmail_(mobile, email).id; if (cid0) { const u0 = cxGhlUpload_(cid0, pdf); if (u0) { att = [u0]; if (onUrl) onUrl(u0); } } } catch (err) { } return 'AMA OS sends' + (att.length ? ' ' + att[0] : ''); }
+  if (amaosOwns_('cancels')) return 'AMA OS sends';
   if (pdf) {
     try {
       const cid = cxContactForEmail_(mobile, email).id;
@@ -5633,6 +5638,7 @@ function tcTrialLabel_(cid, ymd) {
 
 // Cancellation Coordinator (Mark, 23 Oct: Sarah). Texted when a cancellation is signed and ready to action in EFC.
 function cxNotifyCoordinator_(d, waiting) {
+  if (amaosOwns_('cancels')) { try { SpreadsheetApp.flush(); amaosSyncTab_('Cancellations'); } catch (e) { } return; }
   try {
     const wants = String(CANCEL.coordinator || '').toLowerCase().split(',').map(function (s) { return s.trim(); });
     hubInviteRows_().filter(function (x) { return x.active && wants.indexOf(x.name.toLowerCase().split(' ')[0]) > -1; }).forEach(function (p) {
@@ -5665,6 +5671,7 @@ function holdYmdText_(v) {
 /* 1 Nov 2026 (Mark): staff who can approve early stops on cancellations they processed themselves. */
 function cxSelfApprover_(name) { const first = String(name || '').toLowerCase().split(' ')[0]; return (CANCEL.selfApprove || []).indexOf(first) > -1; }
 function cxAskApprovers_(id, v, C, wanted, ends) {
+  if (amaosOwns_('cancels')) return;
   holdSmsApprovers_('AMA cancellation needs a yes/no: ' + id + ' ' + v[C['Account holder']] + ' (' + (v[C['Trains at']] || '-') + ', ' + (v[C['Students']] || '') + '). ' +
     'Signed online today. Wants last class ' + Utilities.formatDate(new Date(wanted), CONFIG.timezone, 'EEE d MMM') + ' but 30 days notice runs to ' +
     Utilities.formatDate(new Date(ends), CONFIG.timezone, 'EEE d MMM') + '. Reason: ' + v[C['Reason']] + (v[C['Offered']] ? '. Offered: ' + v[C['Offered']] + ' - declined' : '') +
@@ -7562,7 +7569,7 @@ function cxCareRun_(send) {
   const tz = CONFIG.timezone, now = new Date(), hour = Number(Utilities.formatDate(now, tz, 'H'));
   const today = hubStartOfDay_(now), DAY = 86400000, t = Utilities.formatDate(today, tz, 'yyyy-MM-dd');
   const familyHours = hour >= 10 && hour < 18, staffHours = hour >= 8 && hour < 20;
-  const go = send && CXCARE.on;
+  const go = send && CXCARE.on && !amaosOwns_('cancels');
   const vals = sh.getRange(2, 1, last - 1, CANCEL.headers.length).getValues();
   let rejoined = null;
   vals.forEach(function (v, i) {
@@ -7612,7 +7619,7 @@ function cxCareRun_(send) {
         out.push(x.id + ' survey reply: ' + (x.rating || '?') + ' / ' + rep.body);
         if (send) {
           sh.getRange(row, C['Exit rating'] + 1, 1, 2).setValues([[x.rating, rep.body]]);
-          if (x.rating && x.rating <= 2 && CXCARE.on) { try { sendSms_(CANCEL.complaintsTo, cxCareText_('lowrating', x)); } catch (e) { } }
+          if (x.rating && x.rating <= 2 && CXCARE.on && !amaosOwns_('cancels')) { try { sendSms_(CANCEL.complaintsTo, cxCareText_('lowrating', x)); } catch (e) { } }
         }
       }
     }
@@ -16251,6 +16258,7 @@ function cxSubmit_(b, who) {
   CXDATES_ = { lastPay: lp || null, wanted: tcParseYmd_(b && b.wanted) || null };
   let res; try { res = cxSubmitRaw_(b, who); } finally { CXDATES_ = null; }
   if (res && res.ok && res.id) { try { cxCloseRequests_(b, res.id, who); } catch (e) { Logger.log('cxCloseRequests_ ' + e); } }
+  if (res && res.ok && res.id && amaosOwns_('cancels')) { try { const out0 = cxApplyDates_(res.id); if (out0 && out0.lastPay) res.noticeEnds = out0.lastPay; if (out0 && out0.lastClass) res.lastClass = out0.lastClass; } catch (e) { } try { SpreadsheetApp.flush(); amaosSyncTab_('Cancellations'); } catch (e) { } return res; }
   if (res && res.ok && res.id) { try { const out = cxApplyDates_(res.id); if (out && out.lastPay) res.noticeEnds = out.lastPay; if (out && out.lastClass) res.lastClass = out.lastClass; } catch (e) { Logger.log('cxApplyDates_ ' + e); } }
   return res;
 }
