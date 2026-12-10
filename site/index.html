@@ -438,6 +438,7 @@
       <section id="tabOnb" hidden></section>
       <section id="tabRev" hidden></section>
       <section id="tabSmsf" hidden></section>
+      <section id="tabEmail" hidden></section>
       <section id="tabCtl" hidden></section>
       <section id="tabPk" hidden></section>
       <section id="tabAppr" hidden></section>
@@ -595,11 +596,11 @@
       staffcfg: { l: 'Staff settings', fn: 'AMA_STAFFCFG_OPEN', can: isMgmt }, partners: { l: 'Partners', fn: 'AMA_PARTNERS_OPEN', can: isMgmt }, pno: { l: 'Parents\' Night Out', fn: 'AMA_PNO_OPEN', can: isMgmt }, cgd: { l: 'Christmas grading day', fn: 'AMA_CGD_OPEN', can: isMgmt },
       updates: { l: 'Staff updates', fn: 'AMA_UPD_OPEN', can: function () { return perm('updates'); } }, moves: { l: 'Upgrades and downgrades', fn: 'AMA_MOVES_OPEN', can: function () { return perm('moves'); } },
       gnums: { l: 'Grading numbers', fn: 'AMA_GNUMS_OPEN', can: isMgmt }, family: { l: 'Find a family', os: 'find' },
-      stars: { l: 'AMA Stars', h: '', os2: 'stars', can: isMgmt }, mhub: { l: 'Member Hub', h: '', fn: 'AMA_MHUB_OPEN', can: isMgmt }, conns: { l: 'Connections', os: 'conns', can: isMgmt }, access: { l: 'Staff access', os: 'access' }, replace: { l: 'Replacements', os: 'replace' }, ckadmin: { l: 'Check-in tablets', os: 'ckadmin' }, mhadmin: { l: 'Member Hub admin', os: 'mhadmin' }, smsf: { l: 'SMS features', os: 'smsf', can: function () { return /^(mark|tate|sarah|hakan|busra|ridvan)\b/i.test(String((ME && ME.name) || '')); } }, review: { l: 'Staff reviews (preview)', os: 'review', can: function () { return /^(mark|tate|sarah)\b/i.test(String((ME && ME.name) || '')); } }, onb: { l: 'Staff onboarding (preview)', os: 'onb', can: function () { return /^(mark|tate)\b/i.test(String((ME && ME.name) || '')) || perm('s.onb'); } }, curr: { l: 'Curriculum (preview)', os: 'curr', can: function () { return /^(mark|tate)\b/i.test(String((ME && ME.name) || '')) || perm('s.curr'); } }, control: { l: 'Control (screens)', os: 'control' }, autos: { l: 'Automations', os: 'autos', can: isMgmt }
+      stars: { l: 'AMA Stars', h: '', os2: 'stars', can: isMgmt }, mhub: { l: 'Member Hub', h: '', fn: 'AMA_MHUB_OPEN', can: isMgmt }, conns: { l: 'Connections', os: 'conns', can: isMgmt }, access: { l: 'Staff access', os: 'access' }, replace: { l: 'Replacements', os: 'replace' }, ckadmin: { l: 'Check-in tablets', os: 'ckadmin' }, mhadmin: { l: 'Member Hub admin', os: 'mhadmin' }, email: { l: 'Email', os: 'email', can: function () { var n = String((ME && ME.name) || ''); return /^(mark|tate)\b/i.test(n) || (EMAIL_ALL && ME && /^(owner|full|admin|junior)$/.test(String(ME.role || ''))); } }, smsf: { l: 'SMS features', os: 'smsf', can: function () { return /^(mark|tate|sarah|hakan|busra|ridvan)\b/i.test(String((ME && ME.name) || '')); } }, review: { l: 'Staff reviews (preview)', os: 'review', can: function () { return /^(mark|tate|sarah)\b/i.test(String((ME && ME.name) || '')); } }, onb: { l: 'Staff onboarding (preview)', os: 'onb', can: function () { return /^(mark|tate)\b/i.test(String((ME && ME.name) || '')) || perm('s.onb'); } }, curr: { l: 'Curriculum (preview)', os: 'curr', can: function () { return /^(mark|tate)\b/i.test(String((ME && ME.name) || '')) || perm('s.curr'); } }, control: { l: 'Control (screens)', os: 'control' }, autos: { l: 'Automations', os: 'autos', can: isMgmt }
     };
     /* 8 Dec 2026 (Tate): the menu, in the same groups as the screen permissions (SCREENS in _shared/amaos.ts). A '-' entry is a small sub-heading.
        Links open other systems in a new tab and sit as a row at the bottom. */
-    var GROUPS = [['My work', ['myday', 'today', 'check', 'appr']],
+    var GROUPS = [['My work', ['myday', 'email', 'today', 'check', 'appr']],
       ['Families', ['-Join', 'family', 'book', 'trials', 'close', 'newmem', 'referrals', '-Keep', 'absent', 'requests', 'holds', 'cancels', 'absvideo']],
       ['Classes', ['attendance', 'grading', 'promos', 'ldg', 'prep', 'prepday', 'privates', 'shop']],
       ['Events', ['parties', 'camp', 'evcal', 'pno', 'cgd']],
@@ -706,7 +707,7 @@
       if (lk && view !== lk && view !== 'control' && !go._lk) { go._lk = 1; try { ctlOpen(lk); } finally { go._lk = 0; } return; }
       if (DJ && DJ.me && DJ.me.hub) { if (view === 'list:holds') view = 'holds2'; if (view === 'list:cancels') view = 'cancels2'; if (view === 'list:close') view = 'close2'; if (view === 'list:followup') view = 'follow2'; if (view === 'list:newmembers') view = 'newmem2'; if (view === 'list:absent') view = 'absent2'; if (view === 'list:grading') view = 'grading2'; }
       CUR = view; OS_PLACE.fn = ''; document.body.classList.remove('menu');
-      ['tabDash', 'tabMgmt', 'tabList', 'tabFind', 'tabHub', 'tabConn', 'tabAuto', 'tabPk', 'tabAppr', 'tabDay', 'tabChk', 'tabReq', 'tabBook', 'tabHreq', 'tabShift', 'tabFp', 'tabStars', 'tabAv', 'tabLa', 'tabRef', 'tabParty', 'tabPv', 'tabCamp', 'tabEfc', 'tabPrint', 'tabStock', 'tabSec', 'tabPb', 'tabIh', 'tabRc', 'tabSq', 'tabEpb', 'tabPay', 'tabHolds', 'tabCx', 'tabClose', 'tabFollow', 'tabNm', 'tabAbs', 'tabGr', 'tabEvc', 'tabAccess', 'tabTest', 'tabCkA', 'tabRepl', 'tabMhA', 'tabCtl', 'tabCur', 'tabOnb', 'tabRev', 'tabSmsf'].forEach(function (t) { $(t).hidden = true; });
+      ['tabDash', 'tabMgmt', 'tabList', 'tabFind', 'tabHub', 'tabConn', 'tabAuto', 'tabPk', 'tabAppr', 'tabDay', 'tabChk', 'tabReq', 'tabBook', 'tabHreq', 'tabShift', 'tabFp', 'tabStars', 'tabAv', 'tabLa', 'tabRef', 'tabParty', 'tabPv', 'tabCamp', 'tabEfc', 'tabPrint', 'tabStock', 'tabSec', 'tabPb', 'tabIh', 'tabRc', 'tabSq', 'tabEpb', 'tabPay', 'tabHolds', 'tabCx', 'tabClose', 'tabFollow', 'tabNm', 'tabAbs', 'tabGr', 'tabEvc', 'tabAccess', 'tabTest', 'tabCkA', 'tabRepl', 'tabMhA', 'tabCtl', 'tabCur', 'tabOnb', 'tabRev', 'tabSmsf', 'tabEmail'].forEach(function (t) { $(t).hidden = true; });
       if (view === 'home' || view === 'today') { $('tabDash').hidden = false; if (view === 'today') setTimeout(function () { var b = $('osTrialsBox'); if (b) b.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 50); else window.scrollTo(0, 0); }
       else if (view === 'mgmt') { $('tabMgmt').hidden = false; window.scrollTo(0, 0); }
       else if (view === 'find') { $('tabFind').hidden = false; famRoute(); window.scrollTo(0, 0); }
@@ -750,6 +751,7 @@
       else if (view === 'mhadmin') { $('tabMhA').hidden = false; window.scrollTo(0, 0); if (perm('s.mhadmin')) loadMhA(); else $('tabMhA').innerHTML = '<p class="msg err">This screen isn\u2019t switched on for you. Ask Mark (Staff access).</p>'; }
       else if (view === 'replace') { $('tabRepl').hidden = false; window.scrollTo(0, 0); rplWire(); if (perm('s.replace')) loadRepl(); else $('tabRepl').innerHTML = '<p class="msg err">This screen isn\u2019t switched on for you. Ask Mark (Staff access).</p>'; }
       else if (view === 'ckadmin') { $('tabCkA').hidden = false; window.scrollTo(0, 0); if (perm('s.ckadmin')) loadCkA(); else $('tabCkA').innerHTML = '<p class="msg err">This screen isn\u2019t switched on for you. Ask Mark (Staff access).</p>'; }
+      else if (view === 'email') { $('tabEmail').hidden = false; window.scrollTo(0, 0); if (window.AMA_EMAIL) window.AMA_EMAIL.open($('tabEmail')); else $('tabEmail').innerHTML = '<p class="note">Loading…</p>'; } // 10 Dec 2026 (Mark): the info@ inbox
       else if (view === 'smsf') { $('tabSmsf').hidden = false; window.scrollTo(0, 0); if (window.AMA_SMSF) window.AMA_SMSF.open($('tabSmsf')); else $('tabSmsf').innerHTML = '<p class="note">Loading…</p>'; } // 10 Dec 2026 (Mark): SMS features
       else if (view === 'review') { $('tabRev').hidden = false; window.scrollTo(0, 0); if (window.AMA_REVIEW) window.AMA_REVIEW.open($('tabRev')); else $('tabRev').innerHTML = '<p class="note">Loading…</p>'; } // 10 Dec 2026 (Mark): staff review packs
       else if (view === 'onb') { $('tabOnb').hidden = false; window.scrollTo(0, 0); if (window.AMA_ONB) window.AMA_ONB.open($('tabOnb')); else $('tabOnb').innerHTML = '<p class="note">Loading…</p>'; } // 9 Dec 2026 (Mark): Staff Onboarding
@@ -759,7 +761,7 @@
       navBuild(); osPlaceSave();
     }
     function hubCard(id) {
-      var x = I[id]; CUR = 'hub:' + id; OS_PLACE.fn = ''; ['tabDash', 'tabMgmt', 'tabList', 'tabFind', 'tabConn', 'tabAuto', 'tabPk', 'tabAppr', 'tabDay', 'tabChk', 'tabReq', 'tabBook', 'tabHreq', 'tabShift', 'tabFp', 'tabStars', 'tabAv', 'tabLa', 'tabRef', 'tabParty', 'tabPv', 'tabCamp', 'tabEfc', 'tabPrint', 'tabStock', 'tabSec', 'tabPb', 'tabIh', 'tabRc', 'tabSq', 'tabEpb', 'tabPay', 'tabHolds', 'tabCx', 'tabClose', 'tabFollow', 'tabNm', 'tabAbs', 'tabGr', 'tabEvc', 'tabAccess', 'tabTest', 'tabCkA', 'tabRepl', 'tabMhA', 'tabCtl', 'tabCur', 'tabOnb', 'tabRev', 'tabSmsf'].forEach(function (t) { $(t).hidden = true; }); $('tabHub').hidden = false; document.body.classList.remove('menu');
+      var x = I[id]; CUR = 'hub:' + id; OS_PLACE.fn = ''; ['tabDash', 'tabMgmt', 'tabList', 'tabFind', 'tabConn', 'tabAuto', 'tabPk', 'tabAppr', 'tabDay', 'tabChk', 'tabReq', 'tabBook', 'tabHreq', 'tabShift', 'tabFp', 'tabStars', 'tabAv', 'tabLa', 'tabRef', 'tabParty', 'tabPv', 'tabCamp', 'tabEfc', 'tabPrint', 'tabStock', 'tabSec', 'tabPb', 'tabIh', 'tabRc', 'tabSq', 'tabEpb', 'tabPay', 'tabHolds', 'tabCx', 'tabClose', 'tabFollow', 'tabNm', 'tabAbs', 'tabGr', 'tabEvc', 'tabAccess', 'tabTest', 'tabCkA', 'tabRepl', 'tabMhA', 'tabCtl', 'tabCur', 'tabOnb', 'tabRev', 'tabSmsf', 'tabEmail'].forEach(function (t) { $(t).hidden = true; }); $('tabHub').hidden = false; document.body.classList.remove('menu');
       $('tabHub').innerHTML = '<h2 class="sec">' + esc(x.l) + '</h2><div class="box hubcard"><p>This part hasn\'t moved to AMA OS yet, so it still lives in the hub. Nothing is lost: use it in the hub as normal.</p><a class="btn" href="' + HUB_URL + (x.h || '') + '" target="_blank" rel="noopener">Open ' + esc(x.l) + ' in the hub</a></div>';
       navBuild(); window.scrollTo(0, 0); osPlaceSave();
     }
@@ -1017,6 +1019,7 @@
     var PUSH_PREVIEW = ['mark', 'tate'];
     /* 9 Dec 2026 (Mark): staff messages go by AMA OS alert. Anyone without alerts on THIS device sees a bar asking them to turn them on.
        Preview first: PUSH_PREVIEW only. Opening it to all staff = PUSH_ALL true. */
+    var EMAIL_ALL = false; // 10 Dec 2026: Email (info@) for front desk and management once Mark has seen it; Mark and Tate only until then
     var PUSH_ALL = true; // 10 Dec 2026 (Mark): open to all staff; no message is sent asking staff to use AMA OS until the build is finished
     /* 10 Dec 2026 (Tate: "prompt AMA OS to install as a PWA on iPhone and computer like the app"): after signing in, a pop-up asking to
        add AMA OS. Chrome and Edge (Android, Windows, Mac): a real Install button. iPhone/iPad Safari can't be prompted by a website, so it
@@ -3873,6 +3876,7 @@
   <script src="onb-scenes.js" defer></script>
   <script src="review.js" defer></script>
   <script src="smsfeat.js" defer></script>
+  <script src="email.js" defer></script>
   <script src="onboarding.js" defer></script><!-- 9 Dec 2026 (Mark): Staff Onboarding --><!-- 9 Dec 2026 (Mark): instructor courses -->
   <script src="hubscreens.js" defer></script><!-- 7 Dec 2026: the hub screens AMA OS hasn't rebuilt yet (generated by scripts/hubscreens.py) -->
 </body>

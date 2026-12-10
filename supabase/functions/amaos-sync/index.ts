@@ -20,6 +20,7 @@ function mapRole(name: string, hubRole: string) {
 }
 
 Deno.serve(async (req) => {
+  if (req.method === "GET" && new URL(req.url).searchParams.get("gmail") === "cb") { const G = await import("../_shared/gmail.ts"); return await G.gmailCallback(new URL(req.url)); } // 10 Dec 2026: Google sends Mark back here after he connects info@ (no AMA OS sign-in on this hop; the link is signed)
   if (req.method !== "POST") return json({ ok: false, error: "POST only." }, 405);
   // 7 Dec 2026 (Mark): hub code backup from the hub editor page (plain-text post, so no browser pre-check). Checked against the backup code's SHA-256.
   if (new URL(req.url).searchParams.get("backup") === "1") {

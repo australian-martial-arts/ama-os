@@ -535,6 +535,11 @@ Deno.serve(async (req) => {
       }
       return json({ ok: false, error: "Unknown." });
     }
+    if (b.act === "email") { // 10 Dec 2026 (Mark): the info@ inbox in AMA OS, for front desk and management
+      if (!(HUB_PREVIEW.includes(me.first) || ["owner", "full", "admin", "junior"].includes(String(me.role)))) return json({ ok: false, error: "Email is for the front desk and management." }, 403);
+      tag = "email"; const G = await import("../_shared/gmail.ts");
+      return json(await G.gmail({ name: me.name, first: me.first, role: String(me.role) }, b as unknown as Record<string, unknown>));
+    }
     if (b.act === "sms") { // 10 Dec 2026 (Mark): Settings > SMS features (Mark and Tate change; full-access managers can look)
       if (!(HUB_PREVIEW.includes(me.first) || ["sarah", "hakan", "busra", "ridvan"].includes(me.first))) return json({ ok: false, error: "SMS features are for management." }, 403);
       tag = "sms"; const { smsFeatures, smsRecommendLast } = await import("../_shared/smsfeat.ts"); const rb = b as unknown as Record<string, unknown>;

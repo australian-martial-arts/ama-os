@@ -10,6 +10,7 @@ const SECRET: Record<string, string> = {
   EFC_KEY_SYLVANIA: "EFC_API_KEY_SYLVANIA", EFC_KEY_AUBURN: "EFC_API_KEY_WEST", // West is Auburn
   DEPUTY_TOKEN: "DEPUTY_TOKEN", DEPUTY_HOST: "DEPUTY_HOST",
   ANTHROPIC_API_KEY: "ANTHROPIC_API_KEY", // 9 Dec 2026: the Member Hub move check (Claude), as the hub used
+  GMAIL_CLIENT_ID: "GMAIL_CLIENT_ID", GMAIL_CLIENT_SECRET: "GMAIL_CLIENT_SECRET", // 10 Dec 2026: AMA OS email (info@), AMA's internal Google app
 };
 const memo: Record<string, { v: string; at: number }> = {};
 
