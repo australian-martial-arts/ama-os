@@ -1,8 +1,8 @@
 // 8 Dec 2026 (Mark): the live "moving to AMA OS" bar at the top of AMA OS (Mark and Tate only). Update with every build,
 // together with the Progress tracker in the Claude Doc "Hub to AMA OS: what's left to move".
 export const MIGRATION = {
-  at: "2026-12-09T15:25:00+11:00",
-  actions: { total: 235, native: 102, viaHub: 88, hubOnly: 45 }, // hub actions: done by AMA OS itself / work from AMA OS but the hub does it / not in AMA OS yet
+  at: "2026-12-10T16:40:00+11:00",
+  actions: { total: 235, native: 104, viaHub: 86, hubOnly: 45 }, // hub actions: done by AMA OS itself / work from AMA OS but the hub does it / not in AMA OS yet
   lists: { native: 18, total: 18 }, // daily staff lists
   timers: { moved: 0, total: 26 },
   automations: { moved: 0, total: 21 },
@@ -10,6 +10,7 @@ export const MIGRATION = {
   friday: "Fri 11 Dec: every staff member works in AMA OS",
   next: ["Holds and cancellations actions", "Texts and timers move from the hub (from 14 Dec)"],
   recent: [
+    { at: "Thu 10 Dec, 4:40pm", what: "Adding a request by hand and fast-tracking a cancellation stuck waiting on its form (Mark and Sarah) done by AMA OS; the hub copies them in straight away. Neither sends a message. New: Staff reviews, a one-button review pack for any staff member with the one-on-one form that writes to their staff profile (Mark, Tate and Sarah)." },
     { at: "Wed 9 Dec, 3:25pm", what: "Who is in a class (on the upgrades and downgrades screen: who is booked, and the regulars not booked) done by AMA OS straight from EFC, identical to the hub on 7 classes at 3 schools." },
     { at: "Wed 9 Dec, 3:05pm", what: "Student details on the class and trial cards (age, group, style, belt, last graded, package, classes, usual times) done by AMA OS: 1,761 students identical to the hub. In AMA OS these had not been coming through from the hub at all; they do now." },
     { at: "Wed 9 Dec, 2:55pm", what: "The win-back list (adding a family from a cancellation card, recording the outcome) done by AMA OS, identical to the hub; the reminder text stays with the hub. Promotions and curriculum pop-ups now open at once from the saved copy." },

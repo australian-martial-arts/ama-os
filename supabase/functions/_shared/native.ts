@@ -48,6 +48,21 @@ export async function cancelAction(b: Row, me: Me, hubRole: string) {
   return { ok: true, native: true };
 }
 
+/** 10 Dec 2026: fast-track a cancellation stuck waiting for the form (hub cxFastTrack_), done by AMA OS. Mark or Sarah only. Sends no message.
+ *  A request (R...) being fast-tracked is still done by the hub, which also files the request. */
+export async function cancelFastTrack(b: Row, me: Me) {
+  const id = s(b.id); if (/^R/i.test(id)) return null;
+  if (!["mark", "sarah"].includes(s(me.name).split(" ")[0].toLowerCase())) return { ok: false, error: "Only Mark or Sarah can fast-track." };
+  const v = (await rows("cancellations", "Cancellations")).find((r) => s(r["Request ID"]) === id);
+  if (!v) return { ok: false, error: "Not found" };
+  const st = s(v["Status"]);
+  if (!/waiting for (signature|email)/.test(st)) return { ok: false, error: "Fast-track is for cancellations still waiting on the form (this one is: " + st + ")." };
+  const la = s(v["Logged at"]), asked = (/T/.test(la) && !isNaN(new Date(la).getTime()) ? new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date(la)) : ymd(la)) || today(), ends = plus(asked, NOTICE_DAYS), by = me.name;
+  await writeRecord("Cancellations", "cancellations", id, { Status: "notice running", "Notice email received": { $day: asked }, "Notice ends": { $day: ends }, "Last class": { $day: ends },
+    "Approved by": by + " (fast-track, no form)", "Approved at": stamp(), Notes: addNote(v["Notes"], "Fast-tracked by " + by + " on " + dm() + ": no further forms.") }, by);
+  return { ok: true, id, ends: AU({ timeZone: "UTC", weekday: "short", day: "numeric", month: "short", year: "numeric" }).format(new Date(ends + "T00:00:00Z")).replace(",", ""), native: true };
+}
+
 const NM_STAGES: Record<string, string> = { first: "First class: welcome", call3: "Day 3: first class call", text7: "Day 7: automatic text", second: "Day 10: second class check",
   call14: "Day 14: goals and grading call", goal21: "Day 21: goal-setting chat", text30: "Day 30: automatic text", call42: "Day 42: 6-week call", prog60: "Day 60: progress chat", text90: "Day 90: milestone text" };
 

@@ -12,8 +12,8 @@ import { ghlConnected, ghlMediaList, ghlProbe, lastMessages, trialsFromGhl } fro
 import { membersSaved, pullSchool, SCHOOLS as EFC_SCHOOLS } from "../_shared/efc.ts";
 import { sha256 } from "../_shared/amaos.ts";
 import { holdAction, holdList } from "../_shared/holds.ts";
-import { cancelAction, newMemberAction, trialCheckSave } from "../_shared/native.ts";
-import { absentList, cancelList, chaseList, stockItem, stockList, stockMove, cancelSent, newMemberList, referralList, requestAction, requestList, tab, day } from "../_shared/wave1.ts";
+import { cancelAction, cancelFastTrack, newMemberAction, trialCheckSave } from "../_shared/native.ts";
+import { absentList, cancelList, chaseList, stockItem, stockList, stockMove, cancelSent, newMemberList, referralList, requestAction, requestAdd, requestList, tab, day } from "../_shared/wave1.ts";
 import { pvList, pvSaveAvail, pvBook, pvStatus, pvAddInstructor, pvImport, pvMine, pvSaveMine } from "../_shared/privates.ts";
 // 10 Dec 2026: My availability (Instructor Hub) comes from the hub for parties, camps and events; its private-lesson part is AMA OS's own
 const PV_ALL = false; // 10 Dec 2026: true once the hub's private-lesson screen is closed (Code.gs PV.moved), at the same moment
@@ -538,7 +538,7 @@ Deno.serve(async (req) => {
       const rb = b as unknown as Record<string, unknown>; tag = "review";
       if (String(rb.op ?? "") === "list") return json({ ok: true, staff: await staffList() });
       if (String(rb.op ?? "") === "ooolist") return json(await oneOnOneList(String(rb.email ?? ""))); // 10 Dec 2026 (Mark): one-on-one review form
-      if (String(rb.op ?? "") === "ooosave") return json(await oneOnOneSave({ name: me.name }, rb));
+      if (String(rb.op ?? "") === "ooosave") { const r = await oneOnOneSave({ name: me.name }, rb); if (r.ok && (r as { profile?: boolean }).profile) await askHubToCopy(me.name); return json(r); }
       const re = /^\d{4}-\d{2}-\d{2}$/, to = re.test(String(rb.to ?? "")) ? String(rb.to) : new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(new Date());
       const from = re.test(String(rb.from ?? "")) ? String(rb.from) : to.slice(0, 4) + "-01-01";
       return json(await staffReview(String(rb.email ?? ""), from, to, { name: me.name, role: me.role }));
@@ -965,6 +965,8 @@ Deno.serve(async (req) => {
       if (NATIVE.chase && kind === "chaselist") return json(await mydaySave("close", await chaseList({ name: String(me.name), first: me.first }, (x) => hubCallAct(String(me.name), x))));
       if (NATIVE.cxlists && kind === "cxlist") return json(await cancelList());
       if (NATIVE.cxlists && kind === "cxsent") return json(await cancelSent());
+      if (NATIVE.wave1 && kind === "reqadd") { const r = await requestAdd(body, { name: String(me.name) }); if (r.ok) await askHubToCopy(me.name); return json(r); } // 10 Dec 2026: native
+      if (NATIVE.cancels && kind === "cxfast") { const r = await cancelFastTrack(body, { name: String(me.name), first: me.first, role: String(me.role) }); if (r) { if (r.ok) await askHubToCopy(me.name); await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, 'cxfast (native)', ${sql.json({ body, ok: r.ok } as never)})`; return json(r); } } // 10 Dec 2026: native, except requests (R...)
       if (NATIVE.wave1 && kind === "reqact") { const r = await requestAction(body, { name: String(me.name) }); if (r) { if (r.ok) await askHubToCopy(me.name); await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, ${"reqact " + String(body.act) + " (native)"}, ${sql.json({ body, ok: r.ok } as never)})`; return json(r); } }
       if ((NATIVE.holds && kind === "holdaction") || (NATIVE.cancels && kind === "cxaction") || (NATIVE.newmembers && kind === "nmaction")) {
         const hr = String((await sql`select coalesce(hub_role, '') as r from ama_os.staff where email = ${me.email}`)[0]?.r ?? ""), who = { name: String(me.name), first: me.first, role: String(me.role) };
