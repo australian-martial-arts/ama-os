@@ -1015,7 +1015,7 @@
     var PUSH_PREVIEW = ['mark', 'tate'];
     /* 9 Dec 2026 (Mark): staff messages go by AMA OS alert. Anyone without alerts on THIS device sees a bar asking them to turn them on.
        Preview first: PUSH_PREVIEW only. Opening it to all staff = PUSH_ALL true. */
-    var PUSH_ALL = false;
+    var PUSH_ALL = true; // 10 Dec 2026 (Mark): open to all staff; no message is sent asking staff to use AMA OS until the build is finished
     /* 10 Dec 2026 (Tate: "prompt AMA OS to install as a PWA on iPhone and computer like the app"): after signing in, a pop-up asking to
        add AMA OS. Chrome and Edge (Android, Windows, Mac): a real Install button. iPhone/iPad Safari can't be prompted by a website, so it
        shows the Share steps; Safari on a Mac: File, Add to Dock. Shown once, then at most twice more, 3 days apart.
