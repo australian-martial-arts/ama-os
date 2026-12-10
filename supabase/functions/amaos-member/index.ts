@@ -28,6 +28,9 @@ const SHOP: Record<string, { t: string; kind: string; c: number; v: string; need
   band_gold: { t: "Gold headband", kind: "band", c: 80, v: "#ffc83d" }, band_blue: { t: "Blue headband", kind: "band", c: 60, v: "#2f7de1" },
   band_green: { t: "Green headband", kind: "band", c: 60, v: "#2fb35a" }, band_black: { t: "Black headband", kind: "band", c: 100, v: "#151515" },
   mv_kick: { t: "Front snap kick", kind: "move", c: 0, v: "kick" }, mv_spin: { t: "Whirlwind kick", kind: "move", c: 250, v: "spin" }, mv_fly: { t: "Flying side kick", kind: "move", c: 400, v: "fly" }, mv_power: { t: "Power punch", kind: "move", c: 180, v: "power" },
+  // 10 Dec 2026 (Tate): energy specials (each works from a real belt, as the others do)
+  mv_blast: { t: "Energy blast", kind: "move", c: 150, v: "blast" }, mv_volley: { t: "Energy volley", kind: "move", c: 220, v: "volley" }, mv_wave: { t: "Spirit wave", kind: "move", c: 320, v: "wave" },
+  mv_flash: { t: "Flash step", kind: "move", c: 380, v: "flash" }, mv_meteor: { t: "Meteor smash", kind: "move", c: 450, v: "meteor" }, mv_aura: { t: "Golden aura", kind: "move", c: 520, v: "aura" }, mv_orb: { t: "Sky orb", kind: "move", c: 600, v: "orb" },
   dj_lantern: { t: "Dojo lanterns", kind: "dojo", c: 90, v: "lantern" }, dj_trophy: { t: "Trophy shelf", kind: "dojo", c: 150, v: "trophy" }, dj_dragon: { t: "Dragon banner", kind: "dojo", c: 220, v: "dragon" } };
 
 const beltIx = (name: unknown) => { const n = s(name).toLowerCase(); let best = -1; BELTS.forEach((b, i) => { if (new RegExp("\\b" + b + "\\b").test(n)) best = Math.max(best, i); }); return Math.max(0, best); };

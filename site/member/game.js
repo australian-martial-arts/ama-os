@@ -8,8 +8,8 @@
   'use strict';
   const BELTS = [['White', '#f4f4f4'], ['Yellow', '#ffd21f'], ['Orange', '#ff8a1f'], ['Green', '#2fb35a'], ['Blue', '#2f7de1'], ['Purple', '#8e5cf7'], ['Brown', '#7a4a22'], ['Red', '#d8302a'], ['Black', '#151515']];
   const LEVELS = [['Rookie', 0], ['Fighter', 20], ['Warrior', 50], ['Champion', 100], ['Hero', 200], ['Legend', 400], ['Grand Master', 750]];
-  const MOVEBELT = { kick: 0, jab: 1, power: 2, spin: 3, fly: 4, counter: 3, combo: 6 }; // a special move needs this real belt
-  const MOVENAME = { kick: 'Front snap kick', jab: 'Lightning jab', power: 'Power punch', spin: 'Whirlwind kick', fly: 'Flying side kick', counter: 'Iron block counter', combo: 'Dragon combo' };
+  const MOVEBELT = { kick: 0, jab: 1, power: 2, spin: 3, fly: 4, counter: 3, combo: 6, blast: 1, volley: 2, wave: 3, flash: 4, meteor: 5, aura: 6, orb: 7 }; // a special move needs this real belt
+  const MOVENAME = { kick: 'Front snap kick', jab: 'Lightning jab', power: 'Power punch', spin: 'Whirlwind kick', fly: 'Flying side kick', counter: 'Iron block counter', combo: 'Dragon combo', blast: 'Energy blast', volley: 'Energy volley', wave: 'Spirit wave', flash: 'Flash step', meteor: 'Meteor smash', aura: 'Golden aura', orb: 'Sky orb' };
   /* 9 Dec 2026 (Tate: "interested for 5 minutes, then it's the same over and over"): opponents fight in different styles, and levels
      have twists (tag team, speed round, giant, lights out, coin storm, board break). */
   const STYLES = {
@@ -204,6 +204,14 @@
     if (kind === 'spin') { const a = p * Math.PI * 4; P.rf = [Math.cos(a) * 58, -62 + Math.sin(a) * 30 - 20 * s]; P.lh = [-20, -104]; P.rh = [24, -104]; }
     if (kind === 'fly') { P.lift = 46 * s; P.rf = [15 + 58 * s, -66]; P.lf = [-10, -30 * s]; P.lh = [-18, -100]; P.rh = [10, -106]; }
     if (kind === 'combo') { const k = Math.floor(p * 3) % 3, q = (p * 3) % 1, t = Math.sin(q * Math.PI); if (k === 1) P.rf = [15 + 50 * t, -62 * t]; else P.rh = [20 + 40 * t, -100 + (k === 2 ? -10 : 0)]; }
+    // 10 Dec 2026 (Tate: "more special moves, inspired by Dragon Ball Z"): energy moves
+    if (kind === 'blast') { P.rh = [20 + 44 * s, -98]; P.lh = [8 + 30 * s, -94]; P.lf = [-22, 0]; }
+    if (kind === 'volley') { const k = Math.floor(p * 6) % 2, tt = Math.sin(((p * 6) % 1) * Math.PI); if (k) { P.rh = [20 + 42 * tt, -100]; P.lh = [10, -92]; } else { P.lh = [14 + 42 * tt, -96]; P.rh = [14, -90]; } P.lf = [-22, 0]; }
+    if (kind === 'wave') { if (p < .45) { P.lh = [-16, -80]; P.rh = [-10, -84]; P.sh = [-6, -100]; P.head = [-6, -116]; } else { P.lh = [52, -98]; P.rh = [56, -94]; P.sh = [6, -101]; } P.lf = [-26, 0]; P.rf = [22, 0]; }
+    if (kind === 'flash') { if (p < .3) { P.hip = [0, -54]; P.sh = [4, -92]; P.head = [6, -108]; P.lf = [-22, 0]; P.rf = [22, 0]; } else { const q = Math.sin(Math.min(1, (p - .3) / .4) * Math.PI); P.rh = [20 + 46 * q, -100]; P.rf = [15 + 30 * q, -30 * q]; } }
+    if (kind === 'meteor') { if (p < .45) { P.lf = [-12, -32]; P.rf = [14, -36]; P.lh = [-22, -124]; P.rh = [22, -126]; } else { P.rf = [42, -22]; P.lf = [-8, -40]; P.lh = [-26, -112]; P.rh = [34, -118]; } }
+    if (kind === 'aura') { P.lh = [-30, -78]; P.rh = [30, -78]; P.lf = [-24, 0]; P.rf = [24, 0]; P.head = [0, -119]; }
+    if (kind === 'orb') { if (p < .6) { P.lh = [-16, -162]; P.rh = [16, -162]; } else { P.lh = [40, -124]; P.rh = [48, -118]; P.sh = [8, -101]; } P.lf = [-22, 0]; }
     if (kind === 'hit') { P.sh = [-12, -98]; P.head = [-16, -113]; P.lh = [-4, -84]; }
     if (kind === 'down') { P.hip = [-30, -10]; P.sh = [-70, -10]; P.head = [-86, -12]; P.lf = [10, 0]; P.rf = [20, -4]; P.lh = [-60, 0]; P.rh = [-40, -2]; }
     if (kind === 'bow') { P.sh = [16, -92]; P.head = [26, -104]; P.lh = [8, -66]; P.rh = [12, -66]; }
@@ -582,7 +590,15 @@
       spin: { dur: .8, reach: 74, dmg: 20, multi: 3, go: [430, 0, 1], win: [.05, 1], around: 1, c: '#b9f3ff' },
       counter: { dur: .75, reach: 130, dmg: 28, win: [.5, .72], around: 1, shield: .5, c: '#7fb8ff' },
       fly: { dur: .78, reach: 46, dmg: 32, go: [640, 0, .85], vy: 6, win: [.12, 1], end: 1, c: '#ffc83d' },
-      combo: { dur: .95, reach: 68, dmg: 12, multi: 4, go: [540, 0, .9], win: [.05, 1], c: '#ff5a2a' } };
+      combo: { dur: .95, reach: 68, dmg: 12, multi: 4, go: [540, 0, .9], win: [.05, 1], c: '#ff5a2a' },
+      // 10 Dec 2026: energy moves. tp: teleports behind the opponent at that part of the move. aura: seconds of golden power (hits harder).
+      blast: { dur: .7, reach: 460, dmg: 30, win: [.42, .66], c: '#7fe7ff' },
+      volley: { dur: 1, reach: 380, dmg: 6, multi: 6, win: [.1, .95], c: '#ffd23d' },
+      wave: { dur: 1.25, reach: 720, dmg: 8, multi: 6, win: [.48, .95], charge: .45, c: '#5fd0ff' },
+      flash: { dur: .8, reach: 96, dmg: 38, win: [.42, .78], tp: .3, around: 1, c: '#e9e4ff' },
+      meteor: { dur: .95, reach: 96, dmg: 44, vy: 11, go: [380, .45, .95], win: [.62, 1], around: 1, end: 1, c: '#ff7a1f' },
+      aura: { dur: .9, reach: 120, dmg: 22, win: [.78, 1], around: 1, charge: .7, aura: 8, c: '#ffd23d' },
+      orb: { dur: 1.4, reach: 900, dmg: 55, win: [.82, .96], around: 1, charge: .6, c: '#8fe9ff' } };
     const mkF = (c, x, f, belt, cpu) => ({ c, x, y: 0, vy: 0, f, belt, hp: 100, max: 100, act: 'idle', t: 0, dur: 0, cd: 0, meter: 0, cpu, blocking: false, wt: 0, dash: 0, combo: 0, lastHit: -9, best: 0, taken: 0 });
     /* 9 Dec 2026 (Tate: better phone controls): a thumb joystick (drag left/right to move, flick up to jump, flick fast sideways to dash),
        big arcade buttons on the right that work at the same time as the joystick, a buzz on each press where the phone allows it, and a
@@ -652,7 +668,7 @@
     function act(p, k, F) {
       if (F.end || F.intro > 0 || p.act === 'down' || (p.dur && p.t < p.dur) || p.cd > 0) return;
       if (k === 'jump') { if (p.y === 0) p.vy = 9; return; }
-      if (k === 'special') { if (p.meter < 100) return; p.meter = 0; const mv = SPM[p.c.sp] || SPM.kick; p.act = p.c.sp; p.t = 0; p.dur = mv.dur; p.hits = 0; p.mv = { ...mv, sp: 1 }; p.spId = Math.random(); p.spT = -9; p.dash = 0; if (mv.vy) p.vy = Math.max(p.vy, mv.vy);
+      if (k === 'special') { if (p.meter < 100) return; p.meter = 0; const mv = SPM[p.c.sp] || SPM.kick; p.act = p.c.sp; p.t = 0; p.dur = mv.dur; p.hits = 0; p.mv = { ...mv, sp: 1 }; p.spId = Math.random(); p.spT = -9; p.dash = 0; if (mv.vy) p.vy = Math.max(p.vy, mv.vy); if (mv.aura) p.aura = mv.aura;
         (F.rings = F.rings || []).push({ x: p.x, y: FLOOR - 80, r: 20, v: 260, t: .35, c: mv.c }); if (!p.cpu) F.fx.push({ x: W / 2, y: 112, t: 1.1, txt: MOVENAME[p.act].toUpperCase() + '!', c: mv.c, big: 1, key: 'sp' }); beep(520, .06); return; }
       const mv = MOVES[k === 'punch' && p.c.spd >= 4 ? 'jab' : k]; p.act = k; p.t = 0; p.dur = mv.dur * (1.15 - p.c.spd * .05); p.hits = 0; p.mv = mv;
     }
@@ -666,6 +682,9 @@
     function spMove(p, S, dt, q) { const mv = p.mv, fr = p.t / p.dur;
       if (mv.go && fr >= mv.go[1] && fr <= mv.go[2] && !(q && (q.x - p.x) * p.f < 52 && (q.x - p.x) * p.f > -10)) { p.x += p.f * mv.go[0] * dt; p.x = Math.max(40, Math.min(W - 40, p.x));
         if (((S.clock * 60) | 0) % 2 === 0) S.fx.push({ ghost: 1, x: p.x, y: p.y, f: p.f, c: p.c, t: .18, act: p.act, col: mv.c }); }
+      if (mv.tp && fr >= mv.tp && p.tpId !== p.spId) { p.tpId = p.spId; (S.rings = S.rings || []).push({ x: p.x, y: FLOOR - 80, r: 10, v: 420, t: .3, c: mv.c });
+        if (q) { const side = q.x > p.x ? 1 : -1; p.x = Math.max(40, Math.min(W - 40, q.x + side * 70)); p.f = -side; } else p.x = Math.max(40, Math.min(W - 40, p.x + p.f * 230));
+        (S.rings = S.rings || []).push({ x: p.x, y: FLOOR - 80, r: 10, v: 420, t: .3, c: mv.c }); S.shake = 6; }
       if (mv.charge && fr < mv.charge) S.shake = Math.max(S.shake, 1.5);
       if (mv.charge && fr >= mv.charge && !p.spBoom) { p.spBoom = p.spId; (S.rings = S.rings || []).push({ x: p.x + p.f * 60, y: FLOOR - 90, r: 10, v: 520, t: .4, c: mv.c }); S.shake = 9; }
       if (mv.shield && fr >= mv.shield && p.spBoom !== p.spId) { p.spBoom = p.spId; (S.rings = S.rings || []).push({ x: p.x, y: FLOOR - 80, r: 20, v: 600, t: .45, c: mv.c }); S.shake = 8; }
@@ -674,8 +693,14 @@
     function spFx(g, p, S, noRings) {
       const rg = noRings ? [] : S.rings || []; for (let i = rg.length - 1; i >= 0; i--) { const r = rg[i]; r.t -= 1 / 60; r.r += r.v / 60; if (r.t <= 0) { rg.splice(i, 1); continue; }
         g.globalAlpha = Math.min(1, r.t * 3); g.strokeStyle = r.c; g.lineWidth = 6; g.shadowColor = r.c; g.shadowBlur = 16; g.beginPath(); g.ellipse(r.x, r.y, r.r, r.r * .55, 0, 0, 7); g.stroke(); g.shadowBlur = 0; g.globalAlpha = 1; }
+      const t = S.clock || 0;
+      if (p && p.aura > 0) { const cy0 = FLOOR - (70 + p.y) * 1.15, fl = Math.min(1, p.aura); g.save(); g.globalCompositeOperation = 'lighter'; // the golden aura: flickering flames around the fighter
+        for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2, ph = (t * 3 + i * .37) % 1, rx = 40 + 6 * Math.sin(t * 9 + i), x = p.x + Math.cos(a) * rx, y = cy0 + 20 + Math.sin(a) * 70 - ph * 60;
+          g.globalAlpha = .28 * fl * (1 - ph); g.fillStyle = i % 3 ? '#ffd23d' : '#fff6b0'; g.beginPath(); g.ellipse(x, y, 9, 20, 0, 0, 7); g.fill(); }
+        g.globalAlpha = .12 * fl; g.fillStyle = '#ffd23d'; g.beginPath(); g.ellipse(p.x, cy0, 48, 92, 0, 0, 7); g.fill(); g.restore(); }
       if (!p || !p.dur || !p.mv || !p.mv.sp) return;
-      const mv = p.mv, fr = p.t / p.dur, c = mv.c, sc = 1.15, cy = FLOOR - (70 + p.y) * sc, t = S.clock || 0, k = p.act;
+      const mv = p.mv, fr = p.t / p.dur, c = mv.c, sc = 1.15, cy = FLOOR - (70 + p.y) * sc, k = p.act, opp = S.b && S.a ? (p === S.a ? S.b : S.a) : null, far = opp ? Math.max(40, Math.abs(opp.x - p.x) - 10) : 0, hand = (dx, dy) => [p.x + dx * sc * p.f, FLOOR + dy * sc - p.y * sc];
+      const ball = (x, y, r, col) => { g.globalAlpha = .35; g.fillStyle = col; g.beginPath(); g.arc(x, y, r * 1.9, 0, 7); g.fill(); g.globalAlpha = 1; const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, '#fff'); gr.addColorStop(.45, '#fff'); gr.addColorStop(1, col); g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
       g.save(); g.shadowColor = c; g.shadowBlur = 18;
       if (k === 'power' && fr < mv.charge) { const a = fr / mv.charge; g.globalAlpha = .35 + .3 * Math.sin(t * 40); g.fillStyle = c; g.beginPath(); g.ellipse(p.x, cy, 38 + 34 * a, 70 + 30 * a, 0, 0, 7); g.fill();
         g.globalAlpha = .9; for (let i = 0; i < 8; i++) { const an = t * 6 + i * .8, rr = 70 - 50 * ((t * 2 + i / 8) % 1); g.fillRect(p.x + Math.cos(an) * rr, cy + Math.sin(an) * rr * 1.3, 4, 4); } }
@@ -686,11 +711,26 @@
         for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3 + Math.PI / 6; g.lineTo(p.x + p.f * 34 + Math.cos(a) * 30, cy - 20 + Math.sin(a) * 62); } g.closePath(); g.fill(); g.stroke(); }
       if (k === 'combo') { for (let i = 0; i < 10; i++) { const b = Math.random(); g.globalAlpha = .7 * (1 - b); g.fillStyle = b < .4 ? '#ffd23d' : b < .7 ? '#ff7a1f' : '#e8433a'; g.beginPath(); g.arc(p.x - p.f * (10 + b * 90), cy + (Math.random() - .5) * 70, 6 + 10 * (1 - b), 0, 7); g.fill(); } }
       if (k === 'fly' || k === 'kick') { const n = k === 'fly' ? 1 : (fr > .3 && fr < .6 ? 1 : 0); if (n) { g.globalAlpha = .8; g.strokeStyle = c; g.lineWidth = 4; for (let i = 0; i < 4; i++) { const yy = cy - 30 + i * 16; g.beginPath(); g.moveTo(p.x - p.f * (30 + i * 6), yy); g.lineTo(p.x - p.f * (110 + i * 20), yy); g.stroke(); } } }
+      if (k === 'blast') { const h = hand(64, -98); if (fr < .3) ball(h[0], h[1], 8 + 20 * fr, c); else if (fr < .7) { const x = h[0] + p.f * Math.min((fr - .3) / .36 * mv.reach, far ? far - 50 : 1e9); ball(Math.max(10, Math.min(W - 10, x)), h[1], 16, c); g.globalAlpha = .5; g.strokeStyle = c; g.lineWidth = 6; g.beginPath(); g.moveTo(x - p.f * 70, h[1]); g.lineTo(x, h[1]); g.stroke(); } }
+      if (k === 'volley') for (let i = 0; i < 6; i++) { const st = .1 + i * .14, a = (fr - st) / .3; if (a > 0 && a < 1) { const h = hand(60, i % 2 ? -100 : -94); ball(h[0] + p.f * a * mv.reach, h[1] + Math.sin(i * 2.3) * 14 * a, 9, c); } }
+      if (k === 'wave') { const h = hand(56, -96);
+        if (fr < mv.charge) { const hb = hand(-12, -82), r = 6 + 22 * (fr / mv.charge); ball(hb[0], hb[1], r + Math.sin(t * 50) * 2, c); g.globalAlpha = .8; g.strokeStyle = '#fff'; g.lineWidth = 2; for (let i = 0; i < 5; i++) { const an = Math.random() * 7; g.beginPath(); g.moveTo(hb[0], hb[1]); g.lineTo(hb[0] + Math.cos(an) * r * 2, hb[1] + Math.sin(an) * r * 2); g.stroke(); } }
+        else if (fr < .97) { const end = Math.max(0, Math.min(W, h[0] + p.f * mv.reach * Math.min(1, (fr - mv.charge) / .12))), th = 26 + Math.sin(t * 60) * 4, fade = fr > .85 ? (1 - fr) / .12 : 1;
+          g.globalAlpha = .4 * fade; g.fillStyle = c; g.fillRect(Math.min(h[0], end), h[1] - th * 1.1, Math.abs(end - h[0]), th * 2.2);
+          g.globalAlpha = fade; const gr = g.createLinearGradient(0, h[1] - th, 0, h[1] + th); gr.addColorStop(0, c); gr.addColorStop(.5, '#fff'); gr.addColorStop(1, c); g.fillStyle = gr; g.fillRect(Math.min(h[0], end), h[1] - th * .6, Math.abs(end - h[0]), th * 1.2);
+          ball(h[0], h[1], 24, c); ball(end, h[1], 30 + Math.sin(t * 40) * 4, c); } }
+      if (k === 'flash' && fr < .42) { g.globalAlpha = .7 * (1 - Math.abs(fr - mv.tp) * 4); g.strokeStyle = c; g.lineWidth = 3; for (let i = 0; i < 8; i++) { const an = i / 8 * 7; g.beginPath(); g.moveTo(p.x, cy); g.lineTo(p.x + Math.cos(an) * 60, cy + Math.sin(an) * 90); g.stroke(); } }
+      if (k === 'meteor' && fr > .45) { for (let i = 0; i < 12; i++) { const b = Math.random(); g.globalAlpha = .75 * (1 - b); g.fillStyle = b < .35 ? '#fff3a0' : b < .7 ? '#ff9a1f' : '#e8433a'; g.beginPath(); g.arc(p.x - p.f * b * 50, cy - 40 - b * 110, 8 + 14 * (1 - b), 0, 7); g.fill(); } }
+      if (k === 'aura' && fr < mv.charge) { g.globalAlpha = .8; g.strokeStyle = '#fff6b0'; g.lineWidth = 3; for (let i = 0; i < 6; i++) { const x = p.x + (Math.random() - .5) * 120, y = cy + (Math.random() - .5) * 160; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (Math.random() - .5) * 30, y - 30); g.lineTo(x + (Math.random() - .5) * 30, y - 60); g.stroke(); } }
+      if (k === 'orb') { const top = hand(0, -190);
+        if (fr < mv.charge) { const a = fr / mv.charge; ball(top[0], top[1] - 40 * a, 10 + 56 * a, c); g.globalAlpha = .7; g.fillStyle = '#fff'; for (let i = 0; i < 10; i++) { const an = t * 4 + i * .63, rr = 160 - 140 * ((t * 1.5 + i / 10) % 1); g.fillRect(top[0] + Math.cos(an) * rr, top[1] - 40 * a + Math.sin(an) * rr * .6, 3, 3); } }
+        else if (fr < .9) { const a = (fr - mv.charge) / .25, sx = top[0], sy = top[1] - 40, ex = Math.max(60, Math.min(W - 60, opp ? opp.x : p.x + p.f * 260)), ey = FLOOR - 60; ball(sx + (ex - sx) * a, sy + (ey - sy) * a, 66, c); }
+        else { g.globalAlpha = (1 - fr) * 6; g.fillStyle = '#fff'; g.fillRect(0, 0, W, FLOOR + 40); } }
       g.restore(); g.globalAlpha = 1;
     }
     function step(F, dt) {
       F.time -= dt; const A = F.a, B = F.b, L = F.L;
-      for (const p of [A, B]) { const q = p === A ? B : A; p.cd = Math.max(0, p.cd - dt); if (p.act !== 'down' && !(p.dur && p.mv && p.mv.sp)) p.f = q.x > p.x ? 1 : -1;
+      for (const p of [A, B]) { const q = p === A ? B : A; p.cd = Math.max(0, p.cd - dt); if (p.aura > 0) p.aura -= dt; if (p.act !== 'down' && !(p.dur && p.mv && p.mv.sp)) p.f = q.x > p.x ? 1 : -1;
         if (p.y > 0 || p.vy > 0) { p.y += p.vy; p.vy -= 28 * dt; if (p.y <= 0) { p.y = 0; p.vy = 0; } }
         if (p.dur && p.mv.sp) { p.t += dt; const mv = p.mv, fr = spMove(p, F, dt, q), d = (q.x - p.x) * p.f, multi = mv.multi || 1;
           if (fr >= mv.win[0] && fr <= mv.win[1] && p.hits < multi && F.clock - p.spT >= spGap(p) && (mv.around ? Math.abs(q.x - p.x) < mv.reach + 20 : d > -20 && d < mv.reach + 20)) {
@@ -736,7 +776,7 @@
     function strike(p, q, mv, F) {
       if (q.dur && q.mv && q.mv.sp) { F.sparks.push({ x: q.x - q.f * 20, y: FLOOR - 100, t: .2, c: q.mv.c }); return; }
       if (Math.abs(p.x - q.x) > mv.reach * (p.scale || 1) + 10 + ((q.scale || 1) - 1) * 40 || q.act === 'down' || Math.abs(p.y - q.y) > (mv.sp ? 140 : 60)) return;
-      let dmg = mv.dmg * (.7 + p.c.pow * .12) * (1.15 - q.c.def * .07);
+      let dmg = mv.dmg * (.7 + p.c.pow * .12) * (1.15 - q.c.def * .07) * (p.aura > 0 ? 1.5 : 1);
       const now = F.clock; p.combo = now - p.lastHit < .9 ? p.combo + 1 : 1; p.lastHit = now; p.best = Math.max(p.best, p.combo); dmg *= 1 + Math.min(p.combo - 1, 6) * .12;
       if (q.blocking && !(mv.sp && p.act === 'counter')) { dmg *= .2; p.combo = 0; F.sparks.push({ x: q.x - q.f * 20, y: FLOOR - 100, t: .2, c: '#9fd2ff' });
         q.gb = (now - (q.gbT || -9) < 2 ? q.gb || 0 : 0) + 1; q.gbT = now; // 9 Dec 2026: three hits on a guard break it
@@ -754,7 +794,7 @@
       g.fillStyle = '#0005'; g.beginPath(); g.ellipse(p.x, FLOOR + 4, 34 * (p.scale || 1), 7, 0, 0, 7); g.fill();
       if (p.cpu && F.L.dummy) { g.fillStyle = '#c49a6c'; g.fillRect(p.x - 16, FLOOR - 120, 32, 120); g.fillStyle = '#8a6440'; g.fillRect(p.x - 22, FLOOR - 8, 44, 8); g.fillStyle = '#e8433a'; g.beginPath(); g.arc(p.x, FLOOR - 92, 10, 0, 7); g.fill(); return; }
       const boss = p.cpu && (F.L.boss || p.boss);
-      paintFig(g, p.c, P, m, sc, p.f, p.belt, { boss, shadow: !!p.c.shadow, hurt: p.act === 'hit' || p.act === 'down', t: F.clock || 0 });
+      paintFig(g, p.aura > 0 ? { ...p.c, hair: '#ffe14d' } : p.c, P, m, sc, p.f, p.belt, { boss, shadow: !!p.c.shadow, hurt: p.act === 'hit' || p.act === 'down', t: F.clock || 0 });
     }
     function render(F) {
       const g = F.g, k = F.cv.width / W; g.setTransform(k, 0, 0, k, (Math.random() - .5) * F.shake * k, 0); g.drawImage(BG, 0, 0); bgFx(g);
@@ -883,7 +923,7 @@
       if (R.en.length < was) R.chain = R.en.some((e) => e.fly) ? R.chain : 0;
     }
     function rushStep(R, dt) {
-      const A = R.a; R.clock += dt; A.cd = Math.max(0, A.cd - dt);
+      const A = R.a; R.clock += dt; A.cd = Math.max(0, A.cd - dt); if (A.aura > 0) A.aura -= dt;
       if (A.y > 0 || A.vy > 0) { A.y += A.vy; A.vy -= 28 * dt; if (A.y <= 0) { A.y = 0; A.vy = 0; } }
       if (A.dur && A.mv.sp) { A.t += dt; const fr = spMove(A, R, dt, null); if (fr >= A.mv.win[0] && fr <= A.mv.win[1]) rushStrike(R, A, A.mv); if (A.t >= A.dur) { A.dur = 0; A.act = 'idle'; A.cd = .05; } }
       else if (A.dur) { A.t += dt; const mv = A.mv, fr = A.t / A.dur, multi = mv.multi || 1;
@@ -944,7 +984,7 @@
         if (mv.sp) { if (e.fk !== p.spId) { e.fk = p.spId; e.fkN = 0; } e.fkN++; e.fkT = R.clock; }
         const dir = mv.around ? (Math.sign(e.x - p.x) || p.f) : p.f;
         hit++; p.combo = R.clock - p.lastHit < 1.2 ? p.combo + 1 : 1; p.lastHit = R.clock; p.best = Math.max(p.best, p.combo);
-        const dmg = mv.dmg * (.8 + p.c.pow * .12) * (1 + Math.min(p.combo, 20) * .05) * (e.boss ? .7 : 1) * (p.rage > 0 ? 2 : 1) * (e.armor ? .6 : 1); e.hp -= dmg; R.score += Math.round(10 * (1 + p.combo * .25));
+        const dmg = mv.dmg * (.8 + p.c.pow * .12) * (1 + Math.min(p.combo, 20) * .05) * (e.boss ? .7 : 1) * (p.rage > 0 ? 2 : 1) * (p.aura > 0 ? 1.5 : 1) * (e.armor ? .6 : 1); e.hp -= dmg; R.score += Math.round(10 * (1 + p.combo * .25));
         R.sparks.push({ x: e.x - e.f * 12, y: FLOOR - 90 - Math.random() * 30, t: .25, c: mv.sp ? mv.c : '#fff' });
         R.fx.push({ x: e.x, y: FLOOR - 150 - Math.random() * 20, t: .6, txt: String(Math.round(dmg)), c: mv.sp ? '#ffc83d' : '#fff' });
         const fin = e.hp <= 0 || (mv.sp && !e.boss && e.fkN >= (mv.multi || 1)) || (p.act === 'kick' && p.combo % 5 === 0 && !e.boss);
@@ -1042,10 +1082,11 @@
     let shopCat = 'gi';
     function shop() {
       const groups = [['gi', 'Uniforms'], ['band', 'Headbands'], ['move', 'Specials'], ['dojo', 'Dojo']], k = shopCat, you = charOf('you');
-      const DOJO = { lantern: '&#127982;', trophy: '&#127942;', dragon: '&#128009;' }, MVK = { kick: 'kick', jab: 'punch', power: 'power', spin: 'spin', fly: 'fly', counter: 'block', combo: 'combo' };
+      const DOJO = { lantern: '&#127982;', trophy: '&#127942;', dragon: '&#128009;' }, MVK = { kick: 'kick', jab: 'punch', power: 'power', spin: 'spin', fly: 'fly', counter: 'block', combo: 'combo', blast: 'blast', volley: 'volley', wave: 'wave', flash: 'flash', meteor: 'meteor', aura: 'aura', orb: 'orb' };
       const prev = (it) => { if (k === 'dojo') return '<span class="e">' + (DOJO[it.v] || '&#127873;') + '</span>';
         const c = Object.assign({}, you, k === 'gi' ? { gi: it.v } : k === 'band' ? { band: it.v } : {}), kd = k === 'move' ? MVK[it.v] || 'kick' : 'idle';
-        return '<svg viewBox="0 -24 200 134">' + figSVG(c, kd, .5, 100, 108 + pose(kd, .5).lift * .8, .8, G.belt) + '</svg>'; };
+        const glow = k === 'move' && SPM[it.v] ? '<circle cx="100" cy="40" r="70" fill="' + SPM[it.v].c + '" opacity=".22"/>' : '';
+        return '<svg viewBox="0 -24 200 134">' + glow + figSVG(k === 'move' && it.v === 'aura' ? { ...c, hair: '#ffe14d' } : c, kd, kd === 'wave' ? .7 : kd === 'orb' ? .3 : .5, 100, 108 + pose(kd, .5).lift * .8, .8, G.belt) + '</svg>'; };
       stage.innerHTML = '<div class="dq-cats">' + groups.map(([g, ttl]) => '<button class="dq-cat' + (g === k ? ' on' : '') + '" data-cat="' + g + '">' + ttl + '</button>').join('') + '</div><div class="dq-sg">' +
         Object.entries(G.shop).filter(([, it]) => it.kind === k).map(([id, it]) => { const has = owns(id), on = (G.wear && G.wear[k] === id) || (id === 'mv_kick' && !(G.wear && G.wear.move)), mvLk = k === 'move' && MOVEBELT[it.v] > G.belt;
           const sub = it.needs ? (it.needs === 'practice' ? 'Send a practice video' : 'Train 4 weeks in a row') : mvLk ? 'Works at ' + BELTS[MOVEBELT[it.v]][0] + ' belt' : has ? 'Yours' : '';
