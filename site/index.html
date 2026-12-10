@@ -3742,7 +3742,14 @@
           c.querySelector('.fw-lab').insertAdjacentElement('afterend', bar); c.appendChild(more); draw();
         }
       });
-      famEmails(f, b); famRec(f, b); setTimeout(function () { var x = b.querySelector('.fx-rec'), c = b.querySelector('.fx-chg'); if (x && c && c.parentNode && x.previousSibling !== c.parentNode) c.parentNode.parentNode.insertBefore(x, c.parentNode.nextSibling); }, 900);
+      famEmails(f, b); famRec(f, b); famMemberOnly(f, b); setTimeout(function () { var x = b.querySelector('.fx-rec'), c = b.querySelector('.fx-chg'); if (x && c && c.parentNode && x.previousSibling !== c.parentNode) c.parentNode.parentNode.insertBefore(x, c.parentNode.nextSibling); }, 900);
+    }
+    /* 10 Dec 2026 (Mark): "if they are not a member, you shouldn't be able to start a cancellation or hold form". A member = a student
+       from EFC or the enrolments (not only a trial); otherwise the two buttons are hidden. */
+    function famMemberOnly(f, b) {
+      var member = (f.students || []).some(function (x) { return !x.trial && (x.belt || x.pkg || x.joined || x.program || x.last); });
+      if (member) return;
+      Array.prototype.forEach.call(b.querySelectorAll('button, a'), function (x) { if (/^(start cancellation form|hold request form)$/i.test((x.textContent || '').trim())) x.style.display = 'none'; });
     }
     /* 10 Dec 2026 (Mark): what the family was offered, at a glance, so a query about it can be answered straight away. */
     function famRec(f, b) {
@@ -3767,7 +3774,13 @@
         (R.why || R.whyNow || L['primary goal'] ? '<div class="rq-n"><b>Why:</b> ' + esc(R.why || L['primary goal'] || '') + (R.whyNow ? '<br><b>Why now:</b> ' + esc(R.whyNow) : '') + (R.timeframe ? '<br><b>Timeframe:</b> ' + esc(R.timeframe) : '') + '</div>' : '') +
         (R.referral && /^y/i.test(R.referral) ? '<div class="rq-n" style="border-left-color:#1e6b3a;background:rgba(30,107,58,.08)">Referred by ' + esc(R.referredBy || 'a member') + '</div>' : '') +
         (R.manual && /^y/i.test(R.manual) ? '<div class="rq-n" style="border-left-color:#8a4b12;background:rgba(138,75,18,.11)">Needs manual billing (the office sets up the payment).</div>' : '') +
-        '</div></div><p class="fw-m" style="margin:8px 0 0">To change it, use <b>Change recommendation</b>: they get a new link and the old one stops working.</p>';
+        '</div></div><div class="chips" style="margin-top:10px"><button type="button" class="chip fx-chg2">Change recommendation</button></div><p class="fw-m" style="margin:6px 0 0">Opens the recommendation they were sent, ready to change. When you send it, they get a new link and the old one stops working.</p>';
+      var cb2 = box.querySelector('.fx-chg2'); if (cb2) cb2.onclick = function () { cb2.disabled = true; cb2.textContent = 'Loading…';
+        hubAct({ kind: 'reclast', mobile: f.mobile }).then(function (r) {
+          if (r && r.ok && r.found && r.snap) { try { localStorage.setItem('ama_rec_fix', JSON.stringify({ ts: Date.now(), snap: r.snap, prevAt: r.at, prevBy: r.by })); } catch (e) {} location.href = '/recommend/'; return; }
+          cb2.disabled = false; cb2.textContent = 'Change recommendation'; alert(r && r.ok && !r.found ? 'No recommendation is saved for ' + (f.mobile || 'this mobile') + ' yet. If it was sent under another parent, open that parent.' : 'This recommendation is too old to reopen. Use Send recommendation to make a new one.');
+        }).catch(function () { cb2.disabled = false; cb2.textContent = 'Change recommendation'; }); };
+      var hubChg = b.querySelector('.fx-chg'); if (hubChg && cb2) cb2.parentNode.style.display = 'none'; // the hub's own button is already above
       var chg = b.querySelector('.fx-chg'), need = b.querySelector('.fx-need'), nx = b.querySelector('.fx-next'), row = nx && nx.nextElementSibling;
       if (chg && chg.parentNode && chg.parentNode.parentNode) chg.parentNode.parentNode.insertBefore(box, chg.parentNode.nextSibling); // right under Change recommendation
       else if (row && row.parentNode) row.parentNode.insertBefore(box, row.nextSibling); // or right under the next-step buttons
