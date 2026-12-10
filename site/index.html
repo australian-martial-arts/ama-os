@@ -1250,7 +1250,7 @@
         var pill = t.src === 'online' && !past ? '<span class="tpill">To confirm</span>' : '';
         if (t.promo) pill += '<span class="tpill">Promotion</span>';
         var canChk = DJ.me && DJ.me.check && past && !t.walkin && !t.promo && String(t.id).charAt(0) !== 'W'; // the hub's after-trial check has no promotion families
-        h += '<div class="trial"><div class="t">' + esc(t.time) + '</div><div class="w"><b>' + esc(t.who) + num + pill + '</b><span>' + esc(t.cls) + ' · ' + esc(t.loc) + '</span></div>' +
+        h += '<div class="trial"><div class="t">' + esc(t.time) + '</div><div class="w"><b><a href="#" class="tfam" data-fam="' + esc('n:' + String(t.kidsFull || t.who || '').split(' & ')[0]) + '" title="Open their family page" style="color:inherit">' + esc(t.who) + '</a>' + num + pill + '</b><span>' + esc(t.walkin && /^Walk-in/.test(t.cls) ? 'Recommendation only, no trial booked' : t.cls) + ' · ' + esc(t.loc) + '</span></div>' +
           '<div class="tright">' + (t.status ? '<div class="st ' + (ST[t.status] || '') + '">' + esc(t.status) + '</div>' : '') +
           (canChk ? '<button type="button" class="chip tchk" data-chk="' + esc(t.id) + '">' + (t.att ? 'Edit check' : 'Check') + '</button>' : '') + (DJ.me && DJ.me.hub && !t.walkin && String(t.id).charAt(0) !== 'W' ? '<button type="button" class="chip" data-tm="' + esc(t.id) + '">Actions</button>' : '') + '</div></div>' +
           (canChk && chkOpen === t.id ? chkForm(t) : '') + (TMV.open === t.id ? trialPanel(t) : '');
@@ -1258,6 +1258,7 @@
       h += '</div><p class="note" style="margin:12px 0 0">' + (DJ.trialsLive ? 'From GHL' : 'From GHL via the hub') + (DJ.trialsAt ? ', updated ' + esc(when(DJ.trialsAt)) : '') + '.</p>';
       box.innerHTML = h;
       Array.prototype.forEach.call(box.querySelectorAll('[data-m]'), function (b) { b.onclick = function () { trialMode = b.dataset.m; renderTrials(); }; });
+      Array.prototype.forEach.call(box.querySelectorAll('[data-fam]'), function (a) { a.onclick = function (e) { e.preventDefault(); if (a.dataset.fam.length > 2) famPick(a.dataset.fam); }; }); // 10 Dec 2026 (Mark): tap a name to open the family
       Array.prototype.forEach.call(box.querySelectorAll('[data-l]'), function (b) { b.onchange = function () { trialLoc = b.value; renderTrials(); }; });
       Array.prototype.forEach.call(box.querySelectorAll('[data-chk]'), function (b) { b.onclick = function () { chkOpen = chkOpen === b.dataset.chk ? '' : b.dataset.chk; chkPick = {}; renderTrials(); }; });
       Array.prototype.forEach.call(box.querySelectorAll('[data-tm]'), function (b) { b.onclick = function () { TMV.open = TMV.open === b.dataset.tm ? '' : b.dataset.tm; renderTrials(); }; }); trialPanelBind(box);
