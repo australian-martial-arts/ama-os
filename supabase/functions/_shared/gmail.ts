@@ -69,6 +69,26 @@ export function parts(p: Row, out: { text: string; html: string; files: Row[] })
   else if (mt === "text/html" && body.data && !out.html) out.html = b64(s(body.data));
   ((p.parts ?? []) as Row[]).forEach((x) => parts(x, out));
 }
+/** The email in Gmail's raw format (plain text, optional attachments), for sending or saving as a draft. */
+export function buildRaw(b: Row): string | Row {
+  const to = s(b.to).trim(), subject = s(b.subject).trim(), body = s(b.body);
+  const enc = (t: string) => /[^\x20-\x7E]/.test(t) ? "=?UTF-8?B?" + btoa(String.fromCharCode(...new TextEncoder().encode(t))) + "?=" : t;
+  const b64u = (t: string) => btoa(String.fromCharCode(...new TextEncoder().encode(t)));
+  const wrap = (t: string) => t.replace(/.{76}/g, "$&\r\n");
+  const files = ((b.files ?? []) as Row[]).filter((f) => s(f.data)).slice(0, 10); // attachments: { name, type, data (base64) }
+  if (files.reduce((a, f) => a + s(f.data).length * 0.75, 0) > 18e6) return { ok: false, error: "Attachments are too big (18 MB at most)." };
+  const head = ["From: Australian Martial Arts <" + GMAIL_BOX + ">", "To: " + to, ...(s(b.cc).trim() ? ["Cc: " + s(b.cc).trim()] : []), "Subject: " + enc(subject || "(no subject)"),
+    ...(s(b.inReplyTo) ? ["In-Reply-To: " + s(b.inReplyTo), "References: " + (s(b.refs) ? s(b.refs) + " " : "") + s(b.inReplyTo)] : []), "MIME-Version: 1.0"];
+  const bnd = "amaos" + Date.now().toString(36);
+  const lines = !files.length ? [...head, "Content-Type: text/plain; charset=UTF-8", "Content-Transfer-Encoding: base64", "", wrap(b64u(body))]
+    : [...head, 'Content-Type: multipart/mixed; boundary="' + bnd + '"', "", "--" + bnd, "Content-Type: text/plain; charset=UTF-8", "Content-Transfer-Encoding: base64", "", wrap(b64u(body)),
+      ...files.flatMap((f) => { const nm = s(f.name).replace(/["\r\n]/g, "") || "file"; return ["--" + bnd, "Content-Type: " + (s(f.type) || "application/octet-stream") + '; name="' + enc(nm) + '"', "Content-Transfer-Encoding: base64", 'Content-Disposition: attachment; filename="' + enc(nm) + '"', "", wrap(s(f.data).replace(/\s/g, ""))]; }),
+      "--" + bnd + "--"];
+  const u8 = new TextEncoder().encode(lines.join("\r\n")); let bin = ""; for (let i = 0; i < u8.length; i += 32768) bin += String.fromCharCode(...u8.subarray(i, i + 32768)); // big attachments: in chunks
+  const raw = btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  return raw;
+}
+
 export async function gmail(me: { name: string; first: string; role: string }, b: Row): Promise<Row> {
   const op = s(b.op);
   try {
@@ -113,23 +133,11 @@ export async function gmail(me: { name: string; first: string; role: string }, b
     if (op === "send") {
       const to = s(b.to).trim(), subject = s(b.subject).trim(), body = s(b.body).trim();
       if (!to || !body) return { ok: false, error: "Add who it's to and the message." };
-      const enc = (t: string) => /[^\x20-\x7E]/.test(t) ? "=?UTF-8?B?" + btoa(String.fromCharCode(...new TextEncoder().encode(t))) + "?=" : t;
-      const b64u = (t: string) => btoa(String.fromCharCode(...new TextEncoder().encode(t)));
-      const wrap = (t: string) => t.replace(/.{76}/g, "$&\r\n");
-      const files = ((b.files ?? []) as Row[]).filter((f) => s(f.data)).slice(0, 10); // attachments: { name, type, data (base64) }
-      if (files.reduce((a, f) => a + s(f.data).length * 0.75, 0) > 18e6) return { ok: false, error: "Attachments are too big (18 MB at most)." };
-      const head = ["From: Australian Martial Arts <" + GMAIL_BOX + ">", "To: " + to, ...(s(b.cc).trim() ? ["Cc: " + s(b.cc).trim()] : []), "Subject: " + enc(subject || "(no subject)"),
-        ...(s(b.inReplyTo) ? ["In-Reply-To: " + s(b.inReplyTo), "References: " + (s(b.refs) ? s(b.refs) + " " : "") + s(b.inReplyTo)] : []), "MIME-Version: 1.0"];
-      const bnd = "amaos" + Date.now().toString(36);
-      const lines = !files.length ? [...head, "Content-Type: text/plain; charset=UTF-8", "Content-Transfer-Encoding: base64", "", wrap(b64u(body))]
-        : [...head, 'Content-Type: multipart/mixed; boundary="' + bnd + '"', "", "--" + bnd, "Content-Type: text/plain; charset=UTF-8", "Content-Transfer-Encoding: base64", "", wrap(b64u(body)),
-          ...files.flatMap((f) => { const nm = s(f.name).replace(/["\r\n]/g, "") || "file"; return ["--" + bnd, "Content-Type: " + (s(f.type) || "application/octet-stream") + '; name="' + enc(nm) + '"', "Content-Transfer-Encoding: base64", 'Content-Disposition: attachment; filename="' + enc(nm) + '"', "", wrap(s(f.data).replace(/\s/g, ""))]; }),
-          "--" + bnd + "--"];
-      const u8 = new TextEncoder().encode(lines.join("\r\n")); let bin = ""; for (let i = 0; i < u8.length; i += 32768) bin += String.fromCharCode(...u8.subarray(i, i + 32768)); // big attachments: in chunks
-      const raw = btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+      const rr = buildRaw(b); if (typeof rr !== "string") return rr; const raw = rr;
       const r = await g("/messages/send", { method: "POST", body: JSON.stringify({ raw, ...(s(b.threadId) ? { threadId: s(b.threadId) } : {}) }) });
       if (s(b.threadId)) await sql`update ama_os.email_threads set last_in = false, last_at = now(), n = n + 1, handler = case when handler = '' then ${me.name} else handler end, handler_at = coalesce(handler_at, now()) where id = ${s(b.threadId)}`.catch(() => {});
       await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, '', ${me.role}, 'email sent', ${sql.json({ to, subject, thread: s(b.threadId) } as never)})`.catch(() => {});
+      if (s(b.draftId)) { const W = await import("./emailwork.ts"); await W.draftDelete(s(b.draftId)).catch(() => {}); }
       return { ok: true, id: s(r.id) };
     }
     if (op === "suggest") { const W = await import("./emailwork.ts"); return await W.suggested(me, s(b.id), () => gmail(me, { op: "draft", id: b.id }) as Promise<Row>); }

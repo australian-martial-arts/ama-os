@@ -60,8 +60,8 @@
   function list(more, quiet) {
     if (!more || quiet) { S.items = []; S.next = ''; }
     S.busy = true; if (!quiet) drawList(); counts();
-    var req = S.tag ? API({ op: 'queue', tag: S.tag === 'mine' ? '' : S.tag, who: S.tag === 'mine' ? 'me' : '' }) : API({ op: 'list', box: S.box, q: S.q, page: more && !quiet ? S.next : '' });
-    if (S.tag) sync();
+    var req = S.tag === 'drafts' ? API({ op: 'drafts' }) : S.tag ? API({ op: 'queue', tag: S.tag === 'mine' ? '' : S.tag, who: S.tag === 'mine' ? 'me' : '' }) : API({ op: 'list', box: S.box, q: S.q, page: more && !quiet ? S.next : '' });
+    if (S.tag && S.tag !== 'drafts') sync();
     req.then(function (j) {
       S.busy = false; if (!j || !j.ok) { if (!S.open) shell('<p class="msg err">' + esc((j && j.error) || 'Couldn\'t load.') + '</p>'); return; }
       if (j.tags) S.labels = j.tags;
@@ -86,6 +86,7 @@
       '<input id="emQ" placeholder="Search email (name, subject, words)" value="' + esc(S.q) + '"><button type="button" class="chip" id="emTpls">Templates and automatic emails</button></div>' +
       '<div class="em-q"><button type="button" class="chip" data-tag="waiting" aria-pressed="' + (S.tag === 'waiting') + '"><span class="em-wt"></span> Waiting for a reply<b>' + (C.waiting || 0) + '</b></button>' +
       '<button type="button" class="chip" data-tag="mine" aria-pressed="' + (S.tag === 'mine') + '">I\'m handling<b>' + (C.mine || 0) + '</b></button>' +
+      '<button type="button" class="chip" data-tag="drafts" aria-pressed="' + (S.tag === 'drafts') + '">Drafts<b>' + (C.drafts || 0) + '</b></button>' +
       Object.keys(S.labels).filter(function (k) { return (C.tags || {})[k]; }).map(function (k) { return '<button type="button" class="chip" data-tag="' + k + '" aria-pressed="' + (S.tag === k) + '">' + esc(S.labels[k]) + '<b>' + C.tags[k] + '</b></button>'; }).join('') + '</div>';
     if (S.tagError && !S.tag) h += '<p class="msg err" style="margin:0 0 10px">The AI couldn\'t sort these emails just now (' + esc(S.tagError) + '). Tags will appear on the next try.</p>';
     if (S.tag === 'waiting') h += '<p class="note" style="margin:-4px 0 10px">Emails in the inbox where the last message is theirs, oldest first' + (C.oldestHours ? ' (the oldest has waited ' + C.oldestHours + ' working hours)' : '') + '. Press Done when it\'s sorted.</p>';
@@ -107,7 +108,7 @@
     var tp = S.el.querySelector('#emTpls'); if (tp) tp.onclick = function () { if (typeof window.AMAOS_GO === 'function') window.AMAOS_GO('emtpl'); else location.hash = '#/emtpl'; };
     S.el.querySelector('#emNew').onclick = function () { S.compose = { to: '', subject: '', body: sig() }; drawList(); };
     var m = S.el.querySelector('#emMore'); if (m) m.onclick = function () { list(true); };
-    Array.prototype.forEach.call(S.el.querySelectorAll('[data-th]'), function (r) { r.onclick = function (e) { if (e.target.closest('[data-star]') || e.target.closest('[data-sel]')) return; openThread(r.dataset.th); };
+    Array.prototype.forEach.call(S.el.querySelectorAll('[data-th]'), function (r) { r.onclick = function (e) { if (e.target.closest('[data-star]') || e.target.closest('[data-sel]')) return; var dr = /^draft:(\d+)$/.exec(r.dataset.th); if (dr) openDraft(+dr[1]); else openThread(r.dataset.th); };
       var t = 0; r.onmouseenter = function () { t = setTimeout(function () { prefetch(r.dataset.th); }, 150); }; r.onmouseleave = function () { clearTimeout(t); }; });
     Array.prototype.forEach.call(S.el.querySelectorAll('[data-sel]'), function (c) { c.onchange = function () { if (c.checked) S.sel[c.dataset.sel] = 1; else delete S.sel[c.dataset.sel]; drawList(); }; });
     Array.prototype.forEach.call(S.el.querySelectorAll('[data-bulk]'), function (b) { b.onclick = function () { var a = b.dataset.bulk;
@@ -123,17 +124,26 @@
       S.sel = {}; if (S.cur >= S.items.length) S.cur = S.items.length - 1; drawList(); counts(); }); }
   /* Opening is instant: the conversation is fetched while the pointer rests on it (without marking it read). */
   function prefetch(id) { if (S.cache[id]) return; S.cache[id] = API({ op: 'thread', id: id, peek: true }).then(function (j) { if (!j || !j.ok) delete S.cache[id]; return j; }, function () { delete S.cache[id]; return null; }); }
+  /* A new email saved as a draft (not a reply): opens it in the box above the list. */
+  function openDraft(n) { API({ op: 'draftbyid', draftId: n }).then(function (r) { if (!r || !r.ok) { alert((r && r.error) || 'Couldn\'t open it.'); list(); return; }
+    var d = r.draft; S.compose = { to: d.to, cc: d.cc, subject: d.subject, body: d.body, threadId: d.threadId, inReplyTo: d.inReplyTo, refs: d.refs, draftId: d.draftId, savedAt: d.at, by: d.mine ? '' : d.by };
+    if (d.threadId) openThread(d.threadId); else { drawList(); window.scrollTo(0, 0); } }); }
   function staffFirst() { return (S.st && S.st.staff) || ''; }
   function sig() { return '\n\nKind regards,\n' + staffFirst() + '\nAustralian Martial Arts'; }
 
   function openThread(id) {
-    S.open = id; S.th = null; S.compose = null; S.work = null; S.ins = null; S.sug = null; S.fam = undefined; shell('<p class="note">Opening…</p>');
+    S.open = id; S.th = null; if (S.compose && S.compose.threadId !== id) S.compose = null; S.work = null; S.ins = null; S.sug = null; S.fam = undefined; shell('<p class="note">Opening…</p>');
     var pre = S.cache[id]; delete S.cache[id];
     (pre ? pre.then(function (j) { if (j && j.ok) { var it0 = S.items.filter(function (x) { return x.id === id; })[0]; if (it0 && it0.unread) API({ op: 'modify', id: id, action: 'read' }); } return j && j.ok ? j : API({ op: 'thread', id: id }); }) : API({ op: 'thread', id: id })).then(function (j) {
       if (S.open !== id) return;
       S.cur = S.items.map(function (x) { return x.id; }).indexOf(id);
       if (!j || !j.ok) { shell('<p class="msg err">' + esc((j && j.error) || 'Couldn\'t open it.') + '</p><button type="button" class="chip" id="emBack">Back</button>'); S.el.querySelector('#emBack').onclick = back; return; }
-      S.th = j; S.fam = j.family || null; var it = S.items.filter(function (x) { return x.id === id; })[0]; if (it) it.unread = false; drawThread();
+      S.th = j; S.fam = j.family || null; var it = S.items.filter(function (x) { return x.id === id; })[0]; if (it) it.unread = false; S.other = null;
+      if (S.compose && S.compose.threadId !== id) S.compose = null; drawThread();
+      // A saved draft for this email: yours opens straight away; someone else's is offered on the right.
+      if (!S.compose) API({ op: 'draftget', threadId: id }).then(function (r) { if (S.open !== id || S.compose || !r || !r.ok || !r.draft) return; var d = r.draft;
+        if (d.mine) { S.compose = { to: d.to, cc: d.cc, subject: d.subject, body: d.body, threadId: id, inReplyTo: d.inReplyTo, refs: d.refs, draftId: d.draftId, savedAt: d.at }; drawThread(); }
+        else { S.other = d; drawSide(); } });
       API({ op: 'work', id: id }).then(function (w) { if (S.open !== id || !w || !w.ok) return; S.work = w; if (w.tags) S.labels = w.tags; drawSide(); });
       API({ op: 'insight', id: id, email: j.email }).then(function (r) { if (S.open !== id) return; S.ins = r && r.ok ? r.insight : { error: (r && r.error) || 'No answer' }; drawSide();
         if (S.ins && !S.ins.error && ['system', 'spam', 'supplier'].indexOf(S.ins.tag) < 0) { S.sug = { busy: true }; drawSide(); suggest(id); } });
@@ -193,6 +203,7 @@
       if ((I.quick || []).length) h += '<h4 style="margin-top:12px">Quick replies</h4><div class="acts" style="margin-top:0">' + I.quick.slice(0, 3).map(function (q, i) { return '<button type="button" class="chip" data-quick="' + i + '" title="' + esc(q.text) + '">' + esc(q.label) + '</button>'; }).join('') + '</div>';
     }
     h += '</div>';
+    if (S.other && !S.compose) h += '<div class="em-card" style="border-color:#e0a800"><h4>Draft reply</h4><b>' + esc(first(S.other.by)) + '</b> started a reply (' + esc(longWhen(S.other.at)) + ').<div style="white-space:pre-wrap;font-size:13px;max-height:120px;overflow:auto;margin-top:6px;color:#555">' + esc(String(S.other.body).slice(0, 400)) + '</div><div class="acts"><button type="button" class="btn" style="width:auto;padding:7px 14px" id="emOther">Open their draft</button></div></div>';
     if (S.sug) h += '<div class="em-card" style="border-color:#9bc4a8"><h4>Suggested reply</h4>' + (S.sug.busy ? '<small>Writing a reply using the family\'s details…</small>' : S.sug.error ? '<small>' + esc(S.sug.error) + '</small>' :
       '<div style="white-space:pre-wrap;font-size:13.5px;line-height:1.45;max-height:260px;overflow:auto">' + esc(S.sug.text).replace(/\[check:[^\]]*\]/g, function (m) { return '<mark>' + m + '</mark>'; }) + '</div><div class="acts"><button type="button" class="btn" style="width:auto;padding:7px 14px" id="emSugUse">Use this reply</button><button type="button" class="chip" id="emSugNew">Write another</button></div><small>Read it and fill in anything highlighted before sending.</small>') + '</div>';
     h += '<div class="em-card"><h4>Who\'s on it</h4>';
@@ -213,6 +224,7 @@
     var ng = el.querySelector('#emNoteGo'); if (ng) ng.onclick = function () { var t = el.querySelector('#emNote').value.trim(); if (!t) return; ng.disabled = true; API({ op: 'note', id: S.th.id, text: t }).then(reload); };
     Array.prototype.forEach.call(el.querySelectorAll('[data-quick]'), function (b) { b.onclick = function () { var q = I.quick[+b.dataset.quick]; S.compose = null; startReply(fill(q.text) + sig()); }; });
     if (W && W.replying) el.insertAdjacentHTML('afterbegin', '<div class="em-card" style="border-color:#b3261e"><b style="color:#b3261e">' + esc(W.replying) + ' is replying to this right now.</b><br><small>Check with them before you reply too.</small></div>');
+    var ob = el.querySelector('#emOther'); if (ob) ob.onclick = function () { var d = S.other; S.compose = { to: d.to, cc: d.cc, subject: d.subject, body: d.body, threadId: d.threadId, inReplyTo: d.inReplyTo, refs: d.refs, draftId: d.draftId, savedAt: d.at, by: d.by }; S.other = null; drawThread(); var c = S.el.querySelector('#emCmp'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
     var su = el.querySelector('#emSugUse'); if (su) su.onclick = function () { S.compose = null; startReply(S.sug.text); };
     var sn = el.querySelector('#emSugNew'); if (sn) sn.onclick = function () { var id = S.th.id; S.sug = { busy: true }; drawSide(); API({ op: 'draft', id: id }).then(function (r) { if (S.open !== id) return; S.sug = r && r.ok ? { text: r.text } : { error: (r && r.error) || 'The AI didn\'t answer.' }; drawSide(); }); };
     var air = el.querySelector('#emAiR'); if (air) air.onclick = function () { startReply(''); var d = S.el.querySelector('#emDraft'); if (d) d.click(); };
@@ -241,7 +253,8 @@
       '<div class="em-files">' + S.files.map(function (f, i) { return '<span class="chip">' + esc(f.name) + ' (' + Math.max(1, Math.round(f.size / 1024)) + ' KB) <a href="#" data-rmf="' + i + '" title="Remove">×</a></span>'; }).join('') + '<label class="chip" style="cursor:pointer">Attach files<input type="file" id="emFile" multiple hidden></label></div>' +
       (c.threadId ? '<input id="emHint" placeholder="Optional: what the AI reply should say (e.g. offer Tuesday 4pm instead)" value="' + esc(c.hint || '') + '">' : '') +
       '<div class="em-row"><button type="button" class="btn" id="emSend" style="width:auto;padding:9px 18px">Send</button>' + (c.threadId ? '<button type="button" class="chip" id="emDraft">Draft a reply with AI</button>' : '') +
-      '<button type="button" class="chip" id="emCancel">Cancel</button><span class="note" id="emMsg">Sends from info@australianmartialarts.com.au, signed by you.</span></div></div>';
+      '<button type="button" class="chip" id="emCancel" title="Close the box; the draft is kept">Close</button>' + (c.draftId ? '<button type="button" class="chip" id="emDiscard">Discard draft</button>' : '') +
+      '<span class="note" id="emSaved">' + (c.savedAt ? (c.by ? esc(first(c.by)) + '\'s draft, saved ' : 'Draft saved ') + esc(longWhen(c.savedAt)) : '') + '</span><span class="note" id="emMsg">Sends from info@australianmartialarts.com.au, signed by you.</span></div></div>';
   }
   function groupOpts(T) { var by = {}; T.forEach(function (t) { (by[t.section] = by[t.section] || []).push(t); });
     return Object.keys(by).map(function (k) { return '<optgroup label="' + esc(k) + '">' + by[k].map(function (t) { return '<option value="' + esc(t.key) + '">' + esc(t.name) + '</option>'; }).join('') + '</optgroup>'; }).join(''); }
@@ -256,14 +269,25 @@
     Array.prototype.forEach.call(S.el.querySelectorAll('[data-rmf]'), function (a) { a.onclick = function (e) { e.preventDefault(); S.files.splice(+a.dataset.rmf, 1); if (S.open) drawThread(); else drawList(); }; });
     if (!S.tpls) API({ op: 'tpl', a: 'list' }).then(function (j) { S.tpls = j && j.ok ? j.items.filter(function (t) { return t.status === 'approved'; }) : []; var sel = S.el.querySelector('#emTpl'); if (sel) sel.innerHTML = '<option value="">' + (S.tpls.length ? 'Start from a template…' : 'No approved templates yet') + '</option>' + groupOpts(S.tpls); });
     var keep = function () { S.compose.to = S.el.querySelector('#emTo').value; S.compose.cc = S.el.querySelector('#emCc').value; S.compose.subject = S.el.querySelector('#emSub').value; S.compose.body = S.el.querySelector('#emBody').value; var hi = S.el.querySelector('#emHint'); if (hi) S.compose.hint = hi.value; };
-    box.oninput = keep;
+    /* Saved as you type (2 seconds after you stop), in AMA OS and in Gmail's Drafts. */
+    var save = function () { clearTimeout(S.saveT); S.saveT = setTimeout(function () { var c = S.compose; if (!c || !(String(c.body || '').replace(sig(), '').trim() || c.subject && !c.threadId)) return;
+      var sv = S.el.querySelector('#emSaved'); if (sv) sv.textContent = 'Saving draft…';
+      API({ op: 'draftsave', draftId: c.draftId || 0, to: c.to, cc: c.cc, subject: c.subject, body: c.body, threadId: c.threadId || '', inReplyTo: c.inReplyTo || '', refs: c.refs || '' }).then(function (r) {
+        if (!r || !r.ok || S.compose !== c) return; c.draftId = r.draftId; c.savedAt = r.at; c.by = ''; var sv2 = S.el.querySelector('#emSaved'); if (sv2) sv2.textContent = 'Draft saved ' + longWhen(r.at);
+        if (!S.el.querySelector('#emDiscard')) { var cb = S.el.querySelector('#emCancel'); if (cb) { cb.insertAdjacentHTML('afterend', '<button type="button" class="chip" id="emDiscard">Discard draft</button>'); wireDiscard(); } } }); }, 2000); };
+    S.saveNow = save;
+    box.oninput = function () { keep(); save(); };
+    var wireDiscard = function () { var dz = S.el.querySelector('#emDiscard'); if (dz) dz.onclick = function () { if (!confirm('Discard this draft? It can\'t be got back.')) return; var c = S.compose; clearTimeout(S.saveT);
+      if (c && c.draftId) API({ op: 'draftdel', draftId: c.draftId }); S.compose = null; S.files = []; presence(false); counts(); if (S.tag === 'drafts') list(); else if (S.open) drawThread(); else drawList(); }; };
+    wireDiscard();
     S.el.querySelector('#emTpl').onchange = function () { var v = this.value, t = (S.tpls || []).filter(function (x) { return x.key === v; })[0]; if (!t) return; keep();
       if (S.compose.body.replace(sig(), '').trim() && !confirm('Replace what you\'ve written with this template?')) { this.value = ''; return; }
       S.compose.body = fill(t.text); if (t.subject && !S.compose.threadId) S.compose.subject = fill(t.subject); S.el.querySelector('#emBody').value = S.compose.body; S.el.querySelector('#emSub').value = S.compose.subject;
-      S.el.querySelector('#emMsg').textContent = 'Template added: fill in anything in [check: …], then send.'; };
-    S.el.querySelector('#emCancel').onclick = function () { S.compose = null; S.files = []; presence(false); if (S.open) drawThread(); else drawList(); };
+      S.el.querySelector('#emMsg').textContent = 'Template added: fill in anything in [check: …], then send.'; save(); };
+    S.el.querySelector('#emCancel').onclick = function () { keep(); var c = S.compose; clearTimeout(S.saveT); if (c && (String(c.body || '').replace(sig(), '').trim())) { S.compose = c; S.saveT = 0; API({ op: 'draftsave', draftId: c.draftId || 0, to: c.to, cc: c.cc, subject: c.subject, body: c.body, threadId: c.threadId || '', inReplyTo: c.inReplyTo || '', refs: c.refs || '' }).then(function () { counts(); }); }
+      S.compose = null; S.files = []; presence(false); if (S.open) drawThread(); else drawList(); };
     var d = S.el.querySelector('#emDraft'); if (d) d.onclick = function () { keep(); d.disabled = true; d.textContent = 'Writing…';
-      API({ op: 'draft', id: S.compose.threadId, hint: S.compose.hint || '' }).then(function (r) { d.disabled = false; d.textContent = 'Draft a reply with AI'; if (r && r.ok) { S.compose.body = r.text; S.el.querySelector('#emBody').value = r.text; S.el.querySelector('#emMsg').textContent = 'AI draft using the family\'s details: read it, fill in anything in [check: …], then send.'; } else alert((r && r.error) || 'The AI didn\'t answer.'); }); };
+      API({ op: 'draft', id: S.compose.threadId, hint: S.compose.hint || '' }).then(function (r) { d.disabled = false; d.textContent = 'Draft a reply with AI'; if (r && r.ok) { S.compose.body = r.text; S.el.querySelector('#emBody').value = r.text; save(); S.el.querySelector('#emMsg').textContent = 'AI draft using the family\'s details: read it, fill in anything in [check: …], then send.'; } else alert((r && r.error) || 'The AI didn\'t answer.'); }); };
     S.el.querySelector('#emSend').onclick = function () { keep(); var c = S.compose, m = S.el.querySelector('#emMsg');
       if (/\[check:/i.test(c.body) || /\[check:/i.test(c.subject)) { m.innerHTML = '<span style="color:#b3261e">Fill in the [check: …] parts first.</span>'; return; }
       if (/\{(first|child|school|staff)\}/.test(c.body)) { m.innerHTML = '<span style="color:#b3261e">Replace the {…} parts first.</span>'; return; }
@@ -274,7 +298,8 @@
       var tick = setInterval(function () { left--; var x = bar.querySelector('b'); if (x) x.textContent = left; if (left <= 0) { clearInterval(tick); go(); } }, 1000);
       bar.querySelector('button').onclick = function () { clearInterval(tick); bar.remove(); b.disabled = false; m.textContent = 'Not sent. Change anything you like, then press Send again.'; };
       function go() { bar.querySelector('span').textContent = 'Sending…'; bar.querySelector('button').remove(); m.textContent = 'Sending…';
-      API({ op: 'send', to: c.to, cc: c.cc, subject: c.subject, body: c.body, threadId: c.threadId, inReplyTo: c.inReplyTo, refs: c.refs, files: files }).then(function (r) {
+      clearTimeout(S.saveT);
+      API({ op: 'send', to: c.to, cc: c.cc, subject: c.subject, body: c.body, threadId: c.threadId, inReplyTo: c.inReplyTo, refs: c.refs, files: files, draftId: c.draftId || 0 }).then(function (r) {
         bar.remove();
         if (r && r.ok) { var t = c.threadId; S.compose = null; S.files = []; presence(false); if (t) openThread(t); else { S.box = 'sent'; S.tag = ''; list(); } } else { b.disabled = false; m.innerHTML = '<span style="color:#b3261e">' + esc((r && r.error) || 'Not sent.') + '</span>'; } }, function () { bar.remove(); b.disabled = false; m.innerHTML = '<span style="color:#b3261e">Not sent: no connection. Try again.</span>'; }); } };
   }
