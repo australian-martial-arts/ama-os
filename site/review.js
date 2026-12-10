@@ -174,4 +174,6 @@
     API({ op: 'list' }).then(function (j) { if (!j || !j.ok) { el.innerHTML = '<h2 class="sec">Staff reviews</h2><p class="msg err">' + esc((j && j.error) || 'Couldn\'t load staff.') + '</p>'; return; } S.staff = j.staff; shell(); })
       .catch(function () { el.innerHTML = '<p class="msg err">Couldn\'t reach AMA OS. Please try again.</p>'; });
   } };
+  // opened before this file finished loading (deep link to #/review): open it now
+  var t0 = document.getElementById('tabRev'); if (t0 && !t0.hidden && !t0.querySelector('.rv-wrap')) window.AMA_REVIEW.open(t0);
 })();
