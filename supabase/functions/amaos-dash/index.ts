@@ -309,7 +309,7 @@ async function find(q: string, money: boolean) {
 /* Scheduled refresh (GitHub Actions every 5 minutes, key read from the database): does all the slow work so screens open instantly.
    what: "efc" (one school), "trials" (GHL), "dash" (both home page versions). */
 async function refresh(what: string, school: string) {
-  if (what === "email") { const W = await import("../_shared/emailwork.ts"); return await W.emailScan(); } // 10 Dec 2026: the info@ queue, every 5 minutes
+  if (what === "email") { try { const F = await import("../_shared/fixups.ts"); await F.runFixups(); } catch (e) { console.log("fixups " + String(e).slice(0, 100)); } const W = await import("../_shared/emailwork.ts"); return await W.emailScan(); } // 10 Dec 2026: the info@ queue, every 5 minutes
   if (what === "efc") return await pullSchool(EFC_SCHOOLS.includes(school) ? school : "Marrickville");
   if (what === "hubwarm") {
     // 27 Nov 2026 (Mark: "far too slow to load"): keeps EVERY screen of each preview person ready, so it opens at once (7am to 9pm).
@@ -550,7 +550,8 @@ Deno.serve(async (req) => {
       const hrs = Math.min(72, Math.max(1, Number((b as unknown as { hours?: number }).hours) || 3));
       const rows = await sql`select tag, count(*)::int as n, round(avg(ms))::int as avg, max(ms)::int as max, max(at) as last, string_agg(distinct who, ', ') as who from ama_os.slow_log where at > now() - (${hrs} || ' hours')::interval group by tag order by max(ms) desc limit 60`;
       const recent = await sql`select at, tag, ms, who from ama_os.slow_log order by at desc limit 40`;
-      return json({ ok: true, hours: hrs, rows, recent });
+      const fixes = await sql`select key, data, at from ama_os.cache where key like 'fix\_%' order by at desc limit 5`.catch(() => []);
+      return json({ ok: true, hours: hrs, rows, recent, fixes });
     }
     if (b.act === "email") { // 10 Dec 2026 (Mark): the info@ inbox in AMA OS, for front desk and management
       if (!(HUB_PREVIEW.includes(me.first) || ["owner", "full", "admin", "junior"].includes(String(me.role)))) return json({ ok: false, error: "Email is for the front desk and management." }, 403);
