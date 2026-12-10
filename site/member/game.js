@@ -168,6 +168,20 @@
     '.dq-path{border-radius:22px;border:1px solid #ffffff14;background:radial-gradient(#ffffff10 1px,transparent 1.6px) 0 0/22px 22px,linear-gradient(#27226a,#15153c)}' +
     '.dq-lv{box-shadow:0 5px 0 #08081c,inset 0 -4px 0 #0002;background:linear-gradient(#6cb8ff,#3a8af0)}.dq-lv.done{background:linear-gradient(#5fe39a,#2bb466)}.dq-lv.lk{background:#25255a;box-shadow:0 4px 0 #08081c}.dq-lv.q{background:linear-gradient(#b08cff,#7d4ef0)}.dq-lv.b{background:linear-gradient(#ff7a70,#e0352c)}.dq-lv.bk{background:linear-gradient(#e89a4f,#c4661c)}.dq-lv.cur{background:linear-gradient(#fff08a,#ffc83d)}' +
     '.dq-info{display:flex;gap:10px;align-items:center;background:#ffffff0c;border:1px solid #ffffff14;border-radius:18px;padding:10px 14px;font-size:13px;color:var(--sub);margin:12px 0 4px}.dq-info b{color:var(--ink)}.dq-info .k{font-size:28px;flex:none}' +
+    /* 10 Dec 2026 (Tate): golden keys: doors on the map, chests, bridge, a special for one fight, a second chance in Dojo Rush */
+    '.dq-info .dq-btn{flex:none;margin-left:auto;padding:8px 14px;font-size:14px}.dq-kn{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:#3a2400;color:#ffd75a;font:800 13px/1 system-ui;margin-left:6px}' +
+    '.dq-rib{position:relative;z-index:3}.dq-door{position:absolute;transform:translate(-50%,-50%);width:34px;height:42px;border-radius:17px 17px 5px 5px;border:0;padding:0;background:linear-gradient(#ffe684,#d99a14);box-shadow:0 4px 0 #6b4300,0 0 18px #ffc83d88;display:grid;place-items:center;font-size:18px;z-index:2;color:#3a2400}' +
+    '.dq-door:before{content:"";position:absolute;inset:5px 6px 3px;border-radius:12px 12px 3px 3px;border:2px solid #8a5a0055}.dq-door.open{animation:dqDoor 1.6s ease-in-out infinite;background:linear-gradient(#fff3b0,#ffc83d)}.dq-door.won{background:linear-gradient(#ffe684,#b9860f);opacity:.9}' +
+    '.dq-door.won:after{content:"\\2713";position:absolute;right:-6px;top:-6px;width:20px;height:20px;border-radius:50%;background:#2bb466;color:#fff;font:900 12px/20px system-ui}' +
+    '@keyframes dqDoor{50%{box-shadow:0 4px 0 #6b4300,0 0 30px #ffe684}}' +
+    '.dq-ku{display:flex;gap:12px;align-items:center;text-align:left;background:#ffffff0d;border:1px solid #ffffff17;border-radius:16px;padding:10px 12px;margin:8px 0}.dq-ku .e{font-size:28px;flex:none;width:36px;text-align:center}.dq-ku div{flex:1;font-size:13px;color:var(--sub)}.dq-ku b{display:block;color:var(--ink);font-size:15px}.dq-ku .dq-btn{flex:none;padding:8px 12px;font-size:13px}' +
+    '.dq-mvc{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.dq-mvc button{padding:6px 10px!important;border-radius:999px!important;font-size:12px!important;background:#ffffff14!important}' +
+    '.dq-chest{position:relative;width:150px;height:120px;margin:18px auto 6px}.dq-chest .bs,.dq-chest .ld{position:absolute;left:0;right:0;background:linear-gradient(#a8662a,#6e3d14);border:4px solid #ffc83d;box-shadow:inset 0 0 0 6px #0002}' +
+    '.dq-chest .bs{bottom:0;height:68px;border-radius:6px 6px 14px 14px}.dq-chest .ld{bottom:64px;height:46px;border-radius:40px 40px 6px 6px;transform-origin:50% 100%;transition:transform .45s cubic-bezier(.3,1.6,.5,1)}' +
+    '.dq-chest .bs:after{content:"";position:absolute;left:50%;top:-6px;width:22px;height:26px;margin-left:-11px;border-radius:4px;background:#ffc83d}.dq-chest.shk{animation:dqShk .12s linear 6}.dq-chest.op .ld{transform:translateY(-26px) rotate(-24deg)}' +
+    '.dq-chest .rays{position:absolute;left:50%;top:40%;width:260px;height:260px;margin:-130px 0 0 -130px;border-radius:50%;background:repeating-conic-gradient(#ffe68466 0 12deg,transparent 12deg 30deg);opacity:0;transform:scale(.3);transition:.6s}.dq-chest.op .rays{opacity:1;transform:scale(1);animation:dqSpin 6s linear infinite}' +
+    '@keyframes dqShk{25%{transform:rotate(-4deg)}75%{transform:rotate(4deg)}}@keyframes dqSpin{to{transform:rotate(360deg)}}' +
+    '.dq-prz{animation:dqZoom .4s cubic-bezier(.2,1.5,.4,1)}.dq-prz svg{width:140px;height:150px}.dq-trial{display:inline-block;margin:6px 0 0;padding:5px 12px;border-radius:999px;background:#ffc83d22;color:var(--gold);font-weight:800;font-size:12px}' +
     '.dq-pop{-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px);animation:dqFade .15s}.dq-pop>div{position:relative;background:linear-gradient(#302b7c,#1d1d50);border:2px solid #ffffff24;border-radius:26px;box-shadow:0 24px 60px #000b;animation:dqZoom .28s cubic-bezier(.2,1.5,.4,1)}' +
     '.dq-pop>div.rb{padding-top:0;margin-top:22px}.dq-rib{display:table;margin:-20px auto 6px;padding:9px 28px;border-radius:14px;font:26px/1 "Lilita One",system-ui,sans-serif;background:linear-gradient(#ff7166,#d1342a);box-shadow:0 4px 0 #7a1a14;text-shadow:0 2px 0 #0004}.dq-rib.gold{background:linear-gradient(#ffe684,#f5a623);color:#3a2400;box-shadow:0 4px 0 #a35f00;text-shadow:none}' +
     '.dq-xc{position:absolute;top:10px;right:10px;width:34px;height:34px;border-radius:50%;background:#0006!important;font:18px/1 system-ui;display:grid;place-items:center}' +
@@ -296,7 +310,7 @@
     const done = () => Object.keys(G.best).filter((k) => k.startsWith('level:')).length;
     const gameLvl = () => { let i = 0; LEVELS.forEach((l, k) => { if (done() >= l[1]) i = k; }); return i; };
     const lvl = () => Math.max(gameLvl(), o.starsLevel || 0);
-    const owns = (id) => G.owned.includes(id) || (G.shop[id] && !G.shop[id].c && !G.shop[id].needs) || (G.shop[id] && ((G.shop[id].needs === 'practice' && G.keys > 0) || (G.shop[id].needs === 'streak' && G.streak)));
+    const owns = (id) => G.owned.includes(id) || (G.shop[id] && !G.shop[id].c && !G.shop[id].needs) || (G.shop[id] && ((G.shop[id].needs === 'practice' && (G.keysEver || 0) > 0) || (G.shop[id].needs === 'streak' && G.streak)));
     const wearOf = (k) => { const id = G.wear && G.wear[k]; return id && G.shop[id] ? G.shop[id].v : null; };
     function charOf(id) {
       const c = CHARS.find((x) => x.id === id) || CHARS[0]; if (c.id !== 'you') return c;
@@ -331,7 +345,10 @@
 
     /* ---------- levels: endless, made from the world and the level number ---------- */
     function levelOf(w, n, kind) {
-      const r = rnd(w * 100003 + n * 7919 + (kind === 'bonus' ? 55 : kind === 'daily' ? 991 : 0));
+      const r = rnd(w * 100003 + n * 7919 + (kind === 'bonus' ? 55 : kind === 'daily' ? 991 : kind === 'door' ? 4242 : 0));
+      if (kind === 'door') { const sty = ['counter', 'rusher', 'blocker', 'speedy', 'tank'][(n / 10 + w) % 5]; // a golden door's guardian: a champion-strength fight
+        return { w, n, kind, quiz: false, d: Math.min(.94, .25 + w * .07 + Math.min(n, 400) * .0022), name: 'Golden Guardian ' + NAMES[Math.floor(r() * NAMES.length)], dummy: false, boss: false, big: true, twist: '', style: sty,
+          hp: Math.round(135 * (sty === 'tank' ? 1.3 : sty === 'speedy' ? .8 : 1)), gi: '#8a6410', belt: Math.min(8, w + 1), coins: 60, seed: r }; }
       const boss = kind === 'boss', big = kind === 'level' && n % 25 === 0, quiz = kind === 'level' && n % 7 === 0 && !big, target = kind === 'level' && n % 10 === 0 && !big;
       const d = Math.min(.94, (kind === 'bonus' ? .2 : .1) + w * .07 + Math.min(n, 400) * .0022 + (boss ? .25 : big ? .12 : 0));
       // 9 Dec 2026: a twist every third level (bonus and daily levels always have one), and a fighting style for (nearly) every opponent
@@ -352,8 +369,8 @@
       const rsT = local.rs && local.rs.st ? local.rs.st + ' stage' + (local.rs.st === 1 ? '' : 's') + ' cleared' : 'Waves of fighters. How far can you go?';
       stage.innerHTML = '<div class="dq-lobby" style="--wc:' + wc + '"><span class="dq-wname"><span class="dq-belt" style="background:' + wc + '"></span>' + BELTS[world][0] + ' World</span>' +
         '<div class="dq-hero"><div class="dq-plat"></div><svg viewBox="20 30 160 180">' + figSVG(me, 'idle', 0, 100, 205, 1, beltFor(me)) + '</svg></div>' +
-        '<button class="dq-playbtn' + (canPlay ? '' : ' wait') + '" id="dqGo">' + (canPlay ? 'PLAY' : 'NEXT CLASS') + '<small>' + (canPlay ? 'Level ' + cur + (levelOf(world, cur, 'level').quiz ? ' · Quiz' : '') : 'Come to class to open ' + G.rules.perClass + ' more levels') + '</small></button>' +
-        '<div class="dq-subrow"><span>' + esc(me.name) + '</span><span>&middot;</span><span>' + inWorld + ' of ' + open + ' levels done</span></div></div>' +
+        '<button class="dq-playbtn' + (canPlay ? '' : ' wait') + '" id="dqGo">' + (canPlay ? 'PLAY' : 'NEXT CLASS') + '<small>' + (canPlay ? 'Level ' + cur + (levelOf(world, cur, 'level').quiz ? ' · Quiz' : '') : 'Come to class to open ' + G.rules.perClass + ' more levels' + (G.keys ? ', or use a golden key' : '')) + '</small></button>' +
+        (trialSp ? '<span class="dq-trial">&#128273; ' + esc(MOVENAME[trialSp]) + ' ready for your next fight</span>' : '') + '<div class="dq-subrow"><span>' + esc(me.name) + '</span><span>&middot;</span><span>' + inWorld + ' of ' + open + ' levels done</span></div></div>' +
         '<div class="dq-modes">' + mode('daily', 'm-daily', '&#127919;', 'Daily challenge', dailyOpen ? 'A new fight every day. +40 coins' : 'Done! A new one tomorrow', dailyOpen ? 'NEW' : 'DONE', dailyOpen, !dailyOpen) +
           mode('rush', 'm-rush', '&#127754;', 'Dojo Rush', rsT + (local.rush && local.rush.score ? ' · best ' + local.rush.score : ''), 'WAVES', false, false) +
           (world === G.belt ? mode('boss', 'm-boss', '&#128121;', BELTS[world][0] + ' belt boss', bossOpen ? 'Beat it for real AMA Stars' : 'Beaten! Grade up for a new boss', bossOpen ? 'BOSS' : 'BEATEN', bossOpen, !bossOpen) : '') +
@@ -362,10 +379,12 @@
         (G.belt < 8 ? '<span class="dq-world" style="opacity:.5"><span class="dq-belt" style="background:' + BELTS[G.belt + 1][1] + '"></span>' + BELTS[G.belt + 1][0] + ' &#128274;</span>' : '') + '</div>' +
         '<div class="dq-sec"><button class="dq-rnd" id="dqPrev"' + (page ? '' : ' disabled') + ' aria-label="Earlier levels">&lsaquo;</button><div style="text-align:center"><h3>Levels ' + from + ' to ' + to + '</h3><p class="sub">' + BELTS[world][0] + ' belt: ' + esc(MEANING[world][1]) + '</p></div>' +
         '<button class="dq-rnd" id="dqNext"' + (page < maxPage ? '' : ' disabled') + ' aria-label="More levels">&rsaquo;</button></div>' + pathHtml(from, to, open, cur) +
-        '<div class="dq-info"><span class="k">&#128273;</span><div><b>' + open + ' levels open.</b> Every class opens ' + G.rules.perClass + ' more (' + G.classesHere + ' class' + (G.classesHere === 1 ? '' : 'es') + ' at this belt). A practice video gives a golden key' + (G.keys ? ' (you have ' + G.keys + ')' : '') + '.</div></div>';
-      $('dqGo').onclick = () => { if (!canPlay) return toast('Come to your next class to open ' + G.rules.perClass + ' more levels!'); lvPop(cur); };
+        '<div class="dq-info"><span class="k">&#128273;</span><div><b>' + open + ' levels open.</b> Every class opens ' + G.rules.perClass + ' more (' + G.classesHere + ' class' + (G.classesHere === 1 ? '' : 'es') + ' at this belt). When an instructor checks your practice video you get a golden key.</div><button class="dq-btn gold" id="dqKeys">&#128273; Keys<span class="dq-kn">' + (G.keys || 0) + '</span></button></div>';
+      $('dqKeys').onclick = keySheet;
+      $('dqGo').onclick = () => { if (!canPlay && G.keys) return keySheet(); if (!canPlay) return toast('Come to your next class to open ' + G.rules.perClass + ' more levels!'); lvPop(cur); };
       stage.querySelectorAll('[data-w]').forEach((b) => { b.onclick = () => { world = +b.dataset.w; page = 0; play(); }; });
       $('dqPrev').onclick = () => { page--; play(); }; $('dqNext').onclick = () => { page++; play(); };
+      stage.querySelectorAll('[data-door]').forEach((b) => { b.onclick = () => doorPop(+b.dataset.door); });
       stage.querySelectorAll('[data-lv]').forEach((b) => { b.onclick = () => { const n = +b.dataset.lv; if (n > open) return toast('Come to your next class to open ' + G.rules.perClass + ' more levels!'); lvPop(n); }; });
       const pj = stage.querySelector('.dq-lv.pop'); if (pj && scrollMe) setTimeout(() => pj.scrollIntoView({ block: 'center', behavior: 'smooth' }), 60); scrollMe = false; justWon = '';
       stage.querySelectorAll('[data-sp]').forEach((b) => { b.onclick = () => { const k = b.dataset.sp;
@@ -387,9 +406,60 @@
       return '<div class="dq-path" style="height:' + H + 'px"><svg class="ln" viewBox="0 0 100 ' + H + '" preserveAspectRatio="none">' + ln + '</svg>' +
         pts.map((pt, i) => { const n = from + i, L = levelOf(world, n, 'level'), key = 'level:' + world + ':' + n, b = G.best[key], lk = n > open;
           const cls = lk ? ' lk' : b ? ' done' : n === cur ? ' cur' : L.quiz ? ' q' : L.big ? ' b' : L.twist === 'boards' ? ' bk' : '';
-          const tag = lk ? '' : L.quiz ? 'Quiz' : L.dummy ? 'Targets' : L.big ? 'Champion' : L.twist ? TWISTS[L.twist].t : '';
+          const tag = lk || L.dummy ? '' : L.quiz ? 'Quiz' : L.dummy ? 'Targets' : L.big ? 'Champion' : L.twist ? TWISTS[L.twist].t : '';
           return '<button class="dq-lv dq-node' + cls + (key === justWon ? ' pop' : '') + '" style="left:' + pt[0] + '%;top:' + pt[1] + 'px" data-lv="' + n + '" aria-label="Level ' + n + (b ? ', beaten' : '') + '">' + (lk ? '&#128274;' : n) +
-            (b ? '<span class="ck">&#10003;</span><i>' + '&#9733;'.repeat(b) + '</i>' : '') + (tag ? '<span class="dq-tw">' + esc(tag) + '</span>' : '') + (n === cur && !lk ? meSvg : '') + '</button>'; }).join('') + '</div>';
+            (b ? '<span class="ck">&#10003;</span><i>' + '&#9733;'.repeat(b) + '</i>' : '') + (tag ? '<span class="dq-tw">' + esc(tag) + '</span>' : '') + (n === cur && !lk ? meSvg : '') + '</button>' + doorHtml(n, pt, lk); }).join('') + '</div>';
+    }
+    // 10 Dec 2026 (Tate): a golden door beside every 10th level. A golden key opens it: a guardian fight for +50 coins, and a treasure
+    // chest the first time you beat it.
+    const doorKey = (n) => world + ':' + n, doorOpen = (n) => (G.doors || []).includes(doorKey(n));
+    function doorHtml(n, pt, lk) {
+      if (n % 10 || lk) return ''; const won = G.best['door:' + world + ':' + n], op = doorOpen(n);
+      return '<button class="dq-door' + (won ? ' won' : op ? ' open' : '') + '" style="left:' + pt[0] + '%;top:' + (pt[1] + 56) + 'px" data-door="' + n + '" aria-label="Golden door ' + n / 10 + '">' + (op ? '&#10024;' : '&#128273;') + '</button>';
+    }
+    function doorPop(n) {
+      const op = doorOpen(n), won = G.best['door:' + world + ':' + n], L = levelOf(world, n, 'door'), me = charOf(local.fighter);
+      sheet('<span class="dq-rib gold">Golden door</span><button class="dq-xc" data-x="1" aria-label="Close">&#10005;</button>' +
+        '<div class="dq-vs"><svg viewBox="10 20 180 190">' + figSVG(me, 'idle', 0, 100, 205, 1, beltFor(me)) + '</svg><span>VS</span><svg viewBox="10 20 180 190" style="transform:scaleX(-1)">' + figSVG({ gi: L.gi, band: '#ffc83d' }, 'idle', .3, 100, 205, 1, L.belt) + '</svg></div>' +
+        '<p style="margin:2px 0 4px;font:19px/1.15 \'Lilita One\',system-ui,sans-serif">' + esc(L.name) + '</p>' +
+        '<p class="sub" style="margin:0 0 12px">' + (won ? 'You beat this guardian. Play again for coins.' : 'A tough guardian guards this door. Beat it for +50 coins and a treasure chest the first time.') + '</p>' +
+        (op ? '<button class="dq-btn gold big" data-go="1">Fight!</button>' : G.keys ? '<button class="dq-btn gold big" data-open="1">&#128273; Open with a key (you have ' + G.keys + ')</button>' : '<button class="dq-btn alt big" disabled>&#128273; You need a golden key</button><p class="sub" style="margin:10px 0 0;font-size:13px">Send a practice video in the Member Hub. When your instructor checks it, you get a key.</p>'),
+        async (b, d) => {
+          if (b.dataset.go) { d.remove(); startFight(L); }
+          if (b.dataset.open) { b.disabled = true; const r = await useKey('door', { world, level: n }); if (!r) { b.disabled = false; return; } G.doors = (G.doors || []).concat(doorKey(n)); d.remove(); play(); toast('The golden door is open!'); doorPop(n); }
+        });
+    }
+    async function useKey(use, extra) {
+      const r = await api('keyuse', Object.assign({ use }, extra || {})).catch(() => null);
+      if (r && r.ok && r.preview) { toast('Staff preview: no key is used.'); return r; }
+      if (r && r.ok) { G.keys = r.keys; if (r.worlds) G.worlds = r.worlds; after(r); return r; }
+      toast(r && r.error || 'No internet just now.'); return null;
+    }
+    let trialSp = null;
+    function keySheet() {
+      const n = G.keys || 0, lockedSp = Object.keys(MOVEBELT).filter((m) => MOVEBELT[m] > G.belt && MOVENAME[m]);
+      const row = (e, ttl, txt, btn) => '<div class="dq-ku"><span class="e">' + e + '</span><div><b>' + ttl + '</b>' + txt + '</div>' + (btn || '') + '</div>';
+      const kb = (k, t) => '<button class="dq-btn gold" data-k="' + k + '"' + (n ? '' : ' disabled') + '>' + t + '</button>';
+      sheet('<span class="dq-rib gold">&#128273; ' + n + ' golden key' + (n === 1 ? '' : 's') + '</span><button class="dq-xc" data-x="1" aria-label="Close">&#10005;</button>' +
+        '<p class="sub" style="margin:4px 0 8px;font-size:13px">Send a practice video in the Member Hub. When your instructor checks it, you get a golden key (one a week).</p>' +
+        row('&#127873;', 'Treasure chest', 'A rare uniform or headband you can’t buy, or a pile of coins.', kb('chest', 'Open')) +
+        row('&#127753;', 'Bridge', 'Open 5 more levels in your ' + BELTS[G.belt][0].toLowerCase() + ' belt world right now.', kb('bridge', '+5')) +
+        row('&#9889;', 'Try a special', 'Use any special for one fight, even one your belt hasn’t reached.' + (lockedSp.length ? '<div class="dq-mvc">' + lockedSp.map((m) => '<button data-tr="' + m + '"' + (n ? '' : ' disabled') + '>' + esc(MOVENAME[m]) + '</button>').join('') + '</div>' : ' Your belt has every special already!')) +
+        row('&#128682;', 'Golden doors', 'Every 10th level has a golden door on the map. Tap it to open it.') +
+        row('&#127754;', 'Dojo Rush', 'Knocked out? Use a key to keep going from the same wave.'),
+        async (b, d) => {
+          if (b.dataset.k === 'chest') { b.disabled = true; const r = await useKey('chest'); if (!r) return; d.remove(); chestShow(r.prize || { kind: 'coins', coins: 0 }, !!r.preview); }
+          if (b.dataset.k === 'bridge') { b.disabled = true; const r = await useKey('bridge'); if (!r) return; d.remove(); world = G.belt; if (!r.preview) { autoPage = true; toast('Bridge built: 5 more levels open!'); } play(); }
+          if (b.dataset.tr) { b.disabled = true; const m = b.dataset.tr, r = await useKey('trial', { move: m }); if (!r) return; trialSp = m; d.remove(); go('play'); toast(MOVENAME[m] + ' is ready for your next fight!'); }
+        });
+    }
+    function chestShow(p, preview) {
+      const you = charOf('you'), c = Object.assign({}, you, p.kind === 'gi' ? { gi: p.v } : p.kind === 'band' ? { band: p.v } : {});
+      const prize = p.item ? '<div class="dq-prz"><svg viewBox="10 20 180 190">' + figSVG(c, 'cheer', .5, 100, 205, 1, G.belt) + '</svg><p style="margin:0;font:22px/1.1 \'Lilita One\',system-ui,sans-serif;color:var(--gold)">' + esc(p.t) + '</p><p class="sub" style="margin:4px 0 12px">Only found in golden chests!</p><button class="dq-btn gold big" data-wr="' + p.item + '">Wear it</button></div>'
+        : '<div class="dq-prz"><p style="margin:10px 0 0;font:34px/1.1 \'Lilita One\',system-ui,sans-serif;color:var(--gold)"><span class="dq-ci">C</span> +' + (p.coins || 0) + '</p><p class="sub" style="margin:4px 0 12px">' + (preview ? 'Staff preview: nothing was saved.' : 'Coins for the shop!') + '</p><button class="dq-btn gold big" data-x="1">Great!</button></div>';
+      const d = sheet('<span class="dq-rib gold">Treasure chest</span><div class="dq-chest shk" id="dqCh"><div class="rays"></div><div class="bs"></div><div class="ld"></div></div><div id="dqPz" style="min-height:40px"><p class="sub">Opening…</p></div>',
+        async (b, d) => { if (b.dataset.wr) { const id = b.dataset.wr, r = await api('wear', { item: id }).catch(() => null); if (r && r.ok) { G.wear = Object.assign({}, G.wear, { [G.shop[id].kind]: id }); toast('Looking sharp!'); } d.remove(); if (tab === 'fighters') fighters(); } });
+      beep(520, .08); setTimeout(() => { const ch = d.querySelector('#dqCh'); if (!ch) return; ch.classList.remove('shk'); ch.classList.add('op'); beep(780, .1); setTimeout(() => beep(1040, .2), 120); buzz(30); d.querySelector('#dqPz').innerHTML = prize; }, 820);
     }
     function lvPop(n) {
       const L = levelOf(world, n, 'level'), b = G.best['level:' + world + ':' + n], st = STYLES[L.style], tw = TWISTS[L.twist], d = document.createElement('div');
@@ -447,7 +517,8 @@
     }
     async function save(L, win, score, bonus) {
       const r = await api('gamesave', { world: L.w, level: L.n, kind: L.kind, win, coins: win ? Math.min(60, L.coins + (bonus || 0)) : 2, score }).catch(() => null);
-      if (r && r.ok && !r.preview) { if (win && !G.best[L.kind + ':' + L.w + ':' + L.n]) justWon = L.kind + ':' + L.w + ':' + L.n; if (win) G.best[L.kind + ':' + L.w + ':' + L.n] = Math.max(G.best[L.kind + ':' + L.w + ':' + L.n] || 0, score); if (win && L.kind === 'boss') G.bossDone.push(L.w); if (win && L.kind === 'daily') G.daily = today; after(r); return r; }
+      if (r && r.ok && !r.preview) { if (win && !G.best[L.kind + ':' + L.w + ':' + L.n]) justWon = L.kind + ':' + L.w + ':' + L.n; if (win) G.best[L.kind + ':' + L.w + ':' + L.n] = Math.max(G.best[L.kind + ':' + L.w + ':' + L.n] || 0, score); if (win && L.kind === 'boss') G.bossDone.push(L.w); if (win && L.kind === 'daily') G.daily = today; after(r);
+        if (r.prize) { if (r.prize.item) G.owned.push(r.prize.item); const pz = r.prize; setTimeout(() => chestShow(pz), 1900); } return r; }
       if (r && r.preview) { if (win) { if (!G.best[L.kind + ':' + L.w + ':' + L.n]) justWon = L.kind + ':' + L.w + ':' + L.n; G.best[L.kind + ':' + L.w + ':' + L.n] = Math.max(G.best[L.kind + ':' + L.w + ':' + L.n] || 0, score); } return r; }
       toast(r && r.error ? r.error : 'Not saved: no internet just now.'); return r;
     }
@@ -641,17 +712,17 @@
     function startFight(L) {
       if (L.twist === 'boards') return boards(L);
       const giant = L.twist === 'giant', sty = L.style, tagLine = [STYLES[sty] && STYLES[sty].t, TWISTS[L.twist] && TWISTS[L.twist].t].filter(Boolean).join(' \u00b7 ');
-      const me = charOf(local.fighter), spOk = MOVEBELT[me.sp] <= G.belt, oc = { name: L.name, gi: L.gi, band: L.boss ? '#e8433a' : '#888', spd: L.dummy ? 0 : (2 + L.d * 3) * (sty === 'speedy' ? 1.5 : sty === 'tank' ? .65 : 1) * (giant ? .7 : 1), pow: (2 + L.d * 3) * (sty === 'tank' || giant ? 1.3 : 1), def: 2 + L.d * 3, sp: 'kick', style: sty, armor: sty === 'tank' || giant };
+      const trial = trialSp; trialSp = null; const me0 = charOf(local.fighter), me = trial ? Object.assign({}, me0, { sp: trial }) : me0, spOk = !!trial || MOVEBELT[me.sp] <= G.belt, oc = { name: L.name, gi: L.gi, band: L.boss ? '#e8433a' : '#888', spd: L.dummy ? 0 : (2 + L.d * 3) * (sty === 'speedy' ? 1.5 : sty === 'tank' ? .65 : 1) * (giant ? .7 : 1), pow: (2 + L.d * 3) * (sty === 'tank' || giant ? 1.3 : 1), def: 2 + L.d * 3, sp: 'kick', style: sty, armor: sty === 'tank' || giant };
       drawBG(L.w);
       stage.innerHTML = '<div class="dq-arena"><canvas width="800" height="400"></canvas><div class="dq-hud"><div class="dq-hp"><div class="n">' + esc(me.name) + '</div><div class="bar"><i id="dqH1" style="width:100%"></i></div><div class="dq-meter"><i id="dqM" style="width:0"></i></div></div><div class="dq-clock" id="dqClock">' + (L.twist === 'speed' ? 20 : 45) + '</div><div class="dq-hp r"><div class="n" id="dqN2">' + esc(L.name) + '</div><div class="bar"><i id="dqH2" style="width:100%"></i></div></div></div>' + fsBtn + '<div class="dq-over" id="dqOver" hidden></div></div>' +
         padHtml(true) +
         // 9 Dec 2026 (Tate: "do you need all this text"): one short line about this fight; the controls are behind How to play
-        '<p class="sub" style="margin:8px 0 0"><b>' + (L.kind === 'level' ? 'Level ' + L.n : L.kind === 'daily' ? 'Daily challenge' : L.kind === 'boss' ? 'Boss level' : 'Bonus level ' + L.n) + (tagLine ? ': ' + esc(tagLine) : '') + '</b>' + (STYLES[sty] ? ' \u00b7 ' + esc(STYLES[sty].tip) : TWISTS[L.twist] ? ' \u00b7 ' + esc(TWISTS[L.twist].d) : '') + '</p>' +
+        '<p class="sub" style="margin:8px 0 0"><b>' + (L.kind === 'level' ? 'Level ' + L.n : L.kind === 'daily' ? 'Daily challenge' : L.kind === 'boss' ? 'Boss level' : L.kind === 'door' ? 'Golden door' : 'Bonus level ' + L.n) + (tagLine ? ': ' + esc(tagLine) : '') + '</b>' + (STYLES[sty] ? ' \u00b7 ' + esc(STYLES[sty].tip) : TWISTS[L.twist] ? ' \u00b7 ' + esc(TWISTS[L.twist].d) : '') + '</p>' +
         howTo('Flick the joystick or tap Dash to zip in. Hit fast for combos and grab the glowing orbs. Your special: ' + MOVENAME[spOk ? me.sp : 'kick'] + (spOk ? '' : ' (the ' + MOVENAME[me.sp] + ' needs a ' + BELTS[MOVEBELT[me.sp]][0] + ' belt)') + '.', 'A punch, S kick, D block, F special, Shift dash');
       const cv = stage.querySelector('canvas'), g = cv.getContext('2d'), dpr = Math.min(2, window.devicePixelRatio || 1);
       const size = () => { const w = cv.clientWidth || 800; cv.width = Math.round(w * dpr); cv.height = Math.round(w / 2 * dpr); };
       size(); const ro = new ResizeObserver(size); ro.observe(cv);
-      spNote(me, spOk);
+      if (trial) toast('Golden key: ' + MOVENAME[trial] + ' for this fight!'); else spNote(me, spOk);
       const F = { L, keys: {}, a: mkF({ ...me, sp: spOk ? me.sp : 'kick' }, 220, 1, beltFor(me), false), b: mkF(oc, 580, -1, L.belt, true), time: L.twist === 'speed' ? 20 : 45, sparks: [], fx: [], orbs: [], orbT: L.twist === 'coins' ? 1 : 5, hs: 0, intro: tagLine ? 1.7 : 1.1, sub: tagLine, tag: L.twist === 'tag' ? 1 : 0, bonus: 0, slow: 0, clock: 0, tap: {}, shake: 0, end: null, t0: performance.now(), last: performance.now(), ro, g, cv };
       F.b.hp = F.b.max = L.hp; F.b.scale = giant ? 1.5 : sty === 'tank' ? 1.2 : L.boss ? 1.1 : 1; fight = F; fighting(true);
       const press = (k, on) => { if (on && (k === 'left' || k === 'right')) { const n = performance.now(); if (n - (F.tap[k] || 0) < 260) dash(F.a, k === 'right' ? 1 : -1, F); F.tap[k] = n; }
@@ -829,7 +900,7 @@
       const r = await save(L, win, score, F.bonus);
       setTimeout(() => { const ov = $('dqOver'); if (!ov) return; ov.hidden = false;
         const nxt = L.kind === 'level' && win && L.n < (G.worlds[L.w] || 0);
-        ov.innerHTML = '<div><h2>' + (win ? 'You win!' : 'Good try!') + '</h2><p style="font-weight:800;margin:6px 0 4px">' + (win ? '&#9733;'.repeat(score) + ' &nbsp;+' + (Math.min(60, L.coins + (F.bonus || 0)) + (L.kind === 'daily' ? 40 : 0)) + ' coins' : '+2 coins. Practise in class and come back stronger!') + '</p>' + (win && F.a.best >= 3 ? '<p style="margin:0">Best combo: ' + F.a.best + ' hits' + (F.end.perfect ? ' &middot; Perfect!' : '') + '</p>' : '') + (r && r.stars ? '<p style="color:var(--gold);font-weight:800">+' + r.stars + ' AMA Star' + (r.stars === 1 ? '' : 's') + '!</p>' : '') +
+        ov.innerHTML = '<div><h2>' + (win ? 'You win!' : 'Good try!') + '</h2><p style="font-weight:800;margin:6px 0 4px">' + (win ? '&#9733;'.repeat(score) + ' &nbsp;+' + (Math.min(60, L.coins + (F.bonus || 0)) + (L.kind === 'daily' ? 40 : L.kind === 'door' ? 50 : 0)) + ' coins' : '+2 coins. Practise in class and come back stronger!') + '</p>' + (win && F.a.best >= 3 ? '<p style="margin:0">Best combo: ' + F.a.best + ' hits' + (F.end.perfect ? ' &middot; Perfect!' : '') + '</p>' : '') + (r && r.stars ? '<p style="color:var(--gold);font-weight:800">+' + r.stars + ' AMA Star' + (r.stars === 1 ? '' : 's') + '!</p>' : '') +
           '<p style="margin-top:14px">' + (nxt ? '<button class="dq-btn gold" id="dqNx">Next level</button> ' : '') + '<button class="dq-btn alt" id="dqAgain">Play again</button> <button class="dq-btn alt" id="dqMap">Map</button></p></div>';
         $('dqMap').onclick = () => go('play'); $('dqAgain').onclick = () => { stop(); startFight(L); };
         if (nxt) $('dqNx').onclick = () => { stop(); const N = levelOf(L.w, L.n + 1, 'level'); if (N.quiz) quiz(N); else startFight(N); };
@@ -1031,8 +1102,12 @@
       setTimeout(() => { const ov = $('dqOver'); if (!ov || fight !== R) return; ov.hidden = false;
         ov.innerHTML = '<div><h2>' + (nb ? 'New best!' : 'Great rush!') + '</h2><p style="font-weight:800;margin:6px 0 4px">Score ' + R.score + ' &middot; Wave ' + R.wave + ' &middot; Stage ' + R.stage + '</p><p style="margin:0">' + R.ko + ' knocked out &middot; best combo ' + R.a.best + ' hits' + (R.cleared ? ' &middot; ' + R.cleared + ' stage' + (R.cleared === 1 ? '' : 's') + ' cleared!' : '') + '</p>' +
           (!nb && R.best.score ? '<p style="margin:4px 0 0;opacity:.8">Your best: ' + R.best.score + ' (wave ' + R.best.wave + ')</p>' : '') +
-          '<p style="margin-top:14px"><button class="dq-btn gold" id="dqAgain">Try stage ' + R.stage + ' again</button> <button class="dq-btn alt" id="dqStg">Stages</button> <button class="dq-btn alt" id="dqMap">Map</button></p></div>';
-        $('dqMap').onclick = () => go('play'); $('dqStg').onclick = () => rushMenu(); $('dqAgain').onclick = () => startRush(R.stage); }, 1200);
+          '<p style="margin-top:14px">' + (!R.revived && G.keys ? '<button class="dq-btn gold" id="dqRev">&#128273; Keep going</button> ' : '') + '<button class="dq-btn ' + (!R.revived && G.keys ? 'alt' : 'gold') + '" id="dqAgain">Try stage ' + R.stage + ' again</button> <button class="dq-btn alt" id="dqStg">Stages</button> <button class="dq-btn alt" id="dqMap">Map</button></p></div>';
+        $('dqMap').onclick = () => go('play'); $('dqStg').onclick = () => rushMenu(); $('dqAgain').onclick = () => startRush(R.stage);
+        const rv = $('dqRev'); if (rv) rv.onclick = async () => { rv.disabled = true; const r = await useKey('revive'); if (!r || fight !== R) { rv.disabled = false; return; }
+          const A = R.a; R.revived = 1; R.end = null; R.slow = 0; A.hp = A.max; A.act = 'idle'; A.dur = 0; A.y = 0; A.vy = 0; A.meter = 100;
+          for (const e of R.en) { e.x = e.x < A.x ? Math.min(e.x, A.x - 320) : Math.max(e.x, A.x + 320); e.vx = 0; }
+          R.fx.push({ x: A.x, y: FLOOR - 170, t: 1.4, txt: 'SECOND CHANCE!', c: '#ffc83d', big: 1 }); ov.hidden = true; ov.innerHTML = ''; beep(880, .15); }; }, 1200);
     }
     function stop() { fighting(false); if (!fight) return; cancelAnimationFrame(fight.raf); fight.ro.disconnect(); removeEventListener('keydown', fight.kd); removeEventListener('keyup', fight.ku); fight = null; }
     let AC = null;
@@ -1089,13 +1164,15 @@
         return '<svg viewBox="0 -24 200 134">' + glow + figSVG(k === 'move' && it.v === 'aura' ? { ...c, hair: '#ffe14d' } : c, kd, kd === 'wave' ? .7 : kd === 'orb' ? .3 : .5, 100, 108 + pose(kd, .5).lift * .8, .8, G.belt) + '</svg>'; };
       stage.innerHTML = '<div class="dq-cats">' + groups.map(([g, ttl]) => '<button class="dq-cat' + (g === k ? ' on' : '') + '" data-cat="' + g + '">' + ttl + '</button>').join('') + '</div><div class="dq-sg">' +
         Object.entries(G.shop).filter(([, it]) => it.kind === k).map(([id, it]) => { const has = owns(id), on = (G.wear && G.wear[k] === id) || (id === 'mv_kick' && !(G.wear && G.wear.move)), mvLk = k === 'move' && MOVEBELT[it.v] > G.belt;
-          const sub = it.needs ? (it.needs === 'practice' ? 'Send a practice video' : 'Train 4 weeks in a row') : mvLk ? 'Works at ' + BELTS[MOVEBELT[it.v]][0] + ' belt' : has ? 'Yours' : '';
+          const sub = it.needs === 'vault' ? (has ? 'Chest find' : 'Golden chests only') : it.needs ? (it.needs === 'practice' ? 'Instructor-checked video' : 'Train 4 weeks in a row') : mvLk ? 'Works at ' + BELTS[MOVEBELT[it.v]][0] + ' belt' : has ? 'Yours' : '';
           const btn = on ? '<button class="dq-btn alt" disabled>' + (k === 'move' ? (mvLk ? 'From ' + BELTS[MOVEBELT[it.v]][0] : 'Your special') : 'Wearing') + '</button>'
             : has ? '<button class="dq-btn alt" data-wear="' + id + '">' + (k === 'move' ? 'Make special' : 'Use') + '</button>'
+            : it.needs === 'vault' ? '<button class="dq-btn alt" data-keys="1">&#128273; Chest</button>'
             : it.needs ? '<button class="dq-btn alt" disabled>&#128274; Real life</button>'
             : '<button class="dq-btn gold" data-buy="' + id + '"' + (G.coins < it.c ? ' disabled' : '') + '><span class="dq-ci s">C</span>' + it.c + '</button>';
-          return '<div class="dq-it' + (on ? ' on' : '') + '">' + (on ? '<span class="tg">' + (k === 'move' ? 'SPECIAL' : 'WEARING') + '</span>' : it.needs && !has ? '<span class="tg r">REAL LIFE</span>' : '') + '<div class="pv">' + prev(it) + '</div><b>' + esc(it.t) + '</b><span class="s">' + sub + '</span>' + btn + '</div>'; }).join('') + '</div>' +
-        '<p class="sub" style="margin-top:12px;font-size:13px">Win coins by playing. The golden uniform comes from sending a practice video in the Member Hub.</p>';
+          return '<div class="dq-it' + (on ? ' on' : '') + '">' + (on ? '<span class="tg">' + (k === 'move' ? 'SPECIAL' : 'WEARING') + '</span>' : it.needs === 'vault' && !has ? '<span class="tg r">RARE</span>' : it.needs && !has ? '<span class="tg r">REAL LIFE</span>' : '') + '<div class="pv">' + prev(it) + '</div><b>' + esc(it.t) + '</b><span class="s">' + sub + '</span>' + btn + '</div>'; }).join('') + '</div>' +
+        '<p class="sub" style="margin-top:12px;font-size:13px">Win coins by playing. The golden uniform comes when an instructor checks your practice video. Rare pieces come only from golden chests.</p>';
+      stage.querySelectorAll('[data-keys]').forEach((b) => { b.onclick = keySheet; });
       stage.querySelectorAll('[data-cat]').forEach((b) => { b.onclick = () => { shopCat = b.dataset.cat; shop(); }; });
       stage.querySelectorAll('[data-buy]').forEach((b) => { b.onclick = async () => { const it0 = G.shop[b.dataset.buy]; if (it0 && it0.kind === 'move' && MOVEBELT[it0.v] > G.belt && !confirm(it0.t + ' only works once you reach ' + BELTS[MOVEBELT[it0.v]][0] + ' belt in real life. Until then your special is the front snap kick. Buy it now anyway?')) return; b.disabled = true; const r = await api('shop', { item: b.dataset.buy }).catch(() => null); if (r && r.ok && !r.preview) { G.owned.push(b.dataset.buy); after(r); toast('Bought!'); } else toast(r && (r.note || r.error) || 'No internet just now.'); shop(); }; });
       stage.querySelectorAll('[data-wear]').forEach((b) => { b.onclick = async () => { const id = b.dataset.wear, r = await api('wear', { item: id }).catch(() => null); if (r && r.ok) { G.wear = Object.assign({}, G.wear, { [G.shop[id].kind]: id }); } else toast(r && r.error || 'No internet just now.'); shop(); }; });

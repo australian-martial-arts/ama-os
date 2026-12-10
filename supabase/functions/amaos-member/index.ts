@@ -31,6 +31,11 @@ const SHOP: Record<string, { t: string; kind: string; c: number; v: string; need
   // 10 Dec 2026 (Tate): energy specials (each works from a real belt, as the others do)
   mv_blast: { t: "Energy blast", kind: "move", c: 150, v: "blast" }, mv_volley: { t: "Energy volley", kind: "move", c: 220, v: "volley" }, mv_wave: { t: "Spirit wave", kind: "move", c: 320, v: "wave" },
   mv_flash: { t: "Flash step", kind: "move", c: 380, v: "flash" }, mv_meteor: { t: "Meteor smash", kind: "move", c: 450, v: "meteor" }, mv_aura: { t: "Golden aura", kind: "move", c: 520, v: "aura" }, mv_orb: { t: "Sky orb", kind: "move", c: 600, v: "orb" },
+  // 10 Dec 2026 (Tate): golden-chest finds (never sold: a chest opened with a golden key, or a golden door's first win)
+  gi_silver: { t: "Silver uniform", kind: "gi", c: 0, v: "#c3cad4", needs: "vault" }, gi_jade: { t: "Jade uniform", kind: "gi", c: 0, v: "#1fae7a", needs: "vault" },
+  gi_sakura: { t: "Sakura uniform", kind: "gi", c: 0, v: "#f28cb4", needs: "vault" }, gi_midnight: { t: "Midnight uniform", kind: "gi", c: 0, v: "#24317a", needs: "vault" },
+  band_flame: { t: "Flame headband", kind: "band", c: 0, v: "#ff5a1f", needs: "vault" }, band_ice: { t: "Ice headband", kind: "band", c: 0, v: "#7fd6ff", needs: "vault" },
+  band_purple: { t: "Royal headband", kind: "band", c: 0, v: "#8e5cf7", needs: "vault" }, band_silver: { t: "Silver headband", kind: "band", c: 0, v: "#d6dce4", needs: "vault" },
   dj_lantern: { t: "Dojo lanterns", kind: "dojo", c: 90, v: "lantern" }, dj_trophy: { t: "Trophy shelf", kind: "dojo", c: 150, v: "trophy" }, dj_dragon: { t: "Dragon banner", kind: "dojo", c: 220, v: "dragon" } };
 
 const beltIx = (name: unknown) => { const n = s(name).toLowerCase(); let best = -1; BELTS.forEach((b, i) => { if (new RegExp("\\b" + b + "\\b").test(n)) best = Math.max(best, i); }); return Math.max(0, best); };
@@ -128,6 +133,14 @@ async function enrolment(m: Row & { school: string }) { // belts from EFC, kept 
     return out;
   } catch { return []; }
 }
+// 10 Dec 2026 (Tate: golden keys "for instructor only"): a key is earned only when an instructor replies to a practice video in AMA OS
+// (not from Claude's check), at most one a week. Spent keys are kept in the game state (keyLog).
+const KEY_USES = ["door", "chest", "bridge", "trial", "revive"];
+function chestRoll(owned: string[]) {
+  const left = Object.keys(SHOP).filter((k) => SHOP[k].needs === "vault" && !owned.includes(k));
+  if (left.length && Math.random() < .75) { const id = left[Math.floor(Math.random() * left.length)]; return { item: id, t: SHOP[id].t, kind: SHOP[id].kind, v: SHOP[id].v, coins: 0 }; }
+  return { item: "", t: "", kind: "coins", v: "", coins: 80 + 10 * Math.floor(Math.random() * 13) };
+}
 const event = (mid: string, fk: string, kind: string, ref: string, data: Row = {}) =>
   sql`insert into ama_os.mh_events (member_id, fam_key, kind, ref, data) values (${mid}, ${fk}, ${kind}, ${ref}, ${sql.json(data as never)}) on conflict (ref) do nothing returning id`;
 
@@ -135,7 +148,7 @@ const event = (mid: string, fk: string, kind: string, ref: string, data: Row = {
 async function gameOf(m: Row & { school: string }, fk: string, belts: { belt: string }[], G: Awaited<ReturnType<typeof settings>>["game"], save: boolean) {
   const mid = s(m["Member ID"]), r = await sql`select state from ama_os.mh_game where member_id = ${mid}`, st = (r[0]?.state ?? {}) as Row;
   const total = int(m["Total classes"], 0, 1e6), belt = belts.length ? Math.max(...belts.map((b) => beltIx(b.belt))) : 0;
-  const worlds = (st.worlds ?? {}) as Record<string, { base: number; open?: number }>;
+  const worlds = (st.worlds ?? {}) as Record<string, { base: number; open?: number; extra?: number }>;
   let changed = !r.length;
   if (!worlds[belt]) { // a new belt (or the first time): the old world keeps the levels it had, the new one starts fresh with a boss waiting
     for (const [k, w] of Object.entries(worlds)) if (w.open === undefined) w.open = G.start + G.perClass * Math.max(0, total - w.base);
@@ -143,10 +156,13 @@ async function gameOf(m: Row & { school: string }, fk: string, belts: { belt: st
     if (r.length) await event(mid, fk, "grade", "grade:" + mid + ":" + belt, { belt: BELTS[belt] });
   }
   const ev = await sql`select kind, ref, data from ama_os.mh_events where member_id = ${mid}`;
-  const openOf = (w: string) => worlds[w].open ?? (G.start + G.perClass * Math.max(0, total - worlds[w].base));
+  const openOf = (w: string) => (worlds[w].open ?? (G.start + G.perClass * Math.max(0, total - worlds[w].base))) + (worlds[w].extra ?? 0);
+  const kr = await sql`select count(distinct date_trunc('week', seen_at at time zone 'Australia/Sydney'))::int as n from ama_os.mh_practice
+    where member_id = ${mid} and seen_at is not null and coalesce(by_who, '') <> '' and (coach_verdict is not null or status = 'seen')`;
+  const keysEver = int(kr[0]?.n, 0, 1e4), keyLog = (st.keyLog ?? []) as Row[];
   const out = { belt, beltName: BELTS[belt], total, coins: int(st.coins, 0, 1e9), best: (st.best ?? {}) as Record<string, number>, owned: (st.owned ?? []) as string[], wear: (st.wear ?? {}) as Row,
     daily: s(st.daily), bossDone: (st.bossDone ?? []) as number[], worlds: Object.fromEntries(Object.keys(worlds).map((w) => [w, openOf(w)])),
-    bonus: ev.filter((e) => e.kind === "video").map((e) => int((e.data as Row).belt, 0, 8)), keys: ev.filter((e) => e.kind === "practice").length,
+    bonus: ev.filter((e) => e.kind === "video").map((e) => int((e.data as Row).belt, 0, 8)), keys: Math.max(0, keysEver - keyLog.length), keysEver, doors: (st.doors ?? []) as string[],
     streak: ev.some((e) => e.kind === "streak"), classesHere: Math.max(0, total - worlds[belt].base), rules: G, shop: SHOP };
   if (changed && save) await sql`insert into ama_os.mh_game (member_id, fam_key, state) values (${mid}, ${fk}, ${sql.json({ ...st, worlds } as never)}) on conflict (member_id) do update set state = excluded.state, updated_at = now()`;
   return { out, st: { ...st, worlds } };
@@ -293,7 +309,7 @@ Deno.serve(async (req) => {
       const kids = await family(fk);
       if (!kids.length) return json({ ok: false, error: "We couldn't find your family in our records. Please talk to the front desk." });
       const kid = (id: unknown) => kids.find((k) => s(k["Member ID"]) === s(id));
-      if (view && ["watched", "upload", "uploaded", "gamesave", "shop", "wear", "request", "idmstep", "idmself", "idmlog"].includes(act)) return json({ ok: true, preview: true, note: "Staff preview: nothing is saved." });
+      if (view && ["watched", "upload", "uploaded", "gamesave", "shop", "wear", "keyuse", "request", "idmstep", "idmself", "idmlog"].includes(act)) return json({ ok: true, preview: true, note: "Staff preview: nothing is saved." });
 
       if (act === "me") {
         const cfg = await starsCfg(), wallet = cfg.on ? await famWallet(fk, cfg) : null;
@@ -398,23 +414,48 @@ Deno.serve(async (req) => {
       const put = (x: Row) => sql`update ama_os.mh_game set state = ${sql.json(x as never)}, updated_at = now() where member_id = ${mid}`;
       if (act === "gamesave") { // a finished level: coins always; a real star every few levels finished and for each belt boss (capped, only while Stars is on)
         const w = int(b.world, 0, 8), lvl = int(b.level, 0, 100000), kind = s(b.kind), win = !!b.win;
-        const opened = kind === "boss" ? w === out.belt && !out.bossDone.includes(w) : kind === "bonus" ? out.bonus.includes(w) && lvl <= 20 : kind === "daily" ? out.daily !== ymdNow() : (out.worlds[w] ?? 0) >= lvl;
+        const opened = kind === "boss" ? w === out.belt && !out.bossDone.includes(w) : kind === "bonus" ? out.bonus.includes(w) && lvl <= 20 : kind === "daily" ? out.daily !== ymdNow() : kind === "door" ? out.doors.includes(w + ":" + lvl) : kind === "level" && (out.worlds[w] ?? 0) >= lvl;
         if (!opened) return json({ ok: false, error: "That level isn't open yet." });
-        const coins = win ? int(b.coins, 0, G.coinMax) + (kind === "daily" ? 40 : 0) : int(b.coins, 0, 10), best = { ...out.best }, key = kind + ":" + w + ":" + lvl;
+        const coins = win ? int(b.coins, 0, G.coinMax) + (kind === "daily" ? 40 : kind === "door" ? 50 : 0) : int(b.coins, 0, 10), best = { ...out.best }, key = kind + ":" + w + ":" + lvl;
         let stars = 0;
         const isNew = win && !best[key];
         if (win) best[key] = Math.max(best[key] ?? 0, int(b.score, 1, 3));
         const ns: Row = { ...st, coins: out.coins + coins, best };
         if (kind === "daily" && win) ns.daily = ymdNow();
         if (kind === "boss" && win) { ns.bossDone = [...out.bossDone, w]; stars = await gameStars(who, "game:" + mid + ":boss:" + w, G.bossStars, "Beat the " + BELTS[w] + " belt boss", G.weekCap + G.bossStars); }
+        let prize: ReturnType<typeof chestRoll> | null = null;
+        if (isNew && kind === "door") { prize = chestRoll(out.owned); if (prize.item) ns.owned = [...out.owned, prize.item]; else ns.coins = (ns.coins as number) + prize.coins; }
         if (isNew && kind === "level") { const done = Object.keys(best).filter((k) => k.startsWith("level:")).length; if (done % G.worldStarEvery === 0) stars = await gameStars(who, "game:" + mid + ":levels:" + done, 1, done + " levels finished", G.weekCap); }
         await put(ns);
-        return json({ ok: true, coins: ns.coins, stars });
+        return json({ ok: true, coins: ns.coins, stars, prize });
+      }
+      if (act === "keyuse") { // spend a golden key: open a golden door, open a chest, build a bridge (+5 levels), try a special early, or keep a Dojo Rush going
+        const use = s(b.use); if (!KEY_USES.includes(use)) return json({ ok: false, error: "Unknown key." });
+        if (out.keys < 1) return json({ ok: false, error: "No golden keys yet. Send a practice video: when your instructor checks it, you get a key." });
+        let ref = "", prize: ReturnType<typeof chestRoll> | null = null;
+        const ns: Row = { ...st };
+        if (use === "door") {
+          const w = int(b.world, 0, 8), n = int(b.level, 0, 100000); ref = w + ":" + n;
+          if (!n || n % 10 || n > (out.worlds[w] ?? 0)) return json({ ok: false, error: "That golden door isn't on your map yet." });
+          if (out.doors.includes(ref)) return json({ ok: true, keys: out.keys, coins: out.coins });
+          ns.doors = [...out.doors, ref];
+        } else if (use === "chest") {
+          prize = chestRoll(out.owned); ref = prize.item || "coins:" + prize.coins;
+          if (prize.item) ns.owned = [...out.owned, prize.item]; else ns.coins = out.coins + prize.coins;
+        } else if (use === "bridge") {
+          const ws = { ...(st.worlds as Row) } as Record<string, { base: number; open?: number; extra?: number }>, w = String(out.belt);
+          ws[w] = { ...ws[w], extra: (ws[w].extra ?? 0) + 5 }; ns.worlds = ws; ref = w;
+        } else if (use === "trial") {
+          ref = s(b.move); if (!Object.values(SHOP).some((it) => it.kind === "move" && it.v === ref)) return json({ ok: false, error: "Not a special." });
+        }
+        ns.keyLog = [...(((st as Row).keyLog ?? []) as Row[]), { u: use, ref, at: new Date().toISOString() }];
+        await put(ns);
+        return json({ ok: true, keys: out.keys - 1, coins: int(ns.coins, 0, 1e9), prize, worlds: use === "bridge" ? { ...out.worlds, [out.belt]: (out.worlds[out.belt] ?? 0) + 5 } : undefined });
       }
       if (act === "shop" || act === "wear") {
         const it = SHOP[s(b.item)]; if (!it) return json({ ok: false, error: "Not in the shop." });
-        const has = out.owned.includes(s(b.item)) || (!it.c && !it.needs) || (it.needs === "practice" && out.keys > 0) || (it.needs === "streak" && out.streak);
-        if (act === "shop") { if (has) return json({ ok: true, coins: out.coins }); if (it.needs || out.coins < it.c) return json({ ok: false, error: it.needs ? "Unlocked in real life, not with coins." : "Not enough coins yet." });
+        const has = out.owned.includes(s(b.item)) || (!it.c && !it.needs) || (it.needs === "practice" && out.keysEver > 0) || (it.needs === "streak" && out.streak);
+        if (act === "shop") { if (has) return json({ ok: true, coins: out.coins }); if (it.needs || out.coins < it.c) return json({ ok: false, error: it.needs === "vault" ? "Found only in golden chests." : it.needs ? "Unlocked in real life, not with coins." : "Not enough coins yet." });
           await put({ ...st, coins: out.coins - it.c, owned: [...out.owned, s(b.item)] }); return json({ ok: true, coins: out.coins - it.c }); }
         if (!has) return json({ ok: false, error: "You don't have that yet." });
         await put({ ...st, wear: { ...out.wear, [it.kind]: s(b.item) } }); return json({ ok: true });
