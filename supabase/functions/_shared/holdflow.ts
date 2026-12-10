@@ -333,7 +333,8 @@ export async function holdExtendNative(me: { name: string }, b: Row) {
   await writeRecord("Holds", "holds", id, f, me.name, "add");
   await writeRecord("Holds", "holds", origId, { "Extended by": id }, me.name);
   const sent = await holdTick(id);
-  return meets ? { ok: true, id, approval: "not needed", agreement: sent.join("; "), total, newEnd: dShort(newEnd), native: true }
+  const link = (sent.find((x) => x.startsWith(id + " link: ")) ?? "").slice((id + " link: ").length);
+  return meets ? { ok: true, id, approval: "not needed", agreement: link || "not sent", total, newEnd: dShort(newEnd), native: true }
     : { ok: true, id, approval: "requested", total, newEnd: dShort(newEnd), native: true };
 }
 
