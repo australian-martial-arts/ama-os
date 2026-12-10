@@ -46,7 +46,7 @@ export async function staffReview(email: string, from: string, to: string, runBy
   if (!st.length) return { ok: false, error: "That staff member wasn't found." };
   const name = s(st[0].name), first = name.split(" ")[0].toLowerCase(), alias = names(first);
   const canon = (v: unknown) => { const f = firstOf(v); for (const [k, a] of Object.entries(ALIAS)) if (a.includes(f)) return k; return f; };
-  const isMe = (v: unknown) => alias.includes(firstOf(v));
+  const meRx = new RegExp("\\b(" + alias.join("|") + ")\\b", "i"), isMe = (v: unknown) => meRx.test(s(v)); // shared credit ("Mady / Bianca") counts for both
   const inRange = (d: string) => !!d && d >= from && d <= to;
 
   const rows = await sql`select source, data from ama_os.mirror where source = any(${TABS})`;
@@ -104,7 +104,7 @@ export async function staffReview(email: string, from: string, to: string, runBy
 
   // Prompts for the conversation, worked out from the numbers. Points to check, not conclusions.
   const strengths: string[] = [], check: string[] = [];
-  metrics.forEach((m) => { if (m.n >= 10 && m.people > 1 && m.rank === 1) strengths.push(m.label + ": " + m.n + ", the most of anyone in the team (" + Math.round(100 * m.n / m.team) + "% of the team total)."); });
+  [...metrics].filter((m) => m.n >= 10 && m.people > 1 && m.rank === 1).sort((x, y) => y.n / y.team - x.n / x.team).slice(0, 4).forEach((m) => { strengths.push(m.label + ": " + m.n + ", the most of anyone in the team (" + Math.round(100 * m.n / m.team) + "% of the team total)."); });
   if (outcomes.chaseNoAttempt) check.push(outcomes.chaseNoAttempt + " recommended families still open with no follow-up attempt logged.");
   const vm = (outcomes.calls["Called - left a voicemail"] ?? 0) + (outcomes.calls["Called - no answer"] ?? 0), spoke = outcomes.calls["Called - spoke to them"] ?? 0;
   if (vm > spoke && vm >= 10) check.push("More calls end in voicemail or no answer (" + vm + ") than conversations (" + spoke + "). Is there a better time to reach families?");
