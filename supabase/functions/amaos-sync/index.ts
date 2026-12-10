@@ -71,6 +71,8 @@ Deno.serve(async (req) => {
       return { key: String(r.key).slice(0, 200), data: d };
     });
 
+    // 10 Dec 2026: the tab's column order, as the hub sent it (each row sends its filled cells in sheet order).
+    const cols: string[] = []; for (const r of clean) { let prev = -1; for (const k of Object.keys(r.data)) { let i = cols.indexOf(k); if (i < 0) { cols.splice(prev + 1, 0, k); i = prev + 1; } prev = i; } } // a column missing from earlier rows goes in after the one before it
     let staff = 0;
     await sql.begin(async (tx) => {
       await tx`delete from ama_os.mirror where source = ${source}`;
@@ -102,7 +104,7 @@ Deno.serve(async (req) => {
       }
       // 26 Nov 2026: hub tabs for the critical flows also go into AMA OS's own record tables (hub rows only; AMA OS's own rows are never overwritten).
       const imp = await tx`select ama_os.import_mirror(${source}) as n`;
-      await tx`insert into ama_os.mirror_runs (source, rows, note) values (${source}, ${clean.length}, ${[staff ? staff + " staff" : "", imp[0].n ? imp[0].n + " records" : ""].filter(Boolean).join(", ") || null})`;
+      await tx`insert into ama_os.mirror_runs (source, rows, cols, note) values (${source}, ${clean.length}, ${cols}, ${[staff ? staff + " staff" : "", imp[0].n ? imp[0].n + " records" : ""].filter(Boolean).join(", ") || null})`;
     });
     return json({ ok: true, source, rows: clean.length, staff });
   } catch (e) {
