@@ -603,10 +603,10 @@
       ['Classes', ['attendance', 'grading', 'promos', 'ldg', 'prep', 'prepday', 'privates', 'shop']],
       ['Events', ['parties', 'camp', 'evcal', 'pno', 'cgd']],
       ['Team', ['ihub', 'revcal', 'playbook', 'shifts', 'updates', 'hubreq', 'printreq']],
-      ['Staff and pay', ['pay', 'failpay', 'epb', 'staffm', 'skillq', 'staffcfg']],
+      ['Staff and pay', ['pay', 'replace', 'failpay', 'epb', 'staffm', 'skillq', 'staffcfg']], // 10 Dec 2026 (Tate): Replacements is live
       ['Business', ['mgmtd', 'efcchk', 'students', 'sales', 'marketing', 'mediaopt', 'retention', 'mhub', 'partners', 'moves', 'gnums']],
       ['Settings', ['access', 'conns', 'autos']],
-      ['Testing', ['review', 'onb', 'curr', 'replace', 'ckadmin', 'control', 'mhadmin', 'stars']]]; // 8 Dec 2026 (Tate): mock-ups being tried out
+      ['Testing', ['review', 'onb', 'curr', 'ckadmin', 'control', 'mhadmin', 'stars']]]; // 8 Dec 2026 (Tate): mock-ups being tried out
     var NAV_LINKS = ['clock', 'efc', 'ghl', 'toolkit'], NAV_HUE = { 'My work': 150, 'Families': 205, 'Classes': 28, 'Events': 310, 'Team': 270, 'Staff and pay': 340, 'Business': 45, 'Settings': 220, 'Testing': 95 };
     var NAV = { q: '', shut: (function () { try { return JSON.parse(localStorage.getItem('amaosNavShut') || 'null'); } catch (e) { return null; } })() || { 'Business': 1, 'Staff and pay': 1, 'Settings': 1 } };
     /* 7 Dec 2026 (Mark): the same menus as the hub for each role. Instructors get the hub's instructor view; junior admins the junior admin view.
