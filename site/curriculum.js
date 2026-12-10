@@ -20,6 +20,17 @@
     '#tabCur .cu-now{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin:0 0 18px}',
     '#tabCur .cu-card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;cursor:pointer;text-align:left;color:var(--ink);font:inherit;width:100%}',
     '#tabCur .cu-card:hover{border-color:var(--ink-3)}',
+    '#tabCur .cu-mine{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin:0 0 16px}',
+    '#tabCur .cu-mine h3{margin:0 0 2px;font-size:16px}',
+    '#tabCur .cu-sh{display:grid;grid-template-columns:118px 1fr;gap:10px 14px;padding:12px 0;border-top:1px solid var(--line);align-items:start}',
+    '#tabCur .cu-sh:first-of-type{border-top:0}',
+    '#tabCur .cu-sh .d b{display:block;font-size:14px}#tabCur .cu-sh .d span{font-size:12.5px;color:var(--ink-3)}',
+    '#tabCur .cu-ls{display:flex;flex-wrap:wrap;gap:8px}',
+    '#tabCur .cu-l{display:flex;gap:10px;align-items:center;text-align:left;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:8px 12px 8px 8px;cursor:pointer;color:var(--ink);font:inherit;max-width:100%}',
+    '#tabCur .cu-l:hover{border-color:var(--ink-3)}#tabCur .cu-l img{width:64px;height:40px;object-fit:cover;border-radius:7px;flex:none}',
+    '#tabCur .cu-l small{display:block;font-size:11.5px;color:var(--ink-3);font-weight:600;text-transform:none}#tabCur .cu-l b{font-size:13.5px}',
+    '#tabCur .cu-sh .x{font-size:12.5px;color:var(--ink-3);margin:6px 0 0}',
+    '@media (max-width:560px){#tabCur .cu-sh{grid-template-columns:1fr;gap:6px}}',
     '#tabCur .cu-k{font:700 11px/1.2 inherit;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3);margin:0 0 6px}',
     '#tabCur .cu-t{font:700 18px/1.25 inherit;margin:0 0 6px}',
     '#tabCur .cu-m{font-size:14px;color:var(--ink-2);margin:4px 0 0}',
@@ -123,6 +134,24 @@
     return h;
   }
 
+  function mineHtml() { // 10 Dec 2026 (Tate): this week's lesson for each Matside shift, by the programme(s) they're rostered on
+    var M = S.mine; if (!M) return '<div class="cu-mine"><h3>Your shifts this week</h3><p class="note" style="margin:4px 0 0">Checking your roster in Matside…</p></div>';
+    if (M.error) return '';
+    var sh = (M.shifts || []);
+    var h = '<div class="cu-mine"><h3>Your shifts this week</h3><p class="note" style="margin:0 0 6px">From your Matside roster: the lesson for each class you’re on.' + (sh.some(function (x) { return x.early; }) ? ' The 2027 curriculum starts Mon 4 Jan, so you’re seeing week 1 for now.' : '') + '</p>';
+    if (!sh.length) return h + '<p class="note" style="margin:6px 0 0">' + (M.linked === false ? 'AMA OS couldn’t find you in Matside.' : 'No shifts on your Matside roster in the next 7 days (or AMA OS couldn’t match your mobile to Matside).') + '</p></div>';
+    sh.forEach(function (x) {
+      h += '<div class="cu-sh"><div class="d"><b>' + esc(x.label) + '</b><span>' + esc(x.when) + '<br>' + esc(x.school) + (x.area ? ' · ' + esc(x.area) : '') + '</span></div><div>';
+      if (!x.progs.length) h += '<p class="note" style="margin:8px 0 0">' + (/admin/i.test(x.area) ? 'Admin shift: no class to teach.' : 'No kids classes on the timetable during this shift.') + '</p>';
+      else { h += '<div class="cu-ls">' + x.progs.map(function (p) {
+          var l = (S.items || []).filter(function (y) { return y.programme === p && y.kind === 'lesson' && y.week === x.week; })[0]; if (!l) return '';
+          var th = thumbFor(l); return '<button class="cu-l" data-id="' + l.id + '">' + (th ? '<img src="' + esc(th) + '" alt="" loading="lazy">' : '') + '<span><small>' + esc(p) + ' · Week ' + x.week + '</small><b>' + esc(l.title) + '</b></span></button>'; }).join('') + '</div>';
+        if (x.guess) h += '<p class="x">EFC’s timetable couldn’t be read, so all three programmes are shown.</p>';
+        else if (x.classes && x.classes.length) h += '<p class="x">Classes: ' + esc(x.classes.join(' · ')) + '</p>'; }
+      h += '</div></div>';
+    });
+    return h + '</div>';
+  }
   function draw() {
     var el = S.el; if (!el) return;
     if (!S.items) { el.innerHTML = '<h2 class="sec">Curriculum</h2><p class="note">Loading the curriculum…</p>'; return; }
@@ -130,6 +159,7 @@
     var lessons = all.filter(function (x) { return x.kind === 'lesson'; }), byWeek = {}; lessons.forEach(function (x) { byWeek[x.week] = x; });
     var h = '<h2 class="sec">Curriculum</h2><p class="note" style="margin-top:-6px">AMA kids curriculum 2027. <b>Preview</b>: only Mark and Tate can see this screen for now.</p>';
     h += '<div class="cu-tabs">' + PROGS.map(function (p) { return '<button class="cu-tab' + (p === P ? ' on' : '') + '" data-prog="' + esc(p) + '">' + esc(p) + ' <span style="font-weight:400;opacity:.7">' + esc(AGES[p]) + '</span></button>'; }).join('') + '</div>';
+    h += mineHtml();
     var cover = ((S.pages || {})[P] || {})['th:cover0'];
     if (cover) h += '<div class="cu-pg" style="margin:0 0 14px;max-height:240px"><img src="' + esc(cover) + '" alt="' + esc(P) + '" style="object-fit:cover;max-height:240px"></div>';
     h += '<input class="cu-q" id="cuQ" placeholder="Search the ' + esc(P) + ' curriculum (a kick, a game, a value…)">';
@@ -156,7 +186,7 @@
   }
   function wire() {
     var el = S.el;
-    el.querySelectorAll('[data-prog]').forEach(function (b) { b.onclick = function () { S.prog = b.getAttribute('data-prog'); try { localStorage.setItem('amaosCurProg', S.prog); } catch (e) {} draw(); }; });
+    el.querySelectorAll('[data-prog]').forEach(function (b) { b.onclick = function () { S.prog = b.getAttribute('data-prog'); S.picked = 1; try { localStorage.setItem('amaosCurProg', S.prog); } catch (e) {} draw(); }; });
     el.querySelectorAll('[data-id]').forEach(function (b) { b.onclick = function () { openItem(Number(b.getAttribute('data-id'))); }; });
     el.querySelectorAll('details.cu-mon').forEach(function (d) { d.addEventListener('toggle', function () { S.open[S.prog + d.getAttribute('data-m')] = d.open; }); });
     var q = el.querySelector('#cuQ'), tm = null;
@@ -210,6 +240,10 @@
         if (!j || !j.ok) { el.innerHTML = '<h2 class="sec">Curriculum</h2><p class="msg err">' + esc((j && j.error) || 'Could not load the curriculum.') + '</p>'; return; }
         S.items = j.items.map(function (x) { x.id = Number(x.id); return x; }); draw();
         call({ op: 'pages' }).then(function (p) { if (p && p.ok) { S.pages = p.pages; if (S.el && !S.el.querySelector('.cu-back')) draw(); } });
+        call({ op: 'mine' }).then(function (m) { S.mine = m && m.ok ? m : { error: 1 };
+          var first = ((S.mine.shifts || []).filter(function (x) { return x.progs && x.progs.length; })[0] || {}).progs; // open on the programme they teach next
+          if (first && !S.picked && first.indexOf(S.prog) < 0) S.prog = first[0];
+          if (S.el && !S.el.querySelector('.cu-back')) draw(); }, function () { S.mine = { error: 1 }; draw(); });
       });
     },
     _tidy: tidy, _pages: pages, _info: info

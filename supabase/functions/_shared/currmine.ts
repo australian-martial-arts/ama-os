@@ -1,0 +1,57 @@
+// 10 Dec 2026 (Tate): the curriculum shows each instructor this week's lesson for the programmes they're rostered on.
+// Shifts come from Matside's roster (ama_ms.ms_my_shifts: matched by mobile, then email; ama_os_app can't read rs_* itself).
+// Which programme: a Little Dragons area (or a Little Dragons note) is Little Dragons; a teaching area (Floor, Senior Instructor,
+// Head Instructor) is the kids classes on the EFC timetable at that school while the shift is on; Admin teaches nothing.
+// If EFC can't be read, all three programmes are shown. Curriculum week 1 is Mon 4 Jan 2027 (as in site/curriculum.js).
+import { sql } from "./amaos.ts";
+import { cached } from "./ghl.ts";
+import { efcGet, efcLoc, SCHOOLS } from "./efc.ts";
+
+type Row = Record<string, unknown>;
+const TZ = "Australia/Sydney", s = (v: unknown) => String(v ?? ""), WEEK1 = Date.UTC(2027, 0, 4);
+const ALL = ["Little Dragons", "Dragons", "Ninjas"];
+const ymd = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(d);
+const hm24 = (d: Date) => new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hour12: false }).format(d);
+const hm = (d: Date) => new Intl.DateTimeFormat("en-AU", { timeZone: TZ, hour: "numeric", minute: "2-digit", hour12: true }).format(d).replace(/\s/g, "").toLowerCase();
+const dayOf = (d: Date) => new Intl.DateTimeFormat("en-AU", { timeZone: TZ, weekday: "short", day: "numeric", month: "short" }).format(d).replace(",", "");
+const progOf = (t: string) => /little\s*dragon/i.test(t) ? "Little Dragons" : /ninja/i.test(t) ? "Ninjas" : /dragon/i.test(t) ? "Dragons" : "";
+const schoolOf = (t: string) => SCHOOLS.find((x) => t.toLowerCase().includes(x.toLowerCase())) ?? "";
+export const weekOf = (day: string) => { const [y, m, d] = day.split("-").map(Number); return Math.floor((Date.UTC(y, m - 1, d) - WEEK1) / (7 * 864e5)) + 1; };
+
+/** The kids classes on the EFC timetable at one school between two dates (6 hours cached). null when EFC can't be read. */
+async function timetable(school: string, from: string, to: string) {
+  return await cached("currtt_" + school + "_" + from + "_" + to, 21600, async () => {
+    const loc = await efcLoc(school), r = await efcGet(school, "/version/1/locations/" + loc + "/calendar/sessions?dateFrom=" + from + "&dateTo=" + to);
+    if (r.code !== 200 || !Array.isArray(r.body)) throw new Error("EFC " + r.code);
+    return (r.body as Row[]).filter((x) => (x.location as Row)?.id === loc).map((x) => ({ day: s(x.date).slice(0, 10), name: s(x.name), prog: progOf(s((x.programme as Row)?.name) + " " + s(x.name)),
+      start: s(x.startTime).slice(0, 5), end: s(x.endTime).slice(0, 5) })).filter((x) => x.prog);
+  }).catch((e) => { console.error("curr timetable", school, String(e).slice(0, 120)); return null; });
+}
+
+export async function myCurriculum(me: { email?: string; name?: string }) {
+  const st = await sql`select phone, email from ama_os.staff where email = ${s(me.email)} limit 1`;
+  if (!st.length) return { ok: true, linked: false, shifts: [] };
+  const now = new Date(), from = ymd(now), to = ymd(new Date(now.getTime() + 7 * 864e5));
+  const rows = await sql`select start_at, end_at, area, location, notes from ama_ms.ms_my_shifts(null, ${s(st[0].phone)}, ${s(st[0].email)},
+    (${from}::date)::timestamp at time zone ${TZ}, (${to}::date)::timestamp at time zone ${TZ})`;
+  const tts: Record<string, Promise<Awaited<ReturnType<typeof timetable>>>> = {};
+  const shifts = [];
+  for (const r of rows) {
+    const a = new Date(r.start_at as string), b = new Date(r.end_at as string), day = ymd(a), area = s(r.area), notes = s(r.notes), school = schoolOf(s(r.location)) || s(r.location);
+    if (b.getTime() < now.getTime()) continue; // already finished
+    let progs: string[] = [], classes: string[] = [], guess = false;
+    if (/little\s*dragon/i.test(area) || /little\s*dragon/i.test(notes)) progs = ["Little Dragons"];
+    else if (/admin/i.test(area)) progs = [];
+    else {
+      const tt = await (tts[school] = tts[school] || (SCHOOLS.includes(school) ? timetable(school, from, to) : Promise.resolve(null)));
+      if (!tt) { progs = ALL.slice(); guess = true; }
+      else {
+        const s0 = hm24(a), s1 = hm24(b), on = tt.filter((c) => c.day === day && c.start < s1 && c.end > s0);
+        progs = ALL.filter((p) => on.some((c) => c.prog === p)); classes = on.map((c) => c.start + " " + c.name);
+      }
+    }
+    const w = weekOf(day);
+    shifts.push({ day, label: dayOf(a), when: hm(a) + "–" + hm(b), school, area, progs, classes, guess, week: w < 1 ? 1 : ((w - 1) % 52) + 1, early: w < 1 });
+  }
+  return { ok: true, linked: true, shifts };
+}

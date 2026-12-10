@@ -537,6 +537,7 @@ Deno.serve(async (req) => {
     if (b.act === "course") { // 9 Dec 2026 (Mark): the instructor courses (kids curriculum 2027) in AMA OS. Preview: Mark and Tate first.
       if (!(HUB_PREVIEW.includes(me.first) || can(me, "s.curr"))) return json({ ok: false, error: "The curriculum isn't switched on for you yet." }, 403);
       const cb = b as unknown as Record<string, unknown>;
+      if (cb.op === "mine") { const C = await import("../_shared/currmine.ts"); return json(await C.myCurriculum(me)); } // 10 Dec 2026: this week's lessons for their Matside shifts
       if (cb.op === "get") {
         const r = await sql`select id, programme, kind, month, week, title, body from ama_os.instr_course where id = ${Number(cb.id) || 0}`;
         if (!r.length) return json({ ok: false, error: "Not found." });
