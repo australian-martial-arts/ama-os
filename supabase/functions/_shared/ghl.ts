@@ -153,7 +153,9 @@ export async function trialsFromGhl(rec: { followup: Record<string, unknown>[]; 
   Object.values(fu).forEach((r) => { const id = String(r["Event ID"]); if (id.charAt(0) !== "W") return;
     const at = new Date(String(r["Reported at"] || r["Trial date"] || "")).getTime(); if (!at || at < showFrom || at >= showTo) return;
     const wcid = String(r["Contact ID"] ?? "");
-    trials.push({ t: at, id, cid: wcid, src: "", day: dayText(at), time: timeText(at), loc: String(r["Location"] ?? ""), who: String(r["Child"] || r["Parent"] || ""), mob: String(r["Mobile"] ?? "").replace(/\D/g, "").slice(-9), cls: "Recommendation only, no trial booked" + (String(r["Reported by"] ?? "").trim() ? " (sent by " + String(r["Reported by"]).trim().split(" ")[0] + ")" : ""), num: wcid ? num(wcid, ymd(at)) : "", past: true,
+    trials.push({ t: at, id, cid: wcid, src: "", day: dayText(at), time: timeText(at), loc: String(r["Location"] ?? ""), who: String(r["Child"] || r["Parent"] || ""), mob: String(r["Mobile"] ?? "").replace(/\D/g, "").slice(-9), cls: (() => { const ch = String(r["Child"] ?? "").toLowerCase().split(" — ")[0].trim(); // 10 Dec 2026: a recommendation after an earlier trial (logged under other parent details) says so
+      const tr = ch ? Object.values(fu).find((x) => String(x["Event ID"] ?? "").charAt(0) !== "W" && String(x["Child"] ?? "").toLowerCase().trim() === ch) : undefined;
+      return tr ? "Recommendation after their trial on " + String(tr["Trial date"] ?? "").slice(0, 10) + (String(tr["Mobile"] ?? "").replace(/\D/g, "").slice(-9) !== String(r["Mobile"] ?? "").replace(/\D/g, "").slice(-9) ? " (sent under different parent details)" : "") : ""; })() || "Recommendation only, no trial booked" + (String(r["Reported by"] ?? "").trim() ? " (sent by " + String(r["Reported by"]).trim().split(" ")[0] + ")" : ""), num: wcid ? num(wcid, ymd(at)) : "", past: true,
       status: rec.enrolledCids.has(String(r["Contact ID"] ?? "")) ? "Enrolled" : "Rec sent", walkin: true } as never); });
   return trials.sort((a, b) => a.t - b.t);
 }

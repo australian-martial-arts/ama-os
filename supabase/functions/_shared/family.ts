@@ -233,6 +233,13 @@ export async function familyGet(b: Row, tab: Tab, instructor: boolean): Promise<
     if (name && name !== "Unknown") { if (!(r.names as string[]).includes(name)) (r.names as string[]).unshift(name); if (!r.title || r.title === "Family" || /'s family$/.test(s(r.title))) r.title = name; }
     if (!r.email && c.email) r.email = c.email;
     const cf: Record<string, string> = {}; ((c.customFields as Row[]) || []).forEach((f) => { cf[s(f.id)] = s(f.value).trim(); });
+    // 10 Dec 2026 (Mark): what they were offered, at a glance (the recommendation tool saves it on the GHL contact)
+    const RF = { summary: "JOTO7ZiazslBKzZpSQen", memberships: "dnzz95LxLHj3ks8rt25I", weekly: "QMD6qJroUahqukBeNrGc", today: "u8qWQTnSFyXGWkNmMPVW", promo: "cS1VKS2J3Lu9USdNy7Jt", loc: "xM7ipPRLADGnUba0UWYP", staff: "4Kju42sAiEeqIz7NOTOT",
+      why: "XRepRs2KmpAjwZ6qzoRl", whyNow: "AWJI6DZK2UUhnQjPPsQB", timeframe: "UpIxFBNdvA86S2XYUMpr", referral: "SVyKGUyVzZDHQKOMw3qs", referredBy: "X4IK5ALLuEj7ycDLW0RT", manual: "bOeX84FOpkswU8hbwlnQ" };
+    const PK = ["O0htSbSSrCxkNVMrmRBe", "2oL5eUAco68KAOHasSkK", "ICXrijQjlJjLKMIY61tc", "zO0NTgw3mBcPCcjBWPG0"], WR = ["iV39ioGPWuqx9qIYR3Lo", "vI0uRqA8PDk9JKgjilFh", "e1DhGx4dqD2imeUbj24w", "XkRVEIyu1d2KFb9Im9vi"];
+    if (cf[RF.summary] || cf[PK[0]]) r.rec = { summary: cf[RF.summary] || "", memberships: cf[RF.memberships] || "", weekly: cf[RF.weekly] || "", today: cf[RF.today] || "", promo: cf[RF.promo] || "", loc: cf[RF.loc] || "",
+      staff: cf[RF.staff] || "", why: cf[RF.why] || "", whyNow: cf[RF.whyNow] || "", timeframe: cf[RF.timeframe] || "", referral: cf[RF.referral] || "", referredBy: cf[RF.referredBy] || "", manual: cf[RF.manual] || "",
+      students: PK.map((k, i) => ({ pkg: cf[k] || "", rate: cf[WR[i]] || "" })).filter((x) => x.pkg) };
     [cf["8QGGhG1QgsH3ru76Xbfk"], cf["BiDFU9Nl0hcpAvCxDjAV"]].filter(Boolean).forEach((k) => {
       if (!(r.students as Row[]).some((x) => s(x.name).toLowerCase().split(" ")[0] === k.toLowerCase().split(" ")[0])) (r.students as Row[]).push({ name: k, trial: true }); });
   } catch (e) { console.log("family contact " + String((e as Error).message ?? e).slice(0, 100)); }

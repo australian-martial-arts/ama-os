@@ -3741,7 +3741,21 @@
           c.querySelector('.fw-lab').insertAdjacentElement('afterend', bar); c.appendChild(more); draw();
         }
       });
-      famEmails(f, b);
+      famEmails(f, b); famRec(f, b);
+    }
+    /* 10 Dec 2026 (Mark): what the family was offered, at a glance, so a query about it can be answered straight away. */
+    function famRec(f, b) {
+      var R = f.rec, grid = b.querySelector('.fw-grid'); if (!R || !grid || b.querySelector('.fx-rec')) return;
+      var sent = (f.events || []).filter(function (e) { return /^Recommendation sent/.test(e.text || ''); })[0], money = function (v) { var n = Number(String(v).replace(/[^0-9.]/g, '')); return n ? '$' + n.toFixed(2).replace(/\.00$/, '') : esc(v); };
+      var box = document.createElement('div'); box.className = 'fw-card fx-rec'; box.style.marginTop = '14px';
+      box.innerHTML = '<div class="fw-lab">Recommendation</div>' +
+        (sent ? '<p class="fw-m" style="margin:4px 0 8px">' + esc(sent.when) + ' · ' + esc(sent.text.replace(/^Recommendation sent/, 'sent')) + '</p>' : (R.staff ? '<p class="fw-m" style="margin:4px 0 8px">Sent by ' + esc(R.staff) + (R.loc ? ' · ' + esc(R.loc) : '') + '</p>' : '')) +
+        (R.summary ? '<div style="white-space:pre-wrap;font-size:14px;margin-bottom:6px">' + esc(R.summary) + '</div>' : '') +
+        (R.students.length ? '<table class="t" style="margin:6px 0"><tr><th style="text-align:left">Membership</th><th>Weekly</th></tr>' + R.students.map(function (x) { return '<tr><td style="text-align:left;white-space:normal">' + esc(x.pkg) + '</td><td>' + (x.rate ? money(x.rate) : '') + '</td></tr>'; }).join('') + '</table>' : '') +
+        '<div class="fw-m" style="display:flex;flex-wrap:wrap;gap:4px 16px">' + [R.weekly && 'Family weekly: <b>' + money(R.weekly) + '</b>', R.today && 'Due on joining: <b>' + money(R.today) + '</b>', R.promo && 'Promotion: <b>' + esc(R.promo) + '</b>', R.referral && /^y/i.test(R.referral) && 'Referred by ' + esc(R.referredBy || 'a member'), R.manual && /^y/i.test(R.manual) && 'Needs manual billing', R.loc && 'School: ' + esc(R.loc)].filter(Boolean).join('<span></span>') + '</div>' +
+        (R.why || R.whyNow ? '<p class="fw-m" style="margin:8px 0 0">Why: ' + esc([R.why, R.whyNow, R.timeframe].filter(Boolean).join(' · ')) + '</p>' : '') +
+        '<p class="fw-m" style="margin:8px 0 0">To change it, use <b>Change recommendation</b> above: they get a new link and the old one stops working.</p>';
+      var need = b.querySelector('.fx-need'); (need || grid).parentNode.insertBefore(box, need ? need.nextSibling : grid);
     }
     /* 10 Dec 2026 (Mark): the family's emails with info@, on their page (for whoever sees Email). Tap one to open it in Email. */
     function famEmails(f, b) {
