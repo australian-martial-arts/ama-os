@@ -309,6 +309,7 @@ async function find(q: string, money: boolean) {
 /* Scheduled refresh (GitHub Actions every 5 minutes, key read from the database): does all the slow work so screens open instantly.
    what: "efc" (one school), "trials" (GHL), "dash" (both home page versions). */
 async function refresh(what: string, school: string) {
+  if (what === "email") { const W = await import("../_shared/emailwork.ts"); return await W.emailScan(); } // 10 Dec 2026: the info@ queue, every 5 minutes
   if (what === "efc") return await pullSchool(EFC_SCHOOLS.includes(school) ? school : "Marrickville");
   if (what === "hubwarm") {
     // 27 Nov 2026 (Mark: "far too slow to load"): keeps EVERY screen of each preview person ready, so it opens at once (7am to 9pm).
@@ -538,7 +539,9 @@ Deno.serve(async (req) => {
     if (b.act === "email") { // 10 Dec 2026 (Mark): the info@ inbox in AMA OS, for front desk and management
       if (!(HUB_PREVIEW.includes(me.first) || ["owner", "full", "admin", "junior"].includes(String(me.role)))) return json({ ok: false, error: "Email is for the front desk and management." }, 403);
       tag = "email"; const G = await import("../_shared/gmail.ts");
-      return json(await G.gmail({ name: me.name, first: me.first, role: String(me.role) }, b as unknown as Record<string, unknown>));
+      const er = await G.gmail({ name: me.name, first: me.first, role: String(me.role) }, b as unknown as Record<string, unknown>) as Record<string, unknown>;
+      if (er && er.hub) await askHubToCopy(me.name); // a request logged from an email goes to the hub's Requests received at once
+      return json(er);
     }
     if (b.act === "sms") { // 10 Dec 2026 (Mark): Settings > SMS features (Mark and Tate change; full-access managers can look)
       if (!(HUB_PREVIEW.includes(me.first) || ["sarah", "hakan", "busra", "ridvan"].includes(me.first))) return json({ ok: false, error: "SMS features are for management." }, 403);

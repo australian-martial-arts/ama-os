@@ -1,0 +1,259 @@
+// 10 Dec 2026 (Mark: "yes do all"): Email in AMA OS as a working queue, joined to AMA OS's own family data.
+//  - the family panel beside each email (children, belts, classes, last class, open holds/cancellations/requests)
+//  - every info@ email on the family's page
+//  - an AI tag for each conversation (cancellation, hold, enquiry, billing...) and a one-line summary; filter the inbox by tag
+//  - one-tap actions: log a cancellation or hold request (Requests received, as the hub does), book a trial (prefilled)
+//  - AI drafts that use the family's real details; email templates (used only after Mark approves each one)
+//  - "I'm handling this" / Done, private team notes, the "waiting for a reply" count on My Day, and an alert when one waits too long
+// Nothing here sends an email by itself: every email is a person pressing Send.
+import { sql } from "./amaos.ts";
+import { key } from "./keys.ts";
+import { g, hdr, GMAIL_BOX } from "./gmail.ts";
+
+type Row = Record<string, unknown>;
+type Me = { name: string; first: string; role: string };
+const s = (v: unknown) => String(v ?? "");
+const TZ = "Australia/Sydney";
+export const TAGS: Record<string, string> = { cancel: "Cancellation", hold: "Hold", enquiry: "Enquiry / trial", billing: "Billing", classes: "Classes and gradings", events: "Parties and camps", staff: "Staff and jobs", supplier: "Suppliers and admin", spam: "Newsletters and spam", other: "Other" };
+const NOT_WAITING = ["spam", "supplier"];
+// The alert when a family email has had no reply for a while. Off until Mark OKs the wording and who gets it.
+export const EMAIL_ALERT = { on: false, hours: 4, to: [] as string[], title: "Email waiting for a reply", body: (who: string, h: number, subj: string) => `${who} has waited ${h} working hours for a reply: ${subj}` };
+
+const addrOf = (f: string) => (f.match(/<([^>]+)>/)?.[1] ?? f).trim().toLowerCase();
+const nameOf = (f: string) => (f.match(/^\s*"?([^"<]*?)"?\s*</)?.[1] ?? "").trim() || addrOf(f);
+const isUs = (f: string) => addrOf(f) === GMAIL_BOX;
+
+async function ai(prompt: string, model = "claude-sonnet-5-5", max = 2500): Promise<string> {
+  const k = await key("ANTHROPIC_API_KEY"); if (!k) throw new Error("No AI key set up.");
+  const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { "x-api-key": k, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+    body: JSON.stringify({ model, max_tokens: max, messages: [{ role: "user", content: prompt }] }) });
+  const j = await r.json() as { content?: { type?: string; text?: string }[]; error?: { message?: string } };
+  if (!r.ok) throw new Error(j.error?.message ?? "The AI didn't answer.");
+  return (j.content ?? []).filter((c) => c.type === "text").map((c) => s(c.text)).join("\n").trim();
+}
+const jsonIn = (t: string) => { const m = t.match(/[[{][\s\S]*[\]}]/); try { return m ? JSON.parse(m[0]) : null; } catch (_) { return null; } };
+
+/** Save what a Gmail thread (metadata format) says into email_threads. */
+export async function upsertThread(th: Row) {
+  const ms = (th.messages ?? []) as Row[]; if (!ms.length) return null;
+  const first = ms[0], last = ms[ms.length - 1], other = ms.find((m) => !isUs(hdr(m, "From"))) ?? first;
+  const fromH = isUs(hdr(other, "From")) ? hdr(other, "To") : hdr(other, "From");
+  const labels = new Set(ms.flatMap((m) => (m.labelIds ?? []) as string[]));
+  const v = { id: s(th.id), subject: hdr(first, "Subject") || "(no subject)", from_addr: addrOf(fromH), from_name: nameOf(fromH), snippet: s(last.snippet).slice(0, 300), n: ms.length,
+    last_at: new Date(Number(last.internalDate) || Date.now()), last_in: !isUs(hdr(last, "From")), unread: ms.some((m) => ((m.labelIds ?? []) as string[]).includes("UNREAD")),
+    in_inbox: labels.has("INBOX"), hist: s(th.historyId) };
+  await sql`insert into ama_os.email_threads (id, subject, from_addr, from_name, snippet, n, last_at, last_in, unread, in_inbox, hist, updated_at)
+    values (${v.id}, ${v.subject}, ${v.from_addr}, ${v.from_name}, ${v.snippet}, ${v.n}, ${v.last_at}, ${v.last_in}, ${v.unread}, ${v.in_inbox}, ${v.hist}, now())
+    on conflict (id) do update set subject = excluded.subject, from_addr = excluded.from_addr, from_name = excluded.from_name, snippet = excluded.snippet, n = excluded.n, last_at = excluded.last_at,
+      last_in = excluded.last_in, unread = excluded.unread, in_inbox = excluded.in_inbox, hist = excluded.hist, updated_at = now(),
+      status = case when ama_os.email_threads.status = 'done' and excluded.last_in and excluded.last_at > coalesce(ama_os.email_threads.done_at, 'epoch') then 'open' else ama_os.email_threads.status end,
+      alerted_at = case when excluded.last_at > coalesce(ama_os.email_threads.last_at, 'epoch') then null else ama_os.email_threads.alerted_at end`;
+  return v;
+}
+
+/** AI tags + one-line summaries for conversations that don't have one yet (or have grown since). */
+export async function tagThreads(ids?: string[]) {
+  const rows = ids?.length
+    ? await sql`select id, subject, from_name, from_addr, snippet, n from ama_os.email_threads where id in ${sql(ids)} and (tag = '' or tag_n <> n) limit 30`
+    : await sql`select id, subject, from_name, from_addr, snippet, n from ama_os.email_threads where in_inbox and (tag = '' or tag_n <> n) order by last_at desc limit 30`;
+  if (!rows.length) return 0;
+  const list = rows.map((r, i) => `${i}. From: ${s(r.from_name)} <${s(r.from_addr)}>\nSubject: ${s(r.subject)}\nLatest: ${s(r.snippet).slice(0, 240)}`).join("\n\n");
+  const t = await ai("Sort these emails to the front desk of Australian Martial Arts (a family martial arts school in Sydney). For each, give a tag and a summary of 12 words or fewer.\n" +
+    "Tags: cancel (a family wants to cancel or stop), hold (pause/hold a membership, holiday, injury break), enquiry (new family asking about classes or a trial), billing (payments, invoices, direct debits, refunds), " +
+    "classes (class times, make-ups, belts, gradings, uniforms for current students), events (parties, holiday camps, Parents' Night Out), staff (job applications, staff matters), supplier (suppliers, accounts, councils, software, business admin), " +
+    "spam (newsletters, marketing, automatic notifications), other.\nAnswer with JSON only: [{\"i\":0,\"tag\":\"...\",\"summary\":\"...\"}]\n\n" + list, "claude-haiku-5-5", 2500);
+  const out = (jsonIn(t) ?? []) as { i: number; tag: string; summary: string }[];
+  for (const o of out) { const r = rows[Number(o.i)]; if (!r) continue; const tag = TAGS[o.tag] ? o.tag : "other";
+    await sql`update ama_os.email_threads set tag = ${tag}, tag_n = ${Number(r.n)}, summary = ${s(o.summary).slice(0, 160)} where id = ${s(r.id)}`; }
+  return out.length;
+}
+
+/** Working hours (Mon to Sat, 9am to 6pm Sydney) between two times. */
+function workHours(from: Date, to: Date) {
+  let n = 0; const step = 15 * 60000; const f = new Intl.DateTimeFormat("en-AU", { timeZone: TZ, weekday: "short", hour: "numeric", hour12: false });
+  for (let t = Math.max(from.getTime(), to.getTime() - 7 * 864e5); t < to.getTime(); t += step) {
+    const p = f.formatToParts(new Date(t)), wd = p.find((x) => x.type === "weekday")?.value, h = Number(p.find((x) => x.type === "hour")?.value);
+    if (wd !== "Sun" && h >= 9 && h < 18) n += 0.25;
+  }
+  return Math.floor(n);
+}
+
+/** The timer (every 5 minutes): reads the inbox, keeps the queue up to date, tags new conversations, alerts on long waits. */
+export async function emailScan() {
+  if (!(await sql`select 1 from ama_os.connections where name = 'GMAIL_REFRESH'`).length) return { ok: true, skipped: "not connected" };
+  const L = await g("/threads?maxResults=100&q=" + encodeURIComponent("in:inbox")), T = (L.threads ?? []) as Row[];
+  const have = new Map((await sql`select id, hist from ama_os.email_threads where id in ${sql(T.length ? T.map((t) => s(t.id)) : ["-"])}`).map((r) => [s(r.id), s(r.hist)]));
+  let read = 0;
+  for (const t of T) { if (have.get(s(t.id)) === s(t.historyId)) continue;
+    const th = await g("/threads/" + s(t.id) + "?format=metadata&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Subject"); await upsertThread(th); read++; }
+  const ids = T.map((t) => s(t.id));
+  await sql`update ama_os.email_threads set in_inbox = false where in_inbox and not (id = any(${ids}))`;
+  const tagged = await tagThreads().catch((e) => { console.log("email tag " + String(e).slice(0, 120)); return 0; });
+  let alerted = 0;
+  if (EMAIL_ALERT.on && EMAIL_ALERT.to.length) {
+    const w = await sql`select id, subject, from_name, last_at from ama_os.email_threads where in_inbox and status = 'open' and last_in and alerted_at is null and not (tag = any(${NOT_WAITING})) and last_at < now() - interval '1 hour'`;
+    const { notify } = await import("./push.ts");
+    for (const r of w) { const h = workHours(new Date(r.last_at as string), new Date()); if (h < EMAIL_ALERT.hours) continue;
+      await notify(EMAIL_ALERT.to, { title: EMAIL_ALERT.title, body: EMAIL_ALERT.body(s(r.from_name), h, s(r.subject)), url: "/#/email", tag: "email-wait-" + s(r.id) });
+      await sql`update ama_os.email_threads set alerted_at = now() where id = ${s(r.id)}`; alerted++; }
+  }
+  return { ok: true, inbox: T.length, read, tagged, alerted };
+}
+
+/** The family an email address belongs to, as AMA OS's family page sees it. */
+export async function familyByEmail(email: string) {
+  const e = email.toLowerCase().trim(); if (!e || e === GMAIL_BOX) return null;
+  const r = await sql`select m.source, m.data from ama_os.mirror m where m.source in ('EFC parents', 'Enrolments', 'Requests received', 'Cancellations', 'Holds', 'Trial follow-up', 'Parties', 'Membership changes')
+    and exists (select 1 from jsonb_each_text(m.data) x where x.key ilike '%email%' and lower(trim(x.value)) = ${e}) limit 20`;
+  let m9 = "";
+  for (const x of r) { const d = x.data as Row; for (const [k, v] of Object.entries(d)) { if (!/mobile|phone/i.test(k)) continue; const dg = s(v).replace(/\D/g, ""); if (dg.length >= 9) { m9 = dg.slice(-9); break; } } if (m9) break; }
+  if (!m9) return null;
+  const { familyGet } = await import("./family.ts"); const { tab } = await import("./wave1.ts");
+  const f = await familyGet({ key: m9 }, tab as never, false).catch(() => null) as Row | null;
+  if (!f || !f.ok) return null;
+  const now = Date.now(), DAY = 864e5, need: string[] = [];
+  for (const ev of ((f.events as Row[]) || [])) { const tx = s(ev.text), st = (/\(([^)]+)\)/.exec(tx) || [])[1] || "", t = Number(ev.t) || 0;
+    if (ev.area === "Hold" && /^Hold /.test(tx) && !/declined|withdrawn|cancel/i.test(st) && now - t < 120 * DAY) need.push("Hold: " + tx);
+    if (ev.area === "Cancel" && /^Cancellation /.test(tx) && now - t < 90 * DAY && !/withdrawn|saved|stayed|declined|closed/i.test(st)) need.push("Cancellation: " + tx);
+    if (/^Request \(/.test(tx) && now - t < 30 * DAY) { const rs = tx.split(" · ").pop() || ""; if (!/done|closed|logged|handled|replied|actioned|spam/i.test(rs)) need.push(tx); } }
+  ((f.trials as Row[]) || []).forEach((t) => { if (Number(t.t) > now) need.push("Trial booked " + s(t.date) + ": " + s(t.child) + (t.cls ? ", " + s(t.cls) : "") + (t.loc ? " at " + s(t.loc) : "")); });
+  return { key: m9, mobile: "0" + m9, title: s(f.title), email: s(f.email) || e, school: s(f.school),
+    students: ((f.students as Row[]) || []).slice(0, 6).map((x) => ({ name: s(x.name), belt: s(x.belt), program: s(x.program || x.pkg), school: s(x.school), last: s(x.last), lastMonth: s(x.lastMonth), joined: s(x.joined), trial: !!x.trial })),
+    need: need.slice(0, 6), recent: ((f.events as Row[]) || []).slice(0, 5).map((x) => ({ when: s(x.when), area: s(x.area), text: s(x.text).slice(0, 200) })) };
+}
+const famText = (f: Row | null) => !f ? "No AMA family record matches this email address." :
+  "AMA family: " + s(f.title) + " (mobile " + s(f.mobile) + (f.school ? ", " + s(f.school) : "") + ")\nChildren:\n" + ((f.students as Row[]) || []).map((x) => "- " + s(x.name) + (x.trial ? " (trial)" : "") + [x.belt && "belt " + s(x.belt), x.program && s(x.program), x.school && s(x.school), x.last && "last class " + s(x.last)].filter(Boolean).map((y) => ", " + y).join("")).join("\n") +
+  (((f.need as string[]) || []).length ? "\nOpen right now:\n" + (f.need as string[]).map((n) => "- " + n).join("\n") : "") +
+  (((f.recent as Row[]) || []).length ? "\nRecent history:\n" + (f.recent as Row[]).map((r) => "- " + s(r.when) + " " + s(r.area) + ": " + s(r.text)).join("\n") : "");
+
+export const AMA_FACTS = "AMA facts you may rely on: five schools (Marrickville, Sydenham, Concord, Auburn, Sylvania). New families start with a free trial class. " +
+  "Cancellations need 30 days' notice and a short cancellation form that AMA emails to sign. Holds are set up with a short hold form; payments pause during the hold. " +
+  "Anything else (prices, dates, class times, gradings, refunds, discounts) you must not state: write [check: ...] so staff fill it in.";
+
+/** Thread text for the AI (newest last). */
+async function threadText(id: string) {
+  const th = await g("/threads/" + encodeURIComponent(id) + "?format=full"), ms = (th.messages ?? []) as Row[];
+  const { parts } = await import("./gmail.ts");
+  return ms.slice(-6).map((m) => { const o = { text: "", html: "", files: [] as Row[] }; parts(m.payload as Row, o);
+    return "From: " + hdr(m, "From") + "\nSubject: " + hdr(m, "Subject") + "\n" + (o.text || o.html.replace(/<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " ")).replace(/\n>.*$/gs, "").replace(/\s{3,}/g, "\n\n").slice(0, 2500); }).join("\n\n---\n\n");
+}
+
+/** What this conversation is about and what to do (cached per conversation size). */
+async function insight(id: string, fam: Row | null) {
+  const n = Number((await sql`select n from ama_os.email_threads where id = ${id}`)[0]?.n) || 0, ck = "em_ins_" + id + "_" + n;
+  const c = await sql`select data from ama_os.cache where key = ${ck}`; if (c.length) return c[0].data as Row;
+  const t = await ai("You help the front desk of Australian Martial Arts (AMA), a family martial arts school in Sydney. Read this email conversation and the family's AMA record.\n" +
+    "Answer with JSON only: {\"tag\": one of cancel|hold|enquiry|billing|classes|events|staff|supplier|spam|other, \"summary\": \"what they want, 20 words or fewer\", " +
+    "\"action\": one of cancel|hold|trial|none (cancel = they ask to cancel; hold = they ask to pause; trial = a new family who should book a trial), \"students\": \"children named, comma separated\", \"school\": \"AMA school if known\", " +
+    "\"from\": \"the parent's full name\", \"mobile\": \"their mobile if written\", \"request\": \"for cancel/hold: one line to log, e.g. Cancel Ava and Leo from end of term, moving house\"}\n\n" + famText(fam) + "\n\nThe conversation:\n\n" + await threadText(id), "claude-sonnet-5-5", 800);
+  const o = (jsonIn(t) ?? {}) as Row; if (!TAGS[s(o.tag)]) o.tag = "other";
+  await sql`insert into ama_os.cache (key, data, at) values (${ck}, ${sql.json(o as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`;
+  await sql`update ama_os.email_threads set tag = ${s(o.tag)}, tag_n = n, summary = ${s(o.summary).slice(0, 160)} where id = ${id}`;
+  return o;
+}
+
+const canTpl = (me: Me) => me.first === "mark" || me.first === "tate";
+
+export async function emailWork(me: Me, b: Row): Promise<Row | null> {
+  const op = s(b.op), id = s(b.id);
+  if (op === "meta") { // tags, who is handling, done, notes count, for the conversations on screen
+    const ids = ((b.ids ?? []) as string[]).map(s).slice(0, 60); if (!ids.length) return { ok: true, meta: {} };
+    const r = await sql`select t.id, t.tag, t.summary, t.handler, t.status, t.last_in, (select count(*) from ama_os.email_notes n where n.thread_id = t.id)::int as notes from ama_os.email_threads t where t.id in ${sql(ids)}`;
+    return { ok: true, meta: Object.fromEntries(r.map((x) => [s(x.id), { tag: s(x.tag), summary: s(x.summary), handler: s(x.handler), status: s(x.status), waiting: !!x.last_in, notes: Number(x.notes) }])), tags: TAGS };
+  }
+  if (op === "queue") { // a tag, or "waiting": straight from AMA OS's copy (kept fresh every 5 minutes)
+    const tg = s(b.tag), mine = s(b.who) === "me";
+    const r = tg === "waiting"
+      ? await sql`select * from ama_os.email_threads where in_inbox and status = 'open' and last_in and not (tag = any(${NOT_WAITING})) order by last_at asc limit 80`
+      : mine ? await sql`select * from ama_os.email_threads where in_inbox and status = 'open' and handler = ${me.name} order by last_at desc limit 80`
+      : await sql`select * from ama_os.email_threads where in_inbox and tag = ${tg} order by last_at desc limit 80`;
+    return { ok: true, items: r.map((x) => ({ id: s(x.id), subject: s(x.subject), from: s(x.from_name) + " <" + s(x.from_addr) + ">", to: "", at: new Date(x.last_at as string).getTime(), snippet: s(x.snippet), n: Number(x.n), unread: !!x.unread, starred: false,
+      meta: { tag: s(x.tag), summary: s(x.summary), handler: s(x.handler), status: s(x.status), waiting: !!x.last_in } })), tags: TAGS };
+  }
+  if (op === "counts") { // My Day and the tag chips
+    const w = await sql`select count(*)::int as n, min(last_at) as oldest from ama_os.email_threads where in_inbox and status = 'open' and last_in and not (tag = any(${NOT_WAITING}))`;
+    const t = await sql`select tag, count(*)::int as n from ama_os.email_threads where in_inbox and status = 'open' and tag <> '' group by tag`;
+    const mine = await sql`select count(*)::int as n from ama_os.email_threads where in_inbox and status = 'open' and handler = ${me.name}`;
+    const scan = await sql`select max(updated_at) as at from ama_os.email_threads`;
+    return { ok: true, waiting: Number(w[0]?.n) || 0, oldest: w[0]?.oldest ? new Date(w[0].oldest as string).getTime() : 0, oldestHours: w[0]?.oldest ? workHours(new Date(w[0].oldest as string), new Date()) : 0,
+      mine: Number(mine[0]?.n) || 0, tags: Object.fromEntries(t.map((x) => [s(x.tag), Number(x.n)])), labels: TAGS, scanned: scan[0]?.at ? new Date(scan[0].at as string).getTime() : 0 };
+  }
+  if (op === "family") { // the family panel (thread view)
+    return { ok: true, family: await familyByEmail(s(b.email)) };
+  }
+  if (op === "insight") {
+    const fam = b.email ? await familyByEmail(s(b.email)) : null;
+    try { return { ok: true, insight: await insight(id, fam) }; } catch (e) { return { ok: false, error: String((e as Error).message).slice(0, 160) }; }
+  }
+  if (op === "work") { // who is handling it, done, notes
+    const t = (await sql`select handler, handler_at, status, done_by, done_at, tag, summary from ama_os.email_threads where id = ${id}`)[0] ?? {};
+    const notes = await sql`select by, text, at from ama_os.email_notes where thread_id = ${id} order by at`;
+    return { ok: true, me: me.name, handler: s(t.handler), handlerAt: t.handler_at ? new Date(t.handler_at as string).getTime() : 0, status: s(t.status) || "open", doneBy: s(t.done_by), doneAt: t.done_at ? new Date(t.done_at as string).getTime() : 0,
+      tag: s(t.tag), summary: s(t.summary), notes: notes.map((n) => ({ by: s(n.by), text: s(n.text), at: new Date(n.at as string).getTime() })), tags: TAGS };
+  }
+  if (op === "claim" || op === "unclaim") {
+    await sql`update ama_os.email_threads set handler = ${op === "claim" ? me.name : ""}, handler_at = ${op === "claim" ? new Date() : null} where id = ${id}`;
+    return { ok: true };
+  }
+  if (op === "done" || op === "reopen") {
+    if (op === "done") { await sql`update ama_os.email_threads set status = 'done', done_by = ${me.name}, done_at = now(), in_inbox = false where id = ${id}`;
+      await g("/threads/" + encodeURIComponent(id) + "/modify", { method: "POST", body: JSON.stringify({ removeLabelIds: ["INBOX", "UNREAD"] }) }).catch(() => {}); }
+    else { await sql`update ama_os.email_threads set status = 'open', done_by = '', done_at = null, in_inbox = true where id = ${id}`;
+      await g("/threads/" + encodeURIComponent(id) + "/modify", { method: "POST", body: JSON.stringify({ addLabelIds: ["INBOX"] }) }).catch(() => {}); }
+    await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, '', ${me.role}, ${"email " + op}, ${sql.json({ thread: id } as never)})`.catch(() => {});
+    return { ok: true };
+  }
+  if (op === "note") {
+    const t = s(b.text).trim().slice(0, 2000); if (!t) return { ok: false, error: "Write the note first." };
+    await sql`insert into ama_os.email_notes (thread_id, by, text) values (${id}, ${me.name}, ${t})`; return { ok: true };
+  }
+  if (op === "logreq") { // one tap: a cancellation or hold request into Requests received (the hub's own list; nothing goes to the family)
+    const type = s(b.type); if (type !== "cancel" && type !== "hold") return { ok: false, error: "Unknown request." };
+    const { requestAdd } = await import("./wave1.ts");
+    const r = await requestAdd({ type, source: "email", from: s(b.from), email: s(b.email), mobile: s(b.mobile), school: s(b.school), students: s(b.students), summary: s(b.summary).slice(0, 500), key: "gm:" + id + ":" + type }, me) as Row;
+    if (r.ok) { await sql`insert into ama_os.email_notes (thread_id, by, text) values (${id}, ${me.name}, ${(type === "cancel" ? "Cancellation" : "Hold") + " request logged in Requests received (" + s(r.id) + ")."})`;
+      await sql`update ama_os.email_threads set handler = case when handler = '' then ${me.name} else handler end, handler_at = coalesce(handler_at, now()) where id = ${id}`; }
+    return { ...r, hub: !!r.ok };
+  }
+  if (op === "famemails") { // the family page: their emails with info@
+    const e = s(b.email).trim().toLowerCase(); if (!/@/.test(e)) return { ok: true, items: [] };
+    const L = await g("/threads?maxResults=10&q=" + encodeURIComponent("from:" + e + " OR to:" + e)), T = (L.threads ?? []) as Row[];
+    const items = await Promise.all(T.map(async (t) => { const th = await g("/threads/" + s(t.id) + "?format=metadata&metadataHeaders=From&metadataHeaders=Subject"); const ms = (th.messages ?? []) as Row[], last = ms[ms.length - 1] ?? {};
+      return { id: s(t.id), subject: hdr(ms[0] ?? {}, "Subject") || "(no subject)", at: Number(last.internalDate) || 0, n: ms.length, ours: isUs(hdr(last, "From")), snippet: s(last.snippet).slice(0, 160) }; }));
+    return { ok: true, items: items.sort((p, q) => q.at - p.at) };
+  }
+  if (op === "tpl") { // email templates: everyone uses approved ones; Mark and Tate edit; Mark approves
+    const a = s(b.a);
+    if (a === "list") { const r = await sql`select * from ama_os.email_templates order by section, ord, name`;
+      return { ok: true, canEdit: canTpl(me), canApprove: me.first === "mark", items: r.filter((x) => canTpl(me) || x.status === "approved").map((x) => ({ key: s(x.key), section: s(x.section), name: s(x.name), subject: s(x.subject), text: s(x.text), status: s(x.status), custom: !!x.custom,
+        edited: x.edited_at ? s(x.edited_by) + ", " + new Date(x.edited_at as string).toLocaleDateString("en-AU", { timeZone: TZ, day: "numeric", month: "short" }) : "", approved: x.approved_at ? s(x.approved_by) + ", " + new Date(x.approved_at as string).toLocaleDateString("en-AU", { timeZone: TZ, day: "numeric", month: "short" }) : "" })) }; }
+    if (!canTpl(me)) return { ok: false, error: "Only Mark and Tate change templates." };
+    const k = s(b.key);
+    if (a === "save") { const text = s(b.text).trim(); if (!text) return { ok: false, error: "The template is empty." };
+      // any change goes back to draft until Mark approves it again
+      const r = await sql`update ama_os.email_templates set text = ${text}, subject = ${s(b.subject).trim()}, name = ${s(b.name).trim() || "Untitled"}, section = ${s(b.section).trim() || "General"},
+        status = case when ${me.first} = 'mark' and ${!!b.approve} then 'approved' else 'draft' end, approved_by = case when ${me.first} = 'mark' and ${!!b.approve} then ${me.name} else '' end,
+        approved_at = case when ${me.first} = 'mark' and ${!!b.approve} then now() else null end, edited_by = ${me.name}, edited_at = now(), updated_at = now() where key = ${k} returning key`;
+      return r.length ? { ok: true } : { ok: false, error: "Not found." }; }
+    if (a === "approve") { if (me.first !== "mark") return { ok: false, error: "Only Mark approves templates." };
+      await sql`update ama_os.email_templates set status = 'approved', approved_by = ${me.name}, approved_at = now() where key = ${k}`; return { ok: true }; }
+    if (a === "off") { await sql`update ama_os.email_templates set status = 'off' where key = ${k}`; return { ok: true }; }
+    if (a === "add") { const nk = "c" + Date.now().toString(36), mx = Number((await sql`select coalesce(max(ord), 0) as m from ama_os.email_templates`)[0]?.m) || 0;
+      await sql`insert into ama_os.email_templates (key, section, name, subject, text, ord, custom, edited_by, edited_at) values (${nk}, ${s(b.section).trim() || "General"}, ${s(b.name).trim() || "New template"}, ${s(b.subject).trim()}, ${s(b.text).trim() || "Hi {first},\n\n\n\nKind regards,\n{staff}\nAustralian Martial Arts"}, ${mx + 10}, true, ${me.name}, now())`;
+      return { ok: true, key: nk }; }
+    if (a === "remove") { const r = await sql`delete from ama_os.email_templates where key = ${k} and custom returning key`; return r.length ? { ok: true } : { ok: false, error: "Only templates added here can be removed; switch the others off." }; }
+    if (a === "ai") { const x = (await sql`select * from ama_os.email_templates where key = ${k}`)[0]; if (!x) return { ok: false, error: "Not found." };
+      const t = await ai("Improve this email template for Australian Martial Arts (a family martial arts school in Sydney). Warm, clear, short paragraphs, Australian spelling, AMA's own voice. " +
+        "Keep the placeholders {first} (parent first name), {child} (child's name), {school} (AMA school) and {staff} (staff first name) where they fit, and keep any [check: ...] parts for things staff must fill in. Never promise prices, dates, refunds or discounts. " + AMA_FACTS +
+        "\nAnswer with JSON only: {\"subject\": \"...\", \"text\": \"...\", \"why\": \"one sentence on what you changed\"}\n\nSubject: " + s(x.subject) + "\n\n" + s(x.text), "claude-sonnet-5-5", 1500);
+      const o = jsonIn(t) as Row | null; return o && o.text ? { ok: true, subject: s(o.subject), text: s(o.text), why: s(o.why) } : { ok: false, error: "The AI didn't answer properly. Try again." }; }
+    return { ok: false, error: "Unknown." };
+  }
+  return null;
+}
+
+/** Context for the AI reply draft: the family's record and AMA's facts. */
+export async function draftContext(fromEmail: string) {
+  const fam = await familyByEmail(fromEmail).catch(() => null);
+  return famText(fam as Row | null) + "\n\n" + AMA_FACTS;
+}
