@@ -3834,10 +3834,51 @@
           c.querySelector('.fw-lab').insertAdjacentElement('afterend', bar); c.appendChild(more); draw();
         }
       });
-      famEmails(f, b); famRec(f, b); famMemberOnly(f, b); setTimeout(function () { var x = b.querySelector('.fx-rec'), c = b.querySelector('.fx-chg'); if (x && c && c.parentNode && x.previousSibling !== c.parentNode) c.parentNode.parentNode.insertBefore(x, c.parentNode.nextSibling); }, 900);
+      famEmails(f, b); famRec(f, b); famMemberOnly(f, b); famChange(f, b); famHoldBtn(f, b); setTimeout(function () { var x = b.querySelector('.fx-rec'), c = b.querySelector('.fx-chg'); if (x && c && c.parentNode && x.previousSibling !== c.parentNode) c.parentNode.parentNode.insertBefore(x, c.parentNode.nextSibling); }, 900);
     }
     /* 10 Dec 2026 (Mark): "if they are not a member, you shouldn't be able to start a cancellation or hold form". A member = a student
        from EFC or the enrolments (not only a trial); otherwise the two buttons are hidden. */
+    /* 11 Dec 2026 (Mark): the hold request form opens inside AMA OS, filled in from the family */
+    function famHoldBtn(f, b) {
+      Array.prototype.forEach.call(b.querySelectorAll('button, a'), function (x) { if (!/^hold request form$/i.test((x.textContent || '').trim()) || x.dataset.amaos) return; x.dataset.amaos = '1';
+        x.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation();
+          var nm = String((f.names || [])[0] || '').trim().split(/\s+/), kids = (f.students || []).filter(function (k) { return !k.trial; }).map(function (k) { return k.name; }).filter(Boolean).join(', ');
+          var pre = { hfFirst: nm[0] || '', hfLast: nm.slice(1).join(' '), hfMobile: f.mobile || '', hfEmail: f.email || '', hfKids: kids, hfLoc: f.school || '' };
+          osOpen('holds'); var n = 0, t = setInterval(function () { if ($('hfBox') || ++n > 40) { clearInterval(t); if ($('hfBox')) { holdForm(pre); $('hfBox').scrollIntoView({ block: 'start' }); } } }, 150); }, true); });
+    }
+    /* 11 Dec 2026 (Mark): membership changes (upgrade, downgrade, new class) from the family page: fill it in, see the exact text,
+       send the family a link to sign; then Done in EFC once it is set up. Hub mcStart_/mcDone_, run by AMA OS. */
+    function famChange(f, b) {
+      var member = (f.students || []).some(function (x) { return !x.trial && (x.belt || x.pkg || x.joined || x.program || x.last); });
+      var grid = b.querySelector('.fw-grid'); if (!member || !grid || b.querySelector('.fx-mc') || !f.mobile) return;
+      var box = document.createElement('div'); box.className = 'fw-card fx-mc'; box.style.marginTop = '14px'; grid.parentNode.insertBefore(box, grid.nextSibling);
+      var nm = String((f.names || [])[0] || '').trim(), kids = (f.students || []).filter(function (k) { return !k.trial; });
+      var draw = function () {
+        box.innerHTML = '<div class="fw-lab">Membership changes <button type="button" class="chip" data-mcnew style="margin-left:8px;padding:3px 10px">Change membership</button></div><div data-mcl><p class="fw-m" style="margin:6px 0">Loading\u2026</p></div><div data-mcf></div>';
+        hubAct({ kind: 'mclist', mobile: f.mobile }).then(function (j) { var l = box.querySelector('[data-mcl]'); if (!j || !j.ok) { l.innerHTML = '<p class="fw-m">Couldn\u2019t load.</p>'; return; }
+          l.innerHTML = !j.items.length ? '<p class="fw-m" style="margin:6px 0">None yet.</p>' : j.items.map(function (x) { return '<div class="fw-ev"><b>' + esc(x.current) + ' \u2192 ' + esc(x.next) + '</b> from ' + esc(x.starts) + ', ' + esc(x.price) + ' ' + esc(x.billing) + ' <span class="chip">' + esc(x.status) + '</span>' +
+            (/^signed/i.test(x.status) ? ' <button type="button" class="chip" data-mcdone="' + esc(x.id) + '">Done in EFC</button>' : '') + (/^sent/i.test(x.status) ? ' <button type="button" class="chip" data-mcwd="' + esc(x.id) + '">Withdraw</button>' : '') + '</div>'; }).join('');
+          Array.prototype.forEach.call(l.querySelectorAll('[data-mcdone],[data-mcwd]'), function (btn) { btn.onclick = function () { var wd = !!btn.dataset.mcwd; if (wd && !confirm('Withdraw this change? The family can no longer sign it.')) return; btn.disabled = true;
+            hubAct({ kind: 'mcdone', id: btn.dataset.mcdone || btn.dataset.mcwd, withdraw: wd }).then(function (r) { if (!r || !r.ok) { alert((r && r.error) || 'Not saved.'); btn.disabled = false; return; } draw(); }); }; }); });
+        box.querySelector('[data-mcnew]').onclick = form;
+      };
+      var form = function () {
+        var fb = box.querySelector('[data-mcf]'), I2 = function (id, label, type, val) { return '<label style="display:block;font-weight:600;margin:8px 0 3px">' + label + '</label><input data-k="' + id + '" type="' + (type || 'text') + '" value="' + esc(val || '') + '" style="width:100%">'; };
+        fb.innerHTML = '<div class="box" style="margin:8px 0"><div style="display:grid;grid-template-columns:1fr 1fr;gap:0 12px">' + I2('first', 'Parent first name', '', nm.split(' ')[0]) + I2('holder', 'Account holder', '', nm) + I2('mobile', 'Mobile', 'tel', f.mobile) + I2('email', 'Email', 'email', f.email) + '</div>' +
+          I2('students', 'Students', '', kids.map(function (k) { return k.name; }).join(', ')) + I2('school', 'School', '', f.school || (kids[0] && kids[0].school) || '') +
+          '<div style="display:grid;grid-template-columns:1fr 1fr;gap:0 12px">' + I2('current', 'Current membership', '', kids.map(function (k) { return k.pkg; }).filter(Boolean)[0] || '') + I2('next', 'New membership') + I2('starts', 'Starts', 'date') + I2('price', 'New price (e.g. $45)') + '</div>' +
+          '<label style="display:block;font-weight:600;margin:8px 0 3px">Billing</label><select data-k="billing" style="width:100%"><option>a week</option><option>a fortnight</option><option>a month</option></select>' + I2('reason', 'Why they are changing (for us)') +
+          '<button type="button" class="btn" data-mcprev style="width:auto;padding:8px 16px;margin-top:10px">Show the text</button> <button type="button" class="chip" data-mcx>Cancel</button><div data-mcout></div></div>';
+        var val = function () { var o = { kind: 'mcstart' }; Array.prototype.forEach.call(fb.querySelectorAll('[data-k]'), function (e) { o[e.dataset.k] = String(e.value || '').trim(); }); return o; };
+        fb.querySelector('[data-mcx]').onclick = function () { fb.innerHTML = ''; };
+        fb.querySelector('[data-mcprev]').onclick = function () { var o = val(), out = fb.querySelector('[data-mcout]'); out.innerHTML = '<p class="fw-m">Checking\u2026</p>';
+          hubAct(o).then(function (r) { if (!r || !r.ok) { out.innerHTML = '<p class="msg err">' + esc((r && r.error) || 'Not ready.') + '</p>'; return; }
+            out.innerHTML = '<p class="fw-m" style="margin-top:10px">This text goes to ' + esc(o.mobile) + ':</p><div class="box" style="white-space:pre-wrap;font-size:14px">' + esc(r.preview) + '</div>' + (r.live ? '<button type="button" class="btn" data-mcsend style="width:auto;padding:8px 16px">Send it</button>' : '<p class="msg err">Membership change texts aren\u2019t switched to AMA OS yet (Settings \u2192 Automations), so it can\u2019t be sent from here yet.</p>');
+            var sb = out.querySelector('[data-mcsend]'); if (sb) sb.onclick = function () { sb.disabled = true; o.send = true; o.id = r.id;
+              hubAct(o).then(function (r2) { if (!r2 || !r2.ok) { sb.disabled = false; alert((r2 && r2.error) || 'Not sent.'); return; } fb.innerHTML = '<p class="msg ok">' + (r2.sent ? 'Sent. They can sign on their phone; it shows here once signed.' : 'Saved, but the text did not go: ' + esc(r2.result || '')) + '</p>'; draw(); }); }; }); };
+      };
+      draw();
+    }
     function famMemberOnly(f, b) {
       var member = (f.students || []).some(function (x) { return !x.trial && (x.belt || x.pkg || x.joined || x.program || x.last); });
       if (member) return;

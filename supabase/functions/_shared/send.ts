@@ -130,7 +130,8 @@ export async function owns(flow: string) { return await canSend(AUTOMATION[flow]
  *  on later runs, up to 3 times. Returns the result text ('sent ...', 'would send', 'already', or why it failed). */
 export async function deliver(key: string, m: Msg, run: () => Promise<string>): Promise<string> {
   const have = await sql`select status, tries, result from ama_os.flow_sends where key = ${key}`;
-  if (have.length && (have[0].status !== "failed" || Number(have[0].tries) >= 3)) return "already: " + s(have[0].result || have[0].status);
+  const newKind = m.kind === "remind"; // AMA OS's own new messages (the hub never sent them), so a 'would send' from before the switch still goes
+  if (have.length && !(newKind && have[0].status === "would send") && (have[0].status !== "failed" || Number(have[0].tries) >= 3)) return "already: " + s(have[0].result || have[0].status);
   const live = await owns(m.flow);
   let status = "would send", result = "the hub still sends this";
   if (live) { try { result = await run(); } catch (e) { result = "failed - " + String((e as Error)?.message ?? e).slice(0, 200); } status = /^sent|^queued/.test(result) ? (result.startsWith("queued") ? "queued" : "sent") : /^not sent/.test(result) ? "skipped" : "failed"; }
