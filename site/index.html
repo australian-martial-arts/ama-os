@@ -412,6 +412,7 @@
     <div class="main">
       <header class="bar">
         <button type="button" class="hbtn menuBtn" id="menuBtn" aria-label="Menu">☰</button>
+        <button type="button" class="hbtn" id="backBtn" hidden title="Back to the last screen (Alt + Left arrow)">&#8592; Back</button>
         <img src="https://assets.cdn.filesafe.space/mJHWOMMUzCTf7U6UVESA/media/6abcae596c64b8e488a7587f.png" alt="">
         <span class="brand">AMA <span>OS</span></span>
         <form id="findForm"><input id="findQ" placeholder="Find a family or student" autocomplete="off" aria-label="Find a family or student" aria-controls="findDrop" aria-autocomplete="list"><div id="findDrop" class="fdrop" hidden role="listbox"></div></form>
@@ -646,7 +647,10 @@
     function osPlaceSave() { if (!OS_PLACE.restored || OS_PLACE.applying) return; var h = osUrl(), here = location.pathname + location.search;
       if (h === (location.hash === '#' ? '' : location.hash)) return;
       var step = h.split('?')[0] !== OS_PLACE.last; OS_PLACE.last = h.split('?')[0];
-      try { history[step ? 'pushState' : 'replaceState']({ os: 1 }, '', here + h); } catch (e) {} }
+      try { history[step ? 'pushState' : 'replaceState']({ os: 1 }, '', here + h); if (step) { OS_PLACE.depth = (OS_PLACE.depth || 0) + 1; backShow(); } } catch (e) {} }
+    /* 10 Dec 2026 (Mark): a Back button, as the installed app has no browser toolbar. Goes to the screen you were on before. */
+    function backShow() { var b = document.getElementById('backBtn'); if (b) b.hidden = !(OS_PLACE.depth > 0); }
+    (function () { var b = document.getElementById('backBtn'); if (b) b.onclick = function () { if (OS_PLACE.depth > 0) history.back(); }; })();
     document.addEventListener('click', function () { setTimeout(osPlaceSave, 0); }, true); // a tab tap shows in the address straight away
     function osOpen(id) { var x = I[id]; if (!x) return; // open a menu item, as a tap in the menu does
       if (x.fn && DJ && DJ.me && DJ.me.hub) { OS_PLACE.fn = id; var tries = 0, t = setInterval(function () { if (typeof window[x.fn] === 'function') { clearInterval(t); try { window[x.fn](); } catch (e) {} } else if (++tries > 40) clearInterval(t); }, 250); return; }
@@ -665,6 +669,7 @@
     function osPlaceRestore() { if (OS_PLACE.restored) return; OS_PLACE.restored = true; OS_PLACE.tabs0 = osTabsGet();
       var h = /^#\//.test(location.hash) ? location.hash : ''; try { h = h || sessionStorage.getItem('amaosLink') || ''; sessionStorage.removeItem('amaosLink'); sessionStorage.removeItem('amaosPlace'); } catch (e) {}
       if (h) { osApply(h); try { history.replaceState({ os: 1 }, '', location.pathname + location.search + osUrl()); } catch (e) {} } }
+    window.addEventListener('popstate', function () { OS_PLACE.depth = Math.max(0, (OS_PLACE.depth || 0) - 1); backShow(); });
     window.addEventListener('popstate', function () { if (OS_PLACE.restored && !/^#[a-z]+$/.test(location.hash)) osApply(location.hash); }); // Back and Forward
     /* 8 Dec 2026 (Tate): links inside the hub's screens point at hub pages (#close, #book, #holdlist...). Open the AMA OS screen instead;
        a hub page AMA OS doesn't have yet (#cancel: the cancellation form) opens in the hub in a new tab. */

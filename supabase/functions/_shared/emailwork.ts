@@ -191,7 +191,7 @@ async function threadText(id: string) {
 
 /** What this conversation is about and what to do (cached per conversation size). */
 async function insight(id: string, fam: Row | null) {
-  const n = Number((await sql`select n from ama_os.email_threads where id = ${id}`)[0]?.n) || 0, ck = "em_ins4_" + id + "_" + n;
+  const n = Number((await sql`select n from ama_os.email_threads where id = ${id}`)[0]?.n) || 0, ck = "em_ins5_" + id + "_" + n;
   const c = await sql`select data from ama_os.cache where key = ${ck}`; if (c.length) return c[0].data as Row;
   const t = await ai("You help the front desk of Australian Martial Arts (AMA), a family martial arts school in Sydney. Read this email conversation and the family's AMA record.\n" +
     "Answer with JSON only: {\"tag\": one of cancel|hold|enquiry|billing|classes (class times, absences, belts, gradings, uniforms)|events (only parties, holiday camps, Parents' Night Out)|staff|supplier|system|spam|other, \"summary\": \"what they want, 20 words or fewer\", " +
@@ -201,8 +201,8 @@ async function insight(id: string, fam: Row | null) {
     "\"party\": {only for a birthday party enquiry: \"child\", \"turning\", \"kids\" (number), \"date\" (as written), \"school\"}, " +
     "\"private\": {only for a private lesson enquiry: \"student\", \"instructor\" (if named), \"times\" (as written)}, " +
     "\"go\": [AMA systems this email needs, from: trials, close (recommendation/joining), parties, privates (private lessons), camp (holiday camp), pno (Parents' Night Out), holds, cancels, grading, shop, referrals; empty if none], " +
-    "\"quick\": [up to 3 short replies staff could send as they are, each {\"label\": \"3 to 5 words\", \"text\": \"the reply: Hi <first name>, then 1 to 3 short sentences, no sign-off\"}; only facts the email or the family record give; [check: ...] for anything staff must fill in; none for automatic emails or spam]}\n\n" + famText(fam) + "\n\nThe conversation:\n\n" + await threadText(id), "claude-sonnet-5-5", 800);
-  const o = (jsonIn(t) ?? {}) as Row; if (!TAGS[s(o.tag)]) o.tag = "other";
+    "\"quick\": [up to 3 short replies staff could send as they are, each {\"label\": \"3 to 5 words\", \"text\": \"the reply: Hi <first name>, then 1 to 3 short sentences, no sign-off\"}; only facts the email or the family record give; [check: ...] for anything staff must fill in; none for automatic emails or spam]}\n\n" + famText(fam) + "\n\nThe conversation:\n\n" + await threadText(id), "claude-sonnet-5-5", 2500);
+  const o0 = jsonIn(t) as Row | null; if (!o0 || !o0.tag) throw new Error("The AI's answer was cut short. Open the email again."); const o = o0; if (!TAGS[s(o.tag)]) o.tag = "other";
   await sql`insert into ama_os.cache (key, data, at) values (${ck}, ${sql.json(o as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`;
   await sql`update ama_os.email_threads set tag = ${s(o.tag)}, tag_n = n, summary = ${s(o.summary).slice(0, 160)} where id = ${id}`;
   return o;
