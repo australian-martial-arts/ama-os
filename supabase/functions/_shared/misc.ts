@@ -68,3 +68,32 @@ export async function todo(who: { name: string }, b: Row, fromHub: () => Promise
     return { ok: true, items: list };
   });
 }
+
+/** Phones for GHL contacts (hub hubTrialPhones_): up to 60 contact ids, each remembered for 6 hours. Read only. 11 Dec 2026. */
+export async function trialPhones(b: Row) {
+  const { sql } = await import("./amaos.ts"), { key } = await import("./keys.ts");
+  const cids = ((b.cids ?? []) as unknown[]).map((x) => String(x)).filter((x) => /^[A-Za-z0-9]{10,40}$/.test(x)).slice(0, 60);
+  const out: Record<string, string> = {};
+  if (!cids.length) return { ok: true, phones: out };
+  const hit = await sql`select key, data from ama_os.cache where key = any(${cids.map((c) => "cph_" + c)}) and at > now() - interval '6 hours'`;
+  hit.forEach((r) => { out[String(r.key).slice(4)] = String((r.data as Row)?.p ?? ""); });
+  const need = cids.filter((c) => !(c in out)), tok = await key("GHL_TOKEN"), t0 = Date.now();
+  for (let i = 0; i < need.length && Date.now() - t0 < 20000; i += 6) await Promise.all(need.slice(i, i + 6).map(async (c) => {
+    let p = ""; try { const r = await fetch("https://services.leadconnectorhq.com/contacts/" + c, { signal: AbortSignal.timeout(10000), headers: { Authorization: "Bearer " + tok, Version: "2021-07-28", Accept: "application/json" } });
+      if (r.ok) { const j = await r.json() as Row; p = String(((j.contact ?? j) as Row).phone ?? ""); } } catch (_e) { /* blank, as the hub does */ }
+    out[c] = p; await sql`insert into ama_os.cache (key, data, at) values (${"cph_" + c}, ${sql.json({ p } as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`.catch(() => {});
+  }));
+  return { ok: true, phones: out };
+}
+
+/** What areas of the hub a staff member has (hub hubMyAccess_), for everyone except instructors (whose schools come from the roster:
+ *  the hub answers those). 11 Dec 2026. */
+const MGMT_VIEWERS = ["mark", "sarah", "hakan", "ridvan", "busra", "laurie", "phu", "tate"];
+export async function myAccess(who: { name: string }, hubRole: string, tab: Tab) {
+  const role = String(hubRole || "staff").trim().toLowerCase();
+  if (role === "instructor") return null;
+  const r = (await tab("Hub staff", "Name")).find((x) => String(x["Name"] ?? "").trim().toLowerCase() === String(who.name ?? "").trim().toLowerCase());
+  const areas = r && r["Areas"] !== undefined ? String(r["Areas"] ?? "").split(",").map((x) => x.trim()).filter(Boolean) : [];
+  if (MGMT_VIEWERS.includes(String(who.name ?? "").toLowerCase().split(" ")[0]) && !areas.includes("Management")) areas.push("Management");
+  return { ok: true, all: role === "owner" || role === "full" || role === "head", areas };
+}

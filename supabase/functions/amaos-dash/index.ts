@@ -106,6 +106,18 @@ async function askHubToCopy(who: string) {
   const p = fetch(HUB_EXEC, { method: "POST", headers: { "content-type": "application/json" }, redirect: "follow", body: JSON.stringify({ kind: "amaoswrite", key: Deno.env.get("AMAOS_SYNC_KEY") ?? "", who, act: "outbox" }) }).then((x) => x.text()).catch(() => "");
   const rt = (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime; if (rt) rt.waitUntil(p); else await p;
 }
+/** 11 Dec 2026: newly native hub actions checked against the hub once after they go live, for a few staff; results on Speed check. */
+async function selfCheck() {
+  const name = "fix_selfcheck_myaccess_1"; if ((await sql`select 1 from ama_os.cache where key = ${name}`).length) return;
+  const M = await import("../_shared/misc.ts"), out: string[] = [];
+  const people = await sql`select name, coalesce(phone, '') as mobile, coalesce(hub_role, '') as hub_role from ama_os.staff where lower(split_part(name, ' ', 1)) = any(${["mark", "bianca", "sarah", "mady", "dilek", "laurie"]}) limit 8`;
+  for (const p of people) {
+    const os = await M.myAccess({ name: String(p.name) }, String(p.hub_role), tab), hub = await hubCall(String(p.name), String(p.mobile), { kind: "myaccess" });
+    const a = os ? JSON.stringify({ all: os.all, areas: [...os.areas].sort() }) : "hub (instructor)", b = JSON.stringify({ all: hub.all, areas: [...((hub.areas ?? []) as string[])].sort() });
+    out.push(String(p.name).split(" ")[0] + ": " + (os ? (a === b ? "same" : "DIFFERENT os " + a + " hub " + b) : a));
+  }
+  await sql`insert into ama_os.cache (key, data, at) values (${name}, ${sql.json({ log: out } as never)}, now()) on conflict (key) do nothing`;
+}
 async function hubCallAct(who: string, b: Record<string, unknown>) {
   const r = await fetch(HUB_EXEC, { method: "POST", headers: { "content-type": "application/json" }, redirect: "follow", body: JSON.stringify({ kind: "amaoswrite", key: Deno.env.get("AMAOS_SYNC_KEY") ?? "", who, ...b }), signal: AbortSignal.timeout(60000) }).catch(() => null);
   if (!r) return { ok: false, error: "The hub took too long to answer." } as Record<string, unknown>;
@@ -309,7 +321,8 @@ async function find(q: string, money: boolean) {
 /* Scheduled refresh (GitHub Actions every 5 minutes, key read from the database): does all the slow work so screens open instantly.
    what: "efc" (one school), "trials" (GHL), "dash" (both home page versions). */
 async function refresh(what: string, school: string) {
-  if (what === "email") { try { const F = await import("../_shared/fixups.ts"); await F.runFixups(); } catch (e) { console.log("fixups " + String(e).slice(0, 100)); } const W = await import("../_shared/emailwork.ts"); return await W.emailScan(); } // 10 Dec 2026: the info@ queue, every 5 minutes
+  if (what === "email") { try { const F = await import("../_shared/fixups.ts"); await F.runFixups(); } catch (e) { console.log("fixups " + String(e).slice(0, 100)); }
+    try { await selfCheck(); } catch (e) { console.log("selfcheck " + String(e).slice(0, 100)); } const W = await import("../_shared/emailwork.ts"); return await W.emailScan(); } // 10 Dec 2026: the info@ queue, every 5 minutes
   if (what === "efc") return await pullSchool(EFC_SCHOOLS.includes(school) ? school : "Marrickville");
   if (what === "hubwarm") {
     // 27 Nov 2026 (Mark: "far too slow to load"): keeps EVERY screen of each preview person ready, so it opens at once (7am to 9pm).
@@ -891,6 +904,8 @@ Deno.serve(async (req) => {
       if (NATIVE.misc && kind === "trainreq") return await wrote(await trainReq({ name: String(me.name), role: hubRole }, body, tab).catch((e) => ({ ok: false, error: "Not saved: " + String((e as Error).message ?? e).slice(0, 120) })));
       if (NATIVE.misc && kind === "traindecide") return await wrote(await trainDecide({ name: String(me.name) }, body, tab).catch((e) => ({ ok: false, error: "Not saved: " + String((e as Error).message ?? e).slice(0, 120) })));
       if (NATIVE.misc && kind === "ghlcid") { try { const F = await import("../_shared/family.ts"); return json(await F.ghlLink(body)); } catch (e) { console.log("ghlcid native failed, hub instead: " + String((e as Error).message ?? e).slice(0, 100)); } } // 10 Dec 2026: the GHL contact link, done by AMA OS (same three ways as the hub)
+      if (NATIVE.misc && kind === "myaccess") { try { const hr = String((await sql`select coalesce(hub_role, '') as r from ama_os.staff where email = ${me.email}`)[0]?.r ?? ""); const M = await import("../_shared/misc.ts"); const r = await M.myAccess({ name: String(me.name) }, hr, tab); if (r) return json(r); } catch (e) { console.log("myaccess native failed, hub instead: " + String((e as Error).message ?? e).slice(0, 100)); } } // 11 Dec 2026: instructors still go to the hub (their schools come from the roster)
+      if (NATIVE.misc && kind === "trialphones") { try { const M = await import("../_shared/misc.ts"); return json(await M.trialPhones(body)); } catch (e) { console.log("trialphones native failed, hub instead: " + String((e as Error).message ?? e).slice(0, 100)); } } // 11 Dec 2026
       if (NATIVE.misc && kind === "famnote") return await wrote(await famNote({ name: String(me.name) }, body).catch((e) => ({ ok: false, error: "Not saved: " + String((e as Error).message ?? e).slice(0, 120) })));
       if (NATIVE.parties && kind === "partyhub") { try { return json(await partyHub({ name: String(me.name) }, tab, (await deputyMeta()).people)); } catch (e) { console.log("partyhub native failed, hub instead: " + String((e as Error).message ?? e).slice(0, 120)); } } // 8 Dec 2026
       if (NATIVE.parties && kind === "partysupplier") return await wrote(await partySupplier({ name: String(me.name) }, body).catch((e) => ({ ok: false, error: "Not saved: " + String((e as Error).message ?? e).slice(0, 120) })));
