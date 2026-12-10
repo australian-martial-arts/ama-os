@@ -140,24 +140,44 @@ export async function deliver(key: string, m: Msg, run: () => Promise<string>): 
   return live ? result : "would send";
 }
 
-/** Hub staffTell_: text a staff member, during their shift (else it waits for their next one). Not sent to the person who made
- *  the decision. true when it was sent or queued (or would be). */
-export async function staffTell(key: string, flow: string, record: string, kind: string, name: unknown, text: string, notTo = ""): Promise<boolean> {
-  const mob = await staffMobile(name);
-  if (!mob || (notTo && last9(mob) === last9(notTo))) return false;
+/** Who gets each staff alert (ama_os.alert_routes): first names, plus the staff member who logged it when that route says so. */
+export async function routeTo(kind: string, logger = ""): Promise<string[]> {
+  const r = await sql`select people, logger from ama_os.alert_routes where kind = ${kind}`;
+  const out = ((r[0]?.people ?? []) as string[]).map((x) => s(x).toLowerCase());
+  const lg = s(logger).toLowerCase().split(/\s+/)[0];
+  if (r[0]?.logger && lg && lg !== "the") out.push(lg);
+  return [...new Set(out.filter(Boolean))];
+}
+
+/** 11 Dec 2026 (Mark: all staff texts become AMA OS alerts, to only the people we want). A staff alert: an AMA OS push alert
+ *  on every device they turned alerts on for; anyone with no device set up gets a text instead (sms, if given, else the same
+ *  words), so nothing is missed. Rostered staff get it during their shift (hub staffTell_); otherwise it waits for their next one.
+ *  Not sent to notFirst (the person who made the decision). true when it went, is waiting, or would go. */
+export async function staffTell(key: string, flow: string, record: string, kind: string, name: unknown, text: string, notFirst = "",
+  o: { title?: string; url?: string; sms?: string } = {}): Promise<boolean> {
+  const first = s(name).toLowerCase().split(/\s+/)[0];
+  if (!first || first === "the" || (notFirst && first === s(notFirst).toLowerCase().split(/\s+/)[0])) return false;
+  const title = o.title ?? "AMA", url = o.url ?? "/", sms = o.sms ?? text;
   const r = await deliver(key, { flow, record, kind, channel: "staff", to: s(name), body: text }, async () => {
     const when = await textTime(s(name));
-    if (when <= Date.now() + 60000) return await sendSms(mob, text);
-    await sql`insert into ama_os.staff_queue (send_key, name, mobile, body, due_at) values (${key}, ${s(name)}, ${mob}, ${smsClean(text)}, ${new Date(when)})`;
+    if (when <= Date.now() + 60000) return await alertNow(first, title, text, url, sms);
+    await sql`insert into ama_os.staff_queue (send_key, name, mobile, body, due_at, title, url, sms) values (${key}, ${first}, ${await staffMobile(first)}, ${text}, ${new Date(when)}, ${title}, ${url}, ${sms})`;
     return "queued until " + new Intl.DateTimeFormat("en-AU", { timeZone: TZ, weekday: "short", hour: "numeric", minute: "2-digit" }).format(new Date(when));
   });
   return !/^failed|^not sent/.test(r);
 }
-/** Staff texts whose shift has started. */
+async function alertNow(first: string, title: string, text: string, url: string, sms: string): Promise<string> {
+  const { notify } = await import("./push.ts");
+  const p = await notify([first], { title, body: text, url, tag: "flow-" + first + "-" + Date.now() });
+  if (p.sent.length) return "sent (AMA OS alert)";
+  const mob = await staffMobile(first); if (!mob) return "not sent - no AMA OS alerts and no mobile for " + first;
+  const t = await sendSms(mob, sms); return /^sent/.test(t) ? "sent (text: no AMA OS alerts set up)" : t;
+}
+/** Staff alerts whose shift has started. */
 export async function staffQueueFlush() {
-  const due = await sql`select id, send_key, mobile, body from ama_os.staff_queue where sent_at is null and due_at <= now() order by id limit 20`;
+  const due = await sql`select id, send_key, name, body, title, url, sms from ama_os.staff_queue where sent_at is null and due_at <= now() order by id limit 20`;
   for (const q of due) {
-    const r = await sendSms(q.mobile, s(q.body));
+    const r = await alertNow(s(q.name).toLowerCase(), s(q.title) || "AMA", s(q.body), s(q.url) || "/", s(q.sms) || s(q.body));
     await sql`update ama_os.staff_queue set sent_at = now(), result = ${r} where id = ${q.id}`;
     await sql`update ama_os.flow_sends set status = ${/^sent/.test(r) ? "sent" : "failed"}, result = ${r + " (at their shift)"} where key = ${q.send_key}`;
   }

@@ -7,7 +7,7 @@
 import { sql } from "./amaos.ts";
 import { day } from "./flows.ts";
 import { rows, stamp, writeRecord } from "./holds.ts";
-import { deliver, INFO_EMAIL, owns, sendEmail, sendSms, staffQueueFlush, staffTell, uploadPdf } from "./send.ts";
+import { deliver, INFO_EMAIL, owns, routeTo, sendEmail, sendSms, staffQueueFlush, staffTell, uploadPdf } from "./send.ts";
 
 type Row = Record<string, unknown>;
 const TZ = "Australia/Sydney";
@@ -118,6 +118,17 @@ function careText(kind: string, v: Row) {
   return hi + k.text + " " + is + " due back at AMA " + loc + " from " + endS + ", and the class can't wait to see them. Payments restart from that date, as agreed. If they need more time, please reply here before then.";
 }
 
+/** NEW (11 Dec 2026): the one reminder to sign. Off until Mark OKs this wording (setting hold_remind). */
+export function remindText(d: D, url: string) {
+  return tidyBlank(["Dear " + (d.first || "parent") + ",", "",
+    "Just a reminder that the " + (d.ext ? "hold extension" : "hold agreement") + " for " + (d.students || "your child") + "\u2019s membership at AMA " + d.location + " is ready for you to sign.", "",
+    "Please open the link below to check the details and sign. It takes about a minute.", "", url, "",
+    (d.ext ? "Extension starts: " : "Hold starts: ") + d.start, "Hold ends and billing restarts: " + d.end, "",
+    "If any of these details are incorrect, or you have any questions, please reply to this email or call us on 02 9569 1943.", "", "Kind regards,", "Australian Martial Arts Academy"]);
+}
+export const remindSubject = (d: D) => "Reminder: please sign your AMA membership hold " + (d.ext ? "extension " : "") + "(" + d.id + ")";
+export async function remindSetting() { const r = await sql`select value from ama_os.settings where key = 'hold_remind'`; return s(r[0]?.value) === "on"; }
+
 // ---------- the sign link (AMA OS's own signing page) ----------
 export async function signUrl(flow: string, id: string) {
   const have = await sql`select token from ama_os.sign_links where flow = ${flow} and record_id = ${id} order by created_at desc limit 1`;
@@ -141,7 +152,7 @@ const fam = { flow: "holds" } as const;
 
 /** Works out and sends (or records) every hold message that is due. id: just that hold (right after a change). */
 export async function holdTick(id = "") {
-  const from = await since(), live = await owns("holds"), all = await rows(), out: string[] = [];
+  const from = await since(), live = await owns("holds"), all = await rows(), out: string[] = [], remindOn = await remindSetting();
   const list = id ? all.filter((v) => s(v["Request ID"]) === id) : all;
   for (const v of list) {
     const rid = s(v["Request ID"]); if (!rid || /^HOLD-OLD/.test(rid) || /^zz/i.test(s(v["Account holder"]))) continue;
@@ -149,8 +160,8 @@ export async function holdTick(id = "") {
     try {
       // 1. Mark and Sarah are asked about a hold (or an extension) outside the terms
       if (/awaiting/i.test(st) && ms(v["Logged at"]) > from) {
-        const body = s(v["Extends"]) ? extAskText(v) : askText(v);
-        for (const a of APPROVERS) out.push(rid + " ask " + a.name + ": " + await deliver(k("ask-" + a.name.toLowerCase()), { ...fam, record: rid, kind: "ask", channel: "sms", to: a.name, body }, () => sendSms(a.mobile, body)));
+        const sms = s(v["Extends"]) ? extAskText(v) : askText(v), body = sms.replace(/\nReply YES[^\n]*$/, "\nTap to approve or decline in AMA OS.");
+        for (const p of await routeTo("hold_ask")) out.push(rid + " ask " + p + ": " + (await staffTell(k("ask-" + p), "holds", rid, "ask", p, body, "", { title: "Hold to approve: " + d.holder, url: "/#/approvals", sms }) ? "ok" : "no"));
       }
       // 2. the family is emailed the link to sign (approved, in the terms or by Mark or Sarah)
       let linkRes = s(v["Sign link sent"]);
@@ -164,24 +175,32 @@ export async function holdTick(id = "") {
           await write(rid, f); linkRes = r;
         }
       }
+      // 2b. one reminder to sign, 3 days after the link (Mark: yes to the idea, 11 Dec; on once he OKs the wording)
+      const sentAt = ms(v["Agreement sent at"]);
+      if (remindOn && /^approved/i.test(st) && !s(v["Signed at"]) && sentAt && Date.now() - sentAt > 3 * 864e5 && Date.now() - sentAt < 30 * 864e5 && /@/.test(s(v["Email"]))) {
+        const url = await signUrl("holds", rid), body = remindText(d, url), subj = remindSubject(d);
+        out.push(rid + " reminder: " + await deliver(k("remind"), { ...fam, record: rid, kind: "remind", channel: "email", to: s(v["Email"]), subject: subj, body }, () => sendEmail(v["Mobile"], v["Email"], subj, body)));
+      }
       // 3. approved or declined by Mark or Sarah: the others, the staff member and the approver are told
       const ap = isApprover(v["Approved by"]);
       if (ap && ms(v["Approved at"]) > from) {
         const staff = s(v["Taken by"]) || "the staff member", first = d.first, holder = d.holder;
         if (/^approved/i.test(st)) {
           const okSent = /^sent/.test(linkRes) || (!live && ms(v["Agreement sent at"]) > from);
-          for (const o of APPROVERS.filter((a) => a !== ap)) { const t = ap.name + " approved " + rid + " - " + holder + ". Nothing needed from you."; await deliver(k("decided-" + o.name.toLowerCase()), { ...fam, record: rid, kind: "decided", channel: "sms", to: o.name, body: t }, () => sendSms(o.mobile, t)); }
-          const told = await staffTell(k("decided-staff"), "holds", rid, "decided", staff, "AMA: " + ap.name + " approved the freeze for " + holder + " (" + rid + "), " + dShort(v["Freeze starts"]) + " to " + dShort(v["Freeze ends"]) + ". " +
-            (okSent ? "The hold agreement has been emailed to " + first + " to sign - please let them know to look out for it." : "The agreement could not be emailed (" + (linkRes || "no email") + "), so please call " + first + ".") + " It is on Holds to action in AMA OS.", ap.mobile);
-          const me = rid + " approved. " + (okSent ? "The agreement has been emailed to " + first + " to sign. " : "The agreement was not emailed (" + (linkRes || "no email") + "). ") + (told ? staff + " has been texted." : (staff === ap.name ? "" : "Tell " + staff + " to let " + first + " know."));
-          out.push(rid + " approved: " + await deliver(k("decided-me"), { ...fam, record: rid, kind: "decided", channel: "sms", to: ap.name, body: me }, () => sendSms(ap.mobile, me)));
+          for (const o of await routeTo("hold_others")) { const t = ap.name + " approved " + rid + " - " + holder + ". Nothing needed from you."; await staffTell(k("decided-" + o), "holds", rid, "decided", o, t, ap.name, { title: "Hold approved", url: "/#/holds" }); }
+          let told = false;
+          for (const p of await routeTo("hold_staff", staff)) told = await staffTell(k("decided-staff" + (p === staff.toLowerCase().split(" ")[0] ? "" : "-" + p)), "holds", rid, "decided", p, "AMA: " + ap.name + " approved the freeze for " + holder + " (" + rid + "), " + dShort(v["Freeze starts"]) + " to " + dShort(v["Freeze ends"]) + ". " +
+            (okSent ? "The hold agreement has been emailed to " + first + " to sign - please let them know to look out for it." : "The agreement could not be emailed (" + (linkRes || "no email") + "), so please call " + first + ".") + " It is on Holds to action in AMA OS.", ap.name, { title: "Hold approved: " + holder, url: "/#/holds" }) || told;
+          const me = rid + " approved. " + (okSent ? "The agreement has been emailed to " + first + " to sign. " : "The agreement was not emailed (" + (linkRes || "no email") + "). ") + (told ? staff + " has been told." : (staff === ap.name ? "" : "Tell " + staff + " to let " + first + " know."));
+          out.push(rid + " approved: " + await staffTell(k("decided-me"), "holds", rid, "decided", ap.name, me, "", { title: "Hold approved", url: "/#/holds" }));
         } else if (/^declined/i.test(st) && !/cancelling instead/i.test(st)) {
-          if (s(v["Taken by"]) && !/^sarah/i.test(staff)) await staffTell(k("declined-staff"), "holds", rid, "declined", staff, "AMA: " + ap.name + " did not approve the hold for " + holder + " (" + rid + "). Sarah will call the family, so nothing is needed from you.", ap.mobile);
+          const callers = await routeTo("hold_call"), callName = callers.map((c) => c[0].toUpperCase() + c.slice(1)).join(" or ") || "Sarah";
+          for (const p of await routeTo("hold_staff", s(v["Taken by"]))) if (!callers.includes(p)) await staffTell(k("declined-staff" + (p === staff.toLowerCase().split(" ")[0] ? "" : "-" + p)), "holds", rid, "declined", p, "AMA: " + ap.name + " did not approve the hold for " + holder + " (" + rid + "). " + callName + " will call the family, so nothing is needed from you.", ap.name, { title: "Hold not approved: " + holder, url: "/#/holds" });
           let me: string;
-          if (ap.name === "Sarah") me = rid + " declined. Please call " + first + " to let them know and talk through the options.";
-          else { const sOk = await staffTell(k("declined-sarah"), "holds", rid, "declined", "Sarah", "AMA: " + ap.name + " did not approve the hold for " + holder + " (" + rid + "). Please call " + first + " to let them know and talk through the options. Logged by " + staff + ".", ap.mobile);
-            me = rid + " declined. " + (sOk ? "Sarah has been texted to call " + first + "." : "Sarah could not be texted, so please let her know."); }
-          out.push(rid + " declined: " + await deliver(k("declined-me"), { ...fam, record: rid, kind: "declined", channel: "sms", to: ap.name, body: me }, () => sendSms(ap.mobile, me)));
+          if (callers.length === 1 && callers[0] === ap.name.toLowerCase()) me = rid + " declined. Please call " + first + " to let them know and talk through the options.";
+          else { let sOk = false; for (const c of callers) sOk = await staffTell(k("declined-" + c), "holds", rid, "declined", c, "AMA: " + ap.name + " did not approve the hold for " + holder + " (" + rid + "). Please call " + first + " to let them know and talk through the options. Logged by " + staff + ".", ap.name, { title: "Call " + first + ": hold not approved", url: "/#/holds" }) || sOk;
+            me = rid + " declined. " + (sOk ? callName + " has been told to call " + first + "." : callName + " could not be told, so please let them know."); }
+          out.push(rid + " declined: " + await staffTell(k("declined-me"), "holds", rid, "declined", ap.name, me, "", { title: "Hold declined", url: "/#/holds" }));
         }
       }
       // 4. signed: the family gets their signed copy (info@ copied), and the staff member is told
@@ -196,7 +215,7 @@ export async function holdTick(id = "") {
           });
           out.push(rid + " signed copy: " + r);
           if (live && !r.startsWith("already")) await write(rid, { Notes: notes.replace(/\s*\|?\s*Signed copy: AMA OS sends \S*/, "") + (notes ? " | " : "") + "Signed copy: " + r });
-          await staffTell(k("signed-staff"), "holds", rid, "signed", d.staff, "AMA: " + d.holder + " signed the hold agreement (" + rid + "), " + d.start + " to " + d.end + ". It is on Holds to action in AMA OS to put on in EFC.");
+          for (const p of await routeTo("hold_staff", d.staff)) await staffTell(k("signed-staff" + (p === d.staff.toLowerCase().split(" ")[0] ? "" : "-" + p)), "holds", rid, "signed", p, "AMA: " + d.holder + " signed the hold agreement (" + rid + "), " + d.start + " to " + d.end + ". It is on Holds to action in AMA OS to put on in EFC.", "", { title: "Hold signed: " + d.holder, url: "/#/holds" });
         }
       }
     } catch (e) { out.push(rid + " error: " + String((e as Error)?.message ?? e).slice(0, 200)); }

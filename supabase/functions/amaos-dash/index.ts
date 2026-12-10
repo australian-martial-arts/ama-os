@@ -698,7 +698,21 @@ Deno.serve(async (req) => {
       const rows = await sql`select key, name, what, hub_trigger, owner, moved_at, moved_by from ama_os.automations order by owner desc, name`;
       // 11 Dec 2026: what AMA OS has sent, or would have sent while the hub still owns it (side by side with the hub's own sends)
       const sends = (can(me, "admin") || ["mark", "tate", "sarah"].includes(me.first)) ? await sql`select key, flow, record_id, kind, channel, to_who, subject, body, status, result, at from ama_os.flow_sends order by at desc limit 120`.catch(() => []) : [];
-      return json({ ok: true, sending: sw[0]?.value ?? "off", list: rows, sends });
+      // 11 Dec 2026 (Mark): who gets each staff alert, and the new reminder to sign (with its exact wording)
+      const routes = await sql`select kind, flow, label, people, logger from ama_os.alert_routes order by flow, ord`.catch(() => []);
+      const team = (await sql`select distinct split_part(lower(trim(name)), ' ', 1) as f from ama_os.staff where active order by 1`).map((r) => String(r.f)).filter((f) => f && f !== "bianca");
+      const rm = await sql`select value from ama_os.settings where key = 'hold_remind'`;
+      const HF = await import("../_shared/holdflow.ts");
+      const ex = HF.details({ "Request ID": "H1234", "Account holder": "Jane Citizen", Students: "Sam", "Trains at": "Marrickville", Reason: "medical", "Freeze starts": "2027-01-04", "Freeze ends": "2027-02-15", Status: "approved - agreement sent" });
+      return json({ ok: true, sending: sw[0]?.value ?? "off", list: rows, sends, routes, team, remind: { on: rm[0]?.value === "on", subject: HF.remindSubject(ex), text: HF.remindText(ex, "https://ama-os.train-ama.com/sign/?t=(their own link)") } });
+    }
+    if (b.act === "alertroute" || b.act === "holdremind") { // 11 Dec 2026: Mark or Tate set who gets an alert / switch the reminder to sign
+      if (!["mark", "tate"].includes(me.first)) return json({ ok: false, error: "Only Mark or Tate can change this." });
+      const x = b as { kind?: string; people?: string[]; logger?: boolean; on?: boolean };
+      if (b.act === "holdremind") await sql`update ama_os.settings set value = ${x.on ? "on" : "off"}, set_by = ${me.name}, set_at = now() where key = 'hold_remind'`;
+      else await sql`update ama_os.alert_routes set people = ${(x.people ?? []).map((p) => String(p).toLowerCase().trim()).filter(Boolean)}, logger = ${!!x.logger}, set_by = ${me.name}, set_at = now() where kind = ${String(x.kind ?? "")}`;
+      await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, ${b.act}, ${sql.json(x as never)})`;
+      return json({ ok: true });
     }
     if (b.act === "flowowner") { // 11 Dec 2026 (Mark's OK): move a flow's texts and emails between the hub and AMA OS, both sides at the same moment
       if (!["mark", "tate"].includes(me.first)) return json({ ok: false, error: "Only Mark or Tate can switch this." });
@@ -1065,6 +1079,14 @@ Deno.serve(async (req) => {
       if (NATIVE.wave1 && kind === "reqact") { const r = await requestAction(body, { name: String(me.name) }); if (r) { if (r.ok) await askHubToCopy(me.name); await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, ${"reqact " + String(body.act) + " (native)"}, ${sql.json({ body, ok: r.ok } as never)})`; return json(r); } }
       // 11 Dec 2026 (Mark): once AMA OS owns the hold messages (Automations: hold_care), approving, declining, resending and
       // extending holds run here too, and AMA OS sends what follows. Until then they stay with the hub (which sends them).
+      if (kind === "holdnew") { // 11 Dec 2026 (Mark): the hold request form inside AMA OS
+        const SD = await import("../_shared/send.ts");
+        if (!(await SD.owns("holds"))) return json({ ok: false, useOld: true, error: "Holds still run through the hub today, so please use the old hold form for now." });
+        const HF = await import("../_shared/holdflow.ts"), r = await HF.holdLogNew({ name: String(me.name) }, { ...body, staff: String(me.name) });
+        if (r.ok) await askHubToCopy(me.name);
+        await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, 'holdnew (native)', ${sql.json({ id: (r as { id?: string }).id, ok: r.ok } as never)})`;
+        return json(r);
+      }
       if (["apprhold", "holdaction", "holdextend"].includes(kind) && (kind !== "holdaction" || ["approve", "decline", "resend"].includes(String(body.act)))) {
         const HF = await import("../_shared/holdflow.ts"), SD = await import("../_shared/send.ts");
         if (await SD.owns("holds")) {

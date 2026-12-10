@@ -827,6 +827,22 @@
             b.disabled = true; b.textContent = 'Switching...';
             api('amaos-dash', { act: 'flowowner', flow: b.getAttribute('data-flow'), on: on }).then(function (r) { if (!r || !r.ok) alert((r && r.error) || 'Not switched.'); loadAutos(); }); }; });
         }
+        /* 11 Dec 2026 (Mark): staff alerts go as AMA OS alerts (a text only to someone with no alerts set up), to only the people chosen here */
+        if ((ME.first === 'mark' || ME.first === 'tate') && j.routes && j.routes.length) {
+          var cap = function (f) { return f.charAt(0).toUpperCase() + f.slice(1); };
+          el.insertAdjacentHTML('beforeend', '<h3 class="sec" style="margin-top:18px">Who gets each staff alert</h3><p class="note">Staff alerts go to the people ticked here, as AMA OS alerts on their phone or computer. Anyone who hasn\'t turned on AMA OS alerts gets a text instead, so nothing is missed. Rostered staff get them during their shift.</p><div class="box" id="routeBox">' +
+            j.routes.map(function (r) { return '<div style="padding:8px 0;border-bottom:1px solid var(--line,#e3e3e3)" data-route="' + esc(r.kind) + '"><b>' + esc(r.label) + '</b><div style="display:flex;flex-wrap:wrap;gap:6px 12px;margin-top:6px">' +
+              '<label style="white-space:nowrap"><input type="checkbox" data-lg' + (r.logger ? ' checked' : '') + '> Whoever logged it</label>' +
+              j.team.map(function (f) { return '<label style="white-space:nowrap"><input type="checkbox" data-p="' + esc(f) + '"' + ((r.people || []).indexOf(f) >= 0 ? ' checked' : '') + '> ' + esc(cap(f)) + '</label>'; }).join('') + '</div></div>'; }).join('') + '</div>');
+          el.querySelectorAll('[data-route] input').forEach(function (cb) { cb.onchange = function () {
+            var row = cb.closest('[data-route]'), ppl = [].map.call(row.querySelectorAll('[data-p]:checked'), function (x) { return x.getAttribute('data-p'); });
+            api('amaos-dash', { act: 'alertroute', kind: row.getAttribute('data-route'), people: ppl, logger: row.querySelector('[data-lg]').checked }).then(function (r) { if (!r || !r.ok) { alert((r && r.error) || 'Not saved.'); loadAutos(); } }); }; });
+        }
+        if ((ME.first === 'mark' || ME.first === 'tate') && j.remind) {
+          el.insertAdjacentHTML('beforeend', '<h3 class="sec" style="margin-top:18px">Hold: reminder to sign</h3><p class="note">One email to the family if they haven\'t signed 3 days after the link. It goes from AMA OS once holds are switched to AMA OS. It is <b>' + (j.remind.on ? 'ON' : 'OFF') + '</b>.</p>' +
+            '<div class="box" style="white-space:pre-wrap;font-size:14px"><b>' + esc(j.remind.subject) + '</b>\n\n' + esc(j.remind.text) + '</div><button class="btn" id="remindSw" style="margin-top:8px">' + (j.remind.on ? 'Turn the reminder off' : 'The wording is OK: turn it on') + '</button>');
+          $('remindSw').onclick = function () { api('amaos-dash', { act: 'holdremind', on: !j.remind.on }).then(function () { loadAutos(); }); };
+        }
         if (j.sends && j.sends.length) {
           var ST = { sent: 'Sent', 'would send': 'Would send (hub sent it)', failed: 'Failed', skipped: 'Not sent', queued: 'Waiting for their shift' };
           el.insertAdjacentHTML('beforeend', '<h3 class="sec" style="margin-top:18px">Texts and emails from AMA OS</h3><p class="note">Newest first. Tap one to see the exact message.</p><div class="box"><table class="t"><tr><th style="text-align:left">When</th><th style="text-align:left">Record</th><th style="text-align:left">What</th><th style="text-align:left">To</th><th style="text-align:left">Result</th></tr>' +
@@ -2379,11 +2395,63 @@
     /* 11 Dec 2026: agreements signed on AMA OS's own signing page are kept privately; a 10-minute link opens one */
     document.addEventListener('click', function (e) { var a = e.target.closest && e.target.closest('[data-agr]'); if (!a) return; e.preventDefault();
       var w = window.open('', '_blank'); api('amaos-dash', { act: 'agreement', path: a.getAttribute('data-agr') }).then(function (r) { if (r && r.ok) { if (w) w.location = r.url; else location.href = r.url; } else { if (w) w.close(); alert((r && r.error) || 'Could not open the agreement.'); } }); });
+    /* 11 Dec 2026 (Mark): the hold request form inside AMA OS (was the GHL membership-freeze page). Inside the terms (sick or injured,
+       up to 6 weeks) it goes straight to the family to sign; anything else goes to the people on 'A hold outside the terms needs approving'. */
+    function holdForm(pre) {
+      pre = pre || {}; var box = $('hfBox'); if (!box) return;
+      var today = new Date(), ymd = function (d) { return d.toISOString().slice(0, 10); };
+      var F = function (id, label, type, extra) { return '<label class="f" for="' + id + '" style="display:block;font-weight:600;margin:10px 0 4px">' + label + '</label>' + (type === 'area' ? '<textarea id="' + id + '" rows="3" style="width:100%">' + esc(pre[id] || '') + '</textarea>' : '<input id="' + id + '" type="' + (type || 'text') + '" value="' + esc(pre[id] || '') + '" style="width:100%"' + (extra || '') + '>'); };
+      box.innerHTML = '<div class="box" style="margin:8px 0">' +
+        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:0 12px">' + F('hfFirst', 'Parent first name') + F('hfLast', 'Parent last name') + F('hfMobile', 'Mobile', 'tel') + F('hfEmail', 'Email', 'email') + '</div>' +
+        F('hfKids', 'Students (first and last names)') +
+        '<label style="display:block;font-weight:600;margin:10px 0 4px">School</label><select id="hfLoc" style="width:100%">' + ['', 'Marrickville', 'Sydenham', 'Concord', 'Auburn', 'Sylvania'].map(function (x) { return '<option' + (pre.hfLoc === x ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select>' +
+        '<label style="display:block;font-weight:600;margin:10px 0 4px">Why do they want to pause?</label><select id="hfWhy" style="width:100%"><option value="">Choose</option><option value="medical">Sick or injured</option><option value="travel">Going away</option><option value="other">Something else</option></select>' +
+        '<div id="hfMed" hidden>' + F('hfCond', 'Injury or illness') + '<label style="display:block;font-weight:600;margin:10px 0 4px">Medical certificate</label><select id="hfCert" style="width:100%"><option value="received">Received</option><option value="tofollow">To follow (before the hold starts)</option></select></div>' +
+        '<div id="hfOth" hidden>' + F('hfOther', 'What is the reason?') + '</div>' +
+        F('hfWords', 'What the family told you, in their words', 'area') + F('hfOffered', 'What you offered instead (make-up classes, watching class, a later start...)') +
+        '<label style="display:flex;gap:8px;align-items:center;margin:10px 0"><input type="checkbox" id="hfSaved"> They took the make-up classes instead, so no hold is needed (it is just recorded)</label>' +
+        '<div id="hfDates"><div style="display:grid;grid-template-columns:1fr 1fr;gap:0 12px">' + F('hfStart', 'Hold starts', 'date', ' min="' + ymd(today) + '"') + F('hfEnd', 'Back (billing restarts)', 'date', ' min="' + ymd(today) + '"') + '</div>' +
+        F('hfDebit', 'Their next payment date (from EFC)', 'date') + F('hfPrior', 'Holds they have had before (or "None")') + '</div>' +
+        F('hfNotes', 'Notes for Mark and Sarah (optional)', 'area') +
+        '<p class="note" id="hfTerms" style="margin-top:10px"></p><button type="button" class="btn" id="hfGo" style="width:auto;padding:9px 18px">Save the hold request</button> <button type="button" class="chip" id="hfX">Cancel</button><p class="msg" id="hfMsg"></p></div>';
+      var v = function (id) { var e = $(id); return e ? String(e.value || '').trim() : ''; };
+      var calc = function () {
+        var why = v('hfWhy'), saved = $('hfSaved').checked, s0 = v('hfStart'), e0 = v('hfEnd');
+        $('hfMed').hidden = why !== 'medical'; $('hfOth').hidden = why !== 'other'; $('hfDates').hidden = saved;
+        var wks = s0 && e0 ? Math.round((new Date(e0) - new Date(s0)) / 864e5 / 7 * 10) / 10 : 0, meets = why === 'medical' && wks > 0 && wks <= 6;
+        var why2 = why === 'travel' ? 'going away is not a freeze under the terms' : why === 'other' ? 'only injury or illness is a freeze under the terms' : why === 'medical' && wks > 6 ? wks + ' weeks is over the 6-week cap in the terms' : '';
+        $('hfTerms').innerHTML = saved ? 'This is only recorded. Nothing is sent to the family.' : !why || !wks ? '' : meets ? '<b>Inside the terms</b> (' + wks + ' weeks). The family is emailed the hold agreement to sign straight away.' : '<b>Outside the terms</b>: ' + esc(why2) + '. It goes for approval first; the family is emailed once it is approved.';
+        return { wks: wks, meets: meets, why2: why2 };
+      };
+      ['hfWhy', 'hfStart', 'hfEnd', 'hfSaved'].forEach(function (id) { $(id).onchange = calc; }); calc();
+      $('hfX').onclick = function () { box.innerHTML = ''; };
+      $('hfGo').onclick = function () {
+        var c = calc(), m = $('hfMsg'), saved = $('hfSaved').checked; m.className = 'msg err';
+        if (!v('hfFirst') || !v('hfLast')) { m.textContent = 'Add the parent\'s name.'; return; }
+        if (v('hfMobile').replace(/\D/g, '').length < 9) { m.textContent = 'Add their mobile.'; return; }
+        if (!v('hfKids')) { m.textContent = 'Add the students.'; return; }
+        if (!v('hfWhy')) { m.textContent = 'Choose why they want to pause.'; return; }
+        if (v('hfWords').length < 5) { m.textContent = 'Add what the family told you.'; return; }
+        if (!saved && (!c.wks || c.wks <= 0)) { m.textContent = 'Check the dates: the hold must end after it starts.'; return; }
+        if (!saved && !/@/.test(v('hfEmail'))) { m.textContent = 'Add their email: the agreement is emailed to them to sign.'; return; }
+        $('hfGo').disabled = true; m.className = 'msg'; m.textContent = 'Saving...';
+        hubAct({ kind: 'holdnew', first: v('hfFirst'), last: v('hfLast'), mobile: v('hfMobile'), email: v('hfEmail'), students: v('hfKids'), location: v('hfLoc'), reason: v('hfWhy'),
+          condition: v('hfWhy') === 'medical' ? v('hfCond') : '', other: v('hfWhy') === 'other' ? v('hfOther') : '', certificate: v('hfWhy') === 'medical' ? v('hfCert') : '',
+          words: v('hfWords'), offered: v('hfOffered'), saved: saved, start: saved ? '' : v('hfStart'), end: saved ? '' : v('hfEnd'), weeks: saved ? '' : c.wks, debit: v('hfDebit'), prior: v('hfPrior'),
+          staffNotes: v('hfNotes'), meets_terms: !saved && c.meets, exception_reason: c.meets ? '' : c.why2, terms_version: '2026.2' }).then(function (r) {
+          $('hfGo').disabled = false;
+          if (!r || !r.ok) { m.className = 'msg err'; m.innerHTML = esc((r && r.error) || 'Not saved.') + (r && r.useOld ? ' <a href="https://train.australianmartialarts.com.au/membership-freeze" target="_blank" rel="noopener">Open the old hold form &#8599;</a>' : ''); return; }
+          box.innerHTML = '<div class="box"><p class="msg ok">Saved as ' + esc(r.id) + '. ' + (r.saved ? 'Recorded: no hold needed.' : r.approval === 'requested' ? 'Sent for approval. The family is emailed once it is approved.' : 'The family has been emailed the hold agreement to sign.') + '</p></div>';
+          hubAct({ kind: 'holdlist' }, true).then(function (j) { HLV.d = j; drawHolds(); });
+        });
+      };
+    }
+    window.AMAOS_HOLDFORM = holdForm;
     function drawHolds() {
       var el = $('tabHolds'), j = HLV.d; if (!j || !j.ok) { el.innerHTML = '<h2 class="sec">Holds</h2><p class="msg err">' + esc((j && j.error) || 'Could not load.') + '</p>'; return; }
       var R = { medical: 'Sick or injured', travel: 'Going away', other: 'Something else' }, when = function (n, a, b) { return n === null || n === undefined ? '' : n === 0 ? 'today' : n > 0 ? a + ' ' + n + (n === 1 ? ' day' : ' days') : b + ' ' + (-n) + (n === -1 ? ' day' : ' days') + ' ago'; };
       var G = [['waiting', 'Waiting on Mark or Sarah'], ['sign', 'Waiting for the family to sign'], ['cert', 'Waiting for the medical certificate'], ['efc', 'Put on hold in EFC'], ['resume', 'Hold ending: restart billing in EFC'], ['onhold', 'On hold now']];
-      var h = '<h2 class="sec">Holds</h2><p class="note">In EFC: pause payments from the hold start date and set them to restart on the end date, then tap Done in EFC. When the hold ends, check billing has restarted and tap Restarted. <a href="https://train.australianmartialarts.com.au/membership-freeze" target="_blank" rel="noopener">Log a hold &#8599;</a></p>';
+      var h = '<h2 class="sec">Holds</h2><p class="note">In EFC: pause payments from the hold start date and set them to restart on the end date, then tap Done in EFC. When the hold ends, check billing has restarted and tap Restarted.</p><button type="button" class="btn" id="hfOpen" style="width:auto;padding:9px 16px;margin:4px 0 6px">Log a hold request</button><div id="hfBox"></div>';
       if (!j.items.length) h += '<div class="box"><p>Nothing to action.</p></div>';
       G.forEach(function (g) { var it = j.items.filter(function (x) { return x.stage === g[0]; }); if (!it.length) return;
         h += (g[0] === 'onhold' ? '<details style="margin-top:12px"><summary class="tday" style="cursor:pointer">On hold now: nothing to action (' + it.length + ')</summary>' : '<div class="tday" style="margin-top:12px">' + g[1] + ' (' + it.length + ')</div>');
@@ -2403,7 +2471,7 @@
         });
         if (g[0] === 'onhold') h += '</details>';
       });
-      el.innerHTML = h;
+      el.innerHTML = h; if ($('hfOpen')) $('hfOpen').onclick = function () { holdForm(); };
       Array.prototype.forEach.call(el.querySelectorAll('[data-go3]'), function (b) { b.onclick = function () { go(b.dataset.go3); }; });
       Array.prototype.forEach.call(el.querySelectorAll('.hla'), function (b) { b.onclick = function () { var c = b.closest('.hlc'), m = c.querySelector('.tmsg'), a = b.dataset.a;
         if (a === 'cancelling' && !confirm('Take this hold off the list? Only do this if the family is cancelling instead. Log the cancellation as usual.')) return;
