@@ -175,7 +175,7 @@ body.embed section#book{padding:6px 0 20px}body.embed .wrap{padding:0 4px}body.e
     if (!D) return;
     if (!D.online && !PREVIEW) { bk.innerHTML = '<div class="empty"><b>Online booking opens soon.</b><br>To book a private lesson now, ask at the front desk at Marrickville or Sydenham.</div>'; return; }
     if (S.done) return done();
-    let h = (!D.online ? '<div class="banner"><b>Preview.</b> Online booking isn\'t switched on yet, so nothing is booked from this page.</div>' : '');
+    let h = (!D.online ? '<div class="banner"><b>Preview.</b> Online booking isn\'t switched on yet, so nothing is booked from this page.</div>' : D.tester ? '<div class="banner"><b>Tester.</b> Online booking is only on for Member Hub testers for now. This books a real lesson with the instructor.</div>' : '');
     h += '<div class="q"><b>1. Your school</b><div class="chips">' + D.schools.map((s) => '<button class="chip' + (S.school === s ? ' on' : '') + '" data-school="' + esc(s) + '">AMA ' + esc(s) + '</button>').join('') + '</div></div>';
     if (S.school) h += '<div class="q"><b>2. The lesson</b><div class="chips">' + D.types.map((t) => '<button class="chip' + (S.type === t.k ? ' on' : '') + '" data-type="' + t.k + '">' + esc(t.t.replace(/ \(.*\)$/, '')) + '<small>' + t.mins + ' minutes</small></button>').join('') + '</div></div>';
     if (S.school && S.type) {
@@ -245,7 +245,7 @@ body.embed section#book{padding:6px 0 20px}body.embed .wrap{padding:0 4px}body.e
   bk.addEventListener('input', (e) => { const f = e.target.dataset && e.target.dataset.f; if (f) F[f] = e.target.value; });
 
   async function load(keep) {
-    const j = await api('pvopen');
+    const j = await api('pvopen', { t: token });
     if (!j.ok) { bk.innerHTML = '<div class="empty">We couldn\'t load free times just now. Please refresh, or ask at the front desk.</div>'; return; }
     D = j;
     if (!keep) { info(); if (!S.school && D.schools.length === 1) S.school = D.schools[0]; }

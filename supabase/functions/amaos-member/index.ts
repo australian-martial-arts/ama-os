@@ -235,13 +235,15 @@ Deno.serve(async (req) => {
     }
 
     // ---------- private lessons, booked by families (site/privates, also inside the Member Hub's Book tab; no sign-in needed) ----------
-    if (act === "pvopen") return json(await pvPublic());
-    if (act === "pvbook") {
-      let by = "Online booking", source = "online";
+    // Online booking is off until the hub's private lessons close (PV_ONLINE), except for Member Hub testers (mh_settings.testers),
+    // who see it and can book while signed in to the Member Hub (10 Dec 2026, Tate).
+    if (act === "pvopen" || act === "pvbook") {
       const t = s(b.t), ses = t.length >= 30 ? await sql`select fam_key, family, via from ama_os.mh_sessions where token_hash = ${await sha256(t)} and revoked_at is null` : [];
+      const tester = !!ses.length && ses[0].via !== "staff" && (await settings()).testers.includes(s(ses[0].fam_key));
+      if (act === "pvopen") { const o = await pvPublic(); return json({ ...o, online: o.online || tester, tester }); }
       if (ses.length && ses[0].via === "staff") return json({ ok: false, preview: true, error: "Staff preview: nothing is booked." });
-      if (ses.length) { by = "Member Hub (" + (s(ses[0].family) || "family") + ")"; source = "memberhub"; }
-      return json(await pvPublicBook(b, { by, source }));
+      const by = ses.length ? "Member Hub (" + (s(ses[0].family) || "family") + (tester && !PV_ONLINE ? ", tester" : "") + ")" : "Online booking";
+      return json(await pvPublicBook(b, { by, source: ses.length ? "memberhub" : "online", allowOff: tester }));
     }
 
     if (act === "signin") { const set = await settings(); return json({ ok: true, open: set.open, sms: set.sendCodes && (set.open || set.testers.length > 0) }); } // testers can sign in by text while the hub is closed
@@ -309,7 +311,7 @@ Deno.serve(async (req) => {
         out.forEach((k) => Object.assign(k, fam.kid[k.id] ?? {}));
         const idm = await sql`select member_id, steps, passed from ama_os.mh_idm where status = 'active' and member_id = any(${out.map((k) => k.id)})`.catch(() => []);
         out.forEach((k) => { const r = idm.find((x) => s(x.member_id) === k.id); if (r) Object.assign(k, { idm: idmWhere(r) }); });
-        return json({ ok: true, view, family: s(kids[0]["Parent"]) || s(S.family), mobile: s(kids[0]["Mobile"]), email: s(kids[0]["Email"]), kids: out, wallet, rewards: cfg.on ? cfg.rewards : [], starsOn: cfg.on, pvOnline: PV_ONLINE, today: ymdNow(),
+        return json({ ok: true, view, family: s(kids[0]["Parent"]) || s(S.family), mobile: s(kids[0]["Mobile"]), email: s(kids[0]["Email"]), kids: out, wallet, rewards: cfg.on ? cfg.rewards : [], starsOn: cfg.on, pvOnline: PV_ONLINE || set.testers.includes(fk), today: ymdNow(),
           docs: fam.docs, notices: fam.notices, oaths: fam.oaths, requests: fam.requests, absReasons: ABS_REASONS });
       }
       const m = kid(b.member) ?? (act === "request" && !b.member ? kids[0] : undefined); if (!m) return json({ ok: false, error: "Choose your child." });

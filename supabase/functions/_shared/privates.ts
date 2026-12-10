@@ -213,8 +213,8 @@ export async function pvPublic() {
 }
 
 /** A family books a free time. Checked again inside the booking lock (pvBook), so two families can't take the same time. */
-export async function pvPublicBook(b: Row, src: { by: string; source: string }) {
-  if (!PV_ONLINE) return { ok: false, off: true, error: "Online booking opens soon. To book a private lesson now, ask at the front desk." };
+export async function pvPublicBook(b: Row, src: { by: string; source: string; allowOff?: boolean }) {
+  if (!PV_ONLINE && !src.allowOff) return { ok: false, off: true, error: "Online booking opens soon. To book a private lesson now, ask at the front desk." };
   const mob = s(b.mobile).replace(/[\s()-]/g, "").replace(/^\+?61(?=4)/, "0");
   if (s(b.family).length < 2 || s(b.student).length < 2) return { ok: false, error: "Add your name and the student's name." };
   if (!/^04\d{8}$/.test(mob)) return { ok: false, error: "Add a mobile number starting with 04." };
