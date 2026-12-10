@@ -108,6 +108,15 @@ async function askHubToCopy(who: string) {
 }
 /** 11 Dec 2026: newly native hub actions checked against the hub once after they go live, for a few staff; results on Speed check. */
 async function selfCheck() {
+  // cancellations done (cxdone), as Mark: AMA OS vs the hub
+  const n2 = "fix_selfcheck_cxdone_1";
+  if (!(await sql`select 1 from ama_os.cache where key = ${n2}`).length) {
+    const mk = (await sql`select name, coalesce(phone, '') as mobile from ama_os.staff where lower(split_part(name, ' ', 1)) = 'mark' limit 1`)[0];
+    if (mk) { const N = await import("../_shared/native.ts"), os = await N.cancelDone({ name: String(mk.name), first: "mark", role: "owner" }), hub = await hubCall(String(mk.name), String(mk.mobile), { kind: "cxdone" });
+      const A = (os.items as Record<string, unknown>[]).map((x) => [x.id, x.outcome, x.when, x.by, x.lastClass].join("|")), B = ((hub.items ?? []) as Record<string, unknown>[]).map((x) => [x.id, x.outcome, x.when, x.by, x.lastClass].join("|"));
+      const d = A.findIndex((x, i) => x !== B[i]);
+      await sql`insert into ama_os.cache (key, data, at) values (${n2}, ${sql.json({ log: ["cxdone: os " + A.length + ", hub " + B.length + (d < 0 && A.length === B.length ? ", same" : ", FIRST DIFFERENCE at " + d + ": os " + (A[d] ?? "-") + " / hub " + (B[d] ?? "-"))] } as never)}, now()) on conflict (key) do nothing`; }
+  }
   const name = "fix_selfcheck_myaccess_1"; if ((await sql`select 1 from ama_os.cache where key = ${name}`).length) return;
   const M = await import("../_shared/misc.ts"), out: string[] = [];
   const people = await sql`select name, coalesce(phone, '') as mobile, coalesce(hub_role, '') as hub_role from ama_os.staff where lower(split_part(name, ' ', 1)) = any(${["mark", "bianca", "sarah", "mady", "dilek", "laurie"]}) limit 8`;
@@ -1025,6 +1034,7 @@ Deno.serve(async (req) => {
       if (NATIVE.cxlists && kind === "cxsent") return json(await cancelSent());
       if (NATIVE.mgmtpeople && kind === "mgmtpeople" && await mgmtPeopleReady()) { const r = await mgmtPeople({ name: String(me.name) }, body); if (r) return json(r); } // 10 Dec 2026: native (from 26 Oct; earlier periods need the hub's old stats sheet)
       if (NATIVE.wave1 && kind === "reqadd") { const r = await requestAdd(body, { name: String(me.name) }); if (r.ok) await askHubToCopy(me.name); return json(r); } // 10 Dec 2026: native
+      if (NATIVE.cancels && kind === "cxdone") { try { const N = await import("../_shared/native.ts"); return json(await N.cancelDone({ name: String(me.name), first: me.first, role: String(me.role) })); } catch (e) { console.log("cxdone native failed, hub instead: " + String((e as Error).message ?? e).slice(0, 100)); } } // 11 Dec 2026
       if (NATIVE.cancels && kind === "cxfast") { const r = await cancelFastTrack(body, { name: String(me.name), first: me.first, role: String(me.role) }); if (r) { if (r.ok) await askHubToCopy(me.name); await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, 'cxfast (native)', ${sql.json({ body, ok: r.ok } as never)})`; return json(r); } } // 10 Dec 2026: native, except requests (R...)
       if (NATIVE.wave1 && kind === "reqact") { const r = await requestAction(body, { name: String(me.name) }); if (r) { if (r.ok) await askHubToCopy(me.name); await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, ${"reqact " + String(body.act) + " (native)"}, ${sql.json({ body, ok: r.ok } as never)})`; return json(r); } }
       if ((NATIVE.holds && kind === "holdaction") || (NATIVE.cancels && kind === "cxaction") || (NATIVE.newmembers && kind === "nmaction")) {

@@ -106,3 +106,22 @@ export async function trialCheckSave(me: Me, tr: Row, date: string, att: string,
     Mobile: cid ? await contactPhone(cid) : "", "Contact ID": cid, Attended: att, "Recommendation sent": rec ?? "", Notes: notes ?? "", "Reported by": me.name, "Reported at": stamp() }, me.name, "add", "Event ID");
   return { ok: true, native: true };
 }
+
+/** Cancellations completed in the last 60 days: done in EFC, or they stayed (hub cxDone_). Read only. 11 Dec 2026. */
+export async function cancelDone(me: Me) {
+  const can = ["mark", "sarah", "busra"].includes(String(me.name ?? "").trim().split(" ")[0].toLowerCase());
+  const val = (v: unknown) => (v && typeof v === "object" && "$date" in (v as Row)) ? String((v as Row).$date) : v;
+  const dt = (v: unknown) => { const x = val(v); if (!x && x !== 0) return null; const d = new Date(x as string); return isNaN(d.getTime()) ? null : d; };
+  const txt = (d: Date | null) => d ? AU({ timeZone: "Australia/Sydney", weekday: "short", day: "numeric", month: "short", year: "numeric" }).format(d).replace(/,/g, "") : "";
+  const cut = Date.now() - 60 * 864e5, out: Row[] = [];
+  for (const v of await rows("cancellations", "Cancellations")) {
+    const st = String(v["Status"] ?? ""), efc = dt(v["EFC actioned at"]), logged = dt(v["Logged at"]), stayed = /^saved|withdrawn/i.test(st);
+    if (!efc && !stayed) continue;
+    const when = efc ?? logged; if (!when || when.getTime() < cut) continue;
+    out.push({ id: v["Request ID"], holder: v["Account holder"], students: v["Students"], loc: v["Trains at"],
+      outcome: stayed ? (/withdrawn/i.test(st) ? "Stayed (withdrew notice)" : "Stayed: " + st.replace(/^saved - /i, "")) : "Done in EFC",
+      by: stayed ? String(v["Taken by"] ?? "") : String(v["EFC actioned by"] ?? ""), when: txt(when), t: when.getTime(), lastClass: dt(v["Last class"]) ? txt(dt(v["Last class"])) : "" });
+  }
+  out.sort((a, b) => Number(b.t) - Number(a.t));
+  return { ok: true, items: out.slice(0, 80), canApprove: can };
+}
