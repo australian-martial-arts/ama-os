@@ -31,8 +31,22 @@ function cell(v: unknown): string {
   return t;
 }
 
+// The tabs' header rows (hub HOLD.headers, CANCEL.headers; Enrolments as the hub showed them on 10 Dec 2026, "\nTimeframe" included).
+// Columns that are empty in every row never reach the mirror, so the order and the full set come from here; anything new is added after.
+const KNOWN: Record<string, string[]> = {
+  Holds: ["Request ID", "Logged at", "Status", "Account holder", "Mobile", "Email", "Students", "Trains at", "Reason", "Detail", "In their words", "Offered instead", "Certificate", "Freeze starts", "Freeze ends", "Weeks",
+    "Next payment", "Notice days", "Meets terms", "Exception reason", "Taken by", "Prior freezes", "Approved by", "Approved at", "Agreement sent at", "Signed at", "EFC actioned at", "EFC actioned by", "Notes", "Resumed at", "Resumed by",
+    "Weekly rate", "Weeks granted", "Signed name", "Agreement PDF", "Sign link sent", "Care texts", "Extends", "Extended by", "Staff notes"],
+  Cancellations: ["Request ID", "Logged at", "Status", "Account holder", "Mobile", "Email", "Students", "Student count", "Trains at", "Reason", "In their words", "Offered", "Complaint", "Notice email received", "Notice ends",
+    "Wanted last class", "Last class", "Short notice", "Joined", "Months a member", "Uniform balance", "Taken by", "Approved by", "Approved at", "EFC actioned at", "EFC actioned by", "Notes", "Notice given", "Parent email",
+    "Sign link sent", "Signed at", "Signed name", "Agreement PDF", "Care texts", "Exit rating", "Exit feedback", "Complaint outcome", "Rejoined"],
+  Enrolments: ["Enrolled date", "Location", "Student name", "Date of birth", "Package", "Weekly rate", "Promotion", "Family size", "Parent first name", "Parent last name", "Mobile", "Email", "Suburb", "Family weekly",
+    "Family due today", "Combination key", "How they heard about AMA", "Recommended by", "Days and times", "Medical / injuries / allergies", "Emergency contact", "Manual billing", "Why", "Why now", "Importance score",
+    "\nTimeframe", "Referral", "Referred by member", "Program", "EFC reference"],
+};
+
 export async function mgmtPeopleReady() {
-  const r = await sql`select source, cols from ama_os.mirror_runs where source in ('Enrolments', 'Holds', 'Cancellations') and cols is not null order by at desc`;
+  const r = await sql`select source, cols from ama_os.mirror_runs where source in ('Enrolments', 'Holds', 'Cancellations') order by at desc`; // the column order comes from KNOWN
   return new Set(r.map((x) => s(x.source))).size === 3;
 }
 
@@ -56,14 +70,14 @@ export async function mgmtPeople(me: { name: string }, b: Row) {
   const noMoney = NOMONEY.includes(first);
   const hide = /contact id|event id|\bid$|token|url|link|hash|pdf|signature|json|pin|row/i;
   const money = /rate|\$|fee|price|amount|payment|paid|revenue|cost|balance|uniform/i;
-  const colsOf = async (src: string) => { const r = await sql`select cols from ama_os.mirror_runs where source = ${src} and cols is not null order by at desc limit 1`; return (r[0]?.cols as string[]) ?? []; };
+  const colsOf = async (src: string) => { const r = await sql`select cols from ama_os.mirror_runs where source = ${src} and cols is not null order by at desc limit 1`; const m = (r[0]?.cols as string[]) ?? [], k = KNOWN[src] ?? [], kt = k.map((x) => x.trim()); return k.concat(m.filter((x) => !kt.includes(x))); };
   const read = async (src: string, dateCol: string, nameCols: string[], skip?: (all: Row[]) => (r: Row) => boolean) => {
-    const H = await colsOf(src); if (!H.includes(dateCol)) return { cols: [] as string[], rows: [] as string[][] };
+    const H = await colsOf(src); if (!H.some((h) => h.trim() === dateCol)) return { cols: [] as string[], rows: [] as string[][] };
     const keep = H.filter((h) => h && !hide.test(h) && !(noMoney && money.test(h)));
     const all = await tab(src, "_row"), sk = skip ? skip(all) : null;
     const rows = all.filter((r) => { const d = day(r[dateCol]); if (!d || d < a || d >= z) return false; if (sk && sk(r)) return false; return !nameCols.some((c) => isTest(r[c])); })
       .sort((x, y) => when(y[dateCol]) - when(x[dateCol])).slice(0, 400)
-      .map((r) => keep.map((h) => cell(r[h])));
+      .map((r) => keep.map((h) => cell(r[h.trim()]))); // the mirror's keys are trimmed
     return { cols: keep, rows };
   };
   // hub mgmtHoldSkip_: duplicates, and a second hold overlapping one already logged for the same mobile
