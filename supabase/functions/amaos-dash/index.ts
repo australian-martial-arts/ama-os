@@ -331,7 +331,9 @@ async function find(q: string, money: boolean) {
    what: "efc" (one school), "trials" (GHL), "dash" (both home page versions). */
 async function refresh(what: string, school: string) {
   if (what === "email") { try { const F = await import("../_shared/fixups.ts"); await F.runFixups(); } catch (e) { console.log("fixups " + String(e).slice(0, 100)); }
-    try { await selfCheck(); } catch (e) { console.log("selfcheck " + String(e).slice(0, 100)); } const W = await import("../_shared/emailwork.ts"); return await W.emailScan(); } // 10 Dec 2026: the info@ queue, every 5 minutes
+    try { await selfCheck(); } catch (e) { console.log("selfcheck " + String(e).slice(0, 100)); }
+    try { const HF = await import("../_shared/holdflow.ts"); const r = await HF.holdTick(); if (r.length) console.log("holds: " + r.join(" | ").slice(0, 900)); } catch (e) { console.log("holdflow " + String(e).slice(0, 200)); } // 11 Dec 2026: hold texts and emails
+    const W = await import("../_shared/emailwork.ts"); return await W.emailScan(); } // 10 Dec 2026: the info@ queue, every 5 minutes
   if (what === "efc") return await pullSchool(EFC_SCHOOLS.includes(school) ? school : "Marrickville");
   if (what === "hubwarm") {
     // 27 Nov 2026 (Mark: "far too slow to load"): keeps EVERY screen of each preview person ready, so it opens at once (7am to 9pm).
@@ -694,7 +696,31 @@ Deno.serve(async (req) => {
     if (b.act === "autos") {
       const sw = await sql`select value, set_by, set_at from ama_os.settings where key = 'sending'`;
       const rows = await sql`select key, name, what, hub_trigger, owner, moved_at, moved_by from ama_os.automations order by owner desc, name`;
-      return json({ ok: true, sending: sw[0]?.value ?? "off", list: rows });
+      // 11 Dec 2026: what AMA OS has sent, or would have sent while the hub still owns it (side by side with the hub's own sends)
+      const sends = (can(me, "admin") || ["mark", "tate", "sarah"].includes(me.first)) ? await sql`select key, flow, record_id, kind, channel, to_who, subject, body, status, result, at from ama_os.flow_sends order by at desc limit 120`.catch(() => []) : [];
+      return json({ ok: true, sending: sw[0]?.value ?? "off", list: rows, sends });
+    }
+    if (b.act === "flowowner") { // 11 Dec 2026 (Mark's OK): move a flow's texts and emails between the hub and AMA OS, both sides at the same moment
+      if (!["mark", "tate"].includes(me.first)) return json({ ok: false, error: "Only Mark or Tate can switch this." });
+      const flow = String((b as { flow?: string }).flow ?? ""), on = !!(b as { on?: boolean }).on, AUTO: Record<string, string> = { holds: "hold_care", cancels: "cancel_care", changes: "change_texts" };
+      if (!AUTO[flow]) return json({ ok: false, error: "Unknown flow." });
+      const sw = await sql`select value from ama_os.settings where key = 'sending'`;
+      if (on && sw[0]?.value !== "on") { // the master switch: only automations AMA OS owns can send, so check nothing else would start too
+        const others = await sql`select key from ama_os.automations where owner = 'amaos' and key <> ${AUTO[flow]}`;
+        if (others.length && !(b as { force?: boolean }).force) return json({ ok: false, error: "Turning sending on would also start: " + others.map((o) => o.key).join(", ") + "." });
+        await sql`insert into ama_os.settings (key, value, set_by, set_at) values ('sending', 'on', ${me.name}, now()) on conflict (key) do update set value = 'on', set_by = excluded.set_by, set_at = now()`;
+      }
+      await sql`update ama_os.automations set owner = ${on ? "amaos" : "hub"}, moved_at = now(), moved_by = ${me.name} where key = ${AUTO[flow]}`;
+      const owned = await sql`select key from ama_os.automations where owner = 'amaos'`, keys = owned.map((o) => String(o.key));
+      const flags = Object.fromEntries(Object.entries(AUTO).map(([f, k]) => [f, keys.includes(k) ? 1 : 0]));
+      await sql`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values ('(setting)', 'AMAOS_OWNS', '', 'prop', ${sql.json(flags as never)}, ${me.name})`;
+      await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, 'flow owner', ${sql.json({ flow, on } as never)})`;
+      await askHubToCopy(me.name);
+      return json({ ok: true, flow, owner: on ? "amaos" : "hub", flags });
+    }
+    if (b.act === "agreement") { // 11 Dec 2026: a signed agreement made by AMA OS's signing page (10-minute link)
+      const p = String((b as { path?: string }).path ?? "").replace(/^amaos:/, ""); if (!/^[a-z]+\/[A-Za-z0-9-]+\.pdf$/.test(p)) return json({ ok: false, error: "Not found" });
+      const HF = await import("../_shared/holdflow.ts"); const url = await HF.pdfLink(p); return json(url ? { ok: true, url } : { ok: false, error: "Not found" });
     }
     if (b.act === "hub") {
       // 27 Nov 2026: hub actions run AS this staff member through the hub (its permissions, texts and logs apply). Preview list only.
@@ -1037,6 +1063,19 @@ Deno.serve(async (req) => {
       if (NATIVE.cancels && kind === "cxdone") { try { const N = await import("../_shared/native.ts"); return json(await N.cancelDone({ name: String(me.name), first: me.first, role: String(me.role) })); } catch (e) { console.log("cxdone native failed, hub instead: " + String((e as Error).message ?? e).slice(0, 100)); } } // 11 Dec 2026
       if (NATIVE.cancels && kind === "cxfast") { const r = await cancelFastTrack(body, { name: String(me.name), first: me.first, role: String(me.role) }); if (r) { if (r.ok) await askHubToCopy(me.name); await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, 'cxfast (native)', ${sql.json({ body, ok: r.ok } as never)})`; return json(r); } } // 10 Dec 2026: native, except requests (R...)
       if (NATIVE.wave1 && kind === "reqact") { const r = await requestAction(body, { name: String(me.name) }); if (r) { if (r.ok) await askHubToCopy(me.name); await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, ${"reqact " + String(body.act) + " (native)"}, ${sql.json({ body, ok: r.ok } as never)})`; return json(r); } }
+      // 11 Dec 2026 (Mark): once AMA OS owns the hold messages (Automations: hold_care), approving, declining, resending and
+      // extending holds run here too, and AMA OS sends what follows. Until then they stay with the hub (which sends them).
+      if (["apprhold", "holdaction", "holdextend"].includes(kind) && (kind !== "holdaction" || ["approve", "decline", "resend"].includes(String(body.act)))) {
+        const HF = await import("../_shared/holdflow.ts"), SD = await import("../_shared/send.ts");
+        if (await SD.owns("holds")) {
+          const who = { name: String(me.name), first: me.first };
+          const r = kind === "holdextend" ? await HF.holdExtendNative(who, body) : String(body.act) === "resend" ? await HF.holdResend(who, String(body.id ?? ""))
+            : await HF.holdDecide(who, { ...body, yes: kind === "apprhold" ? body.yes : String(body.act) === "approve" });
+          if (r.ok) await askHubToCopy(me.name);
+          await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, ${kind + " " + String(body.act ?? "") + " (native)"}, ${sql.json({ id: body.id, ok: r.ok, error: (r as { error?: string }).error ?? null } as never)})`;
+          return json(r);
+        }
+      }
       if ((NATIVE.holds && kind === "holdaction") || (NATIVE.cancels && kind === "cxaction") || (NATIVE.newmembers && kind === "nmaction")) {
         const hr = String((await sql`select coalesce(hub_role, '') as r from ama_os.staff where email = ${me.email}`)[0]?.r ?? ""), who = { name: String(me.name), first: me.first, role: String(me.role) };
         const r = kind === "holdaction" ? await holdAction(body, who) : kind === "cxaction" ? await cancelAction(body, who, hr) : await newMemberAction(body, who, hr);

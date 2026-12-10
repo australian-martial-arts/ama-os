@@ -449,3 +449,22 @@ export async function workingToday(first: string) {
   if (!ids.size) { const e = await employeeOf(f); if (e) ids = new Set([e.id]); } // nicknames (Geri, Mady, Jinwoo)
   return d.ro.some((r) => ids.has(Number(r.Employee))) || d.ts.some((t) => ids.has(Number(t.Employee)));
 }
+
+/** 11 Dec 2026: when a staff text can go (hub staffTell_: rostered staff only get texts during their shift, 15 minutes either side;
+ *  otherwise it waits for their next shift). Someone with no Deputy roster in the next week (Mark, Sarah) gets it now.
+ *  Returns the time (ms) it can go: now, or the start of their next shift. */
+export async function textTime(name: string): Promise<number> {
+  const now = Date.now();
+  try {
+    if (await clockApp() === "matside") return now;
+    const e = await employeeOf(name); if (!e) return now;
+    const ro = await cached("roster7_" + e.id + "_" + ymd(new Date()), 900, async () => (await depQuery("Roster", {
+      s1: { field: "Employee", type: "eq", data: e.id }, s2: { field: "Date", type: "ge", data: ymd(new Date()) },
+      s3: { field: "Date", type: "le", data: ymd(new Date(now + 7 * 864e5)) } }) ?? []).map((r) => [Number(r.StartTime) * 1000, Number(r.EndTime) * 1000]));
+    const spans = (ro as number[][]).filter((x) => x[0] > 0).sort((a, b) => a[0] - b[0]);
+    if (!spans.length) return now;
+    if (spans.some(([a, b]) => now >= a - 15 * 60000 && now <= b + 15 * 60000)) return now;
+    const next = spans.find(([a]) => a > now);
+    return next ? next[0] : now + 864e5; // rostered earlier this week but not again: hold a day, then it goes
+  } catch (_) { return now; }
+}

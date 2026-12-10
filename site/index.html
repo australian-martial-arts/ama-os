@@ -814,6 +814,27 @@
         el.innerHTML = '<h2 class="sec">Automations</h2><p class="note">Every automatic text, email or change in GHL/EFC has one owner: the hub or AMA OS, never both, so nothing is sent twice. AMA OS sending is <b>' + (j.sending === 'on' ? 'ON' : 'OFF') + '</b>' + (j.sending === 'on' ? '' : ': AMA OS sends nothing at all') + '. Each one moves across only when you approve it: it is switched off in the hub and on here in the same step.</p>' +
           '<div class="box"><table class="t"><tr><th>Automation</th><th style="text-align:left">Sends</th><th style="text-align:left">Run by</th></tr>' + j.list.map(function (a) {
             return '<tr><td style="white-space:normal">' + esc(a.name) + '</td><td style="text-align:left">' + esc(a.what) + '</td><td style="text-align:left"><span class="st' + (a.owner === 'amaos' ? ' en' : '') + '">' + (a.owner === 'amaos' ? 'AMA OS' : 'Hub') + '</span></td></tr>'; }).join('') + '</table></div>';
+        /* 11 Dec 2026 (Mark): the family and staff messages of holds, cancellations and membership changes move to AMA OS one flow at a time.
+           The switch moves both sides at once (AMA OS starts, the hub stops). Below it: what AMA OS sent, or would have sent while the hub still does. */
+        var FL = [['holds', 'hold_care', 'Holds'], ['cancels', 'cancel_care', 'Cancellations'], ['changes', 'change_texts', 'Membership changes']];
+        if (ME.first === 'mark' || ME.first === 'tate') {
+          el.insertAdjacentHTML('beforeend', '<h3 class="sec" style="margin-top:18px">Move texts and emails to AMA OS</h3><p class="note">Each switch moves every text and email of that flow at the same moment: AMA OS starts sending and the hub stops (within a minute). Until then AMA OS only records below what it would have sent, so you can compare it with what the hub sent.</p><div class="box" id="flowSw">' +
+            FL.map(function (f) { var a = (j.list || []).filter(function (x) { return x.key === f[1]; })[0] || {}, on = a.owner === 'amaos';
+              return '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line,#e3e3e3)"><span><b>' + f[2] + '</b><br><span class="note">' + (on ? 'AMA OS sends these' : 'The hub sends these') + '</span></span><button class="btn' + (on ? '' : ' pri') + '" data-flow="' + f[0] + '" data-on="' + (on ? '0' : '1') + '">' + (on ? 'Give back to the hub' : 'AMA OS sends these') + '</button></div>'; }).join('') + '</div>');
+          el.querySelectorAll('[data-flow]').forEach(function (b) { b.onclick = function () {
+            var on = b.getAttribute('data-on') === '1', name = b.closest('div').querySelector('b').textContent;
+            if (!confirm(on ? 'AMA OS will send every ' + name.toLowerCase() + ' text and email from now on, and the hub will stop. Go ahead?' : 'Give ' + name.toLowerCase() + ' texts and emails back to the hub?')) return;
+            b.disabled = true; b.textContent = 'Switching...';
+            api('amaos-dash', { act: 'flowowner', flow: b.getAttribute('data-flow'), on: on }).then(function (r) { if (!r || !r.ok) alert((r && r.error) || 'Not switched.'); loadAutos(); }); }; });
+        }
+        if (j.sends && j.sends.length) {
+          var ST = { sent: 'Sent', 'would send': 'Would send (hub sent it)', failed: 'Failed', skipped: 'Not sent', queued: 'Waiting for their shift' };
+          el.insertAdjacentHTML('beforeend', '<h3 class="sec" style="margin-top:18px">Texts and emails from AMA OS</h3><p class="note">Newest first. Tap one to see the exact message.</p><div class="box"><table class="t"><tr><th style="text-align:left">When</th><th style="text-align:left">Record</th><th style="text-align:left">What</th><th style="text-align:left">To</th><th style="text-align:left">Result</th></tr>' +
+            j.sends.map(function (m, i) { var when = new Date(m.at).toLocaleString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+              return '<tr data-sm="' + i + '" style="cursor:pointer"><td style="text-align:left">' + esc(when) + '</td><td style="text-align:left">' + esc(m.record_id) + '</td><td style="text-align:left">' + esc(m.kind) + ' (' + esc(m.channel) + ')</td><td style="text-align:left">' + esc(m.to_who) + '</td><td style="text-align:left;white-space:normal"><span class="st' + (m.status === 'sent' ? ' en' : '') + '">' + esc(ST[m.status] || m.status) + '</span>' + (m.status === 'failed' || m.status === 'skipped' ? ' ' + esc(m.result) : '') + '</td></tr>' +
+                '<tr data-smb="' + i + '" hidden><td colspan="5" style="text-align:left;white-space:pre-wrap;font-size:13px;background:#f7f9f7">' + (m.subject ? '<b>' + esc(m.subject) + '</b>\n\n' : '') + esc(m.body) + '</td></tr>'; }).join('') + '</table></div>');
+          el.querySelectorAll('[data-sm]').forEach(function (r) { r.onclick = function () { var b = el.querySelector('[data-smb="' + r.getAttribute('data-sm') + '"]'); b.hidden = !b.hidden; }; });
+        }
         if (perm('access')) el.insertAdjacentHTML('beforeend', '<p class="note" style="margin-top:14px">Who can sign in and what each person can use is on <a href="#" data-go-access>Staff access</a> (Settings).</p>');
       }).catch(function () { el.innerHTML = '<h2 class="sec">Automations</h2><p class="msg err">Could not reach AMA OS. Please try again.</p>'; });
     }
