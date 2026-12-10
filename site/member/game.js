@@ -185,6 +185,18 @@
     /* 10 Dec 2026 (Tate: key things crammed when playing): on phones the end-of-fight card grows down over the controls instead of squeezing into the arena */
     '@media(max-width:760px){.dq :not(.dq-full)>.dq-arena{overflow:visible}.dq :not(.dq-full)>.dq-arena>.dq-over{bottom:auto;min-height:100%;z-index:6;border-radius:14px;padding:18px 14px 20px;background:#0b0b22f2}}' +
     '.dq-over p:last-child{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}.dq-over p:last-child .dq-btn{margin:0}' +
+    /* 10 Dec 2026 (Tate: "keys could be better, you only use the middle"): golden keys as a full page */
+    '.dq-kh{position:relative;overflow:hidden;border-radius:24px;padding:20px 20px 18px 116px;min-height:120px;background:linear-gradient(135deg,#ffe684,#f0a81c 60%,#c9780a);color:#3a2400;box-shadow:0 5px 0 #7a4a00,inset 0 1px 0 #fff8}' +
+    '.dq-kh .big{position:absolute;left:14px;top:50%;transform:translateY(-50%) rotate(-18deg);font-size:84px;filter:drop-shadow(0 4px 0 #8a5a0066)}.dq-kh .n{font:52px/1 "Lilita One",system-ui,sans-serif}.dq-kh .n small{font-size:22px;margin-left:6px}.dq-kh p{margin:6px 0 0;font-size:14px;font-weight:600;max-width:520px}' +
+    '.dq-kh:after{content:"";position:absolute;right:-40px;top:-60px;width:200px;height:200px;border-radius:50%;background:#fff3;}' +
+    '.dq-kg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0}@media(min-width:620px){.dq-kg{grid-template-columns:repeat(4,minmax(0,1fr))}}' +
+    '.dq-kc{display:flex;flex-direction:column;border-radius:22px;overflow:hidden;background:linear-gradient(#34347a,#232356);box-shadow:0 4px 0 #0007,inset 0 1px 0 #ffffff26;text-align:left}' +
+    '.dq-kc .art{height:104px;display:grid;place-items:center;font-size:58px;background:var(--kg);text-shadow:0 4px 0 #0003}.dq-kc .bd{padding:10px 12px 12px;display:flex;flex-direction:column;flex:1}.dq-kc b{font:20px/1.1 "Lilita One",system-ui,sans-serif}.dq-kc .s{font-size:13px;color:var(--sub);margin:4px 0 10px;flex:1}.dq-kc .dq-btn{width:100%;padding:10px 8px}' +
+    '.dq-kc .art .c{font:800 12px/1 system-ui;position:absolute}.dq-kc .art{position:relative}.dq-kc .art i{position:absolute;right:10px;top:10px;font:800 12px/1 system-ui;font-style:normal;padding:5px 8px;border-radius:999px;background:#0006;color:#fff}' +
+    '.dq-ksp{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:2px 2px 10px;margin:0 -2px}.dq-ksp::-webkit-scrollbar{display:none}.dq-ksp button{flex:0 0 172px;scroll-snap-align:start;border-radius:20px;padding:6px 6px 10px!important;background:linear-gradient(#34347a,#232356)!important;box-shadow:0 4px 0 #0007;text-align:left;color:#fff}' +
+    '.dq-ksp canvas{border-radius:14px;background:radial-gradient(circle at 50% 80%,#4a4aa0,#1b1b44)}.dq-ksp b{display:block;margin:8px 4px 0;font-size:14px}.dq-ksp span{display:block;margin:2px 4px 0;font-size:12px;color:var(--sub)}' +
+    '.dq-kv{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}@media(min-width:620px){.dq-kv{grid-template-columns:repeat(8,minmax(0,1fr))}}.dq-kv div{border-radius:16px;background:#ffffff0c;border:1px solid #ffffff14;text-align:center;padding:4px 2px 8px;font-size:11px;color:var(--sub)}.dq-kv div.lk svg{filter:brightness(0) opacity(.35)}.dq-kv svg{width:100%;height:76px}' +
+    '.dq-kt{display:flex;align-items:baseline;justify-content:space-between;margin:18px 2px 8px}.dq-kt h3{margin:0}.dq-kt span{font-size:13px;color:var(--sub)}' +
     '@keyframes dqShk{25%{transform:rotate(-4deg)}75%{transform:rotate(4deg)}}@keyframes dqSpin{to{transform:rotate(360deg)}}' +
     '.dq-prz{animation:dqZoom .4s cubic-bezier(.2,1.5,.4,1)}.dq-prz svg{width:140px;height:150px}.dq-trial{display:inline-block;margin:6px 0 0;padding:5px 12px;border-radius:999px;background:#ffc83d22;color:var(--gold);font-weight:800;font-size:12px}' +
     '.dq-pop{-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px);animation:dqFade .15s}.dq-pop>div{position:relative;background:linear-gradient(#302b7c,#1d1d50);border:2px solid #ffffff24;border-radius:26px;box-shadow:0 24px 60px #000b;animation:dqZoom .28s cubic-bezier(.2,1.5,.4,1)}' +
@@ -437,26 +449,40 @@
     async function useKey(use, extra) {
       const r = await api('keyuse', Object.assign({ use }, extra || {})).catch(() => null);
       if (r && r.ok && r.preview) { toast('Staff preview: no key is used.'); return r; }
-      if (r && r.ok) { G.keys = r.keys; if (r.worlds) G.worlds = r.worlds; after(r); return r; }
+      if (r && r.ok) { G.keys = r.keys; if (r.worlds) G.worlds = r.worlds; if (r.prize && r.prize.item && !G.owned.includes(r.prize.item)) G.owned.push(r.prize.item); after(r); return r; }
       toast(r && r.error || 'No internet just now.'); return null;
     }
     let trialSp = null;
-    function keySheet() {
-      const n = G.keys || 0, lockedSp = Object.keys(MOVEBELT).filter((m) => MOVEBELT[m] > G.belt && MOVENAME[m]);
-      const row = (e, ttl, txt, btn) => '<div class="dq-ku"><span class="e">' + e + '</span><div><b>' + ttl + '</b>' + txt + '</div>' + (btn || '') + '</div>';
-      const kb = (k, t) => '<button class="dq-btn gold" data-k="' + k + '"' + (n ? '' : ' disabled') + '>' + t + '</button>';
-      sheet('<span class="dq-rib gold">&#128273; ' + n + ' golden key' + (n === 1 ? '' : 's') + '</span><button class="dq-xc" data-x="1" aria-label="Close">&#10005;</button>' +
-        '<p class="sub" style="margin:4px 0 8px;font-size:13px">Send a practice video in the Member Hub. When your instructor checks it, you get a golden key (one a week).</p>' +
-        row('&#127873;', 'Treasure chest', 'A rare uniform or headband you can’t buy, or a pile of coins.', kb('chest', 'Open')) +
-        row('&#127753;', 'Bridge', 'Open 5 more levels in your ' + BELTS[G.belt][0].toLowerCase() + ' belt world right now.', kb('bridge', '+5')) +
-        row('&#9889;', 'Try a special', 'Use any special for one fight, even one your belt hasn’t reached.' + (lockedSp.length ? '<div class="dq-mvc">' + lockedSp.map((m) => '<button data-tr="' + m + '">&#9654; ' + esc(MOVENAME[m]) + '</button>').join('') + '</div>' : ' Your belt has every special already!')) +
-        row('&#128682;', 'Golden doors', 'Every 10th level has a golden door on the map. Tap it to open it.') +
-        row('&#127754;', 'Dojo Rush', 'Knocked out? Use a key to keep going from the same wave.'),
-        async (b, d) => {
-          if (b.dataset.k === 'chest') { b.disabled = true; const r = await useKey('chest'); if (!r) return; d.remove(); chestShow(r.prize || { kind: 'coins', coins: 0 }, !!r.preview); }
-          if (b.dataset.k === 'bridge') { b.disabled = true; const r = await useKey('bridge'); if (!r) return; d.remove(); world = G.belt; if (!r.preview) { autoPage = true; toast('Bridge built: 5 more levels open!'); } play(); }
-          if (b.dataset.tr) { d.remove(); spSheet(b.dataset.tr); }
-        });
+    function keySheet() { // the golden keys page (full width)
+      stop(); const n = G.keys || 0, open = G.worlds[G.belt] || 0, doorsHere = Math.floor(open / 10), doorsOpen = (G.doors || []).filter((d) => d.startsWith(G.belt + ':')).length;
+      const lockedSp = Object.keys(MOVEBELT).filter((m) => MOVEBELT[m] > G.belt && MOVENAME[m]).sort((a, b) => MOVEBELT[a] - MOVEBELT[b]);
+      const vault = Object.entries(G.shop).filter(([, it]) => it.needs === 'vault'), found = vault.filter(([id]) => G.owned.includes(id)).length, you = charOf('you');
+      const kc = (k, art, grad, ttl, txt, btn, badge) => '<div class="dq-kc"><div class="art" style="--kg:' + grad + '">' + art + (badge ? '<i>' + badge + '</i>' : '') + '</div><div class="bd"><b>' + ttl + '</b><span class="s">' + txt + '</span>' + btn + '</div></div>';
+      const kb = (k, t) => '<button class="dq-btn ' + (n ? 'gold' : 'alt') + '" data-k="' + k + '"' + (n ? '' : ' disabled') + '>' + t + '</button>';
+      stage.innerHTML = '<div class="dq-sec" style="justify-content:flex-start;gap:12px"><button class="dq-rnd" id="dqKb" aria-label="Back">&lsaquo;</button><h2 style="margin:0">Golden keys</h2></div>' +
+        '<div class="dq-kh"><span class="big">&#128273;</span><div class="n">' + n + '<small>key' + (n === 1 ? '' : 's') + '</small></div><p>Send a practice video in the Member Hub. When your instructor checks it, you get a golden key (one a week).</p></div>' +
+        '<div class="dq-kg">' +
+          kc('chest', '&#127873;', 'linear-gradient(135deg,#a8662a,#5a2f0e)', 'Treasure chest', 'A rare uniform or headband you can’t buy, or a pile of coins.', kb('chest', 'Open &middot; 1 key'), found + '/' + vault.length + ' found') +
+          kc('bridge', '&#127753;', 'linear-gradient(135deg,#3aa0ff,#1a4fa8)', 'Bridge', '5 more levels in your ' + BELTS[G.belt][0].toLowerCase() + ' belt world, right now.', kb('bridge', '+5 levels &middot; 1 key'), open + ' open') +
+          kc('door', '&#128682;', 'linear-gradient(135deg,#ffe684,#c98a0e)', 'Golden doors', 'A door under every 10th level. Beat its guardian for a chest.', '<button class="dq-btn alt" data-k="map">Find them on the map</button>', doorsOpen + '/' + doorsHere + ' open') +
+          kc('rush', '&#127754;', 'linear-gradient(135deg,#2bd1c4,#14608a)', 'Dojo Rush', 'Knocked out? Use a key to keep going from the same wave.', '<button class="dq-btn alt" data-k="rush">Play Dojo Rush</button>') +
+        '</div>' +
+        '<div class="dq-kt"><h3>Try a special for one fight</h3><span>Tap to watch</span></div>' +
+        (lockedSp.length ? '<div class="dq-ksp">' + lockedSp.map((m) => '<button data-tr="' + m + '"><canvas class="dq-dm" data-dm="' + m + '"></canvas><b>' + esc(MOVENAME[m]) + '</b><span>From ' + BELTS[MOVEBELT[m]][0].toLowerCase() + ' belt</span></button>').join('') + '</div>'
+          : '<p class="sub">Your belt has every special already!</p>') +
+        '<div class="dq-kt"><h3>Chest finds</h3><span>' + found + ' of ' + vault.length + '</span></div><div class="dq-kv">' +
+          vault.map(([id, it]) => { const c = Object.assign({}, you, it.kind === 'gi' ? { gi: it.v } : { band: it.v }), has = G.owned.includes(id);
+            return '<div class="' + (has ? '' : 'lk') + '"><svg viewBox="10 20 180 190">' + figSVG(c, 'idle', 0, 100, 205, 1, G.belt) + '</svg>' + (has ? esc(it.t) : '?') + '</div>'; }).join('') + '</div>';
+      $('dqKb').onclick = () => go('play');
+      stage.querySelectorAll('[data-dm]').forEach((cv) => demo(cv, cv.dataset.dm));
+      stage.querySelectorAll('[data-tr]').forEach((b) => { b.onclick = () => spSheet(b.dataset.tr); });
+      stage.querySelectorAll('[data-k]').forEach((b) => { b.onclick = async () => { const k = b.dataset.k;
+        if (k === 'map') { world = G.belt; autoPage = true; return go('play'); }
+        if (k === 'rush') { go('play'); return rushMenu(); }
+        b.disabled = true; const r = await useKey(k); if (!r) { b.disabled = false; return; }
+        if (k === 'chest') { keySheet(); chestShow(r.prize || { kind: 'coins', coins: 0 }, !!r.preview); }
+        if (k === 'bridge') { world = G.belt; if (!r.preview) { autoPage = true; toast('Bridge built: 5 more levels open!'); } go('play'); } }; });
+      if (APP) scrollTo(0, 0);
     }
     function chestShow(p, preview) {
       const you = charOf('you'), c = Object.assign({}, you, p.kind === 'gi' ? { gi: p.v } : p.kind === 'band' ? { band: p.v } : {});

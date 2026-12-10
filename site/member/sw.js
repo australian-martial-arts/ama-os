@@ -1,7 +1,7 @@
 // 9 Dec 2026 (Tate): the Member Hub as an installed app. Keeps the app itself (this page, the game, icons, fonts) on the phone so it
 // opens instantly and works with no signal (showing the family's last copy). Nothing from amaos-member is ever cached here:
 // those calls go straight to the internet. Change VER to make every phone take the new files.
-const VER = 'mh-20261210d', SHELL = ['/member/', '/member/game.js', '/config.js', '/member/manifest.webmanifest', '/member/icons/icon-192.png', '/member/icons/apple-180.png'];
+const VER = 'mh-20261210e', SHELL = ['/member/', '/member/game.js', '/config.js', '/member/manifest.webmanifest', '/member/icons/icon-192.png', '/member/icons/apple-180.png'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(VER).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith('mh-') && k !== VER).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('message', (e) => { if (e.data === 'skip') self.skipWaiting(); });
