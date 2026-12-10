@@ -422,40 +422,7 @@ export async function stockList(hubRole: string) {
 
 
 // ---------------- Private lessons (hub pvList_) ----------------
-const PV2 = {"schools":["Marrickville","Sydenham"],"minNoticeHours":24,"till":10,"stepMins":15,"types":[{"k":"grading","t":"Grading prep","mins":30},{"k":"standard","t":"Standard private","mins":45},{"k":"extended","t":"Extended (black belt, competition, catch-up)","mins":60}],"levels":{"head":"Head instructor","senior":"Senior instructor","instructor":"Instructor"},"prices":{"head":{"30":85,"45":120,"60":155},"senior":{"30":70,"45":100,"60":130},"instructor":{"30":55,"45":75,"60":100}},"send":false} as { schools: string[]; minNoticeHours: number; till: number; stepMins: number; types: { k: string; t: string; mins: number }[]; levels: Record<string, string>; prices: Record<string, Record<string, number>>; send: boolean };
-const pvHm = (v: unknown) => { const m = /(\d{1,2}):(\d{2})/.exec(s(v)); return m ? ("0" + m[1]).slice(-2) + ":" + m[2] : ""; };
-const pvMin = (hm: string) => { const m = /(\d{1,2}):(\d{2})/.exec(hm); return m ? Number(m[1]) * 60 + Number(m[2]) : 0; };
-const pvHmOf = (n: number) => ("0" + Math.floor(n / 60)).slice(-2) + ":" + ("0" + (n % 60)).slice(-2);
-const pvYmd = (v: unknown) => /^\d{4}-\d{2}-\d{2}T/.test(s(v)) ? day(v) : s(v).slice(0, 10);
-export async function privateList(me: { name: string }) {
-  const { sydMidnight } = await import("./ghl.ts");
-  const t = today(), ym = t.slice(0, 7), nx = (() => { const [y, m] = ym.split("-").map(Number); return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, "0")}`; })(), months = [ym, nx];
-  const [ins, av, bk] = await Promise.all([tab("Private instructors", "_none"), tab("Private availability", "_none"), tab("Private bookings", "ID")]);
-  const insts = ins.filter((r) => s(r["Name"])).map((r) => ({ name: s(r["Name"]), mobile: s(r["Mobile"]).replace(/[^\d+]/g, ""), level: (s(r["Level"]) || "instructor").toLowerCase(),
-    schools: (s(r["Schools"]) || PV2.schools.join(", ")).split(",").map((x) => x.trim()).filter((x) => PV2.schools.includes(x)), active: !/^(no|n|false|0)$/i.test(s(r["Active"]) || "yes"), row: r._row }));
-  const avail = av.map((r) => ({ row: r._row, inst: s(r["Instructor"]), month: s(r["Month"]), date: pvYmd(r["Date"]), from: pvHm(r["From"]), to: pvHm(r["To"]), school: s(r["School"]) })).filter((a) => a.date >= months[0] + "-01");
-  const books = bk.map((r) => { const st = pvMin(pvHm(r["Start"])); return { row: r._row, id: s(r["ID"]), inst: s(r["Instructor"]), date: pvYmd(r["Date"]), time: pvHm(r["Start"]), start: st, end: st + Number(r["Minutes"] || 45), mins: Number(r["Minutes"] || 45),
-    school: s(r["School"]), type: s(r["Type"]), family: s(r["Family"]), mobile: s(r["Mobile"]), student: s(r["Student"]), price: Number(r["Price"] || 0), till: Number(r["Till"] || 0), status: s(r["Status"]) || "booked",
-    doneAt: s(r["Done at"]) ? fmtAt(r["Done at"], { day: "numeric", month: "short" }) : "", doneBy: s(r["Done by"]), notes: s(r["Notes"]), bookedBy: s(r["Booked by"]) }; });
-  const mine = insts.find((i) => i.name.split(" ")[0].toLowerCase() === s(me.name).split(" ")[0].toLowerCase());
-  const [ly, lm] = nx.split("-").map(Number), endYmd = `${nx}-${String(new Date(Date.UTC(ly, lm, 0)).getUTCDate()).padStart(2, "0")}`, now = Date.now();
-  const open: Record<string, Record<string, Record<string, { time: string; school: string }[]>>> = {};
-  for (const i of insts.filter((x) => x.active)) {
-    const days = [...new Set(avail.filter((a) => a.inst === i.name && a.date >= t && a.date <= endYmd).map((a) => a.date))].sort();
-    open[i.name] = {};
-    for (const d of days) { open[i.name][d] = {}; for (const ty of PV2.types) { const out: { time: string; school: string }[] = [];
-      for (const a of avail.filter((x) => x.inst === i.name && x.date === d)) for (let m = pvMin(a.from); m + ty.mins <= pvMin(a.to); m += PV2.stepMins) {
-        if (sydMidnight(d) + m * 60000 - now < PV2.minNoticeHours * 3600000) continue;
-        if (books.some((b) => b.inst === i.name && b.date === d && b.status !== "cancelled" && m < b.end && m + ty.mins > b.start)) continue;
-        out.push({ time: pvHmOf(m), school: a.school }); }
-      open[i.name][d][ty.mins] = out; } }
-  }
-  const sum: Record<string, Record<string, { lessons: number; done: number; value: number; till: number; tillIn: number }>> = {};
-  for (const b of books) { if (b.status === "cancelled") continue; const m = b.date.slice(0, 7); sum[m] ??= {}; const x = sum[m][b.inst] ??= { lessons: 0, done: 0, value: 0, till: 0, tillIn: 0 }; x.lessons++; x.value += b.price; x.till += b.till; if (b.status === "paid") { x.done++; x.tillIn += b.till; } }
-  const from62 = new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date(now - 62 * 864e5));
-  return { ok: true, me: mine ? mine.name : "", months, today: t, endYmd, schools: PV2.schools, types: PV2.types, levels: PV2.levels, prices: PV2.prices, till: PV2.till, instructors: insts,
-    avail: avail.filter((a) => a.date >= t.slice(0, 8) + "01"), books: books.filter((b) => b.date >= from62).sort((a, c) => (a.date + a.time).localeCompare(c.date + c.time)), open, summary: sum, sending: PV2.send, native: true };
-}
+// 10 Dec 2026: private lessons moved to _shared/privates.ts (AMA OS's own tables)
 
 /* 8 Dec 2026 (Mark): stock changes done by AMA OS (hub stockMove_ / stockItem_): sold, grading, given out, received, moved between
    schools, damaged or lost, counts; and admin changes to price, reorder level, hiding or adding an item. Saved on the hub's Stock and
