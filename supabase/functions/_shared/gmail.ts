@@ -30,7 +30,8 @@ export async function gmailConnectUrl(by: string) {
 
 /** Google sends Mark back here after he allows access. Saves the refresh token if it's info@. Returns a page that goes back to AMA OS. */
 export async function gmailCallback(url: URL): Promise<Response> {
-  const page = (msg: string) => new Response(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>AMA OS</title><body style="font-family:system-ui;padding:40px;max-width:520px;margin:auto"><h2>AMA OS email</h2><p>${msg}</p><p><a href="https://ama-os.train-ama.com/#/email">Back to AMA OS</a></p><script>setTimeout(function(){location.href='https://ama-os.train-ama.com/#/email'},2500)</script>`, { headers: { "content-type": "text/html; charset=utf-8" } });
+  // Supabase serves function pages as plain text, so send the person straight back to AMA OS with the result in the link.
+  const page = (msg: string) => new Response(null, { status: 302, headers: { location: "https://ama-os.train-ama.com/?gm=" + encodeURIComponent(msg) + "#/email" } });
   const code = url.searchParams.get("code") ?? "", state = url.searchParams.get("state") ?? "";
   if (!code) return page("Google didn't connect the inbox (" + (url.searchParams.get("error") ?? "no code") + ").");
   const p = state.split("."); if (p.length !== 3 || (await hmac(p[0] + "." + p[1])) !== p[2] || Date.now() - parseInt(p[0], 36) > 900000) return page("That link has expired. Press Connect Gmail again.");

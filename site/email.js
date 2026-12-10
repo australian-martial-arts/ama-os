@@ -21,10 +21,12 @@
 
   function start() {
     shell('<p class="note">Loading the inbox…</p>');
+    // Google sends the person back with the connect result as ?gm=...; show it once, then tidy the address.
+    try { var gm = new URLSearchParams(location.search).get('gm'); if (gm) { S.gm = gm; history.replaceState(history.state, '', location.pathname + location.hash); } } catch (e) {}
     API({ op: 'status' }).then(function (j) {
       S.st = j;
       if (!j || !j.ok) { shell('<p class="msg err">' + esc((j && j.error) || 'Couldn\'t load.') + '</p>'); return; }
-      if (!j.connected) { shell('<div class="em-msg"><b>The info@ inbox isn\'t connected yet.</b><p class="note">' + (j.why ? esc(j.why) + ' ' : '') + (j.canConnect ? 'Press Connect, sign in as info@australianmartialarts.com.au and allow AMA OS. It only needs doing once.' : 'Mark connects it once; then it shows here for the front desk and management.') + '</p>' +
+      if (!j.connected) { shell('<div class="em-msg"><b>The info@ inbox isn\'t connected yet.</b><p class="note">' + (S.gm ? '<b>' + esc(S.gm) + '</b> ' : '') + (j.why ? esc(j.why) + ' ' : '') + (j.canConnect ? 'Press Connect, sign in as info@australianmartialarts.com.au and allow AMA OS. It only needs doing once.' : 'Mark connects it once; then it shows here for the front desk and management.') + '</p>' +
         (j.canConnect ? '<button type="button" class="btn" id="emConn" style="width:auto;padding:9px 18px">Connect Gmail</button> <span class="note" id="emConnMsg"></span>' : '') + '</div>');
         var c = S.el.querySelector('#emConn'); if (c) c.onclick = function () { c.disabled = true; API({ op: 'connect' }).then(function (r) { if (r && r.ok && r.url) location.href = r.url; else { c.disabled = false; S.el.querySelector('#emConnMsg').textContent = (r && r.error) || 'Couldn\'t start.'; } }); };
         return; }
