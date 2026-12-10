@@ -164,7 +164,7 @@ export async function pvAddInstructor(who: { name: string }, b: Row) {
   const name = s(b.name).slice(0, 80), level = s(b.level) || "instructor";
   if (!name || !PV.levels[level]) return { ok: false, error: "Add a name and level." };
   const schools = (Array.isArray(b.schools) ? b.schools as string[] : []).filter((x) => PV.schools.includes(x)), mobile = s(b.mobile).slice(0, 20);
-  const ex = (await sql`select name from ama_os.pv_instructors where lower(name) = lower(${name})`)[0];
+  const ex = (await sql`select name from ama_os.pv_instructors where lower(name) = lower(${name})`)[0] ?? (s(b.old) ? (await sql`select name from ama_os.pv_instructors where name = ${s(b.old)}`)[0] : undefined);
   if (ex) await sql.begin(async (tx) => {
     await tx`update ama_os.pv_instructors set name = ${name}, mobile = ${mobile}, level = ${level}, schools = ${schools.length ? schools : PV.schools}, active = ${b.active !== false}, updated_at = now() where name = ${ex.name}`;
     if (ex.name !== name) { await tx`update ama_os.pv_avail set inst = ${name} where inst = ${ex.name}`; await tx`update ama_os.pv_bookings set inst = ${name} where inst = ${ex.name}`; } });

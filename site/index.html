@@ -2673,7 +2673,7 @@
       if (fresh) hubAct({ kind: 'pvlist' }, true).then(cb); else hubRead({ kind: 'pvlist' }, 'privates', cb); }
     function drawPv() {
       var el = $('tabPv'), D = PVV.d, inst = function (n) { return (D.instructors || []).filter(function (i) { return i.name === n; })[0]; }, typ = function (k) { return (D.types || []).filter(function (t) { return t.k === k; })[0] || D.types[0]; }, price = function (i, mins) { var t = D.prices[(i && i.level) || 'instructor'] || D.prices.instructor; return t[mins]; };
-      var h = '<h2 class="sec">Private lessons</h2><div class="chips">' + [['book', 'Book a lesson'], ['avail', 'Availability'], ['list', 'Bookings'], ['inst', 'Prices']].map(function (t) { return '<button type="button" class="chip" data-pvt="' + t[0] + '" aria-pressed="' + (PVV.tab === t[0]) + '">' + t[1] + '</button>'; }).join('') + '</div>' + (D.sending ? '' : '<p class="note">Texts to families and instructors are off until Mark approves the wording. Bookings still save.</p>');
+      var h = '<h2 class="sec">Private lessons</h2><div class="chips">' + [['book', 'Book a lesson'], ['avail', 'Availability'], ['list', 'Bookings'], ['inst', 'Instructors and prices']].map(function (t) { return '<button type="button" class="chip" data-pvt="' + t[0] + '" aria-pressed="' + (PVV.tab === t[0]) + '">' + t[1] + '</button>'; }).join('') + '</div>' + (D.sending ? '' : '<p class="note">Texts to families and instructors are off until Mark approves the wording. Bookings still save.</p>');
       if (PVV.tab === 'book') {
         var act = D.instructors.filter(function (i) { return i.active; }), I = inst(PVV.inst), T = typ(PVV.type);
         h += '<div class="tday">1. Instructor</div><div class="chips">' + act.map(function (i) { var n = 0, o = D.open[i.name] || {}; Object.keys(o).forEach(function (d) { n += (o[d][45] || []).length ? 1 : 0; }); return '<button type="button" class="chip" data-pvi="' + esc(i.name) + '" aria-pressed="' + (PVV.inst === i.name) + '">' + esc(i.name.split(' ')[0]) + ' <span class="tsum">' + (n ? n + ' days' : 'no times yet') + '</span></button>'; }).join('') + '</div>' +
@@ -2705,7 +2705,15 @@
         if (done.length) h += '<details style="margin-top:12px"><summary class="tday" style="cursor:pointer">Finished and cancelled (' + done.length + ')</summary>' + done.map(function (b) { return card(b, ''); }).join('') + '</details>';
       } else {
         h += '<div class="box"><b>Prices</b><p class="tsum">Cash to the instructor; $' + D.till + ' of each lesson goes in the AMA till.</p><table class="t"><tr><th>Level</th><th>30 min</th><th>45 min</th><th>60 min</th></tr>' + Object.keys(D.levels).map(function (k) { var p = D.prices[k]; return '<tr><td>' + esc(D.levels[k]) + '</td><td>' + pvMoney(p[30]) + '</td><td>' + pvMoney(p[45]) + '</td><td>' + pvMoney(p[60]) + '</td></tr>'; }).join('') + '</table></div>' +
-          '<div class="box"><b>Instructors</b><table class="t"><tr><th>Name</th><th>Level</th><th>Schools</th></tr>' + D.instructors.map(function (i) { return '<tr><td>' + esc(i.name) + (i.active ? '' : ' (off)') + '</td><td>' + esc(D.levels[i.level] || i.level) + '</td><td>' + esc(i.schools.join(', ')) + '</td></tr>'; }).join('') + '</table><p class="note">To add or edit an instructor, use the hub for now: <a href="' + HUB_URL + '#privates" target="_blank" rel="noopener">Private lessons &#8599;</a></p></div>';
+          // 10 Dec 2026 (Tate): add and change instructors here (saved in AMA OS); tap Change on a row to load it into the form
+          '<div class="box"><b>Instructors</b><table class="t"><tr><th>Name</th><th>Level</th><th>Schools</th><th></th></tr>' + D.instructors.map(function (i) { return '<tr><td>' + esc(i.name) + (i.active ? '' : ' <span class="pill">Off</span>') + '</td><td>' + esc(D.levels[i.level] || i.level) + '</td><td>' + esc(i.schools.join(', ')) + '</td><td><button type="button" class="chip" data-pvie="' + esc(i.name) + '">Change</button></td></tr>'; }).join('') + '</table></div>' +
+          (function () { var E = PVV.ie ? inst(PVV.ie) : null, sc = E ? E.schools : D.schools;
+            return '<div class="box" id="pvIBox"><b>' + (E ? 'Change ' + esc(E.name) : 'Add an instructor') + '</b><div class="bkf"><label>Full name</label><input id="pvIN" maxlength="80" value="' + esc(E ? E.name : '') + '"' + (E ? '' : ' placeholder="As on the roster, e.g. Sarah Smith"') + '>' +
+              '<label>Mobile (for texts, once they are switched on)</label><input id="pvIM" inputmode="tel" maxlength="20" value="' + esc(E ? E.mobile : '') + '">' +
+              '<label>Level (sets the price)</label><select id="pvIL">' + Object.keys(D.levels).map(function (k) { return '<option value="' + k + '"' + ((E ? E.level : 'instructor') === k ? ' selected' : '') + '>' + esc(D.levels[k]) + ' (' + pvMoney(D.prices[k][45]) + ' for 45 min)</option>'; }).join('') + '</select></div>' +
+              '<p style="margin:10px 0 4px;font-weight:700;font-size:14px">Schools</p><div class="chips">' + D.schools.map(function (x) { return '<label class="chip"><input type="checkbox" class="pvIS" value="' + esc(x) + '"' + (sc.indexOf(x) > -1 ? ' checked' : '') + '> ' + esc(x) + '</label>'; }).join('') + '</div>' +
+              '<div class="chips"><label class="chip"><input type="checkbox" id="pvIA"' + (!E || E.active ? ' checked' : '') + '> Taking private lessons (off hides them from booking)</label></div>' +
+              '<div class="chips"><button type="button" class="btn" id="pvISave" style="width:auto;padding:8px 14px">' + (E ? 'Save changes' : 'Add instructor') + '</button>' + (E ? '<button type="button" class="chip" id="pvINew">Add someone new instead</button>' : '') + '</div><p class="tmsg note" id="pvIMsg"></p></div>'; })();
       }
       el.innerHTML = h;
       var q = function (sel, fn) { Array.prototype.forEach.call(el.querySelectorAll(sel), fn); };
@@ -2730,6 +2738,15 @@
         if (!wd.length || !fr || !to || to <= fr) { $('pvAMsg').textContent = 'Pick days and a start and end time.'; return; }
         var p = PVV.amonth.split('-'), n = new Date(+p[0], +p[1], 0).getDate(); for (var d = 1; d <= n; d++) { var dt = new Date(+p[0], +p[1] - 1, d), ymd = PVV.amonth + '-' + ('0' + d).slice(-2); if (wd.indexOf(dt.getDay()) > -1 && ymd >= D.today && !rr.some(function (r) { return r.date === ymd && r.from === fr; })) rr.push({ date: ymd, from: fr, to: to, school: sc }); }
         rr.sort(function (a, c) { return (a.date + a.from).localeCompare(c.date + c.from); }); drawPv(); };
+      q('[data-pvie]', function (b) { b.onclick = function () { PVV.ie = b.dataset.pvie; drawPv(); var x = $('pvIBox'); if (x) x.scrollIntoView({ behavior: 'smooth', block: 'center' }); }; });
+      var inew = $('pvINew'); if (inew) inew.onclick = function () { PVV.ie = ''; drawPv(); };
+      var isv = $('pvISave'); if (isv) isv.onclick = function () { var m = $('pvIMsg'), nm = $('pvIN').value.trim(), sc = Array.prototype.map.call(el.querySelectorAll('.pvIS:checked'), function (c) { return c.value; });
+        if (nm.split(/\s+/).length < 2) { m.textContent = 'Add their full name (first and last), as on the roster.'; return; }
+        if (!sc.length) { m.textContent = 'Pick at least one school.'; return; }
+        var wasOld = PVV.ie; isv.disabled = true; m.textContent = 'Saving…';
+        hubAct({ kind: 'pvaddinst', old: wasOld || '', name: nm, mobile: $('pvIM').value.trim(), level: $('pvIL').value, schools: sc, active: $('pvIA').checked }).then(function (j) { isv.disabled = false;
+          if (j && j.ok) { PVV.ie = ''; loadPv(true, function () { var mm = $('pvIMsg'); if (mm) mm.textContent = (j.updated || wasOld ? 'Saved: ' : 'Added: ') + nm + '. They can now add their times under Availability.'; }); }
+          else m.textContent = (j && j.error) || 'Not saved.'; }); };
       var sa = $('pvSaveA'); if (sa) sa.onclick = function () { var R = read(), m = $('pvAMsg'); sa.disabled = true; m.textContent = 'Saving…';
         hubAct({ kind: 'pvavail', instructor: PVV.ainst, month: PVV.amonth, slots: R }).then(function (j) { sa.disabled = false; if (j && j.ok) { PVV.rows = null; PVV.editing = false; loadPv(true, function () { var a2 = $('pvAMsg'); if (a2) a2.textContent = 'Saved ' + j.saved + ' times.'; }); } else m.textContent = (j && j.error) || 'Not saved.'; }); };
     }
