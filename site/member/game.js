@@ -180,6 +180,11 @@
     '.dq-chest .bs{bottom:0;height:68px;border-radius:6px 6px 14px 14px}.dq-chest .ld{bottom:64px;height:46px;border-radius:40px 40px 6px 6px;transform-origin:50% 100%;transition:transform .45s cubic-bezier(.3,1.6,.5,1)}' +
     '.dq-chest .bs:after{content:"";position:absolute;left:50%;top:-6px;width:22px;height:26px;margin-left:-11px;border-radius:4px;background:#ffc83d}.dq-chest.shk{animation:dqShk .12s linear 6}.dq-chest.op .ld{transform:translateY(-26px) rotate(-24deg)}' +
     '.dq-chest .rays{position:absolute;left:50%;top:40%;width:260px;height:260px;margin:-130px 0 0 -130px;border-radius:50%;background:repeating-conic-gradient(#ffe68466 0 12deg,transparent 12deg 30deg);opacity:0;transform:scale(.3);transition:.6s}.dq-chest.op .rays{opacity:1;transform:scale(1);animation:dqSpin 6s linear infinite}' +
+    '.dq-dm{display:block;width:100%;aspect-ratio:16/10;cursor:pointer}.dq-dm.big{aspect-ratio:16/10;border-radius:16px;background:#0d0d24;margin:4px 0 0}.dq-it .pv .dq-play{position:absolute;right:6px;bottom:6px;width:26px;height:26px;border-radius:50%;background:#0008;display:grid;place-items:center;font-size:11px;pointer-events:none}' +
+    '.dq-spw{display:inline-flex;align-items:center;gap:4px;margin-left:8px;padding:4px 10px!important;border-radius:999px!important;font-size:12px!important;background:#ffffff18!important}' +
+    /* 10 Dec 2026 (Tate: key things crammed when playing): on phones the end-of-fight card grows down over the controls instead of squeezing into the arena */
+    '@media(max-width:760px){.dq :not(.dq-full)>.dq-arena{overflow:visible}.dq :not(.dq-full)>.dq-arena>.dq-over{bottom:auto;min-height:100%;z-index:6;border-radius:14px;padding:18px 14px 20px;background:#0b0b22f2}}' +
+    '.dq-over p:last-child{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}.dq-over p:last-child .dq-btn{margin:0}' +
     '@keyframes dqShk{25%{transform:rotate(-4deg)}75%{transform:rotate(4deg)}}@keyframes dqSpin{to{transform:rotate(360deg)}}' +
     '.dq-prz{animation:dqZoom .4s cubic-bezier(.2,1.5,.4,1)}.dq-prz svg{width:140px;height:150px}.dq-trial{display:inline-block;margin:6px 0 0;padding:5px 12px;border-radius:999px;background:#ffc83d22;color:var(--gold);font-weight:800;font-size:12px}' +
     '.dq-pop{-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px);animation:dqFade .15s}.dq-pop>div{position:relative;background:linear-gradient(#302b7c,#1d1d50);border:2px solid #ffffff24;border-radius:26px;box-shadow:0 24px 60px #000b;animation:dqZoom .28s cubic-bezier(.2,1.5,.4,1)}' +
@@ -444,13 +449,13 @@
         '<p class="sub" style="margin:4px 0 8px;font-size:13px">Send a practice video in the Member Hub. When your instructor checks it, you get a golden key (one a week).</p>' +
         row('&#127873;', 'Treasure chest', 'A rare uniform or headband you can’t buy, or a pile of coins.', kb('chest', 'Open')) +
         row('&#127753;', 'Bridge', 'Open 5 more levels in your ' + BELTS[G.belt][0].toLowerCase() + ' belt world right now.', kb('bridge', '+5')) +
-        row('&#9889;', 'Try a special', 'Use any special for one fight, even one your belt hasn’t reached.' + (lockedSp.length ? '<div class="dq-mvc">' + lockedSp.map((m) => '<button data-tr="' + m + '"' + (n ? '' : ' disabled') + '>' + esc(MOVENAME[m]) + '</button>').join('') + '</div>' : ' Your belt has every special already!')) +
+        row('&#9889;', 'Try a special', 'Use any special for one fight, even one your belt hasn’t reached.' + (lockedSp.length ? '<div class="dq-mvc">' + lockedSp.map((m) => '<button data-tr="' + m + '">&#9654; ' + esc(MOVENAME[m]) + '</button>').join('') + '</div>' : ' Your belt has every special already!')) +
         row('&#128682;', 'Golden doors', 'Every 10th level has a golden door on the map. Tap it to open it.') +
         row('&#127754;', 'Dojo Rush', 'Knocked out? Use a key to keep going from the same wave.'),
         async (b, d) => {
           if (b.dataset.k === 'chest') { b.disabled = true; const r = await useKey('chest'); if (!r) return; d.remove(); chestShow(r.prize || { kind: 'coins', coins: 0 }, !!r.preview); }
           if (b.dataset.k === 'bridge') { b.disabled = true; const r = await useKey('bridge'); if (!r) return; d.remove(); world = G.belt; if (!r.preview) { autoPage = true; toast('Bridge built: 5 more levels open!'); } play(); }
-          if (b.dataset.tr) { b.disabled = true; const m = b.dataset.tr, r = await useKey('trial', { move: m }); if (!r) return; trialSp = m; d.remove(); go('play'); toast(MOVENAME[m] + ' is ready for your next fight!'); }
+          if (b.dataset.tr) { d.remove(); spSheet(b.dataset.tr); }
         });
     }
     function chestShow(p, preview) {
@@ -1111,7 +1116,8 @@
     }
     function stop() { fighting(false); if (!fight) return; cancelAnimationFrame(fight.raf); fight.ro.disconnect(); removeEventListener('keydown', fight.kd); removeEventListener('keyup', fight.ku); fight = null; }
     let AC = null;
-    function beep(f, d) { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); const os = AC.createOscillator(), g = AC.createGain(); os.type = 'square'; os.frequency.value = f; g.gain.setValueAtTime(.04, AC.currentTime); g.gain.exponentialRampToValueAtTime(.0001, AC.currentTime + d); os.connect(g); g.connect(AC.destination); os.start(); os.stop(AC.currentTime + d); } catch (e) {} }
+    let quiet = 0;
+    function beep(f, d) { if (quiet) return; try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); const os = AC.createOscillator(), g = AC.createGain(); os.type = 'square'; os.frequency.value = f; g.gain.setValueAtTime(.04, AC.currentTime); g.gain.exponentialRampToValueAtTime(.0001, AC.currentTime + d); os.connect(g); g.connect(AC.destination); os.start(); os.stop(AC.currentTime + d); } catch (e) {} }
 
     /* ---------- fighters ---------- */
     // 10 Dec 2026 (Tate): your own fighter on top (Customise opens the look card), the instructors as a tile grid, and a card with
@@ -1137,9 +1143,9 @@
       sheet('<span class="dq-rib' + (lk ? '' : ' gold') + '">' + esc(c.name) + '</span><button class="dq-xc" data-x="1" aria-label="Close">&#10005;</button>' + (lk ? '<div style="filter:brightness(.25) saturate(0)">' + bigPic(c, beltFor(c)) + '</div>' : bigPic(c, beltFor(c))) +
         (c.title ? '<p style="margin:0;color:var(--gold);font-weight:800;font-size:13px">' + esc(c.title) + '</p>' : '') +
         '<div class="dq-sts"><span>Speed</span>' + bar('sp', c.spd) + '<span>Power</span>' + bar('pw', c.pow) + '<span>Defence</span>' + bar('df', c.def) + '</div>' +
-        '<p style="margin:0 0 14px;font-size:14px">Special: <b>' + esc(MOVENAME[c.sp]) + '</b>' + (spLk ? ' ' + lock(BELTS[MOVEBELT[c.sp]][0] + ' belt') : '') + '</p>' +
+        '<p style="margin:0 0 14px;font-size:14px">Special: <b>' + esc(MOVENAME[c.sp]) + '</b>' + (spLk ? ' ' + lock(BELTS[MOVEBELT[c.sp]][0] + ' belt') : '') + '<button class="dq-spw" data-spw="' + c.sp + '">&#9654; Watch</button></p>' +
         (lk ? '<button class="dq-btn alt big" disabled>&#128274; Unlocks at ' + LEVELS[c.lvl][0] + ' (' + LEVELS[c.lvl][1] + ' levels)</button>' : sel ? '<button class="dq-btn alt big" disabled>Fighting as ' + esc(c.name.split(' ').slice(-1)[0]) + '</button>' : '<button class="dq-btn gold big" data-pick="1">Fight as ' + esc(c.name.split(' ').slice(-1)[0]) + '</button>'),
-        (b, d) => { if (b.dataset.pick) { local.fighter = id; keep(); spNote(c, !spLk); d.remove(); fighters(); } });
+        (b, d) => { if (b.dataset.spw) { spSheet(b.dataset.spw); return; } if (b.dataset.pick) { local.fighter = id; keep(); spNote(c, !spLk); d.remove(); fighters(); } });
     }
     function look() {
       const body = () => { const you = charOf('you'); return '<span class="dq-rib gold">Your fighter</span><button class="dq-xc" data-x="1" aria-label="Close">&#10005;</button>' + bigPic(you, G.belt) +
@@ -1155,10 +1161,59 @@
     // 10 Dec 2026 (Tate): the shop as tabs and tiles. Each tile shows your own fighter wearing it (or doing the move), and the price
     // on the button.
     let shopCat = 'gi';
+    // 10 Dec 2026 (Tate: "make the special people thing move and show you what each does"): each special plays on a loop on a
+    // training partner: in the shop tiles, in a big card (tap a special), from a fighter's card and when choosing a key trial.
+    const SPDESC = { kick: 'Zips forward with a fast snap kick.', jab: 'Five lightning-fast punches in a row.', power: 'Powers up, then lands one huge punch.', spin: 'Spins round and hits everyone near you.',
+      fly: 'Leaps through the air feet first.', counter: 'Holds up a shield, then strikes back.', combo: 'A flurry of four fiery hits.', blast: 'Fires a ball of energy from your hands.',
+      volley: 'Six quick energy balls, one after another.', wave: 'Charges up, then a huge beam across the dojo.', flash: 'Vanishes and appears right behind them.',
+      meteor: 'Jumps high and crashes down like a meteor.', aura: 'Glows gold: every hit is stronger for a while.', orb: 'Raises a giant orb and throws it down.' };
+    const demos = new Set(); let demoRaf = 0, demoN = 0;
+    function demo(cv, sp, big) {
+      const c = Object.assign({}, charOf('you'), { sp }), D = { L: { dummy: false }, a: mkF(c, 300, 1, G.belt, false), b: mkF({ name: 'Partner', gi: '#2b2b3a', band: '#9aa', spd: 0, pow: 0, def: 0, sp: 'kick' }, 520, -1, G.belt, true),
+        clock: 0, rings: [], fx: [], sparks: [], shake: 0, wait: .4, big, cv, g: cv.getContext('2d') };
+      demos.add(D);
+      if (!demoRaf) { let last = performance.now(); const tick = (now) => { const dt = Math.min(.05, (now - last) / 1000); last = now; demoN++;
+        for (const d of demos) { if (!d.cv.isConnected) { demos.delete(d); continue; } demoStep(d, dt); if (d.big || demoN % 2 === 0) demoDraw(d); }
+        demoRaf = demos.size ? requestAnimationFrame(tick) : 0; }; demoRaf = requestAnimationFrame(tick); }
+    }
+    function demoStep(D, dt) {
+      const A = D.a, B = D.b; D.clock += dt; D.shake = Math.max(0, D.shake - dt * 30);
+      D.fx = D.fx.filter((x) => (x.t -= dt) > 0); D.sparks = D.sparks.filter((s) => (s.t -= dt) > 0);
+      if (A.aura > 0) A.aura -= dt;
+      if (A.y > 0 || A.vy > 0) { A.y += A.vy; A.vy -= 28 * dt; if (A.y <= 0) { A.y = 0; A.vy = 0; } }
+      if (B.dur) { B.t += dt; if (B.t >= B.dur) { B.act = 'idle'; B.dur = 0; } } else B.x += (520 - B.x) * Math.min(1, dt * 2);
+      if (!A.dur) { A.x += (300 - A.x) * Math.min(1, dt * 4); A.f = 1; D.wait -= dt;
+        if (D.wait <= 0) { A.x = 300; A.meter = 100; A.cd = 0; quiet = 1; act(A, 'special', D); quiet = 0; D.fx = D.fx.filter((x) => !x.txt); } return; }
+      A.t += dt; spMove(A, D, dt, B); const mv = A.mv, fr = A.t / A.dur;
+      if (mv && fr >= mv.win[0] && fr <= mv.win[1] && D.clock - (A.dspT || -9) >= spGap(A)) { const dx = (B.x - A.x) * A.f;
+        if (mv.around ? Math.abs(B.x - A.x) <= mv.reach + 40 : dx > -10 && dx <= mv.reach + 40) { A.dspT = D.clock; B.act = 'hit'; B.t = 0; B.dur = .3;
+          B.x = Math.max(120, Math.min(700, B.x + (B.x > A.x ? 1 : -1) * (mv.multi ? 9 : 30))); D.sparks.push({ x: (A.x + B.x) / 2 + (B.x > A.x ? 30 : -30), y: FLOOR - 105, t: .25, c: mv.c }); D.shake = mv.multi ? 2 : 5; } }
+      if (A.t >= A.dur) { A.act = 'idle'; A.dur = 0; A.t = 0; A.mv = null; D.wait = 1; }
+    }
+    function demoDraw(D) {
+      const cv = D.cv, g = D.g, dpr = Math.min(2, window.devicePixelRatio || 1), w = cv.clientWidth, h = cv.clientHeight; if (!w || !h) return;
+      if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+      const X0 = D.big ? 110 : 150, vw = (D.big ? 700 : 670) - X0, vh = vw * cv.height / cv.width, k = cv.width / vw, Y0 = FLOOR + 26 - vh;
+      g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height);
+      g.setTransform(k, 0, 0, k, (-X0 + (Math.random() - .5) * D.shake) * k, -Y0 * k);
+      if (D.big && BG) g.drawImage(BG, 0, 0); else { g.fillStyle = '#ffffff10'; g.beginPath(); g.ellipse(410, FLOOR + 6, 300, 16, 0, 0, 7); g.fill(); }
+      for (const x of D.fx) if (x.ghost) { g.globalAlpha = Math.min(1, x.t * 3); drawFig(g, { ...D.a, x: x.x, y: x.y, f: x.f, act: x.act, t: .5, dur: 1, blocking: false }, D); g.globalAlpha = 1; }
+      drawFig(g, D.b, D); drawFig(g, D.a, D); spFx(g, D.a, D);
+      for (const s of D.sparks) { g.fillStyle = s.c; g.globalAlpha = Math.min(1, s.t * 4); g.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, r = i % 2 ? 8 : 20; g.lineTo(s.x + Math.cos(a) * r, s.y + Math.sin(a) * r); } g.fill(); g.globalAlpha = 1; }
+    }
+    function spSheet(sp) {
+      const lk = MOVEBELT[sp] > G.belt, n = G.keys || 0;
+      const d = sheet('<span class="dq-rib gold">' + esc(MOVENAME[sp]) + '</span><button class="dq-xc" data-x="1" aria-label="Close">&#10005;</button><canvas class="dq-dm big"></canvas>' +
+        '<p style="margin:12px 0 4px;font-size:16px;font-weight:700">' + esc(SPDESC[sp] || '') + '</p>' +
+        '<p class="sub" style="margin:0 0 14px;font-size:13px">' + (lk ? 'Works from ' + BELTS[MOVEBELT[sp]][0].toLowerCase() + ' belt in real life.' + (n ? '' : ' A golden key lets you try it early.') : 'Your belt can use this special.') + '</p>' +
+        (lk && n ? '<button class="dq-btn gold big" data-tr="1">&#128273; Try it for one fight</button><p class="sub" style="margin:8px 0 0;font-size:13px">Uses 1 golden key. You have ' + n + '.</p>' : '<button class="dq-btn gold big" data-x="1">Got it</button>'),
+        async (b, d) => { if (!b.dataset.tr) return; b.disabled = true; const r = await useKey('trial', { move: sp }); if (!r) { b.disabled = false; return; } trialSp = sp; d.remove(); go('play'); toast(MOVENAME[sp] + ' is ready for your next fight!'); });
+      if (BGW !== G.belt || !BG) drawBG(G.belt); demo(d.querySelector('canvas'), sp, true);
+    }
     function shop() {
       const groups = [['gi', 'Uniforms'], ['band', 'Headbands'], ['move', 'Specials'], ['dojo', 'Dojo']], k = shopCat, you = charOf('you');
       const DOJO = { lantern: '&#127982;', trophy: '&#127942;', dragon: '&#128009;' }, MVK = { kick: 'kick', jab: 'punch', power: 'power', spin: 'spin', fly: 'fly', counter: 'block', combo: 'combo', blast: 'blast', volley: 'volley', wave: 'wave', flash: 'flash', meteor: 'meteor', aura: 'aura', orb: 'orb' };
-      const prev = (it) => { if (k === 'dojo') return '<span class="e">' + (DOJO[it.v] || '&#127873;') + '</span>';
+      const prev = (it) => { if (k === 'move') return '<canvas class="dq-dm" data-dm="' + it.v + '"></canvas><span class="dq-play">&#9654;</span>'; if (k === 'dojo') return '<span class="e">' + (DOJO[it.v] || '&#127873;') + '</span>';
         const c = Object.assign({}, you, k === 'gi' ? { gi: it.v } : k === 'band' ? { band: it.v } : {}), kd = k === 'move' ? MVK[it.v] || 'kick' : 'idle';
         const glow = k === 'move' && SPM[it.v] ? '<circle cx="100" cy="40" r="70" fill="' + SPM[it.v].c + '" opacity=".22"/>' : '';
         return '<svg viewBox="0 -24 200 134">' + glow + figSVG(k === 'move' && it.v === 'aura' ? { ...c, hair: '#ffe14d' } : c, kd, kd === 'wave' ? .7 : kd === 'orb' ? .3 : .5, 100, 108 + pose(kd, .5).lift * .8, .8, G.belt) + '</svg>'; };
@@ -1173,6 +1228,7 @@
           return '<div class="dq-it' + (on ? ' on' : '') + '">' + (on ? '<span class="tg">' + (k === 'move' ? 'SPECIAL' : 'WEARING') + '</span>' : it.needs === 'vault' && !has ? '<span class="tg r">RARE</span>' : it.needs && !has ? '<span class="tg r">REAL LIFE</span>' : '') + '<div class="pv">' + prev(it) + '</div><b>' + esc(it.t) + '</b><span class="s">' + sub + '</span>' + btn + '</div>'; }).join('') + '</div>' +
         '<p class="sub" style="margin-top:12px;font-size:13px">Win coins by playing. The golden uniform comes when an instructor checks your practice video. Rare pieces come only from golden chests.</p>';
       stage.querySelectorAll('[data-keys]').forEach((b) => { b.onclick = keySheet; });
+      stage.querySelectorAll('[data-dm]').forEach((cv) => { demo(cv, cv.dataset.dm); cv.onclick = () => spSheet(cv.dataset.dm); });
       stage.querySelectorAll('[data-cat]').forEach((b) => { b.onclick = () => { shopCat = b.dataset.cat; shop(); }; });
       stage.querySelectorAll('[data-buy]').forEach((b) => { b.onclick = async () => { const it0 = G.shop[b.dataset.buy]; if (it0 && it0.kind === 'move' && MOVEBELT[it0.v] > G.belt && !confirm(it0.t + ' only works once you reach ' + BELTS[MOVEBELT[it0.v]][0] + ' belt in real life. Until then your special is the front snap kick. Buy it now anyway?')) return; b.disabled = true; const r = await api('shop', { item: b.dataset.buy }).catch(() => null); if (r && r.ok && !r.preview) { G.owned.push(b.dataset.buy); after(r); toast('Bought!'); } else toast(r && (r.note || r.error) || 'No internet just now.'); shop(); }; });
       stage.querySelectorAll('[data-wear]').forEach((b) => { b.onclick = async () => { const id = b.dataset.wear, r = await api('wear', { item: id }).catch(() => null); if (r && r.ok) { G.wear = Object.assign({}, G.wear, { [G.shop[id].kind]: id }); } else toast(r && r.error || 'No internet just now.'); shop(); }; });
