@@ -3319,6 +3319,7 @@ function holdHandleRequest_(p) {
 const r = holdLog_(p);
 // Saves (going away, resolved by make-up classes): log only, never text approvers.
 if (p.saved) return { ok: true, id: r.id, status: r.status, approval: 'not needed', saved: true };
+if (amaosOwns_('holds')) { amaosHoldsNow_(); return { ok: true, id: r.id, status: r.status, approval: p.meets_terms ? 'not needed' : 'requested', agreement: 'AMA OS sends' }; }
 if (!p.meets_terms) {
 holdSmsApprovers_(holdExceptionText_(p, r.id));
 return { ok: true, id: r.id, status: r.status, approval: 'requested' };
@@ -3327,6 +3328,10 @@ const hf = holdFind_(r.id), sent = hf ? holdSendSignLink_(hf.row) : '';
 return { ok: true, id: r.id, status: r.status, approval: 'not needed', agreement: sent };
 }
 
+/* 11 Dec 2026 (Mark): AMA OS sends a flow's texts and emails once it owns it (AMA OS Automations switch, copied here as AMAOS_OWNS).
+   The hub then only records the change (form, YES/NO replies, old signing links) and sends the Holds tab straight to AMA OS, which sends. */
+function amaosOwns_(flow) { try { return !!(JSON.parse(PropertiesService.getScriptProperties().getProperty('AMAOS_OWNS') || '{}') || {})[flow]; } catch (e) { return false; } }
+function amaosHoldsNow_() { try { SpreadsheetApp.flush(); amaosSyncTab_('Holds'); } catch (e) { Logger.log('amaos holds push: ' + e); } }
 function holdHandleReply_(b) {
 const from = b.from || b.phone || '';
 const text = String(b.body || b.message || '').trim();
@@ -3371,6 +3376,7 @@ const staff = String(pick.v[cStaff] || 'the staff member');
 sh.getRange(pick.row, holdCol_('Status')).setValue(yes ? 'approved - agreement not sent' : 'declined');
 sh.getRange(pick.row, holdCol_('Approved by')).setValue(who.name);
 sh.getRange(pick.row, holdCol_('Approved at')).setValue(new Date());
+if (amaosOwns_('holds')) { if (!yes) holdExtDeclined_(pick.v); amaosHoldsNow_(); return { ok: true, id: id, decision: yes ? 'approved' : 'declined', by: who.name, amaos: true }; }
 if (yes) holdSmsOthers_(who, who.name + ' approved ' + id + ' - ' + holder + '. Nothing needed from you.');
 if (!yes) {
 holdExtDeclined_(pick.v);
@@ -5725,7 +5731,7 @@ function hubHoldAction_(b, who) {
   if (b.act === 'cert') sh.getRange(row, holdCol_('Certificate')).setValue('received');
   else if (b.act === 'efc') sh.getRange(row, holdCol_('EFC actioned at'), 1, 2).setValues([[now, who.name]]);
   else if (b.act === 'resume') { sh.getRange(row, holdCol_('Resumed at'), 1, 2).setValues([[now, who.name]]); holdExtResumeChain_(row, now, who.name); }
-  else if (b.act === 'resend') { const s = holdSendSignLink_(row); if (!/^sent|^off/.test(s)) return { ok: false, error: 'Not sent: ' + s }; }
+  else if (b.act === 'resend') { if (amaosOwns_('holds')) return { ok: false, error: 'AMA OS sends hold emails now. Resend it from Holds in AMA OS.' }; const s = holdSendSignLink_(row); if (!/^sent|^off/.test(s)) return { ok: false, error: 'Not sent: ' + s }; }
   else if (b.act === 'cancelling') sh.getRange(row, holdCol_('Status')).setValue('declined - family cancelling instead (' + who.name + ', ' + Utilities.formatDate(now, CONFIG.timezone, 'd MMM') + ')'); // 17 Nov 2026 (Sarah): clear a hold when the family cancels instead
   else return { ok: false, error: 'Unknown action' };
   CacheService.getScriptCache().remove(HUBDASH.cacheKey);
@@ -5872,12 +5878,13 @@ function holdSignRaw_(b) {
       const mobile = f2.v[C['Mobile']], email = String(f2.v[C['Email']] || '').trim();
       let att = [];
       if (pdf) { try { const cid = cxContactForEmail_(mobile, email).id; if (cid) { const u = cxGhlUpload_(cid, pdf); if (u) { att = [u]; if (!saved) saved = u; } } } catch (err) { Logger.log('hold upload: ' + err); } }
-      if ((!HOLD.sendToMembers || (d.ext && !HOLDEXT.live)) && CXSIGN.testEmails.indexOf(email.toLowerCase()) < 0) emailed = 'off - not sent';
+      if (amaosOwns_('holds')) emailed = 'AMA OS sends' + (att.length ? ' ' + att[0] : '');
+      else if ((!HOLD.sendToMembers || (d.ext && !HOLDEXT.live)) && CXSIGN.testEmails.indexOf(email.toLowerCase()) < 0) emailed = 'off - not sent';
       else emailed = cxGhlEmail_(mobile, email, 'Your signed AMA membership hold ' + (d.ext ? 'extension ' : '') + '(' + d.id + ')', holdSignedText_(d, att.length > 0), { cc: [CXSIGN.infoEmail], attachments: att });
     } catch (err) { emailed = 'failed - ' + err; Logger.log('holdSign_ email: ' + err); }
     if (saved) sh.getRange(row, C['Agreement PDF'] + 1).setValue(saved);
     sh.getRange(row, C['Notes'] + 1).setValue(String(f2.v[C['Notes']] || '') + (f2.v[C['Notes']] ? ' | ' : '') + 'Signed copy: ' + emailed);
-    staffTell_(d.staff, 'AMA: ' + d.holder + ' signed the hold agreement (' + d.id + '), ' + d.start + ' to ' + d.end + '. It is on Holds to action in the hub to put on in EFC.');
+    if (amaosOwns_('holds')) amaosHoldsNow_(); else staffTell_(d.staff, 'AMA: ' + d.holder + ' signed the hold agreement (' + d.id + '), ' + d.start + ' to ' + d.end + '. It is on Holds to action in the hub to put on in EFC.');
     CacheService.getScriptCache().remove(HUBDASH.cacheKey);
     return { ok: true, doc: d, emailed: /^sent/.test(emailed) };
   } finally {
@@ -7455,7 +7462,7 @@ function holdCareRun_(send) {
     due.forEach(function (kind) {
       const text = holdCareText_(kind, x);
       let r = 'preview';
-      if (send && HOLDCARE.on) { try { sendSms_(v[C['Mobile']], text); r = 'sent'; } catch (e) { r = 'failed: ' + e; } }
+      if (send && HOLDCARE.on && !amaosOwns_('holds')) { try { sendSms_(v[C['Mobile']], text); r = 'sent'; } catch (e) { r = 'failed: ' + e; } }
       if (r === 'sent') { const cell = sh.getRange(i + 2, C['Care texts'] + 1); cell.setValue((cell.getValue() ? cell.getValue() + '; ' : '') + kind + ' ' + t); }
       out.push(v[C['Request ID']] + ' ' + kind + ' [' + r + ']: ' + text);
     });
@@ -8947,6 +8954,7 @@ function holdExtend_(b, who) {
     f.sh.getRange(f.row, C['Extended by'] + 1).setValue(id);
     SpreadsheetApp.flush();
     CacheService.getScriptCache().remove(HUBDASH.cacheKey);
+    if (amaosOwns_('holds')) { amaosHoldsNow_(); return { ok: true, id: id, approval: meets ? 'not needed' : 'requested', agreement: 'AMA OS sends', total: total, newEnd: fmt(newEnd) }; }
     if (meets) {
       const nf = holdFind_(id), sent = nf ? holdSendSignLink_(nf.row) : 'not found';
       return { ok: true, id: id, approval: 'not needed', agreement: sent, total: total, newEnd: fmt(newEnd) };
@@ -26114,7 +26122,7 @@ function amaosOutboxTick() {
     const ss = SpreadsheetApp.openById(HOLD.sheetId), done = [];
     items.forEach(function (it) {
       try {
-        if (it.op === 'prop') { /* 8 Dec 2026: a setting AMA OS now owns (staff settings), copied into the hub's own settings */ if (['STAFFCFG', 'party_paylink', 'IONB_LIST'].indexOf(String(it.record_id)) < 0) throw new Error('Setting not allowed: ' + it.record_id); PropertiesService.getScriptProperties().setProperty(String(it.record_id), it.record_id === 'party_paylink' ? String((it.fields || {}).v || '') : JSON.stringify(it.fields || {})); done.push({ id: it.id, result: 'ok' }); return; }
+        if (it.op === 'prop') { /* 8 Dec 2026: a setting AMA OS now owns (staff settings), copied into the hub's own settings */ if (['STAFFCFG', 'party_paylink', 'IONB_LIST', 'AMAOS_OWNS'].indexOf(String(it.record_id)) < 0) throw new Error('Setting not allowed: ' + it.record_id); PropertiesService.getScriptProperties().setProperty(String(it.record_id), it.record_id === 'party_paylink' ? String((it.fields || {}).v || '') : JSON.stringify(it.fields || {})); done.push({ id: it.id, result: 'ok' }); return; }
         const sh = ss.getSheetByName(String(it.tab)); if (!sh) throw new Error('No tab ' + it.tab);
         const H = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(function (h) { return String(h).trim(); });
         const byRow = it.key_col === '_row', kc = byRow ? -1 : H.indexOf(String(it.key_col || 'Request ID')); if (!byRow && kc < 0) throw new Error('No column ' + it.key_col); // 7 Dec 2026: '_row' = a sheet row number (Absentees has no ID column)
