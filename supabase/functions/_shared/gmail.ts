@@ -96,7 +96,7 @@ export async function gmail(me: { name: string; first: string; role: string }, b
       const th = await g("/threads/" + encodeURIComponent(s(b.id)) + "?format=full"), ms = (th.messages ?? []) as Row[];
       const out = ms.map((m) => { const o = { text: "", html: "", files: [] as Row[] }; parts(m.payload as Row, o);
         return { id: s(m.id), from: hdr(m, "From"), to: hdr(m, "To"), cc: hdr(m, "Cc"), subject: hdr(m, "Subject"), at: Number(m.internalDate) || 0, msgId: hdr(m, "Message-ID"), refs: hdr(m, "References"), text: o.text, html: o.html, files: o.files }; });
-      if (ms.some((m) => ((m.labelIds ?? []) as string[]).includes("UNREAD"))) await g("/threads/" + encodeURIComponent(s(b.id)) + "/modify", { method: "POST", body: JSON.stringify({ removeLabelIds: ["UNREAD"] }) });
+      if (!b.peek && ms.some((m) => ((m.labelIds ?? []) as string[]).includes("UNREAD"))) await g("/threads/" + encodeURIComponent(s(b.id)) + "/modify", { method: "POST", body: JSON.stringify({ removeLabelIds: ["UNREAD"] }) });
       const W = await import("./emailwork.ts"); await W.upsertThread(th).catch(() => null);
       const other = out.find((m) => (m.from.match(/<([^>]+)>/)?.[1] ?? m.from).trim().toLowerCase() !== GMAIL_BOX);
       const em = other ? (other.from.match(/<([^>]+)>/)?.[1] ?? other.from).trim() : (out[0]?.to.match(/<([^>]+)>/)?.[1] ?? out[0]?.to ?? "").trim();
@@ -114,10 +114,19 @@ export async function gmail(me: { name: string; first: string; role: string }, b
       const to = s(b.to).trim(), subject = s(b.subject).trim(), body = s(b.body).trim();
       if (!to || !body) return { ok: false, error: "Add who it's to and the message." };
       const enc = (t: string) => /[^\x20-\x7E]/.test(t) ? "=?UTF-8?B?" + btoa(String.fromCharCode(...new TextEncoder().encode(t))) + "?=" : t;
-      const lines = ["From: Australian Martial Arts <" + GMAIL_BOX + ">", "To: " + to, ...(s(b.cc).trim() ? ["Cc: " + s(b.cc).trim()] : []), "Subject: " + enc(subject || "(no subject)"),
-        ...(s(b.inReplyTo) ? ["In-Reply-To: " + s(b.inReplyTo), "References: " + (s(b.refs) ? s(b.refs) + " " : "") + s(b.inReplyTo)] : []),
-        "MIME-Version: 1.0", "Content-Type: text/plain; charset=UTF-8", "Content-Transfer-Encoding: base64", "", btoa(String.fromCharCode(...new TextEncoder().encode(body))).replace(/.{76}/g, "$&\r\n")];
-      const raw = btoa(String.fromCharCode(...new TextEncoder().encode(lines.join("\r\n")))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+      const b64u = (t: string) => btoa(String.fromCharCode(...new TextEncoder().encode(t)));
+      const wrap = (t: string) => t.replace(/.{76}/g, "$&\r\n");
+      const files = ((b.files ?? []) as Row[]).filter((f) => s(f.data)).slice(0, 10); // attachments: { name, type, data (base64) }
+      if (files.reduce((a, f) => a + s(f.data).length * 0.75, 0) > 18e6) return { ok: false, error: "Attachments are too big (18 MB at most)." };
+      const head = ["From: Australian Martial Arts <" + GMAIL_BOX + ">", "To: " + to, ...(s(b.cc).trim() ? ["Cc: " + s(b.cc).trim()] : []), "Subject: " + enc(subject || "(no subject)"),
+        ...(s(b.inReplyTo) ? ["In-Reply-To: " + s(b.inReplyTo), "References: " + (s(b.refs) ? s(b.refs) + " " : "") + s(b.inReplyTo)] : []), "MIME-Version: 1.0"];
+      const bnd = "amaos" + Date.now().toString(36);
+      const lines = !files.length ? [...head, "Content-Type: text/plain; charset=UTF-8", "Content-Transfer-Encoding: base64", "", wrap(b64u(body))]
+        : [...head, 'Content-Type: multipart/mixed; boundary="' + bnd + '"', "", "--" + bnd, "Content-Type: text/plain; charset=UTF-8", "Content-Transfer-Encoding: base64", "", wrap(b64u(body)),
+          ...files.flatMap((f) => { const nm = s(f.name).replace(/["\r\n]/g, "") || "file"; return ["--" + bnd, "Content-Type: " + (s(f.type) || "application/octet-stream") + '; name="' + enc(nm) + '"', "Content-Transfer-Encoding: base64", 'Content-Disposition: attachment; filename="' + enc(nm) + '"', "", wrap(s(f.data).replace(/\s/g, ""))]; }),
+          "--" + bnd + "--"];
+      const u8 = new TextEncoder().encode(lines.join("\r\n")); let bin = ""; for (let i = 0; i < u8.length; i += 32768) bin += String.fromCharCode(...u8.subarray(i, i + 32768)); // big attachments: in chunks
+      const raw = btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
       const r = await g("/messages/send", { method: "POST", body: JSON.stringify({ raw, ...(s(b.threadId) ? { threadId: s(b.threadId) } : {}) }) });
       if (s(b.threadId)) await sql`update ama_os.email_threads set last_in = false, last_at = now(), n = n + 1, handler = case when handler = '' then ${me.name} else handler end, handler_at = coalesce(handler_at, now()) where id = ${s(b.threadId)}`.catch(() => {});
       await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, '', ${me.role}, 'email sent', ${sql.json({ to, subject, thread: s(b.threadId) } as never)})`.catch(() => {});

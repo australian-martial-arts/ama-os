@@ -23,6 +23,8 @@ export const decodeEnt = (t: string) => t.replace(/&#(\d+);/g, (_m, d) => String
 // The alert when a family email has had no reply for a while. Off until Mark OKs the wording and who gets it.
 export const EMAIL_ALERT = { on: false, hours: 4, to: [] as string[], title: "Email waiting for a reply", body: (who: string, h: number, subj: string) => `${who} has waited ${h} working hours for a reply: ${subj}` };
 
+// An alert when a family (or anyone real) emails info@. Off until Mark OKs the wording and who gets it.
+export const EMAIL_NEW_ALERT = { on: false, to: [] as string[], title: "New email to info@", body: (who: string, subj: string) => `${who}: ${subj}` };
 const addrOf = (f: string) => (f.match(/<([^>]+)>/)?.[1] ?? f).trim().toLowerCase();
 const nameOf = (f: string) => (f.match(/^\s*"?([^"<]*?)"?\s*</)?.[1] ?? "").trim() || addrOf(f);
 const isUs = (f: string) => addrOf(f) === GMAIL_BOX;
@@ -45,11 +47,12 @@ export async function upsertThread(th: Row) {
   const labels = new Set(ms.flatMap((m) => (m.labelIds ?? []) as string[]));
   const v = { id: s(th.id), subject: hdr(first, "Subject") || "(no subject)", from_addr: addrOf(fromH), from_name: nameOf(fromH), snippet: decodeEnt(s(last.snippet)).slice(0, 300), n: ms.length,
     last_at: new Date(Number(last.internalDate) || Date.now()), last_in: !isUs(hdr(last, "From")), unread: ms.some((m) => ((m.labelIds ?? []) as string[]).includes("UNREAD")),
-    in_inbox: labels.has("INBOX"), hist: s(th.historyId) };
-  await sql`insert into ama_os.email_threads (id, subject, from_addr, from_name, snippet, n, last_at, last_in, unread, in_inbox, hist, updated_at)
-    values (${v.id}, ${v.subject}, ${v.from_addr}, ${v.from_name}, ${v.snippet}, ${v.n}, ${v.last_at}, ${v.last_in}, ${v.unread}, ${v.in_inbox}, ${v.hist}, now())
+    in_inbox: labels.has("INBOX"), hist: s(th.historyId), starred: labels.has("STARRED") };
+  await sql`insert into ama_os.email_threads (id, subject, from_addr, from_name, snippet, n, last_at, last_in, unread, in_inbox, hist, starred, updated_at)
+    values (${v.id}, ${v.subject}, ${v.from_addr}, ${v.from_name}, ${v.snippet}, ${v.n}, ${v.last_at}, ${v.last_in}, ${v.unread}, ${v.in_inbox}, ${v.hist}, ${v.starred}, now())
     on conflict (id) do update set subject = excluded.subject, from_addr = excluded.from_addr, from_name = excluded.from_name, snippet = excluded.snippet, n = excluded.n, last_at = excluded.last_at,
-      last_in = excluded.last_in, unread = excluded.unread, in_inbox = excluded.in_inbox, hist = excluded.hist, updated_at = now(),
+      last_in = excluded.last_in, unread = excluded.unread, in_inbox = excluded.in_inbox, hist = excluded.hist, starred = excluded.starred, updated_at = now(),
+      fam_checked = case when excluded.from_addr <> ama_os.email_threads.from_addr then false else ama_os.email_threads.fam_checked end,
       status = case when ama_os.email_threads.status = 'done' and excluded.last_in and excluded.last_at > coalesce(ama_os.email_threads.done_at, 'epoch') then 'open' else ama_os.email_threads.status end,
       alerted_at = case when excluded.last_at > coalesce(ama_os.email_threads.last_at, 'epoch') then null else ama_os.email_threads.alerted_at end`;
   if (AUTO_FROM.test(v.from_addr) || AUTO_SUBJ.test(v.subject)) await sql`update ama_os.email_threads set tag = 'system', tag_n = n, summary = case when summary = '' then 'Automatic email' else summary end where id = ${v.id} and (tag = '' or tag_n <> n)`;
@@ -83,26 +86,69 @@ function workHours(from: Date, to: Date) {
   return Math.floor(n);
 }
 
-/** The timer (every 5 minutes): reads the inbox, keeps the queue up to date, tags new conversations, alerts on long waits. */
-export async function emailScan() {
-  if (!(await sql`select 1 from ama_os.connections where name = 'GMAIL_REFRESH'`).length) return { ok: true, skipped: "not connected" };
-  const L = await g("/threads?maxResults=100&q=" + encodeURIComponent("in:inbox")), T = (L.threads ?? []) as Row[];
+/** Brings AMA OS's copy of the inbox up to date with Gmail (only conversations that changed are read again), then tags and labels new ones. */
+export async function emailSync(max = 100) {
+  if (!(await sql`select 1 from ama_os.connections where name = 'GMAIL_REFRESH'`).length) return { ok: true, skipped: "not connected", changed: 0, fresh: [] as string[] };
+  const L = await g("/threads?maxResults=" + max + "&q=" + encodeURIComponent("in:inbox")), T = (L.threads ?? []) as Row[];
   const have = new Map((await sql`select id, hist from ama_os.email_threads where id in ${sql(T.length ? T.map((t) => s(t.id)) : ["-"])}`).map((r) => [s(r.id), s(r.hist)]));
-  let read = 0;
-  for (const t of T) { if (have.get(s(t.id)) === s(t.historyId)) continue;
-    const th = await g("/threads/" + s(t.id) + "?format=metadata&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Subject"); await upsertThread(th); read++; }
-  const ids = T.map((t) => s(t.id));
-  await sql`update ama_os.email_threads set in_inbox = false where in_inbox and not (id = any(${ids}))`;
+  const todo = T.filter((t) => have.get(s(t.id)) !== s(t.historyId)), fresh: string[] = [];
+  for (let i = 0; i < todo.length; i += 8) await Promise.all(todo.slice(i, i + 8).map(async (t) => {
+    if (!have.has(s(t.id))) fresh.push(s(t.id));
+    const th = await g("/threads/" + s(t.id) + "?format=metadata&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Subject"); await upsertThread(th); }));
+  let gone = 0;
+  if (max >= 100 || T.length < max) { const ids = T.map((t) => s(t.id)); gone = (await sql`update ama_os.email_threads set in_inbox = false where in_inbox and not (id = any(${ids})) returning id`).length; }
   const tagged = await tagThreads().catch((e) => { console.log("email tag " + String(e).slice(0, 120)); return 0; });
+  await labelFamilies().catch((e) => console.log("email fam " + String(e).slice(0, 120)));
+  return { ok: true, inbox: T.length, changed: todo.length + gone, fresh, tagged };
+}
+
+/** The family name and "Member, Marrickville" / "Trial family" / "New enquiry" label for each conversation (from AMA OS's copy of the hub's tabs). */
+async function labelFamilies() {
+  const rows = await sql`select id, from_addr, tag from ama_os.email_threads where not fam_checked and in_inbox order by last_at desc limit 60`;
+  for (const r of rows) {
+    const e = s(r.from_addr).toLowerCase(); let name = "", label = "", key = "";
+    if (e && e !== GMAIL_BOX && !AUTO_FROM.test(e)) {
+      const m = await sql`select m.source, m.data from ama_os.mirror m where m.source in ('Enrolments', 'EFC parents', 'Trial follow-up', 'Parties', 'Cancellations', 'Holds', 'Requests received')
+        and exists (select 1 from jsonb_each_text(m.data) x where x.key ilike '%email%' and lower(trim(x.value)) = ${e}) limit 12`;
+      const src = new Set(m.map((x) => s(x.source))), d = (m.find((x) => ["Enrolments", "EFC parents"].includes(s(x.source))) ?? m[0])?.data as Row | undefined;
+      if (d) {
+        name = (s(d["Parent first name"]) + " " + s(d["Parent last name"])).trim() || s(d["Account holder"] || d["Parent name"] || d["Parent"] || d["From"]);
+        const school = s(d["Location"] || d["School"]).trim();
+        for (const [k, v] of Object.entries(d)) { if (!/mobile|phone/i.test(k)) continue; const dg = s(v).replace(/\D/g, ""); if (dg.length >= 9) { key = dg.slice(-9); break; } }
+        label = src.has("Enrolments") || src.has("EFC parents") ? "Member" + (school ? ", " + school : "") : src.has("Trial follow-up") ? "Trial family" + (school ? ", " + school : "") : src.has("Parties") ? "Party booking" : "Known to AMA";
+      } else if (s(r.tag) === "enquiry") label = "New enquiry";
+    }
+    await sql`update ama_os.email_threads set fam_checked = true, fam_name = ${name}, fam_label = ${label}, fam_key = ${key} where id = ${s(r.id)}`;
+  }
+}
+
+/** The timer (every 5 minutes): sync, archive our own automatic emails after a day, write suggested replies ahead, alerts (off until Mark OKs). */
+export async function emailScan() {
+  const r = await emailSync(100) as Row; if (r.skipped) return r;
+  // Our own automatic emails (trial reminders, recommendation notices) are copies of what was already sent: archived after a day. Nothing is deleted.
+  const old = await sql`select id from ama_os.email_threads where in_inbox and tag = 'system' and last_at < now() - interval '1 day' limit 40`;
+  for (const x of old) { await g("/threads/" + s(x.id) + "/modify", { method: "POST", body: JSON.stringify({ removeLabelIds: ["INBOX"] }) }).catch(() => {}); await sql`update ama_os.email_threads set in_inbox = false where id = ${s(x.id)}`; }
+  // Suggested replies and quick replies, written ahead for emails waiting for a reply (a few each run).
+  let ahead = 0; const t0 = Date.now();
+  const wait = await sql`select id, n, from_addr from ama_os.email_threads where in_inbox and status = 'open' and last_in and tag <> '' and not (tag = any(${NOT_WAITING})) order by last_at desc limit 12`;
+  for (const w of wait) { if (Date.now() - t0 > 70000 || ahead >= 3) break;
+    const has = await sql`select 1 from ama_os.cache where key = ${"em_sug_" + s(w.id) + "_" + Number(w.n)}`; if (has.length) continue;
+    try { const fam = await familyByEmail(s(w.from_addr)).catch(() => null); await insight(s(w.id), fam);
+      const { gmail } = await import("./gmail.ts"); await suggested({ name: "", first: "", role: "" }, s(w.id), () => gmail({ name: "{staff}", first: "", role: "" }, { op: "draft", id: w.id })); ahead++; } catch (e) { console.log("email ahead " + String(e).slice(0, 100)); } }
   let alerted = 0;
+  const { notify } = await import("./push.ts");
   if (EMAIL_ALERT.on && EMAIL_ALERT.to.length) {
     const w = await sql`select id, subject, from_name, last_at from ama_os.email_threads where in_inbox and status = 'open' and last_in and alerted_at is null and not (tag = any(${NOT_WAITING})) and last_at < now() - interval '1 hour'`;
-    const { notify } = await import("./push.ts");
-    for (const r of w) { const h = workHours(new Date(r.last_at as string), new Date()); if (h < EMAIL_ALERT.hours) continue;
-      await notify(EMAIL_ALERT.to, { title: EMAIL_ALERT.title, body: EMAIL_ALERT.body(s(r.from_name), h, s(r.subject)), url: "/#/email", tag: "email-wait-" + s(r.id) });
-      await sql`update ama_os.email_threads set alerted_at = now() where id = ${s(r.id)}`; alerted++; }
+    for (const x of w) { const h = workHours(new Date(x.last_at as string), new Date()); if (h < EMAIL_ALERT.hours) continue;
+      await notify(EMAIL_ALERT.to, { title: EMAIL_ALERT.title, body: EMAIL_ALERT.body(s(x.from_name), h, s(x.subject)), url: "/#/email", tag: "email-wait-" + s(x.id) });
+      await sql`update ama_os.email_threads set alerted_at = now() where id = ${s(x.id)}`; alerted++; }
   }
-  return { ok: true, inbox: T.length, read, tagged, alerted };
+  const fresh = (r.fresh as string[]) || [];
+  if (EMAIL_NEW_ALERT.on && EMAIL_NEW_ALERT.to.length && fresh.length) {
+    const f = await sql`select id, subject, from_name, fam_name from ama_os.email_threads where id = any(${fresh}) and last_in and not (tag = any(${NOT_WAITING}))`;
+    for (const x of f) await notify(EMAIL_NEW_ALERT.to, { title: EMAIL_NEW_ALERT.title, body: EMAIL_NEW_ALERT.body(s(x.fam_name) || s(x.from_name), s(x.subject)), url: "/#/email", tag: "email-new-" + s(x.id) });
+  }
+  return { ...r, archived: old.length, ahead, alerted };
 }
 
 /** The family an email address belongs to, as AMA OS's family page sees it. */
@@ -145,35 +191,57 @@ async function threadText(id: string) {
 
 /** What this conversation is about and what to do (cached per conversation size). */
 async function insight(id: string, fam: Row | null) {
-  const n = Number((await sql`select n from ama_os.email_threads where id = ${id}`)[0]?.n) || 0, ck = "em_ins_" + id + "_" + n;
+  const n = Number((await sql`select n from ama_os.email_threads where id = ${id}`)[0]?.n) || 0, ck = "em_ins2_" + id + "_" + n;
   const c = await sql`select data from ama_os.cache where key = ${ck}`; if (c.length) return c[0].data as Row;
   const t = await ai("You help the front desk of Australian Martial Arts (AMA), a family martial arts school in Sydney. Read this email conversation and the family's AMA record.\n" +
     "Answer with JSON only: {\"tag\": one of cancel|hold|enquiry|billing|classes|events|staff|supplier|system|spam|other, \"summary\": \"what they want, 20 words or fewer\", " +
     "\"action\": one of cancel|hold|trial|none (cancel = they ask to cancel; hold = they ask to pause; trial = a new family who should book a trial), \"students\": \"children named, comma separated\", \"school\": \"AMA school if known\", " +
-    "\"from\": \"the parent's full name\", \"mobile\": \"their mobile if written\", \"request\": \"for cancel/hold: one line to log, e.g. Cancel Ava and Leo from end of term, moving house\"}\n\n" + famText(fam) + "\n\nThe conversation:\n\n" + await threadText(id), "claude-sonnet-5-5", 800);
+    "\"from\": \"the parent's full name\", \"mobile\": \"their mobile if written\", \"request\": \"for cancel/hold: one line to log, e.g. Cancel Ava and Leo from end of term, moving house\", " +
+    "\"quick\": [up to 3 short replies staff could send as they are, each {\"label\": \"3 to 5 words\", \"text\": \"the reply: Hi <first name>, then 1 to 3 short sentences, no sign-off\"}; only facts the email or the family record give; [check: ...] for anything staff must fill in; none for automatic emails or spam]}\n\n" + famText(fam) + "\n\nThe conversation:\n\n" + await threadText(id), "claude-sonnet-5-5", 800);
   const o = (jsonIn(t) ?? {}) as Row; if (!TAGS[s(o.tag)]) o.tag = "other";
   await sql`insert into ama_os.cache (key, data, at) values (${ck}, ${sql.json(o as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`;
   await sql`update ama_os.email_threads set tag = ${s(o.tag)}, tag_n = n, summary = ${s(o.summary).slice(0, 160)} where id = ${id}`;
   return o;
 }
 
+/** What the list shows beside each conversation. */
+function metaOf(x: Row, me: Me) {
+  const rp = s(x.replying_by) && x.replying_at && Date.now() - new Date(x.replying_at as string).getTime() < 90000 && s(x.replying_by) !== me.name ? s(x.replying_by) : "";
+  return { tag: s(x.tag), summary: s(x.summary), handler: s(x.handler), status: s(x.status), waiting: !!x.last_in, fam: s(x.fam_name), label: s(x.fam_label), famKey: s(x.fam_key), replying: rp };
+}
 const canTpl = (me: Me) => me.first === "mark" || me.first === "tate";
 
 export async function emailWork(me: Me, b: Row): Promise<Row | null> {
   const op = s(b.op), id = s(b.id);
   if (op === "meta") { // tags, who is handling, done, notes count, for the conversations on screen
     const ids = ((b.ids ?? []) as string[]).map(s).slice(0, 60); if (!ids.length) return { ok: true, meta: {} };
-    const r = await sql`select t.id, t.tag, t.summary, t.handler, t.status, t.last_in, (select count(*) from ama_os.email_notes n where n.thread_id = t.id)::int as notes from ama_os.email_threads t where t.id in ${sql(ids)}`;
-    return { ok: true, meta: Object.fromEntries(r.map((x) => [s(x.id), { tag: s(x.tag), summary: s(x.summary), handler: s(x.handler), status: s(x.status), waiting: !!x.last_in, notes: Number(x.notes) }])), tags: TAGS };
+    const r = await sql`select t.*, (select count(*) from ama_os.email_notes n where n.thread_id = t.id)::int as notes from ama_os.email_threads t where t.id in ${sql(ids)}`;
+    return { ok: true, meta: Object.fromEntries(r.map((x) => [s(x.id), { ...metaOf(x, me), notes: Number(x.notes) }])), tags: TAGS };
   }
   if (op === "queue") { // a tag, or "waiting": straight from AMA OS's copy (kept fresh every 5 minutes)
     const tg = s(b.tag), mine = s(b.who) === "me";
-    const r = tg === "waiting"
+    const r = tg === "families" ? await sql`select * from ama_os.email_threads where in_inbox and not (tag = any(${NOT_WAITING})) order by last_at desc limit 100`
+      : tg === "inbox" ? await sql`select * from ama_os.email_threads where in_inbox order by last_at desc limit 100`
+      : tg === "waiting"
       ? await sql`select * from ama_os.email_threads where in_inbox and status = 'open' and last_in and not (tag = any(${NOT_WAITING})) order by last_at asc limit 80`
       : mine ? await sql`select * from ama_os.email_threads where in_inbox and status = 'open' and handler = ${me.name} order by last_at desc limit 80`
       : await sql`select * from ama_os.email_threads where in_inbox and tag = ${tg} order by last_at desc limit 80`;
-    return { ok: true, items: r.map((x) => ({ id: s(x.id), subject: s(x.subject), from: s(x.from_name) + " <" + s(x.from_addr) + ">", to: "", at: new Date(x.last_at as string).getTime(), snippet: s(x.snippet), n: Number(x.n), unread: !!x.unread, starred: false,
-      meta: { tag: s(x.tag), summary: s(x.summary), handler: s(x.handler), status: s(x.status), waiting: !!x.last_in } })), tags: TAGS };
+    return { ok: true, items: r.map((x) => ({ id: s(x.id), subject: s(x.subject), from: s(x.from_name) + " <" + s(x.from_addr) + ">", to: "", at: new Date(x.last_at as string).getTime(), snippet: s(x.snippet), n: Number(x.n), unread: !!x.unread, starred: !!x.starred,
+      meta: metaOf(x, me) })), tags: TAGS };
+  }
+  if (op === "sync") { const r = await emailSync(Number(b.max) || 50) as Row; return { ok: true, changed: Number(r.changed) || 0 }; }
+  if (op === "bulk") { // several at once: archive, done or mark read
+    const ids = ((b.ids ?? []) as string[]).map(s).filter(Boolean).slice(0, 100), a = s(b.action); if (!ids.length) return { ok: false, error: "Pick some emails first." };
+    const lab = a === "read" ? { removeLabelIds: ["UNREAD"] } : { removeLabelIds: ["INBOX", ...(a === "done" ? ["UNREAD"] : [])] };
+    for (let i = 0; i < ids.length; i += 10) await Promise.all(ids.slice(i, i + 10).map((id) => g("/threads/" + encodeURIComponent(id) + "/modify", { method: "POST", body: JSON.stringify(lab) }).catch(() => null)));
+    if (a === "done") await sql`update ama_os.email_threads set status = 'done', done_by = ${me.name}, done_at = now(), in_inbox = false where id = any(${ids})`;
+    else if (a === "archive") await sql`update ama_os.email_threads set in_inbox = false where id = any(${ids})`;
+    else await sql`update ama_os.email_threads set unread = false where id = any(${ids})`;
+    await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, '', ${me.role}, ${"email bulk " + a}, ${sql.json({ n: ids.length } as never)})`.catch(() => {});
+    return { ok: true, n: ids.length };
+  }
+  if (op === "replying") { // "Busra is replying": set while someone has the reply box open (refreshed every 30 seconds)
+    await sql`update ama_os.email_threads set replying_by = ${b.on ? me.name : ""}, replying_at = ${b.on ? new Date() : null} where id = ${id} and (${!!b.on} or replying_by = ${me.name})`; return { ok: true };
   }
   if (op === "counts") { // My Day and the tag chips
     const w = await sql`select count(*)::int as n, min(last_at) as oldest from ama_os.email_threads where in_inbox and status = 'open' and last_in and not (tag = any(${NOT_WAITING}))`;
@@ -193,7 +261,9 @@ export async function emailWork(me: Me, b: Row): Promise<Row | null> {
   if (op === "work") { // who is handling it, done, notes
     const t = (await sql`select handler, handler_at, status, done_by, done_at, tag, summary from ama_os.email_threads where id = ${id}`)[0] ?? {};
     const notes = await sql`select by, text, at from ama_os.email_notes where thread_id = ${id} order by at`;
-    return { ok: true, me: me.name, handler: s(t.handler), handlerAt: t.handler_at ? new Date(t.handler_at as string).getTime() : 0, status: s(t.status) || "open", doneBy: s(t.done_by), doneAt: t.done_at ? new Date(t.done_at as string).getTime() : 0,
+    const rp = (await sql`select replying_by, replying_at from ama_os.email_threads where id = ${id}`)[0];
+    const replying = rp && s(rp.replying_by) && s(rp.replying_by) !== me.name && rp.replying_at && Date.now() - new Date(rp.replying_at as string).getTime() < 90000 ? s(rp.replying_by) : "";
+    return { ok: true, me: me.name, replying, handler: s(t.handler), handlerAt: t.handler_at ? new Date(t.handler_at as string).getTime() : 0, status: s(t.status) || "open", doneBy: s(t.done_by), doneAt: t.done_at ? new Date(t.done_at as string).getTime() : 0,
       tag: s(t.tag), summary: s(t.summary), notes: notes.map((n) => ({ by: s(n.by), text: s(n.text), at: new Date(n.at as string).getTime() })), tags: TAGS };
   }
   if (op === "claim" || op === "unclaim") {
@@ -282,10 +352,11 @@ export async function emailWork(me: Me, b: Row): Promise<Row | null> {
 
 /** The suggested reply shown when an email is opened (kept per conversation size, so it isn't written twice). */
 export async function suggested(me: Me, id: string, make: () => Promise<Row>) {
-  const n = Number((await sql`select n from ama_os.email_threads where id = ${id}`)[0]?.n) || 0, ck = "em_sug_" + id + "_" + n + "_" + me.first;
-  const c = await sql`select data from ama_os.cache where key = ${ck}`; if (c.length) return c[0].data as Row;
+  const n = Number((await sql`select n from ama_os.email_threads where id = ${id}`)[0]?.n) || 0, ck = "em_sug_" + id + "_" + n; // written once (signed {staff}), shown signed by whoever opens it
+  const sign = (r: Row) => r.ok ? { ...r, text: s(r.text).split("{staff}").join(me.name.split(" ")[0] || "") } : r;
+  const c = await sql`select data from ama_os.cache where key = ${ck}`; if (c.length) return sign(c[0].data as Row);
   const r = await make(); if (r.ok) await sql`insert into ama_os.cache (key, data, at) values (${ck}, ${sql.json(r as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`;
-  return r;
+  return sign(r);
 }
 
 /** Context for the AI reply draft: the family's record and AMA's facts. */

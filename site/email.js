@@ -6,7 +6,7 @@
 (function () {
   var API = function (b) { return window.AMAOS_API({ act: 'email' }, b); };
   var esc = function (v) { return String(v == null ? '' : v).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
-  var S = { el: null, box: 'inbox', tag: '', q: '', items: [], next: '', open: null, th: null, busy: false, compose: null, st: null, counts: null, labels: {}, tpls: null, work: null, ins: null, fam: undefined };
+  var S = { el: null, box: 'inbox', tag: 'families', sel: {}, cur: -1, cache: {}, files: [], syncAt: 0, q: '', items: [], next: '', open: null, th: null, busy: false, compose: null, st: null, counts: null, labels: {}, tpls: null, work: null, ins: null, fam: undefined };
   var TZ = 'Australia/Sydney';
   var TAGC = { cancel: '#b3261e', hold: '#8a5a00', enquiry: '#1e6b3a', billing: '#5b3fa3', classes: '#1d5f8a', events: '#a0457a', staff: '#555', supplier: '#777', spam: '#999', other: '#777' };
   function when(ms) { var d = new Date(ms), now = new Date(), same = d.toDateString() === now.toDateString();
@@ -30,7 +30,12 @@
     '.em-card.fam{background:#eef7f0;border-color:#cfe8d6}.em-card.need{border-color:#e0a800}.em-card .acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.em-card textarea{width:100%;box-sizing:border-box;min-height:60px;padding:8px;border-radius:9px;border:1px solid var(--line,#ddd);font:inherit;background:var(--card,#fff);color:inherit;margin-top:6px}' +
     '.em-cmp{background:var(--card,#fff);border:1px solid var(--line,#e4e4e4);border-radius:14px;padding:14px 16px;margin:10px 0}' +
     '.em-cmp input,.em-cmp textarea,.em-cmp select{width:100%;box-sizing:border-box;padding:9px 10px;border-radius:9px;border:1px solid var(--line,#ddd);font:inherit;margin:4px 0;background:var(--card,#fff);color:inherit}.em-cmp textarea#emBody{min-height:240px}.em-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}' +
-    'html[data-theme=dark] .em-card.fam{background:rgba(60,140,80,.12);border-color:rgba(60,140,80,.35)}html[data-theme=dark] .em-who{background:rgba(255,255,255,.08);color:inherit}</style>';
+    '.em-it{grid-template-columns:22px 24px 190px minmax(0,1fr) auto 64px}.em-it .ck{width:16px;height:16px;margin:0;cursor:pointer}.em-it.cur{box-shadow:inset 3px 0 0 #e0a800;background:rgba(224,168,0,.07)}.em-it .lb{display:block;font-size:11.5px;color:#777;font-weight:400;overflow:hidden;text-overflow:ellipsis}' +
+    '.em-bulk{position:sticky;top:0;z-index:3;display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:#fff8db;border:1px solid #f0dc8a;border-radius:12px;padding:8px 12px;margin:0 0 8px}.em-rp{font-size:11.5px;font-weight:700;color:#b3261e;white-space:nowrap}' +
+    '.em-undo{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:9999;background:#1b1b1b;color:#fff;border-radius:12px;padding:12px 16px;display:flex;gap:14px;align-items:center;box-shadow:0 6px 24px rgba(0,0,0,.25)}.em-undo button{background:#ffd200;border:0;border-radius:8px;padding:6px 14px;font-weight:700;cursor:pointer}' +
+    '.em-keys{font-size:12px;color:#777;margin:8px 2px}.em-keys kbd{border:1px solid #ccc;border-bottom-width:2px;border-radius:4px;padding:0 5px;font:inherit;font-size:11px;background:#fff;color:#333}.em-files{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0}' +
+    '@media(max-width:800px){.em-it{grid-template-columns:20px 20px 1fr 54px}.em-it .f{grid-column:3}.em-it .s{grid-column:2/5}.em-it .x{grid-column:2/5}}' +
+    'html[data-theme=dark] .em-bulk{background:rgba(255,210,0,.1);border-color:rgba(255,210,0,.35)}html[data-theme=dark] .em-card.fam{background:rgba(60,140,80,.12);border-color:rgba(60,140,80,.35)}html[data-theme=dark] .em-who{background:rgba(255,255,255,.08);color:inherit}</style>';
 
   function shell(inner) { S.el.innerHTML = CSS + '<div class="em-wrap"><h2 class="sec">Email <span class="tsum" style="font-weight:400">info@australianmartialarts.com.au</span></h2>' + inner + '</div>'; }
 
@@ -50,12 +55,13 @@
     }).catch(function () { shell('<p class="msg err">Couldn\'t reach AMA OS. Please try again.</p>'); });
   }
 
-  function counts() { return API({ op: 'counts' }).then(function (j) { if (j && j.ok) { S.counts = j; S.labels = j.labels || S.labels; if (!S.open && S.el) drawList(); } }).catch(function () {}); }
+  function counts() { return API({ op: 'counts' }).then(function (j) { if (j && j.ok) { S.counts = j; S.labels = j.labels || S.labels; if (window.AMAOS_EMAILN) window.AMAOS_EMAILN(j.waiting); if (!S.open && !S.compose && S.el) drawList(); } }).catch(function () {}); }
 
   function list(more, quiet) {
     if (!more || quiet) { S.items = []; S.next = ''; }
     S.busy = true; if (!quiet) drawList(); counts();
     var req = S.tag ? API({ op: 'queue', tag: S.tag === 'mine' ? '' : S.tag, who: S.tag === 'mine' ? 'me' : '' }) : API({ op: 'list', box: S.box, q: S.q, page: more && !quiet ? S.next : '' });
+    if (S.tag) sync();
     req.then(function (j) {
       S.busy = false; if (!j || !j.ok) { if (!S.open) shell('<p class="msg err">' + esc((j && j.error) || 'Couldn\'t load.') + '</p>'); return; }
       if (j.tags) S.labels = j.tags;
@@ -63,13 +69,20 @@
       S.tagError = j.tagError || ''; if (S.tagError && !S.open) drawList();
     }).catch(function () { S.busy = false; if (!S.open) drawList(); });
   }
+  /* AMA OS's own copy shows at once; Gmail is checked in the background and the list quietly updates if anything changed. */
+  function sync(force) { if (S.syncing || (!force && Date.now() - S.syncAt < 30000)) return; S.syncing = true; S.syncAt = Date.now();
+    API({ op: 'sync' }).then(function (r) { S.syncing = false; if (r && r.ok && r.changed) { counts(); requery(); } }).catch(function () { S.syncing = false; }); }
+  function requery() { if (!S.tag) return; API({ op: 'queue', tag: S.tag === 'mine' ? '' : S.tag, who: S.tag === 'mine' ? 'me' : '' }).then(function (j) { if (!j || !j.ok) return; S.items = j.items; if (!S.open && !S.compose) drawList(); }); }
+  setInterval(function () { var t = document.getElementById('tabEmail'); if (t && !t.hidden && document.visibilityState === 'visible' && S.st && S.st.connected) sync(); }, 60000);
   function refreshMeta() { var ids = S.items.map(function (x) { return x.id; }); if (!ids.length) return;
     API({ op: 'meta', ids: ids }).then(function (j) { if (!j || !j.ok) return; if (j.tags) S.labels = j.tags; S.items.forEach(function (x) { if (j.meta[x.id]) x.meta = j.meta[x.id]; }); if (!S.open) drawList(); counts(); }); }
 
   function drawList() {
     var C = S.counts || { tags: {}, waiting: 0, mine: 0 };
     var h = '<div class="em-top"><button type="button" class="btn" id="emNew" style="width:auto;padding:9px 16px">New email</button>' +
-      [['inbox', 'Inbox'], ['unread', 'Unread'], ['starred', 'Starred'], ['sent', 'Sent'], ['all', 'All mail']].map(function (b) { return '<button type="button" class="chip" data-box="' + b[0] + '" aria-pressed="' + (!S.tag && S.box === b[0]) + '">' + b[1] + '</button>'; }).join('') +
+      '<button type="button" class="chip" data-tag="families" aria-pressed="' + (S.tag === 'families') + '" title="Families and real people only (no automatic emails or newsletters)">Families</button>' +
+      '<button type="button" class="chip" data-tag="inbox" aria-pressed="' + (S.tag === 'inbox') + '">Whole inbox</button>' +
+      [['unread', 'Unread'], ['starred', 'Starred'], ['sent', 'Sent'], ['all', 'All mail']].map(function (b) { return '<button type="button" class="chip" data-box="' + b[0] + '" aria-pressed="' + (!S.tag && S.box === b[0]) + '">' + b[1] + '</button>'; }).join('') +
       '<input id="emQ" placeholder="Search email (name, subject, words)" value="' + esc(S.q) + '"><button type="button" class="chip" id="emTpls">Templates and automatic emails</button></div>' +
       '<div class="em-q"><button type="button" class="chip" data-tag="waiting" aria-pressed="' + (S.tag === 'waiting') + '"><span class="em-wt"></span> Waiting for a reply<b>' + (C.waiting || 0) + '</b></button>' +
       '<button type="button" class="chip" data-tag="mine" aria-pressed="' + (S.tag === 'mine') + '">I\'m handling<b>' + (C.mine || 0) + '</b></button>' +
@@ -77,32 +90,48 @@
     if (S.tagError && !S.tag) h += '<p class="msg err" style="margin:0 0 10px">The AI couldn\'t sort these emails just now (' + esc(S.tagError) + '). Tags will appear on the next try.</p>';
     if (S.tag === 'waiting') h += '<p class="note" style="margin:-4px 0 10px">Emails in the inbox where the last message is theirs, oldest first' + (C.oldestHours ? ' (the oldest has waited ' + C.oldestHours + ' working hours)' : '') + '. Press Done when it\'s sorted.</p>';
     if (S.compose && !S.open) h += composeBox();
-    h += '<div class="em-list">' + (S.items.length ? S.items.map(function (x) { var m = x.meta || {};
-      return '<div class="em-it' + (x.unread ? ' u' : '') + '" data-th="' + esc(x.id) + '"><button type="button" class="em-star' + (x.starred ? ' on' : '') + '" data-star="' + esc(x.id) + '" title="Star">★</button><div class="f">' + (m.waiting && m.status !== 'done' && (S.box !== 'sent' || S.tag) ? '<span class="em-wt" title="Waiting for our reply"></span> ' : '') + esc(S.box === 'sent' && !S.tag ? 'To: ' + who(x.to) : who(x.from)) + (x.n > 1 ? ' <span class="sn">(' + x.n + ')</span>' : '') + '</div>' +
-        '<div class="s">' + esc(x.subject) + ' <span class="sn">– ' + esc(m.summary || x.snippet) + '</span></div><div class="x">' + pill(m.tag) + (m.handler ? '<span class="em-who" title="Handling it">' + esc(first(m.handler)) + '</span>' : '') + (m.status === 'done' ? '<span class="em-dn">Done</span>' : '') + '</div><div class="d">' + when(x.at) + '</div></div>'; }).join('') : '<p class="note" style="padding:14px">' + (S.busy ? 'Loading…' : S.tag === 'waiting' ? 'Nothing waiting. Every family has a reply.' : 'Nothing here.') + '</p>') + '</div>' +
-      (S.next ? '<div class="em-row"><button type="button" class="chip" id="emMore">' + (S.busy ? 'Loading…' : 'Show more') + '</button></div>' : '');
+    var nsel = Object.keys(S.sel).length;
+    if (nsel) h += '<div class="em-bulk"><b>' + nsel + ' selected</b><button type="button" class="btn" style="width:auto;padding:6px 14px" data-bulk="done">Done</button><button type="button" class="chip" data-bulk="archive">Archive</button><button type="button" class="chip" data-bulk="read">Mark read</button><button type="button" class="chip" data-bulk="all">Select all ' + S.items.length + '</button><button type="button" class="chip" data-bulk="none">Clear</button><span class="note" id="emBulkMsg"></span></div>';
+    h += '<div class="em-list">' + (S.items.length ? S.items.map(function (x, i) { var m = x.meta || {}, nm = S.box === 'sent' && !S.tag ? 'To: ' + who(x.to) : (m.fam || who(x.from));
+      return '<div class="em-it' + (x.unread ? ' u' : '') + (i === S.cur ? ' cur' : '') + '" data-th="' + esc(x.id) + '" data-i="' + i + '"><input type="checkbox" class="ck" data-sel="' + esc(x.id) + '"' + (S.sel[x.id] ? ' checked' : '') + ' title="Select (X)"><button type="button" class="em-star' + (x.starred ? ' on' : '') + '" data-star="' + esc(x.id) + '" title="Star">★</button><div class="f">' + (m.waiting && m.status !== 'done' && (S.box !== 'sent' || S.tag) ? '<span class="em-wt" title="Waiting for our reply"></span> ' : '') + esc(nm) + (x.n > 1 ? ' <span class="sn">(' + x.n + ')</span>' : '') + (m.label ? '<span class="lb">' + esc(m.label) + '</span>' : '') + '</div>' +
+        '<div class="s">' + esc(x.subject) + ' <span class="sn">– ' + esc(m.summary || x.snippet) + '</span></div><div class="x">' + (m.replying ? '<span class="em-rp">' + esc(first(m.replying)) + ' is replying</span>' : '') + pill(m.tag) + (m.handler ? '<span class="em-who" title="Handling it">' + esc(first(m.handler)) + '</span>' : '') + (m.status === 'done' ? '<span class="em-dn">Done</span>' : '') + '</div><div class="d">' + when(x.at) + '</div></div>'; }).join('') : '<p class="note" style="padding:14px">' + (S.busy ? 'Loading…' : S.tag === 'waiting' ? 'Nothing waiting. Every family has a reply.' : 'Nothing here.') + '</p>') + '</div>' +
+      (S.next ? '<div class="em-row"><button type="button" class="chip" id="emMore">' + (S.busy ? 'Loading…' : 'Show more') + '</button></div>' : '') +
+      '<div class="em-keys">Keys: <kbd>J</kbd>/<kbd>K</kbd> next/previous · <kbd>Enter</kbd> open · <kbd>R</kbd> reply · <kbd>E</kbd> archive · <kbd>D</kbd> done · <kbd>X</kbd> select · <kbd>U</kbd> back to the list · <kbd>/</kbd> search</div>';
     shell(h); wireList();
   }
 
   function wireList() {
-    Array.prototype.forEach.call(S.el.querySelectorAll('[data-box]'), function (b) { b.onclick = function () { S.box = b.dataset.box; S.tag = ''; list(); }; });
-    Array.prototype.forEach.call(S.el.querySelectorAll('[data-tag]'), function (b) { b.onclick = function () { S.tag = S.tag === b.dataset.tag ? '' : b.dataset.tag; list(); }; });
+    Array.prototype.forEach.call(S.el.querySelectorAll('[data-box]'), function (b) { b.onclick = function () { S.box = b.dataset.box; S.tag = ''; S.sel = {}; S.cur = -1; list(); }; });
+    Array.prototype.forEach.call(S.el.querySelectorAll('[data-tag]'), function (b) { b.onclick = function () { S.tag = S.tag === b.dataset.tag ? 'families' : b.dataset.tag; S.sel = {}; S.cur = -1; list(); }; });
     var q = S.el.querySelector('#emQ'); q.onkeydown = function (e) { if (e.key === 'Enter') { S.q = q.value.trim(); S.tag = ''; list(); } };
     var tp = S.el.querySelector('#emTpls'); if (tp) tp.onclick = function () { if (typeof window.AMAOS_GO === 'function') window.AMAOS_GO('emtpl'); else location.hash = '#/emtpl'; };
     S.el.querySelector('#emNew').onclick = function () { S.compose = { to: '', subject: '', body: sig() }; drawList(); };
     var m = S.el.querySelector('#emMore'); if (m) m.onclick = function () { list(true); };
-    Array.prototype.forEach.call(S.el.querySelectorAll('[data-th]'), function (r) { r.onclick = function (e) { if (e.target.closest('[data-star]')) return; openThread(r.dataset.th); }; });
+    Array.prototype.forEach.call(S.el.querySelectorAll('[data-th]'), function (r) { r.onclick = function (e) { if (e.target.closest('[data-star]') || e.target.closest('[data-sel]')) return; openThread(r.dataset.th); };
+      var t = 0; r.onmouseenter = function () { t = setTimeout(function () { prefetch(r.dataset.th); }, 150); }; r.onmouseleave = function () { clearTimeout(t); }; });
+    Array.prototype.forEach.call(S.el.querySelectorAll('[data-sel]'), function (c) { c.onchange = function () { if (c.checked) S.sel[c.dataset.sel] = 1; else delete S.sel[c.dataset.sel]; drawList(); }; });
+    Array.prototype.forEach.call(S.el.querySelectorAll('[data-bulk]'), function (b) { b.onclick = function () { var a = b.dataset.bulk;
+      if (a === 'none') { S.sel = {}; drawList(); return; } if (a === 'all') { S.items.forEach(function (x) { S.sel[x.id] = 1; }); drawList(); return; }
+      bulk(a, Object.keys(S.sel)); }; });
     Array.prototype.forEach.call(S.el.querySelectorAll('[data-star]'), function (b) { b.onclick = function () { var x = S.items.filter(function (i) { return i.id === b.dataset.star; })[0]; x.starred = !x.starred; b.classList.toggle('on', x.starred); API({ op: 'modify', id: x.id, action: x.starred ? 'star' : 'unstar' }); }; });
     wireCompose();
   }
 
+  function bulk(a, ids) { if (!ids.length) return; var m = S.el.querySelector('#emBulkMsg'); if (m) m.textContent = 'Working…';
+    API({ op: 'bulk', action: a, ids: ids }).then(function (r) { if (!r || !r.ok) { if (m) m.textContent = (r && r.error) || 'Didn\'t work.'; return; }
+      if (a === 'read') S.items.forEach(function (x) { if (ids.indexOf(x.id) > -1) x.unread = false; }); else S.items = S.items.filter(function (x) { return ids.indexOf(x.id) < 0; });
+      S.sel = {}; if (S.cur >= S.items.length) S.cur = S.items.length - 1; drawList(); counts(); }); }
+  /* Opening is instant: the conversation is fetched while the pointer rests on it (without marking it read). */
+  function prefetch(id) { if (S.cache[id]) return; S.cache[id] = API({ op: 'thread', id: id, peek: true }).then(function (j) { if (!j || !j.ok) delete S.cache[id]; return j; }, function () { delete S.cache[id]; return null; }); }
   function staffFirst() { return (S.st && S.st.staff) || ''; }
   function sig() { return '\n\nKind regards,\n' + staffFirst() + '\nAustralian Martial Arts'; }
 
   function openThread(id) {
     S.open = id; S.th = null; S.compose = null; S.work = null; S.ins = null; S.sug = null; S.fam = undefined; shell('<p class="note">Opening…</p>');
-    API({ op: 'thread', id: id }).then(function (j) {
+    var pre = S.cache[id]; delete S.cache[id];
+    (pre ? pre.then(function (j) { if (j && j.ok) { var it0 = S.items.filter(function (x) { return x.id === id; })[0]; if (it0 && it0.unread) API({ op: 'modify', id: id, action: 'read' }); } return j && j.ok ? j : API({ op: 'thread', id: id }); }) : API({ op: 'thread', id: id })).then(function (j) {
       if (S.open !== id) return;
+      S.cur = S.items.map(function (x) { return x.id; }).indexOf(id);
       if (!j || !j.ok) { shell('<p class="msg err">' + esc((j && j.error) || 'Couldn\'t open it.') + '</p><button type="button" class="chip" id="emBack">Back</button>'); S.el.querySelector('#emBack').onclick = back; return; }
       S.th = j; S.fam = j.family || null; var it = S.items.filter(function (x) { return x.id === id; })[0]; if (it) it.unread = false; drawThread();
       API({ op: 'work', id: id }).then(function (w) { if (S.open !== id || !w || !w.ok) return; S.work = w; if (w.tags) S.labels = w.tags; drawSide(); });
@@ -161,6 +190,7 @@
       if (I.action === 'hold' || I.tag === 'hold') h += '<button type="button" class="btn" style="width:auto;padding:7px 14px" data-req="hold">Log hold request</button>';
       if (I.action === 'trial' || I.tag === 'enquiry') h += '<button type="button" class="btn" style="width:auto;padding:7px 14px" id="emTrial">Book a trial</button>';
       h += '<button type="button" class="chip" id="emAiR">Draft a reply with AI</button></div><div id="emReqMsg" class="note" style="margin-top:6px"></div>';
+      if ((I.quick || []).length) h += '<h4 style="margin-top:12px">Quick replies</h4><div class="acts" style="margin-top:0">' + I.quick.slice(0, 3).map(function (q, i) { return '<button type="button" class="chip" data-quick="' + i + '" title="' + esc(q.text) + '">' + esc(q.label) + '</button>'; }).join('') + '</div>';
     }
     h += '</div>';
     if (S.sug) h += '<div class="em-card" style="border-color:#9bc4a8"><h4>Suggested reply</h4>' + (S.sug.busy ? '<small>Writing a reply using the family\'s details…</small>' : S.sug.error ? '<small>' + esc(S.sug.error) + '</small>' :
@@ -181,6 +211,8 @@
     Array.prototype.forEach.call(el.querySelectorAll('[data-w]'), function (b) { b.onclick = function () { var op = b.dataset.w; b.disabled = true;
       API({ op: op, id: S.th.id }).then(function () { if (op === 'done') { var id = S.th.id; S.items = S.items.filter(function (x) { return x.id !== id; }); back(); return; } reload(); }); }; });
     var ng = el.querySelector('#emNoteGo'); if (ng) ng.onclick = function () { var t = el.querySelector('#emNote').value.trim(); if (!t) return; ng.disabled = true; API({ op: 'note', id: S.th.id, text: t }).then(reload); };
+    Array.prototype.forEach.call(el.querySelectorAll('[data-quick]'), function (b) { b.onclick = function () { var q = I.quick[+b.dataset.quick]; S.compose = null; startReply(fill(q.text) + sig()); }; });
+    if (W && W.replying) el.insertAdjacentHTML('afterbegin', '<div class="em-card" style="border-color:#b3261e"><b style="color:#b3261e">' + esc(W.replying) + ' is replying to this right now.</b><br><small>Check with them before you reply too.</small></div>');
     var su = el.querySelector('#emSugUse'); if (su) su.onclick = function () { S.compose = null; startReply(S.sug.text); };
     var sn = el.querySelector('#emSugNew'); if (sn) sn.onclick = function () { var id = S.th.id; S.sug = { busy: true }; drawSide(); API({ op: 'draft', id: id }).then(function (r) { if (S.open !== id) return; S.sug = r && r.ok ? { text: r.text } : { error: (r && r.error) || 'The AI didn\'t answer.' }; drawSide(); }); };
     var air = el.querySelector('#emAiR'); if (air) air.onclick = function () { startReply(''); var d = S.el.querySelector('#emDraft'); if (d) d.click(); };
@@ -206,14 +238,22 @@
     return '<div class="em-cmp" id="emCmp"><b>' + (c.threadId ? 'Reply' : 'New email') + '</b><input id="emTo" placeholder="To" value="' + esc(c.to) + '"><input id="emCc" placeholder="Cc (optional)" value="' + esc(c.cc || '') + '"><input id="emSub" placeholder="Subject" value="' + esc(c.subject) + '">' +
       '<select id="emTpl"><option value="">' + (S.tpls ? (T.length ? 'Start from a template…' : 'No approved templates yet') : 'Loading templates…') + '</option>' + groupOpts(T) + '</select>' +
       '<textarea id="emBody" placeholder="Write your email…">' + esc(c.body) + '</textarea>' +
+      '<div class="em-files">' + S.files.map(function (f, i) { return '<span class="chip">' + esc(f.name) + ' (' + Math.max(1, Math.round(f.size / 1024)) + ' KB) <a href="#" data-rmf="' + i + '" title="Remove">×</a></span>'; }).join('') + '<label class="chip" style="cursor:pointer">Attach files<input type="file" id="emFile" multiple hidden></label></div>' +
       (c.threadId ? '<input id="emHint" placeholder="Optional: what the AI reply should say (e.g. offer Tuesday 4pm instead)" value="' + esc(c.hint || '') + '">' : '') +
       '<div class="em-row"><button type="button" class="btn" id="emSend" style="width:auto;padding:9px 18px">Send</button>' + (c.threadId ? '<button type="button" class="chip" id="emDraft">Draft a reply with AI</button>' : '') +
       '<button type="button" class="chip" id="emCancel">Cancel</button><span class="note" id="emMsg">Sends from info@australianmartialarts.com.au, signed by you.</span></div></div>';
   }
   function groupOpts(T) { var by = {}; T.forEach(function (t) { (by[t.section] = by[t.section] || []).push(t); });
     return Object.keys(by).map(function (k) { return '<optgroup label="' + esc(k) + '">' + by[k].map(function (t) { return '<option value="' + esc(t.key) + '">' + esc(t.name) + '</option>'; }).join('') + '</optgroup>'; }).join(''); }
+  function presence(on) { var id = S.compose && S.compose.threadId; clearInterval(S.pres); if (!id && on) return;
+    var tid = id || S.presId; if (!tid) return; S.presId = on ? tid : '';
+    API({ op: 'replying', id: tid, on: !!on }); if (on) S.pres = setInterval(function () { if (!S.compose) { presence(false); return; } API({ op: 'replying', id: tid, on: true }); }, 30000); }
   function wireCompose() {
-    var box = S.el.querySelector('#emCmp'); if (!box) return;
+    var box = S.el.querySelector('#emCmp'); if (!box) { if (S.presId) presence(false); return; }
+    if (S.compose.threadId && S.presId !== S.compose.threadId) presence(true);
+    var fi = S.el.querySelector('#emFile'); if (fi) fi.onchange = function () { Array.prototype.forEach.call(fi.files, function (f) { if (f.size > 15e6) { alert(f.name + ' is too big (15 MB at most).'); return; }
+      var rd = new FileReader(); rd.onload = function () { S.files.push({ name: f.name, type: f.type || 'application/octet-stream', size: f.size, data: String(rd.result).split(',')[1] || '' }); if (S.open) drawThread(); else drawList(); }; rd.readAsDataURL(f); }); };
+    Array.prototype.forEach.call(S.el.querySelectorAll('[data-rmf]'), function (a) { a.onclick = function (e) { e.preventDefault(); S.files.splice(+a.dataset.rmf, 1); if (S.open) drawThread(); else drawList(); }; });
     if (!S.tpls) API({ op: 'tpl', a: 'list' }).then(function (j) { S.tpls = j && j.ok ? j.items.filter(function (t) { return t.status === 'approved'; }) : []; var sel = S.el.querySelector('#emTpl'); if (sel) sel.innerHTML = '<option value="">' + (S.tpls.length ? 'Start from a template…' : 'No approved templates yet') + '</option>' + groupOpts(S.tpls); });
     var keep = function () { S.compose.to = S.el.querySelector('#emTo').value; S.compose.cc = S.el.querySelector('#emCc').value; S.compose.subject = S.el.querySelector('#emSub').value; S.compose.body = S.el.querySelector('#emBody').value; var hi = S.el.querySelector('#emHint'); if (hi) S.compose.hint = hi.value; };
     box.oninput = keep;
@@ -221,18 +261,42 @@
       if (S.compose.body.replace(sig(), '').trim() && !confirm('Replace what you\'ve written with this template?')) { this.value = ''; return; }
       S.compose.body = fill(t.text); if (t.subject && !S.compose.threadId) S.compose.subject = fill(t.subject); S.el.querySelector('#emBody').value = S.compose.body; S.el.querySelector('#emSub').value = S.compose.subject;
       S.el.querySelector('#emMsg').textContent = 'Template added: fill in anything in [check: …], then send.'; };
-    S.el.querySelector('#emCancel').onclick = function () { S.compose = null; if (S.open) drawThread(); else drawList(); };
+    S.el.querySelector('#emCancel').onclick = function () { S.compose = null; S.files = []; presence(false); if (S.open) drawThread(); else drawList(); };
     var d = S.el.querySelector('#emDraft'); if (d) d.onclick = function () { keep(); d.disabled = true; d.textContent = 'Writing…';
       API({ op: 'draft', id: S.compose.threadId, hint: S.compose.hint || '' }).then(function (r) { d.disabled = false; d.textContent = 'Draft a reply with AI'; if (r && r.ok) { S.compose.body = r.text; S.el.querySelector('#emBody').value = r.text; S.el.querySelector('#emMsg').textContent = 'AI draft using the family\'s details: read it, fill in anything in [check: …], then send.'; } else alert((r && r.error) || 'The AI didn\'t answer.'); }); };
     S.el.querySelector('#emSend').onclick = function () { keep(); var c = S.compose, m = S.el.querySelector('#emMsg');
       if (/\[check:/i.test(c.body) || /\[check:/i.test(c.subject)) { m.innerHTML = '<span style="color:#b3261e">Fill in the [check: …] parts first.</span>'; return; }
       if (/\{(first|child|school|staff)\}/.test(c.body)) { m.innerHTML = '<span style="color:#b3261e">Replace the {…} parts first.</span>'; return; }
-      if (!confirm('Send this email to ' + c.to + '?')) return;
-      var b = this; b.disabled = true; m.textContent = 'Sending…';
-      API({ op: 'send', to: c.to, cc: c.cc, subject: c.subject, body: c.body, threadId: c.threadId, inReplyTo: c.inReplyTo, refs: c.refs }).then(function (r) {
-        if (r && r.ok) { var t = c.threadId; S.compose = null; if (t) openThread(t); else { S.box = 'sent'; S.tag = ''; list(); } } else { b.disabled = false; m.innerHTML = '<span style="color:#b3261e">' + esc((r && r.error) || 'Not sent.') + '</span>'; } }); };
+      if (!String(c.to || '').trim()) { m.innerHTML = '<span style="color:#b3261e">Add who it\'s to.</span>'; return; }
+      var b = this; b.disabled = true; var files = S.files.slice(), left = 10;
+      /* Undo send: 10 seconds to change your mind, then it goes. */
+      var bar = document.createElement('div'); bar.className = 'em-undo'; bar.innerHTML = '<span>Sending to ' + esc(c.to) + ' in <b>10</b>…</span><button type="button">Undo</button>'; document.body.appendChild(bar);
+      var tick = setInterval(function () { left--; var x = bar.querySelector('b'); if (x) x.textContent = left; if (left <= 0) { clearInterval(tick); go(); } }, 1000);
+      bar.querySelector('button').onclick = function () { clearInterval(tick); bar.remove(); b.disabled = false; m.textContent = 'Not sent. Change anything you like, then press Send again.'; };
+      function go() { bar.querySelector('span').textContent = 'Sending…'; bar.querySelector('button').remove(); m.textContent = 'Sending…';
+      API({ op: 'send', to: c.to, cc: c.cc, subject: c.subject, body: c.body, threadId: c.threadId, inReplyTo: c.inReplyTo, refs: c.refs, files: files }).then(function (r) {
+        bar.remove();
+        if (r && r.ok) { var t = c.threadId; S.compose = null; S.files = []; presence(false); if (t) openThread(t); else { S.box = 'sent'; S.tag = ''; list(); } } else { b.disabled = false; m.innerHTML = '<span style="color:#b3261e">' + esc((r && r.error) || 'Not sent.') + '</span>'; } }, function () { bar.remove(); b.disabled = false; m.innerHTML = '<span style="color:#b3261e">Not sent: no connection. Try again.</span>'; }); } };
   }
 
+  /* Keyboard shortcuts for the desk (only on the Email screen, never while typing). */
+  document.addEventListener('keydown', function (e) {
+    var t = document.getElementById('tabEmail'); if (!t || t.hidden || !S.el || e.metaKey || e.ctrlKey || e.altKey) return;
+    var tg = e.target, typing = tg && (/^(INPUT|TEXTAREA|SELECT)$/.test(tg.tagName) || tg.isContentEditable); if (typing) { if (e.key === 'Escape') tg.blur(); return; }
+    var k = e.key.toLowerCase(), it = S.items[S.cur];
+    if (k === '/') { e.preventDefault(); if (S.open) back(); setTimeout(function () { var q = S.el.querySelector('#emQ'); if (q) q.focus(); }, 0); return; }
+    if (k === 'j' || k === 'k') { e.preventDefault(); if (!S.items.length) return; S.cur = Math.max(0, Math.min(S.items.length - 1, S.cur + (k === 'j' ? 1 : -1)));
+      if (S.open) openThread(S.items[S.cur].id); else { drawList(); var r = S.el.querySelector('.em-it.cur'); if (r) { r.scrollIntoView({ block: 'nearest' }); prefetch(S.items[S.cur].id); } } return; }
+    if ((k === 'enter' || k === 'o') && !S.open && it) { e.preventDefault(); openThread(it.id); return; }
+    if (k === 'u' || k === 'escape') { if (S.open) { e.preventDefault(); back(); } return; }
+    if (k === 'x' && !S.open && it) { e.preventDefault(); if (S.sel[it.id]) delete S.sel[it.id]; else S.sel[it.id] = 1; drawList(); return; }
+    if (k === 'r' && S.open && S.th) { e.preventDefault(); startReply(''); return; }
+    if ((k === 'e' || k === 'd') && (S.open || it)) { e.preventDefault(); var id = S.open || it.id, a = k === 'e' ? 'archive' : 'done';
+      var nx = S.items[S.items.map(function (x) { return x.id; }).indexOf(id) + 1];
+      API(a === 'done' ? { op: 'done', id: id } : { op: 'modify', id: id, action: 'archive' }).then(function () { counts(); });
+      S.items = S.items.filter(function (x) { return x.id !== id; });
+      if (S.open) { if (nx) openThread(nx.id); else back(); } else { if (S.cur >= S.items.length) S.cur = S.items.length - 1; drawList(); } }
+  });
   window.AMA_EMAIL = {
     open: function (el) { S.el = el; if (S.want) { start(); return; } if (S.st && S.st.connected && S.open && S.th) { drawThread(); return; } if (S.st && S.st.connected) { if (S.items.length) { drawList(); counts(); } else list(); return; } start(); },
     show: function (id) { S.want = id; S.open = null; }, // the family page opens an email here (then goes to the Email screen)
