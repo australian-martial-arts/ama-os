@@ -191,12 +191,13 @@ async function threadText(id: string) {
 
 /** What this conversation is about and what to do (cached per conversation size). */
 async function insight(id: string, fam: Row | null) {
-  const n = Number((await sql`select n from ama_os.email_threads where id = ${id}`)[0]?.n) || 0, ck = "em_ins2_" + id + "_" + n;
+  const n = Number((await sql`select n from ama_os.email_threads where id = ${id}`)[0]?.n) || 0, ck = "em_ins3_" + id + "_" + n;
   const c = await sql`select data from ama_os.cache where key = ${ck}`; if (c.length) return c[0].data as Row;
   const t = await ai("You help the front desk of Australian Martial Arts (AMA), a family martial arts school in Sydney. Read this email conversation and the family's AMA record.\n" +
     "Answer with JSON only: {\"tag\": one of cancel|hold|enquiry|billing|classes (class times, absences, belts, gradings, uniforms)|events (only parties, holiday camps, Parents' Night Out)|staff|supplier|system|spam|other, \"summary\": \"what they want, 20 words or fewer\", " +
     "\"action\": one of cancel|hold|trial|none (cancel = they ask to cancel; hold = they ask to pause; trial = a new family who should book a trial), \"students\": \"children named, comma separated\", \"school\": \"AMA school if known\", " +
     "\"from\": \"the parent's full name\", \"mobile\": \"their mobile if written\", \"request\": \"for cancel/hold: one line to log, e.g. Cancel Ava and Leo from end of term, moving house\", " +
+    "\"go\": [AMA systems this email needs, from: trials, close (recommendation/joining), parties, privates (private lessons), camp (holiday camp), pno (Parents' Night Out), holds, cancels, grading, shop, referrals; empty if none], " +
     "\"quick\": [up to 3 short replies staff could send as they are, each {\"label\": \"3 to 5 words\", \"text\": \"the reply: Hi <first name>, then 1 to 3 short sentences, no sign-off\"}; only facts the email or the family record give; [check: ...] for anything staff must fill in; none for automatic emails or spam]}\n\n" + famText(fam) + "\n\nThe conversation:\n\n" + await threadText(id), "claude-sonnet-5-5", 800);
   const o = (jsonIn(t) ?? {}) as Row; if (!TAGS[s(o.tag)]) o.tag = "other";
   await sql`insert into ama_os.cache (key, data, at) values (${ck}, ${sql.json(o as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`;
@@ -283,6 +284,9 @@ export async function emailWork(me: Me, b: Row): Promise<Row | null> {
   }
   if (op === "family") { // the family panel (thread view)
     return { ok: true, family: await familyByEmail(s(b.email)) };
+  }
+  if (op === "links") { // everything AMA OS knows about this family, from every system, with the screen to open each in
+    return { ok: true, groups: await acrossAma(s(b.email), s(b.key)) };
   }
   if (op === "insight") {
     const fam = b.email ? await familyByEmail(s(b.email)) : null;
@@ -399,4 +403,37 @@ export async function draftContext(fromEmail: string) {
 export async function draftDelete(id: string) {
   const x = (await sql`delete from ama_os.email_drafts where id = ${Number(id) || 0} returning gmail_id`)[0];
   if (x && s(x.gmail_id)) await g("/drafts/" + encodeURIComponent(s(x.gmail_id)), { method: "DELETE" }).catch(() => null);
+}
+
+/* 10 Dec 2026 (Mark: "everything connects everywhere"): the family's records across every AMA system, found by mobile or email in
+   AMA OS's copy of the hub's tabs, each with the AMA OS screen it lives on. Read only. */
+const SYSTEMS: { src: string; sys: string; screen: string }[] = [
+  { src: "Hub trial bookings", sys: "Trials", screen: "trials" }, { src: "Trial follow-up", sys: "Trials", screen: "trials" },
+  { src: "Recommendations", sys: "Recommendation and joining", screen: "close" }, { src: "Sales chase", sys: "Recommendation and joining", screen: "close" },
+  { src: "Enrolments", sys: "Enrolments", screen: "newmem" }, { src: "New members", sys: "New member calls", screen: "newmem" }, { src: "Later starts", sys: "Enrolments", screen: "newmem" },
+  { src: "Requests received", sys: "Requests", screen: "requests" }, { src: "Holds", sys: "Holds", screen: "holds" }, { src: "Cancellations", sys: "Cancellations", screen: "cancels" },
+  { src: "Membership changes", sys: "Membership changes", screen: "moves" }, { src: "Absentees", sys: "Absent follow-up", screen: "absent" },
+  { src: "Parties", sys: "Birthday parties", screen: "parties" }, { src: "Private bookings", sys: "Private lessons", screen: "privates" },
+  { src: "Camp bookings", sys: "Holiday camp", screen: "camp" }, { src: "Referral history", sys: "Referrals", screen: "referrals" },
+  { src: "Shop sales", sys: "Shop", screen: "shop" }, { src: "Failed payments", sys: "Billing", screen: "failpay" }, { src: "Promotions", sys: "Promotions", screen: "promos" },
+];
+const pick = (d: Row, keys: string[]) => { for (const k of keys) { const v = d[k]; if (v !== undefined && v !== null && s(v).trim() !== "") return (v as Row)?.$date ? s((v as Row).$date) : s(v); } return ""; };
+const dmy = (v: string) => { if (!v) return ""; const t = new Date(v); return isNaN(t.getTime()) || !/\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 30) : t.toLocaleDateString("en-AU", { timeZone: TZ, day: "numeric", month: "short", year: "numeric" }); };
+export async function acrossAma(email: string, key: string) {
+  const e = email.toLowerCase().trim(), m9 = key.replace(/\D/g, "").slice(-9);
+  if (!e && m9.length !== 9) return [];
+  const r = await sql`select m.source, m.data from ama_os.mirror m where m.source = any(${SYSTEMS.map((x) => x.src)}) and exists (select 1 from jsonb_each_text(m.data) x where
+      (${e} <> '' and x.key ilike '%email%' and lower(trim(x.value)) = ${e}) or (${m9.length === 9} and (x.key ilike '%mobile%' or x.key ilike '%phone%') and right(regexp_replace(x.value, '[^0-9]', '', 'g'), 9) = ${m9})) limit 120`;
+  const out: Record<string, { sys: string; screen: string; items: { when: string; what: string; status: string; t: number }[] }> = {};
+  for (const x of r) {
+    const S = SYSTEMS.find((y) => y.src === s(x.source)); if (!S) continue; const d = x.data as Row;
+    const who = pick(d, ["Child", "Student", "Students", "Student name", "Student who joined", "Children", "Kids"]);
+    const when = pick(d, ["Party date", "Date", "Trial date", "Booked for", "Lesson date", "Start", "Starts", "Hold start", "Enrolled date", "Received at", "Logged at", "Created", "Paid at", "Sent at", "Timestamp"]);
+    const status = pick(d, ["Status", "Stage", "Outcome", "Action", "Result"]);
+    const extra = pick(d, ["Package", "Class", "Program", "Programme", "Type", "Reason", "Items", "Location", "School", "Summary", "Current membership", "Instructor"]);
+    const t = new Date(when).getTime() || 0;
+    const g = out[S.sys] = out[S.sys] || { sys: S.sys, screen: S.screen, items: [] };
+    if (g.items.length < 6) g.items.push({ when: dmy(when), what: [who, extra].filter(Boolean).join(" · ").slice(0, 140), status: status.slice(0, 60), t });
+  }
+  return Object.values(out).map((g) => ({ ...g, items: g.items.sort((a, b) => b.t - a.t) }));
 }

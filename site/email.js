@@ -144,6 +144,7 @@
       if (!S.compose) API({ op: 'draftget', threadId: id }).then(function (r) { if (S.open !== id || S.compose || !r || !r.ok || !r.draft) return; var d = r.draft;
         if (d.mine) { S.compose = { to: d.to, cc: d.cc, subject: d.subject, body: d.body, threadId: id, inReplyTo: d.inReplyTo, refs: d.refs, draftId: d.draftId, savedAt: d.at }; drawThread(); }
         else { S.other = d; drawSide(); } });
+      S.links = null; API({ op: 'links', email: j.email, key: (j.family && j.family.key) || '' }).then(function (r) { if (S.open !== id) return; S.links = r && r.ok ? r.groups : []; drawSide(); });
       API({ op: 'work', id: id }).then(function (w) { if (S.open !== id || !w || !w.ok) return; S.work = w; if (w.tags) S.labels = w.tags; drawSide(); });
       API({ op: 'insight', id: id, email: j.email }).then(function (r) { if (S.open !== id) return; S.ins = r && r.ok ? r.insight : { error: (r && r.error) || 'No answer' }; drawSide();
         if (S.ins && !S.ins.error && ['system', 'spam', 'supplier'].indexOf(S.ins.tag) < 0) { S.sug = { busy: true }; drawSide(); suggest(id); } });
@@ -191,6 +192,9 @@
         '<div class="acts"><button type="button" class="chip" id="emFam">Open family page</button></div></div>';
       if ((f.need || []).length) h += '<div class="em-card need"><h4>Open for this family</h4>' + f.need.map(function (n) { return '<div class="k">' + esc(n) + '</div>'; }).join('') + '</div>';
     } else if (S.fam === null) h += '<div class="em-card"><h4>AMA family</h4><small>No AMA family matches ' + esc(S.th.email || 'this address') + '. It may be a new enquiry or a supplier.</small></div>';
+    // Everything this family has across AMA's systems, each a tap away (trials, joining, parties, private lessons, camp, holds...)
+    if (S.links && S.links.length) h += '<div class="em-card"><h4>Across AMA</h4>' + S.links.map(function (g) { return '<div class="k"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b>' + esc(g.sys) + '</b><button type="button" class="chip" data-go="' + esc(g.screen) + '" style="padding:3px 10px">Open</button></div>' +
+      g.items.slice(0, 3).map(function (it) { return '<small style="display:block">' + esc([it.when, it.what, it.status].filter(Boolean).join(' · ')) + '</small>'; }).join('') + (g.items.length > 3 ? '<small>+ ' + (g.items.length - 3) + ' more</small>' : '') + '</div>'; }).join('') + '</div>';
     h += '<div class="em-card"><h4>What it\'s about</h4>';
     if (!I) h += '<small>Reading the email…</small>';
     else if (I.error) h += '<small>' + esc(I.error) + '</small>';
@@ -199,6 +203,8 @@
       if (I.action === 'cancel' || I.tag === 'cancel') h += '<button type="button" class="btn" style="width:auto;padding:7px 14px" data-req="cancel">Log cancellation request</button>';
       if (I.action === 'hold' || I.tag === 'hold') h += '<button type="button" class="btn" style="width:auto;padding:7px 14px" data-req="hold">Log hold request</button>';
       if (I.action === 'trial' || I.tag === 'enquiry') h += '<button type="button" class="btn" style="width:auto;padding:7px 14px" id="emTrial">Book a trial</button>';
+      var GOL = { trials: 'Trials', close: 'Close the sale', parties: 'Birthday parties', privates: 'Private lessons', camp: 'Holiday camp', pno: 'Parents\' Night Out', holds: 'Holds', cancels: 'Cancels', grading: 'Gradings', shop: 'Shop', referrals: 'Referrals' };
+      (I.go || []).forEach(function (g) { if (GOL[g]) h += '<button type="button" class="chip" data-go="' + g + '">Open ' + GOL[g] + '</button>'; });
       h += '<button type="button" class="chip" id="emAiR">Draft a reply with AI</button></div><div id="emReqMsg" class="note" style="margin-top:6px"></div>';
       if ((I.quick || []).length) h += '<h4 style="margin-top:12px">Quick replies</h4><div class="acts" style="margin-top:0">' + I.quick.slice(0, 3).map(function (q, i) { return '<button type="button" class="chip" data-quick="' + i + '" title="' + esc(q.text) + '">' + esc(q.label) + '</button>'; }).join('') + '</div>';
     }
@@ -225,6 +231,7 @@
     Array.prototype.forEach.call(el.querySelectorAll('[data-quick]'), function (b) { b.onclick = function () { var q = I.quick[+b.dataset.quick]; S.compose = null; startReply(fill(q.text) + sig()); }; });
     if (W && W.replying) el.insertAdjacentHTML('afterbegin', '<div class="em-card" style="border-color:#b3261e"><b style="color:#b3261e">' + esc(W.replying) + ' is replying to this right now.</b><br><small>Check with them before you reply too.</small></div>');
     var ob = el.querySelector('#emOther'); if (ob) ob.onclick = function () { var d = S.other; S.compose = { to: d.to, cc: d.cc, subject: d.subject, body: d.body, threadId: d.threadId, inReplyTo: d.inReplyTo, refs: d.refs, draftId: d.draftId, savedAt: d.at, by: d.by }; S.other = null; drawThread(); var c = S.el.querySelector('#emCmp'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+    Array.prototype.forEach.call(el.querySelectorAll('[data-go]'), function (b) { b.onclick = function () { if (window.AMAOS_GO) window.AMAOS_GO(b.dataset.go); }; });
     var su = el.querySelector('#emSugUse'); if (su) su.onclick = function () { S.compose = null; startReply(S.sug.text); };
     var sn = el.querySelector('#emSugNew'); if (sn) sn.onclick = function () { var id = S.th.id; S.sug = { busy: true }; drawSide(); API({ op: 'draft', id: id }).then(function (r) { if (S.open !== id) return; S.sug = r && r.ok ? { text: r.text } : { error: (r && r.error) || 'The AI didn\'t answer.' }; drawSide(); }); };
     var air = el.querySelector('#emAiR'); if (air) air.onclick = function () { startReply(''); var d = S.el.querySelector('#emDraft'); if (d) d.click(); };
