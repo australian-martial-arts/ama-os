@@ -8,6 +8,8 @@ const OWNERS = ["mark", "sarah", "hakan", "ridvan", "tate"]; // 8 Dec 2026 (Mark
 const SCHOOLS = ["Marrickville", "Concord", "Sydenham", "Auburn", "Sylvania"];
 const NAMES: Record<string, string> = {
   GHL_TOKEN: "GHL (GoHighLevel) private integration token",
+  GMAIL_CLIENT_ID: "Email (info@): Google app Client ID",
+  GMAIL_CLIENT_SECRET: "Email (info@): Google app Client secret",
   ...Object.fromEntries(SCHOOLS.map((s) => ["EFC_KEY_" + s.toUpperCase(), "EFC read key: " + s])),
 };
 const GHL = { base: "https://services.leadconnectorhq.com", version: "2021-04-15", location: "mJHWOMMUzCTf7U6UVESA" };
@@ -17,6 +19,8 @@ async function get(name: string) { const r = await sql`select value from ama_os.
 async function test(name: string) {
   const v = await get(name); if (!v) return { ok: false, result: "Not set yet" };
   try {
+    if (name === "GMAIL_CLIENT_ID") return /\.apps\.googleusercontent\.com$/.test(v) ? { ok: true, result: "Saved. Looks like a Google Client ID." } : { ok: false, result: "Saved, but a Client ID normally ends in .apps.googleusercontent.com" };
+    if (name === "GMAIL_CLIENT_SECRET") return { ok: true, result: "Saved. It is checked when you press Connect Gmail on My work > Email." };
     if (name === "GHL_TOKEN") {
       // Same call the hub makes (calendar groups), so it only needs the access the hub's key already has.
       const r = await fetch(`${GHL.base}/calendars/groups?locationId=${GHL.location}`, { headers: { Authorization: "Bearer " + v, Version: GHL.version, Accept: "application/json" } });
