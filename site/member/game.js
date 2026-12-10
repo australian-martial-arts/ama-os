@@ -496,7 +496,7 @@
       const prize = p.item ? '<div class="dq-prz"><svg viewBox="10 20 180 190">' + figSVG(c, 'cheer', .5, 100, 205, 1, G.belt) + '</svg><p style="margin:0;font:22px/1.1 \'Lilita One\',system-ui,sans-serif;color:var(--gold)">' + esc(p.t) + '</p><p class="sub" style="margin:4px 0 12px">Only found in golden chests!</p><button class="dq-btn gold big" data-wr="' + p.item + '">Wear it</button></div>'
         : '<div class="dq-prz"><p style="margin:10px 0 0;font:34px/1.1 \'Lilita One\',system-ui,sans-serif;color:var(--gold)"><span class="dq-ci">C</span> +' + (p.coins || 0) + '</p><p class="sub" style="margin:4px 0 12px">' + (preview ? 'Staff preview: nothing was saved.' : 'Coins for the shop!') + '</p><button class="dq-btn gold big" data-x="1">Great!</button></div>';
       const d = sheet('<span class="dq-rib gold">Treasure chest</span><div class="dq-chest shk" id="dqCh"><div class="rays"></div><div class="bs"></div><div class="ld"></div></div><div id="dqPz" style="min-height:40px"><p class="sub">Opening…</p></div>',
-        async (b, d) => { if (b.dataset.wr) { const id = b.dataset.wr, r = await api('wear', { item: id }).catch(() => null); if (r && r.ok) { G.wear = Object.assign({}, G.wear, { [G.shop[id].kind]: id }); toast('Looking sharp!'); } d.remove(); if (tab === 'fighters') fighters(); } });
+        (b, d) => { if (b.dataset.wr) { d.remove(); toast('Looking sharp!'); wearIt(b.dataset.wr, () => { if (tab === 'fighters') fighters(); else if (tab === 'shop') shop(); }); } });
       beep(520, .08); setTimeout(() => { const ch = d.querySelector('#dqCh'); if (!ch) return; ch.classList.remove('shk'); ch.classList.add('op'); beep(780, .1); setTimeout(() => beep(1040, .2), 120); buzz(30); d.querySelector('#dqPz').innerHTML = prize; }, 820);
     }
     function lvPop(n) {
@@ -1263,6 +1263,12 @@
         async (b, d) => { if (!b.dataset.tr) return; b.disabled = true; const r = await useKey('trial', { move: sp }); if (!r) { b.disabled = false; return; } trialSp = sp; d.remove(); go('play'); toast(MOVENAME[sp] + ' is ready for your next fight!'); });
       if (BGW !== G.belt || !BG) drawBG(G.belt); demo(d.querySelector('canvas'), sp, true);
     }
+    // 10 Dec 2026 (Tate: "make special is super slow"): wearing something (or making it your special) shows at once and saves in the
+    // background; it goes back only if the save fails.
+    function wearIt(id, redraw) {
+      const was = G.wear; G.wear = Object.assign({}, G.wear, { [G.shop[id].kind]: id }); redraw();
+      api('wear', { item: id }).then((r) => { if (!r || !r.ok) throw r; }).catch((r) => { G.wear = was; redraw(); toast(r && r.error || 'Not saved: no internet just now.'); });
+    }
     function shop() {
       const groups = [['gi', 'Uniforms'], ['band', 'Headbands'], ['move', 'Specials'], ['dojo', 'Dojo']], k = shopCat, you = charOf('you');
       const DOJO = { lantern: '&#127982;', trophy: '&#127942;', dragon: '&#128009;' }, MVK = { kick: 'kick', jab: 'punch', power: 'power', spin: 'spin', fly: 'fly', counter: 'block', combo: 'combo', blast: 'blast', volley: 'volley', wave: 'wave', flash: 'flash', meteor: 'meteor', aura: 'aura', orb: 'orb' };
@@ -1284,7 +1290,7 @@
       stage.querySelectorAll('[data-dm]').forEach((cv) => { demo(cv, cv.dataset.dm); cv.onclick = () => spSheet(cv.dataset.dm); });
       stage.querySelectorAll('[data-cat]').forEach((b) => { b.onclick = () => { shopCat = b.dataset.cat; shop(); }; });
       stage.querySelectorAll('[data-buy]').forEach((b) => { b.onclick = async () => { const it0 = G.shop[b.dataset.buy]; if (it0 && it0.kind === 'move' && MOVEBELT[it0.v] > G.belt && !confirm(it0.t + ' only works once you reach ' + BELTS[MOVEBELT[it0.v]][0] + ' belt in real life. Until then your special is the front snap kick. Buy it now anyway?')) return; b.disabled = true; const r = await api('shop', { item: b.dataset.buy }).catch(() => null); if (r && r.ok && !r.preview) { G.owned.push(b.dataset.buy); after(r); toast('Bought!'); } else toast(r && (r.note || r.error) || 'No internet just now.'); shop(); }; });
-      stage.querySelectorAll('[data-wear]').forEach((b) => { b.onclick = async () => { const id = b.dataset.wear, r = await api('wear', { item: id }).catch(() => null); if (r && r.ok) { G.wear = Object.assign({}, G.wear, { [G.shop[id].kind]: id }); } else toast(r && r.error || 'No internet just now.'); shop(); }; });
+      stage.querySelectorAll('[data-wear]').forEach((b) => { b.onclick = () => wearIt(b.dataset.wear, () => { if (tab === 'shop') shop(); }); });
     }
 
     /* ---------- design studio: open to every child; the belt opens extra pieces ----------
