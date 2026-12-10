@@ -3755,9 +3755,12 @@
         '<div class="fw-m" style="display:flex;flex-wrap:wrap;gap:4px 16px">' + [R.weekly && 'Family weekly: <b>' + money(R.weekly) + '</b>', R.today && 'Due on joining: <b>' + money(R.today) + '</b>', R.promo && 'Promotion: <b>' + esc(R.promo) + '</b>', R.referral && /^y/i.test(R.referral) && 'Referred by ' + esc(R.referredBy || 'a member'), R.manual && /^y/i.test(R.manual) && 'Needs manual billing', R.loc && 'School: ' + esc(R.loc)].filter(Boolean).join('<span></span>') + '</div>' +
         (R.why || R.whyNow ? '<p class="fw-m" style="margin:8px 0 0">Why: ' + esc([R.why, R.whyNow, R.timeframe].filter(Boolean).join(' · ')) + '</p>' : '') +
         '<p class="fw-m" style="margin:8px 0 0">To change it, use <b>Change recommendation</b> above: they get a new link and the old one stops working.</p>';
-      var chg = b.querySelector('.fx-chg'), need = b.querySelector('.fx-need');
+      var chg = b.querySelector('.fx-chg'), need = b.querySelector('.fx-need'), nx = b.querySelector('.fx-next'), row = nx && nx.nextElementSibling;
       if (chg && chg.parentNode && chg.parentNode.parentNode) chg.parentNode.parentNode.insertBefore(box, chg.parentNode.nextSibling); // right under Change recommendation
+      else if (row && row.parentNode) row.parentNode.insertBefore(box, row.nextSibling); // or right under the next-step buttons
       else (need || grid).parentNode.insertBefore(box, need ? need.nextSibling : grid);
+      // a recommendation already sent while the page still says to send one (e.g. sent before the trial, or under this parent after another's trial)
+      if (nx && /send the recommendation/i.test(nx.textContent || '') && (sent || R.summary)) box.insertAdjacentHTML('afterbegin', '<p style="margin:0 0 8px;color:#8a5a00"><b>Already sent.</b> This family has been sent a recommendation, even though the next step above says to send one. Check it before sending another.</p>');
     }
     /* 10 Dec 2026 (Mark): the family's emails with info@, on their page (for whoever sees Email). Tap one to open it in Email. */
     function famEmails(f, b) {
