@@ -107,7 +107,8 @@ section{padding:84px 0}
 .c .t{font-size:10.5px;line-height:1.2;color:var(--mut);font-weight:600}
 .c .u{margin-top:auto;font-size:10px;font-weight:800;border-radius:999px;padding:2px 6px;align-self:flex-start;white-space:nowrap}
 .u.ok{background:#e2f6ea;color:#127a45}.u.fill{background:#FDDC6C;color:#8a5a00}.u.few{background:#ffe1d9;color:#b4361b}.u.full{background:#eee;color:#888}
-.c.sel{background:var(--g);border-color:var(--g);color:#fff}
+.c.sel{background:var(--g);border-color:var(--g);color:#fff}.c .ic2{display:none}
+.dayinfo{display:flex;gap:12px;align-items:flex-start;background:#fff;border:2px solid var(--g);border-radius:16px;padding:12px 14px;margin:12px 0 4px;animation:diIn .2s}.dayinfo .ic{font-size:30px;line-height:1}.dayinfo b{display:block;color:var(--g);font-size:15px}.dayinfo span{display:block;font-size:13.5px;color:#2c3d34;margin-top:2px}.dayinfo small{display:block;font-size:12.5px;color:var(--mut);font-weight:600;margin-top:4px}@keyframes diIn{from{opacity:0;transform:translateY(4px)}}
 .c.sel .t{color:#d6efe1}.c.sel .n{color:var(--y)}
 .c.sel:after{content:"✓";position:absolute;top:6px;right:8px;color:var(--y);font-weight:900}
 .c.full{background:#f5f5f5;color:#bbb;cursor:not-allowed}
@@ -212,7 +213,7 @@ footer b{color:#fff}
   .hero .in{grid-template-columns:1fr;padding:40px 0 140px;gap:26px}.hero .poster{max-width:300px}.hero .palm{width:180px;opacity:.6}.hero .poster .stamp{width:100px;height:100px;left:-12px}.hero .poster .stamp b{font-size:24px}
   .ribbon .cards{grid-template-columns:1fr 1fr;gap:10px}.card{padding:14px}.card .v{font-size:18px}
   .week{grid-template-columns:1fr}.week .day:last-child{grid-column:auto}
-  .c{min-height:58px;padding:5px 4px;border-radius:10px}.c .t{display:none}.c .n{font-size:14px}.c .u{font-size:8.5px;padding:1px 4px}.c .fr{width:7px;height:7px;top:6px;right:6px}
+  .c{min-height:58px;padding:5px 4px;border-radius:10px}.c .t{display:none}.c .ic2{display:block;font-size:14px;line-height:1.1}.c .n{font-size:14px}.c .u{font-size:8.5px;padding:1px 4px}.c .fr{width:7px;height:7px;top:6px;right:6px}
   .tip{display:none}
   .row,.row3{grid-template-columns:1fr}.form{padding:22px}
   .gal{grid-template-columns:1fr 1fr;grid-auto-rows:140px}
@@ -319,13 +320,14 @@ footer b{color:#fff}
 </div></section>
 
 <section class="sand" id="days"><div class="wrap">
-  <div class="sh"><div class="tag">Dates and prices</div><h2>Pick your camp days</h2><p>Tap the days you want. Hover over a day to see its theme and how fast it's filling. Closed on public holidays, Christmas Eve and New Year's Eve.</p></div>
+  <div class="sh"><div class="tag">Dates and prices</div><h2>Pick your camp days</h2><p>Tap the days you want. Each day has its own theme: tap a day to see it. Closed on public holidays, Christmas Eve and New Year's Eve.</p></div>
   <div class="cal-wrap">
     <div>
       <div class="friend" id="friendBox" hidden></div>
       <div class="pickmsg" id="pickMsg" hidden></div>
       <div class="kid-tabs" id="kidTabs"></div>
       <div class="months" id="months"><div class="month"><p class="small">Loading camp days…</p></div></div>
+      <div class="dayinfo" id="dayInfo" hidden></div>
       <div class="legend"><span><i style="background:#e2f6ea"></i>Book now</span><span><i style="background:#FDDC6C"></i>Filling up</span><span><i style="background:#ffe1d9"></i>Only a few spots left</span><span><i style="background:var(--g)"></i>Your pick</span></div>
     </div>
     <aside class="side"><div class="sum" id="sum"></div></aside>
@@ -457,7 +459,7 @@ footer b{color:#fff}
       }
       var ymd = dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') + '-' + String(dt.getDate()).padStart(2, '0'), d = byDate[ymd], inRange = ymd >= a && ymd <= z;
       if (!d) { cells += '<div class="c' + (inRange ? ' closed' : '') + '"><span class="n">' + dt.getDate() + '</span>' + (inRange ? '<span class="t">Closed</span>' : '') + '</div>'; continue; }
-      cells += '<div class="c ' + (d.full ? 'full' : 'open') + (k.days.indexOf(ymd) > -1 ? ' sel' : '') + '" tabindex="0" data-d="' + ymd + '"><span class="n">' + dt.getDate() + '</span>' + (S.friend && S.friend.days.indexOf(ymd) > -1 ? '<span class="fr"></span>' : '') + '<span class="t">' + esc(d.theme) + '</span><span class="u ' + uClass(d) + '"><i class="ul">' + esc(uText(d)) + '</i><i class="us">' + esc(uShort(d)) + '</i></span><div class="tip"><b>' + esc(d.label) + ' · ' + esc(d.theme) + '</b>' + esc((d.heroes || []).join(' · ')) + '<br><span style="color:#ffe98a;font-weight:700">' + esc(uText(d)) + '</span>' + (S.friend && S.friend.days.indexOf(ymd) > -1 ? '<br><span style="color:#ffb703;font-weight:700">● ' + esc(S.friend.who) + (S.friend.kids.length > 1 ? ' are' : ' is') + ' booked this day</span>' : '') + '</div></div>';
+      cells += '<div class="c ' + (d.full ? 'full' : 'open') + (k.days.indexOf(ymd) > -1 ? ' sel' : '') + '" tabindex="0" data-d="' + ymd + '"><span class="n">' + dt.getDate() + '</span><span class="ic2">' + (ICON[wd] || '⭐') + '</span>' + (S.friend && S.friend.days.indexOf(ymd) > -1 ? '<span class="fr"></span>' : '') + '<span class="t">' + esc(d.theme) + '</span><span class="u ' + uClass(d) + '"><i class="ul">' + esc(uText(d)) + '</i><i class="us">' + esc(uShort(d)) + '</i></span><div class="tip"><b>' + esc(d.label) + ' · ' + esc(d.theme) + '</b>' + esc((d.heroes || []).join(' · ')) + '<br><span style="color:#ffe98a;font-weight:700">' + esc(uText(d)) + '</span>' + (S.friend && S.friend.days.indexOf(ymd) > -1 ? '<br><span style="color:#ffb703;font-weight:700">● ' + esc(S.friend.who) + (S.friend.kids.length > 1 ? ' are' : ' is') + ' booked this day</span>' : '') + '</div></div>';
     }
     flush();
     $('months').innerHTML = html;
@@ -467,7 +469,11 @@ footer b{color:#fff}
       c.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(c.dataset.d); } };
     });
   }
-  function toggle(ymd) { var k = S.kids[S.cur], i = k.days.indexOf(ymd); if (i > -1) k.days.splice(i, 1); else k.days.push(ymd); k.days.sort(); drawAll(); }
+  // 10 Dec 2026 (Tate: "it doesn't show what each day is"): the day just tapped, with its theme and what the kids do, under the calendar
+  function dayInfo(ymd, added) { var d = byDateOf()[ymd], el = $('dayInfo'); if (!d || !el) return; var w = new Date(ymd + 'T12:00:00').getDay();
+    el.innerHTML = '<span class="ic">' + (ICON[w] || '⭐') + '</span><div><b>' + esc(d.label) + ': ' + esc(d.theme) + '</b>' + ((d.heroes || []).length ? '<span>' + esc(d.heroes.join(' · ')) + '</span>' : '') +
+      '<small>' + (added ? '✓ Added for ' : 'Taken off for ') + esc(S.kids[S.cur].name || 'this child') + ' · ' + esc(uText(d)) + '</small></div>'; el.hidden = false; }
+  function toggle(ymd) { var k = S.kids[S.cur], i = k.days.indexOf(ymd); if (i > -1) k.days.splice(i, 1); else k.days.push(ymd); k.days.sort(); drawAll(); dayInfo(ymd, i < 0); }
   function nm(k, i) { return k.name.trim() || 'Child ' + (i + 1); }
   /* 27 Nov 2026 (Mark): check everything at once, show each problem by its field, clear it as soon as it's fixed */
   S.errs = {};
@@ -646,7 +652,7 @@ footer b{color:#fff}
       UTM.src = UTM.src || 'memberhub'; var se = D.querySelector('#form [name="utm_source"]'); if (se && !se.value) se.value = 'memberhub';
       // 10 Dec 2026 (Tate: "look natural in the Member Hub"): inside the app only the booking part shows (the app shows the title and
       // details above it), on a plain background, and the app sizes the frame to fit so the page scrolls as one.
-      if (INAPP) { var css = document.createElement('style'); css.textContent = '.strip,header.nav,.mbar,.hero,footer,section:not(#book):not(#days){display:none!important}html,body{background:#fff!important;overflow:hidden}section{padding:16px 0 20px!important;background:#fff!important}section::before,section::after{display:none!important}.wrap{padding:0 14px!important}.sh{margin:0 0 12px!important;text-align:left!important}.sh .tag{display:none!important}.sh h2{font-size:22px!important}.sh p{font-size:14px!important;margin:4px 0 0!important}.cards{margin:12px 0 0!important;gap:8px!important;grid-template-columns:repeat(2,minmax(0,1fr))!important}.cards .card{padding:12px!important;box-shadow:none!important;border:1px solid #e5ece8!important}'; (D.head || D).appendChild(css); }
+      if (INAPP) { var css = document.createElement('style'); css.textContent = '.strip,header.nav,.mbar,.hero,footer,section:not(#book):not(#days):not(#themes){display:none!important}#themes .staples{display:none!important}#themes .week{display:flex!important;overflow-x:auto;gap:10px!important;scroll-snap-type:x mandatory;padding-bottom:6px}#themes .week .day{flex:0 0 78%;scroll-snap-align:start}#themes .day.fri:after{display:none}html,body{background:#fff!important;overflow:hidden}section{padding:16px 0 20px!important;background:#fff!important}section::before,section::after{display:none!important}.wrap{padding:0 14px!important}.sh{margin:0 0 12px!important;text-align:left!important}.sh .tag{display:none!important}.sh h2{font-size:22px!important}.sh p{font-size:14px!important;margin:4px 0 0!important}.cards{margin:12px 0 0!important;gap:8px!important;grid-template-columns:repeat(2,minmax(0,1fr))!important}.cards .card{padding:12px!important;box-shadow:none!important;border:1px solid #e5ece8!important}'; (D.head || D).appendChild(css); }
       else setTimeout(function () { var b = $('book'); if (b) b.scrollIntoView({ block: 'start' }); }, 400); })();
   }
   /* inside the Member Hub the payment page opens over the whole app (card pages won't run in a frame) */
