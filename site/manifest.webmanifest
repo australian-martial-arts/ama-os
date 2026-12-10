@@ -1,10 +1,19 @@
 {
+  "id": "/",
   "name": "AMA OS",
   "short_name": "AMA OS",
+  "description": "The AMA staff system.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
   "background_color": "#ffffff",
   "theme_color": "#1B7A3D",
-  "icons": [{ "src": "https://assets.cdn.filesafe.space/mJHWOMMUzCTf7U6UVESA/media/6abcae596c64b8e488a7587f.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }]
+  "lang": "en-AU",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
 }
