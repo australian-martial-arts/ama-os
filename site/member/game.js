@@ -183,7 +183,7 @@
     '.dq-dm{display:block;width:100%;aspect-ratio:16/10;cursor:pointer}.dq-dm.big{aspect-ratio:16/10;border-radius:16px;background:#0d0d24;margin:4px 0 0}.dq-it .pv .dq-play{position:absolute;right:6px;bottom:6px;width:26px;height:26px;border-radius:50%;background:#0008;display:grid;place-items:center;font-size:11px;pointer-events:none}' +
     '.dq-spw{display:inline-flex;align-items:center;gap:4px;margin-left:8px;padding:4px 10px!important;border-radius:999px!important;font-size:12px!important;background:#ffffff18!important}' +
     /* 10 Dec 2026 (Tate: key things crammed when playing): on phones the end-of-fight card grows down over the controls instead of squeezing into the arena */
-    '@media(max-width:760px){.dq :not(.dq-full)>.dq-arena{overflow:visible}.dq :not(.dq-full)>.dq-arena>.dq-over{bottom:auto;min-height:100%;z-index:6;border-radius:14px;padding:18px 14px 20px;background:#0b0b22f2}}' +
+    '@media(max-width:760px) and (orientation:portrait){.dq-arena{overflow:visible}.dq-arena>.dq-over{bottom:auto;min-height:100%;z-index:6;border-radius:14px;padding:18px 14px 20px;background:#0b0b22f2}}' +
     '.dq-over p:last-child{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}.dq-over p:last-child .dq-btn{margin:0}' +
     /* 10 Dec 2026 (Tate: "keys could be better, you only use the middle"): golden keys as a full page */
     '.dq-kh{position:relative;overflow:hidden;border-radius:24px;padding:20px 20px 18px 116px;min-height:120px;background:linear-gradient(135deg,#ffe684,#f0a81c 60%,#c9780a);color:#3a2400;box-shadow:0 5px 0 #7a4a00,inset 0 1px 0 #fff8}' +
@@ -197,6 +197,10 @@
     '.dq-ksp canvas{border-radius:14px;background:radial-gradient(circle at 50% 80%,#4a4aa0,#1b1b44)}.dq-ksp b{display:block;margin:8px 4px 0;font-size:14px}.dq-ksp span{display:block;margin:2px 4px 0;font-size:12px;color:var(--sub)}' +
     '.dq-kv{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}@media(min-width:620px){.dq-kv{grid-template-columns:repeat(8,minmax(0,1fr))}}.dq-kv div{border-radius:16px;background:#ffffff0c;border:1px solid #ffffff14;text-align:center;padding:4px 2px 8px;font-size:11px;color:var(--sub)}.dq-kv div.lk svg{filter:brightness(0) opacity(.35)}.dq-kv svg{width:100%;height:76px}' +
     '.dq-kt{display:flex;align-items:baseline;justify-content:space-between;margin:18px 2px 8px}.dq-kt h3{margin:0}.dq-kt span{font-size:13px;color:var(--sub)}' +
+    /* full screen while playing: no help text; in portrait the fight sits at the top and the controls fill the rest of the screen */
+    '.dq-full .dq-how{display:none}' +
+    '@media (orientation:portrait){.dq-full{justify-content:flex-start!important;padding-top:max(10px,env(safe-area-inset-top))!important}.dq-full .dq-pad2{flex:1;margin-top:0;padding:14px 12px max(16px,env(safe-area-inset-bottom))!important;align-items:stretch}' +
+    '.dq-full .dq-joy{min-height:0}.dq-full .dq-acts{grid-template-columns:repeat(3,66px);grid-template-rows:repeat(3,minmax(62px,1fr));max-height:300px;align-self:center;gap:7px}.dq-full .dq-a{font-size:14px}.dq-full .dq-a.p{font-size:20px}}' +
     '@keyframes dqShk{25%{transform:rotate(-4deg)}75%{transform:rotate(4deg)}}@keyframes dqSpin{to{transform:rotate(360deg)}}' +
     '.dq-prz{animation:dqZoom .4s cubic-bezier(.2,1.5,.4,1)}.dq-prz svg{width:140px;height:150px}.dq-trial{display:inline-block;margin:6px 0 0;padding:5px 12px;border-radius:999px;background:#ffc83d22;color:var(--gold);font-weight:800;font-size:12px}' +
     '.dq-pop{-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px);animation:dqFade .15s}.dq-pop>div{position:relative;background:linear-gradient(#302b7c,#1d1d50);border:2px solid #ffffff24;border-radius:26px;box-shadow:0 24px 60px #000b;animation:dqZoom .28s cubic-bezier(.2,1.5,.4,1)}' +
@@ -517,7 +521,7 @@
         '<div class="dq-mbar"><i class="zone" id="dqZ"></i><i class="mk" id="dqMk"></i></div><button class="dq-btn gold dq-strike" id="dqStrike">STRIKE!</button><div class="dq-over" id="dqOver" hidden></div></div>' +
         '<p class="sub" style="margin:8px 0 0">Tap STRIKE (or press space) when the white marker is in the gold zone. The middle of the zone is a perfect strike for bonus coins. 3 misses and you’re out.</p>';
       const el = (id) => $(id), place = () => { el('dqZ').style.left = Z.x + '%'; el('dqZ').style.width = Z.w + '%'; }; place();
-      const F = { raf: 0, ro: { disconnect() {} }, kd: null, ku: () => {}, last: performance.now() }; fight = F; fighting(true);
+      const F = { raf: 0, ro: { disconnect() {} }, kd: null, ku: () => {}, last: performance.now() }; fight = F; fighting(true); autoFull();
       const end = async (win) => { B.done = 1; const score = win ? (B.miss === 0 ? 3 : B.miss === 1 ? 2 : 1) : 0, bonus = win ? B.perf * 2 : 0;
         if (win) { beep(660, .12); setTimeout(() => beep(880, .18), 130); }
         const res = await save(L, win, score, bonus); if (fight !== F) return; const ov = el('dqOver'); ov.hidden = false;
@@ -755,7 +759,7 @@
       size(); const ro = new ResizeObserver(size); ro.observe(cv);
       if (trial) toast('Golden key: ' + MOVENAME[trial] + ' for this fight!'); else spNote(me, spOk);
       const F = { L, keys: {}, a: mkF({ ...me, sp: spOk ? me.sp : 'kick' }, 220, 1, beltFor(me), false), b: mkF(oc, 580, -1, L.belt, true), time: L.twist === 'speed' ? 20 : 45, sparks: [], fx: [], orbs: [], orbT: L.twist === 'coins' ? 1 : 5, hs: 0, intro: tagLine ? 1.7 : 1.1, sub: tagLine, tag: L.twist === 'tag' ? 1 : 0, bonus: 0, slow: 0, clock: 0, tap: {}, shake: 0, end: null, t0: performance.now(), last: performance.now(), ro, g, cv };
-      F.b.hp = F.b.max = L.hp; F.b.scale = giant ? 1.5 : sty === 'tank' ? 1.2 : L.boss ? 1.1 : 1; fight = F; fighting(true);
+      F.b.hp = F.b.max = L.hp; F.b.scale = giant ? 1.5 : sty === 'tank' ? 1.2 : L.boss ? 1.1 : 1; fight = F; fighting(true); autoFull();
       const press = (k, on) => { if (on && (k === 'left' || k === 'right')) { const n = performance.now(); if (n - (F.tap[k] || 0) < 260) dash(F.a, k === 'right' ? 1 : -1, F); F.tap[k] = n; }
         if (on && k === 'dash') { dash(F.a, F.keys.left ? -1 : F.keys.right ? 1 : F.a.f, F); return; }
         F.keys[k] = on; if (on && ['punch', 'kick', 'special', 'jump'].includes(k)) act(F.a, k, F); };
@@ -976,7 +980,7 @@
       spNote(me, spOk);
       const R = { rush: 1, L: { dummy: false, boss: false }, keys: {}, a: mkF({ ...me, sp: spOk ? me.sp : 'kick' }, W / 2, 1, beltFor(me), false), en: [], wave: (st0 - 1) * 5, st0, cleared: 0, shock: [], left: 0, spawnT: 0, brk: 0, score: 0, ko: 0, chain: 0,
         sparks: [], fx: [], orbs: [], hs: 0, intro: 1.1, slow: 0, clock: 0, tap: {}, shake: 0, end: null, last: performance.now(), ro, g, cv, best };
-      fight = R; fighting(true); rushWave(R);
+      fight = R; fighting(true); autoFull(); rushWave(R);
       const press = (k, on) => { if (on && (k === 'left' || k === 'right')) { const n = performance.now(); if (n - (R.tap[k] || 0) < 260) dash(R.a, k === 'right' ? 1 : -1, R); R.tap[k] = n; }
         if (on && k === 'dash') { dash(R.a, R.keys.left ? -1 : R.keys.right ? 1 : R.a.f, R); return; }
         R.keys[k] = on; if (on && (k === 'left' || k === 'right') && !R.a.dur) R.a.f = k === 'right' ? 1 : -1;
@@ -1140,7 +1144,10 @@
           for (const e of R.en) { e.x = e.x < A.x ? Math.min(e.x, A.x - 320) : Math.max(e.x, A.x + 320); e.vx = 0; }
           R.fx.push({ x: A.x, y: FLOOR - 170, t: 1.4, txt: 'SECOND CHANCE!', c: '#ffc83d', big: 1 }); ov.hidden = true; ov.innerHTML = ''; beep(880, .15); }; }, 1200);
     }
-    function stop() { fighting(false); if (!fight) return; cancelAnimationFrame(fight.raf); fight.ro.disconnect(); removeEventListener('keydown', fight.kd); removeEventListener('keyup', fight.ku); fight = null; }
+    // 10 Dec 2026 (Tate: "when playing make it use full screen"): on phones and tablets every fight opens full screen, and it closes
+    // again when you leave the fight (not between one fight and the next).
+    function autoFull() { if (matchMedia('(pointer:coarse)').matches && !stage.classList.contains('dq-full')) full(true); }
+    function stop() { if (stage.classList.contains('dq-full')) setTimeout(() => { if (!fight && stage.classList.contains('dq-full')) full(false); }, 0); fighting(false); if (!fight) return; cancelAnimationFrame(fight.raf); fight.ro.disconnect(); removeEventListener('keydown', fight.kd); removeEventListener('keyup', fight.ku); fight = null; }
     let AC = null;
     let quiet = 0;
     function beep(f, d) { if (quiet) return; try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); const os = AC.createOscillator(), g = AC.createGain(); os.type = 'square'; os.frequency.value = f; g.gain.setValueAtTime(.04, AC.currentTime); g.gain.exponentialRampToValueAtTime(.0001, AC.currentTime + d); os.connect(g); g.connect(AC.destination); os.start(); os.stop(AC.currentTime + d); } catch (e) {} }
