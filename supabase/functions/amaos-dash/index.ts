@@ -652,6 +652,32 @@ Deno.serve(async (req) => {
         await sql`delete from ama_os.cache where key like ${"warm:" + me.first + ":%"}`.catch(() => {}); // a change: this person's kept answers may be out of date
       // 1 Dec 2026 (Mark): single screens opened to more people before the rest of AMA OS (the hub still checks their permissions)
       // 8 Dec 2026: side-by-side check of a native list against the hub's own answer (ids and field names only, no family details).
+      // 10 Dec 2026 (Mark): staff review pack. Every hub record that names the person, their Deputy shifts against the roster, and their AMA OS actions. Mark only.
+      if (kind === "staffreview" && me.first === "mark") {
+        const nm = String(body.name ?? "").trim(); if (nm.length < 3) return json({ ok: false, error: "Name needed." });
+        const from = /^\d{4}-\d{2}-\d{2}$/.test(String(body.from ?? "")) ? String(body.from) : "2026-01-01";
+        const rx = "\\m" + nm.replace(/[^A-Za-z ]/g, "") + "\\M";
+        const hub = await sql`select source, key, data from ama_os.mirror where data::text ~* ${rx} limit 6000`;
+        const audit = await sql`select at, action, detail from ama_os.audit where actor ~* ${rx} and at >= ${from}::date order by at desc limit 3000`.catch(() => []);
+        let deputy: unknown = null;
+        try {
+          const { depAll, dep } = await import("../_shared/deputy.ts");
+          const E = (await dep("resource/Employee")) as Record<string, unknown>[];
+          const emp = E.filter((e) => new RegExp("\\b" + nm + "\\b", "i").test(String(e.DisplayName ?? "")) && e.Active !== false);
+          const ids = emp.map((e) => e.Id);
+          if (ids.length) {
+            const t0 = Math.floor(new Date(from + "T00:00:00+11:00").getTime() / 1000);
+            const q = { s1: { field: "Employee", type: "in", data: ids }, s2: { field: "StartTime", type: "ge", data: t0 } };
+            const [ts, ro, U0, C0] = await Promise.all([depAll("Timesheet", q), depAll("Roster", q), dep("resource/OperationalUnit"), dep("resource/Company")]) as Record<string, unknown>[][];
+            const cos: Record<string, string> = {}; C0.forEach((c) => { cos[String(c.Id)] = String(c.CompanyName ?? "").replace(/^Australian Martial Arts Academy\s*/, ""); });
+            const un: Record<string, string> = {}; U0.forEach((u) => { un[String(u.Id)] = (cos[String(u.Company)] || "") + " / " + String(u.OperationalUnitName ?? ""); });
+            deputy = { emp: emp.map((e) => ({ id: e.Id, name: e.DisplayName })),
+              ts: ts.filter((t) => !t.Discarded).map((t) => ({ id: t.Id, s: t.StartTime, e: t.EndTime, hrs: t.TotalTime, roster: t.Roster, unit: un[String(t.OperationalUnit)] ?? "", appr: !!t.TimeApproved, open: !!t.IsInProgress })),
+              ro: ro.map((r) => ({ id: r.Id, s: r.StartTime, e: r.EndTime, hrs: r.TotalTime, ts: r.MatchedByTimesheet, unit: un[String(r.OperationalUnit)] ?? "", open: !!r.Open })) };
+          }
+        } catch (e) { deputy = { error: String(e).slice(0, 200) }; }
+        return json({ ok: true, from, hub: hub.map((r) => ({ src: r.source, key: r.key, d: r.data })), audit, deputy });
+      }
       if (kind === "mirrorpeek" && can(me, "diag")) { const r = await sql`select key, data from ama_os.mirror where source = ${String(body.source ?? "")} order by key limit 3`; const n = await sql`select count(*)::int as n from ama_os.mirror where source = ${String(body.source ?? "")}`; const last = await sql`select rows, note, at from ama_os.mirror_runs where source = ${String(body.source ?? "")} order by id desc limit 1`;
         return json({ ok: true, n: n[0].n, last: last[0] ?? null, keys: r.map((x) => x.key), cols: r[0] ? Object.keys(r[0].data as Record<string, unknown>) : [] }); } // 9 Dec 2026: column names only, no values
       if (kind === "ghlmedianames" && can(me, "diag")) { const c = await sql`select data from ama_os.cache where key = 'ghl_media'`; const fs = ((c[0]?.data as { files?: Record<string, unknown>[] })?.files ?? []);
