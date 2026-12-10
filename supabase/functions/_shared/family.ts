@@ -190,6 +190,8 @@ async function shopEvents(r: Row, tab: Tab) { // hub shopFamEvents_: paid shop s
 
 /** The family page (hub familyGet_): main key + second mobiles, signed documents, GHL contact, booked trials, shop purchases. */
 export async function familyGet(b: Row, tab: Tab, instructor: boolean): Promise<Row> {
+  // 10 Dec 2026: "c:<GHL contact id>" opens the family by the contact's mobile (a recommendation with no trial, an email...)
+  if (/^c:[A-Za-z0-9]{8,}$/.test(s(b.key))) { try { const c = await ghl("/contacts/" + s(b.key).slice(2)); const ph = m9Of(((c.contact ?? c) as Row).phone); if (ph) b = { ...b, key: "0" + ph }; } catch (_e) { /* not found */ } }
   const keys = s(b.key).split("|").filter(Boolean), m0 = /^n:/.test(keys[0] || "") ? "" : m9Of(keys[0]);
   // 9 Dec 2026 (Mark: slow to load): the GHL contact, its appointments and the calendar names are fetched while the family is put together
   const { cached } = await import("./ghl.ts");
