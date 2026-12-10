@@ -441,6 +441,7 @@
       <section id="tabSmsf" hidden></section>
       <section id="tabEmail" hidden></section>
       <section id="tabEmtpl" hidden></section>
+      <section id="tabSpeed" hidden></section>
       <section id="tabCtl" hidden></section>
       <section id="tabPk" hidden></section>
       <section id="tabAppr" hidden></section>
@@ -598,7 +599,7 @@
       staffcfg: { l: 'Staff settings', fn: 'AMA_STAFFCFG_OPEN', can: isMgmt }, partners: { l: 'Partners', fn: 'AMA_PARTNERS_OPEN', can: isMgmt }, pno: { l: 'Parents\' Night Out', fn: 'AMA_PNO_OPEN', can: isMgmt }, cgd: { l: 'Christmas grading day', fn: 'AMA_CGD_OPEN', can: isMgmt },
       updates: { l: 'Staff updates', fn: 'AMA_UPD_OPEN', can: function () { return perm('updates'); } }, moves: { l: 'Upgrades and downgrades', fn: 'AMA_MOVES_OPEN', can: function () { return perm('moves'); } },
       gnums: { l: 'Grading numbers', fn: 'AMA_GNUMS_OPEN', can: isMgmt }, family: { l: 'Find a family', os: 'find' },
-      stars: { l: 'AMA Stars', h: '', os2: 'stars', can: isMgmt }, mhub: { l: 'Member Hub', h: '', fn: 'AMA_MHUB_OPEN', can: isMgmt }, conns: { l: 'Connections', os: 'conns', can: isMgmt }, access: { l: 'Staff access', os: 'access' }, replace: { l: 'Replacements', os: 'replace' }, ckadmin: { l: 'Check-in tablets', os: 'ckadmin' }, mhadmin: { l: 'Member Hub admin', os: 'mhadmin' }, email: { l: 'Email', os: 'email', n: 'email', can: function () { var n = String((ME && ME.name) || ''); return /^(mark|tate)\b/i.test(n) || (EMAIL_ALL && ME && /^(owner|full|admin|junior)$/.test(String(ME.role || ''))); } }, emtpl: { l: 'Email templates', os: 'emtpl', can: function () { return /^(mark|tate|sarah|hakan|busra|ridvan)\b/i.test(String((ME && ME.name) || '')); } }, smsf: { l: 'SMS features', os: 'smsf', can: function () { return /^(mark|tate|sarah|hakan|busra|ridvan)\b/i.test(String((ME && ME.name) || '')); } }, review: { l: 'Staff reviews (preview)', os: 'review', can: function () { return /^(mark|tate|sarah)\b/i.test(String((ME && ME.name) || '')); } }, onb: { l: 'Staff onboarding (preview)', os: 'onb', can: function () { return /^(mark|tate)\b/i.test(String((ME && ME.name) || '')) || perm('s.onb'); } }, curr: { l: 'Curriculum (preview)', os: 'curr', can: function () { return /^(mark|tate)\b/i.test(String((ME && ME.name) || '')) || perm('s.curr'); } }, control: { l: 'Control (screens)', os: 'control' }, autos: { l: 'Automations', os: 'autos', can: isMgmt }
+      stars: { l: 'AMA Stars', h: '', os2: 'stars', can: isMgmt }, mhub: { l: 'Member Hub', h: '', fn: 'AMA_MHUB_OPEN', can: isMgmt }, conns: { l: 'Connections', os: 'conns', can: isMgmt }, access: { l: 'Staff access', os: 'access' }, replace: { l: 'Replacements', os: 'replace' }, ckadmin: { l: 'Check-in tablets', os: 'ckadmin' }, mhadmin: { l: 'Member Hub admin', os: 'mhadmin' }, email: { l: 'Email', os: 'email', n: 'email', can: function () { var n = String((ME && ME.name) || ''); return /^(mark|tate)\b/i.test(n) || (EMAIL_ALL && ME && /^(owner|full|admin|junior)$/.test(String(ME.role || ''))); } }, speed: { l: 'Speed check', os: 'speed', can: function () { return /^(mark|tate)\b/i.test(String((ME && ME.name) || '')); } }, emtpl: { l: 'Email templates', os: 'emtpl', can: function () { return /^(mark|tate|sarah|hakan|busra|ridvan)\b/i.test(String((ME && ME.name) || '')); } }, smsf: { l: 'SMS features', os: 'smsf', can: function () { return /^(mark|tate|sarah|hakan|busra|ridvan)\b/i.test(String((ME && ME.name) || '')); } }, review: { l: 'Staff reviews (preview)', os: 'review', can: function () { return /^(mark|tate|sarah)\b/i.test(String((ME && ME.name) || '')); } }, onb: { l: 'Staff onboarding (preview)', os: 'onb', can: function () { return /^(mark|tate)\b/i.test(String((ME && ME.name) || '')) || perm('s.onb'); } }, curr: { l: 'Curriculum (preview)', os: 'curr', can: function () { return /^(mark|tate)\b/i.test(String((ME && ME.name) || '')) || perm('s.curr'); } }, control: { l: 'Control (screens)', os: 'control' }, autos: { l: 'Automations', os: 'autos', can: isMgmt }
     };
     /* 8 Dec 2026 (Tate): the menu, in the same groups as the screen permissions (SCREENS in _shared/amaos.ts). A '-' entry is a small sub-heading.
        Links open other systems in a new tab and sit as a row at the bottom. */
@@ -609,7 +610,7 @@
       ['Team', ['ihub', 'revcal', 'playbook', 'shifts', 'updates', 'hubreq', 'printreq']],
       ['Staff and pay', ['pay', 'replace', 'failpay', 'epb', 'staffm', 'skillq', 'staffcfg']], // 10 Dec 2026 (Tate): Replacements is live
       ['Business', ['mgmtd', 'efcchk', 'students', 'sales', 'marketing', 'mediaopt', 'retention', 'mhub', 'partners', 'moves', 'gnums']],
-      ['Settings', ['access', 'conns', 'autos', 'smsf', 'emtpl']],
+      ['Settings', ['access', 'conns', 'autos', 'smsf', 'emtpl', 'speed']],
       ['Testing', ['review', 'onb', 'curr', 'ckadmin', 'control', 'mhadmin', 'stars']]]; // 8 Dec 2026 (Tate): mock-ups being tried out
     var NAV_LINKS = ['clock', 'efc', 'ghl', 'toolkit'], NAV_HUE = { 'My work': 150, 'Families': 205, 'Classes': 28, 'Events': 310, 'Team': 270, 'Staff and pay': 340, 'Business': 45, 'Settings': 220, 'Testing': 95 };
     var NAV = { q: '', shut: (function () { try { return JSON.parse(localStorage.getItem('amaosNavShut') || 'null'); } catch (e) { return null; } })() || { 'Business': 1, 'Staff and pay': 1, 'Settings': 1 } };
@@ -713,7 +714,7 @@
       if (lk && view !== lk && view !== 'control' && !go._lk) { go._lk = 1; try { ctlOpen(lk); } finally { go._lk = 0; } return; }
       if (DJ && DJ.me && DJ.me.hub) { if (view === 'list:holds') view = 'holds2'; if (view === 'list:cancels') view = 'cancels2'; if (view === 'list:close') view = 'close2'; if (view === 'list:followup') view = 'follow2'; if (view === 'list:newmembers') view = 'newmem2'; if (view === 'list:absent') view = 'absent2'; if (view === 'list:grading') view = 'grading2'; }
       CUR = view; OS_PLACE.fn = ''; document.body.classList.remove('menu');
-      ['tabDash', 'tabMgmt', 'tabList', 'tabFind', 'tabHub', 'tabConn', 'tabAuto', 'tabPk', 'tabAppr', 'tabDay', 'tabChk', 'tabReq', 'tabBook', 'tabHreq', 'tabShift', 'tabFp', 'tabStars', 'tabAv', 'tabLa', 'tabRef', 'tabParty', 'tabPv', 'tabCamp', 'tabEfc', 'tabPrint', 'tabStock', 'tabSec', 'tabPb', 'tabIh', 'tabRc', 'tabSq', 'tabEpb', 'tabPay', 'tabHolds', 'tabCx', 'tabClose', 'tabFollow', 'tabNm', 'tabAbs', 'tabGr', 'tabEvc', 'tabAccess', 'tabTest', 'tabCkA', 'tabRepl', 'tabMhA', 'tabCtl', 'tabCur', 'tabOnb', 'tabRev', 'tabSmsf', 'tabEmail', 'tabEmtpl'].forEach(function (t) { $(t).hidden = true; });
+      ['tabDash', 'tabMgmt', 'tabList', 'tabFind', 'tabHub', 'tabConn', 'tabAuto', 'tabPk', 'tabAppr', 'tabDay', 'tabChk', 'tabReq', 'tabBook', 'tabHreq', 'tabShift', 'tabFp', 'tabStars', 'tabAv', 'tabLa', 'tabRef', 'tabParty', 'tabPv', 'tabCamp', 'tabEfc', 'tabPrint', 'tabStock', 'tabSec', 'tabPb', 'tabIh', 'tabRc', 'tabSq', 'tabEpb', 'tabPay', 'tabHolds', 'tabCx', 'tabClose', 'tabFollow', 'tabNm', 'tabAbs', 'tabGr', 'tabEvc', 'tabAccess', 'tabTest', 'tabCkA', 'tabRepl', 'tabMhA', 'tabCtl', 'tabCur', 'tabOnb', 'tabRev', 'tabSmsf', 'tabEmail', 'tabEmtpl', 'tabSpeed'].forEach(function (t) { $(t).hidden = true; });
       if (view === 'home' || view === 'today') { $('tabDash').hidden = false; if (view === 'today') setTimeout(function () { var b = $('osTrialsBox'); if (b) b.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 50); else window.scrollTo(0, 0); }
       else if (view === 'mgmt') { $('tabMgmt').hidden = false; window.scrollTo(0, 0); }
       else if (view === 'find') { $('tabFind').hidden = false; famRoute(); window.scrollTo(0, 0); }
@@ -757,6 +758,7 @@
       else if (view === 'mhadmin') { $('tabMhA').hidden = false; window.scrollTo(0, 0); if (perm('s.mhadmin')) loadMhA(); else $('tabMhA').innerHTML = '<p class="msg err">This screen isn\u2019t switched on for you. Ask Mark (Staff access).</p>'; }
       else if (view === 'replace') { $('tabRepl').hidden = false; window.scrollTo(0, 0); rplWire(); if (perm('s.replace')) loadRepl(); else $('tabRepl').innerHTML = '<p class="msg err">This screen isn\u2019t switched on for you. Ask Mark (Staff access).</p>'; }
       else if (view === 'ckadmin') { $('tabCkA').hidden = false; window.scrollTo(0, 0); if (perm('s.ckadmin')) loadCkA(); else $('tabCkA').innerHTML = '<p class="msg err">This screen isn\u2019t switched on for you. Ask Mark (Staff access).</p>'; }
+      else if (view === 'speed') { $('tabSpeed').hidden = false; window.scrollTo(0, 0); loadSpeed(); }
       else if (view === 'emtpl') { $('tabEmtpl').hidden = false; window.scrollTo(0, 0); if (window.AMA_EMTPL) window.AMA_EMTPL.open($('tabEmtpl')); else $('tabEmtpl').innerHTML = '<p class="note">Loading…</p>'; } // 10 Dec 2026 (Mark): email templates
       else if (view === 'email') { $('tabEmail').hidden = false; window.scrollTo(0, 0); if (window.AMA_EMAIL) window.AMA_EMAIL.open($('tabEmail')); else $('tabEmail').innerHTML = '<p class="note">Loading…</p>'; } // 10 Dec 2026 (Mark): the info@ inbox
       else if (view === 'smsf') { $('tabSmsf').hidden = false; window.scrollTo(0, 0); if (window.AMA_SMSF) window.AMA_SMSF.open($('tabSmsf')); else $('tabSmsf').innerHTML = '<p class="note">Loading…</p>'; } // 10 Dec 2026 (Mark): SMS features
@@ -768,7 +770,7 @@
       navBuild(); osPlaceSave();
     }
     function hubCard(id) {
-      var x = I[id]; CUR = 'hub:' + id; OS_PLACE.fn = ''; ['tabDash', 'tabMgmt', 'tabList', 'tabFind', 'tabConn', 'tabAuto', 'tabPk', 'tabAppr', 'tabDay', 'tabChk', 'tabReq', 'tabBook', 'tabHreq', 'tabShift', 'tabFp', 'tabStars', 'tabAv', 'tabLa', 'tabRef', 'tabParty', 'tabPv', 'tabCamp', 'tabEfc', 'tabPrint', 'tabStock', 'tabSec', 'tabPb', 'tabIh', 'tabRc', 'tabSq', 'tabEpb', 'tabPay', 'tabHolds', 'tabCx', 'tabClose', 'tabFollow', 'tabNm', 'tabAbs', 'tabGr', 'tabEvc', 'tabAccess', 'tabTest', 'tabCkA', 'tabRepl', 'tabMhA', 'tabCtl', 'tabCur', 'tabOnb', 'tabRev', 'tabSmsf', 'tabEmail', 'tabEmtpl'].forEach(function (t) { $(t).hidden = true; }); $('tabHub').hidden = false; document.body.classList.remove('menu');
+      var x = I[id]; CUR = 'hub:' + id; OS_PLACE.fn = ''; ['tabDash', 'tabMgmt', 'tabList', 'tabFind', 'tabConn', 'tabAuto', 'tabPk', 'tabAppr', 'tabDay', 'tabChk', 'tabReq', 'tabBook', 'tabHreq', 'tabShift', 'tabFp', 'tabStars', 'tabAv', 'tabLa', 'tabRef', 'tabParty', 'tabPv', 'tabCamp', 'tabEfc', 'tabPrint', 'tabStock', 'tabSec', 'tabPb', 'tabIh', 'tabRc', 'tabSq', 'tabEpb', 'tabPay', 'tabHolds', 'tabCx', 'tabClose', 'tabFollow', 'tabNm', 'tabAbs', 'tabGr', 'tabEvc', 'tabAccess', 'tabTest', 'tabCkA', 'tabRepl', 'tabMhA', 'tabCtl', 'tabCur', 'tabOnb', 'tabRev', 'tabSmsf', 'tabEmail', 'tabEmtpl', 'tabSpeed'].forEach(function (t) { $(t).hidden = true; }); $('tabHub').hidden = false; document.body.classList.remove('menu');
       $('tabHub').innerHTML = '<h2 class="sec">' + esc(x.l) + '</h2><div class="box hubcard"><p>This part hasn\'t moved to AMA OS yet, so it still lives in the hub. Nothing is lost: use it in the hub as normal.</p><a class="btn" href="' + HUB_URL + (x.h || '') + '" target="_blank" rel="noopener">Open ' + esc(x.l) + ' in the hub</a></div>';
       navBuild(); window.scrollTo(0, 0); osPlaceSave();
     }
@@ -1200,6 +1202,7 @@
         var el = $('tabDash');
         if (!j || !j.ok) { el.innerHTML = '<p class="msg err">' + esc((j && j.error) || 'Could not load.') + (j && j.detail ? '<br><small>' + esc(j.detail) + '</small>' : '') + '</p>'; return; }
         if (window.__emN != null) { j.needs = j.needs || {}; j.needs.email = window.__emN; } // keep the Email count when the dashboard refreshes
+        if (window.__si0 && !window.__siDone) { window.__siDone = 1; var siMs = Math.round(performance.now() - window.__si0); setTimeout(function () { if (window.AMAOS_SPEEDMARK) { window.AMAOS_SPEEDMARK('sign in to Home showing', siMs); window.AMAOS_SPEEDMARK('sign in: who am I', window.__siMe || 0); } }, 3000); }
         DJ = j; if (!OS_PLACE.restored && j.me && ME.perms) setTimeout(osPlaceRestore, 0); var N = j.needs || {}, W = j.week || {}, T = j.totals, B = j.by; if (!window.__osWarmed && j.me && j.me.hub) { window.__osWarmed = 1; setTimeout(function () { try { SWR.warm(); } catch (e) {} }, 3000); } if (isMgmt() && Date.now() - (window.__stWarm || 0) > 600000) { window.__stWarm = Date.now(); setTimeout(stPrefetch, 1500); } // 9 Dec 2026: AMA Stars opens instantly // 8 Dec 2026: fill this device's copies
         var sod = new Date(); sod.setHours(0, 0, 0, 0); var now = Date.now(), tr = j.trials || [];
         var toFinish = tr.filter(function (t) { return t.t >= sod.getTime() && t.t < now && !t.walkin && (!t.status || t.status === 'No update'); }).length;
@@ -1250,7 +1253,7 @@
         var pill = t.src === 'online' && !past ? '<span class="tpill">To confirm</span>' : '';
         if (t.promo) pill += '<span class="tpill">Promotion</span>';
         var canChk = DJ.me && DJ.me.check && past && !t.walkin && !t.promo && String(t.id).charAt(0) !== 'W'; // the hub's after-trial check has no promotion families
-        h += '<div class="trial"><div class="t">' + esc(t.time) + '</div><div class="w"><b><a href="#" class="tfam" data-fam="' + esc('n:' + String(t.kidsFull || t.who || '').split(' & ')[0]) + '" title="Open their family page" style="color:inherit">' + esc(t.who) + '</a>' + num + pill + '</b><span>' + esc(t.walkin && /^Walk-in/.test(t.cls) ? 'Recommendation only, no trial booked' : t.cls) + ' · ' + esc(t.loc) + '</span></div>' +
+        h += '<div class="trial"><div class="t">' + esc(t.time) + '</div><div class="w"><b><a href="#" class="tfam" data-fam="' + esc(t.mob && String(t.mob).length === 9 ? '0' + t.mob : 'n:' + String(t.kidsFull || t.who || '').split(' & ')[0]) + '" title="Open their family page" style="color:inherit">' + esc(t.who) + '</a>' + num + pill + '</b><span>' + esc(t.walkin && /^Walk-in/.test(t.cls) ? 'Recommendation only, no trial booked' : t.cls) + ' · ' + esc(t.loc) + '</span></div>' +
           '<div class="tright">' + (t.status ? '<div class="st ' + (ST[t.status] || '') + '">' + esc(t.status) + '</div>' : '') +
           (canChk ? '<button type="button" class="chip tchk" data-chk="' + esc(t.id) + '">' + (t.att ? 'Edit check' : 'Check') + '</button>' : '') + (DJ.me && DJ.me.hub && !t.walkin && String(t.id).charAt(0) !== 'W' ? '<button type="button" class="chip" data-tm="' + esc(t.id) + '">Actions</button>' : '') + '</div></div>' +
           (canChk && chkOpen === t.id ? chkForm(t) : '') + (TMV.open === t.id ? trialPanel(t) : '');
@@ -3673,7 +3676,7 @@
       out.innerHTML = '<p class="tsum">' + FAM.items.length + ' famil' + (FAM.items.length === 1 ? 'y' : 'ies') + ' for \u201c' + esc(FAM.q) + '\u201d</p>' + (FAM.items.length ? '<div class="fr-list">' + FAM.items.map(function (f) {
         return '<button type="button" class="fr-i" data-fk="' + esc(f.key) + '"><span class="cph-av" style="background:' + cphHue(f.title || '') + '">' + esc(cphIni(f.title || '?')) + '</span><span><b>' + esc(f.title) + '</b><small>' + esc(famSub(f)) + '</small></span><em>&#8250;</em></button>'; }).join('') + '</div>' + (FAM.hub ? '' : '<p class="tsum" style="margin-top:12px">From AMA OS\u2019s EFC copy and the trial bookings. Not here? ' + famHubBtn().replace('class="fd-all"', 'class="link"') + '</p>')
         : '<p class="note">No family in the EFC copy or trial bookings. Try part of the surname, the mobile, or a student\u2019s first name.</p>' + famHubBtn().replace('class="fd-all"', 'class="btn"')); }
-    function famOpen(key, quiet) { if (!key) return; FAM.key = key; var out = $('findOut');
+    function famOpen(key, quiet) { if (!key) return; FAM.key = key; FAM.t0 = performance.now(); FAM.t0k = key; var out = $('findOut');
       if (!FAM.show) { out.innerHTML = '<p class="note">Loading the family\u2026</p>'; var tries = 0, t = setInterval(function () { if (FAM.show) { clearInterval(t); famOpen(key); } else if (++tries > 40) { clearInterval(t); out.innerHTML = '<p class="msg err">The family card could not load. Reload and try again.</p>'; } }, 250); return; }
       FAM.show(key); var w = document.getElementById('famWrap'); if (!w) return;
       var fi = (FAM.items || []).filter(function (f) { return f.key === key; })[0]; // what AMA OS already knows, shown while the hub builds the card
@@ -3689,6 +3692,15 @@
     setInterval(function emailN() { if (!(DJ && I.email && I.email.can && I.email.can()) || document.visibilityState !== 'visible') return;
       api('amaos-dash', { act: 'email', op: 'counts' }).then(function (j) { if (j && j.ok) window.AMAOS_EMAILN(j.waiting); }).catch(function () {}); }, 180000);
     setTimeout(function () { if (DJ && I.email && I.email.can && I.email.can()) api('amaos-dash', { act: 'email', op: 'counts' }).then(function (j) { if (j && j.ok) window.AMAOS_EMAILN(j.waiting); }).catch(function () {}); }, 8000);
+    /* 10 Dec 2026 (Mark): Speed check. What was slow in the last few hours: AMA OS's own requests over 0.8 seconds, and what people waited for on screen. */
+    window.AMAOS_SPEEDMARK = function (what, ms) { if (ms > 700) api('amaos-dash', { act: 'speedmark', what: what, ms: ms }).catch(function () {}); };
+    function loadSpeed() { var el = $('tabSpeed'); el.innerHTML = '<h2 class="sec">Speed check</h2><p class="note">Loading…</p>';
+      api('amaos-dash', { act: 'speed', hours: 3 }).then(function (j) { if (!j || !j.ok) { el.innerHTML = '<h2 class="sec">Speed check</h2><p class="msg err">' + esc((j && j.error) || 'Could not load.') + '</p>'; return; }
+        var tm = function (v) { return new Date(v).toLocaleTimeString('en-AU', { timeZone: 'Australia/Sydney', hour: 'numeric', minute: '2-digit', second: '2-digit' }); }, sec = function (ms) { return (ms / 1000).toFixed(1) + 's'; };
+        el.innerHTML = '<h2 class="sec">Speed check</h2><p class="note">Everything slower than 0.8 seconds in the last ' + j.hours + ' hours. "screen:" lines are what someone waited for on their screen. <a href="#" id="spR">Refresh</a></p>' +
+          '<div class="box"><table class="t"><tr><th style="text-align:left">What</th><th>Times</th><th>Average</th><th>Slowest</th><th style="text-align:left">Who</th></tr>' + j.rows.map(function (r) { return '<tr><td style="white-space:normal">' + esc(r.tag) + '</td><td>' + r.n + '</td><td>' + sec(r.avg) + '</td><td>' + sec(r.max) + '</td><td style="text-align:left">' + esc(r.who || '') + '</td></tr>'; }).join('') + '</table></div>' +
+          '<h3 class="sec" style="margin-top:16px">Latest</h3><div class="box"><table class="t">' + j.recent.map(function (r) { return '<tr><td>' + tm(r.at) + '</td><td style="text-align:left;white-space:normal">' + esc(r.tag) + '</td><td>' + sec(r.ms) + '</td><td>' + esc(r.who || '') + '</td></tr>'; }).join('') + '</table></div>';
+        var rr = $('spR'); if (rr) rr.onclick = function (e) { e.preventDefault(); loadSpeed(); }; }); }
     window.AMAOS_GO = function (id) { osOpen(id); }; // 10 Dec 2026: screens in their own file open another screen
     window.AMAOS_OPEN_FAMILY = function (key) { if (key) famPick(key); }; // 10 Dec 2026: the Email screen opens a family page
     function famPick(key) { $('findDrop').hidden = true; $('findQ').blur(); if (CUR !== 'find') go('find'); famOpen(key); }
@@ -3697,6 +3709,7 @@
        the history can be filtered (Holds, Cancellations, Trials, Messages) and shows the newest 12 until "Show all". */
     function famPolish(f, b) {
       if (!b || !f) return;
+      if (FAM.t0 && FAM.t0k === FAM.key) { var fms = Math.round(performance.now() - FAM.t0); FAM.t0 = 0; if (window.AMAOS_SPEEDMARK) window.AMAOS_SPEEDMARK('open a family', fms); }
       var now = Date.now(), DAY = 864e5, need = [], mon = { Jan: 0, Feb: 1, Mar: 2, Apr: 3, May: 4, Jun: 5, Jul: 6, Aug: 7, Sep: 8, Oct: 9, Nov: 10, Dec: 11 };
       var dt = function (t) { var m = /(\d{1,2}) ([A-Z][a-z]{2}) (\d{4})/.exec(t || ''); return m ? new Date(+m[3], mon[m[2]], +m[1]).getTime() : 0; };
       (f.events || []).forEach(function (e) {
@@ -3834,6 +3847,7 @@
     function whoAmI() {
       return sb.auth.getSession().then(function (r) {
         var s = r.data && r.data.session; if (!s) { show('stepEmail'); pkGate(); return; }
+        window.__si0 = window.__si0 || performance.now(); var siT = performance.now();
         var hdr = { Authorization: 'Bearer ' + s.access_token, apikey: C.supabaseAnonKey }; var su = getStep(); if (su) hdr['x-amaos-stepup'] = su; if (justSignedIn) { hdr['x-amaos-event'] = 'signin'; justSignedIn = false; }
         // 9 Dec 2026 (Mark): ask amaos-dash first (always running, so no start-up wait); amaos-me if that fails
         var meUrl = function (u) { return fetch(C.supabaseUrl + '/functions/v1/' + u, { method: 'POST', headers: hdr }).then(function (res) { if (res.status >= 500) throw new Error('down'); return res.json(); }); };
@@ -3841,7 +3855,7 @@
           .then(function (j) {
             if (!j.ok && j.mfa) { msg(''); return startMfa(j.passkeys || 0); }
             if (!j.ok) { msg(j.error || 'Not allowed.', 'err'); sb.auth.signOut({ scope: 'local' }); show('stepEmail'); return; }
-            idle(); $('pkAddBtn').hidden = true;
+            idle(); $('pkAddBtn').hidden = true; window.__siMe = Math.round(performance.now() - siT);
             appStart(j);
           });
       }).catch(function () { show('stepEmail'); msg('Could not reach AMA OS. Please try again.', 'err'); });

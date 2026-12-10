@@ -414,7 +414,9 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: c.headers });
   // 8 Dec 2026 (Tate): requests over 1.5 seconds are noted in the function log (which screen and how long; no details), to find what to speed up
   const t0 = Date.now(); let tag = "", warmKey = "";
+  let whoTag = "";
   const json = (b: unknown, s = 200) => { const ms = Date.now() - t0; if (ms > 1500 && tag) console.log("slow " + tag + " " + ms + "ms");
+    if (ms > 800 && tag) { const p = sql`insert into ama_os.slow_log (tag, ms, who) values (${tag.slice(0, 60)}, ${ms}, ${whoTag})`.catch(() => {}); (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime?.waitUntil(p); } // 10 Dec 2026: the speed log
     if (warmKey && s === 200 && b && (b as { ok?: unknown }).ok !== false) { const k = warmKey; warmKey = ""; const p = sql`insert into ama_os.cache (key, data, at) values (${k}, ${sql.json(b as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`.catch(() => {});
       (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime?.waitUntil(p); }
     return new Response(JSON.stringify(b), { status: s, headers: { ...c.headers, "content-type": "application/json" } }); };
@@ -476,6 +478,7 @@ Deno.serve(async (req) => {
       return json({ ok: false, error: g.error }, g.status ?? 403);
     }
     const me = g.staff, money = can(me, "pay"), mgmt = can(me, "mgmt");
+    whoTag = String(me.name ?? "").split(" ")[0];
     const b = await req.json().catch(() => ({})) as { act?: string; q?: string };
     { const hb = (b as { body?: { kind?: unknown; act?: unknown } }).body; tag = String(b.act ?? "dash") + (hb && hb.kind ? ":" + String(hb.kind).slice(0, 30) + (hb.act ? "." + String(hb.act).slice(0, 20) : "") : "") + ((b as { fresh?: boolean }).fresh ? " fresh" : ""); }
     // 7 Dec 2026 (Mark): who can do hub work from AMA OS. Mark and Tate always; Mark switches others on one at a time (ama_os.settings 'hub_open'). Never Bianca (Mark).
@@ -535,6 +538,19 @@ Deno.serve(async (req) => {
         return json({ ok: true, team: r });
       }
       return json({ ok: false, error: "Unknown." });
+    }
+    if (b.act === "speedmark") { // what the person waited for, measured in their own browser (sign-in, opening a family...)
+      const bb = b as unknown as { what?: string; ms?: number }; const ms = Math.round(Number(bb.ms) || 0);
+      if (ms > 0 && ms < 120000) await sql`insert into ama_os.slow_log (tag, ms, who) values (${"screen: " + String(bb.what ?? "").slice(0, 50)}, ${ms}, ${me.first})`.catch(() => {});
+      return json({ ok: true });
+    }
+    if (b.act === "speed") { // 10 Dec 2026 (Mark): the speed log, slowest first (Mark and Tate)
+      if (!HUB_PREVIEW.includes(me.first)) return json({ ok: false, error: "Mark and Tate only." }, 403);
+      await sql`delete from ama_os.slow_log where at < now() - interval '3 days'`.catch(() => {});
+      const hrs = Math.min(72, Math.max(1, Number((b as unknown as { hours?: number }).hours) || 3));
+      const rows = await sql`select tag, count(*)::int as n, round(avg(ms))::int as avg, max(ms)::int as max, max(at) as last, string_agg(distinct who, ', ') as who from ama_os.slow_log where at > now() - (${hrs} || ' hours')::interval group by tag order by max(ms) desc limit 60`;
+      const recent = await sql`select at, tag, ms, who from ama_os.slow_log order by at desc limit 40`;
+      return json({ ok: true, hours: hrs, rows, recent });
     }
     if (b.act === "email") { // 10 Dec 2026 (Mark): the info@ inbox in AMA OS, for front desk and management
       if (!(HUB_PREVIEW.includes(me.first) || ["owner", "full", "admin", "junior"].includes(String(me.role)))) return json({ ok: false, error: "Email is for the front desk and management." }, 403);
