@@ -115,7 +115,7 @@ export async function staffReview(email: string, from: string, to: string, runBy
   (by["Enrolments"] ?? []).forEach((r) => {
     const d = ymd(r["Enrolled date"]); if (!d || !inRange(d) || d > back(today, 14) || !r["Recommended by"] || !s(r["Package"])) return; // joining-form enrolments at least 2 weeks old
     const who = isMe(r["Recommended by"]) ? "me" : "team", mob = m9(r["Mobile"]), la = att[key(r["Student name"])] ?? "";
-    const st = cx.some((c) => c.m === mob && c.d >= d) ? "Cancelled" : ho.some((h) => h.m === mob) ? "On hold" : la && la >= back(today, 21) ? "Still training" : la ? "Not seen for 3+ weeks" : "No class found in EFC";
+    const st = cx.some((c) => c.m === mob && c.d >= d) ? "Cancelled" : ho.some((h) => h.m === mob) ? "On hold" : la && la >= back(today, 21) ? "Still training" : la ? "Not seen for 3+ weeks" : "No longer enrolled in EFC";
     for (const k of who === "me" ? ["me", "team"] : ["team"]) { (stay[k] ??= {})[st] = (stay[k][st] ?? 0) + 1; }
   });
   const pct = (o: Record<string, number> = {}) => { const n = Object.values(o).reduce((a, b) => a + b, 0); return n ? Math.round(100 * (o["Still training"] ?? 0) / n) : null; };
