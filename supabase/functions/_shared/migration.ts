@@ -1,8 +1,8 @@
 // 8 Dec 2026 (Mark): the live "moving to AMA OS" bar at the top of AMA OS (Mark and Tate only). Update with every build,
 // together with the Progress tracker in the Claude Doc "Hub to AMA OS: what's left to move".
 export const MIGRATION = {
-  at: "2026-12-10T16:30:00+11:00",
-  actions: { total: 235, native: 105, viaHub: 85, hubOnly: 45 }, // hub actions: done by AMA OS itself / work from AMA OS but the hub does it / not in AMA OS yet
+  at: "2026-12-10T19:40:00+11:00",
+  actions: { total: 235, native: 106, viaHub: 84, hubOnly: 45 }, // hub actions: done by AMA OS itself / work from AMA OS but the hub does it / not in AMA OS yet
   lists: { native: 18, total: 18 }, // daily staff lists
   timers: { moved: 0, total: 26 },
   automations: { moved: 0, total: 21 },
@@ -10,6 +10,7 @@ export const MIGRATION = {
   friday: "Fri 11 Dec: every staff member works in AMA OS",
   next: ["Holds and cancellations actions", "Texts and timers move from the hub (from 14 Dec)"],
   recent: [
+    { at: "Thu 10 Dec, 7:40pm", what: "Email: the info@ inbox inside AMA OS (Mark and Tate first). Families view, AI topic tags, Waiting for a reply, who's handling and Done, team notes, the family beside each email, one tap to log a cancellation or hold request or book a trial, suggested and quick replies, drafts saved as you type, attachments, undo send, keyboard shortcuts. Email templates and the 21 automatic (nurture) emails in Settings, viewable and editable; still sent by the hub. The GHL contact link is now done by AMA OS." },
     { at: "Thu 10 Dec, 4:30pm", what: "Management: the names lists (who enrolled, held and cancelled in a period) done by AMA OS, identical to the hub for the last 7 days, last 30 days, last week and November. Periods before 26 Oct still come from the hub's old stats sheet." },
     { at: "Thu 10 Dec, 4:40pm", what: "Adding a request by hand and fast-tracking a cancellation stuck waiting on its form (Mark and Sarah) done by AMA OS; the hub copies them in straight away. Neither sends a message. New: Staff reviews, a one-button review pack for any staff member with the one-on-one form that writes to their staff profile (Mark, Tate and Sarah)." },
     { at: "Wed 9 Dec, 3:25pm", what: "Who is in a class (on the upgrades and downgrades screen: who is booked, and the regulars not booked) done by AMA OS straight from EFC, identical to the hub on 7 classes at 3 schools." },

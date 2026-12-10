@@ -242,3 +242,12 @@ export async function familyGet(b: Row, tab: Tab, instructor: boolean): Promise<
 }
 /** Ready only when every source has reached AMA OS. */
 export async function familyReady() { const r = await sql`select count(distinct source)::int as n from ama_os.mirror_runs where source = any(${FAMILY_SOURCES})`; return Number(r[0]?.n) >= FAMILY_SOURCES.length; }
+
+/** The family's GHL contact link (hub hubGhlLink_): by contact id, a trial booking id, or a mobile. Read only. */
+export async function ghlLink(b: Row) {
+  let cid = s(b.cid);
+  if (!cid && b.id) { try { const ev = await ghl("/calendars/events/appointments/" + encodeURIComponent(s(b.id))); cid = s(((ev.appointment ?? ev.event ?? ev) as Row).contactId); } catch (_e) { /* not found */ } }
+  if (!cid && b.phone) { const m = m9Of(b.phone); if (m.length === 9) cid = await cidByPhone("+61" + m); }
+  if (!cid) return { ok: false, error: "Not found in GHL" };
+  return { ok: true, cid, url: "https://app.gohighlevel.com/v2/location/" + LOC + "/contacts/detail/" + cid };
+}
