@@ -7,7 +7,7 @@ import { starsEfcTick } from "../_shared/stars.ts";
 import { famPhotos, photosFor, syncPhotos } from "../_shared/photos.ts";
 import { AU } from "../_shared/au.ts";
 import { closedList, coverList, coverSet, extraTime, payWeek, staffTab, leaveAct, leaveApprovalItems, leaveScreen, RAW1, rosterWeek, shiftDelete, shiftSave, shiftsList } from "../_shared/deputy.ts";
-import { can, cors, effectivePerms, PERMS, requireStaff, sql } from "../_shared/amaos.ts";
+import { can, cors, effectivePerms, getUser, PERMS, requireStaff, sql } from "../_shared/amaos.ts";
 import { ghlConnected, ghlMediaList, ghlProbe, lastMessages, trialsFromGhl } from "../_shared/ghl.ts";
 import { membersSaved, pullSchool, SCHOOLS as EFC_SCHOOLS } from "../_shared/efc.ts";
 import { sha256 } from "../_shared/amaos.ts";
@@ -440,7 +440,26 @@ Deno.serve(async (req) => {
     }
     if (new URL(req.url).searchParams.get("pin") === "1") { tag = "pin"; const P = await import("../_shared/staffpin.ts"); return json(await P.pinPublic(await req.json().catch(() => ({})))); } // 9 Dec 2026: /pin/ page, a one-time link
     const g = await requireStaff(req);
-    if (!g.staff) return json({ ok: false, error: g.error }, g.status ?? 403);
+    if (!g.staff) {
+      // 10 Dec 2026 (Tate): Matside saves an instructor's own private-lesson times with its own sign-in (not an AMA OS staff
+      // sign-in). Only this one save; the instructor is worked out by ama_ms.ms_pv_whoami (the same match Matside uses to show
+      // the times), never taken from the request. Only the current month and the next month.
+      const mb = await req.clone().json().catch(() => ({})) as { act?: string; body?: { kind?: string; act?: string; month?: string; slots?: unknown } };
+      if (mb.act === "hub" && mb.body?.kind === "myavail" && mb.body?.act === "savepv") {
+        const u = await getUser(req.headers.get("authorization") ?? "");
+        const inst = u ? String((await sql`select ama_ms.ms_pv_whoami(${u.id}::uuid) as n`)[0]?.n ?? "") : "";
+        if (inst) {
+          const ym = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney", year: "numeric", month: "2-digit" }).format(d).slice(0, 7);
+          const now = new Date(), cur = ym(now), next = ym(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 15)));
+          const month = String(mb.body.month ?? "");
+          if (month !== cur && month !== next) return json({ ok: false, error: "You can change this month and next month." });
+          const r = await pvSaveAvail({ name: inst + " (Matside)" }, { instructor: inst, month, slots: mb.body.slots });
+          if (r.ok) await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${inst}, ${u?.email || u?.digits || ""}, 'instructor', 'privates my availability (Matside)', ${sql.json({ month, saved: (r as { saved?: number }).saved ?? 0 } as never)})`;
+          return json(r);
+        }
+      }
+      return json({ ok: false, error: g.error }, g.status ?? 403);
+    }
     const me = g.staff, money = can(me, "pay"), mgmt = can(me, "mgmt");
     const b = await req.json().catch(() => ({})) as { act?: string; q?: string };
     { const hb = (b as { body?: { kind?: unknown; act?: unknown } }).body; tag = String(b.act ?? "dash") + (hb && hb.kind ? ":" + String(hb.kind).slice(0, 30) + (hb.act ? "." + String(hb.act).slice(0, 20) : "") : "") + ((b as { fresh?: boolean }).fresh ? " fresh" : ""); }
