@@ -55,7 +55,7 @@
 
   function draw() {
     var j = S.data, out = S.el.querySelector('#rvOut'); if (!j) return;
-    var late = j.metrics.filter(function (m) { return m.since && m.since > j.from; });
+    var cut = new Date(new Date(j.from + 'T12:00:00').getTime() + 14 * 864e5).toISOString().slice(0, 10), late = j.metrics.filter(function (m) { return m.since && m.since > cut; }); // tracking that began more than 2 weeks into the period
     var h = '<div class="rv-card"><div class="rv-head"><div><div style="font-size:22px;font-weight:700">' + esc(j.name) + '</div><div class="rv-sub">' + esc(j.role) + ' · ' + nice(j.from) + ' to ' + nice(j.to) + ' · built ' + new Date(j.built).toLocaleString('en-AU', { timeZone: TZ, day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) + '</div></div>' +
       '<button type="button" class="chip rv-noprint" id="rvPrint">Print or save as PDF</button></div></div>';
     if (late.length) h += '<div class="rv-note">Some records only started part-way through this period: ' + late.map(function (m) { return esc(m.label.toLowerCase()) + ' from ' + nice(m.since); }).join(', ') + '. Earlier months show none because they weren\'t tracked, not because nothing happened.</div>';
