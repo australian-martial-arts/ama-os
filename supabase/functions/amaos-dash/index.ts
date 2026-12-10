@@ -442,6 +442,15 @@ Deno.serve(async (req) => {
       return json({ ok: true, ...(await refresh(String(rb.what ?? ""), String(rb.school ?? ""))) });
     }
     if (new URL(req.url).searchParams.get("pin") === "1") { tag = "pin"; const P = await import("../_shared/staffpin.ts"); return json(await P.pinPublic(await req.json().catch(() => ({})))); } // 9 Dec 2026: /pin/ page, a one-time link
+    { // 10 Dec 2026 (Tate): Matside asks for this week's lessons on the signed-in person's shifts (act mscurr: op mine, or op get + id)
+      const cm = req.method === "POST" ? await req.clone().json().catch(() => ({})) as Record<string, unknown> : {};
+      if (cm.act === "mscurr") { tag = "mscurr";
+        const u = await getUser(req.headers.get("authorization") ?? ""); if (!u) return json({ ok: false, error: "Sign in to Matside again." }, 401);
+        const C = await import("../_shared/currmine.ts");
+        return json(await C.matsideCurriculum(u.id, cm, async (st) => HUB_PREVIEW.includes(st.name.split(" ")[0].toLowerCase()) ||
+          (await sql`select 1 from ama_os.permissions where email = ${st.email} and perm in ('s.curr', 'admin')`.catch(() => [])).length > 0));
+      }
+    }
     const g = await requireStaff(req);
     if (!g.staff) {
       // 10 Dec 2026 (Tate): Matside saves an instructor's own private-lesson times with its own sign-in (not an AMA OS staff

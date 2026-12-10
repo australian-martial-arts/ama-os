@@ -28,11 +28,11 @@ async function timetable(school: string, from: string, to: string) {
   }).catch((e) => { console.error("curr timetable", school, String(e).slice(0, 120)); return null; });
 }
 
-export async function myCurriculum(me: { email?: string; name?: string }) {
+export async function myCurriculum(me: { email?: string; name?: string }, uid: string | null = null) {
   const st = await sql`select phone, email from ama_os.staff where email = ${s(me.email)} limit 1`;
   if (!st.length) return { ok: true, linked: false, shifts: [] };
   const now = new Date(), from = ymd(now), to = ymd(new Date(now.getTime() + 7 * 864e5));
-  const rows = await sql`select start_at, end_at, area, location, notes from ama_ms.ms_my_shifts(null, ${s(st[0].phone)}, ${s(st[0].email)},
+  const rows = await sql`select start_at, end_at, area, location, notes from ama_ms.ms_my_shifts(${uid}::uuid, ${s(st[0].phone)}, ${s(st[0].email)},
     (${from}::date)::timestamp at time zone ${TZ}, (${to}::date)::timestamp at time zone ${TZ})`;
   const tts: Record<string, Promise<Awaited<ReturnType<typeof timetable>>>> = {};
   const shifts = [];
@@ -53,5 +53,25 @@ export async function myCurriculum(me: { email?: string; name?: string }) {
     const w = weekOf(day);
     shifts.push({ day, label: dayOf(a), when: hm(a) + "–" + hm(b), school, area, progs, classes, guess, week: w < 1 ? 1 : ((w - 1) % 52) + 1, early: w < 1 });
   }
-  return { ok: true, linked: true, shifts };
+  // each shift's lessons (id and title), so a caller without the curriculum index (Matside) can show them
+  const need = [...new Set(shifts.flatMap((x) => x.progs.map((p) => p + "|" + x.week)))];
+  const L = need.length ? await sql`select id, programme, week, title from ama_os.instr_course where kind = 'lesson' and (programme || '|' || week) = any(${need})` : [];
+  return { ok: true, linked: true, shifts: shifts.map((x) => ({ ...x, lessons: x.progs.map((p) => L.find((l) => l.programme === p && Number(l.week) === x.week)).filter(Boolean)
+    .map((l) => ({ id: Number(l!.id), programme: s(l!.programme), week: Number(l!.week), title: s(l!.title) })) })) };
+}
+
+/** 10 Dec 2026 (Tate): Matside (its own sign-in): this week's lessons for their shifts, and one lesson's text. Same preview rule as AMA OS. */
+export async function matsideCurriculum(uid: string, body: Record<string, unknown>, allowed: (st: { email: string; name: string }) => Promise<boolean>) {
+  const em = s((await sql`select ama_ms.ms_staff_of(${uid}::uuid) as e`)[0]?.e);
+  const st = em ? await sql`select email, name from ama_os.staff where email = ${em} and active` : [];
+  if (!st.length) return { ok: false, error: "AMA OS couldn't match your Matside account to AMA staff (by mobile or email)." };
+  const me = { email: s(st[0].email), name: s(st[0].name) };
+  if (!(await allowed(me))) return { ok: false, off: true, error: "The curriculum isn't switched on for you yet." };
+  if (body.op === "get") {
+    const r = await sql`select id, programme, kind, month, week, title, body from ama_os.instr_course where id = ${Number(body.id) || 0}`;
+    if (!r.length) return { ok: false, error: "Not found." };
+    await sql`insert into ama_os.instr_course_views (email, name, item) values (${me.email}, ${me.name + " (Matside)"}, ${r[0].id})`.catch(() => {});
+    return { ok: true, item: r[0] };
+  }
+  return await myCurriculum(me, uid);
 }
