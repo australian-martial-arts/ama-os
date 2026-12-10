@@ -457,7 +457,8 @@ export async function acrossAma(email: string, key: string) {
   if (!e && m9.length !== 9) return [];
   const r = await sql`select m.source, m.data from ama_os.mirror m where m.source = any(${SYSTEMS.map((x) => x.src)}) and exists (select 1 from jsonb_each_text(m.data) x where
       (${e} <> '' and x.key ilike '%email%' and lower(trim(x.value)) = ${e}) or (${m9.length === 9} and (x.key ilike '%mobile%' or x.key ilike '%phone%') and right(regexp_replace(x.value, '[^0-9]', '', 'g'), 9) = ${m9})) limit 120`;
-  const out: Record<string, { sys: string; screen: string; items: { when: string; what: string; status: string; t: number }[] }> = {};
+  const out: Record<string, { sys: string; screen: string; items: { when: string; what: string; status: string; t: number; detail: string[][] }[] }> = {};
+  const SKIP = /^(_|contact id|opportunity id|checklist|extras|key|row|mobile|phone|email|parent mobile|agreement pdf|link|signature|ip|user agent)/i;
   for (const x of r) {
     const S = SYSTEMS.find((y) => y.src === s(x.source)); if (!S) continue; const d = x.data as Row;
     const who = pick(d, ["Child", "Student", "Students", "Student name", "Student who joined", "Children", "Kids"]);
@@ -466,7 +467,9 @@ export async function acrossAma(email: string, key: string) {
     const extra = pick(d, ["Package", "Class", "Program", "Programme", "Type", "Reason", "Items", "Location", "School", "Summary", "Current membership", "Instructor"]);
     const t = new Date(when).getTime() || 0;
     const g = out[S.sys] = out[S.sys] || { sys: S.sys, screen: S.screen, items: [] };
-    if (g.items.length < 6) g.items.push({ when: dmy(when), what: [who, extra].filter(Boolean).join(" · ").slice(0, 140), status: status.slice(0, 60), t });
+    const detail = Object.entries(d).filter(([k, v]) => !SKIP.test(k) && v !== null && v !== undefined && s((v as Row)?.$date ?? v).trim() !== "" && s(v).length < 400)
+      .slice(0, 16).map(([k, v]) => [k, (v as Row)?.$date ? dmy(s((v as Row).$date)) : s(v).slice(0, 200)]);
+    if (g.items.length < 6) g.items.push({ when: dmy(when), what: [who, extra].filter(Boolean).join(" · ").slice(0, 140), status: status.slice(0, 60), t, detail });
   }
   return Object.values(out).map((g) => ({ ...g, items: g.items.sort((a, b) => b.t - a.t) }));
 }

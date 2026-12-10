@@ -152,7 +152,7 @@ export async function trialsFromGhl(rec: { followup: Record<string, unknown>[]; 
   Object.values(fu).forEach((r) => { const id = String(r["Event ID"]); if (id.charAt(0) !== "W") return;
     const at = new Date(String(r["Reported at"] || r["Trial date"] || "")).getTime(); if (!at || at < showFrom || at >= showTo) return;
     const wcid = String(r["Contact ID"] ?? "");
-    trials.push({ t: at, id, cid: wcid, src: "", day: dayText(at), time: timeText(at), loc: String(r["Location"] ?? ""), who: String(r["Child"] || r["Parent"] || ""), cls: "Walk-in (no trial booked)", num: wcid ? num(wcid, ymd(at)) : "", past: true,
+    trials.push({ t: at, id, cid: wcid, src: "", day: dayText(at), time: timeText(at), loc: String(r["Location"] ?? ""), who: String(r["Child"] || r["Parent"] || ""), cls: "Recommendation only, no trial booked" + (String(r["Reported by"] ?? "").trim() ? " (sent by " + String(r["Reported by"]).trim().split(" ")[0] + ")" : ""), num: wcid ? num(wcid, ymd(at)) : "", past: true,
       status: rec.enrolledCids.has(String(r["Contact ID"] ?? "")) ? "Enrolled" : "Rec sent", walkin: true } as never); });
   return trials.sort((a, b) => a.t - b.t);
 }

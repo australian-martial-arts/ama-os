@@ -194,8 +194,12 @@
       if ((f.need || []).length) h += '<div class="em-card need"><h4>Open for this family</h4>' + f.need.map(function (n) { return '<div class="k">' + esc(n) + '</div>'; }).join('') + '</div>';
     } else if (S.fam === null) h += '<div class="em-card"><h4>AMA family</h4><small>No AMA family matches ' + esc(S.th.email || 'this address') + '. It may be a new enquiry or a supplier.</small></div>';
     // Everything this family has across AMA's systems, each a tap away (trials, joining, parties, private lessons, camp, holds...)
-    if (S.links && S.links.length) h += '<div class="em-card"><h4>Across AMA</h4>' + S.links.map(function (g) { return '<div class="k"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b>' + esc(g.sys) + '</b><button type="button" class="chip" data-go="' + esc(g.screen) + '" style="padding:3px 10px">Open</button></div>' +
-      g.items.slice(0, 3).map(function (it) { return '<small style="display:block">' + esc([it.when, it.what, it.status].filter(Boolean).join(' · ')) + '</small>'; }).join('') + (g.items.length > 3 ? '<small>+ ' + (g.items.length - 3) + ' more</small>' : '') + '</div>'; }).join('') + '</div>';
+    // Tap a record to see it all here; the list button goes to that system's screen (the record is in that list).
+    if (S.links && S.links.length) h += '<div class="em-card"><h4>Across AMA</h4><small style="display:block;margin:-4px 0 6px">Tap a line to see the whole record.</small>' + S.links.map(function (g, gi) { return '<div class="k"><b>' + esc(g.sys) + '</b>' +
+      g.items.map(function (it, ii) { var k = gi + '_' + ii, op = S.linkOpen === k; return '<div data-lk="' + k + '" style="cursor:pointer;padding:3px 0"><small style="display:block">' + (op ? '▾ ' : '▸ ') + esc([it.when, it.what, it.status].filter(Boolean).join(' · ')) + '</small>' +
+        (op ? '<div style="background:rgba(0,0,0,.03);border-radius:8px;padding:6px 8px;margin:4px 0;font-size:12.5px">' + (it.detail || []).map(function (kv) { return '<div><span style="color:#777">' + esc(kv[0]) + ':</span> ' + esc(kv[1]) + '</div>'; }).join('') + '</div>' : '') + '</div>'; }).join('') +
+      (g.screen ? '<button type="button" class="chip" data-go="' + esc(g.screen) + '" style="padding:3px 10px;margin-top:4px">Go to the ' + esc(g.sys.replace(/^Mentioned in the email: /, '')) + ' screen</button>' : '') + '</div>'; }).join('') +
+      (f && f.key ? '<div class="acts"><button type="button" class="chip" id="emFam2">Everything on their family page</button></div>' : '') + '</div>';
     h += '<div class="em-card"><h4>What it\'s about</h4>';
     if (!I) h += '<small>Reading the email…</small>';
     else if (I.error) h += '<small>' + esc(I.error) + '</small>';
@@ -234,6 +238,8 @@
     Array.prototype.forEach.call(el.querySelectorAll('[data-quick]'), function (b) { b.onclick = function () { var q = I.quick[+b.dataset.quick]; S.compose = null; startReply(fill(q.text) + sig()); }; });
     if (W && W.replying) el.insertAdjacentHTML('afterbegin', '<div class="em-card" style="border-color:#b3261e"><b style="color:#b3261e">' + esc(W.replying) + ' is replying to this right now.</b><br><small>Check with them before you reply too.</small></div>');
     var ob = el.querySelector('#emOther'); if (ob) ob.onclick = function () { var d = S.other; S.compose = { to: d.to, cc: d.cc, subject: d.subject, body: d.body, threadId: d.threadId, inReplyTo: d.inReplyTo, refs: d.refs, draftId: d.draftId, savedAt: d.at, by: d.by }; S.other = null; drawThread(); var c = S.el.querySelector('#emCmp'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+    Array.prototype.forEach.call(el.querySelectorAll('[data-lk]'), function (r) { r.onclick = function () { S.linkOpen = S.linkOpen === r.dataset.lk ? '' : r.dataset.lk; drawSide(); }; });
+    var f2 = el.querySelector('#emFam2'); if (f2) f2.onclick = function () { if (window.AMAOS_OPEN_FAMILY) window.AMAOS_OPEN_FAMILY(f.key); };
     Array.prototype.forEach.call(el.querySelectorAll('[data-go]'), function (b) { b.onclick = function () { if (window.AMAOS_GO) window.AMAOS_GO(b.dataset.go); }; });
     var su = el.querySelector('#emSugUse'); if (su) su.onclick = function () { S.compose = null; startReply(S.sug.text); };
     var sn = el.querySelector('#emSugNew'); if (sn) sn.onclick = function () { var id = S.th.id; S.sug = { busy: true }; drawSide(); API({ op: 'draft', id: id }).then(function (r) { if (S.open !== id) return; S.sug = r && r.ok ? { text: r.text } : { error: (r && r.error) || 'The AI didn\'t answer.' }; drawSide(); }); };
