@@ -333,6 +333,7 @@ async function refresh(what: string, school: string) {
   if (what === "email") { try { const F = await import("../_shared/fixups.ts"); await F.runFixups(); } catch (e) { console.log("fixups " + String(e).slice(0, 100)); }
     try { await selfCheck(); } catch (e) { console.log("selfcheck " + String(e).slice(0, 100)); }
     try { const HF = await import("../_shared/holdflow.ts"); const r = await HF.holdTick(); if (r.length) console.log("holds: " + r.join(" | ").slice(0, 900)); } catch (e) { console.log("holdflow " + String(e).slice(0, 200)); } // 11 Dec 2026: hold texts and emails
+    try { const CF = await import("../_shared/cxflow.ts"); const r = await CF.cxTick(); if (r.length) console.log("cancels: " + r.join(" | ").slice(0, 900)); } catch (e) { console.log("cxflow " + String(e).slice(0, 200)); } // 11 Dec 2026: cancellation texts and emails
     const W = await import("../_shared/emailwork.ts"); return await W.emailScan(); } // 10 Dec 2026: the info@ queue, every 5 minutes
   if (what === "efc") return await pullSchool(EFC_SCHOOLS.includes(school) ? school : "Marrickville");
   if (what === "hubwarm") {
@@ -1079,6 +1080,21 @@ Deno.serve(async (req) => {
       if (NATIVE.wave1 && kind === "reqact") { const r = await requestAction(body, { name: String(me.name) }); if (r) { if (r.ok) await askHubToCopy(me.name); await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, ${"reqact " + String(body.act) + " (native)"}, ${sql.json({ body, ok: r.ok } as never)})`; return json(r); } }
       // 11 Dec 2026 (Mark): once AMA OS owns the hold messages (Automations: hold_care), approving, declining, resending and
       // extending holds run here too, and AMA OS sends what follows. Until then they stay with the hub (which sends them).
+      // 11 Dec 2026 (Mark): cancellations the same way, once AMA OS owns their messages (Automations: cancel_care)
+      if (kind === "cxapprove" || kind === "cancel" || (kind === "cxaction" && String(body.act) === "resend")) {
+        const SD = await import("../_shared/send.ts");
+        if (await SD.owns("cancels")) {
+          const CF = await import("../_shared/cxflow.ts"), who = { name: String(me.name), first: me.first, role: String(me.role) };
+          let r: Record<string, unknown>;
+          if (kind === "cxapprove") r = await CF.cxDecide(who, body);
+          else if (kind === "cxaction") r = await CF.cxResend(who, String(body.id ?? ""));
+          else { const hr = String((await sql`select coalesce(hub_role, '') as r from ama_os.staff where email = ${me.email}`)[0]?.r ?? "").toLowerCase();
+            r = await CF.cxLogNew(who, body, ["admin", "head", "owner", "full"].includes(hr) || ["mark", "sarah", "hakan", "ridvan", "busra"].includes(me.first)); }
+          if (r.ok) await askHubToCopy(me.name);
+          await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, ${kind + " " + String(body.act ?? "") + " (native)"}, ${sql.json({ id: body.id ?? r.id, ok: r.ok, error: r.error ?? null } as never)})`;
+          return json(r);
+        }
+      }
       if (kind === "holdnew") { // 11 Dec 2026 (Mark): the hold request form inside AMA OS
         const SD = await import("../_shared/send.ts");
         if (!(await SD.owns("holds"))) return json({ ok: false, useOld: true, error: "Holds still run through the hub today, so please use the old hold form for now." });

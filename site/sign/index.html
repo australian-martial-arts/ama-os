@@ -49,22 +49,27 @@ canvas{display:block;width:100%;height:180px;border-radius:12px}
     .then((r) => r.json()).catch(() => ({ ok: false, error: 'We could not reach AMA. Please check your connection and try again.' }));
   const msg = (h) => { app.innerHTML = '<div class="card">' + h + '</div>'; };
   const row = (k, v) => v ? '<tr><td class="k">' + esc(k) + '</td><td>' + esc(v) + '</td></tr>' : '';
+  const CX = (d) => d.kind === 'cancel';
+  const title = (d) => CX(d) ? 'Membership cancellation' : 'Membership hold ' + (d.ext ? 'extension ' : '') + 'agreement';
   function table(d) {
+    if (CX(d)) return '<table>' + row('Account holder', d.holder) + row('Students', d.students) + row('School', d.location) + row('Reason', d.reason) + row('What you told us', d.words) +
+      row('Options discussed', d.offered ? d.offered + ' (declined)' : '') + row('Spoke with', d.staff) + row('Notice starts', d.noticeFrom) + row('Payments continue until', d.noticeEnds) +
+      row('Last class', d.lastClass) + row('Uniform or equipment', d.uniform) + '</table>';
     return '<table>' + row('Account holder', d.holder) + row('Students', d.students) + row('School', d.location) + row('Reason', d.reason + (d.detail ? ' - ' + d.detail : '')) +
       row('What you told us', d.words) + row('Spoke with', d.staff) + row('Extension of hold', d.ext) + row(d.ext ? 'Extension starts' : 'Hold starts', d.start) +
       row('Hold ends and billing restarts', d.end) + row('Length', d.weeks ? d.weeks + ' weeks' : '') + row('Medical certificate', d.certificate) + '</table>';
   }
   function signed(d, note) {
-    msg('<div class="done"><div class="tick">&#10003;</div><h1>Thank you, ' + esc(d.first || '') + '</h1><p class="sub">Your hold ' + (d.ext ? 'extension ' : '') + 'agreement (' + esc(d.id) + ') is signed' + (d.signedAt ? ' (' + esc(d.signedAt) + ')' : '') + '.</p>' +
+    msg('<div class="done"><div class="tick">&#10003;</div><h1>Thank you, ' + esc(d.first || '') + '</h1><p class="sub">Your ' + (CX(d) ? 'cancellation' : 'hold ' + (d.ext ? 'extension ' : '') + 'agreement') + ' (' + esc(d.id) + ') is signed' + (d.signedAt ? ' (' + esc(d.signedAt) + ')' : '') + '.</p>' +
       '<p class="muted">' + esc(note || 'We have emailed you a copy for your records.') + '</p><p class="muted">Questions? Call us on 02 9569 1943.</p></div>');
   }
   function form(d) {
-    app.innerHTML = '<div class="card"><h1>Membership hold ' + (d.ext ? 'extension ' : '') + 'agreement</h1><p class="sub">Ref ' + esc(d.id) + '. Please check the details, then sign below.</p>' + table(d) + '</div>' +
-      '<div class="card"><div class="terms"><b>Terms</b><br>' + esc(d.terms) + '</div>' +
-      '<label class="ck"><input type="checkbox" id="agree"><span>I agree to the hold and the dates and terms shown above.</span></label>' +
+    app.innerHTML = '<div class="card"><h1>' + title(d) + '</h1><p class="sub">Ref ' + esc(d.id) + '. Please check the details, then sign below.</p>' + table(d) + '</div>' +
+      '<div class="card"><div class="terms"><b>' + (CX(d) ? 'Membership terms' : 'Terms') + '</b><br>' + esc(d.terms) + '</div>' +
+      '<label class="ck"><input type="checkbox" id="agree"><span>' + (CX(d) ? 'I confirm this is my notice to cancel the membership above, and I agree to the dates and terms shown.' : 'I agree to the hold and the dates and terms shown above.') + '</span></label>' +
       '<label class="f" for="nm">Your full name</label><input class="t" id="nm" autocomplete="name" value="' + esc(d.holder) + '">' +
       '<label class="f">Sign in the box</label><div class="pad"><canvas id="cv"></canvas><button class="clear" id="clr" type="button">Clear</button></div><p class="hint">Use your finger or mouse.</p>' +
-      '<button class="btn" id="go">Sign the agreement</button><p class="err" id="err"></p>' +
+      '<button class="btn" id="go">' + (CX(d) ? 'Sign and confirm' : 'Sign the agreement') + '</button><p class="err" id="err"></p>' +
       '<p class="muted">If any of these details are incorrect, please call us on 02 9569 1943 before signing.</p></div>';
     const cv = document.getElementById('cv'), ctx = cv.getContext('2d'); let drawn = 0, down = false, last = null;
     const size = () => { const r = cv.getBoundingClientRect(), k = window.devicePixelRatio || 1; cv.width = r.width * k; cv.height = r.height * k; ctx.setTransform(k, 0, 0, k, 0, 0); ctx.lineWidth = 2.4; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#111'; drawn = 0; };
@@ -83,7 +88,7 @@ canvas{display:block;width:100%;height:180px;border-radius:12px}
       go.disabled = true; go.textContent = 'Signing...';
       const r = await call({ act: 'sign', agree: true, name, sig: out.toDataURL('image/png') });
       if (r && r.ok) { signed(r.doc || d, r.already ? 'This agreement was already signed. We have a copy on file.' : (r.emailed ? 'We have emailed you a copy for your records.' : 'We have saved your signed copy and will email it to you.')); window.scrollTo(0, 0); return; }
-      go.disabled = false; go.textContent = 'Sign the agreement'; err.textContent = (r && r.error) || 'Something went wrong. Please try again.';
+      go.disabled = false; go.textContent = CX(d) ? 'Sign and confirm' : 'Sign the agreement'; err.textContent = (r && r.error) || 'Something went wrong. Please try again.';
     };
   }
   if (!t) { msg('<h1>Link not valid</h1><p class="muted">This link is not valid. Please call us on 02 9569 1943.</p>'); return; }

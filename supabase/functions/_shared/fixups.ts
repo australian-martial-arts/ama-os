@@ -17,6 +17,11 @@ async function ghl(method: string, path: string, body?: unknown): Promise<Row> {
 const cidOf = async (e164: string) => s(((await ghl("GET", "/contacts/search/duplicate?locationId=" + LOC + "&number=" + encodeURIComponent(e164))).contact as Row)?.id);
 
 export async function runFixups() {
+  // 11 Dec 2026 10:18am: Mark OK'd the hold reminder-to-sign wording in chat ("yes good"), so it is switched on (once)
+  if (!(await sql`select 1 from ama_os.cache where key = 'fix_hold_remind_on_1'`).length) {
+    await sql`update ama_os.settings set value = 'on', set_by = 'Mark (OK in chat, 11 Dec 10:18am)', set_at = now() where key = 'hold_remind'`;
+    await sql`insert into ama_os.cache (key, data, at) values ('fix_hold_remind_on_1', ${sql.json({ done: true } as never)}, now()) on conflict (key) do nothing`;
+  }
   const name = "fix_kriz_poudel_1";
   if ((await sql`select 1 from ama_os.cache where key = ${name}`).length) return { done: true };
   const log: string[] = [];

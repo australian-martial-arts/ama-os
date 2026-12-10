@@ -141,9 +141,19 @@ export async function deliver(key: string, m: Msg, run: () => Promise<string>): 
 }
 
 /** Who gets each staff alert (ama_os.alert_routes): first names, plus the staff member who logged it when that route says so. */
-export async function routeTo(kind: string, logger = ""): Promise<string[]> {
-  const r = await sql`select people, logger from ama_os.alert_routes where kind = ${kind}`;
+// the hub's per-day school lists (TRIALCHECK_TO), for alerts that go to "the staff at that school that day"
+const SCHOOL_DAY: Record<string, Record<string, string[]>> = {
+  Mon: { Marrickville: ["mady"], Sydenham: ["busra"], Auburn: ["bianca"], Sylvania: ["phu"] },
+  Tue: { Concord: ["mady"], Marrickville: ["bianca"], Sydenham: ["phu"], Sylvania: ["phu"] },
+  Wed: { Marrickville: ["mady"], Sydenham: ["tate"], Sylvania: ["phu"] },
+  Thu: { Concord: ["mady"], Marrickville: ["sarah"], Sydenham: ["phu"], Sylvania: ["phu"] },
+  Fri: { Auburn: ["bianca"], Marrickville: ["tate"], Concord: ["mady"], Sylvania: ["phu"] },
+  Sat: { Marrickville: ["tate"], Sylvania: ["phu"] },
+  Sun: { Marrickville: ["bianca"], Sylvania: ["phu"] } };
+export async function routeTo(kind: string, logger = "", school?: { loc: string; ymd: string }): Promise<string[]> {
+  const r = await sql`select people, logger, coalesce(school_day, false) as school_day from ama_os.alert_routes where kind = ${kind}`;
   const out = ((r[0]?.people ?? []) as string[]).map((x) => s(x).toLowerCase());
+  if (r[0]?.school_day && school?.ymd) { const wd = new Intl.DateTimeFormat("en-AU", { timeZone: "UTC", weekday: "short" }).format(new Date(school.ymd + "T00:00:00Z")).slice(0, 3); out.push(...(SCHOOL_DAY[wd]?.[school.loc] ?? [])); }
   const lg = s(logger).toLowerCase().split(/\s+/)[0];
   if (r[0]?.logger && lg && lg !== "the") out.push(lg);
   return [...new Set(out.filter(Boolean))];

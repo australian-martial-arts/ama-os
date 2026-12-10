@@ -111,7 +111,7 @@ Deno.serve(async (req) => {
       await tx`insert into ama_os.mirror_runs (source, rows, cols, note) values (${source}, ${clean.length}, ${cols}, ${[staff ? staff + " staff" : "", imp[0].n ? imp[0].n + " records" : ""].filter(Boolean).join(", ") || null})`;
     });
     // 11 Dec 2026: a change to a hold made in the hub (a YES/NO text reply, its signing page) gets its texts and emails from AMA OS straight away
-    if (source === "Holds") { const p = import("../_shared/holdflow.ts").then((H) => H.holdTick()).catch((e) => console.log("holdflow " + e));
+    if (source === "Holds" || source === "Cancellations") { const p = (source === "Holds" ? import("../_shared/holdflow.ts").then((H) => H.holdTick()) : import("../_shared/cxflow.ts").then((C) => C.cxTick())).catch((e) => console.log("flow " + e));
       const rt = (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime; if (rt) rt.waitUntil(p); }
     return json({ ok: true, source, rows: clean.length, staff });
   } catch (e) {
