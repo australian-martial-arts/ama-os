@@ -7,13 +7,22 @@ import { starsEfcTick } from "../_shared/stars.ts";
 import { famPhotos, photosFor, syncPhotos } from "../_shared/photos.ts";
 import { AU } from "../_shared/au.ts";
 import { closedList, coverList, coverSet, extraTime, payWeek, staffTab, leaveAct, leaveApprovalItems, leaveScreen, RAW1, rosterWeek, shiftDelete, shiftSave, shiftsList } from "../_shared/deputy.ts";
-import { can, cors, effectivePerms, PERMS, requireStaff, sql } from "../_shared/amaos.ts";
+import { can, cors, effectivePerms, getUser, PERMS, requireStaff, sql } from "../_shared/amaos.ts";
 import { ghlConnected, ghlMediaList, ghlProbe, lastMessages, trialsFromGhl } from "../_shared/ghl.ts";
 import { membersSaved, pullSchool, SCHOOLS as EFC_SCHOOLS } from "../_shared/efc.ts";
 import { sha256 } from "../_shared/amaos.ts";
 import { holdAction, holdList } from "../_shared/holds.ts";
 import { cancelAction, newMemberAction, trialCheckSave } from "../_shared/native.ts";
-import { absentList, cancelList, chaseList, privateList, stockItem, stockList, stockMove, cancelSent, newMemberList, referralList, requestAction, requestList, tab, day } from "../_shared/wave1.ts";
+import { absentList, cancelList, chaseList, stockItem, stockList, stockMove, cancelSent, newMemberList, referralList, requestAction, requestList, tab, day } from "../_shared/wave1.ts";
+import { pvList, pvSaveAvail, pvBook, pvStatus, pvAddInstructor, pvImport, pvMine, pvSaveMine } from "../_shared/privates.ts";
+// 10 Dec 2026: My availability (Instructor Hub) comes from the hub for parties, camps and events; its private-lesson part is AMA OS's own
+const PV_ALL = false; // 10 Dec 2026: true once the hub's private-lesson screen is closed (Code.gs PV.moved), at the same moment
+async function pvMyavail(kind: string, on: boolean, out: Record<string, unknown>, name: string) {
+  if (kind !== "myavail" || !on || !out || !out.ok || !(out.can as Record<string, unknown> | undefined)?.privates) return out;
+  const mine = await pvMine({ name }).catch(() => null), o = { ...out }; delete o.pv; delete o.pvErr;
+  if (mine) o.pv = mine; else o.pvErr = "You are signed off for private lessons. Ask Busra to add you to the private lesson instructor list.";
+  return o;
+}
 import { dropSub, mySubs, notify, pushPublicKey, saveSub } from "../_shared/push.ts";
 import { whoAmI } from "../_shared/me.ts";
 import { approvalList, followupDone, followupList, hubReqList, printList, replyDone, replyList, replyUndo } from "../_shared/wave2.ts";
@@ -63,7 +72,7 @@ const HUB_PREVIEW = ["mark", "tate"], HUB_KINDS = ["eospending", "eosreply", "ap
 // 7 Dec 2026 (Mark): every remaining staff action can open from AMA OS (still run by the hub, preview logins only until Friday)
 // 7 Dec 2026 (Mark): flows that now run natively in AMA OS. Switched on only once the hub copies AMA OS changes back (outbox) and pushes its Holds tab every 5 minutes.
 const FAMILY_ALL = true; // 9 Dec 2026: the family page built by AMA OS is on for Mark and Tate first; everyone once Mark has checked it
-const NATIVE: Record<string, boolean> = { upclass: true, stuinfo: true, winback: true, exec: true, reclast: true, shopsales: true, hubinfo: true, ionb: true, partners: true, moves: true, family: true, stockwrite: true, misc: true, parties: true, staffcfg: true, call24: true, trialremove: true, efcatt: true, holds: true, cancels: true, newmembers: true, trials: true, wave1: true, cxlists: true, abs: true, chase: true, stock: true, pv: true, followups: true, approvals: true, replies: true, requests2: true, myday: true, leave: true, shifts: true, deputywrite: true, roster: true, leavescreen: true, cover: true, paystaff: true, payweek: true, mywork: true, trialreads: true, trialff: true, trialbook: true, history: true, cxreads: true, holdreport: true, chaseact: true, liveatt: true }; // liveatt on 8 Dec 2026 ~6:40pm: same classes, people, check-in times and regulars as the hub at Marrickville and Sydenham (3 past regulars no longer enrolled show without a programme tag) // holdreport on 8 Dec 2026 ~6:05pm: 37 holds, same stages, back-in-class and contacts as the hub; attendance from AMA OS's own EFC copy (the hub's EFC students tab was last pulled 11 Jun) // cxreads on 8 Dec 2026 ~6pm: cancellations done (72, same order and text) and the family lookup checked identical // history on 8 Dec 2026 ~5:45pm: hold/cancel history (74 cancels, 48 holds, by month) and membership changes checked identical (after the June/July/Sept fix) // trialreads on 8 Dec 2026 ~5:30pm: booking form classes (49), why options, free times (22 days) and trial details checked identical to the hub // 8 Dec 2026 ~5:15pm: cover suggestions, Staff tab, pay week (identical HTML) and My work built in AMA OS and checked against the hub (My work counts shifts from Deputy) // leavescreen on 8 Dec 2026 4:25pm: leave screen and closed dates checked identical to the hub (22 leave items incl. usual shifts, 21 closed dates) // roster on 8 Dec 2026 4:15pm: checked identical to the hub (96 shifts, staff, areas, schools) // shifts on 8 Dec 2026 4:05pm: extra shifts list read by AMA OS (Shift offers tab + Deputy open shifts), checked identical to the hub (schools, open shifts, offers, units, people) // leave on 8 Dec 2026 3:40pm: Approvals reads leave and cover from Deputy itself, checked identical to the hub (7 items, same order and wording) // myday on 8 Dec 2026 ~12pm: checked identical to the hub for Mark (11 lists, same counts, 249 cards in the same order, same desk tasks) // replies + print/hub request lists on 8 Dec 2026 ~10:20am, checked identical (2 enquiries, 1 hub request, 0 print requests) // followups + approvals on 8 Dec 2026 ~9:30am, checked identical to the hub (48 families + missing days; 8 approvals) // stock on 7 Dec 2026 9:33pm, checked identical // chase on 7 Dec 2026 9:25pm, checked identical to the hub (17 families, order, replies, joining-form list) // abs on 7 Dec 2026 9:15pm, checked identical to the hub (438 families, groups, replies, order) // cxlists on 7 Dec 2026 9pm, checked identical to the hub // wave1 on 7 Dec 2026 8:50pm, checked identical to the hub (Mark and Tate, and anyone Mark switches on) // on 7 Dec 2026 (hub v562 copies changes back); Mark and Tate only until Friday
+const NATIVE: Record<string, boolean> = { upclass: true, stuinfo: true, winback: true, exec: true, reclast: true, shopsales: true, hubinfo: true, ionb: true, partners: true, moves: true, family: true, stockwrite: true, misc: true, parties: true, staffcfg: true, call24: true, trialremove: true, efcatt: true, holds: true, cancels: true, newmembers: true, trials: true, wave1: true, cxlists: true, abs: true, chase: true, stock: true, pv: true, pvdb: true, followups: true, approvals: true, replies: true, requests2: true, myday: true, leave: true, shifts: true, deputywrite: true, roster: true, leavescreen: true, cover: true, paystaff: true, payweek: true, mywork: true, trialreads: true, trialff: true, trialbook: true, history: true, cxreads: true, holdreport: true, chaseact: true, liveatt: true }; // liveatt on 8 Dec 2026 ~6:40pm: same classes, people, check-in times and regulars as the hub at Marrickville and Sydenham (3 past regulars no longer enrolled show without a programme tag) // holdreport on 8 Dec 2026 ~6:05pm: 37 holds, same stages, back-in-class and contacts as the hub; attendance from AMA OS's own EFC copy (the hub's EFC students tab was last pulled 11 Jun) // cxreads on 8 Dec 2026 ~6pm: cancellations done (72, same order and text) and the family lookup checked identical // history on 8 Dec 2026 ~5:45pm: hold/cancel history (74 cancels, 48 holds, by month) and membership changes checked identical (after the June/July/Sept fix) // trialreads on 8 Dec 2026 ~5:30pm: booking form classes (49), why options, free times (22 days) and trial details checked identical to the hub // 8 Dec 2026 ~5:15pm: cover suggestions, Staff tab, pay week (identical HTML) and My work built in AMA OS and checked against the hub (My work counts shifts from Deputy) // leavescreen on 8 Dec 2026 4:25pm: leave screen and closed dates checked identical to the hub (22 leave items incl. usual shifts, 21 closed dates) // roster on 8 Dec 2026 4:15pm: checked identical to the hub (96 shifts, staff, areas, schools) // shifts on 8 Dec 2026 4:05pm: extra shifts list read by AMA OS (Shift offers tab + Deputy open shifts), checked identical to the hub (schools, open shifts, offers, units, people) // leave on 8 Dec 2026 3:40pm: Approvals reads leave and cover from Deputy itself, checked identical to the hub (7 items, same order and wording) // myday on 8 Dec 2026 ~12pm: checked identical to the hub for Mark (11 lists, same counts, 249 cards in the same order, same desk tasks) // replies + print/hub request lists on 8 Dec 2026 ~10:20am, checked identical (2 enquiries, 1 hub request, 0 print requests) // followups + approvals on 8 Dec 2026 ~9:30am, checked identical to the hub (48 families + missing days; 8 approvals) // stock on 7 Dec 2026 9:33pm, checked identical // chase on 7 Dec 2026 9:25pm, checked identical to the hub (17 families, order, replies, joining-form list) // abs on 7 Dec 2026 9:15pm, checked identical to the hub (438 families, groups, replies, order) // cxlists on 7 Dec 2026 9pm, checked identical to the hub // wave1 on 7 Dec 2026 8:50pm, checked identical to the hub (Mark and Tate, and anyone Mark switches on) // on 7 Dec 2026 (hub v562 copies changes back); Mark and Tate only until Friday
 const HUB_READ_ACTS: Record<string, string[]> = { stars: ["cfg"], liveatt: ["day"], staff: ["me"], ppf: ["mine", "cal"], skills: ["mine", "queue"], myavail: ["get"] }; // other actions that only read, so a saved copy can be shown
 const HUB_LOOKUP: Record<string, string[]> = { stars: ["family"], ppf: ["get"], efcatt: ["members", "classes", "history"], camplink: [] }; // read-only look-ups that are not saved or logged
 const HUB_READ: Record<string, number> = { printreq: 300, efcchecks: 3600, efclive: 3600, efcuse: 3600, approvals: 900, mywork: 900, reqlist: 900, check: 600, trialopts: 21600, hubreq: 900, shifts: 900, failpay: 900, stars: 900, absvideo: 900, liveatt: 120, reflist: 900, partyhub: 600, pvlist: 900, camphub: 600, stocklist: 600, links: 3600, ihub: 600, staff: 900, ppf: 600, skills: 600, myavail: 600, epblist: 600, payroster: 300, payweek: 3600, payleave: 300, paycover: 300, paystaff: 600, holdlist: 600, cxlist: 600, cxsent: 900, chaselist: 600, followups: 600, replylist: 600, nmlist: 600, abslist: 600, gradelist: 900, evcal: 600, promo: 300, curr: 900 }; // seconds a saved copy may be shown
@@ -302,6 +311,8 @@ async function refresh(what: string, school: string) {
     // Screens never opened yet are seeded from the list below; screens with dates or schools are kept warm once opened.
     const h = Number(AU({ timeZone: "Australia/Sydney", hour: "numeric", hourCycle: "h23" }).format(new Date()));
     if (h < 7 || h > 21) return { skipped: "night" };
+    await import("../_shared/clockin.ts").then((C) => C.clockWarm()).catch((e) => console.log("clock warm " + String(e).slice(0, 120))); // 9 Dec 2026: the tablets' copy of today's roster
+    await import("../_shared/replace.ts").then((R) => R.replWarm()).catch((e) => console.log("repl warm " + String(e).slice(0, 120))); // 9 Dec 2026: Replacements' Deputy copy
     const t0 = Date.now(), done: string[] = [], failed: string[] = [];
     const ppl = (await sql`select name, phone, array(select perm from ama_os.permissions p where p.email = staff.email) as perms from ama_os.staff where active and coalesce(phone, '') <> ''`).map((p) => ({ name: String(p.name), phone: String(p.phone), perms: (p.perms ?? []) as string[], first: String(p.name).trim().split(/\s+/)[0].toLowerCase() })).filter((p) => HUB_PREVIEW.includes(p.first));
     const canK = (p: { perms: string[] }, kind: string) => { const need = kindScreens(kind, {}); return !(need && !need.some((id) => can(p, "s." + id))) && !(kind === "efcuse" && !can(p, "mgmt")); }; // 8 Dec 2026: permissions
@@ -427,8 +438,28 @@ Deno.serve(async (req) => {
       }
       return json({ ok: true, ...(await refresh(String(rb.what ?? ""), String(rb.school ?? ""))) });
     }
+    if (new URL(req.url).searchParams.get("pin") === "1") { tag = "pin"; const P = await import("../_shared/staffpin.ts"); return json(await P.pinPublic(await req.json().catch(() => ({})))); } // 9 Dec 2026: /pin/ page, a one-time link
     const g = await requireStaff(req);
-    if (!g.staff) return json({ ok: false, error: g.error }, g.status ?? 403);
+    if (!g.staff) {
+      // 10 Dec 2026 (Tate): Matside saves an instructor's own private-lesson times with its own sign-in (not an AMA OS staff
+      // sign-in). Only this one save; the instructor is worked out by ama_ms.ms_pv_whoami (the same match Matside uses to show
+      // the times), never taken from the request. Only the current month and the next month.
+      const mb = await req.clone().json().catch(() => ({})) as { act?: string; body?: { kind?: string; act?: string; month?: string; slots?: unknown } };
+      if (mb.act === "hub" && mb.body?.kind === "myavail" && mb.body?.act === "savepv") {
+        const u = await getUser(req.headers.get("authorization") ?? "");
+        const inst = u ? String((await sql`select ama_ms.ms_pv_whoami(${u.id}::uuid) as n`)[0]?.n ?? "") : "";
+        if (inst) {
+          const ym = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney", year: "numeric", month: "2-digit" }).format(d).slice(0, 7);
+          const now = new Date(), cur = ym(now), next = ym(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 15)));
+          const month = String(mb.body.month ?? "");
+          if (month !== cur && month !== next) return json({ ok: false, error: "You can change this month and next month." });
+          const r = await pvSaveAvail({ name: inst + " (Matside)" }, { instructor: inst, month, slots: mb.body.slots });
+          if (r.ok) await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${inst}, ${u?.email || u?.digits || ""}, 'instructor', 'privates my availability (Matside)', ${sql.json({ month, saved: (r as { saved?: number }).saved ?? 0 } as never)})`;
+          return json(r);
+        }
+      }
+      return json({ ok: false, error: g.error }, g.status ?? 403);
+    }
     const me = g.staff, money = can(me, "pay"), mgmt = can(me, "mgmt");
     const b = await req.json().catch(() => ({})) as { act?: string; q?: string };
     { const hb = (b as { body?: { kind?: unknown; act?: unknown } }).body; tag = String(b.act ?? "dash") + (hb && hb.kind ? ":" + String(hb.kind).slice(0, 30) + (hb.act ? "." + String(hb.act).slice(0, 20) : "") : "") + ((b as { fresh?: boolean }).fresh ? " fresh" : ""); }
@@ -531,10 +562,11 @@ Deno.serve(async (req) => {
     if (b.act === "repl") { // 9 Dec 2026 (Tate): Replacements (screen s.replace): offer a shift in Deputy to the teachers of one type
       if (!can(me, "s.replace")) return json({ ok: false, error: "Replacements isn't switched on for you. Ask Mark (Staff access)." }, 403);
       const R = await import("../_shared/replace.ts"), x = b as Record<string, unknown>, op = String(x.op ?? "home");
-      if (op === "home") return json(await R.replHome());
+      if (op === "home") return json(await R.replHome(!!x.fresh));
       if (op === "types") return json(await R.replTypes(me, x));
       if (op === "cfg") return json(await R.replCfg(me, x));
       if (op === "offer") return json(await R.replOffer(me, x));
+      if (op === "cancel") return json(await R.replCancel(me, x));
       return json({ ok: false, error: "Unknown." });
     }
     if (b.act === "migration") { // 8 Dec 2026 (Mark): the live progress bar at the top of AMA OS, Mark and Tate only
@@ -544,8 +576,26 @@ Deno.serve(async (req) => {
     }
     // 8 Dec 2026 (Tate): Staff access. Everyone's AMA OS permissions as ticks (ama_os.permissions); 'access' needed to see or change them.
     // accessset is the old hub on/off switch, kept for open pages: it now ticks 'hub'. Bianca gets nothing new (Mark).
-    if (b.act === "access" || b.act === "accessset" || b.act === "permset" || b.act === "signinset") {
+    if (b.act === "access" || b.act === "accessset" || b.act === "permset" || b.act === "signinset" || b.act === "staffadd" || b.act === "pinset" || b.act === "pinlink" || b.act === "pintext" || b.act === "depmissing" || b.act === "pinsmscfg") {
       if (!can(me, "access")) return json({ ok: false, error: "Only people with Staff access can change permissions." }, 403);
+      if (b.act === "pinsmscfg") { const P = await import("../_shared/staffpin.ts"); return json(await P.pinSmsCfg({ name: String(me.name), first: String(me.first ?? String(me.name).split(" ")[0]) }, b as unknown as Record<string, unknown>)); }
+      if (b.act === "pinset" || b.act === "pinlink" || b.act === "pintext" || b.act === "depmissing") { // 9 Dec 2026 (Tate): PINs and staff from Deputy
+        const P = await import("../_shared/staffpin.ts"), who = { name: String(me.name), login: String(me.login), role: String(me.role) }, x = b as unknown as Record<string, unknown>;
+        if (String(x.email ?? "").length && /^bianca/i.test(String((await sql`select name from ama_os.staff where email = ${String(x.email)}`)[0]?.name ?? ""))) return json({ ok: false, error: "Bianca stays read-only until Mark says." });
+        return json(b.act === "pinset" ? await P.pinSet(who, x) : b.act === "pinlink" ? await P.pinLink(who, x, String(req.headers.get("origin") ?? "")) : b.act === "pintext" ? await P.pinText(who, x) : await P.deputyMissing());
+      }
+      if (b.act === "staffadd") { // 9 Dec 2026 (Tate): add someone to the hub's Hub staff tab (the hub is still the master for staff); AMA OS picks them up from there
+        const c = b as { name?: string; mobile?: string; role?: string }, name = String(c.name ?? "").trim().replace(/\s+/g, " ").slice(0, 60), mob = String(c.mobile ?? "").replace(/\D/g, "");
+        const m9 = mob.slice(-9), role = ["instructor", "staff", "junior", "admin"].includes(String(c.role)) ? String(c.role) : "instructor";
+        if (!name) return json({ ok: false, error: "Type their name." });
+        if (!/^4\d{8}$/.test(m9) || !(mob.length === 9 || mob.length === 10 || mob.length === 11)) return json({ ok: false, error: "Type their mobile, e.g. 0412 345 678." });
+        const dup = await sql`select data->>'Name' as n from ama_os.mirror where source = 'Hub staff' and right(regexp_replace(coalesce(data->>'Mobile', ''), '\D', '', 'g'), 9) = ${m9} limit 1`;
+        if (dup.length) return json({ ok: false, error: "That mobile is already on Hub staff (" + String(dup[0].n) + ")." });
+        const pos = { instructor: "Instructor", staff: "", junior: "Junior Admin", admin: "Admin" }[role] ?? "";
+        await sql`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values ('Hub staff', ${"0" + m9}, 'Mobile', 'add', ${sql.json({ Name: name, Role: role, Position: pos, Active: true, Notes: "Added in AMA OS by " + me.name } as never)}, ${me.name})`;
+        await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, 'staff added', ${sql.json({ name, role } as never)})`;
+        return json({ ok: true, msg: "Saved. " + name + " is being added to Hub staff. They show here within about 10 minutes; they set a PIN in the hub (New PIN) before they can sign in." });
+      }
       if (b.act === "signinset") { // 8 Dec 2026 (Tate): who can sign in to AMA OS at all (ama_os.staff.preview)
         const c = b as { email?: string; on?: boolean };
         const who = await sql`select email, name from ama_os.staff where email = ${String(c.email ?? "")}`;
@@ -895,7 +945,19 @@ Deno.serve(async (req) => {
       if (NATIVE.wave1 && kind === "reqlist") return json(await requestList(body));
       if (NATIVE.wave1 && kind === "reflist") return json(await referralList());
       if (NATIVE.abs && kind === "abslist") return json(await absentList({ name: String(me.name) }));
-      if (NATIVE.pv && kind === "pvlist") return json(await privateList({ name: String(me.name) }));
+      // 10 Dec 2026 (Tate): private lessons run from AMA OS's own tables (copied from the hub once); nothing goes to the hub any more
+      const pvOn = NATIVE.pvdb && (PV_ALL || HUB_PREVIEW.includes(me.first)); // Mark and Tate first; everyone when the hub's private lessons close
+      if (pvOn && ["pvlist", "pvavail", "pvbook", "pvstatus", "pvaddinst", "pvimport"].includes(kind)) {
+        const who = { name: String(me.name) };
+        if (kind === "pvlist") return json(await pvList(who));
+        if (kind === "pvaddinst" && /^instructor$/i.test(hubRole)) return json({ ok: false, error: "Not available on the instructor view." });
+        if (kind === "pvimport" && !HUB_PREVIEW.includes(me.first)) return json({ ok: false, error: "Only Mark or Tate can do this." }, 403);
+        const r = kind === "pvavail" ? await pvSaveAvail(who, body) : kind === "pvbook" ? await pvBook(who, body) : kind === "pvstatus" ? await pvStatus(who, body) : kind === "pvaddinst" ? await pvAddInstructor(who, body) : await pvImport(who.name);
+        await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, ${"privates " + kind}, ${sql.json({ body, ok: (r as { ok?: boolean }).ok, error: (r as { error?: string }).error ?? null } as never)})`;
+        return json(r);
+      }
+      if (pvOn && kind === "myavail" && body.act === "savepv") { const r = await pvSaveMine({ name: String(me.name) }, body);
+        await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, ${"privates my availability"}, ${sql.json({ month: body.month, ok: r.ok } as never)})`; return json(r); }
       if (NATIVE.stock && kind === "stocklist") return json(await stockList(hubRole));
       if (NATIVE.chase && kind === "chaselist") return json(await mydaySave("close", await chaseList({ name: String(me.name), first: me.first }, (x) => hubCallAct(String(me.name), x))));
       if (NATIVE.cxlists && kind === "cxlist") return json(await cancelList());
@@ -926,10 +988,10 @@ Deno.serve(async (req) => {
         // 27 Nov 2026: always show the saved copy at once (the screen then asks again with fresh: true and redraws if anything changed).
         if (!fresh && hit.length && age < Math.max(ttl, 86400) * 1000) {
           const d = { ...(hit[0].data as Record<string, unknown>) }; delete d._req;
-          return json({ ...d, cachedAt: new Date(hit[0].at as string).toISOString() });
+          return json(await pvMyavail(kind, pvOn, { ...d, cachedAt: new Date(hit[0].at as string).toISOString() }, String(me.name)));
         }
         const out = await hubCall(me.name, String(me.login ?? ""), body); if (out.ok) await hubSave(ck, { ...out, _req: body }); // _req: what to ask the hub when warming this copy
-        return json(out);
+        return json(await pvMyavail(kind, pvOn, out, String(me.name)));
       }
       const out = await hubCall(me.name, String(me.login ?? ""), body);
       // 7 Dec 2026: a change made through the hub: ask it to send that tab now, so AMA OS's own lists show it straight away

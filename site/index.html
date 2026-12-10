@@ -141,7 +141,23 @@
     .wk { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; margin-bottom: 22px; }
     .wc { border-radius: 12px; padding: 12px 14px; border: 1px solid var(--line); background: var(--panel); } .wc b { display: block; font-size: 28px; font-weight: 700; line-height: 1.15; } .wc span { color: var(--ink-2); }
     .box { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 16px; margin-bottom: 16px; overflow-x: auto; }
-    .box h3 { margin: 0 0 10px; font-size: 16px; } .box.tcard { border: 3px solid var(--gold); } .box.tcard h3 { font-size: 26px; font-weight: 800; margin-bottom: 2px; }
+    .box h3 { margin: 0 0 10px; font-size: 16px; } .box.tcard { padding: 18px 20px; } .box.tcard h3 { font-size: 18px; font-weight: 800; margin: 0; }
+    /* 9 Dec 2026 (Tate: too packed): home */
+    .hm-top { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 4px 0 16px; }
+    .hm-c { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 16px 18px 10px; }
+    .hm-h { font-size: 18px; font-weight: 800; margin: 0 0 8px; } .hm-h small { font-size: 13px; font-weight: 600; color: var(--ink-3); margin-left: 6px; }
+    .hn-r { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; background: none; border: 0; border-top: 1px solid var(--line); padding: 11px 2px; color: var(--ink); font: inherit; cursor: pointer; }
+    .hn-r:first-of-type { border-top: 0; } .hn-r span { flex: 1; } .hn-r b { font-weight: 800; font-variant-numeric: tabular-nums; background: var(--warn-bg); color: var(--gold-ink); border-radius: 999px; padding: 2px 10px; font-size: 14px; }
+    .hn-r.hot b { background: var(--hot-bg); color: var(--err); } .hn-r i { font-style: normal; color: var(--ink-3); font-size: 18px; line-height: 1; } .hn-r:hover span { text-decoration: underline; }
+    .hn-ok { color: var(--ink-2); margin: 6px 0 10px; }
+    .hw { display: grid; grid-template-columns: repeat(5, 1fr); padding: 6px 0 8px; } .hw-s { padding: 4px 0 4px 12px; border-left: 1px solid var(--line); } .hw-s:first-child { border-left: 0; padding-left: 0; }
+    .hw-s b { display: block; font-size: 24px; font-weight: 800; line-height: 1.2; font-variant-numeric: tabular-nums; } .hw-s span { font-size: 13px; color: var(--ink-2); }
+    .tc-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; } .tc-head h3 { margin-right: auto !important; }
+    .tc-seg { display: inline-flex; background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 3px; }
+    .tc-seg button { border: 0; background: none; color: var(--ink-2); font: inherit; font-size: 13.5px; font-weight: 600; padding: 6px 12px; border-radius: 7px; cursor: pointer; }
+    .tc-seg button[aria-pressed="true"] { background: var(--panel); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+    .tc-loc { font: inherit; font-size: 13.5px; padding: 7px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); }
+    .hm-foot { margin-top: -4px; }
     .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; margin-bottom: 18px; }
     .tile { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; } .tile .n { font-size: 26px; font-weight: 800; line-height: 1.15; font-variant-numeric: tabular-nums; } .tile .l { color: var(--ink-2); font-size: 13px; }
     /* Camp helpers (Holiday camp > Helpers) */
@@ -187,9 +203,47 @@
     .acc-t { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); cursor: pointer; }
     .acc-t b { display: block; font-size: 13.5px; } .acc-t small { display: block; color: var(--ink-3); font-size: 12px; line-height: 1.35; } .acc-t .cph-sw { margin-top: 2px; }
     .acc-t.inc { opacity: .6; cursor: default; }
-    .rpl-l { padding: 6px; } .rpl-d { font-weight: 800; font-size: 13px; color: var(--ink-2); margin: 10px 8px 4px; } /* 9 Dec 2026: Replacements */
-    .rpl-s { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; width: 100%; text-align: left; background: none; border: 0; border-top: 1px solid var(--line); padding: 9px 8px; color: var(--ink); font: inherit; cursor: pointer; } .rpl-s:hover { background: var(--line); } .rpl-s span { color: var(--ink-2); font-size: 13.5px; }
-    .rpl-p { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 6px; } .rpl-ty { padding: 4px 12px 12px; } .rpl-tr { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; padding: 6px 0; border-top: 1px solid var(--line); }
+    .acc-pin { display: flex; gap: 6px; flex-wrap: wrap; padding: 0 14px 10px; } .acc-pin .chip { margin: 0; } .acc-pinout { padding: 0 14px 12px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; } .acc-pinout p { flex-basis: 100%; margin: 0; } .acc-pinout input { flex: 1; min-width: 220px; font: inherit; font-size: 13px; padding: 8px 10px; border: 1px solid var(--line-2); border-radius: 8px; background: var(--panel-2); color: var(--ink); }
+    .acc-dep { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 12px; } .acc-dr { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 7px 0; border-top: 1px solid var(--line); } .acc-dr small { color: var(--ink-3); margin-left: 6px; } .acc-dr em { font-style: normal; font-size: 13px; color: var(--ink-3); } .acc-dr .chip { margin: 0; }
+    /* 9 Dec 2026 (Tate): Replacements, kept plain: one list, one cover card, quiet offer rows */
+    .rp-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 4px; } .rp-top h2 { margin: 0; }
+    .rp-tl { display: flex; gap: 6px; } .rp-tl button { background: none; border: 1px solid var(--line-2); border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 13px; font-weight: 600; color: var(--ink-2); cursor: pointer; } .rp-tl button[aria-pressed="true"] { background: var(--ink); color: var(--panel); border-color: var(--ink); }
+    .rp-sub { color: var(--ink-3); font-size: 14px; margin: 0 0 16px; } .rp-off { font-size: 13.5px; color: var(--gold-ink); background: var(--warn-bg); border: 1px solid var(--warn-line); border-radius: 10px; padding: 8px 12px; margin: 0 0 14px; }
+    .rp-card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; margin-bottom: 18px; overflow: hidden; }
+    .rp-q { width: 100%; border: 0; border-bottom: 1px solid var(--line); padding: 13px 16px; font: inherit; font-size: 15px; background: transparent; color: var(--ink); outline: none; }
+    .rp-day { font-size: 12px; font-weight: 700; letter-spacing: .02em; color: var(--ink-3); padding: 12px 16px 4px; }
+    .rp-row { display: grid; grid-template-columns: 74px 1fr auto; gap: 12px; align-items: baseline; width: 100%; text-align: left; background: none; border: 0; padding: 9px 16px; font: inherit; color: var(--ink); cursor: pointer; }
+    .rp-row:hover { background: var(--panel-2); } .rp-row .t { font-size: 13.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; } .rp-row b { font-weight: 600; } .rp-row small { color: var(--ink-3); font-size: 13px; margin-left: 6px; } .rp-row em { font-style: normal; font-size: 12px; color: var(--ink-3); }
+    .rp-h { padding: 16px 18px 14px; border-bottom: 1px solid var(--line); } .rp-back { background: none; border: 0; padding: 0; font: inherit; font-size: 13px; color: var(--ink-3); cursor: pointer; margin-bottom: 8px; }
+    .rp-h h3 { margin: 0; font-size: 18px; } .rp-h p { margin: 3px 0 0; color: var(--ink-2); font-size: 14px; }
+    .rp-b { padding: 14px 18px 16px; } .rp-lab { font-size: 13px; font-weight: 600; color: var(--ink-3); margin: 0 0 8px; }
+    .rp-seg { display: inline-flex; border: 1px solid var(--line-2); border-radius: 10px; padding: 3px; gap: 2px; margin-bottom: 14px; } .rp-seg button { border: 0; background: none; padding: 7px 14px; border-radius: 7px; font: inherit; font-size: 14px; font-weight: 600; color: var(--ink-2); cursor: pointer; } .rp-seg button[aria-pressed="true"] { background: var(--ink); color: var(--panel); }
+    /* 9 Dec 2026 (Tate: liked the switches): each person a tile with a switch */
+    .rp-ppl { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; } .rp-p { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); cursor: pointer; font-size: 14.5px; }
+    .rp-pn { min-width: 0; font-weight: 600; } .rp-pn small { display: block; color: var(--ink-3); font-size: 12px; font-weight: 500; margin-top: 1px; } .rp-p.dim { background: var(--panel-2); } .rp-p.dim .rp-pn { color: var(--ink-3); }
+    .rp-foot { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 12px 18px; border-top: 1px solid var(--line); background: var(--panel-2); } .rp-foot .btn { width: auto; padding: 10px 18px; margin: 0; } .rp-foot .msg { margin: 0; }
+    .rp-sec { font-size: 13px; font-weight: 700; color: var(--ink-3); margin: 0 0 8px 2px; }
+    .rp-o { padding: 12px 16px; border-top: 1px solid var(--line); } .rp-o:first-child { border-top: 0; } .rp-o .l1 { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; } .rp-o .l1 span { color: var(--ink-3); font-size: 13px; white-space: nowrap; }
+    .rp-o .l2 { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; font-size: 13.5px; color: var(--ink-2); } .rp-o .l2 i { font-style: normal; color: var(--ink-3); }
+    .rp-o .l2 .yes { color: var(--green); font-weight: 700; } .rp-o .l2 .no { color: var(--err); } .rp-o .l2 .seen i { color: #2a6db5; }
+    .rp-tabs { display: flex; gap: 22px; overflow-x: auto; scrollbar-width: none; white-space: nowrap; border-bottom: 1px solid var(--line); margin: 6px 0 16px; } .rp-tabs button { background: none; border: 0; border-bottom: 2px solid transparent; padding: 8px 0 10px; margin-bottom: -1px; font: inherit; font-size: 15px; font-weight: 600; color: var(--ink-3); cursor: pointer; }
+    .rp-tabs button[aria-pressed="true"] { color: var(--ink); border-bottom-color: var(--green); } .rp-tabs span { display: inline-block; min-width: 20px; padding: 0 6px; border-radius: 999px; background: var(--green); color: #fff; font-size: 12px; line-height: 20px; text-align: center; margin-left: 4px; }
+    .rp-q2 { width: 100%; border: 1px solid var(--line); border-radius: 12px; padding: 11px 14px; font: inherit; font-size: 15px; background: var(--panel); color: var(--ink); margin-bottom: 12px; }
+    .rp-days { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 12px; scrollbar-width: none; } .rp-days::-webkit-scrollbar { display: none; }
+    .rp-days button { flex: none; min-width: 74px; text-align: left; border: 1px solid var(--line); background: var(--panel); border-radius: 12px; padding: 8px 12px; font: inherit; color: var(--ink); cursor: pointer; }
+    .rp-days button b { display: block; font-size: 14px; } .rp-days button small { display: block; font-size: 12px; color: var(--ink-3); margin-top: 1px; white-space: nowrap; }
+    .rp-days button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--panel); } .rp-days button[aria-pressed="true"] small { color: inherit; opacity: .7; }
+    .rp-row .w { min-width: 0; } .rp-row .w small { display: block; margin: 1px 0 0 !important; } .rp-row { align-items: center; padding: 11px 16px; border-top: 1px solid var(--line); } .rp-row:first-child { border-top: 0; } .rp-row em.on { color: var(--green); font-weight: 700; }
+    .rp-o .l1 small { display: block; font-size: 13px; color: var(--ink-3); margin-top: 1px; } .rp-o.old { padding: 10px 16px; } .rp-o.old b { font-weight: 600; color: var(--ink-2); }
+    .rp-o .l3 { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; } .rp-o .l3 .rp-x { margin: 0; }
+    .rp-tag { font-size: 12px; font-weight: 700; border-radius: 999px; padding: 3px 10px; white-space: nowrap; background: var(--panel-2); color: var(--ink-3) !important; } .rp-tag.yes { background: #e6f6ec; color: #14532d !important; } .rp-tag.live { background: var(--warn-bg); color: var(--gold-ink) !important; } .rp-tag.no { color: var(--err) !important; }
+.rp-sent { text-align: center; padding: 28px 20px 24px; } .rp-tick { width: 52px; height: 52px; border-radius: 50%; background: var(--green); color: #fff; font-size: 28px; line-height: 52px; margin: 0 auto 10px; }
+    .rp-sent h3 { margin: 0; font-size: 20px; } .rp-sent p { margin: 4px 0 0; color: var(--ink-2); } .rp-sent .rp-to { margin-top: 12px; font-size: 14.5px; }
+    .rp-sb { display: flex; gap: 10px; justify-content: center; margin-top: 18px; flex-wrap: wrap; } .rp-sb .btn { width: auto; margin: 0; padding: 10px 18px; } .rp-sb .chip { margin: 0; }
+    .rp-x { background: none; border: 0; padding: 0; font: inherit; font-size: 13px; color: var(--err); cursor: pointer; margin-top: 6px; } .rp-done { font-size: 12.5px; font-weight: 700; color: var(--green); } .rp-can { font-size: 12.5px; color: var(--ink-3); }
+    .rp-ty { display: grid; grid-template-columns: 1fr auto; gap: 0; align-items: stretch; } .rp-ty > div { display: flex; align-items: center; } .rp-ty > div { padding: 8px 16px; border-top: 1px solid var(--line); } .rp-ty > div:nth-child(-n+2) { border-top: 0; } .rp-ty .seg2 { display: flex; gap: 4px; }
+    .rp-ty .seg2 button { border: 1px solid var(--line-2); background: none; border-radius: 999px; padding: 4px 10px; font: inherit; font-size: 12.5px; font-weight: 600; color: var(--ink-3); cursor: pointer; } .rp-ty .seg2 button[aria-pressed="true"] { background: var(--chip-on); border-color: var(--chip-on); color: #111; }
+    .rp-set { padding: 16px; } .rp-set textarea { width: 100%; font: inherit; font-size: 14px; padding: 10px; border-radius: 10px; border: 1px solid var(--line-2); background: var(--panel); color: var(--ink); margin: 6px 0 8px; }
     .acc-t.lock { opacity: .55; cursor: not-allowed; } /* 9 Dec 2026 (Tate): a switch that can't change shows it, and tapping it says why */
     #accToast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 60; background: var(--ink); color: var(--panel); padding: 10px 16px; border-radius: 12px; font-size: 14px; max-width: min(92vw, 520px); box-shadow: 0 6px 20px rgba(0,0,0,.25); }
     #accToast.err { background: #b3261e; color: #fff; }
@@ -246,6 +300,11 @@
       .bar img { width: 40px; height: 40px; } .bar .brand { font-size: 20px; } .bar form { order: 9; flex-basis: 100%; } .bar .me { display: none; }
       .trial { grid-template-columns: 70px 1fr; } .trial > :last-child { grid-column: 2; justify-self: start; }
       .nc b, .wc b { font-size: 24px; }
+      .rp-tabs { gap: 14px; } .rp-tabs button { font-size: 14px; } .rp-ty { grid-template-columns: 1fr; } .rp-ty > div:nth-child(odd) { padding-bottom: 0; } .rp-ty > div:nth-child(even) { border-top: 0; padding-top: 6px; } .rp-ty > div:nth-child(2) { border-top: 0; }
+      .hm-top { grid-template-columns: 1fr; gap: 12px; } .hw-s b { font-size: 20px; } .hw-s { padding-left: 8px; } .hw-s span { font-size: 12px; }
+      .tc-head { gap: 8px; } .tc-head h3 { flex-basis: 100%; } .tc-seg, .tc-loc { flex: 1 1 100%; } .tc-seg button { flex: 1; padding: 7px 4px; white-space: nowrap; }
+      .box.tcard { padding: 14px; } .hm-c { padding: 14px 16px 8px; } .trial { grid-template-columns: 62px 1fr; padding: 10px 12px; gap: 8px; } .tright .st, .tright .chip { padding: 4px 10px; }
+      .tpill { white-space: nowrap; }
     }
       /* 7 Dec 2026: the hub's fact-find form (hubscreens.js) in AMA OS's look */
     .ffwrap .hb-label { font-weight: 700; margin: 10px 0 6px; } .ffwrap .hb-card { border: 1px solid var(--line, #dfe5e1); border-radius: 12px; background: var(--card, #fff); }
@@ -524,7 +583,7 @@
       staffcfg: { l: 'Staff settings', fn: 'AMA_STAFFCFG_OPEN', can: isMgmt }, partners: { l: 'Partners', fn: 'AMA_PARTNERS_OPEN', can: isMgmt }, pno: { l: 'Parents\' Night Out', fn: 'AMA_PNO_OPEN', can: isMgmt }, cgd: { l: 'Christmas grading day', fn: 'AMA_CGD_OPEN', can: isMgmt },
       updates: { l: 'Staff updates', fn: 'AMA_UPD_OPEN', can: function () { return perm('updates'); } }, moves: { l: 'Upgrades and downgrades', fn: 'AMA_MOVES_OPEN', can: function () { return perm('moves'); } },
       gnums: { l: 'Grading numbers', fn: 'AMA_GNUMS_OPEN', can: isMgmt }, family: { l: 'Find a family', os: 'find' },
-      stars: { l: 'AMA Stars', h: '', os2: 'stars', can: isMgmt }, mhub: { l: 'Member Hub', h: '', fn: 'AMA_MHUB_OPEN', can: isMgmt }, conns: { l: 'Connections', os: 'conns', can: isMgmt }, access: { l: 'Staff access', os: 'access' }, checkin: { l: 'Class check-in (mock-up)', os: 'checkin' }, replace: { l: 'Replacements', os: 'replace' }, ckadmin: { l: 'Check-in tablets', os: 'ckadmin' }, mhadmin: { l: 'Member Hub admin', os: 'mhadmin' }, onb: { l: 'Staff onboarding (preview)', os: 'onb', can: function () { return /^(mark|tate)\b/i.test(String((ME && ME.name) || '')) || perm('s.onb'); } }, curr: { l: 'Curriculum (preview)', os: 'curr', can: function () { return /^(mark|tate)\b/i.test(String((ME && ME.name) || '')) || perm('s.curr'); } }, control: { l: 'Control (screens)', os: 'control' }, autos: { l: 'Automations', os: 'autos', can: isMgmt }
+      stars: { l: 'AMA Stars', h: '', os2: 'stars', can: isMgmt }, mhub: { l: 'Member Hub', h: '', fn: 'AMA_MHUB_OPEN', can: isMgmt }, conns: { l: 'Connections', os: 'conns', can: isMgmt }, access: { l: 'Staff access', os: 'access' }, replace: { l: 'Replacements', os: 'replace' }, ckadmin: { l: 'Check-in tablets', os: 'ckadmin' }, mhadmin: { l: 'Member Hub admin', os: 'mhadmin' }, onb: { l: 'Staff onboarding (preview)', os: 'onb', can: function () { return /^(mark|tate)\b/i.test(String((ME && ME.name) || '')) || perm('s.onb'); } }, curr: { l: 'Curriculum (preview)', os: 'curr', can: function () { return /^(mark|tate)\b/i.test(String((ME && ME.name) || '')) || perm('s.curr'); } }, control: { l: 'Control (screens)', os: 'control' }, autos: { l: 'Automations', os: 'autos', can: isMgmt }
     };
     /* 8 Dec 2026 (Tate): the menu, in the same groups as the screen permissions (SCREENS in _shared/amaos.ts). A '-' entry is a small sub-heading.
        Links open other systems in a new tab and sit as a row at the bottom. */
@@ -536,7 +595,7 @@
       ['Staff and pay', ['pay', 'failpay', 'epb', 'staffm', 'skillq', 'staffcfg']],
       ['Business', ['mgmtd', 'efcchk', 'students', 'sales', 'marketing', 'mediaopt', 'retention', 'mhub', 'partners', 'moves', 'gnums']],
       ['Settings', ['access', 'conns', 'autos']],
-      ['Testing', ['onb', 'curr', 'replace', 'ckadmin', 'checkin', 'control', 'mhadmin', 'stars']]]; // 8 Dec 2026 (Tate): mock-ups being tried out
+      ['Testing', ['onb', 'curr', 'replace', 'ckadmin', 'control', 'mhadmin', 'stars']]]; // 8 Dec 2026 (Tate): mock-ups being tried out
     var NAV_LINKS = ['clock', 'efc', 'ghl', 'toolkit'], NAV_HUE = { 'My work': 150, 'Families': 205, 'Classes': 28, 'Events': 310, 'Team': 270, 'Staff and pay': 340, 'Business': 45, 'Settings': 220, 'Testing': 95 };
     var NAV = { q: '', shut: (function () { try { return JSON.parse(localStorage.getItem('amaosNavShut') || 'null'); } catch (e) { return null; } })() || { 'Business': 1, 'Staff and pay': 1, 'Settings': 1 } };
     /* 7 Dec 2026 (Mark): the same menus as the hub for each role. Instructors get the hub's instructor view; junior admins the junior admin view.
@@ -675,9 +734,6 @@
       else if (view === 'passkeys') { $('tabPk').hidden = false; loadPasskeys(); loadAlerts(); window.scrollTo(0, 0); }
       else if (view === 'autos') { $('tabAuto').hidden = false; loadAutos(); window.scrollTo(0, 0); }
       else if (view === 'access') { var ae = $('tabAccess'); ae.hidden = false; window.scrollTo(0, 0); if (perm('access')) { if (!$('accBox')) ae.innerHTML = ''; loadAccess(ae); } else ae.innerHTML = '<p class="msg err">Staff access is for people with the Staff access permission.</p>'; }
-      else if (view === 'checkin') { var te = $('tabTest'); te.hidden = false; window.scrollTo(0, 0);
-        if (!perm('s.checkin')) te.innerHTML = '<p class="msg err">This screen isn\u2019t switched on for you. Ask Mark (Staff access).</p>';
-        else if (!$('ckFrame')) te.innerHTML = '<p class="note" style="margin:0 0 10px"><b>Testing.</b> A mock-up of the tablet class check-in that would replace EFC\u2019s. Fake students; nothing is saved outside this browser and nothing is sent. <a href="/testing/checkin/" target="_blank" rel="noopener">Open full screen</a></p><iframe id="ckFrame" class="ck-frame" src="/testing/checkin/" title="Class check-in mock-up"></iframe>'; }
       else if (view === 'control') { $('tabCtl').hidden = false; window.scrollTo(0, 0); if (perm('s.control') && perm('diag')) loadCtl(); else $('tabCtl').innerHTML = '<p class="msg err">Control is for Mark and Tate only.</p>'; }
       else if (view === 'mhadmin') { $('tabMhA').hidden = false; window.scrollTo(0, 0); if (perm('s.mhadmin')) loadMhA(); else $('tabMhA').innerHTML = '<p class="msg err">This screen isn\u2019t switched on for you. Ask Mark (Staff access).</p>'; }
       else if (view === 'replace') { $('tabRepl').hidden = false; window.scrollTo(0, 0); rplWire(); if (perm('s.replace')) loadRepl(); else $('tabRepl').innerHTML = '<p class="msg err">This screen isn\u2019t switched on for you. Ask Mark (Staff access).</p>'; }
@@ -800,15 +856,44 @@
         if (!j || !j.ok) { box.innerHTML = '<p class="msg err">' + esc((j && j.error) || 'Could not load staff access.') + '</p>'; return; }
         var P = j.perms || [], q = ACC.q.trim().toLowerCase(), list = j.list.filter(function (x) { return !q || x.name.toLowerCase().indexOf(q) > -1; });
         var h = '<h2 class="sec">Staff access</h2><p class="note">Who can sign in, and what each person can use in AMA OS and the Toolkit. Admin covers everything in its app. A switch saves straight away and the server checks it on every request. Hub work still follows each person’s hub permissions too. Bianca stays read-only.</p>' +
-          '<div class="srch"><input id="accQ" placeholder="Search a name" value="' + esc(ACC.q) + '"></div><p class="tmsg note" id="accMsg" style="min-height:1em"></p><div class="acc-list">';
+          '<div class="srch" style="display:flex;gap:8px"><input id="accQ" placeholder="Search a name" value="' + esc(ACC.q) + '" style="flex:1"><button type="button" class="chip" id="accAddB">Add staff</button></div>' +
+          (ACC.add ? '<div class="box" id="accAdd" style="margin:8px 0"><b>Add someone to Hub staff</b><div class="bkf"><label>Name (as they go by)</label><input id="accAN" placeholder="e.g. Ting" value="' + esc((ACC.addV || {}).n || '') + '"><label>Mobile</label><input id="accAM" inputmode="tel" placeholder="0412 345 678" value="' + esc((ACC.addV || {}).m || '') + '"><label>Role</label><select id="accAR">' + [['instructor', 'Instructor'], ['junior', 'Junior admin'], ['admin', 'Admin'], ['staff', 'Staff']].map(function (o) { return '<option value="' + o[0] + '"' + ((ACC.addV || {}).r === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div><button type="button" class="btn" id="accAGo" style="width:auto;margin-top:8px">Add</button></div>' +
+            '<div class="acc-dep" id="accDep"><b>In Deputy but not on Hub staff</b>' + (ACC.dep ? (ACC.dep.length ? '<p class="tsum">Added as Instructors. Change roles here afterwards; each still needs a PIN.</p>' + ACC.dep.map(function (d) { return '<div class="acc-dr"><span>' + esc(d.name) + ' <small>' + esc(d.mobile || 'no mobile in Deputy') + '</small></span>' + (d.done ? '<em>' + esc(d.done) + '</em>' : d.mobile ? '<button type="button" class="chip" data-accdep="' + d.id + '">Add</button>' : '') + '</div>'; }).join('') + (ACC.dep.some(function (d) { return d.mobile && !d.done; }) ? '<button type="button" class="btn" id="accDepAll" style="width:auto;margin-top:10px">Add all with a mobile</button>' : '') : '<p class="tsum">Everyone in Deputy is on Hub staff.</p>') : '<p class="tsum">Loading from Deputy…</p>') + '</div>' : '') +
+          '<p class="tmsg note" id="accMsg" style="min-height:1em"></p><div class="acc-list">';
         h += list.map(function (x) { var adm = x.perms.indexOf('admin') > -1, nS = x.perms.filter(function (k) { return k.indexOf('s.') === 0; }).length, nA = x.perms.length - nS, open = ACC.open === x.email;
           return '<div class="acc-p' + (open ? ' on' : '') + '"><button type="button" class="acc-h" data-acco="' + esc(x.email) + '"><span class="cph-av" style="background:' + cphHue(x.name) + '">' + esc(cphIni(x.name)) + '</span>' +
             '<span class="acc-n"><b>' + esc(x.name) + '</b><small>' + esc([x.hubRole ? 'hub: ' + x.hubRole : '', x.signIn ? '' : 'can’t sign in', x.blocked ? 'read-only (Mark)' : ''].filter(Boolean).join(' · ') || 'staff') + '</small></span>' +
             '<span class="acc-c">' + (adm ? '<span class="cph-tag full">Admin</span>' : nS || nA ? [nS ? nS + ' screen' + (nS === 1 ? '' : 's') : '', nA ? nA + ' action' + (nA === 1 ? '' : 's') : ''].filter(Boolean).join(' · ') : '<span class="tsum">No access</span>') + '</span><span class="acc-ch">' + (open ? '▴' : '▾') + '</span></button>' +
             (open ? '<div class="acc-g">' + accSw('data-accsi="' + esc(x.email) + '"', x.signIn, (x.blocked && !x.signIn) || x.email === j.me, 'Can sign in to AMA OS', x.email === j.me ? 'This is you' : 'Off: they see “AMA OS is coming soon”. They also need a login (made on the Toolkit’s Staff logins page).') + '</div>' +
+              '<div class="acc-sub">PIN</div><div class="acc-pin"><button type="button" class="chip" data-accpin="set" data-e="' + esc(x.email) + '">Set their PIN</button><button type="button" class="chip" data-accpin="link" data-e="' + esc(x.email) + '">Link to choose their own</button><button type="button" class="chip" data-accpin="text" data-e="' + esc(x.email) + '">Text a new PIN</button></div>' +
+              (ACC.pinOut && ACC.pinOut.email === x.email ? '<div class="acc-pinout">' + ACC.pinOut.html + '</div>' : '') +
               '<div class="acc-sub">AMA OS</div>' + accGroups(x, P, adm) +
               '<div class="acc-sub">Toolkit</div>' + accToolkit(x) : '') + '</div>'; }).join('') || '<p class="tempty">No one matches that name.</p>';
+        // 9 Dec 2026 (Tate: it kept clearing): the screen redraws when the Toolkit logins arrive; the open Add staff form is kept as it is (what's typed and the cursor)
+        var oldAdd = ACC.add && $('accAdd'), fin = oldAdd && oldAdd.contains(document.activeElement) ? document.activeElement : null, sel = fin ? [fin.selectionStart, fin.selectionEnd] : null;
         box.innerHTML = h + '</div>';
+        if (oldAdd && $('accAdd')) { $('accAdd').replaceWith(oldAdd); if (fin) { fin.focus(); try { fin.setSelectionRange(sel[0], sel[1]); } catch (e) { } } }
+        $('accAddB').onclick = function () { ACC.add = !ACC.add; draw(); if (ACC.add) { $('accAN').focus(); if (!ACC.dep) api('amaos-dash', { act: 'depmissing' }).then(function (r) { ACC.dep = r && r.ok ? r.people : []; if (!(r && r.ok)) say((r && r.error) || 'Deputy didn’t answer.'); draw(); }); } };
+        var depAdd = function (d) { d.done = 'Adding…'; draw(); return api('amaos-dash', { act: 'staffadd', name: d.name, mobile: d.mobile, role: 'instructor' }).then(function (r) { d.done = r && r.ok ? 'Added' : ((r && r.error) || 'Not added'); draw(); }); };
+        Array.prototype.forEach.call(box.querySelectorAll('[data-accdep]'), function (bt) { bt.onclick = function () { var d = ACC.dep.filter(function (y) { return String(y.id) === bt.dataset.accdep; })[0]; if (d) depAdd(d); }; });
+        if ($('accDepAll')) $('accDepAll').onclick = function () { var L = ACC.dep.filter(function (d) { return d.mobile && !d.done; }); if (!confirm('Add ' + L.length + ' people from Deputy to Hub staff as Instructors?')) return;
+          L.reduce(function (pr, d) { return pr.then(function () { return depAdd(d); }); }, Promise.resolve()).then(function () { say('Saved. They show here within about 10 minutes.'); }); };
+        Array.prototype.forEach.call(box.querySelectorAll('[data-accpinsend]'), function (bt) { bt.onclick = function () { var x = (ACC.d.list || []).filter(function (y) { return y.email === bt.dataset.accpinsend; })[0];
+          if (!confirm('Text ' + (x ? x.name : 'them') + ' a new link through GHL? The link you have now stops mattering; the new one works once.')) return;
+          var f = box.querySelector('[data-accpin="link"][data-e="' + bt.dataset.accpinsend + '"]'); f.dataset.send = '1'; f.click(); delete f.dataset.send; }; });
+        Array.prototype.forEach.call(box.querySelectorAll('[data-accsms]'), function (bt) { bt.onclick = function () { var on = !!bt.dataset.accsms;
+          if (on && !confirm('Turn on texting the PIN link through GHL? Only do this once Mark has OK’d the message.')) return;
+          api('amaos-dash', { act: 'pinsmscfg', on: on }).then(function (c) { if (c && c.ok) { ACC.sms = c; say('Saved. Texting the link is ' + (c.on ? 'on.' : 'off.')); ACC.pinOut = null; draw(); } else say((c && c.error) || 'Not saved.'); }); }; });
+        Array.prototype.forEach.call(box.querySelectorAll('[data-accpin]'), function (bt) { bt.onclick = function () { var k = bt.dataset.accpin, em = bt.dataset.e, x = (ACC.d.list || []).filter(function (y) { return y.email === em; })[0], nm = x ? x.name.split(' ')[0] : 'them';
+          if (k === 'set') { var pin = prompt('New PIN for ' + nm + ' (4 or 6 digits). Tell them in person.'); if (!pin) return; api('amaos-dash', { act: 'pinset', email: em, pin: pin }).then(function (r) { say(r && r.ok ? r.msg : ((r && r.error) || 'Not saved.')); }); return; }
+          if (k === 'text') { if (!confirm('Text ' + nm + ' a new PIN? This is the hub’s Forgot PIN text, and their old PIN stops working.')) return; api('amaos-dash', { act: 'pintext', email: em }).then(function (r) { say(r && r.ok ? r.msg : ((r && r.error) || 'Not sent.')); }); return; }
+          var snd = !!bt.dataset.send;
+          (ACC.sms ? Promise.resolve() : api('amaos-dash', { act: 'pinsmscfg' }).then(function (c) { if (c && c.ok) ACC.sms = c; })).then(function () { return api('amaos-dash', { act: 'pinlink', email: em, send: snd }); }).then(function (r) { if (!(r && r.ok)) { say((r && r.error) || 'No link made.'); return; }
+            ACC.pinOut = { email: em, html: '<p class="tsum">' + (r.sent ? 'Texted to ' + esc(nm) + '. The link, if you need it again:' : 'Send this to ' + esc(nm) + ' (it works once, for 3 days):') + '</p><input readonly value="' + esc(r.link) + '" onclick="this.select()"><button type="button" class="chip" onclick="var i=this.previousElementSibling;i.select();try{navigator.clipboard.writeText(i.value)}catch(e){};this.textContent=\'Copied\'">Copy</button>' + (r.sent ? '' : '<button type="button" class="chip" data-accpinsend="' + esc(em) + '">Text it to them</button>') + (ACC.sms ? '<p class="tsum acc-sms">Text through GHL: ' + (ACC.sms.on ? 'on' : 'off until Mark OKs it') + '. They get: “' + esc(ACC.sms.text.replace('{first}', nm)) + '”' + (ACC.sms.boss ? ' <button type="button" class="chip" data-accsms="' + (ACC.sms.on ? '' : '1') + '">' + (ACC.sms.on ? 'Turn texting off' : 'Turn texting on') + '</button>' : '') + '</p>' : '') + (navigator.share ? '<button type="button" class="chip" onclick="navigator.share({text:\'Set your AMA staff PIN: ' + esc(r.link) + '\'}).catch(function(){})">Share</button>' : '') };
+            say('Saved. ' + r.msg); draw(); }); }; });
+        if ($('accAGo')) $('accAGo').onclick = function () { var bt = this; bt.disabled = true; bt.textContent = 'Adding…';
+          api('amaos-dash', { act: 'staffadd', name: $('accAN').value, mobile: $('accAM').value, role: $('accAR').value }).then(function (r) { bt.disabled = false; bt.textContent = 'Add';
+            if (r && r.ok) { ACC.add = false; ACC.addV = null; ACC.addF = ''; draw(); } say(r && r.ok ? r.msg : ((r && r.error) || 'Not added.')); }).catch(function () { bt.disabled = false; bt.textContent = 'Add'; say('Not added. Try again.'); }); };
         $('accQ').oninput = function () { ACC.q = this.value; var c = this.selectionStart; draw(); var i = $('accQ'); i.focus(); try { i.setSelectionRange(c, c); } catch (e) { } };
       };
       // 9 Dec 2026 (Tate): the message also shows at the bottom of the screen, so a refusal is seen when the switch is far down the page
@@ -1055,12 +1140,14 @@
         var sod = new Date(); sod.setHours(0, 0, 0, 0); var now = Date.now(), tr = j.trials || [];
         var toFinish = tr.filter(function (t) { return t.t >= sod.getTime() && t.t < now && !t.walkin && (!t.status || t.status === 'No update'); }).length;
         var wkTrials = tr.filter(function (t) { return t.t >= sod.getTime() - 6 * 864e5 && t.t < sod.getTime() + 864e5 && !t.walkin; }).length;
-        var nc = function (n, l, go2, hot) { return '<button type="button" class="nc' + (n > 0 ? (hot ? ' hot' : ' warn') : '') + '" data-go2="' + go2 + '"><b>' + fmtN(n) + '</b><span>' + esc(l) + '</span></button>'; };
-        var h = '<h2 class="sec">Needs you now</h2><div class="now">' + nc(toFinish, 'Trials to finish', 'today', true) + nc(N.holds || 0, 'Holds to action', 'list:holds') + nc(N.cancels || 0, 'Cancels to action', 'list:cancels') +
-          nc(N.newmem || 0, 'New members (first 90 days)', 'list:newmembers') + (N.absreply == null ? '' : nc(N.absreply, 'Absent replies', 'list:absent')) + '</div>';
-        var wc = function (n, l) { return '<div class="wc"><b>' + fmtN(n) + '</b><span>' + esc(l) + '</span></div>'; };
-        h += '<h2 class="sec">This week <small>' + esc(nice(W.from)) + ' – ' + esc(nice(W.to)) + '</small></h2><div class="wk">' + wc(wkTrials, 'Trials') + wc(W.joined || 0, 'Joined') + wc(W.holds || 0, 'Hold requests') + wc(W.cancelled || 0, 'Cancellation requests') + wc(W.members || 0, 'Active students') + '</div>';
-        h += '<div class="box tcard" id="osTrialsBox"></div><p class="note">' + (j.membersLive ? 'Members straight from EFC (' + esc(when(j.membersAt)) + '); holds, cancels and follow-ups from the hub copy taken ' : 'Counts come from the hub copy taken ') + esc(when(j.syncedAt) || 'overnight') + '; trials ' + (j.trialsLive ? 'straight from GHL' : 'from GHL via the hub every 10 minutes') + '. Read-only: the hub is still the master.</p>';
+        // 9 Dec 2026 (Tate: too packed): one quiet list of what is waiting (only what has something in it), the week on one line, then trials
+        var nr = function (n, l, go2, hot) { return n > 0 ? '<button type="button" class="hn-r' + (hot ? ' hot' : '') + '" data-go2="' + go2 + '"><span>' + esc(l) + '</span><b>' + fmtN(n) + '</b><i>›</i></button>' : ''; };
+        var rows = nr(toFinish, 'Trials to finish', 'today', true) + nr(N.holds || 0, 'Holds to action', 'list:holds') + nr(N.cancels || 0, 'Cancels to action', 'list:cancels') +
+          nr(N.absreply || 0, 'Absent replies', 'list:absent') + nr(N.newmem || 0, 'New members, first 90 days', 'list:newmembers');
+        var wc = function (n, l) { return '<div class="hw-s"><b>' + fmtN(n) + '</b><span>' + esc(l) + '</span></div>'; };
+        var h = '<div class="hm-top"><section class="hm-c"><h2 class="hm-h">Needs you now</h2>' + (rows || '<p class="hn-ok">Nothing waiting. All clear.</p>') + '</section>' +
+          '<section class="hm-c"><h2 class="hm-h">This week <small>' + esc(nice(W.from)) + ' – ' + esc(nice(W.to)) + '</small></h2><div class="hw">' + wc(wkTrials, 'Trials') + wc(W.joined || 0, 'Joined') + wc(W.holds || 0, 'Holds') + wc(W.cancelled || 0, 'Cancels') + wc(W.members || 0, 'Active') + '</div></section></div>';
+        h += '<div class="box tcard" id="osTrialsBox"></div><p class="note hm-foot">' + (j.membersLive ? 'Members from EFC. ' : '') + 'Counts from the hub copy, ' + esc(when(j.syncedAt) || 'overnight') + '. Read-only: the hub is still the master.</p>';
         el.innerHTML = h; renderTrials(); navBuild();
         Array.prototype.forEach.call(el.querySelectorAll('[data-go2]'), function (b) { b.onclick = function () { var g = b.dataset.go2; if (g.indexOf('hub:') === 0) hubCard(g.slice(4)); else go(g); }; });
         // Management dashboard (Business menu)
@@ -1088,26 +1175,26 @@
         if (trialMode === 'today') return t.t >= sod && t.t < eod; if (trialMode === 'recent') return t.t < now; return t.t >= eod; });
       if (trialMode === 'recent') list = list.slice().reverse();
       var c = {}; list.forEach(function (t) { if (t.status) c[t.status] = (c[t.status] || 0) + 1; });
-      var h = '<h3>' + (trialMode === 'today' ? 'Today\'s trials' : trialMode === 'recent' ? 'Trials, last 7 days' : 'Upcoming trials') + '</h3><div class="chips">' + modes.map(function (m) { return '<button type="button" class="chip" data-m="' + m[0] + '" aria-pressed="' + (m[0] === trialMode) + '">' + m[1] + '</button>'; }).join('') + '</div>' +
-        '<div class="chips">' + locs.map(function (l) { return '<button type="button" class="chip" data-l="' + esc(l) + '" aria-pressed="' + (l === trialLoc) + '">' + esc(l) + '</button>'; }).join('') + '</div>' +
+      var h = '<div class="tc-head"><h3>Trials</h3><div class="tc-seg">' + modes.map(function (m) { return '<button type="button" data-m="' + m[0] + '" aria-pressed="' + (m[0] === trialMode) + '">' + m[1] + '</button>'; }).join('') + '</div>' +
+        '<select class="tc-loc" data-l aria-label="School">' + locs.map(function (l) { return '<option value="' + esc(l) + '"' + (l === trialLoc ? ' selected' : '') + '>' + (l === 'All' ? 'All schools' : esc(l)) + '</option>'; }).join('') + '</select></div>' +
         '<div class="tsum">' + (trialMode === 'up' ? list.length + ' coming up' : list.length + ' trials' + (c['Enrolled'] ? ' · ' + c['Enrolled'] + ' enrolled' : '') + (c['Rec sent'] ? ' · ' + c['Rec sent'] + ' rec sent' : '') + (c['Absent'] ? ' · ' + c['Absent'] + ' absent' : '') + (c['No update'] ? ' · ' + c['No update'] + ' no update' : '')) + '</div><div class="trials">';
       if (!list.length) h += '<div class="tempty">No trials' + (trialLoc === 'All' ? '' : ' at ' + esc(trialLoc)) + (trialMode === 'today' ? ' today' : trialMode === 'recent' ? ' in the last 7 days' : ' coming up') + '.</div>';
       var day = '';
       list.forEach(function (t) {
         if (t.day !== day) { day = t.day; h += '<div class="tday">' + esc(day) + '</div>'; }
         var past = t.t < now, num = t.num ? '<span class="tnum' + (/^1st|^Trial 1/.test(t.num) ? ' first' : '') + '">' + esc(t.num) + '</span>' : '';
-        var pill = t.src === 'online' && !past ? '<span class="tpill">Online, to confirm</span>' : t.src === 'confirmed' ? '<span class="tpill">Confirmed</span>' : '';
+        var pill = t.src === 'online' && !past ? '<span class="tpill">To confirm</span>' : '';
         if (t.promo) pill += '<span class="tpill">Promotion</span>';
         var canChk = DJ.me && DJ.me.check && past && !t.walkin && !t.promo && String(t.id).charAt(0) !== 'W'; // the hub's after-trial check has no promotion families
         h += '<div class="trial"><div class="t">' + esc(t.time) + '</div><div class="w"><b>' + esc(t.who) + num + pill + '</b><span>' + esc(t.cls) + ' · ' + esc(t.loc) + '</span></div>' +
-          '<div class="tright">' + (t.status ? '<div class="st ' + (ST[t.status] || '') + '">' + esc(t.status) + '</div>' : '<div class="st">' + esc(t.loc) + '</div>') +
+          '<div class="tright">' + (t.status ? '<div class="st ' + (ST[t.status] || '') + '">' + esc(t.status) + '</div>' : '') +
           (canChk ? '<button type="button" class="chip tchk" data-chk="' + esc(t.id) + '">' + (t.att ? 'Edit check' : 'Check') + '</button>' : '') + (DJ.me && DJ.me.hub && !t.walkin && String(t.id).charAt(0) !== 'W' ? '<button type="button" class="chip" data-tm="' + esc(t.id) + '">Actions</button>' : '') + '</div></div>' +
           (canChk && chkOpen === t.id ? chkForm(t) : '') + (TMV.open === t.id ? trialPanel(t) : '');
       });
-      h += '</div><p class="note" style="margin:26px 0 0">' + (DJ.trialsLive ? 'Straight from GHL' : 'From GHL via the hub') + (DJ.trialsAt ? ', updated ' + esc(when(DJ.trialsAt)) : '') + '. Enrolled and Rec sent come from GHL and the Enrolments tab; Attended or Absent from the after-trial check.</p>';
+      h += '</div><p class="note" style="margin:12px 0 0">' + (DJ.trialsLive ? 'From GHL' : 'From GHL via the hub') + (DJ.trialsAt ? ', updated ' + esc(when(DJ.trialsAt)) : '') + '.</p>';
       box.innerHTML = h;
       Array.prototype.forEach.call(box.querySelectorAll('[data-m]'), function (b) { b.onclick = function () { trialMode = b.dataset.m; renderTrials(); }; });
-      Array.prototype.forEach.call(box.querySelectorAll('[data-l]'), function (b) { b.onclick = function () { trialLoc = b.dataset.l; renderTrials(); }; });
+      Array.prototype.forEach.call(box.querySelectorAll('[data-l]'), function (b) { b.onchange = function () { trialLoc = b.value; renderTrials(); }; });
       Array.prototype.forEach.call(box.querySelectorAll('[data-chk]'), function (b) { b.onclick = function () { chkOpen = chkOpen === b.dataset.chk ? '' : b.dataset.chk; chkPick = {}; renderTrials(); }; });
       Array.prototype.forEach.call(box.querySelectorAll('[data-tm]'), function (b) { b.onclick = function () { TMV.open = TMV.open === b.dataset.tm ? '' : b.dataset.tm; renderTrials(); }; }); trialPanelBind(box);
       var f = box.querySelector('.tform'); if (f) wireChk(f);
@@ -1251,50 +1338,92 @@
     /* 9 Dec 2026 (Tate): Replacements. Pick the shift that needs covering, pick a type of teacher (Little Dragons, Outside, Admin):
        everyone of that type shows, ticked (not anyone already working then or on leave). Untick anyone already asked, then offer the
        shift in Deputy: they get a notification in the Deputy app and the first to accept gets it. Teachers' types are set at the bottom. */
-    var RPL = { d: null, sel: 0, type: '', off: {}, q: '', msg: '', types: false, busy: false };
+    var RPL = { d: null, sel: 0, type: '', off: {}, q: '', msg: '', types: false, set: false, busy: false, view: 'cover', day: '' };
     function rplApi(b) { return api('amaos-dash', Object.assign({ act: 'repl' }, b)).catch(function () { return { ok: false, error: 'No answer just now.' }; }); }
-    function loadRepl() { var el = $('tabRepl'); if (!RPL.d) el.innerHTML = '<h2 class="sec">Replacements</h2><p class="note">Loading the roster from Deputy…</p>';
-      rplApi({ op: 'home' }).then(function (j) { if (CUR !== 'replace') return; if (!j || !j.ok) { el.innerHTML = '<h2 class="sec">Replacements</h2><p class="msg err">' + esc((j && j.error) || 'Could not load.') + '</p>'; return; } RPL.d = j; drawRepl(); }); }
+    // 9 Dec 2026: the last copy shows at once (kept on this device), then the server's answer replaces it
+    function loadRepl() { var el = $('tabRepl'), K = 'amaosDash:repl';
+      if (!RPL.d) { try { var c = JSON.parse(localStorage.getItem(K) || 'null'); if (c && c.ok) { RPL.d = c; drawRepl(); } } catch (e) {} }
+      if (!RPL.d) el.innerHTML = '<h2 class="sec">Replacements</h2><p class="rp-sub">Getting the roster from Deputy. The first time can take up to half a minute…</p>';
+      var tries = 0, go = function () { rplApi({ op: 'home' }).then(function (j) { if (CUR !== 'replace') return;
+        if (!j || !j.ok) { if (++tries < 2 && !(j && j.error)) return setTimeout(go, 1500); if (RPL.d) return;
+          el.innerHTML = '<h2 class="sec">Replacements</h2><p class="msg err">' + esc((j && j.error) || 'Deputy is slow to answer just now.') + '</p><button type="button" class="chip" id="rplRetry">Try again</button>'; $('rplRetry').onclick = loadRepl; return; }
+        RPL.d = j; try { localStorage.setItem(K, JSON.stringify(j)); } catch (e) {} drawRepl(); }); }; go(); }
     function rplFree(j, p, sh) { // already working then, or on approved leave
       if (j.busy.some(function (b) { return b.emp === p.id && b.start < sh.end && b.end > sh.start; })) return 'working then';
       if (j.leave.some(function (l) { return l.emp === p.id && l.start < sh.end && l.end > sh.start; })) return 'on leave';
       return ''; }
     function rplPeople(j, sh) { return j.people.filter(function (p) { return p.id !== sh.emp && RPL.type && p.types.indexOf(RPL.type) > -1; }); }
     function drawRepl() {
-      var el = $('tabRepl'), j = RPL.d, boss = /^(mark|tate)$/.test(ME.first), T = j.types, sh = j.shifts.filter(function (x) { return x.id === RPL.sel; })[0];
-      var h = '<h2 class="sec">Replacements</h2><p class="note"><b>Testing.</b> Pick the shift that needs covering and a type of teacher. Untick anyone already asked, then offer it in Deputy: they get a notification in the Deputy app and the first to accept gets the shift.</p>';
-      if (!j.on) h += '<p class="msg err">Sending offers is off until Mark has OK’d the message staff get (below).</p>';
-      if (!sh) {
-        var q = RPL.q.trim().toLowerCase(), list = j.shifts.filter(function (x) { return !q || (x.who + ' ' + x.school + ' ' + x.area + ' ' + x.note).toLowerCase().indexOf(q) > -1; }), day = '';
-        h += '<h3 class="sec">Which shift needs covering?</h3><div class="srch"><input id="rplQ" placeholder="Search a name or school" value="' + esc(RPL.q) + '"></div><div class="box rpl-l">';
-        h += list.slice(0, 120).map(function (x) { var d = x.when.split(',')[0], hd = d !== day ? '<div class="rpl-d">' + esc(d) + '</div>' : ''; day = d;
-          return hd + '<button type="button" class="rpl-s" data-rpls="' + x.id + '"><b>' + esc(x.who) + '</b><span>' + esc(x.when.split(', ')[1] || x.when) + ' · ' + esc(x.school) + ' ' + esc(x.area) + (x.note ? ' · ' + esc(x.note) : '') + '</span>' + (x.open ? '<span class="cph-tag">Open in Deputy</span>' : '') + '</button>'; }).join('') || '<p class="tempty">No shifts match.</p>';
+      var el = $('tabRepl'), j = RPL.d, boss = /^(mark|tate)$/.test(ME.first), T = j.types, sh = j.shifts.filter(function (x) { return x.id === RPL.sel; })[0], h = '';
+      var nSet = j.people.filter(function (p) { return p.types.length; }).length;
+      // 9 Dec 2026 (Tate: still crowded): two tabs (Find cover / Offers), one day of shifts at a time, types and settings behind the menu
+      var liveR = {}; j.log.forEach(function (x) { if (/^Offered/.test(x.result) && !x.taken_by && !x.cancelled_at) liveR[x.roster_id] = 1; }); var liveN = Object.keys(liveR).length;
+      RPL.types = RPL.view === 'types'; RPL.set = RPL.view === 'set' && boss;
+      h += '<h2 class="sec" style="margin-bottom:2px">Replacements</h2>';
+      h += '<div class="rp-tabs"><button type="button" data-rplv="cover" aria-pressed="' + (RPL.view === 'cover') + '">Find cover</button><button type="button" data-rplv="offers" aria-pressed="' + (RPL.view === 'offers') + '">Offers' + (liveN ? ' <span>' + liveN + '</span>' : '') + '</button>' +
+        '<button type="button" data-rplv="types" aria-pressed="' + RPL.types + '">Teacher types</button>' + (boss ? '<button type="button" data-rplv="set" aria-pressed="' + RPL.set + '">Settings</button>' : '') + '</div>';
+      if (!j.on && RPL.view === 'cover') h += '<p class="rp-off">Sending is off until Mark approves the message staff receive.</p>';
+      if (RPL.set && boss) h += '<div class="rp-card rp-set"><label class="rp-p" style="padding:0"><input type="checkbox" id="rplOn"' + (j.on ? ' checked' : '') + '><span><b>Offers can be sent</b> <small>only once Mark has approved the message</small></span></label>' +
+        '<p class="rp-lab" style="margin:14px 0 0">Message staff receive <span style="font-weight:400">({area}, {school} and {when} are filled in; no emoji)</span></p><textarea id="rplTxt" rows="3">' + esc(j.msg) + '</textarea>' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><small class="rp-can">If SMS is on in Deputy, Deputy may also text it (charged by Deputy).</small><button type="button" class="chip" id="rplSave">Save message</button></div></div>';
+      if (RPL.types) h += '<p class="rp-sec">' + nSet + ' of ' + j.people.length + ' set. Tap to switch a type on or off.</p><div class="rp-card"><div class="rp-ty">' + j.people.map(function (p) { return '<div>' + esc(p.name) + '</div><div class="seg2">' + Object.keys(T).map(function (t) { return '<button type="button" data-rplty="' + p.id + ':' + t + '" aria-pressed="' + (p.types.indexOf(t) > -1) + '">' + esc(T[t]) + '</button>'; }).join('') + '</div>'; }).join('') + '</div></div>';
+      var offered = {}; j.log.forEach(function (x) { if (/^Offered/.test(x.result) && !x.taken_by && !x.cancelled_at) offered[x.roster_id] = 1; });
+      if (RPL.view === 'cover' && RPL.done) { var dn = RPL.done;
+        h += '<div class="rp-card rp-sent"><div class="rp-tick">✓</div><h3>Offer sent</h3><p>' + esc(dn.who) + '’s shift, ' + esc(dn.when) + (dn.school ? ' at ' + esc(dn.school) : '') + '</p>' +
+          '<p class="rp-to">Sent in Deputy to <b>' + esc(dn.names.join(', ')) + '</b>. The first to accept gets it, and you’ll see who under Offers.</p>' +
+          '<div class="rp-sb"><button type="button" class="btn" data-rplv="offers">See offers</button><button type="button" class="chip" id="rplDone">Back to shifts</button></div></div>'; }
+      else if (RPL.view !== 'cover') { /* offers drawn below; types and settings above */ }
+      else if (!sh) {
+        var days = []; j.shifts.forEach(function (x) { if (days.indexOf(x.day) < 0) days.push(x.day); });
+        if (days.indexOf(RPL.day) < 0) RPL.day = days[0] || '';
+        var q = RPL.q.trim().toLowerCase(), list = j.shifts.filter(function (x) { return q ? (x.who + ' ' + x.school + ' ' + x.area + ' ' + x.note).toLowerCase().indexOf(q) > -1 : x.day === RPL.day; }), day = '';
+        var today = new Date(), ymdL = function (d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }, t0 = ymdL(today), t1 = ymdL(new Date(today.getTime() + 864e5));
+        var dl = function (d) { if (d === t0) return ['Today', '']; if (d === t1) return ['Tomorrow', '']; var x = new Date(d + 'T12:00:00'); return [x.toLocaleDateString('en-AU', { weekday: 'short' }), x.getDate() + ' ' + x.toLocaleDateString('en-AU', { month: 'short' })]; };
+        h += '<input class="rp-q2" id="rplQ" placeholder="Search a name or school" value="' + esc(RPL.q) + '">';
+        if (!q) h += '<div class="rp-days">' + days.map(function (d) { var L = dl(d), n = j.shifts.filter(function (x) { return x.day === d; }).length; return '<button type="button" data-rpld="' + d + '" aria-pressed="' + (d === RPL.day) + '"><b>' + L[0] + '</b><small>' + (L[1] ? L[1] + ' · ' : '') + n + '</small></button>'; }).join('') + '</div>';
+        h += '<div class="rp-card">';
+        h += list.slice(0, 150).map(function (x) { var d = x.when.split(',')[0], hd = q && d !== day ? '<div class="rp-day">' + esc(d) + '</div>' : ''; day = d;
+          return hd + '<button type="button" class="rp-row" data-rpls="' + x.id + '"><span class="t">' + esc((x.when.split(', ')[1] || '').split('–')[0]) + '</span><span class="w"><b>' + esc(x.who) + '</b><small>' + esc(x.school + (x.area && x.area !== 'Staff' && x.area !== 'General' ? ' · ' + x.area : '')) + '</small></span>' + (offered[x.id] ? '<em class="on">Offered</em>' : x.open ? '<em>Open</em>' : '<em>›</em>') + '</button>'; }).join('') || '<p class="rp-sub" style="padding:16px;margin:0">No shifts match.</p>';
         h += '</div>';
       } else {
-        var me0 = j.people.filter(function (p) { return p.id === sh.emp; })[0];
-        h += '<div class="box"><button type="button" class="chip" id="rplBack">‹ Pick another shift</button><h3 style="margin:10px 0 2px">' + esc(sh.who) + '</h3><p class="tsum">' + esc(sh.when) + ' · ' + esc(sh.school) + ' ' + esc(sh.area) + (sh.note ? ' · ' + esc(sh.note) : '') + (me0 && me0.types.length ? ' · ' + me0.types.map(function (t) { return esc(T[t]); }).join(', ') : '') + '</p>';
-        h += '<p style="margin:12px 0 6px"><b>Who can cover?</b></p><div class="chips">' + Object.keys(T).map(function (t) { return '<button type="button" class="chip" data-rplt="' + t + '" aria-pressed="' + (RPL.type === t) + '">' + esc(T[t]) + '</button>'; }).join('') + '</div>';
-        if (RPL.type) { var P = rplPeople(j, sh), n = 0;
-          h += P.length ? '<p class="tsum">Untick anyone already asked or who can’t.</p><div class="rpl-p">' + P.map(function (p) { var why = rplFree(j, p, sh), on = !RPL.off[p.id] && !(why && RPL.off[p.id] !== false); if (on) n++;
-            return '<label class="acc-t"><span class="cph-sw"><input type="checkbox" data-rplp="' + p.id + '"' + (on ? ' checked' : '') + '><i></i></span><span><b>' + esc(p.name) + '</b>' + (why ? '<small>' + esc(why) + '</small>' : '') + '</span></label>'; }).join('') + '</div>' +
-            '<button type="button" class="btn" id="rplGo" style="width:auto;padding:10px 18px;margin-top:12px"' + (!n || !j.on || RPL.busy ? ' disabled' : '') + '>' + (RPL.busy ? 'Sending…' : 'Offer it to ' + n + ' in Deputy') + '</button>'
-            : '<p class="tempty">No one is set as ' + esc(T[RPL.type]) + ' yet. Set teachers’ types below.</p>'; }
-        h += '<p class="msg" id="rplMsg">' + esc(RPL.msg) + '</p></div>';
+        h += '<div class="rp-card"><div class="rp-h"><button type="button" class="rp-back" id="rplBack">‹ All shifts</button><h3>' + esc(sh.who) + '</h3><p>' + esc(sh.when) + ' · ' + esc(sh.school) + (sh.area && sh.area !== 'Staff' ? ' ' + esc(sh.area) : '') + (sh.note ? ' · ' + esc(sh.note) : '') + '</p></div><div class="rp-b">';
+        var prev = j.log.filter(function (x) { return x.roster_id === sh.id && /^Offered/.test(x.result) && !x.taken_by && !x.cancelled_at; })[0];
+        if (prev) h += '<p class="rp-off" style="margin:0 0 14px">Already offered to ' + esc((prev.names || []).map(function (n) { return n.split(' ')[0]; }).join(', ')) + ' by ' + esc(prev.by_name) + '. Only offer it again to add more people. <a href="#" data-rplv="offers">See the offer</a></p>';
+        h += '<p class="rp-lab">Who can cover?</p><div class="rp-seg">' + Object.keys(T).map(function (t) { return '<button type="button" data-rplt="' + t + '" aria-pressed="' + (RPL.type === t) + '">' + esc(T[t]) + '</button>'; }).join('') + '</div>';
+        var n = 0, P = RPL.type ? rplPeople(j, sh) : [];
+        if (!RPL.type) h += '<p class="rp-sub" style="margin:0">Choose a type to see who can cover.</p>';
+        else if (!P.length) h += '<p class="rp-sub" style="margin:0">No one is set as ' + esc(T[RPL.type]) + ' yet. Use Teacher types above.</p>';
+        else h += '<div class="rp-ppl">' + P.map(function (p) { var why = prev && (prev.offered_to || []).indexOf(p.id) > -1 ? 'already offered' : rplFree(j, p, sh), on = !RPL.off[p.id] && !(why && RPL.off[p.id] !== false); if (on) n++;
+          return '<label class="rp-p' + (on ? '' : ' dim') + '"><span class="rp-pn">' + esc(p.name) + (why ? '<small>' + esc(why) + '</small>' : '') + '</span><span class="cph-sw"><input type="checkbox" data-rplp="' + p.id + '"' + (on ? ' checked' : '') + '><i></i></span></label>'; }).join('') + '</div>';
+        h += '</div>' + (P.length ? '<div class="rp-foot"><button type="button" class="btn" id="rplGo"' + (!n || !j.on || RPL.busy ? ' disabled' : '') + '>' + (RPL.busy ? 'Sending…' : 'Offer to ' + n) + '</button><span class="rp-can">Switch off anyone already asked.</span><p class="msg" id="rplMsg">' + esc(RPL.msg) + '</p></div>' : (RPL.msg ? '<div class="rp-foot"><p class="msg" id="rplMsg">' + esc(RPL.msg) + '</p></div>' : '')) + '</div>';
       }
-      if (j.log.length) h += '<h3 class="sec">Offers sent</h3><div class="box">' + j.log.map(function (x) { return '<p style="margin:4px 0"><b>' + esc(x.shift) + '</b> ' + esc(x.school) + (x.was ? ' (was ' + esc(x.was) + ')' : '') + '<br><span class="tsum">' + esc(x.result) + (x.names.length ? ': ' + esc(x.names.join(', ')) : '') + ' · by ' + esc(x.by_name) + '</span>' + (x.taken_by ? ' <span class="cph-tag full">Taken by ' + esc(x.taken_by) + '</span>' : '') + '</p>'; }).join('') + '</div>';
-      h += '<div class="acc-grp' + (RPL.types ? ' open' : '') + '"><div class="acc-gh"><button type="button" id="rplTy"><span class="sd-cv">&#8250;</span><b>Teachers’ types</b></button><span class="acc-gn">' + j.people.filter(function (p) { return p.types.length; }).length + ' of ' + j.people.length + ' set</span></div>' +
-        (RPL.types ? '<div class="rpl-ty">' + j.people.map(function (p) { return '<div class="rpl-tr"><b>' + esc(p.name) + '</b><span class="chips" style="margin:0">' + Object.keys(T).map(function (t) { return '<button type="button" class="chip" data-rplty="' + p.id + ':' + t + '" aria-pressed="' + (p.types.indexOf(t) > -1) + '">' + esc(T[t]) + '</button>'; }).join('') + '</span></div>'; }).join('') + '</div>' : '') + '</div>';
-      if (boss) h += '<div class="box" style="margin-top:14px"><h3 style="margin:0 0 6px">Sending (Mark and Tate)</h3><label class="acc-t" style="margin-bottom:10px"><span class="cph-sw"><input type="checkbox" id="rplOn"' + (j.on ? ' checked' : '') + '><i></i></span><span><b>Offers can be sent</b><small>Only once Mark has OK’d the message. Deputy may also text it if SMS is on in Deputy (Deputy charges for those texts).</small></span></label>' +
-        '<p style="margin:6px 0 4px"><b>Message staff get</b> <span class="tsum">{area}, {school} and {when} are filled in. No emoji.</span></p><textarea id="rplTxt" rows="3" style="width:100%;font:inherit;padding:8px;border-radius:10px;border:1px solid var(--line-2)">' + esc(j.msg) + '</textarea><button type="button" class="chip" id="rplSave">Save message</button></div>';
+      if (RPL.view === 'offers') {
+        // Deputy says per person only "waiting" (hasn't answered) or "declined"; it doesn't record whether someone opened the offer
+        var row = function (x) { var live = /^Offered/.test(x.result) && !x.taken_by && !x.cancelled_at, sent = /^Offered/.test(x.result);
+          var allNo = live && (x.seen || []).length && x.seen.every(function (p) { return p.st === 'declined'; });
+          var st = x.taken_by ? '<span class="rp-tag yes">Taken by ' + esc(x.taken_by.split(' ')[0]) + '</span>' : x.cancelled_at ? '<span class="rp-tag">Cancelled</span>' : !sent ? '<span class="rp-tag no">Not sent</span>' : allNo ? '<span class="rp-tag no">Everyone declined</span>' : '<span class="rp-tag live">Waiting</span>';
+          var ppl = live ? '<div class="l2">' + (x.seen || []).map(function (p) { var dn = p.st === 'declined'; return '<span class="' + (dn ? 'no' : '') + '">' + esc(p.name.split(' ')[0]) + (dn ? ' <i>declined</i>' : '') + '</span>'; }).join('') + '</div>' : !sent ? '<div class="l2">' + esc(x.result) + '</div>' : '';
+          return '<div class="rp-o' + (live ? '' : ' old') + '"><div class="l1"><div><b>' + esc(x.shift) + '</b><small>' + esc(x.school) + (x.was ? ' · was ' + esc(x.was) : '') + '</small></div>' + st + '</div>' + ppl +
+            (live ? '<div class="l3"><span class="rp-can">Sent to ' + (x.seen || []).length + ' by ' + esc(x.by_name) + '</span><button type="button" class="rp-x" data-rplx="' + x.id + '">Cancel offer</button></div>' : '') + '</div>'; };
+        var seenR = {}, lv = j.log.filter(function (x) { if (!/^Offered/.test(x.result) || x.taken_by || x.cancelled_at || seenR[x.roster_id]) return false; seenR[x.roster_id] = 1; return true; }), done = j.log.filter(function (x) { return lv.indexOf(x) < 0 && !(seenR[x.roster_id] && /^Offered/.test(x.result) && !x.taken_by && !x.cancelled_at); });
+        h += lv.length ? '<div class="rp-card">' + lv.map(row).join('') + '</div>' : '<p class="rp-sub">No offers waiting.</p>';
+        if (done.length) h += '<p class="rp-sec">Earlier</p><div class="rp-card">' + done.map(row).join('') + '</div>';
+        h += '<p class="rp-can" style="margin:-6px 2px 0">Names with nothing next to them haven’t answered yet. Deputy doesn’t say whether someone has opened an offer. Once someone accepts, the shift is theirs and no one else can take it.</p>';
+      }
       el.innerHTML = h;
       var qi = $('rplQ'); if (qi) qi.oninput = function () { RPL.q = this.value; var c = this.selectionStart; drawRepl(); var i = $('rplQ'); i.focus(); try { i.setSelectionRange(c, c); } catch (e) { } };
     }
     function rplWire() { var el = $('tabRepl'); if (el._w) return; el._w = 1;
       el.addEventListener('click', function (e) { var t = e.target, j = RPL.d; if (!j) return;
         var s0 = t.closest('[data-rpls]'); if (s0) { RPL.sel = +s0.dataset.rpls; RPL.off = {}; RPL.msg = ''; var sh = j.shifts.filter(function (x) { return x.id === RPL.sel; })[0], p0 = sh && j.people.filter(function (p) { return p.id === sh.emp; })[0]; RPL.type = p0 && p0.types.length === 1 ? p0.types[0] : ''; drawRepl(); window.scrollTo(0, 0); return; }
+        var cx = t.closest('[data-rplx]'); if (cx) { var o = j.log.filter(function (x) { return String(x.id) === cx.dataset.rplx; })[0]; if (!o || !confirm('Cancel the offer for ' + o.shift + '? The people offered it can no longer accept it in Deputy.')) return;
+          cx.disabled = true; cx.textContent = 'Cancelling…'; rplApi({ op: 'cancel', id: o.id }).then(function (r) { alert(r && r.ok ? r.msg : ((r && r.error) || 'Not cancelled.')); loadRepl(); }); return; }
         if (t.closest('#rplBack')) { RPL.sel = 0; RPL.msg = ''; drawRepl(); return; }
+        if (t.closest('#rplDone')) { RPL.done = null; drawRepl(); return; }
+        var vv = t.closest('[data-rplv]'); if (vv) { e.preventDefault(); RPL.done = null; RPL.view = vv.dataset.rplv; RPL.sel = 0; RPL.msg = ''; drawRepl();
+          if (RPL.view === 'offers') rplApi({ op: 'home' }).then(function (k) { if (k && k.ok && RPL.view === 'offers') { RPL.d = k; drawRepl(); } }); return; }
+        var dd = t.closest('[data-rpld]'); if (dd) { RPL.day = dd.dataset.rpld; drawRepl(); return; }
         var ty = t.closest('[data-rplt]'); if (ty) { RPL.type = ty.dataset.rplt; RPL.off = {}; drawRepl(); return; }
-        if (t.closest('#rplTy')) { RPL.types = !RPL.types; drawRepl(); return; }
         var st = t.closest('[data-rplty]'); if (st) { var bits = st.dataset.rplty.split(':'), p = j.people.filter(function (x) { return x.id === +bits[0]; })[0]; if (!p) return;
           var nt = p.types.indexOf(bits[1]) > -1 ? p.types.filter(function (x) { return x !== bits[1]; }) : p.types.concat([bits[1]]), was = p.types; p.types = nt; drawRepl();
           rplApi({ op: 'types', id: p.id, types: nt }).then(function (r) { if (!r || !r.ok) { p.types = was; drawRepl(); alert((r && r.error) || 'Not saved.'); } }); return; }
@@ -1302,7 +1431,12 @@
         if (t.closest('#rplGo')) { var sh2 = j.shifts.filter(function (x) { return x.id === RPL.sel; })[0], ids = [], sk = [];
           Array.prototype.forEach.call(el.querySelectorAll('[data-rplp]'), function (i) { (i.checked ? ids : sk).push(+i.dataset.rplp); });
           if (!ids.length || !confirm('Offer ' + sh2.who + '’s shift (' + sh2.when + ') to ' + ids.length + ' ' + (ids.length === 1 ? 'person' : 'people') + ' in Deputy? The first to accept gets it.')) return;
-          RPL.busy = true; drawRepl(); rplApi({ op: 'offer', roster: sh2.id, ids: ids, skipped: sk, type: RPL.type }).then(function (r) { RPL.busy = false; RPL.msg = r && r.ok ? r.msg : ((r && r.error) || 'Not sent.'); drawRepl(); var m = $('rplMsg'); if (m) m.className = 'msg ' + (r && r.ok ? 'ok' : 'err'); if (r && r.ok) rplApi({ op: 'home' }).then(function (k) { if (k && k.ok) { RPL.d = k; drawRepl(); var m2 = $('rplMsg'); if (m2) { m2.textContent = RPL.msg; m2.className = 'msg ok'; } } }); }); return; }
+          RPL.busy = true; drawRepl(); rplApi({ op: 'offer', roster: sh2.id, ids: ids, skipped: sk, type: RPL.type }).then(function (r) { RPL.busy = false;
+            if (!(r && r.ok)) { RPL.msg = (r && r.error) || 'Not sent.'; drawRepl(); var m = $('rplMsg'); if (m) m.className = 'msg err'; return; }
+            // 9 Dec 2026 (Tate: it just sat there): a clear "sent" card in place of the picker, then the offer shows under Offers
+            var nm = ids.map(function (id) { var p = j.people.filter(function (x) { return x.id === id; })[0]; return p ? p.name.split(' ')[0] : ''; }).filter(Boolean);
+            RPL.done = { who: sh2.who, when: sh2.when, school: sh2.school, names: nm, msg: r.msg }; RPL.sel = 0; RPL.msg = ''; drawRepl(); window.scrollTo(0, 0);
+            rplApi({ op: 'home' }).then(function (k) { if (k && k.ok) { RPL.d = k; drawRepl(); } }); }); return; }
       });
       el.addEventListener('change', function (e) { var t = e.target;
         if (t.dataset.rplp) { RPL.off[t.dataset.rplp] = !t.checked; drawRepl(); return; }
@@ -1334,7 +1468,8 @@
         num('offlineHours', 'Check-ins saved offline are kept for', 'hours, then dropped', 0, 12) + '</div>' +
         '<label style="display:block;margin-top:6px"><input type="checkbox" id="ckr_offlineNames"' + (RU.offlineNames ? ' checked' : '') + '> Keep the student names list on the tablets, so students can still find themselves when the internet drops (names and programmes only; cleared when a tablet is disconnected)</label>' +
         '<label style="display:block;margin-top:4px"><input type="checkbox" id="ckr_newHere"' + (RU.newHere ? ' checked' : '') + '> Show \u201cNew here? Register your interest\u201d</label>' +
-        '<label style="display:block;margin-top:4px"><input type="checkbox" id="ckr_clockAll"' + (RU.clockAll ? ' checked' : '') + '> Staff can clock in and out of Deputy on the tablets (type their name, then their own AMA OS PIN). Off: only Mark and Tate</label>' +
+        '<label style="display:block;margin-top:4px"><input type="checkbox" id="ckr_clockAll"' + (RU.clockAll ? ' checked' : '') + '> Staff can clock in and out on the tablets (type their name, then their own AMA OS PIN). Off: only Mark and Tate</label>' +
+        '<div style="margin:8px 0 2px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>Clock in to</b><span class="chips" style="margin:0">' + ['deputy', 'matside'].map(function (k) { return '<button type="button" class="chip' + ((RU.clockApp || 'deputy') === k ? ' on' : '') + '" data-ckapp="' + k + '"' + ((RU.clockApp || 'deputy') === k ? ' aria-pressed="true" style="font-weight:800;outline:2px solid currentColor"' : '') + '>' + (k === 'deputy' ? 'Deputy' : 'Matside') + '</button>'; }).join('') + '</span><span class="tsum">Which app the tablets clock staff in and out of (rosters, timesheets and covering shifts). Mark or Tate only. Saved with the rules.</span></div>' +
         '<label style="display:block;margin-top:4px"><input type="checkbox" id="ckr_promoIn"' + (RU.promoIn ? ' checked' : '') + '> Promotion families (Black Friday and the like) can check in on the tablet for their booked first class, tagged with the promotion; staff clocked in at the school and whoever is on Admin get an AMA OS alert</label>' +
         '<div class="chips"><button type="button" class="chip" id="ckRules">Save rules</button></div></div>';
       var CN = CKA.cn, KL = { '': 'Automatic', open: 'Students check in', booking: 'Booking required (staff check in)', hidden: 'Not on the tablets' };
@@ -1372,10 +1507,13 @@
         ckApi({ act: 'efc', school: sc, on: on }).then(function (r) { after(r); }); }; });
       Array.prototype.forEach.call(el.querySelectorAll('[data-ckren]'), function (b) { b.onclick = function () { var n = prompt('New name for this tablet'); if (n == null) return; ckApi({ act: 'rename', id: b.dataset.ckren, name: n }).then(function (r) { after(r); }); }; });
       Array.prototype.forEach.call(el.querySelectorAll('[data-ckrev]'), function (b) { b.onclick = function () { if (!confirm('Disconnect this tablet? It will need a new code to connect again.')) return; ckApi({ act: 'revoke', id: b.dataset.ckrev }).then(function (r) { after(r, 'Disconnected.'); }); }; });
+      var CKAPP = null;
       var saveRules = function (extra, okText) { var r = {}; ['closeAfter', 'staffMinutes', 'clearAfter', 'idleAfter', 'offlineHours'].forEach(function (k) { var i = $('ckr_' + k); r[k] = i ? i.value : RU[k]; });
-        r.offlineNames = $('ckr_offlineNames').checked; r.newHere = $('ckr_newHere').checked; r.clockAll = $('ckr_clockAll').checked; r.promoIn = $('ckr_promoIn').checked; r.classes = extra || RU.classes || {};
+        r.offlineNames = $('ckr_offlineNames').checked; r.newHere = $('ckr_newHere').checked; r.clockAll = $('ckr_clockAll').checked; r.clockApp = CKAPP || RU.clockApp || 'deputy'; r.promoIn = $('ckr_promoIn').checked; r.classes = extra || RU.classes || {};
         ckApi({ act: 'rules', rules: r }).then(function (x) { after(x, okText); }); };
       $('ckRules').onclick = function () { saveRules(null, 'Tablet rules saved.'); };
+      Array.prototype.forEach.call(el.querySelectorAll('[data-ckapp]'), function (b) { b.onclick = function () { var k = b.dataset.ckapp, nm = k === 'matside' ? 'Matside' : 'Deputy'; if (k === (RU.clockApp || 'deputy')) return; // 9 Dec 2026 (Tate): Deputy or Matside
+        if (!confirm('Switch every tablet to clock staff in and out of ' + nm + '? Rosters, timesheets and covering shifts will use ' + nm + ' from now on.')) return; CKAPP = k; saveRules(null, 'Tablets now clock in to ' + nm + '.'); }; });
       var loadCn = function (fresh) { CKA.cn = { loading: true }; drawCkA(); ckApi({ act: 'classnames', fresh: !!fresh }).then(function (r) { CKA.cn = r; if (CUR === 'ckadmin') drawCkA(); }); };
       if ($('ckCn')) $('ckCn').onclick = function () { loadCn(false); };
       if ($('ckCnRe')) $('ckCnRe').onclick = function () { loadCn(true); };
@@ -1389,6 +1527,18 @@
        as a family (read-only), signed-in phones, grading videos per programme and belt, practice videos from families to watch and reply
        to (the reply shows in the app; nothing is texted or emailed), the Dojo Quest rules. Opening it to families is an admin switch (Mark's OK). */
     var MHA = { code: null, fams: null };
+    // 9 Dec 2026: 8 small pictures from a video file, taken in the browser (the clip itself is not uploaded)
+    function clipFrames(file, n) {
+      return new Promise(function (res) {
+        var v = document.createElement('video'), out = [], url = URL.createObjectURL(file), i = 0, done = false;
+        var end = function () { if (done) return; done = true; URL.revokeObjectURL(url); res(out); }, t = setTimeout(end, 20000);
+        v.muted = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.preload = 'auto'; v.src = url; try { v.load(); } catch (e) {}
+        var grab = function () { try { var w = Math.min(512, v.videoWidth || 512), h = Math.round(w * (v.videoHeight || 288) / (v.videoWidth || 512)), c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(v, 0, 0, w, h); out.push(c.toDataURL('image/jpeg', 0.7)); } catch (e) {}
+          if (++i >= n) { clearTimeout(t); end(); } else v.currentTime = Math.min(v.duration - 0.05, v.duration * (i + 0.5) / n); };
+        v.onseeked = grab; v.onerror = function () { clearTimeout(t); end(); };
+        v.onloadedmetadata = function () { if (!isFinite(v.duration) || !v.duration) { clearTimeout(t); end(); return; } v.currentTime = v.duration * 0.5 / n; };
+      });
+    }
     function mhApi(b) { return api('amaos-member', b).catch(function () { return { ok: false, error: 'No answer just now.' }; }); }
     function loadMhA() { var el = $('tabMhA'), K = 'amaosDash:mha:' + String($('whoName').textContent || '').toLowerCase(); // 9 Dec 2026: the last copy at once, then refresh; Try again if no answer
       if (!MHA.d) { try { var c = JSON.parse(localStorage.getItem(K) || 'null'); if (c && c.ok) MHA.d = c; } catch (e) {} }
@@ -1396,6 +1546,68 @@
       var done = false, t = setTimeout(function () { if (done || CUR !== 'mhadmin' || (MHA.d && MHA.d.ok)) return; el.innerHTML = '<h2 class="sec">Member Hub admin</h2><p class="msg err">No answer yet. Check the internet, then try again.</p><div class="chips"><button type="button" class="chip" id="mhRetry">Try again</button></div>'; $('mhRetry').onclick = loadMhA; }, 15000);
       mhApi({ act: 'admin' }).then(function (j) { done = true; clearTimeout(t); if (j && j.ok) try { localStorage.setItem(K, JSON.stringify(j)); } catch (e) {}
         if (CUR !== 'mhadmin') return; if (!(j && j.ok) && MHA.d && MHA.d.ok) return; var a = document.activeElement; if (a && el.contains(a) && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) { MHA.d = j; return; } MHA.d = j; drawMhA(); }); }
+    var IDMA = { d: null, open: '', found: null, busy: false }; // 9 Dec 2026: IDM Leadership (the helper program) — staff side, drawn in its own box so ticks don't redraw the page
+    function idmALoad() { return mhApi({ act: 'idmlist' }).then(function (j) { IDMA.d = j; idmA(); }); }
+    function idmA() {
+      var el = $('mhIdm'); if (!el) return; var j = IDMA.d;
+      var h = '<h3 class="sec">IDM Leadership</h3><p class="tsum" style="margin:0 0 4px">The helper program (the Leadership Development booklet). Add a student here and IDM opens in their family’s Member Hub: they read and sign the getting-started pages, then work through Bronze, Silver, Gold and Platinum. Instructors sign each item off here; the next level opens when you pass the one before. Nothing is texted or emailed.</p>';
+      if (!j) { el.innerHTML = h + '<p class="tsum">Loading…</p>'; if (!IDMA.busy) { IDMA.busy = true; idmALoad().then(function () { IDMA.busy = false; }); } return; }
+      if (!j.ok) { el.innerHTML = h + '<p class="msg err">' + esc(j.error || 'Could not load.') + '</p><div class="chips"><button type="button" class="chip" id="idmRe">Try again</button></div>'; $('idmRe').onclick = function () { IDMA.d = null; idmA(); }; return; }
+      var C = j.content || {}, LV = C.levels || [], EV = C.every || [], ST = ['welcome', 'rules', 'safety', 'course'], STL = { welcome: 'Welcome', rules: 'Rules', safety: 'Safety', course: 'Course' };
+      var dt = function (v) { return v ? new Date(v).toLocaleDateString('en-AU', { day: 'numeric', month: 'short' }) : ''; };
+      var lvName = function (k) { var l = LV.filter(function (x) { return x.k === k; })[0]; return k === 'done' ? 'All levels passed' : l ? l.t : k; };
+      h += '<div class="box" style="margin:8px 0"><b>Add a student</b><div class="bkf"><input id="idmQ" placeholder="Student name" style="max-width:320px"></div><div class="chips"><button type="button" class="chip" id="idmFind">Search</button></div>' +
+        (IDMA.found ? (!IDMA.found.length ? '<p class="tsum">No student found.</p>' : IDMA.found.map(function (f) { var on = (j.rows || []).some(function (r) { return r.member_id === f.id && r.status === 'active'; });
+          return '<div style="display:flex;gap:8px;align-items:center;padding:4px 0;border-top:1px solid var(--line,#e5e5e5)"><span style="flex:1"><b>' + esc(f.name) + '</b> <span class="tsum">' + esc(f.school || '') + (f.age ? ' · ' + esc(f.age) : '') + '</span></span>' +
+            (on ? '<span class="pill">In IDM</span>' : '<button type="button" class="chip" data-idmadd="' + esc(f.id) + '">Add to IDM</button>') + '</div>'; }).join('')) : '') + '</div>';
+      var R = j.rows || [], LG = j.logs || [];
+      if (!R.length) h += '<p class="tsum">No students in IDM yet.</p>';
+      R.forEach(function (r) {
+        var open = IDMA.open === r.member_id, tk = r.ticks || {}, sf = r.self || {}, ps = r.passed || {}, st = r.steps || {}, mine = LG.filter(function (l) { return l.member_id === r.member_id; });
+        var waiting = Object.keys(sf).filter(function (k) { return sf[k] && !tk[k]; }).length, unrep = mine.filter(function (l) { return !l.reply; }).length;
+        h += '<div class="box" style="margin:4px 0;padding:8px 12px' + (r.status === 'paused' ? ';opacity:.6' : '') + '"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span style="flex:1;min-width:200px"><b>' + esc(r.student) + '</b> <span class="pill">' + esc(r.school || '') + '</span> ' +
+          '<span class="pill">' + (r.status === 'paused' ? 'Paused' : !r.ready ? 'Getting started ' + r.nsteps + '/4' : esc(lvName(r.level))) + '</span>' +
+          (waiting ? ' <span class="pill" style="font-weight:800">' + waiting + ' to check</span>' : '') + (unrep ? ' <span class="pill" style="font-weight:800">' + unrep + ' log' + (unrep === 1 ? '' : 's') + ' to reply</span>' : '') + '</span>' +
+          '<button type="button" class="chip" data-idmopen="' + esc(r.member_id) + '">' + (open ? 'Close' : 'Open') + '</button></div>';
+        if (open) {
+          h += '<p class="tsum" style="margin:6px 0 2px"><b>Getting started:</b> ' + ST.map(function (k) { var x = st[k]; return esc(STL[k]) + ' ' + (x ? '✓ ' + dt(x.at) + (x.student ? ' (' + esc(x.student) + (x.parent ? ', ' + esc(x.parent) : '') + ')' : '') : '–'); }).join(' · ') + '</p>';
+          if (st.welcome && st.welcome.answers) h += '<details style="margin:2px 0"><summary class="tsum">Their answers and days</summary>' + (C.ask || []).map(function (q) { return '<p class="tsum" style="margin:2px 0"><b>' + esc(q.t) + '</b> ' + esc(st.welcome.answers[q.k] || '') + '</p>'; }).join('') + '<p class="tsum" style="margin:2px 0"><b>Days:</b> ' + esc(st.welcome.days || '') + '</p></details>';
+          var item = function (it) { var t = tk[it.k]; return '<div style="display:flex;gap:8px;align-items:flex-start;padding:3px 0;border-top:1px solid var(--line,#eee)"><span style="flex:1">' + esc(it.t) +
+            (t ? '<span class="tsum"> — signed off by ' + esc(t.by) + ', ' + dt(t.at) + '</span>' : sf[it.k] ? ' <span class="pill">They say done</span>' : '') + '</span>' +
+            '<button type="button" class="chip" data-idmtick="' + esc(it.k) + '" data-m="' + esc(r.member_id) + '"' + (t ? '' : ' data-on="1"') + '>' + (t ? 'Undo' : 'Sign off') + '</button></div>'; };
+          var prevOk = true;
+          LV.forEach(function (l) { var passed = ps[l.k], cur = prevOk && !passed, n = l.items.filter(function (i) { return tk[i.k]; }).length;
+            h += '<details style="margin:6px 0"' + (cur ? ' open' : '') + '><summary><b>' + esc(l.t) + '</b> <span class="tsum">' + n + '/' + l.items.length + ' signed off' + (passed ? ' · passed ' + dt(passed.at) + ' by ' + esc(passed.by) : cur ? ' · current level' : prevOk ? '' : ' · locked') + '</span></summary>' +
+              l.items.map(item).join('') + '<div class="chips">' + (passed ? '<button type="button" class="chip" data-idmpass="' + esc(l.k) + '" data-m="' + esc(r.member_id) + '">Undo pass</button>' : cur ? '<button type="button" class="chip" style="font-weight:800" data-idmpass="' + esc(l.k) + '" data-m="' + esc(r.member_id) + '" data-on="1">Pass ' + esc(l.t) + '</button>' : '') + '</div></details>';
+            if (!passed) prevOk = false; });
+          h += '<details style="margin:6px 0"><summary><b>Every level</b> <span class="tsum">roles and duties</span></summary>' + EV.map(function (g) { return '<p class="tsum" style="margin:6px 0 0"><b>' + esc(g.t) + '</b></p>' + g.items.map(item).join(''); }).join('') + '</details>';
+          h += '<p class="tsum" style="margin:6px 0 2px"><b>Weekly log</b></p>' + (!mine.length ? '<p class="tsum">No entries yet.</p>' : mine.map(function (l) {
+            return '<div style="padding:4px 0;border-top:1px solid var(--line,#eee)"><span class="tsum"><b>' + esc(l.d) + '</b> ' + esc((l.start_t || '') + (l.end_t ? '–' + l.end_t : '')) + (l.class ? ' · ' + esc(l.class) : '') + '</span><p style="margin:2px 0;white-space:pre-wrap">' + esc(l.reflection || '') + '</p>' +
+              (l.reply ? '<p class="tsum" style="margin:2px 0">Reply from ' + esc(l.reply_by || '?') + ': ' + esc(l.reply) + '</p>' : '') + '<button type="button" class="chip" data-idmrep="' + esc(l.id) + '" data-m="' + esc(r.member_id) + '">' + (l.reply ? 'Change reply' : 'Reply') + '</button></div>'; }).join(''));
+          h += '<div class="chips"><button type="button" class="chip" data-idmpause="' + esc(r.member_id) + '"' + (r.status === 'paused' ? '' : ' data-on="1"') + '>' + (r.status === 'paused' ? 'Resume' : 'Pause (hide from the family)') + '</button></div>';
+        }
+        h += '</div>';
+      });
+      h += '<p class="msg" id="idmMsg"></p>';
+      el.innerHTML = h;
+      var msg = function (t, bad) { var m = $('idmMsg'); if (m) { m.textContent = t || ''; m.className = 'msg' + (bad ? ' err' : ''); } };
+      var each = function (sel, fn) { Array.prototype.forEach.call(el.querySelectorAll(sel), fn); };
+      var run = function (b, ok) { msg('Saving…'); return mhApi(b).then(function (r) { if (r && r.ok) return idmALoad().then(function () { if (ok) msg(ok); }); msg((r && r.error) || 'Not done.', true); return r; }); };
+      var find = function () { var q = ($('idmQ').value || '').trim(); if (q.length < 2) return msg('Type at least 2 letters.', true); mhApi({ act: 'idmfind', q: q }).then(function (r) { IDMA.found = (r && r.found) || []; IDMA.q = q; idmA(); if ($('idmQ')) $('idmQ').value = q; }); };
+      if (IDMA.q && $('idmQ')) $('idmQ').value = IDMA.q;
+      $('idmFind').onclick = find; $('idmQ').onkeydown = function (e) { if (e.key === 'Enter') find(); };
+      each('[data-idmadd]', function (b) { b.onclick = function () { b.disabled = true; run({ act: 'idmadd', member: b.dataset.idmadd }, 'Added. IDM now shows in their family’s Member Hub.'); }; });
+      each('[data-idmopen]', function (b) { b.onclick = function () { IDMA.open = IDMA.open === b.dataset.idmopen ? '' : b.dataset.idmopen; idmA(); }; });
+      each('[data-idmtick]', function (b) { b.onclick = function () { b.disabled = true; run({ act: 'idmtick', member: b.dataset.m, key: b.dataset.idmtick, on: !!b.dataset.on }); }; });
+      each('[data-idmpass]', function (b) { b.onclick = function () { var on = !!b.dataset.on, m = b.dataset.m, lv = b.dataset.idmpass;
+        if (!on && !confirm('Undo this level pass?')) return;
+        mhApi({ act: 'idmpass', member: m, level: lv, on: on }).then(function (r) {
+          if (r && r.ok) return idmALoad().then(function () { msg(on ? 'Level passed. The next level is open for them.' : 'Pass undone.'); });
+          if (r && r.left && confirm(r.error + ' Pass the level anyway?')) return run({ act: 'idmpass', member: m, level: lv, on: true, force: true }, 'Level passed.');
+          if (!(r && r.left)) msg((r && r.error) || 'Not done.', true); }); }; });
+      each('[data-idmrep]', function (b) { b.onclick = function () { var l = (j.logs || []).filter(function (x) { return String(x.id) === b.dataset.idmrep; })[0] || {}; var t = prompt('Reply (the student and family see this in the app):', l.reply || ''); if (t == null) return; run({ act: 'idmreply', member: b.dataset.m, id: Number(b.dataset.idmrep), text: t }, 'Reply saved.'); }; });
+      each('[data-idmpause]', function (b) { b.onclick = function () { run({ act: 'idmpause', member: b.dataset.idmpause, on: !!b.dataset.on }); }; });
+    }
     function drawMhA() {
       var el = $('tabMhA'), j = MHA.d || {}, h = '<h2 class="sec">Member Hub admin</h2><p class="note"><b>Testing.</b> The app for AMA families at <a href="/member/" target="_blank" rel="noopener">' + esc(location.host) + '/member</a>. Each family signs in once on their phone with a code made here and given to them in person. They see their children’s belts and classes, AMA Stars, the grading video for their belt, can send a practice video, and play Dojo Quest (new levels open when they come to class). It sends no texts or emails.</p>';
       if (!j.ok) { el.innerHTML = h + '<p class="msg err">' + esc(j.error || 'Could not load.') + '</p>'; return; }
@@ -1414,19 +1626,33 @@
           return '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:6px 0;border-top:1px solid var(--line,#e5e5e5)"><span style="flex:1;min-width:200px"><b>' + esc(f.family) + '</b> <span class="tsum">' + esc(f.students.join(', ')) + ' · ' + esc(f.school) + '</span></span>' +
             '<button type="button" class="chip" data-mhcode="' + esc(f.key) + '">Make a code</button><button type="button" class="chip" data-mhview="' + esc(f.key) + '">View as family</button>' + (j.settings && !j.settings.open ? ((j.settings.testers || []).indexOf(f.key) > -1 ? '<button type="button" class="chip" data-mhtest="' + esc(f.key) + '" data-on="">Tester \u2713 (take off)</button>' : '<button type="button" class="chip" data-mhtest="' + esc(f.key) + '" data-on="1">Let them test</button>') : '') + '</div>'; }).join('')) : '') + '</div>';
       var RQ = j.requests || [], RQL = { absence: 'Absence', makeup: 'Make-up class', details: 'Update details', guardian: 'Add a guardian', pv: 'Private lesson', party: 'Birthday party', pno: 'Parents\u2019 Night Out', camp: 'Holiday camp', claim: 'Reward claim', deletion: 'Delete their Member Hub login' };
+      h += '<div id="mhIdm"></div>';
       h += '<h3 class="sec">Requests from families</h3><p class="tsum" style="margin:0 0 4px">Sent from the app (absences, make-ups, detail changes, bookings, reward claims). Call or action them, then tap Done. Nothing is texted or emailed to the family.</p>' +
         (!RQ.length ? '<p class="tsum">None yet.</p>' : RQ.map(function (r) { var d = r.data || {}; return '<div class="box" style="margin:4px 0;padding:8px 12px' + (r.status === 'done' ? ';opacity:.6' : '') + '"><b>' + esc(RQL[r.what] || r.what) + '</b> · ' + esc(r.student || r.family) + (r.family && r.student ? ' <span class="tsum">(' + esc(r.family) + ')</span>' : '') + ' <span class="pill">' + esc(r.school) + '</span> <span class="tsum">' + esc(when(r.at)) + '</span>' +
           '<p class="tsum" style="margin:2px 0">' + Object.keys(d).filter(function (k) { return d[k]; }).map(function (k) { return '<b>' + esc(k) + ':</b> ' + esc(d[k]); }).join(' · ') + '</p>' +
           (r.status === 'done' ? '<span class="tsum">Done by ' + esc(r.done_by || '?') + '</span> <button type="button" class="chip" data-mhreq="' + esc(r.id) + '" data-undo="1">Not done</button>' : '<button type="button" class="chip" data-mhreq="' + esc(r.id) + '">Done</button>') + '</div>'; }).join(''));
       var P = j.practice || [];
-      h += '<h3 class="sec">Practice videos</h3><p class="tsum" style="margin:0 0 4px">Sent by families from the app, most of them under one move of their child’s belt. Claude gives a first check (Achieved signs the move off, as in the hub); watch it and sign off or say keep practising. Replies show in the family’s app (no text or email).</p>' +
+      var RF = j.refs || [], hasRef = function (p) { return RF.some(function (r) { return r.programme === p.programme && r.belt === p.belt && r.move_key === p.move_key; }); };
+      var AIW = { achieved: 'Achieved', work: 'Keep practising', unclear: 'Couldn’t see it' };
+      P = P.slice().sort(function (a, b) { return (a.status === 'new' ? 0 : 1) - (b.status === 'new' ? 0 : 1) || (a.coach_verdict ? 1 : 0) - (b.coach_verdict ? 1 : 0); });
+      h += '<h3 class="sec">Practice videos to mark</h3><p class="tsum" style="margin:0 0 4px">Sent by families from the app, each under one move of their child’s belt. Claude marks it first, comparing it with the example of the move when there is one (see Move examples below). Nothing is signed off until an instructor approves. Replies show in the family’s app (no text or email).</p>' +
         (!P.length ? '<p class="tsum">None waiting.</p>' : P.map(function (p) {
-          return '<div class="box" style="margin:4px 0;padding:8px 12px' + (p.status === 'seen' ? ';opacity:.75' : '') + '"><b>' + esc(p.student) + '</b> <span class="pill">' + esc(p.school) + '</span>' + (p.belt ? ' <span class="pill">' + esc(p.belt) + '</span>' : '') + ' <span class="pill">' + (p.status === 'new' ? 'New' : 'Seen') + '</span>' + (p.signed ? ' <span class="pill" style="background:#e6f6ec;color:#14532d">Signed off</span>' : '') + ' <span class="tsum">' + esc(when(p.at)) + '</span>' +
-            (p.move ? '<p style="margin:4px 0 0"><b>Move:</b> ' + esc(p.move) + '</p>' + (p.ai_verdict && p.ai_verdict !== 'error' ? '<p class="tsum" style="margin:2px 0">Claude check: <b>' + esc({ achieved: 'Achieved', work: 'Keep practising', unclear: 'Couldn\u2019t see it' }[p.ai_verdict] || p.ai_verdict) + '</b>' + (p.ai_feedback ? ' \u2014 ' + esc(p.ai_feedback) : '') + '</p>' : '<p class="tsum" style="margin:2px 0">No Claude check' + (p.ai_verdict === 'error' ? ' (it didn\u2019t answer)' : '') + '. Please review.</p>') +
+          var aiOk = p.ai_verdict === 'achieved' || p.ai_verdict === 'work', todo = p.move && !p.coach_verdict;
+          return '<div class="box" style="margin:4px 0;padding:8px 12px' + (p.status === 'seen' && !todo ? ';opacity:.75' : '') + '"><b>' + esc(p.student) + '</b> <span class="pill">' + esc(p.school) + '</span>' + (p.belt ? ' <span class="pill">' + esc(p.belt) + '</span>' : '') + (todo ? ' <span class="pill" style="background:#fff4d6;color:#7a4b00">Needs an instructor</span>' : '') + (p.signed ? ' <span class="pill" style="background:#e6f6ec;color:#14532d">Signed off</span>' : '') + ' <span class="tsum">' + esc(when(p.at)) + '</span>' +
+            (p.move ? '<p style="margin:4px 0 0"><b>Move:</b> ' + esc(p.move) + '</p>' + (p.ai_verdict && p.ai_verdict !== 'error' ? '<p class="tsum" style="margin:2px 0">Claude’s mark' + (p.ai_ref ? ' (compared with the example)' : ' (no example yet)') + ': <b>' + esc(AIW[p.ai_verdict] || p.ai_verdict) + '</b>' + (p.ai_feedback ? ' — ' + esc(p.ai_feedback) : '') + '</p>' : '<p class="tsum" style="margin:2px 0">No mark from Claude' + (p.ai_verdict === 'error' ? ' (it didn’t answer)' : '') + '. Please mark it.</p>') +
               (p.coach_verdict ? '<p class="tsum" style="margin:2px 0">Instructor: <b>' + (p.coach_verdict === 'achieved' ? 'Signed off' : 'Keep practising') + '</b> (' + esc(p.by_who || '') + ')</p>' : '') : '') +
             (p.note ? '<p class="tsum" style="margin:2px 0">Note: ' + esc(p.note) + '</p>' : '') + (p.feedback ? '<p class="tsum" style="margin:2px 0">Reply from ' + esc(p.by_who || '?') + ': ' + esc(p.feedback) + '</p>' : '') +
-            '<div id="mhv' + esc(p.id) + '"></div><div class="chips"><button type="button" class="chip" data-mhwatch="' + esc(p.id) + '">Watch</button><button type="button" class="chip" data-mhreply="' + esc(p.id) + '">' + (p.feedback ? 'Change reply' : 'Reply') + '</button>' +
-            (p.move ? '<button type="button" class="chip" data-mhcv="' + esc(p.id) + '" data-v="achieved">Sign off the move</button><button type="button" class="chip" data-mhcv="' + esc(p.id) + '" data-v="work">Keep practising</button>' : '') + (p.status === 'new' ? '<button type="button" class="chip" data-mhst="' + esc(p.id) + '" data-st="seen">Mark seen</button>' : '') + '<button type="button" class="chip" data-mhst="' + esc(p.id) + '" data-st="archived">Archive</button></div></div>'; }).join(''));
+            '<div id="mhv' + esc(p.id) + '"></div><div class="chips"><button type="button" class="chip" data-mhwatch="' + esc(p.id) + '">Watch</button>' + (p.move && hasRef(p) ? '<button type="button" class="chip" data-mhexv="' + esc(p.id) + '">See the example</button>' : '') +
+            (todo && aiOk ? '<button type="button" class="chip" data-mhok="' + esc(p.id) + '" style="font-weight:800">Approve Claude’s mark (' + esc(AIW[p.ai_verdict]) + ')</button>' : '') +
+            (p.move ? '<button type="button" class="chip" data-mhcv="' + esc(p.id) + '" data-v="achieved">Sign off the move</button><button type="button" class="chip" data-mhcv="' + esc(p.id) + '" data-v="work">Keep practising</button>' : '') +
+            '<button type="button" class="chip" data-mhreply="' + esc(p.id) + '">' + (p.feedback ? 'Change reply' : 'Reply') + '</button>' +
+            (p.move && p.has_frames ? '<button type="button" class="chip" data-mhre="' + esc(p.id) + '">Ask Claude again</button>' : '') +
+            (p.move && p.has_frames && p.coach_verdict === 'achieved' ? '<button type="button" class="chip" data-mhref="' + esc(p.id) + '">Use as the example for this move</button>' : '') +
+            (p.status === 'new' ? '<button type="button" class="chip" data-mhst="' + esc(p.id) + '" data-st="seen">Mark seen</button>' : '') + '<button type="button" class="chip" data-mhst="' + esc(p.id) + '" data-st="archived">Archive</button></div></div>'; }).join(''));
+      var CUB = (j.curriculum || []).filter(function (c) { return c.moves; });
+      h += '<h3 class="sec">Move examples</h3><p class="tsum" style="margin:0 0 4px">What Claude compares a child’s video with: film an instructor doing the move (or pick a signed-off child’s video above). Only a few pictures from the clip are kept, not the video.</p><div class="box" style="padding:8px 12px">' +
+        '<div class="chips" style="flex-wrap:wrap"><select id="mhxB"><option value="">Belt…</option>' + CUB.map(function (c, k) { return '<option value="' + k + '">' + esc(c.programme + ' ' + c.belt) + '</option>'; }).join('') + '</select> <select id="mhxM" disabled><option value="">Move…</option></select> <label class="chip" style="cursor:pointer">Choose the clip<input id="mhxF" type="file" accept="video/*" hidden></label> <span class="tsum" id="mhxS"></span></div>' +
+        (RF.length ? RF.map(function (r) { return '<div style="display:flex;gap:8px;align-items:center;padding:3px 0;flex-wrap:wrap"><b style="flex:1;min-width:200px">' + esc(r.programme + ' ' + r.belt) + ': ' + esc(r.move) + '</b><span class="tsum">' + (String(r.source).indexOf('practice:') === 0 ? 'a child’s video' : 'instructor clip') + ' · ' + esc(r.set_by || '') + ' · ' + esc(when(r.set_at)) + '</span><button type="button" class="chip" data-mhexr="' + esc(r.programme) + '|' + esc(r.belt) + '|' + esc(r.move_key) + '">See it</button></div><div id="mhexr_' + esc(r.move_key) + '_' + esc(String(r.belt).replace(/\W/g, '')) + '"></div>'; }).join('') : '<p class="tsum" style="margin:6px 0 0">No examples yet. Claude marks from the written move until there is one.</p>') + '</div>';
       var CU = j.curriculum || []; // 9 Dec 2026: the belt curriculum copied from the hub (each move with its own clip)
       if (CU.length) h += '<h3 class="sec">Belt curriculum</h3><p class="tsum" style="margin:0 0 4px">Copied from the hub’s Belt curriculum and Move tutorials. Families see the moves for their child’s belt; each clip plays just that move. A belt shows to families once it is published in the hub (staff preview shows every belt).</p><div class="box" style="padding:8px 12px">' +
         CU.filter(function (c) { return c.moves; }).map(function (c) { return '<div style="display:flex;gap:8px;align-items:center;padding:3px 0"><b style="flex:1">' + esc(c.programme) + ' ' + esc(c.belt) + '</b><span class="tsum">' + c.moves + ' moves · ' + c.clips + ' clips</span><span class="pill">' + (c.published ? 'Published' : 'Not published') + '</span></div>'; }).join('') + '</div>';
@@ -1444,13 +1670,14 @@
       h += '<div class="box" style="margin:8px 0"><b>Dojo Quest rules</b><p class="tsum" style="margin:2px 0">Levels are endless, in a world for each real belt. Coins are game-only and unlimited. Real AMA Stars from the game are capped each week and only given while AMA Stars is on. ' + esc(j.players || 0) + ' children have played.</p><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:8px 18px;margin:6px 0">' +
         num('start', 'Levels open at the start of a belt', 'levels', 1, 100) + num('perClass', 'Each class opens', 'more levels', 1, 100) + num('worldStarEvery', 'An AMA Star every', 'levels finished', 5, 500) +
         num('bossStars', 'Beating the belt boss gives', 'AMA Stars', 0, 50) + num('weekCap', 'Most AMA Stars from levels', 'a week', 0, 20) + '</div><div class="chips"><button type="button" class="chip" id="mhGame">Save rules</button></div></div>';
+      if (/^(mark|tate)\b/i.test(String((ME && ME.name) || ''))) h += '<div class="box" style="margin:8px 0"><b>Test coins</b><p class="tsum" style="margin:2px 0">Add Dojo Quest coins to a test account (TEST-...). Real families can\'t be changed here.</p><div class="chips"><input id="mhtcM" value="TEST-TATE-1" style="width:150px"> <input id="mhtcN" type="number" value="1000" min="1" max="100000" style="width:90px"> <button type="button" class="chip" id="mhTc">Add coins</button></div></div>';
       var SS = j.sessions || [];
       h += '<h3 class="sec">Signed-in phones</h3>' + (!SS.length ? '<p class="tsum">None yet.</p>' : SS.map(function (x) {
         return '<div class="box" style="margin:4px 0;padding:8px 12px"><b>' + esc(x.family || '?') + '</b> ' + (x.via === 'staff' ? '<span class="pill">Staff preview: ' + esc(x.staff || '') + '</span>' : '<span class="pill">' + esc(x.device || 'Phone') + '</span>') + ' <span class="tsum">signed in ' + esc(when(x.created_at)) + ' · last used ' + esc(when(x.last_seen)) + '</span> <button type="button" class="chip" data-mhrev="' + esc(x.id) + '">Sign out</button></div>'; }).join(''));
       var EV = j.events || [], EL = { video: 'watched a grading video', practice: 'sent a practice video', grade: 'opened a new belt world', streak: 'opened the streak chest', referral: 'unlocked a friend character' };
       h += '<h3 class="sec">Recent activity</h3>' + (!EV.length ? '<p class="tsum">Nothing yet.</p>' : '<div class="box" style="margin:4px 0;padding:8px 12px">' + EV.map(function (e) { return '<div class="tsum">' + esc(when(e.at)) + ' · <b>' + esc(e.student || e.member_id) + '</b> ' + esc(EL[e.kind] || e.kind) + '</div>'; }).join('') + '</div>');
       h += '<p class="msg" id="mhMsg"></p>';
-      el.innerHTML = h;
+      el.innerHTML = h; idmA();
       var msg = function (t, bad) { var m = $('mhMsg'); if (m) { m.textContent = t || ''; m.className = 'msg' + (bad ? ' err' : ''); } };
       var after = function (r, okText) { if (r && r.ok) { loadMhA(); if (okText) setTimeout(function () { msg(okText); }, 400); } else msg((r && r.error) || 'Not done.', true); };
       var each = function (sel, fn) { Array.prototype.forEach.call(el.querySelectorAll(sel), fn); };
@@ -1473,6 +1700,22 @@
         if (r && r.ok && r.url) box.innerHTML = '<video src="' + esc(r.url) + '" controls playsinline style="width:100%;max-width:480px;max-height:420px;border-radius:8px;margin:6px 0;background:#000"></video>'; else msg((r && r.error) || 'Could not open the video.', true); }); }; });
       each('[data-mhreply]', function (b) { b.onclick = function () { var p = P.find(function (x) { return String(x.id) === b.dataset.mhreply; }), t = prompt('Your reply to ' + (p ? p.student : 'the family') + ' (shows in their Member Hub app)', (p && p.feedback) || ''); if (t == null) return;
         mhApi({ act: 'practice', id: b.dataset.mhreply, status: 'seen', feedback: t }).then(function (r) { after(r, 'Reply saved.'); }); }; });
+      // 9 Dec 2026 (Tate): Claude marks first, an instructor approves; examples of each move for Claude to compare with
+      var pics = function (box, fr) { box.innerHTML = fr && fr.length ? '<div style="display:flex;gap:4px;overflow-x:auto;margin:6px 0">' + fr.map(function (f) { return '<img src="' + esc(f) + '" style="height:110px;border-radius:6px">'; }).join('') + '</div>' : '<p class="tsum">No pictures.</p>'; };
+      each('[data-mhok]', function (b) { b.onclick = function () { b.disabled = true; mhApi({ act: 'practice', id: b.dataset.mhok, status: 'seen', approve: true }).then(function (r) { after(r, 'Approved.'); }); }; });
+      each('[data-mhre]', function (b) { b.onclick = function () { b.disabled = true; b.textContent = 'Claude is looking…'; mhApi({ act: 'recheck', id: b.dataset.mhre }).then(function (r) { after(r, 'Claude marked it again.'); }); }; });
+      each('[data-mhref]', function (b) { b.onclick = function () { if (!confirm('Use this video as the example Claude compares this move with? It replaces any example already set.')) return; b.disabled = true; mhApi({ act: 'refuse', id: b.dataset.mhref }).then(function (r) { after(r, 'Saved as the example.'); }); }; });
+      each('[data-mhexv]', function (b) { b.onclick = function () { var p = P.find(function (x) { return String(x.id) === b.dataset.mhexv; }); if (!p) return; mhApi({ act: 'refframes', programme: p.programme, belt: p.belt, move_key: p.move_key }).then(function (r) { pics($('mhv' + p.id), r && r.frames); }); }; });
+      each('[data-mhexr]', function (b) { b.onclick = function () { var k = b.dataset.mhexr.split('|'); mhApi({ act: 'refframes', programme: k[0], belt: k[1], move_key: k[2] }).then(function (r) { pics($('mhexr_' + k[2] + '_' + k[1].replace(/\W/g, '')), r && r.frames); }); }; });
+      if ($('mhxB')) {
+        var xs = function (t) { $('mhxS').textContent = t || ''; };
+        $('mhxB').onchange = function () { var c = CUB[this.value], m = $('mhxM'); m.disabled = true; m.innerHTML = '<option value="">Move…</option>'; if (!c) return;
+          mhApi({ act: 'currmoves', programme: c.programme, belt: c.belt }).then(function (r) { var M = (r && r.moves) || []; m.innerHTML = '<option value="">Move…</option>' + M.map(function (x) { var has = RF.some(function (f) { return f.programme === c.programme && f.belt === c.belt && f.move_key === x.key; }); return '<option value="' + esc(x.key) + '">' + (has ? '✓ ' : '') + esc(x.text) + '</option>'; }).join(''); m.disabled = false; }); };
+        $('mhxF').onchange = function () { var f = this.files && this.files[0], c = CUB[$('mhxB').value], key = $('mhxM').value; this.value = ''; if (!f) return; if (!c || !key) return xs('Pick the belt and the move first.');
+          xs('Taking pictures from the clip…');
+          clipFrames(f, 8).then(function (fr) { if (fr.length < 3) return xs('Couldn’t read that clip. Try an mp4 or mov under a minute.'); xs('Saving…');
+            return mhApi({ act: 'refset', programme: c.programme, belt: c.belt, move_key: key, frames: fr }).then(function (r) { if (r && r.ok) { xs(''); after(r, 'Example saved. Claude compares this move with it from now on.'); } else xs((r && r.error) || 'Not saved.'); }); }); };
+      }
       each('[data-mhcv]', function (b) { b.onclick = function () { b.disabled = true; // 9 Dec 2026: the instructor's verdict on a move video (overrides the Claude check)
         mhApi({ act: 'practice', id: b.dataset.mhcv, status: 'seen', verdict: b.dataset.v }).then(function (r) { after(r); }); }; });
       each('[data-mhst]', function (b) { b.onclick = function () { var p = P.find(function (x) { return String(x.id) === b.dataset.mhst; });
@@ -1482,6 +1725,7 @@
       each('[data-mhvarch]', function (b) { b.onclick = function () { if (!confirm('Archive this grading video? Families stop seeing it.')) return; mhApi({ act: 'video', archive: true, id: b.dataset.mhvarch }).then(function (r) { after(r, 'Archived.'); }); }; });
       $('mhVSave').onclick = function () { mhApi({ act: 'video', programme: $('mhVP').value, belt: $('mhVB').value, title: $('mhVT').value, url: $('mhVU').value.trim(), notes: $('mhVN').value }).then(function (r) { after(r, 'Grading video saved.'); }); };
       if ($('mhBlLoad')) $('mhBlLoad').onclick = function () { mhApi({ act: 'beltlist' }).then(function (r) { MHA.bl = (r && r.list) || []; drawMhA(); if (!MHA.bl.length) msg('No belt names yet: they fill in as families use the app or are previewed.'); }); };
+      if ($('mhTc')) $('mhTc').onclick = function () { mhApi({ act: 'testcoins', member: $('mhtcM').value.trim(), coins: $('mhtcN').value }).then(function (r) { if (r && r.ok) msg('Done. ' + $('mhtcM').value.trim() + ' now has ' + r.coins + ' coins.'); else msg((r && r.error) || 'Not done.', true); }); };
       $('mhGame').onclick = function () { var g = {}; ['start', 'perClass', 'worldStarEvery', 'bossStars', 'weekCap'].forEach(function (k) { g[k] = $('mhg_' + k).value; });
         mhApi({ act: 'settings', game: g }).then(function (r) { after(r, 'Dojo Quest rules saved.'); }); };
     }
@@ -2429,7 +2673,7 @@
       if (fresh) hubAct({ kind: 'pvlist' }, true).then(cb); else hubRead({ kind: 'pvlist' }, 'privates', cb); }
     function drawPv() {
       var el = $('tabPv'), D = PVV.d, inst = function (n) { return (D.instructors || []).filter(function (i) { return i.name === n; })[0]; }, typ = function (k) { return (D.types || []).filter(function (t) { return t.k === k; })[0] || D.types[0]; }, price = function (i, mins) { var t = D.prices[(i && i.level) || 'instructor'] || D.prices.instructor; return t[mins]; };
-      var h = '<h2 class="sec">Private lessons</h2><div class="chips">' + [['book', 'Book a lesson'], ['avail', 'Availability'], ['list', 'Bookings'], ['inst', 'Prices']].map(function (t) { return '<button type="button" class="chip" data-pvt="' + t[0] + '" aria-pressed="' + (PVV.tab === t[0]) + '">' + t[1] + '</button>'; }).join('') + '</div>' + (D.sending ? '' : '<p class="note">Texts to families and instructors are off until Mark approves the wording. Bookings still save.</p>');
+      var h = '<h2 class="sec">Private lessons</h2><div class="chips">' + [['book', 'Book a lesson'], ['avail', 'Availability'], ['list', 'Bookings'], ['inst', 'Instructors and prices']].map(function (t) { return '<button type="button" class="chip" data-pvt="' + t[0] + '" aria-pressed="' + (PVV.tab === t[0]) + '">' + t[1] + '</button>'; }).join('') + '</div>' + (D.sending ? '' : '<p class="note">Texts to families and instructors are off until Mark approves the wording. Bookings still save.</p>');
       if (PVV.tab === 'book') {
         var act = D.instructors.filter(function (i) { return i.active; }), I = inst(PVV.inst), T = typ(PVV.type);
         h += '<div class="tday">1. Instructor</div><div class="chips">' + act.map(function (i) { var n = 0, o = D.open[i.name] || {}; Object.keys(o).forEach(function (d) { n += (o[d][45] || []).length ? 1 : 0; }); return '<button type="button" class="chip" data-pvi="' + esc(i.name) + '" aria-pressed="' + (PVV.inst === i.name) + '">' + esc(i.name.split(' ')[0]) + ' <span class="tsum">' + (n ? n + ' days' : 'no times yet') + '</span></button>'; }).join('') + '</div>' +
@@ -2461,7 +2705,15 @@
         if (done.length) h += '<details style="margin-top:12px"><summary class="tday" style="cursor:pointer">Finished and cancelled (' + done.length + ')</summary>' + done.map(function (b) { return card(b, ''); }).join('') + '</details>';
       } else {
         h += '<div class="box"><b>Prices</b><p class="tsum">Cash to the instructor; $' + D.till + ' of each lesson goes in the AMA till.</p><table class="t"><tr><th>Level</th><th>30 min</th><th>45 min</th><th>60 min</th></tr>' + Object.keys(D.levels).map(function (k) { var p = D.prices[k]; return '<tr><td>' + esc(D.levels[k]) + '</td><td>' + pvMoney(p[30]) + '</td><td>' + pvMoney(p[45]) + '</td><td>' + pvMoney(p[60]) + '</td></tr>'; }).join('') + '</table></div>' +
-          '<div class="box"><b>Instructors</b><table class="t"><tr><th>Name</th><th>Level</th><th>Schools</th></tr>' + D.instructors.map(function (i) { return '<tr><td>' + esc(i.name) + (i.active ? '' : ' (off)') + '</td><td>' + esc(D.levels[i.level] || i.level) + '</td><td>' + esc(i.schools.join(', ')) + '</td></tr>'; }).join('') + '</table><p class="note">To add or edit an instructor, use the hub for now: <a href="' + HUB_URL + '#privates" target="_blank" rel="noopener">Private lessons &#8599;</a></p></div>';
+          // 10 Dec 2026 (Tate): add and change instructors here (saved in AMA OS); tap Change on a row to load it into the form
+          '<div class="box"><b>Instructors</b><table class="t"><tr><th>Name</th><th>Level</th><th>Schools</th><th></th></tr>' + D.instructors.map(function (i) { return '<tr><td>' + esc(i.name) + (i.active ? '' : ' <span class="pill">Off</span>') + '</td><td>' + esc(D.levels[i.level] || i.level) + '</td><td>' + esc(i.schools.join(', ')) + '</td><td><button type="button" class="chip" data-pvie="' + esc(i.name) + '">Change</button></td></tr>'; }).join('') + '</table></div>' +
+          (function () { var E = PVV.ie ? inst(PVV.ie) : null, sc = E ? E.schools : D.schools;
+            return '<div class="box" id="pvIBox"><b>' + (E ? 'Change ' + esc(E.name) : 'Add an instructor') + '</b><div class="bkf"><label>Full name</label><input id="pvIN" maxlength="80" value="' + esc(E ? E.name : '') + '"' + (E ? '' : ' placeholder="As on the roster, e.g. Sarah Smith"') + '>' +
+              '<label>Mobile (for texts, once they are switched on)</label><input id="pvIM" inputmode="tel" maxlength="20" value="' + esc(E ? E.mobile : '') + '">' +
+              '<label>Level (sets the price)</label><select id="pvIL">' + Object.keys(D.levels).map(function (k) { return '<option value="' + k + '"' + ((E ? E.level : 'instructor') === k ? ' selected' : '') + '>' + esc(D.levels[k]) + ' (' + pvMoney(D.prices[k][45]) + ' for 45 min)</option>'; }).join('') + '</select></div>' +
+              '<p style="margin:10px 0 4px;font-weight:700;font-size:14px">Schools</p><div class="chips">' + D.schools.map(function (x) { return '<label class="chip"><input type="checkbox" class="pvIS" value="' + esc(x) + '"' + (sc.indexOf(x) > -1 ? ' checked' : '') + '> ' + esc(x) + '</label>'; }).join('') + '</div>' +
+              '<div class="chips"><label class="chip"><input type="checkbox" id="pvIA"' + (!E || E.active ? ' checked' : '') + '> Taking private lessons (off hides them from booking)</label></div>' +
+              '<div class="chips"><button type="button" class="btn" id="pvISave" style="width:auto;padding:8px 14px">' + (E ? 'Save changes' : 'Add instructor') + '</button>' + (E ? '<button type="button" class="chip" id="pvINew">Add someone new instead</button>' : '') + '</div><p class="tmsg note" id="pvIMsg"></p></div>'; })();
       }
       el.innerHTML = h;
       var q = function (sel, fn) { Array.prototype.forEach.call(el.querySelectorAll(sel), fn); };
@@ -2486,6 +2738,15 @@
         if (!wd.length || !fr || !to || to <= fr) { $('pvAMsg').textContent = 'Pick days and a start and end time.'; return; }
         var p = PVV.amonth.split('-'), n = new Date(+p[0], +p[1], 0).getDate(); for (var d = 1; d <= n; d++) { var dt = new Date(+p[0], +p[1] - 1, d), ymd = PVV.amonth + '-' + ('0' + d).slice(-2); if (wd.indexOf(dt.getDay()) > -1 && ymd >= D.today && !rr.some(function (r) { return r.date === ymd && r.from === fr; })) rr.push({ date: ymd, from: fr, to: to, school: sc }); }
         rr.sort(function (a, c) { return (a.date + a.from).localeCompare(c.date + c.from); }); drawPv(); };
+      q('[data-pvie]', function (b) { b.onclick = function () { PVV.ie = b.dataset.pvie; drawPv(); var x = $('pvIBox'); if (x) x.scrollIntoView({ behavior: 'smooth', block: 'center' }); }; });
+      var inew = $('pvINew'); if (inew) inew.onclick = function () { PVV.ie = ''; drawPv(); };
+      var isv = $('pvISave'); if (isv) isv.onclick = function () { var m = $('pvIMsg'), nm = $('pvIN').value.trim(), sc = Array.prototype.map.call(el.querySelectorAll('.pvIS:checked'), function (c) { return c.value; });
+        if (nm.split(/\s+/).length < 2) { m.textContent = 'Add their full name (first and last), as on the roster.'; return; }
+        if (!sc.length) { m.textContent = 'Pick at least one school.'; return; }
+        var wasOld = PVV.ie; isv.disabled = true; m.textContent = 'Saving…';
+        hubAct({ kind: 'pvaddinst', old: wasOld || '', name: nm, mobile: $('pvIM').value.trim(), level: $('pvIL').value, schools: sc, active: $('pvIA').checked }).then(function (j) { isv.disabled = false;
+          if (j && j.ok) { PVV.ie = ''; loadPv(true, function () { var mm = $('pvIMsg'); if (mm) mm.textContent = (j.updated || wasOld ? 'Saved: ' : 'Added: ') + nm + '. They can now add their times under Availability.'; }); }
+          else m.textContent = (j && j.error) || 'Not saved.'; }); };
       var sa = $('pvSaveA'); if (sa) sa.onclick = function () { var R = read(), m = $('pvAMsg'); sa.disabled = true; m.textContent = 'Saving…';
         hubAct({ kind: 'pvavail', instructor: PVV.ainst, month: PVV.amonth, slots: R }).then(function (j) { sa.disabled = false; if (j && j.ok) { PVV.rows = null; PVV.editing = false; loadPv(true, function () { var a2 = $('pvAMsg'); if (a2) a2.textContent = 'Saved ' + j.saved + ' times.'; }); } else m.textContent = (j && j.error) || 'Not saved.'; }); };
     }

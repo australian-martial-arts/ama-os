@@ -12610,6 +12610,8 @@ var HELP_DOCS = [{"d":"hub","h2":"New from 5 November","t":"New from 5 November"
 // Texts are built but OFF until Mark approves the wording: set PV.send to true (or run pvGoLive).
 const PV = {
   send: false,
+  moved: true, // 10 Dec 2026 (Tate): private lessons now run in AMA OS (its own tables); the hub screen is read-only and changes are refused
+  movedMsg: 'Private lessons have moved to AMA OS: open ama-os.train-ama.com and go to Private lessons. Nothing here is saved any more.',
   schools: ['Marrickville', 'Sydenham'],
   minNoticeHours: 24,
   till: 10,
@@ -12685,6 +12687,7 @@ function pvData_() {
 }
 
 function pvList_(who, b) {
+  if (PV.moved && !(b && b.internal)) return { ok: false, error: PV.movedMsg };
   const D = pvData_(), insts = pvInstructors_(), nowMs = Date.now();
   const me = pvFirst_(who && who.name).toLowerCase();
   const mine = insts.filter(function (i) { return pvFirst_(i.name).toLowerCase() === me; })[0];
@@ -12704,6 +12707,7 @@ function pvList_(who, b) {
 }
 
 function pvSaveAvail_(who, b) {
+  if (PV.moved) return { ok: false, error: PV.movedMsg };
   const inst = String(b.instructor || '').trim(), month = String(b.month || '');
   if (!inst || !/^\d{4}-\d{2}$/.test(month)) return { ok: false, error: 'Pick an instructor and a month.' };
   const I = pvInstructors_().filter(function (i) { return i.name === inst; })[0]; if (!I) return { ok: false, error: 'Not on the instructor list.' };
@@ -12717,6 +12721,7 @@ function pvSaveAvail_(who, b) {
 }
 
 function pvBook_(who, b) {
+  if (PV.moved) return { ok: false, error: PV.movedMsg };
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     const insts = pvInstructors_(), I = insts.filter(function (i) { return i.name === b.instructor && i.active; })[0];
@@ -12740,6 +12745,7 @@ function pvBook_(who, b) {
 }
 
 function pvStatus_(who, b) {
+  if (PV.moved) return { ok: false, error: PV.movedMsg };
   const rows = pvRows_('book'), r = rows.filter(function (x) { return String(x.ID) === String(b.id); })[0];
   if (!r) return { ok: false, error: 'Booking not found.' };
   const st = { paid: 'paid', cancelled: 'cancelled', booked: 'booked', noshow: 'no show' }[b.status]; if (!st) return { ok: false, error: 'Unknown status.' };
@@ -12751,6 +12757,7 @@ function pvStatus_(who, b) {
 }
 
 function pvAddInstructor_(who, b) {
+  if (PV.moved) return { ok: false, error: PV.movedMsg };
   const name = String(b.name || '').trim(), level = String(b.level || 'instructor');
   if (!name || !PV.levels[level]) return { ok: false, error: 'Add a name and level.' };
   const schools = (b.schools || []).filter(function (s) { return PV.schools.indexOf(s) > -1; });

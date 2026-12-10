@@ -4,6 +4,7 @@ import { AU } from "./au.ts";
 import { key } from "./keys.ts";
 
 const DEFAULT_HOST = "748e6a11114707.au.deputy.com";
+let SCHEME = "Bearer";
 
 export async function deputyConnected() { return !!(await key("DEPUTY_TOKEN")); }
 
@@ -14,21 +15,21 @@ export async function dep(path: string, init: RequestInit = {}): Promise<unknown
   const host = ((await key("DEPUTY_HOST")) || DEFAULT_HOST).replace(/^https?:\/\//, "").replace(/\/.*$/, "");
   const go = (scheme: string) => fetch("https://" + host + "/api/v1/" + path, { ...init, signal: AbortSignal.timeout(20000),
     headers: { Authorization: scheme + " " + tok, "Content-Type": "application/json", Accept: "application/json", ...(init.headers ?? {}) } });
-  let r = await go("Bearer");
-  if (r.status === 401 || r.status === 403) r = await go("OAuth");
+  let r = await go(SCHEME); // 9 Dec 2026: the scheme that worked last is tried first, so an OAuth token doesn't cost a refused call every time
+  if (r.status === 401 || r.status === 403) { const o = SCHEME === "Bearer" ? "OAuth" : "Bearer", r2 = await go(o); if (r2.ok) SCHEME = o; r = r2; }
   const t = await r.text(); let j: unknown = t; try { j = JSON.parse(t); } catch (_) { /* text */ }
   if (!r.ok) throw new Error("Deputy " + r.status + ": " + String(typeof j === "string" ? j : JSON.stringify(j)).slice(0, 160));
   return j;
 }
 /** 9 Dec 2026 (Tate): a Deputy management v2 call (path after /api/management/v2/), e.g. shifts/offers:notify. Same token and host as dep(). */
-export async function depV2(path: string, body: unknown): Promise<Record<string, unknown>> {
+export async function depV2(path: string, body: unknown, method = "POST"): Promise<Record<string, unknown>> {
   const tok = (await key("DEPUTY_TOKEN")).replace(/^(Bearer|OAuth)\s+/i, "");
   if (!tok) throw new Error("Deputy isn't connected to AMA OS (no DEPUTY_TOKEN secret).");
   const host = ((await key("DEPUTY_HOST")) || DEFAULT_HOST).replace(/^https?:\/\//, "").replace(/\/.*$/, "");
-  const go = (scheme: string) => fetch("https://" + host + "/api/management/v2/" + path, { method: "POST", body: JSON.stringify(body), signal: AbortSignal.timeout(25000),
+  const go = (scheme: string) => fetch("https://" + host + "/api/management/v2/" + path, { method, body: method === "GET" ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(25000),
     headers: { Authorization: scheme + " " + tok, "Content-Type": "application/json", Accept: "application/json" } });
-  let r = await go("Bearer");
-  if (r.status === 401 || r.status === 403) r = await go("OAuth");
+  let r = await go(SCHEME);
+  if (r.status === 401 || r.status === 403) { const o = SCHEME === "Bearer" ? "OAuth" : "Bearer", r2 = await go(o); if (r2.ok) SCHEME = o; r = r2; }
   const t = await r.text(); let j: Record<string, unknown> = {}; try { j = JSON.parse(t); } catch (_) { j = { raw: t.slice(0, 300) }; }
   if (!r.ok || j.success === false) throw new Error("Deputy " + r.status + ": " + JSON.stringify(j.error ?? j).slice(0, 200));
   return j;
@@ -197,6 +198,16 @@ export async function replaceShift(by: string, rid: number, emp: number, reason:
   await logShift(q, by, "Changed shift", m.names[String(emp)] || "?", U.get(Number(r.OperationalUnit))?.school ?? "", payFmt(Number(r.StartTime)) + " to " + hm(Number(r.EndTime)),
     (m.names[String(was)] || "Open shift") + " → " + (m.names[String(emp)] || "?"), reason, rid, ok ? "Saved and published in Deputy (AMA OS check-in tablet)" : "Deputy did not confirm");
   return { ok, was: m.names[String(was)] || "", start: Number(r.StartTime), end: Number(r.EndTime), unit: Number(r.OperationalUnit) };
+}
+/** 9 Dec 2026 (Tate): an extra shift a manager approves on the check-in tablet: a new published Deputy shift for that person, logged on
+ *  the hub's "Shift changes" tab. Returns the new roster id (0 if Deputy didn't make it). */
+export async function addShift(by: string, emp: number, unit: number, start: number, end: number, reason: string, q: Queue) {
+  const m = await meta(), U = new Map(m.units.map((u) => [u.id, u]));
+  const r = await putRoster({ id: 0, start, end, emp, unit, brk: 0, note: reason });
+  const id = Number(r?.Id) || 0;
+  await logShift(q, by, "Added shift", m.names[String(emp)] || "?", U.get(unit)?.school ?? "", payFmt(start) + " to " + hm(end), "New shift", reason, id || "",
+    id ? "Saved and published in Deputy (AMA OS check-in tablet)" : "Deputy did not confirm");
+  return id;
 }
 export async function shiftSave(who: { name: string }, b: Record<string, unknown>, q: Queue) {
   const m = await meta(), U = new Map(m.units.map((u) => [u.id, u])), N = (e: unknown) => m.names[String(e)];

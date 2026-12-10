@@ -3,7 +3,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import postgres from "npm:postgres@3.4.4";
 
 export const sql = postgres(Deno.env.get("AMA_OS_DB_URL") ?? "", { max: 5, prepare: false, idle_timeout: 20, connect_timeout: 10, max_lifetime: 300 }); // 8 Dec 2026: connections renewed every 5 minutes (a connection cut by the database could leave a request waiting)
-const ALLOWED = [/^https:\/\/ama-os\.train-ama\.com$/, /^https:\/\/([a-z0-9-]+\.)?ama-os\.pages\.dev$/];
+const ALLOWED = [/^https:\/\/ama-os\.train-ama\.com$/, /^https:\/\/([a-z0-9-]+\.)?ama-os\.pages\.dev$/, /^https:\/\/australian-martial-arts\.github\.io$/]; // 10 Dec 2026 (Tate): Matside (GitHub Pages)
 
 export function cors(origin: string | null) {
   const ok = !!origin && ALLOWED.some((r) => r.test(origin));
@@ -77,7 +77,7 @@ export const SCREENS: [string, string, string][] = [ // [menu id, label, menu gr
   ["mhub", "Member Hub", "Business"], ["partners", "Partners", "Business"], ["moves", "Upgrades and downgrades", "Business"], ["gnums", "Grading numbers", "Business"],
   ["conns", "Connections", "Settings"], ["autos", "Automations", "Settings"],
   ["ckadmin", "Check-in tablets", "Testing"], // 8 Dec 2026 (Tate): connect and manage the class sign-in tablets
-  ["checkin", "Class check-in (mock-up)", "Testing"], ["mhadmin", "Member Hub admin", "Testing"], ["control", "Control (screens)", "Testing"], ["replace", "Replacements", "Testing"], // 9 Dec 2026 (Tate): offer a shift in Deputy to one type of teacher // 8 Dec 2026 (Tate): mock-ups being tried out; off for everyone but admins until switched on
+  ["mhadmin", "Member Hub admin", "Testing"], ["control", "Control (screens)", "Testing"], ["replace", "Replacements", "Testing"], // 9 Dec 2026 (Tate): offer a shift in Deputy to one type of teacher // 8 Dec 2026 (Tate): mock-ups being tried out; off for everyone but admins until switched on
 ];
 export const PERMS: { key: string; label: string; what: string; group: string }[] = [
   { key: "admin", label: "Admin", what: "Every screen and every action", group: "Admin" },

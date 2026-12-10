@@ -78,6 +78,7 @@
   .codebox i{width:56px;height:70px;border-radius:12px;border:2px solid var(--line2);display:grid;place-items:center;font-size:34px;font-weight:600;font-style:normal;background:var(--card)} .codebox i.cur{border-color:#4a7bab}
   .pair input{width:100%;background:var(--card);border:1.5px solid var(--line2);border-radius:12px;padding:12px 14px;font-size:18px;margin-top:6px;user-select:text;-webkit-user-select:text}
   .pair label{display:block;text-align:left;color:var(--sub);font-size:14px;margin-top:14px}
+  .k.hit{background:#3a4048}
   .keys{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:340px;margin:0 auto}
   .keys button{background:#1d2024;border:1px solid #2c3036;border-radius:12px;padding:14px;font-size:24px;font-weight:500}
   .keys button:active{background:#2c3138}
@@ -105,9 +106,9 @@
   .clk .go{flex:none;margin-left:auto;background:var(--green);color:#fff;border-radius:10px;padding:12px 18px;font-weight:600;font-size:17px;white-space:nowrap} .clk.out .go{background:#8e3a2f}
   .ptag{display:inline-block;margin-left:8px;vertical-align:2px;font-size:12px;font-weight:700;font-style:normal;letter-spacing:.04em;text-transform:uppercase;color:#17140a;background:var(--gold);border-radius:999px;padding:2px 9px}
   .mchips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px} .mchips button{background:#1d2024;border:1px solid var(--line2);border-radius:999px;padding:9px 14px;font-weight:600;font-size:15px}
-  .mchips button.on{background:var(--navy);border-color:#3f7cb8;color:#fff} .mopt{display:flex;gap:10px;align-items:center;color:var(--sub);font-size:15px;margin:0 0 12px}
+  .mchips button.on{background:var(--navy);border-color:#3f7cb8;color:#fff} .mtimes{display:flex;gap:10px;margin:0 0 10px} .mtimes label{flex:1;display:flex;flex-direction:column;gap:4px;color:var(--sub);font-size:14px} .mtimes select{font:inherit;font-size:17px;padding:10px;border-radius:12px;border:1px solid #3f5f80;background:#0f2236;color:#fff} .mnote{color:var(--sub);font-size:13px;margin:-4px 0 10px} .mopt{display:flex;gap:10px;align-items:center;color:var(--sub);font-size:15px;margin:0 0 12px}
   .csearch{width:100%;background:var(--bg);border:1.5px solid var(--line2);border-radius:12px;padding:12px 14px;font-size:17px;color:var(--text);user-select:text;-webkit-user-select:text;margin:4px 0 10px}
-  .why{display:block;width:100%;text-align:left;background:#1d2024;border:1.5px solid var(--line2);border-radius:14px;padding:14px 16px;margin:0 0 10px} .why b{display:block;font-size:18px} .why span{color:var(--sub);font-size:14px}
+  .why{display:block;width:100%;text-align:left;background:#1d2024;border:1.5px solid var(--line2);border-radius:14px;padding:14px 16px;margin:0 0 10px} .why b{display:block;font-size:18px} .why span{color:var(--sub);font-size:14px} .why.mine{border-color:var(--green)} .why .swn{display:block;color:var(--green);font-size:14px;margin-top:3px}
   .rp .ph{border:1px solid var(--line2);color:var(--sub);border-radius:10px;padding:6px 10px;font-size:14px}
   @media (max-width:600px){ .k{height:52px;font-size:21px} .k.wide{font-size:16px} .row .tm{width:72px;font-size:16px} .bar .dev{display:none} .bar .t{font-size:17px} .ci{padding:11px 14px} }
 </style>
@@ -140,6 +141,7 @@
   const NOBOOK = 'This session can’t be booked at the kiosk. Please speak to a member of staff.';
   // view: pair | idle | typing | loading | people | sessions | thanks | stop | staff
   const RULES = { closeAfter: 15, staffMinutes: 3, clearAfter: 20, idleAfter: 45, offlineHours: 2, offlineNames: true, newHere: true };
+  const DEP = () => (rule('clockApp') === 'matside' ? 'Matside' : 'Deputy'); // 9 Dec 2026 (Tate): which app the tablets clock in to
   const rule = (k) => (st && st.rules && st.rules[k] !== undefined ? st.rules[k] : RULES[k]);
   const SK = 'amaCheckinState', NK = 'amaCheckinNames';
   let device = localStorage.getItem(KEY) || '', st = null, view = 'idle', typed = '', person = null, list = [], found = [], clk = [], clkMgrs = [], msg = '', sub = '', starsHtml = '', staff = null, staffAt = 0, idle = Date.now(), online = navigator.onLine !== false;
@@ -240,17 +242,43 @@
     $('kb').hidden = false;
     $('kb').innerHTML = ROWS.map((r) => '<div class="kr">' + r.map((k) => k === 'del' ? '<button class="k" data-k="del" aria-label="Delete">' + DEL + '</button>'
       : k === 'go' ? '<button class="k wide go" id="goKey" data-k="go">Search</button>' : '<button class="k" data-k="' + esc(k) + '">' + esc(k) + '</button>').join('') + '</div>').join('') +
-      '<div class="kr"><button class="k sp" data-k=" " aria-label="Space"></button></div>';
+      '<div class="kr"><button class="k wide clr" data-k="clear">Clear</button><button class="k sp" data-k=" " aria-label="Space"></button></div>';
     $('kb').onclick = (e) => { const b = e.target.closest('button'); if (b) key(b.dataset.k); };
     reset();
   }
   const finished = () => view === 'thanks' || view === 'stop' || view === 'clocked';
   function key(k) {
     if (view === 'staff' || view === 'pair' || view === 'newhere') return;
+    if (k === 'clear') { reset(); return; } // 9 Dec 2026 (Tate): start again in one tap
     if (k === 'go') { if (finished()) reset(); else search(); return; }
     if (finished()) typed = '';
     typed = k === 'del' ? typed.slice(0, -1) : (typed + k).replace(/^ +/, '').replace(/ {2,}/g, ' ').slice(0, 40);
-    person = null; found = []; clk = []; clkWait = false; list = []; view = typed ? 'typing' : 'idle'; draw();
+    person = null; found = []; clk = []; clkWait = false; list = []; view = typed ? 'typing' : 'idle'; draw(); live();
+  }
+  // 9 Dec 2026 (Tate: search should be instant): names show while typing (from the tablet's names list straight away, then AMA OS a moment
+  // later), and a staff member's clock button is asked for at the same time, so pressing Search shows what is already there.
+  const SR = new Map(); let liveT = 0;
+  function srGet(q) { const x = SR.get(q); return x && Date.now() - x.at < 60000 ? x : null; }
+  function fetchQ(q) {
+    let x = srGet(q); if (x) return x;
+    x = { at: Date.now(), names: null, clock: null, err: null }; SR.set(q, x); if (SR.size > 40) SR.delete(SR.keys().next().value);
+    x.np = call({ act: 'search', q }).then((r) => { x.names = r.results || []; x.staffHit = !!r.staffHit; }).catch((e) => { x.err = e; SR.delete(q); });
+    x.cp = call({ act: 'clockfind', q }).then((r) => { x.clock = r.clock || []; x.mgrs = r.managers || []; }).catch(() => { x.clock = []; x.mgrs = []; });
+    x.np.then(() => show(q)); x.cp.then(() => show(q)); return x;
+  }
+  function show(q) { // put what is known for q on screen, if q is still what is typed
+    if (typed.trim() !== q || (view !== 'typing' && view !== 'people' && view !== 'loading')) return;
+    const x = srGet(q), here = searchHere(q);
+    if (x && x.names) found = x.names; else if (here) found = here; else if (view === 'typing') return;
+    clk = x && x.clock ? x.clock : []; clkMgrs = x && x.mgrs ? x.mgrs : []; clkWait = !!x && x.staffHit === true && !x.clock;
+    if (view === 'loading' && x && x.names && found.length === 1 && !x.staffHit && !clk.length) { openPerson(found[0].id, found[0].name); return; }
+    if (view === 'typing' && !found.length && !clk.length) return;
+    view = 'people'; draw();
+  }
+  function live() {
+    clearTimeout(liveT); const q = typed.trim(); if (q.replace(/ /g, '').length < 2) return;
+    if (searchHere(q) || srGet(q)) show(q);
+    liveT = setTimeout(() => fetchQ(q), 220);
   }
   function reset() { if ($('clkDlg').open) $('clkDlg').close(); if ($('mgrDlg').open) $('mgrDlg').close(); view = 'idle'; typed = ''; person = null; list = []; found = []; clk = []; clkWait = false; msg = sub = starsHtml = ''; draw(); }
   function stop(title, text) { view = 'stop'; msg = title; sub = text; typed = ''; chime('bad'); draw(); }
@@ -261,8 +289,8 @@
     if (view === 'loading') h += '<div class="empty">Searching…</div>';
     // 9 Dec 2026: a staff member who typed their name and is rostered today (or clocked in) gets a Deputy clock button at the top
     if (view === 'people') h += clk.map((c, i) => '<button class="clk' + (c.can === 'out' ? ' out' : '') + '" data-clk="' + i + '"><span class="ic">' + CLOCK + '</span><span><b>' + esc(c.name) + '</b><span>' +
-      esc(c.can === 'out' ? 'Clocked in since ' + c.since + (c.school ? ' at ' + c.school : '') : c.rostered === false ? 'No shift today: tap if you are replacing someone or working extra' : 'Rostered ' + c.when + (c.school ? ' at ' + c.school : '')) + '</span></span><span class="go">' + (c.can === 'out' ? 'Clock out' : 'Clock in') + '</span></button>').join('');
-    if (view === 'people' && clkWait) h += '<div class="clk" style="opacity:.6;justify-content:center"><span>Checking Deputy for your shift…</span></div>';
+      esc(c.can === 'out' ? 'Clocked in since ' + c.since + (c.school ? ' at ' + c.school : '') : c.rostered === false ? 'No shift today: tap if you are replacing someone or working extra' : 'Rostered ' + c.when + (c.school ? ' at ' + c.school : '') + (c.note ? ' · ' + c.note : '')) + '</span></span><span class="go">' + (c.can === 'out' ? 'Clock out' : 'Clock in') + '</span></button>').join('');
+    if (view === 'people' && clkWait) h += '<div class="clk" style="opacity:.6;justify-content:center"><span>Checking ' + DEP() + ' for your shift…</span></div>';
     if (view === 'people') h += found.length || clk.length || clkWait ? found.map((p) => '<button class="who" data-id="' + esc(p.id) + '">' + avatar(p.id, p.name) + '<span><b>' + esc(p.name) + (p.promo ? '<em class="ptag">' + esc(p.promo) + '</em>' : '') + '</b><span>' + esc(p.prog || '') + (p.away ? (p.prog ? ' · ' : '') + esc(p.away) : '') + '</span></span></button>').join('')
       : '<div class="empty">We couldn’t find that name. Check the spelling, or speak to a member of staff.</div>';
     if (view === 'sessions') h += list.length ? list.map((c) => '<div class="ses' + (c.signed ? ' done' : '') + '"><span class="l">' + esc(String(c.name || '?').trim()[0].toUpperCase()) + '</span><div class="i"><b>' + esc(c.name) + '</b><span>' + t12(c.start) + ' – ' + t12(c.end || c.start) + '</span></div>' + sesBtn(c) + '</div>').join('')
@@ -289,18 +317,14 @@
     if (view === 'people') photos(found.map((p) => p.id));
   }
   let clkWait = false;
-  async function clockFind(q) {
-    try { const r = await call({ act: 'clockfind', q }); if (typed.trim() !== q || (view !== 'people' && view !== 'loading')) return;
-      clk = r.clock || []; clkMgrs = r.managers || []; } catch (e) { /* the names are already showing */ }
-    clkWait = false; if (typed.trim() === q && view === 'people') draw();
-  }
   async function search() {
     const q = typed.trim(); if (q.replace(/ /g, '').length < 2) return;
-    view = 'loading'; draw();
-    try { const r = await call({ act: 'search', q }); found = r.results || []; clk = []; clkMgrs = []; clkWait = !!r.staffHit;
-      if (r.staffHit) clockFind(q); // 9 Dec 2026: names show at once; a staff member's clock button follows from Deputy
-      if (found.length === 1 && !r.staffHit) { openPerson(found[0].id, found[0].name); return; }
-      view = 'people'; draw();
+    clearTimeout(liveT); const x = fetchQ(q), here = searchHere(q);
+    if (x.names) { found = x.names; clk = x.clock || []; clkMgrs = x.mgrs || []; clkWait = !x.clock && x.staffHit === true;
+      if (found.length === 1 && !x.staffHit && !clk.length) { openPerson(found[0].id, found[0].name); return; }
+      view = 'people'; draw(); return; }
+    if (here && here.length) { found = here; clk = x.clock || []; clkMgrs = x.mgrs || []; clkWait = false; view = 'people'; draw(); } else { view = 'loading'; draw(); }
+    try { await x.np; if (x.err) throw x.err; show(q);
     } catch (e) {
       if (e instanceof TypeError) { setOnline(false); const here = searchHere(q);
         if (here) { found = here; if (found.length === 1) { openPerson(found[0].id, found[0].name); return; } view = 'people'; draw(); return; }
@@ -376,16 +400,24 @@
   function drawClk() { $('clkDots').innerHTML = Array.from({ length: Math.max(4, clkBuf.length) }, (_, i) => '<i class="' + (i < clkBuf.length ? 'f' : '') + '"></i>').join(''); }
   function drawClkMode() { // 9 Dec 2026: a manager can clock someone in or out from the same button, with their own PIN
     const c = clkFor, on = clkM.on, m = $('clkMgr');
-    if (c.rostered === false && (!clkM.pick || (clkM.pick === 'replace' && !clkM.rid))) { // 9 Dec 2026: no shift: replacing someone, or an extra shift (a manager)
+    if (clkM.step === 'time') { // 9 Dec 2026 (Tate): manager, then PIN, then the times
+      $('clkT').textContent = 'Clock in ' + c.name; $('clkP').textContent = 'When did ' + first(c.name) + ' start' + (c.rostered === false && !clkM.rid ? ', and when do they finish?' : '?');
+      m.hidden = false; $('clkDots').hidden = $('clkKeys').hidden = $('clkMode').hidden = true;
+      m.innerHTML = clkTimes(c) + '<button class="why" id="clkGoT" style="text-align:center;justify-content:center;background:var(--green);border-color:var(--green)"><b>Clock in</b></button>';
+      if ($('clkFrom')) $('clkFrom').onchange = (e) => { const v = e.target.value; clkM.from = v === 'roster' ? 'roster' : 'now'; clkM.startAt = /^\d+$/.test(v) ? +v : 0; };
+      if ($('clkUntil')) $('clkUntil').onchange = (e) => { clkM.until = +e.target.value || 0; };
+      $('clkGoT').onclick = () => clkSend(); return;
+    }
+    if ((c.rostered === false && (!clkM.pick || (clkM.pick === 'replace' && !clkM.rid))) || (c.rostered !== false && c.can === 'in' && clkM.pick === 'replace' && !clkM.rid)) { // 9 Dec 2026: no shift: replacing someone, or an extra shift (a manager)
       const cov = c.cover || [];
       $('clkT').textContent = 'Clock in, ' + first(c.name) + '?';
-      $('clkP').textContent = clkM.pick === 'replace' ? 'Who are you replacing? (People rostered here today who haven’t clocked in.)' : 'Deputy doesn’t have a shift for you today. What are you here for?';
+      $('clkP').textContent = clkM.pick === 'replace' ? 'Who are you replacing? (People rostered here today who haven’t clocked in.)' : '' + DEP() + ' doesn’t have a shift for you today. What are you here for?';
       m.hidden = false; $('clkDots').hidden = $('clkKeys').hidden = $('clkMode').hidden = true;
-      m.innerHTML = clkM.pick === 'replace' ? cov.map((x) => '<button class="why" data-rid="' + esc(x.rid) + '"><b>' + esc(x.name) + '</b><span>' + esc(x.when + (x.area ? ' · ' + x.area : '')) + '</span></button>').join('') + '<button class="done-btn" data-pick="">Back</button>'
-        : (cov.length ? '<button class="why" data-pick="replace"><b>I’m replacing someone</b><span>Pick who. Their shift becomes yours in Deputy. Your own PIN.</span></button>' : '') +
+      m.innerHTML = clkM.pick === 'replace' ? cov.map((x) => '<button class="why' + (x.mine ? ' mine' : '') + '" data-rid="' + esc(x.rid) + '"><b>' + esc(x.name) + '</b><span>' + esc(x.when + (x.area ? ' · ' + x.area : '')) + '</span>' + (x.note ? '<span class="swn">' + esc(x.note) + '</span>' : '') + '</button>').join('') + '<button class="done-btn" data-pick="">Back</button>'
+        : (cov.length ? '<button class="why" data-pick="replace"><b>I’m replacing someone</b><span>Pick who. Their shift becomes yours in ' + DEP() + '. Your own PIN.</span></button>' : '') +
           '<button class="why" data-pick="extra"><b>Extra shift</b><span>A manager clocks you in with their PIN.</span></button>';
       m.querySelectorAll('[data-pick]').forEach((b) => { b.onclick = () => { clkM.pick = b.dataset.pick; clkM.on = clkM.pick === 'extra'; clkBuf = ''; drawClk(); drawClkMode(); }; });
-      m.querySelectorAll('[data-rid]').forEach((b) => { b.onclick = () => { clkM.rid = +b.dataset.rid; clkM.repl = (cov.find((x) => x.rid === clkM.rid) || {}).name || ''; clkBuf = ''; drawClk(); drawClkMode(); }; });
+      m.querySelectorAll('[data-rid]').forEach((b) => { b.onclick = () => { clkM.rid = +b.dataset.rid; const cx = cov.find((x) => x.rid === clkM.rid) || {}; clkM.repl = cx.name || ''; clkM.rnote = cx.mine ? cx.note : ''; clkBuf = ''; drawClk(); drawClkMode(); }; });
       return;
     }
     if (c.can === 'out' && c.over && !clkM.why) { // 9 Dec 2026: past the rostered finish: forgot to clock out, or hours extended (a manager confirms)
@@ -399,33 +431,77 @@
     }
     $('clkT').textContent = on ? (c.can === 'out' ? 'Clock out ' : 'Clock in ') + c.name + '?' : (c.can === 'out' ? 'Clock out, ' : 'Clock in, ') + first(c.name) + '?';
     $('clkP').textContent = (c.can === 'out' ? (on ? 'In since ' : 'You clocked in at ') + c.since + '. ' : c.rostered === false ? 'Not rostered today: they will be clocked in to ' + (st ? st.school : 'this school') + ' and a manager should check it. ' : (on ? 'Rostered ' : 'Your shift: ') + c.when + (c.school ? ' at ' + c.school : '') + '. ') +
-      (on ? (clkM.key ? 'Enter your own AMA OS PIN.' : 'Pick your name.') : 'Enter your AMA OS PIN.');
-    m.hidden = !on;
-    m.innerHTML = on ? '<div class="mchips">' + clkMgrs.map((x) => '<button data-mk="' + esc(x.key) + '" class="' + (x.key === clkM.key ? 'on' : '') + '">' + esc(x.name) + '</button>').join('') + '</div>' +
-      (c.can === 'in' && c.late ? '<label class="mopt"><input type="checkbox" id="clkLate"' + (clkM.from === 'roster' ? ' checked' : '') + '> They forgot: start at the rostered time</label>' : '') : '';
+      (on ? (clkM.key ? 'Enter your own AMA OS PIN, then OK.' : 'Pick your name.') : 'Enter your AMA OS PIN, then OK.');
+    m.hidden = !on && !(c.can === 'in' && c.rostered !== false && (c.cover || []).length && !clkM.rid);
+    m.innerHTML = !on && !m.hidden ? '<button class="why" data-pick="replace"><b>I’m replacing someone instead</b><span>' + esc((c.cover || []).some((x) => x.mine) ? (c.cover.find((x) => x.mine).note) : 'Their shift becomes yours in ' + DEP() + '.') + '</span></button>' : on ? '<div class="mchips">' + clkMgrs.map((x) => '<button data-mk="' + esc(x.key) + '" class="' + (x.key === clkM.key ? 'on' : '') + '">' + esc(x.name) + '</button>').join('') + '</div>' +
+      '' : '';
     m.querySelectorAll('[data-mk]').forEach((b) => { b.onclick = () => { clkM.key = b.dataset.mk; clkBuf = ''; drawClk(); drawClkMode(); }; });
-    if ($('clkLate')) $('clkLate').onchange = (e) => { clkM.from = e.target.checked ? 'roster' : 'now'; };
+    m.querySelectorAll('[data-pick]').forEach((b) => { b.onclick = () => { clkM.pick = b.dataset.pick; clkBuf = ''; drawClk(); drawClkMode(); }; });
+    if ($('clkFrom')) $('clkFrom').onchange = (e) => { const v = e.target.value; clkM.from = v === 'roster' ? 'roster' : 'now'; clkM.startAt = /^\d+$/.test(v) ? +v : 0; };
+    if ($('clkUntil')) $('clkUntil').onchange = (e) => { clkM.until = +e.target.value || 0; };
     $('clkMode').hidden = clkM.pick === 'extra' || !clkMgrs.length || clkM.why === 'extended';
-    if (clkM.rid) $('clkP').textContent = 'Replacing ' + clkM.repl + ': their shift becomes ' + (on ? first(c.name) + '’s' : 'yours') + ' in Deputy. ' + (on ? (clkM.key ? 'Manager, enter your own AMA OS PIN.' : 'Manager, pick your name.') : 'Enter your AMA OS PIN.');
-    if (clkM.why) $('clkP').textContent = (clkM.why === 'extended' ? 'Hours extended: the shift is extended to now. ' : 'Forgot to clock out: you finish at ' + c.rEnd + '. ') + (on ? (clkM.key ? 'Manager, enter your own AMA OS PIN.' : 'Manager, pick your name.') : 'Enter your AMA OS PIN.'); $('clkMode').textContent = on ? 'It’s me, I’m clocking myself' : 'I’m a manager, clocking them in';
+    if (clkM.rid) $('clkP').textContent = (clkM.rnote ? clkM.rnote + '. ' : 'Replacing ' + clkM.repl + ': their shift becomes ' + (on ? first(c.name) + '’s' : 'yours') + ' in ' + DEP() + '. ') + (on ? (clkM.key ? 'Manager, enter your own AMA OS PIN, then OK.' : 'Manager, pick your name.') : 'Enter your AMA OS PIN, then OK.');
+    if (clkM.why) $('clkP').textContent = (clkM.why === 'extended' ? 'Hours extended: the shift is extended to now. ' : 'Forgot to clock out: you finish at ' + c.rEnd + '. ') + (on ? (clkM.key ? 'Manager, enter your own AMA OS PIN, then OK.' : 'Manager, pick your name.') : 'Enter your AMA OS PIN, then OK.'); $('clkMode').textContent = on ? 'It’s me, I’m clocking myself' : 'I’m a manager, clocking them in';
     $('clkDots').hidden = $('clkKeys').hidden = on && !clkM.key;
   }
-  function clockGo(c) { if (!c) return; clkFor = c; clkBuf = '';
-    const k = localStorage.getItem('amaCkMgr') || ''; clkM = { on: false, key: clkMgrs.some((x) => x.key === k) ? k : '', from: 'now', why: '', pick: '', rid: 0, repl: '' };
+  // 9 Dec 2026 (Tate): a manager clocking someone in can set when they started (they didn't clock in on time) and, for an extra
+  // shift, when it finishes (the shift is then made in Deputy)
+  function clkTimes(c) { if (clkM.rid) return '';
+    const now = Date.now(), q = 15 * 60000, t = (ms) => new Date(ms).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' }).replace(/\s/g, '').toLowerCase();
+    let from = '<option value="now">Now</option>' + (c.late ? '<option value="roster"' + (clkM.from === 'roster' ? ' selected' : '') + '>Rostered start (' + esc(String(c.when || '').split('–')[0]) + ')</option>' : '');
+    for (let x = Math.floor(now / q) * q, i = 0; i < 24; i++, x -= q) if (x < now - 60000) from += '<option value="' + Math.floor(x / 1000) + '"' + (clkM.startAt === Math.floor(x / 1000) ? ' selected' : '') + '>' + t(x) + '</option>';
+    let h = '<div class="mtimes"><label>Started<select id="clkFrom">' + from + '</select></label>';
+    if (c.rostered === false && !clkM.rid) { let u = '<option value="">Not set</option>';
+      for (let x = Math.ceil((now + q) / q) * q, i = 0; i < 48; i++, x += q) u += '<option value="' + Math.floor(x / 1000) + '"' + (clkM.until === Math.floor(x / 1000) ? ' selected' : '') + '>' + t(x) + '</option>';
+      h += '<label>Finishes<select id="clkUntil">' + u + '</select></label>'; }
+    return h + '</div>' + (c.rostered === false && !clkM.rid ? '<p class="mnote">With a finish time, the shift is added in ' + DEP() + '.</p>' : '');
+  }
+  function clockGo(c) { if (!c) return; clkFor = c; clkBuf = ''; clkPin = '';
+    const k = localStorage.getItem('amaCkMgr') || ''; clkM = { on: false, key: clkMgrs.some((x) => x.key === k) ? k : '', from: 'now', why: '', pick: '', rid: 0, repl: '', startAt: 0, until: 0, step: '' };
     $('clkErr').textContent = ''; drawClk(); drawClkMode(); $('clkDlg').showModal(); }
   $('clkMode').onclick = () => { clkM.on = !clkM.on; clkBuf = ''; $('clkErr').textContent = ''; drawClk(); drawClkMode(); };
   $('clkKeys').innerHTML = [1, 2, 3, 4, 5, 6, 7, 8, 9, '⌫', 0, 'OK'].map((k) => '<button data-k="' + k + '">' + k + '</button>').join('');
   $('clkKeys').onclick = async (e) => {
     const k = e.target.closest('button'); if (!k || !clkFor || $('clkKeys').dataset.busy) return; const v = k.dataset.k;
     if (v === '⌫') clkBuf = clkBuf.slice(0, -1); else if (v !== 'OK') clkBuf = (clkBuf + v).slice(0, 8);
-    drawClk(); if (v !== 'OK' || clkBuf.length < 4) return;
+    // 9 Dec 2026 (Tate): PINs are 4 or 6 digits. OK always works; once this tablet knows the person's PIN length it goes on its own
+    const who = clkM.on ? clkM.key : clkFor.key, len = Number(localStorage.getItem('amaCkLen:' + who) || 0);
+    drawClk(); if (!(v === 'OK' || (len && v !== '⌫' && clkBuf.length === len)) || clkBuf.length < 4) return;
     if (clkM.on && !clkM.key) { $('clkErr').textContent = 'Pick your name first.'; return; }
-    $('clkKeys').dataset.busy = '1'; $('clkErr').textContent = clkFor.can === 'out' ? 'Clocking out…' : 'Clocking in…';
-    try { const r = await call(clkM.on ? { act: 'clockfor', mgr: clkM.key, pin: clkBuf, emp: clkFor.emp, op: clkFor.can, from: clkM.from, why: clkM.why, replace: clkM.rid || undefined } : { act: 'clock', staff: clkFor.key, pin: clkBuf, op: clkFor.can, why: clkM.why, replace: clkM.rid || undefined });
-      if (r.pinError) { $('clkErr').textContent = r.pinError; clkBuf = ''; drawClk(); return; }
+    clkPin = clkBuf;
+    if (clkM.on && clkFor.can === 'in' && !clkM.rid && !clkM.why) { // check the manager's PIN first, then ask the times
+      $('clkKeys').dataset.busy = '1'; $('clkErr').textContent = 'Checking…';
+      try { const r = await call({ act: 'clockfor', check: true, mgr: clkM.key, pin: clkPin, emp: clkFor.emp });
+        if (r.pinError || !r.ok) { $('clkErr').textContent = r.pinError || r.error || 'That PIN isn’t right.'; clkBuf = ''; drawClk(); return; }
+        try { localStorage.setItem('amaCkLen:' + who, String(clkPin.length)); } catch (_) { /* length only */ }
+        $('clkErr').textContent = ''; clkM.step = 'time'; drawClkMode(); }
+      catch (e2) { $('clkErr').textContent = e2 instanceof TypeError ? 'No internet just now.' : e2.message; }
+      finally { delete $('clkKeys').dataset.busy; }
+      return;
+    }
+    await clkSend();
+  };
+  // 9 Dec 2026 (Tate: faster): a quick clock-in/out is answered at once and Deputy is done in the background; ask how it went, and if
+  // Deputy said no, show it on the tablet whatever screen it is on.
+  function clkWatch(ticket, op, name) {
+    const waits = [1500, 2500, 3000, 5000, 8000, 12000, 20000]; let i = 0;
+    const tick = async () => { if (i >= waits.length) return; await new Promise((ok) => setTimeout(ok, waits[i++]));
+      let r = null; try { r = await call({ act: 'clockres', ticket }); } catch (_) { return tick(); }
+      if (!r || !r.ok || !r.done) return tick();
+      const x = r.result || {}; if (x.ok) return;
+      stop((op === 'out' ? 'Not clocked out' : 'Not clocked in') + (name ? ': ' + name : ''), (x.error || '' + DEP() + ' didn’t take it.') + ' Please try again, or use the ' + DEP() + ' app.'); };
+    tick();
+  }
+  let clkPin = '';
+  async function clkSend() {
+    const who = clkM.on ? clkM.key : clkFor.key; if ($('clkKeys').dataset.busy) return;
+    $('clkKeys').dataset.busy = '1'; $('clkErr').textContent = clkFor.can === 'out' ? 'Clocking out…' : 'Clocking in…'; if ($('clkGoT')) $('clkGoT').disabled = true;
+    try { const r = await call(clkM.on ? { act: 'clockfor', mgr: clkM.key, pin: clkPin, emp: clkFor.emp, op: clkFor.can, from: clkM.from, why: clkM.why, replace: clkM.rid || undefined, startAt: clkM.startAt || undefined, until: clkM.until || undefined } : { act: 'clock', staff: clkFor.key, pin: clkPin, op: clkFor.can, why: clkM.why, replace: clkM.rid || undefined });
+      if (r.pinError) { $('clkErr').textContent = r.pinError; clkBuf = ''; clkM.step = ''; drawClk(); drawClkMode(); return; }
       $('clkDlg').close(); if (clkM.on && r.ok) localStorage.setItem('amaCkMgr', clkM.key);
-      if (r.ok) { view = 'clocked'; msg = clkFor.can === 'out' ? 'Clocked out' : 'Clocked in'; sub = r.msg || ''; typed = ''; clk = []; chime('good'); draw(); }
-      else stop(clkFor.can === 'out' ? 'Not clocked out' : 'Not clocked in', r.error || 'Please use the Deputy app.');
+      try { localStorage.setItem('amaCkLen:' + who, String(clkPin.length)); } catch (_) { /* PIN was right: remember how long it is (never the PIN) */ }
+      if (r.ok) { view = 'clocked'; msg = clkFor.can === 'out' ? 'Clocked out' : 'Clocked in'; sub = r.msg || ''; typed = ''; clk = []; chime('good'); draw(); if (r.ticket) clkWatch(r.ticket, clkFor.can, clkFor.name || ''); }
+      else stop(clkFor.can === 'out' ? 'Not clocked out' : 'Not clocked in', r.error || 'Please use the ' + DEP() + ' app.');
     } catch (e2) { $('clkErr').textContent = e2 instanceof TypeError ? 'No internet just now.' : e2.message; }
     finally { delete $('clkKeys').dataset.busy; }
   };
@@ -448,14 +524,18 @@
   $('pinCancel').onclick = () => { $('pinDlg').close(); const d = pinDone; pinDone = null; if (d) d(false); };
   $('staffBtn').onclick = async () => { if (!isStaff() && !(await askPin())) return; staffMenu(); };
   // ---- 9 Dec 2026: managers clock other staff in and out (Staff menu, then the manager's own AMA OS PIN) ----
-  let CL = null;
+  let CL = null, CLat = 0, CLp = null, CLon = false;
+  // 9 Dec 2026 (Tate: who is working should be instant): the list is fetched when the Staff menu opens, shown at once from the last copy, then refreshed
+  function clockLoad() { if (!CLp) CLp = call({ act: 'clocklist', pin: staff }).then((r) => { if (r.ok) { CL = r; CLat = Date.now(); } return r; }).finally(() => { CLp = null; }); return CLp; }
   async function clockPanel() {
-    staffAt = Date.now(); const el = $('roster'); if (!el) return; el.innerHTML = '<p style="color:var(--sub)">Loading Deputy…</p>';
-    try { const r = await call({ act: 'clocklist', pin: staff });
+    staffAt = Date.now(); const el = $('roster'); if (!el) return; CLon = true;
+    const fresh = CL && Date.now() - CLat < 600000; if (fresh) drawClockPanel(''); else el.innerHTML = '<p style="color:var(--sub)">Loading ' + DEP() + '…</p>';
+    try { const r = await clockLoad(); if (!CLon || !$('roster')) return;
       if (r.pinError) { staff = null; drawStaff(); backToKiosk(); toast(r.pinError); return; }
-      if (!r.ok) { el.innerHTML = '<p class="err">' + esc(r.error || 'Deputy didn’t answer.') + '</p>'; return; }
-      CL = r; drawClockPanel('');
-    } catch (e) { el.innerHTML = '<p class="err">' + esc(e instanceof TypeError ? 'No internet just now.' : e.message) + '</p>'; }
+      if (!r.ok) { if (!fresh) el.innerHTML = '<p class="err">' + esc(r.error || '' + DEP() + ' didn’t answer.') + '</p>'; return; }
+      const qi = $('clkQ'), q = qi ? qi.value : '', focused = qi && document.activeElement === qi; drawClockPanel(q);
+      if (focused) { const n = $('clkQ'); n.focus(); n.setSelectionRange(q.length, q.length); }
+    } catch (e) { if (!fresh) el.innerHTML = '<p class="err">' + esc(e instanceof TypeError ? 'No internet just now.' : e.message) + '</p>'; }
   }
   function drawClockPanel(q) {
     const el = $('roster'); if (!el || !CL) return;
@@ -493,10 +573,10 @@
       const k = e.target.closest('button'); if (!k || mgr.busy) return; const v = k.dataset.k;
       if (v === '⌫') mgr.pin = mgr.pin.slice(0, -1); else if (v !== 'OK') mgr.pin = (mgr.pin + v).slice(0, 8);
       if (v !== 'OK') { drawMgr(); return; } if (mgr.pin.length < 4) return;
-      mgr.busy = true; $('mgrErr').textContent = 'Saving in Deputy…';
+      mgr.busy = true; $('mgrErr').textContent = 'Saving in ' + DEP() + '…';
       try { const r = await call({ act: 'clockfor', mgr: mgr.key, pin: mgr.pin, emp: mgr.p.emp, op: mgr.p.can, from: mgr.from, why: mgr.why });
         if (r.pinError) { $('mgrErr').textContent = r.pinError; mgr.pin = ''; drawMgr(); return; }
-        if (!r.ok) { $('mgrErr').textContent = r.error || 'Deputy didn’t take it.'; return; }
+        if (!r.ok) { $('mgrErr').textContent = r.error || '' + DEP() + ' didn’t take it.'; return; }
         localStorage.setItem('amaCkMgr', mgr.key); $('mgrDlg').close(); toast(r.msg || 'Done'); chime('ok'); clockPanel();
       } catch (e2) { $('mgrErr').textContent = e2 instanceof TypeError ? 'No internet just now.' : e2.message; }
       finally { mgr.busy = false; }
@@ -512,7 +592,7 @@
       '<p style="color:var(--faint);font-size:14px;margin:0 0 10px">In staff mode (' + rule('staffMinutes') + ' minute' + (rule('staffMinutes') === 1 ? '' : 's') + ') you can type a student’s name and check them in to any class today, gradings included, even after check-in has closed.</p>' +
       '<div id="roster"><p style="color:var(--sub)">Loading…</p></div></div>';
     $('sBack').onclick = backToKiosk; $('sRef').onclick = () => { refresh(); staffMenu(); };
-    $('sOut').onclick = () => { staff = null; drawStaff(); backToKiosk(); }; $('sClk').onclick = clockPanel;
+    $('sOut').onclick = () => { staff = null; drawStaff(); backToKiosk(); }; $('sClk').onclick = clockPanel; CLon = false; clockLoad().catch(() => {});
     $('sForget').onclick = () => { if (confirm('Disconnect this tablet? You will need a new code from AMA OS to connect it again.')) forget(); };
     try {
       const r = await call({ act: 'roster', pin: staff });
@@ -546,6 +626,35 @@
       PH[who.id] = img; toast('Photo saved for ' + who.name + '.'); if (view === 'staff') staffMenu();
     } catch (e) { toast(e instanceof TypeError ? 'No internet just now.' : 'That photo didn\u2019t work. Try again.'); }
   };
+
+  /* 9 Dec 2026 (Tate): a real keyboard works too (Bluetooth or USB). Keys press the same buttons as the on-screen keys: names on the
+     kiosk (Enter searches, Esc clears), digits on the code and PIN pads (Enter = OK, Esc = Cancel). Typing in a real text box is left alone. */
+  const tap = (box, k) => { const b = box && [...box.querySelectorAll('button[data-k]')].find((x) => x.dataset.k === k); if (b) { b.click(); return true; } return false; };
+  document.addEventListener('keydown', (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+    const t = e.target, typing = t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable), k = e.key;
+    const dlg = document.querySelector('dialog[open]');
+    if (dlg) {
+      if (k === 'Escape') { e.preventDefault(); const c = dlg.querySelector('#pinCancel,#clkCancel,#mgrCancel'); if (c) c.click(); else dlg.close(); return; }
+      if (typing) return;
+      const pad = dlg.querySelector('#pinKeys,#clkKeys,#mgrKeys'); if (!pad) return;
+      const v = /^[0-9]$/.test(k) ? k : k === 'Backspace' ? '⌫' : k === 'Enter' ? 'OK' : '';
+      if (v && tap(pad, v)) e.preventDefault();
+      return;
+    }
+    if (typing) return;
+    if (view === 'pair') { const v = /^[0-9]$/.test(k) ? k : k === 'Backspace' ? '⌫' : '';
+      if (v) { e.preventDefault(); tap($('codeKeys'), v); } else if (k === 'Enter' && !$('pairGo').disabled) { e.preventDefault(); doPair(); }
+      return; }
+    if (view === 'staff' || view === 'newhere' || $('kb').hidden) return;
+    let v = '';
+    if (k === 'Enter') v = 'go'; else if (k === 'Backspace') v = 'del'; else if (k === 'Escape') v = 'clear'; else if (k === ' ') v = ' ';
+    else if (/^[a-z]$/i.test(k)) v = k.toUpperCase(); else if (/^[-,.'’]$/.test(k)) v = k === '’' ? "'" : k;
+    if (!v) return;
+    e.preventDefault(); if (document.activeElement && document.activeElement.tagName === 'BUTTON') document.activeElement.blur();
+    idle = Date.now(); key(v);
+    const b = [...$('kb').querySelectorAll('button[data-k]')].find((x) => x.dataset.k === v); if (b) { b.classList.add('hit'); setTimeout(() => b.classList.remove('hit'), 120); }
+  });
 
   /* ---------- idle, timers, start ---------- */
   setInterval(() => {

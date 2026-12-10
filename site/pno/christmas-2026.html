@@ -496,8 +496,10 @@ footer b{color:#fff}
       var kids = (FILL.kids || []).filter(function (k) { return k && k.name; }).slice(0, 6);
       if (kids.length) S.kids = kids.map(function (k) { var o = JSON.parse(JSON.stringify(S.kids[0])); o.name = String(k.name).slice(0, 80); o.age = /^\d{1,2}$/.test(String(k.age || '')) ? String(k.age) : ''; o.member = 'Yes'; return o; });
       UTM.src = UTM.src || 'memberhub'; var se = D.querySelector('#form [name="utm_source"]'); if (se && !se.value) se.value = 'memberhub';
-      if (INAPP) { var css = document.createElement('style'); css.textContent = '.strip,header.nav,.mbar{display:none!important}'; (D.head || D).appendChild(css); }
-      setTimeout(function () { var b = $('book'); if (b) b.scrollIntoView({ block: 'start' }); }, INAPP ? 50 : 400); })();
+      // 10 Dec 2026 (Tate: "look natural in the Member Hub"): inside the app only the booking part shows (the app shows the title and
+      // details above it), on a plain background, and the app sizes the frame to fit so the page scrolls as one.
+      if (INAPP) { var css = document.createElement('style'); css.textContent = '.strip,header.nav,.mbar,.hero,footer,section:not(#book){display:none!important}html,body{background:#fff!important;overflow:hidden}section{padding:16px 0 20px!important;background:#fff!important}section::before,section::after{display:none!important}.wrap{padding:0 14px!important}.sh{margin:0 0 12px!important;text-align:left!important}.sh .tag{display:none!important}.sh h2{font-size:22px!important}.sh p{font-size:14px!important;margin:4px 0 0!important}.cards{margin:12px 0 0!important;gap:8px!important;grid-template-columns:repeat(2,minmax(0,1fr))!important}.cards .card{padding:12px!important;box-shadow:none!important;border:1px solid #e5ece8!important}'; (D.head || D).appendChild(css); }
+      else setTimeout(function () { var b = $('book'); if (b) b.scrollIntoView({ block: 'start' }); }, 400); })();
   }
   /* inside the Member Hub the payment page opens over the whole app (card pages won't run in a frame) */
   function payGo(u) { if (INAPP) { try { window.top.location.href = u; return; } catch (e) { } } location.href = u; }

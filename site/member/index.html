@@ -12,8 +12,12 @@
 <meta name="theme-color" content="#c8102e">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="AMA Hub">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="/member/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/member/icons/apple-180.png">
 <title>AMA Member Hub</title>
-<link rel="icon" type="image/png" href="https://assets.cdn.filesafe.space/mJHWOMMUzCTf7U6UVESA/media/6abcae596c64b8e488a7587f.png">
+<link rel="icon" type="image/png" href="/member/icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
 <script src="/config.js"></script>
@@ -28,7 +32,7 @@
   h1,h2,h3{font-weight:800;margin:0}h1{font-size:22px;line-height:1.1}h2{font-size:21px;line-height:1.15;margin:0 0 6px}h3{font-size:17px;margin:0 0 6px}
   .sub{color:var(--sub);margin:0 0 10px;font-size:14px}
   .wrap{max-width:600px;margin:0 auto;padding:0 12px calc(92px + env(safe-area-inset-bottom))}
-  header{display:flex;align-items:center;gap:10px;padding:12px;max-width:600px;margin:0 auto}
+  header{display:flex;align-items:center;gap:10px;padding:max(12px,env(safe-area-inset-top)) 12px 12px;max-width:600px;margin:0 auto}
   header img{width:38px;height:38px;border-radius:50%}header .t{flex:1}header .t small{display:block;color:var(--sub);font-size:13px}
   .hero{background:var(--red);color:#fff;border-radius:16px;padding:18px;margin:4px 0 12px}.hero h2{font-size:24px;margin:0 0 2px;color:#fff}
   .star{display:inline-block;background:var(--gold);color:#111;border-radius:999px;padding:4px 12px;font-weight:800;margin-top:10px}
@@ -54,7 +58,11 @@
   .f label{display:block;margin:10px 0 0;font-weight:700;font-size:14px}.f input,.f select,.f textarea{display:block;width:100%;margin-top:4px;padding:10px 12px;border-radius:10px;border:1px solid var(--ln);background:var(--soft);color:var(--ink);font-size:16px}.f textarea{min-height:70px;resize:vertical}.f .btn{margin-top:12px}
   input[type=text],input[type=tel],textarea{background:var(--soft);border:2px solid var(--ln);border-radius:12px;padding:11px 13px;width:100%;color:var(--ink)}
   .code{font:800 32px/1 Nunito,system-ui,sans-serif;letter-spacing:6px;text-align:center}
-  .bkf{display:block;width:100%;height:calc(100vh - 250px);min-height:520px;border:0;border-radius:12px;margin-top:12px;background:#fff}.bkp .hd{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+  .bkf{display:block;width:100%;height:640px;border:0;background:#fff}.bkw{background:#fff;border-radius:18px;overflow:hidden;border:1px solid var(--ln);box-shadow:0 6px 18px #0000000f}
+  .bkt{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:2px 0 12px}.bkt button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px 9px;border-radius:16px;background:var(--card);border:1px solid var(--ln);font-weight:800;font-size:12.5px;line-height:1.15;text-align:center;transition:transform .1s}
+  .bkt button span{font-size:26px;line-height:1}.bkt button:active{transform:scale(.95)}.bkt button.on{background:var(--tg);color:#fff;border-color:transparent;box-shadow:0 6px 14px #0000002a}
+  .bkh{position:relative;overflow:hidden;color:#fff;border-radius:20px;padding:18px 18px 16px;margin:0 0 10px;box-shadow:0 8px 22px #0000001f}.bkh .em{position:absolute;right:-6px;top:-8px;font-size:92px;line-height:1;opacity:.28;transform:rotate(-10deg)}
+  .bkh b{position:relative;display:block;font-size:22px;line-height:1.1;margin:0 70px 6px 0}.bkh p{position:relative;margin:0;font-size:14.5px;opacity:.95}.bkh .ch{position:relative;display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}.bkh .ch span{background:#ffffff2e;border-radius:999px;padding:4px 10px;font-size:12.5px;font-weight:800}.bkp .hd{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
   .mvsec{font-weight:800;font-size:13px;letter-spacing:.02em;color:var(--mut,#667);margin:14px 0 2px}.mv{display:flex;align-items:flex-start;gap:10px;padding:10px 4px;border-top:1px solid var(--ln)}.mv.has{cursor:pointer}.mv.has:hover,.mv.on{background:var(--soft)}.mvi{width:26px;height:26px;flex:0 0 26px;border-radius:50%;display:grid;place-items:center;font-size:11px;background:var(--soft);color:var(--ink)}.mv.has .mvi{background:#c8102e;color:#fff}.mv .w{flex:1;min-width:0}.mvl{white-space:nowrap;margin:0}.mvp{padding:0 0 10px}
   .mv.done .mvi{background:#1f9d55}.mvr{display:flex;flex-direction:column;align-items:flex-end;gap:4px}.mvsend{margin-top:10px;padding:12px;border:1px solid var(--ln);border-radius:12px}.mvai{margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--soft)}.mvai.achieved{background:#e6f6ec;color:#14532d}.mvai div{margin-top:4px}
   .vid{position:relative;padding-top:56.25%;border-radius:12px;overflow:hidden;background:#000;margin:8px 0}.vid iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
@@ -66,23 +74,49 @@
   nav div{display:flex;gap:4px;max-width:600px;width:100%}
   nav button{flex:1;border-radius:12px;padding:6px 2px;font-size:12px;font-weight:800;color:var(--sub);display:flex;flex-direction:column;align-items:center;gap:2px;min-height:52px}
   nav button .ic{font-size:20px;line-height:1}nav button.on{color:#fff;background:var(--red)}
+  /* 9 Dec 2026 (Tate): an installed app (PWA), and Dojo Quest as its own full-screen part of it */
+  button{-webkit-tap-highlight-color:transparent}
+  @media (display-mode:standalone){html,body{overscroll-behavior-y:none}body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}input,textarea,select,.sel{-webkit-user-select:text;user-select:text}}
+  nav button.play{flex:1.15;color:var(--ink)}nav button.play .pl{width:56px;height:56px;margin:-26px auto 0;border-radius:50%;display:grid;place-items:center;font-size:26px;line-height:1;background:radial-gradient(circle at 35% 30%,#3a3480,#141432 70%);box-shadow:0 0 0 4px var(--card),0 6px 16px #0005;border:2px solid #ffc83d}
+  nav button.play .pl b{display:block;transform:translateX(2px)}
+  body.gm{background:#0d0d26}body.gm header,body.gm nav{display:none!important}body.gm .wrap{max-width:none;padding:0}body.gm .banner{position:sticky;top:0;z-index:60}
+  .dqsplash{min-height:100dvh;display:grid;place-items:center;align-content:center;gap:14px;text-align:center;color:#f4f1ff;background:radial-gradient(120% 60% at 50% 0,#2a2366 0,#141432 55%,#0d0d26 100%)}
+  .dqsplash h1{font:44px/1 'Lilita One',system-ui,sans-serif;font-weight:400;background:linear-gradient(#fff3b0,#ffc83d 60%,#f59e0b);-webkit-background-clip:text;background-clip:text;color:transparent;animation:dqp 1.2s ease-in-out infinite}
+  .dqsplash p{color:#b9b5dd;margin:0;font-weight:700}.dqsplash .bar{width:160px;height:6px;border-radius:9px;background:#ffffff1a;overflow:hidden}.dqsplash .bar i{display:block;height:100%;width:40%;background:#ffc83d;border-radius:9px;animation:dqb 1s ease-in-out infinite}
+  @keyframes dqp{50%{transform:scale(1.05)}}@keyframes dqb{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
+  .install{display:flex;gap:12px;align-items:center}.install img{width:48px;height:48px;border-radius:12px;flex:none}
+  .isheet{position:fixed;inset:0;z-index:80;background:#0008;display:flex;flex-direction:column;justify-content:flex-end;opacity:0;transition:opacity .25s}.isheet.on{opacity:1}
+  .ibox{background:var(--card);color:var(--ink);border-radius:20px 20px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom));max-width:600px;width:100%;margin:0 auto;transform:translateY(30px);transition:transform .25s}.isheet.on .ibox{transform:none}
+  .ibox ol{margin:10px 0 0;padding-left:22px}.ibox li{margin:6px 0}.ibox p{margin:10px 0 0}
+  .iarrow{position:fixed;left:50%;bottom:calc(4px + env(safe-area-inset-bottom));transform:translateX(-50%);font-size:28px;color:#fff;animation:ib 1s ease-in-out infinite;pointer-events:none;display:none}
+  @media (max-width:500px){.iarrow{display:block}.ibox{margin-bottom:34px;border-radius:20px}}@keyframes ib{50%{transform:translate(-50%,-8px)}}
+  .offline{background:#5b4a00;color:#fff3c4;text-align:center;font-weight:800;font-size:13px;padding:6px 10px}
   .banner{background:#6b1d24;color:#ffe1de;padding:8px 14px;text-align:center;font-weight:800;font-size:14px}.banner button{text-decoration:underline;font-weight:800}
   .toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#111;color:#fff;font-weight:700;padding:11px 16px;border-radius:12px;z-index:99;max-width:90vw;text-align:center}
   .center{text-align:center}.mt{margin-top:12px}
+  .idlv{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.idlv span{border-radius:10px;padding:8px 6px;text-align:center;background:var(--soft);border:1px solid var(--ln);color:var(--sub)}.idlv b{display:block;font-size:14px}.idlv small{display:block;font-size:11px;line-height:1.2}
+  .idlv .ok{background:#dff3e7;border-color:#9fd2b3;color:#0d5a30}.idlv .cur{background:var(--gold);border-color:var(--gold);color:#111}
+  .idsh{display:flex;width:100%;gap:10px;align-items:center;text-align:left;padding:10px 0;border-top:1px solid var(--ln)}.card>.idsh:first-child,.idst:first-of-type .idsh{border-top:0}.idsh b{flex:1}.idsh small{color:var(--sub);font-size:12px;text-align:right}
+  .ck{width:24px;height:24px;border-radius:50%;flex:none;display:grid;place-items:center;font-weight:900;font-size:14px;border:2px solid var(--ln);color:#fff}.ok>.ck,.idst.ok .ck,.ck.ok{background:#1f9d55;border-color:#1f9d55}
+  .idb{padding:0 0 10px 34px;font-size:15px}.idb ol{padding-left:20px;margin:6px 0}.idb li{margin:0 0 6px}.idag{display:flex!important;gap:8px;align-items:flex-start;font-weight:600!important}.idag input{width:auto!important;margin-top:4px!important;flex:none}
+  .idi{display:flex;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--ln)}.idi .w{flex:1}.idi.me .ck{border-color:var(--gold);background:#fff4bf}.idi .btn{flex:none}
+  .lnk{color:var(--blue);text-decoration:underline;font-weight:700;font-size:13px}.idlk{opacity:.65}.idcur{border:2px solid var(--gold)}.idlog{border-top:1px solid var(--ln);padding:10px 0 2px;margin-top:10px}
 </style>
 </head>
 <body>
 <div class="banner" id="pv" hidden>Staff preview of this family's app. Nothing is saved. <button id="pvEnd">End preview</button></div>
 <header><img src="https://assets.cdn.filesafe.space/mJHWOMMUzCTf7U6UVESA/media/6abcae596c64b8e488a7587f.png" alt=""><div class="t"><h1>Member Hub</h1><small id="hdr">AMA families</small></div></header>
+<div class="offline" id="off" hidden>No internet: showing what your phone kept from last time.</div>
 <main class="wrap" id="app"><p class="sub">Loading…</p></main>
 <nav id="nav" hidden><div>
   <button data-v="home"><span class="ic">&#127968;</span>Home</button>
   <button data-v="kids"><span class="ic">&#129490;</span>My kids</button>
+  <button data-v="game" class="play" aria-label="Play Dojo Quest"><span class="pl"><b>&#9876;&#65039;</b></span>Play</button>
   <button data-v="book"><span class="ic">&#128197;</span>Book</button>
   <button data-v="stars"><span class="ic">&#11088;</span>Stars</button>
   <button data-v="more"><span class="ic">&#9776;</span>More</button>
 </div></nav>
-<script src="/member/game.js?v=20261209-rush"></script>
+<script src="/member/game.js?v=20261210-demo"></script>
 <script>
 (function () {
   'use strict';
@@ -107,7 +141,7 @@
     if (j.signedOut && !['redeem', 'signin', 'textcode', 'textsignin'].includes(act)) { signedOut(j.error); throw new Error(j.error); }
     return j;
   }
-  function signedOut(why) { localStorage.removeItem(TOK); token = ''; ME = null; if (PREVIEW) { app.innerHTML = '<div class="card center"><h2>Preview ended</h2><p class="sub">Start a new preview from AMA OS.</p></div>'; $('nav').hidden = true; return; } signIn(why); }
+  function signedOut(why) { localStorage.removeItem(TOK); localStorage.removeItem('amaMemberMe'); token = ''; ME = null; if (PREVIEW) { app.innerHTML = '<div class="card center"><h2>Preview ended</h2><p class="sub">Start a new preview from AMA OS.</p></div>'; $('nav').hidden = true; return; } signIn(why); }
 
   /* ---------- sign in: mobile number and a texted code (when switched on), or a code from the front desk ---------- */
   const device = () => (navigator.userAgent.match(/iPhone|iPad|Android|Windows|Mac/) || ['Phone'])[0];
@@ -162,13 +196,20 @@
   const li = (i, main, sub, right) => '<div class="li"><span class="i">' + i + '</span><div class="w">' + main + (sub ? '<div class="sub" style="margin:0">' + sub + '</div>' : '') + '</div>' + (right ? '<span class="r">' + right + '</span>' : '') + '</div>';
   const back = (to) => '<button class="back" data-go="' + to + '">&larr; Back</button>';
   const wait = '<div class="card"><p class="sub" style="margin:0">Loading from EFC…</p></div>';
+  // 9 Dec 2026 (Tate: a proper app): opens at once from the copy kept on this phone, then refreshes; with no signal the kept copy stays
+  const MEK = 'amaMemberMe', keepMe = (j) => { if (PREVIEW || j.view) return; try { localStorage.setItem(MEK, JSON.stringify(j)); } catch (e) {} };
+  let firstLoad = true;
   async function load() {
-    app.innerHTML = '<p class="sub mt">Loading…</p>';
-    const j = await api('me').catch(() => null); if (!j) return;
+    let kept = null; if (!PREVIEW && firstLoad) { try { kept = JSON.parse(localStorage.getItem(MEK) || 'null'); } catch (e) {} }
+    if (kept && kept.ok && kept.kids && kept.kids.length) { ME = kept; $('hdr').textContent = kept.family || 'AMA families'; if (!ME.kids.find((k) => k.id === kidId)) kidId = ME.kids[0].id; $('nav').hidden = false; if (firstLoad && START) { tab = START; } show(tab); }
+    else app.innerHTML = '<p class="sub mt">Loading…</p>';
+    const j = await api('me').catch(() => null); $('off').hidden = !!j || !ME;
+    if (!j) { if (!ME) app.innerHTML = '<div class="card mt"><h2>No internet</h2><p class="sub">Connect to Wi-Fi or mobile data, then try again.</p><button class="btn alt" id="rt">Try again</button></div>', $('rt').onclick = load; else if (tab === 'game') show('home'); firstLoad = false; return; }
     if (!j.ok) { app.innerHTML = '<div class="card mt"><h2>Hmm</h2><p class="sub">' + esc(j.error || 'Something went wrong.') + '</p><button class="btn alt" id="rt">Try again</button></div>'; $('rt').onclick = load; return; }
-    ME = j; $('pv').hidden = !j.view; $('hdr').textContent = j.family ? j.family : 'AMA families';
+    const wasKept = !!kept && ME === kept; ME = j; keepMe(j); $('pv').hidden = !j.view; $('hdr').textContent = j.family ? j.family : 'AMA families';
     if (!ME.kids.find((k) => k.id === kidId)) kidId = ME.kids[0].id;
-    $('nav').hidden = false; show(tab);
+    if (firstLoad && START) tab = START; firstLoad = false;
+    $('nav').hidden = false; if (!(wasKept && (tab === 'game' || document.querySelector('#app input:focus,#app textarea:focus,#app select:focus')))) show(tab, wasKept);
     ME.kids.forEach((k) => { if (EX[k.id]) return; api('extra', { member: k.id }).then((r) => { EX[k.id] = r && r.ok ? r : { err: (r && r.error) || 'EFC isn’t answering just now.', upcoming: [], att: [], payments: [] }; if (['home', 'kids', 'more'].includes(tab) && !document.querySelector('#app input:focus,#app textarea:focus,#app select:focus')) show(tab, true); }).catch(() => {}); });
   }
   const kid = () => ME.kids.find((k) => k.id === kidId) || ME.kids[0];
@@ -176,6 +217,9 @@
   function show(v, keep) {
     if (game && game.stop) game.stop(); game = null;
     if (v !== tab && !keep) { kp = null; mp = null; }
+    if (v === 'game' && tab !== 'game') { gameFrom = tab; if (!(history.state && history.state.g)) history.pushState({ g: 1 }, '', '#play'); }
+    if (v !== 'game' && history.state && history.state.g) history.replaceState(null, '', location.pathname + location.search);
+    document.body.classList.toggle('gm', v === 'game');
     tab = v; document.querySelectorAll('nav [data-v]').forEach((b) => b.classList.toggle('on', b.dataset.v === (v === 'game' ? '' : v)));
     const y = scrollY;
     if (v === 'game') return play();
@@ -192,6 +236,8 @@
     (ME.notices || []).forEach((n) => { h += '<div class="card note"><b>&#128227; ' + esc(n.t) + '</b><p style="margin:6px 0 0">' + esc(n.b) + '</p></div>'; });
     const proud = []; ME.kids.forEach((k) => (k.belts || []).forEach((b) => { if (b.since && Date.now() - new Date(b.since + 'T12:00:00') < 30 * 864e5 && !/white|no belt/i.test(b.belt) && k.media !== false) proud.push({ kid: first(k.name), t: 'Earned ' + b.belt + ' in ' + b.programme }); }));
     if (proud[0]) h += '<div class="card proud"><b>&#127881; ' + esc(proud[0].kid) + ': ' + esc(proud[0].t) + '</b><p class="sub" style="margin:6px 0 10px;color:inherit">A proud moment! Know a family who would love AMA? Share it and they can try a free class.</p><button class="btn green sm" data-share="1">Share with a friend</button></div>';
+    ME.kids.forEach((k, i) => { if (!k.idm) return; const L = { bronze: 'Bronze', silver: 'Silver', gold: 'Gold', platinum: 'Platinum' };
+      h += '<div class="card"><div class="hd"><div><b>&#127941; ' + esc(first(k.name)) + ': IDM Leadership</b><div class="sub" style="margin:4px 0 0">' + (!k.idm.ready ? 'Getting started: ' + k.idm.nsteps + ' of 4 done' : k.idm.level === 'done' ? 'All four levels passed!' : 'Working on ' + L[k.idm.level]) + '</div></div><button class="btn sm" data-kp="idm" data-i="' + i + '">Open</button></div></div>'; });
     h += '<div class="card quest"><div class="hd"><div><h3 style="margin:0">Dojo Quest</h3><p class="sub" style="margin:4px 0 0">Every class opens 10 new levels. Watch the grading video for a bonus world.</p></div><button class="btn gold sm" data-go="game">Play</button></div></div>';
     ME.kids.forEach((k, i) => (k.belts || []).forEach((b) => { const X = EX[k.id], cls = X && b.since ? (X.att || []).filter((a) => a.d >= b.since).length : null;
       h += '<div class="card"><div class="hd"><b>' + esc(first(k.name)) + ': road to the next ' + esc(b.programme) + ' belt</b><span class="pill' + (b.ready ? ' g' : '') + '">' + (b.ready ? 'Ready to grade' : esc(b.belt)) + '</span></div>' +
@@ -206,7 +252,7 @@
       (k.practice || []).forEach((p) => F.push({ d: String(p.at).slice(0, 10), i: p.feedback ? '&#128172;' : '&#128249;', t: '<b>' + esc(n) + '</b> · ' + (p.feedback ? 'Instructor replied to a practice video' : 'Sent a practice video') })); });
     F.sort((a, b) => String(b.d).localeCompare(String(a.d)));
     h += '<div class="card"><b>Recent activity</b>' + (F.length ? F.slice(0, 8).map((f) => li(f.i, f.t, '', esc(nice(f.d)))).join('') : '<p class="sub" style="margin:6px 0 0">' + (loading ? 'Loading…' : 'Nothing yet. Every class counts!') + '</p>') + '</div>';
-    return h;
+    return h + installCard(true);
   }
 
   /* ----- My kids ----- */
@@ -215,12 +261,13 @@
   function kids() {
     if (kp) return kidPage();
     return ME.kids.map((k, i) => '<div class="card"><div class="row" style="flex-wrap:nowrap"><div class="av">' + esc(first(k.name).charAt(0)) + '</div><div><b style="font-size:17px">' + esc(k.name) + '</b><div class="sub" style="margin:0">' + esc(k.school) + (k.groups && k.groups.length ? ' · ' + esc(k.groups.join(', ')) : '') + '</div></div></div>' +
-      stats(k) + belts(k) + '<div class="menu" style="margin-top:8px">' + [['kj', '&#129355; Belt journey and videos'], ['game', '&#127918; Play Dojo Quest'], ['up', '&#128197; Classes coming up'], ['att', '&#10004;&#65039; Attendance'], ['qr', '&#128307; Check-in QR code'], ['abs', '&#129298; Report an absence'], ['mk', '&#128257; Book a make-up class'], ['det', '&#9999;&#65039; Update their details']].map((a) => '<button data-kp="' + a[0] + '" data-i="' + i + '">' + a[1] + '<small>&rsaquo;</small></button>').join('') + '</div>' +
+      stats(k) + belts(k) + '<div class="menu" style="margin-top:8px">' + [...(k.idm ? [['idm', '&#127941; ' + 'IDM Leadership']] : []), ['kj', '&#129355; Belt journey and videos'], ['game', '&#127918; Play Dojo Quest'], ['up', '&#128197; Classes coming up'], ['att', '&#10004;&#65039; Attendance'], ['qr', '&#128307; Check-in QR code'], ['abs', '&#129298; Report an absence'], ['mk', '&#128257; Book a make-up class'], ['det', '&#9999;&#65039; Update their details']].map((a) => '<button data-kp="' + a[0] + '" data-i="' + i + '">' + a[1] + '<small>&rsaquo;</small></button>').join('') + '</div>' +
       (k.since ? '<div class="sub" style="margin:8px 0 0">Training with AMA since ' + esc(nice(k.since)) + '</div>' : '') + '</div>').join('');
   }
   function kidPage() {
     const k = ME.kids[ki], X = EX[k.id]; let h = back('kback') + '<div class="card"><b style="font-size:17px">' + esc(k.name) + '</b>';
     if (kp === 'kj') return back('kback') + journey(k);
+    if (kp === 'idm') return idmPage(k);
     if (kp === 'abs') return h + '<p class="sub mt">Let us know when ' + esc(first(k.name)) + ' can’t make it. Your instructor will know, and you can book a make-up class.</p><div class="f"><label>Date they will miss<input type="date" data-f="date" min="' + ME.today + '"></label><label>Until (if more than one day)<input type="date" data-f="until"></label><label>Reason<select data-f="reason">' + (ME.absReasons || []).map((r) => '<option>' + esc(r) + '</option>').join('') + '</select></label><label>Anything else we should know<textarea data-f="note"></textarea></label><button class="btn w" data-req="absence" data-m="' + esc(k.id) + '">Send</button></div></div>';
     if (kp === 'mk') return h + '<p class="sub mt">Missed a class? Tell us when suits and the front desk will book the make-up class and confirm.</p><div class="f"><label>Which day and time suits<input type="text" data-f="when" placeholder="e.g. Thursday 4pm or Saturday morning"></label><label>Class they missed (optional)<input type="text" data-f="missed"></label><button class="btn w" data-req="makeup" data-m="' + esc(k.id) + '">Ask for a make-up class</button></div></div>';
     if (kp === 'det') return h + '<p class="sub mt">Tell us what has changed and the office will update it.</p><div class="f"><label>What has changed<select data-f="field"><option>Medical or allergies</option><option>Emergency contact</option><option>Address</option><option>School they attend</option><option>Name or date of birth</option><option>Something else</option></select></label><label>New details<textarea data-f="value"></textarea></label><button class="btn w" data-req="details" data-m="' + esc(k.id) + '">Send to the office</button></div></div>';
@@ -260,7 +307,7 @@
       '<p class="sub" style="margin:4px 0 0">' + (c.towards ? 'Working towards ' + esc(c.towards) + '. ' : '') + (c.min ? 'At least ' + c.min + ' classes. ' : '') + (n ? 'Tap a move to watch just that part' + (film.length ? ', then film yours and send it' : '') + '.' : film.length ? 'Tap a move to film it and send it.' : '') + '</p>' +
       (film.length ? '<div class="bar mt"><i style="width:' + Math.round(done / film.length * 100) + '%"></i></div><p class="sub" style="margin:4px 0 0;font-size:13px">' + done + ' of ' + film.length + ' moves signed off' + (done === film.length ? '. Every move done!' : '') + '</p>' : '') +
       groups.map((g) => '<div class="mvsec">' + esc(g.sec) + '</div>' + g.list.map(([m, i]) => { const cl = clipOf(m.video), len = cl.end > cl.start ? mmss(cl.end - cl.start) : '';
-        const ms = m.cls ? '' : st(m), tap = m.video || !m.cls, pill = ms === 'ok' ? '<span class="pill g">&#10003; Signed off</span>' : ms === 'work' ? '<span class="pill">Keep practising</span>' : ms === 'unclear' ? '<span class="pill">Film again</span>' : ms ? '<span class="pill">Sent</span>' : '';
+        const ms = m.cls ? '' : st(m), tap = m.video || !m.cls, pill = ms === 'ok' ? '<span class="pill g">&#10003; Signed off</span>' : ms === 'achieved' ? '<span class="pill">Looks great! Waiting for sign-off</span>' : ms === 'work' ? '<span class="pill">Keep practising</span>' : ms === 'unclear' ? '<span class="pill">Film again</span>' : ms ? '<span class="pill">Sent</span>' : '';
         return '<div class="mv' + (tap ? ' has' : '') + (ms === 'ok' ? ' done' : '') + '"' + (tap ? ' data-mv="' + ki + ':' + i + '" role="button" tabindex="0"' : '') + '><span class="mvi">' + (m.video ? '&#9654;' : '&#8226;') + '</span><div class="w"><b>' + esc(m.text) + '</b>' +
           (m.subs && m.subs.length ? '<div class="sub" style="margin:2px 0 0">' + m.subs.map(esc).join(' · ') + '</div>' : '') + '</div>' + '<span class="mvr">' + pill + (len ? '<span class="sub mvl">' + len + '</span>' : m.cls ? '<span class="pill">In class</span>' : '') + '</span></div><div class="mvp" hidden></div>'; }).join('')).join('') + '</div>';
   }
@@ -309,9 +356,9 @@
     pg.hidden = true;
     if (!d || !d.ok) { toast(d && d.error || 'Not saved. Please try again.'); reset(); return; }
     const a = d.ai;
-    res.innerHTML = '<div class="mvai ' + (a ? a.verdict : 'sent') + '"><b>' + (!a ? 'Sent! An instructor will look at it and reply here.' : a.verdict === 'achieved' ? '&#127881; Move signed off!' : a.verdict === 'work' ? 'Nice work. Keep practising this one.' : 'We couldn’t see the move clearly.') + '</b>' + (a && a.feedback ? '<div>' + esc(a.feedback) + '</div>' : '') + (a && a.verdict === 'unclear' ? '<div class="sub">Try again with the whole body in the picture and good light.</div>' : '') + '</div>';
+    res.innerHTML = '<div class="mvai ' + (a ? a.verdict : 'sent') + '"><b>' + (!a ? 'Sent! An instructor will look at it and reply here.' : a.verdict === 'achieved' ? '&#127881; Looks great! Your instructor will check it and sign it off.' : a.verdict === 'work' ? 'Nice work. Keep practising this one.' : 'We couldn’t see the move clearly.') + '</b>' + (a && a.feedback ? '<div>' + esc(a.feedback) + '</div>' : '') + (a && a.verdict === 'unclear' ? '<div class="sub">Try again with the whole body in the picture and good light.</div>' : '') + '</div>';
     btn.disabled = false; btn.textContent = 'Film it again';
-    (k.practice = k.practice || []).unshift({ id: r.id, at: new Date().toISOString(), status: 'new', move_key: m.key, move: m.text, signed: !!(a && a.verdict === 'achieved'), ai_verdict: a ? a.verdict : '', ai_feedback: a ? a.feedback : '', coach_verdict: '', feedback: '' });
+    (k.practice = k.practice || []).unshift({ id: r.id, at: new Date().toISOString(), status: 'new', move_key: m.key, move: m.text, signed: false, ai_verdict: a ? a.verdict : '', ai_feedback: a ? a.feedback : '', coach_verdict: '', feedback: '' });
     const row = box.previousElementSibling, pl = row && row.querySelector('.mvr'); if (pl && a && a.verdict === 'achieved') { row.classList.add('done'); pl.insertAdjacentHTML('afterbegin', '<span class="pill g">&#10003; Signed off</span>'); }
   }
   function wireJourney(k) {
@@ -362,20 +409,38 @@
     return btoa(unescape(encodeURIComponent(JSON.stringify(d)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   }
   /* ----- Book: the office books it and confirms (nothing is paid here) ----- */
+  // 10 Dec 2026 (Tate: "make holiday camp, PNO and private lessons look better and natural"): pick what to book from picture tiles,
+  // then a header card with the details, then the booking itself. A booking page shows only its booking part and grows to fit
+  // (fitFrame), so the whole screen scrolls as one, like the rest of the app.
+  const BKX = {
+    pv: { t: 'Private lesson', e: '&#129355;', g: 'linear-gradient(135deg,#12915f,#00563A 60%,#003d29)', d: 'One-on-one time with an AMA instructor to work on grading, sparring or confidence.', f: ['30, 45 or 60 min', 'Marrickville or Sydenham', 'Pay at the lesson'] },
+    party: { t: 'Birthday party', e: '&#127874;', g: 'linear-gradient(135deg,#ff6fa5,#e0245e 60%,#a3123f)', d: 'A martial arts birthday party at AMA, run by our instructors.', f: ['Games and martial arts', 'At AMA'] },
+    pno: { t: 'Parents’ Night Out', e: '&#127769;', g: 'linear-gradient(135deg,#4053c4,#26307e 60%,#141a4a)', d: 'Drop the kids at AMA for a fun night of games and martial arts while you have a night out.', f: [] },
+    camp: { t: 'Holiday camp', e: '&#127957;&#65039;', g: 'linear-gradient(135deg,#ffbf47,#ff7a1f 60%,#e8433a)', d: 'Fun-filled holiday camp days at AMA.', f: [] } };
+  function fitFrame(f) { // a booking page from this site: size the frame to its content (it only reaches its own pages, same origin)
+    const go = () => { try { const d = f.contentDocument; if (!d || !d.body) return; const h = Math.ceil(d.body.getBoundingClientRect().height) + 4; if (h > 80 && Math.abs(h - f.offsetHeight) > 3) f.style.height = h + 'px'; } catch (e) {} };
+    f.addEventListener('load', () => { go(); try { const d = f.contentDocument; new ResizeObserver(go).observe(d.body); d.addEventListener('click', () => setTimeout(go, 80)); d.addEventListener('input', go); } catch (e) {} setTimeout(go, 400); setTimeout(go, 1500); });
+  }
   function book() {
     const kidOpts = ME.kids.map((k) => '<option value="' + esc(k.id) + '">' + esc(k.name) + '</option>').join(''), who = '<label>For<select data-f="child" data-kidsel="1">' + kidOpts + '</select></label>';
     const F = {
-      pv: ['Private lesson', 'One-on-one time with an instructor to work on grading, sparring or confidence. Tell us what suits and the office will call to book it.', who + '<label>Which days and times suit<input type="text" data-f="when" placeholder="e.g. weekday afternoons"></label><label>What to work on (optional)<textarea data-f="note"></textarea></label>', 'Ask for a private lesson'],
-      party: ['Birthday party', 'A martial arts birthday party at AMA run by our instructors. Tell us the date you have in mind.', who + '<label>Turning<input type="text" data-f="turning" inputmode="numeric"></label><label>Date or weekend you have in mind<input type="text" data-f="when"></label><label>Anything else (optional)<textarea data-f="note"></textarea></label>', 'Ask about a party'],
-      pno: ['Parents’ Night Out', 'Drop the kids at AMA for a fun night of games and martial arts while you have a night out.', who + '<label>Which night<input type="text" data-f="when" placeholder="e.g. the next one"></label><label>Medical or allergies (optional)<textarea data-f="medical"></textarea></label>', 'Ask for a place'],
-      camp: ['Holiday camp', 'Fun-filled holiday camp days at AMA. Tell us which days you’re interested in.', who + '<label>Which days<input type="text" data-f="when" placeholder="e.g. 5 to 9 January"></label><label>Anything else (optional)<textarea data-f="note"></textarea></label>', 'Ask about camp'] };
-    const x = F[bk], pg = bookPage(bk);
-    if (pg) return '<h2>Book</h2><div class="seg">' + [['pv', 'Private lesson'], ['party', 'Party'], ['pno', 'Parents’ Night Out'], ['camp', 'Camp']].map((t) => '<button class="' + (bk === t[0] ? 'on' : '') + '" data-bk="' + t[0] + '">' + t[1] + '</button>').join('') + '</div>' +
-      '<div class="card bkp"><div class="hd"><div><b>' + esc(pg.t) + '</b><div class="sub">' + esc(pg.d) + '</div></div><a class="btn sm" href="' + esc(pg.u + '#fill=' + fillCode()) + '" target="_blank" rel="noopener">Full page</a></div>' +
-      '<p class="sub" style="margin:8px 0 0;font-size:13px">Your details and ' + (ME.kids.length > 1 ? 'children are' : esc(first(ME.kids[0] && ME.kids[0].name || 'your child')) + ' is') + ' already filled in. Check them, pick what you need and pay to book.</p>' + (ME.view ? '<p class="sub" style="margin:6px 0 0;font-size:13px;color:#c8102e"><b>Staff preview:</b> this is the real booking page. Don’t book or pay here.</p>' : '') +
-      '<iframe class="bkf" src="' + esc(pg.u + '#fill=' + fillCode()) + '" title="' + esc(pg.t) + '"></iframe></div>';
-    return '<h2>Book</h2><div class="seg">' + [['pv', 'Private lesson'], ['party', 'Party'], ['pno', 'Parents’ Night Out'], ['camp', 'Camp']].map((t) => '<button class="' + (bk === t[0] ? 'on' : '') + '" data-bk="' + t[0] + '">' + t[1] + '</button>').join('') + '</div>' +
-      '<div class="card"><h3>' + x[0] + '</h3><p class="sub">' + x[1] + '</p><div class="f">' + x[2] + '<button class="btn w" data-req="' + bk + '">' + x[3] + '</button></div><p class="sub mt" style="font-size:13px">Nothing is paid here. The office confirms the booking with you.</p></div>';
+      pv: [who + '<label>Which days and times suit<input type="text" data-f="when" placeholder="e.g. weekday afternoons"></label><label>What to work on (optional)<textarea data-f="note"></textarea></label>', 'Ask for a private lesson', 'Tell us what suits and the office will call to book it.'],
+      party: [who + '<label>Turning<input type="text" data-f="turning" inputmode="numeric"></label><label>Date or weekend you have in mind<input type="text" data-f="when"></label><label>Anything else (optional)<textarea data-f="note"></textarea></label>', 'Ask about a party', 'Tell us the date you have in mind and the office will be in touch.'],
+      pno: [who + '<label>Which night<input type="text" data-f="when" placeholder="e.g. the next one"></label><label>Medical or allergies (optional)<textarea data-f="medical"></textarea></label>', 'Ask for a place', 'Tell us which night and the office will confirm.'],
+      camp: [who + '<label>Which days<input type="text" data-f="when" placeholder="e.g. 5 to 9 January"></label><label>Anything else (optional)<textarea data-f="note"></textarea></label>', 'Ask about camp', 'Tell us which days you’re interested in.'] };
+    const x = BKX[bk], pg = bookPage(bk), live = bk === 'pv' ? !!(ME.pvOnline || ME.view) : !!pg;
+    const tiles = '<div class="bkt">' + Object.keys(BKX).map((k) => '<button class="' + (bk === k ? 'on' : '') + '" data-bk="' + k + '" style="--tg:' + BKX[k].g + '"><span>' + BKX[k].e + '</span>' + BKX[k].t.replace('Parents’ Night Out', 'Night Out') + '</button>').join('') + '</div>';
+    const facts = (pg ? [] : x.f), hero = '<div class="bkh" style="background:' + x.g + '"><span class="em">' + x.e + '</span><b>' + esc(pg ? pg.t : x.t) + '</b><p>' + esc(pg ? pg.d : x.d) + '</p>' +
+      (facts.length ? '<div class="ch">' + facts.map((c) => '<span>' + esc(c) + '</span>').join('') + '</div>' : '') + '</div>';
+    if (live) {
+      const u = bk === 'pv' ? '/privates/?embed=1&mh=1' + (ME.view ? '&view=1' : '') + '#fill=' + fillCode() : pg.u + '#fill=' + fillCode();
+      return '<h2>Book</h2>' + tiles + hero + (ME.view ? '<p class="sub" style="font-size:13px;color:#c8102e"><b>Staff preview:</b> this is the real booking. Don’t book or pay here.</p>' : '') +
+        '<p class="sub" style="font-size:13px;margin:0 2px 8px">Your details' + (ME.kids.length ? ' and ' + (ME.kids.length > 1 ? 'children are' : esc(first(ME.kids[0].name)) + ' is') : ' are') + ' already filled in.' + (bk === 'pv' ? '' : ' You pay securely at the end.') + '</p>' +
+        '<div class="bkw"><iframe class="bkf" scrolling="no" src="' + esc(u) + '" title="' + esc(pg ? pg.t : x.t) + '"></iframe></div>' +
+        '<p class="sub" style="text-align:center;font-size:12px;margin:10px 0 0"><a href="' + esc(u.replace('embed=1&', '')) + '" target="_blank" rel="noopener">Open in your browser</a></p>';
+    }
+    const y = F[bk];
+    return '<h2>Book</h2>' + tiles + hero + '<div class="card"><p class="sub" style="margin:0 0 4px">' + y[2] + '</p><div class="f">' + y[0] + '<button class="btn w" data-req="' + bk + '">' + y[1] + '</button></div><p class="sub mt" style="font-size:13px;margin-bottom:0">Nothing is paid here. The office confirms the booking with you.</p></div>';
   }
 
   /* ----- Stars ----- */
@@ -398,7 +463,7 @@
     if (mp === 'requests') return back('mback') + '<div class="card"><b>My requests</b>' + ((ME.requests || []).length ? ME.requests.map((r) => li(r.status === 'done' ? '&#9989;' : '&#9203;', esc(RQ[r.what] || r.what) + (r.student ? ' · ' + esc(first(r.student)) : ''), r.status === 'done' ? 'Done' : 'With the office', esc(nice(String(r.at).slice(0, 10))))).join('') : '<p class="sub" style="margin:6px 0 0">Nothing yet.</p>') + '</div>';
     if (mp === 'welcome') return back('mback') + '<div class="card"><h2>Welcome to AMA</h2><p>We’re so glad you’re part of the AMA family. Martial arts at AMA builds confidence, focus, respect and fitness, one class at a time.</p><p><b>Before class:</b> arrive 5 to 10 minutes early in a clean uniform, with a water bottle. Long hair tied back, no jewellery.</p><p><b>In class:</b> bow when you step on and off the mat, listen to your instructor and try your best. Every class counts towards the next belt.</p><p><b>Gradings:</b> your instructor lets you know when your child is ready. The grading video for their belt is in My kids, under Belt journey and videos.</p><p style="margin-bottom:0"><b>Questions?</b> Talk to the front desk any time.</p></div>';
     return '<div class="card menu">' + [['account', '&#128100; Account, payments and guardians'], ['docs', '&#128196; Signed documents'], ['requests', '&#128233; My requests'], ['team', '&#128075; Meet the team'], ['notices', '&#128227; Notices'], ['welcome', '&#128216; Welcome to AMA']].map((a) => '<button data-mp="' + a[0] + '">' + a[1] + '<small>&rsaquo;</small></button>').join('') + '</div>' +
-      '<div class="card"><b>Add AMA to your home screen</b><p class="sub" style="margin:6px 0 0">On iPhone, tap Share then “Add to Home Screen”. On Android, tap the menu then “Add to Home screen”. It opens like an app.</p></div>';
+      installCard();
   }
   const RQ = { absence: 'Absence', makeup: 'Make-up class', details: 'Update details', guardian: 'Add a guardian', pv: 'Private lesson', party: 'Birthday party', pno: 'Parents’ Night Out', camp: 'Holiday camp', claim: 'Reward claim', deletion: 'Delete my login' };
   function account() {
@@ -420,14 +485,22 @@
   }
 
   /* ----- Dojo Quest ----- */
+  // 9 Dec 2026 (Tate: "make the game feel like a full app"): Dojo Quest opens full screen with its own top bar, tabs and child switcher;
+  // the back arrow (or the phone's back button) returns to where the family was in the Member Hub.
+  let gameFrom = 'home';
+  const exitGame = () => { if (history.state && history.state.g) history.back(); else show(gameFrom || 'home'); };
+  addEventListener('popstate', () => { if (tab === 'game' && !(history.state && history.state.g)) show(gameFrom || 'home'); });
   async function play() {
     const k = kid();
-    app.innerHTML = back('home') + kidsBar() + '<div id="dq"><p class="sub">Loading Dojo Quest…</p></div>'; wire(); scrollTo(0, 0);
+    app.innerHTML = '<div class="dqsplash"><h1>Dojo Quest</h1><p>Getting ' + esc(first(k.name)) + '\u2019s game ready…</p><div class="bar"><i></i></div></div>'; scrollTo(0, 0);
     const r = await api('game', { member: k.id }).catch(() => null);
     if (tab !== 'game' || kid().id !== k.id) return;
-    if (!r || !r.ok) { $('dq').innerHTML = '<div class="card"><p class="sub" style="margin:0">' + esc(r && r.error || 'No internet just now.') + '</p></div>'; return; }
-    game = window.DojoQuest.mount($('dq'), { game: r.game, kid: k, view: !!ME.view, starsLevel: ME.starsOn && k.stars ? k.stars.level.n - 1 : null,
-      api: (act, body) => api(act, body), onStars: () => api('me').then((j) => { if (j && j.ok) ME = j; }).catch(() => null) });
+    if (!r || !r.ok) { app.innerHTML = '<div class="dqsplash"><h1>Dojo Quest</h1><p>' + esc(r && r.error || 'No internet just now. The game needs the internet to save your levels.') + '</p><p><button class="btn" id="dqRt">Try again</button> <button class="btn alt" id="dqBk">Back</button></p></div>';
+      $('dqRt').onclick = play; $('dqBk').onclick = exitGame; return; }
+    app.innerHTML = '<div id="dq"></div>';
+    game = window.DojoQuest.mount($('dq'), { app: true, game: r.game, kid: k, kids: ME.kids, view: !!ME.view, starsLevel: ME.starsOn && k.stars ? k.stars.level.n - 1 : null,
+      onExit: exitGame, onKid: (id) => { kidId = id; localStorage.setItem('amaMemberKid', id); if (game && game.stop) game.stop(); game = null; play(); },
+      api: (act, body) => api(act, body), onStars: () => api('me').then((j) => { if (j && j.ok) { ME = j; keepMe(j); } }).catch(() => null) });
   }
 
   /* ----- one click handler for every screen ----- */
@@ -438,11 +511,81 @@
     if (!r || !r.ok) { toast(r && r.error || 'No internet just now.'); return false; }
     toast(r.preview ? 'Staff preview: nothing is sent.' : r.msg || 'Sent.'); if (!r.preview) { (ME.requests = ME.requests || []).unshift({ at: new Date().toISOString(), what, student: '', status: 'new' }); } return true;
   }
+  /* ----- 9 Dec 2026 (Tate): IDM, the helper / Leadership Development Program (only for students staff have added) ----- */
+  const IDM = {}; let idmOpen = '';
+  async function idmLoad(k) { const j = await api('idm', { member: k.id }).catch(() => ({ ok: false, error: 'No internet just now.' })); IDM[k.id] = j; if (tab === 'kids' && kp === 'idm') show('kids', true); }
+  const idmDate = (v) => v ? new Date(v).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+  function idmItem(it, S, open) {
+    const t = (S.ticks || {})[it.k], me = (S.self || {})[it.k];
+    return '<div class="idi' + (t ? ' ok' : me ? ' me' : '') + '"><span class="ck">' + (t ? '&#10003;' : '') + '</span><div class="w">' + esc(it.t) +
+      (t ? '<div class="sub" style="margin:0">Signed off by ' + esc(t.by) + ' · ' + esc(idmDate(t.at)) + '</div>' : me ? '<div class="sub" style="margin:0">You said you’ve done this. Waiting for your instructor. <button class="lnk" data-idself="' + esc(it.k) + '" data-on="">Undo</button></div>' : '') + '</div>' +
+      (!t && !me && open ? '<button class="btn alt sm" data-idself="' + esc(it.k) + '" data-on="1">I’ve done this</button>' : '') + '</div>';
+  }
+  function idmPage(k) {
+    const D = IDM[k.id], top = back('kback');
+    if (!D) { idmLoad(k); return top + '<div class="card"><p class="sub" style="margin:0">Loading IDM…</p></div>'; }
+    if (!D.ok) return top + '<div class="card"><p class="sub">' + esc(D.error || 'Could not load.') + '</p><button class="btn alt sm" data-idre="1">Try again</button></div>';
+    const C = D.content, S = D.state, st = S.steps || {}, ps = S.passed || {}, nm = first(k.name), sig = (who) => '<label>' + who + ' signs: type your full name<input type="text" data-f="student" autocomplete="name"></label>' + (D.adult ? '' : '<label>Parent or guardian signs: type your full name<input type="text" data-f="parent"></label>');
+    let h = top + '<div class="card idh"><h2 style="margin:0">' + esc(C.name) + '</h2><p class="sub" style="margin:2px 0 10px">' + esc(nm) + '’s leadership journey</p><div class="idlv">' +
+      C.levels.map((l) => { const done = ps[l.k], cur = S.level === l.k; return '<span class="' + (done ? 'ok' : cur && S.ready ? 'cur' : 'lk') + '"><b>' + (done ? '&#10003; ' : !cur || !S.ready ? '&#128274; ' : '') + esc(l.t) + '</b><small>' + esc(l.sub) + '</small></span>'; }).join('') + '</div>' +
+      (S.level === 'done' ? '<p class="msg" style="margin-top:10px">All four levels passed. Amazing work, ' + esc(nm) + '!</p>' : '') + '</div>';
+    // getting started
+    const STEP = [['welcome', 'Welcome and is it right for me?'], ['rules', 'Your commitment and the rules'], ['safety', 'Positive and safe student relationships'], ['course', 'Safeguarding course (online)']];
+    const next = STEP.find((x) => !st[x[0]]);
+    h += '<div class="card"><div class="hd"><b>Getting started</b><span class="pill' + (S.ready ? ' g' : '') + '">' + (S.ready ? 'Done' : S.nsteps + ' of 4') + '</span></div>' +
+      STEP.map((x) => { const done = st[x[0]], open = next && next[0] === x[0] || idmOpen === x[0];
+        let b = '<div class="idst' + (done ? ' ok' : '') + '"><button class="idsh" data-idopen="' + x[0] + '"><span class="ck">' + (done ? '&#10003;' : '') + '</span><b>' + x[1] + '</b><small>' + (done ? (done.at ? 'Signed ' + esc(idmDate(done.at)) : 'Done') : open ? '' : 'To do') + '</small></button>';
+        if (open && x[0] === 'welcome') b += '<div class="idb">' + C.welcome.map((p) => '<p>' + esc(p) + '</p>').join('') + '<b>Overview</b><ol>' + C.overview.map((p) => '<li>' + esc(p) + '</li>').join('') + '</ol>' +
+          (done ? '<p class="sub">Your answers</p>' + C.ask.map((q) => '<p><b>' + esc(q.t) + '</b><br>' + esc((done.answers || {})[q.k] || '') + '</p>').join('') + '<p><b>Days and times each week:</b> ' + esc(done.days || '') + '</p>'
+            : '<div class="f" data-idform="welcome"><b style="display:block;margin-top:10px">Is the Leadership Program right for me?</b>' + C.ask.map((q) => '<label>' + esc(q.t) + '<textarea data-ans="' + esc(q.k) + '" maxlength="800"></textarea></label>').join('') +
+              C.agree.map((q) => '<label class="idag"><input type="checkbox" data-agree="' + esc(q.k) + '"> ' + esc(q.t) + '</label>').join('') +
+              '<label>The days and times I will come every week<input type="text" data-f="days" placeholder="e.g. Tuesday 4pm to 6pm and Saturday 9am to 11am"></label>' + sig(nm) +
+              '<p class="sub mt">Please make sure your parents support your commitment. Parents can talk to a head instructor with any questions.</p><button class="btn w mt" data-idsign="welcome">Sign and continue</button></div>') + '</div>';
+        if (open && x[0] === 'rules') b += '<div class="idb"><ol>' + C.rules.map((p) => '<li>' + esc(p) + '</li>').join('') + '</ol>' + (done ? '<p class="sub">Signed by ' + esc(done.student) + (done.parent ? ' and ' + esc(done.parent) : '') + '.</p>' : '<div class="f" data-idform="rules"><p class="sub">Sign if you understand and can follow these responsibilities and rules.</p>' + sig(nm) + '<button class="btn w mt" data-idsign="rules">Sign</button></div>') + '</div>';
+        if (open && x[0] === 'safety') b += '<div class="idb"><p>' + esc(C.safetyIntro) + '</p><ol>' + C.safety.map((p) => '<li>' + esc(p) + '</li>').join('') + '</ol>' + (done ? '<p class="sub">Signed by ' + esc(done.student) + (done.parent ? ' and ' + esc(done.parent) : '') + '.</p>' : '<div class="f" data-idform="safety"><p class="sub">Sign if you understand and can follow the guidelines and rules about student safety.</p>' + sig(nm) + '<button class="btn w mt" data-idsign="safety">Sign</button></div>') + '</div>';
+        if (open && x[0] === 'course') b += '<div class="idb"><p>Complete the free online course: <b>' + esc(C.course.t) + '</b>.</p><button class="btn alt w" data-ext="' + esc(C.course.url) + '">Open the course</button>' + (done ? '' : '<button class="btn w mt" data-idsign="course"' + (st.safety ? '' : ' disabled') + '>I’ve finished the course</button>') + '</div>';
+        return b + '</div>'; }).join('') + '</div>';
+    // the four levels: passed ones, the one being worked on, then locked
+    C.levels.forEach((l, i) => { const done = ps[l.k], cur = S.level === l.k, prev = C.levels[i - 1], n = l.items.filter((x) => (S.ticks || {})[x.k]).length;
+      if (done) { h += '<div class="card"><button class="idsh" data-idopen="lv_' + l.k + '"><span class="ck ok">&#10003;</span><b>' + esc(l.t) + ': ' + esc(l.sub) + '</b><small>Passed ' + esc(idmDate(done.at)) + (done.by ? ' · ' + esc(done.by) : '') + '</small></button>' + (idmOpen === 'lv_' + l.k ? l.items.map((x) => idmItem(x, S, false)).join('') : '') + '</div>'; return; }
+      if (cur && S.ready) { h += '<div class="card idcur"><div class="hd"><b>' + esc(l.t) + ': ' + esc(l.sub) + '</b><span class="pill">' + n + ' of ' + l.items.length + '</span></div><div class="bar"><i style="width:' + Math.round(n / l.items.length * 100) + '%"></i></div>' +
+        '<p class="mt" style="margin-bottom:4px"><b>Goal:</b> ' + esc(l.goal) + '</p><p class="sub">' + esc(l.means) + '</p>' + l.items.map((x) => idmItem(x, S, true)).join('') +
+        '<p class="sub mt">Your instructor signs each one off. When they’re all done, book your ' + esc(l.t) + ' assessment with your lead teacher (assessments are in the school holidays).</p></div>'; return; }
+      h += '<div class="card idlk"><b>&#128274; ' + esc(l.t) + ': ' + esc(l.sub) + '</b><p class="sub" style="margin:4px 0 0">' + (cur ? 'Opens when you finish getting started.' : 'Opens when you pass ' + esc(prev ? prev.t : '') + '.') + ' ' + esc(l.goal) + '</p></div>'; });
+    // roles and duties across all levels
+    h += '<div class="card"><button class="idsh" data-idopen="every"><span class="ck">&#9733;</span><b>Roles and duties at every level</b><small>' + C.every.reduce((a, g) => a + g.items.filter((x) => (S.ticks || {})[x.k]).length, 0) + ' of ' + C.every.reduce((a, g) => a + g.items.length, 0) + '</small></button>' +
+      (idmOpen === 'every' ? C.every.map((g) => '<p class="mvsec">' + esc(g.t) + (g.sub ? ': ' + esc(g.sub) : '') + '</p>' + g.items.map((x) => idmItem(x, S, S.ready)).join('')).join('') : '') + '</div>';
+    // weekly log
+    const L = D.logs || [];
+    h += '<div class="card"><b>My log and reflections</b><p class="sub" style="margin:2px 0 0">Record your start and finish times each session and how it went. Your instructors can reply.</p>' +
+      '<div class="f" data-idform="log"><div class="row" style="flex-wrap:nowrap"><label style="flex:1.4">Date<input type="date" data-f="date" value="' + esc(ME.today) + '" max="' + esc(ME.today) + '"></label><label style="flex:1">Start<input type="time" data-f="start"></label><label style="flex:1">Finish<input type="time" data-f="end"></label></div>' +
+      '<label>Class<input type="text" data-f="cls" placeholder="e.g. Little Dragons 4pm"></label><label>Reflection: what went well, what I learned, what I’ll work on<textarea data-f="reflection" maxlength="2000"></textarea></label><button class="btn w mt" data-idlog="1">Add to my log</button></div>' +
+      (L.length ? L.map((x) => '<div class="idlog"><b>' + esc(nice(String(x.d).slice(0, 10))) + (x.start_t ? ' · ' + esc(x.start_t) + (x.end_t ? ' to ' + esc(x.end_t) : '') : '') + (x.class ? ' · ' + esc(x.class) : '') + '</b><p style="margin:4px 0;white-space:pre-wrap">' + esc(x.reflection) + '</p>' +
+        (x.reply ? '<p class="msg" style="white-space:pre-wrap"><b>' + esc(x.reply_by || 'Instructor') + ':</b> ' + esc(x.reply) + '</p>' : '') + '</div>').join('') : '<p class="sub mt">No entries yet.</p>') + '</div>';
+    return h;
+  }
+  function wireIdm(k) {
+    const D = IDM[k.id]; app.querySelectorAll('[data-idre]').forEach((b) => { b.onclick = () => { delete IDM[k.id]; show('kids', true); }; });
+    app.querySelectorAll('[data-idopen]').forEach((b) => { b.onclick = () => { idmOpen = idmOpen === b.dataset.idopen ? '' : b.dataset.idopen; show('kids', true); }; });
+    app.querySelectorAll('[data-idself]').forEach((b) => { b.onclick = async () => { b.disabled = true; const j = await api('idmself', { member: k.id, key: b.dataset.idself, on: !!b.dataset.on }).catch(() => null);
+      if (j && j.ok && !j.preview) D.state.self = j.self; else if (j && j.preview) toast('Staff preview: nothing is saved.'); else toast((j && j.error) || 'No internet just now.'); show('kids', true); }; });
+    app.querySelectorAll('[data-idsign]').forEach((b) => { b.onclick = async () => { const step = b.dataset.idsign, box = b.closest('[data-idform]') || app, d = collect(box);
+      if (step === 'welcome') { d.answers = {}; box.querySelectorAll('[data-ans]').forEach((t) => { d.answers[t.dataset.ans] = t.value; }); d.agree = {}; box.querySelectorAll('[data-agree]').forEach((c) => { if (c.checked) d.agree[c.dataset.agree] = 1; }); }
+      b.disabled = true; const j = await api('idmstep', { member: k.id, step, d }).catch(() => null); b.disabled = false;
+      if (j && j.preview) return toast('Staff preview: nothing is saved.');
+      if (!(j && j.ok)) return toast((j && j.error) || 'No internet just now.');
+      toast(step === 'course' ? 'Great! Getting started is done.' : 'Signed. Thank you!'); idmOpen = ''; delete IDM[k.id]; ME.kids.forEach((x) => { if (x.id === k.id && x.idm) Object.assign(x.idm, j.state); }); show('kids', true); }; });
+    app.querySelectorAll('[data-idlog]').forEach((b) => { b.onclick = async () => { const box = b.closest('[data-idform]'), d = collect(box);
+      b.disabled = true; const j = await api('idmlog', { member: k.id, date: d.date, start: d.start, end: d.end, cls: d.cls, reflection: d.reflection }).catch(() => null); b.disabled = false;
+      if (j && j.preview) return toast('Staff preview: nothing is saved.');
+      if (!(j && j.ok)) return toast((j && j.error) || 'No internet just now.'); toast('Added to your log.'); delete IDM[k.id]; show('kids', true); }; });
+  }
   function wire() {
     app.querySelectorAll('[data-kid]').forEach((b) => { b.onclick = () => { kidId = b.dataset.kid; localStorage.setItem('amaMemberKid', kidId); show(tab, true); }; });
     app.querySelectorAll('[data-go]').forEach((b) => { b.onclick = () => { const g = b.dataset.go; if (g === 'kback') { kp = null; show('kids', true); } else if (g === 'mback') { mp = null; show('more', true); } else show(g); }; });
     app.querySelectorAll('[data-tile]').forEach((b) => { b.onclick = () => { bk = b.dataset.tile; show('book'); }; });
     app.querySelectorAll('[data-bk]').forEach((b) => { b.onclick = () => { bk = b.dataset.bk; show('book', true); }; });
+    app.querySelectorAll('iframe.bkf').forEach(fitFrame);
     app.querySelectorAll('[data-kj]').forEach((b) => { b.onclick = () => { ki = +b.dataset.kj; kp = 'kj'; tab = 'kids'; show('kids', true); }; });
     app.querySelectorAll('[data-kp]').forEach((b) => { b.onclick = () => { ki = +b.dataset.i; if (b.dataset.kp === 'game') { kidId = ME.kids[ki].id; show('game'); return; } kp = b.dataset.kp; show('kids', true); scrollTo(0, 0); }; });
     app.querySelectorAll('[data-mp]').forEach((b) => { b.onclick = () => { mp = b.dataset.mp; show('more', true); scrollTo(0, 0); }; });
@@ -450,12 +593,63 @@
     app.querySelectorAll('[data-req]').forEach((b) => { b.onclick = async () => { const box = b.closest('.f') || app, d = collect(box), m = b.dataset.m || d.child || ''; delete d.child; if (await send(b.dataset.req, m, d, b)) box.querySelectorAll('input[type=text],input[type=tel],input[type=date],textarea').forEach((i) => { i.value = ''; }); }; });
     app.querySelectorAll('[data-claim]').forEach((b) => { b.onclick = () => { if (confirm('Claim "' + b.dataset.claim + '"? The front desk will check your stars and hand it over.')) send('claim', kid().id, { reward: b.dataset.claim }, b); }; });
     app.querySelectorAll('[data-share]').forEach((b) => { b.onclick = () => { const t = 'Our family loves AMA (Australian Martial Arts). Come and try a free class: https://australianmartialarts.com.au'; if (navigator.share) navigator.share({ title: 'AMA', text: t }).catch(() => {}); else { try { navigator.clipboard.writeText(t); toast('Copied. Paste it in a message to a friend.'); } catch (e) { prompt('Copy this', t); } } }; });
-    if ($('out')) $('out').onclick = async () => { if (!confirm('Log out of the Member Hub on this phone?')) return; await api('signout').catch(() => null); localStorage.removeItem(TOK); location.reload(); };
+    if ($('out')) $('out').onclick = async () => { if (!confirm('Log out of the Member Hub on this phone?')) return; await api('signout').catch(() => null); localStorage.removeItem(TOK); localStorage.removeItem('amaMemberMe'); location.reload(); };
     if ($('del')) $('del').onclick = () => { if (confirm('Ask the office to delete your Member Hub login? This doesn’t cancel your membership.')) send('deletion', '', { confirm: 'yes' }, $('del')); };
     if (tab === 'kids' && kp === 'kj') wireJourney(ME.kids[ki]);
+    if (tab === 'kids' && kp === 'idm') wireIdm(ME.kids[ki]);
   }
 
+  /* 9 Dec 2026 (Tate): install as an app. Android/desktop Chrome: a real Install button. iPhone: how to add it from Share. */
+  let BIP = null; const STANDALONE = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); BIP = e; askInstall(); if (tab === 'more' || tab === 'home') show(tab, true); });
+  addEventListener('appinstalled', () => { BIP = null; toast('Added. Open AMA Hub from your home screen.'); if (tab === 'more' || tab === 'home') show(tab, true); });
+  function installCard(small) {
+    if (STANDALONE || PREVIEW) return '';
+    if (small && (!BIP || localStorage.getItem('amaMemberNoInstall'))) return '';
+    const how = BIP ? '<button class="btn sm" data-install="1">Install</button>' : IOS ? '' : '';
+    return '<div class="card install"><img src="/member/icons/icon-192.png" alt=""><div style="flex:1"><b>Get the AMA Hub app</b><p class="sub" style="margin:4px 0 0">' +
+      (BIP ? 'Opens straight from your home screen, full screen, and loads even with a weak signal. Dojo Quest is one tap away.' : IOS ? 'In Safari tap Share <b>&#9099;</b>, then <b>Add to Home Screen</b>. It opens full screen like an app.' : 'In your browser menu, tap <b>Install app</b> or <b>Add to Home screen</b>. It opens full screen like an app.') +
+      '</p></div>' + (BIP ? '<div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end">' + how + (small ? '<button class="lnk" data-noinstall="1">Not now</button>' : '') + '</div>' : '') + '</div>';
+  }
+  document.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-install],[data-noinstall]'); if (!b) return;
+    if (b.dataset.noinstall) { localStorage.setItem('amaMemberNoInstall', '1'); show(tab, true); return; }
+    if (!BIP) return; BIP.prompt(); const c = await BIP.userChoice.catch(() => null); BIP = null; if (c && c.outcome !== 'accepted') localStorage.setItem('amaMemberNoInstall', '1'); show(tab, true);
+  });
+  if ('serviceWorker' in navigator && !PREVIEW) addEventListener('load', () => { navigator.serviceWorker.register('/member/sw.js', { scope: '/member/' }).catch(() => {}); });
+  addEventListener('online', () => { if (ME && !$('off').hidden) load(); });
+  addEventListener('offline', () => { if (ME) $('off').hidden = false; });
+  // a link or home-screen shortcut can open a part straight away: #play (Dojo Quest), #kids, #book, #stars, #more
+  const START = ({ '#play': 'game', '#kids': 'kids', '#book': 'book', '#stars': 'stars', '#more': 'more' })[location.hash] || '';
+  if (START) history.replaceState(null, '', location.pathname + location.search);
+  if (START === 'game') { history.pushState({ g: 1 }, '', '#play'); }
   $('pvEnd').onclick = () => { localStorage.removeItem('amaMemberView'); location.href = '/member/'; };
+  /* 10 Dec 2026 (Tate: "prompt it when you first load the page"): a pop-up asking to add the app. Android/desktop Chrome: a real Install
+     button. iPhone can't be prompted by a website, so it shows the Share steps. Shown on the first visit, then at most twice more, 3 days apart. */
+  const SHARE = '<svg width="18" height="22" viewBox="0 0 18 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-4px"><path d="M9 14V2M4.5 6.5 9 2l4.5 4.5"/><path d="M6 9H3a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1h-3"/></svg>';
+  const INAPP = /FBAN|FBAV|Instagram|Line\/|GSA\/|Snapchat|TikTok/i.test(navigator.userAgent);
+  let asked = false;
+  function askInstall() {
+    if (asked || STANDALONE || PREVIEW || $('instSheet')) return;
+    let A = {}; try { A = JSON.parse(localStorage.getItem('amaMemberAsk') || '{}'); } catch (e) {}
+    if ((A.n || 0) >= 3 || (A.at && Date.now() - A.at < 3 * 864e5) || A.done) return;
+    if (!BIP && !IOS) return; // other browsers: the card in More explains it
+    asked = true;
+    const steps = IOS ? (INAPP ? '<p>Open this page in <b>Safari</b> first (tap <b>&middot;&middot;&middot;</b> then <b>Open in Safari</b>), then:</p>' : '') +
+      '<ol><li>Tap the <b>Share</b> button ' + SHARE + ' in Safari\u2019s toolbar (if you can\u2019t see it, tap <b>&middot;&middot;&middot;</b> first).</li><li>Scroll down and tap <b>Add to Home Screen</b>.</li><li>Tap <b>Add</b>. Then open <b>AMA Hub</b> from your home screen.</li></ol>'
+      : '<p>Opens straight from your home screen, full screen, and loads even with a weak signal.</p>';
+    const d = document.createElement('div'); d.id = 'instSheet'; d.className = 'isheet';
+    d.innerHTML = '<div class="ibox" role="dialog" aria-label="Add AMA Hub to your home screen"><div class="install"><img src="/member/icons/icon-192.png" alt=""><div style="flex:1"><b style="font-size:18px">Add AMA Hub to your home screen</b><div class="sub" style="margin:2px 0 0">It works like an app, with Dojo Quest one tap away.</div></div></div>' +
+      steps + '<div class="row" style="justify-content:flex-end;gap:8px;margin-top:10px">' + (BIP ? '<button class="btn alt sm" data-ask="later">Not now</button><button class="btn sm" data-ask="install">Install</button>' : '<button class="btn alt sm" data-ask="later">Not now</button><button class="btn sm" data-ask="done">Got it</button>') + '</div></div>' +
+      (IOS && !INAPP ? '<div class="iarrow">&#11015;</div>' : '');
+    document.body.appendChild(d); requestAnimationFrame(() => d.classList.add('on'));
+    const close = (rec) => { A.n = (A.n || 0) + 1; A.at = Date.now(); if (rec) A.done = 1; try { localStorage.setItem('amaMemberAsk', JSON.stringify(A)); } catch (e) {} d.classList.remove('on'); setTimeout(() => d.remove(), 250); };
+    d.onclick = async (e) => { const b = e.target.closest('[data-ask]'); if (!b) { if (e.target === d) close(false); return; }
+      if (b.dataset.ask === 'install' && BIP) { BIP.prompt(); const c = await BIP.userChoice.catch(() => null); BIP = null; close(c && c.outcome === 'accepted'); }
+      else close(b.dataset.ask === 'done'); };
+  }
+  setTimeout(askInstall, 1500);
   if (token) load(); else if (PREVIEW) signedOut(); else signIn();
 })();
 </script>

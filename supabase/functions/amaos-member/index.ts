@@ -14,6 +14,8 @@ import { groupsOf, members, type Row, s, ymdNow } from "../_shared/checkday.ts";
 import { famKey, famWallet, gameStars, starsCfg, studentGame } from "../_shared/stars.ts";
 import { key as secretKey } from "../_shared/keys.ts";
 import Anthropic from "npm:@anthropic-ai/sdk@1.18.0";
+import { PV_ONLINE, pvPublic, pvPublicBook } from "../_shared/privates.ts";
+import { AGREE as IDM_AGREE, allKeys as idmKeys, ASK as IDM_ASK, content as idmContent, LEVELS as IDM_LEVELS, STEPS as IDM_STEPS } from "../_shared/idm.ts";
 
 const BUCKET = "amaos-member-videos";
 const BELTS = ["white", "yellow", "orange", "green", "blue", "purple", "brown", "red", "black"];
@@ -25,7 +27,15 @@ const SHOP: Record<string, { t: string; kind: string; c: number; v: string; need
   gi_gold: { t: "Golden uniform", kind: "gi", c: 0, v: "#e0b030", needs: "practice" }, gi_streak: { t: "Champion uniform", kind: "gi", c: 0, v: "#14a39a", needs: "streak" },
   band_gold: { t: "Gold headband", kind: "band", c: 80, v: "#ffc83d" }, band_blue: { t: "Blue headband", kind: "band", c: 60, v: "#2f7de1" },
   band_green: { t: "Green headband", kind: "band", c: 60, v: "#2fb35a" }, band_black: { t: "Black headband", kind: "band", c: 100, v: "#151515" },
-  mv_spin: { t: "Whirlwind kick", kind: "move", c: 250, v: "spin" }, mv_fly: { t: "Flying side kick", kind: "move", c: 400, v: "fly" }, mv_power: { t: "Power punch", kind: "move", c: 180, v: "power" },
+  mv_kick: { t: "Front snap kick", kind: "move", c: 0, v: "kick" }, mv_spin: { t: "Whirlwind kick", kind: "move", c: 250, v: "spin" }, mv_fly: { t: "Flying side kick", kind: "move", c: 400, v: "fly" }, mv_power: { t: "Power punch", kind: "move", c: 180, v: "power" },
+  // 10 Dec 2026 (Tate): energy specials (each works from a real belt, as the others do)
+  mv_blast: { t: "Energy blast", kind: "move", c: 150, v: "blast" }, mv_volley: { t: "Energy volley", kind: "move", c: 220, v: "volley" }, mv_wave: { t: "Spirit wave", kind: "move", c: 320, v: "wave" },
+  mv_flash: { t: "Flash step", kind: "move", c: 380, v: "flash" }, mv_meteor: { t: "Meteor smash", kind: "move", c: 450, v: "meteor" }, mv_aura: { t: "Golden aura", kind: "move", c: 520, v: "aura" }, mv_orb: { t: "Sky orb", kind: "move", c: 600, v: "orb" },
+  // 10 Dec 2026 (Tate): golden-chest finds (never sold: a chest opened with a golden key, or a golden door's first win)
+  gi_silver: { t: "Silver uniform", kind: "gi", c: 0, v: "#c3cad4", needs: "vault" }, gi_jade: { t: "Jade uniform", kind: "gi", c: 0, v: "#1fae7a", needs: "vault" },
+  gi_sakura: { t: "Sakura uniform", kind: "gi", c: 0, v: "#f28cb4", needs: "vault" }, gi_midnight: { t: "Midnight uniform", kind: "gi", c: 0, v: "#24317a", needs: "vault" },
+  band_flame: { t: "Flame headband", kind: "band", c: 0, v: "#ff5a1f", needs: "vault" }, band_ice: { t: "Ice headband", kind: "band", c: 0, v: "#7fd6ff", needs: "vault" },
+  band_purple: { t: "Royal headband", kind: "band", c: 0, v: "#8e5cf7", needs: "vault" }, band_silver: { t: "Silver headband", kind: "band", c: 0, v: "#d6dce4", needs: "vault" },
   dj_lantern: { t: "Dojo lanterns", kind: "dojo", c: 90, v: "lantern" }, dj_trophy: { t: "Trophy shelf", kind: "dojo", c: 150, v: "trophy" }, dj_dragon: { t: "Dragon banner", kind: "dojo", c: 220, v: "dragon" } };
 
 const beltIx = (name: unknown) => { const n = s(name).toLowerCase(); let best = -1; BELTS.forEach((b, i) => { if (new RegExp("\\b" + b + "\\b").test(n)) best = Math.max(best, i); }); return Math.max(0, best); };
@@ -61,12 +71,18 @@ const MV_MODEL = "claude-opus-5-5";
 const MV_FORMAT: Anthropic.Beta.BetaJSONOutputFormat = { type: "json_schema", schema: { type: "object", additionalProperties: false, required: ["verdict", "feedback"],
   properties: { verdict: { type: "string", enum: ["achieved", "work", "unclear"] }, feedback: { type: "string" } } } };
 let mvClient: Anthropic | null = null, mvKey = "";
-async function moveCheck(p: string, g: string, move: string, subs: string[], frames: string[]): Promise<{ verdict: string; feedback: string } | null> {
+const img = (f: string): Anthropic.Beta.BetaContentBlockParam => ({ type: "image" as const, source: { type: "base64" as const, media_type: "image/jpeg" as const, data: f.replace(/^data:image\/\w+;base64,/, "") } });
+const okFrames = (x: unknown) => (Array.isArray(x) ? (x as unknown[]) : []).map(s).filter((f) => /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(f) && f.length < 400000).slice(0, 10);
+// 9 Dec 2026 (Tate): Claude marks first and compares with the example of the move (if there is one); an instructor approves.
+async function moveCheck(p: string, g: string, move: string, subs: string[], frames: string[], ref: string[] = []): Promise<{ verdict: string; feedback: string } | null> {
   const k = await secretKey("ANTHROPIC_API_KEY"); if (!k || !frames.length) return null;
   if (!mvClient || mvKey !== k) { mvClient = new Anthropic({ apiKey: k, timeout: 100000, maxRetries: 1 }); mvKey = k; }
-  const content: Anthropic.Beta.BetaContentBlockParam[] = frames.slice(0, 10).map((f) => ({ type: "image" as const, source: { type: "base64" as const, media_type: "image/jpeg" as const, data: f.replace(/^data:image\/\w+;base64,/, "") } }));
-  content.push({ type: "text", text: "These are " + content.length + " frames, in order, from a short video of a martial arts student at Australian Martial Arts (AMA) doing one move from their " + p + " " + g + " curriculum.\n\nThe move: " + move + (subs.length ? "\nDetails: " + subs.join("; ") : "") +
-    "\n\nYou are giving a friendly check. If you say achieved, the move is signed off automatically with no instructor review, so only say achieved when it is clearly recognisable. Judge the intention of the move: is it recognisably the right technique, with the right stance, chamber and target? Do not expect black belt perfection from a junior.\n" +
+  const R = ref.slice(0, 8), K = frames.slice(0, 10), content: Anthropic.Beta.BetaContentBlockParam[] = [];
+  if (R.length) { content.push({ type: "text", text: "EXAMPLE: " + R.length + " frames, in order, of this move done properly at AMA:" }); R.forEach((f) => content.push(img(f))); content.push({ type: "text", text: "STUDENT: " + K.length + " frames, in order, of the student:" }); }
+  K.forEach((f) => content.push(img(f)));
+  content.push({ type: "text", text: (R.length ? "Above are an example of the move and then " : "These are ") + K.length + " frames, in order, from a short video of a martial arts student at Australian Martial Arts (AMA) doing one move from their " + p + " " + g + " curriculum.\n\nThe move: " + move + (subs.length ? "\nDetails: " + subs.join("; ") : "") +
+    (R.length ? "\n\nCompare the student with the example: same technique, stance, chamber and target? Ignore differences in camera angle, size, clothing and speed." : "") +
+    "\n\nYou are giving a friendly first mark; an instructor looks at it before the move is signed off. Say achieved only when it is clearly recognisable. Judge the intention of the move: is it recognisably the right technique, with the right stance, chamber and target? Do not expect black belt perfection from a junior.\n" +
     "If the frames do not show the move clearly (too dark, cut off, wrong move, nobody in frame) say unclear.\n" +
     "verdict is achieved, work or unclear. feedback is one or two short, encouraging sentences written to the student; if work, name the one thing to fix first." });
   try {
@@ -81,11 +97,32 @@ async function moveCheck(p: string, g: string, move: string, subs: string[], fra
     return { verdict: "error", feedback: "" };
   }
 }
+async function markMove(p: Row, frames: string[]) { // Claude's first mark on a move video (never signs it off: an instructor approves)
+  const cur = await sql`select moves from ama_os.mh_curriculum where programme = ${s(p.programme)} and belt = ${s(p.belt)}`;
+  const hit = ((cur[0]?.moves ?? []) as Row[]).find((x) => s(x.key) === s(p.move_key));
+  const rf = await sql`select frames from ama_os.mh_move_refs where programme = ${s(p.programme)} and belt = ${s(p.belt)} and move_key = ${s(p.move_key)}`, ref = okFrames(rf[0]?.frames);
+  const ai = await moveCheck(s(p.programme), s(p.belt), s(p.move), ((hit?.subs ?? []) as unknown[]).map(s), frames, ref);
+  if (ai) await sql`update ama_os.mh_practice set ai_verdict = ${ai.verdict}, ai_feedback = ${ai.feedback}, ai_ref = ${ref.length > 0} where id = ${s(p.id)}`;
+  return ai;
+}
+// 9 Dec 2026 (Tate): test children (ama_os.mh_test_kids), never in EFC, added to the family with that mobile
+const isTest = (id: unknown) => s(id).startsWith("TEST-");
+// 9 Dec 2026 (Tate): IDM (the helper / Leadership Development Program). Where a student is up to: getting started, then the first level not yet passed.
+const mlt = (v: unknown, n: number) => s(v).replace(/[\u0000-\u0009\u000b-\u001f<>]/g, " ").replace(/\n{3,}/g, "\n\n").trim().slice(0, n);
+function idmWhere(r: Row) { const st = (r.steps ?? {}) as Row, ps = (r.passed ?? {}) as Row;
+  const ready = IDM_STEPS.every((k) => st[k]), lv = IDM_LEVELS.find((l) => !ps[l.k]);
+  return { ready, nsteps: IDM_STEPS.filter((k) => st[k]).length, level: lv ? lv.k : "done", done: IDM_LEVELS.filter((l) => ps[l.k]).map((l) => l.k) }; }
+async function testKids(fk: string): Promise<(Row & { school: string })[]> {
+  const r = await sql`select * from ama_os.mh_test_kids`.catch(() => []);
+  return r.filter((t) => famKey(t.mobile) === fk).map((t) => ({ "Member ID": s(t.member_id), Student: s(t.student), Parent: s(t.parent), Mobile: s(t.mobile), Age: s(t.age), Email: "",
+    school: s(t.school), _prog: s(t.programme), _belt: s(t.belt) }));
+}
 async function family(fk: string) { // the family's children from AMA OS's copy of EFC (one row per child)
-  const rows = (await members()).filter((m) => famKey(m["Mobile"]) === fk);
+  const rows = [...(await members()).filter((m) => famKey(m["Mobile"]) === fk), ...(await testKids(fk))];
   return [...new Map(rows.map((m) => [s(m["Member ID"]), m])).values()];
 }
 async function enrolment(m: Row & { school: string }) { // belts from EFC, kept 6 hours
+  if (isTest(m["Member ID"])) return [{ programme: s(m._prog), belt: s(m._belt), since: "", ready: false }];
   const id = s(m["Member ID"]), k = "mh_enrol_" + id, hit = await sql`select data from ama_os.cache where key = ${k} and at > now() - interval '6 hours'`;
   if (hit.length) return hit[0].data as { programme: string; belt: string; since: string; ready: boolean }[];
   try {
@@ -96,6 +133,14 @@ async function enrolment(m: Row & { school: string }) { // belts from EFC, kept 
     return out;
   } catch { return []; }
 }
+// 10 Dec 2026 (Tate: golden keys "for instructor only"): a key is earned only when an instructor replies to a practice video in AMA OS
+// (not from Claude's check), at most one a week. Spent keys are kept in the game state (keyLog).
+const KEY_USES = ["door", "chest", "bridge", "trial", "revive"];
+function chestRoll(owned: string[]) {
+  const left = Object.keys(SHOP).filter((k) => SHOP[k].needs === "vault" && !owned.includes(k));
+  if (left.length && Math.random() < .75) { const id = left[Math.floor(Math.random() * left.length)]; return { item: id, t: SHOP[id].t, kind: SHOP[id].kind, v: SHOP[id].v, coins: 0 }; }
+  return { item: "", t: "", kind: "coins", v: "", coins: 80 + 10 * Math.floor(Math.random() * 13) };
+}
 const event = (mid: string, fk: string, kind: string, ref: string, data: Row = {}) =>
   sql`insert into ama_os.mh_events (member_id, fam_key, kind, ref, data) values (${mid}, ${fk}, ${kind}, ${ref}, ${sql.json(data as never)}) on conflict (ref) do nothing returning id`;
 
@@ -103,7 +148,7 @@ const event = (mid: string, fk: string, kind: string, ref: string, data: Row = {
 async function gameOf(m: Row & { school: string }, fk: string, belts: { belt: string }[], G: Awaited<ReturnType<typeof settings>>["game"], save: boolean) {
   const mid = s(m["Member ID"]), r = await sql`select state from ama_os.mh_game where member_id = ${mid}`, st = (r[0]?.state ?? {}) as Row;
   const total = int(m["Total classes"], 0, 1e6), belt = belts.length ? Math.max(...belts.map((b) => beltIx(b.belt))) : 0;
-  const worlds = (st.worlds ?? {}) as Record<string, { base: number; open?: number }>;
+  const worlds = (st.worlds ?? {}) as Record<string, { base: number; open?: number; extra?: number }>;
   let changed = !r.length;
   if (!worlds[belt]) { // a new belt (or the first time): the old world keeps the levels it had, the new one starts fresh with a boss waiting
     for (const [k, w] of Object.entries(worlds)) if (w.open === undefined) w.open = G.start + G.perClass * Math.max(0, total - w.base);
@@ -111,10 +156,13 @@ async function gameOf(m: Row & { school: string }, fk: string, belts: { belt: st
     if (r.length) await event(mid, fk, "grade", "grade:" + mid + ":" + belt, { belt: BELTS[belt] });
   }
   const ev = await sql`select kind, ref, data from ama_os.mh_events where member_id = ${mid}`;
-  const openOf = (w: string) => worlds[w].open ?? (G.start + G.perClass * Math.max(0, total - worlds[w].base));
+  const openOf = (w: string) => (worlds[w].open ?? (G.start + G.perClass * Math.max(0, total - worlds[w].base))) + (worlds[w].extra ?? 0);
+  const kr = await sql`select count(distinct date_trunc('week', seen_at at time zone 'Australia/Sydney'))::int as n from ama_os.mh_practice
+    where member_id = ${mid} and seen_at is not null and coalesce(by_who, '') <> '' and (coach_verdict is not null or status = 'seen')`;
+  const keysEver = int(kr[0]?.n, 0, 1e4), keyLog = (st.keyLog ?? []) as Row[];
   const out = { belt, beltName: BELTS[belt], total, coins: int(st.coins, 0, 1e9), best: (st.best ?? {}) as Record<string, number>, owned: (st.owned ?? []) as string[], wear: (st.wear ?? {}) as Row,
     daily: s(st.daily), bossDone: (st.bossDone ?? []) as number[], worlds: Object.fromEntries(Object.keys(worlds).map((w) => [w, openOf(w)])),
-    bonus: ev.filter((e) => e.kind === "video").map((e) => int((e.data as Row).belt, 0, 8)), keys: ev.filter((e) => e.kind === "practice").length,
+    bonus: ev.filter((e) => e.kind === "video").map((e) => int((e.data as Row).belt, 0, 8)), keys: Math.max(0, keysEver - keyLog.length), keysEver, doors: (st.doors ?? []) as string[],
     streak: ev.some((e) => e.kind === "streak"), classesHere: Math.max(0, total - worlds[belt].base), rules: G, shop: SHOP };
   if (changed && save) await sql`insert into ama_os.mh_game (member_id, fam_key, state) values (${mid}, ${fk}, ${sql.json({ ...st, worlds } as never)}) on conflict (member_id) do update set state = excluded.state, updated_at = now()`;
   return { out, st: { ...st, worlds } };
@@ -161,6 +209,7 @@ async function famInfo(fk: string, kids: Row[]) { // payments due (EFC live copy
     requests: reqs.map((r) => ({ at: r.at, what: s(r.what), student: s(r.student), status: s(r.status) })), ids };
 }
 async function efcExtra(m: Row & { school: string }) { // classes booked ahead, attendance and payments from EFC (view only), kept 10 minutes
+  if (isTest(m["Member ID"])) return { upcoming: [], att: [], payments: [], err: "Test child: nothing from EFC." };
   const id = s(m["Member ID"]), k = "mh_extra_" + id, hit = await sql`select data from ama_os.cache where key = ${k} and at > now() - interval '10 minutes'`;
   if (hit.length) return hit[0].data as Row;
   const today = ymdNow(), from = new Date(Date.now() - 120 * 864e5).toISOString().slice(0, 10), to = new Date(Date.now() + 21 * 864e5).toISOString().slice(0, 10);
@@ -204,6 +253,18 @@ Deno.serve(async (req) => {
       return json({ ok: true, token });
     }
 
+    // ---------- private lessons, booked by families (site/privates, also inside the Member Hub's Book tab; no sign-in needed) ----------
+    // Online booking is off until the hub's private lessons close (PV_ONLINE), except for Member Hub testers (mh_settings.testers),
+    // who see it and can book while signed in to the Member Hub (10 Dec 2026, Tate).
+    if (act === "pvopen" || act === "pvbook") {
+      const t = s(b.t), ses = t.length >= 30 ? await sql`select fam_key, family, via from ama_os.mh_sessions where token_hash = ${await sha256(t)} and revoked_at is null` : [];
+      const tester = !!ses.length && ses[0].via !== "staff" && (await settings()).testers.includes(s(ses[0].fam_key));
+      if (act === "pvopen") { const o = await pvPublic(); return json({ ...o, online: o.online || tester, tester }); }
+      if (ses.length && ses[0].via === "staff") return json({ ok: false, preview: true, error: "Staff preview: nothing is booked." });
+      const by = ses.length ? "Member Hub (" + (s(ses[0].family) || "family") + (tester && !PV_ONLINE ? ", tester" : "") + ")" : "Online booking";
+      return json(await pvPublicBook(b, { by, source: ses.length ? "memberhub" : "online", allowOff: tester }));
+    }
+
     if (act === "signin") { const set = await settings(); return json({ ok: true, open: set.open, sms: set.sendCodes && (set.open || set.testers.length > 0) }); } // testers can sign in by text while the hub is closed
     if (act === "textcode") { // a 6-digit code by text to a mobile on a child's record (lasts 10 minutes)
       const set = await settings(), fk = famKey(b.mobile);
@@ -237,7 +298,7 @@ Deno.serve(async (req) => {
     }
 
     // ---------- the family app ----------
-    if (["me", "watched", "upload", "uploaded", "game", "gamesave", "shop", "wear", "signout", "extra", "request"].includes(act)) {
+    if (["me", "watched", "upload", "uploaded", "game", "gamesave", "shop", "wear", "signout", "extra", "request", "idm", "idmstep", "idmself", "idmlog"].includes(act)) {
       const t = s(b.t), ses = t.length >= 30 ? await sql`select id, fam_key, family, via, staff from ama_os.mh_sessions where token_hash = ${await sha256(t)} and revoked_at is null` : [];
       if (!ses.length) return json({ ok: false, signedOut: true, error: "Please sign in again." }, 401);
       const S = ses[0], fk = s(S.fam_key), view = S.via === "staff";
@@ -248,12 +309,12 @@ Deno.serve(async (req) => {
       const kids = await family(fk);
       if (!kids.length) return json({ ok: false, error: "We couldn't find your family in our records. Please talk to the front desk." });
       const kid = (id: unknown) => kids.find((k) => s(k["Member ID"]) === s(id));
-      if (view && ["watched", "upload", "uploaded", "gamesave", "shop", "wear", "request"].includes(act)) return json({ ok: true, preview: true, note: "Staff preview: nothing is saved." });
+      if (view && ["watched", "upload", "uploaded", "gamesave", "shop", "wear", "keyuse", "request", "idmstep", "idmself", "idmlog"].includes(act)) return json({ ok: true, preview: true, note: "Staff preview: nothing is saved." });
 
       if (act === "me") {
         const cfg = await starsCfg(), wallet = cfg.on ? await famWallet(fk, cfg) : null;
         const vids = await sql`select id, programme, belt, title, url, notes from ama_os.mh_belt_videos where archived_at is null`;
-        const currs = await sql`select programme, belt, video, published, towards, min_classes, moves from ama_os.mh_curriculum where published or ${view}`; // families see a belt once it is published (as in the hub); staff preview sees every belt, marked Draft
+        const currs = await sql`select programme, belt, video, published, towards, min_classes, moves from ama_os.mh_curriculum where published or ${view || kids.some((k) => isTest(k["Member ID"]))}`; // families see a belt once it is published (as in the hub); staff preview sees every belt, marked Draft
         const prac = await sql`select id, at, member_id, status, feedback, note, programme, belt, move_key, move, ai_verdict, ai_feedback, coach_verdict, signed from ama_os.mh_practice where fam_key = ${fk} and status <> 'uploading' order by at desc limit 200`;
         const watched = new Set((await sql`select ref from ama_os.mh_events where fam_key = ${fk} and kind = 'video'`).map((r) => s(r.ref)));
         const out = await Promise.all(kids.map(async (m) => {
@@ -267,12 +328,42 @@ Deno.serve(async (req) => {
         }));
         const fam = await famInfo(fk, kids);
         out.forEach((k) => Object.assign(k, fam.kid[k.id] ?? {}));
-        return json({ ok: true, view, family: s(kids[0]["Parent"]) || s(S.family), mobile: s(kids[0]["Mobile"]), email: s(kids[0]["Email"]), kids: out, wallet, rewards: cfg.on ? cfg.rewards : [], starsOn: cfg.on, today: ymdNow(),
+        const idm = await sql`select member_id, steps, passed from ama_os.mh_idm where status = 'active' and member_id = any(${out.map((k) => k.id)})`.catch(() => []);
+        out.forEach((k) => { const r = idm.find((x) => s(x.member_id) === k.id); if (r) Object.assign(k, { idm: idmWhere(r) }); });
+        return json({ ok: true, view, family: s(kids[0]["Parent"]) || s(S.family), mobile: s(kids[0]["Mobile"]), email: s(kids[0]["Email"]), kids: out, wallet, rewards: cfg.on ? cfg.rewards : [], starsOn: cfg.on, pvOnline: PV_ONLINE || set.testers.includes(fk), today: ymdNow(),
           docs: fam.docs, notices: fam.notices, oaths: fam.oaths, requests: fam.requests, absReasons: ABS_REASONS });
       }
       const m = kid(b.member) ?? (act === "request" && !b.member ? kids[0] : undefined); if (!m) return json({ ok: false, error: "Choose your child." });
       const mid = s(m["Member ID"]), who = { fam: fk, family: s(m["Parent"]), mid, student: s(m["Student"]), school: m.school };
       if (act === "extra") return json({ ok: true, ...(await efcExtra(m)) });
+      if (act.startsWith("idm")) { // 9 Dec 2026: IDM, only for students staff have added
+        const r = (await sql`select * from ama_os.mh_idm where member_id = ${mid} and status = 'active'`)[0];
+        if (!r) return json({ ok: false, error: "IDM isn't open for " + (who.student.split(" ")[0] || "this student") + ". Ask your instructor." });
+        const age = parseInt(s(m["Age"]), 10), adult = age >= 18;
+        if (act === "idm") { const logs = await sql`select id, d, start_t, end_t, class, reflection, reply, reply_by, reply_at, at from ama_os.mh_idm_log where member_id = ${mid} order by d desc, id desc limit 40`;
+          return json({ ok: true, content: idmContent(), adult, state: { steps: r.steps, ticks: r.ticks, self: r.self, passed: r.passed, ...idmWhere(r) }, logs }); }
+        if (act === "idmstep") { const step = s(b.step), d = (b.d ?? {}) as Row, st = { ...(r.steps as Row) };
+          if (!(IDM_STEPS as readonly string[]).includes(step)) return json({ ok: false, error: "Unknown step." });
+          const student = txt(d.student, 80), parent = txt(d.parent, 80);
+          if (step !== "course") { if (student.length < 2) return json({ ok: false, error: "Type your name to sign." }); if (!adult && parent.length < 2) return json({ ok: false, error: "A parent types their name to sign too." }); }
+          const rec: Row = { at: new Date().toISOString(), student, parent };
+          if (step === "welcome") { const ans: Row = {}; for (const q of IDM_ASK) { ans[q.k] = mlt((d.answers as Row ?? {})[q.k], 800); if (s(ans[q.k]).length < 3) return json({ ok: false, error: "Answer: " + q.t } ); }
+            const ag = (d.agree ?? {}) as Row; if (!IDM_AGREE.every((x) => ag[x.k])) return json({ ok: false, error: "Tick each statement you agree with. Talk to your instructor if you're not sure." });
+            const days = txt(d.days, 200); if (days.length < 3) return json({ ok: false, error: "Add the days and times you'll come each week." });
+            Object.assign(rec, { answers: ans, days }); }
+          if (step === "course") { if (!st.safety) return json({ ok: false, error: "Read and sign the student safety page first." }); delete rec.student; delete rec.parent; }
+          st[step] = rec;
+          await sql`update ama_os.mh_idm set steps = ${sql.json(st as never)}, updated_at = now() where member_id = ${mid}`;
+          return json({ ok: true, state: idmWhere({ ...r, steps: st }) }); }
+        if (act === "idmself") { const k = s(b.key); if (!idmKeys().has(k)) return json({ ok: false, error: "Unknown item." });
+          const sf = { ...(r.self as Row) }; if (b.on) sf[k] = new Date().toISOString(); else delete sf[k];
+          await sql`update ama_os.mh_idm set self = ${sql.json(sf as never)}, updated_at = now() where member_id = ${mid}`; return json({ ok: true, self: sf }); }
+        if (act === "idmlog") { const dd = s(b.date).slice(0, 10); if (!/^\d{4}-\d{2}-\d{2}$/.test(dd) || dd > ymdNow()) return json({ ok: false, error: "Pick the date (today or before)." });
+          const refl = mlt(b.reflection, 2000); if (refl.length < 5) return json({ ok: false, error: "Write a few words about how it went." });
+          const n = await sql`select count(*)::int as n from ama_os.mh_idm_log where member_id = ${mid} and at > now() - interval '1 day'`; if (n[0].n >= 10) return json({ ok: false, error: "That's 10 entries today. Add more tomorrow." });
+          await sql`insert into ama_os.mh_idm_log (member_id, d, start_t, end_t, class, reflection) values (${mid}, ${dd}, ${txt(b.start, 10)}, ${txt(b.end, 10)}, ${txt(b.cls, 80)}, ${refl})`;
+          return json({ ok: true }); }
+      }
       if (act === "request") { // the office actions it in AMA OS (Member Hub admin); nothing is texted or emailed
         const what = s(b.what), d = (b.d ?? {}) as Row, need = REQ[what];
         if (!need) return json({ ok: false, error: "Unknown request." });
@@ -313,13 +404,9 @@ Deno.serve(async (req) => {
         if (!r.length) return json({ ok: false, error: "Upload not found." });
         await event(mid, fk, "practice", "practice:" + r[0].id);
         let ai: { verdict: string; feedback: string } | null = null;
-        const frames = (Array.isArray(b.frames) ? (b.frames as unknown[]) : []).map(s).filter((f) => /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(f) && f.length < 400000).slice(0, 10);
-        if (s(r[0].move_key) && frames.length >= 3) {
-          const cur = await sql`select moves from ama_os.mh_curriculum where programme = ${s(r[0].programme)} and belt = ${s(r[0].belt)}`;
-          const hit = ((cur[0]?.moves ?? []) as Row[]).find((x) => s(x.key) === s(r[0].move_key));
-          ai = await moveCheck(s(r[0].programme), s(r[0].belt), s(r[0].move), ((hit?.subs ?? []) as unknown[]).map(s), frames);
-          if (ai) await sql`update ama_os.mh_practice set ai_verdict = ${ai.verdict}, ai_feedback = ${ai.feedback}, signed = ${ai.verdict === "achieved"} where id = ${r[0].id}`;
-        }
+        const frames = okFrames(b.frames);
+        if (frames.length) await sql`update ama_os.mh_practice set frames = ${sql.json(frames as never)} where id = ${r[0].id}`;
+        if (s(r[0].move_key) && frames.length >= 3) ai = await markMove(r[0] as Row, frames);
         return json({ ok: true, ai: ai && ai.verdict !== "error" ? ai : null });
       }
       const G = set.game, { out, st } = await gameOf(m, fk, await enrolment(m), G, true);
@@ -327,23 +414,48 @@ Deno.serve(async (req) => {
       const put = (x: Row) => sql`update ama_os.mh_game set state = ${sql.json(x as never)}, updated_at = now() where member_id = ${mid}`;
       if (act === "gamesave") { // a finished level: coins always; a real star every few levels finished and for each belt boss (capped, only while Stars is on)
         const w = int(b.world, 0, 8), lvl = int(b.level, 0, 100000), kind = s(b.kind), win = !!b.win;
-        const opened = kind === "boss" ? w === out.belt && !out.bossDone.includes(w) : kind === "bonus" ? out.bonus.includes(w) && lvl <= 20 : kind === "daily" ? out.daily !== ymdNow() : (out.worlds[w] ?? 0) >= lvl;
+        const opened = kind === "boss" ? w === out.belt && !out.bossDone.includes(w) : kind === "bonus" ? out.bonus.includes(w) && lvl <= 20 : kind === "daily" ? out.daily !== ymdNow() : kind === "door" ? out.doors.includes(w + ":" + lvl) : kind === "level" && (out.worlds[w] ?? 0) >= lvl;
         if (!opened) return json({ ok: false, error: "That level isn't open yet." });
-        const coins = win ? int(b.coins, 0, G.coinMax) + (kind === "daily" ? 40 : 0) : int(b.coins, 0, 10), best = { ...out.best }, key = kind + ":" + w + ":" + lvl;
+        const coins = win ? int(b.coins, 0, G.coinMax) + (kind === "daily" ? 40 : kind === "door" ? 50 : 0) : int(b.coins, 0, 10), best = { ...out.best }, key = kind + ":" + w + ":" + lvl;
         let stars = 0;
         const isNew = win && !best[key];
         if (win) best[key] = Math.max(best[key] ?? 0, int(b.score, 1, 3));
         const ns: Row = { ...st, coins: out.coins + coins, best };
         if (kind === "daily" && win) ns.daily = ymdNow();
         if (kind === "boss" && win) { ns.bossDone = [...out.bossDone, w]; stars = await gameStars(who, "game:" + mid + ":boss:" + w, G.bossStars, "Beat the " + BELTS[w] + " belt boss", G.weekCap + G.bossStars); }
+        let prize: ReturnType<typeof chestRoll> | null = null;
+        if (isNew && kind === "door") { prize = chestRoll(out.owned); if (prize.item) ns.owned = [...out.owned, prize.item]; else ns.coins = (ns.coins as number) + prize.coins; }
         if (isNew && kind === "level") { const done = Object.keys(best).filter((k) => k.startsWith("level:")).length; if (done % G.worldStarEvery === 0) stars = await gameStars(who, "game:" + mid + ":levels:" + done, 1, done + " levels finished", G.weekCap); }
         await put(ns);
-        return json({ ok: true, coins: ns.coins, stars });
+        return json({ ok: true, coins: ns.coins, stars, prize });
+      }
+      if (act === "keyuse") { // spend a golden key: open a golden door, open a chest, build a bridge (+5 levels), try a special early, or keep a Dojo Rush going
+        const use = s(b.use); if (!KEY_USES.includes(use)) return json({ ok: false, error: "Unknown key." });
+        if (out.keys < 1) return json({ ok: false, error: "No golden keys yet. Send a practice video: when your instructor checks it, you get a key." });
+        let ref = "", prize: ReturnType<typeof chestRoll> | null = null;
+        const ns: Row = { ...st };
+        if (use === "door") {
+          const w = int(b.world, 0, 8), n = int(b.level, 0, 100000); ref = w + ":" + n;
+          if (!n || n % 10 || n > (out.worlds[w] ?? 0)) return json({ ok: false, error: "That golden door isn't on your map yet." });
+          if (out.doors.includes(ref)) return json({ ok: true, keys: out.keys, coins: out.coins });
+          ns.doors = [...out.doors, ref];
+        } else if (use === "chest") {
+          prize = chestRoll(out.owned); ref = prize.item || "coins:" + prize.coins;
+          if (prize.item) ns.owned = [...out.owned, prize.item]; else ns.coins = out.coins + prize.coins;
+        } else if (use === "bridge") {
+          const ws = { ...(st.worlds as Row) } as Record<string, { base: number; open?: number; extra?: number }>, w = String(out.belt);
+          ws[w] = { ...ws[w], extra: (ws[w].extra ?? 0) + 5 }; ns.worlds = ws; ref = w;
+        } else if (use === "trial") {
+          ref = s(b.move); if (!Object.values(SHOP).some((it) => it.kind === "move" && it.v === ref)) return json({ ok: false, error: "Not a special." });
+        }
+        ns.keyLog = [...(((st as Row).keyLog ?? []) as Row[]), { u: use, ref, at: new Date().toISOString() }];
+        await put(ns);
+        return json({ ok: true, keys: out.keys - 1, coins: int(ns.coins, 0, 1e9), prize, worlds: use === "bridge" ? { ...out.worlds, [out.belt]: (out.worlds[out.belt] ?? 0) + 5 } : undefined });
       }
       if (act === "shop" || act === "wear") {
         const it = SHOP[s(b.item)]; if (!it) return json({ ok: false, error: "Not in the shop." });
-        const has = out.owned.includes(s(b.item)) || (it.needs === "practice" && out.keys > 0) || (it.needs === "streak" && out.streak);
-        if (act === "shop") { if (has) return json({ ok: true, coins: out.coins }); if (it.needs || out.coins < it.c) return json({ ok: false, error: it.needs ? "Unlocked in real life, not with coins." : "Not enough coins yet." });
+        const has = out.owned.includes(s(b.item)) || (!it.c && !it.needs) || (it.needs === "practice" && out.keysEver > 0) || (it.needs === "streak" && out.streak);
+        if (act === "shop") { if (has) return json({ ok: true, coins: out.coins }); if (it.needs || out.coins < it.c) return json({ ok: false, error: it.needs === "vault" ? "Found only in golden chests." : it.needs ? "Unlocked in real life, not with coins." : "Not enough coins yet." });
           await put({ ...st, coins: out.coins - it.c, owned: [...out.owned, s(b.item)] }); return json({ ok: true, coins: out.coins - it.c }); }
         if (!has) return json({ ok: false, error: "You don't have that yet." });
         await put({ ...st, wear: { ...out.wear, [it.kind]: s(b.item) } }); return json({ ok: true });
@@ -359,16 +471,53 @@ Deno.serve(async (req) => {
     if (act === "admin") { // 9 Dec 2026: one query at a time (six at once could queue behind the five-connection pool and hang)
       const set = await settings();
       const sess = await sql`select id, fam_key, family, via, staff, device, created_at, last_seen from ama_os.mh_sessions where revoked_at is null order by coalesce(last_seen, created_at) desc limit 100`;
-      const prac = await sql`select id, at, member_id, student, school, belt, note, status, feedback, by_who, move, ai_verdict, ai_feedback, coach_verdict, signed from ama_os.mh_practice where status in ('new', 'seen') order by (status = 'new') desc, at desc limit 60`;
+      const prac = await sql`select id, at, member_id, student, school, programme, belt, move_key, note, status, feedback, by_who, move, ai_verdict, ai_feedback, ai_ref, coach_verdict, signed, jsonb_array_length(frames) > 2 as has_frames from ama_os.mh_practice where status in ('new', 'seen') order by (status = 'new') desc, at desc limit 60`;
       const vids = await sql`select id, programme, belt, title, url, notes, updated_by from ama_os.mh_belt_videos where archived_at is null order by programme, belt`;
       const ev = await sql`select e.at, e.kind, e.member_id, e.data, coalesce(p.student, '') as student from ama_os.mh_events e left join lateral (select student from ama_os.mh_practice x where x.member_id = e.member_id limit 1) p on true order by e.id desc limit 40`;
       const games = await sql`select count(*)::int as n from ama_os.mh_game`;
+      const refs = await sql`select programme, belt, move_key, move, source, set_by, set_at from ama_os.mh_move_refs order by programme, belt, move`;
       const curr = await sql`select programme, belt, published, jsonb_array_length(moves)::int as moves, (select count(*)::int from jsonb_array_elements(moves) x where coalesce(x->>'video', '') <> '') as clips, video <> '' as has_video, updated_by, updated_at from ama_os.mh_curriculum order by programme, ord, belt`;
       const reqs = await sql`select id, at, family, student, school, what, data, status, done_by from ama_os.mh_requests where status = 'new' or at > now() - interval '14 days' order by (status = 'new') desc, at desc limit 80`;
       const need = ev.filter((e) => !e.student).length ? new Set(ev.filter((e) => !e.student).map((e) => s(e.member_id))) : null;
       const byId: Record<string, string> = {};
       if (need) for (const m of await members()) if (need.has(s(m["Member ID"]))) byId[s(m["Member ID"])] = s(m["Student"]);
-      return json({ ok: true, settings: set, sessions: sess, practice: prac, videos: vids, events: ev.map((e) => ({ ...e, student: s(e.student) || byId[s(e.member_id)] || "" })), players: Number(games[0]?.n ?? 0), curriculum: curr, canOpen: can(me, "admin"), defaults: GAME_DEF, smsText: SMS_TEXT, requests: reqs });
+      return json({ ok: true, settings: set, sessions: sess, practice: prac, refs, videos: vids, events: ev.map((e) => ({ ...e, student: s(e.student) || byId[s(e.member_id)] || "" })), players: Number(games[0]?.n ?? 0), curriculum: curr, canOpen: can(me, "admin"), defaults: GAME_DEF, smsText: SMS_TEXT, requests: reqs });
+    }
+    if (act.startsWith("idm")) { // 9 Dec 2026: IDM (helper program) admin: add a student, sign items off, pass a level, reply to a log
+      if (act === "idmlist") { const rows = await sql`select member_id, student, school, status, steps, ticks, self, passed, added_by, added_at, updated_at from ama_os.mh_idm order by status, student`;
+        const logs = await sql`select id, member_id, d, start_t, end_t, class, reflection, reply, reply_by, reply_at, at from ama_os.mh_idm_log order by at desc limit 120`;
+        return json({ ok: true, content: idmContent(), rows: rows.map((r) => ({ ...r, ...idmWhere(r) })), logs }); }
+      if (act === "idmfind") { const q = s(b.q).toLowerCase().trim(); if (q.length < 2) return json({ ok: true, found: [] });
+        const tk = (await sql`select * from ama_os.mh_test_kids`.catch(() => [])).map((t) => ({ "Member ID": s(t.member_id), Student: s(t.student) + " (test)", school: s(t.school), Age: "" } as Row & { school: string }));
+        const found = [...tk, ...(await members())].filter((m) => s(m["Student"]).toLowerCase().includes(q)).slice(0, 12).map((m) => ({ id: s(m["Member ID"]), name: s(m["Student"]), school: s(m.school), age: s(m["Age"]) }));
+        return json({ ok: true, found }); }
+      const mid = s(b.member); if (!mid) return json({ ok: false, error: "Choose a student." });
+      if (act === "idmadd") { const tk = (await sql`select member_id, student, school from ama_os.mh_test_kids where member_id = ${mid}`.catch(() => []))[0];
+        const m = tk ? { Student: s(tk.student), school: s(tk.school) } : (await members()).find((x) => s(x["Member ID"]) === mid); if (!m) return json({ ok: false, error: "Student not found." });
+        await sql`insert into ama_os.mh_idm (member_id, student, school, added_by) values (${mid}, ${s(m["Student"])}, ${s((m as Row).school)}, ${me.name}) on conflict (member_id) do update set status = 'active', updated_at = now()`;
+        await audit("idm add", { member: mid, student: s(m["Student"]) }); return json({ ok: true }); }
+      const r = (await sql`select * from ama_os.mh_idm where member_id = ${mid}`)[0]; if (!r) return json({ ok: false, error: "Not in IDM." });
+      if (act === "idmpause") { await sql`update ama_os.mh_idm set status = ${b.on ? "paused" : "active"}, updated_at = now() where member_id = ${mid}`; await audit("idm " + (b.on ? "pause" : "resume"), { member: mid }); return json({ ok: true }); }
+      if (act === "idmtick") { const k = s(b.key); if (!idmKeys().has(k)) return json({ ok: false, error: "Unknown item." });
+        const tk = { ...(r.ticks as Row) }; if (b.on) tk[k] = { by: me.name, at: new Date().toISOString() }; else delete tk[k];
+        await sql`update ama_os.mh_idm set ticks = ${sql.json(tk as never)}, updated_at = now() where member_id = ${mid}`; await audit("idm sign off", { member: mid, item: k, on: !!b.on }); return json({ ok: true, ticks: tk }); }
+      if (act === "idmpass") { const lv = IDM_LEVELS.find((l) => l.k === s(b.level)); if (!lv) return json({ ok: false, error: "Unknown level." });
+        const ps = { ...(r.passed as Row) }, tk = (r.ticks ?? {}) as Row;
+        if (b.on) { const left = lv.items.filter((i) => !tk[i.k]).length; if (left && !b.force) return json({ ok: false, left, error: left + " " + lv.t + " item" + (left === 1 ? " isn't" : "s aren't") + " signed off yet." });
+          ps[lv.k] = { by: me.name, at: new Date().toISOString(), note: txt(b.note, 300) }; } else delete ps[lv.k];
+        await sql`update ama_os.mh_idm set passed = ${sql.json(ps as never)}, updated_at = now() where member_id = ${mid}`; await audit("idm level " + (b.on ? "passed" : "unpassed"), { member: mid, level: lv.k }); return json({ ok: true, passed: ps }); }
+      if (act === "idmreply") { const x = await sql`update ama_os.mh_idm_log set reply = ${mlt(b.text, 1000)}, reply_by = ${me.name}, reply_at = now() where id = ${int(b.id, 0, 2e12)} and member_id = ${mid} returning id`;
+        await audit("idm log reply", { member: mid, log: int(b.id, 0, 2e12) }); return json({ ok: !!x.length }); }
+      return json({ ok: false, error: "Unknown IDM action." });
+    }
+    if (act === "testcoins") { // 9 Dec 2026 (Tate): Mark or Tate add coins to a TEST- game account only (never a real family's)
+      if (!["mark", "tate"].includes(s(me.first).toLowerCase())) return json({ ok: false, error: "Only Mark or Tate can do this." }, 403);
+      const mid = s(b.member), n = int(b.coins, 1, 100000);
+      if (!isTest(mid)) return json({ ok: false, error: "Only test accounts (TEST-...)." });
+      const r = await sql`update ama_os.mh_game set state = jsonb_set(state, '{coins}', to_jsonb(coalesce((state->>'coins')::int, 0) + ${n}::int)), updated_at = now() where member_id = ${mid} returning (state->>'coins')::int as coins`;
+      if (!r.length) return json({ ok: false, error: "No game for that test account yet. Play one level first." });
+      await audit("test coins", { member: mid, coins: n });
+      return json({ ok: true, coins: r[0].coins });
     }
     if (act === "tester") { // 9 Dec 2026: let a family test the Member Hub while it is closed (or take them off)
       const fk = s(b.key).replace(/\D/g, ""); if (!/^4\d{8}$/.test(fk)) return json({ ok: false, error: "Pick a family." });
@@ -397,7 +546,8 @@ Deno.serve(async (req) => {
     if (act === "famfind") {
       const q = s(b.q).toLowerCase().trim(), qd = q.replace(/\D/g, ""), fams = new Map<string, { key: string; family: string; students: string[]; school: string }>();
       if (q.length < 2) return json({ ok: true, families: [] });
-      for (const m of await members()) { const fk = famKey(m["Mobile"]); if (!fk) continue;
+      const tk = (await sql`select * from ama_os.mh_test_kids`.catch(() => [])).map((t) => ({ "Member ID": s(t.member_id), Student: s(t.student), Parent: s(t.parent) + " (test)", Mobile: s(t.mobile), school: s(t.school) } as Row & { school: string }));
+      for (const m of [...tk, ...(await members())]) { const fk = famKey(m["Mobile"]); if (!fk) continue;
         const hit = (qd.length >= 4 && s(m["Mobile"]).replace(/\D/g, "").includes(qd)) || (qd.length < 4 && (s(m["Student"]) + " " + s(m["Parent"])).toLowerCase().includes(q)); if (!hit) continue;
         const f = fams.get(fk) ?? { key: fk, family: s(m["Parent"]) || s(m["Student"]), students: [], school: m.school }; if (!f.students.includes(s(m["Student"]))) f.students.push(s(m["Student"])); fams.set(fk, f); if (fams.size >= 15) break; }
       return json({ ok: true, families: [...fams.values()] });
@@ -447,9 +597,41 @@ Deno.serve(async (req) => {
       return json({ ok: true, list: [...seen].sort().map((x) => ({ programme: x.split("|")[0], belt: x.split("|")[1] })) });
     }
     if (act === "watch") { const r = await sql`select path from ama_os.mh_practice where id = ${int(b.id, 0, 2e12)}`; if (!r.length) return json({ ok: false, error: "Not found." }); return json({ ok: true, url: await viewUrl(s(r[0].path)) }); }
+    if (act === "recheck") { // 9 Dec 2026: Claude marks a move video again (e.g. once there is an example of the move)
+      const q = await sql`select id, programme, belt, move_key, move, frames from ama_os.mh_practice where id = ${int(b.id, 0, 2e12)}`;
+      const fr = okFrames(q[0]?.frames); if (!q.length || !s(q[0].move_key) || fr.length < 3) return json({ ok: false, error: "This video can't be marked again (it was sent before Claude kept the frames)." });
+      const ai = await markMove(q[0] as Row, fr); if (!ai || ai.verdict === "error") return json({ ok: false, error: "Claude didn't answer just now. Try again in a minute." });
+      return json({ ok: true, ai });
+    }
+    if (act === "refuse" || act === "refset") { // 9 Dec 2026: the example of a move Claude compares with: a signed-off child's video, or frames from an instructor's clip
+      let prog = txt(b.programme, 80), belt = txt(b.belt, 120), key = txt(b.move_key, 40), fr = okFrames(b.frames), src = "upload";
+      if (act === "refuse") { const q = await sql`select id, programme, belt, move_key, frames from ama_os.mh_practice where id = ${int(b.id, 0, 2e12)}`;
+        if (!q.length) return json({ ok: false, error: "Not found." }); prog = s(q[0].programme); belt = s(q[0].belt); key = s(q[0].move_key); fr = okFrames(q[0].frames); src = "practice:" + q[0].id; }
+      if (!prog || !belt || !key) return json({ ok: false, error: "Pick the move." });
+      if (fr.length < 3) return json({ ok: false, error: "Couldn't take pictures from that video. Try another clip (mp4 or mov, under a minute)." });
+      const cur = await sql`select moves from ama_os.mh_curriculum where programme = ${prog} and belt = ${belt}`, hit = ((cur[0]?.moves ?? []) as Row[]).find((x) => s(x.key) === key);
+      if (!hit) return json({ ok: false, error: "That move isn't in the curriculum." });
+      await sql`insert into ama_os.mh_move_refs (programme, belt, move_key, move, frames, source, set_by, set_at) values (${prog}, ${belt}, ${key}, ${txt(hit.text, 400)}, ${sql.json(fr as never)}, ${src}, ${me.name}, now())
+        on conflict (programme, belt, move_key) do update set move = excluded.move, frames = excluded.frames, source = excluded.source, set_by = excluded.set_by, set_at = now()`;
+      await audit("move example", { programme: prog, belt, move: key, source: src });
+      return json({ ok: true });
+    }
+    if (act === "currmoves") { // 9 Dec 2026: the moves of one belt, for choosing which move an example clip shows
+      const cur = await sql`select moves from ama_os.mh_curriculum where programme = ${txt(b.programme, 80)} and belt = ${txt(b.belt, 120)}`;
+      return json({ ok: true, moves: ((cur[0]?.moves ?? []) as Row[]).filter((x) => !x.cls).map((x) => ({ key: s(x.key), text: s(x.text), sec: s(x.sec) })) });
+    }
+    if (act === "refframes") { // 9 Dec 2026: show the example pictures of a move
+      const r = await sql`select frames from ama_os.mh_move_refs where programme = ${txt(b.programme, 80)} and belt = ${txt(b.belt, 120)} and move_key = ${txt(b.move_key, 40)}`;
+      return json({ ok: true, frames: okFrames(r[0]?.frames) });
+    }
     if (act === "practice") { // staff reply to a practice video: shown to the family in the Member Hub (not texted or emailed)
       const status = ["seen", "archived", "new"].includes(s(b.status)) ? s(b.status) : "seen";
-      const cv = ["achieved", "work"].includes(s(b.verdict)) ? s(b.verdict) : null; // instructor's sign-off for a move video (overrides the Claude check)
+      let cv = ["achieved", "work"].includes(s(b.verdict)) ? s(b.verdict) : null; // instructor's sign-off for a move video (overrides the Claude check)
+      if (b.approve) { // 9 Dec 2026: the instructor agrees with Claude's mark (Claude's note becomes the reply unless they wrote one)
+        const q = await sql`select ai_verdict, ai_feedback, feedback from ama_os.mh_practice where id = ${int(b.id, 0, 2e12)}`;
+        if (!q.length || !["achieved", "work"].includes(s(q[0].ai_verdict))) return json({ ok: false, error: "There's no Claude mark to approve. Choose Sign off or Keep practising." });
+        cv = s(q[0].ai_verdict); if (b.feedback === undefined) b.feedback = s(q[0].feedback) || s(q[0].ai_feedback);
+      }
       const r = cv ? await sql`update ama_os.mh_practice set status = ${status}, feedback = ${b.feedback === undefined ? sql`feedback` : txt(b.feedback, 600)}, coach_verdict = ${cv}, signed = ${cv === "achieved"}, by_who = ${me.name}, seen_at = now() where id = ${int(b.id, 0, 2e12)} returning id`
         : await sql`update ama_os.mh_practice set status = ${status}, feedback = ${txt(b.feedback, 600)}, by_who = ${me.name}, seen_at = now() where id = ${int(b.id, 0, 2e12)} returning id`;
       return json({ ok: !!r.length });
