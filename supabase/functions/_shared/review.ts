@@ -96,7 +96,7 @@ export async function staffReview(email: string, from: string, to: string, runBy
         return { at: Number(r.StartTime), school: school[s(r.OperationalUnit)] ?? "", late: t ? Math.round((Number(t.StartTime) - Number(r.StartTime)) / 60) : null,
           early: t && t.EndTime && r.EndTime ? Math.round((Number(r.EndTime) - Number(t.EndTime)) / 60) : null };
       });
-      deputy = { since: firstClock, hours: Math.round(ts.reduce((n, t) => n + (Number(t.TotalTime) || 0), 0) * 10) / 10, shifts,
+      deputy = { id: Number(emp[0].Id), dname: s(emp[0].DisplayName), since: firstClock, hours: Math.round(ts.reduce((n, t) => n + (Number(t.TotalTime) || 0), 0) * 10) / 10, shifts,
         onTime: shifts.filter((x) => x.late !== null && x.late <= 5).length, late: shifts.filter((x) => x.late !== null && x.late > 5).length,
         noClock: shifts.filter((x) => x.late === null).length, leftEarly: shifts.filter((x) => (x.early ?? 0) > 10).length, unrostered: ts.filter((t) => !t.Roster).length };
     }
@@ -119,4 +119,59 @@ export async function staffReview(email: string, from: string, to: string, runBy
 
   await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${runBy.name}, '', ${runBy.role}, 'staff review', ${sql.json({ of: name, from, to } as never)})`.catch(() => {});
   return { ok: true, name, role: s(st[0].role), from, to, metrics, outcomes, deputy, strengths, check, built: new Date().toISOString() };
+}
+
+// ---------------- One-on-one review form (10 Dec 2026, Mark) ----------------
+// Saved in AMA OS in full, and written to the person's hub staff profile ("Staff records") through the outbox:
+// one record they can see (type One-on-one, or Review for quarterly and annual), plus a private manager-only Note if there are private notes.
+export const OOO_KINDS = ["Monthly one-on-one", "Quarterly check-in", "Annual review", "Career conversation", "Other chat"];
+export const OOO_RATE = ["Reliability and punctuality", "Quality of work", "Communication", "Teamwork and culture", "Following AMA systems"];
+const clip = (v: unknown, n: number) => s(v).trim().slice(0, n);
+const isDay = (v: unknown) => /^\d{4}-\d{2}-\d{2}$/.test(s(v));
+const dayNice = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("en-AU", { day: "numeric", month: "short", year: "numeric" });
+
+export async function oneOnOneList(email: string) {
+  const r = await sql`select id, kind, held_on::text as held_on, form, by_name, created_at, private from ama_os.staff_one_on_ones where staff_email = ${email} order by held_on desc, created_at desc limit 50`;
+  return { ok: true, list: r };
+}
+
+export async function oneOnOneSave(me: { name: string }, b: Record<string, unknown>) {
+  const email = s(b.email), st = await sql`select name from ama_os.staff where email = ${email} and active`;
+  if (!st.length) return { ok: false, error: "That staff member wasn't found." };
+  const kind = OOO_KINDS.includes(s(b.kind)) ? s(b.kind) : "", held = isDay(b.held) ? s(b.held) : "";
+  if (!kind) return { ok: false, error: "Pick the type of meeting." };
+  if (!held) return { ok: false, error: "Add the meeting date." };
+  const f = (b.form ?? {}) as Record<string, unknown>;
+  const form = {
+    wins: clip(f.wins, 3000), theirView: clip(f.theirView, 3000), well: clip(f.well, 3000), work: clip(f.work, 3000), kpi: clip(f.kpi, 500), next: isDay(f.next) ? s(f.next) : "",
+    ratings: OOO_RATE.map((k, i) => { const r = ((f.ratings ?? []) as Record<string, unknown>[])[i] ?? {}; const n = Number(r.n); return { k, n: n >= 1 && n <= 5 ? n : 0, why: clip(r.why, 600) }; }),
+    actions: ((f.actions ?? []) as Record<string, unknown>[]).map((a) => ({ what: clip(a.what, 400), who: ["Them", "Manager", "Both"].includes(s(a.who)) ? s(a.who) : "Them", due: isDay(a.due) ? s(a.due) : "" })).filter((a) => a.what).slice(0, 8),
+  };
+  if (!form.wins && !form.theirView && !form.well && !form.work && !form.actions.length) return { ok: false, error: "Add a few notes before saving." };
+  const priv = clip(b.private, 4000), pack = (b.pack && typeof b.pack === "object") ? b.pack : null;
+  const name = s(st[0].name), dep = Number(b.deputyId) || null, dname = clip(b.deputyName, 120) || name;
+  const id = "SR" + Date.now().toString(36).toUpperCase();
+  const lines: string[] = [];
+  const add = (h: string, v: string) => { if (v) lines.push(h + ":\n" + v); };
+  add("Wins to recognise", form.wins); add("How they feel it's going", form.theirView); add("Going well", form.well); add("To work on", form.work);
+  const rated = form.ratings.filter((r) => r.n);
+  if (rated.length) lines.push("Ratings (out of 5):\n" + rated.map((r) => "- " + r.k + ": " + r.n + (r.why ? " (" + r.why + ")" : "")).join("\n"));
+  add("Focus for the next period", form.kpi);
+  if (form.next) lines.push("Next meeting: " + dayNice(form.next));
+  const actions = form.actions.map((a) => "- " + a.what + " (" + a.who + (a.due ? ", by " + dayNice(a.due) : "") + ")").join("\n");
+  const dues = form.actions.map((a) => a.due).filter(Boolean).sort();
+  await sql`insert into ama_os.staff_one_on_ones (id, staff_email, staff_name, deputy_id, kind, held_on, form, private, pack, by_name)
+    values (${id}, ${email}, ${name}, ${dep}, ${kind}, ${held}, ${sql.json(form as never)}, ${priv}, ${pack ? sql.json(pack as never) : null}, ${me.name})`;
+  let profile = false;
+  if (dep) {
+    const type = /quarterly|annual/i.test(kind) ? "Review" : "One-on-one";
+    const at = { $date: new Date(held + "T12:00:00+11:00").toISOString() };
+    const main: Record<string, unknown> = { "At": at, "Staff id": dep, "Staff": dname, "Type": type, "Title": kind + ", " + dayNice(held), "Detail": lines.join("\n\n").slice(0, 5000), "Actions": actions.slice(0, 2000), "By": me.name, "Status": "Open" };
+    if (dues[0] || form.next) main["Due"] = { $day: dues[0] || form.next };
+    await sql`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values ('Staff records', ${id}, 'Id', 'add', ${sql.json(main as never)}, ${me.name})`;
+    if (priv) await sql`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values ('Staff records', ${id + "P"}, 'Id', 'add', ${sql.json({ "At": at, "Staff id": dep, "Staff": dname, "Type": "Note", "Title": "Private notes: " + kind + ", " + dayNice(held), "Detail": priv, "By": me.name, "Status": "Closed" } as never)}, ${me.name})`;
+    profile = true;
+  }
+  await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, '', '', 'one-on-one saved', ${sql.json({ of: name, kind, held } as never)})`.catch(() => {});
+  return { ok: true, id, profile };
 }
