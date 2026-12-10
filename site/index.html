@@ -3745,8 +3745,9 @@
     }
     /* 10 Dec 2026 (Mark): what the family was offered, at a glance, so a query about it can be answered straight away. */
     function famRec(f, b) {
-      var R = f.rec, grid = b.querySelector('.fw-grid'); if (!R || !grid || b.querySelector('.fx-rec')) return;
-      var sent = (f.events || []).filter(function (e) { return /^Recommendation sent/.test(e.text || ''); })[0], money = function (v) { var n = Number(String(v).replace(/[^0-9.]/g, '')); return n ? '$' + n.toFixed(2).replace(/\.00$/, '') : esc(v); };
+      var sent = (f.events || []).filter(function (e) { return /^Recommendation sent/.test(e.text || ''); })[0];
+      var R = f.rec || (sent ? { students: [] } : null), grid = b.querySelector('.fw-grid'); if (!R || !grid || b.querySelector('.fx-rec')) return;
+      var money = function (v) { var n = Number(String(v).replace(/[^0-9.]/g, '')); return n ? '$' + n.toFixed(2).replace(/\.00$/, '') : esc(v); };
       var box = document.createElement('div'); box.className = 'fw-card fx-rec'; box.style.marginTop = '14px';
       box.innerHTML = '<div class="fw-lab">Recommendation</div>' +
         (sent ? '<p class="fw-m" style="margin:4px 0 8px">' + esc(sent.when) + ' · ' + esc(sent.text.replace(/^Recommendation sent/, 'sent')) + '</p>' : (R.staff ? '<p class="fw-m" style="margin:4px 0 8px">Sent by ' + esc(R.staff) + (R.loc ? ' · ' + esc(R.loc) : '') + '</p>' : '')) +
