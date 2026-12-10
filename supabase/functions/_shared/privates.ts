@@ -3,7 +3,7 @@
 // the office books 1:1 lessons into it (24 hours' notice, 15-minute steps, no clashes), cash to the instructor and $10 of every
 // lesson in the AMA till. The hub's rows are copied in once (pvImport); after that the hub's sheets are not read or written.
 // Nothing is texted: the hub never switched its private-lesson texts on, and they stay off until Mark approves the wording.
-import { sql } from "./amaos.ts";
+import { sha256, sql } from "./amaos.ts";
 import { tab } from "./wave1.ts";
 import { sydMidnight } from "./ghl.ts";
 
@@ -124,7 +124,7 @@ export async function pvSaveAvail(who: { name: string }, b: Row) {
 }
 
 /** Books a lesson into a free time (hub pvBook_). Checks the time is still free inside a lock, so two people can't book the same slot. */
-export async function pvBook(who: { name: string }, b: Row) {
+export async function pvBook(who: { name: string }, b: Row, source = "amaos") {
   await ensureImported(who.name);
   const type = PV.types.find((t) => t.k === s(b.type)); if (!type) return { ok: false, error: "Pick the lesson type." };
   const mins = Number(b.mins || type.mins), date = s(b.date), time = hm(b.time);
@@ -142,9 +142,9 @@ export async function pvBook(who: { name: string }, b: Row) {
     const g = (k: string) => stamp.find((x) => x.type === k)?.value ?? "00";
     let id = "PL" + g("year") + g("month") + g("day") + g("hour") + g("minute") + g("second");
     if ((await tx`select 1 from ama_os.pv_bookings where id = ${id}`).length) id += Math.random().toString(36).slice(2, 4).toUpperCase();
-    await tx`insert into ama_os.pv_bookings (id, booked_at, booked_by, inst, d, start_t, mins, school, type, family, mobile, student, price, till, status, notes)
-      values (${id}, now(), ${who.name}, ${I.name}, ${date}, ${time}, ${mins}, ${ok.school}, ${type.t}, ${s(b.family).slice(0, 100)}, ${s(b.mobile).slice(0, 20)}, ${s(b.student).slice(0, 100)}, ${p}, ${PV.till}, 'booked', ${s(b.notes).slice(0, 500)})`;
-    out = { ok: true, id, price: p, sent: [], sending: PV.send };
+    await tx`insert into ama_os.pv_bookings (id, booked_at, booked_by, inst, d, start_t, mins, school, type, family, mobile, student, price, till, status, notes, source)
+      values (${id}, now(), ${who.name}, ${I.name}, ${date}, ${time}, ${mins}, ${ok.school}, ${type.t}, ${s(b.family).slice(0, 100)}, ${s(b.mobile).slice(0, 20)}, ${s(b.student).slice(0, 100)}, ${p}, ${PV.till}, 'booked', ${s(b.notes).slice(0, 500)}, ${source})`;
+    out = { ok: true, id, price: p, school: ok.school, sent: [], sending: PV.send };
   });
   return out;
 }
@@ -183,4 +183,54 @@ export async function pvMine(me: { name: string }) {
 export async function pvSaveMine(me: { name: string }, b: Row) {
   const p = await pvMine(me); if (!p) return { ok: false, error: "You are not set up for private lessons yet." };
   return pvSaveAvail(me, { instructor: p.name, month: b.month, slots: b.slots });
+}
+
+// ---------- booking online (families): site/privates and the Member Hub's Book tab (10 Dec 2026, Tate) ----------
+// Off until the hub's private lessons close (with PV_ALL in amaos-dash), so bookings have one owner: while it is off the page can be
+// previewed but books nothing. Families pick a free time from the instructors' own availability (the same free times the office
+// sees, 24 hours' notice), pay the instructor on the day (nothing is paid online), and the booking shows in AMA OS's Private lessons
+// screen and the instructor's Matside. Nothing is texted or emailed (PV.send).
+export const PV_ONLINE = false;
+const instKey = async (name: string) => (await sha256("pv:" + name)).slice(0, 12);
+const cap = (w: string) => w ? w.charAt(0).toUpperCase() + w.slice(1) : w;
+
+/** Instructors (first names only) with their free start times per lesson length, today to the end of next month. */
+export async function pvPublic() {
+  const t = today(), mo = months(), { insts, avail, books } = await load(t), now = Date.now();
+  const [ly, lm] = mo[1].split("-").map(Number), endYmd = `${mo[1]}-${String(new Date(Date.UTC(ly, lm, 0)).getUTCDate()).padStart(2, "0")}`;
+  const act = insts.filter((x) => x.active), firsts = act.map((i) => first(i.name));
+  const out = [];
+  for (const i of act) {
+    const parts = i.name.trim().split(/\s+/), dup = firsts.filter((f) => f === first(i.name)).length > 1;
+    const days: Record<string, Record<string, { time: string; school: string }[]>> = {};
+    for (const d of [...new Set(avail.filter((a) => a.inst === i.name && a.date >= t && a.date <= endYmd).map((a) => a.date))].sort()) {
+      const per: Record<string, { time: string; school: string }[]> = {};
+      for (const ty of PV.types) { const o = openTimes(i.name, d, ty.mins, avail, books, now); if (o.length) per[ty.mins] = o; }
+      if (Object.keys(per).length) days[d] = per; }
+    out.push({ k: await instKey(i.name), name: cap(parts[0]) + (dup && parts[1] ? " " + parts[1].charAt(0).toUpperCase() + "." : ""), level: i.level, levelT: PV.levels[i.level] ?? PV.levels.instructor,
+      schools: i.schools, prices: PV.prices[i.level] ?? PV.prices.instructor, days }); }
+  return { ok: true, online: PV_ONLINE, today: t, endYmd, schools: PV.schools, types: PV.types, notice: PV.minNoticeHours, instructors: out };
+}
+
+/** A family books a free time. Checked again inside the booking lock (pvBook), so two families can't take the same time. */
+export async function pvPublicBook(b: Row, src: { by: string; source: string }) {
+  if (!PV_ONLINE) return { ok: false, off: true, error: "Online booking opens soon. To book a private lesson now, ask at the front desk." };
+  const mob = s(b.mobile).replace(/[\s()-]/g, "").replace(/^\+?61(?=4)/, "0");
+  if (s(b.family).length < 2 || s(b.student).length < 2) return { ok: false, error: "Add your name and the student's name." };
+  if (!/^04\d{8}$/.test(mob)) return { ok: false, error: "Add a mobile number starting with 04." };
+  const email = s(b.email).slice(0, 120);
+  if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { ok: false, error: "Check the email address." };
+  // a family can hold a few lessons a day online, and only so many online bookings come in an hour (stops a runaway script)
+  const mine = await sql`select count(*)::int as n from ama_os.pv_bookings where source in ('online', 'memberhub') and status <> 'cancelled' and booked_at > now() - interval '1 day' and right(regexp_replace(mobile, '\D', '', 'g'), 9) = ${mob.slice(-9)}`;
+  if ((mine[0]?.n ?? 0) >= 3) return { ok: false, error: "You've booked a few lessons today already. To book more, ask at the front desk." };
+  const all = await sql`select count(*)::int as n from ama_os.pv_bookings where source in ('online', 'memberhub') and booked_at > now() - interval '1 hour'`;
+  if ((all[0]?.n ?? 0) >= 30) return { ok: false, error: "Lots of bookings are coming in just now. Please try again in a little while." };
+  const insts = await sql`select name from ama_os.pv_instructors where active`;
+  let inst = ""; for (const r of insts) if (await instKey(s(r.name)) === s(b.k)) inst = s(r.name);
+  if (!inst) return { ok: false, error: "That instructor isn't taking bookings just now. Pick another." };
+  const notes = ["Booked online", s(b.notes).slice(0, 300), email ? "Email: " + email : ""].filter(Boolean).join(" | ");
+  const r = await pvBook({ name: src.by }, { type: b.type, date: b.date, time: b.time, instructor: inst, family: s(b.family).slice(0, 100), mobile: mob, student: s(b.student).slice(0, 100), notes }, src.source);
+  if (!r.ok) return r;
+  await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${src.by}, '', 'family', 'privates booked online', ${sql.json({ id: r.id, inst, date: s(b.date), time: s(b.time) } as never)})`;
+  return { ok: true, id: r.id, price: r.price, school: r.school };
 }
