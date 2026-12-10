@@ -144,7 +144,8 @@
       if (!S.compose) API({ op: 'draftget', threadId: id }).then(function (r) { if (S.open !== id || S.compose || !r || !r.ok || !r.draft) return; var d = r.draft;
         if (d.mine) { S.compose = { to: d.to, cc: d.cc, subject: d.subject, body: d.body, threadId: id, inReplyTo: d.inReplyTo, refs: d.refs, draftId: d.draftId, savedAt: d.at }; drawThread(); }
         else { S.other = d; drawSide(); } });
-      S.links = null; API({ op: 'links', email: j.email, key: (j.family && j.family.key) || '' }).then(function (r) { if (S.open !== id) return; S.links = r && r.ok ? r.groups : []; drawSide(); });
+      var refs = []; j.messages.forEach(function (m) { ((m.subject || '') + ' ' + (m.text || String(m.html || '').replace(/<[^>]+>/g, ' '))).replace(/\b([A-Z]{1,3}[0-9][0-9A-Z-]{3,19})\b/g, function (x) { if (refs.indexOf(x) < 0 && refs.length < 8) refs.push(x); return x; }); });
+      S.links = null; API({ op: 'links', email: j.email, key: (j.family && j.family.key) || '', refs: refs }).then(function (r) { if (S.open !== id) return; S.links = r && r.ok ? r.groups : []; drawSide(); });
       API({ op: 'work', id: id }).then(function (w) { if (S.open !== id || !w || !w.ok) return; S.work = w; if (w.tags) S.labels = w.tags; drawSide(); });
       API({ op: 'insight', id: id, email: j.email }).then(function (r) { if (S.open !== id) return; S.ins = r && r.ok ? r.insight : { error: (r && r.error) || 'No answer' }; drawSide();
         if (S.ins && !S.ins.error && ['system', 'spam', 'supplier'].indexOf(S.ins.tag) < 0) { S.sug = { busy: true }; drawSide(); suggest(id); } });
@@ -202,7 +203,9 @@
       h += pill(I.tag) + '<div style="margin-top:6px">' + esc(I.summary || '') + '</div><div class="acts">';
       if (I.action === 'cancel' || I.tag === 'cancel') h += '<button type="button" class="btn" style="width:auto;padding:7px 14px" data-req="cancel">Log cancellation request</button>';
       if (I.action === 'hold' || I.tag === 'hold') h += '<button type="button" class="btn" style="width:auto;padding:7px 14px" data-req="hold">Log hold request</button>';
-      if (I.action === 'trial' || I.tag === 'enquiry') h += '<button type="button" class="btn" style="width:auto;padding:7px 14px" id="emTrial">Book a trial</button>';
+      if (I.action === 'trial' || I.tag === 'enquiry') h += '<button type="button" class="btn" style="width:auto;padding:7px 14px" id="emTrial">Book a trial (filled in)</button>';
+      if (I.party || (I.go || []).indexOf('parties') > -1) h += '<button type="button" class="btn" style="width:auto;padding:7px 14px" id="emParty">Add party enquiry</button>';
+      if (I.private || (I.go || []).indexOf('privates') > -1) h += '<button type="button" class="btn" style="width:auto;padding:7px 14px" id="emPv">Book a private lesson</button>';
       var GOL = { trials: 'Trials', close: 'Close the sale', parties: 'Birthday parties', privates: 'Private lessons', camp: 'Holiday camp', pno: 'Parents\' Night Out', holds: 'Holds', cancels: 'Cancels', grading: 'Gradings', shop: 'Shop', referrals: 'Referrals' };
       (I.go || []).forEach(function (g) { if (GOL[g]) h += '<button type="button" class="chip" data-go="' + g + '">Open ' + GOL[g] + '</button>'; });
       h += '<button type="button" class="chip" id="emAiR">Draft a reply with AI</button></div><div id="emReqMsg" class="note" style="margin-top:6px"></div>';
@@ -227,7 +230,7 @@
     var fb = el.querySelector('#emFam'); if (fb) fb.onclick = function () { if (window.AMAOS_OPEN_FAMILY) window.AMAOS_OPEN_FAMILY(f.key); };
     Array.prototype.forEach.call(el.querySelectorAll('[data-w]'), function (b) { b.onclick = function () { var op = b.dataset.w; b.disabled = true;
       API({ op: op, id: S.th.id }).then(function () { if (op === 'done') { var id = S.th.id; S.items = S.items.filter(function (x) { return x.id !== id; }); back(); return; } reload(); }); }; });
-    var ng = el.querySelector('#emNoteGo'); if (ng) ng.onclick = function () { var t = el.querySelector('#emNote').value.trim(); if (!t) return; ng.disabled = true; API({ op: 'note', id: S.th.id, text: t }).then(reload); };
+    var ng = el.querySelector('#emNoteGo'); if (ng) ng.onclick = function () { var t = el.querySelector('#emNote').value.trim(); if (!t) return; ng.disabled = true; API({ op: 'note', id: S.th.id, text: t, key: (f && f.key) || '' }).then(function (r) { reload(); if (r && r.ghl) setTimeout(function () { var x = S.el.querySelector('#emNote'); if (x) x.placeholder = 'Saved here and on their GHL contact.'; }, 400); }); };
     Array.prototype.forEach.call(el.querySelectorAll('[data-quick]'), function (b) { b.onclick = function () { var q = I.quick[+b.dataset.quick]; S.compose = null; startReply(fill(q.text) + sig()); }; });
     if (W && W.replying) el.insertAdjacentHTML('afterbegin', '<div class="em-card" style="border-color:#b3261e"><b style="color:#b3261e">' + esc(W.replying) + ' is replying to this right now.</b><br><small>Check with them before you reply too.</small></div>');
     var ob = el.querySelector('#emOther'); if (ob) ob.onclick = function () { var d = S.other; S.compose = { to: d.to, cc: d.cc, subject: d.subject, body: d.body, threadId: d.threadId, inReplyTo: d.inReplyTo, refs: d.refs, draftId: d.draftId, savedAt: d.at, by: d.by }; S.other = null; drawThread(); var c = S.el.querySelector('#emCmp'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
@@ -243,7 +246,14 @@
           API({ op: 'work', id: S.th.id }).then(function (w) { if (w && w.ok) { S.work = w; drawSide(); var mm = S.el.querySelector('#emReqMsg'); if (mm) mm.innerHTML = done; } }); }
         else { b.disabled = false; m.textContent = (r && r.error) || 'Couldn\'t log it.'; } }); }; });
     var tb = el.querySelector('#emTrial'); if (tb) tb.onclick = function () { var nm = ((f && f.title) || I.from || who(S.th.messages[0].from)).split(/\s+/), kid = (I.students || '').split(/\s*,\s*/)[0] || '';
-      if (window.AMAOS_BOOK) window.AMAOS_BOOK({ bkFirst: nm[0] || '', bkLast: nm.slice(1).join(' '), bkPhone: (f && f.mobile) || I.mobile || '', bkEmail: S.th.email || '', bkK1: kid, bkWhy: 'Email to info@: ' + (I.summary || '') }); };
+      if (window.AMAOS_BOOK) window.AMAOS_BOOK({ bkFirst: nm[0] || '', bkLast: nm.slice(1).join(' '), bkPhone: (f && f.mobile) || I.mobile || '', bkEmail: S.th.email || '', bkK1: kid, bkWhy: 'Email to info@: ' + [I.summary, I.facts && I.facts.age && 'age ' + I.facts.age, I.facts && I.facts.days && 'prefers ' + I.facts.days, I.facts && I.facts.experience && 'experience: ' + I.facts.experience, I.facts && I.facts.goals && 'hopes for: ' + I.facts.goals].filter(Boolean).join('; '), loc: (I.facts && I.facts.school) || (f && f.school) || I.school || '' }); };
+    var pb = el.querySelector('#emParty'); if (pb) pb.onclick = function () { var P = I.party || {}, nm2 = (f && f.title) || I.from || who(S.th.messages[0].from);
+      var p = { op: 'partyenq', id: S.th.id, parent: nm2, mobile: (f && f.mobile) || I.mobile || '', email: S.th.email, child: P.child || (I.students || '').split(/\s*,\s*/)[0] || '', turning: P.turning || '', kids: P.kids || '', date: P.date || '', school: P.school || (f && f.school) || '', notes: I.summary || '' };
+      if (!confirm('Add a party enquiry to Birthday parties?\n\n' + p.parent + (p.child ? ' for ' + p.child + (p.turning ? ' (turning ' + p.turning + ')' : '') : '') + (p.date ? ', ' + p.date : '') + (p.kids ? ', ' + p.kids + ' kids' : '') + '\n\nNothing is sent to the family.')) return;
+      pb.disabled = true; var m = el.querySelector('#emReqMsg'); m.textContent = 'Adding…';
+      API(p).then(function (r) { if (r && r.ok) { m.innerHTML = '<b style="color:var(--ok,#1e6b3a)">On Birthday parties (' + esc(r.id) + ').</b> <a href="#" id="emPartyGo">Open it</a>'; var g = el.querySelector('#emPartyGo'); if (g) g.onclick = function (e) { e.preventDefault(); window.AMAOS_GO && window.AMAOS_GO('parties'); }; } else { pb.disabled = false; m.textContent = (r && r.error) || 'Couldn\'t add it.'; } }); };
+    var pvb = el.querySelector('#emPv'); if (pvb) pvb.onclick = function () { var V = I.private || {};
+      if (window.AMAOS_PV) window.AMAOS_PV({ family: (f && f.title) || I.from || who(S.th.messages[0].from), mobile: (f && f.mobile) || I.mobile || '', student: V.student || (I.students || '').split(/\s*,\s*/)[0] || '', notes: ['Email to info@', V.instructor && 'asked for ' + V.instructor, V.times && 'times: ' + V.times].filter(Boolean).join('; '), instructor: V.instructor || '' }); };
   }
 
   function fill(t) { var f = S.fam || {}, I = S.ins || {};
@@ -264,7 +274,8 @@
       '<span class="note" id="emSaved">' + (c.savedAt ? (c.by ? esc(first(c.by)) + '\'s draft, saved ' : 'Draft saved ') + esc(longWhen(c.savedAt)) : '') + '</span><span class="note" id="emMsg">Sends from info@australianmartialarts.com.au, signed by you.</span></div></div>';
   }
   function groupOpts(T) { var by = {}; T.forEach(function (t) { (by[t.section] = by[t.section] || []).push(t); });
-    return Object.keys(by).map(function (k) { return '<optgroup label="' + esc(k) + '">' + by[k].map(function (t) { return '<option value="' + esc(t.key) + '">' + esc(t.name) + '</option>'; }).join('') + '</optgroup>'; }).join(''); }
+    var tag = (S.ins && S.ins.tag) || '', fit = { enquiry: /enquir|trial/i, hold: /hold|cancel/i, cancel: /hold|cancel/i, billing: /bill|pay/i, classes: /class|grad/i, events: /event|part|camp/i }[tag];
+    return Object.keys(by).sort(function (a, b) { return fit ? (fit.test(b) ? 1 : 0) - (fit.test(a) ? 1 : 0) : 0; }).map(function (k) { return '<optgroup label="' + esc(k) + '">' + by[k].map(function (t) { return '<option value="' + esc(t.key) + '">' + esc(t.name) + '</option>'; }).join('') + '</optgroup>'; }).join(''); }
   function presence(on) { var id = S.compose && S.compose.threadId; clearInterval(S.pres); if (!id && on) return;
     var tid = id || S.presId; if (!tid) return; S.presId = on ? tid : '';
     API({ op: 'replying', id: tid, on: !!on }); if (on) S.pres = setInterval(function () { if (!S.compose) { presence(false); return; } API({ op: 'replying', id: tid, on: true }); }, 30000); }
@@ -329,6 +340,8 @@
       S.items = S.items.filter(function (x) { return x.id !== id; });
       if (S.open) { if (nx) openThread(nx.id); else back(); } else { if (S.cur >= S.items.length) S.cur = S.items.length - 1; drawList(); } }
   });
+  /* Any screen can start an email to a family: opens Email with a new email to them (and a template that fits, if one is approved). */
+  window.AMAOS_EMAIL_TO = function (to, name) { S.open = null; S.tag = S.tag || 'families'; S.compose = { to: to || '', subject: '', body: 'Hi ' + (first(name) || 'there') + ',\n\n' + sig().replace(/^\n\n/, '\n\n') }; if (window.AMAOS_GO) window.AMAOS_GO('email'); };
   window.AMA_EMAIL = {
     open: function (el) { S.el = el; if (S.want) { start(); return; } if (S.st && S.st.connected && S.open && S.th) { drawThread(); return; } if (S.st && S.st.connected) { if (S.items.length) { drawList(); counts(); } else list(); return; } start(); },
     show: function (id) { S.want = id; S.open = null; }, // the family page opens an email here (then goes to the Email screen)

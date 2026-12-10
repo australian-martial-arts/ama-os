@@ -2727,10 +2727,17 @@
     function pvMoney(n) { return '$' + Math.round(Number(n || 0)); }
     function pvNice(ymd, hm) { var p = ymd.split('-'), d = new Date(+p[0], +p[1] - 1, +p[2]), s = d.toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short' }); if (hm) { var h = +hm.slice(0, 2), m = +hm.slice(3); s += ' ' + ((h % 12) || 12) + (m ? ':' + hm.slice(3) : '') + (h < 12 ? 'am' : 'pm'); } return s; }
     function pvMonth(ym) { var p = ym.split('-'); return new Date(+p[0], +p[1] - 1, 1).toLocaleDateString('en-AU', { month: 'long', year: 'numeric' }); }
+    /* 10 Dec 2026 (Mark): an email can start a private lesson booking: the family's details wait here and fill in once a time is picked. */
+    window.AMAOS_PV = function (pre) { PVV.pre = pre || null; PVV.tab = 'book'; if (pre && pre.instructor) PVV.prefInst = pre.instructor; osOpen('privates'); };
+    function pvPrefill() { var P = PVV.pre; if (!P) return; var el = $('tabPv'); if (!el) return;
+      if (!el.querySelector('.pv-pre')) el.insertAdjacentHTML('afterbegin', '<div class="box pv-pre" style="margin:0 0 10px;border-color:#e0a800"><b>From an email:</b> ' + esc([P.family, P.student && 'for ' + P.student, P.notes].filter(Boolean).join(' · ')) + '. Pick the instructor and a time; their details fill in. <a href="#" data-pvx>Clear</a></div>');
+      var x = el.querySelector('[data-pvx]'); if (x) x.onclick = function (e) { e.preventDefault(); PVV.pre = null; var b = el.querySelector('.pv-pre'); if (b) b.remove(); };
+      [['pvFam', P.family], ['pvMob', P.mobile], ['pvStu', P.student], ['pvNote', P.notes]].forEach(function (a) { var i = $(a[0]); if (i && !i.value && a[1]) i.value = a[1]; }); }
     function loadPv(fresh, after) { var el = $('tabPv'); if (!el.innerHTML) el.innerHTML = '<h2 class="sec">Private lessons</h2><p class="note">Loading…</p>';
       var cb = function (j) { if (CUR !== 'privates') return; if (!j || !j.ok) { el.innerHTML = '<h2 class="sec">Private lessons</h2><p class="msg err">' + esc((j && j.error) || 'Could not load.') + '</p>'; return; } PVV.d = j; if (!PVV.ainst) PVV.ainst = j.me || ''; if (!PVV.amonth) PVV.amonth = j.months[1] || j.months[0]; if (!PVV.inst && j.me) PVV.inst = j.me; if (!PVV.editing) drawPv(); if (after) after(); };
       if (fresh) hubAct({ kind: 'pvlist' }, true).then(cb); else hubRead({ kind: 'pvlist' }, 'privates', cb); }
-    function drawPv() {
+    function drawPv() { drawPv0(); try { pvPrefill(); } catch (e) {} }
+    function drawPv0() {
       var el = $('tabPv'), D = PVV.d, inst = function (n) { return (D.instructors || []).filter(function (i) { return i.name === n; })[0]; }, typ = function (k) { return (D.types || []).filter(function (t) { return t.k === k; })[0] || D.types[0]; }, price = function (i, mins) { var t = D.prices[(i && i.level) || 'instructor'] || D.prices.instructor; return t[mins]; };
       var h = '<h2 class="sec">Private lessons</h2><div class="chips">' + [['book', 'Book a lesson'], ['avail', 'Availability'], ['list', 'Bookings'], ['inst', 'Instructors and prices']].map(function (t) { return '<button type="button" class="chip" data-pvt="' + t[0] + '" aria-pressed="' + (PVV.tab === t[0]) + '">' + t[1] + '</button>'; }).join('') + '</div>' + (D.sending ? '' : '<p class="note">Texts to families and instructors are off until Mark approves the wording. Bookings still save.</p>');
       if (PVV.tab === 'book') {
@@ -2783,7 +2790,7 @@
       q('[data-pvb]', function (b) { b.onclick = function () { PVV.binst = b.dataset.pvb; drawPv(); }; });
       var go1 = $('pvGo'); if (go1) go1.onclick = function () { var m = $('pvMsg'), T = (D.types || []).filter(function (t) { return t.k === PVV.type; })[0]; go1.disabled = true; m.textContent = 'Booking…';
         hubAct({ kind: 'pvbook', instructor: PVV.inst, type: PVV.type, mins: T.mins, date: PVV.slot.date, time: PVV.slot.time, family: $('pvFam').value, mobile: $('pvMob').value, student: $('pvStu').value, notes: $('pvNote').value }).then(function (j) {
-          if (j && j.ok) { PVV.slot = null; loadPv(true, function () { $('tabPv').insertAdjacentHTML('afterbegin', '<p class="msg">Booked (' + esc(j.id) + '), ' + pvMoney(j.price) + ' cash. ' + (j.sending ? 'Texts sent to the family and the instructor.' : 'No texts sent yet: tell the family and the instructor yourself.') + '</p>'); }); }
+          if (j && j.ok) { PVV.slot = null; PVV.pre = null; loadPv(true, function () { $('tabPv').insertAdjacentHTML('afterbegin', '<p class="msg">Booked (' + esc(j.id) + '), ' + pvMoney(j.price) + ' cash. ' + (j.sending ? 'Texts sent to the family and the instructor.' : 'No texts sent yet: tell the family and the instructor yourself.') + '</p>'); }); }
           else { go1.disabled = false; m.textContent = (j && j.error) || 'Not booked.'; } }); };
       q('.pvst', function (b) { b.onclick = function () { var c = b.closest('.pvc'), m = c.querySelector('.tmsg'), s = b.dataset.s; if (s === 'cancelled' && !confirm('Cancel this booking?')) return; b.disabled = true; m.textContent = 'Saving…';
         hubAct({ kind: 'pvstatus', id: c.dataset.pvid, status: s }).then(function (j) { if (j && j.ok) loadPv(true); else { b.disabled = false; m.textContent = (j && j.error) || 'Not saved.'; } }); }; });
@@ -3088,7 +3095,7 @@
     }
     /* Book a trial (preview on Mark's login): the hub books it in GHL and sends its usual confirmation, exactly as in the hub. */
     var BK = { opts: null, loc: 'Marrickville', cal: '', slots: null, slot: null, kids: 1 };
-    window.AMAOS_BOOK = function (pre) { BK.pre = pre || null; ['bkFirst', 'bkLast', 'bkPhone', 'bkEmail', 'bkK1', 'bkWhy'].forEach(function (k) { var e = $(k); if (e) e.value = ''; }); osOpen('book'); }; // 10 Dec 2026: Email → Book a trial, filled in
+    window.AMAOS_BOOK = function (pre) { BK.pre = pre || null; if (pre && pre.loc && /^(Marrickville|Sydenham|Concord|Auburn|Sylvania)$/.test(pre.loc)) { BK.loc = pre.loc; BK.cal = ''; BK.slots = null; BK.slot = null; } ['bkFirst', 'bkLast', 'bkPhone', 'bkEmail', 'bkK1', 'bkWhy'].forEach(function (k) { var e = $(k); if (e) e.value = ''; }); osOpen('book'); }; // 10 Dec 2026: Email → Book a trial, filled in
     function loadBook() {
       var el = $('tabBook');
       if (!BK.opts) { el.innerHTML = '<h2 class="sec">Book a trial</h2><p class="note">Loading classes…</p>';
@@ -3719,15 +3726,26 @@
     }
     /* 10 Dec 2026 (Mark): the family's emails with info@, on their page (for whoever sees Email). Tap one to open it in Email. */
     function famEmails(f, b) {
-      var em = String(f.email || '').trim(); if (!em || !(I.email && I.email.can && I.email.can()) || b.querySelector('.fx-mail')) return;
+      var em = String(f.email || '').trim(); if ((!em && !f.mobile) || !(I.email && I.email.can && I.email.can()) || b.querySelector('.fx-mail')) return;
       var grid = b.querySelector('.fw-grid'); if (!grid) return;
       var box = document.createElement('div'); box.className = 'fw-card fx-mail'; box.style.marginTop = '14px';
       box.innerHTML = '<div class="fw-lab">Emails with info@</div><p class="fw-m" style="margin:6px 0">Loading\u2026</p>'; grid.parentNode.insertBefore(box, grid.nextSibling);
-      api('amaos-dash', { act: 'email', op: 'famemails', email: em }).then(function (j) {
+      api('amaos-dash', { act: 'email', op: 'famemails', email: em, mobile: f.mobile || '' }).then(function (j) { if (j && j.email) em = j.email;
         if (!j || !j.ok) { box.querySelector('p').textContent = (j && j.error) || 'Couldn\u2019t load the emails.'; return; }
-        if (!j.items.length) { box.querySelector('p').textContent = 'No emails with ' + em + ' in info@.'; return; }
-        box.innerHTML = '<div class="fw-lab">Emails with info@ (' + esc(em) + ')</div>' + j.items.map(function (x) { return '<div class="fw-ev" data-emt="' + esc(x.id) + '" style="cursor:pointer"><div class="fw-when">' + esc(new Date(x.at).toLocaleDateString('en-AU', { timeZone: 'Australia/Sydney', day: 'numeric', month: 'short', year: 'numeric' })) + '</div><div><b>' + esc(x.subject) + '</b>' + (x.n > 1 ? ' (' + x.n + ')' : '') + ' <span class="fw-m">' + (x.ours ? 'Last: our reply' : 'Last: from them') + ' \u2013 ' + esc(x.snippet) + '</span></div></div>'; }).join('');
+        if (!em) { box.querySelector('p').textContent = 'No email address on file for this family.'; return; }
+        if (!j.items.length) { box.innerHTML = '<div class="fw-lab">Emails with info@ <button type="button" class="chip" data-emto style="margin-left:8px;padding:3px 10px">Email them</button></div><p class="fw-m" style="margin:6px 0">No emails with ' + esc(em) + ' yet.</p>'; var e0 = box.querySelector('[data-emto]'); if (e0) e0.onclick = function () { if (window.AMAOS_EMAIL_TO) window.AMAOS_EMAIL_TO(em, f.title || ''); }; return; }
+        box.innerHTML = '<div class="fw-lab">Emails with info@ (' + esc(em) + ') <button type="button" class="chip" data-emto style="margin-left:8px;padding:3px 10px">Email them</button></div>' + j.items.map(function (x) { return '<div class="fw-ev" data-emt="' + esc(x.id) + '" style="cursor:pointer"><div class="fw-when">' + esc(new Date(x.at).toLocaleDateString('en-AU', { timeZone: 'Australia/Sydney', day: 'numeric', month: 'short', year: 'numeric' })) + '</div><div><b>' + esc(x.subject) + '</b>' + (x.n > 1 ? ' (' + x.n + ')' : '') + ' <span class="fw-m">' + (x.ours ? 'Last: our reply' : 'Last: from them') + ' \u2013 ' + esc(x.snippet) + '</span></div></div>'; }).join('');
         Array.prototype.forEach.call(box.querySelectorAll('[data-emt]'), function (r) { r.onclick = function () { if (window.AMA_EMAIL) window.AMA_EMAIL.show(r.dataset.emt); osOpen('email'); }; });
+        var et = box.querySelector('[data-emto]'); if (et) et.onclick = function () { if (window.AMAOS_EMAIL_TO) window.AMAOS_EMAIL_TO(em, f.title || ''); };
+        // the same emails in the family's history, in date order (one timeline: texts, notes, holds, trials, emails)
+        var hist = Array.prototype.filter.call(b.querySelectorAll('.fw-card'), function (c) { return /Everything with this family/i.test((c.querySelector('.fw-lab') || {}).textContent || ''); })[0];
+        if (hist && !hist.querySelector('[data-emev]')) { var mon = { Jan: 0, Feb: 1, Mar: 2, Apr: 3, May: 4, Jun: 5, Jul: 6, Aug: 7, Sep: 8, Oct: 9, Nov: 10, Dec: 11 }, dt = function (t) { var m = /(\d{1,2}) ([A-Z][a-z]{2}) (\d{4})/.exec(t || ''); return m ? new Date(+m[3], mon[m[2]], +m[1]).getTime() : 0; };
+          var rows = Array.prototype.slice.call(hist.querySelectorAll('.fw-ev'));
+          j.items.forEach(function (x) { var d = document.createElement('div'); d.className = 'fw-ev'; d.dataset.emev = x.id; d.style.cursor = 'pointer';
+            d.innerHTML = '<div class="fw-when">' + esc(new Date(x.at).toLocaleDateString('en-AU', { timeZone: 'Australia/Sydney', day: 'numeric', month: 'short', year: 'numeric' })) + '</div><div><span class="fw-area">Email</span> ' + esc((x.ours ? 'Our reply: ' : 'From them: ') + x.subject) + '</div>';
+            d.onclick = function () { if (window.AMA_EMAIL) window.AMA_EMAIL.show(x.id); osOpen('email'); };
+            var before = rows.filter(function (r) { return dt((r.querySelector('.fw-when') || {}).textContent) && dt((r.querySelector('.fw-when') || {}).textContent) < x.at; })[0];
+            if (before) before.parentNode.insertBefore(d, before); else if (rows.length) rows[rows.length - 1].parentNode.insertBefore(d, rows[rows.length - 1].nextSibling); else hist.appendChild(d); }); }
       }).catch(function () { box.querySelector('p').textContent = 'Couldn\u2019t load the emails.'; });
     }
     (function hookPolish() { var a = window.AMA_FAMILY_AFTER; if (typeof a !== 'function') return setTimeout(hookPolish, 400); if (a.__polish) return;

@@ -191,12 +191,15 @@ async function threadText(id: string) {
 
 /** What this conversation is about and what to do (cached per conversation size). */
 async function insight(id: string, fam: Row | null) {
-  const n = Number((await sql`select n from ama_os.email_threads where id = ${id}`)[0]?.n) || 0, ck = "em_ins3_" + id + "_" + n;
+  const n = Number((await sql`select n from ama_os.email_threads where id = ${id}`)[0]?.n) || 0, ck = "em_ins4_" + id + "_" + n;
   const c = await sql`select data from ama_os.cache where key = ${ck}`; if (c.length) return c[0].data as Row;
   const t = await ai("You help the front desk of Australian Martial Arts (AMA), a family martial arts school in Sydney. Read this email conversation and the family's AMA record.\n" +
     "Answer with JSON only: {\"tag\": one of cancel|hold|enquiry|billing|classes (class times, absences, belts, gradings, uniforms)|events (only parties, holiday camps, Parents' Night Out)|staff|supplier|system|spam|other, \"summary\": \"what they want, 20 words or fewer\", " +
     "\"action\": one of cancel|hold|trial|none (cancel = they ask to cancel; hold = they ask to pause; trial = a new family who should book a trial), \"students\": \"children named, comma separated\", \"school\": \"AMA school if known\", " +
     "\"from\": \"the parent's full name\", \"mobile\": \"their mobile if written\", \"request\": \"for cancel/hold: one line to log, e.g. Cancel Ava and Leo from end of term, moving house\", " +
+    "\"facts\": {for a new family: \"age\": \"child's age if given\", \"days\": \"days or times they prefer\", \"experience\": \"any martial arts before\", \"goals\": \"what they hope for (confidence, fitness...)\", \"school\": \"one of Marrickville, Sydenham, Concord, Auburn, Sylvania if clear\"; omit what isn't said}, " +
+    "\"party\": {only for a birthday party enquiry: \"child\", \"turning\", \"kids\" (number), \"date\" (as written), \"school\"}, " +
+    "\"private\": {only for a private lesson enquiry: \"student\", \"instructor\" (if named), \"times\" (as written)}, " +
     "\"go\": [AMA systems this email needs, from: trials, close (recommendation/joining), parties, privates (private lessons), camp (holiday camp), pno (Parents' Night Out), holds, cancels, grading, shop, referrals; empty if none], " +
     "\"quick\": [up to 3 short replies staff could send as they are, each {\"label\": \"3 to 5 words\", \"text\": \"the reply: Hi <first name>, then 1 to 3 short sentences, no sign-off\"}; only facts the email or the family record give; [check: ...] for anything staff must fill in; none for automatic emails or spam]}\n\n" + famText(fam) + "\n\nThe conversation:\n\n" + await threadText(id), "claude-sonnet-5-5", 800);
   const o = (jsonIn(t) ?? {}) as Row; if (!TAGS[s(o.tag)]) o.tag = "other";
@@ -286,7 +289,14 @@ export async function emailWork(me: Me, b: Row): Promise<Row | null> {
     return { ok: true, family: await familyByEmail(s(b.email)) };
   }
   if (op === "links") { // everything AMA OS knows about this family, from every system, with the screen to open each in
-    return { ok: true, groups: await acrossAma(s(b.email), s(b.key)) };
+    const groups = await acrossAma(s(b.email), s(b.key)) as Row[];
+    const refs = [...new Set(((b.refs ?? []) as string[]).map(s).filter((x) => /^[A-Z]{1,3}[0-9A-Z-]{4,20}$/.test(x)))].slice(0, 5);
+    if (refs.length) { // a booking or request number written in the email (camp, Parents' Night Out, party, hold, cancellation...)
+      const r = await sql`select source, data from ama_os.mirror where exists (select 1 from jsonb_each_text(data) x where x.value = any(${refs}) and (x.key ilike '%id%' or x.key ilike '%booking%' or x.key ilike '%ref%')) limit 10`;
+      for (const x of r) { const S = SYSTEMS.find((y) => y.src === s(x.source)), d = x.data as Row;
+        groups.unshift({ sys: "Mentioned in the email: " + (S?.sys ?? s(x.source)), screen: S?.screen ?? "", items: [{ when: dmy(pick(d, ["Date", "Created", "Received at", "Logged at", "Paid at"])), what: [pick(d, ["Id", "Booking ID", "Request ID", "ID"]), pick(d, ["Child", "Student", "Students", "Parent", "Account holder"])].filter(Boolean).join(" · "), status: pick(d, ["Status", "Stage"]), t: 0 }] }); }
+    }
+    return { ok: true, groups };
   }
   if (op === "insight") {
     const fam = b.email ? await familyByEmail(s(b.email)) : null;
@@ -314,7 +324,27 @@ export async function emailWork(me: Me, b: Row): Promise<Row | null> {
   }
   if (op === "note") {
     const t = s(b.text).trim().slice(0, 2000); if (!t) return { ok: false, error: "Write the note first." };
-    await sql`insert into ama_os.email_notes (thread_id, by, text) values (${id}, ${me.name}, ${t})`; return { ok: true };
+    await sql`insert into ama_os.email_notes (thread_id, by, text) values (${id}, ${me.name}, ${t})`;
+    // also on the family's GHL contact, so it shows on their family page and in GHL (10 Dec 2026, Mark: "everything connects")
+    let ghl = false; const key = s(b.key).replace(/\D/g, "").slice(-9);
+    if (key.length === 9) { try { const F = await import("./family.ts"), L = await F.ghlLink({ phone: "0" + key }) as Row;
+      if (L.ok) { const subj = s((await sql`select subject from ama_os.email_threads where id = ${id}`)[0]?.subject);
+        const { famNote } = await import("./misc.ts"); ghl = !!(await famNote({ name: me.name }, { cid: L.cid, text: t + (subj ? "\n(About the email: " + subj + ")" : "") }) as Row).ok; } } catch (_e) { /* the email note is saved either way */ } }
+    return { ok: true, ghl };
+  }
+  if (op === "partyenq") { // one tap: a party enquiry from an email onto Birthday parties (New enquiry), like the party page does. Sends nothing.
+    const parent = s(b.parent).trim().slice(0, 80); let mob = s(b.mobile).replace(/\D/g, ""); if (/^61\d{9}$/.test(mob)) mob = "0" + mob.slice(2); if (/^4\d{8}$/.test(mob)) mob = "0" + mob;
+    if (!parent) return { ok: false, error: "Add the parent's name." };
+    const dup = await sql`select 1 from ama_os.hub_outbox where tab = 'Parties' and fields->>'Source' = 'Email to info@' and fields->>'Email thread' = ${id}`.catch(() => []);
+    if (dup.length) return { ok: false, error: "This email's party enquiry is already on Birthday parties." };
+    const d = new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "2-digit", month: "2-digit", day: "2-digit" }).format(new Date()).replace(/-/g, "");
+    const pid = "P" + d + "-" + crypto.randomUUID().slice(0, 4).toUpperCase(), now = { $date: new Date().toISOString() };
+    const f: Row = { Id: pid, Created: now, Stage: "New enquiry", Parent: parent, Mobile: mob, Email: s(b.email).toLowerCase().slice(0, 120), Child: s(b.child).slice(0, 80), Turning: s(b.turning).slice(0, 4),
+      School: s(b.school).slice(0, 20), Kids: Math.max(1, Math.min(40, Number(b.kids) || 20)), Deposit: "Not paid", Balance: "Not paid", Checklist: "{}",
+      Notes: ("From an email to info@" + (s(b.date) ? ". Date asked for: " + s(b.date) : "") + (s(b.notes) ? ". " + s(b.notes) : "")).slice(0, 600), Source: "Email to info@", Updated: now, "Updated by": me.name, Extras: JSON.stringify({ dates: s(b.date).slice(0, 120) }) };
+    await sql`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values ('Parties', ${pid}, 'Id', 'add', ${sql.json({ ...f, "Email thread": id } as never)}, ${me.name})`;
+    await sql`insert into ama_os.email_notes (thread_id, by, text) values (${id}, ${me.name}, ${"Party enquiry added to Birthday parties (" + pid + ")."})`;
+    return { ok: true, id: pid, hub: true };
   }
   if (op === "logreq") { // one tap: a cancellation or hold request into Requests received (the hub's own list; nothing goes to the family)
     const type = s(b.type); if (type !== "cancel" && type !== "hold") return { ok: false, error: "Unknown request." };
@@ -325,11 +355,14 @@ export async function emailWork(me: Me, b: Row): Promise<Row | null> {
     return { ...r, hub: !!r.ok };
   }
   if (op === "famemails") { // the family page: their emails with info@
-    const e = s(b.email).trim().toLowerCase(); if (!/@/.test(e)) return { ok: true, items: [] };
+    let e = s(b.email).trim().toLowerCase(); const m9 = s(b.mobile).replace(/\D/g, "").slice(-9);
+    if (!/@/.test(e) && m9.length === 9) { const r = await sql`select x.value from ama_os.mirror m, jsonb_each_text(m.data) x where m.source in ('Enrolments', 'EFC parents', 'Trial follow-up', 'Parties', 'Holds', 'Cancellations')
+        and exists (select 1 from jsonb_each_text(m.data) y where (y.key ilike '%mobile%' or y.key ilike '%phone%') and right(regexp_replace(y.value, '[^0-9]', '', 'g'), 9) = ${m9}) and x.key ilike '%email%' and x.value like '%@%' limit 1`; e = s(r[0]?.value).trim().toLowerCase(); }
+    if (!/@/.test(e)) return { ok: true, items: [], email: "" };
     const L = await g("/threads?maxResults=10&q=" + encodeURIComponent("from:" + e + " OR to:" + e)), T = (L.threads ?? []) as Row[];
     const items = await Promise.all(T.map(async (t) => { const th = await g("/threads/" + s(t.id) + "?format=metadata&metadataHeaders=From&metadataHeaders=Subject"); const ms = (th.messages ?? []) as Row[], last = ms[ms.length - 1] ?? {};
       return { id: s(t.id), subject: hdr(ms[0] ?? {}, "Subject") || "(no subject)", at: Number(last.internalDate) || 0, n: ms.length, ours: isUs(hdr(last, "From")), snippet: s(last.snippet).slice(0, 160) }; }));
-    return { ok: true, items: items.sort((p, q) => q.at - p.at) };
+    return { ok: true, email: e, items: items.sort((p, q) => q.at - p.at) };
   }
   if (op === "auto") { // the automatic (nurture) emails: view, edit, switch, AI, add. Still sent by the hub; nothing here sends.
     const a = s(b.a), k = s(b.key);
