@@ -26,6 +26,7 @@ async function pvMyavail(kind: string, on: boolean, out: Record<string, unknown>
 import { dropSub, mySubs, notify, pushPublicKey, saveSub } from "../_shared/push.ts";
 import { whoAmI } from "../_shared/me.ts";
 import { staffList, staffReview } from "../_shared/review.ts";
+const REVIEW_WHO = ["sarah"]; // 10 Dec 2026 (Mark): "give Sarah access"
 const REVIEW_OPEN = false; // 10 Dec 2026: true opens staff reviews to every manager (after Mark approves the preview)
 import { approvalList, followupDone, followupList, hubReqList, printList, replyDone, replyList, replyUndo } from "../_shared/wave2.ts";
 import { absentFamilies, cancelsToAction, holdsToAction, needsReplyCheck, newMemberCalls, replyOpen } from "../_shared/flows.ts";
@@ -524,7 +525,7 @@ Deno.serve(async (req) => {
       return json({ ok: false, error: "Unknown." });
     }
     if (b.act === "review") { // 10 Dec 2026 (Mark): one-button staff review pack for managers. Preview: Mark and Tate first; then managers ('mgmt').
-      if (!(HUB_PREVIEW.includes(me.first) || (REVIEW_OPEN && can(me, "mgmt")))) return json({ ok: false, error: "Staff reviews are for managers." }, 403);
+      if (!(HUB_PREVIEW.includes(me.first) || REVIEW_WHO.includes(me.first) || (REVIEW_OPEN && can(me, "mgmt")))) return json({ ok: false, error: "Staff reviews are for managers." }, 403);
       const rb = b as unknown as Record<string, unknown>; tag = "review";
       if (String(rb.op ?? "") === "list") return json({ ok: true, staff: await staffList() });
       const re = /^\d{4}-\d{2}-\d{2}$/, to = re.test(String(rb.to ?? "")) ? String(rb.to) : new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(new Date());
