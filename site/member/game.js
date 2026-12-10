@@ -199,8 +199,11 @@
     '.dq-kt{display:flex;align-items:baseline;justify-content:space-between;margin:18px 2px 8px}.dq-kt h3{margin:0}.dq-kt span{font-size:13px;color:var(--sub)}' +
     /* full screen while playing: no help text; in portrait the fight sits at the top and the controls fill the rest of the screen */
     '.dq-full .dq-how{display:none}' +
-    '@media (orientation:portrait){.dq-full{justify-content:flex-start!important;padding-top:max(10px,env(safe-area-inset-top))!important}.dq-full .dq-pad2{flex:1;margin-top:0;padding:14px 12px max(16px,env(safe-area-inset-bottom))!important;align-items:stretch}' +
-    '.dq-full .dq-joy{min-height:0}.dq-full .dq-acts{grid-template-columns:repeat(3,66px);grid-template-rows:repeat(3,minmax(62px,1fr));max-height:300px;align-self:center;gap:7px}.dq-full .dq-a{font-size:14px}.dq-full .dq-a.p{font-size:20px}}' +
+    '@media (orientation:portrait){.dq-full{justify-content:flex-start!important;padding:max(0px,env(safe-area-inset-top)) 0 0!important}.dq-full .dq-arena{width:100vw!important}' +
+    '.dq-full .dq-arena canvas{aspect-ratio:auto;height:calc(100dvh - 286px - env(safe-area-inset-top) - env(safe-area-inset-bottom));min-height:220px}' +
+    '.dq-full .dq-pad2{flex:1;margin:0;padding:14px 16px max(14px,env(safe-area-inset-bottom))!important;gap:10px;align-items:stretch;background:linear-gradient(#1b1b40,#0a0a1c);border-top:1px solid #ffffff1c;box-shadow:0 -14px 30px #000a}' +
+    '.dq-full .dq-joy{min-height:0;border:0;background:radial-gradient(ellipse at 50% 56%,#ffffff10,transparent 68%)}.dq-full .dq-joy .base{top:52%;width:128px;height:128px;margin:-64px 0 0 -64px}.dq-full .dq-joy span{opacity:.6}' +
+    '.dq-full .dq-acts{grid-template-columns:repeat(3,68px);grid-template-rows:repeat(3,68px);gap:8px;align-self:center}.dq-full .dq-a{font-size:14px}.dq-full .dq-a.p{font-size:20px}}' +
     '@keyframes dqShk{25%{transform:rotate(-4deg)}75%{transform:rotate(4deg)}}@keyframes dqSpin{to{transform:rotate(360deg)}}' +
     '.dq-prz{animation:dqZoom .4s cubic-bezier(.2,1.5,.4,1)}.dq-prz svg{width:140px;height:150px}.dq-trial{display:inline-block;margin:6px 0 0;padding:5px 12px;border-radius:999px;background:#ffc83d22;color:var(--gold);font-weight:800;font-size:12px}' +
     '.dq-pop{-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px);animation:dqFade .15s}.dq-pop>div{position:relative;background:linear-gradient(#302b7c,#1d1d50);border:2px solid #ffffff24;border-radius:26px;box-shadow:0 24px 60px #000b;animation:dqZoom .28s cubic-bezier(.2,1.5,.4,1)}' +
@@ -741,7 +744,7 @@
       stage.classList.toggle('dq-full', on); document.documentElement.style.overflow = on ? 'hidden' : '';
       try { if (on && stage.requestFullscreen && !document.fullscreenElement) stage.requestFullscreen({ navigationUI: 'hide' }).then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {})).catch(() => {});
         if (!on && document.fullscreenElement) document.exitFullscreen().catch(() => {}); } catch (x) {}
-      if (fight && fight.cv) { const w = fight.cv.clientWidth; if (w) { const dpr = Math.min(2, window.devicePixelRatio || 1); fight.cv.width = Math.round(w * dpr); fight.cv.height = Math.round(w / 2 * dpr); } }
+      if (fight && fight.cv) { const w = fight.cv.clientWidth; if (w) { const dpr = Math.min(2, window.devicePixelRatio || 1); fight.cv.width = Math.round(w * dpr); fight.cv.height = Math.round((fight.cv.clientHeight || w / 2) * dpr); } }
     }
     document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && stage.classList.contains('dq-full') && !matchMedia('(pointer:coarse)').matches) full(false); });
     function startFight(L) {
@@ -755,7 +758,7 @@
         '<p class="sub" style="margin:8px 0 0"><b>' + (L.kind === 'level' ? 'Level ' + L.n : L.kind === 'daily' ? 'Daily challenge' : L.kind === 'boss' ? 'Boss level' : L.kind === 'door' ? 'Golden door' : 'Bonus level ' + L.n) + (tagLine ? ': ' + esc(tagLine) : '') + '</b>' + (STYLES[sty] ? ' \u00b7 ' + esc(STYLES[sty].tip) : TWISTS[L.twist] ? ' \u00b7 ' + esc(TWISTS[L.twist].d) : '') + '</p>' +
         howTo('Flick the joystick or tap Dash to zip in. Hit fast for combos and grab the glowing orbs. Your special: ' + MOVENAME[spOk ? me.sp : 'kick'] + (spOk ? '' : ' (the ' + MOVENAME[me.sp] + ' needs a ' + BELTS[MOVEBELT[me.sp]][0] + ' belt)') + '.', 'A punch, S kick, D block, F special, Shift dash');
       const cv = stage.querySelector('canvas'), g = cv.getContext('2d'), dpr = Math.min(2, window.devicePixelRatio || 1);
-      const size = () => { const w = cv.clientWidth || 800; cv.width = Math.round(w * dpr); cv.height = Math.round(w / 2 * dpr); };
+      const size = () => { const w = cv.clientWidth || 800; cv.width = Math.round(w * dpr); cv.height = Math.round((cv.clientHeight || w / 2) * dpr); };
       size(); const ro = new ResizeObserver(size); ro.observe(cv);
       if (trial) toast('Golden key: ' + MOVENAME[trial] + ' for this fight!'); else spNote(me, spOk);
       const F = { L, keys: {}, a: mkF({ ...me, sp: spOk ? me.sp : 'kick' }, 220, 1, beltFor(me), false), b: mkF(oc, 580, -1, L.belt, true), time: L.twist === 'speed' ? 20 : 45, sparks: [], fx: [], orbs: [], orbT: L.twist === 'coins' ? 1 : 5, hs: 0, intro: tagLine ? 1.7 : 1.1, sub: tagLine, tag: L.twist === 'tag' ? 1 : 0, bonus: 0, slow: 0, clock: 0, tap: {}, shake: 0, end: null, t0: performance.now(), last: performance.now(), ro, g, cv };
@@ -902,18 +905,35 @@
       const boss = p.cpu && (F.L.boss || p.boss);
       paintFig(g, p.aura > 0 ? { ...p.c, hair: '#ffe14d' } : p.c, P, m, sc, p.f, p.belt, { boss, shadow: !!p.c.shadow, hurt: p.act === 'hit' || p.act === 'down', t: F.clock || 0 });
     }
+    /* 10 Dec 2026 (Tate: upright "could be better, think better"): in upright full screen the fight window is tall, so a camera zooms in
+       on the fighters and follows them (the dojo is extended above and below). Text like READY / FIGHT / move names is drawn on top at
+       a fixed size. Sideways and in the page the whole dojo shows, as before. */
+    function camOf(S, ps) {
+      const cv = S.cv, a = cv.width / Math.max(1, cv.height);
+      if (a >= 1.9) { S.cam = null; return { x0: 0, y0: 0, vw: W, vh: H, k: cv.width / W }; }
+      const xs = ps.filter(Boolean).map((p) => p.x), lo = Math.min(...xs), hi = Math.max(...xs), tw = Math.max(440, Math.min(620, hi - lo + 250)), tx = (lo + hi) / 2;
+      if (!S.cam) S.cam = { w: tw, x: tx }; S.cam.w += (tw - S.cam.w) * .06; S.cam.x += (tx - S.cam.x) * .1;
+      const vw = S.cam.w, vh = vw / a; return { x0: Math.max(0, Math.min(W - vw, S.cam.x - vw / 2)), y0: FLOOR - vh * .8, vw, vh, k: cv.width / vw };
+    }
+    function camWorld(g, S, C) {
+      g.setTransform(C.k, 0, 0, C.k, (-C.x0 + (Math.random() - .5) * S.shake) * C.k, -C.y0 * C.k);
+      if (C.y0 < 0) g.drawImage(BG, 0, 0, W, 2, 0, C.y0 - 2, W, 4 - C.y0);
+      if (C.y0 + C.vh > H) g.drawImage(BG, 0, H - 2, W, 2, 0, H - 2, W, C.y0 + C.vh - H + 4);
+      g.drawImage(BG, 0, 0); bgFx(g);
+    }
+    const toUI = (C, us, x, y) => [(x - C.x0) * C.k / us, (y - C.y0) * C.k / us];
     function render(F) {
-      const g = F.g, k = F.cv.width / W; g.setTransform(k, 0, 0, k, (Math.random() - .5) * F.shake * k, 0); g.drawImage(BG, 0, 0); bgFx(g);
+      const g = F.g, C = camOf(F, [F.a, F.b]); camWorld(g, F, C);
       for (const x of F.fx) if (x.ghost) { g.globalAlpha = x.t * 3; drawFig(g, { ...(x.c === F.a.c ? F.a : F.b), x: x.x, ...(x.act ? { y: x.y, f: x.f, act: x.act, t: .5, dur: 1 } : { act: 'walk', dur: 0 }), blocking: false }, F); g.globalAlpha = 1; }
       drawFig(g, F.b, F); drawFig(g, F.a, F); spFx(g, F.a, F); spFx(g, F.b, F, 1);
       for (const o of F.orbs) { const gl = 10 + Math.sin(F.clock * 8) * 4; if (o.k === 'coin') { g.fillStyle = '#ffd34d'; g.shadowColor = '#ffd34d'; g.shadowBlur = gl; g.beginPath(); g.ellipse(o.x, o.y, 11 * Math.abs(Math.cos(F.clock * 5 + o.x)) + 2, 12, 0, 0, 7); g.fill(); g.shadowBlur = 0; g.strokeStyle = '#b8860b'; g.lineWidth = 2; g.stroke(); continue; }
         g.fillStyle = o.k === 'hp' ? '#5ee08a' : '#ffc83d'; g.shadowColor = g.fillStyle; g.shadowBlur = gl; g.beginPath(); g.arc(o.x, o.y, 13, 0, 7); g.fill(); g.shadowBlur = 0; g.fillStyle = '#0008'; g.font = '900 14px system-ui'; g.textAlign = 'center'; g.fillText(o.k === 'hp' ? '+' : '\u2605', o.x, o.y + 5); }
       if (F.L.twist === 'dark') darkness(g, [F.a, F.b], F.clock);
       for (const s of F.sparks) { g.fillStyle = s.c; g.globalAlpha = Math.min(1, s.t * 4); g.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, r = i % 2 ? 8 : 20; g.lineTo(s.x + Math.cos(a) * r, s.y + Math.sin(a) * r); } g.fill(); g.globalAlpha = 1; }
-      const seen = {}; g.textAlign = 'center';
+      const us = g.canvas.width / W; g.setTransform(us, 0, 0, us, 0, 0); const seen = {}; g.textAlign = 'center';
       for (let i = F.fx.length - 1; i >= 0; i--) { const x = F.fx[i]; if (x.ghost || !x.txt) continue; if (x.key) { if (seen[x.key]) continue; seen[x.key] = 1; }
         g.globalAlpha = Math.min(1, x.t * 3); g.font = (x.big ? '900 30px ' : '900 22px ') + '"Lilita One",system-ui,sans-serif'; g.lineWidth = 5; g.strokeStyle = '#000a'; const yy = x.y - (x.big ? 0 : (0.7 - x.t) * 60);
-        g.strokeText(x.txt, x.x, yy); g.fillStyle = x.c; g.fillText(x.txt, x.x, yy); g.globalAlpha = 1; }
+        const q = x.big || x.key ? [x.x, yy] : toUI(C, us, x.x, yy); g.strokeText(x.txt, q[0], q[1]); g.fillStyle = x.c; g.fillText(x.txt, q[0], q[1]); g.globalAlpha = 1; }
       const banner = (t, c) => { g.font = '900 64px "Lilita One",system-ui,sans-serif'; g.lineWidth = 8; g.strokeStyle = '#000b'; g.strokeText(t, W / 2, 190); g.fillStyle = c; g.fillText(t, W / 2, 190); };
       if (F.intro > 0) { banner(F.intro > .45 ? 'READY...' : 'FIGHT!', F.intro > .45 ? '#fff' : '#ffc83d'); if (F.sub && F.intro > .45) { g.font = '900 30px "Lilita One",system-ui,sans-serif'; g.lineWidth = 6; g.strokeText(F.sub, W / 2, 240); g.fillStyle = '#ff9a3d'; g.fillText(F.sub, W / 2, 240); } }
       if (F.end && F.end.text) banner(F.end.text, F.end.win ? '#ffc83d' : '#ff9a92');
@@ -922,7 +942,7 @@
     // 9 Dec 2026: lights out: the dojo goes dark around the fighters, the lights flicker and lightning flashes now and then
     function darkness(g, ps, t) {
       const fl = Math.sin(t * 1.7) * Math.sin(t * 5.3), flash = (t % 6.5) > 6.3, a = flash ? 0 : .8 + (fl > .85 ? -.35 : 0);
-      if (a <= 0) return; g.save(); g.fillStyle = 'rgba(4,4,16,' + a + ')'; g.beginPath(); g.rect(0, 0, W, H);
+      if (a <= 0) return; g.save(); g.fillStyle = 'rgba(4,4,16,' + a + ')'; g.beginPath(); g.rect(-W, -H * 2, W * 3, H * 4);
       const xs = ps.filter((p) => p && p.hp > 0 || p === ps[0]).map((p) => p.x).sort((x, y) => x - y);
       if (xs.length > 1 && xs[xs.length - 1] - xs[0] < 230) { const m = (xs[0] + xs[xs.length - 1]) / 2, rx = (xs[xs.length - 1] - xs[0]) / 2 + 105; g.moveTo(m + rx, FLOOR - 80); g.ellipse(m, FLOOR - 80, rx, 125, 0, 0, Math.PI * 2, true); }
       else for (const x of xs) { g.moveTo(x + 105, FLOOR - 80); g.arc(x, FLOOR - 80, 105, 0, Math.PI * 2, true); }
@@ -975,7 +995,7 @@
         (best.score ? '<p class="sub" style="margin:8px 0 0">Your best: <b>' + best.score + '</b> (wave ' + best.wave + ')</p>' : '') +
         howTo('Fighters come from both sides. Hit whoever is closest, keep your combo going and knock them into each other. Dash to dodge.', 'A punch, S kick, F special, Shift dash');
       const cv = stage.querySelector('canvas'), g = cv.getContext('2d'), dpr = Math.min(2, window.devicePixelRatio || 1);
-      const size = () => { const w = cv.clientWidth || 800; cv.width = Math.round(w * dpr); cv.height = Math.round(w / 2 * dpr); };
+      const size = () => { const w = cv.clientWidth || 800; cv.width = Math.round(w * dpr); cv.height = Math.round((cv.clientHeight || w / 2) * dpr); };
       size(); const ro = new ResizeObserver(size); ro.observe(cv);
       spNote(me, spOk);
       const R = { rush: 1, L: { dummy: false, boss: false }, keys: {}, a: mkF({ ...me, sp: spOk ? me.sp : 'kick' }, W / 2, 1, beltFor(me), false), en: [], wave: (st0 - 1) * 5, st0, cleared: 0, shock: [], left: 0, spawnT: 0, brk: 0, score: 0, ko: 0, chain: 0,
@@ -1107,7 +1127,7 @@
         if (p.combo >= 3) R.fx.push({ x: 150, y: 120, t: .9, txt: p.combo + ' HITS!', c: p.combo >= 20 ? '#ff7ad9' : p.combo >= 10 ? '#ff9a3d' : '#ffc83d', big: 1, key: 'ca' }); }
     }
     function rushRender(R) {
-      const g = R.g, k = R.cv.width / W; g.setTransform(k, 0, 0, k, (Math.random() - .5) * R.shake * k, 0); g.drawImage(BG, 0, 0); bgFx(g);
+      const g = R.g, C = camOf(R, [R.a].concat(R.en.filter((e) => e.hp > 0 && Math.abs(e.x - R.a.x) < 360))); camWorld(g, R, C);
       if (R.slow > 0) { g.fillStyle = 'rgba(20,10,40,.25)'; g.fillRect(0, 0, W, H); }
       for (const x of R.fx) if (x.ghost) { g.globalAlpha = x.t * 3; drawFig(g, { ...R.a, x: x.x, ...(x.act ? { y: x.y, f: x.f, act: x.act, t: .5, dur: 1 } : { act: 'walk', dur: 0 }), blocking: false }, R); g.globalAlpha = 1; }
       const order = R.en.slice().sort((a, b) => (a.fly ? 1 : 0) - (b.fly ? 1 : 0));
@@ -1123,10 +1143,10 @@
       for (const o of R.orbs) { const k = o.k || 'hp'; g.fillStyle = k === 'rage' ? '#ff5a4e' : k === 'shield' ? '#7fb8ff' : '#5ee08a'; g.shadowColor = g.fillStyle; g.shadowBlur = 12; g.beginPath(); g.arc(o.x, o.y, 14, 0, 7); g.fill(); g.shadowBlur = 0; g.fillStyle = '#000a'; g.font = '900 14px system-ui'; g.textAlign = 'center'; g.fillText(k === 'rage' ? 'x2' : k === 'shield' ? 'S' : '+', o.x, o.y + 5); }
       if (rStage(R.stage || 1).tw === 'dark') darkness(g, [A], R.clock);
       for (const s of R.sparks) { g.fillStyle = s.c; g.globalAlpha = Math.min(1, s.t * 4); g.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, r = i % 2 ? 8 : 20; g.lineTo(s.x + Math.cos(a) * r, s.y + Math.sin(a) * r); } g.fill(); g.globalAlpha = 1; }
-      const seen = {}; g.textAlign = 'center';
+      const us = g.canvas.width / W; g.setTransform(us, 0, 0, us, 0, 0); const seen = {}; g.textAlign = 'center';
       for (let i = R.fx.length - 1; i >= 0; i--) { const x = R.fx[i]; if (x.ghost || !x.txt) continue; if (x.key) { if (seen[x.key]) continue; seen[x.key] = 1; }
         g.globalAlpha = Math.min(1, x.t * 3); g.font = (x.big ? '900 30px ' : '900 22px ') + '"Lilita One",system-ui,sans-serif'; g.lineWidth = 5; g.strokeStyle = '#000a'; const yy = x.y - (x.big ? 0 : (0.6 - x.t) * 60);
-        g.strokeText(x.txt, x.x, yy); g.fillStyle = x.c; g.fillText(x.txt, x.x, yy); g.globalAlpha = 1; }
+        const q = x.big || x.key ? [x.x, yy] : toUI(C, us, x.x, yy); g.strokeText(x.txt, q[0], q[1]); g.fillStyle = x.c; g.fillText(x.txt, q[0], q[1]); g.globalAlpha = 1; }
       const banner = (t, c) => { g.font = '900 64px "Lilita One",system-ui,sans-serif'; g.lineWidth = 8; g.strokeStyle = '#000b'; g.strokeText(t, W / 2, 190); g.fillStyle = c; g.fillText(t, W / 2, 190); };
       if (R.intro > 0) banner(R.intro > .45 ? 'READY...' : 'RUSH!', R.intro > .45 ? '#fff' : '#ffc83d');
       if (R.end) banner('K.O.', '#ff9a92');
