@@ -67,12 +67,12 @@ function kindScreens(kind: string, body: Record<string, unknown>): string[] | nu
   if (kind.startsWith("epb")) return ["epb"];
   if (kind === "staff") return body.act === "me" ? null : ["staffm", "staffcfg", "epb", "skillq"];
   const M: Record<string, string[]> = { failpay: ["failpay"], staffcfg: ["staffcfg"], partners: ["partners"], pno: ["pno"], pnotexts: ["pno"], cgd: ["cgd"], upd: ["updates"],
-    moves: ["moves"], upclass: ["moves"], gnums: ["gnums"], stars: ["stars", "mhub"], retention: ["retention"], winback: ["retention"], evcal: ["evcal"], efcchecks: ["efcchk"],
-    efcuse: ["efcchk", "mgmtd"], mediaopt: ["mediaopt"] };
+    moves: ["moves"], upclass: ["moves"], gnums: ["gnums"], stars: ["stars", "mhub"], mhub: ["mhub"], bbcsignup: ["grading", "ldg"], retention: ["retention"], winback: ["retention"], evcal: ["evcal"], efcchecks: ["efcchk"],
+    efcuse: ["efcchk", "mgmtd"], mediaopt: ["mediaopt"], mclist: ["changes", "holds", "cancels", "family"], mcstart: ["changes", "holds", "cancels", "family"], mcdone: ["changes", "holds", "cancels", "family"] };
   return M[kind] ?? null;
 }
 const HUB_OPEN: Record<string, string> = { evcal: "s.evcal", reclog: "recsend" }; // 8 Dec 2026: now permissions (was evcal: Laurie, reclog: Sarah) // 8 Dec 2026: the recommendation tool logs each recommendation to the hub (Sarah has the tool before the rest of AMA OS) // 1 Dec 2026 (Mark): Events calendar opened to Laurie
-const HUB_PREVIEW = ["mark", "tate"], HUB_KINDS = ["holdnew", "eospending", "eosreply", "approvals", "apprhold", "cxapprove", "traindecide", "mywork", "mwtick", "partyupdate", "check", "checksave", "reqlist", "reqact", "trialopts", "trialslots", "trialbook", "hubreq", "shifts", "failpay", "stars", "absvideo", "liveatt", "reflist", "partyhub", "pvlist", "camphub", "stocklist", "stockmove", "links", "ihub", "staff", "trainreq", "ppf", "skills", "myavail", "epblist", "epbtoken", "epbnewstaff", "epbsave", "payroster", "payshift", "payshiftdel", "payextra", "payweek", "payleave", "payleaveact", "paycover", "paycoverset", "paystaff", "payclosed", "headleave", "holdlist", "holdaction", "holdextend", "cxlist", "cxsent", "cxaction", "chaselist", "chaseaction", "followups", "followupdone", "replylist", "replydone", "replyundo", "nmlist", "nmaction", "abslist", "absaction", "abstext", "abslogin", "absnsi", "refaction", "trialinfo", "trialcallback", "trialcall24", "trialmove", "trialremove", "gradelist", "gradesave", "gradefix", "pvbook", "pvstatus", "pvavail", "campupdate", "campapprove", "campswap", "campmove", "efcatt", "efcchecks", "efclive", "efcuse", "camplink", "campcash", "printreq", "evcal", "tcabsenttext", "tcresend", "trialff", "trialinfoev", "trialphones", "cgd", "curr", "mkreq", "reclast", "reclog", "absnsilist", "mvid", "clog", "mdspam", "reqadd", "reqhistory", "holdrecord", "holdreport", "cancel", "caudit", "cxdone", "cxfast", "cxlookup", "retention", "winback", "mcdone", "mclist", "mcstart", "moves", "upclass", "upd", "gcans", "gcask", "gcget", "gcwho", "gnums", "gradepace", "gradesend", "ldg", "prepadd", "preplink", "preplist", "preppaid", "prepsess", "prepview", "pno", "pnotexts", "promo", "xmashub", "partylinks", "partysettings", "partysupplier", "camprefund", "camptexts", "pvaddinst", "shopcancel", "shopcheckout", "shopsales", "shopstatus", "stockitem", "instrday", "ionb", "myaccess", "perflog", "staffcfg", "trainmine", "execaction", "execemail", "execget", "execnote", "gmoney", "mgmt", "mgmtextra", "mgmtpeople", "partners", "ytd", "family", "famnote", "famsearch", "ghlcid", "mediaopt", "stucard", "stuinfo", "docopen", "help", "myday", "todo", "upcoming", "campaddday"];
+const HUB_PREVIEW = ["mark", "tate"], HUB_KINDS = ["holdnew", "holdefc", "mhub", "bbcsignup", "eospending", "eosreply", "approvals", "apprhold", "cxapprove", "traindecide", "mywork", "mwtick", "partyupdate", "check", "checksave", "reqlist", "reqact", "trialopts", "trialslots", "trialbook", "hubreq", "shifts", "failpay", "stars", "absvideo", "liveatt", "reflist", "partyhub", "pvlist", "camphub", "stocklist", "stockmove", "links", "ihub", "staff", "trainreq", "ppf", "skills", "myavail", "epblist", "epbtoken", "epbnewstaff", "epbsave", "payroster", "payshift", "payshiftdel", "payextra", "payweek", "payleave", "payleaveact", "paycover", "paycoverset", "paystaff", "payclosed", "headleave", "holdlist", "holdaction", "holdextend", "cxlist", "cxsent", "cxaction", "chaselist", "chaseaction", "followups", "followupdone", "replylist", "replydone", "replyundo", "nmlist", "nmaction", "abslist", "absaction", "abstext", "abslogin", "absnsi", "refaction", "trialinfo", "trialcallback", "trialcall24", "trialmove", "trialremove", "gradelist", "gradesave", "gradefix", "pvbook", "pvstatus", "pvavail", "campupdate", "campapprove", "campswap", "campmove", "efcatt", "efcchecks", "efclive", "efcuse", "camplink", "campcash", "printreq", "evcal", "tcabsenttext", "tcresend", "trialff", "trialinfoev", "trialphones", "cgd", "curr", "mkreq", "reclast", "reclog", "absnsilist", "mvid", "clog", "mdspam", "reqadd", "reqhistory", "holdrecord", "holdreport", "cancel", "caudit", "cxdone", "cxfast", "cxlookup", "retention", "winback", "mcdone", "mclist", "mcstart", "moves", "upclass", "upd", "gcans", "gcask", "gcget", "gcwho", "gnums", "gradepace", "gradesend", "ldg", "prepadd", "preplink", "preplist", "preppaid", "prepsess", "prepview", "pno", "pnotexts", "promo", "xmashub", "partylinks", "partysettings", "partysupplier", "camprefund", "camptexts", "pvaddinst", "shopcancel", "shopcheckout", "shopsales", "shopstatus", "stockitem", "instrday", "ionb", "myaccess", "perflog", "staffcfg", "trainmine", "execaction", "execemail", "execget", "execnote", "gmoney", "mgmt", "mgmtextra", "mgmtpeople", "partners", "ytd", "family", "famnote", "famsearch", "ghlcid", "mediaopt", "stucard", "stuinfo", "docopen", "help", "myday", "todo", "upcoming", "campaddday"];
 // 7 Dec 2026 (Mark): every remaining staff action can open from AMA OS (still run by the hub, preview logins only until Friday)
 // 7 Dec 2026 (Mark): flows that now run natively in AMA OS. Switched on only once the hub copies AMA OS changes back (outbox) and pushes its Holds tab every 5 minutes.
 const FAMILY_ALL = true; // 9 Dec 2026: the family page built by AMA OS is on for Mark and Tate first; everyone once Mark has checked it
@@ -82,7 +82,7 @@ const HUB_READ_ACTS: Record<string, string[]> = { stars: ["cfg"], liveatt: ["day
 const HUB_LOOKUP: Record<string, string[]> = { stars: ["family"], ppf: ["get"], efcatt: ["members", "classes", "history"], camplink: [] }; // read-only look-ups that are not saved or logged
 const HUB_READ: Record<string, number> = { printreq: 300, efcchecks: 3600, efclive: 3600, efcuse: 3600, approvals: 900, mywork: 900, reqlist: 900, check: 600, trialopts: 21600, hubreq: 900, shifts: 900, failpay: 900, stars: 900, absvideo: 900, liveatt: 120, reflist: 900, partyhub: 600, pvlist: 900, camphub: 600, stocklist: 600, links: 3600, ihub: 600, staff: 900, ppf: 600, skills: 600, myavail: 600, epblist: 600, payroster: 300, payweek: 3600, payleave: 300, paycover: 300, paystaff: 600, holdlist: 600, cxlist: 600, cxsent: 900, chaselist: 600, followups: 600, replylist: 600, nmlist: 600, abslist: 600, gradelist: 900, evcal: 600, promo: 300, curr: 900 }; // seconds a saved copy may be shown
 const WARM_KINDS = new Set(["myday", "approvals", "mywork", "chaselist", "followups", "replylist", "nmlist", "abslist", "holdlist", "cxlist", "reqlist", "reflist", "stocklist", "pvlist", "trialopts", "links", "shifts", "hubreq", "printreq"]); // the page's background refresh list (SWR.warm in site/index.html)
-const HUB_LOOKUP_KINDS = new Set(["famsearch", "family", "stucard", "stuinfo", "ghlcid", "trialslots", "trialinfo", "trialinfoev", "cxlookup", "reqhistory", "myaccess", "whoami", "help", "clog", "docopen", "efcatt", "camplink", "epbtoken", "reclast", "gcget", "gcwho", "execget", "photos"]); // look-ups that change nothing
+const HUB_LOOKUP_KINDS = new Set(["holdefc", "famsearch", "family", "stucard", "stuinfo", "ghlcid", "trialslots", "trialinfo", "trialinfoev", "cxlookup", "reqhistory", "myaccess", "whoami", "help", "clog", "docopen", "efcatt", "camplink", "epbtoken", "reclast", "gcget", "gcwho", "execget", "photos"]); // look-ups that change nothing
 const READ_KINDS = new Set(["myday", "mywork", "approvals", "nmlist", "abslist", "chaselist", "cxlist", "cxsent", "followups", "holdlist", "reqlist", "replylist", "reflist", "stocklist", "pvlist", "printreq", "hubreq", "check", "shifts", "failpay", "absvideo", "liveatt", "partyhub", "camphub", "links", "ihub", "epblist", "payroster", "payweek", "payleave", "paycover", "paystaff", "gradelist", "efcchecks", "efclive", "efcuse", "trialopts", "todo", "upcoming", "stars", "staff", "ppf", "skills", "myavail", "evcal", "mgmt", "mgmtpeople", "ytd", "retention", "moves", "upd"]); // screens that only read (SWR.READ in site/index.html)
 const hubKey = (first: string, body: Record<string, unknown>) => "hub:" + first + ":" + String(body.kind) + ["act", "loc", "school", "date", "from", "days", "mon"].filter((k) => body[k] != null && body[k] !== "").map((k) => ":" + String(body[k])).join("");
 async function hubCall(who: string, mobile: string, body: Record<string, unknown>) {
@@ -507,14 +507,14 @@ Deno.serve(async (req) => {
     whoTag = String(me.name ?? "").split(" ")[0];
     const b = await req.json().catch(() => ({})) as { act?: string; q?: string };
     { const hb = (b as { body?: { kind?: unknown; act?: unknown } }).body; tag = String(b.act ?? "dash") + (hb && hb.kind ? ":" + String(hb.kind).slice(0, 30) + (hb.act ? "." + String(hb.act).slice(0, 20) : "") : "") + ((b as { fresh?: boolean }).fresh ? " fresh" : ""); }
-    // 7 Dec 2026 (Mark): who can do hub work from AMA OS. Mark and Tate always; Mark switches others on one at a time (ama_os.settings 'hub_open'). Never Bianca (Mark).
-    // 8 Dec 2026 (Tate): now the 'hub' permission (ama_os.permissions), filled from Mark and Tate plus the old hub_open list. Never Bianca.
+    // 7 Dec 2026 (Mark): who can do hub work from AMA OS. Mark and Tate always; Mark switches others on one at a time (ama_os.settings 'hub_open').
+    // 8 Dec 2026 (Tate): now the 'hub' permission (ama_os.permissions), filled from Mark and Tate plus the old hub_open list.
     // 9 Dec 2026 (Tate): AMA OS Control. Screens report in (beat) and pick up commands; the Control screen (diag) sees and sends them.
     if (b.act === "beat" || b.act === "cmdack" || b.act === "ctl") {
       const C = await import("../_shared/control.ts"), body = b as unknown as Record<string, unknown>, who = { email: me.email, name: me.name, first: me.first, perms: me.perms };
       return json(b.act === "beat" ? await C.beat(who, body) : b.act === "cmdack" ? await C.cmdAck(who, body) : await C.ctl(who, body));
     }
-    const hubOn = can(me, "hub") && me.first !== "bianca";
+    const hubOn = can(me, "hub"); // 11 Dec 2026 (Tate, Mark OK): Bianca is opened up like any other staff member
     const hubRole = String((await sql`select coalesce(hub_role, '') as r from ama_os.staff where email = ${me.email}`)[0]?.r ?? "");
     // 8 Dec 2026 (Mark): recommendation tool in AMA OS ("Agree & send"). Mark and Tate first; the hub page stays for everyone else.
     if (b.act === "recsend") {
@@ -580,7 +580,7 @@ Deno.serve(async (req) => {
       return json({ ok: true, hours: hrs, rows, recent, fixes });
     }
     if (b.act === "email") { // 10 Dec 2026 (Mark): the info@ inbox in AMA OS, for front desk and management
-      if (!(HUB_PREVIEW.includes(me.first) || ["owner", "full", "admin", "junior"].includes(String(me.role)))) return json({ ok: false, error: "Email is for the front desk and management." }, 403);
+      if (!(HUB_PREVIEW.includes(me.first) || can(me, "s.email"))) return json({ ok: false, error: "Email isn't switched on for you. Ask Mark (Staff access: Email)." }, 403); // 11 Dec 2026 (Tate): a Staff access permission now
       tag = "email"; const G = await import("../_shared/gmail.ts");
       const er = await G.gmail({ name: me.name, first: me.first, role: String(me.role) }, b as unknown as Record<string, unknown>) as Record<string, unknown>;
       if (er && er.hub) await askHubToCopy(me.name); // a request logged from an email goes to the hub's Requests received at once
@@ -637,13 +637,12 @@ Deno.serve(async (req) => {
       return json({ ok: true, ...MIGRATION, nativeSwitches: Object.values(NATIVE).filter(Boolean).length });
     }
     // 8 Dec 2026 (Tate): Staff access. Everyone's AMA OS permissions as ticks (ama_os.permissions); 'access' needed to see or change them.
-    // accessset is the old hub on/off switch, kept for open pages: it now ticks 'hub'. Bianca gets nothing new (Mark).
+    // accessset is the old hub on/off switch, kept for open pages: it now ticks 'hub'.
     if (b.act === "access" || b.act === "accessset" || b.act === "permset" || b.act === "signinset" || b.act === "staffadd" || b.act === "pinset" || b.act === "pinlink" || b.act === "pintext" || b.act === "depmissing" || b.act === "pinsmscfg") {
       if (!can(me, "access")) return json({ ok: false, error: "Only people with Staff access can change permissions." }, 403);
       if (b.act === "pinsmscfg") { const P = await import("../_shared/staffpin.ts"); return json(await P.pinSmsCfg({ name: String(me.name), first: String(me.first ?? String(me.name).split(" ")[0]) }, b as unknown as Record<string, unknown>)); }
       if (b.act === "pinset" || b.act === "pinlink" || b.act === "pintext" || b.act === "depmissing") { // 9 Dec 2026 (Tate): PINs and staff from Deputy
         const P = await import("../_shared/staffpin.ts"), who = { name: String(me.name), login: String(me.login), role: String(me.role) }, x = b as unknown as Record<string, unknown>;
-        if (String(x.email ?? "").length && /^bianca/i.test(String((await sql`select name from ama_os.staff where email = ${String(x.email)}`)[0]?.name ?? ""))) return json({ ok: false, error: "Bianca stays read-only until Mark says." });
         return json(b.act === "pinset" ? await P.pinSet(who, x) : b.act === "pinlink" ? await P.pinLink(who, x, String(req.headers.get("origin") ?? "")) : b.act === "pintext" ? await P.pinText(who, x) : await P.deputyMissing());
       }
       if (b.act === "staffadd") { // 9 Dec 2026 (Tate): add someone to the hub's Hub staff tab (the hub is still the master for staff); AMA OS picks them up from there
@@ -663,7 +662,6 @@ Deno.serve(async (req) => {
         const who = await sql`select email, name from ama_os.staff where email = ${String(c.email ?? "")}`;
         if (!who.length) return json({ ok: false, error: "Who?" });
         const first = String(who[0].name).trim().split(/\s+/)[0].toLowerCase();
-        if (c.on && first === "bianca") return json({ ok: false, error: "Bianca stays off AMA OS until Mark says." });
         if (!c.on && who[0].email === me.email) return json({ ok: false, error: "You can't stop yourself signing in." });
         await sql`update ama_os.staff set preview = ${!!c.on}, updated_at = now() where email = ${who[0].email}`;
         await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, 'signin access', ${sql.json({ who: who[0].name, on: !!c.on } as never)})`;
@@ -675,7 +673,6 @@ Deno.serve(async (req) => {
           : await sql`select email, name from ama_os.staff where active and lower(split_part(trim(name), ' ', 1)) = ${String(c.first ?? "").trim().toLowerCase()}`;
         if (!who.length) return json({ ok: false, error: "Who?" });
         const first = String(who[0].name).trim().split(/\s+/)[0].toLowerCase();
-        if (c.on && first === "bianca") return json({ ok: false, error: "Bianca stays read-only and off AMA OS (Mark)." });
         if (!c.on && who.some((w) => w.email === me.email) && (list.includes("access") || list.includes("admin"))) return json({ ok: false, error: "You can't take Staff access or Admin off yourself. Ask someone else with Staff access." });
         for (const w of who) {
           if (list.some((k) => k.startsWith("s."))) { // someone still on their hub role's default screens: write those down first, so this change keeps the rest
@@ -693,7 +690,7 @@ Deno.serve(async (req) => {
       const ppl = await sql`select s.email, s.name, s.role, s.hub_role, s.preview, right(regexp_replace(coalesce(s.phone, ''), '[^0-9]', '', 'g'), 9) as m9, array(select perm from ama_os.permissions p where p.email = s.email order by perm) as perms
         from ama_os.staff s where s.active order by s.name`;
       return json({ ok: true, perms: PERMS, me: me.email, list: ppl.map((p) => { const f = String(p.name).trim().split(/\s+/)[0].toLowerCase(), raw = (p.perms ?? []) as string[], perms = effectivePerms(raw, String(p.hub_role ?? ""));
-        return { email: p.email, m9: String(p.m9 ?? ""), name: p.name, first: f, role: p.role, hubRole: p.hub_role ?? "", signIn: !!p.preview, perms, roleDefault: perms.length !== raw.length, on: (perms.includes("admin") || perms.includes("hub")) && f !== "bianca", always: perms.includes("admin"), blocked: f === "bianca" }; }) });
+        return { email: p.email, m9: String(p.m9 ?? ""), name: p.name, first: f, role: p.role, hubRole: p.hub_role ?? "", signIn: !!p.preview, perms, roleDefault: perms.length !== raw.length, on: perms.includes("admin") || perms.includes("hub"), always: perms.includes("admin"), blocked: false }; }) });
     }
     if (b.act === "autos") {
       const sw = await sql`select value, set_by, set_at from ama_os.settings where key = 'sending'`;
@@ -977,6 +974,7 @@ Deno.serve(async (req) => {
         else return await wrote(await staffSettings({ name: String(me.name) }, body, tab, (await deputyMeta()).people).catch((e) => ({ ok: false, error: "Not saved: " + String((e as Error).message ?? e).slice(0, 120) })));
       }
       if (NATIVE.call24 && kind === "trialcall24") return await wrote(await trialCall24({ name: String(me.name) }, body).catch((e) => ({ ok: false, error: "Not saved: " + String((e as Error).message ?? e).slice(0, 120) }))); // 8 Dec 2026
+      if (kind === "trialremove" && !can(me, "trialrm")) return json({ ok: false, error: "Removing trials isn't switched on for you. Ask Mark (Staff access: Remove trials)." }, 403);
       if (NATIVE.trialremove && kind === "trialremove") { // 8 Dec 2026: removing a trial done by AMA OS (GHL event deleted; never retried through the hub)
         return await wrote(await trialRemove({ name: String(me.name) }, body).catch((e) => ({ ok: false, error: "Not removed: " + String((e as Error).message ?? e).slice(0, 120) })));
       }
@@ -1115,6 +1113,7 @@ Deno.serve(async (req) => {
           const rt = (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime; if (rt) rt.waitUntil(p); }
         return json(r);
       }
+      if (kind === "holdefc") return json(await (await import("../_shared/holdefc.ts")).holdEfcFind(body.q)); // 11 Dec 2026 (Tate): fill the hold form from EFC
       if (kind === "holdnew") { // 11 Dec 2026 (Mark): the hold request form inside AMA OS
         const SD = await import("../_shared/send.ts");
         if (!(await SD.owns("holds"))) return json({ ok: false, useOld: true, error: "Holds still run through the hub today, so please use the old hold form for now." });

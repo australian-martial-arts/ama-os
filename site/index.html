@@ -44,6 +44,22 @@
     .card input:focus { outline: 2px solid var(--gold); outline-offset: 1px; }
     .btn { border: 0; border-radius: 12px; padding: 12px 16px; background: var(--gold); color: #111; font-weight: 700; } .btn:disabled { opacity: .6; cursor: default; }
     .link { background: none; border: 0; color: var(--ink-2); padding: 6px; text-decoration: underline; }
+    .hf { padding: 0; overflow: visible; } .hf-step { padding: 16px; border-bottom: 1px solid var(--line); } .hf-step h3 { display: flex; align-items: center; gap: 10px; font-size: 16px; margin: 0 0 10px; }
+    .hf-step h3 span { width: 26px; height: 26px; border-radius: 50%; background: var(--green); color: #fff; display: inline-grid; place-items: center; font-size: 13px; flex: none; }
+    .hf input:not([type=checkbox]), .hf select, .hf textarea { width: 100%; font: inherit; font-size: 16px; padding: 10px 12px; border: 1px solid var(--line-2); border-radius: 10px; background: var(--panel-2); color: var(--ink); }
+    .hf-l { display: block; font-weight: 600; font-size: 14px; margin: 12px 0 4px; } .hf-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0 12px; }
+    .hf-pick { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; } .hf-pick button { text-align: left; padding: 12px; border-radius: 12px; border: 1px solid var(--line-2); background: var(--panel); color: var(--ink); font: inherit; font-weight: 600; min-height: 48px; cursor: pointer; }
+    .hf-pick button small { display: block; font-weight: 400; font-size: 12px; color: var(--ink-3); margin-top: 2px; } .hf-pick button[aria-pressed=true] { border-color: var(--green); box-shadow: inset 0 0 0 1px var(--green); background: var(--panel-2); }
+    .hf-r { display: block; width: 100%; text-align: left; margin-top: 8px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line-2); background: var(--panel); color: var(--ink); font: inherit; cursor: pointer; } .hf-r:hover { border-color: var(--green); }
+    .hf-fam { margin-top: 10px; padding: 12px; border-radius: 12px; border: 1px solid var(--green); background: var(--panel-2); } .hf-fh { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; align-items: center; } .hf-fam .tsum { margin: 4px 0 0; }
+    .hf-fam .chip small { font-weight: 400; opacity: .75; } .hf-warn { margin: 8px 0 0; font-size: 13px; padding: 8px 10px; border-radius: 8px; background: var(--warn-bg, #fff6d9); border: 1px solid var(--warn-line, #ecd58a); }
+    .hf details { margin-top: 10px; } .hf summary { cursor: pointer; font-weight: 600; font-size: 14px; color: var(--ink-3); } .hf-q { margin-top: 6px; } .hf-len { margin: 10px 0 0; font-size: 15px; } .hf-ck { display: flex; gap: 8px; align-items: center; margin: 12px 0 0; font-size: 14px; }
+    .hf-foot { padding: 16px; position: sticky; bottom: 0; background: var(--panel); border-radius: 0 0 16px 16px; } .hf-foot .btn { width: auto; padding: 11px 20px; } .hf-terms { font-size: 14px; margin-bottom: 10px; padding: 10px 12px; border-radius: 10px; background: var(--panel-2); }
+    .hf-terms.in { background: color-mix(in srgb, var(--ok) 14%, transparent); } .hf-terms.out { background: var(--warn-bg, #fff6d9); border: 1px solid var(--warn-line, #ecd58a); }
+    .hf-say { margin: 10px 0 0; padding: 10px 12px; border-radius: 10px; background: var(--panel-2); border-left: 3px solid var(--green); font-size: 15px; } .hf-say b { display: block; font-size: 13px; color: var(--ink-3); margin-bottom: 2px; }
+    .ls-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; margin: 10px 0; } .ls-t { text-align: left; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line-2); background: var(--panel); color: var(--ink); font: inherit; cursor: pointer; min-height: 64px; }
+    .ls-t b { display: block; font-size: 24px; line-height: 1.1; } .ls-t span { font-size: 12px; color: var(--ink-3); } .ls-t.zero { opacity: .55; } .ls-t[aria-pressed=true] { border-color: var(--green); box-shadow: inset 0 0 0 1px var(--green); background: var(--panel-2); }
+    .ls-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 8px; } .ls-q { flex: 1 1 240px; font: inherit; font-size: 16px; padding: 9px 12px; border: 1px solid var(--line-2); border-radius: 10px; background: var(--panel-2); color: var(--ink); } .ls-bar .chips { margin: 0; }
     .msg { min-height: 22px; font-size: 14px; margin-top: 8px; } .msg.err { color: var(--err); } .msg.ok { color: var(--ok); }
 
     /* App shell */
@@ -89,6 +105,55 @@
     #famWrap .fx-clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; } #famWrap .fx-clamp.open { display: block; -webkit-line-clamp: unset; }
     #famWrap .fx-need { margin-top: 16px; border-color: var(--gold) !important; } #famWrap .fx-need-row { padding: 6px 0; border-top: 1px solid var(--line); font-size: 14px; } #famWrap .fx-need-row .fw-area { font-weight: 700; margin-right: 6px; color: var(--gold-ink, #8a6d00) !important; }
     #famWrap .fx-filt { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; } #famWrap .fx-more { margin-top: 8px; }
+    .fr-v2 { align-items: center; } .fr-v2 .fr-b { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; } .fr-v2 mark { background: var(--warn-bg); color: inherit; border-radius: 3px; padding: 0 1px; }
+    .fr-v2 .fr-kids { display: flex; flex-wrap: wrap; gap: 4px; } .fr-v2 .fr-kids i { font-style: normal; font-size: 12.5px; padding: 1px 8px; border-radius: 99px; background: var(--panel-2); border: 1px solid var(--line); color: var(--ink-2); }
+    .fr-v2 .fr-tag { flex: none; font-size: 11.5px; font-weight: 700; padding: 2px 9px; border-radius: 99px; border: 1px solid var(--line-2); color: var(--ink-3); }
+    .fr-v2 .fr-tag.mem { background: #e5f4ea; border-color: #b9dfc6; color: #14592d; } :root[data-theme="dark"] .fr-v2 .fr-tag.mem { background: #16301f; border-color: #24503a; color: #9be7a8; }
+    /* 11 Dec 2026 (Tate): the family page, redone (famLayout) */
+    #famWrap .fv { display: flex; flex-direction: column; gap: 14px; margin-top: 4px; }
+    #famWrap .fv-hero { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; align-items: start; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 18px; }
+    #famWrap .fv-av { width: 60px; height: 60px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 800; font-size: 22px; grid-row: span 2; }
+    #famWrap .fv-who h2 { margin: 0; font-size: 26px; line-height: 1.15; letter-spacing: -.01em; }
+    #famWrap .fv-also { margin: 3px 0 0; color: var(--ink-3); font-size: 13.5px; }
+    #famWrap .fv-meta { margin: 6px 0 0; display: flex; flex-wrap: wrap; gap: 4px 8px; font-size: 14.5px; color: var(--ink-2); } #famWrap .fv-meta i { color: var(--ink-3); font-style: normal; }
+    #famWrap .fv-meta a { color: var(--ink-2); text-decoration: none; border-bottom: 1px dotted var(--line-2); } #famWrap .fv-meta a:hover { color: var(--green); }
+    #famWrap .fv-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    #famWrap .fv-chip { font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 99px; background: var(--panel-2); border: 1px solid var(--line-2); color: var(--ink-2); white-space: nowrap; }
+    #famWrap .fv-chip.fvc-mem { background: #e5f4ea; border-color: #b9dfc6; color: #14592d; } #famWrap .fv-chip.fvc-trial { background: #fff6cc; border-color: #f1dc8a; color: #7a5d00; }
+    #famWrap .fv-chip.fvc-hold { background: #efe9ff; border-color: #d6cbff; color: #4b2fa8; } #famWrap .fv-chip.fvc-cx { background: #fdecea; border-color: #f3c0b9; color: #a3271a; }
+    #famWrap .fv-chip.fvc-saved { background: #e5f4ea; border-color: #b9dfc6; color: #14592d; } #famWrap .fv-chip.fvc-id { font-weight: 600; font-variant-numeric: tabular-nums; }
+    :root[data-theme="dark"] #famWrap .fv-chip.fvc-mem, :root[data-theme="dark"] #famWrap .fv-chip.fvc-saved { background: #16301f; border-color: #24503a; color: #9be7a8; }
+    :root[data-theme="dark"] #famWrap .fv-chip.fvc-trial { background: #3a3212; border-color: #5a4a12; color: #ffd200; } :root[data-theme="dark"] #famWrap .fv-chip.fvc-hold { background: #2b2340; border-color: #43376a; color: #cdbcff; }
+    :root[data-theme="dark"] #famWrap .fv-chip.fvc-cx { background: #3a1d17; border-color: #5b2a22; color: #ffb4a8; }
+    #famWrap .fv-contact { grid-column: 2; display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+    #famWrap .fv-btn { display: inline-flex; align-items: center; min-height: 38px; padding: 0 16px; border-radius: 10px; border: 1px solid var(--line-2); background: var(--panel-2); color: var(--ink) !important; font-weight: 600; font-size: 14px; text-decoration: none; }
+    #famWrap .fv-btn.go { background: var(--green); border-color: var(--green); color: #fff !important; } #famWrap .fv-btn:hover { border-color: var(--green); }
+    #famWrap .fv-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+    #famWrap .fv-tile { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; min-width: 0; }
+    #famWrap .fv-tile small { display: block; color: var(--ink-3); font-size: 12px; font-weight: 600; } #famWrap .fv-tile b { display: block; font-size: 17px; margin-top: 2px; }
+    #famWrap .fv-tile span { display: block; color: var(--ink-3); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #famWrap .fv-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+    #famWrap .fv-act { display: inline-flex; align-items: center; min-height: 38px; padding: 0 14px; border-radius: 10px; border: 1px dashed var(--line-2); background: transparent; color: var(--ink-2) !important; font-weight: 600; font-size: 13.5px; text-decoration: none; }
+    #famWrap .fv-act:hover { border-style: solid; border-color: var(--ink-3); color: var(--ink) !important; }
+    #famWrap .fv-tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); overflow-x: auto; position: sticky; top: 0; z-index: 2; background: var(--bg); scrollbar-width: none; }
+    #famWrap .fv-tabs button { border: 0; background: none; padding: 10px 14px; font-weight: 600; color: var(--ink-3); border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; }
+    #famWrap .fv-tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--green); }
+    #famWrap .fv-tabs em { font-style: normal; font-size: 12px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 99px; padding: 0 7px; margin-left: 4px; color: var(--ink-3); }
+    #famWrap .fv-p { display: flex; flex-direction: column; gap: 14px; } #famWrap .fv-p > * { margin-top: 0 !important; margin-bottom: 0 !important; }
+    #famWrap .fv-card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; }
+    #famWrap .fv-card h3 { margin: 0 0 10px; font-size: 13px; font-weight: 700; color: var(--ink-3); }
+    #famWrap .fv-next .fx-next { margin: 0; } #famWrap .fv-next .fx-next b { display: block; margin-bottom: 2px; } #famWrap .fv-chip { display: inline-block; }
+    #famWrap .fv-p > .fw-card, #famWrap .fv-p > .fx-note { padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); }
+    #famWrap .fv-btn { white-space: nowrap; } #famWrap .fv-next .fx-acts { margin-top: 10px; }
+    #famWrap .fv-kgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
+    #famWrap .fv-kid { display: flex; gap: 12px; align-items: flex-start; border: 1px solid var(--line); border-left: 5px solid var(--belt); border-radius: 12px; padding: 10px 12px; background: var(--panel-2); min-width: 0; }
+    #famWrap .fv-kid b { font-size: 15.5px; } #famWrap .fv-kid small { color: var(--ink-3); } #famWrap .fv-kid p { margin: 2px 0 0; font-size: 13.5px; }
+    #famWrap .fv-kid .ama-ph { flex: none; } #famWrap .fv-dim { color: var(--ink-3); } #famWrap .fv-cold { color: var(--err); font-weight: 600; }
+    #famWrap .fv .fw-card { border-radius: 14px; } #famWrap .fv .fw-ev { padding: 10px 0; }
+    #famWrap .fv .fam-form { margin: 0 !important; }
+    @media (max-width: 640px) { #famWrap .fv-hero { grid-template-columns: 1fr; padding: 14px; } #famWrap .fv-av { width: 48px; height: 48px; font-size: 18px; grid-row: auto; }
+      #famWrap .fv-contact { grid-column: 1; } #famWrap .fv-contact .fv-btn { flex: 1 1 auto; justify-content: center; padding: 0 10px; } #famWrap .fv-who h2 { font-size: 22px; }
+      #famWrap .fv-tiles { grid-template-columns: 1fr 1fr; } #famWrap .fv-tabs button { padding: 10px 10px; } }
     @media (min-width: 1100px) { #famWrap .fw-grid > div:first-child { flex: 1 1 420px !important; } #famWrap .fw-grid > .fw-card:last-child { flex: 1.4 1 520px !important; } }
     #famWrap:not(.fw-page) { background: var(--bg) !important; color: var(--ink); } /* 9 Dec 2026 (Mark): the family card opened over a screen uses AMA OS colours (light or dark), not the hub's black */
     .sd-find { padding: 0 12px 6px; } .sd-find input { width: 100%; padding: 8px 10px; border-radius: 9px; font-size: 13px; }
@@ -470,6 +535,7 @@
       <section id="tabEpb" hidden></section>
       <section id="tabPay" hidden></section>
       <section id="tabHolds" hidden></section>
+      <section id="tabMc" hidden></section>
       <section id="tabCx" hidden></section>
       <section id="tabClose" hidden></section>
       <section id="tabFollow" hidden></section>
@@ -589,7 +655,7 @@
     var I = {
       myday: { l: 'My Day', h: '#myday', os2: 'myday' }, today: { l: 'Today\'s trials', os: 'today' }, check: { l: 'After-trial check', h: '#check', os2: 'checkday' }, appr: { l: 'Approvals', h: '', os2: 'approvals' },
       book: { l: 'Book a trial', h: '#book', os2: 'book' }, trials: { l: 'Trials', os: 'list:followup', os2: 'follow2', n: 'trials' }, close: { l: 'Close the sale', os: 'list:close', os2: 'close2' }, newmem: { l: 'New members', os: 'list:newmembers', os2: 'newmem2', n: 'newmem' }, referrals: { l: 'Referrals', h: '#referrals', os2: 'referrals' },
-      absent: { l: 'Absent follow-up', os: 'list:absent', os2: 'absent2', n: 'absent' }, requests: { l: 'Requests to log', h: '#cxlist', os2: 'requests' }, holds: { l: 'Holds', os: 'list:holds', os2: 'holds2', n: 'holds' }, cancels: { l: 'Cancels', os: 'list:cancels', os2: 'cancels2', n: 'cancels' }, absvideo: { l: 'Absentee videos', h: '#absvideo', os2: 'absvideo' },
+      absent: { l: 'Absent follow-up', os: 'list:absent', os2: 'absent2', n: 'absent' }, requests: { l: 'Requests to log', h: '#cxlist', os2: 'requests' }, holds: { l: 'Holds', os: 'list:holds', os2: 'holds2', n: 'holds' }, cancels: { l: 'Cancels', os: 'list:cancels', os2: 'cancels2', n: 'cancels' }, changes: { l: 'Membership changes', os: 'mc2', os2: 'mc2' }, absvideo: { l: 'Absentee videos', h: '#absvideo', os2: 'absvideo' },
       attendance: { l: 'Live attendance', h: '#attendance', os2: 'liveatt' }, grading: { l: 'Gradings', os: 'list:grading', os2: 'grading2' }, parties: { l: 'Birthday parties', h: '#parties', os2: 'parties' }, camp: { l: 'Holiday camp', h: '#camp', os2: 'camp' }, evcal: { l: 'Events calendar', os: 'evcal', can: function () { return perm('evcal'); } }, privates: { l: 'Private lessons', h: '', os2: 'privates' }, shop: { l: 'Shop and stock', h: '#stock', os2: 'stock' },
       ihub: { l: 'Instructor Hub', h: '', os2: 'ihub' }, revcal: { l: 'My review calendar', h: '', os2: 'revcal' }, playbook: { l: 'AMA Playbook', os: 'playbook' }, clock: { l: 'Clock on (Deputy)', x: 'https://748e6a11114707.au.deputy.com' }, shifts: { l: 'Extra shifts', h: '#shifts', os2: 'shifts' }, efc: { l: 'Log into EFC', x: 'https://app.efcaquila.net' }, ghl: { l: 'Log into GHL', x: 'https://app.gohighlevel.com/' },
       pay: { l: 'Roster, leave and pay', h: '', os2: 'pay', can: function () { return perm('pay'); } }, epb: { l: 'Employment packs', h: '', os2: 'epb', can: function () { return perm('mgmt'); } }, printreq: { l: 'Print requests', h: '#printreq', os2: 'printreq' }, hubreq: { l: 'Hub change requests', h: '#hubreq', os2: 'hubreq' }, printreq: { l: 'Print requests', h: '#printreq', os2: 'printreq' }, toolkit: { l: 'AMA Toolkit', x: 'https://app.train-ama.com' },
@@ -599,12 +665,12 @@
       staffcfg: { l: 'Staff settings', fn: 'AMA_STAFFCFG_OPEN', can: isMgmt }, partners: { l: 'Partners', fn: 'AMA_PARTNERS_OPEN', can: isMgmt }, pno: { l: 'Parents\' Night Out', fn: 'AMA_PNO_OPEN', can: isMgmt }, cgd: { l: 'Christmas grading day', fn: 'AMA_CGD_OPEN', can: isMgmt },
       updates: { l: 'Staff updates', fn: 'AMA_UPD_OPEN', can: function () { return perm('updates'); } }, moves: { l: 'Upgrades and downgrades', fn: 'AMA_MOVES_OPEN', can: function () { return perm('moves'); } },
       gnums: { l: 'Grading numbers', fn: 'AMA_GNUMS_OPEN', can: isMgmt }, family: { l: 'Find a family', os: 'find' },
-      stars: { l: 'AMA Stars', h: '', os2: 'stars', can: isMgmt }, mhub: { l: 'Member Hub', h: '', fn: 'AMA_MHUB_OPEN', can: isMgmt }, conns: { l: 'Connections', os: 'conns', can: isMgmt }, access: { l: 'Staff access', os: 'access' }, replace: { l: 'Replacements', os: 'replace' }, ckadmin: { l: 'Check-in tablets', os: 'ckadmin' }, mhadmin: { l: 'Member Hub admin', os: 'mhadmin' }, email: { l: 'Email', os: 'email', n: 'email', can: function () { var n = String((ME && ME.name) || ''); return /^(mark|tate)\b/i.test(n) || (EMAIL_ALL && ME && /^(owner|full|admin|junior)$/.test(String(ME.role || ''))); } }, speed: { l: 'Speed check', os: 'speed', can: function () { return /^(mark|tate)\b/i.test(String((ME && ME.name) || '')); } }, emtpl: { l: 'Email templates', os: 'emtpl', can: function () { return /^(mark|tate|sarah|hakan|busra|ridvan)\b/i.test(String((ME && ME.name) || '')); } }, smsf: { l: 'SMS features', os: 'smsf', can: function () { return /^(mark|tate|sarah|hakan|busra|ridvan)\b/i.test(String((ME && ME.name) || '')); } }, review: { l: 'Staff reviews (preview)', os: 'review', can: function () { return /^(mark|tate|sarah)\b/i.test(String((ME && ME.name) || '')); } }, onb: { l: 'Staff onboarding (preview)', os: 'onb', can: function () { return /^(mark|tate)\b/i.test(String((ME && ME.name) || '')) || perm('s.onb'); } }, curr: { l: 'Curriculum (preview)', os: 'curr', can: function () { return /^(mark|tate)\b/i.test(String((ME && ME.name) || '')) || perm('s.curr'); } }, control: { l: 'Control (screens)', os: 'control' }, autos: { l: 'Automations', os: 'autos', can: isMgmt }
+      stars: { l: 'AMA Stars', h: '', os2: 'stars', can: isMgmt }, mhub: { l: 'Member Hub', h: '', fn: 'AMA_MHUB_OPEN', can: isMgmt }, conns: { l: 'Connections', os: 'conns', can: isMgmt }, access: { l: 'Staff access', os: 'access' }, replace: { l: 'Replacements', os: 'replace' }, ckadmin: { l: 'Check-in tablets', os: 'ckadmin' }, mhadmin: { l: 'Member Hub admin', os: 'mhadmin' }, email: { l: 'Email', os: 'email', n: 'email', can: function () { var n = String((ME && ME.name) || ''); return /^(mark|tate)\b/i.test(n) || perm('s.email'); } }, speed: { l: 'Speed check', os: 'speed', can: function () { return /^(mark|tate)\b/i.test(String((ME && ME.name) || '')); } }, emtpl: { l: 'Email templates', os: 'emtpl', can: function () { return /^(mark|tate|sarah|hakan|busra|ridvan)\b/i.test(String((ME && ME.name) || '')); } }, smsf: { l: 'SMS features', os: 'smsf', can: function () { return /^(mark|tate|sarah|hakan|busra|ridvan)\b/i.test(String((ME && ME.name) || '')); } }, review: { l: 'Staff reviews (preview)', os: 'review', can: function () { return /^(mark|tate|sarah)\b/i.test(String((ME && ME.name) || '')); } }, onb: { l: 'Staff onboarding (preview)', os: 'onb', can: function () { return /^(mark|tate)\b/i.test(String((ME && ME.name) || '')) || perm('s.onb'); } }, curr: { l: 'Curriculum (preview)', os: 'curr', can: function () { return /^(mark|tate)\b/i.test(String((ME && ME.name) || '')) || perm('s.curr'); } }, control: { l: 'Control (screens)', os: 'control' }, autos: { l: 'Automations', os: 'autos', can: isMgmt }
     };
     /* 8 Dec 2026 (Tate): the menu, in the same groups as the screen permissions (SCREENS in _shared/amaos.ts). A '-' entry is a small sub-heading.
        Links open other systems in a new tab and sit as a row at the bottom. */
     var GROUPS = [['My work', ['myday', 'email', 'today', 'check', 'appr']],
-      ['Families', ['-Join', 'family', 'book', 'trials', 'close', 'newmem', 'referrals', '-Keep', 'absent', 'requests', 'holds', 'cancels', 'absvideo']],
+      ['Families', ['-Join', 'family', 'book', 'trials', 'close', 'newmem', 'referrals', '-Keep', 'absent', 'requests', 'holds', 'cancels', 'changes', 'absvideo']],
       ['Classes', ['attendance', 'grading', 'promos', 'ldg', 'prep', 'prepday', 'privates', 'shop']],
       ['Events', ['parties', 'camp', 'evcal', 'pno', 'cgd']],
       ['Team', ['ihub', 'revcal', 'playbook', 'shifts', 'updates', 'hubreq', 'printreq']],
@@ -621,7 +687,7 @@
       junior: ['myday', 'today', 'check', 'book', 'trials', 'close', 'newmem', 'referrals', 'family', 'attendance', 'absvideo', 'promos', 'shop', 'ihub', 'revcal', 'playbook', 'clock', 'shifts', 'efc', 'ghl', 'hubreq', 'printreq', 'toolkit']
     };
     function hubRoleKey() { var r = String((window.AMA_HUB_USER && window.AMA_HUB_USER.role) || '').toLowerCase(); return r === 'instructor' ? 'instructor' : r === 'junior' ? 'junior' : ''; }
-    function roleSees(id) { return id === 'access' ? perm('access') : perm('s.' + id); } // 8 Dec 2026 (Tate): each screen is a permission now (filled from the hub role's menu)
+    function roleSees(id) { return id === 'access' ? perm('access') : id === 'changes' ? (perm('s.changes') || perm('s.holds') || perm('s.cancels')) : perm('s.' + id); } // 8 Dec 2026 (Tate): each screen is a permission now (filled from the hub role's menu)
     var CUR = 'home';
     /* 8 Dec 2026 (Tate): the address shows where you are, so a reload opens the same place and a link can be shared:
        #/<screen>[/<hub pop-up screen>][?<tab>=<choice>&...], e.g. #/camp?camp=helpers. Opening a screen adds a history step (Back works);
@@ -677,7 +743,9 @@
     var HUB_HASH = { check: 'check', followup: 'trials', cxlist: 'requests', holdlist: 'holds', referrals: 'referrals', close: 'close', mgmt: 'mgmtd', absent: 'absent',
       absvideo: 'absvideo', newmem: 'newmem', grading: 'grading', myday: 'myday', book: 'book', shifts: 'shifts', retention: 'retention', sales: 'sales', marketing: 'marketing' };
     document.addEventListener('click', function (e) {
-      var a = e.target.closest && e.target.closest('a[href^="#"]'); if (!a) return; var h = a.getAttribute('href'); if (!/^#[a-z]+$/.test(h)) return;
+      var a = e.target.closest && e.target.closest('a[href^="#"]'); if (!a) return; var h = a.getAttribute('href');
+      var rb = /^#book\/e\/([^/]+)(?:\/([^/]*))?$/.exec(h); if (rb) { e.preventDefault(); var fw0 = document.getElementById('famWrap'); if (fw0) fw0.style.display = 'none'; window.AMAOS_REBOOK(decodeURIComponent(rb[1]), rb[2] ? decodeURIComponent(rb[2]) : ''); return; } // 11 Dec 2026: Rebook trial
+      if (!/^#[a-z]+$/.test(h)) return;
       var k = h.slice(1), id = HUB_HASH[k] || Object.keys(I).filter(function (i) { return I[i].h === h; })[0];
       e.preventDefault(); var fw = document.getElementById('famWrap'); if (fw) fw.style.display = 'none';
       if (id && roleSees(id)) { OS_PLACE.fn = ''; osOpen(id); osPlaceSave(); }
@@ -714,7 +782,7 @@
       if (lk && view !== lk && view !== 'control' && !go._lk) { go._lk = 1; try { ctlOpen(lk); } finally { go._lk = 0; } return; }
       if (DJ && DJ.me && DJ.me.hub) { if (view === 'list:holds') view = 'holds2'; if (view === 'list:cancels') view = 'cancels2'; if (view === 'list:close') view = 'close2'; if (view === 'list:followup') view = 'follow2'; if (view === 'list:newmembers') view = 'newmem2'; if (view === 'list:absent') view = 'absent2'; if (view === 'list:grading') view = 'grading2'; }
       CUR = view; OS_PLACE.fn = ''; document.body.classList.remove('menu');
-      ['tabDash', 'tabMgmt', 'tabList', 'tabFind', 'tabHub', 'tabConn', 'tabAuto', 'tabPk', 'tabAppr', 'tabDay', 'tabChk', 'tabReq', 'tabBook', 'tabHreq', 'tabShift', 'tabFp', 'tabStars', 'tabAv', 'tabLa', 'tabRef', 'tabParty', 'tabPv', 'tabCamp', 'tabEfc', 'tabPrint', 'tabStock', 'tabSec', 'tabPb', 'tabIh', 'tabRc', 'tabSq', 'tabEpb', 'tabPay', 'tabHolds', 'tabCx', 'tabClose', 'tabFollow', 'tabNm', 'tabAbs', 'tabGr', 'tabEvc', 'tabAccess', 'tabTest', 'tabCkA', 'tabRepl', 'tabMhA', 'tabCtl', 'tabCur', 'tabOnb', 'tabRev', 'tabSmsf', 'tabEmail', 'tabEmtpl', 'tabSpeed'].forEach(function (t) { $(t).hidden = true; });
+      ['tabDash', 'tabMgmt', 'tabList', 'tabFind', 'tabHub', 'tabConn', 'tabAuto', 'tabPk', 'tabAppr', 'tabDay', 'tabChk', 'tabReq', 'tabBook', 'tabHreq', 'tabShift', 'tabFp', 'tabStars', 'tabAv', 'tabLa', 'tabRef', 'tabParty', 'tabPv', 'tabCamp', 'tabEfc', 'tabPrint', 'tabStock', 'tabSec', 'tabPb', 'tabIh', 'tabRc', 'tabSq', 'tabEpb', 'tabPay', 'tabHolds', 'tabMc', 'tabCx', 'tabClose', 'tabFollow', 'tabNm', 'tabAbs', 'tabGr', 'tabEvc', 'tabAccess', 'tabTest', 'tabCkA', 'tabRepl', 'tabMhA', 'tabCtl', 'tabCur', 'tabOnb', 'tabRev', 'tabSmsf', 'tabEmail', 'tabEmtpl', 'tabSpeed'].forEach(function (t) { $(t).hidden = true; });
       if (view === 'home' || view === 'today') { $('tabDash').hidden = false; if (view === 'today') setTimeout(function () { var b = $('osTrialsBox'); if (b) b.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 50); else window.scrollTo(0, 0); }
       else if (view === 'mgmt') { $('tabMgmt').hidden = false; window.scrollTo(0, 0); }
       else if (view === 'find') { $('tabFind').hidden = false; famRoute(); window.scrollTo(0, 0); }
@@ -728,6 +796,7 @@
       else if (view === 'epb') { $('tabEpb').hidden = false; loadEpb(); window.scrollTo(0, 0); }
       else if (view === 'pay') { $('tabPay').hidden = false; loadPay(); window.scrollTo(0, 0); }
       else if (view === 'holds2') { $('tabHolds').hidden = false; loadHolds(); window.scrollTo(0, 0); }
+      else if (view === 'mc2') { $('tabMc').hidden = false; loadMc(); window.scrollTo(0, 0); }
       else if (view === 'cancels2') { $('tabCx').hidden = false; loadCx(); window.scrollTo(0, 0); }
       else if (view === 'close2') { $('tabClose').hidden = false; loadClose(); window.scrollTo(0, 0); }
       else if (view === 'follow2') { $('tabFollow').hidden = false; loadFollow(); window.scrollTo(0, 0); }
@@ -770,7 +839,7 @@
       navBuild(); osPlaceSave();
     }
     function hubCard(id) {
-      var x = I[id]; CUR = 'hub:' + id; OS_PLACE.fn = ''; ['tabDash', 'tabMgmt', 'tabList', 'tabFind', 'tabConn', 'tabAuto', 'tabPk', 'tabAppr', 'tabDay', 'tabChk', 'tabReq', 'tabBook', 'tabHreq', 'tabShift', 'tabFp', 'tabStars', 'tabAv', 'tabLa', 'tabRef', 'tabParty', 'tabPv', 'tabCamp', 'tabEfc', 'tabPrint', 'tabStock', 'tabSec', 'tabPb', 'tabIh', 'tabRc', 'tabSq', 'tabEpb', 'tabPay', 'tabHolds', 'tabCx', 'tabClose', 'tabFollow', 'tabNm', 'tabAbs', 'tabGr', 'tabEvc', 'tabAccess', 'tabTest', 'tabCkA', 'tabRepl', 'tabMhA', 'tabCtl', 'tabCur', 'tabOnb', 'tabRev', 'tabSmsf', 'tabEmail', 'tabEmtpl', 'tabSpeed'].forEach(function (t) { $(t).hidden = true; }); $('tabHub').hidden = false; document.body.classList.remove('menu');
+      var x = I[id]; CUR = 'hub:' + id; OS_PLACE.fn = ''; ['tabDash', 'tabMgmt', 'tabList', 'tabFind', 'tabConn', 'tabAuto', 'tabPk', 'tabAppr', 'tabDay', 'tabChk', 'tabReq', 'tabBook', 'tabHreq', 'tabShift', 'tabFp', 'tabStars', 'tabAv', 'tabLa', 'tabRef', 'tabParty', 'tabPv', 'tabCamp', 'tabEfc', 'tabPrint', 'tabStock', 'tabSec', 'tabPb', 'tabIh', 'tabRc', 'tabSq', 'tabEpb', 'tabPay', 'tabHolds', 'tabMc', 'tabCx', 'tabClose', 'tabFollow', 'tabNm', 'tabAbs', 'tabGr', 'tabEvc', 'tabAccess', 'tabTest', 'tabCkA', 'tabRepl', 'tabMhA', 'tabCtl', 'tabCur', 'tabOnb', 'tabRev', 'tabSmsf', 'tabEmail', 'tabEmtpl', 'tabSpeed'].forEach(function (t) { $(t).hidden = true; }); $('tabHub').hidden = false; document.body.classList.remove('menu');
       $('tabHub').innerHTML = '<h2 class="sec">' + esc(x.l) + '</h2><div class="box hubcard"><p>This part hasn\'t moved to AMA OS yet, so it still lives in the hub. Nothing is lost: use it in the hub as normal.</p><a class="btn" href="' + HUB_URL + (x.h || '') + '" target="_blank" rel="noopener">Open ' + esc(x.l) + ' in the hub</a></div>';
       navBuild(); window.scrollTo(0, 0); osPlaceSave();
     }
@@ -855,7 +924,7 @@
       }).catch(function () { el.innerHTML = '<h2 class="sec">Automations</h2><p class="msg err">Could not reach AMA OS. Please try again.</p>'; });
     }
     /* 8 Dec 2026 (Tate): Staff access. Everyone's AMA OS permissions as switches, like the Toolkit's staff logins page. Needs 'access'.
-       Admin covers everything. A switch saves at once (ama_os.permissions) and is logged. Bianca can't be given anything new (Mark).
+       Admin covers everything. A switch saves at once (ama_os.permissions) and is logged.
        Also: who can sign in to AMA OS, and each person's Toolkit permissions, read and saved through the Toolkit's own staff function
        (its rules apply: Toolkit Staff admins only, only the owner makes admins, you can only give what you have). */
     var ACC = { q: '', open: '' };
@@ -2396,44 +2465,98 @@
     document.addEventListener('click', function (e) { var a = e.target.closest && e.target.closest('[data-agr]'); if (!a) return; e.preventDefault();
       var w = window.open('', '_blank'); api('amaos-dash', { act: 'agreement', path: a.getAttribute('data-agr') }).then(function (r) { if (r && r.ok) { if (w) w.location = r.url; else location.href = r.url; } else { if (w) w.close(); alert((r && r.error) || 'Could not open the agreement.'); } }); });
     /* 11 Dec 2026 (Mark): the hold request form inside AMA OS (was the GHL membership-freeze page). Inside the terms (sick or injured,
-       up to 6 weeks) it goes straight to the family to sign; anything else goes to the people on 'A hold outside the terms needs approving'. */
+       up to 6 weeks) it goes straight to the family to sign; anything else goes to the people on 'A hold outside the terms needs approving'.
+       11 Dec 2026 (Tate): rebuilt for staff. Find the family in EFC first (name, mobile, or paste the EFC profile link or reference):
+       parent, mobile, email, school, students, next payment and earlier holds fill in. Reason, school and length are taps; the terms
+       check shows as you go. Same fields go to holdnew as before. */
     function holdForm(pre) {
-      pre = pre || {}; var box = $('hfBox'); if (!box) return;
-      var today = new Date(), ymd = function (d) { return d.toISOString().slice(0, 10); };
-      var F = function (id, label, type, extra) { return '<label class="f" for="' + id + '" style="display:block;font-weight:600;margin:10px 0 4px">' + label + '</label>' + (type === 'area' ? '<textarea id="' + id + '" rows="3" style="width:100%">' + esc(pre[id] || '') + '</textarea>' : '<input id="' + id + '" type="' + (type || 'text') + '" value="' + esc(pre[id] || '') + '" style="width:100%"' + (extra || '') + '>'); };
-      box.innerHTML = '<div class="box" style="margin:8px 0">' +
-        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:0 12px">' + F('hfFirst', 'Parent first name') + F('hfLast', 'Parent last name') + F('hfMobile', 'Mobile', 'tel') + F('hfEmail', 'Email', 'email') + '</div>' +
-        F('hfKids', 'Students (first and last names)') +
-        '<label style="display:block;font-weight:600;margin:10px 0 4px">School</label><select id="hfLoc" style="width:100%">' + ['', 'Marrickville', 'Sydenham', 'Concord', 'Auburn', 'Sylvania'].map(function (x) { return '<option' + (pre.hfLoc === x ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select>' +
-        '<label style="display:block;font-weight:600;margin:10px 0 4px">Why do they want to pause?</label><select id="hfWhy" style="width:100%"><option value="">Choose</option><option value="medical">Sick or injured</option><option value="travel">Going away</option><option value="other">Something else</option></select>' +
-        '<div id="hfMed" hidden>' + F('hfCond', 'Injury or illness') + '<label style="display:block;font-weight:600;margin:10px 0 4px">Medical certificate</label><select id="hfCert" style="width:100%"><option value="received">Received</option><option value="tofollow">To follow (before the hold starts)</option></select></div>' +
+      pre = pre || {}; var box = pre.box || $('hfBox'); if (!box) return; if (pre.box && $('hfBox')) $('hfBox').innerHTML = '';
+      var pad = function (n) { return (n < 10 ? '0' : '') + n; }, ymd = function (d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
+      var parse = function (s) { var p = String(s || '').split('-'); return p.length === 3 ? new Date(+p[0], +p[1] - 1, +p[2]) : null; };
+      var addD = function (s, n) { var d = parse(s); if (!d) return ''; d.setDate(d.getDate() + n); return ymd(d); };
+      var nice = function (s) { var d = parse(s); return d ? d.toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) : ''; };
+      var today = ymd(new Date()), HF = { fam: null, kids: [], weeks: 0 };
+      var lab = function (t, id) { return '<label class="hf-l"' + (id ? ' for="' + id + '"' : '') + '>' + t + '</label>'; };
+      var F = function (id, label, type, extra) { return lab(label, id) + (type === 'area' ? '<textarea id="' + id + '" rows="3">' + esc(pre[id] || '') + '</textarea>' : '<input id="' + id + '" type="' + (type || 'text') + '" value="' + esc(pre[id] || '') + '"' + (extra || '') + '>'); };
+      var pick = function (id, opts) { return '<div class="hf-pick" data-for="' + id + '">' + opts.map(function (o) { return '<button type="button" data-v="' + esc(o[0]) + '" aria-pressed="false">' + o[1] + (o[2] ? '<small>' + o[2] + '</small>' : '') + '</button>'; }).join('') + '</div><input type="hidden" id="' + id + '" value="">'; };
+      box.innerHTML = '<div class="box hf">' +
+        '<div class="hf-step"><h3><span>1</span>Find the family in EFC</h3>' +
+        '<input id="hfFind" type="search" autocomplete="off" placeholder="Student or parent name, mobile, or paste the EFC profile link">' +
+        '<p class="tsum" id="hfFindMsg" style="margin:6px 0 0">Fills in the parent, students, school, next payment and earlier holds from EFC.</p><div id="hfRes"></div><div id="hfFam"></div>' +
+        '<details id="hfMan"' + (pre.hfMobile ? ' open' : '') + '><summary>Family details' + (pre.hfMobile ? '' : ' (fill in by hand)') + '</summary>' +
+        '<div class="hf-2">' + F('hfFirst', 'Parent first name') + F('hfLast', 'Parent last name') + F('hfMobile', 'Mobile', 'tel') + F('hfEmail', 'Email', 'email') + '</div>' +
+        F('hfKids', 'Students (first and last names)') + '</details></div>' +
+        '<div class="hf-step"><h3><span>2</span>School</h3>' + pick('hfLoc', ['Marrickville', 'Sydenham', 'Concord', 'Auburn', 'Sylvania'].map(function (x) { return [x, x]; })) + '</div>' +
+        '<div class="hf-step"><h3><span>3</span>Why do they want to pause?</h3>' + pick('hfWhy', [['medical', 'Sick or injured', 'Up to 6 weeks is inside the terms'], ['travel', 'Going away', 'Needs approval'], ['other', 'Something else', 'Needs approval']]) +
+        '<div id="hfMed" hidden><div class="hf-2">' + F('hfCond', 'Injury or illness') + '<div>' + lab('Medical certificate', 'hfCert') + '<select id="hfCert"><option value="received">Received</option><option value="tofollow">To follow (before the hold starts)</option></select></div></div></div>' +
         '<div id="hfOth" hidden>' + F('hfOther', 'What is the reason?') + '</div>' +
         F('hfWords', 'What the family told you, in their words', 'area') + F('hfOffered', 'What you offered instead (make-up classes, watching class, a later start...)') +
-        '<label style="display:flex;gap:8px;align-items:center;margin:10px 0"><input type="checkbox" id="hfSaved"> They took the make-up classes instead, so no hold is needed (it is just recorded)</label>' +
-        '<div id="hfDates"><div style="display:grid;grid-template-columns:1fr 1fr;gap:0 12px">' + F('hfStart', 'Hold starts', 'date', ' min="' + ymd(today) + '"') + F('hfEnd', 'Back (billing restarts)', 'date', ' min="' + ymd(today) + '"') + '</div>' +
-        F('hfDebit', 'Their next payment date (from EFC)', 'date') + F('hfPrior', 'Holds they have had before (or "None")') + '</div>' +
-        F('hfNotes', 'Notes for Mark and Sarah (optional)', 'area') +
-        '<p class="note" id="hfTerms" style="margin-top:10px"></p><button type="button" class="btn" id="hfGo" style="width:auto;padding:9px 18px">Save the hold request</button> <button type="button" class="chip" id="hfX">Cancel</button><p class="msg" id="hfMsg"></p></div>';
+        '<label class="hf-ck"><input type="checkbox" id="hfSaved"> They took the make-up classes instead, so no hold is needed (it is just recorded)</label></div>' +
+        '<div class="hf-step" id="hfDates"><h3><span>4</span>Dates</h3><div class="hf-2"><div>' + F('hfStart', 'Hold starts', 'date', ' min="' + today + '"') + '<div class="chips hf-q" id="hfSq"></div></div><div>' + F('hfEnd', 'Back (billing restarts)', 'date', ' min="' + today + '"') +
+        '<div class="chips hf-q">' + [1, 2, 3, 4, 6, 8].map(function (n) { return '<button type="button" class="chip" data-wk="' + n + '">' + n + ' wk' + (n > 1 ? 's' : '') + '</button>'; }).join('') + '</div></div></div>' +
+        '<p class="hf-len" id="hfLen"></p><div class="hf-2">' + F('hfDebit', 'Their next payment date (from EFC)', 'date') + F('hfPrior', 'Holds they have had before (or "None")') + '</div></div>' +
+        '<div class="hf-step"><h3><span>5</span>Anything else</h3>' + F('hfNotes', 'Notes for Mark and Sarah (optional)', 'area') + '</div>' +
+        '<div class="hf-foot"><div id="hfTerms" class="hf-terms"></div><div><button type="button" class="btn" id="hfGo">Save the hold request</button> <button type="button" class="chip" id="hfX">Cancel</button></div><p class="msg" id="hfMsg"></p></div></div>';
       var v = function (id) { var e = $(id); return e ? String(e.value || '').trim() : ''; };
+      var setPick = function (id, val) { $(id).value = val || ''; Array.prototype.forEach.call(box.querySelectorAll('.hf-pick[data-for="' + id + '"] button'), function (b) { b.setAttribute('aria-pressed', b.dataset.v === val ? 'true' : 'false'); }); };
       var calc = function () {
         var why = v('hfWhy'), saved = $('hfSaved').checked, s0 = v('hfStart'), e0 = v('hfEnd');
         $('hfMed').hidden = why !== 'medical'; $('hfOth').hidden = why !== 'other'; $('hfDates').hidden = saved;
-        var wks = s0 && e0 ? Math.round((new Date(e0) - new Date(s0)) / 864e5 / 7 * 10) / 10 : 0, meets = why === 'medical' && wks > 0 && wks <= 6;
+        var wks = s0 && e0 ? Math.round((parse(e0) - parse(s0)) / 864e5 / 7 * 10) / 10 : 0, meets = why === 'medical' && wks > 0 && wks <= 6;
         var why2 = why === 'travel' ? 'going away is not a freeze under the terms' : why === 'other' ? 'only injury or illness is a freeze under the terms' : why === 'medical' && wks > 6 ? wks + ' weeks is over the 6-week cap in the terms' : '';
-        $('hfTerms').innerHTML = saved ? 'This is only recorded. Nothing is sent to the family.' : !why || !wks ? '' : meets ? '<b>Inside the terms</b> (' + wks + ' weeks). The family is emailed the hold agreement to sign straight away.' : '<b>Outside the terms</b>: ' + esc(why2) + '. It goes for approval first; the family is emailed once it is approved.';
+        Array.prototype.forEach.call(box.querySelectorAll('[data-wk]'), function (b) { b.setAttribute('aria-pressed', s0 && e0 === addD(s0, 7 * b.dataset.wk) ? 'true' : 'false'); });
+        Array.prototype.forEach.call(box.querySelectorAll('[data-sd]'), function (b) { b.setAttribute('aria-pressed', s0 === b.dataset.sd ? 'true' : 'false'); });
+        $('hfLen').innerHTML = s0 && e0 ? (wks > 0 ? '<b>' + wks + ' week' + (wks === 1 ? '' : 's') + '</b>: paused from ' + esc(nice(s0)) + ', back and billing restarts ' + esc(nice(e0)) + '.' : '<span style="color:var(--err)">The hold must end after it starts.</span>') : '';
+        var t = $('hfTerms'); t.className = 'hf-terms' + (saved ? '' : !why || !wks ? '' : meets ? ' in' : ' out');
+        t.innerHTML = saved ? 'This is only recorded. Nothing is sent to the family.' : !why || !wks ? 'Choose the reason and dates to see whether this is inside the terms.' : meets ? '<b>Inside the terms</b> (' + wks + ' weeks). The family is emailed the hold agreement to sign straight away.' : '<b>Outside the terms</b>: ' + esc(why2) + '. It goes to Mark or Sarah to approve first; the family is emailed once it is approved.';
         return { wks: wks, meets: meets, why2: why2 };
       };
-      ['hfWhy', 'hfStart', 'hfEnd', 'hfSaved'].forEach(function (id) { $(id).onchange = calc; }); calc();
+      var startQuick = function () { var o = [[today, 'Today']], d = new Date(); d.setDate(d.getDate() + ((8 - d.getDay()) % 7 || 7)); o.push([ymd(d), 'Next Mon']); if (v('hfDebit') && v('hfDebit') >= today) o.push([v('hfDebit'), 'Next payment']);
+        $('hfSq').innerHTML = o.map(function (x) { return '<button type="button" class="chip" data-sd="' + x[0] + '">' + x[1] + '</button>'; }).join(''); calc(); };
+      var kidsText = function () { $('hfKids').value = HF.kids.filter(function (k) { return k.on; }).map(function (k) { return k.name; }).join(', '); };
+      var drawFam = function () { var f = HF.fam, el = $('hfFam'); if (!f) { el.innerHTML = ''; return; }
+        var recent = (f.prior || []).filter(function (p) { return p.end && p.end >= addD(today, -365); });
+        el.innerHTML = '<div class="hf-fam"><div class="hf-fh"><b>' + esc((f.first + ' ' + f.last).trim() || 'No parent name in EFC') + '</b><span class="chip">' + esc(f.school) + '</span></div>' +
+          '<p class="tsum">' + esc(f.mobile || 'no mobile') + ' · ' + esc(f.email || 'no email') + (f.nextInvoice ? ' · next payment ' + esc(nice(f.nextInvoice)) + (f.nextAmount ? ' ($' + esc(f.nextAmount) + ')' : '') : ' · no payment due in EFC') + (f.overdue ? ' · <b style="color:var(--err)">$' + esc(f.overdue) + ' overdue</b>' : '') + '</p>' +
+          '<p class="hf-l" style="margin-top:8px">Who is going on hold?</p><div class="chips">' + HF.kids.map(function (k, i) { return '<button type="button" class="chip" data-kid="' + i + '" aria-pressed="' + k.on + '">' + esc(k.name) + (k.groups ? ' <small>' + esc(k.groups) + '</small>' : '') + '</button>'; }).join('') + '</div>' +
+          (recent.length ? '<p class="hf-warn">Earlier hold' + (recent.length > 1 ? 's' : '') + ' in the last year: ' + recent.map(function (p) { return esc(p.id) + ' ' + esc(nice(p.start)) + ' to ' + esc(nice(p.end)) + (p.weeks ? ' (' + esc(p.weeks) + ' wks)' : ''); }).join('; ') + '</p>' : '') +
+          '<button type="button" class="chip" id="hfClear" style="margin-top:8px">Not them: search again</button></div>';
+        Array.prototype.forEach.call(el.querySelectorAll('[data-kid]'), function (b) { b.onclick = function () { var k = HF.kids[+b.dataset.kid]; k.on = !k.on; b.setAttribute('aria-pressed', k.on); kidsText(); }; });
+        $('hfClear').onclick = function () { HF.fam = null; drawFam(); $('hfFind').value = ''; $('hfFind').focus(); };
+      };
+      var useFam = function (f) { HF.fam = f; HF.kids = f.students.map(function (k) { return { name: k.name, groups: k.groups, on: f.students.some(function (x) { return x.picked; }) && f.students.length > 1 ? !!k.picked : true }; });
+        $('hfFirst').value = f.first; $('hfLast').value = f.last; $('hfMobile').value = f.mobile; $('hfEmail').value = f.email; kidsText();
+        if (f.school) setPick('hfLoc', f.school); if (f.nextInvoice) $('hfDebit').value = f.nextInvoice;
+        $('hfPrior').value = f.prior && f.prior.length ? f.prior.map(function (p) { return p.id + ': ' + nice(p.start) + ' to ' + nice(p.end) + (p.weeks ? ' (' + p.weeks + ' weeks)' : ''); }).join('; ') : 'None';
+        $('hfRes').innerHTML = ''; $('hfMan').open = false; $('hfMan').querySelector('summary').textContent = 'Family details (from EFC, tap to change)'; drawFam(); startQuick(); };
+      var seq = 0, find = function (q, auto) { var my = ++seq, m = $('hfFindMsg'); if (q.length < 3) { $('hfRes').innerHTML = ''; return; } m.textContent = 'Looking in EFC...';
+        hubAct({ kind: 'holdefc', q: q }).then(function (r) { if (my !== seq) return;
+          if (!r || !r.ok) { m.textContent = (r && r.error) || 'Could not look in EFC. Fill in the family by hand.'; $('hfMan').open = true; return; }
+          var it = r.items || []; m.textContent = it.length ? 'From EFC' + (r.at ? ', updated ' + new Date(r.at).toLocaleString('en-AU', { weekday: 'short', hour: 'numeric', minute: '2-digit' }) : '') + '. Tap the family.' : 'No one in EFC matches. Check the spelling, or fill the family in by hand.';
+          if (auto && it.length === 1) { useFam(it[0]); m.textContent = 'Filled in from EFC.'; return; }
+          $('hfRes').innerHTML = it.map(function (f, i) { return '<button type="button" class="hf-r" data-r="' + i + '"><b>' + esc((f.first + ' ' + f.last).trim() || '(no parent name)') + '</b> <span class="tsum">' + esc(f.schools.join(', ')) + ' · ' + esc(f.mobile || 'no mobile') + '</span><br>' + esc(f.students.map(function (k) { return k.name; }).join(', ')) + '</button>'; }).join('');
+          Array.prototype.forEach.call($('hfRes').querySelectorAll('[data-r]'), function (b) { b.onclick = function () { useFam(it[+b.dataset.r]); m.textContent = 'Filled in from EFC. Check the details below.'; }; });
+        }); };
+      var ft; $('hfFind').oninput = function () { clearTimeout(ft); var q = v('hfFind'); ft = setTimeout(function () { find(q); }, /^https?:|AU-\d/i.test(q) ? 0 : 350); };
+      Array.prototype.forEach.call(box.querySelectorAll('.hf-pick button'), function (b) { b.onclick = function () { setPick(b.parentNode.dataset.for, b.dataset.v); calc(); }; });
+      box.addEventListener('click', function (e) { var w = e.target.closest('[data-wk]'), sd = e.target.closest('[data-sd]');
+        if (sd) { $('hfStart').value = sd.dataset.sd; calc(); }
+        if (w) { if (!v('hfStart')) $('hfStart').value = today; $('hfEnd').value = addD(v('hfStart'), 7 * w.dataset.wk); calc(); } });
+      ['hfStart', 'hfEnd', 'hfSaved'].forEach(function (id) { $(id).onchange = calc; }); $('hfDebit').onchange = startQuick;
+      if (pre.hfLoc) setPick('hfLoc', pre.hfLoc); startQuick();
+      if (pre.hfMobile) { $('hfFind').value = pre.hfMobile; find(pre.hfMobile, true); } else setTimeout(function () { try { $('hfFind').focus(); } catch (e) {} }, 50);
       $('hfX').onclick = function () { box.innerHTML = ''; };
       $('hfGo').onclick = function () {
         var c = calc(), m = $('hfMsg'), saved = $('hfSaved').checked; m.className = 'msg err';
-        if (!v('hfFirst') || !v('hfLast')) { m.textContent = 'Add the parent\'s name.'; return; }
-        if (v('hfMobile').replace(/\D/g, '').length < 9) { m.textContent = 'Add their mobile.'; return; }
-        if (!v('hfKids')) { m.textContent = 'Add the students.'; return; }
-        if (!v('hfWhy')) { m.textContent = 'Choose why they want to pause.'; return; }
-        if (v('hfWords').length < 5) { m.textContent = 'Add what the family told you.'; return; }
-        if (!saved && (!c.wks || c.wks <= 0)) { m.textContent = 'Check the dates: the hold must end after it starts.'; return; }
-        if (!saved && !/@/.test(v('hfEmail'))) { m.textContent = 'Add their email: the agreement is emailed to them to sign.'; return; }
+        var need = function (t, open) { m.textContent = t; if (open) $('hfMan').open = true; };
+        if (!v('hfFirst') || !v('hfLast')) return need('Add the parent\'s name.', 1);
+        if (v('hfMobile').replace(/\D/g, '').length < 9) return need('Add their mobile.', 1);
+        if (!v('hfKids')) return need(HF.fam ? 'Tap at least one student.' : 'Add the students.', !HF.fam);
+        if (!v('hfLoc')) return need('Choose the school.');
+        if (!v('hfWhy')) return need('Choose why they want to pause.');
+        if (v('hfWords').length < 5) return need('Add what the family told you.');
+        if (!saved && (!c.wks || c.wks <= 0)) return need('Check the dates: the hold must end after it starts.');
+        if (!saved && !/@/.test(v('hfEmail'))) return need('Add their email: the agreement is emailed to them to sign.', 1);
         $('hfGo').disabled = true; m.className = 'msg'; m.textContent = 'Saving...';
         hubAct({ kind: 'holdnew', first: v('hfFirst'), last: v('hfLast'), mobile: v('hfMobile'), email: v('hfEmail'), students: v('hfKids'), location: v('hfLoc'), reason: v('hfWhy'),
           condition: v('hfWhy') === 'medical' ? v('hfCond') : '', other: v('hfWhy') === 'other' ? v('hfOther') : '', certificate: v('hfWhy') === 'medical' ? v('hfCert') : '',
@@ -2455,11 +2578,27 @@
       try { if (p.ff) { localStorage.setItem('ama_rec_ff', JSON.stringify(Object.assign({ ts: Date.now() }, p.ff))); sessionStorage.setItem('ama_rec_ref', JSON.stringify({ ts: Date.now(), ref: p.ff.ref || '' })); } } catch (e) {}
       location.href = '/recommend/'; return true;
     };
+    /* 11 Dec 2026 (Tate): Holds and Cancels lists: count tiles by stage (tap to show only that stage), school filter and search. */
+    function lsFilter(S, all, sk) { var q = String(S.q || '').toLowerCase().trim(), qd = q.replace(/\D/g, '');
+      return all.filter(function (x) { if (S.loc && x.loc !== S.loc) return false; if (S.st && x[sk] !== S.st) return false; if (!q) return true;
+        var hay = [x.holder, x.students, x.id, x.reason].join(' ').toLowerCase(); return hay.indexOf(q) > -1 || (qd.length >= 4 && String(x.mobile || '').replace(/\D/g, '').indexOf(qd) > -1); }); }
+    function lsBar(S, all, G, sk) { var locs = []; all.forEach(function (x) { if (x.loc && locs.indexOf(x.loc) < 0) locs.push(x.loc); }); locs.sort();
+      var inLoc = all.filter(function (x) { return !S.loc || x.loc === S.loc; });
+      return '<div class="ls-tiles">' + G.map(function (g) { var n = inLoc.filter(function (x) { return x[sk] === g[0]; }).length; return '<button type="button" class="ls-t' + (n ? '' : ' zero') + '" data-lsst="' + esc(g[0]) + '" aria-pressed="' + (S.st === g[0]) + '"><b>' + n + '</b><span>' + esc(g[1]) + '</span></button>'; }).join('') + '</div>' +
+        '<div class="ls-bar"><input type="search" class="ls-q" placeholder="Search name, student, mobile or ID" value="' + esc(S.q || '') + '"><div class="chips">' + ['All'].concat(locs).map(function (l) { return '<button type="button" class="chip" data-lsloc="' + esc(l === 'All' ? '' : l) + '" aria-pressed="' + ((S.loc || '') === (l === 'All' ? '' : l)) + '">' + esc(l) + '</button>'; }).join('') + '</div></div>' +
+        (S.st || S.loc || S.q ? '<p class="tsum">Showing ' + lsFilter(S, all, sk).length + ' of ' + all.length + '. <button type="button" class="chip" data-lsclr="1">Show all</button></p>' : ''); }
+    function lsBind(el, S, redraw) {
+      Array.prototype.forEach.call(el.querySelectorAll('[data-lsst]'), function (b) { b.onclick = function () { S.st = S.st === b.dataset.lsst ? '' : b.dataset.lsst; redraw(); }; });
+      Array.prototype.forEach.call(el.querySelectorAll('[data-lsloc]'), function (b) { b.onclick = function () { S.loc = b.dataset.lsloc; redraw(); }; });
+      Array.prototype.forEach.call(el.querySelectorAll('[data-lsclr]'), function (b) { b.onclick = function () { S.st = ''; S.loc = ''; S.q = ''; redraw(); }; });
+      var q = el.querySelector('.ls-q'), tm; if (q) q.oninput = function () { clearTimeout(tm); tm = setTimeout(function () { S.q = q.value; redraw(); var n = el.querySelector('.ls-q'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }, 250); };
+    }
     function drawHolds() {
       var el = $('tabHolds'), j = HLV.d; if (!j || !j.ok) { el.innerHTML = '<h2 class="sec">Holds</h2><p class="msg err">' + esc((j && j.error) || 'Could not load.') + '</p>'; return; }
       var R = { medical: 'Sick or injured', travel: 'Going away', other: 'Something else' }, when = function (n, a, b) { return n === null || n === undefined ? '' : n === 0 ? 'today' : n > 0 ? a + ' ' + n + (n === 1 ? ' day' : ' days') : b + ' ' + (-n) + (n === -1 ? ' day' : ' days') + ' ago'; };
       var G = [['waiting', 'Waiting on Mark or Sarah'], ['sign', 'Waiting for the family to sign'], ['cert', 'Waiting for the medical certificate'], ['efc', 'Put on hold in EFC'], ['resume', 'Hold ending: restart billing in EFC'], ['onhold', 'On hold now']];
-      var h = '<h2 class="sec">Holds</h2><p class="note">In EFC: pause payments from the hold start date and set them to restart on the end date, then tap Done in EFC. When the hold ends, check billing has restarted and tap Restarted.</p><button type="button" class="btn" id="hfOpen" style="width:auto;padding:9px 16px;margin:4px 0 6px">Log a hold request</button><div id="hfBox"></div>';
+      var allH = j.items; j = Object.assign({}, j, { items: lsFilter(HLV, allH, 'stage') });
+      var h = '<h2 class="sec">Holds</h2><p class="note">In EFC: pause payments from the hold start date and set them to restart on the end date, then tap Done in EFC. When the hold ends, check billing has restarted and tap Restarted.</p><button type="button" class="btn" id="hfOpen" style="width:auto;padding:9px 16px;margin:4px 0 6px">Log a hold request</button><div id="hfBox"></div>' + lsBar(HLV, allH, G, 'stage');
       if (!j.items.length) h += '<div class="box"><p>Nothing to action.</p></div>';
       G.forEach(function (g) { var it = j.items.filter(function (x) { return x.stage === g[0]; }); if (!it.length) return;
         h += (g[0] === 'onhold' ? '<details style="margin-top:12px"><summary class="tday" style="cursor:pointer">On hold now: nothing to action (' + it.length + ')</summary>' : '<div class="tday" style="margin-top:12px">' + g[1] + ' (' + it.length + ')</div>');
@@ -2479,7 +2618,7 @@
         });
         if (g[0] === 'onhold') h += '</details>';
       });
-      el.innerHTML = h; if ($('hfOpen')) $('hfOpen').onclick = function () { holdForm(); };
+      el.innerHTML = h; if ($('hfOpen')) $('hfOpen').onclick = function () { holdForm(); }; lsBind(el, HLV, drawHolds);
       Array.prototype.forEach.call(el.querySelectorAll('[data-go3]'), function (b) { b.onclick = function () { go(b.dataset.go3); }; });
       Array.prototype.forEach.call(el.querySelectorAll('.hla'), function (b) { b.onclick = function () { var c = b.closest('.hlc'), m = c.querySelector('.tmsg'), a = b.dataset.a;
         if (a === 'cancelling' && !confirm('Take this hold off the list? Only do this if the family is cancelling instead. Log the cancellation as usual.')) return;
@@ -2498,13 +2637,226 @@
             m.textContent = r.approval === 'requested' ? 'Saved as ' + r.id + '. Sent to Mark and Sarah to approve.' : 'Saved as ' + r.id + ' (' + r.total + ' weeks in total). ' + (/^sent/.test(r.agreement || '') ? 'The extension agreement has been emailed to the family to sign.' : 'The agreement was not emailed (' + (r.agreement || '') + '), so please call the family.');
             setTimeout(function () { loadHolds(true); }, 3000); }); }; }; });
     }
+    /* 11 Dec 2026 (Tate): Membership changes, like Holds: every change (upgrade, downgrade, new class) with count tiles, school filter and
+       search, Done in EFC and Withdraw; and the form (find the family in EFC, what changes, see the exact text, send the link to sign).
+       Hub mcStart_/mcDone_, run by AMA OS; the family's text goes once 'Membership changes' is switched to AMA OS in Automations. */
+    var MCV = {};
+    var mcStage = function (x) { return /^signed/i.test(x.status) ? 'signed' : /^sent/i.test(x.status) ? 'sent' : /withdrawn/i.test(x.status) ? 'wd' : 'done'; };
+    function loadMc(fresh) { var el = $('tabMc'); if (!el.innerHTML) el.innerHTML = '<h2 class="sec">Membership changes</h2><p class="note">Loading…</p>';
+      var cb = function (j) { if (CUR !== 'mc2') return; MCV.d = j; drawMc(); }; if (fresh) hubAct({ kind: 'mclist' }, true).then(cb); else hubRead({ kind: 'mclist' }, 'mc2', cb); }
+    function drawMc() {
+      var el = $('tabMc'), j = MCV.d; if (!j || !j.ok) { el.innerHTML = '<h2 class="sec">Membership changes</h2><p class="msg err">' + esc((j && j.error) || 'Could not load.') + '</p>'; return; }
+      var all = (j.items || []).map(function (x) { x.stage = mcStage(x); return x; });
+      var G = [['signed', 'Signed: update EFC'], ['sent', 'Waiting for the family to sign'], ['done', 'Done in EFC'], ['wd', 'Withdrawn']];
+      if (!MCV.st && !MCV.init) { MCV.init = 1; MCV.st = ''; }
+      var list = lsFilter(MCV, all, 'stage');
+      var h = '<h2 class="sec">Membership changes</h2><p class="note">Upgrades, downgrades and class changes. The family signs on their phone; once signed, set it up in EFC and tap Done in EFC.</p>' +
+        (MCV.flash ? '<p class="msg ok">' + esc(MCV.flash) + '</p>' : '') + '<button type="button" class="btn" id="mcOpen" style="width:auto;padding:9px 16px;margin:4px 0 6px">Log a membership change</button><div id="mcBox"></div>' + lsBar(MCV, all, G, 'stage');
+      var open = MCV.st ? [G.filter(function (g) { return g[0] === MCV.st; })[0]] : G;
+      open.forEach(function (g) { var it = list.filter(function (x) { return x.stage === g[0]; }); if (!it.length) return; var fold = !MCV.st && (g[0] === 'done' || g[0] === 'wd');
+        h += fold ? '<details style="margin-top:12px"><summary class="tday" style="cursor:pointer">' + g[1] + ' (' + it.length + ')</summary>' : '<div class="tday" style="margin-top:12px">' + g[1] + ' (' + it.length + ')</div>';
+        it.forEach(function (x) { h += '<div class="box mcc" data-id="' + esc(x.id) + '" style="margin:6px 0"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>' + esc(x.holder) + ' <span class="tsum">' + esc(x.id) + '</span></b>' + (x.loc ? '<span class="chip">' + esc(x.loc) + '</span>' : '') + '</div>' +
+          hcRow('', esc(x.students) + (x.mobile ? ' · <a href="tel:' + esc(x.mobile) + '">' + esc(x.mobile) + '</a>' : '')) +
+          hcRow('', '<b>' + esc(x.current) + '</b> → <b>' + esc(x.next) + '</b> from ' + esc(x.starts) + ' · ' + esc(x.price) + ' ' + esc(x.billing)) +
+          hcRow('Logged ', esc(x.logged) + (x.by ? ' by ' + esc(x.by) : '') + (x.signedAt ? ' · Signed ' + esc(x.signedAt) : '')) + (x.reason ? '<p class="note" style="margin:6px 0">Why: ' + esc(x.reason) + '</p>' : '') +
+          '<div class="chips" style="margin-top:8px">' + (x.stage === 'signed' ? '<button type="button" class="btn mca" data-a="done" style="width:auto;padding:8px 14px">Done in EFC</button>' : '') + (x.stage === 'sent' ? '<button type="button" class="chip mca" data-a="wd">Withdraw</button>' : '') + '</div><p class="tmsg note"></p></div>'; });
+        if (fold) h += '</details>'; });
+      if (!list.length) h += '<div class="box"><p>' + (all.length ? 'Nothing matches.' : 'No membership changes yet.') + '</p></div>';
+      el.innerHTML = h; MCV.flash = ''; lsBind(el, MCV, drawMc); $('mcOpen').onclick = function () { mcForm(); };
+      Array.prototype.forEach.call(el.querySelectorAll('.mca'), function (b) { b.onclick = function () { var c = b.closest('.mcc'), m = c.querySelector('.tmsg'), wd = b.dataset.a === 'wd';
+        if (wd && !confirm('Withdraw this change? The family can no longer sign it.')) return; b.disabled = true; m.textContent = 'Saving…';
+        hubAct({ kind: 'mcdone', id: c.dataset.id, withdraw: wd }).then(function (r) { if (!r || !r.ok) { b.disabled = false; m.textContent = (r && r.error) || 'Not saved.'; return; } m.textContent = 'Saved.'; setTimeout(function () { loadMc(true); }, 500); }); }; });
+    }
+    function mcForm(pre) {
+      pre = pre || {}; var box = $('mcBox'); if (!box) return;
+      var pad = function (n) { return (n < 10 ? '0' : '') + n; }, ymd = function (d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }, today = ymd(new Date()), C = { fam: null, kids: [] };
+      var lab = function (t, id) { return '<label class="hf-l"' + (id ? ' for="' + id + '"' : '') + '>' + t + '</label>'; };
+      var F = function (id, label, type, extra) { return lab(label, id) + '<input id="' + id + '" type="' + (type || 'text') + '" value="' + esc(pre[id] || '') + '"' + (extra || '') + '>'; };
+      var pick = function (id, opts) { return '<div class="hf-pick" data-for="' + id + '">' + opts.map(function (o) { return '<button type="button" data-v="' + esc(o[0]) + '" aria-pressed="false">' + o[1] + '</button>'; }).join('') + '</div><input type="hidden" id="' + id + '" value="">'; };
+      box.innerHTML = '<div class="box hf">' +
+        '<div class="hf-step"><h3><span>1</span>Find the family in EFC</h3><input id="mcFind" type="search" autocomplete="off" placeholder="Student or parent name, mobile, or paste the EFC profile link"><p class="tsum" id="mcFindMsg" style="margin:6px 0 0">Fills in the parent, students, school and their current class from EFC.</p><div id="mcRes"></div><div id="mcFam"></div>' +
+        '<details id="mcMan"><summary>Family details (fill in by hand)</summary><div class="hf-2">' + F('mcFirst', 'Parent first name') + F('mcHolder', 'Account holder (full name)') + F('mcMobile', 'Mobile', 'tel') + F('mcEmail', 'Email', 'email') + '</div>' + F('mcKids', 'Students') + '</details></div>' +
+        '<div class="hf-step"><h3><span>2</span>School</h3>' + pick('mcLoc', ['Marrickville', 'Sydenham', 'Concord', 'Auburn', 'Sylvania'].map(function (x) { return [x, x]; })) + '</div>' +
+        '<div class="hf-step"><h3><span>3</span>What changes</h3><div class="hf-2">' + F('mcCur', 'Current membership') + F('mcNext', 'New membership') + '</div><div class="hf-2"><div>' + F('mcStart', 'Starts', 'date', ' min="' + today + '"') + '<div class="chips hf-q" id="mcSq"></div></div><div>' + F('mcPrice', 'New price (e.g. $45)') +
+        lab('Billing') + pick('mcBill', [['a week', 'Weekly'], ['a fortnight', 'Fortnightly'], ['a month', 'Monthly']]) + '</div></div>' + F('mcWhy', 'Why they are changing (for us, not sent)') + '</div>' +
+        '<div class="hf-foot"><div id="mcPrev" class="hf-terms">Fill it in, then tap Show the text to see exactly what the family gets.</div><div><button type="button" class="btn" id="mcGo">Show the text</button> <button type="button" class="chip" id="mcX">Cancel</button></div><p class="msg" id="mcMsg"></p></div></div>';
+      var v = function (id) { var e = $(id); return e ? String(e.value || '').trim() : ''; };
+      var setPick = function (id, val) { $(id).value = val || ''; Array.prototype.forEach.call(box.querySelectorAll('.hf-pick[data-for="' + id + '"] button'), function (b) { b.setAttribute('aria-pressed', b.dataset.v === val ? 'true' : 'false'); }); };
+      var sq = function () { var d = new Date(), o = [[today, 'Today']]; d.setDate(d.getDate() + ((8 - d.getDay()) % 7 || 7)); o.push([ymd(d), 'Next Mon']); if (C.fam && C.fam.nextInvoice && C.fam.nextInvoice >= today) o.push([C.fam.nextInvoice, 'Next payment']);
+        $('mcSq').innerHTML = o.map(function (x) { return '<button type="button" class="chip" data-sd="' + x[0] + '" aria-pressed="' + (v('mcStart') === x[0]) + '">' + x[1] + '</button>'; }).join(''); };
+      var kidsText = function () { $('mcKids').value = C.kids.filter(function (k) { return k.on; }).map(function (k) { return k.name; }).join(', '); };
+      var drawFam = function () { var f = C.fam, el = $('mcFam'); if (!f) { el.innerHTML = ''; return; }
+        el.innerHTML = '<div class="hf-fam"><div class="hf-fh"><b>' + esc((f.first + ' ' + f.last).trim() || 'No parent name in EFC') + '</b><span class="chip">' + esc(f.school) + '</span></div><p class="tsum">' + esc(f.mobile || 'no mobile') + ' · ' + esc(f.email || 'no email') + (f.nextAmount ? ' · now $' + esc(f.nextAmount) + ' a payment' : '') + '</p>' +
+          '<p class="hf-l" style="margin-top:8px">Who is changing?</p><div class="chips">' + C.kids.map(function (k, i) { return '<button type="button" class="chip" data-kid="' + i + '" aria-pressed="' + k.on + '">' + esc(k.name) + (k.groups ? ' <small>' + esc(k.groups) + '</small>' : '') + '</button>'; }).join('') + '</div><button type="button" class="chip" id="mcClear" style="margin-top:8px">Not them: search again</button></div>';
+        Array.prototype.forEach.call(el.querySelectorAll('[data-kid]'), function (b) { b.onclick = function () { var k = C.kids[+b.dataset.kid]; k.on = !k.on; b.setAttribute('aria-pressed', k.on); kidsText(); }; });
+        $('mcClear').onclick = function () { C.fam = null; drawFam(); $('mcFind').value = ''; $('mcFind').focus(); }; };
+      var useFam = function (f) { C.fam = f; C.kids = f.students.map(function (k) { return { name: k.name, groups: k.groups, on: f.students.some(function (x) { return x.picked; }) && f.students.length > 1 ? !!k.picked : true }; });
+        $('mcFirst').value = f.first; $('mcHolder').value = (f.first + ' ' + f.last).trim(); $('mcMobile').value = f.mobile; $('mcEmail').value = f.email; kidsText(); if (f.school) setPick('mcLoc', f.school);
+        if (!v('mcCur')) $('mcCur').value = C.kids.filter(function (k) { return k.on && k.groups; }).map(function (k) { return k.groups; })[0] || '';
+        $('mcRes').innerHTML = ''; $('mcMan').open = false; $('mcMan').querySelector('summary').textContent = 'Family details (from EFC, tap to change)'; drawFam(); sq(); };
+      var seq = 0, find = function (q, auto) { var my = ++seq, m = $('mcFindMsg'); if (q.length < 3) { $('mcRes').innerHTML = ''; return; } m.textContent = 'Looking in EFC...';
+        hubAct({ kind: 'holdefc', q: q }).then(function (r) { if (my !== seq) return; if (!r || !r.ok) { m.textContent = (r && r.error) || 'Could not look in EFC. Fill in the family by hand.'; $('mcMan').open = true; return; }
+          var it = r.items || []; m.textContent = it.length ? 'From EFC. Tap the family.' : 'No one in EFC matches. Check the spelling, or fill the family in by hand.';
+          if (auto && it.length === 1) { useFam(it[0]); m.textContent = 'Filled in from EFC.'; return; }
+          $('mcRes').innerHTML = it.map(function (f, i) { return '<button type="button" class="hf-r" data-r="' + i + '"><b>' + esc((f.first + ' ' + f.last).trim() || '(no parent name)') + '</b> <span class="tsum">' + esc(f.schools.join(', ')) + ' · ' + esc(f.mobile || 'no mobile') + '</span><br>' + esc(f.students.map(function (k) { return k.name; }).join(', ')) + '</button>'; }).join('');
+          Array.prototype.forEach.call($('mcRes').querySelectorAll('[data-r]'), function (b) { b.onclick = function () { useFam(it[+b.dataset.r]); m.textContent = 'Filled in from EFC. Check the details below.'; }; }); }); };
+      var ft; $('mcFind').oninput = function () { clearTimeout(ft); var q = v('mcFind'); ft = setTimeout(function () { find(q); }, /^https?:|AU-\d/i.test(q) ? 0 : 350); };
+      box.addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b || !box.contains(b)) return; var pk = b.parentNode && b.parentNode.dataset && b.parentNode.dataset.for;
+        if (pk) setPick(pk, b.dataset.v); if (b.dataset.sd) { $('mcStart').value = b.dataset.sd; sq(); } });
+      $('mcStart').onchange = sq; setPick('mcBill', 'a week'); if (pre.mcLoc) setPick('mcLoc', pre.mcLoc); sq();
+      if (pre.mcMobile) { $('mcFind').value = pre.mcMobile; find(pre.mcMobile, true); } else setTimeout(function () { try { $('mcFind').focus(); } catch (e) {} }, 50);
+      $('mcX').onclick = function () { box.innerHTML = ''; };
+      var val = function () { return { kind: 'mcstart', first: v('mcFirst'), holder: v('mcHolder') || v('mcFirst'), mobile: v('mcMobile'), email: v('mcEmail'), students: v('mcKids'), school: v('mcLoc'), current: v('mcCur'), next: v('mcNext'), starts: v('mcStart'), price: v('mcPrice'), billing: v('mcBill'), reason: v('mcWhy') }; };
+      $('mcGo').onclick = function () { var o = val(), m = $('mcMsg'), out = $('mcPrev'); m.className = 'msg'; m.textContent = 'Checking…';
+        hubAct(o).then(function (r) { if (!r || !r.ok) { m.className = 'msg err'; m.textContent = (r && r.error) || 'Not ready.'; if (/name|mobile/i.test((r && r.error) || '')) $('mcMan').open = true; return; } m.textContent = '';
+          out.className = 'hf-terms in'; out.innerHTML = 'This text goes to <b>' + esc(o.mobile) + '</b>:<div class="hf-say" style="white-space:pre-wrap;margin-top:8px">' + esc(r.preview) + '</div>' + (r.live ? '<button type="button" class="btn" id="mcSend" style="width:auto;padding:9px 18px;margin-top:10px">Send it</button>' : '<p class="msg err">Membership change texts aren’t switched to AMA OS yet (Settings → Automations), so it can’t be sent yet.</p>');
+          var sb = $('mcSend'); if (sb) sb.onclick = function () { sb.disabled = true; o.send = true; o.id = r.id;
+            hubAct(o).then(function (r2) { if (!r2 || !r2.ok) { sb.disabled = false; m.className = 'msg err'; m.textContent = (r2 && r2.error) || 'Not sent.'; return; }
+              MCV.flash = (r2.sent ? 'Sent as ' + esc(r2.id) + '. They sign on their phone; it moves to Signed: update EFC once they do.' : 'Saved as ' + esc(r2.id) + ', but the text did not go: ' + esc(r2.result || '')); box.innerHTML = ''; loadMc(true); }); }; }); };
+    }
+    window.AMAOS_MCFORM = mcForm;
+    /* 11 Dec 2026 (Tate): the cancellation form inside AMA OS (was the hub's Cancellation form). Find the family in EFC first, then why
+       (with what to say and the offer to try), what happened, notice and final payment. Saves as kind 'cancel': run by AMA OS once it owns
+       the cancellation messages (Automations), by the hub until then. Same fields as the hub form. Injury or illness: the hold form instead. */
+    var CX_TERMS = '"To cancel, email info@australianmartialarts.com.au giving 30 days’ written notice. If you received a discounted or free uniform or equipment and stop within the first 12 months, the balance of those items is payable on your final payment." (Membership terms v2026.2)';
+    var CX_REASONS = [
+      { k: 'moving', t: 'Moved or too far', d: 'Distance, moving house, new school run', offer: 'Switch school', say: 'Your membership can move with you to any of our five schools: Marrickville, Concord, Sydenham, Auburn and Sylvania. Which one is closest to you now? I can sort the change today.' },
+      { k: 'time', t: 'Class times don’t work', d: 'Clashes with sport, school, work', offer: 'Change days/times', say: 'You can change class days and times whenever you need to. That’s part of your membership. Tell me what days and times would work and I’ll find a class that fits.' },
+      { k: 'cost', t: 'Cost', d: 'Money is tight', offer: 'Smaller package', say: 'Rather than stopping altogether, we can drop to fewer classes a week so it costs less, and keep their progress going. Would you like me to work out what that would come to?' },
+      { k: 'injury', t: 'Injury or illness', d: 'Can’t train for a while', offer: 'Medical freeze', say: 'If it’s an injury or illness, we can pause payments for up to 6 weeks with a medical certificate, so there’s no need to cancel. Let’s do that instead.', freeze: true },
+      { k: 'holiday', t: 'Going away', d: 'Holidays or travel', offer: 'Make-up classes', say: 'You’re already not paying for holiday weeks. About four weeks a year is taken out of your regular amount, so there’s nothing to cancel. We’ll make the classes up when you’re back.' },
+      { k: 'interest', t: 'Lost interest', d: 'Not enjoying it, wants to stop', offer: 'Instructor chat', say: 'Before you decide, can I book a free 10-minute chat with their instructor before class? Kids often hit a flat patch, and a quick one-on-one with someone they look up to can make a real difference.' },
+      { k: 'unhappy', t: 'Unhappy with something', d: 'A complaint about the school', offer: '', say: 'I’m sorry to hear that, and thank you for telling me. I’m going to pass this straight to Sarah so it’s looked at properly.', complaint: true },
+      { k: 'other', t: 'Something else', d: 'Anything not listed', offer: '', say: 'Let them talk, write it down in their words, and see if any of the options below would help.' }];
+    var CX_OFFERS = ['Switch school', 'Change days/times', 'Smaller package', 'Instructor chat'];
+    function cxForm(pre) {
+      pre = pre || {}; var box = pre.box || $('cxfBox'); if (!box) return; if (pre.box && $('cxfBox')) $('cxfBox').innerHTML = '';
+      var pad = function (n) { return (n < 10 ? '0' : '') + n; }, ymd = function (d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
+      var parse = function (s) { var p = String(s || '').split('-'); return p.length === 3 ? new Date(+p[0], +p[1] - 1, +p[2]) : null; };
+      var addD = function (s, n) { var d = parse(s); if (!d) return ''; d.setDate(d.getDate() + n); return ymd(d); };
+      var nice = function (s) { var d = parse(s); return d ? d.toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) : ''; };
+      var today = ymd(new Date()), C = { reason: '', outcome: '', emailIn: '', push: '', look: null, fam: null, kids: [] };
+      var lab = function (t, id) { return '<label class="hf-l"' + (id ? ' for="' + id + '"' : '') + '>' + t + '</label>'; };
+      var F = function (id, label, type, extra) { return lab(label, id) + (type === 'area' ? '<textarea id="' + id + '" rows="3">' + esc(pre[id] || '') + '</textarea>' : '<input id="' + id + '" type="' + (type || 'text') + '" value="' + esc(pre[id] || '') + '"' + (extra || '') + '>'); };
+      var pick = function (id, opts) { return '<div class="hf-pick" data-for="' + id + '">' + opts.map(function (o) { return '<button type="button" data-v="' + esc(o[0]) + '" aria-pressed="false">' + o[1] + (o[2] ? '<small>' + o[2] + '</small>' : '') + '</button>'; }).join('') + '</div><input type="hidden" id="' + id + '" value="">'; };
+      box.innerHTML = '<div class="box hf">' +
+        '<div class="hf-step"><h3><span>1</span>Find the family in EFC</h3><input id="cxFind" type="search" autocomplete="off" placeholder="Student or parent name, mobile, or paste the EFC profile link">' +
+        '<p class="tsum" id="cxFindMsg" style="margin:6px 0 0">Fills in the account holder, students and school from EFC.</p><div id="cxRes"></div><div id="cxFam"></div>' +
+        '<details id="cxMan"' + (pre.cxMobile ? ' open' : '') + '><summary>Family details' + (pre.cxMobile ? '' : ' (fill in by hand)') + '</summary><div class="hf-2">' + F('cxFirst', 'Account holder first name') + F('cxLast', 'Last name') + F('cxMobile', 'Mobile', 'tel') + F('cxEmail', 'Email', 'email') + '</div>' +
+        F('cxKids', 'Students who are stopping') + '</details><p class="tsum" id="cxJoin" style="margin:8px 0 0"></p></div>' +
+        '<div class="hf-step"><h3><span>2</span>School</h3>' + pick('cxLoc', ['Marrickville', 'Sydenham', 'Concord', 'Auburn', 'Sylvania'].map(function (x) { return [x, x]; })) + '</div>' +
+        '<div class="hf-step"><h3><span>3</span>Why are they stopping?</h3><p class="tsum" style="margin:0 0 8px">Pick the closest, then try the offer before anything is logged as a cancellation.</p>' + pick('cxWhy', CX_REASONS.map(function (r) { return [r.k, esc(r.t), esc(r.d)]; })) + '<div id="cxSay"></div></div>' +
+        '<div class="hf-step" id="cxNotice" hidden><h3><span>4</span>Notice and final payment</h3><p class="note" style="margin:0 0 8px">' + esc(CX_TERMS) + '</p>' +
+        lab('Have they emailed info@australianmartialarts.com.au?') + pick('cxEin', [['yes', 'Yes'], ['no', 'Not yet', 'We email them a link to sign. The 30 days start when they sign.'], ['inperson', 'In person to a head instructor', 'Mark, Sarah, Hakan, Ridvan or Busra only']]) +
+        '<div id="cxEinBits"></div>' + F('cxWanted', 'When do they want their last class? (optional)', 'date', ' min="' + today + '"') + '<div id="cxShort"></div>' +
+        '<div id="cxUniBox">' + lab('Uniform or equipment balance', 'cxUni') + '<select id="cxUni"><option value="">Choose</option><option>Applies - add to final payment</option><option>No Cancellation Fee</option><option>Not sure - Coordinator to check EFC</option></select></div>' +
+        F('cxNotes', 'Anything else for the Coordinator? (optional)', 'area') + '</div>' +
+        '<div class="hf-foot"><div id="cxSum" class="hf-terms">Find the family and choose why they are stopping.</div><div><button type="button" class="btn" id="cxGo">Log it</button> <button type="button" class="chip" id="cxX">Cancel</button></div><p class="msg" id="cxMsg"></p></div></div>';
+      var v = function (id) { var e = $(id); return e ? String(e.value || '').trim() : ''; };
+      var R = function () { return CX_REASONS.filter(function (r) { return r.k === C.reason; })[0]; };
+      var setPick = function (id, val) { $(id).value = val || ''; Array.prototype.forEach.call(box.querySelectorAll('.hf-pick[data-for="' + id + '"] button'), function (b) { b.setAttribute('aria-pressed', b.dataset.v === val ? 'true' : 'false'); }); };
+      var ends = function () { return C.emailIn === 'yes' ? addD(v('cxEdate') || today, 30) : C.emailIn ? addD(today, 30) : ''; };
+      var short = function () { var e = ends(); return !!(e && v('cxWanted') && v('cxWanted') < e); };
+      var staying = function () { return C.outcome === 'stay'; };
+      var draw = function () {
+        var r = R(), s = $('cxSay');
+        if (!r) s.innerHTML = '';
+        else if (!s.dataset.k || s.dataset.k !== r.k) { s.dataset.k = r.k; var offers = r.k === 'unhappy' ? [] : r.offer ? [r.offer] : CX_OFFERS;
+          s.innerHTML = '<div class="hf-say"><b>Say this</b>' + esc(r.say) + '</div>' +
+            (r.freeze ? '<p class="hf-warn">Use the hold form for the pause: <button type="button" class="chip" id="cxToHold">Open the hold form</button> Come back here only if they still want to cancel.</p>' : '') +
+            (r.complaint ? '<p class="hf-warn">This goes to Sarah as a complaint as well as being logged.</p>' : '') +
+            F('cxWords', 'In their words (the parent sees this when they sign)', 'area') +
+            (offers.length ? lab('What did you offer?', 'cxOffer') + '<select id="cxOffer"><option value="">Choose</option>' + offers.concat(['Nothing - they had already decided']).map(function (o) { return '<option>' + esc(o) + '</option>'; }).join('') + '</select>' : '') +
+            lab('What happened?') + '<div class="chips"><button type="button" class="chip" data-out="stay">They’re staying</button><button type="button" class="chip" data-out="go">Still want to cancel</button></div>';
+          C.outcome = ''; if ($('cxToHold')) $('cxToHold').onclick = function () { var p = { hfFirst: v('cxFirst'), hfLast: v('cxLast'), hfMobile: v('cxMobile'), hfEmail: v('cxEmail'), hfKids: v('cxKids'), hfLoc: v('cxLoc') }; osOpen('holds'); var n = 0, t = setInterval(function () { if ($('hfBox') || ++n > 40) { clearInterval(t); if ($('hfBox')) { holdForm(p); $('hfBox').scrollIntoView({ block: 'start' }); } } }, 150); }; }
+        Array.prototype.forEach.call(box.querySelectorAll('[data-out]'), function (b) { b.setAttribute('aria-pressed', b.dataset.out === C.outcome ? 'true' : 'false'); });
+        $('cxNotice').hidden = C.outcome !== 'go';
+        $('cxEinBits').innerHTML = $('cxEinBits').dataset.e === C.emailIn ? $('cxEinBits').innerHTML : (C.emailIn === 'yes' ? F('cxEdate', 'Date their email arrived', 'date', ' max="' + today + '"') : '');
+        $('cxEinBits').dataset.e = C.emailIn; if ($('cxEdate') && !$('cxEdate').value) $('cxEdate').value = today;
+        var e = ends(), sh = $('cxShort');
+        if (C.outcome === 'go' && e) { var keep = sh.querySelector('#cxLastPay') ? v('cxLastPay') : (C.fam && C.fam.nextInvoice ? '' : '');
+          sh.innerHTML = '<p class="hf-len">' + (C.emailIn === 'no' ? 'If they sign today, ' : '') + '30 days’ notice ends <b>' + esc(nice(e)) + '</b>.' + (v('cxWanted') && v('cxWanted') > e ? ' They want to keep training until <b>' + esc(nice(v('cxWanted'))) + '</b>, which is fine: that will be their last class.' : ' They can keep training until then.') + '</p>' +
+            F('cxLastPay', 'Last payment date (check their billing cycle in EFC)', 'date') +
+            (short() ? '<p class="hf-warn">They want to stop on <b>' + esc(nice(v('cxWanted'))) + '</b>, before the 30 days are up.</p><div class="hf-say"><b>Say this</b>Your terms need 30 days’ notice, so payments continue until ' + esc(nice(e)) + '. You’re welcome to keep coming to class until then.</div>' + lab('How did they take it?') +
+              '<div class="chips"><button type="button" class="chip" data-push="no" aria-pressed="' + (C.push === 'no') + '">Fine with 30 days</button><button type="button" class="chip" data-push="yes" aria-pressed="' + (C.push === 'yes') + '">Want to stop earlier: ask Mark or Sarah</button></div>' : '');
+          if (keep && $('cxLastPay')) $('cxLastPay').value = keep; }
+        else sh.innerHTML = '';
+        var L = C.look; $('cxUniBox').hidden = !!(L && L.found && !L.under12);
+        $('cxJoin').innerHTML = L && L.found ? 'Joined <b>' + esc(L.joinedText) + '</b> (' + (L.months == null ? '?' : L.months) + ' months)' + (L.packages ? ' · ' + esc(L.packages) : '') + (L.promos ? ' · promo: ' + esc(L.promos) : '') + '.' + (L.under12 ? ' <b>Under 12 months</b>: a discounted or free uniform or equipment balance is payable on the final payment.' : ' Over 12 months, so no uniform balance.') : L ? 'Not on the Enrolments tab, so check their join date in EFC for the uniform balance.' : '';
+        var t = $('cxSum'), saved = staying();
+        t.className = 'hf-terms' + (saved ? ' in' : C.outcome === 'go' && short() && C.push === 'yes' ? ' out' : '');
+        t.innerHTML = !r ? 'Find the family and choose why they are stopping.' : !C.outcome ? 'Try the offer, then choose what happened.' : saved ? '<b>Logged as a save.</b> Nothing goes to the family or EFC. If they changed school, days or package, update EFC as normal.' :
+          !C.emailIn ? 'Choose whether they have emailed their notice.' : C.emailIn === 'no' ? '<b>Waiting for signature.</b> They are emailed a link to sign; the 30 days start on the day they sign.' :
+          short() && C.push === 'yes' ? '<b>Needs Mark or Sarah.</b> Until one of them says yes, the 30 days stand (to ' + esc(nice(e)) + ').' : '<b>Notice running</b> to ' + esc(nice(e)) + '. They are emailed a link to check the details and sign.';
+        $('cxGo').textContent = saved ? 'Log the save' : 'Log the cancellation';
+      };
+      var kidsText = function () { $('cxKids').value = C.kids.filter(function (k) { return k.on; }).map(function (k) { return k.name; }).join(', '); };
+      var look = function () { var m = v('cxMobile'); if (m.replace(/\D/g, '').length < 9) return; hubAct({ kind: 'cxlookup', mobile: m }).then(function (j) { C.look = j && j.ok && j.found ? j : { found: false }; draw(); }); };
+      var drawFam = function () { var f = C.fam, el = $('cxFam'); if (!f) { el.innerHTML = ''; return; }
+        el.innerHTML = '<div class="hf-fam"><div class="hf-fh"><b>' + esc((f.first + ' ' + f.last).trim() || 'No parent name in EFC') + '</b><span class="chip">' + esc(f.school) + '</span></div><p class="tsum">' + esc(f.mobile || 'no mobile') + ' · ' + esc(f.email || 'no email') + (f.nextInvoice ? ' · next payment ' + esc(nice(f.nextInvoice)) : '') + (f.overdue ? ' · <b style="color:var(--err)">$' + esc(f.overdue) + ' overdue</b>' : '') + '</p>' +
+          '<p class="hf-l" style="margin-top:8px">Who is stopping?</p><div class="chips">' + C.kids.map(function (k, i) { return '<button type="button" class="chip" data-kid="' + i + '" aria-pressed="' + k.on + '">' + esc(k.name) + (k.groups ? ' <small>' + esc(k.groups) + '</small>' : '') + '</button>'; }).join('') + '</div><button type="button" class="chip" id="cxClear" style="margin-top:8px">Not them: search again</button></div>';
+        Array.prototype.forEach.call(el.querySelectorAll('[data-kid]'), function (b) { b.onclick = function () { var k = C.kids[+b.dataset.kid]; k.on = !k.on; b.setAttribute('aria-pressed', k.on); kidsText(); }; });
+        $('cxClear').onclick = function () { C.fam = null; drawFam(); $('cxFind').value = ''; $('cxFind').focus(); }; };
+      var useFam = function (f) { C.fam = f; C.kids = f.students.map(function (k) { return { name: k.name, groups: k.groups, on: f.students.some(function (x) { return x.picked; }) && f.students.length > 1 ? !!k.picked : true }; });
+        $('cxFirst').value = f.first; $('cxLast').value = f.last; $('cxMobile').value = f.mobile; $('cxEmail').value = f.email; kidsText(); if (f.school) setPick('cxLoc', f.school);
+        $('cxRes').innerHTML = ''; $('cxMan').open = false; $('cxMan').querySelector('summary').textContent = 'Family details (from EFC, tap to change)'; drawFam(); look(); draw(); };
+      var seq = 0, find = function (q, auto) { var my = ++seq, m = $('cxFindMsg'); if (q.length < 3) { $('cxRes').innerHTML = ''; return; } m.textContent = 'Looking in EFC...';
+        hubAct({ kind: 'holdefc', q: q }).then(function (r) { if (my !== seq) return;
+          if (!r || !r.ok) { m.textContent = (r && r.error) || 'Could not look in EFC. Fill in the family by hand.'; $('cxMan').open = true; return; }
+          var it = r.items || []; m.textContent = it.length ? 'From EFC. Tap the family.' : 'No one in EFC matches. Check the spelling, or fill the family in by hand.';
+          if (auto && it.length === 1) { useFam(it[0]); m.textContent = 'Filled in from EFC.'; return; }
+          $('cxRes').innerHTML = it.map(function (f, i) { return '<button type="button" class="hf-r" data-r="' + i + '"><b>' + esc((f.first + ' ' + f.last).trim() || '(no parent name)') + '</b> <span class="tsum">' + esc(f.schools.join(', ')) + ' · ' + esc(f.mobile || 'no mobile') + '</span><br>' + esc(f.students.map(function (k) { return k.name; }).join(', ')) + '</button>'; }).join('');
+          Array.prototype.forEach.call($('cxRes').querySelectorAll('[data-r]'), function (b) { b.onclick = function () { useFam(it[+b.dataset.r]); m.textContent = 'Filled in from EFC. Check the details below.'; }; }); }); };
+      var ft; $('cxFind').oninput = function () { clearTimeout(ft); var q = v('cxFind'); ft = setTimeout(function () { find(q); }, /^https?:|AU-\d/i.test(q) ? 0 : 350); };
+      $('cxMobile').onchange = look;
+      box.addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b || !box.contains(b)) return;
+        var pk = b.parentNode && b.parentNode.dataset && b.parentNode.dataset.for;
+        if (pk) { setPick(pk, b.dataset.v); if (pk === 'cxWhy') C.reason = b.dataset.v; if (pk === 'cxEin') C.emailIn = b.dataset.v; draw(); return; }
+        if (b.dataset.out) { C.outcome = b.dataset.out; draw(); return; }
+        if (b.dataset.push) { C.push = b.dataset.push; draw(); } });
+      box.addEventListener('change', function (e) { if (e.target.id === 'cxWanted' || e.target.id === 'cxEdate') draw(); });
+      if (pre.cxLoc) setPick('cxLoc', pre.cxLoc);
+      if (pre.cxMobile) { $('cxFind').value = pre.cxMobile; find(pre.cxMobile, true); look(); } else setTimeout(function () { try { $('cxFind').focus(); } catch (e) {} }, 50);
+      draw();
+      $('cxX').onclick = function () { box.innerHTML = ''; };
+      $('cxGo').onclick = function () {
+        var m = $('cxMsg'), r = R(), saved = staying(), need = function (t, open) { m.className = 'msg err'; m.textContent = t; if (open) $('cxMan').open = true; };
+        if (!v('cxFirst')) return need('Add the account holder’s name.', 1);
+        if (v('cxMobile').replace(/\D/g, '').length < 9) return need('Add their mobile.', 1);
+        if (!v('cxKids')) return need(C.fam ? 'Tap at least one student.' : 'Add the students who are stopping.', !C.fam);
+        if (!v('cxLoc')) return need('Choose the school.');
+        if (!r) return need('Choose why they are stopping.');
+        var offer = v('cxOffer');
+        if (!C.outcome) return need('Choose what happened.');
+        if (saved && (!offer || /^Nothing/.test(offer))) return need('Choose the offer that kept them.');
+        if (!saved) {
+          if (!C.emailIn) return need('Have they emailed their notice yet?');
+          if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v('cxEmail'))) return need('Add the parent’s email: the cancellation is emailed to them to sign.', 1);
+          if (short() && !C.push) return need('How did they take the 30 days?');
+          if (!$('cxUniBox').hidden && !v('cxUni')) return need('Choose the uniform balance option.');
+        }
+        var L = C.look || {}; $('cxGo').disabled = true; m.className = 'msg'; m.textContent = 'Saving...';
+        hubAct({ kind: 'cancel', first: v('cxFirst'), last: v('cxLast'), mobile: v('cxMobile'), email: v('cxEmail'), students: v('cxKids'), location: v('cxLoc'),
+          reason: r.k, reasonText: r.t, words: v('cxWords'), offered: offer && !/^Nothing/.test(offer) ? offer : '', saved: saved, complaint: !!r.complaint,
+          emailIn: saved ? '' : C.emailIn, emailDate: C.emailIn === 'yes' ? v('cxEdate') || today : today, wanted: saved ? '' : v('cxWanted'), pushBack: C.push === 'yes',
+          uniform: saved ? '' : ($('cxUniBox').hidden ? 'No balance - member over 12 months' : v('cxUni')), joined: L.joined || '', months: L.months == null ? '' : L.months, notes: v('cxNotes'), lastPay: v('cxLastPay') }).then(function (j) {
+          $('cxGo').disabled = false;
+          if (!j || !j.ok) { m.className = 'msg err'; m.textContent = (j && j.error) || 'Not saved.'; return; }
+          var st = j.status || '', next = /^saved/.test(st) ? 'Logged as a save. Nothing goes to EFC.' : st === 'waiting for signature' ? 'The parent is emailed a link to check the details and sign. The 30 days start on the day they sign.' :
+            st === 'awaiting approval' ? 'Sent to Mark and Sarah. Until one of them replies, the 30 days stand (to ' + esc(j.noticeEnds) + ').' : 'Notice runs to ' + esc(j.noticeEnds) + '. It is on the list to action in EFC.';
+          box.innerHTML = '<div class="box"><p class="msg ok">Logged as ' + esc(j.id) + '. ' + next + '</p></div>';
+          if (typeof loadCx === 'function') loadCx(true);
+        });
+      };
+    }
+    window.AMAOS_CXFORM = cxForm;
     /* Cancels (preview): the hub's cancellation list by stage, with its buttons, plus forms sent. */
     var CXV = { tab: 'todo' };
     function loadCx(fresh) { var el = $('tabCx'); if (!el.innerHTML) el.innerHTML = '<h2 class="sec">Cancels</h2><p class="note">Loading…</p>';
       var k = CXV.tab === 'sent' ? 'cxsent' : 'cxlist', cb = function (j) { if (CUR !== 'cancels2') return; CXV[k] = j; drawCx(); }; if (fresh) hubAct({ kind: k }, true).then(cb); else hubRead({ kind: k }, 'cancels2', cb); }
     function drawCx() {
       var el = $('tabCx'), sent = CXV.tab === 'sent', j = CXV[sent ? 'cxsent' : 'cxlist'];
-      var h = '<h2 class="sec">Cancels</h2><div class="chips"><button type="button" class="chip" data-cxt="todo" aria-pressed="' + !sent + '">To action</button><button type="button" class="chip" data-cxt="sent" aria-pressed="' + sent + '">Forms sent</button></div>';
+      var h = '<h2 class="sec">Cancels</h2><div class="chips"><button type="button" class="chip" data-cxt="todo" aria-pressed="' + !sent + '">To action</button><button type="button" class="chip" data-cxt="sent" aria-pressed="' + sent + '">Forms sent</button></div>' + '<button type="button" class="btn" id="cxfOpen" style="width:auto;padding:9px 16px;margin:8px 0 6px">Log a cancellation</button><div id="cxfBox"></div>';
       if (!j) h += '<p class="note">Loading…</p>'; else if (!j.ok) h += '<p class="msg err">' + esc(j.error || 'Could not load.') + '</p>';
       else if (sent) { var sg = j.items.filter(function (x) { return x.signed; }).length; h += '<p class="note">' + j.items.length + ' forms sent, ' + sg + ' signed, ' + (j.items.length - sg) + ' not signed yet. Newest first.</p>' + j.items.map(function (x) { var by = x.efcBy || x.takenBy;
           return '<div class="box" style="margin:6px 0"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>' + esc(x.holder || 'Unknown') + (x.students ? ' <span class="tsum">(' + esc(x.students) + ')</span>' : '') + '</b><span class="chip">' + (x.signed ? 'Signed ' + esc(x.signed) : x.sentOk ? 'Not signed yet' : 'Not sent') + '</span></div>' + (by ? hcRow('Looked after by ', esc(by)) : '') +
@@ -2512,6 +2864,7 @@
       else {
         j.items.forEach(function (x) { if (x.efcDone) x.status = 'complaint'; });
         var G = [['awaiting approval', 'Waiting on Mark or Sarah'], ['waiting for signature', 'Waiting for the parent to sign'], ['waiting for email', 'Waiting for their email'], ['notice running', 'Notice running: action in EFC'], ['approved early stop', 'Early stop approved: action in EFC'], ['complaint', 'Done in EFC: complaint still to close (Sarah)']];
+        var allC = j.items; j = Object.assign({}, j, { items: lsFilter(CXV, allC, 'status') }); h += lsBar(CXV, allC, G, 'status');
         var today = new Date().toLocaleDateString('en-CA', { timeZone: 'Australia/Sydney' }), canPay = ME.role === 'owner' || ME.role === 'full';
         h += '<p class="note">In EFC: set the cancellation to the last class date, and add any uniform or equipment balance to the final payment. Then tap Done in EFC.</p>' + (j.items.length ? '' : '<div class="box"><p>Nothing to action.</p></div>');
         G.forEach(function (g) { var it = j.items.filter(function (x) { return x.status === g[0]; }); if (!it.length) return; h += '<div class="tday" style="margin-top:12px">' + g[1] + ' (' + it.length + ')</div>';
@@ -2525,7 +2878,7 @@
               '<div class="chips" style="margin-top:8px">' + (x.complaint && !x.complaintOutcome ? '<button type="button" class="chip cxa" data-a="complaint">Save complaint outcome</button>' : '') + (sg2 ? '<button type="button" class="btn cxa" data-a="email" style="width:auto;padding:8px 14px">Email received</button>' : '') + (x.noticeEnds && !sg2 && canPay ? '<button type="button" class="chip cxa" data-a="lastpay">Change last payment</button>' : '') +
               (act ? '<button type="button" class="btn cxa" data-a="efc" style="width:auto;padding:8px 14px">Done in EFC</button>' : '') + (!x.signedAt && x.email ? '<button type="button" class="chip cxa" data-a="resend">Resend signing link</button>' : '') + '<button type="button" class="chip cxa" data-a="withdrawn">Changed their mind</button><button type="button" class="chip cxa" data-a="saved">Saved: they\'re staying</button></div><p class="tmsg note"></p></div>'; }); });
       }
-      el.innerHTML = h;
+      el.innerHTML = h; if ($('cxfOpen')) $('cxfOpen').onclick = function () { cxForm(); }; if (!sent) lsBind(el, CXV, drawCx);
       Array.prototype.forEach.call(el.querySelectorAll('[data-cxt]'), function (b) { b.onclick = function () { CXV.tab = b.dataset.cxt; drawCx(); loadCx(); }; });
       Array.prototype.forEach.call(el.querySelectorAll('.cxa'), function (b) { b.onclick = function () { var c = b.closest('.cxc'), m = c.querySelector('.tmsg'), a = b.dataset.a, dt = c.querySelector('.cxdate');
         if (a === 'resend' && !confirm('Email the family their signing link again?')) return; if ((a === 'withdrawn' || a === 'saved') && !confirm(a === 'saved' ? 'Mark this family as saved (staying)?' : 'Mark this cancellation as withdrawn (they changed their mind)?')) return;
@@ -2590,7 +2943,7 @@
           hcRow('Trial ', esc(x.trialDate) + ' (' + fuAgo(x.days) + ') · ' + esc(x.cls)) + hcRow('Parent: ', esc(x.parent) + (x.mobile ? ' · <a href="tel:' + esc(x.mobile) + '">' + esc(x.mobile) + '</a>' : '')) + hcRow('Recommendation sent: ', esc(x.rec || 'not recorded') + ' · Reported by ' + esc(x.by || '?')) +
           (x.notes ? '<p class="note" style="margin:6px 0">' + esc(x.notes) + '</p>' : '') + (x.maybe ? '<p class="note" style="margin:6px 0">' + esc(x.maybe) + '. If they are already a member, choose Already a member.</p>' : '') + (x.last ? hcRow('Last time: ', esc(x.last)) : '') +
           '<div class="bkf" style="margin-top:6px"><select class="fuo"><option value="">Outcome…</option>' + ['Enrolled', 'Already a member', 'Recommendation sent', 'Booked another trial', 'Call again', 'No answer - left message', 'Not interested', 'Contact list - not right now'].map(function (o) { return '<option>' + o + '</option>'; }).join('') + '</select>' +
-          '<select class="fuw" hidden><option value="1">Tomorrow</option><option value="2" selected>In 2 days</option><option value="7">In 1 week</option><option value="14">In 2 weeks</option><option value="30">In 1 month</option><option value="date">Pick a date</option></select><input type="date" class="fud" hidden><input type="text" class="fun" placeholder="Note (optional)"></div><button type="button" class="btn fus" style="width:auto;padding:8px 14px;margin-top:8px">Save</button><p class="tmsg note"></p></div>'; };
+          '<select class="fuw" hidden><option value="1">Tomorrow</option><option value="2" selected>In 2 days</option><option value="7">In 1 week</option><option value="14">In 2 weeks</option><option value="30">In 1 month</option><option value="date">Pick a date</option></select><input type="date" class="fud" hidden><input type="text" class="fun" placeholder="Note (optional)"></div><button type="button" class="btn fus" style="width:auto;padding:8px 14px;margin-top:8px">Save</button>' + (perm('trialrm') ? ' <button type="button" class="chip furm" style="margin-top:8px">Remove trial</button>' : '') + '<div class="furo"></div><p class="tmsg note"></p></div>'; };
         var att = j.items.filter(function (x) { return x.kind === 'attended'; }), reb = j.items.filter(function (x) { return x.kind === 'rebook'; });
         h += '<div class="tday" style="margin-top:12px">Attended, not enrolled yet (' + att.length + ')</div>' + (att.length ? att.map(card).join('') : '<div class="box"><p>Nobody waiting.</p></div>') +
           '<div class="tday" style="margin-top:12px">Absent, rebook (' + reb.length + ')</div>' + (reb.length ? reb.map(card).join('') : '<div class="box"><p>Nobody waiting.</p></div>') +
@@ -2599,6 +2952,8 @@
       el.innerHTML = h;
       Array.prototype.forEach.call(el.querySelectorAll('.fum'), function (b) { b.onclick = function () { if (typeof CK === 'object') { CK.loc = b.dataset.loc; CK.date = b.dataset.date; } go('checkday'); }; });
       Array.prototype.forEach.call(el.querySelectorAll('.fuo'), function (s) { s.onchange = function () { var c = s.closest('.fuc'); c.querySelector('.fuw').hidden = s.value !== 'Call again'; c.querySelector('.fud').hidden = !(s.value === 'Call again' && c.querySelector('.fuw').value === 'date'); }; });
+      Array.prototype.forEach.call(el.querySelectorAll('.furm'), function (b) { b.onclick = function () { var c = b.closest('.fuc'), x = ((FUV.f && FUV.f.items) || []).filter(function (i) { return String(i.id) === c.dataset.id; })[0] || {};
+        trialRmForm(c.querySelector('.furo'), { id: c.dataset.id, loc: x.loc || '', date: '' }, function () { c.style.opacity = '.45'; c.querySelector('.furm').disabled = true; }); }; });
       Array.prototype.forEach.call(el.querySelectorAll('.fuw'), function (s) { s.onchange = function () { s.closest('.fuc').querySelector('.fud').hidden = s.value !== 'date'; }; });
       Array.prototype.forEach.call(el.querySelectorAll('.fus'), function (b) { b.onclick = function () { var c = b.closest('.fuc'), m = c.querySelector('.tmsg'), o = c.querySelector('.fuo').value, w = c.querySelector('.fuw');
         if (!o) { m.textContent = 'Choose an outcome.'; return; } b.disabled = true; m.textContent = 'Saving through the hub…';
@@ -2702,24 +3057,33 @@
     }
     /* Trial actions (preview): tap Actions on a trial for details, confirmed, the 24-hour call, change class or time, or remove. Each runs in the hub as you. */
     var TMV = { open: '' };
+    /* 11 Dec 2026 (Tate): remove a trial (anyone with "Remove trials"), from Today's trials or the Trials list. In the calendar: deleted from
+       GHL (GHL sends nothing). Older trials: taken off the Trials list only. Logged on 'Trials removed' either way. */
+    function trialRmForm(out, t, done) {
+      out.innerHTML = '<div class="bkf"><label>Why remove it?</label><select class="tmr"><option value="">Choose\u2026</option><option>Duplicate booking</option><option>Test or spam</option><option>Booked by mistake</option><option>Family cancelled</option><option>Other</option></select>' +
+        '<input class="tmrn" placeholder="Note (needed for Other)" style="margin-top:6px"></div><button type="button" class="btn tmgo" style="width:auto;padding:8px 14px;margin-top:6px;background:var(--err);border-color:var(--err);color:#fff">Remove trial</button> <button type="button" class="chip tmrx">Keep it</button><p class="tmsg note"></p>';
+      out.querySelector('.tmrx').onclick = function () { out.innerHTML = ''; };
+      out.querySelector('.tmgo').onclick = function () { var g = this, m = out.querySelector('.tmsg'), why = out.querySelector('.tmr').value, note = out.querySelector('.tmrn').value.trim();
+        if (!why) { m.textContent = 'Choose why it is being removed.'; return; } if (why === 'Other' && note.length < 3) { m.textContent = 'Add a short note saying why.'; return; }
+        if (!confirm('Remove this trial? If it is in the calendar it is deleted from GHL, and it comes off the Trials list. This cannot be undone here.')) return; g.disabled = true; m.textContent = 'Removing\u2026';
+        hubAct({ kind: 'trialremove', loc: t.loc, date: t.date, id: t.id, reason: why, note: note }).then(function (r) { if (r && r.ok) { m.textContent = r.ghl ? 'Removed from GHL and the Trials list.' : 'Taken off the Trials list.'; if (done) done(); } else { g.disabled = false; m.textContent = (r && r.error) || 'Not removed.'; } }); };
+    }
     function trialPanel(t) {
       var ymdT = new Date(t.t).toLocaleDateString('en-CA', { timeZone: 'Australia/Sydney' }), tomorrow = ymdT === new Date(Date.now() + 864e5).toLocaleDateString('en-CA', { timeZone: 'Australia/Sydney' });
       return '<div class="box tmp" data-id="' + esc(t.id) + '" style="margin:4px 0 10px"><div class="chips">' + (t.cid ? '<button type="button" class="chip tma" data-a="info">See details</button>' + (hubRoleKey() !== 'instructor' ? '<button type="button" class="chip tma" data-a="ff">' + (t.src === 'confirmed' ? 'View or edit fact find' : 'Confirm and fact find') + '</button>' : '') + '<button type="button" class="chip tma" data-a="cb">Confirmed</button>' + (perm('recsend') ? '<button type="button" class="chip tma" data-a="rec">Send recommendation</button>' : '') : '') +
         (t.cid && tomorrow ? '<button type="button" class="chip tma" data-a="c24">24-hour call</button>' : '') + (!t.past ? '<button type="button" class="chip tma" data-a="move">Change class or time</button>' : '') +
         '<button type="button" class="chip tma" data-a="book">Rebook (Book a trial)</button>' + (perm('trialrm') ? '<button type="button" class="chip tma" data-a="rm">Remove</button>' : '') +
-        '</div><div class="tmo"></div><p class="tsum">The recommendation tool is still in the hub (moving across this week).</p></div>';
+        '</div><div class="tmo"></div></div>';
     }
     function trialPanelBind(box) {
       Array.prototype.forEach.call(box.querySelectorAll('.tma'), function (b) { b.onclick = function () {
         var p = b.closest('.tmp'), t = (DJ.trials || []).filter(function (x) { return String(x.id) === p.dataset.id; })[0], out = p.querySelector('.tmo'), a = b.dataset.a; if (!t) return;
         var when = t.day + ' ' + t.time;
-        if (a === 'book') { go('book'); return; }
+        if (a === 'book') { window.AMAOS_REBOOK(t.id, t.loc); return; }
         if (a === 'cb') { out.innerHTML = '<div class="bkf"><input class="tmn" placeholder="Note (optional), for example: confirmed with Mum"></div><button type="button" class="btn tmgo" style="width:auto;padding:8px 14px;margin-top:6px">Save: confirmed</button><p class="tmsg note"></p>';
           out.querySelector('.tmgo').onclick = function () { var g = this, m = out.querySelector('.tmsg'); g.disabled = true; m.textContent = 'Saving…';
             hubAct({ kind: 'trialcallback', cid: t.cid, id: t.id, loc: t.loc, when: when, note: out.querySelector('.tmn').value }).then(function (r) { if (r && r.ok) m.textContent = 'Saved. Note added to their contact in GHL.'; else { g.disabled = false; m.textContent = (r && r.error) || 'Not saved.'; } }); }; return; }
-        if (a === 'rm') { out.innerHTML = '<div class="bkf"><label>Why remove it?</label><select class="tmr"><option value="">Choose…</option><option>Duplicate booking</option><option>Test or spam</option><option>Booked by mistake</option></select></div><button type="button" class="btn tmgo" style="width:auto;padding:8px 14px;margin-top:6px;background:var(--err);border-color:var(--err)">Remove from GHL</button><p class="tmsg note"></p>';
-          out.querySelector('.tmgo').onclick = function () { var g = this, m = out.querySelector('.tmsg'), why = out.querySelector('.tmr').value; if (!why) { m.textContent = 'Choose why it is being removed.'; return; } if (!confirm('Remove this trial booking from GHL? It cannot be undone here.')) return; g.disabled = true; m.textContent = 'Removing…';
-            hubAct({ kind: 'trialremove', loc: t.loc, date: new Date(t.t).toLocaleDateString('en-CA', { timeZone: 'Australia/Sydney' }), id: t.id, reason: why }).then(function (r) { if (r && r.ok) { m.textContent = 'Removed.'; DJ.trials = DJ.trials.filter(function (x) { return x.id !== t.id; }); setTimeout(renderTrials, 1200); } else { g.disabled = false; m.textContent = (r && r.error) || 'Not removed.'; } }); }; return; }
+        if (a === 'rm') { trialRmForm(out, { id: t.id, loc: t.loc, date: new Date(t.t).toLocaleDateString('en-CA', { timeZone: 'Australia/Sydney' }) }, function () { DJ.trials = DJ.trials.filter(function (x) { return x.id !== t.id; }); setTimeout(renderTrials, 1200); }); return; }
         if (a === 'move') { out.innerHTML = '<p class="note">Loading classes…</p>';
           hubRead({ kind: 'trialopts' }, CUR, function (j) { if (!j || !j.ok) { out.innerHTML = '<p class="msg err">' + esc((j && j.error) || 'Could not load.') + '</p>'; return; } if (out.querySelector('.tmc')) return;
             var cals = (j.cals || []).filter(function (c) { return c.loc === t.loc; }), pick = {};
@@ -3204,7 +3568,20 @@
     }
     /* Book a trial (preview on Mark's login): the hub books it in GHL and sends its usual confirmation, exactly as in the hub. */
     var BK = { opts: null, loc: 'Marrickville', cal: '', slots: null, slot: null, kids: 1 };
-    window.AMAOS_BOOK = function (pre) { BK.pre = pre || null; if (pre && pre.loc && /^(Marrickville|Sydenham|Concord|Auburn|Sylvania)$/.test(pre.loc)) { BK.loc = pre.loc; BK.cal = ''; BK.slots = null; BK.slot = null; } ['bkFirst', 'bkLast', 'bkPhone', 'bkEmail', 'bkK1', 'bkWhy'].forEach(function (k) { var e = $(k); if (e) e.value = ''; }); osOpen('book'); }; // 10 Dec 2026: Email → Book a trial, filled in
+    window.AMAOS_BOOK = function (pre) { BK.pre = pre || null; BK.rebookOf = ''; BK.rebookWho = ''; if (pre && pre.loc && /^(Marrickville|Sydenham|Concord|Auburn|Sylvania)$/.test(pre.loc)) { BK.loc = pre.loc; BK.cal = ''; BK.slots = null; BK.slot = null; } ['bkFirst', 'bkLast', 'bkPhone', 'bkEmail', 'bkK1', 'bkWhy'].forEach(function (k) { var e = $(k); if (e) e.value = ''; }); osOpen('book'); }; // 10 Dec 2026: Email → Book a trial, filled in
+    /* 11 Dec 2026 (Tate: "rebook trial doesn't work"): Rebook opens Book a trial filled in from the earlier trial's GHL contact, and the
+       booking is sent with rebookOf so the earlier trial shows as Rebooked (as in the hub). Used by the trial Actions button and the
+       hub-style #book/e/<event id> links inside the hub screens. */
+    window.AMAOS_REBOOK = function (eventId, loc) {
+      eventId = String(eventId || ''); if (!eventId) return osOpen('book');
+      BK.rebookOf = eventId; BK.rebookWho = ''; BK.kids = 1; BK.cal = ''; BK.slots = null; BK.slot = null;
+      if (loc && /^(Marrickville|Sydenham|Concord|Auburn|Sylvania)$/.test(loc)) BK.loc = loc;
+      ['bkFirst', 'bkLast', 'bkPhone', 'bkEmail', 'bkK1', 'bkD1', 'bkK2', 'bkD2', 'bkWhy'].forEach(function (k) { var e = $(k); if (e) e.value = ''; });
+      BK.pre = null; BK.loadingPre = true; osOpen('book');
+      hubAct({ kind: 'trialopts', eventId: eventId }).then(function (j) { BK.loadingPre = false; if (BK.rebookOf !== eventId) return;
+        var p = j && j.pre; if (p) { BK.pre = { bkFirst: p.first, bkLast: p.last, bkPhone: p.phone, bkEmail: p.email, bkK1: p.kid1, bkK2: p.kid2, bkWhy: p.why, bkWc: p.whyCat }; BK.rebookWho = p.kid1 || p.first || ''; if (p.kid2) BK.kids = 2; }
+        if (CUR === 'book' && BK.opts) { ['bkFirst', 'bkLast', 'bkPhone', 'bkEmail', 'bkK1', 'bkK2', 'bkWhy'].forEach(function (k) { var e = $(k); if (e) e.value = ''; }); drawBook(); } }, function () { BK.loadingPre = false; if (CUR === 'book' && BK.opts) drawBook(); });
+    };
     function loadBook() {
       var el = $('tabBook');
       if (!BK.opts) { el.innerHTML = '<h2 class="sec">Book a trial</h2><p class="note">Loading classes…</p>';
@@ -3217,7 +3594,9 @@
       var el = $('tabBook'), O = BK.opts, keep = {}; ['bkFirst', 'bkLast', 'bkPhone', 'bkEmail', 'bkK1', 'bkD1', 'bkK2', 'bkD2', 'bkWhy', 'bkWc'].forEach(function (k) { keep[k] = bkVal(k) || (BK.pre && BK.pre[k]) || ''; }); BK.pre = null;
       var cals = (O.cals || []).filter(function (c) { return c.loc === BK.loc; });
       var inp = function (id, lab, type, ph) { return '<div><label for="' + id + '">' + lab + '</label><input id="' + id + '" type="' + (type || 'text') + '" placeholder="' + (ph || '') + '" value="' + esc(keep[id] || '') + '"></div>'; };
-      var h = '<h2 class="sec">Book a trial</h2><p class="note">Booked in GHL by the hub, with the hub\'s usual confirmation text to the family.</p><div class="box bkf">' +
+      var h = '<h2 class="sec">Book a trial</h2><p class="note">Booked in GHL by the hub, with the hub\'s usual confirmation text to the family.</p>' +
+        (BK.rebookOf ? '<div class="box" style="margin-bottom:10px;border-color:var(--warn-line);background:var(--warn-bg)"><b>Rebooking' + (BK.rebookWho ? ' ' + esc(BK.rebookWho) : '') + '.</b> ' + (BK.loadingPre ? 'Getting their details from GHL…' : 'Their details are filled in. Pick the class and time; their earlier trial will show as Rebooked.') + ' <button type="button" class="link" id="bkNoRb">Book someone new instead</button></div>' : '') +
+        '<div class="box bkf">' +
         '<div class="g2">' + inp('bkFirst', 'Parent first name') + inp('bkLast', 'Parent last name') + '</div><div class="g2">' + inp('bkPhone', 'Mobile', 'tel', '04xx xxx xxx') + inp('bkEmail', 'Email', 'email') + '</div>' +
         '<div class="g2">' + inp('bkK1', 'Student name') + inp('bkD1', 'Date of birth', 'date') + '</div>' +
         (BK.kids > 1 ? '<div class="g2">' + inp('bkK2', 'Second student') + inp('bkD2', 'Date of birth', 'date') + '</div>' : '<button type="button" class="link" id="bkAdd">+ Add a second student (same class and time)</button>') +
@@ -3229,6 +3608,7 @@
         '<button type="button" class="btn" id="bkGo" style="margin-top:14px">Book the trial</button><p class="tmsg note" id="bkMsg"></p></div>';
       el.innerHTML = h;
       if ($('bkAdd')) $('bkAdd').onclick = function () { BK.kids = 2; drawBook(); };
+      if ($('bkNoRb')) $('bkNoRb').onclick = function () { BK.rebookOf = ''; BK.rebookWho = ''; drawBook(); };
       Array.prototype.forEach.call(el.querySelectorAll('[data-bl]'), function (b) { b.onclick = function () { BK.loc = b.dataset.bl; BK.cal = ''; BK.slots = null; BK.slot = null; drawBook(); }; });
       Array.prototype.forEach.call(el.querySelectorAll('[data-bc]'), function (b) { b.onclick = function () { BK.cal = b.dataset.bc; BK.slots = null; BK.slot = null; drawBook();
         var want = BK.cal; hubAct({ kind: 'trialslots', calendarId: want }).then(function (j) { if (BK.cal !== want) return; BK.slots = j && j.ok ? j.days || [] : []; drawBook(); }); }; });
@@ -3239,9 +3619,10 @@
         if (!BK.slot) { m.textContent = 'Choose a class and a time.'; return; }
         var studs = [{ name: k1, dob: bkVal('bkD1'), calendarId: BK.slot.cal, slot: BK.slot.iso }]; if (BK.kids > 1 && bkVal('bkK2')) studs.push({ name: bkVal('bkK2'), dob: bkVal('bkD2'), calendarId: BK.slot.cal, slot: BK.slot.iso });
         $('bkGo').disabled = true; m.textContent = 'Booking through the hub…';
-        hubAct({ kind: 'trialbook', first: first, last: bkVal('bkLast'), phone: phone, email: bkVal('bkEmail'), students: studs, whyCat: bkVal('bkWc'), why: bkVal('bkWhy') }).then(function (r) {
+        hubAct({ kind: 'trialbook', first: first, last: bkVal('bkLast'), phone: phone, email: bkVal('bkEmail'), students: studs, whyCat: bkVal('bkWc'), why: bkVal('bkWhy'), rebookOf: BK.rebookOf || '' }).then(function (r) {
           if (!r || !r.ok) { $('bkGo').disabled = false; m.textContent = (r && r.error) || 'Not booked.'; return; }
           $('tabBook').innerHTML = '<h2 class="sec">Book a trial</h2><div class="box"><p><b>Booked.</b> ' + esc([r.cls, r.loc, r.when].filter(Boolean).join(' · ')) + '</p>' + (r.warn ? '<p class="msg err">' + esc(r.warn) + '</p>' : '') + '<button type="button" class="btn" id="bkNew" style="width:auto;padding:10px 18px">Book another</button></div>';
+          var wasRb = !!BK.rebookOf; BK.rebookOf = ''; BK.rebookWho = ''; if (wasRb) $('tabBook').querySelector('.box p').insertAdjacentHTML('beforeend', ' Their earlier trial now shows as Rebooked.');
           BK.cal = ''; BK.slots = null; BK.slot = null; BK.kids = 1; $('bkNew').onclick = function () { drawBook(); };
           try { sessionStorage.removeItem('amaosDash'); Object.keys(localStorage).forEach(function (k) { if (k.indexOf('amaosDash:') === 0) localStorage.removeItem(k); }); } catch (e) {}
         }).catch(function () { $('bkGo').disabled = false; m.textContent = 'Could not reach AMA OS. Please try again.'; });
@@ -3368,7 +3749,7 @@
       var READ = { myday: 1, mywork: 1, approvals: 1, nmlist: 1, abslist: 1, chaselist: 1, cxlist: 1, cxsent: 1, followups: 1, holdlist: 1, reqlist: 1, replylist: 1, reflist: 1, stocklist: 1, pvlist: 1,
         printreq: 1, hubreq: 1, check: 1, shifts: 1, failpay: 1, absvideo: 1, liveatt: 1, partyhub: 1, camphub: 1, links: 1, ihub: 1, epblist: 1, payroster: 1, payweek: 1, payleave: 1, paycover: 1, paystaff: 1,
         gradelist: 1, efcchecks: 1, efclive: 1, efcuse: 1, trialopts: 1, todo: 1, upcoming: 1, stars: 1, staff: 1, ppf: 1, skills: 1, myavail: 1, evcal: 1, mgmt: 1, mgmtpeople: 1, ytd: 1, retention: 1, moves: 1, upd: 1, promo: 1, ionb: 1, partners: 1, winback: 1, shopsales: 1, help: 1, curr: 1 }; // 9 Dec 2026: promotions, onboarding, partners, win-back, sales, help and curriculum open from this device's copy at once
-      var LOOK = { famsearch: 1, family: 1, stucard: 1, stuinfo: 1, ghlcid: 1, trialslots: 1, trialinfo: 1, trialinfoev: 1, cxlookup: 1, reqhistory: 1, myaccess: 1, whoami: 1, help: 1, clog: 1, docopen: 1, efcatt: 1, camplink: 1, epbtoken: 1, reclast: 1, gcget: 1, gcwho: 1, execget: 1 };
+      var LOOK = { holdefc: 1, famsearch: 1, family: 1, stucard: 1, stuinfo: 1, ghlcid: 1, trialslots: 1, trialinfo: 1, trialinfoev: 1, cxlookup: 1, reqhistory: 1, myaccess: 1, whoami: 1, help: 1, clog: 1, docopen: 1, efcatt: 1, camplink: 1, epbtoken: 1, reclast: 1, gcget: 1, gcwho: 1, execget: 1 };
       var READ_ACTS = { list: 1, me: 1, mine: 1, cal: 1, queue: 1, get: 1, cfg: 1, day: 1 }, FILTERS = { kind: 1, loc: 1, date: 1, view: 1, week: 1, school: 1, type: 1, month: 1, period: 1, mon: 1, days: 1, from: 1, fresh: 1 };
       var PFX = 'osswr:', MAXAGE = 14 * 3600e3, QUIET = 15000;
       var who = function () { return String((DJ && DJ.me && DJ.me.name) || (window.AMA_HUB_USER || {}).name || '').toLowerCase(); };
@@ -3774,8 +4155,17 @@
       if (!FAM.items) { out.innerHTML = '<p class="note">Search by student, parent, mobile or email in the bar at the top. Families show as you type.</p>'; return; }
       if (FAM.err) { out.innerHTML = '<p class="msg err">' + esc(FAM.err) + '</p>'; return; }
       out.innerHTML = '<p class="tsum">' + FAM.items.length + ' famil' + (FAM.items.length === 1 ? 'y' : 'ies') + ' for \u201c' + esc(FAM.q) + '\u201d</p>' + (FAM.items.length ? '<div class="fr-list">' + FAM.items.map(function (f) {
+        if (famV2On()) return famCardV2(f);
         return '<button type="button" class="fr-i" data-fk="' + esc(f.key) + '"><span class="cph-av" style="background:' + cphHue(f.title || '') + '">' + esc(cphIni(f.title || '?')) + '</span><span><b>' + esc(f.title) + '</b><small>' + esc(famSub(f)) + '</small></span><em>&#8250;</em></button>'; }).join('') + '</div>' + (FAM.hub ? '' : '<p class="tsum" style="margin-top:12px">From AMA OS\u2019s EFC copy and the trial bookings. Not here? ' + famHubBtn().replace('class="fd-all"', 'class="link"') + '</p>')
         : '<p class="note">No family in the EFC copy or trial bookings. Try part of the surname, the mobile, or a student\u2019s first name.</p>' + famHubBtn().replace('class="fd-all"', 'class="btn"')); }
+    /* 11 Dec 2026 (Tate): search results as cards: the parent, each child, school, mobile, where they were found; the search words in bold */
+    function famHi(t) { var s = esc(t), w = String(FAM.q || '').trim().split(/\s+/).filter(function (x) { return x.length > 1 && !/^\d+$/.test(x); });
+      w.forEach(function (x) { s = s.replace(new RegExp('(' + esc(x).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'ig'), '<mark>$1</mark>'); }); return s; }
+    function famCardV2(f) { var src = (f.srcs || []), mem = src.indexOf('efcparent') > -1 || src.indexOf('enrol') > -1 || src.indexOf('grading') > -1;
+      return '<button type="button" class="fr-i fr-v2" data-fk="' + esc(f.key) + '"><span class="cph-av" style="background:' + cphHue(f.title || '') + '">' + esc(cphIni(f.title || '?')) + '</span><span class="fr-b"><b>' + famHi(f.title || 'Family') + '</b>' +
+        (f.kids && f.kids.length ? '<span class="fr-kids">' + f.kids.slice(0, 5).map(function (k) { return '<i>' + famHi(k) + '</i>'; }).join('') + (f.kids.length > 5 ? '<i>+' + (f.kids.length - 5) + '</i>' : '') + '</span>' : '') +
+        '<small>' + esc([f.school, f.mobile || 'no mobile on file'].filter(Boolean).join(' \u00b7 ')) + '</small></span>' +
+        '<span class="fr-tag ' + (mem ? 'mem' : 'tri') + '">' + esc(mem ? 'Member' : (FAM_SRC[src[0]] || 'Lead')) + '</span><em>&#8250;</em></button>'; }
     function famOpen(key, quiet) { if (!key) return; FAM.key = key; FAM.t0 = performance.now(); FAM.t0k = key; var out = $('findOut');
       if (!FAM.show) { out.innerHTML = '<p class="note">Loading the family\u2026</p>'; var tries = 0, t = setInterval(function () { if (FAM.show) { clearInterval(t); famOpen(key); } else if (++tries > 40) { clearInterval(t); out.innerHTML = '<p class="msg err">The family card could not load. Reload and try again.</p>'; } }, 250); return; }
       FAM.show(key); var w = document.getElementById('famWrap'); if (!w) return;
@@ -3809,7 +4199,7 @@
     /* 9 Dec 2026 (Mark): the family card, tidier. What needs doing goes at the top; each message shows two lines (tap to read it all);
        the history can be filtered (Holds, Cancellations, Trials, Messages) and shows the newest 12 until "Show all". */
     function famPolish(f, b) {
-      if (!b || !f) return;
+      if (!b || !f) return; FAMCUR = { f: f, b: b };
       if (FAM.t0 && FAM.t0k === FAM.key) { var fms = Math.round(performance.now() - FAM.t0); FAM.t0 = 0; if (window.AMAOS_SPEEDMARK) window.AMAOS_SPEEDMARK('open a family', fms); }
       var now = Date.now(), DAY = 864e5, need = [], mon = { Jan: 0, Feb: 1, Mar: 2, Apr: 3, May: 4, Jun: 5, Jul: 6, Aug: 7, Sep: 8, Oct: 9, Nov: 10, Dec: 11 };
       var dt = function (t) { var m = /(\d{1,2}) ([A-Z][a-z]{2}) (\d{4})/.exec(t || ''); return m ? new Date(+m[3], mon[m[2]], +m[1]).getTime() : 0; };
@@ -3842,17 +4232,127 @@
           c.querySelector('.fw-lab').insertAdjacentElement('afterend', bar); c.appendChild(more); draw();
         }
       });
-      famEmails(f, b); famRec(f, b); famMemberOnly(f, b); famChange(f, b); famHoldBtn(f, b); setTimeout(function () { var x = b.querySelector('.fx-rec'), c = b.querySelector('.fx-chg'); if (x && c && c.parentNode && x.previousSibling !== c.parentNode) c.parentNode.parentNode.insertBefore(x, c.parentNode.nextSibling); }, 900);
+      [famEmails, famRec, famMemberOnly, famChange, famHoldBtn, famCxBtn].forEach(function (fn) { try { fn(f, b); } catch (e) { try { console.log('family add-on: ' + e); } catch (e2) {} } }); setTimeout(function () { var x = b.querySelector('.fx-rec'), c = b.querySelector('.fx-chg'); if (!b.querySelector('.fv') && x && c && c.parentNode && x.previousSibling !== c.parentNode) c.parentNode.parentNode.insertBefore(x, c.parentNode.nextSibling); }, 900);
+      try { famLayout(f, b); } catch (e) { try { console.log('family layout: ' + e); } catch (e2) {} }
     }
+    /* 11 Dec 2026 (Tate): the family page, redone. A clear header (who, school, status, how to reach them), the quick facts, the actions
+       (hold, cancel, change) in one place, then tabs: Overview, History, Messages, Attendance, Documents. Every hub add-on keeps working:
+       their boxes are moved into the tabs, not redrawn. Preview first (Mark's rule): FAMV2_PREVIEW only; for all staff set FAMV2_ALL true. */
+    var FAMV2_ALL = false, FAMV2_PREVIEW = ['mark', 'tate'];
+    function famV2On() { return !!(ME && (FAMV2_ALL || FAMV2_PREVIEW.indexOf(ME.first) >= 0)); }
+    var FV_MON = { Jan: 0, Feb: 1, Mar: 2, Apr: 3, May: 4, Jun: 5, Jul: 6, Aug: 7, Sep: 8, Oct: 9, Nov: 10, Dec: 11 };
+    function fvDt(t) { t = String(t || ''); var m = /(\d{1,2}) ([A-Z][a-z]{2})[a-z]* (\d{4})/.exec(t); if (m) return new Date(+m[3], FV_MON[m[2]], +m[1]).getTime();
+      m = /(\d{4})-(\d\d)-(\d\d)/.exec(t); if (m) return new Date(+m[1], +m[2] - 1, +m[3]).getTime(); m = /(\d{1,2})\/(\d{1,2})\/(\d{2,4})/.exec(t); if (m) return new Date(+m[3] < 100 ? 2000 + +m[3] : +m[3], +m[2] - 1, +m[1]).getTime(); return 0; }
+    function fvAgo(ms) { if (!ms) return ''; var d = Math.round((Date.now() - ms) / 864e5); return d <= 0 ? 'today' : d === 1 ? 'yesterday' : d < 14 ? d + ' days ago' : d < 60 ? Math.round(d / 7) + ' weeks ago' : d < 730 ? Math.round(d / 30.4) + ' months ago' : Math.round(d / 365) + ' years ago'; }
+    function fvBelt(b) { b = String(b || '').toLowerCase(); var C = [['black', '#111'], ['brown', '#7a4a21'], ['red', '#c0392b'], ['purple', '#7d3cff'], ['blue', '#2563eb'], ['green', '#1B7A3D'], ['orange', '#f08a24'], ['yellow', '#f5c400'], ['grey', '#8a8f8c'], ['gray', '#8a8f8c'], ['white', '#e9ecea']];
+      for (var i = 0; i < C.length; i++) if (b.indexOf(C[i][0]) > -1) return C[i][1]; return 'var(--line-2)'; }
+    function fvStatus(f) { var now = Date.now(), out = [], kids = f.students || [], mem = kids.some(function (x) { return !x.trial && (x.belt || x.pkg || x.joined || x.program || x.last); });
+      var seen = {};
+      (f.events || []).forEach(function (e) { if (!e.t || now - e.t > 120 * 864e5) return; var st = ((/\(([^)]+)\)/.exec(e.text || '') || [])[1] || '');
+        if (e.area === 'Hold' && !seen.h && /^Hold /.test(e.text || '') && !/declined|withdrawn|cancel/i.test(st)) { var to = fvDt(String(e.text).split(' to ')[1]); if (!to || to >= now - 864e5) { seen.h = 1; out.push(['hold', to && to > now && /approved|active|on hold|signed/i.test(st + ' ') ? 'On hold until ' + new Date(to).toLocaleDateString('en-AU', { day: 'numeric', month: 'short' }) : 'Hold' + (st ? ': ' + st : '')]); } }
+        if (e.area === 'Cancel' && !seen.c && /^Cancellation /.test(e.text || '')) { seen.c = 1; if (/saved|stayed/i.test(st)) out.push(['saved', 'Saved from cancelling']); else if (!/withdrawn|declined|closed/i.test(st)) out.push(['cx', 'Cancelling' + (st ? ': ' + st : '')]); } });
+      out.unshift(mem ? ['mem', 'Member'] : (f.trials || []).length || kids.some(function (x) { return x.trial; }) ? ['trial', 'Trial family'] : ['lead', 'Enquiry']);
+      return { list: out, member: mem }; }
+    function fvMove(panel, el) { if (el && el.parentNode !== panel) panel.appendChild(el); }
+    function famLayout(f, b) {
+      if (!famV2On() || !b || !f) return;
+      var fv = b.querySelector(':scope > .fv');
+      if (!fv) {
+        var head = b.firstElementChild; if (!head || !/font-size:26px/.test(head.innerHTML)) return; // not the hub's family card
+        var A = {}; Array.prototype.forEach.call(head.querySelectorAll('a, button'), function (x) { var t = (x.textContent || '').trim().toLowerCase();
+          A[/^call$/.test(t) ? 'call' : /ghl/.test(t) ? 'ghl' : /^text$/.test(t) ? 'text' : /cancellation/.test(t) ? 'cx' : /hold request/.test(t) ? 'hold' : t] = x; });
+        var S = fvStatus(f), kids = f.students || [], mem = kids.filter(function (x) { return !x.trial; }), tri = kids.filter(function (x) { return x.trial; });
+        var joined = mem.map(function (x) { return [fvDt(x.joined), x.joined]; }).filter(function (x) { return x[0]; }).sort(function (p, q) { return p[0] - q[0]; })[0];
+        var last = kids.map(function (x) { return [fvDt(x.last), x.last]; }).filter(function (x) { return x[0]; }).sort(function (p, q) { return q[0] - p[0]; })[0];
+        var nextT = (f.trials || []).filter(function (t) { return t.t > Date.now() - 864e5 * 0.5; }).sort(function (p, q) { return p.t - q.t; })[0];
+        var lastMsg = (f.msgs || [])[0], others = (f.names || []).slice(1);
+        var tiles = [['Students', mem.length + (tri.length ? ' + ' + tri.length + ' trial' : ''), mem.map(function (x) { return String(x.name || '').split(' ')[0]; }).concat(tri.map(function (x) { return String(x.name || '').split(' ')[0]; })).join(', ')],
+          joined ? ['Member since', String(joined[1]).replace(/^\w{3},? /, ''), fvAgo(joined[0])] : null,
+          last ? ['Last class', String(last[1]).replace(/^\w{3},? /, ''), fvAgo(last[0])] : null,
+          nextT ? ['Trial', nextT.date || '', [nextT.child, nextT.cls, nextT.loc].filter(Boolean).join(', ')] : lastMsg ? ['Last message', lastMsg.when || '', lastMsg.dir || ''] : null].filter(Boolean);
+        fv = document.createElement('div'); fv.className = 'fv';
+        fv.innerHTML = '<header class="fv-hero"><span class="fv-av" style="background:' + cphHue(f.title || '') + '">' + esc(cphIni(f.title || '?')) + '</span><div class="fv-who"><h2>' + esc(f.title || 'Family') + '</h2>' +
+          (others.length ? '<p class="fv-also">Also ' + esc(others.join(', ')) + '</p>' : '') +
+          '<p class="fv-meta">' + [f.school ? '<span>' + esc(f.school) + '</span>' : '', f.mobile ? '<a href="tel:' + esc(f.mobile) + '">' + esc(f.mobile) + '</a>' : '<span>No mobile on file</span>', f.email ? '<a href="mailto:' + esc(f.email) + '" data-fvmail>' + esc(f.email) + '</a>' : ''].filter(Boolean).join('<i>·</i>') + '</p>' +
+          '<div class="fv-chips">' + S.list.map(function (c) { return '<span class="fv-chip fvc-' + c[0] + '">' + esc(c[1]) + '</span>'; }).join('') + (f.memberIds || []).slice(0, 3).map(function (id) { return '<span class="fv-chip fvc-id">EFC ' + esc(id) + '</span>'; }).join('') + '</div></div>' +
+          '<div class="fv-contact"></div></header>' +
+          (tiles.length ? '<div class="fv-tiles">' + tiles.map(function (t) { return '<div class="fv-tile"><small>' + esc(t[0]) + '</small><b>' + esc(t[1] || '—') + '</b>' + (t[2] ? '<span>' + esc(t[2]) + '</span>' : '') + '</div>'; }).join('') + '</div>' : '') +
+          '<div class="fv-acts"></div>' +
+          '<nav class="fv-tabs" role="tablist"></nav><div class="fv-p" data-p="ov"></div><div class="fv-p" data-p="hist" hidden></div><div class="fv-p" data-p="msg" hidden></div><div class="fv-p" data-p="att" hidden></div><div class="fv-p" data-p="docs" hidden></div>';
+        var ct = fv.querySelector('.fv-contact'), ac = fv.querySelector('.fv-acts');
+        ['call', 'text', 'ghl'].forEach(function (k) { if (A[k]) { A[k].className = 'fv-btn' + (k === 'call' ? ' go' : ''); A[k].removeAttribute('style'); ct.appendChild(A[k]); } });
+        if (f.email) { var eb = document.createElement('button'); eb.type = 'button'; eb.className = 'fv-btn'; eb.textContent = 'Email'; eb.onclick = function () { if (window.AMAOS_EMAIL_TO) window.AMAOS_EMAIL_TO(f.email, f.title || ''); else location.href = 'mailto:' + f.email; }; ct.appendChild(eb); }
+        [['hold', 'Hold request form'], ['cx', 'Start cancellation form']].forEach(function (k) { var x = A[k[0]]; if (!x) return; var hid = x.style.display === 'none'; x.removeAttribute('style'); x.className = 'fv-act'; if (hid) x.hidden = true; ac.appendChild(x); });
+        var mc = document.createElement('button'); mc.type = 'button'; mc.className = 'fv-act'; mc.textContent = 'Change membership'; mc.hidden = !S.member || !f.mobile;
+        mc.onclick = function () { fvTab(fv, 'ov'); var c = b.querySelector('.fx-mc'); if (c) { c.scrollIntoView({ block: 'start', behavior: 'smooth' }); var nb = c.querySelector('[data-mcnew]'); if (nb && !nb.hidden) nb.click(); } }; ac.appendChild(mc);
+        if (!ac.querySelector('.fv-act:not([hidden])')) ac.hidden = true;
+        head.remove(); b.insertBefore(fv, b.firstChild);
+        // students, drawn again as cards (belt colour, programme, last class)
+        var st = document.createElement('div'); st.className = 'fv-card fv-kids';
+        st.innerHTML = '<h3>Students</h3>' + (kids.length ? '<div class="fv-kgrid">' + kids.map(function (s) { var l = fvDt(s.last), cold = l && Date.now() - l > 21 * 864e5;
+          return '<div class="fv-kid" style="--belt:' + fvBelt(s.belt) + '">' + (window.amaPhotoTag ? window.amaPhotoTag(s.name + '|' + (s.school || f.school || '') + '|' + (f.mobile || ''), true) : '') +
+            '<div><b>' + esc(s.name) + '</b>' + (s.trial ? ' <span class="fv-chip fvc-trial">Trial</span>' : '') + (s.age ? ' <small>' + esc(s.age) + '</small>' : '') +
+            '<p>' + esc([s.belt, s.program].filter(Boolean).join(' · ') || (s.trial ? 'Trial booked' : '')) + '</p>' +
+            '<p class="fv-dim">' + esc([s.pkg, s.school && s.school !== f.school ? s.school : ''].filter(Boolean).join(' · ')) + '</p>' +
+            (s.last ? '<p class="' + (cold ? 'fv-cold' : 'fv-dim') + '">Last class ' + esc(s.last) + (l ? ' (' + fvAgo(l) + ')' : '') + (s.lastMonth !== undefined && s.lastMonth !== '' ? ' · ' + esc(s.lastMonth) + ' last month' : '') + '</p>' : '') +
+            (s.joined ? '<p class="fv-dim">Joined ' + esc(s.joined) + '</p>' : '') + '</div></div>'; }).join('') + '</div>' : '<p class="fv-dim">No students found in EFC or the enrolments.</p>');
+        fv.querySelector('[data-p="ov"]').appendChild(st); fv.__kids = st;
+        if (!b.__fvObs) { b.__fvObs = 1; try { new MutationObserver(function () { var c = FAMCUR; if (c && c.b === b && b.querySelector(':scope > .fv')) famLayout(c.f, b); }).observe(b, { childList: true }); } catch (e) {} }
+        fv.querySelector('.fv-tabs').onclick = function (e) { var t = e.target.closest('[data-tab]'); if (t) fvTab(fv, t.dataset.tab); };
+      }
+      // put every box where it belongs (runs again whenever an add-on adds a box)
+      var P = function (k) { return fv.querySelector('[data-p="' + k + '"]'); }, ov = P('ov');
+      var card = function (re) { return Array.prototype.filter.call(b.querySelectorAll('.fw-card'), function (c) { return re.test((c.querySelector('.fw-lab') || {}).textContent || ''); })[0]; };
+      var need = b.querySelector('.fx-need'); if (need && need.parentNode !== ov) ov.insertBefore(need, ov.firstChild);
+      var nx = b.querySelector('.fx-next'), acts = b.querySelector('.fx-acts');
+      if (nx && !nx.closest('.fv-next')) { var nc = document.createElement('div'); nc.className = 'fv-card fv-next'; nc.innerHTML = '<h3>Next step</h3>'; nc.appendChild(nx); if (acts) nc.appendChild(acts); ov.insertBefore(nc, fv.__kids); }
+      [b.querySelector('.fx-mc'), b.querySelector('.fx-rec'), b.querySelector('.fx-ff'), b.querySelector('.fx-note')].forEach(function (x) { if (x && !ov.contains(x)) ov.appendChild(x); });
+      var oldKids = card(/^Students$/); if (oldKids) oldKids.remove();
+      fvMove(P('hist'), card(/Everything with this family/i)); fvMove(P('msg'), card(/texts and emails/i)); fvMove(P('msg'), b.querySelector('.fx-mail'));
+      fvMove(P('att'), b.querySelector('.fx-att')); fvMove(P('att'), b.querySelector('[data-hrfam]')); fvMove(P('docs'), b.querySelector('.dx-card'));
+      Array.prototype.forEach.call(b.children, function (x) { if (x === fv || x.classList.contains('fam-form')) return;
+        if (x.classList.contains('fw-grid') || (!x.textContent.trim() && !x.querySelector('input, textarea, button, img'))) { if (!x.querySelector('.fw-card, .fx-att, .dx-card, .fx-mc')) { x.remove(); return; } }
+        ov.appendChild(x); });
+      var form = b.querySelector(':scope > .fam-form'); if (form) fv.insertBefore(form, fv.querySelector('.fv-tabs'));
+      // tab labels with counts
+      var n = { hist: (f.events || []).length, msg: (f.msgs || []).length, docs: (f.docs || []).length };
+      var tabs = [['ov', 'Overview'], ['hist', 'History', n.hist], ['msg', 'Messages', n.msg], ['att', 'Attendance'], ['docs', 'Documents', n.docs]].filter(function (t) { return t[0] === 'ov' || P(t[0]).children.length; });
+      var cur = fv.__tab || 'ov'; if (!tabs.some(function (t) { return t[0] === cur; })) cur = 'ov';
+      fv.querySelector('.fv-tabs').innerHTML = tabs.map(function (t) { return '<button type="button" role="tab" data-tab="' + t[0] + '" aria-selected="' + (t[0] === cur) + '">' + t[1] + (t[2] ? ' <em>' + t[2] + '</em>' : '') + '</button>'; }).join('');
+      fvTab(fv, cur);
+    }
+    function fvTab(fv, k) { fv.__tab = k; Array.prototype.forEach.call(fv.querySelectorAll('.fv-p'), function (p) { p.hidden = p.dataset.p !== k; });
+      Array.prototype.forEach.call(fv.querySelectorAll('[data-tab]'), function (t) { t.setAttribute('aria-selected', t.dataset.tab === k); }); }
     /* 10 Dec 2026 (Mark): "if they are not a member, you shouldn't be able to start a cancellation or hold form". A member = a student
        from EFC or the enrolments (not only a trial); otherwise the two buttons are hidden. */
     /* 11 Dec 2026 (Mark): the hold request form opens inside AMA OS, filled in from the family */
+    /* 11 Dec 2026 (Tate): the hold and cancellation forms open right on the family page, under its buttons (one at a time) */
+    /* 11 Dec 2026 (Tate): catch-all so the two family-page buttons always open AMA OS's forms, even if the page was drawn before the
+       add-ons ran: runs before every other click handler (window, capture). */
+    var FAMCUR = null;
+    window.addEventListener('click', function (e) { var x = e.target.closest && e.target.closest('a, button'); if (!x || !FAMCUR) return;
+      var txt = (x.textContent || '').trim(), hold = /^hold request form$/i.test(txt), cx = /^start cancellation form$/i.test(txt); if (!hold && !cx) return;
+      if (!FAMCUR.b || !FAMCUR.b.contains(x)) return; e.preventDefault(); e.stopImmediatePropagation();
+      var f = FAMCUR.f, nm = String((f.names || [])[0] || '').trim().split(/\s+/), kids = (f.students || []).filter(function (k) { return !k.trial; }).map(function (k) { return k.name; }).filter(Boolean).join(', ');
+      var box = famFormBox(FAMCUR.b, x);
+      if (hold) holdForm({ box: box, hfFirst: nm[0] || '', hfLast: nm.slice(1).join(' '), hfMobile: f.mobile || '', hfEmail: f.email || '', hfKids: kids, hfLoc: f.school || '' });
+      else cxForm({ box: box, cxFirst: nm[0] || '', cxLast: nm.slice(1).join(' '), cxMobile: f.mobile || '', cxEmail: f.email || '', cxKids: kids, cxLoc: f.school || '' });
+      box.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, true);
+    function famFormBox(b, btn) { var old = document.querySelector('.fam-form'); if (old) old.remove(); var row = btn.parentNode, d = document.createElement('div'); d.className = 'fam-form'; d.style.margin = '12px 0';
+      row.parentNode.insertBefore(d, row.nextSibling); return d; }
+    function famCxBtn(f, b) { /* 11 Dec 2026 (Tate): Start cancellation form opens AMA OS's form, filled in from the family */
+      Array.prototype.forEach.call(b.querySelectorAll('button, a'), function (x) { if (!/^start cancellation form$/i.test((x.textContent || '').trim()) || x.dataset.amaosCx) return; x.dataset.amaosCx = '1';
+        x.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation();
+          var nm = String((f.names || [])[0] || '').trim().split(/\s+/), kids = (f.students || []).filter(function (k) { return !k.trial; }).map(function (k) { return k.name; }).filter(Boolean).join(', ');
+          var pre = { cxFirst: nm[0] || '', cxLast: nm.slice(1).join(' '), cxMobile: f.mobile || '', cxEmail: f.email || '', cxKids: kids, cxLoc: f.school || '' };
+          pre.box = famFormBox(b, x); cxForm(pre); pre.box.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, true); });
+    }
     function famHoldBtn(f, b) {
       Array.prototype.forEach.call(b.querySelectorAll('button, a'), function (x) { if (!/^hold request form$/i.test((x.textContent || '').trim()) || x.dataset.amaos) return; x.dataset.amaos = '1';
         x.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation();
           var nm = String((f.names || [])[0] || '').trim().split(/\s+/), kids = (f.students || []).filter(function (k) { return !k.trial; }).map(function (k) { return k.name; }).filter(Boolean).join(', ');
           var pre = { hfFirst: nm[0] || '', hfLast: nm.slice(1).join(' '), hfMobile: f.mobile || '', hfEmail: f.email || '', hfKids: kids, hfLoc: f.school || '' };
-          osOpen('holds'); var n = 0, t = setInterval(function () { if ($('hfBox') || ++n > 40) { clearInterval(t); if ($('hfBox')) { holdForm(pre); $('hfBox').scrollIntoView({ block: 'start' }); } } }, 150); }, true); });
+          pre.box = famFormBox(b, x); holdForm(pre); pre.box.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, true); });
     }
     /* 11 Dec 2026 (Mark): membership changes (upgrade, downgrade, new class) from the family page: fill it in, see the exact text,
        send the family a link to sign; then Done in EFC once it is set up. Hub mcStart_/mcDone_, run by AMA OS. */

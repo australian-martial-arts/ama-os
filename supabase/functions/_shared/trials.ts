@@ -221,31 +221,35 @@ export async function trialBook(who: { name: string }, b: Row, q: Queue) {
 /* 8 Dec 2026 (Mark): remove a trial booking (duplicate, test or spam, booked by mistake), done by AMA OS (was the hub's trialRemove_).
    Deletes the GHL calendar event, removes its after-trial report (AMA OS table + hub row through the outbox 'delete'), and logs it on
    the hub's "Trials removed" tab. Sends nothing. Never throws after GHL has removed the event. */
-const TRIALRM = { who: ["mark", "mady", "bianca", "sarah", "busra"], reasons: ["Duplicate booking", "Test or spam", "Booked by mistake"] };
+// 11 Dec 2026 (Tate): anyone with the "Remove trials" permission (checked by amaos-dash) can remove a trial, from Today's trials or
+// the Trials list. In the calendar (last 60 days or coming up): the GHL event is deleted. Older trials still on the Trials list: only
+// taken off the list (the GHL event is left alone). Either way it is logged on 'Trials removed'. GHL sends nothing when an event is deleted.
+export const TRIALRM_REASONS = ["Duplicate booking", "Test or spam", "Booked by mistake", "Family cancelled", "Other"];
 export async function trialRemove(who: { name: string }, b: Row) {
   const { trialEventsRecent, contactBasic, contactPhone } = await import("./ghl.ts"), { sql } = await import("./amaos.ts");
-  if (!TRIALRM.who.includes(s(who.name).toLowerCase().split(" ")[0])) return { ok: false, error: "Only Mark, Mady, Bianca, Sarah and Busra can remove a trial." };
-  const reason = TRIALRM.reasons.includes(s(b.reason)) ? s(b.reason) : ""; if (!reason) return { ok: false, error: "Choose why it is being removed." };
-  const loc = s(b.loc), id = s(b.id);
-  if (!LOCS[loc] || !/^\d{4}-\d{2}-\d{2}$/.test(s(b.date)) || !/^[A-Za-z0-9_-]{8,60}$/.test(id)) return { ok: false, error: "Missing details." };
-  const ev = (await trialEventsRecent()).find((x) => x.e.id === id && x.loc === loc);
-  if (!ev) return { ok: false, error: "That trial is no longer in the calendar. Reload the page." };
-  const r = await ghlSend("DELETE", "/calendars/events/" + encodeURIComponent(id), undefined);
-  if (r.code < 200 || r.code >= 300) return { ok: false, error: "GHL did not remove it (" + r.code + "). Nothing was changed." };
+  let reason = TRIALRM_REASONS.includes(s(b.reason)) ? s(b.reason) : ""; if (!reason) return { ok: false, error: "Choose why it is being removed." };
+  const note = s(b.note).slice(0, 200); if (reason === "Other" && note.length < 3) return { ok: false, error: "Add a short note saying why." };
+  if (note) reason += ": " + note;
+  const id = s(b.id); if (!/^[A-Za-z0-9_-]{8,60}$/.test(id)) return { ok: false, error: "Missing details." };
+  const fu = await sql`select data from ama_os.trial_followups where id = ${id}`, fr = (fu[0]?.data ?? {}) as Row, had = s(fr["Attended"]);
+  const ev = (await trialEventsRecent()).find((x) => x.e.id === id);
+  if (!ev && !fu.length) return { ok: false, error: "That trial is no longer in the calendar or on the Trials list. Reload the page." };
+  if (ev) { const r = await ghlSend("DELETE", "/calendars/events/" + encodeURIComponent(id), undefined);
+    if (r.code < 200 || r.code >= 300) return { ok: false, error: "GHL did not remove it (" + r.code + "). Nothing was changed." }; }
   try {
-    const e = ev.e as Row, t = new Date(s(e.startTime)), cid = s(e.contactId);
-    const m = /^(.+?) - .+ trial$/i.exec(s(e.title).trim()), child = m ? m[1].trim() : "";
-    const c = cid ? await contactBasic(cid).catch(() => ({} as Row)) : {} as Row, parent = [c.firstName, c.lastName].filter(Boolean).map(String).join(" ") || s(c.name);
-    const mobile = cid ? await contactPhone(cid).catch(() => "") : "";
-    const fu = await sql`select data from ama_os.trial_followups where id = ${id}`, had = fu.length ? s((fu[0].data as Row)["Attended"]) : "";
-    const day = new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(t), time = AU({ timeZone: TZ, hour: "numeric", minute: "2-digit", hour12: true }).format(t).toLowerCase().replace(/\s/g, " ");
+    const e = (ev?.e ?? {}) as Row, cid = s(e.contactId) || s(fr["Contact ID"]), loc = ev?.loc ?? s(fr["Location"] ?? b.loc);
+    const t = e.startTime ? new Date(s(e.startTime)) : null;
+    const m = /^(.+?) - .+ trial$/i.exec(s(e.title).trim()), child = m ? m[1].trim() : s(fr["Child"]);
+    const c = cid ? await contactBasic(cid).catch(() => ({} as Row)) : {} as Row, parent = [c.firstName, c.lastName].filter(Boolean).map(String).join(" ") || s(c.name) || s(fr["Parent"]);
+    const mobile = cid ? await contactPhone(cid).catch(() => "") : s(fr["Mobile"]);
+    const day = t ? new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(t) : (s(fr["Trial date"]).slice(0, 10) || s(b.date)), time = t ? AU({ timeZone: TZ, hour: "numeric", minute: "2-digit", hour12: true }).format(t).toLowerCase().replace(/\s/g, " ") : s(fr["Trial time"]);
     await sql.begin(async (tx) => {
       if (fu.length) { await tx`delete from ama_os.trial_followups where id = ${id}`; await tx`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values ('Trial follow-up', ${id}, 'Event ID', 'delete', ${tx.json({} as never)}, ${who.name})`; }
-      await tx`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values ('Trials removed', ${id}, 'GHL event ID', 'add', ${tx.json({ "Removed at": { $date: new Date().toISOString() }, "Removed by": who.name, Reason: reason, School: loc, "Trial date": { $day: day }, "Trial time": time, Child: child, Class: s((e as Row).cls), Parent: parent, Mobile: mobile, "Was marked": had } as never)}, ${who.name})`;
+      await tx`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values ('Trials removed', ${id}, 'GHL event ID', 'add', ${tx.json({ "Removed at": { $date: new Date().toISOString() }, "Removed by": who.name, Reason: reason + (ev ? "" : " (taken off the Trials list only)"), School: loc, "Trial date": day ? { $day: day } : "", "Trial time": time, Child: child, Class: s((e as Row).cls ?? fr["Class"]), Parent: parent, Mobile: mobile, "Was marked": had } as never)}, ${who.name})`;
     });
   } catch (e) { console.log("trialRemove log: " + String((e as Error).message ?? e)); }
   await sql`delete from ama_os.cache where key like 'ghl_trial_events%'`.catch(() => {});
-  return { ok: true };
+  return { ok: true, ghl: !!ev };
 }
 
 /* 8 Dec 2026 (Mark): record a 24-hour confirmation call (hub hubTrialCall24_), done by AMA OS: logged on the hub's "24h confirm calls"
