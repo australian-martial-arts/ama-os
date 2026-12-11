@@ -6,6 +6,7 @@
 import { sql } from "./amaos.ts";
 import { tab } from "./wave1.ts";
 import { ghl, replyTrialCids } from "./ghl.ts";
+import { hubSetting } from "./deputy.ts";
 
 export const SEND = false;
 const LOCATION = "mJHWOMMUzCTf7U6UVESA", TZ = "Australia/Sydney";
@@ -107,7 +108,9 @@ export async function enqAlertTick(force = false) {
   const now = Date.now(), hr = Number(fmt(now, { hour: "numeric", hour12: false })) % 24;
   const prev = await sql`select data from ama_os.cache where key = 'enqalert_state'`;
   const st = ((prev[0]?.data ?? {}) as Record<string, { a: number; to?: string; e?: number }>);
-  const waiting = await waitingList();
+  const hs = await hubSetting(tab as never, "enq_alert").catch(() => ({} as Record<string, unknown>)); // the hub's switch and start time (sent with its settings)
+  if (s(hs.on) && s(hs.on) !== "1") return { off: true };
+  const waiting = await waitingList(Number(hs.start || 0));
   const live = new Set(waiting.map((x) => x.cid)); Object.keys(st).forEach((c) => { if (!live.has(c)) delete st[c]; });
   const log: Record<string, unknown>[] = [];
   if (!(hr >= ALERT.quietFrom || hr < ALERT.quietTo)) {

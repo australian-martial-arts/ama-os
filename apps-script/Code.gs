@@ -26315,7 +26315,9 @@ function amaosTicksPush_() {
   if (all[STAFFCFG.prop]) rows.push({ key: 'setting_' + STAFFCFG.prop, data: { Name: 'setting:' + STAFFCFG.prop, Ticks: all[STAFFCFG.prop] } });
   rows.push({ key: 'setting_IONB_LIST', data: { Name: 'setting:IONB_LIST', Ticks: all.IONB_LIST || 'null' } }); /* 9 Dec 2026: instructor onboarding steps in AMA OS */
   rows.push({ key: 'setting_MOVES_SINCE', data: { Name: 'setting:MOVES_SINCE', Ticks: JSON.stringify({ v: all.MOVES_SINCE || '' }) } }); /* 9 Dec 2026: upgrades and downgrades in AMA OS */
-  rows.push({ key: 'setting_party_paylink', data: { Name: 'setting:party_paylink', Ticks: JSON.stringify({ v: all.party_paylink || '' }) } }); /* 8 Dec 2026: parties in AMA OS (a public payment link, not a key) */
+  rows.push({ key: 'setting_party_paylink', data: { Name: 'setting:party_paylink', Ticks: JSON.stringify({ v: all.party_paylink || '' }) } });
+  rows.push({ key: 'setting_tc_cover', data: { Name: 'setting:tc_cover', Ticks: all.tc_cover || '{}' } }); /* 11 Dec 2026: COVER texts (after-trial check) for AMA OS */
+  rows.push({ key: 'setting_enq_alert', data: { Name: 'setting:enq_alert', Ticks: JSON.stringify({ on: all.alert_on || '', start: all.alert_start || '', state: all.alert_state || '{}' }) } }); /* 11 Dec 2026: enquiry alerts, for AMA OS's check alongside */ /* 8 Dec 2026: parties in AMA OS (a public payment link, not a key) */
   UF_.fetch(AMAOS_SYNC.url, { method: 'post', contentType: 'application/json', headers: { 'x-amaos-sync-key': key }, payload: JSON.stringify({ source: 'My work ticks', rows: rows }), muteHttpExceptions: true });
 }
 function mydayParts_(who) {
