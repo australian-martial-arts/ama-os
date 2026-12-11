@@ -73,7 +73,8 @@ pre{white-space:pre-wrap;font-size:12.5px;background:#f2f5f3;border-radius:10px;
   const lsDel = () => { try { localStorage.removeItem(LS); } catch (e) { } };
   const money = (x) => { const n = Number(x); return isFinite(n) ? '$' + n.toFixed(2) : ''; };
   const STEPS = ['Your details', 'Students', 'Training', 'Agree and sign'];
-  let D, S, step = 0, saveT = null, sigDrawn = 0, intro = true;
+  let D, S, step = 0, saveT = null, sigDrawn = 0, intro = PREVIEW; // 11 Dec 2026: the new design shows on Mark's preview link first; families keep the current form until he says go
+  const NEW = PREVIEW;
   const CLASSES = (t) => /unlimited/i.test(t) ? 'Unlimited classes' : /gold\s*\+/i.test(t) ? '4 classes a week' : /gold/i.test(t) ? '3 classes a week' : /kickstart/i.test(t) ? '2 classes a week' : /1 per week/i.test(t) ? '1 class a week' : '';
 
   function persist() {
@@ -109,7 +110,7 @@ pre{white-space:pre-wrap;font-size:12.5px;background:#f2f5f3;border-radius:10px;
       let h = '<label class="f" for="i_count">How many students are you enrolling? <i>*</i></label><select class="t" id="i_count" data-k="count">' +
         [1, 2, 3, 4].map((n) => '<option value="' + n + '"' + (Number(S.count) === n ? ' selected' : '') + '>' + n + (n === 1 ? ' student' : ' students') + '</option>').join('') + '</select>' +
         '<p class="hint">Enrolling more than one? The 3rd family member onwards receives 25% off standard programs.</p>';
-      for (let i = 0; i < S.count; i++) h += '<div class="stu">' + ((D.rec && D.rec.members && D.rec.members[i] && D.rec.members[i].tier) ? '<div style="margin-top:10px"><span class="tag">' + esc(D.rec.members[i].tier) + (CLASSES(D.rec.members[i].tier) ? ' \u00b7 ' + CLASSES(D.rec.members[i].tier) : '') + '</span></div>' : '') + '<label class="f" for="i_n' + i + '">Student ' + (i + 1) + ' full name <i>*</i></label><input class="t" id="i_n' + i + '" data-k="names.' + i + '" value="' + esc(S.names[i]) + '">' +
+      for (let i = 0; i < S.count; i++) h += '<div class="stu">' + ((NEW && D.rec && D.rec.members && D.rec.members[i] && D.rec.members[i].tier) ? '<div style="margin-top:10px"><span class="tag">' + esc(D.rec.members[i].tier) + (CLASSES(D.rec.members[i].tier) ? ' \u00b7 ' + CLASSES(D.rec.members[i].tier) : '') + '</span></div>' : '') + '<label class="f" for="i_n' + i + '">Student ' + (i + 1) + ' full name <i>*</i></label><input class="t" id="i_n' + i + '" data-k="names.' + i + '" value="' + esc(S.names[i]) + '">' +
         '<label class="f" for="i_d' + i + '">Student ' + (i + 1) + ' date of birth <i>*</i></label><input class="t" type="date" id="i_d' + i + '" data-k="dobs.' + i + '" value="' + esc(S.dobs[i]) + '" max="' + new Date().toISOString().slice(0, 10) + '"></div>';
       return h;
     }
@@ -148,7 +149,7 @@ pre{white-space:pre-wrap;font-size:12.5px;background:#f2f5f3;border-radius:10px;
     document.getElementById('startF').onclick = () => { intro = false; render(); window.scrollTo(0, 0); };
   }
   function render() {
-    if (intro) { welcome(); return; }
+    if (NEW && intro) { welcome(); return; }
     app.innerHTML = (PREVIEW ? '<div class="pv">Preview: nothing you enter here is saved or sent.</div>' : '') +
       '<div class="card"><div class="steps">' + STEPS.map((_, i) => '<div class="' + (i <= step ? 'on' : '') + '"></div>').join('') + '</div>' +
       '<p class="stepname">Step ' + (step + 1) + ' of 4</p><h1>' + STEPS[step] + '</h1>' + body() +
@@ -180,12 +181,20 @@ pre{white-space:pre-wrap;font-size:12.5px;background:#f2f5f3;border-radius:10px;
     const out = document.createElement('canvas'); out.width = 600; out.height = 200; const o = out.getContext('2d'); o.fillStyle = '#fff'; o.fillRect(0, 0, 600, 200); o.drawImage(cv, 0, 0, 600, 200);
     const go = document.getElementById('next'); go.disabled = true; go.textContent = 'Sending...';
     const r = await call({ act: 'submit', data: S, sig: out.toDataURL('image/png'), preview: PREVIEW });
-    if (r && r.ok && r.preview) { app.innerHTML = '<div class="pv">Preview: nothing was saved or sent.</div><div class="card"><h2>This is what would be saved on the GHL contact</h2><pre>' + esc(JSON.stringify(r.saved, null, 2)) + '</pre><p class="muted">Then the contact goes into the GHL workflow above, which sends the signed copy and the payment setup link as it does today.</p></div>'; return; }
+    if (r && r.ok && r.preview) { done(S.first_name, false, r.pay); app.insertAdjacentHTML('afterbegin', '<div class="pv">Preview: nothing was saved or sent. This is the screen the family would see.</div>'); app.insertAdjacentHTML('beforeend', '<details class="card"><summary style="cursor:pointer;font-weight:600">What would be saved on the GHL contact</summary><pre>' + esc(JSON.stringify(r.saved, null, 2)) + '</pre></details>'); return; }
     if (r && r.ok) { lsDel(); done(r.first || S.first_name, r.already, r.pay); return; }
     go.disabled = false; go.textContent = 'Enrol now'; err.textContent = (r && r.error) || 'Something went wrong. Please try again.';
   }
   // 11 Dec 2026 (Mark's design): straight on to payment setup, explaining whose page it is (the workflow still texts and emails the link)
+  function doneOld(first, already) {
+    msg('<div class="done"><div class="tick">&#10003;</div><h1>Thank you' + (first ? ', ' + esc(first) : '') + '</h1>' +
+      '<p class="sub">' + (already ? 'We already have your joining form.' : 'Your joining form is in.') + '</p>' +
+      '<p class="muted">Next: we are sending you a secure link by text message and email to set up your payments with Educational Funding Company. Your enrolment is confirmed once that step is complete.</p>' +
+      '<p class="muted">We have also emailed you a copy of your signed form. Questions? Call us on 02 9569 1943.</p></div>');
+    window.scrollTo(0, 0);
+  }
   function done(first, already, pay) {
+    if (!NEW) { doneOld(first, already); return; }
     const r = (D && D.rec) || {}, up = Number(r.upfront);
     const amounts = r.weekly ? '<div class="mny"><div class="b"><span>Today</span><strong style="color:var(--g)">' + (isFinite(up) ? (up ? money(up) : 'Nothing') : '') + '</strong></div><div class="b"><span>Each week</span><strong style="color:var(--g)">' + money(r.weekly) + '</strong></div></div>' : '';
     msg('<div class="done"><div class="tick">&#10003;</div><h1>' + (already ? 'We have your joining form' : 'Form done') + (first ? ', ' + esc(first) : '') + '</h1>' +
@@ -214,7 +223,7 @@ pre{white-space:pre-wrap;font-size:12.5px;background:#f2f5f3;border-radius:10px;
     if (!Array.isArray(S.programs)) S.programs = []; S.count = Math.min(4, Math.max(1, Number(S.count) || 1));
     ['first_name', 'last_name', 'phone', 'email', 'address', 'city', 'state', 'postal_code', 'location', 'days', 'medical', 'emergency', 'heard'].forEach((k) => { if (S[k] == null) S[k] = ''; });
     step = pick && local && pick === local ? Math.min(2, Number(local.step) || 0) : 0;
-    intro = !(pick && (step > 0 || pick.data.first_name !== r.known.first_name || (pick.data.names || []).some(Boolean)) && local && Number(local.step) > 0);
+    intro = NEW && !(pick && pick === local && step > 0); // someone carrying on goes straight back to where they were
     render();
     if (pick) { const e = document.getElementById('saved'); if (e) e.textContent = 'Welcome back - we kept what you typed.'; }
   });

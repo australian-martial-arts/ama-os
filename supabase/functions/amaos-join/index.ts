@@ -159,7 +159,7 @@ Deno.serve(async (req) => {
       { id: F.photo, field_value: v.photo_no ? [PHOTO_NO] : [] }, { id: F.summary, field_value: summary },
     ].filter((x) => !(x.field_value === "" && [F.name2, F.name3, F.name4, F.dob2, F.dob3, F.dob4].includes(x.id)));
     const top = { firstName: v.first_name, lastName: v.last_name, phone: mobile(v.phone), email: v.email, address1: v.address, city: v.city, state: v.state, postalCode: v.postal_code };
-    if (preview) return json({ ok: true, preview: true, saved: { ...top, customFields, signature: "(saved as an image)", workflow: "Enrolment 2026 - 2. Joining Form to Payment Setup" } });
+    if (preview) return json({ ok: true, preview: true, pay: await contact(cid).then((x) => payOf(x.cf)).catch(() => ""), saved: { ...top, customFields, signature: "(saved as an image)", workflow: "Enrolment 2026 - 2. Joining Form to Payment Setup" } });
     const recent = await sql`select at from ama_os.joins where cid = ${cid} and result like 'ok%' and at > now() - interval '30 minutes' limit 1`;
     if (recent.length) { const p0 = await contact(cid).then((x) => payOf(x.cf)).catch(() => ""); return json({ ok: true, already: true, first: v.first_name, pay: p0 }); }
     const T = await joiningTerms(TERMS, TERMS_VERSION); // 11 Dec 2026: the published AMA T&Cs, recorded with the form
