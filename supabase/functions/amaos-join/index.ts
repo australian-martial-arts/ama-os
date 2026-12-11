@@ -10,6 +10,7 @@
 import { cors, sql } from "../_shared/amaos.ts";
 import { key as secretKey } from "../_shared/keys.ts";
 import { agreementPdf } from "../_shared/signpdf.ts";
+import { joiningTerms } from "../_shared/terms.ts";
 
 type Row = Record<string, unknown>;
 const s = (v: unknown) => String(v ?? "").trim();
@@ -85,7 +86,7 @@ async function load(cid: string) {
   const done = await sql`select at from ama_os.joins where cid = ${cid} and result like 'ok%' order by at desc limit 1`;
   return { ok: true, known, draft: d.length ? d[0].data : null, draftAt: d.length ? d[0].at : null, submittedAt: done.length ? done[0].at : null,
     rec: { location: r.loc, weekly: r.weekly, upfront: r.upfront, members: r.members, memberships: s(cf[F.memberships]) },
-    terms: TERMS, version: TERMS_VERSION, agree: AGREE, photoNo: PHOTO_NO, locations: LOCATIONS, programs: PROGRAMS };
+    ...(await joiningTerms(TERMS, TERMS_VERSION).then((t) => ({ terms: t.lines, version: t.version }))), agree: AGREE, photoNo: PHOTO_NO, locations: LOCATIONS, programs: PROGRAMS };
 }
 
 // What a submitted form is, checked (the same rules as the GHL form, plus a few that catch typing slips)
@@ -158,6 +159,7 @@ Deno.serve(async (req) => {
     if (preview) return json({ ok: true, preview: true, saved: { ...top, customFields, signature: "(saved as an image)", workflow: "Enrolment 2026 - 2. Joining Form to Payment Setup" } });
     const recent = await sql`select at from ama_os.joins where cid = ${cid} and result like 'ok%' and at > now() - interval '30 minutes' limit 1`;
     if (recent.length) return json({ ok: true, already: true, first: v.first_name });
+    const T = await joiningTerms(TERMS, TERMS_VERSION); // 11 Dec 2026: the published AMA T&Cs, recorded with the form
     const now = new Date(), stampTxt = new Intl.DateTimeFormat("en-AU", { timeZone: "Australia/Sydney", dateStyle: "medium", timeStyle: "short" }).format(now);
     const ip = s(req.headers.get("x-forwarded-for")).split(",")[0], ua = s(req.headers.get("user-agent")).slice(0, 200);
     // the signature and the signed PDF, kept in AMA OS whatever happens next
@@ -166,14 +168,14 @@ Deno.serve(async (req) => {
     if (sigUrl) customFields.push({ id: F.signature, field_value: sigUrl });
     let pdfPath = "";
     try {
-      const bytes = await agreementPdf({ title: "Membership joining form", sub: "Australian Martial Arts Academy - Signed joining form - Terms version " + TERMS_VERSION,
+      const bytes = await agreementPdf({ title: "Membership joining form", sub: "Australian Martial Arts Academy - Signed joining form - Terms version " + T.version,
         rows: [["Name", v.first_name + " " + v.last_name], ["Mobile", v.phone], ["Email", v.email], ["Address", [v.address, v.city, v.state, v.postal_code].filter(Boolean).join(", ")],
           ["Students", summary], ["School", v.location], ["Programs", v.programs.join(", ")], ["Intended training times", v.days], ["Medical / injuries / allergies", v.medical || "None"],
           ["Emergency contact", v.emergency], ["How you heard about AMA", v.heard], ["Photos and video", v.photo_no ? "Do NOT use photos or video" : "OK to use"]],
-        terms: TERMS.join("\n\n"), agree: AGREE, sig, name: v.sig_name || (v.first_name + " " + v.last_name), signed: stampTxt });
+        terms: T.lines.join("\n\n"), agree: AGREE, sig, name: v.sig_name || (v.first_name + " " + v.last_name), signed: stampTxt });
       const p = cid + "/" + now.getTime() + "-joining-form.pdf"; if (await save(p, bytes, "application/pdf")) pdfPath = p;
     } catch (e) { console.log("join pdf " + e); }
-    const ins = await sql`insert into ama_os.joins (cid, data, sig_path, pdf_path, result, ip, ua) values (${cid}, ${sql.json({ ...v, summary } as never)}, ${sigOk ? sigPath : ""}, ${pdfPath}, 'saving', ${ip}, ${ua}) returning id`;
+    const ins = await sql`insert into ama_os.joins (cid, data, sig_path, pdf_path, result, ip, ua) values (${cid}, ${sql.json({ ...v, summary, terms_version: T.version } as never)}, ${sigOk ? sigPath : ""}, ${pdfPath}, 'saving', ${ip}, ${ua}) returning id`;
     const id = ins[0].id as number;
     let result = "ok", warn = "";
     try {

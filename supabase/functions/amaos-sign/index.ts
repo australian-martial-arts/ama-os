@@ -9,6 +9,7 @@ import { details, holdTick, savePdf } from "../_shared/holdflow.ts";
 import { cxDetails, cxSignFields, cxTick } from "../_shared/cxflow.ts";
 import { mcDetails, mcRows, mcSigned, mcTick } from "../_shared/mcflow.ts";
 import { agreementPdf } from "../_shared/signpdf.ts";
+import { warmTerms } from "../_shared/terms.ts";
 
 type Row = Record<string, unknown>;
 const s = (v: unknown) => String(v ?? "").trim();
@@ -31,6 +32,7 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: c.headers });
   const json = (b: unknown, st = 200) => new Response(JSON.stringify(b), { status: st, headers: { ...c.headers, "content-type": "application/json" } });
   try {
+    await warmTerms(); // 11 Dec 2026: the published AMA T&Cs
     const b = await req.json().catch(() => ({})) as Row, act = s(b.act), f = await find(s(b.t));
     if (!f) return json(BAD);
     const hold = f.flow === "holds", change = f.flow === "changes";

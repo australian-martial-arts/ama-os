@@ -5,6 +5,7 @@
 // holdExtend_, holdSignRaw_, holdCareText_), except staff texts now say "in AMA OS" where they said "in the hub".
 // Until AMA OS owns 'hold_care' (Automations), nothing is sent: each message is recorded as 'would send' next to what the hub did.
 import { sql } from "./amaos.ts";
+import { termsText, warmTerms } from "./terms.ts";
 import { day } from "./flows.ts";
 import { rows, stamp, writeRecord } from "./holds.ts";
 import { deliver, INFO_EMAIL, owns, routeTo, sendEmail, sendSms, staffQueueFlush, staffTell, uploadPdf } from "./send.ts";
@@ -53,7 +54,7 @@ export function details(v: Row) {
     reason: R[s(v["Reason"])] || s(v["Reason"]), detail: s(v["Detail"]), words: s(v["In their words"]), staff: s(v["Taken by"]),
     start: dLong(v["Freeze starts"]), end: dLong(v["Freeze ends"]), weeks: s(v["Weeks"]), ext: s(v["Extends"]),
     certificate: s(v["Reason"]) === "medical" ? (cert === "tofollow" ? (s(v["Extends"]) ? "Updated certificate to be provided" : "To be provided before the hold starts") : "Received") : "",
-    terms: TERMS + (outside ? " " + EXCEPTION : ""), outside,
+    terms: termsText("holds", TERMS) + (outside ? " " + EXCEPTION : ""), outside, // 11 Dec 2026: from AMA T&Cs
     signedAt: s(v["Signed at"]) ? dWhen(v["Signed at"]) : "", signedName: s(v["Signed name"]),
     closed: /declin|no freeze needed/i.test(st), waiting: /awaiting/i.test(st),
   };
@@ -152,6 +153,7 @@ const fam = { flow: "holds" } as const;
 
 /** Works out and sends (or records) every hold message that is due. id: just that hold (right after a change). */
 export async function holdTick(id = "") {
+  await warmTerms();
   const from = await since(), live = await owns("holds"), all = await rows(), out: string[] = [], remindOn = await remindSetting();
   const list = id ? all.filter((v) => s(v["Request ID"]) === id) : all;
   for (const v of list) {

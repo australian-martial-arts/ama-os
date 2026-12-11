@@ -740,6 +740,12 @@ Deno.serve(async (req) => {
       return json({ ok: true, workflows: ((wf as { workflows?: Record<string, unknown>[] }).workflows ?? wf), forms: ((fm as { forms?: Record<string, unknown>[] }).forms ?? fm),
         fields: (((cf as { customFields?: Record<string, unknown>[] }).customFields) ?? []).map((f) => ({ id: f.id, name: f.name, key: f.fieldKey, type: f.dataType, opts: f.picklistOptions ?? f.options ?? null })) });
     }
+    if (b.act === "terms") { // 11 Dec 2026 (Mark): AMA T&Cs. Every manager and owner can read; Mark and Sarah can change and publish
+      if (!(can(me, "mgmt") || String(me.role ?? "") === "owner")) return json({ ok: false, error: "AMA T&Cs is for managers and owners." });
+      const T = await import("../_shared/terms.ts"), op = String((b as { op?: string }).op ?? "page");
+      if (op === "page") return json(await T.termsPage({ first: me.first }));
+      return json(await T.termsAct({ first: me.first, name: String(me.name) }, b as Record<string, unknown>));
+    }
     if (b.act === "jointest") { // 11 Dec 2026 (Mark: "run a test for me"): a practice GHL contact for the AMA OS joining form. No mobile (so no texts);
       // email is Mark's own address with +jointest; the name starts with "Zz Test" so the hub's reports leave it out.
       if (!["mark", "tate"].includes(me.first)) return json({ ok: false, error: "Mark or Tate only." });
