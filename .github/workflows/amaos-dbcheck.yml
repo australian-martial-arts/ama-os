@@ -25,6 +25,10 @@ jobs:
           psql -c "select jobid, schedule, jobname, username, active from cron.job" || true
           if [ "${{ github.event.inputs.timers }}" = "pause" ]; then psql -c "select cron.unschedule(jobname) from cron.job where jobname like 'amaos-%'"; fi
           if [ "${{ github.event.inputs.timers }}" = "start" ]; then psql -c "select ama_os.start_timers()"; fi
+          echo "== Shadow timers (what AMA OS would send) and the hub's staff alerts =="
+          psql -c "select key, at, left(data::text, 1500) d from ama_os.cache where key in ('enqalert_shadow','tcplan_shadow','enqalert_state')" || true
+          psql -c "select * from ama_os.push_log order by 1 desc limit 15" || true
+          psql -c "select source, rows, at from ama_os.mirror_runs where source in ('History 2026','Student counts','Enquiry alerts','Targets','My work ticks') order by id desc limit 10" || true
           echo "== Hub tabs received (latest) and the AMA OS change queue =="
           psql -c "select source, rows, at, note from ama_os.mirror_runs order by id desc limit 8" || true
           psql -c "select count(*) filter (where done_at is null) pending, count(*) filter (where done_at is not null) done, max(created_at) last from ama_os.hub_outbox" || true
