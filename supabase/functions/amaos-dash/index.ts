@@ -12,8 +12,8 @@ import { ghlConnected, ghlMediaList, ghlProbe, lastMessages, trialsFromGhl } fro
 import { membersSaved, pullSchool, SCHOOLS as EFC_SCHOOLS } from "../_shared/efc.ts";
 import { sha256 } from "../_shared/amaos.ts";
 import { holdAction, holdList } from "../_shared/holds.ts";
-import { cancelAction, newMemberAction, trialCheckSave } from "../_shared/native.ts";
-import { absentList, cancelList, chaseList, stockItem, stockList, stockMove, cancelSent, newMemberList, referralList, requestAction, requestList, tab, day } from "../_shared/wave1.ts";
+import { cancelAction, cancelFastTrack, newMemberAction, trialCheckSave } from "../_shared/native.ts";
+import { absentList, cancelList, chaseList, stockItem, stockList, stockMove, cancelSent, newMemberList, referralList, requestAction, requestAdd, requestList, tab, day } from "../_shared/wave1.ts";
 import { pvList, pvSaveAvail, pvBook, pvStatus, pvAddInstructor, pvImport, pvMine, pvSaveMine } from "../_shared/privates.ts";
 // 10 Dec 2026: My availability (Instructor Hub) comes from the hub for parties, camps and events; its private-lesson part is AMA OS's own
 const PV_ALL = false; // 10 Dec 2026: true once the hub's private-lesson screen is closed (Code.gs PV.moved), at the same moment
@@ -25,6 +25,7 @@ async function pvMyavail(kind: string, on: boolean, out: Record<string, unknown>
 }
 import { dropSub, mySubs, notify, pushPublicKey, saveSub } from "../_shared/push.ts";
 import { whoAmI } from "../_shared/me.ts";
+import { mgmtPeople, mgmtPeopleReady } from "../_shared/mgmtpeople.ts";
 import { oneOnOneList, oneOnOneSave, staffList, staffReview } from "../_shared/review.ts";
 const REVIEW_PEOPLE = ["mark", "tate", "sarah"]; // 10 Dec 2026 (Tate): Sarah gets staff reviews during the preview too
 const REVIEW_OPEN = false; // 10 Dec 2026: true opens staff reviews to every manager (after Mark approves the preview)
@@ -71,11 +72,12 @@ function kindScreens(kind: string, body: Record<string, unknown>): string[] | nu
   return M[kind] ?? null;
 }
 const HUB_OPEN: Record<string, string> = { evcal: "s.evcal", reclog: "recsend" }; // 8 Dec 2026: now permissions (was evcal: Laurie, reclog: Sarah) // 8 Dec 2026: the recommendation tool logs each recommendation to the hub (Sarah has the tool before the rest of AMA OS) // 1 Dec 2026 (Mark): Events calendar opened to Laurie
-const HUB_PREVIEW = ["mark", "tate"], HUB_KINDS = ["eospending", "eosreply", "approvals", "apprhold", "cxapprove", "traindecide", "mywork", "mwtick", "partyupdate", "check", "checksave", "reqlist", "reqact", "trialopts", "trialslots", "trialbook", "hubreq", "shifts", "failpay", "stars", "absvideo", "liveatt", "reflist", "partyhub", "pvlist", "camphub", "stocklist", "stockmove", "links", "ihub", "staff", "trainreq", "ppf", "skills", "myavail", "epblist", "epbtoken", "epbnewstaff", "epbsave", "payroster", "payshift", "payshiftdel", "payextra", "payweek", "payleave", "payleaveact", "paycover", "paycoverset", "paystaff", "payclosed", "headleave", "holdlist", "holdaction", "holdextend", "cxlist", "cxsent", "cxaction", "chaselist", "chaseaction", "followups", "followupdone", "replylist", "replydone", "replyundo", "nmlist", "nmaction", "abslist", "absaction", "abstext", "abslogin", "absnsi", "refaction", "trialinfo", "trialcallback", "trialcall24", "trialmove", "trialremove", "gradelist", "gradesave", "gradefix", "pvbook", "pvstatus", "pvavail", "campupdate", "campapprove", "campswap", "campmove", "efcatt", "efcchecks", "efclive", "efcuse", "camplink", "campcash", "printreq", "evcal", "tcabsenttext", "tcresend", "trialff", "trialinfoev", "trialphones", "cgd", "curr", "mkreq", "reclast", "reclog", "absnsilist", "mvid", "clog", "mdspam", "reqadd", "reqhistory", "holdrecord", "holdreport", "cancel", "caudit", "cxdone", "cxfast", "cxlookup", "retention", "winback", "mcdone", "mclist", "mcstart", "moves", "upclass", "upd", "gcans", "gcask", "gcget", "gcwho", "gnums", "gradepace", "gradesend", "ldg", "prepadd", "preplink", "preplist", "preppaid", "prepsess", "prepview", "pno", "pnotexts", "promo", "xmashub", "partylinks", "partysettings", "partysupplier", "camprefund", "camptexts", "pvaddinst", "shopcancel", "shopcheckout", "shopsales", "shopstatus", "stockitem", "instrday", "ionb", "myaccess", "perflog", "staffcfg", "trainmine", "execaction", "execemail", "execget", "execnote", "gmoney", "mgmt", "mgmtextra", "mgmtpeople", "partners", "ytd", "family", "famnote", "famsearch", "ghlcid", "mediaopt", "stucard", "stuinfo", "docopen", "help", "myday", "todo", "upcoming", "campaddday"];
+const HUB_PREVIEW = ["mark", "tate"], HUB_KINDS = ["holdnew", "eospending", "eosreply", "approvals", "apprhold", "cxapprove", "traindecide", "mywork", "mwtick", "partyupdate", "check", "checksave", "reqlist", "reqact", "trialopts", "trialslots", "trialbook", "hubreq", "shifts", "failpay", "stars", "absvideo", "liveatt", "reflist", "partyhub", "pvlist", "camphub", "stocklist", "stockmove", "links", "ihub", "staff", "trainreq", "ppf", "skills", "myavail", "epblist", "epbtoken", "epbnewstaff", "epbsave", "payroster", "payshift", "payshiftdel", "payextra", "payweek", "payleave", "payleaveact", "paycover", "paycoverset", "paystaff", "payclosed", "headleave", "holdlist", "holdaction", "holdextend", "cxlist", "cxsent", "cxaction", "chaselist", "chaseaction", "followups", "followupdone", "replylist", "replydone", "replyundo", "nmlist", "nmaction", "abslist", "absaction", "abstext", "abslogin", "absnsi", "refaction", "trialinfo", "trialcallback", "trialcall24", "trialmove", "trialremove", "gradelist", "gradesave", "gradefix", "pvbook", "pvstatus", "pvavail", "campupdate", "campapprove", "campswap", "campmove", "efcatt", "efcchecks", "efclive", "efcuse", "camplink", "campcash", "printreq", "evcal", "tcabsenttext", "tcresend", "trialff", "trialinfoev", "trialphones", "cgd", "curr", "mkreq", "reclast", "reclog", "absnsilist", "mvid", "clog", "mdspam", "reqadd", "reqhistory", "holdrecord", "holdreport", "cancel", "caudit", "cxdone", "cxfast", "cxlookup", "retention", "winback", "mcdone", "mclist", "mcstart", "moves", "upclass", "upd", "gcans", "gcask", "gcget", "gcwho", "gnums", "gradepace", "gradesend", "ldg", "prepadd", "preplink", "preplist", "preppaid", "prepsess", "prepview", "pno", "pnotexts", "promo", "xmashub", "partylinks", "partysettings", "partysupplier", "camprefund", "camptexts", "pvaddinst", "shopcancel", "shopcheckout", "shopsales", "shopstatus", "stockitem", "instrday", "ionb", "myaccess", "perflog", "staffcfg", "trainmine", "execaction", "execemail", "execget", "execnote", "gmoney", "mgmt", "mgmtextra", "mgmtpeople", "partners", "ytd", "family", "famnote", "famsearch", "ghlcid", "mediaopt", "stucard", "stuinfo", "docopen", "help", "myday", "todo", "upcoming", "campaddday"];
 // 7 Dec 2026 (Mark): every remaining staff action can open from AMA OS (still run by the hub, preview logins only until Friday)
 // 7 Dec 2026 (Mark): flows that now run natively in AMA OS. Switched on only once the hub copies AMA OS changes back (outbox) and pushes its Holds tab every 5 minutes.
 const FAMILY_ALL = true; // 9 Dec 2026: the family page built by AMA OS is on for Mark and Tate first; everyone once Mark has checked it
-const NATIVE: Record<string, boolean> = { upclass: true, stuinfo: true, winback: true, exec: true, reclast: true, shopsales: true, hubinfo: true, ionb: true, partners: true, moves: true, family: true, stockwrite: true, misc: true, parties: true, staffcfg: true, call24: true, trialremove: true, efcatt: true, holds: true, cancels: true, newmembers: true, trials: true, wave1: true, cxlists: true, abs: true, chase: true, stock: true, pv: true, pvdb: true, followups: true, approvals: true, replies: true, requests2: true, myday: true, leave: true, shifts: true, deputywrite: true, roster: true, leavescreen: true, cover: true, paystaff: true, payweek: true, mywork: true, trialreads: true, trialff: true, trialbook: true, history: true, cxreads: true, holdreport: true, chaseact: true, liveatt: true }; // liveatt on 8 Dec 2026 ~6:40pm: same classes, people, check-in times and regulars as the hub at Marrickville and Sydenham (3 past regulars no longer enrolled show without a programme tag) // holdreport on 8 Dec 2026 ~6:05pm: 37 holds, same stages, back-in-class and contacts as the hub; attendance from AMA OS's own EFC copy (the hub's EFC students tab was last pulled 11 Jun) // cxreads on 8 Dec 2026 ~6pm: cancellations done (72, same order and text) and the family lookup checked identical // history on 8 Dec 2026 ~5:45pm: hold/cancel history (74 cancels, 48 holds, by month) and membership changes checked identical (after the June/July/Sept fix) // trialreads on 8 Dec 2026 ~5:30pm: booking form classes (49), why options, free times (22 days) and trial details checked identical to the hub // 8 Dec 2026 ~5:15pm: cover suggestions, Staff tab, pay week (identical HTML) and My work built in AMA OS and checked against the hub (My work counts shifts from Deputy) // leavescreen on 8 Dec 2026 4:25pm: leave screen and closed dates checked identical to the hub (22 leave items incl. usual shifts, 21 closed dates) // roster on 8 Dec 2026 4:15pm: checked identical to the hub (96 shifts, staff, areas, schools) // shifts on 8 Dec 2026 4:05pm: extra shifts list read by AMA OS (Shift offers tab + Deputy open shifts), checked identical to the hub (schools, open shifts, offers, units, people) // leave on 8 Dec 2026 3:40pm: Approvals reads leave and cover from Deputy itself, checked identical to the hub (7 items, same order and wording) // myday on 8 Dec 2026 ~12pm: checked identical to the hub for Mark (11 lists, same counts, 249 cards in the same order, same desk tasks) // replies + print/hub request lists on 8 Dec 2026 ~10:20am, checked identical (2 enquiries, 1 hub request, 0 print requests) // followups + approvals on 8 Dec 2026 ~9:30am, checked identical to the hub (48 families + missing days; 8 approvals) // stock on 7 Dec 2026 9:33pm, checked identical // chase on 7 Dec 2026 9:25pm, checked identical to the hub (17 families, order, replies, joining-form list) // abs on 7 Dec 2026 9:15pm, checked identical to the hub (438 families, groups, replies, order) // cxlists on 7 Dec 2026 9pm, checked identical to the hub // wave1 on 7 Dec 2026 8:50pm, checked identical to the hub (Mark and Tate, and anyone Mark switches on) // on 7 Dec 2026 (hub v562 copies changes back); Mark and Tate only until Friday
+const NATIVE: Record<string, boolean> = { mgmtpeople: true, // mgmtpeople on 10 Dec 2026 4:25pm: identical to the hub for last 7 days, last 30 days, last week and November (enrolled, holds, cancellations: columns, rows, every cell)
+  upclass: true, stuinfo: true, winback: true, exec: true, reclast: true, shopsales: true, hubinfo: true, ionb: true, partners: true, moves: true, family: true, stockwrite: true, misc: true, parties: true, staffcfg: true, call24: true, trialremove: true, efcatt: true, holds: true, cancels: true, newmembers: true, trials: true, wave1: true, cxlists: true, abs: true, chase: true, stock: true, pv: true, pvdb: true, followups: true, approvals: true, replies: true, requests2: true, myday: true, leave: true, shifts: true, deputywrite: true, roster: true, leavescreen: true, cover: true, paystaff: true, payweek: true, mywork: true, trialreads: true, trialff: true, trialbook: true, history: true, cxreads: true, holdreport: true, chaseact: true, liveatt: true }; // liveatt on 8 Dec 2026 ~6:40pm: same classes, people, check-in times and regulars as the hub at Marrickville and Sydenham (3 past regulars no longer enrolled show without a programme tag) // holdreport on 8 Dec 2026 ~6:05pm: 37 holds, same stages, back-in-class and contacts as the hub; attendance from AMA OS's own EFC copy (the hub's EFC students tab was last pulled 11 Jun) // cxreads on 8 Dec 2026 ~6pm: cancellations done (72, same order and text) and the family lookup checked identical // history on 8 Dec 2026 ~5:45pm: hold/cancel history (74 cancels, 48 holds, by month) and membership changes checked identical (after the June/July/Sept fix) // trialreads on 8 Dec 2026 ~5:30pm: booking form classes (49), why options, free times (22 days) and trial details checked identical to the hub // 8 Dec 2026 ~5:15pm: cover suggestions, Staff tab, pay week (identical HTML) and My work built in AMA OS and checked against the hub (My work counts shifts from Deputy) // leavescreen on 8 Dec 2026 4:25pm: leave screen and closed dates checked identical to the hub (22 leave items incl. usual shifts, 21 closed dates) // roster on 8 Dec 2026 4:15pm: checked identical to the hub (96 shifts, staff, areas, schools) // shifts on 8 Dec 2026 4:05pm: extra shifts list read by AMA OS (Shift offers tab + Deputy open shifts), checked identical to the hub (schools, open shifts, offers, units, people) // leave on 8 Dec 2026 3:40pm: Approvals reads leave and cover from Deputy itself, checked identical to the hub (7 items, same order and wording) // myday on 8 Dec 2026 ~12pm: checked identical to the hub for Mark (11 lists, same counts, 249 cards in the same order, same desk tasks) // replies + print/hub request lists on 8 Dec 2026 ~10:20am, checked identical (2 enquiries, 1 hub request, 0 print requests) // followups + approvals on 8 Dec 2026 ~9:30am, checked identical to the hub (48 families + missing days; 8 approvals) // stock on 7 Dec 2026 9:33pm, checked identical // chase on 7 Dec 2026 9:25pm, checked identical to the hub (17 families, order, replies, joining-form list) // abs on 7 Dec 2026 9:15pm, checked identical to the hub (438 families, groups, replies, order) // cxlists on 7 Dec 2026 9pm, checked identical to the hub // wave1 on 7 Dec 2026 8:50pm, checked identical to the hub (Mark and Tate, and anyone Mark switches on) // on 7 Dec 2026 (hub v562 copies changes back); Mark and Tate only until Friday
 const HUB_READ_ACTS: Record<string, string[]> = { stars: ["cfg"], liveatt: ["day"], staff: ["me"], ppf: ["mine", "cal"], skills: ["mine", "queue"], myavail: ["get"] }; // other actions that only read, so a saved copy can be shown
 const HUB_LOOKUP: Record<string, string[]> = { stars: ["family"], ppf: ["get"], efcatt: ["members", "classes", "history"], camplink: [] }; // read-only look-ups that are not saved or logged
 const HUB_READ: Record<string, number> = { printreq: 300, efcchecks: 3600, efclive: 3600, efcuse: 3600, approvals: 900, mywork: 900, reqlist: 900, check: 600, trialopts: 21600, hubreq: 900, shifts: 900, failpay: 900, stars: 900, absvideo: 900, liveatt: 120, reflist: 900, partyhub: 600, pvlist: 900, camphub: 600, stocklist: 600, links: 3600, ihub: 600, staff: 900, ppf: 600, skills: 600, myavail: 600, epblist: 600, payroster: 300, payweek: 3600, payleave: 300, paycover: 300, paystaff: 600, holdlist: 600, cxlist: 600, cxsent: 900, chaselist: 600, followups: 600, replylist: 600, nmlist: 600, abslist: 600, gradelist: 900, evcal: 600, promo: 300, curr: 900 }; // seconds a saved copy may be shown
@@ -103,6 +105,27 @@ function firstDiffAt(a: string, b: string) { let i = 0; while (i < a.length && a
 async function askHubToCopy(who: string) {
   const p = fetch(HUB_EXEC, { method: "POST", headers: { "content-type": "application/json" }, redirect: "follow", body: JSON.stringify({ kind: "amaoswrite", key: Deno.env.get("AMAOS_SYNC_KEY") ?? "", who, act: "outbox" }) }).then((x) => x.text()).catch(() => "");
   const rt = (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime; if (rt) rt.waitUntil(p); else await p;
+}
+/** 11 Dec 2026: newly native hub actions checked against the hub once after they go live, for a few staff; results on Speed check. */
+async function selfCheck() {
+  // cancellations done (cxdone), as Mark: AMA OS vs the hub
+  const n2 = "fix_selfcheck_cxdone_1";
+  if (!(await sql`select 1 from ama_os.cache where key = ${n2}`).length) {
+    const mk = (await sql`select name, coalesce(phone, '') as mobile from ama_os.staff where lower(split_part(name, ' ', 1)) = 'mark' limit 1`)[0];
+    if (mk) { const N = await import("../_shared/native.ts"), os = await N.cancelDone({ name: String(mk.name), first: "mark", role: "owner" }), hub = await hubCall(String(mk.name), String(mk.mobile), { kind: "cxdone" });
+      const A = (os.items as Record<string, unknown>[]).map((x) => [x.id, x.outcome, x.when, x.by, x.lastClass].join("|")), B = ((hub.items ?? []) as Record<string, unknown>[]).map((x) => [x.id, x.outcome, x.when, x.by, x.lastClass].join("|"));
+      const d = A.findIndex((x, i) => x !== B[i]);
+      await sql`insert into ama_os.cache (key, data, at) values (${n2}, ${sql.json({ log: ["cxdone: os " + A.length + ", hub " + B.length + (d < 0 && A.length === B.length ? ", same" : ", FIRST DIFFERENCE at " + d + ": os " + (A[d] ?? "-") + " / hub " + (B[d] ?? "-"))] } as never)}, now()) on conflict (key) do nothing`; }
+  }
+  const name = "fix_selfcheck_myaccess_1"; if ((await sql`select 1 from ama_os.cache where key = ${name}`).length) return;
+  const M = await import("../_shared/misc.ts"), out: string[] = [];
+  const people = await sql`select name, coalesce(phone, '') as mobile, coalesce(hub_role, '') as hub_role from ama_os.staff where lower(split_part(name, ' ', 1)) = any(${["mark", "bianca", "sarah", "mady", "dilek", "laurie"]}) limit 8`;
+  for (const p of people) {
+    const os = await M.myAccess({ name: String(p.name) }, String(p.hub_role), tab), hub = await hubCall(String(p.name), String(p.mobile), { kind: "myaccess" });
+    const a = os ? JSON.stringify({ all: os.all, areas: [...os.areas].sort() }) : "hub (instructor)", b = JSON.stringify({ all: hub.all, areas: [...((hub.areas ?? []) as string[])].sort() });
+    out.push(String(p.name).split(" ")[0] + ": " + (os ? (a === b ? "same" : "DIFFERENT os " + a + " hub " + b) : a));
+  }
+  await sql`insert into ama_os.cache (key, data, at) values (${name}, ${sql.json({ log: out } as never)}, now()) on conflict (key) do nothing`;
 }
 async function hubCallAct(who: string, b: Record<string, unknown>) {
   const r = await fetch(HUB_EXEC, { method: "POST", headers: { "content-type": "application/json" }, redirect: "follow", body: JSON.stringify({ kind: "amaoswrite", key: Deno.env.get("AMAOS_SYNC_KEY") ?? "", who, ...b }), signal: AbortSignal.timeout(60000) }).catch(() => null);
@@ -307,6 +330,12 @@ async function find(q: string, money: boolean) {
 /* Scheduled refresh (GitHub Actions every 5 minutes, key read from the database): does all the slow work so screens open instantly.
    what: "efc" (one school), "trials" (GHL), "dash" (both home page versions). */
 async function refresh(what: string, school: string) {
+  if (what === "email") { try { const F = await import("../_shared/fixups.ts"); await F.runFixups(); } catch (e) { console.log("fixups " + String(e).slice(0, 100)); }
+    try { await selfCheck(); } catch (e) { console.log("selfcheck " + String(e).slice(0, 100)); }
+    try { const HF = await import("../_shared/holdflow.ts"); const r = await HF.holdTick(); if (r.length) console.log("holds: " + r.join(" | ").slice(0, 900)); } catch (e) { console.log("holdflow " + String(e).slice(0, 200)); } // 11 Dec 2026: hold texts and emails
+    try { const MF = await import("../_shared/mcflow.ts"); await MF.mcTick(); } catch (e) { console.log("mcflow " + String(e).slice(0, 200)); }
+    try { const CF = await import("../_shared/cxflow.ts"); const r = await CF.cxTick(); if (r.length) console.log("cancels: " + r.join(" | ").slice(0, 900)); } catch (e) { console.log("cxflow " + String(e).slice(0, 200)); } // 11 Dec 2026: cancellation texts and emails
+    const W = await import("../_shared/emailwork.ts"); return await W.emailScan(); } // 10 Dec 2026: the info@ queue, every 5 minutes
   if (what === "efc") return await pullSchool(EFC_SCHOOLS.includes(school) ? school : "Marrickville");
   if (what === "hubwarm") {
     // 27 Nov 2026 (Mark: "far too slow to load"): keeps EVERY screen of each preview person ready, so it opens at once (7am to 9pm).
@@ -411,7 +440,9 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: c.headers });
   // 8 Dec 2026 (Tate): requests over 1.5 seconds are noted in the function log (which screen and how long; no details), to find what to speed up
   const t0 = Date.now(); let tag = "", warmKey = "";
+  let whoTag = "";
   const json = (b: unknown, s = 200) => { const ms = Date.now() - t0; if (ms > 1500 && tag) console.log("slow " + tag + " " + ms + "ms");
+    if (ms > 800 && tag) { const p = sql`insert into ama_os.slow_log (tag, ms, who) values (${tag.slice(0, 60)}, ${ms}, ${whoTag})`.catch(() => {}); (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime?.waitUntil(p); } // 10 Dec 2026: the speed log
     if (warmKey && s === 200 && b && (b as { ok?: unknown }).ok !== false) { const k = warmKey; warmKey = ""; const p = sql`insert into ama_os.cache (key, data, at) values (${k}, ${sql.json(b as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`.catch(() => {});
       (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime?.waitUntil(p); }
     return new Response(JSON.stringify(b), { status: s, headers: { ...c.headers, "content-type": "application/json" } }); };
@@ -473,6 +504,7 @@ Deno.serve(async (req) => {
       return json({ ok: false, error: g.error }, g.status ?? 403);
     }
     const me = g.staff, money = can(me, "pay"), mgmt = can(me, "mgmt");
+    whoTag = String(me.name ?? "").split(" ")[0];
     const b = await req.json().catch(() => ({})) as { act?: string; q?: string };
     { const hb = (b as { body?: { kind?: unknown; act?: unknown } }).body; tag = String(b.act ?? "dash") + (hb && hb.kind ? ":" + String(hb.kind).slice(0, 30) + (hb.act ? "." + String(hb.act).slice(0, 20) : "") : "") + ((b as { fresh?: boolean }).fresh ? " fresh" : ""); }
     // 7 Dec 2026 (Mark): who can do hub work from AMA OS. Mark and Tate always; Mark switches others on one at a time (ama_os.settings 'hub_open').
@@ -533,12 +565,39 @@ Deno.serve(async (req) => {
       }
       return json({ ok: false, error: "Unknown." });
     }
+    if (b.act === "speedmark") { // what the person waited for, measured in their own browser (sign-in, opening a family...)
+      const bb = b as unknown as { what?: string; ms?: number }; const ms = Math.round(Number(bb.ms) || 0);
+      if (ms > 0 && ms < 120000) await sql`insert into ama_os.slow_log (tag, ms, who) values (${"screen: " + String(bb.what ?? "").slice(0, 50)}, ${ms}, ${me.first})`.catch(() => {});
+      return json({ ok: true });
+    }
+    if (b.act === "speed") { // 10 Dec 2026 (Mark): the speed log, slowest first (Mark and Tate)
+      if (!HUB_PREVIEW.includes(me.first)) return json({ ok: false, error: "Mark and Tate only." }, 403);
+      await sql`delete from ama_os.slow_log where at < now() - interval '3 days'`.catch(() => {});
+      const hrs = Math.min(72, Math.max(1, Number((b as unknown as { hours?: number }).hours) || 3));
+      const rows = await sql`select tag, count(*)::int as n, round(avg(ms))::int as avg, max(ms)::int as max, max(at) as last, string_agg(distinct who, ', ') as who from ama_os.slow_log where at > now() - (${hrs} || ' hours')::interval group by tag order by max(ms) desc limit 60`;
+      const recent = await sql`select at, tag, ms, who from ama_os.slow_log order by at desc limit 40`;
+      const fixes = await sql`select key, data, at from ama_os.cache where key like 'fix\_%' order by at desc limit 5`.catch(() => []);
+      return json({ ok: true, hours: hrs, rows, recent, fixes });
+    }
+    if (b.act === "email") { // 10 Dec 2026 (Mark): the info@ inbox in AMA OS, for front desk and management
+      if (!(HUB_PREVIEW.includes(me.first) || ["owner", "full", "admin", "junior"].includes(String(me.role)))) return json({ ok: false, error: "Email is for the front desk and management." }, 403);
+      tag = "email"; const G = await import("../_shared/gmail.ts");
+      const er = await G.gmail({ name: me.name, first: me.first, role: String(me.role) }, b as unknown as Record<string, unknown>) as Record<string, unknown>;
+      if (er && er.hub) await askHubToCopy(me.name); // a request logged from an email goes to the hub's Requests received at once
+      return json(er);
+    }
+    if (b.act === "sms") { // 10 Dec 2026 (Mark): Settings > SMS features (Mark and Tate change; full-access managers can look)
+      if (!(HUB_PREVIEW.includes(me.first) || ["sarah", "hakan", "busra", "ridvan"].includes(me.first))) return json({ ok: false, error: "SMS features are for management." }, 403);
+      tag = "sms"; const { smsFeatures, smsRecommendLast } = await import("../_shared/smsfeat.ts"); const rb = b as unknown as Record<string, unknown>;
+      if (String(rb.op ?? "") === "lastrec") return json({ ok: true, last: await smsRecommendLast() });
+      return json(await smsFeatures({ name: me.name, first: me.first }, rb));
+    }
     if (b.act === "review") { // 10 Dec 2026 (Mark): one-button staff review pack for managers. Preview: Mark and Tate first; then managers ('mgmt').
       if (!(REVIEW_PEOPLE.includes(me.first) || (REVIEW_OPEN && can(me, "mgmt")))) return json({ ok: false, error: "Staff reviews are for managers." }, 403);
       const rb = b as unknown as Record<string, unknown>; tag = "review";
       if (String(rb.op ?? "") === "list") return json({ ok: true, staff: await staffList() });
       if (String(rb.op ?? "") === "ooolist") return json(await oneOnOneList(String(rb.email ?? ""))); // 10 Dec 2026 (Mark): one-on-one review form
-      if (String(rb.op ?? "") === "ooosave") return json(await oneOnOneSave({ name: me.name }, rb));
+      if (String(rb.op ?? "") === "ooosave") { const r = await oneOnOneSave({ name: me.name }, rb); if (r.ok && (r as { profile?: boolean }).profile) await askHubToCopy(me.name); return json(r); }
       const re = /^\d{4}-\d{2}-\d{2}$/, to = re.test(String(rb.to ?? "")) ? String(rb.to) : new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(new Date());
       const from = re.test(String(rb.from ?? "")) ? String(rb.from) : to.slice(0, 4) + "-01-01";
       return json(await staffReview(String(rb.email ?? ""), from, to, { name: me.name, role: me.role }));
@@ -636,7 +695,54 @@ Deno.serve(async (req) => {
     if (b.act === "autos") {
       const sw = await sql`select value, set_by, set_at from ama_os.settings where key = 'sending'`;
       const rows = await sql`select key, name, what, hub_trigger, owner, moved_at, moved_by from ama_os.automations order by owner desc, name`;
-      return json({ ok: true, sending: sw[0]?.value ?? "off", list: rows });
+      // 11 Dec 2026: what AMA OS has sent, or would have sent while the hub still owns it (side by side with the hub's own sends)
+      const sends = (can(me, "admin") || ["mark", "tate", "sarah"].includes(me.first)) ? await sql`select key, flow, record_id, kind, channel, to_who, subject, body, status, result, at from ama_os.flow_sends order by at desc limit 120`.catch(() => []) : [];
+      // 11 Dec 2026 (Mark): who gets each staff alert, and the new reminder to sign (with its exact wording)
+      const routes = await sql`select kind, flow, label, people, logger from ama_os.alert_routes order by flow, ord`.catch(() => []);
+      const team = (await sql`select distinct split_part(lower(trim(name)), ' ', 1) as f from ama_os.staff where active order by 1`).map((r) => String(r.f)).filter((f) => f && f !== "bianca");
+      const rm = await sql`select value from ama_os.settings where key = 'hold_remind'`;
+      const HF = await import("../_shared/holdflow.ts");
+      const ex = HF.details({ "Request ID": "H1234", "Account holder": "Jane Citizen", Students: "Sam", "Trains at": "Marrickville", Reason: "medical", "Freeze starts": "2027-01-04", "Freeze ends": "2027-02-15", Status: "approved - agreement sent" });
+      return json({ ok: true, sending: sw[0]?.value ?? "off", list: rows, sends, routes, team, remind: { on: rm[0]?.value === "on", subject: HF.remindSubject(ex), text: HF.remindText(ex, "https://ama-os.train-ama.com/sign/?t=(their own link)") } });
+    }
+    if (b.act === "alertroute" || b.act === "holdremind") { // 11 Dec 2026: Mark or Tate set who gets an alert / switch the reminder to sign
+      if (!["mark", "tate"].includes(me.first)) return json({ ok: false, error: "Only Mark or Tate can change this." });
+      const x = b as { kind?: string; people?: string[]; logger?: boolean; on?: boolean };
+      if (b.act === "holdremind") await sql`update ama_os.settings set value = ${x.on ? "on" : "off"}, set_by = ${me.name}, set_at = now() where key = 'hold_remind'`;
+      else await sql`update ama_os.alert_routes set people = ${(x.people ?? []).map((p) => String(p).toLowerCase().trim()).filter(Boolean)}, logger = ${!!x.logger}, set_by = ${me.name}, set_at = now() where kind = ${String(x.kind ?? "")}`;
+      await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, ${b.act}, ${sql.json(x as never)})`;
+      return json({ ok: true });
+    }
+    if (b.act === "flowowner") { // 11 Dec 2026 (Mark's OK): move a flow's texts and emails between the hub and AMA OS, both sides at the same moment
+      if (!["mark", "tate"].includes(me.first)) return json({ ok: false, error: "Only Mark or Tate can switch this." });
+      const flow = String((b as { flow?: string }).flow ?? ""), on = !!(b as { on?: boolean }).on, AUTO: Record<string, string> = { holds: "hold_care", cancels: "cancel_care", changes: "change_texts" };
+      if (!AUTO[flow]) return json({ ok: false, error: "Unknown flow." });
+      const sw = await sql`select value from ama_os.settings where key = 'sending'`;
+      if (on && sw[0]?.value !== "on") { // the master switch: only automations AMA OS owns can send, so check nothing else would start too
+        const others = await sql`select key from ama_os.automations where owner = 'amaos' and key <> ${AUTO[flow]}`;
+        if (others.length && !(b as { force?: boolean }).force) return json({ ok: false, error: "Turning sending on would also start: " + others.map((o) => o.key).join(", ") + "." });
+        await sql`insert into ama_os.settings (key, value, set_by, set_at) values ('sending', 'on', ${me.name}, now()) on conflict (key) do update set value = 'on', set_by = excluded.set_by, set_at = now()`;
+      }
+      await sql`update ama_os.automations set owner = ${on ? "amaos" : "hub"}, moved_at = now(), moved_by = ${me.name} where key = ${AUTO[flow]}`;
+      const owned = await sql`select key from ama_os.automations where owner = 'amaos'`, keys = owned.map((o) => String(o.key));
+      const flags = Object.fromEntries(Object.entries(AUTO).map(([f, k]) => [f, keys.includes(k) ? 1 : 0]));
+      await sql`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values ('(setting)', 'AMAOS_OWNS', '', 'prop', ${sql.json(flags as never)}, ${me.name})`;
+      await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, 'flow owner', ${sql.json({ flow, on } as never)})`;
+      await askHubToCopy(me.name);
+      return json({ ok: true, flow, owner: on ? "amaos" : "hub", flags });
+    }
+    if (b.act === "ghlmeta") { // 11 Dec 2026: Mark or Tate: GHL workflow and custom field names (no family data), for rebuilding the joining form in AMA OS
+      if (!["mark", "tate"].includes(me.first)) return json({ ok: false, error: "Mark or Tate only." });
+      const { ghl } = await import("../_shared/ghl.ts");
+      const wf = await ghl("/workflows/", { locationId: "mJHWOMMUzCTf7U6UVESA" }).catch((e) => ({ error: String(e) }));
+      const cf = await ghl("/locations/mJHWOMMUzCTf7U6UVESA/customFields").catch((e) => ({ error: String(e) }));
+      const fm = await ghl("/forms/", { locationId: "mJHWOMMUzCTf7U6UVESA", limit: 50 }).catch((e) => ({ error: String(e) }));
+      return json({ ok: true, workflows: ((wf as { workflows?: Record<string, unknown>[] }).workflows ?? wf), forms: ((fm as { forms?: Record<string, unknown>[] }).forms ?? fm),
+        fields: (((cf as { customFields?: Record<string, unknown>[] }).customFields) ?? []).map((f) => ({ id: f.id, name: f.name, key: f.fieldKey, type: f.dataType, opts: f.picklistOptions ?? f.options ?? null })) });
+    }
+    if (b.act === "agreement") { // 11 Dec 2026: a signed agreement made by AMA OS's signing page (10-minute link)
+      const p = String((b as { path?: string }).path ?? "").replace(/^amaos:/, ""); if (!/^[a-z]+\/[A-Za-z0-9-]+\.pdf$/.test(p)) return json({ ok: false, error: "Not found" });
+      const HF = await import("../_shared/holdflow.ts"); const url = await HF.pdfLink(p); return json(url ? { ok: true, url } : { ok: false, error: "Not found" });
     }
     if (b.act === "hub") {
       // 27 Nov 2026: hub actions run AS this staff member through the hub (its permissions, texts and logs apply). Preview list only.
@@ -747,6 +853,15 @@ Deno.serve(async (req) => {
       if (kind === "nativecheck" && can(me, "diag")) {
         const k = String(body.list ?? ""), who = { name: String(me.name), first: me.first, perms: me.perms }, tm: Record<string, number> = {};
         const hubItems = async () => ((await hubCall(me.name, String(me.login ?? ""), { kind: "approvals" })).items ?? []) as Record<string, unknown>[];
+        if (k === "mgmtpeople") { // 10 Dec 2026: the management names lists, AMA OS vs the hub, same period
+          const q = { kind: "mgmtpeople", period: body.period, week: body.week, month: body.month };
+          const [os, hub] = await Promise.all([mgmtPeople({ name: String(me.name) }, q), hubCall(me.name, String(me.login ?? ""), q)]);
+          if (!os) return json({ ok: true, note: "Period starts before 26 Oct: hub only." });
+          const cmp = (n: string) => { const A = (os as unknown as Record<string, { cols: string[]; rows: string[][] }>)[n] ?? { cols: [], rows: [] }, B = (hub as unknown as Record<string, { cols: string[]; rows: string[][] }>)[n] ?? { cols: [], rows: [] };
+            const ra = A.rows.map((r) => JSON.stringify(r)), rb = B.rows.map((r) => JSON.stringify(r)), first = ra.findIndex((v, i) => v !== rb[i]);
+            return { cols: JSON.stringify(A.cols) === JSON.stringify(B.cols) ? "same" : { os: A.cols, hub: B.cols }, rows: [ra.length, rb.length], firstDiff: first < 0 ? null : { i: first, os: A.rows[first], hub: B.rows[first] } }; };
+          return json({ ok: true, label: [(os as unknown as Row).label, (hub as unknown as Row).label], enrolled: cmp("enrolled"), holds: cmp("holds"), cancellations: cmp("cancellations"), raw: body.raw ? { os, hub } : undefined });
+        }
         if (k === "myday") { // 8 Dec 2026: native My Day vs the hub's, same person, same moment: queue counts and the order of the plan
           const T0 = Date.now(), [parts, hub] = await Promise.all([hubCall(me.name, String(me.login ?? ""), { kind: "mydayparts" }).then((x) => { tm.parts = Date.now() - T0; return x; }), body.nohub ? Promise.resolve({}) : hubCall(me.name, String(me.login ?? ""), { kind: "myday" }).then((x) => { tm.hub = Date.now() - T0; return x; })]);
           if (!parts.ok) return json({ ok: false, error: "mydayparts: " + String(parts.error ?? "no answer"), tm });
@@ -845,6 +960,9 @@ Deno.serve(async (req) => {
       if (NATIVE.misc && kind === "trainmine") return json(await trainMine({ name: String(me.name) }, tab)); // 8 Dec 2026: training access + family notes done by AMA OS
       if (NATIVE.misc && kind === "trainreq") return await wrote(await trainReq({ name: String(me.name), role: hubRole }, body, tab).catch((e) => ({ ok: false, error: "Not saved: " + String((e as Error).message ?? e).slice(0, 120) })));
       if (NATIVE.misc && kind === "traindecide") return await wrote(await trainDecide({ name: String(me.name) }, body, tab).catch((e) => ({ ok: false, error: "Not saved: " + String((e as Error).message ?? e).slice(0, 120) })));
+      if (NATIVE.misc && kind === "ghlcid") { try { const F = await import("../_shared/family.ts"); return json(await F.ghlLink(body)); } catch (e) { console.log("ghlcid native failed, hub instead: " + String((e as Error).message ?? e).slice(0, 100)); } } // 10 Dec 2026: the GHL contact link, done by AMA OS (same three ways as the hub)
+      if (NATIVE.misc && kind === "myaccess") { try { const hr = String((await sql`select coalesce(hub_role, '') as r from ama_os.staff where email = ${me.email}`)[0]?.r ?? ""); const M = await import("../_shared/misc.ts"); const r = await M.myAccess({ name: String(me.name) }, hr, tab); if (r) return json(r); } catch (e) { console.log("myaccess native failed, hub instead: " + String((e as Error).message ?? e).slice(0, 100)); } } // 11 Dec 2026: instructors still go to the hub (their schools come from the roster)
+      if (NATIVE.misc && kind === "trialphones") { try { const M = await import("../_shared/misc.ts"); return json(await M.trialPhones(body)); } catch (e) { console.log("trialphones native failed, hub instead: " + String((e as Error).message ?? e).slice(0, 100)); } } // 11 Dec 2026
       if (NATIVE.misc && kind === "famnote") return await wrote(await famNote({ name: String(me.name) }, body).catch((e) => ({ ok: false, error: "Not saved: " + String((e as Error).message ?? e).slice(0, 120) })));
       if (NATIVE.parties && kind === "partyhub") { try { return json(await partyHub({ name: String(me.name) }, tab, (await deputyMeta()).people)); } catch (e) { console.log("partyhub native failed, hub instead: " + String((e as Error).message ?? e).slice(0, 120)); } } // 8 Dec 2026
       if (NATIVE.parties && kind === "partysupplier") return await wrote(await partySupplier({ name: String(me.name) }, body).catch((e) => ({ ok: false, error: "Not saved: " + String((e as Error).message ?? e).slice(0, 120) })));
@@ -962,7 +1080,57 @@ Deno.serve(async (req) => {
       if (NATIVE.chase && kind === "chaselist") return json(await mydaySave("close", await chaseList({ name: String(me.name), first: me.first }, (x) => hubCallAct(String(me.name), x))));
       if (NATIVE.cxlists && kind === "cxlist") return json(await cancelList());
       if (NATIVE.cxlists && kind === "cxsent") return json(await cancelSent());
+      if (NATIVE.mgmtpeople && kind === "mgmtpeople" && await mgmtPeopleReady()) { const r = await mgmtPeople({ name: String(me.name) }, body); if (r) return json(r); } // 10 Dec 2026: native (from 26 Oct; earlier periods need the hub's old stats sheet)
+      if (NATIVE.wave1 && kind === "reqadd") { const r = await requestAdd(body, { name: String(me.name) }); if (r.ok) await askHubToCopy(me.name); return json(r); } // 10 Dec 2026: native
+      if (NATIVE.cancels && kind === "cxdone") { try { const N = await import("../_shared/native.ts"); return json(await N.cancelDone({ name: String(me.name), first: me.first, role: String(me.role) })); } catch (e) { console.log("cxdone native failed, hub instead: " + String((e as Error).message ?? e).slice(0, 100)); } } // 11 Dec 2026
+      if (NATIVE.cancels && kind === "cxfast") { const r = await cancelFastTrack(body, { name: String(me.name), first: me.first, role: String(me.role) }); if (r) { if (r.ok) await askHubToCopy(me.name); await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, 'cxfast (native)', ${sql.json({ body, ok: r.ok } as never)})`; return json(r); } } // 10 Dec 2026: native, except requests (R...)
       if (NATIVE.wave1 && kind === "reqact") { const r = await requestAction(body, { name: String(me.name) }); if (r) { if (r.ok) await askHubToCopy(me.name); await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, ${"reqact " + String(body.act) + " (native)"}, ${sql.json({ body, ok: r.ok } as never)})`; return json(r); } }
+      // 11 Dec 2026 (Mark): once AMA OS owns the hold messages (Automations: hold_care), approving, declining, resending and
+      // extending holds run here too, and AMA OS sends what follows. Until then they stay with the hub (which sends them).
+      // 11 Dec 2026 (Mark): cancellations the same way, once AMA OS owns their messages (Automations: cancel_care)
+      if (kind === "cxapprove" || kind === "cancel" || (kind === "cxaction" && String(body.act) === "resend")) {
+        const SD = await import("../_shared/send.ts");
+        if (await SD.owns("cancels")) {
+          const CF = await import("../_shared/cxflow.ts"), who = { name: String(me.name), first: me.first, role: String(me.role) };
+          let r: Record<string, unknown>;
+          if (kind === "cxapprove") r = await CF.cxDecide(who, body);
+          else if (kind === "cxaction") r = await CF.cxResend(who, String(body.id ?? ""));
+          else { const hr = String((await sql`select coalesce(hub_role, '') as r from ama_os.staff where email = ${me.email}`)[0]?.r ?? "").toLowerCase();
+            r = await CF.cxLogNew(who, body, ["admin", "head", "owner", "full"].includes(hr) || ["mark", "sarah", "hakan", "ridvan", "busra"].includes(me.first)); }
+          if (r.ok) await askHubToCopy(me.name);
+          await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, ${kind + " " + String(body.act ?? "") + " (native)"}, ${sql.json({ id: body.id ?? r.id, ok: r.ok, error: r.error ?? null } as never)})`;
+          return json(r);
+        }
+      }
+      // 11 Dec 2026 (Mark): membership changes run in AMA OS (the family's sign-link text goes once 'change_texts' is switched to AMA OS)
+      if (kind === "mcstart" || kind === "mcdone") {
+        const MF = await import("../_shared/mcflow.ts"), who = { name: String(me.name) };
+        const r = kind === "mcstart" ? await MF.mcStart(who, body) : await MF.mcDone(who, body);
+        if (r.ok && (kind === "mcdone" || body.send)) await askHubToCopy(me.name);
+        if (r.ok && kind === "mcdone" && !body.withdraw && (r as { mobile?: string }).mobile) { // ask the hub to check this family's EFC memberships now (Upgrades and downgrades)
+          const p = hubCallAct(String(me.name), { kind: "moves", act: "recheck", mobile: (r as { mobile?: string }).mobile }).catch(() => null);
+          const rt = (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime; if (rt) rt.waitUntil(p); }
+        return json(r);
+      }
+      if (kind === "holdnew") { // 11 Dec 2026 (Mark): the hold request form inside AMA OS
+        const SD = await import("../_shared/send.ts");
+        if (!(await SD.owns("holds"))) return json({ ok: false, useOld: true, error: "Holds still run through the hub today, so please use the old hold form for now." });
+        const HF = await import("../_shared/holdflow.ts"), r = await HF.holdLogNew({ name: String(me.name) }, { ...body, staff: String(me.name) });
+        if (r.ok) await askHubToCopy(me.name);
+        await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, 'holdnew (native)', ${sql.json({ id: (r as { id?: string }).id, ok: r.ok } as never)})`;
+        return json(r);
+      }
+      if (["apprhold", "holdaction", "holdextend"].includes(kind) && (kind !== "holdaction" || ["approve", "decline", "resend"].includes(String(body.act)))) {
+        const HF = await import("../_shared/holdflow.ts"), SD = await import("../_shared/send.ts");
+        if (await SD.owns("holds")) {
+          const who = { name: String(me.name), first: me.first };
+          const r = kind === "holdextend" ? await HF.holdExtendNative(who, body) : String(body.act) === "resend" ? await HF.holdResend(who, String(body.id ?? ""))
+            : await HF.holdDecide(who, { ...body, yes: kind === "apprhold" ? body.yes : String(body.act) === "approve" });
+          if (r.ok) await askHubToCopy(me.name);
+          await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, ${kind + " " + String(body.act ?? "") + " (native)"}, ${sql.json({ id: body.id, ok: r.ok, error: (r as { error?: string }).error ?? null } as never)})`;
+          return json(r);
+        }
+      }
       if ((NATIVE.holds && kind === "holdaction") || (NATIVE.cancels && kind === "cxaction") || (NATIVE.newmembers && kind === "nmaction")) {
         const hr = String((await sql`select coalesce(hub_role, '') as r from ama_os.staff where email = ${me.email}`)[0]?.r ?? ""), who = { name: String(me.name), first: me.first, role: String(me.role) };
         const r = kind === "holdaction" ? await holdAction(body, who) : kind === "cxaction" ? await cancelAction(body, who, hr) : await newMemberAction(body, who, hr);

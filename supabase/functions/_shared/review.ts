@@ -26,7 +26,7 @@ const M: [string, string, string, string, string][] = [
   ["Class attendance added", "admin", "Attendance added", "Added by", "Added at"],
   ["Little Dragons grading nominations", "floor", "LD grading", "Nominated by", "Nominated at"],
 ];
-const TABS = [...new Set(M.map((m) => m[2]).concat(["Shift changes"]))];
+const TABS = [...new Set(M.map((m) => m[2]).concat(["Shift changes", "EFC live"]))];
 
 /** 'YYYY-MM-DD' (Sydney) from the hub's date cells, which are ISO strings or d/m/yyyy. */
 function ymd(v: unknown): string {
@@ -102,6 +102,25 @@ export async function staffReview(email: string, from: string, to: string, runBy
     }
   } catch (e) { deputy = { error: "Deputy couldn't be read just now (" + String(e).slice(0, 80) + ")." }; }
 
+  // 10 Dec 2026 (Mark): are the students they enrolled still training? Each enrolment in the period (at least 2 weeks old) against
+  // cancellations and holds for that family since, and the student's last class in EFC (AMA OS's EFC copy plus the EFC live tab).
+  const key = (x: unknown) => s(x).toLowerCase().replace(/[^a-z' -]/g, " ").replace(/\s+/g, " ").trim(), m9 = (x: unknown) => s(x).replace(/\D/g, "").slice(-9);
+  const att: Record<string, string> = {}; const put = (k: string, d: string) => { if (k && d && (!att[k] || d > att[k])) att[k] = d; };
+  for (const h of await sql`select data from ama_os.cache where key like 'efc_school_%'`) ((h.data as { rows?: Row[] }).rows ?? []).forEach((r) => put(key(r["Student"]), ymd(r["Last attended"])));
+  (by["EFC live"] ?? []).forEach((r) => put(key(r["Student"]), ymd(r["Last attended"])));
+  const today = ymd(new Date().toISOString()), back = (d: string, n: number) => { const t = new Date(d + "T12:00:00Z"); t.setUTCDate(t.getUTCDate() - n); return t.toISOString().slice(0, 10); };
+  const cx = (by["Cancellations"] ?? []).filter((r) => !/^duplicate|withdrawn|saved/i.test(s(r["Status"]))).map((r) => ({ m: m9(r["Mobile"]), d: ymd(r["Logged at"]) })).filter((r) => r.m && r.d);
+  const ho = (by["Holds"] ?? []).filter((r) => !/declin|duplicate/i.test(s(r["Status"])) && !s(r["Resumed at"])).map((r) => ({ m: m9(r["Mobile"]), a: ymd(r["Freeze starts"]), z: ymd(r["Freeze ends"]) })).filter((r) => r.m && r.a && r.a <= today && r.z >= today);
+  const stay: Record<string, Record<string, number>> = {};
+  (by["Enrolments"] ?? []).forEach((r) => {
+    const d = ymd(r["Enrolled date"]); if (!d || !inRange(d) || d > back(today, 14) || !r["Recommended by"] || !s(r["Package"])) return; // joining-form enrolments at least 2 weeks old
+    const who = isMe(r["Recommended by"]) ? "me" : "team", mob = m9(r["Mobile"]), la = att[key(r["Student name"])] ?? "";
+    const st = cx.some((c) => c.m === mob && c.d >= d) ? "Cancelled" : ho.some((h) => h.m === mob) ? "On hold" : la && la >= back(today, 21) ? "Still training" : la ? "Not seen for 3+ weeks" : "No longer enrolled in EFC";
+    for (const k of who === "me" ? ["me", "team"] : ["team"]) { (stay[k] ??= {})[st] = (stay[k][st] ?? 0) + 1; }
+  });
+  const pct = (o: Record<string, number> = {}) => { const n = Object.values(o).reduce((a, b) => a + b, 0); return n ? Math.round(100 * (o["Still training"] ?? 0) / n) : null; };
+  const retention = { mine: stay.me ?? {}, team: stay.team ?? {}, minePct: pct(stay.me), teamPct: pct(stay.team) };
+
   // Prompts for the conversation, worked out from the numbers. Points to check, not conclusions.
   const strengths: string[] = [], check: string[] = [];
   [...metrics].filter((m) => m.n >= 10 && m.people > 1 && m.rank === 1).sort((x, y) => y.n / y.team - x.n / x.team).slice(0, 4).forEach((m) => { strengths.push(m.label + ": " + m.n + ", the most of anyone in the team (" + Math.round(100 * m.n / m.team) + "% of the team total)."); });
@@ -114,11 +133,12 @@ export async function staffReview(email: string, from: string, to: string, runBy
     if (deputy.noClock) check.push(deputy.noClock + " rostered shift" + (deputy.noClock === 1 ? "" : "s") + " with no clock-in.");
     if (deputy.leftEarly) check.push(deputy.leftEarly + " clock-off" + (deputy.leftEarly === 1 ? "" : "s") + " more than 10 minutes before the rostered finish.");
   }
+  if (retention.minePct !== null && retention.teamPct !== null && Object.values(retention.mine).reduce((x, y) => x + y, 0) >= 5) { if (retention.minePct >= retention.teamPct + 5) strengths.push(retention.minePct + "% of the students they enrolled are still training, above the team's " + retention.teamPct + "%."); else if (retention.minePct <= retention.teamPct - 5) check.push("Only " + retention.minePct + "% of the students they enrolled are still training (team: " + retention.teamPct + "%). Worth looking at the fit of the families they sign up."); }
   const away = (outcomes.shiftAlerts["Clocked on away from school"] ?? 0) + (outcomes.shiftAlerts["Clocked off away from school"] ?? 0);
   if (away >= 3) check.push(away + " clock-ons or clock-offs away from the school.");
 
   await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${runBy.name}, '', ${runBy.role}, 'staff review', ${sql.json({ of: name, from, to } as never)})`.catch(() => {});
-  return { ok: true, name, role: s(st[0].role), from, to, metrics, outcomes, deputy, strengths, check, built: new Date().toISOString() };
+  return { ok: true, name, role: s(st[0].role), from, to, metrics, outcomes, deputy, retention, strengths, check, built: new Date().toISOString() };
 }
 
 // ---------------- One-on-one review form (10 Dec 2026, Mark) ----------------

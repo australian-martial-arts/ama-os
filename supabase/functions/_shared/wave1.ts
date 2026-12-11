@@ -164,6 +164,20 @@ export async function requestAction(b: Row, me: { name: string }) {
   return { ok: true, native: true };
 }
 
+/** 10 Dec 2026: staff adding a request by hand (hub reqAddStaff_ / reqAdd_), done by AMA OS. Same IDs (RC cancel, RH hold, RQ other) and the same
+ *  "same key = same request" check. The hub copies the new row into Requests received. Sends no message. */
+export async function requestAdd(b: Row, me: { name: string }) {
+  if (!s(b.type) || !s(b.from)) return { ok: false, error: "Type and name are needed." };
+  const rows = await tab("Requests received", "ID"), key = s(b.key);
+  if (key) { const hit = rows.find((r) => s(r["Key"]) === key); if (hit) return { ok: true, id: s(hit["ID"]), native: true }; }
+  const pre = s(b.type) === "cancel" ? "RC" : s(b.type) === "hold" ? "RH" : "RQ", have = new Set(rows.map((r) => s(r["ID"])));
+  let id = ""; for (let i = 0; i < 50 && (!id || have.has(id)); i++) id = pre + Math.floor(1000 + Math.random() * 9000);
+  const f: Row = { "Received at": { $date: new Date().toISOString() }, Source: s(b.source) || "staff", Type: s(b.type), From: s(b.from), Email: s(b.email), Mobile: s(b.mobile), School: s(b.school),
+    Students: s(b.students), Summary: s(b.summary), Link: "", Status: "received", Notes: "Added by " + me.name, Key: key };
+  await sql`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values ('Requests received', ${id}, 'ID', 'add', ${sql.json(f as never)}, ${me.name})`;
+  return { ok: true, id, native: true };
+}
+
 // ---------------- Referrals (hub refList_) ----------------
 const REF = { owner: "Tate", keepDays: 60, retryDays: 2, from: "2026-08-05", rewards: ["$50 VISA gift card", "Parents Night Out ticket", "$50 off payments", "No reward wanted"] };
 const vague = (n: unknown) => { const x = s(n); return !x || /^(sibling|siblings|brother|sister|mum|mom|dad|parent|parents|family|friend|friends|cousin|n\/?a|none|unknown|staff|website)$/i.test(x) || !/\s/.test(x); };

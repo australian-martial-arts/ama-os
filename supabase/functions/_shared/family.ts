@@ -48,6 +48,7 @@ async function sourcesRaw(tab: Tab): Promise<Src[]> {
   await add("hold", "Holds", ["Account holder", "Students"], ["Mobile"]);
   await add("party", "Parties", ["Parent", "Child"], ["Mobile"]);
   await add("trial", "Trial follow-up", ["Parent", "Child"], ["Mobile"]);
+  try { await add("rec", "Recommendations", [["Parent first", "Parent last"]], ["Mobile"]); } catch (_e) { /* 10 Dec 2026: recommendations sent (if AMA OS has the tab) */ }
   return out;
 }
 
@@ -102,7 +103,7 @@ async function familyRaw(key: string, all: Src[], withGhl: boolean): Promise<Row
   if (m9) { const known: Record<string, 1> = {}; src.forEach((x) => x.names.forEach((n) => { if (n.indexOf(" ") > 0) known[n.toLowerCase()] = 1; })); all.forEach((x) => { if (!x.m9 && x.names.some((n) => known[n.toLowerCase()])) src.push(x); }); }
   const g = (x: Src, h: string) => { const v = x.row[h]; return v === undefined || v === null ? "" : v; };
   const names: string[] = [], students: Record<string, Row> = {}, events: Row[] = [], trials: Row[] = [];
-  let email = "", school = "";
+  let email = "", school = ""; const recKids: string[] = [];
   const addName = (n: unknown) => { const t = s(n).trim(); if (t && !names.includes(t)) names.push(t); };
   for (const x of src) {
     if (x.src === "enrol") {
@@ -132,11 +133,25 @@ async function familyRaw(key: string, all: Src[], withGhl: boolean): Promise<Row
       events.push({ t: (ms(td) || 0) + 1, when: fmt(td), area: "Trial", text: "Trial: " + ch + ", " + s(g(x, "Class")) + " at " + s(g(x, "Location")) + (tt ? " " + (/^\d{4}-\d{2}-\d{2}T/.test(s(tt)) ? time12(tt) : s(tt)) : "") + ". " + (g(x, "Attended") ? s(g(x, "Attended")) : "Not marked yet") +
         (g(x, "Recommendation sent") ? ", recommendation " + (g(x, "Recommendation sent") === "Yes" ? "sent" : "not sent") : "") + (g(x, "Notes") ? ". " + s(g(x, "Notes")).slice(0, 200) : "") + (g(x, "Reported by") ? " (" + s(g(x, "Reported by")) + ")" : "") +
         (g(x, "Follow-up") ? ". Follow-up: " + s(g(x, "Follow-up")) + (g(x, "Follow-up note") ? ", " + s(g(x, "Follow-up note")).slice(0, 160) : "") : "") });
+    } else if (x.src === "rec") { // 10 Dec 2026 (Mark): the recommendation itself, and the trial it belongs to marked as sent
+      addName(s(g(x, "Parent first")) + " " + s(g(x, "Parent last"))); email = email || s(g(x, "Email"));
+      const at = g(x, "Logged at") || g(x, "Date"), kids = s(g(x, "Students"));
+      events.push({ t: ms(at) || 0, when: fmt(at), area: "Trial", text: "Recommendation sent" + (g(x, "Staff member") ? " by " + s(g(x, "Staff member")) : "") + ": " + kids.slice(0, 200) + (g(x, "Location") ? " (" + s(g(x, "Location")) + ")" : "") + (s(g(x, "Correction")) ? ". " + s(g(x, "Correction")).slice(0, 120) : "") });
+      school = school || s(g(x, "Location"));
+      recKids.push(kids.toLowerCase());
     } else if (x.src === "party") {
       addName(g(x, "Parent"));
       events.push({ t: ms(g(x, "Created")) || 0, when: fmt(g(x, "Created")), area: "Party", text: "Birthday party " + s(g(x, "Id")) + " (" + s(g(x, "Stage")) + ")" + (g(x, "Date") ? " on " + fmt(s(g(x, "Date")).replace(/^'/, "")) : "") });
     }
   }
+  // a trial whose child has a recommendation logged counts as recommended (the hub only marks it when sent from the trial)
+  trials.forEach((t) => { if (s(t.rec) !== "Yes" && s(t.child) && recKids.some((k) => k.includes(s(t.child).toLowerCase().split(" ")[0]))) t.rec = "Yes"; });
+  // the same child recommended under another parent's name or mobile: shown here so the two can be matched up
+  const ours = Object.keys(students).filter((n) => n.indexOf(" ") > 0);
+  if (ours.length) for (const x of all) { if (x.src !== "rec" || src.includes(x)) continue; const kids = s(g(x, "Students")).toLowerCase();
+    if (!ours.some((n) => kids.includes(n))) continue; const at = g(x, "Logged at") || g(x, "Date");
+    events.push({ t: ms(at) || 0, when: fmt(at), area: "Trial", text: "Recommendation sent under a different parent: " + (s(g(x, "Parent first")) + " " + s(g(x, "Parent last"))).trim() + ", " + s(g(x, "Mobile")) + " (" + s(g(x, "Students")).slice(0, 120) + (g(x, "Location") ? ", " + s(g(x, "Location")) : "") + (g(x, "Staff member") ? ", by " + s(g(x, "Staff member")) : "") + "). Check which details are right." });
+    trials.forEach((t) => { if (s(t.child) && kids.includes(s(t.child).toLowerCase())) t.rec = "Yes"; }); }
   const msgs: Row[] = []; let contactUrl = "";
   if (m9 && withGhl) {
     try {
@@ -190,6 +205,8 @@ async function shopEvents(r: Row, tab: Tab) { // hub shopFamEvents_: paid shop s
 
 /** The family page (hub familyGet_): main key + second mobiles, signed documents, GHL contact, booked trials, shop purchases. */
 export async function familyGet(b: Row, tab: Tab, instructor: boolean): Promise<Row> {
+  // 10 Dec 2026: "c:<GHL contact id>" opens the family by the contact's mobile (a recommendation with no trial, an email...)
+  if (/^c:[A-Za-z0-9]{8,}$/.test(s(b.key))) { try { const c = await ghl("/contacts/" + s(b.key).slice(2)); const ph = m9Of(((c.contact ?? c) as Row).phone); if (ph) b = { ...b, key: "0" + ph }; } catch (_e) { /* not found */ } }
   const keys = s(b.key).split("|").filter(Boolean), m0 = /^n:/.test(keys[0] || "") ? "" : m9Of(keys[0]);
   // 9 Dec 2026 (Mark: slow to load): the GHL contact, its appointments and the calendar names are fetched while the family is put together
   const { cached } = await import("./ghl.ts");
@@ -216,6 +233,13 @@ export async function familyGet(b: Row, tab: Tab, instructor: boolean): Promise<
     if (name && name !== "Unknown") { if (!(r.names as string[]).includes(name)) (r.names as string[]).unshift(name); if (!r.title || r.title === "Family" || /'s family$/.test(s(r.title))) r.title = name; }
     if (!r.email && c.email) r.email = c.email;
     const cf: Record<string, string> = {}; ((c.customFields as Row[]) || []).forEach((f) => { cf[s(f.id)] = s(f.value).trim(); });
+    // 10 Dec 2026 (Mark): what they were offered, at a glance (the recommendation tool saves it on the GHL contact)
+    const RF = { summary: "JOTO7ZiazslBKzZpSQen", memberships: "dnzz95LxLHj3ks8rt25I", weekly: "QMD6qJroUahqukBeNrGc", today: "u8qWQTnSFyXGWkNmMPVW", promo: "cS1VKS2J3Lu9USdNy7Jt", loc: "xM7ipPRLADGnUba0UWYP", staff: "4Kju42sAiEeqIz7NOTOT",
+      why: "XRepRs2KmpAjwZ6qzoRl", whyNow: "AWJI6DZK2UUhnQjPPsQB", timeframe: "UpIxFBNdvA86S2XYUMpr", referral: "SVyKGUyVzZDHQKOMw3qs", referredBy: "X4IK5ALLuEj7ycDLW0RT", manual: "bOeX84FOpkswU8hbwlnQ" };
+    const PK = ["O0htSbSSrCxkNVMrmRBe", "2oL5eUAco68KAOHasSkK", "ICXrijQjlJjLKMIY61tc", "zO0NTgw3mBcPCcjBWPG0"], WR = ["iV39ioGPWuqx9qIYR3Lo", "vI0uRqA8PDk9JKgjilFh", "e1DhGx4dqD2imeUbj24w", "XkRVEIyu1d2KFb9Im9vi"];
+    if (cf[RF.summary] || cf[PK[0]]) r.rec = { summary: cf[RF.summary] || "", memberships: cf[RF.memberships] || "", weekly: cf[RF.weekly] || "", today: cf[RF.today] || "", promo: cf[RF.promo] || "", loc: cf[RF.loc] || "",
+      staff: cf[RF.staff] || "", why: cf[RF.why] || "", whyNow: cf[RF.whyNow] || "", timeframe: cf[RF.timeframe] || "", referral: cf[RF.referral] || "", referredBy: cf[RF.referredBy] || "", manual: cf[RF.manual] || "",
+      students: PK.map((k, i) => ({ pkg: cf[k] || "", rate: cf[WR[i]] || "" })).filter((x) => x.pkg) };
     [cf["8QGGhG1QgsH3ru76Xbfk"], cf["BiDFU9Nl0hcpAvCxDjAV"]].filter(Boolean).forEach((k) => {
       if (!(r.students as Row[]).some((x) => s(x.name).toLowerCase().split(" ")[0] === k.toLowerCase().split(" ")[0])) (r.students as Row[]).push({ name: k, trial: true }); });
   } catch (e) { console.log("family contact " + String((e as Error).message ?? e).slice(0, 100)); }
@@ -242,3 +266,12 @@ export async function familyGet(b: Row, tab: Tab, instructor: boolean): Promise<
 }
 /** Ready only when every source has reached AMA OS. */
 export async function familyReady() { const r = await sql`select count(distinct source)::int as n from ama_os.mirror_runs where source = any(${FAMILY_SOURCES})`; return Number(r[0]?.n) >= FAMILY_SOURCES.length; }
+
+/** The family's GHL contact link (hub hubGhlLink_): by contact id, a trial booking id, or a mobile. Read only. */
+export async function ghlLink(b: Row) {
+  let cid = s(b.cid);
+  if (!cid && b.id) { try { const ev = await ghl("/calendars/events/appointments/" + encodeURIComponent(s(b.id))); cid = s(((ev.appointment ?? ev.event ?? ev) as Row).contactId); } catch (_e) { /* not found */ } }
+  if (!cid && b.phone) { const m = m9Of(b.phone); if (m.length === 9) cid = await cidByPhone("+61" + m); }
+  if (!cid) return { ok: false, error: "Not found in GHL" };
+  return { ok: true, cid, url: "https://app.gohighlevel.com/v2/location/" + LOC + "/contacts/detail/" + cid };
+}

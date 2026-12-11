@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Sign your agreement | Australian Martial Arts Academy</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<!-- 11 Dec 2026: AMA OS's own signing page for families (holds now; cancellations and membership changes as they move).
+     The link in the email carries a one-off token for that family's record. Talks to the amaos-sign function only. -->
+<style>
+:root{--g:#00563A;--g2:#007C52;--g3:#003d29;--y:#FAEC1E;--ink:#10241b;--mut:#5a6b62;--line:#dfe8e2;--mint:#E4F1E8;--red:#b3261e}
+*{box-sizing:border-box}
+body{margin:0;font-family:Poppins,system-ui,-apple-system,Segoe UI,sans-serif;color:var(--ink);background:#f6f8f6;-webkit-font-smoothing:antialiased;line-height:1.55}
+header{background:linear-gradient(160deg,var(--g) 0%,var(--g3) 100%);color:#fff}
+header .in{max-width:720px;margin:0 auto;padding:18px 16px;display:flex;align-items:center;gap:12px}
+header img{width:40px;height:auto;background:#fff;border-radius:8px;padding:3px}
+header b{display:block;font-size:15px;line-height:1.2}header span{font-size:13px;color:#cfe5d8}
+main{max-width:720px;margin:0 auto;padding:20px 16px 48px}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:20px;margin:0 0 16px}
+h1{font-size:22px;margin:0 0 4px;color:var(--g)}.sub{color:var(--mut);margin:0 0 6px;font-size:14px}
+table{width:100%;border-collapse:collapse}td{padding:9px 4px;border-bottom:1px solid var(--line);vertical-align:top;font-size:15px}td.k{color:var(--mut);width:40%}
+.terms{background:var(--mint);border-radius:12px;padding:14px;font-size:14px}
+label.ck{display:flex;gap:10px;align-items:flex-start;font-size:15px;margin:14px 0}label.ck input{width:22px;height:22px;margin-top:2px;flex:none}
+.f{display:block;font-weight:600;font-size:14px;margin:12px 0 6px}
+input.t{width:100%;font:inherit;font-size:16px;padding:12px;border:1px solid #c9d6ce;border-radius:10px}
+.pad{position:relative;border:1px dashed #9db3a6;border-radius:12px;background:#fff;touch-action:none}
+canvas{display:block;width:100%;height:180px;border-radius:12px}
+.clear{position:absolute;right:8px;top:8px;background:#eef3ef;border:0;border-radius:999px;padding:5px 12px;font:600 13px Poppins,sans-serif;cursor:pointer}
+.hint{color:var(--mut);font-size:13px;margin:6px 0 0}
+.btn{display:block;width:100%;border:0;border-radius:999px;padding:15px;font:700 17px Poppins,sans-serif;background:var(--g);color:#fff;cursor:pointer;margin-top:16px}
+.btn:disabled{opacity:.55;cursor:default}
+.err{color:var(--red);font-weight:600;margin:10px 0 0;min-height:1em}
+.done{text-align:center}.done .tick{font-size:44px;color:var(--g2);line-height:1}
+.muted{color:var(--mut);font-size:14px}
+</style>
+</head>
+<body>
+<header><div class="in"><img src="https://www.australianmartialarts.com.au/wp-content/uploads/2019/12/logo1-273x300.png" alt="AMA"><div><b>Australian Martial Arts Academy</b><span>Membership agreement</span></div></div></header>
+<main id="app"><div class="card"><p class="muted">Loading your agreement...</p></div></main>
+<script src="/config.js"></script>
+<script>
+(function () {
+  const CFG = window.AMAOS_CONFIG || {}, URL_ = (CFG.supabaseUrl || '') + '/functions/v1/amaos-sign';
+  const t = new URLSearchParams(location.search).get('t') || '', app = document.getElementById('app');
+  const esc = (x) => String(x == null ? '' : x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const call = (b) => fetch(URL_, { method: 'POST', headers: { 'content-type': 'application/json', apikey: CFG.supabaseAnonKey || '', Authorization: 'Bearer ' + (CFG.supabaseAnonKey || '') }, body: JSON.stringify(Object.assign({ t }, b)) })
+    .then((r) => r.json()).catch(() => ({ ok: false, error: 'We could not reach AMA. Please check your connection and try again.' }));
+  const msg = (h) => { app.innerHTML = '<div class="card">' + h + '</div>'; };
+  const row = (k, v) => v ? '<tr><td class="k">' + esc(k) + '</td><td>' + esc(v) + '</td></tr>' : '';
+  const CX = (d) => d.kind === 'cancel';
+  const MC = (d) => d.kind === 'change';
+  const title = (d) => MC(d) ? 'Membership change agreement' : CX(d) ? 'Membership cancellation' : 'Membership hold ' + (d.ext ? 'extension ' : '') + 'agreement';
+  function table(d) {
+    if (MC(d)) return '<table>' + row('Account holder', d.holder) + row('Students', d.students) + row('School', d.location) + row('Current membership', d.current) + row('New membership', d.next) +
+      row('Starts', d.starts) + row('New price', d.price + (d.billing ? ' ' + d.billing : '')) + row('Spoke with', d.staff) + '</table>';
+    if (CX(d)) return '<table>' + row('Account holder', d.holder) + row('Students', d.students) + row('School', d.location) + row('Reason', d.reason) + row('What you told us', d.words) +
+      row('Options discussed', d.offered ? d.offered + ' (declined)' : '') + row('Spoke with', d.staff) + row('Notice starts', d.noticeFrom) + row('Payments continue until', d.noticeEnds) +
+      row('Last class', d.lastClass) + row('Uniform or equipment', d.uniform) + '</table>';
+    return '<table>' + row('Account holder', d.holder) + row('Students', d.students) + row('School', d.location) + row('Reason', d.reason + (d.detail ? ' - ' + d.detail : '')) +
+      row('What you told us', d.words) + row('Spoke with', d.staff) + row('Extension of hold', d.ext) + row(d.ext ? 'Extension starts' : 'Hold starts', d.start) +
+      row('Hold ends and billing restarts', d.end) + row('Length', d.weeks ? d.weeks + ' weeks' : '') + row('Medical certificate', d.certificate) + '</table>';
+  }
+  function signed(d, note) {
+    msg('<div class="done"><div class="tick">&#10003;</div><h1>Thank you, ' + esc(d.first || '') + '</h1><p class="sub">Your ' + (MC(d) ? 'membership change' : CX(d) ? 'cancellation' : 'hold ' + (d.ext ? 'extension ' : '') + 'agreement') + ' (' + esc(d.id) + ') is signed' + (d.signedAt ? ' (' + esc(d.signedAt) + ')' : '') + '.</p>' +
+      '<p class="muted">' + esc(note || 'We have emailed you a copy for your records.') + '</p><p class="muted">Questions? Call us on 02 9569 1943.</p></div>');
+  }
+  function form(d) {
+    app.innerHTML = '<div class="card"><h1>' + title(d) + '</h1><p class="sub">Ref ' + esc(d.id) + '. Please check the details, then sign below.</p>' + table(d) + '</div>' +
+      '<div class="card"><div class="terms"><b>' + (CX(d) ? 'Membership terms' : 'Terms') + '</b><br>' + esc(d.terms) + '</div>' +
+      '<label class="ck"><input type="checkbox" id="agree"><span>' + (MC(d) ? 'I agree to this change and to AMA\'s membership terms.' : CX(d) ? 'I confirm this is my notice to cancel the membership above, and I agree to the dates and terms shown.' : 'I agree to the hold and the dates and terms shown above.') + '</span></label>' +
+      '<label class="f" for="nm">Your full name</label><input class="t" id="nm" autocomplete="name" value="' + esc(d.holder) + '">' +
+      '<label class="f">Sign in the box</label><div class="pad"><canvas id="cv"></canvas><button class="clear" id="clr" type="button">Clear</button></div><p class="hint">Use your finger or mouse.</p>' +
+      '<button class="btn" id="go">' + (CX(d) ? 'Sign and confirm' : 'Sign the agreement') + '</button><p class="err" id="err"></p>' +
+      '<p class="muted">If any of these details are incorrect, please call us on 02 9569 1943 before signing.</p></div>';
+    const cv = document.getElementById('cv'), ctx = cv.getContext('2d'); let drawn = 0, down = false, last = null;
+    const size = () => { const r = cv.getBoundingClientRect(), k = window.devicePixelRatio || 1; cv.width = r.width * k; cv.height = r.height * k; ctx.setTransform(k, 0, 0, k, 0, 0); ctx.lineWidth = 2.4; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#111'; drawn = 0; };
+    size(); window.addEventListener('resize', size);
+    const pt = (e) => { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+    cv.addEventListener('pointerdown', (e) => { down = true; last = pt(e); cv.setPointerCapture(e.pointerId); });
+    cv.addEventListener('pointermove', (e) => { if (!down) return; const p = pt(e); ctx.beginPath(); ctx.moveTo(last.x, last.y); ctx.lineTo(p.x, p.y); ctx.stroke(); drawn += Math.abs(p.x - last.x) + Math.abs(p.y - last.y); last = p; });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach((ev) => cv.addEventListener(ev, () => { down = false; }));
+    document.getElementById('clr').onclick = () => { ctx.clearRect(0, 0, cv.width, cv.height); drawn = 0; };
+    document.getElementById('go').onclick = async () => {
+      const err = document.getElementById('err'), go = document.getElementById('go'); err.textContent = '';
+      if (!document.getElementById('agree').checked) { err.textContent = 'Please tick the box to agree.'; return; }
+      const name = document.getElementById('nm').value.trim(); if (name.length < 3) { err.textContent = 'Please type your full name.'; return; }
+      if (drawn < 60) { err.textContent = 'Please sign in the box.'; return; }
+      const out = document.createElement('canvas'); out.width = 600; out.height = 200; const o = out.getContext('2d'); o.fillStyle = '#fff'; o.fillRect(0, 0, 600, 200); o.drawImage(cv, 0, 0, 600, 200);
+      go.disabled = true; go.textContent = 'Signing...';
+      const r = await call({ act: 'sign', agree: true, name, sig: out.toDataURL('image/png') });
+      if (r && r.ok) { signed(r.doc || d, r.already ? 'This agreement was already signed. We have a copy on file.' : (r.emailed ? 'We have emailed you a copy for your records.' : 'We have saved your signed copy and will email it to you.')); window.scrollTo(0, 0); return; }
+      go.disabled = false; go.textContent = CX(d) ? 'Sign and confirm' : 'Sign the agreement'; err.textContent = (r && r.error) || 'Something went wrong. Please try again.';
+    };
+  }
+  if (!t) { msg('<h1>Link not valid</h1><p class="muted">This link is not valid. Please call us on 02 9569 1943.</p>'); return; }
+  call({ act: 'doc' }).then((r) => {
+    if (!r || !r.ok) { msg('<h1>We can\'t open this agreement</h1><p class="muted">' + esc((r && r.error) || 'Please call us on 02 9569 1943.') + '</p>'); return; }
+    if (r.doc.signedAt) signed(r.doc, 'This agreement is already signed. We have a copy on file.'); else form(r.doc);
+  });
+})();
+</script>
+</body>
+</html>

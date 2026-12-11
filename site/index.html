@@ -412,6 +412,7 @@
     <div class="main">
       <header class="bar">
         <button type="button" class="hbtn menuBtn" id="menuBtn" aria-label="Menu">☰</button>
+        <button type="button" class="hbtn" id="backBtn" hidden title="Back to the last screen (Alt + Left arrow)">&#8592; Back</button>
         <img src="https://assets.cdn.filesafe.space/mJHWOMMUzCTf7U6UVESA/media/6abcae596c64b8e488a7587f.png" alt="">
         <span class="brand">AMA <span>OS</span></span>
         <form id="findForm"><input id="findQ" placeholder="Find a family or student" autocomplete="off" aria-label="Find a family or student" aria-controls="findDrop" aria-autocomplete="list"><div id="findDrop" class="fdrop" hidden role="listbox"></div></form>
@@ -437,6 +438,10 @@
       <section id="tabCur" hidden></section>
       <section id="tabOnb" hidden></section>
       <section id="tabRev" hidden></section>
+      <section id="tabSmsf" hidden></section>
+      <section id="tabEmail" hidden></section>
+      <section id="tabEmtpl" hidden></section>
+      <section id="tabSpeed" hidden></section>
       <section id="tabCtl" hidden></section>
       <section id="tabPk" hidden></section>
       <section id="tabAppr" hidden></section>
@@ -594,18 +599,18 @@
       staffcfg: { l: 'Staff settings', fn: 'AMA_STAFFCFG_OPEN', can: isMgmt }, partners: { l: 'Partners', fn: 'AMA_PARTNERS_OPEN', can: isMgmt }, pno: { l: 'Parents\' Night Out', fn: 'AMA_PNO_OPEN', can: isMgmt }, cgd: { l: 'Christmas grading day', fn: 'AMA_CGD_OPEN', can: isMgmt },
       updates: { l: 'Staff updates', fn: 'AMA_UPD_OPEN', can: function () { return perm('updates'); } }, moves: { l: 'Upgrades and downgrades', fn: 'AMA_MOVES_OPEN', can: function () { return perm('moves'); } },
       gnums: { l: 'Grading numbers', fn: 'AMA_GNUMS_OPEN', can: isMgmt }, family: { l: 'Find a family', os: 'find' },
-      stars: { l: 'AMA Stars', h: '', os2: 'stars', can: isMgmt }, mhub: { l: 'Member Hub', h: '', fn: 'AMA_MHUB_OPEN', can: isMgmt }, conns: { l: 'Connections', os: 'conns', can: isMgmt }, access: { l: 'Staff access', os: 'access' }, replace: { l: 'Replacements', os: 'replace' }, ckadmin: { l: 'Check-in tablets', os: 'ckadmin' }, mhadmin: { l: 'Member Hub admin', os: 'mhadmin' }, review: { l: 'Staff reviews (preview)', os: 'review', can: function () { return /^(mark|tate|sarah)\b/i.test(String((ME && ME.name) || '')); } }, onb: { l: 'Staff onboarding (preview)', os: 'onb', can: function () { return /^(mark|tate)\b/i.test(String((ME && ME.name) || '')) || perm('s.onb'); } }, curr: { l: 'Curriculum (preview)', os: 'curr', can: function () { return /^(mark|tate)\b/i.test(String((ME && ME.name) || '')) || perm('s.curr'); } }, control: { l: 'Control (screens)', os: 'control' }, autos: { l: 'Automations', os: 'autos', can: isMgmt }
+      stars: { l: 'AMA Stars', h: '', os2: 'stars', can: isMgmt }, mhub: { l: 'Member Hub', h: '', fn: 'AMA_MHUB_OPEN', can: isMgmt }, conns: { l: 'Connections', os: 'conns', can: isMgmt }, access: { l: 'Staff access', os: 'access' }, replace: { l: 'Replacements', os: 'replace' }, ckadmin: { l: 'Check-in tablets', os: 'ckadmin' }, mhadmin: { l: 'Member Hub admin', os: 'mhadmin' }, email: { l: 'Email', os: 'email', n: 'email', can: function () { var n = String((ME && ME.name) || ''); return /^(mark|tate)\b/i.test(n) || (EMAIL_ALL && ME && /^(owner|full|admin|junior)$/.test(String(ME.role || ''))); } }, speed: { l: 'Speed check', os: 'speed', can: function () { return /^(mark|tate)\b/i.test(String((ME && ME.name) || '')); } }, emtpl: { l: 'Email templates', os: 'emtpl', can: function () { return /^(mark|tate|sarah|hakan|busra|ridvan)\b/i.test(String((ME && ME.name) || '')); } }, smsf: { l: 'SMS features', os: 'smsf', can: function () { return /^(mark|tate|sarah|hakan|busra|ridvan)\b/i.test(String((ME && ME.name) || '')); } }, review: { l: 'Staff reviews (preview)', os: 'review', can: function () { return /^(mark|tate|sarah)\b/i.test(String((ME && ME.name) || '')); } }, onb: { l: 'Staff onboarding (preview)', os: 'onb', can: function () { return /^(mark|tate)\b/i.test(String((ME && ME.name) || '')) || perm('s.onb'); } }, curr: { l: 'Curriculum (preview)', os: 'curr', can: function () { return /^(mark|tate)\b/i.test(String((ME && ME.name) || '')) || perm('s.curr'); } }, control: { l: 'Control (screens)', os: 'control' }, autos: { l: 'Automations', os: 'autos', can: isMgmt }
     };
     /* 8 Dec 2026 (Tate): the menu, in the same groups as the screen permissions (SCREENS in _shared/amaos.ts). A '-' entry is a small sub-heading.
        Links open other systems in a new tab and sit as a row at the bottom. */
-    var GROUPS = [['My work', ['myday', 'today', 'check', 'appr']],
+    var GROUPS = [['My work', ['myday', 'email', 'today', 'check', 'appr']],
       ['Families', ['-Join', 'family', 'book', 'trials', 'close', 'newmem', 'referrals', '-Keep', 'absent', 'requests', 'holds', 'cancels', 'absvideo']],
       ['Classes', ['attendance', 'grading', 'promos', 'ldg', 'prep', 'prepday', 'privates', 'shop']],
       ['Events', ['parties', 'camp', 'evcal', 'pno', 'cgd']],
       ['Team', ['ihub', 'revcal', 'playbook', 'shifts', 'updates', 'hubreq', 'printreq']],
       ['Staff and pay', ['pay', 'replace', 'failpay', 'epb', 'staffm', 'skillq', 'staffcfg']], // 10 Dec 2026 (Tate): Replacements is live
       ['Business', ['mgmtd', 'efcchk', 'students', 'sales', 'marketing', 'mediaopt', 'retention', 'mhub', 'partners', 'moves', 'gnums']],
-      ['Settings', ['access', 'conns', 'autos']],
+      ['Settings', ['access', 'conns', 'autos', 'smsf', 'emtpl', 'speed']],
       ['Testing', ['review', 'onb', 'curr', 'ckadmin', 'control', 'mhadmin', 'stars']]]; // 8 Dec 2026 (Tate): mock-ups being tried out
     var NAV_LINKS = ['clock', 'efc', 'ghl', 'toolkit'], NAV_HUE = { 'My work': 150, 'Families': 205, 'Classes': 28, 'Events': 310, 'Team': 270, 'Staff and pay': 340, 'Business': 45, 'Settings': 220, 'Testing': 95 };
     var NAV = { q: '', shut: (function () { try { return JSON.parse(localStorage.getItem('amaosNavShut') || 'null'); } catch (e) { return null; } })() || { 'Business': 1, 'Staff and pay': 1, 'Settings': 1 } };
@@ -643,7 +648,10 @@
     function osPlaceSave() { if (!OS_PLACE.restored || OS_PLACE.applying) return; var h = osUrl(), here = location.pathname + location.search;
       if (h === (location.hash === '#' ? '' : location.hash)) return;
       var step = h.split('?')[0] !== OS_PLACE.last; OS_PLACE.last = h.split('?')[0];
-      try { history[step ? 'pushState' : 'replaceState']({ os: 1 }, '', here + h); } catch (e) {} }
+      try { history[step ? 'pushState' : 'replaceState']({ os: 1 }, '', here + h); if (step) { OS_PLACE.depth = (OS_PLACE.depth || 0) + 1; backShow(); } } catch (e) {} }
+    /* 10 Dec 2026 (Mark): a Back button, as the installed app has no browser toolbar. Goes to the screen you were on before. */
+    function backShow() { var b = document.getElementById('backBtn'); if (b) b.hidden = !(OS_PLACE.depth > 0); }
+    (function () { var b = document.getElementById('backBtn'); if (b) b.onclick = function () { if (OS_PLACE.depth > 0) history.back(); }; })();
     document.addEventListener('click', function () { setTimeout(osPlaceSave, 0); }, true); // a tab tap shows in the address straight away
     function osOpen(id) { var x = I[id]; if (!x) return; // open a menu item, as a tap in the menu does
       if (x.fn && DJ && DJ.me && DJ.me.hub) { OS_PLACE.fn = id; var tries = 0, t = setInterval(function () { if (typeof window[x.fn] === 'function') { clearInterval(t); try { window[x.fn](); } catch (e) {} } else if (++tries > 40) clearInterval(t); }, 250); return; }
@@ -662,6 +670,7 @@
     function osPlaceRestore() { if (OS_PLACE.restored) return; OS_PLACE.restored = true; OS_PLACE.tabs0 = osTabsGet();
       var h = /^#\//.test(location.hash) ? location.hash : ''; try { h = h || sessionStorage.getItem('amaosLink') || ''; sessionStorage.removeItem('amaosLink'); sessionStorage.removeItem('amaosPlace'); } catch (e) {}
       if (h) { osApply(h); try { history.replaceState({ os: 1 }, '', location.pathname + location.search + osUrl()); } catch (e) {} } }
+    window.addEventListener('popstate', function () { OS_PLACE.depth = Math.max(0, (OS_PLACE.depth || 0) - 1); backShow(); });
     window.addEventListener('popstate', function () { if (OS_PLACE.restored && !/^#[a-z]+$/.test(location.hash)) osApply(location.hash); }); // Back and Forward
     /* 8 Dec 2026 (Tate): links inside the hub's screens point at hub pages (#close, #book, #holdlist...). Open the AMA OS screen instead;
        a hub page AMA OS doesn't have yet (#cancel: the cancellation form) opens in the hub in a new tab. */
@@ -705,7 +714,7 @@
       if (lk && view !== lk && view !== 'control' && !go._lk) { go._lk = 1; try { ctlOpen(lk); } finally { go._lk = 0; } return; }
       if (DJ && DJ.me && DJ.me.hub) { if (view === 'list:holds') view = 'holds2'; if (view === 'list:cancels') view = 'cancels2'; if (view === 'list:close') view = 'close2'; if (view === 'list:followup') view = 'follow2'; if (view === 'list:newmembers') view = 'newmem2'; if (view === 'list:absent') view = 'absent2'; if (view === 'list:grading') view = 'grading2'; }
       CUR = view; OS_PLACE.fn = ''; document.body.classList.remove('menu');
-      ['tabDash', 'tabMgmt', 'tabList', 'tabFind', 'tabHub', 'tabConn', 'tabAuto', 'tabPk', 'tabAppr', 'tabDay', 'tabChk', 'tabReq', 'tabBook', 'tabHreq', 'tabShift', 'tabFp', 'tabStars', 'tabAv', 'tabLa', 'tabRef', 'tabParty', 'tabPv', 'tabCamp', 'tabEfc', 'tabPrint', 'tabStock', 'tabSec', 'tabPb', 'tabIh', 'tabRc', 'tabSq', 'tabEpb', 'tabPay', 'tabHolds', 'tabCx', 'tabClose', 'tabFollow', 'tabNm', 'tabAbs', 'tabGr', 'tabEvc', 'tabAccess', 'tabTest', 'tabCkA', 'tabRepl', 'tabMhA', 'tabCtl', 'tabCur', 'tabOnb', 'tabRev'].forEach(function (t) { $(t).hidden = true; });
+      ['tabDash', 'tabMgmt', 'tabList', 'tabFind', 'tabHub', 'tabConn', 'tabAuto', 'tabPk', 'tabAppr', 'tabDay', 'tabChk', 'tabReq', 'tabBook', 'tabHreq', 'tabShift', 'tabFp', 'tabStars', 'tabAv', 'tabLa', 'tabRef', 'tabParty', 'tabPv', 'tabCamp', 'tabEfc', 'tabPrint', 'tabStock', 'tabSec', 'tabPb', 'tabIh', 'tabRc', 'tabSq', 'tabEpb', 'tabPay', 'tabHolds', 'tabCx', 'tabClose', 'tabFollow', 'tabNm', 'tabAbs', 'tabGr', 'tabEvc', 'tabAccess', 'tabTest', 'tabCkA', 'tabRepl', 'tabMhA', 'tabCtl', 'tabCur', 'tabOnb', 'tabRev', 'tabSmsf', 'tabEmail', 'tabEmtpl', 'tabSpeed'].forEach(function (t) { $(t).hidden = true; });
       if (view === 'home' || view === 'today') { $('tabDash').hidden = false; if (view === 'today') setTimeout(function () { var b = $('osTrialsBox'); if (b) b.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 50); else window.scrollTo(0, 0); }
       else if (view === 'mgmt') { $('tabMgmt').hidden = false; window.scrollTo(0, 0); }
       else if (view === 'find') { $('tabFind').hidden = false; famRoute(); window.scrollTo(0, 0); }
@@ -749,6 +758,10 @@
       else if (view === 'mhadmin') { $('tabMhA').hidden = false; window.scrollTo(0, 0); if (perm('s.mhadmin')) loadMhA(); else $('tabMhA').innerHTML = '<p class="msg err">This screen isn\u2019t switched on for you. Ask Mark (Staff access).</p>'; }
       else if (view === 'replace') { $('tabRepl').hidden = false; window.scrollTo(0, 0); rplWire(); if (perm('s.replace')) loadRepl(); else $('tabRepl').innerHTML = '<p class="msg err">This screen isn\u2019t switched on for you. Ask Mark (Staff access).</p>'; }
       else if (view === 'ckadmin') { $('tabCkA').hidden = false; window.scrollTo(0, 0); if (perm('s.ckadmin')) loadCkA(); else $('tabCkA').innerHTML = '<p class="msg err">This screen isn\u2019t switched on for you. Ask Mark (Staff access).</p>'; }
+      else if (view === 'speed') { $('tabSpeed').hidden = false; window.scrollTo(0, 0); loadSpeed(); }
+      else if (view === 'emtpl') { $('tabEmtpl').hidden = false; window.scrollTo(0, 0); if (window.AMA_EMTPL) window.AMA_EMTPL.open($('tabEmtpl')); else $('tabEmtpl').innerHTML = '<p class="note">Loading…</p>'; } // 10 Dec 2026 (Mark): email templates
+      else if (view === 'email') { $('tabEmail').hidden = false; window.scrollTo(0, 0); if (window.AMA_EMAIL) window.AMA_EMAIL.open($('tabEmail')); else $('tabEmail').innerHTML = '<p class="note">Loading…</p>'; } // 10 Dec 2026 (Mark): the info@ inbox
+      else if (view === 'smsf') { $('tabSmsf').hidden = false; window.scrollTo(0, 0); if (window.AMA_SMSF) window.AMA_SMSF.open($('tabSmsf')); else $('tabSmsf').innerHTML = '<p class="note">Loading…</p>'; } // 10 Dec 2026 (Mark): SMS features
       else if (view === 'review') { $('tabRev').hidden = false; window.scrollTo(0, 0); if (window.AMA_REVIEW) window.AMA_REVIEW.open($('tabRev')); else $('tabRev').innerHTML = '<p class="note">Loading…</p>'; } // 10 Dec 2026 (Mark): staff review packs
       else if (view === 'onb') { $('tabOnb').hidden = false; window.scrollTo(0, 0); if (window.AMA_ONB) window.AMA_ONB.open($('tabOnb')); else $('tabOnb').innerHTML = '<p class="note">Loading…</p>'; } // 9 Dec 2026 (Mark): Staff Onboarding
       else if (view === 'curr') { $('tabCur').hidden = false; window.scrollTo(0, 0); if (window.AMA_CURR) window.AMA_CURR.open($('tabCur')); else $('tabCur').innerHTML = '<p class="note">Loading…</p>'; } // 9 Dec 2026 (Mark): instructor courses
@@ -757,7 +770,7 @@
       navBuild(); osPlaceSave();
     }
     function hubCard(id) {
-      var x = I[id]; CUR = 'hub:' + id; OS_PLACE.fn = ''; ['tabDash', 'tabMgmt', 'tabList', 'tabFind', 'tabConn', 'tabAuto', 'tabPk', 'tabAppr', 'tabDay', 'tabChk', 'tabReq', 'tabBook', 'tabHreq', 'tabShift', 'tabFp', 'tabStars', 'tabAv', 'tabLa', 'tabRef', 'tabParty', 'tabPv', 'tabCamp', 'tabEfc', 'tabPrint', 'tabStock', 'tabSec', 'tabPb', 'tabIh', 'tabRc', 'tabSq', 'tabEpb', 'tabPay', 'tabHolds', 'tabCx', 'tabClose', 'tabFollow', 'tabNm', 'tabAbs', 'tabGr', 'tabEvc', 'tabAccess', 'tabTest', 'tabCkA', 'tabRepl', 'tabMhA', 'tabCtl', 'tabCur', 'tabOnb', 'tabRev'].forEach(function (t) { $(t).hidden = true; }); $('tabHub').hidden = false; document.body.classList.remove('menu');
+      var x = I[id]; CUR = 'hub:' + id; OS_PLACE.fn = ''; ['tabDash', 'tabMgmt', 'tabList', 'tabFind', 'tabConn', 'tabAuto', 'tabPk', 'tabAppr', 'tabDay', 'tabChk', 'tabReq', 'tabBook', 'tabHreq', 'tabShift', 'tabFp', 'tabStars', 'tabAv', 'tabLa', 'tabRef', 'tabParty', 'tabPv', 'tabCamp', 'tabEfc', 'tabPrint', 'tabStock', 'tabSec', 'tabPb', 'tabIh', 'tabRc', 'tabSq', 'tabEpb', 'tabPay', 'tabHolds', 'tabCx', 'tabClose', 'tabFollow', 'tabNm', 'tabAbs', 'tabGr', 'tabEvc', 'tabAccess', 'tabTest', 'tabCkA', 'tabRepl', 'tabMhA', 'tabCtl', 'tabCur', 'tabOnb', 'tabRev', 'tabSmsf', 'tabEmail', 'tabEmtpl', 'tabSpeed'].forEach(function (t) { $(t).hidden = true; }); $('tabHub').hidden = false; document.body.classList.remove('menu');
       $('tabHub').innerHTML = '<h2 class="sec">' + esc(x.l) + '</h2><div class="box hubcard"><p>This part hasn\'t moved to AMA OS yet, so it still lives in the hub. Nothing is lost: use it in the hub as normal.</p><a class="btn" href="' + HUB_URL + (x.h || '') + '" target="_blank" rel="noopener">Open ' + esc(x.l) + ' in the hub</a></div>';
       navBuild(); window.scrollTo(0, 0); osPlaceSave();
     }
@@ -801,6 +814,43 @@
         el.innerHTML = '<h2 class="sec">Automations</h2><p class="note">Every automatic text, email or change in GHL/EFC has one owner: the hub or AMA OS, never both, so nothing is sent twice. AMA OS sending is <b>' + (j.sending === 'on' ? 'ON' : 'OFF') + '</b>' + (j.sending === 'on' ? '' : ': AMA OS sends nothing at all') + '. Each one moves across only when you approve it: it is switched off in the hub and on here in the same step.</p>' +
           '<div class="box"><table class="t"><tr><th>Automation</th><th style="text-align:left">Sends</th><th style="text-align:left">Run by</th></tr>' + j.list.map(function (a) {
             return '<tr><td style="white-space:normal">' + esc(a.name) + '</td><td style="text-align:left">' + esc(a.what) + '</td><td style="text-align:left"><span class="st' + (a.owner === 'amaos' ? ' en' : '') + '">' + (a.owner === 'amaos' ? 'AMA OS' : 'Hub') + '</span></td></tr>'; }).join('') + '</table></div>';
+        /* 11 Dec 2026 (Mark): the family and staff messages of holds, cancellations and membership changes move to AMA OS one flow at a time.
+           The switch moves both sides at once (AMA OS starts, the hub stops). Below it: what AMA OS sent, or would have sent while the hub still does. */
+        var FL = [['holds', 'hold_care', 'Holds'], ['cancels', 'cancel_care', 'Cancellations'], ['changes', 'change_texts', 'Membership changes']];
+        if (ME.first === 'mark' || ME.first === 'tate') {
+          el.insertAdjacentHTML('beforeend', '<h3 class="sec" style="margin-top:18px">Move texts and emails to AMA OS</h3><p class="note">Each switch moves every text and email of that flow at the same moment: AMA OS starts sending and the hub stops (within a minute). Until then AMA OS only records below what it would have sent, so you can compare it with what the hub sent.</p><div class="box" id="flowSw">' +
+            FL.map(function (f) { var a = (j.list || []).filter(function (x) { return x.key === f[1]; })[0] || {}, on = a.owner === 'amaos';
+              return '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line,#e3e3e3)"><span><b>' + f[2] + '</b><br><span class="note">' + (on ? 'AMA OS sends these' : 'The hub sends these') + '</span></span><button class="btn' + (on ? '' : ' pri') + '" data-flow="' + f[0] + '" data-on="' + (on ? '0' : '1') + '">' + (on ? 'Give back to the hub' : 'AMA OS sends these') + '</button></div>'; }).join('') + '</div>');
+          el.querySelectorAll('[data-flow]').forEach(function (b) { b.onclick = function () {
+            var on = b.getAttribute('data-on') === '1', name = b.closest('div').querySelector('b').textContent;
+            if (!confirm(on ? 'AMA OS will send every ' + name.toLowerCase() + ' text and email from now on, and the hub will stop. Go ahead?' : 'Give ' + name.toLowerCase() + ' texts and emails back to the hub?')) return;
+            b.disabled = true; b.textContent = 'Switching...';
+            api('amaos-dash', { act: 'flowowner', flow: b.getAttribute('data-flow'), on: on }).then(function (r) { if (!r || !r.ok) alert((r && r.error) || 'Not switched.'); loadAutos(); }); }; });
+        }
+        /* 11 Dec 2026 (Mark): staff alerts go as AMA OS alerts (a text only to someone with no alerts set up), to only the people chosen here */
+        if ((ME.first === 'mark' || ME.first === 'tate') && j.routes && j.routes.length) {
+          var cap = function (f) { return f.charAt(0).toUpperCase() + f.slice(1); };
+          el.insertAdjacentHTML('beforeend', '<h3 class="sec" style="margin-top:18px">Who gets each staff alert</h3><p class="note">Staff alerts go to the people ticked here, as AMA OS alerts on their phone or computer. Anyone who hasn\'t turned on AMA OS alerts gets a text instead, so nothing is missed. Rostered staff get them during their shift.</p><div class="box" id="routeBox">' +
+            j.routes.map(function (r) { return '<div style="padding:8px 0;border-bottom:1px solid var(--line,#e3e3e3)" data-route="' + esc(r.kind) + '"><b>' + esc(r.label) + '</b><div style="display:flex;flex-wrap:wrap;gap:6px 12px;margin-top:6px">' +
+              '<label style="white-space:nowrap"><input type="checkbox" data-lg' + (r.logger ? ' checked' : '') + '> Whoever logged it</label>' +
+              j.team.map(function (f) { return '<label style="white-space:nowrap"><input type="checkbox" data-p="' + esc(f) + '"' + ((r.people || []).indexOf(f) >= 0 ? ' checked' : '') + '> ' + esc(cap(f)) + '</label>'; }).join('') + '</div></div>'; }).join('') + '</div>');
+          el.querySelectorAll('[data-route] input').forEach(function (cb) { cb.onchange = function () {
+            var row = cb.closest('[data-route]'), ppl = [].map.call(row.querySelectorAll('[data-p]:checked'), function (x) { return x.getAttribute('data-p'); });
+            api('amaos-dash', { act: 'alertroute', kind: row.getAttribute('data-route'), people: ppl, logger: row.querySelector('[data-lg]').checked }).then(function (r) { if (!r || !r.ok) { alert((r && r.error) || 'Not saved.'); loadAutos(); } }); }; });
+        }
+        if ((ME.first === 'mark' || ME.first === 'tate') && j.remind) {
+          el.insertAdjacentHTML('beforeend', '<h3 class="sec" style="margin-top:18px">Hold: reminder to sign</h3><p class="note">One email to the family if they haven\'t signed 3 days after the link. It goes from AMA OS once holds are switched to AMA OS. It is <b>' + (j.remind.on ? 'ON' : 'OFF') + '</b>.</p>' +
+            '<div class="box" style="white-space:pre-wrap;font-size:14px"><b>' + esc(j.remind.subject) + '</b>\n\n' + esc(j.remind.text) + '</div><button class="btn" id="remindSw" style="margin-top:8px">' + (j.remind.on ? 'Turn the reminder off' : 'The wording is OK: turn it on') + '</button>');
+          $('remindSw').onclick = function () { api('amaos-dash', { act: 'holdremind', on: !j.remind.on }).then(function () { loadAutos(); }); };
+        }
+        if (j.sends && j.sends.length) {
+          var ST = { sent: 'Sent', 'would send': 'Would send (hub sent it)', failed: 'Failed', skipped: 'Not sent', queued: 'Waiting for their shift' };
+          el.insertAdjacentHTML('beforeend', '<h3 class="sec" style="margin-top:18px">Texts and emails from AMA OS</h3><p class="note">Newest first. Tap one to see the exact message.</p><div class="box"><table class="t"><tr><th style="text-align:left">When</th><th style="text-align:left">Record</th><th style="text-align:left">What</th><th style="text-align:left">To</th><th style="text-align:left">Result</th></tr>' +
+            j.sends.map(function (m, i) { var when = new Date(m.at).toLocaleString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+              return '<tr data-sm="' + i + '" style="cursor:pointer"><td style="text-align:left">' + esc(when) + '</td><td style="text-align:left">' + esc(m.record_id) + '</td><td style="text-align:left">' + esc(m.kind) + ' (' + esc(m.channel) + ')</td><td style="text-align:left">' + esc(m.to_who) + '</td><td style="text-align:left;white-space:normal"><span class="st' + (m.status === 'sent' ? ' en' : '') + '">' + esc(ST[m.status] || m.status) + '</span>' + (m.status === 'failed' || m.status === 'skipped' ? ' ' + esc(m.result) : '') + '</td></tr>' +
+                '<tr data-smb="' + i + '" hidden><td colspan="5" style="text-align:left;white-space:pre-wrap;font-size:13px;background:#f7f9f7">' + (m.subject ? '<b>' + esc(m.subject) + '</b>\n\n' : '') + esc(m.body) + '</td></tr>'; }).join('') + '</table></div>');
+          el.querySelectorAll('[data-sm]').forEach(function (r) { r.onclick = function () { var b = el.querySelector('[data-smb="' + r.getAttribute('data-sm') + '"]'); b.hidden = !b.hidden; }; });
+        }
         if (perm('access')) el.insertAdjacentHTML('beforeend', '<p class="note" style="margin-top:14px">Who can sign in and what each person can use is on <a href="#" data-go-access>Staff access</a> (Settings).</p>');
       }).catch(function () { el.innerHTML = '<h2 class="sec">Automations</h2><p class="msg err">Could not reach AMA OS. Please try again.</p>'; });
     }
@@ -1015,7 +1065,8 @@
     var PUSH_PREVIEW = ['mark', 'tate'];
     /* 9 Dec 2026 (Mark): staff messages go by AMA OS alert. Anyone without alerts on THIS device sees a bar asking them to turn them on.
        Preview first: PUSH_PREVIEW only. Opening it to all staff = PUSH_ALL true. */
-    var PUSH_ALL = false;
+    var EMAIL_ALL = false; // 10 Dec 2026: Email (info@) for front desk and management once Mark has seen it; Mark and Tate only until then
+    var PUSH_ALL = true; // 10 Dec 2026 (Mark): open to all staff; no message is sent asking staff to use AMA OS until the build is finished
     /* 10 Dec 2026 (Tate: "prompt AMA OS to install as a PWA on iPhone and computer like the app"): after signing in, a pop-up asking to
        add AMA OS. Chrome and Edge (Android, Windows, Mac): a real Install button. iPhone/iPad Safari can't be prompted by a website, so it
        shows the Share steps; Safari on a Mac: File, Add to Dock. Shown once, then at most twice more, 3 days apart.
@@ -1187,6 +1238,8 @@
     function paintDash(j) {
         var el = $('tabDash');
         if (!j || !j.ok) { el.innerHTML = '<p class="msg err">' + esc((j && j.error) || 'Could not load.') + (j && j.detail ? '<br><small>' + esc(j.detail) + '</small>' : '') + '</p>'; return; }
+        if (window.__emN != null) { j.needs = j.needs || {}; j.needs.email = window.__emN; } // keep the Email count when the dashboard refreshes
+        if (window.__si0 && !window.__siDone) { window.__siDone = 1; var siMs = Math.round(performance.now() - window.__si0); setTimeout(function () { if (window.AMAOS_SPEEDMARK) { window.AMAOS_SPEEDMARK('sign in to Home showing', siMs); window.AMAOS_SPEEDMARK('sign in: who am I', window.__siMe || 0); } }, 3000); }
         DJ = j; if (!OS_PLACE.restored && j.me && ME.perms) setTimeout(osPlaceRestore, 0); var N = j.needs || {}, W = j.week || {}, T = j.totals, B = j.by; if (!window.__osWarmed && j.me && j.me.hub) { window.__osWarmed = 1; setTimeout(function () { try { SWR.warm(); } catch (e) {} }, 3000); } if (isMgmt() && Date.now() - (window.__stWarm || 0) > 600000) { window.__stWarm = Date.now(); setTimeout(stPrefetch, 1500); } // 9 Dec 2026: AMA Stars opens instantly // 8 Dec 2026: fill this device's copies
         var sod = new Date(); sod.setHours(0, 0, 0, 0); var now = Date.now(), tr = j.trials || [];
         var toFinish = tr.filter(function (t) { return t.t >= sod.getTime() && t.t < now && !t.walkin && (!t.status || t.status === 'No update'); }).length;
@@ -1228,7 +1281,7 @@
       var c = {}; list.forEach(function (t) { if (t.status) c[t.status] = (c[t.status] || 0) + 1; });
       var h = '<div class="tc-head"><h3>Trials</h3><div class="tc-seg">' + modes.map(function (m) { return '<button type="button" data-m="' + m[0] + '" aria-pressed="' + (m[0] === trialMode) + '">' + m[1] + '</button>'; }).join('') + '</div>' +
         '<select class="tc-loc" data-l aria-label="School">' + locs.map(function (l) { return '<option value="' + esc(l) + '"' + (l === trialLoc ? ' selected' : '') + '>' + (l === 'All' ? 'All schools' : esc(l)) + '</option>'; }).join('') + '</select></div>' +
-        '<div class="tsum">' + (trialMode === 'up' ? list.length + ' coming up' : list.length + ' trials' + (c['Enrolled'] ? ' · ' + c['Enrolled'] + ' enrolled' : '') + (c['Rec sent'] ? ' · ' + c['Rec sent'] + ' rec sent' : '') + (c['Absent'] ? ' · ' + c['Absent'] + ' absent' : '') + (c['No update'] ? ' · ' + c['No update'] + ' no update' : '')) + '</div><div class="trials">';
+        '<div class="tsum">' + (trialMode === 'up' ? list.length + ' coming up' : (function () { var w = list.filter(function (t) { return t.walkin; }).length, n = list.length - w; return n + (n === 1 ? ' trial' : ' trials') + (w ? ' · ' + w + ' recommendation' + (w === 1 ? '' : 's') + ' with no trial' : ''); })() + (c['Enrolled'] ? ' · ' + c['Enrolled'] + ' enrolled' : '') + (c['Rec sent'] ? ' · ' + c['Rec sent'] + ' rec sent' : '') + (c['Absent'] ? ' · ' + c['Absent'] + ' absent' : '') + (c['No update'] ? ' · ' + c['No update'] + ' no update' : '')) + '</div><div class="trials">';
       if (!list.length) h += '<div class="tempty">No trials' + (trialLoc === 'All' ? '' : ' at ' + esc(trialLoc)) + (trialMode === 'today' ? ' today' : trialMode === 'recent' ? ' in the last 7 days' : ' coming up') + '.</div>';
       var day = '';
       list.forEach(function (t) {
@@ -1237,7 +1290,7 @@
         var pill = t.src === 'online' && !past ? '<span class="tpill">To confirm</span>' : '';
         if (t.promo) pill += '<span class="tpill">Promotion</span>';
         var canChk = DJ.me && DJ.me.check && past && !t.walkin && !t.promo && String(t.id).charAt(0) !== 'W'; // the hub's after-trial check has no promotion families
-        h += '<div class="trial"><div class="t">' + esc(t.time) + '</div><div class="w"><b>' + esc(t.who) + num + pill + '</b><span>' + esc(t.cls) + ' · ' + esc(t.loc) + '</span></div>' +
+        h += '<div class="trial"><div class="t">' + esc(t.time) + '</div><div class="w"><b><a href="#" class="tfam" data-fam="' + esc(t.mob && String(t.mob).length === 9 ? '0' + t.mob : t.cid ? 'c:' + t.cid : 'n:' + String(t.kidsFull || t.who || '').split(' & ')[0]) + '" title="Open their family page" style="color:inherit">' + esc(t.who) + '</a>' + num + pill + '</b><span>' + esc(t.walkin && /^Walk-in/.test(t.cls) ? 'Recommendation only, no trial booked' : t.cls) + ' · ' + esc(t.loc) + '</span></div>' +
           '<div class="tright">' + (t.status ? '<div class="st ' + (ST[t.status] || '') + '">' + esc(t.status) + '</div>' : '') +
           (canChk ? '<button type="button" class="chip tchk" data-chk="' + esc(t.id) + '">' + (t.att ? 'Edit check' : 'Check') + '</button>' : '') + (DJ.me && DJ.me.hub && !t.walkin && String(t.id).charAt(0) !== 'W' ? '<button type="button" class="chip" data-tm="' + esc(t.id) + '">Actions</button>' : '') + '</div></div>' +
           (canChk && chkOpen === t.id ? chkForm(t) : '') + (TMV.open === t.id ? trialPanel(t) : '');
@@ -1245,6 +1298,7 @@
       h += '</div><p class="note" style="margin:12px 0 0">' + (DJ.trialsLive ? 'From GHL' : 'From GHL via the hub') + (DJ.trialsAt ? ', updated ' + esc(when(DJ.trialsAt)) : '') + '.</p>';
       box.innerHTML = h;
       Array.prototype.forEach.call(box.querySelectorAll('[data-m]'), function (b) { b.onclick = function () { trialMode = b.dataset.m; renderTrials(); }; });
+      Array.prototype.forEach.call(box.querySelectorAll('[data-fam]'), function (a) { a.onclick = function (e) { e.preventDefault(); if (a.dataset.fam.length > 2) famPick(a.dataset.fam); }; }); // 10 Dec 2026 (Mark): tap a name to open the family
       Array.prototype.forEach.call(box.querySelectorAll('[data-l]'), function (b) { b.onchange = function () { trialLoc = b.value; renderTrials(); }; });
       Array.prototype.forEach.call(box.querySelectorAll('[data-chk]'), function (b) { b.onclick = function () { chkOpen = chkOpen === b.dataset.chk ? '' : b.dataset.chk; chkPick = {}; renderTrials(); }; });
       Array.prototype.forEach.call(box.querySelectorAll('[data-tm]'), function (b) { b.onclick = function () { TMV.open = TMV.open === b.dataset.tm ? '' : b.dataset.tm; renderTrials(); }; }); trialPanelBind(box);
@@ -2338,11 +2392,74 @@
     function hcRow(lbl, val) { return val ? '<span class="tsum" style="display:block">' + lbl + val + '</span>' : ''; }
     function loadHolds(fresh) { var el = $('tabHolds'); if (!el.innerHTML) el.innerHTML = '<h2 class="sec">Holds</h2><p class="note">Loading…</p>';
       var cb = function (j) { if (CUR !== 'holds2') return; HLV.d = j; drawHolds(); }; if (fresh) hubAct({ kind: 'holdlist' }, true).then(cb); else hubRead({ kind: 'holdlist' }, 'holds2', cb); }
+    /* 11 Dec 2026: agreements signed on AMA OS's own signing page are kept privately; a 10-minute link opens one */
+    document.addEventListener('click', function (e) { var a = e.target.closest && e.target.closest('[data-agr]'); if (!a) return; e.preventDefault();
+      var w = window.open('', '_blank'); api('amaos-dash', { act: 'agreement', path: a.getAttribute('data-agr') }).then(function (r) { if (r && r.ok) { if (w) w.location = r.url; else location.href = r.url; } else { if (w) w.close(); alert((r && r.error) || 'Could not open the agreement.'); } }); });
+    /* 11 Dec 2026 (Mark): the hold request form inside AMA OS (was the GHL membership-freeze page). Inside the terms (sick or injured,
+       up to 6 weeks) it goes straight to the family to sign; anything else goes to the people on 'A hold outside the terms needs approving'. */
+    function holdForm(pre) {
+      pre = pre || {}; var box = $('hfBox'); if (!box) return;
+      var today = new Date(), ymd = function (d) { return d.toISOString().slice(0, 10); };
+      var F = function (id, label, type, extra) { return '<label class="f" for="' + id + '" style="display:block;font-weight:600;margin:10px 0 4px">' + label + '</label>' + (type === 'area' ? '<textarea id="' + id + '" rows="3" style="width:100%">' + esc(pre[id] || '') + '</textarea>' : '<input id="' + id + '" type="' + (type || 'text') + '" value="' + esc(pre[id] || '') + '" style="width:100%"' + (extra || '') + '>'); };
+      box.innerHTML = '<div class="box" style="margin:8px 0">' +
+        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:0 12px">' + F('hfFirst', 'Parent first name') + F('hfLast', 'Parent last name') + F('hfMobile', 'Mobile', 'tel') + F('hfEmail', 'Email', 'email') + '</div>' +
+        F('hfKids', 'Students (first and last names)') +
+        '<label style="display:block;font-weight:600;margin:10px 0 4px">School</label><select id="hfLoc" style="width:100%">' + ['', 'Marrickville', 'Sydenham', 'Concord', 'Auburn', 'Sylvania'].map(function (x) { return '<option' + (pre.hfLoc === x ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select>' +
+        '<label style="display:block;font-weight:600;margin:10px 0 4px">Why do they want to pause?</label><select id="hfWhy" style="width:100%"><option value="">Choose</option><option value="medical">Sick or injured</option><option value="travel">Going away</option><option value="other">Something else</option></select>' +
+        '<div id="hfMed" hidden>' + F('hfCond', 'Injury or illness') + '<label style="display:block;font-weight:600;margin:10px 0 4px">Medical certificate</label><select id="hfCert" style="width:100%"><option value="received">Received</option><option value="tofollow">To follow (before the hold starts)</option></select></div>' +
+        '<div id="hfOth" hidden>' + F('hfOther', 'What is the reason?') + '</div>' +
+        F('hfWords', 'What the family told you, in their words', 'area') + F('hfOffered', 'What you offered instead (make-up classes, watching class, a later start...)') +
+        '<label style="display:flex;gap:8px;align-items:center;margin:10px 0"><input type="checkbox" id="hfSaved"> They took the make-up classes instead, so no hold is needed (it is just recorded)</label>' +
+        '<div id="hfDates"><div style="display:grid;grid-template-columns:1fr 1fr;gap:0 12px">' + F('hfStart', 'Hold starts', 'date', ' min="' + ymd(today) + '"') + F('hfEnd', 'Back (billing restarts)', 'date', ' min="' + ymd(today) + '"') + '</div>' +
+        F('hfDebit', 'Their next payment date (from EFC)', 'date') + F('hfPrior', 'Holds they have had before (or "None")') + '</div>' +
+        F('hfNotes', 'Notes for Mark and Sarah (optional)', 'area') +
+        '<p class="note" id="hfTerms" style="margin-top:10px"></p><button type="button" class="btn" id="hfGo" style="width:auto;padding:9px 18px">Save the hold request</button> <button type="button" class="chip" id="hfX">Cancel</button><p class="msg" id="hfMsg"></p></div>';
+      var v = function (id) { var e = $(id); return e ? String(e.value || '').trim() : ''; };
+      var calc = function () {
+        var why = v('hfWhy'), saved = $('hfSaved').checked, s0 = v('hfStart'), e0 = v('hfEnd');
+        $('hfMed').hidden = why !== 'medical'; $('hfOth').hidden = why !== 'other'; $('hfDates').hidden = saved;
+        var wks = s0 && e0 ? Math.round((new Date(e0) - new Date(s0)) / 864e5 / 7 * 10) / 10 : 0, meets = why === 'medical' && wks > 0 && wks <= 6;
+        var why2 = why === 'travel' ? 'going away is not a freeze under the terms' : why === 'other' ? 'only injury or illness is a freeze under the terms' : why === 'medical' && wks > 6 ? wks + ' weeks is over the 6-week cap in the terms' : '';
+        $('hfTerms').innerHTML = saved ? 'This is only recorded. Nothing is sent to the family.' : !why || !wks ? '' : meets ? '<b>Inside the terms</b> (' + wks + ' weeks). The family is emailed the hold agreement to sign straight away.' : '<b>Outside the terms</b>: ' + esc(why2) + '. It goes for approval first; the family is emailed once it is approved.';
+        return { wks: wks, meets: meets, why2: why2 };
+      };
+      ['hfWhy', 'hfStart', 'hfEnd', 'hfSaved'].forEach(function (id) { $(id).onchange = calc; }); calc();
+      $('hfX').onclick = function () { box.innerHTML = ''; };
+      $('hfGo').onclick = function () {
+        var c = calc(), m = $('hfMsg'), saved = $('hfSaved').checked; m.className = 'msg err';
+        if (!v('hfFirst') || !v('hfLast')) { m.textContent = 'Add the parent\'s name.'; return; }
+        if (v('hfMobile').replace(/\D/g, '').length < 9) { m.textContent = 'Add their mobile.'; return; }
+        if (!v('hfKids')) { m.textContent = 'Add the students.'; return; }
+        if (!v('hfWhy')) { m.textContent = 'Choose why they want to pause.'; return; }
+        if (v('hfWords').length < 5) { m.textContent = 'Add what the family told you.'; return; }
+        if (!saved && (!c.wks || c.wks <= 0)) { m.textContent = 'Check the dates: the hold must end after it starts.'; return; }
+        if (!saved && !/@/.test(v('hfEmail'))) { m.textContent = 'Add their email: the agreement is emailed to them to sign.'; return; }
+        $('hfGo').disabled = true; m.className = 'msg'; m.textContent = 'Saving...';
+        hubAct({ kind: 'holdnew', first: v('hfFirst'), last: v('hfLast'), mobile: v('hfMobile'), email: v('hfEmail'), students: v('hfKids'), location: v('hfLoc'), reason: v('hfWhy'),
+          condition: v('hfWhy') === 'medical' ? v('hfCond') : '', other: v('hfWhy') === 'other' ? v('hfOther') : '', certificate: v('hfWhy') === 'medical' ? v('hfCert') : '',
+          words: v('hfWords'), offered: v('hfOffered'), saved: saved, start: saved ? '' : v('hfStart'), end: saved ? '' : v('hfEnd'), weeks: saved ? '' : c.wks, debit: v('hfDebit'), prior: v('hfPrior'),
+          staffNotes: v('hfNotes'), meets_terms: !saved && c.meets, exception_reason: c.meets ? '' : c.why2, terms_version: '2026.2' }).then(function (r) {
+          $('hfGo').disabled = false;
+          if (!r || !r.ok) { m.className = 'msg err'; m.innerHTML = esc((r && r.error) || 'Not saved.') + (r && r.useOld ? ' <a href="https://train.australianmartialarts.com.au/membership-freeze" target="_blank" rel="noopener">Open the old hold form &#8599;</a>' : ''); return; }
+          box.innerHTML = '<div class="box"><p class="msg ok">Saved as ' + esc(r.id) + '. ' + (r.saved ? 'Recorded: no hold needed.' : r.approval === 'requested' ? 'Sent for approval. The family is emailed once it is approved.' : 'The family has been emailed the hold agreement to sign.') + '</p></div>';
+          hubAct({ kind: 'holdlist' }, true).then(function (j) { HLV.d = j; drawHolds(); });
+        });
+      };
+    }
+    window.AMAOS_HOLDFORM = holdForm;
+    /* 11 Dec 2026 (Mark: Lexi's recommendation didn't go): "Send recommendation" on a family or trial card opens AMA OS's recommendation
+       tool filled in from the trial. Before this the button only changed its label (the hub's AMA_OPEN_REC wasn't in AMA OS). */
+    window.AMA_OPEN_REC = function (p) {
+      p = p || {};
+      try { localStorage.setItem('ama_rec_prefill', JSON.stringify({ ts: Date.now(), first: p.first || '', last: p.last || '', phone: p.phone || '', email: p.email || '', loc: p.loc || '', kid1: p.kid1 || '', kid2: p.kid2 || '', cls: p.cls || '', eventId: p.eventId || '', cid: p.cid || '' })); } catch (e) {}
+      try { if (p.ff) { localStorage.setItem('ama_rec_ff', JSON.stringify(Object.assign({ ts: Date.now() }, p.ff))); sessionStorage.setItem('ama_rec_ref', JSON.stringify({ ts: Date.now(), ref: p.ff.ref || '' })); } } catch (e) {}
+      location.href = '/recommend/'; return true;
+    };
     function drawHolds() {
       var el = $('tabHolds'), j = HLV.d; if (!j || !j.ok) { el.innerHTML = '<h2 class="sec">Holds</h2><p class="msg err">' + esc((j && j.error) || 'Could not load.') + '</p>'; return; }
       var R = { medical: 'Sick or injured', travel: 'Going away', other: 'Something else' }, when = function (n, a, b) { return n === null || n === undefined ? '' : n === 0 ? 'today' : n > 0 ? a + ' ' + n + (n === 1 ? ' day' : ' days') : b + ' ' + (-n) + (n === -1 ? ' day' : ' days') + ' ago'; };
       var G = [['waiting', 'Waiting on Mark or Sarah'], ['sign', 'Waiting for the family to sign'], ['cert', 'Waiting for the medical certificate'], ['efc', 'Put on hold in EFC'], ['resume', 'Hold ending: restart billing in EFC'], ['onhold', 'On hold now']];
-      var h = '<h2 class="sec">Holds</h2><p class="note">In EFC: pause payments from the hold start date and set them to restart on the end date, then tap Done in EFC. When the hold ends, check billing has restarted and tap Restarted. <a href="https://train.australianmartialarts.com.au/membership-freeze" target="_blank" rel="noopener">Log a hold &#8599;</a></p>';
+      var h = '<h2 class="sec">Holds</h2><p class="note">In EFC: pause payments from the hold start date and set them to restart on the end date, then tap Done in EFC. When the hold ends, check billing has restarted and tap Restarted.</p><button type="button" class="btn" id="hfOpen" style="width:auto;padding:9px 16px;margin:4px 0 6px">Log a hold request</button><div id="hfBox"></div>';
       if (!j.items.length) h += '<div class="box"><p>Nothing to action.</p></div>';
       G.forEach(function (g) { var it = j.items.filter(function (x) { return x.stage === g[0]; }); if (!it.length) return;
         h += (g[0] === 'onhold' ? '<details style="margin-top:12px"><summary class="tday" style="cursor:pointer">On hold now: nothing to action (' + it.length + ')</summary>' : '<div class="tday" style="margin-top:12px">' + g[1] + ' (' + it.length + ')</div>');
@@ -2353,7 +2470,7 @@
             hcRow('Hold ', '<b>' + esc(x.start) + '</b> to <b>' + esc(x.end) + '</b>' + (x.weeks ? ' (' + esc(x.weeks) + ' weeks)' : '') + ' · ' + (x.startsIn > 0 ? when(x.startsIn, 'starts in', '') : when(x.endsIn, 'ends in', 'ended'))) +
             hcRow('Reason: ', esc(R[x.reason] || x.reason) + (x.detail ? ' · ' + esc(x.detail) : '') + (x.debit ? ' · Next payment ' + esc(x.debit) : '')) +
             hcRow('Logged by ', esc(x.by) + (x.approvedBy ? ' · Approved: ' + esc(x.approvedBy) : '') + (x.efc ? ' · In EFC ' + esc(x.efc) : '')) +
-            (x.signed ? hcRow('Signed ', esc(x.signed) + (x.pdf ? ' · <a href="' + esc(x.pdf) + '" target="_blank" rel="noopener">Signed PDF</a>' : '')) : (g[0] !== 'waiting' ? hcRow('Not signed yet · ', x.email ? 'link ' + esc(x.linkSent || 'not sent') + ' to ' + esc(x.email) : 'no email on file') : '')) +
+            (x.signed ? hcRow('Signed ', esc(x.signed) + (x.pdf ? ' · ' + (/^amaos:/.test(x.pdf) ? '<a href="#" data-agr="' + esc(x.pdf) + '">Signed PDF</a>' : '<a href="' + esc(x.pdf) + '" target="_blank" rel="noopener">Signed PDF</a>') : '')) : (g[0] !== 'waiting' ? hcRow('Not signed yet · ', x.email ? 'link ' + esc(x.linkSent || 'not sent') + ' to ' + esc(x.email) : 'no email on file') : '')) +
             (x.words ? '<p class="note" style="margin:6px 0">Family\'s words: ' + esc(x.words) + '</p>' : '') + (x.staffNotes ? '<p class="note" style="margin:6px 0">Staff notes: ' + esc(x.staffNotes) + '</p>' : '') +
             (x.ext && g[0] === 'efc' ? '<p class="note">Extension: in EFC, change the date billing restarts to ' + esc(x.end) + '.</p>' : '') +
             '<div class="chips" style="margin-top:8px">' + (g[0] === 'waiting' ? '<button type="button" class="chip" data-go3="approvals">Open Approvals</button>' : '') +
@@ -2362,7 +2479,7 @@
         });
         if (g[0] === 'onhold') h += '</details>';
       });
-      el.innerHTML = h;
+      el.innerHTML = h; if ($('hfOpen')) $('hfOpen').onclick = function () { holdForm(); };
       Array.prototype.forEach.call(el.querySelectorAll('[data-go3]'), function (b) { b.onclick = function () { go(b.dataset.go3); }; });
       Array.prototype.forEach.call(el.querySelectorAll('.hla'), function (b) { b.onclick = function () { var c = b.closest('.hlc'), m = c.querySelector('.tmsg'), a = b.dataset.a;
         if (a === 'cancelling' && !confirm('Take this hold off the list? Only do this if the family is cancelling instead. Log the cancellation as usual.')) return;
@@ -2402,7 +2519,7 @@
             h += '<div class="box cxc" data-id="' + esc(x.id) + '" style="margin:6px 0"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>' + esc(x.holder) + ' <span class="tsum">' + esc(x.id) + '</span>' + (x.complaint ? ' <span class="chip" style="color:var(--err)">Complaint</span>' : '') + '</b><span class="chip">' + esc(x.loc) + '</span></div>' +
               hcRow('', esc(x.students) + (x.mobile ? ' · <a href="tel:' + esc(x.mobile) + '">' + esc(x.mobile) + '</a>' : '')) + hcRow('Reason: ', esc(x.reason) + ' · Logged ' + esc(x.logged) + ' by ' + esc(x.by)) +
               (x.noticeEnds ? hcRow('Last payment ', '<b>' + esc(x.noticeEnds) + '</b> · Last class <b>' + esc(x.lastClass) + '</b>' + (x.approvedBy ? ' · ' + esc(x.approvedBy) : '')) : '') + (x.wanted && g[0] !== 'notice running' ? hcRow('Wanted to stop ', esc(x.wanted)) : '') + hcRow('Uniform balance: ', esc(x.uniform || '-')) +
-              (x.signedAt ? hcRow('Signed ', esc(x.signedAt) + (x.pdf ? ' · <a href="' + esc(x.pdf) + '" target="_blank" rel="noopener">Signed PDF</a>' : '')) : (x.email ? hcRow('Not signed yet · ', 'link ' + esc(x.linkSent || 'not sent') + ' to ' + esc(x.email)) : '')) +
+              (x.signedAt ? hcRow('Signed ', esc(x.signedAt) + (x.pdf ? ' · ' + (/^amaos:/.test(x.pdf) ? '<a href="#" data-agr="' + esc(x.pdf) + '">Signed PDF</a>' : '<a href="' + esc(x.pdf) + '" target="_blank" rel="noopener">Signed PDF</a>') : '')) : (x.email ? hcRow('Not signed yet · ', 'link ' + esc(x.linkSent || 'not sent') + ' to ' + esc(x.email)) : '')) +
               (x.words ? '<p class="note" style="margin:6px 0">' + esc(x.words) + '</p>' : '') + (x.complaintOutcome ? hcRow('Complaint outcome: ', esc(x.complaintOutcome)) : '') +
               '<div class="bkf" style="margin-top:6px">' + (x.complaint && !x.complaintOutcome ? '<label>Complaint: what happened, and how it was resolved</label><input class="cxnote">' : '') + (sg2 ? '<label>Date their email came in</label><input type="date" class="cxdate" value="' + today + '">' : '') + (x.noticeEnds && !sg2 && canPay ? '<label>New last payment date (only if changing it)</label><input type="date" class="cxdate">' : '') + '<label>Saved by</label><select class="cxby"><option value="">Me</option>' + ['Busra', 'Sarah', 'Mark', 'Hakan', 'Bianca', 'Mady', 'Tate', 'Dilek', 'Phu', 'Gericho', 'Lincoln'].map(function (n) { return '<option>' + n + '</option>'; }).join('') + '</select></div>' +
               '<div class="chips" style="margin-top:8px">' + (x.complaint && !x.complaintOutcome ? '<button type="button" class="chip cxa" data-a="complaint">Save complaint outcome</button>' : '') + (sg2 ? '<button type="button" class="btn cxa" data-a="email" style="width:auto;padding:8px 14px">Email received</button>' : '') + (x.noticeEnds && !sg2 && canPay ? '<button type="button" class="chip cxa" data-a="lastpay">Change last payment</button>' : '') +
@@ -2619,7 +2736,7 @@
         hubAct({ kind: 'trialinfo', cid: t.cid }).then(function (r) { if (!r || !r.ok) { out.innerHTML = '<p class="msg err">' + esc((r && r.error) || 'Could not load.') + '</p>'; return; }
           if (a === 'rec') { // 8 Dec 2026: the recommendation tool in AMA OS, filled in from this trial (Mark and Tate first)
             var nm = String(r.parent || '').trim().split(/\s+/), kids = String(r.kids || t.who || '').split(/\s*(?:&|,| and )\s*/).filter(Boolean);
-            try { localStorage.setItem('ama_rec_prefill', JSON.stringify({ ts: Date.now(), first: nm[0] || '', last: nm.slice(1).join(' '), phone: r.phone || '', email: r.email || '', loc: t.loc || '', kid1: kids[0] || '', kid2: kids[1] || '' })); } catch (e) {}
+            try { localStorage.setItem('ama_rec_prefill', JSON.stringify({ ts: Date.now(), first: nm[0] || '', last: nm.slice(1).join(' '), phone: r.phone || '', email: r.email || '', loc: t.loc || '', kid1: kids[0] || '', kid2: kids[1] || '' })); if (r.ff) { localStorage.setItem('ama_rec_ff', JSON.stringify(Object.assign({ ts: Date.now() }, r.ff))); sessionStorage.setItem('ama_rec_ref', JSON.stringify({ ts: Date.now(), ref: r.ff.ref || '' })); } } catch (e) {}
             location.href = '/recommend/'; return; }
           if (a === 'ff' && window.AMA_FF_CONFIRM) { window.AMA_FF_CONFIRM(out, r, { cid: t.cid, id: t.id, loc: t.loc, cls: t.cls, when: when, who: t.who }); return; } // 7 Dec 2026: the hub's confirm and fact-find form
           if (a === 'info') { var row = function (k, v) { return v ? '<p style="margin:6px 0"><span class="tsum" style="display:block">' + k + '</span>' + v + '</p>' : ''; };
@@ -2719,10 +2836,17 @@
     function pvMoney(n) { return '$' + Math.round(Number(n || 0)); }
     function pvNice(ymd, hm) { var p = ymd.split('-'), d = new Date(+p[0], +p[1] - 1, +p[2]), s = d.toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short' }); if (hm) { var h = +hm.slice(0, 2), m = +hm.slice(3); s += ' ' + ((h % 12) || 12) + (m ? ':' + hm.slice(3) : '') + (h < 12 ? 'am' : 'pm'); } return s; }
     function pvMonth(ym) { var p = ym.split('-'); return new Date(+p[0], +p[1] - 1, 1).toLocaleDateString('en-AU', { month: 'long', year: 'numeric' }); }
+    /* 10 Dec 2026 (Mark): an email can start a private lesson booking: the family's details wait here and fill in once a time is picked. */
+    window.AMAOS_PV = function (pre) { PVV.pre = pre || null; PVV.tab = 'book'; if (pre && pre.instructor) PVV.prefInst = pre.instructor; osOpen('privates'); };
+    function pvPrefill() { var P = PVV.pre; if (!P) return; var el = $('tabPv'); if (!el) return;
+      if (!el.querySelector('.pv-pre')) el.insertAdjacentHTML('afterbegin', '<div class="box pv-pre" style="margin:0 0 10px;border-color:#e0a800"><b>From an email:</b> ' + esc([P.family, P.student && 'for ' + P.student, P.notes].filter(Boolean).join(' · ')) + '. Pick the instructor and a time; their details fill in. <a href="#" data-pvx>Clear</a></div>');
+      var x = el.querySelector('[data-pvx]'); if (x) x.onclick = function (e) { e.preventDefault(); PVV.pre = null; var b = el.querySelector('.pv-pre'); if (b) b.remove(); };
+      [['pvFam', P.family], ['pvMob', P.mobile], ['pvStu', P.student], ['pvNote', P.notes]].forEach(function (a) { var i = $(a[0]); if (i && !i.value && a[1]) i.value = a[1]; }); }
     function loadPv(fresh, after) { var el = $('tabPv'); if (!el.innerHTML) el.innerHTML = '<h2 class="sec">Private lessons</h2><p class="note">Loading…</p>';
       var cb = function (j) { if (CUR !== 'privates') return; if (!j || !j.ok) { el.innerHTML = '<h2 class="sec">Private lessons</h2><p class="msg err">' + esc((j && j.error) || 'Could not load.') + '</p>'; return; } PVV.d = j; if (!PVV.ainst) PVV.ainst = j.me || ''; if (!PVV.amonth) PVV.amonth = j.months[1] || j.months[0]; if (!PVV.inst && j.me) PVV.inst = j.me; if (!PVV.editing) drawPv(); if (after) after(); };
       if (fresh) hubAct({ kind: 'pvlist' }, true).then(cb); else hubRead({ kind: 'pvlist' }, 'privates', cb); }
-    function drawPv() {
+    function drawPv() { drawPv0(); try { pvPrefill(); } catch (e) {} }
+    function drawPv0() {
       var el = $('tabPv'), D = PVV.d, inst = function (n) { return (D.instructors || []).filter(function (i) { return i.name === n; })[0]; }, typ = function (k) { return (D.types || []).filter(function (t) { return t.k === k; })[0] || D.types[0]; }, price = function (i, mins) { var t = D.prices[(i && i.level) || 'instructor'] || D.prices.instructor; return t[mins]; };
       var h = '<h2 class="sec">Private lessons</h2><div class="chips">' + [['book', 'Book a lesson'], ['avail', 'Availability'], ['list', 'Bookings'], ['inst', 'Instructors and prices']].map(function (t) { return '<button type="button" class="chip" data-pvt="' + t[0] + '" aria-pressed="' + (PVV.tab === t[0]) + '">' + t[1] + '</button>'; }).join('') + '</div>' + (D.sending ? '' : '<p class="note">Texts to families and instructors are off until Mark approves the wording. Bookings still save.</p>');
       if (PVV.tab === 'book') {
@@ -2775,7 +2899,7 @@
       q('[data-pvb]', function (b) { b.onclick = function () { PVV.binst = b.dataset.pvb; drawPv(); }; });
       var go1 = $('pvGo'); if (go1) go1.onclick = function () { var m = $('pvMsg'), T = (D.types || []).filter(function (t) { return t.k === PVV.type; })[0]; go1.disabled = true; m.textContent = 'Booking…';
         hubAct({ kind: 'pvbook', instructor: PVV.inst, type: PVV.type, mins: T.mins, date: PVV.slot.date, time: PVV.slot.time, family: $('pvFam').value, mobile: $('pvMob').value, student: $('pvStu').value, notes: $('pvNote').value }).then(function (j) {
-          if (j && j.ok) { PVV.slot = null; loadPv(true, function () { $('tabPv').insertAdjacentHTML('afterbegin', '<p class="msg">Booked (' + esc(j.id) + '), ' + pvMoney(j.price) + ' cash. ' + (j.sending ? 'Texts sent to the family and the instructor.' : 'No texts sent yet: tell the family and the instructor yourself.') + '</p>'); }); }
+          if (j && j.ok) { PVV.slot = null; PVV.pre = null; loadPv(true, function () { $('tabPv').insertAdjacentHTML('afterbegin', '<p class="msg">Booked (' + esc(j.id) + '), ' + pvMoney(j.price) + ' cash. ' + (j.sending ? 'Texts sent to the family and the instructor.' : 'No texts sent yet: tell the family and the instructor yourself.') + '</p>'); }); }
           else { go1.disabled = false; m.textContent = (j && j.error) || 'Not booked.'; } }); };
       q('.pvst', function (b) { b.onclick = function () { var c = b.closest('.pvc'), m = c.querySelector('.tmsg'), s = b.dataset.s; if (s === 'cancelled' && !confirm('Cancel this booking?')) return; b.disabled = true; m.textContent = 'Saving…';
         hubAct({ kind: 'pvstatus', id: c.dataset.pvid, status: s }).then(function (j) { if (j && j.ok) loadPv(true); else { b.disabled = false; m.textContent = (j && j.error) || 'Not saved.'; } }); }; });
@@ -3080,6 +3204,7 @@
     }
     /* Book a trial (preview on Mark's login): the hub books it in GHL and sends its usual confirmation, exactly as in the hub. */
     var BK = { opts: null, loc: 'Marrickville', cal: '', slots: null, slot: null, kids: 1 };
+    window.AMAOS_BOOK = function (pre) { BK.pre = pre || null; if (pre && pre.loc && /^(Marrickville|Sydenham|Concord|Auburn|Sylvania)$/.test(pre.loc)) { BK.loc = pre.loc; BK.cal = ''; BK.slots = null; BK.slot = null; } ['bkFirst', 'bkLast', 'bkPhone', 'bkEmail', 'bkK1', 'bkWhy'].forEach(function (k) { var e = $(k); if (e) e.value = ''; }); osOpen('book'); }; // 10 Dec 2026: Email → Book a trial, filled in
     function loadBook() {
       var el = $('tabBook');
       if (!BK.opts) { el.innerHTML = '<h2 class="sec">Book a trial</h2><p class="note">Loading classes…</p>';
@@ -3089,7 +3214,7 @@
     }
     function bkVal(id) { var e = $(id); return e ? e.value.trim() : ''; }
     function drawBook() {
-      var el = $('tabBook'), O = BK.opts, keep = {}; ['bkFirst', 'bkLast', 'bkPhone', 'bkEmail', 'bkK1', 'bkD1', 'bkK2', 'bkD2', 'bkWhy', 'bkWc'].forEach(function (k) { keep[k] = bkVal(k); });
+      var el = $('tabBook'), O = BK.opts, keep = {}; ['bkFirst', 'bkLast', 'bkPhone', 'bkEmail', 'bkK1', 'bkD1', 'bkK2', 'bkD2', 'bkWhy', 'bkWc'].forEach(function (k) { keep[k] = bkVal(k) || (BK.pre && BK.pre[k]) || ''; }); BK.pre = null;
       var cals = (O.cals || []).filter(function (c) { return c.loc === BK.loc; });
       var inp = function (id, lab, type, ph) { return '<div><label for="' + id + '">' + lab + '</label><input id="' + id + '" type="' + (type || 'text') + '" placeholder="' + (ph || '') + '" value="' + esc(keep[id] || '') + '"></div>'; };
       var h = '<h2 class="sec">Book a trial</h2><p class="note">Booked in GHL by the hub, with the hub\'s usual confirmation text to the family.</p><div class="box bkf">' +
@@ -3201,6 +3326,13 @@
       var el = $('tabDay'); if (!el.innerHTML || fresh) el.innerHTML = '<h2 class="sec">My Day</h2><p class="note">Loading your work…</p>';
       (fresh ? hubAct({ kind: 'mywork' }, true).then(function (j) { return j; }) : Promise.resolve(null)).then(function (pre) { return pre ? (dayDraw(pre), null) : hubRead({ kind: 'mywork' }, 'myday', dayDraw); }).catch(function () { $('tabDay').innerHTML = '<h2 class="sec">My Day</h2><p class="msg err">Could not reach AMA OS. Please try again.</p>'; });
     }
+    /* 10 Dec 2026 (Mark): emails waiting for a reply, on My Day (for whoever sees Email). */
+    function dayEmail(el) { if (!(I.email && I.email.can && I.email.can())) return;
+      api('amaos-dash', { act: 'email', op: 'counts' }).then(function (j) { if (!j || !j.ok || (!j.waiting && !j.mine) || !el.isConnected) return;
+        var b = document.createElement('div'); b.className = 'box'; b.style.cssText = 'margin:12px 0;display:flex;flex-wrap:wrap;gap:10px;align-items:center';
+        b.innerHTML = '<b>Email</b><span>' + (j.waiting ? j.waiting + ' waiting for a reply' + (j.oldestHours ? ' (oldest ' + j.oldestHours + ' working hours)' : '') : '') + (j.waiting && j.mine ? ' · ' : '') + (j.mine ? j.mine + ' you\u2019re handling' : '') + '</span><button type="button" class="btn" style="width:auto;padding:8px 16px">Open</button>';
+        b.querySelector('button').onclick = function () { if (window.AMA_EMAIL) window.AMA_EMAIL.queue(j.waiting ? 'waiting' : 'mine'); osOpen('email'); };
+        var h2 = el.querySelector('.chips'); if (h2 && h2.parentNode === el) h2.insertAdjacentElement('afterend', b); else el.insertBefore(b, el.firstChild); }).catch(function () {}); }
     function dayDraw(j) { var el = $('tabDay');
         if (!j || !j.ok) { el.innerHTML = '<h2 class="sec">My Day</h2><p class="msg err">' + esc((j && j.error) || 'Could not load.') + '</p>'; return; }
         var groups = (j.groups || []).filter(function (g) { return g.items && g.items.length; }), all = [];
@@ -3213,7 +3345,7 @@
               '<b>' + esc(it.who || '') + '</b>' + (it.why ? '<p style="margin:4px 0">' + esc(it.why) + '</p>' : '') + '<p class="tsum" style="margin:4px 0 8px">' + esc(it.due || '') + '</p>' +
               '<div class="chips"><button type="button" class="btn dgo" style="width:auto;padding:9px 16px">' + esc(it.approval ? 'Decide' : it.verb || 'Open') + '</button><button type="button" class="chip dtick">' + (it.partyId ? 'Contacted' : 'Done for today') + '</button></div></div>'; });
         });
-        el.innerHTML = h;
+        el.innerHTML = h; dayEmail(el);
         if ($('dayAp')) $('dayAp').onclick = function () { go('approvals'); };
         $('dayRf').onclick = function () { loadDay(true); };
         Array.prototype.forEach.call(el.querySelectorAll('.dayit'), function (c) {
@@ -3644,7 +3776,7 @@
       out.innerHTML = '<p class="tsum">' + FAM.items.length + ' famil' + (FAM.items.length === 1 ? 'y' : 'ies') + ' for \u201c' + esc(FAM.q) + '\u201d</p>' + (FAM.items.length ? '<div class="fr-list">' + FAM.items.map(function (f) {
         return '<button type="button" class="fr-i" data-fk="' + esc(f.key) + '"><span class="cph-av" style="background:' + cphHue(f.title || '') + '">' + esc(cphIni(f.title || '?')) + '</span><span><b>' + esc(f.title) + '</b><small>' + esc(famSub(f)) + '</small></span><em>&#8250;</em></button>'; }).join('') + '</div>' + (FAM.hub ? '' : '<p class="tsum" style="margin-top:12px">From AMA OS\u2019s EFC copy and the trial bookings. Not here? ' + famHubBtn().replace('class="fd-all"', 'class="link"') + '</p>')
         : '<p class="note">No family in the EFC copy or trial bookings. Try part of the surname, the mobile, or a student\u2019s first name.</p>' + famHubBtn().replace('class="fd-all"', 'class="btn"')); }
-    function famOpen(key, quiet) { if (!key) return; FAM.key = key; var out = $('findOut');
+    function famOpen(key, quiet) { if (!key) return; FAM.key = key; FAM.t0 = performance.now(); FAM.t0k = key; var out = $('findOut');
       if (!FAM.show) { out.innerHTML = '<p class="note">Loading the family\u2026</p>'; var tries = 0, t = setInterval(function () { if (FAM.show) { clearInterval(t); famOpen(key); } else if (++tries > 40) { clearInterval(t); out.innerHTML = '<p class="msg err">The family card could not load. Reload and try again.</p>'; } }, 250); return; }
       FAM.show(key); var w = document.getElementById('famWrap'); if (!w) return;
       var fi = (FAM.items || []).filter(function (f) { return f.key === key; })[0]; // what AMA OS already knows, shown while the hub builds the card
@@ -3655,12 +3787,30 @@
     function famRoute() { if (FAM.want) { var k = FAM.want; FAM.want = ''; famOpen(k); return; } FAM.key = '';
       if (!famHub()) { if (!FAM.items) $('findOut').innerHTML = '<p class="note">Search by student, parent, mobile, email or EFC reference in the bar above. Read-only; each search is logged.</p>'; return; }
       famResults(); if (!FAM.items) setTimeout(function () { $('findQ').focus(); }, 30); }
+    /* 10 Dec 2026 (Mark): emails waiting for a reply, as a number beside Email in the menu (refreshed every 3 minutes). */
+    window.AMAOS_EMAILN = function (n) { window.__emN = n; if (!DJ) return; DJ.needs = DJ.needs || {}; if (DJ.needs.email === n) return; DJ.needs.email = n; try { navBuild(); } catch (e) {} };
+    setInterval(function emailN() { if (!(DJ && I.email && I.email.can && I.email.can()) || document.visibilityState !== 'visible') return;
+      api('amaos-dash', { act: 'email', op: 'counts' }).then(function (j) { if (j && j.ok) window.AMAOS_EMAILN(j.waiting); }).catch(function () {}); }, 180000);
+    setTimeout(function () { if (DJ && I.email && I.email.can && I.email.can()) api('amaos-dash', { act: 'email', op: 'counts' }).then(function (j) { if (j && j.ok) window.AMAOS_EMAILN(j.waiting); }).catch(function () {}); }, 8000);
+    /* 10 Dec 2026 (Mark): Speed check. What was slow in the last few hours: AMA OS's own requests over 0.8 seconds, and what people waited for on screen. */
+    window.AMAOS_SPEEDMARK = function (what, ms) { if (ms > 700) api('amaos-dash', { act: 'speedmark', what: what, ms: ms }).catch(function () {}); };
+    function loadSpeed() { var el = $('tabSpeed'); el.innerHTML = '<h2 class="sec">Speed check</h2><p class="note">Loading…</p>';
+      api('amaos-dash', { act: 'speed', hours: 3 }).then(function (j) { if (!j || !j.ok) { el.innerHTML = '<h2 class="sec">Speed check</h2><p class="msg err">' + esc((j && j.error) || 'Could not load.') + '</p>'; return; }
+        var tm = function (v) { return new Date(v).toLocaleTimeString('en-AU', { timeZone: 'Australia/Sydney', hour: 'numeric', minute: '2-digit', second: '2-digit' }); }, sec = function (ms) { return (ms / 1000).toFixed(1) + 's'; };
+        el.innerHTML = '<h2 class="sec">Speed check</h2><p class="note">Everything slower than 0.8 seconds in the last ' + j.hours + ' hours. "screen:" lines are what someone waited for on their screen. <a href="#" id="spR">Refresh</a></p>' +
+          '<div class="box"><table class="t"><tr><th style="text-align:left">What</th><th>Times</th><th>Average</th><th>Slowest</th><th style="text-align:left">Who</th></tr>' + j.rows.map(function (r) { return '<tr><td style="white-space:normal">' + esc(r.tag) + '</td><td>' + r.n + '</td><td>' + sec(r.avg) + '</td><td>' + sec(r.max) + '</td><td style="text-align:left">' + esc(r.who || '') + '</td></tr>'; }).join('') + '</table></div>' +
+          '<h3 class="sec" style="margin-top:16px">Latest</h3><div class="box"><table class="t">' + j.recent.map(function (r) { return '<tr><td>' + tm(r.at) + '</td><td style="text-align:left;white-space:normal">' + esc(r.tag) + '</td><td>' + sec(r.ms) + '</td><td>' + esc(r.who || '') + '</td></tr>'; }).join('') + '</table></div>';
+        if ((j.fixes || []).length) el.insertAdjacentHTML('beforeend', '<h3 class="sec" style="margin-top:16px">Tidy-ups done</h3><div class="box">' + j.fixes.map(function (x) { return '<p><b>' + esc(x.key) + '</b> ' + tm(x.at) + '<br>' + esc(((x.data && x.data.log) || []).join(' · ')) + '</p>'; }).join('') + '</div>');
+        var rr = $('spR'); if (rr) rr.onclick = function (e) { e.preventDefault(); loadSpeed(); }; }); }
+    window.AMAOS_GO = function (id) { osOpen(id); }; // 10 Dec 2026: screens in their own file open another screen
+    window.AMAOS_OPEN_FAMILY = function (key) { if (key) famPick(key); }; // 10 Dec 2026: the Email screen opens a family page
     function famPick(key) { $('findDrop').hidden = true; $('findQ').blur(); if (CUR !== 'find') go('find'); famOpen(key); }
     // the hub screens' own ways in (Upgrades, My work search, the review screens...) open this page
     /* 9 Dec 2026 (Mark): the family card, tidier. What needs doing goes at the top; each message shows two lines (tap to read it all);
        the history can be filtered (Holds, Cancellations, Trials, Messages) and shows the newest 12 until "Show all". */
     function famPolish(f, b) {
       if (!b || !f) return;
+      if (FAM.t0 && FAM.t0k === FAM.key) { var fms = Math.round(performance.now() - FAM.t0); FAM.t0 = 0; if (window.AMAOS_SPEEDMARK) window.AMAOS_SPEEDMARK('open a family', fms); }
       var now = Date.now(), DAY = 864e5, need = [], mon = { Jan: 0, Feb: 1, Mar: 2, Apr: 3, May: 4, Jun: 5, Jul: 6, Aug: 7, Sep: 8, Oct: 9, Nov: 10, Dec: 11 };
       var dt = function (t) { var m = /(\d{1,2}) ([A-Z][a-z]{2}) (\d{4})/.exec(t || ''); return m ? new Date(+m[3], mon[m[2]], +m[1]).getTime() : 0; };
       (f.events || []).forEach(function (e) {
@@ -3692,6 +3842,116 @@
           c.querySelector('.fw-lab').insertAdjacentElement('afterend', bar); c.appendChild(more); draw();
         }
       });
+      famEmails(f, b); famRec(f, b); famMemberOnly(f, b); famChange(f, b); famHoldBtn(f, b); setTimeout(function () { var x = b.querySelector('.fx-rec'), c = b.querySelector('.fx-chg'); if (x && c && c.parentNode && x.previousSibling !== c.parentNode) c.parentNode.parentNode.insertBefore(x, c.parentNode.nextSibling); }, 900);
+    }
+    /* 10 Dec 2026 (Mark): "if they are not a member, you shouldn't be able to start a cancellation or hold form". A member = a student
+       from EFC or the enrolments (not only a trial); otherwise the two buttons are hidden. */
+    /* 11 Dec 2026 (Mark): the hold request form opens inside AMA OS, filled in from the family */
+    function famHoldBtn(f, b) {
+      Array.prototype.forEach.call(b.querySelectorAll('button, a'), function (x) { if (!/^hold request form$/i.test((x.textContent || '').trim()) || x.dataset.amaos) return; x.dataset.amaos = '1';
+        x.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation();
+          var nm = String((f.names || [])[0] || '').trim().split(/\s+/), kids = (f.students || []).filter(function (k) { return !k.trial; }).map(function (k) { return k.name; }).filter(Boolean).join(', ');
+          var pre = { hfFirst: nm[0] || '', hfLast: nm.slice(1).join(' '), hfMobile: f.mobile || '', hfEmail: f.email || '', hfKids: kids, hfLoc: f.school || '' };
+          osOpen('holds'); var n = 0, t = setInterval(function () { if ($('hfBox') || ++n > 40) { clearInterval(t); if ($('hfBox')) { holdForm(pre); $('hfBox').scrollIntoView({ block: 'start' }); } } }, 150); }, true); });
+    }
+    /* 11 Dec 2026 (Mark): membership changes (upgrade, downgrade, new class) from the family page: fill it in, see the exact text,
+       send the family a link to sign; then Done in EFC once it is set up. Hub mcStart_/mcDone_, run by AMA OS. */
+    function famChange(f, b) {
+      var member = (f.students || []).some(function (x) { return !x.trial && (x.belt || x.pkg || x.joined || x.program || x.last); });
+      var grid = b.querySelector('.fw-grid'); if (!member || !grid || b.querySelector('.fx-mc') || !f.mobile) return;
+      var box = document.createElement('div'); box.className = 'fw-card fx-mc'; box.style.marginTop = '14px'; grid.parentNode.insertBefore(box, grid.nextSibling);
+      var nm = String((f.names || [])[0] || '').trim(), kids = (f.students || []).filter(function (k) { return !k.trial; });
+      var draw = function () {
+        box.innerHTML = '<div class="fw-lab">Membership changes <button type="button" class="chip" data-mcnew style="margin-left:8px;padding:3px 10px">Change membership</button></div><div data-mcl><p class="fw-m" style="margin:6px 0">Loading\u2026</p></div><div data-mcf></div>';
+        hubAct({ kind: 'mclist', mobile: f.mobile }).then(function (j) { var l = box.querySelector('[data-mcl]'); if (!j || !j.ok) { l.innerHTML = '<p class="fw-m">Couldn\u2019t load.</p>'; return; }
+          l.innerHTML = !j.items.length ? '<p class="fw-m" style="margin:6px 0">None yet.</p>' : j.items.map(function (x) { return '<div class="fw-ev"><b>' + esc(x.current) + ' \u2192 ' + esc(x.next) + '</b> from ' + esc(x.starts) + ', ' + esc(x.price) + ' ' + esc(x.billing) + ' <span class="chip">' + esc(x.status) + '</span>' +
+            (/^signed/i.test(x.status) ? ' <button type="button" class="chip" data-mcdone="' + esc(x.id) + '">Done in EFC</button>' : '') + (/^sent/i.test(x.status) ? ' <button type="button" class="chip" data-mcwd="' + esc(x.id) + '">Withdraw</button>' : '') + '</div>'; }).join('');
+          Array.prototype.forEach.call(l.querySelectorAll('[data-mcdone],[data-mcwd]'), function (btn) { btn.onclick = function () { var wd = !!btn.dataset.mcwd; if (wd && !confirm('Withdraw this change? The family can no longer sign it.')) return; btn.disabled = true;
+            hubAct({ kind: 'mcdone', id: btn.dataset.mcdone || btn.dataset.mcwd, withdraw: wd }).then(function (r) { if (!r || !r.ok) { alert((r && r.error) || 'Not saved.'); btn.disabled = false; return; } draw(); }); }; }); });
+        box.querySelector('[data-mcnew]').onclick = form;
+      };
+      var form = function () {
+        var fb = box.querySelector('[data-mcf]'), I2 = function (id, label, type, val) { return '<label style="display:block;font-weight:600;margin:8px 0 3px">' + label + '</label><input data-k="' + id + '" type="' + (type || 'text') + '" value="' + esc(val || '') + '" style="width:100%">'; };
+        fb.innerHTML = '<div class="box" style="margin:8px 0"><div style="display:grid;grid-template-columns:1fr 1fr;gap:0 12px">' + I2('first', 'Parent first name', '', nm.split(' ')[0]) + I2('holder', 'Account holder', '', nm) + I2('mobile', 'Mobile', 'tel', f.mobile) + I2('email', 'Email', 'email', f.email) + '</div>' +
+          I2('students', 'Students', '', kids.map(function (k) { return k.name; }).join(', ')) + I2('school', 'School', '', f.school || (kids[0] && kids[0].school) || '') +
+          '<div style="display:grid;grid-template-columns:1fr 1fr;gap:0 12px">' + I2('current', 'Current membership', '', kids.map(function (k) { return k.pkg; }).filter(Boolean)[0] || '') + I2('next', 'New membership') + I2('starts', 'Starts', 'date') + I2('price', 'New price (e.g. $45)') + '</div>' +
+          '<label style="display:block;font-weight:600;margin:8px 0 3px">Billing</label><select data-k="billing" style="width:100%"><option>a week</option><option>a fortnight</option><option>a month</option></select>' + I2('reason', 'Why they are changing (for us)') +
+          '<button type="button" class="btn" data-mcprev style="width:auto;padding:8px 16px;margin-top:10px">Show the text</button> <button type="button" class="chip" data-mcx>Cancel</button><div data-mcout></div></div>';
+        var val = function () { var o = { kind: 'mcstart' }; Array.prototype.forEach.call(fb.querySelectorAll('[data-k]'), function (e) { o[e.dataset.k] = String(e.value || '').trim(); }); return o; };
+        fb.querySelector('[data-mcx]').onclick = function () { fb.innerHTML = ''; };
+        fb.querySelector('[data-mcprev]').onclick = function () { var o = val(), out = fb.querySelector('[data-mcout]'); out.innerHTML = '<p class="fw-m">Checking\u2026</p>';
+          hubAct(o).then(function (r) { if (!r || !r.ok) { out.innerHTML = '<p class="msg err">' + esc((r && r.error) || 'Not ready.') + '</p>'; return; }
+            out.innerHTML = '<p class="fw-m" style="margin-top:10px">This text goes to ' + esc(o.mobile) + ':</p><div class="box" style="white-space:pre-wrap;font-size:14px">' + esc(r.preview) + '</div>' + (r.live ? '<button type="button" class="btn" data-mcsend style="width:auto;padding:8px 16px">Send it</button>' : '<p class="msg err">Membership change texts aren\u2019t switched to AMA OS yet (Settings \u2192 Automations), so it can\u2019t be sent from here yet.</p>');
+            var sb = out.querySelector('[data-mcsend]'); if (sb) sb.onclick = function () { sb.disabled = true; o.send = true; o.id = r.id;
+              hubAct(o).then(function (r2) { if (!r2 || !r2.ok) { sb.disabled = false; alert((r2 && r2.error) || 'Not sent.'); return; } fb.innerHTML = '<p class="msg ok">' + (r2.sent ? 'Sent. They can sign on their phone; it shows here once signed.' : 'Saved, but the text did not go: ' + esc(r2.result || '')) + '</p>'; draw(); }); }; }); };
+      };
+      draw();
+    }
+    function famMemberOnly(f, b) {
+      var member = (f.students || []).some(function (x) { return !x.trial && (x.belt || x.pkg || x.joined || x.program || x.last); });
+      if (member) return;
+      Array.prototype.forEach.call(b.querySelectorAll('button, a'), function (x) { if (/^(start cancellation form|hold request form)$/i.test((x.textContent || '').trim())) x.style.display = 'none'; });
+    }
+    /* 10 Dec 2026 (Mark): what the family was offered, at a glance, so a query about it can be answered straight away. */
+    function famRec(f, b) {
+      var sent = (f.events || []).filter(function (e) { return /^Recommendation sent/.test(e.text || ''); })[0];
+      var R = f.rec || (sent ? { students: [] } : null), grid = b.querySelector('.fw-grid'); if (!R || !grid || b.querySelector('.fx-rec')) return;
+      var money = function (v) { var n = Number(String(v).replace(/[^0-9.]/g, '')); return n ? '$' + n.toFixed(2).replace(/\.00$/, '') : esc(v); };
+      var box = document.createElement('div'); box.className = 'fw-card fx-rec'; box.style.marginTop = '14px';
+      // Shown the way the family saw it at the end of the recommendation tool (the quote: weekly lines, weekly investment, due today, why).
+      var L = {}; String(R.summary || '').split(/\n/).forEach(function (l) { var m = /^([^:]{2,30}):\s*(.*)$/.exec(l); if (m) L[m[1].trim().toLowerCase()] = m[2].trim(); });
+      var mem = (L.members || '').split(/,\s*(?=[^,]+\s[\u2014-]\s)/).filter(Boolean), wk = R.weekly || ((/Weekly:\s*(\$?[\d.,]+)/.exec(L.weekly || '') || [])[1] || ''), dt = R.today || ((/Due today:\s*(\S+)/.exec(R.summary || '') || [])[1] || '');
+      var lines = mem.length ? mem.map(function (m, k) { var st = R.students[k] || {}; return '<div class="rq-l"><span>' + esc(m) + '</span><span>' + (st.rate ? money(st.rate) : '') + '</span></div>'; }).join('')
+        : R.students.map(function (st) { return '<div class="rq-l"><span>' + esc(st.pkg) + '</span><span>' + (st.rate ? money(st.rate) : '') + '</span></div>'; }).join('');
+      var loc = L.venue || R.loc || f.school || '', title = mem.length === 1 ? (mem[0].split(/\s[\u2014-]\s/)[1] || 'Membership') + ' · ' + loc : mem.length ? mem.length + ' members · ' + loc : 'Recommendation' + (loc ? ' · ' + loc : '');
+      box.innerHTML = '<style>.fx-rec .rq{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--panel)}.fx-rec .rq h3{background:#2f6b3f;color:#fff;margin:0;padding:12px 16px;font-size:15px;letter-spacing:.03em}.fx-rec .rqb{padding:14px 16px}' +
+        '.fx-rec .rq-l{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px dashed var(--line);font-size:14.5px}.fx-rec .rq-l span:first-child{color:var(--ink-3)}.fx-rec .rq-t{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-top:12px;padding-top:11px;border-top:2px solid var(--ink)}' +
+        '.fx-rec .rq-t .l{font-size:12px;letter-spacing:.14em;text-transform:uppercase;font-weight:700}.fx-rec .rq-t .v{font-size:26px;font-weight:700;color:#2f6b3f}.fx-rec .rq-n{border-left:3px solid #2C4C9B;background:rgba(44,76,155,.08);padding:9px 12px;border-radius:0 6px 6px 0;font-size:13px;margin-top:12px;line-height:1.6}</style>' +
+        '<div class="fw-lab">Recommendation</div>' + (sent ? '<p class="fw-m" style="margin:4px 0 8px">' + esc(sent.when) + ' · ' + esc(sent.text.replace(/^Recommendation sent/, 'sent')) + '</p>' : (R.staff ? '<p class="fw-m" style="margin:4px 0 8px">Recommended by ' + esc(R.staff) + '</p>' : '')) +
+        '<div class="rq"><h3>' + esc(title) + '</h3><div class="rqb">' + (lines || '<p class="fw-m">' + esc((sent && sent.text) || '') + '</p>') +
+        (wk ? '<div class="rq-t"><span class="l">Weekly investment</span><span class="v">' + money(wk) + '</span></div><div class="fw-m" style="font-size:12.5px;margin-top:4px">Direct debit, paid in advance.</div>' : '') +
+        (dt ? '<div class="rq-t" style="margin-top:16px"><span class="l">Due today</span><span class="v">' + (/nothing/i.test(dt) ? 'Nothing' : money(dt)) + '</span></div>' : '') +
+        (R.promo ? '<div class="rq-n" style="border-left-color:#b4830f;background:rgba(180,131,15,.09)"><b>Promotion:</b> ' + esc(R.promo) + '</div>' : '') +
+        (R.why || R.whyNow || L['primary goal'] ? '<div class="rq-n"><b>Why:</b> ' + esc(R.why || L['primary goal'] || '') + (R.whyNow ? '<br><b>Why now:</b> ' + esc(R.whyNow) : '') + (R.timeframe ? '<br><b>Timeframe:</b> ' + esc(R.timeframe) : '') + '</div>' : '') +
+        (R.referral && /^y/i.test(R.referral) ? '<div class="rq-n" style="border-left-color:#1e6b3a;background:rgba(30,107,58,.08)">Referred by ' + esc(R.referredBy || 'a member') + '</div>' : '') +
+        (R.manual && /^y/i.test(R.manual) ? '<div class="rq-n" style="border-left-color:#8a4b12;background:rgba(138,75,18,.11)">Needs manual billing (the office sets up the payment).</div>' : '') +
+        '</div></div><div class="chips" style="margin-top:10px"><button type="button" class="chip fx-chg2">Change recommendation</button></div><p class="fw-m" style="margin:6px 0 0">Opens the recommendation they were sent, ready to change. When you send it, they get a new link and the old one stops working.</p>';
+      var cb2 = box.querySelector('.fx-chg2'); if (cb2) cb2.onclick = function () { cb2.disabled = true; cb2.textContent = 'Loading…';
+        hubAct({ kind: 'reclast', mobile: f.mobile }).then(function (r) {
+          if (r && r.ok && r.found && r.snap) { try { localStorage.setItem('ama_rec_fix', JSON.stringify({ ts: Date.now(), snap: r.snap, prevAt: r.at, prevBy: r.by })); } catch (e) {} location.href = '/recommend/'; return; }
+          cb2.disabled = false; cb2.textContent = 'Change recommendation'; alert(r && r.ok && !r.found ? 'No recommendation is saved for ' + (f.mobile || 'this mobile') + ' yet. If it was sent under another parent, open that parent.' : 'This recommendation is too old to reopen. Use Send recommendation to make a new one.');
+        }).catch(function () { cb2.disabled = false; cb2.textContent = 'Change recommendation'; }); };
+      var hubChg = b.querySelector('.fx-chg'); if (hubChg && cb2) cb2.parentNode.style.display = 'none'; // the hub's own button is already above
+      var chg = b.querySelector('.fx-chg'), need = b.querySelector('.fx-need'), nx = b.querySelector('.fx-next'), row = nx && nx.nextElementSibling;
+      if (chg && chg.parentNode && chg.parentNode.parentNode) chg.parentNode.parentNode.insertBefore(box, chg.parentNode.nextSibling); // right under Change recommendation
+      else if (row && row.parentNode) row.parentNode.insertBefore(box, row.nextSibling); // or right under the next-step buttons
+      else (need || grid).parentNode.insertBefore(box, need ? need.nextSibling : grid);
+      // a recommendation already sent while the page still says to send one (e.g. sent before the trial, or under this parent after another's trial)
+      if (nx && /send the recommendation/i.test(nx.textContent || '') && (sent || R.summary)) box.insertAdjacentHTML('afterbegin', '<p style="margin:0 0 8px;color:#8a5a00"><b>Already sent.</b> This family has been sent a recommendation, even though the next step above says to send one. Check it before sending another.</p>');
+    }
+    /* 10 Dec 2026 (Mark): the family's emails with info@, on their page (for whoever sees Email). Tap one to open it in Email. */
+    function famEmails(f, b) {
+      var em = String(f.email || '').trim(); if ((!em && !f.mobile) || !(I.email && I.email.can && I.email.can()) || b.querySelector('.fx-mail')) return;
+      var grid = b.querySelector('.fw-grid'); if (!grid) return;
+      var box = document.createElement('div'); box.className = 'fw-card fx-mail'; box.style.marginTop = '14px';
+      box.innerHTML = '<div class="fw-lab">Emails with info@</div><p class="fw-m" style="margin:6px 0">Loading\u2026</p>'; grid.parentNode.insertBefore(box, grid.nextSibling);
+      api('amaos-dash', { act: 'email', op: 'famemails', email: em, mobile: f.mobile || '' }).then(function (j) { if (j && j.email) em = j.email;
+        if (!j || !j.ok) { box.querySelector('p').textContent = (j && j.error) || 'Couldn\u2019t load the emails.'; return; }
+        if (!em) { box.querySelector('p').textContent = 'No email address on file for this family.'; return; }
+        if (!j.items.length) { box.innerHTML = '<div class="fw-lab">Emails with info@ <button type="button" class="chip" data-emto style="margin-left:8px;padding:3px 10px">Email them</button></div><p class="fw-m" style="margin:6px 0">No emails with ' + esc(em) + ' yet.</p>'; var e0 = box.querySelector('[data-emto]'); if (e0) e0.onclick = function () { if (window.AMAOS_EMAIL_TO) window.AMAOS_EMAIL_TO(em, f.title || ''); }; return; }
+        box.innerHTML = '<div class="fw-lab">Emails with info@ (' + esc(em) + ') <button type="button" class="chip" data-emto style="margin-left:8px;padding:3px 10px">Email them</button></div>' + j.items.map(function (x) { return '<div class="fw-ev" data-emt="' + esc(x.id) + '" style="cursor:pointer"><div class="fw-when">' + esc(new Date(x.at).toLocaleDateString('en-AU', { timeZone: 'Australia/Sydney', day: 'numeric', month: 'short', year: 'numeric' })) + '</div><div><b>' + esc(x.subject) + '</b>' + (x.n > 1 ? ' (' + x.n + ')' : '') + ' <span class="fw-m">' + (x.ours ? 'Last: our reply' : 'Last: from them') + ' \u2013 ' + esc(x.snippet) + '</span></div></div>'; }).join('');
+        Array.prototype.forEach.call(box.querySelectorAll('[data-emt]'), function (r) { r.onclick = function () { if (window.AMA_EMAIL) window.AMA_EMAIL.show(r.dataset.emt); osOpen('email'); }; });
+        var et = box.querySelector('[data-emto]'); if (et) et.onclick = function () { if (window.AMAOS_EMAIL_TO) window.AMAOS_EMAIL_TO(em, f.title || ''); };
+        // the same emails in the family's history, in date order (one timeline: texts, notes, holds, trials, emails)
+        var hist = Array.prototype.filter.call(b.querySelectorAll('.fw-card'), function (c) { return /Everything with this family/i.test((c.querySelector('.fw-lab') || {}).textContent || ''); })[0];
+        if (hist && !hist.querySelector('[data-emev]')) { var mon = { Jan: 0, Feb: 1, Mar: 2, Apr: 3, May: 4, Jun: 5, Jul: 6, Aug: 7, Sep: 8, Oct: 9, Nov: 10, Dec: 11 }, dt = function (t) { var m = /(\d{1,2}) ([A-Z][a-z]{2}) (\d{4})/.exec(t || ''); return m ? new Date(+m[3], mon[m[2]], +m[1]).getTime() : 0; };
+          var rows = Array.prototype.slice.call(hist.querySelectorAll('.fw-ev'));
+          j.items.forEach(function (x) { var d = document.createElement('div'); d.className = 'fw-ev'; d.dataset.emev = x.id; d.style.cursor = 'pointer';
+            d.innerHTML = '<div class="fw-when">' + esc(new Date(x.at).toLocaleDateString('en-AU', { timeZone: 'Australia/Sydney', day: 'numeric', month: 'short', year: 'numeric' })) + '</div><div><span class="fw-area">Email</span> ' + esc((x.ours ? 'Our reply: ' : 'From them: ') + x.subject) + '</div>';
+            d.onclick = function () { if (window.AMA_EMAIL) window.AMA_EMAIL.show(x.id); osOpen('email'); };
+            var before = rows.filter(function (r) { return dt((r.querySelector('.fw-when') || {}).textContent) && dt((r.querySelector('.fw-when') || {}).textContent) < x.at; })[0];
+            if (before) before.parentNode.insertBefore(d, before); else if (rows.length) rows[rows.length - 1].parentNode.insertBefore(d, rows[rows.length - 1].nextSibling); else hist.appendChild(d); }); }
+      }).catch(function () { box.querySelector('p').textContent = 'Couldn\u2019t load the emails.'; });
     }
     (function hookPolish() { var a = window.AMA_FAMILY_AFTER; if (typeof a !== 'function') return setTimeout(hookPolish, 400); if (a.__polish) return;
       var w = function (f, b) { try { a(f, b); } catch (e) {} try { famPolish(f, b); } catch (e) {} }; w.__polish = 1; w.__ff = a.__ff; w.__att = a.__att; w.__hr = a.__hr; window.AMA_FAMILY_AFTER = w;
@@ -3773,6 +4033,7 @@
     function whoAmI() {
       return sb.auth.getSession().then(function (r) {
         var s = r.data && r.data.session; if (!s) { show('stepEmail'); pkGate(); return; }
+        window.__si0 = window.__si0 || performance.now(); var siT = performance.now();
         var hdr = { Authorization: 'Bearer ' + s.access_token, apikey: C.supabaseAnonKey }; var su = getStep(); if (su) hdr['x-amaos-stepup'] = su; if (justSignedIn) { hdr['x-amaos-event'] = 'signin'; justSignedIn = false; }
         // 9 Dec 2026 (Mark): ask amaos-dash first (always running, so no start-up wait); amaos-me if that fails
         var meUrl = function (u) { return fetch(C.supabaseUrl + '/functions/v1/' + u, { method: 'POST', headers: hdr }).then(function (res) { if (res.status >= 500) throw new Error('down'); return res.json(); }); };
@@ -3780,7 +4041,7 @@
           .then(function (j) {
             if (!j.ok && j.mfa) { msg(''); return startMfa(j.passkeys || 0); }
             if (!j.ok) { msg(j.error || 'Not allowed.', 'err'); sb.auth.signOut({ scope: 'local' }); show('stepEmail'); return; }
-            idle(); $('pkAddBtn').hidden = true;
+            idle(); $('pkAddBtn').hidden = true; window.__siMe = Math.round(performance.now() - siT);
             appStart(j);
           });
       }).catch(function () { show('stepEmail'); msg('Could not reach AMA OS. Please try again.', 'err'); });
@@ -3870,6 +4131,9 @@
   <script src="curriculum.js?v=20261210-mine" defer></script>
   <script src="onb-scenes.js" defer></script>
   <script src="review.js" defer></script>
+  <script src="smsfeat.js" defer></script>
+  <script src="email.js" defer></script>
+  <script src="emailtpl.js" defer></script>
   <script src="onboarding.js" defer></script><!-- 9 Dec 2026 (Mark): Staff Onboarding --><!-- 9 Dec 2026 (Mark): instructor courses -->
   <script src="hubscreens.js" defer></script><!-- 7 Dec 2026: the hub screens AMA OS hasn't rebuilt yet (generated by scripts/hubscreens.py) -->
 </body>

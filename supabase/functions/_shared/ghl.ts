@@ -127,7 +127,7 @@ export async function trialsFromGhl(rec: { followup: Record<string, unknown>[]; 
   await pool(cids, 6, async (cid) => {
     contacts[cid] = await cached("ghl_c_" + cid, 900, async () => {
       try { const d = await ghl("/contacts/" + cid); const c = d.contact ?? d; const f: Record<string, string> = {}; (c.customFields ?? []).forEach((x: { id: string; value: string }) => { f[x.id] = x.value; });
-        return { name: [c.firstName, c.lastName].filter(Boolean).join(" ") || c.name || "Unknown", tags: (c.tags ?? []).map((t: string) => String(t).trim().toLowerCase()), kids: [f[CF.student_1], f[CF.student_2]].filter(Boolean).map(String) };
+        return { name: [c.firstName, c.lastName].filter(Boolean).join(" ") || c.name || "Unknown", tags: (c.tags ?? []).map((t: string) => String(t).trim().toLowerCase()), kids: [f[CF.student_1], f[CF.student_2]].filter(Boolean).map(String), phone: String(c.phone ?? "") };
       } catch { return null; }
     });
   });
@@ -146,13 +146,16 @@ export async function trialsFromGhl(rec: { followup: Record<string, unknown>[]; 
     const status = enrolled ? "Enrolled" : recd ? "Rec sent" : progMid(e.title ?? "") || (att === "Absent" ? "Absent" : att === "Attended" ? "Attended" : att === "Rebooked" ? "Rebooked" : past ? "No update" : "");
     return { t, id: e.id, cid: e.contactId ?? "", src: src[e.id] ?? "online", day: dayText(t), time: timeText(t), loc,
       who: kids.length ? kids.join(" & ") : short(c?.name ?? "") + " (parent)", cls: (e as Ev & { cls: string }).cls, num: e.contactId ? num(e.contactId, ymd(t)) : "", past: t < now, status, promo: promo(c ?? null),
+      mob: String((c as { phone?: string } | null)?.phone ?? (row ? row["Mobile"] ?? "" : "")).replace(/\D/g, "").slice(-9), // 10 Dec 2026: tap a name to open the family
       att, rec: row ? String(row["Recommendation sent"] ?? "") : "", kidsFull: full.join(" & "), parent: c?.name ?? "" }; // 7 Dec 2026: full names for AMA OS's own trial records
   });
   // Walk-ins: recommendations logged with no trial booked (event IDs start with W), as on the hub.
   Object.values(fu).forEach((r) => { const id = String(r["Event ID"]); if (id.charAt(0) !== "W") return;
     const at = new Date(String(r["Reported at"] || r["Trial date"] || "")).getTime(); if (!at || at < showFrom || at >= showTo) return;
     const wcid = String(r["Contact ID"] ?? "");
-    trials.push({ t: at, id, cid: wcid, src: "", day: dayText(at), time: timeText(at), loc: String(r["Location"] ?? ""), who: String(r["Child"] || r["Parent"] || ""), cls: "Walk-in (no trial booked)", num: wcid ? num(wcid, ymd(at)) : "", past: true,
+    trials.push({ t: at, id, cid: wcid, src: "", day: dayText(at), time: timeText(at), loc: String(r["Location"] ?? ""), who: String(r["Child"] || r["Parent"] || ""), mob: String(r["Mobile"] ?? "").replace(/\D/g, "").slice(-9), cls: (() => { const ch = String(r["Child"] ?? "").toLowerCase().split(" — ")[0].trim(); // 10 Dec 2026: a recommendation after an earlier trial (logged under other parent details) says so
+      const tr = ch ? Object.values(fu).find((x) => String(x["Event ID"] ?? "").charAt(0) !== "W" && String(x["Child"] ?? "").toLowerCase().trim() === ch) : undefined;
+      return tr ? "Recommendation after their trial on " + String(tr["Trial date"] ?? "").slice(0, 10) + (String(tr["Mobile"] ?? "").replace(/\D/g, "").slice(-9) !== String(r["Mobile"] ?? "").replace(/\D/g, "").slice(-9) ? " (sent under different parent details)" : "") : ""; })() || "Recommendation only, no trial booked" + (String(r["Reported by"] ?? "").trim() ? " (sent by " + String(r["Reported by"]).trim().split(" ")[0] + ")" : ""), num: wcid ? num(wcid, ymd(at)) : "", past: true,
       status: rec.enrolledCids.has(String(r["Contact ID"] ?? "")) ? "Enrolled" : "Rec sent", walkin: true } as never); });
   return trials.sort((a, b) => a.t - b.t);
 }

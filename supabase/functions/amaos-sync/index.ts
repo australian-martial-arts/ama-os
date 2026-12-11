@@ -5,6 +5,7 @@
 import { sha256, sql } from "../_shared/amaos.ts";
 
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { "content-type": "application/json" } });
+const STAFF_PUSH_ON = false; // 10 Dec 2026: true = staff alerts (new enquiry, later starts) go as AMA OS alerts to people with alerts on
 const SECRET = /pin|password|passcode|token|secret|api.?key|card|bsb|account.?number/i;
 const FULL = ["mark", "sarah", "hakan", "ridvan", "tate"]; // 8 Dec 2026 (Mark): Tate has full access to everything in AMA OS
 const PREVIEW = ["mark", "sarah", "hakan", "ridvan", "busra", "laurie", "bianca", "mady", "tate"];
@@ -19,6 +20,7 @@ function mapRole(name: string, hubRole: string) {
 }
 
 Deno.serve(async (req) => {
+  if (req.method === "GET" && new URL(req.url).searchParams.get("gmail") === "cb") { const G = await import("../_shared/gmail.ts"); return await G.gmailCallback(new URL(req.url)); } // 10 Dec 2026: Google sends Mark back here after he connects info@ (no AMA OS sign-in on this hop; the link is signed)
   if (req.method !== "POST") return json({ ok: false, error: "POST only." }, 405);
   // 7 Dec 2026 (Mark): hub code backup from the hub editor page (plain-text post, so no browser pre-check). Checked against the backup code's SHA-256.
   if (new URL(req.url).searchParams.get("backup") === "1") {
@@ -49,6 +51,8 @@ Deno.serve(async (req) => {
         const items = list.filter((x) => x.school !== e.school).concat([{ school: String(e.school), text: String(e.text).slice(0, 1500), at: new Date().toISOString() } as never]);
         await sql`insert into ama_os.cache (key, data, at) values (${k}, ${sql.json({ items } as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`;
       } }
+    // 10 Dec 2026 (Mark): staff alerts the hub used to text (tag "staff-..."): pushed only once Mark has OK'd it; until then the hub texts everyone as before.
+    if (nb.notify && String(nb.notify.tag ?? "").startsWith("staff-") && !STAFF_PUSH_ON) return json({ ok: true, sent: [], none: nb.notify.to ?? [], off: true });
     if (nb.notify) { const { notify } = await import("../_shared/push.ts"); return json(await notify(nb.notify.to ?? [], { title: String(nb.notify.title ?? "AMA"), body: String(nb.notify.body ?? ""), url: nb.notify.url, tag: nb.notify.tag })); }
     // 7 Dec 2026 (Mark): the hub collects changes made natively in AMA OS and writes them into its sheets (oldest first).
     if (b.outbox === "take") {
@@ -71,6 +75,8 @@ Deno.serve(async (req) => {
       return { key: String(r.key).slice(0, 200), data: d };
     });
 
+    // 10 Dec 2026: the tab's column order, as the hub sent it (each row sends its filled cells in sheet order).
+    const cols: string[] = []; for (const r of clean) { let prev = -1; for (const k of Object.keys(r.data)) { let i = cols.indexOf(k); if (i < 0) { cols.splice(prev + 1, 0, k); i = prev + 1; } prev = i; } } // a column missing from earlier rows goes in after the one before it
     let staff = 0;
     await sql.begin(async (tx) => {
       await tx`delete from ama_os.mirror where source = ${source}`;
@@ -102,8 +108,11 @@ Deno.serve(async (req) => {
       }
       // 26 Nov 2026: hub tabs for the critical flows also go into AMA OS's own record tables (hub rows only; AMA OS's own rows are never overwritten).
       const imp = await tx`select ama_os.import_mirror(${source}) as n`;
-      await tx`insert into ama_os.mirror_runs (source, rows, note) values (${source}, ${clean.length}, ${[staff ? staff + " staff" : "", imp[0].n ? imp[0].n + " records" : ""].filter(Boolean).join(", ") || null})`;
+      await tx`insert into ama_os.mirror_runs (source, rows, cols, note) values (${source}, ${clean.length}, ${cols}, ${[staff ? staff + " staff" : "", imp[0].n ? imp[0].n + " records" : ""].filter(Boolean).join(", ") || null})`;
     });
+    // 11 Dec 2026: a change to a hold made in the hub (a YES/NO text reply, its signing page) gets its texts and emails from AMA OS straight away
+    if (source === "Holds" || source === "Cancellations") { const p = (source === "Holds" ? import("../_shared/holdflow.ts").then((H) => H.holdTick()) : import("../_shared/cxflow.ts").then((C) => C.cxTick())).catch((e) => console.log("flow " + e));
+      const rt = (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime; if (rt) rt.waitUntil(p); }
     return json({ ok: true, source, rows: clean.length, staff });
   } catch (e) {
     return json({ ok: false, error: String((e as Error).message ?? e).slice(0, 300) }, 500);
