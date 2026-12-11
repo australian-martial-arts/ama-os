@@ -430,4 +430,20 @@ body{background:#eceee8 !important}
   window.__amaOsReady.then(function () { setTimeout(function () {
     set('why', [ff.whyCat, ff.why].filter(Boolean).join(' - ')); set('whynow', ff.whyNow); set('score', String(ff.score || '').replace(/\D.*$/, '')); set('tf', ff.tf); set('dm', ff.dm);
   }, 900); }).catch(function () {});
+})();</script><script>/* 11 Dec 2026 (Mark): the referral. Filled in from the trial's fact finding ("Referred by"), and a lookup of AMA members as you type. */
+(function () {
+  var ref = ''; try { var ff = JSON.parse(sessionStorage.getItem('ama_rec_ref') || 'null'); if (ff && Date.now() - ff.ts < 18e5) ref = String(ff.ref || '').trim(); } catch (e) {}
+  var wait = function (fn, n) { var e = document.getElementById('refName'), y = document.getElementById('refYN'); if (e && y) return fn(e, y); if ((n || 0) < 80) setTimeout(function () { wait(fn, (n || 0) + 1); }, 250); };
+  window.__amaOsReady.then(function () { wait(function (inp, yn) {
+    if (ref && !/^(no|none|n\/a|na|-)$/i.test(ref) && !inp.value) { yn.value = 'Yes'; yn.dispatchEvent(new Event('change', { bubbles: true })); inp.value = ref; inp.dispatchEvent(new Event('input', { bubbles: true })); }
+    var dl = document.createElement('datalist'); dl.id = 'amaRefList'; document.body.appendChild(dl); inp.setAttribute('list', 'amaRefList'); inp.setAttribute('autocomplete', 'off');
+    var hint = document.createElement('div'); hint.style.cssText = 'font-size:12px;color:#5a6b62;margin-top:4px'; hint.textContent = 'Start typing a member’s name to look them up.'; inp.parentNode.appendChild(hint);
+    var t = 0, last = '';
+    inp.addEventListener('input', function () { var q = inp.value.trim(); clearTimeout(t); if (q.length < 3 || q === last) return;
+      t = setTimeout(function () { last = q; window.AMA_HUB_POST({ kind: 'famsearch', q: q }).then(function (r) {
+        var names = []; ((r && r.items) || []).forEach(function (f) { (f.names || []).forEach(function (n) { if (n && n.toLowerCase().indexOf(q.toLowerCase().split(' ')[0]) > -1 && names.indexOf(n) < 0) names.push(n); }); });
+        dl.innerHTML = names.slice(0, 12).map(function (n) { return '<option value="' + String(n).replace(/"/g, '&quot;') + '">'; }).join('');
+        hint.textContent = names.length ? names.length + ' match' + (names.length === 1 ? '' : 'es') + ': pick one from the list.' : 'No AMA family found with that name. Check the spelling.';
+      }).catch(function () {}); }, 350); });
+  }); }).catch(function () {});
 })();</script></body></html>
