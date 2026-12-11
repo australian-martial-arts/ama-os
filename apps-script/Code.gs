@@ -7995,7 +7995,7 @@ const CHASE = {
   confirmOn: true, enrolWf: '774bd710-c102-491a-a296-48630386897c', // 'Enrolment 2026 - 3. Enrolled' (same as the office's EFC payment confirmed link)
   fixStageOn: true, enrolledStage: /^enrolled/i, morningText: true, owners: ['Bianca', 'Mady'],
   from: new Date(2026, 9, 25), // families recommended before this are the catch-up backlog
-  joinUrl: 'https://train.australianmartialarts.com.au/join-page', // GHL custom value "Joining Page URL"
+  joinUrl: 'https://ama-os.train-ama.com/join/', /* 11 Dec 2026 (Mark): the AMA OS joining form (was the GHL join-page) */ // GHL custom value "Joining Page URL"
   // GHL contact custom field ids (the API token cannot list fields, so these are fixed here)
   f: { params: 'LwJWZtNU9EL1Iqy9x8HI', school: 'xM7ipPRLADGnUba0UWYP', members: 'dnzz95LxLHj3ks8rt25I', staff: '4Kju42sAiEeqIz7NOTOT', weekly: 'QMD6qJroUahqukBeNrGc', dob1: 'UUs0AXBey0dweoqtL6bq' },
   headers: ['Opportunity ID', 'Contact ID', 'Family', 'Mobile', 'Recommended at', 'School', 'Students', 'Recommended by',
