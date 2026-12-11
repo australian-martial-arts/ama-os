@@ -330,6 +330,10 @@ Deno.serve(async (req) => {
         out.forEach((k) => Object.assign(k, fam.kid[k.id] ?? {}));
         const idm = await sql`select member_id, steps, passed from ama_os.mh_idm where status = 'active' and member_id = any(${out.map((k) => k.id)})`.catch(() => []);
         out.forEach((k) => { const r = idm.find((x) => s(x.member_id) === k.id); if (r) Object.assign(k, { idm: idmWhere(r) }); });
+        { // 12 Dec 2026 (Tate): grading and Black Belt Club invites from the Toolkit, under each child (with the Toolkit's own booking link)
+          const { familyInvites } = await import("../_shared/invites.ts"), inv = await familyInvites(kids[0]["Mobile"], out.map((k) => k.id));
+          out.forEach((k) => { const g = inv.grading.filter((x) => s(x.member).toLowerCase() === k.id.toLowerCase()), c = inv.bbc.filter((x) => s(x.member).toLowerCase() === k.id.toLowerCase());
+            if (g.length || c.length) Object.assign(k, { invites: { grading: g, bbc: c } }); }); }
         return json({ ok: true, view, family: s(kids[0]["Parent"]) || s(S.family), mobile: s(kids[0]["Mobile"]), email: s(kids[0]["Email"]), kids: out, wallet, rewards: cfg.on ? cfg.rewards : [], starsOn: cfg.on, pvOnline: PV_ONLINE || set.testers.includes(fk), today: ymdNow(),
           docs: fam.docs, notices: fam.notices, oaths: fam.oaths, requests: fam.requests, absReasons: ABS_REASONS });
       }

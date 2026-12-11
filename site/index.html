@@ -109,6 +109,11 @@
     .fr-v2 .fr-kids { display: flex; flex-wrap: wrap; gap: 4px; } .fr-v2 .fr-kids i { font-style: normal; font-size: 12.5px; padding: 1px 8px; border-radius: 99px; background: var(--panel-2); border: 1px solid var(--line); color: var(--ink-2); }
     .fr-v2 .fr-tag { flex: none; font-size: 11.5px; font-weight: 700; padding: 2px 9px; border-radius: 99px; border: 1px solid var(--line-2); color: var(--ink-3); }
     .fr-v2 .fr-tag.mem { background: #e5f4ea; border-color: #b9dfc6; color: #14592d; } :root[data-theme="dark"] .fr-v2 .fr-tag.mem { background: #16301f; border-color: #24503a; color: #9be7a8; }
+    #famWrap .fx-inv .inv-r { display: flex; gap: 12px; align-items: flex-start; padding: 10px 0; border-top: 1px solid var(--line); } #famWrap .fx-inv .inv-r > div { flex: 1; min-width: 0; }
+    #famWrap .fx-inv .inv-r p { margin: 2px 0 0; font-size: 13.5px; color: var(--ink-2); } #famWrap .fx-inv .inv-s { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; font-size: 13px; font-weight: 600; white-space: nowrap; }
+    #famWrap .fx-inv .inv-t { flex: none; font-size: 11.5px; font-weight: 700; padding: 3px 9px; border-radius: 99px; background: var(--warn-bg); border: 1px solid var(--warn-line); color: var(--gold-ink); }
+    #famWrap .fx-inv .inv-t.ok { background: #e5f4ea; border-color: #b9dfc6; color: #14592d; } #famWrap .fx-inv .inv-t.no { background: var(--hot-bg); border-color: var(--hot-line); color: var(--err); }
+    #famWrap .fv-chip.fvc-inv { background: var(--warn-bg); border-color: var(--warn-line); color: var(--gold-ink); }
     /* 11 Dec 2026 (Tate): the family page, redone (famLayout) */
     #famWrap .fv { display: flex; flex-direction: column; gap: 14px; margin-top: 4px; }
     #famWrap .fv-hero { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; align-items: start; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 18px; }
@@ -4284,9 +4289,28 @@
           c.querySelector('.fw-lab').insertAdjacentElement('afterend', bar); c.appendChild(more); draw();
         }
       });
-      [famEmails, famRec, famMemberOnly, famChange, famHoldBtn, famCxBtn].forEach(function (fn) { try { fn(f, b); } catch (e) { try { console.log('family add-on: ' + e); } catch (e2) {} } }); setTimeout(function () { var x = b.querySelector('.fx-rec'), c = b.querySelector('.fx-chg'); if (!b.querySelector('.fv') && x && c && c.parentNode && x.previousSibling !== c.parentNode) c.parentNode.parentNode.insertBefore(x, c.parentNode.nextSibling); }, 900);
+      [famEmails, famRec, famMemberOnly, famChange, famHoldBtn, famCxBtn, famInvites].forEach(function (fn) { try { fn(f, b); } catch (e) { try { console.log('family add-on: ' + e); } catch (e2) {} } }); setTimeout(function () { var x = b.querySelector('.fx-rec'), c = b.querySelector('.fx-chg'); if (!b.querySelector('.fv') && x && c && c.parentNode && x.previousSibling !== c.parentNode) c.parentNode.parentNode.insertBefore(x, c.parentNode.nextSibling); }, 900);
       try { famLayout(f, b); } catch (e) { try { console.log('family layout: ' + e); } catch (e2) {} }
     }
+    /* 12 Dec 2026 (Tate): grading and Black Belt Club invites from the Toolkit (who was invited, booked, paid, the result). Read only:
+       the Toolkit sends the texts; the booking link here is the same one it sent, to copy for a family who lost it. */
+    function famInvDate(d, t) { if (!d) return ''; var x = new Date(String(d).slice(0, 10) + 'T12:00:00'), s = x.toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short' });
+      if (t) { var m = /^(\d{1,2}):(\d{2})/.exec(t); if (m) s += ', ' + ((+m[1] % 12) || 12) + (m[2] !== '00' ? ':' + m[2] : '') + (+m[1] < 12 ? 'am' : 'pm'); } return s; }
+    function famInvites(f, b) {
+      if (!famV2On()) return; // preview with the new family page first (Mark's rule)
+      var inv = f.invites || {}, g = inv.grading || [], c = inv.bbc || []; if ((!g.length && !c.length) || b.querySelector('.fx-inv')) return;
+      var grid = b.querySelector('.fw-grid'), box = document.createElement('div'); box.className = 'fw-card fx-inv'; box.style.marginTop = '14px';
+      var row = function (tag, who, what, st, link, cls) { return '<div class="inv-r"><span class="inv-t ' + cls + '">' + tag + '</span><div><b>' + esc(who) + '</b><p>' + esc(what) + '</p></div><span class="inv-s">' + esc(st) +
+        (link ? '<button type="button" class="chip" data-invcopy="' + esc(link) + '">Copy link</button>' : '') + '</span></div>'; };
+      box.innerHTML = '<div class="fw-lab">Gradings and Black Belt Club</div>' +
+        g.map(function (x) { return row(x.bb ? 'Black belt grading' : 'Grading', x.name, [x.from && x.to ? x.from + ' to ' + x.to : x.to, famInvDate(x.date, x.time), x.where].filter(Boolean).join(' \u00b7 '), x.status, x.link, /paid|result/i.test(x.status) ? 'ok' : /can/i.test(x.status) ? 'no' : ''); }).join('') +
+        c.map(function (x) { return row('Black Belt Club', x.name, 'Invited ' + famInvDate(x.started) + (x.signed ? ' \u00b7 signed ' + famInvDate(x.signed) : ''), x.label, x.link, x.status === 'active' ? '' : 'ok'); }).join('') +
+        '<p class="fw-m" style="margin:8px 0 0;font-size:12.5px">From the Toolkit. The Toolkit sends the invites and reminders.</p>';
+      Array.prototype.forEach.call(box.querySelectorAll('[data-invcopy]'), function (x) { x.onclick = function () { var u = x.dataset.invcopy;
+        (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(function () { x.textContent = 'Copied'; }, function () { prompt('The family\u2019s link', u); }); }; });
+      if (grid) grid.parentNode.insertBefore(box, grid); else b.appendChild(box);
+      var need = b.querySelector('.fx-need'), now = Date.now(), todo = g.filter(function (x) { return x.link && new Date(String(x.date) + 'T23:59:00').getTime() >= now; });
+      if (todo.length && need) need.insertAdjacentHTML('beforeend', todo.map(function (x) { return '<div class="fx-need-row"><span class="fw-area">Grading</span> ' + esc(x.name) + ' invited to grade ' + esc(famInvDate(x.date, x.time)) + ', not booked yet</div>'; }).join('')); }
     /* 11 Dec 2026 (Tate): the family page, redone. A clear header (who, school, status, how to reach them), the quick facts, the actions
        (hold, cancel, change) in one place, then tabs: Overview, History, Messages, Attendance, Documents. Every hub add-on keeps working:
        their boxes are moved into the tabs, not redrawn. Preview first (Mark's rule): FAMV2_PREVIEW only; for all staff set FAMV2_ALL true. */
@@ -4303,6 +4327,8 @@
       (f.events || []).forEach(function (e) { if (!e.t || now - e.t > 120 * 864e5) return; var st = ((/\(([^)]+)\)/.exec(e.text || '') || [])[1] || '');
         if (e.area === 'Hold' && !seen.h && /^Hold /.test(e.text || '') && !/declined|withdrawn|cancel/i.test(st)) { var to = fvDt(String(e.text).split(' to ')[1]); if (!to || to >= now - 864e5) { seen.h = 1; out.push(['hold', to && to > now && /approved|active|on hold|signed/i.test(st + ' ') ? 'On hold until ' + new Date(to).toLocaleDateString('en-AU', { day: 'numeric', month: 'short' }) : 'Hold' + (st ? ': ' + st : '')]); } }
         if (e.area === 'Cancel' && !seen.c && /^Cancellation /.test(e.text || '')) { seen.c = 1; if (/saved|stayed/i.test(st)) out.push(['saved', 'Saved from cancelling']); else if (!/withdrawn|declined|closed/i.test(st)) out.push(['cx', 'Cancelling' + (st ? ': ' + st : '')]); } });
+      ((f.invites || {}).grading || []).filter(function (x) { return x.date && new Date(String(x.date) + 'T23:59:00').getTime() >= now; }).slice(0, 2).forEach(function (x) { out.push(['inv', (x.bb ? 'Black belt grading ' : 'Grading ') + famInvDate(x.date) + ': ' + (x.paid ? 'paid' : x.booked ? 'booked' : x.cantMake ? 'can\u2019t make it' : 'invited')]); });
+      ((f.invites || {}).bbc || []).filter(function (x) { return x.status !== 'done'; }).slice(0, 1).forEach(function (x) { out.push(['inv', 'Black Belt Club: ' + (x.status === 'signed' ? 'signed up' : 'invited')]); });
       out.unshift(mem ? ['mem', 'Member'] : (f.trials || []).length || kids.some(function (x) { return x.trial; }) ? ['trial', 'Trial family'] : ['lead', 'Enquiry']);
       return { list: out, member: mem }; }
     function fvMove(panel, el) { if (el && el.parentNode !== panel) panel.appendChild(el); }
@@ -4358,6 +4384,7 @@
       var need = b.querySelector('.fx-need'); if (need && need.parentNode !== ov) ov.insertBefore(need, ov.firstChild);
       var nx = b.querySelector('.fx-next'), acts = b.querySelector('.fx-acts');
       if (nx && !nx.closest('.fv-next')) { var nc = document.createElement('div'); nc.className = 'fv-card fv-next'; nc.innerHTML = '<h3>Next step</h3>'; nc.appendChild(nx); if (acts) nc.appendChild(acts); ov.insertBefore(nc, fv.__kids); }
+      var inv = b.querySelector('.fx-inv'); if (inv && inv.parentNode !== ov) ov.insertBefore(inv, fv.__kids.nextSibling);
       [b.querySelector('.fx-mc'), b.querySelector('.fx-rec'), b.querySelector('.fx-ff'), b.querySelector('.fx-note')].forEach(function (x) { if (x && !ov.contains(x)) ov.appendChild(x); });
       var oldKids = card(/^Students$/); if (oldKids) oldKids.remove();
       fvMove(P('hist'), card(/Everything with this family/i)); fvMove(P('msg'), card(/texts and emails/i)); fvMove(P('msg'), b.querySelector('.fx-mail'));
