@@ -6,7 +6,7 @@
   var ON_FOR = ['mark'];
   (window.__amaOsReady || Promise.resolve()).then(function () {
     var who = ''; try { who = String((JSON.parse(localStorage.getItem('amaHubSession') || 'null') || {}).name || '').trim().split(/\s+/)[0].toLowerCase(); } catch (e) {}
-    if (ON_FOR.indexOf(who) < 0 && ON_FOR.indexOf('*') < 0) return;
+    if (ON_FOR.indexOf(who) < 0 && ON_FOR.indexOf('*') < 0 && !(function () { try { return !!(JSON.parse(localStorage.getItem('amaHubSession') || 'null') || {}).mgmt; } catch (e) { return false; } })()) return;
     function count() {
       var n = 0; [].forEach.call(document.querySelectorAll('.amaAdjA'), function (a) { var v = parseFloat(a.value); if (!isNaN(v) && v !== 0) n++; });
       var sp = document.getElementById('spOn'); if (sp && sp.checked) n++; return n;

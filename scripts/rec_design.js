@@ -7,7 +7,7 @@
 (function () {
   var ON_FOR = ['mark', 'tate'];
   (window.__amaOsReady || Promise.resolve()).then(function () { var who = ''; try { who = String((JSON.parse(localStorage.getItem('amaHubSession') || 'null') || {}).name || '').trim().split(/\s+/)[0].toLowerCase(); } catch (e) {}
-  if (ON_FOR.indexOf(who) < 0 && ON_FOR.indexOf('*') < 0) return;
+  if (ON_FOR.indexOf(who) < 0 && ON_FOR.indexOf('*') < 0 && !(function () { try { return !!(JSON.parse(localStorage.getItem('amaHubSession') || 'null') || {}).mgmt; } catch (e) { return false; } })()) return;
   var G = '#00563A', Y = '#FAEC1E';
   var css = document.createElement('style');
   css.textContent =

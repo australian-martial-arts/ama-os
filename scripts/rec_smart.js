@@ -3,10 +3,10 @@
    very keen teen or adult. 1 Per Week stays available but sits last, marked not recommended, and needs a reason (added to the notes).
    Staff can always change the pick; once they do, the tool stops changing it. Prices, EFC links and promotions are untouched. */
 (function () {
-  // Preview on Mark's and Tate's logins first (Mark's rule for anything staff will see); add names here to switch it on for others
+  // 11 Dec 2026 (Mark): open to every manager and owner (mgmt flag); preview was Mark's and Tate's logins first (Mark's rule for anything staff will see); add names here to switch it on for others
   var ON_FOR = ['mark', 'tate'];
   (window.__amaOsReady || Promise.resolve()).then(function () { var who = ''; try { who = String((JSON.parse(localStorage.getItem('amaHubSession') || 'null') || {}).name || '').trim().split(/\s+/)[0].toLowerCase(); } catch (e) {}
-  if (ON_FOR.indexOf(who) < 0 && ON_FOR.indexOf('*') < 0) return;
+  if (ON_FOR.indexOf(who) < 0 && ON_FOR.indexOf('*') < 0 && !(function () { try { return !!(JSON.parse(localStorage.getItem('amaHubSession') || 'null') || {}).mgmt; } catch (e) { return false; } })()) return;
   var CLASSES = { W: '1 class a week', K: '2 classes a week', G: '3 classes a week', P: '4 classes a week', U: 'unlimited classes' };
   var STRONG = /\b(confiden|bull|focus|disciplin|fitness|weight|anxi|self[ -]?defen|behavio|adhd|autis|social|respect|resilien|energy|health|stress|strong)\w*/i;
   var $ = function (id) { return document.getElementById(id); };

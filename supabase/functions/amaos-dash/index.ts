@@ -1229,7 +1229,7 @@ Deno.serve(async (req) => {
       }
       // 11 Dec 2026 (Mark): the After-trial check screen runs in AMA OS itself (list from AMA OS's own GHL trial copy, save as above), so staff
       // who only use AMA OS (Martyn, Oscar) never need the hub. Mark and Tate first; everyone else once Mark has checked it.
-      if ((kind === "check" || kind === "checksave") && (HUB_PREVIEW.includes(me.first) || !!PROGRAM_ONLY[me.first])) {
+      if ((kind === "check" || kind === "checksave") && (HUB_PREVIEW.includes(me.first) || !!PROGRAM_ONLY[me.first] || can(me, "mgmt") || me.role === "owner")) { // 11 Dec 2026: managers and owners too (Mark)
         if (kind === "checksave") return await checkSaveNow({ id: String(body.id ?? ""), attended: String(body.attended ?? ""), rec: body.rec == null ? null : String(body.rec), notes: body.notes == null ? null : String(body.notes) });
         return json(programOnly(me.first, kind, await checkDayNative(String(body.loc ?? ""), String(body.date ?? ""))));
       }

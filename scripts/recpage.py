@@ -84,7 +84,7 @@ boot = r'''<div id="amaOsWait">Loading…</div>
     var first = String(me.name).trim().split(/\s+/)[0].toLowerCase();
     if (!me.recOn) { document.getElementById('amaOsWait').innerHTML = 'The recommendation tool in AMA OS is not switched on for you yet. Keep using the hub one for now.<br><br><a href="/">Back to AMA OS</a>'; throw new Error('off'); }
     // the page code reads the signed-in name from the hub session (special rates for Mark, Sarah and Busra; who recommended)
-    try { localStorage.setItem('amaHubSession', JSON.stringify({ name: me.name, token: 'amaos', exp: Date.now() + 12 * 3600e3 })); } catch (e) {}
+    try { localStorage.setItem('amaHubSession', JSON.stringify({ name: me.name, token: 'amaos', exp: Date.now() + 12 * 3600e3, mgmt: me.role === 'owner' || (me.perms || []).indexOf('mgmt') >= 0 || (me.perms || []).indexOf('admin') >= 0 })); } catch (e) {}
     document.getElementById('amaOsWho').textContent = me.name;
     document.getElementById('amaOsWait').hidden = true; document.getElementById('amaOsApp').hidden = false;
     var st = document.getElementById('staff'); if (st && st.tagName === 'SELECT') { var f = String(me.name).split(' ')[0]; [].some.call(st.options, function (o) { if (o.value.split(' ')[0].toLowerCase() === f.toLowerCase()) { st.value = o.value; return true; } }); }
@@ -102,6 +102,10 @@ REF_SNIP = '<script>' + (ROOT / 'scripts/rec_ref.js').read_text() + '</script>' 
 MGMT_SNIP = '<script>' + (ROOT / 'scripts/rec_mgmt.js').read_text() + '</script>'  # 11 Dec 2026: management fee boxes in one folded panel
 SMART_SNIP = '<script>' + (ROOT / 'scripts/rec_smart.js').read_text() + '</script>'  # 11 Dec 2026: smart recommendations (Gold / Kickstarter; 1 Per Week last, with a reason)
 DESIGN_SNIP = '<script>' + (ROOT / 'scripts/rec_design.js').read_text() + '</script>'  # 11 Dec 2026: the new design (cards, running offer, Show the family)
+# 11 Dec 2026 (Mark): every manager and owner can adjust fees (was Mark, Sarah and Busra by name)
+_m = "var MGMT = /^(mark|sarah|busra)\\\\b/i.test(me);"
+assert _m in run, "MGMT line not found"
+run = run.replace(_m, "var MGMT = /^(mark|sarah|busra)\\\\b/i.test(me) || !!(ss && ss.mgmt);")
 out = head + boot + run + FF_SNIP + REF_SNIP + SMART_SNIP + MGMT_SNIP + DESIGN_SNIP + '</body></html>'
 (ROOT / 'site/recommend/index.html').write_text(out)
 print('site/recommend/index.html', len(out), 'bytes,', len(blocks), 'page blocks')
