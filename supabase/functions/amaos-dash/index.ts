@@ -975,7 +975,7 @@ Deno.serve(async (req) => {
           const H = hub as Record<string, any>, O = os as Record<string, any>, diffs: Record<string, unknown> = {};
           const flat = (x: unknown, pre: string, out: Record<string, unknown>) => { if (x && typeof x === "object") Object.entries(x as Record<string, unknown>).forEach(([k2, v]) => flat(v, pre ? pre + "." + k2 : k2, out)); else out[pre] = x; return out; };
           const cmp = (name: string, a: unknown, b: unknown) => { const fa = flat(a, "", {}), fb = flat(b, "", {}); const ks = new Set([...Object.keys(fa), ...Object.keys(fb)]); const d: Record<string, unknown> = {}; let same = 0;
-            ks.forEach((k2) => { if (/^(campaigns|chase|referrals)/.test(k2)) return; if (JSON.stringify(fa[k2]) === JSON.stringify(fb[k2])) same++; else d[k2] = [fa[k2], fb[k2]]; }); /* those three still come from the hub */ diffs[name] = { same, diff: Object.keys(d).length, first: Object.fromEntries(Object.entries(d).slice(0, Number(body.n ?? 25))) }; };
+            ks.forEach((k2) => { if (/^campaigns/.test(k2)) return; if (JSON.stringify(fa[k2]) === JSON.stringify(fb[k2])) same++; else d[k2] = [fa[k2], fb[k2]]; }); /* those three still come from the hub */ diffs[name] = { same, diff: Object.keys(d).length, first: Object.fromEntries(Object.entries(d).slice(0, Number(body.n ?? 25))) }; };
           ["7", "30", "90"].forEach((n) => { cmp("periods." + n, O.periods?.[n], H.periods?.[n]); cmp("prev." + n, O.prev?.[n], H.prev?.[n]); });
           cmp("lastWeek", O.lastWeek, H.lastWeek); cmp("trend", O.trend, H.trend); cmp("monthList", O.monthList, H.monthList);
           const snapKeys = Object.keys(O.snapshot ?? {}); cmp("snapshot", O.snapshot, Object.fromEntries(snapKeys.map((k2) => [k2, (H.snapshot ?? {})[k2]])));
@@ -1260,7 +1260,7 @@ Deno.serve(async (req) => {
         const M = await import("../_shared/mgmtbuild.ts");
         const G = await import("../_shared/ghl.ts"), [nat, hub] = await Promise.all([body.fresh ? M.mgmtNative() : G.cached("mgmt_native_v1", 300, () => M.mgmtNative()), hubCall(me.name, String(me.login ?? ""), { kind: "mgmt", fresh: !!body.fresh })]) as [Record<string, any>, Record<string, any>];
         if (!hub || !hub.ok || hub.noMoney) return json(hub);
-        const keep = (h: Record<string, any> | undefined, n: Record<string, any>) => ({ ...n, campaigns: h?.campaigns, chase: h?.chase, referrals: h?.referrals });
+        const keep = (h: Record<string, any> | undefined, n: Record<string, any>) => ({ ...n, campaigns: h?.campaigns, chase: n.chase ?? h?.chase, referrals: n.referrals ?? h?.referrals });
         const periods: Record<string, unknown> = {}; ["7", "30", "90"].forEach((k2) => { periods[k2] = keep(hub.periods?.[k2], nat.periods[k2]); });
         return json({ ...hub, periods, prev: nat.prev, lastWeek: { ...keep(hub.lastWeek, nat.lastWeek) }, trend: nat.trend, snapshot: { ...hub.snapshot, ...nat.snapshot },
           notes: [...(hub.notes ?? []), ...nat.notes], generated: nat.generated, generatedText: nat.generatedText, cached: false, native: true });

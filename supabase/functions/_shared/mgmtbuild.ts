@@ -280,6 +280,49 @@ export async function mgmtNative(weekKey?: string) {
   const trend = [];
   for (let w = 11; w >= 0; w--) { const b = today + DAY - w * 7 * DAY, a = b - 7 * DAY, p = period(a, b, false);
     trend.push({ label: dMMM(a), enquiries: p.enquiries, booked: p.trialsBooked, trials: p.trialFamilies, attended: p.attended, enrolled: p.enrolStudents, cancelled: p.cancelStudents, net: p.net, saves: p.saves, newWeekly: p.newWeekly, lostWeekly: p.lostWeekly }); }
+  // ---- Student numbers (hub hubDashboard_): each school's EFC count on the Student counts tab, plus enrolments and less cancellations since
+  const fmtD = (ms: number) => fmt(ms, { day: "numeric", month: "short", year: "numeric" }).replace("Sept", "Sep");
+  let students: number | null = null; const studentsByLoc: { loc: string; n: number | null }[] = []; let studentsAsOf = "";
+  try {
+    const cnt = await tab("Student counts", "_row"), enAll = await tab("Enrolments", "_row"), cxAll = await tab("Cancellations", "_row");
+    const key = (r: Row) => { const mm = m9(r["Mobile"]), n = s(r["Student name"]).toLowerCase().split(/\s+/)[0]; return mm.length === 9 && n ? mm + "|" + n : ""; };
+    const best: Record<string, { i: number; full: number }> = {}; enAll.forEach((r, i) => { const k = key(r); if (!k) return; const full = s(r["Package"]) ? 1 : 0; if (!best[k] || full > best[k].full) best[k] = { i, full }; });
+    const enL = enAll.filter((r, i) => { const k = key(r); return !k || best[k].i === i; }).map((r) => ({ d: when(r["Enrolled date"]), loc: s(r["Location"]), nm: r["Student name"] })).filter((e) => e.d && LOCS.includes(e.loc) && !isTest(e.nm));
+    const cxL: { d: number; loc: string }[] = [];
+    cxAll.forEach((r) => { if (isTest(r["Account holder"])) return; const st = s(r["Status"]); if (/withdrawn|saved|stayed|^duplicate/i.test(st)) return; const d = when(r["Logged at"]), loc = s(r["Trains at"]); if (!d || !LOCS.includes(loc)) return;
+      const n = Number(r["Student count"]) || 1; for (let k = 0; k < n; k++) cxL.push({ d: when(r["Last class"]) || d, loc }); });
+    let tot = 0, known = 0;
+    LOCS.forEach((loc) => { const row = cnt.find((r) => s(r["School"]) === loc), base = row && s(row["Students (from EFC)"]) !== "" ? Number(row["Students (from EFC)"]) : null, asOf = row ? when(row["Correct as of"]) : 0;
+      if (base === null || isNaN(base) || !asOf) { studentsByLoc.push({ loc, n: null }); return; }
+      const since = sod(asOf) + DAY, n = base + enL.filter((e) => e.loc === loc && e.d >= since).length - cxL.filter((c) => c.loc === loc && c.d >= since).length;
+      studentsByLoc.push({ loc, n }); if (loc === LOCS[0]) studentsAsOf = fmtD(asOf); tot += n; known++; });
+    students = known ? tot : null;
+    if (!cnt.length) notes.push("Student counts not in AMA OS yet.");
+  } catch (_) { notes.push("Student numbers could not be read."); }
+
+  // ---- Close the sale (hub chaseStats_) and referrals (hub refStats_) for a period
+  const chaseRows = await tab("Sales chase", "_row").catch(() => [] as Row[]), refRows = await tab("Referral history", "_row").catch(() => [] as Row[]);
+  const chaseStats = (a: number, b: number) => {
+    const out = { worked: 0, attempts: 0, lost: 0, joined: 0, setupDone: 0, reasons: [] as { k: string; n: number }[] }, rs: Record<string, number> = {};
+    chaseRows.forEach((v) => { const d = when(v["Recommended at"]); if (!d || d < a || d >= b) return;
+      if (/^S:/.test(s(v["Opportunity ID"]))) { if (s(v["Outcome"]) === "Enrolled") out.setupDone++; return; }
+      const at = Number(v["Attempts"] || 0); if (at > 0) out.worked++; out.attempts += at;
+      if (s(v["Outcome"]) === "Not going ahead") out.lost++; if (/^joined/i.test(s(v["Outcome"]))) out.joined++;
+      const k = s(v["Reason not joined"]); if (k) rs[k] = (rs[k] || 0) + 1; });
+    out.reasons = Object.keys(rs).map((k) => ({ k, n: rs[k] })).sort((x, y) => y.n - x.n); return out;
+  };
+  const refStats = (a: number, b: number) => {
+    const out = { students: 0, families: 0, thanked: 0, presented: 0, medianDays: null as number | null, top: [] as { k: string; n: number }[], share: null as number | null }, by: Record<string, number> = {}, fam: Record<string, 1> = {}, gaps: number[] = [];
+    refRows.forEach((v) => { const d = when(v["Enrolled date"]); if (!d || d < a || d >= b) return;
+      const who = s(v["Member who referred"]) || "Not recorded"; out.students++; fam[who.toLowerCase() + "|" + String(v["Location"] ?? "")] = 1; by[who] = (by[who] || 0) + 1;
+      if (/^(called|sms|notified|thanked)/i.test(s(v["Action"]))) { out.thanked++; const ad = when(v["Action date"]); if (ad) gaps.push(Math.max(0, Math.round((sod(ad) - sod(d)) / DAY))); }
+      if (s(v["Presented at"])) out.presented++; });
+    out.families = Object.keys(fam).length; gaps.sort((x, y) => x - y); out.medianDays = gaps.length ? gaps[Math.floor(gaps.length / 2)] : null;
+    out.top = Object.keys(by).map((k) => ({ k, n: by[k] })).sort((x, y) => y.n - x.n).slice(0, 10); return out;
+  };
+  [7, 30, 90].forEach((n) => { const b = today + DAY, a = b - n * DAY; periods[n].chase = chaseStats(a, b); const rf = refStats(a, b); rf.share = periods[n].enrolStudents ? Math.round(100 * rf.students / periods[n].enrolStudents) : null; periods[n].referrals = rf; });
+  Object.assign(snapshot, { students, studentsByLoc, studentsAsOf, churn30: students ? pct(periods[30].cancelStudents, students) : null });
+
   // Calendar months for the Month picker: this month so far, plus every full month the live data covers (chase and referrals still from the hub)
   // deno-lint-ignore no-explicit-any
   const months: Record<string, any> = {}, monthList: { k: string; label: string }[] = [];
@@ -288,6 +331,7 @@ export async function mgmtNative(weekKey?: string) {
   for (let i = 0; i < 12; i++) {
     const a = mStart(ty, tm0 - i), b0 = mStart(ty, tm0 - i + 1), pa = mStart(ty, tm0 - i - 1); if (pa < from) break;
     const b = b0 > today ? today + DAY : b0, k = ymd(a + 12 * 36e5).slice(0, 7), p = period(a, b, true), pv = period(pa, a, false);
+    p.chase = chaseStats(a, b); const rf = refStats(a, b); rf.share = p.enrolStudents ? Math.round(100 * rf.students / p.enrolStudents) : null; p.referrals = rf;
     p.label = fmt(a + 12 * 36e5, { month: "long", year: "numeric" }) + (b0 > today ? " (so far)" : "");
     months[k] = { p, prev: pv, full: !(b0 > today) }; monthList.push({ k, label: p.label });
   }
