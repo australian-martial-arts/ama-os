@@ -10,7 +10,7 @@ type Row = Record<string, unknown>;
 const TZ = "Australia/Sydney", DAY = 864e5, LOCATION = "mJHWOMMUzCTf7U6UVESA";
 const LOCS = ["Marrickville", "Concord", "Sydenham", "Auburn", "Sylvania"];
 const LOOKBACK = 182, AHEAD = 30, NOTICE_DAYS = 30; // hub MGMT.lookbackDays, MGMT.aheadDays, CANCEL.noticeDays
-const s = (v: unknown) => String(v ?? "").trim();
+const s = (v: unknown) => String(v || "").trim(); // the hub's String(v || ''): 0 and false read as empty
 const isTest = (v: unknown) => /^\s*zz\b|\btest\b/i.test(String(v ?? ""));
 const ymd = (ms: number) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date(ms));
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?([+-]\d{2}:\d{2}|Z)$/;
@@ -83,6 +83,20 @@ export async function mgmtNative(weekKey?: string) {
   });
   const ho: Ho[] = []; { const byM: Record<string, Ho[]> = {};
     ho0.slice().sort((x, y) => x.d - y.d).forEach((x) => { if (x.mob && !x.declined && x.fs && x.fe) { if ((byM[x.mob] ?? []).some((p) => x.fs < p.fe && x.fe > p.fs)) return; (byM[x.mob] ??= []).push(x); } ho.push(x); }); }
+  // ---- Before the hub took over (26 Oct 2026), stops and holds come from the old weekly stats sheet ("History 2026", copied from the hub).
+  const HUB_FROM = sydMidnight("2026-10-26");
+  const histWkEnd = (d: number) => { const e = d + 6 * DAY; return e >= HUB_FROM ? HUB_FROM - 1 : e; };
+  const hist = await tab("History 2026", "_row").catch(() => [] as Row[]);
+  if (!hist.length) notes.push("Old weekly stats sheet not in AMA OS yet.");
+  hist.forEach((r) => {
+    const d = when(r["Week starting"]); if (!d || d >= HUB_FROM) return;
+    const type = String(r["Type"] ?? ""), cat = s(r["Category"]), wkN = r["Hold weeks"] === "" || r["Hold weeks"] == null ? 0 : Number(r["Hold weeks"]) || 0;
+    const ten = r["Tenure (months)"] === "" || r["Tenure (months)"] == null ? null : Number(r["Tenure (months)"]), resume = when(r["Resume date"]);
+    if (type === "Stop") cx.push({ d: histWkEnd(d), st: "Old sheet", sheet: true, saved: false, withdrawn: false, loc: String(r["School"] ?? ""), reason: cat || "Not recorded", off: "", n: 1, mos: ten, comp: false, shortN: false,
+      lost: avgRateAll, by: staffAlias(String(r["Staff"] ?? "")), running: false, ends: 0, recv: 0, wanted: 0, last: 0, early: false, waitEmail: false, waitSig: false, awaiting: false, compOut: false, rating: null, rejoined: false });
+    else if (type === "Hold" && !/package change/i.test(cat)) ho.push({ d: histWkEnd(d), mob: "", st: "Old sheet", sheet: true, saved: false, declined: false, loc: String(r["School"] ?? ""), reason: cat || "Not recorded",
+      fs: d, fe: resume && resume > d ? resume : (wkN ? d + wkN * 7 * DAY : 0), wk: wkN, wg: wkN, rate: avgRateAll, approved: true, waiting: false, outside: false });
+  });
   const hubOnly = (x: { sheet?: boolean }) => !x.sheet;
 
   // ---- Trial follow-up (reports, absences, walk-ins)
@@ -99,7 +113,7 @@ export async function mgmtNative(weekKey?: string) {
   const visits: Record<string, Visit> = {};
   try {
     const promo = new Set(await promoCids().catch(() => [] as string[]));
-    const evs = await trialEvents(from, ahead, "ghl_trial_events_mgmt_" + ymd(today), 1800);
+    const evs = (await trialEvents(from, ahead, "ghl_trial_events_mgmt_" + ymd(today), 1800)).map((x, i) => ({ ...x, i })).sort((a, b) => (LOCS.indexOf(a.loc) - LOCS.indexOf(b.loc)) || (a.i - b.i)); // the hub's school order
     evs.forEach(({ loc, e }) => {
       const status = s(e.appointmentStatus); if (/cancel|invalid/i.test(status) || !e.contactId || promo.has(e.contactId)) return;
       const st = new Date(e.startTime).getTime(); if (st < from || st >= ahead) return;
@@ -260,13 +274,12 @@ export async function mgmtNative(weekKey?: string) {
   // deno-lint-ignore no-explicit-any
   const periods: Record<string, any> = {}, prev: Record<string, any> = {};
   [7, 30, 90].forEach((n) => { const b = today + DAY, a = b - n * DAY; periods[n] = period(a, b, true); prev[n] = period(a - n * DAY, a, false); });
-  const dow = (new Date(ymd(today) + "T12:00:00Z").getUTCDay() + 6) % 7; let monday = sydMidnight(ymd(today - dow * DAY + 12 * 36e5));
+  const dow = (new Date(ymd(today) + "T12:00:00Z").getUTCDay() + 6) % 7; let monday = today - dow * DAY; // the hub's millisecond sums (an hour out across a clock change, as the hub)
   if (weekKey && /^\d{4}-\d{2}-\d{2}$/.test(weekKey)) { const wk = sydMidnight(weekKey); if (wk <= monday && wk > today - 120 * DAY) monday = wk; }
-  const lwA = sydMidnight(ymd(monday - 7 * DAY + 12 * 36e5));
-  const lastWeek = period(lwA, monday, true); lastWeek.label = dMMM(lwA) + " to " + dMMM(monday - DAY + 12 * 36e5);
+  const lastWeek = period(monday - 7 * DAY, monday, true); lastWeek.label = dMMM(monday - 7 * DAY) + " to " + dMMM(monday - DAY);
   const trend = [];
   for (let w = 11; w >= 0; w--) { const b = today + DAY - w * 7 * DAY, a = b - 7 * DAY, p = period(a, b, false);
-    trend.push({ label: dMMM(a + 12 * 36e5), enquiries: p.enquiries, booked: p.trialsBooked, trials: p.trialFamilies, attended: p.attended, enrolled: p.enrolStudents, cancelled: p.cancelStudents, net: p.net, saves: p.saves, newWeekly: p.newWeekly, lostWeekly: p.lostWeekly }); }
+    trend.push({ label: dMMM(a), enquiries: p.enquiries, booked: p.trialsBooked, trials: p.trialFamilies, attended: p.attended, enrolled: p.enrolStudents, cancelled: p.cancelStudents, net: p.net, saves: p.saves, newWeekly: p.newWeekly, lostWeekly: p.lostWeekly }); }
   // Calendar months for the Month picker: this month so far, plus every full month the live data covers (chase and referrals still from the hub)
   // deno-lint-ignore no-explicit-any
   const months: Record<string, any> = {}, monthList: { k: string; label: string }[] = [];

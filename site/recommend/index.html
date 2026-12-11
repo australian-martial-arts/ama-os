@@ -587,7 +587,7 @@ body{background:#eceee8 !important}
   css.textContent =
     'body.amaNew{background:#F4F6F4}body.amaNew .amawrap{background:#F4F6F4;font-family:Poppins,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}' +
     'body.amaNew .amawrap .wrap{max-width:1240px}body.amaNew #amaOsBar{max-width:1240px}' +
-    '#amaGrid{display:grid;grid-template-columns:minmax(0,1fr) 390px;gap:24px;align-items:start}#amaRight{position:sticky;top:12px;display:flex;flex-direction:column;gap:12px}' +
+    '#amaGrid{margin-top:18px;display:grid;grid-template-columns:minmax(0,1fr) 390px;gap:24px;align-items:start}#amaRight{position:sticky;top:12px;display:flex;flex-direction:column;gap:12px}' +
     '@media (max-width:980px){#amaGrid{grid-template-columns:minmax(0,1fr)}#amaRight{position:static}}' +
     'body.amaNew .amawrap #step1.hide{display:block!important}body.amaNew #back,body.amaNew #calc,body.amaNew #step2 .quote h3{display:none!important}' +
     'body.amaNew .amawrap .card{border-radius:16px;border:1px solid #dfe8e2;box-shadow:none}' +
@@ -626,6 +626,24 @@ body{background:#eceee8 !important}
     '#amaFam .big{font-size:44px;font-weight:700;line-height:1.1}#amaFam .wk .s{color:#d6eadc;font-size:14px}#amaFam .td .s{color:#5a6b62;font-size:14px}' +
     '#amaFam .steps{display:flex;flex-wrap:wrap;gap:10px 18px;margin-top:22px;font-size:15px;align-items:center}#amaFam .steps b{display:inline-flex;width:24px;height:24px;border-radius:50%;background:' + Y + ';align-items:center;justify-content:center;font-size:13px;margin-right:6px}' +
     '#amaFamX{position:fixed;top:14px;right:16px;z-index:101;padding:8px 16px;border-radius:999px;border:1px solid #ccd6cf;background:#fff;font:500 14px inherit;cursor:pointer}';
+  css.textContent +=
+    'body.amaNew .amawrap,body.amaNew .amawrap *{font-family:Poppins,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif!important}' +
+    'body.amaNew .amawrap header{background:' + G + '!important;border-radius:0 0 16px 16px!important;padding:14px 24px!important;box-shadow:none!important;border:0!important}' +
+    'body.amaNew .amawrap header img{max-height:40px!important;border-radius:8px}body.amaNew .amawrap header .t{border:0!important;letter-spacing:0!important;text-transform:none!important;font-size:17px!important;font-weight:600!important;color:#fff!important;padding:0!important}' +
+    'body.amaNew .amawrap header .t small{display:block;font-size:12px!important;color:#cfe5d8!important;letter-spacing:0!important;text-transform:none!important;font-weight:400!important}' +
+    'body.amaNew .amawrap .ama-steps b{letter-spacing:0!important;text-transform:none!important;font-size:13px!important;font-weight:600!important;border-radius:999px!important;background:#fff!important;color:' + G + '!important;border:0!important;padding:6px 14px!important}' +
+    'body.amaNew .amawrap .ama-steps b.on{background:' + Y + '!important;color:#10241b!important}body.amaNew .amawrap header .amaback{letter-spacing:0!important;text-transform:none!important}' +
+    'body.amaNew .amawrap .card{border:1px solid #dfe8e2!important;border-radius:16px!important;padding:20px 22px!important;box-shadow:none!important;background:#fff!important}' +
+    'body.amaNew .amawrap .card h2{font-size:17px!important;letter-spacing:0!important;text-transform:none!important;color:#10241b!important;font-weight:700!important;border:0!important;padding:0!important;margin:0 0 14px!important}' +
+    'body.amaNew .amawrap .card h2::before,body.amaNew .amawrap .card h2::after{display:none!important}' +
+    'body.amaNew .amawrap label{font-size:13px!important;font-weight:600!important;color:#3d4d45!important;letter-spacing:0!important;text-transform:none!important}' +
+    'body.amaNew .amawrap input:not([type=checkbox]):not([type=radio]),body.amaNew .amawrap select,body.amaNew .amawrap textarea{background:#fff!important;border:1px solid #d5e0d9!important;border-radius:10px!important;padding:9px 12px!important;font-size:14.5px!important;box-shadow:none!important}' +
+    'body.amaNew .amawrap .stu{background:#F7FAF8!important;border:1px solid #dfe8e2!important;border-radius:14px!important;padding:14px 16px!important}' +
+    'body.amaNew .amawrap .stu .n{font-size:12px!important;letter-spacing:.04em!important;color:#5a6b62!important}' +
+    'body.amaNew #step2 .quote{display:none!important}body.amaNew #step2>.btns{display:block!important;margin:0!important}' +
+    'body.amaNew .amawrap #agree{width:100%!important;border-radius:12px!important;padding:14px!important;background:' + G + '!important;font-size:15.5px!important;font-weight:600!important;letter-spacing:0!important;text-transform:none!important;box-shadow:none!important}' +
+    '.amaDue{margin-top:14px;background:#E4F1E8;border-radius:12px;padding:12px 14px;font-size:13.5px}.amaDue .ln{margin-top:4px}.amaDue .ln small{display:block;color:#5a6b62;font-size:12px}' +
+    '.amaDue .tt{border-top:1px solid #c9dccf!important;font-size:16px!important}.amaNote{font-size:12.5px;color:#5a6b62;margin-top:10px;line-height:1.45}.amaWarn{margin-top:10px;background:#FFF3D6;border-radius:10px;padding:10px 12px;font-size:13px;color:#5c4400}';
   document.head.appendChild(css);
 
   var NAMES = { G: ['Gold', '3 classes a week'], K: ['Kickstarter', '2 classes a week'], U: ['Unlimited', 'Any class, any day'], P: ['Gold +', '4 classes a week'], W: ['1 Per Week', '1 class a week'] };
@@ -716,7 +734,7 @@ body{background:#eceee8 !important}
   function offer(m) {
     var box = $('amaOffer'); if (!box) return;
     var ready = $('step2') && !$('step2').classList.contains('hide');
-    if (ready) { if (box.style.display !== 'none') box.style.display = 'none'; var n = $('amaSendNote'); if (n) { var t = 'Sends a text and an email to ' + (val('fn') || 'the family') + (val('ph') ? ' (' + val('ph') + ')' : '') + '.'; if (n.textContent !== t) n.textContent = t; } return; }
+    if (ready) { box.style.display = ''; var hr = readyHtml(); if (box.dataset.h !== hr) { box.innerHTML = hr; box.dataset.h = hr; } var n = $('amaSendNote'); if (n) { var t = 'Sends a text and an email to ' + (val('fn') || 'the family') + (val('ph') ? ' (' + val('ph') + ')' : '') + '.'; if (n.textContent !== t) n.textContent = t; } return; }
     box.style.display = '';
     var items = students(), chosen = items.filter(function (x) { return x.c; }), off = {}, k = chosen.length - 2;
     chosen.slice().sort(function (a, b) { return (rateOf(a.sel, a.c) || 0) - (rateOf(b.sel, b.c) || 0); }).slice(0, Math.max(0, k)).forEach(function (x) { off[x.i] = 1; });
@@ -726,6 +744,23 @@ body{background:#eceee8 !important}
       '<div class="tt"><span>Each week</span><span>$' + tot.toFixed(2) + '</span></div><div class="sub">Direct debit, paid in advance</div>' +
       (m && m.length ? '<div class="need"><b>To see what’s due today and send:</b> ' + esc(m.join(', ')) + '.</div>' : '');
     if (box.dataset.h !== h) { box.innerHTML = h; box.dataset.h = h; }
+  }
+
+  // The offer once the page has worked out the numbers: its own lines and totals (#wklines, #wktot, #uplines, #uptot), laid out as the design
+  function moneyOf(t) { var m = String(t || '').replace(/,/g, '').match(/-?\$?\s?(-?\d+(?:\.\d+)?)/); return m ? parseFloat(m[1]) : 0; }
+  function linesOf(id) { var el = $(id); if (!el) return []; return [].map.call(el.querySelectorAll('.line'), function (l) { var sp = l.children, d = sp[0], dd = d ? d.cloneNode(true) : null, sub = '';
+    if (dd) { var inner = dd.querySelector('span'); if (inner) { sub = inner.textContent.trim(); inner.remove(); } }
+    return { t: dd ? dd.textContent.replace(/\s+/g, ' ').trim().replace(/ \u2014 /, ' \u00b7 ') : '', sub: sub, v: sp[sp.length - 1] ? sp[sp.length - 1].textContent.trim() : '' }; }); }
+  function readyHtml() {
+    var wk = linesOf('wklines'), up = linesOf('uplines'), wt = ($('wktot') || {}).textContent || '', ut = ($('uptot') || {}).textContent || '';
+    var upSum = up.reduce(function (t, x) { return t + moneyOf(x.v); }, 0), utN = ut === 'Nothing' ? 0 : moneyOf(ut), wtN = moneyOf(wt), rest = Math.round((utN - upSum) * 100) / 100;
+    var extra = rest > 0.004 ? '<div class="ln"><span>' + (Math.abs(rest - wtN) < 0.01 ? 'First week' : 'First week and other items') + '</span><span>$' + rest.toFixed(2) + '</span></div>' : rest < -0.004 ? '<div class="ln"><span>Adjustments</span><span>-$' + (-rest).toFixed(2) + '</span></div>' : '';
+    var man = $('manual'), warn = man && !man.classList.contains('hide') && man.textContent.trim() ? '<div class="amaWarn">' + man.innerHTML + '</div>' : '';
+    return '<div class="amaH">The offer</div>' + wk.map(function (x) { return '<div class="ln"><span>' + esc(x.t) + '</span><span>' + esc(x.v) + '</span></div>'; }).join('') +
+      '<div class="tt"><span>Each week</span><span>' + esc(wt) + '</span></div><div class="sub">Direct debit, paid in advance' + (wk.length > 2 ? '. Third member onwards 25% off' : '') + '</div>' +
+      '<div class="amaDue"><div style="font-weight:700">Due today</div>' + up.map(function (x) { return '<div class="ln"><span>' + esc(x.t) + (x.sub ? '<small>' + esc(x.sub) + '</small>' : '') + '</span><span>' + esc(x.v) + '</span></div>'; }).join('') + extra +
+      '<div class="tt"><span>Total today</span><span>' + esc(ut === 'Nothing' ? '$0.00' : ut) + '</span></div></div>' + warn +
+      '<div class="amaNote">The weekly rate goes up 3% every 52 weeks from the start of the membership.</div>';
   }
 
   // ---- Show the family: the plan, the weekly amount and what's due today, without anything staff-only
@@ -759,7 +794,8 @@ body{background:#eceee8 !important}
   }
   var q = 0; function soon() { if (calcing) return; clearTimeout(q); q = setTimeout(draw, 500); }
   document.addEventListener('change', soon, true); document.addEventListener('input', function (e) { if (e.target && e.target.id === 'notes' && calcing) return; soon(); }, true);
-  new MutationObserver(function (m) { if (m.some(function (r) { return r.target && (r.target.id === 'students' || r.target.id === 'step3'); })) soon(); }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+  var inQuote = function (n) { var e = n && n.nodeType === 3 ? n.parentNode : n; return !!(e && e.closest && e.closest('#step2 .quote')); }; // the page fills in the numbers a moment after it works them out
+  new MutationObserver(function (m) { if (m.some(function (r) { return r.target && (r.target.id === 'students' || r.target.id === 'step3' || inQuote(r.target)); })) soon(); }).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class'] });
   draw(); setTimeout(draw, 900); setTimeout(draw, 2500);
   }).catch(function () {});
 })();
