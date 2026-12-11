@@ -438,6 +438,10 @@ export async function mgmtNative(weekKey?: string) {
           ytd: { starts: ytdS, startsTarget: Math.round(ytdST), startsLastYear: ytdSL, stops: ytdP, stopsTarget: Math.round(ytdPT), stopsLastYear: ytdPL }, last12: { starts: l12S, stops: l12P }, rows, stopsFrom: snapshot.cancelSince || "" });
       });
       const order = ["All schools"].concat(LOCS); out.sort((a2, b2) => { const i = order.indexOf(String(a2.school)), j = order.indexOf(String(b2.school)); return (i < 0 ? 99 : i) - (j < 0 ? 99 : j); });
+      out.forEach((t) => { const n = t.school === "All schools" ? students : (studentsByLoc.find((x) => x.loc === t.school) ?? { n: null }).n; t.students = n || null;
+        const l12 = t.last12 as { stops: number } | undefined; t.churn12 = n && l12 ? pct(l12.stops, n) : null; }); // hub: yearly churn per school
+      const tAll = out.find((t) => t.school === "All schools");
+      Object.assign(snapshot, { churn12: tAll ? tAll.churn12 : null, stops12: tAll && tAll.last12 ? (tAll.last12 as { stops: number }).stops : null });
       targets = out;
     } else notes.push("Targets not in AMA OS yet.");
   } catch (e) { notes.push("Targets could not be read: " + String(e).slice(0, 80)); }
