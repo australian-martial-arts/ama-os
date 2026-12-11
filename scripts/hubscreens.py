@@ -72,5 +72,34 @@ var opts=null, bk=null;
 window.AMA_FF_CONFIRM=function(out,r,t){var el={getAttribute:function(k){return ({'data-cls':t.cls||'','data-when':t.when||''})[k]||'';},querySelector:function(){return {textContent:t.who||'Student'};}};out.classList.add('ffwrap');confirmTile(el,out,r,t.cid,t.id,t.loc);};
 })();
 """
+# 12 Dec 2026 (Mark: "in the hub it was comprehensive... where are all those tools and reports gone?"): the hub's full management
+# dashboard (#mgmt), copied unchanged and run in AMA OS as its own screen. Its numbers come through AMA OS (kind 'mgmt').
+L = src.split('\n')
+ms = next(i for i, l in enumerate(L) if 'Management dashboard (#mgmt)' in l)
+me = next(i for i in range(ms, len(L)) if L[i].startswith('function route(){'))
+mblk = '\n'.join(L[ms:me])
+mclasses = set()
+for c in re.findall(r'class=\\?["\']([^"\'\\]+)', mblk): mclasses.update(c.split())
+allcss = re.sub(r'/\*.*?\*/', '', '\n'.join(re.findall(r'<style>(.*?)</style>', src, re.S)), flags=re.S)
+mrules = [m for m in re.finditer(r'([^{}@]+)\{([^{}]*)\}', allcss) if any(re.search(r'\.' + re.escape(c) + r'(?![\w-])', m.group(1)) for c in mclasses) or 'hbMg' in m.group(1)]
+mcss = clean_css('\n'.join(m.group(0) for m in mrules))
+out += """
+/* from HubUi: the management dashboard (#mgmt), run in AMA OS */
+(function(){
+(function(){var s=document.createElement("style");s.textContent=""" + json.dumps(mcss) + """;document.head.appendChild(s);})();
+function $(i){return document.getElementById(i);}
+function esc(t){return String(t==null?'':t).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function user(){return window.AMA_HUB_USER||(window.AMAOS_ME?window.AMAOS_ME():{});}
+try {
+""" + mblk + """
+} catch (e) { console.warn('management dashboard failed to load', e); }
+window.AMA_MGMT_OPEN=function(){
+  var w=$('mgOsWrap'); if(!w){w=document.createElement('div');w.id='mgOsWrap';w.style.cssText='position:fixed;inset:0;z-index:60;background:rgba(10,30,20,.45);overflow:auto;padding:16px';document.body.appendChild(w);}
+  w.innerHTML='<div class="hb-light" style="max-width:1100px;margin:0 auto;background:#fff;color:#10241b;border-radius:16px;padding:20px"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><h2 class="hb-sechead" style="margin:0">Management dashboard</h2><button type="button" class="hb-btn" id="mgOsClose">Close</button></div><div id="hbMgBody"><div class="hb-empty">Loading...</div></div></div>';
+  $('mgOsClose').onclick=function(){w.remove();};
+  renderMgmt();
+};
+})();
+"""
 (ROOT / 'site/hubscreens.js').write_text(out)
 print(len(keep_js), 'screens,', len(out) // 1024, 'KB')
