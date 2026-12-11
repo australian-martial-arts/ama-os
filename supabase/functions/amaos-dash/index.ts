@@ -1263,6 +1263,19 @@ Deno.serve(async (req) => {
       // who only use AMA OS (Martyn, Oscar) never need the hub. Mark and Tate first; everyone else once Mark has checked it.
       // 11 Dec 2026 (Mark: "keep going"): the management dashboard's numbers from AMA OS (matched the hub on every period, last week, the trend
       // and the snapshot). Campaigns, Close the sale, referrals, targets, student numbers and the year view still come from the hub's own result.
+      // 12 Dec 2026 (Mark: "this is very slow to load"): the management dashboard opens at once from this person's last copy of each part
+      // (numbers, money waiting, holiday camp, grading pace, Christmas roster). A copy older than its limit is rebuilt in the background and
+      // the next open shows it; Refresh (fresh: true) always rebuilds. The rebuild asks this same function with the person's own sign-in.
+      const MG_SWR: Record<string, number> = { mgmt: 600, mgmtextra: 600, camphub: 600, gradepace: 900, xmashub: 900 };
+      if (MG_SWR[kind] && !body._swr && !body.month && !body.week && (MGMT_NATIVE.includes(me.first) || can(me, "mgmt") || me.role === "owner")) {
+        const ck = "mgswr:" + kind + ":" + me.first, auth = req.headers.get("authorization") ?? "", apikey = req.headers.get("apikey") ?? "";
+        const build = async () => { const r = await fetch((Deno.env.get("SUPABASE_URL") ?? "") + "/functions/v1/amaos-dash", { method: "POST", headers: { "content-type": "application/json", authorization: auth, apikey, origin: req.headers.get("origin") ?? "https://ama-os.train-ama.com" }, body: JSON.stringify({ act: "hub", body: { ...body, fresh: !!body.fresh, _swr: true } }) });
+          const j = await r.json() as Record<string, unknown>; if (j && j.ok) await sql`insert into ama_os.cache (key, data, at) values (${ck}, ${sql.json(j as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`; return j; };
+        const hit = body.fresh ? [] : await sql`select data, extract(epoch from now() - at)::int as age from ama_os.cache where key = ${ck} and at > now() - interval '2 days'`;
+        if (!hit.length) return json(await build());
+        if (Number(hit[0].age) > MG_SWR[kind]) { const p = build().catch(() => null); (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime?.waitUntil(p); }
+        return json({ ...(hit[0].data as Record<string, unknown>), savedCopy: true, savedAge: Number(hit[0].age) });
+      }
       if (kind === "mgmt" && MGMT_NATIVE.includes(me.first) && !body.month && !body.week) {
         const M = await import("../_shared/mgmtbuild.ts");
         const G = await import("../_shared/ghl.ts"), [nat, hub] = await Promise.all([(body.fresh ? M.mgmtNative() : G.cached("mgmt_native_v1", 300, () => M.mgmtNative())).catch(() => null), hubCall(me.name, String(me.login ?? ""), { kind: "mgmt", fresh: !!body.fresh })]) as [Record<string, any>, Record<string, any>];
