@@ -3084,7 +3084,7 @@
       var ymdT = new Date(t.t).toLocaleDateString('en-CA', { timeZone: 'Australia/Sydney' }), tomorrow = ymdT === new Date(Date.now() + 864e5).toLocaleDateString('en-CA', { timeZone: 'Australia/Sydney' });
       return '<div class="box tmp" data-id="' + esc(t.id) + '" style="margin:4px 0 10px"><div class="chips">' + (t.cid ? '<button type="button" class="chip tma" data-a="info">See details</button>' + (hubRoleKey() !== 'instructor' ? '<button type="button" class="chip tma" data-a="ff">' + (t.src === 'confirmed' ? 'View or edit fact find' : 'Confirm and fact find') + '</button>' : '') + '<button type="button" class="chip tma" data-a="cb">Confirmed</button>' + (perm('recsend') ? '<button type="button" class="chip tma" data-a="rec">Send recommendation</button>' : '') : '') +
         (t.cid && tomorrow ? '<button type="button" class="chip tma" data-a="c24">24-hour call</button>' : '') + (!t.past ? '<button type="button" class="chip tma" data-a="move">Change class or time</button>' : '') +
-        '<button type="button" class="chip tma" data-a="book">Rebook (Book a trial)</button>' + (perm('trialrm') ? '<button type="button" class="chip tma" data-a="rm">Remove</button>' : '') +
+        (t.att === 'Absent' ? '<button type="button" class="chip tma" data-a="abs">Send absent text</button>' : '') + '<button type="button" class="chip tma" data-a="book">Rebook (Book a trial)</button>' + (perm('trialrm') ? '<button type="button" class="chip tma" data-a="rm">Remove</button>' : '') +
         '</div><div class="tmo"></div></div>';
     }
     function trialPanelBind(box) {
@@ -3092,6 +3092,15 @@
         var p = b.closest('.tmp'), t = (DJ.trials || []).filter(function (x) { return String(x.id) === p.dataset.id; })[0], out = p.querySelector('.tmo'), a = b.dataset.a; if (!t) return;
         var when = t.day + ' ' + t.time;
         if (a === 'book') { window.AMAOS_REBOOK(t.id, t.loc); return; }
+        if (a === 'abs') { // 12 Dec 2026 (staff: "on the hub we used to be able to send absent text"): the hub's missed-trial text, shown first, sent by the hub as you
+          out.innerHTML = '<p class="tmsg note">Checking\u2026</p>'; var m0 = out.querySelector('.tmsg');
+          var send = function (again) { hubAct({ kind: 'tcabsenttext', id: t.id, preview: true, again: again }).then(function (p) {
+            if (!p || !p.ok) { var e0 = (p && p.error) || 'Could not load the text.'; if (!again && /^Already sent/.test(e0)) { if (confirm(e0 + '\n\nSend it again?')) return send(true); m0.textContent = e0; return; } m0.textContent = e0; return; }
+            if (!confirm('Send this text to ' + p.to + '?\n\n' + p.preview)) { out.innerHTML = ''; return; }
+            m0.textContent = 'Sending\u2026';
+            return hubAct({ kind: 'tcabsenttext', id: t.id, again: again }).then(function (r) { m0.textContent = r && r.ok ? 'Sent. ' + (r.note || '') : (r && r.error) || 'Not sent.'; });
+          }).catch(function (e) { m0.textContent = String(e && e.message || e); }); };
+          send(false); return; }
         if (a === 'cb') { out.innerHTML = '<div class="bkf"><input class="tmn" placeholder="Note (optional), for example: confirmed with Mum"></div><button type="button" class="btn tmgo" style="width:auto;padding:8px 14px;margin-top:6px">Save: confirmed</button><p class="tmsg note"></p>';
           out.querySelector('.tmgo').onclick = function () { var g = this, m = out.querySelector('.tmsg'); g.disabled = true; m.textContent = 'Saving…';
             hubAct({ kind: 'trialcallback', cid: t.cid, id: t.id, loc: t.loc, when: when, note: out.querySelector('.tmn').value }).then(function (r) { if (r && r.ok) m.textContent = 'Saved. Note added to their contact in GHL.'; else { g.disabled = false; m.textContent = (r && r.error) || 'Not saved.'; } }); }; return; }
