@@ -1,0 +1,193 @@
+// amaos-join (11 Dec 2026, Mark: "rebuild them in the OS"): the family's joining form, served by AMA OS (site/join/), replacing the
+// GHL join page. Public (no sign-in; deployed with --no-verify-jwt): the link carries the family's GHL contact id, as the old link did.
+// - load: what we already know (the recommendation, contact details, earlier answers, and anything they typed before on any device)
+//   read with AMA OS's own GHL key, so it never depends on the hub.
+// - draft: saves what they've typed so far (picked up again if they come back on another device).
+// - submit: saves the answers on the GHL contact (the same custom fields the GHL form filled), keeps the signature and a signed PDF,
+//   then puts the contact into "Enrolment 2026 - 2. Joining Form to Payment Setup", the workflow the GHL form started. That workflow
+//   still sends everything (signed copy, staff email, payment link, nudges), so nothing is sent twice and nothing changes for families.
+// - preview: Mark/staff checking the page (?preview=1) can fill it in and see exactly what would be saved, with nothing saved or sent.
+import { cors, sql } from "../_shared/amaos.ts";
+import { key as secretKey } from "../_shared/keys.ts";
+import { agreementPdf } from "../_shared/signpdf.ts";
+
+type Row = Record<string, unknown>;
+const s = (v: unknown) => String(v ?? "").trim();
+const BASE = "https://services.leadconnectorhq.com", LOCATION = "mJHWOMMUzCTf7U6UVESA";
+const WORKFLOW = "6e7904a4-0f6d-4693-a77a-22f44ca994ef"; // Enrolment 2026 - 2. Joining Form to Payment Setup (trigger: the GHL joining form)
+const PHONE = "02 9569 1943";
+// GHL custom field ids, from the GHL form "Enrolment 2026 - Joining Form" (pZcpyKds3aPpQbFwztzB)
+const F = {
+  name1: "8QGGhG1QgsH3ru76Xbfk", name2: "BiDFU9Nl0hcpAvCxDjAV", name3: "4J60dVvoz0MLMRwSN8Gw", name4: "H1dBMKqpj8MqK23FrtjK",
+  dob1: "UUs0AXBey0dweoqtL6bq", dob2: "8hipQD1ARouWme7lUlDj", dob3: "8oeJnhRZBL1BEPXEWn9y", dob4: "hq3JKtOpcv2qSj2d2WO4",
+  count: "YEAAb3PHKgSscp0QTlxy", location: "Fz28lP3y9dThheEkipX5", programs: "E4BLwv05I7Pl5AFTwkZP", days: "GgPWagaqPfm2Yy5T6ltA",
+  medical: "cxwjg5iOAUzgzfDW8L9l", emergency: "3DJvipeR6dkB4PIdxWpJ", heard: "nawgHAWJdOkkQLw8Cmsz", photo: "Bmf6lEsAuQHGdBhqGqdg",
+  summary: "nhpk5MQ99PhsoHnBaGd7", signature: "jg5s1JreuI7OlF4HtlLo",
+  params: "LwJWZtNU9EL1Iqy9x8HI", recLocation: "xM7ipPRLADGnUba0UWYP", memberships: "dnzz95LxLHj3ks8rt25I", weekly: "QMD6qJroUahqukBeNrGc", dueToday: "u8qWQTnSFyXGWkNmMPVW",
+};
+export const LOCATIONS = ["Marrickville", "Concord", "Sydenham", "Auburn", "Sylvania"];
+export const PROGRAMS = ["Mini Dragons", "Little Dragons", "Dragons", "Ninjas", "Teens", "Adults", "Family Sessions", "Kickboxing", "Kung Fu"];
+const PHOTO_NO = "No thanks - please do NOT use photos or video of me or my children. Leave this unticked if you are happy for AMA to use them for coaching, promotional or internal purposes.";
+export const TERMS = [
+  "Flexible sessions. You may change class times and days to make the most of your membership. Missed classes may be made up in subsequent weeks. No refund is given for non-attendance. We expect students to miss up to four weeks over holidays, so the cost of those weeks is not included in your regular amount.",
+  "Annual fee adjustment. Your weekly membership rate increases by 3% every 52 weeks from the start of your membership, rounded to the nearest 5 cents. This adjustment is automatic and continues for as long as your membership runs.",
+  "How to cancel. Payments come out in advance for your sessions. To cancel, email info@australianmartialarts.com.au giving 30 days' written notice. If you received a discounted or free uniform or equipment and stop within the first 12 months, the balance of those items is payable on your final payment.",
+  "Medical freeze. Payments can be paused with a medical certificate for a maximum of 6 weeks. All relevant medical issues must be disclosed to AMA in writing from your medical professional.",
+  "Payment setup. Your direct debit is set up separately through our billing provider, Educational Funding Company. You'll receive a secure link by text message and email as soon as you submit this form. Your enrolment is confirmed once that step is complete.",
+  "Family discount. The third family member onwards receives 25% off standard programs.",
+  "Participation. I consent to my and/or my children's participation in training at Australian Martial Arts Academy. I understand that the school obligates to furnish me with competent instructors and suitable facilities. The school is not responsible for injuries or damages not caused by or resulting from negligence of the owners or employees.",
+];
+const TERMS_VERSION = "2026.2";
+const AGREE = "I have read and accept the Membership Terms set out above, including that my weekly rate increases by 3% every 52 weeks from the start of my membership, automatically and for as long as my membership runs.";
+
+async function ghl(path: string, method = "GET", body?: unknown) {
+  const r = await fetch(BASE + path, { method, headers: { Authorization: "Bearer " + (await secretKey("GHL_TOKEN")), Version: "2021-07-28", Accept: "application/json", "content-type": "application/json" },
+    body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(15000) });
+  const j = await r.json().catch(() => ({})) as Row; if (!r.ok) throw new Error("GHL " + r.status + ": " + s((j as { message?: string }).message ?? JSON.stringify(j)).slice(0, 160));
+  return j;
+}
+const mobile = (p: string) => { const d = p.replace(/\D/g, ""); return d.length === 10 && d[0] === "0" ? "+61" + d.slice(1) : d.length === 11 && d.startsWith("61") ? "+" + d : p; };
+const localMobile = (p: string) => { const d = p.replace(/\D/g, ""); return d.length === 11 && d.startsWith("61") ? "0" + d.slice(2) : p; };
+function ymd(v: unknown) {
+  const x = s(v); if (!x) return ""; if (/^\d{4}-\d\d-\d\d/.test(x)) return x.slice(0, 10);
+  const d = /^\d{9,}$/.test(x) ? new Date(Number(x)) : new Date(x); if (isNaN(d.getTime())) return "";
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+}
+const nice = (d: string) => { if (!/^\d{4}-\d\d-\d\d$/.test(d)) return d; const [y, m, dd] = d.split("-").map(Number); return dd + " " + "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ")[m - 1] + " " + y; };
+
+async function contact(cid: string) {
+  const j = await ghl("/contacts/" + cid); const c = (j.contact ?? j) as Row;
+  const cf: Record<string, unknown> = {}; for (const x of (c.customFields ?? c.customField ?? []) as Row[]) cf[s(x.id)] = x.value ?? x.field_value;
+  return { c, cf };
+}
+// The recommendation (what staff agreed): loc, weekly, due today, members "Name:Tier|Name:Tier" (recommend page)
+function rec(params: string) {
+  const q = new URLSearchParams(params), members = s(q.get("m")).split("|").filter(Boolean).map((x) => { const i = x.indexOf(":"); return { name: i >= 0 ? x.slice(0, i).trim() : x.trim(), tier: i >= 0 ? x.slice(i + 1).trim() : "" }; });
+  return { loc: s(q.get("loc")), weekly: s(q.get("w")), upfront: s(q.get("u")), members };
+}
+
+async function load(cid: string) {
+  const { c, cf } = await contact(cid);
+  const params = s(cf[F.params]); if (!params) return { ok: false, error: "This joining link has expired. Reply to our text and we will send you a new one." };
+  const r = rec(params), list = (v: unknown) => Array.isArray(v) ? v.map(s).filter(Boolean) : s(v) ? s(v).split(/\s*,\s*/) : [];
+  const names = [F.name1, F.name2, F.name3, F.name4].map((id, i) => s(cf[id]) || s(r.members[i]?.name).replace(/^Member \d+$/, ""));
+  const dobs = [F.dob1, F.dob2, F.dob3, F.dob4].map((id) => ymd(cf[id]));
+  let programs = list(cf[F.programs]).filter((p) => PROGRAMS.includes(p));
+  if (!programs.length) programs = PROGRAMS.filter((p) => r.members.some((m) => m.tier.toLowerCase().includes(p.toLowerCase())) && !(p === "Dragons" && r.members.every((m) => /little dragons|mini dragons/i.test(m.tier))));
+  const loc = [s(cf[F.location]), r.loc, s(cf[F.recLocation])].find((x) => LOCATIONS.includes(x)) ?? "";
+  const known: Row = {
+    first_name: s(c.firstName), last_name: s(c.lastName), phone: localMobile(s(c.phone)), email: s(c.email),
+    address: s(c.address1), city: s(c.city), state: s(c.state) || "NSW", postal_code: s(c.postalCode),
+    count: Math.min(4, Math.max(1, r.members.length || names.filter(Boolean).length || 1)), names, dobs, location: loc, programs,
+    days: s(cf[F.days]), medical: s(cf[F.medical]), emergency: s(cf[F.emergency]), heard: s(cf[F.heard]), photo_no: list(cf[F.photo]).length > 0,
+  };
+  const d = await sql`select data, step, at from ama_os.join_drafts where cid = ${cid}`;
+  const done = await sql`select at from ama_os.joins where cid = ${cid} and result like 'ok%' order by at desc limit 1`;
+  return { ok: true, known, draft: d.length ? d[0].data : null, draftAt: d.length ? d[0].at : null, submittedAt: done.length ? done[0].at : null,
+    rec: { location: r.loc, weekly: r.weekly, upfront: r.upfront, members: r.members, memberships: s(cf[F.memberships]) },
+    terms: TERMS, version: TERMS_VERSION, agree: AGREE, photoNo: PHOTO_NO, locations: LOCATIONS, programs: PROGRAMS };
+}
+
+// What a submitted form is, checked (the same rules as the GHL form, plus a few that catch typing slips)
+function check(a: Row) {
+  const e: string[] = [], t = (k: string, n = 200) => s(a[k]).replace(/\s+/g, " ").slice(0, n);
+  const count = Math.min(4, Math.max(1, Number(a.count) || 1));
+  const names = ((a.names ?? []) as unknown[]).map((x) => s(x).replace(/\s+/g, " ").slice(0, 80)).slice(0, 4), dobs = ((a.dobs ?? []) as unknown[]).map((x) => ymd(x)).slice(0, 4);
+  const v = {
+    first_name: t("first_name", 60), last_name: t("last_name", 60), phone: t("phone", 30), email: t("email", 120).toLowerCase(),
+    address: t("address", 150), city: t("city", 60), state: t("state", 20), postal_code: t("postal_code", 10),
+    count, names, dobs, location: t("location", 40), programs: ((a.programs ?? []) as unknown[]).map(s).filter((p) => PROGRAMS.includes(p)),
+    days: s(a.days).slice(0, 1000), medical: s(a.medical).slice(0, 2000), emergency: t("emergency", 200), heard: t("heard", 200), photo_no: !!a.photo_no,
+    agree: !!a.agree, sig_name: t("sig_name", 80),
+  };
+  if (!v.first_name) e.push("your first name"); if (!v.last_name) e.push("your last name");
+  if (v.phone.replace(/\D/g, "").length < 8) e.push("your mobile"); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v.email)) e.push("your email");
+  for (let i = 0; i < count; i++) { if (!names[i]) e.push("student " + (i + 1) + "'s name"); if (!dobs[i]) e.push("student " + (i + 1) + "'s date of birth"); }
+  if (!LOCATIONS.includes(v.location)) e.push("the school you'll train at"); if (!v.programs.length) e.push("the programs you'll train in");
+  if (v.emergency.length < 5) e.push("an emergency contact"); if (!v.agree) e.push("tick to accept the terms");
+  return { v, missing: e };
+}
+function summaryOf(v: ReturnType<typeof check>["v"]) { return v.names.slice(0, v.count).map((n, i) => n + " (born " + nice(v.dobs[i]) + ")").join("\n"); }
+
+const SIGS = "amaos-joins";
+async function store(path: string, init: RequestInit) {
+  const url = Deno.env.get("SUPABASE_URL") ?? "", key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+  return await fetch(url + "/storage/v1" + path, { ...init, headers: { apikey: key, Authorization: "Bearer " + key, ...(init.headers ?? {}) } });
+}
+let bucketOk = false;
+async function save(path: string, bytes: Uint8Array, type: string) {
+  if (!bucketOk) { await store("/bucket", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: SIGS, name: SIGS, public: false, allowed_mime_types: ["application/pdf", "image/png"] }) }).catch(() => null); bucketOk = true; }
+  const r = await store("/object/" + SIGS + "/" + path, { method: "POST", headers: { "content-type": type, "x-upsert": "true" }, body: bytes as unknown as BodyInit });
+  return r.ok;
+}
+async function longLink(path: string) { // the signature image GHL shows in its emails (the GHL form kept its own copy the same way)
+  const url = Deno.env.get("SUPABASE_URL") ?? "";
+  const r = await store("/object/sign/" + SIGS + "/" + path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ expiresIn: 60 * 60 * 24 * 365 * 10 }) });
+  const j = await r.json().catch(() => ({})) as Row; return j.signedURL ? url + "/storage/v1" + s(j.signedURL) : "";
+}
+const b64 = (d: string) => Uint8Array.from(atob(d.replace(/^data:image\/png;base64,/, "")), (ch) => ch.charCodeAt(0));
+
+Deno.serve(async (req) => {
+  const c = cors(req.headers.get("origin"));
+  if (req.method === "OPTIONS") return new Response("ok", { headers: c.headers });
+  const json = (b: unknown) => new Response(JSON.stringify(b), { headers: { ...c.headers, "content-type": "application/json" } });
+  const BAD = { ok: false, error: "This link is not complete. Reply to our text and we will send it again, or call us on " + PHONE + "." };
+  try {
+    const b = await req.json().catch(() => ({})) as Row, act = s(b.act), cid = s(b.c);
+    if (!/^[A-Za-z0-9]{12,40}$/.test(cid)) return json(BAD);
+    if (act === "load") { try { return json(await load(cid)); } catch (e) { console.log("join load " + cid + " " + e); return json(/ 40[04]/.test(String(e)) ? BAD : { ok: false, error: "We couldn't open your form just now. Please try again in a minute, or call us on " + PHONE + "." }); } }
+    if (act === "draft") {
+      const data = (b.data ?? {}) as Row; delete data.sig; const txt = JSON.stringify(data); if (txt.length > 20000) return json({ ok: false });
+      await sql`insert into ama_os.join_drafts (cid, data, step, at) values (${cid}, ${sql.json(data as never)}, ${Number(b.step) || 0}, now())
+        on conflict (cid) do update set data = excluded.data, step = excluded.step, at = now()`;
+      return json({ ok: true });
+    }
+    if (act !== "submit") return json({ ok: false, error: "Unknown request" });
+    const { v, missing } = check((b.data ?? {}) as Row), sig = s(b.sig), preview = !!b.preview;
+    if (missing.length) return json({ ok: false, error: "Please add " + missing.join(", ") + "." });
+    if (!sig.startsWith("data:image/png;base64,") || sig.length < 1500 || sig.length > 400000) return json({ ok: false, error: "Please sign in the box." });
+    const summary = summaryOf(v);
+    const customFields: { id: string; field_value: unknown }[] = [
+      ...[F.name1, F.name2, F.name3, F.name4].map((id, i) => ({ id, field_value: i < v.count ? v.names[i] : "" })),
+      ...[F.dob1, F.dob2, F.dob3, F.dob4].map((id, i) => ({ id, field_value: i < v.count ? v.dobs[i] : "" })),
+      { id: F.count, field_value: v.count + (v.count === 1 ? " student" : " students") }, { id: F.location, field_value: v.location }, { id: F.programs, field_value: v.programs },
+      { id: F.days, field_value: v.days }, { id: F.medical, field_value: v.medical }, { id: F.emergency, field_value: v.emergency }, { id: F.heard, field_value: v.heard },
+      { id: F.photo, field_value: v.photo_no ? [PHOTO_NO] : [] }, { id: F.summary, field_value: summary },
+    ].filter((x) => !(x.field_value === "" && [F.name2, F.name3, F.name4, F.dob2, F.dob3, F.dob4].includes(x.id)));
+    const top = { firstName: v.first_name, lastName: v.last_name, phone: mobile(v.phone), email: v.email, address1: v.address, city: v.city, state: v.state, postalCode: v.postal_code };
+    if (preview) return json({ ok: true, preview: true, saved: { ...top, customFields, signature: "(saved as an image)", workflow: "Enrolment 2026 - 2. Joining Form to Payment Setup" } });
+    const recent = await sql`select at from ama_os.joins where cid = ${cid} and result like 'ok%' and at > now() - interval '30 minutes' limit 1`;
+    if (recent.length) return json({ ok: true, already: true, first: v.first_name });
+    const now = new Date(), stampTxt = new Intl.DateTimeFormat("en-AU", { timeZone: "Australia/Sydney", dateStyle: "medium", timeStyle: "short" }).format(now);
+    const ip = s(req.headers.get("x-forwarded-for")).split(",")[0], ua = s(req.headers.get("user-agent")).slice(0, 200);
+    // the signature and the signed PDF, kept in AMA OS whatever happens next
+    const sigPath = cid + "/" + now.getTime() + "-signature.png"; const sigOk = await save(sigPath, b64(sig), "image/png");
+    const sigUrl = sigOk ? await longLink(sigPath) : "";
+    if (sigUrl) customFields.push({ id: F.signature, field_value: sigUrl });
+    let pdfPath = "";
+    try {
+      const bytes = await agreementPdf({ title: "Membership joining form", sub: "Australian Martial Arts Academy - Signed joining form - Terms version " + TERMS_VERSION,
+        rows: [["Name", v.first_name + " " + v.last_name], ["Mobile", v.phone], ["Email", v.email], ["Address", [v.address, v.city, v.state, v.postal_code].filter(Boolean).join(", ")],
+          ["Students", summary], ["School", v.location], ["Programs", v.programs.join(", ")], ["Intended training times", v.days], ["Medical / injuries / allergies", v.medical || "None"],
+          ["Emergency contact", v.emergency], ["How you heard about AMA", v.heard], ["Photos and video", v.photo_no ? "Do NOT use photos or video" : "OK to use"]],
+        terms: TERMS.join("\n\n"), agree: AGREE, sig, name: v.sig_name || (v.first_name + " " + v.last_name), signed: stampTxt });
+      const p = cid + "/" + now.getTime() + "-joining-form.pdf"; if (await save(p, bytes, "application/pdf")) pdfPath = p;
+    } catch (e) { console.log("join pdf " + e); }
+    const ins = await sql`insert into ama_os.joins (cid, data, sig_path, pdf_path, result, ip, ua) values (${cid}, ${sql.json({ ...v, summary } as never)}, ${sigOk ? sigPath : ""}, ${pdfPath}, 'saving', ${ip}, ${ua}) returning id`;
+    const id = ins[0].id as number;
+    let result = "ok", warn = "";
+    try {
+      try { await ghl("/contacts/" + cid, "PUT", { ...top, customFields }); }
+      catch (e) { // GHL keeps one contact per mobile and per email: save everything else, keep the contact's own mobile and email
+        if (!/ 400| 422/.test(String(e))) throw e; warn = "mobile/email not changed (" + String(e).slice(0, 120) + ")";
+        const { phone: _p, email: _e, ...rest } = top; await ghl("/contacts/" + cid, "PUT", { ...rest, customFields });
+      }
+      await ghl(`/contacts/${cid}/workflow/${WORKFLOW}`, "POST", {});
+    } catch (e) { result = "failed: " + String(e).slice(0, 200); }
+    await sql`update ama_os.joins set result = ${result + (warn ? "; " + warn : "")} where id = ${id}`;
+    if (result !== "ok") { console.log("join submit " + cid + " " + result); return json({ ok: false, error: "We couldn't save your form just now. Please press Submit again, or call us on " + PHONE + ". Nothing you typed has been lost." }); }
+    await sql`delete from ama_os.join_drafts where cid = ${cid}`;
+    await sql`insert into ama_os.audit (actor, action, detail) values (${v.first_name + " " + v.last_name + " (family, joining form)"}, 'joinform', ${sql.json({ cid, location: v.location, students: v.count, warn } as never)})`;
+    return json({ ok: true, first: v.first_name });
+  } catch (e) { console.log("amaos-join " + e); return json({ ok: false, error: "Something went wrong. Please try again, or call us on " + PHONE + "." }); }
+});

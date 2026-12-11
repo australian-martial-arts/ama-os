@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Joining form | Australian Martial Arts Academy</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<!-- 11 Dec 2026 (Mark): AMA OS's own joining form, replacing the GHL join page. Talks to the amaos-join function only.
+     The link carries the family's GHL contact id (?c=), as the old one did. What they type is kept on their device as they go
+     and saved to AMA OS too, so they can stop and finish later on any device. ?preview=1 saves and sends nothing. -->
+<style>
+:root{--g:#00563A;--g2:#007C52;--g3:#003d29;--y:#FAEC1E;--ink:#10241b;--mut:#5a6b62;--line:#dfe8e2;--mint:#E4F1E8;--red:#b3261e}
+*{box-sizing:border-box}
+body{margin:0;font-family:Poppins,system-ui,-apple-system,Segoe UI,sans-serif;color:var(--ink);background:#f6f8f6;-webkit-font-smoothing:antialiased;line-height:1.55}
+header{background:linear-gradient(160deg,var(--g) 0%,var(--g3) 100%);color:#fff}
+header .in{max-width:720px;margin:0 auto;padding:18px 16px;display:flex;align-items:center;gap:12px}
+header img{width:40px;height:auto;background:#fff;border-radius:8px;padding:3px}
+header b{display:block;font-size:15px;line-height:1.2}header span{font-size:13px;color:#cfe5d8}
+main{max-width:720px;margin:0 auto;padding:20px 16px 48px}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:20px;margin:0 0 16px}
+h1{font-size:22px;margin:0 0 4px;color:var(--g)}h2{font-size:18px;margin:0 0 10px;color:var(--g)}.sub{color:var(--mut);margin:0 0 6px;font-size:14px}
+.steps{display:flex;gap:6px;margin:0 0 16px}.steps div{flex:1;height:6px;border-radius:9px;background:#dfe8e2}.steps div.on{background:var(--g2)}
+.stepname{font-size:13px;color:var(--mut);margin:0 0 4px;font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.f{display:block;font-weight:600;font-size:14px;margin:14px 0 6px}.f i{color:var(--red);font-style:normal}
+input.t,select.t,textarea.t{width:100%;font:inherit;font-size:16px;padding:12px;border:1px solid #c9d6ce;border-radius:10px;background:#fff;color:var(--ink)}
+textarea.t{min-height:84px;resize:vertical}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}@media(max-width:480px){.row2{grid-template-columns:1fr}}
+.stu{border:1px solid var(--line);border-radius:12px;padding:4px 14px 14px;margin:12px 0}
+.chips{display:flex;flex-wrap:wrap;gap:8px}.chips label{display:flex;gap:8px;align-items:center;border:1px solid #c9d6ce;border-radius:999px;padding:8px 14px;font-size:15px;cursor:pointer;background:#fff}
+.chips label.on{background:var(--mint);border-color:var(--g2);font-weight:600}.chips input{width:18px;height:18px}
+.rec{background:var(--mint);border-radius:12px;padding:12px 14px;font-size:14px}.rec b{color:var(--g)}
+.terms{background:var(--mint);border-radius:12px;padding:14px;font-size:14px}.terms p{margin:0 0 10px}
+label.ck{display:flex;gap:10px;align-items:flex-start;font-size:15px;margin:14px 0}label.ck input{width:22px;height:22px;margin-top:2px;flex:none}
+.pad{position:relative;border:1px dashed #9db3a6;border-radius:12px;background:#fff;touch-action:none}
+canvas{display:block;width:100%;height:180px;border-radius:12px}
+.clear{position:absolute;right:8px;top:8px;background:#eef3ef;border:0;border-radius:999px;padding:5px 12px;font:600 13px Poppins,sans-serif;cursor:pointer}
+.hint{color:var(--mut);font-size:13px;margin:6px 0 0}
+.nav{display:flex;gap:10px;margin-top:18px}
+.btn{flex:1;border:0;border-radius:999px;padding:15px;font:700 17px Poppins,sans-serif;background:var(--g);color:#fff;cursor:pointer}
+.btn.ghost{background:#eef3ef;color:var(--g);flex:0 0 34%}
+.btn:disabled{opacity:.55;cursor:default}
+.err{color:var(--red);font-weight:600;margin:10px 0 0;min-height:1em}
+.saved{color:var(--mut);font-size:12.5px;text-align:right;margin:8px 0 0;min-height:1em}
+.done{text-align:center}.done .tick{font-size:44px;color:var(--g2);line-height:1}
+.muted{color:var(--mut);font-size:14px}
+.pv{background:var(--y);color:#222;border-radius:12px;padding:10px 14px;font-weight:600;font-size:14px;margin:0 0 14px}
+pre{white-space:pre-wrap;font-size:12.5px;background:#f2f5f3;border-radius:10px;padding:12px;overflow:auto}
+</style>
+</head>
+<body>
+<header><div class="in"><img src="https://www.australianmartialarts.com.au/wp-content/uploads/2019/12/logo1-273x300.png" alt="AMA"><div><b>Australian Martial Arts Academy</b><span>Joining form</span></div></div></header>
+<main id="app"><div class="card"><p class="muted">Loading your joining form...</p></div></main>
+<script src="/config.js"></script>
+<script>
+(function () {
+  const CFG = window.AMAOS_CONFIG || {}, URL_ = (CFG.supabaseUrl || '') + '/functions/v1/amaos-join';
+  const Q = new URLSearchParams(location.search), cid = (Q.get('c') || '').trim(), PREVIEW = Q.get('preview') === '1';
+  const app = document.getElementById('app'), LS = 'ama_join_' + cid;
+  const esc = (x) => String(x == null ? '' : x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const call = (b) => fetch(URL_, { method: 'POST', headers: { 'content-type': 'application/json', apikey: CFG.supabaseAnonKey || '', Authorization: 'Bearer ' + (CFG.supabaseAnonKey || '') }, body: JSON.stringify(Object.assign({ c: cid }, b)) })
+    .then((r) => r.json()).catch(() => ({ ok: false, error: 'We could not reach AMA. Please check your connection and try again. Nothing you typed has been lost.' }));
+  const msg = (h) => { app.innerHTML = '<div class="card">' + h + '</div>'; };
+  const lsGet = () => { try { return JSON.parse(localStorage.getItem(LS) || 'null'); } catch (e) { return null; } };
+  const lsSet = (v) => { try { localStorage.setItem(LS, JSON.stringify(v)); } catch (e) { } };
+  const lsDel = () => { try { localStorage.removeItem(LS); } catch (e) { } };
+  const money = (x) => { const n = Number(x); return isFinite(n) ? '$' + n.toFixed(2) : ''; };
+  const STEPS = ['Your details', 'Students', 'Training', 'Agree and sign'];
+  let D, S, step = 0, saveT = null, sigDrawn = 0;
+
+  function persist() {
+    S.at = Date.now(); lsSet({ data: S, step: step, at: S.at });
+    const el = document.getElementById('saved'); if (el) el.textContent = 'Saved on this device';
+    if (PREVIEW) return;
+    clearTimeout(saveT); saveT = setTimeout(() => { call({ act: 'draft', data: S, step: step }).then((r) => { const e = document.getElementById('saved'); if (e && r && r.ok) e.textContent = 'Saved'; }); }, 1500);
+  }
+  const bind = () => app.querySelectorAll('[data-k]').forEach((el) => {
+    const k = el.getAttribute('data-k'), ev = el.type === 'checkbox' ? 'change' : 'input';
+    el.addEventListener(ev, () => {
+      const m = k.match(/^(names|dobs)\.(\d)$/);
+      if (m) S[m[1]][Number(m[2])] = el.value; else if (el.type === 'checkbox') S[k] = el.checked; else S[k] = el.value;
+      if (k === 'count') { S.count = Number(el.value) || 1; persist(); render(); return; }
+      persist();
+    });
+  });
+  const inp = (k, label, req, attrs) => '<label class="f" for="i_' + k + '">' + esc(label) + (req ? ' <i>*</i>' : '') + '</label><input class="t" id="i_' + k + '" data-k="' + k + '" value="' + esc(S[k]) + '" ' + (attrs || '') + '>';
+  const area = (k, label, ph) => '<label class="f" for="i_' + k + '">' + esc(label) + '</label><textarea class="t" id="i_' + k + '" data-k="' + k + '" placeholder="' + esc(ph || '') + '">' + esc(S[k]) + '</textarea>';
+
+  function recCard() {
+    const r = D.rec || {}; if (!r.members || !r.members.length) return '';
+    return '<div class="rec"><b>Your membership</b><br>' + r.members.map((m) => esc(m.name) + (m.tier ? ' - ' + esc(m.tier) : '')).join('<br>') +
+      (r.location ? '<br>School: ' + esc(r.location) : '') + (r.weekly ? '<br>Weekly: ' + money(r.weekly) : '') + (r.upfront !== '' && r.upfront != null ? '<br>Due today: ' + (Number(r.upfront) ? money(r.upfront) : 'Nothing') : '') + '</div>';
+  }
+  function body() {
+    if (step === 0) return '<p class="sub">Parent or guardian details (or your own if you are the student).</p>' + recCard() +
+      '<div class="row2"><div>' + inp('first_name', 'First name', 1, 'autocomplete="given-name"') + '</div><div>' + inp('last_name', 'Last name', 1, 'autocomplete="family-name"') + '</div></div>' +
+      '<div class="row2"><div>' + inp('phone', 'Mobile', 1, 'type="tel" autocomplete="tel"') + '</div><div>' + inp('email', 'Email', 1, 'type="email" autocomplete="email"') + '</div></div>' +
+      inp('address', 'Street address', 0, 'autocomplete="address-line1"') +
+      '<div class="row2"><div>' + inp('city', 'Suburb', 0, 'autocomplete="address-level2"') + '</div><div class="row2"><div>' + inp('state', 'State', 0, 'autocomplete="address-level1"') + '</div><div>' + inp('postal_code', 'Postcode', 0, 'inputmode="numeric" autocomplete="postal-code"') + '</div></div></div>';
+    if (step === 1) {
+      let h = '<label class="f" for="i_count">How many students are you enrolling? <i>*</i></label><select class="t" id="i_count" data-k="count">' +
+        [1, 2, 3, 4].map((n) => '<option value="' + n + '"' + (Number(S.count) === n ? ' selected' : '') + '>' + n + (n === 1 ? ' student' : ' students') + '</option>').join('') + '</select>' +
+        '<p class="hint">Enrolling more than one? The 3rd family member onwards receives 25% off standard programs.</p>';
+      for (let i = 0; i < S.count; i++) h += '<div class="stu"><label class="f" for="i_n' + i + '">Student ' + (i + 1) + ' full name <i>*</i></label><input class="t" id="i_n' + i + '" data-k="names.' + i + '" value="' + esc(S.names[i]) + '">' +
+        '<label class="f" for="i_d' + i + '">Student ' + (i + 1) + ' date of birth <i>*</i></label><input class="t" type="date" id="i_d' + i + '" data-k="dobs.' + i + '" value="' + esc(S.dobs[i]) + '" max="' + new Date().toISOString().slice(0, 10) + '"></div>';
+      return h;
+    }
+    if (step === 2) return '<label class="f" for="i_location">Location you will train at <i>*</i></label><select class="t" id="i_location" data-k="location"><option value="">Choose a school</option>' +
+      D.locations.map((l) => '<option' + (S.location === l ? ' selected' : '') + '>' + esc(l) + '</option>').join('') + '</select>' +
+      '<label class="f">Programs you intend to train in <i>*</i></label><div class="chips" id="progs">' + D.programs.map((p) => '<label class="' + (S.programs.indexOf(p) >= 0 ? 'on' : '') + '"><input type="checkbox" value="' + esc(p) + '"' + (S.programs.indexOf(p) >= 0 ? ' checked' : '') + '>' + esc(p) + '</label>').join('') + '</div>' +
+      area('days', 'Days and times you intend to train', 'e.g. Mondays and Wednesdays 4:30pm') +
+      area('medical', 'Medical conditions, injuries or allergies we should know about', 'Leave blank if none') +
+      inp('emergency', 'Emergency contact - name and phone number', 1) + inp('heard', 'How did you hear about AMA?', 0);
+    return '<div class="terms">' + D.terms.map((t) => { const i = t.indexOf('. '); return '<p><b>' + esc(t.slice(0, i + 1)) + '</b>' + esc(t.slice(i + 1)) + '</p>'; }).join('') + '<p class="muted" style="margin:0">Terms version ' + esc(D.version) + '</p></div>' +
+      '<label class="ck"><input type="checkbox" data-k="agree"' + (S.agree ? ' checked' : '') + '><span>' + esc(D.agree) + ' <i style="color:var(--red);font-style:normal">*</i></span></label>' +
+      '<label class="ck"><input type="checkbox" data-k="photo_no"' + (S.photo_no ? ' checked' : '') + '><span><b>Photos and video (optional).</b> ' + esc(D.photoNo) + '</span></label>' +
+      '<label class="f" for="i_sig_name">Your full name</label><input class="t" id="i_sig_name" data-k="sig_name" value="' + esc(S.sig_name || ((S.first_name || '') + ' ' + (S.last_name || '')).trim()) + '" autocomplete="name">' +
+      '<label class="f">Signature of parent, guardian or adult member <i>*</i></label><div class="pad"><canvas id="cv"></canvas><button class="clear" id="clr" type="button">Clear</button></div><p class="hint">Sign here with your finger or mouse to confirm you accept the terms above.</p>';
+  }
+  function missing() {
+    const m = [];
+    if (step === 0) { if (!S.first_name.trim()) m.push('your first name'); if (!S.last_name.trim()) m.push('your last name'); if (S.phone.replace(/\D/g, '').length < 8) m.push('your mobile'); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(S.email.trim())) m.push('your email'); }
+    if (step === 1) for (let i = 0; i < S.count; i++) { if (!(S.names[i] || '').trim()) m.push('student ' + (i + 1) + "'s name"); if (!S.dobs[i]) m.push('student ' + (i + 1) + "'s date of birth"); }
+    if (step === 2) { if (!S.location) m.push('the school'); if (!S.programs.length) m.push('at least one program'); if (S.emergency.trim().length < 5) m.push('an emergency contact'); }
+    if (step === 3) { if (!S.agree) m.push('tick to accept the terms'); if (sigDrawn < 60) m.push('your signature'); }
+    return m;
+  }
+  function render() {
+    app.innerHTML = (PREVIEW ? '<div class="pv">Preview: nothing you enter here is saved or sent.</div>' : '') +
+      '<div class="card"><div class="steps">' + STEPS.map((_, i) => '<div class="' + (i <= step ? 'on' : '') + '"></div>').join('') + '</div>' +
+      '<p class="stepname">Step ' + (step + 1) + ' of 4</p><h1>' + STEPS[step] + '</h1>' + body() +
+      '<p class="err" id="err"></p><div class="nav">' + (step ? '<button class="btn ghost" id="back" type="button">Back</button>' : '') +
+      '<button class="btn" id="next" type="button">' + (step === 3 ? 'Enrol now' : 'Next') + '</button></div><p class="saved" id="saved"></p></div>' +
+      '<p class="muted" style="text-align:center">Questions? Call us on 02 9569 1943.</p>';
+    bind();
+    const pg = document.getElementById('progs');
+    if (pg) pg.querySelectorAll('input').forEach((c) => c.addEventListener('change', () => { S.programs = Array.from(pg.querySelectorAll('input:checked')).map((x) => x.value); c.parentNode.classList.toggle('on', c.checked); persist(); }));
+    if (step === 3) pad();
+    const b = document.getElementById('back'); if (b) b.onclick = () => { step--; persist(); render(); window.scrollTo(0, 0); };
+    document.getElementById('next').onclick = next;
+  }
+  let cv;
+  function pad() {
+    cv = document.getElementById('cv'); const ctx = cv.getContext('2d'); let down = false, last = null; sigDrawn = 0;
+    const size = () => { const r = cv.getBoundingClientRect(), k = window.devicePixelRatio || 1; cv.width = r.width * k; cv.height = r.height * k; ctx.setTransform(k, 0, 0, k, 0, 0); ctx.lineWidth = 2.4; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#111'; sigDrawn = 0; };
+    size(); window.addEventListener('resize', size);
+    const pt = (e) => { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+    cv.addEventListener('pointerdown', (e) => { down = true; last = pt(e); cv.setPointerCapture(e.pointerId); });
+    cv.addEventListener('pointermove', (e) => { if (!down) return; const p = pt(e); ctx.beginPath(); ctx.moveTo(last.x, last.y); ctx.lineTo(p.x, p.y); ctx.stroke(); sigDrawn += Math.abs(p.x - last.x) + Math.abs(p.y - last.y); last = p; });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach((ev) => cv.addEventListener(ev, () => { down = false; }));
+    document.getElementById('clr').onclick = () => { ctx.clearRect(0, 0, cv.width, cv.height); sigDrawn = 0; };
+  }
+  async function next() {
+    const err = document.getElementById('err'), m = missing(); err.textContent = '';
+    if (m.length) { err.textContent = 'Please add ' + m.join(', ') + '.'; return; }
+    if (step < 3) { step++; persist(); render(); window.scrollTo(0, 0); return; }
+    const out = document.createElement('canvas'); out.width = 600; out.height = 200; const o = out.getContext('2d'); o.fillStyle = '#fff'; o.fillRect(0, 0, 600, 200); o.drawImage(cv, 0, 0, 600, 200);
+    const go = document.getElementById('next'); go.disabled = true; go.textContent = 'Sending...';
+    const r = await call({ act: 'submit', data: S, sig: out.toDataURL('image/png'), preview: PREVIEW });
+    if (r && r.ok && r.preview) { app.innerHTML = '<div class="pv">Preview: nothing was saved or sent.</div><div class="card"><h2>This is what would be saved on the GHL contact</h2><pre>' + esc(JSON.stringify(r.saved, null, 2)) + '</pre><p class="muted">Then the contact goes into the GHL workflow above, which sends the signed copy and the payment setup link as it does today.</p></div>'; return; }
+    if (r && r.ok) { lsDel(); done(r.first || S.first_name, r.already); return; }
+    go.disabled = false; go.textContent = 'Enrol now'; err.textContent = (r && r.error) || 'Something went wrong. Please try again.';
+  }
+  function done(first, already) {
+    msg('<div class="done"><div class="tick">&#10003;</div><h1>Thank you' + (first ? ', ' + esc(first) : '') + '</h1>' +
+      '<p class="sub">' + (already ? 'We already have your joining form.' : 'Your joining form is in.') + '</p>' +
+      '<p class="muted">Next: we are sending you a secure link by text message and email to set up your payments with Educational Funding Company. Your enrolment is confirmed once that step is complete.</p>' +
+      '<p class="muted">We have also emailed you a copy of your signed form. Questions? Call us on 02 9569 1943.</p></div>');
+    window.scrollTo(0, 0);
+  }
+
+  if (!cid) { msg('<h1>Link not complete</h1><p class="muted">This link is not complete. Reply to our text and we will send it again, or call us on 02 9569 1943.</p>'); return; }
+  call({ act: 'load' }).then((r) => {
+    if (!r || !r.ok) { msg('<h1>We can\'t open your form</h1><p class="muted">' + esc((r && r.error) || 'Please call us on 02 9569 1943.') + '</p>'); return; }
+    D = r;
+    if (r.submittedAt && !PREVIEW) { done(r.known.first_name, true); return; }
+    // what we know, then anything they typed before (on this device, or saved from another one), newest first
+    const base = Object.assign({ names: ['', '', '', ''], dobs: ['', '', '', ''], programs: [], agree: false, photo_no: false, sig_name: '' }, r.known);
+    const local = lsGet(), server = r.draft ? { data: r.draft, step: 0, at: r.draft.at || new Date(r.draftAt).getTime() } : null;
+    const pick = [local, server].filter((x) => x && x.data).sort((a, b) => (b.at || 0) - (a.at || 0))[0];
+    S = Object.assign({}, base, pick ? pick.data : {});
+    ['names', 'dobs'].forEach((k) => { const a = Array.isArray(S[k]) ? S[k].slice(0, 4) : []; while (a.length < 4) a.push(''); S[k] = a; });
+    if (!Array.isArray(S.programs)) S.programs = []; S.count = Math.min(4, Math.max(1, Number(S.count) || 1));
+    ['first_name', 'last_name', 'phone', 'email', 'address', 'city', 'state', 'postal_code', 'location', 'days', 'medical', 'emergency', 'heard'].forEach((k) => { if (S[k] == null) S[k] = ''; });
+    step = pick && local && pick === local ? Math.min(2, Number(local.step) || 0) : 0;
+    render();
+    if (pick) { const e = document.getElementById('saved'); if (e) e.textContent = 'Welcome back - we kept what you typed.'; }
+  });
+})();
+</script>
+</body>
+</html>
