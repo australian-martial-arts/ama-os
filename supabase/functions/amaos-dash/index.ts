@@ -678,15 +678,15 @@ Deno.serve(async (req) => {
         if (dup.length) return json({ ok: false, error: "That mobile is already on Hub staff (" + String(dup[0].n) + ")." });
         const pos = { instructor: "Instructor", staff: "", junior: "Junior Admin", admin: "Admin" }[role] ?? "";
         // 11 Dec 2026 (Mark: "it should be to the OS"): AMA OS is the master for staff. The person is added here at once and can sign in
-        // to AMA OS with their mobile (SMS code) as soon as sign-in and their screens are switched on. The hub gets a copy only so its
-        // older screens (still run through the hub) know them; it gives them no hub access (no PIN).
+        // to AMA OS once sign-in, their screens and a PIN are set. The PIN is still checked against the hub's staff list (the sign-in
+        // shared with the Toolkit), so the hub copy is needed for now.
         const exists = await sql`select email from ama_os.staff where right(regexp_replace(coalesce(phone, ''), '\D', '', 'g'), 9) = ${m9} limit 1`;
         if (exists.length) return json({ ok: false, error: "That mobile is already in AMA OS. Find them in the list below (switch them back on if they were switched off)." });
         const osRole = role === "staff" ? "instructor" : role;
         await sql`insert into ama_os.staff (email, name, role, preview, active, phone, hub_role) values (${"hub-" + m9 + "@staff.amatoolkit.local"}, ${name}, ${osRole}, false, true, ${"+61" + m9}, ${role})`;
         await sql`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values ('Hub staff', ${"0" + m9}, 'Mobile', 'add', ${sql.json({ Name: name, Role: role, Position: pos, Active: true, Notes: "Added in AMA OS by " + me.name } as never)}, ${me.name})`;
         await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, 'staff added', ${sql.json({ name, role, native: true } as never)})`;
-        return json({ ok: true, msg: "Added. " + name + " is in AMA OS now: switch on their sign-in and choose their screens below. They sign in with their mobile (a code is texted to them)." });
+        return json({ ok: true, msg: "Added. " + name + " is in AMA OS now: switch on their sign-in, choose their screens and set their PIN below. They sign in to AMA OS with their mobile and that PIN." });
       }
       if (b.act === "staffactive") { // 11 Dec 2026: switch someone off (or back on) in AMA OS; the hub's copy follows
         const c = b as { email?: string; on?: boolean }, who = await sql`select email, name, phone from ama_os.staff where email = ${String(c.email ?? "")}`;
