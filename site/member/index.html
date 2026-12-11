@@ -288,10 +288,12 @@
     (I.grading || []).filter((g) => String(g.date).slice(0, 10) >= today || g.result).forEach((g) => {
       const st = g.result ? 'Result: ' + g.result : g.cantMake ? 'Can’t make it' : g.paid ? 'Booked and paid' : g.booked ? 'Booked' : 'Invited';
       h += '<div class="card inv"><div class="hd"><b>&#129355; ' + n + (g.result ? ': grading result' : ' is invited to grade!') + '</b><span class="pill' + (g.paid || g.result ? ' g' : '') + '">' + esc(st) + '</span></div>' +
+        (g.sample ? '<p class="sub" style="margin:6px 0 0"><b>Sample</b> for a test student (not a real grading).</p>' : '') +
         '<p style="margin:8px 0 0">' + esc(g.from && g.to ? g.from + ' to ' + g.to : g.to || 'Next belt') + '</p><p class="sub" style="margin:4px 0 0">' + esc(invDay(g.date, g.time)) + (g.where ? ' · ' + esc(g.where) : '') + '</p>' +
         (g.link ? '<a class="btn gold sm mt" href="' + esc(g.link) + '" target="_blank" rel="noopener">Book the grading</a>' : '') + '</div>'; });
     (I.bbc || []).filter((c) => c.status !== 'done').forEach((c) => {
       h += '<div class="card inv"><div class="hd"><b>&#11088; ' + n + (c.status === 'signed' ? ' is in the Black Belt Club' : ' is invited to the Black Belt Club') + '</b><span class="pill' + (c.status === 'signed' ? ' g' : '') + '">' + (c.status === 'signed' ? 'Signed up' : 'Invited') + '</span></div>' +
+        (c.sample ? '<p class="sub" style="margin:6px 0 0"><b>Sample</b> for a test student (not a real invitation).</p>' : '') +
         (c.link ? '<p class="sub" style="margin:6px 0 0">Our program for students serious about earning their black belt. Watch Grandmaster Ridvan’s message and claim the half-price uniform.</p><a class="btn gold sm mt" href="' + esc(c.link) + '" target="_blank" rel="noopener">Open the invitation</a>' : '') + '</div>'; });
     return h; }
 

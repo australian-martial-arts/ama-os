@@ -333,6 +333,11 @@ Deno.serve(async (req) => {
         { // 12 Dec 2026 (Tate): grading and Black Belt Club invites from the Toolkit, under each child (with the Toolkit's own booking link)
           const { familyInvites } = await import("../_shared/invites.ts"), inv = await familyInvites(kids[0]["Mobile"], out.map((k) => k.id));
           out.forEach((k) => { const g = inv.grading.filter((x) => s(x.member).toLowerCase() === k.id.toLowerCase()), c = inv.bbc.filter((x) => s(x.member).toLowerCase() === k.id.toLowerCase());
+            if (!g.length && !c.length && isTest(k.id)) { // 12 Dec 2026 (Tate): test children show a sample of each, so the cards can be seen. Made up here,
+              // never written to the Toolkit (the Toolkit texts every real invite it holds). The buttons open the Toolkit's pages without a booking.
+              const d = new Date(Date.now() + 864e5 * (((6 - new Date().getDay() + 7) % 7) + 7)).toISOString().slice(0, 10), bl = (k.belts as Row[] | undefined)?.[0];
+              g.push({ member: k.id, name: k.name, from: s(bl?.belt) || "Current belt", to: "Next belt", where: s(k.school), date: d, time: "10:00", bb: false, status: "Invited", sample: true, link: "https://app.train-ama.com/b" });
+              c.push({ member: k.id, name: k.name, status: "active", label: "Invited", sample: true, started: new Date().toISOString(), link: "https://app.train-ama.com/black-belt-club/" }); }
             if (g.length || c.length) Object.assign(k, { invites: { grading: g, bbc: c } }); }); }
         return json({ ok: true, view, family: s(kids[0]["Parent"]) || s(S.family), mobile: s(kids[0]["Mobile"]), email: s(kids[0]["Email"]), kids: out, wallet, rewards: cfg.on ? cfg.rewards : [], starsOn: cfg.on, pvOnline: PV_ONLINE || set.testers.includes(fk), today: ymdNow(),
           docs: fam.docs, notices: fam.notices, oaths: fam.oaths, requests: fam.requests, absReasons: ABS_REASONS });
