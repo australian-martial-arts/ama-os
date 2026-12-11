@@ -4141,7 +4141,7 @@
     /* 9 Dec 2026 (Mark): the family card, tidier. What needs doing goes at the top; each message shows two lines (tap to read it all);
        the history can be filtered (Holds, Cancellations, Trials, Messages) and shows the newest 12 until "Show all". */
     function famPolish(f, b) {
-      if (!b || !f) return;
+      if (!b || !f) return; FAMCUR = { f: f, b: b };
       if (FAM.t0 && FAM.t0k === FAM.key) { var fms = Math.round(performance.now() - FAM.t0); FAM.t0 = 0; if (window.AMAOS_SPEEDMARK) window.AMAOS_SPEEDMARK('open a family', fms); }
       var now = Date.now(), DAY = 864e5, need = [], mon = { Jan: 0, Feb: 1, Mar: 2, Apr: 3, May: 4, Jun: 5, Jul: 6, Aug: 7, Sep: 8, Oct: 9, Nov: 10, Dec: 11 };
       var dt = function (t) { var m = /(\d{1,2}) ([A-Z][a-z]{2}) (\d{4})/.exec(t || ''); return m ? new Date(+m[3], mon[m[2]], +m[1]).getTime() : 0; };
@@ -4174,13 +4174,24 @@
           c.querySelector('.fw-lab').insertAdjacentElement('afterend', bar); c.appendChild(more); draw();
         }
       });
-      famEmails(f, b); famRec(f, b); famMemberOnly(f, b); famChange(f, b); famHoldBtn(f, b); famCxBtn(f, b); setTimeout(function () { var x = b.querySelector('.fx-rec'), c = b.querySelector('.fx-chg'); if (x && c && c.parentNode && x.previousSibling !== c.parentNode) c.parentNode.parentNode.insertBefore(x, c.parentNode.nextSibling); }, 900);
+      [famEmails, famRec, famMemberOnly, famChange, famHoldBtn, famCxBtn].forEach(function (fn) { try { fn(f, b); } catch (e) { try { console.log('family add-on: ' + e); } catch (e2) {} } }); setTimeout(function () { var x = b.querySelector('.fx-rec'), c = b.querySelector('.fx-chg'); if (x && c && c.parentNode && x.previousSibling !== c.parentNode) c.parentNode.parentNode.insertBefore(x, c.parentNode.nextSibling); }, 900);
     }
     /* 10 Dec 2026 (Mark): "if they are not a member, you shouldn't be able to start a cancellation or hold form". A member = a student
        from EFC or the enrolments (not only a trial); otherwise the two buttons are hidden. */
     /* 11 Dec 2026 (Mark): the hold request form opens inside AMA OS, filled in from the family */
     /* 11 Dec 2026 (Tate): the hold and cancellation forms open right on the family page, under its buttons (one at a time) */
-    function famFormBox(b, btn) { var old = b.querySelector('.fam-form'); if (old) old.remove(); var row = btn.parentNode, d = document.createElement('div'); d.className = 'fam-form'; d.style.margin = '12px 0';
+    /* 11 Dec 2026 (Tate): catch-all so the two family-page buttons always open AMA OS's forms, even if the page was drawn before the
+       add-ons ran: runs before every other click handler (window, capture). */
+    var FAMCUR = null;
+    window.addEventListener('click', function (e) { var x = e.target.closest && e.target.closest('a, button'); if (!x || !FAMCUR) return;
+      var txt = (x.textContent || '').trim(), hold = /^hold request form$/i.test(txt), cx = /^start cancellation form$/i.test(txt); if (!hold && !cx) return;
+      if (!FAMCUR.b || !FAMCUR.b.contains(x)) return; e.preventDefault(); e.stopImmediatePropagation();
+      var f = FAMCUR.f, nm = String((f.names || [])[0] || '').trim().split(/\s+/), kids = (f.students || []).filter(function (k) { return !k.trial; }).map(function (k) { return k.name; }).filter(Boolean).join(', ');
+      var box = famFormBox(FAMCUR.b, x);
+      if (hold) holdForm({ box: box, hfFirst: nm[0] || '', hfLast: nm.slice(1).join(' '), hfMobile: f.mobile || '', hfEmail: f.email || '', hfKids: kids, hfLoc: f.school || '' });
+      else cxForm({ box: box, cxFirst: nm[0] || '', cxLast: nm.slice(1).join(' '), cxMobile: f.mobile || '', cxEmail: f.email || '', cxKids: kids, cxLoc: f.school || '' });
+      box.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, true);
+    function famFormBox(b, btn) { var old = document.querySelector('.fam-form'); if (old) old.remove(); var row = btn.parentNode, d = document.createElement('div'); d.className = 'fam-form'; d.style.margin = '12px 0';
       row.parentNode.insertBefore(d, row.nextSibling); return d; }
     function famCxBtn(f, b) { /* 11 Dec 2026 (Tate): Start cancellation form opens AMA OS's form, filled in from the family */
       Array.prototype.forEach.call(b.querySelectorAll('button, a'), function (x) { if (!/^start cancellation form$/i.test((x.textContent || '').trim()) || x.dataset.amaosCx) return; x.dataset.amaosCx = '1';
