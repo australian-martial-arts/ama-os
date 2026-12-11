@@ -96,6 +96,7 @@ async function checkDayNative(loc: string, date: string) {
   });
   return { ok: true, native: true, loc, date, today, trials };
 }
+const MGMT_NATIVE = ["mark", "tate"]; // 11 Dec 2026: management numbers from AMA OS, Mark and Tate first
 const HUB_PREVIEW = ["mark", "tate"], HUB_KINDS = ["holdnew", "holdefc", "mhub", "bbcsignup", "eospending", "eosreply", "approvals", "apprhold", "cxapprove", "traindecide", "mywork", "mwtick", "partyupdate", "check", "checksave", "reqlist", "reqact", "trialopts", "trialslots", "trialbook", "hubreq", "shifts", "failpay", "stars", "absvideo", "liveatt", "reflist", "partyhub", "pvlist", "camphub", "stocklist", "stockmove", "links", "ihub", "staff", "trainreq", "ppf", "skills", "myavail", "epblist", "epbtoken", "epbnewstaff", "epbsave", "payroster", "payshift", "payshiftdel", "payextra", "payweek", "payleave", "payleaveact", "paycover", "paycoverset", "paystaff", "payclosed", "headleave", "holdlist", "holdaction", "holdextend", "cxlist", "cxsent", "cxaction", "chaselist", "chaseaction", "followups", "followupdone", "replylist", "replydone", "replyundo", "nmlist", "nmaction", "abslist", "absaction", "abstext", "abslogin", "absnsi", "refaction", "trialinfo", "trialcallback", "trialcall24", "trialmove", "trialremove", "gradelist", "gradesave", "gradefix", "pvbook", "pvstatus", "pvavail", "campupdate", "campapprove", "campswap", "campmove", "efcatt", "efcchecks", "efclive", "efcuse", "camplink", "campcash", "printreq", "evcal", "tcabsenttext", "tcresend", "trialff", "trialinfoev", "trialphones", "cgd", "curr", "mkreq", "reclast", "reclog", "absnsilist", "mvid", "clog", "mdspam", "reqadd", "reqhistory", "holdrecord", "holdreport", "cancel", "caudit", "cxdone", "cxfast", "cxlookup", "retention", "winback", "mcdone", "mclist", "mcstart", "moves", "upclass", "upd", "gcans", "gcask", "gcget", "gcwho", "gnums", "gradepace", "gradesend", "ldg", "prepadd", "preplink", "preplist", "preppaid", "prepsess", "prepview", "pno", "pnotexts", "promo", "xmashub", "partylinks", "partysettings", "partysupplier", "camprefund", "camptexts", "pvaddinst", "shopcancel", "shopcheckout", "shopsales", "shopstatus", "stockitem", "instrday", "ionb", "myaccess", "perflog", "staffcfg", "trainmine", "execaction", "execemail", "execget", "execnote", "gmoney", "mgmt", "mgmtextra", "mgmtpeople", "partners", "ytd", "family", "famnote", "famsearch", "ghlcid", "mediaopt", "stucard", "stuinfo", "docopen", "help", "myday", "todo", "upcoming", "campaddday"];
 // 7 Dec 2026 (Mark): every remaining staff action can open from AMA OS (still run by the hub, preview logins only until Friday)
 // 7 Dec 2026 (Mark): flows that now run natively in AMA OS. Switched on only once the hub copies AMA OS changes back (outbox) and pushes its Holds tab every 5 minutes.
@@ -1242,6 +1243,17 @@ Deno.serve(async (req) => {
       }
       // 11 Dec 2026 (Mark): the After-trial check screen runs in AMA OS itself (list from AMA OS's own GHL trial copy, save as above), so staff
       // who only use AMA OS (Martyn, Oscar) never need the hub. Mark and Tate first; everyone else once Mark has checked it.
+      // 11 Dec 2026 (Mark: "keep going"): the management dashboard's numbers from AMA OS (matched the hub on every period, last week, the trend
+      // and the snapshot). Campaigns, Close the sale, referrals, targets, student numbers and the year view still come from the hub's own result.
+      if (kind === "mgmt" && MGMT_NATIVE.includes(me.first) && !body.month && !body.week) {
+        const M = await import("../_shared/mgmtbuild.ts");
+        const G = await import("../_shared/ghl.ts"), [nat, hub] = await Promise.all([body.fresh ? M.mgmtNative() : G.cached("mgmt_native_v1", 300, () => M.mgmtNative()), hubCall(me.name, String(me.login ?? ""), { kind: "mgmt", fresh: !!body.fresh })]) as [Record<string, any>, Record<string, any>];
+        if (!hub || !hub.ok || hub.noMoney) return json(hub);
+        const keep = (h: Record<string, any> | undefined, n: Record<string, any>) => ({ ...n, campaigns: h?.campaigns, chase: h?.chase, referrals: h?.referrals });
+        const periods: Record<string, unknown> = {}; ["7", "30", "90"].forEach((k2) => { periods[k2] = keep(hub.periods?.[k2], nat.periods[k2]); });
+        return json({ ...hub, periods, prev: nat.prev, lastWeek: { ...keep(hub.lastWeek, nat.lastWeek) }, trend: nat.trend, snapshot: { ...hub.snapshot, ...nat.snapshot },
+          notes: [...(hub.notes ?? []), ...nat.notes], generated: nat.generated, generatedText: nat.generatedText, cached: false, native: true });
+      }
       if ((kind === "check" || kind === "checksave") && (HUB_PREVIEW.includes(me.first) || !!PROGRAM_ONLY[me.first] || can(me, "mgmt") || me.role === "owner")) { // 11 Dec 2026: managers and owners too (Mark)
         if (kind === "checksave") return await checkSaveNow({ id: String(body.id ?? ""), attended: String(body.attended ?? ""), rec: body.rec == null ? null : String(body.rec), notes: body.notes == null ? null : String(body.notes) });
         return json(programOnly(me.first, kind, await checkDayNative(String(body.loc ?? ""), String(body.date ?? ""))));
