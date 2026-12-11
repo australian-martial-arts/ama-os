@@ -88,7 +88,7 @@ export async function onShift(now = Date.now()) {
   const rows = await tab("Enquiry alerts", "_row").catch(() => [] as Record<string, unknown>[]); if (!rows.length) return null;
   const days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
   const dname = fmt(now, { weekday: "long" }), parts = fmt(now, { hour: "numeric", minute: "numeric", hour12: false }).split(":"), mins = (Number(parts[0]) % 24) * 60 + Number(parts[1]);
-  const cols = Object.keys(rows[0] ?? {}).filter((k) => k !== "_row"), nameCol = cols[0], dayCol = cols.find((c) => c.toLowerCase().startsWith(dname.toLowerCase().slice(0, 3))) ?? cols[1 + days.indexOf(dname)];
+  const nameCol = "Name", dayCol = dname.slice(0, 3); void days; // the tab's columns are Name, Mon .. Sun (AMA OS keeps them by name)
   return rows.filter((r) => { const nm = s(r[nameCol]).trim(); return nm && !/^working hours/i.test(nm) && parseHours(r[dayCol]).some((x) => mins >= x[0] && mins < x[1]); }).map((r) => s(r[nameCol]).trim().toLowerCase().split(" ")[0]);
 }
 const waited = (ms: number) => { const h = ms / 36e5; return h < 1 ? Math.max(1, Math.round(h * 60)) + " min" : h < 48 ? Math.round(h) + (Math.round(h) === 1 ? " hr" : " hrs") : Math.round(h / 24) + " days"; };
