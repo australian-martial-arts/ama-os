@@ -1262,10 +1262,10 @@ Deno.serve(async (req) => {
         const M = await import("../_shared/mgmtbuild.ts");
         const G = await import("../_shared/ghl.ts"), [nat, hub] = await Promise.all([(body.fresh ? M.mgmtNative() : G.cached("mgmt_native_v1", 300, () => M.mgmtNative())).catch(() => null), hubCall(me.name, String(me.login ?? ""), { kind: "mgmt", fresh: !!body.fresh })]) as [Record<string, any>, Record<string, any>];
         if (!hub || !hub.ok || hub.noMoney || !nat || !nat.periods) return json(hub); // AMA OS's numbers failed: the hub's, as before
-        const keep = (h: Record<string, any> | undefined, n: Record<string, any>) => ({ ...n, campaigns: h?.campaigns, chase: n.chase ?? h?.chase, referrals: n.referrals ?? h?.referrals });
+        const keep = (h: Record<string, any> | undefined, n: Record<string, any>) => ({ ...n, campaigns: n.campaigns ?? h?.campaigns, chase: n.chase ?? h?.chase, referrals: n.referrals ?? h?.referrals }); // 12 Dec 2026: all matched the hub
         const periods: Record<string, unknown> = {}; ["7", "30", "90"].forEach((k2) => { periods[k2] = keep(hub.periods?.[k2], nat.periods[k2]); });
         return json({ ...hub, periods, prev: nat.prev, lastWeek: { ...keep(hub.lastWeek, nat.lastWeek) }, trend: nat.trend, snapshot: { ...hub.snapshot, ...nat.snapshot },
-          notes: [...(hub.notes ?? []), ...nat.notes], generated: nat.generated, generatedText: nat.generatedText, cached: false, native: true });
+          targets: nat.targetsNative ?? hub.targets, notes: [...(hub.notes ?? []), ...nat.notes], generated: nat.generated, generatedText: nat.generatedText, cached: false, native: true });
       }
       if ((kind === "check" || kind === "checksave") && (HUB_PREVIEW.includes(me.first) || !!PROGRAM_ONLY[me.first] || can(me, "mgmt") || me.role === "owner")) { // 11 Dec 2026: managers and owners too (Mark)
         if (kind === "checksave") return await checkSaveNow({ id: String(body.id ?? ""), attended: String(body.attended ?? ""), rec: body.rec == null ? null : String(body.rec), notes: body.notes == null ? null : String(body.notes) });
