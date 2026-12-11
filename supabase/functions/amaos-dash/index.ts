@@ -974,6 +974,7 @@ Deno.serve(async (req) => {
         else return await wrote(await staffSettings({ name: String(me.name) }, body, tab, (await deputyMeta()).people).catch((e) => ({ ok: false, error: "Not saved: " + String((e as Error).message ?? e).slice(0, 120) })));
       }
       if (NATIVE.call24 && kind === "trialcall24") return await wrote(await trialCall24({ name: String(me.name) }, body).catch((e) => ({ ok: false, error: "Not saved: " + String((e as Error).message ?? e).slice(0, 120) }))); // 8 Dec 2026
+      if (kind === "trialremove" && !can(me, "trialrm")) return json({ ok: false, error: "Removing trials isn't switched on for you. Ask Mark (Staff access: Remove trials)." }, 403);
       if (NATIVE.trialremove && kind === "trialremove") { // 8 Dec 2026: removing a trial done by AMA OS (GHL event deleted; never retried through the hub)
         return await wrote(await trialRemove({ name: String(me.name) }, body).catch((e) => ({ ok: false, error: "Not removed: " + String((e as Error).message ?? e).slice(0, 120) })));
       }
