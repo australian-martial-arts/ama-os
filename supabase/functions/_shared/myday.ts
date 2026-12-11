@@ -136,7 +136,19 @@ export async function mydayQueues(parts: Parts, mk: (x: string) => void = () => 
       return await limit(f().then((r) => save(n, r)).catch(() => null), 25000);
     } catch (_) { return null; } finally { timing[n] = Date.now() - t; mk(n + "<"); }
   };
-  const safe = async (n: string, f: () => Promise<Row>): Promise<Row | null> => { const t = Date.now(); mk(n + ">"); try { return await limit(f().catch(() => null), 12000); } finally { timing[n] = Date.now() - t; mk(n + "<"); } };
+  // 11 Dec 2026 (Tate): My Day hit the CPU limit when several staff opened it together (each load rebuilt every list). The lists are the
+  // same for everyone, so they are shared: a copy under 90 seconds old is used as is; up to 15 minutes old it is used and refreshed in the background.
+  const safe = async (n: string, f: () => Promise<Row>): Promise<Row | null> => { const t = Date.now(); mk(n + ">");
+    try {
+      const old = await sql`select data, at from ama_os.cache where key = ${"myday_" + n}`.catch(() => [] as Row[]), age = old.length ? Date.now() - new Date(old[0].at as string).getTime() : Infinity;
+      if (age < 90000) return old[0].data as Row;
+      if (age < 900000) {
+        timing[n + "_saved"] = 1;
+        if (!REFRESHING.has(n)) { REFRESHING.add(n); BG = BG.then(() => limit(f().then((r) => save(n, r)), 30000)).catch(() => null).finally(() => REFRESHING.delete(n)); const rt = (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime; if (rt) rt.waitUntil(BG); }
+        return old[0].data as Row;
+      }
+      return await limit(f().then((r) => save(n, r)).catch(() => null), 12000);
+    } finally { timing[n] = Date.now() - t; mk(n + "<"); } };
   const rep = await heavy("reply", () => replyList()), fu = await heavy("follow", () => followupList(S, { dry: true })), ch = await heavy("close", () => chaseList(S, noHub));
   const nm = await safe("newmem", () => newMemberList(S)), ab = await safe("absent", () => absentList(S, { dry: true })), rf = await safe("ref", () => referralList());
   const rq = await safe("req", () => requestList({})), hl = await safe("hold", () => holdList()), cx = await safe("cx", () => cancelList());
