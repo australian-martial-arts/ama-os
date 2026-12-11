@@ -1,7 +1,7 @@
 // 8 Dec 2026 (Mark): the live "moving to AMA OS" bar at the top of AMA OS (Mark and Tate only). Update with every build,
 // together with the Progress tracker in the Claude Doc "Hub to AMA OS: what's left to move".
 export const MIGRATION = {
-  at: "2026-12-11T16:05:00+11:00",
+  at: "2026-12-11T20:30:00+11:00",
   actions: { total: 235, native: 109, viaHub: 81, hubOnly: 45 }, // hub actions: done by AMA OS itself / work from AMA OS but the hub does it / not in AMA OS yet
   lists: { native: 18, total: 18 }, // daily staff lists
   timers: { moved: 0, total: 26 },
@@ -10,6 +10,7 @@ export const MIGRATION = {
   friday: "Fri 11 Dec: every staff member works in AMA OS",
   next: ["Holds and cancellations actions", "Texts and timers move from the hub (from 14 Dec)"],
   recent: [
+    { at: "Fri 11 Dec, 8:30pm", what: "Recommendation tool in the new design for every manager and owner (one screen, trial summary, membership cards, the offer with due today, Show the family). AMA T&Cs open to managers and owners. Staff added and switched off in AMA OS itself. After-trial check run by AMA OS (managers, owners, Martyn and Oscar), BJJ only for Martyn and Oscar." },
     { at: "Fri 11 Dec, 4:05pm", what: "Joining form built in AMA OS (/join/): reads with AMA OS's own GHL key, saves as families type (any device), same questions and terms, same GHL fields and the same payment-setup workflow. In preview until Mark's test; links not switched yet." },
     { at: "Fri 11 Dec, 9:50am", what: "Done by AMA OS itself now: phones for trial contacts, My access (instructors still via the hub) and cancellations completed in the last 60 days. Each is checked against the hub once after it goes live." },
     { at: "Thu 10 Dec, 7:40pm", what: "Email: the info@ inbox inside AMA OS (Mark and Tate first). Families view, AI topic tags, Waiting for a reply, who's handling and Done, team notes, the family beside each email, one tap to log a cancellation or hold request or book a trial, suggested and quick replies, drafts saved as you type, attachments, undo send, keyboard shortcuts. Email templates and the 21 automatic (nurture) emails in Settings, viewable and editable; still sent by the hub. The GHL contact link is now done by AMA OS." },
