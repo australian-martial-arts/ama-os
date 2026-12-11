@@ -24,7 +24,7 @@ const F = {
   count: "YEAAb3PHKgSscp0QTlxy", location: "Fz28lP3y9dThheEkipX5", programs: "E4BLwv05I7Pl5AFTwkZP", days: "GgPWagaqPfm2Yy5T6ltA",
   medical: "cxwjg5iOAUzgzfDW8L9l", emergency: "3DJvipeR6dkB4PIdxWpJ", heard: "nawgHAWJdOkkQLw8Cmsz", photo: "Bmf6lEsAuQHGdBhqGqdg",
   summary: "nhpk5MQ99PhsoHnBaGd7", signature: "jg5s1JreuI7OlF4HtlLo",
-  params: "LwJWZtNU9EL1Iqy9x8HI", recLocation: "xM7ipPRLADGnUba0UWYP", memberships: "dnzz95LxLHj3ks8rt25I", weekly: "QMD6qJroUahqukBeNrGc", dueToday: "u8qWQTnSFyXGWkNmMPVW",
+  params: "LwJWZtNU9EL1Iqy9x8HI", efc: "0LezTwJAuJXiCw0UrDJF", manual: "bOeX84FOpkswU8hbwlnQ", recLocation: "xM7ipPRLADGnUba0UWYP", memberships: "dnzz95LxLHj3ks8rt25I", weekly: "QMD6qJroUahqukBeNrGc", dueToday: "u8qWQTnSFyXGWkNmMPVW",
 };
 export const LOCATIONS = ["Marrickville", "Concord", "Sydenham", "Auburn", "Sylvania"];
 export const PROGRAMS = ["Mini Dragons", "Little Dragons", "Dragons", "Ninjas", "Teens", "Adults", "Family Sessions", "Kickboxing", "Kung Fu"];
@@ -56,6 +56,9 @@ function ymd(v: unknown) {
 }
 const nice = (d: string) => { if (!/^\d{4}-\d\d-\d\d$/.test(d)) return d; const [y, m, dd] = d.split("-").map(Number); return dd + " " + "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ")[m - 1] + " " + y; };
 
+// 11 Dec 2026 (Mark's design): the family's own payment setup link, shown straight after the form (the workflow texts and emails it too).
+// None when the office sets payments up by hand.
+const payOf = (cf: Record<string, unknown>) => { const l = s(cf[F.efc]); return /^https:\/\//.test(l) && !/^yes/i.test(s(cf[F.manual])) ? l : ""; };
 async function contact(cid: string) {
   const j = await ghl("/contacts/" + cid); const c = (j.contact ?? j) as Row;
   const cf: Record<string, unknown> = {}; for (const x of (c.customFields ?? c.customField ?? []) as Row[]) cf[s(x.id)] = x.value ?? x.field_value;
@@ -84,7 +87,7 @@ async function load(cid: string) {
   };
   const d = await sql`select data, step, at from ama_os.join_drafts where cid = ${cid}`;
   const done = await sql`select at from ama_os.joins where cid = ${cid} and result like 'ok%' order by at desc limit 1`;
-  return { ok: true, known, draft: d.length ? d[0].data : null, draftAt: d.length ? d[0].at : null, submittedAt: done.length ? done[0].at : null,
+  return { ok: true, known, draft: d.length ? d[0].data : null, draftAt: d.length ? d[0].at : null, submittedAt: done.length ? done[0].at : null, pay: done.length ? payOf(cf) : "",
     rec: { location: r.loc, weekly: r.weekly, upfront: r.upfront, members: r.members, memberships: s(cf[F.memberships]) },
     ...(await joiningTerms(TERMS, TERMS_VERSION).then((t) => ({ terms: t.lines, version: t.version }))), agree: AGREE, photoNo: PHOTO_NO, locations: LOCATIONS, programs: PROGRAMS };
 }
@@ -158,7 +161,7 @@ Deno.serve(async (req) => {
     const top = { firstName: v.first_name, lastName: v.last_name, phone: mobile(v.phone), email: v.email, address1: v.address, city: v.city, state: v.state, postalCode: v.postal_code };
     if (preview) return json({ ok: true, preview: true, saved: { ...top, customFields, signature: "(saved as an image)", workflow: "Enrolment 2026 - 2. Joining Form to Payment Setup" } });
     const recent = await sql`select at from ama_os.joins where cid = ${cid} and result like 'ok%' and at > now() - interval '30 minutes' limit 1`;
-    if (recent.length) return json({ ok: true, already: true, first: v.first_name });
+    if (recent.length) { const p0 = await contact(cid).then((x) => payOf(x.cf)).catch(() => ""); return json({ ok: true, already: true, first: v.first_name, pay: p0 }); }
     const T = await joiningTerms(TERMS, TERMS_VERSION); // 11 Dec 2026: the published AMA T&Cs, recorded with the form
     const now = new Date(), stampTxt = new Intl.DateTimeFormat("en-AU", { timeZone: "Australia/Sydney", dateStyle: "medium", timeStyle: "short" }).format(now);
     const ip = s(req.headers.get("x-forwarded-for")).split(",")[0], ua = s(req.headers.get("user-agent")).slice(0, 200);
@@ -190,6 +193,7 @@ Deno.serve(async (req) => {
     if (result !== "ok") { console.log("join submit " + cid + " " + result); return json({ ok: false, error: "We couldn't save your form just now. Please press Submit again, or call us on " + PHONE + ". Nothing you typed has been lost." }); }
     await sql`delete from ama_os.join_drafts where cid = ${cid}`;
     await sql`insert into ama_os.audit (actor, action, detail) values (${v.first_name + " " + v.last_name + " (family, joining form)"}, 'joinform', ${sql.json({ cid, location: v.location, students: v.count, warn } as never)})`;
-    return json({ ok: true, first: v.first_name });
+    const pay = await contact(cid).then((x) => payOf(x.cf)).catch(() => "");
+    return json({ ok: true, first: v.first_name, pay });
   } catch (e) { console.log("amaos-join " + e); return json({ ok: false, error: "Something went wrong. Please try again, or call us on " + PHONE + "." }); }
 });
