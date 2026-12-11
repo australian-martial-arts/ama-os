@@ -63,7 +63,7 @@ pre{white-space:pre-wrap;font-size:12.5px;background:#f2f5f3;border-radius:10px;
 (function () {
   const CFG = window.AMAOS_CONFIG || {}, URL_ = (CFG.supabaseUrl || '') + '/functions/v1/amaos-join';
   const Q = new URLSearchParams(location.search), cid = (Q.get('c') || '').trim(), PREVIEW = Q.get('preview') === '1';
-  const app = document.getElementById('app'), LS = 'ama_join_' + cid;
+  const app = document.getElementById('app'), LS = 'ama_join_' + (PREVIEW ? 'pv_' : '') + cid; // a preview never touches what the family typed on this device
   const esc = (x) => String(x == null ? '' : x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const call = (b) => fetch(URL_, { method: 'POST', headers: { 'content-type': 'application/json', apikey: CFG.supabaseAnonKey || '', Authorization: 'Bearer ' + (CFG.supabaseAnonKey || '') }, body: JSON.stringify(Object.assign({ c: cid }, b)) })
     .then((r) => r.json()).catch(() => ({ ok: false, error: 'We could not reach AMA. Please check your connection and try again. Nothing you typed has been lost.' }));
