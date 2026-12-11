@@ -73,8 +73,8 @@ pre{white-space:pre-wrap;font-size:12.5px;background:#f2f5f3;border-radius:10px;
   const lsDel = () => { try { localStorage.removeItem(LS); } catch (e) { } };
   const money = (x) => { const n = Number(x); return isFinite(n) ? '$' + n.toFixed(2) : ''; };
   const STEPS = ['Your details', 'Students', 'Training', 'Agree and sign'];
-  let D, S, step = 0, saveT = null, sigDrawn = 0, intro = PREVIEW; // 11 Dec 2026: the new design shows on Mark's preview link first; families keep the current form until he says go
-  const NEW = PREVIEW;
+  let D, S, step = 0, saveT = null, sigDrawn = 0, intro = true; // 11 Dec 2026: the new design shows on Mark's preview link first; families keep the current form until he says go
+  const NEW = true; // 11 Dec 2026 5:32pm (Mark): "love it! go live"
   const CLASSES = (t) => /unlimited/i.test(t) ? 'Unlimited classes' : /gold\s*\+/i.test(t) ? '4 classes a week' : /gold/i.test(t) ? '3 classes a week' : /kickstart/i.test(t) ? '2 classes a week' : /1 per week/i.test(t) ? '1 class a week' : '';
 
   function persist() {
