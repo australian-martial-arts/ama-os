@@ -4488,6 +4488,12 @@ function tcMessage_(loc, n, date) {
     TRIALCHECK.hubUrl + '#check/' + encodeURIComponent(loc) + '/' + date;
 }
 
+const TC_BJJ = { cals: ['nmSCcgCDxpEYQSfjW4sz', 'RTM9Q14QQ8sYq0ZpBHqZ', '2njMoeXsanUECo6EDLRl', '7NKMcTG0Z1h9rad8qXFH', 'LvqZyE6tdfYTFwvjDFsZ', 'gkGSbfUcjH5ORxPvt6d8'], // Mvle BJJ Kids/Teens/Adults, Sydm BJJ Family/No-Gi/Teens
+  coaches: ['martyn', 'oscar'] }; // 11 Dec 2026 (Mark): Martyn Smith and Oscar Loudon (Hub staff)
+function tcBjjCoaches_(loc) {
+  return hubInviteRows_().filter(function (p) { return p.active && p.m9 && TC_BJJ.coaches.indexOf(p.name.toLowerCase().split(' ')[0]) > -1; })
+    .map(function (p) { return { name: p.name, phone: '+61' + p.m9, mobile: '+61' + p.m9, loc: loc, time: null }; });
+}
 function tcPlan_(now) {
   const plan = [], rows = rosterRows_(now), date = tcYmd_(now), props = PropertiesService.getScriptProperties();
   const groups = ghlGroups_(), start = hubStartOfDay_(now), end = new Date(start.getTime() + 86400000);
@@ -4506,6 +4512,13 @@ function tcPlan_(now) {
     const fixedAt = tcFixedAt_(now, loc);
     plan.push({ loc: loc, n: ev.length, lastStart: lastStart, dueAt: fixedAt || (lastEnd + TRIALCHECK.minutesAfterLastTrial * 60000), to: to,
       text: tcMessage_(loc, ev.length, date), sent: !!props.getProperty('tc_sent_' + loc + '_' + date) });
+    /* 11 Dec 2026 (Mark): BJJ trials also go to the BJJ coaches, Martyn and Oscar, who do the after-trial check for them in AMA OS (they see BJJ trials only) */
+    const bj = ev.filter(function (x) { return TC_BJJ.cals.indexOf(String(x.calendarId || '')) > -1; });
+    if (bj.length && date >= '2026-12-12') { // from 12 Dec, once they can sign in to AMA OS
+      const be = bj.map(function (x) { const s0 = new Date(x.startTime).getTime(), f = x.endTime ? new Date(x.endTime).getTime() : NaN; return (isNaN(f) || f < s0) ? s0 + 45 * 60000 : f; });
+      plan.push({ loc: loc, key: loc + '-bjj', n: bj.length, lastStart: lastStart, dueAt: Math.max.apply(null, be) + TRIALCHECK.minutesAfterLastTrial * 60000, to: tcBjjCoaches_(loc), alert: true, sent: !!props.getProperty('tc_sent_' + loc + '-bjj_' + date),
+        text: 'AMA ' + loc + ' BJJ: thanks for running today\'s trials. Please fill in the after-trial check for the ' + bj.length + (bj.length === 1 ? ' trial' : ' trials') + ' (attended or absent, plus any notes). Takes 2 minutes: https://ama-os.train-ama.com' });
+    }
   });
   return plan;
 }
@@ -4528,8 +4541,9 @@ function sendTrialChecks() {
   tcPlan_(now).forEach(function (p) {
     if (p.sent || now.getTime() < p.dueAt || !p.to.length) return;
     if (!TRIALCHECK.sendSms) { Logger.log('[sendSms off] would text ' + p.loc + ': ' + p.to.map(function (r) { return r.name; }).join(', ')); return; }
-    p.to.forEach(function (r) { sendSms_(r.phone, p.text); });
-    props.setProperty('tc_sent_' + p.loc + '_' + tcYmd_(now), String(Date.now()));
+    if (p.alert) { try { staffAlert_(p.to, 'After-trial check', p.text, '/', 'staff-trialcheck'); } catch (e) { Logger.log('bjj alert ' + e); } } // 11 Dec 2026: AMA OS alert, a text if no alerts
+    else p.to.forEach(function (r) { sendSms_(r.phone, p.text); });
+    props.setProperty('tc_sent_' + (p.key || p.loc) + '_' + tcYmd_(now), String(Date.now()));
     Logger.log('Trial check sent for ' + p.loc + ' to ' + p.to.map(function (r) { return r.name; }).join(', '));
   });
 }
