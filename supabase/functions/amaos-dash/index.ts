@@ -78,6 +78,24 @@ function programOnly(first: string, kind: string, o: Record<string, unknown>) {
   const re = PROGRAM_ONLY[String(first).toLowerCase()]; if (!re || kind !== "check" || !Array.isArray(o.trials)) return o;
   return { ...o, trials: (o.trials as Record<string, unknown>[]).filter((t) => re.test(String(t.cls ?? ""))) };
 }
+/** 11 Dec 2026: one school's trials on one day for the After-trial check, from AMA OS's own GHL copy (trials_live, last 6 days to next 8). */
+async function checkDayNative(loc: string, date: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { ok: false, error: "Pick a day." };
+  const tl = await sql`select data, at from ama_os.cache where key = 'trials_live'`;
+  if (!tl.length) return { ok: false, error: "The trial list isn't ready yet. Try again in a few minutes." };
+  const dayOf = (t: number) => new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(new Date(t));
+  const all = (tl[0].data as { trials: Record<string, unknown>[] }).trials ?? [];
+  const today = dayOf(Date.now()), back = dayOf(Date.now() - 6 * 864e5);
+  if (date < back) return { ok: false, error: "AMA OS shows the after-trial check for the last 6 days. Ask Mark or Sarah about older trials." };
+  const fu = await src("Trial follow-up"), by: Record<string, Record<string, unknown>> = {}; fu.forEach((r) => { by[String(r["Event ID"] ?? "")] = r; });
+  const trials = all.filter((t) => !t.walkin && String(t.loc) === loc && dayOf(Number(t.t)) === date).sort((a, b) => Number(a.t) - Number(b.t)).map((t) => {
+    const r = by[String(t.id)] ?? {}, st = String(t.status ?? "");
+    return { id: String(t.id), time: String(t.time ?? ""), child: String(t.kidsFull || t.who || ""), parent: String(t.parent ?? ""), cls: String(t.cls ?? ""), num: String(t.num ?? ""),
+      attended: String(r["Attended"] ?? t.att ?? ""), rec: String(r["Recommendation sent"] ?? t.rec ?? ""), notes: String(r["Notes"] ?? ""), by: String(r["Reported by"] ?? ""),
+      auto: st === "Enrolled" || st === "Rec sent" ? st : "", promo: t.promo ? "Promotion" : "" };
+  });
+  return { ok: true, native: true, loc, date, today, trials };
+}
 const HUB_PREVIEW = ["mark", "tate"], HUB_KINDS = ["holdnew", "holdefc", "mhub", "bbcsignup", "eospending", "eosreply", "approvals", "apprhold", "cxapprove", "traindecide", "mywork", "mwtick", "partyupdate", "check", "checksave", "reqlist", "reqact", "trialopts", "trialslots", "trialbook", "hubreq", "shifts", "failpay", "stars", "absvideo", "liveatt", "reflist", "partyhub", "pvlist", "camphub", "stocklist", "stockmove", "links", "ihub", "staff", "trainreq", "ppf", "skills", "myavail", "epblist", "epbtoken", "epbnewstaff", "epbsave", "payroster", "payshift", "payshiftdel", "payextra", "payweek", "payleave", "payleaveact", "paycover", "paycoverset", "paystaff", "payclosed", "headleave", "holdlist", "holdaction", "holdextend", "cxlist", "cxsent", "cxaction", "chaselist", "chaseaction", "followups", "followupdone", "replylist", "replydone", "replyundo", "nmlist", "nmaction", "abslist", "absaction", "abstext", "abslogin", "absnsi", "refaction", "trialinfo", "trialcallback", "trialcall24", "trialmove", "trialremove", "gradelist", "gradesave", "gradefix", "pvbook", "pvstatus", "pvavail", "campupdate", "campapprove", "campswap", "campmove", "efcatt", "efcchecks", "efclive", "efcuse", "camplink", "campcash", "printreq", "evcal", "tcabsenttext", "tcresend", "trialff", "trialinfoev", "trialphones", "cgd", "curr", "mkreq", "reclast", "reclog", "absnsilist", "mvid", "clog", "mdspam", "reqadd", "reqhistory", "holdrecord", "holdreport", "cancel", "caudit", "cxdone", "cxfast", "cxlookup", "retention", "winback", "mcdone", "mclist", "mcstart", "moves", "upclass", "upd", "gcans", "gcask", "gcget", "gcwho", "gnums", "gradepace", "gradesend", "ldg", "prepadd", "preplink", "preplist", "preppaid", "prepsess", "prepview", "pno", "pnotexts", "promo", "xmashub", "partylinks", "partysettings", "partysupplier", "camprefund", "camptexts", "pvaddinst", "shopcancel", "shopcheckout", "shopsales", "shopstatus", "stockitem", "instrday", "ionb", "myaccess", "perflog", "staffcfg", "trainmine", "execaction", "execemail", "execget", "execnote", "gmoney", "mgmt", "mgmtextra", "mgmtpeople", "partners", "ytd", "family", "famnote", "famsearch", "ghlcid", "mediaopt", "stucard", "stuinfo", "docopen", "help", "myday", "todo", "upcoming", "campaddday"];
 // 7 Dec 2026 (Mark): every remaining staff action can open from AMA OS (still run by the hub, preview logins only until Friday)
 // 7 Dec 2026 (Mark): flows that now run natively in AMA OS. Switched on only once the hub copies AMA OS changes back (outbox) and pushes its Holds tab every 5 minutes.
@@ -644,7 +662,7 @@ Deno.serve(async (req) => {
     }
     // 8 Dec 2026 (Tate): Staff access. Everyone's AMA OS permissions as ticks (ama_os.permissions); 'access' needed to see or change them.
     // accessset is the old hub on/off switch, kept for open pages: it now ticks 'hub'.
-    if (b.act === "access" || b.act === "accessset" || b.act === "permset" || b.act === "signinset" || b.act === "staffadd" || b.act === "pinset" || b.act === "pinlink" || b.act === "pintext" || b.act === "depmissing" || b.act === "pinsmscfg") {
+    if (b.act === "access" || b.act === "accessset" || b.act === "permset" || b.act === "signinset" || b.act === "staffadd" || b.act === "staffactive" || b.act === "pinset" || b.act === "pinlink" || b.act === "pintext" || b.act === "depmissing" || b.act === "pinsmscfg") {
       if (!can(me, "access")) return json({ ok: false, error: "Only people with Staff access can change permissions." }, 403);
       if (b.act === "pinsmscfg") { const P = await import("../_shared/staffpin.ts"); return json(await P.pinSmsCfg({ name: String(me.name), first: String(me.first ?? String(me.name).split(" ")[0]) }, b as unknown as Record<string, unknown>)); }
       if (b.act === "pinset" || b.act === "pinlink" || b.act === "pintext" || b.act === "depmissing") { // 9 Dec 2026 (Tate): PINs and staff from Deputy
@@ -659,9 +677,26 @@ Deno.serve(async (req) => {
         const dup = await sql`select data->>'Name' as n from ama_os.mirror where source = 'Hub staff' and right(regexp_replace(coalesce(data->>'Mobile', ''), '\D', '', 'g'), 9) = ${m9} limit 1`;
         if (dup.length) return json({ ok: false, error: "That mobile is already on Hub staff (" + String(dup[0].n) + ")." });
         const pos = { instructor: "Instructor", staff: "", junior: "Junior Admin", admin: "Admin" }[role] ?? "";
+        // 11 Dec 2026 (Mark: "it should be to the OS"): AMA OS is the master for staff. The person is added here at once and can sign in
+        // to AMA OS with their mobile (SMS code) as soon as sign-in and their screens are switched on. The hub gets a copy only so its
+        // older screens (still run through the hub) know them; it gives them no hub access (no PIN).
+        const exists = await sql`select email from ama_os.staff where right(regexp_replace(coalesce(phone, ''), '\D', '', 'g'), 9) = ${m9} limit 1`;
+        if (exists.length) return json({ ok: false, error: "That mobile is already in AMA OS. Find them in the list below (switch them back on if they were switched off)." });
+        const osRole = role === "staff" ? "instructor" : role;
+        await sql`insert into ama_os.staff (email, name, role, preview, active, phone, hub_role) values (${"hub-" + m9 + "@staff.amatoolkit.local"}, ${name}, ${osRole}, false, true, ${"+61" + m9}, ${role})`;
         await sql`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values ('Hub staff', ${"0" + m9}, 'Mobile', 'add', ${sql.json({ Name: name, Role: role, Position: pos, Active: true, Notes: "Added in AMA OS by " + me.name } as never)}, ${me.name})`;
-        await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, 'staff added', ${sql.json({ name, role } as never)})`;
-        return json({ ok: true, msg: "Saved. " + name + " is being added to Hub staff. They show here within about 10 minutes; they set a PIN in the hub (New PIN) before they can sign in." });
+        await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, 'staff added', ${sql.json({ name, role, native: true } as never)})`;
+        return json({ ok: true, msg: "Added. " + name + " is in AMA OS now: switch on their sign-in and choose their screens below. They sign in with their mobile (a code is texted to them)." });
+      }
+      if (b.act === "staffactive") { // 11 Dec 2026: switch someone off (or back on) in AMA OS; the hub's copy follows
+        const c = b as { email?: string; on?: boolean }, who = await sql`select email, name, phone from ama_os.staff where email = ${String(c.email ?? "")}`;
+        if (!who.length) return json({ ok: false, error: "Who?" });
+        if (!c.on && who[0].email === me.email) return json({ ok: false, error: "You can't switch yourself off." });
+        await sql`update ama_os.staff set active = ${!!c.on}, preview = case when ${!!c.on} then preview else false end, updated_at = now() where email = ${who[0].email}`;
+        const m9b = String(who[0].phone ?? "").replace(/\D/g, "").slice(-9);
+        if (m9b.length === 9) await sql`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values ('Hub staff', ${"0" + m9b}, 'Mobile', 'set', ${sql.json({ Active: !!c.on } as never)}, ${me.name})`;
+        await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, 'staff active', ${sql.json({ who: who[0].name, on: !!c.on } as never)})`;
+        return json({ ok: true });
       }
       if (b.act === "signinset") { // 8 Dec 2026 (Tate): who can sign in to AMA OS at all (ama_os.staff.preview)
         const c = b as { email?: string; on?: boolean };
@@ -693,10 +728,10 @@ Deno.serve(async (req) => {
         if (c.on) await sql`update ama_os.staff set preview = true, updated_at = now() where email = any(${who.map((w) => String(w.email))})`; // a permission means they can sign in
         await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, 'permission', ${sql.json({ who: who[0].name, perm, on: !!c.on } as never)})`;
       }
-      const ppl = await sql`select s.email, s.name, s.role, s.hub_role, s.preview, right(regexp_replace(coalesce(s.phone, ''), '[^0-9]', '', 'g'), 9) as m9, array(select perm from ama_os.permissions p where p.email = s.email order by perm) as perms
-        from ama_os.staff s where s.active order by s.name`;
+      const ppl = await sql`select s.email, s.name, s.role, s.hub_role, s.preview, s.active, right(regexp_replace(coalesce(s.phone, ''), '[^0-9]', '', 'g'), 9) as m9, array(select perm from ama_os.permissions p where p.email = s.email order by perm) as perms
+        from ama_os.staff s order by s.active desc, s.name`; // 11 Dec 2026: switched-off staff listed last, so they can be switched back on
       return json({ ok: true, perms: PERMS, me: me.email, list: ppl.map((p) => { const f = String(p.name).trim().split(/\s+/)[0].toLowerCase(), raw = (p.perms ?? []) as string[], perms = effectivePerms(raw, String(p.hub_role ?? ""));
-        return { email: p.email, m9: String(p.m9 ?? ""), name: p.name, first: f, role: p.role, hubRole: p.hub_role ?? "", signIn: !!p.preview, perms, roleDefault: perms.length !== raw.length, on: perms.includes("admin") || perms.includes("hub"), always: perms.includes("admin"), blocked: false }; }) });
+        return { email: p.email, m9: String(p.m9 ?? ""), name: p.name, first: f, role: p.role, hubRole: p.hub_role ?? "", signIn: !!p.preview, perms, roleDefault: perms.length !== raw.length, on: perms.includes("admin") || perms.includes("hub"), always: perms.includes("admin"), blocked: false, off: !p.active }; }) });
     }
     if (b.act === "autos") {
       const sw = await sql`select value, set_by, set_at from ama_os.settings where key = 'sending'`;
@@ -776,6 +811,33 @@ Deno.serve(async (req) => {
       const p = String((b as { path?: string }).path ?? "").replace(/^amaos:/, ""); if (!/^[a-z]+\/[A-Za-z0-9-]+\.pdf$/.test(p)) return json({ ok: false, error: "Not found" });
       const HF = await import("../_shared/holdflow.ts"); const url = await HF.pdfLink(p); return json(url ? { ok: true, url } : { ok: false, error: "Not found" });
     }
+    // 11 Dec 2026 (Mark: "have we not built this as a native part of the OS yet?"): the after-trial check save, shared by the Trials card
+    // and the After-trial check screen. Attended and Rebooked are saved by AMA OS; a No-show still goes through the hub (it texts the family).
+    const checkSaveNow = async (cb: { id?: string; attended?: string; rec?: string | null; notes?: string | null }) => {
+        const c = cb;
+        const id = String(c.id ?? ""), att = String(c.attended ?? ""), rec = c.rec == null ? null : String(c.rec), notes = c.notes == null || String(c.notes).trim() === "" ? null : String(c.notes).slice(0, 1000);
+        if (!["Attended", "Absent", "Rebooked"].includes(att)) return json({ ok: false, error: "Choose Attended, Absent or Rebooked." });
+        if (rec !== null && !["", "Yes", "No", "Later"].includes(rec)) return json({ ok: false, error: "Bad recommendation value." });
+        const tl = await sql`select data from ama_os.cache where key = 'trials_live'`;
+        const list = tl.length ? (tl[0].data as { trials: Row[] }).trials : [], tr = list.find((x) => String(x.id) === id);
+        if (!tr || String(id).charAt(0) === "W") return json({ ok: false, error: "That trial isn't in the list any more. Refresh and try again." });
+        const date = new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(new Date(tr.t as number));
+        const nat = NATIVE.trials ? await trialCheckSave({ name: String(me.name), first: me.first }, tr, date, att, rec, notes) : null; // 7 Dec 2026: saved by AMA OS (Absent still via the hub: it texts)
+        const key = Deno.env.get("AMAOS_SYNC_KEY") ?? ""; if (!nat && !key) return json({ ok: false, error: "AMA OS can't reach the hub yet (no sync key)." });
+        const r = nat ? null : await fetch(HUB_EXEC, { method: "POST", headers: { "content-type": "application/json" }, redirect: "follow",
+          body: JSON.stringify({ kind: "amaoswrite", key, who: me.name, act: "checksave", id, loc: tr.loc, date, attended: att, rec, notes }) });
+        if (nat?.ok) { const p = fetch(HUB_EXEC, { method: "POST", headers: { "content-type": "application/json" }, redirect: "follow", body: JSON.stringify({ kind: "amaoswrite", key, who: me.name, act: "outbox" }) }).then((x) => x.text()).catch(() => "");
+          const rt = (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime; if (rt) rt.waitUntil(p); else await p; }
+        const out: { ok?: boolean; error?: string } = nat ?? await r!.json().catch(() => ({ ok: false, error: "The hub didn't answer properly (" + r!.status + ")." })) as { ok?: boolean; error?: string };
+        await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, ${nat ? "trial check (native)" : "trial check"}, ${sql.json({ id, date, loc: tr.loc, attended: att, rec, ok: !!out.ok, error: out.error ?? null } as never)})`;
+        if (!out.ok) return json({ ok: false, error: out.error || "The hub couldn't save it." });
+        // Show it straight away: update the saved trial list and rebuild the home page.
+        tr.att = att; if (rec !== null) tr.rec = rec;
+        if (tr.status !== "Enrolled") tr.status = rec === "Yes" || (rec === null && tr.status === "Rec sent") ? "Rec sent" : att;
+        await sql`update ama_os.cache set data = ${sql.json({ trials: list } as never)} where key = 'trials_live'`;
+        await refresh("dash", "");
+        return json({ ok: true, status: tr.status });
+    };
     if (b.act === "hub") {
       // 27 Nov 2026: hub actions run AS this staff member through the hub (its permissions, texts and logs apply). Preview list only.
       // Screens that only read (approvals, My Day...) answer instantly from this person's last copy; the screen then asks again with fresh: true.
@@ -1165,6 +1227,12 @@ Deno.serve(async (req) => {
           return json(r);
         }
       }
+      // 11 Dec 2026 (Mark): the After-trial check screen runs in AMA OS itself (list from AMA OS's own GHL trial copy, save as above), so staff
+      // who only use AMA OS (Martyn, Oscar) never need the hub. Mark and Tate first; everyone else once Mark has checked it.
+      if ((kind === "check" || kind === "checksave") && (HUB_PREVIEW.includes(me.first) || !!PROGRAM_ONLY[me.first])) {
+        if (kind === "checksave") return await checkSaveNow({ id: String(body.id ?? ""), attended: String(body.attended ?? ""), rec: body.rec == null ? null : String(body.rec), notes: body.notes == null ? null : String(body.notes) });
+        return json(programOnly(me.first, kind, await checkDayNative(String(body.loc ?? ""), String(body.date ?? ""))));
+      }
       if ((NATIVE.holds && kind === "holdaction") || (NATIVE.cancels && kind === "cxaction") || (NATIVE.newmembers && kind === "nmaction")) {
         const hr = String((await sql`select coalesce(hub_role, '') as r from ama_os.staff where email = ${me.email}`)[0]?.r ?? ""), who = { name: String(me.name), first: me.first, role: String(me.role) };
         const r = kind === "holdaction" ? await holdAction(body, who) : kind === "cxaction" ? await cancelAction(body, who, hr) : await newMemberAction(body, who, hr);
@@ -1210,29 +1278,7 @@ Deno.serve(async (req) => {
     if (b.act === "checksave") {
       // Preview on Mark's login only (26 Nov 2026). Saved by the hub, exactly as if done in the hub.
       if (!hubOn) return json({ ok: false, error: "Not switched on for you yet." }, 403);
-      const c = b as { id?: string; attended?: string; rec?: string; notes?: string };
-      const id = String(c.id ?? ""), att = String(c.attended ?? ""), rec = c.rec == null ? null : String(c.rec), notes = c.notes == null || String(c.notes).trim() === "" ? null : String(c.notes).slice(0, 1000);
-      if (!["Attended", "Absent", "Rebooked"].includes(att)) return json({ ok: false, error: "Choose Attended, Absent or Rebooked." });
-      if (rec !== null && !["", "Yes", "No", "Later"].includes(rec)) return json({ ok: false, error: "Bad recommendation value." });
-      const tl = await sql`select data from ama_os.cache where key = 'trials_live'`;
-      const list = tl.length ? (tl[0].data as { trials: Row[] }).trials : [], tr = list.find((x) => String(x.id) === id);
-      if (!tr || String(id).charAt(0) === "W") return json({ ok: false, error: "That trial isn't in the list any more. Refresh and try again." });
-      const date = new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(new Date(tr.t as number));
-      const nat = NATIVE.trials ? await trialCheckSave({ name: String(me.name), first: me.first }, tr, date, att, rec, notes) : null; // 7 Dec 2026: saved by AMA OS (Absent still via the hub: it texts)
-      const key = Deno.env.get("AMAOS_SYNC_KEY") ?? ""; if (!nat && !key) return json({ ok: false, error: "AMA OS can't reach the hub yet (no sync key)." });
-      const r = nat ? null : await fetch(HUB_EXEC, { method: "POST", headers: { "content-type": "application/json" }, redirect: "follow",
-        body: JSON.stringify({ kind: "amaoswrite", key, who: me.name, act: "checksave", id, loc: tr.loc, date, attended: att, rec, notes }) });
-      if (nat?.ok) { const p = fetch(HUB_EXEC, { method: "POST", headers: { "content-type": "application/json" }, redirect: "follow", body: JSON.stringify({ kind: "amaoswrite", key, who: me.name, act: "outbox" }) }).then((x) => x.text()).catch(() => "");
-        const rt = (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime; if (rt) rt.waitUntil(p); else await p; }
-      const out: { ok?: boolean; error?: string } = nat ?? await r!.json().catch(() => ({ ok: false, error: "The hub didn't answer properly (" + r!.status + ")." })) as { ok?: boolean; error?: string };
-      await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, ${nat ? "trial check (native)" : "trial check"}, ${sql.json({ id, date, loc: tr.loc, attended: att, rec, ok: !!out.ok, error: out.error ?? null } as never)})`;
-      if (!out.ok) return json({ ok: false, error: out.error || "The hub couldn't save it." });
-      // Show it straight away: update the saved trial list and rebuild the home page.
-      tr.att = att; if (rec !== null) tr.rec = rec;
-      if (tr.status !== "Enrolled") tr.status = rec === "Yes" || (rec === null && tr.status === "Rec sent") ? "Rec sent" : att;
-      await sql`update ama_os.cache set data = ${sql.json({ trials: list } as never)} where key = 'trials_live'`;
-      await refresh("dash", "");
-      return json({ ok: true, status: tr.status });
+      return await checkSaveNow(b as { id?: string; attended?: string; rec?: string; notes?: string });
     }
     if (b.act === "list") return json(await list(String((b as { kind?: string }).kind ?? ""), money, mgmt || me.role === "owner"));
     if (b.act === "photos") { // 8 Dec 2026 (Tate): students' profile photos (from the Toolkit, kept by AMA OS) for any signed-in staff member
