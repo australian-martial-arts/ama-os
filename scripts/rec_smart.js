@@ -11,7 +11,7 @@
   var STRONG = /\b(confiden|bull|focus|disciplin|fitness|weight|anxi|self[ -]?defen|behavio|adhd|autis|social|respect|resilien|energy|health|stress|strong)\w*/i;
   var $ = function (id) { return document.getElementById(id); };
   var val = function (id) { var e = $(id); return e ? String(e.value || '').trim() : ''; };
-  var touched = new WeakSet(), reasons = new WeakMap();
+  var touched = new WeakSet(), reasons = new WeakMap(), self = false;
   function pick(age) {
     var score = parseInt(val('score'), 10), tf = val('tf'), text = [val('why'), val('whynow'), val('g1')].join(' ');
     var why = [], pts = 0;
@@ -52,7 +52,7 @@
       dress(sel);
       var age = (row.querySelector('.sage') || {}).value || '', p = pick(age), h = hint(sel);
       if (!touched.has(sel) && sel.value !== p.code && [].some.call(sel.options, function (o) { return o.value === p.code; })) {
-        sel.value = p.code; sel.dispatchEvent(new Event('change', { bubbles: true }));
+        sel.value = p.code; self = true; try { sel.dispatchEvent(new Event('change', { bubbles: true })); } finally { self = false; }
       }
       var c = sel.value, t = '';
       if (c && c !== 'W') t = '<b>' + CLASSES[c].replace(/^./, function (x) { return x.toUpperCase(); }) + '.</b> ';
@@ -65,7 +65,7 @@
     });
   }
   var q = 0; function soon() { clearTimeout(q); q = setTimeout(run, 120); }
-  document.addEventListener('change', function (e) { var t = e.target; if (t && t.classList && t.classList.contains('mem') && e.isTrusted) touched.add(t); soon(); }, true);
+  document.addEventListener('change', function (e) { var t = e.target; if (t && t.classList && t.classList.contains('mem') && !self) touched.add(t); soon(); }, true);
   document.addEventListener('input', function (e) { var t = e.target; if (t && /^(why|whynow|g1|score|tf)$/.test(t.id || '') || (t && t.classList && t.classList.contains('sage'))) soon(); }, true);
   // 1 Per Week needs a reason; the reasons go into the notes before the numbers are worked out
   function guard(e) {
