@@ -104,6 +104,30 @@
   @media (display-mode:standalone){html,body{overscroll-behavior-y:none}body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}input,textarea,select,.sel{-webkit-user-select:text;user-select:text}}
   nav button.play{flex:1.15;color:var(--ink)}nav button.play .pl{width:56px;height:56px;margin:-26px auto 0;border-radius:50%;display:grid;place-items:center;font-size:26px;line-height:1;background:radial-gradient(circle at 35% 30%,#3a3480,#141432 70%);box-shadow:0 0 0 4px var(--card),0 6px 16px #0005;border:2px solid #ffc83d}
   nav button.play .pl b{display:block;transform:translateX(2px)}
+  /* 12 Dec 2026 (Tate): the tab bar, redone. A floating pill with a highlight that slides to the tab you pick, icons that bounce,
+     a bar that shrinks as you scroll down and grows back as you scroll up, a title that collapses, swipes, and hold-for-shortcuts. */
+  nav{left:50%;right:auto;bottom:calc(10px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(560px,calc(100% - 20px));border:1px solid var(--ln);border-radius:26px;padding:6px;
+    background:color-mix(in srgb,var(--card) 86%,transparent);-webkit-backdrop-filter:blur(18px) saturate(1.6);backdrop-filter:blur(18px) saturate(1.6);box-shadow:0 10px 30px #0002,0 2px 6px #0001;
+    transition:width .3s cubic-bezier(.2,.8,.2,1),padding .3s,bottom .3s}
+  nav div{position:relative}
+  nav .ind{position:absolute;top:0;left:0;height:100%;border-radius:20px;background:var(--red);box-shadow:0 4px 12px #c8102e44;transition:transform .38s cubic-bezier(.3,1.3,.5,1),width .38s cubic-bezier(.3,1.3,.5,1),opacity .2s;pointer-events:none;z-index:0}
+  nav button{position:relative;z-index:1;border-radius:20px;transition:color .25s,min-height .3s,font-size .25s}nav button.on{background:none}
+  nav button .ic{display:inline-block;transition:transform .25s}nav button.bounce .ic{animation:icB .5s cubic-bezier(.3,1.5,.5,1)}
+  @keyframes icB{0%{transform:scale(1)}30%{transform:scale(.75) translateY(2px)}60%{transform:scale(1.22) translateY(-3px)}100%{transform:none}}
+  body.navsm nav{width:min(330px,calc(100% - 60px));padding:4px}body.navsm nav button{min-height:40px;font-size:0;gap:0}body.navsm nav button .ic{font-size:19px}
+  body.navsm nav button.play .pl{width:46px;height:46px;font-size:21px;margin-top:-20px}
+  .wrap{padding-bottom:120px}
+  header{position:sticky;top:0;z-index:4;background:color-mix(in srgb,var(--bg) 88%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);transition:padding .25s}
+  header img,header h1,header .t small{transition:all .25s cubic-bezier(.2,.8,.2,1)}
+  body.hdsm header{padding-top:max(6px,env(safe-area-inset-top));padding-bottom:6px;box-shadow:0 1px 0 var(--ln)}body.hdsm header img{width:28px;height:28px}body.hdsm header h1{font-size:17px}
+  body.hdsm header .t small{opacity:0;max-height:0;overflow:hidden}header .t small{max-height:20px}
+  .navpop{position:fixed;z-index:80;min-width:210px;background:var(--card);border:1px solid var(--ln);border-radius:18px;box-shadow:0 18px 40px #0003;padding:6px;transform-origin:bottom center;animation:npIn .22s cubic-bezier(.2,1.2,.4,1)}
+  .navpop b{display:block;font-size:12px;color:var(--sub);padding:6px 10px 4px}.navpop button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:11px 12px;border-radius:12px;font-weight:700}
+  .navpop button:active{background:var(--soft)}.navpop-bg{position:fixed;inset:0;z-index:79;background:#0002;animation:npF .2s}
+  @keyframes npIn{from{opacity:0;transform:scale(.85) translateY(10px)}to{opacity:1;transform:none}}@keyframes npF{from{opacity:0}}
+  #app.swl{animation:swL .28s cubic-bezier(.2,.8,.2,1)}#app.swr{animation:swR .28s cubic-bezier(.2,.8,.2,1)}
+  @keyframes swL{from{opacity:.3;transform:translateX(40px)}to{opacity:1;transform:none}}@keyframes swR{from{opacity:.3;transform:translateX(-40px)}to{opacity:1;transform:none}}
+  @media (prefers-reduced-motion:reduce){nav,nav .ind,nav button,header,header *{transition:none!important}nav button.bounce .ic,.navpop,#app.swl,#app.swr{animation:none!important}}
   body.gm{background:#0d0d26}body.gm header,body.gm nav{display:none!important}body.gm .wrap{max-width:none;padding:0}body.gm .banner{position:sticky;top:0;z-index:60}
   .dqsplash{min-height:100dvh;display:grid;place-items:center;align-content:center;gap:14px;text-align:center;color:#f4f1ff;background:radial-gradient(120% 60% at 50% 0,#2a2366 0,#141432 55%,#0d0d26 100%)}
   .dqsplash h1{font:44px/1 'Lilita One',system-ui,sans-serif;font-weight:400;background:linear-gradient(#fff3b0,#ffc83d 60%,#f59e0b);-webkit-background-clip:text;background-clip:text;color:transparent;animation:dqp 1.2s ease-in-out infinite}
@@ -141,6 +165,7 @@
   <button data-v="stars"><span class="ic">&#11088;</span>Stars</button>
   <button data-v="more"><span class="ic">&#9776;</span>More</button>
 </div></nav>
+<script src="/motion.js?v=20261212"></script><script>document.documentElement.setAttribute("data-motion", "");</script>
 <script src="/member/game.js?v=20261210-quit"></script>
 <script>
 (function () {
@@ -246,6 +271,7 @@
     if (v !== 'game' && history.state && history.state.g) history.replaceState(null, '', location.pathname + location.search);
     document.body.classList.toggle('gm', v === 'game');
     tab = v; document.querySelectorAll('nav [data-v]').forEach((b) => b.classList.toggle('on', b.dataset.v === (v === 'game' ? '' : v)));
+    navInd(v);
     const y = scrollY;
     if (v === 'game') return play();
     const wal = ME.wallet;
@@ -262,10 +288,12 @@
     (I.grading || []).filter((g) => String(g.date).slice(0, 10) >= today || g.result).forEach((g) => {
       const st = g.result ? 'Result: ' + g.result : g.cantMake ? 'Can’t make it' : g.paid ? 'Booked and paid' : g.booked ? 'Booked' : 'Invited';
       h += '<div class="card inv"><div class="hd"><b>&#129355; ' + n + (g.result ? ': grading result' : ' is invited to grade!') + '</b><span class="pill' + (g.paid || g.result ? ' g' : '') + '">' + esc(st) + '</span></div>' +
+        (g.sample ? '<p class="sub" style="margin:6px 0 0"><b>Sample</b> for a test student (not a real grading).</p>' : '') +
         '<p style="margin:8px 0 0">' + esc(g.from && g.to ? g.from + ' to ' + g.to : g.to || 'Next belt') + '</p><p class="sub" style="margin:4px 0 0">' + esc(invDay(g.date, g.time)) + (g.where ? ' · ' + esc(g.where) : '') + '</p>' +
         (g.link ? '<a class="btn gold sm mt" href="' + esc(g.link) + '" target="_blank" rel="noopener">Book the grading</a>' : '') + '</div>'; });
     (I.bbc || []).filter((c) => c.status !== 'done').forEach((c) => {
       h += '<div class="card inv"><div class="hd"><b>&#11088; ' + n + (c.status === 'signed' ? ' is in the Black Belt Club' : ' is invited to the Black Belt Club') + '</b><span class="pill' + (c.status === 'signed' ? ' g' : '') + '">' + (c.status === 'signed' ? 'Signed up' : 'Invited') + '</span></div>' +
+        (c.sample ? '<p class="sub" style="margin:6px 0 0"><b>Sample</b> for a test student (not a real invitation).</p>' : '') +
         (c.link ? '<p class="sub" style="margin:6px 0 0">Our program for students serious about earning their black belt. Watch Grandmaster Ridvan’s message and claim the half-price uniform.</p><a class="btn gold sm mt" href="' + esc(c.link) + '" target="_blank" rel="noopener">Open the invitation</a>' : '') + '</div>'; });
     return h; }
 
@@ -741,6 +769,52 @@
       if (b.dataset.ask === 'install' && BIP) { BIP.prompt(); const c = await BIP.userChoice.catch(() => null); BIP = null; close(c && c.outcome === 'accepted'); }
       else close(b.dataset.ask === 'done'); };
   }
+  /* 12 Dec 2026 (Tate): the tab bar's moves (see the nav styles) */
+  const TABS = ['home', 'kids', 'book', 'stars', 'more'], navEl = document.getElementById('nav'), navRow = navEl.querySelector('div');
+  const ind = document.createElement('span'); ind.className = 'ind'; navRow.prepend(ind);
+  let lastTab = '';
+  function navInd(v) {
+    const b = navRow.querySelector('[data-v="' + v + '"]'); if (!b || v === 'game') { ind.style.opacity = 0; return; }
+    const place = () => { ind.style.opacity = 1; ind.style.width = b.offsetWidth + 'px'; ind.style.transform = 'translateX(' + b.offsetLeft + 'px)'; };
+    requestAnimationFrame(place); if (lastTab && lastTab !== v) { b.classList.remove('bounce'); void b.offsetWidth; b.classList.add('bounce'); if (navigator.vibrate) try { navigator.vibrate(8); } catch (e) {} }
+    lastTab = v; }
+  addEventListener('resize', () => navInd(tab));
+  new ResizeObserver(() => navInd(tab)).observe(navRow);
+  // shrinks on scroll down, grows back on scroll up; the title collapses once the page moves
+  let lastY = scrollY, acc = 0;
+  addEventListener('scroll', () => { const y = scrollY, d = y - lastY; lastY = y; acc = (d > 0) === (acc > 0) ? acc + d : d;
+    document.body.classList.toggle('hdsm', y > 24);
+    if (y < 40 || acc < -24) document.body.classList.remove('navsm'); else if (acc > 36) document.body.classList.add('navsm'); }, { passive: true });
+  navEl.addEventListener('click', () => document.body.classList.remove('navsm'), true);
+  // swipe between tabs (top of a tab), swipe back from anywhere (inside a page: a child's page, a More page)
+  let sx = 0, sy = 0, st = 0, sOk = false;
+  const skip = (t) => t.closest('input, textarea, select, .sel, video, canvas, .kids, .tiles, .chips, [data-noswipe], .navpop, .isheet') || document.body.classList.contains('gm');
+  addEventListener('touchstart', (e) => { const t = e.touches[0]; sOk = e.touches.length === 1 && !skip(e.target) && !!ME; sx = t.clientX; sy = t.clientY; st = Date.now(); }, { passive: true });
+  addEventListener('touchend', (e) => { if (!sOk) return; sOk = false; const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy, dt = Date.now() - st;
+    if (Math.abs(dx) < 70 || Math.abs(dy) > Math.abs(dx) * 0.6 || dt > 600) return;
+    if (dx > 0 && (kp || mp)) { const was = kp ? 'kids' : 'more'; kp = null; mp = null; show(was, true); swAnim('swr'); return; } // back
+    if (kp || mp || sx < 24 || sx > innerWidth - 24) return; // edges belong to the phone's own back gesture
+    const i = TABS.indexOf(tab); if (i < 0) return; const n = TABS[i + (dx < 0 ? 1 : -1)]; if (!n) return; show(n); swAnim(dx < 0 ? 'swl' : 'swr'); }, { passive: true });
+  function swAnim(c) { app.classList.remove('swl', 'swr'); void app.offsetWidth; app.classList.add(c); setTimeout(() => app.classList.remove(c), 320); }
+  // hold a tab for shortcuts
+  const SHORT = {
+    book: () => [['&#129355;', 'Private lesson', () => { bk = 'pv'; show('book'); }], ['&#127874;', 'Birthday party', () => { bk = 'party'; show('book'); }], ['&#127769;', 'Parents’ Night Out', () => { bk = 'pno'; show('book'); }], ['&#127957;&#65039;', 'Holiday camp', () => { bk = 'camp'; show('book'); }]],
+    kids: () => (ME && ME.kids || []).flatMap((k, i) => [['&#128307;', first(k.name) + ': check-in QR', () => { ki = i; kp = 'qr'; show('kids', true); }], ['&#129298;', first(k.name) + ': away from class', () => { ki = i; kp = 'abs'; show('kids', true); }]]).slice(0, 8),
+    home: () => (ME && ME.kids || []).map((k) => ['&#9876;&#65039;', 'Play Dojo Quest as ' + first(k.name), () => { kidId = k.id; show('game'); }]).slice(0, 4) };
+  let holdT = 0, held = false;
+  navRow.querySelectorAll('[data-v]').forEach((b) => { const v = b.dataset.v; if (!SHORT[v]) return;
+    b.addEventListener('touchstart', () => { held = false; clearTimeout(holdT); holdT = setTimeout(() => { held = true; shortcuts(b, SHORT[v]()); }, 450); }, { passive: true });
+    ['touchend', 'touchmove', 'touchcancel'].forEach((ev) => b.addEventListener(ev, () => clearTimeout(holdT), { passive: true }));
+    b.addEventListener('contextmenu', (e) => { e.preventDefault(); if (!held) shortcuts(b, SHORT[v]()); });
+    b.addEventListener('click', (e) => { if (held) { held = false; e.preventDefault(); e.stopImmediatePropagation(); } }, true); });
+  function shortcuts(b, items) { if (!ME || !items.length) return; if (navigator.vibrate) try { navigator.vibrate(12); } catch (e) {}
+    document.querySelectorAll('.navpop, .navpop-bg').forEach((x) => x.remove());
+    const bg = document.createElement('div'); bg.className = 'navpop-bg'; const pop = document.createElement('div'); pop.className = 'navpop';
+    pop.innerHTML = '<b>Shortcuts</b>' + items.map((x, i) => '<button data-sc="' + i + '"><span>' + x[0] + '</span>' + esc(x[1]) + '</button>').join('');
+    document.body.append(bg, pop); const r = b.getBoundingClientRect(), w = pop.offsetWidth;
+    pop.style.left = Math.max(10, Math.min(innerWidth - w - 10, r.left + r.width / 2 - w / 2)) + 'px'; pop.style.bottom = (innerHeight - r.top + 12) + 'px';
+    const close = () => { pop.remove(); bg.remove(); }; bg.onclick = close;
+    pop.onclick = (e) => { const x = e.target.closest('[data-sc]'); if (!x) return; close(); items[+x.dataset.sc][2](); }; }
   setTimeout(askInstall, 1500);
   if (token) load(); else if (PREVIEW) signedOut(); else signIn();
 })();

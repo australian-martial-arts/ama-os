@@ -1146,6 +1146,7 @@
     var PUSH_PREVIEW = ['mark', 'tate'];
     /* 9 Dec 2026 (Mark): staff messages go by AMA OS alert. Anyone without alerts on THIS device sees a bar asking them to turn them on.
        Preview first: PUSH_PREVIEW only. Opening it to all staff = PUSH_ALL true. */
+    var MOTION_ALL = false; // 12 Dec 2026 (Tate): motion.js (press feedback, counting numbers, ticks, shakes, confetti). Mark and Tate first; true = every staff member
     var EMAIL_ALL = false; // 10 Dec 2026: Email (info@) for front desk and management once Mark has seen it; Mark and Tate only until then
     var PUSH_ALL = true; // 10 Dec 2026 (Mark): open to all staff; no message is sent asking staff to use AMA OS until the build is finished
     /* 10 Dec 2026 (Tate: "prompt AMA OS to install as a PWA on iPhone and computer like the app"): after signing in, a pop-up asking to
@@ -1263,6 +1264,7 @@
     }
     function appStart(j) {
       ME = { name: j.name, role: j.role, perms: j.perms || [], email: j.email || '', first: String(j.name || '').trim().split(/\s+/)[0].toLowerCase() };
+      try { if (MOTION_ALL || ['mark', 'tate'].indexOf(ME.first) >= 0) { document.documentElement.setAttribute('data-motion', ''); setTimeout(function () { if (window.AMA_MOTION_SCAN) window.AMA_MOTION_SCAN(); }, 50); } } catch (e) { }
       window.AMA_HUB_USER = { name: j.name, role: j.hubRole || j.role }; // 7 Dec 2026: for the hub screens running inside AMA OS (hubscreens.js)
       $('whoName').textContent = j.name; $('whoRole').textContent = (ROLE[j.role] || j.role); $('barName').textContent = String(j.name || '').split(' ')[0];
       themeLabel(); show('stepIn'); msg(''); go('home'); loadDash(); loadMig(); loadEos(); setTimeout(ctlStart, 2500); setTimeout(loadAlertBar, 3000); setTimeout(askInstall, 1800); setInterval(function () { if (document.visibilityState === 'visible') loadEos(); }, 120000);
@@ -4721,6 +4723,7 @@
   <script src="review.js" defer></script>
   <script src="smsfeat.js" defer></script>
   <script src="email.js" defer></script>
+  <script src="motion.js?v=20261212" defer></script><!-- 12 Dec 2026 (Tate): motion (Mark and Tate first: MOTION_ALL) -->
   <script src="emailtpl.js" defer></script>
   <script src="onboarding.js" defer></script><!-- 9 Dec 2026 (Mark): Staff Onboarding --><!-- 9 Dec 2026 (Mark): instructor courses -->
   <script src="hubscreens.js" defer></script>
