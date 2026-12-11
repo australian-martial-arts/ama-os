@@ -34,5 +34,5 @@ export async function whoAmI(req: Request, json: (b: unknown, s?: number) => Res
     const perms0 = effectivePerms((hr[0]?.perms ?? []) as string[], String(hr[0]?.r ?? ""));
     // 8 Dec 2026: the old screen permission names too, for pages still open from before the screen switches (and the site until it is updated)
     const perms = perms0.concat(([["s.evcal", "evcal"], ["s.updates", "updates"], ["s.moves", "moves"], ["s.mgmtd", "reports"]] as const).filter(([s1]) => perms0.includes(s1)).map(([, o]) => o)); // 8 Dec 2026 (Tate): AMA OS permissions, so the app shows only what this person may use // 7 Dec 2026: the hub role, for the hub screens running inside AMA OS
-    return json({ ok: true, email: s.email, name: s.name, role: s.role, hubRole: String(hr[0]?.r ?? ""), secondStep: needs, perms, recOn: can({ perms }, "recsend") }); // 8 Dec 2026: recommendation tool in AMA OS, Mark and Tate first
+    return json({ ok: true, email: s.email, name: s.name, role: s.role, hubRole: String(hr[0]?.r ?? ""), secondStep: needs, perms, recOn: can({ perms }, "recsend") || can({ perms }, "mgmt") || s.role === "owner" }); // 8 Dec 2026: recommendation tool in AMA OS, Mark and Tate first
 }
