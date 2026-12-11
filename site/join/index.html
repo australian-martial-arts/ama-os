@@ -170,6 +170,8 @@ pre{white-space:pre-wrap;font-size:12.5px;background:#f2f5f3;border-radius:10px;
     window.scrollTo(0, 0);
   }
 
+  // An older long link (loc=...&w=..., no contact id): open it on the old GHL join page, which still handles those.
+  if (!cid && /(^|&)(loc|m|w)=/.test(location.search.slice(1))) { location.replace('https://train.australianmartialarts.com.au/join-page' + location.search); return; }
   if (!cid) { msg('<h1>Link not complete</h1><p class="muted">This link is not complete. Reply to our text and we will send it again, or call us on 02 9569 1943.</p>'); return; }
   call({ act: 'load' }).then((r) => {
     if (!r || !r.ok) { msg('<h1>We can\'t open your form</h1><p class="muted">' + esc((r && r.error) || 'Please call us on 02 9569 1943.') + '</p>'); return; }
