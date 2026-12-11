@@ -11,6 +11,8 @@ import { dep, meta } from "./deputy.ts";
 import { key as secretKey } from "./keys.ts";
 
 export const PIN_SMS = "AMA: Hi {first}, choose your AMA staff PIN here: {link} The link works once and runs out in 3 days.";
+// 11 Dec 2026: Mark OK'd this exact text ("yes send that") for staff set up on AMA OS who are choosing their first PIN.
+export const PIN_WELCOME = "AMA: Hi {first}, Mark has set you up on AMA OS, AMA's new staff app. You'll use it for the after-trial check on your BJJ trials, and to clock in. First, choose your staff PIN here: {link} The link works once and runs out in 3 days. Then sign in at https://ama-os.train-ama.com with your mobile and that PIN.";
 const BOSSES = ["mark", "tate"];
 async function smsOn() { const r = await sql`select value from ama_os.settings where key = 'staffpin_sms'`; try { return !!JSON.parse(s(r[0]?.value) || "{}").on; } catch (_) { return false; } }
 export async function pinSmsCfg(me: { name: string; first: string }, b: Record<string, unknown>) {
@@ -68,8 +70,9 @@ export async function pinLink(me: { name: string; login: string; role: string },
   await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, 'staff pin link', ${sql.json({ who: row.name } as never)})`;
   const base = /^https:\/\/[a-z0-9.-]+$/.test(origin) ? origin : "https://ama-os.train-ama.com", link = base + "/pin/#" + t;
   if (b.send) {
-    if (!(await smsOn())) return { ok: true, link, name: row.name, msg: "Link made. Texting it is off until Mark OKs the message, so copy it and send it yourself." };
-    const why = await ghlText(row.m9, PIN_SMS.replace("{first}", row.name.split(" ")[0]).replace("{link}", link));
+    if (!b.welcome && !(await smsOn())) return { ok: true, link, name: row.name, msg: "Link made. Texting it is off until Mark OKs the message, so copy it and send it yourself." };
+    if (b.welcome && !BOSSES.includes(s(me.name).split(" ")[0].toLowerCase())) return { ok: false, error: "Only Mark or Tate can send the welcome text." };
+    const why = await ghlText(row.m9, (b.welcome ? PIN_WELCOME : PIN_SMS).replace("{first}", row.name.split(" ")[0]).replace("{link}", link));
     await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, 'staff pin link texted', ${sql.json({ who: row.name, ok: !why } as never)})`;
     return { ok: true, link, name: row.name, sent: !why, msg: why ? "Link made, but not texted: " + why : "Texted " + row.name + " the link through GHL. It works once, for 3 days." };
   }
