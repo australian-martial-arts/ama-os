@@ -57,6 +57,9 @@
     .hf-foot { padding: 16px; position: sticky; bottom: 0; background: var(--panel); border-radius: 0 0 16px 16px; } .hf-foot .btn { width: auto; padding: 11px 20px; } .hf-terms { font-size: 14px; margin-bottom: 10px; padding: 10px 12px; border-radius: 10px; background: var(--panel-2); }
     .hf-terms.in { background: color-mix(in srgb, var(--ok) 14%, transparent); } .hf-terms.out { background: var(--warn-bg, #fff6d9); border: 1px solid var(--warn-line, #ecd58a); }
     .hf-say { margin: 10px 0 0; padding: 10px 12px; border-radius: 10px; background: var(--panel-2); border-left: 3px solid var(--green); font-size: 15px; } .hf-say b { display: block; font-size: 13px; color: var(--ink-3); margin-bottom: 2px; }
+    .ls-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; margin: 10px 0; } .ls-t { text-align: left; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line-2); background: var(--panel); color: var(--ink); font: inherit; cursor: pointer; min-height: 64px; }
+    .ls-t b { display: block; font-size: 24px; line-height: 1.1; } .ls-t span { font-size: 12px; color: var(--ink-3); } .ls-t.zero { opacity: .55; } .ls-t[aria-pressed=true] { border-color: var(--green); box-shadow: inset 0 0 0 1px var(--green); background: var(--panel-2); }
+    .ls-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 8px; } .ls-q { flex: 1 1 240px; font: inherit; font-size: 16px; padding: 9px 12px; border: 1px solid var(--line-2); border-radius: 10px; background: var(--panel-2); color: var(--ink); } .ls-bar .chips { margin: 0; }
     .msg { min-height: 22px; font-size: 14px; margin-top: 8px; } .msg.err { color: var(--err); } .msg.ok { color: var(--ok); }
 
     /* App shell */
@@ -2524,11 +2527,27 @@
       try { if (p.ff) { localStorage.setItem('ama_rec_ff', JSON.stringify(Object.assign({ ts: Date.now() }, p.ff))); sessionStorage.setItem('ama_rec_ref', JSON.stringify({ ts: Date.now(), ref: p.ff.ref || '' })); } } catch (e) {}
       location.href = '/recommend/'; return true;
     };
+    /* 11 Dec 2026 (Tate): Holds and Cancels lists: count tiles by stage (tap to show only that stage), school filter and search. */
+    function lsFilter(S, all, sk) { var q = String(S.q || '').toLowerCase().trim(), qd = q.replace(/\D/g, '');
+      return all.filter(function (x) { if (S.loc && x.loc !== S.loc) return false; if (S.st && x[sk] !== S.st) return false; if (!q) return true;
+        var hay = [x.holder, x.students, x.id, x.reason].join(' ').toLowerCase(); return hay.indexOf(q) > -1 || (qd.length >= 4 && String(x.mobile || '').replace(/\D/g, '').indexOf(qd) > -1); }); }
+    function lsBar(S, all, G, sk) { var locs = []; all.forEach(function (x) { if (x.loc && locs.indexOf(x.loc) < 0) locs.push(x.loc); }); locs.sort();
+      var inLoc = all.filter(function (x) { return !S.loc || x.loc === S.loc; });
+      return '<div class="ls-tiles">' + G.map(function (g) { var n = inLoc.filter(function (x) { return x[sk] === g[0]; }).length; return '<button type="button" class="ls-t' + (n ? '' : ' zero') + '" data-lsst="' + esc(g[0]) + '" aria-pressed="' + (S.st === g[0]) + '"><b>' + n + '</b><span>' + esc(g[1]) + '</span></button>'; }).join('') + '</div>' +
+        '<div class="ls-bar"><input type="search" class="ls-q" placeholder="Search name, student, mobile or ID" value="' + esc(S.q || '') + '"><div class="chips">' + ['All'].concat(locs).map(function (l) { return '<button type="button" class="chip" data-lsloc="' + esc(l === 'All' ? '' : l) + '" aria-pressed="' + ((S.loc || '') === (l === 'All' ? '' : l)) + '">' + esc(l) + '</button>'; }).join('') + '</div></div>' +
+        (S.st || S.loc || S.q ? '<p class="tsum">Showing ' + lsFilter(S, all, sk).length + ' of ' + all.length + '. <button type="button" class="chip" data-lsclr="1">Show all</button></p>' : ''); }
+    function lsBind(el, S, redraw) {
+      Array.prototype.forEach.call(el.querySelectorAll('[data-lsst]'), function (b) { b.onclick = function () { S.st = S.st === b.dataset.lsst ? '' : b.dataset.lsst; redraw(); }; });
+      Array.prototype.forEach.call(el.querySelectorAll('[data-lsloc]'), function (b) { b.onclick = function () { S.loc = b.dataset.lsloc; redraw(); }; });
+      Array.prototype.forEach.call(el.querySelectorAll('[data-lsclr]'), function (b) { b.onclick = function () { S.st = ''; S.loc = ''; S.q = ''; redraw(); }; });
+      var q = el.querySelector('.ls-q'), tm; if (q) q.oninput = function () { clearTimeout(tm); tm = setTimeout(function () { S.q = q.value; redraw(); var n = el.querySelector('.ls-q'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }, 250); };
+    }
     function drawHolds() {
       var el = $('tabHolds'), j = HLV.d; if (!j || !j.ok) { el.innerHTML = '<h2 class="sec">Holds</h2><p class="msg err">' + esc((j && j.error) || 'Could not load.') + '</p>'; return; }
       var R = { medical: 'Sick or injured', travel: 'Going away', other: 'Something else' }, when = function (n, a, b) { return n === null || n === undefined ? '' : n === 0 ? 'today' : n > 0 ? a + ' ' + n + (n === 1 ? ' day' : ' days') : b + ' ' + (-n) + (n === -1 ? ' day' : ' days') + ' ago'; };
       var G = [['waiting', 'Waiting on Mark or Sarah'], ['sign', 'Waiting for the family to sign'], ['cert', 'Waiting for the medical certificate'], ['efc', 'Put on hold in EFC'], ['resume', 'Hold ending: restart billing in EFC'], ['onhold', 'On hold now']];
-      var h = '<h2 class="sec">Holds</h2><p class="note">In EFC: pause payments from the hold start date and set them to restart on the end date, then tap Done in EFC. When the hold ends, check billing has restarted and tap Restarted.</p><button type="button" class="btn" id="hfOpen" style="width:auto;padding:9px 16px;margin:4px 0 6px">Log a hold request</button><div id="hfBox"></div>';
+      var allH = j.items; j = Object.assign({}, j, { items: lsFilter(HLV, allH, 'stage') });
+      var h = '<h2 class="sec">Holds</h2><p class="note">In EFC: pause payments from the hold start date and set them to restart on the end date, then tap Done in EFC. When the hold ends, check billing has restarted and tap Restarted.</p><button type="button" class="btn" id="hfOpen" style="width:auto;padding:9px 16px;margin:4px 0 6px">Log a hold request</button><div id="hfBox"></div>' + lsBar(HLV, allH, G, 'stage');
       if (!j.items.length) h += '<div class="box"><p>Nothing to action.</p></div>';
       G.forEach(function (g) { var it = j.items.filter(function (x) { return x.stage === g[0]; }); if (!it.length) return;
         h += (g[0] === 'onhold' ? '<details style="margin-top:12px"><summary class="tday" style="cursor:pointer">On hold now: nothing to action (' + it.length + ')</summary>' : '<div class="tday" style="margin-top:12px">' + g[1] + ' (' + it.length + ')</div>');
@@ -2548,7 +2567,7 @@
         });
         if (g[0] === 'onhold') h += '</details>';
       });
-      el.innerHTML = h; if ($('hfOpen')) $('hfOpen').onclick = function () { holdForm(); };
+      el.innerHTML = h; if ($('hfOpen')) $('hfOpen').onclick = function () { holdForm(); }; lsBind(el, HLV, drawHolds);
       Array.prototype.forEach.call(el.querySelectorAll('[data-go3]'), function (b) { b.onclick = function () { go(b.dataset.go3); }; });
       Array.prototype.forEach.call(el.querySelectorAll('.hla'), function (b) { b.onclick = function () { var c = b.closest('.hlc'), m = c.querySelector('.tmsg'), a = b.dataset.a;
         if (a === 'cancelling' && !confirm('Take this hold off the list? Only do this if the family is cancelling instead. Log the cancellation as usual.')) return;
@@ -2716,6 +2735,7 @@
       else {
         j.items.forEach(function (x) { if (x.efcDone) x.status = 'complaint'; });
         var G = [['awaiting approval', 'Waiting on Mark or Sarah'], ['waiting for signature', 'Waiting for the parent to sign'], ['waiting for email', 'Waiting for their email'], ['notice running', 'Notice running: action in EFC'], ['approved early stop', 'Early stop approved: action in EFC'], ['complaint', 'Done in EFC: complaint still to close (Sarah)']];
+        var allC = j.items; j = Object.assign({}, j, { items: lsFilter(CXV, allC, 'status') }); h += lsBar(CXV, allC, G, 'status');
         var today = new Date().toLocaleDateString('en-CA', { timeZone: 'Australia/Sydney' }), canPay = ME.role === 'owner' || ME.role === 'full';
         h += '<p class="note">In EFC: set the cancellation to the last class date, and add any uniform or equipment balance to the final payment. Then tap Done in EFC.</p>' + (j.items.length ? '' : '<div class="box"><p>Nothing to action.</p></div>');
         G.forEach(function (g) { var it = j.items.filter(function (x) { return x.status === g[0]; }); if (!it.length) return; h += '<div class="tday" style="margin-top:12px">' + g[1] + ' (' + it.length + ')</div>';
@@ -2729,7 +2749,7 @@
               '<div class="chips" style="margin-top:8px">' + (x.complaint && !x.complaintOutcome ? '<button type="button" class="chip cxa" data-a="complaint">Save complaint outcome</button>' : '') + (sg2 ? '<button type="button" class="btn cxa" data-a="email" style="width:auto;padding:8px 14px">Email received</button>' : '') + (x.noticeEnds && !sg2 && canPay ? '<button type="button" class="chip cxa" data-a="lastpay">Change last payment</button>' : '') +
               (act ? '<button type="button" class="btn cxa" data-a="efc" style="width:auto;padding:8px 14px">Done in EFC</button>' : '') + (!x.signedAt && x.email ? '<button type="button" class="chip cxa" data-a="resend">Resend signing link</button>' : '') + '<button type="button" class="chip cxa" data-a="withdrawn">Changed their mind</button><button type="button" class="chip cxa" data-a="saved">Saved: they\'re staying</button></div><p class="tmsg note"></p></div>'; }); });
       }
-      el.innerHTML = h; if ($('cxfOpen')) $('cxfOpen').onclick = function () { cxForm(); };
+      el.innerHTML = h; if ($('cxfOpen')) $('cxfOpen').onclick = function () { cxForm(); }; if (!sent) lsBind(el, CXV, drawCx);
       Array.prototype.forEach.call(el.querySelectorAll('[data-cxt]'), function (b) { b.onclick = function () { CXV.tab = b.dataset.cxt; drawCx(); loadCx(); }; });
       Array.prototype.forEach.call(el.querySelectorAll('.cxa'), function (b) { b.onclick = function () { var c = b.closest('.cxc'), m = c.querySelector('.tmsg'), a = b.dataset.a, dt = c.querySelector('.cxdate');
         if (a === 'resend' && !confirm('Email the family their signing link again?')) return; if ((a === 'withdrawn' || a === 'saved') && !confirm(a === 'saved' ? 'Mark this family as saved (staying)?' : 'Mark this cancellation as withdrawn (they changed their mind)?')) return;
