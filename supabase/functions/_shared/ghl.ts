@@ -37,11 +37,13 @@ async function pool<A, B>(items: A[], n: number, fn: (a: A) => Promise<B>) { con
   await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => { while (i < items.length) { const k = i++; out[k] = await fn(items[k]); } })); return out; }
 
 /** Epoch ms of midnight in Sydney on a YYYY-MM-DD day (handles daylight saving). */
+const OFFSET_FMT = new Intl.DateTimeFormat("en-US", { timeZone: TZ, timeZoneName: "shortOffset" }), MIDNIGHTS = new Map<string, number>(); // 12 Dec 2026: made once (it was being made for every date)
 export function sydMidnight(day: string) {
+  const hit = MIDNIGHTS.get(day); if (hit !== undefined) return hit;
   const guess = new Date(day + "T00:00:00Z").getTime();
-  const off = (ms: number) => { const p = new Intl.DateTimeFormat("en-US", { timeZone: TZ, timeZoneName: "shortOffset" }).formatToParts(new Date(ms)).find((x) => x.type === "timeZoneName")?.value ?? "GMT+10";
+  const off = (ms: number) => { const p = OFFSET_FMT.formatToParts(new Date(ms)).find((x) => x.type === "timeZoneName")?.value ?? "GMT+10";
     const m = /GMT([+-])(\d+)(?::(\d+))?/.exec(p); return m ? (m[1] === "-" ? -1 : 1) * (+m[2] * 60 + +(m[3] ?? 0)) : 600; };
-  return guess - off(guess - 12 * 36e5) * 60000;
+  const v = guess - off(guess - 12 * 36e5) * 60000; MIDNIGHTS.set(day, v); return v;
 }
 const fmt = (ms: number, o: Intl.DateTimeFormatOptions) => AU({ timeZone: TZ, ...o }).format(new Date(ms));
 const ymd = (ms: number) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date(ms));

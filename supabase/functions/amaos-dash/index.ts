@@ -1260,8 +1260,8 @@ Deno.serve(async (req) => {
       // and the snapshot). Campaigns, Close the sale, referrals, targets, student numbers and the year view still come from the hub's own result.
       if (kind === "mgmt" && MGMT_NATIVE.includes(me.first) && !body.month && !body.week) {
         const M = await import("../_shared/mgmtbuild.ts");
-        const G = await import("../_shared/ghl.ts"), [nat, hub] = await Promise.all([body.fresh ? M.mgmtNative() : G.cached("mgmt_native_v1", 300, () => M.mgmtNative()), hubCall(me.name, String(me.login ?? ""), { kind: "mgmt", fresh: !!body.fresh })]) as [Record<string, any>, Record<string, any>];
-        if (!hub || !hub.ok || hub.noMoney) return json(hub);
+        const G = await import("../_shared/ghl.ts"), [nat, hub] = await Promise.all([(body.fresh ? M.mgmtNative() : G.cached("mgmt_native_v1", 300, () => M.mgmtNative())).catch(() => null), hubCall(me.name, String(me.login ?? ""), { kind: "mgmt", fresh: !!body.fresh })]) as [Record<string, any>, Record<string, any>];
+        if (!hub || !hub.ok || hub.noMoney || !nat || !nat.periods) return json(hub); // AMA OS's numbers failed: the hub's, as before
         const keep = (h: Record<string, any> | undefined, n: Record<string, any>) => ({ ...n, campaigns: h?.campaigns, chase: n.chase ?? h?.chase, referrals: n.referrals ?? h?.referrals });
         const periods: Record<string, unknown> = {}; ["7", "30", "90"].forEach((k2) => { periods[k2] = keep(hub.periods?.[k2], nat.periods[k2]); });
         return json({ ...hub, periods, prev: nat.prev, lastWeek: { ...keep(hub.lastWeek, nat.lastWeek) }, trend: nat.trend, snapshot: { ...hub.snapshot, ...nat.snapshot },

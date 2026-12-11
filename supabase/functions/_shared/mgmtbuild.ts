@@ -12,7 +12,8 @@ const LOCS = ["Marrickville", "Concord", "Sydenham", "Auburn", "Sylvania"];
 const LOOKBACK = 182, AHEAD = 30, NOTICE_DAYS = 30; // hub MGMT.lookbackDays, MGMT.aheadDays, CANCEL.noticeDays
 const s = (v: unknown) => String(v || "").trim(); // the hub's String(v || ''): 0 and false read as empty
 const isTest = (v: unknown) => /^\s*zz\b|\btest\b/i.test(String(v ?? ""));
-const ymd = (ms: number) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date(ms));
+const YMD_FMT = new Intl.DateTimeFormat("en-CA", { timeZone: TZ }), YMD_HOURS = new Map<number, string>(); // 12 Dec 2026: one formatter, each hour worked out once (the year view reads 8,500 rows)
+const ymd = (ms: number) => { const h = Math.floor(ms / 36e5); let v = YMD_HOURS.get(h); if (v === undefined) { v = YMD_FMT.format(new Date(ms)); YMD_HOURS.set(h, v); } return v; };
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?([+-]\d{2}:\d{2}|Z)$/;
 /** hub hubDay_: a date cell (time of day kept) or a typed date (Sydney midnight), in ms; 0 if none. */
 function when(v: unknown): number {
@@ -26,7 +27,8 @@ const sod = (ms: number) => sydMidnight(ymd(ms));
 const num = (v: unknown) => { const n = Number(String(v ?? "").replace(/[^0-9.\-]/g, "")); return isNaN(n) ? 0 : n; };
 const m9 = (v: unknown) => String(v ?? "").replace(/\D/g, "").slice(-9);
 const truthy = (v: unknown) => /true|yes/i.test(s(v));
-const fmt = (ms: number, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-AU", { timeZone: TZ, ...o }).format(new Date(ms));
+const FMTS = new Map<string, Intl.DateTimeFormat>();
+const fmt = (ms: number, o: Intl.DateTimeFormatOptions) => { const k = JSON.stringify(o); let f = FMTS.get(k); if (!f) { f = new Intl.DateTimeFormat("en-AU", { timeZone: TZ, ...o }); FMTS.set(k, f); } return f.format(new Date(ms)); };
 const dMMM = (ms: number) => fmt(ms, { day: "numeric", month: "short" }).replace(/\.$/, "").replace("Sept", "Sep");
 const pct = (x: number, y: number) => (y ? Math.round(1000 * x / y) / 10 : null);
 const r1 = (x: number) => Math.round(x * 10) / 10;
