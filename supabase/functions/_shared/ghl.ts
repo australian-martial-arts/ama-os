@@ -111,6 +111,19 @@ export async function promoCids() {
     return ids;
   });
 }
+/** 11 Dec 2026: contact ids carrying one tag (hub campTagMap_'s search), cached 30 minutes. */
+export async function tagCids(tag: string) {
+  return await cached("ghl_tag_" + tag, 1800, async () => {
+    const ids: string[] = [];
+    for (let page = 1; page <= 20; page++) {
+      const r = await fetch(BASE + "/contacts/search", { signal: AbortSignal.timeout(12000), method: "POST", headers: { Authorization: "Bearer " + (await token()), Version: VERSION, Accept: "application/json", "content-type": "application/json" },
+        body: JSON.stringify({ locationId: LOCATION, pageLimit: 100, page, filters: [{ field: "tags", operator: "contains", value: tag }] }) });
+      if (!r.ok) throw new Error("GHL search " + r.status);
+      const cs = ((await r.json()).contacts ?? []) as { id: string }[]; cs.forEach((c) => { if (!ids.includes(c.id)) ids.push(c.id); }); if (cs.length < 100) break;
+    }
+    return ids;
+  });
+}
 /** Trials with no after-trial report, for the "missing" note (hub tcFollowUps_). */
 export async function trialEventsRecent() { const sod = sydMidnight(ymd(Date.now())); return await trialEvents(sod - 60 * 864e5, sod + 15 * 864e5); }
 

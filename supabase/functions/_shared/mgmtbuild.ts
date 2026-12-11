@@ -4,7 +4,7 @@
 // the 12-week trend, the months and the snapshot. Still taken from the hub's own result until their tabs come across: the old weekly
 // stats sheet (periods before 26 Oct), Targets, student numbers, Close the sale and referral numbers, campaigns.
 import { tab } from "./wave1.ts";
-import { ghl, promoCids, sydMidnight, trialEvents } from "./ghl.ts";
+import { ghl, promoCids, sydMidnight, tagCids, trialEvents } from "./ghl.ts";
 
 type Row = Record<string, unknown>;
 const TZ = "Australia/Sydney", DAY = 864e5, LOCATION = "mJHWOMMUzCTf7U6UVESA";
@@ -170,6 +170,16 @@ export async function mgmtNative(weekKey?: string) {
   const LS: Record<string, { channel: string; campaign: string; mins: number | null; replyType: string; checked: boolean }> = {};
   (await tab("Lead sources", "_row").catch(() => [] as Row[])).forEach((r) => { const k = s(r["Contact ID"]); if (!k) return;
     const mn = r["Minutes to first reply"]; LS[k] = { channel: s(r["Channel"]), campaign: s(r["Campaign"]), mins: mn === "" || mn === null || mn === undefined ? null : Number(mn), replyType: s(r["Reply type"]), checked: !!s(r["Checked at"]) }; });
+  // ---- Campaigns (hub campTagMap_ / campNorm_): promotion tags first, then the enquiry's campaign from Lead sources
+  const campNorm = (k: string) => { const t = String(k || "").replace(/[_+\-]+/g, " ").replace(/\s+/g, " ").trim(); if (!t) return ""; if (/school ?readiness/i.test(t)) return "School readiness"; if (/black ?friday|bf ?2026/i.test(t)) return "Black Friday 2026"; return t.charAt(0).toUpperCase() + t.slice(1); };
+  const CT: Record<string, string> = {};
+  try {
+    const CTA: Record<string, string[]> = { "School readiness": ["school-readiness-paid"], "Black Friday 2026": ["bf2026-paid", "bf2026-gift"] };
+    (await tab("Promotions", "_row").catch(() => [] as Row[])).filter((r) => s(r["Id"])).forEach((r) => { const tags = String(r["Tags"] ?? "").split(",").map((x) => x.trim().toLowerCase()).filter(Boolean); if (!tags.length) return;
+      const k = Object.keys(CTA).find((n) => CTA[n].some((t) => tags.includes(t))) || s(r["Name"]); CTA[k] ??= []; tags.forEach((t) => { if (!CTA[k].includes(t)) CTA[k].push(t); }); });
+    for (const name of Object.keys(CTA)) for (const tag of CTA[name]) (await tagCids(tag)).forEach((id) => { if (!CT[id]) CT[id] = name; });
+  } catch (_) { notes.push("Campaign tags could not be read from GHL."); }
+  const campOf = (cid: string) => { if (!cid) return ""; if (CT[cid]) return CT[cid]; const k = LS[cid] && LS[cid].campaign; return k ? campNorm(k) : ""; };
   const chOf = (cid: string) => { if (!cid) return "No GHL contact linked"; const k = LS[cid]; return k && k.channel ? k.channel : "Not looked up yet"; };
 
   const inP = (d: number, a: number, b: number) => !!d && d >= a && d < b;
@@ -253,6 +263,10 @@ export async function mgmtNative(weekKey?: string) {
         in60: pct(mins.filter((m) => m <= 60).length, sp.length), autoOnly: sp.filter((k) => k.mins === null && /automatic/.test(k.replyType)).length, none: sp.filter((k) => k.mins === null && !/automatic/.test(k.replyType)).length };
     };
     o.speed = speedOf(O); o.speedEnq = speedOf(O.filter((x) => x.src === "Make Enquiry"));
+    const camp: Record<string, { k: string; enquiries: number; joined: number }> = {};
+    O.forEach((x) => { const k = campOf(x.cid); if (k) (camp[k] ??= { k, enquiries: 0, joined: 0 }).enquiries++; });
+    E.forEach((e) => { const k = campOf(e.cid); if (k) (camp[k] ??= { k, enquiries: 0, joined: 0 }).joined++; });
+    o.campaigns = Object.values(camp).sort((x, y) => (y.joined * 3 + y.enquiries) - (x.joined * 3 + x.enquiries)).slice(0, 10);
     const cls: Record<string, { k: string; trials: number; attended: number; enrolled: number; conv?: number | null }> = {};
     F.forEach((f) => Object.keys(f.cls).forEach((k) => { const c = cls[k] ??= { k, trials: 0, attended: 0, enrolled: 0 }; c.trials++; if (f.attended) c.attended++; if (f.attended && enrolledAfter(f.cid, f.d)) c.enrolled++; }));
     o.classes = Object.values(cls).map((c) => { c.conv = pct(c.enrolled, c.attended); return c; }).sort((x, y) => y.trials - x.trials).slice(0, 15);
