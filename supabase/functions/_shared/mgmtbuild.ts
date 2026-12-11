@@ -267,6 +267,17 @@ export async function mgmtNative(weekKey?: string) {
   const trend = [];
   for (let w = 11; w >= 0; w--) { const b = today + DAY - w * 7 * DAY, a = b - 7 * DAY, p = period(a, b, false);
     trend.push({ label: dMMM(a + 12 * 36e5), enquiries: p.enquiries, booked: p.trialsBooked, trials: p.trialFamilies, attended: p.attended, enrolled: p.enrolStudents, cancelled: p.cancelStudents, net: p.net, saves: p.saves, newWeekly: p.newWeekly, lostWeekly: p.lostWeekly }); }
+  // Calendar months for the Month picker: this month so far, plus every full month the live data covers (chase and referrals still from the hub)
+  // deno-lint-ignore no-explicit-any
+  const months: Record<string, any> = {}, monthList: { k: string; label: string }[] = [];
+  const ty = Number(ymd(today).slice(0, 4)), tm0 = Number(ymd(today).slice(5, 7)) - 1;
+  const mStart = (y: number, m: number) => { const d = new Date(Date.UTC(y, m, 1)); return sydMidnight(d.toISOString().slice(0, 10)); };
+  for (let i = 0; i < 12; i++) {
+    const a = mStart(ty, tm0 - i), b0 = mStart(ty, tm0 - i + 1), pa = mStart(ty, tm0 - i - 1); if (pa < from) break;
+    const b = b0 > today ? today + DAY : b0, k = ymd(a + 12 * 36e5).slice(0, 7), p = period(a, b, true), pv = period(pa, a, false);
+    p.label = fmt(a + 12 * 36e5, { month: "long", year: "numeric" }) + (b0 > today ? " (so far)" : "");
+    months[k] = { p, prev: pv, full: !(b0 > today) }; monthList.push({ k, label: p.label });
+  }
   return { ok: true, native: true, generated: now, generatedText: fmt(now, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true }).replace(",", ""),
-    snapshot, periods, prev, lastWeek, trend, notes, locations: LOCS, avgRateAll, counts: { en: en.length, cx: cx.length, ho: ho.length, visits: V.length, recs: recs.length, opps: opps.length, leads: Object.keys(LS).length } };
+    snapshot, periods, prev, lastWeek, trend, months, monthList, notes, locations: LOCS, avgRateAll, counts: { en: en.length, cx: cx.length, ho: ho.length, visits: V.length, recs: recs.length, opps: opps.length, leads: Object.keys(LS).length } };
 }
