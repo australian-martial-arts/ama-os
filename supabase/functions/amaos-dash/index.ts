@@ -72,6 +72,12 @@ function kindScreens(kind: string, body: Record<string, unknown>): string[] | nu
   return M[kind] ?? null;
 }
 const HUB_OPEN: Record<string, string> = { evcal: "s.evcal", reclog: "recsend" }; // 8 Dec 2026: now permissions (was evcal: Laurie, reclog: Sarah) // 8 Dec 2026: the recommendation tool logs each recommendation to the hub (Sarah has the tool before the rest of AMA OS) // 1 Dec 2026 (Mark): Events calendar opened to Laurie
+// 11 Dec 2026 (Mark): staff who only teach one program see only those trials (Martyn Smith and Oscar Loudon: BJJ only)
+const PROGRAM_ONLY: Record<string, RegExp> = { martyn: /bjj|jiu|no-?gi/i, oscar: /bjj|jiu|no-?gi/i };
+function programOnly(first: string, kind: string, o: Record<string, unknown>) {
+  const re = PROGRAM_ONLY[String(first).toLowerCase()]; if (!re || kind !== "check" || !Array.isArray(o.trials)) return o;
+  return { ...o, trials: (o.trials as Record<string, unknown>[]).filter((t) => re.test(String(t.cls ?? ""))) };
+}
 const HUB_PREVIEW = ["mark", "tate"], HUB_KINDS = ["holdnew", "holdefc", "mhub", "bbcsignup", "eospending", "eosreply", "approvals", "apprhold", "cxapprove", "traindecide", "mywork", "mwtick", "partyupdate", "check", "checksave", "reqlist", "reqact", "trialopts", "trialslots", "trialbook", "hubreq", "shifts", "failpay", "stars", "absvideo", "liveatt", "reflist", "partyhub", "pvlist", "camphub", "stocklist", "stockmove", "links", "ihub", "staff", "trainreq", "ppf", "skills", "myavail", "epblist", "epbtoken", "epbnewstaff", "epbsave", "payroster", "payshift", "payshiftdel", "payextra", "payweek", "payleave", "payleaveact", "paycover", "paycoverset", "paystaff", "payclosed", "headleave", "holdlist", "holdaction", "holdextend", "cxlist", "cxsent", "cxaction", "chaselist", "chaseaction", "followups", "followupdone", "replylist", "replydone", "replyundo", "nmlist", "nmaction", "abslist", "absaction", "abstext", "abslogin", "absnsi", "refaction", "trialinfo", "trialcallback", "trialcall24", "trialmove", "trialremove", "gradelist", "gradesave", "gradefix", "pvbook", "pvstatus", "pvavail", "campupdate", "campapprove", "campswap", "campmove", "efcatt", "efcchecks", "efclive", "efcuse", "camplink", "campcash", "printreq", "evcal", "tcabsenttext", "tcresend", "trialff", "trialinfoev", "trialphones", "cgd", "curr", "mkreq", "reclast", "reclog", "absnsilist", "mvid", "clog", "mdspam", "reqadd", "reqhistory", "holdrecord", "holdreport", "cancel", "caudit", "cxdone", "cxfast", "cxlookup", "retention", "winback", "mcdone", "mclist", "mcstart", "moves", "upclass", "upd", "gcans", "gcask", "gcget", "gcwho", "gnums", "gradepace", "gradesend", "ldg", "prepadd", "preplink", "preplist", "preppaid", "prepsess", "prepview", "pno", "pnotexts", "promo", "xmashub", "partylinks", "partysettings", "partysupplier", "camprefund", "camptexts", "pvaddinst", "shopcancel", "shopcheckout", "shopsales", "shopstatus", "stockitem", "instrday", "ionb", "myaccess", "perflog", "staffcfg", "trainmine", "execaction", "execemail", "execget", "execnote", "gmoney", "mgmt", "mgmtextra", "mgmtpeople", "partners", "ytd", "family", "famnote", "famsearch", "ghlcid", "mediaopt", "stucard", "stuinfo", "docopen", "help", "myday", "todo", "upcoming", "campaddday"];
 // 7 Dec 2026 (Mark): every remaining staff action can open from AMA OS (still run by the hub, preview logins only until Friday)
 // 7 Dec 2026 (Mark): flows that now run natively in AMA OS. Switched on only once the hub copies AMA OS changes back (outbox) and pushes its Holds tab every 5 minutes.
@@ -1184,10 +1190,10 @@ Deno.serve(async (req) => {
         // 27 Nov 2026: always show the saved copy at once (the screen then asks again with fresh: true and redraws if anything changed).
         if (!fresh && hit.length && age < Math.max(ttl, 86400) * 1000) {
           const d = { ...(hit[0].data as Record<string, unknown>) }; delete d._req;
-          return json(await pvMyavail(kind, pvOn, { ...d, cachedAt: new Date(hit[0].at as string).toISOString() }, String(me.name)));
+          return json(programOnly(me.first, kind, await pvMyavail(kind, pvOn, { ...d, cachedAt: new Date(hit[0].at as string).toISOString() }, String(me.name))));
         }
         const out = await hubCall(me.name, String(me.login ?? ""), body); if (out.ok) await hubSave(ck, { ...out, _req: body }); // _req: what to ask the hub when warming this copy
-        return json(await pvMyavail(kind, pvOn, out, String(me.name)));
+        return json(programOnly(me.first, kind, await pvMyavail(kind, pvOn, out, String(me.name))));
       }
       const out = await hubCall(me.name, String(me.login ?? ""), body);
       // 7 Dec 2026: a change made through the hub: ask it to send that tab now, so AMA OS's own lists show it straight away
