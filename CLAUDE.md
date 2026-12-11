@@ -45,7 +45,7 @@ Full record of what has been built, what is on and what is left: `docs/HANDOVER-
   Out, through the GHL token. Every other payment goes through Stripe (`STRIPE_SECRET_KEY` Supabase secret).
 - Deputy: AMA OS reads it with the `DEPUTY_TOKEN` Supabase secret (`_shared/deputy.ts`). Never refresh or touch the Toolkit's
   Deputy sign-in (`public.cb_deputy_auth`).
-- AMA voice for AMA families (no MAM or ADA branding). Bianca stays read-only and is not opened to AMA OS until Mark says.
+- AMA voice for AMA families (no MAM or ADA branding). Bianca was opened up in AMA OS like any other staff member on 11 Dec 2026 (Mark's OK, via Tate).
 
 ## How things connect (short)
 AMA OS writes its own table, then queues the change in `ama_os.hub_outbox`; the hub copies it into its sheets

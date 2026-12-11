@@ -677,7 +677,9 @@
     var HUB_HASH = { check: 'check', followup: 'trials', cxlist: 'requests', holdlist: 'holds', referrals: 'referrals', close: 'close', mgmt: 'mgmtd', absent: 'absent',
       absvideo: 'absvideo', newmem: 'newmem', grading: 'grading', myday: 'myday', book: 'book', shifts: 'shifts', retention: 'retention', sales: 'sales', marketing: 'marketing' };
     document.addEventListener('click', function (e) {
-      var a = e.target.closest && e.target.closest('a[href^="#"]'); if (!a) return; var h = a.getAttribute('href'); if (!/^#[a-z]+$/.test(h)) return;
+      var a = e.target.closest && e.target.closest('a[href^="#"]'); if (!a) return; var h = a.getAttribute('href');
+      var rb = /^#book\/e\/([^/]+)(?:\/([^/]*))?$/.exec(h); if (rb) { e.preventDefault(); var fw0 = document.getElementById('famWrap'); if (fw0) fw0.style.display = 'none'; window.AMAOS_REBOOK(decodeURIComponent(rb[1]), rb[2] ? decodeURIComponent(rb[2]) : ''); return; } // 11 Dec 2026: Rebook trial
+      if (!/^#[a-z]+$/.test(h)) return;
       var k = h.slice(1), id = HUB_HASH[k] || Object.keys(I).filter(function (i) { return I[i].h === h; })[0];
       e.preventDefault(); var fw = document.getElementById('famWrap'); if (fw) fw.style.display = 'none';
       if (id && roleSees(id)) { OS_PLACE.fn = ''; osOpen(id); osPlaceSave(); }
@@ -855,7 +857,7 @@
       }).catch(function () { el.innerHTML = '<h2 class="sec">Automations</h2><p class="msg err">Could not reach AMA OS. Please try again.</p>'; });
     }
     /* 8 Dec 2026 (Tate): Staff access. Everyone's AMA OS permissions as switches, like the Toolkit's staff logins page. Needs 'access'.
-       Admin covers everything. A switch saves at once (ama_os.permissions) and is logged. Bianca can't be given anything new (Mark).
+       Admin covers everything. A switch saves at once (ama_os.permissions) and is logged.
        Also: who can sign in to AMA OS, and each person's Toolkit permissions, read and saved through the Toolkit's own staff function
        (its rules apply: Toolkit Staff admins only, only the owner makes admins, you can only give what you have). */
     var ACC = { q: '', open: '' };
@@ -2713,7 +2715,7 @@
       Array.prototype.forEach.call(box.querySelectorAll('.tma'), function (b) { b.onclick = function () {
         var p = b.closest('.tmp'), t = (DJ.trials || []).filter(function (x) { return String(x.id) === p.dataset.id; })[0], out = p.querySelector('.tmo'), a = b.dataset.a; if (!t) return;
         var when = t.day + ' ' + t.time;
-        if (a === 'book') { go('book'); return; }
+        if (a === 'book') { window.AMAOS_REBOOK(t.id, t.loc); return; }
         if (a === 'cb') { out.innerHTML = '<div class="bkf"><input class="tmn" placeholder="Note (optional), for example: confirmed with Mum"></div><button type="button" class="btn tmgo" style="width:auto;padding:8px 14px;margin-top:6px">Save: confirmed</button><p class="tmsg note"></p>';
           out.querySelector('.tmgo').onclick = function () { var g = this, m = out.querySelector('.tmsg'); g.disabled = true; m.textContent = 'Saving…';
             hubAct({ kind: 'trialcallback', cid: t.cid, id: t.id, loc: t.loc, when: when, note: out.querySelector('.tmn').value }).then(function (r) { if (r && r.ok) m.textContent = 'Saved. Note added to their contact in GHL.'; else { g.disabled = false; m.textContent = (r && r.error) || 'Not saved.'; } }); }; return; }
@@ -3204,7 +3206,20 @@
     }
     /* Book a trial (preview on Mark's login): the hub books it in GHL and sends its usual confirmation, exactly as in the hub. */
     var BK = { opts: null, loc: 'Marrickville', cal: '', slots: null, slot: null, kids: 1 };
-    window.AMAOS_BOOK = function (pre) { BK.pre = pre || null; if (pre && pre.loc && /^(Marrickville|Sydenham|Concord|Auburn|Sylvania)$/.test(pre.loc)) { BK.loc = pre.loc; BK.cal = ''; BK.slots = null; BK.slot = null; } ['bkFirst', 'bkLast', 'bkPhone', 'bkEmail', 'bkK1', 'bkWhy'].forEach(function (k) { var e = $(k); if (e) e.value = ''; }); osOpen('book'); }; // 10 Dec 2026: Email → Book a trial, filled in
+    window.AMAOS_BOOK = function (pre) { BK.pre = pre || null; BK.rebookOf = ''; BK.rebookWho = ''; if (pre && pre.loc && /^(Marrickville|Sydenham|Concord|Auburn|Sylvania)$/.test(pre.loc)) { BK.loc = pre.loc; BK.cal = ''; BK.slots = null; BK.slot = null; } ['bkFirst', 'bkLast', 'bkPhone', 'bkEmail', 'bkK1', 'bkWhy'].forEach(function (k) { var e = $(k); if (e) e.value = ''; }); osOpen('book'); }; // 10 Dec 2026: Email → Book a trial, filled in
+    /* 11 Dec 2026 (Tate: "rebook trial doesn't work"): Rebook opens Book a trial filled in from the earlier trial's GHL contact, and the
+       booking is sent with rebookOf so the earlier trial shows as Rebooked (as in the hub). Used by the trial Actions button and the
+       hub-style #book/e/<event id> links inside the hub screens. */
+    window.AMAOS_REBOOK = function (eventId, loc) {
+      eventId = String(eventId || ''); if (!eventId) return osOpen('book');
+      BK.rebookOf = eventId; BK.rebookWho = ''; BK.kids = 1; BK.cal = ''; BK.slots = null; BK.slot = null;
+      if (loc && /^(Marrickville|Sydenham|Concord|Auburn|Sylvania)$/.test(loc)) BK.loc = loc;
+      ['bkFirst', 'bkLast', 'bkPhone', 'bkEmail', 'bkK1', 'bkD1', 'bkK2', 'bkD2', 'bkWhy'].forEach(function (k) { var e = $(k); if (e) e.value = ''; });
+      BK.pre = null; BK.loadingPre = true; osOpen('book');
+      hubAct({ kind: 'trialopts', eventId: eventId }).then(function (j) { BK.loadingPre = false; if (BK.rebookOf !== eventId) return;
+        var p = j && j.pre; if (p) { BK.pre = { bkFirst: p.first, bkLast: p.last, bkPhone: p.phone, bkEmail: p.email, bkK1: p.kid1, bkK2: p.kid2, bkWhy: p.why, bkWc: p.whyCat }; BK.rebookWho = p.kid1 || p.first || ''; if (p.kid2) BK.kids = 2; }
+        if (CUR === 'book' && BK.opts) { ['bkFirst', 'bkLast', 'bkPhone', 'bkEmail', 'bkK1', 'bkK2', 'bkWhy'].forEach(function (k) { var e = $(k); if (e) e.value = ''; }); drawBook(); } }, function () { BK.loadingPre = false; if (CUR === 'book' && BK.opts) drawBook(); });
+    };
     function loadBook() {
       var el = $('tabBook');
       if (!BK.opts) { el.innerHTML = '<h2 class="sec">Book a trial</h2><p class="note">Loading classes…</p>';
@@ -3217,7 +3232,9 @@
       var el = $('tabBook'), O = BK.opts, keep = {}; ['bkFirst', 'bkLast', 'bkPhone', 'bkEmail', 'bkK1', 'bkD1', 'bkK2', 'bkD2', 'bkWhy', 'bkWc'].forEach(function (k) { keep[k] = bkVal(k) || (BK.pre && BK.pre[k]) || ''; }); BK.pre = null;
       var cals = (O.cals || []).filter(function (c) { return c.loc === BK.loc; });
       var inp = function (id, lab, type, ph) { return '<div><label for="' + id + '">' + lab + '</label><input id="' + id + '" type="' + (type || 'text') + '" placeholder="' + (ph || '') + '" value="' + esc(keep[id] || '') + '"></div>'; };
-      var h = '<h2 class="sec">Book a trial</h2><p class="note">Booked in GHL by the hub, with the hub\'s usual confirmation text to the family.</p><div class="box bkf">' +
+      var h = '<h2 class="sec">Book a trial</h2><p class="note">Booked in GHL by the hub, with the hub\'s usual confirmation text to the family.</p>' +
+        (BK.rebookOf ? '<div class="box" style="margin-bottom:10px;border-color:var(--warn-line);background:var(--warn-bg)"><b>Rebooking' + (BK.rebookWho ? ' ' + esc(BK.rebookWho) : '') + '.</b> ' + (BK.loadingPre ? 'Getting their details from GHL…' : 'Their details are filled in. Pick the class and time; their earlier trial will show as Rebooked.') + ' <button type="button" class="link" id="bkNoRb">Book someone new instead</button></div>' : '') +
+        '<div class="box bkf">' +
         '<div class="g2">' + inp('bkFirst', 'Parent first name') + inp('bkLast', 'Parent last name') + '</div><div class="g2">' + inp('bkPhone', 'Mobile', 'tel', '04xx xxx xxx') + inp('bkEmail', 'Email', 'email') + '</div>' +
         '<div class="g2">' + inp('bkK1', 'Student name') + inp('bkD1', 'Date of birth', 'date') + '</div>' +
         (BK.kids > 1 ? '<div class="g2">' + inp('bkK2', 'Second student') + inp('bkD2', 'Date of birth', 'date') + '</div>' : '<button type="button" class="link" id="bkAdd">+ Add a second student (same class and time)</button>') +
@@ -3229,6 +3246,7 @@
         '<button type="button" class="btn" id="bkGo" style="margin-top:14px">Book the trial</button><p class="tmsg note" id="bkMsg"></p></div>';
       el.innerHTML = h;
       if ($('bkAdd')) $('bkAdd').onclick = function () { BK.kids = 2; drawBook(); };
+      if ($('bkNoRb')) $('bkNoRb').onclick = function () { BK.rebookOf = ''; BK.rebookWho = ''; drawBook(); };
       Array.prototype.forEach.call(el.querySelectorAll('[data-bl]'), function (b) { b.onclick = function () { BK.loc = b.dataset.bl; BK.cal = ''; BK.slots = null; BK.slot = null; drawBook(); }; });
       Array.prototype.forEach.call(el.querySelectorAll('[data-bc]'), function (b) { b.onclick = function () { BK.cal = b.dataset.bc; BK.slots = null; BK.slot = null; drawBook();
         var want = BK.cal; hubAct({ kind: 'trialslots', calendarId: want }).then(function (j) { if (BK.cal !== want) return; BK.slots = j && j.ok ? j.days || [] : []; drawBook(); }); }; });
@@ -3239,9 +3257,10 @@
         if (!BK.slot) { m.textContent = 'Choose a class and a time.'; return; }
         var studs = [{ name: k1, dob: bkVal('bkD1'), calendarId: BK.slot.cal, slot: BK.slot.iso }]; if (BK.kids > 1 && bkVal('bkK2')) studs.push({ name: bkVal('bkK2'), dob: bkVal('bkD2'), calendarId: BK.slot.cal, slot: BK.slot.iso });
         $('bkGo').disabled = true; m.textContent = 'Booking through the hub…';
-        hubAct({ kind: 'trialbook', first: first, last: bkVal('bkLast'), phone: phone, email: bkVal('bkEmail'), students: studs, whyCat: bkVal('bkWc'), why: bkVal('bkWhy') }).then(function (r) {
+        hubAct({ kind: 'trialbook', first: first, last: bkVal('bkLast'), phone: phone, email: bkVal('bkEmail'), students: studs, whyCat: bkVal('bkWc'), why: bkVal('bkWhy'), rebookOf: BK.rebookOf || '' }).then(function (r) {
           if (!r || !r.ok) { $('bkGo').disabled = false; m.textContent = (r && r.error) || 'Not booked.'; return; }
           $('tabBook').innerHTML = '<h2 class="sec">Book a trial</h2><div class="box"><p><b>Booked.</b> ' + esc([r.cls, r.loc, r.when].filter(Boolean).join(' · ')) + '</p>' + (r.warn ? '<p class="msg err">' + esc(r.warn) + '</p>' : '') + '<button type="button" class="btn" id="bkNew" style="width:auto;padding:10px 18px">Book another</button></div>';
+          var wasRb = !!BK.rebookOf; BK.rebookOf = ''; BK.rebookWho = ''; if (wasRb) $('tabBook').querySelector('.box p').insertAdjacentHTML('beforeend', ' Their earlier trial now shows as Rebooked.');
           BK.cal = ''; BK.slots = null; BK.slot = null; BK.kids = 1; $('bkNew').onclick = function () { drawBook(); };
           try { sessionStorage.removeItem('amaosDash'); Object.keys(localStorage).forEach(function (k) { if (k.indexOf('amaosDash:') === 0) localStorage.removeItem(k); }); } catch (e) {}
         }).catch(function () { $('bkGo').disabled = false; m.textContent = 'Could not reach AMA OS. Please try again.'; });

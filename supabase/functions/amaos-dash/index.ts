@@ -507,14 +507,14 @@ Deno.serve(async (req) => {
     whoTag = String(me.name ?? "").split(" ")[0];
     const b = await req.json().catch(() => ({})) as { act?: string; q?: string };
     { const hb = (b as { body?: { kind?: unknown; act?: unknown } }).body; tag = String(b.act ?? "dash") + (hb && hb.kind ? ":" + String(hb.kind).slice(0, 30) + (hb.act ? "." + String(hb.act).slice(0, 20) : "") : "") + ((b as { fresh?: boolean }).fresh ? " fresh" : ""); }
-    // 7 Dec 2026 (Mark): who can do hub work from AMA OS. Mark and Tate always; Mark switches others on one at a time (ama_os.settings 'hub_open'). Never Bianca (Mark).
-    // 8 Dec 2026 (Tate): now the 'hub' permission (ama_os.permissions), filled from Mark and Tate plus the old hub_open list. Never Bianca.
+    // 7 Dec 2026 (Mark): who can do hub work from AMA OS. Mark and Tate always; Mark switches others on one at a time (ama_os.settings 'hub_open').
+    // 8 Dec 2026 (Tate): now the 'hub' permission (ama_os.permissions), filled from Mark and Tate plus the old hub_open list.
     // 9 Dec 2026 (Tate): AMA OS Control. Screens report in (beat) and pick up commands; the Control screen (diag) sees and sends them.
     if (b.act === "beat" || b.act === "cmdack" || b.act === "ctl") {
       const C = await import("../_shared/control.ts"), body = b as unknown as Record<string, unknown>, who = { email: me.email, name: me.name, first: me.first, perms: me.perms };
       return json(b.act === "beat" ? await C.beat(who, body) : b.act === "cmdack" ? await C.cmdAck(who, body) : await C.ctl(who, body));
     }
-    const hubOn = can(me, "hub") && me.first !== "bianca";
+    const hubOn = can(me, "hub"); // 11 Dec 2026 (Tate, Mark OK): Bianca is opened up like any other staff member
     const hubRole = String((await sql`select coalesce(hub_role, '') as r from ama_os.staff where email = ${me.email}`)[0]?.r ?? "");
     // 8 Dec 2026 (Mark): recommendation tool in AMA OS ("Agree & send"). Mark and Tate first; the hub page stays for everyone else.
     if (b.act === "recsend") {
@@ -637,13 +637,12 @@ Deno.serve(async (req) => {
       return json({ ok: true, ...MIGRATION, nativeSwitches: Object.values(NATIVE).filter(Boolean).length });
     }
     // 8 Dec 2026 (Tate): Staff access. Everyone's AMA OS permissions as ticks (ama_os.permissions); 'access' needed to see or change them.
-    // accessset is the old hub on/off switch, kept for open pages: it now ticks 'hub'. Bianca gets nothing new (Mark).
+    // accessset is the old hub on/off switch, kept for open pages: it now ticks 'hub'.
     if (b.act === "access" || b.act === "accessset" || b.act === "permset" || b.act === "signinset" || b.act === "staffadd" || b.act === "pinset" || b.act === "pinlink" || b.act === "pintext" || b.act === "depmissing" || b.act === "pinsmscfg") {
       if (!can(me, "access")) return json({ ok: false, error: "Only people with Staff access can change permissions." }, 403);
       if (b.act === "pinsmscfg") { const P = await import("../_shared/staffpin.ts"); return json(await P.pinSmsCfg({ name: String(me.name), first: String(me.first ?? String(me.name).split(" ")[0]) }, b as unknown as Record<string, unknown>)); }
       if (b.act === "pinset" || b.act === "pinlink" || b.act === "pintext" || b.act === "depmissing") { // 9 Dec 2026 (Tate): PINs and staff from Deputy
         const P = await import("../_shared/staffpin.ts"), who = { name: String(me.name), login: String(me.login), role: String(me.role) }, x = b as unknown as Record<string, unknown>;
-        if (String(x.email ?? "").length && /^bianca/i.test(String((await sql`select name from ama_os.staff where email = ${String(x.email)}`)[0]?.name ?? ""))) return json({ ok: false, error: "Bianca stays read-only until Mark says." });
         return json(b.act === "pinset" ? await P.pinSet(who, x) : b.act === "pinlink" ? await P.pinLink(who, x, String(req.headers.get("origin") ?? "")) : b.act === "pintext" ? await P.pinText(who, x) : await P.deputyMissing());
       }
       if (b.act === "staffadd") { // 9 Dec 2026 (Tate): add someone to the hub's Hub staff tab (the hub is still the master for staff); AMA OS picks them up from there
@@ -663,7 +662,6 @@ Deno.serve(async (req) => {
         const who = await sql`select email, name from ama_os.staff where email = ${String(c.email ?? "")}`;
         if (!who.length) return json({ ok: false, error: "Who?" });
         const first = String(who[0].name).trim().split(/\s+/)[0].toLowerCase();
-        if (c.on && first === "bianca") return json({ ok: false, error: "Bianca stays off AMA OS until Mark says." });
         if (!c.on && who[0].email === me.email) return json({ ok: false, error: "You can't stop yourself signing in." });
         await sql`update ama_os.staff set preview = ${!!c.on}, updated_at = now() where email = ${who[0].email}`;
         await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, 'signin access', ${sql.json({ who: who[0].name, on: !!c.on } as never)})`;
@@ -675,7 +673,6 @@ Deno.serve(async (req) => {
           : await sql`select email, name from ama_os.staff where active and lower(split_part(trim(name), ' ', 1)) = ${String(c.first ?? "").trim().toLowerCase()}`;
         if (!who.length) return json({ ok: false, error: "Who?" });
         const first = String(who[0].name).trim().split(/\s+/)[0].toLowerCase();
-        if (c.on && first === "bianca") return json({ ok: false, error: "Bianca stays read-only and off AMA OS (Mark)." });
         if (!c.on && who.some((w) => w.email === me.email) && (list.includes("access") || list.includes("admin"))) return json({ ok: false, error: "You can't take Staff access or Admin off yourself. Ask someone else with Staff access." });
         for (const w of who) {
           if (list.some((k) => k.startsWith("s."))) { // someone still on their hub role's default screens: write those down first, so this change keeps the rest
@@ -693,7 +690,7 @@ Deno.serve(async (req) => {
       const ppl = await sql`select s.email, s.name, s.role, s.hub_role, s.preview, right(regexp_replace(coalesce(s.phone, ''), '[^0-9]', '', 'g'), 9) as m9, array(select perm from ama_os.permissions p where p.email = s.email order by perm) as perms
         from ama_os.staff s where s.active order by s.name`;
       return json({ ok: true, perms: PERMS, me: me.email, list: ppl.map((p) => { const f = String(p.name).trim().split(/\s+/)[0].toLowerCase(), raw = (p.perms ?? []) as string[], perms = effectivePerms(raw, String(p.hub_role ?? ""));
-        return { email: p.email, m9: String(p.m9 ?? ""), name: p.name, first: f, role: p.role, hubRole: p.hub_role ?? "", signIn: !!p.preview, perms, roleDefault: perms.length !== raw.length, on: (perms.includes("admin") || perms.includes("hub")) && f !== "bianca", always: perms.includes("admin"), blocked: f === "bianca" }; }) });
+        return { email: p.email, m9: String(p.m9 ?? ""), name: p.name, first: f, role: p.role, hubRole: p.hub_role ?? "", signIn: !!p.preview, perms, roleDefault: perms.length !== raw.length, on: perms.includes("admin") || perms.includes("hub"), always: perms.includes("admin"), blocked: false }; }) });
     }
     if (b.act === "autos") {
       const sw = await sql`select value, set_by, set_at from ama_os.settings where key = 'sending'`;
