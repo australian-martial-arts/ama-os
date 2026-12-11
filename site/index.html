@@ -56,6 +56,7 @@
     .hf details { margin-top: 10px; } .hf summary { cursor: pointer; font-weight: 600; font-size: 14px; color: var(--ink-3); } .hf-q { margin-top: 6px; } .hf-len { margin: 10px 0 0; font-size: 15px; } .hf-ck { display: flex; gap: 8px; align-items: center; margin: 12px 0 0; font-size: 14px; }
     .hf-foot { padding: 16px; position: sticky; bottom: 0; background: var(--panel); border-radius: 0 0 16px 16px; } .hf-foot .btn { width: auto; padding: 11px 20px; } .hf-terms { font-size: 14px; margin-bottom: 10px; padding: 10px 12px; border-radius: 10px; background: var(--panel-2); }
     .hf-terms.in { background: color-mix(in srgb, var(--ok) 14%, transparent); } .hf-terms.out { background: var(--warn-bg, #fff6d9); border: 1px solid var(--warn-line, #ecd58a); }
+    .hf-say { margin: 10px 0 0; padding: 10px 12px; border-radius: 10px; background: var(--panel-2); border-left: 3px solid var(--green); font-size: 15px; } .hf-say b { display: block; font-size: 13px; color: var(--ink-3); margin-bottom: 2px; }
     .msg { min-height: 22px; font-size: 14px; margin-top: 8px; } .msg.err { color: var(--err); } .msg.ok { color: var(--ok); }
 
     /* App shell */
@@ -2566,13 +2567,148 @@
             m.textContent = r.approval === 'requested' ? 'Saved as ' + r.id + '. Sent to Mark and Sarah to approve.' : 'Saved as ' + r.id + ' (' + r.total + ' weeks in total). ' + (/^sent/.test(r.agreement || '') ? 'The extension agreement has been emailed to the family to sign.' : 'The agreement was not emailed (' + (r.agreement || '') + '), so please call the family.');
             setTimeout(function () { loadHolds(true); }, 3000); }); }; }; });
     }
+    /* 11 Dec 2026 (Tate): the cancellation form inside AMA OS (was the hub's Cancellation form). Find the family in EFC first, then why
+       (with what to say and the offer to try), what happened, notice and final payment. Saves as kind 'cancel': run by AMA OS once it owns
+       the cancellation messages (Automations), by the hub until then. Same fields as the hub form. Injury or illness: the hold form instead. */
+    var CX_TERMS = '"To cancel, email info@australianmartialarts.com.au giving 30 days’ written notice. If you received a discounted or free uniform or equipment and stop within the first 12 months, the balance of those items is payable on your final payment." (Membership terms v2026.2)';
+    var CX_REASONS = [
+      { k: 'moving', t: 'Moved or too far', d: 'Distance, moving house, new school run', offer: 'Switch school', say: 'Your membership can move with you to any of our five schools: Marrickville, Concord, Sydenham, Auburn and Sylvania. Which one is closest to you now? I can sort the change today.' },
+      { k: 'time', t: 'Class times don’t work', d: 'Clashes with sport, school, work', offer: 'Change days/times', say: 'You can change class days and times whenever you need to. That’s part of your membership. Tell me what days and times would work and I’ll find a class that fits.' },
+      { k: 'cost', t: 'Cost', d: 'Money is tight', offer: 'Smaller package', say: 'Rather than stopping altogether, we can drop to fewer classes a week so it costs less, and keep their progress going. Would you like me to work out what that would come to?' },
+      { k: 'injury', t: 'Injury or illness', d: 'Can’t train for a while', offer: 'Medical freeze', say: 'If it’s an injury or illness, we can pause payments for up to 6 weeks with a medical certificate, so there’s no need to cancel. Let’s do that instead.', freeze: true },
+      { k: 'holiday', t: 'Going away', d: 'Holidays or travel', offer: 'Make-up classes', say: 'You’re already not paying for holiday weeks. About four weeks a year is taken out of your regular amount, so there’s nothing to cancel. We’ll make the classes up when you’re back.' },
+      { k: 'interest', t: 'Lost interest', d: 'Not enjoying it, wants to stop', offer: 'Instructor chat', say: 'Before you decide, can I book a free 10-minute chat with their instructor before class? Kids often hit a flat patch, and a quick one-on-one with someone they look up to can make a real difference.' },
+      { k: 'unhappy', t: 'Unhappy with something', d: 'A complaint about the school', offer: '', say: 'I’m sorry to hear that, and thank you for telling me. I’m going to pass this straight to Sarah so it’s looked at properly.', complaint: true },
+      { k: 'other', t: 'Something else', d: 'Anything not listed', offer: '', say: 'Let them talk, write it down in their words, and see if any of the options below would help.' }];
+    var CX_OFFERS = ['Switch school', 'Change days/times', 'Smaller package', 'Instructor chat'];
+    function cxForm(pre) {
+      pre = pre || {}; var box = $('cxfBox'); if (!box) return;
+      var pad = function (n) { return (n < 10 ? '0' : '') + n; }, ymd = function (d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
+      var parse = function (s) { var p = String(s || '').split('-'); return p.length === 3 ? new Date(+p[0], +p[1] - 1, +p[2]) : null; };
+      var addD = function (s, n) { var d = parse(s); if (!d) return ''; d.setDate(d.getDate() + n); return ymd(d); };
+      var nice = function (s) { var d = parse(s); return d ? d.toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) : ''; };
+      var today = ymd(new Date()), C = { reason: '', outcome: '', emailIn: '', push: '', look: null, fam: null, kids: [] };
+      var lab = function (t, id) { return '<label class="hf-l"' + (id ? ' for="' + id + '"' : '') + '>' + t + '</label>'; };
+      var F = function (id, label, type, extra) { return lab(label, id) + (type === 'area' ? '<textarea id="' + id + '" rows="3">' + esc(pre[id] || '') + '</textarea>' : '<input id="' + id + '" type="' + (type || 'text') + '" value="' + esc(pre[id] || '') + '"' + (extra || '') + '>'); };
+      var pick = function (id, opts) { return '<div class="hf-pick" data-for="' + id + '">' + opts.map(function (o) { return '<button type="button" data-v="' + esc(o[0]) + '" aria-pressed="false">' + o[1] + (o[2] ? '<small>' + o[2] + '</small>' : '') + '</button>'; }).join('') + '</div><input type="hidden" id="' + id + '" value="">'; };
+      box.innerHTML = '<div class="box hf">' +
+        '<div class="hf-step"><h3><span>1</span>Find the family in EFC</h3><input id="cxFind" type="search" autocomplete="off" placeholder="Student or parent name, mobile, or paste the EFC profile link">' +
+        '<p class="tsum" id="cxFindMsg" style="margin:6px 0 0">Fills in the account holder, students and school from EFC.</p><div id="cxRes"></div><div id="cxFam"></div>' +
+        '<details id="cxMan"' + (pre.cxMobile ? ' open' : '') + '><summary>Family details' + (pre.cxMobile ? '' : ' (fill in by hand)') + '</summary><div class="hf-2">' + F('cxFirst', 'Account holder first name') + F('cxLast', 'Last name') + F('cxMobile', 'Mobile', 'tel') + F('cxEmail', 'Email', 'email') + '</div>' +
+        F('cxKids', 'Students who are stopping') + '</details><p class="tsum" id="cxJoin" style="margin:8px 0 0"></p></div>' +
+        '<div class="hf-step"><h3><span>2</span>School</h3>' + pick('cxLoc', ['Marrickville', 'Sydenham', 'Concord', 'Auburn', 'Sylvania'].map(function (x) { return [x, x]; })) + '</div>' +
+        '<div class="hf-step"><h3><span>3</span>Why are they stopping?</h3><p class="tsum" style="margin:0 0 8px">Pick the closest, then try the offer before anything is logged as a cancellation.</p>' + pick('cxWhy', CX_REASONS.map(function (r) { return [r.k, esc(r.t), esc(r.d)]; })) + '<div id="cxSay"></div></div>' +
+        '<div class="hf-step" id="cxNotice" hidden><h3><span>4</span>Notice and final payment</h3><p class="note" style="margin:0 0 8px">' + esc(CX_TERMS) + '</p>' +
+        lab('Have they emailed info@australianmartialarts.com.au?') + pick('cxEin', [['yes', 'Yes'], ['no', 'Not yet', 'We email them a link to sign. The 30 days start when they sign.'], ['inperson', 'In person to a head instructor', 'Mark, Sarah, Hakan, Ridvan or Busra only']]) +
+        '<div id="cxEinBits"></div>' + F('cxWanted', 'When do they want their last class? (optional)', 'date', ' min="' + today + '"') + '<div id="cxShort"></div>' +
+        '<div id="cxUniBox">' + lab('Uniform or equipment balance', 'cxUni') + '<select id="cxUni"><option value="">Choose</option><option>Applies - add to final payment</option><option>No Cancellation Fee</option><option>Not sure - Coordinator to check EFC</option></select></div>' +
+        F('cxNotes', 'Anything else for the Coordinator? (optional)', 'area') + '</div>' +
+        '<div class="hf-foot"><div id="cxSum" class="hf-terms">Find the family and choose why they are stopping.</div><div><button type="button" class="btn" id="cxGo">Log it</button> <button type="button" class="chip" id="cxX">Cancel</button></div><p class="msg" id="cxMsg"></p></div></div>';
+      var v = function (id) { var e = $(id); return e ? String(e.value || '').trim() : ''; };
+      var R = function () { return CX_REASONS.filter(function (r) { return r.k === C.reason; })[0]; };
+      var setPick = function (id, val) { $(id).value = val || ''; Array.prototype.forEach.call(box.querySelectorAll('.hf-pick[data-for="' + id + '"] button'), function (b) { b.setAttribute('aria-pressed', b.dataset.v === val ? 'true' : 'false'); }); };
+      var ends = function () { return C.emailIn === 'yes' ? addD(v('cxEdate') || today, 30) : C.emailIn ? addD(today, 30) : ''; };
+      var short = function () { var e = ends(); return !!(e && v('cxWanted') && v('cxWanted') < e); };
+      var staying = function () { return C.outcome === 'stay'; };
+      var draw = function () {
+        var r = R(), s = $('cxSay');
+        if (!r) s.innerHTML = '';
+        else if (!s.dataset.k || s.dataset.k !== r.k) { s.dataset.k = r.k; var offers = r.k === 'unhappy' ? [] : r.offer ? [r.offer] : CX_OFFERS;
+          s.innerHTML = '<div class="hf-say"><b>Say this</b>' + esc(r.say) + '</div>' +
+            (r.freeze ? '<p class="hf-warn">Use the hold form for the pause: <button type="button" class="chip" id="cxToHold">Open the hold form</button> Come back here only if they still want to cancel.</p>' : '') +
+            (r.complaint ? '<p class="hf-warn">This goes to Sarah as a complaint as well as being logged.</p>' : '') +
+            F('cxWords', 'In their words (the parent sees this when they sign)', 'area') +
+            (offers.length ? lab('What did you offer?', 'cxOffer') + '<select id="cxOffer"><option value="">Choose</option>' + offers.concat(['Nothing - they had already decided']).map(function (o) { return '<option>' + esc(o) + '</option>'; }).join('') + '</select>' : '') +
+            lab('What happened?') + '<div class="chips"><button type="button" class="chip" data-out="stay">They’re staying</button><button type="button" class="chip" data-out="go">Still want to cancel</button></div>';
+          C.outcome = ''; if ($('cxToHold')) $('cxToHold').onclick = function () { var p = { hfFirst: v('cxFirst'), hfLast: v('cxLast'), hfMobile: v('cxMobile'), hfEmail: v('cxEmail'), hfKids: v('cxKids'), hfLoc: v('cxLoc') }; osOpen('holds'); var n = 0, t = setInterval(function () { if ($('hfBox') || ++n > 40) { clearInterval(t); if ($('hfBox')) { holdForm(p); $('hfBox').scrollIntoView({ block: 'start' }); } } }, 150); }; }
+        Array.prototype.forEach.call(box.querySelectorAll('[data-out]'), function (b) { b.setAttribute('aria-pressed', b.dataset.out === C.outcome ? 'true' : 'false'); });
+        $('cxNotice').hidden = C.outcome !== 'go';
+        $('cxEinBits').innerHTML = $('cxEinBits').dataset.e === C.emailIn ? $('cxEinBits').innerHTML : (C.emailIn === 'yes' ? F('cxEdate', 'Date their email arrived', 'date', ' max="' + today + '"') : '');
+        $('cxEinBits').dataset.e = C.emailIn; if ($('cxEdate') && !$('cxEdate').value) $('cxEdate').value = today;
+        var e = ends(), sh = $('cxShort');
+        if (C.outcome === 'go' && e) { var keep = sh.querySelector('#cxLastPay') ? v('cxLastPay') : (C.fam && C.fam.nextInvoice ? '' : '');
+          sh.innerHTML = '<p class="hf-len">' + (C.emailIn === 'no' ? 'If they sign today, ' : '') + '30 days’ notice ends <b>' + esc(nice(e)) + '</b>.' + (v('cxWanted') && v('cxWanted') > e ? ' They want to keep training until <b>' + esc(nice(v('cxWanted'))) + '</b>, which is fine: that will be their last class.' : ' They can keep training until then.') + '</p>' +
+            F('cxLastPay', 'Last payment date (check their billing cycle in EFC)', 'date') +
+            (short() ? '<p class="hf-warn">They want to stop on <b>' + esc(nice(v('cxWanted'))) + '</b>, before the 30 days are up.</p><div class="hf-say"><b>Say this</b>Your terms need 30 days’ notice, so payments continue until ' + esc(nice(e)) + '. You’re welcome to keep coming to class until then.</div>' + lab('How did they take it?') +
+              '<div class="chips"><button type="button" class="chip" data-push="no" aria-pressed="' + (C.push === 'no') + '">Fine with 30 days</button><button type="button" class="chip" data-push="yes" aria-pressed="' + (C.push === 'yes') + '">Want to stop earlier: ask Mark or Sarah</button></div>' : '');
+          if (keep && $('cxLastPay')) $('cxLastPay').value = keep; }
+        else sh.innerHTML = '';
+        var L = C.look; $('cxUniBox').hidden = !!(L && L.found && !L.under12);
+        $('cxJoin').innerHTML = L && L.found ? 'Joined <b>' + esc(L.joinedText) + '</b> (' + (L.months == null ? '?' : L.months) + ' months)' + (L.packages ? ' · ' + esc(L.packages) : '') + (L.promos ? ' · promo: ' + esc(L.promos) : '') + '.' + (L.under12 ? ' <b>Under 12 months</b>: a discounted or free uniform or equipment balance is payable on the final payment.' : ' Over 12 months, so no uniform balance.') : L ? 'Not on the Enrolments tab, so check their join date in EFC for the uniform balance.' : '';
+        var t = $('cxSum'), saved = staying();
+        t.className = 'hf-terms' + (saved ? ' in' : C.outcome === 'go' && short() && C.push === 'yes' ? ' out' : '');
+        t.innerHTML = !r ? 'Find the family and choose why they are stopping.' : !C.outcome ? 'Try the offer, then choose what happened.' : saved ? '<b>Logged as a save.</b> Nothing goes to the family or EFC. If they changed school, days or package, update EFC as normal.' :
+          !C.emailIn ? 'Choose whether they have emailed their notice.' : C.emailIn === 'no' ? '<b>Waiting for signature.</b> They are emailed a link to sign; the 30 days start on the day they sign.' :
+          short() && C.push === 'yes' ? '<b>Needs Mark or Sarah.</b> Until one of them says yes, the 30 days stand (to ' + esc(nice(e)) + ').' : '<b>Notice running</b> to ' + esc(nice(e)) + '. They are emailed a link to check the details and sign.';
+        $('cxGo').textContent = saved ? 'Log the save' : 'Log the cancellation';
+      };
+      var kidsText = function () { $('cxKids').value = C.kids.filter(function (k) { return k.on; }).map(function (k) { return k.name; }).join(', '); };
+      var look = function () { var m = v('cxMobile'); if (m.replace(/\D/g, '').length < 9) return; hubAct({ kind: 'cxlookup', mobile: m }).then(function (j) { C.look = j && j.ok && j.found ? j : { found: false }; draw(); }); };
+      var drawFam = function () { var f = C.fam, el = $('cxFam'); if (!f) { el.innerHTML = ''; return; }
+        el.innerHTML = '<div class="hf-fam"><div class="hf-fh"><b>' + esc((f.first + ' ' + f.last).trim() || 'No parent name in EFC') + '</b><span class="chip">' + esc(f.school) + '</span></div><p class="tsum">' + esc(f.mobile || 'no mobile') + ' · ' + esc(f.email || 'no email') + (f.nextInvoice ? ' · next payment ' + esc(nice(f.nextInvoice)) : '') + (f.overdue ? ' · <b style="color:var(--err)">$' + esc(f.overdue) + ' overdue</b>' : '') + '</p>' +
+          '<p class="hf-l" style="margin-top:8px">Who is stopping?</p><div class="chips">' + C.kids.map(function (k, i) { return '<button type="button" class="chip" data-kid="' + i + '" aria-pressed="' + k.on + '">' + esc(k.name) + (k.groups ? ' <small>' + esc(k.groups) + '</small>' : '') + '</button>'; }).join('') + '</div><button type="button" class="chip" id="cxClear" style="margin-top:8px">Not them: search again</button></div>';
+        Array.prototype.forEach.call(el.querySelectorAll('[data-kid]'), function (b) { b.onclick = function () { var k = C.kids[+b.dataset.kid]; k.on = !k.on; b.setAttribute('aria-pressed', k.on); kidsText(); }; });
+        $('cxClear').onclick = function () { C.fam = null; drawFam(); $('cxFind').value = ''; $('cxFind').focus(); }; };
+      var useFam = function (f) { C.fam = f; C.kids = f.students.map(function (k) { return { name: k.name, groups: k.groups, on: f.students.some(function (x) { return x.picked; }) && f.students.length > 1 ? !!k.picked : true }; });
+        $('cxFirst').value = f.first; $('cxLast').value = f.last; $('cxMobile').value = f.mobile; $('cxEmail').value = f.email; kidsText(); if (f.school) setPick('cxLoc', f.school);
+        $('cxRes').innerHTML = ''; $('cxMan').open = false; $('cxMan').querySelector('summary').textContent = 'Family details (from EFC, tap to change)'; drawFam(); look(); draw(); };
+      var seq = 0, find = function (q, auto) { var my = ++seq, m = $('cxFindMsg'); if (q.length < 3) { $('cxRes').innerHTML = ''; return; } m.textContent = 'Looking in EFC...';
+        hubAct({ kind: 'holdefc', q: q }).then(function (r) { if (my !== seq) return;
+          if (!r || !r.ok) { m.textContent = (r && r.error) || 'Could not look in EFC. Fill in the family by hand.'; $('cxMan').open = true; return; }
+          var it = r.items || []; m.textContent = it.length ? 'From EFC. Tap the family.' : 'No one in EFC matches. Check the spelling, or fill the family in by hand.';
+          if (auto && it.length === 1) { useFam(it[0]); m.textContent = 'Filled in from EFC.'; return; }
+          $('cxRes').innerHTML = it.map(function (f, i) { return '<button type="button" class="hf-r" data-r="' + i + '"><b>' + esc((f.first + ' ' + f.last).trim() || '(no parent name)') + '</b> <span class="tsum">' + esc(f.schools.join(', ')) + ' · ' + esc(f.mobile || 'no mobile') + '</span><br>' + esc(f.students.map(function (k) { return k.name; }).join(', ')) + '</button>'; }).join('');
+          Array.prototype.forEach.call($('cxRes').querySelectorAll('[data-r]'), function (b) { b.onclick = function () { useFam(it[+b.dataset.r]); m.textContent = 'Filled in from EFC. Check the details below.'; }; }); }); };
+      var ft; $('cxFind').oninput = function () { clearTimeout(ft); var q = v('cxFind'); ft = setTimeout(function () { find(q); }, /^https?:|AU-\d/i.test(q) ? 0 : 350); };
+      $('cxMobile').onchange = look;
+      box.addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b || !box.contains(b)) return;
+        var pk = b.parentNode && b.parentNode.dataset && b.parentNode.dataset.for;
+        if (pk) { setPick(pk, b.dataset.v); if (pk === 'cxWhy') C.reason = b.dataset.v; if (pk === 'cxEin') C.emailIn = b.dataset.v; draw(); return; }
+        if (b.dataset.out) { C.outcome = b.dataset.out; draw(); return; }
+        if (b.dataset.push) { C.push = b.dataset.push; draw(); } });
+      box.addEventListener('change', function (e) { if (e.target.id === 'cxWanted' || e.target.id === 'cxEdate') draw(); });
+      if (pre.cxLoc) setPick('cxLoc', pre.cxLoc);
+      if (pre.cxMobile) { $('cxFind').value = pre.cxMobile; find(pre.cxMobile, true); look(); } else setTimeout(function () { try { $('cxFind').focus(); } catch (e) {} }, 50);
+      draw();
+      $('cxX').onclick = function () { box.innerHTML = ''; };
+      $('cxGo').onclick = function () {
+        var m = $('cxMsg'), r = R(), saved = staying(), need = function (t, open) { m.className = 'msg err'; m.textContent = t; if (open) $('cxMan').open = true; };
+        if (!v('cxFirst')) return need('Add the account holder’s name.', 1);
+        if (v('cxMobile').replace(/\D/g, '').length < 9) return need('Add their mobile.', 1);
+        if (!v('cxKids')) return need(C.fam ? 'Tap at least one student.' : 'Add the students who are stopping.', !C.fam);
+        if (!v('cxLoc')) return need('Choose the school.');
+        if (!r) return need('Choose why they are stopping.');
+        var offer = v('cxOffer');
+        if (!C.outcome) return need('Choose what happened.');
+        if (saved && (!offer || /^Nothing/.test(offer))) return need('Choose the offer that kept them.');
+        if (!saved) {
+          if (!C.emailIn) return need('Have they emailed their notice yet?');
+          if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v('cxEmail'))) return need('Add the parent’s email: the cancellation is emailed to them to sign.', 1);
+          if (short() && !C.push) return need('How did they take the 30 days?');
+          if (!$('cxUniBox').hidden && !v('cxUni')) return need('Choose the uniform balance option.');
+        }
+        var L = C.look || {}; $('cxGo').disabled = true; m.className = 'msg'; m.textContent = 'Saving...';
+        hubAct({ kind: 'cancel', first: v('cxFirst'), last: v('cxLast'), mobile: v('cxMobile'), email: v('cxEmail'), students: v('cxKids'), location: v('cxLoc'),
+          reason: r.k, reasonText: r.t, words: v('cxWords'), offered: offer && !/^Nothing/.test(offer) ? offer : '', saved: saved, complaint: !!r.complaint,
+          emailIn: saved ? '' : C.emailIn, emailDate: C.emailIn === 'yes' ? v('cxEdate') || today : today, wanted: saved ? '' : v('cxWanted'), pushBack: C.push === 'yes',
+          uniform: saved ? '' : ($('cxUniBox').hidden ? 'No balance - member over 12 months' : v('cxUni')), joined: L.joined || '', months: L.months == null ? '' : L.months, notes: v('cxNotes'), lastPay: v('cxLastPay') }).then(function (j) {
+          $('cxGo').disabled = false;
+          if (!j || !j.ok) { m.className = 'msg err'; m.textContent = (j && j.error) || 'Not saved.'; return; }
+          var st = j.status || '', next = /^saved/.test(st) ? 'Logged as a save. Nothing goes to EFC.' : st === 'waiting for signature' ? 'The parent is emailed a link to check the details and sign. The 30 days start on the day they sign.' :
+            st === 'awaiting approval' ? 'Sent to Mark and Sarah. Until one of them replies, the 30 days stand (to ' + esc(j.noticeEnds) + ').' : 'Notice runs to ' + esc(j.noticeEnds) + '. It is on the list to action in EFC.';
+          box.innerHTML = '<div class="box"><p class="msg ok">Logged as ' + esc(j.id) + '. ' + next + '</p></div>';
+          if (typeof loadCx === 'function') loadCx(true);
+        });
+      };
+    }
+    window.AMAOS_CXFORM = cxForm;
     /* Cancels (preview): the hub's cancellation list by stage, with its buttons, plus forms sent. */
     var CXV = { tab: 'todo' };
     function loadCx(fresh) { var el = $('tabCx'); if (!el.innerHTML) el.innerHTML = '<h2 class="sec">Cancels</h2><p class="note">Loading…</p>';
       var k = CXV.tab === 'sent' ? 'cxsent' : 'cxlist', cb = function (j) { if (CUR !== 'cancels2') return; CXV[k] = j; drawCx(); }; if (fresh) hubAct({ kind: k }, true).then(cb); else hubRead({ kind: k }, 'cancels2', cb); }
     function drawCx() {
       var el = $('tabCx'), sent = CXV.tab === 'sent', j = CXV[sent ? 'cxsent' : 'cxlist'];
-      var h = '<h2 class="sec">Cancels</h2><div class="chips"><button type="button" class="chip" data-cxt="todo" aria-pressed="' + !sent + '">To action</button><button type="button" class="chip" data-cxt="sent" aria-pressed="' + sent + '">Forms sent</button></div>';
+      var h = '<h2 class="sec">Cancels</h2><div class="chips"><button type="button" class="chip" data-cxt="todo" aria-pressed="' + !sent + '">To action</button><button type="button" class="chip" data-cxt="sent" aria-pressed="' + sent + '">Forms sent</button></div>' + '<button type="button" class="btn" id="cxfOpen" style="width:auto;padding:9px 16px;margin:8px 0 6px">Log a cancellation</button><div id="cxfBox"></div>';
       if (!j) h += '<p class="note">Loading…</p>'; else if (!j.ok) h += '<p class="msg err">' + esc(j.error || 'Could not load.') + '</p>';
       else if (sent) { var sg = j.items.filter(function (x) { return x.signed; }).length; h += '<p class="note">' + j.items.length + ' forms sent, ' + sg + ' signed, ' + (j.items.length - sg) + ' not signed yet. Newest first.</p>' + j.items.map(function (x) { var by = x.efcBy || x.takenBy;
           return '<div class="box" style="margin:6px 0"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>' + esc(x.holder || 'Unknown') + (x.students ? ' <span class="tsum">(' + esc(x.students) + ')</span>' : '') + '</b><span class="chip">' + (x.signed ? 'Signed ' + esc(x.signed) : x.sentOk ? 'Not signed yet' : 'Not sent') + '</span></div>' + (by ? hcRow('Looked after by ', esc(by)) : '') +
@@ -2593,7 +2729,7 @@
               '<div class="chips" style="margin-top:8px">' + (x.complaint && !x.complaintOutcome ? '<button type="button" class="chip cxa" data-a="complaint">Save complaint outcome</button>' : '') + (sg2 ? '<button type="button" class="btn cxa" data-a="email" style="width:auto;padding:8px 14px">Email received</button>' : '') + (x.noticeEnds && !sg2 && canPay ? '<button type="button" class="chip cxa" data-a="lastpay">Change last payment</button>' : '') +
               (act ? '<button type="button" class="btn cxa" data-a="efc" style="width:auto;padding:8px 14px">Done in EFC</button>' : '') + (!x.signedAt && x.email ? '<button type="button" class="chip cxa" data-a="resend">Resend signing link</button>' : '') + '<button type="button" class="chip cxa" data-a="withdrawn">Changed their mind</button><button type="button" class="chip cxa" data-a="saved">Saved: they\'re staying</button></div><p class="tmsg note"></p></div>'; }); });
       }
-      el.innerHTML = h;
+      el.innerHTML = h; if ($('cxfOpen')) $('cxfOpen').onclick = function () { cxForm(); };
       Array.prototype.forEach.call(el.querySelectorAll('[data-cxt]'), function (b) { b.onclick = function () { CXV.tab = b.dataset.cxt; drawCx(); loadCx(); }; });
       Array.prototype.forEach.call(el.querySelectorAll('.cxa'), function (b) { b.onclick = function () { var c = b.closest('.cxc'), m = c.querySelector('.tmsg'), a = b.dataset.a, dt = c.querySelector('.cxdate');
         if (a === 'resend' && !confirm('Email the family their signing link again?')) return; if ((a === 'withdrawn' || a === 'saved') && !confirm(a === 'saved' ? 'Mark this family as saved (staying)?' : 'Mark this cancellation as withdrawn (they changed their mind)?')) return;
@@ -3938,11 +4074,18 @@
           c.querySelector('.fw-lab').insertAdjacentElement('afterend', bar); c.appendChild(more); draw();
         }
       });
-      famEmails(f, b); famRec(f, b); famMemberOnly(f, b); famChange(f, b); famHoldBtn(f, b); setTimeout(function () { var x = b.querySelector('.fx-rec'), c = b.querySelector('.fx-chg'); if (x && c && c.parentNode && x.previousSibling !== c.parentNode) c.parentNode.parentNode.insertBefore(x, c.parentNode.nextSibling); }, 900);
+      famEmails(f, b); famRec(f, b); famMemberOnly(f, b); famChange(f, b); famHoldBtn(f, b); famCxBtn(f, b); setTimeout(function () { var x = b.querySelector('.fx-rec'), c = b.querySelector('.fx-chg'); if (x && c && c.parentNode && x.previousSibling !== c.parentNode) c.parentNode.parentNode.insertBefore(x, c.parentNode.nextSibling); }, 900);
     }
     /* 10 Dec 2026 (Mark): "if they are not a member, you shouldn't be able to start a cancellation or hold form". A member = a student
        from EFC or the enrolments (not only a trial); otherwise the two buttons are hidden. */
     /* 11 Dec 2026 (Mark): the hold request form opens inside AMA OS, filled in from the family */
+    function famCxBtn(f, b) { /* 11 Dec 2026 (Tate): Start cancellation form opens AMA OS's form, filled in from the family */
+      Array.prototype.forEach.call(b.querySelectorAll('button, a'), function (x) { if (!/^start cancellation form$/i.test((x.textContent || '').trim()) || x.dataset.amaosCx) return; x.dataset.amaosCx = '1';
+        x.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation();
+          var nm = String((f.names || [])[0] || '').trim().split(/\s+/), kids = (f.students || []).filter(function (k) { return !k.trial; }).map(function (k) { return k.name; }).filter(Boolean).join(', ');
+          var pre = { cxFirst: nm[0] || '', cxLast: nm.slice(1).join(' '), cxMobile: f.mobile || '', cxEmail: f.email || '', cxKids: kids, cxLoc: f.school || '' };
+          osOpen('cancels'); var n = 0, t = setInterval(function () { if ($('cxfBox') || ++n > 40) { clearInterval(t); if ($('cxfBox')) { cxForm(pre); $('cxfBox').scrollIntoView({ block: 'start' }); } } }, 150); }, true); });
+    }
     function famHoldBtn(f, b) {
       Array.prototype.forEach.call(b.querySelectorAll('button, a'), function (x) { if (!/^hold request form$/i.test((x.textContent || '').trim()) || x.dataset.amaos) return; x.dataset.amaos = '1';
         x.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation();
