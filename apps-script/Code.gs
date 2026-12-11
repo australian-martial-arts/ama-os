@@ -21318,7 +21318,7 @@ function dpaRun_(st, ctx) {
     if (pIn && !pIn.done && !pIn.mgr && !t && nowS >= r.StartTime + DPA.mgrMins * 60 && nowS - (pIn.sent || 0) >= (DPA.mgrMins - DPA.lateMins) * 60 && nowS < r.EndTime) {
       pIn.mgr = nowS;
       const mm = mgr && mgr !== fl ? (ctx.dry ? 'mob' : payPersonMobile_(mgr)) : '';
-      if (mm) say(mm, dpaText_('mgrNoShow', o), payFirst_(mgr)); dpaCc_(dpaText_('mgrNoShow', o), mgr, send);
+      if (mm) { out.push('ALERT ' + payFirst_(mgr) + ': ' + dpaText_('mgrNoShow', o)); if (send) try { staffAlert_([{ name: payFirst_(mgr), mobile: mm }], 'May need cover', dpaText_('mgrNoShow', o), '/', 'staff-cover'); } catch (e) { Logger.log('dpa alert ' + e); } } /* 11 Dec 2026 (Mark): an AMA OS alert, a text only if they have no alerts set up */ dpaCc_(dpaText_('mgrNoShow', o), mgr, send);
       log('No-show alert', name, school, shift, 'Not clocked on and no reply after ' + DPA.mgrMins + ' min', mm ? 'Told ' + payFirst_(mgr) : 'No manager on duty to tell', r.Id, 'Needs checking');
     }
     if (pIn && pIn.res === 'forgot' && pIn.wait) {
@@ -23520,7 +23520,7 @@ function geoKm_(a, b) { const R = 6371, r = Math.PI / 180, dLa = (b[0] - a[0]) *
 function dpaCc_(txt, already, send) {
   const a = String(already || '').toLowerCase().split(' ')[0];
   // 29 Nov 2026 (Mark): the only instant text is a possible no-show (no clock-on and no reply): manager on duty (already texted) plus Mark, Hakan and Sarah. Everything else is on the Staff updates list and the 8:30pm summary.
-  const texted = []; if (send && UPD.on && updType_(txt) === 'Needs cover') { if (a) texted.push(payFirst_(a)); UPD.to.forEach(function (p) { if (p === a) return; try { const m = payPersonMobile_(p); if (m && sendSms_(m, txt)) texted.push(payFirst_(p)); } catch (e) { Logger.log('upd urgent ' + p + ': ' + e); } }); }
+  const texted = []; if (send && UPD.on && updType_(txt) === 'Needs cover') { if (a) texted.push(payFirst_(a)); UPD.to.forEach(function (p) { if (p === a) return; try { const m = payPersonMobile_(p); if (m && staffAlert_([{ name: payFirst_(p), mobile: m }], 'May need cover', txt, '/', 'staff-cover').length) texted.push(payFirst_(p)); /* 11 Dec 2026 (Mark): AMA OS alert first */ } catch (e) { Logger.log('upd urgent ' + p + ': ' + e); } }); }
   try { if (send) updAdd_(txt, UPD.on ? texted.join(', ') : ['Mark', 'Hakan', 'Sarah'].concat(a && ['mark', 'hakan', 'sarah'].indexOf(a) < 0 ? [payFirst_(a)] : []).join(', ')); } catch (e) { Logger.log('upd ' + e); } // 29 Nov 2026: Staff updates list
   if (UPD.on) return; // 29 Nov 2026: no more copies by text; they are on the live list
   if (!DPA_CC.on || !send) return;

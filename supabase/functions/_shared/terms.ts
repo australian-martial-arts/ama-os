@@ -48,7 +48,8 @@ export async function termsPage(me: { first: string }) {
   const [d, v, sg] = await Promise.all([draftOf(), sql`select version, published_at, published_by, note, snapshot from ama_os.terms_versions order by published_at desc`,
     sql`select id, section, title, body, why from ama_os.terms_suggestions where status = 'new' order by id`]);
   const live = (v[0]?.snapshot ?? []) as Item[];
-  const changed = JSON.stringify(snapOf(d)) !== JSON.stringify(SEC.flatMap((sec) => live.filter((x) => x.section === sec)));
+  const key = (x: Item) => x.section + "\u0001" + x.title + "\u0001" + x.body; // jsonb reorders keys, so compare the values
+  const changed = snapOf(d).map(key).join("\u0002") !== SEC.flatMap((sec) => live.filter((x) => x.section === sec)).map(key).join("\u0002");
   return { ok: true, canEdit: EDITORS.includes(me.first), sections: SECTIONS, items: d, version: s(v[0]?.version), publishedAt: v[0]?.published_at ?? null, publishedBy: s(v[0]?.published_by),
     changed, next: nextVersion((v as Row[]).map((x) => s(x.version))), versions: (v as Row[]).map((x) => ({ version: x.version, at: x.published_at, by: x.published_by, note: x.note, count: ((x.snapshot ?? []) as Item[]).length })),
     suggestions: sg };
