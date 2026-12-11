@@ -52,7 +52,7 @@ const className = (name: string) => { if (!name) return "Trial"; const p = Strin
 const titleKids = (t: string) => { const m = /^(.+?) - .+ trial$/i.exec(String(t || "").trim()); return m ? m[1].split(" & ").map((x) => x.trim()).filter(Boolean) : []; };
 const progMid = (t: string) => { const m = /\(([^()]+) (\d+) of (\d+)\) trial$/i.exec(String(t || "").trim()); if (!m) return ""; const n = +m[2], N = +m[3]; return n < N ? `Program ${n} of ${N}` : ""; };
 
-type Ev = { id: string; contactId?: string; calendarId: string; startTime: string; title?: string; appointmentStatus?: string; dateAdded?: string };
+type Ev = { id: string; contactId?: string; calendarId: string; startTime: string; endTime?: string; title?: string; appointmentStatus?: string; dateAdded?: string };
 type Contact = { name: string; tags: string[]; kids: string[] };
 
 /** GHL trial events from 60 days back to 15 ahead (cached 3 minutes), shared by the trial list and trial numbers. */
@@ -147,7 +147,7 @@ export async function trialsFromGhl(rec: { followup: Record<string, unknown>[]; 
     return { t, id: e.id, cid: e.contactId ?? "", src: src[e.id] ?? "online", day: dayText(t), time: timeText(t), loc,
       who: kids.length ? kids.join(" & ") : short(c?.name ?? "") + " (parent)", cls: (e as Ev & { cls: string }).cls, num: e.contactId ? num(e.contactId, ymd(t)) : "", past: t < now, status, promo: promo(c ?? null),
       mob: String((c as { phone?: string } | null)?.phone ?? (row ? row["Mobile"] ?? "" : "")).replace(/\D/g, "").slice(-9), // 10 Dec 2026: tap a name to open the family
-      att, rec: row ? String(row["Recommendation sent"] ?? "") : "", kidsFull: full.join(" & "), parent: c?.name ?? "" }; // 7 Dec 2026: full names for AMA OS's own trial records
+      att, rec: row ? String(row["Recommendation sent"] ?? "") : "", kidsFull: full.join(" & "), parent: c?.name ?? "", end: e.endTime ? new Date(e.endTime).getTime() : 0, cal: e.calendarId }; // 7 Dec 2026: full names for AMA OS's own trial records
   });
   // Walk-ins: recommendations logged with no trial booked (event IDs start with W), as on the hub.
   Object.values(fu).forEach((r) => { const id = String(r["Event ID"]); if (id.charAt(0) !== "W") return;

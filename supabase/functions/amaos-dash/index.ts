@@ -360,6 +360,7 @@ async function refresh(what: string, school: string) {
     try { const HF = await import("../_shared/holdflow.ts"); const r = await HF.holdTick(); if (r.length) console.log("holds: " + r.join(" | ").slice(0, 900)); } catch (e) { console.log("holdflow " + String(e).slice(0, 200)); } // 11 Dec 2026: hold texts and emails
     try { const MF = await import("../_shared/mcflow.ts"); await MF.mcTick(); } catch (e) { console.log("mcflow " + String(e).slice(0, 200)); }
     try { const CF = await import("../_shared/cxflow.ts"); const r = await CF.cxTick(); if (r.length) console.log("cancels: " + r.join(" | ").slice(0, 900)); } catch (e) { console.log("cxflow " + String(e).slice(0, 200)); } // 11 Dec 2026: cancellation texts and emails
+    try { const TP = await import("../_shared/tcplan.ts"); const r = await TP.tcTick(); if (r.length) console.log("trial check reminders (shadow): " + r.join(", ")); } catch (e) { console.log("tcplan " + String(e).slice(0, 200)); } // 11 Dec 2026: after-trial check reminders, shadow (sends nothing)
     try { const EA = await import("../_shared/enqalert.ts"); const r = await EA.enqAlertTick(); if ((r as { would?: unknown[] }).would?.length) console.log("enquiry alerts (shadow): " + JSON.stringify((r as { would: unknown[] }).would).slice(0, 600)); } catch (e) { console.log("enqalert " + String(e).slice(0, 200)); } // 11 Dec 2026: enquiry alerts, shadow (sends nothing)
     const W = await import("../_shared/emailwork.ts"); return await W.emailScan(); } // 10 Dec 2026: the info@ queue, every 5 minutes
   if (what === "efc") return await pullSchool(EFC_SCHOOLS.includes(school) ? school : "Marrickville");
@@ -957,6 +958,10 @@ Deno.serve(async (req) => {
             const ra = A.rows.map((r) => JSON.stringify(r)), rb = B.rows.map((r) => JSON.stringify(r)), first = ra.findIndex((v, i) => v !== rb[i]);
             return { cols: JSON.stringify(A.cols) === JSON.stringify(B.cols) ? "same" : { os: A.cols, hub: B.cols }, rows: [ra.length, rb.length], firstDiff: first < 0 ? null : { i: first, os: A.rows[first], hub: B.rows[first] } }; };
           return json({ ok: true, label: [(os as unknown as Row).label, (hub as unknown as Row).label], enrolled: cmp("enrolled"), holds: cmp("holds"), cancellations: cmp("cancellations"), raw: body.raw ? { os, hub } : undefined });
+        }
+        if (k === "tcplan") { // 11 Dec 2026: today's after-trial check reminders as AMA OS works them out (shadow), and what it has noted
+          const TP = await import("../_shared/tcplan.ts"), sh = await sql`select data from ama_os.cache where key = 'tcplan_shadow'`;
+          return json({ ok: true, today: await TP.tcPlan(body.at ? Number(body.at) : undefined), noted: sh[0]?.data ?? [] });
         }
         if (k === "enqalert") { // 11 Dec 2026: enquiry alerts AMA OS would send now (shadow), next to what the hub sent (push_log)
           const EA = await import("../_shared/enqalert.ts"), run = await EA.enqAlertTick(true);
