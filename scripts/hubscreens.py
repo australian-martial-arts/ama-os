@@ -83,6 +83,9 @@ for c in re.findall(r'class=\\?["\']([^"\'\\]+)', mblk): mclasses.update(c.split
 allcss = re.sub(r'/\*.*?\*/', '', '\n'.join(re.findall(r'<style>(.*?)</style>', src, re.S)), flags=re.S)
 mrules = [m for m in re.finditer(r'([^{}@]+)\{([^{}]*)\}', allcss) if any(re.search(r'\.' + re.escape(c) + r'(?![\w-])', m.group(1)) for c in mclasses) or 'hbMg' in m.group(1)]
 mcss = clean_css('\n'.join(m.group(0) for m in mrules))
+for mm in re.finditer(r'@media([^{]+)\{((?:[^{}]*\{[^{}]*\})+)\s*\}', allcss):
+    inner = [r.group(0) for r in re.finditer(r'([^{}]+)\{([^{}]*)\}', mm.group(2)) if any(re.search(r'\.' + re.escape(c) + r'(?![\w-])', r.group(1)) for c in mclasses)]
+    if inner: mcss += '\n@media' + mm.group(1) + '{' + ''.join(inner) + '}'
 out += """
 /* from HubUi: the management dashboard (#mgmt), run in AMA OS */
 (function(){
@@ -95,7 +98,7 @@ try {
 } catch (e) { console.warn('management dashboard failed to load', e); }
 window.AMA_MGMT_OPEN=function(){
   var w=$('mgOsWrap'); if(!w){w=document.createElement('div');w.id='mgOsWrap';w.style.cssText='position:fixed;inset:0;z-index:60;background:rgba(10,30,20,.45);overflow:auto;padding:16px';document.body.appendChild(w);}
-  w.innerHTML='<div class="hb-light" style="max-width:1100px;margin:0 auto;background:#fff;color:#10241b;border-radius:16px;padding:20px"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><h2 class="hb-sechead" style="margin:0">Management dashboard</h2><button type="button" class="hb-btn" id="mgOsClose">Close</button></div><div id="hbMgBody"><div class="hb-empty">Loading...</div></div></div>';
+  w.innerHTML='<div class="hb" id="hbMgmt" style="--bg:#070a08;--panel:#0d1511;--panel2:#0b120e;--line:#1d3326;--line2:#243f2e;--gold:#ffd200;--ink:#e8efe9;--mute:#8fa697;--dim:#6f8a79;--green:#1B7A3D;max-width:1100px;margin:0 auto;background:var(--bg);color:var(--ink);border-radius:16px;padding:20px;font-family:Inter,-apple-system,Helvetica,Arial,sans-serif"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><h2 style="margin:0;font-size:18px;color:#fff">Management dashboard</h2><button type="button" class="hb-btn" id="mgOsClose">Close</button></div><div id="hbMgBody"><div class="hb-empty">Loading...</div></div></div>';
   $('mgOsClose').onclick=function(){w.remove();};
   renderMgmt();
 };
