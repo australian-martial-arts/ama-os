@@ -10,6 +10,7 @@ export const MIGRATION = {
   friday: "Fri 11 Dec: every staff member works in AMA OS",
   next: ["Holds and cancellations actions", "Texts and timers move from the hub (from 14 Dec)"],
   recent: [
+    { at: "Fri 11 Dec, 10:00pm", what: "Management dashboard: the 7 / 30 / 90 day numbers, the previous periods, last week, the 12-week trend and the snapshot built by AMA OS (identical to the hub on every number), on Mark's and Tate's logins. Campaigns, Close the sale, referrals, targets, student numbers and the year view still come from the hub. The hub now also sends AMA OS the old weekly stats and student counts." },
     { at: "Fri 11 Dec, 8:30pm", what: "Recommendation tool in the new design for every manager and owner (one screen, trial summary, membership cards, the offer with due today, Show the family). AMA T&Cs open to managers and owners. Staff added and switched off in AMA OS itself. After-trial check run by AMA OS (managers, owners, Martyn and Oscar), BJJ only for Martyn and Oscar." },
     { at: "Fri 11 Dec, 4:05pm", what: "Joining form built in AMA OS (/join/): reads with AMA OS's own GHL key, saves as families type (any device), same questions and terms, same GHL fields and the same payment-setup workflow. In preview until Mark's test; links not switched yet." },
     { at: "Fri 11 Dec, 9:50am", what: "Done by AMA OS itself now: phones for trial contacts, My access (instructors still via the hub) and cancellations completed in the last 60 days. Each is checked against the hub once after it goes live." },

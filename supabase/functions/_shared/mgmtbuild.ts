@@ -291,6 +291,6 @@ export async function mgmtNative(weekKey?: string) {
     p.label = fmt(a + 12 * 36e5, { month: "long", year: "numeric" }) + (b0 > today ? " (so far)" : "");
     months[k] = { p, prev: pv, full: !(b0 > today) }; monthList.push({ k, label: p.label });
   }
-  return { ok: true, native: true, generated: now, generatedText: fmt(now, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true }).replace(",", ""),
+  return { ok: true, native: true, generated: now, generatedText: fmt(now, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true }).replace(",", "").replace(/\s?(am|pm)$/i, (x) => " " + x.trim().toUpperCase()),
     snapshot, periods, prev, lastWeek, trend, months, monthList, notes, locations: LOCS, avgRateAll, counts: { en: en.length, cx: cx.length, ho: ho.length, visits: V.length, recs: recs.length, opps: opps.length, leads: Object.keys(LS).length } };
 }
