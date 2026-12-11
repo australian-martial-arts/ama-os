@@ -8,7 +8,7 @@
   (window.__amaOsReady || Promise.resolve()).then(function () { var who = ''; try { who = String((JSON.parse(localStorage.getItem('amaHubSession') || 'null') || {}).name || '').trim().split(/\s+/)[0].toLowerCase(); } catch (e) {}
   if (ON_FOR.indexOf(who) < 0 && ON_FOR.indexOf('*') < 0) return;
   var CLASSES = { W: '1 class a week', K: '2 classes a week', G: '3 classes a week', P: '4 classes a week', U: 'unlimited classes' };
-  var STRONG = /confiden|bull|focus|disciplin|fitness|weight|anxi|self[ -]?defen|behavio|adhd|autis|social|respect|resilien|energy|health|stress|lose|strong/i;
+  var STRONG = /\b(confiden|bull|focus|disciplin|fitness|weight|anxi|self[ -]?defen|behavio|adhd|autis|social|respect|resilien|energy|health|stress|strong)\w*/i;
   var $ = function (id) { return document.getElementById(id); };
   var val = function (id) { var e = $(id); return e ? String(e.value || '').trim() : ''; };
   var touched = new WeakSet(), reasons = new WeakMap();
