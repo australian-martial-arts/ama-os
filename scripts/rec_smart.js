@@ -24,6 +24,7 @@
     if (!isNaN(a) && a < 5 && pts < 3) return { code: 'K', why: why.concat(['age ' + a]) };
     return { code: pts >= 2 ? 'G' : 'K', why: why };
   }
+  window.__amaSmartPick = function (row) { return pick(((row.querySelector('.sage') || {}).value) || ''); }; // 11 Dec 2026: for the membership cards (rec_design.js)
   function hint(sel) {
     var h = sel.parentNode.querySelector('.amaSmart');
     if (!h) { h = document.createElement('div'); h.className = 'amaSmart'; h.style.cssText = 'font-size:12.5px;color:#00563A;margin-top:6px;line-height:1.45'; sel.parentNode.appendChild(h); }

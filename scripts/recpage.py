@@ -101,6 +101,7 @@ FF_SNIP = '<script>/* 11 Dec 2026 (Mark: "it\'s not prefilling"): the fact findi
 REF_SNIP = '<script>' + (ROOT / 'scripts/rec_ref.js').read_text() + '</script>'  # 11 Dec 2026: referral prefill and member lookup (per student)
 MGMT_SNIP = '<script>' + (ROOT / 'scripts/rec_mgmt.js').read_text() + '</script>'  # 11 Dec 2026: management fee boxes in one folded panel
 SMART_SNIP = '<script>' + (ROOT / 'scripts/rec_smart.js').read_text() + '</script>'  # 11 Dec 2026: smart recommendations (Gold / Kickstarter; 1 Per Week last, with a reason)
-out = head + boot + run + FF_SNIP + REF_SNIP + SMART_SNIP + MGMT_SNIP + '</body></html>'
+DESIGN_SNIP = '<script>' + (ROOT / 'scripts/rec_design.js').read_text() + '</script>'  # 11 Dec 2026: the new design (cards, running offer, Show the family)
+out = head + boot + run + FF_SNIP + REF_SNIP + SMART_SNIP + MGMT_SNIP + DESIGN_SNIP + '</body></html>'
 (ROOT / 'site/recommend/index.html').write_text(out)
 print('site/recommend/index.html', len(out), 'bytes,', len(blocks), 'page blocks')
