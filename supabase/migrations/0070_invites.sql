@@ -1,8 +1,13 @@
 -- 12 Dec 2026 (Tate): grading and Black Belt Club invites from the Toolkit, shown on the AMA OS family page and in the Member Hub.
 -- Read only. AMA OS gets no access to the Toolkit's tables: this one function (owned by the database, like the Toolkit's own)
 -- returns one family's invites. The family is found by mobile (through AMA OS's copy of EFC) and/or EFC member IDs.
+-- Applied by the database owner (postgres), who owns the Toolkit's tables. The deploy runs migrations as ama_os_app, which must not
+-- own it, so this file does nothing once the function is there. To change the function, apply the change as postgres.
+do $outer$ begin
+if to_regprocedure('ama_os.family_invites(text,text[])') is null then
+execute $sql$
 create or replace function ama_os.family_invites(p_m9 text, p_ids text[] default '{}')
-returns jsonb language sql stable security definer set search_path = pg_catalog, public, ama_os as $$
+returns jsonb language sql stable security definer set search_path = pg_catalog, public, ama_os as $q$
   with ids as (
     select distinct lower(x) as id from (
       select r->>'Member ID' as x from ama_os.cache c cross join lateral jsonb_array_elements(c.data->'rows') r
@@ -27,6 +32,9 @@ returns jsonb language sql stable security definer set search_path = pg_catalog,
       where f.member_key not like 'test:%'
         and (f.member_key in (select k from keys) or (length(coalesce(p_m9, '')) = 9 and right(regexp_replace(coalesce(f.phone, ''), '\D', '', 'g'), 9) = p_m9))
         and (f.status <> 'done' or f.done_at > now() - interval '60 days')), '[]'::jsonb));
-$$;
-revoke all on function ama_os.family_invites(text, text[]) from public;
-grant execute on function ama_os.family_invites(text, text[]) to ama_os_app;
+$q$;
+$sql$;
+execute 'revoke all on function ama_os.family_invites(text, text[]) from public';
+execute 'grant execute on function ama_os.family_invites(text, text[]) to ama_os_app';
+end if;
+end $outer$;
