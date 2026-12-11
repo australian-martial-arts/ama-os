@@ -89,17 +89,18 @@ for mm in re.finditer(r'@media([^{]+)\{((?:[^{}]*\{[^{}]*\})+)\s*\}', allcss):
 out += """
 /* from HubUi: the management dashboard (#mgmt), run in AMA OS */
 (function(){
-(function(){var s=document.createElement("style");s.textContent=""" + json.dumps(mcss) + """;document.head.appendChild(s);})();
-function $(i){return document.getElementById(i);}
+var MGCSS=""" + json.dumps(mcss) + """, ROOT=null; /* 12 Dec 2026: drawn inside its own shadow root, so AMA OS's styles (.c, .bar, .t ...) can't reach it */
+function $(i){return (ROOT&&ROOT.getElementById(i))||document.getElementById(i);}
 function esc(t){return String(t==null?'':t).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 function user(){return window.AMA_HUB_USER||(window.AMAOS_ME?window.AMAOS_ME():{});}
 try {
-""" + mblk + """
+""" + mblk.replace('document.getElementById(', '$(') + """
 } catch (e) { console.warn('management dashboard failed to load', e); }
 window.AMA_MGMT_OPEN=function(){
   var w=$('mgOsWrap'); if(!w){w=document.createElement('div');w.id='mgOsWrap';w.style.cssText='position:fixed;inset:0;z-index:60;background:rgba(10,30,20,.45);overflow:auto;padding:16px';document.body.appendChild(w);}
-  w.innerHTML='<div class="hb" id="hbMgmt" style="--bg:#070a08;--panel:#0d1511;--panel2:#0b120e;--line:#1d3326;--line2:#243f2e;--gold:#ffd200;--ink:#e8efe9;--mute:#8fa697;--dim:#6f8a79;--green:#1B7A3D;max-width:1100px;margin:0 auto;background:var(--bg);color:var(--ink);border-radius:16px;padding:20px;font-family:Inter,-apple-system,Helvetica,Arial,sans-serif"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><h2 style="margin:0;font-size:18px;color:#fff">Management dashboard</h2><button type="button" class="hb-btn" id="mgOsClose">Close</button></div><div id="hbMgBody"><div class="hb-empty">Loading...</div></div></div>';
-  $('mgOsClose').onclick=function(){w.remove();};
+  w.innerHTML=''; var host=document.createElement('div'); w.appendChild(host); ROOT=host.attachShadow({mode:'open'});
+  ROOT.innerHTML='<style>'+MGCSS+' *{box-sizing:border-box} button{font:inherit} table{border-collapse:collapse}</style><div class="hb" id="hbMgmt" style="--bg:#070a08;--panel:#0d1511;--panel2:#0b120e;--line:#1d3326;--line2:#243f2e;--gold:#ffd200;--ink:#e8efe9;--mute:#8fa697;--dim:#6f8a79;--green:#1B7A3D;max-width:1100px;margin:0 auto;background:var(--bg);color:var(--ink);border-radius:16px;padding:20px;font-family:Inter,-apple-system,Helvetica,Arial,sans-serif"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><h2 style="margin:0;font-size:18px;color:#fff">Management dashboard</h2><button type="button" class="hb-btn" id="mgOsClose">Close</button></div><div id="hbMgBody"><div class="hb-empty">Loading...</div></div></div>';
+  $('mgOsClose').onclick=function(){w.remove(); ROOT=null;};
   renderMgmt();
 };
 })();
