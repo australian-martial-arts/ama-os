@@ -68,7 +68,7 @@ function kindScreens(kind: string, body: Record<string, unknown>): string[] | nu
   if (kind === "staff") return body.act === "me" ? null : ["staffm", "staffcfg", "epb", "skillq"];
   const M: Record<string, string[]> = { failpay: ["failpay"], staffcfg: ["staffcfg"], partners: ["partners"], pno: ["pno"], pnotexts: ["pno"], cgd: ["cgd"], upd: ["updates"],
     moves: ["moves"], upclass: ["moves"], gnums: ["gnums"], stars: ["stars", "mhub"], mhub: ["mhub"], bbcsignup: ["grading", "ldg"], retention: ["retention"], winback: ["retention"], evcal: ["evcal"], efcchecks: ["efcchk"],
-    efcuse: ["efcchk", "mgmtd"], mediaopt: ["mediaopt"] };
+    efcuse: ["efcchk", "mgmtd"], mediaopt: ["mediaopt"], mclist: ["changes", "holds", "cancels", "family"], mcstart: ["changes", "holds", "cancels", "family"], mcdone: ["changes", "holds", "cancels", "family"] };
   return M[kind] ?? null;
 }
 const HUB_OPEN: Record<string, string> = { evcal: "s.evcal", reclog: "recsend" }; // 8 Dec 2026: now permissions (was evcal: Laurie, reclog: Sarah) // 8 Dec 2026: the recommendation tool logs each recommendation to the hub (Sarah has the tool before the rest of AMA OS) // 1 Dec 2026 (Mark): Events calendar opened to Laurie

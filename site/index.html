@@ -486,6 +486,7 @@
       <section id="tabEpb" hidden></section>
       <section id="tabPay" hidden></section>
       <section id="tabHolds" hidden></section>
+      <section id="tabMc" hidden></section>
       <section id="tabCx" hidden></section>
       <section id="tabClose" hidden></section>
       <section id="tabFollow" hidden></section>
@@ -605,7 +606,7 @@
     var I = {
       myday: { l: 'My Day', h: '#myday', os2: 'myday' }, today: { l: 'Today\'s trials', os: 'today' }, check: { l: 'After-trial check', h: '#check', os2: 'checkday' }, appr: { l: 'Approvals', h: '', os2: 'approvals' },
       book: { l: 'Book a trial', h: '#book', os2: 'book' }, trials: { l: 'Trials', os: 'list:followup', os2: 'follow2', n: 'trials' }, close: { l: 'Close the sale', os: 'list:close', os2: 'close2' }, newmem: { l: 'New members', os: 'list:newmembers', os2: 'newmem2', n: 'newmem' }, referrals: { l: 'Referrals', h: '#referrals', os2: 'referrals' },
-      absent: { l: 'Absent follow-up', os: 'list:absent', os2: 'absent2', n: 'absent' }, requests: { l: 'Requests to log', h: '#cxlist', os2: 'requests' }, holds: { l: 'Holds', os: 'list:holds', os2: 'holds2', n: 'holds' }, cancels: { l: 'Cancels', os: 'list:cancels', os2: 'cancels2', n: 'cancels' }, absvideo: { l: 'Absentee videos', h: '#absvideo', os2: 'absvideo' },
+      absent: { l: 'Absent follow-up', os: 'list:absent', os2: 'absent2', n: 'absent' }, requests: { l: 'Requests to log', h: '#cxlist', os2: 'requests' }, holds: { l: 'Holds', os: 'list:holds', os2: 'holds2', n: 'holds' }, cancels: { l: 'Cancels', os: 'list:cancels', os2: 'cancels2', n: 'cancels' }, changes: { l: 'Membership changes', os: 'mc2', os2: 'mc2' }, absvideo: { l: 'Absentee videos', h: '#absvideo', os2: 'absvideo' },
       attendance: { l: 'Live attendance', h: '#attendance', os2: 'liveatt' }, grading: { l: 'Gradings', os: 'list:grading', os2: 'grading2' }, parties: { l: 'Birthday parties', h: '#parties', os2: 'parties' }, camp: { l: 'Holiday camp', h: '#camp', os2: 'camp' }, evcal: { l: 'Events calendar', os: 'evcal', can: function () { return perm('evcal'); } }, privates: { l: 'Private lessons', h: '', os2: 'privates' }, shop: { l: 'Shop and stock', h: '#stock', os2: 'stock' },
       ihub: { l: 'Instructor Hub', h: '', os2: 'ihub' }, revcal: { l: 'My review calendar', h: '', os2: 'revcal' }, playbook: { l: 'AMA Playbook', os: 'playbook' }, clock: { l: 'Clock on (Deputy)', x: 'https://748e6a11114707.au.deputy.com' }, shifts: { l: 'Extra shifts', h: '#shifts', os2: 'shifts' }, efc: { l: 'Log into EFC', x: 'https://app.efcaquila.net' }, ghl: { l: 'Log into GHL', x: 'https://app.gohighlevel.com/' },
       pay: { l: 'Roster, leave and pay', h: '', os2: 'pay', can: function () { return perm('pay'); } }, epb: { l: 'Employment packs', h: '', os2: 'epb', can: function () { return perm('mgmt'); } }, printreq: { l: 'Print requests', h: '#printreq', os2: 'printreq' }, hubreq: { l: 'Hub change requests', h: '#hubreq', os2: 'hubreq' }, printreq: { l: 'Print requests', h: '#printreq', os2: 'printreq' }, toolkit: { l: 'AMA Toolkit', x: 'https://app.train-ama.com' },
@@ -620,7 +621,7 @@
     /* 8 Dec 2026 (Tate): the menu, in the same groups as the screen permissions (SCREENS in _shared/amaos.ts). A '-' entry is a small sub-heading.
        Links open other systems in a new tab and sit as a row at the bottom. */
     var GROUPS = [['My work', ['myday', 'email', 'today', 'check', 'appr']],
-      ['Families', ['-Join', 'family', 'book', 'trials', 'close', 'newmem', 'referrals', '-Keep', 'absent', 'requests', 'holds', 'cancels', 'absvideo']],
+      ['Families', ['-Join', 'family', 'book', 'trials', 'close', 'newmem', 'referrals', '-Keep', 'absent', 'requests', 'holds', 'cancels', 'changes', 'absvideo']],
       ['Classes', ['attendance', 'grading', 'promos', 'ldg', 'prep', 'prepday', 'privates', 'shop']],
       ['Events', ['parties', 'camp', 'evcal', 'pno', 'cgd']],
       ['Team', ['ihub', 'revcal', 'playbook', 'shifts', 'updates', 'hubreq', 'printreq']],
@@ -637,7 +638,7 @@
       junior: ['myday', 'today', 'check', 'book', 'trials', 'close', 'newmem', 'referrals', 'family', 'attendance', 'absvideo', 'promos', 'shop', 'ihub', 'revcal', 'playbook', 'clock', 'shifts', 'efc', 'ghl', 'hubreq', 'printreq', 'toolkit']
     };
     function hubRoleKey() { var r = String((window.AMA_HUB_USER && window.AMA_HUB_USER.role) || '').toLowerCase(); return r === 'instructor' ? 'instructor' : r === 'junior' ? 'junior' : ''; }
-    function roleSees(id) { return id === 'access' ? perm('access') : perm('s.' + id); } // 8 Dec 2026 (Tate): each screen is a permission now (filled from the hub role's menu)
+    function roleSees(id) { return id === 'access' ? perm('access') : id === 'changes' ? (perm('s.changes') || perm('s.holds') || perm('s.cancels')) : perm('s.' + id); } // 8 Dec 2026 (Tate): each screen is a permission now (filled from the hub role's menu)
     var CUR = 'home';
     /* 8 Dec 2026 (Tate): the address shows where you are, so a reload opens the same place and a link can be shared:
        #/<screen>[/<hub pop-up screen>][?<tab>=<choice>&...], e.g. #/camp?camp=helpers. Opening a screen adds a history step (Back works);
@@ -732,7 +733,7 @@
       if (lk && view !== lk && view !== 'control' && !go._lk) { go._lk = 1; try { ctlOpen(lk); } finally { go._lk = 0; } return; }
       if (DJ && DJ.me && DJ.me.hub) { if (view === 'list:holds') view = 'holds2'; if (view === 'list:cancels') view = 'cancels2'; if (view === 'list:close') view = 'close2'; if (view === 'list:followup') view = 'follow2'; if (view === 'list:newmembers') view = 'newmem2'; if (view === 'list:absent') view = 'absent2'; if (view === 'list:grading') view = 'grading2'; }
       CUR = view; OS_PLACE.fn = ''; document.body.classList.remove('menu');
-      ['tabDash', 'tabMgmt', 'tabList', 'tabFind', 'tabHub', 'tabConn', 'tabAuto', 'tabPk', 'tabAppr', 'tabDay', 'tabChk', 'tabReq', 'tabBook', 'tabHreq', 'tabShift', 'tabFp', 'tabStars', 'tabAv', 'tabLa', 'tabRef', 'tabParty', 'tabPv', 'tabCamp', 'tabEfc', 'tabPrint', 'tabStock', 'tabSec', 'tabPb', 'tabIh', 'tabRc', 'tabSq', 'tabEpb', 'tabPay', 'tabHolds', 'tabCx', 'tabClose', 'tabFollow', 'tabNm', 'tabAbs', 'tabGr', 'tabEvc', 'tabAccess', 'tabTest', 'tabCkA', 'tabRepl', 'tabMhA', 'tabCtl', 'tabCur', 'tabOnb', 'tabRev', 'tabSmsf', 'tabEmail', 'tabEmtpl', 'tabSpeed'].forEach(function (t) { $(t).hidden = true; });
+      ['tabDash', 'tabMgmt', 'tabList', 'tabFind', 'tabHub', 'tabConn', 'tabAuto', 'tabPk', 'tabAppr', 'tabDay', 'tabChk', 'tabReq', 'tabBook', 'tabHreq', 'tabShift', 'tabFp', 'tabStars', 'tabAv', 'tabLa', 'tabRef', 'tabParty', 'tabPv', 'tabCamp', 'tabEfc', 'tabPrint', 'tabStock', 'tabSec', 'tabPb', 'tabIh', 'tabRc', 'tabSq', 'tabEpb', 'tabPay', 'tabHolds', 'tabMc', 'tabCx', 'tabClose', 'tabFollow', 'tabNm', 'tabAbs', 'tabGr', 'tabEvc', 'tabAccess', 'tabTest', 'tabCkA', 'tabRepl', 'tabMhA', 'tabCtl', 'tabCur', 'tabOnb', 'tabRev', 'tabSmsf', 'tabEmail', 'tabEmtpl', 'tabSpeed'].forEach(function (t) { $(t).hidden = true; });
       if (view === 'home' || view === 'today') { $('tabDash').hidden = false; if (view === 'today') setTimeout(function () { var b = $('osTrialsBox'); if (b) b.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 50); else window.scrollTo(0, 0); }
       else if (view === 'mgmt') { $('tabMgmt').hidden = false; window.scrollTo(0, 0); }
       else if (view === 'find') { $('tabFind').hidden = false; famRoute(); window.scrollTo(0, 0); }
@@ -746,6 +747,7 @@
       else if (view === 'epb') { $('tabEpb').hidden = false; loadEpb(); window.scrollTo(0, 0); }
       else if (view === 'pay') { $('tabPay').hidden = false; loadPay(); window.scrollTo(0, 0); }
       else if (view === 'holds2') { $('tabHolds').hidden = false; loadHolds(); window.scrollTo(0, 0); }
+      else if (view === 'mc2') { $('tabMc').hidden = false; loadMc(); window.scrollTo(0, 0); }
       else if (view === 'cancels2') { $('tabCx').hidden = false; loadCx(); window.scrollTo(0, 0); }
       else if (view === 'close2') { $('tabClose').hidden = false; loadClose(); window.scrollTo(0, 0); }
       else if (view === 'follow2') { $('tabFollow').hidden = false; loadFollow(); window.scrollTo(0, 0); }
@@ -788,7 +790,7 @@
       navBuild(); osPlaceSave();
     }
     function hubCard(id) {
-      var x = I[id]; CUR = 'hub:' + id; OS_PLACE.fn = ''; ['tabDash', 'tabMgmt', 'tabList', 'tabFind', 'tabConn', 'tabAuto', 'tabPk', 'tabAppr', 'tabDay', 'tabChk', 'tabReq', 'tabBook', 'tabHreq', 'tabShift', 'tabFp', 'tabStars', 'tabAv', 'tabLa', 'tabRef', 'tabParty', 'tabPv', 'tabCamp', 'tabEfc', 'tabPrint', 'tabStock', 'tabSec', 'tabPb', 'tabIh', 'tabRc', 'tabSq', 'tabEpb', 'tabPay', 'tabHolds', 'tabCx', 'tabClose', 'tabFollow', 'tabNm', 'tabAbs', 'tabGr', 'tabEvc', 'tabAccess', 'tabTest', 'tabCkA', 'tabRepl', 'tabMhA', 'tabCtl', 'tabCur', 'tabOnb', 'tabRev', 'tabSmsf', 'tabEmail', 'tabEmtpl', 'tabSpeed'].forEach(function (t) { $(t).hidden = true; }); $('tabHub').hidden = false; document.body.classList.remove('menu');
+      var x = I[id]; CUR = 'hub:' + id; OS_PLACE.fn = ''; ['tabDash', 'tabMgmt', 'tabList', 'tabFind', 'tabConn', 'tabAuto', 'tabPk', 'tabAppr', 'tabDay', 'tabChk', 'tabReq', 'tabBook', 'tabHreq', 'tabShift', 'tabFp', 'tabStars', 'tabAv', 'tabLa', 'tabRef', 'tabParty', 'tabPv', 'tabCamp', 'tabEfc', 'tabPrint', 'tabStock', 'tabSec', 'tabPb', 'tabIh', 'tabRc', 'tabSq', 'tabEpb', 'tabPay', 'tabHolds', 'tabMc', 'tabCx', 'tabClose', 'tabFollow', 'tabNm', 'tabAbs', 'tabGr', 'tabEvc', 'tabAccess', 'tabTest', 'tabCkA', 'tabRepl', 'tabMhA', 'tabCtl', 'tabCur', 'tabOnb', 'tabRev', 'tabSmsf', 'tabEmail', 'tabEmtpl', 'tabSpeed'].forEach(function (t) { $(t).hidden = true; }); $('tabHub').hidden = false; document.body.classList.remove('menu');
       $('tabHub').innerHTML = '<h2 class="sec">' + esc(x.l) + '</h2><div class="box hubcard"><p>This part hasn\'t moved to AMA OS yet, so it still lives in the hub. Nothing is lost: use it in the hub as normal.</p><a class="btn" href="' + HUB_URL + (x.h || '') + '" target="_blank" rel="noopener">Open ' + esc(x.l) + ' in the hub</a></div>';
       navBuild(); window.scrollTo(0, 0); osPlaceSave();
     }
@@ -2419,7 +2421,7 @@
        parent, mobile, email, school, students, next payment and earlier holds fill in. Reason, school and length are taps; the terms
        check shows as you go. Same fields go to holdnew as before. */
     function holdForm(pre) {
-      pre = pre || {}; var box = $('hfBox'); if (!box) return;
+      pre = pre || {}; var box = pre.box || $('hfBox'); if (!box) return; if (pre.box && $('hfBox')) $('hfBox').innerHTML = '';
       var pad = function (n) { return (n < 10 ? '0' : '') + n; }, ymd = function (d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
       var parse = function (s) { var p = String(s || '').split('-'); return p.length === 3 ? new Date(+p[0], +p[1] - 1, +p[2]) : null; };
       var addD = function (s, n) { var d = parse(s); if (!d) return ''; d.setDate(d.getDate() + n); return ymd(d); };
@@ -2586,6 +2588,84 @@
             m.textContent = r.approval === 'requested' ? 'Saved as ' + r.id + '. Sent to Mark and Sarah to approve.' : 'Saved as ' + r.id + ' (' + r.total + ' weeks in total). ' + (/^sent/.test(r.agreement || '') ? 'The extension agreement has been emailed to the family to sign.' : 'The agreement was not emailed (' + (r.agreement || '') + '), so please call the family.');
             setTimeout(function () { loadHolds(true); }, 3000); }); }; }; });
     }
+    /* 11 Dec 2026 (Tate): Membership changes, like Holds: every change (upgrade, downgrade, new class) with count tiles, school filter and
+       search, Done in EFC and Withdraw; and the form (find the family in EFC, what changes, see the exact text, send the link to sign).
+       Hub mcStart_/mcDone_, run by AMA OS; the family's text goes once 'Membership changes' is switched to AMA OS in Automations. */
+    var MCV = {};
+    var mcStage = function (x) { return /^signed/i.test(x.status) ? 'signed' : /^sent/i.test(x.status) ? 'sent' : /withdrawn/i.test(x.status) ? 'wd' : 'done'; };
+    function loadMc(fresh) { var el = $('tabMc'); if (!el.innerHTML) el.innerHTML = '<h2 class="sec">Membership changes</h2><p class="note">Loading…</p>';
+      var cb = function (j) { if (CUR !== 'mc2') return; MCV.d = j; drawMc(); }; if (fresh) hubAct({ kind: 'mclist' }, true).then(cb); else hubRead({ kind: 'mclist' }, 'mc2', cb); }
+    function drawMc() {
+      var el = $('tabMc'), j = MCV.d; if (!j || !j.ok) { el.innerHTML = '<h2 class="sec">Membership changes</h2><p class="msg err">' + esc((j && j.error) || 'Could not load.') + '</p>'; return; }
+      var all = (j.items || []).map(function (x) { x.stage = mcStage(x); return x; });
+      var G = [['signed', 'Signed: update EFC'], ['sent', 'Waiting for the family to sign'], ['done', 'Done in EFC'], ['wd', 'Withdrawn']];
+      if (!MCV.st && !MCV.init) { MCV.init = 1; MCV.st = ''; }
+      var list = lsFilter(MCV, all, 'stage');
+      var h = '<h2 class="sec">Membership changes</h2><p class="note">Upgrades, downgrades and class changes. The family signs on their phone; once signed, set it up in EFC and tap Done in EFC.</p>' +
+        (MCV.flash ? '<p class="msg ok">' + esc(MCV.flash) + '</p>' : '') + '<button type="button" class="btn" id="mcOpen" style="width:auto;padding:9px 16px;margin:4px 0 6px">Log a membership change</button><div id="mcBox"></div>' + lsBar(MCV, all, G, 'stage');
+      var open = MCV.st ? [G.filter(function (g) { return g[0] === MCV.st; })[0]] : G;
+      open.forEach(function (g) { var it = list.filter(function (x) { return x.stage === g[0]; }); if (!it.length) return; var fold = !MCV.st && (g[0] === 'done' || g[0] === 'wd');
+        h += fold ? '<details style="margin-top:12px"><summary class="tday" style="cursor:pointer">' + g[1] + ' (' + it.length + ')</summary>' : '<div class="tday" style="margin-top:12px">' + g[1] + ' (' + it.length + ')</div>';
+        it.forEach(function (x) { h += '<div class="box mcc" data-id="' + esc(x.id) + '" style="margin:6px 0"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>' + esc(x.holder) + ' <span class="tsum">' + esc(x.id) + '</span></b>' + (x.loc ? '<span class="chip">' + esc(x.loc) + '</span>' : '') + '</div>' +
+          hcRow('', esc(x.students) + (x.mobile ? ' · <a href="tel:' + esc(x.mobile) + '">' + esc(x.mobile) + '</a>' : '')) +
+          hcRow('', '<b>' + esc(x.current) + '</b> → <b>' + esc(x.next) + '</b> from ' + esc(x.starts) + ' · ' + esc(x.price) + ' ' + esc(x.billing)) +
+          hcRow('Logged ', esc(x.logged) + (x.by ? ' by ' + esc(x.by) : '') + (x.signedAt ? ' · Signed ' + esc(x.signedAt) : '')) + (x.reason ? '<p class="note" style="margin:6px 0">Why: ' + esc(x.reason) + '</p>' : '') +
+          '<div class="chips" style="margin-top:8px">' + (x.stage === 'signed' ? '<button type="button" class="btn mca" data-a="done" style="width:auto;padding:8px 14px">Done in EFC</button>' : '') + (x.stage === 'sent' ? '<button type="button" class="chip mca" data-a="wd">Withdraw</button>' : '') + '</div><p class="tmsg note"></p></div>'; });
+        if (fold) h += '</details>'; });
+      if (!list.length) h += '<div class="box"><p>' + (all.length ? 'Nothing matches.' : 'No membership changes yet.') + '</p></div>';
+      el.innerHTML = h; MCV.flash = ''; lsBind(el, MCV, drawMc); $('mcOpen').onclick = function () { mcForm(); };
+      Array.prototype.forEach.call(el.querySelectorAll('.mca'), function (b) { b.onclick = function () { var c = b.closest('.mcc'), m = c.querySelector('.tmsg'), wd = b.dataset.a === 'wd';
+        if (wd && !confirm('Withdraw this change? The family can no longer sign it.')) return; b.disabled = true; m.textContent = 'Saving…';
+        hubAct({ kind: 'mcdone', id: c.dataset.id, withdraw: wd }).then(function (r) { if (!r || !r.ok) { b.disabled = false; m.textContent = (r && r.error) || 'Not saved.'; return; } m.textContent = 'Saved.'; setTimeout(function () { loadMc(true); }, 500); }); }; });
+    }
+    function mcForm(pre) {
+      pre = pre || {}; var box = $('mcBox'); if (!box) return;
+      var pad = function (n) { return (n < 10 ? '0' : '') + n; }, ymd = function (d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }, today = ymd(new Date()), C = { fam: null, kids: [] };
+      var lab = function (t, id) { return '<label class="hf-l"' + (id ? ' for="' + id + '"' : '') + '>' + t + '</label>'; };
+      var F = function (id, label, type, extra) { return lab(label, id) + '<input id="' + id + '" type="' + (type || 'text') + '" value="' + esc(pre[id] || '') + '"' + (extra || '') + '>'; };
+      var pick = function (id, opts) { return '<div class="hf-pick" data-for="' + id + '">' + opts.map(function (o) { return '<button type="button" data-v="' + esc(o[0]) + '" aria-pressed="false">' + o[1] + '</button>'; }).join('') + '</div><input type="hidden" id="' + id + '" value="">'; };
+      box.innerHTML = '<div class="box hf">' +
+        '<div class="hf-step"><h3><span>1</span>Find the family in EFC</h3><input id="mcFind" type="search" autocomplete="off" placeholder="Student or parent name, mobile, or paste the EFC profile link"><p class="tsum" id="mcFindMsg" style="margin:6px 0 0">Fills in the parent, students, school and their current class from EFC.</p><div id="mcRes"></div><div id="mcFam"></div>' +
+        '<details id="mcMan"><summary>Family details (fill in by hand)</summary><div class="hf-2">' + F('mcFirst', 'Parent first name') + F('mcHolder', 'Account holder (full name)') + F('mcMobile', 'Mobile', 'tel') + F('mcEmail', 'Email', 'email') + '</div>' + F('mcKids', 'Students') + '</details></div>' +
+        '<div class="hf-step"><h3><span>2</span>School</h3>' + pick('mcLoc', ['Marrickville', 'Sydenham', 'Concord', 'Auburn', 'Sylvania'].map(function (x) { return [x, x]; })) + '</div>' +
+        '<div class="hf-step"><h3><span>3</span>What changes</h3><div class="hf-2">' + F('mcCur', 'Current membership') + F('mcNext', 'New membership') + '</div><div class="hf-2"><div>' + F('mcStart', 'Starts', 'date', ' min="' + today + '"') + '<div class="chips hf-q" id="mcSq"></div></div><div>' + F('mcPrice', 'New price (e.g. $45)') +
+        lab('Billing') + pick('mcBill', [['a week', 'Weekly'], ['a fortnight', 'Fortnightly'], ['a month', 'Monthly']]) + '</div></div>' + F('mcWhy', 'Why they are changing (for us, not sent)') + '</div>' +
+        '<div class="hf-foot"><div id="mcPrev" class="hf-terms">Fill it in, then tap Show the text to see exactly what the family gets.</div><div><button type="button" class="btn" id="mcGo">Show the text</button> <button type="button" class="chip" id="mcX">Cancel</button></div><p class="msg" id="mcMsg"></p></div></div>';
+      var v = function (id) { var e = $(id); return e ? String(e.value || '').trim() : ''; };
+      var setPick = function (id, val) { $(id).value = val || ''; Array.prototype.forEach.call(box.querySelectorAll('.hf-pick[data-for="' + id + '"] button'), function (b) { b.setAttribute('aria-pressed', b.dataset.v === val ? 'true' : 'false'); }); };
+      var sq = function () { var d = new Date(), o = [[today, 'Today']]; d.setDate(d.getDate() + ((8 - d.getDay()) % 7 || 7)); o.push([ymd(d), 'Next Mon']); if (C.fam && C.fam.nextInvoice && C.fam.nextInvoice >= today) o.push([C.fam.nextInvoice, 'Next payment']);
+        $('mcSq').innerHTML = o.map(function (x) { return '<button type="button" class="chip" data-sd="' + x[0] + '" aria-pressed="' + (v('mcStart') === x[0]) + '">' + x[1] + '</button>'; }).join(''); };
+      var kidsText = function () { $('mcKids').value = C.kids.filter(function (k) { return k.on; }).map(function (k) { return k.name; }).join(', '); };
+      var drawFam = function () { var f = C.fam, el = $('mcFam'); if (!f) { el.innerHTML = ''; return; }
+        el.innerHTML = '<div class="hf-fam"><div class="hf-fh"><b>' + esc((f.first + ' ' + f.last).trim() || 'No parent name in EFC') + '</b><span class="chip">' + esc(f.school) + '</span></div><p class="tsum">' + esc(f.mobile || 'no mobile') + ' · ' + esc(f.email || 'no email') + (f.nextAmount ? ' · now $' + esc(f.nextAmount) + ' a payment' : '') + '</p>' +
+          '<p class="hf-l" style="margin-top:8px">Who is changing?</p><div class="chips">' + C.kids.map(function (k, i) { return '<button type="button" class="chip" data-kid="' + i + '" aria-pressed="' + k.on + '">' + esc(k.name) + (k.groups ? ' <small>' + esc(k.groups) + '</small>' : '') + '</button>'; }).join('') + '</div><button type="button" class="chip" id="mcClear" style="margin-top:8px">Not them: search again</button></div>';
+        Array.prototype.forEach.call(el.querySelectorAll('[data-kid]'), function (b) { b.onclick = function () { var k = C.kids[+b.dataset.kid]; k.on = !k.on; b.setAttribute('aria-pressed', k.on); kidsText(); }; });
+        $('mcClear').onclick = function () { C.fam = null; drawFam(); $('mcFind').value = ''; $('mcFind').focus(); }; };
+      var useFam = function (f) { C.fam = f; C.kids = f.students.map(function (k) { return { name: k.name, groups: k.groups, on: f.students.some(function (x) { return x.picked; }) && f.students.length > 1 ? !!k.picked : true }; });
+        $('mcFirst').value = f.first; $('mcHolder').value = (f.first + ' ' + f.last).trim(); $('mcMobile').value = f.mobile; $('mcEmail').value = f.email; kidsText(); if (f.school) setPick('mcLoc', f.school);
+        if (!v('mcCur')) $('mcCur').value = C.kids.filter(function (k) { return k.on && k.groups; }).map(function (k) { return k.groups; })[0] || '';
+        $('mcRes').innerHTML = ''; $('mcMan').open = false; $('mcMan').querySelector('summary').textContent = 'Family details (from EFC, tap to change)'; drawFam(); sq(); };
+      var seq = 0, find = function (q, auto) { var my = ++seq, m = $('mcFindMsg'); if (q.length < 3) { $('mcRes').innerHTML = ''; return; } m.textContent = 'Looking in EFC...';
+        hubAct({ kind: 'holdefc', q: q }).then(function (r) { if (my !== seq) return; if (!r || !r.ok) { m.textContent = (r && r.error) || 'Could not look in EFC. Fill in the family by hand.'; $('mcMan').open = true; return; }
+          var it = r.items || []; m.textContent = it.length ? 'From EFC. Tap the family.' : 'No one in EFC matches. Check the spelling, or fill the family in by hand.';
+          if (auto && it.length === 1) { useFam(it[0]); m.textContent = 'Filled in from EFC.'; return; }
+          $('mcRes').innerHTML = it.map(function (f, i) { return '<button type="button" class="hf-r" data-r="' + i + '"><b>' + esc((f.first + ' ' + f.last).trim() || '(no parent name)') + '</b> <span class="tsum">' + esc(f.schools.join(', ')) + ' · ' + esc(f.mobile || 'no mobile') + '</span><br>' + esc(f.students.map(function (k) { return k.name; }).join(', ')) + '</button>'; }).join('');
+          Array.prototype.forEach.call($('mcRes').querySelectorAll('[data-r]'), function (b) { b.onclick = function () { useFam(it[+b.dataset.r]); m.textContent = 'Filled in from EFC. Check the details below.'; }; }); }); };
+      var ft; $('mcFind').oninput = function () { clearTimeout(ft); var q = v('mcFind'); ft = setTimeout(function () { find(q); }, /^https?:|AU-\d/i.test(q) ? 0 : 350); };
+      box.addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b || !box.contains(b)) return; var pk = b.parentNode && b.parentNode.dataset && b.parentNode.dataset.for;
+        if (pk) setPick(pk, b.dataset.v); if (b.dataset.sd) { $('mcStart').value = b.dataset.sd; sq(); } });
+      $('mcStart').onchange = sq; setPick('mcBill', 'a week'); if (pre.mcLoc) setPick('mcLoc', pre.mcLoc); sq();
+      if (pre.mcMobile) { $('mcFind').value = pre.mcMobile; find(pre.mcMobile, true); } else setTimeout(function () { try { $('mcFind').focus(); } catch (e) {} }, 50);
+      $('mcX').onclick = function () { box.innerHTML = ''; };
+      var val = function () { return { kind: 'mcstart', first: v('mcFirst'), holder: v('mcHolder') || v('mcFirst'), mobile: v('mcMobile'), email: v('mcEmail'), students: v('mcKids'), school: v('mcLoc'), current: v('mcCur'), next: v('mcNext'), starts: v('mcStart'), price: v('mcPrice'), billing: v('mcBill'), reason: v('mcWhy') }; };
+      $('mcGo').onclick = function () { var o = val(), m = $('mcMsg'), out = $('mcPrev'); m.className = 'msg'; m.textContent = 'Checking…';
+        hubAct(o).then(function (r) { if (!r || !r.ok) { m.className = 'msg err'; m.textContent = (r && r.error) || 'Not ready.'; if (/name|mobile/i.test((r && r.error) || '')) $('mcMan').open = true; return; } m.textContent = '';
+          out.className = 'hf-terms in'; out.innerHTML = 'This text goes to <b>' + esc(o.mobile) + '</b>:<div class="hf-say" style="white-space:pre-wrap;margin-top:8px">' + esc(r.preview) + '</div>' + (r.live ? '<button type="button" class="btn" id="mcSend" style="width:auto;padding:9px 18px;margin-top:10px">Send it</button>' : '<p class="msg err">Membership change texts aren’t switched to AMA OS yet (Settings → Automations), so it can’t be sent yet.</p>');
+          var sb = $('mcSend'); if (sb) sb.onclick = function () { sb.disabled = true; o.send = true; o.id = r.id;
+            hubAct(o).then(function (r2) { if (!r2 || !r2.ok) { sb.disabled = false; m.className = 'msg err'; m.textContent = (r2 && r2.error) || 'Not sent.'; return; }
+              MCV.flash = (r2.sent ? 'Sent as ' + esc(r2.id) + '. They sign on their phone; it moves to Signed: update EFC once they do.' : 'Saved as ' + esc(r2.id) + ', but the text did not go: ' + esc(r2.result || '')); box.innerHTML = ''; loadMc(true); }); }; }); };
+    }
+    window.AMAOS_MCFORM = mcForm;
     /* 11 Dec 2026 (Tate): the cancellation form inside AMA OS (was the hub's Cancellation form). Find the family in EFC first, then why
        (with what to say and the offer to try), what happened, notice and final payment. Saves as kind 'cancel': run by AMA OS once it owns
        the cancellation messages (Automations), by the hub until then. Same fields as the hub form. Injury or illness: the hold form instead. */
@@ -2601,7 +2681,7 @@
       { k: 'other', t: 'Something else', d: 'Anything not listed', offer: '', say: 'Let them talk, write it down in their words, and see if any of the options below would help.' }];
     var CX_OFFERS = ['Switch school', 'Change days/times', 'Smaller package', 'Instructor chat'];
     function cxForm(pre) {
-      pre = pre || {}; var box = $('cxfBox'); if (!box) return;
+      pre = pre || {}; var box = pre.box || $('cxfBox'); if (!box) return; if (pre.box && $('cxfBox')) $('cxfBox').innerHTML = '';
       var pad = function (n) { return (n < 10 ? '0' : '') + n; }, ymd = function (d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
       var parse = function (s) { var p = String(s || '').split('-'); return p.length === 3 ? new Date(+p[0], +p[1] - 1, +p[2]) : null; };
       var addD = function (s, n) { var d = parse(s); if (!d) return ''; d.setDate(d.getDate() + n); return ymd(d); };
@@ -4099,19 +4179,22 @@
     /* 10 Dec 2026 (Mark): "if they are not a member, you shouldn't be able to start a cancellation or hold form". A member = a student
        from EFC or the enrolments (not only a trial); otherwise the two buttons are hidden. */
     /* 11 Dec 2026 (Mark): the hold request form opens inside AMA OS, filled in from the family */
+    /* 11 Dec 2026 (Tate): the hold and cancellation forms open right on the family page, under its buttons (one at a time) */
+    function famFormBox(b, btn) { var old = b.querySelector('.fam-form'); if (old) old.remove(); var row = btn.parentNode, d = document.createElement('div'); d.className = 'fam-form'; d.style.margin = '12px 0';
+      row.parentNode.insertBefore(d, row.nextSibling); return d; }
     function famCxBtn(f, b) { /* 11 Dec 2026 (Tate): Start cancellation form opens AMA OS's form, filled in from the family */
       Array.prototype.forEach.call(b.querySelectorAll('button, a'), function (x) { if (!/^start cancellation form$/i.test((x.textContent || '').trim()) || x.dataset.amaosCx) return; x.dataset.amaosCx = '1';
         x.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation();
           var nm = String((f.names || [])[0] || '').trim().split(/\s+/), kids = (f.students || []).filter(function (k) { return !k.trial; }).map(function (k) { return k.name; }).filter(Boolean).join(', ');
           var pre = { cxFirst: nm[0] || '', cxLast: nm.slice(1).join(' '), cxMobile: f.mobile || '', cxEmail: f.email || '', cxKids: kids, cxLoc: f.school || '' };
-          osOpen('cancels'); var n = 0, t = setInterval(function () { if ($('cxfBox') || ++n > 40) { clearInterval(t); if ($('cxfBox')) { cxForm(pre); $('cxfBox').scrollIntoView({ block: 'start' }); } } }, 150); }, true); });
+          pre.box = famFormBox(b, x); cxForm(pre); pre.box.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, true); });
     }
     function famHoldBtn(f, b) {
       Array.prototype.forEach.call(b.querySelectorAll('button, a'), function (x) { if (!/^hold request form$/i.test((x.textContent || '').trim()) || x.dataset.amaos) return; x.dataset.amaos = '1';
         x.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation();
           var nm = String((f.names || [])[0] || '').trim().split(/\s+/), kids = (f.students || []).filter(function (k) { return !k.trial; }).map(function (k) { return k.name; }).filter(Boolean).join(', ');
           var pre = { hfFirst: nm[0] || '', hfLast: nm.slice(1).join(' '), hfMobile: f.mobile || '', hfEmail: f.email || '', hfKids: kids, hfLoc: f.school || '' };
-          osOpen('holds'); var n = 0, t = setInterval(function () { if ($('hfBox') || ++n > 40) { clearInterval(t); if ($('hfBox')) { holdForm(pre); $('hfBox').scrollIntoView({ block: 'start' }); } } }, 150); }, true); });
+          pre.box = famFormBox(b, x); holdForm(pre); pre.box.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, true); });
     }
     /* 11 Dec 2026 (Mark): membership changes (upgrade, downgrade, new class) from the family page: fill it in, see the exact text,
        send the family a link to sign; then Done in EFC once it is set up. Hub mcStart_/mcDone_, run by AMA OS. */

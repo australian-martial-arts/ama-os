@@ -44,7 +44,8 @@ export async function mcList(b: Row, tab: Tab) {
   const r9 = (v: unknown) => { const d = s(v).replace(/\D/g, ""); return d.length >= 9 ? d.slice(-9) : ""; };
   const fmt = (v: unknown) => { const d = D(v); if (!d) return ""; const day = /^\d{4}-\d{2}-\d{2}$/.test(s(v)) ? new Date(s(v) + "T12:00:00+11:00") : d; return AU({ timeZone: TZ, weekday: "short", day: "numeric", month: "short", year: "numeric" }).format(day).replace(/,/g, ""); };
   const items = (await tab("Membership changes", "Request ID")).filter((r) => !m9 || r9(r["Mobile"]) === m9).map((r) => ({ id: s(r["Request ID"]), status: s(r["Status"]), holder: s(r["Account holder"]), current: s(r["Current membership"]), next: s(r["New membership"]),
-    starts: fmt(r["Starts"]), price: s(r["New price"]), billing: s(r["Billing"]), signed: !!s(r["Signed at"]) })).reverse();
+    starts: fmt(r["Starts"]), price: s(r["New price"]), billing: s(r["Billing"]), signed: !!s(r["Signed at"]),
+    loc: s(r["Trains at"]), students: s(r["Students"]), mobile: r9(r["Mobile"]) ? "0" + r9(r["Mobile"]) : "", by: s(r["Taken by"]), logged: fmt(r["Logged at"]), signedAt: fmt(r["Signed at"]), reason: s(r["Reason"]) })).reverse(); // 11 Dec 2026: school, students, mobile, who and when for the Membership changes screen
   return { ok: true, items };
 }
 
