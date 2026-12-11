@@ -4488,6 +4488,13 @@ function tcMessage_(loc, n, date) {
     TRIALCHECK.hubUrl + '#check/' + encodeURIComponent(loc) + '/' + date;
 }
 
+const TC_BJJ = { cals: ['nmSCcgCDxpEYQSfjW4sz', 'RTM9Q14QQ8sYq0ZpBHqZ', '2njMoeXsanUECo6EDLRl', '7NKMcTG0Z1h9rad8qXFH', 'LvqZyE6tdfYTFwvjDFsZ', 'gkGSbfUcjH5ORxPvt6d8'], // Mvle BJJ Kids/Teens/Adults, Sydm BJJ Family/No-Gi/Teens
+  coaches: [['martyn', '447110100'], ['oscar', '452059706']] }; // 11 Dec 2026 (Mark): Hub staff mobile if they have one, else the number Mark gave
+function tcBjjCoaches_(loc) {
+  const rows = hubInviteRows_();
+  return TC_BJJ.coaches.map(function (c) { const r = rows.filter(function (p) { return p.active && p.name.toLowerCase().split(' ')[0] === c[0]; })[0];
+    return { name: r ? r.name : c[0].charAt(0).toUpperCase() + c[0].slice(1), phone: '+61' + (r && r.m9 ? r.m9 : c[1]), mobile: '+61' + (r && r.m9 ? r.m9 : c[1]), loc: loc, time: null }; });
+}
 function tcPlan_(now) {
   const plan = [], rows = rosterRows_(now), date = tcYmd_(now), props = PropertiesService.getScriptProperties();
   const groups = ghlGroups_(), start = hubStartOfDay_(now), end = new Date(start.getTime() + 86400000);
@@ -4506,6 +4513,13 @@ function tcPlan_(now) {
     const fixedAt = tcFixedAt_(now, loc);
     plan.push({ loc: loc, n: ev.length, lastStart: lastStart, dueAt: fixedAt || (lastEnd + TRIALCHECK.minutesAfterLastTrial * 60000), to: to,
       text: tcMessage_(loc, ev.length, date), sent: !!props.getProperty('tc_sent_' + loc + '_' + date) });
+    /* 11 Dec 2026 (Mark): BJJ trials also go to the BJJ coaches, Martyn and Oscar, so they can do the after-trial check for them */
+    const bj = ev.filter(function (x) { return TC_BJJ.cals.indexOf(String(x.calendarId || '')) > -1; });
+    if (bj.length && date >= '2026-12-12') { // starts tomorrow, once Mark has seen the wording
+      const be = bj.map(function (x) { const s0 = new Date(x.startTime).getTime(), f = x.endTime ? new Date(x.endTime).getTime() : NaN; return (isNaN(f) || f < s0) ? s0 + 45 * 60000 : f; });
+      plan.push({ loc: loc, key: loc + '-bjj', n: bj.length, lastStart: lastStart, dueAt: Math.max.apply(null, be) + TRIALCHECK.minutesAfterLastTrial * 60000, to: tcBjjCoaches_(loc),
+        text: tcMessage_(loc, bj.length, date).replace('AMA ' + loc + ':', 'AMA ' + loc + ' BJJ:'), sent: !!props.getProperty('tc_sent_' + loc + '-bjj_' + date), alert: true });
+    }
   });
   return plan;
 }
@@ -4528,8 +4542,9 @@ function sendTrialChecks() {
   tcPlan_(now).forEach(function (p) {
     if (p.sent || now.getTime() < p.dueAt || !p.to.length) return;
     if (!TRIALCHECK.sendSms) { Logger.log('[sendSms off] would text ' + p.loc + ': ' + p.to.map(function (r) { return r.name; }).join(', ')); return; }
-    p.to.forEach(function (r) { sendSms_(r.phone, p.text); });
-    props.setProperty('tc_sent_' + p.loc + '_' + tcYmd_(now), String(Date.now()));
+    if (p.alert) { try { staffAlert_(p.to, 'After-trial check', p.text, '/', 'staff-trialcheck'); } catch (e) { Logger.log('bjj alert ' + e); } } // 11 Dec 2026: AMA OS alert, text if no alerts
+    else p.to.forEach(function (r) { sendSms_(r.phone, p.text); });
+    props.setProperty('tc_sent_' + (p.key || p.loc) + '_' + tcYmd_(now), String(Date.now()));
     Logger.log('Trial check sent for ' + p.loc + ' to ' + p.to.map(function (r) { return r.name; }).join(', '));
   });
 }
@@ -20308,6 +20323,8 @@ function recPageJs_(cfg) {
 }
 /* Runs in the browser on /join-page (served by pageJs_). Never called on the server. */
 function joinPageJs_(cfg) {
+  /* 11 Dec 2026 (Mark): a short joining link (?c=<contact>) opens the new AMA OS joining form instead */
+  try { var cc = new URLSearchParams(location.search).get('c') || ''; if (/^[A-Za-z0-9]{12,40}$/.test(cc)) { location.replace('https://ama-os.train-ama.com/join/?c=' + encodeURIComponent(cc)); return; } } catch (e) { }
   var r = ''; try { r = new URLSearchParams(location.search).get('r') || ''; } catch (e) { }
   if (!/^[a-z0-9]{6,16}$/.test(r)) return;
   fetch(cfg.hook, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ kind: 'joinref', r: r, secret: cfg.secret }) })
