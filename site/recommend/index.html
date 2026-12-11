@@ -740,10 +740,10 @@ body{background:#eceee8 !important}
     var d = document.createElement('div'); d.id = 'amaFam';
     d.innerHTML = '<div class="in"><div class="k">Australian Martial Arts' + (val('loc') ? ' · ' + esc(val('loc')) : '') + '</div>' +
       '<h1>' + esc(val('fn') || 'Here') + ', here’s the plan for ' + esc(who) + '</h1>' +
-      '<p class="lead">' + (why ? 'You told us: ' + esc(why.length > 140 ? why.slice(0, 137) + '…' : why) : '') + (tf && !/no fixed/i.test(tf) ? (why ? ' ' : '') + 'You’d like to see a change within ' + esc(tf) + '.' : '') + '</p>' +
+      '<p class="lead">' + (why ? 'You told us: ' + esc((why.length > 140 ? why.slice(0, 137) + '…' : why).replace(/([^.!?…])$/, '$1.')) : '') + (tf && !/no fixed/i.test(tf) ? (why ? ' ' : '') + 'You’d like to see a change within ' + esc(tf) + '.' : '') + '</p>' +
       '<div class="plans">' + plans + '</div>' +
       '<div class="money"><div class="wk"><div class="s">Each week, by direct debit</div><div class="big">' + esc(wk) + '</div><div class="s">Paid in advance. 30 days’ notice to stop.</div></div>' +
-      '<div class="td"><div class="s">To get started today</div><div class="big">' + esc(td === 'Nothing' ? '$0.00' : td) + '</div><div class="s">Joining fees and uniforms.</div></div></div>' +
+      '<div class="td"><div class="s">To get started today</div><div class="big">' + esc(td === 'Nothing' ? '$0.00' : td) + '</div><div class="s">' + esc(($('upsub') || {}).textContent || 'Joining fees and uniforms.') + '</div></div></div>' +
       '<div class="steps"><span><b>1</b>We text you a link now</span><span>→</span><span><b>2</b>2-minute joining form</span><span>→</span><span><b>3</b>Set up payments</span><span>→</span><span><b>4</b>First class</span></div></div>';
     var x = document.createElement('button'); x.type = 'button'; x.id = 'amaFamX'; x.textContent = 'Back to staff view';
     x.onclick = function () { d.remove(); x.remove(); try { document.fullscreenElement && document.exitFullscreen(); } catch (e) {} };
