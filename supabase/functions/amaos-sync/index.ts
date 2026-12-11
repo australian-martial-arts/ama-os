@@ -5,7 +5,7 @@
 import { sha256, sql } from "../_shared/amaos.ts";
 
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { "content-type": "application/json" } });
-const STAFF_PUSH_ON = false; // 10 Dec 2026: true = staff alerts (new enquiry, later starts) go as AMA OS alerts to people with alerts on
+const STAFF_PUSH_ON = true; // 11 Dec 2026 (Mark: "all staff texts should become push notifications through the OS"). 10 Dec 2026: true = staff alerts (new enquiry, later starts) go as AMA OS alerts to people with alerts on
 const SECRET = /pin|password|passcode|token|secret|api.?key|card|bsb|account.?number/i;
 const FULL = ["mark", "sarah", "hakan", "ridvan", "tate"]; // 8 Dec 2026 (Mark): Tate has full access to everything in AMA OS
 const PREVIEW = ["mark", "sarah", "hakan", "ridvan", "busra", "laurie", "bianca", "mady", "tate"];

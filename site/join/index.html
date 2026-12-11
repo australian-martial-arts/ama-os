@@ -43,6 +43,12 @@ canvas{display:block;width:100%;height:180px;border-radius:12px}
 .btn:disabled{opacity:.55;cursor:default}
 .err{color:var(--red);font-weight:600;margin:10px 0 0;min-height:1em}
 .saved{color:var(--mut);font-size:12.5px;text-align:right;margin:8px 0 0;min-height:1em}
+.hero{background:linear-gradient(160deg,var(--g) 0%,var(--g3) 100%);color:#fff;border-radius:16px;padding:20px;margin:0 0 14px}.hero h1{color:#fff;margin:0}.hero p{color:#cfe5d8;margin:4px 0 0;font-size:14px}
+.pl{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}.pl:last-child{border-bottom:0}.pl b{font-size:16px}.pl small{display:block;color:var(--mut);font-size:13px}
+.mny{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 14px}.mny div{border-radius:16px;padding:14px}.mny .a{background:var(--g);color:#fff}.mny .b{background:#fff;border:1px solid var(--line)}.mny span{display:block;font-size:12.5px;opacity:.85}.mny strong{display:block;font-size:24px}
+.stp{display:flex;gap:10px;align-items:center;font-size:14px;margin:8px 0}.stp i{width:26px;height:26px;flex:none;border-radius:50%;background:var(--mint);font-style:normal;font-weight:700;display:flex;align-items:center;justify-content:center;font-size:12.5px}.stp i.y{background:var(--y)}
+.tag{display:inline-block;background:var(--mint);color:var(--g);border-radius:999px;padding:3px 10px;font-size:12.5px;font-weight:600;margin:0 0 4px}
+a.btn{text-decoration:none;text-align:center}
 .done{text-align:center}.done .tick{font-size:44px;color:var(--g2);line-height:1}
 .muted{color:var(--mut);font-size:14px}
 .pv{background:var(--y);color:#222;border-radius:12px;padding:10px 14px;font-weight:600;font-size:14px;margin:0 0 14px}
@@ -57,7 +63,7 @@ pre{white-space:pre-wrap;font-size:12.5px;background:#f2f5f3;border-radius:10px;
 (function () {
   const CFG = window.AMAOS_CONFIG || {}, URL_ = (CFG.supabaseUrl || '') + '/functions/v1/amaos-join';
   const Q = new URLSearchParams(location.search), cid = (Q.get('c') || '').trim(), PREVIEW = Q.get('preview') === '1';
-  const app = document.getElementById('app'), LS = 'ama_join_' + cid;
+  const app = document.getElementById('app'), LS = 'ama_join_' + (PREVIEW ? 'pv_' : '') + cid; // a preview never touches what the family typed on this device
   const esc = (x) => String(x == null ? '' : x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const call = (b) => fetch(URL_, { method: 'POST', headers: { 'content-type': 'application/json', apikey: CFG.supabaseAnonKey || '', Authorization: 'Bearer ' + (CFG.supabaseAnonKey || '') }, body: JSON.stringify(Object.assign({ c: cid }, b)) })
     .then((r) => r.json()).catch(() => ({ ok: false, error: 'We could not reach AMA. Please check your connection and try again. Nothing you typed has been lost.' }));
@@ -67,7 +73,9 @@ pre{white-space:pre-wrap;font-size:12.5px;background:#f2f5f3;border-radius:10px;
   const lsDel = () => { try { localStorage.removeItem(LS); } catch (e) { } };
   const money = (x) => { const n = Number(x); return isFinite(n) ? '$' + n.toFixed(2) : ''; };
   const STEPS = ['Your details', 'Students', 'Training', 'Agree and sign'];
-  let D, S, step = 0, saveT = null, sigDrawn = 0;
+  let D, S, step = 0, saveT = null, sigDrawn = 0, intro = true; // 11 Dec 2026: the new design shows on Mark's preview link first; families keep the current form until he says go
+  const NEW = true; // 11 Dec 2026 5:32pm (Mark): "love it! go live"
+  const CLASSES = (t) => /unlimited/i.test(t) ? 'Unlimited classes' : /gold\s*\+/i.test(t) ? '4 classes a week' : /gold/i.test(t) ? '3 classes a week' : /kickstart/i.test(t) ? '2 classes a week' : /1 per week/i.test(t) ? '1 class a week' : '';
 
   function persist() {
     S.at = Date.now(); lsSet({ data: S, step: step, at: S.at });
@@ -102,7 +110,7 @@ pre{white-space:pre-wrap;font-size:12.5px;background:#f2f5f3;border-radius:10px;
       let h = '<label class="f" for="i_count">How many students are you enrolling? <i>*</i></label><select class="t" id="i_count" data-k="count">' +
         [1, 2, 3, 4].map((n) => '<option value="' + n + '"' + (Number(S.count) === n ? ' selected' : '') + '>' + n + (n === 1 ? ' student' : ' students') + '</option>').join('') + '</select>' +
         '<p class="hint">Enrolling more than one? The 3rd family member onwards receives 25% off standard programs.</p>';
-      for (let i = 0; i < S.count; i++) h += '<div class="stu"><label class="f" for="i_n' + i + '">Student ' + (i + 1) + ' full name <i>*</i></label><input class="t" id="i_n' + i + '" data-k="names.' + i + '" value="' + esc(S.names[i]) + '">' +
+      for (let i = 0; i < S.count; i++) h += '<div class="stu">' + ((NEW && D.rec && D.rec.members && D.rec.members[i] && D.rec.members[i].tier) ? '<div style="margin-top:10px"><span class="tag">' + esc(D.rec.members[i].tier) + (CLASSES(D.rec.members[i].tier) ? ' \u00b7 ' + CLASSES(D.rec.members[i].tier) : '') + '</span></div>' : '') + '<label class="f" for="i_n' + i + '">Student ' + (i + 1) + ' full name <i>*</i></label><input class="t" id="i_n' + i + '" data-k="names.' + i + '" value="' + esc(S.names[i]) + '">' +
         '<label class="f" for="i_d' + i + '">Student ' + (i + 1) + ' date of birth <i>*</i></label><input class="t" type="date" id="i_d' + i + '" data-k="dobs.' + i + '" value="' + esc(S.dobs[i]) + '" max="' + new Date().toISOString().slice(0, 10) + '"></div>';
       return h;
     }
@@ -126,7 +134,22 @@ pre{white-space:pre-wrap;font-size:12.5px;background:#f2f5f3;border-radius:10px;
     if (step === 3) { if (!S.agree) m.push('tick to accept the terms'); if (sigDrawn < 60) m.push('your signature'); }
     return m;
   }
+  // 11 Dec 2026 (Mark's design): the first screen shows the family their plan, what it costs and the steps, before any form
+  function welcome() {
+    const r = D.rec || {}, ms = r.members || [], up = Number(r.upfront), first = (S.first_name || '').trim();
+    app.innerHTML = (PREVIEW ? '<div class="pv">Preview: nothing you enter here is saved or sent.</div>' : '') +
+      '<div class="hero"><h1>Welcome' + (first ? ', ' + esc(first) : '') + '</h1><p>' + (ms.length ? 'Here\u2019s the plan we talked about' + (r.location ? ' at ' + esc(r.location) : '') + '.' : 'Your joining form takes about 2 minutes.') + '</p></div>' +
+      (ms.length ? '<div class="card" style="padding:8px 18px">' + ms.map((m) => '<div class="pl"><div><b>' + esc(m.name || 'Member') + '</b><small>' + esc(m.tier) + (CLASSES(m.tier) ? ' \u00b7 ' + CLASSES(m.tier) : '') + '</small></div></div>').join('') + '</div>' : '') +
+      (r.weekly ? '<div class="mny"><div class="a"><span>Each week</span><strong>' + money(r.weekly) + '</strong><span>Direct debit, paid in advance</span></div>' +
+        '<div class="b"><span>To get started</span><strong style="color:var(--g)">' + (isFinite(up) ? (up ? money(up) : 'Nothing') : '') + '</strong><span>Joining fee, uniform and first week</span></div></div>' : '') +
+      (r.weekly ? '<p class="muted" style="margin:-4px 0 14px">Your weekly rate increases by 3% every 52 weeks from the start of your membership.</p>' : '') +
+      '<div class="card"><b>Three quick steps</b><div class="stp"><i class="y">1</i><span><b>Joining form</b> \u00b7 about 2 minutes, saves as you go</span></div><div class="stp"><i>2</i><span><b>Payment setup</b> \u00b7 a secure link from our billing partner</span></div><div class="stp"><i>3</i><span><b>First class</b> \u00b7 see you on the mats</span></div>' +
+      '<button class="btn" id="startF" type="button">Start the joining form</button></div>' +
+      '<p class="muted" style="text-align:center">Something not right? Call 02 9569 1943 or reply to our text.</p>';
+    document.getElementById('startF').onclick = () => { intro = false; render(); window.scrollTo(0, 0); };
+  }
   function render() {
+    if (NEW && intro) { welcome(); return; }
     app.innerHTML = (PREVIEW ? '<div class="pv">Preview: nothing you enter here is saved or sent.</div>' : '') +
       '<div class="card"><div class="steps">' + STEPS.map((_, i) => '<div class="' + (i <= step ? 'on' : '') + '"></div>').join('') + '</div>' +
       '<p class="stepname">Step ' + (step + 1) + ' of 4</p><h1>' + STEPS[step] + '</h1>' + body() +
@@ -158,23 +181,39 @@ pre{white-space:pre-wrap;font-size:12.5px;background:#f2f5f3;border-radius:10px;
     const out = document.createElement('canvas'); out.width = 600; out.height = 200; const o = out.getContext('2d'); o.fillStyle = '#fff'; o.fillRect(0, 0, 600, 200); o.drawImage(cv, 0, 0, 600, 200);
     const go = document.getElementById('next'); go.disabled = true; go.textContent = 'Sending...';
     const r = await call({ act: 'submit', data: S, sig: out.toDataURL('image/png'), preview: PREVIEW });
-    if (r && r.ok && r.preview) { app.innerHTML = '<div class="pv">Preview: nothing was saved or sent.</div><div class="card"><h2>This is what would be saved on the GHL contact</h2><pre>' + esc(JSON.stringify(r.saved, null, 2)) + '</pre><p class="muted">Then the contact goes into the GHL workflow above, which sends the signed copy and the payment setup link as it does today.</p></div>'; return; }
-    if (r && r.ok) { lsDel(); done(r.first || S.first_name, r.already); return; }
+    if (r && r.ok && r.preview) { done(S.first_name, false, r.pay); app.insertAdjacentHTML('afterbegin', '<div class="pv">Preview: nothing was saved or sent. This is the screen the family would see.</div>'); app.insertAdjacentHTML('beforeend', '<details class="card"><summary style="cursor:pointer;font-weight:600">What would be saved on the GHL contact</summary><pre>' + esc(JSON.stringify(r.saved, null, 2)) + '</pre></details>'); return; }
+    if (r && r.ok) { lsDel(); done(r.first || S.first_name, r.already, r.pay); return; }
     go.disabled = false; go.textContent = 'Enrol now'; err.textContent = (r && r.error) || 'Something went wrong. Please try again.';
   }
-  function done(first, already) {
+  // 11 Dec 2026 (Mark's design): straight on to payment setup, explaining whose page it is (the workflow still texts and emails the link)
+  function doneOld(first, already) {
     msg('<div class="done"><div class="tick">&#10003;</div><h1>Thank you' + (first ? ', ' + esc(first) : '') + '</h1>' +
       '<p class="sub">' + (already ? 'We already have your joining form.' : 'Your joining form is in.') + '</p>' +
       '<p class="muted">Next: we are sending you a secure link by text message and email to set up your payments with Educational Funding Company. Your enrolment is confirmed once that step is complete.</p>' +
       '<p class="muted">We have also emailed you a copy of your signed form. Questions? Call us on 02 9569 1943.</p></div>');
     window.scrollTo(0, 0);
   }
+  function done(first, already, pay) {
+    if (!NEW) { doneOld(first, already); return; }
+    const r = (D && D.rec) || {}, up = Number(r.upfront);
+    const amounts = r.weekly ? '<div class="mny"><div class="b"><span>Today</span><strong style="color:var(--g)">' + (isFinite(up) ? (up ? money(up) : 'Nothing') : '') + '</strong></div><div class="b"><span>Each week</span><strong style="color:var(--g)">' + money(r.weekly) + '</strong></div></div>' : '';
+    msg('<div class="done"><div class="tick">&#10003;</div><h1>' + (already ? 'We have your joining form' : 'Form done') + (first ? ', ' + esc(first) : '') + '</h1>' +
+      '<p class="sub">' + (pay ? 'One step left: set up your payments.' : 'Your joining form is in.') + '</p></div>' +
+      (pay ? '<div style="text-align:left;margin-top:14px"><div class="stp"><i style="background:var(--g2);color:#fff">&#10003;</i><span style="color:var(--mut)"><s>Joining form</s></span></div><div class="stp"><i class="y">2</i><span><b>Payment setup, now</b></span></div><div class="stp"><i>3</i><span>First class</span></div>' +
+        '<div class="terms" style="margin:14px 0"><b>Who you\u2019ll see</b><br>Our billing partner, Educational Funding Company (EFC), runs AMA\u2019s direct debits, so their page shows their name, not ours. Have your bank or card details ready.</div>' + amounts +
+        '<a class="btn" href="' + esc(pay) + '" rel="noopener">Set up payments now</a><p class="muted" style="text-align:center">We\u2019ve also texted and emailed you this link, so you can do it later.</p></div>'
+      : '<p class="muted">Next: we\u2019ll set up your payments with our billing partner, Educational Funding Company, and be in touch. Your enrolment is confirmed once that\u2019s done.</p>') +
+      '<p class="muted">We\u2019ve emailed you a copy of your signed form, with the membership terms. Questions? Call us on 02 9569 1943.</p>');
+    window.scrollTo(0, 0);
+  }
 
+  // An older long link (loc=...&w=..., no contact id): open it on the old GHL join page, which still handles those.
+  if (!cid && /(^|&)(loc|m|w)=/.test(location.search.slice(1))) { location.replace('https://train.australianmartialarts.com.au/join-page' + location.search); return; }
   if (!cid) { msg('<h1>Link not complete</h1><p class="muted">This link is not complete. Reply to our text and we will send it again, or call us on 02 9569 1943.</p>'); return; }
   call({ act: 'load' }).then((r) => {
     if (!r || !r.ok) { msg('<h1>We can\'t open your form</h1><p class="muted">' + esc((r && r.error) || 'Please call us on 02 9569 1943.') + '</p>'); return; }
     D = r;
-    if (r.submittedAt && !PREVIEW) { done(r.known.first_name, true); return; }
+    if (r.submittedAt && !PREVIEW) { D = r; done(r.known.first_name, true, r.pay); return; }
     // what we know, then anything they typed before (on this device, or saved from another one), newest first
     const base = Object.assign({ names: ['', '', '', ''], dobs: ['', '', '', ''], programs: [], agree: false, photo_no: false, sig_name: '' }, r.known);
     const local = lsGet(), server = r.draft ? { data: r.draft, step: 0, at: r.draft.at || new Date(r.draftAt).getTime() } : null;
@@ -184,6 +223,7 @@ pre{white-space:pre-wrap;font-size:12.5px;background:#f2f5f3;border-radius:10px;
     if (!Array.isArray(S.programs)) S.programs = []; S.count = Math.min(4, Math.max(1, Number(S.count) || 1));
     ['first_name', 'last_name', 'phone', 'email', 'address', 'city', 'state', 'postal_code', 'location', 'days', 'medical', 'emergency', 'heard'].forEach((k) => { if (S[k] == null) S[k] = ''; });
     step = pick && local && pick === local ? Math.min(2, Number(local.step) || 0) : 0;
+    intro = NEW && !(pick && pick === local && step > 0); // someone carrying on goes straight back to where they were
     render();
     if (pick) { const e = document.getElementById('saved'); if (e) e.textContent = 'Welcome back - we kept what you typed.'; }
   });

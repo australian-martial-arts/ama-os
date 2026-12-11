@@ -5,6 +5,7 @@
 // with no alerts set up), and say "in AMA OS" where they pointed at the hub.
 // Until AMA OS owns 'cancel_care' (Automations), nothing is sent: each message is recorded as 'would send'.
 import { sql } from "./amaos.ts";
+import { termsText, warmTerms } from "./terms.ts";
 import { day } from "./flows.ts";
 import { tab } from "./wave1.ts";
 import { rows, stamp, writeRecord } from "./holds.ts";
@@ -46,7 +47,7 @@ export function cxDetails(v: Row) {
   return { kind: "cancel", id: s(v["Request ID"]), holder, first: holder.split(" ")[0], students: s(v["Students"]), location: s(v["Trains at"]), reason: s(v["Reason"]),
     words: s(v["In their words"]), offered: s(v["Offered"]), staff: s(v["Taken by"]), pending,
     noticeFrom: pending ? "The day you sign" : dLong(recv), noticeEnds: pending ? "30 days after the day you sign" : dLong(v["Notice ends"]),
-    lastClass: pending ? "" : dLong(s(v["Last class"]) || v["Notice ends"]), uniform: uniformText(v["Uniform balance"]), terms: CX_TERMS,
+    lastClass: pending ? "" : dLong(s(v["Last class"]) || v["Notice ends"]), uniform: uniformText(v["Uniform balance"]), terms: termsText("cancels", CX_TERMS),
     signedAt: s(v["Signed at"]) ? dWhen(v["Signed at"]) : "", signedName: s(v["Signed name"]), closed: /^saved|^withdrawn/i.test(st) };
 }
 type D = ReturnType<typeof cxDetails>;
@@ -116,6 +117,7 @@ const cap = (n: string) => n ? n[0].toUpperCase() + n.slice(1) : n;
 const fam = { flow: "cancels" } as const;
 
 export async function cxTick(id = "") {
+  await warmTerms();
   const from = await since(), live = await owns("cancels"), all = await rows("cancellations", "Cancellations"), out: string[] = [];
   const list = id ? all.filter((v) => s(v["Request ID"]) === id) : all;
   for (const v of list) {

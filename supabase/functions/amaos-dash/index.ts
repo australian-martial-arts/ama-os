@@ -740,6 +740,32 @@ Deno.serve(async (req) => {
       return json({ ok: true, workflows: ((wf as { workflows?: Record<string, unknown>[] }).workflows ?? wf), forms: ((fm as { forms?: Record<string, unknown>[] }).forms ?? fm),
         fields: (((cf as { customFields?: Record<string, unknown>[] }).customFields) ?? []).map((f) => ({ id: f.id, name: f.name, key: f.fieldKey, type: f.dataType, opts: f.picklistOptions ?? f.options ?? null })) });
     }
+    if (b.act === "terms") { // 11 Dec 2026 (Mark): AMA T&Cs. Every manager and owner can read; Mark and Sarah can change and publish
+      if (!(can(me, "mgmt") || String(me.role ?? "") === "owner")) return json({ ok: false, error: "AMA T&Cs is for managers and owners." });
+      const T = await import("../_shared/terms.ts"), op = String((b as { op?: string }).op ?? "page");
+      if (op === "page") return json(await T.termsPage({ first: me.first }));
+      return json(await T.termsAct({ first: me.first, name: String(me.name) }, b as Record<string, unknown>));
+    }
+    if (b.act === "jointest") { // 11 Dec 2026 (Mark: "run a test for me"): a practice GHL contact for the AMA OS joining form. No mobile (so no texts);
+      // email is Mark's own address with +jointest; the name starts with "Zz Test" so the hub's reports leave it out.
+      if (!["mark", "tate"].includes(me.first)) return json({ ok: false, error: "Mark or Tate only." });
+      const { key: K } = await import("../_shared/keys.ts"); const tok = await K("GHL_TOKEN");
+      const g = async (path: string, method = "GET", body?: unknown) => { const r = await fetch("https://services.leadconnectorhq.com" + path, { method, headers: { Authorization: "Bearer " + tok, Version: "2021-07-28", Accept: "application/json", "content-type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+        const j = await r.json().catch(() => ({})); return { status: r.status, j: j as Record<string, unknown> }; };
+      const op = String((b as { op?: string }).op ?? "make");
+      if (op === "make") {
+        const up = await g("/contacts/upsert", "POST", { locationId: "mJHWOMMUzCTf7U6UVESA", firstName: "Zz Test", lastName: "Joining form", email: "mark.loughran+jointest@australianmartialarts.com.au", source: "AMA OS joining form test",
+          customFields: [{ id: "LwJWZtNU9EL1Iqy9x8HI", field_value: "loc=Marrickville&w=35.00&u=0.00&m=" + encodeURIComponent("Zz Test Student:Little Dragons 1 Per Week") }, { id: "xM7ipPRLADGnUba0UWYP", field_value: "Marrickville" }, { id: "dnzz95LxLHj3ks8rt25I", field_value: "Zz Test Student - Little Dragons 1 Per Week" }] });
+        return json({ ok: up.status < 300, status: up.status, cid: (up.j.contact as { id?: string })?.id ?? null });
+      }
+      const cid = String((b as { cid?: string }).cid ?? ""); if (!/^[A-Za-z0-9]{12,40}$/.test(cid)) return json({ ok: false, error: "cid" });
+      const c = await g("/contacts/" + cid); const ct = (c.j.contact ?? {}) as Record<string, unknown>;
+      if (!/^zz test/i.test(String(ct.firstName ?? ""))) return json({ ok: false, error: "Not the test contact" });
+      if (op === "stop") { const r = await g(`/contacts/${cid}/workflow/6e7904a4-0f6d-4693-a77a-22f44ca994ef`, "DELETE"); return json({ ok: r.status < 300, status: r.status }); }
+      const want = ["jg5s1JreuI7OlF4HtlLo", "nhpk5MQ99PhsoHnBaGd7", "8QGGhG1QgsH3ru76Xbfk", "UUs0AXBey0dweoqtL6bq", "E4BLwv05I7Pl5AFTwkZP", "Fz28lP3y9dThheEkipX5", "3DJvipeR6dkB4PIdxWpJ", "YEAAb3PHKgSscp0QTlxy"];
+      const cfs = ((ct.customFields ?? []) as Record<string, unknown>[]).filter((x) => want.includes(String(x.id))).map((x) => ({ id: x.id, v: String(x.value ?? "").slice(0, 140) }));
+      return json({ ok: true, name: ct.firstName + " " + ct.lastName, tags: ct.tags, fields: cfs });
+    }
     if (b.act === "agreement") { // 11 Dec 2026: a signed agreement made by AMA OS's signing page (10-minute link)
       const p = String((b as { path?: string }).path ?? "").replace(/^amaos:/, ""); if (!/^[a-z]+\/[A-Za-z0-9-]+\.pdf$/.test(p)) return json({ ok: false, error: "Not found" });
       const HF = await import("../_shared/holdflow.ts"); const url = await HF.pdfLink(p); return json(url ? { ok: true, url } : { ok: false, error: "Not found" });

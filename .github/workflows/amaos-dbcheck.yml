@@ -39,6 +39,9 @@ jobs:
           psql -c "select at, actor, action, left(detail::text, 200) d from ama_os.audit where at > now() - interval '3 hours' and (detail::text ilike '%lexi%' or action ilike '%rec%') order by at desc limit 15" || true
           psql -c "select at, detail->'body'->'snap'->>'#exist' exist, detail->'body'->>'manual' manual, left((detail->'body')::text, 900) b from ama_os.audit where action = 'hub reclog' and at > now() - interval '3 hours' order by at desc limit 3" || true
           psql -c "select key, left(data::text, 260) from ama_os.mirror where source = 'Recommendations' and data::text ilike '%lexi%' limit 5" || true
+          echo "== Alert devices (who has AMA OS alerts on) =="
+          psql -c "select first, count(*) devices, max(last_ok_at) last_ok, sum(fails) fails from ama_os.push_subs group by first order by first" || true
+          psql -c "select at, first, left(title,40) t, left(result,60) r from ama_os.push_log where at > now() - interval '2 hours' order by at desc limit 15" || true
           echo "== Busy database sessions =="
           psql -c "select pid, state, wait_event_type, wait_event, now()-query_start as running, left(query,120) q from pg_stat_activity where state <> 'idle' and pid <> pg_backend_pid() order by query_start" || true
           if [ -n "${{ github.event.inputs.test }}" ]; then

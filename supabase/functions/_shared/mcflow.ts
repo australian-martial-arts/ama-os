@@ -4,6 +4,7 @@
 // 'change_texts' (Automations); before then, starting a change says so and nothing is saved.
 // New: an optional staff alert when the family signs ("update EFC"), to the people ticked in Automations (nobody until Mark ticks).
 import { sql } from "./amaos.ts";
+import { termsText, warmTerms } from "./terms.ts";
 import { day } from "./flows.ts";
 import { stamp, unstamp } from "./holds.ts";
 import { dLong, dShort, dWhen, signUrl } from "./holdflow.ts";
@@ -36,7 +37,7 @@ const yShort = (d: string) => d ? new Intl.DateTimeFormat("en-AU", { timeZone: "
 export function mcDetails(v: Row) {
   return { kind: "change", id: s(v["Request ID"]), holder: s(v["Account holder"]), first: s(v["First name"]), students: s(v["Students"]), location: s(v["Trains at"]),
     current: s(v["Current membership"]), next: s(v["New membership"]), starts: dLong(v["Starts"]), price: s(v["New price"]), billing: s(v["Billing"]), staff: s(v["Taken by"]),
-    terms: MC_TERMS, closed: /withdrawn/i.test(s(v["Status"])), signedAt: s(v["Signed at"]) ? dWhen(v["Signed at"]) : "",
+    terms: termsText("changes", MC_TERMS), closed: /withdrawn/i.test(s(v["Status"])), signedAt: s(v["Signed at"]) ? dWhen(v["Signed at"]) : "",
     signedName: s(v["Signed name"]) };
 }
 
@@ -75,6 +76,7 @@ export async function mcSigned(id: string, name: string) {
   await queue(id, { "Signed at": stamp(), "Signed name": name, Status: "signed: update EFC" }, name + " (family, signing page)");
 }
 export async function mcTick(id = "") {
+  await warmTerms();
   const live = await owns("changes"), out: string[] = [];
   const from = Date.parse(s((await sql`select value from ama_os.settings where key = 'flow_from_holds'`)[0]?.value)) || Date.now();
   for (const v of (await mcRows()).filter((r) => !id || s(r["Request ID"]) === id)) {
