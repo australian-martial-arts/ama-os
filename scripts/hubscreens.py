@@ -81,7 +81,8 @@ mblk = '\n'.join(L[ms:me])
 mclasses = set()
 for c in re.findall(r'class=\\?["\']([^"\'\\]+)', mblk): mclasses.update(c.split())
 allcss = re.sub(r'/\*.*?\*/', '', '\n'.join(re.findall(r'<style>(.*?)</style>', src, re.S)), flags=re.S)
-mrules = [m for m in re.finditer(r'([^{}@]+)\{([^{}]*)\}', allcss) if any(re.search(r'\.' + re.escape(c) + r'(?![\w-])', m.group(1)) for c in mclasses) or 'hbMg' in m.group(1)]
+BARE = re.compile(r'^\s*\.[a-z]{1,3}\s*$')  # bare one-letter classes (.c .b .n) belong to other screens (the certificate print)
+mrules = [m for m in re.finditer(r'([^{}@]+)\{([^{}]*)\}', allcss) if (any(re.search(r'\.' + re.escape(c) + r'(?![\w-])', m.group(1)) for c in mclasses) or 'hbMg' in m.group(1)) and not all(BARE.match(x) for x in m.group(1).split(','))]
 mcss = clean_css('\n'.join(m.group(0) for m in mrules))
 for mm in re.finditer(r'@media([^{]+)\{((?:[^{}]*\{[^{}]*\})+)\s*\}', allcss):
     inner = [r.group(0) for r in re.finditer(r'([^{}]+)\{([^{}]*)\}', mm.group(2)) if any(re.search(r'\.' + re.escape(c) + r'(?![\w-])', r.group(1)) for c in mclasses)]
