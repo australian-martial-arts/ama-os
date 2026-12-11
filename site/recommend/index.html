@@ -430,29 +430,31 @@ body{background:#eceee8 !important}
   window.__amaOsReady.then(function () { setTimeout(function () {
     set('why', [ff.whyCat, ff.why].filter(Boolean).join(' - ')); set('whynow', ff.whyNow); set('score', String(ff.score || '').replace(/\D.*$/, '')); set('tf', ff.tf); set('dm', ff.dm);
   }, 900); }).catch(function () {});
-})();</script><script>/* 11 Dec 2026 (Mark): the referral. Filled in from the trial's fact finding ("Referred by"), and a lookup of AMA members as you type.
-   The page rebuilds the referral row, so this works on whichever box is there (no fixed element). */
+})();</script><script>/* 11 Dec 2026 (Mark): the referral. Each student's "referred by" box (05 Referral, one line per student) looks up AMA members as you
+   type, and the first student's box is filled from the trial's fact finding ("Referred by"). (The first version used the element id
+   amaRefList, which the hub's referral code also uses for its own box, so the referral card came up empty. Now amaRefNames.) */
 (function () {
   var ref = ''; try { var ff = JSON.parse(sessionStorage.getItem('ama_rec_ref') || 'null'); if (ff && Date.now() - ff.ts < 18e5) ref = String(ff.ref || '').trim(); } catch (e) {}
   if (/^(no|none|n\/a|na|-)$/i.test(ref)) ref = '';
-  var touched = false, dl = document.createElement('datalist'); dl.id = 'amaRefList'; document.body.appendChild(dl);
+  var touched = false, done = false, dl = document.createElement('datalist'); dl.id = 'amaRefNames'; document.body.appendChild(dl);
+  var isBox = function (e) { return e && e.classList && e.classList.contains('amaRefBy'); };
   var hintOf = function (inp) { var h = inp.parentNode.querySelector('.amaRefHint'); if (!h) { h = document.createElement('div'); h.className = 'amaRefHint'; h.style.cssText = 'font-size:12px;color:#5a6b62;margin-top:4px'; h.textContent = 'Start typing a member’s name to look them up.'; inp.parentNode.appendChild(h); } return h; };
-  var prep = function (inp) { if (inp.getAttribute('list') !== 'amaRefList') { inp.setAttribute('list', 'amaRefList'); inp.setAttribute('autocomplete', 'off'); hintOf(inp); } };
-  window.__amaOsReady.then(function () {
-    var n = 0, iv = setInterval(function () { var inp = document.getElementById('refName'), yn = document.getElementById('refYN'); if (++n > 60) clearInterval(iv); if (!inp || !yn) return; prep(inp);
-      if (ref && !touched && !inp.value) { if (yn.value !== 'Yes') { yn.value = 'Yes'; yn.dispatchEvent(new Event('change', { bubbles: true })); } inp.value = ref; inp.dispatchEvent(new Event('input', { bubbles: true })); } }, 500);
+  var prep = function (inp) { if (inp.getAttribute('list') !== 'amaRefNames') { inp.setAttribute('list', 'amaRefNames'); inp.setAttribute('autocomplete', 'off'); hintOf(inp); } };
+  (window.__amaOsReady || Promise.resolve()).then(function () {
+    var n = 0, iv = setInterval(function () { var boxes = document.querySelectorAll('.amaRefBy'); if (++n > 80) clearInterval(iv); [].forEach.call(boxes, prep);
+      if (ref && !done && !touched && boxes[0] && !boxes[0].value) { boxes[0].value = ref; boxes[0].dispatchEvent(new Event('input', { bubbles: true })); done = true; } }, 500);
   }).catch(function () {});
-  document.addEventListener('change', function (e) { if (e.isTrusted && e.target && (e.target.id === 'refYN' || e.target.id === 'refName')) touched = true; }, true);
-  document.addEventListener('focusin', function (e) { if (e.target && e.target.id === 'refName') prep(e.target); }, true);
+  document.addEventListener('focusin', function (e) { if (isBox(e.target)) prep(e.target); }, true);
   var t = 0, last = '';
-  document.addEventListener('input', function (e) { var inp = e.target; if (!inp || inp.id !== 'refName') return; if (e.isTrusted) touched = true; prep(inp);
+  document.addEventListener('input', function (e) { var inp = e.target; if (!isBox(inp)) return; if (e.isTrusted) touched = true; prep(inp);
     var q = inp.value.trim(); clearTimeout(t); if (q.length < 3 || q === last) return;
     t = setTimeout(function () { last = q; (window.AMA_HUB_POST ? window.AMA_HUB_POST({ kind: 'famsearch', q: q }) : Promise.resolve(null)).then(function (r) {
       var w = q.toLowerCase().split(/\s+/)[0], names = []; ((r && r.items) || []).forEach(function (f) { (f.names || []).forEach(function (n) { if (n && n.toLowerCase().indexOf(w) > -1 && names.indexOf(n) < 0) names.push(n); }); });
       dl.innerHTML = names.slice(0, 12).map(function (n) { return '<option value="' + String(n).replace(/"/g, '&quot;') + '">'; }).join('');
-      var cur = document.getElementById('refName'); if (cur) hintOf(cur).textContent = names.length ? names.length + ' match' + (names.length === 1 ? '' : 'es') + ': pick one from the list.' : 'No AMA family found with that name. Check the spelling.';
+      hintOf(inp).textContent = names.length ? names.length + ' match' + (names.length === 1 ? '' : 'es') + ': pick one from the list.' : 'No AMA family found with that name. Check the spelling.';
     }).catch(function () {}); }, 350); }, true);
-})();</script><script>/* 11 Dec 2026 (Mark): smart recommendations. From what we know about the person (age, how important this is, how soon they want
+})();
+</script><script>/* 11 Dec 2026 (Mark): smart recommendations. From what we know about the person (age, how important this is, how soon they want
    results, why they came in), each member's membership starts on Gold (3 classes a week) or Kickstarter (2 a week), or Unlimited for a
    very keen teen or adult. 1 Per Week stays available but sits last, marked not recommended, and needs a reason (added to the notes).
    Staff can always change the pick; once they do, the tool stops changing it. Prices, EFC links and promotions are untouched. */
@@ -535,6 +537,35 @@ body{background:#eceee8 !important}
   document.addEventListener('click', function (e) { var b = e.target && e.target.closest && e.target.closest('#calc'); if (b) guard(e); }, true);
   var n = 0, iv = setInterval(function () { run(); if (++n > 40) clearInterval(iv); }, 500);
   new MutationObserver(soon).observe(document.body, { childList: true, subtree: true });
+  }).catch(function () {});
+})();
+</script><script>/* 11 Dec 2026 (Mark: "I want management to be able to adjust fees, but not visible to others"): the two management-only boxes (one-off
+   adjustments to the first payment, and a special weekly rate) go together in one folded "Adjust fees" panel. Only management see it
+   (the boxes themselves already only appear for Mark, Sarah and Busra); it stays folded so a family looking at the screen doesn't see it,
+   and says when something is set. Preview: Mark first. */
+(function () {
+  var ON_FOR = ['mark'];
+  (window.__amaOsReady || Promise.resolve()).then(function () {
+    var who = ''; try { who = String((JSON.parse(localStorage.getItem('amaHubSession') || 'null') || {}).name || '').trim().split(/\s+/)[0].toLowerCase(); } catch (e) {}
+    if (ON_FOR.indexOf(who) < 0 && ON_FOR.indexOf('*') < 0) return;
+    function count() {
+      var n = 0; [].forEach.call(document.querySelectorAll('.amaAdjA'), function (a) { var v = parseFloat(a.value); if (!isNaN(v) && v !== 0) n++; });
+      var sp = document.getElementById('spOn'); if (sp && sp.checked) n++; return n;
+    }
+    function place() {
+      var adj = document.getElementById('amaAdj'), sp = document.getElementById('spBox'); if (!adj && !sp) return;
+      var d = document.getElementById('amaFees');
+      if (!d) {
+        d = document.createElement('details'); d.id = 'amaFees'; d.style.cssText = 'border:2px dashed #c9a227;border-radius:12px;padding:10px 14px;margin:14px 0;background:#fffdf4';
+        d.innerHTML = '<summary style="cursor:pointer;font-weight:700;font-size:15px">Adjust fees (management only) <span id="amaFeesN" style="font-weight:600;color:#b3261e"></span></summary><div id="amaFeesIn" style="margin-top:8px"></div>';
+        var host = adj || sp; host.parentNode.insertBefore(d, host);
+      }
+      var inn = document.getElementById('amaFeesIn');
+      if (adj && adj.parentNode !== inn) { adj.style.border = '0'; adj.style.padding = '0'; adj.style.margin = '0 0 12px'; inn.appendChild(adj); }
+      if (sp && sp.parentNode !== inn) { sp.style.margin = '0'; inn.appendChild(sp); }
+      var n = count(), lab = document.getElementById('amaFeesN'), t = n ? '(' + n + ' set)' : ''; if (lab.textContent !== t) lab.textContent = t;
+    }
+    setInterval(place, 700);
   }).catch(function () {});
 })();
 </script></body></html>
