@@ -959,6 +959,7 @@ Deno.serve(async (req) => {
             return { cols: JSON.stringify(A.cols) === JSON.stringify(B.cols) ? "same" : { os: A.cols, hub: B.cols }, rows: [ra.length, rb.length], firstDiff: first < 0 ? null : { i: first, os: A.rows[first], hub: B.rows[first] } }; };
           return json({ ok: true, label: [(os as unknown as Row).label, (hub as unknown as Row).label], enrolled: cmp("enrolled"), holds: cmp("holds"), cancellations: cmp("cancellations"), raw: body.raw ? { os, hub } : undefined });
         }
+        if (k === "peek") { const rows = await tab(String(body.src ?? ""), "_row"); return json({ ok: true, n: rows.length, rows: rows.slice(Number(body.from ?? 0), Number(body.from ?? 0) + Number(body.n ?? 5)) }); } // 11 Dec 2026: a look at AMA OS's copy of a hub tab
         if (k === "tcplan") { // 11 Dec 2026: today's after-trial check reminders as AMA OS works them out (shadow), and what it has noted
           const TP = await import("../_shared/tcplan.ts"), sh = await sql`select data from ama_os.cache where key = 'tcplan_shadow'`;
           return json({ ok: true, today: await TP.tcPlan(body.at ? Number(body.at) : undefined), noted: sh[0]?.data ?? [] });
@@ -978,6 +979,7 @@ Deno.serve(async (req) => {
             ks.forEach((k2) => { if (/^campaigns/.test(k2)) return; if (JSON.stringify(fa[k2]) === JSON.stringify(fb[k2])) same++; else d[k2] = [fa[k2], fb[k2]]; }); /* those three still come from the hub */ diffs[name] = { same, diff: Object.keys(d).length, first: Object.fromEntries(Object.entries(d).slice(0, Number(body.n ?? 25))) }; };
           ["7", "30", "90"].forEach((n) => { cmp("periods." + n, O.periods?.[n], H.periods?.[n]); cmp("prev." + n, O.prev?.[n], H.prev?.[n]); });
           cmp("lastWeek", O.lastWeek, H.lastWeek); cmp("trend", O.trend, H.trend); cmp("monthList", O.monthList, H.monthList);
+          cmp("hist", O.histNative?.bySchool, H.hist?.bySchool);
           const snapKeys = Object.keys(O.snapshot ?? {}); cmp("snapshot", O.snapshot, Object.fromEntries(snapKeys.map((k2) => [k2, (H.snapshot ?? {})[k2]])));
           return json({ ok: true, tm, counts: O.counts, osNotes: O.notes, hubNotes: H.notes, hubGenerated: H.generatedText, diffs });
         }

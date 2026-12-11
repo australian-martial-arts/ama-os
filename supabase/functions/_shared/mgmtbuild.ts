@@ -323,6 +323,52 @@ export async function mgmtNative(weekKey?: string) {
   [7, 30, 90].forEach((n) => { const b = today + DAY, a = b - n * DAY; periods[n].chase = chaseStats(a, b); const rf = refStats(a, b); rf.share = periods[n].enrolStudents ? Math.round(100 * rf.students / periods[n].enrolStudents) : null; periods[n].referrals = rf; });
   Object.assign(snapshot, { students, studentsByLoc, studentsAsOf, churn30: students ? pct(periods[30].cancelStudents, students) : null });
 
+  // ---- The year view (hub mgmtHistBuild_): the old weekly stats sheet before 26 Oct, the hub's own records from then on
+  // deno-lint-ignore no-explicit-any
+  let histOut: Record<string, any> | null = null;
+  try {
+    const ymdOf = (ms: number) => ymd(ms), yOf = (ms: number) => Number(ymdOf(ms).slice(0, 4)), mOf = (ms: number) => Number(ymdOf(ms).slice(5, 7)) - 1;
+    const catStop = (t: string) => { const x = t.toLowerCase().trim(); if (!x || x === "-") return "Not given"; if (/^[\d.]+\s*(years?|months?|weeks?)$/.test(x)) return "Not given";
+      const R: [string, RegExp][] = [["Admin (form not returned or never cancelled)", /never returned|never cancelled|\bform\b/], ["Moving or distance", /mov|relocat|overseas|interstate|brisbane|queens|beaches|distance|\bfar\b/], ["Cost", /cost|expens|afford|financ|money|price|income/],
+        ["Injury or health", /injur|health|medical|surgery|sick|pregnan|operation|anxi|pain|asthma|hamstring/], ["Other sport or activity", /other sport|another spo|soccer|footy|afl|swim|danc|gymnast|volleyball|basketball|tennis|taekwondo|different martial|switch gym|other activit|try (another|different)|extra curric|too many activ|taking up|music|arts/],
+        ["Time, work or school", /time|schedul|busy|work|commit|homework|school|study|studies|hsc|exam|clash|timing|kindy|job|demands|weekend|attend/], ["Lost interest", /interest|intrest|interes|something (else|new|different)|enjoy|bored|doesn.?t want|no longer wants|not want|wish|motivat|not really|growing up|new directions/],
+        ["Not the right fit", /overwhelm|loud|young|not ready|too many kids|crowd|tantrum|not suitable/], ["Achieved goals", /achiev|goal|graduat/], ["Personal or family", /personal|family|domestic|life chang|circumstanc|husband|divorce|baby/],
+        ["Unhappy with classes or service", /unhappy|not happy|teacher|coach|instruct|promo|disciplin|quality|bully/], ["Needs a break", /break|holiday/]];
+      for (const [k, re] of R) if (re.test(x)) return k; return "Other"; };
+    const catHold = (t: string) => { const x = t.toLowerCase().trim(); if (!x || x === "-") return "Not given";
+      const R: [string, RegExp][] = [["Package change (not a hold)", /\bbbc\b|kickstarter|\bks\b|\bgold\b|1pw|class(es)? per week|dropped|added/], ["Injury or medical", /injur|medical|broken|surgery|sick|fractur|sprain|knee|ankle|wrist|finger|foot|back|cast|concuss|health|pregnan|operation|\bill|hospital|accident|asthma|astma|sciatica|fatigue|acl|menisc|exhaust|medication|torn/],
+        ["Travel or holiday", /travel|holiday|hoilday|overseas|oversea|trip|vacation|away|abroad|visit/], ["Cost or income", /financ|cost|afford|money|income|job loss/], ["Other commitments", /soccer|commit|schedule|clash|ramad|fasting|relig|season|work|exam|hsc|school|study|\buni|transport|time/],
+        ["Needs a break", /break|motivation|not wanting|adjust/], ["Family", /family|baby|birth|funeral|grief/], ["Catch-up classes", /catch ?up|makeup|make up/]];
+      for (const [k, re] of R) if (re.test(x)) return k; return "Other"; };
+    type H = { school: string; d: number; type: string; cat: string; tenure: number | null; weeks: number; staff: string };
+    const Hs: H[] = hist.map((r) => ({ school: String(r["School"] ?? ""), d: when(r["Week starting"]), type: String(r["Type"] ?? ""), cat: s(r["Category"]), tenure: r["Tenure (months)"] === "" || r["Tenure (months)"] == null ? null : Number(r["Tenure (months)"]),
+      weeks: r["Hold weeks"] === "" || r["Hold weeks"] == null ? 0 : Number(r["Hold weeks"]) || 0, staff: staffAlias(String(r["Staff"] ?? "")) })).filter((x) => x.d);
+    const hubH: H[] = [];
+    en.forEach((e) => hubH.push({ school: e.loc, d: e.d, type: "Start", cat: "", tenure: null, weeks: 0, staff: staffAlias(e.rec !== "Not recorded" ? e.rec : (recStaff[e.cid] || "")) }));
+    cx.filter(hubOnly).forEach((c) => { if (c.saved || c.withdrawn) return; for (let i = 0; i < (c.n || 1); i++) hubH.push({ school: c.loc, d: c.d, type: "Stop", cat: catStop(c.reason), tenure: c.mos, weeks: 0, staff: c.by }); });
+    ho.filter(hubOnly).forEach((h) => { if (h.saved || h.declined) return; hubH.push({ school: h.loc, d: h.d, type: "Hold", cat: catHold(h.reason), tenure: null, weeks: h.wg || h.wk || 0, staff: "" }); });
+    const mon = (d: number) => { const day = sydMidnight(ymdOf(d)), w = (new Date(ymdOf(d) + "T12:00:00Z").getUTCDay() + 6) % 7; return sydMidnight(ymdOf(day - w * DAY + 12 * 36e5)); };
+    const kk = (x: H) => x.school.toLowerCase() + "|" + mon(x.d), hs: Record<string, number> = {}, hb: Record<string, number> = {};
+    Hs.forEach((x) => { if (x.type === "Start") hs[kk(x)] = (hs[kk(x)] || 0) + 1; }); hubH.forEach((x) => { if (x.type === "Start") hb[kk(x)] = (hb[kk(x)] || 0) + 1; });
+    const HH = Hs.filter((x) => x.type === "Start" ? (hs[kk(x)] || 0) >= (hb[kk(x)] || 0) : x.d < HUB_FROM).concat(hubH.filter((x) => x.type === "Start" ? (hb[kk(x)] || 0) > (hs[kk(x)] || 0) : x.d >= HUB_FROM));
+    const year = yOf(now), schools = ["All schools"].concat(LOCS), bySchool: Record<string, unknown> = {}, monthly: Record<string, { starts: number; stops: number; holds: number; holdWeeks: number }[]> = {};
+    schools.forEach((sc) => {
+      const rows = HH.filter((x) => yOf(x.d) === year && (sc === "All schools" || x.school.toLowerCase() === sc.toLowerCase())); if (!rows.length) return;
+      const months = []; for (let m = 0; m < 12; m++) { const r = rows.filter((x) => mOf(x.d) === m), hl = r.filter((x) => x.type === "Hold" && !/package change/i.test(x.cat));
+        months.push({ starts: r.filter((x) => x.type === "Start").length, stops: r.filter((x) => x.type === "Stop").length, holds: hl.length, holdWeeks: hl.reduce((a2, x) => a2 + x.weeks, 0) }); }
+      monthly[sc] = months;
+      const tally = (list: H[], f: (x: H) => string) => { const m: Record<string, number> = {}; list.forEach((x) => { const k = f(x) || "Not given"; m[k] = (m[k] || 0) + 1; }); return Object.keys(m).map((k) => ({ k, n: m[k] })).sort((x, y) => y.n - x.n); };
+      const stops = rows.filter((x) => x.type === "Stop"), holds = rows.filter((x) => x.type === "Hold" && !/package change/i.test(x.cat)), starts = rows.filter((x) => x.type === "Start");
+      const tb = (t: number | null) => t === null || isNaN(t) ? "Not recorded" : t < 3 ? "Under 3 months" : t < 12 ? "3 to 12 months" : t < 36 ? "1 to 3 years" : "3 years or more";
+      const hw = holds.reduce((a2, x) => a2 + x.weeks, 0), hwn = holds.filter((x) => x.weeks).length;
+      bySchool[sc] = { months: months.map((x, i) => ({ ...x, m: i })), ytd: { starts: starts.length, stops: stops.length, holds: holds.length, holdWeeks: hw, holdCost: Math.round(hw * avgRateAll), avgHoldWeeks: hwn ? Math.round(10 * hw / hwn) / 10 : null },
+        stopReasons: tally(stops, (x) => x.cat), holdReasons: tally(holds, (x) => x.cat),
+        tenure: ["Under 3 months", "3 to 12 months", "1 to 3 years", "3 years or more", "Not recorded"].map((k) => ({ k, n: stops.filter((x) => tb(x.tenure) === k).length })),
+        startStaff: tally(starts, (x) => x.staff).slice(0, 10), stopStaff: tally(stops, (x) => x.staff).slice(0, 10) };
+    });
+    histOut = { bySchool, monthly };
+  } catch (e) { notes.push("Year view could not be built: " + String(e).slice(0, 80)); }
+
   // Calendar months for the Month picker: this month so far, plus every full month the live data covers (chase and referrals still from the hub)
   // deno-lint-ignore no-explicit-any
   const months: Record<string, any> = {}, monthList: { k: string; label: string }[] = [];
@@ -336,5 +382,5 @@ export async function mgmtNative(weekKey?: string) {
     months[k] = { p, prev: pv, full: !(b0 > today) }; monthList.push({ k, label: p.label });
   }
   return { ok: true, native: true, generated: now, generatedText: fmt(now, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true }).replace(",", "").replace(/\s?(am|pm)$/i, (x) => " " + x.trim().toUpperCase()),
-    snapshot, periods, prev, lastWeek, trend, months, monthList, notes, locations: LOCS, avgRateAll, counts: { en: en.length, cx: cx.length, ho: ho.length, visits: V.length, recs: recs.length, opps: opps.length, leads: Object.keys(LS).length } };
+    snapshot, periods, prev, lastWeek, trend, months, monthList, histNative: histOut, notes, locations: LOCS, avgRateAll, counts: { en: en.length, cx: cx.length, ho: ho.length, visits: V.length, recs: recs.length, opps: opps.length, leads: Object.keys(LS).length } };
 }
