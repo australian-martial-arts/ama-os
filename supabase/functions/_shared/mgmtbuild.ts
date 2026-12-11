@@ -1,0 +1,272 @@
+// 11 Dec 2026 (Mark: "build everything else"): the management dashboard's numbers built by AMA OS, as the hub's mgmtBuild_ (Code.gs).
+// Stage 1: everything that comes from AMA OS's own copies (Enrolments, Cancellations, Holds, Trial follow-up, Lead sources) and from GHL
+// (trial bookings, the staff recommendation form, the Enquiries pipeline): the 7 / 30 / 90 day periods, the previous periods, last week,
+// the 12-week trend, the months and the snapshot. Still taken from the hub's own result until their tabs come across: the old weekly
+// stats sheet (periods before 26 Oct), Targets, student numbers, Close the sale and referral numbers, campaigns.
+import { tab } from "./wave1.ts";
+import { ghl, promoCids, sydMidnight, trialEvents } from "./ghl.ts";
+
+type Row = Record<string, unknown>;
+const TZ = "Australia/Sydney", DAY = 864e5, LOCATION = "mJHWOMMUzCTf7U6UVESA";
+const LOCS = ["Marrickville", "Concord", "Sydenham", "Auburn", "Sylvania"];
+const LOOKBACK = 182, AHEAD = 30, NOTICE_DAYS = 30; // hub MGMT.lookbackDays, MGMT.aheadDays, CANCEL.noticeDays
+const s = (v: unknown) => String(v ?? "").trim();
+const isTest = (v: unknown) => /^\s*zz\b|\btest\b/i.test(String(v ?? ""));
+const ymd = (ms: number) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date(ms));
+const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?([+-]\d{2}:\d{2}|Z)$/;
+/** hub hubDay_: a date cell (time of day kept) or a typed date (Sydney midnight), in ms; 0 if none. */
+function when(v: unknown): number {
+  const t = s(v); if (!t) return 0;
+  if (ISO.test(t)) { const d = new Date(t).getTime(); return isNaN(d) ? 0 : d; }
+  let m = t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/); if (m) return sydMidnight(m[3] + "-" + m[2].padStart(2, "0") + "-" + m[1].padStart(2, "0"));
+  m = t.match(/^(\d{4})-(\d{2})-(\d{2})/); if (m) return sydMidnight(m[0]);
+  const d = new Date(t).getTime(); return isNaN(d) ? 0 : d;
+}
+const sod = (ms: number) => sydMidnight(ymd(ms));
+const num = (v: unknown) => { const n = Number(String(v ?? "").replace(/[^0-9.\-]/g, "")); return isNaN(n) ? 0 : n; };
+const m9 = (v: unknown) => String(v ?? "").replace(/\D/g, "").slice(-9);
+const truthy = (v: unknown) => /true|yes/i.test(s(v));
+const fmt = (ms: number, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-AU", { timeZone: TZ, ...o }).format(new Date(ms));
+const dMMM = (ms: number) => fmt(ms, { day: "numeric", month: "short" }).replace(/\.$/, "").replace("Sept", "Sep");
+const pct = (x: number, y: number) => (y ? Math.round(1000 * x / y) / 10 : null);
+const r1 = (x: number) => Math.round(x * 10) / 10;
+const staffAlias = (x: string) => { const t = String(x || "").replace(/\s+/g, " ").trim(); return /^bianca(\s+velkovski)?$/i.test(t) ? "Bianca" : t; };
+const mgmtSrc = (x: unknown) => { const t = s(x); if (!t) return "Not recorded"; return /^book a trial/i.test(t) ? "Booked a trial online" : t; };
+
+type En = { d: number; loc: string; pkg: string; rate: number; promo: string; m9: string; heard: string; rec: string; cid: string; prog: string; nm: string; full: number };
+type Cx = { d: number; st: string; saved: boolean; withdrawn: boolean; loc: string; reason: string; off: string; n: number; mos: number | null; comp: boolean; shortN: boolean; lost: number; by: string; running: boolean;
+  ends: number; recv: number; wanted: number; last: number; early: boolean; waitEmail: boolean; waitSig: boolean; awaiting: boolean; compOut: boolean; rating: number | null; rejoined: boolean; sheet?: boolean };
+type Ho = { d: number; mob: string; st: string; saved: boolean; declined: boolean; loc: string; reason: string; fs: number; fe: number; wk: number; wg: number; rate: number; approved: boolean; waiting: boolean; outside: boolean; sheet?: boolean };
+type Visit = { cid: string; loc: string; d: number; st: number; added: number; ids: string[]; cls: Record<string, 1>; noshow: boolean; kids: number; walkin: boolean };
+
+export async function mgmtNative(weekKey?: string) {
+  const now = Date.now(), today = sod(now), from = today - LOOKBACK * DAY, ahead = today + (AHEAD + 1) * DAY, notes: string[] = [];
+
+  // ---- Enrolments (one row per student)
+  const en: En[] = [];
+  (await tab("Enrolments", "_row")).forEach((r) => {
+    const d = when(r["Enrolled date"]); if (!d || isTest(r["Student name"])) return;
+    en.push({ d, loc: s(r["Location"]), pkg: s(r["Package"]) || "Not recorded", rate: num(r["Weekly rate"]), promo: s(r["Promotion"]) || "None", m9: m9(r["Mobile"]),
+      heard: s(r["How they heard about AMA"]) || "Not recorded", rec: s(r["Recommended by"]) || "Not recorded", cid: s(r["Contact ID"]), prog: s(r["Program"]),
+      nm: s(r["Student name"]).toLowerCase().split(/\s+/)[0], full: s(r["Package"]) ? 1 : 0 });
+  });
+  { const seen: Record<string, 1> = {}, keep: En[] = []; // hub mgmtEnrolDedupe_
+    en.slice().sort((a, b) => (b.full - a.full) || (a.d - b.d)).forEach((e) => { const k = e.m9 && e.nm ? e.m9 + "|" + e.nm : ""; if (k && seen[k]) return; if (k) seen[k] = 1; keep.push(e); });
+    en.length = 0; en.push(...keep); }
+  const enrolCid: Record<string, number> = {}, famRate: Record<string, number> = {}, famN: Record<string, number> = {};
+  en.forEach((e) => { if (e.cid && (!enrolCid[e.cid] || e.d < enrolCid[e.cid])) enrolCid[e.cid] = e.d; if (e.m9) { famRate[e.m9] = (famRate[e.m9] || 0) + e.rate; famN[e.m9] = (famN[e.m9] || 0) + 1; } });
+  const rated = en.filter((e) => e.rate > 0), avgRateAll = rated.length ? rated.reduce((a, e) => a + e.rate, 0) / rated.length : 0;
+
+  // ---- Cancellations
+  const cx: Cx[] = [];
+  (await tab("Cancellations", "_row")).forEach((r) => {
+    const d = when(r["Logged at"]); if (!d || isTest(r["Account holder"])) return;
+    const st = s(r["Status"]), mob = m9(r["Mobile"]), n = num(r["Student count"]) || 1;
+    if (/^duplicate/i.test(st)) return;
+    if (/outside( the)? hub/i.test(st) && !s(r["Trains at"])) return;
+    const per = mob && famN[mob] ? famRate[mob] / famN[mob] : avgRateAll;
+    cx.push({ d, st, saved: /^saved/i.test(st), withdrawn: /withdrawn|stayed|staying/i.test(st), loc: s(r["Trains at"]), reason: s(r["Reason"]) || "Not recorded", off: s(r["Offered"]), n,
+      mos: s(r["Months a member"]) === "" ? null : num(r["Months a member"]), comp: truthy(r["Complaint"]), shortN: truthy(r["Short notice"]), lost: n * per, by: s(r["Taken by"]),
+      running: /notice running|awaiting|waiting|approved early/i.test(st), ends: when(r["Notice ends"]), recv: when(r["Notice email received"]), wanted: when(r["Wanted last class"]), last: when(r["Last class"]),
+      early: /approved early/i.test(st), waitEmail: /waiting for email/i.test(st), waitSig: /waiting for signature/i.test(st), awaiting: /awaiting approval/i.test(st),
+      compOut: !!s(r["Complaint outcome"]), rating: num(r["Exit rating"]) || null, rejoined: !!s(r["Rejoined"]) });
+  });
+
+  // ---- Holds (the same hold logged twice counts once, in the week it was first logged)
+  const ho0: Ho[] = [];
+  (await tab("Holds", "_row")).forEach((r) => {
+    const d = when(r["Logged at"]); if (!d || isTest(r["Account holder"])) return;
+    const st = s(r["Status"]), mob = m9(r["Mobile"]), approved = /^approved|^auto/i.test(st) && !/declin/i.test(st), wk = num(r["Weeks"]);
+    const wg = s(r["Weeks granted"]) !== "" ? num(r["Weeks granted"]) : (approved ? wk : 0), rate = num(r["Weekly rate"]) || (mob && famRate[mob] ? famRate[mob] : avgRateAll);
+    ho0.push({ d, mob, st, saved: /^no freeze needed/i.test(st), declined: /declin/i.test(st), loc: s(r["Trains at"]), reason: s(r["Reason"]) || "Not recorded",
+      fs: when(r["Freeze starts"]), fe: when(r["Freeze ends"]), wk, wg, rate, approved, waiting: /awaiting/i.test(st), outside: /false|no/i.test(s(r["Meets terms"])) });
+  });
+  const ho: Ho[] = []; { const byM: Record<string, Ho[]> = {};
+    ho0.slice().sort((x, y) => x.d - y.d).forEach((x) => { if (x.mob && !x.declined && x.fs && x.fe) { if ((byM[x.mob] ?? []).some((p) => x.fs < p.fe && x.fe > p.fs)) return; (byM[x.mob] ??= []).push(x); } ho.push(x); }); }
+  const hubOnly = (x: { sheet?: boolean }) => !x.sheet;
+
+  // ---- Trial follow-up (reports, absences, walk-ins)
+  let repSince = 0; const absent: Record<string, 1> = {}, reported: Record<string, 1> = {}, recYes: Record<string, 1> = {}, walk: { d: number; loc: string; cid: string; id: string }[] = [];
+  (await tab("Trial follow-up", "_row")).forEach((r) => {
+    const id = s(r["Event ID"]); if (!id || isTest(r["Child"]) || isTest(r["Parent"])) return;
+    reported[id] = 1; const ra = when(r["Reported at"]); if (ra && (!repSince || ra < repSince)) repSince = ra;
+    if (s(r["Attended"]) === "Absent") absent[id] = 1;
+    if (/yes/i.test(s(r["Recommendation sent"])) && s(r["Contact ID"])) recYes[s(r["Contact ID"])] = 1;
+    if (id.charAt(0) === "W") { const d = ra || when(r["Trial date"]); if (d) walk.push({ d, loc: s(r["Location"]), cid: s(r["Contact ID"]), id }); }
+  });
+
+  // ---- GHL trial bookings -> family visits (one family, one day = one visit); promotion families left out, as the hub's eventsForLocation_
+  const visits: Record<string, Visit> = {};
+  try {
+    const promo = new Set(await promoCids().catch(() => [] as string[]));
+    const evs = await trialEvents(from, ahead, "ghl_trial_events_mgmt_" + ymd(today), 1800);
+    evs.forEach(({ loc, e }) => {
+      const status = s(e.appointmentStatus); if (/cancel|invalid/i.test(status) || !e.contactId || promo.has(e.contactId)) return;
+      const st = new Date(e.startTime).getTime(); if (st < from || st >= ahead) return;
+      const k = e.contactId + "|" + ymd(st);
+      const v = visits[k] ??= { cid: e.contactId, loc, d: sod(st), st, added: 0, ids: [], cls: {}, noshow: true, kids: 0, walkin: false };
+      v.ids.push(e.id); v.kids++; v.cls[(e as unknown as { cls?: string }).cls || "Unknown"] = 1;
+      if (!(absent[e.id] || /no.?show/i.test(status))) v.noshow = false;
+      const added = e.dateAdded ? new Date(e.dateAdded).getTime() : 0; if (added && (!v.added || added < v.added)) v.added = added;
+      if (st < v.st) v.st = st;
+    });
+  } catch (_) { notes.push("Trials could not be read from GHL."); }
+  walk.forEach((w) => { const k = (w.cid || w.id) + "|" + ymd(w.d); if (!visits[k]) visits[k] = { cid: w.cid, loc: w.loc, d: sod(w.d), st: w.d, added: w.d, ids: [w.id], cls: { "Walk-in": 1 }, noshow: false, kids: 1, walkin: true }; });
+  const V = Object.values(visits), firstTrial: Record<string, number> = {};
+  V.forEach((v) => { if (v.cid && (!firstTrial[v.cid] || v.d < firstTrial[v.cid])) firstTrial[v.cid] = v.d; });
+
+  // ---- Staff recommendation form (GHL form submissions)
+  const recs: { d: number; cid: string; staff: string; loc: string }[] = [];
+  try {
+    const f = await ghl("/forms/", { locationId: LOCATION, limit: 50 }) as { forms?: { id: string; name: string }[] };
+    const form = (f.forms ?? []).find((x) => /recommend/i.test(x.name));
+    if (form) for (let p = 1; p <= 20; p++) {
+      const r = await ghl("/forms/submissions", { locationId: LOCATION, formId: form.id, limit: 100, page: p, startAt: ymd(from), endAt: ymd(ahead) }) as { submissions?: Row[] };
+      const subs = r.submissions ?? [];
+      subs.forEach((x) => { const o = (x.others ?? {}) as Row; let txt = ""; Object.keys(o).forEach((k) => { if (typeof o[k] === "string" && /Recommended by:/.test(o[k] as string)) txt = o[k] as string; });
+        const g = (re: RegExp) => { const mm = txt.match(re); return mm ? mm[1].trim() : ""; };
+        const nm = (s(o.first_name) + " " + s(o.last_name)).trim(); if (isTest(nm)) return;
+        recs.push({ d: new Date(s(x.createdAt)).getTime(), cid: s(x.contactId), staff: g(/Recommended by:\s*(.*)/) || "Not recorded", loc: g(/Venue:\s*(.*)/) }); });
+      if (subs.length < 100) break;
+    } else notes.push("No recommendation form found in GHL.");
+  } catch (_) { notes.push("Recommendation form could not be read."); }
+  const recCid: Record<string, number> = {}, recStaff: Record<string, string> = {};
+  recs.forEach((r) => { if (r.cid && (!recCid[r.cid] || r.d < recCid[r.cid])) { recCid[r.cid] = r.d; recStaff[r.cid] = r.staff; } });
+
+  // ---- Enquiries pipeline
+  const opps: { d: number; cid: string; src: string; stage: string; status: string }[] = [];
+  try {
+    const p = await ghl("/opportunities/pipelines", { locationId: LOCATION }) as { pipelines?: { id: string; name: string; stages?: { id: string; name: string }[] }[] };
+    const pipe = (p.pipelines ?? []).find((x) => /enquir/i.test(x.name));
+    if (pipe) {
+      const stageName: Record<string, string> = {}; (pipe.stages ?? []).forEach((x) => { stageName[x.id] = x.name; });
+      let params: Record<string, string | number> = { location_id: LOCATION, pipeline_id: pipe.id, limit: 100 };
+      for (let pg = 0; pg < 40; pg++) {
+        const r = await ghl("/opportunities/search", params) as { opportunities?: Row[]; meta?: { startAfter?: number; startAfterId?: string } };
+        const ops = r.opportunities ?? []; let older = false;
+        ops.forEach((o) => { const d = new Date(s(o.createdAt || o.dateAdded) || 0).getTime(); if (d < from) { older = true; return; }
+          opps.push({ d, cid: s(o.contactId || (o.contact as Row | undefined)?.id), src: mgmtSrc(o.source), stage: stageName[s(o.pipelineStageId)] || "Unknown", status: s(o.status) }); });
+        const meta = r.meta ?? {}; if (older || !ops.length || !meta.startAfterId) break;
+        params = { location_id: LOCATION, pipeline_id: pipe.id, limit: 100, startAfter: meta.startAfter ?? "", startAfterId: meta.startAfterId };
+      }
+    } else notes.push("No Enquiries pipeline found in GHL.");
+  } catch (_) { notes.push("Enquiries could not be read from GHL."); }
+
+  // ---- Lead sources (the hub's 30-minute warm-up still fills the tab)
+  const LS: Record<string, { channel: string; campaign: string; mins: number | null; replyType: string; checked: boolean }> = {};
+  (await tab("Lead sources", "_row").catch(() => [] as Row[])).forEach((r) => { const k = s(r["Contact ID"]); if (!k) return;
+    const mn = r["Minutes to first reply"]; LS[k] = { channel: s(r["Channel"]), campaign: s(r["Campaign"]), mins: mn === "" || mn === null || mn === undefined ? null : Number(mn), replyType: s(r["Reply type"]), checked: !!s(r["Checked at"]) }; });
+  const chOf = (cid: string) => { if (!cid) return "No GHL contact linked"; const k = LS[cid]; return k && k.channel ? k.channel : "Not looked up yet"; };
+
+  const inP = (d: number, a: number, b: number) => !!d && d >= a && d < b;
+  const count = <T,>(list: T[], keyFn: (x: T) => string, wFn?: (x: T) => number) => {
+    const m: Record<string, number> = {}; list.forEach((x) => { const k = keyFn(x) || "Not recorded"; m[k] = (m[k] || 0) + (wFn ? wFn(x) : 1); });
+    return Object.keys(m).map((k) => ({ k, n: r1(m[k]) })).sort((a, b) => b.n - a.n);
+  };
+  const enrolledAfter = (cid: string, d: number) => !!(cid && enrolCid[cid] && enrolCid[cid] >= d - 3 * DAY);
+  const recFor = (cid: string, d: number) => !!(cid && ((recCid[cid] && recCid[cid] >= d - DAY) || recYes[cid] || enrolledAfter(cid, d)));
+
+  // deno-lint-ignore no-explicit-any
+  function period(a: number, b: number, full: boolean): Record<string, any> {
+    const E = en.filter((e) => inP(e.d, a, b)), X = cx.filter((c) => inP(c.d, a, b)), lostX = X.filter((c) => !c.saved && !c.withdrawn), savedX = X.filter((c) => c.saved);
+    const H = ho.filter((h) => inP(h.d, a, b)), O = opps.filter((o) => inP(o.d, a, b)), R = recs.filter((r) => inP(r.d, a, b));
+    const held = V.filter((v) => inP(v.d, a, b) && v.st < now), booked = V.filter((v) => !v.walkin && inP(v.added || v.d, a, b));
+    const fam: Record<string, { cid: string; d: number; loc: string; cls: Record<string, 1>; attended: boolean; walkin: boolean }> = {};
+    held.forEach((v) => { const k = v.cid || v.ids[0]; if (!fam[k] || v.d > fam[k].d) fam[k] = { cid: v.cid, d: v.d, loc: v.loc, cls: v.cls, attended: false, walkin: v.walkin }; });
+    held.forEach((v) => { if (!v.noshow) fam[v.cid || v.ids[0]].attended = true; });
+    const F = Object.values(fam), att = F.filter((f) => f.attended), rec = att.filter((f) => recFor(f.cid, f.d)), enr = att.filter((f) => enrolledAfter(f.cid, f.d));
+    const reportable = held.filter((v) => !v.walkin && v.d < today && !!repSince && v.d >= sod(repSince));
+    const reportedN = reportable.filter((v) => v.ids.some((id) => reported[id])).length;
+    const sumRate = E.reduce((t, e) => t + e.rate, 0);
+    // deno-lint-ignore no-explicit-any
+    const o: Record<string, any> = {
+      enrolStudents: E.length, enrolFamilies: new Set(E.map((e, i) => e.cid || e.m9 || "x" + i)).size, newWeekly: Math.round(sumRate),
+      avgRate: E.length ? Math.round(10 * sumRate / E.length) / 10 : null,
+      cancelStudents: lostX.reduce((t, c) => t + c.n, 0), cancelFamilies: lostX.length, lostWeekly: Math.round(lostX.reduce((t, c) => t + c.lost, 0)),
+      saves: savedX.length, saveRate: pct(savedX.length, savedX.length + lostX.filter(hubOnly).length),
+      holds: H.filter((h) => !h.saved && !h.declined).length, holdSaves: H.filter((h) => h.saved).length,
+      enquiries: O.length, enquiryToTrial: pct(O.filter((x) => x.cid && firstTrial[x.cid]).length, O.length), enquiryToEnrol: pct(O.filter((x) => x.cid && enrolCid[x.cid]).length, O.length),
+      trialsBooked: booked.length, trialFamilies: F.length, attended: att.length, noShows: F.length - att.length, showRate: pct(att.length, F.length),
+      recSent: rec.length, recRate: pct(rec.length, att.length), trialEnrolled: enr.length, trialToEnrol: pct(enr.length, att.length),
+      walkins: held.filter((v) => v.walkin).length, reportRate: pct(reportedN, reportable.length), recsLogged: R.length,
+    };
+    o.net = o.enrolStudents - o.cancelStudents; o.netWeekly = o.newWeekly - o.lostWeekly;
+    if (!full) return o;
+    o.byLoc = LOCS.map((loc) => {
+      const Fl = F.filter((f) => f.loc === loc), al = Fl.filter((f) => f.attended), rl = reportable.filter((v) => v.loc === loc);
+      const El = E.filter((e) => e.loc === loc), Xl = lostX.filter((c) => c.loc === loc), xn = Xl.reduce((t, c) => t + c.n, 0);
+      return { loc, enrol: El.length, cancel: xn, net: El.length - xn, newWeekly: Math.round(El.reduce((t, e) => t + e.rate, 0)), trials: Fl.length, showRate: pct(al.length, Fl.length),
+        recRate: pct(al.filter((f) => recFor(f.cid, f.d)).length, al.length), conv: pct(al.filter((f) => enrolledAfter(f.cid, f.d)).length, al.length),
+        reportRate: pct(rl.filter((v) => v.ids.some((id) => reported[id])).length, rl.length),
+        holds: H.filter((h) => h.loc === loc && !h.saved && !h.declined).length, saves: X.filter((c) => c.loc === loc && c.saved).length + H.filter((h) => h.loc === loc && h.saved).length };
+    });
+    const staff: Record<string, { k: string; recs: number; enrolled: number; credited: number; conv?: number | null }> = {};
+    R.forEach((r) => { const sk = staffAlias(r.staff), x = staff[sk] ??= { k: sk, recs: 0, enrolled: 0, credited: 0 }; x.recs++; if (r.cid && enrolCid[r.cid] && enrolCid[r.cid] >= r.d - DAY) x.enrolled++; });
+    E.forEach((e) => { const w = staffAlias(e.rec !== "Not recorded" ? e.rec : (recStaff[e.cid] || "Not recorded")); (staff[w] ??= { k: w, recs: 0, enrolled: 0, credited: 0 }).credited++; });
+    o.staff = Object.values(staff).map((x) => { x.conv = pct(x.enrolled, x.recs); return x; }).sort((x, y) => (y.credited + y.recs) - (x.credited + x.recs));
+    o.heard = count(E, (e) => e.heard); o.enquirySources = count(O, (x) => x.src); o.packages = count(E, (e) => e.pkg); o.promos = count(E, (e) => e.promo);
+    o.programs = count(E.filter((e) => e.prog), (e) => e.prog); o.cancelReasons = count(lostX, (c) => c.reason, (c) => c.n); o.saveReasons = count(savedX, (c) => c.reason);
+    o.offersThatSaved = count(savedX, (c) => c.off); o.offersMade = count(X.filter((c) => c.off), (c) => c.off);
+    const ten = lostX.filter((c) => c.mos !== null);
+    o.tenure = { avgMonths: ten.length ? r1(ten.reduce((t, c) => t + (c.mos as number), 0) / ten.length) : null, under3: ten.filter((c) => (c.mos as number) < 3).length, under12: ten.filter((c) => (c.mos as number) < 12).length, known: ten.length };
+    o.complaints = X.filter((c) => c.comp).length; o.complaintsResolved = X.filter((c) => c.comp && c.compOut).length;
+    const rt = X.filter((c) => c.rating); o.exitRating = rt.length ? r1(rt.reduce((t, c) => t + (c.rating as number), 0) / rt.length) : null; o.exitRatings = rt.length;
+    o.rejoined = X.filter((c) => c.rejoined).length; o.shortNotice = X.filter((c) => c.shortN).length; o.holdReasons = count(H, (h) => h.reason);
+    const HR = H.filter((h) => !h.saved);
+    o.holdsDetail = { requests: HR.length, approved: HR.filter((h) => h.approved).length, declined: HR.filter((h) => h.declined).length, waiting: HR.filter((h) => h.waiting).length, saves: H.filter((h) => h.saved).length,
+      weeksRequested: r1(HR.reduce((t, h) => t + h.wk, 0)), weeksGranted: r1(HR.reduce((t, h) => t + h.wg, 0)), cost: Math.round(HR.reduce((t, h) => t + h.wg * h.rate, 0)),
+      outside: HR.filter((h) => h.outside).length, outsideApproved: HR.filter((h) => h.outside && h.approved).length };
+    const XN = X.filter((c) => !c.saved && !c.withdrawn), wks = (x: number, y: number) => (x && y && y > x ? (y - x) / (7 * DAY) : 0), XE = XN.filter((c) => c.ends);
+    o.cancelDetail = { logged: X.filter(hubOnly).length, saved: savedX.length, withdrawn: X.filter((c) => c.withdrawn).length, lost: lostX.filter(hubOnly).length, fromSheet: X.filter((c) => c.sheet).length,
+      saveRate: pct(savedX.length, savedX.length + lostX.filter(hubOnly).length), savedWeekly: Math.round(savedX.reduce((t, c) => t + c.lost, 0)),
+      avgNoticeWeeks: XE.length ? r1(XE.reduce((t, c) => t + wks(c.d, c.ends), 0) / XE.length) : null,
+      noticeRevenue: Math.round(XN.reduce((t, c) => t + wks(c.d, c.early && c.last ? c.last : c.ends) * c.lost, 0)),
+      earlyAsked: XN.filter((c) => c.wanted && c.ends && c.wanted < c.ends).length, earlyApproved: XN.filter((c) => c.early).length,
+      earlyCost: Math.round(XN.filter((c) => c.early).reduce((t, c) => t + wks(c.last, c.recv ? sod(c.recv) + NOTICE_DAYS * DAY : c.ends) * c.lost, 0)),
+      shortNotice: X.filter((c) => c.shortN).length, waitingEmail: X.filter((c) => c.waitEmail).length, waitingSig: X.filter((c) => c.waitSig).length, awaiting: X.filter((c) => c.awaiting).length };
+    o.enquiryStages = count(O.filter((x) => /open/i.test(x.status)), (x) => x.stage); o.enquiryStatus = count(O, (x) => x.status);
+    const chan: Record<string, { k: string; enquiries: number; trials: number; joined: number; newWeekly: number; enqJoined: number; conv?: number | null }> = {};
+    const chRow = (k: string) => chan[k] ??= { k, enquiries: 0, trials: 0, joined: 0, newWeekly: 0, enqJoined: 0 };
+    O.forEach((x) => { const c = chRow(chOf(x.cid)); c.enquiries++; if (x.cid && firstTrial[x.cid]) c.trials++; });
+    E.forEach((e) => { const c = chRow(chOf(e.cid)); c.joined++; c.newWeekly += e.rate; });
+    O.forEach((x) => { if (x.cid && enrolCid[x.cid] && enrolCid[x.cid] >= x.d - 3 * DAY) chRow(chOf(x.cid)).enqJoined++; });
+    o.channels = Object.values(chan).map((c) => { c.newWeekly = Math.round(c.newWeekly); c.conv = c.enquiries ? pct(Math.min(c.enqJoined, c.enquiries), c.enquiries) : null; return c; })
+      .sort((x, y) => (y.joined * 3 + y.enquiries) - (x.joined * 3 + x.enquiries));
+    const speedOf = (list: { cid: string }[]) => {
+      const sp = list.map((x) => (x.cid ? LS[x.cid] : undefined)).filter((k): k is (typeof LS)[string] => !!k && k.checked && /staff|automatic|none/.test(k.replyType));
+      const mins = sp.filter((k) => k.mins !== null && !isNaN(k.mins as number)).map((k) => k.mins as number).sort((a, b) => a - b);
+      return { checked: sp.length, replied: mins.length, median: mins.length ? mins[Math.floor((mins.length - 1) / 2)] : null, in5: pct(mins.filter((m) => m <= 5).length, sp.length),
+        in60: pct(mins.filter((m) => m <= 60).length, sp.length), autoOnly: sp.filter((k) => k.mins === null && /automatic/.test(k.replyType)).length, none: sp.filter((k) => k.mins === null && !/automatic/.test(k.replyType)).length };
+    };
+    o.speed = speedOf(O); o.speedEnq = speedOf(O.filter((x) => x.src === "Make Enquiry"));
+    const cls: Record<string, { k: string; trials: number; attended: number; enrolled: number; conv?: number | null }> = {};
+    F.forEach((f) => Object.keys(f.cls).forEach((k) => { const c = cls[k] ??= { k, trials: 0, attended: 0, enrolled: 0 }; c.trials++; if (f.attended) c.attended++; if (f.attended && enrolledAfter(f.cid, f.d)) c.enrolled++; }));
+    o.classes = Object.values(cls).map((c) => { c.conv = pct(c.enrolled, c.attended); return c; }).sort((x, y) => y.trials - x.trials).slice(0, 15);
+    return o;
+  }
+
+  const next7 = today + 8 * DAY, up: Record<string, number> = {};
+  V.forEach((v) => { if (!v.walkin && v.st >= now && v.st < next7) up[v.loc] = (up[v.loc] || 0) + 1; });
+  const hc = cx.filter(hubOnly), hh = ho.filter(hubOnly);
+  const snapshot = {
+    activeHolds: ho.filter((h) => !h.saved && !h.declined && h.fs && h.fe && h.fs <= now && h.fe >= today).length,
+    pausedWeekly: Math.round(ho.filter((h) => h.approved && h.fs && h.fe && h.fs <= now && h.fe >= today).reduce((t, h) => t + h.rate, 0)),
+    noticesRunning: cx.filter((c) => c.running).length, upcomingTrials: LOCS.map((l) => ({ loc: l, n: up[l] || 0 })), upcomingTotal: Object.values(up).reduce((t, n) => t + n, 0),
+    openEnquiries: opps.filter((o) => /open/i.test(o.status)).length,
+    cancelSince: hc.length ? fmt(Math.min(...hc.map((c) => c.d)), { day: "numeric", month: "short", year: "numeric" }) : "",
+    holdSince: hh.length ? fmt(Math.min(...hh.map((h) => h.d)), { day: "numeric", month: "short", year: "numeric" }) : "",
+    reportSince: repSince ? fmt(repSince, { day: "numeric", month: "short", year: "numeric" }) : "",
+  };
+  // deno-lint-ignore no-explicit-any
+  const periods: Record<string, any> = {}, prev: Record<string, any> = {};
+  [7, 30, 90].forEach((n) => { const b = today + DAY, a = b - n * DAY; periods[n] = period(a, b, true); prev[n] = period(a - n * DAY, a, false); });
+  const dow = (new Date(ymd(today) + "T12:00:00Z").getUTCDay() + 6) % 7; let monday = sydMidnight(ymd(today - dow * DAY + 12 * 36e5));
+  if (weekKey && /^\d{4}-\d{2}-\d{2}$/.test(weekKey)) { const wk = sydMidnight(weekKey); if (wk <= monday && wk > today - 120 * DAY) monday = wk; }
+  const lwA = sydMidnight(ymd(monday - 7 * DAY + 12 * 36e5));
+  const lastWeek = period(lwA, monday, true); lastWeek.label = dMMM(lwA) + " to " + dMMM(monday - DAY + 12 * 36e5);
+  const trend = [];
+  for (let w = 11; w >= 0; w--) { const b = today + DAY - w * 7 * DAY, a = b - 7 * DAY, p = period(a, b, false);
+    trend.push({ label: dMMM(a + 12 * 36e5), enquiries: p.enquiries, booked: p.trialsBooked, trials: p.trialFamilies, attended: p.attended, enrolled: p.enrolStudents, cancelled: p.cancelStudents, net: p.net, saves: p.saves, newWeekly: p.newWeekly, lostWeekly: p.lostWeekly }); }
+  return { ok: true, native: true, generated: now, generatedText: fmt(now, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true }).replace(",", ""),
+    snapshot, periods, prev, lastWeek, trend, notes, locations: LOCS, avgRateAll, counts: { en: en.length, cx: cx.length, ho: ho.length, visits: V.length, recs: recs.length, opps: opps.length, leads: Object.keys(LS).length } };
+}

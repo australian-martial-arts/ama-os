@@ -956,6 +956,19 @@ Deno.serve(async (req) => {
             return { cols: JSON.stringify(A.cols) === JSON.stringify(B.cols) ? "same" : { os: A.cols, hub: B.cols }, rows: [ra.length, rb.length], firstDiff: first < 0 ? null : { i: first, os: A.rows[first], hub: B.rows[first] } }; };
           return json({ ok: true, label: [(os as unknown as Row).label, (hub as unknown as Row).label], enrolled: cmp("enrolled"), holds: cmp("holds"), cancellations: cmp("cancellations"), raw: body.raw ? { os, hub } : undefined });
         }
+        if (k === "mgmt") { // 11 Dec 2026: the management dashboard's numbers, AMA OS vs the hub (fresh), period by period
+          const M = await import("../_shared/mgmtbuild.ts"), T0 = Date.now();
+          const [os, hub] = await Promise.all([M.mgmtNative(body.week ? String(body.week) : undefined).then((x) => { tm.os = Date.now() - T0; return x; }), hubCall(me.name, String(me.login ?? ""), { kind: "mgmt", fresh: true }).then((x) => { tm.hub = Date.now() - T0; return x; })]);
+          if (body.raw) return json({ ok: true, tm, os, hub });
+          const H = hub as Record<string, any>, O = os as Record<string, any>, diffs: Record<string, unknown> = {};
+          const flat = (x: unknown, pre: string, out: Record<string, unknown>) => { if (x && typeof x === "object") Object.entries(x as Record<string, unknown>).forEach(([k2, v]) => flat(v, pre ? pre + "." + k2 : k2, out)); else out[pre] = x; return out; };
+          const cmp = (name: string, a: unknown, b: unknown) => { const fa = flat(a, "", {}), fb = flat(b, "", {}); const ks = new Set([...Object.keys(fa), ...Object.keys(fb)]); const d: Record<string, unknown> = {}; let same = 0;
+            ks.forEach((k2) => { if (JSON.stringify(fa[k2]) === JSON.stringify(fb[k2])) same++; else d[k2] = [fa[k2], fb[k2]]; }); diffs[name] = { same, diff: Object.keys(d).length, first: Object.fromEntries(Object.entries(d).slice(0, Number(body.n ?? 25))) }; };
+          ["7", "30", "90"].forEach((n) => { cmp("periods." + n, O.periods?.[n], H.periods?.[n]); cmp("prev." + n, O.prev?.[n], H.prev?.[n]); });
+          cmp("lastWeek", O.lastWeek, H.lastWeek); cmp("trend", O.trend, H.trend);
+          const snapKeys = Object.keys(O.snapshot ?? {}); cmp("snapshot", O.snapshot, Object.fromEntries(snapKeys.map((k2) => [k2, (H.snapshot ?? {})[k2]])));
+          return json({ ok: true, tm, counts: O.counts, osNotes: O.notes, hubNotes: H.notes, hubGenerated: H.generatedText, diffs });
+        }
         if (k === "myday") { // 8 Dec 2026: native My Day vs the hub's, same person, same moment: queue counts and the order of the plan
           const T0 = Date.now(), [parts, hub] = await Promise.all([hubCall(me.name, String(me.login ?? ""), { kind: "mydayparts" }).then((x) => { tm.parts = Date.now() - T0; return x; }), body.nohub ? Promise.resolve({}) : hubCall(me.name, String(me.login ?? ""), { kind: "myday" }).then((x) => { tm.hub = Date.now() - T0; return x; })]);
           if (!parts.ok) return json({ ok: false, error: "mydayparts: " + String(parts.error ?? "no answer"), tm });
