@@ -44,6 +44,18 @@
     .card input:focus { outline: 2px solid var(--gold); outline-offset: 1px; }
     .btn { border: 0; border-radius: 12px; padding: 12px 16px; background: var(--gold); color: #111; font-weight: 700; } .btn:disabled { opacity: .6; cursor: default; }
     .link { background: none; border: 0; color: var(--ink-2); padding: 6px; text-decoration: underline; }
+    .hf { padding: 0; overflow: visible; } .hf-step { padding: 16px; border-bottom: 1px solid var(--line); } .hf-step h3 { display: flex; align-items: center; gap: 10px; font-size: 16px; margin: 0 0 10px; }
+    .hf-step h3 span { width: 26px; height: 26px; border-radius: 50%; background: var(--green); color: #fff; display: inline-grid; place-items: center; font-size: 13px; flex: none; }
+    .hf input:not([type=checkbox]), .hf select, .hf textarea { width: 100%; font: inherit; font-size: 16px; padding: 10px 12px; border: 1px solid var(--line-2); border-radius: 10px; background: var(--panel-2); color: var(--ink); }
+    .hf-l { display: block; font-weight: 600; font-size: 14px; margin: 12px 0 4px; } .hf-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0 12px; }
+    .hf-pick { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; } .hf-pick button { text-align: left; padding: 12px; border-radius: 12px; border: 1px solid var(--line-2); background: var(--panel); color: var(--ink); font: inherit; font-weight: 600; min-height: 48px; cursor: pointer; }
+    .hf-pick button small { display: block; font-weight: 400; font-size: 12px; color: var(--ink-3); margin-top: 2px; } .hf-pick button[aria-pressed=true] { border-color: var(--green); box-shadow: inset 0 0 0 1px var(--green); background: var(--panel-2); }
+    .hf-r { display: block; width: 100%; text-align: left; margin-top: 8px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line-2); background: var(--panel); color: var(--ink); font: inherit; cursor: pointer; } .hf-r:hover { border-color: var(--green); }
+    .hf-fam { margin-top: 10px; padding: 12px; border-radius: 12px; border: 1px solid var(--green); background: var(--panel-2); } .hf-fh { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; align-items: center; } .hf-fam .tsum { margin: 4px 0 0; }
+    .hf-fam .chip small { font-weight: 400; opacity: .75; } .hf-warn { margin: 8px 0 0; font-size: 13px; padding: 8px 10px; border-radius: 8px; background: var(--warn-bg, #fff6d9); border: 1px solid var(--warn-line, #ecd58a); }
+    .hf details { margin-top: 10px; } .hf summary { cursor: pointer; font-weight: 600; font-size: 14px; color: var(--ink-3); } .hf-q { margin-top: 6px; } .hf-len { margin: 10px 0 0; font-size: 15px; } .hf-ck { display: flex; gap: 8px; align-items: center; margin: 12px 0 0; font-size: 14px; }
+    .hf-foot { padding: 16px; position: sticky; bottom: 0; background: var(--panel); border-radius: 0 0 16px 16px; } .hf-foot .btn { width: auto; padding: 11px 20px; } .hf-terms { font-size: 14px; margin-bottom: 10px; padding: 10px 12px; border-radius: 10px; background: var(--panel-2); }
+    .hf-terms.in { background: color-mix(in srgb, var(--ok) 14%, transparent); } .hf-terms.out { background: var(--warn-bg, #fff6d9); border: 1px solid var(--warn-line, #ecd58a); }
     .msg { min-height: 22px; font-size: 14px; margin-top: 8px; } .msg.err { color: var(--err); } .msg.ok { color: var(--ok); }
 
     /* App shell */
@@ -2398,44 +2410,98 @@
     document.addEventListener('click', function (e) { var a = e.target.closest && e.target.closest('[data-agr]'); if (!a) return; e.preventDefault();
       var w = window.open('', '_blank'); api('amaos-dash', { act: 'agreement', path: a.getAttribute('data-agr') }).then(function (r) { if (r && r.ok) { if (w) w.location = r.url; else location.href = r.url; } else { if (w) w.close(); alert((r && r.error) || 'Could not open the agreement.'); } }); });
     /* 11 Dec 2026 (Mark): the hold request form inside AMA OS (was the GHL membership-freeze page). Inside the terms (sick or injured,
-       up to 6 weeks) it goes straight to the family to sign; anything else goes to the people on 'A hold outside the terms needs approving'. */
+       up to 6 weeks) it goes straight to the family to sign; anything else goes to the people on 'A hold outside the terms needs approving'.
+       11 Dec 2026 (Tate): rebuilt for staff. Find the family in EFC first (name, mobile, or paste the EFC profile link or reference):
+       parent, mobile, email, school, students, next payment and earlier holds fill in. Reason, school and length are taps; the terms
+       check shows as you go. Same fields go to holdnew as before. */
     function holdForm(pre) {
       pre = pre || {}; var box = $('hfBox'); if (!box) return;
-      var today = new Date(), ymd = function (d) { return d.toISOString().slice(0, 10); };
-      var F = function (id, label, type, extra) { return '<label class="f" for="' + id + '" style="display:block;font-weight:600;margin:10px 0 4px">' + label + '</label>' + (type === 'area' ? '<textarea id="' + id + '" rows="3" style="width:100%">' + esc(pre[id] || '') + '</textarea>' : '<input id="' + id + '" type="' + (type || 'text') + '" value="' + esc(pre[id] || '') + '" style="width:100%"' + (extra || '') + '>'); };
-      box.innerHTML = '<div class="box" style="margin:8px 0">' +
-        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:0 12px">' + F('hfFirst', 'Parent first name') + F('hfLast', 'Parent last name') + F('hfMobile', 'Mobile', 'tel') + F('hfEmail', 'Email', 'email') + '</div>' +
-        F('hfKids', 'Students (first and last names)') +
-        '<label style="display:block;font-weight:600;margin:10px 0 4px">School</label><select id="hfLoc" style="width:100%">' + ['', 'Marrickville', 'Sydenham', 'Concord', 'Auburn', 'Sylvania'].map(function (x) { return '<option' + (pre.hfLoc === x ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select>' +
-        '<label style="display:block;font-weight:600;margin:10px 0 4px">Why do they want to pause?</label><select id="hfWhy" style="width:100%"><option value="">Choose</option><option value="medical">Sick or injured</option><option value="travel">Going away</option><option value="other">Something else</option></select>' +
-        '<div id="hfMed" hidden>' + F('hfCond', 'Injury or illness') + '<label style="display:block;font-weight:600;margin:10px 0 4px">Medical certificate</label><select id="hfCert" style="width:100%"><option value="received">Received</option><option value="tofollow">To follow (before the hold starts)</option></select></div>' +
+      var pad = function (n) { return (n < 10 ? '0' : '') + n; }, ymd = function (d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
+      var parse = function (s) { var p = String(s || '').split('-'); return p.length === 3 ? new Date(+p[0], +p[1] - 1, +p[2]) : null; };
+      var addD = function (s, n) { var d = parse(s); if (!d) return ''; d.setDate(d.getDate() + n); return ymd(d); };
+      var nice = function (s) { var d = parse(s); return d ? d.toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) : ''; };
+      var today = ymd(new Date()), HF = { fam: null, kids: [], weeks: 0 };
+      var lab = function (t, id) { return '<label class="hf-l"' + (id ? ' for="' + id + '"' : '') + '>' + t + '</label>'; };
+      var F = function (id, label, type, extra) { return lab(label, id) + (type === 'area' ? '<textarea id="' + id + '" rows="3">' + esc(pre[id] || '') + '</textarea>' : '<input id="' + id + '" type="' + (type || 'text') + '" value="' + esc(pre[id] || '') + '"' + (extra || '') + '>'); };
+      var pick = function (id, opts) { return '<div class="hf-pick" data-for="' + id + '">' + opts.map(function (o) { return '<button type="button" data-v="' + esc(o[0]) + '" aria-pressed="false">' + o[1] + (o[2] ? '<small>' + o[2] + '</small>' : '') + '</button>'; }).join('') + '</div><input type="hidden" id="' + id + '" value="">'; };
+      box.innerHTML = '<div class="box hf">' +
+        '<div class="hf-step"><h3><span>1</span>Find the family in EFC</h3>' +
+        '<input id="hfFind" type="search" autocomplete="off" placeholder="Student or parent name, mobile, or paste the EFC profile link">' +
+        '<p class="tsum" id="hfFindMsg" style="margin:6px 0 0">Fills in the parent, students, school, next payment and earlier holds from EFC.</p><div id="hfRes"></div><div id="hfFam"></div>' +
+        '<details id="hfMan"' + (pre.hfMobile ? ' open' : '') + '><summary>Family details' + (pre.hfMobile ? '' : ' (fill in by hand)') + '</summary>' +
+        '<div class="hf-2">' + F('hfFirst', 'Parent first name') + F('hfLast', 'Parent last name') + F('hfMobile', 'Mobile', 'tel') + F('hfEmail', 'Email', 'email') + '</div>' +
+        F('hfKids', 'Students (first and last names)') + '</details></div>' +
+        '<div class="hf-step"><h3><span>2</span>School</h3>' + pick('hfLoc', ['Marrickville', 'Sydenham', 'Concord', 'Auburn', 'Sylvania'].map(function (x) { return [x, x]; })) + '</div>' +
+        '<div class="hf-step"><h3><span>3</span>Why do they want to pause?</h3>' + pick('hfWhy', [['medical', 'Sick or injured', 'Up to 6 weeks is inside the terms'], ['travel', 'Going away', 'Needs approval'], ['other', 'Something else', 'Needs approval']]) +
+        '<div id="hfMed" hidden><div class="hf-2">' + F('hfCond', 'Injury or illness') + '<div>' + lab('Medical certificate', 'hfCert') + '<select id="hfCert"><option value="received">Received</option><option value="tofollow">To follow (before the hold starts)</option></select></div></div></div>' +
         '<div id="hfOth" hidden>' + F('hfOther', 'What is the reason?') + '</div>' +
         F('hfWords', 'What the family told you, in their words', 'area') + F('hfOffered', 'What you offered instead (make-up classes, watching class, a later start...)') +
-        '<label style="display:flex;gap:8px;align-items:center;margin:10px 0"><input type="checkbox" id="hfSaved"> They took the make-up classes instead, so no hold is needed (it is just recorded)</label>' +
-        '<div id="hfDates"><div style="display:grid;grid-template-columns:1fr 1fr;gap:0 12px">' + F('hfStart', 'Hold starts', 'date', ' min="' + ymd(today) + '"') + F('hfEnd', 'Back (billing restarts)', 'date', ' min="' + ymd(today) + '"') + '</div>' +
-        F('hfDebit', 'Their next payment date (from EFC)', 'date') + F('hfPrior', 'Holds they have had before (or "None")') + '</div>' +
-        F('hfNotes', 'Notes for Mark and Sarah (optional)', 'area') +
-        '<p class="note" id="hfTerms" style="margin-top:10px"></p><button type="button" class="btn" id="hfGo" style="width:auto;padding:9px 18px">Save the hold request</button> <button type="button" class="chip" id="hfX">Cancel</button><p class="msg" id="hfMsg"></p></div>';
+        '<label class="hf-ck"><input type="checkbox" id="hfSaved"> They took the make-up classes instead, so no hold is needed (it is just recorded)</label></div>' +
+        '<div class="hf-step" id="hfDates"><h3><span>4</span>Dates</h3><div class="hf-2"><div>' + F('hfStart', 'Hold starts', 'date', ' min="' + today + '"') + '<div class="chips hf-q" id="hfSq"></div></div><div>' + F('hfEnd', 'Back (billing restarts)', 'date', ' min="' + today + '"') +
+        '<div class="chips hf-q">' + [1, 2, 3, 4, 6, 8].map(function (n) { return '<button type="button" class="chip" data-wk="' + n + '">' + n + ' wk' + (n > 1 ? 's' : '') + '</button>'; }).join('') + '</div></div></div>' +
+        '<p class="hf-len" id="hfLen"></p><div class="hf-2">' + F('hfDebit', 'Their next payment date (from EFC)', 'date') + F('hfPrior', 'Holds they have had before (or "None")') + '</div></div>' +
+        '<div class="hf-step"><h3><span>5</span>Anything else</h3>' + F('hfNotes', 'Notes for Mark and Sarah (optional)', 'area') + '</div>' +
+        '<div class="hf-foot"><div id="hfTerms" class="hf-terms"></div><div><button type="button" class="btn" id="hfGo">Save the hold request</button> <button type="button" class="chip" id="hfX">Cancel</button></div><p class="msg" id="hfMsg"></p></div></div>';
       var v = function (id) { var e = $(id); return e ? String(e.value || '').trim() : ''; };
+      var setPick = function (id, val) { $(id).value = val || ''; Array.prototype.forEach.call(box.querySelectorAll('.hf-pick[data-for="' + id + '"] button'), function (b) { b.setAttribute('aria-pressed', b.dataset.v === val ? 'true' : 'false'); }); };
       var calc = function () {
         var why = v('hfWhy'), saved = $('hfSaved').checked, s0 = v('hfStart'), e0 = v('hfEnd');
         $('hfMed').hidden = why !== 'medical'; $('hfOth').hidden = why !== 'other'; $('hfDates').hidden = saved;
-        var wks = s0 && e0 ? Math.round((new Date(e0) - new Date(s0)) / 864e5 / 7 * 10) / 10 : 0, meets = why === 'medical' && wks > 0 && wks <= 6;
+        var wks = s0 && e0 ? Math.round((parse(e0) - parse(s0)) / 864e5 / 7 * 10) / 10 : 0, meets = why === 'medical' && wks > 0 && wks <= 6;
         var why2 = why === 'travel' ? 'going away is not a freeze under the terms' : why === 'other' ? 'only injury or illness is a freeze under the terms' : why === 'medical' && wks > 6 ? wks + ' weeks is over the 6-week cap in the terms' : '';
-        $('hfTerms').innerHTML = saved ? 'This is only recorded. Nothing is sent to the family.' : !why || !wks ? '' : meets ? '<b>Inside the terms</b> (' + wks + ' weeks). The family is emailed the hold agreement to sign straight away.' : '<b>Outside the terms</b>: ' + esc(why2) + '. It goes for approval first; the family is emailed once it is approved.';
+        Array.prototype.forEach.call(box.querySelectorAll('[data-wk]'), function (b) { b.setAttribute('aria-pressed', s0 && e0 === addD(s0, 7 * b.dataset.wk) ? 'true' : 'false'); });
+        Array.prototype.forEach.call(box.querySelectorAll('[data-sd]'), function (b) { b.setAttribute('aria-pressed', s0 === b.dataset.sd ? 'true' : 'false'); });
+        $('hfLen').innerHTML = s0 && e0 ? (wks > 0 ? '<b>' + wks + ' week' + (wks === 1 ? '' : 's') + '</b>: paused from ' + esc(nice(s0)) + ', back and billing restarts ' + esc(nice(e0)) + '.' : '<span style="color:var(--err)">The hold must end after it starts.</span>') : '';
+        var t = $('hfTerms'); t.className = 'hf-terms' + (saved ? '' : !why || !wks ? '' : meets ? ' in' : ' out');
+        t.innerHTML = saved ? 'This is only recorded. Nothing is sent to the family.' : !why || !wks ? 'Choose the reason and dates to see whether this is inside the terms.' : meets ? '<b>Inside the terms</b> (' + wks + ' weeks). The family is emailed the hold agreement to sign straight away.' : '<b>Outside the terms</b>: ' + esc(why2) + '. It goes to Mark or Sarah to approve first; the family is emailed once it is approved.';
         return { wks: wks, meets: meets, why2: why2 };
       };
-      ['hfWhy', 'hfStart', 'hfEnd', 'hfSaved'].forEach(function (id) { $(id).onchange = calc; }); calc();
+      var startQuick = function () { var o = [[today, 'Today']], d = new Date(); d.setDate(d.getDate() + ((8 - d.getDay()) % 7 || 7)); o.push([ymd(d), 'Next Mon']); if (v('hfDebit') && v('hfDebit') >= today) o.push([v('hfDebit'), 'Next payment']);
+        $('hfSq').innerHTML = o.map(function (x) { return '<button type="button" class="chip" data-sd="' + x[0] + '">' + x[1] + '</button>'; }).join(''); calc(); };
+      var kidsText = function () { $('hfKids').value = HF.kids.filter(function (k) { return k.on; }).map(function (k) { return k.name; }).join(', '); };
+      var drawFam = function () { var f = HF.fam, el = $('hfFam'); if (!f) { el.innerHTML = ''; return; }
+        var recent = (f.prior || []).filter(function (p) { return p.end && p.end >= addD(today, -365); });
+        el.innerHTML = '<div class="hf-fam"><div class="hf-fh"><b>' + esc((f.first + ' ' + f.last).trim() || 'No parent name in EFC') + '</b><span class="chip">' + esc(f.school) + '</span></div>' +
+          '<p class="tsum">' + esc(f.mobile || 'no mobile') + ' · ' + esc(f.email || 'no email') + (f.nextInvoice ? ' · next payment ' + esc(nice(f.nextInvoice)) + (f.nextAmount ? ' ($' + esc(f.nextAmount) + ')' : '') : ' · no payment due in EFC') + (f.overdue ? ' · <b style="color:var(--err)">$' + esc(f.overdue) + ' overdue</b>' : '') + '</p>' +
+          '<p class="hf-l" style="margin-top:8px">Who is going on hold?</p><div class="chips">' + HF.kids.map(function (k, i) { return '<button type="button" class="chip" data-kid="' + i + '" aria-pressed="' + k.on + '">' + esc(k.name) + (k.groups ? ' <small>' + esc(k.groups) + '</small>' : '') + '</button>'; }).join('') + '</div>' +
+          (recent.length ? '<p class="hf-warn">Earlier hold' + (recent.length > 1 ? 's' : '') + ' in the last year: ' + recent.map(function (p) { return esc(p.id) + ' ' + esc(nice(p.start)) + ' to ' + esc(nice(p.end)) + (p.weeks ? ' (' + esc(p.weeks) + ' wks)' : ''); }).join('; ') + '</p>' : '') +
+          '<button type="button" class="chip" id="hfClear" style="margin-top:8px">Not them: search again</button></div>';
+        Array.prototype.forEach.call(el.querySelectorAll('[data-kid]'), function (b) { b.onclick = function () { var k = HF.kids[+b.dataset.kid]; k.on = !k.on; b.setAttribute('aria-pressed', k.on); kidsText(); }; });
+        $('hfClear').onclick = function () { HF.fam = null; drawFam(); $('hfFind').value = ''; $('hfFind').focus(); };
+      };
+      var useFam = function (f) { HF.fam = f; HF.kids = f.students.map(function (k) { return { name: k.name, groups: k.groups, on: f.students.some(function (x) { return x.picked; }) && f.students.length > 1 ? !!k.picked : true }; });
+        $('hfFirst').value = f.first; $('hfLast').value = f.last; $('hfMobile').value = f.mobile; $('hfEmail').value = f.email; kidsText();
+        if (f.school) setPick('hfLoc', f.school); if (f.nextInvoice) $('hfDebit').value = f.nextInvoice;
+        $('hfPrior').value = f.prior && f.prior.length ? f.prior.map(function (p) { return p.id + ': ' + nice(p.start) + ' to ' + nice(p.end) + (p.weeks ? ' (' + p.weeks + ' weeks)' : ''); }).join('; ') : 'None';
+        $('hfRes').innerHTML = ''; $('hfMan').open = false; $('hfMan').querySelector('summary').textContent = 'Family details (from EFC, tap to change)'; drawFam(); startQuick(); };
+      var seq = 0, find = function (q, auto) { var my = ++seq, m = $('hfFindMsg'); if (q.length < 3) { $('hfRes').innerHTML = ''; return; } m.textContent = 'Looking in EFC...';
+        hubAct({ kind: 'holdefc', q: q }).then(function (r) { if (my !== seq) return;
+          if (!r || !r.ok) { m.textContent = (r && r.error) || 'Could not look in EFC. Fill in the family by hand.'; $('hfMan').open = true; return; }
+          var it = r.items || []; m.textContent = it.length ? 'From EFC' + (r.at ? ', updated ' + new Date(r.at).toLocaleString('en-AU', { weekday: 'short', hour: 'numeric', minute: '2-digit' }) : '') + '. Tap the family.' : 'No one in EFC matches. Check the spelling, or fill the family in by hand.';
+          if (auto && it.length === 1) { useFam(it[0]); m.textContent = 'Filled in from EFC.'; return; }
+          $('hfRes').innerHTML = it.map(function (f, i) { return '<button type="button" class="hf-r" data-r="' + i + '"><b>' + esc((f.first + ' ' + f.last).trim() || '(no parent name)') + '</b> <span class="tsum">' + esc(f.schools.join(', ')) + ' · ' + esc(f.mobile || 'no mobile') + '</span><br>' + esc(f.students.map(function (k) { return k.name; }).join(', ')) + '</button>'; }).join('');
+          Array.prototype.forEach.call($('hfRes').querySelectorAll('[data-r]'), function (b) { b.onclick = function () { useFam(it[+b.dataset.r]); m.textContent = 'Filled in from EFC. Check the details below.'; }; });
+        }); };
+      var ft; $('hfFind').oninput = function () { clearTimeout(ft); var q = v('hfFind'); ft = setTimeout(function () { find(q); }, /^https?:|AU-\d/i.test(q) ? 0 : 350); };
+      Array.prototype.forEach.call(box.querySelectorAll('.hf-pick button'), function (b) { b.onclick = function () { setPick(b.parentNode.dataset.for, b.dataset.v); calc(); }; });
+      box.addEventListener('click', function (e) { var w = e.target.closest('[data-wk]'), sd = e.target.closest('[data-sd]');
+        if (sd) { $('hfStart').value = sd.dataset.sd; calc(); }
+        if (w) { if (!v('hfStart')) $('hfStart').value = today; $('hfEnd').value = addD(v('hfStart'), 7 * w.dataset.wk); calc(); } });
+      ['hfStart', 'hfEnd', 'hfSaved'].forEach(function (id) { $(id).onchange = calc; }); $('hfDebit').onchange = startQuick;
+      if (pre.hfLoc) setPick('hfLoc', pre.hfLoc); startQuick();
+      if (pre.hfMobile) { $('hfFind').value = pre.hfMobile; find(pre.hfMobile, true); } else setTimeout(function () { try { $('hfFind').focus(); } catch (e) {} }, 50);
       $('hfX').onclick = function () { box.innerHTML = ''; };
       $('hfGo').onclick = function () {
         var c = calc(), m = $('hfMsg'), saved = $('hfSaved').checked; m.className = 'msg err';
-        if (!v('hfFirst') || !v('hfLast')) { m.textContent = 'Add the parent\'s name.'; return; }
-        if (v('hfMobile').replace(/\D/g, '').length < 9) { m.textContent = 'Add their mobile.'; return; }
-        if (!v('hfKids')) { m.textContent = 'Add the students.'; return; }
-        if (!v('hfWhy')) { m.textContent = 'Choose why they want to pause.'; return; }
-        if (v('hfWords').length < 5) { m.textContent = 'Add what the family told you.'; return; }
-        if (!saved && (!c.wks || c.wks <= 0)) { m.textContent = 'Check the dates: the hold must end after it starts.'; return; }
-        if (!saved && !/@/.test(v('hfEmail'))) { m.textContent = 'Add their email: the agreement is emailed to them to sign.'; return; }
+        var need = function (t, open) { m.textContent = t; if (open) $('hfMan').open = true; };
+        if (!v('hfFirst') || !v('hfLast')) return need('Add the parent\'s name.', 1);
+        if (v('hfMobile').replace(/\D/g, '').length < 9) return need('Add their mobile.', 1);
+        if (!v('hfKids')) return need(HF.fam ? 'Tap at least one student.' : 'Add the students.', !HF.fam);
+        if (!v('hfLoc')) return need('Choose the school.');
+        if (!v('hfWhy')) return need('Choose why they want to pause.');
+        if (v('hfWords').length < 5) return need('Add what the family told you.');
+        if (!saved && (!c.wks || c.wks <= 0)) return need('Check the dates: the hold must end after it starts.');
+        if (!saved && !/@/.test(v('hfEmail'))) return need('Add their email: the agreement is emailed to them to sign.', 1);
         $('hfGo').disabled = true; m.className = 'msg'; m.textContent = 'Saving...';
         hubAct({ kind: 'holdnew', first: v('hfFirst'), last: v('hfLast'), mobile: v('hfMobile'), email: v('hfEmail'), students: v('hfKids'), location: v('hfLoc'), reason: v('hfWhy'),
           condition: v('hfWhy') === 'medical' ? v('hfCond') : '', other: v('hfWhy') === 'other' ? v('hfOther') : '', certificate: v('hfWhy') === 'medical' ? v('hfCert') : '',
@@ -3387,7 +3453,7 @@
       var READ = { myday: 1, mywork: 1, approvals: 1, nmlist: 1, abslist: 1, chaselist: 1, cxlist: 1, cxsent: 1, followups: 1, holdlist: 1, reqlist: 1, replylist: 1, reflist: 1, stocklist: 1, pvlist: 1,
         printreq: 1, hubreq: 1, check: 1, shifts: 1, failpay: 1, absvideo: 1, liveatt: 1, partyhub: 1, camphub: 1, links: 1, ihub: 1, epblist: 1, payroster: 1, payweek: 1, payleave: 1, paycover: 1, paystaff: 1,
         gradelist: 1, efcchecks: 1, efclive: 1, efcuse: 1, trialopts: 1, todo: 1, upcoming: 1, stars: 1, staff: 1, ppf: 1, skills: 1, myavail: 1, evcal: 1, mgmt: 1, mgmtpeople: 1, ytd: 1, retention: 1, moves: 1, upd: 1, promo: 1, ionb: 1, partners: 1, winback: 1, shopsales: 1, help: 1, curr: 1 }; // 9 Dec 2026: promotions, onboarding, partners, win-back, sales, help and curriculum open from this device's copy at once
-      var LOOK = { famsearch: 1, family: 1, stucard: 1, stuinfo: 1, ghlcid: 1, trialslots: 1, trialinfo: 1, trialinfoev: 1, cxlookup: 1, reqhistory: 1, myaccess: 1, whoami: 1, help: 1, clog: 1, docopen: 1, efcatt: 1, camplink: 1, epbtoken: 1, reclast: 1, gcget: 1, gcwho: 1, execget: 1 };
+      var LOOK = { holdefc: 1, famsearch: 1, family: 1, stucard: 1, stuinfo: 1, ghlcid: 1, trialslots: 1, trialinfo: 1, trialinfoev: 1, cxlookup: 1, reqhistory: 1, myaccess: 1, whoami: 1, help: 1, clog: 1, docopen: 1, efcatt: 1, camplink: 1, epbtoken: 1, reclast: 1, gcget: 1, gcwho: 1, execget: 1 };
       var READ_ACTS = { list: 1, me: 1, mine: 1, cal: 1, queue: 1, get: 1, cfg: 1, day: 1 }, FILTERS = { kind: 1, loc: 1, date: 1, view: 1, week: 1, school: 1, type: 1, month: 1, period: 1, mon: 1, days: 1, from: 1, fresh: 1 };
       var PFX = 'osswr:', MAXAGE = 14 * 3600e3, QUIET = 15000;
       var who = function () { return String((DJ && DJ.me && DJ.me.name) || (window.AMA_HUB_USER || {}).name || '').toLowerCase(); };
