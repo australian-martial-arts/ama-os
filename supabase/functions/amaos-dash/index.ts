@@ -734,6 +734,15 @@ Deno.serve(async (req) => {
       await askHubToCopy(me.name);
       return json({ ok: true, flow, owner: on ? "amaos" : "hub", flags });
     }
+    if (b.act === "ghlmeta") { // 11 Dec 2026: Mark or Tate: GHL workflow and custom field names (no family data), for rebuilding the joining form in AMA OS
+      if (!["mark", "tate"].includes(me.first)) return json({ ok: false, error: "Mark or Tate only." });
+      const { ghl } = await import("../_shared/ghl.ts");
+      const wf = await ghl("/workflows/", { locationId: "mJHWOMMUzCTf7U6UVESA" }).catch((e) => ({ error: String(e) }));
+      const cf = await ghl("/locations/mJHWOMMUzCTf7U6UVESA/customFields").catch((e) => ({ error: String(e) }));
+      const fm = await ghl("/forms/", { locationId: "mJHWOMMUzCTf7U6UVESA", limit: 50 }).catch((e) => ({ error: String(e) }));
+      return json({ ok: true, workflows: ((wf as { workflows?: Record<string, unknown>[] }).workflows ?? wf), forms: ((fm as { forms?: Record<string, unknown>[] }).forms ?? fm),
+        fields: (((cf as { customFields?: Record<string, unknown>[] }).customFields) ?? []).map((f) => ({ id: f.id, name: f.name, key: f.fieldKey, type: f.dataType, opts: f.picklistOptions ?? f.options ?? null })) });
+    }
     if (b.act === "agreement") { // 11 Dec 2026: a signed agreement made by AMA OS's signing page (10-minute link)
       const p = String((b as { path?: string }).path ?? "").replace(/^amaos:/, ""); if (!/^[a-z]+\/[A-Za-z0-9-]+\.pdf$/.test(p)) return json({ ok: false, error: "Not found" });
       const HF = await import("../_shared/holdflow.ts"); const url = await HF.pdfLink(p); return json(url ? { ok: true, url } : { ok: false, error: "Not found" });
