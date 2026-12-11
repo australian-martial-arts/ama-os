@@ -580,7 +580,7 @@ Deno.serve(async (req) => {
       return json({ ok: true, hours: hrs, rows, recent, fixes });
     }
     if (b.act === "email") { // 10 Dec 2026 (Mark): the info@ inbox in AMA OS, for front desk and management
-      if (!(HUB_PREVIEW.includes(me.first) || ["owner", "full", "admin", "junior"].includes(String(me.role)))) return json({ ok: false, error: "Email is for the front desk and management." }, 403);
+      if (!(HUB_PREVIEW.includes(me.first) || can(me, "s.email"))) return json({ ok: false, error: "Email isn't switched on for you. Ask Mark (Staff access: Email)." }, 403); // 11 Dec 2026 (Tate): a Staff access permission now
       tag = "email"; const G = await import("../_shared/gmail.ts");
       const er = await G.gmail({ name: me.name, first: me.first, role: String(me.role) }, b as unknown as Record<string, unknown>) as Record<string, unknown>;
       if (er && er.hub) await askHubToCopy(me.name); // a request logged from an email goes to the hub's Requests received at once

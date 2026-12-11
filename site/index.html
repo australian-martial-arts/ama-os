@@ -105,6 +105,55 @@
     #famWrap .fx-clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; } #famWrap .fx-clamp.open { display: block; -webkit-line-clamp: unset; }
     #famWrap .fx-need { margin-top: 16px; border-color: var(--gold) !important; } #famWrap .fx-need-row { padding: 6px 0; border-top: 1px solid var(--line); font-size: 14px; } #famWrap .fx-need-row .fw-area { font-weight: 700; margin-right: 6px; color: var(--gold-ink, #8a6d00) !important; }
     #famWrap .fx-filt { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; } #famWrap .fx-more { margin-top: 8px; }
+    .fr-v2 { align-items: center; } .fr-v2 .fr-b { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; } .fr-v2 mark { background: var(--warn-bg); color: inherit; border-radius: 3px; padding: 0 1px; }
+    .fr-v2 .fr-kids { display: flex; flex-wrap: wrap; gap: 4px; } .fr-v2 .fr-kids i { font-style: normal; font-size: 12.5px; padding: 1px 8px; border-radius: 99px; background: var(--panel-2); border: 1px solid var(--line); color: var(--ink-2); }
+    .fr-v2 .fr-tag { flex: none; font-size: 11.5px; font-weight: 700; padding: 2px 9px; border-radius: 99px; border: 1px solid var(--line-2); color: var(--ink-3); }
+    .fr-v2 .fr-tag.mem { background: #e5f4ea; border-color: #b9dfc6; color: #14592d; } :root[data-theme="dark"] .fr-v2 .fr-tag.mem { background: #16301f; border-color: #24503a; color: #9be7a8; }
+    /* 11 Dec 2026 (Tate): the family page, redone (famLayout) */
+    #famWrap .fv { display: flex; flex-direction: column; gap: 14px; margin-top: 4px; }
+    #famWrap .fv-hero { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; align-items: start; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 18px; }
+    #famWrap .fv-av { width: 60px; height: 60px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 800; font-size: 22px; grid-row: span 2; }
+    #famWrap .fv-who h2 { margin: 0; font-size: 26px; line-height: 1.15; letter-spacing: -.01em; }
+    #famWrap .fv-also { margin: 3px 0 0; color: var(--ink-3); font-size: 13.5px; }
+    #famWrap .fv-meta { margin: 6px 0 0; display: flex; flex-wrap: wrap; gap: 4px 8px; font-size: 14.5px; color: var(--ink-2); } #famWrap .fv-meta i { color: var(--ink-3); font-style: normal; }
+    #famWrap .fv-meta a { color: var(--ink-2); text-decoration: none; border-bottom: 1px dotted var(--line-2); } #famWrap .fv-meta a:hover { color: var(--green); }
+    #famWrap .fv-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    #famWrap .fv-chip { font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 99px; background: var(--panel-2); border: 1px solid var(--line-2); color: var(--ink-2); white-space: nowrap; }
+    #famWrap .fv-chip.fvc-mem { background: #e5f4ea; border-color: #b9dfc6; color: #14592d; } #famWrap .fv-chip.fvc-trial { background: #fff6cc; border-color: #f1dc8a; color: #7a5d00; }
+    #famWrap .fv-chip.fvc-hold { background: #efe9ff; border-color: #d6cbff; color: #4b2fa8; } #famWrap .fv-chip.fvc-cx { background: #fdecea; border-color: #f3c0b9; color: #a3271a; }
+    #famWrap .fv-chip.fvc-saved { background: #e5f4ea; border-color: #b9dfc6; color: #14592d; } #famWrap .fv-chip.fvc-id { font-weight: 600; font-variant-numeric: tabular-nums; }
+    :root[data-theme="dark"] #famWrap .fv-chip.fvc-mem, :root[data-theme="dark"] #famWrap .fv-chip.fvc-saved { background: #16301f; border-color: #24503a; color: #9be7a8; }
+    :root[data-theme="dark"] #famWrap .fv-chip.fvc-trial { background: #3a3212; border-color: #5a4a12; color: #ffd200; } :root[data-theme="dark"] #famWrap .fv-chip.fvc-hold { background: #2b2340; border-color: #43376a; color: #cdbcff; }
+    :root[data-theme="dark"] #famWrap .fv-chip.fvc-cx { background: #3a1d17; border-color: #5b2a22; color: #ffb4a8; }
+    #famWrap .fv-contact { grid-column: 2; display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+    #famWrap .fv-btn { display: inline-flex; align-items: center; min-height: 38px; padding: 0 16px; border-radius: 10px; border: 1px solid var(--line-2); background: var(--panel-2); color: var(--ink) !important; font-weight: 600; font-size: 14px; text-decoration: none; }
+    #famWrap .fv-btn.go { background: var(--green); border-color: var(--green); color: #fff !important; } #famWrap .fv-btn:hover { border-color: var(--green); }
+    #famWrap .fv-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+    #famWrap .fv-tile { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; min-width: 0; }
+    #famWrap .fv-tile small { display: block; color: var(--ink-3); font-size: 12px; font-weight: 600; } #famWrap .fv-tile b { display: block; font-size: 17px; margin-top: 2px; }
+    #famWrap .fv-tile span { display: block; color: var(--ink-3); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #famWrap .fv-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+    #famWrap .fv-act { display: inline-flex; align-items: center; min-height: 38px; padding: 0 14px; border-radius: 10px; border: 1px dashed var(--line-2); background: transparent; color: var(--ink-2) !important; font-weight: 600; font-size: 13.5px; text-decoration: none; }
+    #famWrap .fv-act:hover { border-style: solid; border-color: var(--ink-3); color: var(--ink) !important; }
+    #famWrap .fv-tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); overflow-x: auto; position: sticky; top: 0; z-index: 2; background: var(--bg); scrollbar-width: none; }
+    #famWrap .fv-tabs button { border: 0; background: none; padding: 10px 14px; font-weight: 600; color: var(--ink-3); border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; }
+    #famWrap .fv-tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--green); }
+    #famWrap .fv-tabs em { font-style: normal; font-size: 12px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 99px; padding: 0 7px; margin-left: 4px; color: var(--ink-3); }
+    #famWrap .fv-p { display: flex; flex-direction: column; gap: 14px; } #famWrap .fv-p > * { margin-top: 0 !important; margin-bottom: 0 !important; }
+    #famWrap .fv-card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; }
+    #famWrap .fv-card h3 { margin: 0 0 10px; font-size: 13px; font-weight: 700; color: var(--ink-3); }
+    #famWrap .fv-next .fx-next { margin: 0; } #famWrap .fv-next .fx-next b { display: block; margin-bottom: 2px; } #famWrap .fv-chip { display: inline-block; }
+    #famWrap .fv-p > .fw-card, #famWrap .fv-p > .fx-note { padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); }
+    #famWrap .fv-btn { white-space: nowrap; } #famWrap .fv-next .fx-acts { margin-top: 10px; }
+    #famWrap .fv-kgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
+    #famWrap .fv-kid { display: flex; gap: 12px; align-items: flex-start; border: 1px solid var(--line); border-left: 5px solid var(--belt); border-radius: 12px; padding: 10px 12px; background: var(--panel-2); min-width: 0; }
+    #famWrap .fv-kid b { font-size: 15.5px; } #famWrap .fv-kid small { color: var(--ink-3); } #famWrap .fv-kid p { margin: 2px 0 0; font-size: 13.5px; }
+    #famWrap .fv-kid .ama-ph { flex: none; } #famWrap .fv-dim { color: var(--ink-3); } #famWrap .fv-cold { color: var(--err); font-weight: 600; }
+    #famWrap .fv .fw-card { border-radius: 14px; } #famWrap .fv .fw-ev { padding: 10px 0; }
+    #famWrap .fv .fam-form { margin: 0 !important; }
+    @media (max-width: 640px) { #famWrap .fv-hero { grid-template-columns: 1fr; padding: 14px; } #famWrap .fv-av { width: 48px; height: 48px; font-size: 18px; grid-row: auto; }
+      #famWrap .fv-contact { grid-column: 1; } #famWrap .fv-contact .fv-btn { flex: 1 1 auto; justify-content: center; padding: 0 10px; } #famWrap .fv-who h2 { font-size: 22px; }
+      #famWrap .fv-tiles { grid-template-columns: 1fr 1fr; } #famWrap .fv-tabs button { padding: 10px 10px; } }
     @media (min-width: 1100px) { #famWrap .fw-grid > div:first-child { flex: 1 1 420px !important; } #famWrap .fw-grid > .fw-card:last-child { flex: 1.4 1 520px !important; } }
     #famWrap:not(.fw-page) { background: var(--bg) !important; color: var(--ink); } /* 9 Dec 2026 (Mark): the family card opened over a screen uses AMA OS colours (light or dark), not the hub's black */
     .sd-find { padding: 0 12px 6px; } .sd-find input { width: 100%; padding: 8px 10px; border-radius: 9px; font-size: 13px; }
@@ -616,7 +665,7 @@
       staffcfg: { l: 'Staff settings', fn: 'AMA_STAFFCFG_OPEN', can: isMgmt }, partners: { l: 'Partners', fn: 'AMA_PARTNERS_OPEN', can: isMgmt }, pno: { l: 'Parents\' Night Out', fn: 'AMA_PNO_OPEN', can: isMgmt }, cgd: { l: 'Christmas grading day', fn: 'AMA_CGD_OPEN', can: isMgmt },
       updates: { l: 'Staff updates', fn: 'AMA_UPD_OPEN', can: function () { return perm('updates'); } }, moves: { l: 'Upgrades and downgrades', fn: 'AMA_MOVES_OPEN', can: function () { return perm('moves'); } },
       gnums: { l: 'Grading numbers', fn: 'AMA_GNUMS_OPEN', can: isMgmt }, family: { l: 'Find a family', os: 'find' },
-      stars: { l: 'AMA Stars', h: '', os2: 'stars', can: isMgmt }, mhub: { l: 'Member Hub', h: '', fn: 'AMA_MHUB_OPEN', can: isMgmt }, conns: { l: 'Connections', os: 'conns', can: isMgmt }, access: { l: 'Staff access', os: 'access' }, replace: { l: 'Replacements', os: 'replace' }, ckadmin: { l: 'Check-in tablets', os: 'ckadmin' }, mhadmin: { l: 'Member Hub admin', os: 'mhadmin' }, email: { l: 'Email', os: 'email', n: 'email', can: function () { var n = String((ME && ME.name) || ''); return /^(mark|tate)\b/i.test(n) || (EMAIL_ALL && ME && /^(owner|full|admin|junior)$/.test(String(ME.role || ''))); } }, speed: { l: 'Speed check', os: 'speed', can: function () { return /^(mark|tate)\b/i.test(String((ME && ME.name) || '')); } }, emtpl: { l: 'Email templates', os: 'emtpl', can: function () { return /^(mark|tate|sarah|hakan|busra|ridvan)\b/i.test(String((ME && ME.name) || '')); } }, smsf: { l: 'SMS features', os: 'smsf', can: function () { return /^(mark|tate|sarah|hakan|busra|ridvan)\b/i.test(String((ME && ME.name) || '')); } }, review: { l: 'Staff reviews (preview)', os: 'review', can: function () { return /^(mark|tate|sarah)\b/i.test(String((ME && ME.name) || '')); } }, onb: { l: 'Staff onboarding (preview)', os: 'onb', can: function () { return /^(mark|tate)\b/i.test(String((ME && ME.name) || '')) || perm('s.onb'); } }, curr: { l: 'Curriculum (preview)', os: 'curr', can: function () { return /^(mark|tate)\b/i.test(String((ME && ME.name) || '')) || perm('s.curr'); } }, control: { l: 'Control (screens)', os: 'control' }, autos: { l: 'Automations', os: 'autos', can: isMgmt }
+      stars: { l: 'AMA Stars', h: '', os2: 'stars', can: isMgmt }, mhub: { l: 'Member Hub', h: '', fn: 'AMA_MHUB_OPEN', can: isMgmt }, conns: { l: 'Connections', os: 'conns', can: isMgmt }, access: { l: 'Staff access', os: 'access' }, replace: { l: 'Replacements', os: 'replace' }, ckadmin: { l: 'Check-in tablets', os: 'ckadmin' }, mhadmin: { l: 'Member Hub admin', os: 'mhadmin' }, email: { l: 'Email', os: 'email', n: 'email', can: function () { var n = String((ME && ME.name) || ''); return /^(mark|tate)\b/i.test(n) || perm('s.email'); } }, speed: { l: 'Speed check', os: 'speed', can: function () { return /^(mark|tate)\b/i.test(String((ME && ME.name) || '')); } }, emtpl: { l: 'Email templates', os: 'emtpl', can: function () { return /^(mark|tate|sarah|hakan|busra|ridvan)\b/i.test(String((ME && ME.name) || '')); } }, smsf: { l: 'SMS features', os: 'smsf', can: function () { return /^(mark|tate|sarah|hakan|busra|ridvan)\b/i.test(String((ME && ME.name) || '')); } }, review: { l: 'Staff reviews (preview)', os: 'review', can: function () { return /^(mark|tate|sarah)\b/i.test(String((ME && ME.name) || '')); } }, onb: { l: 'Staff onboarding (preview)', os: 'onb', can: function () { return /^(mark|tate)\b/i.test(String((ME && ME.name) || '')) || perm('s.onb'); } }, curr: { l: 'Curriculum (preview)', os: 'curr', can: function () { return /^(mark|tate)\b/i.test(String((ME && ME.name) || '')) || perm('s.curr'); } }, control: { l: 'Control (screens)', os: 'control' }, autos: { l: 'Automations', os: 'autos', can: isMgmt }
     };
     /* 8 Dec 2026 (Tate): the menu, in the same groups as the screen permissions (SCREENS in _shared/amaos.ts). A '-' entry is a small sub-heading.
        Links open other systems in a new tab and sit as a row at the bottom. */
@@ -4106,8 +4155,17 @@
       if (!FAM.items) { out.innerHTML = '<p class="note">Search by student, parent, mobile or email in the bar at the top. Families show as you type.</p>'; return; }
       if (FAM.err) { out.innerHTML = '<p class="msg err">' + esc(FAM.err) + '</p>'; return; }
       out.innerHTML = '<p class="tsum">' + FAM.items.length + ' famil' + (FAM.items.length === 1 ? 'y' : 'ies') + ' for \u201c' + esc(FAM.q) + '\u201d</p>' + (FAM.items.length ? '<div class="fr-list">' + FAM.items.map(function (f) {
+        if (famV2On()) return famCardV2(f);
         return '<button type="button" class="fr-i" data-fk="' + esc(f.key) + '"><span class="cph-av" style="background:' + cphHue(f.title || '') + '">' + esc(cphIni(f.title || '?')) + '</span><span><b>' + esc(f.title) + '</b><small>' + esc(famSub(f)) + '</small></span><em>&#8250;</em></button>'; }).join('') + '</div>' + (FAM.hub ? '' : '<p class="tsum" style="margin-top:12px">From AMA OS\u2019s EFC copy and the trial bookings. Not here? ' + famHubBtn().replace('class="fd-all"', 'class="link"') + '</p>')
         : '<p class="note">No family in the EFC copy or trial bookings. Try part of the surname, the mobile, or a student\u2019s first name.</p>' + famHubBtn().replace('class="fd-all"', 'class="btn"')); }
+    /* 11 Dec 2026 (Tate): search results as cards: the parent, each child, school, mobile, where they were found; the search words in bold */
+    function famHi(t) { var s = esc(t), w = String(FAM.q || '').trim().split(/\s+/).filter(function (x) { return x.length > 1 && !/^\d+$/.test(x); });
+      w.forEach(function (x) { s = s.replace(new RegExp('(' + esc(x).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'ig'), '<mark>$1</mark>'); }); return s; }
+    function famCardV2(f) { var src = (f.srcs || []), mem = src.indexOf('efcparent') > -1 || src.indexOf('enrol') > -1 || src.indexOf('grading') > -1;
+      return '<button type="button" class="fr-i fr-v2" data-fk="' + esc(f.key) + '"><span class="cph-av" style="background:' + cphHue(f.title || '') + '">' + esc(cphIni(f.title || '?')) + '</span><span class="fr-b"><b>' + famHi(f.title || 'Family') + '</b>' +
+        (f.kids && f.kids.length ? '<span class="fr-kids">' + f.kids.slice(0, 5).map(function (k) { return '<i>' + famHi(k) + '</i>'; }).join('') + (f.kids.length > 5 ? '<i>+' + (f.kids.length - 5) + '</i>' : '') + '</span>' : '') +
+        '<small>' + esc([f.school, f.mobile || 'no mobile on file'].filter(Boolean).join(' \u00b7 ')) + '</small></span>' +
+        '<span class="fr-tag ' + (mem ? 'mem' : 'tri') + '">' + esc(mem ? 'Member' : (FAM_SRC[src[0]] || 'Lead')) + '</span><em>&#8250;</em></button>'; }
     function famOpen(key, quiet) { if (!key) return; FAM.key = key; FAM.t0 = performance.now(); FAM.t0k = key; var out = $('findOut');
       if (!FAM.show) { out.innerHTML = '<p class="note">Loading the family\u2026</p>'; var tries = 0, t = setInterval(function () { if (FAM.show) { clearInterval(t); famOpen(key); } else if (++tries > 40) { clearInterval(t); out.innerHTML = '<p class="msg err">The family card could not load. Reload and try again.</p>'; } }, 250); return; }
       FAM.show(key); var w = document.getElementById('famWrap'); if (!w) return;
@@ -4174,8 +4232,97 @@
           c.querySelector('.fw-lab').insertAdjacentElement('afterend', bar); c.appendChild(more); draw();
         }
       });
-      [famEmails, famRec, famMemberOnly, famChange, famHoldBtn, famCxBtn].forEach(function (fn) { try { fn(f, b); } catch (e) { try { console.log('family add-on: ' + e); } catch (e2) {} } }); setTimeout(function () { var x = b.querySelector('.fx-rec'), c = b.querySelector('.fx-chg'); if (x && c && c.parentNode && x.previousSibling !== c.parentNode) c.parentNode.parentNode.insertBefore(x, c.parentNode.nextSibling); }, 900);
+      [famEmails, famRec, famMemberOnly, famChange, famHoldBtn, famCxBtn].forEach(function (fn) { try { fn(f, b); } catch (e) { try { console.log('family add-on: ' + e); } catch (e2) {} } }); setTimeout(function () { var x = b.querySelector('.fx-rec'), c = b.querySelector('.fx-chg'); if (!b.querySelector('.fv') && x && c && c.parentNode && x.previousSibling !== c.parentNode) c.parentNode.parentNode.insertBefore(x, c.parentNode.nextSibling); }, 900);
+      try { famLayout(f, b); } catch (e) { try { console.log('family layout: ' + e); } catch (e2) {} }
     }
+    /* 11 Dec 2026 (Tate): the family page, redone. A clear header (who, school, status, how to reach them), the quick facts, the actions
+       (hold, cancel, change) in one place, then tabs: Overview, History, Messages, Attendance, Documents. Every hub add-on keeps working:
+       their boxes are moved into the tabs, not redrawn. Preview first (Mark's rule): FAMV2_PREVIEW only; for all staff set FAMV2_ALL true. */
+    var FAMV2_ALL = false, FAMV2_PREVIEW = ['mark', 'tate'];
+    function famV2On() { return !!(ME && (FAMV2_ALL || FAMV2_PREVIEW.indexOf(ME.first) >= 0)); }
+    var FV_MON = { Jan: 0, Feb: 1, Mar: 2, Apr: 3, May: 4, Jun: 5, Jul: 6, Aug: 7, Sep: 8, Oct: 9, Nov: 10, Dec: 11 };
+    function fvDt(t) { t = String(t || ''); var m = /(\d{1,2}) ([A-Z][a-z]{2})[a-z]* (\d{4})/.exec(t); if (m) return new Date(+m[3], FV_MON[m[2]], +m[1]).getTime();
+      m = /(\d{4})-(\d\d)-(\d\d)/.exec(t); if (m) return new Date(+m[1], +m[2] - 1, +m[3]).getTime(); m = /(\d{1,2})\/(\d{1,2})\/(\d{2,4})/.exec(t); if (m) return new Date(+m[3] < 100 ? 2000 + +m[3] : +m[3], +m[2] - 1, +m[1]).getTime(); return 0; }
+    function fvAgo(ms) { if (!ms) return ''; var d = Math.round((Date.now() - ms) / 864e5); return d <= 0 ? 'today' : d === 1 ? 'yesterday' : d < 14 ? d + ' days ago' : d < 60 ? Math.round(d / 7) + ' weeks ago' : d < 730 ? Math.round(d / 30.4) + ' months ago' : Math.round(d / 365) + ' years ago'; }
+    function fvBelt(b) { b = String(b || '').toLowerCase(); var C = [['black', '#111'], ['brown', '#7a4a21'], ['red', '#c0392b'], ['purple', '#7d3cff'], ['blue', '#2563eb'], ['green', '#1B7A3D'], ['orange', '#f08a24'], ['yellow', '#f5c400'], ['grey', '#8a8f8c'], ['gray', '#8a8f8c'], ['white', '#e9ecea']];
+      for (var i = 0; i < C.length; i++) if (b.indexOf(C[i][0]) > -1) return C[i][1]; return 'var(--line-2)'; }
+    function fvStatus(f) { var now = Date.now(), out = [], kids = f.students || [], mem = kids.some(function (x) { return !x.trial && (x.belt || x.pkg || x.joined || x.program || x.last); });
+      var seen = {};
+      (f.events || []).forEach(function (e) { if (!e.t || now - e.t > 120 * 864e5) return; var st = ((/\(([^)]+)\)/.exec(e.text || '') || [])[1] || '');
+        if (e.area === 'Hold' && !seen.h && /^Hold /.test(e.text || '') && !/declined|withdrawn|cancel/i.test(st)) { var to = fvDt(String(e.text).split(' to ')[1]); if (!to || to >= now - 864e5) { seen.h = 1; out.push(['hold', to && to > now && /approved|active|on hold|signed/i.test(st + ' ') ? 'On hold until ' + new Date(to).toLocaleDateString('en-AU', { day: 'numeric', month: 'short' }) : 'Hold' + (st ? ': ' + st : '')]); } }
+        if (e.area === 'Cancel' && !seen.c && /^Cancellation /.test(e.text || '')) { seen.c = 1; if (/saved|stayed/i.test(st)) out.push(['saved', 'Saved from cancelling']); else if (!/withdrawn|declined|closed/i.test(st)) out.push(['cx', 'Cancelling' + (st ? ': ' + st : '')]); } });
+      out.unshift(mem ? ['mem', 'Member'] : (f.trials || []).length || kids.some(function (x) { return x.trial; }) ? ['trial', 'Trial family'] : ['lead', 'Enquiry']);
+      return { list: out, member: mem }; }
+    function fvMove(panel, el) { if (el && el.parentNode !== panel) panel.appendChild(el); }
+    function famLayout(f, b) {
+      if (!famV2On() || !b || !f) return;
+      var fv = b.querySelector(':scope > .fv');
+      if (!fv) {
+        var head = b.firstElementChild; if (!head || !/font-size:26px/.test(head.innerHTML)) return; // not the hub's family card
+        var A = {}; Array.prototype.forEach.call(head.querySelectorAll('a, button'), function (x) { var t = (x.textContent || '').trim().toLowerCase();
+          A[/^call$/.test(t) ? 'call' : /ghl/.test(t) ? 'ghl' : /^text$/.test(t) ? 'text' : /cancellation/.test(t) ? 'cx' : /hold request/.test(t) ? 'hold' : t] = x; });
+        var S = fvStatus(f), kids = f.students || [], mem = kids.filter(function (x) { return !x.trial; }), tri = kids.filter(function (x) { return x.trial; });
+        var joined = mem.map(function (x) { return [fvDt(x.joined), x.joined]; }).filter(function (x) { return x[0]; }).sort(function (p, q) { return p[0] - q[0]; })[0];
+        var last = kids.map(function (x) { return [fvDt(x.last), x.last]; }).filter(function (x) { return x[0]; }).sort(function (p, q) { return q[0] - p[0]; })[0];
+        var nextT = (f.trials || []).filter(function (t) { return t.t > Date.now() - 864e5 * 0.5; }).sort(function (p, q) { return p.t - q.t; })[0];
+        var lastMsg = (f.msgs || [])[0], others = (f.names || []).slice(1);
+        var tiles = [['Students', mem.length + (tri.length ? ' + ' + tri.length + ' trial' : ''), mem.map(function (x) { return String(x.name || '').split(' ')[0]; }).concat(tri.map(function (x) { return String(x.name || '').split(' ')[0]; })).join(', ')],
+          joined ? ['Member since', String(joined[1]).replace(/^\w{3},? /, ''), fvAgo(joined[0])] : null,
+          last ? ['Last class', String(last[1]).replace(/^\w{3},? /, ''), fvAgo(last[0])] : null,
+          nextT ? ['Trial', nextT.date || '', [nextT.child, nextT.cls, nextT.loc].filter(Boolean).join(', ')] : lastMsg ? ['Last message', lastMsg.when || '', lastMsg.dir || ''] : null].filter(Boolean);
+        fv = document.createElement('div'); fv.className = 'fv';
+        fv.innerHTML = '<header class="fv-hero"><span class="fv-av" style="background:' + cphHue(f.title || '') + '">' + esc(cphIni(f.title || '?')) + '</span><div class="fv-who"><h2>' + esc(f.title || 'Family') + '</h2>' +
+          (others.length ? '<p class="fv-also">Also ' + esc(others.join(', ')) + '</p>' : '') +
+          '<p class="fv-meta">' + [f.school ? '<span>' + esc(f.school) + '</span>' : '', f.mobile ? '<a href="tel:' + esc(f.mobile) + '">' + esc(f.mobile) + '</a>' : '<span>No mobile on file</span>', f.email ? '<a href="mailto:' + esc(f.email) + '" data-fvmail>' + esc(f.email) + '</a>' : ''].filter(Boolean).join('<i>·</i>') + '</p>' +
+          '<div class="fv-chips">' + S.list.map(function (c) { return '<span class="fv-chip fvc-' + c[0] + '">' + esc(c[1]) + '</span>'; }).join('') + (f.memberIds || []).slice(0, 3).map(function (id) { return '<span class="fv-chip fvc-id">EFC ' + esc(id) + '</span>'; }).join('') + '</div></div>' +
+          '<div class="fv-contact"></div></header>' +
+          (tiles.length ? '<div class="fv-tiles">' + tiles.map(function (t) { return '<div class="fv-tile"><small>' + esc(t[0]) + '</small><b>' + esc(t[1] || '—') + '</b>' + (t[2] ? '<span>' + esc(t[2]) + '</span>' : '') + '</div>'; }).join('') + '</div>' : '') +
+          '<div class="fv-acts"></div>' +
+          '<nav class="fv-tabs" role="tablist"></nav><div class="fv-p" data-p="ov"></div><div class="fv-p" data-p="hist" hidden></div><div class="fv-p" data-p="msg" hidden></div><div class="fv-p" data-p="att" hidden></div><div class="fv-p" data-p="docs" hidden></div>';
+        var ct = fv.querySelector('.fv-contact'), ac = fv.querySelector('.fv-acts');
+        ['call', 'text', 'ghl'].forEach(function (k) { if (A[k]) { A[k].className = 'fv-btn' + (k === 'call' ? ' go' : ''); A[k].removeAttribute('style'); ct.appendChild(A[k]); } });
+        if (f.email) { var eb = document.createElement('button'); eb.type = 'button'; eb.className = 'fv-btn'; eb.textContent = 'Email'; eb.onclick = function () { if (window.AMAOS_EMAIL_TO) window.AMAOS_EMAIL_TO(f.email, f.title || ''); else location.href = 'mailto:' + f.email; }; ct.appendChild(eb); }
+        [['hold', 'Hold request form'], ['cx', 'Start cancellation form']].forEach(function (k) { var x = A[k[0]]; if (!x) return; var hid = x.style.display === 'none'; x.removeAttribute('style'); x.className = 'fv-act'; if (hid) x.hidden = true; ac.appendChild(x); });
+        var mc = document.createElement('button'); mc.type = 'button'; mc.className = 'fv-act'; mc.textContent = 'Change membership'; mc.hidden = !S.member || !f.mobile;
+        mc.onclick = function () { fvTab(fv, 'ov'); var c = b.querySelector('.fx-mc'); if (c) { c.scrollIntoView({ block: 'start', behavior: 'smooth' }); var nb = c.querySelector('[data-mcnew]'); if (nb && !nb.hidden) nb.click(); } }; ac.appendChild(mc);
+        if (!ac.querySelector('.fv-act:not([hidden])')) ac.hidden = true;
+        head.remove(); b.insertBefore(fv, b.firstChild);
+        // students, drawn again as cards (belt colour, programme, last class)
+        var st = document.createElement('div'); st.className = 'fv-card fv-kids';
+        st.innerHTML = '<h3>Students</h3>' + (kids.length ? '<div class="fv-kgrid">' + kids.map(function (s) { var l = fvDt(s.last), cold = l && Date.now() - l > 21 * 864e5;
+          return '<div class="fv-kid" style="--belt:' + fvBelt(s.belt) + '">' + (window.amaPhotoTag ? window.amaPhotoTag(s.name + '|' + (s.school || f.school || '') + '|' + (f.mobile || ''), true) : '') +
+            '<div><b>' + esc(s.name) + '</b>' + (s.trial ? ' <span class="fv-chip fvc-trial">Trial</span>' : '') + (s.age ? ' <small>' + esc(s.age) + '</small>' : '') +
+            '<p>' + esc([s.belt, s.program].filter(Boolean).join(' · ') || (s.trial ? 'Trial booked' : '')) + '</p>' +
+            '<p class="fv-dim">' + esc([s.pkg, s.school && s.school !== f.school ? s.school : ''].filter(Boolean).join(' · ')) + '</p>' +
+            (s.last ? '<p class="' + (cold ? 'fv-cold' : 'fv-dim') + '">Last class ' + esc(s.last) + (l ? ' (' + fvAgo(l) + ')' : '') + (s.lastMonth !== undefined && s.lastMonth !== '' ? ' · ' + esc(s.lastMonth) + ' last month' : '') + '</p>' : '') +
+            (s.joined ? '<p class="fv-dim">Joined ' + esc(s.joined) + '</p>' : '') + '</div></div>'; }).join('') + '</div>' : '<p class="fv-dim">No students found in EFC or the enrolments.</p>');
+        fv.querySelector('[data-p="ov"]').appendChild(st); fv.__kids = st;
+        if (!b.__fvObs) { b.__fvObs = 1; try { new MutationObserver(function () { var c = FAMCUR; if (c && c.b === b && b.querySelector(':scope > .fv')) famLayout(c.f, b); }).observe(b, { childList: true }); } catch (e) {} }
+        fv.querySelector('.fv-tabs').onclick = function (e) { var t = e.target.closest('[data-tab]'); if (t) fvTab(fv, t.dataset.tab); };
+      }
+      // put every box where it belongs (runs again whenever an add-on adds a box)
+      var P = function (k) { return fv.querySelector('[data-p="' + k + '"]'); }, ov = P('ov');
+      var card = function (re) { return Array.prototype.filter.call(b.querySelectorAll('.fw-card'), function (c) { return re.test((c.querySelector('.fw-lab') || {}).textContent || ''); })[0]; };
+      var need = b.querySelector('.fx-need'); if (need && need.parentNode !== ov) ov.insertBefore(need, ov.firstChild);
+      var nx = b.querySelector('.fx-next'), acts = b.querySelector('.fx-acts');
+      if (nx && !nx.closest('.fv-next')) { var nc = document.createElement('div'); nc.className = 'fv-card fv-next'; nc.innerHTML = '<h3>Next step</h3>'; nc.appendChild(nx); if (acts) nc.appendChild(acts); ov.insertBefore(nc, fv.__kids); }
+      [b.querySelector('.fx-mc'), b.querySelector('.fx-rec'), b.querySelector('.fx-ff'), b.querySelector('.fx-note')].forEach(function (x) { if (x && !ov.contains(x)) ov.appendChild(x); });
+      var oldKids = card(/^Students$/); if (oldKids) oldKids.remove();
+      fvMove(P('hist'), card(/Everything with this family/i)); fvMove(P('msg'), card(/texts and emails/i)); fvMove(P('msg'), b.querySelector('.fx-mail'));
+      fvMove(P('att'), b.querySelector('.fx-att')); fvMove(P('att'), b.querySelector('[data-hrfam]')); fvMove(P('docs'), b.querySelector('.dx-card'));
+      Array.prototype.forEach.call(b.children, function (x) { if (x === fv || x.classList.contains('fam-form')) return;
+        if (x.classList.contains('fw-grid') || (!x.textContent.trim() && !x.querySelector('input, textarea, button, img'))) { if (!x.querySelector('.fw-card, .fx-att, .dx-card, .fx-mc')) { x.remove(); return; } }
+        ov.appendChild(x); });
+      var form = b.querySelector(':scope > .fam-form'); if (form) fv.insertBefore(form, fv.querySelector('.fv-tabs'));
+      // tab labels with counts
+      var n = { hist: (f.events || []).length, msg: (f.msgs || []).length, docs: (f.docs || []).length };
+      var tabs = [['ov', 'Overview'], ['hist', 'History', n.hist], ['msg', 'Messages', n.msg], ['att', 'Attendance'], ['docs', 'Documents', n.docs]].filter(function (t) { return t[0] === 'ov' || P(t[0]).children.length; });
+      var cur = fv.__tab || 'ov'; if (!tabs.some(function (t) { return t[0] === cur; })) cur = 'ov';
+      fv.querySelector('.fv-tabs').innerHTML = tabs.map(function (t) { return '<button type="button" role="tab" data-tab="' + t[0] + '" aria-selected="' + (t[0] === cur) + '">' + t[1] + (t[2] ? ' <em>' + t[2] + '</em>' : '') + '</button>'; }).join('');
+      fvTab(fv, cur);
+    }
+    function fvTab(fv, k) { fv.__tab = k; Array.prototype.forEach.call(fv.querySelectorAll('.fv-p'), function (p) { p.hidden = p.dataset.p !== k; });
+      Array.prototype.forEach.call(fv.querySelectorAll('[data-tab]'), function (t) { t.setAttribute('aria-selected', t.dataset.tab === k); }); }
     /* 10 Dec 2026 (Mark): "if they are not a member, you shouldn't be able to start a cancellation or hold form". A member = a student
        from EFC or the enrolments (not only a trial); otherwise the two buttons are hidden. */
     /* 11 Dec 2026 (Mark): the hold request form opens inside AMA OS, filled in from the family */

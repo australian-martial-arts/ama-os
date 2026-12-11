@@ -58,7 +58,7 @@ export type Staff = { name: string; role: string; email: string; first: string; 
 /** 8 Dec 2026 (Tate): AMA OS permissions (ama_os.permissions). 'admin' means every permission.
  *  Two kinds: a switch for each screen in the menu ("s.<menu id>"), and actions/data inside screens. Edited on Staff access. */
 export const SCREENS: [string, string, string][] = [ // [menu id, label, menu group]; keep in step with the menu (I and GROUPS) in site/index.html
-  ["myday", "My Day", "My work"], ["today", "Today's trials", "My work"], ["check", "After-trial check", "My work"], ["appr", "Approvals", "My work"],
+  ["myday", "My Day", "My work"], ["email", "Email (info@ inbox)", "My work"], ["today", "Today's trials", "My work"], ["check", "After-trial check", "My work"], ["appr", "Approvals", "My work"],
   ["family", "Find a family", "Families"], ["book", "Book a trial", "Families"], ["trials", "Trials", "Families"], ["close", "Close the sale", "Families"],
   ["newmem", "New members", "Families"], ["referrals", "Referrals", "Families"], ["absent", "Absent follow-up", "Families"], ["requests", "Requests to log", "Families"],
   ["holds", "Holds", "Families"], ["cancels", "Cancels", "Families"], ["changes", "Membership changes", "Families"], ["absvideo", "Absentee videos", "Families"],
