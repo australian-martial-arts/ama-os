@@ -950,6 +950,11 @@ Deno.serve(async (req) => {
       if (kind === "nativecheck" && can(me, "diag")) {
         const k = String(body.list ?? ""), who = { name: String(me.name), first: me.first, perms: me.perms }, tm: Record<string, number> = {};
         const hubItems = async () => ((await hubCall(me.name, String(me.login ?? ""), { kind: "approvals" })).items ?? []) as Record<string, unknown>[];
+        if (k === "mgmtextra") { // 12 Dec 2026: Money waiting right now and requests, AMA OS vs the hub (hub asked fresh)
+          const X = await import("../_shared/mgmtextra.ts"), [os, hub] = await Promise.all([X.mgmtExtraNative(), hubCall(me.name, String(me.login ?? ""), { kind: "mgmtextra", fresh: true })]) as [Record<string, any>, Record<string, any>];
+          const out: Record<string, unknown> = {}; for (const n of ["close", "absent", "newmem", "holds", "req"]) out[n] = JSON.stringify(os[n]) === JSON.stringify(hub[n]) ? "same" : { os: os[n], hub: hub[n] };
+          return json({ ok: true, ...out, errs: { close: os.closeErr, absent: os.absentErr, newmem: os.newmemErr, holds: os.holdsErr } });
+        }
         if (k === "mgmtpeople") { // 10 Dec 2026: the management names lists, AMA OS vs the hub, same period
           const q = { kind: "mgmtpeople", period: body.period, week: body.week, month: body.month };
           const [os, hub] = await Promise.all([mgmtPeople({ name: String(me.name) }, q), hubCall(me.name, String(me.login ?? ""), q)]);
@@ -1266,6 +1271,15 @@ Deno.serve(async (req) => {
         const periods: Record<string, unknown> = {}; ["7", "30", "90"].forEach((k2) => { periods[k2] = keep(hub.periods?.[k2], nat.periods[k2]); });
         return json({ ...hub, periods, prev: nat.prev, lastWeek: { ...keep(hub.lastWeek, nat.lastWeek) }, trend: nat.trend, snapshot: { ...hub.snapshot, ...nat.snapshot },
           targets: nat.targetsNative ?? hub.targets, notes: [...(hub.notes ?? []), ...nat.notes], generated: nat.generated, generatedText: nat.generatedText, cached: false, native: true });
+      }
+      // 12 Dec 2026 (Mark: "build this entire system ... native to the OS"): Money waiting right now and the requests numbers from AMA OS's
+      // own lists; grading, team activity and data health still from the hub's result until those are AMA OS's own.
+      if (kind === "mgmtextra" && MGMT_NATIVE.includes(me.first)) {
+        const X = await import("../_shared/mgmtextra.ts"), G = await import("../_shared/ghl.ts");
+        const [nat, hub] = await Promise.all([(body.fresh ? X.mgmtExtraNative() : G.cached("mgmtextra_native_v1", 300, () => X.mgmtExtraNative())).catch(() => null), hubCall(me.name, String(me.login ?? ""), { kind: "mgmtextra", fresh: !!body.fresh })]) as [Record<string, any> | null, Record<string, any>];
+        if (!hub || !hub.ok || !nat) return json(hub);
+        const o: Record<string, any> = { ...hub, native: true }; for (const n of ["close", "absent", "newmem", "holds", "req"]) if (nat[n]) o[n] = nat[n];
+        return json(o);
       }
       if ((kind === "check" || kind === "checksave") && (HUB_PREVIEW.includes(me.first) || !!PROGRAM_ONLY[me.first] || can(me, "mgmt") || me.role === "owner")) { // 11 Dec 2026: managers and owners too (Mark)
         if (kind === "checksave") return await checkSaveNow({ id: String(body.id ?? ""), attended: String(body.attended ?? ""), rec: body.rec == null ? null : String(body.rec), notes: body.notes == null ? null : String(body.notes) });
