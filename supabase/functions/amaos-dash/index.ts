@@ -979,7 +979,7 @@ Deno.serve(async (req) => {
             ks.forEach((k2) => { if (/^campaigns/.test(k2)) return; if (JSON.stringify(fa[k2]) === JSON.stringify(fb[k2])) same++; else d[k2] = [fa[k2], fb[k2]]; }); /* those three still come from the hub */ diffs[name] = { same, diff: Object.keys(d).length, first: Object.fromEntries(Object.entries(d).slice(0, Number(body.n ?? 25))) }; };
           ["7", "30", "90"].forEach((n) => { cmp("periods." + n, O.periods?.[n], H.periods?.[n]); cmp("prev." + n, O.prev?.[n], H.prev?.[n]); });
           cmp("lastWeek", O.lastWeek, H.lastWeek); cmp("trend", O.trend, H.trend); cmp("monthList", O.monthList, H.monthList);
-          cmp("hist", O.histNative?.bySchool, H.hist?.bySchool);
+          cmp("hist", O.histNative?.bySchool, H.hist?.bySchool); cmp("targets", O.targetsNative, H.targets);
           const snapKeys = Object.keys(O.snapshot ?? {}); cmp("snapshot", O.snapshot, Object.fromEntries(snapKeys.map((k2) => [k2, (H.snapshot ?? {})[k2]])));
           return json({ ok: true, tm, counts: O.counts, osNotes: O.notes, hubNotes: H.notes, hubGenerated: H.generatedText, diffs });
         }

@@ -369,6 +369,63 @@ export async function mgmtNative(weekKey?: string) {
     histOut = { bySchool, monthly };
   } catch (e) { notes.push("Year view could not be built: " + String(e).slice(0, 80)); }
 
+  // ---- Targets (hub mgmtTargetsRead_ / mgmtTargetsBuild_), from the Targets grid the hub sends as it is laid out
+  // deno-lint-ignore no-explicit-any
+  let targets: any[] | null = null;
+  try {
+    const tw = (await tab("My work ticks", "Name")).find((x) => String(x["Name"] ?? "") === "setting:targets_grid");
+    const grid = tw ? ((JSON.parse(String(tw["Ticks"] ?? "{}")) as { v?: unknown[][] }).v ?? []) : [];
+    if (grid.length >= 3) {
+      const yNow = Number(ymd(now).slice(0, 4)), mi = Number(ymd(now).slice(5, 7)) - 1, day = Number(ymd(now).slice(8, 10)), dim = new Date(Date.UTC(yNow, mi + 1, 0)).getUTCDate();
+      const MN = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+      const cellNum = (x: unknown) => x === "" || x === null || x === undefined ? null : Number(x);
+      const T: Record<string, Record<string, { years: number[]; rows: { month: string; byYear: Record<number, number | null>; avg: number; best: number; target: number }[] }>> = {};
+      for (let i = 0; i < grid.length - 13; i++) {
+        const mm = String(grid[i][0] ?? "").trim().match(/^(.+?)\s*-\s*(start|stop)$/i); if (!mm) continue;
+        const school = mm[1].trim(), kind = mm[2].toLowerCase(), h = (grid[i + 1] ?? []).map((x) => String(x ?? "").trim()), yc: { y: number; c: number }[] = [];
+        h.forEach((x, c) => { if (/^20\d\d$/.test(x)) yc.push({ y: Number(x), c }); });
+        const ai = h.findIndex((x) => /^avg/i.test(x)), bi = h.findIndex((x) => /^best/i.test(x)), ti = h.findIndex((x) => /target|30%/i.test(x));
+        const rows = [];
+        for (let r = i + 2; r < i + 14; r++) { const v = grid[r] ?? [], by: Record<number, number | null> = {}; yc.forEach((o) => { by[o.y] = cellNum(v[o.c]); });
+          const past = yc.filter((o) => o.y < yNow && (by[o.y] ?? 0) > 0).map((o) => by[o.y] as number), pastAvg = past.length ? past.reduce((a2, b2) => a2 + b2, 0) / past.length : 0, isStart = kind === "start";
+          rows.push({ month: String(v[0] ?? "").slice(0, 3), byYear: by, avg: isStart && pastAvg ? Math.round(pastAvg) : (Number(v[ai]) || 0), best: Number(v[bi]) || 0, target: isStart && pastAvg ? Math.round(pastAvg * 1.3) : (Number(v[ti]) || 0) }); }
+        (T[school] ??= {})[kind] = { years: yc.map((o) => o.y), rows };
+      }
+      const yOf2 = (ms: number) => Number(ymd(ms).slice(0, 4)), mOf2 = (ms: number) => Number(ymd(ms).slice(5, 7)) - 1;
+      const inMonth = (d: number, m: number) => !!d && yOf2(d) === yNow && mOf2(d) === m;
+      const enFrom = en.reduce((a2, e) => !a2 || e.d < a2 ? e.d : a2, 0);
+      const hubHas = (m: number) => !!enFrom && Date.UTC(yNow, m, 1) >= Date.UTC(yOf2(enFrom), mOf2(enFrom) + 1, 1);
+      const out: Record<string, unknown>[] = [];
+      Object.keys(T).forEach((school) => {
+        const t = T[school]; if (!t.start || !t.stop) return;
+        const mine = (loc: string) => school === "All schools" || String(loc || "").toLowerCase() === school.toLowerCase();
+        const hubStarts = (m: number) => en.filter((e) => mine(e.loc) && inMonth(e.d, m)).length;
+        const hubStops = (m: number) => cx.filter((c) => mine(c.loc) && !c.saved && !c.withdrawn && inMonth(c.d, m)).reduce((a2, c) => a2 + c.n, 0);
+        const hm0 = histOut?.monthly?.[school] as { starts: number; stops: number }[] | undefined;
+        const rows: Record<string, number | string | null>[] = []; let ytdS = 0, ytdST = 0, ytdSL = 0, ytdP = 0, ytdPT = 0, ytdPL = 0;
+        for (let m = 0; m < 12; m++) {
+          const rs = t.start.rows[m] ?? { byYear: {}, target: 0, avg: 0, month: "" }, rp = t.stop.rows[m] ?? { byYear: {}, target: 0, avg: 0, month: "" };
+          const sheetS = rs.byYear ? rs.byYear[yNow] : null, sheetP = rp.byYear ? rp.byYear[yNow] : null, hm = hm0 ? hm0[m] : null;
+          let sv: number | null = null, pv: number | null = null;
+          if (m < mi) { sv = sheetS !== null && sheetS !== undefined && sheetS !== 0 ? sheetS : (hm && hm.starts ? hm.starts : (hubHas(m) ? hubStarts(m) : null)); pv = sheetP !== null && sheetP !== undefined && sheetP !== 0 ? sheetP : (hm ? hm.stops : null); }
+          if (m === mi) { sv = Math.max(hubStarts(m), hm ? hm.starts : 0); pv = Math.max(hubStops(m), hm ? hm.stops : 0); }
+          const ls = rs.byYear ? rs.byYear[yNow - 1] ?? null : null, lp = rp.byYear ? rp.byYear[yNow - 1] ?? null : null;
+          rows.push({ label: rs.month || MN[m].slice(0, 3), starts: sv, startsTarget: rs.target || 0, startsAvg: rs.avg || 0, stops: pv, stopsTarget: rp.target || 0, stopsAvg: rp.avg || 0,
+            lastStarts: ls, lastStops: lp, startsMin: ls ? Math.round(ls * 1.1) : null, stopsMax: lp ? Math.round(lp * 0.9) : null });
+          if (m <= mi) { if (sv !== null) { ytdS += sv; ytdST += rs.target || 0; ytdSL += ls || 0; } if (pv !== null) { ytdP += pv; ytdPT += rp.target || 0; ytdPL += lp || 0; } }
+        }
+        let l12S = 0, l12P = 0; for (let m = 0; m < 12; m++) { if (m <= mi) { l12S += Number(rows[m].starts) || 0; l12P += Number(rows[m].stops) || 0; } else { l12S += Number(rows[m].lastStarts) || 0; l12P += Number(rows[m].lastStops) || 0; } }
+        const cur = rows[mi] as Record<string, number | null>;
+        out.push({ school, monthName: MN[mi], day, daysInMonth: dim,
+          starts: { actual: cur.starts, target: cur.startsTarget, min: cur.startsMin, avg: cur.startsAvg, lastYear: cur.lastStarts, pace: Math.round((cur.startsTarget || 0) * day / dim), minPace: cur.startsMin ? Math.round(cur.startsMin * day / dim) : null },
+          stops: { actual: cur.stops, target: cur.stopsTarget, max: cur.stopsMax, avg: cur.stopsAvg, lastYear: cur.lastStops, pace: Math.round((cur.stopsTarget || 0) * day / dim) },
+          ytd: { starts: ytdS, startsTarget: Math.round(ytdST), startsLastYear: ytdSL, stops: ytdP, stopsTarget: Math.round(ytdPT), stopsLastYear: ytdPL }, last12: { starts: l12S, stops: l12P }, rows, stopsFrom: snapshot.cancelSince || "" });
+      });
+      const order = ["All schools"].concat(LOCS); out.sort((a2, b2) => { const i = order.indexOf(String(a2.school)), j = order.indexOf(String(b2.school)); return (i < 0 ? 99 : i) - (j < 0 ? 99 : j); });
+      targets = out;
+    } else notes.push("Targets not in AMA OS yet.");
+  } catch (e) { notes.push("Targets could not be read: " + String(e).slice(0, 80)); }
+
   // Calendar months for the Month picker: this month so far, plus every full month the live data covers (chase and referrals still from the hub)
   // deno-lint-ignore no-explicit-any
   const months: Record<string, any> = {}, monthList: { k: string; label: string }[] = [];
@@ -382,5 +439,5 @@ export async function mgmtNative(weekKey?: string) {
     months[k] = { p, prev: pv, full: !(b0 > today) }; monthList.push({ k, label: p.label });
   }
   return { ok: true, native: true, generated: now, generatedText: fmt(now, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true }).replace(",", "").replace(/\s?(am|pm)$/i, (x) => " " + x.trim().toUpperCase()),
-    snapshot, periods, prev, lastWeek, trend, months, monthList, histNative: histOut, notes, locations: LOCS, avgRateAll, counts: { en: en.length, cx: cx.length, ho: ho.length, visits: V.length, recs: recs.length, opps: opps.length, leads: Object.keys(LS).length } };
+    snapshot, periods, prev, lastWeek, trend, months, monthList, histNative: histOut, targetsNative: targets, notes, locations: LOCS, avgRateAll, counts: { en: en.length, cx: cx.length, ho: ho.length, visits: V.length, recs: recs.length, opps: opps.length, leads: Object.keys(LS).length } };
 }
