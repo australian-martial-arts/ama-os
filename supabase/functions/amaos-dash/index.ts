@@ -954,9 +954,9 @@ Deno.serve(async (req) => {
         const hubItems = async () => ((await hubCall(me.name, String(me.login ?? ""), { kind: "approvals" })).items ?? []) as Record<string, unknown>[];
         if (k === "reports4") { // 12 Dec 2026: EFC live, EFC checks, media opt-outs and retention, AMA OS vs the hub
           const R = await import("../_shared/reports.ts"), hc = (b: Record<string, unknown>) => hubCall(me.name, String(me.login ?? ""), b) as Promise<Record<string, unknown>>;
-          const [a1, a2, a3, a4, h1, h2, h3, h4] = await Promise.all([R.efcLiveNative(), R.efcChecksNative(me.first), R.mediaoptNative(), R.retentionNative(), hc({ kind: "efclive" }), hc({ kind: "efcchecks" }), hc({ kind: "mediaopt" }), hc({ kind: "retention" })]);
+          const [a1, a2, a3, a4, a5, h1, h2, h3, h4, h5] = await Promise.all([R.efcLiveNative(), R.efcChecksNative(me.first), R.mediaoptNative(), R.retentionNative(), R.failPayNative(me.first), hc({ kind: "efclive" }), hc({ kind: "efcchecks" }), hc({ kind: "mediaopt" }), hc({ kind: "retention" }), hc({ kind: "failpay" })]);
           const cmp = (o: Record<string, unknown>, h: Record<string, unknown>) => { const x = { ...o }, y = { ...h }; delete x.native; delete y.cachedAt; const ks = [...new Set([...Object.keys(x), ...Object.keys(y)])]; const d: Record<string, unknown> = {}; ks.forEach((k2) => { if (JSON.stringify(x[k2]) !== JSON.stringify(y[k2])) d[k2] = { os: JSON.stringify(x[k2] ?? null).slice(0, 300), hub: JSON.stringify(y[k2] ?? null).slice(0, 300) }; }); return Object.keys(d).length ? d : "same"; };
-          return json({ ok: true, efclive: cmp(a1, h1), efcchecks: cmp(a2, h2), mediaopt: cmp(a3, h3), retention: cmp(a4, h4) });
+          return json({ ok: true, efclive: cmp(a1, h1), efcchecks: cmp(a2, h2), mediaopt: cmp(a3, h3), retention: cmp(a4, h4), failpay: cmp(a5, h5) });
         }
         if (k === "ytd") { // 12 Dec 2026: year to date, AMA OS vs the hub
           const R = await import("../_shared/reports.ts"), [os, hub] = await Promise.all([R.ytdNative(), hubCall(me.name, String(me.login ?? ""), { kind: "ytd" })]) as [Record<string, unknown>, Record<string, unknown>];
@@ -1334,6 +1334,10 @@ Deno.serve(async (req) => {
       }
       // 12 Dec 2026 (Mark: "build this entire system ... native to the OS"): Money waiting right now and the requests numbers from AMA OS's
       // own lists; grading, team activity and data health still from the hub's result until those are AMA OS's own.
+      if (kind === "failpay" && MGMT_NATIVE.includes(me.first)) { // 12 Dec 2026: failed payments done by AMA OS (Mark and Tate first)
+        const R = await import("../_shared/reports.ts");
+        if (String(body.act ?? "list") === "log") { const r = await R.failPayLog({ name: String(me.name) }, body); if (r.ok) await askHubToCopy(me.name); return json(r); }
+        const r = await R.failPayNative(me.first).catch(() => null); if (r && r.ok) return json(r); }
       if (["efclive", "efcchecks", "mediaopt", "retention"].includes(kind) && MGMT_NATIVE.includes(me.first) && !body.fresh && !body.run && !body.sync && !body.act) { // 12 Dec 2026: shown by AMA OS from the tabs the hub sends (Mark and Tate first); the hub's if they haven't arrived
         const R = await import("../_shared/reports.ts"); const r = await (kind === "efclive" ? R.efcLiveNative() : kind === "efcchecks" ? R.efcChecksNative(me.first) : kind === "mediaopt" ? R.mediaoptNative() : R.retentionNative()).catch(() => null); if (r && r.ok) return json(r); }
       if (kind === "ytd" && MGMT_NATIVE.includes(me.first)) { const R = await import("../_shared/reports.ts"); const r = await R.ytdNative().catch(() => null); if (r && r.ok) return json(r); } // 12 Dec 2026: year to date done by AMA OS (the hub's if its Targets tab hasn't arrived)
