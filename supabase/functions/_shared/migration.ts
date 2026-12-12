@@ -1,7 +1,7 @@
 // 8 Dec 2026 (Mark): the live "moving to AMA OS" bar at the top of AMA OS (Mark and Tate only). Update with every build,
 // together with the Progress tracker in the Claude Doc "Hub to AMA OS: what's left to move".
 export const MIGRATION = {
-  at: "2026-12-11T22:10:00+11:00",
+  at: "2026-12-12T11:20:00+11:00",
   actions: { total: 235, native: 110, viaHub: 80, hubOnly: 45 }, // hub actions: done by AMA OS itself / work from AMA OS but the hub does it / not in AMA OS yet
   lists: { native: 18, total: 18 }, // daily staff lists
   timers: { moved: 0, total: 26 },
@@ -10,6 +10,9 @@ export const MIGRATION = {
   friday: "Fri 11 Dec: every staff member works in AMA OS",
   next: ["Enquiry alerts: check alongside the hub, then switch over", "After-trial check reminders (needs the COVER texts brought across)", "Other staff timers, then family texts one at a time with Mark's OK"],
   recent: [
+    { at: "Sat 12 Dec, 11:15am", what: "Management dashboard: team activity (last 7 days) worked out by AMA OS from the hub's Activity log; Trials: Send absent text in Actions; Change recommendation finds a recommendation sent minutes earlier." },
+    { at: "Sat 12 Dec, 10:25am", what: "Executive meeting and Year to date as AMA OS's own pages (Mark and Tate first), with Start meeting: agenda and timer, Summary AI transcript or PDF turned into notes, decisions and actions with owners (Claude), owner push, follow-up email draft, audio kept 30 days, search and decisions log." },
+    { at: "Sat 12 Dec, 10:00am", what: "Management dashboard as AMA OS's own page; Money waiting right now and hold/cancel requests worked out by AMA OS (matched the hub); every part opens at once from the last copy." },
     { at: "Fri 11 Dec, 10:05pm", what: "Enquiry alerts built by AMA OS (same rules and words as the hub), running alongside the hub without sending: every 15 minutes it records what it would send. The hub now sends the Enquiry alerts working-hours tab." },
     { at: "Fri 11 Dec, 10:00pm", what: "Management dashboard: the 7 / 30 / 90 day numbers, the previous periods, last week, the 12-week trend and the snapshot built by AMA OS (identical to the hub on every number), on Mark's and Tate's logins. Campaigns, Close the sale, referrals, targets, student numbers and the year view still come from the hub. The hub now also sends AMA OS the old weekly stats and student counts." },
     { at: "Fri 11 Dec, 8:30pm", what: "Recommendation tool in the new design for every manager and owner (one screen, trial summary, membership cards, the offer with due today, Show the family). AMA T&Cs open to managers and owners. Staff added and switched off in AMA OS itself. After-trial check run by AMA OS (managers, owners, Martyn and Oscar), BJJ only for Martyn and Oscar." },
