@@ -4395,6 +4395,11 @@
       var need = b.querySelector('.fx-need'); if (need && need.parentNode !== ov) ov.insertBefore(need, ov.firstChild);
       var nx = b.querySelector('.fx-next'), acts = b.querySelector('.fx-acts');
       if (nx && !nx.closest('.fv-next')) { var nc = document.createElement('div'); nc.className = 'fv-card fv-next'; nc.innerHTML = '<h3>Next step</h3>'; nc.appendChild(nx); if (acts) nc.appendChild(acts); ov.insertBefore(nc, fv.__kids); }
+      /* 12 Dec 2026 (Bianca: "how can I send a recommendation to enrol the younger daughter?"): every family can be sent a recommendation,
+         not only after a trial (a brother or sister joining, an enquiry ready to enrol). Opens the recommendation tool with the parent filled in. */
+      if (acts && !acts.querySelector('[data-sendrec], .fx-recany') && hubRoleKey() !== 'instructor') { var rb = document.createElement('button'); rb.type = 'button'; rb.className = 'mw-more fx-recany'; rb.textContent = 'Send recommendation';
+        rb.onclick = function () { var nm = String(f.title || '').replace(/'s family$/, '').trim().split(/\s+/); window.AMA_OPEN_REC({ first: nm[0] || '', last: nm.slice(1).join(' '), phone: f.mobile || '', email: f.email || '', loc: f.school || '', cid: f.cid || '' }); };
+        acts.appendChild(rb); }
       var inv = b.querySelector('.fx-inv'); if (inv && inv.parentNode !== ov) ov.insertBefore(inv, fv.__kids.nextSibling);
       [b.querySelector('.fx-mc'), b.querySelector('.fx-rec'), b.querySelector('.fx-ff'), b.querySelector('.fx-note')].forEach(function (x) { if (x && !ov.contains(x)) ov.appendChild(x); });
       var oldKids = card(/^Students$/); if (oldKids) oldKids.remove();
