@@ -67,7 +67,7 @@
   function spent(k){ var r = run(); if (!r) return 0; var t = (r.times && r.times[k]) || 0; if (r.agenda && r.agenda[r.i] && r.agenda[r.i].k === k) t += (Date.now() - r.secStart) / 1000; return t; }
   function spark(series, good){ if (!series || series.length < 3) return ''; var w = 140, h = 30, mx = Math.max.apply(null, series), mn = Math.min.apply(null, series), rg = mx - mn || 1;
     var pts = series.map(function(v, i){ return (i * w / (series.length - 1)).toFixed(1) + ',' + (h - 3 - (v - mn) / rg * (h - 6)).toFixed(1); }).join(' ');
-    return '<svg width="100%" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none" aria-hidden="true"><polyline fill="none" stroke="' + (good ? '#1B7A3D' : '#8a9a90') + '" stroke-width="2" points="' + pts + '"/></svg>'; }
+    return '<svg width="100%" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none" aria-hidden="true"><polyline fill="none" stroke="' + (good ? '#1B7A3D' : '#8a9a90') + '" stroke-width="2" vector-effect="non-scaling-stroke" points="' + pts + '"/></svg>'; }
   function glance(){
     var W = WOW || []; if (!W.length) return '';
     return W.map(function(r){ var up = r.now > r.prev, dn = r.now < r.prev, good = (up && r.up !== false) || (dn && r.up === false), d = r.now - r.prev, money = /\$/.test(r.label);
