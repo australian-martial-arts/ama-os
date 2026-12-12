@@ -584,14 +584,29 @@
   }
   $('mgrCancel').onclick = () => $('mgrDlg').close();
   function backToKiosk() { $('kb').hidden = false; view = 'idle'; reset(); }
+  /* 12 Dec 2026 (Tate): move this tablet to another school from staff mode (staff PIN), with no new code */
+  async function schoolPick() {
+    const box = $('sSchoolBox'); if (!box) return; box.innerHTML = '<p style="color:var(--sub)">Loading…</p>';
+    const r = await call({ act: 'setschool', pin: staff }).catch(() => null);
+    if (!r || !r.ok) { box.innerHTML = ''; if (r && r.pinError) { staff = null; drawStaff(); backToKiosk(); toast(r.pinError); } else toast((r && r.error) || 'No answer just now. Please try again.'); return; }
+    box.innerHTML = '<div class="rc"><h4>Which school is this tablet at?</h4><div class="sbar" style="margin:8px 0 0">' + (r.schools || []).map((x) => '<button class="btn' + (x === r.school ? ' navy' : '') + '" data-sch="' + esc(x) + '">' + esc(x) + (x === r.school ? ' (now)' : '') + '</button>').join('') + '<button class="btn" data-sch="">Cancel</button></div></div>';
+    box.querySelectorAll('[data-sch]').forEach((b) => { b.onclick = async () => {
+      const to = b.dataset.sch; if (!to) { box.innerHTML = ''; return; } if (to === r.school) { box.innerHTML = ''; return; }
+      if (!confirm('Move this tablet to ' + to + '? Students will check in to ' + to + ' classes.')) return;
+      box.querySelectorAll('button').forEach((x) => { x.disabled = true; });
+      const w = await call({ act: 'setschool', pin: staff, school: to }).catch(() => null);
+      if (!w || !w.ok) { toast((w && (w.pinError || w.error)) || 'That did not work. Try again.'); box.innerHTML = ''; return; }
+      NAMES = null; localStorage.removeItem(NK); toast('This tablet is now at ' + w.school + '.'); await refresh(); staffMenu();
+    }; });
+  }
   async function staffMenu() {
     view = 'staff'; staffAt = Date.now(); drawStaff(); $('kb').hidden = true;
     col.innerHTML = '<div class="content"><h2 style="margin:0 0 4px">Staff</h2><p style="color:var(--sub);margin:0 0 14px">' + esc(st ? st.school + (st.name ? ' · ' + st.name : '') : '') +
       (st && !st.efcOn ? ' · Practice mode: check-ins are kept in AMA OS only and not sent to EFC yet.' : st ? ' · Check-ins are booked into EFC.' : '') + '</p>' +
-      '<div class="sbar"><button class="btn navy" id="sBack">Back to check-in</button><button class="btn" id="sRef">Refresh</button><button class="btn navy" id="sClk">Clock staff in / out</button><button class="btn" id="sOut">Leave staff mode</button><button class="btn red" id="sForget">Disconnect this tablet</button></div>' +
-      '<p style="color:var(--faint);font-size:14px;margin:0 0 10px">In staff mode (' + rule('staffMinutes') + ' minute' + (rule('staffMinutes') === 1 ? '' : 's') + ') you can type a student’s name and check them in to any class today, gradings included, even after check-in has closed.</p>' +
+      '<div class="sbar"><button class="btn navy" id="sOut">Back to check-in</button><button class="btn" id="sKid">Check in a student</button><button class="btn" id="sRef">Refresh</button><button class="btn navy" id="sClk">Clock staff in / out</button><button class="btn" id="sSchool">Change school</button><button class="btn red" id="sForget">Disconnect this tablet</button></div><div id="sSchoolBox"></div>' +
+      '<p style="color:var(--faint);font-size:14px;margin:0 0 10px">In staff mode (' + rule('staffMinutes') + ' minute' + (rule('staffMinutes') === 1 ? '' : 's') + ') you can tap Check in a student, type a student’s name and check them in to any class today, gradings included, even after check-in has closed. Back to check-in ends staff mode; the PIN is needed to come back in.</p>' +
       '<div id="roster"><p style="color:var(--sub)">Loading…</p></div></div>';
-    $('sBack').onclick = backToKiosk; $('sRef').onclick = () => { refresh(); staffMenu(); };
+    $('sRef').onclick = () => { refresh(); staffMenu(); }; $('sSchool').onclick = schoolPick; $('sKid').onclick = backToKiosk; // stays in staff mode (closed classes, gradings) until it times out // 12 Dec 2026 (Tate): one way back (it ends staff mode)
     $('sOut').onclick = () => { staff = null; drawStaff(); backToKiosk(); }; $('sClk').onclick = clockPanel; CLon = false; clockLoad().catch(() => {});
     $('sForget').onclick = () => { if (confirm('Disconnect this tablet? You will need a new code from AMA OS to connect it again.')) forget(); };
     try {
@@ -660,7 +675,7 @@
   setInterval(() => {
     if (staff && !isStaff()) { staff = null; drawStaff(); if (view === 'staff') backToKiosk(); }
     const quiet = Date.now() - idle;
-    if (view === 'staff' && quiet > 90000) backToKiosk();
+    if (view === 'staff' && quiet > 90000) { staff = null; drawStaff(); backToKiosk(); } // 12 Dec 2026 (Tate): leaving staff mode always needs the PIN again
     else if (finished() && quiet > rule('clearAfter') * 1000) reset(); // the next student finds a clean screen
     else if ((view === 'typing' || view === 'people' || view === 'sessions') && quiet > rule('idleAfter') * 1000) reset();
     else if (view === 'newhere' && quiet > 120000) { $('kb').hidden = false; reset(); }
