@@ -1,7 +1,7 @@
 // 12 Dec 2026 (Mark: "keep going"): the daily trial list text to staff (hub sendDueTick -> sdDue_ / runSends_ / buildBody_ / lineFor_),
 // worked out by AMA OS. Same send times, same window (this send's time until the next send), same words line for line.
-// One change, on Mark's direction ("swaps etc are accounted for live"): it goes to whoever the LIVE roster has on at that school
-// during the trials (Matside, else Deputy), not the hub's roster spreadsheet.
+// One change, on Mark's direction (12 Dec: "heads and front desk only", swaps accounted for live): it goes to the school's head instructor and
+// the front desk as the LIVE roster has them during the trials (Matside, else Deputy), not the hub's roster spreadsheet.
 // SHADOW until Mark switches "Daily trial list to rostered staff" (trial_staff_list) in Automations: until then nothing is sent and
 // each send is noted (cache 'triallist_shadow') to compare with the hub. Once owned: an AMA OS alert, a text for anyone without alerts.
 import { canSend, sql } from "./amaos.ts";
@@ -15,6 +15,7 @@ const OVERRIDES: Record<string, Record<string, string[]>> = { Marrickville: { Mo
 const CONFIG_PROMOS: Record<string, string> = { promo_1: "member gets free uniform on joining" }; // hub CONFIG.promos
 const CF = { trial_why: "WaejRkwZASyrAi1IViBR", trial_why_category: "x4bQocwMrMioke58tvOj", student_1: "8QGGhG1QgsH3ru76Xbfk", student_2: "BiDFU9Nl0hcpAvCxDjAV", student_count: "Pqc0EEkq5i0G973sSVdB" }; // hub cfPick_
 const s = (v: unknown) => String(v ?? "");
+const DESK = /front|desk|recep|admin|office|sales/i; // roster areas that count as the front desk
 const SHOW_PROGRESS = false; // promotion progress ("Week 1 of 4") on trial lines: off, as the hub sends today
 const ymd = (ms: number) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date(ms));
 const dow = (ms: number) => new Intl.DateTimeFormat("en-AU", { timeZone: TZ, weekday: "short" }).format(new Date(ms)).slice(0, 3);
@@ -108,14 +109,20 @@ export async function buildSend(loc: string, slot: string, nowMs = Date.now()) {
   const start = sod + mins(slot) * 60000, end = i >= 0 && i + 1 < times.length ? sod + mins(times[i + 1]) * 60000 : sod + (23 * 60 + 59) * 60000 + 59000;
   const events = (await trialEventsRecent()).filter((x) => x.loc === loc).map((x) => x.e as Ev).filter((e) => { const t = new Date(e.startTime).getTime(); return t >= start && t < end; })
     .sort((a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime());
-  if (!events.length) return { loc, slot, n: 0, to: [] as string[], text: "" };
+  if (!events.length) return { loc, slot, n: 0, to: [] as string[], text: "", heads: [] as string[], desk: [] as string[], units: [] as string[] };
   const cs: Record<string, Contact | null> = {}; for (const e of events) if (e.contactId && !(e.contactId in cs)) cs[e.contactId] = await contact(e.contactId);
   const tb = await tab("Hub trial bookings", "Event ID").catch(() => [] as Record<string, unknown>[]);
   const lines: string[] = []; for (const e of events) lines.push(await lineFor(e, cs[s(e.contactId)] ?? null, tb, nowMs, today));
   const text = loc + " trials " + (mins(slot) < 12 * 60 ? "today" : "tonight") + " (" + events.length + "):\n" + lines.join("\n") + promoFooter(events, cs);
-  const { rosteredAt } = await import("./clockin.ts"), to = new Set<string>();
-  for (const hm of [...new Set(events.map((e) => hmOf(new Date(e.startTime).getTime())))]) for (const n of await rosteredAt(loc, today, hm).catch(() => [] as string[])) to.add(n);
-  return { loc, slot, n: events.length, to: [...to], text };
+  // Mark (12 Dec 2026): to the school's head instructor and the front desk, as the live roster has them during the trials (swaps included).
+  // Heads: any of the school's head instructors on then; if none of them is on, that day's head(s) from Mark's list.
+  const { rosteredUnitsAt } = await import("./clockin.ts"), { headsFor } = await import("./refreward.ts"), on: { first: string; unit: string }[] = [];
+  for (const hm of [...new Set(events.map((e) => hmOf(new Date(e.startTime).getTime())))]) on.push(...await rosteredUnitsAt(loc, today, hm).catch(() => []));
+  const hd = await headsFor(loc, today).catch(() => ({ day: [] as string[], any: [] as string[] })), lc = (x: string) => x.toLowerCase();
+  const headsOn = [...new Set(on.map((p) => p.first))].filter((n) => hd.any.map(lc).includes(lc(n)));
+  const desk = [...new Set(on.filter((p) => DESK.test(p.unit)).map((p) => p.first))];
+  const to = [...new Set([...(headsOn.length ? headsOn : hd.day), ...desk])];
+  return { loc, slot, n: events.length, to, text, heads: headsOn.length ? headsOn : hd.day, desk, units: [...new Set(on.map((p) => p.first + ": " + p.unit))] };
 }
 
 /** Today's sends as AMA OS works them out (for the check against the hub). */

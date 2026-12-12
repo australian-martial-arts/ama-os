@@ -1008,6 +1008,7 @@ Deno.serve(async (req) => {
           }
           return json({ ok: true, out });
         }
+        if (k === "roster" && body.units) { const C = await import("../_shared/clockin.ts"); return json({ ok: true, on: await C.rosteredUnitsAt(String(body.school ?? "Marrickville"), String(body.date), body.hm ? String(body.hm) : undefined) }); }
         if (k === "roster") { const C = await import("../_shared/clockin.ts"); return json({ ok: true, app: await C.clockApp(), on: await C.rosteredAt(String(body.school ?? "Marrickville"), String(body.date ?? new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(new Date())), body.hm ? String(body.hm) : undefined, body.app === "matside" || body.app === "deputy" ? body.app : undefined) }); } // 12 Dec 2026: who the live roster has on
         if (k === "pins") { const P = await import("../_shared/pinstore.ts"); return json(await P.pinCoverage()); } // 12 Dec 2026: who AMA OS holds a PIN copy for (names only)
         if (k === "ytd") { // 12 Dec 2026: year to date, AMA OS vs the hub
