@@ -1048,6 +1048,12 @@ Deno.serve(async (req) => {
           return json({ ok: true, label: [(os as unknown as Row).label, (hub as unknown as Row).label], enrolled: cmp("enrolled"), holds: cmp("holds"), cancellations: cmp("cancellations"), raw: body.raw ? { os, hub } : undefined });
         }
         if (k === "peek") { const rows = await tab(String(body.src ?? ""), "_row"); return json({ ok: true, n: rows.length, rows: rows.slice(Number(body.from ?? 0), Number(body.from ?? 0) + Number(body.n ?? 5)) }); } // 11 Dec 2026: a look at AMA OS's copy of a hub tab
+        if (k === "tmhub") { // 12 Dec 2026: does the hub send the trial family texts? Its GHL notes on bookings made in the last N days
+          const G = await import("../_shared/ghl.ts"), evs = (await G.trialEventsRecent()).filter((x) => x.e.dateAdded && Date.now() - new Date(x.e.dateAdded).getTime() < Number(body.days ?? 3) * 864e5).slice(0, 12), out: unknown[] = [];
+          for (const { loc, e } of evs) { const n = await G.ghl("/contacts/" + e.contactId + "/notes").catch(() => ({ notes: [] }));
+            out.push({ loc, id: e.id, added: e.dateAdded, start: e.startTime, notes: ((n.notes ?? []) as Record<string, unknown>[]).map((x) => String(x.body ?? "")).filter((t) => /trial (booked messages|2-hour|reminder text)/i.test(t)).map((t) => t.slice(0, 260)) }); }
+          return json({ ok: true, out });
+        }
         if (k === "trialmsg") { const TM = await import("../_shared/trialmsg.ts"); return json({ ok: true, noted: await TM.tmNoted(Number(body.n ?? 40)) }); } // 12 Dec 2026: trial family texts AMA OS would send (shadow)
         if (k === "triallist") { // 12 Dec 2026: today's trial list texts as AMA OS works them out (live roster), and what it has noted
           const TL = await import("../_shared/triallist.ts"), sh = await sql`select data from ama_os.cache where key = 'triallist_shadow'`;
