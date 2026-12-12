@@ -429,6 +429,8 @@
 .ih-sub { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
 #tabIh .cu-shift h3 { font-size: 12px; font-weight: 800; color: var(--ink-3); margin: 0 0 8px; }
 @media (max-width: 760px) { .ih-grid { grid-template-columns: 1fr; } .ih-hero { padding: 18px; } .ih-hero h2 { font-size: 23px; } .ih-val { text-align: left; } .ih-d { flex-basis: 108px; } .ih-tabs button { flex: 0 0 auto; padding: 9px 12px; } .ih-tiles:not(.big) small { display: none; } .ih-tiles:not(.big) .ih-tile { padding: 8px; } }
+.sh-pill.clk { cursor: pointer; font-size: 14px; padding: 6px 16px; border: 0; color: #fff; background: var(--green); box-shadow: 0 2px 8px color-mix(in srgb, var(--green) 35%, transparent); }
+.sh-pill.clk.out { background: #b3261e; box-shadow: 0 2px 8px rgba(179,38,30,.3); } .sh-pill.clk:disabled { opacity: .6; cursor: default; }
 .sh-wrap { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; margin: 4px 0 16px; } .sh-wrap.one { grid-template-columns: 1fr; }
 .sh-main { display: grid; gap: 14px; } .sh-side { display: grid; gap: 14px; align-content: start; }
 .sh-card { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 18px 20px; position: relative; overflow: hidden; }
@@ -447,9 +449,9 @@
 .sh-note { margin-top: 10px; background: var(--warn-bg); border: 1px solid var(--warn-line); border-radius: 12px; padding: 8px 12px; font-size: 14px; } .sh-note b { margin-right: 4px; }
 .sh-sec { margin-top: 16px; } .sh-sec h3, .sh-mini h3 { font-size: 12px; font-weight: 800; color: var(--ink-3); margin: 0 0 8px; letter-spacing: .02em; }
 .sh-tl { position: relative; display: grid; gap: 2px; }
-.sh-ev { display: grid; grid-template-columns: 58px 14px 1fr auto; gap: 10px; align-items: center; padding: 8px 8px; border-radius: 12px; }
+.sh-ev { display: grid; grid-template-columns: 72px 14px 1fr auto; gap: 10px; align-items: center; padding: 8px 8px; border-radius: 12px; }
 .sh-ev[data-shfam] { cursor: pointer; } .sh-ev[data-shfam]:hover { background: var(--panel-2); }
-.sh-ev.past { opacity: .5; } .sh-t { font-weight: 750; font-size: 13px; color: var(--ink-2); text-align: right; font-variant-numeric: tabular-nums; }
+.sh-ev.past { opacity: .5; } .sh-t { white-space: nowrap; font-weight: 750; font-size: 13px; color: var(--ink-2); text-align: right; font-variant-numeric: tabular-nums; }
 .sh-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--ink-3); box-shadow: 0 0 0 3px var(--panel); justify-self: center; }
 .k-cls .sh-dot { background: #3b82c4; } .k-tri .sh-dot { background: var(--green); } .k-grd .sh-dot { background: #d4a400; } .k-pv .sh-dot { background: #8b5cf6; } .sh-k.promo { background: #fff4c2; color: #6b5400; }
 .sh-w { min-width: 0; } .sh-w b { display: block; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .sh-w span { display: block; font-size: 13px; color: var(--ink-3); }
@@ -1458,8 +1460,7 @@
         var a = new Date(x.start_at).getTime(), b = new Date(x.end_at).getTime(), on = now >= a && now < b, soon = !on && a - now < 90 * 6e4 && a > now;
         var head = on ? 'On now at ' + esc(x.school) : (shDay(x.start_at) === 'Today' ? 'You\'re on at ' + esc(x.school) : shDay(x.start_at) + ' at ' + esc(x.school));
         var stat = on ? '<span class="sh-pill on">' + shDur(b - now) + ' left</span>' : a > now ? '<span class="sh-pill' + (soon ? ' soon' : '') + '">Starts in ' + shDur(a - now) + '</span>' : '';
-        var clk = x.clock_in ? '<span class="sh-pill ok">' + (x.clock_out ? 'Clocked out ' + shHm(x.clock_out) : 'Clocked in ' + shHm(x.clock_in)) + '</span>'
-          : (on || soon) ? '<button type="button" class="sh-pill warn" data-shgo="/me/">' + (on ? 'Not clocked in' : 'Clock in when you arrive') + ' ›</button>' : '';
+        var clk = shClockBtn(x, on, soon);
         var prog = on ? '<div class="sh-bar"><i style="width:' + Math.min(100, Math.round((now - a) * 100 / (b - a))) + '%"></i></div>' : '';
         // what's happening while they're on, in time order
         var ev = [], s0 = a - 30 * 6e4, s1 = b;
@@ -1498,7 +1499,37 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
       box.innerHTML = '<div class="sh-wrap' + (side ? '' : ' one') + '"><div class="sh-main">' + h + '</div>' + (side ? '<div class="sh-side">' + side + '</div>' : '') + '</div>';
       shBind(box);
     }
+    /* 12 Dec 2026 (Tate): Clock in on the shift card from 15 minutes before the shift until 30 minutes in; Clock out until they do. With
+       Matside's own rs_start_shift_v2 / rs_clock_out_v2 under the person's own sign-in, so Matside's rules still apply (GPS, tablet only).
+       A school that needs a photo, or a long shift (the break question), opens Matside's Home instead. */
+    function shClockBtn(x, on, soon) {
+      var now = Date.now(), a = new Date(x.start_at).getTime(), i = SH.j && SH.j.shifts ? SH.j.shifts.indexOf(x) : -1, ms = !!(I.matside && roleSees('matside'));
+      if (x.clock_in && !x.clock_out) return '<span class="sh-pill ok">Clocked in ' + shHm(x.clock_in) + '</span>' + (i > -1 ? '<button type="button" class="sh-pill clk out" data-shclk="out" data-shi="' + i + '">Clock out</button>' : '');
+      if (x.clock_in) return '<span class="sh-pill ok">Clocked out ' + shHm(x.clock_out) + '</span>';
+      if (x.id && i > -1 && now >= a - 15 * 6e4 && now <= a + 30 * 6e4) return '<button type="button" class="sh-pill clk in" data-shclk="in" data-shi="' + i + '">Clock in</button>';
+      if ((on || soon) && ms) return '<button type="button" class="sh-pill warn" data-shgo="/me/">' + (on ? 'Not clocked in' : 'Clock in when you arrive') + ' ›</button>';
+      return on ? '<span class="sh-pill warn">Not clocked in</span>' : '';
+    }
+    function shToMs(why) { if (I.matside && roleSees('matside')) { if (why) alert(why); MS.path = '/me/'; try { sessionStorage.setItem('amaosMsPath', MS.path); } catch (e) {} var f = $('msFrame'); if (f) f.src = '/matside/me/'; osOpen('matside'); } else alert(why || 'Clock in on the Matside app.'); }
+    function shClock(kind, i, btn) {
+      var j = SH.j, x = j && j.shifts && j.shifts[i]; if (!x || !j.business) return;
+      if (kind === 'in' && !x.phone_in) return alert('At ' + x.school + ' you start your shift on the tablet.');
+      if (kind === 'in' && x.photo_in) return shToMs(x.school + ' needs a photo to start a shift, so Matside will open to take it.');
+      if (kind === 'out' && x.photo_out) return shToMs(x.school + ' needs a photo to end a shift, so Matside will open to take it.');
+      if (kind === 'out' && j.breakAfter > 0 && (Date.now() - new Date(x.clock_in).getTime()) / 36e5 > j.breakAfter) return shToMs('You worked more than ' + j.breakAfter + ' hours, so Matside will ask about your break as you clock out.');
+      var lbl = btn.textContent; btn.disabled = true; btn.textContent = kind === 'in' ? 'Clocking in…' : 'Clocking out…';
+      var pos = new Promise(function (res) { if (!navigator.geolocation) return res(null); navigator.geolocation.getCurrentPosition(function (p) { res({ lat: p.coords.latitude, lng: p.coords.longitude }); }, function () { res(null); }, { timeout: 8000, maximumAge: 60000, enableHighAccuracy: true }); });
+      api('amaos-dash', { act: 'mslink' }).catch(function () {}).then(function () { return pos; }).then(function (p) {
+        return kind === 'in' ? sb.rpc('rs_start_shift_v2', { p_business: j.business, p_lat: p ? p.lat : null, p_lng: p ? p.lng : null, p_shift: x.id, p_area: null, p_comment: null, p_photo: null })
+          : sb.rpc('rs_clock_out_v2', { p_business: j.business, p_lat: p ? p.lat : null, p_lng: p ? p.lng : null, p_notes: null, p_break_answer: null, p_photo: null });
+      }).then(function (r) {
+        if (r && r.error) { btn.disabled = false; btn.textContent = lbl; var m = r.error.message || 'That did not work.'; if (/photo/i.test(m)) shToMs(m); else alert(m); return; }
+        if (kind === 'in') x.clock_in = new Date().toISOString(); else x.clock_out = new Date().toISOString();
+        shPaint(); ihShiftRedraw(); setTimeout(function () { shiftHome(true); }, 1500);
+      }, function () { btn.disabled = false; btn.textContent = lbl; alert('No connection. Try again.'); });
+    }
     function shBind(box) {
+      Array.prototype.forEach.call(box.querySelectorAll('[data-shclk]'), function (b) { b.onclick = function (e) { e.stopPropagation(); shClock(b.dataset.shclk, +b.dataset.shi, b); }; });
       Array.prototype.forEach.call(box.querySelectorAll('[data-shgo]'), function (b) { b.onclick = function () { if (!(I.matside && roleSees('matside'))) return; MS.path = b.dataset.shgo; try { sessionStorage.setItem('amaosMsPath', MS.path); } catch (e) {} var f = $('msFrame'); if (f) f.src = '/matside' + MS.path; osOpen('matside'); }; });
       Array.prototype.forEach.call(box.querySelectorAll('[data-shfam]'), function (b) { b.onclick = function () { if (b.dataset.shfam.length > 2) famPick(b.dataset.shfam); }; });
       Array.prototype.forEach.call(box.querySelectorAll('[data-shcurr]'), function (b) { b.onclick = function () { if (I.curr && roleSees('curr')) osOpen('curr'); }; });
@@ -2359,8 +2390,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
       var now = Date.now(), a = new Date(x.start_at).getTime(), b = new Date(x.end_at).getTime(), on = now >= a && now < b, soon = !on && a > now && a - now < 90 * 6e4, ms = ihMs();
       var head = on ? 'On now at ' + esc(x.school) : (shDay(x.start_at) === 'Today' ? 'Today at ' + esc(x.school) : esc(shDay(x.start_at)) + ' at ' + esc(x.school));
       var stat = on ? '<span class="sh-pill on">' + shDur(b - now) + ' left</span>' : a > now ? '<span class="sh-pill' + (soon ? ' soon' : '') + '">Starts in ' + shDur(a - now) + '</span>' : '';
-      var clk = x.clock_in ? '<span class="sh-pill ok">' + (x.clock_out ? 'Clocked out ' + shHm(x.clock_out) : 'Clocked in ' + shHm(x.clock_in)) + '</span>'
-        : (on || soon) && ms ? '<button type="button" class="sh-pill warn" data-shgo="/me/">' + (on ? 'Not clocked in' : 'Clock in when you arrive') + ' ›</button>' : '';
+      var clk = shClockBtn(x, on, soon);
       var s0 = a - 30 * 6e4, tri = ((DJ && DJ.trials) || []).filter(function (t) { return t.loc === x.school && t.t >= s0 && t.t < b && !t.reward; });
       var promo = tri.filter(function (t) { return t.promo; }).length, sum = [];
       if (tri.length) sum.push(tri.length + (tri.length === 1 ? ' trial' : ' trials') + (promo ? ' (' + promo + ' promotion)' : ''));
