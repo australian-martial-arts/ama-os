@@ -117,7 +117,7 @@ export async function buildSend(loc: string, slot: string, nowMs = Date.now()) {
   // Mark (12 Dec 2026): to the school's head instructor and the front desk, as the live roster has them during the trials (swaps included).
   // Heads: any of the school's head instructors on then; if none of them is on, that day's head(s) from Mark's list.
   const { rosteredUnitsAt } = await import("./clockin.ts"), { headsFor } = await import("./refreward.ts"), on: { first: string; unit: string }[] = [];
-  for (const hm of [...new Set(events.map((e) => hmOf(new Date(e.startTime).getTime())))]) on.push(...await rosteredUnitsAt(loc, today, hm).catch(() => []));
+  for (const hm of [...new Set(events.map((e) => hmOf(new Date(e.startTime).getTime())))]) on.push(...await rosteredUnitsAt(loc, today, hm, "matside").catch(() => rosteredUnitsAt(loc, today, hm).catch(() => []))); // Matside (Tate's roster), else Deputy
   const hd = await headsFor(loc, today).catch(() => ({ day: [] as string[], any: [] as string[] })), lc = (x: string) => x.toLowerCase();
   const headsOn = [...new Set(on.map((p) => p.first))].filter((n) => hd.any.map(lc).includes(lc(n)));
   // Front desk: the roster has no front desk area, so it is anyone on whose Hub staff position is Admin (Mady, Bianca, Dilek, Claire)
