@@ -39,7 +39,7 @@
   function run(){ return lsGet('run:' + mk()); }
   function tick(){ var r = run(), el = document.getElementById('mtClock'), se = document.getElementById('mtSecClock'); if (!r || !el) return; var now = Date.now();
     el.textContent = mmss((now - r.start) / 1000); if (se) se.textContent = mmss((now - r.secStart) / 1000); }
-  function jump(k){ var t = document.getElementById(k); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  function jump(k){ if (document.querySelector('#tabExec.rm')) return; var t = document.getElementById(k); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); } // the meeting room shows the section itself
   function startMeeting(){
     var A = agenda(); if (!A.length) return;
     if (!confirm('Starting the meeting.\n\nIf you are recording in Summary AI, check everyone in the room is OK with being recorded before you start it.')) return;

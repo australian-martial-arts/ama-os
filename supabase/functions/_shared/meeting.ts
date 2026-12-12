@@ -22,6 +22,7 @@ export async function meetingGet(b: Row) {
 
 export async function meetingStart(who: { name: string }, b: Row) {
   const m = okDate(b.meeting); if (!m) return { ok: false, error: "No meeting." };
+  if (b.reset) { await sql`update ama_os.exec_meetings set started_at = null, started_by = '', timing = '[]', updated_by = ${who.name}, updated_at = now() where meeting = ${m}`; return { ok: true, reset: true }; } // 12 Dec 2026: Mark's test run
   await sql`insert into ama_os.exec_meetings (meeting, started_at, started_by, updated_by) values (${m}, now(), ${who.name}, ${who.name})
     on conflict (meeting) do update set started_at = coalesce(ama_os.exec_meetings.started_at, now()), started_by = case when ama_os.exec_meetings.started_by = '' then excluded.started_by else ama_os.exec_meetings.started_by end, updated_at = now()`;
   return { ok: true };
@@ -184,7 +185,7 @@ export function weekOnWeek(trend: Row[]) {
   const L = trend.length, cur = trend[L - 1], prev = trend[L - 2], last4 = trend.slice(L - 5, L - 1);
   const M: [string, string, boolean][] = [["enquiries", "Enquiries", true], ["booked", "Trials booked", true], ["attended", "Trials attended", true], ["enrolled", "New students", true], ["cancelled", "Stops", false], ["net", "Net students", true], ["newWeekly", "New $ a week", true], ["lostWeekly", "Lost $ a week", false]];
   return M.map(([k, l, up]) => { const v = Number(cur[k]) || 0, p = Number(prev[k]) || 0, a = Math.round(10 * last4.reduce((x, r) => x + (Number(r[k]) || 0), 0) / 4) / 10;
-    const flag = a >= 3 && (v >= a * 1.5 || v <= a * 0.5) ? (v > a === up ? "good" : "watch") : ""; return { k, label: l, now: v, prev: p, avg4: a, flag, up, week: s(cur.label) }; });
+    const flag = a >= 3 && (v >= a * 1.5 || v <= a * 0.5) ? (v > a === up ? "good" : "watch") : ""; return { k, label: l, now: v, prev: p, avg4: a, flag, up, week: s(cur.label), series: trend.slice(-8).map((r) => Number(r[k]) || 0) }; });
 }
 
 export async function meetingBrief(who: { name: string }, m: string, g: Row, wow: Row[], fresh: boolean) {
