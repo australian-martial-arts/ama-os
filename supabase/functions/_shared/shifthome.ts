@@ -19,9 +19,10 @@ export async function shiftHome(me: { email?: string; name?: string }, uid: stri
   if (!st) return { ok: true, linked: false, shifts: [], week: [], posts: [] };
   const now = new Date(), from = new Date(now.getTime() - 14 * 36e5), to = new Date(now.getTime() + 8 * 864e5);
   const j = (await sql`select ama_ms.ms_shift_home(${uid}::uuid, ${s(st.phone)}, ${s(st.email)}, ${from.toISOString()}::timestamptz, ${to.toISOString()}::timestamptz) as j`)[0]?.j as
-    { linked: boolean; shifts: Row[]; posts: Row[] } | undefined;
+    { linked: boolean; shifts: Row[]; posts: Row[]; business?: string; break_after?: number } | undefined;
   if (!j || !j.linked) return { ok: true, linked: false, shifts: [], week: [], posts: [] };
-  const left = j.shifts.filter((x) => new Date(s(x.end_at)).getTime() > now.getTime());
+  // 12 Dec 2026: a shift they're still clocked in on stays (so they can clock out), even after it ends
+  const left = j.shifts.filter((x) => new Date(s(x.end_at)).getTime() > now.getTime() || (x.clock_in && !x.clock_out));
   const today = ymd(now), first = left[0] ? ymd(new Date(s(left[0].start_at))) : "";
   // in detail: every shift still to come today, or else the next day they work
   const detail = left.filter((x) => ymd(new Date(s(x.start_at))) === (left.some((y) => ymd(new Date(s(y.start_at))) === today) ? today : first)).slice(0, 3);
@@ -49,9 +50,9 @@ export async function shiftHome(me: { email?: string; name?: string }, uid: stri
     const privates = pvName ? (await sql`select start_t, mins, type, student, family, status from ama_os.pv_bookings
         where inst = ${pvName} and d = ${day}::date and status in ('booked', 'paid') order by start_t`)
         .map((r) => ({ time: s(r.start_t), mins: Number(r.mins) || 45, type: s(r.type), student: s(r.student) || s(r.family), paid: s(r.status) === "paid" })) : [];
-    out.push({ day, start_at: x.start_at, end_at: x.end_at, school, area, notes, confirmed: !!x.confirmed, clock_in: x.clock_in ?? null, clock_out: x.clock_out ?? null,
+    out.push({ id: x.id ?? null, photo_in: !!x.photo_in, photo_out: !!x.photo_out, phone_in: x.phone_in !== false, day, start_at: x.start_at, end_at: x.end_at, school, area, notes, confirmed: !!x.confirmed, clock_in: x.clock_in ?? null, clock_out: x.clock_out ?? null,
       team: x.team ?? [], tasks: x.tasks ?? [], classes, lessons, early: w0 < 1, gradings, privates });
   }
   const week = left.filter((x) => !detail.includes(x)).slice(0, 6).map((x) => ({ start_at: x.start_at, end_at: x.end_at, school: schoolOf(s(x.location)), area: s(x.area) }));
-  return { ok: true, linked: true, shifts: out, week, posts: j.posts ?? [] };
+  return { ok: true, linked: true, business: j.business ?? null, breakAfter: Number(j.break_after ?? 5), shifts: out, week, posts: j.posts ?? [] };
 }
