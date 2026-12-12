@@ -516,8 +516,7 @@ Deno.serve(async (req) => {
       if (cm.act === "mscurr") { tag = "mscurr";
         const u = await getUser(req.headers.get("authorization") ?? ""); if (!u) return json({ ok: false, error: "Sign in to Matside again." }, 401);
         const C = await import("../_shared/currmine.ts");
-        return json(await C.matsideCurriculum(u.id, cm, async (st) => HUB_PREVIEW.includes(st.name.split(" ")[0].toLowerCase()) ||
-          (await sql`select 1 from ama_os.permissions where email = ${st.email} and perm in ('s.curr', 'admin')`.catch(() => [])).length > 0));
+        return json(await C.matsideCurriculum(u.id, cm, async () => true)); // 12 Dec 2026: every staff member
       }
     }
     const g = await requireStaff(req);
@@ -658,7 +657,7 @@ Deno.serve(async (req) => {
       return json(await staffReview(String(rb.email ?? ""), from, to, { name: me.name, role: me.role }));
     }
     if (b.act === "course") { // 9 Dec 2026 (Mark): the instructor courses (kids curriculum 2027) in AMA OS. Preview: Mark and Tate first.
-      if (!(HUB_PREVIEW.includes(me.first) || can(me, "s.curr"))) return json({ ok: false, error: "The curriculum isn't switched on for you yet." }, 403);
+      // 12 Dec 2026 (Tate, Mark's OK): every staff member can read the curriculum (it only reads)
       const cb = b as unknown as Record<string, unknown>;
       if (cb.op === "mine") { const C = await import("../_shared/currmine.ts"); return json(await C.myCurriculum(me)); } // 10 Dec 2026: this week's lessons for their Matside shifts
       if (cb.op === "get") {
