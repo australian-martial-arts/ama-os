@@ -421,7 +421,8 @@ async function refresh(what: string, school: string) {
     if (!(await ghlConnected())) return { skipped: true };
     const fuRows = await src("Trial follow-up"), enr = await src("Enrolments"), tb = await src("Hub trial bookings");
     const LJ = await import("../_shared/livejoins.ts"), ja = await LJ.joinedAt(enr).catch(() => ({} as Record<string, number>));
-    const trials = await trialsFromGhl({ followup: fuRows, bookings: tb, enrolledCids: new Set([...enr.map((r) => String(r["Contact ID"] ?? "").trim()), ...Object.keys(ja)].filter(Boolean)), joinedAt: ja });
+    const jw = await LJ.joinedWho(enr).catch(() => ({} as Record<string, { nm: string; name: string; d: number }[]>));
+    const trials = await trialsFromGhl({ followup: fuRows, bookings: tb, enrolledCids: new Set([...enr.map((r) => String(r["Contact ID"] ?? "").trim()), ...Object.keys(ja)].filter(Boolean)), joinedAt: ja, joinedWho: jw });
     await sql`insert into ama_os.cache (key, data, at) values ('trials_live', ${sql.json({ trials } as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`;
     // 8 Dec 2026: keep My Day's copies of the three GHL lists fresh (one after another, 7am to 9pm), so My Day itself only reads
     const h = Number(AU({ timeZone: "Australia/Sydney", hour: "numeric", hourCycle: "h23" }).format(new Date())), md: Record<string, unknown> = {};

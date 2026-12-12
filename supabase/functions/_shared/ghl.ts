@@ -130,7 +130,7 @@ export async function tagCids(tag: string) {
 export async function trialEventsRecent() { const sod = sydMidnight(ymd(Date.now())); return await trialEvents(sod - 60 * 864e5, sod + 15 * 864e5); }
 
 /** The hub's trial list (Trials card), built straight from GHL. Records (after-trial check, enrolments, hub bookings) come from AMA OS's copy for now. */
-export async function trialsFromGhl(rec: { followup: Record<string, unknown>[]; bookings: Record<string, unknown>[]; enrolledCids: Set<string>; joinedAt?: Record<string, number> }) {
+export async function trialsFromGhl(rec: { followup: Record<string, unknown>[]; bookings: Record<string, unknown>[]; enrolledCids: Set<string>; joinedAt?: Record<string, number>; joinedWho?: Record<string, { nm: string; name: string; d: number }[]> }) {
   const now = Date.now(), today = ymd(now);
   const sod = sydMidnight(today);
   const from = sod - 60 * 864e5, to = sod + 15 * 864e5, showFrom = sod - 6 * 864e5, showTo = sod + 8 * 864e5;
@@ -156,11 +156,15 @@ export async function trialsFromGhl(rec: { followup: Record<string, unknown>[]; 
     const t = new Date(e.startTime).getTime(), c = e.contactId ? contacts[e.contactId] : null, past = t + 45 * 60000 < now;
     const full = titleKids(e.title ?? "").length ? titleKids(e.title ?? "") : (c?.kids ?? []), kids = full.map(short);
     const row = fu[e.id], att = row ? String(row["Attended"] ?? "") : "", tags = c?.tags ?? [];
-    const enrolled = tags.includes("enrolled") || (!!e.contactId && rec.enrolledCids.has(e.contactId));
+    // 12 Dec 2026 (Mark, Joseph R.): enrolled means THIS trial's student joined, not someone else on the same family contact
+    const fam = e.contactId ? (rec.joinedWho ?? {})[e.contactId] ?? [] : [], mine = fam.filter((x) => full.some((k) => String(k).toLowerCase().split(/\s+/)[0] === x.nm));
+    const famEnrolled = tags.includes("enrolled") || (!!e.contactId && rec.enrolledCids.has(e.contactId));
+    const enrolled = fam.length ? mine.length > 0 : famEnrolled;
+    const famNote = fam.length && !mine.length ? fam.map((x) => x.name.split(/\s+/)[0] + " enrolled " + new Date(x.d).toLocaleDateString("en-AU", { timeZone: "Australia/Sydney", day: "numeric", month: "short" })).join(", ") : "";
     const recd = (row && String(row["Recommendation sent"]) === "Yes") || REC_TAGS.some((x) => tags.includes(x));
     const status = enrolled ? "Enrolled" : recd ? "Rec sent" : progMid(e.title ?? "") || (att === "Absent" ? "Absent" : att === "Attended" ? "Attended" : att === "Rebooked" ? "Rebooked" : past ? "No update" : "");
-    const ja = enrolled && e.contactId ? (rec.joinedAt ?? {})[e.contactId] ?? 0 : 0; // 12 Dec 2026 (Mark): "Enrolled 3 Dec" so an earlier join isn't mistaken for today's
-    return { t, id: e.id, cid: e.contactId ?? "", src: src[e.id] ?? "online", day: dayText(t), time: timeText(t), loc, joinedAt: ja,
+    const ja = enrolled && e.contactId ? (mine.length ? Math.min(...mine.map((x) => x.d)) : (rec.joinedAt ?? {})[e.contactId] ?? 0) : 0; // 12 Dec 2026 (Mark): "Enrolled 3 Dec" so an earlier join isn't mistaken for today's
+    return { t, id: e.id, cid: e.contactId ?? "", src: src[e.id] ?? "online", day: dayText(t), time: timeText(t), loc, joinedAt: ja, famNote,
       who: kids.length ? kids.join(" & ") : short(c?.name ?? "") + " (parent)", cls: (e as Ev & { cls: string }).cls, num: e.contactId ? num(e.contactId, ymd(t)) : "", past: t < now, status, promo: promo(c ?? null),
       mob: String((c as { phone?: string } | null)?.phone ?? (row ? row["Mobile"] ?? "" : "")).replace(/\D/g, "").slice(-9), // 10 Dec 2026: tap a name to open the family
       att, rec: row ? String(row["Recommendation sent"] ?? "") : "", kidsFull: full.join(" & "), parent: c?.name ?? "", end: e.endTime ? new Date(e.endTime).getTime() : 0, cal: e.calendarId }; // 7 Dec 2026: full names for AMA OS's own trial records

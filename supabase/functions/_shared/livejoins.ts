@@ -23,3 +23,15 @@ export async function joinedAt(enrol: Row[]): Promise<Record<string, number>> {
   for (const r of await sql`select cid, min(at) as at from ama_os.joins where result not ilike 'fail%' group by cid`.catch(() => [] as Row[])) { const c = s(r.cid), d = new Date(r.at as string).getTime(); if (c && !out[c]) out[c] = d; }
   return out;
 }
+
+/** 12 Dec 2026 (Mark, Joseph R.): who in each family has joined, and when (by first name), so a parent trialling isn't shown as enrolled
+    because their child is. Enrolments tab plus the joining form. */
+export async function joinedWho(enrol: Row[]): Promise<Record<string, { nm: string; name: string; d: number }[]>> {
+  const out: Record<string, { nm: string; name: string; d: number }[]> = {};
+  const when = (v: unknown) => { const t = s(v); const m = t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/); const d = m ? new Date(m[3] + "-" + m[2].padStart(2, "0") + "-" + m[1].padStart(2, "0") + "T12:00:00+11:00").getTime() : new Date(t).getTime(); return isNaN(d) ? 0 : d; };
+  const add = (c: string, name: string, d: number) => { if (!c || !name || !d) return; const nm = name.toLowerCase().split(/\s+/)[0]; const L = out[c] ??= []; const ex = L.find((x) => x.nm === nm); if (ex) { if (d < ex.d) ex.d = d; } else L.push({ nm, name, d }); };
+  enrol.forEach((r) => add(s(r["Contact ID"]), s(r["Student name"]), when(r["Enrolled date"])));
+  for (const r of await sql`select cid, data, at from ama_os.joins where result not ilike 'fail%'`.catch(() => [] as Row[])) { const v = (r.data ?? {}) as Row;
+    ((v.names ?? []) as unknown[]).slice(0, Number(v.count) || 1).forEach((n) => add(s(r.cid), s(n), new Date(r.at as string).getTime())); }
+  return out;
+}
