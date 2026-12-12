@@ -19,7 +19,7 @@ const schoolOf = (t: string) => SCHOOLS.find((x) => t.toLowerCase().includes(x.t
 export const weekOf = (day: string) => { const [y, m, d] = day.split("-").map(Number); return Math.floor((Date.UTC(y, m - 1, d) - WEEK1) / (7 * 864e5)) + 1; };
 
 /** The kids classes on the EFC timetable at one school between two dates (6 hours cached). null when EFC can't be read. */
-async function timetable(school: string, from: string, to: string) {
+export async function timetable(school: string, from: string, to: string) {
   return await cached("currtt_" + school + "_" + from + "_" + to, 21600, async () => {
     const loc = await efcLoc(school), r = await efcGet(school, "/version/1/locations/" + loc + "/calendar/sessions?dateFrom=" + from + "&dateTo=" + to);
     if (r.code !== 200 || !Array.isArray(r.body)) throw new Error("EFC " + r.code);

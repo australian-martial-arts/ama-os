@@ -602,6 +602,23 @@ Deno.serve(async (req) => {
       }
       return json({ ok: false, error: "Unknown." });
     }
+    if (b.act === "myshift") { // 12 Dec 2026 (Tate): the staff home page: their shift today (or next) and what's happening on it (Mark and Tate first)
+      if (!(HUB_PREVIEW.includes(me.first) || can(me, "s.myshift"))) return json({ ok: true, off: true });
+      const u = await getUser(req.headers.get("authorization") ?? "");
+      const H = await import("../_shared/shifthome.ts");
+      return json(await H.shiftHome(me, u?.id ?? null));
+    }
+    if (b.act === "mslink") { // 12 Dec 2026 (Tate): Matside inside AMA OS. Accepts the signed-in person's Matside invite with their AMA OS
+      // sign-in (Matside profile matched to their AMA OS staff record by email, then mobile), so they never sign in to Matside separately.
+      // Only a profile not yet linked to a sign-in is linked; ama_ms.ms_link (owner function) does it, as AMA OS can't touch rs_* itself.
+      if (!(HUB_PREVIEW.includes(me.first) || can(me, "s.matside"))) return json({ ok: false, error: "Matside in AMA OS isn't switched on for you yet." }, 403);
+      const u = await getUser(req.headers.get("authorization") ?? ""); if (!u) return json({ ok: false, error: "Sign in again." }, 401);
+      const st = (await sql`select coalesce(phone, '') as phone from ama_os.staff where email = ${me.email}`)[0];
+      const m9 = String(st?.phone ?? "").replace(/\D/g, "").slice(-9);
+      const r = (await sql`select ama_ms.ms_link(${u.id}::uuid, ${me.email}, ${m9}) as j`)[0]?.j as { ok?: boolean; linked?: string; name?: string; reason?: string } | undefined;
+      if (r?.linked === "now") await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, 'matside linked', ${sql.json({ profile: r.name ?? "" } as never)})`.catch(() => {});
+      return json(r ?? { ok: false, reason: "none" });
+    }
     if (b.act === "speedmark") { // what the person waited for, measured in their own browser (sign-in, opening a family...)
       const bb = b as unknown as { what?: string; ms?: number }; const ms = Math.round(Number(bb.ms) || 0);
       if (ms > 0 && ms < 120000) await sql`insert into ama_os.slow_log (tag, ms, who) values (${"screen: " + String(bb.what ?? "").slice(0, 50)}, ${ms}, ${me.first})`.catch(() => {});

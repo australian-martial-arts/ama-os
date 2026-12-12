@@ -58,7 +58,7 @@ export type Staff = { name: string; role: string; email: string; first: string; 
 /** 8 Dec 2026 (Tate): AMA OS permissions (ama_os.permissions). 'admin' means every permission.
  *  Two kinds: a switch for each screen in the menu ("s.<menu id>"), and actions/data inside screens. Edited on Staff access. */
 export const SCREENS: [string, string, string][] = [ // [menu id, label, menu group]; keep in step with the menu (I and GROUPS) in site/index.html
-  ["myday", "My Day", "My work"], ["email", "Email (info@ inbox)", "My work"], ["today", "Today's trials", "My work"], ["check", "After-trial check", "My work"], ["appr", "Approvals", "My work"],
+  ["myday", "My Day", "My work"], ["myshift", "My shift (top of Home)", "My work"], ["email", "Email (info@ inbox)", "My work"], ["today", "Today's trials", "My work"], ["check", "After-trial check", "My work"], ["appr", "Approvals", "My work"],
   ["family", "Find a family", "Families"], ["book", "Book a trial", "Families"], ["trials", "Trials", "Families"], ["close", "Close the sale", "Families"],
   ["newmem", "New members", "Families"], ["referrals", "Referrals", "Families"], ["absent", "Absent follow-up", "Families"], ["requests", "Requests to log", "Families"],
   ["holds", "Holds", "Families"], ["cancels", "Cancels", "Families"], ["changes", "Membership changes", "Families"], ["absvideo", "Absentee videos", "Families"],
@@ -70,7 +70,7 @@ export const SCREENS: [string, string, string][] = [ // [menu id, label, menu gr
   ["ihub", "Instructor Hub", "Team"], ["revcal", "My review calendar", "Team"], ["playbook", "AMA Playbook", "Team"], ["shifts", "Extra shifts", "Team"],
   ["hubreq", "Hub change requests", "Team"], ["printreq", "Print requests", "Team"], ["updates", "Staff updates", "Team"],
   ["clock", "Clock on (Deputy)", "Links"], ["efc", "Log into EFC", "Links"], ["ghl", "Log into GHL", "Links"], ["toolkit", "AMA Toolkit", "Links"],
-  ["pay", "Roster, leave and pay", "Staff and pay"], ["failpay", "Failed payments", "Staff and pay"], ["epb", "Employment packs", "Staff and pay"],
+  ["matside", "Matside (roster, timesheets, leave)", "Staff and pay"], ["pay", "Roster, leave and pay", "Staff and pay"], ["failpay", "Failed payments", "Staff and pay"], ["epb", "Employment packs", "Staff and pay"],
   ["staffm", "Staff", "Staff and pay"], ["skillq", "Training and sign-off", "Staff and pay"], ["staffcfg", "Staff settings", "Staff and pay"],
   ["mgmtd", "Management dashboard", "Business"], ["efcchk", "EFC checks", "Business"], ["students", "Students (EFC)", "Business"], ["sales", "Sales", "Business"],
   ["marketing", "Marketing", "Business"], ["mediaopt", "Media opt-outs", "Business"], ["retention", "Retention", "Business"], ["stars", "AMA Stars", "Testing"],

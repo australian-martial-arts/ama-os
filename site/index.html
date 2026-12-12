@@ -391,6 +391,51 @@
     .ffwrap .hb-fl { display: block; margin: 8px 0; font-size: 13px; color: var(--muted, #5b6b62); } .ffwrap .hb-in { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; padding: 8px 10px; border: 1px solid var(--line, #cfd8d2); border-radius: 8px; font: inherit; font-size: 15px; color: inherit; background: var(--bg, #fff); }
     .ffwrap .hb-note { font-size: 13px; color: var(--muted, #5b6b62); } .ffwrap .hb-nav { display: flex; gap: 8px; align-items: center; } .ffwrap .hb-save { background: var(--green, #1b7a3d); color: #fff; border: 0; border-radius: 999px; padding: 9px 18px; font: inherit; font-weight: 700; cursor: pointer; }
     .ffwrap .hb-ok { color: var(--green, #1b7a3d); font-weight: 600; } .ffwrap .hb-bad { color: #b3261e; font-weight: 600; } .ffwrap summary { margin: 2px 0; }
+/* 12 Dec 2026 (Tate): Matside inside AMA OS */
+.ms-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 0 0 8px; }
+.ms-frame { display: block; width: 100%; height: calc(100dvh - 150px); min-height: 520px; border: 1px solid var(--line, #e5e7eb); border-radius: 14px; background: #fff; }
+/* 12 Dec 2026 (Tate): staff home, my shift */
+.sh-wrap { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; margin: 4px 0 16px; } .sh-wrap.one { grid-template-columns: 1fr; }
+.sh-main { display: grid; gap: 14px; } .sh-side { display: grid; gap: 14px; align-content: start; }
+.sh-card { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 18px 20px; position: relative; overflow: hidden; }
+.sh-card.is-on { border-color: color-mix(in srgb, var(--green) 45%, var(--line)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--green) 10%, transparent); }
+.sh-card.is-on::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 4px; background: var(--green); }
+.sh-hi { font-size: 13px; font-weight: 700; color: var(--ink-3); margin-bottom: 2px; }
+.sh-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+.sh-big { font-size: 22px; font-weight: 850; letter-spacing: -.01em; line-height: 1.2; } .sh-when { color: var(--ink-2); font-weight: 600; margin-top: 2px; }
+.sh-pills { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.sh-pill { display: inline-flex; align-items: center; border: 1px solid var(--line-2); background: var(--panel-2); color: var(--ink-2); border-radius: 999px; padding: 4px 11px; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.sh-pill.on, .sh-pill.ok { background: color-mix(in srgb, var(--green) 12%, var(--panel)); border-color: color-mix(in srgb, var(--green) 35%, var(--line)); color: var(--ok); }
+.sh-pill.soon { background: var(--warn-bg); border-color: var(--warn-line); color: var(--gold-ink); }
+.sh-pill.warn { background: var(--hot-bg); border-color: var(--hot-line); color: var(--err); cursor: pointer; }
+.sh-bar { height: 6px; background: var(--panel-2); border-radius: 99px; margin: 12px 0 2px; overflow: hidden; } .sh-bar i { display: block; height: 100%; background: var(--green); border-radius: 99px; transition: width .6s; }
+.sh-sum { margin-top: 10px; font-weight: 700; color: var(--ink-2); font-size: 14px; }
+.sh-note { margin-top: 10px; background: var(--warn-bg); border: 1px solid var(--warn-line); border-radius: 12px; padding: 8px 12px; font-size: 14px; } .sh-note b { margin-right: 4px; }
+.sh-sec { margin-top: 16px; } .sh-sec h3, .sh-mini h3 { font-size: 12px; font-weight: 800; color: var(--ink-3); margin: 0 0 8px; letter-spacing: .02em; }
+.sh-tl { position: relative; display: grid; gap: 2px; }
+.sh-ev { display: grid; grid-template-columns: 58px 14px 1fr auto; gap: 10px; align-items: center; padding: 8px 8px; border-radius: 12px; }
+.sh-ev[data-shfam] { cursor: pointer; } .sh-ev[data-shfam]:hover { background: var(--panel-2); }
+.sh-ev.past { opacity: .5; } .sh-t { font-weight: 750; font-size: 13px; color: var(--ink-2); text-align: right; font-variant-numeric: tabular-nums; }
+.sh-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--ink-3); box-shadow: 0 0 0 3px var(--panel); justify-self: center; }
+.k-cls .sh-dot { background: #3b82c4; } .k-tri .sh-dot { background: var(--green); } .k-grd .sh-dot { background: #d4a400; } .k-pv .sh-dot { background: #8b5cf6; }
+.sh-w { min-width: 0; } .sh-w b { display: block; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .sh-w span { display: block; font-size: 13px; color: var(--ink-3); }
+.sh-k { font-size: 12px; font-weight: 700; color: var(--ink-3); background: var(--panel-2); border-radius: 999px; padding: 2px 9px; white-space: nowrap; }
+.sh-now { display: flex; align-items: center; gap: 8px; margin: 2px 0; color: var(--err); font-size: 11px; font-weight: 800; } .sh-now::before, .sh-now::after { content: ""; height: 2px; background: var(--err); flex: 1; opacity: .5; } .sh-now::before { flex: 0 0 52px; }
+.sh-les { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
+.sh-l { display: flex; gap: 10px; align-items: center; text-align: left; background: var(--panel-2); border: 1px solid var(--line); border-radius: 14px; padding: 8px; color: inherit; }
+.sh-l img, .sh-lph { width: 64px; height: 48px; object-fit: cover; border-radius: 9px; flex: none; background: var(--icon); } .sh-l small { display: block; color: var(--ink-3); font-size: 12px; font-weight: 700; } .sh-l b { display: block; font-size: 14px; line-height: 1.25; }
+.sh-team { display: flex; flex-wrap: wrap; gap: 8px; } .sh-p { display: flex; gap: 8px; align-items: center; background: var(--panel-2); border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px 4px 4px; }
+.sh-p b { display: block; font-size: 13px; line-height: 1.1; } .sh-p small { display: block; font-size: 11px; color: var(--ink-3); }
+.sh-av { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 800; background: var(--icon); color: var(--ink-2); position: relative; flex: none; }
+.sh-av.in::after { content: ""; position: absolute; right: -1px; bottom: -1px; width: 10px; height: 10px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 2px var(--panel-2); }
+.sh-task { display: grid; grid-template-columns: 1fr 90px auto; gap: 10px; align-items: center; width: 100%; text-align: left; background: none; border: 0; padding: 6px 0; color: inherit; }
+.sh-tb { height: 6px; background: var(--panel-2); border-radius: 99px; overflow: hidden; } .sh-tb i { display: block; height: 100%; background: var(--green); } .sh-task small { color: var(--ink-3); font-weight: 700; }
+.sh-mini { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 16px; }
+.sh-post { display: block; width: 100%; text-align: left; background: none; border: 0; border-top: 1px solid var(--line); padding: 10px 0; color: inherit; font-size: 14px; } .sh-post:first-of-type { border-top: 0; padding-top: 0; }
+.sh-post small { display: block; color: var(--ink-3); font-size: 12px; margin-top: 2px; } .sh-pin { display: inline-block; font-size: 11px; font-weight: 800; color: var(--gold-ink); margin-right: 6px; }
+.sh-wk { display: flex; flex-direction: column; padding: 7px 0; border-top: 1px solid var(--line); font-size: 14px; } .sh-wk:first-of-type { border-top: 0; padding-top: 0; } .sh-wk span { color: var(--ink-3); font-size: 13px; }
+.sh-mini .chip, .sh-quiet .chip { margin-top: 10px; }
+@media (max-width: 860px) { .sh-wrap { grid-template-columns: 1fr; } .sh-card { padding: 16px; } .sh-big { font-size: 20px; } .sh-ev { grid-template-columns: 52px 12px 1fr auto; gap: 8px; } }
 </style>
 <style id="hrCss">/* 8 Dec 2026 (Tate: Upgrades and downgrades drawn under the menu): the hub's pop-up styles for its screens (hr-wrap: moves, staff updates, events calendar...) were never copied into AMA OS */
 .hr-wrap{position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:10000;overflow:auto;padding:18px 10px}
@@ -510,6 +555,7 @@
       <section id="tabRev" hidden></section>
       <section id="tabSmsf" hidden></section>
       <section id="tabEmail" hidden></section>
+      <section id="tabMs" hidden></section>
       <section id="tabEmtpl" hidden></section>
       <section id="tabSpeed" hidden></section>
       <section id="tabTerms" hidden></section>
@@ -671,7 +717,7 @@
       staffcfg: { l: 'Staff settings', fn: 'AMA_STAFFCFG_OPEN', can: isMgmt }, partners: { l: 'Partners', fn: 'AMA_PARTNERS_OPEN', can: isMgmt }, pno: { l: 'Parents\' Night Out', fn: 'AMA_PNO_OPEN', can: isMgmt }, cgd: { l: 'Christmas grading day', fn: 'AMA_CGD_OPEN', can: isMgmt },
       updates: { l: 'Staff updates', fn: 'AMA_UPD_OPEN', can: function () { return perm('updates'); } }, moves: { l: 'Upgrades and downgrades', fn: 'AMA_MOVES_OPEN', can: function () { return perm('moves'); } },
       gnums: { l: 'Grading numbers', fn: 'AMA_GNUMS_OPEN', can: isMgmt }, family: { l: 'Find a family', os: 'find' },
-      stars: { l: 'AMA Stars', h: '', os2: 'stars', can: isMgmt }, mhub: { l: 'Member Hub', h: '', fn: 'AMA_MHUB_OPEN', can: isMgmt }, conns: { l: 'Connections', os: 'conns', can: isMgmt }, terms: { l: 'AMA T&Cs', os: 'terms', can: function () { return isMgmt(); } }, access: { l: 'Staff access', os: 'access' }, replace: { l: 'Replacements', os: 'replace' }, ckadmin: { l: 'Check-in tablets', os: 'ckadmin' }, mhadmin: { l: 'Member Hub admin', os: 'mhadmin' }, email: { l: 'Email', os: 'email', n: 'email', can: function () { var n = String((ME && ME.name) || ''); return /^(mark|tate)\b/i.test(n) || perm('s.email'); } }, speed: { l: 'Speed check', os: 'speed', can: function () { return /^(mark|tate)\b/i.test(String((ME && ME.name) || '')); } }, emtpl: { l: 'Email templates', os: 'emtpl', can: function () { return /^(mark|tate|sarah|hakan|busra|ridvan)\b/i.test(String((ME && ME.name) || '')); } }, smsf: { l: 'SMS features', os: 'smsf', can: function () { return /^(mark|tate|sarah|hakan|busra|ridvan)\b/i.test(String((ME && ME.name) || '')); } }, review: { l: 'Staff reviews (preview)', os: 'review', can: function () { return /^(mark|tate|sarah)\b/i.test(String((ME && ME.name) || '')); } }, onb: { l: 'Staff onboarding (preview)', os: 'onb', can: function () { return /^(mark|tate)\b/i.test(String((ME && ME.name) || '')) || perm('s.onb'); } }, curr: { l: 'Curriculum (preview)', os: 'curr', can: function () { return /^(mark|tate)\b/i.test(String((ME && ME.name) || '')) || perm('s.curr'); } }, control: { l: 'Control (screens)', os: 'control' }, autos: { l: 'Automations', os: 'autos', can: isMgmt }
+      stars: { l: 'AMA Stars', h: '', os2: 'stars', can: isMgmt }, mhub: { l: 'Member Hub', h: '', fn: 'AMA_MHUB_OPEN', can: isMgmt }, conns: { l: 'Connections', os: 'conns', can: isMgmt }, terms: { l: 'AMA T&Cs', os: 'terms', can: function () { return isMgmt(); } }, access: { l: 'Staff access', os: 'access' }, replace: { l: 'Replacements', os: 'replace' }, ckadmin: { l: 'Check-in tablets', os: 'ckadmin' }, mhadmin: { l: 'Member Hub admin', os: 'mhadmin' }, matside: { l: 'Matside (roster, timesheets, leave)', os: 'matside', can: function () { var n = String((ME && ME.name) || ''); return /^(mark|tate)\b/i.test(n) || ((ME && ME.perms) || []).indexOf('s.matside') > -1; } }, /* 12 Dec 2026 (Tate): Matside inside AMA OS, Mark and Tate first */ email: { l: 'Email', os: 'email', n: 'email', can: function () { var n = String((ME && ME.name) || ''); return /^(mark|tate)\b/i.test(n) || perm('s.email'); } }, speed: { l: 'Speed check', os: 'speed', can: function () { return /^(mark|tate)\b/i.test(String((ME && ME.name) || '')); } }, emtpl: { l: 'Email templates', os: 'emtpl', can: function () { return /^(mark|tate|sarah|hakan|busra|ridvan)\b/i.test(String((ME && ME.name) || '')); } }, smsf: { l: 'SMS features', os: 'smsf', can: function () { return /^(mark|tate|sarah|hakan|busra|ridvan)\b/i.test(String((ME && ME.name) || '')); } }, review: { l: 'Staff reviews (preview)', os: 'review', can: function () { return /^(mark|tate|sarah)\b/i.test(String((ME && ME.name) || '')); } }, onb: { l: 'Staff onboarding (preview)', os: 'onb', can: function () { return /^(mark|tate)\b/i.test(String((ME && ME.name) || '')) || perm('s.onb'); } }, curr: { l: 'Curriculum (preview)', os: 'curr', can: function () { return /^(mark|tate)\b/i.test(String((ME && ME.name) || '')) || perm('s.curr'); } }, control: { l: 'Control (screens)', os: 'control' }, autos: { l: 'Automations', os: 'autos', can: isMgmt }
     };
     /* 8 Dec 2026 (Tate): the menu, in the same groups as the screen permissions (SCREENS in _shared/amaos.ts). A '-' entry is a small sub-heading.
        Links open other systems in a new tab and sit as a row at the bottom. */
@@ -680,7 +726,7 @@
       ['Classes', ['attendance', 'grading', 'promos', 'ldg', 'prep', 'prepday', 'privates', 'shop']],
       ['Events', ['parties', 'camp', 'evcal', 'pno', 'cgd']],
       ['Team', ['ihub', 'revcal', 'playbook', 'shifts', 'updates', 'hubreq', 'printreq']],
-      ['Staff and pay', ['pay', 'replace', 'failpay', 'epb', 'staffm', 'skillq', 'staffcfg']], // 10 Dec 2026 (Tate): Replacements is live
+      ['Staff and pay', ['matside', 'pay', 'replace', 'failpay', 'epb', 'staffm', 'skillq', 'staffcfg']], // 10 Dec 2026 (Tate): Replacements is live
       ['Business', ['mgmtd', 'exec', 'ytd', 'efcchk', 'students', 'sales', 'marketing', 'mediaopt', 'retention', 'mhub', 'partners', 'moves', 'gnums']],
       ['Settings', ['access', 'terms', 'conns', 'autos', 'smsf', 'emtpl', 'speed']],
       ['Testing', ['review', 'onb', 'curr', 'ckadmin', 'control', 'mhadmin', 'stars']]]; // 8 Dec 2026 (Tate): mock-ups being tried out
@@ -693,7 +739,7 @@
       junior: ['myday', 'today', 'check', 'book', 'trials', 'close', 'newmem', 'referrals', 'family', 'attendance', 'absvideo', 'promos', 'shop', 'ihub', 'revcal', 'playbook', 'clock', 'shifts', 'efc', 'ghl', 'hubreq', 'printreq', 'toolkit']
     };
     function hubRoleKey() { var r = String((window.AMA_HUB_USER && window.AMA_HUB_USER.role) || '').toLowerCase(); return r === 'instructor' ? 'instructor' : r === 'junior' ? 'junior' : ''; }
-    function roleSees(id) { return id === 'access' ? perm('access') : id === 'terms' ? isMgmt() : id === 'changes' ? (perm('s.changes') || perm('s.holds') || perm('s.cancels')) : perm('s.' + id); } // 8 Dec 2026 (Tate): each screen is a permission now (filled from the hub role's menu)
+    function roleSees(id) { return id === 'matside' ? I.matside.can() : id === 'access' ? perm('access') : id === 'terms' ? isMgmt() : id === 'changes' ? (perm('s.changes') || perm('s.holds') || perm('s.cancels')) : perm('s.' + id); } // 8 Dec 2026 (Tate): each screen is a permission now (filled from the hub role's menu)
     var CUR = 'home';
     /* 8 Dec 2026 (Tate): the address shows where you are, so a reload opens the same place and a link can be shared:
        #/<screen>[/<hub pop-up screen>][?<tab>=<choice>&...], e.g. #/camp?camp=helpers. Opening a screen adds a history step (Back works);
@@ -783,12 +829,28 @@
       if (q && h.indexOf('data-id=') < 0) h += '<p class="sd-none">No screen called \u201c' + esc(NAV.q) + '\u201d.</p>';
       $('nav').innerHTML = h;
     }
+    /* 12 Dec 2026 (Tate): Matside inside AMA OS. The same Matside app, built into AMA OS at /matside/ (from the Matside repo), signed in
+       with the AMA OS sign-in and reading the same tables, so the roster, timesheets, leave and swaps are the same in both. The
+       standalone Matside still works as before. The page shown is kept for this tab, so coming back opens the same place. */
+    var MS = { path: (function () { try { return sessionStorage.getItem('amaosMsPath') || '/'; } catch (e) { return '/'; } })() };
+    window.addEventListener('message', function (e) {
+      if (e.origin !== location.origin || !e.data || !e.data.matside) return;
+      var p = String(e.data.matside.path || '/'); if (!/^\/[\w\-\/]*$/.test(p)) return;
+      MS.path = p; try { sessionStorage.setItem('amaosMsPath', p); } catch (x) {}
+      var a = $('msFull'); if (a) a.href = '/matside' + p;
+    });
+    function msOpen() {
+      var el = $('tabMs'); if (el.querySelector('iframe')) return;
+      el.innerHTML = '<div class="ms-top"><div><b>Matside</b> <span class="note">Roster, timesheets, leave and swaps. The same as the Matside app: a change in one shows in the other.</span></div>' +
+        '<a id="msFull" class="btn ghost sm" href="/matside' + MS.path + '" target="_blank" rel="noopener">Open full screen</a></div>' +
+        '<iframe id="msFrame" class="ms-frame" title="Matside" src="/matside' + MS.path + '" allow="geolocation; camera"></iframe>';
+    }
     function go(view) {
       var lk = null; try { lk = localStorage.getItem('amaosLock'); } catch (e) {} // 9 Dec 2026: kept on one screen from Control
       if (lk && view !== lk && view !== 'control' && !go._lk) { go._lk = 1; try { ctlOpen(lk); } finally { go._lk = 0; } return; }
       if (DJ && DJ.me && DJ.me.hub) { if (view === 'list:holds') view = 'holds2'; if (view === 'list:cancels') view = 'cancels2'; if (view === 'list:close') view = 'close2'; if (view === 'list:followup') view = 'follow2'; if (view === 'list:newmembers') view = 'newmem2'; if (view === 'list:absent') view = 'absent2'; if (view === 'list:grading') view = 'grading2'; }
       CUR = view; OS_PLACE.fn = ''; document.body.classList.remove('menu');
-      ['tabDash', 'tabMgmt', 'tabExec', 'tabYtd', 'tabList', 'tabFind', 'tabHub', 'tabConn', 'tabAuto', 'tabPk', 'tabAppr', 'tabDay', 'tabChk', 'tabReq', 'tabBook', 'tabHreq', 'tabShift', 'tabFp', 'tabStars', 'tabAv', 'tabLa', 'tabRef', 'tabParty', 'tabPv', 'tabCamp', 'tabEfc', 'tabPrint', 'tabStock', 'tabSec', 'tabPb', 'tabIh', 'tabRc', 'tabSq', 'tabEpb', 'tabPay', 'tabHolds', 'tabMc', 'tabCx', 'tabClose', 'tabFollow', 'tabNm', 'tabAbs', 'tabGr', 'tabEvc', 'tabAccess', 'tabTest', 'tabCkA', 'tabRepl', 'tabMhA', 'tabCtl', 'tabCur', 'tabOnb', 'tabRev', 'tabSmsf', 'tabEmail', 'tabEmtpl', 'tabSpeed', 'tabTerms'].forEach(function (t) { $(t).hidden = true; });
+      ['tabDash', 'tabMgmt', 'tabExec', 'tabYtd', 'tabList', 'tabFind', 'tabHub', 'tabConn', 'tabAuto', 'tabPk', 'tabAppr', 'tabDay', 'tabChk', 'tabReq', 'tabBook', 'tabHreq', 'tabShift', 'tabFp', 'tabStars', 'tabAv', 'tabLa', 'tabRef', 'tabParty', 'tabPv', 'tabCamp', 'tabEfc', 'tabPrint', 'tabStock', 'tabSec', 'tabPb', 'tabIh', 'tabRc', 'tabSq', 'tabEpb', 'tabPay', 'tabHolds', 'tabMc', 'tabCx', 'tabClose', 'tabFollow', 'tabNm', 'tabAbs', 'tabGr', 'tabEvc', 'tabAccess', 'tabTest', 'tabCkA', 'tabRepl', 'tabMhA', 'tabCtl', 'tabCur', 'tabOnb', 'tabRev', 'tabSmsf', 'tabEmail', 'tabEmtpl', 'tabSpeed', 'tabTerms', 'tabMs'].forEach(function (t) { $(t).hidden = true; });
       if (view === 'home' || view === 'today') { $('tabDash').hidden = false; if (view === 'today') setTimeout(function () { var b = $('osTrialsBox'); if (b) b.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 50); else window.scrollTo(0, 0); }
       else if (view === 'exec' || view === 'ytd') { var xe = $(view === 'exec' ? 'tabExec' : 'tabYtd'); xe.hidden = false; window.scrollTo(0, 0); var xf = window[view === 'exec' ? 'AMA_EXEC_OPEN' : 'AMA_YTD_OPEN']; if (xf) xf(); else xe.innerHTML = '<p class="note">Loading\u2026</p>'; } // 12 Dec 2026 (Mark): their own pages, not pop-ups
       else if (view === 'mgmt') { $('tabMgmt').hidden = false; window.scrollTo(0, 0); if (window.AMA_MGMT_NATIVE) window.AMA_MGMT_NATIVE($('tabMgmt')); }
@@ -837,6 +899,7 @@
       else if (view === 'speed') { $('tabSpeed').hidden = false; window.scrollTo(0, 0); loadSpeed(); }
       else if (view === 'terms') { $('tabTerms').hidden = false; window.scrollTo(0, 0); loadTerms(); }
       else if (view === 'emtpl') { $('tabEmtpl').hidden = false; window.scrollTo(0, 0); if (window.AMA_EMTPL) window.AMA_EMTPL.open($('tabEmtpl')); else $('tabEmtpl').innerHTML = '<p class="note">Loading…</p>'; } // 10 Dec 2026 (Mark): email templates
+      else if (view === 'matside') { $('tabMs').hidden = false; window.scrollTo(0, 0); msOpen(); } // 12 Dec 2026 (Tate): Matside inside AMA OS
       else if (view === 'email') { $('tabEmail').hidden = false; window.scrollTo(0, 0); if (window.AMA_EMAIL) window.AMA_EMAIL.open($('tabEmail')); else $('tabEmail').innerHTML = '<p class="note">Loading…</p>'; } // 10 Dec 2026 (Mark): the info@ inbox
       else if (view === 'smsf') { $('tabSmsf').hidden = false; window.scrollTo(0, 0); if (window.AMA_SMSF) window.AMA_SMSF.open($('tabSmsf')); else $('tabSmsf').innerHTML = '<p class="note">Loading…</p>'; } // 10 Dec 2026 (Mark): SMS features
       else if (view === 'review') { $('tabRev').hidden = false; window.scrollTo(0, 0); if (window.AMA_REVIEW) window.AMA_REVIEW.open($('tabRev')); else $('tabRev').innerHTML = '<p class="note">Loading…</p>'; } // 10 Dec 2026 (Mark): staff review packs
@@ -847,7 +910,7 @@
       navBuild(); osPlaceSave();
     }
     function hubCard(id) {
-      var x = I[id]; CUR = 'hub:' + id; OS_PLACE.fn = ''; ['tabDash', 'tabMgmt', 'tabExec', 'tabYtd', 'tabList', 'tabFind', 'tabConn', 'tabAuto', 'tabPk', 'tabAppr', 'tabDay', 'tabChk', 'tabReq', 'tabBook', 'tabHreq', 'tabShift', 'tabFp', 'tabStars', 'tabAv', 'tabLa', 'tabRef', 'tabParty', 'tabPv', 'tabCamp', 'tabEfc', 'tabPrint', 'tabStock', 'tabSec', 'tabPb', 'tabIh', 'tabRc', 'tabSq', 'tabEpb', 'tabPay', 'tabHolds', 'tabMc', 'tabCx', 'tabClose', 'tabFollow', 'tabNm', 'tabAbs', 'tabGr', 'tabEvc', 'tabAccess', 'tabTest', 'tabCkA', 'tabRepl', 'tabMhA', 'tabCtl', 'tabCur', 'tabOnb', 'tabRev', 'tabSmsf', 'tabEmail', 'tabEmtpl', 'tabSpeed', 'tabTerms'].forEach(function (t) { $(t).hidden = true; }); $('tabHub').hidden = false; document.body.classList.remove('menu');
+      var x = I[id]; CUR = 'hub:' + id; OS_PLACE.fn = ''; ['tabDash', 'tabMgmt', 'tabExec', 'tabYtd', 'tabList', 'tabFind', 'tabConn', 'tabAuto', 'tabPk', 'tabAppr', 'tabDay', 'tabChk', 'tabReq', 'tabBook', 'tabHreq', 'tabShift', 'tabFp', 'tabStars', 'tabAv', 'tabLa', 'tabRef', 'tabParty', 'tabPv', 'tabCamp', 'tabEfc', 'tabPrint', 'tabStock', 'tabSec', 'tabPb', 'tabIh', 'tabRc', 'tabSq', 'tabEpb', 'tabPay', 'tabHolds', 'tabMc', 'tabCx', 'tabClose', 'tabFollow', 'tabNm', 'tabAbs', 'tabGr', 'tabEvc', 'tabAccess', 'tabTest', 'tabCkA', 'tabRepl', 'tabMhA', 'tabCtl', 'tabCur', 'tabOnb', 'tabRev', 'tabSmsf', 'tabEmail', 'tabEmtpl', 'tabSpeed', 'tabTerms', 'tabMs'].forEach(function (t) { $(t).hidden = true; }); $('tabHub').hidden = false; document.body.classList.remove('menu');
       $('tabHub').innerHTML = '<h2 class="sec">' + esc(x.l) + '</h2><div class="box hubcard"><p>This part hasn\'t moved to AMA OS yet, so it still lives in the hub. Nothing is lost: use it in the hub as normal.</p><a class="btn" href="' + HUB_URL + (x.h || '') + '" target="_blank" rel="noopener">Open ' + esc(x.l) + ' in the hub</a></div>';
       navBuild(); window.scrollTo(0, 0); osPlaceSave();
     }
@@ -1322,6 +1385,89 @@
         if (!(j && !j.ok && last)) { var y = window.scrollY; paintDash(j); if (last && CUR === 'home') setTimeout(function () { window.scrollTo(0, y); }, 30); }
       }).catch(function () { if (!last) el.innerHTML = '<p class="msg err">Could not reach AMA OS. Please try again.</p>'; });
     }
+    /* 12 Dec 2026 (Tate: "a staff homepage with info for their day, their shift and what's happening on it"): the top of Home.
+       Their shift today (or their next one) from Matside: a live countdown or how long is left, clocked in or not, then everything at
+       that school while they're on, in time order: classes with this week's lesson, trials booked (from the home data), gradings and
+       their private lessons. Then who's on with them, their Matside checklists, notes and newsfeed, and the rest of their week.
+       Opens straight away from the last copy on this device; checks again every 3 minutes while on screen. Mark and Tate first. */
+    var SH = { j: null, at: 0, busy: 0 };
+    var shTz = { timeZone: 'Australia/Sydney' };
+    function shHm(iso) { return new Date(iso).toLocaleTimeString('en-AU', Object.assign({ hour: 'numeric', minute: '2-digit', hour12: true }, shTz)).replace(/\s/g, '').toLowerCase(); }
+    function shHm24(t) { var p = String(t).split(':'), h = +p[0], m = p[1] || '00'; return (h % 12 || 12) + ':' + m + (h < 12 ? 'am' : 'pm'); }
+    function shDay(iso) { var d = new Date(iso), k = function (x) { return x.toLocaleDateString('en-CA', shTz); }, t = new Date();
+      if (k(d) === k(t)) return 'Today'; if (k(d) === k(new Date(t.getTime() + 864e5))) return 'Tomorrow';
+      return d.toLocaleDateString('en-AU', Object.assign({ weekday: 'long', day: 'numeric', month: 'short' }, shTz)); }
+    function shDur(ms) { var m = Math.max(1, Math.round(ms / 6e4)), h = Math.floor(m / 60); return h ? h + 'h' + (m % 60 ? ' ' + (m % 60) + 'm' : '') : m + 'm'; }
+    function shAt(day, hhmm) { // a Sydney date and time as a moment, whatever the device's own time zone
+      var d = String(day).split('-'), t = String(hhmm).split(':'), g = Date.UTC(+d[0], +d[1] - 1, +d[2], +t[0], +(t[1] || 0));
+      var syd = new Date(new Date(g).toLocaleString('en-US', shTz) + ' UTC').getTime(); return g - (syd - g); }
+    function shiftHome(force) {
+      var box = $('osShift'); if (!box) return;
+      if (!SH.j) try { var sh0 = JSON.parse(localStorage.getItem('amaosShift') || 'null'); if (sh0 && sh0.who === String(ME && ME.name || '') && Date.now() - sh0.at < 6 * 3600e3) { SH.j = sh0.j; SH.at = sh0.at; } } catch (e) {}
+      if (SH.j) shPaint();
+      if (SH.busy || (!force && SH.at && Date.now() - SH.at < 180000)) return;
+      SH.busy = 1;
+      api('amaos-dash', { act: 'myshift' }).then(function (j) { SH.busy = 0; if (!j || !j.ok) return; SH.j = j; SH.at = Date.now();
+        try { localStorage.setItem('amaosShift', JSON.stringify({ who: String(ME && ME.name || ''), at: SH.at, j: j })); } catch (e) {} shPaint(); }, function () { SH.busy = 0; });
+    }
+    setInterval(function () { if (document.visibilityState === 'visible' && CUR === 'home' && $('osShift')) { shPaint(); if (Date.now() - SH.at > 180000) shiftHome(); } }, 60000);
+    function shPaint() {
+      var box = $('osShift'), j = SH.j; if (!box || !j) return;
+      if (j.off || !j.linked) { box.innerHTML = ''; return; }
+      var first = String(ME && ME.name || '').split(' ')[0], hr = +new Date().toLocaleString('en-AU', Object.assign({ hour: 'numeric', hour12: false }, shTz));
+      var hi = (hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening') + (first ? ', ' + esc(first) : '');
+      if (!j.shifts.length) { box.innerHTML = '<section class="sh-card sh-quiet"><div class="sh-hi">' + hi + '</div><div class="sh-big">No shifts in the next week</div><p class="note" style="margin:4px 0 0">Your roster is in Matside. Pick up a shift there when one comes up.</p>' +
+        (I.matside && roleSees('matside') ? '<button type="button" class="chip" data-shgo="/shifts/">Available shifts</button>' : '') + '</section>'; shBind(box); return; }
+      var now = Date.now(), h = '';
+      j.shifts.forEach(function (x, i) {
+        var a = new Date(x.start_at).getTime(), b = new Date(x.end_at).getTime(), on = now >= a && now < b, soon = !on && a - now < 90 * 6e4 && a > now;
+        var head = on ? 'On now at ' + esc(x.school) : (shDay(x.start_at) === 'Today' ? 'You\'re on at ' + esc(x.school) : shDay(x.start_at) + ' at ' + esc(x.school));
+        var stat = on ? '<span class="sh-pill on">' + shDur(b - now) + ' left</span>' : a > now ? '<span class="sh-pill' + (soon ? ' soon' : '') + '">Starts in ' + shDur(a - now) + '</span>' : '';
+        var clk = x.clock_in ? '<span class="sh-pill ok">' + (x.clock_out ? 'Clocked out ' + shHm(x.clock_out) : 'Clocked in ' + shHm(x.clock_in)) + '</span>'
+          : (on || soon) ? '<button type="button" class="sh-pill warn" data-shgo="/me/">' + (on ? 'Not clocked in' : 'Clock in when you arrive') + ' ›</button>' : '';
+        var prog = on ? '<div class="sh-bar"><i style="width:' + Math.min(100, Math.round((now - a) * 100 / (b - a))) + '%"></i></div>' : '';
+        // what's happening while they're on, in time order
+        var ev = [], s0 = a - 30 * 6e4, s1 = b;
+        (x.classes || []).forEach(function (c) { ev.push({ t: shAt(x.day, c.start), k: 'cls', time: shHm24(c.start), title: c.name, sub: shHm24(c.start) + ' – ' + shHm24(c.end), prog: c.prog }); });
+        (x.gradings || []).forEach(function (g) { ev.push({ t: shAt(x.day, g.time), k: 'grd', time: shHm24(g.time), title: (g.bb ? 'Black belt grading' : 'Grading') + (g.programme ? ' · ' + g.programme : ''), sub: g.booked + ' booked' }); });
+        (x.privates || []).forEach(function (p) { ev.push({ t: shAt(x.day, p.time), k: 'pv', time: shHm24(p.time), title: 'Private lesson' + (p.student ? ' · ' + p.student : ''), sub: p.mins + ' min' + (p.type && !/min/i.test(p.type) ? ' · ' + p.type : '') + (p.paid ? ' · paid' : '') }); });
+        ((DJ && DJ.trials) || []).forEach(function (t) { if (t.loc === x.school && t.t >= s0 && t.t < s1 && !t.reward) ev.push({ t: t.t, k: 'tri', time: t.time, title: (t.walkin ? 'Walk-in: ' : 'Trial: ') + (t.who || ''), sub: [t.cls, t.num].filter(Boolean).join(' · '), fam: t.mob && String(t.mob).length === 9 ? '0' + t.mob : t.cid ? 'c:' + t.cid : '', status: t.status }); });
+        ev.sort(function (p, q) { return p.t - q.t; });
+        var KN = { cls: 'Class', grd: 'Grading', pv: 'Private', tri: 'Trial' }, nowDone = false;
+        var tl = ev.map(function (e) { var past = e.t + 45 * 6e4 < now, mark = '';
+          if (on && !nowDone && e.t > now) { nowDone = true; mark = '<div class="sh-now"><span>Now</span></div>'; }
+          return mark + '<div class="sh-ev k-' + e.k + (past ? ' past' : '') + '"' + (e.fam ? ' data-shfam="' + esc(e.fam) + '" role="button" tabindex="0"' : '') + '><div class="sh-t">' + esc(e.time) + '</div><i class="sh-dot"></i><div class="sh-w"><b>' + esc(e.title) + '</b>' +
+            (e.sub ? '<span>' + esc(e.sub) + '</span>' : '') + '</div><span class="sh-k">' + (e.status && e.status !== 'No update' ? esc(e.status) : KN[e.k]) + '</span></div>'; }).join('');
+        var cnt = function (k) { return ev.filter(function (e) { return e.k === k; }).length; }, sum = [];
+        if (cnt('cls')) sum.push(cnt('cls') + (cnt('cls') === 1 ? ' class' : ' classes')); if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'));
+        if (cnt('grd')) sum.push(cnt('grd') + (cnt('grd') === 1 ? ' grading' : ' gradings')); if (cnt('pv')) sum.push(cnt('pv') + (cnt('pv') === 1 ? ' private' : ' privates'));
+        var les = (x.lessons || []).length ? '<div class="sh-sec"><h3>This week\'s lesson' + (x.lessons.length > 1 ? 's' : '') + '</h3><div class="sh-les">' + x.lessons.map(function (l) {
+            return '<button type="button" class="sh-l" data-shcurr="1">' + (l.thumb ? '<img src="' + esc(l.thumb) + '" alt="" loading="lazy">' : '<span class="sh-lph"></span>') + '<span><small>' + esc(l.programme) + ' · week ' + l.week + '</small><b>' + esc(l.title) + '</b></span></button>'; }).join('') + '</div></div>'
+          : x.early && (x.classes || []).length ? '<p class="note sh-sec">The 2027 curriculum starts Mon 4 Jan.</p>' : '';
+        var team = (x.team || []).length ? '<div class="sh-sec"><h3>On with you</h3><div class="sh-team">' + x.team.map(function (p) {
+            var ini = String(p.name).split(' ').map(function (w) { return w.charAt(0); }).join('').slice(0, 2).toUpperCase();
+            return '<div class="sh-p" title="' + esc(p.name + ', ' + (p.area || '') + ', ' + shHm(p.start_at) + ' – ' + shHm(p.end_at)) + '"><span class="sh-av' + (p['in'] ? ' in' : '') + '">' + esc(ini) + '</span><span><b>' + esc(p.name) + '</b><small>' + esc(p.area || '') + ' · ' + shHm(p.start_at) + '–' + shHm(p.end_at) + '</small></span></div>'; }).join('') + '</div></div>' : '';
+        var tasks = (x.tasks || []).length ? '<div class="sh-sec"><h3>Checklists</h3>' + x.tasks.map(function (t) { var pc = t.total ? Math.round(t.done * 100 / t.total) : 0;
+            return '<button type="button" class="sh-task" data-shgo="/tasks/"><span>' + esc(t.name) + '</span><span class="sh-tb"><i style="width:' + pc + '%"></i></span><small>' + t.done + '/' + t.total + '</small></button>'; }).join('') + '</div>' : '';
+        var notes = x.notes ? '<div class="sh-note"><b>Shift note</b> ' + esc(x.notes) + '</div>' : '';
+        h += '<section class="sh-card' + (on ? ' is-on' : '') + '">' + (i === 0 ? '<div class="sh-hi">' + hi + '</div>' : '') +
+          '<div class="sh-row"><div><div class="sh-big">' + head + '</div><div class="sh-when">' + shHm(x.start_at) + ' – ' + shHm(x.end_at) + (x.area ? ' · ' + esc(x.area) : '') + '</div></div><div class="sh-pills">' + stat + clk + '</div></div>' + prog +
+          (sum.length ? '<div class="sh-sum">' + esc(sum.join(' · ')) + '</div>' : '') + notes +
+          (tl ? '<div class="sh-sec"><h3>On your shift</h3><div class="sh-tl">' + tl + '</div></div>' : '<p class="note sh-sec">Nothing booked at ' + esc(x.school) + ' while you\'re on yet.</p>') +
+          les + team + tasks + '</section>';
+      });
+      var side = '';
+      if ((j.posts || []).length) side += '<section class="sh-mini"><h3>Newsfeed</h3>' + j.posts.map(function (p) { return '<button type="button" class="sh-post" data-shgo="/feed/">' + (p.pinned ? '<span class="sh-pin">Pinned</span>' : '') + '<span>' + esc(String(p.body).slice(0, 160)) + (String(p.body).length > 160 ? '…' : '') + '</span><small>' + esc(p.by || '') + (p.by ? ' · ' : '') + esc(shDay(p.at)) + '</small></button>'; }).join('') + '</section>';
+      if ((j.week || []).length) side += '<section class="sh-mini"><h3>Later this week</h3>' + j.week.map(function (w) { return '<div class="sh-wk"><b>' + esc(shDay(w.start_at)) + '</b><span>' + shHm(w.start_at) + ' – ' + shHm(w.end_at) + ' · ' + esc(w.school) + (w.area ? ' · ' + esc(w.area) : '') + '</span></div>'; }).join('') +
+        (I.matside && roleSees('matside') ? '<button type="button" class="chip" data-shgo="/schedule/">Full roster</button>' : '') + '</section>';
+      box.innerHTML = '<div class="sh-wrap' + (side ? '' : ' one') + '"><div class="sh-main">' + h + '</div>' + (side ? '<div class="sh-side">' + side + '</div>' : '') + '</div>';
+      shBind(box);
+    }
+    function shBind(box) {
+      Array.prototype.forEach.call(box.querySelectorAll('[data-shgo]'), function (b) { b.onclick = function () { if (!(I.matside && roleSees('matside'))) return; MS.path = b.dataset.shgo; try { sessionStorage.setItem('amaosMsPath', MS.path); } catch (e) {} var f = $('msFrame'); if (f) f.src = '/matside' + MS.path; osOpen('matside'); }; });
+      Array.prototype.forEach.call(box.querySelectorAll('[data-shfam]'), function (b) { b.onclick = function () { if (b.dataset.shfam.length > 2) famPick(b.dataset.shfam); }; });
+      Array.prototype.forEach.call(box.querySelectorAll('[data-shcurr]'), function (b) { b.onclick = function () { if (I.curr && roleSees('curr')) osOpen('curr'); }; });
+    }
     function paintDash(j) {
         var el = $('tabDash');
         if (!j || !j.ok) { el.innerHTML = '<p class="msg err">' + esc((j && j.error) || 'Could not load.') + (j && j.detail ? '<br><small>' + esc(j.detail) + '</small>' : '') + '</p>'; return; }
@@ -1336,10 +1482,10 @@
         var rows = nr(toFinish, 'Trials to finish', 'today', true) + nr(N.holds || 0, 'Holds to action', 'list:holds') + nr(N.cancels || 0, 'Cancels to action', 'list:cancels') +
           nr(N.absreply || 0, 'Absent replies', 'list:absent') + nr(N.newmem || 0, 'New members, first 90 days', 'list:newmembers');
         var wc = function (n, l) { return '<div class="hw-s"><b>' + fmtN(n) + '</b><span>' + esc(l) + '</span></div>'; };
-        var h = '<div class="hm-top"><section class="hm-c"><h2 class="hm-h">Needs you now</h2>' + (rows || '<p class="hn-ok">Nothing waiting. All clear.</p>') + '</section>' +
+        var h = '<div id="osShift"></div><div class="hm-top"><section class="hm-c"><h2 class="hm-h">Needs you now</h2>' + (rows || '<p class="hn-ok">Nothing waiting. All clear.</p>') + '</section>' +
           '<section class="hm-c"><h2 class="hm-h">This week <small>' + esc(nice(W.from)) + ' – ' + esc(nice(W.to)) + '</small></h2><div class="hw">' + wc(wkTrials, 'Trials') + wc(W.joined || 0, 'Joined') + wc(W.holds || 0, 'Holds') + wc(W.cancelled || 0, 'Cancels') + wc(W.members || 0, 'Active') + '</div></section></div>';
         h += '<div class="box tcard" id="osTrialsBox"></div><p class="note hm-foot">' + (j.membersLive ? 'Members from EFC. ' : '') + 'Counts from the hub copy, ' + esc(when(j.syncedAt) || 'overnight') + '. Read-only: the hub is still the master.</p>';
-        el.innerHTML = h; renderTrials(); navBuild();
+        el.innerHTML = h; renderTrials(); navBuild(); shiftHome();
         Array.prototype.forEach.call(el.querySelectorAll('[data-go2]'), function (b) { b.onclick = function () { var g = b.dataset.go2; if (g.indexOf('hub:') === 0) hubCard(g.slice(4)); else go(g); }; });
         // Management dashboard (Business menu)
         var att = T.trialsLast30 ? Math.round(T.attendedLast30 * 100 / T.trialsLast30) : 0;

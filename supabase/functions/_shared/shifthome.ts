@@ -1,0 +1,57 @@
+// 12 Dec 2026 (Tate: "a staff homepage with info for their day, their shift and what's happening on their shift"): the top of the
+// AMA OS home page for the signed-in person. Their next shifts from Matside (ama_ms.ms_shift_home: team on with them, clock-in,
+// checklists, newsfeed), and for each shift what's happening at that school while they're on: the EFC classes and this week's lesson,
+// gradings (ama_os.shift_gradings, from the Toolkit), and their own private lessons. Trials are added by the page from the home data
+// it already has. Read only.
+import { sql } from "./amaos.ts";
+import { coursePages, timetable, weekOf } from "./currmine.ts";
+import { SCHOOLS } from "./efc.ts";
+
+type Row = Record<string, unknown>;
+const TZ = "Australia/Sydney", s = (v: unknown) => String(v ?? "");
+const ymd = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(d);
+const hm24 = (d: Date) => new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hour12: false }).format(d);
+const ALL = ["Little Dragons", "Dragons", "Ninjas"];
+const schoolOf = (t: string) => SCHOOLS.find((x) => t.toLowerCase().includes(x.toLowerCase())) ?? t;
+
+export async function shiftHome(me: { email?: string; name?: string }, uid: string | null) {
+  const st = (await sql`select coalesce(phone, '') as phone, email from ama_os.staff where email = ${s(me.email)} limit 1`)[0];
+  if (!st) return { ok: true, linked: false, shifts: [], week: [], posts: [] };
+  const now = new Date(), from = new Date(now.getTime() - 14 * 36e5), to = new Date(now.getTime() + 8 * 864e5);
+  const j = (await sql`select ama_ms.ms_shift_home(${uid}::uuid, ${s(st.phone)}, ${s(st.email)}, ${from.toISOString()}::timestamptz, ${to.toISOString()}::timestamptz) as j`)[0]?.j as
+    { linked: boolean; shifts: Row[]; posts: Row[] } | undefined;
+  if (!j || !j.linked) return { ok: true, linked: false, shifts: [], week: [], posts: [] };
+  const left = j.shifts.filter((x) => new Date(s(x.end_at)).getTime() > now.getTime());
+  const today = ymd(now), first = left[0] ? ymd(new Date(s(left[0].start_at))) : "";
+  // in detail: every shift still to come today, or else the next day they work
+  const detail = left.filter((x) => ymd(new Date(s(x.start_at))) === (left.some((y) => ymd(new Date(s(y.start_at))) === today) ? today : first)).slice(0, 3);
+  const m9 = s(st.phone).replace(/\D/g, "").slice(-9);
+  const pvName = m9.length === 9 ? s((await sql`select name from ama_os.pv_instructors where active and right(regexp_replace(mobile, '\\D', '', 'g'), 9) = ${m9} limit 1`)[0]?.name) : "";
+  let P: Awaited<ReturnType<typeof coursePages>> | null = null;
+  const out = [];
+  for (const x of detail) {
+    const a = new Date(s(x.start_at)), b = new Date(s(x.end_at)), day = ymd(a), school = schoolOf(s(x.location)), area = s(x.area), notes = s(x.notes);
+    const s0 = hm24(a), s1 = hm24(b);
+    // classes on while they're on (EFC timetable), and the programmes they teach (as the curriculum works it out)
+    let classes: { start: string; end: string; name: string; prog: string }[] = [], progs: string[] = [];
+    if (SCHOOLS.includes(school)) {
+      const tt = await timetable(school, day, ymd(new Date(a.getTime() + 864e5)));
+      if (tt) classes = tt.filter((c) => c.day === day && c.start < s1 && c.end > s0).map((c) => ({ start: c.start, end: c.end, name: c.name, prog: c.prog }));
+    }
+    if (/little\s*dragon/i.test(area + " " + notes)) progs = ["Little Dragons"];
+    else if (!/admin/i.test(area)) progs = classes.length ? ALL.filter((p) => classes.some((c) => c.prog === p)) : [];
+    const w0 = weekOf(day), week = w0 < 1 ? 1 : ((w0 - 1) % 52) + 1;
+    const L = progs.length && w0 >= 1 ? await sql`select id, programme, title from ama_os.instr_course where kind = 'lesson' and week = ${week} and programme = any(${progs})` : [];
+    if (L.length && !P) P = await coursePages().catch(() => ({}));
+    const lessons = L.map((l) => { const pp = ((P ?? {})[s(l.programme)] ?? {}) as Record<string, string[] | string>;
+      return { id: Number(l.id), programme: s(l.programme), week, title: s(l.title), thumb: s(pp["th:w" + week]) || s(((pp["w" + week] as string[] | undefined) ?? [])[0]) }; });
+    const gradings = (await sql`select ama_os.shift_gradings(${school}, ${day}::date) as g`)[0]?.g ?? [];
+    const privates = pvName ? (await sql`select start_t, mins, type, student, family, status from ama_os.pv_bookings
+        where inst = ${pvName} and d = ${day}::date and status in ('booked', 'paid') order by start_t`)
+        .map((r) => ({ time: s(r.start_t), mins: Number(r.mins) || 45, type: s(r.type), student: s(r.student) || s(r.family), paid: s(r.status) === "paid" })) : [];
+    out.push({ day, start_at: x.start_at, end_at: x.end_at, school, area, notes, confirmed: !!x.confirmed, clock_in: x.clock_in ?? null, clock_out: x.clock_out ?? null,
+      team: x.team ?? [], tasks: x.tasks ?? [], classes, lessons, early: w0 < 1, gradings, privates });
+  }
+  const week = left.filter((x) => !detail.includes(x)).slice(0, 6).map((x) => ({ start_at: x.start_at, end_at: x.end_at, school: schoolOf(s(x.location)), area: s(x.area) }));
+  return { ok: true, linked: true, shifts: out, week, posts: j.posts ?? [] };
+}
