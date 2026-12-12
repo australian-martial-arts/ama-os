@@ -2348,7 +2348,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
     }
     /* 12 Dec 2026 (Tate): the Instructor Hub, remade. Your shift (Matside), what you teach today (curriculum), your roster and pay
        in Matside, then you, the playbook and tools. Mark and Tate first (Mark's rule); IH2_ALL true = every staff member. */
-    var IH2_ALL = false;
+    var IH2_ALL = true; // 12 Dec 2026: Mark OKed it for all staff (via Tate)
     function ih2On() { return !!(ME && (IH2_ALL || ['mark', 'tate'].indexOf(ME.first) >= 0)); }
     function ihMs() { return !!(I.matside && roleSees('matside')); }
     function ihTile(t) { // [label, sub, data-attr html, mark]
