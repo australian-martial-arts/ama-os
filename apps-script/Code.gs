@@ -326,8 +326,24 @@ function smsClean_(s) {
     .replace(/[\u{1F000}-\u{1FAFF}\u{2190}-\u{21FF}\u{2300}-\u{23FF}\u{2460}-\u{24FF}\u{25A0}-\u{27BF}\u{2900}-\u{297F}\u{2B00}-\u{2BFF}\u{3030}\u{303D}\u{3297}\u{3299}\u{FE00}-\u{FE0F}\u{200D}\u{20E3}\u{E0020}-\u{E007F}]/gu, '')
     .replace(/[ \t]{2,}/g, ' ').replace(/[ \t]+\n/g, '\n').replace(/\n[ \t]+/g, '\n').replace(/ +([!?.,])/g, '$1').trim();
 }
+/* 12 Dec 2026 (Mark: "all staff texts should become push notifications through the OS"): a mobile the hub looked up as a staff member's
+   (hubStaffMobile_, payPersonMobile_, mgmtMobiles_) is remembered for this run. Once AMA OS owns staff texts (AMAOS_OWNS staffpush),
+   a one-way staff text to that mobile goes as an AMA OS alert instead (same words); a text only if they have no device with alerts on.
+   Texts that ask for a reply (YES/NO, OK), sign-in PINs and invites, and tests stay texts. */
+var STAFF_M9_ = {};
+function staffMob_(m, name) { const k = holdLast9_(m); if (k && k.length === 9 && name) STAFF_M9_[k] = String(name).split(' ')[0]; return m; }
+function staffSmsAsPush_(e164, body) {
+  try {
+    const first = STAFF_M9_[holdLast9_(e164)]; if (!first || !amaosOwns_('staffpush')) return false;
+    if (/\breply\b|\bPIN\b|^\[TEST/i.test(String(body))) return false;
+    const m = /^(?:AMA[:\s]+)?([^:.!?]{3,48})[:.]\s/.exec(String(body)), title = m ? m[1].trim() : 'AMA';
+    const r = amaosNotify_([first], title, String(body), '/', 'staff-sms');
+    return !!(r && (r.sent || []).map(function (x) { return String(x).toLowerCase(); }).indexOf(first.toLowerCase()) > -1);
+  } catch (e) { Logger.log('staff push: ' + e); return false; }
+}
 function sendSms_(e164, body) {
   body = smsClean_(body);
+  if (staffSmsAsPush_(e164, body)) return true;
   if (!CONFIG.sendSms) {
     Logger.log('[DRY RUN] -> ' + e164 + '\n' + body);
     return true;
@@ -5669,7 +5685,7 @@ function cxNotifyCoordinator_(d, waiting) {
 function hubStaffMobile_(name) {
   const n = String(name || '').toLowerCase().split(' ')[0];
   const p = hubInviteRows_().filter(function (x) { return x.active && x.name.toLowerCase().split(' ')[0] === n; })[0];
-  return p ? '+61' + p.m9 : '';
+  return p ? staffMob_('+61' + p.m9, p.name) : '';
 }
 // Texts the staff member; returns true if sent. Skips them if they are the one who just decided.
 function staffTell_(name, text, deciderMobile) {
@@ -6442,7 +6458,7 @@ function mgmtMobiles_(names) {
   const ss = SpreadsheetApp.openById(HOLD.sheetId), v = ss.getSheetByName('Hub staff').getDataRange().getValues(), h = v[0];
   const iN = h.indexOf('Name'), iM = h.indexOf('Mobile'), iA = h.indexOf('Active');
   return v.slice(1).filter(function (r) { return r[iA] !== false && names.indexOf(String(r[iN]).toLowerCase().split(' ')[0]) > -1 && r[iM]; })
-    .map(function (r) { return { name: String(r[iN]), mobile: '+61' + holdLast9_(r[iM]) }; });
+    .map(function (r) { return { name: String(r[iN]), mobile: staffMob_('+61' + holdLast9_(r[iM]), String(r[iN])) }; });
 }
 
 function mgmtWeeklyText_(d) {
@@ -14931,9 +14947,9 @@ const LEAVE_ST = { 0: 'Awaiting approval', 1: 'Approved', 2: 'Declined', 3: 'Can
 function payPersonMobile_(first) {
   first = String(first || '').toLowerCase();
   const h = hubInviteRows_().filter(function (x) { return x.active && x.m9 && x.name.toLowerCase().split(' ')[0] === first; })[0];
-  if (h) return '+61' + h.m9;
+  if (h) return staffMob_('+61' + h.m9, h.name);
   const p = payMeta_().people.filter(function (x) { return x.name.toLowerCase().split(' ')[0] === first; })[0];
-  return p ? payMobile_(p.id) : '';
+  return p ? staffMob_(payMobile_(p.id), p.name) : '';
 }
 function payLeaveRules_() {
   const C = CacheService.getScriptCache(), hit = C.get('pay_lrules'); if (hit) return JSON.parse(hit);
