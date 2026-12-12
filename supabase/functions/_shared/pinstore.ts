@@ -35,3 +35,23 @@ export async function pinCoverage() {
   return { ok: true, staff: r.length, held: r.filter((x) => x.verified_at).length, missing: r.filter((x) => !x.verified_at).map((x) => String(x.name)),
     agree: { yes: Number(ag[0]?.yes ?? 0), no: Number(ag[0]?.no ?? 0), firstCopy: Number(ag[0]?.first ?? 0) }, secrets: { pin: (Deno.env.get("AMAOS_PIN_SECRET") ?? "").length >= 32, token: (Deno.env.get("AMAOS_TOKEN_KEY") ?? "").length >= 32 } };
 }
+
+// 12 Dec 2026 (Tate: production): the hub's own mobile + PIN check (with its lockouts), as the clock-in tablet asks it. Used while PINs
+// move: when AMA OS has no copy for someone, or its copy doesn't match (a PIN changed in the hub), the hub decides and a yes is remembered.
+const HUB_EXEC = "https://script.google.com/macros/s/AKfycby0ZH6268IMypMEv7gjQFRdBxZ0L1jxe7LB780wEya8XRjiOAKf4pbO6MOFOrJVO35J/exec";
+export async function pinHubCheck(mobile: string, pin: string): Promise<{ ok: boolean; error?: string; slow?: boolean }> {
+  const secret = Deno.env.get("HUB_SECRET") ?? ""; if (!secret) return { ok: false, slow: true, error: "The PIN check isn't set up yet." };
+  const r = await fetch(Deno.env.get("HUB_URL") || HUB_EXEC, { method: "POST", headers: { "content-type": "text/plain" }, redirect: "follow", signal: AbortSignal.timeout(30000),
+    body: JSON.stringify({ kind: "login", mobile, pin, secret }) }).catch(() => null);
+  if (!r) return { ok: false, slow: true, error: "The PIN check took too long. Try again." };
+  const j = await r.json().catch(() => null) as { ok?: boolean; error?: string } | null;
+  if (!j) return { ok: false, slow: true, error: "The PIN check is having trouble. Try again." };
+  return j.ok ? { ok: true } : { ok: false, error: j.error || "That mobile and PIN didn't match." };
+}
+/** The hub's own token check (a token the hub issued before PINs moved, e.g. a Toolkit session or the hub's grading card). */
+export async function pinHubWhoami(token: string): Promise<Record<string, unknown> | null> {
+  const secret = Deno.env.get("HUB_SECRET") ?? ""; if (!secret) return null;
+  const r = await fetch(Deno.env.get("HUB_URL") || HUB_EXEC, { method: "POST", headers: { "content-type": "text/plain" }, redirect: "follow", signal: AbortSignal.timeout(30000),
+    body: JSON.stringify({ kind: "whoami", token, secret }) }).catch(() => null);
+  return r ? await r.json().catch(() => null) as Record<string, unknown> | null : null;
+}

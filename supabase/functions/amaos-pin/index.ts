@@ -6,7 +6,7 @@
 // Lockouts: 5 wrong PINs, then 15 minutes (the hub's HUB.maxTries / lockMinutes), counted per mobile in ama_os.pin_locks.
 // The PIN is never logged or stored; AMA OS keeps only its salted hash (ama_os.staff_pins, see _shared/pinstore.ts).
 import { sql } from "../_shared/amaos.ts";
-import { pinHash, same } from "../_shared/pinstore.ts";
+import { pinHash, pinHubCheck, pinHubWhoami, pinRemember, same } from "../_shared/pinstore.ts";
 
 const MAX_TRIES = 5, LOCK_MIN = 15, SESSION_H = 12;
 const s = (v: unknown) => String(v ?? "").trim();
@@ -34,12 +34,18 @@ async function login(mobile: string, pin: string) {
   if (lk.length && lk[0].locked_until && new Date(lk[0].locked_until as string).getTime() > Date.now()) return { ok: false, error: "Too many wrong tries. Wait " + LOCK_MIN + " minutes, or tap Forgot PIN." };
   const p = await who(m9);
   const st = await sql`select p.salt, p.hash, p.iters from ama_os.staff s join ama_os.staff_pins p on p.phone = s.phone where right(regexp_replace(coalesce(s.phone, ''), '\\D', '', 'g'), 9) = ${m9} limit 1`;
-  const ok = !!st.length && same(await pinHash(pin, s(st[0].salt), Number(st[0].iters)), s(st[0].hash));
+  let ok = !!st.length && same(await pinHash(pin, s(st[0].salt), Number(st[0].iters)), s(st[0].hash)), hubErr = "";
+  if (!ok) { // 12 Dec 2026 (production while PINs move): no copy yet, or a PIN changed in the hub: the hub decides, and a yes is remembered
+    const ph = s((await sql`select phone from ama_os.staff where right(regexp_replace(coalesce(phone, ''), '\\D', '', 'g'), 9) = ${m9} and coalesce(phone, '') <> '' limit 1`)[0]?.phone);
+    const h = await pinHubCheck(ph || "0" + m9, pin);
+    if (h.slow) return { ok: false, error: h.error };
+    if (h.ok) { ok = true; if (ph) await pinRemember(ph, pin); } else hubErr = s(h.error);
+  }
   if (!ok) {
     const n = (lk.length && !(lk[0].locked_until && new Date(lk[0].locked_until as string).getTime() <= Date.now() && Number(lk[0].failed) >= MAX_TRIES) ? Number(lk[0].failed) : 0) + 1;
     await sql`insert into ama_os.pin_locks (mobile9, failed, locked_until, updated_at) values (${m9}, ${n}, ${n >= MAX_TRIES ? new Date(Date.now() + LOCK_MIN * 60000) : null}, now())
       on conflict (mobile9) do update set failed = excluded.failed, locked_until = excluded.locked_until, updated_at = now()`;
-    if (p && !st.length) return { ok: false, error: "Your PIN needs setting up again. Ask your manager for a PIN link." };
+    if (n < MAX_TRIES && /locked|too many|turned off|not active|access/i.test(hubErr)) return { ok: false, error: hubErr }; // the hub's own reason
     return { ok: false, error: n >= MAX_TRIES ? "Too many wrong tries. Wait " + LOCK_MIN + " minutes, or tap Forgot PIN." : "That mobile and PIN didn't match." };
   }
   if (!p || !p.active) return { ok: false, error: "Your AMA staff access is turned off. Ask your manager." };
@@ -51,11 +57,14 @@ async function login(mobile: string, pin: string) {
 async function whoami(token: string) {
   const [body, sig] = token.split("."); if (!body || !sig) return { ok: false, error: "signin" };
   let good = false; try { good = same(await sign(body), sig); } catch (_) { return { ok: false, error: "check unavailable" }; }
-  if (!good) return { ok: false, error: "signin" };
+  if (!good) { // 12 Dec 2026: a token the hub issued (before the switch, or the hub's own pages): the hub still answers for its own tokens
+    const h = await pinHubWhoami(token); if (!h) return { ok: false, error: "check unavailable" };
+    return h.ok ? { ok: true, name: s(h.name), role: s(h.role) } : { ok: false, error: s(h.error) || "signin" };
+  }
   let t: { m?: string; e?: number }; try { t = JSON.parse(new TextDecoder().decode(unb64u(body))); } catch (_) { return { ok: false, error: "signin" }; }
   if (!t.m || !t.e || t.e < Date.now()) return { ok: false, error: "signin" };
   const p = await who(String(t.m)).catch(() => undefined); if (p === undefined) return { ok: false, error: "check unavailable" };
-  return p && p.active ? { ok: true } : { ok: false, error: "signin" };
+  return p && p.active ? { ok: true, name: p.name, role: p.role } : { ok: false, error: "signin" };
 }
 
 Deno.serve(async (req) => {
