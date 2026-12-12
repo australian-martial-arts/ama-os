@@ -31,8 +31,9 @@
     document.body.appendChild(w);
     w.addEventListener('click', function (e) { if (e.target === w) close(); var a = e.target.closest('[data-a]'); if (!a) return;
       if (a.dataset.a === 'x') close(); else if (a.dataset.a === 'fresh') open(name, school, have, true); else if (a.dataset.a === 'fam') open(a.dataset.n, school, null); });
-    var k = name.toLowerCase();
+    var k = name.toLowerCase(); w.__k = k;
     if (cache[k] && !fresh) { draw(cache[k]); return; }
+    if (warming[k] && !fresh) return; // already on its way; drawn when it lands
     if (!window.AMAOS_HUBACT) { draw({ ok: false, error: 'Still starting. Try again in a moment.' }); return; }
     window.AMAOS_HUBACT({ kind: 'stucard', name: name, school: school || '', fresh: !!fresh }).then(function (j) {
       if (j && j.ok) cache[k] = j; if (document.getElementById('scWrap') === w) draw(j || { ok: false });
@@ -73,5 +74,15 @@
     if (e.key === 'Escape') close();
     if ((e.key === 'Enter' || e.key === ' ') && e.target && e.target.matches && e.target.matches('#famWrap .fv-kid[data-stuname]')) { e.preventDefault(); e.target.click(); }
   });
+  // 12 Dec 2026 (Mark: "took 7-10 seconds"): each student's record is fetched in the background as soon as their family page opens
+  // (and kept for this visit), so tapping the card shows it at once.
+  var warming = {};
+  function warm(name, school) {
+    var k = name.toLowerCase(); if (cache[k] || warming[k] || !window.AMAOS_HUBACT) return;
+    warming[k] = window.AMAOS_HUBACT({ kind: 'stucard', name: name, school: school || '' }).then(function (j) {
+      if (j && j.ok) { cache[k] = j; var w = document.getElementById('scWrap'); if (w && w.__k === k) draw(j); } else if (j && /management only/i.test(j.error || '')) cache[k] = j;
+    }).catch(function () {}).then(function () { delete warming[k]; });
+  }
+  setInterval(function () { Array.prototype.forEach.call(document.querySelectorAll('#famWrap .fv-kid[data-stuname]:not([data-warm])'), function (k) { k.setAttribute('data-warm', '1'); warm(k.getAttribute('data-stuname'), k.getAttribute('data-stuschool')); }); }, 800);
   window.AMA_STUCARD = function (n, s) { open(n, s || '', null); };
 })();
