@@ -6776,6 +6776,7 @@ function alertWaitingList_(sinceMs) {
 function enquiryAlerts() {
   const props = PropertiesService.getScriptProperties();
   if (props.getProperty('alert_on') !== '1') return;
+  if (amaosOwns_('enquiry')) return; // 12 Dec 2026: AMA OS sends the enquiry alerts once switched in Automations
   const now = new Date(), hr = Number(Utilities.formatDate(now, CONFIG.timezone, 'H'));
   let st = {};
   try { st = JSON.parse(props.getProperty('alert_state') || '{}'); } catch (e) { st = {}; }
