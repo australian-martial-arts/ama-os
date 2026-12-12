@@ -55,7 +55,7 @@ async function whoFor(school: string, ymd?: string, hm?: string) {
   let pick: string[] = [];
   if (ymd) {
     const { rosteredAt } = await import("./clockin.ts");
-    const on = await rosteredAt(school, ymd, hm).catch(() => [] as string[]);
+    const on = await rosteredAt(school, ymd, hm, "matside").catch(() => rosteredAt(school, ymd, hm).catch(() => [] as string[])); // Mark (12 Dec): Matside, Tate's roster
     const headsOn = on.filter((x) => heads0.includes(x.toLowerCase()));
     pick = headsOn.length ? headsOn : on.length && hm ? on : [];
   }
