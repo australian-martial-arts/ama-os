@@ -2,6 +2,7 @@
 // "Money waiting right now" and requests numbers (hub mgmtExtra_) worked out by AMA OS from its own lists. Grading and team activity
 // still come from the hub's result until those lists are AMA OS's own.
 import { tab } from "./wave1.ts";
+import { sql } from "./amaos.ts";
 type Row = Record<string, any>;
 const s = (v: unknown) => String(v ?? "");
 const bySchool = (a: Row[], f: (x: Row) => unknown) => { const c: Record<string, number> = {}; for (const x of a) { const k = s(f(x)) || "Unknown"; c[k] = (c[k] || 0) + 1; } return c; };
@@ -10,7 +11,7 @@ export async function mgmtExtraNative(): Promise<Row> {
   const W = await import("./wave1.ts"), H = await import("./holds.ts"), S = { name: "My day", first: "my" };
   const part = async <T>(f: () => Promise<T>) => { try { return { v: await f() }; } catch (e) { return { e: String(e) }; } };
   const [ch, ab, nm, ho, rq] = await Promise.all([
-    part(() => W.chaseList(S, async () => ({ ok: false }))), part(() => W.absentList(S, { dry: true })), part(() => W.newMemberList(S)), part(() => H.holdList()), part(() => tab("Requests received", "ID"))]);
+    part(async () => { const c = (await sql`select data from ama_os.cache where key = 'myday_close' and at > now() - interval '30 minutes'`)[0]?.data; return c ?? await W.chaseList(S, async () => ({ ok: false })); }) /* 12 Dec 2026: Close the sale's last list if under 30 minutes old (building it asks GHL for every family) */, part(() => W.absentList(S, { dry: true })), part(() => W.newMemberList(S)), part(() => H.holdList()), part(() => tab("Requests received", "ID"))]);
   const o: Row = { ok: true };
   if ("v" in ch) { const it = (ch.v as Row).items as Row[] ?? []; o.close = { families: it.length, due: it.filter((x) => x.group === "due").length, weekly: Math.round(it.reduce((a, x) => a + (Number(x.weekly) || 0), 0)), schools: bySchool(it, (x) => x.school) }; } else o.closeErr = ch.e;
   if ("v" in ab) { const af = (ab.v as Row).items as Row[] ?? []; o.absent = { families: af.length, students: af.reduce((a, x) => a + (x.members || []).length, 0), replied: af.filter((x) => x.replyOpen).length, recent: af.filter((x) => Number(x.days) <= 28).length, schools: bySchool(af, (x) => x.school) }; } else o.absentErr = ab.e;

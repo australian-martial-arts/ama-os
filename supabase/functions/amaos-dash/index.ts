@@ -1326,8 +1326,13 @@ Deno.serve(async (req) => {
       // own lists; grading, team activity and data health still from the hub's result until those are AMA OS's own.
       if (kind === "mgmtextra" && MGMT_NATIVE.includes(me.first)) {
         const X = await import("../_shared/mgmtextra.ts"), G = await import("../_shared/ghl.ts");
-        const [nat, hub] = await Promise.all([(body.fresh ? X.mgmtExtraNative() : G.cached("mgmtextra_native_v1", 300, () => X.mgmtExtraNative())).catch(() => null), hubCall(me.name, String(me.login ?? ""), { kind: "mgmtextra", fresh: !!body.fresh })]) as [Record<string, any> | null, Record<string, any>];
-        if (!hub || !hub.ok || !nat) return json(hub);
+        // 12 Dec 2026 (Mark: "why is this still so glitchy?"): the hub's part (grading, team, data health) can take a minute or more to build, so it waits at most 25 seconds; past that the hub's last answer is used and the new one is saved when it arrives
+        const hubP = hubCall(me.name, String(me.login ?? ""), { kind: "mgmtextra", fresh: !!body.fresh }).then(async (h) => { if (h && (h as Record<string, unknown>).ok) await sql`insert into ama_os.cache (key, data, at) values ('mgx_hub', ${sql.json(h as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`; return h; });
+        const hubOr = Promise.race([hubP, new Promise((ok) => setTimeout(() => ok(null), 25000))]).then(async (h) => { if (h) return h; (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime?.waitUntil(hubP.catch(() => null));
+          return (await sql`select data from ama_os.cache where key = 'mgx_hub'`)[0]?.data ?? null; });
+        const [nat, hub] = await Promise.all([(body.fresh ? X.mgmtExtraNative() : G.cached("mgmtextra_native_v1", 300, () => X.mgmtExtraNative())).catch(() => null), hubOr]) as [Record<string, any> | null, Record<string, any>];
+        if (!hub || !hub.ok) return json(nat ? { ...nat, native: true, hubLate: true } : (hub ?? { ok: false, error: "Still loading. Try again in a minute." }));
+        if (!nat) return json(hub);
         const o: Record<string, any> = { ...hub, native: true }; for (const n of ["close", "absent", "newmem", "holds", "req", "team"]) if (nat[n]) o[n] = nat[n];
         return json(o);
       }
