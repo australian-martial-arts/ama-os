@@ -7,6 +7,18 @@ var MGCSS = "\n.hb-label{display:flex;align-items:center;gap:10px;margin:22px 0 
 function $(i){ return (ROOT && ROOT.getElementById(i)) || document.getElementById(i); }
 function esc(t){ return String(t == null ? '' : t).replace(/[&<>"']/g, function(c){ return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 function user(){ return window.AMA_HUB_USER || (window.AMAOS_ME ? window.AMAOS_ME() : {}); }
+/* 12 Dec 2026 (Mark: "it still glitched"): each part is drawn at once from the copy saved on this device, then redrawn only if the
+   latest answer is different, so the page appears complete instead of "Loading..." boxes popping in. Refresh always asks fresh. */
+function mgPost(b){
+  var key = 'mgc:' + String((user() || {}).name || '') + ':' + JSON.stringify(b), cached = null, fns = [], errs = [], last = '';
+  if (!b.fresh) { try { var c = JSON.parse(localStorage.getItem(key) || 'null'); if (c && c.at && Date.now() - c.at < 7 * 864e5 && c.j && c.j.ok) cached = c.j; } catch (e) { } }
+  var run = function(j){ var t = JSON.stringify(j); if (t === last) return; last = t; fns.forEach(function(f){ try { f(j); } catch (e) { console.warn(e); } }); };
+  var live = window.AMA_HUB_POST(b);
+  var th = { then: function(f, r){ if (f) fns.push(f); if (r) errs.push(r); if (cached && fns.length === 1) setTimeout(function(){ run(cached); }, 0); return th; }, catch: function(r){ errs.push(r); return th; } };
+  live.then(function(j){ if (j && j.ok) { try { localStorage.setItem(key, JSON.stringify({ at: Date.now(), j: j })); } catch (e) { } } if (cached && (!j || !j.ok)) return; run(j); })
+    .catch(function(e){ if (!cached) errs.forEach(function(r){ try { r(e); } catch (x) { } }); });
+  return th;
+}
 try {
 /* ---------- Management dashboard (#mgmt) - Mark, Sarah and Hakan only (the server checks too) ---------- */
 var mg=null, mgP='30', mgT='All schools', mgMonths={}, mgMonthNote='';
@@ -53,7 +65,7 @@ function mgExtra(){
   var top=b.querySelector('.hb-mg-top'); if(top&&top.nextSibling)b.insertBefore(box,top.nextSibling); else b.insertBefore(box,b.firstChild);
   /* 17 Nov (Mark): Christmas roster 2026 at a glance */
   (function(){ var xb=$('mgXmasBox'); if(xb)xb.remove(); xb=document.createElement('div'); xb.id='mgXmasBox'; xb.innerHTML='<div class="hb-label">Christmas roster 2026</div><div class="hb-empty">Loading...</div>'; if(box.parentNode)box.parentNode.insertBefore(xb,box.nextSibling);
-    window.AMA_HUB_POST({kind:'xmashub'}).then(function(k){ if(!k||!k.ok){xb.remove();return;}
+    mgPost({kind:'xmashub'}).then(function(k){ if(!k||!k.ok){xb.remove();return;}
       var shifts=0, open=0; (k.days||[]).forEach(function(d){ if(d.closed)return; open++; d.s.forEach(function(s){shifts+=s[1].length;}); });
       var dp=k.deputy, h='<div class="hb-label">Christmas roster 2026 · 21 Dec – 10 Jan</div><div class="hb-kpis">';
       h+=mgKpi('Open days',open+' of '+k.days.length,'Closed 24–26, 28, 31 Dec and 1 Jan');
@@ -79,12 +91,12 @@ function mgExtra(){
   })();
   /* 9 Nov (Mark): holiday camp revenue and running costs in management reporting */
   (function(){ var cb=$('mgCampBox'); if(cb)cb.remove(); cb=document.createElement('div'); cb.id='mgCampBox'; cb.className=box.className; cb.innerHTML='<div class="hb-label">Holiday camp</div><div class="hb-empty">Loading...</div>'; box.parentNode.insertBefore(cb, box.nextSibling);
-    window.AMA_HUB_POST({kind:'camphub'}).then(function(k){ if(!k||!k.ok){cb.remove();return;} var t=k.totals||{}, mo=k.money, f=function(n){return '$'+Math.round(n||0).toLocaleString();};
+    mgPost({kind:'camphub'}).then(function(k){ if(!k||!k.ok){cb.remove();return;} var t=k.totals||{}, mo=k.money, f=function(n){return '$'+Math.round(n||0).toLocaleString();};
       var g='<div class="hb-label">Holiday camp (summer, Marrickville)'+(k.live?'':' · test mode')+'</div><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px">';
       var tile=function(a,b){return '<div style="background:#f7f9f8;border:1px solid #e1e7e3;border-radius:10px;padding:8px 10px"><b style="display:block;font-size:18px;color:#15241b">'+a+'</b><span style="color:#566a5e;font-size:12px">'+b+'</span></div>';};
       g+=tile(t.places+' / '+t.capacity,'child-days booked'); if(mo){ g+=tile(f(mo.revenue),'revenue booked'); g+=tile(f(mo.paid),'paid so far'); g+=tile(f(mo.cost),'running costs (est.)'); g+=tile('<span style="color:'+(mo.profit>=0?'#1B7A3D':'#c0392b')+'">'+f(mo.profit)+'</span>','profit (est.)'); if(mo.refunded)g+=tile(f(mo.refunded),'refunded'); }
       g+='</div><p style="color:#566a5e;font-size:12px;margin:6px 0 0">Open Holiday Camp → Money for the day-by-day breakdown.</p>'; cb.innerHTML=g; }).catch(function(){cb.remove();}); })();
-  window.AMA_HUB_POST({kind:'mgmtextra'}).then(function(j){
+  mgPost({kind:'mgmtextra'}).then(function(j){
     if(!j||!j.ok){box.innerHTML='<div class="hb-label">This week’s new systems</div><div class="hb-empty">Could not load: '+esc(j&&j.error||'unknown')+'</div>';return;}
     var h='<div class="hb-label">Money waiting right now</div><div class="hb-kpis">';
     if(j.close)h+=mgKpi('Close the sale',mgN(j.close.families)+' families',(j.close.weekly!==null&&j.close.weekly!==undefined?'<b>$'+mgN(j.close.weekly)+' a week</b> in recommendations not yet joined. ':'')+mgN(j.close.due)+' due a call today.',true);
@@ -118,7 +130,7 @@ function mgGradePace(){
   if(!org&&(window.__gpTries=(window.__gpTries||0)+1)<25) setTimeout(mgGradePace,700);
   var box=$('hbGp'); if(!box) return;
   if(!gpData){ if(gpBusy) return; if(gpNo) return; gpBusy=true; box.innerHTML='<div class="hb-empty">Loading grading pace...</div>';
-    window.AMA_HUB_POST({kind:'gradepace'}).then(function(j){gpBusy=false; if(!j||!j.ok){var b2=$('hbGp'); if(b2) b2.innerHTML='<div class="hb-empty">'+esc((j&&j.error)||'Could not load.')+'</div>'; return;} gpData=j; mgGradePace();}).catch(function(){gpBusy=false;});
+    mgPost({kind:'gradepace'}).then(function(j){gpBusy=false; if(!j||!j.ok){var b2=$('hbGp'); if(b2) b2.innerHTML='<div class="hb-empty">'+esc((j&&j.error)||'Could not load.')+'</div>'; return;} gpData=j; mgGradePace();}).catch(function(){gpBusy=false;});
     return; }
   var d=gpData, B=d.base, cyc={}; B.cycles.forEach(function(c){cyc[c[0]]=c[1];});
   var S={}; B.school.forEach(function(r){(S[r[1]]=S[r[1]]||{})[r[0]]={st:r[2],rev:r[3],stNow:r[4],revNow:r[5],dtg:r[6]};});
@@ -158,7 +170,7 @@ function renderMgmt(fresh,tries){
   if(!mgViewer()){b.innerHTML='<div class="hb-empty">The management dashboard is for Mark, Sarah and Hakan.</div>';return;}
   if(mg&&!fresh){drawMgmt();return;}
   if(!mg)b.innerHTML='<div class="hb-empty">Loading the numbers. The first load can take 20 seconds...</div>';
-  window.AMA_HUB_POST({kind:'mgmt',fresh:!!fresh}).then(function(j){
+  mgPost({kind:'mgmt',fresh:!!fresh}).then(function(j){
     if(!j||!j.ok){b.innerHTML='<div class="hb-empty">Could not load: '+esc((j&&j.error)||'unknown')+'</div>';return;}
     mg=j; drawMgmt();
   }).catch(function(){if(tries<3){setTimeout(function(){renderMgmt(fresh,tries+1);},2000);return;}b.innerHTML='<div class="hb-empty">Could not reach the server. Try again in a minute.</div>';});
@@ -198,7 +210,7 @@ function mgPeopleLoad(){
   var k=mgPeopleKey();
   if(mgPeople[k]){mgPeopleDraw(mgPeople[k]);return;}
   var q=String(mgP).indexOf('m:')===0?{kind:'mgmtpeople',month:mgP.slice(2)}:{kind:'mgmtpeople',period:mgP};
-  window.AMA_HUB_POST(q).then(function(j){
+  mgPost(q).then(function(j){
     if(!j||!j.ok){var e=$('hbMgPeBody');if(e)e.innerHTML='<div class="hb-empty">'+esc((j&&j.error)||'Could not load the names.')+'</div>';return;}
     mgPeople[k]=j; if(mgPeopleKey()===k)mgPeopleDraw(j);
   }).catch(function(){var e=$('hbMgPeBody');if(e)e.innerHTML='<div class="hb-empty">Could not load the names. Try Refresh.</div>';});
