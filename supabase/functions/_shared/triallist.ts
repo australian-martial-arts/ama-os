@@ -120,7 +120,9 @@ export async function buildSend(loc: string, slot: string, nowMs = Date.now()) {
   for (const hm of [...new Set(events.map((e) => hmOf(new Date(e.startTime).getTime())))]) on.push(...await rosteredUnitsAt(loc, today, hm).catch(() => []));
   const hd = await headsFor(loc, today).catch(() => ({ day: [] as string[], any: [] as string[] })), lc = (x: string) => x.toLowerCase();
   const headsOn = [...new Set(on.map((p) => p.first))].filter((n) => hd.any.map(lc).includes(lc(n)));
-  const desk = [...new Set(on.filter((p) => DESK.test(p.unit)).map((p) => p.first))];
+  // Front desk: the roster has no front desk area, so it is anyone on whose Hub staff position is Admin (Mady, Bianca, Dilek, Claire)
+  const adm = new Set((await tab("Hub staff", "Mobile").catch(() => [])).filter((r) => !/false|no/i.test(s(r["Active"])) && DESK.test(s(r["Position"]))).map((r) => lc(s(r["Name"]).trim().split(/\s+/)[0])));
+  const desk = [...new Set(on.filter((p) => DESK.test(p.unit) || adm.has(lc(p.first))).map((p) => p.first))];
   const to = [...new Set([...(headsOn.length ? headsOn : hd.day), ...desk])];
   return { loc, slot, n: events.length, to, text, heads: headsOn.length ? headsOn : hd.day, desk, units: [...new Set(on.map((p) => p.first + ": " + p.unit))] };
 }
