@@ -1342,6 +1342,10 @@ Deno.serve(async (req) => {
         if (Number(hit[0].age) > MG_SWR[kind]) { const p = build().catch(() => null); (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime?.waitUntil(p); }
         return json({ ...(hit[0].data as Record<string, unknown>), savedCopy: true, savedAge: Number(hit[0].age) }); }
       }
+      if (kind === "refaction") { // 12 Dec 2026: done by AMA OS once it owns the referral texts (switched with the hub's at the same moment); the hub's until then
+        const RA = await import("../_shared/refact.ts");
+        if (await RA.refOwned()) { const r = await RA.refActionNative({ name: String(me.name) }, body); if (r.ok) await askHubToCopy(me.name); return json(r); }
+      }
       // 12 Dec 2026 (Mark: "everything in OS needs to be instant"): screens the hub still builds, read only, answered from a saved copy at once
       // (per person and per request) and refreshed in the background, the same way as the management dashboard. Only plain reads (no act, or a
       // list/get/view act); anything that changes something always goes straight through.
