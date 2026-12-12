@@ -150,7 +150,9 @@ export async function trialsFromGhl(rec: { followup: Record<string, unknown>[]; 
   const fu: Record<string, Record<string, unknown>> = {}; rec.followup.forEach((r) => { if (r["Event ID"]) fu[String(r["Event ID"])] = r; });
   const num = trialNumFn(raw, fu, from);
   const src: Record<string, string> = {}; rec.bookings.forEach((r) => { const k = String(r["Event ID"] ?? ""); if (!k) return; if (/\(confirmed/i.test(String(r["Booked by"] ?? ""))) { src[k] ??= "confirmed"; } else src[k] = "hub"; });
-  const promo = (c: Contact | null) => !!c && c.tags.some((t) => PROMO_TAGS.includes(t));
+  // 12 Dec 2026 (Tate): which promotion, not just that there is one (still empty when none, so every "if promo" check is unchanged)
+  const PROMO_NAME: Record<string, string> = { "bf2026-paid": "Black Friday", "bf2026-gift": "Black Friday gift", "school-readiness-paid": "School readiness", "xmas2026-paid": "Christmas", "ny2027-paid": "New Year" };
+  const promo = (c: Contact | null) => { const t = c ? c.tags.find((x) => PROMO_TAGS.includes(x)) : undefined; return t ? PROMO_NAME[t] ?? "Promotion" : ""; };
   // 26 Nov 2026 (Mark): promotion families count as trials too (they are all families to convert); marked so staff can see it.
   const trials = shown.map(({ loc, e }) => {
     const t = new Date(e.startTime).getTime(), c = e.contactId ? contacts[e.contactId] : null, past = t + 45 * 60000 < now;
