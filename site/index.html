@@ -2593,6 +2593,13 @@
       try { if (p.ff) { localStorage.setItem('ama_rec_ff', JSON.stringify(Object.assign({ ts: Date.now() }, p.ff))); sessionStorage.setItem('ama_rec_ref', JSON.stringify({ ts: Date.now(), ref: p.ff.ref || '' })); } } catch (e) {}
       location.href = '/recommend/'; return true;
     };
+    /* 12 Dec 2026 (Bianca couldn't see it): Send recommendation on every family page, whichever family layout the person has */
+    (function () { var t = setInterval(function () { var orig = window.AMA_FAMILY_AFTER; if (typeof orig !== 'function' || orig.__rec) return; clearInterval(t);
+      var w = function (f, b) { var r = orig.apply(this, arguments); try { if (hubRoleKey() === 'instructor') return r; var acts = b && b.querySelector('.fx-acts'); if (!acts || acts.querySelector('[data-sendrec], .fx-recany')) return r;
+        var rb = document.createElement('button'); rb.type = 'button'; rb.className = 'mw-more fx-recany'; rb.textContent = 'Send recommendation';
+        rb.onclick = function () { var nm = String(f.title || '').replace(/'s family$/, '').trim().split(/\s+/); window.AMA_OPEN_REC({ first: nm[0] || '', last: nm.slice(1).join(' '), phone: f.mobile || '', email: f.email || '', loc: f.school || '', cid: f.cid || '' }); };
+        acts.appendChild(rb); } catch (e) {} return r; };
+      w.__rec = 1; window.AMA_FAMILY_AFTER = w; }, 300); setTimeout(function () { clearInterval(t); }, 60000); })();
     /* 11 Dec 2026 (Tate): Holds and Cancels lists: count tiles by stage (tap to show only that stage), school filter and search. */
     function lsFilter(S, all, sk) { var q = String(S.q || '').toLowerCase().trim(), qd = q.replace(/\D/g, '');
       return all.filter(function (x) { if (S.loc && x.loc !== S.loc) return false; if (S.st && x[sk] !== S.st) return false; if (!q) return true;
