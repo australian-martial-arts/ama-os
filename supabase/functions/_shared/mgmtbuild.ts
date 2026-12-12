@@ -357,7 +357,7 @@ export async function mgmtNative(weekKey?: string) {
         ["Needs a break", /break|motivation|not wanting|adjust/], ["Family", /family|baby|birth|funeral|grief/], ["Catch-up classes", /catch ?up|makeup|make up/]];
       for (const [k, re] of R) if (re.test(x)) return k; return "Other"; };
     type H = { school: string; d: number; type: string; cat: string; tenure: number | null; weeks: number; staff: string };
-    const Hs: H[] = hist.map((r) => ({ school: String(r["School"] ?? ""), d: when(r["Week starting"]), type: String(r["Type"] ?? ""), cat: s(r["Category"]), tenure: r["Tenure (months)"] === "" || r["Tenure (months)"] == null ? null : Number(r["Tenure (months)"]),
+    const Hs: H[] = hist.map((r) => ({ school: String(r["School"] ?? ""), d: ISO.test(s(r["Week starting"])) ? when(r["Week starting"]) : 0, /* 12 Dec 2026: like the hub, only rows whose Week starting is a real date (typed-in text dates are skipped) */ type: String(r["Type"] ?? ""), cat: s(r["Category"]), tenure: r["Tenure (months)"] === "" || r["Tenure (months)"] == null ? null : Number(r["Tenure (months)"]),
       weeks: r["Hold weeks"] === "" || r["Hold weeks"] == null ? 0 : Number(r["Hold weeks"]) || 0, staff: staffAlias(String(r["Staff"] ?? "")) })).filter((x) => x.d);
     const hubH: H[] = [];
     en.forEach((e) => hubH.push({ school: e.loc, d: e.d, type: "Start", cat: "", tenure: null, weeks: 0, staff: staffAlias(e.rec !== "Not recorded" ? e.rec : (recStaff[e.cid] || "")) }));
