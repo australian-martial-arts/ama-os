@@ -23,11 +23,15 @@ export async function pinConfirmed(mobile: string, pin: string) {
   const st = await sql`select phone from ama_os.staff where right(regexp_replace(coalesce(phone, ''), '\\D', '', 'g'), 9) = ${m9} and coalesce(phone, '') <> '' limit 1`;
   if (!st.length) return;
   const phone = String(st[0].phone), r = await sql`select salt, hash, iters from ama_os.staff_pins where phone = ${phone}`;
-  if (r.length && same(await pinHash(pin, String(r[0].salt), Number(r[0].iters)), String(r[0].hash))) { await sql`update ama_os.staff_pins set verified_at = now() where phone = ${phone}`; return; }
+  const agreed = r.length ? same(await pinHash(pin, String(r[0].salt), Number(r[0].iters)), String(r[0].hash)) : null;
+  await sql`insert into ama_os.pin_agree (mobile9, agreed) values (${m9}, ${agreed})`.catch(() => {}); // would AMA OS's own check have said yes? (stage 2 readiness)
+  if (agreed) { await sql`update ama_os.staff_pins set verified_at = now() where phone = ${phone}`; return; }
   await pinRemember(phone, pin);
 }
 /** How many staff AMA OS holds a PIN copy for (names only for Mark/Tate's check; never hashes). */
 export async function pinCoverage() {
   const r = await sql`select s.name, p.verified_at from ama_os.staff s left join ama_os.staff_pins p on p.phone = s.phone where s.active and coalesce(s.phone, '') <> '' order by s.name`;
-  return { ok: true, staff: r.length, held: r.filter((x) => x.verified_at).length, missing: r.filter((x) => !x.verified_at).map((x) => String(x.name)) };
+  const ag = await sql`select count(*) filter (where agreed) as yes, count(*) filter (where agreed = false) as no, count(*) filter (where agreed is null) as first from ama_os.pin_agree`.catch(() => [{}] as Record<string, unknown>[]) as Record<string, unknown>[];
+  return { ok: true, staff: r.length, held: r.filter((x) => x.verified_at).length, missing: r.filter((x) => !x.verified_at).map((x) => String(x.name)),
+    agree: { yes: Number(ag[0]?.yes ?? 0), no: Number(ag[0]?.no ?? 0), firstCopy: Number(ag[0]?.first ?? 0) }, secrets: { pin: (Deno.env.get("AMAOS_PIN_SECRET") ?? "").length >= 32, token: (Deno.env.get("AMAOS_TOKEN_KEY") ?? "").length >= 32 } };
 }

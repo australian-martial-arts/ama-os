@@ -1,0 +1,71 @@
+// amaos-pin (12 Dec 2026, Mark: "yes move pins"; contract from Tate): AMA OS's staff PIN check, for the Toolkit's server to call
+// instead of the hub once PINs move (stage 2). Server to server only: every request carries the shared AMAOS_PIN_SECRET (a Supabase
+// secret both projects' functions read; never in a browser). The two requests the Toolkit makes, answered exactly as the hub does:
+//  - { kind: 'login', mobile, pin } -> { ok: true, token, name, role } or { ok: false, error: '<shown to staff>' }
+//  - { kind: 'whoami', token }       -> { ok: true }, or { ok: false, error: 'signin' } only when the token is no good or the person is off
+// Lockouts: 5 wrong PINs, then 15 minutes (the hub's HUB.maxTries / lockMinutes), counted per mobile in ama_os.pin_locks.
+// The PIN is never logged or stored; AMA OS keeps only its salted hash (ama_os.staff_pins, see _shared/pinstore.ts).
+import { sql } from "../_shared/amaos.ts";
+import { pinHash, same } from "../_shared/pinstore.ts";
+
+const MAX_TRIES = 5, LOCK_MIN = 15, SESSION_H = 12;
+const s = (v: unknown) => String(v ?? "").trim();
+const enc = new TextEncoder();
+const b64u = (b: Uint8Array) => btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const unb64u = (t: string) => { const p = t.replace(/-/g, "+").replace(/_/g, "/"); return Uint8Array.from(atob(p + "===".slice((p.length + 3) % 4)), (c) => c.charCodeAt(0)); };
+async function sign(data: string) {
+  const k = Deno.env.get("AMAOS_TOKEN_KEY") ?? ""; if (k.length < 32) throw new Error("token key missing");
+  const key = await crypto.subtle.importKey("raw", enc.encode(k), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return b64u(new Uint8Array(await crypto.subtle.sign("HMAC", key, enc.encode(data))));
+}
+/** The person on Hub staff (AMA OS's copy) for this mobile, if active. */
+async function who(m9: string) {
+  const r = await sql`select data from ama_os.mirror where source = 'Hub staff' and right(regexp_replace(coalesce(data->>'Mobile', ''), '\\D', '', 'g'), 9) = ${m9} limit 1`;
+  if (!r.length) return null;
+  const d = r[0].data as Record<string, unknown>, act = s(d["Active"]).toLowerCase();
+  return { name: s(d["Name"]), role: s(d["Role"]) || "staff", active: !["no", "false", "n", "0", "inactive"].includes(act) };
+}
+const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { "content-type": "application/json" } });
+
+async function login(mobile: string, pin: string) {
+  const m9 = mobile.replace(/\D/g, "").slice(-9);
+  if (m9.length !== 9 || !/^\d{4,8}$/.test(pin)) return { ok: false, error: "That mobile and PIN didn't match." };
+  const lk = await sql`select failed, locked_until from ama_os.pin_locks where mobile9 = ${m9}`;
+  if (lk.length && lk[0].locked_until && new Date(lk[0].locked_until as string).getTime() > Date.now()) return { ok: false, error: "Too many wrong tries. Wait " + LOCK_MIN + " minutes, or tap Forgot PIN." };
+  const p = await who(m9);
+  const st = await sql`select p.salt, p.hash, p.iters from ama_os.staff s join ama_os.staff_pins p on p.phone = s.phone where right(regexp_replace(coalesce(s.phone, ''), '\\D', '', 'g'), 9) = ${m9} limit 1`;
+  const ok = !!st.length && same(await pinHash(pin, s(st[0].salt), Number(st[0].iters)), s(st[0].hash));
+  if (!ok) {
+    const n = (lk.length && !(lk[0].locked_until && new Date(lk[0].locked_until as string).getTime() <= Date.now() && Number(lk[0].failed) >= MAX_TRIES) ? Number(lk[0].failed) : 0) + 1;
+    await sql`insert into ama_os.pin_locks (mobile9, failed, locked_until, updated_at) values (${m9}, ${n}, ${n >= MAX_TRIES ? new Date(Date.now() + LOCK_MIN * 60000) : null}, now())
+      on conflict (mobile9) do update set failed = excluded.failed, locked_until = excluded.locked_until, updated_at = now()`;
+    if (p && !st.length) return { ok: false, error: "Your PIN needs setting up again. Ask your manager for a PIN link." };
+    return { ok: false, error: n >= MAX_TRIES ? "Too many wrong tries. Wait " + LOCK_MIN + " minutes, or tap Forgot PIN." : "That mobile and PIN didn't match." };
+  }
+  if (!p || !p.active) return { ok: false, error: "Your AMA staff access is turned off. Ask your manager." };
+  await sql`delete from ama_os.pin_locks where mobile9 = ${m9}`;
+  await sql`update ama_os.staff_pins set verified_at = now() where phone in (select phone from ama_os.staff where right(regexp_replace(coalesce(phone, ''), '\\D', '', 'g'), 9) = ${m9})`;
+  const body = b64u(enc.encode(JSON.stringify({ n: p.name, r: p.role, m: m9, e: Date.now() + SESSION_H * 3600e3 })));
+  return { ok: true, token: body + "." + await sign(body), name: p.name, role: p.role };
+}
+async function whoami(token: string) {
+  const [body, sig] = token.split("."); if (!body || !sig) return { ok: false, error: "signin" };
+  let good = false; try { good = same(await sign(body), sig); } catch (_) { return { ok: false, error: "check unavailable" }; }
+  if (!good) return { ok: false, error: "signin" };
+  let t: { m?: string; e?: number }; try { t = JSON.parse(new TextDecoder().decode(unb64u(body))); } catch (_) { return { ok: false, error: "signin" }; }
+  if (!t.m || !t.e || t.e < Date.now()) return { ok: false, error: "signin" };
+  const p = await who(String(t.m)).catch(() => undefined); if (p === undefined) return { ok: false, error: "check unavailable" };
+  return p && p.active ? { ok: true } : { ok: false, error: "signin" };
+}
+
+Deno.serve(async (req) => {
+  if (req.method !== "POST") return json({ ok: false, error: "Use POST." }, 405);
+  const want = Deno.env.get("AMAOS_PIN_SECRET") ?? "", got = req.headers.get("x-amaos-pin-secret") ?? "";
+  if (want.length < 32 || !same(want, got)) return json({ ok: false, error: "Not allowed." }, 403);
+  try {
+    const b = await req.json().catch(() => ({})) as Record<string, unknown>;
+    if (b.kind === "login") return json(await login(s(b.mobile), s(b.pin).replace(/\D/g, "")));
+    if (b.kind === "whoami") return json(await whoami(s(b.token)));
+    return json({ ok: false, error: "Unknown request." }, 400);
+  } catch (e) { console.error("amaos-pin", String(e).slice(0, 120)); return json({ ok: false, error: "The PIN check is having trouble. Try again." }, 500); }
+});
