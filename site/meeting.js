@@ -116,7 +116,7 @@
     var r = run(), h = ''; p.classList.toggle('run', !!r);
     if (r) { var cur = r.agenda[r.i];
       h += '<div class="mt-row"><span class="mt-live"><span class="mt-dot"></span>Meeting running</span><span class="mt-big" id="mtClock">0:00</span><span class="ex-mini">Now:</span><span class="mt-sec">' + esc(cur.l) + '</span><span class="mt-big" id="mtSecClock" style="font-size:16px">0:00</span>' +
-        '<span style="margin-left:auto"></span><button type="button" class="ex-gh" id="mtPrev">Back</button><button type="button" class="ex-go" id="mtNext">' + (r.i < r.agenda.length - 1 ? 'Next: ' + esc(r.agenda[r.i + 1].l) : 'Last section') + '</button><button type="button" class="ex-gh" id="mtEnd">End meeting</button></div>' +
+        '<span style="margin-left:auto"></span><button type="button" class="ex-gh" id="mtPrev">Back</button><button type="button" class="ex-go" id="mtNext">' + (r.i < r.agenda.length - 1 ? 'Next: ' + esc(r.agenda[r.i + 1].l) : 'Last section') + '</button><button type="button" class="ex-gh" id="mtEnd">End meeting</button><button type="button" class="ex-gh" id="mtCancel" title="Throw this run away (a test): nothing is saved">Cancel</button></div>' +
         '<div class="mt-agenda">' + r.agenda.map(function(a, i){ return '<span class="' + (i === r.i ? 'on' : i < r.i ? 'done' : '') + '">' + esc(a.l) + (r.times[a.k] ? ' ' + mmss(r.times[a.k]) : '') + '</span>'; }).join('') + '</div>';
     } else {
       var tm = M && M.row && M.row.timing && M.row.timing.length ? M.row.timing : null;
@@ -136,7 +136,7 @@
   }
   function load(){ var m = mk(); if (!m || !allowed()) return; if (M && M.meeting === m) { draw(); return; }
     M = { meeting: m }; RES = null; draw();
-    P({ kind: 'meetget', meeting: m }).then(function(j){ if (!j || !j.ok || mk() !== m) return; M = j; RES = j.row && j.row.ai || null; draw(); }).catch(function(){}); }
+    P({ kind: 'meetget', meeting: m }).then(function(j){ if (!j || !j.ok || mk() !== m) return; M = j; RES = j.row && j.row.ai || null; var lr = run(); if (lr && !(j.row && j.row.started_at)) lsSet('run:' + m, null); /* 12 Dec 2026: a run cancelled or reset elsewhere */ draw(); }).catch(function(){}); }
   function uploadAudio(f){
     var st = document.getElementById('mtAudSt'); st.textContent = 'Getting ready…';
     P({ kind: 'meetaudio', meeting: mk(), name: f.name }).then(function(j){ if (!j || !j.ok) { st.innerHTML = '<span class="ex-bad">' + esc((j && j.error) || 'Couldn\'t upload') + '</span>'; return; }
@@ -150,6 +150,7 @@
     if (id === 'mtNext') return nextSec(1);
     if (id === 'mtPrev') return nextSec(-1);
     if (id === 'mtEnd') return endMeeting();
+    if (id === 'mtCancel') { if (!confirm('Cancel this run? The timer and section times are thrown away (use it for a test run). Notes, decisions and actions you typed stay.')) return; lsSet('run:' + mk(), null); P({ kind: 'meetstart', meeting: mk(), reset: true }); draw(); return; }
     if (id === 'mtToggle') { OPEN = !OPEN; return draw(); }
     if (id === 'mtGo') return makeNotes();
     if (id === 'mtApply') return apply();
