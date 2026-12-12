@@ -1054,6 +1054,7 @@ Deno.serve(async (req) => {
             out.push({ loc, id: e.id, added: e.dateAdded, start: e.startTime, notes: ((n.notes ?? []) as Record<string, unknown>[]).map((x) => String(x.body ?? "")).filter((t) => /trial (booked messages|2-hour|reminder text)/i.test(t)).map((t) => t.slice(0, 260)) }); }
           return json({ ok: true, out });
         }
+        if (k === "tctick") { const TP = await import("../_shared/tcplan.ts"); const t0 = Date.now(); try { return json({ ok: true, done: await TP.tcTick(), ms: Date.now() - t0 }); } catch (e) { return json({ ok: false, error: String((e as Error)?.stack ?? e).slice(0, 600) }); } } // 12 Dec 2026: run the after-trial reminder tick now (sends only if AMA OS owns it)
         if (k === "trialmsg") { const TM = await import("../_shared/trialmsg.ts"); return json({ ok: true, noted: await TM.tmNoted(Number(body.n ?? 40)) }); } // 12 Dec 2026: trial family texts AMA OS would send (shadow)
         if (k === "triallist") { // 12 Dec 2026: today's trial list texts as AMA OS works them out (live roster), and what it has noted
           const TL = await import("../_shared/triallist.ts"), sh = await sql`select data from ama_os.cache where key = 'triallist_shadow'`;
