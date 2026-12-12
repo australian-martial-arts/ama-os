@@ -768,8 +768,9 @@ Deno.serve(async (req) => {
     }
     if (b.act === "flowowner") { // 11 Dec 2026 (Mark's OK): move a flow's texts and emails between the hub and AMA OS, both sides at the same moment
       if (!["mark", "tate"].includes(me.first)) return json({ ok: false, error: "Only Mark or Tate can switch this." });
-      const flow = String((b as { flow?: string }).flow ?? ""), on = !!(b as { on?: boolean }).on, AUTO: Record<string, string> = { holds: "hold_care", cancels: "cancel_care", changes: "change_texts" };
+      const flow = String((b as { flow?: string }).flow ?? ""), on = !!(b as { on?: boolean }).on, AUTO: Record<string, string> = { holds: "hold_care", cancels: "cancel_care", changes: "change_texts", referrals: "referral_texts" };
       if (!AUTO[flow]) return json({ ok: false, error: "Unknown flow." });
+      if (flow === "referrals" && on) await sql`insert into ama_os.settings (key, value, set_by, set_at) values ('ref_rewards_from', ${new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(new Date())}, ${me.name}, now()) on conflict (key) do nothing`; // 12 Dec 2026: thank-you texts for referrals from the switch on
       const sw = await sql`select value from ama_os.settings where key = 'sending'`;
       if (on && sw[0]?.value !== "on") { // the master switch: only automations AMA OS owns can send, so check nothing else would start too
         const others = await sql`select key from ama_os.automations where owner = 'amaos' and key <> ${AUTO[flow]}`;

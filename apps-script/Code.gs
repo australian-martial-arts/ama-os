@@ -7861,6 +7861,7 @@ function refGhlMobile_(name) {
 // Daily: sync, text the owner about new referrals to thank, and Mark about any not thanked within 7 days.
 function refDaily() {
   const R = refSheet_(); refSync_(R);
+  if (amaosOwns_('referrals')) return; // 12 Dec 2026 (Mark): AMA OS runs the referral thank-yous (texts, reminders, call tasks); the hub keeps the list in step
   const last = R.sh.getLastRow(); if (last < 2) return;
   const today = hubStartOfDay_(new Date()), t = Utilities.formatDate(today, CONFIG.timezone, 'yyyy-MM-dd'), DAY = 86400000;
   const vals = R.sh.getRange(2, 1, last - 1, R.width).getValues(), fresh = [], late = [];
