@@ -14,63 +14,63 @@
 
   var css = document.createElement('style');
   css.textContent = [
-    '#tabCur .cu-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}',
-    '#tabCur .cu-tab{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:999px;padding:8px 14px;font:600 14px/1 inherit;cursor:pointer}',
-    '#tabCur .cu-tab.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}',
-    '#tabCur .cu-now{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin:0 0 18px}',
-    '#tabCur .cu-card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;cursor:pointer;text-align:left;color:var(--ink);font:inherit;width:100%}',
-    '#tabCur .cu-card:hover{border-color:var(--ink-3)}',
-    '#tabCur .cu-mine{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin:0 0 16px}',
-    '#tabCur .cu-mine h3{margin:0 0 2px;font-size:16px}',
-    '#tabCur .cu-sh{display:grid;grid-template-columns:118px 1fr;gap:10px 14px;padding:12px 0;border-top:1px solid var(--line);align-items:start}',
-    '#tabCur .cu-sh:first-of-type{border-top:0}',
-    '#tabCur .cu-sh .d b{display:block;font-size:14px}#tabCur .cu-sh .d span{font-size:12.5px;color:var(--ink-3)}',
-    '#tabCur .cu-ls{display:flex;flex-wrap:wrap;gap:8px}',
-    '#tabCur .cu-l{display:flex;gap:10px;align-items:center;text-align:left;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:8px 12px 8px 8px;cursor:pointer;color:var(--ink);font:inherit;max-width:100%}',
-    '#tabCur .cu-l:hover{border-color:var(--ink-3)}#tabCur .cu-l img{width:64px;height:40px;object-fit:cover;border-radius:7px;flex:none}',
-    '#tabCur .cu-l small{display:block;font-size:11.5px;color:var(--ink-3);font-weight:600;text-transform:none}#tabCur .cu-l b{font-size:13.5px}',
-    '#tabCur .cu-sh .x{font-size:12.5px;color:var(--ink-3);margin:6px 0 0}',
-    '@media (max-width:560px){#tabCur .cu-sh{grid-template-columns:1fr;gap:6px}}',
-    '#tabCur .cu-k{font:700 11px/1.2 inherit;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3);margin:0 0 6px}',
-    '#tabCur .cu-t{font:700 18px/1.25 inherit;margin:0 0 6px}',
-    '#tabCur .cu-m{font-size:14px;color:var(--ink-2);margin:4px 0 0}',
-    '#tabCur .cu-mission{font-style:italic}',
-    '#tabCur details.cu-mon{background:var(--panel);border:1px solid var(--line);border-radius:14px;margin:0 0 10px;overflow:hidden}',
-    '#tabCur details.cu-mon>summary{cursor:pointer;padding:14px 16px;font:700 16px/1.2 inherit;list-style:none;display:flex;justify-content:space-between;gap:10px}',
-    '#tabCur details.cu-mon>summary::-webkit-details-marker{display:none}',
-    '#tabCur .cu-row{display:flex;gap:12px;align-items:baseline;padding:10px 16px;border-top:1px solid var(--line);cursor:pointer}',
-    '#tabCur .cu-row:hover{background:var(--panel-2)}',
-    '#tabCur .cu-wk{flex:0 0 64px;font:700 13px/1.3 inherit;color:var(--ink-3)}',
-    '#tabCur .cu-row b{display:block;font-size:15px}',
-    '#tabCur .cu-row span{font-size:13px;color:var(--ink-2)}',
-    '#tabCur .cu-row.now{background:var(--warn-bg)}',
-    '#tabCur .cu-guides{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px}',
-    '#tabCur .cu-g{border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:8px 12px;cursor:pointer;font:600 13px/1.2 inherit;color:var(--ink)}',
-    '#tabCur .cu-h3{font:700 13px/1.2 inherit;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3);margin:18px 0 10px}',
-    '#tabCur .cu-back{border:0;background:none;color:var(--ink-2);font:600 14px/1 inherit;cursor:pointer;padding:0;margin:0 0 12px}',
-    '#tabCur .cu-head{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;margin:0 0 12px}',
-    '#tabCur .cu-head .cu-t{font-size:22px}',
-    '#tabCur .cu-quote{border-left:4px solid var(--gold);padding:6px 0 6px 12px;margin:12px 0;font:600 16px/1.4 inherit}',
-    '#tabCur .cu-pages{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px;position:sticky;top:0;background:var(--bg);padding:8px 0;z-index:2}',
-    '#tabCur .cu-body{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;line-height:1.55;font-size:15px}',
-    '#tabCur .cu-body p{margin:0 0 10px}',
-    '#tabCur .cu-body h4{font:700 16px/1.3 inherit;margin:18px 0 6px}',
-    '#tabCur .cu-time{display:inline-block;background:var(--ink);color:var(--bg);border-radius:8px;padding:3px 9px;font:700 12px/1.4 inherit;margin:16px 0 4px}',
-    '#tabCur .cu-say{background:var(--warn-bg);border:1px solid var(--warn-line);border-radius:10px;padding:10px 12px;margin:0 0 10px}',
-    '#tabCur .cu-tag{display:inline-block;border:1px solid var(--line-2);border-radius:999px;padding:2px 9px;font:600 12px/1.5 inherit;color:var(--ink-2);margin:2px 4px 2px 0}',
-    '#tabCur .cu-goal{font-weight:700}',
-    '#tabCur .cu-nav{display:flex;justify-content:space-between;gap:10px;margin:12px 0 0}',
-    '#tabCur .cu-q{width:100%;box-sizing:border-box;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:12px;padding:11px 14px;font:inherit;margin:0 0 14px}',
-    '#tabCur .cu-hit{padding:10px 0;border-top:1px solid var(--line);cursor:pointer}',
-    '#tabCur .cu-hit small{display:block;color:var(--ink-2)}',
-    '#tabCur mark{background:#ffd60066;color:inherit}',
-    '#tabCur .cu-pgs{display:flex;flex-direction:column;gap:14px}',
-    '#tabCur .cu-pg{position:relative;border-radius:12px;overflow:hidden;border:1px solid var(--line);background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.06)}',
-    '#tabCur .cu-pg img{display:block;width:100%;height:auto;-webkit-user-drag:none;user-select:none}',
-    '#tabCur .cu-wm{position:absolute;inset:0;pointer-events:none;opacity:.07;background-repeat:repeat}',
-    '#tabCur .cu-th{flex:0 0 96px;width:96px;height:54px;object-fit:cover;border-radius:8px;border:1px solid var(--line)}',
-    '#tabCur .cu-card img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:10px;margin:0 0 10px;border:1px solid var(--line)}',
-    '#tabCur .cu-mode{margin-left:auto}'
+    ':is(#tabCur,.cu-scope) .cu-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}',
+    ':is(#tabCur,.cu-scope) .cu-tab{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:999px;padding:8px 14px;font:600 14px/1 inherit;cursor:pointer}',
+    ':is(#tabCur,.cu-scope) .cu-tab.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}',
+    ':is(#tabCur,.cu-scope) .cu-now{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin:0 0 18px}',
+    ':is(#tabCur,.cu-scope) .cu-card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;cursor:pointer;text-align:left;color:var(--ink);font:inherit;width:100%}',
+    ':is(#tabCur,.cu-scope) .cu-card:hover{border-color:var(--ink-3)}',
+    ':is(#tabCur,.cu-scope) .cu-mine{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin:0 0 16px}',
+    ':is(#tabCur,.cu-scope) .cu-mine h3{margin:0 0 2px;font-size:16px}',
+    ':is(#tabCur,.cu-scope) .cu-sh{display:grid;grid-template-columns:118px 1fr;gap:10px 14px;padding:12px 0;border-top:1px solid var(--line);align-items:start}',
+    ':is(#tabCur,.cu-scope) .cu-sh:first-of-type{border-top:0}',
+    ':is(#tabCur,.cu-scope) .cu-sh .d b{display:block;font-size:14px}:is(#tabCur,.cu-scope) .cu-sh .d span{font-size:12.5px;color:var(--ink-3)}',
+    ':is(#tabCur,.cu-scope) .cu-ls{display:flex;flex-wrap:wrap;gap:8px}',
+    ':is(#tabCur,.cu-scope) .cu-l{display:flex;gap:10px;align-items:center;text-align:left;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:8px 12px 8px 8px;cursor:pointer;color:var(--ink);font:inherit;max-width:100%}',
+    ':is(#tabCur,.cu-scope) .cu-l:hover{border-color:var(--ink-3)}:is(#tabCur,.cu-scope) .cu-l img{width:64px;height:40px;object-fit:cover;border-radius:7px;flex:none}',
+    ':is(#tabCur,.cu-scope) .cu-l small{display:block;font-size:11.5px;color:var(--ink-3);font-weight:600;text-transform:none}:is(#tabCur,.cu-scope) .cu-l b{font-size:13.5px}',
+    ':is(#tabCur,.cu-scope) .cu-sh .x{font-size:12.5px;color:var(--ink-3);margin:6px 0 0}',
+    '@media (max-width:560px){:is(#tabCur,.cu-scope) .cu-sh{grid-template-columns:1fr;gap:6px}}',
+    ':is(#tabCur,.cu-scope) .cu-k{font:700 11px/1.2 inherit;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3);margin:0 0 6px}',
+    ':is(#tabCur,.cu-scope) .cu-t{font:700 18px/1.25 inherit;margin:0 0 6px}',
+    ':is(#tabCur,.cu-scope) .cu-m{font-size:14px;color:var(--ink-2);margin:4px 0 0}',
+    ':is(#tabCur,.cu-scope) .cu-mission{font-style:italic}',
+    ':is(#tabCur,.cu-scope) details.cu-mon{background:var(--panel);border:1px solid var(--line);border-radius:14px;margin:0 0 10px;overflow:hidden}',
+    ':is(#tabCur,.cu-scope) details.cu-mon>summary{cursor:pointer;padding:14px 16px;font:700 16px/1.2 inherit;list-style:none;display:flex;justify-content:space-between;gap:10px}',
+    ':is(#tabCur,.cu-scope) details.cu-mon>summary::-webkit-details-marker{display:none}',
+    ':is(#tabCur,.cu-scope) .cu-row{display:flex;gap:12px;align-items:baseline;padding:10px 16px;border-top:1px solid var(--line);cursor:pointer}',
+    ':is(#tabCur,.cu-scope) .cu-row:hover{background:var(--panel-2)}',
+    ':is(#tabCur,.cu-scope) .cu-wk{flex:0 0 64px;font:700 13px/1.3 inherit;color:var(--ink-3)}',
+    ':is(#tabCur,.cu-scope) .cu-row b{display:block;font-size:15px}',
+    ':is(#tabCur,.cu-scope) .cu-row span{font-size:13px;color:var(--ink-2)}',
+    ':is(#tabCur,.cu-scope) .cu-row.now{background:var(--warn-bg)}',
+    ':is(#tabCur,.cu-scope) .cu-guides{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px}',
+    ':is(#tabCur,.cu-scope) .cu-g{border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:8px 12px;cursor:pointer;font:600 13px/1.2 inherit;color:var(--ink)}',
+    ':is(#tabCur,.cu-scope) .cu-h3{font:700 13px/1.2 inherit;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3);margin:18px 0 10px}',
+    ':is(#tabCur,.cu-scope) .cu-back{border:0;background:none;color:var(--ink-2);font:600 14px/1 inherit;cursor:pointer;padding:0;margin:0 0 12px}',
+    ':is(#tabCur,.cu-scope) .cu-head{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;margin:0 0 12px}',
+    ':is(#tabCur,.cu-scope) .cu-head .cu-t{font-size:22px}',
+    ':is(#tabCur,.cu-scope) .cu-quote{border-left:4px solid var(--gold);padding:6px 0 6px 12px;margin:12px 0;font:600 16px/1.4 inherit}',
+    ':is(#tabCur,.cu-scope) .cu-pages{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px;position:sticky;top:0;background:var(--bg);padding:8px 0;z-index:2}',
+    ':is(#tabCur,.cu-scope) .cu-body{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;line-height:1.55;font-size:15px}',
+    ':is(#tabCur,.cu-scope) .cu-body p{margin:0 0 10px}',
+    ':is(#tabCur,.cu-scope) .cu-body h4{font:700 16px/1.3 inherit;margin:18px 0 6px}',
+    ':is(#tabCur,.cu-scope) .cu-time{display:inline-block;background:var(--ink);color:var(--bg);border-radius:8px;padding:3px 9px;font:700 12px/1.4 inherit;margin:16px 0 4px}',
+    ':is(#tabCur,.cu-scope) .cu-say{background:var(--warn-bg);border:1px solid var(--warn-line);border-radius:10px;padding:10px 12px;margin:0 0 10px}',
+    ':is(#tabCur,.cu-scope) .cu-tag{display:inline-block;border:1px solid var(--line-2);border-radius:999px;padding:2px 9px;font:600 12px/1.5 inherit;color:var(--ink-2);margin:2px 4px 2px 0}',
+    ':is(#tabCur,.cu-scope) .cu-goal{font-weight:700}',
+    ':is(#tabCur,.cu-scope) .cu-nav{display:flex;justify-content:space-between;gap:10px;margin:12px 0 0}',
+    ':is(#tabCur,.cu-scope) .cu-q{width:100%;box-sizing:border-box;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:12px;padding:11px 14px;font:inherit;margin:0 0 14px}',
+    ':is(#tabCur,.cu-scope) .cu-hit{padding:10px 0;border-top:1px solid var(--line);cursor:pointer}',
+    ':is(#tabCur,.cu-scope) .cu-hit small{display:block;color:var(--ink-2)}',
+    ':is(#tabCur,.cu-scope) mark{background:#ffd60066;color:inherit}',
+    ':is(#tabCur,.cu-scope) .cu-pgs{display:flex;flex-direction:column;gap:14px}',
+    ':is(#tabCur,.cu-scope) .cu-pg{position:relative;border-radius:12px;overflow:hidden;border:1px solid var(--line);background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.06)}',
+    ':is(#tabCur,.cu-scope) .cu-pg img{display:block;width:100%;height:auto;-webkit-user-drag:none;user-select:none}',
+    ':is(#tabCur,.cu-scope) .cu-wm{position:absolute;inset:0;pointer-events:none;opacity:.07;background-repeat:repeat}',
+    ':is(#tabCur,.cu-scope) .cu-th{flex:0 0 96px;width:96px;height:54px;object-fit:cover;border-radius:8px;border:1px solid var(--line)}',
+    ':is(#tabCur,.cu-scope) .cu-card img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:10px;margin:0 0 10px;border:1px solid var(--line)}',
+    ':is(#tabCur,.cu-scope) .cu-mode{margin-left:auto}'
   ].join('\n');
   document.head.appendChild(css);
 
@@ -152,8 +152,31 @@
     });
     return h + '</div>';
   }
+  /* 12 Dec 2026 (Tate): the Instructor Hub shows the curriculum for their shifts. Only shifts where they teach (an Admin shift, or one
+     with no kids classes on, is left out); each class on the shift with its lesson for that week; a tap opens the lesson here. */
+  function shiftHtml() {
+    var M = S.mine, today = new Date().toLocaleDateString('en-CA', { timeZone: 'Australia/Sydney' });
+    if (!M) return '<p class="note">Checking your roster in Matside…</p>';
+    var sh = (M.shifts || []).filter(function (x) { return !/admin/i.test(x.area || '') && (x.lessons || []).length && (!S.shift.today || x.day === today); });
+    if (!sh.length) return S.shift.today ? '' : '<div class="box"><b>Nothing to teach on your shifts this week</b><p class="note" style="margin:4px 0 0">' +
+      (M.error ? 'AMA OS couldn’t read your roster.' : M.linked === false ? 'AMA OS couldn’t find you in Matside.' : 'Your next 7 days in Matside have no shifts with a kids class on (Admin shifts are left out).') + '</p></div>';
+    var h = '<div class="cu-mine cu-shift"><h3>' + (S.shift.today ? 'Teaching today' : 'Your lessons this week') + '</h3>' +
+      (sh.some(function (x) { return x.early; }) ? '<p class="note" style="margin:0 0 6px">The 2027 curriculum starts Mon 4 Jan, so you’re seeing week 1 for now.</p>' : '');
+    sh.forEach(function (x) {
+      h += '<div class="cu-sh"><div class="d"><b>' + esc(x.day === today ? 'Today' : x.label) + '</b><span>' + esc(x.when) + '<br>' + esc(x.school) + (x.area ? ' · ' + esc(x.area) : '') + '</span></div><div>' +
+        '<div class="cu-ls">' + x.lessons.map(function (l) { return '<button class="cu-l" data-id="' + l.id + '" data-prog="' + esc(l.programme) + '">' + (l.thumb ? '<img src="' + esc(l.thumb) + '" alt="" loading="lazy">' : '') +
+          '<span><small>' + esc(l.programme) + ' · Week ' + l.week + '</small><b>' + esc(l.title) + '</b></span></button>'; }).join('') + '</div>' +
+        (x.guess ? '<p class="x">EFC’s timetable couldn’t be read, so all three programmes are shown.</p>' : x.classes && x.classes.length ? '<p class="x">Classes: ' + esc(x.classes.join(' · ')) + '</p>' : '') + '</div></div>';
+    });
+    return h + '</div>';
+  }
+  function drawShift() {
+    var el = S.el; if (!el) return; el.innerHTML = shiftHtml();
+    el.querySelectorAll('[data-id]').forEach(function (b) { b.onclick = function () { S.prog = b.getAttribute('data-prog') || S.prog; openItem(Number(b.getAttribute('data-id'))); }; });
+  }
   function draw() {
     var el = S.el; if (!el) return;
+    if (S.shift) return drawShift();
     if (!S.items) { el.innerHTML = '<h2 class="sec">Curriculum</h2><p class="note">Loading the curriculum…</p>'; return; }
     var P = S.prog, all = S.items.filter(function (x) { return x.programme === P; }), wk = weekNow();
     var lessons = all.filter(function (x) { return x.kind === 'lesson'; }), byWeek = {}; lessons.forEach(function (x) { byWeek[x.week] = x; });
@@ -204,12 +227,12 @@
   }
   function openItem(id) {
     var el = S.el, meta = (S.items || []).filter(function (x) { return x.id === id; })[0] || {};
-    el.innerHTML = '<button class="cu-back">← ' + esc(S.prog) + ' curriculum</button><p class="note">Opening…</p>';
+    el.innerHTML = '<button class="cu-back">← ' + (S.shift ? 'Your lessons' : esc(S.prog) + ' curriculum') + '</button><p class="note">Opening…</p>';
     el.querySelector('.cu-back').onclick = draw; window.scrollTo(0, 0);
     call({ op: 'get', id: id }).then(function (j) {
       if (!j || !j.ok) { el.innerHTML = '<button class="cu-back">← Back</button><p class="msg err">' + esc((j && j.error) || 'Could not open that.') + '</p>'; el.querySelector('.cu-back').onclick = draw; return; }
       var x = j.item, pg = x.kind === 'lesson' ? pages(x.body) : [{ name: 'Read', lines: String(x.body).split('\n') }], i = info(x.body);
-      var h = '<button class="cu-back">← ' + esc(x.programme) + ' curriculum</button><div class="cu-head"><p class="cu-k">' + esc(x.programme) + (x.week ? ' · Week ' + x.week + ' · from ' + weekDate(x.week) : '') + (x.month ? ' · ' + MON[x.month - 1] : '') + '</p><p class="cu-t">' + esc(x.title) + '</p>';
+      var h = '<button class="cu-back">← ' + (S.shift ? 'Your lessons' : esc(x.programme) + ' curriculum') + '</button><div class="cu-head"><p class="cu-k">' + esc(x.programme) + (x.week ? ' · Week ' + x.week + ' · from ' + weekDate(x.week) : '') + (x.month ? ' · ' + MON[x.month - 1] : '') + '</p><p class="cu-t">' + esc(x.title) + '</p>';
       if (x.kind === 'lesson') h += (i.skill ? '<p class="cu-m"><b>Main skill:</b> ' + esc(i.skill) + '</p>' : '') + (i.mission ? '<div class="cu-quote">“' + esc(i.mission) + '”</div>' : '');
       h += '</div>';
       var im = imgsFor(x); S.mode = S.mode || 'pages'; var useImg = im.length && S.mode === 'pages';
@@ -233,8 +256,15 @@
     });
   }
   window.AMA_CURR = {
+    shift: function (el, o) { // 12 Dec 2026: the Instructor Hub (o.today: only today's shifts; shows nothing when there's nothing to teach)
+      S.el = el; S.shift = o || {}; el.classList.add('cu-scope'); draw();
+      if (!S.pages) call({ op: 'pages' }).then(function (p) { if (p && p.ok) S.pages = p.pages; });
+      if (S.mine && Date.now() - (S.mineAt || 0) < 300000) return;
+      call({ op: 'mine' }).then(function (m) { S.mine = m && m.ok ? m : { error: 1 }; S.mineAt = Date.now(); if (S.el === el && S.shift && !el.querySelector('.cu-back')) draw(); },
+        function () { S.mine = { error: 1 }; if (S.el === el && S.shift) draw(); });
+    },
     open: function (el) {
-      S.el = el; draw();
+      S.el = el; S.shift = null; draw();
       if (S.items) return;
       call({ op: 'index' }).then(function (j) {
         if (!j || !j.ok) { el.innerHTML = '<h2 class="sec">Curriculum</h2><p class="msg err">' + esc((j && j.error) || 'Could not load the curriculum.') + '</p>'; return; }

@@ -2260,6 +2260,7 @@
     }
     function ihAsked(lbl) { var a = ((IHV.d && IHV.d.asked) || []).filter(function (x) { return x.p === lbl; })[0]; return a ? a.s : ''; }
     function ihNice(s) { var d = new Date(String(s).length === 10 ? s + 'T12:00' : s); return isNaN(d) ? String(s || '') : d.toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' }); }
+    function ihCurrOn() { return !!(I.curr && I.curr.can && I.curr.can()); } // the curriculum is still a preview (Mark and Tate, then s.curr)
     function drawIh() {
       var el = $('tabIh'), j = IHV.d;
       if (!j || !j.ok) { el.innerHTML = '<h2 class="sec">Instructor Hub</h2><p class="msg err">' + esc((j && j.error) || 'Could not load.') + '</p>'; return; }
@@ -2268,6 +2269,7 @@
       if (IHV.tab === 'today') {
         var up = j.up || {}, cls = up.classes || [], by = {};
         h += '<div class="box"><div class="tsum">Today\'s huddle · 15 minutes</div><div style="font-size:26px;font-weight:800;margin:4px 0">' + esc(j.value || '') + '</div><ol style="margin:6px 0 0"><li>One specific win from your last class.</li><li>One thing you are learning right now.</li><li>How will we show <b>' + esc(j.value || '') + '</b> on the mat today?</li></ol></div>';
+        if (ihCurrOn()) h += '<div id="ihCurrToday"></div>'; // 12 Dec 2026 (Tate): today's lessons for the classes on their shift
         h += '<div class="box"><b>Your next shifts</b>' + ((j.shifts || []).length ? j.shifts.map(function (s) { return '<p style="margin:8px 0 0"><b>' + esc(s.when) + '</b><span class="tsum" style="display:block">' + esc(s.where) + '</span></p>'; }).join('') : '<p class="note">No shifts in Deputy for the next two weeks.</p>') +
           '<button type="button" class="chip ihgo" data-v="shifts" style="margin-top:10px">Offer an extra shift</button></div>';
         (up.gdays || []).forEach(function (g) { h += '<div class="box"><b>Grading today · ' + esc(g.s || '') + '</b><p class="note">' + esc((g.t || '') + (g.a ? ' · ' + g.a : '')) + '</p><button type="button" class="chip ihgo" data-v="grading">Open gradings</button></div>'; });
@@ -2276,10 +2278,12 @@
           return '<div class="box"><b>' + esc(s) + '</b>' + by[s].map(function (c) { var past = c.b && up.now && c.b < up.now; return '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line);margin-top:8px"><div><b>' + esc(c.a || '') + '</b> ' + esc(c.n || '') + '<span class="tsum" style="display:block">' + (c.c ? c.c + ' signed in' : 'Nobody signed in yet') + '</span></div>' + (past ? '<span class="chip">Done</span>' : '<button type="button" class="chip ihgo" data-v="attendance">Sign students in</button>') + '</div>'; }).join('') + '</div>'; }).join('') : '<div class="box"><p>No classes today at your schools.</p></div>');
         var ev = (up.events || []).slice(0, 5); if (ev.length) h += '<div class="tday" style="margin-top:12px">Coming up</div><div class="box">' + ev.map(function (e) { return '<p style="margin:6px 0"><b>' + esc(e.t) + '</b><span class="tsum" style="display:block">' + esc(e.w || '') + '</span></p>'; }).join('') + '</div>';
       } else if (IHV.tab === 'curr') {
+        // 12 Dec 2026 (Tate): the curriculum for their shifts first (Admin shifts left out); the course portal list underneath
+        if (ihCurrOn()) h += '<div id="ihCurr"></div><div class="chips" style="margin:8px 0 14px"><button type="button" class="chip" id="ihCurrAll">Full curriculum</button></div><details class="box ih-courses"><summary><b>Courses in the AMA course portal</b></summary>';
         h += '<p class="note">Courses live in the AMA course portal. Sign in with your AMA email. No access yet? Tap Ask for access and you will be added.</p>' + (j.courses || []).map(function (c) {
           var st = IH_CL[c.key] ? ihAsked(IH_CL[c.key]) : '';
           return '<div class="box"><b>' + esc(c.name) + '</b><p class="tsum" style="margin:2px 0 8px">For: ' + esc(c.who) + '</p>' + (c.live ? '<div class="chips"><a class="btn" style="width:auto;padding:9px 16px;display:inline-block" target="_blank" rel="noopener" href="' + esc(j.portal + (c.pid ? 'courses/products/' + c.pid : '')) + '">Open course</a>' + (st ? '<span class="chip" aria-pressed="' + (st === 'approved' || st === 'given') + '">Access ' + esc(st) + '</span>' : '<button type="button" class="chip ihask" data-v="' + esc(c.key) + '">Ask for access</button>') + '</div>' : '<span class="chip">Being built</span>') + '</div>';
-        }).join('');
+        }).join(''); if (ihCurrOn()) h += '</details>';
       } else if (IHV.tab === 'dev') {
         var m = IHV.me && IHV.me.me, row = function (a, b) { return '<p style="margin:6px 0;display:flex;justify-content:space-between;gap:10px"><span class="tsum">' + a + '</span><b style="text-align:right">' + b + '</b></p>'; };
         h += !m ? '<div class="box"><b>Your profile</b><p class="note">' + (IHV.me === undefined ? 'Loading…' : 'Your hub name does not match your name in Deputy yet, so your profile cannot load. Let management know.') + '</p></div>'
@@ -2295,7 +2299,10 @@
       }
       if (IHV.tab === 'dev') h += '<div class="tday" style="margin-top:12px">One-on-ones and PPF goals</div><div id="ihPpf"><p class="note">Loading your PPF goals and one-on-ones…</p></div>';
       if (IHV.tab === 'avail' || IHV.tab === 'grow') h += '<div id="ihX"><p class="note">Loading…</p></div>';
-      el.innerHTML = h; if (IHV.tab === 'dev') { var pb = $('ihPpf'); if (IHV.ppf) ppfMineDraw(pb); ppfMine(pb); }
+      el.innerHTML = h;
+      if (window.AMA_CURR && AMA_CURR.shift) { if ($('ihCurrToday')) AMA_CURR.shift($('ihCurrToday'), { today: true }); if ($('ihCurr')) AMA_CURR.shift($('ihCurr'), {}); }
+      if ($('ihCurrAll')) $('ihCurrAll').onclick = function () { osOpen('curr'); };
+      if (IHV.tab === 'dev') { var pb = $('ihPpf'); if (IHV.ppf) ppfMineDraw(pb); ppfMine(pb); }
       if (IHV.tab === 'avail') { var ax = $('ihX'); if (IHV.av) avMineDraw(ax); avMine(ax); }
       if (IHV.tab === 'grow') { var gx = $('ihX'); if (IHV.sk) skMineDraw(gx); skMine(gx); }
       Array.prototype.forEach.call(el.querySelectorAll('[data-iht]'), function (b) { b.onclick = function () { if (b.dataset.iht === 'pb') { CUR = 'playbook'; go('playbook'); loadPb('Team'); return; } IHV.tab = b.dataset.iht; drawIh(); }; });
@@ -4888,7 +4895,7 @@
     whoAmI();
   })();
   </script>
-  <script src="curriculum.js?v=20261210-mine" defer></script>
+  <script src="curriculum.js?v=20261212-shift" defer></script>
   <script src="onb-scenes.js" defer></script>
   <script src="review.js" defer></script>
   <script src="smsfeat.js" defer></script>
