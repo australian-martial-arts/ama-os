@@ -27,10 +27,11 @@ const fmtAt = (v: unknown, o: Intl.DateTimeFormatOptions) => { const d = new Dat
 /** A hub tab as AMA OS last received it, with AMA OS changes not yet copied to the hub laid on top. _row = sheet row. */
 export async function tab(source: string, keyCol: string): Promise<(Row & { _row: number })[]> {
   const rows = await sql`select key, data, synced_at from ama_os.mirror where source = ${source}`;
-  const pend = await sql`select record_id, fields from ama_os.hub_outbox where tab = ${source} and done_at is null order by id`;
+  const pend = await sql`select record_id, fields, op from ama_os.hub_outbox where tab = ${source} and done_at is null order by id`;
   const out: (Row & { _row: number })[] = rows.map((r) => ({ ...(r.data as Row), _row: Number(String(r.key).replace(/^r/, "")) || 0 }));
   const by = new Map(out.map((r) => [s(r[keyCol]), r]));
-  for (const p of pend) { const r = by.get(String(p.record_id)); if (r) Object.assign(r, unstamp(p.fields as Row)); }
+  for (const p of pend) { const r = by.get(String(p.record_id)); if (!r) continue; const f = unstamp(p.fields as Row);
+    if (p.op === "append") { for (const [k, v] of Object.entries(f)) r[k] = s(r[k]) + s(v); } else Object.assign(r, f); } // 12 Dec 2026: an append adds to the end
   return out.sort((a, b) => a._row - b._row);
 }
 /** How fresh the hub copy is (minutes), so a screen can say so. */

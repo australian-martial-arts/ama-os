@@ -777,11 +777,16 @@ Deno.serve(async (req) => {
         if (others.length && !(b as { force?: boolean }).force) return json({ ok: false, error: "Turning sending on would also start: " + others.map((o) => o.key).join(", ") + "." });
         await sql`insert into ama_os.settings (key, value, set_by, set_at) values ('sending', 'on', ${me.name}, now()) on conflict (key) do update set value = 'on', set_by = excluded.set_by, set_at = now()`;
       }
-      await sql`update ama_os.automations set owner = ${on ? "amaos" : "hub"}, moved_at = now(), moved_by = ${me.name} where key = ${AUTO[flow]}`;
-      const owned = await sql`select key from ama_os.automations where owner = 'amaos'`, keys = owned.map((o) => String(o.key));
-      const flags = Object.fromEntries(Object.entries(AUTO).map(([f, k]) => [f, keys.includes(k) ? 1 : 0]));
-      await sql`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values ('(setting)', 'AMAOS_OWNS', '', 'prop', ${sql.json(flags as never)}, ${me.name})`;
-      await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, 'flow owner', ${sql.json({ flow, on } as never)})`;
+      // 12 Dec 2026: both sides in one step: the owner change, the hub's setting and the audit line are saved together or not at all
+      // (11 Dec: the owner changed but the hub's setting was refused, so the hub kept sending holds and cancellations care texts).
+      const flags = await sql.begin(async (tx) => {
+        await tx`update ama_os.automations set owner = ${on ? "amaos" : "hub"}, moved_at = now(), moved_by = ${me.name} where key = ${AUTO[flow]}`;
+        const keys = (await tx`select key from ama_os.automations where owner = 'amaos'`).map((o) => String(o.key));
+        const fl = Object.fromEntries(Object.entries(AUTO).map(([f, k]) => [f, keys.includes(k) ? 1 : 0]));
+        await tx`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values ('(setting)', 'AMAOS_OWNS', '', 'prop', ${tx.json(fl as never)}, ${me.name})`;
+        await tx`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, 'flow owner', ${tx.json({ flow, on, flags: fl } as never)})`;
+        return fl;
+      });
       await askHubToCopy(me.name);
       return json({ ok: true, flow, owner: on ? "amaos" : "hub", flags });
     }
@@ -965,6 +970,24 @@ Deno.serve(async (req) => {
           const [a1, a2, a3, a4, a5, h1, h2, h3, h4, h5] = await Promise.all([R.efcLiveNative(), R.efcChecksNative(me.first), R.mediaoptNative(), R.retentionNative(), R.failPayNative(me.first), hc({ kind: "efclive" }), hc({ kind: "efcchecks" }), hc({ kind: "mediaopt" }), hc({ kind: "retention" }), hc({ kind: "failpay" })]);
           const cmp = (o: Record<string, unknown>, h: Record<string, unknown>) => { const x = { ...o }, y = { ...h }; delete x.native; delete y.cachedAt; const ks = [...new Set([...Object.keys(x), ...Object.keys(y)])]; const d: Record<string, unknown> = {}; ks.forEach((k2) => { if (JSON.stringify(x[k2]) !== JSON.stringify(y[k2])) d[k2] = { os: JSON.stringify(x[k2] ?? null).slice(0, 300), hub: JSON.stringify(y[k2] ?? null).slice(0, 300) }; }); return Object.keys(d).length ? d : "same"; };
           return json({ ok: true, efclive: cmp(a1, h1), efcchecks: cmp(a2, h2), mediaopt: cmp(a3, h3), retention: cmp(a4, h4), failpay: cmp(a5, h5) });
+        }
+        if (k === "dupsms") { // 12 Dec 2026: did a family get the same text twice today? (outbound texts today on their GHL conversation, by request ID)
+          const { ghl } = await import("../_shared/ghl.ts"), { contactByPhone } = await import("../_shared/send.ts"), H = await import("../_shared/holds.ts");
+          const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(new Date()), out: Record<string, unknown> = {};
+          for (const id of (Array.isArray(body.ids) ? body.ids : []).map(String).slice(0, 12)) {
+            const all = id.startsWith("H") ? await H.rows() : await H.rows("cancellations", "Cancellations"), v = all.find((r) => String(r["Request ID"]) === id);
+            if (!v) { out[id] = "not found"; continue; }
+            const cid = await contactByPhone(v["Mobile"]); if (!cid) { out[id] = "no GHL contact"; continue; }
+            const conv = await ghl("/conversations/search?locationId=mJHWOMMUzCTf7U6UVESA&contactId=" + cid), c0 = ((conv.conversations as Record<string, unknown>[]) || [])[0];
+            if (!c0) { out[id] = "no conversation"; continue; }
+            const j = await ghl("/conversations/" + String(c0.id) + "/messages?limit=30"), mm = j.messages as Record<string, unknown> | Record<string, unknown>[];
+            const list = ((mm as Record<string, unknown>)?.messages as Record<string, unknown>[]) || (Array.isArray(mm) ? mm : []);
+            const todays = list.filter((x) => x.direction !== "inbound" && new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(new Date(String(x.dateAdded))) === today)
+              .map((x) => ({ at: new Intl.DateTimeFormat("en-AU", { timeZone: "Australia/Sydney", hour: "numeric", minute: "2-digit" }).format(new Date(String(x.dateAdded))), type: String(x.messageType || x.type || ""), start: String(x.body || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").slice(0, 60) }));
+            const seen: Record<string, number> = {}; todays.forEach((x) => { seen[x.start] = (seen[x.start] || 0) + 1; });
+            out[id] = { sentToday: todays, twice: Object.entries(seen).filter(([, n]) => n > 1).map(([t]) => t) };
+          }
+          return json({ ok: true, out });
         }
         if (k === "roster") { const C = await import("../_shared/clockin.ts"); return json({ ok: true, app: await C.clockApp(), on: await C.rosteredAt(String(body.school ?? "Marrickville"), String(body.date ?? new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(new Date())), body.hm ? String(body.hm) : undefined, body.app === "matside" || body.app === "deputy" ? body.app : undefined) }); } // 12 Dec 2026: who the live roster has on
         if (k === "pins") { const P = await import("../_shared/pinstore.ts"); return json(await P.pinCoverage()); } // 12 Dec 2026: who AMA OS holds a PIN copy for (names only)

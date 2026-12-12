@@ -18,7 +18,7 @@ export const stamp = () => ({ $date: new Date().toISOString() }); // the hub tur
 /** Hold rows with any not-yet-copied AMA OS changes laid on top. */
 export async function rows(table: "holds" | "cancellations" | "new_members" | "trial_followups" = "holds", tab = "Holds"): Promise<Row[]> {
   const base = await sql`select id, data from ama_os.${sql(table)}`;
-  const pend = await sql`select record_id, fields from ama_os.hub_outbox where tab = ${tab} and done_at is null order by id`;
+  const pend = await sql`select record_id, fields from ama_os.hub_outbox where tab = ${tab} and done_at is null and op <> 'append' order by id`; // appends are already in AMA OS's own copy
   const by = new Map<string, Row>(base.map((r) => [String(r.id), { ...(r.data as Row) }]));
   for (const p of pend) { const r = by.get(String(p.record_id)); if (r) Object.assign(r, unstamp(p.fields as Row)); }
   return [...by.values()];
@@ -43,6 +43,14 @@ export async function holdList() {
   return { ok: true, items, native: true };
 }
 
+/** 12 Dec 2026: add to the end of one column (e.g. "Care texts") instead of rewriting it from AMA OS's copy, which may be minutes old,
+ *  so a mark the hub wrote meanwhile is never lost. The hub's outbox tick appends ('append'). */
+export async function appendRecord(tab: string, table: "holds" | "cancellations", id: string, col: string, add: string, actor: string, keyCol = "Request ID") {
+  await sql.begin(async (tx) => {
+    await tx`update ama_os.${tx(table)} set data = jsonb_set(data, ${[col]}::text[], to_jsonb(coalesce(data->>${col}, '') || ${add})), updated_at = now() where id = ${id}`;
+    await tx`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values (${tab}, ${id}, ${keyCol}, 'append', ${tx.json({ [col]: add } as never)}, ${actor})`;
+  });
+}
 export async function writeRecord(tab: string, table: "holds" | "cancellations" | "new_members" | "trial_followups", id: string, fields: Row, actor: string, op: "set" | "add" = "set", keyCol = "Request ID") {
   await sql.begin(async (tx) => {
     if (op === "add") await tx`insert into ama_os.${tx(table)} (id, data) values (${id}, ${tx.json(unstamp(fields) as never)}) on conflict (id) do nothing`;
