@@ -18471,6 +18471,7 @@ function stuCardBuild_(name, noMoney, school) {
   };
   const fw = new RegExp('(^|[^a-z])' + toks[0].replace(/[^a-z]/g, '') + '([^a-z]|$)');
   const nameCols = function (H) { return H.map(function (h, i) { return /^(student name|students|student|name|account holder|first name|last name|family|child|student first name|student last name)$/i.test(h) ? i : -1; }).filter(function (i) { return i > -1; }); };
+  const notParent = function (H) { return H.map(function (h, i) { return /parent|account|holder|guardian|emergency|pick ?up|signed by|payer|booked by|reported by|followed up by|staff|referred/i.test(h) || STUCARD.skipCols.test(h) ? -1 : i; }).filter(function (i) { return i > -1; }); };
   const stuCols = function (H) { return H.map(function (h, i) { return /^(student name|students|student|child|student first name|student last name)$/i.test(h) ? i : -1; }).filter(function (i) { return i > -1; }); };
   const hits = function (row, nc, sc) { // 12 Dec 2026 (Mark, Joseph Ratana): a row with a student on it is about that student, not the parent who signed it
     if (sc && sc.length && sc.some(function (i) { return String(row[i] == null ? '' : row[i]).trim() && !(row[i] instanceof Date); })) nc = sc;
@@ -18485,7 +18486,7 @@ function stuCardBuild_(name, noMoney, school) {
   const mobCols = function (H) { return H.map(function (h, i) { return /mobile|phone/i.test(h) && !/emergency/i.test(h) ? i : -1; }).filter(function (i) { return i > -1; }); };
   const fam = {}, found = [];
   data.forEach(function (t) {
-    const mc = mobCols(t.H), nc = nameCols(t.H), sc = stuCols(t.H);
+    const mc = mobCols(t.H), nc0 = nameCols(t.H), sc = stuCols(t.H), nc = nc0.length ? nc0 : notParent(t.H);
     t.rows.forEach(function (r, i) { if (hits(r, nc, sc)) { found.push({ t: t, r: r, row: i + 2 }); mc.forEach(function (c) { const m = m9(r[c]); if (m) fam[m] = 1; }); } });
   });
   const first = toks[0], famRows = [];
@@ -18494,7 +18495,7 @@ function stuCardBuild_(name, noMoney, school) {
     t.rows.forEach(function (r, i) {
       if (!mc.some(function (c) { return fam[m9(r[c])]; })) return;
       if (found.some(function (f) { return f.t === t && f.row === i + 2; })) return;
-      let nc = nameCols(t.H); const sc = stuCols(t.H); if (sc.length && sc.some(function (j) { return String(r[j] == null ? '' : r[j]).trim() && !(r[j] instanceof Date); })) nc = sc;
+      let nc = nameCols(t.H); if (!nc.length) nc = notParent(t.H); const sc = stuCols(t.H); if (sc.length && sc.some(function (j) { return String(r[j] == null ? '' : r[j]).trim() && !(r[j] instanceof Date); })) nc = sc;
       if ((nc.length ? nc.map(function (j) { return r[j]; }) : r).some(function (c) { return !(c instanceof Date) && low(c) === first; })) found.push({ t: t, r: r, row: i + 2 });
       else famRows.push({ t: t, r: r });
     });
