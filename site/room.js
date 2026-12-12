@@ -30,8 +30,9 @@
       '#tabExec.rm .rm-sec{background:#fff;border:1px solid #e1e7e3;border-radius:16px;padding:16px 18px;margin:0 0 12px}#tabExec.rm .rm-sec>h3:first-child{margin:0 0 10px;font-size:18px;color:#15241b}',
       '#tabExec.rm .ex-card{background:#f7f9f8;border:1px solid #eef2ef;border-radius:12px}#tabExec.rm .ex-box textarea{background:#fff}',
       '#tabExec.rm #mtPanel.run{position:static;box-shadow:none}#tabExec.rm #mtPanel .mt-agenda{display:none}#tabExec.rm #mtPanel > .mt-row > .ex-mini:not([id]){display:none}',
+      '#tabExec.rm #mtMore table,#tabExec.rm #mtMore .mm-k:first-of-type{display:none}#tabExec.rm .rm-sec [data-exid] select[data-exstatus]{display:none}#tabExec.rm #rmBoard select[data-exstatus]{display:block}#tabExec.rm .rm-sec [data-exid]{padding:10px 0 10px 10px!important}#tabExec.rm .rm-sec [data-exid] .ex-gh{padding:4px 10px;font-size:12px}#rmHead{display:flex;gap:8px;align-items:center;font-size:13px}#rmHead select{padding:4px 8px}',
       '#rmHead{margin:0 0 10px}#tabExec.rm .rm-hide{display:none!important}',
-      '#rmGlance{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px;margin:0 0 12px}.rm-tile{background:#fff;border:1px solid #e1e7e3;border-radius:14px;padding:12px 14px}.rm-tile .l{font-size:12px;color:#566a5e;font-weight:600}.rm-tile .v{font-size:26px;font-weight:800;line-height:1.1;margin:4px 0 2px;font-variant-numeric:tabular-nums}.rm-tile .d{font-size:12px}.rm-tile .d.good{color:#1B7A3D}.rm-tile .d.bad{color:#c0392b}.rm-tile .d.flat{color:#566a5e}.rm-tile svg{display:block;margin-top:6px}',
+      '#rmGlance{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0 0 12px}.rm-tile{background:#fff;border:1px solid #e1e7e3;border-radius:14px;padding:12px 14px}.rm-tile .l{font-size:12px;color:#566a5e;font-weight:600}.rm-tile .v{font-size:26px;font-weight:800;line-height:1.1;margin:4px 0 2px;font-variant-numeric:tabular-nums}.rm-tile .d{font-size:12px}.rm-tile .d.good{color:#1B7A3D}.rm-tile .d.bad{color:#c0392b}.rm-tile .d.flat{color:#566a5e}.rm-tile svg{display:block;margin-top:6px}',
       /* run mode */
       '#tabExec.rm-run .rm-grid{display:grid;grid-template-columns:240px minmax(0,1fr) 340px;gap:14px;align-items:start}#rmAgenda,#rmSide{position:sticky;top:10px;max-height:calc(100vh - 20px);overflow:auto}',
       '#rmAgenda{background:#fff;border:1px solid #e1e7e3;border-radius:16px;padding:10px}#rmAgenda .g{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#566a5e;margin:10px 6px 4px}#rmAgenda .g:first-child{margin-top:2px}',
@@ -40,7 +41,7 @@
       '@media(max-width:1100px){#tabExec.rm-run .rm-grid{grid-template-columns:1fr}#rmAgenda,#rmSide{position:static;max-height:none}#rmAgenda{display:flex;flex-wrap:wrap;gap:4px}#rmAgenda .g{display:none}#rmAgenda button{width:auto}}',
       /* follow up: actions board */
       '#rmBoard{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}#rmBoard .col{background:#f3f5f4;border-radius:14px;padding:10px}#rmBoard .col h4{margin:0 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:#566a5e}#rmBoard .it{background:#fff;border:1px solid #e1e7e3;border-radius:12px;padding:9px 10px;margin:0 0 8px;font-size:14px}#rmBoard .it.late{border-left:4px solid #c0392b}#rmBoard .it .m{font-size:12px;color:#566a5e;margin-top:3px}#rmBoard .it select{margin:6px 0 0;width:100%}',
-      '@media(max-width:900px){#rmBoard{grid-template-columns:1fr 1fr}}@media(max-width:560px){#rmBoard{grid-template-columns:1fr}}'
+      '@media(max-width:900px){#rmGlance{grid-template-columns:repeat(2,minmax(0,1fr))}#rmBoard{grid-template-columns:1fr 1fr}}@media(max-width:560px){#rmBoard{grid-template-columns:1fr}}'
     ].join('');
     document.head.appendChild(s);
   }
@@ -58,7 +59,9 @@
     body.__rmWrapped = body.childElementCount;
   }
   function sections(){ return [].slice.call(document.querySelectorAll('#tabExec .rm-sec[data-k]')); }
-  function title(sec){ var h = sec.querySelector('h3'); return h ? h.textContent.replace(/\s+/g, ' ').replace(/^\d+\.\s*/, '').split(' Meeting notes')[0].trim() : sec.getAttribute('data-k'); }
+  function title(sec){ var h = sec.querySelector('h3'); if (!h) return sec.getAttribute('data-k'); var t = '';
+    [].forEach.call(h.childNodes, function(n){ if (n.nodeType === 3 || !(n.classList && n.classList.contains('ex-mini'))) t += n.textContent; });
+    return t.replace(/\s+/g, ' ').replace(/^\d+\.\s*/, '').replace(/\s*\(.*\)\s*$/, '').replace(/ for the week$/, '').replace(/^Weekly overview by school$/, 'Overview').replace(/^Retention: attendance and absentees$/, 'Retention').trim(); }
   function agendaKeys(){ var S = sections().map(function(s){ return s.getAttribute('data-k'); }); var order = [];
     GROUPS.forEach(function(g){ S.forEach(function(k){ if (group(k) === g[0]) order.push(k); }); }); return order; }
   function spent(k){ var r = run(); if (!r) return 0; var t = (r.times && r.times[k]) || 0; if (r.agenda && r.agenda[r.i] && r.agenda[r.i].k === k) t += (Date.now() - r.secStart) / 1000; return t; }
@@ -69,7 +72,7 @@
     var W = WOW || []; if (!W.length) return '';
     return W.map(function(r){ var up = r.now > r.prev, dn = r.now < r.prev, good = (up && r.up !== false) || (dn && r.up === false), d = r.now - r.prev, money = /\$/.test(r.label);
       var f = function(v){ return money ? '$' + Math.round(v).toLocaleString('en-AU') : v; };
-      return '<div class="rm-tile"><div class="l">' + esc(r.label.replace(' $ a week', ' $/wk')) + '</div><div class="v">' + f(r.now) + '</div><div class="d ' + (!d ? 'flat' : good ? 'good' : 'bad') + '">' + (!d ? 'Same as' : (d > 0 ? '▲ ' : '▼ ') + f(Math.abs(d)) + (good ? ' better than' : ' worse than')) + ' the week before · avg ' + f(r.avg4) + '</div>' + spark(r.series, good) + '</div>'; }).join('');
+      return '<div class="rm-tile"><div class="l">' + esc(r.label.replace(' $ a week', ' $/wk')) + '</div><div class="v">' + f(r.now) + '</div><div class="d ' + (!d ? 'flat' : good ? 'good' : 'bad') + '">' + (!d ? 'Same as last week' : (d > 0 ? '▲ ' : '▼ ') + f(Math.abs(d)) + ' on last week') + '</div><div class="d flat">4-week avg ' + f(r.avg4) + '</div>' + spark(r.series, good) + '</div>'; }).join('');
   }
   function loadWow(){ var m = mk(); if (!m || WOWM === m || busy) return; busy = true; WOWM = m;
     P({ kind: 'meetbrief', meeting: m, wowOnly: true }).then(function(j){ busy = false; if (j && j.ok) { WOW = j.wow; layout(); } }).catch(function(){ busy = false; }); }
