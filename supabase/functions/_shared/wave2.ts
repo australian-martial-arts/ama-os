@@ -40,7 +40,7 @@ export async function followupList(me: { name: string }, opt: { dry?: boolean } 
     const sameKid = !enrKids[cid] || !rowKids.length || rowKids.some((k) => enrKids[cid].has(k)); // a parent trialling after their child joined stays open
     if (enrolled.has(cid) && sameKid) { close.push({ id, f: { "Follow-up": "Enrolled", "Next follow-up": "", "Followed up by": "auto", "Followed up at": stamp() } }); continue; }
     if (/^recommendation sent/i.test(st)) { close.push({ id, f: { "Follow-up": "Recommendation sent", "Next follow-up": "", "Followed up by": "auto (now on Close the sale)", "Followed up at": stamp() } }); continue; }
-    if (st && !/dnd|stop|contact list|nrn/i.test(st)) { close.push({ id, f: { "Follow-up": "Enrolled", "Next follow-up": "", "Followed up by": "auto (GHL: " + st + ")", "Followed up at": stamp() } }); continue; }
+    if (st && !/dnd|stop|contact list|nrn/i.test(st) && sameKid) { close.push({ id, f: { "Follow-up": "Enrolled", "Next follow-up": "", "Followed up by": "auto (GHL: " + st + ")", "Followed up at": stamp() } }); continue; }
     const kids = s(r["Child"]).toLowerCase().split(/\s*(?:&|,| and )\s*/).map((x) => x.replace(/\s+/g, " ").trim()).filter(Boolean);
     const maybe = kids.some((k) => enrNames.has(k)) ? "This name is already on the Enrolments sheet" : enrMobs.has(last9(r["Mobile"])) ? "This family already has an enrolment (same mobile)" : "";
     const td = day(r["Trial date"]), att = s(r["Attended"]);

@@ -4415,7 +4415,7 @@ function tcFollowUps_() {
       if (enrolled[cid] && sameKid) { sh.getRange(i + 2, C['Follow-up'] + 1, 1, 4).setValues([['Enrolled', '', 'auto', new Date()]]); return; }
       const st = stageBy[cid] || '';
       if (/^recommendation sent/i.test(st)) { sh.getRange(i + 2, C['Follow-up'] + 1, 1, 4).setValues([['Recommendation sent', '', 'auto (now on Close the sale)', new Date()]]); return; }
-      if (st && !/dnd|stop|contact list|nrn/i.test(st)) { sh.getRange(i + 2, C['Follow-up'] + 1, 1, 4).setValues([['Enrolled', '', 'auto (GHL: ' + st + ')', new Date()]]); return; }
+      if (st && !/dnd|stop|contact list|nrn/i.test(st) && sameKid) { sh.getRange(i + 2, C['Follow-up'] + 1, 1, 4).setValues([['Enrolled', '', 'auto (GHL: ' + st + ')', new Date()]]); return; }
       const kids = String(r[C['Child']] || '').toLowerCase().split(/\s*(?:&|,| and )\s*/).map(function (s) { return s.replace(/\s+/g, ' ').trim(); }).filter(Boolean);
       const maybe = kids.some(function (k) { return enrNames[k]; }) ? 'This name is already on the Enrolments sheet' : enrMobs[String(r[C['Mobile']] || '').replace(/\D/g, '').slice(-9)] ? 'This family already has an enrolment (same mobile)' : '';
       const td = tcParseYmd_(String(r[C['Trial date']])) || hubDay_(r[C['Trial date']]);
