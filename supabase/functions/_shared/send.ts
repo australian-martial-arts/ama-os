@@ -77,6 +77,14 @@ export async function sendSms(to: unknown, body: string): Promise<string> {
   return r.ok ? "sent" : "failed - GHL " + r.status + " " + r.text.replace(/\s+/g, " ").slice(0, 160);
 }
 
+/** 12 Dec 2026: the hub's trialMsgSendEmail_: an HTML email on the family's GHL contact. */
+export async function sendEmailHtml(cid: string, to: string, subject: string, html: string, text: string): Promise<string> {
+  if (!cid || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) return "not sent - no email";
+  const r = await gh("POST", "/conversations/messages", { type: "Email", contactId: cid, emailTo: to, subject, html, message: text }, "2021-04-15");
+  return r.ok ? "sent" : "failed - GHL " + r.status + " " + r.text.replace(/\s+/g, " ").slice(0, 160);
+}
+/** A GHL POST (notes and the like). */
+export async function ghlPost(path: string, body: unknown) { return await gh("POST", path, body); }
 const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 /** One email to a family through GHL, exactly as the hub's cxGhlEmail_ (plain text with links made clickable). */
 export async function sendEmail(mobile: unknown, email: unknown, subject: string, text: string, extra: { cc?: string[]; attachments?: string[] } = {}): Promise<string> {
@@ -123,7 +131,7 @@ export async function staffMobile(name: unknown): Promise<string> {
 
 // ------------------------------------------------------------------------------------------------------------------------------
 export type Msg = { flow: string; record: string; kind: string; channel: "sms" | "email" | "staff"; to: string; subject?: string; body: string };
-const AUTOMATION: Record<string, string> = { holds: "hold_care", cancels: "cancel_care", changes: "change_texts", referrals: "referral_texts" };
+const AUTOMATION: Record<string, string> = { holds: "hold_care", cancels: "cancel_care", changes: "change_texts", referrals: "referral_texts", trialmsg: "trial_family_texts" };
 export async function owns(flow: string) { return await canSend(AUTOMATION[flow] ?? "-"); }
 
 /** Send (or, while the hub still owns the flow, record what would be sent) exactly once per key. Failed sends are tried again

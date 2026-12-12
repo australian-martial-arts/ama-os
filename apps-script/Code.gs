@@ -11158,6 +11158,7 @@ function call24RemindText_(first, kids, time, loc) {
   return 'Hi ' + (first || 'there') + ', see you tomorrow at ' + String(time).replace(' ', '') + ' for ' + (kids ? kids + "'s" : 'your') + ' trial at AMA ' + loc + ', ' + (CALL24.address[loc] || '') + '. Comfortable clothes and water is all ' + (kids ? 'they need' : 'you need') + '.';
 }
 function call24RemindTick_() {
+  if (amaosOwns_('trialmsg')) return 0; // 12 Dec 2026: AMA OS sends it once it owns the trial texts
   if (!CALL24.remindOn && PropertiesService.getScriptProperties().getProperty('TRIALMSG_ON') !== '1') return 0;
   const now = new Date(), tz = CONFIG.timezone;
   if (Number(Utilities.formatDate(now, tz, 'H')) < CALL24.remindHour) return 0;
@@ -11310,6 +11311,7 @@ function trialMsgOne_(e, loc, now, props, isPromo) {
     if (JSON.stringify(s) !== was) props.setProperty(k, JSON.stringify(s));
     return;
   }
+  if (amaosOwns_('trialmsg')) { if (JSON.stringify(s) !== was) props.setProperty(k, JSON.stringify(s)); return; } // 12 Dec 2026: AMA OS sends the trial texts once it owns them
   if (!s.b) {
     if (added && now - added < TRIALMSG.lookbackHrs * 3600000 && added.getTime() >= Number(props.getProperty('TRIALMSG_FROM') || 0) && start > now) { trialMsgBooked_(e, loc, start); s.b = 'sent'; } else s.b = 'skip';
   }
