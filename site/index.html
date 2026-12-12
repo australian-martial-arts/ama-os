@@ -538,6 +538,7 @@
           <button class="btn" type="button" id="pkUseBtn" hidden>Use Face ID / fingerprint (passkey)</button>
           <button type="button" class="link" id="totpShowBtn" hidden>Use my authenticator app instead</button>
         </div>
+        <p style="text-align:center;margin:10px 0 0"><button type="button" class="link" id="mfaOutBtn">Sign out and start again</button></p>
         <div id="mfaQr" style="background:#fff;border-radius:12px;padding:12px;margin:0 auto 12px;width:fit-content" hidden></div>
         <p id="mfaSecret" style="font-size:13px;word-break:break-all" hidden></p>
         <form id="mfaForm" hidden>
@@ -660,7 +661,7 @@
     }
     var canPk = !!(window.SimpleWebAuthnBrowser && SimpleWebAuthnBrowser.browserSupportsWebAuthn());
     function startMfa(passkeys) {
-      show('stepMfa');
+      show('stepMfa'); if (typeof stopCond === 'function') stopCond(); // 12 Dec 2026: the sign-in screen's background passkey request blocked this step's passkey button
       if (PK_OK) { // Shared passkeys (same as the Toolkit): one passkey signs in on both sites and counts as the second step
         $('mfaForm').hidden = true; $('mfaQr').hidden = true; $('mfaSecret').hidden = true; $('pkUseBtn').hidden = true;
         return sb.auth.passkey.list().then(function (r) { return (r && r.data && (r.data.passkeys || r.data).length) || 0; }).catch(function () { return 0; }).then(function (n) {
@@ -5004,12 +5005,14 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
       });
     };
     $('totpShowBtn').onclick = function () { startTotp(); };
+    $('mfaOutBtn').onclick = function () { stopCond(); setStep(''); sb.auth.signOut({ scope: 'local' }).catch(function () {}).then(function () { msg(''); show('stepEmail'); }); }; // 12 Dec 2026: never stuck on the second step
     $('pkUseBtn').onclick = function () {
       var mode = $('pkUseBtn').dataset.mode;
+      stopCond(); // one passkey request at a time
       if (mode === 'native' || mode === 'nativeSetup') {
         var bt = $('pkUseBtn'); bt.disabled = true; msg(mode === 'nativeSetup' ? 'Follow the prompt on your device…' : 'Waiting for your passkey…', 'ok');
         var added = false;
-        var fail = function (e) { bt.disabled = false; if (added) msg('Passkey added. Tap the button to confirm with it.', 'ok'); else if (pkCancelled(e)) msg(''); else if (pkGone(e)) msg('That passkey has been removed. Set up a new one, or use your authenticator app.', 'err'); else msg(mode === 'nativeSetup' ? 'Could not add a passkey. Try again, or use your authenticator app.' : 'Passkey did not work. Try again, or use your authenticator app.', 'err'); };
+        var fail = function (e) { bt.disabled = false; if (added) msg('Passkey added. Tap the button to confirm with it.', 'ok'); else if (pkCancelled(e)) msg('No passkey came through. Tap the button to try again, or use your authenticator app.', 'err'); else if (pkGone(e)) msg('That passkey has been removed. Set up a new one, or use your authenticator app.', 'err'); else msg(mode === 'nativeSetup' ? 'Could not add a passkey. Try again, or use your authenticator app.' : 'Passkey did not work. Try again, or use your authenticator app.', 'err'); };
         (mode === 'nativeSetup' ? sb.auth.registerPasskey().then(function (r) {
           if (r.error) throw r.error;
           added = true; lsSet('ama_passkey_here', '1'); bt.dataset.mode = 'native'; bt.textContent = 'Use Face ID / fingerprint (passkey)';
