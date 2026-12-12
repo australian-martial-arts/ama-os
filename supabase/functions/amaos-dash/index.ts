@@ -670,7 +670,11 @@ Deno.serve(async (req) => {
     if (b.act === "migration") { // 8 Dec 2026 (Mark): the live progress bar at the top of AMA OS, Mark and Tate only
       if (!can(me, "diag")) return json({ ok: false }, 403);
       const { MIGRATION } = await import("../_shared/migration.ts");
-      return json({ ok: true, ...MIGRATION, nativeSwitches: Object.values(NATIVE).filter(Boolean).length });
+      // 12 Dec 2026 (Mark: "is this updating?"): texts and timers moved are counted live from the one-owner switches
+      const au = await sql`select key, owner from ama_os.automations`, own = au.filter((r) => r.owner === "amaos").map((r) => String(r.key));
+      const TIMER_OF: Record<string, string> = { hold_care: "holdCareDaily", cancel_care: "cxCareHourly", enquiry_alerts: "enquiryAlerts", referral_texts: "refDaily", trial_checks: "sendTrialChecks", trial_staff_list: "sendDueTick" }; // hub timers that stand down once AMA OS owns the job
+      return json({ ok: true, ...MIGRATION, automations: { moved: own.length, total: au.length }, timers: { moved: own.filter((k) => TIMER_OF[k]).length, total: MIGRATION.timers.total },
+        nativeSwitches: Object.values(NATIVE).filter(Boolean).length });
     }
     // 8 Dec 2026 (Tate): Staff access. Everyone's AMA OS permissions as ticks (ama_os.permissions); 'access' needed to see or change them.
     // accessset is the old hub on/off switch, kept for open pages: it now ticks 'hub'.
