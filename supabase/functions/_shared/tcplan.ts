@@ -3,7 +3,7 @@
 // hub's COVER texts added), when (a school's fixed time, else 30 minutes after its last trial ends), and the words. BJJ trials also go
 // to the BJJ coaches. SHADOW: nothing is sent; each run records what it would send and when (cache 'tcplan_shadow'), to check against
 // what the hub sends. Once it matches, AMA OS sends these as AMA OS alerts (a text only for anyone without alerts on) and the hub stops.
-import { sql } from "./amaos.ts";
+import { canSend, sql } from "./amaos.ts";
 import { tab } from "./wave1.ts";
 import { hubSetting } from "./deputy.ts";
 import { sydMidnight } from "./ghl.ts";
@@ -62,6 +62,14 @@ export async function tcTick(now = Date.now()) {
     const key = s(p.key || p.loc); if (!p.n || now < Number(p.dueAt) || !(p.to as string[]).length) continue;
     if (log.some((x) => x.date === date && x.key === key)) continue;
     log.push({ date, key, at: now, n: p.n, to: p.to, text: p.text }); done.push(key);
+    // 12 Dec 2026: once AMA OS owns the after-trial check reminders (Automations), it sends them: an AMA OS alert, a text without alerts
+    if (await canSend("trial_checks")) {
+      const { notify } = await import("./push.ts"), { sendSms, staffMobile } = await import("./send.ts"), to = (p.to as string[]).map((x) => String(x).toLowerCase());
+      const r = await notify(to, { title: "After-trial check", body: String(p.text), url: "/", tag: "staff-trialcheck" }).catch(() => ({ sent: [] as string[] }));
+      const got = new Set(((r as { sent?: string[] }).sent ?? []).map((x) => x.toLowerCase()));
+      for (const q of to) if (!got.has(q)) { const m = await staffMobile(q); if (m) await sendSms(m, String(p.text)).catch(() => ""); }
+      (log[log.length - 1] as Record<string, unknown>).sent = true;
+    }
   }
   if (done.length) await sql`insert into ama_os.cache (key, data, at) values ('tcplan_shadow', ${sql.json(log as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`;
   return done;

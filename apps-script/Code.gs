@@ -4553,6 +4553,7 @@ function previewTrialChecks() {
 
 // Time-driven (every 15 minutes once switched on). Sends each location's text once a day.
 function sendTrialChecks() {
+  if (amaosOwns_('trialchecks')) return; // 12 Dec 2026: AMA OS sends the after-trial check reminders once switched in Automations
   const now = new Date();
   if (now.getHours() >= TRIALCHECK.latestSendHour || now.getHours() < 9) return;
   const props = PropertiesService.getScriptProperties();
