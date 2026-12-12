@@ -1,7 +1,7 @@
 // 8 Dec 2026 (Mark): the live "moving to AMA OS" bar at the top of AMA OS (Mark and Tate only). Update with every build,
 // together with the Progress tracker in the Claude Doc "Hub to AMA OS: what's left to move".
 export const MIGRATION = {
-  at: "2026-12-12T19:26:00+11:00",
+  at: "2026-12-12T19:48:00+11:00",
   actions: { total: 235, native: 121, viaHub: 63, hubOnly: 51 }, // hub actions: done by AMA OS itself / work from AMA OS but the hub does it / not in AMA OS yet
   lists: { native: 18, total: 18 }, // daily staff lists
   timers: { moved: 0, total: 26 },
@@ -10,6 +10,7 @@ export const MIGRATION = {
   friday: "Fri 11 Dec: every staff member works in AMA OS",
   next: ["After-trial check reminders: compare with the hub tonight, then switch over (Mark's OK)", "Daily trial list to rostered staff: AMA OS builds it from the live roster", "Other staff timers, then family texts one at a time with Mark's OK"],
   recent: [
+    { at: "Sat 12 Dec, 7:50pm", what: "After-trial check reminders now sent by AMA OS (matched the hub tonight), to whoever Matside has in that school's Admin area (fixed list if no one), linking to AMA OS. The hub's reminder stands down." },
     { at: "Sat 12 Dec, 7:45pm", what: "Trial texts to families now sent by AMA OS (Mark's OK on the wording): the booked text and email, the 2-hour reminder and the 5pm reminder for families the 24-hour call didn't reach. 'Are booked' for two or more children. Promotion families stay with the hub. The hub's trial texts stand down." },
     { at: "Sat 12 Dec, 7:10pm", what: "Executive meeting page in AMA OS opened to the executive team (Hakan, Sarah, Busra, Phu, Ridvan, Laurie). The Monday 9am reminder moves to AMA OS: only to anyone whose update isn't in yet, linking to the meeting in AMA OS; the hub's reminder stands down." },
     { at: "Sat 12 Dec, 6:20pm", what: "Daily trial list to staff now sent by AMA OS (matches the hub word for word), as an AMA OS alert to the school's head instructor and the front desk on the live roster (Matside), so swaps count. The hub stands down." },
