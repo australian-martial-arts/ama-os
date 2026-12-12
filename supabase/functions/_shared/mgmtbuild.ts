@@ -341,7 +341,7 @@ export async function mgmtNative(weekKey?: string) {
 
   // ---- The year view (hub mgmtHistBuild_): the old weekly stats sheet before 26 Oct, the hub's own records from then on
   // deno-lint-ignore no-explicit-any
-  let histOut: Record<string, any> | null = null;
+  let histOut: Record<string, any> | null = null; let histDebug: Record<string, unknown> | null = null;
   try {
     const ymdOf = (ms: number) => ymd(ms), yOf = (ms: number) => Number(ymdOf(ms).slice(0, 4)), mOf = (ms: number) => Number(ymdOf(ms).slice(5, 7)) - 1;
     const catStop = (t: string) => { const x = t.toLowerCase().trim(); if (!x || x === "-") return "Not given"; if (/^[\d.]+\s*(years?|months?|weeks?)$/.test(x)) return "Not given";
@@ -366,6 +366,7 @@ export async function mgmtNative(weekKey?: string) {
     const mon = (d: number) => { const day = sydMidnight(ymdOf(d)), w = (new Date(ymdOf(d) + "T12:00:00Z").getUTCDay() + 6) % 7; return sydMidnight(ymdOf(day - w * DAY + 12 * 36e5)); };
     const kk = (x: H) => x.school.toLowerCase() + "|" + mon(x.d), hs: Record<string, number> = {}, hb: Record<string, number> = {};
     Hs.forEach((x) => { if (x.type === "Start") hs[kk(x)] = (hs[kk(x)] || 0) + 1; }); hubH.forEach((x) => { if (x.type === "Start") hb[kk(x)] = (hb[kk(x)] || 0) + 1; });
+    { const mm = (L: H[]) => { const o = Array(12).fill(0); L.forEach((x) => { if (x.type === "Start" && yOf(x.d) === yOf(now)) o[mOf(x.d)]++; }); return o; }; histDebug = { histStarts: mm(Hs), hubStarts: mm(hubH), histRows: Hs.length, weeks: Object.keys(hs).length, hubWeeks: Object.keys(hb).length, both: Object.keys(hs).filter((k) => k in hb).length }; }
     const HH = Hs.filter((x) => x.type === "Start" ? (hs[kk(x)] || 0) >= (hb[kk(x)] || 0) : x.d < HUB_FROM).concat(hubH.filter((x) => x.type === "Start" ? (hb[kk(x)] || 0) > (hs[kk(x)] || 0) : x.d >= HUB_FROM));
     const year = yOf(now), schools = ["All schools"].concat(LOCS), bySchool: Record<string, unknown> = {}, monthly: Record<string, { starts: number; stops: number; holds: number; holdWeeks: number }[]> = {};
     schools.forEach((sc) => {
@@ -459,5 +460,5 @@ export async function mgmtNative(weekKey?: string) {
     months[k] = { p, prev: pv, full: !(b0 > today) }; monthList.push({ k, label: p.label });
   }
   return { ok: true, native: true, generated: now, generatedText: fmt(now, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true }).replace(",", "").replace(/\s?(am|pm)$/i, (x) => " " + x.trim().toUpperCase()),
-    snapshot, periods, prev, lastWeek, trend, months, monthList, histNative: histOut, targetsNative: targets, notes, locations: LOCS, avgRateAll, counts: { en: en.length, cx: cx.length, ho: ho.length, visits: V.length, recs: recs.length, opps: opps.length, leads: Object.keys(LS).length } };
+    snapshot, periods, prev, lastWeek, trend, months, monthList, histNative: histOut, histDebug, targetsNative: targets, notes, locations: LOCS, avgRateAll, counts: { en: en.length, cx: cx.length, ho: ho.length, visits: V.length, recs: recs.length, opps: opps.length, leads: Object.keys(LS).length } };
 }

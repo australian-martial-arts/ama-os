@@ -988,7 +988,7 @@ Deno.serve(async (req) => {
           cmp("lastWeek", O.lastWeek, H.lastWeek); cmp("trend", O.trend, H.trend); cmp("monthList", O.monthList, H.monthList);
           cmp("hist", O.histNative?.bySchool, H.hist?.bySchool); cmp("targets", O.targetsNative, H.targets);
           const snapKeys = Object.keys(O.snapshot ?? {}); cmp("snapshot", O.snapshot, Object.fromEntries(snapKeys.map((k2) => [k2, (H.snapshot ?? {})[k2]])));
-          return json({ ok: true, tm, counts: O.counts, osNotes: O.notes, hubNotes: H.notes, hubGenerated: H.generatedText, diffs });
+          return json({ ok: true, tm, counts: O.counts, osNotes: O.notes, hubNotes: H.notes, hubGenerated: H.generatedText, diffs, histDebug: O.histDebug, hubHistMonths: ((H.hist as Record<string, any>)?.bySchool?.["All schools"]?.months ?? []).map((m: Record<string, unknown>) => m.starts), osHistMonths: ((O.histNative as Record<string, any>)?.bySchool?.["All schools"]?.months ?? []).map((m: Record<string, unknown>) => m.starts) });
         }
         if (k === "myday") { // 8 Dec 2026: native My Day vs the hub's, same person, same moment: queue counts and the order of the plan
           const T0 = Date.now(), [parts, hub] = await Promise.all([hubCall(me.name, String(me.login ?? ""), { kind: "mydayparts" }).then((x) => { tm.parts = Date.now() - T0; return x; }), body.nohub ? Promise.resolve({}) : hubCall(me.name, String(me.login ?? ""), { kind: "myday" }).then((x) => { tm.hub = Date.now() - T0; return x; })]);
