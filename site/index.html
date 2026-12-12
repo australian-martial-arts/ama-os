@@ -395,6 +395,40 @@
 .ms-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 0 0 8px; }
 .ms-frame { display: block; width: 100%; height: calc(100dvh - 150px); min-height: 520px; border: 1px solid var(--line, #e5e7eb); border-radius: 14px; background: #fff; }
 /* 12 Dec 2026 (Tate): staff home, my shift */
+/* 12 Dec 2026 (Tate): the Instructor Hub, remade */
+.ih2 { max-width: 1080px; }
+.ih-hero { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; padding: 22px 24px; border-radius: 20px; color: #fff; background: radial-gradient(120% 140% at 100% 0%, #2a9a52 0%, #1B7A3D 42%, #0f4a25 100%); margin: 2px 0 12px; }
+.ih-eye { font-size: 12px; font-weight: 800; opacity: .75; letter-spacing: .04em; } .ih-hero h2 { margin: 2px 0 4px; font-size: 28px; font-weight: 850; letter-spacing: -.02em; color: #fff; } .ih-hero p { margin: 0; opacity: .9; font-weight: 600; }
+.ih-val { background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.22); border-radius: 14px; padding: 10px 16px; text-align: right; } .ih-val small { display: block; font-size: 11px; font-weight: 800; opacity: .8; } .ih-val b { font-size: 22px; color: var(--gold); font-weight: 850; }
+.ih-tabs { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 4px; margin-bottom: 14px; position: sticky; top: 0; z-index: 3; } .ih-tabs::-webkit-scrollbar { display: none; }
+.ih-tabs button { flex: 1 0 auto; border: 0; background: none; color: var(--ink-2); font-weight: 750; font-size: 14px; padding: 9px 14px; border-radius: 10px; cursor: pointer; white-space: nowrap; }
+.ih-tabs button[aria-selected="true"] { background: var(--green); color: #fff; } .ih-tabs button:not([aria-selected="true"]):hover { background: var(--panel-2); }
+.ih-k { font-size: 12px; font-weight: 800; color: var(--ink-3); margin-bottom: 6px; letter-spacing: .02em; } .ih-h { font-size: 13px; font-weight: 800; color: var(--ink-3); margin: 18px 0 8px; }
+.ih-shift, .ih-card { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 16px 18px; position: relative; overflow: hidden; }
+.ih-shift { margin-bottom: 14px; } .ih-shift.is-on { border-color: color-mix(in srgb, var(--green) 45%, var(--line)); } .ih-shift.is-on::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 4px; background: var(--green); }
+.ih-shfoot { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 12px; } .ih-sum { font-weight: 700; color: var(--ink-2); font-size: 14px; } .ih-sum.quiet { color: var(--ink-3); font-weight: 600; }
+.ih-team { display: flex; } .ih-team .sh-av { margin-left: -6px; box-shadow: 0 0 0 2px var(--panel); } .ih-team .sh-av:first-child { margin-left: 0; }
+.ih-todo { display: block; width: 100%; text-align: left; margin-top: 10px; background: var(--warn-bg); border: 1px solid var(--warn-line); color: var(--gold-ink); border-radius: 12px; padding: 8px 12px; font-weight: 750; cursor: pointer; }
+.ih-shbtn { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 12px; }
+.ih-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 14px; align-items: start; } .ih-col { display: grid; gap: 14px; min-width: 0; } .ih-col:empty { display: none; }
+.ih-col > div:empty { display: none; }
+.ih-huddle { background: linear-gradient(180deg, color-mix(in srgb, var(--gold) 14%, var(--panel)), var(--panel)); border-color: var(--warn-line); } .ih-huddle ol { margin: 4px 0 0; padding-left: 20px; line-height: 1.6; }
+.ih-grd { border-left: 4px solid #d4a400; }
+.ih-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; } .ih-tiles.big { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; margin-top: 14px; }
+.ih-tile { display: flex; gap: 10px; align-items: center; text-align: left; background: var(--panel-2); border: 1px solid var(--line); border-radius: 14px; padding: 10px; color: inherit; cursor: pointer; transition: border-color .15s, transform .15s; min-width: 0; }
+.ih-tiles.big .ih-tile { background: var(--panel); padding: 14px; } .ih-tile:hover { border-color: var(--green); transform: translateY(-1px); }
+.ih-ti { flex: 0 0 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; font-size: 12px; font-weight: 850; background: hsl(var(--h) 55% 92%); color: hsl(var(--h) 55% 30%); }
+:root[data-theme="dark"] .ih-ti { background: hsl(var(--h) 30% 22%); color: hsl(var(--h) 60% 75%); }
+.ih-tile b { display: block; font-size: 14px; } .ih-tile small { display: block; font-size: 12px; color: var(--ink-3); line-height: 1.3; }
+.ih-li { padding: 8px 0; border-top: 1px solid var(--line); } .ih-k + .ih-li { border-top: 0; padding-top: 0; } .ih-li b { display: block; } .ih-li span { font-size: 13px; color: var(--ink-3); }
+.ih-wide { display: flex; justify-content: space-between; align-items: center; width: 100%; text-align: left; margin: 12px 0; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 14px 18px; color: inherit; cursor: pointer; } .ih-wide:hover { border-color: var(--green); }
+.ih-wide b { display: block; font-size: 15px; } .ih-wide small { color: var(--ink-3); } .ih-wide i { font-style: normal; font-size: 22px; color: var(--ink-3); }
+.ih-courses2 { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; } .ih-course { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 14px; } .ih-course b { display: block; } .ih-course small { display: block; color: var(--ink-3); margin: 2px 0 10px; }
+.ih-row { display: flex; align-items: center; gap: 14px; width: 100%; text-align: left; background: none; border: 0; border-top: 1px solid var(--line); padding: 10px 4px; color: inherit; cursor: pointer; } .ih-row:first-of-type { border-top: 0; } .ih-row:hover { background: var(--panel-2); }
+.ih-row.on { background: color-mix(in srgb, var(--green) 8%, var(--panel)); border-radius: 10px; } .ih-d { flex: 0 0 150px; } .ih-w { flex: 1; min-width: 0; } .ih-row b { display: block; } .ih-row small { color: var(--ink-3); font-size: 13px; }
+.ih-sub { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+#tabIh .cu-shift h3 { font-size: 12px; font-weight: 800; color: var(--ink-3); margin: 0 0 8px; }
+@media (max-width: 760px) { .ih-grid { grid-template-columns: 1fr; } .ih-hero { padding: 18px; } .ih-hero h2 { font-size: 23px; } .ih-val { text-align: left; } .ih-d { flex-basis: 108px; } .ih-tabs button { flex: 0 0 auto; padding: 9px 12px; } .ih-tiles:not(.big) small { display: none; } .ih-tiles:not(.big) .ih-tile { padding: 8px; } }
 .sh-wrap { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; margin: 4px 0 16px; } .sh-wrap.one { grid-template-columns: 1fr; }
 .sh-main { display: grid; gap: 14px; } .sh-side { display: grid; gap: 14px; align-content: start; }
 .sh-card { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 18px 20px; position: relative; overflow: hidden; }
@@ -1402,15 +1436,15 @@
       var d = String(day).split('-'), t = String(hhmm).split(':'), g = Date.UTC(+d[0], +d[1] - 1, +d[2], +t[0], +(t[1] || 0));
       var syd = new Date(new Date(g).toLocaleString('en-US', shTz) + ' UTC').getTime(); return g - (syd - g); }
     function shiftHome(force) {
-      var box = $('osShift'); if (!box) return;
       if (!SH.j) try { var sh0 = JSON.parse(localStorage.getItem('amaosShift') || 'null'); if (sh0 && sh0.who === String(ME && ME.name || '') && Date.now() - sh0.at < 6 * 3600e3) { SH.j = sh0.j; SH.at = sh0.at; } } catch (e) {}
       if (SH.j) shPaint();
       if (SH.busy || (!force && SH.at && Date.now() - SH.at < 180000)) return;
       SH.busy = 1;
       api('amaos-dash', { act: 'myshift' }).then(function (j) { SH.busy = 0; if (!j || !j.ok) return; SH.j = j; SH.at = Date.now();
-        try { localStorage.setItem('amaosShift', JSON.stringify({ who: String(ME && ME.name || ''), at: SH.at, j: j })); } catch (e) {} shPaint(); }, function () { SH.busy = 0; });
+        try { localStorage.setItem('amaosShift', JSON.stringify({ who: String(ME && ME.name || ''), at: SH.at, j: j })); } catch (e) {} shPaint();  ihShiftRedraw(); }, function () { SH.busy = 0; });
     }
-    setInterval(function () { if (document.visibilityState === 'visible' && CUR === 'home' && $('osShift')) { shPaint(); if (Date.now() - SH.at > 180000) shiftHome(); } }, 60000);
+    setInterval(function () { if (document.visibilityState === 'visible' && CUR === 'home' && $('osShift')) { shPaint(); if (Date.now() - SH.at > 180000) shiftHome(); } else if (document.visibilityState === 'visible' && CUR === 'ihub' && SH.j) { ihShiftRedraw(); if (Date.now() - SH.at > 180000) shiftHome(); } }, 60000);
+    function ihShiftRedraw() { var t = $('tabIh'); if (t && !t.hidden && IHV.d && ih2On() && (IHV.tab === 'today' || IHV.tab === 'roster') && !t.querySelector('.cu-back')) drawIh2(); }
     function shPaint() {
       var box = $('osShift'), j = SH.j; if (!box || !j) return;
       if (j.off || !j.linked) { box.innerHTML = ''; return; }
@@ -2256,12 +2290,14 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
     function loadIh() {
       var el = $('tabIh'); if (!el.innerHTML) el.innerHTML = '<h2 class="sec">Instructor Hub</h2><p class="note">Loading your day…</p>';
       hubRead({ kind: 'ihub' }, 'ihub', function (j) { IHV.d = j; drawIh(); });
+      if (ih2On() && ihMs()) shiftHome();
       hubRead({ kind: 'staff', act: 'me' }, 'ihub', function (j) { IHV.me = j && j.ok ? j : null; if (IHV.d) drawIh(); });
     }
     function ihAsked(lbl) { var a = ((IHV.d && IHV.d.asked) || []).filter(function (x) { return x.p === lbl; })[0]; return a ? a.s : ''; }
     function ihNice(s) { var d = new Date(String(s).length === 10 ? s + 'T12:00' : s); return isNaN(d) ? String(s || '') : d.toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' }); }
     function ihCurrOn() { return !!(I.curr && I.curr.can && I.curr.can()); } // the curriculum is still a preview (Mark and Tate, then s.curr)
     function drawIh() {
+      if (ih2On()) return drawIh2();
       var el = $('tabIh'), j = IHV.d;
       if (!j || !j.ok) { el.innerHTML = '<h2 class="sec">Instructor Hub</h2><p class="msg err">' + esc((j && j.error) || 'Could not load.') + '</p>'; return; }
       var T = [['today', 'Today'], ['curr', 'Curriculum'], ['dev', 'My development'], ['avail', 'My availability'], ['grow', 'Grow and earn'], ['pb', 'Playbook'], ['tools', 'Tools']], h = '<h2 class="sec">Instructor Hub</h2><div class="chips">' +
@@ -2310,6 +2346,122 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
       Array.prototype.forEach.call(el.querySelectorAll('.ihask'), function (b) { b.onclick = function () { b.disabled = true; b.textContent = 'Sending…';
         hubAct({ kind: 'trainreq', program: b.dataset.v }).then(function (r) { if (r && r.ok) { (IHV.d.asked = IHV.d.asked || []).push({ p: IH_CL[b.dataset.v], s: r.status || 'requested' }); drawIh(); } else { b.disabled = false; b.textContent = 'Try again'; alert((r && r.error) || 'That did not work.'); } }); }; });
     }
+    /* 12 Dec 2026 (Tate): the Instructor Hub, remade. Your shift (Matside), what you teach today (curriculum), your roster and pay
+       in Matside, then you, the playbook and tools. Mark and Tate first (Mark's rule); IH2_ALL true = every staff member. */
+    var IH2_ALL = false;
+    function ih2On() { return !!(ME && (IH2_ALL || ['mark', 'tate'].indexOf(ME.first) >= 0)); }
+    function ihMs() { return !!(I.matside && roleSees('matside')); }
+    function ihTile(t) { // [label, sub, data-attr html, mark]
+      return '<button type="button" class="ih-tile"' + t[2] + '><span class="ih-ti" style="--h:' + (t[3] || 150) + '">' + esc(String(t[0]).split(' ').map(function (w) { return w.charAt(0); }).join('').slice(0, 2).toUpperCase()) + '</span><span><b>' + esc(t[0]) + '</b><small>' + esc(t[1]) + '</small></span></button>'; }
+    function ihCan(id) { return !!(I[id] && (!I[id].can || I[id].can())); }
+    function ihShiftCard(x) {
+      var now = Date.now(), a = new Date(x.start_at).getTime(), b = new Date(x.end_at).getTime(), on = now >= a && now < b, soon = !on && a > now && a - now < 90 * 6e4, ms = ihMs();
+      var head = on ? 'On now at ' + esc(x.school) : (shDay(x.start_at) === 'Today' ? 'Today at ' + esc(x.school) : esc(shDay(x.start_at)) + ' at ' + esc(x.school));
+      var stat = on ? '<span class="sh-pill on">' + shDur(b - now) + ' left</span>' : a > now ? '<span class="sh-pill' + (soon ? ' soon' : '') + '">Starts in ' + shDur(a - now) + '</span>' : '';
+      var clk = x.clock_in ? '<span class="sh-pill ok">' + (x.clock_out ? 'Clocked out ' + shHm(x.clock_out) : 'Clocked in ' + shHm(x.clock_in)) + '</span>'
+        : (on || soon) && ms ? '<button type="button" class="sh-pill warn" data-shgo="/me/">' + (on ? 'Not clocked in' : 'Clock in when you arrive') + ' ›</button>' : '';
+      var s0 = a - 30 * 6e4, tri = ((DJ && DJ.trials) || []).filter(function (t) { return t.loc === x.school && t.t >= s0 && t.t < b && !t.reward; });
+      var promo = tri.filter(function (t) { return t.promo; }).length, sum = [];
+      if (tri.length) sum.push(tri.length + (tri.length === 1 ? ' trial' : ' trials') + (promo ? ' (' + promo + ' promotion)' : ''));
+      if ((x.gradings || []).length) sum.push(x.gradings.length + (x.gradings.length === 1 ? ' grading' : ' gradings'));
+      if ((x.privates || []).length) sum.push(x.privates.length + (x.privates.length === 1 ? ' private' : ' privates'));
+      var team = (x.team || []).slice(0, 8).map(function (p) { var ini = String(p.name).split(' ').map(function (w) { return w.charAt(0); }).join('').slice(0, 2).toUpperCase();
+        return '<span class="sh-av' + (p['in'] ? ' in' : '') + '" title="' + esc(p.name + (p.area ? ', ' + p.area : '') + ', ' + shHm(p.start_at) + '–' + shHm(p.end_at)) + '">' + esc(ini) + '</span>'; }).join('');
+      var tasks = (x.tasks || []).filter(function (t) { return t.done < t.total; });
+      return '<section class="ih-shift' + (on ? ' is-on' : '') + '"><div class="sh-row"><div><div class="ih-k">' + (on ? 'Your shift' : 'Your next shift') + '</div><div class="sh-big">' + head + '</div><div class="sh-when">' + shHm(x.start_at) + ' – ' + shHm(x.end_at) + (x.area ? ' · ' + esc(x.area) : '') + '</div></div><div class="sh-pills">' + stat + clk + '</div></div>' +
+        (on ? '<div class="sh-bar"><i style="width:' + Math.min(100, Math.round((now - a) * 100 / (b - a))) + '%"></i></div>' : '') +
+        (x.notes ? '<div class="sh-note"><b>Shift note</b> ' + esc(x.notes) + '</div>' : '') +
+        '<div class="ih-shfoot">' + (sum.length ? '<span class="ih-sum">' + esc(sum.join(' · ')) + '</span>' : '<span class="ih-sum quiet">Nothing extra booked yet</span>') + (team ? '<span class="ih-team">' + team + '</span>' : '') + '</div>' +
+        (tasks.length && ms ? '<button type="button" class="ih-todo" data-shgo="/tasks/">' + tasks.length + (tasks.length === 1 ? ' checklist' : ' checklists') + ' to finish ›</button>' : '') +
+        '<div class="ih-shbtn"><button type="button" class="chip" data-ihhome="1">Everything on this shift</button>' + (ms ? '<button type="button" class="chip" data-shgo="/schedule/">Roster</button>' : '') + '</div></section>';
+    }
+    function ihDevHtml() {
+      var m = IHV.me && IHV.me.me, row = function (a, b) { return '<p style="margin:6px 0;display:flex;justify-content:space-between;gap:10px"><span class="tsum">' + a + '</span><b style="text-align:right">' + b + '</b></p>'; }, h;
+      h = !m ? '<div class="box"><b>Your profile</b><p class="note">' + (IHV.me === undefined ? 'Loading…' : 'Your hub name does not match your name in Deputy yet, so your profile cannot load. Let management know.') + '</p></div>'
+        : '<div class="box"><b>Your profile</b>' + row('Pathway', esc(m.path || 'Not set yet')) + row('Your manager', esc(m.mgrName || 'Not assigned yet')) + row('Roles', esc((m.roles || []).join(', ') || '–')) + row('Schools', esc((m.schools || []).join(', ') || '–')) +
+          row('Working With Children Check expires', esc(m.wwcc ? ihNice(m.wwcc) : 'Not recorded')) + row('First aid expires', esc(m.fa ? ihNice(m.fa) : 'Not recorded')) + '</div>' +
+          '<div class="box"><b>Your one-on-ones and recognition</b>' + ((IHV.me.recs || []).length ? IHV.me.recs.map(function (r) { return '<p style="margin:8px 0 0"><span class="tsum">' + esc(r.type) + ' · ' + esc(ihNice(r.at)) + '</span><br>' + esc(r.title) + (r.actions ? '<span class="tsum" style="display:block">Actions: ' + esc(r.actions) + '</span>' : '') + '</p>'; }).join('') : '<p class="note">Nothing yet. Your monthly one-on-ones will show here.</p>') + '</div>';
+      return h + '<div class="box"><b>Grow your skills</b>' + [['academy', 'Instructor Academy', '52 weeks: teaching, presence, age groups, leadership.'], ['saleslab', 'Sales Lab', 'Trials, enrolments and parent conversations.']].map(function (p) { var st = ihAsked(p[1]);
+        return '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line);margin-top:8px"><div><b>' + p[1] + '</b><span class="tsum" style="display:block">' + p[2] + '</span></div>' + (st ? '<span class="chip">' + esc(st) + '</span>' : '<button type="button" class="chip ihask" data-v="' + p[0] + '">Ask to join</button>') + '</div>'; }).join('') + '</div>';
+    }
+    function drawIh2() {
+      var el = $('tabIh'), j = IHV.d;
+      if (!j || !j.ok) { el.innerHTML = '<h2 class="sec">Instructor Hub</h2><p class="msg err">' + esc((j && j.error) || 'Could not load.') + '</p>'; return; }
+      if (['dev', 'avail', 'grow'].indexOf(IHV.tab) >= 0) { IHV.sub = IHV.tab; IHV.tab = 'me'; }
+      if (IHV.tab === 'curr' && !ihCurrOn() && !(j.courses || []).length) IHV.tab = 'today';
+      IHV.sub = IHV.sub || 'dev';
+      var ms = ihMs(), S2 = SH.j && SH.j.ok && !SH.j.off && SH.j.linked ? SH.j : null, up = j.up || {}, now = Date.now();
+      var first = String(ME && ME.name || '').split(' ')[0], hr = +new Date().toLocaleString('en-AU', Object.assign({ hour: 'numeric', hour12: false }, shTz));
+      var nx = S2 && S2.shifts[0], line;
+      if (nx) { var a = new Date(nx.start_at).getTime(), b = new Date(nx.end_at).getTime();
+        line = now >= a && now < b ? 'You\'re on at ' + esc(nx.school) + ' until ' + shHm(nx.end_at) : 'Next shift: ' + esc(shDay(nx.start_at)) + ', ' + shHm(nx.start_at) + ' at ' + esc(nx.school); }
+      else if (S2) line = 'No shifts in the next week';
+      else if ((j.shifts || []).length) line = 'Next shift: ' + esc(j.shifts[0].when) + ' · ' + esc(j.shifts[0].where);
+      else line = 'No shifts coming up';
+      var T = [['today', 'Today'], ['curr', 'Curriculum'], ['roster', ms ? 'Roster and pay' : 'Shifts'], ['me', 'Me'], ['pb', 'Playbook'], ['tools', 'Tools']];
+      var h = '<div class="ih2"><header class="ih-hero"><div class="ih-hl"><div class="ih-eye">Instructor Hub</div><h2>' + (hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening') + (first ? ', ' + esc(first) : '') + '</h2><p>' + line + '</p></div>' +
+        (j.value ? '<div class="ih-val"><small>Value of the day</small><b>' + esc(j.value) + '</b></div>' : '') + '</header>' +
+        '<nav class="ih-tabs" role="tablist">' + T.map(function (t) { return '<button type="button" role="tab" data-iht="' + t[0] + '" aria-selected="' + (IHV.tab === t[0]) + '">' + t[1] + '</button>'; }).join('') + '</nav><div class="ih-body">';
+      if (IHV.tab === 'today') {
+        if (nx) h += ihShiftCard(nx);
+        else if (ms && !S2 && !(SH.j && (SH.j.off || SH.j.linked === false))) h += '<section class="ih-shift ih-load"><div class="ih-k">Your shift</div><p class="note">Checking your roster in Matside…</p></section>';
+        h += '<div class="ih-grid"><div class="ih-col">';
+        if (ihCurrOn()) h += '<div id="ihCurrToday"></div>';
+        (up.gdays || []).forEach(function (g) { h += '<section class="ih-card ih-grd"><div class="ih-k">Grading today</div><b>' + esc(g.s || '') + '</b><p class="note" style="margin:2px 0 8px">' + esc((g.t || '') + (g.a ? ' · ' + g.a : '')) + '</p><button type="button" class="chip ihgo" data-v="grading">Open gradings</button></section>'; });
+        h += '<section class="ih-card ih-huddle"><div class="ih-k">Today\'s huddle · 15 minutes</div><ol><li>One specific win from your last class.</li><li>One thing you are learning right now.</li><li>How will we show <b>' + esc(j.value || 'today\'s value') + '</b> on the mat today?</li></ol></section>';
+        var acts = [];
+        if (ihCan('attendance')) acts.push(['Sign students in', 'Attendance for today\'s classes', ' class="ihgo" data-v="attendance"', 150]);
+        if (ihCan('trials')) acts.push(['Trials', 'Who is trialling and how it went', ' class="ihgo" data-v="trials"', 95]);
+        if (ms) { acts.push(['Clock in', 'Clock on and off in Matside', ' data-shgo="/me/"', 200]); acts.push(['My timesheets', 'Hours and pay', ' data-shgo="/my-timesheets/"', 40]); }
+        else if (ihCan('clock')) acts.push(['Clock on', 'Open Deputy', ' class="ihgo" data-v="clock"', 200]);
+        if (ihCan('toolkit')) acts.push(['Grading floor', 'Toolkit: grading and black belt prep', ' class="ihgo" data-v="toolkit"', 45]);
+        h += '</div><div class="ih-col">';
+        if (acts.length) h += '<section class="ih-card"><div class="ih-k">Quick</div><div class="ih-tiles">' + acts.map(ihTile).join('').replace(/class="ih-tile" class="(\w+)"/g, 'class="ih-tile $1"') + '</div></section>';
+        var ev = (up.events || []).slice(0, 5); if (ev.length) h += '<section class="ih-card"><div class="ih-k">Coming up at AMA</div>' + ev.map(function (e) { return '<div class="ih-li"><b>' + esc(e.t) + '</b><span>' + esc(e.w || '') + '</span></div>'; }).join('') + '</section>';
+        if (S2 && (S2.posts || []).length) h += '<section class="ih-card"><div class="ih-k">Newsfeed</div>' + S2.posts.map(function (p) { return '<button type="button" class="sh-post" data-shgo="/feed/">' + (p.pinned ? '<span class="sh-pin">Pinned</span>' : '') + '<span>' + esc(String(p.body).slice(0, 140)) + (String(p.body).length > 140 ? '…' : '') + '</span><small>' + esc(p.by || '') + (p.by ? ' · ' : '') + esc(shDay(p.at)) + '</small></button>'; }).join('') + '</section>';
+        h += '</div></div>';
+      } else if (IHV.tab === 'curr') {
+        if (ihCurrOn()) h += '<div id="ihCurr"></div><button type="button" class="ih-wide" id="ihCurrAll"><span><b>The whole curriculum</b><small>Every programme, month by month: lessons, games, guides and search</small></span><i>›</i></button>';
+        if ((j.courses || []).length) h += '<div class="ih-h">Courses</div><p class="note" style="margin:-4px 0 10px">In the AMA course portal. Sign in with your AMA email. No access yet? Tap Ask for access.</p><div class="ih-courses2">' + j.courses.map(function (c) {
+          var st = IH_CL[c.key] ? ihAsked(IH_CL[c.key]) : '';
+          return '<div class="ih-course"><b>' + esc(c.name) + '</b><small>For ' + esc(c.who) + '</small><div class="chips">' + (c.live ? '<a class="chip" target="_blank" rel="noopener" href="' + esc(j.portal + (c.pid ? 'courses/products/' + c.pid : '')) + '">Open ↗</a>' + (st ? '<span class="chip" aria-pressed="' + (st === 'approved' || st === 'given') + '">Access ' + esc(st) + '</span>' : '<button type="button" class="chip ihask" data-v="' + esc(c.key) + '">Ask for access</button>') : '<span class="chip">Being built</span>') + '</div></div>'; }).join('') + '</div>';
+      } else if (IHV.tab === 'roster') {
+        if (S2) {
+          var all = (S2.shifts || []).concat(S2.week || []);
+          h += '<section class="ih-card"><div class="ih-k">Your shifts, next 7 days</div>' + (all.length ? all.map(function (w) { var a2 = new Date(w.start_at).getTime(), on2 = now >= a2 && now < new Date(w.end_at).getTime();
+            return '<button type="button" class="ih-row' + (on2 ? ' on' : '') + '" data-shgo="/schedule/"><span class="ih-d"><b>' + esc(shDay(w.start_at)) + '</b><small>' + shHm(w.start_at) + ' – ' + shHm(w.end_at) + '</small></span><span class="ih-w"><b>' + esc(w.school) + '</b><small>' + esc(w.area || '') + ((w.team || []).length ? ' · ' + w.team.length + ' on with you' : '') + '</small></span>' + (on2 ? '<span class="sh-pill on">Now</span>' : w.clock_in ? '<span class="sh-pill ok">In</span>' : '') + '</button>'; }).join('') : '<p class="note">No shifts in the next week. Pick one up in Shifts and swaps.</p>') + '</section>';
+        } else if (ms) h += '<section class="ih-card"><p class="note">' + (SH.j && SH.j.linked === false ? 'AMA OS couldn\'t find you in Matside yet. Open Matside once and it links you.' : 'Checking your roster in Matside…') + '</p></section>';
+        else h += '<section class="ih-card"><div class="ih-k">Your next shifts</div>' + ((j.shifts || []).length ? j.shifts.map(function (s) { return '<div class="ih-li"><b>' + esc(s.when) + '</b><span>' + esc(s.where) + '</span></div>'; }).join('') : '<p class="note">No shifts in Deputy for the next two weeks.</p>') + '</section>';
+        var mt = ms ? [['Full roster', 'Everyone, every school', ' data-shgo="/schedule/"', 150], ['Shifts and swaps', 'Pick up, offer or swap a shift', ' data-shgo="/shifts/"', 200], ['My timesheets', 'Hours and pay', ' data-shgo="/my-timesheets/"', 40], ['Leave and availability', 'Ask for time off, set when you can work', ' data-shgo="/leave/"', 280],
+          ['Tasks', 'Your checklists', ' data-shgo="/tasks/"', 95], ['Team', 'Who\'s who', ' data-shgo="/team/"', 320], ['Messages', 'Chat with the team', ' data-shgo="/messages/"', 10], ['Documents', 'Policies and forms', ' data-shgo="/documents/"', 60]]
+          : ihCan('shifts') ? [['Extra shifts', 'Offer a shift or pick up an open one', ' class="ihgo" data-v="shifts"', 200]] : [];
+        if (mt.length) h += '<div class="ih-tiles big">' + mt.map(ihTile).join('').replace(/class="ih-tile" class="(\w+)"/g, 'class="ih-tile $1"') + '</div>';
+        if (ms) h += '<button type="button" class="ih-wide" data-shgo="/me/"><span><b>Open Matside</b><small>Your roster, timesheets and leave, inside AMA OS</small></span><i>›</i></button>';
+      } else if (IHV.tab === 'me') {
+        h += '<div class="ih-sub">' + [['dev', 'Development'], ['avail', 'Availability'], ['grow', 'Grow and earn']].map(function (s) { return '<button type="button" class="chip" data-ihs="' + s[0] + '" aria-pressed="' + (IHV.sub === s[0]) + '">' + s[1] + '</button>'; }).join('') + '</div>';
+        if (IHV.sub === 'dev') h += ihDevHtml() + '<div class="ih-h">One-on-ones and PPF goals</div><div id="ihPpf"><p class="note">Loading your PPF goals and one-on-ones…</p></div>';
+        else h += (IHV.sub === 'avail' && ms ? '<p class="note">Private lesson and hub availability. Time off and roster availability are in Matside: <a href="#" data-shgo="/leave/">Leave and availability</a>.</p>' : '') + '<div id="ihX"><p class="note">Loading…</p></div>';
+      } else if (IHV.tab === 'tools') {
+        var tl = [['attendance', 'Sign students in, add anyone who forgot'], ['trials', 'Who is trialling and how it went'], ['absvideo', 'Personal videos for students who have been away'], ['newmem', 'Students in their first 90 days'], ['grading', 'Grading days and prep sessions'], ['shifts', 'Offer a shift or pick up an open one'], ['toolkit', 'Grading floor and black belt prep'], ['hubreq', 'Ask for a change to the hub']]
+          .filter(function (t) { return ihCan(t[0]); }).map(function (t, i) { return [I[t[0]].l, t[1], ' class="ihgo" data-v="' + t[0] + '"', (i * 47) % 360]; });
+        if (ms) tl.push(['Matside', 'Roster, timesheets, leave', ' data-shgo="/me/"', 200]); else if (ihCan('clock')) tl.push([I.clock.l, 'Open Deputy', ' class="ihgo" data-v="clock"', 200]);
+        h += '<div class="ih-tiles big">' + tl.map(ihTile).join('').replace(/class="ih-tile" class="(\w+)"/g, 'class="ih-tile $1"') + '</div><p class="note" style="margin-top:12px">Onboarding, move reviews and class audits are still in the hub: <a href="' + HUB_URL + '" target="_blank" rel="noopener">open the hub &#8599;</a></p>';
+      }
+      el.innerHTML = h + '</div></div>';
+      if (window.AMA_CURR && AMA_CURR.shift) { if ($('ihCurrToday')) AMA_CURR.shift($('ihCurrToday'), { today: true }); if ($('ihCurr')) AMA_CURR.shift($('ihCurr'), {}); }
+      if ($('ihCurrAll')) $('ihCurrAll').onclick = function () { osOpen('curr'); };
+      if (IHV.tab === 'me' && IHV.sub === 'dev') { var pb = $('ihPpf'); if (IHV.ppf) ppfMineDraw(pb); ppfMine(pb); }
+      if (IHV.tab === 'me' && IHV.sub === 'avail') { var ax = $('ihX'); if (IHV.av) avMineDraw(ax); avMine(ax); }
+      if (IHV.tab === 'me' && IHV.sub === 'grow') { var gx = $('ihX'); if (IHV.sk) skMineDraw(gx); skMine(gx); }
+      shBind(el);
+      Array.prototype.forEach.call(el.querySelectorAll('[data-shgo]'), function (b) { if (b.tagName === 'A') b.addEventListener('click', function (e) { e.preventDefault(); }); });
+      Array.prototype.forEach.call(el.querySelectorAll('[data-ihhome]'), function (b) { b.onclick = function () { go('home'); }; });
+      Array.prototype.forEach.call(el.querySelectorAll('[data-iht]'), function (b) { b.onclick = function () { if (b.dataset.iht === 'pb') { CUR = 'playbook'; go('playbook'); loadPb('Team'); return; } IHV.tab = b.dataset.iht; drawIh2(); window.scrollTo(0, 0); }; });
+      Array.prototype.forEach.call(el.querySelectorAll('[data-ihs]'), function (b) { b.onclick = function () { IHV.sub = b.dataset.ihs; drawIh2(); }; });
+      Array.prototype.forEach.call(el.querySelectorAll('.ihgo'), function (b) { b.onclick = function () { openItem(b.dataset.v); }; });
+      Array.prototype.forEach.call(el.querySelectorAll('.ihask'), function (b) { b.onclick = function () { b.disabled = true; b.textContent = 'Sending…';
+        hubAct({ kind: 'trainreq', program: b.dataset.v }).then(function (r) { if (r && r.ok) { (IHV.d.asked = IHV.d.asked || []).push({ p: IH_CL[b.dataset.v], s: r.status || 'requested' }); drawIh2(); } else { b.disabled = false; b.textContent = 'Try again'; alert((r && r.error) || 'That did not work.'); } }); }; });
+    }
     /* PPF goals and one-on-ones (preview): staff book a time with their manager and fill in their goals; managers add times and prepare (My review calendar). Same sheets as the hub. */
     var PPF_AREAS = [['personal', 'Personal', 'Health, family, training, life. Who do I want to become?'], ['professional', 'Professional', 'Skills, role, pathway. Where do I want my career to go?'], ['financial', 'Financial', 'Income, savings, security. What do I want my money to do?']], PPF_HZ = [['y1', '1 year'], ['y3', '3 years'], ['y5', '5 years']];
     var PPF_PREP = [['7 days before', ['Meeting booked in both calendars', 'They have been reminded to update their PPF goals (and self-review for quarterly or annual)', 'Quiet space booked']], ['2 days before', ['Last 4 weekly scorecards pulled', 'Latest class audit (or admin task log) pulled', 'Last one-on-one actions reviewed', 'Parent feedback or notes collected', 'One win to recognise picked out']], ['The day before', ['Their PPF form read', 'My ratings drafted, each with evidence', 'One focus KPI chosen', 'Pay or promotion outcome confirmed with Mark (annual only)']], ['In the meeting', ['Phone away, start on time', 'They talk first', 'Every rating backed with an example', 'Actions have an owner and a date', 'Next meeting booked before they leave']], ['Within 48 hours', ['Record it in Staff management (One-on-one or Review)', 'Actions added with due dates', 'Development plan updated', 'Follow-up note sent']]];
@@ -2325,7 +2477,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
     function ppfCollect(root) { var g = {}, pri = [{}, {}, {}]; Array.prototype.forEach.call(root.querySelectorAll('[data-g]'), function (i) { var k = i.dataset.g.split('.'); g[k[0]] = g[k[0]] || {}; g[k[0]][k[1]] = g[k[0]][k[1]] || {}; g[k[0]][k[1]][k[2]] = i.value; }); Array.prototype.forEach.call(root.querySelectorAll('[data-p]'), function (i) { var k = i.dataset.p.split('.'); pri[+k[0]][k[1]] = i.value; }); return { g: g, pri: pri }; }
     /* My development: one-on-one bookings and PPF goals (inside the Instructor Hub). */
     function ppfMine(box) {
-      hubRead({ kind: 'ppf', act: 'mine' }, 'ihub', function (r) { if (IHV.tab !== 'dev' || !box.isConnected) return; IHV.ppf = r; ppfMineDraw(box); });
+      hubRead({ kind: 'ppf', act: 'mine' }, 'ihub', function (r) { if (!box.isConnected) return; IHV.ppf = r; ppfMineDraw(box); });
     }
     function ppfMineDraw(box) {
       var r = IHV.ppf; if (!r) return; if (!r.ok) { box.innerHTML = '<div class="box"><p class="msg err">' + esc(r.error || 'Could not load your PPF goals.') + '</p></div>'; return; }
