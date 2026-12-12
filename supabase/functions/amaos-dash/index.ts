@@ -1342,6 +1342,9 @@ Deno.serve(async (req) => {
         if (Number(hit[0].age) > MG_SWR[kind]) { const p = build().catch(() => null); (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime?.waitUntil(p); }
         return json({ ...(hit[0].data as Record<string, unknown>), savedCopy: true, savedAge: Number(hit[0].age) }); }
       }
+      if (kind === "absaction") { // 12 Dec 2026: Absent follow-up actions by AMA OS (the family texts they used to send stay off, as in the hub)
+        const AA = await import("../_shared/absact.ts"); const r = await AA.absActionNative({ name: String(me.name), role: String((await sql`select coalesce(hub_role, '') as r from ama_os.staff where email = ${me.email}`)[0]?.r ?? "") }, body); if (r.ok) await askHubToCopy(me.name); return json(r);
+      }
       if (kind === "refaction") { // 12 Dec 2026: done by AMA OS once it owns the referral texts (switched with the hub's at the same moment); the hub's until then
         const RA = await import("../_shared/refact.ts");
         if (await RA.refOwned()) { const r = await RA.refActionNative({ name: String(me.name) }, body); if (r.ok) await askHubToCopy(me.name); return json(r); }
