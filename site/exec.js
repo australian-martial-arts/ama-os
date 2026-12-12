@@ -20,10 +20,16 @@
       '.ex-box textarea{width:100%;min-height:90px;padding:10px 12px;border-radius:12px;border:1px solid #cdd8d1;background:#ffffff;color:#15241b;font:inherit;line-height:1.5}.ex-box input,.ex-box select{padding:8px 10px;border-radius:10px;border:1px solid #cdd8d1;background:#ffffff;color:#15241b;font:inherit;margin:3px 4px 3px 0}' +
       '.ex-go{padding:8px 15px;border-radius:999px;border:none;background:#ffd200;color:#15241b;font:inherit;font-weight:700;cursor:pointer;margin:6px 6px 0 0}.ex-gh{padding:6px 12px;border-radius:999px;border:1px solid #cdd8d1;background:transparent;color:#15241b;font:inherit;font-size:13px;cursor:pointer;margin:3px 6px 0 0}' +
       '.ex-nav{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 10px}.ex-nav a{font-size:12px;padding:5px 10px;border:1px solid #cdd8d1;border-radius:999px;color:#15241b;text-decoration:none}.ex-pill{display:inline-block;padding:1px 8px;border-radius:999px;border:1px solid #cdd8d1;font-size:12px;margin:2px 4px 2px 0}';
+    s.textContent += '.ex-page .ex-box{max-width:none;border:none;border-radius:0;background:transparent;padding:0;font:inherit;color:inherit}.ex-page .ex-box h2.sec{margin:0 0 10px;font-size:inherit;letter-spacing:inherit}';
     document.head.appendChild(s);
   }
   function wrap(id, title){
-    css(); var w = document.getElementById(id);
+    css();
+    /* 12 Dec 2026 (Mark: "why does this come up as a pop up not its own page?"): in AMA OS each is a page of its own (#/exec, #/ytd) */
+    var host = document.getElementById(id === 'exWrap' ? 'tabExec' : 'tabYtd');
+    if (host) { if (!host.querySelector('#' + id)) host.innerHTML = '<div id="' + id + '" class="ex-page"><div class="ex-box"><h2 class="sec">' + (id === 'exWrap' ? 'Executive meeting' : 'Year to date') + '</h2><div class="ex-body"></div></div></div>';
+      if (host.hidden && window.AMAOS_GO) { window.AMAOS_GO(id === 'exWrap' ? 'exec' : 'ytd'); return host.querySelector('.ex-body'); }
+      return host.querySelector('.ex-body'); } var w = document.getElementById(id);
     if (!w) { w = document.createElement('div'); w.id = id; w.className = 'ex-wrap'; w.innerHTML = '<div class="ex-box"><div class="ex-top"><h2>' + title + '</h2><button type="button" class="ex-x" data-exclose="1">Close</button></div><div class="ex-body"></div></div>'; document.body.appendChild(w);
       w.addEventListener('click', function(e){ if (e.target === w || e.target.closest('[data-exclose]')) { w.style.display = 'none'; try { if (false) {}; } catch (x) {} } }); }
     w.style.display = 'flex'; return w.querySelector('.ex-body');

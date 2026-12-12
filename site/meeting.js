@@ -19,7 +19,7 @@
   function mmss(s){ s = Math.max(0, Math.round(s)); var h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + (m < 10 ? '0' : '') : '') + m + ':' + (x < 10 ? '0' : '') + x; }
   function css(){
     if (document.getElementById('mtCss')) return; var s = document.createElement('style'); s.id = 'mtCss';
-    s.textContent = '#mtPanel{border:1px solid #ffd200;border-radius:14px;background:#fffdf3;padding:12px 14px;margin:6px 0 12px}#mtPanel .mt-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}' +
+    s.textContent = '#mtPanel{border:1px solid #ffd200;border-radius:14px;background:#fffdf3;padding:12px 14px;margin:6px 0 12px}#mtPanel.run{position:sticky;top:8px;z-index:5;box-shadow:0 6px 18px rgba(16,40,25,.12)}#mtPanel .mt-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}' +
       '#mtPanel .mt-live{font-weight:700;color:#c0392b}#mtPanel .mt-dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#c0392b;margin-right:6px;animation:mtb 1.2s infinite}@keyframes mtb{50%{opacity:.3}}' +
       '#mtPanel .mt-big{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums}#mtPanel .mt-sec{font-weight:700}#mtPanel .mt-agenda{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}' +
       '#mtPanel .mt-agenda span{font-size:12px;padding:2px 8px;border-radius:999px;border:1px solid #e1e7e3;background:#fff}#mtPanel .mt-agenda span.on{background:#ffd200;border-color:#ffd200;font-weight:700}#mtPanel .mt-agenda span.done{color:#566a5e;text-decoration:line-through}' +
@@ -113,7 +113,7 @@
   function draw(){
     var box = document.querySelector('#exWrap .ex-box'), body = box && box.querySelector('.ex-body'); if (!box || !body || !allowed() || !E()) return;
     css(); var p = document.getElementById('mtPanel'); if (!p) { p = document.createElement('div'); p.id = 'mtPanel'; box.insertBefore(p, body); }
-    var r = run(), h = '';
+    var r = run(), h = ''; p.classList.toggle('run', !!r);
     if (r) { var cur = r.agenda[r.i];
       h += '<div class="mt-row"><span class="mt-live"><span class="mt-dot"></span>Meeting running</span><span class="mt-big" id="mtClock">0:00</span><span class="ex-mini">Now:</span><span class="mt-sec">' + esc(cur.l) + '</span><span class="mt-big" id="mtSecClock" style="font-size:16px">0:00</span>' +
         '<span style="margin-left:auto"></span><button type="button" class="ex-gh" id="mtPrev">Back</button><button type="button" class="ex-go" id="mtNext">' + (r.i < r.agenda.length - 1 ? 'Next: ' + esc(r.agenda[r.i + 1].l) : 'Last section') + '</button><button type="button" class="ex-gh" id="mtEnd">End meeting</button></div>' +
@@ -164,7 +164,7 @@
   document.addEventListener('keydown', function(e){ if (e.target && e.target.id === 'mtQ' && e.key === 'Enter') { var b = document.getElementById('mtFind'); if (b) b.click(); } });
   document.addEventListener('change', function(e){ if (e.target && e.target.id === 'mtAudio' && e.target.files && e.target.files[0]) uploadAudio(e.target.files[0]); });
   /* the meeting page redraws itself often; keep the panel in place and the clocks running */
-  setInterval(function(){ try { var w = document.getElementById('exWrap'); if (!w || w.style.display === 'none') return; if (!document.getElementById('mtPanel') || (M && M.meeting !== mk())) load(); else if (!M) load(); tick(); } catch (e) { } }, 1000);
+  setInterval(function(){ try { var w = document.getElementById('exWrap'), pg = document.getElementById('tabExec'); if (!w || w.style.display === 'none' || (pg && pg.hidden)) return; if (!document.getElementById('mtPanel') || (M && M.meeting !== mk())) load(); else if (!M) load(); tick(); } catch (e) { } }, 1000);
 })();
 /* a push for a new action opens AMA OS at #/exec: open the meeting page once signed in */
 (function(){ var tries = 0, t = setInterval(function(){ if (++tries > 60) return clearInterval(t); if (!/^#\/?exec$/.test(location.hash)) return clearInterval(t);
