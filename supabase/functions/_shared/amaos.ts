@@ -70,7 +70,7 @@ export const SCREENS: [string, string, string][] = [ // [menu id, label, menu gr
   ["ihub", "Instructor Hub", "Team"], ["revcal", "My review calendar", "Team"], ["playbook", "AMA Playbook", "Team"], ["shifts", "Extra shifts", "Team"],
   ["hubreq", "Hub change requests", "Team"], ["printreq", "Print requests", "Team"], ["updates", "Staff updates", "Team"],
   ["clock", "Clock on (Deputy)", "Links"], ["efc", "Log into EFC", "Links"], ["ghl", "Log into GHL", "Links"], ["toolkit", "AMA Toolkit", "Links"],
-  ["pay", "Roster, leave and pay", "Staff and pay"], ["failpay", "Failed payments", "Staff and pay"], ["epb", "Employment packs", "Staff and pay"],
+  ["matside", "Matside (roster, timesheets, leave)", "Staff and pay"], ["pay", "Roster, leave and pay", "Staff and pay"], ["failpay", "Failed payments", "Staff and pay"], ["epb", "Employment packs", "Staff and pay"],
   ["staffm", "Staff", "Staff and pay"], ["skillq", "Training and sign-off", "Staff and pay"], ["staffcfg", "Staff settings", "Staff and pay"],
   ["mgmtd", "Management dashboard", "Business"], ["efcchk", "EFC checks", "Business"], ["students", "Students (EFC)", "Business"], ["sales", "Sales", "Business"],
   ["marketing", "Marketing", "Business"], ["mediaopt", "Media opt-outs", "Business"], ["retention", "Retention", "Business"], ["stars", "AMA Stars", "Testing"],

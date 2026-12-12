@@ -1,0 +1,54 @@
+# Matside inside AMA OS (12 Dec 2026, Tate): AMA OS serves the Matside app at /matside/ (site/matside), built from the Matside repo
+# (public) with NEXT_PUBLIC_IN_AMAOS=1 so it uses the AMA OS sign-in. Both copies use the same Supabase tables, so the data is
+# always the same; this keeps the AMA OS copy's code in step with Matside's main branch. It builds only when Matside has a new
+# commit (site/matside/.matside-sha), and commits only when something changed. No keys: the Supabase key below is the public one.
+name: Matside in AMA OS
+on:
+  schedule: [{ cron: '17,47 * * * *' }]
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/matside-sync.yml']
+concurrency: { group: matside-sync, cancel-in-progress: false }
+permissions: { contents: write }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main }
+      - name: Has Matside changed?
+        id: sha
+        run: |
+          SHA=$(git ls-remote https://github.com/australian-martial-arts/matside refs/heads/main | cut -f1)
+          OLD=$(cat site/matside/.matside-sha 2>/dev/null || true)
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+          if [ -n "$SHA" ] && [ "$SHA" != "$OLD" ]; then echo "go=1" >> "$GITHUB_OUTPUT"; else echo "Matside unchanged ($OLD)"; fi
+      - if: steps.sha.outputs.go == '1'
+        uses: actions/checkout@v4
+        with: { repository: australian-martial-arts/matside, ref: '${{ steps.sha.outputs.sha }}', path: _matside }
+      - if: steps.sha.outputs.go == '1'
+        uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - if: steps.sha.outputs.go == '1'
+        name: Build Matside for AMA OS
+        working-directory: _matside
+        env:
+          BUILD_ID: ${{ steps.sha.outputs.sha }}
+          NEXT_PUBLIC_BASE_PATH: /matside
+          NEXT_PUBLIC_IN_AMAOS: '1'
+          NEXT_PUBLIC_SUPABASE_URL: https://ptdrcxngaptcgswfbjhg.supabase.co
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: sb_publishable_YsRY6SlgR7U_ohn_xxQD1A_lrowkIGS
+        run: npm ci --no-audit --no-fund && npm run build
+      - if: steps.sha.outputs.go == '1'
+        name: Commit if changed
+        run: |
+          rm -rf site/matside && cp -r _matside/out site/matside && echo "${{ steps.sha.outputs.sha }}" > site/matside/.matside-sha && rm -rf _matside
+          git config user.name "AMA Matside bot"
+          git config user.email "matside-bot@users.noreply.github.com"
+          git add -A site/matside
+          if git diff --cached --quiet; then echo "No changes"; exit 0; fi
+          git commit -q -m "Matside in AMA OS: rebuild from Matside ${{ steps.sha.outputs.sha }}"
+          for i in 1 2 3; do git pull -q --rebase origin main && git push -q origin HEAD:main && exit 0; sleep 5; done
+          exit 1

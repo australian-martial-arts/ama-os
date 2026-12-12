@@ -391,6 +391,9 @@
     .ffwrap .hb-fl { display: block; margin: 8px 0; font-size: 13px; color: var(--muted, #5b6b62); } .ffwrap .hb-in { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; padding: 8px 10px; border: 1px solid var(--line, #cfd8d2); border-radius: 8px; font: inherit; font-size: 15px; color: inherit; background: var(--bg, #fff); }
     .ffwrap .hb-note { font-size: 13px; color: var(--muted, #5b6b62); } .ffwrap .hb-nav { display: flex; gap: 8px; align-items: center; } .ffwrap .hb-save { background: var(--green, #1b7a3d); color: #fff; border: 0; border-radius: 999px; padding: 9px 18px; font: inherit; font-weight: 700; cursor: pointer; }
     .ffwrap .hb-ok { color: var(--green, #1b7a3d); font-weight: 600; } .ffwrap .hb-bad { color: #b3261e; font-weight: 600; } .ffwrap summary { margin: 2px 0; }
+/* 12 Dec 2026 (Tate): Matside inside AMA OS */
+.ms-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 0 0 8px; }
+.ms-frame { display: block; width: 100%; height: calc(100dvh - 150px); min-height: 520px; border: 1px solid var(--line, #e5e7eb); border-radius: 14px; background: #fff; }
 </style>
 <style id="hrCss">/* 8 Dec 2026 (Tate: Upgrades and downgrades drawn under the menu): the hub's pop-up styles for its screens (hr-wrap: moves, staff updates, events calendar...) were never copied into AMA OS */
 .hr-wrap{position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:10000;overflow:auto;padding:18px 10px}
@@ -510,6 +513,7 @@
       <section id="tabRev" hidden></section>
       <section id="tabSmsf" hidden></section>
       <section id="tabEmail" hidden></section>
+      <section id="tabMs" hidden></section>
       <section id="tabEmtpl" hidden></section>
       <section id="tabSpeed" hidden></section>
       <section id="tabTerms" hidden></section>
@@ -671,7 +675,7 @@
       staffcfg: { l: 'Staff settings', fn: 'AMA_STAFFCFG_OPEN', can: isMgmt }, partners: { l: 'Partners', fn: 'AMA_PARTNERS_OPEN', can: isMgmt }, pno: { l: 'Parents\' Night Out', fn: 'AMA_PNO_OPEN', can: isMgmt }, cgd: { l: 'Christmas grading day', fn: 'AMA_CGD_OPEN', can: isMgmt },
       updates: { l: 'Staff updates', fn: 'AMA_UPD_OPEN', can: function () { return perm('updates'); } }, moves: { l: 'Upgrades and downgrades', fn: 'AMA_MOVES_OPEN', can: function () { return perm('moves'); } },
       gnums: { l: 'Grading numbers', fn: 'AMA_GNUMS_OPEN', can: isMgmt }, family: { l: 'Find a family', os: 'find' },
-      stars: { l: 'AMA Stars', h: '', os2: 'stars', can: isMgmt }, mhub: { l: 'Member Hub', h: '', fn: 'AMA_MHUB_OPEN', can: isMgmt }, conns: { l: 'Connections', os: 'conns', can: isMgmt }, terms: { l: 'AMA T&Cs', os: 'terms', can: function () { return isMgmt(); } }, access: { l: 'Staff access', os: 'access' }, replace: { l: 'Replacements', os: 'replace' }, ckadmin: { l: 'Check-in tablets', os: 'ckadmin' }, mhadmin: { l: 'Member Hub admin', os: 'mhadmin' }, email: { l: 'Email', os: 'email', n: 'email', can: function () { var n = String((ME && ME.name) || ''); return /^(mark|tate)\b/i.test(n) || perm('s.email'); } }, speed: { l: 'Speed check', os: 'speed', can: function () { return /^(mark|tate)\b/i.test(String((ME && ME.name) || '')); } }, emtpl: { l: 'Email templates', os: 'emtpl', can: function () { return /^(mark|tate|sarah|hakan|busra|ridvan)\b/i.test(String((ME && ME.name) || '')); } }, smsf: { l: 'SMS features', os: 'smsf', can: function () { return /^(mark|tate|sarah|hakan|busra|ridvan)\b/i.test(String((ME && ME.name) || '')); } }, review: { l: 'Staff reviews (preview)', os: 'review', can: function () { return /^(mark|tate|sarah)\b/i.test(String((ME && ME.name) || '')); } }, onb: { l: 'Staff onboarding (preview)', os: 'onb', can: function () { return /^(mark|tate)\b/i.test(String((ME && ME.name) || '')) || perm('s.onb'); } }, curr: { l: 'Curriculum (preview)', os: 'curr', can: function () { return /^(mark|tate)\b/i.test(String((ME && ME.name) || '')) || perm('s.curr'); } }, control: { l: 'Control (screens)', os: 'control' }, autos: { l: 'Automations', os: 'autos', can: isMgmt }
+      stars: { l: 'AMA Stars', h: '', os2: 'stars', can: isMgmt }, mhub: { l: 'Member Hub', h: '', fn: 'AMA_MHUB_OPEN', can: isMgmt }, conns: { l: 'Connections', os: 'conns', can: isMgmt }, terms: { l: 'AMA T&Cs', os: 'terms', can: function () { return isMgmt(); } }, access: { l: 'Staff access', os: 'access' }, replace: { l: 'Replacements', os: 'replace' }, ckadmin: { l: 'Check-in tablets', os: 'ckadmin' }, mhadmin: { l: 'Member Hub admin', os: 'mhadmin' }, matside: { l: 'Matside (roster, timesheets, leave)', os: 'matside', can: function () { var n = String((ME && ME.name) || ''); return /^(mark|tate)\b/i.test(n) || ((ME && ME.perms) || []).indexOf('s.matside') > -1; } }, /* 12 Dec 2026 (Tate): Matside inside AMA OS, Mark and Tate first */ email: { l: 'Email', os: 'email', n: 'email', can: function () { var n = String((ME && ME.name) || ''); return /^(mark|tate)\b/i.test(n) || perm('s.email'); } }, speed: { l: 'Speed check', os: 'speed', can: function () { return /^(mark|tate)\b/i.test(String((ME && ME.name) || '')); } }, emtpl: { l: 'Email templates', os: 'emtpl', can: function () { return /^(mark|tate|sarah|hakan|busra|ridvan)\b/i.test(String((ME && ME.name) || '')); } }, smsf: { l: 'SMS features', os: 'smsf', can: function () { return /^(mark|tate|sarah|hakan|busra|ridvan)\b/i.test(String((ME && ME.name) || '')); } }, review: { l: 'Staff reviews (preview)', os: 'review', can: function () { return /^(mark|tate|sarah)\b/i.test(String((ME && ME.name) || '')); } }, onb: { l: 'Staff onboarding (preview)', os: 'onb', can: function () { return /^(mark|tate)\b/i.test(String((ME && ME.name) || '')) || perm('s.onb'); } }, curr: { l: 'Curriculum (preview)', os: 'curr', can: function () { return /^(mark|tate)\b/i.test(String((ME && ME.name) || '')) || perm('s.curr'); } }, control: { l: 'Control (screens)', os: 'control' }, autos: { l: 'Automations', os: 'autos', can: isMgmt }
     };
     /* 8 Dec 2026 (Tate): the menu, in the same groups as the screen permissions (SCREENS in _shared/amaos.ts). A '-' entry is a small sub-heading.
        Links open other systems in a new tab and sit as a row at the bottom. */
@@ -680,7 +684,7 @@
       ['Classes', ['attendance', 'grading', 'promos', 'ldg', 'prep', 'prepday', 'privates', 'shop']],
       ['Events', ['parties', 'camp', 'evcal', 'pno', 'cgd']],
       ['Team', ['ihub', 'revcal', 'playbook', 'shifts', 'updates', 'hubreq', 'printreq']],
-      ['Staff and pay', ['pay', 'replace', 'failpay', 'epb', 'staffm', 'skillq', 'staffcfg']], // 10 Dec 2026 (Tate): Replacements is live
+      ['Staff and pay', ['matside', 'pay', 'replace', 'failpay', 'epb', 'staffm', 'skillq', 'staffcfg']], // 10 Dec 2026 (Tate): Replacements is live
       ['Business', ['mgmtd', 'exec', 'ytd', 'efcchk', 'students', 'sales', 'marketing', 'mediaopt', 'retention', 'mhub', 'partners', 'moves', 'gnums']],
       ['Settings', ['access', 'terms', 'conns', 'autos', 'smsf', 'emtpl', 'speed']],
       ['Testing', ['review', 'onb', 'curr', 'ckadmin', 'control', 'mhadmin', 'stars']]]; // 8 Dec 2026 (Tate): mock-ups being tried out
@@ -693,7 +697,7 @@
       junior: ['myday', 'today', 'check', 'book', 'trials', 'close', 'newmem', 'referrals', 'family', 'attendance', 'absvideo', 'promos', 'shop', 'ihub', 'revcal', 'playbook', 'clock', 'shifts', 'efc', 'ghl', 'hubreq', 'printreq', 'toolkit']
     };
     function hubRoleKey() { var r = String((window.AMA_HUB_USER && window.AMA_HUB_USER.role) || '').toLowerCase(); return r === 'instructor' ? 'instructor' : r === 'junior' ? 'junior' : ''; }
-    function roleSees(id) { return id === 'access' ? perm('access') : id === 'terms' ? isMgmt() : id === 'changes' ? (perm('s.changes') || perm('s.holds') || perm('s.cancels')) : perm('s.' + id); } // 8 Dec 2026 (Tate): each screen is a permission now (filled from the hub role's menu)
+    function roleSees(id) { return id === 'matside' ? I.matside.can() : id === 'access' ? perm('access') : id === 'terms' ? isMgmt() : id === 'changes' ? (perm('s.changes') || perm('s.holds') || perm('s.cancels')) : perm('s.' + id); } // 8 Dec 2026 (Tate): each screen is a permission now (filled from the hub role's menu)
     var CUR = 'home';
     /* 8 Dec 2026 (Tate): the address shows where you are, so a reload opens the same place and a link can be shared:
        #/<screen>[/<hub pop-up screen>][?<tab>=<choice>&...], e.g. #/camp?camp=helpers. Opening a screen adds a history step (Back works);
@@ -783,12 +787,28 @@
       if (q && h.indexOf('data-id=') < 0) h += '<p class="sd-none">No screen called \u201c' + esc(NAV.q) + '\u201d.</p>';
       $('nav').innerHTML = h;
     }
+    /* 12 Dec 2026 (Tate): Matside inside AMA OS. The same Matside app, built into AMA OS at /matside/ (from the Matside repo), signed in
+       with the AMA OS sign-in and reading the same tables, so the roster, timesheets, leave and swaps are the same in both. The
+       standalone Matside still works as before. The page shown is kept for this tab, so coming back opens the same place. */
+    var MS = { path: (function () { try { return sessionStorage.getItem('amaosMsPath') || '/'; } catch (e) { return '/'; } })() };
+    window.addEventListener('message', function (e) {
+      if (e.origin !== location.origin || !e.data || !e.data.matside) return;
+      var p = String(e.data.matside.path || '/'); if (!/^\/[\w\-\/]*$/.test(p)) return;
+      MS.path = p; try { sessionStorage.setItem('amaosMsPath', p); } catch (x) {}
+      var a = $('msFull'); if (a) a.href = '/matside' + p;
+    });
+    function msOpen() {
+      var el = $('tabMs'); if (el.querySelector('iframe')) return;
+      el.innerHTML = '<div class="ms-top"><div><b>Matside</b> <span class="note">Roster, timesheets, leave and swaps. The same as the Matside app: a change in one shows in the other.</span></div>' +
+        '<a id="msFull" class="btn ghost sm" href="/matside' + MS.path + '" target="_blank" rel="noopener">Open full screen</a></div>' +
+        '<iframe id="msFrame" class="ms-frame" title="Matside" src="/matside' + MS.path + '" allow="geolocation; camera"></iframe>';
+    }
     function go(view) {
       var lk = null; try { lk = localStorage.getItem('amaosLock'); } catch (e) {} // 9 Dec 2026: kept on one screen from Control
       if (lk && view !== lk && view !== 'control' && !go._lk) { go._lk = 1; try { ctlOpen(lk); } finally { go._lk = 0; } return; }
       if (DJ && DJ.me && DJ.me.hub) { if (view === 'list:holds') view = 'holds2'; if (view === 'list:cancels') view = 'cancels2'; if (view === 'list:close') view = 'close2'; if (view === 'list:followup') view = 'follow2'; if (view === 'list:newmembers') view = 'newmem2'; if (view === 'list:absent') view = 'absent2'; if (view === 'list:grading') view = 'grading2'; }
       CUR = view; OS_PLACE.fn = ''; document.body.classList.remove('menu');
-      ['tabDash', 'tabMgmt', 'tabExec', 'tabYtd', 'tabList', 'tabFind', 'tabHub', 'tabConn', 'tabAuto', 'tabPk', 'tabAppr', 'tabDay', 'tabChk', 'tabReq', 'tabBook', 'tabHreq', 'tabShift', 'tabFp', 'tabStars', 'tabAv', 'tabLa', 'tabRef', 'tabParty', 'tabPv', 'tabCamp', 'tabEfc', 'tabPrint', 'tabStock', 'tabSec', 'tabPb', 'tabIh', 'tabRc', 'tabSq', 'tabEpb', 'tabPay', 'tabHolds', 'tabMc', 'tabCx', 'tabClose', 'tabFollow', 'tabNm', 'tabAbs', 'tabGr', 'tabEvc', 'tabAccess', 'tabTest', 'tabCkA', 'tabRepl', 'tabMhA', 'tabCtl', 'tabCur', 'tabOnb', 'tabRev', 'tabSmsf', 'tabEmail', 'tabEmtpl', 'tabSpeed', 'tabTerms'].forEach(function (t) { $(t).hidden = true; });
+      ['tabDash', 'tabMgmt', 'tabExec', 'tabYtd', 'tabList', 'tabFind', 'tabHub', 'tabConn', 'tabAuto', 'tabPk', 'tabAppr', 'tabDay', 'tabChk', 'tabReq', 'tabBook', 'tabHreq', 'tabShift', 'tabFp', 'tabStars', 'tabAv', 'tabLa', 'tabRef', 'tabParty', 'tabPv', 'tabCamp', 'tabEfc', 'tabPrint', 'tabStock', 'tabSec', 'tabPb', 'tabIh', 'tabRc', 'tabSq', 'tabEpb', 'tabPay', 'tabHolds', 'tabMc', 'tabCx', 'tabClose', 'tabFollow', 'tabNm', 'tabAbs', 'tabGr', 'tabEvc', 'tabAccess', 'tabTest', 'tabCkA', 'tabRepl', 'tabMhA', 'tabCtl', 'tabCur', 'tabOnb', 'tabRev', 'tabSmsf', 'tabEmail', 'tabEmtpl', 'tabSpeed', 'tabTerms', 'tabMs'].forEach(function (t) { $(t).hidden = true; });
       if (view === 'home' || view === 'today') { $('tabDash').hidden = false; if (view === 'today') setTimeout(function () { var b = $('osTrialsBox'); if (b) b.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 50); else window.scrollTo(0, 0); }
       else if (view === 'exec' || view === 'ytd') { var xe = $(view === 'exec' ? 'tabExec' : 'tabYtd'); xe.hidden = false; window.scrollTo(0, 0); var xf = window[view === 'exec' ? 'AMA_EXEC_OPEN' : 'AMA_YTD_OPEN']; if (xf) xf(); else xe.innerHTML = '<p class="note">Loading\u2026</p>'; } // 12 Dec 2026 (Mark): their own pages, not pop-ups
       else if (view === 'mgmt') { $('tabMgmt').hidden = false; window.scrollTo(0, 0); if (window.AMA_MGMT_NATIVE) window.AMA_MGMT_NATIVE($('tabMgmt')); }
@@ -837,6 +857,7 @@
       else if (view === 'speed') { $('tabSpeed').hidden = false; window.scrollTo(0, 0); loadSpeed(); }
       else if (view === 'terms') { $('tabTerms').hidden = false; window.scrollTo(0, 0); loadTerms(); }
       else if (view === 'emtpl') { $('tabEmtpl').hidden = false; window.scrollTo(0, 0); if (window.AMA_EMTPL) window.AMA_EMTPL.open($('tabEmtpl')); else $('tabEmtpl').innerHTML = '<p class="note">Loading…</p>'; } // 10 Dec 2026 (Mark): email templates
+      else if (view === 'matside') { $('tabMs').hidden = false; window.scrollTo(0, 0); msOpen(); } // 12 Dec 2026 (Tate): Matside inside AMA OS
       else if (view === 'email') { $('tabEmail').hidden = false; window.scrollTo(0, 0); if (window.AMA_EMAIL) window.AMA_EMAIL.open($('tabEmail')); else $('tabEmail').innerHTML = '<p class="note">Loading…</p>'; } // 10 Dec 2026 (Mark): the info@ inbox
       else if (view === 'smsf') { $('tabSmsf').hidden = false; window.scrollTo(0, 0); if (window.AMA_SMSF) window.AMA_SMSF.open($('tabSmsf')); else $('tabSmsf').innerHTML = '<p class="note">Loading…</p>'; } // 10 Dec 2026 (Mark): SMS features
       else if (view === 'review') { $('tabRev').hidden = false; window.scrollTo(0, 0); if (window.AMA_REVIEW) window.AMA_REVIEW.open($('tabRev')); else $('tabRev').innerHTML = '<p class="note">Loading…</p>'; } // 10 Dec 2026 (Mark): staff review packs
@@ -847,7 +868,7 @@
       navBuild(); osPlaceSave();
     }
     function hubCard(id) {
-      var x = I[id]; CUR = 'hub:' + id; OS_PLACE.fn = ''; ['tabDash', 'tabMgmt', 'tabExec', 'tabYtd', 'tabList', 'tabFind', 'tabConn', 'tabAuto', 'tabPk', 'tabAppr', 'tabDay', 'tabChk', 'tabReq', 'tabBook', 'tabHreq', 'tabShift', 'tabFp', 'tabStars', 'tabAv', 'tabLa', 'tabRef', 'tabParty', 'tabPv', 'tabCamp', 'tabEfc', 'tabPrint', 'tabStock', 'tabSec', 'tabPb', 'tabIh', 'tabRc', 'tabSq', 'tabEpb', 'tabPay', 'tabHolds', 'tabMc', 'tabCx', 'tabClose', 'tabFollow', 'tabNm', 'tabAbs', 'tabGr', 'tabEvc', 'tabAccess', 'tabTest', 'tabCkA', 'tabRepl', 'tabMhA', 'tabCtl', 'tabCur', 'tabOnb', 'tabRev', 'tabSmsf', 'tabEmail', 'tabEmtpl', 'tabSpeed', 'tabTerms'].forEach(function (t) { $(t).hidden = true; }); $('tabHub').hidden = false; document.body.classList.remove('menu');
+      var x = I[id]; CUR = 'hub:' + id; OS_PLACE.fn = ''; ['tabDash', 'tabMgmt', 'tabExec', 'tabYtd', 'tabList', 'tabFind', 'tabConn', 'tabAuto', 'tabPk', 'tabAppr', 'tabDay', 'tabChk', 'tabReq', 'tabBook', 'tabHreq', 'tabShift', 'tabFp', 'tabStars', 'tabAv', 'tabLa', 'tabRef', 'tabParty', 'tabPv', 'tabCamp', 'tabEfc', 'tabPrint', 'tabStock', 'tabSec', 'tabPb', 'tabIh', 'tabRc', 'tabSq', 'tabEpb', 'tabPay', 'tabHolds', 'tabMc', 'tabCx', 'tabClose', 'tabFollow', 'tabNm', 'tabAbs', 'tabGr', 'tabEvc', 'tabAccess', 'tabTest', 'tabCkA', 'tabRepl', 'tabMhA', 'tabCtl', 'tabCur', 'tabOnb', 'tabRev', 'tabSmsf', 'tabEmail', 'tabEmtpl', 'tabSpeed', 'tabTerms', 'tabMs'].forEach(function (t) { $(t).hidden = true; }); $('tabHub').hidden = false; document.body.classList.remove('menu');
       $('tabHub').innerHTML = '<h2 class="sec">' + esc(x.l) + '</h2><div class="box hubcard"><p>This part hasn\'t moved to AMA OS yet, so it still lives in the hub. Nothing is lost: use it in the hub as normal.</p><a class="btn" href="' + HUB_URL + (x.h || '') + '" target="_blank" rel="noopener">Open ' + esc(x.l) + ' in the hub</a></div>';
       navBuild(); window.scrollTo(0, 0); osPlaceSave();
     }
