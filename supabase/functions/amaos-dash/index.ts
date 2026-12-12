@@ -976,6 +976,20 @@ Deno.serve(async (req) => {
           const cmp = (o: Record<string, unknown>, h: Record<string, unknown>) => { const x = { ...o }, y = { ...h }; delete x.native; delete y.cachedAt; const ks = [...new Set([...Object.keys(x), ...Object.keys(y)])]; const d: Record<string, unknown> = {}; ks.forEach((k2) => { if (JSON.stringify(x[k2]) !== JSON.stringify(y[k2])) d[k2] = { os: JSON.stringify(x[k2] ?? null).slice(0, 300), hub: JSON.stringify(y[k2] ?? null).slice(0, 300) }; }); return Object.keys(d).length ? d : "same"; };
           return json({ ok: true, efclive: cmp(a1, h1), efcchecks: cmp(a2, h2), mediaopt: cmp(a3, h3), retention: cmp(a4, h4), failpay: cmp(a5, h5) });
         }
+        if (k === "staffsms") { // 12 Dec 2026: the texts a staff member got today on their GHL conversation (to check AMA OS's version of a hub text)
+          const { ghl } = await import("../_shared/ghl.ts"), { contactByPhone, staffMobile } = await import("../_shared/send.ts"), out: Record<string, unknown> = {};
+          const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(new Date(body.day ? String(body.day) + "T12:00:00+11:00" : Date.now()));
+          for (const n of (Array.isArray(body.names) ? body.names : []).map(String).slice(0, 8)) {
+            const cid = await contactByPhone(await staffMobile(n)); if (!cid) { out[n] = "no GHL contact"; continue; }
+            const conv = await ghl("/conversations/search?locationId=mJHWOMMUzCTf7U6UVESA&contactId=" + cid), c0 = ((conv.conversations as Record<string, unknown>[]) || [])[0];
+            if (!c0) { out[n] = "no conversation"; continue; }
+            const j = await ghl("/conversations/" + String(c0.id) + "/messages?limit=40"), mm = j.messages as Record<string, unknown> | Record<string, unknown>[];
+            const list = ((mm as Record<string, unknown>)?.messages as Record<string, unknown>[]) || (Array.isArray(mm) ? mm : []);
+            out[n] = list.filter((x) => x.direction !== "inbound" && new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(new Date(String(x.dateAdded))) === today && (!body.has || String(x.body ?? "").includes(String(body.has))))
+              .map((x) => ({ at: new Intl.DateTimeFormat("en-AU", { timeZone: "Australia/Sydney", hour: "numeric", minute: "2-digit" }).format(new Date(String(x.dateAdded))), body: String(x.body ?? "") }));
+          }
+          return json({ ok: true, out });
+        }
         if (k === "dupsms") { // 12 Dec 2026: did a family get the same text twice today? (outbound texts today on their GHL conversation, by request ID)
           const { ghl } = await import("../_shared/ghl.ts"), { contactByPhone } = await import("../_shared/send.ts"), H = await import("../_shared/holds.ts");
           const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(new Date()), out: Record<string, unknown> = {};
