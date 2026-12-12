@@ -1428,7 +1428,7 @@
         var prog = on ? '<div class="sh-bar"><i style="width:' + Math.min(100, Math.round((now - a) * 100 / (b - a))) + '%"></i></div>' : '';
         // what's happening while they're on, in time order
         var ev = [], s0 = a - 30 * 6e4, s1 = b;
-        (x.classes || []).forEach(function (c) { ev.push({ t: shAt(x.day, c.start), k: 'cls', time: shHm24(c.start), title: c.name, sub: shHm24(c.start) + ' – ' + shHm24(c.end), prog: c.prog }); });
+        // 12 Dec 2026 (Tate): classes aren't listed (they know their classes); the lesson cards below still come from them
         (x.gradings || []).forEach(function (g) { ev.push({ t: shAt(x.day, g.time), k: 'grd', time: shHm24(g.time), title: (g.bb ? 'Black belt grading' : 'Grading') + (g.programme ? ' · ' + g.programme : ''), sub: g.booked + ' booked' }); });
         (x.privates || []).forEach(function (p) { ev.push({ t: shAt(x.day, p.time), k: 'pv', time: shHm24(p.time), title: 'Private lesson' + (p.student ? ' · ' + p.student : ''), sub: p.mins + ' min' + (p.type && !/min/i.test(p.type) ? ' · ' + p.type : '') + (p.paid ? ' · paid' : '') }); });
         ((DJ && DJ.trials) || []).forEach(function (t) { if (t.loc === x.school && t.t >= s0 && t.t < s1 && !t.reward) ev.push({ t: t.t, k: 'tri', time: t.time, title: (t.walkin ? 'Walk-in: ' : 'Trial: ') + (t.who || ''), sub: [t.cls, t.num].filter(Boolean).join(' · '), fam: t.mob && String(t.mob).length === 9 ? '0' + t.mob : t.cid ? 'c:' + t.cid : '', status: t.status }); });
@@ -1439,11 +1439,11 @@
           return mark + '<div class="sh-ev k-' + e.k + (past ? ' past' : '') + '"' + (e.fam ? ' data-shfam="' + esc(e.fam) + '" role="button" tabindex="0"' : '') + '><div class="sh-t">' + esc(e.time) + '</div><i class="sh-dot"></i><div class="sh-w"><b>' + esc(e.title) + '</b>' +
             (e.sub ? '<span>' + esc(e.sub) + '</span>' : '') + '</div><span class="sh-k">' + (e.status && e.status !== 'No update' ? esc(e.status) : KN[e.k]) + '</span></div>'; }).join('');
         var cnt = function (k) { return ev.filter(function (e) { return e.k === k; }).length; }, sum = [];
-        if (cnt('cls')) sum.push(cnt('cls') + (cnt('cls') === 1 ? ' class' : ' classes')); if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'));
+if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'));
         if (cnt('grd')) sum.push(cnt('grd') + (cnt('grd') === 1 ? ' grading' : ' gradings')); if (cnt('pv')) sum.push(cnt('pv') + (cnt('pv') === 1 ? ' private' : ' privates'));
         var les = (x.lessons || []).length ? '<div class="sh-sec"><h3>This week\'s lesson' + (x.lessons.length > 1 ? 's' : '') + '</h3><div class="sh-les">' + x.lessons.map(function (l) {
             return '<button type="button" class="sh-l" data-shcurr="1">' + (l.thumb ? '<img src="' + esc(l.thumb) + '" alt="" loading="lazy">' : '<span class="sh-lph"></span>') + '<span><small>' + esc(l.programme) + ' · week ' + l.week + '</small><b>' + esc(l.title) + '</b></span></button>'; }).join('') + '</div></div>'
-          : x.early && (x.classes || []).length ? '<p class="note sh-sec">The 2027 curriculum starts Mon 4 Jan.</p>' : '';
+          : x.early && (x.lessons || []).length ? '<p class="note sh-sec">The 2027 curriculum starts Mon 4 Jan.</p>' : '';
         var team = (x.team || []).length ? '<div class="sh-sec"><h3>On with you</h3><div class="sh-team">' + x.team.map(function (p) {
             var ini = String(p.name).split(' ').map(function (w) { return w.charAt(0); }).join('').slice(0, 2).toUpperCase();
             return '<div class="sh-p" title="' + esc(p.name + ', ' + (p.area || '') + ', ' + shHm(p.start_at) + ' – ' + shHm(p.end_at)) + '"><span class="sh-av' + (p['in'] ? ' in' : '') + '">' + esc(ini) + '</span><span><b>' + esc(p.name) + '</b><small>' + esc(p.area || '') + ' · ' + shHm(p.start_at) + '–' + shHm(p.end_at) + '</small></span></div>'; }).join('') + '</div></div>' : '';
@@ -4895,7 +4895,7 @@
     whoAmI();
   })();
   </script>
-  <script src="curriculum.js?v=20261212-shift" defer></script>
+  <script src="curriculum.js?v=20261212-shift2" defer></script>
   <script src="onb-scenes.js" defer></script>
   <script src="review.js" defer></script>
   <script src="smsfeat.js" defer></script>

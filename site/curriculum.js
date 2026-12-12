@@ -166,7 +166,7 @@
       h += '<div class="cu-sh"><div class="d"><b>' + esc(x.day === today ? 'Today' : x.label) + '</b><span>' + esc(x.when) + '<br>' + esc(x.school) + (x.area ? ' · ' + esc(x.area) : '') + '</span></div><div>' +
         '<div class="cu-ls">' + x.lessons.map(function (l) { return '<button class="cu-l" data-id="' + l.id + '" data-prog="' + esc(l.programme) + '">' + (l.thumb ? '<img src="' + esc(l.thumb) + '" alt="" loading="lazy">' : '') +
           '<span><small>' + esc(l.programme) + ' · Week ' + l.week + '</small><b>' + esc(l.title) + '</b></span></button>'; }).join('') + '</div>' +
-        (x.guess ? '<p class="x">EFC’s timetable couldn’t be read, so all three programmes are shown.</p>' : x.classes && x.classes.length ? '<p class="x">Classes: ' + esc(x.classes.join(' · ')) + '</p>' : '') + '</div></div>';
+        '</div></div>'; // 12 Dec 2026 (Tate): no class list, they know their classes
     });
     return h + '</div>';
   }
