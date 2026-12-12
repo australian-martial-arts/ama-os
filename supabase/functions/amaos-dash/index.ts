@@ -367,6 +367,7 @@ async function refresh(what: string, school: string) {
     try { const MT = await import("../_shared/meeting.ts"); const W = await import("../_shared/wave1.ts"); const to = await MT.meetingRemindTick(async (m) => ((await execGet({ name: "Mark Loughran" }, { meeting: m }, W.tab as never, await W.tab("Hub staff", "Name"))) as Record<string, unknown>).notes as Record<string, unknown>[] ?? []); if (to) console.log("exec meeting reminder: " + to.join(", ")); } catch (e) { console.log("exec remind " + String(e).slice(0, 160)); } // 12 Dec 2026
     try { const MT = await import("../_shared/meeting.ts"); const n = await MT.audioTidy(); if (n) console.log("exec audio tidied: " + n); } catch (_) { /* table not there yet */ } // 12 Dec 2026: meeting audio deleted after 30 days
     try { const RR = await import("../_shared/refreward.ts"); const r = await RR.tick(); if (!(r as { off?: boolean }).off) console.log("referral thank-yous: " + JSON.stringify(r).slice(0, 300)); } catch (e) { console.log("refreward " + String(e).slice(0, 200)); } // 12 Dec 2026: only once AMA OS owns the referral texts
+    try { const TM = await import("../_shared/trialmsg.ts"); const r = await TM.tmTick(); if (r.length) console.log("trial family texts: " + r.join(" | ").slice(0, 600)); } catch (e) { console.log("trialmsg " + String(e).slice(0, 200)); } // 12 Dec 2026: trial booked / 2-hour texts, shadow
     try { const TL = await import("../_shared/triallist.ts"); const r = await TL.tlTick(); if (r.length) console.log("trial list: " + r.join(", ")); } catch (e) { console.log("triallist " + String(e).slice(0, 200)); } // 12 Dec 2026: daily trial list to staff (shadow until owned)
     try { const TP = await import("../_shared/tcplan.ts"); const r = await TP.tcTick(); if (r.length) console.log("trial check reminders (shadow): " + r.join(", ")); } catch (e) { console.log("tcplan " + String(e).slice(0, 200)); } // 11 Dec 2026: after-trial check reminders, shadow (sends nothing)
     try { const EA = await import("../_shared/enqalert.ts"); const r = await EA.enqAlertTick(); if ((r as { would?: unknown[] }).would?.length) console.log("enquiry alerts (shadow): " + JSON.stringify((r as { would: unknown[] }).would).slice(0, 600)); } catch (e) { console.log("enqalert " + String(e).slice(0, 200)); } // 11 Dec 2026: enquiry alerts, shadow (sends nothing)
@@ -790,7 +791,7 @@ Deno.serve(async (req) => {
     }
     if (b.act === "flowowner") { // 11 Dec 2026 (Mark's OK): move a flow's texts and emails between the hub and AMA OS, both sides at the same moment
       if (!["mark", "tate"].includes(me.first)) return json({ ok: false, error: "Only Mark or Tate can switch this." });
-      const flow = String((b as { flow?: string }).flow ?? ""), on = !!(b as { on?: boolean }).on, AUTO: Record<string, string> = { holds: "hold_care", cancels: "cancel_care", changes: "change_texts", referrals: "referral_texts", staffpush: "staff_push", enquiry: "enquiry_alerts", trialchecks: "trial_checks", triallist: "trial_staff_list", execremind: "exec_remind" };
+      const flow = String((b as { flow?: string }).flow ?? ""), on = !!(b as { on?: boolean }).on, AUTO: Record<string, string> = { holds: "hold_care", cancels: "cancel_care", changes: "change_texts", referrals: "referral_texts", staffpush: "staff_push", enquiry: "enquiry_alerts", trialchecks: "trial_checks", triallist: "trial_staff_list", execremind: "exec_remind", trialmsg: "trial_family_texts" };
       if (!AUTO[flow]) return json({ ok: false, error: "Unknown flow." });
       if (flow === "referrals" && on) await sql`insert into ama_os.settings (key, value, set_by, set_at) values ('ref_rewards_from', ${new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(new Date())}, ${me.name}, now()) on conflict (key) do nothing`; // 12 Dec 2026: thank-you texts for referrals from the switch on
       const sw = await sql`select value from ama_os.settings where key = 'sending'`;
@@ -1047,6 +1048,13 @@ Deno.serve(async (req) => {
           return json({ ok: true, label: [(os as unknown as Row).label, (hub as unknown as Row).label], enrolled: cmp("enrolled"), holds: cmp("holds"), cancellations: cmp("cancellations"), raw: body.raw ? { os, hub } : undefined });
         }
         if (k === "peek") { const rows = await tab(String(body.src ?? ""), "_row"); return json({ ok: true, n: rows.length, rows: rows.slice(Number(body.from ?? 0), Number(body.from ?? 0) + Number(body.n ?? 5)) }); } // 11 Dec 2026: a look at AMA OS's copy of a hub tab
+        if (k === "tmhub") { // 12 Dec 2026: does the hub send the trial family texts? Its GHL notes on bookings made in the last N days
+          const G = await import("../_shared/ghl.ts"), evs = (await G.trialEventsRecent()).filter((x) => x.e.dateAdded && Date.now() - new Date(x.e.dateAdded).getTime() < Number(body.days ?? 3) * 864e5).slice(0, 12), out: unknown[] = [];
+          for (const { loc, e } of evs) { const n = await G.ghl("/contacts/" + e.contactId + "/notes").catch(() => ({ notes: [] }));
+            out.push({ loc, id: e.id, added: e.dateAdded, start: e.startTime, notes: ((n.notes ?? []) as Record<string, unknown>[]).map((x) => String(x.body ?? "")).filter((t) => /trial (booked messages|2-hour|reminder text)/i.test(t)).map((t) => t.slice(0, 260)) }); }
+          return json({ ok: true, out });
+        }
+        if (k === "trialmsg") { const TM = await import("../_shared/trialmsg.ts"); return json({ ok: true, noted: await TM.tmNoted(Number(body.n ?? 40)) }); } // 12 Dec 2026: trial family texts AMA OS would send (shadow)
         if (k === "triallist") { // 12 Dec 2026: today's trial list texts as AMA OS works them out (live roster), and what it has noted
           const TL = await import("../_shared/triallist.ts"), sh = await sql`select data from ama_os.cache where key = 'triallist_shadow'`;
           return json({ ok: true, one: body.loc ? await TL.buildSend(String(body.loc), String(body.slot ?? "15:00"), body.at ? Number(body.at) : undefined) : null, today: body.loc ? null : await TL.tlPlan(body.at ? Number(body.at) : undefined), noted: sh[0]?.data ?? [] });
