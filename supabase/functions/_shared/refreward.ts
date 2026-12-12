@@ -47,7 +47,21 @@ function headsAt(h: Record<string, any>, school: string, ymd?: string): string[]
   if (ymd) { const d = list(v[DOW[wd(ymd)]]); if (d.length) return d; }
   return [...new Set(Object.values(v).flatMap((x) => list(x)))];
 }
-async function whoFor(school: string, ymd?: string) { const h = await heads(); return [...new Set([s(h.owner) || "Tate", ...headsAt(h, school, ymd)].filter(Boolean).map((x) => x.split(" ")[0]))]; }
+/** Mark (12 Dec): the head instructors follow the live roster (Matside, or Deputy), so a swap moves the task to whoever is now on.
+ *  Of the people rostered at that school then, the school's head instructors (Mark's list) come first; if none of them is on, whoever is
+ *  rostered gets it; with no roster (or no date), Mark's day list. Tate is always included. */
+async function whoFor(school: string, ymd?: string, hm?: string) {
+  const h = await heads(), heads0 = headsAt(h, school).map((x) => x.split(" ")[0].toLowerCase());
+  let pick: string[] = [];
+  if (ymd) {
+    const { rosteredAt } = await import("./clockin.ts");
+    const on = await rosteredAt(school, ymd, hm).catch(() => [] as string[]);
+    const headsOn = on.filter((x) => heads0.includes(x.toLowerCase()));
+    pick = headsOn.length ? headsOn : on.length && hm ? on : [];
+  }
+  if (!pick.length) pick = headsAt(h, school, ymd);
+  return [...new Set([s(h.owner) || "Tate", ...pick].filter(Boolean).map((x) => x.split(" ")[0]))];
+}
 
 // ---- 1. Find new referrals and the member who referred ----
 export async function findNew(since: string) {
@@ -140,7 +154,7 @@ export async function tick() {
     else if (r.status === "texted" && now - new Date(r.texted_at as string).getTime() > 3 * 864e5) { const x = await say(r, "remind", fill(MSG.remind, v)); if (/^sent/.test(x)) await sql`update ama_os.ref_rewards set status = 'reminded', reminded_at = now(), updated_at = now() where id = ${r.id}`; }
     else if (r.status === "reminded" && now - new Date(r.reminded_at as string).getTime() > 2 * 864e5) {
       await sql`update ama_os.ref_rewards set status = 'call', call_at = now(), updated_at = now() where id = ${r.id}`;
-      await notify(await whoFor(s(r.school)), { title: "Referral thank-you: please call", body: s(r.referrer) + " hasn't picked a class for their $50 gift card. Call them to book it (" + s(r.mobile).replace("+61", "0") + ").", url: "/#/referrals", tag: "rrcall" }).catch(() => null);
+      await notify(await whoFor(s(r.school), ymdOf(Date.now())), { title: "Referral thank-you: please call", body: s(r.referrer) + " hasn't picked a class for their $50 gift card. Call them to book it (" + s(r.mobile).replace("+61", "0") + ").", url: "/#/referrals", tag: "rrcall" }).catch(() => null);
     }
   }
   // On the day: a morning alert to the school's head and the owner; if they check in first, the desk is told
@@ -148,7 +162,7 @@ export async function tick() {
   for (const r of await sql`select * from ama_os.ref_rewards where status = 'booked' and booked->>'date' = ${today}`) {
     const b = r.booked as Row, key = "rrday_" + s(r.id);
     if (!(await sql`select 1 from ama_os.cache where key = ${key}`).length) {
-      await notify(await whoFor(s(b.school), today), { title: "Gift card to present today", body: s(r.referrer) + "'s $50 VISA gift card at " + s(b.name) + ", " + hm12(s(b.start)) + " (" + s(b.school) + ")." + (r.ready_at ? " The card is ready." : " The card isn't marked ready yet."), url: "/#/referrals", tag: "rrday" }).catch(() => null);
+      await notify(await whoFor(s(b.school), today, s(b.start)), { title: "Gift card to present today", body: s(r.referrer) + "'s $50 VISA gift card at " + s(b.name) + ", " + hm12(s(b.start)) + " (" + s(b.school) + ")." + (r.ready_at ? " The card is ready." : " The card isn't marked ready yet."), url: "/#/referrals", tag: "rrday" }).catch(() => null);
       await sql`insert into ama_os.cache (key, data, at) values (${key}, ${sql.json({ at: now } as never)}, now()) on conflict (key) do nothing`;
     }
   }
@@ -160,7 +174,7 @@ export async function tick() {
       const day = await dayAt(m.school).catch(() => null); if (!day) continue;
       const here = Object.values(day.booked).some((x) => x[m.id] === true); if (!here) continue;
       const atStock = m.school === STOCK_SCHOOL;
-      await notify(await whoFor(m.school, today), { title: m.name.split(" ")[0] + " is in today: referral gift card", body: m.name + " checked in at " + m.school + ". Their $50 VISA gift card hasn't been presented. " + (atStock ? "Tap Present now on Referrals to hand one over today." : "Tap Book for next class on Referrals if there's no card at " + m.school + " today."), url: "/#/referrals", tag: "rrin" }).catch(() => null);
+      await notify(await whoFor(m.school, today, new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date())), { title: m.name.split(" ")[0] + " is in today: referral gift card", body: m.name + " checked in at " + m.school + ". Their $50 VISA gift card hasn't been presented. " + (atStock ? "Tap Present now on Referrals to hand one over today." : "Tap Book for next class on Referrals if there's no card at " + m.school + " today."), url: "/#/referrals", tag: "rrin" }).catch(() => null);
       await sql`insert into ama_os.cache (key, data, at) values (${key}, ${sql.json({ at: now } as never)}, now()) on conflict (key) do nothing`; break;
     }
   }
@@ -186,7 +200,7 @@ export async function pageBook(token: string, pick: string, by = "family") {
   await sql`update ama_os.ref_rewards set booked = ${sql.json(booked as never)}, status = 'booked', updated_at = now() where id = ${r.id}`;
   const cls = (o.memberName.split(" ")[0] ? o.memberName.split(" ")[0] + "'s " : "") + o.name + " class";
   await say({ ...r, mobile: r.mobile }, "confirm", fill(MSG.confirm, { first: s(r.first), class: cls, when: dayLabel(o.date) + ", " + hm12(o.start), school: o.school }));
-  await notify(await whoFor(o.school, o.date), { title: "Gift card to present", body: s(r.referrer) + " will get their $50 VISA gift card at " + o.name + ", " + dayLabel(o.date) + " " + hm12(o.start) + " (" + o.school + "). Get the card ready" + (o.school !== STOCK_SCHOOL ? " and to " + o.school : "") + ".", url: "/#/referrals", tag: "rrbook" }).catch(() => null);
+  await notify(await whoFor(o.school, o.date, o.start), { title: "Gift card to present", body: s(r.referrer) + " will get their $50 VISA gift card at " + o.name + ", " + dayLabel(o.date) + " " + hm12(o.start) + " (" + o.school + "). Get the card ready" + (o.school !== STOCK_SCHOOL ? " and to " + o.school : "") + ".", url: "/#/referrals", tag: "rrbook" }).catch(() => null);
   await refHub(r, { "Reward chosen": "$50 VISA gift card", "Present on": { $date: new Date(o.date + "T" + o.start + ":00+11:00").toISOString() }, "Action": "Booked by " + (by === "family" ? "the member (AMA OS link)" : by), "Action date": { $date: new Date().toISOString() } }, by);
   return { ok: true, label: dayLabel(o.date) + ", " + hm12(o.start) + " · " + o.name + " · " + o.school };
 }
@@ -195,7 +209,7 @@ export async function pageOther(token: string, note: string) {
   const r = (await sql`select * from ama_os.ref_rewards where token = ${token}`)[0]; if (!r) return { ok: false, error: "This link isn't right. Please call us on 02 9569 1943." };
   const n = s(note).slice(0, 300);
   await sql`update ama_os.ref_rewards set status = 'call', call_at = now(), notes = ${"They said: " + (n || "none of the classes suit")}, updated_at = now() where id = ${r.id}`;
-  await notify(await whoFor(s(r.school)), { title: "Referral thank-you: please call", body: s(r.referrer) + " needs another time for their $50 gift card" + (n ? ": \"" + n + "\"" : ".") + " Call " + s(r.mobile).replace("+61", "0") + ".", url: "/#/referrals", tag: "rrcall" }).catch(() => null);
+  await notify(await whoFor(s(r.school), ymdOf(Date.now())), { title: "Referral thank-you: please call", body: s(r.referrer) + " needs another time for their $50 gift card" + (n ? ": \"" + n + "\"" : ".") + " Call " + s(r.mobile).replace("+61", "0") + ".", url: "/#/referrals", tag: "rrcall" }).catch(() => null);
   return { ok: true };
 }
 /** Keep the hub's Referral history row in step (through the outbox). */
@@ -246,10 +260,12 @@ export async function forHome() {
   return rows.map((r) => { const b = r.booked as Row; return { id: r.id, t: new Date(s(b.date) + "T" + s(b.start) + ":00+11:00").getTime(), day: dayLabel(s(b.date)), time: hm12(s(b.start)), loc: s(b.school), who: s(b.memberName) || s(r.referrer), cls: s(b.name), ready: !!r.ready_at, reward: "$50 VISA gift card", referrer: s(r.referrer) }; });
 }
 export async function forMyWork(first: string) {
-  const h = await heads(), mine = (sc: string, ymd?: string) => [s(h.owner) || "Tate", ...headsAt(h, sc, ymd)].map((x) => x.split(" ")[0].toLowerCase()).includes(first.toLowerCase());
+  const h = await heads(), cacheW: Record<string, string[]> = {};
+  const mine = async (sc: string, ymd?: string, hm?: string) => { const k = sc + "|" + (ymd ?? "") + "|" + (hm ?? ""); cacheW[k] ??= await whoFor(sc, ymd, hm); return cacheW[k].map((x) => x.toLowerCase()).includes(first.toLowerCase()); };
+  void h;
   const out: Row[] = [];
   for (const r of await sql`select * from ama_os.ref_rewards where status in ('booked', 'call', 'check')`) {
-    const b = r.booked as Row | null, sc = s(b?.school) || s(r.school); if (!mine(sc, b ? s(b.date) : undefined)) continue;
+    const b = r.booked as Row | null, sc = s(b?.school) || s(r.school); if (!(await mine(sc, b ? s(b.date) : undefined, b ? s(b.start) : undefined))) continue;
     if (r.status === "booked" && !r.ready_at) out.push({ area: "Members", stage: "Referral gift card: get it ready", who: s(r.referrer), why: "$50 VISA gift card for " + dayLabel(s(b!.date)) + ", " + hm12(s(b!.start)) + " (" + s(b!.name) + ", " + sc + ")." + (sc !== STOCK_SCHOOL ? " Take it from Marrickville to " + sc + "." : ""), days: 0, href: "#/referrals" });
     if (r.status === "booked" && s(b!.date) < ymdOf(Date.now())) out.push({ area: "Members", stage: "Referral gift card: presented?", who: s(r.referrer), why: "It was due " + dayLabel(s(b!.date)) + ". Tap Presented, or book their next class.", days: 1, href: "#/referrals" });
     if (r.status === "call") out.push({ area: "Members", stage: "Referral thank-you: call to book", who: s(r.referrer) + " (" + s(r.mobile).replace("+61", "0") + ")", why: "They haven't picked a class for their $50 gift card after two texts.", days: 2, href: "#/referrals" });
