@@ -184,7 +184,7 @@ export function weekOnWeek(trend: Row[]) {
   const L = trend.length, cur = trend[L - 1], prev = trend[L - 2], last4 = trend.slice(L - 5, L - 1);
   const M: [string, string, boolean][] = [["enquiries", "Enquiries", true], ["booked", "Trials booked", true], ["attended", "Trials attended", true], ["enrolled", "New students", true], ["cancelled", "Stops", false], ["net", "Net students", true], ["newWeekly", "New $ a week", true], ["lostWeekly", "Lost $ a week", false]];
   return M.map(([k, l, up]) => { const v = Number(cur[k]) || 0, p = Number(prev[k]) || 0, a = Math.round(10 * last4.reduce((x, r) => x + (Number(r[k]) || 0), 0) / 4) / 10;
-    const flag = a >= 3 && (v >= a * 1.5 || v <= a * 0.5) ? (v > a === up ? "good" : "watch") : ""; return { k, label: l, now: v, prev: p, avg4: a, flag, week: s(cur.label) }; });
+    const flag = a >= 3 && (v >= a * 1.5 || v <= a * 0.5) ? (v > a === up ? "good" : "watch") : ""; return { k, label: l, now: v, prev: p, avg4: a, flag, up, week: s(cur.label) }; });
 }
 
 export async function meetingBrief(who: { name: string }, m: string, g: Row, wow: Row[], fresh: boolean) {
