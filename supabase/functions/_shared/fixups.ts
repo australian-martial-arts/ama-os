@@ -22,6 +22,13 @@ export async function runFixups() {
     await sql`update ama_os.settings set value = 'on', set_by = 'Mark (OK in chat, 11 Dec 10:18am)', set_at = now() where key = 'hold_remind'`;
     await sql`insert into ama_os.cache (key, data, at) values ('fix_hold_remind_on_1', ${sql.json({ done: true } as never)}, now()) on conflict (key) do nothing`;
   }
+  // 12 Dec 2026 (Mark, Joseph Ratana): his 9:20am trial was closed "Enrolled" by the automatic rule because his daughter Whina (same
+  // contact) joined in August. He was absent (Justyn's after-trial check), so put him back on the follow-up list to rebook. Sends nothing.
+  if (!(await sql`select 1 from ama_os.cache where key = 'fix_joseph_ratana_fu_1'`).length) {
+    const { writeRecord } = await import("./holds.ts");
+    await writeRecord("Trial follow-up", "trial_followups", "2Ugl9wfthBylvB58Nci9", { "Follow-up": "", "Next follow-up": "", "Followed up by": "", "Followed up at": "" }, "AMA OS (Mark: Joseph wasn't enrolled)", "set", "Event ID");
+    await sql`insert into ama_os.cache (key, data, at) values ('fix_joseph_ratana_fu_1', ${sql.json({ done: true } as never)}, now()) on conflict (key) do nothing`;
+  }
   const name = "fix_kriz_poudel_1";
   if ((await sql`select 1 from ama_os.cache where key = ${name}`).length) return { done: true };
   const log: string[] = [];

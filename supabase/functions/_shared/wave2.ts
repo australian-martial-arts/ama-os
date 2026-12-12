@@ -22,7 +22,8 @@ export async function followupList(me: { name: string }, opt: { dry?: boolean } 
   const t = today(), { chaseOpps, trialNumbers } = await import("./ghl.ts");
   const [fu, enr, opps] = await Promise.all([rows("trial_followups", "Trial follow-up"), sql`select data from ama_os.mirror where source = 'Enrolments'`, chaseOpps().catch(() => [])]);
   const enrolled = new Set<string>(), enrNames = new Set<string>(), enrMobs = new Set<string>();
-  for (const r of enr) { const d = r.data as Row; const c = s(d["Contact ID"]); if (c) enrolled.add(c);
+  const enrKids: Record<string, Set<string>> = {}; // 12 Dec 2026 (Mark, Joseph Ratana): who on each contact enrolled, by first name
+  for (const r of enr) { const d = r.data as Row; const c = s(d["Contact ID"]); if (c) { enrolled.add(c); const fn = s(d["Student name"]).toLowerCase().trim().split(/\s+/)[0]; if (fn) (enrKids[c] ??= new Set()).add(fn); }
     const n = s(d["Student name"]).toLowerCase().replace(/\s+/g, " "); if (n) enrNames.add(n); const m = last9(d["Mobile"]); if (m.length === 9) enrMobs.add(m); }
   const stageBy: Record<string, string> = {}; for (const o of opps) stageBy[o.cid] = o.stage;
   const num = await trialNumbers(fu).catch(() => null);
@@ -35,7 +36,9 @@ export async function followupList(me: { name: string }, opt: { dry?: boolean } 
     const f = s(r["Follow-up"]), next = day(r["Next follow-up"]);
     if (!(!f || (next && next <= t && /call again|no answer/i.test(f)))) continue;
     const cid = s(r["Contact ID"]), st = stageBy[cid] ?? "";
-    if (enrolled.has(cid)) { close.push({ id, f: { "Follow-up": "Enrolled", "Next follow-up": "", "Followed up by": "auto", "Followed up at": stamp() } }); continue; }
+    const rowKids = s(r["Child"]).toLowerCase().split(/\s*(?:&|,| and )\s*/).map((x) => x.trim().split(/\s+/)[0]).filter(Boolean);
+    const sameKid = !enrKids[cid] || !rowKids.length || rowKids.some((k) => enrKids[cid].has(k)); // a parent trialling after their child joined stays open
+    if (enrolled.has(cid) && sameKid) { close.push({ id, f: { "Follow-up": "Enrolled", "Next follow-up": "", "Followed up by": "auto", "Followed up at": stamp() } }); continue; }
     if (/^recommendation sent/i.test(st)) { close.push({ id, f: { "Follow-up": "Recommendation sent", "Next follow-up": "", "Followed up by": "auto (now on Close the sale)", "Followed up at": stamp() } }); continue; }
     if (st && !/dnd|stop|contact list|nrn/i.test(st)) { close.push({ id, f: { "Follow-up": "Enrolled", "Next follow-up": "", "Followed up by": "auto (GHL: " + st + ")", "Followed up at": stamp() } }); continue; }
     const kids = s(r["Child"]).toLowerCase().split(/\s*(?:&|,| and )\s*/).map((x) => x.replace(/\s+/g, " ").trim()).filter(Boolean);

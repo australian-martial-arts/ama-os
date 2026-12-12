@@ -70,7 +70,7 @@ export async function mediaoptNative(): Promise<Row> {
   const fr = await freshness("Media opt-out"); if (fr == null || fr > 30) return { ok: false, error: "copy too old" };
   const rows = await tab("Media opt-out", "_row");
   const at = new Intl.DateTimeFormat("en-AU", { timeZone: TZ, day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true }).format(new Date(Number(meta.at))).replace(/ (am|pm)$/i, (m) => " " + m.trim().toUpperCase()).replace(",", ",");
-  return { ok: true, at, stats: meta.stats ?? {}, list: rows.filter((r) => s(r["Student"])).map((r) => ({ school: s(r["School"]), student: s(r["Student"]), age: r["Age"] ?? "", parent: s(r["Parent"]), groups: s(r["Groups"]), photo: s(r["Photo"]), since: s(r["Ticked on"]), form: s(r["Form"]) })), native: true };
+  return { ok: true, at, stats: meta.stats ?? {}, list: rows.filter((r) => s(r["Student"])).map((r) => ({ school: s(r["School"]), student: s(r["Student"]), age: r["Age"] ?? "", parent: s(r["Parent"]), groups: s(r["Groups"]), photo: s(r["Photo"]), since: (() => { const v = s(r["Ticked on"]), d = new Date(v); return v && !isNaN(d.getTime()) ? new Intl.DateTimeFormat("en-AU", { timeZone: TZ, day: "numeric", month: "short", year: "numeric" }).format(d) : v; })(), form: s(r["Form"]) })), native: true };
 }
 export async function retentionNative(): Promise<Row> { const r = J(await setting("retention")) as Row | null; return r && r.ok !== false && Object.keys(r).length ? { ...r, native: true } : { ok: false, error: "not here yet" }; }
 

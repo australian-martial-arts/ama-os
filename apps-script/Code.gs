@@ -4397,10 +4397,10 @@ function tcEnrolled_() {
 function tcFollowUps_() {
   const sh = tcSheet_(), last = sh.getLastRow(), C = tcCols_();
   const today = hubStartOfDay_(new Date()), enrolled = tcEnrolled_();
-  const items = [], reported = {}, stageBy = {}, enrNames = {}, enrMobs = {};
+  const items = [], reported = {}, stageBy = {}, enrNames = {}, enrMobs = {}, enrKids = {};
   try { chaseOpps_().forEach(function (o) { stageBy[o.cid] = o.stage; }); } catch (e) { Logger.log('tcFollowUps_ GHL: ' + e); }
   try { const en = hubRows_(SpreadsheetApp.openById(HOLD.sheetId), HUBDASH.enrolTab), nI = en.head.indexOf('Student name'), mI = en.head.indexOf('Mobile');
-    en.rows.forEach(function (r) { const n = String(r[nI] || '').toLowerCase().replace(/\s+/g, ' ').trim(); if (n) enrNames[n] = 1; const m = String(r[mI] || '').replace(/\D/g, '').slice(-9); if (m.length === 9) enrMobs[m] = 1; }); } catch (e) { }
+    en.rows.forEach(function (r) { const n = String(r[nI] || '').toLowerCase().replace(/\s+/g, ' ').trim(); if (n) enrNames[n] = 1; const ec = String(r[en.head.indexOf('Contact ID')] || '').trim(); if (ec && n) (enrKids[ec] = enrKids[ec] || {})[n.split(' ')[0]] = 1; const m = String(r[mI] || '').replace(/\D/g, '').slice(-9); if (m.length === 9) enrMobs[m] = 1; }); } catch (e) { }
   if (last >= 2) {
     const v = sh.getRange(2, 1, last - 1, TRIALCHECK.headers.length).getValues();
     v.forEach(function (r, i) {
@@ -4410,7 +4410,9 @@ function tcFollowUps_() {
       const open = !fu || (next && next <= today && /call again|no answer/i.test(fu));
       if (!open) return;
       const cid = String(r[C['Contact ID']] || '');
-      if (enrolled[cid]) { sh.getRange(i + 2, C['Follow-up'] + 1, 1, 4).setValues([['Enrolled', '', 'auto', new Date()]]); return; }
+      const rowKids = String(r[C['Child']] || '').toLowerCase().split(/\s*(?:&|,| and )\s*/).map(function (x) { return x.trim().split(/\s+/)[0]; }).filter(Boolean); // 12 Dec 2026 (Mark, Joseph Ratana): only when this trial's student joined
+      const sameKid = !enrKids[cid] || !rowKids.length || rowKids.some(function (k) { return enrKids[cid][k]; });
+      if (enrolled[cid] && sameKid) { sh.getRange(i + 2, C['Follow-up'] + 1, 1, 4).setValues([['Enrolled', '', 'auto', new Date()]]); return; }
       const st = stageBy[cid] || '';
       if (/^recommendation sent/i.test(st)) { sh.getRange(i + 2, C['Follow-up'] + 1, 1, 4).setValues([['Recommendation sent', '', 'auto (now on Close the sale)', new Date()]]); return; }
       if (st && !/dnd|stop|contact list|nrn/i.test(st)) { sh.getRange(i + 2, C['Follow-up'] + 1, 1, 4).setValues([['Enrolled', '', 'auto (GHL: ' + st + ')', new Date()]]); return; }
