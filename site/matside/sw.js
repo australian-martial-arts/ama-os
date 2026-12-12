@@ -2,7 +2,7 @@
 // - Pages always come from the network first (no HTTP cache), so a new version shows on the next open.
 // - Code files are content-hashed, so they can be cached safely.
 // - Push notifications and notification taps.
-const VERSION = 'f93c9dfe9c18';
+const VERSION = '69d41cb95ec8c879d002803f844bd5d51a682a45';
 const CACHE = 'matside-' + VERSION;
 const SCOPE = self.registration.scope;
 
