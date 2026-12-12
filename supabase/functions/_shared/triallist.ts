@@ -15,6 +15,7 @@ const OVERRIDES: Record<string, Record<string, string[]>> = { Marrickville: { Mo
 const CONFIG_PROMOS: Record<string, string> = { promo_1: "member gets free uniform on joining" }; // hub CONFIG.promos
 const CF = { trial_why: "WaejRkwZASyrAi1IViBR", trial_why_category: "x4bQocwMrMioke58tvOj", student_1: "8QGGhG1QgsH3ru76Xbfk", student_2: "BiDFU9Nl0hcpAvCxDjAV", student_count: "Pqc0EEkq5i0G973sSVdB" }; // hub cfPick_
 const s = (v: unknown) => String(v ?? "");
+const SHOW_PROGRESS = false; // promotion progress ("Week 1 of 4") on trial lines: off, as the hub sends today
 const ymd = (ms: number) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date(ms));
 const dow = (ms: number) => new Intl.DateTimeFormat("en-AU", { timeZone: TZ, weekday: "short" }).format(new Date(ms)).slice(0, 3);
 const mins = (hm: string) => { const m = /(\d{1,2}):(\d{2})/.exec(hm); return m ? +m[1] * 60 + +m[2] : 0; };
@@ -64,6 +65,7 @@ async function promoLabel(c: Contact | null, today: string, nowMs: number) { // 
         const dueAt = (h: { when: string }) => h.when === "first" || !h.when ? 1 : h.when === "last" ? p.len!.n : (+(s(h.when).match(/\d+/) ?? [0])[0] || 1);
         const now = p.hand.filter((h) => h.when !== "first" && dueAt(h) === no).map((h) => h.item.toLowerCase());
         if (no > 1) give = ""; extra = ". " + label + (now.length ? ". Today: " + now.join(" + ") : "");
+        if (!SHOW_PROGRESS) extra = ""; // 12 Dec 2026: the hub's text has never shown this part (its progress lookup fails quietly), so it stays off to match
       }
       return " [" + p.name.toUpperCase() + (paid ? ": " + paid : "") + (give ? ". " + give : "") + extra + "]";
     }

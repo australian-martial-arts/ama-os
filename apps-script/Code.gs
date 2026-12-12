@@ -7974,7 +7974,7 @@ function sdDue_(now, markSent) {
 }
 function sendDueTick() {
   const lock = LockService.getScriptLock(); if (!lock.tryLock(20000)) return;
-  try { const now = new Date(), due = sdDue_(now, true); if (due.length) { Logger.log('Due now: ' + due.map(function (d) { return d.loc + '@' + d.slot; }).join(', ')); runSends_(now, due, false); } try { trialMsgTick_(); } catch (e) { Logger.log('trialMsgTick_: ' + e); } try { stage3Tick_(); } catch (e) { Logger.log('stage3Tick_: ' + e); } try { stage4Tick_(); } catch (e) { Logger.log('stage4Tick_: ' + e); } try { stage6Tick_(); } catch (e) { Logger.log('stage6Tick_: ' + e); }
+  try { const now = new Date(), due = sdDue_(now, true); if (due.length && !amaosOwns_('triallist')) { /* 12 Dec 2026: AMA OS sends the trial list once it owns it */ Logger.log('Due now: ' + due.map(function (d) { return d.loc + '@' + d.slot; }).join(', ')); runSends_(now, due, false); } try { trialMsgTick_(); } catch (e) { Logger.log('trialMsgTick_: ' + e); } try { stage3Tick_(); } catch (e) { Logger.log('stage3Tick_: ' + e); } try { stage4Tick_(); } catch (e) { Logger.log('stage4Tick_: ' + e); } try { stage6Tick_(); } catch (e) { Logger.log('stage6Tick_: ' + e); }
     try { pvTick_(); } catch (e) { Logger.log('pvTick_: ' + e); }
     try { execTick_(); } catch (e) { Logger.log('execTick_: ' + e); }
     try { payTick_(); } catch (e) { Logger.log('payTick_: ' + e); }
