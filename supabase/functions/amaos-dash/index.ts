@@ -602,6 +602,12 @@ Deno.serve(async (req) => {
       }
       return json({ ok: false, error: "Unknown." });
     }
+    if (b.act === "myshift") { // 12 Dec 2026 (Tate): the staff home page: their shift today (or next) and what's happening on it (Mark and Tate first)
+      if (!(HUB_PREVIEW.includes(me.first) || can(me, "s.myshift"))) return json({ ok: true, off: true });
+      const u = await getUser(req.headers.get("authorization") ?? "");
+      const H = await import("../_shared/shifthome.ts");
+      return json(await H.shiftHome(me, u?.id ?? null));
+    }
     if (b.act === "mslink") { // 12 Dec 2026 (Tate): Matside inside AMA OS. Accepts the signed-in person's Matside invite with their AMA OS
       // sign-in (Matside profile matched to their AMA OS staff record by email, then mobile), so they never sign in to Matside separately.
       // Only a profile not yet linked to a sign-in is linked; ama_ms.ms_link (owner function) does it, as AMA OS can't touch rs_* itself.
