@@ -12953,7 +12953,7 @@ function execEmail_(who, b) {
 }
 
 function execTick_() {
-  if (!EXEC.send) return;
+  if (!EXEC.send || amaosOwns_('execremind')) return; // 12 Dec 2026: AMA OS sends it once it owns it
   const tz = CONFIG.timezone, now = new Date(); if (Utilities.formatDate(now, tz, 'u') !== '1') return;
   const hr = Number(Utilities.formatDate(now, tz, 'H')); if (hr < 9 || hr >= 11) return;
   const P = PropertiesService.getScriptProperties(), key = 'exec_sms_' + Utilities.formatDate(now, tz, 'yyyy-MM-dd'); if (P.getProperty(key)) return;

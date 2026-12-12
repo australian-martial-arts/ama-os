@@ -225,7 +225,7 @@ Reply with ONLY a JSON object:
 }
 
 /** Monday morning: a push to anyone in the meeting whose update isn't written yet. Off until Mark OKs the wording (records what it would send). */
-export const REMIND = { on: false, title: "Executive meeting at 12pm", body: "Your update for today's executive meeting isn't in yet. Add it in AMA OS before 12pm so everyone can read it first." };
+export const REMIND = { title: "Executive meeting at 12pm", body: "Your update for today's executive meeting isn't in yet. Please add it in AMA OS before 11:30 so everyone can read it first." }; // 12 Dec 2026: sent once AMA OS owns exec_remind (Automations)
 export async function meetingRemindTick(notesFor: (m: string) => Promise<Row[]>) {
   const now = new Date(), p = Object.fromEntries(new Intl.DateTimeFormat("en-AU", { timeZone: TZ, weekday: "short", hour: "numeric", hour12: false }).formatToParts(now).map((x) => [x.type, x.value]));
   if (p.weekday !== "Mon" || Number(p.hour) % 24 !== 9) return null;
@@ -234,7 +234,11 @@ export async function meetingRemindTick(notesFor: (m: string) => Promise<Row[]>)
   const notes = await notesFor(m), have = new Set(notes.filter((n) => s(n.text).trim()).map((n) => s(n.section)));
   const to = FIRSTS.filter((f) => !have.has("person:" + f));
   let res: unknown = { off: true };
-  if (REMIND.on && to.length) { const P = await import("./push.ts"); res = await P.notify(to, { title: REMIND.title, body: REMIND.body, url: "/#/exec", tag: "exec-remind" }); }
-  await sql`insert into ama_os.cache (key, data, at) values (${k}, ${sql.json({ to, on: REMIND.on, res } as never)}, now()) on conflict (key) do nothing`;
+  const { canSend } = await import("./amaos.ts"), on = await canSend("exec_remind");
+  if (on && to.length) { const P = await import("./push.ts"), { sendSms, staffMobile } = await import("./send.ts");
+    res = await P.notify(to, { title: REMIND.title, body: REMIND.body, url: "/#/exec", tag: "exec-remind" }).catch(() => ({ sent: [] as string[] }));
+    const got = new Set((((res as { sent?: string[] }).sent) ?? []).map((x) => x.toLowerCase()));
+    for (const f of to) if (!got.has(f)) { const mob = await staffMobile(f); if (mob) await sendSms(mob, REMIND.body + " https://ama-os.train-ama.com/#/exec").catch(() => ""); } }
+  await sql`insert into ama_os.cache (key, data, at) values (${k}, ${sql.json({ to, on, res } as never)}, now()) on conflict (key) do nothing`;
   return to;
 }
