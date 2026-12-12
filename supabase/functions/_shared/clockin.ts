@@ -460,8 +460,8 @@ export async function textTime(name: string): Promise<number> {
 
 /** 12 Dec 2026 (Mark: "link to our new version of Deputy so swaps are accounted for live"): who is rostered at a school on a day (and,
  *  given a time, on at that time), from Matside when it's the live roster, else Deputy. First names, read fresh (swaps show at once). */
-export async function rosteredAt(school: string, ymdDay: string, hm?: string): Promise<string[]> {
-  const a = await clockApp(), m = await meta();
+export async function rosteredAt(school: string, ymdDay: string, hm?: string, force?: App): Promise<string[]> {
+  const a = force ?? await clockApp(), m = force === "matside" ? await msMeta() : force === "deputy" ? await depMeta() as Meta : await meta();
   const ro = a === "matside" ? ((await msJ(sql`select ama_ms.ms_today(${ymdDay}::date) as j`) as { ro?: Record<string, unknown>[] })?.ro ?? [])
     : await depQuery("Roster", { s1: { field: "Date", type: "eq", data: ymdDay } });
   const unitSchool: Record<string, string> = {}; m.units.forEach((u) => { unitSchool[String(u.id)] = u.school; });
