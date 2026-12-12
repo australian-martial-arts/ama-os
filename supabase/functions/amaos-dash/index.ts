@@ -277,7 +277,10 @@ async function dash(money: boolean) {
   const needs = { holds: holdsToAction(holds).length, cancels: cancelsToAction(cx).length, newmem: newMemberCalls(enr, nm, holds, cx, await src("Later starts")).length, absent: A ? A.absreply + A.absent : null, absreply: A ? A.absreply : null };
   const week = {
     from: wk7, to: today,
-    joined: nm.filter((r) => { const d = ymd(r["Start date"], today); return d >= wk7 && d <= today; }).length,
+    joined: await (async () => { /* 12 Dec 2026 (Mark): the same joins as the management dashboard (students enrolled in the last 7 days), counted the moment the joining form is signed */
+      const LJ = await import("../_shared/livejoins.ts"); const seen = new Set<string>(); let n = 0;
+      for (const r of enr) { const d = ymd(r["Enrolled date"], today); if (!d || d < wk7 || d > today || /\btest\b/i.test(String(r["Student name"] ?? ""))) continue; const k = String(r["Mobile"] ?? "").replace(/\D/g, "").slice(-9) + "|" + String(r["Student name"] ?? "").toLowerCase().trim().split(/\s+/)[0]; if (seen.has(k)) continue; seen.add(k); n++; }
+      const since = new Date(wk7 + "T00:00:00+11:00").getTime(); for (const j of await LJ.liveJoins(enr, 10).catch(() => [])) if (j.at >= since) n++; return n; })(),
     cancelled: cx.filter((r) => { const d = ymd(r["Logged at"], today); return d >= wk7 && d <= today; }).length,
     holds: holds.filter((r) => { const d = ymd(r["Logged at"], today); return d >= wk7 && d <= today; }).length,
     members: efc.length,
@@ -417,7 +420,8 @@ async function refresh(what: string, school: string) {
   if (what === "trials") {
     if (!(await ghlConnected())) return { skipped: true };
     const fuRows = await src("Trial follow-up"), enr = await src("Enrolments"), tb = await src("Hub trial bookings");
-    const trials = await trialsFromGhl({ followup: fuRows, bookings: tb, enrolledCids: new Set(enr.map((r) => String(r["Contact ID"] ?? "").trim()).filter(Boolean)) });
+    const LJ = await import("../_shared/livejoins.ts"), ja = await LJ.joinedAt(enr).catch(() => ({} as Record<string, number>));
+    const trials = await trialsFromGhl({ followup: fuRows, bookings: tb, enrolledCids: new Set([...enr.map((r) => String(r["Contact ID"] ?? "").trim()), ...Object.keys(ja)].filter(Boolean)), joinedAt: ja });
     await sql`insert into ama_os.cache (key, data, at) values ('trials_live', ${sql.json({ trials } as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`;
     // 8 Dec 2026: keep My Day's copies of the three GHL lists fresh (one after another, 7am to 9pm), so My Day itself only reads
     const h = Number(AU({ timeZone: "Australia/Sydney", hour: "numeric", hourCycle: "h23" }).format(new Date())), md: Record<string, unknown> = {};

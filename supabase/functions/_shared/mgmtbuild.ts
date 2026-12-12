@@ -52,6 +52,7 @@ export async function mgmtNative(weekKey?: string) {
       heard: s(r["How they heard about AMA"]) || "Not recorded", rec: s(r["Recommended by"]) || "Not recorded", cid: s(r["Contact ID"]), prog: s(r["Program"]),
       nm: s(r["Student name"]).toLowerCase().split(/\s+/)[0], full: s(r["Package"]) ? 1 : 0 });
   });
+  try { const L = await import("./livejoins.ts"); for (const j of await L.liveJoins(await tab("Enrolments", "_row"))) en.push({ d: j.at, loc: j.loc, pkg: "Not recorded", rate: 0, promo: "None", m9: j.m9, heard: j.heard || "Not recorded", rec: "Not recorded", cid: j.cid, prog: "", nm: j.nm, full: 0 }); } catch (_) { /* the Enrolments tab alone, as before */ } // 12 Dec 2026: joins count the moment the joining form is signed
   { const seen: Record<string, 1> = {}, keep: En[] = []; // hub mgmtEnrolDedupe_
     en.slice().sort((a, b) => (b.full - a.full) || (a.d - b.d)).forEach((e) => { const k = e.m9 && e.nm ? e.m9 + "|" + e.nm : ""; if (k && seen[k]) return; if (k) seen[k] = 1; keep.push(e); });
     en.length = 0; en.push(...keep); }

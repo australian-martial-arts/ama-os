@@ -1307,6 +1307,9 @@
     }
 
     /* ---------- Home (Needs you now, This week, Today's trials) and the management dashboard ---------- */
+    /* 12 Dec 2026 (Mark): "Enrolled 3 Dec" when the family joined before today (counted in that week), "Joined today" when it's new */
+    function stLabel(t) { if (t.status !== 'Enrolled' || !t.joinedAt) return t.status; var d = new Date(t.joinedAt), ymdS = function (x) { return x.toLocaleDateString('en-CA', { timeZone: 'Australia/Sydney' }); };
+      return ymdS(d) === ymdS(new Date()) ? 'Joined today' : 'Enrolled ' + d.toLocaleDateString('en-AU', { timeZone: 'Australia/Sydney', day: 'numeric', month: 'short' }); }
     /* Instant open: show the last copy straight away (8 Dec 2026: kept on this device for the person signed in, up to 14 hours, so a new tab
        or the first open of the day is instant too), then update when the new one arrives, only redrawing if something changed. */
     function loadDash() {
@@ -1375,7 +1378,7 @@
         if (t.promo) pill += '<span class="tpill">Promotion</span>';
         var canChk = DJ.me && DJ.me.check && past && !t.walkin && !t.promo && String(t.id).charAt(0) !== 'W'; // the hub's after-trial check has no promotion families
         h += '<div class="trial"><div class="t">' + esc(t.time) + '</div><div class="w"><b><a href="#" class="tfam" data-fam="' + esc(t.mob && String(t.mob).length === 9 ? '0' + t.mob : t.cid ? 'c:' + t.cid : 'n:' + String(t.kidsFull || t.who || '').split(' & ')[0]) + '" title="Open their family page" style="color:inherit">' + esc(t.who) + '</a>' + num + pill + '</b><span>' + esc(t.walkin && /^Walk-in/.test(t.cls) ? 'Recommendation only, no trial booked' : t.cls) + ' · ' + esc(t.loc) + '</span></div>' +
-          '<div class="tright">' + (t.status ? '<div class="st ' + (ST[t.status] || '') + '">' + esc(t.status) + '</div>' : '') +
+          '<div class="tright">' + (t.status ? '<div class="st ' + (ST[t.status] || '') + '">' + esc(stLabel(t)) + '</div>' : '') +
           (canChk ? '<button type="button" class="chip tchk" data-chk="' + esc(t.id) + '">' + (t.att ? 'Edit check' : 'Check') + '</button>' : '') + (DJ.me && DJ.me.hub && !t.walkin && String(t.id).charAt(0) !== 'W' ? '<button type="button" class="chip" data-tm="' + esc(t.id) + '">Actions</button>' : '') + '</div></div>' +
           (canChk && chkOpen === t.id ? chkForm(t) : '') + (TMV.open === t.id ? trialPanel(t) : '');
       });
