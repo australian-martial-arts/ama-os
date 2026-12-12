@@ -138,6 +138,7 @@ export async function mywork(me: { name: string; first: string; hubRole: string 
     }
     if (acc.all) { const n = it.filter((i) => STOCK_LOCS.some((l) => !i.counted[l])).length; if (n) add({ area: "Front desk", stage: "Stock count needed", who: n + " item" + (n === 1 ? "" : "s"), why: "These have no count yet at Marrickville or Sydenham. Open Shop and stock, pick the location and tap Count.", days: 0, verb: "Open", href: "#stock" }); }
   });
+  await step("refrewards", async () => { const RR = await import("./refreward.ts"); (await RR.forMyWork(first)).forEach(add); }); // 12 Dec 2026: referral gift cards (owner and the school's head instructor)
   let appr: Row[] = [];
   await step("approvals", async () => { appr = await deps.approvals(); });
   appr.forEach((a) => add({ area: a.area === "Cover" || a.area === "Leave" ? "Team" : "Members", stage: "Waiting on you: " + s(a.area).toLowerCase(), who: a.title, why: s(a.detail).slice(0, 160), days: Number(a.age) || 0, approval: true }));

@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Your thank-you gift | Australian Martial Arts Academy</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<!-- 12 Dec 2026 (Mark): the referral thank-you page. The link in the text carries a one-off token for that referral.
+     The member confirms the class where they'll get their $50 VISA gift card, picks another, or tells us none suit. Talks to amaos-thanks only. -->
+<style>
+:root{--g:#00563A;--g2:#007C52;--g3:#003d29;--y:#FAEC1E;--ink:#10241b;--mut:#5a6b62;--line:#dfe8e2;--mint:#E4F1E8;--red:#b3261e}
+*{box-sizing:border-box}
+body{margin:0;font-family:Poppins,system-ui,-apple-system,Segoe UI,sans-serif;color:var(--ink);background:#f6f8f6;-webkit-font-smoothing:antialiased;line-height:1.55}
+header{background:linear-gradient(160deg,var(--g) 0%,var(--g3) 100%);color:#fff}
+header .in{max-width:720px;margin:0 auto;padding:18px 16px;display:flex;align-items:center;gap:12px}
+header img{width:40px;height:auto;background:#fff;border-radius:8px;padding:3px}
+header b{display:block;font-size:15px;line-height:1.2}header span{font-size:13px;color:#cfe5d8}
+main{max-width:720px;margin:0 auto;padding:20px 16px 48px}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:20px;margin:0 0 16px}
+h1{font-size:22px;margin:0 0 4px;color:var(--g)}.sub{color:var(--mut);margin:0 0 6px;font-size:14px}
+table{width:100%;border-collapse:collapse}td{padding:9px 4px;border-bottom:1px solid var(--line);vertical-align:top;font-size:15px}td.k{color:var(--mut);width:40%}
+.terms{background:var(--mint);border-radius:12px;padding:14px;font-size:14px}
+label.ck{display:flex;gap:10px;align-items:flex-start;font-size:15px;margin:14px 0}label.ck input{width:22px;height:22px;margin-top:2px;flex:none}
+.f{display:block;font-weight:600;font-size:14px;margin:12px 0 6px}
+input.t{width:100%;font:inherit;font-size:16px;padding:12px;border:1px solid #c9d6ce;border-radius:10px}
+.pad{position:relative;border:1px dashed #9db3a6;border-radius:12px;background:#fff;touch-action:none}
+canvas{display:block;width:100%;height:180px;border-radius:12px}
+.clear{position:absolute;right:8px;top:8px;background:#eef3ef;border:0;border-radius:999px;padding:5px 12px;font:600 13px Poppins,sans-serif;cursor:pointer}
+.hint{color:var(--mut);font-size:13px;margin:6px 0 0}
+.btn{display:block;width:100%;border:0;border-radius:999px;padding:15px;font:700 17px Poppins,sans-serif;background:var(--g);color:#fff;cursor:pointer;margin-top:16px}
+.btn:disabled{opacity:.55;cursor:default}
+.err{color:var(--red);font-weight:600;margin:10px 0 0;min-height:1em}
+.done{text-align:center}.done .tick{font-size:44px;color:var(--g2);line-height:1}
+.muted{color:var(--mut);font-size:14px}
+
+.opt{display:flex;gap:12px;align-items:center;width:100%;text-align:left;background:#fff;border:1px solid var(--line);border-radius:12px;padding:13px 14px;margin:8px 0;font:500 15px Poppins,sans-serif;color:var(--ink);cursor:pointer}
+.opt:hover{border-color:var(--g2)}.opt .dot{width:20px;height:20px;border-radius:50%;border:2px solid #9db3a6;flex:none}
+.opt.on{border-color:var(--g);background:var(--mint)}.opt.on .dot{border-color:var(--g);background:radial-gradient(var(--g) 45%,transparent 50%)}
+.gift{display:flex;gap:14px;align-items:center;background:var(--mint);border-radius:14px;padding:14px;margin:12px 0}
+.gift .ic{font-size:30px;line-height:1}.big{font-size:18px;font-weight:700;color:var(--g)}
+.link{background:none;border:0;color:var(--g2);font:600 15px Poppins,sans-serif;cursor:pointer;padding:10px 0;text-decoration:underline}
+textarea{width:100%;font:inherit;font-size:16px;padding:12px;border:1px solid #c9d6ce;border-radius:10px;min-height:90px}
+</style>
+</head>
+<body>
+<header><div class="in"><img src="https://www.australianmartialarts.com.au/wp-content/uploads/2019/12/logo1-273x300.png" alt="AMA"><div><b>Australian Martial Arts Academy</b><span>Thank you for your referral</span></div></div></header>
+<main id="app"><div class="card"><p class="muted">Loading...</p></div></main>
+<script src="/config.js"></script>
+<script>
+(function () {
+  var CFG = window.AMAOS_CONFIG || {}, URL_ = (CFG.supabaseUrl || '') + '/functions/v1/amaos-thanks';
+  var t = (location.hash || '').replace(/^#/, '').replace(/[^0-9a-f]/g, ''), app = document.getElementById('app');
+  var esc = function (x) { return String(x == null ? '' : x).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  var call = function (b) { b.t = t; return fetch(URL_, { method: 'POST', headers: { 'content-type': 'application/json', apikey: CFG.supabaseAnonKey || '', Authorization: 'Bearer ' + (CFG.supabaseAnonKey || '') }, body: JSON.stringify(b) })
+    .then(function (r) { return r.json(); }).catch(function () { return { ok: false, error: 'We could not reach AMA. Please check your connection and try again.' }; }); };
+  var card = function (h) { app.innerHTML = '<div class="card">' + h + '</div>'; };
+  var done = function (h) { card('<div class="done"><div class="tick">&#10003;</div>' + h + '</div>'); };
+  var gift = '<div class="gift"><div class="ic">&#127873;</div><div><div class="big">$50 VISA gift card</div><div class="muted">Our thank-you, presented in class by your instructor.</div></div></div>';
+  function show(d) {
+    if (!d.ok) { card('<p class="err">' + esc(d.error || 'Something went wrong.') + '</p>'); return; }
+    var hi = 'Thank you' + (d.first ? ', ' + esc(d.first) : '') + '!';
+    if (d.done) { done('<h1>' + hi + '</h1><p class="sub">Your thank-you has been presented. Thank you for helping us build a great community.</p>'); return; }
+    if (d.booked) { done('<h1>You\'re all set</h1><p class="sub">We\'ll present your $50 VISA gift card at <b>' + esc(d.booked.label) + '</b>.</p><p class="muted">Need to change it? Reply to our text or call us on 02 9569 1943.</p>'); return; }
+    var o = d.options || [], pick = o.length ? o[0].id : '';
+    var h = '<h1>' + hi + '</h1><p class="sub">Thank you so much for referring ' + esc(d.students || 'a new family') + ' to Australian Martial Arts.</p>' + gift;
+    if (o.length) {
+      h += '<p class="f">We\'d love to present it at:</p><div id="opts"></div><button class="btn" id="go">Confirm this class</button>' +
+        '<button class="link" id="other">None of these work for us</button><p class="err" id="err"></p>';
+    } else {
+      h += '<p class="sub">Tell us which day and time suits you, and we\'ll present it at that class.</p><textarea id="note" placeholder="e.g. Saturdays at 9am, Marrickville"></textarea><button class="btn" id="send">Send</button><p class="err" id="err"></p>';
+    }
+    card(h);
+    var draw = function () { var box = document.getElementById('opts'); if (!box) return;
+      box.innerHTML = o.map(function (x, i) { return '<button type="button" class="opt' + (x.id === pick ? ' on' : '') + '" data-id="' + esc(x.id) + '"><span class="dot"></span><span>' + esc(x.label) + (i === 0 ? ' <span class="muted">(suggested)</span>' : '') + '</span></button>'; }).join('');
+      Array.prototype.forEach.call(box.querySelectorAll('.opt'), function (b) { b.onclick = function () { pick = b.getAttribute('data-id'); draw(); }; });
+      var go = document.getElementById('go'); if (go) go.textContent = pick === o[0].id ? 'Confirm this class' : 'Book this class instead'; };
+    draw();
+    var err = function (m) { var e = document.getElementById('err'); if (e) e.textContent = m || ''; };
+    var go = document.getElementById('go'); if (go) go.onclick = function () { go.disabled = true; err('');
+      call({ act: 'book', pick: pick }).then(function (r) { if (!r.ok) { go.disabled = false; err(r.error); return; } done('<h1>You\'re all set!</h1><p class="sub">We\'ll present your $50 VISA gift card at <b>' + esc(r.label) + '</b>. See you on the mat!</p>'); }); };
+    var other = document.getElementById('other'); if (other) other.onclick = function () {
+      card('<h1>No problem</h1><p class="sub">Which day and time suits you? We\'ll be in touch to lock it in.</p><textarea id="note" placeholder="e.g. Saturdays at 9am, Marrickville"></textarea><button class="btn" id="send">Send</button><button class="link" id="back">Back to the classes</button><p class="err" id="err"></p>');
+      document.getElementById('back').onclick = function () { show(d); }; wireSend(); };
+    wireSend();
+    function wireSend() { var sb = document.getElementById('send'); if (!sb) return; sb.onclick = function () { sb.disabled = true;
+      call({ act: 'other', note: (document.getElementById('note') || {}).value || '' }).then(function (r) { if (!r.ok) { sb.disabled = false; var e = document.getElementById('err'); if (e) e.textContent = r.error; return; }
+        done('<h1>Thank you!</h1><p class="sub">Our team will contact you to arrange the best class to present your gift card.</p>'); }); }; }
+  }
+  if (!/^[0-9a-f]{32}$/.test(t)) { card('<p class="err">This link isn\'t right. Please call us on 02 9569 1943.</p>'); return; }
+  call({}).then(show);
+})();
+</script>
+</body>
+</html>

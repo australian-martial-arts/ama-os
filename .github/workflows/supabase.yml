@@ -46,6 +46,6 @@ jobs:
           done
           for d in supabase/functions/amaos-*/; do
             n=$(basename "$d"); echo "deploy $n"
-            flags=""; case "$n" in amaos-sync|amaos-oath|amaos-photos|amaos-conn|amaos-camphelp|amaos-checkin|amaos-member|amaos-sign|amaos-join|amaos-signin|amaos-pin) flags="--no-verify-jwt";; esac   # called by the hub with its sync key, not a sign-in
+            flags=""; case "$n" in amaos-sync|amaos-oath|amaos-photos|amaos-conn|amaos-camphelp|amaos-checkin|amaos-member|amaos-sign|amaos-join|amaos-signin|amaos-pin|amaos-thanks) flags="--no-verify-jwt";; esac   # called by the hub with its sync key, not a sign-in
             supabase functions deploy "$n" --project-ref "$SUPABASE_PROJECT_REF" --use-api $flags
           done
