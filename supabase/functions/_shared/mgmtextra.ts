@@ -23,5 +23,30 @@ export async function mgmtExtraNative(): Promise<Row> {
       out[t][st] = (out[t][st] || 0) + 1; out[t].total = (out[t].total || 0) + 1;
       const at = new Date(s(r["Received at"])).getTime(); if (st === "received" && s(r["Received at"]) && !isNaN(at) && now - at > 86400000) out[t].overdue = (out[t].overdue || 0) + 1; }
     o.req = out; }
+  try { const t = await teamNative(); if (t) o.team = t; } catch (e) { o.teamErr = String(e); }
   return o;
+}
+
+// Team activity, last 7 days (hub actKind_/actScore_ over the Activity log, which the hub sends: its newest 4000 rows every 15 minutes)
+function actKind(a: string) {
+  if (/not saved/i.test(a)) return "none";
+  if (/no answer|left a message/i.test(a)) return "attempt";
+  if (/enrolled|joining now|recommendation sent|trial booked|return class booked|second class confirmed|saved - family stayed|came back to class|reward booked/i.test(a)) return "win";
+  if (/^call:|absentee call|trial follow-up|trial confirmed|new member call|member thanked|enquiry marked replied|already joined|not going ahead|concern raised|did not come/i.test(a)) return "reached";
+  return "admin";
+}
+export async function teamNative(): Promise<Row[] | null> {
+  const rows = await tab("Activity log", "_none"); if (!rows.length) return null;
+  const day = (t: number) => new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(new Date(t));
+  const now = Date.now(), days = new Set(Array.from({ length: 7 }, (_, i) => day(now - i * 864e5)));
+  const agg: Record<string, Row> = {}, seen: Record<string, Set<string>> = {};
+  for (const r of rows) {
+    const t = new Date(s(r["When"])).getTime(); if (!s(r["When"]) || isNaN(t)) continue; const d = day(t); if (!days.has(d)) continue;
+    const act = s(r["Action"]); if (act === "Signed in") continue; const k = actKind(act); if (k === "none") continue;
+    const n = s(r["Staff"]), a = agg[n] ??= { name: n, calls: 0, reached: 0, wins: 0, admin: 0, days: 0 };
+    if (k === "admin") a.admin++; else { a.calls++; if (k !== "attempt") a.reached++; if (k === "win") a.wins++; }
+    (seen[n] ??= new Set()).add(d);
+  }
+  for (const n of Object.keys(agg)) agg[n].days = seen[n].size;
+  return Object.values(agg).filter((a) => a.calls || a.admin).sort((a, b) => b.calls - a.calls);
 }

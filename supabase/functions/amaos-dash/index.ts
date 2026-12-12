@@ -953,7 +953,7 @@ Deno.serve(async (req) => {
         const hubItems = async () => ((await hubCall(me.name, String(me.login ?? ""), { kind: "approvals" })).items ?? []) as Record<string, unknown>[];
         if (k === "mgmtextra") { // 12 Dec 2026: Money waiting right now and requests, AMA OS vs the hub (hub asked fresh)
           const X = await import("../_shared/mgmtextra.ts"), [os, hub] = await Promise.all([X.mgmtExtraNative(), hubCall(me.name, String(me.login ?? ""), { kind: "mgmtextra", fresh: true })]) as [Record<string, any>, Record<string, any>];
-          const out: Record<string, unknown> = {}; for (const n of ["close", "absent", "newmem", "holds", "req"]) out[n] = JSON.stringify(os[n]) === JSON.stringify(hub[n]) ? "same" : { os: os[n], hub: hub[n] };
+          const out: Record<string, unknown> = {}; for (const n of ["close", "absent", "newmem", "holds", "req", "team"]) out[n] = JSON.stringify(os[n]) === JSON.stringify(hub[n]) ? "same" : { os: os[n], hub: hub[n] };
           return json({ ok: true, ...out, errs: { close: os.closeErr, absent: os.absentErr, newmem: os.newmemErr, holds: os.holdsErr } });
         }
         if (k === "mgmtpeople") { // 10 Dec 2026: the management names lists, AMA OS vs the hub, same period
@@ -1317,7 +1317,7 @@ Deno.serve(async (req) => {
         const X = await import("../_shared/mgmtextra.ts"), G = await import("../_shared/ghl.ts");
         const [nat, hub] = await Promise.all([(body.fresh ? X.mgmtExtraNative() : G.cached("mgmtextra_native_v1", 300, () => X.mgmtExtraNative())).catch(() => null), hubCall(me.name, String(me.login ?? ""), { kind: "mgmtextra", fresh: !!body.fresh })]) as [Record<string, any> | null, Record<string, any>];
         if (!hub || !hub.ok || !nat) return json(hub);
-        const o: Record<string, any> = { ...hub, native: true }; for (const n of ["close", "absent", "newmem", "holds", "req"]) if (nat[n]) o[n] = nat[n];
+        const o: Record<string, any> = { ...hub, native: true }; for (const n of ["close", "absent", "newmem", "holds", "req", "team"]) if (nat[n]) o[n] = nat[n];
         return json(o);
       }
       if ((kind === "check" || kind === "checksave") && (HUB_PREVIEW.includes(me.first) || !!PROGRAM_ONLY[me.first] || can(me, "mgmt") || me.role === "owner")) { // 11 Dec 2026: managers and owners too (Mark)
