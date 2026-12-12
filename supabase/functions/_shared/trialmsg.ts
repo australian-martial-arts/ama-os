@@ -17,8 +17,9 @@ const time = (ms: number) => { const p = Object.fromEntries(new Intl.DateTimeFor
   const h = Number(p.hour) % 24; return ((h % 12) || 12) + ":" + p.minute + (h < 12 ? "am" : "pm"); }; // hub trialMsgTime_ 'h:mma' lower case (keeps :00)
 const titleKids = (t: string) => { const m = /^(.+?) - .+ trial$/i.exec(s(t).trim()); return m ? m[1].split(" & ").map((x) => x.trim()).filter(Boolean) : []; };
 
+// 12 Dec 2026 (Mark): "are booked" for two or more children (the hub said "is")
 export const bookedSms = (first: string, kids: string, loc: string, t: number) =>
-  "Hi " + (first || "there") + ", " + (kids ? kids + " is" : "you're") + " booked for a free trial at AMA " + loc + " on " + day(t) + " at " + time(t) + ". We'll email what to bring. Invite a friend and you'll both get $50 off sign up! Any questions, just reply.";
+  "Hi " + (first || "there") + ", " + (kids ? kids + (/ and /.test(kids) ? " are" : " is") : "you're") + " booked for a free trial at AMA " + loc + " on " + day(t) + " at " + time(t) + ". We'll email what to bring. Invite a friend and you'll both get $50 off sign up! Any questions, just reply.";
 export const twoHourSms = (first: string, kids: string, loc: string, t: number) =>
   "Hi " + (first || "there") + ", looking forward to meeting " + (kids || "you") + " at " + time(t) + " today. Please arrive 10 minutes early so we can say hello. AMA " + loc;
 export const emailSubject = (kids: string, t: number) => "You're booked: " + (kids ? kids + "'s trial" : "your trial") + " on " + fmt(t, { weekday: "long" });
