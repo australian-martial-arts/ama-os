@@ -1,5 +1,5 @@
 // 12 Dec 2026 (Mark: "we need to get all 80 over to the OS"): read-only report screens done by AMA OS itself, from the tabs the hub sends.
-import { tab } from "./wave1.ts";
+import { tab, freshness } from "./wave1.ts";
 type Row = Record<string, unknown>;
 const s = (v: unknown) => String(v ?? "");
 const TZ = "Australia/Sydney";
@@ -33,6 +33,7 @@ const J = (t: string) => { try { return JSON.parse(t); } catch (_) { return null
 const cut10 = (v: unknown) => s(v) ? s(v).slice(0, 10) : "";
 export async function efcLiveNative(): Promise<Row> {
   const S = J(await setting("efc_summaries")); if (!S) return { ok: false, error: "not here yet" };
+  const fr = await freshness("EFC live"); if (fr == null || fr > 30) return { ok: false, error: "copy too old" }; // 12 Dec 2026: only a copy from the last 30 minutes
   const rows = await tab("EFC live", "_row"); if (!rows.length) return { ok: false, error: "not here yet" };
   const flagged = rows.filter((r) => s(r["Flags"])).map((r) => ({ school: r["School"] ?? "", name: r["Student"] ?? "", parent: r["Parent"] ?? "", mobile: s(r["Mobile"]), groups: r["Groups"] ?? "", last: cut10(r["Last attended"]), days: r["Days since"] ?? "", next: cut10(r["Next invoice"]), overdue: r["Overdue"] ?? "", flags: r["Flags"] ?? "" }));
   const dn = (x: Row) => x.days === "" || x.days == null ? 9999 : Number(x.days);
@@ -41,6 +42,7 @@ export async function efcLiveNative(): Promise<Row> {
 }
 export async function efcChecksNative(first: string): Promise<Row> {
   const S = J(await setting("efc_summaries")); if (!S) return { ok: false, error: "not here yet" };
+  const fr = await freshness("EFC checks"); if (fr == null || fr > 30) return { ok: false, error: "copy too old" };
   let sum = J(s(S.checks)) as Row | null; const rows = await tab("EFC checks", "_row");
   let list = rows.map((r) => ({ type: r["Type"] ?? "", school: r["School"] ?? "", family: r["Family"] ?? "", mobile: s(r["Mobile"]), ref: r["Hub ref"] ?? "", dates: r["Hub dates"] ?? "", members: r["EFC members"] ?? "", billing: r["EFC billing"] ?? "", result: r["Result"] ?? "", problem: r["Problem"] ?? "", would: r["Would do in EFC"] ?? "" }));
   if (!["mark", "sarah", "hakan", "ridvan"].includes(first)) { list = list.filter((x) => x.type !== "Overdue"); if (sum) { sum = { ...sum }; delete sum.Overdue; } } // overdue money: Mark, Sarah, Hakan and Ridvan only
@@ -49,6 +51,7 @@ export async function efcChecksNative(first: string): Promise<Row> {
 export async function mediaoptNative(): Promise<Row> {
   const S = J(await setting("efc_summaries")); const meta = S ? (J(s(S.media)) ?? {}) as Row : null;
   if (!meta || !meta.at || Date.now() - Number(meta.at) > 6 * 36e5) return { ok: false, error: "stale" }; // the hub refreshes it when it's over 6 hours old
+  const fr = await freshness("Media opt-out"); if (fr == null || fr > 30) return { ok: false, error: "copy too old" };
   const rows = await tab("Media opt-out", "_row");
   const at = new Intl.DateTimeFormat("en-AU", { timeZone: TZ, day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true }).format(new Date(Number(meta.at))).replace(/ (am|pm)$/i, (m) => " " + m.trim().toUpperCase()).replace(",", ",");
   return { ok: true, at, stats: meta.stats ?? {}, list: rows.filter((r) => s(r["Student"])).map((r) => ({ school: s(r["School"]), student: s(r["Student"]), age: r["Age"] ?? "", parent: s(r["Parent"]), groups: s(r["Groups"]), photo: s(r["Photo"]), since: s(r["Ticked on"]), form: s(r["Form"]) })), native: true };
