@@ -1318,6 +1318,19 @@ Deno.serve(async (req) => {
       // 12 Dec 2026 (Mark: "this is very slow to load"): the management dashboard opens at once from this person's last copy of each part
       // (numbers, money waiting, holiday camp, grading pace, Christmas roster). A copy older than its limit is rebuilt in the background and
       // the next open shows it; Refresh (fresh: true) always rebuilds. The rebuild asks this same function with the person's own sign-in.
+      if (kind === "stucard") { // 12 Dec 2026 (Mark: "6 seconds"): the student record from AMA OS's own copies, at once; the hub-only tabs come from its record, kept an hour
+        const SC = await import("../_shared/stucard.ts");
+        if (SC.VIEW.includes(me.first) || me.role === "owner") {
+          const nm = String(body.name ?? ""), nat = await SC.stuCardNative(nm, SC.NOMONEY.includes(me.first), String(body.school ?? "")).catch(() => null);
+          if (nat && nat.ok) {
+            let ex = await SC.hubExtrasSaved(nm).catch(() => null);
+            if (!ex || body.fresh) { const p = (hubCall(me.name, String(me.login ?? ""), { kind: "stucard", name: nm, school: body.school ?? "" }) as Promise<Record<string, unknown>>)
+                .then((h) => h && h.ok ? SC.hubExtrasSave(nm, h) : null).catch(() => null);
+              if (!ex) (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime?.waitUntil(p); else await p; if (body.fresh) ex = await SC.hubExtrasSaved(nm).catch(() => ex); }
+            return json(SC.mergeHubExtras(nat as Record<string, unknown>, ex));
+          }
+        }
+      }
       const MG_SWR: Record<string, number> = { mgmt: 600, mgmtextra: 600, camphub: 600, gradepace: 900, xmashub: 900 };
       if (MG_SWR[kind] && !body._swr && !body.month && !body.week && (MGMT_NATIVE.includes(me.first) || can(me, "mgmt") || me.role === "owner")) {
         const ck = "mgswr:" + kind + ":" + me.first, auth = req.headers.get("authorization") ?? "", apikey = req.headers.get("apikey") ?? "";
