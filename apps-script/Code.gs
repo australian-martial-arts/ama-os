@@ -24598,9 +24598,10 @@ function amaosTrialsNow() { const d = hubDashboard_({ name: 'AMA OS', role: 'adm
 function amaosSyncTab_(tab, lastN) { /* 12 Dec 2026: lastN = send only the newest rows (Activity log) */
   const key = PropertiesService.getScriptProperties().getProperty(AMAOS_SYNC.keyProp); if (!key) return { ok: false, error: 'No sync key yet.' };
   const sh = SpreadsheetApp.openById(tab === BBCF.tab ? HUB.sheetId : HOLD.sheetId).getSheetByName(tab); if (!sh) return { ok: false, error: 'No tab called ' + tab + '.' }; /* 8 Dec 2026: BBC sign-ups live in the hub's own sheet */
-  const v = sh.getDataRange().getValues(); if (!v.length) return { ok: true, rows: 0 };
+  const lastR = sh.getLastRow(), off = lastN && lastR - 1 > lastN ? lastR - 1 - lastN : 0, lc = sh.getLastColumn(); /* 12 Dec 2026: with lastN only the newest rows are read */
+  const v = off ? sh.getRange(1, 1, 1, lc).getValues().concat(sh.getRange(off + 2, 1, lastN, lc).getValues()) : sh.getDataRange().getValues(); if (!v.length) return { ok: true, rows: 0 };
   const tz = CONFIG.timezone, H = v[0].map(function (h) { return String(h).trim(); }), keep = H.map(function (h) { return !!h && !AMAOS_SYNC.skip.test(h); });
-  let rows = v.slice(1).map(function (r, i) { const d = {}; let any = false; r.forEach(function (x, j) { if (!keep[j] || x === '' || x === null) return; any = true; d[H[j]] = x instanceof Date ? Utilities.formatDate(x, tz, "yyyy-MM-dd'T'HH:mm:ssXXX") : x; }); return any ? { key: 'r' + (i + 2), data: d } : null; }).filter(Boolean);
+  let rows = v.slice(1).map(function (r, i) { const d = {}; let any = false; r.forEach(function (x, j) { if (!keep[j] || x === '' || x === null) return; any = true; d[H[j]] = x instanceof Date ? Utilities.formatDate(x, tz, "yyyy-MM-dd'T'HH:mm:ssXXX") : x; }); return any ? { key: 'r' + (i + 2 + off), data: d } : null; }).filter(Boolean);
   if (lastN && rows.length > lastN) rows = rows.slice(-lastN);
   const res = UF_.fetch(AMAOS_SYNC.url, { method: 'post', contentType: 'application/json', headers: { 'x-amaos-sync-key': key }, payload: JSON.stringify({ source: tab, rows: rows }), muteHttpExceptions: true });
   let body = {}; try { body = JSON.parse(res.getContentText()); } catch (e) { }
