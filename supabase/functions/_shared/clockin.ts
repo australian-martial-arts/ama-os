@@ -477,3 +477,21 @@ export async function rosteredAt(school: string, ymdDay: string, hm?: string, fo
   }
   return [...out];
 }
+/** 12 Dec 2026: as rosteredAt, with each person's area (unit) name, e.g. to find the front desk. */
+export async function rosteredUnitsAt(school: string, ymdDay: string, hm?: string, force?: App): Promise<{ first: string; unit: string }[]> {
+  const a = force ?? await clockApp(), m = force === "matside" ? await msMeta() : force === "deputy" ? await depMeta() as Meta : await meta();
+  const ro = a === "matside" ? ((await msJ(sql`select ama_ms.ms_today(${ymdDay}::date) as j`) as { ro?: Record<string, unknown>[] })?.ro ?? [])
+    : await depQuery("Roster", { s1: { field: "Date", type: "eq", data: ymdDay } });
+  const unitSchool: Record<string, string> = {}, unitName: Record<string, string> = {}; m.units.forEach((u) => { unitSchool[String(u.id)] = u.school; unitName[String(u.id)] = u.name; });
+  let at = 0; if (hm) { const [h, mi] = hm.split(":").map(Number); at = Math.floor(new Date(ymdDay + "T" + String(h).padStart(2, "0") + ":" + String(mi || 0).padStart(2, "0") + ":00+11:00").getTime() / 1000);
+    const off = new Intl.DateTimeFormat("en-AU", { timeZone: "Australia/Sydney", timeZoneName: "shortOffset" }).formatToParts(new Date(at * 1000)).find((p) => p.type === "timeZoneName")?.value ?? "GMT+11";
+    if (/\+10/.test(off)) at += 3600; }
+  const out: { first: string; unit: string }[] = [];
+  for (const r of ro) {
+    if (!r.Employee || (r.Published === false)) continue;
+    const sc = unitSchool[String(r.OperationalUnit)] ?? ""; if (sc.toLowerCase() !== school.toLowerCase()) continue;
+    if (at && !(Number(r.StartTime) - 1800 <= at && Number(r.EndTime) >= at)) continue; // on at the class (from 30 minutes before)
+    const n = s(m.names[String(r.Employee)]); if (n) out.push({ first: n.split(" ")[0], unit: unitName[String(r.OperationalUnit)] ?? "" });
+  }
+  return out;
+}

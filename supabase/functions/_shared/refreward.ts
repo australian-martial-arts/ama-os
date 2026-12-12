@@ -50,6 +50,8 @@ function headsAt(h: Record<string, any>, school: string, ymd?: string): string[]
 /** Mark (12 Dec): the head instructors follow the live roster (Matside, or Deputy), so a swap moves the task to whoever is now on.
  *  Of the people rostered at that school then, the school's head instructors (Mark's list) come first; if none of them is on, whoever is
  *  rostered gets it; with no roster (or no date), Mark's day list. Tate is always included. */
+/** 12 Dec 2026: a school's head instructors (Mark's list): that day's, and everyone listed for the school on any day. */
+export async function headsFor(school: string, ymd: string) { const h = await heads(); return { day: headsAt(h, school, ymd).map((x) => x.split(" ")[0]), any: headsAt(h, school).map((x) => x.split(" ")[0]) }; }
 async function whoFor(school: string, ymd?: string, hm?: string) {
   const h = await heads(), heads0 = headsAt(h, school).map((x) => x.split(" ")[0].toLowerCase());
   let pick: string[] = [];

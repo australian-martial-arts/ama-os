@@ -367,6 +367,7 @@ async function refresh(what: string, school: string) {
     try { const MT = await import("../_shared/meeting.ts"); const W = await import("../_shared/wave1.ts"); const to = await MT.meetingRemindTick(async (m) => ((await execGet({ name: "Mark Loughran" }, { meeting: m }, W.tab as never, await W.tab("Hub staff", "Name"))) as Record<string, unknown>).notes as Record<string, unknown>[] ?? []); if (to) console.log("exec meeting reminder (" + (MT.REMIND.on ? "sent" : "off") + "): " + to.join(", ")); } catch (e) { console.log("exec remind " + String(e).slice(0, 160)); } // 12 Dec 2026
     try { const MT = await import("../_shared/meeting.ts"); const n = await MT.audioTidy(); if (n) console.log("exec audio tidied: " + n); } catch (_) { /* table not there yet */ } // 12 Dec 2026: meeting audio deleted after 30 days
     try { const RR = await import("../_shared/refreward.ts"); const r = await RR.tick(); if (!(r as { off?: boolean }).off) console.log("referral thank-yous: " + JSON.stringify(r).slice(0, 300)); } catch (e) { console.log("refreward " + String(e).slice(0, 200)); } // 12 Dec 2026: only once AMA OS owns the referral texts
+    try { const TL = await import("../_shared/triallist.ts"); const r = await TL.tlTick(); if (r.length) console.log("trial list: " + r.join(", ")); } catch (e) { console.log("triallist " + String(e).slice(0, 200)); } // 12 Dec 2026: daily trial list to staff (shadow until owned)
     try { const TP = await import("../_shared/tcplan.ts"); const r = await TP.tcTick(); if (r.length) console.log("trial check reminders (shadow): " + r.join(", ")); } catch (e) { console.log("tcplan " + String(e).slice(0, 200)); } // 11 Dec 2026: after-trial check reminders, shadow (sends nothing)
     try { const EA = await import("../_shared/enqalert.ts"); const r = await EA.enqAlertTick(); if ((r as { would?: unknown[] }).would?.length) console.log("enquiry alerts (shadow): " + JSON.stringify((r as { would: unknown[] }).would).slice(0, 600)); } catch (e) { console.log("enqalert " + String(e).slice(0, 200)); } // 11 Dec 2026: enquiry alerts, shadow (sends nothing)
     const W = await import("../_shared/emailwork.ts"); return await W.emailScan(); } // 10 Dec 2026: the info@ queue, every 5 minutes
@@ -681,7 +682,11 @@ Deno.serve(async (req) => {
     if (b.act === "migration") { // 8 Dec 2026 (Mark): the live progress bar at the top of AMA OS, Mark and Tate only
       if (!can(me, "diag")) return json({ ok: false }, 403);
       const { MIGRATION } = await import("../_shared/migration.ts");
-      return json({ ok: true, ...MIGRATION, nativeSwitches: Object.values(NATIVE).filter(Boolean).length });
+      // 12 Dec 2026 (Mark: "is this updating?"): texts and timers moved are counted live from the one-owner switches
+      const au = await sql`select key, owner from ama_os.automations`, own = au.filter((r) => r.owner === "amaos").map((r) => String(r.key));
+      const TIMER_OF: Record<string, string> = { hold_care: "holdCareDaily", cancel_care: "cxCareHourly", enquiry_alerts: "enquiryAlerts", referral_texts: "refDaily", trial_checks: "sendTrialChecks", trial_staff_list: "sendDueTick" }; // hub timers that stand down once AMA OS owns the job
+      return json({ ok: true, ...MIGRATION, automations: { moved: own.length, total: au.length }, timers: { moved: own.filter((k) => TIMER_OF[k]).length, total: MIGRATION.timers.total },
+        nativeSwitches: Object.values(NATIVE).filter(Boolean).length });
     }
     // 8 Dec 2026 (Tate): Staff access. Everyone's AMA OS permissions as ticks (ama_os.permissions); 'access' needed to see or change them.
     // accessset is the old hub on/off switch, kept for open pages: it now ticks 'hub'.
@@ -779,7 +784,7 @@ Deno.serve(async (req) => {
     }
     if (b.act === "flowowner") { // 11 Dec 2026 (Mark's OK): move a flow's texts and emails between the hub and AMA OS, both sides at the same moment
       if (!["mark", "tate"].includes(me.first)) return json({ ok: false, error: "Only Mark or Tate can switch this." });
-      const flow = String((b as { flow?: string }).flow ?? ""), on = !!(b as { on?: boolean }).on, AUTO: Record<string, string> = { holds: "hold_care", cancels: "cancel_care", changes: "change_texts", referrals: "referral_texts", staffpush: "staff_push" };
+      const flow = String((b as { flow?: string }).flow ?? ""), on = !!(b as { on?: boolean }).on, AUTO: Record<string, string> = { holds: "hold_care", cancels: "cancel_care", changes: "change_texts", referrals: "referral_texts", staffpush: "staff_push", enquiry: "enquiry_alerts", trialchecks: "trial_checks", triallist: "trial_staff_list" };
       if (!AUTO[flow]) return json({ ok: false, error: "Unknown flow." });
       if (flow === "referrals" && on) await sql`insert into ama_os.settings (key, value, set_by, set_at) values ('ref_rewards_from', ${new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(new Date())}, ${me.name}, now()) on conflict (key) do nothing`; // 12 Dec 2026: thank-you texts for referrals from the switch on
       const sw = await sql`select value from ama_os.settings where key = 'sending'`;
@@ -788,11 +793,16 @@ Deno.serve(async (req) => {
         if (others.length && !(b as { force?: boolean }).force) return json({ ok: false, error: "Turning sending on would also start: " + others.map((o) => o.key).join(", ") + "." });
         await sql`insert into ama_os.settings (key, value, set_by, set_at) values ('sending', 'on', ${me.name}, now()) on conflict (key) do update set value = 'on', set_by = excluded.set_by, set_at = now()`;
       }
-      await sql`update ama_os.automations set owner = ${on ? "amaos" : "hub"}, moved_at = now(), moved_by = ${me.name} where key = ${AUTO[flow]}`;
-      const owned = await sql`select key from ama_os.automations where owner = 'amaos'`, keys = owned.map((o) => String(o.key));
-      const flags = Object.fromEntries(Object.entries(AUTO).map(([f, k]) => [f, keys.includes(k) ? 1 : 0]));
-      await sql`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values ('(setting)', 'AMAOS_OWNS', '', 'prop', ${sql.json(flags as never)}, ${me.name})`;
-      await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, 'flow owner', ${sql.json({ flow, on } as never)})`;
+      // 12 Dec 2026: both sides in one step: the owner change, the hub's setting and the audit line are saved together or not at all
+      // (11 Dec: the owner changed but the hub's setting was refused, so the hub kept sending holds and cancellations care texts).
+      const flags = await sql.begin(async (tx) => {
+        await tx`update ama_os.automations set owner = ${on ? "amaos" : "hub"}, moved_at = now(), moved_by = ${me.name} where key = ${AUTO[flow]}`;
+        const keys = (await tx`select key from ama_os.automations where owner = 'amaos'`).map((o) => String(o.key));
+        const fl = Object.fromEntries(Object.entries(AUTO).map(([f, k]) => [f, keys.includes(k) ? 1 : 0]));
+        await tx`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values ('(setting)', 'AMAOS_OWNS', '', 'prop', ${tx.json(fl as never)}, ${me.name})`;
+        await tx`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, 'flow owner', ${tx.json({ flow, on, flags: fl } as never)})`;
+        return fl;
+      });
       await askHubToCopy(me.name);
       return json({ ok: true, flow, owner: on ? "amaos" : "hub", flags });
     }
@@ -977,6 +987,39 @@ Deno.serve(async (req) => {
           const cmp = (o: Record<string, unknown>, h: Record<string, unknown>) => { const x = { ...o }, y = { ...h }; delete x.native; delete y.cachedAt; const ks = [...new Set([...Object.keys(x), ...Object.keys(y)])]; const d: Record<string, unknown> = {}; ks.forEach((k2) => { if (JSON.stringify(x[k2]) !== JSON.stringify(y[k2])) d[k2] = { os: JSON.stringify(x[k2] ?? null).slice(0, 300), hub: JSON.stringify(y[k2] ?? null).slice(0, 300) }; }); return Object.keys(d).length ? d : "same"; };
           return json({ ok: true, efclive: cmp(a1, h1), efcchecks: cmp(a2, h2), mediaopt: cmp(a3, h3), retention: cmp(a4, h4), failpay: cmp(a5, h5) });
         }
+        if (k === "staffsms") { // 12 Dec 2026: the texts a staff member got today on their GHL conversation (to check AMA OS's version of a hub text)
+          const { ghl } = await import("../_shared/ghl.ts"), { contactByPhone, staffMobile } = await import("../_shared/send.ts"), out: Record<string, unknown> = {};
+          const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(new Date(body.day ? String(body.day) + "T12:00:00+11:00" : Date.now()));
+          for (const n of (Array.isArray(body.names) ? body.names : []).map(String).slice(0, 8)) {
+            const cid = await contactByPhone(await staffMobile(n)); if (!cid) { out[n] = "no GHL contact"; continue; }
+            const conv = await ghl("/conversations/search?locationId=mJHWOMMUzCTf7U6UVESA&contactId=" + cid), c0 = ((conv.conversations as Record<string, unknown>[]) || [])[0];
+            if (!c0) { out[n] = "no conversation"; continue; }
+            const j = await ghl("/conversations/" + String(c0.id) + "/messages?limit=40"), mm = j.messages as Record<string, unknown> | Record<string, unknown>[];
+            const list = ((mm as Record<string, unknown>)?.messages as Record<string, unknown>[]) || (Array.isArray(mm) ? mm : []);
+            out[n] = list.filter((x) => x.direction !== "inbound" && new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(new Date(String(x.dateAdded))) === today && (!body.has || String(x.body ?? "").includes(String(body.has))))
+              .map((x) => ({ at: new Intl.DateTimeFormat("en-AU", { timeZone: "Australia/Sydney", hour: "numeric", minute: "2-digit" }).format(new Date(String(x.dateAdded))), body: String(x.body ?? "") }));
+          }
+          return json({ ok: true, out });
+        }
+        if (k === "dupsms") { // 12 Dec 2026: did a family get the same text twice today? (outbound texts today on their GHL conversation, by request ID)
+          const { ghl } = await import("../_shared/ghl.ts"), { contactByPhone } = await import("../_shared/send.ts"), H = await import("../_shared/holds.ts");
+          const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(new Date()), out: Record<string, unknown> = {};
+          for (const id of (Array.isArray(body.ids) ? body.ids : []).map(String).slice(0, 12)) {
+            const all = id.startsWith("H") ? await H.rows() : await H.rows("cancellations", "Cancellations"), v = all.find((r) => String(r["Request ID"]) === id);
+            if (!v) { out[id] = "not found"; continue; }
+            const cid = await contactByPhone(v["Mobile"]); if (!cid) { out[id] = "no GHL contact"; continue; }
+            const conv = await ghl("/conversations/search?locationId=mJHWOMMUzCTf7U6UVESA&contactId=" + cid), c0 = ((conv.conversations as Record<string, unknown>[]) || [])[0];
+            if (!c0) { out[id] = "no conversation"; continue; }
+            const j = await ghl("/conversations/" + String(c0.id) + "/messages?limit=30"), mm = j.messages as Record<string, unknown> | Record<string, unknown>[];
+            const list = ((mm as Record<string, unknown>)?.messages as Record<string, unknown>[]) || (Array.isArray(mm) ? mm : []);
+            const todays = list.filter((x) => x.direction !== "inbound" && new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(new Date(String(x.dateAdded))) === today)
+              .map((x) => ({ at: new Intl.DateTimeFormat("en-AU", { timeZone: "Australia/Sydney", hour: "numeric", minute: "2-digit" }).format(new Date(String(x.dateAdded))), type: String(x.messageType || x.type || ""), start: String(x.body || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").slice(0, 60) }));
+            const seen: Record<string, number> = {}; todays.forEach((x) => { seen[x.start] = (seen[x.start] || 0) + 1; });
+            out[id] = { sentToday: todays, twice: Object.entries(seen).filter(([, n]) => n > 1).map(([t]) => t) };
+          }
+          return json({ ok: true, out });
+        }
+        if (k === "roster" && body.units) { const C = await import("../_shared/clockin.ts"); return json({ ok: true, on: await C.rosteredUnitsAt(String(body.school ?? "Marrickville"), String(body.date), body.hm ? String(body.hm) : undefined) }); }
         if (k === "roster") { const C = await import("../_shared/clockin.ts"); return json({ ok: true, app: await C.clockApp(), on: await C.rosteredAt(String(body.school ?? "Marrickville"), String(body.date ?? new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(new Date())), body.hm ? String(body.hm) : undefined, body.app === "matside" || body.app === "deputy" ? body.app : undefined) }); } // 12 Dec 2026: who the live roster has on
         if (k === "pins") { const P = await import("../_shared/pinstore.ts"); return json(await P.pinCoverage()); } // 12 Dec 2026: who AMA OS holds a PIN copy for (names only)
         if (k === "ytd") { // 12 Dec 2026: year to date, AMA OS vs the hub
@@ -998,6 +1041,10 @@ Deno.serve(async (req) => {
           return json({ ok: true, label: [(os as unknown as Row).label, (hub as unknown as Row).label], enrolled: cmp("enrolled"), holds: cmp("holds"), cancellations: cmp("cancellations"), raw: body.raw ? { os, hub } : undefined });
         }
         if (k === "peek") { const rows = await tab(String(body.src ?? ""), "_row"); return json({ ok: true, n: rows.length, rows: rows.slice(Number(body.from ?? 0), Number(body.from ?? 0) + Number(body.n ?? 5)) }); } // 11 Dec 2026: a look at AMA OS's copy of a hub tab
+        if (k === "triallist") { // 12 Dec 2026: today's trial list texts as AMA OS works them out (live roster), and what it has noted
+          const TL = await import("../_shared/triallist.ts"), sh = await sql`select data from ama_os.cache where key = 'triallist_shadow'`;
+          return json({ ok: true, one: body.loc ? await TL.buildSend(String(body.loc), String(body.slot ?? "15:00"), body.at ? Number(body.at) : undefined) : null, today: body.loc ? null : await TL.tlPlan(body.at ? Number(body.at) : undefined), noted: sh[0]?.data ?? [] });
+        }
         if (k === "tcplan") { // 11 Dec 2026: today's after-trial check reminders as AMA OS works them out (shadow), and what it has noted
           const TP = await import("../_shared/tcplan.ts"), sh = await sql`select data from ama_os.cache where key = 'tcplan_shadow'`;
           return json({ ok: true, today: await TP.tcPlan(body.at ? Number(body.at) : undefined), noted: sh[0]?.data ?? [] });

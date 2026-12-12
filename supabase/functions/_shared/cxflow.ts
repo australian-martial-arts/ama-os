@@ -8,7 +8,7 @@ import { sql } from "./amaos.ts";
 import { termsText, warmTerms } from "./terms.ts";
 import { day } from "./flows.ts";
 import { tab } from "./wave1.ts";
-import { rows, stamp, writeRecord } from "./holds.ts";
+import { appendRecord, rows, stamp, writeRecord } from "./holds.ts";
 import { dLong, dShort, signUrl } from "./holdflow.ts";
 import { deliver, INFO_EMAIL, owns, routeTo, sendEmail, sendSms, staffQueueFlush, staffTell, uploadPdf } from "./send.ts";
 import { lastMessages } from "./ghl.ts";
@@ -106,6 +106,7 @@ const pretty = (m: unknown) => { const d = last9(m); return d.length === 9 ? "0"
 
 // ---------- the watcher ----------
 const write = (id: string, f: Row) => writeRecord("Cancellations", "cancellations", id, f, "AMA OS");
+const careMark = (id: string, mark: string) => appendRecord("Cancellations", "cancellations", id, "Care texts", "; " + mark, "AMA OS"); // 12 Dec 2026: append, never rewrite
 async function since(): Promise<number> {
   const r = await sql`select value from ama_os.settings where key = 'flow_from_cancels'`;
   if (r.length) return Date.parse(s(r[0].value)) || Date.now();
@@ -202,11 +203,11 @@ async function careTick(all: Row[], live: boolean) {
     const going = /notice running|approved early|awaiting|waiting/i.test(st), signedOrRunning = /notice running|approved early/i.test(st);
     const fam1 = async (kind: string, body: string) => {
       const r = await deliver("cx:" + rid + ":care-" + kind, { flow: "cancels", record: rid, kind: "care-" + kind, channel: "sms", to: holder, body }, () => sendSms(v["Mobile"], body));
-      out.push(rid + " " + kind + ": " + r); if (live && /^sent/.test(r)) await write(rid, { "Care texts": (sent ? sent + "; " : "") + kind + " " + t });
+      out.push(rid + " " + kind + ": " + r); if (live && /^sent/.test(r)) await careMark(rid, kind + " " + t);
     };
     const staffCare = async (kind: string, route: string, body: string, title: string, school?: { loc: string; ymd: string }) => {
       for (const p of await routeTo(route, "", school)) await staffTell("cx:" + rid + ":care-" + kind + "-" + p, "cancels", rid, "care-" + kind, p, body, "", { title, url: LIST_URL });
-      if (live) await write(rid, { "Care texts": (sent ? sent + "; " : "") + kind + " " + t });
+      if (live) await careMark(rid, kind + " " + t);
     };
     if ((!has("early") || (!live && sentToday("early"))) && staffHours && months !== null && !isNaN(months) && months < CARE.earlyMonths && going) await staffCare("early", "cx_early", careText("early", x), "Early leaver: please call " + x.first);
     if (!lastD || !s(v["Mobile"])) continue;

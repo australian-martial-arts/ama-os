@@ -3,7 +3,7 @@
 // still none an hour later: an alert to Mark. Quiet 9pm to 7am. Same rules and words as the hub.
 // SHADOW: until the switch-over, AMA OS only works out what it WOULD send and keeps a log (cache 'enqalert_shadow'), so it can be
 // checked against what the hub actually sent (push_log, tags staff-enq / staff-enq-esc). Nothing is sent while SEND is false.
-import { sql } from "./amaos.ts";
+import { canSend, sql } from "./amaos.ts";
 import { tab } from "./wave1.ts";
 import { ghl, replyTrialCids } from "./ghl.ts";
 import { hubSetting } from "./deputy.ts";
@@ -121,7 +121,20 @@ export async function enqAlertTick(force = false) {
     const esc = waiting.filter((x) => st[x.cid] && !st[x.cid].e && now - st[x.cid].a >= ALERT.escalateMins * 60000);
     if (esc.length) { log.push({ at: now, kind: "staff-enq-esc", to: ALERT.escalateTo, text: markText(esc, st) }); esc.forEach((x) => { st[x.cid].e = now; }); }
   }
+  const owned = await canSend("enquiry_alerts");
+  if (force && owned) return { waiting: waiting.map((x) => ({ name: x.name, at: x.at, channel: x.channel })), would: log, dry: true }; // a check run never sends or marks anything once AMA OS sends for real
   await sql`insert into ama_os.cache (key, data, at) values ('enqalert_state', ${sql.json(st as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`;
+  // 12 Dec 2026: once AMA OS owns enquiry alerts (Automations), it sends them: an AMA OS alert, a text for anyone without alerts on
+  if (log.length && owned) {
+    const { notify } = await import("./push.ts"), { sendSms, staffMobile } = await import("./send.ts");
+    for (const l of log) {
+      const to = (l.to as string[]).map((x) => String(x).toLowerCase()), body = String(l.text).replace(ALERT.link, "https://ama-os.train-ama.com");
+      const r = await notify(to, { title: l.kind === "staff-enq" ? "New enquiry waiting for a reply" : "Enquiry still waiting", body, url: "/", tag: String(l.kind) }).catch(() => ({ sent: [] as string[] }));
+      const got = new Set(((r as { sent?: string[] }).sent ?? []).map((x) => x.toLowerCase()));
+      for (const p of to) if (!got.has(p)) { const m = await staffMobile(p); if (m) await sendSms(m, body).catch(() => ""); }
+      l.sent = true;
+    }
+  }
   if (log.length) await sql`insert into ama_os.cache (key, data, at) values ('enqalert_shadow', ${sql.json(log as never)}, now())
     on conflict (key) do update set data = (case when jsonb_typeof(ama_os.cache.data) = 'array' then ama_os.cache.data else '[]'::jsonb end || excluded.data), at = now()`;
   return { waiting: waiting.map((x) => ({ name: x.name, at: x.at, channel: x.channel })), would: log };

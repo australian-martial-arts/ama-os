@@ -3,7 +3,7 @@
 // hub's COVER texts added), when (a school's fixed time, else 30 minutes after its last trial ends), and the words. BJJ trials also go
 // to the BJJ coaches. SHADOW: nothing is sent; each run records what it would send and when (cache 'tcplan_shadow'), to check against
 // what the hub sends. Once it matches, AMA OS sends these as AMA OS alerts (a text only for anyone without alerts on) and the hub stops.
-import { sql } from "./amaos.ts";
+import { canSend, sql } from "./amaos.ts";
 import { tab } from "./wave1.ts";
 import { hubSetting } from "./deputy.ts";
 import { sydMidnight } from "./ghl.ts";
@@ -31,6 +31,7 @@ export async function tcPlan(now = Date.now()) {
   const all = ((tl[0]?.data ?? {}) as { trials?: Record<string, unknown>[] }).trials ?? [];
   const staff = (await tab("Hub staff", "Mobile")).filter((r) => !/false|no/i.test(s(r["Active"]))).map((r) => ({ name: s(r["Name"]).trim(), first: s(r["Name"]).trim().toLowerCase().split(/\s+/)[0] }));
   const covers = await hubSetting(tab as never, "tc_cover").catch(() => ({} as Record<string, unknown>));
+  const useRoster = ((await sql`select value from ama_os.settings where key = 'tc_to_roster'`)[0]?.value ?? "") === "on";
   const plan: Record<string, unknown>[] = [];
   for (const loc of LOCS) {
     const today = all.filter((t) => !t.walkin && !t.promo && s(t.loc) === loc && Number(t.t) >= sod && Number(t.t) < end);
@@ -42,8 +43,15 @@ export async function tcPlan(now = Date.now()) {
     let fixed = SEND_AT[loc]; if (fixed && typeof fixed === "object") fixed = (fixed as Record<string, string>)[day];
     const fm = s(fixed).match(/^(\d{1,2}):(\d{2})$/), dueAt = fm ? sod + (+fm[1] * 60 + +fm[2]) * 60000 : lastEnd + AFTER_MIN * 60000;
     const names = (TO[day]?.[loc] ?? []).map((n) => n.toLowerCase()).concat(((covers[date + "|" + loc] ?? []) as string[]).map((n) => String(n).toLowerCase()));
-    const to = staff.filter((p) => names.includes(p.first)).map((p) => p.name);
-    plan.push({ loc, n: ev.length, dueAt, to, text: "AMA " + loc + ": thanks for running today's trials. Please fill in the after-trial check for the " + ev.length + (ev.length === 1 ? " trial" : " trials") + " (attended or absent, plus any notes). Takes 2 minutes: https://ama-os.train-ama.com" });
+    let to = staff.filter((p) => names.includes(p.first)).map((p) => p.name);
+    // 12 Dec 2026: option (setting tc_to_roster = on, Mark's OK): whoever Matside has in that school's Admin area today, plus any COVER names;
+    // the fixed list only if nobody is in Admin there. Shown as rosterTo either way, to compare.
+    const { rosteredUnitsAt } = await import("./clockin.ts");
+    const adm = (await rosteredUnitsAt(loc, date, undefined, "matside").catch(() => [])).filter((p) => /admin/i.test(p.unit)).map((p) => p.first.toLowerCase());
+    const coverN = ((covers[date + "|" + loc] ?? []) as string[]).map((n) => String(n).toLowerCase());
+    const rosterTo = adm.length ? staff.filter((p) => adm.includes(p.first) || coverN.includes(p.first)).map((p) => p.name) : to;
+    if (useRoster) to = rosterTo;
+    plan.push({ loc, n: ev.length, dueAt, to, rosterTo, text: "AMA " + loc + ": thanks for running today's trials. Please fill in the after-trial check for the " + ev.length + (ev.length === 1 ? " trial" : " trials") + " (attended or absent, plus any notes). Takes 2 minutes: https://ama-os.train-ama.com" });
     const bj = ev.filter((t) => BJJ_CALS.includes(s(t.cal)));
     if (bj.length) plan.push({ loc, key: loc + "-bjj", n: bj.length, dueAt: Math.max(...bj.map(endOf)) + AFTER_MIN * 60000, to: staff.filter((p) => BJJ_COACHES.includes(p.first)).map((p) => p.name), alert: true,
       text: "AMA " + loc + " BJJ: thanks for running today's trials. Please fill in the after-trial check for the " + bj.length + (bj.length === 1 ? " trial" : " trials") + " (attended or absent, plus any notes). Takes 2 minutes: https://ama-os.train-ama.com" });
@@ -62,6 +70,14 @@ export async function tcTick(now = Date.now()) {
     const key = s(p.key || p.loc); if (!p.n || now < Number(p.dueAt) || !(p.to as string[]).length) continue;
     if (log.some((x) => x.date === date && x.key === key)) continue;
     log.push({ date, key, at: now, n: p.n, to: p.to, text: p.text }); done.push(key);
+    // 12 Dec 2026: once AMA OS owns the after-trial check reminders (Automations), it sends them: an AMA OS alert, a text without alerts
+    if (await canSend("trial_checks")) {
+      const { notify } = await import("./push.ts"), { sendSms, staffMobile } = await import("./send.ts"), to = (p.to as string[]).map((x) => String(x).toLowerCase());
+      const r = await notify(to, { title: "After-trial check", body: String(p.text), url: "/", tag: "staff-trialcheck" }).catch(() => ({ sent: [] as string[] }));
+      const got = new Set(((r as { sent?: string[] }).sent ?? []).map((x) => x.toLowerCase()));
+      for (const q of to) if (!got.has(q)) { const m = await staffMobile(q); if (m) await sendSms(m, String(p.text)).catch(() => ""); }
+      (log[log.length - 1] as Record<string, unknown>).sent = true;
+    }
   }
   if (done.length) await sql`insert into ama_os.cache (key, data, at) values ('tcplan_shadow', ${sql.json(log as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`;
   return done;

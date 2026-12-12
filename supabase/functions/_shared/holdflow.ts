@@ -7,7 +7,7 @@
 import { sql } from "./amaos.ts";
 import { termsText, warmTerms } from "./terms.ts";
 import { day } from "./flows.ts";
-import { rows, stamp, writeRecord } from "./holds.ts";
+import { appendRecord, rows, stamp, writeRecord } from "./holds.ts";
 import { deliver, INFO_EMAIL, owns, routeTo, sendEmail, sendSms, staffQueueFlush, staffTell, uploadPdf } from "./send.ts";
 
 type Row = Record<string, unknown>;
@@ -141,6 +141,7 @@ export async function signUrl(flow: string, id: string) {
 
 // ---------- the watcher ----------
 const write = (id: string, f: Row) => writeRecord("Holds", "holds", id, f, "AMA OS");
+const careMark = (id: string, mark: string) => appendRecord("Holds", "holds", id, "Care texts", "; " + mark, "AMA OS"); // 12 Dec 2026: append, never rewrite
 async function since(): Promise<number> { // messages are only worked out for changes after AMA OS started watching
   const r = await sql`select value from ama_os.settings where key = 'flow_from_holds'`;
   if (r.length) return Date.parse(s(r[0].value)) || Date.now();
@@ -243,7 +244,7 @@ async function careTick(all: Row[], live: boolean) {
       const body = careText(kind, v);
       const r = await deliver("hold:" + rid + ":care-" + kind, { flow: "holds", record: rid, kind: "care-" + kind, channel: "sms", to: holder, body }, () => sendSms(v["Mobile"], body));
       out.push(rid + " care " + kind + ": " + r);
-      if (live && /^sent/.test(r)) await write(rid, { "Care texts": (sent ? sent + "; " : "") + kind + " " + t });
+      if (live && /^sent/.test(r)) await careMark(rid, kind + " " + t);
     }
   }
   return out;

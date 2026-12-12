@@ -669,7 +669,7 @@ function runSends_(now, due, dryRun) {
 
     people.forEach(function (p) {
       if (dryRun) sent++;
-      else if (sendSms_(p.phone, body)) sent++;
+      else if (sendSms_(staffMob_(p.phone, p.name), body)) sent++;
       else skipped++;
     });
   });
@@ -4553,6 +4553,7 @@ function previewTrialChecks() {
 
 // Time-driven (every 15 minutes once switched on). Sends each location's text once a day.
 function sendTrialChecks() {
+  if (amaosOwns_('trialchecks')) return; // 12 Dec 2026: AMA OS sends the after-trial check reminders once switched in Automations
   const now = new Date();
   if (now.getHours() >= TRIALCHECK.latestSendHour || now.getHours() < 9) return;
   const props = PropertiesService.getScriptProperties();
@@ -6776,6 +6777,7 @@ function alertWaitingList_(sinceMs) {
 function enquiryAlerts() {
   const props = PropertiesService.getScriptProperties();
   if (props.getProperty('alert_on') !== '1') return;
+  if (amaosOwns_('enquiry')) return; // 12 Dec 2026: AMA OS sends the enquiry alerts once switched in Automations
   const now = new Date(), hr = Number(Utilities.formatDate(now, CONFIG.timezone, 'H'));
   let st = {};
   try { st = JSON.parse(props.getProperty('alert_state') || '{}'); } catch (e) { st = {}; }
@@ -7972,7 +7974,7 @@ function sdDue_(now, markSent) {
 }
 function sendDueTick() {
   const lock = LockService.getScriptLock(); if (!lock.tryLock(20000)) return;
-  try { const now = new Date(), due = sdDue_(now, true); if (due.length) { Logger.log('Due now: ' + due.map(function (d) { return d.loc + '@' + d.slot; }).join(', ')); runSends_(now, due, false); } try { trialMsgTick_(); } catch (e) { Logger.log('trialMsgTick_: ' + e); } try { stage3Tick_(); } catch (e) { Logger.log('stage3Tick_: ' + e); } try { stage4Tick_(); } catch (e) { Logger.log('stage4Tick_: ' + e); } try { stage6Tick_(); } catch (e) { Logger.log('stage6Tick_: ' + e); }
+  try { const now = new Date(), due = sdDue_(now, true); if (due.length && !amaosOwns_('triallist')) { /* 12 Dec 2026: AMA OS sends the trial list once it owns it */ Logger.log('Due now: ' + due.map(function (d) { return d.loc + '@' + d.slot; }).join(', ')); runSends_(now, due, false); } try { trialMsgTick_(); } catch (e) { Logger.log('trialMsgTick_: ' + e); } try { stage3Tick_(); } catch (e) { Logger.log('stage3Tick_: ' + e); } try { stage4Tick_(); } catch (e) { Logger.log('stage4Tick_: ' + e); } try { stage6Tick_(); } catch (e) { Logger.log('stage6Tick_: ' + e); }
     try { pvTick_(); } catch (e) { Logger.log('pvTick_: ' + e); }
     try { execTick_(); } catch (e) { Logger.log('execTick_: ' + e); }
     try { payTick_(); } catch (e) { Logger.log('payTick_: ' + e); }
@@ -12785,7 +12787,7 @@ function pvBook_(who, b) {
     const bk = { id: id, inst: I.name, date: b.date, time: b.time, mins: mins, school: ok.school, type: type.t, family: String(b.family).trim(), student: String(b.student).trim(), price: price };
     const sent = [];
     if (PV.send) {
-      try { if (I.mobile) { sendSms_(pvMobile_(I.mobile), pvTextInstBooked_(bk)); sent.push('instructor'); } } catch (e) { Logger.log('pv inst sms ' + e); }
+      try { if (I.mobile) { sendSms_(staffMob_(pvMobile_(I.mobile), I.name), pvTextInstBooked_(bk)); sent.push('instructor'); } } catch (e) { Logger.log('pv inst sms ' + e); }
       try { sendSms_(pvMobile_(b.mobile), pvTextFamilyBooked_(bk)); sent.push('family'); } catch (e) { Logger.log('pv fam sms ' + e); }
     }
     return { ok: true, id: id, price: price, sent: sent, sending: PV.send };
@@ -12834,7 +12836,7 @@ function pvTick_() {
     if (!P.getProperty(key)) {
       P.setProperty(key, String(new Date()));
       const have = {}; pvData_().avail.forEach(function (a) { if (a.month === next) have[a.inst] = 1; });
-      insts.forEach(function (I) { if (day === 5 && have[I.name]) return; try { sendSms_(pvMobile_(I.mobile), day === 1 ? pvTextAsk_(I, next) : pvTextAskReminder_(I, next)); } catch (e) { Logger.log('pv ask ' + e); } });
+      insts.forEach(function (I) { if (day === 5 && have[I.name]) return; try { sendSms_(staffMob_(pvMobile_(I.mobile), I.name), day === 1 ? pvTextAsk_(I, next) : pvTextAskReminder_(I, next)); } catch (e) { Logger.log('pv ask ' + e); } });
     }
   }
   if (hr >= 17 && hr < 19) {
@@ -12844,7 +12846,7 @@ function pvTick_() {
       const D = pvData_(), list = D.books.filter(function (bk) { return bk.date === tm && bk.status === 'booked'; });
       list.forEach(function (bk) { try { sendSms_(pvMobile_(bk.mobile), pvTextFamilyReminder_(bk)); } catch (e) { Logger.log('pv rem ' + e); } });
       const by = {}; list.forEach(function (bk) { (by[bk.inst] = by[bk.inst] || []).push(bk); });
-      Object.keys(by).forEach(function (n) { const I = insts.filter(function (i) { return i.name === n; })[0]; if (I) try { sendSms_(pvMobile_(I.mobile), pvTextInstReminder_(by[n])); } catch (e) { Logger.log('pv inst rem ' + e); } });
+      Object.keys(by).forEach(function (n) { const I = insts.filter(function (i) { return i.name === n; })[0]; if (I) try { sendSms_(staffMob_(pvMobile_(I.mobile), I.name), pvTextInstReminder_(by[n])); } catch (e) { Logger.log('pv inst rem ' + e); } });
     }
   }
 }
@@ -12960,7 +12962,7 @@ function execTick_() {
   EXEC.people.forEach(function (p) {
     const s = staff.filter(function (x) { return x.active && x.m9 && x.name.toLowerCase().split(' ')[0] === p.k; })[0];
     if (!s) { Logger.log('exec sms: no hub mobile for ' + p.name); return; }
-    try { sendSms_('+61' + s.m9, execText_(p.name)); } catch (e) { Logger.log('exec sms ' + p.name + ': ' + e); }
+    try { sendSms_(staffMob_('+61' + s.m9, p.name), execText_(p.name)); } catch (e) { Logger.log('exec sms ' + p.name + ': ' + e); }
   });
 }
 function execText_(name) { return 'Hi ' + name + ', AMA executive meeting today at 12pm. Please add your update for your section before 11:30: ' + EXEC.link; }
@@ -14844,12 +14846,13 @@ function uiWholeCheck() { try { const h = HtmlService.createHtmlOutputFromFile('
 
 /* ===== 3 Nov 2026 (Mark): clock-on reminders. Instructors and front desk only. Text at +5 min, Busra alert at +10 min. Runs every 5 minutes. ===== */
 const CLOCKREM = { on: true, skip: ['mark', 'sarah', 'hakan', 'ridvan', 'busra', 'laurie'], staffMins: 5, busraMins: 10, from: 6, until: 22, link: 'https://748e6a11114707.au.deputy.com', hub: 'https://train.australianmartialarts.com.au/admin' };
+function payMobNamed_(empId, mob) { try { const pp = payMeta_().people.filter(function (x) { return String(x.id) === String(empId); })[0]; if (pp && mob) staffMob_(mob, pp.name); } catch (e) { } return mob; } // 12 Dec 2026: a Deputy staff mobile counts as a staff text (AMA OS alert once switched)
 function payMobile_(empId) {
-  const C = CacheService.getScriptCache(), k = 'pay_mob_' + empId, hit = C.get(k); if (hit !== null) return hit;
+  const C = CacheService.getScriptCache(), k = 'pay_mob_' + empId, hit = C.get(k); if (hit !== null) return payMobNamed_(empId, hit);
   let mob = '';
   try { const e = deputy_('/resource/Employee/' + empId); if (e && e.Contact) { const c = deputy_('/resource/Contact/' + e.Contact); mob = String(c.Mobile || c.Phone1 || '').replace(/[^\d+]/g, ''); } } catch (x) { }
   if (/^0\d{9}$/.test(mob)) mob = '+61' + mob.slice(1); else if (/^61\d{9}$/.test(mob)) mob = '+' + mob;
-  C.put(k, mob, 21600); return mob;
+  C.put(k, mob, 21600); return payMobNamed_(empId, mob);
 }
 function payFirst_(n) { const f = String(n || '').trim().split(/\s+/)[0]; return f.charAt(0).toUpperCase() + f.slice(1).toLowerCase(); }
 function payClockTick() {
