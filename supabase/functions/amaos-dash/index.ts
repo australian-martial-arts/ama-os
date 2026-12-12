@@ -91,7 +91,7 @@ async function checkDayNative(loc: string, date: string) {
   const trials = all.filter((t) => !t.walkin && String(t.loc) === loc && dayOf(Number(t.t)) === date).sort((a, b) => Number(a.t) - Number(b.t)).map((t) => {
     const r = by[String(t.id)] ?? {}, st = String(t.status ?? "");
     return { id: String(t.id), time: String(t.time ?? ""), child: String(t.kidsFull || t.who || ""), parent: String(t.parent ?? ""), cls: String(t.cls ?? ""), num: String(t.num ?? ""),
-      attended: String(r["Attended"] ?? t.att ?? ""), rec: String(r["Recommendation sent"] ?? t.rec ?? ""), notes: String(r["Notes"] ?? ""), by: String(r["Reported by"] ?? ""),
+      attended: t.attAuto ? "Attended" : String(r["Attended"] ?? t.att ?? ""), // 13 Dec 2026 (Mark): enrolled after the trial = arrived rec: String(r["Recommendation sent"] ?? t.rec ?? ""), notes: String(r["Notes"] ?? ""), by: String(r["Reported by"] ?? ""),
       auto: st === "Enrolled" || st === "Rec sent" ? st : "", promo: t.promo ? "Promotion" : "" };
   });
   return { ok: true, native: true, loc, date, today, trials };

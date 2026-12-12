@@ -166,10 +166,12 @@ export async function trialsFromGhl(rec: { followup: Record<string, unknown>[]; 
     const recd = (row && String(row["Recommendation sent"]) === "Yes") || REC_TAGS.some((x) => tags.includes(x));
     const status = enrolled ? "Enrolled" : recd ? "Rec sent" : progMid(e.title ?? "") || (att === "Absent" ? "Absent" : att === "Attended" ? "Attended" : att === "Rebooked" ? "Rebooked" : past ? "No update" : "");
     const ja = enrolled && e.contactId ? (mine.length ? Math.min(...mine.map((x) => x.d)) : (rec.joinedAt ?? {})[e.contactId] ?? 0) : 0; // 12 Dec 2026 (Mark): "Enrolled 3 Dec" so an earlier join isn't mistaken for today's
+    // 13 Dec 2026 (Mark): "if the trial enrolls then they should be marked as arrived": joined on or after the trial day = they came
+    const attAuto = !!ja && ja >= t - 12 * 3600000 && att !== "Attended", attEff = attAuto ? "Attended" : att;
     return { t, id: e.id, cid: e.contactId ?? "", src: src[e.id] ?? "online", day: dayText(t), time: timeText(t), loc, joinedAt: ja, famNote,
       who: kids.length ? kids.join(" & ") : short(c?.name ?? "") + " (parent)", cls: (e as Ev & { cls: string }).cls, num: e.contactId ? num(e.contactId, ymd(t)) : "", past: t < now, status, promo: promo(c ?? null),
       mob: String((c as { phone?: string } | null)?.phone ?? (row ? row["Mobile"] ?? "" : "")).replace(/\D/g, "").slice(-9), // 10 Dec 2026: tap a name to open the family
-      att, rec: row ? String(row["Recommendation sent"] ?? "") : "", kidsFull: full.join(" & "), parent: c?.name ?? "", end: e.endTime ? new Date(e.endTime).getTime() : 0, cal: e.calendarId }; // 7 Dec 2026: full names for AMA OS's own trial records
+      att: attEff, attAuto, rec: row ? String(row["Recommendation sent"] ?? "") : "", kidsFull: full.join(" & "), parent: c?.name ?? "", end: e.endTime ? new Date(e.endTime).getTime() : 0, cal: e.calendarId }; // 7 Dec 2026: full names for AMA OS's own trial records
   });
   // Walk-ins: recommendations logged with no trial booked (event IDs start with W), as on the hub.
   Object.values(fu).forEach((r) => { const id = String(r["Event ID"]); if (id.charAt(0) !== "W") return;
