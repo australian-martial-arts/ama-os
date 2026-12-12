@@ -1054,6 +1054,27 @@ Deno.serve(async (req) => {
           return json({ ok: true, out });
         }
         if (k === "tctick") { const TP = await import("../_shared/tcplan.ts"); const t0 = Date.now(); try { return json({ ok: true, done: await TP.tcTick(), ms: Date.now() - t0 }); } catch (e) { return json({ ok: false, error: String((e as Error)?.stack ?? e).slice(0, 600) }); } } // 12 Dec 2026: run the after-trial reminder tick now (sends only if AMA OS owns it)
+        if (k === "mainschool") { // 13 Dec 2026 (Mark): each family's main school from EFC sign-ins (last N days), for school-by-school emails
+          const E = await import("../_shared/efc.ts"), CD = await import("../_shared/checkday.ts"), days = Math.min(Number(body.days ?? 28), 42), S = ["Marrickville", "Sydenham", "Concord", "Auburn", "Sylvania"];
+          const ymdOf = (t: number) => new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(new Date(t)), jobs: [string, string][] = [];
+          for (const sc of S) for (let i = 1; i <= days; i++) jobs.push([sc, ymdOf(Date.now() - i * 864e5)]);
+          const att: Record<string, Record<string, number>> = {}; let calls = 0, bad = 0; // member id -> school -> check-ins
+          const locs: Record<string, string> = {}; for (const sc of S) locs[sc] = await E.efcLoc(sc);
+          for (let i = 0; i < jobs.length; i += 12) await Promise.all(jobs.slice(i, i + 12).map(async ([sc, d]) => {
+            const r = await E.efcGet(sc, "/version/1/locations/" + locs[sc] + "/calendar/sessions/" + d + "/bookings"); calls++; if (r.code !== 200) { bad++; return; }
+            for (const x of (Array.isArray(r.body) ? r.body as Record<string, unknown>[] : [])) { if (x.status === "cancelled") continue; const mid = String((x.member as Record<string, unknown>)?.id ?? "");
+              if (!mid || !(x.attended || (x.checkIn as Record<string, unknown>)?.status === "present")) continue; (att[mid] = att[mid] || {})[sc] = (att[mid][sc] || 0) + 1; } }));
+          const fam: Record<string, { parent: string; email: string; mobile: string; students: string[]; by: Record<string, number>; home: string }> = {};
+          for (const m of await CD.members()) {
+            const mob = String(m["Mobile"] ?? "").replace(/\D/g, "").slice(-9), em = String(m["Email"] ?? "").trim().toLowerCase(), key = mob || em; if (!key) continue;
+            const f = fam[key] = fam[key] || { parent: String(m["Parent"] || m["Student"] || ""), email: em, mobile: mob ? "0" + mob : "", students: [], by: {}, home: String(m.school) };
+            const st = String(m["Student"] ?? ""); if (st && !f.students.includes(st)) f.students.push(st);
+            for (const [sc, n] of Object.entries(att[String(m["Member ID"])] ?? {})) f.by[sc] = (f.by[sc] || 0) + n;
+          }
+          const rows = Object.values(fam).map((f) => { const best = Object.entries(f.by).sort((a, b) => b[1] - a[1])[0]; return { ...f, main: best ? best[0] : f.home, from: best ? "sign-ins" : "home school" }; });
+          const counts: Record<string, { signins: number; home: number }> = {}; for (const r of rows) { const c = counts[r.main] = counts[r.main] || { signins: 0, home: 0 }; if (r.from === "sign-ins") c.signins++; else c.home++; }
+          return json({ ok: true, days, calls, bad, families: rows.length, counts, rows: body.rows ? rows : undefined });
+        }
         if (k === "trialmsg") { const TM = await import("../_shared/trialmsg.ts"); return json({ ok: true, noted: await TM.tmNoted(Number(body.n ?? 40)) }); } // 12 Dec 2026: trial family texts AMA OS would send (shadow)
         if (k === "triallist") { // 12 Dec 2026: today's trial list texts as AMA OS works them out (live roster), and what it has noted
           const TL = await import("../_shared/triallist.ts"), sh = await sql`select data from ama_os.cache where key = 'triallist_shadow'`;
