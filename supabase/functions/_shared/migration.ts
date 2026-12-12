@@ -1,8 +1,8 @@
 // 8 Dec 2026 (Mark): the live "moving to AMA OS" bar at the top of AMA OS (Mark and Tate only). Update with every build,
 // together with the Progress tracker in the Claude Doc "Hub to AMA OS: what's left to move".
 export const MIGRATION = {
-  at: "2026-12-12T11:20:00+11:00",
-  actions: { total: 235, native: 110, viaHub: 80, hubOnly: 45 }, // hub actions: done by AMA OS itself / work from AMA OS but the hub does it / not in AMA OS yet
+  at: "2026-12-12T12:46:00+11:00",
+  actions: { total: 235, native: 118, viaHub: 66, hubOnly: 51 }, // hub actions: done by AMA OS itself / work from AMA OS but the hub does it / not in AMA OS yet
   lists: { native: 18, total: 18 }, // daily staff lists
   timers: { moved: 0, total: 26 },
   automations: { moved: 0, total: 21 },
@@ -10,6 +10,7 @@ export const MIGRATION = {
   friday: "Fri 11 Dec: every staff member works in AMA OS",
   next: ["Enquiry alerts: check alongside the hub, then switch over", "After-trial check reminders (needs the COVER texts brought across)", "Other staff timers, then family texts one at a time with Mark's OK"],
   recent: [
+    { at: "Sat 12 Dec, 12:45pm", what: "Done by AMA OS now: year to date (identical to the hub), EFC live from AMA OS's own EFC copy, failed payments (list, last failed payment, call log), and EFC checks, media opt-outs and the retention report from the tabs the hub sends (Mark and Tate first). Joins count the moment the joining form is signed; trials show Enrolled 3 Dec or Joined today. These numbers now count themselves from the code." },
     { at: "Sat 12 Dec, 11:15am", what: "Management dashboard: team activity (last 7 days) worked out by AMA OS from the hub's Activity log; Trials: Send absent text in Actions; Change recommendation finds a recommendation sent minutes earlier." },
     { at: "Sat 12 Dec, 10:25am", what: "Executive meeting and Year to date as AMA OS's own pages (Mark and Tate first), with Start meeting: agenda and timer, Summary AI transcript or PDF turned into notes, decisions and actions with owners (Claude), owner push, follow-up email draft, audio kept 30 days, search and decisions log." },
     { at: "Sat 12 Dec, 10:00am", what: "Management dashboard as AMA OS's own page; Money waiting right now and hold/cancel requests worked out by AMA OS (matched the hub); every part opens at once from the last copy." },
