@@ -1370,13 +1370,16 @@ Deno.serve(async (req) => {
       }
       // 12 Dec 2026 (Mark: "build this entire system ... native to the OS"): Money waiting right now and the requests numbers from AMA OS's
       // own lists; grading, team activity and data health still from the hub's result until those are AMA OS's own.
-      if (kind === "failpay" && MGMT_NATIVE.includes(me.first)) { // 12 Dec 2026: failed payments done by AMA OS (Mark and Tate first)
+      // 12 Dec 2026 (Mark: "keep going"): these reports matched the hub on Mark's login, so they're AMA OS's for everyone the hub shows them to
+      // (hub mgmtCanSee_ / payCan_; Laurie and Phu, who see them without money, still get the hub's stripped version)
+      const MG_VIEW = ["mark", "sarah", "hakan", "ridvan", "busra", "tate"], PAY_VIEW = ["mark", "sarah", "hakan", "ridvan", "busra", "tate"];
+      if (kind === "failpay" && PAY_VIEW.includes(me.first)) { // 12 Dec 2026: failed payments done by AMA OS (Mark and Tate first)
         const R = await import("../_shared/reports.ts");
         if (String(body.act ?? "list") === "log") { const r = await R.failPayLog({ name: String(me.name) }, body); if (r.ok) await askHubToCopy(me.name); return json(r); }
         const r = await R.failPayNative(me.first).catch(() => null); if (r && r.ok) return json(r); }
-      if (["efclive", "efcchecks", "mediaopt", "retention"].includes(kind) && MGMT_NATIVE.includes(me.first) && !body.fresh && !body.run && !body.sync && !body.act) { // 12 Dec 2026: shown by AMA OS from the tabs the hub sends (Mark and Tate first); the hub's if they haven't arrived
+      if (["efclive", "efcchecks", "mediaopt", "retention"].includes(kind) && (MG_VIEW.includes(me.first) || kind === "mediaopt") && !body.fresh && !body.run && !body.sync && !body.act) { // 12 Dec 2026: shown by AMA OS from the tabs the hub sends (Mark and Tate first); the hub's if they haven't arrived
         const R = await import("../_shared/reports.ts"); const r = await (kind === "efclive" ? R.efcLiveNative() : kind === "efcchecks" ? R.efcChecksNative(me.first) : kind === "mediaopt" ? R.mediaoptNative() : R.retentionNative()).catch(() => null); if (r && r.ok) return json(r); }
-      if (kind === "ytd" && MGMT_NATIVE.includes(me.first)) { const R = await import("../_shared/reports.ts"); const r = await R.ytdNative().catch(() => null); if (r && r.ok) return json(r); } // 12 Dec 2026: year to date done by AMA OS (the hub's if its Targets tab hasn't arrived)
+      if (kind === "ytd" && MG_VIEW.includes(me.first)) { const R = await import("../_shared/reports.ts"); const r = await R.ytdNative().catch(() => null); if (r && r.ok) return json(r); } // 12 Dec 2026: year to date done by AMA OS (the hub's if its Targets tab hasn't arrived)
       if (kind === "mgmtextra" && MGMT_NATIVE.includes(me.first)) {
         const X = await import("../_shared/mgmtextra.ts"), G = await import("../_shared/ghl.ts");
         // 12 Dec 2026 (Mark: "why is this still so glitchy?"): the hub's part (grading, team, data health) can take a minute or more to build, so it waits at most 25 seconds; past that the hub's last answer is used and the new one is saved when it arrives
