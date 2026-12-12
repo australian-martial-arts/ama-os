@@ -445,6 +445,9 @@ export async function mgmtNative(weekKey?: string) {
       const tAll = out.find((t) => t.school === "All schools");
       Object.assign(snapshot, { churn12: tAll ? tAll.churn12 : null, stops12: tAll && tAll.last12 ? (tAll.last12 as { stops: number }).stops : null });
       targets = out;
+      // 12 Dec 2026 (hub, same step): new students in the year view match the Targets section (EFC numbers for past months, live for this month)
+      if (histOut) out.forEach((t) => { const bs = (histOut!.bySchool as Record<string, { months: { starts: number }[]; ytd: { starts: number } }>)[String(t.school)]; if (!bs) return;
+        let n = 0; (t.rows as { starts: number | null }[]).forEach((r, m) => { if (r.starts !== null && r.starts !== undefined) bs.months[m].starts = r.starts; n += bs.months[m].starts || 0; }); bs.ytd.starts = n; });
     } else notes.push("Targets not in AMA OS yet.");
   } catch (e) { notes.push("Targets could not be read: " + String(e).slice(0, 80)); }
 

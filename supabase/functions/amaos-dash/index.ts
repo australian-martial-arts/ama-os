@@ -1342,6 +1342,23 @@ Deno.serve(async (req) => {
         if (Number(hit[0].age) > MG_SWR[kind]) { const p = build().catch(() => null); (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime?.waitUntil(p); }
         return json({ ...(hit[0].data as Record<string, unknown>), savedCopy: true, savedAge: Number(hit[0].age) }); }
       }
+      // 12 Dec 2026 (Mark: "everything in OS needs to be instant"): screens the hub still builds, read only, answered from a saved copy at once
+      // (per person and per request) and refreshed in the background, the same way as the management dashboard. Only plain reads (no act, or a
+      // list/get/view act); anything that changes something always goes straight through.
+      const RD_SWR: Record<string, number> = { upcoming: 90, evcal: 300, curr: 600, skills: 600, stars: 300, ihub: 300, mhub: 300, instrday: 300, perflog: 300, epblist: 300, gradelist: 120,
+        preplist: 300, prepview: 300, partylinks: 600, gcget: 300, gcwho: 300, gnums: 600, gmoney: 600, cgd: 300, pno: 300, promo: 600 };
+      if (RD_SWR[kind] && !body._swr && (!body.act || /^(list|get|view|day|load|read|month|week)$/.test(String(body.act)))) {
+        const { sha256 } = await import("../_shared/amaos.ts"), { fresh: _f, nonce: _n, ...plain } = body as Record<string, unknown>;
+        const ck = "rdswr:" + kind + ":" + String(me.login ?? me.first) + ":" + (await sha256(JSON.stringify(plain))).slice(0, 16), auth = req.headers.get("authorization") ?? "", apikey = req.headers.get("apikey") ?? "";
+        const build = async () => { const r = await fetch((Deno.env.get("SUPABASE_URL") ?? "") + "/functions/v1/amaos-dash", { method: "POST", headers: { "content-type": "application/json", authorization: auth, apikey, origin: req.headers.get("origin") ?? "https://ama-os.train-ama.com" }, body: JSON.stringify({ act: "hub", body: { ...body, fresh: !!body.fresh, _swr: true } }) });
+          const j = await r.json() as Record<string, unknown>; if (j && j.ok) await sql`insert into ama_os.cache (key, data, at) values (${ck}, ${sql.json(j as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`; return j; };
+        const hit = body.fresh ? [] : await sql`select data, extract(epoch from now() - at)::int as age from ama_os.cache where key = ${ck} and at > now() - interval '1 day'`;
+        if (!hit.length) { const j = await build().catch(() => null); if (j) return json(j); }
+        else {
+          if (Number(hit[0].age) > RD_SWR[kind]) { const p = build().catch(() => null); (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime?.waitUntil(p); }
+          return json({ ...(hit[0].data as Record<string, unknown>), savedCopy: true, savedAge: Number(hit[0].age) });
+        }
+      }
       if (kind === "mgmt" && MGMT_NATIVE.includes(me.first) && !body.month && !body.week) {
         const M = await import("../_shared/mgmtbuild.ts");
         const G = await import("../_shared/ghl.ts"), [nat, hub] = await Promise.all([(body.fresh ? M.mgmtNative() : G.cached("mgmt_native_v1", 300, () => M.mgmtNative())).catch(() => null), hubCall(me.name, String(me.login ?? ""), { kind: "mgmt", fresh: !!body.fresh })]) as [Record<string, any>, Record<string, any>];
