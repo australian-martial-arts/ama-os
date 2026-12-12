@@ -1441,6 +1441,7 @@
     function shiftHome(force) {
       if (!SH.j) try { var sh0 = JSON.parse(localStorage.getItem('amaosShift') || 'null'); if (sh0 && sh0.who === String(ME && ME.name || '') && Date.now() - sh0.at < 6 * 3600e3) { SH.j = sh0.j; SH.at = sh0.at; } } catch (e) {}
       if (SH.j) shPaint();
+      if (SH.j && SH.j.linked && !SH.j.business) force = true; // a saved copy from before Clock in (no shift ids yet)
       if (SH.busy || (!force && SH.at && Date.now() - SH.at < 180000)) return;
       SH.busy = 1;
       api('amaos-dash', { act: 'myshift' }).then(function (j) { SH.busy = 0; if (!j || !j.ok) return; SH.j = j; SH.at = Date.now();
@@ -1499,14 +1500,14 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
       box.innerHTML = '<div class="sh-wrap' + (side ? '' : ' one') + '"><div class="sh-main">' + h + '</div>' + (side ? '<div class="sh-side">' + side + '</div>' : '') + '</div>';
       shBind(box);
     }
-    /* 12 Dec 2026 (Tate): Clock in on the shift card from 15 minutes before the shift until 30 minutes in; Clock out until they do. With
+    /* 12 Dec 2026 (Tate): Clock in on the shift card from 15 minutes before the shift until it ends; Clock out until they do. With
        Matside's own rs_start_shift_v2 / rs_clock_out_v2 under the person's own sign-in, so Matside's rules still apply (GPS, tablet only).
        A school that needs a photo, or a long shift (the break question), opens Matside's Home instead. */
     function shClockBtn(x, on, soon) {
       var now = Date.now(), a = new Date(x.start_at).getTime(), i = SH.j && SH.j.shifts ? SH.j.shifts.indexOf(x) : -1, ms = !!(I.matside && roleSees('matside'));
       if (x.clock_in && !x.clock_out) return '<span class="sh-pill ok">Clocked in ' + shHm(x.clock_in) + '</span>' + (i > -1 ? '<button type="button" class="sh-pill clk out" data-shclk="out" data-shi="' + i + '">Clock out</button>' : '');
       if (x.clock_in) return '<span class="sh-pill ok">Clocked out ' + shHm(x.clock_out) + '</span>';
-      if (x.id && i > -1 && now >= a - 15 * 6e4 && now <= a + 30 * 6e4) return '<button type="button" class="sh-pill clk in" data-shclk="in" data-shi="' + i + '">Clock in</button>';
+      if (x.id && i > -1 && now >= a - 15 * 6e4 && now < new Date(x.end_at).getTime()) return '<button type="button" class="sh-pill clk in" data-shclk="in" data-shi="' + i + '">Clock in</button>';
       if ((on || soon) && ms) return '<button type="button" class="sh-pill warn" data-shgo="/me/">' + (on ? 'Not clocked in' : 'Clock in when you arrive') + ' ›</button>';
       return on ? '<span class="sh-pill warn">Not clocked in</span>' : '';
     }
