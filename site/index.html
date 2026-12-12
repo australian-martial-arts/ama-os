@@ -431,9 +431,6 @@
 @media (max-width: 760px) { .ih-grid { grid-template-columns: 1fr; } .ih-hero { padding: 18px; } .ih-hero h2 { font-size: 23px; } .ih-val { text-align: left; } .ih-d { flex-basis: 108px; } .ih-tabs button { flex: 0 0 auto; padding: 9px 12px; } .ih-tiles:not(.big) small { display: none; } .ih-tiles:not(.big) .ih-tile { padding: 8px; } }
 .sh-pill.clk { cursor: pointer; font-size: 14px; padding: 6px 16px; border: 0; color: #fff; background: var(--green); box-shadow: 0 2px 8px color-mix(in srgb, var(--green) 35%, transparent); }
 .sh-pill.clk.out { background: #b3261e; box-shadow: 0 2px 8px rgba(179,38,30,.3); } .sh-pill.clk:disabled { opacity: .6; cursor: default; }
-.sh-alt { background: none; border: 0; color: var(--ink-3); font-size: 12px; font-weight: 700; text-decoration: underline; cursor: pointer; padding: 4px 2px; }
-.sh-altbox { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; padding: 10px 12px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 12px; }
-.sh-altbox label { font-size: 13px; font-weight: 700; color: var(--ink-2); } .sh-altbox select { min-width: 200px; flex: 1 1 200px; max-width: 320px; }
 .sh-wrap { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; margin: 4px 0 16px; } .sh-wrap.one { grid-template-columns: 1fr; }
 .sh-main { display: grid; gap: 14px; } .sh-side { display: grid; gap: 14px; align-content: start; }
 .sh-card { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 18px 20px; position: relative; overflow: hidden; }
@@ -1510,37 +1507,21 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
       var now = Date.now(), a = new Date(x.start_at).getTime(), i = SH.j && SH.j.shifts ? SH.j.shifts.indexOf(x) : -1, ms = !!(I.matside && roleSees('matside'));
       if (x.clock_in && !x.clock_out) return '<span class="sh-pill ok">Clocked in ' + shHm(x.clock_in) + '</span>' + (i > -1 ? '<button type="button" class="sh-pill clk out" data-shclk="out" data-shi="' + i + '">Clock out</button>' : '');
       if (x.clock_in) return '<span class="sh-pill ok">Clocked out ' + shHm(x.clock_out) + '</span>';
-      if (x.id && i > -1 && now >= a - 30 * 6e4 && now < new Date(x.end_at).getTime()) return '<button type="button" class="sh-pill clk in" data-shclk="in" data-shi="' + i + '">Clock in</button>' +
-        ((SH.j.places || []).length ? '<button type="button" class="sh-alt" data-shalt="' + i + '">Different school or area?</button>' : '');
+      if (x.id && i > -1 && now >= a - 30 * 6e4 && now < new Date(x.end_at).getTime()) return '<button type="button" class="sh-pill clk in" data-shclk="in" data-shi="' + i + '">Clock in</button>';
       if ((on || soon) && ms) return '<button type="button" class="sh-pill warn" data-shgo="/me/">' + (on ? 'Not clocked in' : 'Clock in when you arrive') + ' ›</button>';
       return on ? '<span class="sh-pill warn">Not clocked in</span>' : '';
     }
-    // 12 Dec 2026 (Tate): clock in at another school or area than rostered: only the schools and areas Matside says they can work
-    function shAltOpen(btn, i) {
-      var j = SH.j, x = j.shifts[i], opts = [];
-      (j.places || []).forEach(function (p) { (p.areas || []).forEach(function (a) { opts.push({ id: a.id, loc: p.loc, area: a.name, phone: p.phone_in !== false, photo: !!p.photo_in }); }); });
-      if (!opts.length) return alert('Matside has no schools or areas set up for you. Ask your manager.');
-      var box = document.createElement('div'); box.className = 'sh-altbox';
-      box.innerHTML = '<label>Clock in at</label><select>' + opts.map(function (o, k) { return '<option value="' + k + '">' + esc(o.loc + ' · ' + o.area) + '</option>'; }).join('') + '</select><button type="button" class="sh-pill clk in">Clock in here</button><button type="button" class="sh-alt">Cancel</button>';
-      var row = btn.closest('.sh-row') || btn.parentNode; row.parentNode.insertBefore(box, row.nextSibling); btn.hidden = true;
-      var sel = box.querySelector('select'), go = box.querySelector('.clk'), no = box.querySelector('.sh-alt');
-      no.onclick = function () { box.remove(); btn.hidden = false; };
-      go.onclick = function () { var o = opts[+sel.value];
-        if (!o.phone) return alert('At ' + o.loc + ' you start your shift on the tablet.');
-        if (o.photo) return shToMs(o.loc + ' needs a photo to start a shift, so Matside will open to take it.');
-        shClock('in', i, go, o.id); };
-    }
     function shToMs(why) { if (I.matside && roleSees('matside')) { if (why) alert(why); MS.path = '/me/'; try { sessionStorage.setItem('amaosMsPath', MS.path); } catch (e) {} var f = $('msFrame'); if (f) f.src = '/matside/me/'; osOpen('matside'); } else alert(why || 'Clock in on the Matside app.'); }
-    function shClock(kind, i, btn, area) {
+    function shClock(kind, i, btn) {
       var j = SH.j, x = j && j.shifts && j.shifts[i]; if (!x || !j.business) return;
-      if (kind === 'in' && !area && !x.phone_in) return alert('At ' + x.school + ' you start your shift on the tablet.');
-      if (kind === 'in' && !area && x.photo_in) return shToMs(x.school + ' needs a photo to start a shift, so Matside will open to take it.');
+      if (kind === 'in' && !x.phone_in) return alert('At ' + x.school + ' you start your shift on the tablet.');
+      if (kind === 'in' && x.photo_in) return shToMs(x.school + ' needs a photo to start a shift, so Matside will open to take it.');
       if (kind === 'out' && x.photo_out) return shToMs(x.school + ' needs a photo to end a shift, so Matside will open to take it.');
       if (kind === 'out' && j.breakAfter > 0 && (Date.now() - new Date(x.clock_in).getTime()) / 36e5 > j.breakAfter) return shToMs('You worked more than ' + j.breakAfter + ' hours, so Matside will ask about your break as you clock out.');
       var lbl = btn.textContent; btn.disabled = true; btn.textContent = kind === 'in' ? 'Clocking in…' : 'Clocking out…';
       var pos = new Promise(function (res) { if (!navigator.geolocation) return res(null); navigator.geolocation.getCurrentPosition(function (p) { res({ lat: p.coords.latitude, lng: p.coords.longitude }); }, function () { res(null); }, { timeout: 8000, maximumAge: 60000, enableHighAccuracy: true }); });
       api('amaos-dash', { act: 'mslink' }).catch(function () {}).then(function () { return pos; }).then(function (p) {
-        return kind === 'in' ? sb.rpc('rs_start_shift_v2', { p_business: j.business, p_lat: p ? p.lat : null, p_lng: p ? p.lng : null, p_shift: area ? null : x.id, p_area: area || null, p_comment: area ? 'Clocked in from AMA OS at a different school or area' : null, p_photo: null })
+        return kind === 'in' ? sb.rpc('rs_start_shift_v2', { p_business: j.business, p_lat: p ? p.lat : null, p_lng: p ? p.lng : null, p_shift: x.id, p_area: null, p_comment: null, p_photo: null })
           : sb.rpc('rs_clock_out_v2', { p_business: j.business, p_lat: p ? p.lat : null, p_lng: p ? p.lng : null, p_notes: null, p_break_answer: null, p_photo: null });
       }).then(function (r) {
         if (r && r.error) { btn.disabled = false; btn.textContent = lbl; var m = r.error.message || 'That did not work.'; if (/photo/i.test(m)) shToMs(m); else alert(m); return; }
@@ -1549,7 +1530,6 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
       }, function () { btn.disabled = false; btn.textContent = lbl; alert('No connection. Try again.'); });
     }
     function shBind(box) {
-      Array.prototype.forEach.call(box.querySelectorAll('[data-shalt]'), function (b) { b.onclick = function (e) { e.stopPropagation(); shAltOpen(b, +b.dataset.shalt); }; });
       Array.prototype.forEach.call(box.querySelectorAll('[data-shclk]'), function (b) { b.onclick = function (e) { e.stopPropagation(); shClock(b.dataset.shclk, +b.dataset.shi, b); }; });
       Array.prototype.forEach.call(box.querySelectorAll('[data-shgo]'), function (b) { b.onclick = function () { if (!(I.matside && roleSees('matside'))) return; MS.path = b.dataset.shgo; try { sessionStorage.setItem('amaosMsPath', MS.path); } catch (e) {} var f = $('msFrame'); if (f) f.src = '/matside' + MS.path; osOpen('matside'); }; });
       Array.prototype.forEach.call(box.querySelectorAll('[data-shfam]'), function (b) { b.onclick = function () { if (b.dataset.shfam.length > 2) famPick(b.dataset.shfam); }; });

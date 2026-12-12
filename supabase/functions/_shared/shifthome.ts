@@ -19,7 +19,7 @@ export async function shiftHome(me: { email?: string; name?: string }, uid: stri
   if (!st) return { ok: true, linked: false, shifts: [], week: [], posts: [] };
   const now = new Date(), from = new Date(now.getTime() - 14 * 36e5), to = new Date(now.getTime() + 8 * 864e5);
   const j = (await sql`select ama_ms.ms_shift_home(${uid}::uuid, ${s(st.phone)}, ${s(st.email)}, ${from.toISOString()}::timestamptz, ${to.toISOString()}::timestamptz) as j`)[0]?.j as
-    { linked: boolean; shifts: Row[]; posts: Row[]; business?: string; break_after?: number; places?: Row[] } | undefined;
+    { linked: boolean; shifts: Row[]; posts: Row[]; business?: string; break_after?: number } | undefined;
   if (!j || !j.linked) return { ok: true, linked: false, shifts: [], week: [], posts: [] };
   // 12 Dec 2026: a shift they're still clocked in on stays (so they can clock out), even after it ends
   const left = j.shifts.filter((x) => new Date(s(x.end_at)).getTime() > now.getTime() || (x.clock_in && !x.clock_out));
@@ -54,5 +54,5 @@ export async function shiftHome(me: { email?: string; name?: string }, uid: stri
       team: x.team ?? [], tasks: x.tasks ?? [], classes, lessons, early: w0 < 1, gradings, privates });
   }
   const week = left.filter((x) => !detail.includes(x)).slice(0, 6).map((x) => ({ start_at: x.start_at, end_at: x.end_at, school: schoolOf(s(x.location)), area: s(x.area) }));
-  return { ok: true, linked: true, business: j.business ?? null, breakAfter: Number(j.break_after ?? 5), places: j.places ?? [], shifts: out, week, posts: j.posts ?? [] };
+  return { ok: true, linked: true, business: j.business ?? null, breakAfter: Number(j.break_after ?? 5), shifts: out, week, posts: j.posts ?? [] };
 }
