@@ -952,6 +952,10 @@ Deno.serve(async (req) => {
       if (kind === "nativecheck" && can(me, "diag")) {
         const k = String(body.list ?? ""), who = { name: String(me.name), first: me.first, perms: me.perms }, tm: Record<string, number> = {};
         const hubItems = async () => ((await hubCall(me.name, String(me.login ?? ""), { kind: "approvals" })).items ?? []) as Record<string, unknown>[];
+        if (k === "ytd") { // 12 Dec 2026: year to date, AMA OS vs the hub
+          const R = await import("../_shared/reports.ts"), [os, hub] = await Promise.all([R.ytdNative(), hubCall(me.name, String(me.login ?? ""), { kind: "ytd" })]) as [Record<string, unknown>, Record<string, unknown>];
+          return json({ ok: true, same: JSON.stringify(os.schools) === JSON.stringify(hub.schools), label: [os.label, hub.label], os: os.schools, hub: hub.schools });
+        }
         if (k === "mgmtextra") { // 12 Dec 2026: Money waiting right now and requests, AMA OS vs the hub (hub asked fresh)
           const X = await import("../_shared/mgmtextra.ts"), [os, hub] = await Promise.all([X.mgmtExtraNative(), hubCall(me.name, String(me.login ?? ""), { kind: "mgmtextra", fresh: true })]) as [Record<string, any>, Record<string, any>];
           const out: Record<string, unknown> = {}; for (const n of ["close", "absent", "newmem", "holds", "req", "team"]) out[n] = JSON.stringify(os[n]) === JSON.stringify(hub[n]) ? "same" : { os: os[n], hub: hub[n] };
@@ -1324,6 +1328,7 @@ Deno.serve(async (req) => {
       }
       // 12 Dec 2026 (Mark: "build this entire system ... native to the OS"): Money waiting right now and the requests numbers from AMA OS's
       // own lists; grading, team activity and data health still from the hub's result until those are AMA OS's own.
+      if (kind === "ytd" && MGMT_NATIVE.includes(me.first)) { const R = await import("../_shared/reports.ts"); const r = await R.ytdNative().catch(() => null); if (r && r.ok) return json(r); } // 12 Dec 2026: year to date done by AMA OS (the hub's if its Targets tab hasn't arrived)
       if (kind === "mgmtextra" && MGMT_NATIVE.includes(me.first)) {
         const X = await import("../_shared/mgmtextra.ts"), G = await import("../_shared/ghl.ts");
         // 12 Dec 2026 (Mark: "why is this still so glitchy?"): the hub's part (grading, team, data health) can take a minute or more to build, so it waits at most 25 seconds; past that the hub's last answer is used and the new one is saved when it arrives
