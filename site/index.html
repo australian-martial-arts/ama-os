@@ -751,7 +751,7 @@
       staffcfg: { l: 'Staff settings', fn: 'AMA_STAFFCFG_OPEN', can: isMgmt }, partners: { l: 'Partners', fn: 'AMA_PARTNERS_OPEN', can: isMgmt }, pno: { l: 'Parents\' Night Out', fn: 'AMA_PNO_OPEN', can: isMgmt }, cgd: { l: 'Christmas grading day', fn: 'AMA_CGD_OPEN', can: isMgmt },
       updates: { l: 'Staff updates', fn: 'AMA_UPD_OPEN', can: function () { return perm('updates'); } }, moves: { l: 'Upgrades and downgrades', fn: 'AMA_MOVES_OPEN', can: function () { return perm('moves'); } },
       gnums: { l: 'Grading numbers', fn: 'AMA_GNUMS_OPEN', can: isMgmt }, family: { l: 'Find a family', os: 'find' },
-      stars: { l: 'AMA Stars', h: '', os2: 'stars', can: isMgmt }, mhub: { l: 'Member Hub', h: '', fn: 'AMA_MHUB_OPEN', can: isMgmt }, conns: { l: 'Connections', os: 'conns', can: isMgmt }, terms: { l: 'AMA T&Cs', os: 'terms', can: function () { return isMgmt(); } }, access: { l: 'Staff access', os: 'access' }, replace: { l: 'Replacements', os: 'replace' }, ckadmin: { l: 'Check-in tablets', os: 'ckadmin' }, mhadmin: { l: 'Member Hub admin', os: 'mhadmin' }, matside: { l: 'Matside (roster, timesheets, leave)', os: 'matside', can: function () { var n = String((ME && ME.name) || ''); return /^(mark|tate)\b/i.test(n) || ((ME && ME.perms) || []).indexOf('s.matside') > -1; } }, /* 12 Dec 2026 (Tate): Matside inside AMA OS, Mark and Tate first */ email: { l: 'Email', os: 'email', n: 'email', can: function () { var n = String((ME && ME.name) || ''); return /^(mark|tate)\b/i.test(n) || perm('s.email'); } }, speed: { l: 'Speed check', os: 'speed', can: function () { return /^(mark|tate)\b/i.test(String((ME && ME.name) || '')); } }, emtpl: { l: 'Email templates', os: 'emtpl', can: function () { return /^(mark|tate|sarah|hakan|busra|ridvan)\b/i.test(String((ME && ME.name) || '')); } }, smsf: { l: 'SMS features', os: 'smsf', can: function () { return /^(mark|tate|sarah|hakan|busra|ridvan)\b/i.test(String((ME && ME.name) || '')); } }, review: { l: 'Staff reviews (preview)', os: 'review', can: function () { return /^(mark|tate|sarah)\b/i.test(String((ME && ME.name) || '')); } }, onb: { l: 'Staff onboarding (preview)', os: 'onb', can: function () { return /^(mark|tate)\b/i.test(String((ME && ME.name) || '')) || perm('s.onb'); } }, curr: { l: 'Curriculum (preview)', os: 'curr', can: function () { return /^(mark|tate)\b/i.test(String((ME && ME.name) || '')) || perm('s.curr'); } }, control: { l: 'Control (screens)', os: 'control' }, autos: { l: 'Automations', os: 'autos', can: isMgmt }
+      stars: { l: 'AMA Stars', h: '', os2: 'stars', can: isMgmt }, mhub: { l: 'Member Hub', h: '', fn: 'AMA_MHUB_OPEN', can: isMgmt }, conns: { l: 'Connections', os: 'conns', can: isMgmt }, terms: { l: 'AMA T&Cs', os: 'terms', can: function () { return isMgmt(); } }, access: { l: 'Staff access', os: 'access' }, replace: { l: 'Replacements', os: 'replace' }, ckadmin: { l: 'Check-in tablets', os: 'ckadmin' }, mhadmin: { l: 'Member Hub admin', os: 'mhadmin' }, matside: { l: 'Matside (roster, timesheets, leave)', os: 'matside', can: function () { var n = String((ME && ME.name) || ''); return /^(mark|tate)\b/i.test(n) || ((ME && ME.perms) || []).indexOf('s.matside') > -1; } }, /* 12 Dec 2026 (Tate): Matside inside AMA OS, Mark and Tate first */ email: { l: 'Email', os: 'email', n: 'email', can: function () { var n = String((ME && ME.name) || ''); return /^(mark|tate)\b/i.test(n) || perm('s.email'); } }, speed: { l: 'Speed check', os: 'speed', can: function () { return /^(mark|tate)\b/i.test(String((ME && ME.name) || '')); } }, emtpl: { l: 'Email templates', os: 'emtpl', can: function () { return /^(mark|tate|sarah|hakan|busra|ridvan)\b/i.test(String((ME && ME.name) || '')); } }, smsf: { l: 'SMS features', os: 'smsf', can: function () { return /^(mark|tate|sarah|hakan|busra|ridvan)\b/i.test(String((ME && ME.name) || '')); } }, review: { l: 'Staff reviews (preview)', os: 'review', can: function () { return /^(mark|tate|sarah)\b/i.test(String((ME && ME.name) || '')); } }, onb: { l: 'Staff onboarding (preview)', os: 'onb', can: function () { return /^(mark|tate)\b/i.test(String((ME && ME.name) || '')) || perm('s.onb'); } }, curr: { l: 'Curriculum', os: 'curr', can: function () { return !!ME; } } /* 12 Dec 2026: every staff member (Mark's OK, via Tate) */, control: { l: 'Control (screens)', os: 'control' }, autos: { l: 'Automations', os: 'autos', can: isMgmt }
     };
     /* 8 Dec 2026 (Tate): the menu, in the same groups as the screen permissions (SCREENS in _shared/amaos.ts). A '-' entry is a small sub-heading.
        Links open other systems in a new tab and sit as a row at the bottom. */
@@ -759,11 +759,11 @@
       ['Families', ['-Join', 'family', 'book', 'trials', 'close', 'newmem', 'referrals', '-Keep', 'absent', 'requests', 'holds', 'cancels', 'changes', 'absvideo']],
       ['Classes', ['attendance', 'grading', 'promos', 'ldg', 'prep', 'prepday', 'privates', 'shop']],
       ['Events', ['parties', 'camp', 'evcal', 'pno', 'cgd']],
-      ['Team', ['ihub', 'revcal', 'playbook', 'shifts', 'updates', 'hubreq', 'printreq']],
+      ['Team', ['ihub', 'curr', 'revcal', 'playbook', 'shifts', 'updates', 'hubreq', 'printreq']],
       ['Staff and pay', ['matside', 'pay', 'replace', 'failpay', 'epb', 'staffm', 'skillq', 'staffcfg']], // 10 Dec 2026 (Tate): Replacements is live
       ['Business', ['mgmtd', 'exec', 'ytd', 'efcchk', 'students', 'sales', 'marketing', 'mediaopt', 'retention', 'mhub', 'partners', 'moves', 'gnums']],
       ['Settings', ['access', 'terms', 'conns', 'autos', 'smsf', 'emtpl', 'speed']],
-      ['Testing', ['review', 'onb', 'curr', 'ckadmin', 'control', 'mhadmin', 'stars']]]; // 8 Dec 2026 (Tate): mock-ups being tried out
+      ['Testing', ['review', 'onb', 'ckadmin', 'control', 'mhadmin', 'stars']]]; // 8 Dec 2026 (Tate): mock-ups being tried out
     var NAV_LINKS = ['clock', 'efc', 'ghl', 'toolkit'], NAV_HUE = { 'My work': 150, 'Families': 205, 'Classes': 28, 'Events': 310, 'Team': 270, 'Staff and pay': 340, 'Business': 45, 'Settings': 220, 'Testing': 95 };
     var NAV = { q: '', shut: (function () { try { return JSON.parse(localStorage.getItem('amaosNavShut') || 'null'); } catch (e) { return null; } })() || { 'Business': 1, 'Staff and pay': 1, 'Settings': 1 } };
     /* 7 Dec 2026 (Mark): the same menus as the hub for each role. Instructors get the hub's instructor view; junior admins the junior admin view.
@@ -773,7 +773,7 @@
       junior: ['myday', 'today', 'check', 'book', 'trials', 'close', 'newmem', 'referrals', 'family', 'attendance', 'absvideo', 'promos', 'shop', 'ihub', 'revcal', 'playbook', 'clock', 'shifts', 'efc', 'ghl', 'hubreq', 'printreq', 'toolkit']
     };
     function hubRoleKey() { var r = String((window.AMA_HUB_USER && window.AMA_HUB_USER.role) || '').toLowerCase(); return r === 'instructor' ? 'instructor' : r === 'junior' ? 'junior' : ''; }
-    function roleSees(id) { return id === 'matside' ? I.matside.can() : id === 'access' ? perm('access') : id === 'terms' ? isMgmt() : id === 'changes' ? (perm('s.changes') || perm('s.holds') || perm('s.cancels')) : perm('s.' + id); } // 8 Dec 2026 (Tate): each screen is a permission now (filled from the hub role's menu)
+    function roleSees(id) { return id === 'matside' ? I.matside.can() : id === 'curr' ? I.curr.can() : id === 'access' ? perm('access') : id === 'terms' ? isMgmt() : id === 'changes' ? (perm('s.changes') || perm('s.holds') || perm('s.cancels')) : perm('s.' + id); } // 8 Dec 2026 (Tate): each screen is a permission now (filled from the hub role's menu)
     var CUR = 'home';
     /* 8 Dec 2026 (Tate): the address shows where you are, so a reload opens the same place and a link can be shared:
        #/<screen>[/<hub pop-up screen>][?<tab>=<choice>&...], e.g. #/camp?camp=helpers. Opening a screen adds a history step (Back works);
@@ -2295,7 +2295,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
     }
     function ihAsked(lbl) { var a = ((IHV.d && IHV.d.asked) || []).filter(function (x) { return x.p === lbl; })[0]; return a ? a.s : ''; }
     function ihNice(s) { var d = new Date(String(s).length === 10 ? s + 'T12:00' : s); return isNaN(d) ? String(s || '') : d.toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' }); }
-    function ihCurrOn() { return !!(I.curr && I.curr.can && I.curr.can()); } // the curriculum is still a preview (Mark and Tate, then s.curr)
+    function ihCurrOn() { return !!(I.curr && I.curr.can && I.curr.can()); } // every staff member since 12 Dec 2026
     function drawIh() {
       if (ih2On()) return drawIh2();
       var el = $('tabIh'), j = IHV.d;
@@ -5047,7 +5047,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
     whoAmI();
   })();
   </script>
-  <script src="curriculum.js?v=20261212-shift2" defer></script>
+  <script src="curriculum.js?v=20261212-all" defer></script>
   <script src="onb-scenes.js" defer></script>
   <script src="review.js" defer></script>
   <script src="smsfeat.js" defer></script>

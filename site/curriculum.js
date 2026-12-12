@@ -180,7 +180,7 @@
     if (!S.items) { el.innerHTML = '<h2 class="sec">Curriculum</h2><p class="note">Loading the curriculum…</p>'; return; }
     var P = S.prog, all = S.items.filter(function (x) { return x.programme === P; }), wk = weekNow();
     var lessons = all.filter(function (x) { return x.kind === 'lesson'; }), byWeek = {}; lessons.forEach(function (x) { byWeek[x.week] = x; });
-    var h = '<h2 class="sec">Curriculum</h2><p class="note" style="margin-top:-6px">AMA kids curriculum 2027. <b>Preview</b>: only Mark and Tate can see this screen for now.</p>';
+    var h = '<h2 class="sec">Curriculum</h2><p class="note" style="margin-top:-6px">AMA kids curriculum 2027.</p>';
     h += '<div class="cu-tabs">' + PROGS.map(function (p) { return '<button class="cu-tab' + (p === P ? ' on' : '') + '" data-prog="' + esc(p) + '">' + esc(p) + ' <span style="font-weight:400;opacity:.7">' + esc(AGES[p]) + '</span></button>'; }).join('') + '</div>';
     h += mineHtml();
     var cover = ((S.pages || {})[P] || {})['th:cover0'];
