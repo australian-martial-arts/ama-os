@@ -417,7 +417,7 @@
 .sh-ev[data-shfam] { cursor: pointer; } .sh-ev[data-shfam]:hover { background: var(--panel-2); }
 .sh-ev.past { opacity: .5; } .sh-t { font-weight: 750; font-size: 13px; color: var(--ink-2); text-align: right; font-variant-numeric: tabular-nums; }
 .sh-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--ink-3); box-shadow: 0 0 0 3px var(--panel); justify-self: center; }
-.k-cls .sh-dot { background: #3b82c4; } .k-tri .sh-dot { background: var(--green); } .k-grd .sh-dot { background: #d4a400; } .k-pv .sh-dot { background: #8b5cf6; }
+.k-cls .sh-dot { background: #3b82c4; } .k-tri .sh-dot { background: var(--green); } .k-grd .sh-dot { background: #d4a400; } .k-pv .sh-dot { background: #8b5cf6; } .sh-k.promo { background: #fff4c2; color: #6b5400; }
 .sh-w { min-width: 0; } .sh-w b { display: block; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .sh-w span { display: block; font-size: 13px; color: var(--ink-3); }
 .sh-k { font-size: 12px; font-weight: 700; color: var(--ink-3); background: var(--panel-2); border-radius: 999px; padding: 2px 9px; white-space: nowrap; }
 .sh-now { display: flex; align-items: center; gap: 8px; margin: 2px 0; color: var(--err); font-size: 11px; font-weight: 800; } .sh-now::before, .sh-now::after { content: ""; height: 2px; background: var(--err); flex: 1; opacity: .5; } .sh-now::before { flex: 0 0 52px; }
@@ -1431,13 +1431,13 @@
         // 12 Dec 2026 (Tate): classes aren't listed (they know their classes); the lesson cards below still come from them
         (x.gradings || []).forEach(function (g) { ev.push({ t: shAt(x.day, g.time), k: 'grd', time: shHm24(g.time), title: (g.bb ? 'Black belt grading' : 'Grading') + (g.programme ? ' · ' + g.programme : ''), sub: g.booked + ' booked' }); });
         (x.privates || []).forEach(function (p) { ev.push({ t: shAt(x.day, p.time), k: 'pv', time: shHm24(p.time), title: 'Private lesson' + (p.student ? ' · ' + p.student : ''), sub: p.mins + ' min' + (p.type && !/min/i.test(p.type) ? ' · ' + p.type : '') + (p.paid ? ' · paid' : '') }); });
-        ((DJ && DJ.trials) || []).forEach(function (t) { if (t.loc === x.school && t.t >= s0 && t.t < s1 && !t.reward) ev.push({ t: t.t, k: 'tri', time: t.time, title: (t.walkin ? 'Walk-in: ' : 'Trial: ') + (t.who || ''), sub: [t.cls, t.num].filter(Boolean).join(' · '), fam: t.mob && String(t.mob).length === 9 ? '0' + t.mob : t.cid ? 'c:' + t.cid : '', status: t.status }); });
+        ((DJ && DJ.trials) || []).forEach(function (t) { if (t.loc === x.school && t.t >= s0 && t.t < s1 && !t.reward) ev.push({ t: t.t, k: 'tri', time: t.time, title: (t.walkin ? 'Walk-in: ' : t.promo ? 'Promotion: ' : 'Trial: ') + (t.who || ''), sub: [t.cls, t.num, t.promo ? (t.promo === true || t.promo === 'Promotion' ? 'Promotion' : t.promo + ' promotion') : ''].filter(Boolean).join(' · '), promo: !!t.promo, fam: t.mob && String(t.mob).length === 9 ? '0' + t.mob : t.cid ? 'c:' + t.cid : '', status: t.status }); });
         ev.sort(function (p, q) { return p.t - q.t; });
         var KN = { cls: 'Class', grd: 'Grading', pv: 'Private', tri: 'Trial' }, nowDone = false;
         var tl = ev.map(function (e) { var past = e.t + 45 * 6e4 < now, mark = '';
           if (on && !nowDone && e.t > now) { nowDone = true; mark = '<div class="sh-now"><span>Now</span></div>'; }
           return mark + '<div class="sh-ev k-' + e.k + (past ? ' past' : '') + '"' + (e.fam ? ' data-shfam="' + esc(e.fam) + '" role="button" tabindex="0"' : '') + '><div class="sh-t">' + esc(e.time) + '</div><i class="sh-dot"></i><div class="sh-w"><b>' + esc(e.title) + '</b>' +
-            (e.sub ? '<span>' + esc(e.sub) + '</span>' : '') + '</div><span class="sh-k">' + (e.status && e.status !== 'No update' ? esc(e.status) : KN[e.k]) + '</span></div>'; }).join('');
+            (e.sub ? '<span>' + esc(e.sub) + '</span>' : '') + '</div><span class="sh-k' + (e.promo ? ' promo' : '') + '">' + (e.status && e.status !== 'No update' ? esc(e.status) : e.promo ? 'Promotion' : KN[e.k]) + '</span></div>'; }).join('');
         var cnt = function (k) { return ev.filter(function (e) { return e.k === k; }).length; }, sum = [];
 if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'));
         if (cnt('grd')) sum.push(cnt('grd') + (cnt('grd') === 1 ? ' grading' : ' gradings')); if (cnt('pv')) sum.push(cnt('pv') + (cnt('pv') === 1 ? ' private' : ' privates'));
@@ -1524,7 +1524,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
           '<div class="tright"><div class="st ' + (t.ready ? 'en' : 'abs') + '">' + (t.ready ? 'Card ready' : 'Card not ready') + '</div><a class="chip" href="#/referrals">Referrals</a></div></div>'; return; }
         var past = t.t < now, num = t.num ? '<span class="tnum' + (/^1st|^Trial 1/.test(t.num) ? ' first' : '') + '">' + esc(t.num) + '</span>' : '';
         var pill = t.src === 'online' && !past ? '<span class="tpill">To confirm</span>' : '';
-        if (t.promo) pill += '<span class="tpill">Promotion</span>';
+        if (t.promo) pill += '<span class="tpill">' + esc(t.promo === true || t.promo === 'Promotion' ? 'Promotion' : t.promo + ' promotion') + '</span>';
         var canChk = DJ.me && DJ.me.check && past && !t.walkin && !t.promo && String(t.id).charAt(0) !== 'W'; // the hub's after-trial check has no promotion families
         h += '<div class="trial"><div class="t">' + esc(t.time) + '</div><div class="w"><b><a href="#" class="tfam" data-fam="' + esc(t.mob && String(t.mob).length === 9 ? '0' + t.mob : t.cid ? 'c:' + t.cid : 'n:' + String(t.kidsFull || t.who || '').split(' & ')[0]) + '" title="Open their family page" style="color:inherit">' + esc(t.who) + '</a>' + num + pill + '</b><span>' + esc(t.walkin && /^Walk-in/.test(t.cls) ? 'Recommendation only, no trial booked' : t.cls) + ' · ' + esc(t.loc) + (t.famNote ? ' · <span title="Someone else on this family contact">' + esc(t.famNote) + '</span>' : '') + '</span></div>' +
           '<div class="tright">' + (t.status ? '<div class="st ' + (ST[t.status] || '') + '">' + esc(stLabel(t)) + '</div>' : '') +
