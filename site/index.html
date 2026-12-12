@@ -4660,8 +4660,12 @@
       stopCond(); $('sendBtn').disabled = true; msg('Signing in…');
       // One login for AMA OS and the Toolkit: the Toolkit's "hub" function checks the mobile + PIN
       // against the hub (lockouts and Active status included) and returns a Supabase session.
-      fetch(C.supabaseUrl + '/functions/v1/hub', { method: 'POST', headers: { 'content-type': 'application/json', apikey: C.supabaseAnonKey },
-        body: JSON.stringify({ mobile: $('email').value.replace(/\D/g, ''), pin: pin }) })
+      // 12 Dec 2026 (PINs moving to AMA OS): through AMA OS's own sign-in (amaos-signin), which passes it to the Toolkit unchanged and
+      // keeps a hashed copy of a right PIN. If that service can't be reached, straight to the Toolkit as before.
+      var siBody = JSON.stringify({ mobile: $('email').value.replace(/\D/g, ''), pin: pin }), siH = { 'content-type': 'application/json', apikey: C.supabaseAnonKey };
+      var siDirect = function () { return fetch(C.supabaseUrl + '/functions/v1/hub', { method: 'POST', headers: siH, body: siBody }); };
+      fetch(C.supabaseUrl + '/functions/v1/amaos-signin', { method: 'POST', headers: siH, body: siBody })
+        .then(function (r) { return r.status >= 500 || r.status === 404 ? siDirect() : r; }, siDirect)
         .then(function (r) { return r.json(); })
         .then(function (j) {
           $('pin').value = '';

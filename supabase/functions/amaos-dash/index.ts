@@ -963,6 +963,7 @@ Deno.serve(async (req) => {
           const cmp = (o: Record<string, unknown>, h: Record<string, unknown>) => { const x = { ...o }, y = { ...h }; delete x.native; delete y.cachedAt; const ks = [...new Set([...Object.keys(x), ...Object.keys(y)])]; const d: Record<string, unknown> = {}; ks.forEach((k2) => { if (JSON.stringify(x[k2]) !== JSON.stringify(y[k2])) d[k2] = { os: JSON.stringify(x[k2] ?? null).slice(0, 300), hub: JSON.stringify(y[k2] ?? null).slice(0, 300) }; }); return Object.keys(d).length ? d : "same"; };
           return json({ ok: true, efclive: cmp(a1, h1), efcchecks: cmp(a2, h2), mediaopt: cmp(a3, h3), retention: cmp(a4, h4), failpay: cmp(a5, h5) });
         }
+        if (k === "pins") { const P = await import("../_shared/pinstore.ts"); return json(await P.pinCoverage()); } // 12 Dec 2026: who AMA OS holds a PIN copy for (names only)
         if (k === "ytd") { // 12 Dec 2026: year to date, AMA OS vs the hub
           const R = await import("../_shared/reports.ts"), [os, hub] = await Promise.all([R.ytdNative(), hubCall(me.name, String(me.login ?? ""), { kind: "ytd" })]) as [Record<string, unknown>, Record<string, unknown>];
           return json({ ok: true, same: JSON.stringify(os.schools) === JSON.stringify(hub.schools), label: [os.label, hub.label], os: os.schools, hub: hub.schools });

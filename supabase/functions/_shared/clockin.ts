@@ -4,6 +4,7 @@
 // AMA OS sign-in page), and AMA OS starts or ends their Deputy timesheet with the project's DEPUTY_TOKEN.
 // On for every active staff member (9 Dec 2026, Tate); with the check-in rule clockAll off, only Mark and Tate see the button.
 import { sql } from "./amaos.ts";
+import { hex, pinHash, pinRemember, same } from "./pinstore.ts";
 import { AU } from "./au.ts";
 import { addShift, dep, depQuery, extraTime, meta as depMeta, replaceShift } from "./deputy.ts";
 import { cached } from "./ghl.ts";
@@ -206,19 +207,7 @@ async function coverAndStart(school: string, emp: number, rid: number, by: strin
 // 9 Dec 2026 (Tate: keep the PIN in Supabase): a PIN the hub has confirmed is remembered as a salted PBKDF2 hash (keyed with the
 // HUB_SECRET server secret, so the table alone can't be guessed against) in ama_os.staff_pins. A matching PIN skips the hub's wait and is
 // re-checked with the hub in the background (forgotten if the hub says no); anything else goes to the hub as before.
-const PIN_ITERS = 150000, PIN_DAYS = 30;
-const hex = (b: ArrayBuffer | Uint8Array) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
-async function pinHash(pin: string, salt: string, iters: number) {
-  const pepper = Deno.env.get("HUB_SECRET") ?? ""; if (!pepper) return "";
-  const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(pepper + ":" + pin), "PBKDF2", false, ["deriveBits"]);
-  return hex(await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: new TextEncoder().encode(salt), iterations: iters }, k, 256));
-}
-const same = (a: string, b: string) => { if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; };
-async function pinRemember(phone: string, pin: string) {
-  const salt = hex(crypto.getRandomValues(new Uint8Array(16))), h = await pinHash(pin, salt, PIN_ITERS); if (!h) return;
-  await sql`insert into ama_os.staff_pins (phone, salt, hash, iters, verified_at) values (${phone}, ${salt}, ${h}, ${PIN_ITERS}, now())
-    on conflict (phone) do update set salt = excluded.salt, hash = excluded.hash, iters = excluded.iters, verified_at = now()`.catch((e) => console.error("pin save", String(e)));
-}
+const PIN_DAYS = 30;
 async function pinOk(phone: string, pin: string): Promise<{ ok: boolean; error?: string }> {
   try {
     const r = await sql`select salt, hash, iters from ama_os.staff_pins where phone = ${phone} and verified_at > now() - make_interval(days => ${PIN_DAYS})`;

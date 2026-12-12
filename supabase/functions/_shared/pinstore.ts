@@ -1,0 +1,33 @@
+// AMA OS's own copy of staff PINs (12 Dec 2026, Mark: "yes move pins"). Never the PIN itself: a salted PBKDF2 hash keyed with the
+// HUB_SECRET server secret (not in the database), in ama_os.staff_pins (one row per staff mobile, as ama_os.staff keeps it).
+// Filled when the hub/Toolkit has said the PIN is right (the clock-in tablet since 9 Dec, the AMA OS sign-in from 12 Dec), so AMA OS
+// can check PINs itself once the hub's PIN check is switched off (stage 2, with Tate).
+import { sql } from "./amaos.ts";
+
+export const PIN_ITERS = 150000;
+export const hex = (b: ArrayBuffer | Uint8Array) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
+export async function pinHash(pin: string, salt: string, iters: number) {
+  const pepper = Deno.env.get("HUB_SECRET") ?? ""; if (!pepper) return "";
+  const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(pepper + ":" + pin), "PBKDF2", false, ["deriveBits"]);
+  return hex(await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: new TextEncoder().encode(salt), iterations: iters }, k, 256));
+}
+export const same = (a: string, b: string) => { if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; };
+export async function pinRemember(phone: string, pin: string) {
+  const salt = hex(crypto.getRandomValues(new Uint8Array(16))), h = await pinHash(pin, salt, PIN_ITERS); if (!h) return;
+  await sql`insert into ama_os.staff_pins (phone, salt, hash, iters, verified_at) values (${phone}, ${salt}, ${h}, ${PIN_ITERS}, now())
+    on conflict (phone) do update set salt = excluded.salt, hash = excluded.hash, iters = excluded.iters, verified_at = now()`.catch((e) => console.error("pin save", String(e)));
+}
+/** A PIN the hub/Toolkit has just accepted for this mobile: refresh the copy if it already matches, otherwise save the new one. */
+export async function pinConfirmed(mobile: string, pin: string) {
+  const m9 = String(mobile ?? "").replace(/\D/g, "").slice(-9); if (m9.length !== 9 || !/^\d{4,8}$/.test(pin)) return;
+  const st = await sql`select phone from ama_os.staff where right(regexp_replace(coalesce(phone, ''), '\\D', '', 'g'), 9) = ${m9} and coalesce(phone, '') <> '' limit 1`;
+  if (!st.length) return;
+  const phone = String(st[0].phone), r = await sql`select salt, hash, iters from ama_os.staff_pins where phone = ${phone}`;
+  if (r.length && same(await pinHash(pin, String(r[0].salt), Number(r[0].iters)), String(r[0].hash))) { await sql`update ama_os.staff_pins set verified_at = now() where phone = ${phone}`; return; }
+  await pinRemember(phone, pin);
+}
+/** How many staff AMA OS holds a PIN copy for (names only for Mark/Tate's check; never hashes). */
+export async function pinCoverage() {
+  const r = await sql`select s.name, p.verified_at from ama_os.staff s left join ama_os.staff_pins p on p.phone = s.phone where s.active and coalesce(s.phone, '') <> '' order by s.name`;
+  return { ok: true, staff: r.length, held: r.filter((x) => x.verified_at).length, missing: r.filter((x) => !x.verified_at).map((x) => String(x.name)) };
+}
