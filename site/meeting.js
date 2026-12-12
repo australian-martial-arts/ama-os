@@ -169,3 +169,86 @@
 /* a push for a new action opens AMA OS at #/exec: open the meeting page once signed in */
 (function(){ var tries = 0, t = setInterval(function(){ if (++tries > 60) return clearInterval(t); if (!/^#\/?exec$/.test(location.hash)) return clearInterval(t);
   if (window.AMA_HUB_USER && window.AMA_HUB_USER.name && window.AMA_EXEC_OPEN && window.AMA_HUB_POST) { clearInterval(t); window.AMA_EXEC_OPEN(); } }, 1000); })();
+/* 12 Dec 2026 (Mark: "can i have all those suggestions?"): before the meeting (who has written their update, who is here), the AI brief
+   with the numbers week on week, decisions to bring back, the agenda pinned at the top, and screen mode for the TV. */
+(function(){
+  var X = null, BUSY = {};
+  function P(b){ return window.AMA_HUB_POST(b); }
+  function esc(s){ return String(s == null ? '' : s).replace(/[&<>"]/g, function(c){ return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function me(){ return String((window.AMA_HUB_USER || {}).name || '').toLowerCase().split(' ')[0]; }
+  function E(){ return window.AMA_EXEC_STATE ? window.AMA_EXEC_STATE() : null; }
+  function mk(){ var e = E(); return e ? e.meeting : ''; }
+  function day(m){ var p = String(m).split('-'); return p.length === 3 ? new Date(+p[0], +p[1] - 1, +p[2]).toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short' }) : m; }
+  function css(){ if (document.getElementById('mtCss2')) return; var s = document.createElement('style'); s.id = 'mtCss2';
+    s.textContent = '#tabExec .ex-nav{position:sticky;top:0;z-index:4;background:var(--bg,#f3f5f4);padding:6px 0;margin:0}#mtPanel.run~.ex-body .ex-nav{position:static}' +
+      '#mtMore{margin:0 0 12px}#mtMore .mm-card{border:1px solid #e1e7e3;border-radius:14px;background:#fff;padding:12px 14px;margin:8px 0}#mtMore h4{margin:0 0 8px;font-size:13px;letter-spacing:.05em;text-transform:uppercase;color:#1B7A3D;display:flex;gap:8px;align-items:center}' +
+      '#mtMore .mm-ppl{display:flex;flex-wrap:wrap;gap:6px}#mtMore .mm-p{border:1px solid #e1e7e3;border-radius:12px;padding:6px 10px;background:#f7f9f8;font-size:13px;cursor:pointer;text-align:left;font:inherit;font-size:13px}#mtMore .mm-p b{display:block}#mtMore .mm-p.here{border-color:#1B7A3D;background:#e9f5ec}#mtMore .mm-p.apology{border-color:#c9a227;background:#fff8db}' +
+      '#mtMore .mm-ok{color:#1B7A3D}#mtMore .mm-no{color:#c0392b}#mtMore table{width:100%;border-collapse:collapse;font-size:13px}#mtMore th,#mtMore td{padding:5px 6px;border-bottom:1px solid #eef2ef;text-align:right}#mtMore th:first-child,#mtMore td:first-child{text-align:left}' +
+      '#mtMore .up{color:#1B7A3D;font-weight:700}#mtMore .down{color:#c0392b;font-weight:700}#mtMore ul{margin:4px 0 8px 18px;padding:0}#mtMore .mm-k{font-size:12px;font-weight:700;color:#566a5e;margin-top:8px}#mtMore .mm-flag{font-size:11px;font-weight:700;border-radius:999px;padding:1px 7px;margin-left:6px}#mtMore .mm-flag.good{background:#e9f5ec;color:#1B7A3D}#mtMore .mm-flag.watch{background:#fdecea;color:#c0392b}' +
+      '#mtShow{position:fixed;inset:0;z-index:10000;background:#fff;color:#15241b;display:flex;flex-direction:column;font-size:22px;line-height:1.45}#mtShow .sh-top{display:flex;align-items:center;gap:12px;padding:14px 24px;border-bottom:1px solid #e1e7e3;font-size:16px}#mtShow .sh-body{flex:1;overflow:auto;padding:24px 48px}#mtShow h3{font-size:34px;margin:0 0 16px;color:#1B7A3D}#mtShow table{font-size:20px;border-collapse:collapse;width:100%}#mtShow td,#mtShow th{padding:6px 10px;border-bottom:1px solid #eef2ef;text-align:left}#mtShow .ex-card{border:none;background:none;padding:0}#mtShow button,#mtShow select,#mtShow input{display:none}#mtShow .sh-txt{white-space:pre-wrap;background:#f7f9f8;border-radius:12px;padding:12px 16px;margin:8px 0}#mtShow .sh-top button{display:inline-block;padding:8px 14px;border-radius:999px;border:1px solid #cdd8d1;background:#fff;font:inherit;cursor:pointer}';
+    document.head.appendChild(s); }
+  function people(){ var e = E(); return e && e.people ? e.people : []; }
+  function written(k){ var e = E(); var n = ((e && e.notes) || []).filter(function(x){ return x.section === 'person:' + k && String(x.text || '').trim(); })[0]; return n || null; }
+  function brief(){
+    var b = X && X.brief, w = (b && b.wow) || (X && X.wow) || [], h = '';
+    if (w.length) h += '<div class="mm-k">The numbers, last 7 days' + (w[0].week ? ' (from ' + esc(w[0].week) + ')' : '') + '</div><table><tr><th></th><th>Last 7 days</th><th>7 days before</th><th>4-week average</th></tr>' + w.map(function(r){ var up = r.now > r.prev, dn = r.now < r.prev;
+      return '<tr><td>' + esc(r.label) + (r.flag ? '<span class="mm-flag ' + r.flag + '">' + (r.flag === 'good' ? 'well up' : 'watch') + '</span>' : '') + '</td><td><b>' + esc(r.now) + '</b> <span class="' + (up ? 'up' : dn ? 'down' : '') + '">' + (up ? '▲' : dn ? '▼' : '') + '</span></td><td>' + esc(r.prev) + '</td><td>' + esc(r.avg4) + '</td></tr>'; }).join('') + '</table>';
+    if (b) { var L = function(t, a){ return a && a.length ? '<div class="mm-k">' + t + '</div><ul>' + a.map(function(x){ return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : ''; };
+      h += (b.headline ? '<p style="margin:10px 0 4px;font-weight:600">' + esc(b.headline) + '</p>' : '') + L('Worth the meeting\'s time', b.discuss) + L('Needs a decision', b.decide) + L('At risk or slipping', b.risks) + L('On the numbers', b.numbers) + L('Updates missing', b.missing);
+      h += '<div class="ex-mini">Brief made ' + esc(X.briefAt ? new Date(X.briefAt).toLocaleString('en-AU', { weekday: 'short', hour: 'numeric', minute: '2-digit' }) : 'just now') + ' from the updates, actions and numbers.</div>'; }
+    return '<div class="mm-card"><h4>Brief for this meeting <span style="margin-left:auto"></span><button type="button" class="ex-gh" data-mm="brief">' + (b ? 'Make it again' : 'Make the brief (AI)') + '</button></h4>' + (h || '<p class="ex-mini">The AI reads everyone\'s updates, the open actions and the numbers, then writes what\'s worth discussing, what needs deciding and what\'s at risk. Best made on Monday morning once updates are in.</p>') + '<span class="ex-mini" id="mmBriefSt"></span></div>';
+  }
+  function revisit(){
+    var R = (X && X.revisit) || [], m = mk(), due = R.filter(function(r){ return !r.done_at && r.due <= m; }), mine = R.filter(function(r){ return r.meeting === m; });
+    var row = function(r){ return '<div class="mt-item" data-rvid="' + r.id + '" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:6px 0;border-bottom:1px solid #eef2ef"><span style="flex:1;min-width:200px">' + esc(r.text) + ' <span class="ex-mini">decided ' + esc(day(r.meeting)) + (r.due ? ', back on ' + esc(day(r.due)) : '') + '</span></span>' +
+      (r.done_at ? '<span class="mm-ok">Dealt with</span>' : '<button type="button" class="ex-gh" data-mm="rvdone">Dealt with</button><input type="date" data-rvd style="margin:0"><button type="button" class="ex-gh" data-mm="rvlater">Bring back then</button>') + '</div>'; };
+    return '<div class="mm-card"><h4>Decisions to bring back</h4>' + (due.length ? due.map(row).join('') : '<p class="ex-mini" style="margin:0 0 6px">Nothing due back at this meeting.</p>') +
+      '<div class="mt-row" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><input type="text" id="mmRvT" placeholder="A decision to check on later, e.g. Trial the Saturday 8am class" style="flex:1;min-width:220px;margin:0"><input type="date" id="mmRvD" style="margin:0"><button type="button" class="ex-gh" data-mm="rvadd">Bring back on that day</button></div>' +
+      (mine.filter(function(r){ return due.indexOf(r) < 0; }).length ? '<div class="ex-mini" style="margin-top:6px">Set at this meeting: ' + mine.filter(function(r){ return due.indexOf(r) < 0; }).map(function(r){ return esc(r.text) + ' (' + esc(day(r.due)) + ')'; }).join('; ') + '</div>' : '') + '</div>';
+  }
+  function before(){
+    var A = (X && X.attendance) || {}, P0 = people(); if (!P0.length) return '';
+    var n = P0.filter(function(p){ return written(p.k); }).length;
+    return '<div class="mm-card"><h4>Before the meeting <span class="ex-mini" style="text-transform:none;letter-spacing:0;font-weight:400">' + n + ' of ' + P0.length + ' updates in. Tap a name to mark them here or an apology.</span><span style="margin-left:auto"></span><button type="button" class="ex-gh" data-mm="show">Screen mode</button></h4><div class="mm-ppl">' +
+      P0.map(function(p){ var w = written(p.k), a = A[p.name] || ''; return '<button type="button" class="mm-p ' + a + '" data-mmp="' + esc(p.name) + '"><b>' + esc(p.title || p.name) + '</b>' + (w ? '<span class="mm-ok">Update in</span>' : '<span class="mm-no">No update yet</span>') + (a ? ' · ' + (a === 'here' ? 'Here' : 'Apology') : '') + '</button>'; }).join('') + '</div></div>';
+  }
+  function draw(){
+    var p = document.getElementById('mtPanel'); if (!p || !E()) return; css();
+    var box = document.getElementById('mtMore'); if (!box) { box = document.createElement('div'); box.id = 'mtMore'; p.parentNode.insertBefore(box, p.nextSibling); }
+    box.innerHTML = before() + brief() + revisit();
+  }
+  function load(force){ var m = mk(); if (!m) return; if (X && X.meeting === m && !force) { if (!document.getElementById('mtMore')) draw(); return; }
+    X = { meeting: m }; draw();
+    P({ kind: 'meetget', meeting: m }).then(function(j){ if (!j || !j.ok || mk() !== m) return; X.attendance = j.attendance || {}; X.brief = j.brief; X.briefAt = j.briefAt; X.revisit = j.revisit || []; draw();
+      if (!X.brief) P({ kind: 'meetbrief', meeting: m, wowOnly: true }).then(function(w){ if (w && w.ok && mk() === m) { X.wow = w.wow; draw(); } }); }); }
+  /* screen mode: one section at a time, large, for the TV */
+  var SH = { i: 0, secs: [] };
+  function show(){
+    var body = document.querySelector('#exWrap .ex-body'); if (!body) return;
+    var hs = [].slice.call(body.querySelectorAll('h3[id]')); SH.secs = hs.map(function(h){ var c = document.createElement('div'); c.appendChild(h.cloneNode(true)); var n = h.nextElementSibling;
+      while (n && !(n.tagName === 'H3' && n.id)) { var k = n.cloneNode(true); [].forEach.call(n.querySelectorAll('textarea'), function(t, i){ var d = document.createElement('div'); d.className = 'sh-txt'; d.textContent = t.value || '(nothing written)'; var tt = k.querySelectorAll('textarea')[i]; if (tt) tt.parentNode.replaceChild(d, tt); }); c.appendChild(k); n = n.nextElementSibling; }
+      return { t: h.textContent, html: c.innerHTML }; });
+    if (!SH.secs.length) return; SH.i = 0;
+    var w = document.createElement('div'); w.id = 'mtShow'; document.body.appendChild(w); paint(); try { w.requestFullscreen && w.requestFullscreen(); } catch (e) { }
+  }
+  function paint(){ var w = document.getElementById('mtShow'); if (!w) return; var s = SH.secs[SH.i];
+    w.innerHTML = '<div class="sh-top"><b>Executive meeting</b><span>' + (SH.i + 1) + ' of ' + SH.secs.length + '</span><span style="margin-left:auto"></span><button type="button" data-sh="-1">Back</button><button type="button" data-sh="1">Next</button><button type="button" data-sh="x">Close</button></div><div class="sh-body">' + s.html + '</div>'; }
+  function shGo(d){ if (d === 'x') { var w = document.getElementById('mtShow'); if (w) w.remove(); try { if (document.fullscreenElement) document.exitFullscreen(); } catch (e) { } return; } SH.i = Math.max(0, Math.min(SH.secs.length - 1, SH.i + d)); paint(); }
+  document.addEventListener('keydown', function(e){ if (!document.getElementById('mtShow')) return; if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); shGo(1); } else if (e.key === 'ArrowLeft') shGo(-1); else if (e.key === 'Escape') shGo('x'); });
+  document.addEventListener('click', function(e){
+    var t = e.target; if (!t || !t.closest) return; var sh = t.closest('[data-sh]'); if (sh) { var v = sh.getAttribute('data-sh'); return shGo(v === 'x' ? 'x' : +v); }
+    if (!t.closest('#mtMore')) return; var b = t.closest('[data-mm]'), pp = t.closest('[data-mmp]'), m = mk();
+    if (pp) { var nm = pp.getAttribute('data-mmp'), A = X.attendance = X.attendance || {}, cur = A[nm] || ''; A[nm] = cur === '' ? 'here' : cur === 'here' ? 'apology' : ''; if (!A[nm]) delete A[nm]; draw(); P({ kind: 'meetattend', meeting: m, attendance: A }); return; }
+    if (!b) return; var a = b.getAttribute('data-mm');
+    if (a === 'show') return show();
+    if (a === 'brief') { if (BUSY.brief) return; BUSY.brief = 1; var st = document.getElementById('mmBriefSt'); if (st) st.textContent = 'Writing the brief… (about 20 seconds)'; b.disabled = true;
+      P({ kind: 'meetbrief', meeting: m, fresh: true }).then(function(j){ BUSY.brief = 0; if (j && j.ok) { X.brief = j.brief; X.briefAt = j.at; draw(); } else { b.disabled = false; if (st) st.innerHTML = '<span class="ex-bad">' + esc((j && j.error) || 'It didn\'t work. Try again.') + '</span>'; } }).catch(function(){ BUSY.brief = 0; b.disabled = false; }); return; }
+    if (a === 'rvadd') { var tx = document.getElementById('mmRvT').value.trim(), dd = document.getElementById('mmRvD').value; if (!tx || !dd) { alert('Write the decision and choose the day to bring it back.'); return; }
+      P({ kind: 'meetrevisit', op: 'add', meeting: m, text: tx, due: dd }).then(function(){ load(true); }); return; }
+    var row = t.closest('[data-rvid]'); if (!row) return; var id = row.getAttribute('data-rvid');
+    if (a === 'rvdone') P({ kind: 'meetrevisit', op: 'done', id: id }).then(function(){ load(true); });
+    if (a === 'rvlater') { var d2 = row.querySelector('[data-rvd]').value; if (!d2) { alert('Choose the day to bring it back.'); return; } P({ kind: 'meetrevisit', op: 'later', id: id, due: d2 }).then(function(){ load(true); }); }
+  });
+  setInterval(function(){ try { var pg = document.getElementById('tabExec'); if (!pg || pg.hidden || ['mark', 'tate'].indexOf(me()) < 0) return; if (!document.getElementById('mtPanel')) return; load(false);
+    var box = document.getElementById('mtMore'), p = document.getElementById('mtPanel'); if (box && p && box.previousElementSibling !== p) p.parentNode.insertBefore(box, p.nextSibling); } catch (e) { } }, 1200);
+})();

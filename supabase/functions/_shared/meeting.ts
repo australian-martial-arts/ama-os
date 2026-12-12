@@ -142,3 +142,98 @@ export async function audioTidy() { // daily: delete audio past its 30 days
   return old.length;
 }
 export { TZ };
+
+// ---------- 12 Dec 2026 (Mark: "can i have all those suggestions?") ----------
+const FIRSTS = ["mark", "hakan", "sarah", "busra", "phu", "ridvan", "laurie"];
+export async function meetingExtras(m: string) {
+  const r = (await sql`select attendance, brief, brief_at from ama_os.exec_meetings where meeting = ${m}`)[0];
+  const revisit = await sql`select id, meeting::text as meeting, text, due::text as due, done_at, done_by, created_by from ama_os.exec_revisit where (done_at is null and due <= ${m}::date) or meeting = ${m}::date order by due, id`;
+  return { attendance: r?.attendance ?? {}, brief: r?.brief ?? null, briefAt: r?.brief_at ?? null, revisit };
+}
+export async function meetingAttend(who: { name: string }, b: Row) {
+  const m = okDate(b.meeting); if (!m) return { ok: false, error: "No meeting." };
+  const a: Record<string, string> = {}; for (const [k, v] of Object.entries((b.attendance ?? {}) as Row)) if (["here", "apology", "away"].includes(s(v))) a[s(k).slice(0, 40)] = s(v);
+  await sql`insert into ama_os.exec_meetings (meeting, attendance, updated_by) values (${m}, ${sql.json(a as never)}, ${who.name})
+    on conflict (meeting) do update set attendance = excluded.attendance, updated_by = excluded.updated_by, updated_at = now()`;
+  return { ok: true };
+}
+export async function meetingRevisit(who: { name: string }, b: Row) {
+  if (b.op === "add") { const m = okDate(b.meeting), d = okDate(b.due), t = s(b.text).trim().slice(0, 400); if (!m || !d || !t) return { ok: false, error: "Write the decision and choose a date." };
+    await sql`insert into ama_os.exec_revisit (meeting, text, due, created_by) values (${m}, ${t}, ${d}, ${who.name})`; return { ok: true }; }
+  if (b.op === "done") { await sql`update ama_os.exec_revisit set done_at = now(), done_by = ${who.name} where id = ${Number(b.id) || 0}`; return { ok: true }; }
+  if (b.op === "later") { const d = okDate(b.due); if (!d) return { ok: false, error: "Choose a date." }; await sql`update ama_os.exec_revisit set due = ${d} where id = ${Number(b.id) || 0}`; return { ok: true }; }
+  return { ok: false, error: "Unknown." };
+}
+/** An action's owner gets it on their AMA OS to-do list too (only if they already have one, so their hub list still comes across). */
+export async function meetingTodo(owner: string, text: string) {
+  const f = s(owner).trim().toLowerCase().split(/\s+/)[0]; if (!f || f === "everyone") return { ok: true, added: false };
+  const st = await sql`select name from ama_os.staff where lower(split_part(name, ' ', 1)) = ${f} and coalesce(active, true) limit 2`.catch(() => [] as Row[]);
+  if (st.length !== 1) return { ok: true, added: false };
+  const k = "todo_" + s(st[0].name).toLowerCase().replace(/[^a-z0-9]+/g, "_").slice(0, 40);
+  return await sql.begin(async (tx) => {
+    await tx`select pg_advisory_xact_lock(hashtext(${k}))`;
+    const have = await tx`select data from ama_os.cache where key = ${k}`; if (!have.length) return { ok: true, added: false };
+    const list = (((have[0].data as Row).items ?? []) as Row[]); list.push({ id: crypto.randomUUID().slice(0, 8), text: ("Exec meeting: " + s(text)).slice(0, 200), at: Date.now(), done: 0 });
+    await tx`update ama_os.cache set data = ${tx.json({ items: list.slice(-60) } as never)}, at = now() where key = ${k}`; return { ok: true, added: true };
+  });
+}
+
+/** Week on week: the last 7 days against the 7 before and the 4-week average (from AMA OS's management numbers). */
+export function weekOnWeek(trend: Row[]) {
+  if (!Array.isArray(trend) || trend.length < 5) return [];
+  const L = trend.length, cur = trend[L - 1], prev = trend[L - 2], last4 = trend.slice(L - 5, L - 1);
+  const M: [string, string, boolean][] = [["enquiries", "Enquiries", true], ["booked", "Trials booked", true], ["attended", "Trials attended", true], ["enrolled", "New students", true], ["cancelled", "Stops", false], ["net", "Net students", true], ["newWeekly", "New $ a week", true], ["lostWeekly", "Lost $ a week", false]];
+  return M.map(([k, l, up]) => { const v = Number(cur[k]) || 0, p = Number(prev[k]) || 0, a = Math.round(10 * last4.reduce((x, r) => x + (Number(r[k]) || 0), 0) / 4) / 10;
+    const flag = a >= 3 && (v >= a * 1.5 || v <= a * 0.5) ? (v > a === up ? "good" : "watch") : ""; return { k, label: l, now: v, prev: p, avg4: a, flag, week: s(cur.label) }; });
+}
+
+export async function meetingBrief(who: { name: string }, m: string, g: Row, wow: Row[], fresh: boolean) {
+  if (!fresh) { const r = (await sql`select brief, brief_at from ama_os.exec_meetings where meeting = ${m}`)[0]; if (r?.brief) return { ok: true, brief: r.brief, at: r.brief_at, saved: true }; }
+  const notes = ((g.notes ?? []) as Row[]).filter((n) => s(n.text).trim() && !/^items:/.test(s(n.section))).map((n) => "[" + s(n.section) + "] " + s(n.text).slice(0, 2500)).join("\n");
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date());
+  const acts = ((g.actions ?? []) as Row[]).filter((a) => !["done", "dropped"].includes(s(a.status))).map((a) => "- " + s(a.action) + " (" + (s(a.owner) || "no owner") + (a.due ? ", due " + s(a.due) + (s(a.due) < today ? " OVERDUE" : "") : "") + ", from " + s(a.meeting) + ", " + s(a.status) + ")").join("\n");
+  const rv = (await meetingExtras(m)).revisit.filter((x) => !x.done_at).map((x) => "- " + s(x.text) + " (decided " + s(x.meeting) + ")").join("\n");
+  const nums = wow.map((w) => `${w.label}: ${w.now} (week before ${w.prev}, 4-week average ${w.avg4})${w.flag ? " FLAG " + w.flag : ""}`).join("\n");
+  const prompt = `You are preparing the one-page brief for AMA (Australian Martial Arts) Monday executive meeting of ${m}, for Mark (owner). Plain Australian English, short, no emoji, no jargon, no padding. Only use what is below; never invent numbers or facts.
+
+UPDATES WRITTEN BY THE TEAM (section keys: person:<name>, meeting:decisions, etc.):
+${notes || "(none written yet)"}
+
+OPEN ACTIONS:
+${acts || "(none)"}
+
+DECISIONS DUE TO BE REVISITED:
+${rv || "(none)"}
+
+NUMBERS, LAST 7 DAYS:
+${nums || "(not available)"}
+
+Reply with ONLY a JSON object:
+{"headline": "one sentence: the week in a line",
+ "discuss": ["the 3 to 6 things most worth the meeting's time, each one line, most important first"],
+ "decide": ["decisions the meeting needs to make, each one line"],
+ "risks": ["anything at risk or slipping: overdue actions, numbers going the wrong way, gaps in updates"],
+ "numbers": ["2 to 4 one-line observations on the numbers worth saying out loud"],
+ "missing": ["whose update is missing, if any (names)"]}`;
+  const out = jsonIn(await ai([{ type: "text", text: prompt }], 3000));
+  if (!out) return { ok: false, error: "The AI's answer couldn't be read. Try again." };
+  out.wow = wow;
+  await sql`insert into ama_os.exec_meetings (meeting, brief, brief_at, updated_by) values (${m}, ${sql.json(out as never)}, now(), ${who.name})
+    on conflict (meeting) do update set brief = excluded.brief, brief_at = now(), updated_by = excluded.updated_by, updated_at = now()`;
+  return { ok: true, brief: out, at: new Date().toISOString() };
+}
+
+/** Monday morning: a push to anyone in the meeting whose update isn't written yet. Off until Mark OKs the wording (records what it would send). */
+export const REMIND = { on: false, title: "Executive meeting at 12pm", body: "Your update for today's executive meeting isn't in yet. Add it in AMA OS before 12pm so everyone can read it first." };
+export async function meetingRemindTick(notesFor: (m: string) => Promise<Row[]>) {
+  const now = new Date(), p = Object.fromEntries(new Intl.DateTimeFormat("en-AU", { timeZone: TZ, weekday: "short", hour: "numeric", hour12: false }).formatToParts(now).map((x) => [x.type, x.value]));
+  if (p.weekday !== "Mon" || Number(p.hour) % 24 !== 9) return null;
+  const m = new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(now), k = "meetremind_" + m;
+  if ((await sql`select 1 from ama_os.cache where key = ${k}`).length) return null;
+  const notes = await notesFor(m), have = new Set(notes.filter((n) => s(n.text).trim()).map((n) => s(n.section)));
+  const to = FIRSTS.filter((f) => !have.has("person:" + f));
+  let res: unknown = { off: true };
+  if (REMIND.on && to.length) { const P = await import("./push.ts"); res = await P.notify(to, { title: REMIND.title, body: REMIND.body, url: "/#/exec", tag: "exec-remind" }); }
+  await sql`insert into ama_os.cache (key, data, at) values (${k}, ${sql.json({ to, on: REMIND.on, res } as never)}, now()) on conflict (key) do nothing`;
+  return to;
+}

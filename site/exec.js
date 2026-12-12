@@ -114,8 +114,11 @@
     if (!A.length) return '';
     return '<div class="ex-card"><b>' + esc(p.name) + '’s open actions</b>' + A.map(actRow).join('') + '</div>';
   }
+  function today(){ return new Date().toLocaleDateString('en-CA', { timeZone: 'Australia/Sydney' }); }
   function actRow(a){
-    return '<div data-exid="' + esc(a.id) + '" style="border-top:1px solid #e1e7e3;padding:6px 0"><b>' + esc(a.action) + '</b> <span class="ex-mini">' + esc(a.owner || 'No owner') + (a.due ? ' · due ' + esc(a.due) : '') + ' · from ' + esc(a.meeting) + (a.doneAt ? ' · ' + esc(a.status) + ' ' + esc(a.doneAt) + (a.doneBy ? ' by ' + esc(a.doneBy) : '') : '') + '</span><br><select data-exstatus="1">' + STS.map(function(s){ return '<option value="' + s + '"' + (s === (a.status || 'open') ? ' selected' : '') + '>' + s.charAt(0).toUpperCase() + s.slice(1) + '</option>'; }).join('') + '</select></div>';
+    var open = STS.indexOf(a.status || 'open') < 3, late = open && a.due && a.due < today(); /* 12 Dec 2026 (Mark): overdue in red, one tap to close, carry over or drop */
+    var quick = open ? '<span style="margin-left:6px"><button type="button" class="ex-gh" data-exquick="done">Done</button><button type="button" class="ex-gh" data-exquick="carry">Carry over a week</button><button type="button" class="ex-gh" data-exquick="dropped">Drop</button></span>' : '';
+    return '<div data-exid="' + esc(a.id) + '" style="border-top:1px solid #e1e7e3;padding:6px 0' + (late ? ';border-left:3px solid #c0392b;padding-left:8px' : '') + '"><b>' + esc(a.action) + '</b> ' + (late ? '<span class="ex-bad" style="font-size:12px;font-weight:700">OVERDUE</span> ' : '') + '<span class="ex-mini">' + esc(a.owner || 'No owner') + (a.due ? ' · due ' + esc(a.due) : '') + ' · from ' + esc(a.meeting) + (a.doneAt ? ' · ' + esc(a.status) + ' ' + esc(a.doneAt) + (a.doneBy ? ' by ' + esc(a.doneBy) : '') : '') + '</span><br><select data-exstatus="1">' + STS.map(function(s){ return '<option value="' + s + '"' + (s === (a.status || 'open') ? ' selected' : '') + '>' + s.charAt(0).toUpperCase() + s.slice(1) + '</option>'; }).join('') + '</select>' + quick + '</div>';
   }
   function nav(){
     var n = [['exD', 'Decisions'], ['ex1', '1 Marketing'], ['ex2', '2 Overview'], ['ex3', '3 Starts'], ['ex4', '4 Stops'], ['ex5', '5 Holds'], ['exG', '6 Gradings']], i = 7;
@@ -183,7 +186,10 @@
     var t = e.target; if (!t.closest) return;
     var x = t.closest('[data-exopen]'); if (x) { e.preventDefault(); e.stopPropagation(); if (x.getAttribute('data-exopen') === 'ytd') loadYtd(); else loadExec(); return; }
     if ((x = t.closest('[data-exjump]'))) { e.preventDefault(); var el = document.getElementById(x.getAttribute('data-exjump')); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
-    if ((x = t.closest('#exAGo'))) { var m = document.getElementById('exAMsg'); P({ kind: 'execaction', op: 'add', meeting: E.meeting, action: document.getElementById('exAT').value, owner: document.getElementById('exAO').value, due: document.getElementById('exAD').value }).then(function(j){ if (j && j.ok) loadExec(E.meeting); else m.innerHTML = ' <span class="ex-bad">' + esc((j && j.error) || 'Not saved') + '</span>'; }); return; }
+    if ((x = t.closest('[data-exquick]'))) { var cq = x.closest('[data-exid]'), id = cq.getAttribute('data-exid'), q = x.getAttribute('data-exquick'), aq = (E.actions || []).filter(function(y){ return y.id === id; })[0] || {}; x.disabled = true;
+      var pq = q === 'carry' ? P({ kind: 'execaction', op: 'status', id: id, status: 'in progress' }).then(function(){ return P({ kind: 'execaction', op: 'note', id: id, notes: ((aq.notes ? aq.notes + ' | ' : '') + 'Carried over at the ' + E.meeting + ' meeting') }); }) : P({ kind: 'execaction', op: 'status', id: id, status: q });
+      pq.then(function(){ loadExec(E.meeting); }); return; }
+    if ((x = t.closest('#exAGo'))) { var m = document.getElementById('exAMsg'); var nA = { action: document.getElementById('exAT').value, owner: document.getElementById('exAO').value, due: document.getElementById('exAD').value }; P({ kind: 'execaction', op: 'add', meeting: E.meeting, action: nA.action, owner: nA.owner, due: nA.due }).then(function(j){ if (j && j.ok) { if (nA.owner) { P({ kind: 'meettodo', owner: nA.owner, action: nA.action }); P({ kind: 'meetpush', owner: nA.owner, action: nA.action, due: nA.due }); } loadExec(E.meeting); } else m.innerHTML = ' <span class="ex-bad">' + esc((j && j.error) || 'Not saved') + '</span>'; }); return; }
     if ((x = t.closest('[data-exact]'))) { var c = x.closest('[data-exid]'); x.disabled = true; P({ kind: 'execaction', op: x.getAttribute('data-exact'), id: c.getAttribute('data-exid') }).then(function(){ loadExec(E.meeting); }); return; }
   }, true);
 
