@@ -230,9 +230,18 @@
       .sort((a, b) => (a[2] === school ? 0 : 1) - (b[2] === school ? 0 : 1) || a[1].localeCompare(b[1])).slice(0, 12)
       .map((n) => ({ id: n[0], name: n[1], prog: n[3], away: n[2] !== school ? n[2] : '' }));
   }
+  // the same test as the server (amaos-checkin fits): does this class suit a student with these EFC groups?
+  function fitsHere(groups, name) {
+    const c = String(name || '').toLowerCase(); if (/grading/.test(c)) return false; if (/family/.test(c)) return groups.length > 0;
+    return groups.some((g) => { const w = g.toLowerCase();
+      if (w === 'dragons') return /\bdragons?\b/.test(c.replace(/(little|mini) dragons?/g, ''));
+      if (w === 'adults' && /kung fu|tigers|falcons|cubs/.test(c) && !groups.some((x) => /tigers|falcons|cubs/i.test(x))) return false;
+      return c.includes(w.replace(/s$/, '')); });
+  }
   function classesHere(id) { // today's classes from the last state the tablet had, judged by the tablet's clock
     if (!st || st.ymd !== ymdHere()) return null; const now = minsHere(), mine = queue.filter((x) => x.act === 'signin' && x.id === id).flatMap((x) => x.sessions);
-    return (st.classes || []).map((c) => ({ ...c, open: c.opens !== undefined ? now >= c.opens && now <= c.closes : c.open, signed: mine.includes(String(c.id)) }));
+    const me = (NAMES || []).find((n) => String(n[0]) === String(id)), groups = me && me[3] ? String(me[3]).split(',').map((g) => g.trim()).filter(Boolean) : null;
+    return (st.classes || []).filter((c) => isStaff() || !groups || fitsHere(groups, c.name) || mine.includes(String(c.id))).map((c) => ({ ...c, open: c.opens !== undefined ? now >= c.opens && now <= c.closes : c.open, signed: mine.includes(String(c.id)) }));
   }
 
   /* ---------- the kiosk ---------- */
@@ -332,7 +341,7 @@
   }
   async function openPerson(id, name) {
     person = { id, name }; view = 'loading'; draw();
-    try { const r = await call({ act: 'student', id, all: true });
+    try { const r = await call({ act: 'student', id, all: isStaff() }); // 13 Dec 2026 (Tate): like the EFC kiosk, only the classes their programmes can do (staff mode: every class)
       if (!r.ok) { stop('We couldn’t find you', 'Please speak to a member of staff.'); return; }
       person = { id: r.id, name: r.name, promo: r.promo || '' }; typed = r.name || typed;
       // like the EFC kiosk: every class at this school today that can still be checked in to (staff mode also shows closed ones)
