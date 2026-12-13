@@ -14,7 +14,7 @@ import { dayAt, groupsOf, members, mins, minsNow, type Row, s, ymdNow } from "..
 import { liveAdd } from "../_shared/liveatt.ts";
 import { tab } from "../_shared/wave1.ts";
 import { clock, clockButtons, clockRes, clockFor, clockList, managerRows, staffNameHit, staffOnNow } from "../_shared/clockin.ts";
-import { promoToday } from "../_shared/ghl.ts";
+import { cached, promoToday } from "../_shared/ghl.ts";
 import { notify } from "../_shared/push.ts";
 import { classStar, famKey, famWallet, starsCfg, studentGame, voidClassStar, weekBoard } from "../_shared/stars.ts";
 
@@ -56,6 +56,47 @@ function fits(groups: string[], className: string) {
   return groups.some((g) => { const w = g.toLowerCase();
     if (w === "dragons") return /\bdragons?\b/.test(c.replace(/(little|mini) dragons?/g, ""));
     return c.includes(w.replace(/s$/, "")); });
+}
+const pnorm = (x: unknown) => s(x).toLowerCase().replace(/['\u2019]/g, "").replace(/\s+/g, " ").trim();
+type Who = { progs: Set<string>; dan: number; gender: string };
+const DAN: Record<string, number> = { first: 1, second: 2, third: 3, fourth: 4, fifth: 5, sixth: 6, seventh: 7, eighth: 8, ninth: 9 };
+/** "Black Belt: Third Dan Level 2" -> 3, "3rd Dan" -> 3, anything else 0. */
+const danOf = (belt: string) => { const t = belt.toLowerCase(), w = /(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth) dan/.exec(t), n = /(\d)(?:st|nd|rd|th)? dan/.exec(t);
+  return /cho dan bo|probationary/.test(t) ? 0 : w ? DAN[w[1]] : n ? Number(n[1]) : 0; };
+/** The EFC programmes a student is enrolled in, their highest Dan and their gender (cached an hour), or null when EFC can't say
+ *  (then class names decide). */
+async function whoOf(m: Row, school: string): Promise<Who | null> {
+  const id = s(m["Member ID"]); if (!id) return null; const sc = s(m.school) || school;
+  try {
+    const w = await cached("efc_who_" + id, 3600, async () => {
+      const base = "/version/1/locations/" + await efcLoc(sc) + "/members/" + encodeURIComponent(id);
+      const [en, me] = await Promise.all([efcGet(sc, base + "/enrolment"), efcGet(sc, base)]);
+      if (en.code !== 200) throw new Error("EFC " + en.code);
+      const ps = (((en.body as Row)?.programmes ?? []) as Row[]);
+      return { progs: ps.map((p) => pnorm(p.name)).filter(Boolean), dan: Math.max(0, ...ps.map((p) => danOf(s((p.grade as Row)?.name)))),
+        gender: me.code === 200 ? s((me.body as Row)?.gender ?? ((me.body as Row)?.member as Row)?.gender).toLowerCase() : "" };
+    });
+    return w.progs.length ? { progs: new Set(w.progs), dan: w.dan, gender: w.gender } : null;
+  } catch { return null; }
+}
+/** Can this student do this class? Its EFC programme when both are known, then their group within Taekwondo and Kung Fu. */
+function allowed(c: Row, groups: string[], who: Who | null) {
+  const name = s(c.name), cp = pnorm(c.prog), n = pnorm(name);
+  if (/grading/.test(n)) return false;
+  // 13 Dec 2026 (Mark, via Tate): Women's Only is not for male students; 3rd Dan Prep is for 3rd Dan and above
+  if (/women?s only|ladies/.test(n) && who?.gender === "male") return false;
+  const needDan = /(\d)(?:st|nd|rd|th) dan prep|(first|second|third|fourth|fifth) dan prep/.exec(n);
+  if (needDan) return !!who && who.dan >= (needDan[1] ? Number(needDan[1]) : DAN[needDan[2]]);
+  if (!who || !cp) return fits(groups, name);
+  const progs = who.progs;
+  if (!progs.has(cp)) return false;
+  if (!/^(taekwondo|kung fu)$/.test(cp)) return true; // the programme is the class (Little Dragons, BJJ, Kick Boxing, Tricking, clubs, teams)
+  if (cp === "kung fu") { const n = pnorm(name);
+    if (/masters club/.test(n)) return progs.has("masters club");
+    const named = ["cubs", "tigers", "falcons"].filter((k) => n.includes(k)), mine = groups.filter((x) => /^(cubs|tigers|falcons)$/i.test(x)).map(pnorm);
+    return !named.length || !mine.length || named.some((k) => mine.includes(k)) || /adults/.test(n); }
+  if (!/dragon|ninja|teen|adult|cub|tiger|falcon|family|club/i.test(name)) return true; // e.g. Women's Only, Low Impact, Kung Fu Kids
+  return fits(groups, name);
 }
 const winOf = (c: Row, r: Rules) => { const st = mins(s(c.start)); return { opens: st - 24 * 60, closes: st + r.closeAfter }; };
 
@@ -133,11 +174,13 @@ async function signIn(dev: { id: string; school: string; name: string }, m: Row 
 /** One student's classes today at this tablet's school. */
 async function classesFor(dev: { id: string; school: string }, m: Row, all: boolean, rules: Rules) {
   const day = await dayAt(dev.school), now = minsNow(), mid = s(m["Member ID"]), g = groupsOf(m);
-  // 13 Dec 2026 (Tate): Black Belt Club and Masters Club are not EFC groups; they are on the student's EFC subscriptions (cached an hour)
-  if (!all && day.classes.some((c) => /black belt club|master'?s club/i.test(s(c.name)))) g.push(...await subsUps(s(m.school) || dev.school, mid));
+  // 13 Dec 2026 (Tate): like the EFC kiosk, a class's EFC programme must be one the student is enrolled in (their EFC enrolment, plus
+  // Black Belt Club / Masters Club from their subscriptions); within Taekwondo and Kung Fu their group must fit the class too
+  const who = all ? null : await whoOf(m, dev.school);
+  if (who && day.classes.some((c) => /black belt club|master'?s club/i.test(s(c.name) + " " + s(c.prog)))) (await subsUps(s(m.school) || dev.school, mid)).forEach((u) => who.progs.add(pnorm(u)));
   const mine = await sql`select session_id from ama_os.checkin_signins where ymd = ${ymdNow()} and member_id = ${mid} and removed_at is null`;
   const signed = new Set(mine.map((r) => s(r.session_id)));
-  return { error: day.error, classes: day.classes.filter((c) => all || fits(g, s(c.name)) || day.booked[s(c.id)]?.[mid] !== undefined).filter((c) => mins(s(c.end || c.start)) + 5 > now || signed.has(s(c.id)))
+  return { error: day.error, classes: day.classes.filter((c) => all || allowed(c, g, who) || day.booked[s(c.id)]?.[mid] !== undefined).filter((c) => mins(s(c.end || c.start)) + 5 > now || signed.has(s(c.id)))
     .map((c) => { const w = winOf(c, rules), inEfc = day.booked[s(c.id)]?.[mid] === true, kind = kindOf(c.name, rules);
       return { id: c.id, name: c.name, start: c.start, end: c.end, kind, grading: kind !== "open", signed: signed.has(s(c.id)) || inEfc, open: now >= w.opens && now <= w.closes, opens: w.opens, closes: w.closes,
         count: Object.values(day.booked[s(c.id)] ?? {}).filter(Boolean).length }; }) };
