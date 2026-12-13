@@ -419,7 +419,8 @@ async function refresh(what: string, school: string) {
     const age = (k: string) => { const r = c.find((x) => x.key === k); return r ? Date.now() - new Date(r.at as string).getTime() : Infinity; };
     const busy = EFC_SCHOOLS.find((s) => age("efc_pull_" + s) < 15 * 60000);
     const due = busy ?? EFC_SCHOOLS.filter((s) => age("efc_school_" + s) > 10 * 60000).sort((x, y) => age("efc_school_" + y) - age("efc_school_" + x))[0];
-    return due ? await pullSchool(due) : { idle: true };
+    const ld = await (await import("../_shared/lddouble.ts")).ldDoubleTick().catch((e) => ({ ldError: String(e).slice(0, 200) })); // 13 Dec 2026 (Tate): Little Dragons double class push
+    return { ...(due ? await pullSchool(due) : { idle: true }), ...ld };
   }
   if (what === "trials") {
     if (!(await ghlConnected())) return { skipped: true };
