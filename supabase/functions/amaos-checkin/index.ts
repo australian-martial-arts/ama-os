@@ -156,7 +156,7 @@ Deno.serve(async (req) => {
     }
 
     // ---------- the tablet ----------
-    if (["state", "search", "student", "signin", "staff", "remove", "roster", "photos", "undo", "names", "lead", "photo", "clock", "clocklist", "clockfor", "clockfind", "clockres"].includes(act)) {
+    if (["state", "search", "student", "signin", "staff", "remove", "roster", "photos", "undo", "names", "lead", "photo", "clock", "clocklist", "clockfor", "clockfind", "clockres", "setschool"].includes(act)) {
       const dev = await deviceOf(s(b.device));
       if (!dev) return json({ ok: false, unpaired: true, error: "This tablet isn't connected. Ask a staff member for a code." }, 401);
       const st = await settingsOf(dev.school);
@@ -246,6 +246,14 @@ Deno.serve(async (req) => {
           ...(await starsFor(m)) } : await starsFor(m);
         const fk = famKey(m["Mobile"]), siblings = fk ? [...new Map((await members()).filter((x) => famKey(x["Mobile"]) === fk && s(x["Member ID"]) !== s(m["Member ID"])).map((x) => [s(x["Member ID"]), { id: s(x["Member ID"]), name: s(x["Student"]) }])).values()].slice(0, 6) : [];
         return json({ ok: results.every((r) => r.ok), results: results.map((r) => ({ ...r, star: undefined })), efcOn: st.efcOn, stars, siblings, name: m["Student"] });
+      }
+      if (act === "setschool") { // 12 Dec 2026 (Tate): staff mode moves this tablet to another school (staff PIN), with no new code
+        const p = await pinOk(dev, s(b.pin)); if (!p.ok) return json({ ok: false, pinError: p.error });
+        if (!b.school) return json({ ok: true, schools: SCHOOLS, school: dev.school });
+        const school = SCHOOLS.find((x) => x === s(b.school)); if (!school) return json({ ok: false, error: "Choose the school." });
+        await sql`update ama_os.checkin_devices set school = ${school} where id = ${dev.id} and revoked_at is null`;
+        await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values ('Check-in tablet', '', 'staff', 'check-in tablet school changed', ${sql.json({ device: dev.id, name: dev.name, from: dev.school, to: school } as never)})`;
+        return json({ ok: true, school });
       }
       if (act === "clock") return json(await clock(dev, b, st.rules.clockAll));
       if (act === "clockres") return json(await clockRes(dev, s(b.ticket)));

@@ -7,6 +7,7 @@
 // - "Text a new PIN": the hub's own Forgot PIN text (the hub owns that text; it's the same as the person tapping Forgot PIN).
 // - Deputy staff not on Hub staff yet, with the mobile Deputy has for them, to add in one go.
 import { sha256, sql } from "./amaos.ts";
+import { pinRemember } from "./pinstore.ts";
 import { dep, meta } from "./deputy.ts";
 import { key as secretKey } from "./keys.ts";
 
@@ -46,11 +47,14 @@ async function hubRow(email: string) {
   const m9 = m9of(st[0].phone);
   const r = await sql`select data from ama_os.mirror where source = 'Hub staff' and right(regexp_replace(coalesce(data->>'Mobile', ''), '\\D', '', 'g'), 9) = ${m9} limit 1`;
   if (!r.length || m9.length !== 9) return null;
-  return { email: s(st[0].email), name: s(st[0].name), m9, key: s((r[0].data as Record<string, unknown>)["Mobile"]) };
+  return { email: s(st[0].email), name: s(st[0].name), phone: s(st[0].phone), m9, key: s((r[0].data as Record<string, unknown>)["Mobile"]) };
 }
-async function writePin(row: { m9: string; key: string; name: string }, pin: string, actor: string) {
+async function writePin(row: { m9: string; key: string; name: string; phone: string }, pin: string, actor: string) {
   await sql`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values ('Hub staff', ${row.key}, 'Mobile', 'set', ${sql.json({ "New PIN": pin, "Failed tries": 0, "Locked until": "" } as never)}, ${actor})`;
-  await sql`delete from ama_os.staff_pins where right(regexp_replace(phone, '\\D', '', 'g'), 9) = ${row.m9}`.catch(() => {}); // the tablet forgets the old PIN
+  // 12 Dec 2026 (Tate): keep AMA OS's hashed copy of the new PIN at once (it replaces the old one, so the tablet stops taking the old PIN),
+  // rather than dropping it until their next sign-in
+  await sql`delete from ama_os.staff_pins where right(regexp_replace(phone, '\\D', '', 'g'), 9) = ${row.m9} and phone <> ${row.phone}`.catch(() => {});
+  await pinRemember(row.phone, pin);
 }
 const pinOkShape = (p: string) => /^\d{4}$|^\d{6}$/.test(p) && !/^(\d)\1+$/.test(p) && !["1234", "123456", "654321", "4321"].includes(p);
 const PIN_RULE = "Use 4 or 6 digits, not all the same and not 1234 or 123456.";
