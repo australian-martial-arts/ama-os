@@ -10,7 +10,7 @@ import { day } from "./flows.ts";
 import { tab } from "./wave1.ts";
 import { appendRecord, rows, stamp, writeRecord } from "./holds.ts";
 import { dLong, dShort, signUrl } from "./holdflow.ts";
-import { deliver, INFO_EMAIL, owns, routeTo, sendEmail, sendSms, staffQueueFlush, staffTell, uploadPdf } from "./send.ts";
+import { askDecided, deliver, INFO_EMAIL, owns, routeTo, sendEmail, sendSms, staffQueueFlush, staffTell, uploadPdf } from "./send.ts";
 import { lastMessages } from "./ghl.ts";
 
 type Row = Record<string, unknown>;
@@ -144,7 +144,7 @@ export async function cxTick(id = "") {
           ? "AMA cancellation needs a yes/no: " + rid + " " + holder + " (" + (s(v["Trains at"]) || "-") + ", " + d.students + "). Signed online today. Wants last class " + dShort(wanted) + " but 30 days notice runs to " + dShort(ends) + ". Reason: " + d.reason + (d.offered ? ". Offered: " + d.offered + " - declined" : "") + ". Taken by " + staff + ". Reply YES " + rid + " to let them stop early, NO " + rid + " to hold to 30 days."
           : "AMA cancellation needs a yes/no: " + rid + " " + holder + " (" + loc + ", " + d.students + "). Wants last class " + dShort(wanted) + " but 30 days notice runs to " + dShort(ends) + ". Reason: " + d.reason + (d.offered ? ". Offered: " + d.offered + " - declined" : "") + ". Taken by " + staff + ". Reply YES " + rid + " to let them stop early, NO " + rid + " to hold to 30 days.";
         const body = sms.replace(/ Reply YES .*$/, " Tap to decide in AMA OS.");
-        for (const p of await routeTo("cx_ask")) await staffTell(k("ask-" + p), "cancels", rid, "ask", p, body, "", { title: "Early stop to decide: " + holder, url: "/#/approvals?id=" + rid, sms, act: { k: "cx", id: rid } });
+        for (const p of await routeTo("cx_ask")) await staffTell(k("ask-" + p), "cancels", rid, "ask", p, body, "", { title: "Early stop to decide: " + holder, url: "/#/approvals?id=" + rid, sms, act: { k: "cx", id: rid }, tag: "ask-" + rid });
       }
       // 4. an early stop decided (Mark, Sarah or Busra; or Busra's own as co-coordinator)
       const by = s(v["Approved by"]), byFirst = by.toLowerCase().split(" ")[0], co = /\(co-coordinator\)/.test(by);
@@ -255,6 +255,7 @@ export async function cxDecide(me: { name: string; first: string }, b: Row) {
   await writeRecord("Cancellations", "cancellations", id, f, me.name);
   await sql`insert into ama_os.flow_sends (key, flow, record_id, kind, channel, to_who, status, result) values (${"cx:" + id + ":decided-me"}, 'cancels', ${id}, 'decided', 'staff', ${who}, 'skipped', 'decided in AMA OS') on conflict (key) do nothing`;
   const sent = await cxTick(id);
+  await askDecided("cx_ask", id, me.first, (yes ? "Early stop approved: " : "Held to 30 days: ") + s(v["Account holder"]), who + (yes ? " approved the early stop." : " kept the 30 days' notice.") + " Nothing to do.").catch(() => null);
   return { ok: true, id, decision: yes ? "approved" : "held", by: who, native: true, sent };
 }
 
