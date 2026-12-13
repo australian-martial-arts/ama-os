@@ -21,7 +21,7 @@ function upsOf(desc: string) {
   if (/(?<![a-z])mc(?![a-z])|masters? club/.test(d)) out.push("Masters Club");
   return out;
 }
-async function subsUps(school: string, id: string) {
+export async function subsUps(school: string, id: string) {
   return await cached("efcsubs_" + id, 3600, async () => {
     const r = await efcGet(school, "/version/1/locations/" + await efcLoc(school) + "/members/" + encodeURIComponent(id) + "/subscriptions");
     if (r.code !== 200) throw new Error("EFC " + r.code);
