@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#14181d">
+<title>Little Dragons double class · AMA</title>
+<!-- 13 Dec 2026 (Tate): Little Dragons instructors' page. Little Dragons run back to back; this shows, for each double class today at a school,
+     who is staying for the second class and who is going home (from EFC: here in the first class, booked or here in the second). Turns amber
+     5 minutes before the first class ends. Signs in with a staff member's own mobile and AMA OS PIN, or a 6-digit code from AMA OS
+     (Classes > Check-in tablets). Either way it becomes a connected device that a manager can disconnect there. -->
+<script src="/config.js"></script>
+<style>
+  :root{--bg:#14181d;--card:#1d2229;--line:#2c333c;--ink:#f2f5f8;--sub:#a7b1bd;--faint:#76808c;--blue:#3d7bd9;--amber:#e0a400}
+  *{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+  header{display:flex;align-items:center;gap:10px;padding:14px 16px calc(14px);padding-top:max(14px,env(safe-area-inset-top));background:#10233f;position:sticky;top:0;z-index:2}
+  header h1{font-size:17px;margin:0;flex:1} header button{background:none;border:1px solid #47607f;color:#cfe0ff;border-radius:8px;padding:6px 10px;font-size:13px}
+  main{max-width:760px;margin:0 auto;padding:14px 14px 60px}
+  .chips{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px} .chip{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:7px 14px;font-size:14px}
+  .chip.on{background:var(--blue);border-color:var(--blue);color:#fff}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin:0 0 14px}
+  .card.now{border-color:var(--blue)} .card.hot{border-color:var(--amber);box-shadow:0 0 0 2px var(--amber) inset}
+  .card h2{font-size:18px;margin:0 0 2px} .card .when{color:var(--sub);font-size:14px;margin:0 0 10px}
+  .tag{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;border-radius:999px;padding:2px 8px;margin-left:6px;vertical-align:middle}
+  .tag.now{background:#163a25;color:#7fd6a2} .tag.hot{background:#3a3112;color:#ffd77a}
+  .cols{display:grid;grid-template-columns:1fr 1fr;gap:10px} @media(max-width:520px){.cols{grid-template-columns:1fr}}
+  .col{border-radius:12px;padding:10px 12px} .col h3{margin:0 0 6px;font-size:15px} .col ul{margin:0;padding:0;list-style:none} .col li{padding:3px 0;font-size:16px}
+  .stay{background:#152a1f} .stay h3{color:#7fd6a2} .go{background:#2a1c15} .go h3{color:#ffb48a}
+  .more{color:var(--sub);font-size:14px;margin:10px 0 0} .note{color:var(--sub)} .err{color:#ff9f8a;min-height:1.2em}
+  .sign{max-width:420px;margin:30px auto;text-align:center} .sign h2{margin:0 0 6px} .sign p{color:var(--sub)}
+  .sign input,.sign select{width:100%;background:var(--card);border:1.5px solid var(--line);border-radius:12px;color:var(--ink);padding:12px 14px;font-size:18px;margin:6px 0}
+  .sign .code{letter-spacing:.4em;text-align:center;font-size:26px}
+  .big{width:100%;background:var(--blue);color:#fff;border:0;border-radius:12px;padding:14px;font-size:18px;font-weight:600;margin-top:8px} .big:disabled{opacity:.5}
+  .tabs{display:flex;gap:6px;justify-content:center;margin:14px 0}
+</style>
+</head>
+<body>
+<header><h1 id="title">Little Dragons double class</h1><button id="out" hidden>Sign out</button></header>
+<main id="main"></main>
+<script>
+'use strict';
+(() => {
+  const CFG = window.AMAOS_CONFIG || {}, URL_ = (CFG.supabaseUrl || '') + '/functions/v1/amaos-checkin', KEY = 'amaDoubleDevice', SK = 'amaDoubleSchool';
+  const SCHOOLS = ['Marrickville', 'Concord', 'Sydenham', 'Auburn', 'Sylvania'];
+  const $ = (id) => document.getElementById(id), esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const t12 = (hhmm) => { const [h, m] = String(hhmm || '').split(':').map(Number); if (isNaN(h)) return ''; return ((h % 12) || 12) + ':' + String(m || 0).padStart(2, '0') + (h < 12 ? 'am' : 'pm'); };
+  const mm = (t) => { const [h, m] = String(t || '').split(':').map(Number); return (h || 0) * 60 + (m || 0); };
+  let device = localStorage.getItem(KEY) || '', school = localStorage.getItem(SK) || '', mode = 'pin', timer = 0, D = null;
+  async function call(body) {
+    const r = await fetch(URL_, { method: 'POST', headers: { 'content-type': 'application/json', apikey: CFG.supabaseAnonKey || '', Authorization: 'Bearer ' + (CFG.supabaseAnonKey || '') }, body: JSON.stringify(Object.assign({ device }, body)) });
+    const j = await r.json().catch(() => ({ ok: false, error: 'No answer just now. Try again.' }));
+    if (j.unpaired) { signOut(); throw new Error(j.error || 'Signed out.'); }
+    return j;
+  }
+  function signOut() { device = ''; localStorage.removeItem(KEY); clearInterval(timer); signView(); }
+  $('out').onclick = () => { if (confirm('Sign out of this page on this phone?')) signOut(); };
+
+  function signView() {
+    $('out').hidden = true; $('title').textContent = 'Little Dragons double class';
+    $('main').innerHTML = '<div class="sign"><h2>Sign in</h2><p>See who is staying for the second Little Dragons class and who is going home.</p>' +
+      '<div class="tabs"><button class="chip' + (mode === 'pin' ? ' on' : '') + '" data-m="pin">Mobile and PIN</button><button class="chip' + (mode === 'code' ? ' on' : '') + '" data-m="code">Code</button></div>' +
+      (mode === 'pin' ? '<input id="mob" type="tel" inputmode="tel" autocomplete="username" placeholder="Your mobile"><input id="pin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="Your AMA OS PIN">' +
+        '<select id="sch">' + SCHOOLS.map((x) => '<option' + (x === school ? ' selected' : '') + '>' + x + '</option>').join('') + '</select>'
+        : '<p style="margin:4px 0">In AMA OS, open <b>Classes &rsaquo; Check-in tablets</b> and tap <b>Make a code</b> for your school.</p><input id="code" class="code" inputmode="numeric" maxlength="6" placeholder="000000">') +
+      '<p class="err" id="err"></p><button class="big" id="go">Sign in</button></div>';
+    document.querySelectorAll('[data-m]').forEach((b) => { b.onclick = () => { mode = b.dataset.m; signView(); }; });
+    $('go').onclick = async () => {
+      const b = $('go'); b.disabled = true; $('err').textContent = mode === 'pin' ? 'Checking your PIN…' : '';
+      try {
+        const r = mode === 'pin' ? await call({ act: 'pinlogin', mobile: $('mob').value, pin: $('pin').value, school: $('sch').value })
+          : await call({ act: 'pair', code: $('code').value, name: 'Double class page' });
+        if (!r.ok) { $('err').textContent = r.error || 'That didn’t work.'; b.disabled = false; return; }
+        device = r.token; localStorage.setItem(KEY, device); school = r.school; localStorage.setItem(SK, school); mainView(true);
+      } catch (e) { $('err').textContent = e instanceof TypeError ? 'No internet just now.' : e.message; b.disabled = false; }
+    };
+  }
+
+  async function load(fresh) {
+    try { const r = await call({ act: 'lddouble', school, fresh: !!fresh }); if (r.ok) { D = r; school = r.school; localStorage.setItem(SK, school); } else D = { error: r.error || 'Could not load.' }; }
+    catch (e) { if (!device) return; D = Object.assign({}, D || {}, { offline: true }); }
+    draw();
+  }
+  function mainView(fresh) { $('out').hidden = false; clearInterval(timer); timer = setInterval(() => { if (document.visibilityState === 'visible') load(true); }, 30000); $('main').innerHTML = '<p class="note">Loading…</p>'; load(fresh); }
+  document.addEventListener('visibilitychange', () => { if (device && document.visibilityState === 'visible') load(true); });
+
+  function draw() {
+    const d = D || {}, now = d.now ?? 0, list = (a) => a && a.length ? '<ul>' + a.map((n) => '<li>' + esc(n) + '</li>').join('') + '</ul>' : '<p class="note" style="margin:0">No one</p>';
+    $('title').textContent = 'Little Dragons double · ' + (d.school || school || '');
+    let h = '<div class="chips">' + SCHOOLS.map((x) => '<button class="chip' + (x === (d.school || school) ? ' on' : '') + '" data-s="' + x + '">' + x + '</button>').join('') + '</div>';
+    if (d.offline) h += '<p class="err">No internet just now. Showing the last list.</p>';
+    if (d.error) h += '<p class="err">' + esc(d.error) + '</p>';
+    const pairs = (d.pairs || []).filter((p) => mm(p.next.end || p.next.start) + 10 > now);
+    if (!pairs.length) h += '<div class="card"><p class="note" style="margin:0">' + ((d.pairs || []).length ? 'Today’s Little Dragons double classes have finished.' : 'No Little Dragons double classes at ' + esc(d.school || school) + ' today.') + '</p></div>';
+    h += pairs.map((p) => {
+      const end = mm(p.first.end), on = now >= mm(p.first.start) && now < end, hot = now >= end - 5 && now <= end + 5;
+      return '<div class="card' + (hot ? ' hot' : on ? ' now' : '') + '"><h2>' + t12(p.first.start) + ' then ' + t12(p.next.start) + ' ' + esc(p.first.name) +
+        (hot ? '<span class="tag hot">' + (now < end ? 'Ends in ' + (end - now) + ' min' : 'Changeover') + '</span>' : on ? '<span class="tag now">On now</span>' : '') + '</h2>' +
+        '<p class="when">First class ' + t12(p.first.start) + '–' + t12(p.first.end) + ' · second class ' + t12(p.next.start) + '–' + t12(p.next.end) + '</p>' +
+        '<div class="cols"><div class="col stay"><h3>Staying (' + p.staying.length + ')</h3>' + list(p.staying) + '</div><div class="col go"><h3>Going home (' + p.going.length + ')</h3>' + list(p.going) + '</div></div>' +
+        (p.notHere.length ? '<p class="more">Booked for ' + t12(p.first.start) + ', not here yet: ' + p.notHere.map(esc).join(', ') + '</p>' : '') +
+        (p.onlyNext.length ? '<p class="more">Coming for ' + t12(p.next.start) + ' only: ' + p.onlyNext.map(esc).join(', ') + '</p>' : '') + '</div>';
+    }).join('');
+    h += '<p class="note" style="font-size:13px">From EFC: staying means checked in to the first class and booked or checked in for the second. Updates every 30 seconds.</p>';
+    $('main').innerHTML = h;
+    document.querySelectorAll('[data-s]').forEach((b) => { b.onclick = () => { school = b.dataset.s; localStorage.setItem(SK, school); $('main').insertAdjacentHTML('afterbegin', ''); load(false); }; });
+  }
+
+  if (device) mainView(false); else signView();
+})();
+</script>
+</body>
+</html>

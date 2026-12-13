@@ -21,7 +21,7 @@ import { classStar, famKey, famWallet, starsCfg, studentGame, voidClassStar, wee
 // 9 Dec 2026 (Tate): modelled on the EFC kiosk AMA uses now: a student can pre-check in to any of today's classes, up to
 // closeAfter minutes after it starts; a class marked "booking" (a grading, unless staff set it otherwise) says "Booking required"
 // at the kiosk and staff check those in. The rules are changed in AMA OS (Check-in tablets), kept on the settings row for '*'.
-const RULES_DEF = { closeAfter: 15, staffMinutes: 3, clearAfter: 20, idleAfter: 45, offlineHours: 2, offlineNames: true, newHere: true, clockAll: true, promoIn: false, clockApp: "deputy" }; // 9 Dec 2026 (Tate): every staff member can clock in on the tablets
+const RULES_DEF = { closeAfter: 15, staffMinutes: 3, clearAfter: 20, idleAfter: 45, offlineHours: 2, offlineNames: true, newHere: true, clockAll: true, promoIn: false, clockApp: "deputy", ldPush: false }; // 9 Dec 2026 (Tate): every staff member can clock in on the tablets
 type Rules = typeof RULES_DEF & { classes: Record<string, string> };
 const KINDS = ["open", "booking", "hidden"];
 const isGrading = (name: unknown) => /grading/i.test(s(name));
@@ -32,7 +32,7 @@ function cleanRules(x: unknown): Rules {
   return { closeAfter: between(r.closeAfter, 0, 120, RULES_DEF.closeAfter), staffMinutes: between(r.staffMinutes, 1, 30, RULES_DEF.staffMinutes),
     clearAfter: between(r.clearAfter, 5, 120, RULES_DEF.clearAfter), idleAfter: between(r.idleAfter, 15, 300, RULES_DEF.idleAfter),
     offlineHours: between(r.offlineHours, 0, 12, RULES_DEF.offlineHours), offlineNames: r.offlineNames === undefined ? RULES_DEF.offlineNames : !!r.offlineNames,
-    newHere: r.newHere === undefined ? RULES_DEF.newHere : !!r.newHere, clockAll: r.clockAll === undefined ? RULES_DEF.clockAll : !!r.clockAll, promoIn: !!r.promoIn, clockApp: s(r.clockApp) === "matside" ? "matside" : "deputy",
+    newHere: r.newHere === undefined ? RULES_DEF.newHere : !!r.newHere, clockAll: r.clockAll === undefined ? RULES_DEF.clockAll : !!r.clockAll, promoIn: !!r.promoIn, ldPush: !!r.ldPush, clockApp: s(r.clockApp) === "matside" ? "matside" : "deputy",
     classes: Object.fromEntries(Object.entries(cls).map(([k, v]) => [classKey(k), s(v)]).filter(([k, v]) => k && KINDS.includes(v)).slice(0, 300)) };
 }
 const kindOf = (name: unknown, r: Rules) => r.classes[classKey(name)] ?? (isGrading(name) ? "booking" : "open");
@@ -214,11 +214,46 @@ Deno.serve(async (req) => {
       return json({ ok: true, token, school: r[0].school, name });
     }
 
+    // 13 Dec 2026 (Tate): link a tablet by QR. The tablet shows a QR with a random nonce (made on the tablet); a manager signed in to AMA
+    // OS scans it, picks the school (qrlink, below), and the tablet picks up its token here. A nonce works once, for 10 minutes.
+    if (act === "qrpoll") {
+      const n = s(b.nonce); if (n.length < 24) return json({ ok: false, error: "Bad request." }, 400);
+      const k = "ckqr_" + await sha256("qr:" + n), r = await sql`delete from ama_os.cache where key = ${k} and at > now() - interval '10 minutes' returning data`;
+      if (!r.length) return json({ ok: true, wait: true });
+      const d = r[0].data as { token: string; school: string; name: string }; return json({ ok: true, token: d.token, school: d.school, name: d.name });
+    }
+    // 13 Dec 2026 (Tate): the Little Dragons double class page (train-ama.com/double) signs in with a staff member's own mobile and PIN
+    // (checked by amaos-pin, with its lockouts) or a tablet code; either way it becomes a connected device that can be disconnected.
+    if (act === "pinlogin") {
+      const school = SCHOOLS.find((x) => x === s(b.school)); if (!school) return json({ ok: false, error: "Choose your school." });
+      const sec = Deno.env.get("AMAOS_PIN_SECRET") ?? ""; if (sec.length < 32) return json({ ok: false, error: "PIN sign-in isn't set up yet. Use a code from AMA OS." });
+      const r = await fetch((Deno.env.get("SUPABASE_URL") ?? "") + "/functions/v1/amaos-pin", { method: "POST", headers: { "content-type": "application/json", "x-amaos-pin-secret": sec },
+        body: JSON.stringify({ kind: "login", mobile: s(b.mobile), pin: s(b.pin) }), signal: AbortSignal.timeout(35000) }).catch(() => null);
+      const j = r ? await r.json().catch(() => null) as { ok?: boolean; error?: string; name?: string } | null : null;
+      if (!j) return json({ ok: false, error: "The PIN check is having trouble. Try again." });
+      if (!j.ok) return json({ ok: false, error: j.error || "That mobile and PIN didn't match." });
+      const token = newToken(), name = ("Double class: " + s(j.name)).slice(0, 40);
+      const d = await sql`insert into ama_os.checkin_devices (school, name, token_hash, created_by) values (${school}, ${name}, ${await sha256(token)}, ${s(j.name)}) returning id`;
+      await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${s(j.name)}, '', 'staff', 'double class page signed in (PIN)', ${sql.json({ school, device: d[0].id } as never)})`;
+      return json({ ok: true, token, school, name, who: s(j.name) });
+    }
+
     // ---------- the tablet ----------
-    if (["state", "search", "student", "signin", "staff", "remove", "roster", "photos", "undo", "names", "lead", "photo", "clock", "clocklist", "clockfor", "clockfind", "clockres", "setschool"].includes(act)) {
+    if (["state", "search", "student", "signin", "staff", "remove", "roster", "photos", "undo", "names", "lead", "photo", "clock", "clocklist", "clockfor", "clockfind", "clockres", "setschool", "lddouble"].includes(act)) {
       const dev = await deviceOf(s(b.device));
       if (!dev) return json({ ok: false, unpaired: true, error: "This tablet isn't connected. Ask a staff member for a code." }, 401);
       const st = await settingsOf(dev.school);
+      if (act === "lddouble") { // 13 Dec 2026 (Tate): Little Dragons double classes today at a school: who is staying and who is going home
+        const school = SCHOOLS.find((x) => x === s(b.school)) ?? dev.school, day = await dayAt(school, !!b.fresh), byId = new Map((await members()).map((m) => [s(m["Member ID"]), s(m["Student"])]));
+        const isLd = (n: unknown) => /little dragons?/i.test(s(n)) && !/grading/i.test(s(n)), nm = (id: string) => byId.get(id) || "Someone (in EFC)";
+        const ld = day.classes.filter((c) => isLd(c.name));
+        const pairs = ld.map((c) => ({ c, n: ld.find((x) => x !== c && s(c.end) && Math.abs(mins(s(x.start)) - mins(s(c.end))) <= 5) })).filter((x) => x.n).map(({ c, n }) => {
+          const bk = day.booked[s(c.id)] ?? {}, next = day.booked[s(n!.id)] ?? {}, here = Object.keys(bk).filter((id) => bk[id]), notYet = Object.keys(bk).filter((id) => !bk[id]);
+          const sort = (a: string[]) => a.map(nm).sort((x, y) => x.localeCompare(y));
+          return { first: { id: c.id, name: c.name, start: c.start, end: c.end }, next: { id: n!.id, name: n!.name, start: n!.start, end: n!.end },
+            staying: sort(here.filter((id) => id in next)), going: sort(here.filter((id) => !(id in next))), notHere: sort(notYet), onlyNext: sort(Object.keys(next).filter((id) => !(id in bk))) }; });
+        return json({ ok: true, school, schools: SCHOOLS, now: minsNow(), error: day.error, pairs, singles: ld.filter((c) => !pairs.some((p) => p.first.id === c.id || p.next.id === c.id)).map((c) => ({ name: c.name, start: c.start, end: c.end })) });
+      }
       if (act === "state") {
         const day = await dayAt(dev.school, !!b.fresh), now = minsNow(), sc = await starsCfg();
         return json({ ok: true, starsOn: sc.on, board: sc.on && sc.game.board ? await weekBoard(dev.school) : null, school: dev.school, name: dev.name, efcOn: st.efcOn, pin: !!st.pinHash, now, error: day.error,
@@ -378,7 +413,16 @@ Deno.serve(async (req) => {
       return json({ ok: true, schools: SCHOOLS, devices, settings: sets.map((x) => ({ ...x, rules: undefined })), counts, recent, leads, writable, canEfc: can(me, "admin"), rules: cleanRules(all?.rules), defaults: RULES_DEF });
     }
     // 13 Dec 2026 (Tate): setting tablets up needs "Set up check-in tablets" (ckboss); seeing them, leads and taking out a sign-in only the screen
-    if (["code", "revoke", "rename", "pin", "rules"].includes(act) && !can(me, "ckboss")) return json({ ok: false, error: "Setting up check-in tablets isn't switched on for you. Ask Mark (Staff access: Set up check-in tablets)." }, 403);
+    if (["code", "revoke", "rename", "pin", "rules", "qrlink"].includes(act) && !can(me, "ckboss")) return json({ ok: false, error: "Setting up check-in tablets isn't switched on for you. Ask Mark (Staff access: Set up check-in tablets)." }, 403);
+    if (act === "qrlink") { // 13 Dec 2026 (Tate): a manager scanned a tablet's QR: connect that tablet to this school
+      const school = SCHOOLS.find((x) => x === s(b.school)); if (!school) return json({ ok: false, error: "Choose the school." });
+      const n = s(b.nonce); if (n.length < 24) return json({ ok: false, error: "That QR code isn't right. Scan it again." });
+      const token = newToken(), name = s(b.name).trim().slice(0, 40) || "Tablet";
+      const d = await sql`insert into ama_os.checkin_devices (school, name, token_hash, created_by) values (${school}, ${name}, ${await sha256(token)}, ${me.name}) returning id`;
+      await sql`insert into ama_os.cache (key, data, at) values (${"ckqr_" + await sha256("qr:" + n)}, ${sql.json({ token, school, name } as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`;
+      await audit("check-in tablet connected (QR)", { school, name, device: d[0].id });
+      return json({ ok: true, school, name });
+    }
     if (act === "code") {
       const school = SCHOOLS.find((x) => x === s(b.school)); if (!school) return json({ ok: false, error: "Choose the school." });
       const code = newCode();
@@ -421,7 +465,7 @@ Deno.serve(async (req) => {
     }
     if (act === "rules") {
       const r = cleanRules(b.rules);
-      if (!["mark", "tate"].includes(s(me.name).trim().split(/\s+/)[0].toLowerCase())) { const was = (await settingsOf("*")).rules; r.clockAll = was.clockAll; r.promoIn = was.promoIn; r.clockApp = was.clockApp; } // Mark's call // 9 Dec 2026: Deputy clock-in for all staff is Mark's call
+      if (!["mark", "tate"].includes(s(me.name).trim().split(/\s+/)[0].toLowerCase())) { const was = (await settingsOf("*")).rules; r.clockAll = was.clockAll; r.promoIn = was.promoIn; r.clockApp = was.clockApp; r.ldPush = was.ldPush; } // Mark's call // 9 Dec 2026: Deputy clock-in for all staff is Mark's call
       await sql`insert into ama_os.checkin_settings (school, rules, updated_by, updated_at) values ('*', ${sql.json(r as never)}, ${me.name}, now())
         on conflict (school) do update set rules = excluded.rules, updated_by = excluded.updated_by, updated_at = now()`;
       await audit("check-in tablet rules saved", { ...r, classes: Object.keys(r.classes).length });
