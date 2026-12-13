@@ -45,10 +45,16 @@ function newCode() { const b = new Uint32Array(1); crypto.getRandomValues(b); re
 function fits(groups: string[], className: string) {
   const c = className.toLowerCase().replace(/['\u2019]/g, ""); // "Master's Club" -> "masters club"
   if (/grading/.test(c)) return false; // gradings are booked separately
+  const has = (re: RegExp) => groups.some((g) => re.test(g));
+  // 13 Dec 2026 (Tate): add-on clubs only for students who have them; Kung Fu and BJJ classes only for those styles
+  if (/masters club/.test(c)) return has(/^masters? club$/i);
+  if (/black belt club/.test(c)) return has(/^black belt club$/i);
+  if (/kung fu|cubs|tigers|falcons/.test(c)) { const named = ["cubs", "tigers", "falcons"].filter((k) => c.includes(k));
+    return named.length ? named.some((k) => has(new RegExp("^" + k + "$", "i"))) || (/adults/.test(c) && has(/kung fu/i)) : has(/^(cubs|tigers|falcons)$|kung fu/i); }
+  if (/bjj|jiu/.test(c)) return has(/bjj|jiu/i);
   if (/family/.test(c)) return groups.length > 0;
   return groups.some((g) => { const w = g.toLowerCase();
     if (w === "dragons") return /\bdragons?\b/.test(c.replace(/(little|mini) dragons?/g, ""));
-    if (w === "adults" && /kung fu|tigers|falcons|cubs/.test(c) && !groups.some((x) => /tigers|falcons|cubs/i.test(x))) return false; // Taekwondo adults don't see Kung Fu adults
     return c.includes(w.replace(/s$/, "")); });
 }
 const winOf = (c: Row, r: Rules) => { const st = mins(s(c.start)); return { opens: st - 24 * 60, closes: st + r.closeAfter }; };

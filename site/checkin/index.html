@@ -232,10 +232,16 @@
   }
   // the same test as the server (amaos-checkin fits): does this class suit a student with these EFC groups?
   function fitsHere(groups, name) {
-    const c = String(name || '').toLowerCase().replace(/['\u2019]/g, ''); if (/grading/.test(c)) return false; if (/family/.test(c)) return groups.length > 0;
+    const c = String(name || '').toLowerCase().replace(/['\u2019]/g, ''); if (/grading/.test(c)) return false;
+    const has = (re) => groups.some((g) => re.test(g));
+    if (/masters club/.test(c)) return has(/^masters? club$/i);
+    if (/black belt club/.test(c)) return has(/^black belt club$/i);
+    if (/kung fu|cubs|tigers|falcons/.test(c)) { const named = ['cubs', 'tigers', 'falcons'].filter((k) => c.includes(k));
+      return named.length ? named.some((k) => has(new RegExp('^' + k + '$', 'i'))) || (/adults/.test(c) && has(/kung fu/i)) : has(/^(cubs|tigers|falcons)$|kung fu/i); }
+    if (/bjj|jiu/.test(c)) return has(/bjj|jiu/i);
+    if (/family/.test(c)) return groups.length > 0;
     return groups.some((g) => { const w = g.toLowerCase();
       if (w === 'dragons') return /\bdragons?\b/.test(c.replace(/(little|mini) dragons?/g, ''));
-      if (w === 'adults' && /kung fu|tigers|falcons|cubs/.test(c) && !groups.some((x) => /tigers|falcons|cubs/i.test(x))) return false;
       return c.includes(w.replace(/s$/, '')); });
   }
   function classesHere(id) { // today's classes from the last state the tablet had, judged by the tablet's clock
