@@ -8,7 +8,7 @@ import { sql } from "./amaos.ts";
 import { termsText, warmTerms } from "./terms.ts";
 import { day } from "./flows.ts";
 import { appendRecord, rows, stamp, writeRecord } from "./holds.ts";
-import { deliver, INFO_EMAIL, owns, routeTo, sendEmail, sendSms, staffQueueFlush, staffTell, uploadPdf } from "./send.ts";
+import { askDecided, deliver, INFO_EMAIL, owns, routeTo, sendEmail, sendSms, staffQueueFlush, staffTell, uploadPdf } from "./send.ts";
 
 type Row = Record<string, unknown>;
 const TZ = "Australia/Sydney";
@@ -164,7 +164,7 @@ export async function holdTick(id = "") {
       // 1. Mark and Sarah are asked about a hold (or an extension) outside the terms
       if (/awaiting/i.test(st) && ms(v["Logged at"]) > from) {
         const sms = s(v["Extends"]) ? extAskText(v) : askText(v), body = sms.replace(/\nReply YES[^\n]*$/, "\nTap to approve or decline in AMA OS.");
-        for (const p of await routeTo("hold_ask")) out.push(rid + " ask " + p + ": " + (await staffTell(k("ask-" + p), "holds", rid, "ask", p, body, "", { title: "Hold to approve: " + d.holder, url: "/#/approvals?id=" + rid, sms, act: { k: "hold", id: rid } }) ? "ok" : "no"));
+        for (const p of await routeTo("hold_ask")) out.push(rid + " ask " + p + ": " + (await staffTell(k("ask-" + p), "holds", rid, "ask", p, body, "", { title: "Hold to approve: " + d.holder, url: "/#/approvals?id=" + rid, sms, act: { k: "hold", id: rid }, tag: "ask-" + rid }) ? "ok" : "no"));
       }
       // 2. the family is emailed the link to sign (approved, in the terms or by Mark or Sarah)
       let linkRes = s(v["Sign link sent"]);
@@ -294,6 +294,7 @@ export async function holdDecide(me: { name: string; first: string }, b: Row) {
   // the person deciding sees the result on screen, so they aren't texted it as well
   await sql`insert into ama_os.flow_sends (key, flow, record_id, kind, channel, to_who, status, result) values (${"hold:" + id + ":" + (yes ? "decided" : "declined") + "-me"}, 'holds', ${id}, 'decided', 'sms', ${ap.name}, 'skipped', 'decided in AMA OS') on conflict (key) do nothing`;
   const done = await holdTick(id);
+  await askDecided("hold_ask", id, me.first, "Hold " + (yes ? "approved" : "declined") + ": " + s(v["Account holder"]), ap.name.split(" ")[0] + (yes ? " approved" : " declined") + " this hold. Nothing to do.").catch(() => null);
   return { ok: true, decision: yes ? "approved" : "declined", native: true, sent: done };
 }
 
