@@ -211,6 +211,40 @@
     .bar form::before { content: "⌕"; position: absolute; left: 14px; top: 50%; transform: translateY(-52%); color: #77897e; font-size: 20px; }
     .bar .me { font-weight: 700; } .hbtn { border: 1px solid rgba(255,255,255,.35); background: transparent; color: #fff; border-radius: 10px; padding: 9px 14px; font-weight: 600; }
     .hbtn.gold { border-color: var(--gold); color: var(--gold); font-weight: 700; } .menuBtn { display: none; }
+    /* 13 Dec 2026: Check-in tablets dashboard */
+    #tabCkA .cka-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:0 0 14px}
+    #tabCkA .cka-stat{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 16px}
+    #tabCkA .cka-stat b{display:block;font-size:28px;font-weight:800;line-height:1.15;font-variant-numeric:tabular-nums} #tabCkA .cka-stat b small{font-size:16px;color:var(--ink-3);font-weight:700}
+    #tabCkA .cka-stat span{color:var(--ink-3);font-size:13px;font-weight:600} #tabCkA .cka-stat.warn{background:var(--warn-bg);border-color:var(--warn-line)} #tabCkA .cka-stat.warn b{color:var(--gold-ink)}
+    #tabCkA .cka-tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);margin:0 0 16px;overflow-x:auto}
+    #tabCkA .cka-tabs button{border:0;background:none;padding:10px 14px;font:inherit;font-size:14px;font-weight:600;color:var(--ink-3);border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap;cursor:pointer}
+    #tabCkA .cka-tabs button.on{color:var(--green);border-bottom-color:var(--green)} :root[data-theme="dark"] #tabCkA .cka-tabs button.on{color:var(--ok);border-bottom-color:var(--ok)}
+    #tabCkA .cka-tabs i{font-style:normal;background:var(--panel-2);border:1px solid var(--line);color:var(--ink-2);border-radius:999px;font-size:11px;padding:0 7px;margin-left:6px}
+    #tabCkA .cka-pane{display:none} #tabCkA .cka-pane.on{display:block}
+    #tabCkA .cka-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px} #tabCkA .cka-grid .box{margin:0}
+    #tabCkA .cka-h{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 0 4px} #tabCkA .cka-h b{font-size:16px}
+    #tabCkA .cka-two{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px;margin-top:8px}
+    #tabCkA .cka-way{display:flex;gap:12px} #tabCkA .cka-way .tsum{margin:2px 0 6px}
+    #tabCkA .cka-n{flex:none;width:26px;height:26px;border-radius:50%;background:var(--green);color:#fff;font-size:13px;font-weight:800;display:grid;place-items:center}
+    #tabCkA .cka-code{display:inline-block;font:800 40px/1.1 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.18em;background:var(--panel-2);border:1px dashed var(--line-2);border-radius:12px;padding:8px 14px 8px 20px;margin:10px 0 4px}
+    #tabCkA .cka-qr{border:2px solid var(--green)}
+    #tabCkA .chip.cka-go{background:var(--green);border-color:var(--green);color:#fff}
+    #tabCkA .cka-tag{display:inline-block;font-size:12px;font-weight:600;border-radius:999px;padding:2px 9px;background:var(--panel-2);border:1px solid var(--line);color:var(--ink-2);white-space:nowrap}
+    #tabCkA .cka-tag.ok{background:#e5f4ea;border-color:#b9dfc6;color:#14592d} #tabCkA .cka-tag.bad{background:var(--hot-bg);border-color:var(--hot-line);color:var(--err)} #tabCkA .cka-tag.prac{background:var(--warn-bg);border-color:var(--warn-line);color:var(--gold-ink)}
+    :root[data-theme="dark"] #tabCkA .cka-tag.ok{background:#16301f;border-color:#24503a;color:#9be7a8}
+    #tabCkA .cka-nums{display:flex;flex-direction:column;gap:2px;margin:6px 0 4px;font-size:14px;color:var(--ink-2)} #tabCkA .cka-nums b{color:var(--ink);font-variant-numeric:tabular-nums} #tabCkA .cka-nums .bad,#tabCkA .cka-nums .bad b{color:var(--err)}
+    #tabCkA .cka-dev{display:flex;gap:12px;align-items:flex-start} #tabCkA .cka-meta{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
+    #tabCkA .cka-ic{flex:none;width:40px;height:40px;border-radius:12px;background:var(--icon);color:var(--green);display:grid;place-items:center} :root[data-theme="dark"] #tabCkA .cka-ic{color:var(--ok)}
+    #tabCkA .cka-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--line-2);margin-right:6px;vertical-align:1px} #tabCkA .cka-dot.on{background:#22a050;box-shadow:0 0 0 3px rgba(34,160,80,.18)}
+    #tabCkA .cka-list{padding:4px 16px} #tabCkA .cka-row{display:flex;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line);flex-wrap:wrap} #tabCkA .cka-row:first-child{border-top:0} #tabCkA .cka-row.done{opacity:.55}
+    #tabCkA .cka-row .t{color:var(--ink-3);font-size:13px;min-width:64px;font-variant-numeric:tabular-nums} #tabCkA .cka-row .n{flex:1;min-width:160px} #tabCkA .cka-row .n small{display:block;color:var(--ink-3);font-size:13px}
+    #tabCkA .cka-row .chip{margin:0} #tabCkA .cka-tags{display:flex;gap:4px;flex-wrap:wrap}
+    #tabCkA .cka-sub{font-size:12px;font-weight:700;color:var(--ink-3);letter-spacing:.04em;text-transform:uppercase;margin:16px 0 4px}
+    #tabCkA .cka-set{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px 18px;margin:6px 0} #tabCkA .cka-set label.f{display:block;font-weight:600;font-size:14px;margin-bottom:4px} #tabCkA .cka-df{color:var(--ink-3);font-size:12px}
+    #tabCkA .cka-sw{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line);cursor:pointer} #tabCkA .cka-sw input{width:18px;height:18px;accent-color:var(--green);margin:2px 0 0;flex:none}
+    #tabCkA .cka-sw b{font-weight:600} #tabCkA .cka-sw small{display:block;color:var(--ink-3);font-size:13px;margin-top:2px;line-height:1.45} #tabCkA .cka-sw small b{color:var(--ink-2)}
+    #tabCkA .cka-seg{display:inline-flex;background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:3px;flex:none} #tabCkA .cka-seg button{border:0;background:none;border-radius:8px;padding:6px 14px;font:inherit;font-size:14px;font-weight:600;color:var(--ink-3);cursor:pointer}
+    #tabCkA .cka-seg button.on{background:var(--panel);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
     h2.sec { font-size: 22px; font-weight: 800; margin: 6px 0 12px; } h2.sec small { font-size: 15px; font-weight: 600; color: var(--ink-3); margin-left: 8px; }
     .note { color: var(--ink-3); font-size: 13px; margin: 0 0 12px; }
     .now { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; margin-bottom: 22px; }
@@ -1858,62 +1892,100 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
     function loadCkA() { var el = $('tabCkA'); if (!el.innerHTML) el.innerHTML = '<h2 class="sec">Check-in tablets</h2><p class="note">Loading…</p>';
       ckApi({ act: 'admin' }).then(function (j) { if (CUR !== 'ckadmin') return; CKA.d = j; drawCkA(); }); }
     function drawCkA() {
-      var el = $('tabCkA'), j = CKA.d || {}, h = '<h2 class="sec">Check-in tablets</h2><p class="note">The class sign-in tablets that will replace EFC’s check-in. On the tablet, open <a href="/checkin/" target="_blank" rel="noopener">' + esc(location.host) + '/checkin</a>, then make a code here and type it on the tablet. Each school starts in <b>practice mode</b>: sign-ins are kept in AMA OS only and nothing goes to EFC.</p>';
+      // 13 Dec 2026 (Tate): laid out as a dashboard: numbers at the top, then tabs (Overview, Tablets, Sign-ins, New here, Settings)
+      var el = $('tabCkA'), j = CKA.d || {}, h = '<h2 class="sec">Check-in tablets</h2>';
       if (!j.ok) { el.innerHTML = h + '<p class="msg err">' + esc(j.error || 'Could not load.') + '</p>'; return; }
       var S = j.schools || [], set = {}, cnt = {}; (j.settings || []).forEach(function (r) { set[r.school] = r; }); (j.counts || []).forEach(function (r) { cnt[r.school] = r; });
       var when = function (v) { return v ? new Date(v).toLocaleString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : 'never'; };
-      h += '<div class="box" style="margin:8px 0"><b>Connect a tablet</b><div class="bkf"><label>School</label><select id="ckSchool">' + S.map(function (x) { return '<option>' + esc(x) + '</option>'; }).join('') + '</select>' +
-        '<label>Tablet name (optional)</label><input id="ckName" maxlength="40" placeholder="e.g. Front desk"></div><div class="chips"><button type="button" class="chip" id="ckCode">Make a code</button></div>' +
-        (CKA.code ? '<p style="font-size:40px;font-weight:700;line-height:1.1;letter-spacing:.18em;margin:8px 0 2px">' + esc(CKA.code.code) + '</p><p class="tsum" style="margin:0">For ' + esc(CKA.code.school) + '. Type it on the tablet within 10 minutes. It works once.</p>' : '') + '</div>';
-      if (CKA.qr) h = h.replace('<div class="box" style="margin:8px 0"><b>Connect a tablet</b>', '<div class="box" id="ckQrBox" style="margin:8px 0;border:2px solid var(--accent,#3d7bd9)"><b>Connect the tablet you scanned</b>' +
-        '<div class="bkf"><label>School</label><select id="ckQrSchool">' + S.map(function (x) { return '<option>' + esc(x) + '</option>'; }).join('') + '</select><label>Tablet name (optional)</label><input id="ckQrName" maxlength="40" placeholder="e.g. Front desk"></div>' +
-        '<div class="chips"><button type="button" class="chip" id="ckQrGo">Connect</button><button type="button" class="chip" id="ckQrNo">Cancel</button></div><p class="tsum" id="ckQrMsg" style="margin:4px 0 0"></p></div>' +
-        '<div class="box" style="margin:8px 0"><b>Connect a tablet</b>');
-      var pinSet = set['*'];
-      h += '<div class="box" style="margin:8px 0"><b>Staff PIN</b> <span class="pill">' + (pinSet && pinSet.pin ? 'Set' : 'Not set yet') + '</span><p class="tsum" style="margin:2px 0">One PIN for every school\u2019s tablets. Staff type it (tap Staff on the tablet) to see the class lists, sign a student in late or to another class, and take out a wrong sign-in.' + (pinSet && pinSet.updated_by ? ' Last changed by ' + esc(pinSet.updated_by) + '.' : '') + '</p>' +
+      var ago = function (v) { if (!v) return 'never'; var m = Math.round((Date.now() - new Date(v).getTime()) / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : when(v); };
+      var hm = function (v) { return new Date(v).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' }).replace(/\s/g, '').toLowerCase(); };
+      var D = (j.devices || []).slice().sort(function (a, b) { return new Date(b.last_seen || 0) - new Date(a.last_seen || 0); }), R = j.recent || [], L = j.leads || [], lo = L.filter(function (l) { return !l.done_at; });
+      var live = function (d) { return d.last_seen && Date.now() - new Date(d.last_seen).getTime() < 5 * 60000; }, nLive = D.filter(live).length;
+      var nIn = 0, nBad = 0; S.forEach(function (x) { nIn += +((cnt[x] || {}).n || 0); nBad += +((cnt[x] || {}).efc_failed || 0); });
+      if (CKA.qr) CKA.tab = 'home'; var T = CKA.tab || 'home';
+      h += '<div class="cka-stats">' +
+        '<div class="cka-stat"><b>' + nLive + '<small> / ' + D.length + '</small></b><span>Tablets online now</span></div>' +
+        '<div class="cka-stat"><b>' + nIn + '</b><span>Sign-ins today</span></div>' +
+        '<div class="cka-stat' + (nBad ? ' warn' : '') + '"><b>' + nBad + '</b><span>EFC didn’t take</span></div>' +
+        '<div class="cka-stat' + (lo.length ? ' warn' : '') + '"><b>' + lo.length + '</b><span>New families to call</span></div></div>';
+      var TABS = [['home', 'Overview'], ['tabs', 'Tablets', D.length], ['ins', 'Sign-ins', R.length], ['new', 'New here', lo.length], ['set', 'Settings']];
+      h += '<div class="cka-tabs" role="tablist">' + TABS.map(function (t) { return '<button type="button" role="tab" data-cktab="' + t[0] + '" class="' + (T === t[0] ? 'on' : '') + '">' + t[1] + (t[2] ? '<i>' + t[2] + '</i>' : '') + '</button>'; }).join('') + '</div>';
+      var pane = function (k, inner) { return '<div class="cka-pane' + (T === k ? ' on' : '') + '" data-ckpane="' + k + '">' + inner + '</div>'; };
+      var opts = S.map(function (x) { return '<option>' + esc(x) + '</option>'; }).join('');
+
+      // ---- Overview: connect a tablet, and each school
+      var home = '';
+      if (CKA.qr) home += '<div class="box cka-qr"><div class="cka-h"><b>Connect the tablet you scanned</b></div><p class="tsum" style="margin:0 0 8px">Choose where it is, then tap Connect. The tablet signs itself in within a few seconds.</p>' +
+        '<div class="bkf"><label>School</label><select id="ckQrSchool">' + opts + '</select><label>Tablet name (optional)</label><input id="ckQrName" maxlength="40" placeholder="e.g. Front desk"></div>' +
+        '<div class="chips"><button type="button" class="chip cka-go" id="ckQrGo">Connect</button><button type="button" class="chip" id="ckQrNo">Cancel</button></div><p class="tsum" id="ckQrMsg" style="margin:4px 0 0"></p></div>';
+      home += '<div class="box"><div class="cka-h"><b>Connect a tablet</b></div><div class="cka-two">' +
+        '<div class="cka-way"><span class="cka-n">1</span><div><b>Scan the QR</b><p class="tsum">On the tablet open <a href="/checkin/" target="_blank" rel="noopener">' + esc(location.host) + '/checkin</a>. Scan the QR on its screen with your phone and pick the school.</p></div></div>' +
+        '<div class="cka-way"><span class="cka-n">2</span><div><b>Or make a code</b><p class="tsum">Type it on the tablet within 10 minutes. It works once.</p>' +
+        '<div class="bkf"><label>School</label><select id="ckSchool">' + opts + '</select><label>Tablet name (optional)</label><input id="ckName" maxlength="40" placeholder="e.g. Front desk"></div>' +
+        '<div class="chips"><button type="button" class="chip cka-go" id="ckCode">Make a code</button></div>' +
+        (CKA.code ? '<div class="cka-code">' + esc(CKA.code.code) + '</div><p class="tsum" style="margin:0">For ' + esc(CKA.code.school) + '.</p>' : '') + '</div></div></div></div>';
+      home += '<h3 class="sec">Schools</h3><div class="cka-grid">' + S.map(function (x) { var st = set[x] || {}, c = cnt[x] || {}, nd = D.filter(function (d) { return d.school === x; }), nl = nd.filter(live).length;
+        return '<div class="box cka-sch"><div class="cka-h"><b>' + esc(x) + '</b><span class="cka-tag ' + (st.efc_on ? 'ok' : 'prac') + '">' + (st.efc_on ? 'Booking into EFC' : 'Practice mode') + '</span></div>' +
+          '<div class="cka-nums"><span><b>' + (c.n || 0) + '</b> sign-in' + (c.n == 1 ? '' : 's') + ' today</span><span><b>' + nl + '</b> of ' + nd.length + ' tablet' + (nd.length === 1 ? '' : 's') + ' online</span>' + (c.efc_failed ? '<span class="bad"><b>' + c.efc_failed + '</b> EFC didn’t take</span>' : '') + '</div>' +
+          (j.canEfc ? '<div class="chips"><button type="button" class="chip" data-ckefc="' + esc(x) + '" data-on="' + (st.efc_on ? '' : '1') + '"' + (!st.efc_on && !(j.writable || {})[x] ? ' disabled title="AMA OS can’t write to EFC for this school yet"' : '') + '>' + (st.efc_on ? 'Back to practice mode' : 'Book into EFC') + '</button></div>' : '') + '</div>'; }).join('') + '</div>' +
+        '<p class="tsum" style="margin-top:10px">Practice mode: sign-ins are kept in AMA OS only and nothing goes to EFC. Booking into EFC is switched on school by school after Mark’s OK.</p>';
+      h += pane('home', home);
+
+      // ---- Tablets
+      var tabIc = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="4" y="2.5" width="16" height="19" rx="2.5"/><path d="M11 18h2"/></svg>',
+        phIc = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M11 18h2"/></svg>';
+      h += pane('tabs', !D.length ? '<p class="tsum">No tablets connected yet. Connect one from Overview.</p>' : '<div class="cka-grid">' + D.map(function (d) { var dbl = /^Double class:/.test(d.name || ''), on = live(d);
+        return '<div class="box"><div class="cka-dev"><span class="cka-ic">' + (dbl ? phIc : tabIc) + '</span><div style="flex:1;min-width:0"><b>' + esc(dbl ? String(d.name).replace(/^Double class:\s*/, '') : d.name || 'Tablet') + '</b>' +
+          '<div class="cka-meta"><span class="cka-tag">' + esc(d.school) + '</span>' + (dbl ? '<span class="cka-tag">Double class page</span>' : '') + '</div>' +
+          '<p class="tsum" style="margin:6px 0 0"><span class="cka-dot' + (on ? ' on' : '') + '"></span>' + (on ? 'Online' : 'Last used ' + esc(ago(d.last_seen))) + '<br>Connected by ' + esc(d.created_by || '?') + ', ' + esc(when(d.created_at)) + '</p></div></div>' +
+          '<div class="chips"><button type="button" class="chip" data-ckren="' + esc(d.id) + '">Rename</button><button type="button" class="chip" data-ckrev="' + esc(d.id) + '">Disconnect</button></div></div>'; }).join('') + '</div>');
+
+      // ---- Today's sign-ins
+      h += pane('ins', !R.length ? '<p class="tsum">No sign-ins yet today.</p>' : '<div class="box cka-list">' + R.map(function (r) {
+        return '<div class="cka-row"><span class="t">' + esc(hm(r.at)) + '</span><span class="n"><b>' + esc(r.student) + '</b><small>' + esc(r.class_start) + ' ' + esc(r.class_name) + '</small></span>' +
+          '<span class="cka-tags"><span class="cka-tag">' + esc(r.school) + '</span>' + (r.by_staff ? '<span class="cka-tag">By staff</span>' : '') +
+          (r.efc_ok === false ? '<span class="cka-tag bad" title="' + esc(r.efc_result || '') + '">EFC didn’t take it</span>' : r.efc_ok ? '<span class="cka-tag ok">In EFC</span>' : '') + '</span>' +
+          '<button type="button" class="chip" data-ckrm="' + esc(r.id) + '">Take out</button></div>'; }).join('') + '</div>');
+
+      // ---- New here
+      h += pane('new', '<p class="tsum">Families who tapped “New here? Register your interest”. Kept in AMA OS only: nothing goes to GHL and no text or email is sent. Call them, then tap Done.</p>' +
+        (!L.length ? '<p class="tsum">None yet.</p>' : '<div class="box cka-list">' + L.map(function (l) {
+          return '<div class="cka-row' + (l.done_at ? ' done' : '') + '"><span class="t">' + esc(ago(l.at)) + '</span><span class="n"><b>' + esc(l.child) + (l.age ? ' <small style="display:inline">(' + esc(l.age) + ')</small>' : '') + '</b><small>' + (l.parent ? esc(l.parent) + ' · ' : '') + '<a href="tel:' + esc(l.mobile) + '">' + esc(l.mobile) + '</a>' + (l.done_at ? ' · Done by ' + esc(l.done_by || '?') : '') + '</small></span>' +
+            '<span class="cka-tags"><span class="cka-tag">' + esc(l.school) + '</span></span>' +
+            (l.done_at ? '<button type="button" class="chip" data-cklead="' + esc(l.id) + '" data-undo="1">Not done</button>' : '<button type="button" class="chip cka-go" data-cklead="' + esc(l.id) + '">Done</button>') + '</div>'; }).join('') + '</div>'));
+
+      // ---- Settings: staff PIN, rules, classes
+      var pinSet = set['*'], RU = j.rules || {}, DF = j.defaults || {};
+      var num = function (k, lab, unit, lo2, hi) { return '<div><label class="f" for="ckr_' + k + '">' + lab + '</label><span style="display:flex;gap:8px;align-items:center"><input type="number" id="ckr_' + k + '" min="' + lo2 + '" max="' + hi + '" value="' + esc(RU[k]) + '" style="width:84px"><span class="tsum" style="margin:0">' + unit + '</span></span><small class="cka-df">Normally ' + esc(DF[k]) + '</small></div>'; };
+      var sw = function (k, lab, sub) { return '<label class="cka-sw"><input type="checkbox" id="ckr_' + k + '"' + (RU[k] ? ' checked' : '') + '><span><b>' + lab + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</span></label>'; };
+      var st = '<div class="box"><div class="cka-h"><b>Staff PIN</b><span class="cka-tag ' + (pinSet && pinSet.pin ? 'ok' : 'prac') + '">' + (pinSet && pinSet.pin ? 'Set' : 'Not set yet') + '</span></div><p class="tsum">One PIN for every school’s tablets. Staff type it (tap Staff on the tablet) to see the class lists, sign a student in late or to another class, and take out a wrong sign-in.' + (pinSet && pinSet.updated_by ? ' Last changed by ' + esc(pinSet.updated_by) + '.' : '') + '</p>' +
         '<div class="chips"><button type="button" class="chip" id="ckPin">' + (pinSet && pinSet.pin ? 'Change staff PIN' : 'Set staff PIN') + '</button></div></div>';
-      var L = j.leads || [], lo = L.filter(function (l) { return !l.done_at; });
-      h += '<h3 class="sec">New here (from the tablets)</h3><p class="tsum" style="margin:0 0 4px">Families who tapped \u201cNew here? Register your interest\u201d. Kept in AMA OS only: nothing goes to GHL and no text or email is sent. Call them, then tap Done.</p>' +
-        (!L.length ? '<p class="tsum">None yet.</p>' : L.map(function (l) {
-          return '<div class="box" style="margin:4px 0;padding:8px 12px' + (l.done_at ? ';opacity:.6' : '') + '"><b>' + esc(l.child) + '</b>' + (l.age ? ' (' + esc(l.age) + ')' : '') + (l.parent ? ' · ' + esc(l.parent) : '') + ' · <a href="tel:' + esc(l.mobile) + '">' + esc(l.mobile) + '</a> <span class="pill">' + esc(l.school) + '</span> <span class="tsum">' + esc(when(l.at)) + '</span> ' +
-            (l.done_at ? '<span class="tsum">Done by ' + esc(l.done_by || '?') + '</span> <button type="button" class="chip" data-cklead="' + esc(l.id) + '" data-undo="1">Not done</button>' : '<button type="button" class="chip" data-cklead="' + esc(l.id) + '">Done</button>') + '</div>'; }).join(''));
-      var RU = j.rules || {}, DF = j.defaults || {}, num = function (k, lab, unit, lo2, hi) { return '<div><label style="display:block;font-weight:600;font-size:14px">' + lab + '</label><span style="display:flex;gap:6px;align-items:center"><input type="number" id="ckr_' + k + '" min="' + lo2 + '" max="' + hi + '" value="' + esc(RU[k]) + '" style="width:80px"> <span class="tsum">' + unit + ' (normally ' + esc(DF[k]) + ')</span></span></div>'; };
-      h += '<div class="box" style="margin:8px 0"><b>Tablet rules</b><p class="tsum" style="margin:2px 0">For every school\u2019s tablets. Tablets pick up a change within 2 minutes.</p><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:8px 18px;margin:6px 0">' +
-        num('closeAfter', 'Check-in closes', 'minutes after the class starts', 0, 120) + num('staffMinutes', 'Staff mode lasts', 'minutes', 1, 30) +
-        num('clearAfter', 'Thank-you screen clears after', 'seconds', 5, 120) + num('idleAfter', 'Half-done screen clears after', 'seconds', 15, 300) +
-        num('offlineHours', 'Check-ins saved offline are kept for', 'hours, then dropped', 0, 12) + '</div>' +
-        '<label style="display:block;margin-top:6px"><input type="checkbox" id="ckr_offlineNames"' + (RU.offlineNames ? ' checked' : '') + '> Keep the student names list on the tablets, so students can still find themselves when the internet drops (names and programmes only; cleared when a tablet is disconnected)</label>' +
-        '<label style="display:block;margin-top:4px"><input type="checkbox" id="ckr_newHere"' + (RU.newHere ? ' checked' : '') + '> Show \u201cNew here? Register your interest\u201d</label>' +
-        '<label style="display:block;margin-top:4px"><input type="checkbox" id="ckr_clockAll"' + (RU.clockAll ? ' checked' : '') + '> Staff can clock in and out on the tablets (type their name, then their own AMA OS PIN). Off: only Mark and Tate</label>' +
-        '<div style="margin:8px 0 2px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>Clock in to</b><span class="chips" style="margin:0">' + ['deputy', 'matside'].map(function (k) { return '<button type="button" class="chip' + ((RU.clockApp || 'deputy') === k ? ' on' : '') + '" data-ckapp="' + k + '"' + ((RU.clockApp || 'deputy') === k ? ' aria-pressed="true" style="font-weight:800;outline:2px solid currentColor"' : '') + '>' + (k === 'deputy' ? 'Deputy' : 'Matside') + '</button>'; }).join('') + '</span><span class="tsum">Which app the tablets clock staff in and out of (rosters, timesheets and covering shifts). Mark or Tate only. Saved with the rules.</span></div>' +
-        '<label style="display:block;margin-top:4px"><input type="checkbox" id="ckr_promoIn"' + (RU.promoIn ? ' checked' : '') + '> Promotion families (Black Friday and the like) can check in on the tablet for their booked first class, tagged with the promotion; staff clocked in at the school and whoever is on Admin get an AMA OS alert</label>' +
-        '<label style="display:block;margin-top:4px"><input type="checkbox" id="ckr_ldPush"' + (RU.ldPush ? ' checked' : '') + '> Little Dragons double class: 5 minutes before the first class ends, push the staff clocked in at that school who is staying and who is going home</label>' +
-        '<p class="tsum" style="margin:2px 0 0 22px">The push reads: <b>Little Dragons double: 4:30pm class ends in 5 min</b> / Staying for 5:00pm (3): Ava, Leo, Ting. Going home (2): Mia, Noah. (App notification only: no text or email. Mark\u2019s call.)</p>' +
-        '<div class="chips"><button type="button" class="chip" id="ckRules">Save rules</button></div></div>';
+      st += '<div class="box"><div class="cka-h"><b>Tablet rules</b></div><p class="tsum">For every school’s tablets. Tablets pick up a change within 2 minutes.</p>' +
+        '<h4 class="cka-sub">Timing</h4><div class="cka-set">' + num('closeAfter', 'Check-in closes', 'min after the class starts', 0, 120) + num('staffMinutes', 'Staff mode lasts', 'minutes', 1, 30) +
+        num('clearAfter', 'Thank-you screen clears after', 'seconds', 5, 120) + num('idleAfter', 'Half-done screen clears after', 'seconds', 15, 300) + num('offlineHours', 'Offline check-ins are kept for', 'hours, then dropped', 0, 12) + '</div>' +
+        '<h4 class="cka-sub">On the tablets</h4>' +
+        sw('offlineNames', 'Keep the names list on the tablets', 'Students can still find themselves when the internet drops. Names and programmes only; cleared when a tablet is disconnected.') +
+        sw('newHere', 'Show “New here? Register your interest”', '') +
+        sw('promoIn', 'Promotion families can check in', 'Black Friday and the like, for their booked first class, tagged with the promotion. Staff clocked in at the school and whoever is on Admin get an AMA OS alert.') +
+        '<h4 class="cka-sub">Staff</h4>' +
+        sw('clockAll', 'Staff can clock in and out on the tablets', 'They type their name, then their own AMA OS PIN. Off: only Mark and Tate.') +
+        '<div class="cka-sw" style="align-items:center"><span style="flex:1"><b>Clock in to</b><small>Which app the tablets clock staff in and out of (rosters, timesheets, covering shifts). Mark or Tate only.</small></span><span class="cka-seg">' + ['deputy', 'matside'].map(function (k) { var on = (RU.clockApp || 'deputy') === k; return '<button type="button" class="' + (on ? 'on' : '') + '" data-ckapp="' + k + '"' + (on ? ' aria-pressed="true"' : '') + '>' + (k === 'deputy' ? 'Deputy' : 'Matside') + '</button>'; }).join('') + '</span></div>' +
+        sw('ldPush', 'Little Dragons double class alert', '5 minutes before the first class ends, an AMA OS push to the staff clocked in at that school. It reads: <b>Little Dragons double: 4:30pm class ends in 5 min</b> / Staying for 5:00pm (3): Ava, Leo, Ting. Going home (2): Mia, Noah. App notification only: no text or email.') +
+        '<div class="chips" style="margin-top:12px"><button type="button" class="chip cka-go" id="ckRules">Save rules</button></div></div>';
       var CN = CKA.cn, KL = { '': 'Automatic', open: 'Students check in', booking: 'Booking required (staff check in)', hidden: 'Not on the tablets' };
-      h += '<div class="box" style="margin:8px 0"><b>Classes</b><p class="tsum" style="margin:2px 0">How each EFC class is checked in at the tablets. Automatic: a class with \u201cgrading\u201d in its name says \u201cBooking required\u201d, the rest are open. Staff in staff mode can check anyone in to any class.</p>' +
-        (!CN ? '<div class="chips"><button type="button" class="chip" id="ckCn">Show the classes (next 2 weeks, from EFC)</button></div>' : CN.loading ? '<p class="tsum">Loading from EFC\u2026</p>' : !CN.ok ? '<p class="msg err">' + esc(CN.error || 'EFC didn\u2019t answer.') + '</p>' :
-          (CN.failed ? '<p class="tsum">EFC didn\u2019t answer for ' + CN.failed + ' school' + (CN.failed === 1 ? '' : 's') + ', so some classes may be missing.</p>' : '') +
+      st += '<div class="box"><div class="cka-h"><b>Classes</b></div><p class="tsum">How each EFC class is checked in at the tablets. Automatic: a class with “grading” in its name says “Booking required”, the rest are open. Staff in staff mode can check anyone in to any class.</p>' +
+        (!CN ? '<div class="chips"><button type="button" class="chip" id="ckCn">Show the classes (next 2 weeks, from EFC)</button></div>' : CN.loading ? '<p class="tsum">Loading from EFC…</p>' : !CN.ok ? '<p class="msg err">' + esc(CN.error || 'EFC didn’t answer.') + '</p>' :
+          (CN.failed ? '<p class="tsum">EFC didn’t answer for ' + CN.failed + ' school' + (CN.failed === 1 ? '' : 's') + ', so some classes may be missing.</p>' : '') + '<div class="cka-list">' +
           (CN.classes || []).map(function (c) { var v = (RU.classes || {})[c.key] || '';
-            return '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:5px 0;border-top:1px solid var(--line,#e5e5e5)"><span style="flex:1;min-width:180px"><b>' + esc(c.name) + '</b> <span class="tsum">' + esc(c.schools.join(', ')) + (v ? '' : ' · now: ' + (c.auto === 'booking' ? 'booking required' : 'students check in')) + '</span></span>' +
+            return '<div class="cka-row"><span class="n"><b>' + esc(c.name) + '</b><small>' + esc(c.schools.join(', ')) + (v ? '' : ' · now: ' + (c.auto === 'booking' ? 'booking required' : 'students check in')) + '</small></span>' +
               '<select data-ckcls="' + esc(c.key) + '">' + ['', 'open', 'booking', 'hidden'].map(function (k) { return '<option value="' + k + '"' + (k === v ? ' selected' : '') + '>' + KL[k] + '</option>'; }).join('') + '</select></div>'; }).join('') +
-          '<div class="chips"><button type="button" class="chip" id="ckClsSave">Save classes</button><button type="button" class="chip" id="ckCnRe">Reload from EFC</button></div>') + '</div>';
-      h += '<h3 class="sec">Schools</h3>' + S.map(function (x) { var st = set[x] || {}, c = cnt[x] || {};
-        return '<div class="box" style="margin:6px 0"><b>' + esc(x) + '</b> <span class="pill">' + (st.efc_on ? 'Booking into EFC' : 'Practice mode') + '</span>' + '' +
-          '<p class="tsum" style="margin:2px 0">Today: ' + (c.n || 0) + ' sign-in' + (c.n === 1 ? '' : 's') + (c.efc_failed ? ', ' + c.efc_failed + ' EFC didn’t take' : '') + '</p>' +
-          '<div class="chips">' +
-          (j.canEfc ? '<button type="button" class="chip" data-ckefc="' + esc(x) + '" data-on="' + (st.efc_on ? '' : '1') + '"' + (!st.efc_on && !(j.writable || {})[x] ? ' disabled title="AMA OS can’t write to EFC for this school yet"' : '') + '>' + (st.efc_on ? 'Back to practice mode' : 'Book into EFC') + '</button>' : '') + '</div></div>'; }).join('');
-      var D = j.devices || [];
-      h += '<h3 class="sec">Connected tablets</h3>' + (!D.length ? '<p class="tsum">None yet.</p>' : D.map(function (d) {
-        return '<div class="box" style="margin:6px 0"><b>' + esc(d.name || 'Tablet') + '</b> <span class="pill">' + esc(d.school) + '</span><p class="tsum" style="margin:2px 0">Connected by ' + esc(d.created_by || '?') + ' ' + esc(when(d.created_at)) + ' · last used ' + esc(when(d.last_seen)) + '</p>' +
-          '<div class="chips"><button type="button" class="chip" data-ckren="' + esc(d.id) + '">Rename</button><button type="button" class="chip" data-ckrev="' + esc(d.id) + '">Disconnect</button></div></div>'; }).join(''));
-      var R = j.recent || [];
-      h += '<h3 class="sec">Today’s sign-ins</h3>' + (!R.length ? '<p class="tsum">None yet today.</p>' : R.map(function (r) {
-        return '<div class="box" style="margin:4px 0;padding:8px 12px"><b>' + esc(r.student) + '</b> · ' + esc(r.class_start) + ' ' + esc(r.class_name) + ' <span class="pill">' + esc(r.school) + '</span>' + (r.by_staff ? ' <span class="pill">By staff</span>' : '') +
-          (r.efc_ok === false ? ' <span class="pill" title="' + esc(r.efc_result || '') + '">EFC didn’t take it</span>' : r.efc_ok ? ' <span class="pill">In EFC</span>' : '') +
-          ' <span class="tsum">' + esc(new Date(r.at).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' })) + '</span> <button type="button" class="chip" data-ckrm="' + esc(r.id) + '">Take out</button></div>'; }).join(''));
+          '</div><div class="chips"><button type="button" class="chip cka-go" id="ckClsSave">Save classes</button><button type="button" class="chip" id="ckCnRe">Reload from EFC</button></div>') + '</div>';
+      h += pane('set', st);
       h += '<p class="msg" id="ckMsg"></p>';
       el.innerHTML = h;
+      Array.prototype.forEach.call(el.querySelectorAll('[data-cktab]'), function (b) { b.onclick = function () { CKA.tab = b.dataset.cktab;
+        Array.prototype.forEach.call(el.querySelectorAll('[data-cktab]'), function (x) { x.classList.toggle('on', x === b); });
+        Array.prototype.forEach.call(el.querySelectorAll('[data-ckpane]'), function (p) { p.classList.toggle('on', p.dataset.ckpane === CKA.tab); }); }; });
       var msg = function (t, bad) { var m = $('ckMsg'); if (m) { m.textContent = t || ''; m.className = 'msg' + (bad ? ' err' : ''); } };
       var after = function (r, okText) { if (r && r.ok) { if (r.note) alert(r.note); loadCkA(); if (okText) setTimeout(function () { msg(okText); }, 400); } else msg((r && r.error) || 'Not done.', true); };
       if ($('ckQrGo')) { $('ckQrNo').onclick = function () { CKA.qr = ''; drawCkA(); };
@@ -1948,6 +2020,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
       // 13 Dec 2026 (Tate): setting tablets up (codes, disconnect, staff PIN, rules, classes) needs "Set up check-in tablets" (ckboss)
       if (!perm('ckboss')) { ['ckCode', 'ckPin', 'ckRules', 'ckCn', 'ckClsSave', 'ckQrGo'].forEach(function (id) { var x = $(id), bx = x && x.closest('.box'); if (bx) bx.remove(); });
         Array.prototype.forEach.call(el.querySelectorAll('[data-ckren],[data-ckrev]'), function (b) { b.remove(); });
+        var stb = el.querySelector('[data-cktab="set"]'); if (stb) stb.remove(); if (CKA.tab === 'set') { CKA.tab = 'home'; var hb = el.querySelector('[data-cktab="home"]'), hp = el.querySelector('[data-ckpane="home"]'); if (hb) hb.classList.add('on'); if (hp) hp.classList.add('on'); }
         var nt = document.createElement('p'); nt.className = 'tsum'; nt.textContent = 'Connecting tablets, the staff PIN and tablet rules are for managers (Set up check-in tablets in Staff access).'; el.insertBefore(nt, el.children[2] || null); }
     }
     /* 9 Dec 2026 (Tate): Member Hub admin (Testing). The family app at train-ama.com/member: sign-in codes given in person, view the app
