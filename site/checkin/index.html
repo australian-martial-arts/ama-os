@@ -58,6 +58,7 @@
   .card .stars{margin-top:14px;display:inline-flex;align-items:center;gap:8px;color:var(--gold);font-weight:600;font-size:17px;flex-wrap:wrap;justify-content:center}
   .card .stars small{color:var(--sub);font-weight:500;font-size:16px}
   .card.big{min-height:46vh;display:flex;flex-direction:column;align-items:center;justify-content:center}
+  .dbl{background:#1d2b46;border:1px solid #3d7bd9;color:#cfe0ff;border-radius:14px;padding:14px 18px;margin:0 0 14px;font-size:17px;line-height:1.45} .dbl b{color:#fff} .rc .stay{margin:10px 0 0;padding:10px 12px;border-radius:10px;background:#1d2b46;color:#cfe0ff;font-size:14px;line-height:1.5} .rc .stay.hot{background:#3a3112;color:#ffe7a8} .rc .stay b{color:#fff}
   .more{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px 26px}
   .more h3{margin:0 0 16px;text-align:center;font-size:19px;font-weight:600;line-height:1.4}
   .row{display:flex;align-items:center;gap:16px;border:1.5px solid var(--line);border-radius:12px;padding:14px 18px;margin-bottom:12px}
@@ -134,6 +135,10 @@
   const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const initials = (n) => String(n || '?').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
   const first = (n) => String(n || '').split(/\s+/)[0] || 'there';
+  // 13 Dec 2026 (Tate): Little Dragons run back to back as a double class (as in the EFC-style demo): the class that starts as this one ends
+  const hmM = (t) => { const [h, m] = String(t || '').split(':').map(Number); return (h || 0) * 60 + (m || 0); };
+  const isLd = (c) => /little dragons?/i.test(String(c && c.name || '')) && !/grading/i.test(String(c && c.name || ''));
+  const dblNext = (c, all) => isLd(c) && c.end ? (all || []).find((x) => x !== c && isLd(x) && Math.abs(hmM(x.start) - hmM(c.end)) <= 5) || null : null;
   const t12 = (hhmm) => { const [h, m] = String(hhmm || '').split(':').map(Number); if (isNaN(h)) return ''; return ((h % 12) || 12) + ':' + String(m || 0).padStart(2, '0') + ' ' + (h < 12 ? 'AM' : 'PM'); };
   const STAR = '<svg width="20" height="20" viewBox="0 0 24 24" fill="#f5c518"><path d="M12 2.5l2.9 6 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.2 1.3-6.6L2.5 9.3l6.6-.8z"/></svg>';
   const TICK = '<svg width="54" height="54" viewBox="0 0 24 24" fill="none" stroke="#2f9e4f" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12.5l5 5L19.5 6"/></svg>';
@@ -309,12 +314,14 @@
     if (view === 'people' && clkWait) h += '<div class="clk" style="opacity:.6;justify-content:center"><span>Checking ' + DEP() + ' for your shift…</span></div>';
     if (view === 'people') h += found.length || clk.length || clkWait ? found.map((p) => '<button class="who" data-id="' + esc(p.id) + '">' + avatar(p.id, p.name) + '<span><b>' + esc(p.name) + (p.promo ? '<em class="ptag">' + esc(p.promo) + '</em>' : '') + '</b><span>' + esc(p.prog || '') + (p.away ? (p.prog ? ' · ' : '') + esc(p.away) : '') + '</span></span></button>').join('')
       : '<div class="empty">We couldn’t find that name. Check the spelling, or speak to a member of staff.</div>';
+    const dbl = (view === 'sessions' || view === 'thanks') ? list.find((c) => { const n = dblNext(c, list); return n && !n.signed; }) : null, dbl2 = dbl && dblNext(dbl, list);
+    if (view === 'sessions' && dbl && !dbl.signed) h += '<div class="dbl"><b>Staying for the double class?</b> Tap both Little Dragons classes (' + t12(dbl.start) + ' and ' + t12(dbl2.start) + ') and the instructor will know ' + esc(first(person && person.name)) + ' is staying.</div>';
     if (view === 'sessions') h += list.length ? list.map((c) => '<div class="ses' + (c.signed ? ' done' : '') + '"><span class="l">' + esc(String(c.name || '?').trim()[0].toUpperCase()) + '</span><div class="i"><b>' + esc(c.name) + '</b><span>' + t12(c.start) + ' – ' + t12(c.end || c.start) + '</span></div>' + sesBtn(c) + '</div>').join('')
       : '<div class="empty">Hi ' + esc(first(person && person.name)) + ', there are no sessions left to check in to today. Please speak to a member of staff.</div>';
     if (view === 'thanks') {
       h += '<div class="card">' + TICK + '<h2>Thank you ' + esc(first(person.name)) + '</h2><p>' + esc(msg) + '</p>' + starsHtml + '</div>';
       if (list.some((c) => !c.signed) || list.filter((c) => c.signed).length > 1)
-        h += '<div class="more"><h3>You have more sessions today — pre-check in for any of them now?</h3>' +
+        h += '<div class="more"><h3>' + (dbl && dbl.signed ? 'Staying for the double class? Tap ' + t12(dbl2.start) + ' ' + esc(dbl2.name) + ' too, so the instructor knows ' + esc(first(person.name)) + ' is staying.' : 'You have more sessions today — pre-check in for any of them now?') + '</h3>' +
           list.map((c) => '<div class="row' + (c.signed ? ' done' : '') + '"><span class="tm">' + t12(c.start) + '</span><span class="n">' + esc(c.name) + '</span>' + sesBtn(c) + '</div>').join('') +
           '<button class="done-btn" id="imDone">I’m done</button></div>';
       else h += '<button class="done-btn" id="imDone">I’m done</button>';
@@ -638,9 +645,14 @@
       const person = (p, c) => '<div class="rp">' + avatar(p.member_id, p.student) + '<b>' + esc(p.student) + (p.promo ? '<em class="ptag">' + esc(p.promo) + '</em>' : '') + '</b>' + tg(p) + owe(p) + phBtn(p) +
           (p.efc ? '<span class="tag">In EFC</span>' : (p.staff ? '<span class="tag">By staff</span>' : '') + (p.efcOk === false ? '<span class="tag bad" title="' + esc(p.efcResult || '') + '">EFC didn’t take it</span>' : p.efcOk ? '<span class="tag ok">In EFC</span>' : '') +
             '<span>' + new Date(p.at).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' }) + '</span><button class="x" data-sid="' + esc(p.signin) + '">Take out</button>') + '</div>';
-      const card = (c, now) => '<div class="rc' + (now ? ' now' : '') + '"><h4>' + t12(c.start) + ' ' + esc(c.name) + (now ? ' <span class="tag ok">On now</span>' : '') + ' <small>' + c.people.length + ' in' + ((c.waiting || []).length ? ' · ' + c.waiting.length + ' booked, not here' : '') + '</small></h4>' +
+      const stay = (c) => { const n = dblNext(c, cls); if (!n) return ''; const ids = new Set(n.people.concat(n.waiting || []).map((p) => String(p.member_id)));
+        const here = c.people.concat(c.waiting || []), st2 = here.filter((p) => ids.has(String(p.member_id))), go2 = here.filter((p) => !ids.has(String(p.member_id)));
+        const hot = minsHere() >= hmM(c.end) - 5 && minsHere() <= hmM(c.end) + 5, nm = (a) => a.length ? a.map((p) => esc(first(p.student))).join(', ') : 'no one';
+        return '<div class="stay' + (hot ? ' hot' : '') + '"><b>Double class.</b> Staying for ' + t12(n.start) + ' (' + st2.length + '): ' + nm(st2) + '<br><b>Going home (' + go2.length + '):</b> ' + nm(go2) + '</div>'; };
+      const card = (c, now) => '<div class="rc' + (now ? ' now' : '') + '"><h4>'
+ + t12(c.start) + ' ' + esc(c.name) + (now ? ' <span class="tag ok">On now</span>' : '') + ' <small>' + c.people.length + ' in' + ((c.waiting || []).length ? ' · ' + c.waiting.length + ' booked, not here' : '') + '</small></h4>' +
         (c.people.length ? c.people.map((p) => person(p, c)).join('') : '<span style="color:var(--faint)">No one yet.</span>') +
-        ((c.waiting || []).length ? '<p class="cap">Booked in EFC, not here yet (' + c.waiting.length + ')</p>' + c.waiting.map((p) => '<div class="rp">' + avatar(p.member_id, p.student) + '<b>' + esc(p.student) + '</b>' + tg(p) + owe(p) + phBtn(p) + '<button class="btn" data-in="' + esc(p.member_id) + '" data-cl="' + esc(c.id) + '">Check in</button></div>').join('') : '') + '</div>';
+        ((c.waiting || []).length ? '<p class="cap">Booked in EFC, not here yet (' + c.waiting.length + ')</p>' + c.waiting.map((p) => '<div class="rp">' + avatar(p.member_id, p.student) + '<b>' + esc(p.student) + '</b>' + tg(p) + owe(p) + phBtn(p) + '<button class="btn" data-in="' + esc(p.member_id) + '" data-cl="' + esc(c.id) + '">Check in</button></div>').join('') : '') + stay(c) + '</div>';
       const m = (t) => { const [h, mm] = String(t || '').split(':').map(Number); return (h || 0) * 60 + (mm || 0); }, nowM = minsHere();
       const done = cls.filter((c) => m(c.end || c.start) + 30 < nowM), live = cls.filter((c) => !done.includes(c));
       const onNow = live.find((c) => m(c.start) - 15 <= nowM && nowM <= m(c.end || c.start));

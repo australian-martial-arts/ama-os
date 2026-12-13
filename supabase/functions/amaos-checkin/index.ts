@@ -369,6 +369,8 @@ Deno.serve(async (req) => {
       const all = sets.find((x) => x.school === "*");
       return json({ ok: true, schools: SCHOOLS, devices, settings: sets.map((x) => ({ ...x, rules: undefined })), counts, recent, leads, writable, canEfc: can(me, "admin"), rules: cleanRules(all?.rules), defaults: RULES_DEF });
     }
+    // 13 Dec 2026 (Tate): setting tablets up needs "Set up check-in tablets" (ckboss); seeing them, leads and taking out a sign-in only the screen
+    if (["code", "revoke", "rename", "pin", "rules"].includes(act) && !can(me, "ckboss")) return json({ ok: false, error: "Setting up check-in tablets isn't switched on for you. Ask Mark (Staff access: Set up check-in tablets)." }, 403);
     if (act === "code") {
       const school = SCHOOLS.find((x) => x === s(b.school)); if (!school) return json({ ok: false, error: "Choose the school." });
       const code = newCode();
