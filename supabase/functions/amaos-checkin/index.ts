@@ -166,6 +166,11 @@ async function deviceOf(token: string) {
   await sql`update ama_os.checkin_devices set last_seen = now() where id = ${r[0].id} and (last_seen is null or last_seen < now() - interval '1 minute')`;
   return r[0] as { id: string; school: string; name: string };
 }
+// 13 Dec 2026: a tablet connected again retires the sign-in it had before, so old entries don't pile up in Check-in tablets
+async function retire(old: unknown, by: string) {
+  const t = s(old); if (t.length < 20) return;
+  await sql`update ama_os.checkin_devices set revoked_at = now(), revoked_by = ${by} where token_hash = ${await sha256(t)} and revoked_at is null`;
+}
 async function settingsOf(school: string) {
   // one staff PIN for every school (kept on the row for school '*'); EFC booking is still switched on school by school
   const r = await sql`select school, efc_on, staff_pin_hash, rules from ama_os.checkin_settings where school in (${school}, '*')`, all = r.find((x) => x.school === "*");
@@ -236,6 +241,7 @@ Deno.serve(async (req) => {
       const token = newToken(), name = s(b.name).trim().slice(0, 40) || s(r[0].name) || "Tablet";
       const d = await sql`insert into ama_os.checkin_devices (school, name, token_hash, created_by) values (${r[0].school}, ${name}, ${await sha256(token)}, ${r[0].created_by}) returning id`;
       await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${s(r[0].created_by)}, '', 'staff', 'check-in tablet connected', ${sql.json({ school: r[0].school, name, device: d[0].id } as never)})`;
+      await retire(b.old, "Connected again");
       return json({ ok: true, token, school: r[0].school, name });
     }
 
@@ -247,6 +253,7 @@ Deno.serve(async (req) => {
       if (!r.length) { // still waiting: say so, so the link page knows this QR is on a tablet right now
         await sql`insert into ama_os.cache (key, data, at) values (${"ckqrw_" + h}, ${sql.json({} as never)}, now()) on conflict (key) do update set at = now()`; return json({ ok: true, wait: true }); }
       await sql`delete from ama_os.cache where key = ${"ckqrw_" + h}`;
+      await retire(b.old, "Connected again");
       const d = r[0].data as { token: string; school: string; name: string }; return json({ ok: true, token: d.token, school: d.school, name: d.name });
     }
     // 13 Dec 2026 (Tate): the Little Dragons double class page (train-ama.com/double) signs in with a staff member's own mobile and PIN
@@ -274,6 +281,10 @@ Deno.serve(async (req) => {
     if (["state", "search", "student", "signin", "staff", "remove", "roster", "photos", "undo", "names", "lead", "photo", "clock", "clocklist", "clockfor", "clockfind", "clockres", "setschool", "lddouble"].includes(act)) {
       const dev = await deviceOf(s(b.device));
       if (!dev) return json({ ok: false, unpaired: true, error: "This tablet isn't connected. Ask a staff member for a code." }, 401);
+      if (act === "bye") { // the tablet or the double class page disconnected itself
+        await sql`update ama_os.checkin_devices set revoked_at = now(), revoked_by = 'Disconnected on the device' where id = ${dev.id} and revoked_at is null`;
+        return json({ ok: true });
+      }
       const st = await settingsOf(dev.school);
       if (act === "lddouble") { // 13 Dec 2026 (Tate): Little Dragons double classes today at a school: who is staying and who is going home
         const school = SCHOOLS.find((x) => x === s(b.school)) ?? dev.school, day = await dayAt(school, !!b.fresh), byId = new Map((await members()).map((m) => [s(m["Member ID"]), s(m["Student"])]));

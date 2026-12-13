@@ -80,19 +80,19 @@
     return j && j.access_token && j.expires_at * 1000 > Date.now() + 30000 ? { token: j.access_token, name: (j.user && j.user.user_metadata && j.user.user_metadata.name) || (j.user && j.user.email) || '' } : null; } catch (e) { return null; } };
   async function osLogin(sch) { // already signed in to AMA OS in this browser: use that (read only, never renewed here)
     const ss = session(); if (!ss) return { ok: false };
-    const r = await fetch(URL_, { method: 'POST', headers: { 'content-type': 'application/json', apikey: CFG.supabaseAnonKey || '', Authorization: 'Bearer ' + ss.token }, body: JSON.stringify({ act: 'oslogin', school: sch }) });
+    const r = await fetch(URL_, { method: 'POST', signal: AbortSignal.timeout ? AbortSignal.timeout(20000) : undefined, headers: { 'content-type': 'application/json', apikey: CFG.supabaseAnonKey || '', Authorization: 'Bearer ' + ss.token }, body: JSON.stringify({ act: 'oslogin', school: sch }) });
     const j = await r.json().catch(() => ({ ok: false }));
     if (j.ok) { device = j.token; localStorage.setItem(KEY, device); school = j.school; localStorage.setItem(SK, school); localStorage.removeItem('amaDoubleNoAuto'); }
     return j;
   }
   async function call(body) {
-    const r = await fetch(URL_, { method: 'POST', headers: { 'content-type': 'application/json', apikey: CFG.supabaseAnonKey || '', Authorization: 'Bearer ' + (CFG.supabaseAnonKey || '') }, body: JSON.stringify(Object.assign({ device }, body)) });
+    const r = await fetch(URL_, { method: 'POST', signal: AbortSignal.timeout ? AbortSignal.timeout(20000) : undefined, headers: { 'content-type': 'application/json', apikey: CFG.supabaseAnonKey || '', Authorization: 'Bearer ' + (CFG.supabaseAnonKey || '') }, body: JSON.stringify(Object.assign({ device }, body)) });
     const j = await r.json().catch(() => ({ ok: false, error: 'No answer just now. Try again.' }));
     if (j.unpaired) { signOut(); throw new Error(j.error || 'Signed out.'); }
     return j;
   }
   function signOut() { device = ''; localStorage.removeItem(KEY); localStorage.setItem('amaDoubleNoAuto', '1'); clearInterval(timer); signView(); }
-  $('out').onclick = () => { if (confirm('Sign out of this page on this phone?')) signOut(); };
+  $('out').onclick = () => { if (confirm('Sign out of this page on this phone?')) { call({ act: 'bye' }).catch(() => {}); signOut(); } };
   $('sch').onchange = () => { school = $('sch').value; localStorage.setItem(SK, school); D = null; $('main').innerHTML = '<p class="foot">Loading ' + esc(school) + '…</p>'; load(false); };
 
   function signView() {

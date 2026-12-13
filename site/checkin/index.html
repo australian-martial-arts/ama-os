@@ -155,8 +155,11 @@
   let device = localStorage.getItem(KEY) || '', st = null, view = 'idle', typed = '', person = null, list = [], found = [], clk = [], clkMgrs = [], msg = '', sub = '', starsHtml = '', staff = null, staffAt = 0, idle = Date.now(), online = navigator.onLine !== false;
 
   async function call(body) {
-    const r = await fetch(URL_, { method: 'POST', headers: { 'content-type': 'application/json', apikey: CFG.supabaseAnonKey || '', Authorization: 'Bearer ' + (CFG.supabaseAnonKey || '') },
-      body: JSON.stringify(Object.assign({ device }, body)) });
+    // 13 Dec 2026: never wait more than 15 s (30 s for a sign-in): a stuck call counts as no internet, so sign-ins are saved and sent again
+    // (the server ignores a repeat sign-in to the same class).
+    const ms = body.act === 'signin' || body.act === 'lead' ? 30000 : 15000, ac = new AbortController(), tm = setTimeout(() => ac.abort(), ms);
+    let r; try { r = await fetch(URL_, { method: 'POST', signal: ac.signal, headers: { 'content-type': 'application/json', apikey: CFG.supabaseAnonKey || '', Authorization: 'Bearer ' + (CFG.supabaseAnonKey || '') },
+      body: JSON.stringify(Object.assign({ device }, body)) }); } catch (e) { throw e instanceof TypeError ? e : new TypeError('Timed out'); } finally { clearTimeout(tm); }
     setOnline(true);
     const j = await r.json().catch(() => ({ ok: false, error: 'No answer just now. Please try again.' }));
     if (j.unpaired) { forget(); throw new Error(j.error); }
@@ -164,7 +167,7 @@
   }
   function setOnline(on) { online = on; const o = $('online'); o.classList.toggle('off', !on);
     o.querySelector('span').textContent = (on ? 'Online' : 'Offline') + (queue.length ? ' · ' + queue.length + (on ? ' to send' : ' saved') : ''); }
-  function forget() { device = ''; localStorage.removeItem(KEY); localStorage.removeItem(SK); localStorage.removeItem(NK); NAMES = null; st = null; staff = null; pairView(); }
+  function forget() { if (device) localStorage.setItem('amaCheckinOld', device); device = ''; localStorage.removeItem(KEY); localStorage.removeItem(SK); localStorage.removeItem(NK); NAMES = null; st = null; staff = null; pairView(); }
   function toast(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 3500); }
   ['pointerdown', 'keydown'].forEach((e) => document.addEventListener(e, () => { idle = Date.now(); }, true));
 
@@ -216,16 +219,16 @@
   function qrPoll(n) { // ask every 3 seconds for 10 minutes, then show a fresh QR
     clearTimeout(qrT); const t0 = Date.now();
     const tick = async () => { if (view !== 'pair' || device) return; if (Date.now() - t0 > 9.5 * 60000) { pairView(); return; }
-      try { const r = await call({ act: 'qrpoll', nonce: n }); if (r.ok && r.token) { device = r.token; localStorage.setItem(KEY, device); code = ''; start(); await refresh(); return; } } catch (e) {}
+      try { const r = await call({ act: 'qrpoll', nonce: n, old: localStorage.getItem('amaCheckinOld') || '' }); if (r.ok && r.token) { device = r.token; localStorage.setItem(KEY, device); localStorage.removeItem('amaCheckinOld'); code = ''; start(); await refresh(); return; } } catch (e) {}
       qrT = setTimeout(tick, 3000); };
     qrT = setTimeout(tick, 3000);
   }
   function drawCode() { $('codebox').innerHTML = [0, 1, 2, 3, 4, 5].map((i) => '<i class="' + (i === code.length ? 'cur' : '') + '">' + esc(code[i] || '') + '</i>').join(''); $('pairGo').disabled = code.length !== 6; }
   async function doPair() {
     $('pairGo').disabled = true; $('pairErr').textContent = '';
-    try { const r = await call({ act: 'pair', code, name: $('tabName').value });
+    try { const r = await call({ act: 'pair', code, name: $('tabName').value, old: localStorage.getItem('amaCheckinOld') || '' });
       if (!r.ok) { $('pairErr').textContent = r.error || 'That code didn’t work.'; code = ''; drawCode(); return; }
-      device = r.token; localStorage.setItem(KEY, device); code = ''; start(); await refresh();
+      device = r.token; localStorage.setItem(KEY, device); localStorage.removeItem('amaCheckinOld'); code = ''; start(); await refresh();
     } catch (e) { $('pairErr').textContent = e instanceof TypeError ? 'No internet just now.' : e.message; drawCode(); }
   }
   async function refresh() {
@@ -656,7 +659,7 @@
       '<div id="roster"><p style="color:var(--sub)">Loading…</p></div></div>';
     $('sRef').onclick = () => { refresh(); staffMenu(); }; $('sSchool').onclick = schoolPick; $('sKid').onclick = backToKiosk; // stays in staff mode (closed classes, gradings) until it times out // 12 Dec 2026 (Tate): one way back (it ends staff mode)
     $('sOut').onclick = () => { staff = null; drawStaff(); backToKiosk(); }; $('sClk').onclick = clockPanel; CLon = false; clockLoad().catch(() => {});
-    $('sForget').onclick = () => { if (confirm('Disconnect this tablet? You will need a new code from AMA OS to connect it again.')) forget(); };
+    $('sForget').onclick = () => { if (confirm('Disconnect this tablet? You will need a new code from AMA OS to connect it again.')) { call({ act: 'bye' }).catch(() => {}); forget(); } };
     try {
       const r = await call({ act: 'roster', pin: staff });
       if (r.pinError) { staff = null; drawStaff(); backToKiosk(); toast(r.pinError); return; }
