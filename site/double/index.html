@@ -58,7 +58,7 @@
   .seg button.on{background:var(--panel);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
   .sign input,.sign select{width:100%;border:1.5px solid var(--line);background:var(--panel);color:var(--ink);border-radius:12px;padding:13px 14px;font:16px Inter,sans-serif;margin:4px 0}
   .sign .code{letter-spacing:.35em;text-align:center;font-size:24px;font-weight:700}
-  .big{width:100%;border:0;border-radius:14px;background:var(--green);color:#fff;font:700 17px Inter,sans-serif;padding:15px;margin-top:8px} .big:disabled{opacity:.5}
+  .big{width:100%;border:0;border-radius:14px;background:var(--green);color:#fff;font:700 17px Inter,sans-serif;padding:15px;margin-top:8px} .big:disabled{opacity:.5} .or{text-align:center;color:var(--ink3);font-size:13px;margin:4px 0 10px}
   .sign .err{min-height:1.3em;margin:8px 0 0}
 </style>
 </head>
@@ -76,24 +76,37 @@
   const ini = (n) => String(n || '?').trim().split(/\s+/).slice(0, 2).map((x) => x[0] || '').join('').toUpperCase();
   const short = (n) => { const p = String(n || '').trim().split(/\s+/); return p.length > 1 ? p[0] + ' ' + p[p.length - 1][0] + '.' : p[0]; };
   let device = localStorage.getItem(KEY) || '', school = localStorage.getItem(SK) || '', mode = 'pin', timer = 0, D = null, at = 0;
+  const session = () => { try { const ref = new URL(CFG.supabaseUrl).hostname.split('.')[0], j = JSON.parse(localStorage.getItem('sb-' + ref + '-auth-token') || 'null');
+    return j && j.access_token && j.expires_at * 1000 > Date.now() + 30000 ? { token: j.access_token, name: (j.user && j.user.user_metadata && j.user.user_metadata.name) || (j.user && j.user.email) || '' } : null; } catch (e) { return null; } };
+  async function osLogin(sch) { // already signed in to AMA OS in this browser: use that (read only, never renewed here)
+    const ss = session(); if (!ss) return { ok: false };
+    const r = await fetch(URL_, { method: 'POST', headers: { 'content-type': 'application/json', apikey: CFG.supabaseAnonKey || '', Authorization: 'Bearer ' + ss.token }, body: JSON.stringify({ act: 'oslogin', school: sch }) });
+    const j = await r.json().catch(() => ({ ok: false }));
+    if (j.ok) { device = j.token; localStorage.setItem(KEY, device); school = j.school; localStorage.setItem(SK, school); localStorage.removeItem('amaDoubleNoAuto'); }
+    return j;
+  }
   async function call(body) {
     const r = await fetch(URL_, { method: 'POST', headers: { 'content-type': 'application/json', apikey: CFG.supabaseAnonKey || '', Authorization: 'Bearer ' + (CFG.supabaseAnonKey || '') }, body: JSON.stringify(Object.assign({ device }, body)) });
     const j = await r.json().catch(() => ({ ok: false, error: 'No answer just now. Try again.' }));
     if (j.unpaired) { signOut(); throw new Error(j.error || 'Signed out.'); }
     return j;
   }
-  function signOut() { device = ''; localStorage.removeItem(KEY); clearInterval(timer); signView(); }
+  function signOut() { device = ''; localStorage.removeItem(KEY); localStorage.setItem('amaDoubleNoAuto', '1'); clearInterval(timer); signView(); }
   $('out').onclick = () => { if (confirm('Sign out of this page on this phone?')) signOut(); };
   $('sch').onchange = () => { school = $('sch').value; localStorage.setItem(SK, school); D = null; $('main').innerHTML = '<p class="foot">Loading ' + esc(school) + '…</p>'; load(false); };
 
   function signView() {
     $('out').hidden = true; $('sch').hidden = true; $('sub').textContent = 'Who is staying, who is going home';
     $('main').innerHTML = '<div class="sign"><div class="card"><h2>Sign in</h2><p>See who is staying for the second Little Dragons class and who is going home, live from EFC.</p>' +
+      (session() ? '<button class="big" id="asOs" style="margin:0 0 6px">Continue as ' + esc(session().name || 'you') + '</button><p class="or">or</p>' : '') +
       '<div class="seg"><button class="' + (mode === 'pin' ? 'on' : '') + '" data-m="pin">Mobile and PIN</button><button class="' + (mode === 'code' ? 'on' : '') + '" data-m="code">Code</button></div>' +
       (mode === 'pin' ? '<input id="mob" type="tel" inputmode="tel" autocomplete="username" placeholder="Your mobile"><input id="pin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="Your AMA OS PIN">' +
         '<select id="ss">' + SCHOOLS.map((x) => '<option' + (x === school ? ' selected' : '') + '>' + x + '</option>').join('') + '</select>'
         : '<p style="margin:0 0 6px;font-size:14px">In AMA OS, open <b>Classes › Check-in tablets</b> and tap <b>Make a code</b> for your school.</p><input id="code" class="code" inputmode="numeric" maxlength="6" placeholder="000000">') +
       '<p class="err" id="err"></p><button class="big" id="go">Sign in</button></div></div>';
+    if ($('asOs')) $('asOs').onclick = async () => { const b = $('asOs'); b.disabled = true; b.textContent = 'Signing in…';
+      try { const r = await osLogin(school || SCHOOLS[0]); if (r.ok) return mainView(true); $('err').textContent = r.error || 'Your AMA OS sign-in has run out. Open AMA OS, then come back.'; } catch (e) { $('err').textContent = 'No internet just now.'; }
+      b.disabled = false; b.textContent = 'Continue as ' + (session() ? session().name : 'you'); };
     document.querySelectorAll('[data-m]').forEach((b) => { b.onclick = () => { mode = b.dataset.m; signView(); }; });
     $('go').onclick = async () => {
       const b = $('go'); b.disabled = true; b.textContent = mode === 'pin' ? 'Checking your PIN…' : 'Signing in…'; $('err').textContent = '';
@@ -148,7 +161,9 @@
     $('main').innerHTML = h;
   }
 
-  if (device) mainView(false); else signView();
+  if (device) mainView(false);
+  else if (session() && !localStorage.getItem('amaDoubleNoAuto')) { $('main').innerHTML = '<p class="foot">Signing you in with AMA OS…</p>'; osLogin(school || SCHOOLS[0]).then((r) => r.ok ? mainView(true) : signView(), () => signView()); }
+  else signView();
 })();
 </script>
 </body>

@@ -430,6 +430,14 @@ Deno.serve(async (req) => {
     const a = await requireStaff(req);
     if (!a.staff) return json({ ok: false, error: a.error }, a.status ?? 401);
     const me = a.staff;
+    // 13 Dec 2026 (Tate): the double class page, opened in a browser already signed in to AMA OS: no PIN needed.
+    if (act === "oslogin") {
+      const school = SCHOOLS.find((x) => x === s(b.school)) ?? SCHOOLS[0];
+      const token = newToken(), name = ("Double class: " + me.name).slice(0, 40);
+      const d = await sql`insert into ama_os.checkin_devices (school, name, token_hash, created_by) values (${school}, ${name}, ${await sha256(token)}, ${me.name}) returning id`;
+      await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, 'double class page signed in (AMA OS)', ${sql.json({ school, device: d[0].id } as never)})`;
+      return json({ ok: true, token, school, name, who: me.name });
+    }
     if (!can(me, "s.ckadmin") && !(act === "qrlink" && can(me, "ckboss"))) return json({ ok: false, error: "Check-in tablets isn't switched on for you. Ask Mark (Staff access)." }, 403);
     const audit = (action: string, detail: Row) => sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, ${action}, ${sql.json(detail as never)})`;
     if (act === "admin") {
