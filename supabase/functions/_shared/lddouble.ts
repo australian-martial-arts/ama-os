@@ -1,13 +1,14 @@
 // 13 Dec 2026 (Tate): Little Dragons double class alert. Little Dragons run back to back; 5 minutes before the first class ends, the staff
-// on now at that school (clocked in, from Deputy) get a push: who is staying for the next class and who is going home. From EFC: present
+// on now at that school (clocked in, from Deputy) and the Little Dragons teachers rostered there get a push: who is staying for the next class and who is going home. From EFC: present
 // in the first class, booked or present in the second. Runs on the database's every-minute timer (amaos-dash efcnext); only while the
-// "Little Dragons double class push" tablet rule is on (Mark's call). One push per class (remembered in ama_os.cache). Push only: no SMS, no email.
+// "Little Dragons double class alert" tablet rule is on (on unless unticked). One push per class (remembered in ama_os.cache). Push only: no SMS, no email.
 import { sql } from "./amaos.ts";
 import { dayAt, members, mins, minsNow, s, ymdNow } from "./checkday.ts";
-import { staffOnNow } from "./clockin.ts";
+import { ldRostered, staffOnNow } from "./clockin.ts";
 import { notify } from "./push.ts";
 import { SCHOOLS } from "./efc.ts";
 
+const sydOff = () => { const p = new Intl.DateTimeFormat("en-AU", { timeZone: "Australia/Sydney", timeZoneName: "longOffset" }).formatToParts(new Date()).find((x) => x.type === "timeZoneName")?.value ?? "GMT+11:00"; return p.replace("GMT", "") || "+11:00"; };
 const isLd = (n: unknown) => /little dragons?/i.test(s(n)) && !/grading/i.test(s(n));
 const t12 = (hhmm: string) => { const [h, m] = hhmm.split(":").map(Number); return ((h % 12) || 12) + ":" + String(m || 0).padStart(2, "0") + (h < 12 ? "am" : "pm"); };
 
@@ -20,7 +21,7 @@ export function ldText(first: { start: string }, next: { start: string }, stayin
 
 export async function ldDoubleTick() {
   const set = await sql`select rules from ama_os.checkin_settings where school = '*'`;
-  if (!(set[0]?.rules as Record<string, unknown> | undefined)?.ldPush) return { off: true };
+  if ((set[0]?.rules as Record<string, unknown> | undefined)?.ldPush === false) return { off: true }; // on unless unticked (Tate, 13 Dec 2026)
   const ymd = ymdNow(), now = minsNow(), out: unknown[] = [];
   for (const school of SCHOOLS) {
     // the timetable from the tablets' copy (any age today) so a quiet minute costs no EFC call; fresh bookings only when one is due
@@ -39,10 +40,13 @@ export async function ldDoubleTick() {
       const staying = here.filter((id) => next.has(id)).map(name).sort(), going = here.filter((id) => !next.has(id)).map(name).sort();
       await sql`insert into ama_os.cache (key, data, at) values (${key}, ${sql.json({ staying, going } as never)}, now()) on conflict (key) do nothing`;
       if (!here.length) { out.push({ school, cls: c.name, skipped: "nobody in" }); continue; }
-      const to = await staffOnNow(school).catch(() => [] as string[]);
+      // clocked in at the school, plus the Little Dragons teachers rostered there across the two classes (Tate, 13 Dec 2026)
+      const at = (hhmm: string) => { const [h, mi] = hhmm.split(":").map(Number); return Math.floor(new Date(ymd + "T" + String(h).padStart(2, "0") + ":" + String(mi || 0).padStart(2, "0") + ":00" + sydOff()).getTime() / 1000); };
+      const [on, ros] = await Promise.all([staffOnNow(school).catch(() => [] as string[]), ldRostered(school, at(s(c.start)), at(s(n!.end || n!.start))).catch(() => [] as string[])]);
+      const to = [...new Set([...on, ...ros])];
       const msg = ldText({ start: s(c.start) }, { start: s(n!.start) }, staying, going);
       const sent = to.length ? await notify(to, { ...msg, url: "/double/", tag: "lddbl-" + s(c.id) }).catch(() => null) : null;
-      await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values ('AMA OS', '', 'system', 'little dragons double class push', ${sql.json({ school, cls: c.name, start: c.start, staying: staying.length, going: going.length, to, told: sent?.sent ?? [] } as never)})`.catch(() => {});
+      await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values ('AMA OS', '', 'system', 'little dragons double class push', ${sql.json({ school, cls: c.name, start: c.start, staying: staying.length, going: going.length, to, rostered: ros, told: sent?.sent ?? [] } as never)})`.catch(() => {});
       out.push({ school, cls: c.name, to, told: sent?.sent ?? [] });
     }
   }
