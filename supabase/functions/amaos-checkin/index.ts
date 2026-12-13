@@ -341,9 +341,13 @@ Deno.serve(async (req) => {
         return json({ ok: true, classes: day.classes.map((cl) => {
           const rows = list.filter((r) => s(r.session_id) === s(cl.id)), seen = new Set(rows.map((r) => s(r.member_id)));
           const owes = (id: string) => Math.max(0, Math.round(Number(s(byId[id]?.["Overdue"]).replace(/[^\d.]/g, "")) || 0)); // staff only, never shown to students
-          const efcOnly = Object.entries(day.booked[s(cl.id)] ?? {}).filter(([id, pres]) => pres && !seen.has(id)).map(([id]) => ({ member_id: id, student: s(byId[id]?.["Student"]) || "Someone (in EFC)", efc: true, overdue: owes(id) }));
-          const waiting = Object.entries(day.booked[s(cl.id)] ?? {}).filter(([id, pres]) => !pres && !seen.has(id)).map(([id]) => ({ member_id: id, student: s(byId[id]?.["Student"]) || "Someone (in EFC)", overdue: owes(id) })).sort((x, y) => x.student.localeCompare(y.student));
-          return { ...cl, waiting, people: rows.map((r) => ({ promo: s(r.member_id).startsWith("promo:") ? s(r.efc_result).replace(/^Promotion: | \(not in EFC\)$/g, "") : "", signin: r.id, member_id: r.member_id, student: r.student, at: r.at, staff: !!r.by_staff, efcOk: r.efc_ok, efcResult: r.efc_result, overdue: owes(s(r.member_id)) })).concat(efcOnly as never[]) }; }) });
+          // 13 Dec 2026 (Tate): staff page tags: visiting from another school, new (first few classes), back after a break
+          const tags = (id: string) => { const x = byId[id]; if (!x) return {}; const tot = Number(s(x["Total classes"]).replace(/\D/g, "")), last = s(x["Last attended"]).slice(0, 10);
+            const gap = /^\d{4}-\d{2}-\d{2}$/.test(last) ? Math.floor((Date.parse(ymdNow()) - Date.parse(last)) / 864e5) : 0;
+            return { away: x.school !== dev.school ? x.school : "", isNew: s(x["Total classes"]) !== "" && tot <= 3, back: gap >= 21 ? Math.floor(gap / 7) : 0 }; };
+          const efcOnly = Object.entries(day.booked[s(cl.id)] ?? {}).filter(([id, pres]) => pres && !seen.has(id)).map(([id]) => ({ member_id: id, student: s(byId[id]?.["Student"]) || "Someone (in EFC)", efc: true, overdue: owes(id), ...tags(id) }));
+          const waiting = Object.entries(day.booked[s(cl.id)] ?? {}).filter(([id, pres]) => !pres && !seen.has(id)).map(([id]) => ({ member_id: id, student: s(byId[id]?.["Student"]) || "Someone (in EFC)", overdue: owes(id), ...tags(id) })).sort((x, y) => x.student.localeCompare(y.student));
+          return { ...cl, waiting, people: rows.map((r) => ({ promo: s(r.member_id).startsWith("promo:") ? s(r.efc_result).replace(/^Promotion: | \(not in EFC\)$/g, "") : "", signin: r.id, member_id: r.member_id, student: r.student, at: r.at, staff: !!r.by_staff, efcOk: r.efc_ok, efcResult: r.efc_result, overdue: owes(s(r.member_id)), ...tags(s(r.member_id)) })).concat(efcOnly as never[]) }; }) });
       }
     }
 

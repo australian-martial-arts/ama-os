@@ -95,6 +95,7 @@
   .rp .x{border:1px solid #8e3a2f;color:#ffc9bf;border-radius:10px;padding:6px 12px;font-size:14px}
   .rp .av{width:36px;height:36px;border-radius:50%;background:#1e3550;display:grid;place-items:center;font-size:13px;overflow:hidden;flex:none} .rp .av img{width:100%;height:100%;object-fit:cover}
   .tag{font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;border-radius:999px;padding:2px 8px;background:#262a30;color:var(--sub)} .tag.bad{background:#3a1a12;color:#ffb4a3} .tag.ok{background:#163a25;color:#7fd6a2}
+  .rc.now{border-color:#3d7bd9;box-shadow:0 0 0 1px #3d7bd9 inset} .rc.fix{border-color:#7a3322;background:#1f1411} .sumrow{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 12px} .sumrow div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 14px;font-size:14px;color:var(--sub)} .sumrow b{display:block;font-size:22px;color:var(--ink,#fff)} .tag.away{background:#1d2b46;color:#9cc3ff} .tag.new{background:#3a3112;color:#ffd77a} details.earlier>summary{cursor:pointer;color:var(--sub);font-weight:700;margin:6px 0 12px}
   .cap{font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--sub);margin:14px 0 4px}
   .toast{position:fixed;left:50%;top:90px;transform:translateX(-50%);background:#262a30;border:1px solid var(--line2);padding:12px 18px;border-radius:12px;font-weight:600;z-index:50;max-width:90vw;text-align:center}
   .form{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px 22px 18px}
@@ -630,11 +631,29 @@
       const el = $('roster'); if (!el || view !== 'staff') return; const cls = r.classes || [];
       const owe = (p) => p.overdue ? '<span class="tag bad" title="Staff only. Overdue in EFC.">Owes $' + esc(p.overdue) + '</span>' : '';
       const phBtn = (p) => p.member_id && !p.promo ? '<button class="ph" data-photo="' + esc(p.member_id) + '" data-pn="' + esc(p.student) + '">Photo</button>' : '';
-      el.innerHTML = !cls.length ? '<p style="color:var(--sub)">No classes in EFC today.</p>' : cls.map((c) => '<div class="rc"><h4>' + t12(c.start) + ' ' + esc(c.name) + ' <small>' + c.people.length + ' in</small></h4>' +
-        (c.people.length ? c.people.map((p) => '<div class="rp">' + avatar(p.member_id, p.student) + '<b>' + esc(p.student) + (p.promo ? '<em class="ptag">' + esc(p.promo) + '</em>' : '') + '</b>' + owe(p) + phBtn(p) +
+      // 13 Dec 2026 (Tate): a fuller staff page: today at a glance, what needs fixing, the class on now first, earlier classes folded away,
+      // and tags for visitors from another school, new students and students back after a break
+      const tg = (p) => (p.away ? '<span class="tag away" title="A ' + esc(p.away) + ' member. Booked through ' + esc(p.away) + '’s EFC.">From ' + esc(p.away) + '</span>' : '') +
+        (p.isNew ? '<span class="tag new">New</span>' : '') + (p.back ? '<span class="tag new">Back after ' + p.back + ' wks</span>' : '');
+      const person = (p, c) => '<div class="rp">' + avatar(p.member_id, p.student) + '<b>' + esc(p.student) + (p.promo ? '<em class="ptag">' + esc(p.promo) + '</em>' : '') + '</b>' + tg(p) + owe(p) + phBtn(p) +
           (p.efc ? '<span class="tag">In EFC</span>' : (p.staff ? '<span class="tag">By staff</span>' : '') + (p.efcOk === false ? '<span class="tag bad" title="' + esc(p.efcResult || '') + '">EFC didn’t take it</span>' : p.efcOk ? '<span class="tag ok">In EFC</span>' : '') +
-            '<span>' + new Date(p.at).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' }) + '</span><button class="x" data-sid="' + esc(p.signin) + '">Take out</button>') + '</div>').join('') : '<span style="color:var(--faint)">No one yet.</span>') +
-        ((c.waiting || []).length ? '<p class="cap">Booked in EFC, not here yet (' + c.waiting.length + ')</p>' + c.waiting.map((p) => '<div class="rp">' + avatar(p.member_id, p.student) + '<b>' + esc(p.student) + '</b>' + owe(p) + phBtn(p) + '<button class="btn" data-in="' + esc(p.member_id) + '" data-cl="' + esc(c.id) + '">Check in</button></div>').join('') : '') + '</div>').join('');
+            '<span>' + new Date(p.at).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' }) + '</span><button class="x" data-sid="' + esc(p.signin) + '">Take out</button>') + '</div>';
+      const card = (c, now) => '<div class="rc' + (now ? ' now' : '') + '"><h4>' + t12(c.start) + ' ' + esc(c.name) + (now ? ' <span class="tag ok">On now</span>' : '') + ' <small>' + c.people.length + ' in' + ((c.waiting || []).length ? ' · ' + c.waiting.length + ' booked, not here' : '') + '</small></h4>' +
+        (c.people.length ? c.people.map((p) => person(p, c)).join('') : '<span style="color:var(--faint)">No one yet.</span>') +
+        ((c.waiting || []).length ? '<p class="cap">Booked in EFC, not here yet (' + c.waiting.length + ')</p>' + c.waiting.map((p) => '<div class="rp">' + avatar(p.member_id, p.student) + '<b>' + esc(p.student) + '</b>' + tg(p) + owe(p) + phBtn(p) + '<button class="btn" data-in="' + esc(p.member_id) + '" data-cl="' + esc(c.id) + '">Check in</button></div>').join('') : '') + '</div>';
+      const m = (t) => { const [h, mm] = String(t || '').split(':').map(Number); return (h || 0) * 60 + (mm || 0); }, nowM = minsHere();
+      const done = cls.filter((c) => m(c.end || c.start) + 30 < nowM), live = cls.filter((c) => !done.includes(c));
+      const onNow = live.find((c) => m(c.start) - 15 <= nowM && nowM <= m(c.end || c.start));
+      const fix = cls.flatMap((c) => c.people.filter((p) => p.efcOk === false).map((p) => ({ p, c })));
+      const ins = cls.reduce((a, c) => a + c.people.length, 0), owing = new Set(cls.flatMap((c) => c.people.concat(c.waiting || []).filter((p) => p.overdue).map((p) => p.member_id))).size;
+      const visitors = new Set(cls.flatMap((c) => c.people.filter((p) => p.away).map((p) => p.member_id))).size;
+      const nx = onNow || live[0];
+      el.innerHTML = !cls.length ? '<p style="color:var(--sub)">No classes in EFC today.</p>' :
+        '<div class="sumrow"><div><b>' + ins + '</b>checked in today</div>' + (nx ? '<div><b>' + (nx.waiting || []).length + '</b>still to come for ' + t12(nx.start) + '</div>' : '') +
+        '<div><b>' + fix.length + '</b>need fixing</div><div><b>' + visitors + '</b>from other schools</div><div><b>' + owing + '</b>owe money</div></div>' +
+        (fix.length ? '<div class="rc fix"><h4>Needs fixing: EFC didn’t take these</h4>' + fix.map(({ p, c }) => '<div class="rp">' + avatar(p.member_id, p.student) + '<b>' + esc(p.student) + '</b><span>' + t12(c.start) + ' ' + esc(c.name) + '</span><span class="tag bad" title="' + esc(p.efcResult || '') + '">' + esc(String(p.efcResult || 'EFC didn’t take it').slice(0, 60)) + '</span>' + (p.promo ? '' : '<button class="btn" data-in="' + esc(p.member_id) + '" data-cl="' + esc(c.id) + '">Try again</button>') + '</div>').join('') + '<p style="color:var(--faint);font-size:13px;margin:6px 0 0">If Try again still doesn’t work, add it in EFC by hand.</p></div>' : '') +
+        (onNow ? card(onNow, true) : '') + live.filter((c) => c !== onNow).map((c) => card(c, false)).join('') +
+        (done.length ? '<details class="earlier"><summary>Earlier today (' + done.length + ' class' + (done.length === 1 ? '' : 'es') + ', ' + done.reduce((a, c) => a + c.people.length, 0) + ' checked in)</summary>' + done.map((c) => card(c, false)).join('') + '</details>' : '');
       photos(cls.flatMap((c) => c.people.map((p) => p.member_id).concat((c.waiting || []).map((p) => p.member_id))));
       el.onclick = async (e) => {
         const ph = e.target.closest('[data-photo]'); if (ph) { takePhoto(ph.dataset.photo, ph.dataset.pn); return; }
