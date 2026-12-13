@@ -35,7 +35,8 @@ async function schoolDay(school: string, ymd: string, fresh: boolean, active: Re
       const people = (bySid[s(x.id)] || []).filter((p) => p.present).sort((a, c) => s(a.name).localeCompare(s(c.name)));
       const r = reg[slot(x.name, x.startTime)] || {}, usual = Object.values(r).filter((m) => m.n >= 2 && !inToday[m.id]).sort((a, c) => c.n - a.n || a.name.localeCompare(c.name)).slice(0, 40) as Row[];
       people.concat(usual).forEach((p) => { const a = (active && active[s(p.id)]) || stu[s(p.id)]; if (a) p.prog = prog(a); });
-      return { id: x.id, name: x.name, prog: s((x.programme as Row)?.name), start: s(x.startTime).slice(0, 5), end: s(x.endTime).slice(0, 5), count: people.length, people, usual };
+      return { id: x.id, name: x.name, prog: s((x.programme as Row)?.name), start: s(x.startTime).slice(0, 5), end: s(x.endTime).slice(0, 5), count: people.length, people, usual,
+        booked: (bySid[s(x.id)] || []).map((p) => s(p.id)).filter(Boolean) }; // 13 Dec 2026 (Tate): everyone booked (here or not yet), for double classes
     }).sort((a, c) => a.start.localeCompare(c.start) || s(a.name).localeCompare(s(c.name)));
     return { school, write: await efcCanWrite(school), total: classes.reduce((t, c) => t + c.count, 0), classes, error: ses.code !== 200 ? "EFC did not return the timetable just now." : "" };
   };

@@ -58,6 +58,7 @@
   .card .stars{margin-top:14px;display:inline-flex;align-items:center;gap:8px;color:var(--gold);font-weight:600;font-size:17px;flex-wrap:wrap;justify-content:center}
   .card .stars small{color:var(--sub);font-weight:500;font-size:16px}
   .card.big{min-height:46vh;display:flex;flex-direction:column;align-items:center;justify-content:center}
+  .dbl{background:#1d2b46;border:1px solid #3d7bd9;color:#cfe0ff;border-radius:14px;padding:14px 18px;margin:0 0 14px;font-size:17px;line-height:1.45} .dbl b{color:#fff} .rc .stay{margin:10px 0 0;padding:10px 12px;border-radius:10px;background:#1d2b46;color:#cfe0ff;font-size:14px;line-height:1.5} .rc .stay.hot{background:#3a3112;color:#ffe7a8} .rc .stay b{color:#fff}
   .more{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px 26px}
   .more h3{margin:0 0 16px;text-align:center;font-size:19px;font-weight:600;line-height:1.4}
   .row{display:flex;align-items:center;gap:16px;border:1.5px solid var(--line);border-radius:12px;padding:14px 18px;margin-bottom:12px}
@@ -95,6 +96,7 @@
   .rp .x{border:1px solid #8e3a2f;color:#ffc9bf;border-radius:10px;padding:6px 12px;font-size:14px}
   .rp .av{width:36px;height:36px;border-radius:50%;background:#1e3550;display:grid;place-items:center;font-size:13px;overflow:hidden;flex:none} .rp .av img{width:100%;height:100%;object-fit:cover}
   .tag{font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;border-radius:999px;padding:2px 8px;background:#262a30;color:var(--sub)} .tag.bad{background:#3a1a12;color:#ffb4a3} .tag.ok{background:#163a25;color:#7fd6a2}
+  .rc.now{border-color:#3d7bd9;box-shadow:0 0 0 1px #3d7bd9 inset} .rc.fix{border-color:#7a3322;background:#1f1411} .sumrow{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 12px} .sumrow div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 14px;font-size:14px;color:var(--sub)} .sumrow b{display:block;font-size:22px;color:var(--ink,#fff)} .tag.away{background:#1d2b46;color:#9cc3ff} .tag.new{background:#3a3112;color:#ffd77a} details.earlier>summary{cursor:pointer;color:var(--sub);font-weight:700;margin:6px 0 12px}
   .cap{font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--sub);margin:14px 0 4px}
   .toast{position:fixed;left:50%;top:90px;transform:translateX(-50%);background:#262a30;border:1px solid var(--line2);padding:12px 18px;border-radius:12px;font-weight:600;z-index:50;max-width:90vw;text-align:center}
   .form{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px 22px 18px}
@@ -133,6 +135,10 @@
   const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const initials = (n) => String(n || '?').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
   const first = (n) => String(n || '').split(/\s+/)[0] || 'there';
+  // 13 Dec 2026 (Tate): Little Dragons run back to back as a double class (as in the EFC-style demo): the class that starts as this one ends
+  const hmM = (t) => { const [h, m] = String(t || '').split(':').map(Number); return (h || 0) * 60 + (m || 0); };
+  const isLd = (c) => /little dragons?/i.test(String(c && c.name || '')) && !/grading/i.test(String(c && c.name || ''));
+  const dblNext = (c, all) => isLd(c) && c.end ? (all || []).find((x) => x !== c && isLd(x) && Math.abs(hmM(x.start) - hmM(c.end)) <= 5) || null : null;
   const t12 = (hhmm) => { const [h, m] = String(hhmm || '').split(':').map(Number); if (isNaN(h)) return ''; return ((h % 12) || 12) + ':' + String(m || 0).padStart(2, '0') + ' ' + (h < 12 ? 'AM' : 'PM'); };
   const STAR = '<svg width="20" height="20" viewBox="0 0 24 24" fill="#f5c518"><path d="M12 2.5l2.9 6 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.2 1.3-6.6L2.5 9.3l6.6-.8z"/></svg>';
   const TICK = '<svg width="54" height="54" viewBox="0 0 24 24" fill="none" stroke="#2f9e4f" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12.5l5 5L19.5 6"/></svg>';
@@ -308,12 +314,14 @@
     if (view === 'people' && clkWait) h += '<div class="clk" style="opacity:.6;justify-content:center"><span>Checking ' + DEP() + ' for your shift…</span></div>';
     if (view === 'people') h += found.length || clk.length || clkWait ? found.map((p) => '<button class="who" data-id="' + esc(p.id) + '">' + avatar(p.id, p.name) + '<span><b>' + esc(p.name) + (p.promo ? '<em class="ptag">' + esc(p.promo) + '</em>' : '') + '</b><span>' + esc(p.prog || '') + (p.away ? (p.prog ? ' · ' : '') + esc(p.away) : '') + '</span></span></button>').join('')
       : '<div class="empty">We couldn’t find that name. Check the spelling, or speak to a member of staff.</div>';
+    const dbl = (view === 'sessions' || view === 'thanks') ? list.find((c) => { const n = dblNext(c, list); return n && !n.signed; }) : null, dbl2 = dbl && dblNext(dbl, list);
+    if (view === 'sessions' && dbl && !dbl.signed) h += '<div class="dbl"><b>Staying for the double class?</b> Tap both Little Dragons classes (' + t12(dbl.start) + ' and ' + t12(dbl2.start) + ') and the instructor will know ' + esc(first(person && person.name)) + ' is staying.</div>';
     if (view === 'sessions') h += list.length ? list.map((c) => '<div class="ses' + (c.signed ? ' done' : '') + '"><span class="l">' + esc(String(c.name || '?').trim()[0].toUpperCase()) + '</span><div class="i"><b>' + esc(c.name) + '</b><span>' + t12(c.start) + ' – ' + t12(c.end || c.start) + '</span></div>' + sesBtn(c) + '</div>').join('')
       : '<div class="empty">Hi ' + esc(first(person && person.name)) + ', there are no sessions left to check in to today. Please speak to a member of staff.</div>';
     if (view === 'thanks') {
       h += '<div class="card">' + TICK + '<h2>Thank you ' + esc(first(person.name)) + '</h2><p>' + esc(msg) + '</p>' + starsHtml + '</div>';
       if (list.some((c) => !c.signed) || list.filter((c) => c.signed).length > 1)
-        h += '<div class="more"><h3>You have more sessions today — pre-check in for any of them now?</h3>' +
+        h += '<div class="more"><h3>' + (dbl && dbl.signed ? 'Staying for the double class? Tap ' + t12(dbl2.start) + ' ' + esc(dbl2.name) + ' too, so the instructor knows ' + esc(first(person.name)) + ' is staying.' : 'You have more sessions today — pre-check in for any of them now?') + '</h3>' +
           list.map((c) => '<div class="row' + (c.signed ? ' done' : '') + '"><span class="tm">' + t12(c.start) + '</span><span class="n">' + esc(c.name) + '</span>' + sesBtn(c) + '</div>').join('') +
           '<button class="done-btn" id="imDone">I’m done</button></div>';
       else h += '<button class="done-btn" id="imDone">I’m done</button>';
@@ -346,14 +354,21 @@
         stop('No internet just now', 'Please try again in a moment, or speak to a member of staff.'); } else stop('Something went wrong', e.message); }
   }
   async function openPerson(id, name) {
-    person = { id, name }; view = 'loading'; draw();
-    try { const r = await call({ act: 'student', id, all: isStaff() }); // 13 Dec 2026 (Tate): like the EFC kiosk, only the classes their programmes can do (staff mode: every class)
+    person = { id, name }; view = 'loading';
+    // 13 Dec 2026 (Tate): show this tablet's own list of today's classes at once (filtered by the student's groups), then swap in
+    // the server's answer (their EFC programmes, what they're already in) when it lands, so picking a name feels instant
+    const quick = classesHere(id), pick = (a) => a.filter((c) => (c.signed || c.open || isStaff()) && (c.kind !== 'hidden' || isStaff())).sort((a2, b) => String(a2.start).localeCompare(String(b.start)));
+    if (quick && quick.length) { typed = name || typed; list = pick(quick); view = 'sessions'; }
+    draw(); const shown = view === 'sessions';
+    try { const r = await call({ act: 'student', id, all: isStaff() });
+      if (!person || person.id !== id || (shown && view !== 'sessions')) return; // they moved on (tapped a class, or went back) // 13 Dec 2026 (Tate): like the EFC kiosk, only the classes their programmes can do (staff mode: every class)
       if (!r.ok) { stop('We couldn’t find you', 'Please speak to a member of staff.'); return; }
       person = { id: r.id, name: r.name, promo: r.promo || '' }; typed = r.name || typed;
       // like the EFC kiosk: every class at this school today that can still be checked in to (staff mode also shows closed ones)
       list = (r.classes || []).filter((c) => (c.signed || c.open || isStaff()) && (c.kind !== 'hidden' || isStaff())).sort((a, b) => String(a.start).localeCompare(String(b.start)));
       view = 'sessions'; draw();
     } catch (e) {
+      if (shown && e instanceof TypeError) { setOnline(false); return; } // already showing the tablet's own list
       if (e instanceof TypeError) { setOnline(false); const here = classesHere(id);
         if (here) { typed = name || typed; list = here.filter((c) => (c.signed || c.open || isStaff()) && (c.kind !== 'hidden' || isStaff())).sort((a, b) => String(a.start).localeCompare(String(b.start))); view = 'sessions'; draw(); return; }
         stop('No internet just now', 'Please try again in a moment, or speak to a member of staff.'); } else stop('Something went wrong', e.message); }
@@ -630,11 +645,34 @@
       const el = $('roster'); if (!el || view !== 'staff') return; const cls = r.classes || [];
       const owe = (p) => p.overdue ? '<span class="tag bad" title="Staff only. Overdue in EFC.">Owes $' + esc(p.overdue) + '</span>' : '';
       const phBtn = (p) => p.member_id && !p.promo ? '<button class="ph" data-photo="' + esc(p.member_id) + '" data-pn="' + esc(p.student) + '">Photo</button>' : '';
-      el.innerHTML = !cls.length ? '<p style="color:var(--sub)">No classes in EFC today.</p>' : cls.map((c) => '<div class="rc"><h4>' + t12(c.start) + ' ' + esc(c.name) + ' <small>' + c.people.length + ' in</small></h4>' +
-        (c.people.length ? c.people.map((p) => '<div class="rp">' + avatar(p.member_id, p.student) + '<b>' + esc(p.student) + (p.promo ? '<em class="ptag">' + esc(p.promo) + '</em>' : '') + '</b>' + owe(p) + phBtn(p) +
+      // 13 Dec 2026 (Tate): a fuller staff page: today at a glance, what needs fixing, the class on now first, earlier classes folded away,
+      // and tags for visitors from another school, new students and students back after a break
+      const tg = (p) => (p.away ? '<span class="tag away" title="A ' + esc(p.away) + ' member. Booked through ' + esc(p.away) + '’s EFC.">From ' + esc(p.away) + '</span>' : '') +
+        (p.isNew ? '<span class="tag new">New</span>' : '') + (p.back ? '<span class="tag new">Back after ' + p.back + ' wks</span>' : '');
+      const person = (p, c) => '<div class="rp">' + avatar(p.member_id, p.student) + '<b>' + esc(p.student) + (p.promo ? '<em class="ptag">' + esc(p.promo) + '</em>' : '') + '</b>' + tg(p) + owe(p) + phBtn(p) +
           (p.efc ? '<span class="tag">In EFC</span>' : (p.staff ? '<span class="tag">By staff</span>' : '') + (p.efcOk === false ? '<span class="tag bad" title="' + esc(p.efcResult || '') + '">EFC didn’t take it</span>' : p.efcOk ? '<span class="tag ok">In EFC</span>' : '') +
-            '<span>' + new Date(p.at).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' }) + '</span><button class="x" data-sid="' + esc(p.signin) + '">Take out</button>') + '</div>').join('') : '<span style="color:var(--faint)">No one yet.</span>') +
-        ((c.waiting || []).length ? '<p class="cap">Booked in EFC, not here yet (' + c.waiting.length + ')</p>' + c.waiting.map((p) => '<div class="rp">' + avatar(p.member_id, p.student) + '<b>' + esc(p.student) + '</b>' + owe(p) + phBtn(p) + '<button class="btn" data-in="' + esc(p.member_id) + '" data-cl="' + esc(c.id) + '">Check in</button></div>').join('') : '') + '</div>').join('');
+            '<span>' + new Date(p.at).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' }) + '</span><button class="x" data-sid="' + esc(p.signin) + '">Take out</button>') + '</div>';
+      const stay = (c) => { const n = dblNext(c, cls); if (!n) return ''; const ids = new Set(n.people.concat(n.waiting || []).map((p) => String(p.member_id)));
+        const here = c.people.concat(c.waiting || []), st2 = here.filter((p) => ids.has(String(p.member_id))), go2 = here.filter((p) => !ids.has(String(p.member_id)));
+        const hot = minsHere() >= hmM(c.end) - 5 && minsHere() <= hmM(c.end) + 5, nm = (a) => a.length ? a.map((p) => esc(first(p.student))).join(', ') : 'no one';
+        return '<div class="stay' + (hot ? ' hot' : '') + '"><b>Double class.</b> Staying for ' + t12(n.start) + ' (' + st2.length + '): ' + nm(st2) + '<br><b>Going home (' + go2.length + '):</b> ' + nm(go2) + '</div>'; };
+      const card = (c, now) => '<div class="rc' + (now ? ' now' : '') + '"><h4>'
+ + t12(c.start) + ' ' + esc(c.name) + (now ? ' <span class="tag ok">On now</span>' : '') + ' <small>' + c.people.length + ' in' + ((c.waiting || []).length ? ' · ' + c.waiting.length + ' booked, not here' : '') + '</small></h4>' +
+        (c.people.length ? c.people.map((p) => person(p, c)).join('') : '<span style="color:var(--faint)">No one yet.</span>') +
+        ((c.waiting || []).length ? '<p class="cap">Booked in EFC, not here yet (' + c.waiting.length + ')</p>' + c.waiting.map((p) => '<div class="rp">' + avatar(p.member_id, p.student) + '<b>' + esc(p.student) + '</b>' + tg(p) + owe(p) + phBtn(p) + '<button class="btn" data-in="' + esc(p.member_id) + '" data-cl="' + esc(c.id) + '">Check in</button></div>').join('') : '') + stay(c) + '</div>';
+      const m = (t) => { const [h, mm] = String(t || '').split(':').map(Number); return (h || 0) * 60 + (mm || 0); }, nowM = minsHere();
+      const done = cls.filter((c) => m(c.end || c.start) + 30 < nowM), live = cls.filter((c) => !done.includes(c));
+      const onNow = live.find((c) => m(c.start) - 15 <= nowM && nowM <= m(c.end || c.start));
+      const fix = cls.flatMap((c) => c.people.filter((p) => p.efcOk === false).map((p) => ({ p, c })));
+      const ins = cls.reduce((a, c) => a + c.people.length, 0), owing = new Set(cls.flatMap((c) => c.people.concat(c.waiting || []).filter((p) => p.overdue).map((p) => p.member_id))).size;
+      const visitors = new Set(cls.flatMap((c) => c.people.filter((p) => p.away).map((p) => p.member_id))).size;
+      const nx = onNow || live[0];
+      el.innerHTML = !cls.length ? '<p style="color:var(--sub)">No classes in EFC today.</p>' :
+        '<div class="sumrow"><div><b>' + ins + '</b>checked in today</div>' + (nx ? '<div><b>' + (nx.waiting || []).length + '</b>still to come for ' + t12(nx.start) + '</div>' : '') +
+        '<div><b>' + fix.length + '</b>need fixing</div><div><b>' + visitors + '</b>from other schools</div><div><b>' + owing + '</b>owe money</div></div>' +
+        (fix.length ? '<div class="rc fix"><h4>Needs fixing: EFC didn’t take these</h4>' + fix.map(({ p, c }) => '<div class="rp">' + avatar(p.member_id, p.student) + '<b>' + esc(p.student) + '</b><span>' + t12(c.start) + ' ' + esc(c.name) + '</span><span class="tag bad" title="' + esc(p.efcResult || '') + '">' + esc(String(p.efcResult || 'EFC didn’t take it').slice(0, 60)) + '</span>' + (p.promo ? '' : '<button class="btn" data-in="' + esc(p.member_id) + '" data-cl="' + esc(c.id) + '">Try again</button>') + '</div>').join('') + '<p style="color:var(--faint);font-size:13px;margin:6px 0 0">If Try again still doesn’t work, add it in EFC by hand.</p></div>' : '') +
+        (onNow ? card(onNow, true) : '') + live.filter((c) => c !== onNow).map((c) => card(c, false)).join('') +
+        (done.length ? '<details class="earlier"><summary>Earlier today (' + done.length + ' class' + (done.length === 1 ? '' : 'es') + ', ' + done.reduce((a, c) => a + c.people.length, 0) + ' checked in)</summary>' + done.map((c) => card(c, false)).join('') + '</details>' : '');
       photos(cls.flatMap((c) => c.people.map((p) => p.member_id).concat((c.waiting || []).map((p) => p.member_id))));
       el.onclick = async (e) => {
         const ph = e.target.closest('[data-photo]'); if (ph) { takePhoto(ph.dataset.photo, ph.dataset.pn); return; }

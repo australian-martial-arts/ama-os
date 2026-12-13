@@ -186,6 +186,7 @@
     .sd-none { font-size: 13px; color: var(--ink-3); padding: 10px; }
     .side .foot { border-top: 1px solid var(--line); padding: 10px 14px; font-size: 12px; color: var(--ink-3); }
     .main { margin-left: 232px; padding: 18px 22px 60px; max-width: 1400px; }
+    .la-dbl{margin:10px 0 6px;padding:10px 12px;border-radius:10px;background:color-mix(in srgb,var(--accent,#3d7bd9) 14%,transparent);border:1px solid color-mix(in srgb,var(--accent,#3d7bd9) 40%,transparent);line-height:1.6;font-size:14px} .la-dbl.hot{background:color-mix(in srgb,#e0a400 18%,transparent);border-color:#e0a400}
     #tabLa .la-cls summary .a { white-space: normal; } #tabLa .la-now { font-size: 11px; font-weight: 700; color: #1B7A3D; border: 1px solid #1B7A3D; border-radius: 999px; padding: 1px 8px; margin-left: 6px; }
     #tabLa .la-body { padding: 0 4px 10px; } #tabLa .la-grp { margin: 12px 0 6px; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #b38f00; }
     :root[data-theme="dark"] #tabLa .la-grp { color: #ffd600; } :root[data-theme="dark"] #tabLa .la-now { color: #7ee2a0; border-color: #2e5c3e; }
@@ -760,13 +761,13 @@
        Links open other systems in a new tab and sit as a row at the bottom. */
     var GROUPS = [['My work', ['myday', 'email', 'today', 'check', 'appr']],
       ['Families', ['-Join', 'family', 'book', 'trials', 'close', 'newmem', 'referrals', '-Keep', 'absent', 'requests', 'holds', 'cancels', 'changes', 'absvideo']],
-      ['Classes', ['attendance', 'grading', 'promos', 'ldg', 'prep', 'prepday', 'privates', 'shop']],
+      ['Classes', ['attendance', 'ckadmin', 'grading', 'promos', 'ldg', 'prep', 'prepday', 'privates', 'shop']], // 13 Dec 2026 (Tate): Check-in tablets moved here from Testing
       ['Events', ['parties', 'camp', 'evcal', 'pno', 'cgd']],
       ['Team', ['ihub', 'curr', 'revcal', 'playbook', 'shifts', 'updates', 'hubreq', 'printreq']],
       ['Staff and pay', ['matside', 'pay', 'replace', 'failpay', 'epb', 'staffm', 'skillq', 'staffcfg']], // 10 Dec 2026 (Tate): Replacements is live
       ['Business', ['mgmtd', 'exec', 'ytd', 'efcchk', 'students', 'sales', 'marketing', 'mediaopt', 'retention', 'mhub', 'partners', 'moves', 'gnums']],
       ['Settings', ['access', 'terms', 'conns', 'autos', 'smsf', 'emtpl', 'speed']],
-      ['Testing', ['review', 'onb', 'ckadmin', 'control', 'mhadmin', 'stars']]]; // 8 Dec 2026 (Tate): mock-ups being tried out
+      ['Testing', ['review', 'onb', 'control', 'mhadmin', 'stars']]]; // 8 Dec 2026 (Tate): mock-ups being tried out
     var NAV_LINKS = ['clock', 'efc', 'ghl', 'toolkit'], NAV_HUE = { 'My work': 150, 'Families': 205, 'Classes': 28, 'Events': 310, 'Team': 270, 'Staff and pay': 340, 'Business': 45, 'Settings': 220, 'Testing': 95 };
     var NAV = { q: '', shut: (function () { try { return JSON.parse(localStorage.getItem('amaosNavShut') || 'null'); } catch (e) { return null; } })() || { 'Business': 1, 'Staff and pay': 1, 'Settings': 1 } };
     /* 7 Dec 2026 (Mark): the same menus as the hub for each role. Instructors get the hub's instructor view; junior admins the junior admin view.
@@ -1856,7 +1857,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
     function loadCkA() { var el = $('tabCkA'); if (!el.innerHTML) el.innerHTML = '<h2 class="sec">Check-in tablets</h2><p class="note">Loading…</p>';
       ckApi({ act: 'admin' }).then(function (j) { if (CUR !== 'ckadmin') return; CKA.d = j; drawCkA(); }); }
     function drawCkA() {
-      var el = $('tabCkA'), j = CKA.d || {}, h = '<h2 class="sec">Check-in tablets</h2><p class="note"><b>Testing.</b> The class sign-in tablets that will replace EFC’s check-in. On the tablet, open <a href="/checkin/" target="_blank" rel="noopener">' + esc(location.host) + '/checkin</a>, then make a code here and type it on the tablet. Each school starts in <b>practice mode</b>: sign-ins are kept in AMA OS only and nothing goes to EFC.</p>';
+      var el = $('tabCkA'), j = CKA.d || {}, h = '<h2 class="sec">Check-in tablets</h2><p class="note">The class sign-in tablets that will replace EFC’s check-in. On the tablet, open <a href="/checkin/" target="_blank" rel="noopener">' + esc(location.host) + '/checkin</a>, then make a code here and type it on the tablet. Each school starts in <b>practice mode</b>: sign-ins are kept in AMA OS only and nothing goes to EFC.</p>';
       if (!j.ok) { el.innerHTML = h + '<p class="msg err">' + esc(j.error || 'Could not load.') + '</p>'; return; }
       var S = j.schools || [], set = {}, cnt = {}; (j.settings || []).forEach(function (r) { set[r.school] = r; }); (j.counts || []).forEach(function (r) { cnt[r.school] = r; });
       var when = function (v) { return v ? new Date(v).toLocaleString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : 'never'; };
@@ -1932,6 +1933,10 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
         saveRules(c, 'Classes saved.'); };
       Array.prototype.forEach.call(el.querySelectorAll('[data-cklead]'), function (b) { b.onclick = function () { ckApi({ act: 'leaddone', id: b.dataset.cklead, undo: !!b.dataset.undo }).then(function (r) { after(r); }); }; });
       Array.prototype.forEach.call(el.querySelectorAll('[data-ckrm]'), function (b) { b.onclick = function () { if (!confirm('Take this sign-in out?')) return; ckApi({ act: 'remove', id: b.dataset.ckrm }).then(function (r) { after(r); }); }; });
+      // 13 Dec 2026 (Tate): setting tablets up (codes, disconnect, staff PIN, rules, classes) needs "Set up check-in tablets" (ckboss)
+      if (!perm('ckboss')) { ['ckCode', 'ckPin', 'ckRules', 'ckCn', 'ckClsSave'].forEach(function (id) { var x = $(id), bx = x && x.closest('.box'); if (bx) bx.remove(); });
+        Array.prototype.forEach.call(el.querySelectorAll('[data-ckren],[data-ckrev]'), function (b) { b.remove(); });
+        var nt = document.createElement('p'); nt.className = 'tsum'; nt.textContent = 'Connecting tablets, the staff PIN and tablet rules are for managers (Set up check-in tablets in Staff access).'; el.insertBefore(nt, el.children[2] || null); }
     }
     /* 9 Dec 2026 (Tate): Member Hub admin (Testing). The family app at train-ama.com/member: sign-in codes given in person, view the app
        as a family (read-only), signed-in phones, grading videos per programme and belt, practice videos from families to watch and reply
@@ -3718,6 +3723,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
           var mix = pg.length > 1 ? pg.map(function (g) { return g.k + ' ' + g.l.length; }).join(' · ') : (c.prog || '');
           var sum = '<summary><span class="a">' + esc(laHm(c.start) + '–' + laHm(c.end) + '  ' + c.name) + (now ? ' <span class="la-now">ON NOW</span>' : '') + '</span><span class="b">' + esc(mix) + (c.usual.length ? ' · ' + c.usual.length + ' usual not in' : '') + '</span><span class="c st">' + c.count + ' in</span></summary>';
           var b = '<p class="tsum" style="margin:10px 0 4px">Signed in (' + c.count + ')</p>' + (c.people.length ? pg.map(function (g) { return (pg.length > 1 ? '<p class="la-grp">' + esc(g.k) + ' (' + g.l.length + ')</p>' : '') + '<div class="la-ppl">' + g.l.map(function (p) { return '<span class="la-p' + (late(p) ? ' late' : '') + '">' + esc(p.name) + (p.belt ? ' <i>' + esc(p.belt) + '</i>' : '') + (p.at ? ' <i>' + esc(laHm(p.at)) + (late(p) ? ' late' : '') + '</i>' : '') + '</span>'; }).join('') + '</div>'; }).join('') : '<p class="note">Nobody yet.</p>');
+          b = laDouble(d, c, j) + b; // 13 Dec 2026 (Tate): Little Dragons double class: who is staying and who is going home
           b += '<p class="tsum" style="margin:14px 0 4px">Usually here, not signed in' + (c.usual.length ? ' (' + c.usual.length + ')' : '') + '</p>' + (c.usual.length ? laGroups(c.usual).map(function (g) { return g.l.map(function (u) { return laRow(d, c, u, (g.k !== 'Other' ? g.k + ' · ' : '') + 'came ' + u.n + ' of the last 4 weeks'); }).join(''); }).join('') : '<p class="note">Everyone who usually comes has signed in.</p>');
           b += '<p class="tsum" style="margin:14px 0 4px">Add someone else</p><input type="search" placeholder="Type a student or parent name (2+ letters)" data-laq="' + esc(key) + '" value="' + esc(LA.q[key] || '') + '" style="width:100%;box-sizing:border-box;border:1px solid var(--line-2);border-radius:10px;padding:9px 12px;background:var(--panel);color:var(--ink)"><div data-lares="' + esc(key) + '"></div>';
           if (!d.write) b += '<p class="msg err">Attendance can\'t be added at ' + esc(d.school) + ' from here yet. Add it in EFC for now.</p>';
@@ -3727,6 +3733,16 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
       Array.prototype.forEach.call(box.querySelectorAll('details[data-lakey]'), function (dt) { dt.addEventListener('toggle', function () { LA.open[dt.dataset.lakey] = dt.open; }); });
       Array.prototype.forEach.call(box.querySelectorAll('[data-laq]'), function (inp) { var t = null; inp.oninput = function () { LA.q[inp.dataset.laq] = inp.value; clearTimeout(t); t = setTimeout(function () { laSearch(inp.dataset.laq); }, 300); }; if (LA.q[inp.dataset.laq]) laSearch(inp.dataset.laq); });
       laWire(box);
+    }
+    function laDouble(d, c, j) {
+      var ld = function (x) { return /little dragons?/i.test(x.name || '') && !/grading/i.test(x.name || ''); }, mm = function (t) { return +String(t || '').slice(0, 2) * 60 + +String(t || '').slice(3, 5); };
+      if (!ld(c) || !c.end) return '';
+      var nx = (d.classes || []).filter(function (x) { return x !== c && ld(x) && Math.abs(mm(x.start) - mm(c.end)) <= 5; })[0]; if (!nx) return '';
+      var ids = {}; (nx.booked || []).concat((nx.people || []).map(function (p) { return p.id; })).forEach(function (id) { if (id) ids[id] = 1; });
+      var st = c.people.filter(function (p) { return ids[p.id]; }), go = c.people.filter(function (p) { return !ids[p.id]; });
+      var isToday = j.date === j.today, n = mm(j.now), hot = isToday && n >= mm(c.end) - 5 && n <= mm(c.end) + 5;
+      var nm = function (a) { return a.length ? a.map(function (p) { return esc(p.name); }).join(', ') : 'no one'; };
+      return '<div class="la-dbl' + (hot ? ' hot' : '') + '"><b>Double class' + (hot ? ': ending now' : '') + '.</b> ' + esc(laHm(nx.start)) + ' ' + esc(nx.name) + ' follows.<br><b>Staying (' + st.length + '):</b> ' + nm(st) + '<br><b>Going home (' + go.length + '):</b> ' + nm(go) + '</div>';
     }
     function laRow(d, c, u, note) { return '<div class="la-u"><span>' + esc(u.name) + (u.belt ? ' <i>' + esc(u.belt) + '</i>' : '') + (note ? ' <i>· ' + esc(note) + '</i>' : '') + '</span>' + (d.write ? '<button type="button" class="chip" data-laadd="1" data-sch="' + esc(d.school) + '" data-sid="' + esc(c.id) + '" data-cn="' + esc(c.name) + '" data-t="' + esc(c.start) + '" data-mid="' + esc(u.id) + '" data-mn="' + esc(u.name) + '">Add</button>' : '') + '</div>'; }
     function laFind(key) { var p = key.split('|'), d = ((LA.d && LA.d.data) || []).filter(function (x) { return x.school === p[0]; })[0]; return { d: d, c: d && d.classes.filter(function (x) { return String(x.id) === p[1]; })[0] }; }

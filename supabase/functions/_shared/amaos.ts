@@ -76,7 +76,7 @@ export const SCREENS: [string, string, string][] = [ // [menu id, label, menu gr
   ["marketing", "Marketing", "Business"], ["mediaopt", "Media opt-outs", "Business"], ["retention", "Retention", "Business"], ["stars", "AMA Stars", "Testing"],
   ["mhub", "Member Hub", "Business"], ["partners", "Partners", "Business"], ["moves", "Upgrades and downgrades", "Business"], ["gnums", "Grading numbers", "Business"],
   ["conns", "Connections", "Settings"], ["autos", "Automations", "Settings"],
-  ["ckadmin", "Check-in tablets", "Testing"], // 8 Dec 2026 (Tate): connect and manage the class sign-in tablets
+  ["ckadmin", "Check-in tablets", "Classes"], // 8 Dec 2026 (Tate): the class sign-in tablets (13 Dec: moved from Testing; setting up needs ckboss)
   ["mhadmin", "Member Hub admin", "Testing"], ["control", "Control (screens)", "Testing"], ["replace", "Replacements", "Staff and pay"], // 9 Dec 2026 (Tate): offer a shift in Deputy to one type of teacher (10 Dec: live, out of Testing) // 8 Dec 2026 (Tate): mock-ups being tried out; off for everyone but admins until switched on
 ];
 export const PERMS: { key: string; label: string; what: string; group: string }[] = [
@@ -90,6 +90,7 @@ export const PERMS: { key: string; label: string; what: string; group: string }[
   { key: "printboss", label: "Approve print requests", what: "Approve and send print requests", group: "Actions" },
   { key: "hubreqboss", label: "Handle hub change requests", what: "Decide hub change requests", group: "Actions" },
   { key: "access", label: "Staff access", what: "Change everyone's sign-in and permissions (this screen)", group: "Actions" },
+  { key: "ckboss", label: "Set up check-in tablets", what: "Connect and disconnect check-in tablets, set the tablets' staff PIN, tablet rules and how each class checks in", group: "Actions" },
   { key: "clockboss", label: "Clock staff in on the tablets", what: "Clock other staff in and out of Deputy on the check-in tablets, with their own PIN (managers)", group: "Actions" },
   { key: "diag", label: "Diagnostics", what: "Checks, diagnostics and the move progress bar", group: "Actions" },
 ];
