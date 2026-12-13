@@ -9,6 +9,7 @@
 // Deployed with --no-verify-jwt. Uses the ama_os_app login only.
 import { can, cors, requireStaff, sha256, sql } from "../_shared/amaos.ts";
 import { efcCanWrite, efcGet, efcLoc, SCHOOLS } from "../_shared/efc.ts";
+import { subsUps } from "../_shared/efcatt.ts";
 import { dayAt, groupsOf, members, mins, minsNow, type Row, s, ymdNow } from "../_shared/checkday.ts";
 import { liveAdd } from "../_shared/liveatt.ts";
 import { tab } from "../_shared/wave1.ts";
@@ -42,12 +43,18 @@ function newCode() { const b = new Uint32Array(1); crypto.getRandomValues(b); re
 
 /** Does this class suit this student? By their EFC groups against the class name (Little/Mini Dragons only see their own). */
 function fits(groups: string[], className: string) {
-  const c = className.toLowerCase();
+  const c = className.toLowerCase().replace(/['\u2019]/g, ""); // "Master's Club" -> "masters club"
   if (/grading/.test(c)) return false; // gradings are booked separately
+  const has = (re: RegExp) => groups.some((g) => re.test(g));
+  // 13 Dec 2026 (Tate): add-on clubs only for students who have them; Kung Fu and BJJ classes only for those styles
+  if (/masters club/.test(c)) return has(/^masters? club$/i);
+  if (/black belt club/.test(c)) return has(/^black belt club$/i);
+  if (/kung fu|cubs|tigers|falcons/.test(c)) { const named = ["cubs", "tigers", "falcons"].filter((k) => c.includes(k));
+    return named.length ? named.some((k) => has(new RegExp("^" + k + "$", "i"))) || (/adults/.test(c) && has(/kung fu/i)) : has(/^(cubs|tigers|falcons)$|kung fu/i); }
+  if (/bjj|jiu/.test(c)) return has(/bjj|jiu/i);
   if (/family/.test(c)) return groups.length > 0;
   return groups.some((g) => { const w = g.toLowerCase();
     if (w === "dragons") return /\bdragons?\b/.test(c.replace(/(little|mini) dragons?/g, ""));
-    if (w === "adults" && /kung fu|tigers|falcons|cubs/.test(c) && !groups.some((x) => /tigers|falcons|cubs/i.test(x))) return false; // Taekwondo adults don't see Kung Fu adults
     return c.includes(w.replace(/s$/, "")); });
 }
 const winOf = (c: Row, r: Rules) => { const st = mins(s(c.start)); return { opens: st - 24 * 60, closes: st + r.closeAfter }; };
@@ -126,6 +133,8 @@ async function signIn(dev: { id: string; school: string; name: string }, m: Row 
 /** One student's classes today at this tablet's school. */
 async function classesFor(dev: { id: string; school: string }, m: Row, all: boolean, rules: Rules) {
   const day = await dayAt(dev.school), now = minsNow(), mid = s(m["Member ID"]), g = groupsOf(m);
+  // 13 Dec 2026 (Tate): Black Belt Club and Masters Club are not EFC groups; they are on the student's EFC subscriptions (cached an hour)
+  if (!all && day.classes.some((c) => /black belt club|master'?s club/i.test(s(c.name)))) g.push(...await subsUps(s(m.school) || dev.school, mid));
   const mine = await sql`select session_id from ama_os.checkin_signins where ymd = ${ymdNow()} and member_id = ${mid} and removed_at is null`;
   const signed = new Set(mine.map((r) => s(r.session_id)));
   return { error: day.error, classes: day.classes.filter((c) => all || fits(g, s(c.name)) || day.booked[s(c.id)]?.[mid] !== undefined).filter((c) => mins(s(c.end || c.start)) + 5 > now || signed.has(s(c.id)))
