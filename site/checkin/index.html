@@ -16,6 +16,7 @@
 <title>Class check-in · AMA</title>
 <link rel="icon" type="image/png" href="https://assets.cdn.filesafe.space/mJHWOMMUzCTf7U6UVESA/media/6abcae596c64b8e488a7587f.png">
 <script src="/config.js"></script>
+<script src="qrcode.js"></script>
 <style>
   :root{ --bar:#13304d; --bg:#15171a; --card:#1c1f23; --line:#2b2f35; --line2:#363b42; --text:#f2f4f6; --sub:#a3aab3; --faint:#6e7680;
     --navy:#163a5f; --navy-t:#e3ecf5; --green:#2f9e4f; --red:#e5483b; --gold:#f5c518;
@@ -113,6 +114,7 @@
   .why{display:block;width:100%;text-align:left;background:#1d2024;border:1.5px solid var(--line2);border-radius:14px;padding:14px 16px;margin:0 0 10px} .why b{display:block;font-size:18px} .why span{color:var(--sub);font-size:14px} .why.mine{border-color:var(--green)} .why .swn{display:block;color:var(--green);font-size:14px;margin-top:3px}
   .rp .ph{border:1px solid var(--line2);color:var(--sub);border-radius:10px;padding:6px 10px;font-size:14px}
   @media (max-width:600px){ .k{height:52px;font-size:21px} .k.wide{font-size:16px} .row .tm{width:72px;font-size:16px} .bar .dev{display:none} .bar .t{font-size:17px} .ci{padding:11px 14px} }
+  .qrbox{display:flex;gap:18px;align-items:center;background:#fff;color:#111;border-radius:14px;padding:14px;margin:6px 0 4px} .qrbox p{margin:0;color:#333;font-size:16px;line-height:1.45} .qrbox svg{display:block;width:190px;height:190px} .pair .or{text-align:center;color:var(--sub);text-transform:uppercase;letter-spacing:.1em;font-size:12px;margin:14px 0 2px}
 </style>
 </head>
 <body>
@@ -195,13 +197,28 @@
   let code = '';
   function pairView() {
     view = 'pair'; $('kb').hidden = true; $('staffBtn').hidden = true; $('practice').hidden = true; $('dev').textContent = ''; $('title').textContent = 'Australian Martial Arts';
-    col.innerHTML = '<div class="content"><div class="pair"><h2>Connect this tablet</h2><p>In AMA OS, open <b>Testing &rsaquo; Check-in tablets</b>, choose the school and tap <b>Make a code</b>. Type the 6-digit code here.</p>' +
+    // 13 Dec 2026 (Tate): or scan the QR with a phone signed in to AMA OS, pick the school there, and this tablet connects by itself
+    const qrN = qrNonce();
+    col.innerHTML = '<div class="content"><div class="pair"><h2>Connect this tablet</h2>' +
+      '<div class="qrbox"><div id="qrImg"></div><p><b>Scan with your phone.</b> AMA OS opens (sign in if it asks); choose the school and tap Connect. This tablet connects by itself.</p></div>' +
+      '<p class="or">or type a code</p><p>In AMA OS, open <b>Classes &rsaquo; Check-in tablets</b>, choose the school and tap <b>Make a code</b>. Type the 6-digit code here.</p>' +
       '<div class="codebox" id="codebox"></div><div class="keys" id="codeKeys"></div>' +
       '<label>Name for this tablet (so staff can tell tablets apart)<input id="tabName" maxlength="40" placeholder="e.g. Front desk"></label>' +
       '<div class="err" id="pairErr"></div><button class="big-btn" id="pairGo" disabled>Connect</button></div></div>';
     $('codeKeys').innerHTML = [1, 2, 3, 4, 5, 6, 7, 8, 9, '', 0, '⌫'].map((k) => k === '' ? '<span></span>' : '<button data-k="' + k + '">' + k + '</button>').join('');
     $('codeKeys').onclick = (e) => { const k = e.target.closest('button'); if (!k) return; const v = k.dataset.k; code = v === '⌫' ? code.slice(0, -1) : (code + v).slice(0, 6); drawCode(); };
     $('pairGo').onclick = doPair; drawCode();
+    try { const q = qrcode(0, 'M'); q.addData(location.origin + '/#/ckadmin?ckqr=' + qrN); q.make(); $('qrImg').innerHTML = q.createSvgTag({ cellSize: 6, margin: 2 }); } catch (e) { $('qrImg').textContent = ''; }
+    qrPoll(qrN);
+  }
+  function qrNonce() { const b = new Uint8Array(24); crypto.getRandomValues(b); return btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+  let qrT = 0;
+  function qrPoll(n) { // ask every 3 seconds for 10 minutes, then show a fresh QR
+    clearTimeout(qrT); const t0 = Date.now();
+    const tick = async () => { if (view !== 'pair' || device) return; if (Date.now() - t0 > 9.5 * 60000) { pairView(); return; }
+      try { const r = await call({ act: 'qrpoll', nonce: n }); if (r.ok && r.token) { device = r.token; localStorage.setItem(KEY, device); code = ''; start(); await refresh(); return; } } catch (e) {}
+      qrT = setTimeout(tick, 3000); };
+    qrT = setTimeout(tick, 3000);
   }
   function drawCode() { $('codebox').innerHTML = [0, 1, 2, 3, 4, 5].map((i) => '<i class="' + (i === code.length ? 'cur' : '') + '">' + esc(code[i] || '') + '</i>').join(''); $('pairGo').disabled = code.length !== 6; }
   async function doPair() {

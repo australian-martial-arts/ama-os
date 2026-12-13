@@ -41,7 +41,7 @@ export async function ldDoubleTick() {
       if (!here.length) { out.push({ school, cls: c.name, skipped: "nobody in" }); continue; }
       const to = await staffOnNow(school).catch(() => [] as string[]);
       const msg = ldText({ start: s(c.start) }, { start: s(n!.start) }, staying, going);
-      const sent = to.length ? await notify(to, { ...msg, url: "/#attendance", tag: "lddbl-" + s(c.id) }).catch(() => null) : null;
+      const sent = to.length ? await notify(to, { ...msg, url: "/double/", tag: "lddbl-" + s(c.id) }).catch(() => null) : null;
       await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values ('AMA OS', '', 'system', 'little dragons double class push', ${sql.json({ school, cls: c.name, start: c.start, staying: staying.length, going: going.length, to, told: sent?.sent ?? [] } as never)})`.catch(() => {});
       out.push({ school, cls: c.name, to, told: sent?.sent ?? [] });
     }
