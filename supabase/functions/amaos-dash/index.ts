@@ -1073,7 +1073,27 @@ Deno.serve(async (req) => {
           }
           const rows = Object.values(fam).map((f) => { const best = Object.entries(f.by).sort((a, b) => b[1] - a[1])[0]; return { ...f, main: best ? best[0] : f.home, from: best ? "sign-ins" : "home school" }; });
           const counts: Record<string, { signins: number; home: number }> = {}; for (const r of rows) { const c = counts[r.main] = counts[r.main] || { signins: 0, home: 0 }; if (r.from === "sign-ins") c.signins++; else c.home++; }
+          if (body.save) await sql`insert into ama_os.cache (key, data, at) values ('xmas26_families', ${sql.json({ rows, done: {} } as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`;
           return json({ ok: true, days, calls, bad, families: rows.length, counts, rows: body.rows ? rows : undefined });
+        }
+        if (k === "xmas26tag") { // 13 Dec 2026 (Mark: "tag in ghl"): tag each family's GHL contact "xmas26 <main school>", a batch per call
+          if (!["mark", "tate"].includes(me.first)) return json({ ok: false, error: "Mark or Tate only." });
+          const c0 = await sql`select data from ama_os.cache where key = 'xmas26_families'`; if (!c0.length) return json({ ok: false, error: "Run mainschool with save first." });
+          const D = c0[0].data as { rows: { parent: string; email: string; mobile: string; main: string }[]; done: Record<string, string> };
+          const SD = await import("../_shared/send.ts"), G = await import("../_shared/ghl.ts"), t0 = Date.now(), keyOf = (r: { mobile: string; email: string }) => r.mobile || r.email;
+          const todo = D.rows.filter((r) => !D.done[keyOf(r)]).slice(0, Number(body.n ?? 120));
+          for (let i = 0; i < todo.length && Date.now() - t0 < 100000; i += 5) await Promise.all(todo.slice(i, i + 5).map(async (r) => {
+            let cid = r.mobile ? await SD.contactByPhone("+61" + r.mobile.replace(/^0/, "")).catch(() => "") : "";
+            if (!cid && r.email) { const q = await G.ghl("/contacts/", { locationId: "mJHWOMMUzCTf7U6UVESA", query: r.email, limit: 5 }).catch(() => ({ contacts: [] })); cid = String(((q.contacts ?? []) as Record<string, unknown>[]).find((x) => String(x.email ?? "").toLowerCase() === r.email)?.id ?? ""); }
+            if (!cid) { D.done[keyOf(r)] = "no contact"; return; }
+            const t = await SD.ghlPost("/contacts/" + cid + "/tags", { tags: ["xmas26 " + r.main.toLowerCase()] });
+            D.done[keyOf(r)] = t.ok ? "tagged " + cid : "failed " + t.status;
+          }));
+          await sql`update ama_os.cache set data = ${sql.json(D as never)}, at = now() where key = 'xmas26_families'`;
+          const vals = Object.values(D.done), left = D.rows.filter((r) => !D.done[keyOf(r)]).length;
+          const by: Record<string, number> = {}; for (const r of D.rows) if (/^tagged/.test(D.done[keyOf(r)] ?? "")) by[r.main] = (by[r.main] || 0) + 1;
+          return json({ ok: true, left, tagged: vals.filter((v) => /^tagged/.test(v)).length, none: vals.filter((v) => v === "no contact").length, failed: vals.filter((v) => /^failed/.test(v)).length, by,
+            noContact: body.list ? D.rows.filter((r) => D.done[keyOf(r)] === "no contact").map((r) => r.parent + " (" + r.main + ")") : undefined });
         }
         if (k === "trialmsg") { const TM = await import("../_shared/trialmsg.ts"); return json({ ok: true, noted: await TM.tmNoted(Number(body.n ?? 40)) }); } // 12 Dec 2026: trial family texts AMA OS would send (shadow)
         if (k === "triallist") { // 12 Dec 2026: today's trial list texts as AMA OS works them out (live roster), and what it has noted
