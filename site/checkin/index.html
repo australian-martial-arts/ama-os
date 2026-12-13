@@ -269,7 +269,7 @@
   }
   function classesHere(id) { // today's classes from the last state the tablet had, judged by the tablet's clock
     if (!st || st.ymd !== ymdHere()) return null; const now = minsHere(), mine = queue.filter((x) => x.act === 'signin' && x.id === id).flatMap((x) => x.sessions);
-    const me = (NAMES || []).find((n) => String(n[0]) === String(id)), groups = me && me[3] ? String(me[3]).split(',').map((g) => g.trim()).filter(Boolean) : null;
+    const me = ((NAMES && NAMES.names) || []).find((n) => String(n[0]) === String(id)), groups = me && me[3] ? String(me[3]).split(',').map((g) => g.trim()).filter(Boolean) : null;
     return (st.classes || []).filter((c) => isStaff() || !groups || fitsHere(groups, c.name) || mine.includes(String(c.id))).map((c) => ({ ...c, open: c.opens !== undefined ? now >= c.opens && now <= c.closes : c.open, signed: mine.includes(String(c.id)) }));
   }
 
@@ -374,7 +374,8 @@
     person = { id, name }; view = 'loading';
     // 13 Dec 2026 (Tate): show this tablet's own list of today's classes at once (filtered by the student's groups), then swap in
     // the server's answer (their EFC programmes, what they're already in) when it lands, so picking a name feels instant
-    const quick = classesHere(id), pick = (a) => a.filter((c) => (c.signed || c.open || isStaff()) && (c.kind !== 'hidden' || isStaff())).sort((a2, b) => String(a2.start).localeCompare(String(b.start)));
+    let quick = null; try { quick = classesHere(id); } catch (e) { quick = null; } // never let the quick list stop a tap
+    const pick = (a) => a.filter((c) => (c.signed || c.open || isStaff()) && (c.kind !== 'hidden' || isStaff())).sort((a2, b) => String(a2.start).localeCompare(String(b.start)));
     if (quick && quick.length) { typed = name || typed; list = pick(quick); view = 'sessions'; }
     draw(); const shown = view === 'sessions';
     try { const r = await call({ act: 'student', id, all: isStaff() });
