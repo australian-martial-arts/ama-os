@@ -14,7 +14,7 @@ import { dayAt, groupsOf, members, mins, minsNow, type Row, s, ymdNow } from "..
 import { liveAdd } from "../_shared/liveatt.ts";
 import { tab } from "../_shared/wave1.ts";
 import { clock, clockButtons, clockRes, clockFor, clockList, managerRows, staffNameHit, staffOnNow } from "../_shared/clockin.ts";
-import { promoToday } from "../_shared/ghl.ts";
+import { cached, promoToday } from "../_shared/ghl.ts";
 import { notify } from "../_shared/push.ts";
 import { classStar, famKey, famWallet, starsCfg, studentGame, voidClassStar, weekBoard } from "../_shared/stars.ts";
 
@@ -56,6 +56,33 @@ function fits(groups: string[], className: string) {
   return groups.some((g) => { const w = g.toLowerCase();
     if (w === "dragons") return /\bdragons?\b/.test(c.replace(/(little|mini) dragons?/g, ""));
     return c.includes(w.replace(/s$/, "")); });
+}
+const pnorm = (x: unknown) => s(x).toLowerCase().replace(/['\u2019]/g, "").replace(/\s+/g, " ").trim();
+/** The EFC programmes a student is enrolled in (cached an hour), or null when EFC can't say (then class names decide). */
+async function progsOf(m: Row, school: string): Promise<Set<string> | null> {
+  const id = s(m["Member ID"]); if (!id) return null; const sc = s(m.school) || school;
+  try {
+    const list = await cached("efc_progs_" + id, 3600, async () => {
+      const r = await efcGet(sc, "/version/1/locations/" + await efcLoc(sc) + "/members/" + encodeURIComponent(id) + "/enrolment");
+      if (r.code !== 200) throw new Error("EFC " + r.code);
+      return (((r.body as Row)?.programmes ?? []) as Row[]).map((p) => pnorm(p.name)).filter(Boolean);
+    });
+    return list.length ? new Set(list) : null;
+  } catch { return null; }
+}
+/** Can this student do this class? Its EFC programme when both are known, then their group within Taekwondo and Kung Fu. */
+function allowed(c: Row, groups: string[], progs: Set<string> | null) {
+  const name = s(c.name), cp = pnorm(c.prog);
+  if (/grading/i.test(name)) return false;
+  if (!progs || !cp) return fits(groups, name);
+  if (!progs.has(cp)) return false;
+  if (!/^(taekwondo|kung fu)$/.test(cp)) return true; // the programme is the class (Little Dragons, BJJ, Kick Boxing, Tricking, clubs, teams)
+  if (cp === "kung fu") { const n = pnorm(name);
+    if (/masters club/.test(n)) return progs.has("masters club");
+    const named = ["cubs", "tigers", "falcons"].filter((k) => n.includes(k)), mine = groups.filter((x) => /^(cubs|tigers|falcons)$/i.test(x)).map(pnorm);
+    return !named.length || !mine.length || named.some((k) => mine.includes(k)) || /adults/.test(n); }
+  if (!/dragon|ninja|teen|adult|cub|tiger|falcon|family|club/i.test(name)) return true; // e.g. Women's Only, Low Impact, Kung Fu Kids
+  return fits(groups, name);
 }
 const winOf = (c: Row, r: Rules) => { const st = mins(s(c.start)); return { opens: st - 24 * 60, closes: st + r.closeAfter }; };
 
@@ -133,11 +160,13 @@ async function signIn(dev: { id: string; school: string; name: string }, m: Row 
 /** One student's classes today at this tablet's school. */
 async function classesFor(dev: { id: string; school: string }, m: Row, all: boolean, rules: Rules) {
   const day = await dayAt(dev.school), now = minsNow(), mid = s(m["Member ID"]), g = groupsOf(m);
-  // 13 Dec 2026 (Tate): Black Belt Club and Masters Club are not EFC groups; they are on the student's EFC subscriptions (cached an hour)
-  if (!all && day.classes.some((c) => /black belt club|master'?s club/i.test(s(c.name)))) g.push(...await subsUps(s(m.school) || dev.school, mid));
+  // 13 Dec 2026 (Tate): like the EFC kiosk, a class's EFC programme must be one the student is enrolled in (their EFC enrolment, plus
+  // Black Belt Club / Masters Club from their subscriptions); within Taekwondo and Kung Fu their group must fit the class too
+  const progs = all ? null : await progsOf(m, dev.school);
+  if (progs && day.classes.some((c) => /black belt club|master'?s club/i.test(s(c.name) + " " + s(c.prog)))) (await subsUps(s(m.school) || dev.school, mid)).forEach((u) => progs.add(pnorm(u)));
   const mine = await sql`select session_id from ama_os.checkin_signins where ymd = ${ymdNow()} and member_id = ${mid} and removed_at is null`;
   const signed = new Set(mine.map((r) => s(r.session_id)));
-  return { error: day.error, classes: day.classes.filter((c) => all || fits(g, s(c.name)) || day.booked[s(c.id)]?.[mid] !== undefined).filter((c) => mins(s(c.end || c.start)) + 5 > now || signed.has(s(c.id)))
+  return { error: day.error, classes: day.classes.filter((c) => all || allowed(c, g, progs) || day.booked[s(c.id)]?.[mid] !== undefined).filter((c) => mins(s(c.end || c.start)) + 5 > now || signed.has(s(c.id)))
     .map((c) => { const w = winOf(c, rules), inEfc = day.booked[s(c.id)]?.[mid] === true, kind = kindOf(c.name, rules);
       return { id: c.id, name: c.name, start: c.start, end: c.end, kind, grading: kind !== "open", signed: signed.has(s(c.id)) || inEfc, open: now >= w.opens && now <= w.closes, opens: w.opens, closes: w.closes,
         count: Object.values(day.booked[s(c.id)] ?? {}).filter(Boolean).length }; }) };
