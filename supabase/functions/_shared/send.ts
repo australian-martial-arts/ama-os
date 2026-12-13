@@ -173,21 +173,21 @@ export async function routeTo(kind: string, logger = "", school?: { loc: string;
  *  words), so nothing is missed. Rostered staff get it during their shift (hub staffTell_); otherwise it waits for their next one.
  *  Not sent to notFirst (the person who made the decision). true when it went, is waiting, or would go. */
 export async function staffTell(key: string, flow: string, record: string, kind: string, name: unknown, text: string, notFirst = "",
-  o: { title?: string; url?: string; sms?: string } = {}): Promise<boolean> {
+  o: { title?: string; url?: string; sms?: string; act?: { k: "hold" | "cx"; id: string } } = {}): Promise<boolean> {
   const first = s(name).toLowerCase().split(/\s+/)[0];
   if (!first || first === "the" || (notFirst && first === s(notFirst).toLowerCase().split(/\s+/)[0])) return false;
   const title = o.title ?? "AMA", url = o.url ?? "/", sms = o.sms ?? text;
   const r = await deliver(key, { flow, record, kind, channel: "staff", to: s(name), body: text }, async () => {
     const when = await textTime(s(name));
-    if (when <= Date.now() + 60000) return await alertNow(first, title, text, url, sms);
+    if (when <= Date.now() + 60000) return await alertNow(first, title, text, url, sms, o.act);
     await sql`insert into ama_os.staff_queue (send_key, name, mobile, body, due_at, title, url, sms) values (${key}, ${first}, ${await staffMobile(first)}, ${text}, ${new Date(when)}, ${title}, ${url}, ${sms})`;
     return "queued until " + new Intl.DateTimeFormat("en-AU", { timeZone: TZ, weekday: "short", hour: "numeric", minute: "2-digit" }).format(new Date(when));
   });
   return !/^failed|^not sent/.test(r);
 }
-async function alertNow(first: string, title: string, text: string, url: string, sms: string): Promise<string> {
+async function alertNow(first: string, title: string, text: string, url: string, sms: string, act?: { k: "hold" | "cx"; id: string }): Promise<string> {
   const { notify } = await import("./push.ts");
-  const p = await notify([first], { title, body: text, url, tag: "flow-" + first + "-" + Date.now() });
+  const p = await notify([first], { title, body: text, url, tag: "flow-" + first + "-" + Date.now(), act });
   if (p.sent.length) return "sent (AMA OS alert)";
   const mob = await staffMobile(first); if (!mob) return "not sent - no AMA OS alerts and no mobile for " + first;
   const t = await sendSms(mob, sms); return /^sent/.test(t) ? "sent (text: no AMA OS alerts set up)" : t;

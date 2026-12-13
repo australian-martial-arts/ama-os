@@ -164,7 +164,7 @@ export async function holdTick(id = "") {
       // 1. Mark and Sarah are asked about a hold (or an extension) outside the terms
       if (/awaiting/i.test(st) && ms(v["Logged at"]) > from) {
         const sms = s(v["Extends"]) ? extAskText(v) : askText(v), body = sms.replace(/\nReply YES[^\n]*$/, "\nTap to approve or decline in AMA OS.");
-        for (const p of await routeTo("hold_ask")) out.push(rid + " ask " + p + ": " + (await staffTell(k("ask-" + p), "holds", rid, "ask", p, body, "", { title: "Hold to approve: " + d.holder, url: "/#/approvals", sms }) ? "ok" : "no"));
+        for (const p of await routeTo("hold_ask")) out.push(rid + " ask " + p + ": " + (await staffTell(k("ask-" + p), "holds", rid, "ask", p, body, "", { title: "Hold to approve: " + d.holder, url: "/#/approvals?id=" + rid, sms, act: { k: "hold", id: rid } }) ? "ok" : "no"));
       }
       // 2. the family is emailed the link to sign (approved, in the terms or by Mark or Sarah)
       let linkRes = s(v["Sign link sent"]);
