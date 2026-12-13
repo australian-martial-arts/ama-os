@@ -65,6 +65,13 @@ const danOf = (belt: string) => { const t = belt.toLowerCase(), w = /(first|seco
   return /cho dan bo|probationary/.test(t) ? 0 : w ? DAN[w[1]] : n ? Number(n[1]) : 0; };
 /** The EFC programmes a student is enrolled in, their highest Dan and their gender (cached an hour), or null when EFC can't say
  *  (then class names decide). */
+// 13 Dec 2026 (Tate): keep work going after the answer is sent (warming EFC lookups), where the runtime allows it
+const later = (p: Promise<unknown>) => { const w = (globalThis as unknown as { EdgeRuntime?: { waitUntil?: (x: Promise<unknown>) => void } }).EdgeRuntime?.waitUntil; p.catch(() => {}); if (w) w(p); };
+/** whoOf, but never more than ms: a slow EFC answers the next tap from the cache instead (class names decide this time). */
+async function whoQuick(m: Row, school: string, ms = 1200): Promise<Who | null> {
+  const p = whoOf(m, school); later(p);
+  return await Promise.race([p, new Promise<null>((r) => setTimeout(() => r(null), ms))]);
+}
 async function whoOf(m: Row, school: string): Promise<Who | null> {
   const id = s(m["Member ID"]); if (!id) return null; const sc = s(m.school) || school;
   try {
@@ -176,7 +183,7 @@ async function classesFor(dev: { id: string; school: string }, m: Row, all: bool
   const day = await dayAt(dev.school), now = minsNow(), mid = s(m["Member ID"]), g = groupsOf(m);
   // 13 Dec 2026 (Tate): like the EFC kiosk, a class's EFC programme must be one the student is enrolled in (their EFC enrolment, plus
   // Black Belt Club / Masters Club from their subscriptions); within Taekwondo and Kung Fu their group must fit the class too
-  const who = all ? null : await whoOf(m, dev.school);
+  const who = all ? null : await whoQuick(m, dev.school);
   if (who && day.classes.some((c) => /black belt club|master'?s club/i.test(s(c.name) + " " + s(c.prog)))) (await subsUps(s(m.school) || dev.school, mid)).forEach((u) => who.progs.add(pnorm(u)));
   const mine = await sql`select session_id from ama_os.checkin_signins where ymd = ${ymdNow()} and member_id = ${mid} and removed_at is null`;
   const signed = new Set(mine.map((r) => s(r.session_id)));
@@ -225,6 +232,7 @@ Deno.serve(async (req) => {
         const promo = st.rules.promoIn ? (await promosHere(dev.school).catch((e) => { console.error("promo", String(e)); return [] as Promo[]; }))
           .filter((p) => { const n = nameKey(p.name).split(" "); return words.every((w) => n.some((x) => x.startsWith(w))); }).slice(0, 4).map((p) => ({ id: p.id, name: p.name, prog: p.cls + " " + t12(p.start), promo: p.promo, away: "" })) : [];
         const staffHit = await staffNameHit(q, st.rules.clockAll).catch(() => false); // 9 Dec 2026: the clock buttons come from a second call (act clockfind), so names show at once
+        if (hits.length && hits.length <= 4) hits.forEach((m) => later(whoOf(m, dev.school))); // warm their EFC details before they tap their name
         return json({ ok: true, staffHit, results: [...promo, ...hits.map((m) => ({ id: m["Member ID"], name: m["Student"], prog: groupsOf(m).join(", "), away: m.school !== dev.school ? m.school : "" }))] });
       }
       if (act === "names") { // the names list kept on the tablet so students can still find themselves when the internet drops
