@@ -1081,10 +1081,13 @@ Deno.serve(async (req) => {
           const c0 = await sql`select data from ama_os.cache where key = 'xmas26_families'`; if (!c0.length) return json({ ok: false, error: "Run mainschool with save first." });
           const D = c0[0].data as { rows: { parent: string; email: string; mobile: string; main: string }[]; done: Record<string, string> };
           const SD = await import("../_shared/send.ts"), G = await import("../_shared/ghl.ts"), t0 = Date.now(), keyOf = (r: { mobile: string; email: string }) => r.mobile || r.email;
+          if (body.retry) for (const k2 of Object.keys(D.done)) if (!/^tagged/.test(D.done[k2])) delete D.done[k2]; // try the misses again
           const todo = D.rows.filter((r) => !D.done[keyOf(r)]).slice(0, Number(body.n ?? 120));
           for (let i = 0; i < todo.length && Date.now() - t0 < 100000; i += 5) await Promise.all(todo.slice(i, i + 5).map(async (r) => {
             let cid = r.mobile ? await SD.contactByPhone("+61" + r.mobile.replace(/^0/, "")).catch(() => "") : "";
             if (!cid && r.email) { const q = await G.ghl("/contacts/", { locationId: "mJHWOMMUzCTf7U6UVESA", query: r.email, limit: 5 }).catch(() => ({ contacts: [] })); cid = String(((q.contacts ?? []) as Record<string, unknown>[]).find((x) => String(x.email ?? "").toLowerCase() === r.email)?.id ?? ""); }
+            if (!cid && r.email) { const q = await G.ghl("/contacts/search/duplicate", { locationId: "mJHWOMMUzCTf7U6UVESA", email: r.email }).catch(() => ({})); cid = String(((q as Record<string, unknown>).contact as Record<string, unknown> | undefined)?.id ?? ""); } // 13 Dec 2026: exact email match
+            if (!cid && r.mobile) { const q = await G.ghl("/contacts/search/duplicate", { locationId: "mJHWOMMUzCTf7U6UVESA", number: "+61" + r.mobile.replace(/^0/, "") }).catch(() => ({})); cid = String(((q as Record<string, unknown>).contact as Record<string, unknown> | undefined)?.id ?? ""); }
             if (!cid) { D.done[keyOf(r)] = "no contact"; return; }
             const t = await SD.ghlPost("/contacts/" + cid + "/tags", { tags: ["xmas26 " + r.main.toLowerCase()] });
             D.done[keyOf(r)] = t.ok ? "tagged " + cid : "failed " + t.status;
