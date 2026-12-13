@@ -212,10 +212,17 @@
     .bar .me { font-weight: 700; } .hbtn { border: 1px solid rgba(255,255,255,.35); background: transparent; color: #fff; border-radius: 10px; padding: 9px 14px; font-weight: 600; }
     .hbtn.gold { border-color: var(--gold); color: var(--gold); font-weight: 700; } .menuBtn { display: none; }
     /* 13 Dec 2026: Check-in tablets dashboard */
-    #tabCkA .cka-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:0 0 14px}
-    #tabCkA .cka-stat{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 16px}
-    #tabCkA .cka-stat b{display:block;font-size:28px;font-weight:800;line-height:1.15;font-variant-numeric:tabular-nums} #tabCkA .cka-stat b small{font-size:16px;color:var(--ink-3);font-weight:700}
-    #tabCkA .cka-stat span{color:var(--ink-3);font-size:13px;font-weight:600} #tabCkA .cka-stat.warn{background:var(--warn-bg);border-color:var(--warn-line)} #tabCkA .cka-stat.warn b{color:var(--gold-ink)}
+    #tabCkA .cka-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:0 0 16px}
+    #tabCkA .cka-stat{position:relative;display:flex;gap:12px;align-items:flex-start;text-align:left;font:inherit;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px 16px;cursor:pointer;transition:border-color .15s,box-shadow .15s,transform .15s}
+    #tabCkA .cka-stat:hover{border-color:var(--line-2);box-shadow:0 4px 14px rgba(0,0,0,.06);transform:translateY(-1px)} #tabCkA .cka-stat:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+    #tabCkA .cka-si{flex:none;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--icon);color:var(--green)} :root[data-theme="dark"] #tabCkA .cka-si{color:var(--ok)}
+    #tabCkA .cka-sv{min-width:0;flex:1} #tabCkA .cka-sv b{display:block;font-size:30px;font-weight:800;line-height:1.05;letter-spacing:-.02em;font-variant-numeric:tabular-nums} #tabCkA .cka-sv b small{font-size:16px;color:var(--ink-3);font-weight:700;letter-spacing:0}
+    #tabCkA .cka-sv span{display:block;color:var(--ink-2);font-size:13px;font-weight:600;margin-top:2px} #tabCkA .cka-sv em{display:block;font-style:normal;color:var(--ink-3);font-size:12px;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    #tabCkA .cka-bar{height:4px;border-radius:4px;background:var(--panel-2);margin-top:8px;overflow:hidden} #tabCkA .cka-bar i{display:block;height:100%;background:#22a050;border-radius:4px}
+    #tabCkA .cka-stat.warn{border-color:var(--warn-line);background:var(--warn-bg)} #tabCkA .cka-stat.warn .cka-si{background:var(--gold);color:#3d2e00} #tabCkA .cka-stat.warn .cka-sv b{color:var(--gold-ink)}
+    #tabCkA .cka-stat.bad{border-color:var(--hot-line);background:var(--hot-bg)} #tabCkA .cka-stat.bad .cka-si{background:var(--err);color:#fff} #tabCkA .cka-stat.bad .cka-sv b{color:var(--err)}
+    #tabCkA .cka-stat.calm .cka-sv b{color:var(--ink-3)}
+    @media (max-width:560px){#tabCkA .cka-stats{grid-template-columns:1fr 1fr;gap:8px} #tabCkA .cka-stat{flex-direction:column;gap:8px;padding:12px} #tabCkA .cka-si{width:32px;height:32px;border-radius:10px} #tabCkA .cka-sv b{font-size:26px} #tabCkA .cka-sv em{white-space:normal}}
     #tabCkA .cka-tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);margin:0 0 16px;overflow-x:auto}
     #tabCkA .cka-tabs button{border:0;background:none;padding:10px 14px;font:inherit;font-size:14px;font-weight:600;color:var(--ink-3);border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap;cursor:pointer}
     #tabCkA .cka-tabs button.on{color:var(--green);border-bottom-color:var(--green)} :root[data-theme="dark"] #tabCkA .cka-tabs button.on{color:var(--ok);border-bottom-color:var(--ok)}
@@ -1903,11 +1910,17 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
       var live = function (d) { return d.last_seen && Date.now() - new Date(d.last_seen).getTime() < 5 * 60000; }, nLive = D.filter(live).length;
       var nIn = 0, nBad = 0; S.forEach(function (x) { nIn += +((cnt[x] || {}).n || 0); nBad += +((cnt[x] || {}).efc_failed || 0); });
       if (CKA.qr) CKA.tab = 'home'; var T = CKA.tab || 'home';
+      // 13 Dec 2026 (Tate): number boxes: icon, the number, what it means, a detail line; tap one to open its tab
+      var ic = function (d) { return '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + d + '</svg>'; };
+      var bySch = function (f) { return S.map(function (x) { var n = f(x); return n ? x + ' ' + n : ''; }).filter(Boolean).join(' \u00b7 '); };
+      var tile = function (cls, tab, icon, num, lab, sub, extra) { return '<button type="button" class="cka-stat' + (cls ? ' ' + cls : '') + '" data-cktab="' + tab + '"><span class="cka-si">' + icon + '</span><span class="cka-sv"><b>' + num + '</b><span>' + lab + '</span>' + (sub ? '<em>' + esc(sub) + '</em>' : '') + (extra || '') + '</span></button>'; };
       h += '<div class="cka-stats">' +
-        '<div class="cka-stat"><b>' + nLive + '<small> / ' + D.length + '</small></b><span>Tablets online now</span></div>' +
-        '<div class="cka-stat"><b>' + nIn + '</b><span>Sign-ins today</span></div>' +
-        '<div class="cka-stat' + (nBad ? ' warn' : '') + '"><b>' + nBad + '</b><span>EFC didn’t take</span></div>' +
-        '<div class="cka-stat' + (lo.length ? ' warn' : '') + '"><b>' + lo.length + '</b><span>New families to call</span></div></div>';
+        tile(nLive ? '' : 'calm', 'tabs', ic('<rect x="5" y="2.5" width="14" height="19" rx="2.5"/><path d="M11 18h2"/>'), nLive + '<small> / ' + D.length + '</small>', 'Tablets online now',
+          D.length ? (nLive === D.length ? 'All connected tablets are on' : (D.length - nLive) + ' not seen in the last 5 min') : 'None connected yet',
+          D.length ? '<span class="cka-bar"><i style="width:' + Math.round(nLive / D.length * 100) + '%"></i></span>' : '') +
+        tile(nIn ? '' : 'calm', 'ins', ic('<path d="M20 6 9 17l-5-5"/>'), nIn, 'Sign-ins today', bySch(function (x) { return +((cnt[x] || {}).n || 0); }) || 'None yet today') +
+        tile(nBad ? 'bad' : 'calm', 'ins', ic(nBad ? '<path d="M12 8v5"/><path d="M12 16.5v.01"/><path d="M10.3 3.9 2.5 17.5A2 2 0 0 0 4.2 20.5h15.6a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/>' : '<circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/>'), nBad, 'EFC didn\u2019t take', nBad ? 'Book these in EFC by hand' : 'All good') +
+        tile(lo.length ? 'warn' : 'calm', 'new', ic('<path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.5c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/>'), lo.length, 'New families to call', lo.length ? lo.slice(0, 3).map(function (l) { return l.child; }).join(', ') + (lo.length > 3 ? ' and ' + (lo.length - 3) + ' more' : '') : 'All called') + '</div>';
       var TABS = [['home', 'Overview'], ['tabs', 'Tablets', D.length], ['ins', 'Sign-ins', R.length], ['new', 'New here', lo.length], ['set', 'Settings']];
       h += '<div class="cka-tabs" role="tablist">' + TABS.map(function (t) { return '<button type="button" role="tab" data-cktab="' + t[0] + '" class="' + (T === t[0] ? 'on' : '') + '">' + t[1] + (t[2] ? '<i>' + t[2] + '</i>' : '') + '</button>'; }).join('') + '</div>';
       var pane = function (k, inner) { return '<div class="cka-pane' + (T === k ? ' on' : '') + '" data-ckpane="' + k + '">' + inner + '</div>'; };
@@ -1984,7 +1997,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
       h += '<p class="msg" id="ckMsg"></p>';
       el.innerHTML = h;
       Array.prototype.forEach.call(el.querySelectorAll('[data-cktab]'), function (b) { b.onclick = function () { CKA.tab = b.dataset.cktab;
-        Array.prototype.forEach.call(el.querySelectorAll('[data-cktab]'), function (x) { x.classList.toggle('on', x === b); });
+        Array.prototype.forEach.call(el.querySelectorAll('.cka-tabs [data-cktab]'), function (x) { x.classList.toggle('on', x.dataset.cktab === CKA.tab); });
         Array.prototype.forEach.call(el.querySelectorAll('[data-ckpane]'), function (p) { p.classList.toggle('on', p.dataset.ckpane === CKA.tab); }); }; });
       var msg = function (t, bad) { var m = $('ckMsg'); if (m) { m.textContent = t || ''; m.className = 'msg' + (bad ? ' err' : ''); } };
       var after = function (r, okText) { if (r && r.ok) { if (r.note) alert(r.note); loadCkA(); if (okText) setTimeout(function () { msg(okText); }, 400); } else msg((r && r.error) || 'Not done.', true); };
