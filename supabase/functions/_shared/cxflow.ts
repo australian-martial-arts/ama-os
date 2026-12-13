@@ -144,7 +144,7 @@ export async function cxTick(id = "") {
           ? "AMA cancellation needs a yes/no: " + rid + " " + holder + " (" + (s(v["Trains at"]) || "-") + ", " + d.students + "). Signed online today. Wants last class " + dShort(wanted) + " but 30 days notice runs to " + dShort(ends) + ". Reason: " + d.reason + (d.offered ? ". Offered: " + d.offered + " - declined" : "") + ". Taken by " + staff + ". Reply YES " + rid + " to let them stop early, NO " + rid + " to hold to 30 days."
           : "AMA cancellation needs a yes/no: " + rid + " " + holder + " (" + loc + ", " + d.students + "). Wants last class " + dShort(wanted) + " but 30 days notice runs to " + dShort(ends) + ". Reason: " + d.reason + (d.offered ? ". Offered: " + d.offered + " - declined" : "") + ". Taken by " + staff + ". Reply YES " + rid + " to let them stop early, NO " + rid + " to hold to 30 days.";
         const body = sms.replace(/ Reply YES .*$/, " Tap to decide in AMA OS.");
-        for (const p of await routeTo("cx_ask")) await staffTell(k("ask-" + p), "cancels", rid, "ask", p, body, "", { title: "Early stop to decide: " + holder, url: "/#/approvals", sms });
+        for (const p of await routeTo("cx_ask")) await staffTell(k("ask-" + p), "cancels", rid, "ask", p, body, "", { title: "Early stop to decide: " + holder, url: "/#/approvals?id=" + rid, sms, act: { k: "cx", id: rid } });
       }
       // 4. an early stop decided (Mark, Sarah or Busra; or Busra's own as co-coordinator)
       const by = s(v["Approved by"]), byFirst = by.toLowerCase().split(" ")[0], co = /\(co-coordinator\)/.test(by);

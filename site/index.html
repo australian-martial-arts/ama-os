@@ -785,7 +785,9 @@
     var OS_PLACE = { fn: '', restored: false, last: '', tabs0: null };
     (function () { try { if (/^#\//.test(location.hash)) sessionStorage.setItem('amaosLink', location.hash); } catch (e) {} })();
     /* 8 Dec 2026 (Tate): the tab (or school) chosen inside each screen comes back too. Each entry reads and sets one screen's choice. */
+    var APPR_FOCUS = ''; // 13 Dec 2026 (Mark): an alert opens just that one request (#/approvals?id=HOLD-123)
     var OS_TABS = {
+      id: [function () { return APPR_FOCUS; }, function (v) { APPR_FOCUS = v; }],
       camp: [function () { return CPV.tab; }, function (v) { CPV.tab = v; }], camphelp: [function () { return CPH.view; }, function (v) { CPH.view = v; }],
       cx: [function () { return CXV.tab; }, function (v) { CXV.tab = v; }], efc: [function () { return EFV.tab; }, function (v) { EFV.tab = v; }],
       ih: [function () { return IHV.tab; }, function (v) { IHV.tab = v; }], pv: [function () { return PVV.tab; }, function (v) { PVV.tab = v; }],
@@ -4419,14 +4421,17 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
       var el = $('tabAppr'); el.innerHTML = '<h2 class="sec">Approvals</h2><p class="note">Loading what is waiting on you…</p>';
       hubRead({ kind: 'approvals' }, 'approvals', function (j) {
         if (!j || !j.ok) { el.innerHTML = '<h2 class="sec">Approvals</h2><p class="msg err">' + esc((j && j.error) || 'Could not load.') + '</p>'; return; }
-        var items = j.items || [];
-        el.innerHTML = '<h2 class="sec">Approvals</h2><p class="note">Saved by the hub exactly as if you tapped it there: the same texts go to families, once.</p>' +
+        var items = j.items || [], focus = APPR_FOCUS, one = focus ? items.filter(function (a) { return String(a.id) === focus; }) : [];
+        if (focus) items = one; // 13 Dec 2026 (Mark): from an alert, just that one request, with big buttons
+        el.innerHTML = '<h2 class="sec">' + (focus ? 'Decide' : 'Approvals') + '</h2>' + (focus ? (one.length ? '' : '<div class="box"><p><b>' + esc(focus) + '</b> has already been decided, or isn\'t waiting on you.</p></div>') + '<p><button type="button" class="link" id="apAll">See all approvals</button></p>' : '<p class="note">Saved by the hub exactly as if you tapped it there: the same texts go to families, once.</p>') +
           (items.length ? items.map(function (a, i) {
             return '<div class="box apc" data-i="' + i + '"><div class="chips" style="margin:0 0 6px"><span class="chip" aria-pressed="true">' + esc(a.area || '') + '</span>' + (a.complaint ? '<span class="chip" style="color:var(--err)">Complaint</span>' : '') + (a.age != null ? '<span class="tsum" style="margin:6px 0 0 4px">' + esc(a.age === 0 ? 'today' : a.age === 1 ? '1 day' : a.age + ' days') + '</span>' : '') + '</div>' +
               '<b style="font-size:16px">' + esc(a.title || '') + '</b><p style="margin:6px 0">' + esc(a.detail || '') + '</p>' + (a.words ? '<p class="note" style="margin:0 0 8px;font-style:italic">' + esc(a.words) + '</p>' : '') +
               (a.open ? '<a class="btn" href="' + HUB_URL + '" target="_blank" rel="noopener" style="width:auto;display:inline-block">' + esc(a.open) + ' (in the hub)</a>'
                 : '<div class="chips"><button type="button" class="btn ay" style="width:auto;padding:10px 18px">' + esc(a.yes || 'Approve') + '</button><button type="button" class="chip an">' + esc(a.no || 'Decline') + '</button></div>') +
               '<p class="tmsg note" style="margin:8px 0 0"></p></div>'; }).join('') : '<div class="box"><p>Nothing is waiting on you.</p></div>');
+        var apAll = $('apAll'); if (apAll) apAll.onclick = function () { APPR_FOCUS = ''; loadAppr(); };
+        if (focus) Array.prototype.forEach.call(el.querySelectorAll('.apc .btn, .apc .chip.an'), function (x) { x.style.fontSize = '17px'; x.style.padding = '14px 22px'; });
         Array.prototype.forEach.call(el.querySelectorAll('.apc'), function (c) {
           var a = items[+c.dataset.i], m = c.querySelector('.tmsg');
           var act = function (yes) {

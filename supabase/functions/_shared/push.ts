@@ -28,14 +28,19 @@ export async function mySubs(me: { email: string }) { return (await sql`select d
 
 /** Send one alert to each named staff member (first names) on every device they turned alerts on for.
  *  Returns who got it and who has no device set up (the caller decides whether they still need a text). */
-export async function notify(to: string[], msg: { title: string; body: string; url?: string; tag?: string }) {
+export async function notify(to: string[], msg: { title: string; body: string; url?: string; tag?: string; act?: { k: "hold" | "cx"; id: string } }) {
   const k = await keys(), firsts = [...new Set(to.map((x) => String(x).trim().toLowerCase()).filter(Boolean))];
   const subs = firsts.length ? await sql`select id, first, endpoint, p256dh, auth from ama_os.push_subs where first in ${sql(firsts)}` : [];
-  const payload = JSON.stringify({ title: msg.title.slice(0, 80), body: msg.body.slice(0, 300), url: msg.url ?? "/", tag: msg.tag ?? "" });
+  const base = { title: msg.title.slice(0, 80), body: msg.body.slice(0, 300), url: msg.url ?? "/", tag: msg.tag ?? "" };
+  // 13 Dec 2026 (Mark): Approve / Decline buttons, with a one-off code for each staff member (Android and computers show them; iPhones open the request)
+  const AT = msg.act ? await import("./acttoken.ts") : null, actUrl = (Deno.env.get("SUPABASE_URL") ?? "") + "/functions/v1/amaos-act";
+  const payloadFor = async (first: string) => !msg.act || !AT ? JSON.stringify(base)
+    : JSON.stringify({ ...base, act: { t: await AT.actSign(msg.act.k, msg.act.id, first), u: actUrl, yes: AT.ACT_LABELS[msg.act.k].yes, no: AT.ACT_LABELS[msg.act.k].no } });
   const got = new Set<string>();
   await Promise.all(subs.map(async (s) => {
     let result = "";
     try {
+      const payload = await payloadFor(String(s.first));
       const d = webpush.generateRequestDetails({ endpoint: String(s.endpoint), keys: { p256dh: String(s.p256dh), auth: String(s.auth) } }, payload, { vapidDetails: { subject: SUBJECT, ...k }, TTL: 6 * 3600, urgency: "high" });
       const r = await fetch(d.endpoint, { method: "POST", headers: d.headers as Record<string, string>, body: d.body as unknown as BodyInit });
       result = String(r.status);
