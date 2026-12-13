@@ -200,7 +200,7 @@
     // 13 Dec 2026 (Tate): or scan the QR with a phone signed in to AMA OS, pick the school there, and this tablet connects by itself
     const qrN = qrNonce();
     col.innerHTML = '<div class="content"><div class="pair"><h2>Connect this tablet</h2>' +
-      '<div class="qrbox"><div id="qrImg"></div><p><b>Scan with your phone.</b> AMA OS opens (sign in if it asks); choose the school and tap Connect. This tablet connects by itself.</p></div>' +
+      '<div class="qrbox"><div id="qrImg"></div><p><b>Scan with your phone camera.</b> Choose the school and tap Connect (managers: AMA OS sign-in or your mobile and PIN). This tablet then connects by itself.</p></div>' +
       '<p class="or">or type a code</p><p>In AMA OS, open <b>Classes &rsaquo; Check-in tablets</b>, choose the school and tap <b>Make a code</b>. Type the 6-digit code here.</p>' +
       '<div class="codebox" id="codebox"></div><div class="keys" id="codeKeys"></div>' +
       '<label>Name for this tablet (so staff can tell tablets apart)<input id="tabName" maxlength="40" placeholder="e.g. Front desk"></label>' +
@@ -208,7 +208,7 @@
     $('codeKeys').innerHTML = [1, 2, 3, 4, 5, 6, 7, 8, 9, '', 0, '⌫'].map((k) => k === '' ? '<span></span>' : '<button data-k="' + k + '">' + k + '</button>').join('');
     $('codeKeys').onclick = (e) => { const k = e.target.closest('button'); if (!k) return; const v = k.dataset.k; code = v === '⌫' ? code.slice(0, -1) : (code + v).slice(0, 6); drawCode(); };
     $('pairGo').onclick = doPair; drawCode();
-    try { const q = qrcode(0, 'M'); q.addData(location.origin + '/#/ckadmin?ckqr=' + qrN); q.make(); $('qrImg').innerHTML = q.createSvgTag({ cellSize: 6, margin: 2 }); } catch (e) { $('qrImg').textContent = ''; }
+    try { const q = qrcode(0, 'M'); q.addData(location.origin + '/link/?n=' + qrN); q.make(); $('qrImg').innerHTML = q.createSvgTag({ cellSize: 6, margin: 2 }); } catch (e) { $('qrImg').textContent = ''; }
     qrPoll(qrN);
   }
   function qrNonce() { const b = new Uint8Array(24); crypto.getRandomValues(b); return btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }

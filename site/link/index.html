@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1B7A3D">
+<meta name="robots" content="noindex">
+<title>Connect a check-in tablet · AMA</title>
+<!-- 13 Dec 2026 (Tate): the page a check-in tablet's QR opens (train-ama.com/link/?n=...). A manager picks the school, names the tablet
+     and taps Connect; the tablet (asking every 3 seconds) then signs itself in. Who: someone signed in to AMA OS on this phone (their
+     session is used as it is, never renewed here), or a manager's own mobile and AMA OS PIN. Needs "Set up check-in tablets" (or admin). -->
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="/config.js"></script>
+<style>
+  :root{--bg:#f3f5f4;--panel:#fff;--line:#e1e7e3;--ink:#15241b;--ink2:#4d5f54;--ink3:#77897e;--green:#1B7A3D;--green2:#14592d;--gold:#ffd200;--err:#c0392b;color-scheme:light}
+  @media (prefers-color-scheme:dark){:root{--bg:#0d1511;--panel:#131d17;--line:#24332a;--ink:#e8efe9;--ink2:#b6c4bb;--ink3:#8a9c91;--err:#ff8f7a;color-scheme:dark}}
+  *{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+  .top{background:var(--green);color:#fff;padding:max(18px,env(safe-area-inset-top)) 20px 60px;text-align:center}
+  .top .badge{display:inline-flex;align-items:center;gap:8px;background:rgba(255,255,255,.14);border-radius:999px;padding:5px 12px;font-size:13px;font-weight:600;letter-spacing:.02em}
+  .top h1{font-size:26px;line-height:1.2;margin:14px 0 4px;font-weight:800} .top p{margin:0;opacity:.85}
+  .wrap{max-width:460px;margin:-40px auto 40px;padding:0 16px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:20px;box-shadow:0 8px 30px rgba(0,0,0,.08);margin-bottom:14px}
+  .step{display:flex;align-items:center;gap:10px;font-weight:700;font-size:15px;margin:0 0 12px} .step i{font-style:normal;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--green);color:#fff;font-size:13px}
+  .schools{display:grid;grid-template-columns:1fr 1fr;gap:8px} .schools button{border:1.5px solid var(--line);background:var(--panel);color:var(--ink);border-radius:12px;padding:14px 10px;font:600 16px Inter,sans-serif;text-align:left}
+  .schools button.on{border-color:var(--green);background:color-mix(in srgb,var(--green) 10%,var(--panel));box-shadow:0 0 0 1px var(--green) inset}
+  .schools button:last-child:nth-child(odd){grid-column:1/-1}
+  .names{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 0} .names button{border:1px solid var(--line);background:none;color:var(--ink2);border-radius:999px;padding:5px 12px;font:500 14px Inter,sans-serif} .names button.on{border-color:var(--green);color:var(--green);background:var(--soft,rgba(27,122,61,.1));font-weight:600}
+  input{width:100%;border:1.5px solid var(--line);background:var(--panel);color:var(--ink);border-radius:12px;padding:13px 14px;font:16px Inter,sans-serif;margin:4px 0}
+  input:focus{outline:none;border-color:var(--green)}
+  .who{display:flex;align-items:center;gap:12px} .who .av{width:40px;height:40px;border-radius:50%;background:var(--gold);color:#3a2f00;display:grid;place-items:center;font-weight:800}
+  .who small{display:block;color:var(--ink3)} .link{background:none;border:0;color:var(--green);font:600 14px Inter,sans-serif;padding:0;margin-top:8px}
+  .go{width:100%;border:0;border-radius:14px;background:var(--green);color:#fff;font:700 18px Inter,sans-serif;padding:16px;margin-top:4px} .go:disabled{opacity:.45}
+  .msg{color:var(--err);min-height:1.4em;margin:8px 2px 0;font-size:14px} .muted{color:var(--ink3);font-size:14px;margin:0}
+  .done{text-align:center;padding:30px 20px} .tick{width:76px;height:76px;border-radius:50%;background:var(--green);display:grid;place-items:center;margin:0 auto 14px}
+  .done h2{margin:0 0 6px;font-size:24px} .live{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--ink3)} .live b{width:8px;height:8px;border-radius:50%;background:#2bb36a;display:inline-block}
+  .live.off b{background:#c9a400}
+</style>
+</head>
+<body>
+<div class="top"><span class="badge">AMA OS · Check-in tablets</span><h1>Connect this tablet</h1><p id="sub">Choose where the tablet is, then tap Connect.</p></div>
+<div class="wrap" id="app"></div>
+<script>
+'use strict';
+(() => {
+  const CFG = window.AMAOS_CONFIG || {}, FN = (CFG.supabaseUrl || '') + '/functions/v1/amaos-checkin', app = document.getElementById('app');
+  const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const nonce = new URLSearchParams(location.search).get('n') || '';
+  const SCHOOLS = ['Marrickville', 'Concord', 'Sydenham', 'Auburn', 'Sylvania'];
+  let school = localStorage.getItem('amaLinkSchool') || '', name = '', mode = '', waiting = null, busy = false;
+  // AMA OS's own sign-in on this phone, used as it is (never renewed here, so AMA OS's sign-in isn't disturbed)
+  const session = (() => { try { const ref = new URL(CFG.supabaseUrl).hostname.split('.')[0], j = JSON.parse(localStorage.getItem('sb-' + ref + '-auth-token') || 'null');
+    return j && j.access_token && j.expires_at * 1000 > Date.now() + 60000 ? { token: j.access_token, email: (j.user && j.user.email) || '', name: (j.user && j.user.user_metadata && j.user.user_metadata.name) || '' } : null; } catch (e) { return null; } })();
+  mode = session ? 'os' : 'pin';
+  async function call(body, auth) {
+    const r = await fetch(FN, { method: 'POST', headers: { 'content-type': 'application/json', apikey: CFG.supabaseAnonKey || '', Authorization: 'Bearer ' + (auth || CFG.supabaseAnonKey || '') }, body: JSON.stringify(body) });
+    return await r.json().catch(() => ({ ok: false, error: 'No answer just now. Try again.' }));
+  }
+  const TICK = '<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+  function draw(err) {
+    if (!nonce) { app.innerHTML = '<div class="card"><p style="margin:0"><b>Scan the QR code on the tablet.</b></p><p class="muted">Open train-ama.com/checkin on the tablet: the QR is on its Connect screen.</p></div>'; return; }
+    const who = mode === 'os'
+      ? '<div class="who"><span class="av">' + esc((session.name || session.email || '?').trim()[0].toUpperCase()) + '</span><span><b>' + esc(session.name || session.email || 'Signed in') + '</b><small>Signed in to AMA OS on this phone</small></span></div>' +
+        '<button class="link" id="usePin">Use a different person’s mobile and PIN</button>'
+      : '<input id="mob" type="tel" inputmode="tel" autocomplete="username" placeholder="Your mobile"><input id="pin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="Your AMA OS PIN">' +
+        '<p class="muted" style="margin-top:4px">Managers with “Set up check-in tablets” in AMA OS.</p>' + (session ? '<button class="link" id="useOs">Use my AMA OS sign-in</button>' : '');
+    app.innerHTML =
+      (waiting === false ? '<div class="card" style="border-color:var(--err)"><b>This QR code has expired.</b><p class="muted">The tablet shows a new one every 10 minutes. Scan the one on screen now.</p></div>' : '') +
+      '<div class="card"><p class="step"><i>1</i>Where is this tablet?</p><div class="schools">' + SCHOOLS.map((x) => '<button data-s="' + x + '" class="' + (x === school ? 'on' : '') + '">' + x + '</button>').join('') + '</div></div>' +
+      '<div class="card"><p class="step"><i>2</i>Name it <span class="muted" style="font-weight:400">(optional)</span></p><input id="nm" maxlength="40" placeholder="e.g. Front desk" value="' + esc(name) + '">' +
+        '<div class="names">' + ['Front desk', 'Mat 1', 'Mat 2', 'Kids room'].map((x) => '<button data-n="' + x + '" class="' + (x === name ? 'on' : '') + '">' + x + '</button>').join('') + '</div></div>' +
+      '<div class="card"><p class="step"><i>3</i>Who is connecting it?</p>' + who + '</div>' +
+      '<button class="go" id="go"' + (!school || busy ? ' disabled' : '') + '>' + (busy ? 'Connecting…' : school ? 'Connect tablet at ' + esc(school) : 'Choose the school first') + '</button>' +
+      '<p class="msg" id="msg">' + esc(err || '') + '</p>' +
+      '<p class="live' + (waiting ? '' : ' off') + '" style="justify-content:center;display:flex;margin-top:6px"><b></b>' + (waiting ? 'The tablet is waiting for you' : waiting === false ? 'No tablet is showing this QR now' : 'Looking for the tablet…') + '</p>';
+    app.querySelectorAll('[data-s]').forEach((b) => { b.onclick = () => { keep(); school = b.dataset.s; localStorage.setItem('amaLinkSchool', school); keep(); draw(); }; });
+    app.querySelectorAll('[data-n]').forEach((b) => { b.onclick = () => { keep(); name = b.dataset.n; draw(); }; });
+    const nm = document.getElementById('nm'); nm.oninput = () => { name = nm.value; };
+    const up = document.getElementById('usePin'); if (up) up.onclick = () => { keep(); mode = 'pin'; draw(); };
+    const uo = document.getElementById('useOs'); if (uo) uo.onclick = () => { keep(); mode = 'os'; draw(); };
+    document.getElementById('go').onclick = connect;
+    refill();
+  }
+  let typed = {}; function keep() { const m = document.getElementById('mob'), p = document.getElementById('pin'), n = document.getElementById('nm'); if (m) typed.mob = m.value; if (p) typed.pin = p.value; if (n) name = n.value; }
+  function refill() { const m = document.getElementById('mob'), p = document.getElementById('pin'); if (m && typed.mob) m.value = typed.mob; if (p && typed.pin) p.value = typed.pin; }
+  async function connect() {
+    keep(); if (!school) return; if (mode === 'pin' && (!(typed.mob || '').replace(/\D/g, '') || !(typed.pin || '').trim())) { draw('Type your mobile and PIN.'); refill(); return; }
+    busy = true; draw(); refill();
+    try {
+      const r = mode === 'os' ? await call({ act: 'qrlink', nonce, school, name }, session.token) : await call({ act: 'qrlinkpin', nonce, school, name, mobile: typed.mob, pin: typed.pin });
+      busy = false;
+      if (r && r.ok) { done(r); return; }
+      if (r && r.expired) waiting = false;
+      draw((r && r.error) || 'That didn’t work. Try again.'); refill();
+    } catch (e) { busy = false; draw('No internet just now. Try again.'); refill(); }
+  }
+  function done(r) {
+    clearInterval(pollT); document.getElementById('sub').textContent = 'All set.';
+    app.innerHTML = '<div class="card done"><div class="tick">' + TICK + '</div><h2>Tablet connected</h2><p class="muted" style="font-size:16px">' + esc(r.name) + ' at <b>' + esc(r.school) + '</b>. The tablet signs itself in within a few seconds.</p>' +
+      '<p class="muted" style="margin-top:14px">It shows in AMA OS under Classes › Check-in tablets, where it can be renamed or disconnected.</p></div>';
+  }
+  async function check() { try { const r = await call({ act: 'qrinfo', nonce }); if (r && r.ok) { const was = waiting; waiting = !!r.waiting; if (was !== waiting && !busy) { keep(); draw(); refill(); } } } catch (e) {} }
+  let pollT = 0; draw(); if (nonce) { check(); pollT = setInterval(check, 5000); }
+})();
+</script>
+</body>
+</html>
