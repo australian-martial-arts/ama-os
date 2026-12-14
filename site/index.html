@@ -2149,7 +2149,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
         (MHA.fams ? (!MHA.fams.length ? '<p class="tsum">No family found.</p>' : MHA.fams.map(function (f) {
           return '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:6px 0;border-top:1px solid var(--line,#e5e5e5)"><span style="flex:1;min-width:200px"><b>' + esc(f.family) + '</b> <span class="tsum">' + esc(f.students.join(', ')) + ' · ' + esc(f.school) + '</span></span>' +
             '<button type="button" class="chip" data-mhcode="' + esc(f.key) + '">Make a code</button><button type="button" class="chip" data-mhview="' + esc(f.key) + '">View as family</button>' + (j.settings && !j.settings.open ? ((j.settings.testers || []).indexOf(f.key) > -1 ? '<button type="button" class="chip" data-mhtest="' + esc(f.key) + '" data-on="">Tester \u2713 (take off)</button>' : '<button type="button" class="chip" data-mhtest="' + esc(f.key) + '" data-on="1">Let them test</button>') : '') + '</div>'; }).join('')) : '') + '</div>';
-      var RQ = j.requests || [], RQL = { absence: 'Absence', makeup: 'Make-up class', details: 'Update details', guardian: 'Add a guardian', pv: 'Private lesson', party: 'Birthday party', pno: 'Parents\u2019 Night Out', camp: 'Holiday camp', claim: 'Reward claim', deletion: 'Delete their Member Hub login' };
+      var RQ = j.requests || [], RQL = { absence: 'Absence', makeup: 'Make-up class', details: 'Update details', guardian: 'Add a guardian', pv: 'Private lesson', party: 'Birthday party', pno: 'Parents\u2019 Night Out', camp: 'Holiday camp', claim: 'Reward claim', deletion: 'Delete their Member Hub login', friend: 'Bring a friend (referral from a news card)' };
       h += '<div id="mhIdm"></div>';
       h += '<h3 class="sec">Requests from families</h3><p class="tsum" style="margin:0 0 4px">Sent from the app (absences, make-ups, detail changes, bookings, reward claims). Call or action them, then tap Done. Nothing is texted or emailed to the family.</p>' +
         (!RQ.length ? '<p class="tsum">None yet.</p>' : RQ.map(function (r) { var d = r.data || {}; return '<div class="box" style="margin:4px 0;padding:8px 12px' + (r.status === 'done' ? ';opacity:.6' : '') + '"><b>' + esc(RQL[r.what] || r.what) + '</b> · ' + esc(r.student || r.family) + (r.family && r.student ? ' <span class="tsum">(' + esc(r.family) + ')</span>' : '') + ' <span class="pill">' + esc(r.school) + '</span> <span class="tsum">' + esc(when(r.at)) + '</span>' +
@@ -2201,7 +2201,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
       var EV = j.events || [], EL = { video: 'watched a grading video', practice: 'sent a practice video', grade: 'opened a new belt world', streak: 'opened the streak chest', referral: 'unlocked a friend character' };
       h += '<h3 class="sec">Recent activity</h3>' + (!EV.length ? '<p class="tsum">Nothing yet.</p>' : '<div class="box" style="margin:4px 0;padding:8px 12px">' + EV.map(function (e) { return '<div class="tsum">' + esc(when(e.at)) + ' · <b>' + esc(e.student || e.member_id) + '</b> ' + esc(EL[e.kind] || e.kind) + '</div>'; }).join('') + '</div>');
       h += '<p class="msg" id="mhMsg"></p>';
-      el.innerHTML = h; idmA();
+      el.innerHTML = h; idmA(); if (window.AMA_MHNEWS) window.AMA_MHNEWS(el, mhApi); // 15 Dec 2026: news cards
       var msg = function (t, bad) { var m = $('mhMsg'); if (m) { m.textContent = t || ''; m.className = 'msg' + (bad ? ' err' : ''); } };
       var after = function (r, okText) { if (r && r.ok) { loadMhA(); if (okText) setTimeout(function () { msg(okText); }, 400); } else msg((r && r.error) || 'Not done.', true); };
       var each = function (sel, fn) { Array.prototype.forEach.call(el.querySelectorAll(sel), fn); };
@@ -5247,7 +5247,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
   <script src="email.js" defer></script>
   <script src="motion.js?v=20261212" defer></script><!-- 12 Dec 2026 (Tate): motion (Mark and Tate first: MOTION_ALL) -->
   <script src="emailtpl.js" defer></script>
-  <script src="onboarding.js?v=20261214c" defer></script><script src="roleplay.js?v=20261214b" defer></script><script src="daytools.js?v=20261214a" defer></script><!-- 9 Dec 2026 (Mark): Staff Onboarding --><!-- 9 Dec 2026 (Mark): instructor courses -->
+  <script src="onboarding.js?v=20261214c" defer></script><script src="roleplay.js?v=20261214b" defer></script><script src="daytools.js?v=20261214a" defer></script><script src="mhnews.js?v=20261215a" defer></script><!-- 9 Dec 2026 (Mark): Staff Onboarding --><!-- 9 Dec 2026 (Mark): instructor courses -->
   <script src="hubscreens.js" defer></script>
   <script src="mgmt.js" defer></script><script src="exec.js" defer></script><script src="fammail.js" defer></script><script src="kpi.js?v=20261214a" defer></script><script src="meeting.js" defer></script><script src="room.js" defer></script><script src="stucard.js" defer></script><script src="refrw.js" defer></script><!-- 12 Dec 2026: referral gift card thank-yous --><!-- 12 Dec 2026: tap a student for their record --><!-- 12 Dec 2026: executive meeting and Start meeting --><!-- 12 Dec 2026: AMA OS's own management dashboard --><!-- 7 Dec 2026: the hub screens AMA OS hasn't rebuilt yet (generated by scripts/hubscreens.py) -->
 </body>

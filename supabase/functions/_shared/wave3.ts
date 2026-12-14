@@ -55,7 +55,7 @@ type Entry = { run: (me: Me, b: Row) => Promise<Row>; read: (b: Row) => boolean;
 export const W3: Record<string, Entry> = {
   absvideo: { run: (me) => absVideo(me), read: () => true, checks: [{ kind: "absvideo" }], skip: (me) => me.hubRole === "instructor" },
   xmashub: { run: (me) => xmasHub(me), read: () => true, checks: [{ kind: "xmashub" }], skip: (me) => !MGMT_VIEW.includes(me.first.toLowerCase()) },
-  ldg: { run: (me) => ldgList(me), read: (b) => !b.act || b.act === "list", checks: [{ kind: "ldg", act: "list" }] },
+  // ldg (ldgList above) is not switched on: the hub copies the LD grading tab to AMA OS only once a day, and nominations still save in the hub.
 };
 
 // ---------- side-by-side check

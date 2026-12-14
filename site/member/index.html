@@ -302,6 +302,15 @@
     let h = '<div class="tiles">' + [['pv', '&#129355;', 'Private lesson'], ['party', '&#127874;', 'Birthday party'], ['pno', '&#127769;', 'Parents’ Night Out'], ['camp', '&#127957;&#65039;', 'Holiday camp']].map((t) => '<button data-tile="' + t[0] + '"><span>' + t[1] + '</span>' + t[2] + '</button>').join('') + '</div>';
     ME.kids.forEach((k) => { h += invCards(k); });
     (ME.notices || []).forEach((n) => { h += '<div class="card note"><b>&#128227; ' + esc(n.t) + '</b><p style="margin:6px 0 0">' + esc(n.b) + '</p></div>'; });
+    (ME.news || []).forEach((n) => { // 15 Dec 2026 (Mark): news cards from the AMA team, with a bring-a-friend form or a link
+      h += '<div class="card news">' + (n.img ? '<img src="' + esc(n.img) + '" alt="" style="width:100%;border-radius:12px;display:block;margin:0 0 10px">' : '') + '<b>' + esc(n.t) + '</b>' + (n.draft ? ' <span class="pill">Draft (only you can see this)</span>' : '') +
+        (n.b ? '<p style="margin:6px 0 0;white-space:pre-line">' + esc(n.b) + '</p>' : '') +
+        (n.button === 'link' && n.link ? '<a class="btn gold sm mt" href="' + esc(n.link) + '" target="_blank" rel="noopener">' + esc(n.label || 'Find out more') + '</a>' : '') +
+        (n.button === 'friend' ? '<details class="mt"><summary class="btn gold sm" style="display:inline-block;list-style:none">' + esc(n.label || 'Bring a friend') + '</summary><div class="f" style="margin-top:10px">' +
+          '<label>Your friend’s name<input type="text" data-f="friend" autocomplete="off"></label><label>Their mobile<input type="tel" data-f="mobile" autocomplete="off"></label>' +
+          '<label>Child’s name and age (if it’s for a child)<input type="text" data-f="kid" autocomplete="off"></label><label>Anything we should know?<textarea data-f="note" rows="2"></textarea></label>' +
+          '<input type="hidden" data-f="news" value="' + esc(n.t) + '"><p class="sub" style="margin:0 0 8px">Please check with your friend first. We’ll call them to book a free class.</p><button class="btn w" data-req="friend">Send to the front desk</button></div></details>' : '') + '</div>';
+    });
     const proud = []; ME.kids.forEach((k) => (k.belts || []).forEach((b) => { if (b.since && Date.now() - new Date(b.since + 'T12:00:00') < 30 * 864e5 && !/white|no belt/i.test(b.belt) && k.media !== false) proud.push({ kid: first(k.name), t: 'Earned ' + b.belt + ' in ' + b.programme }); }));
     if (proud[0]) h += '<div class="card proud"><b>&#127881; ' + esc(proud[0].kid) + ': ' + esc(proud[0].t) + '</b><p class="sub" style="margin:6px 0 10px;color:inherit">A proud moment! Know a family who would love AMA? Share it and they can try a free class.</p><button class="btn green sm" data-share="1">Share with a friend</button></div>';
     ME.kids.forEach((k, i) => { if (!k.idm) return; const L = { bronze: 'Bronze', silver: 'Silver', gold: 'Gold', platinum: 'Platinum' };

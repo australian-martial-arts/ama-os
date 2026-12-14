@@ -189,7 +189,18 @@ const REQ: Record<string, { f: string[]; msg: string }> = {
   pno: { f: ["when"], msg: "Thanks. The office will confirm your Parents' Night Out place." },
   camp: { f: ["when"], msg: "Thanks. The office will be in touch about holiday camp." },
   claim: { f: ["reward"], msg: "Thanks. Collect your reward at the front desk; they'll check your stars." },
-  deletion: { f: ["confirm"], msg: "Thanks. The office will remove your Member Hub login. This doesn't cancel your membership." } };
+  deletion: { f: ["confirm"], msg: "Thanks. The office will remove your Member Hub login. This doesn't cancel your membership." },
+  friend: { f: ["friend", "mobile"], msg: "Thanks! The front desk will call your friend to book their free class." } }; // 15 Dec 2026: news card "bring a friend" (a referral)
+/** 15 Dec 2026: the news cards this family sees: live (drafts too for staff preview and testers), in date, for their schools and programmes. */
+async function newsFor(kids: Row[], out: { school?: unknown; groups?: unknown; belts?: unknown }[], drafts: boolean) {
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(new Date());
+  const rows = await sql`select id, title, body, img, button, label, link, schools, programmes, starts, ends, live from ama_os.mh_news where archived_at is null and (live or ${drafts}) and (starts is null or starts <= ${today}::date) and (ends is null or ends >= ${today}::date) order by coalesce(starts, created_at::date) desc, id desc limit 6`.catch(() => []);
+  const sch = new Set([...kids.map((k) => s(k.school)), ...out.map((k) => s(k.school))].filter(Boolean).map((x) => x.toLowerCase()));
+  const progs = out.flatMap((k) => [...((k.groups ?? []) as unknown[]).map(s), ...((k.belts ?? []) as Row[]).map((b) => s(b.programme))]).map((x) => x.toLowerCase());
+  return rows.filter((r) => { const S = (r.schools as string[]) ?? [], P = (r.programmes as string[]) ?? [];
+    return (!S.length || S.some((x) => sch.has(x.toLowerCase()))) && (!P.length || P.some((p) => progs.some((g) => g.includes(p.toLowerCase())))); })
+    .map((r) => ({ id: Number(r.id), t: s(r.title), b: s(r.body), img: s(r.img), button: s(r.button), label: s(r.label), link: s(r.link), draft: !r.live }));
+}
 const ymdOf = (v: unknown) => { const x = s(v); return /^\d{4}-\d{2}-\d{2}/.test(x) ? x.slice(0, 10) : ""; };
 async function mirrorRows(source: string) { return (await sql`select data from ama_os.mirror where source = ${source}`).map((r) => r.data as Row); }
 async function famInfo(fk: string, kids: Row[]) { // payments due (EFC live copy), documents, photo consent, oaths, notices, this family's requests
@@ -340,7 +351,7 @@ Deno.serve(async (req) => {
               c.push({ member: k.id, name: k.name, status: "active", label: "Invited", sample: true, started: new Date().toISOString(), link: "https://app.train-ama.com/black-belt-club/" }); }
             if (g.length || c.length) Object.assign(k, { invites: { grading: g, bbc: c } }); }); }
         return json({ ok: true, view, family: s(kids[0]["Parent"]) || s(S.family), mobile: s(kids[0]["Mobile"]), email: s(kids[0]["Email"]), kids: out, wallet, rewards: cfg.on ? cfg.rewards : [], starsOn: cfg.on, pvOnline: PV_ONLINE || set.testers.includes(fk), today: ymdNow(),
-          docs: fam.docs, notices: fam.notices, oaths: fam.oaths, requests: fam.requests, absReasons: ABS_REASONS });
+          docs: fam.docs, notices: fam.notices, oaths: fam.oaths, requests: fam.requests, absReasons: ABS_REASONS, news: await newsFor(kids, out, view || kids.some((k) => isTest(k["Member ID"])) || set.testers.includes(fk)) });
       }
       const m = kid(b.member) ?? (act === "request" && !b.member ? kids[0] : undefined); if (!m) return json({ ok: false, error: "Choose your child." });
       const mid = s(m["Member ID"]), who = { fam: fk, family: s(m["Parent"]), mid, student: s(m["Student"]), school: m.school };
@@ -579,6 +590,24 @@ Deno.serve(async (req) => {
     }
     if (act === "reqdone") { const r = await sql`update ama_os.mh_requests set status = ${b.undo ? "new" : "done"}, done_by = ${b.undo ? null : me.name}, done_at = ${b.undo ? null : new Date()} where id = ${int(b.id, 0, 2e12)} returning id`; return json({ ok: !!r.length }); }
     if (act === "revoke") { const r = await sql`update ama_os.mh_sessions set revoked_at = now(), revoked_by = ${me.name} where id = ${s(b.id)} and revoked_at is null returning id`; return json({ ok: !!r.length }); }
+    if (act === "news" || act === "newssave" || act === "newsarchive") { // 15 Dec 2026: Member Hub news cards (staff side)
+      if (act === "news") return json({ ok: true, news: await sql`select * from ama_os.mh_news where archived_at is null order by id desc limit 60`, schools: ["Marrickville", "Sydenham", "Concord", "Auburn", "Sylvania"] });
+      if (act === "newsarchive") { await sql`update ama_os.mh_news set archived_at = now(), updated_by = ${me.name} where id = ${int(b.id, 0, 2e12)}`; await audit("member hub news archived", { id: b.id }); return json({ ok: true }); }
+      const title = txt(b.title, 80), button = ["friend", "link", "none"].includes(s(b.button)) ? s(b.button) : "none", link = s(b.link).trim(), img = s(b.img).trim();
+      if (!title) return json({ ok: false, error: "Add a title." });
+      if (button === "link" && !/^https:\/\/[^\s<>"]+$/.test(link)) return json({ ok: false, error: "Add the button's link (https://...)." });
+      if (img && !/^https:\/\/[^\s<>"]+$/.test(img)) return json({ ok: false, error: "The picture needs to be a link starting https://." });
+      const day = (v: unknown) => /^\d{4}-\d{2}-\d{2}$/.test(s(v)) ? s(v) : null, starts = day(b.starts), ends = day(b.ends);
+      if (starts && ends && ends < starts) return json({ ok: false, error: "The end date is before the start date." });
+      const live = !!b.live; if (live && !can(me, "admin") && !["mark", "tate"].includes(s(me.name).toLowerCase().split(" ")[0])) return json({ ok: false, error: "Mark switches news cards on for families." }, 403);
+      const arr = (v: unknown) => ((Array.isArray(v) ? v : []) as unknown[]).map((x) => txt(x, 60)).filter(Boolean).slice(0, 20);
+      const vals = { title, body: txt(b.body, 600), img, button, label: txt(b.label, 40), link: button === "link" ? link : "", schools: arr(b.schools), programmes: arr(b.programmes), starts, ends, live };
+      const id = int(b.id, 0, 2e12);
+      if (id) await sql`update ama_os.mh_news set title = ${vals.title}, body = ${vals.body}, img = ${vals.img}, button = ${vals.button}, label = ${vals.label}, link = ${vals.link}, schools = ${vals.schools}, programmes = ${vals.programmes}, starts = ${vals.starts}, ends = ${vals.ends}, live = ${vals.live}, updated_by = ${me.name}, updated_at = now() where id = ${id}`;
+      else await sql`insert into ama_os.mh_news (title, body, img, button, label, link, schools, programmes, starts, ends, live, created_by, updated_by) values (${vals.title}, ${vals.body}, ${vals.img}, ${vals.button}, ${vals.label}, ${vals.link}, ${vals.schools}, ${vals.programmes}, ${vals.starts}, ${vals.ends}, ${vals.live}, ${me.name}, ${me.name})`;
+      await audit("member hub news saved", { id, title, live });
+      return json({ ok: true });
+    }
     if (act === "settings") {
       const cur = await settings(), g = (b.game ?? {}) as Row;
       const open = b.open === undefined ? cur.open : !!b.open;
