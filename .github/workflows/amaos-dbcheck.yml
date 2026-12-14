@@ -101,3 +101,6 @@ jobs:
           psql -c "select programme, kind, count(*) from ama_os.instr_course where programme like 'BJJ%' group by 1,2 order by 1,2"
           psql -At -c "select key, jsonb_pretty(data->'mod'->'lessons'->0), data->'mod'->'ack' from ama_os.cache where key like 'pathg:%' and data->>'st' = 'done' order by key limit 1"
           psql -c "select key, data->'mod'->>'mins' as mins, jsonb_array_length(data->'mod'->'lessons') as lessons from ama_os.cache where key like 'pathg:%' and data->>'st' = 'done' order by key"
+          psql -c "select count(*) as bjj_laid_out2 from ama_os.cache where key like 'bjjlay:%'"
+          psql -c "select programme, week, left(regexp_replace(substring(body from '(?i).{0,90}submissions? (are )?(allowed|permitted).{0,60}'), '\s+', ' ', 'g'), 170) as said from ama_os.instr_course where programme like 'BJJ%' and kind = 'lesson' and body ~* 'submissions? (are )?(allowed|permitted)' order by 1,2"
+          psql -c "select week, left(regexp_replace(substring(body from '(?i).{0,80}(armbar|choke|kimura|americana|triangle).{0,80}'), '\s+', ' ', 'g'), 170) as said from ama_os.instr_course where programme = 'BJJ Kids' and kind = 'lesson' and body ~* '(armbar|choke|kimura|americana|triangle)' and body !~* '(no|without) (submissions|locks|chokes)' order by 1"
