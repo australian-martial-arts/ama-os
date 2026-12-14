@@ -210,7 +210,7 @@ export async function w3Dirty(kind: string) {
   for (const k of ks) await sql`insert into ama_os.cache (key, data, at) values (${"w3dirty:" + k}, '{}'::jsonb, now()) on conflict (key) do update set at = now()`; }
 export const W3_WRITES = new Set(["campupdate", "campcash", "campapprove", "campswap", "campmove", "camprefund", "campaddday", "epbsave", "epbnewstaff"]);
 export const W3: Record<string, Entry> = {
-  absvideo: { run: (me) => absVideo(me), read: () => true, checks: [{ kind: "absvideo" }], skip: (me) => me.hubRole === "instructor" },
+  absvideo: { run: (me) => absVideo(me), read: () => true, checks: [{ kind: "absvideo" }], fresh: ["Absentees"], skip: (me) => me.hubRole === "instructor" },
   camphub: { run: (me, b) => campHub(me, b), read: (b) => !b.links, checks: [{ kind: "camphub" }], fresh: ["Camp bookings", "Camp staff", "Camp roster", "Camp roster log"], writes: ["campupdate", "campcash", "campapprove", "campswap", "campmove", "camprefund", "campaddday"], skip: (me) => !MGMT_VIEW.includes(me.first.toLowerCase()) },
   evcal: { run: (me) => evcalList(me), read: (b) => !b.act || b.act === "list", checks: [{ kind: "evcal", act: "list" }], fresh: ["Events calendar", "Community Growth Days", "CGD people"], skip: (me) => !MGMT_VIEW.includes(me.first.toLowerCase()) },
   epblist: { run: (me) => epbList(me), read: () => true, checks: [{ kind: "epblist" }], fresh: ["Staff documents"], writes: ["epbsave", "epbnewstaff"] },

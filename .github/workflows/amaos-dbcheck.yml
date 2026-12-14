@@ -115,3 +115,4 @@ jobs:
         if: ${{ github.event.inputs.w3 == '1' }}
         run: |
           psql -At -c "select key || ' ' || (data->>'same') || ' ' || to_char(at at time zone 'Australia/Sydney', 'HH24:MI') || E'\n  ' || coalesce((select string_agg(x, E'\n  ') from jsonb_array_elements_text(data->'diffs') x), '') from ama_os.cache where key like 'w3chk:%' order by key"
+          psql -c "select (select count(*) from ama_os.mh_news) as news_cards, (select count(*) from ama_os.onb_signoff where course <> 'staff') as path_signoffs"
