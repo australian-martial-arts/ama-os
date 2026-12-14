@@ -694,9 +694,19 @@ Deno.serve(async (req) => {
       if (op === "status") return json(await FM.fmStatus());
       if (op === "test") return json(await FM.fmTest({ name: String(me.name), email: String(me.email ?? "") }, x));
       if (op === "stop") return json(await FM.fmStop({ name: String(me.name) }, String(x.id ?? "")));
-      if (op === "send") { const r = await FM.fmSend({ name: String(me.name) }, x);
-        const rt = (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime; if (r.ok && rt) rt.waitUntil(FM.fmTick(100000).catch(() => []));
+      const who = { name: String(me.name) }, rt = (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime;
+      if (op === "send" || op === "resend") { const r = op === "send" ? await FM.fmSend(who, x) : await FM.fmResend(who, x);
+        if (r.ok && rt && !(r as { sendAt?: number | null }).sendAt) rt.waitUntil(FM.fmTick(100000).catch(() => []));
         return json(r); }
+      // 14 Dec 2026 (Mark: Mailchimp-style): saved emails, the resend count, the unsubscribed list, refreshing the family list
+      if (op === "drafts") return json(await FM.fmDrafts());
+      if (op === "draft") return json(await FM.fmDraft(String(x.id ?? "")));
+      if (op === "save") return json(await FM.fmSave(who, x));
+      if (op === "archive") return json(await FM.fmArchive(who, String(x.id ?? "")));
+      if (op === "resendcount") return json(await FM.fmResendCount(String(x.id ?? "")));
+      if (op === "suppressed") return json(await FM.fmSuppressed());
+      if (op === "suppress") return json(await FM.fmSuppressAdd(who, String(x.email ?? "")));
+      if (op === "refresh") return json(await FM.fmRefresh(who));
       return json({ ok: false, error: "Unknown." });
     }
     if (b.act === "clog") { // 14 Dec 2026 (Bianca, Mark): a device's passkey error, kept so it can be fixed (no secrets: the error name and message only)
