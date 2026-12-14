@@ -9,6 +9,7 @@ on:
       mir: { description: '1 = list mirrored hub tabs (read only)', required: false, default: '' }
       w3: { description: '1 = wave 3 side-by-side check results (paths only, read only)', required: false, default: '' }
       bg: { description: '1 = background writers status: BJJ, training paths (read only)', required: false, default: '' }
+      slow: { description: '1 = slow requests in the last 2 hours (screen and ms only, read only)', required: false, default: '' }
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -53,6 +54,12 @@ jobs:
           echo "== BJJ coaches (AMA OS sign-in and hub staff) =="
           psql -c "select name, role, active, coalesce(phone,'') <> '' has_mobile from ama_os.staff where name ilike 'martyn%' or name ilike 'oscar%'" || true
           psql -c "select data->>'Name' n, data->>'Role' r, data->>'Active' a from ama_os.mirror where source = 'Hub staff' and (data->>'Name' ilike 'martyn%' or data->>'Name' ilike 'oscar%')" || true
+          if [ "${{ github.event.inputs.slow }}" = "1" ]; then
+            echo "== Slow requests, last 2 hours =="
+            psql -c "select to_char(at at time zone 'Australia/Sydney','HH24:MI:SS') t, tag, ms, who from ama_os.slow_log where at > now() - interval '2 hours' order by at desc limit 80" || true
+            psql -c "select tag, count(*) n, round(avg(ms)) avg_ms, max(ms) max_ms from ama_os.slow_log where at > now() - interval '24 hours' group by tag order by sum(ms) desc limit 25" || true
+            psql -c "select key, at, left(data::text,200) from ama_os.cache where key in ('timer_beat','watchdog') " || true
+          fi
           echo "== Busy database sessions =="
           psql -c "select pid, state, wait_event_type, wait_event, now()-query_start as running, left(query,120) q from pg_stat_activity where state <> 'idle' and pid <> pg_backend_pid() order by query_start" || true
           if [ -n "${{ github.event.inputs.test }}" ]; then
