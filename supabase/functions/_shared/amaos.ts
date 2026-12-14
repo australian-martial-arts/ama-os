@@ -76,6 +76,7 @@ export const SCREENS: [string, string, string][] = [ // [menu id, label, menu gr
   ["marketing", "Marketing", "Business"], ["mediaopt", "Media opt-outs", "Business"], ["retention", "Retention", "Business"], ["stars", "AMA Stars", "Testing"],
   ["mhub", "Member Hub", "Business"], ["partners", "Partners", "Business"], ["moves", "Upgrades and downgrades", "Business"], ["gnums", "Grading numbers", "Business"],
   ["conns", "Connections", "Settings"], ["autos", "Automations", "Settings"],
+  ["lsa", "Service awards", "Classes"], // 14 Dec 2026 (Tate): service award presentations booked through the Toolkit
   ["ckadmin", "Check-in tablets", "Classes"], // 8 Dec 2026 (Tate): the class sign-in tablets (13 Dec: moved from Testing; setting up needs ckboss)
   ["mhadmin", "Member Hub admin", "Testing"], ["control", "Control (screens)", "Testing"], ["replace", "Replacements", "Staff and pay"], // 9 Dec 2026 (Tate): offer a shift in Deputy to one type of teacher (10 Dec: live, out of Testing) // 8 Dec 2026 (Tate): mock-ups being tried out; off for everyone but admins until switched on
 ];

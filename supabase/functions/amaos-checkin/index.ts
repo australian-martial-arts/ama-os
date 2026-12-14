@@ -424,6 +424,7 @@ Deno.serve(async (req) => {
         }
         const day = await dayAt(dev.school, true), list = await sql`select id, session_id, member_id, student, at, by_staff, efc_ok, efc_result from ama_os.checkin_signins where school = ${dev.school} and ymd = ${ymdNow()} and removed_at is null order by student`;
         const byId = Object.fromEntries((await members()).map((x) => [s(x["Member ID"]), x]));
+        const awards = await (await import("../_shared/lsa.ts")).lsaByClass(dev.school, ymdNow()).catch(() => ({} as Record<string, never[]>)); // 14 Dec 2026: service awards to present
         return json({ ok: true, classes: day.classes.map((cl) => {
           const rows = list.filter((r) => s(r.session_id) === s(cl.id)), seen = new Set(rows.map((r) => s(r.member_id)));
           const owes = (id: string) => Math.max(0, Math.round(Number(s(byId[id]?.["Overdue"]).replace(/[^\d.]/g, "")) || 0)); // staff only, never shown to students
@@ -433,7 +434,7 @@ Deno.serve(async (req) => {
             return { away: x.school !== dev.school ? x.school : "", isNew: s(x["Total classes"]) !== "" && tot <= 3, back: gap >= 21 ? Math.floor(gap / 7) : 0 }; };
           const efcOnly = Object.entries(day.booked[s(cl.id)] ?? {}).filter(([id, pres]) => pres && !seen.has(id)).map(([id]) => ({ member_id: id, student: s(byId[id]?.["Student"]) || "Someone (in EFC)", efc: true, overdue: owes(id), ...tags(id) }));
           const waiting = Object.entries(day.booked[s(cl.id)] ?? {}).filter(([id, pres]) => !pres && !seen.has(id)).map(([id]) => ({ member_id: id, student: s(byId[id]?.["Student"]) || "Someone (in EFC)", overdue: owes(id), ...tags(id) })).sort((x, y) => x.student.localeCompare(y.student));
-          return { ...cl, waiting, people: rows.map((r) => ({ promo: s(r.member_id).startsWith("promo:") ? s(r.efc_result).replace(/^Promotion: | \(not in EFC\)$/g, "") : "", signin: r.id, member_id: r.member_id, student: r.student, at: r.at, staff: !!r.by_staff, efcOk: r.efc_ok, efcResult: r.efc_result, overdue: owes(s(r.member_id)), ...tags(s(r.member_id)) })).concat(efcOnly as never[]) }; }) });
+          return { ...cl, lsa: awards[s(cl.id)] || [], waiting, people: rows.map((r) => ({ promo: s(r.member_id).startsWith("promo:") ? s(r.efc_result).replace(/^Promotion: | \(not in EFC\)$/g, "") : "", signin: r.id, member_id: r.member_id, student: r.student, at: r.at, staff: !!r.by_staff, efcOk: r.efc_ok, efcResult: r.efc_result, overdue: owes(s(r.member_id)), ...tags(s(r.member_id)) })).concat(efcOnly as never[]) }; }) });
       }
     }
 

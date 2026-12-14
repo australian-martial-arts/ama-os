@@ -59,7 +59,7 @@
   .card .stars{margin-top:14px;display:inline-flex;align-items:center;gap:8px;color:var(--gold);font-weight:600;font-size:17px;flex-wrap:wrap;justify-content:center}
   .card .stars small{color:var(--sub);font-weight:500;font-size:16px}
   .card.big{min-height:46vh;display:flex;flex-direction:column;align-items:center;justify-content:center}
-  .dbl{background:#1d2b46;border:1px solid #3d7bd9;color:#cfe0ff;border-radius:14px;padding:14px 18px;margin:0 0 14px;font-size:17px;line-height:1.45} .dbl b{color:#fff} .rc .stay{margin:10px 0 0;padding:10px 12px;border-radius:10px;background:#1d2b46;color:#cfe0ff;font-size:14px;line-height:1.5} .rc .stay.hot{background:#3a3112;color:#ffe7a8} .rc .stay b{color:#fff}
+  .dbl{background:#1d2b46;border:1px solid #3d7bd9;color:#cfe0ff;border-radius:14px;padding:14px 18px;margin:0 0 14px;font-size:17px;line-height:1.45} .dbl b{color:#fff} .rc .award{margin:8px 0 6px;padding:10px 14px;border-radius:12px;background:#3a2f08;border:1px solid #ffd200;color:#ffe680;font-size:15px} .rc .award b{color:#ffd200} .rc .stay{margin:10px 0 0;padding:10px 12px;border-radius:10px;background:#1d2b46;color:#cfe0ff;font-size:14px;line-height:1.5} .rc .stay.hot{background:#3a3112;color:#ffe7a8} .rc .stay b{color:#fff}
   .more{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px 26px}
   .more h3{margin:0 0 16px;text-align:center;font-size:19px;font-weight:600;line-height:1.4}
   .row{display:flex;align-items:center;gap:16px;border:1.5px solid var(--line);border-radius:12px;padding:14px 18px;margin-bottom:12px}
@@ -677,8 +677,10 @@
         const here = c.people.concat(c.waiting || []), st2 = here.filter((p) => ids.has(String(p.member_id))), go2 = here.filter((p) => !ids.has(String(p.member_id)));
         const hot = minsHere() >= hmM(c.end) - 5 && minsHere() <= hmM(c.end) + 5, nm = (a) => a.length ? a.map((p) => esc(first(p.student))).join(', ') : 'no one';
         return '<div class="stay' + (hot ? ' hot' : '') + '"><b>Double class.</b> Staying for ' + t12(n.start) + ' (' + st2.length + '): ' + nm(st2) + '<br><b>Going home (' + go2.length + '):</b> ' + nm(go2) + '</div>'; };
+      // 14 Dec 2026 (Tate): a service award to present in this class (booked through the Toolkit)
+      const aw = (c) => (c.lsa || []).length ? '<div class="award"><b>Service award' + (c.lsa.length > 1 ? 's' : '') + ' to present:</b> ' + c.lsa.map((a) => esc(a.name) + ' (' + a.years + ' years)' + (a.status === 'done' ? ' \u2713 presented' : '')).join(', ') + '</div>' : '';
       const card = (c, now) => '<div class="rc' + (now ? ' now' : '') + '"><h4>'
- + t12(c.start) + ' ' + esc(c.name) + (now ? ' <span class="tag ok">On now</span>' : '') + ' <small>' + c.people.length + ' in' + ((c.waiting || []).length ? ' · ' + c.waiting.length + ' booked, not here' : '') + '</small></h4>' +
+ + t12(c.start) + ' ' + esc(c.name) + (now ? ' <span class="tag ok">On now</span>' : '') + ' <small>' + c.people.length + ' in' + ((c.waiting || []).length ? ' · ' + c.waiting.length + ' booked, not here' : '') + '</small></h4>' + aw(c) +
         (c.people.length ? c.people.map((p) => person(p, c)).join('') : '<span style="color:var(--faint)">No one yet.</span>') +
         ((c.waiting || []).length ? '<p class="cap">Booked in EFC, not here yet (' + c.waiting.length + ')</p>' + c.waiting.map((p) => '<div class="rp">' + avatar(p.member_id, p.student) + '<b>' + esc(p.student) + '</b>' + tg(p) + owe(p) + phBtn(p) + '<button class="btn" data-in="' + esc(p.member_id) + '" data-cl="' + esc(c.id) + '">Check in</button></div>').join('') : '') + stay(c) + '</div>';
       const m = (t) => { const [h, mm] = String(t || '').split(':').map(Number); return (h || 0) * 60 + (mm || 0); }, nowM = minsHere();
