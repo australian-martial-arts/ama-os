@@ -31,12 +31,13 @@ async function schoolDay(school: string, ymd: string, fresh: boolean, active: Re
     const reg: Record<string, Record<string, { id: string; name: string; belt: string; n: number }>> = {};
     pastLists.forEach((list) => (list as B[] | null ?? []).forEach((x) => { if (!here(x)) return; const id = x.member?.id; if (!id) return; const k = slot(x.bookable?.name, x.startTime || x.bookable?.startTime), r = reg[k] || (reg[k] = {});
       const m = r[id] || (r[id] = { id, name: nm(x.member), belt: s(x.grade?.name).replace(/ Belt$/i, ""), n: 0 }); m.n++; }));
+    const awards = await (await import("./lsa.ts")).lsaByClass(school, ymd).catch(() => ({} as Record<string, never[]>)); // 14 Dec 2026: service awards to present
     const classes = sessions.map((x) => {
       const people = (bySid[s(x.id)] || []).filter((p) => p.present).sort((a, c) => s(a.name).localeCompare(s(c.name)));
       const r = reg[slot(x.name, x.startTime)] || {}, usual = Object.values(r).filter((m) => m.n >= 2 && !inToday[m.id]).sort((a, c) => c.n - a.n || a.name.localeCompare(c.name)).slice(0, 40) as Row[];
       people.concat(usual).forEach((p) => { const a = (active && active[s(p.id)]) || stu[s(p.id)]; if (a) p.prog = prog(a); });
       return { id: x.id, name: x.name, prog: s((x.programme as Row)?.name), start: s(x.startTime).slice(0, 5), end: s(x.endTime).slice(0, 5), count: people.length, people, usual,
-        booked: (bySid[s(x.id)] || []).map((p) => s(p.id)).filter(Boolean) }; // 13 Dec 2026 (Tate): everyone booked (here or not yet), for double classes
+        booked: (bySid[s(x.id)] || []).map((p) => s(p.id)).filter(Boolean), lsa: awards[s(x.id)] || [] }; // 13 Dec 2026 (Tate): everyone booked (here or not yet), for double classes
     }).sort((a, c) => a.start.localeCompare(c.start) || s(a.name).localeCompare(s(c.name)));
     return { school, write: await efcCanWrite(school), total: classes.reduce((t, c) => t + c.count, 0), classes, error: ses.code !== 200 ? "EFC did not return the timetable just now." : "" };
   };

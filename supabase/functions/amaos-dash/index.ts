@@ -733,6 +733,17 @@ Deno.serve(async (req) => {
       const r = await sql`select id, programme, kind, month, week, ord, title, left(body, 900) as head from ama_os.instr_course order by programme, ord`;
       return json({ ok: true, items: bjjSees(me) ? r : r.filter((x) => !PREVIEW_PROG.test(String(x.programme))) });
     }
+    if (b.act === "lsa") { // 14 Dec 2026 (Tate): service award presentations booked through the Toolkit (public.lsa_presentations)
+      if (!can(me, "s.lsa") && !can(me, "s.attendance")) return json({ ok: false, error: "Service awards isn't switched on for you. Ask Mark (Staff access)." }, 403);
+      const L = await import("../_shared/lsa.ts"), x = b as Record<string, unknown>;
+      if (String(x.op ?? "") === "done") {
+        const r = await L.lsaDone(String(x.token ?? ""), !!x.undo);
+        if (r.ok) await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${String(me.name)}, ${String(me.login ?? "")}, ${String(me.role ?? "")}, ${x.undo ? "service award: not presented" : "service award presented"}, ${sql.json({ token: String(x.token ?? "") } as never)})`.catch(() => {});
+        return json(r);
+      }
+      const from = new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(new Date(Date.now() - 7 * 864e5)); // the last week too, to mark Presented
+      try { return json({ ok: true, rows: await L.lsaFrom(from, !!x.fresh) }); } catch (e) { console.error(String(e)); return json({ ok: false, error: "Couldn't read the service awards just now." }); }
+    }
     if (b.act === "repl") { // 9 Dec 2026 (Tate): Replacements (screen s.replace): offer a shift in Deputy to the teachers of one type
       if (!can(me, "s.replace")) return json({ ok: false, error: "Replacements isn't switched on for you. Ask Mark (Staff access)." }, 403);
       const R = await import("../_shared/replace.ts"), x = b as Record<string, unknown>, op = String(x.op ?? "home");
