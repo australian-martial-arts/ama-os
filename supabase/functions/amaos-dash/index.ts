@@ -745,6 +745,25 @@ Deno.serve(async (req) => {
       const CO = await import("../_shared/coach.ts"), hr = String((await sql`select coalesce(hub_role, '') as r from ama_os.staff where email = ${me.email}`)[0]?.r ?? "");
       return json(await CO.coach({ name: String(me.name), first: String(me.first), email: String(me.email), role: String(me.role ?? ""), hub_role: hr }, b as Record<string, unknown>));
     }
+    if (b.act === "daychk" || b.act === "ask") { // 14 Dec 2026 (Mark's list): opening and wrap-up checklists in My Day; Ask AMA OS (preview: Mark and Tate)
+      const DT = await import("../_shared/daytools.ts"), x = b as Record<string, unknown>, f = String(me.first ?? "").toLowerCase();
+      if (!DT.DT_USERS.includes(f)) return json({ ok: false, off: true });
+      if (b.act === "ask") return json(await DT.ask({ first: String(me.first), role: String(me.role ?? "") }, x));
+      if (String(x.op) === "tick") return json(await DT.chkTick({ first: f, name: String(me.name) }, x));
+      return json(await DT.chkGet(f, x));
+    }
+    if (b.act === "roleplay") { // 14 Dec 2026 (Mark's list): AI role-play call practice, scored against the Playbook (preview: Mark and Tate)
+      const RP = await import("../_shared/roleplay.ts"), x = b as Record<string, unknown>, op = String(x.op ?? "list"), f = String(me.first ?? "").toLowerCase();
+      if (!RP.RP_USERS.includes(f)) return json({ ok: false, error: "Call practice is with Mark and Tate for now." }, 403);
+      const who = { first: f, name: String(me.name) };
+      try {
+        if (op === "start") return json(await RP.rpStart(who, x));
+        if (op === "say") return json(await RP.rpSay(who, x));
+        if (op === "end") return json(await RP.rpEnd(who, x));
+        if (op === "history") return json(await RP.rpHistory(who));
+        return json(await RP.rpScenarios());
+      } catch (e) { return json({ ok: false, error: "The practice call dropped out (" + String((e as Error).message ?? e).slice(0, 120) + "). Try again." }); }
+    }
     if (b.act === "kpi") { // 14 Dec 2026 (Mark): staff KPI scorecards with drafted targets (preview: Mark and Tate)
       const K = await import("../_shared/kpi.ts"), x = b as Record<string, unknown>, op = String(x.op ?? "board"), f = String(me.first ?? me.name).toLowerCase().split(" ")[0];
       if (!K.KPI_USERS.includes(f)) return json({ ok: false, error: "Scorecards are with Mark and Tate for now." }, 403);

@@ -240,7 +240,7 @@
       if (!j || !j.ok) { S.el.innerHTML = '<p class="msg err">' + esc((j && j.error) || 'Could not load training.') + '</p>'; return; }
       S.paths = j; var fd = function (x) { return new Date(x).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' }); };
       var h = '<div class="ob-hero"><img src="' + LOGO + '" alt=""><h2>Training</h2><p>Your courses at AMA. Each one has short lessons, a quick check in every lesson, a sign-off for each module and a certificate at the end.</p></div>';
-      if (j.admin) h += '<p class="note" style="margin:-6px 0 12px"><a href="#" id="obMatrix">Who has done what (the whole team)</a></p>';
+      if (j.admin) h += '<p class="note" style="margin:-6px 0 12px"><a href="#" id="obMatrix">Who has done what (the whole team)</a>' + (j.building && window.AMA_RP ? ' · <a href="#" id="obRP">Practise a call (AI parent)</a>' : '') + '</p>';
       h += '<div class="ob-mods">' + j.list.map(function (c, i) {
         var st = c.signed ? '<span class="ob-st" style="background:#e8f6ec;color:#1b7a3d">✓ Done ' + fd(c.signed) + '</span>' : c.done ? '<span class="ob-st" style="background:#fff6d6;color:#7a5c00">' + c.done + ' of ' + c.modules + '</span>' : '<span class="ob-st" style="background:var(--panel-2)">Start</span>';
         return '<button class="ob-mod" data-c="' + esc(c.id) + '" style="animation-delay:' + (i * 0.05) + 's;' + theme(i) + '"><span class="ob-ic" style="background:hsl(' + HUE[i % HUE.length] + ',62%,92%)">' + ICON[i % ICON.length] + '</span><span><b>' + esc(c.title) + '</b><small>' + esc(c.who) + ' · ' + c.modules + ' modules · about ' + c.mins + ' min' + (c.live ? '' : ' · <b>not on for staff yet</b>') + '</small></span>' + st + '</button>';
@@ -256,6 +256,7 @@
       S.el.querySelectorAll('[data-c]').forEach(function (b) { b.onclick = function () { openCourse(b.getAttribute('data-c')); }; });
       S.el.querySelectorAll('[data-live]').forEach(function (b) { b.onchange = function () { var on = b.checked, keep = S.cid; S.cid = b.getAttribute('data-live'); call({ op: 'live', on: on }).then(function (x) { S.cid = keep; if (!x || !x.ok) { b.checked = !on; alert((x && x.error) || 'Not changed.'); } else paths(); }); }; });
       var mx = S.el.querySelector('#obMatrix'); if (mx) mx.onclick = function (e) { e.preventDefault(); matrix(); };
+      var rp = S.el.querySelector('#obRP'); if (rp) rp.onclick = function (e) { e.preventDefault(); window.AMA_RP.open(S.el, paths); };
     });
   }
   function matrix() {
