@@ -7,6 +7,7 @@ on:
       timers: { description: 'pause or start the AMA OS database timers', required: false, default: '' }
       curr: { description: '1 = list curriculum pieces and their designed pages (read only)', required: false, default: '' }
       mir: { description: '1 = list mirrored hub tabs (read only)', required: false, default: '' }
+      w3: { description: '1 = wave 3 side-by-side check results (paths only, read only)', required: false, default: '' }
       bg: { description: '1 = background writers status: BJJ, training paths (read only)', required: false, default: '' }
 jobs:
   check:
@@ -110,3 +111,7 @@ jobs:
         run: |
           psql -c "select source, count(*), max(synced_at) from ama_os.mirror group by 1 order by 1"
           psql -c "select key, length(data::text) as len, at from ama_os.cache where key like 'hubprop%' or key like 'prop_%' or key like 'hub_%' order by key limit 80"
+      - name: Wave 3 checks (read only)
+        if: ${{ github.event.inputs.w3 == '1' }}
+        run: |
+          psql -At -c "select key || ' ' || (data->>'same') || ' ' || to_char(at at time zone 'Australia/Sydney', 'HH24:MI') || E'\n  ' || coalesce((select string_agg(x, E'\n  ') from jsonb_array_elements_text(data->'diffs') x), '') from ama_os.cache where key like 'w3chk:%' order by key"

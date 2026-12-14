@@ -253,7 +253,7 @@ const absStageIdx = (k: string) => ABSC.stages.findIndex((st) => st.k === k);
 const xmasPause = (from: string, to: string) => { const a = from > XMAS2.from ? from : XMAS2.from, b = to < XMAS2.to ? to : XMAS2.to; return b > a ? diff(b, a) : 0; };
 const absParent = (notes: unknown) => { const m = /Parent:\s*([^|]*)/i.exec(s(notes)); let p = m ? m[1].trim() : ""; if (p && p.indexOf(" ") < 0) p = p.replace(/([a-z])([A-Z])/g, "$1 $2"); return p; };
 const logDate = (p: string, t: string) => { const m = /^(\d{1,2}) ([A-Z][a-z]{2})/.exec(p.trim()); if (!m || !MON[m[2]]) return ""; const y = Number(t.slice(0, 4)); let d = `${y}-${String(MON[m[2]]).padStart(2, "0")}-${m[1].padStart(2, "0")}`; if (diff(d, t) > 40) d = `${y - 1}${d.slice(4)}`; return d; };
-export async function absentList(me: { name: string }, opt: { dry?: boolean } = {}) {
+export async function absentList(me: { name: string }, opt: { dry?: boolean; noReplies?: boolean } = {}) {
   const t = today(), [rows, holds, cx, extras] = await Promise.all([tab("Absentees", "_row"), tab("Holds", "Request ID"), tab("Cancellations", "Request ID"), tab("Abs extras", "_none")]);
   const P = pauses(holds, cx, t), KID: Record<string, { age: number; parent: string }> = {}, NSI: Record<string, { until: string; by: string }> = {};
   for (const e of extras) { if (s(e.family)) NSI[s(e.family)] = { until: s(e.until), by: s(e.by) }; else KID[s(e.id) + "|" + s(e.name)] = { age: Number(e.age) || 0, parent: s(e.parent) }; }
@@ -313,6 +313,7 @@ export async function absentList(me: { name: string }, opt: { dry?: boolean } = 
       group, note, head: (ABSC.heads[f.school] || []).join(", "), status: f.status, by: f.by, log: f.log, tries, reason: f.reason, e164: f.e164,
       light: days >= 21 ? "red" : days >= 14 ? "orange" : "yellow", received: f.received ? fmtDay(f.received, { day: "numeric", month: "short" }) : "" };
   });
+  items.forEach((x, i) => Object.defineProperty(x, "_ord", { value: i })); // 14 Dec 2026: the hub's order before ranking (absentee videos), not sent
   // absTagExtras_: "training, not signing in" pauses and repeat absentees
   const since = Date.now() - ABS2.repeatDays * 864e5, cnt: Record<string, Set<string>> = {}, idOfRow: Record<number, string> = {};
   for (const v of rows) { const id = s(v["EFC member ID"]); if (!id) continue; idOfRow[v._row] = id; if (/duplicate|EFC record wrong/i.test(s(v["Outcome"]))) continue;
@@ -326,7 +327,7 @@ export async function absentList(me: { name: string }, opt: { dry?: boolean } = 
   }
   // absReplies_: a family texted back after our absentee text
   const SENT = /System: (Day 9|Day 30|No-answer|Booking confirmation) text sent/;
-  const want = items.filter((x) => s(x.e164) && SENT.test(s(x.log)));
+  const want = opt.noReplies ? [] : items.filter((x) => s(x.e164) && SENT.test(s(x.log)));
   const es = [...new Set(want.map((x) => s(x.e164)))], lm = await lastMessagesSaved(es);
   const miss = es.filter((e) => !(e in lm)); if (miss.length) Object.assign(lm, await lastMessages(miss, Date.now() + 8000)); // anything not looked up recently: ask GHL now
   for (const x of want) {

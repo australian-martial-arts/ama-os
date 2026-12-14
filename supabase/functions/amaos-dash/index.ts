@@ -369,6 +369,7 @@ async function refresh(what: string, school: string) {
     try { const MT = await import("../_shared/meeting.ts"); const n = await MT.audioTidy(); if (n) console.log("exec audio tidied: " + n); } catch (_) { /* table not there yet */ } // 12 Dec 2026: meeting audio deleted after 30 days
     try { const RR = await import("../_shared/refreward.ts"); const r = await RR.tick(); if (!(r as { off?: boolean }).off) console.log("referral thank-yous: " + JSON.stringify(r).slice(0, 300)); } catch (e) { console.log("refreward " + String(e).slice(0, 200)); } // 12 Dec 2026: only once AMA OS owns the referral texts
     try { const BG = await import("../_shared/bjjgen.ts"); const r = await BG.bjjTick(); if (r) console.log("bjj course: started " + r.started.length + ", " + r.done + "/" + r.total + " done"); } catch (e) { console.log("bjjgen " + String(e).slice(0, 200)); } // 14 Dec 2026: BJJ courses being written
+    try { if (!(await sql`select 1 from ama_os.cache where key = 'w3last' and at > now() - interval '55 minutes'`).length) { await sql`insert into ama_os.cache (key, data, at) values ('w3last', '{}'::jsonb, now()) on conflict (key) do update set at = now()`; const r = await refresh("w3check", ""); console.log("wave3 check: " + JSON.stringify(r).slice(0, 400)); } } catch (e) { console.log("wave3 check " + String(e).slice(0, 200)); } // 14 Dec 2026: hourly side-by-side checks
     try { const TP = await import("../_shared/paths.ts"); await TP.pathsRetry(); const r = await TP.pathsTick(); if (r) console.log("training paths: started " + r.started + ", " + r.done + "/" + r.total + (r.err.length ? " errors " + r.err.join(" | ").slice(0, 300) : "")); } catch (e) { console.log("paths " + String(e).slice(0, 200)); } // 14 Dec 2026: training paths being written
     try { const FM = await import("../_shared/fammail.ts"); const r = await FM.fmTick(60000); if (r.length) console.log("family emails: " + r.join(" | ")); } catch (e) { console.log("fammail " + String(e).slice(0, 200)); } // 14 Dec 2026
     try { const TM = await import("../_shared/trialmsg.ts"); const r = await TM.tmTick(); if (r.length) console.log("trial family texts: " + r.join(" | ").slice(0, 600)); } catch (e) { console.log("trialmsg " + String(e).slice(0, 200)); } // 12 Dec 2026: trial booked / 2-hour texts, shadow
@@ -414,6 +415,12 @@ async function refresh(what: string, school: string) {
       if (o.ok) { await hubSave(j.key, { ...o, _req: j.body }); done.push(j.key); } else failed.push(j.key); } };
     await Promise.all([worker(), worker()]); // 8 Dec 2026: 2 at a time (was 4), so staff using the hub don't queue behind AMA OS
     return { warmed: done.length, failed, waiting: Math.max(0, jobs.length - i), ms: Date.now() - t0 };
+  }
+  if (what.startsWith("w3check")) { // 14 Dec 2026: wave 3 side-by-side checks, as Mark (also hourly from the scheduled refresh)
+    const mk = (await sql`select name, coalesce(phone, '') as mobile, coalesce(hub_role, '') as hub_role from ama_os.staff where lower(split_part(name, ' ', 1)) = 'mark' limit 1`)[0];
+    if (!mk) return { ok: false };
+    const W = await import("../_shared/wave3.ts");
+    return { ok: true, log: await W.w3Check((b) => hubCall(String(mk.name), String(mk.mobile), b), { name: String(mk.name), first: "mark", hubRole: String(mk.hub_role) }, what.split(":")[1] || undefined) };
   }
   if (what === "stars") return await starsEfcTick(); // 8 Dec 2026 (Tate): AMA Stars for classes marked present in EFC, every 5 minutes (only while Stars is on)
   if (what === "photos") { await sql`delete from ama_os.cache where (key like 'famcard:%' and at < now() - interval '7 days') or (key like 'warm:%' and at < now() - interval '1 day')`; return await syncPhotos(); } // 8 Dec 2026 (Tate): Toolkit profile photos, every 10 minutes (new or newer ones only)
@@ -1280,6 +1287,10 @@ Deno.serve(async (req) => {
         if (need && !need.some((id) => can(me, "s." + id))) return json({ ok: false, error: "This screen isn't switched on for you. Ask Mark (Staff access)." }, 403); }
       if (kind.startsWith("efc") && (body.run || body.sync)) return json({ ok: false, error: "Running the EFC checks again is still done in the hub. The checks run every night." }); // heavy jobs stay in the hub
       if (kind === "efcuse" && !mgmt) return json({ ok: false, error: "Enrolled vs paying is for Mark, Sarah, Hakan and Ridvan." }, 403);
+      { // 14 Dec 2026 (wave 3): read-only screens AMA OS builds itself, each live only once its side-by-side check with the hub matched
+        const W = await import("../_shared/wave3.ts"), e = W.W3[kind], m3 = { name: String(me.name), first: me.first, hubRole };
+        if (e && e.read(body) && !e.skip?.(m3) && await W.w3Ok(kind)) { try { return json({ ...(await e.run(m3, body)), native: true }); } catch (err) { console.log("wave3 " + kind + " native failed, hub instead: " + String((err as Error).message ?? err).slice(0, 120)); } }
+      }
       // (staff management: the screen check above)
       if (NATIVE.approvals && kind === "approvals") return json(await approvalList({ first: me.first }, async () => ((await hubCall(me.name, String(me.login ?? ""), { kind: "approvals" })).items ?? []) as Record<string, unknown>[], NATIVE.leave ? leaveApprovalItems : undefined));
       if (NATIVE.deputywrite && kind === "payleaveact" && can(me, "s.pay")) { // 8 Dec 2026 (Mark: "make sure Deputy can write"): AMA OS writes the decision to Deputy itself; if Deputy can't be reached the hub does it as before
