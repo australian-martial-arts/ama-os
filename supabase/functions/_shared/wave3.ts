@@ -168,15 +168,54 @@ export async function evcalList(me: Me) {
     kinds: Object.keys(EVCAL.kinds).map((k) => ({ k, l: EVCAL.kinds[k][0], job: EVCAL.kinds[k][1], look: EVCAL.kinds[k][2] })), themes: EVCAL.themes, staff: people.map((p) => p.name), events };
 }
 
+// ---------- Employment packs list (hub epbList_). Needs the hub to send 'Staff documents' every few minutes (hub change for Tate).
+const EPB_URL = "https://martialartsmentors.com/epb-builder?a=QdBvnCQfaMwALdqeCdyq", EPBWHO = ["mark", "sarah", "hakan", "ridvan"];
+export async function epbList(me: Me) {
+  if (!EPBWHO.includes(me.name.toLowerCase().split(" ")[0])) return { ok: false, error: "Not allowed." };
+  const [m, rows] = await Promise.all([depMeta(), tab("Staff documents", "Saved at")]);
+  const dmy = (v: unknown) => ISO.test(s(v)) ? new Intl.DateTimeFormat("en-AU", { timeZone: TZ, day: "numeric", month: "short", year: "numeric" }).format(new Date(s(v))).replace(/\.$/, "") : s(v);
+  const saved = rows.filter((r) => r["Deputy ID"]).map((r) => ({ at: dmy(r["Saved at"]), by: r["Saved by"] ?? "", name: r["Staff member"] ?? "", id: Number(r["Deputy ID"]), what: r["What"] ?? "", files: r["Files"] ?? "", link: r["Folder link"] ?? "", deputy: r["Deputy note"] ?? "" })).reverse();
+  return { ok: true, url: EPB_URL, people: [...m.people].sort((a, b) => a.name.localeCompare(b.name)).map((p) => ({ id: p.id, name: p.name })), saved, schools: m.schools };
+}
+
+// ---------- Parents' Night Out and Community Growth Day lists (hub evt_ acts list and event). Saving stays with the hub.
+// Needs the hub to send the PNO and CGD tabs every few minutes (hub change for Tate).
+const EVT = { pno: { ev: "PNO events", pp: "PNO bookings" }, cgd: { ev: "Community Growth Days", pp: "CGD people" }, rev: ["mark", "sarah", "hakan", "ridvan"] };
+export async function evtRead(me: Me, b: Row) {
+  const k = b.kind === "cgd" ? "cgd" : "pno", T = EVT[k], act = s(b.act || "list"), rev = EVT.rev.includes(me.name.toLowerCase().split(" ")[0]);
+  const [E, P] = await Promise.all([tab(T.ev, "Id"), tab(T.pp, "Id")]);
+  const evs = E.map((r) => ({ id: s(r["Id"]), date: ymdCell(r["Date"]), school: s(r["School"]), title: s(r["Title"]), data: jsonOf(r["Data"]) as Row })).filter((x) => x.id);
+  const pps = (eid?: string) => P.map((r) => ({ id: s(r["Id"]), eid: s(r["Event id"]), name: s(r["Name"]), mobile: s(r["Mobile"]), type: s(r["Type"]), status: s(r["Status"]), data: jsonOf(r["Data"]) as Row, by: s(r["Updated by"]) })).filter((x) => x.id && (!eid || x.eid === eid));
+  if (act === "list") {
+    const all = pps(), m = await depMeta(), schools = m.units.map((u) => u.school).filter((x, i, a) => x && a.indexOf(x) === i).sort();
+    const list = evs.map((e) => { const p = all.filter((x) => x.eid === e.id && x.status !== "Cancelled"); return { id: e.id, date: e.date, school: e.school, title: e.title, n: p.length, inn: p.filter((x) => x.data.inAt).length }; });
+    list.sort((a, c) => a.date < c.date ? 1 : -1);
+    return { ok: true, events: list, schools, rev };
+  }
+  const e = evs.find((x) => x.id === s(b.id)); if (!e) return { ok: false, error: "Event not found." };
+  if (!rev && e.data) delete e.data.cost;
+  return { ok: true, event: { id: e.id, date: e.date, school: e.school, title: e.title, data: e.data }, people: pps(e.id), rev };
+}
+
 // ---------- the registry: which kinds, how to run them natively, and the bodies to check them with
-type Entry = { run: (me: Me, b: Row) => Promise<Row>; read: (b: Row) => boolean; checks: Row[]; skip?: (me: Me) => boolean; strip?: string[]; fresh?: string[] };
+type Entry = { run: (me: Me, b: Row) => Promise<Row>; read: (b: Row) => boolean; checks: Row[]; skip?: (me: Me) => boolean; strip?: string[]; fresh?: string[]; writes?: string[] };
 /** fresh: tabs the hub must be sending every few minutes (not just overnight), or AMA OS's copy could miss a change made in the hub. */
-export async function freshOk(tabs?: string[]) { if (!tabs?.length) return true; const r = await sql`select source, max(synced_at) as at from ama_os.mirror where source = any(${tabs}) group by source`;
-  return tabs.every((x) => { const a = r.find((y) => y.source === x)?.at; return !!a && Date.now() - new Date(a as string).getTime() < 25 * 60000; }); }
+export async function freshOk(tabs?: string[], kind?: string) { if (!tabs?.length) return true;
+  const [r, d] = await Promise.all([sql`select source, max(synced_at) as at from ama_os.mirror where source = any(${tabs}) group by source`, kind ? sql`select at from ama_os.cache where key = ${"w3dirty:" + kind}` : Promise.resolve([])]);
+  const dirty = d[0]?.at ? new Date(d[0].at as string).getTime() : 0; // a change made through the hub since: wait for the hub's fresh copy
+  return tabs.every((x) => { const a = r.find((y) => y.source === x)?.at, t = a ? new Date(a as string).getTime() : 0; return !!t && Date.now() - t < 25 * 60000 && t > dirty; }); }
+/** A change to this kind went through the hub: AMA OS's copy is behind until the hub sends the tabs again. */
+export async function w3Dirty(kind: string) {
+  const ks = Object.entries(W3).filter(([k, e]) => e.fresh && (k === kind || e.writes?.includes(kind))).map(([k]) => k);
+  for (const k of ks) await sql`insert into ama_os.cache (key, data, at) values (${"w3dirty:" + k}, '{}'::jsonb, now()) on conflict (key) do update set at = now()`; }
+export const W3_WRITES = new Set(["campupdate", "campcash", "campapprove", "campswap", "campmove", "camprefund", "campaddday", "epbsave", "epbnewstaff"]);
 export const W3: Record<string, Entry> = {
   absvideo: { run: (me) => absVideo(me), read: () => true, checks: [{ kind: "absvideo" }], skip: (me) => me.hubRole === "instructor" },
-  camphub: { run: (me, b) => campHub(me, b), read: (b) => !b.links, checks: [{ kind: "camphub" }], fresh: ["Camp bookings", "Camp staff", "Camp roster", "Camp roster log"], skip: (me) => !MGMT_VIEW.includes(me.first.toLowerCase()) },
+  camphub: { run: (me, b) => campHub(me, b), read: (b) => !b.links, checks: [{ kind: "camphub" }], fresh: ["Camp bookings", "Camp staff", "Camp roster", "Camp roster log"], writes: ["campupdate", "campcash", "campapprove", "campswap", "campmove", "camprefund", "campaddday"], skip: (me) => !MGMT_VIEW.includes(me.first.toLowerCase()) },
   evcal: { run: (me) => evcalList(me), read: (b) => !b.act || b.act === "list", checks: [{ kind: "evcal", act: "list" }], fresh: ["Events calendar", "Community Growth Days", "CGD people"], skip: (me) => !MGMT_VIEW.includes(me.first.toLowerCase()) },
+  epblist: { run: (me) => epbList(me), read: () => true, checks: [{ kind: "epblist" }], fresh: ["Staff documents"], writes: ["epbsave", "epbnewstaff"] },
+  pno: { run: (me, b) => evtRead(me, b), read: (b) => !b.act || b.act === "list" || b.act === "event", checks: [{ kind: "pno", act: "list" }], fresh: ["PNO events", "PNO bookings"] },
+  cgd: { run: (me, b) => evtRead(me, b), read: (b) => !b.act || b.act === "list" || b.act === "event", checks: [{ kind: "cgd", act: "list" }], fresh: ["Community Growth Days", "CGD people"] },
   xmashub: { run: (me) => xmasHub(me), read: () => true, checks: [{ kind: "xmashub" }], skip: (me) => !MGMT_VIEW.includes(me.first.toLowerCase()) },
   ldg: { run: (me) => ldgList(me), read: (b) => !b.act || b.act === "list", checks: [{ kind: "ldg", act: "list" }], fresh: ["LD grading"] }, // only once the hub sends LD grading every few minutes (hub change for Tate)
 };

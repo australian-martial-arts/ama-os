@@ -1,6 +1,6 @@
-# Hub change for Tate (15 Dec 2026): send six more tabs to AMA OS every few minutes
+# Hub change for Tate (15 Dec 2026): send nine more tabs to AMA OS every few minutes
 
-Why: AMA OS now builds the holiday camp page (management view), the Little Dragons grading list and the events calendar itself, but only switches each one
+Why: AMA OS now builds the holiday camp page (management view), the Little Dragons grading list the events calendar and the employment packs list, and the Parents' Night Out and Community Growth Day lists itself, but only switches each one
 over once (a) the hub sends its tabs every few minutes, not just overnight, and (b) its answer matches the hub's side by side
 (checked hourly as Mark). Until this change is deployed both stay with the hub. Nothing in this change texts or emails anyone.
 
@@ -17,20 +17,20 @@ const sh = SpreadsheetApp.openById(tab === BBCF.tab || tab === EFC_LIVE.tab ? HU
 const sh = SpreadsheetApp.openById(tab === BBCF.tab || tab === EFC_LIVE.tab || tab === LDG.tab ? HUB.sheetId : HOLD.sheetId).getSheetByName(tab);
 ```
 
-## 2. `amaosHoldsPush`: add the six tabs to the slow (every 15 minutes) list
+## 2. `amaosHoldsPush`: add the nine tabs to the slow (every 15 minutes) list
 
 At the end of the slow list, after `CAMP.tab, CAMP.staffTab, RECLOG.tab`, add:
 
 ```js
-LDG.tab, 'Camp roster', 'Camp roster log', EVCAL.tab, EVT.cgd.ev, EVT.cgd.pp /* 15 Dec 2026: LD grading, the camp page and the events calendar, built by AMA OS */
+LDG.tab, 'Camp roster', 'Camp roster log', EVCAL.tab, EVT.cgd.ev, EVT.cgd.pp, EPB.tab, EVT.pno.ev, EVT.pno.pp /* 15 Dec 2026: LD grading, the camp page, the events calendar and employment packs, built by AMA OS */
 ```
 
-## 3. `amaosWrite_` act `push`: allow the same six tabs
+## 3. `amaosWrite_` act `push`: allow the same nine tabs
 
 Add to `okTabs` (so AMA OS can ask for a fresh copy straight after a hub action, as it does for holds):
 
 ```js
-LDG.tab, 'Camp roster', 'Camp roster log', EVCAL.tab, EVT.cgd.ev, EVT.cgd.pp
+LDG.tab, 'Camp roster', 'Camp roster log', EVCAL.tab, EVT.cgd.ev, EVT.cgd.pp, EPB.tab, EVT.pno.ev, EVT.pno.pp
 ```
 
 ## After deploying
