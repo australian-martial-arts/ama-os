@@ -127,6 +127,7 @@
     '.sc-bar .btn{flex:1;text-align:center;text-decoration:none}'].join('\n');
   document.head.appendChild(css);
 
+  var RPK = { enquiry: 'enquiry', confirm: 'confirm', follow: 'think', close: 'think', hold: 'hold', cancel: 'cancel', failpay: 'failpay', winback: 'winback', absent: 'absent' }; // 14 Dec 2026: the matching practice call
   /** Open the script. k: script key; f: {parent, child, school, class}; go: {label, href | fn} for the main button. */
   function open(k, f, go) {
     var x = S[k]; if (!x) return false; f = f || {}; f.me = first(window.AMAOS_ME ? window.AMAOS_ME().name : '');
@@ -141,7 +142,7 @@
         '<p class="tsum" id="scHint" style="margin:4px 0 0"></p><p style="margin:6px 0 0">' + (f.mobile ? '<button type="button" class="btn" id="scSend" style="width:auto;padding:8px 16px">Send to ' + esc(f.parent || f.mobile) + '</button> ' : '') +
         '<button type="button" class="chip" id="scCopy">Copy</button> <span class="tsum" id="scMsg"></span></p>' : '') +
       '<h4>Before you finish</h4><ul>' + x.check.map(function (c) { return '<li>' + esc(c) + '</li>'; }).join('') + '</ul>' +
-      '<p class="tsum" style="margin-top:14px">From the AMA Playbook.</p>';
+      '<p class="tsum" style="margin-top:14px">From the AMA Playbook.' + (RPK[k] && window.AMA_RP ? ' <a href="#" id="scRp">Practise this call first</a> (Claude plays the parent).' : '') + '</p>';
     var bar = document.createElement('div'); bar.className = 'sc-bar';
     bar.innerHTML = (go && go.href ? '<a class="btn" href="' + esc(go.href) + '" id="scGo">' + esc(go.label) + '</a>' : go ? '<button type="button" class="btn" id="scGo">' + esc(go.label) + '</button>' : '') + '<button type="button" class="chip" id="scX">Close</button>';
     document.body.appendChild(bg); document.body.appendChild(p); document.body.appendChild(bar);
@@ -153,6 +154,7 @@
       hint.style.color = gaps || emo ? 'var(--err,#b3261e)' : ''; if (sb) sb.disabled = !!(gaps || emo) || t.trim().length < 5; };
     if (ta) { ta.oninput = check; check(); }
     var cp = p.querySelector('#scCopy'); if (cp) cp.onclick = function () { var t = ta ? ta.value : ''; (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { cp.textContent = 'Copied'; }).catch(function () { cp.textContent = 'Select and copy above'; }); };
+    var rp = p.querySelector('#scRp'); if (rp) rp.onclick = function (e) { e.preventDefault(); close(); window.AMA_RP_NEXT = RPK[k]; if (window.AMAOS_GO) window.AMAOS_GO('onb'); };
     if (sb) sb.onclick = function () { if (!confirm('Send this text to ' + (f.parent || f.mobile) + ' (' + f.mobile + ')?')) return; sb.disabled = true; msg.textContent = 'Sending...';
       window.AMAOS_API('amaos-dash', { act: 'scriptsms', to: f.mobile, text: ta.value, kind: k }).then(function (j) { msg.textContent = j && j.ok ? 'Sent. It shows in their GHL conversation.' : (j && j.error) || 'Not sent.'; msg.style.color = j && j.ok ? 'var(--ok,#1a7f37)' : 'var(--err,#b3261e)'; if (!(j && j.ok)) sb.disabled = false; })
         .catch(function () { msg.textContent = 'Not sent.'; sb.disabled = false; }); };

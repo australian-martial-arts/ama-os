@@ -277,7 +277,9 @@
   }
   window.AMA_ONB = {
     open: function (el) {
-      S.el = el; S.cid = 'staff'; el.innerHTML = '<p class="note">Loading training…</p>';
+      S.el = el; S.cid = 'staff';
+      if (window.AMA_RP_NEXT && window.AMA_RP) { var nx = window.AMA_RP_NEXT; window.AMA_RP_NEXT = ''; window.AMA_RP.open(el, paths, nx); return; } // 14 Dec 2026: Practise this call, from a call script
+      el.innerHTML = '<p class="note">Loading training…</p>';
       call({ op: 'paths' }).then(function (j) {
         // Only Staff Onboarding (the usual case for staff until a path is switched on): straight into it, as before.
         if (j && j.ok && (j.list.length > 1 || j.building)) { paths(); return; }

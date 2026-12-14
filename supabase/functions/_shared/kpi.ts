@@ -42,6 +42,7 @@ const canon = (v: unknown) => { const f = firstOf(v); for (const [k, a] of Objec
 async function roleOf(): Promise<Record<string, Role>> {
   const hs = await tab("Hub staff", "Name").catch(() => [] as Row[]), out: Record<string, Role> = {};
   for (const r of hs) { if (/false|no/i.test(s(r["Active"]))) continue; const f = canon(r["Name"]), p = s(r["Position"]);
+    if (/owner|director|developer|general manager|operations manager/i.test(p)) continue; // management isn't scored on these weekly counts
     out[f] = /head/i.test(p) ? "Head instructor" : /instructor|coach/i.test(p) ? "Instructor" : /admin|front|desk|recep|office|sales/i.test(p) ? "Front desk and admin" : (out[f] ?? "Instructor"); }
   return out;
 }
