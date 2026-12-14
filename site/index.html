@@ -4279,7 +4279,9 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
           '<p class="tsum" style="margin:8px 0 0">From your list, what you\u2019ve done, your last one-on-one and the Playbook. Updated ' + esc(new Date(j.at).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' })) + '.</p>';
         Array.prototype.forEach.call(b.querySelectorAll('[data-cref]'), function (q) { q.onclick = function () { var it = all[+q.dataset.cref.slice(1)]; if (!it) return; if (it.approval) return go('approvals'); openHref(it.href); }; });
         var rf = b.querySelector('#coachRf'); if (rf) rf.onclick = function () { dayCoach(el, groups, all, true); };
-      }).catch(function () { if (b.isConnected) b.innerHTML = '<b>Your priorities</b><p class="note">Not available just now.</p>'; });
+      }).catch(function () { if (!b.isConnected) return; // 15 Dec 2026: a dropped connection (e.g. during an update) tries once more by itself
+        if (!dayCoach.retry) { dayCoach.retry = 1; b.innerHTML = '<b>Your priorities</b><p class="note" style="margin:6px 0 0">Working out what matters most today…</p>'; setTimeout(function () { dayCoach(el, groups, all, fresh); }, 4000); return; }
+        dayCoach.retry = 0; b.innerHTML = '<b>Your priorities</b><p class="note">Not available just now. <button type="button" class="link" id="coachRf2">Try again</button></p>'; var r2 = b.querySelector('#coachRf2'); if (r2) r2.onclick = function () { dayCoach(el, groups, all, true); }; });
     }
     function dayDraw(j) { var el = $('tabDay');
         if (!j || !j.ok) { el.innerHTML = '<h2 class="sec">My Day</h2><p class="msg err">' + esc((j && j.error) || 'Could not load.') + '</p>'; return; }
