@@ -686,6 +686,12 @@ Deno.serve(async (req) => {
       if (op === "cancel") return json(await R.replCancel(me, x));
       return json({ ok: false, error: "Unknown." });
     }
+    if (b.act === "clog") { // 14 Dec 2026 (Bianca, Mark): a device's passkey error, kept so it can be fixed (no secrets: the error name and message only)
+      const x = b as Record<string, unknown>;
+      await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${String(me.name)}, ${String(me.login ?? "")}, ${String(me.role ?? "")}, ${"client: " + String(x.what ?? "error").slice(0, 40)}, ${sql.json({ err: String(x.err ?? "").slice(0, 400), ua: String(x.ua ?? "").slice(0, 300), host: String(x.host ?? "").slice(0, 80) } as never)})`;
+      return json({ ok: true });
+    }
+    if (b.act === "clogs" && ["mark", "tate"].includes(String(me.name).toLowerCase().split(" ")[0])) return json({ ok: true, rows: await sql`select at, actor, action, detail from ama_os.audit where action like 'client:%' order by at desc limit 30` });
     if (b.act === "migration") { // 8 Dec 2026 (Mark): the live progress bar at the top of AMA OS, Mark and Tate only
       if (!can(me, "diag")) return json({ ok: false }, 403);
       const { MIGRATION } = await import("../_shared/migration.ts");

@@ -927,7 +927,7 @@
         '<a id="msFull" class="btn ghost sm" href="/matside' + MS.path + '" target="_blank" rel="noopener">Open full screen</a></div>' +
         '<iframe id="msFrame" class="ms-frame" title="Matside" src="/matside' + MS.path + '" allow="geolocation; camera"></iframe>';
     }
-    function go(view) {
+    function go(view) { if (view !== 'approvals') APPR_FOCUS = ''; // 14 Dec 2026: the one-request view only lasts on Approvals
       var lk = null; try { lk = localStorage.getItem('amaosLock'); } catch (e) {} // 9 Dec 2026: kept on one screen from Control
       if (lk && view !== lk && view !== 'control' && !go._lk) { go._lk = 1; try { ctlOpen(lk); } finally { go._lk = 0; } return; }
       if (DJ && DJ.me && DJ.me.hub) { if (view === 'list:holds') view = 'holds2'; if (view === 'list:cancels') view = 'cancels2'; if (view === 'list:close') view = 'close2'; if (view === 'list:followup') view = 'follow2'; if (view === 'list:newmembers') view = 'newmem2'; if (view === 'list:absent') view = 'absent2'; if (view === 'list:grading') view = 'grading2'; }
@@ -1223,6 +1223,15 @@
     /* ---------- Passkeys (Supabase Auth, shared with the AMA Toolkit: same login, Relying Party train-ama.com) ----------
        They only work on the addresses Tate listed (app.train-ama.com, ama-os.train-ama.com), so the buttons only show there. */
     var PK_OK = !!window.PublicKeyCredential && /(^|\.)train-ama\.com$/.test(location.hostname);
+    /* 14 Dec 2026 (Bianca, Mark): say what actually went wrong when adding a passkey, and send it to AMA OS so it can be fixed */
+    function pkErrText(e) { return [e && e.name, e && e.code, e && e.message, e && e.cause && (e.cause.name + ' ' + e.cause.message)].filter(Boolean).join(' | '); }
+    function pkLog(e) { try { api('amaos-dash', { act: 'clog', what: 'passkey add', err: pkErrText(e), ua: navigator.userAgent, host: location.hostname }).catch(function () {}); } catch (x) {} }
+    function pkWhy(e) { var t = pkErrText(e);
+      if (/InvalidState|already registered|excludeCredentials|exists/i.test(t)) return 'This device already has an AMA OS passkey. Use Sign in with a passkey, or remove the old one below and add it again.';
+      if (/NotAllowed/i.test(t)) return 'The passkey prompt was closed or timed out. Tap Add a passkey again and finish the prompt (Face ID, fingerprint, or your computer PIN or password).';
+      if (/NotSupported|not supported/i.test(t)) return 'This browser can\'t save a passkey here. Try Chrome or Safari, or save it to your phone using the QR code option.';
+      if (/Security|rp ?id|origin/i.test(t)) return 'This page can\'t add a passkey. Open AMA OS at ama-os.train-ama.com and try again.';
+      return 'Could not add a passkey (' + (t || 'no reason given').slice(0, 140) + ').'; }
     function pkCancelled(e) { var t = [e && e.name, e && e.code, e && e.message, e && e.cause && e.cause.name].join(' '); return /NotAllowed|ABORT|cancel/i.test(t); }
     function pkGone(e) { return /credential_not_found/i.test([e && e.code, e && e.message].join(' ')); }
     function deviceName() {
@@ -1400,11 +1409,11 @@
         var b = $('pkAddNative'); b.disabled = true; say('Follow the prompt on your device…', true);
         sb.auth.registerPasskey().then(function (r) {
           b.disabled = false;
-          if (r.error) { if (pkCancelled(r.error)) say(''); else say('Could not add a passkey. Please try again.'); return; }
+          if (r.error) { pkLog(r.error); say(pkWhy(r.error)); return; }
           var id = r.data && r.data.id, nm = deviceName();
           lsSet('ama_passkey_here', '1');
           return (id ? sb.auth.passkey.update({ passkeyId: id, friendlyName: nm }) : Promise.resolve()).then(function () { say('Passkey added (' + nm + '). Next time, tap Sign in with a passkey.', true); list(); });
-        }).catch(function (e) { b.disabled = false; if (pkCancelled(e)) say(''); else say('Could not add a passkey. Please try again.'); });
+        }).catch(function (e) { b.disabled = false; pkLog(e); say(pkWhy(e)); });
       };
       list();
     }
@@ -5165,7 +5174,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
       if (mode === 'native' || mode === 'nativeSetup') {
         var bt = $('pkUseBtn'); bt.disabled = true; msg(mode === 'nativeSetup' ? 'Follow the prompt on your device…' : 'Waiting for your passkey…', 'ok');
         var added = false;
-        var fail = function (e) { bt.disabled = false; if (added) msg('Passkey added. Tap the button to confirm with it.', 'ok'); else if (pkCancelled(e)) msg('No passkey came through. Tap the button to try again, or use your authenticator app.', 'err'); else if (pkGone(e)) msg('That passkey has been removed. Set up a new one, or use your authenticator app.', 'err'); else msg(mode === 'nativeSetup' ? 'Could not add a passkey. Try again, or use your authenticator app.' : 'Passkey did not work. Try again, or use your authenticator app.', 'err'); };
+        var fail = function (e) { pkLog(e); bt.disabled = false; if (added) msg('Passkey added. Tap the button to confirm with it.', 'ok'); else if (pkCancelled(e)) msg('No passkey came through. Tap the button to try again, or use your authenticator app.', 'err'); else if (pkGone(e)) msg('That passkey has been removed. Set up a new one, or use your authenticator app.', 'err'); else msg(mode === 'nativeSetup' ? 'Could not add a passkey. Try again, or use your authenticator app.' : 'Passkey did not work. Try again, or use your authenticator app.', 'err'); };
         (mode === 'nativeSetup' ? sb.auth.registerPasskey().then(function (r) {
           if (r.error) throw r.error;
           added = true; lsSet('ama_passkey_here', '1'); bt.dataset.mode = 'native'; bt.textContent = 'Use Face ID / fingerprint (passkey)';
