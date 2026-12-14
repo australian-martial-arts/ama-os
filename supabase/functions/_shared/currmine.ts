@@ -14,7 +14,10 @@ const ymd = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).form
 const hm24 = (d: Date) => new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hour12: false }).format(d);
 const hm = (d: Date) => new Intl.DateTimeFormat("en-AU", { timeZone: TZ, hour: "numeric", minute: "2-digit", hour12: true }).format(d).replace(/\s/g, "").toLowerCase();
 const dayOf = (d: Date) => new Intl.DateTimeFormat("en-AU", { timeZone: TZ, weekday: "short", day: "numeric", month: "short" }).format(d).replace(",", "");
-const progOf = (t: string) => /little\s*dragon/i.test(t) ? "Little Dragons" : /ninja/i.test(t) ? "Ninjas" : /dragon/i.test(t) ? "Dragons" : "";
+// 14 Dec 2026 (Mark): BJJ classes too. BJJ Kids and BJJ Family classes teach the BJJ Kids course; BJJ Teens, Adults and No-Gi the BJJ
+// Adults course. Shown to Mark and Tate only until Mark approves the BJJ courses (BJJ_LIVE).
+export const BJJ_LIVE = false;
+const progOf = (t: string) => /bjj|jiu|jitsu|grappl/i.test(t) ? (/kid|family|junior/i.test(t) ? "BJJ Kids" : "BJJ Adults") : /little\s*dragon/i.test(t) ? "Little Dragons" : /ninja/i.test(t) ? "Ninjas" : /dragon/i.test(t) ? "Dragons" : "";
 const schoolOf = (t: string) => SCHOOLS.find((x) => t.toLowerCase().includes(x.toLowerCase())) ?? "";
 export const weekOf = (day: string) => { const [y, m, d] = day.split("-").map(Number); return Math.floor((Date.UTC(y, m - 1, d) - WEEK1) / (7 * 864e5)) + 1; };
 
@@ -83,7 +86,8 @@ export async function myCurriculum(me: { email?: string; name?: string }, uid: s
       if (!tt) { progs = ALL.slice(); guess = true; }
       else {
         const s0 = hm24(a), s1 = hm24(b), on = tt.filter((c) => c.day === day && c.start < s1 && c.end > s0);
-        progs = ALL.filter((p) => on.some((c) => c.prog === p)); classes = on.map((c) => c.start + " " + c.name);
+        const bjjOk = BJJ_LIVE || /^(mark|tate)\b/i.test(s(me.name));
+        progs = [...ALL, ...(bjjOk ? ["BJJ Kids", "BJJ Adults"] : [])].filter((p) => on.some((c) => c.prog === p)); classes = on.filter((c) => bjjOk || !/^BJJ /.test(c.prog)).map((c) => c.start + " " + c.name);
       }
     }
     const w = weekOf(day);
