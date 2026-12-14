@@ -152,7 +152,7 @@ export async function bjjStatus() {
 export async function bjjReset(k: string) { await sql`delete from ama_os.cache where key = ${"bjjg:" + k}`; return { ok: true }; }
 /** From the scheduled refresh: keep writing until both courses are done (stops by itself). */
 export async function bjjTick() {
-  await bjjLayoutRun(4).catch((e) => console.log("bjj layout " + String(e).slice(0, 120))); // designed pages for what's written
+  await bjjLayoutRun(8).catch((e) => console.log("bjj layout " + String(e).slice(0, 120))); // designed pages for what's written
   const S = await states(); if (bjjItems().every((x) => S[x.key]?.st === "done")) return null;
   const busy = Object.values(S).filter((x) => x.st === "run" && Date.now() - x.at < 9 * 60000).length; if (busy >= 12) return null;
   return await bjjRun(6);
