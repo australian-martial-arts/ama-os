@@ -6,6 +6,7 @@ on:
       test: { description: 'Also fire one timer call (efcnext/dash)', required: false, default: '' }
       timers: { description: 'pause or start the AMA OS database timers', required: false, default: '' }
       curr: { description: '1 = list curriculum pieces and their designed pages (read only)', required: false, default: '' }
+      mir: { description: '1 = list mirrored hub tabs (read only)', required: false, default: '' }
       bg: { description: '1 = background writers status: BJJ, training paths (read only)', required: false, default: '' }
 jobs:
   check:
@@ -104,3 +105,8 @@ jobs:
           psql -c "select count(*) as bjj_laid_out2 from ama_os.cache where key like 'bjjlay:%'"
           psql -c "select programme, week, left(regexp_replace((regexp_match(body, '(?i).{0,120}submissions? (?:are )?(?:allowed|permitted).{0,80}'))[1], '\s+', ' ', 'g'), 220) as said from ama_os.instr_course where programme like 'BJJ%' and kind = 'lesson' and body ~* 'submissions? (are )?(allowed|permitted)' order by 1,2"
           psql -c "select week, left(regexp_replace(substring(body from '(?i).{0,80}(armbar|choke|kimura|americana|triangle).{0,80}'), '\s+', ' ', 'g'), 170) as said from ama_os.instr_course where programme = 'BJJ Kids' and kind = 'lesson' and body ~* '(armbar|choke|kimura|americana|triangle)' and body !~* '(no|without) (submissions|locks|chokes)' order by 1"
+      - name: Mirror tabs (read only)
+        if: ${{ github.event.inputs.mir == '1' }}
+        run: |
+          psql -c "select source, count(*), max(synced_at) from ama_os.mirror group by 1 order by 1"
+          psql -c "select key, length(data::text) as len, at from ama_os.cache where key like 'hubprop%' or key like 'prop_%' or key like 'hub_%' order by key limit 80"
