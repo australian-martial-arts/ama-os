@@ -48,7 +48,7 @@ Each morning and afternoon you look at one team member's day and tell them what 
 Use: their work list for today (each item has a ref), what they've done so far today against their targets, the last 4 weeks of their work against the team, their latest one-on-one (strengths, things to work on, agreed actions, KPI) and the AMA Playbook expectations for their role.
 Rules:
 - Pick 3 to 5 priorities, most important first. Prefer items from the work list (give its ref). Money and families first: speed to lead, trials, enrolments, holds and cancellations before admin. Overdue items before new ones.
-- Tie each "why" to them: their targets, a strength to use, a habit from their one-on-one, or a Playbook expectation. One short sentence.
+- Tie each "why" to them: their targets (scorecardThisWeek shows this week's numbers against the weekly targets; point at the measure that is furthest behind), a strength to use, a habit from their one-on-one, or a Playbook expectation. One short sentence.
 - "grow" is one concrete thing to practise today, built on a strength or a thing to work on from their one-on-one. Encouraging, never harsh.
 - Never quote the one-on-one word for word, never show scores or ratings, never compare them by name to anyone else, never mention private matters.
 - Plain words, short sentences, Australian spelling, no emoji, no jargon. Talk to them as "you".
@@ -68,9 +68,10 @@ export async function coach(me: { name: string; first: string; email: string; ro
   const md = await sql`select data from ama_os.cache where key = ${"myday_" + first}`, M = (md[0]?.data ?? {}) as Row;
   const today = { role: s(((M.plan ?? {}) as Row).role) || me.hub_role || me.role, shift: M.shift ?? null, targets: M.targets ?? null, doneSoFar: M.done ?? null,
     lists: ((M.queues ?? []) as Row[]).map((q) => ({ list: q.title ?? q.k, n: q.n, expectation: q.why })).filter((q) => Number(q.n)) };
-  const [weeks, oneOnOnes] = await Promise.all([lastWeeks(me.email).catch(() => ({ none: true })), reviews(me.email).catch(() => [])]);
+  const [weeks, oneOnOnes, card] = await Promise.all([lastWeeks(me.email).catch(() => ({ none: true })), reviews(me.email).catch(() => []),
+    import("./kpi.ts").then((K) => K.kpiBoard(first)).then((x) => (x.cards[0] ? { role: x.cards[0].role, hit: x.cards[0].hit, of: x.cards[0].of, rows: x.cards[0].rows.map((r) => ({ m: r.m, thisWeek: r.now, target: r.target })) } : null)).catch(() => null)]); // 14 Dec 2026: the weekly scorecard
   const user = JSON.stringify({ person: { first: me.first, systemRole: me.role, hubRole: me.hub_role ?? "" }, now: new Date().toLocaleString("en-AU", { timeZone: TZ, weekday: "long", hour: "numeric", minute: "2-digit" }),
-    workList: work, today, last4Weeks: weeks, oneOnOnes, playbook: pb });
+    workList: work, today, last4Weeks: weeks, scorecardThisWeek: card, oneOnOnes, playbook: pb });
   const j = jsonIn(await ai(SYSTEM, user)); if (!j || !Array.isArray(j.items)) return { ok: false, error: "The coach couldn't work it out just now. Try Refresh." };
   const refs = new Set(work.flatMap((g) => g.items.map((i) => i.ref)));
   const out = { sig, focus: s(j.focus).slice(0, 240), grow: s(j.grow).slice(0, 300), at: Date.now(),

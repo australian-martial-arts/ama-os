@@ -7,11 +7,11 @@ import { dep, depAll } from "./deputy.ts";
 type Row = Record<string, unknown>;
 const s = (v: unknown) => String(v ?? "");
 // Names staff go by in the sheets that differ from their AMA OS name (Mark and Tate, Dec 2026).
-const ALIAS: Record<string, string[]> = { mady: ["madeleine", "maddie", "madi"], gericho: ["geri"], jinwoo: ["jin"], dilek: ["di"] };
+export const ALIAS: Record<string, string[]> = { mady: ["madeleine", "maddie", "madi"], gericho: ["geri"], jinwoo: ["jin"], dilek: ["di"] };
 const names = (first: string) => [first, ...(ALIAS[first] ?? [])];
 
 // [label, section, tab, who column, date column]
-const M: [string, string, string, string, string][] = [
+export const M: [string, string, string, string, string][] = [
   ["Enrolments credited", "sales", "Enrolments", "Recommended by", "Enrolled date"],
   ["Recommendations made", "sales", "Recommendations", "Staff member", "Date"],
   ["Trials booked", "sales", "Hub trial bookings", "Booked by", "Booked at"],
@@ -29,12 +29,12 @@ const M: [string, string, string, string, string][] = [
 const TABS = [...new Set(M.map((m) => m[2]).concat(["Shift changes", "EFC live"]))];
 
 /** 'YYYY-MM-DD' (Sydney) from the hub's date cells, which are ISO strings or d/m/yyyy. */
-function ymd(v: unknown): string {
+export function ymd(v: unknown): string {
   const t = s(v).trim(); let m = t.match(/^(\d{4})-(\d{2})-(\d{2})/); if (m && !/T/.test(t)) return m[0];
   m = t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/); if (m) return m[3] + "-" + m[2].padStart(2, "0") + "-" + m[1].padStart(2, "0");
   const d = new Date(t); return isNaN(d.getTime()) ? "" : new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(d);
 }
-const firstOf = (v: unknown) => s(v).trim().split(/[\s,/(]+/)[0].toLowerCase();
+export const firstOf = (v: unknown) => s(v).trim().split(/[\s,/(]+/)[0].toLowerCase();
 
 export async function staffList() {
   const r = await sql`select name, email, role from ama_os.staff where active order by name`;

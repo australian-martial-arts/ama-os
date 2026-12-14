@@ -709,6 +709,13 @@ Deno.serve(async (req) => {
       const CO = await import("../_shared/coach.ts"), hr = String((await sql`select coalesce(hub_role, '') as r from ama_os.staff where email = ${me.email}`)[0]?.r ?? "");
       return json(await CO.coach({ name: String(me.name), first: String(me.first), email: String(me.email), role: String(me.role ?? ""), hub_role: hr }, b as Record<string, unknown>));
     }
+    if (b.act === "kpi") { // 14 Dec 2026 (Mark): staff KPI scorecards with drafted targets (preview: Mark and Tate)
+      const K = await import("../_shared/kpi.ts"), x = b as Record<string, unknown>, op = String(x.op ?? "board"), f = String(me.first ?? me.name).toLowerCase().split(" ")[0];
+      if (!K.KPI_USERS.includes(f)) return json({ ok: false, error: "Scorecards are with Mark and Tate for now." }, 403);
+      if (op === "draft") return json({ ok: true, ...(await K.kpiDraft()) });
+      if (op === "save") return json(await K.kpiSave({ name: String(me.name) }, x));
+      return json(await K.kpiBoard(x.who ? String(x.who).toLowerCase() : undefined));
+    }
     if (b.act === "fammail") { // 14 Dec 2026 (Mark): Family emails screen
       const FM = await import("../_shared/fammail.ts"), x = b as Record<string, unknown>, op = String(x.op ?? "audience");
       if (!FM.FM_USERS.includes(String(me.name).toLowerCase().split(" ")[0])) return json({ ok: false, error: "Family emails is with Mark and Tate." }, 403);
