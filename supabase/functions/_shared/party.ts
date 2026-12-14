@@ -61,7 +61,7 @@ function sessions(fromYmd: string, days: number) {
     for (const school of Object.keys(PARTY.days)) { const c = PARTY.days[school][dow]; if (c) out.push({ date: ymd, school, period: c.period, cfg: c }); } }
   return out;
 }
-async function staffList(tab: Tab, people: { id: number; name: string }[]) {
+export async function staffList(tab: Tab, people: { id: number; name: string }[]) {
   const lv = await staffLevels(tab), out: { id: number; name: string; host: boolean; schools: string[] }[] = [];
   people.forEach((p) => { const l = lv[String(p.id)]; if (!l) return; const schools = (l.schools || []).filter((x) => PARTY.days[x]);
     if (!schools.length || !l.roles.some((r) => /Instructor/.test(r))) return; out.push({ id: p.id, name: p.name, host: l.roles.some((r) => PARTY.hostRoles.includes(r)), schools }); });

@@ -50,12 +50,94 @@ export async function xmasHub(me: Me) {
   return out;
 }
 
+// ---------- Holiday camp (hub campHub_), the management view. Needs the hub to send the Camp roster and Camp roster log tabs
+// (in the hub change for Tate); until then the check differs and the hub keeps doing it. Paid checks (Square) stay in the hub's timer.
+import { staffList } from "./party.ts";
+import { meta as depMeta } from "./deputy.ts";
+const CAMP = { live: true, textsOn: false, coordinator: "Hakan", rosterAdmins: ["mark", "hakan"], staffTextsOn: false, school: "Marrickville", hours: "9:00am to 3:00pm", cap: 50, ratio: 8,
+  first: "2026-12-21", last: "2027-01-27", closed: ["2026-12-24", "2026-12-25", "2026-12-28", "2026-12-31", "2027-01-01", "2027-01-26"],
+  costs: { staffHourly: 35, staffHours: 7, perChildDay: 4, perDayFixed: 0, squarePct: 2.2 },
+  themes: { 1: { name: "Bo Staff Day", heroes: ["Bo staff", "Dodgeball", "Floor is lava and indoor ball games"] }, 2: { name: "Nunchuck Day", heroes: ["Single and double nunchucks", "Flying side kick challenges", "Trampolines and dodgeball"] }, 3: { name: "Kama and Nerf Wars Day", heroes: ["Kamas", "Nerf wars", "Tumble track flips and tricks", "Handstands and handstand walking"] }, 4: { name: "Sword and Board Breaking Day", heroes: ["Swords", "Board breaking", "Dodgeball"] }, 5: { name: "Superhero and Nerf Wars Day", heroes: ["Superhero outfit day", "Nerf wars", "All weapons"] } } as Record<number, { name: string; heroes: string[] }>,
+  runSheet: [["8:30", "Staff set up"], ["9:00", "Arrival, free play, make friends"], ["9:15", "Welcome and rules"], ["9:30", "Obstacle course / Olympics"], ["10:00", "Theme activity 1: the first of the day's headline activities (see Daily themes)"], ["10:30", "Morning tea and movie"], ["11:15", "Game"], ["12:00", "Theme activity 2: the second headline activity"], ["1:00", "Lunch and movie"], ["1:45", "Theme activity 3: the third headline activity"], ["2:15", "Game / challenge"], ["2:45", "Prepare showcase"], ["2:55", "Parent showcase / performance"], ["3:00", "Pickup"]] };
+const TZ = "Australia/Sydney";
+const fmtT = (v: unknown, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-AU", { timeZone: TZ, ...o }).format(new Date(s(v)));
+const day10 = (v: unknown) => s(v).slice(0, 10);
+const atLog = (v: unknown) => { const t = s(v); if (!ISO.test(t)) return t; const d = new Date(t); const p = new Intl.DateTimeFormat("en-AU", { timeZone: TZ, day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true }).formatToParts(d); const g = (k: string) => p.find((x) => x.type === k)?.value ?? "";
+  return g("day") + " " + g("month").replace(/\.$/, "") + " " + g("hour") + ":" + g("minute") + " " + g("dayPeriod").toUpperCase(); }; // hub 'd MMM h:mm a'
+function campDays() {
+  const out: Row[] = [];
+  for (let t = new Date(CAMP.first + "T12:00:00Z"); t <= new Date(CAMP.last + "T12:00:00Z"); t.setUTCDate(t.getUTCDate() + 1)) {
+    const ymd = t.toISOString().slice(0, 10), wd = t.getUTCDay() || 7; if (wd > 5 || CAMP.closed.includes(ymd)) continue;
+    const th = CAMP.themes[wd], wk = (() => { // Java 'w' (US weeks: Sunday start, week 1 holds 1 January), as the hub's Utilities.formatDate
+      const y = t.getUTCFullYear(), w1 = (yy: number) => { const j = new Date(Date.UTC(yy, 0, 1)); return j.getTime() - j.getUTCDay() * 864e5; };
+      const tt = Date.UTC(y, t.getUTCMonth(), t.getUTCDate()); if (tt >= w1(y + 1)) return "1"; return String(Math.floor((tt - w1(y)) / (7 * 864e5)) + 1); })();
+    out.push({ date: ymd, label: new Intl.DateTimeFormat("en-AU", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" }).format(t).replace(",", ""), theme: th.name, heroes: th.heroes, week: wk });
+  }
+  return out;
+}
+export async function campHub(me: Me, b: Row) {
+  const first = me.name.toLowerCase().split(" ")[0], noMoney = ["laurie", "phu"].includes(first);
+  const [rows, staffRows, appr, log, people] = await Promise.all([tab("Camp bookings", "Booking ID"), tab("Camp staff", "Emp ID"), tab("Camp roster", "Emp ID"), tab("Camp roster log", "At"), depMeta().then((m) => m.people)]);
+  if (!appr.length && !log.length) throw new Error("the Camp roster tabs haven't come from the hub yet");
+  const days = campDays(), showTest = !CAMP.live || !!b.test;
+  const avail: Record<string, string[]> = {}; for (const r of staffRows) (avail[day10(r["Day"])] ??= []).push(s(r["Name"]));
+  const byDay: Record<string, Row[]> = {}; for (const d of days) byDay[s(d.date)] = [];
+  let paid = 0, money = 0, nonMembers = 0, kids = 0;
+  for (const r of rows) {
+    const st = s(r["Status"]), isTest = /^TEST/i.test(st); if (/cancel/i.test(st) || (isTest && !showTest)) continue;
+    kids++; if (/^paid/i.test(st)) { paid++; money += Number(r["Total"]) || 0; } if (r["Member"] === "No") nonMembers++;
+    for (const d of s(r["Days"]).split(",").map((x) => day10(x.trim()))) { if (!byDay[d]) continue;
+      byDay[d].push({ row: r._row, id: r["Booking ID"], child: r["Child"], age: r["Age"], member: r["Member"], status: st, parent: (s(r["Parent first"]) + " " + s(r["Parent last"])).trim(), mobile: r["Mobile"], medical: r["Medical"], allergies: r["Allergies"], medication: r["Medication"], pickup: r["Pickup people"], emergency: r["Emergency contact"], photo: r["Photo OK"], notes: r["Notes"], instructor: r["Instructor notes"], trial: dMMM(r["Trial booked"]), trialOffered: dMMM(r["Trial offered"]), stage: r["Follow-up stage"] }); }
+  }
+  const out = days.map((d) => { const list = byDay[s(d.date)], n = list.length, need = n ? Math.ceil(n / CAMP.ratio) : 0, have = (avail[s(d.date)] || []).length;
+    return Object.assign(d, { kids: list, count: n, left: Math.max(0, CAMP.cap - n), staffNeeded: need, staffAvailable: avail[s(d.date)] || [], gap: Math.max(0, need - have), alerts: list.filter((k) => k.medical || k.allergies || k.medication).length }); });
+  const res: Row = { ok: true, live: CAMP.live, textsOn: CAMP.textsOn, squareReady: true, days: out, cap: CAMP.cap, ratio: CAMP.ratio, runSheet: CAMP.runSheet, hours: CAMP.hours,
+    totals: { children: kids, paid, nonMembers, places: out.reduce((a, d) => a + Number(d.count), 0), capacity: CAMP.cap * out.length } as Row };
+  if (!noMoney) (res.totals as Row).money = money;
+  res.coordinator = CAMP.coordinator; res.rosterAdmin = CAMP.rosterAdmins.includes(first); res.staffTextsOn = CAMP.staffTextsOn;
+  res.rosterLog = log.slice(-40).reverse().map((r) => ({ at: atLog(r["At"]), by: r["By"] ?? "", change: r["Change"] ?? "", staff: r["Staff"] ?? "", day: day10(r["Day"]), other: r["Other"] ?? "", mobile: r["Mobile"] ?? "", text: r["Text"] ?? "", sent: r["Sent"] ?? "" }));
+  if (!noMoney) { // campMoney_
+    const C = CAMP.costs; let pd = 0, booked = 0, refunded = 0;
+    for (const r of rows) { const st = s(r["Status"]), t = Number(r["Total"]) || 0; if (/^TEST/i.test(st)) continue; if (/^refunded/i.test(st)) refunded += t; else if (/^paid/i.test(st)) pd += t; if (!/cancel|refund/i.test(st)) booked += t; }
+    const perDay = out.map((d) => { const K = d.kids as Row[], kn = K.filter((k) => !/^TEST/i.test(s(k.status)) && !/cancel|refund/i.test(s(k.status))).length, staff = kn ? Math.max(1, Math.ceil(kn / CAMP.ratio)) : 0;
+      const rev = K.reduce((a, k) => { const r = rows.find((x) => x._row === k.row); return a + (r && !/^TEST/i.test(s(r["Status"])) ? (Number(r["Price per day"]) || 0) : 0); }, 0);
+      const cost = staff * C.staffHours * C.staffHourly + kn * C.perChildDay + (kn ? C.perDayFixed : 0) + rev * C.squarePct / 100;
+      return { date: d.date, label: d.label, kids: kn, staff, revenue: Math.round(rev), cost: Math.round(cost), profit: Math.round(rev - cost) }; });
+    const cost = perDay.reduce((a, d) => a + d.cost, 0), rev = perDay.reduce((a, d) => a + d.revenue, 0);
+    res.money = { paid: Math.round(pd), booked: Math.round(booked), refunded: Math.round(refunded), revenue: rev, cost, profit: rev - cost, costs: C, perDay };
+  }
+  { // campStaffGrid_
+    const ticks: Record<string, Record<string, number>> = {}, replied: Record<string, number> = {}, ap: Record<string, Record<string, number>> = {};
+    for (const r of appr) if (s(r["Emp ID"]) !== "") (ap[s(r["Emp ID"])] ??= {})[day10(r["Day"])] = 1;
+    for (const r of staffRows) { const id = s(r["Emp ID"]); replied[id] = 1; (ticks[id] ??= {})[day10(r["Day"])] = 1; }
+    const staff = (await staffList(tab as never, people)).filter((x) => x.schools.includes(CAMP.school)).map((x) => { const t = ticks[String(x.id)] || {}, a = ap[String(x.id)] || {};
+      return { id: x.id, name: x.name, days: days.map((d) => a[s(d.date)] ? 2 : t[s(d.date)] ? 1 : 0), count: Object.keys(t).length, approved: Object.keys(a).length, replied: !!replied[String(x.id)] }; })
+      .sort((p, q) => q.count - p.count || p.name.localeCompare(q.name));
+    res.staffGrid = { days: days.map((d) => ({ date: d.date, label: d.label })), staff };
+  }
+  { // campBookingList_
+    const by: Record<string, Row> = {};
+    for (const r of rows) { const st = s(r["Status"]); if (/^TEST/i.test(st) && !showTest) continue; const id = s(r["Booking ID"]);
+      const o = by[id] ??= { id, parent: (s(r["Parent first"]) + " " + s(r["Parent last"])).trim(), mobile: r["Mobile"], email: r["Email"], status: st, kids: [], total: 0, owing: 0, ref: r["Payment ref"] || "", at: ISO.test(s(r["At"])) ? dMMM(r["At"]) : "" };
+      (o.kids as Row[]).push({ row: r._row, child: r["Child"], days: s(r["Days"]), count: r["Day count"] }); o.total = Number(o.total) + (Number(r["Total"]) || 0);
+      if (r["Top-up ref"] && !r["Top-up paid at"]) o.owing = Number(o.owing) + (Number(r["Top-up owing"]) || 0); }
+    res.bookings = Object.values(by).map((o) => { if (noMoney) { delete o.total; delete o.owing; } return o; }).reverse();
+  }
+  { const n: Record<string, number> = {}; for (const r of rows) { const m = /^Referred by (\w+) \((.*)\)/.exec(s(r["Heard about"])); if (m) { const k = m[2] + " (" + m[1] + ")"; n[k] = (n[k] || 0) + 1; } }
+    res.referrals = Object.keys(n).map((k) => ({ who: k, children: n[k] })).sort((p, q) => q.children - p.children); }
+  return res;
+}
+
 // ---------- the registry: which kinds, how to run them natively, and the bodies to check them with
-type Entry = { run: (me: Me, b: Row) => Promise<Row>; read: (b: Row) => boolean; checks: Row[]; skip?: (me: Me) => boolean; strip?: string[] };
+type Entry = { run: (me: Me, b: Row) => Promise<Row>; read: (b: Row) => boolean; checks: Row[]; skip?: (me: Me) => boolean; strip?: string[]; fresh?: string[] };
+/** fresh: tabs the hub must be sending every few minutes (not just overnight), or AMA OS's copy could miss a change made in the hub. */
+export async function freshOk(tabs?: string[]) { if (!tabs?.length) return true; const r = await sql`select source, max(synced_at) as at from ama_os.mirror where source = any(${tabs}) group by source`;
+  return tabs.every((x) => { const a = r.find((y) => y.source === x)?.at; return !!a && Date.now() - new Date(a as string).getTime() < 25 * 60000; }); }
 export const W3: Record<string, Entry> = {
   absvideo: { run: (me) => absVideo(me), read: () => true, checks: [{ kind: "absvideo" }], skip: (me) => me.hubRole === "instructor" },
+  camphub: { run: (me, b) => campHub(me, b), read: (b) => !b.links, checks: [{ kind: "camphub" }], fresh: ["Camp bookings", "Camp staff", "Camp roster", "Camp roster log"], skip: (me) => !MGMT_VIEW.includes(me.first.toLowerCase()) },
   xmashub: { run: (me) => xmasHub(me), read: () => true, checks: [{ kind: "xmashub" }], skip: (me) => !MGMT_VIEW.includes(me.first.toLowerCase()) },
-  // ldg (ldgList above) is not switched on: the hub copies the LD grading tab to AMA OS only once a day, and nominations still save in the hub.
+  ldg: { run: (me) => ldgList(me), read: (b) => !b.act || b.act === "list", checks: [{ kind: "ldg", act: "list" }], fresh: ["LD grading"] }, // only once the hub sends LD grading every few minutes (hub change for Tate)
 };
 
 // ---------- side-by-side check
@@ -86,7 +168,8 @@ export async function w3Check(hubAs: (b: Row) => Promise<Row>, me: Me, only?: st
   for (const [kind, e] of Object.entries(W3)) {
     if (only && only !== kind) continue;
     let same = true; const diffs: string[] = [];
-    for (const b of e.checks) {
+    if (!(await freshOk(e.fresh))) { same = false; diffs.push("waiting: the hub doesn't send " + (e.fresh ?? []).join(", ") + " every few minutes yet"); }
+    else for (const b of e.checks) {
       try {
         const [os, hub] = await Promise.all([e.run(me, b), hubAs(b)]);
         if (!hub || (hub as Row).ok === false) { same = false; diffs.push("hub answered " + s((hub as Row)?.error).slice(0, 80)); continue; }
