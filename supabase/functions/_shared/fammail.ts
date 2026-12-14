@@ -59,7 +59,10 @@ async function suppressed() { const r = await sql`select email from ama_os.mail_
 async function families(): Promise<(Fam & { cid: string })[]> {
   const c = await sql`select data, at from ama_os.cache where key = 'xmas26_families'`; if (!c.length) return [];
   const D = c[0].data as List, G = await groupsByFamily().catch(() => ({} as Record<string, Set<string>>));
-  return D.rows.map((r) => ({ ...r, cid: cidIn(D.done[keyOf(r)]), groups: [...(G[keyOf(r)] ?? G[r.email.toLowerCase()] ?? [])] })).filter((r) => r.cid && r.email);
+  // 14 Dec 2026: one row per email address (two family rows can share a parent's email), so the screen's count and the send match
+  const seen = new Set<string>();
+  return D.rows.map((r) => ({ ...r, cid: cidIn(D.done[keyOf(r)]), groups: [...(G[keyOf(r)] ?? G[r.email.toLowerCase()] ?? [])] })).filter((r) => r.cid && r.email)
+    .filter((r) => { const k = r.email.trim().toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; });
 }
 export async function fmAudience() {
   const c = await sql`select at, data->'rows' as rows, data->'done' as done from ama_os.cache where key = 'xmas26_families'`, X = await suppressed();
