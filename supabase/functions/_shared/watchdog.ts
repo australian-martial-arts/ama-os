@@ -103,8 +103,16 @@ async function wrongPeople() {
   return out;
 }
 
+// Mark, 15 Dec 2026: "YES": AMA OS stops the not-booked sequence by itself for a current member, someone on hold or someone whose
+// cancellation notice is running (a family who cancelled in the past and enquires again is a real lead: flagged only, not stopped).
+export const AUTO_STOP = true;
+const autoStops = (fam: string) => fam === "member" || fam === "on hold" || /^cancelling/.test(fam);
 export async function watchScan() {
   const [w, p] = await Promise.allSettled([waiting(), wrongPeople()]);
+  if (AUTO_STOP && p.status === "fulfilled") for (const x of p.value) if (!x.stopped && autoStops(s(x.family))) {
+    const r = await watchStop({ name: "AMA OS watchdog" }, s(x.cid)).catch(() => ({ ok: false }));
+    if ((r as Row).ok) x.stopped = { by: "AMA OS watchdog", at: Date.now(), auto: true };
+  }
   const data = { at: Date.now(), waiting: w.status === "fulfilled" ? w.value : [], wrong: p.status === "fulfilled" ? p.value : [], errors: [w, p].filter((x) => x.status === "rejected").map((x) => String((x as PromiseRejectedResult).reason).slice(0, 160)) };
   await sql`insert into ama_os.cache (key, data, at) values ('watchdog', ${sql.json(data as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`;
   return { waiting: data.waiting.length, wrong: data.wrong.length, errors: data.errors };

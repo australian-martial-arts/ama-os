@@ -13,10 +13,11 @@
   function ago(t) { var m = Math.round((Date.now() - Number(t)) / 60000); return m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' days ago'; }
   function draw(box) {
     var d = V.d; if (!d) { box.innerHTML = '<b>Waiting on us</b><p class="note" style="margin:6px 0 0">Checking…</p>'; return; }
-    var W = d.waiting || [], X = (d.wrong || []).filter(function (x) { return !x.stopped; }), n = W.length + X.length;
+    var W = d.waiting || [], X = (d.wrong || []).filter(function (x) { return !x.stopped; }), A = (d.wrong || []).filter(function (x) { return x.stopped && x.stopped.auto && Date.now() - x.stopped.at < 3 * 864e5; }), n = W.length + X.length;
     var h = '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap"><b>Waiting on us' + (n ? ' (' + n + ')' : '') + '</b><span class="tsum">Checked by Claude ' + (d.at ? ago(d.at) : 'not yet') + ' · <a href="#" id="wdScan">check now</a> · <a href="#" id="wdTog">' + (V.open ? 'hide' : 'show') + '</a></span></div>';
     if (!n) h += '<p class="tsum" style="margin:6px 0 0">Nothing waiting. Every family message has an answer.</p>';
     if (V.open) {
+      if (A.length) h += '<p class="tsum" style="margin:10px 0 4px"><b>Stopped by AMA OS</b> (existing families who used the enquiry form, so the not-booked texts were stopped): ' + A.map(function (x) { return esc(x.name) + ' (' + esc(x.family) + ')' + (x.message ? ': \u201c' + esc(x.message.slice(0, 120)) + '\u201d' : ''); }).join(' · ') + '. Read what they wrote and reply if needed.</p>';
       if (X.length) h += '<p class="tsum" style="margin:10px 0 4px"><b>In the wrong sequence</b>: families AMA already knows who are getting GHL’s "not booked" texts after using the enquiry form.</p>' + X.map(function (x) {
         return '<div class="box" style="margin:6px 0;border-left:5px solid #B3261E"><b>' + esc(x.name) + '</b> <span class="chip">' + esc(x.family || 'said no to marketing') + '</span><p class="tsum" style="margin:4px 0">' + esc(x.phone) + ' · enquired ' + esc(String(x.at).slice(0, 10)) + '</p>' + (x.message ? '<p style="margin:4px 0">“' + esc(x.message) + '”</p>' : '') +
           '<div class="chips"><button type="button" class="chip" data-wds="' + esc(x.cid) + '">Stop the not-booked texts</button></div></div>'; }).join('');
