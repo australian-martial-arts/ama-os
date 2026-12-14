@@ -52,13 +52,15 @@ For each conversation, the last messages are given oldest first (IN = from the f
 Decide if AMA owes a response. Output ONLY a JSON array, one object per conversation, same order:
 {"id": the id, "needs": "reply" | "action" | "none", "kind": one of "question", "booking", "cancel", "hold", "payment", "complaint", "opt-out", "not interested", "thanks", "grading", "other",
  "why": one short line for staff, "action": what staff should do (e.g. "Mark the enquiry as not interested and stop the follow-up texts"), "reply": a short suggested reply in AMA's warm plain Australian voice, no emoji, signed "AMA", or "" when no reply is needed}
+The LATEST line is the newest message in full; earlier lines may say "text not shown" for emails.
+"none" also for out-of-office and automatic replies, newsletters, adverts and other bulk email sent to AMA, delivery or system notices, and anything not from a family or a person who wants something from AMA.
 "none" only when nothing is owed: a thank-you or "ok" closing a finished conversation, or an automatic message. A "No", "STOP" or "not interested" after an automated AMA follow-up is "action" (stop messaging them, record it), with a brief courteous reply only if it fits. Cancellations, holds, payments, complaints and questions always need a person. Never invent prices, dates or policies in a reply; say someone will confirm.`;
 
 /** Check 1: conversations waiting on us. */
 async function waiting() {
   const r = await ghl("/conversations/search", { locationId: LOC, limit: 100, sortBy: "last_message_date", sort: "desc", lastMessageDirection: "inbound" }) as { conversations?: Row[] };
   const now = Date.now(), cs = (r.conversations ?? []).filter((c) => { const t = Number(c.lastMessageDate) || 0; return t > now - 14 * 864e5 && t < now - 15 * 60000 && s(c.lastMessageDirection || "inbound") === "inbound"; });
-  const prev = ((await sql`select data from ama_os.cache where key = 'wd_triage'`)[0]?.data ?? {}) as Record<string, Row>, out: Row[] = [], todo: Row[] = [];
+  const prev = ((await sql`select data from ama_os.cache where key = 'wd_triage2'`)[0]?.data ?? {}) as Record<string, Row>, out: Row[] = [], todo: Row[] = [];
   for (const c of cs.slice(0, 80)) {
     const id = s(c.id), at = Number(c.lastMessageDate) || 0, fam = await who(c.phone, c.email);
     if (fam === "staff") continue;
@@ -70,7 +72,8 @@ async function waiting() {
   for (let i = 0; i < todo.length; i += 10) {
     const chunk = todo.slice(i, i + 10);
     const convo = await Promise.all(chunk.map(async (it) => { try { const m = await ghl("/conversations/" + it.id + "/messages", { limit: 8 }) as { messages?: { messages?: Row[] } };
-      return (m.messages?.messages ?? []).slice(0, 8).reverse().map((x) => (s(x.direction) === "inbound" ? "IN" : (x.source === "workflow" || x.source === "bulk_actions" || x.userId == null) ? "AUTO" : "OUT") + ": " + s(x.body).replace(/\s+/g, " ").slice(0, 300)).join("\n"); } catch (_) { return "IN: " + s(it.last); } }));
+      const L = (m.messages?.messages ?? []).slice(0, 8).reverse().map((x) => (s(x.direction) === "inbound" ? "IN" : (x.source === "workflow" || x.source === "bulk_actions" || x.userId == null) ? "AUTO" : "OUT") + ": " + (s(x.body).replace(/\s+/g, " ").slice(0, 300) || "(" + s(x.messageType).replace("TYPE_", "").toLowerCase() + ", text not shown)"));
+      L.push("LATEST, IN: " + s(it.last).replace(/\s+/g, " ").slice(0, 400)); return L.join("\n"); } catch (_) { return "LATEST, IN: " + s(it.last); } })); // emails often show no text in the message list: the latest one comes from the conversation itself
     try {
       const txt = await claude(TRIAGE, chunk.map((it, k) => `### id ${it.id} (${it.type}${it.family ? ", AMA record: " + it.family : ""})\n${convo[k]}`).join("\n\n"));
       const a = txt.indexOf("["), z = txt.lastIndexOf("]"), arr = JSON.parse(txt.slice(a, z + 1)) as Row[];
@@ -78,7 +81,7 @@ async function waiting() {
     } catch (e) { for (const it of chunk) if (!it.needs) Object.assign(it, { needs: "reply", why: "Not checked by Claude yet (" + String((e as Error).message ?? e).slice(0, 60) + ")" }); }
   }
   const keep: Record<string, Row> = {}; for (const it of out) if (it.needs) keep[s(it.id)] = { at: it.at, needs: it.needs, kind: it.kind, why: it.why, action: it.action, reply: it.reply };
-  await sql`insert into ama_os.cache (key, data, at) values ('wd_triage', ${sql.json(keep as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`;
+  await sql`insert into ama_os.cache (key, data, at) values ('wd_triage2', ${sql.json(keep as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`;
   return out.filter((x) => x.needs !== "none");
 }
 
@@ -121,11 +124,11 @@ export async function watchStop(me: { name: string }, cid: string) {
 }
 /** Mark a waiting conversation as dealt with (it drops off until a new message comes in). */
 export async function watchDone(me: { name: string }, id: string) {
-  const k = ((await sql`select data from ama_os.cache where key = 'wd_triage'`)[0]?.data ?? {}) as Record<string, Row>;
+  const k = ((await sql`select data from ama_os.cache where key = 'wd_triage2'`)[0]?.data ?? {}) as Record<string, Row>;
   if (k[id]) k[id].needs = "none"; else k[id] = { at: 0, needs: "none" };
   const d = (await sql`select data from ama_os.cache where key = 'watchdog'`)[0]?.data as Row | undefined;
   const at = Number(((d?.waiting ?? []) as Row[]).find((x) => x.id === id)?.at) || 0; k[id].at = at;
-  await sql`insert into ama_os.cache (key, data, at) values ('wd_triage', ${sql.json(k as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`;
+  await sql`insert into ama_os.cache (key, data, at) values ('wd_triage2', ${sql.json(k as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`;
   if (d) { d.waiting = ((d.waiting ?? []) as Row[]).filter((x) => x.id !== id); await sql`update ama_os.cache set data = ${sql.json(d as never)} where key = 'watchdog'`; }
   await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${""}, ${"staff"}, ${"watchdog: dealt with"}, ${sql.json({ id } as never)})`;
   return { ok: true };
