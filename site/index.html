@@ -4554,7 +4554,9 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
       if (!SWR.READ[kind] || !SWR.plain(b)) { if (kind && !SWR.LOOK[kind] && !SWR.READ[kind]) SWR.stale(); return hubAct(b, true); }
       var k = SWR.keyOf(b), hit = b.fresh ? null : SWR.get(k), age = hit ? Date.now() - hit.t : Infinity;
       var net = function () { return hubAct(b, true).then(function (r) { if (r && r.ok) { var changed = hit && SWR.strip(r) !== SWR.strip(hit.d); SWR.put(k, r); if (changed) SWR.redraw(); } return r; }); };
-      if (!hit || age > SWR.MAXAGE) return net();
+      // 15 Dec 2026 (Mark: "it should be instant"): nothing on this device yet, so take the server's copy from today at once (if it has one)
+      // and fetch the latest quietly behind it
+      if (!hit || age > SWR.MAXAGE) return api('amaos-dash', { act: 'hub', body: b }).then(function (r) { if (r && r.ok && r.cachedAt) { hit = { t: Date.now(), d: r }; net().catch(function () {}); return r; } if (r && r.ok) SWR.put(k, r); return r; });
       if (age > SWR.QUIET) net().catch(function () {});
       return Promise.resolve(JSON.parse(JSON.stringify(hit.d)));
     };

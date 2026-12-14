@@ -1024,6 +1024,10 @@ Deno.serve(async (req) => {
       if (WARM_KINDS.has(kind) && Object.keys(body).length === 1) {
         warmKey = "warm:" + me.first + ":" + kind;
         if ((b as { warm?: boolean }).warm) { const hit = await sql`select data from ama_os.cache where key = ${warmKey} and at > now() - interval '10 minutes'`; if (hit.length) { warmKey = ""; return json(hit[0].data); } }
+        // 15 Dec 2026 (Mark: "it should be instant"): a first open with no copy on the device gets this person's last copy from today at once
+        // (marked cachedAt); the page then asks again with fresh: true and redraws if anything changed
+        else if (!fresh) { const hit = await sql`select data, at from ama_os.cache where key = ${warmKey} and at > now() - interval '12 hours' and (at at time zone 'Australia/Sydney')::date = (now() at time zone 'Australia/Sydney')::date`;
+          if (hit.length) { warmKey = ""; return json({ ...(hit[0].data as Record<string, unknown>), cachedAt: new Date(hit[0].at as string).toISOString() }); } }
       } else if (kind && !HUB_LOOKUP_KINDS.has(kind) && !(READ_KINDS.has(kind) && (!body.act || ["list", "me", "mine", "cal", "queue", "get", "cfg", "day"].includes(String(body.act)))) && !(HUB_LOOKUP[kind] ?? []).includes(String(body.act)))
         await sql`delete from ama_os.cache where key like ${"warm:" + me.first + ":%"}`.catch(() => {}); // a change: this person's kept answers may be out of date
       // 1 Dec 2026 (Mark): single screens opened to more people before the rest of AMA OS (the hub still checks their permissions)
