@@ -78,7 +78,7 @@ function campDays() {
 export async function campHub(me: Me, b: Row) {
   const first = me.name.toLowerCase().split(" ")[0], noMoney = ["laurie", "phu"].includes(first);
   const [rows, staffRows, appr, log, people] = await Promise.all([tab("Camp bookings", "Booking ID"), tab("Camp staff", "Emp ID"), tab("Camp roster", "Emp ID"), tab("Camp roster log", "At"), depMeta().then((m) => m.people)]);
-  if (!appr.length && !log.length) throw new Error("the Camp roster tabs haven't come from the hub yet");
+  if (!appr.length && !log.length && !b._dev) throw new Error("the Camp roster tabs haven't come from the hub yet");
   const days = campDays(), showTest = !CAMP.live || !!b.test;
   const avail: Record<string, string[]> = {}; for (const r of staffRows) (avail[day10(r["Day"])] ??= []).push(s(r["Name"]));
   const byDay: Record<string, Row[]> = {}; for (const d of days) byDay[s(d.date)] = [];
@@ -163,19 +163,20 @@ function diff(a: unknown, b: unknown, path: string, out: string[], strip: Set<st
 export function compare(os: unknown, hub: unknown, strip: string[] = []) { const out: string[] = []; diff(os, hub, "", out, new Set(strip)); return out; }
 
 /** Runs every check as Mark (the hub as Mark at the same moment). A kind goes live once a check matches; a later mismatch takes it off again. */
-export async function w3Check(hubAs: (b: Row) => Promise<Row>, me: Me, only?: string) {
+export async function w3Check(hubAs: (b: Row) => Promise<Row>, me: Me, only?: string, dev = false) { // dev: a trial run that ignores freshness and doesn't change what is live
   const log: string[] = [];
   for (const [kind, e] of Object.entries(W3)) {
     if (only && only !== kind) continue;
     let same = true; const diffs: string[] = [];
-    if (!(await freshOk(e.fresh))) { same = false; diffs.push("waiting: the hub doesn't send " + (e.fresh ?? []).join(", ") + " every few minutes yet"); }
+    if (!dev && !(await freshOk(e.fresh))) { same = false; diffs.push("waiting: the hub doesn't send " + (e.fresh ?? []).join(", ") + " every few minutes yet"); }
     else for (const b of e.checks) {
       try {
-        const [os, hub] = await Promise.all([e.run(me, b), hubAs(b)]);
+        const [os, hub] = await Promise.all([e.run(me, dev ? { ...b, _dev: true } : b), hubAs(b)]);
         if (!hub || (hub as Row).ok === false) { same = false; diffs.push("hub answered " + s((hub as Row)?.error).slice(0, 80)); continue; }
         const d = compare(os, hub, e.strip); if (d.length) { same = false; diffs.push(...d.map((x) => JSON.stringify(b).slice(0, 60) + " " + x)); }
       } catch (err) { same = false; diffs.push("native failed: " + String((err as Error).message ?? err).slice(0, 160)); }
     }
+    if (dev) { log.push(kind + " (trial): " + (same ? "same" : diffs.slice(0, 12).join(" ; "))); continue; }
     await sql`insert into ama_os.cache (key, data, at) values (${"w3chk:" + kind}, ${sql.json({ same, diffs: diffs.slice(0, 25), at: Date.now() } as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`;
     log.push(kind + ": " + (same ? "same" : diffs.length + " differences"));
   }
