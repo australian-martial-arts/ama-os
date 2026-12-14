@@ -4214,6 +4214,28 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
         b.innerHTML = '<b>Email</b><span>' + (j.waiting ? j.waiting + ' waiting for a reply' + (j.oldestHours ? ' (oldest ' + j.oldestHours + ' working hours)' : '') : '') + (j.waiting && j.mine ? ' · ' : '') + (j.mine ? j.mine + ' you\u2019re handling' : '') + '</span><button type="button" class="btn" style="width:auto;padding:8px 16px">Open</button>';
         b.querySelector('button').onclick = function () { if (window.AMA_EMAIL) window.AMA_EMAIL.queue(j.waiting ? 'waiting' : 'mine'); osOpen('email'); };
         var h2 = el.querySelector('.chips'); if (h2 && h2.parentNode === el) h2.insertAdjacentElement('afterend', b); else el.insertBefore(b, el.firstChild); }).catch(function () {}); }
+    /* 14 Dec 2026 (Mark: "guide each team member in My Day on what they should prioritise"): the My Day coach. Claude's 3 to 5
+       priorities for this person, from their list, their numbers, their one-on-one and the Playbook. Preview on Mark's and Tate's logins. */
+    function dayCoach(el, groups, all, fresh) {
+      if (!/^(mark|tate)\b/i.test(String((ME && ME.name) || ''))) return;
+      if (!window.AMA_PB && !dayCoach.pbTry) { dayCoach.pbTry = 1; var sc = document.createElement('script'); sc.src = 'playbook.js?v=1'; sc.onload = sc.onerror = function () { dayCoach(el, groups, all, fresh); }; document.head.appendChild(sc); return; }
+      var work = groups.map(function (g) { return { label: g.label, items: g.items.map(function (it) { return { ref: 'i' + all.indexOf(it), area: it.area, stage: it.stage, who: it.who, why: it.why, due: it.due }; }) }; });
+      var pb = []; try { Object.keys(window.AMA_PB || {}).forEach(function (k) { (window.AMA_PB[k] || []).forEach(function (x) { pb.push({ t: x.t, who: x.who, when: x.when }); }); }); } catch (e) {}
+      var b = el.querySelector('#dayCoach'); if (!b) { b = document.createElement('div'); b.id = 'dayCoach'; b.className = 'box'; b.style.cssText = 'margin:12px 0;border-left:5px solid var(--ok,#0B6A35)';
+        var c0 = el.querySelector('.chips'); if (c0 && c0.parentNode === el) c0.insertAdjacentElement('afterend', b); else el.insertBefore(b, el.firstChild); }
+      if (!b.innerHTML || fresh) b.innerHTML = '<b>Your priorities</b><p class="note" style="margin:6px 0 0">Working out what matters most today…</p>';
+      api('amaos-dash', { act: 'coach', work: work, pb: pb, fresh: !!fresh }).then(function (j) { if (!b.isConnected) return;
+        if (!j || j.off) { b.remove(); return; }
+        if (!j.ok) { b.innerHTML = '<b>Your priorities</b><p class="note">' + esc(j.error || 'Not available just now.') + '</p>'; return; }
+        b.innerHTML = '<div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><b>Your priorities</b><button type="button" class="link" id="coachRf">Refresh</button></div>' +
+          (j.focus ? '<p style="margin:6px 0 8px">' + esc(j.focus) + '</p>' : '') +
+          '<ol style="margin:0;padding-left:20px">' + j.items.map(function (x, n) { return '<li style="margin:0 0 8px"><b>' + esc(x.title) + '</b>' + (x.ref ? ' <button type="button" class="chip" data-cref="' + esc(x.ref) + '">Open</button>' : '') + '<div class="note">' + esc(x.why) + '</div></li>'; }).join('') + '</ol>' +
+          (j.grow ? '<p class="note" style="margin:6px 0 0"><b>Grow today:</b> ' + esc(j.grow) + '</p>' : '') +
+          '<p class="tsum" style="margin:8px 0 0">From your list, what you\u2019ve done, your last one-on-one and the Playbook. Updated ' + esc(new Date(j.at).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' })) + '.</p>';
+        Array.prototype.forEach.call(b.querySelectorAll('[data-cref]'), function (q) { q.onclick = function () { var it = all[+q.dataset.cref.slice(1)]; if (!it) return; if (it.approval) return go('approvals'); openHref(it.href); }; });
+        var rf = b.querySelector('#coachRf'); if (rf) rf.onclick = function () { dayCoach(el, groups, all, true); };
+      }).catch(function () { if (b.isConnected) b.innerHTML = '<b>Your priorities</b><p class="note">Not available just now.</p>'; });
+    }
     function dayDraw(j) { var el = $('tabDay');
         if (!j || !j.ok) { el.innerHTML = '<h2 class="sec">My Day</h2><p class="msg err">' + esc((j && j.error) || 'Could not load.') + '</p>'; return; }
         var groups = (j.groups || []).filter(function (g) { return g.items && g.items.length; }), all = [];
@@ -4226,7 +4248,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
               '<b>' + esc(it.who || '') + '</b>' + (it.why ? '<p style="margin:4px 0">' + esc(it.why) + '</p>' : '') + '<p class="tsum" style="margin:4px 0 8px">' + esc(it.due || '') + '</p>' +
               '<div class="chips"><button type="button" class="btn dgo" style="width:auto;padding:9px 16px">' + esc(it.approval ? 'Decide' : it.verb || 'Open') + '</button><button type="button" class="chip dtick">' + (it.partyId ? 'Contacted' : 'Done for today') + '</button></div></div>'; });
         });
-        el.innerHTML = h; dayEmail(el);
+        el.innerHTML = h; dayEmail(el); dayCoach(el, groups, all, false);
         if ($('dayAp')) $('dayAp').onclick = function () { go('approvals'); };
         $('dayRf').onclick = function () { loadDay(true); };
         Array.prototype.forEach.call(el.querySelectorAll('.dayit'), function (c) {
