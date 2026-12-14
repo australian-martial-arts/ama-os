@@ -243,7 +243,7 @@ export async function fmTick(budgetMs = 90000) {
         x.st = await gmailSendHtml(x.email, subjOf(j, x), e.html, e.text, e.unsub).catch((err) => "failed - " + String(err).slice(0, 80));
         if (/quota|rate limit|too many/i.test(x.st)) { x.st = ""; day.n--; } else n++; }));
       await saveDay();
-      if (n % 40 < 4) await sql`update ama_os.cache set data = ${sql.json(j as never)} where key = ${r.key}`;
+      await sql`update ama_os.cache set data = ${sql.json(j as never)} where key = ${r.key}`; // saved after every pair, so a restart never sends to the same family twice
     }
     if (j.ab && !j.ab.winner && !j.items.some((x) => !x.w && !x.st)) j.ab.at ??= Date.now();
     if (!j.items.some((x) => !x.st)) j.done = true;
