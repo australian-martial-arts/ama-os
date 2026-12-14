@@ -9,33 +9,61 @@
      who is staying for the second class and who is going home (from EFC: here in the first class, booked or here in the second). Turns amber
      5 minutes before the first class ends. Signs in with a staff member's own mobile and AMA OS PIN, or a 6-digit code from AMA OS
      (Classes > Check-in tablets). Either way it becomes a connected device that a manager can disconnect there. -->
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <script src="/config.js"></script>
 <style>
-  :root{--bg:#14181d;--card:#1d2229;--line:#2c333c;--ink:#f2f5f8;--sub:#a7b1bd;--faint:#76808c;--blue:#3d7bd9;--amber:#e0a400}
-  *{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
-  header{display:flex;align-items:center;gap:10px;padding:14px 16px calc(14px);padding-top:max(14px,env(safe-area-inset-top));background:#10233f;position:sticky;top:0;z-index:2}
-  header h1{font-size:17px;margin:0;flex:1} header button{background:none;border:1px solid #47607f;color:#cfe0ff;border-radius:8px;padding:6px 10px;font-size:13px}
-  main{max-width:760px;margin:0 auto;padding:14px 14px 60px}
-  .chips{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px} .chip{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:7px 14px;font-size:14px}
-  .chip.on{background:var(--blue);border-color:var(--blue);color:#fff}
-  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin:0 0 14px}
-  .card.now{border-color:var(--blue)} .card.hot{border-color:var(--amber);box-shadow:0 0 0 2px var(--amber) inset}
-  .card h2{font-size:18px;margin:0 0 2px} .card .when{color:var(--sub);font-size:14px;margin:0 0 10px}
-  .tag{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;border-radius:999px;padding:2px 8px;margin-left:6px;vertical-align:middle}
-  .tag.now{background:#163a25;color:#7fd6a2} .tag.hot{background:#3a3112;color:#ffd77a}
-  .cols{display:grid;grid-template-columns:1fr 1fr;gap:10px} @media(max-width:520px){.cols{grid-template-columns:1fr}}
-  .col{border-radius:12px;padding:10px 12px} .col h3{margin:0 0 6px;font-size:15px} .col ul{margin:0;padding:0;list-style:none} .col li{padding:3px 0;font-size:16px}
-  .stay{background:#152a1f} .stay h3{color:#7fd6a2} .go{background:#2a1c15} .go h3{color:#ffb48a}
-  .more{color:var(--sub);font-size:14px;margin:10px 0 0} .note{color:var(--sub)} .err{color:#ff9f8a;min-height:1.2em}
-  .sign{max-width:420px;margin:30px auto;text-align:center} .sign h2{margin:0 0 6px} .sign p{color:var(--sub)}
-  .sign input,.sign select{width:100%;background:var(--card);border:1.5px solid var(--line);border-radius:12px;color:var(--ink);padding:12px 14px;font-size:18px;margin:6px 0}
-  .sign .code{letter-spacing:.4em;text-align:center;font-size:26px}
-  .big{width:100%;background:var(--blue);color:#fff;border:0;border-radius:12px;padding:14px;font-size:18px;font-weight:600;margin-top:8px} .big:disabled{opacity:.5}
-  .tabs{display:flex;gap:6px;justify-content:center;margin:14px 0}
+  /* 13 Dec 2026 (Tate): AMA OS look (green, gold, Inter); light, or dark when the phone is */
+  :root{--bg:#f3f5f4;--panel:#fff;--panel2:#f7f9f8;--line:#e1e7e3;--ink:#15241b;--ink2:#4d5f54;--ink3:#77897e;--green:#1B7A3D;--green2:#14592d;--gold:#ffd200;
+    --stay:#e8f5ec;--stayInk:#14592d;--go:#fff3e6;--goInk:#9a4a00;--err:#c0392b;color-scheme:light}
+  @media (prefers-color-scheme:dark){:root{--bg:#0d1511;--panel:#131d17;--panel2:#16211a;--line:#24332a;--ink:#e8efe9;--ink2:#b6c4bb;--ink3:#8a9c91;
+    --stay:#14281b;--stayInk:#8fe0ab;--go:#2a1c10;--goInk:#ffbf80;--err:#ff8f7a;color-scheme:dark}}
+  *{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+  header{background:var(--green);color:#fff;padding:max(12px,env(safe-area-inset-top)) 16px 12px;position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:8px}
+  header .t{flex:1 1 0;min-width:0} header .t b{display:block;font-size:17px;font-weight:800;line-height:1.2} header .t small{opacity:.8;font-size:13px;white-space:nowrap}
+  header select{appearance:none;-webkit-appearance:none;background:rgba(255,255,255,.16);color:#fff;border:0;border-radius:999px;padding:7px 28px 7px 12px;font:600 14px Inter,sans-serif;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='white' stroke-width='2' fill='none'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center}
+  header select option{color:#000} header .out{background:none;border:0;color:#fff;opacity:.8;font:500 13px Inter,sans-serif;padding:6px}
+  main{max-width:820px;margin:0 auto;padding:14px 14px 60px}
+  .hero{background:var(--panel);border:1px solid var(--line);border-radius:22px;overflow:hidden;margin:0 0 14px;box-shadow:0 6px 24px rgba(0,0,0,.06)}
+  .hero.hot{border-color:var(--gold);box-shadow:0 0 0 3px var(--gold),0 6px 24px rgba(0,0,0,.08)}
+  .hh{display:flex;align-items:center;gap:14px;padding:16px 18px 12px}
+  .clock{flex:none;width:74px;height:74px;border-radius:50%;display:grid;place-items:center;text-align:center;background:var(--panel2);border:1px solid var(--line)}
+  .clock b{display:block;font-size:26px;font-weight:800;line-height:1} .clock small{font-size:11px;color:var(--ink3);font-weight:600;text-transform:uppercase;letter-spacing:.06em}
+  .hero.hot .clock{background:var(--gold);border-color:var(--gold);color:#3a2f00} .hero.hot .clock small{color:#5c4a00}
+  .hh h2{margin:0;font-size:20px;font-weight:800;line-height:1.2} .hh p{margin:2px 0 0;color:var(--ink3);font-size:14px}
+  .bar{position:relative;height:8px;background:var(--panel2);margin:0 18px 14px;border-radius:999px;overflow:hidden;display:flex}
+  .bar i{display:block;height:100%} .bar .a{background:var(--green)} .bar .rest{flex:1}
+  .ticks{display:flex;justify-content:space-between;margin:-8px 18px 12px;color:var(--ink3);font-size:12px;font-weight:600}
+  .cols{display:grid;grid-template-columns:1fr 1fr;gap:0;border-top:1px solid var(--line)} @media(max-width:560px){.cols{grid-template-columns:1fr}}
+  .col{padding:14px 18px 16px} .col + .col{border-left:1px solid var(--line)} @media(max-width:560px){.col + .col{border-left:0;border-top:1px solid var(--line)}}
+  .col h3{display:flex;align-items:baseline;gap:8px;margin:0 0 10px;font-size:13px;text-transform:uppercase;letter-spacing:.08em}
+  .col h3 b{font-size:32px;letter-spacing:0;line-height:1} .stay h3{color:var(--stayInk)} .go h3{color:var(--goInk)}
+  .kids{display:flex;flex-wrap:wrap;gap:8px}
+  .kid{display:flex;align-items:center;gap:8px;border-radius:999px;padding:5px 12px 5px 5px;font-weight:600;font-size:16px}
+  .stay .kid{background:var(--stay)} .go .kid{background:var(--go)}
+  .kid i{font-style:normal;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:800;color:#fff}
+  .stay .kid i{background:var(--green)} .go .kid i{background:#d9822b}
+  .none{color:var(--ink3);margin:0}
+  .extra{border-top:1px solid var(--line);padding:10px 18px 14px;color:var(--ink2);font-size:14px} .extra b{color:var(--ink)}
+  .sec{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--ink3);margin:20px 4px 8px;font-weight:700}
+  .row{display:flex;align-items:center;gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:0 0 8px}
+  @media (max-width:480px){.row .n{display:none}} .row .tm,.row .pill{flex:none} .row .tm{font-weight:800;white-space:nowrap} .row .n{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--ink2);font-size:14px;white-space:nowrap} .pill{border-radius:999px;padding:3px 10px;font-size:13px;font-weight:700;white-space:nowrap}
+  .pill.s{background:var(--stay);color:var(--stayInk)} .pill.g{background:var(--go);color:var(--goInk)}
+  .empty{background:var(--panel);border:1px dashed var(--line);border-radius:18px;padding:34px 20px;text-align:center;color:var(--ink2)} .empty b{display:block;color:var(--ink);font-size:18px;margin-bottom:4px}
+  .foot{color:var(--ink3);font-size:13px;text-align:center;margin:18px 0 0} .err{color:var(--err);font-size:14px;margin:0 0 10px}
+  .sign{max-width:420px;margin:20px auto} .card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:20px;box-shadow:0 6px 24px rgba(0,0,0,.06)}
+  .sign h2{margin:0 0 4px;font-size:22px;font-weight:800} .sign p{color:var(--ink2);margin:0 0 12px}
+  .seg{display:flex;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:4px;margin:0 0 12px} .seg button{flex:1;border:0;background:none;border-radius:9px;padding:9px;font:600 14px Inter,sans-serif;color:var(--ink2)}
+  .seg button.on{background:var(--panel);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+  .sign input,.sign select{width:100%;border:1.5px solid var(--line);background:var(--panel);color:var(--ink);border-radius:12px;padding:13px 14px;font:16px Inter,sans-serif;margin:4px 0}
+  .sign .code{letter-spacing:.35em;text-align:center;font-size:24px;font-weight:700}
+  .big{width:100%;border:0;border-radius:14px;background:var(--green);color:#fff;font:700 17px Inter,sans-serif;padding:15px;margin-top:8px} .big:disabled{opacity:.5} .or{text-align:center;color:var(--ink3);font-size:13px;margin:4px 0 10px}
+  .sign .err{min-height:1.3em;margin:8px 0 0}
 </style>
 </head>
 <body>
-<header><h1 id="title">Little Dragons double class</h1><button id="out" hidden>Sign out</button></header>
+<header><div class="t"><b>Little Dragons double class</b><small id="sub">Who is staying, who is going home</small></div><select id="sch" hidden></select><button class="out" id="out" hidden>Sign out</button></header>
 <main id="main"></main>
 <script>
 'use strict';
@@ -45,67 +73,97 @@
   const $ = (id) => document.getElementById(id), esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const t12 = (hhmm) => { const [h, m] = String(hhmm || '').split(':').map(Number); if (isNaN(h)) return ''; return ((h % 12) || 12) + ':' + String(m || 0).padStart(2, '0') + (h < 12 ? 'am' : 'pm'); };
   const mm = (t) => { const [h, m] = String(t || '').split(':').map(Number); return (h || 0) * 60 + (m || 0); };
-  let device = localStorage.getItem(KEY) || '', school = localStorage.getItem(SK) || '', mode = 'pin', timer = 0, D = null;
+  const ini = (n) => String(n || '?').trim().split(/\s+/).slice(0, 2).map((x) => x[0] || '').join('').toUpperCase();
+  const short = (n) => { const p = String(n || '').trim().split(/\s+/); return p.length > 1 ? p[0] + ' ' + p[p.length - 1][0] + '.' : p[0]; };
+  let device = localStorage.getItem(KEY) || '', school = localStorage.getItem(SK) || '', mode = 'pin', timer = 0, D = null, at = 0;
+  const session = () => { try { const ref = new URL(CFG.supabaseUrl).hostname.split('.')[0], j = JSON.parse(localStorage.getItem('sb-' + ref + '-auth-token') || 'null');
+    return j && j.access_token && j.expires_at * 1000 > Date.now() + 30000 ? { token: j.access_token, name: (j.user && j.user.user_metadata && j.user.user_metadata.name) || (j.user && j.user.email) || '' } : null; } catch (e) { return null; } };
+  async function osLogin(sch) { // already signed in to AMA OS in this browser: use that (read only, never renewed here)
+    const ss = session(); if (!ss) return { ok: false };
+    const r = await fetch(URL_, { method: 'POST', signal: AbortSignal.timeout ? AbortSignal.timeout(20000) : undefined, headers: { 'content-type': 'application/json', apikey: CFG.supabaseAnonKey || '', Authorization: 'Bearer ' + ss.token }, body: JSON.stringify({ act: 'oslogin', school: sch }) });
+    const j = await r.json().catch(() => ({ ok: false }));
+    if (j.ok) { device = j.token; localStorage.setItem(KEY, device); school = j.school; localStorage.setItem(SK, school); localStorage.removeItem('amaDoubleNoAuto'); }
+    return j;
+  }
   async function call(body) {
-    const r = await fetch(URL_, { method: 'POST', headers: { 'content-type': 'application/json', apikey: CFG.supabaseAnonKey || '', Authorization: 'Bearer ' + (CFG.supabaseAnonKey || '') }, body: JSON.stringify(Object.assign({ device }, body)) });
+    const r = await fetch(URL_, { method: 'POST', signal: AbortSignal.timeout ? AbortSignal.timeout(20000) : undefined, headers: { 'content-type': 'application/json', apikey: CFG.supabaseAnonKey || '', Authorization: 'Bearer ' + (CFG.supabaseAnonKey || '') }, body: JSON.stringify(Object.assign({ device }, body)) });
     const j = await r.json().catch(() => ({ ok: false, error: 'No answer just now. Try again.' }));
     if (j.unpaired) { signOut(); throw new Error(j.error || 'Signed out.'); }
     return j;
   }
-  function signOut() { device = ''; localStorage.removeItem(KEY); clearInterval(timer); signView(); }
-  $('out').onclick = () => { if (confirm('Sign out of this page on this phone?')) signOut(); };
+  function signOut() { device = ''; localStorage.removeItem(KEY); localStorage.setItem('amaDoubleNoAuto', '1'); clearInterval(timer); signView(); }
+  $('out').onclick = () => { if (confirm('Sign out of this page on this phone?')) { call({ act: 'bye' }).catch(() => {}); signOut(); } };
+  $('sch').onchange = () => { school = $('sch').value; localStorage.setItem(SK, school); D = null; $('main').innerHTML = '<p class="foot">Loading ' + esc(school) + '…</p>'; load(false); };
 
   function signView() {
-    $('out').hidden = true; $('title').textContent = 'Little Dragons double class';
-    $('main').innerHTML = '<div class="sign"><h2>Sign in</h2><p>See who is staying for the second Little Dragons class and who is going home.</p>' +
-      '<div class="tabs"><button class="chip' + (mode === 'pin' ? ' on' : '') + '" data-m="pin">Mobile and PIN</button><button class="chip' + (mode === 'code' ? ' on' : '') + '" data-m="code">Code</button></div>' +
+    $('out').hidden = true; $('sch').hidden = true; $('sub').textContent = 'Who is staying, who is going home';
+    $('main').innerHTML = '<div class="sign"><div class="card"><h2>Sign in</h2><p>See who is staying for the second Little Dragons class and who is going home, live from EFC.</p>' +
+      (session() ? '<button class="big" id="asOs" style="margin:0 0 6px">Continue as ' + esc(session().name || 'you') + '</button><p class="or">or</p>' : '') +
+      '<div class="seg"><button class="' + (mode === 'pin' ? 'on' : '') + '" data-m="pin">Mobile and PIN</button><button class="' + (mode === 'code' ? 'on' : '') + '" data-m="code">Code</button></div>' +
       (mode === 'pin' ? '<input id="mob" type="tel" inputmode="tel" autocomplete="username" placeholder="Your mobile"><input id="pin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="Your AMA OS PIN">' +
-        '<select id="sch">' + SCHOOLS.map((x) => '<option' + (x === school ? ' selected' : '') + '>' + x + '</option>').join('') + '</select>'
-        : '<p style="margin:4px 0">In AMA OS, open <b>Classes &rsaquo; Check-in tablets</b> and tap <b>Make a code</b> for your school.</p><input id="code" class="code" inputmode="numeric" maxlength="6" placeholder="000000">') +
-      '<p class="err" id="err"></p><button class="big" id="go">Sign in</button></div>';
+        '<select id="ss">' + SCHOOLS.map((x) => '<option' + (x === school ? ' selected' : '') + '>' + x + '</option>').join('') + '</select>'
+        : '<p style="margin:0 0 6px;font-size:14px">In AMA OS, open <b>Classes › Check-in tablets</b> and tap <b>Make a code</b> for your school.</p><input id="code" class="code" inputmode="numeric" maxlength="6" placeholder="000000">') +
+      '<p class="err" id="err"></p><button class="big" id="go">Sign in</button></div></div>';
+    if ($('asOs')) $('asOs').onclick = async () => { const b = $('asOs'); b.disabled = true; b.textContent = 'Signing in…';
+      try { const r = await osLogin(school || SCHOOLS[0]); if (r.ok) return mainView(true); $('err').textContent = r.error || 'Your AMA OS sign-in has run out. Open AMA OS, then come back.'; } catch (e) { $('err').textContent = 'No internet just now.'; }
+      b.disabled = false; b.textContent = 'Continue as ' + (session() ? session().name : 'you'); };
     document.querySelectorAll('[data-m]').forEach((b) => { b.onclick = () => { mode = b.dataset.m; signView(); }; });
     $('go').onclick = async () => {
-      const b = $('go'); b.disabled = true; $('err').textContent = mode === 'pin' ? 'Checking your PIN…' : '';
+      const b = $('go'); b.disabled = true; b.textContent = mode === 'pin' ? 'Checking your PIN…' : 'Signing in…'; $('err').textContent = '';
       try {
-        const r = mode === 'pin' ? await call({ act: 'pinlogin', mobile: $('mob').value, pin: $('pin').value, school: $('sch').value })
+        const r = mode === 'pin' ? await call({ act: 'pinlogin', mobile: $('mob').value, pin: $('pin').value, school: $('ss').value })
           : await call({ act: 'pair', code: $('code').value, name: 'Double class page' });
-        if (!r.ok) { $('err').textContent = r.error || 'That didn’t work.'; b.disabled = false; return; }
+        if (!r.ok) { $('err').textContent = r.error || 'That didn’t work.'; b.disabled = false; b.textContent = 'Sign in'; return; }
         device = r.token; localStorage.setItem(KEY, device); school = r.school; localStorage.setItem(SK, school); mainView(true);
-      } catch (e) { $('err').textContent = e instanceof TypeError ? 'No internet just now.' : e.message; b.disabled = false; }
+      } catch (e) { $('err').textContent = e instanceof TypeError ? 'No internet just now.' : e.message; b.disabled = false; b.textContent = 'Sign in'; }
     };
   }
 
   async function load(fresh) {
-    try { const r = await call({ act: 'lddouble', school, fresh: !!fresh }); if (r.ok) { D = r; school = r.school; localStorage.setItem(SK, school); } else D = { error: r.error || 'Could not load.' }; }
+    try { const r = await call({ act: 'lddouble', school, fresh: !!fresh }); if (r.ok) { D = r; at = Date.now(); school = r.school; localStorage.setItem(SK, school); } else D = { error: r.error || 'Could not load.' }; }
     catch (e) { if (!device) return; D = Object.assign({}, D || {}, { offline: true }); }
     draw();
   }
-  function mainView(fresh) { $('out').hidden = false; clearInterval(timer); timer = setInterval(() => { if (document.visibilityState === 'visible') load(true); }, 30000); $('main').innerHTML = '<p class="note">Loading…</p>'; load(fresh); }
+  function mainView(fresh) {
+    $('out').hidden = false; $('sch').hidden = false;
+    $('sch').innerHTML = SCHOOLS.map((x) => '<option' + (x === school ? ' selected' : '') + '>' + x + '</option>').join('');
+    clearInterval(timer); timer = setInterval(() => { if (document.visibilityState !== 'visible') return; if (Date.now() - at > 25000) load(true); else draw(); }, 5000);
+    $('main').innerHTML = '<p class="foot">Loading…</p>'; load(fresh);
+  }
   document.addEventListener('visibilitychange', () => { if (device && document.visibilityState === 'visible') load(true); });
 
+  const kids = (a) => a && a.length ? '<div class="kids">' + a.map((n) => '<span class="kid"><i>' + esc(ini(n)) + '</i>' + esc(short(n)) + '</span>').join('') + '</div>' : '<p class="none">No one</p>';
+  function hero(p, now) {
+    const s0 = mm(p.first.start), e0 = mm(p.first.end), e1 = mm(p.next.end || p.next.start), left = e0 - now, hot = now >= e0 - 5 && now <= e0 + 5;
+    const clock = now < s0 ? '<b>' + t12(p.first.start).replace(/(am|pm)$/, '') + '</b><small>starts</small>' : left > 0 ? '<b>' + left + '</b><small>min left</small>' : '<b>Now</b><small>swap</small>';
+    const pct = Math.max(0, Math.min(100, ((now - s0) / Math.max(1, e1 - s0)) * 100)), half = ((e0 - s0) / Math.max(1, e1 - s0)) * 100;
+    const head = now < s0 ? 'Starts at ' + t12(p.first.start) : left > 5 ? 'First class on now' : left > 0 ? 'Changeover in ' + left + ' min' : now <= e0 + 5 ? 'Changeover now' : 'Second class on now';
+    return '<section class="hero' + (hot ? ' hot' : '') + '"><div class="hh"><div class="clock">' + clock + '</div><div><h2>' + esc(head) + '</h2><p>' + esc(p.first.name) + ' · ' + t12(p.first.start) + ' then ' + t12(p.next.start) + ' (ends ' + t12(p.next.end) + ')</p></div></div>' +
+      '<div class="bar"><i class="a" style="width:' + pct.toFixed(1) + '%"></i><i class="rest"></i><i style="position:absolute;left:' + half.toFixed(1) + '%;top:0;bottom:0;width:2px;background:var(--gold)"></i></div>' +
+      '<div class="ticks"><span>' + t12(p.first.start) + '</span><span>' + t12(p.next.start) + '</span><span>' + t12(p.next.end) + '</span></div>' +
+      '<div class="cols"><div class="col stay"><h3><b>' + p.staying.length + '</b>Staying</h3>' + kids(p.staying) + '</div><div class="col go"><h3><b>' + p.going.length + '</b>Going home</h3>' + kids(p.going) + '</div></div>' +
+      (p.notHere.length || p.onlyNext.length ? '<div class="extra">' + (p.notHere.length ? '<div><b>Not here yet</b> (booked ' + t12(p.first.start) + '): ' + p.notHere.map((n) => esc(short(n))).join(', ') + '</div>' : '') +
+        (p.onlyNext.length ? '<div><b>Joining at ' + t12(p.next.start) + '</b>: ' + p.onlyNext.map((n) => esc(short(n))).join(', ') + '</div>' : '') + '</div>' : '') + '</section>';
+  }
   function draw() {
-    const d = D || {}, now = d.now ?? 0, list = (a) => a && a.length ? '<ul>' + a.map((n) => '<li>' + esc(n) + '</li>').join('') + '</ul>' : '<p class="note" style="margin:0">No one</p>';
-    $('title').textContent = 'Little Dragons double · ' + (d.school || school || '');
-    let h = '<div class="chips">' + SCHOOLS.map((x) => '<button class="chip' + (x === (d.school || school) ? ' on' : '') + '" data-s="' + x + '">' + x + '</button>').join('') + '</div>';
+    const d = D || {}, base = d.now ?? 0, now = base + Math.floor((Date.now() - (at || Date.now())) / 60000);
+    $('sub').textContent = (d.school || school || '') + (at ? ' · updated ' + new Date(at).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' }).replace(/\s/g, '').toLowerCase() : '');
+    let h = '';
     if (d.offline) h += '<p class="err">No internet just now. Showing the last list.</p>';
     if (d.error) h += '<p class="err">' + esc(d.error) + '</p>';
-    const pairs = (d.pairs || []).filter((p) => mm(p.next.end || p.next.start) + 10 > now);
-    if (!pairs.length) h += '<div class="card"><p class="note" style="margin:0">' + ((d.pairs || []).length ? 'Today’s Little Dragons double classes have finished.' : 'No Little Dragons double classes at ' + esc(d.school || school) + ' today.') + '</p></div>';
-    h += pairs.map((p) => {
-      const end = mm(p.first.end), on = now >= mm(p.first.start) && now < end, hot = now >= end - 5 && now <= end + 5;
-      return '<div class="card' + (hot ? ' hot' : on ? ' now' : '') + '"><h2>' + t12(p.first.start) + ' then ' + t12(p.next.start) + ' ' + esc(p.first.name) +
-        (hot ? '<span class="tag hot">' + (now < end ? 'Ends in ' + (end - now) + ' min' : 'Changeover') + '</span>' : on ? '<span class="tag now">On now</span>' : '') + '</h2>' +
-        '<p class="when">First class ' + t12(p.first.start) + '–' + t12(p.first.end) + ' · second class ' + t12(p.next.start) + '–' + t12(p.next.end) + '</p>' +
-        '<div class="cols"><div class="col stay"><h3>Staying (' + p.staying.length + ')</h3>' + list(p.staying) + '</div><div class="col go"><h3>Going home (' + p.going.length + ')</h3>' + list(p.going) + '</div></div>' +
-        (p.notHere.length ? '<p class="more">Booked for ' + t12(p.first.start) + ', not here yet: ' + p.notHere.map(esc).join(', ') + '</p>' : '') +
-        (p.onlyNext.length ? '<p class="more">Coming for ' + t12(p.next.start) + ' only: ' + p.onlyNext.map(esc).join(', ') + '</p>' : '') + '</div>';
-    }).join('');
-    h += '<p class="note" style="font-size:13px">From EFC: staying means checked in to the first class and booked or checked in for the second. Updates every 30 seconds.</p>';
+    const all = d.pairs || [], live = all.filter((p) => mm(p.next.end || p.next.start) + 10 > now), done = all.filter((p) => !live.includes(p));
+    if (!all.length) h += '<div class="empty"><b>No double classes today</b>There are no back-to-back Little Dragons classes at ' + esc(d.school || school) + ' today. Try another school at the top.</div>';
+    else if (!live.length) h += '<div class="empty"><b>All done for today</b>Today’s Little Dragons double classes at ' + esc(d.school || school) + ' have finished.</div>';
+    if (live.length) h += hero(live[0], now);
+    if (live.length > 1) h += '<p class="sec">Later today</p>' + live.slice(1).map((p) => '<div class="row"><span class="tm">' + t12(p.first.start) + ' → ' + t12(p.next.start) + '</span><span class="n">' + esc(p.first.name) + '</span><span class="pill s">' + p.staying.length + ' staying</span><span class="pill g">' + p.going.length + ' home</span></div>').join('');
+    if (done.length && live.length) h += '<p class="sec">Earlier today</p>' + done.map((p) => '<div class="row" style="opacity:.6"><span class="tm">' + t12(p.first.start) + ' → ' + t12(p.next.start) + '</span><span class="n">' + esc(p.first.name) + '</span><span class="pill s">' + p.staying.length + ' stayed</span></div>').join('');
+    h += '<p class="foot">From EFC. Staying: checked in to the first class and booked or checked in for the second. Updates every 30 seconds.</p>';
     $('main').innerHTML = h;
-    document.querySelectorAll('[data-s]').forEach((b) => { b.onclick = () => { school = b.dataset.s; localStorage.setItem(SK, school); $('main').insertAdjacentHTML('afterbegin', ''); load(false); }; });
   }
 
-  if (device) mainView(false); else signView();
+  if (device) mainView(false);
+  else if (session() && !localStorage.getItem('amaDoubleNoAuto')) { $('main').innerHTML = '<p class="foot">Signing you in with AMA OS…</p>'; osLogin(school || SCHOOLS[0]).then((r) => r.ok ? mainView(true) : signView(), () => signView()); }
+  else signView();
 })();
 </script>
 </body>

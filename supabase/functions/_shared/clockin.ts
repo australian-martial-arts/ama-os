@@ -309,6 +309,20 @@ export async function staffOnNow(school: string) {
   return [...ids].map((id) => nk(m.names[String(id)] ?? "").split(" ")[0]).filter(Boolean);
 }
 
+/** 13 Dec 2026 (Tate): Little Dragons teachers rostered at this school between two times today (for the double class alert): a shift at
+ *  this school that overlaps the classes, held by someone tagged Little Dragons in Replacements (or with "little dragon" in the shift note).
+ *  First names, like staffOnNow. */
+export async function ldRostered(school: string, from: number, to: number) {
+  const m = await meta(), d = await today(), U = new Map(m.units.map((u) => [u.id, u]));
+  const tagged = new Set((await sql`select deputy_id from ama_os.staff_types where 'ld' = any(types)`).map((r) => Number(r.deputy_id)));
+  const here = (sc: string) => !!sc && (sc.toLowerCase().includes(school.toLowerCase()) || school.toLowerCase().includes(sc.toLowerCase()));
+  const ids = new Set<number>();
+  for (const r of d.ro) { const u = U.get(Number(r.OperationalUnit)), e = Number(r.Employee); if (!e || !u || !here(u.school)) continue;
+    if (Number(r.StartTime) > to || Number(r.EndTime) < from) continue;
+    if (tagged.has(e) || /little dragon/i.test(s(r.Comment))) ids.add(e); }
+  return [...ids].map((id) => nk(m.names[String(id)] ?? "").split(" ")[0]).filter(Boolean);
+}
+
 // ---------------- 9 Dec 2026 (Tate): managers clock other staff in and out on the tablet ----------------
 // In the tablet's Staff menu (shared staff PIN) a manager sees who is rostered at this school today (and can find anyone else in Deputy),
 // taps a person, picks their own name and enters their own AMA OS PIN. Managers: Admin or Management data permission, the

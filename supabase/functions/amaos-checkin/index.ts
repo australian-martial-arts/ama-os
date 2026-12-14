@@ -21,7 +21,7 @@ import { classStar, famKey, famWallet, starsCfg, studentGame, voidClassStar, wee
 // 9 Dec 2026 (Tate): modelled on the EFC kiosk AMA uses now: a student can pre-check in to any of today's classes, up to
 // closeAfter minutes after it starts; a class marked "booking" (a grading, unless staff set it otherwise) says "Booking required"
 // at the kiosk and staff check those in. The rules are changed in AMA OS (Check-in tablets), kept on the settings row for '*'.
-const RULES_DEF = { closeAfter: 15, staffMinutes: 3, clearAfter: 20, idleAfter: 45, offlineHours: 2, offlineNames: true, newHere: true, clockAll: true, promoIn: false, clockApp: "deputy", ldPush: false }; // 9 Dec 2026 (Tate): every staff member can clock in on the tablets
+const RULES_DEF = { closeAfter: 15, staffMinutes: 3, clearAfter: 20, idleAfter: 45, offlineHours: 2, offlineNames: true, newHere: true, clockAll: true, promoIn: false, clockApp: "deputy", ldPush: true }; // 9 Dec 2026 (Tate): every staff member can clock in on the tablets
 type Rules = typeof RULES_DEF & { classes: Record<string, string> };
 const KINDS = ["open", "booking", "hidden"];
 const isGrading = (name: unknown) => /grading/i.test(s(name));
@@ -32,7 +32,7 @@ function cleanRules(x: unknown): Rules {
   return { closeAfter: between(r.closeAfter, 0, 120, RULES_DEF.closeAfter), staffMinutes: between(r.staffMinutes, 1, 30, RULES_DEF.staffMinutes),
     clearAfter: between(r.clearAfter, 5, 120, RULES_DEF.clearAfter), idleAfter: between(r.idleAfter, 15, 300, RULES_DEF.idleAfter),
     offlineHours: between(r.offlineHours, 0, 12, RULES_DEF.offlineHours), offlineNames: r.offlineNames === undefined ? RULES_DEF.offlineNames : !!r.offlineNames,
-    newHere: r.newHere === undefined ? RULES_DEF.newHere : !!r.newHere, clockAll: r.clockAll === undefined ? RULES_DEF.clockAll : !!r.clockAll, promoIn: !!r.promoIn, ldPush: !!r.ldPush, clockApp: s(r.clockApp) === "matside" ? "matside" : "deputy",
+    newHere: r.newHere === undefined ? RULES_DEF.newHere : !!r.newHere, clockAll: r.clockAll === undefined ? RULES_DEF.clockAll : !!r.clockAll, promoIn: !!r.promoIn, ldPush: r.ldPush === undefined ? RULES_DEF.ldPush : !!r.ldPush, clockApp: s(r.clockApp) === "matside" ? "matside" : "deputy",
     classes: Object.fromEntries(Object.entries(cls).map(([k, v]) => [classKey(k), s(v)]).filter(([k, v]) => k && KINDS.includes(v)).slice(0, 300)) };
 }
 const kindOf = (name: unknown, r: Rules) => r.classes[classKey(name)] ?? (isGrading(name) ? "booking" : "open");
@@ -134,12 +134,42 @@ async function promoClass(school: string, p: Promo, rules: Rules) { // their boo
 }
 const t12 = (hhmm: string) => { const [h, m] = hhmm.split(":").map(Number); return isNaN(h) ? hhmm : ((h % 12) || 12) + ":" + String(m || 0).padStart(2, "0") + (h < 12 ? "am" : "pm"); };
 
+/** 13 Dec 2026 (Tate): connect the tablet showing this QR nonce (it must be on screen and asking now) to a school. */
+async function linkTablet(n: string, schoolIn: unknown, nameIn: unknown, by: string, how: string) {
+  const school = SCHOOLS.find((x) => x === s(schoolIn)); if (!school) return { ok: false, error: "Choose the school." };
+  if (n.length < 24) return { ok: false, error: "That QR code isn't right. Scan it again." };
+  const h = await sha256("qr:" + n), w = await sql`select 1 from ama_os.cache where key = ${"ckqrw_" + h} and at > now() - interval '1 minute'`;
+  if (!w.length) return { ok: false, expired: true, error: "That QR code has expired. The tablet shows a new one: scan that." };
+  const token = newToken(), name = s(nameIn).trim().slice(0, 40) || "Tablet";
+  const d = await sql`insert into ama_os.checkin_devices (school, name, token_hash, created_by) values (${school}, ${name}, ${await sha256(token)}, ${by}) returning id`;
+  await sql`insert into ama_os.cache (key, data, at) values (${"ckqr_" + h}, ${sql.json({ token, school, name } as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`;
+  await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${by}, '', 'staff', ${"check-in tablet connected (QR, " + how + ")"}, ${sql.json({ school, name, device: d[0].id } as never)})`;
+  return { ok: true, school, name };
+}
+/** The staff member a mobile and AMA OS PIN belong to (amaos-pin checks it, with its lockouts), with their permissions. */
+async function pinWho(mobile: unknown, pin: unknown): Promise<{ ok: boolean; error?: string; name?: string; perms?: string[] }> {
+  const sec = Deno.env.get("AMAOS_PIN_SECRET") ?? ""; if (sec.length < 32) return { ok: false, error: "PIN sign-in isn't set up yet." };
+  const r = await fetch((Deno.env.get("SUPABASE_URL") ?? "") + "/functions/v1/amaos-pin", { method: "POST", headers: { "content-type": "application/json", "x-amaos-pin-secret": sec },
+    body: JSON.stringify({ kind: "login", mobile: s(mobile), pin: s(pin) }), signal: AbortSignal.timeout(35000) }).catch(() => null);
+  const j = r ? await r.json().catch(() => null) as { ok?: boolean; error?: string; name?: string } | null : null;
+  if (!j) return { ok: false, error: "The PIN check is having trouble. Try again." };
+  if (!j.ok) return { ok: false, error: j.error || "That mobile and PIN didn't match." };
+  const m9 = s(mobile).replace(/\D/g, "").slice(-9);
+  const st = await sql`select email, name from ama_os.staff where active and right(regexp_replace(coalesce(phone, ''), '\\D', '', 'g'), 9) = ${m9} limit 1`;
+  const perms = st.length ? (await sql`select perm from ama_os.permissions where lower(email) = lower(${s(st[0].email)})`).map((x) => s(x.perm)) : [];
+  return { ok: true, name: s(st[0]?.name || j.name), perms };
+}
 async function deviceOf(token: string) {
   if (!token || token.length < 20) return null;
   const r = await sql`select id, school, name from ama_os.checkin_devices where token_hash = ${await sha256(token)} and revoked_at is null`;
   if (!r.length) return null;
   await sql`update ama_os.checkin_devices set last_seen = now() where id = ${r[0].id} and (last_seen is null or last_seen < now() - interval '1 minute')`;
   return r[0] as { id: string; school: string; name: string };
+}
+// 13 Dec 2026: a tablet connected again retires the sign-in it had before, so old entries don't pile up in Check-in tablets
+async function retire(old: unknown, by: string) {
+  const t = s(old); if (t.length < 20) return;
+  await sql`update ama_os.checkin_devices set revoked_at = now(), revoked_by = ${by} where token_hash = ${await sha256(t)} and revoked_at is null`;
 }
 async function settingsOf(school: string) {
   // one staff PIN for every school (kept on the row for school '*'); EFC booking is still switched on school by school
@@ -211,6 +241,7 @@ Deno.serve(async (req) => {
       const token = newToken(), name = s(b.name).trim().slice(0, 40) || s(r[0].name) || "Tablet";
       const d = await sql`insert into ama_os.checkin_devices (school, name, token_hash, created_by) values (${r[0].school}, ${name}, ${await sha256(token)}, ${r[0].created_by}) returning id`;
       await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${s(r[0].created_by)}, '', 'staff', 'check-in tablet connected', ${sql.json({ school: r[0].school, name, device: d[0].id } as never)})`;
+      await retire(b.old, "Connected again");
       return json({ ok: true, token, school: r[0].school, name });
     }
 
@@ -218,30 +249,42 @@ Deno.serve(async (req) => {
     // OS scans it, picks the school (qrlink, below), and the tablet picks up its token here. A nonce works once, for 10 minutes.
     if (act === "qrpoll") {
       const n = s(b.nonce); if (n.length < 24) return json({ ok: false, error: "Bad request." }, 400);
-      const k = "ckqr_" + await sha256("qr:" + n), r = await sql`delete from ama_os.cache where key = ${k} and at > now() - interval '10 minutes' returning data`;
-      if (!r.length) return json({ ok: true, wait: true });
+      const h = await sha256("qr:" + n), k = "ckqr_" + h, r = await sql`delete from ama_os.cache where key = ${k} and at > now() - interval '10 minutes' returning data`;
+      if (!r.length) { // still waiting: say so, so the link page knows this QR is on a tablet right now
+        await sql`insert into ama_os.cache (key, data, at) values (${"ckqrw_" + h}, ${sql.json({} as never)}, now()) on conflict (key) do update set at = now()`; return json({ ok: true, wait: true }); }
+      await sql`delete from ama_os.cache where key = ${"ckqrw_" + h}`;
+      await retire(b.old, "Connected again");
       const d = r[0].data as { token: string; school: string; name: string }; return json({ ok: true, token: d.token, school: d.school, name: d.name });
     }
     // 13 Dec 2026 (Tate): the Little Dragons double class page (train-ama.com/double) signs in with a staff member's own mobile and PIN
     // (checked by amaos-pin, with its lockouts) or a tablet code; either way it becomes a connected device that can be disconnected.
     if (act === "pinlogin") {
       const school = SCHOOLS.find((x) => x === s(b.school)); if (!school) return json({ ok: false, error: "Choose your school." });
-      const sec = Deno.env.get("AMAOS_PIN_SECRET") ?? ""; if (sec.length < 32) return json({ ok: false, error: "PIN sign-in isn't set up yet. Use a code from AMA OS." });
-      const r = await fetch((Deno.env.get("SUPABASE_URL") ?? "") + "/functions/v1/amaos-pin", { method: "POST", headers: { "content-type": "application/json", "x-amaos-pin-secret": sec },
-        body: JSON.stringify({ kind: "login", mobile: s(b.mobile), pin: s(b.pin) }), signal: AbortSignal.timeout(35000) }).catch(() => null);
-      const j = r ? await r.json().catch(() => null) as { ok?: boolean; error?: string; name?: string } | null : null;
-      if (!j) return json({ ok: false, error: "The PIN check is having trouble. Try again." });
-      if (!j.ok) return json({ ok: false, error: j.error || "That mobile and PIN didn't match." });
+      const j = await pinWho(b.mobile, b.pin); if (!j.ok) return json({ ok: false, error: j.error });
       const token = newToken(), name = ("Double class: " + s(j.name)).slice(0, 40);
       const d = await sql`insert into ama_os.checkin_devices (school, name, token_hash, created_by) values (${school}, ${name}, ${await sha256(token)}, ${s(j.name)}) returning id`;
       await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${s(j.name)}, '', 'staff', 'double class page signed in (PIN)', ${sql.json({ school, device: d[0].id } as never)})`;
       return json({ ok: true, token, school, name, who: s(j.name) });
     }
 
+    if (act === "qrinfo") { // the link page: is this QR on a tablet right now?
+      const n = s(b.nonce); if (n.length < 24) return json({ ok: false, error: "That QR code isn't right." });
+      const w = await sql`select 1 from ama_os.cache where key = ${"ckqrw_" + await sha256("qr:" + n)} and at > now() - interval '1 minute'`;
+      return json({ ok: true, waiting: !!w.length, schools: SCHOOLS });
+    }
+    if (act === "qrlinkpin") { // the link page, signed in with a manager's own mobile and AMA OS PIN
+      const j = await pinWho(b.mobile, b.pin); if (!j.ok) return json({ ok: false, error: j.error });
+      if (!j.perms?.some((p) => p === "admin" || p === "ckboss")) return json({ ok: false, error: "Connecting tablets isn't switched on for you. Ask Mark (Staff access: Set up check-in tablets)." });
+      return json(await linkTablet(s(b.nonce), b.school, b.name, s(j.name), "PIN"));
+    }
     // ---------- the tablet ----------
     if (["state", "search", "student", "signin", "staff", "remove", "roster", "photos", "undo", "names", "lead", "photo", "clock", "clocklist", "clockfor", "clockfind", "clockres", "setschool", "lddouble"].includes(act)) {
       const dev = await deviceOf(s(b.device));
       if (!dev) return json({ ok: false, unpaired: true, error: "This tablet isn't connected. Ask a staff member for a code." }, 401);
+      if (act === "bye") { // the tablet or the double class page disconnected itself
+        await sql`update ama_os.checkin_devices set revoked_at = now(), revoked_by = 'Disconnected on the device' where id = ${dev.id} and revoked_at is null`;
+        return json({ ok: true });
+      }
       const st = await settingsOf(dev.school);
       if (act === "lddouble") { // 13 Dec 2026 (Tate): Little Dragons double classes today at a school: who is staying and who is going home
         const school = SCHOOLS.find((x) => x === s(b.school)) ?? dev.school, day = await dayAt(school, !!b.fresh), byId = new Map((await members()).map((m) => [s(m["Member ID"]), s(m["Student"])]));
@@ -398,7 +441,15 @@ Deno.serve(async (req) => {
     const a = await requireStaff(req);
     if (!a.staff) return json({ ok: false, error: a.error }, a.status ?? 401);
     const me = a.staff;
-    if (!can(me, "s.ckadmin")) return json({ ok: false, error: "Check-in tablets isn't switched on for you. Ask Mark (Staff access)." }, 403);
+    // 13 Dec 2026 (Tate): the double class page, opened in a browser already signed in to AMA OS: no PIN needed.
+    if (act === "oslogin") {
+      const school = SCHOOLS.find((x) => x === s(b.school)) ?? SCHOOLS[0];
+      const token = newToken(), name = ("Double class: " + me.name).slice(0, 40);
+      const d = await sql`insert into ama_os.checkin_devices (school, name, token_hash, created_by) values (${school}, ${name}, ${await sha256(token)}, ${me.name}) returning id`;
+      await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, 'double class page signed in (AMA OS)', ${sql.json({ school, device: d[0].id } as never)})`;
+      return json({ ok: true, token, school, name, who: me.name });
+    }
+    if (!can(me, "s.ckadmin") && !(act === "qrlink" && can(me, "ckboss"))) return json({ ok: false, error: "Check-in tablets isn't switched on for you. Ask Mark (Staff access)." }, 403);
     const audit = (action: string, detail: Row) => sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, ${action}, ${sql.json(detail as never)})`;
     if (act === "admin") {
       const ymd = ymdNow();
@@ -414,14 +465,8 @@ Deno.serve(async (req) => {
     }
     // 13 Dec 2026 (Tate): setting tablets up needs "Set up check-in tablets" (ckboss); seeing them, leads and taking out a sign-in only the screen
     if (["code", "revoke", "rename", "pin", "rules", "qrlink"].includes(act) && !can(me, "ckboss")) return json({ ok: false, error: "Setting up check-in tablets isn't switched on for you. Ask Mark (Staff access: Set up check-in tablets)." }, 403);
-    if (act === "qrlink") { // 13 Dec 2026 (Tate): a manager scanned a tablet's QR: connect that tablet to this school
-      const school = SCHOOLS.find((x) => x === s(b.school)); if (!school) return json({ ok: false, error: "Choose the school." });
-      const n = s(b.nonce); if (n.length < 24) return json({ ok: false, error: "That QR code isn't right. Scan it again." });
-      const token = newToken(), name = s(b.name).trim().slice(0, 40) || "Tablet";
-      const d = await sql`insert into ama_os.checkin_devices (school, name, token_hash, created_by) values (${school}, ${name}, ${await sha256(token)}, ${me.name}) returning id`;
-      await sql`insert into ama_os.cache (key, data, at) values (${"ckqr_" + await sha256("qr:" + n)}, ${sql.json({ token, school, name } as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`;
-      await audit("check-in tablet connected (QR)", { school, name, device: d[0].id });
-      return json({ ok: true, school, name });
+    if (act === "qrlink") { // 13 Dec 2026 (Tate): a manager signed in to AMA OS scanned a tablet's QR
+      return json(await linkTablet(s(b.nonce), b.school, b.name, me.name, "AMA OS"));
     }
     if (act === "code") {
       const school = SCHOOLS.find((x) => x === s(b.school)); if (!school) return json({ ok: false, error: "Choose the school." });
