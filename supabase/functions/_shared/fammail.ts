@@ -3,12 +3,15 @@
 // minutes, with a record of every family it went to. Mark and Tate only. Families come from the main-school list (where each family's
 // children signed in over the last 4 weeks, matched to their GHL contact); "Refresh the list" rebuilds it.
 import { sql } from "./amaos.ts";
+import { INFO_EMAIL as INFO } from "./send.ts";
 
 type Fam = { parent: string; email: string; mobile: string; main: string; students?: string[]; groups?: string[] };
 type Item = { cid: string; email: string; first: string; school: string; st: string };
 type Job = { id: string; by: string; at: number; subject: string; html: Record<string, string>; items: Item[]; done?: boolean; stopped?: boolean };
 export const SCHOOLS = ["Marrickville", "Sydenham", "Concord", "Auburn", "Sylvania"];
 export const FM_USERS = ["mark", "tate"];
+// 14 Dec 2026 (Mark): from info@, so a family's reply goes to the info@ inbox (the one in AMA OS). GHL's API has no separate reply-to.
+const FROM = "Australian Martial Arts Academy <" + INFO + ">";
 const keyOf = (r: { mobile: string; email: string }) => r.mobile || r.email;
 const firstOf = (n: string) => { const f = String(n ?? "").trim().split(/\s+/)[0] ?? ""; return f ? f[0].toUpperCase() + f.slice(1).toLowerCase() : ""; };
 
@@ -46,7 +49,7 @@ export async function fmTest(me: { name: string; email?: string }, b: Record<str
   const q = await ghl("/contacts/search/duplicate", { locationId: "mJHWOMMUzCTf7U6UVESA", email: to }).catch(() => ({})) as Record<string, unknown>;
   const cid = String((q.contact as Record<string, unknown> | undefined)?.id ?? ""); if (!cid) return { ok: false, error: "No GHL contact for " + to + "." };
   const out: string[] = [];
-  for (const [sc, h] of Object.entries(html).slice(0, 6)) out.push((sc === "*" ? "Everyone" : sc) + ": " + await sendEmailHtml(cid, to, "[TEST] " + subject.replace(/\[school\]/gi, sc === "*" ? "" : sc).replace(/\s{2,}/g, " "), fill(h, firstOf(me.name)), textOf(h)));
+  for (const [sc, h] of Object.entries(html).slice(0, 6)) out.push((sc === "*" ? "Everyone" : sc) + ": " + await sendEmailHtml(cid, to, "[TEST] " + subject.replace(/\[school\]/gi, sc === "*" ? "" : sc).replace(/\s{2,}/g, " "), fill(h, firstOf(me.name)), textOf(h), FROM));
   return { ok: true, to, out };
 }
 
@@ -73,7 +76,7 @@ export async function fmTick(budgetMs = 90000) {
     const j = r.data as Job, todo = j.items.filter((x) => !x.st); let n = 0;
     for (let i = 0; i < todo.length && Date.now() - t0 < budgetMs; i += 4) {
       await Promise.all(todo.slice(i, i + 4).map(async (x) => { const h = htmlFor(j, x.school), subj = j.subject.replace(/\[school\]/gi, x.school);
-        x.st = await sendEmailHtml(x.cid, x.email, subj, fill(h, x.first), textOf(h)).catch((e) => "failed - " + String(e).slice(0, 80)); n++; }));
+        x.st = await sendEmailHtml(x.cid, x.email, subj, fill(h, x.first), textOf(h), FROM).catch((e) => "failed - " + String(e).slice(0, 80)); n++; }));
       if (n % 40 < 4) await sql`update ama_os.cache set data = ${sql.json(j as never)} where key = ${r.key}`;
     }
     if (!j.items.some((x) => !x.st)) j.done = true;

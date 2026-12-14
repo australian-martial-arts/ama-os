@@ -78,9 +78,9 @@ export async function sendSms(to: unknown, body: string): Promise<string> {
 }
 
 /** 12 Dec 2026: the hub's trialMsgSendEmail_: an HTML email on the family's GHL contact. */
-export async function sendEmailHtml(cid: string, to: string, subject: string, html: string, text: string): Promise<string> {
+export async function sendEmailHtml(cid: string, to: string, subject: string, html: string, text: string, from?: string): Promise<string> {
   if (!cid || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) return "not sent - no email";
-  const r = await gh("POST", "/conversations/messages", { type: "Email", contactId: cid, emailTo: to, subject, html, message: text }, "2021-04-15");
+  const r = await gh("POST", "/conversations/messages", { type: "Email", contactId: cid, emailTo: to, subject, html, message: text, ...(from ? { emailFrom: from } : {}) }, "2021-04-15");
   return r.ok ? "sent" : "failed - GHL " + r.status + " " + r.text.replace(/\s+/g, " ").slice(0, 160);
 }
 /** A GHL POST (notes and the like). */
