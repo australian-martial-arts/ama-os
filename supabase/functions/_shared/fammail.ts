@@ -1,5 +1,5 @@
 // Family emails (14 Dec 2026, Mark: "build it"): an email to AMA families from AMA OS, by school and age group or to everyone, with each
-// school's own version if wanted. Sent one by one through GHL from info@ (so replies land in the info@ inbox), a batch every few minutes,
+// school's own version if wanted. Sent one by one from the info@ Gmail mailbox (so replies land in the info@ inbox), a batch every few minutes,
 // with a record of every family it went to. Mark and Tate only. Families come from the main-school list (where each family's children
 // signed in over the last 4 weeks, matched to their GHL contact); "Refresh the list" rebuilds it.
 // 14 Dec 2026 (Mark: "look at what mailchimp does ... all the main features"): saved emails, scheduled sends, A/B subject tests (a test
@@ -11,11 +11,13 @@ import { INFO_EMAIL as INFO } from "./send.ts";
 type Fam = { parent: string; email: string; mobile: string; main: string; students?: string[]; groups?: string[] };
 type Item = { cid: string; email: string; first: string; school: string; st: string; v?: "a" | "b"; w?: 1 };
 type Job = { id: string; by: string; at: number; subject: string; subjectB?: string; html: Record<string, string>; items: Item[]; links?: Record<string, string[]>;
-  sendAt?: number; started?: number; ab?: { pct: number; hours: number; winner?: "a" | "b"; at?: number; why?: string }; of?: string; done?: boolean; stopped?: boolean };
+  sendAt?: number; started?: number; paused?: string; ab?: { pct: number; hours: number; winner?: "a" | "b"; at?: number; why?: string }; of?: string; done?: boolean; stopped?: boolean };
 export const SCHOOLS = ["Marrickville", "Sydenham", "Concord", "Auburn", "Sylvania"];
 export const FM_USERS = ["mark", "tate"];
-// 14 Dec 2026 (Mark): from info@, so a family's reply goes to the info@ inbox (the one in AMA OS). GHL's API has no separate reply-to.
-const FROM = "Australian Martial Arts Academy <" + INFO + ">";
+// 14 Dec 2026 (Mark: "Send through info@ Gmail"): GHL could only send from its own address (newsletter@lc.train-ama.com) and kept the
+// replies in GHL, so Family emails now go from the info@ Gmail mailbox itself (gmailSendHtml), at most DAY_CAP a day.
+const DAY_CAP = 1500;
+void INFO;
 const LOC = "mJHWOMMUzCTf7U6UVESA";
 const MAILFN = (Deno.env.get("SUPABASE_URL") ?? "https://ptdrcxngaptcgswfbjhg.supabase.co") + "/functions/v1/amaos-mail";
 const SITE = "https://ama-os.train-ama.com";
@@ -131,21 +133,20 @@ async function build(html: string, links: string[], x: { first: string; school: 
     (x.school ? " " + x.school : "") + '.<br><a href="' + unsub + '" style="color:#8a8a8a;text-decoration:underline">Unsubscribe from these emails</a></div>';
   const pixel = test ? "" : '<img src="' + MAILFN + "?k=o&t=" + tok + '" width="1" height="1" alt="" style="display:block;border:0;width:1px;height:1px;overflow:hidden">';
   h = /<\/body>/i.test(h) ? h.replace(/<\/body>(?![\s\S]*<\/body>)/i, foot + pixel + "</body>") : h + foot + pixel;
-  return { html: h, text: textOf(h) + "\n\nUnsubscribe: " + unsub };
+  return { html: h, text: textOf(h) + "\n\nUnsubscribe: " + unsub, unsub: { url: unsub, post: MAILFN + "?k=u&t=" + tok } };
 }
 const subjOf = (j: Job, x: Item) => (x.v === "b" && j.subjectB ? j.subjectB : j.subject).replace(/\[school\]|\{\{\s*school\s*\}\}/gi, x.school).replace(/\s{2,}/g, " ").trim();
 
-/** A test to the person sending it (their own GHL contact), one per school version (and per subject in an A/B test), marked TEST. */
+/** A test to the person sending it (their own email), one per school version (and per subject in an A/B test), marked TEST. */
 export async function fmTest(me: { name: string; email?: string }, b: Record<string, unknown>) {
-  const { ghl } = await import("./ghl.ts"), { sendEmailHtml } = await import("./send.ts");
+  const { gmailSendHtml } = await import("./gmail.ts");
   const html = (b.html ?? {}) as Record<string, string>, subject = String(b.subject ?? "").trim(), subjectB = String(b.subjectB ?? "").trim(), to = String(b.to ?? me.email ?? "").trim().toLowerCase();
   if (!subject || !Object.keys(html).length) return { ok: false, error: "Add a subject and the email first." };
-  const q = await ghl("/contacts/search/duplicate", { locationId: LOC, email: to }).catch(() => ({})) as Record<string, unknown>;
-  const cid = String((q.contact as Record<string, unknown> | undefined)?.id ?? ""); if (!cid) return { ok: false, error: "No GHL contact for " + to + "." };
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) return { ok: false, error: "No email on your AMA OS login to send the test to." };
   const out: string[] = [];
   for (const [sc, h] of Object.entries(html).slice(0, 6)) for (const s of subjectB ? [subject, subjectB] : [subject]) {
     const school = sc === "*" ? "" : sc, e = await build(h, [], { first: firstOf(me.name), school }, "TEST", 0);
-    out.push((sc === "*" ? "Everyone" : sc) + (subjectB ? (s === subject ? " A" : " B") : "") + ": " + await sendEmailHtml(cid, to, "[TEST] " + s.replace(/\[school\]|\{\{\s*school\s*\}\}/gi, school).replace(/\s{2,}/g, " ").trim(), e.html, e.text, FROM));
+    out.push((sc === "*" ? "Everyone" : sc) + (subjectB ? (s === subject ? " A" : " B") : "") + ": " + await gmailSendHtml(to, "[TEST] " + s.replace(/\[school\]|\{\{\s*school\s*\}\}/gi, school).replace(/\s{2,}/g, " ").trim(), e.html, e.text, e.unsub));
   }
   return { ok: true, to, out };
 }
@@ -205,7 +206,11 @@ async function abOpens(j: Job) {
 }
 /** Each run: the next batch of every unfinished send that's due; and any new families still to look up. */
 export async function fmTick(budgetMs = 90000) {
-  const { sendEmailHtml } = await import("./send.ts"), t0 = Date.now(), out: string[] = [];
+  const { gmailSendHtml } = await import("./gmail.ts"), t0 = Date.now(), out: string[] = [];
+  // 14 Dec 2026 (Mark): sent from info@ Gmail, which allows about 2,000 a day; Family emails uses at most DAY_CAP and carries on the next day
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(new Date()), dc = await sql`select data from ama_os.cache where key = 'fammail_gmail_day'`;
+  const day = (dc[0]?.data as { d: string; n: number } | undefined)?.d === today ? dc[0].data as { d: string; n: number } : { d: today, n: 0 };
+  const saveDay = () => sql`insert into ama_os.cache (key, data, at) values ('fammail_gmail_day', ${sql.json(day as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`;
   const jobs = await sql`select key, data from ama_os.cache where key like 'fammail_FM%' and coalesce((data->>'done')::boolean, false) = false and coalesce((data->>'stopped')::boolean, false) = false order by at limit 10`;
   for (const r of jobs) {
     const j = r.data as Job; if (j.sendAt && j.sendAt > Date.now()) continue;
@@ -219,9 +224,12 @@ export async function fmTick(budgetMs = 90000) {
       else { await sql`update ama_os.cache set data = ${sql.json(j as never)} where key = ${r.key}`; continue; }
     }
     const todo = j.items.map((x, i) => [x, i] as [Item, number]).filter(([x]) => !x.st && !x.w); let n = 0;
-    for (let i = 0; i < todo.length && Date.now() - t0 < budgetMs; i += 4) {
-      await Promise.all(todo.slice(i, i + 4).map(async ([x, k]) => { const v = verOf(j, x.school), e = await build(htmlFor(j, x.school), j.links?.[v] ?? [], x, j.id, k);
-        x.st = await sendEmailHtml(x.cid, x.email, subjOf(j, x), e.html, e.text, FROM).catch((err) => "failed - " + String(err).slice(0, 80)); n++; }));
+    if (day.n >= DAY_CAP && todo.length) { j.paused = "Today's limit reached; the rest go tomorrow morning"; await sql`update ama_os.cache set data = ${sql.json(j as never)} where key = ${r.key}`; continue; }
+    delete j.paused;
+    for (let i = 0; i < todo.length && Date.now() - t0 < budgetMs && day.n < DAY_CAP; i += 4) {
+      await Promise.all(todo.slice(i, i + 4).slice(0, Math.max(0, DAY_CAP - day.n)).map(async ([x, k]) => { day.n++; const v = verOf(j, x.school), e = await build(htmlFor(j, x.school), j.links?.[v] ?? [], x, j.id, k);
+        x.st = await gmailSendHtml(x.email, subjOf(j, x), e.html, e.text, e.unsub).catch((err) => "failed - " + String(err).slice(0, 80)); n++; }));
+      await saveDay();
       if (n % 40 < 4) await sql`update ama_os.cache set data = ${sql.json(j as never)} where key = ${r.key}`;
     }
     if (j.ab && !j.ab.winner && !j.items.some((x) => !x.w && !x.st)) j.ab.at ??= Date.now();
@@ -248,7 +256,7 @@ export async function fmStatus() {
     if (j.subjectB) { const c = { a: { sent: 0, opened: 0 }, b: { sent: 0, opened: 0 } }; j.items.forEach((x, i) => { if (!x.v || !sentI.has(i)) return; c[x.v].sent++; if (opened.has(i)) c[x.v].opened++; });
       abRes = { a: j.subject, b: j.subjectB, pct: j.ab?.pct, hours: j.ab?.hours, winner: j.ab?.winner ?? null, why: j.ab?.why ?? "", waitUntil: j.ab?.at && !j.ab.winner ? j.ab.at + j.ab.hours * 3600000 : null, counts: c }; }
     return { id: j.id, by: j.by, at: j.at, sendAt: j.sendAt ?? null, started: j.started ?? null, subject: j.subject, of: j.of ?? null, total: j.items.length, sent: sentI.size, waiting: j.items.filter((x) => !x.st).length,
-      failed: failed.length, done: !!j.done, stopped: !!j.stopped, opened: opened.size, clicked: clicked.size, unsub: unsub.size, schools: by, ab: abRes,
+      failed: failed.length, paused: j.paused ?? null, done: !!j.done, stopped: !!j.stopped, opened: opened.size, clicked: clicked.size, unsub: unsub.size, schools: by, ab: abRes,
       links: Object.entries(linkHits).map(([u, s]) => ({ u: u.replace(/&amp;/g, "&"), n: s.size })).sort((a, b) => b.n - a.n).slice(0, 8),
       notSent: failed.slice(0, 40).map((x) => ({ email: x.email, school: x.school, why: x.st.slice(0, 90) })) }; }) };
 }

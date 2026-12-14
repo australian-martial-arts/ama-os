@@ -4,6 +4,7 @@
 //   GET  ?k=o&t=..        the open pixel (a 1x1 GIF)
 //   GET  ?k=c&t=..&l=N    a link click: counted, then on to link N of that email (only links that were in it; else the AMA website)
 //   POST {op, t}          the unsubscribe page (site/unsub/): look, unsub, undo
+//   POST ?k=u&t=..        one-click unsubscribe from Gmail's or Apple Mail's own Unsubscribe button
 import { cors } from "../_shared/amaos.ts";
 import { track, unsubscribe } from "../_shared/fammail.ts";
 
@@ -20,6 +21,10 @@ Deno.serve(async (req) => {
     if (k === "c") { const to = await track(t, "c", Number(u.searchParams.get("l") ?? -1), ua).catch(() => null);
       return new Response(null, { status: 302, headers: { location: to ?? HOME, "cache-control": "no-store" } }); }
     return new Response(null, { status: 302, headers: { location: HOME } });
+  }
+  if (req.method === "POST" && u.searchParams.get("k") === "u") { // one-click unsubscribe from the mail app's own button (List-Unsubscribe-Post)
+    const r = await unsubscribe(u.searchParams.get("t") ?? "", ua, "unsub").catch(() => ({ ok: false }));
+    return new Response(r.ok ? "Unsubscribed" : "Not found", { status: r.ok ? 200 : 400, headers: { "content-type": "text/plain" } });
   }
   const c = cors(req.headers.get("origin"));
   if (req.method === "OPTIONS") return new Response("ok", { headers: c.headers });

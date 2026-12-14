@@ -27,7 +27,7 @@
   function draw() {
     var el = $('tabFam'); if (!el) return;
     var a = V.aud, n = count();
-    var h = '<h2 class="sec">Family emails</h2><p class="note">Email AMA families from AMA OS. Each family is under the school their children trained at most over the last 4 weeks. Sent through GHL from info@, so replies come to the info@ inbox. Every email gets an unsubscribe link at the bottom; anyone who unsubscribes is skipped from then on.</p>';
+    var h = '<h2 class="sec">Family emails</h2><p class="note">Email AMA families from AMA OS. Each family is under the school their children trained at most over the last 4 weeks. Sent from the info@ mailbox, so it shows as from info@ and replies land in the info@ inbox here. Up to 1,500 go each day; a bigger send carries on the next morning. Every email gets an unsubscribe link at the bottom; anyone who unsubscribes is skipped from then on.</p>';
     // 1. the email
     h += '<div class="box"><b>1. The email</b><p style="margin:8px 0;display:flex;flex-wrap:wrap;gap:8px;align-items:center"><label class="note">Start from <select id="fmTpl"><option value="">A blank email</option><optgroup label="Templates">' +
       Object.keys(TEMPLATES).map(function (k) { return opt('t:' + k, '', esc(TEMPLATES[k].name)); }).join('') + '</optgroup>' +
@@ -139,7 +139,7 @@
   function stat(lbl, v, sub) { return '<span style="display:inline-block;margin:6px 18px 2px 0"><b style="font-size:18px">' + v + '</b> <span class="note">' + lbl + (sub ? ' (' + sub + ')' : '') + '</span></span>'; }
   function jobs() { api({ op: 'status' }).then(function (j) { var el = $('fmJobs'); if (!el || !j.ok) return;
     el.innerHTML = j.jobs.length ? j.jobs.map(function (x) {
-      var sched = x.sendAt && !x.started && !x.stopped, state = x.done ? 'finished' : x.stopped ? (sched ? 'cancelled' : 'stopped') : sched ? 'scheduled for ' + when(x.sendAt) : x.ab && x.ab.waitUntil ? 'test group sent; the rest go ' + when(x.ab.waitUntil) : 'sending';
+      var sched = x.sendAt && !x.started && !x.stopped, state = x.done ? 'finished' : x.stopped ? (sched ? 'cancelled' : 'stopped') : sched ? 'scheduled for ' + when(x.sendAt) : x.ab && x.ab.waitUntil ? 'test group sent; the rest go ' + when(x.ab.waitUntil) : x.paused ? x.paused : 'sending';
       var h = '<div style="padding:10px 0;border-top:1px solid var(--line)"><b>' + esc(x.subject) + '</b>' + (x.of ? ' <span class="note">(resend)</span>' : '') + '<br><span class="note">' + esc(when(x.at)) + ', ' + esc(x.by) + ' · ' + esc(state) + '</span>' +
         (!x.done && !x.stopped ? ' <button type="button" class="chip" data-stop="' + x.id + '" data-sched="' + (sched ? 1 : '') + '">' + (sched ? 'Cancel' : 'Stop') + '</button>' : '') + '<div>' +
         stat('sent', x.sent + (x.sent < x.total ? ' of ' + x.total : '')) + stat('opened', x.opened, pc(x.opened, x.sent)) + stat('clicked', x.clicked, pc(x.clicked, x.sent)) + (x.unsub ? stat('unsubscribed', x.unsub) : '') + (x.failed ? stat('not sent', x.failed) : '') + '</div>';

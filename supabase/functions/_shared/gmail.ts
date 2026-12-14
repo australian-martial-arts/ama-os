@@ -161,3 +161,20 @@ export async function gmail(me: { name: string; first: string; role: string }, b
     return { ok: false, error: "Unknown request." };
   } catch (e) { const m = String((e as Error).message); return m === "NOTCONNECTED" ? { ok: false, notConnected: true, error: "The info@ inbox isn't connected yet." } : { ok: false, error: m.slice(0, 200) }; }
 }
+
+// 14 Dec 2026 (Mark: "Send through info@ Gmail"): Family emails go from info@ itself, so they show as from info@ and replies land in the
+// info@ inbox (and AMA OS). One family per message (never a group To/Bcc), with a one-click unsubscribe header so Gmail and Apple Mail show
+// their own Unsubscribe button. Google allows about 2,000 a day from one mailbox; Family emails keeps under its own daily cap.
+const b64s = (t: string) => { const b = new TextEncoder().encode(t); let s2 = ""; for (let i = 0; i < b.length; i += 0x8000) s2 += String.fromCharCode(...b.subarray(i, i + 0x8000)); return btoa(s2); };
+const wrap76 = (t: string) => t.replace(/.{1,76}/g, (m) => m + "\r\n");
+export async function gmailSendHtml(to: string, subject: string, html: string, text: string, unsub?: { url: string; post: string }): Promise<string> {
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to) || /[\r\n,;<>]/.test(to)) return "not sent - no email";
+  const bnd = "amaos" + crypto.randomUUID().replace(/-/g, "");
+  const head = ["From: Australian Martial Arts Academy <" + GMAIL_BOX + ">", "To: " + to, "Subject: =?UTF-8?B?" + b64s(subject.replace(/[\r\n]+/g, " ")) + "?=", "MIME-Version: 1.0",
+    ...(unsub ? ["List-Unsubscribe: <" + unsub.post + ">, <" + unsub.url + ">", "List-Unsubscribe-Post: List-Unsubscribe=One-Click"] : []),
+    "Content-Type: multipart/alternative; boundary=\"" + bnd + "\""];
+  const raw = head.join("\r\n") + "\r\n\r\n--" + bnd + "\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n" + wrap76(b64s(text)) +
+    "--" + bnd + "\r\nContent-Type: text/html; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n" + wrap76(b64s(html)) + "--" + bnd + "--\r\n";
+  try { await g("/messages/send", { method: "POST", body: JSON.stringify({ raw: b64s(raw).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "") }) }); return "sent"; }
+  catch (e) { return "failed - Gmail " + String((e as Error).message ?? e).slice(0, 140); }
+}
