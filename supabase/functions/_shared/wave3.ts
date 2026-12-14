@@ -129,6 +129,45 @@ export async function campHub(me: Me, b: Row) {
   return res;
 }
 
+// ---------- Events calendar (hub evcal_ act list). Needs the hub to send 'Events calendar', 'Community Growth Days' and 'CGD people'
+// every few minutes (hub change for Tate). The month themes are a hub setting; if Mark has changed them the check will differ.
+// deno-lint-ignore no-explicit-any
+const EVCAL: Record<string, any> = { tab: 'Events calendar', year: 2027, live: false, ghlOn: false, textsOn: false,
+  pageBase: 'https://ama-os.train-ama.com/events/', soonDays: 60,
+  headers: ['Id', 'On', 'Title', 'Kind', 'Job', 'Look', 'Schools', 'Start', 'End', 'Times', 'Ages', 'Price', 'Cap', 'Booking', 'Link', 'Blurb', 'Owners', 'Data', 'Updated by', 'Updated at'],
+  editors: ['mark', 'sarah', 'hakan', 'ridvan', 'busra', 'laurie','tate'],
+  schools: ['Marrickville', 'Concord', 'Sydenham', 'Auburn', 'Sylvania'],
+  bookings: ['Free booking', 'Camp page', "Parents' Night Out page", 'Prep sessions', 'Grading (Toolkit)', 'Enquire', 'Info only'],
+  jobs: ['Lead', 'Retention', 'Revenue', 'Brand', 'Ops'],
+  kinds: { 'holiday-camp': ['Holiday camp', 'Revenue + lead', 'Fun'], registration: ['Registration Week', 'Lead', 'Grown-up'], community: ['Community', 'Brand + retention', 'Grown-up'],
+    'bring-a-friend': ['Bring a Friend', 'Lead', 'Fun'], 'parents-week': ["Parents' week", 'Lead + retention', 'Grown-up'], womens: ["Women's workshop", 'Lead', 'Grown-up'],
+    awareness: ['Awareness day', 'Brand', 'Grown-up'], 'belt-prep': ['Colour belt prep', 'Retention', 'Grown-up'], grading: ['Grading', 'Retention', 'Grown-up'],
+    pno: ["Parents' Night Out", 'Revenue + lead', 'Fun'], workshop: ['Workshop', 'Revenue + retention', 'Grown-up'], 'bb-prep': ['Black belt prep', 'Retention', 'Grown-up'],
+    'bb-grading': ['Black belt grading', 'Retention + brand', 'Grown-up'], bootcamp: ['Bootcamp', 'Lead', 'Grown-up'], challenge: ['Challenge week', 'Retention', 'Fun'],
+    championships: ['Championships', 'Retention + lead', 'Grown-up'], 'theme-week': ['Theme week', 'Retention + lead', 'Fun'], buddy: ['Buddy Week', 'Lead', 'Fun'], closure: ['Closed', 'Ops', 'Grown-up'] },
+  themes: [['Goal Setting', '#f4f4f1'], ['Confidence', '#f6d94a'], ['Bully Protection', '#f0a43a'], ['Responsibility', '#e9772f'], ['Flexibility', '#4aa35c'], ['Respect', '#2f8a7a'],
+    ['Focus', '#3a73c4'], ['Perseverance', '#5b4fb8'], ['Leadership', '#8a4fb0'], ['Health & Nutrition', '#c23b3b'], ['Positivity', '#7a4b2a'], ['Generosity', '#1d1d1d']] };
+/** Apps Script's String(date): "Mon Dec 14 2026 10:05:00 GMT+1100 (Australian Eastern Daylight Time)". */
+function gasDateString(v: unknown) { const t = s(v); if (!ISO.test(t)) return t; const d = new Date(t);
+  const p = new Intl.DateTimeFormat("en-US", { timeZone: TZ, weekday: "short", month: "short", day: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false, timeZoneName: "longOffset" }).formatToParts(d), g = (k: string) => p.find((x) => x.type === k)?.value ?? "";
+  const off = g("timeZoneName").replace("GMT", "").replace(":", "") || "+0000", dst = off === "+1100";
+  return g("weekday") + " " + g("month") + " " + g("day") + " " + g("year") + " " + g("hour").replace(/^24$/, "00") + ":" + g("minute") + ":" + g("second") + " GMT" + off + " (Australian Eastern " + (dst ? "Daylight" : "Standard") + " Time)"; }
+const jsonOf = (v: unknown) => { try { const o = JSON.parse(s(v) || "{}"); return o && typeof o === "object" ? o : {}; } catch (_) { return {}; } };
+const ymdCell = (v: unknown) => s(v).replace(/^'/, "").slice(0, 10);
+export async function evcalList(me: Me) {
+  const first = me.name.toLowerCase().split(" ")[0];
+  const [rows, evs, pps, people] = await Promise.all([tab("Events calendar", "Id"), tab("Community Growth Days", "Id"), tab("CGD people", "Id"), depMeta().then((m) => m.people)]);
+  if (!rows.length) throw new Error("the Events calendar tab hasn't come from the hub yet");
+  const cal: Record<string, string> = {}; for (const r of evs) { const d = jsonOf(r["Data"]) as Row; if (d.cal) cal[s(r["Id"])] = s(d.cal).split("|")[0]; }
+  const counts: Record<string, number> = {}; for (const r of pps) { const c = cal[s(r["Event id"])]; if (!c || /^(cancelled|test)/i.test(s(r["Status"]))) continue; counts[c] = (counts[c] || 0) + 1; }
+  const L: Record<string, Row[]> = {}; for (const r of evs) { const d = jsonOf(r["Data"]) as Row; if (d.cal) { const k = s(d.cal).split("|"); (L[k[0]] ??= []).push({ id: s(r["Id"]), school: k[1] }); } }
+  const events = rows.map((r) => ({ id: s(r["Id"]), on: s(r["On"]) !== "No", title: s(r["Title"]), kind: s(r["Kind"]), job: s(r["Job"]), look: s(r["Look"]), schools: s(r["Schools"]) || "All", start: ymdCell(r["Start"]), end: ymdCell(r["End"]) || ymdCell(r["Start"]),
+    times: s(r["Times"]), ages: s(r["Ages"]), price: s(r["Price"]), cap: Number(r["Cap"]) || 0, booking: s(r["Booking"]), link: s(r["Link"]), blurb: s(r["Blurb"]), owners: jsonOf(r["Owners"]), data: jsonOf(r["Data"]),
+    by: s(r["Updated by"]), at: r["Updated at"] ? gasDateString(r["Updated at"]) : "" } as Row)).filter((e) => e.id).map((e) => { e.booked = counts[s(e.id)] || 0; e.lists = L[s(e.id)] || []; return e; });
+  return { ok: true, can: EVCAL.editors.includes(first), seeded: 0, live: EVCAL.live, year: EVCAL.year, pageBase: EVCAL.pageBase, schools: EVCAL.schools, bookings: EVCAL.bookings, jobs: EVCAL.jobs,
+    kinds: Object.keys(EVCAL.kinds).map((k) => ({ k, l: EVCAL.kinds[k][0], job: EVCAL.kinds[k][1], look: EVCAL.kinds[k][2] })), themes: EVCAL.themes, staff: people.map((p) => p.name), events };
+}
+
 // ---------- the registry: which kinds, how to run them natively, and the bodies to check them with
 type Entry = { run: (me: Me, b: Row) => Promise<Row>; read: (b: Row) => boolean; checks: Row[]; skip?: (me: Me) => boolean; strip?: string[]; fresh?: string[] };
 /** fresh: tabs the hub must be sending every few minutes (not just overnight), or AMA OS's copy could miss a change made in the hub. */
@@ -137,6 +176,7 @@ export async function freshOk(tabs?: string[]) { if (!tabs?.length) return true;
 export const W3: Record<string, Entry> = {
   absvideo: { run: (me) => absVideo(me), read: () => true, checks: [{ kind: "absvideo" }], skip: (me) => me.hubRole === "instructor" },
   camphub: { run: (me, b) => campHub(me, b), read: (b) => !b.links, checks: [{ kind: "camphub" }], fresh: ["Camp bookings", "Camp staff", "Camp roster", "Camp roster log"], skip: (me) => !MGMT_VIEW.includes(me.first.toLowerCase()) },
+  evcal: { run: (me) => evcalList(me), read: (b) => !b.act || b.act === "list", checks: [{ kind: "evcal", act: "list" }], fresh: ["Events calendar", "Community Growth Days", "CGD people"], skip: (me) => !MGMT_VIEW.includes(me.first.toLowerCase()) },
   xmashub: { run: (me) => xmasHub(me), read: () => true, checks: [{ kind: "xmashub" }], skip: (me) => !MGMT_VIEW.includes(me.first.toLowerCase()) },
   ldg: { run: (me) => ldgList(me), read: (b) => !b.act || b.act === "list", checks: [{ kind: "ldg", act: "list" }], fresh: ["LD grading"] }, // only once the hub sends LD grading every few minutes (hub change for Tate)
 };
