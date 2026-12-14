@@ -152,7 +152,62 @@ export async function bjjStatus() {
 export async function bjjReset(k: string) { await sql`delete from ama_os.cache where key = ${"bjjg:" + k}`; return { ok: true }; }
 /** From the scheduled refresh: keep writing until both courses are done (stops by itself). */
 export async function bjjTick() {
+  await bjjLayoutRun(4).catch((e) => console.log("bjj layout " + String(e).slice(0, 120))); // designed pages for what's written
   const S = await states(); if (bjjItems().every((x) => S[x.key]?.st === "done")) return null;
   const busy = Object.values(S).filter((x) => x.st === "run" && Date.now() - x.at < 9 * 60000).length; if (busy >= 12) return null;
   return await bjjRun(6);
+}
+
+// ---- Designed pages (14 Dec 2026, Mark: "design these with a similar design to Little Dragons, Dragons, Ninjas ... relevant for BJJ") ----
+// Each written piece is also turned into page data (JSON) that site/bjjpages.js draws in the same look as the Taekwondo pages: a coloured
+// header band with the AMA logo and the BJJ mascot, the mission bar, timed blocks down the side, tier cards, scripts and footers.
+// Kept in ama_os.cache "bjjlay:<programme>|<ord>" with a hash of the text, so a rewritten piece gets new pages.
+const LAYOUT_SYSTEM = `You turn one AMA curriculum piece (plain text) into page data for a designer. Keep every word of the text; do not add or drop content. Split it into the pages it already has (look for the footer lines "page N").
+Reply with JSON only, this shape:
+{"pages":[{"name":"<short page name, e.g. Class plan, Teaching tools, Set-up, Mat Chat, Coach's Corner, Overview, Parent Pack, Take-home>",
+ "title":"<page heading>", "sub":"<line under the heading>", "chips":["<small pills like Depth week, Up to 30 · 3 tiers, 45 min · Ages 5–12>"],
+ "banner":{"label":"<e.g. BJJ MISSION or CONCEPT OF THE WEEK>","text":"<the line>"} or null,
+ "meta":"<one line: Main skill: ... · Equipment: ...>" or "",
+ "items":[ ITEM, ... ],
+ "foot":["<left footer>","<right footer>"]}]}
+ITEM is one of:
+ {"t":"timed","time":"0–3","mins":"3 MIN","title":"...","body":"...","say":"<script without the word Say:>"|"","list":["..."],"tiers":[{"name":"Beginner|Intermediate|Advanced","belts":"...","body":"...","goal":"<without Goal:>"}],"why":"<without Why this game:>"|""}
+ {"t":"card","num":<1,2,3 or null>,"title":"...","body":"...","say":"...","list":["..."]}
+ {"t":"tiers","title":"...","tiers":[same as above]}
+ {"t":"table","title":"...","head":["..."],"rows":[["..."]]}
+ {"t":"callout","tone":"yellow|blue|green","title":"...","body":"..."}
+ {"t":"grid","title":"...","cells":["<bingo or tick squares>"],"note":"..."}
+ {"t":"checks","title":"...","list":["<tick-box lines>"]}
+Use "timed" for every minute-by-minute block of a class plan, "tiers" or the timed block's tiers for Beginner / Intermediate / Advanced columns, "table" for anything laid out in rows (stripe tables, weeks tables, pairings), "grid" for bingo cards, "checks" for home training tick lists, "callout" for challenges, tips, notes and "Check with Mark before sending" drafts, "card" for everything else. Empty fields may be left out.`;
+async function sha(t: string) { return [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)))].slice(0, 8).map((b) => b.toString(16).padStart(2, "0")).join(""); }
+async function layoutOne(r: Row) {
+  const k = "bjjlay:" + r.programme + "|" + r.ord, h = await sha(String(r.body));
+  try {
+    const key0 = await key("ANTHROPIC_API_KEY"); if (!key0) throw new Error("No AI key set up.");
+    const res = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", signal: AbortSignal.timeout(330000),
+      headers: { "x-api-key": key0, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+      body: JSON.stringify({ model: "claude-sonnet-5-5", max_tokens: 24000, system: LAYOUT_SYSTEM, messages: [{ role: "user", content: "Programme: " + r.programme + " · " + r.kind + " · " + r.title + "\n\n" + r.body }] }) });
+    const j = await res.json() as { content?: { type?: string; text?: string }[]; error?: { message?: string }; stop_reason?: string };
+    if (!res.ok) throw new Error(j.error?.message ?? "AI " + res.status);
+    const t = (j.content ?? []).filter((c) => c.type === "text").map((c) => String(c.text ?? "")).join(""), m = t.match(/\{[\s\S]*\}/);
+    const L = m ? JSON.parse(m[0]) as { pages?: unknown[] } : null; if (!L || !Array.isArray(L.pages) || !L.pages.length) throw new Error("no pages");
+    await sql`insert into ama_os.cache (key, data, at) values (${k}, ${sql.json({ h, pages: L.pages } as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`;
+  } catch (e) { await sql`insert into ama_os.cache (key, data, at) values (${k}, ${sql.json({ h: "", err: String((e as Error).message ?? e).slice(0, 160), at: Date.now() } as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`; }
+}
+/** Lay out pieces that are written but have no (or out of date) page data; n at a time in the background. */
+export async function bjjLayoutRun(n = 6) {
+  const rows = await sql`select programme, kind, ord, title, body from ama_os.instr_course where source = ${SRC} order by programme, ord`;
+  const L = await sql`select key, data from ama_os.cache where key like 'bjjlay:%'`, have: Record<string, Row> = {}; for (const x of L) have[String(x.key).slice(7)] = x.data as Row;
+  const todo: Row[] = [];
+  for (const r of rows) { const d = have[r.programme + "|" + r.ord]; if (d && d.run && Date.now() - Number(d.run) < 9 * 60000) continue;
+    if (d && d.h && d.h === await sha(String(r.body))) continue; if (d && d.err && Date.now() - Number(d.at) < 10 * 60000) continue; todo.push(r); if (todo.length >= Math.min(8, n)) break; }
+  for (const r of todo) await sql`insert into ama_os.cache (key, data, at) values (${"bjjlay:" + r.programme + "|" + r.ord}, ${sql.json({ h: "", run: Date.now() } as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`;
+  const job = Promise.all(todo.map(layoutOne));
+  const rt = (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime; if (rt) rt.waitUntil(job); else await job;
+  const done = L.filter((x) => (x.data as Row).pages).length;
+  return { ok: true, started: todo.length, laidOut: done, written: rows.length };
+}
+export async function bjjLayoutOf(programme: string, ord: number) {
+  const r = await sql`select data from ama_os.cache where key = ${"bjjlay:" + programme + "|" + ord}`; const d = r[0]?.data as Row | undefined;
+  return d && d.pages ? d.pages : null;
 }

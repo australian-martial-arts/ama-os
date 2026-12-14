@@ -671,6 +671,7 @@ Deno.serve(async (req) => {
       if (cb.op === "get") {
         const r = await sql`select id, programme, kind, month, week, title, body from ama_os.instr_course where id = ${Number(cb.id) || 0}`;
         if (!r.length || (!bjjSees(me) && /^BJJ /.test(String(r[0].programme)))) return json({ ok: false, error: "Not found." });
+        if (/^BJJ /.test(String(r[0].programme))) { const BG = await import("../_shared/bjjgen.ts"); const o = await sql`select ord from ama_os.instr_course where id = ${r[0].id}`; (r[0] as Record<string, unknown>).layout = await BG.bjjLayoutOf(String(r[0].programme), Number(o[0]?.ord ?? -1)); } // 14 Dec 2026: designed pages
         await sql`insert into ama_os.instr_course_views (email, name, item) values (${me.email}, ${me.name}, ${r[0].id})`.catch(() => {});
         return json({ ok: true, item: r[0] });
       }
@@ -1102,6 +1103,7 @@ Deno.serve(async (req) => {
           const BG = await import("../_shared/bjjgen.ts"), op = String(body.op ?? "status");
           if (op === "run") return json(await BG.bjjRun(Number(body.n ?? 6), body.only ? String(body.only) : undefined));
           if (op === "reset") return json(await BG.bjjReset(String(body.only ?? "")));
+          if (op === "layout") return json(await BG.bjjLayoutRun(Number(body.n ?? 6)));
           if (op === "items") return json({ ok: true, items: BG.bjjItems().map((x) => x.key) });
           return json(await BG.bjjStatus());
         }

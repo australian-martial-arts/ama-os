@@ -87,6 +87,9 @@
     if (x.kind === 'sheet') { var w = P['w' + x.week] || [], m = P['m' + x.month] || []; return (x.week ? (w.length >= 5 ? [w[4]] : null) : (m.length >= 3 ? last(m) : null)) || []; } // take-home / family info = the lesson's page 5; send-home = the month's last page
     if (x.kind === 'month') { var mm = P['m' + x.month] || []; return x.programme === 'Ninjas' && mm.length >= 3 ? mm.slice(0, mm.length - 1) : mm; }
     return (x.kind === 'lesson' ? P['w' + x.week] : x.kind === 'guide' ? P['s' + guideNo(x)] : null) || []; }
+  // 14 Dec 2026: BJJ courses draw their cover cards (bjjpages.js) instead of a picture
+  function thImg(x, cls) { if (/^BJJ /.test(String(x && x.programme)) && window.AMA_BJJP) { var i0 = info(x.head || ''); return '<span class="' + (cls || '') + ' cu-bjjth" style="display:block;overflow:hidden">' + window.AMA_BJJP.cover(x, { sub: i0.skill || '' }) + '</span>'; }
+    var th = thumbFor(x); return th ? '<img' + (cls ? ' class="' + cls + '"' : '') + ' src="' + esc(th) + '" alt="" loading="lazy">' : ''; }
   function thumbFor(x) { var P = (S.pages || {})[x.programme] || {}; return x.kind === 'lesson' ? P['th:w' + x.week] || (P['w' + x.week] || [])[0] : x.kind === 'month' ? P['th:m' + x.month] || P['th:module' + x.month] || (P['m' + x.month] || [])[0] : x.kind === 'guide' ? P['th:s' + guideNo(x)] || (P['s' + guideNo(x)] || [])[0] : ''; }
   function wm() { var n = String((window.AMAOS_ME && window.AMAOS_ME().name) || 'AMA staff') + ' · AMA'; var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="200"><text x="20" y="120" transform="rotate(-24 160 100)" font-family="Arial" font-size="20" font-weight="700" fill="#000">' + esc(n) + '</text></svg>'; return 'url("data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg) + '")'; }
   function pageImg(u) { return '<div class="cu-pg"><img src="' + esc(u) + '" alt="" loading="lazy" oncontextmenu="return false"><div class="cu-wm" style="background-image:' + wm().replace(/"/g, '&quot;') + '"></div></div>'; }
@@ -145,7 +148,7 @@
       if (!x.progs.length) h += '<p class="note" style="margin:8px 0 0">' + (/admin/i.test(x.area) ? 'Admin shift: no class to teach.' : 'No kids classes on the timetable during this shift.') + '</p>';
       else { h += '<div class="cu-ls">' + x.progs.map(function (p) {
           var l = (S.items || []).filter(function (y) { return y.programme === p && y.kind === 'lesson' && y.week === x.week; })[0]; if (!l) return '';
-          var th = thumbFor(l); return '<button class="cu-l" data-id="' + l.id + '">' + (th ? '<img src="' + esc(th) + '" alt="" loading="lazy">' : '') + '<span><small>' + esc(p) + ' · Week ' + x.week + '</small><b>' + esc(l.title) + '</b></span></button>'; }).join('') + '</div>';
+          return '<button class="cu-l" data-id="' + l.id + '">' + thImg(l, '') + '<span><small>' + esc(p) + ' · Week ' + x.week + '</small><b>' + esc(l.title) + '</b></span></button>'; }).join('') + '</div>';
         if (x.guess) h += '<p class="x">EFC’s timetable couldn’t be read, so all three programmes are shown.</p>';
         else if (x.classes && x.classes.length) h += '<p class="x">Classes: ' + esc(x.classes.join(' · ')) + '</p>'; }
       h += '</div></div>';
@@ -188,7 +191,7 @@
     h += '<input class="cu-q" id="cuQ" placeholder="Search the ' + esc(P) + ' curriculum (a kick, a game, a value…)">';
     h += '<div id="cuHits"></div>';
     var showW = wk < 1 ? 1 : wk > 52 ? 52 : wk, nextW = showW + 1 <= 52 ? showW + 1 : 0;
-    var card = function (x, label) { if (!x) return ''; var i = info(x.head); var th = thumbFor(x); return '<button class="cu-card" data-id="' + x.id + '">' + (th ? '<img src="' + esc(th) + '" alt="" loading="lazy">' : '') + '<p class="cu-k">' + esc(label) + '</p><p class="cu-t">Week ' + x.week + ': ' + esc(x.title) + '</p>' + (i.skill ? '<p class="cu-m">' + esc(i.skill) + '</p>' : '') + (i.mission ? '<p class="cu-m cu-mission">“' + esc(i.mission) + '”</p>' : '') + '</button>'; };
+    var card = function (x, label) { if (!x) return ''; var i = info(x.head); return '<button class="cu-card" data-id="' + x.id + '">' + thImg(x, '') + '<p class="cu-k">' + esc(label) + '</p><p class="cu-t">Week ' + x.week + ': ' + esc(x.title) + '</p>' + (i.skill ? '<p class="cu-m">' + esc(i.skill) + '</p>' : '') + (i.mission ? '<p class="cu-m cu-mission">“' + esc(i.mission) + '”</p>' : '') + '</button>'; };
     h += '<div class="cu-now">' + card(byWeek[showW], wk < 1 ? 'First week · starts Mon 4 Jan 2027' : 'This week · from ' + weekDate(showW)) + (nextW ? card(byWeek[nextW], 'Next week · from ' + weekDate(nextW)) : '') + '</div>';
     var guides = all.filter(function (x) { return x.kind === 'guide'; });
     h += '<p class="cu-h3">Start here</p><div class="cu-guides">' + guides.map(function (g) { return '<button class="cu-g" data-id="' + g.id + '">' + esc(g.title) + '</button>'; }).join('') + '</div>';
@@ -199,8 +202,8 @@
       var value = (/·\s*Value:\s*([^·\n]+)/.exec((ls[0] || {}).head || '') || /^[A-Za-z]+ · ([^·\n]+)/m.exec(((ls[0] || {}).head || '').split('\n').slice(1).join('\n')) || [])[1] || '';
       var openNow = ls.some(function (x) { return x.week === showW; });
       h += '<details class="cu-mon"' + (openNow || S.open[P + m] ? ' open' : '') + ' data-m="' + m + '"><summary><span style="display:flex;gap:12px;align-items:center">' + ((((S.pages || {})[P] || {})['th:module' + m]) ? '<img class="cu-th" src="' + esc(((S.pages || {})[P] || {})['th:module' + m]) + '" alt="" loading="lazy">' : '') + '<span>' + MON[m - 1] + (value ? ' · ' + esc(value.trim()) : '') + '</span></span><span class="note" style="margin:0">' + ls.length + ' lessons</span></summary>';
-      if (pack) h += '<div class="cu-row" data-id="' + pack.id + '">' + (thumbFor(pack) ? '<img class="cu-th" src="' + esc(thumbFor(pack)) + '" alt="" loading="lazy">' : '') + '<span class="cu-wk">Month</span><div><b>Month pack</b><span>For parents: the value, the skills and how to help at home</span></div></div>';
-      ls.forEach(function (x) { var i = info(x.head); var th = thumbFor(x); h += '<div class="cu-row' + (x.week === showW ? ' now' : '') + '" data-id="' + x.id + '">' + (th ? '<img class="cu-th" src="' + esc(th) + '" alt="" loading="lazy">' : '') + '<span class="cu-wk">Week ' + x.week + '<br><span style="font-weight:400">' + weekDate(x.week) + '</span></span><div><b>' + esc(x.title) + '</b><span>' + esc(i.skill) + '</span></div></div>'; });
+      if (pack) h += '<div class="cu-row" data-id="' + pack.id + '">' + thImg(pack, 'cu-th') + '<span class="cu-wk">Month</span><div><b>Month pack</b><span>For parents: the value, the skills and how to help at home</span></div></div>';
+      ls.forEach(function (x) { var i = info(x.head); h += '<div class="cu-row' + (x.week === showW ? ' now' : '') + '" data-id="' + x.id + '">' + thImg(x, 'cu-th') + '<span class="cu-wk">Week ' + x.week + '<br><span style="font-weight:400">' + weekDate(x.week) + '</span></span><div><b>' + esc(x.title) + '</b><span>' + esc(i.skill) + '</span></div></div>'; });
       sh.forEach(function (x) { var st = imgsFor(x)[0]; h += '<div class="cu-row" data-id="' + x.id + '">' + (st ? '<img class="cu-th" src="' + esc(st) + '" alt="" loading="lazy" style="object-position:top">' : '') + '<span class="cu-wk">' + (x.week ? 'Week ' + x.week : 'Sheet') + '</span><div><b>' + esc(x.title.replace(/^Week \d+ /, '').replace(/^\w/, function (c) { return c.toUpperCase(); })) + '</b><span>To send home</span></div></div>'; });
       h += '</details>';
     }
@@ -235,8 +238,10 @@
       var h = '<button class="cu-back">← ' + (S.shift ? 'Your lessons' : esc(x.programme) + ' curriculum') + '</button><div class="cu-head"><p class="cu-k">' + esc(x.programme) + (x.week ? ' · Week ' + x.week + ' · from ' + weekDate(x.week) : '') + (x.month ? ' · ' + MON[x.month - 1] : '') + '</p><p class="cu-t">' + esc(x.title) + '</p>';
       if (x.kind === 'lesson') h += (i.skill ? '<p class="cu-m"><b>Main skill:</b> ' + esc(i.skill) + '</p>' : '') + (i.mission ? '<div class="cu-quote">“' + esc(i.mission) + '”</div>' : '');
       h += '</div>';
-      var im = imgsFor(x); S.mode = S.mode || 'pages'; var useImg = im.length && S.mode === 'pages';
-      var names = im.length === pg.length || im.length === pg.length + 1 ? pg.map(function (p) { return p.name; }) : null;
+      // 14 Dec 2026 (Mark): BJJ pieces come with page data; bjjpages.js draws them in the Taekwondo pages' look
+      var lay = Array.isArray(x.layout) && x.layout.length && window.AMA_BJJP ? x.layout : null;
+      var im = lay ? lay.map(function (p) { return window.AMA_BJJP.page(p, x.programme, x.week || x.month || 1); }) : imgsFor(x); S.mode = S.mode || 'pages'; var useImg = im.length && S.mode === 'pages';
+      var names = lay ? lay.map(function (p) { return p.name || p.title || 'Page'; }) : im.length === pg.length || im.length === pg.length + 1 ? pg.map(function (p) { return p.name; }) : null;
       var tabs = useImg ? (names || im.map(function (_, k) { return 'Page ' + (k + 1); })).slice(0, Math.max(1, Math.min(im.length, (names || im).length))) : pg.map(function (p) { return p.name; });
       h += '<div class="cu-pages">' + (tabs.length > 1 ? tabs.map(function (n, k) { return '<button class="cu-tab' + (k ? '' : ' on') + '" data-pg="' + k + '">' + esc(n) + '</button>'; }).join('') : '') + (im.length ? '<button class="cu-tab cu-mode" data-mode="1">' + (useImg ? 'Text version' : 'Designed pages') + '</button>' : '') + '</div>';
       h += '<div class="cu-body" id="cuBody"></div>';
@@ -245,7 +250,8 @@
       el.innerHTML = h;
       var body = el.querySelector('#cuBody'); if (useImg) { body.className = 'cu-pgs'; }
       var show = function (k) {
-        if (useImg) { var last = k === tabs.length - 1; body.innerHTML = (last ? im.slice(k) : [im[k]]).map(pageImg).join(''); }
+        if (useImg && lay) body.innerHTML = im[k] || '';
+        else if (useImg) { var last = k === tabs.length - 1; body.innerHTML = (last ? im.slice(k) : [im[k]]).map(pageImg).join(''); }
         else body.innerHTML = tidy(pg[k].lines, /set-?up/i.test(pg[k].name)) || '<p class="note">Nothing on this page.</p>';
         el.querySelectorAll('[data-pg]').forEach(function (b) { b.classList.toggle('on', Number(b.getAttribute('data-pg')) === k); }); };
       var mb = el.querySelector('[data-mode]'); if (mb) mb.onclick = function () { S.mode = useImg ? 'text' : 'pages'; openItem(id); };
