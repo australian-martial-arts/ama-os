@@ -4160,7 +4160,10 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
       var plain = function (b) { return Object.keys(b).every(function (k) { return FILTERS[k] || ((k === 'act' || k === 'op') && READ_ACTS[b[k]]); }); };
       var keyOf = function (b) { var o = {}; Object.keys(b).sort().forEach(function (k) { if (k !== 'fresh') o[k] = b[k]; }); return PFX + who() + ':' + JSON.stringify(o); };
       var strip = function (r) { try { var o = JSON.parse(JSON.stringify(r)); ['cachedAt', 'now', 'ts', 'at', 'built', 'generated', 'age', 'copyAge', 'hubAt', 'timing', 'failed', 'time', 'asOf'].forEach(function (k) { delete o[k]; }); return JSON.stringify(o); } catch (e) { return ''; } };
-      var get = function (k) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch (e) { return null; } };
+      // 14 Dec 2026 (Mark: weekly overview showed the week before): a copy saved on an earlier day is never shown, since "last week",
+      // "today" and the like move at midnight; the screen waits for the fresh answer instead
+      var dayStart = function () { var d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); };
+      var get = function (k) { try { var v = localStorage.getItem(k); v = v ? JSON.parse(v) : null; return v && v.t > 1 && v.t < dayStart() ? null : v; } catch (e) { return null; } };
       var put = function (k, d) { try { var x = Object.assign({}, d); delete x.cachedAt; var v = JSON.stringify({ t: Date.now(), d: x }); if (v.length < 1500000) localStorage.setItem(k, v); } catch (e) { clear(); } };
       function clear() { try { Object.keys(localStorage).forEach(function (k) { if (k.indexOf(PFX) === 0) localStorage.removeItem(k); }); } catch (e) {} }
       function stale() { try { Object.keys(localStorage).forEach(function (k) { if (k.indexOf(PFX) !== 0) return; var v = get(k); if (v) { v.t = 1; localStorage.setItem(k, JSON.stringify(v)); } }); } catch (e) {} }

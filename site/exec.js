@@ -174,7 +174,7 @@
     var b = wrap('exWrap', 'EXECUTIVE MEETING'); if (!E) b.innerHTML = '<p>Loading…</p>';
     P({ kind: 'execget', meeting: meeting || '' }).then(function(j){ if (!j || !j.ok) { b.innerHTML = '<p class="ex-bad">' + esc((j && j.error) || 'Could not load') + '</p>'; return; } E = j; drawExec();
       if (!exCur()) { var mk = E.meeting; if (!MGW[mk]) P({ kind: 'mgmt', week: mk }).then(function(w){ if (w && w.ok) { MGW[mk] = w; drawExec(); } }).catch(function(){}); if (!PPW[mk]) P({ kind: 'mgmtpeople', week: mk }).then(function(w){ PPW[mk] = w || { ok: false }; drawExec(); }).catch(function(){ PPW[mk] = { ok: false }; }); } });
-    if (!MG) P({ kind: 'mgmt' }).then(function(j){ if (j && j.ok) { MG = j; drawExec(); } }).catch(function(){});
+    P({ kind: 'mgmt' }).then(function(j){ if (j && j.ok && (!MG || JSON.stringify(j.lastWeek) !== JSON.stringify(MG.lastWeek))) { MG = j; drawExec(); } }).catch(function(){}); // 14 Dec 2026: always the latest numbers, redrawn if they changed
     if (!PP) P({ kind: 'mgmtpeople', week: 'last' }).then(function(j){ PP = j || { ok: false }; drawExec(); }).catch(function(){ PP = { ok: false }; });
   }
   function saveNote(t){
