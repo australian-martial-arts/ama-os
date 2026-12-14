@@ -367,6 +367,7 @@ async function refresh(what: string, school: string) {
     try { const MT = await import("../_shared/meeting.ts"); const W = await import("../_shared/wave1.ts"); const to = await MT.meetingRemindTick(async (m) => ((await execGet({ name: "Mark Loughran" }, { meeting: m }, W.tab as never, await W.tab("Hub staff", "Name"))) as Record<string, unknown>).notes as Record<string, unknown>[] ?? []); if (to) console.log("exec meeting reminder: " + to.join(", ")); } catch (e) { console.log("exec remind " + String(e).slice(0, 160)); } // 12 Dec 2026
     try { const MT = await import("../_shared/meeting.ts"); const n = await MT.audioTidy(); if (n) console.log("exec audio tidied: " + n); } catch (_) { /* table not there yet */ } // 12 Dec 2026: meeting audio deleted after 30 days
     try { const RR = await import("../_shared/refreward.ts"); const r = await RR.tick(); if (!(r as { off?: boolean }).off) console.log("referral thank-yous: " + JSON.stringify(r).slice(0, 300)); } catch (e) { console.log("refreward " + String(e).slice(0, 200)); } // 12 Dec 2026: only once AMA OS owns the referral texts
+    try { const FM = await import("../_shared/fammail.ts"); const r = await FM.fmTick(60000); if (r.length) console.log("family emails: " + r.join(" | ")); } catch (e) { console.log("fammail " + String(e).slice(0, 200)); } // 14 Dec 2026
     try { const TM = await import("../_shared/trialmsg.ts"); const r = await TM.tmTick(); if (r.length) console.log("trial family texts: " + r.join(" | ").slice(0, 600)); } catch (e) { console.log("trialmsg " + String(e).slice(0, 200)); } // 12 Dec 2026: trial booked / 2-hour texts, shadow
     try { const TL = await import("../_shared/triallist.ts"); const r = await TL.tlTick(); if (r.length) console.log("trial list: " + r.join(", ")); } catch (e) { console.log("triallist " + String(e).slice(0, 200)); } // 12 Dec 2026: daily trial list to staff (shadow until owned)
     try { const TP = await import("../_shared/tcplan.ts"); const r = await TP.tcTick(); if (r.length) console.log("trial check reminders (shadow): " + r.join(", ")); } catch (e) { console.log("tcplan " + String(e).slice(0, 200)); } // 11 Dec 2026: after-trial check reminders, shadow (sends nothing)
@@ -684,6 +685,18 @@ Deno.serve(async (req) => {
       if (op === "cfg") return json(await R.replCfg(me, x));
       if (op === "offer") return json(await R.replOffer(me, x));
       if (op === "cancel") return json(await R.replCancel(me, x));
+      return json({ ok: false, error: "Unknown." });
+    }
+    if (b.act === "fammail") { // 14 Dec 2026 (Mark): Family emails screen
+      const FM = await import("../_shared/fammail.ts"), x = b as Record<string, unknown>, op = String(x.op ?? "audience");
+      if (!FM.FM_USERS.includes(String(me.name).toLowerCase().split(" ")[0])) return json({ ok: false, error: "Family emails is with Mark and Tate." }, 403);
+      if (op === "audience") return json(await FM.fmAudience());
+      if (op === "status") return json(await FM.fmStatus());
+      if (op === "test") return json(await FM.fmTest({ name: String(me.name), email: String(me.email ?? "") }, x));
+      if (op === "stop") return json(await FM.fmStop({ name: String(me.name) }, String(x.id ?? "")));
+      if (op === "send") { const r = await FM.fmSend({ name: String(me.name) }, x);
+        const rt = (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime; if (r.ok && rt) rt.waitUntil(FM.fmTick(100000).catch(() => []));
+        return json(r); }
       return json({ ok: false, error: "Unknown." });
     }
     if (b.act === "clog") { // 14 Dec 2026 (Bianca, Mark): a device's passkey error, kept so it can be fixed (no secrets: the error name and message only)
