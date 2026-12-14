@@ -8,7 +8,7 @@ import { key } from "./keys.ts";
 
 type Row = Record<string, unknown>;
 const s = (v: unknown) => String(v ?? "");
-export const COACH_LIVE = { all: false, who: ["mark", "tate"] };
+export const COACH_LIVE = { all: true, who: ["mark", "tate"] }; // 15 Dec 2026 (Mark): open to everyone with My Day
 export const coachCan = (first: string) => COACH_LIVE.all || COACH_LIVE.who.includes(first.toLowerCase());
 const MODEL = "claude-sonnet-5-5";
 const TZ = "Australia/Sydney";

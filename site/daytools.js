@@ -2,7 +2,7 @@
    1. Opening and wrap-up checklists in My Day (the Playbook's Opening the school and Closing the school steps), ticked per school per day.
    2. Ask AMA OS: the Ask button (bottom right) answers "how do I…" from the Playbook and the team help guide, with a button to the screen. */
 (function () {
-  function on() { var m = window.AMAOS_ME && window.AMAOS_ME(); return /^(mark|tate)\b/i.test(String((m && m.name) || '')); }
+  function on() { var m = window.AMAOS_ME && window.AMAOS_ME(); return !!(m && m.name); } // 15 Dec 2026 (Mark): everyone with My Day (the server decides)
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function api(b) { return window.AMAOS_API('amaos-dash', b); }
   function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }

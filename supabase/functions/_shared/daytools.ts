@@ -10,7 +10,7 @@ import { HELP_DOCS } from "./helpdocs.ts";
 
 type Row = Record<string, unknown>;
 const s = (v: unknown) => String(v ?? "");
-export const DT_USERS = ["mark", "tate"];
+export const DT_USERS = ["mark", "tate"], DT_ALL = true; // 15 Dec 2026 (Mark): open to everyone with My Day
 const syd = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(new Date());
 const SCHOOLS = ["Marrickville", "Sydenham", "Concord", "Auburn", "Sylvania"];
 const pbe = (id: string) => Object.values(PB).flat().find((x) => x.id === id);

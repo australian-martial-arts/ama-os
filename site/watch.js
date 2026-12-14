@@ -7,7 +7,8 @@
   var V = { d: null, open: false, busy: false };
   var GHL = 'https://app.gohighlevel.com/v2/location/mJHWOMMUzCTf7U6UVESA/conversations/conversations/';
   var KIND = { question: 'Question', booking: 'Booking', cancel: 'Cancelling', hold: 'Hold', payment: 'Payment', complaint: 'Complaint', 'opt-out': 'Opt-out', 'not interested': 'Not interested', thanks: 'Thanks', grading: 'Grading', other: 'Other' };
-  function on() { var m = window.AMAOS_ME && window.AMAOS_ME(); return /^(mark|tate)\b/i.test(String((m && m.name) || '')); }
+  function boss() { var m = window.AMAOS_ME && window.AMAOS_ME(); return /^(mark|tate)\b/i.test(String((m && m.name) || '')); } // sending from AMA OS is still Mark and Tate only; others reply in GHL
+  function on() { var m = window.AMAOS_ME && window.AMAOS_ME(); return !!(m && m.name); } // 15 Dec 2026 (Mark): everyone who answers families (the server decides)
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function api(b) { return window.AMAOS_API('amaos-dash', Object.assign({ act: 'watch' }, b)); }
   function ago(t) { var m = Math.round((Date.now() - Number(t)) / 60000); return m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' days ago'; }
@@ -27,7 +28,7 @@
           '<p class="tsum" style="margin:2px 0">' + (KIND[x.kind] ? '<span class="chip">' + KIND[x.kind] + '</span> ' : '') + (x.family ? '<span class="chip">' + esc(x.family) + '</span> ' : '') + esc(x.why || '') + '</p>' +
           '<p style="margin:4px 0">“' + esc(x.last) + '”</p>' + (x.action ? '<p class="tsum" style="margin:2px 0"><b>To do:</b> ' + esc(x.action) + '</p>' : '') +
           (x.reply && x.phone ? '<textarea class="wd-r" data-id="' + esc(x.id) + '" rows="3" style="width:100%;box-sizing:border-box;margin:6px 0">' + esc(x.reply) + '</textarea>' : '') +
-          '<div class="chips">' + (x.reply && x.phone ? '<button type="button" class="chip" data-wdsend="' + esc(x.id) + '">Send this text</button>' : '') + '<a class="chip" href="' + GHL + esc(x.id) + '" target="_blank" rel="noopener">Open in GHL</a><button type="button" class="chip" data-wdd="' + esc(x.id) + '">Dealt with</button></div></div>';
+          '<div class="chips">' + (x.reply && x.phone && boss() ? '<button type="button" class="chip" data-wdsend="' + esc(x.id) + '">Send this text</button>' : '') + '<a class="chip" href="' + GHL + esc(x.id) + '" target="_blank" rel="noopener">Open in GHL</a><button type="button" class="chip" data-wdd="' + esc(x.id) + '">Dealt with</button></div></div>';
       }).join('');
       if ((d.errors || []).length) h += '<p class="tsum">Couldn’t check everything: ' + esc(d.errors.join(' · ')) + '</p>';
     }

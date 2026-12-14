@@ -760,7 +760,7 @@ Deno.serve(async (req) => {
     }
     if (b.act === "watch") { // 15 Dec 2026 (Mark): the watchdog: conversations waiting on us, and the wrong people in GHL sequences (preview: Mark and Tate)
       const WD = await import("../_shared/watchdog.ts"), x = b as Record<string, unknown>, op = String(x.op ?? "get");
-      if (!WD.WD_USERS.includes(String(me.first ?? "").toLowerCase())) return json({ ok: false, error: "The watchdog is with Mark and Tate for now." }, 403);
+      if (!WD.WD_USERS.includes(String(me.first ?? "").toLowerCase()) && !can(me, "s.email")) return json({ ok: false, error: "Waiting on us is for staff who answer families' messages." }, 403); // 15 Dec 2026 (Mark): open to everyone who answers families (Email screen)
       if (op === "scan") { const job = WD.watchScan().catch((e) => console.log("watchdog " + String(e).slice(0, 200))), rt = (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime; if (rt) rt.waitUntil(job); else await job; return json({ ...(await WD.watchGet()), started: true }); }
       if (op === "stop") return json(await WD.watchStop({ name: String(me.name) }, String(x.cid ?? "")));
       if (op === "done") return json(await WD.watchDone({ name: String(me.name) }, String(x.id ?? "")));
@@ -768,7 +768,7 @@ Deno.serve(async (req) => {
     }
     if (b.act === "daychk" || b.act === "ask") { // 14 Dec 2026 (Mark's list): opening and wrap-up checklists in My Day; Ask AMA OS (preview: Mark and Tate)
       const DT = await import("../_shared/daytools.ts"), x = b as Record<string, unknown>, f = String(me.first ?? "").toLowerCase();
-      if (!DT.DT_USERS.includes(f)) return json({ ok: false, off: true });
+      if (!DT.DT_ALL && !DT.DT_USERS.includes(f)) return json({ ok: false, off: true });
       if (b.act === "ask") return json(await DT.ask({ first: String(me.first), role: String(me.role ?? "") }, x));
       if (String(x.op) === "tick") return json(await DT.chkTick({ first: f, name: String(me.name) }, x));
       return json(await DT.chkGet(f, x));
