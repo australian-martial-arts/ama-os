@@ -11,12 +11,12 @@ import { INFO_EMAIL as INFO } from "./send.ts";
 type Fam = { parent: string; email: string; mobile: string; main: string; students?: string[]; groups?: string[] };
 type Item = { cid: string; email: string; first: string; school: string; st: string; v?: "a" | "b"; w?: 1 };
 type Job = { id: string; by: string; at: number; subject: string; subjectB?: string; html: Record<string, string>; items: Item[]; links?: Record<string, string[]>;
-  sendAt?: number; started?: number; paused?: string; ab?: { pct: number; hours: number; winner?: "a" | "b"; at?: number; why?: string }; of?: string; done?: boolean; stopped?: boolean };
+  sendAt?: number; started?: number; paused?: string; lastBatch?: number; ab?: { pct: number; hours: number; winner?: "a" | "b"; at?: number; why?: string }; of?: string; done?: boolean; stopped?: boolean };
 export const SCHOOLS = ["Marrickville", "Sydenham", "Concord", "Auburn", "Sylvania"];
 export const FM_USERS = ["mark", "tate"];
 // 14 Dec 2026 (Mark: "Send through info@ Gmail"): GHL could only send from its own address (newsletter@lc.train-ama.com) and kept the
 // replies in GHL, so Family emails now go from the info@ Gmail mailbox itself (gmailSendHtml), at most DAY_CAP a day.
-const DAY_CAP = 1500;
+const DAY_CAP = 1500, BATCH = 100, BATCH_GAP = 5;
 void INFO;
 const LOC = "mJHWOMMUzCTf7U6UVESA";
 const MAILFN = (Deno.env.get("SUPABASE_URL") ?? "https://ptdrcxngaptcgswfbjhg.supabase.co") + "/functions/v1/amaos-mail";
@@ -225,9 +225,11 @@ export async function fmTick(budgetMs = 90000) {
     }
     const todo = j.items.map((x, i) => [x, i] as [Item, number]).filter(([x]) => !x.st && !x.w); let n = 0;
     if (day.n >= DAY_CAP && todo.length) { j.paused = "Today's limit reached; the rest go tomorrow morning"; await sql`update ama_os.cache set data = ${sql.json(j as never)} where key = ${r.key}`; continue; }
-    delete j.paused;
-    for (let i = 0; i < todo.length && Date.now() - t0 < budgetMs && day.n < DAY_CAP; i += 4) {
-      await Promise.all(todo.slice(i, i + 4).slice(0, Math.max(0, DAY_CAP - day.n)).map(async ([x, k]) => { day.n++; const v = verOf(j, x.school), e = await build(htmlFor(j, x.school), j.links?.[v] ?? [], x, j.id, k);
+    // 14 Dec 2026 (Mark: "limit it to 100 email batches"): at most BATCH emails per send per run, a batch every BATCH_GAP minutes
+    if (j.lastBatch && Date.now() - j.lastBatch < BATCH_GAP * 60000) continue;
+    delete j.paused; j.lastBatch = Date.now(); const cap = Math.min(BATCH, todo.length);
+    for (let i = 0; i < cap && Date.now() - t0 < budgetMs && day.n < DAY_CAP; i += 4) {
+      await Promise.all(todo.slice(i, Math.min(i + 4, cap)).slice(0, Math.max(0, DAY_CAP - day.n)).map(async ([x, k]) => { day.n++; const v = verOf(j, x.school), e = await build(htmlFor(j, x.school), j.links?.[v] ?? [], x, j.id, k);
         x.st = await gmailSendHtml(x.email, subjOf(j, x), e.html, e.text, e.unsub).catch((err) => "failed - " + String(err).slice(0, 80)); n++; }));
       await saveDay();
       if (n % 40 < 4) await sql`update ama_os.cache set data = ${sql.json(j as never)} where key = ${r.key}`;

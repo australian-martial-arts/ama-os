@@ -27,7 +27,7 @@
   function draw() {
     var el = $('tabFam'); if (!el) return;
     var a = V.aud, n = count();
-    var h = '<h2 class="sec">Family emails</h2><p class="note">Email AMA families from AMA OS. Each family is under the school their children trained at most over the last 4 weeks. Sent from the info@ mailbox, so it shows as from info@ and replies land in the info@ inbox here. Up to 1,500 go each day; a bigger send carries on the next morning. Every email gets an unsubscribe link at the bottom; anyone who unsubscribes is skipped from then on.</p>';
+    var h = '<h2 class="sec">Family emails</h2><p class="note">Email AMA families from AMA OS. Each family is under the school their children trained at most over the last 4 weeks. Sent from the info@ mailbox, so it shows as from info@ and replies land in the info@ inbox here. It goes out 100 at a time, a batch about every 5 to 10 minutes (up to 1,500 a day; a bigger send carries on the next morning). Every email gets an unsubscribe link at the bottom; anyone who unsubscribes is skipped from then on.</p>';
     // 1. the email
     h += '<div class="box"><b>1. The email</b><p style="margin:8px 0;display:flex;flex-wrap:wrap;gap:8px;align-items:center"><label class="note">Start from <select id="fmTpl"><option value="">A blank email</option><optgroup label="Templates">' +
       Object.keys(TEMPLATES).map(function (k) { return opt('t:' + k, '', esc(TEMPLATES[k].name)); }).join('') + '</optgroup>' +
@@ -128,7 +128,7 @@
       if (!confirm((at ? 'Schedule' : 'Send') + ' "' + V.subject + '"' + (V.ab ? ' (A/B with "' + V.subjectB + '")' : '') + ' to ' + n + ' families (' + sch.join(', ') + (agesOn().length ? '; ' + agesOn().join(', ') : '') + ')' + (at ? ' for ' + when(at) : '') + '? ' + (at ? 'You can cancel it before then.' : 'This can\'t be undone once it has gone.'))) return;
       var b = this, m = $('fmMsg'); b.disabled = true; m.textContent = 'Starting…';
       api({ op: 'send', subject: V.subject, subjectB: V.ab ? V.subjectB : '', abPct: V.abPct, abHours: V.abHours, html: htmlOut(), schools: sch, groups: agesOn(), expect: n, sendAt: at }).then(function (j) {
-        m.textContent = j.ok ? (j.sendAt ? 'Scheduled for ' + when(j.sendAt) + ' (' + j.count + ' families).' : 'Sending to ' + j.count + ' families. It goes out over the next half hour; the report is below.') : (j.error || 'Not sent.');
+        m.textContent = j.ok ? (j.sendAt ? 'Scheduled for ' + when(j.sendAt) + ' (' + j.count + ' families).' : 'Sending to ' + j.count + ' families. It goes out 100 at a time over the next hour or two; the report is below.') : (j.error || 'Not sent.');
         m.style.color = j.ok ? 'var(--ok)' : 'var(--err)'; if (!j.ok) b.disabled = false; jobs(); }).catch(function () { b.disabled = false; m.textContent = 'Not sent.'; }); };
   }
   function tick() { var t = $('fmTest'), s = $('fmSend'), n = count(); if (t) t.disabled = !ready(); if (s) { s.disabled = !(ready() && n && (V.when === 'now' || sendAt())); s.textContent = sendLabel(n); } }
