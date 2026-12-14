@@ -5,6 +5,7 @@ on:
     inputs:
       test: { description: 'Also fire one timer call (efcnext/dash)', required: false, default: '' }
       timers: { description: 'pause or start the AMA OS database timers', required: false, default: '' }
+      curr: { description: '1 = list curriculum pieces and their designed pages (read only)', required: false, default: '' }
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -82,3 +83,11 @@ jobs:
           psql -c "select name, role, preview, active, right(regexp_replace(coalesce(phone,''),'\D','','g'),3) phone_end from ama_os.staff where lower(name) ~ '^(mark|tate)'" || true
           echo "== Saved hub screens =="
           psql -c "select key, at, round(extract(epoch from now()-at)) secs_old, length(data::text) size from ama_os.cache where key like 'hub:%' order by key" || true
+      - name: Curriculum pieces and designed pages (14 Dec 2026, read only)
+        if: ${{ github.event.inputs.curr == '1' }}
+        run: |
+          psql -c "select programme, kind, count(*) from ama_os.instr_course group by 1,2 order by 1,2"
+          psql -c "with f as (select x->>'name' n from ama_os.cache c, jsonb_array_elements(c.data->'files') x where c.key = 'ghl_media'), p as (select substr(n,1,2) pf, (regexp_match(n,'^[a-z]+[0-9]*-(w|m|s)([0-9]+)-p([0-9]+)'))[1] k, ((regexp_match(n,'^[a-z]+[0-9]*-(w|m|s)([0-9]+)-p([0-9]+)'))[2])::int num, (regexp_match(n,'^[a-z]+[0-9]*-(w|m|s)([0-9]+)-p([0-9]+)'))[3] pg from f where n ~ '^(ld|dg|nj)[0-9]*-(w|m|s)[0-9]+-p[0-9]+') select pf, k, count(distinct num) as items, min(c) as min_pages, max(c) as max_pages, string_agg(case when c < 4 and k = 'w' then num::text end, ',') as short_weeks from (select pf, k, num, count(distinct pg) c from p group by 1,2,3) q group by 1,2 order by 1,2"
+          psql -c "with f as (select x->>'name' n, (select y->>'name' from jsonb_array_elements(c.data->'files') y where y->>'id' = x->>'parent') par from ama_os.cache c, jsonb_array_elements(c.data->'files') x where c.key = 'ghl_media') select coalesce(substring(n from '^(ld|dg|nj)'), par) who, count(*) filter (where n ~ 'th-lesson|^lesson_w') lesson_th, count(*) filter (where n ~ 'th-(module|m)|^module_') month_th, count(*) filter (where n ~ 'th-s|^lesson_s') guide_th, count(*) filter (where n ~ 'cover') covers from f where n ~ '(th-|^lesson_|^module_|course_cover)' group by 1 order by 1"
+          psql -c "select programme, week, title from ama_os.instr_course where kind = 'lesson' and programme in ('Little Dragons','Dragons','Ninjas') and length(body) < 3000 order by 1,2"
+
