@@ -99,3 +99,5 @@ jobs:
           psql -c "select key, left(data->>'err', 160) as err from ama_os.cache where (key like 'bjjg:%' or key like 'pathg:%') and data->>'st' = 'err'"
           psql -c "select id, data->>'title' as title, jsonb_array_length(data->'modules') as modules, data->>'live' as live, updated_at from ama_os.onb_course order by id"
           psql -c "select programme, kind, count(*) from ama_os.instr_course where programme like 'BJJ%' group by 1,2 order by 1,2"
+          psql -At -c "select key, jsonb_pretty(data->'mod'->'lessons'->0), data->'mod'->'ack' from ama_os.cache where key like 'pathg:%' and data->>'st' = 'done' order by key limit 1"
+          psql -c "select key, data->'mod'->>'mins' as mins, jsonb_array_length(data->'mod'->'lessons') as lessons from ama_os.cache where key like 'pathg:%' and data->>'st' = 'done' order by key"
