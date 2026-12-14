@@ -707,6 +707,8 @@ Deno.serve(async (req) => {
       if (op === "suppressed") return json(await FM.fmSuppressed());
       if (op === "suppress") return json(await FM.fmSuppressAdd(who, String(x.email ?? "")));
       if (op === "refresh") return json(await FM.fmRefresh(who));
+      if (op === "design") return json(await (await import("../_shared/maildesign.ts")).fmDesignStart(who, x)); // 14 Dec 2026 (Mark): the AI email designer, in AMA's look
+      if (op === "designget") return json(await (await import("../_shared/maildesign.ts")).fmDesignGet(String(x.id ?? "")));
       return json({ ok: false, error: "Unknown." });
     }
     if (b.act === "clog") { // 14 Dec 2026 (Bianca, Mark): a device's passkey error, kept so it can be fixed (no secrets: the error name and message only)

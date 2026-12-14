@@ -133,7 +133,7 @@ async function build(html: string, links: string[], x: { first: string; school: 
   h = /<\/body>/i.test(h) ? h.replace(/<\/body>(?![\s\S]*<\/body>)/i, foot + pixel + "</body>") : h + foot + pixel;
   return { html: h, text: textOf(h) + "\n\nUnsubscribe: " + unsub };
 }
-const subjOf = (j: Job, x: Item) => (x.v === "b" && j.subjectB ? j.subjectB : j.subject).replace(/\[school\]/gi, x.school).replace(/\s{2,}/g, " ").trim();
+const subjOf = (j: Job, x: Item) => (x.v === "b" && j.subjectB ? j.subjectB : j.subject).replace(/\[school\]|\{\{\s*school\s*\}\}/gi, x.school).replace(/\s{2,}/g, " ").trim();
 
 /** A test to the person sending it (their own GHL contact), one per school version (and per subject in an A/B test), marked TEST. */
 export async function fmTest(me: { name: string; email?: string }, b: Record<string, unknown>) {
@@ -145,7 +145,7 @@ export async function fmTest(me: { name: string; email?: string }, b: Record<str
   const out: string[] = [];
   for (const [sc, h] of Object.entries(html).slice(0, 6)) for (const s of subjectB ? [subject, subjectB] : [subject]) {
     const school = sc === "*" ? "" : sc, e = await build(h, [], { first: firstOf(me.name), school }, "TEST", 0);
-    out.push((sc === "*" ? "Everyone" : sc) + (subjectB ? (s === subject ? " A" : " B") : "") + ": " + await sendEmailHtml(cid, to, "[TEST] " + s.replace(/\[school\]/gi, school).replace(/\s{2,}/g, " ").trim(), e.html, e.text, FROM));
+    out.push((sc === "*" ? "Everyone" : sc) + (subjectB ? (s === subject ? " A" : " B") : "") + ": " + await sendEmailHtml(cid, to, "[TEST] " + s.replace(/\[school\]|\{\{\s*school\s*\}\}/gi, school).replace(/\s{2,}/g, " ").trim(), e.html, e.text, FROM));
   }
   return { ok: true, to, out };
 }

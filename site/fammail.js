@@ -5,7 +5,7 @@
    click reports by school, resend to families who didn't open, an unsubscribe link in every email and the unsubscribed list. */
 (function () {
   var S = ['Marrickville', 'Sydenham', 'Concord', 'Auburn', 'Sylvania'];
-  var V = { subject: '', subjectB: '', ab: false, abPct: 20, abHours: 3, mode: 'each', html: {}, pick: {}, ages: {}, aud: null, cur: 'Marrickville', did: '', dname: '', drafts: [], when: 'now', at: '', phone: false, sup: null };
+  var V = { subject: '', subjectB: '', ab: false, abPct: 20, abHours: 3, mode: 'each', html: {}, pick: {}, ages: {}, aud: null, cur: 'Marrickville', did: '', dname: '', drafts: [], when: 'now', at: '', phone: false, sup: null, brief: '', facts: '', ai: null };
   S.forEach(function (s) { V.pick[s] = true; });
   var TEMPLATES = { xmas26: { name: 'Christmas break 2026 (each school its own)', subject: 'Christmas break at AMA [school]', each: true } };
   function $(id) { return document.getElementById(id); }
@@ -34,6 +34,14 @@
       (V.drafts.length ? '<optgroup label="Saved emails">' + V.drafts.map(function (d) { return opt('d:' + d.id, V.did ? 'd:' + V.did : '', esc(d.name) + ' (' + esc(new Date(d.at).toLocaleDateString('en-AU', { day: 'numeric', month: 'short' })) + ')'); }).join('') + '</optgroup>' : '') + '</select></label>' +
       '<button type="button" class="chip" id="fmSave">' + (V.did ? 'Save changes' : 'Save this email') + '</button>' + (V.did ? '<button type="button" class="chip" id="fmSaveNew">Save as new</button><button type="button" class="chip" id="fmArch">Archive</button>' : '') + '<span id="fmSaveMsg" class="tsum"></span></p>';
     if (V.did) h += '<p class="note" style="margin:0 0 8px">Editing saved email: <b>' + esc(V.dname) + '</b></p>';
+    // 14 Dec 2026 (Mark): "ask for an email design ... to match our branding": Claude designs it in AMA's look, or changes the one here
+    var cur = V.html[key()], busy = V.ai && V.ai.busy;
+    h += '<div style="background:var(--mint,#E4F1E8);border-radius:10px;padding:12px;margin:8px 0 12px"><b class="note" style="color:var(--ink)">' + (cur ? 'Change this email with AI' : 'Design it with AI') + '</b>' +
+      '<p class="note" style="margin:4px 0 6px">' + (cur ? 'Say what to change, for example "shorter", "add a Book now button to the website", "make it about Sylvania only".' : 'Say what the email is about and who it\'s for. It comes back in AMA\'s look (the same as the Christmas emails), ready to check and test.') + '</p>' +
+      '<textarea id="fmBrief" rows="3" style="width:100%" placeholder="' + (cur ? 'What to change' : 'e.g. Grading is on Sat 7 Feb at Marrickville. Tell families to book a spot, wear full uniform, arrive 20 minutes early.') + '">' + esc(V.brief) + '</textarea>' +
+      (cur ? '' : '<textarea id="fmFacts" rows="2" style="width:100%;margin-top:6px" placeholder="Facts to use exactly (optional): dates, times, prices, links">' + esc(V.facts) + '</textarea>') +
+      '<p style="margin:6px 0 0"><button type="button" class="btn" id="fmAi" style="width:auto"' + (busy ? ' disabled' : '') + '>' + (busy ? 'Working on it…' : cur ? 'Change it' : 'Design it') + '</button>' +
+      (cur && !busy ? ' <button type="button" class="link" id="fmAiNew">Start a new design instead</button>' : '') + ' <span id="fmAiMsg" class="tsum">' + esc((V.ai && V.ai.msg) || '') + '</span></p></div>';
     h += '<p><label class="note">Subject (write [school] for the school name)<br><input id="fmSubj" style="width:100%;max-width:520px" value="' + esc(V.subject) + '"></label></p>';
     h += '<p class="note"><label><input type="checkbox" id="fmAb"' + (V.ab ? ' checked' : '') + '> Try a second subject (A/B test)</label></p>';
     if (V.ab) h += '<div style="margin:0 0 10px 22px"><p><label class="note">Subject B<br><input id="fmSubjB" style="width:100%;max-width:520px" value="' + esc(V.subjectB) + '"></label></p>' +
@@ -77,6 +85,17 @@
       V.did = j.id; V.dname = name; loadDrafts(function () { draw(); var k = $('fmSaveMsg'); if (k) { k.textContent = 'Saved'; k.style.color = 'var(--ok)'; } }); }).catch(function () { m.textContent = 'Not saved.'; }); }
   function wire() {
     $('fmSubj').oninput = function () { V.subject = this.value; tick(); };
+    $('fmBrief').oninput = function () { V.brief = this.value; };
+    if ($('fmFacts')) $('fmFacts').oninput = function () { V.facts = this.value; };
+    if ($('fmAiNew')) $('fmAiNew').onclick = function () { if (!confirm('Clear this email and design a new one?')) return; V.html[key()] = ''; V.brief = ''; draw(); };
+    $('fmAi').onclick = function () { var b = V.brief.trim(), k0 = key(), cur = V.html[k0] || ''; if (b.length < 8) { $('fmAiMsg').textContent = 'Say a bit more about the email.'; return; }
+      V.ai = { busy: true, msg: cur ? 'Changing it… (about a minute)' : 'Designing… (a minute or two)' }; draw();
+      api({ op: 'design', brief: b, facts: V.facts, html: cur }).then(function (j) { if (!j.ok) { V.ai = { msg: j.error || 'Not started.' }; draw(); return; }
+        var t0 = Date.now(); (function poll() { api({ op: 'designget', id: j.id }).then(function (d) {
+          if (d.ok && d.st === 'working' && Date.now() - t0 < 400000) { setTimeout(poll, 4000); return; }
+          if (!d.ok || d.st !== 'done') { V.ai = { msg: (d && d.error) || 'It didn\'t work. Try again.' }; draw(); return; }
+          V.html[k0] = d.html; if (!V.subject.trim() && d.subject) V.subject = d.subject; V.brief = ''; V.ai = { msg: 'Done. ' + (d.note || '') + ' Check it below, then send yourself a test.' }; draw();
+        }).catch(function () { setTimeout(poll, 6000); }); })(); }).catch(function () { V.ai = { msg: 'Not started.' }; draw(); }); };
     if ($('fmSubjB')) $('fmSubjB').oninput = function () { V.subjectB = this.value; tick(); };
     $('fmAb').onchange = function () { V.ab = this.checked; draw(); };
     if ($('fmAbPct')) $('fmAbPct').onchange = function () { V.abPct = Number(this.value); draw(); };
