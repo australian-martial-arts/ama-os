@@ -1,21 +1,22 @@
 /* 14 Dec 2026 (Mark: "design these with a similar design to what you've made Little Dragons, Dragons, Ninjas with, but make it relevant for
    BJJ"): draws the BJJ Kids and BJJ Adults pages (lesson plans, guides, month packs, worksheets) in the same look as the Taekwondo
-   curriculum pages: header band with the AMA logo and the BJJ mascot (AMA's bright blue gi), the mission bar, timed blocks down the
+   curriculum pages: header band in AMA green (kids) or black (adults) with the AMA logo and the BJJ mascots in AMA's bright blue gi, the mission bar, timed blocks down the
    side, Beginner / Intermediate / Advanced cards, scripts, tables, bingo cards and page footers. The page data comes from AMA OS
    (bjjgen.ts lays out each written piece). Also draws the 16:9 cover cards used in the course lists. Print-ready (one page per sheet). */
 (function () {
   var LOGO = 'https://www.australianmartialarts.com.au/wp-content/uploads/2019/12/logo1.png';
   var ART = { kid: 'curriculum-art/bjj-kid.webp', girl: 'curriculum-art/bjj-girl.webp', adult: 'curriculum-art/bjj-adult.webp' };
   var THEME = {
-    'BJJ Kids': { a: '#1554D6', b: '#0A2F86', acc: '#FFD200', soft: '#EAF1FF', line: '#BFD3FF', foot: 'Australian Martial Arts Academy · BJJ Kids Curriculum (5–12 years)' },
-    'BJJ Adults': { a: '#0E1E3D', b: '#1554D6', acc: '#7FB2FF', soft: '#EEF2F8', line: '#C9D4E6', foot: 'Australian Martial Arts Academy · BJJ Adults Curriculum (13+)' }
+    'BJJ Kids': { a: '#0B6A35', b: '#064520', acc: '#FFD200', soft: '#E8F5EC', line: '#B9DEC6', foot: 'Australian Martial Arts Academy · BJJ Kids Curriculum (5–12 years)' },
+    'BJJ Adults': { a: '#111827', b: '#2a3446', acc: '#FFD200', soft: '#F1F3F7', line: '#CED4DF', foot: 'Australian Martial Arts Academy · BJJ Adults Curriculum (13+)' }
   };
   var BLOCK = ['#0A2F86', '#F28C28', '#1AA5A5', '#1F9D55', '#1554D6', '#D83A3A', '#C05621', '#0A2F86', '#2B8FD6', '#7A3FC9'];
-  var TIER = { Beginner: '#F28C28', Intermediate: '#1554D6', Advanced: '#D83A3A' };
+  var TIER = { Beginner: '#F28C28', Intermediate: '#1554D6', Advanced: '#7A3FC9' };
   function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function txt(v) { return esc(v).replace(/\n{2,}/g, '</p><p>').replace(/\n/g, '<br>'); }
   function art(prog, n) { return prog === 'BJJ Adults' ? ART.adult : (n % 2 ? ART.kid : ART.girl); }
 
+  if (!document.getElementById('bpFont')) { var fl = document.createElement('link'); fl.id = 'bpFont'; fl.rel = 'stylesheet'; fl.href = 'https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;800;900&display=swap'; document.head.appendChild(fl); }
   var css = document.createElement('style');
   css.textContent = [
     '.bp-page{position:relative;background:#fff;border-radius:14px;box-shadow:0 2px 14px rgba(10,30,80,.10);padding:22px 22px 16px;margin:0 0 18px;font:13.5px/1.45 Nunito,"Segoe UI",system-ui,sans-serif;color:#1d2433;overflow:hidden}',
@@ -50,7 +51,7 @@
     '.bp-foot{display:flex;justify-content:space-between;gap:10px;color:#8a93a6;font-size:11px;margin-top:10px;border-top:1px solid #edf0f6;padding-top:8px}',
     '.bp-cw{container-type:inline-size;display:block;width:100%}','.bp-cover{position:relative;aspect-ratio:16/9;border-radius:12px;overflow:hidden;color:#fff;padding:7% 40% 7% 6%;box-sizing:border-box;font-family:Nunito,"Segoe UI",system-ui,sans-serif}',
     '.bp-cover .dots{position:absolute;inset:0;background-image:radial-gradient(rgba(255,255,255,.13) 1px,transparent 1px);background-size:14px 14px}',
-    '.bp-cover img.lg{width:13%;min-width:34px;border-radius:50%;background:#fff;padding:2px;position:relative}',
+    '.bp-cover img.lg{width:12%;aspect-ratio:1;object-fit:contain;border-radius:50%;background:#fff;padding:2px;position:relative}',
     '.bp-cover img.ms{position:absolute;right:3%;bottom:0;height:92%;filter:drop-shadow(0 6px 8px rgba(0,0,0,.3))}',
     '.bp-cover .pill{display:inline-block;background:#FFD200;color:#0e1e3d;border-radius:999px;padding:.25em .8em;font-weight:900;font-size:3.6cqw;margin-top:4%;position:relative}',
     '.bp-cover .tg{position:absolute;right:3%;top:5%;background:#fff;color:#0e1e3d;border-radius:999px;padding:.25em .8em;font-weight:900;font-size:3cqw}',
@@ -94,7 +95,7 @@
   /** The 16:9 cover card for a course list: x = {programme, kind, week, month, title}, extra = {pill, sub}. */
   function cover(x, extra) {
     var T = THEME[x.programme] || THEME['BJJ Kids'], n = x.week || x.month || 1, e = extra || {};
-    var bg = x.programme === 'BJJ Adults' ? 'linear-gradient(120deg,#0E1E3D 0%,#163a7a 60%,#1554D6 100%)' : 'linear-gradient(120deg,#1554D6 0%,#0A2F86 70%,#08205d 100%)';
+    var bg = x.programme === 'BJJ Adults' ? 'linear-gradient(120deg,#0E0E0E 0%,#1f2937 60%,#374151 100%)' : 'linear-gradient(120deg,#0B6A35 0%,#08512a 65%,#053a1e 100%)';
     return '<div class="bp-cw"><div class="bp-cover" style="background:' + bg + '"><div class="dots"></div><img class="lg" src="' + LOGO + '" alt="AMA"><img class="ms" src="' + art(x.programme, n) + '" alt="">' +
       '<span class="tg">' + esc(x.programme === 'BJJ Adults' ? 'BJJ Adults · 13+' : 'BJJ Kids · Ages 5–12') + '</span><br><span class="pill">' + esc(e.pill || (x.week ? 'Week ' + x.week : x.kind === 'month' ? 'Month ' + x.month : 'Start here')) + '</span>' +
       '<h3>' + esc(x.title) + '</h3>' + (e.sub ? '<p>' + esc(e.sub) + '</p>' : '') + '</div></div>';
