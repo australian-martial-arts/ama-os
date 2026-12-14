@@ -78,6 +78,7 @@ function campDays() {
 export async function campHub(me: Me, b: Row) {
   const first = me.name.toLowerCase().split(" ")[0], noMoney = ["laurie", "phu"].includes(first);
   const [rows, staffRows, appr, log, people] = await Promise.all([tab("Camp bookings", "Booking ID"), tab("Camp staff", "Emp ID"), tab("Camp roster", "Emp ID"), tab("Camp roster log", "At"), depMeta().then((m) => m.people)]);
+  for (const r of rows) if (ISO.test(s(r["Days"]))) r["Days"] = s(r["Days"]).slice(0, 10); // hub campRows_: a single day the sheet turned into a date reads back as the day
   if (!appr.length && !log.length && !b._dev) throw new Error("the Camp roster tabs haven't come from the hub yet");
   const days = campDays(), showTest = !CAMP.live || !!b.test;
   const avail: Record<string, string[]> = {}; for (const r of staffRows) (avail[day10(r["Day"])] ??= []).push(s(r["Name"]));
