@@ -3,14 +3,14 @@
    The text is the course as exported from the GHL instructor courses; this screen tidies how it reads (pages, timings,
    scripts, goals) without changing a word. Preview: Mark and Tate first. */
 (function () {
-  var PROGS = ['Little Dragons', 'Dragons', 'Ninjas'], AGES = { 'Little Dragons': '3–5 · 30 min', 'Dragons': '6–8 · 40 min', 'Ninjas': '9–12 · 45 min' };
+  var PROGS = ['Little Dragons', 'Dragons', 'Ninjas'], AGES = { 'Little Dragons': '3–5 · 30 min', 'Dragons': '6–8 · 40 min', 'Ninjas': '9–12 · 45 min', 'BJJ Kids': '5–12 · 45 min', 'BJJ Adults': '13+ · 60 min' };
   var MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   var WEEK1 = Date.UTC(2027, 0, 4); // Mon 4 Jan 2027 = week 1
   var S = { items: null, prog: null, el: null, open: {} };
   var esc = function (v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var call = function (b) { return window.AMAOS_API({ act: 'course' }, b); };
   try { S.prog = localStorage.getItem('amaosCurProg'); } catch (e) {}
-  if (PROGS.indexOf(S.prog) < 0) S.prog = 'Little Dragons';
+  if (PROGS.indexOf(S.prog) < 0 && !/^BJJ /.test(String(S.prog))) S.prog = 'Little Dragons';
 
   var css = document.createElement('style');
   css.textContent = [
@@ -268,7 +268,11 @@
       if (S.items) return;
       call({ op: 'index' }).then(function (j) {
         if (!j || !j.ok) { el.innerHTML = '<h2 class="sec">Curriculum</h2><p class="msg err">' + esc((j && j.error) || 'Could not load the curriculum.') + '</p>'; return; }
-        S.items = j.items.map(function (x) { x.id = Number(x.id); return x; }); draw();
+        S.items = j.items.map(function (x) { x.id = Number(x.id); return x; });
+        // 14 Dec 2026 (Mark): BJJ Kids and BJJ Adults appear when the server sends them (Mark and Tate first, then everyone once approved)
+        ['BJJ Kids', 'BJJ Adults'].forEach(function (p) { if (PROGS.indexOf(p) < 0 && S.items.some(function (x) { return x.programme === p; })) PROGS.push(p); });
+        if (PROGS.indexOf(S.prog) < 0) S.prog = 'Little Dragons';
+        draw();
         call({ op: 'pages' }).then(function (p) { if (p && p.ok) { S.pages = p.pages; if (S.el && !S.el.querySelector('.cu-back')) draw(); } });
         call({ op: 'mine' }).then(function (m) { S.mine = m && m.ok ? m : { error: 1 };
           var first = ((S.mine.shifts || []).filter(function (x) { return x.progs && x.progs.length; })[0] || {}).progs; // open on the programme they teach next
