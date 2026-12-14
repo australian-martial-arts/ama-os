@@ -226,14 +226,22 @@ export async function fmTick(budgetMs = 90000) {
         j.items.forEach((x) => { if (x.w) { delete x.w; x.v = win; } }); out.push(j.id + ": subject " + win.toUpperCase() + " won (" + j.ab.why + ")"); }
       else { await sql`update ama_os.cache set data = ${sql.json(j as never)} where key = ${r.key}`; continue; }
     }
+    j.items.forEach((x) => { if (/^failed - Gmail Quota/i.test(x.st)) x.st = ""; }); // tried again
     const todo = j.items.map((x, i) => [x, i] as [Item, number]).filter(([x]) => !x.st && !x.w); let n = 0;
     if (day.n >= DAY_CAP && todo.length) { j.paused = "Today's limit reached; the rest go tomorrow morning"; await sql`update ama_os.cache set data = ${sql.json(j as never)} where key = ${r.key}`; continue; }
     // 14 Dec 2026 (Mark: "limit it to 100 email batches"): at most BATCH emails per send per run, a batch every BATCH_GAP minutes
     if (j.lastBatch && Date.now() - j.lastBatch < BATCH_GAP * 60000) continue;
-    delete j.paused; j.lastBatch = Date.now(); const cap = Math.min(BATCH, todo.length);
-    for (let i = 0; i < cap && Date.now() - t0 < budgetMs && day.n < DAY_CAP; i += 4) {
-      await Promise.all(todo.slice(i, Math.min(i + 4, cap)).slice(0, Math.max(0, DAY_CAP - day.n)).map(async ([x, k]) => { day.n++; const v = verOf(j, x.school), e = await build(htmlFor(j, x.school), j.links?.[v] ?? [], x, j.id, k);
-        x.st = await gmailSendHtml(x.email, subjOf(j, x), e.html, e.text, e.unsub).catch((err) => "failed - " + String(err).slice(0, 80)); n++; }));
+    // claim the batch in one statement, so two runs at the same moment can't both send it
+    const now = Date.now(), claim = await sql`update ama_os.cache set data = jsonb_set(data, '{lastBatch}', to_jsonb(${now}::bigint)) where key = ${r.key} and coalesce((data->>'lastBatch')::bigint, 0) < ${now - BATCH_GAP * 60000} returning key`;
+    if (!claim.length) continue;
+    delete j.paused; j.lastBatch = now; const cap = Math.min(BATCH, todo.length);
+    // 14 Dec 2026: Gmail allows only so many sends a minute, so two at a time with a short pause (a batch of 100 takes about 2 minutes);
+    // a send turned away for that limit is simply tried again in the next batch
+    for (let i = 0; i < cap && Date.now() - t0 < budgetMs && day.n < DAY_CAP; i += 2) {
+      if (i) await new Promise((r) => setTimeout(r, 1800));
+      await Promise.all(todo.slice(i, Math.min(i + 2, cap)).slice(0, Math.max(0, DAY_CAP - day.n)).map(async ([x, k]) => { day.n++; const v = verOf(j, x.school), e = await build(htmlFor(j, x.school), j.links?.[v] ?? [], x, j.id, k);
+        x.st = await gmailSendHtml(x.email, subjOf(j, x), e.html, e.text, e.unsub).catch((err) => "failed - " + String(err).slice(0, 80));
+        if (/quota|rate limit|too many/i.test(x.st)) { x.st = ""; day.n--; } else n++; }));
       await saveDay();
       if (n % 40 < 4) await sql`update ama_os.cache set data = ${sql.json(j as never)} where key = ${r.key}`;
     }
@@ -253,7 +261,7 @@ export async function fmStatus() {
   return { ok: true, jobs: rows.map((r) => { const j = r.data as Job, sentI = new Set<number>(), failed: Item[] = [];
     j.items.forEach((x, i) => { if (/^sent/.test(x.st)) sentI.add(i); else if (x.st) failed.push(x); });
     const E = ev.filter((e) => e.job === j.id), opened = new Set<number>(), clicked = new Set<number>(), unsub = new Set<number>(), linkHits: Record<string, Set<number>> = {};
-    for (const e of E) { const n = Number(e.n); if (e.kind === "open" || e.kind === "click") opened.add(n); if (e.kind === "unsub") unsub.add(n);
+    for (const e of E) { const n = Number(e.n); if (!sentI.has(n)) continue; if (e.kind === "open" || e.kind === "click") opened.add(n); if (e.kind === "unsub") unsub.add(n);
       if (e.kind === "click") { clicked.add(n); const x = j.items[n], u = x ? (j.links?.[verOf(j, x.school)] ?? [])[Number(e.link)] : ""; if (u) (linkHits[u] ??= new Set()).add(n); } }
     const by: Record<string, { total: number; sent: number; opened: number; clicked: number }> = {};
     j.items.forEach((x, i) => { const s = by[x.school] ??= { total: 0, sent: 0, opened: 0, clicked: 0 }; s.total++; if (sentI.has(i)) s.sent++; if (opened.has(i)) s.opened++; if (clicked.has(i)) s.clicked++; });
