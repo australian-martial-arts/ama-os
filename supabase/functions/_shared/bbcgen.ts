@@ -5,10 +5,12 @@
 // 'bbc-2027') in the same shape as the Taekwondo kids courses: overview, Start Here guides, a year map, a month pack per month and a
 // lesson plan per week. Claude writes each piece from the grading sheets (bbcspec.ts) and the week's row of the year map, then lays it
 // out as designed pages (the same page drawer as BJJ). Runs in the background from the scheduled refresh. Only Mark and Tate see these
-// courses until Mark approves them. 4th Dan and above is left out until Mark gives guidance.
+// courses until Mark approves them. 15 Dec 2026 (Mark): Chodan bo is the final colour belt before black belt; lessons follow AMA's
+// rotating formats (6 stations, 1 whole-class then 3 rotations, 4 stations, rarely a whole-class seminar); Blue and Purple learn Pal-Jang early;
+// weapon routines are named, never described; 4th Dan and above added, with AMA's reading notes so nothing is vague.
 import { sql } from "./amaos.ts";
 import { key } from "./keys.ts";
-import { BBC_FACTS, BBC_FLAGS, BBC_WEEKS, MC_FACTS, MC_WEEKS, SYL_BBC, SYL_MC } from "./bbcspec.ts";
+import { BBC_FACTS, BBC_FLAGS, BBC_WEEKS, MC_FACTS, MC_WEEKS, SYL_BBC, SYL_MC } from "./bbcspec.ts"; // BBC_FLAGS = AMA's reading notes for the 4th and 5th Dan sheets
 
 type Row = Record<string, unknown>;
 type Item = { key: string; programme: string; kind: string; month: number; week: number; ord: number; title: string; body?: string; brief?: string; sample?: string[] };
@@ -18,13 +20,13 @@ export const isBbcProg = (p: unknown) => BBC_PROGS.includes(String(p));
 const MON = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const isB = (p: string) => p === "Black Belt Club";
 const weeks = (p: string) => (isB(p) ? BBC_WEEKS : MC_WEEKS) as unknown as Row[];
-const TIERS: Record<string, string[]> = { "Black Belt Club": ["Colour belts", "Chodan bo and 1st Dan", "1st Dan Level 1 and 2nd Dan"], "Masters Club": ["Open: 1st and 2nd Dan", "2nd Dan Level 1 and 2", "3rd Dan and up"] };
+const TIERS: Record<string, string[]> = { "Black Belt Club": ["Colour belts", "Chodan bo and 1st Dan", "1st Dan Level 1 and 2nd Dan"], "Masters Club": ["Open: 1st and 2nd Dan", "2nd Dan Level 1 and 2", "3rd Dan to 3rd Dan Level 3", "4th Dan and up"] };
 const FOOT: Record<string, string> = { "Black Belt Club": "Australian Martial Arts Academy · Black Belt Club Curriculum 2027", "Masters Club": "Australian Martial Arts Academy · Masters Club Curriculum 2027" };
 
 function yearMap(p: string) {
   const L = ["2027 Year Map", "All 52 weeks", "Syllabus · Grading run-up · Grading", ""];
   for (const r of weeks(p)) {
-    L.push("Week " + r.w + " · " + String(r.date).replace(/^Mon /, "") + " · " + r.value + " · " + r.phase);
+    L.push("Week " + r.w + " · " + String(r.date).replace(/^Mon /, "") + " · " + r.value + " · " + r.phase + " · " + r.format);
     L.push(String(r.title)); L.push(String(r.main) + (r.fun ? " · Fun: " + r.fun : ""));
     if (r.colourBlock) L.push(String(r.colourBlock)); if (r.colourGrading) L.push(String(r.colourGrading)); if (r.bbEvent) L.push(String(r.bbEvent));
     L.push("");
@@ -35,18 +37,18 @@ function yearMap(p: string) {
   return L.join("\n");
 }
 const INTRO: Record<string, string> = {
-  "Black Belt Club": `Australian Martial Arts Academy (AMA) Black Belt Club curriculum, 2027 year. 52 weekly lessons for the Black Belt Club: colour belts on the black belt path (some Blue, more Purple, most Brown, Red, Red Two and Red Three) and black belts from Chodan bo (probationary black belt) to 2nd Dan, all in one class with adults, teens, Ninjas and a few Dragons training together.
+  "Black Belt Club": `Australian Martial Arts Academy (AMA) Black Belt Club curriculum, 2027 year. 52 weekly lessons for the Black Belt Club: colour belts on the black belt path (some Blue, more Purple, most Brown, Red, Red Two and Red Three) Chodan bo (the final colour belt before black belt) and black belts up to 2nd Dan, all in one class with adults, teens, Ninjas and a few Dragons training together.
 
-Classes are 40 minutes (some 45) in three tiers taught at once: Colour belts; Chodan bo and 1st Dan; 1st Dan Level 1 and 2nd Dan. Every lesson has a syllabus block, a second block (self defence, one-steps, knife defence or the weapon of the week) and a fun element from AMA's list.
+Classes are 40 minutes (some 45) with three tiers: Colour belts; Chodan bo and 1st Dan; 1st Dan Level 1 and 2nd Dan. Each week uses one of AMA's lesson formats (6 station rotation; 1 whole-class activity then 3 rotations; 4 station rotation; now and then a whole-class seminar) and covers a syllabus block, a second block (self defence, one-steps, knife defence or the weapon of the week) and a fun element from AMA's list.
 
-Black belts grade every 6 months (Saturday 26 June and Saturday 4 December 2027), so every item on every black belt sheet is taught in weeks 1-16 and again in weeks 26-39, with a grading run-up and mock grading in weeks 17-24 and 40-47. Colour belts grade 4 times a year and get a 3-week pattern block before each grading. BBC weapons are Levels 1 to 3 of the Kama, Bo Staff, Single Chuck and Single Sword.
+Chodan bo and black belts grade every 6 months (Saturday 26 June and Saturday 4 December 2027), so every item on every one of their sheets is taught in weeks 1-16 and again in weeks 26-39, with a grading run-up and mock grading in weeks 17-24 and 40-47. Colour belts grade 4 times a year and get a 3-week pattern block before each grading; Blue and Purple learn Pal-Jang early. BBC weapons are Levels 1 to 3 of the Kama, Bo Staff, Single Chuck and Single Sword.
 
 ---`,
   "Masters Club": `Australian Martial Arts Academy (AMA) Masters Club curriculum, 2027 year. 52 weekly lessons for the Masters Club: open to all black belts, mainly 2nd Dan and up, with the content pushed towards 2nd Dan Level 1 and up. It follows the Black Belt Club shape with everything taken up a level.
 
-Classes are 40 minutes (some 45) in three tiers taught at once: Open (1st and 2nd Dan); 2nd Dan Level 1 and 2; 3rd Dan and up (working towards 4th Dan). Every lesson has a syllabus block, a second block and a fun element taken up a level.
+Classes are 40 minutes (some 45) with four tiers: Open (1st and 2nd Dan); 2nd Dan Level 1 and 2; 3rd Dan to 3rd Dan Level 3; 4th Dan and up. Each week uses one of AMA's lesson formats (6 station rotation; 1 whole-class activity then 3 rotations; 4 station rotation; now and then a whole-class seminar) with a syllabus block, a second block and a fun element taken up a level.
 
-Black belts grade every 6 months (Saturday 26 June and Saturday 4 December 2027), so every item on every sheet from 2nd Dan Level 1 to 4th Dan is taught in weeks 1-16 and again in weeks 26-39, with a grading run-up and mock grading in weeks 17-24 and 40-47. Masters Club weapons are Levels 4 and 5 of all six weapons, plus Double Chuck and Double Sword Levels 1 to 3. 4th Dan and above content is not in this course yet.
+Black belts grade every 6 months (Saturday 26 June and Saturday 4 December 2027), so every item on every sheet from 2nd Dan Level 1 to 5th Dan Level 5 is taught in weeks 1-16 and again in weeks 26-39, with a grading run-up and mock grading in weeks 17-24 and 40-47. 4th Dan and above grade on Saturday 27 November. Masters Club weapons are Levels 4 and 5 of all six weapons, Double Chuck and Double Sword Levels 1 to 3, and the 5th Dan continuous Level 1 to 5 routines.
 
 ---`,
 };
@@ -62,7 +64,7 @@ const GUIDES: Record<string, [string, string][]> = {
   ],
   "Masters Club": [
     ["Program Guide", "How Masters Club works: open to all black belts, aimed at 2nd Dan Level 1 and up; the 40-minute class formula with timings (and 45 minutes); the three tiers; 'same as BBC but everything up a level'; what's in each weekly lesson; how the year works (syllabus weeks, grading run-up, mock gradings, grading weeks); the 12 monthly values; senior black belts as leaders and helpers."],
-    ["Grading Sheets Reference", "Every grading sheet the class teaches, word for word from AMA's sheets: 2nd Dan Level 1 to 2nd Dan Level 2, 2nd Dan Level 2 to 3rd Dan, 3rd Dan to 3rd Dan Level 1, 3rd Dan Level 1 to 3rd Dan Level 2, 3rd Dan Level 2 to 3rd Dan Level 3, 3rd Dan Level 3 to 4th Dan. Then a coverage table: which weeks teach each section in each half of the year. Note that 4th Dan and above is not in this course yet."],
+    ["Grading Sheets Reference", "Every grading sheet the class teaches, word for word from AMA's sheets: 2nd Dan Level 1 to 2nd Dan Level 2, 2nd Dan Level 2 to 3rd Dan, 3rd Dan to 3rd Dan Level 1, 3rd Dan Level 1 to 3rd Dan Level 2, 3rd Dan Level 2 to 3rd Dan Level 3, 3rd Dan Level 3 to 4th Dan, 4th Dan to 4th Dan Level 1 through 4th Dan Level 4 to 5th Dan, and 5th Dan to 5th Dan Level 1 through 5th Dan Level 4 to 5th Dan Level 5, then AMA's reading notes for the 4th and 5th Dan sheets word for word. Then a coverage table: which weeks teach each section in each half of the year."],
     ["Weapons Pathway", "Masters Club weapons: Double Chuck and Double Sword Levels 1 to 3 (2nd Dan Level 1), Level 4 single weapons (3rd Dan), Level 4 double weapons and Kama (3rd Dan Level 1), Level 5 routines (choose 3 of 6, 3rd Dan Level 2), weapon defence of choice (3rd Dan Level 3). Safe weapons blocks with double weapons, team weapons routines."],
     ["Fun Content Library", "Every fun element taken up a level, with how to run it in 10 minutes, set-up and safety: trick kicks (540, 720, autobahn), height challenges, cup kicking at height, length flying side kicks over people, team synchronised open hand and weapons routines, creative form building, acro on crash mats, trampoline aerial kicks, circling self defence from any angle, line attack one-steps, contact group sparring."],
     ["Teaching Senior Black Belts", "Coaching 2nd and 3rd Dans: raising the standard, honest feedback, giving seniors leadership roles, mixed ages and sizes, keeping long-time students motivated, preparing them for 4th Dan."],
@@ -100,7 +102,8 @@ You are writing AMA's Black Belt Club and Masters Club courses so they look and 
 Rules:
 - Follow the pattern's layout exactly: the same kind of headings, timing lines ("0–4" then "4 MIN"), tier columns (the three tiers named in the task, with their belts underneath), "Say:" scripts, "Goal:" lines, "Why this game:" lines and the page footer lines. Plain text only, no markdown, no asterisks, no tables drawn with symbols.
 - The grading sheets are what students are tested on. Teach exactly those techniques by their AMA names; never invent grading requirements, levels or routines. Every tier works its own sheet.
-- Never teach or mention 4th Dan and above content. Where a sheet item is vague (for example a routine whose moves are not written down), tell the instructor to teach it as AMA teaches it and do not make up the moves.
+- Where a 4th or 5th Dan sheet item is vague, use AMA's reading notes exactly; never print a vague item (like "Structured in the air") on its own. Weapon routines are AMA's set routines that the team already knows: name the routine and level, never describe the moves.
+- Chodan bo is the final colour belt before black belt (they grade for 1st Dan at the black belt gradings). Blue and Purple belts learn Pal-Jang early.
 - Mixed ages in one class (adults, teens, Ninjas, a few Dragons): give an age note where it matters, pair by size and age, keep it fun for the young ones and the standard high for black belts.
 - Safety is non-negotiable: crash mats under jumps and acro, trampolines one at a time with a spotter, weapons spaced with checks, training knives only, boards and pads held properly, sparring in the right gear with control.
 - Australian spelling, plain warm words, AMA's own voice. No emoji. Never mention other schools, brands or affiliations.
@@ -118,13 +121,13 @@ function userFor(it: Item, samples: string[]) {
     const r = wk(it.week);
     task = `Write the full weekly lesson for ${P}, week ${it.week} "${it.title}". Week row: ${JSON.stringify(r)}. Neighbouring weeks for flow: ${JSON.stringify([it.week - 1, it.week + 1].filter((n) => n >= 1 && n <= 52).map((n) => ({ week: n, title: wk(n).title, phase: wk(n).phase })))}.
 The three tiers, in this order: ${T.map((t, i) => `"${t}" (this week: ${r["tier" + (i + 1)]})`).join("; ")}.
-Pages like the pattern: page 1 Class plan (header lines: "Week ${it.week} · ${it.title}", "${r.monthName} · ${r.value} · ${r.date}", "${r.phase}", a "BLACK BELT FOCUS" with a one-line pledge in quotes, "Mixed ages · 3 tiers", "40 min (45 min version)", main skill and equipment, then the minute-by-minute plan for 40 minutes: 0–4 bow in and warm-up (flexibility, and breakfalls when the lesson needs them), 4–16 main block, 16–26 second block, 26–36 fun element, 36–40 line-up, quick ${B ? "pattern" : "pattern or routine"} run, Black Belt Talk and bow out; each block with each tier's version and goal, and one line saying what to add in a 45-minute class)${r.colourBlock ? ". This is a colour belt pattern block week: in the main block the colour belts work their pattern with their own instructor: " + r.colourBlock : ""}${r.colourGrading ? ". " + r.colourGrading : ""}${r.bbEvent ? ". Mention: " + r.bbEvent : ""};
+Pages like the pattern: page 1 Class plan (header lines: "Week ${it.week} · ${it.title}", "${r.monthName} · ${r.value} · ${r.date}", "${r.phase}", a "BLACK BELT FOCUS" with a one-line pledge in quotes, "${r.format}", "Mixed ages · ${T.length} tiers", "40 min (45 min version)", main skill and equipment, then the minute-by-minute plan for 40 minutes in this week's format, "${r.format}": 0–4 bow in and warm-up (flexibility, and breakfalls when the lesson needs them); then ${String(r.format).startsWith("6 station") ? "six stations of 5 minutes (30 minutes) with a 10-second change signal: the main block, the second block and the fun element each get a station, plus a pattern station and two tier stations from the grading sheets; groups rotate together" : String(r.format).startsWith("4 station") ? "four stations of 7 minutes (28 minutes): main block, second block, fun element, and a pattern or grading sheet station" : String(r.format).startsWith("1 whole-class") ? "one whole-class activity (about 9 minutes, the main block or the fun element, everyone together), then three rotations of 6 minutes (second block, a tier station from the grading sheets, the fun element or main block)" : "a whole-class seminar in three activities of about 10 minutes (main block, second block, fun element), everyone together, tiers working their own version"}; last 4 minutes line-up, Black Belt Talk and bow out. For each station or activity: who runs it (instructor or senior black belt), each tier's version and goal. One line saying what to add in a 45-minute class (a minute more per station, or a longer fun element))${r.colourBlock ? ". This is a colour belt pattern block week: give the colour belts their own pattern station with an instructor: " + r.colourBlock : ""}${r.colourGrading ? ". " + r.colourGrading : ""}${r.bbEvent ? ". Mention: " + r.bbEvent : ""};
 page 2 Teaching tools (four word-for-word scripts, teaching order by tier, a table of what each grading sheet asks for in this week's blocks with the exact item names from the sheets, a "tick this week" check line per tier, common mistakes and fixes);
-page 3 Set-up and safety (floor layout for each block, equipment list, staffing and senior black belt helpers, pairing for mixed ages, safety notes for this week's fun element and weapons);
+page 3 Set-up and safety (floor layout for this format's stations, equipment list, staffing and senior black belt helpers, pairing for mixed ages, safety notes for this week's fun element and weapons);
 page 4 Black Belt Talk (a 3-minute talk on the month's value linked to the week's skill and to being a black belt, three questions, a weekly home challenge, what's coming next week${r.phase === "Grading run-up" || r.phase === "Grading week" ? ", grading countdown and what candidates must have ready" : ""}).
 Footer on each page: "${foot}" then "Week ${it.week} · page N · <page name>".`;
   }
-  return `CLUB FACTS:\n${facts}\n\nLEFT OUT ON PURPOSE (do not teach): ${BBC_FLAGS}\n\nAMA GRADING SHEETS FOR THIS CLUB (what students are tested on):\n${syl}\n\nTHE PATTERN (finished Taekwondo piece${samples.length > 1 ? "s" : ""}; copy the layout, not the content):\n${samples.join("\n\n=====\n\n")}\n\nTASK:\n${task}`;
+  return `CLUB FACTS:\n${facts}\n\nAMA READING NOTES:\n${BBC_FLAGS}\n\nAMA GRADING SHEETS FOR THIS CLUB (what students are tested on):\n${syl}\n\nTHE PATTERN (finished Taekwondo piece${samples.length > 1 ? "s" : ""}; copy the layout, not the content):\n${samples.join("\n\n=====\n\n")}\n\nTASK:\n${task}`;
 }
 
 async function ai(model: string, system: string, user: string, max: number) {
@@ -166,6 +169,16 @@ export async function bbcStatus() {
 export async function bbcReset(k: string) { await sql`delete from ama_os.cache where key = ${"bbcg:" + k}`; return { ok: true }; }
 /** From the scheduled refresh: keep writing until both courses are done (stops by itself). */
 export async function bbcTick() {
+  // 15 Dec 2026: when the year maps, facts or grading sheets change, the draft courses are written again from the start (drafts only;
+  // Mark and Tate are the only ones who can see them)
+  const ver = await sha(JSON.stringify([BBC_WEEKS, MC_WEEKS, BBC_FACTS, MC_FACTS, BBC_FLAGS, SYL_BBC, SYL_MC, SYSTEM, String(userFor)]));
+  const was = String(((await sql`select data from ama_os.cache where key = 'bbcspecver'`)[0]?.data as Row | undefined)?.v ?? "");
+  if (was !== ver) {
+    await sql`delete from ama_os.cache where key like 'bbcg:%' or key like 'bbclay:%'`;
+    await sql`delete from ama_os.instr_course where source = ${SRC}`;
+    await lput("bbcspecver", { v: ver });
+    console.log("bbc course: spec changed, writing again from the start");
+  }
   await bbcLayoutRun(8).catch((e) => console.log("bbc layout " + String(e).slice(0, 120)));
   const S = await states(); if (bbcItems().every((x) => S[x.key]?.st === "done")) return null;
   const busy = Object.values(S).filter((x) => x.st === "run" && Date.now() - x.at < 9 * 60000).length; if (busy >= 12) return null;

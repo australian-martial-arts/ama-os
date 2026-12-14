@@ -5,7 +5,7 @@
    (bjjgen.ts lays out each written piece). Also draws the 16:9 cover cards used in the course lists. Print-ready (one page per sheet). */
 (function () {
   var LOGO = 'https://www.australianmartialarts.com.au/wp-content/uploads/2019/12/logo1.png';
-  var ART = { kid: 'curriculum-art/bjj-kid.webp', girl: 'curriculum-art/bjj-girl.webp', adult: 'curriculum-art/bjj-adult.webp', belt: 'curriculum-art/black-belt.svg' };
+  var ART = { kid: 'curriculum-art/bjj-kid.webp', girl: 'curriculum-art/bjj-girl.webp', adult: 'curriculum-art/bjj-adult.webp', bbcBoy: 'curriculum-art/bbc-boy.webp', bbcGirl: 'curriculum-art/bbc-girl.webp', master: 'curriculum-art/mc-master.webp' };
   var THEME = {
     'BJJ Kids': { a: '#0B6A35', b: '#064520', acc: '#FFD200', soft: '#E8F5EC', line: '#B9DEC6', foot: 'Australian Martial Arts Academy · BJJ Kids Curriculum (5–12 years)' },
     'BJJ Adults': { a: '#111827', b: '#2a3446', acc: '#FFD200', soft: '#F1F3F7', line: '#CED4DF', foot: 'Australian Martial Arts Academy · BJJ Adults Curriculum (13+)' },
@@ -17,7 +17,7 @@
   var TIER = { Beginner: '#F28C28', Intermediate: '#1554D6', Advanced: '#7A3FC9' };
   function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function txt(v) { return esc(v).replace(/\n{2,}/g, '</p><p>').replace(/\n/g, '<br>'); }
-  function art(prog, n) { return /^(Black Belt Club|Masters Club)$/.test(prog) ? ART.belt : prog === 'BJJ Adults' ? ART.adult : (n % 2 ? ART.kid : ART.girl); }
+  function art(prog, n) { return prog === 'Masters Club' ? ART.master : prog === 'Black Belt Club' ? (n % 2 ? ART.bbcBoy : ART.bbcGirl) : prog === 'BJJ Adults' ? ART.adult : (n % 2 ? ART.kid : ART.girl); }
 
   if (!document.getElementById('bpFont')) { var fl = document.createElement('link'); fl.id = 'bpFont'; fl.rel = 'stylesheet'; fl.href = 'https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;800;900&display=swap'; document.head.appendChild(fl); }
   var css = document.createElement('style');
@@ -38,7 +38,7 @@
     '.bp-c h4{margin:0 0 4px;color:var(--c);font-size:14px;font-weight:900}.bp-c p{margin:0 0 5px}.bp-c ol,.bp-c ul{margin:4px 0 4px 18px;padding:0}',
     '.bp-say{border-left:4px solid var(--bpa);background:var(--bps);border-radius:8px;padding:6px 10px;margin:6px 0;font-style:italic}.bp-say b{font-style:normal}',
     '.bp-why{font-size:12px;color:#4b5568;margin-top:4px}.bp-why b{color:#1d2433}',
-    '.bp-tiers{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:6px 0 2px}',
+    '.bp-tiers{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:6px 0 2px}',
     '.bp-tier{border:1px solid #e3e8f2;border-top:4px solid var(--tc);border-radius:9px;padding:7px 9px;font-size:12.5px;background:#fcfdff}',
     '.bp-tier h5{margin:0;color:var(--tc);font-size:13px;font-weight:900}.bp-tier .bl{font-size:10.5px;color:#6a7385;margin-bottom:3px}.bp-tier .gl{color:var(--tc);font-style:italic;font-size:12px;margin-top:4px}',
     '.bp-card{border:1.5px solid var(--bpl);border-radius:12px;padding:10px 13px;margin:0 0 10px}.bp-card h4{margin:0 0 5px;font-size:14.5px;font-weight:900;color:#0e1e3d;display:flex;gap:8px;align-items:center}',
@@ -69,7 +69,7 @@
   ].join('\n');
   document.head.appendChild(css);
 
-  function tiers(T) { return '<div class="bp-tiers">' + (T || []).map(function (t, i) { var c = TIER[t.name] || ['#F28C28', '#1554D6', '#7A3FC9'][i % 3];
+  function tiers(T) { return '<div class="bp-tiers">' + (T || []).map(function (t, i) { var c = TIER[t.name] || ['#F28C28', '#1554D6', '#7A3FC9', '#B8860B'][i % 4];
     return '<div class="bp-tier" style="--tc:' + c + '"><h5>' + esc(t.name) + '</h5>' + (t.belts ? '<div class="bl">' + esc(t.belts) + '</div>' : '') + '<div>' + txt(t.body) + '</div>' + (t.goal ? '<div class="gl">Goal: ' + esc(t.goal) + '</div>' : '') + '</div>'; }).join('') + '</div>'; }
   function list(L, ordered) { return L && L.length ? '<' + (ordered ? 'ol' : 'ul') + '>' + L.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</' + (ordered ? 'ol' : 'ul') + '>' : ''; }
   function say(s) { return s ? '<div class="bp-say"><b>Say:</b> “' + esc(String(s).replace(/^["“]|["”]$/g, '')) + '”</div>' : ''; }
