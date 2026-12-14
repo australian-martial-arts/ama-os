@@ -701,7 +701,8 @@ Deno.serve(async (req) => {
       const FM = await import("../_shared/fammail.ts"), x = b as Record<string, unknown>, op = String(x.op ?? "audience");
       if (!FM.FM_USERS.includes(String(me.name).toLowerCase().split(" ")[0])) return json({ ok: false, error: "Family emails is with Mark and Tate." }, 403);
       if (op === "audience") return json(await FM.fmAudience());
-      if (op === "status") return json(await FM.fmStatus());
+      if (op === "status") { if (x.kick !== false) { const rt0 = (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime; if (rt0) rt0.waitUntil(FM.fmTick(200000).catch((e) => { console.log("fammail kick " + String(e).slice(0, 200)); return []; })); } return json(await FM.fmStatus()); } // 14 Dec 2026: the open screen also moves the next batch along
+      if (op === "tick") { try { return json({ ok: true, out: await FM.fmTick(200000) }); } catch (e) { return json({ ok: false, error: String((e as Error).stack ?? e).slice(0, 600) }); } }
       if (op === "test") return json(await FM.fmTest({ name: String(me.name), email: String(me.email ?? "") }, x));
       if (op === "stop") return json(await FM.fmStop({ name: String(me.name) }, String(x.id ?? "")));
       const who = { name: String(me.name) }, rt = (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime;
