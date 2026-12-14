@@ -756,7 +756,7 @@ Deno.serve(async (req) => {
     if (b.act === "watch") { // 15 Dec 2026 (Mark): the watchdog: conversations waiting on us, and the wrong people in GHL sequences (preview: Mark and Tate)
       const WD = await import("../_shared/watchdog.ts"), x = b as Record<string, unknown>, op = String(x.op ?? "get");
       if (!WD.WD_USERS.includes(String(me.first ?? "").toLowerCase())) return json({ ok: false, error: "The watchdog is with Mark and Tate for now." }, 403);
-      if (op === "scan") { await WD.watchScan(); return json(await WD.watchGet()); }
+      if (op === "scan") { const job = WD.watchScan().catch((e) => console.log("watchdog " + String(e).slice(0, 200))), rt = (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime; if (rt) rt.waitUntil(job); else await job; return json({ ...(await WD.watchGet()), started: true }); }
       if (op === "stop") return json(await WD.watchStop({ name: String(me.name) }, String(x.cid ?? "")));
       if (op === "done") return json(await WD.watchDone({ name: String(me.name) }, String(x.id ?? "")));
       return json(await WD.watchGet());

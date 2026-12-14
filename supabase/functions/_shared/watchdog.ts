@@ -68,9 +68,11 @@ async function waiting() {
     const p = prev[id]; if (p && Number(p.at) === at) Object.assign(item, { needs: p.needs, kind: p.kind, why: p.why, action: p.action, reply: p.reply }); else todo.push(item);
     out.push(item);
   }
-  // Claude reads the new ones (10 at a time) with their last few messages
-  for (let i = 0; i < todo.length; i += 10) {
-    const chunk = todo.slice(i, i + 10);
+  // Claude reads up to 10 new ones per run (every 10 minutes), with their last few messages; the rest wait for the next run
+  for (const it of todo.slice(10)) Object.assign(it, { needs: "reply", pending: true, why: "Claude hasn't read this one yet (next check in 10 minutes)." });
+  const fresh = todo.slice(0, 10);
+  for (let i = 0; i < fresh.length; i += 10) {
+    const chunk = fresh.slice(i, i + 10);
     const convo = await Promise.all(chunk.map(async (it) => { try { const m = await ghl("/conversations/" + it.id + "/messages", { limit: 8 }) as { messages?: { messages?: Row[] } };
       const L = (m.messages?.messages ?? []).slice(0, 8).reverse().map((x) => (s(x.direction) === "inbound" ? "IN" : (x.source === "workflow" || x.source === "bulk_actions" || x.userId == null) ? "AUTO" : "OUT") + ": " + (s(x.body).replace(/\s+/g, " ").slice(0, 300) || "(" + s(x.messageType).replace("TYPE_", "").toLowerCase() + ", text not shown)"));
       L.push("LATEST, IN: " + s(it.last).replace(/\s+/g, " ").slice(0, 400)); return L.join("\n"); } catch (_) { return "LATEST, IN: " + s(it.last); } })); // emails often show no text in the message list: the latest one comes from the conversation itself
@@ -80,7 +82,7 @@ async function waiting() {
       for (const x of arr) { const it = chunk.find((c) => c.id === s(x.id)); if (!it) continue; Object.assign(it, { needs: s(x.needs) || "reply", kind: s(x.kind), why: s(x.why).slice(0, 200), action: s(x.action).slice(0, 200), reply: smsClean(x.reply).slice(0, 480) }); }
     } catch (e) { for (const it of chunk) if (!it.needs) Object.assign(it, { needs: "reply", why: "Not checked by Claude yet (" + String((e as Error).message ?? e).slice(0, 60) + ")" }); }
   }
-  const keep: Record<string, Row> = {}; for (const it of out) if (it.needs) keep[s(it.id)] = { at: it.at, needs: it.needs, kind: it.kind, why: it.why, action: it.action, reply: it.reply };
+  const keep: Record<string, Row> = {}; for (const it of out) if (it.needs && !it.pending) keep[s(it.id)] = { at: it.at, needs: it.needs, kind: it.kind, why: it.why, action: it.action, reply: it.reply };
   await sql`insert into ama_os.cache (key, data, at) values ('wd_triage2', ${sql.json(keep as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`;
   return out.filter((x) => x.needs !== "none");
 }

@@ -35,7 +35,7 @@
   function bind(box) {
     var q = function (s) { return box.querySelector(s); };
     q('#wdTog').onclick = function (e) { e.preventDefault(); V.open = !V.open; draw(box); };
-    q('#wdScan').onclick = function (e) { e.preventDefault(); e.target.textContent = 'checking…'; api({ op: 'scan' }).then(function (j) { if (j && j.ok) V.d = j; V.open = true; draw(box); }); };
+    q('#wdScan').onclick = function (e) { e.preventDefault(); e.target.textContent = 'checking…'; api({ op: 'scan' }).then(function () { setTimeout(function () { api({ op: 'get' }).then(function (j) { if (j && j.ok) V.d = j; V.open = true; draw(box); }); }, 45000); }); };
     Array.prototype.forEach.call(box.querySelectorAll('[data-wdd]'), function (b) { b.onclick = function () { var id = b.getAttribute('data-wdd'); V.d.waiting = V.d.waiting.filter(function (x) { return x.id !== id; }); draw(box); api({ op: 'done', id: id }); }; });
     Array.prototype.forEach.call(box.querySelectorAll('[data-wds]'), function (b) { b.onclick = function () {
       if (!confirm('Stop GHL’s not-booked follow-up texts and emails for this person? Nothing is sent to them.')) return;
