@@ -369,6 +369,7 @@ async function refresh(what: string, school: string) {
     try { const MT = await import("../_shared/meeting.ts"); const n = await MT.audioTidy(); if (n) console.log("exec audio tidied: " + n); } catch (_) { /* table not there yet */ } // 12 Dec 2026: meeting audio deleted after 30 days
     try { const RR = await import("../_shared/refreward.ts"); const r = await RR.tick(); if (!(r as { off?: boolean }).off) console.log("referral thank-yous: " + JSON.stringify(r).slice(0, 300)); } catch (e) { console.log("refreward " + String(e).slice(0, 200)); } // 12 Dec 2026: only once AMA OS owns the referral texts
     try { const BG = await import("../_shared/bjjgen.ts"); const r = await BG.bjjTick(); if (r) console.log("bjj course: started " + r.started.length + ", " + r.done + "/" + r.total + " done"); } catch (e) { console.log("bjjgen " + String(e).slice(0, 200)); } // 14 Dec 2026: BJJ courses being written
+    try { if (!(await sql`select 1 from ama_os.cache where key = 'watchdog' and at > now() - interval '9 minutes'`).length) { const WD = await import("../_shared/watchdog.ts"); console.log("watchdog: " + JSON.stringify(await WD.watchScan()).slice(0, 300)); } } catch (e) { console.log("watchdog " + String(e).slice(0, 200)); } // 15 Dec 2026: every 10 minutes
     try { if (!(await sql`select 1 from ama_os.cache where key = 'w3last' and at > now() - interval '55 minutes'`).length) { await sql`insert into ama_os.cache (key, data, at) values ('w3last', '{}'::jsonb, now()) on conflict (key) do update set at = now()`; const r = await refresh("w3check", ""); console.log("wave3 check: " + JSON.stringify(r).slice(0, 400)); } } catch (e) { console.log("wave3 check " + String(e).slice(0, 200)); } // 14 Dec 2026: hourly side-by-side checks
     try { const TP = await import("../_shared/paths.ts"); await TP.pathsRetry(); const r = await TP.pathsTick(); if (r) console.log("training paths: started " + r.started + ", " + r.done + "/" + r.total + (r.err.length ? " errors " + r.err.join(" | ").slice(0, 300) : "")); } catch (e) { console.log("paths " + String(e).slice(0, 200)); } // 14 Dec 2026: training paths being written
     try { const FM = await import("../_shared/fammail.ts"); const r = await FM.fmTick(60000); if (r.length) console.log("family emails: " + r.join(" | ")); } catch (e) { console.log("fammail " + String(e).slice(0, 200)); } // 14 Dec 2026
@@ -751,6 +752,14 @@ Deno.serve(async (req) => {
     if (b.act === "coach") { // 14 Dec 2026 (Mark): the My Day coach (preview on Mark's and Tate's logins first)
       const CO = await import("../_shared/coach.ts"), hr = String((await sql`select coalesce(hub_role, '') as r from ama_os.staff where email = ${me.email}`)[0]?.r ?? "");
       return json(await CO.coach({ name: String(me.name), first: String(me.first), email: String(me.email), role: String(me.role ?? ""), hub_role: hr }, b as Record<string, unknown>));
+    }
+    if (b.act === "watch") { // 15 Dec 2026 (Mark): the watchdog: conversations waiting on us, and the wrong people in GHL sequences (preview: Mark and Tate)
+      const WD = await import("../_shared/watchdog.ts"), x = b as Record<string, unknown>, op = String(x.op ?? "get");
+      if (!WD.WD_USERS.includes(String(me.first ?? "").toLowerCase())) return json({ ok: false, error: "The watchdog is with Mark and Tate for now." }, 403);
+      if (op === "scan") { await WD.watchScan(); return json(await WD.watchGet()); }
+      if (op === "stop") return json(await WD.watchStop({ name: String(me.name) }, String(x.cid ?? "")));
+      if (op === "done") return json(await WD.watchDone({ name: String(me.name) }, String(x.id ?? "")));
+      return json(await WD.watchGet());
     }
     if (b.act === "daychk" || b.act === "ask") { // 14 Dec 2026 (Mark's list): opening and wrap-up checklists in My Day; Ask AMA OS (preview: Mark and Tate)
       const DT = await import("../_shared/daytools.ts"), x = b as Record<string, unknown>, f = String(me.first ?? "").toLowerCase();
