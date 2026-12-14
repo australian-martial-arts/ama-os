@@ -3,14 +3,14 @@
    The text is the course as exported from the GHL instructor courses; this screen tidies how it reads (pages, timings,
    scripts, goals) without changing a word. Preview: Mark and Tate first. */
 (function () {
-  var PROGS = ['Little Dragons', 'Dragons', 'Ninjas'], AGES = { 'Little Dragons': '3–5 · 30 min', 'Dragons': '6–8 · 40 min', 'Ninjas': '9–12 · 45 min', 'BJJ Kids': '5–12 · 45 min', 'BJJ Adults': '13+ · 60 min' };
+  var PROGS = ['Little Dragons', 'Dragons', 'Ninjas'], AGES = { 'Little Dragons': '3–5 · 30 min', 'Dragons': '6–8 · 40 min', 'Ninjas': '9–12 · 45 min', 'BJJ Kids': '5–12 · 45 min', 'BJJ Adults': '13+ · 60 min', 'Black Belt Club': 'Mixed ages · 40 min', 'Masters Club': '2nd Dan Lvl 1+ · 40 min' };
   var MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   var WEEK1 = Date.UTC(2027, 0, 4); // Mon 4 Jan 2027 = week 1
   var S = { items: null, prog: null, el: null, open: {} };
   var esc = function (v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var call = function (b) { return window.AMAOS_API({ act: 'course' }, b); };
   try { S.prog = localStorage.getItem('amaosCurProg'); } catch (e) {}
-  if (PROGS.indexOf(S.prog) < 0 && !/^BJJ /.test(String(S.prog))) S.prog = 'Little Dragons';
+  if (PROGS.indexOf(S.prog) < 0 && !/^(BJJ |Black Belt Club$|Masters Club$)/.test(String(S.prog))) S.prog = 'Little Dragons';
 
   var css = document.createElement('style');
   css.textContent = [
@@ -88,7 +88,7 @@
     if (x.kind === 'month') { var mm = P['m' + x.month] || []; return x.programme === 'Ninjas' && mm.length >= 3 ? mm.slice(0, mm.length - 1) : mm; }
     return (x.kind === 'lesson' ? P['w' + x.week] : x.kind === 'guide' ? P['s' + guideNo(x)] : null) || []; }
   // 14 Dec 2026: BJJ courses draw their cover cards (bjjpages.js) instead of a picture
-  function thImg(x, cls) { if (/^BJJ /.test(String(x && x.programme)) && window.AMA_BJJP) { var i0 = info(x.head || ''); return '<span class="' + (cls || '') + ' cu-bjjth" style="display:block;overflow:hidden">' + window.AMA_BJJP.cover(x, { sub: i0.skill || '' }) + '</span>'; }
+  function thImg(x, cls) { if (/^(BJJ |Black Belt Club$|Masters Club$)/.test(String(x && x.programme)) && window.AMA_BJJP) { var i0 = info(x.head || ''); return '<span class="' + (cls || '') + ' cu-bjjth" style="display:block;overflow:hidden">' + window.AMA_BJJP.cover(x, { sub: i0.skill || '' }) + '</span>'; }
     var th = thumbFor(x); return th ? '<img' + (cls ? ' class="' + cls + '"' : '') + ' src="' + esc(th) + '" alt="" loading="lazy">' : ''; }
   function thumbFor(x) { var P = (S.pages || {})[x.programme] || {}; return x.kind === 'lesson' ? P['th:w' + x.week] || (P['w' + x.week] || [])[0] : x.kind === 'month' ? P['th:m' + x.month] || P['th:module' + x.month] || (P['m' + x.month] || [])[0] : x.kind === 'guide' ? P['th:s' + guideNo(x)] || (P['s' + guideNo(x)] || [])[0] : ''; }
   function wm() { var n = String((window.AMAOS_ME && window.AMAOS_ME().name) || 'AMA staff') + ' · AMA'; var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="200"><text x="20" y="120" transform="rotate(-24 160 100)" font-family="Arial" font-size="20" font-weight="700" fill="#000">' + esc(n) + '</text></svg>'; return 'url("data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg) + '")'; }
@@ -276,7 +276,7 @@
         if (!j || !j.ok) { el.innerHTML = '<h2 class="sec">Curriculum</h2><p class="msg err">' + esc((j && j.error) || 'Could not load the curriculum.') + '</p>'; return; }
         S.items = j.items.map(function (x) { x.id = Number(x.id); return x; });
         // 14 Dec 2026 (Mark): BJJ Kids and BJJ Adults appear when the server sends them (Mark and Tate first, then everyone once approved)
-        ['BJJ Kids', 'BJJ Adults'].forEach(function (p) { if (PROGS.indexOf(p) < 0 && S.items.some(function (x) { return x.programme === p; })) PROGS.push(p); });
+        ['BJJ Kids', 'BJJ Adults', 'Black Belt Club', 'Masters Club'].forEach(function (p) { if (PROGS.indexOf(p) < 0 && S.items.some(function (x) { return x.programme === p; })) PROGS.push(p); });
         if (PROGS.indexOf(S.prog) < 0) S.prog = 'Little Dragons';
         draw();
         call({ op: 'pages' }).then(function (p) { if (p && p.ok) { S.pages = p.pages; if (S.el && !S.el.querySelector('.cu-back')) draw(); } });

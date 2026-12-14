@@ -5,16 +5,19 @@
    (bjjgen.ts lays out each written piece). Also draws the 16:9 cover cards used in the course lists. Print-ready (one page per sheet). */
 (function () {
   var LOGO = 'https://www.australianmartialarts.com.au/wp-content/uploads/2019/12/logo1.png';
-  var ART = { kid: 'curriculum-art/bjj-kid.webp', girl: 'curriculum-art/bjj-girl.webp', adult: 'curriculum-art/bjj-adult.webp' };
+  var ART = { kid: 'curriculum-art/bjj-kid.webp', girl: 'curriculum-art/bjj-girl.webp', adult: 'curriculum-art/bjj-adult.webp', belt: 'curriculum-art/black-belt.svg' };
   var THEME = {
     'BJJ Kids': { a: '#0B6A35', b: '#064520', acc: '#FFD200', soft: '#E8F5EC', line: '#B9DEC6', foot: 'Australian Martial Arts Academy · BJJ Kids Curriculum (5–12 years)' },
-    'BJJ Adults': { a: '#111827', b: '#2a3446', acc: '#FFD200', soft: '#F1F3F7', line: '#CED4DF', foot: 'Australian Martial Arts Academy · BJJ Adults Curriculum (13+)' }
+    'BJJ Adults': { a: '#111827', b: '#2a3446', acc: '#FFD200', soft: '#F1F3F7', line: '#CED4DF', foot: 'Australian Martial Arts Academy · BJJ Adults Curriculum (13+)' },
+    // 15 Dec 2026 (Mark): Black Belt Club (black and gold) and Masters Club (deep red and black) use the same page drawer
+    'Black Belt Club': { a: '#0E0E0E', b: '#3b3109', acc: '#FFD200', soft: '#FBF7E6', line: '#E6D9A3', foot: 'Australian Martial Arts Academy · Black Belt Club Curriculum 2027', tag: 'Black Belt Club · Mixed ages', ban: 'BLACK BELT FOCUS', cov: 'linear-gradient(120deg,#0E0E0E 0%,#2a2408 60%,#5a4a0c 100%)' },
+    'Masters Club': { a: '#6E0F14', b: '#1a0507', acc: '#FFD200', soft: '#FBEDEE', line: '#E8C3C6', foot: 'Australian Martial Arts Academy · Masters Club Curriculum 2027', tag: 'Masters Club · 2nd Dan Level 1 and up', ban: 'BLACK BELT FOCUS', cov: 'linear-gradient(120deg,#1a0507 0%,#4a0a0e 55%,#8a141b 100%)' }
   };
   var BLOCK = ['#0A2F86', '#F28C28', '#1AA5A5', '#1F9D55', '#1554D6', '#D83A3A', '#C05621', '#0A2F86', '#2B8FD6', '#7A3FC9'];
   var TIER = { Beginner: '#F28C28', Intermediate: '#1554D6', Advanced: '#7A3FC9' };
   function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function txt(v) { return esc(v).replace(/\n{2,}/g, '</p><p>').replace(/\n/g, '<br>'); }
-  function art(prog, n) { return prog === 'BJJ Adults' ? ART.adult : (n % 2 ? ART.kid : ART.girl); }
+  function art(prog, n) { return /^(Black Belt Club|Masters Club)$/.test(prog) ? ART.belt : prog === 'BJJ Adults' ? ART.adult : (n % 2 ? ART.kid : ART.girl); }
 
   if (!document.getElementById('bpFont')) { var fl = document.createElement('link'); fl.id = 'bpFont'; fl.rel = 'stylesheet'; fl.href = 'https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;800;900&display=swap'; document.head.appendChild(fl); }
   var css = document.createElement('style');
@@ -66,7 +69,7 @@
   ].join('\n');
   document.head.appendChild(css);
 
-  function tiers(T) { return '<div class="bp-tiers">' + (T || []).map(function (t) { var c = TIER[t.name] || '#1554D6';
+  function tiers(T) { return '<div class="bp-tiers">' + (T || []).map(function (t, i) { var c = TIER[t.name] || ['#F28C28', '#1554D6', '#7A3FC9'][i % 3];
     return '<div class="bp-tier" style="--tc:' + c + '"><h5>' + esc(t.name) + '</h5>' + (t.belts ? '<div class="bl">' + esc(t.belts) + '</div>' : '') + '<div>' + txt(t.body) + '</div>' + (t.goal ? '<div class="gl">Goal: ' + esc(t.goal) + '</div>' : '') + '</div>'; }).join('') + '</div>'; }
   function list(L, ordered) { return L && L.length ? '<' + (ordered ? 'ol' : 'ul') + '>' + L.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</' + (ordered ? 'ol' : 'ul') + '>' : ''; }
   function say(s) { return s ? '<div class="bp-say"><b>Say:</b> “' + esc(String(s).replace(/^["“]|["”]$/g, '')) + '”</div>' : ''; }
@@ -90,7 +93,7 @@
       '<div class="bp-head" style="background:linear-gradient(120deg,' + T.a + ' 0%,' + T.b + ' 100%)"><img class="lg" src="' + LOGO + '" alt="AMA"><img class="ms" src="' + art(prog, n) + '" alt="">' +
       '<h2>' + esc(p.title || p.name || '') + '</h2>' + (p.sub ? '<div class="sub">' + esc(p.sub) + '</div>' : '') +
       (p.chips && p.chips.length ? '<div class="bp-chips">' + p.chips.map(function (c) { return '<span>' + esc(c) + '</span>'; }).join('') + '</div>' : '') + '</div>';
-    if (p.banner && p.banner.text) h += '<div class="bp-ban"><b>' + esc(p.banner.label || 'BJJ MISSION') + '</b><span>“' + esc(String(p.banner.text).replace(/^["“]|["”]$/g, '')) + '”</span></div>';
+    if (p.banner && p.banner.text) h += '<div class="bp-ban"><b>' + esc(p.banner.label || T.ban || 'BJJ MISSION') + '</b><span>“' + esc(String(p.banner.text).replace(/^["“]|["”]$/g, '')) + '”</span></div>';
     else h += '<div style="height:12px"></div>';
     if (p.meta) h += '<div class="bp-meta">' + esc(p.meta).replace(/(Main skill:|Equipment:)/g, '<b>$1</b>') + '</div>';
     var ti = 0; h += (p.items || []).map(function (x) { return item(x, x && x.t === 'timed' ? ti++ : 0); }).join('');
@@ -100,9 +103,9 @@
   /** The 16:9 cover card for a course list: x = {programme, kind, week, month, title}, extra = {pill, sub}. */
   function cover(x, extra) {
     var T = THEME[x.programme] || THEME['BJJ Kids'], n = x.week || x.month || 1, e = extra || {};
-    var bg = x.programme === 'BJJ Adults' ? 'linear-gradient(120deg,#0E0E0E 0%,#1f2937 60%,#374151 100%)' : 'linear-gradient(120deg,#0B6A35 0%,#08512a 65%,#053a1e 100%)';
+    var bg = T.cov ? T.cov : x.programme === 'BJJ Adults' ? 'linear-gradient(120deg,#0E0E0E 0%,#1f2937 60%,#374151 100%)' : 'linear-gradient(120deg,#0B6A35 0%,#08512a 65%,#053a1e 100%)';
     return '<div class="bp-cw"><div class="bp-cover" style="background:' + bg + '"><div class="dots"></div><img class="lg" src="' + LOGO + '" alt="AMA"><img class="ms" src="' + art(x.programme, n) + '" alt="">' +
-      '<span class="tg">' + esc(x.programme === 'BJJ Adults' ? 'BJJ Adults · 13+' : 'BJJ Kids · Ages 5–12') + '</span><br><span class="pill">' + esc(e.pill || (x.week ? 'Week ' + x.week : x.kind === 'month' ? 'Month ' + x.month : 'Start here')) + '</span>' +
+      '<span class="tg">' + esc(T.tag || (x.programme === 'BJJ Adults' ? 'BJJ Adults · 13+' : 'BJJ Kids · Ages 5–12')) + '</span><br><span class="pill">' + esc(e.pill || (x.week ? 'Week ' + x.week : x.kind === 'month' ? 'Month ' + x.month : 'Start here')) + '</span>' +
       '<h3>' + esc(x.title) + '</h3>' + (e.sub ? '<p>' + esc(e.sub) + '</p>' : '') + '</div></div>';
     void T;
   }

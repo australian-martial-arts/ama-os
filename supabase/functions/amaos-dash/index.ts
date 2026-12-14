@@ -97,6 +97,7 @@ async function checkDayNative(loc: string, date: string) {
   return { ok: true, native: true, loc, date, today, trials };
 }
 const MGMT_NATIVE = ["mark", "tate"]; // 11 Dec 2026: management numbers from AMA OS, Mark and Tate first
+const PREVIEW_PROG = /^(BJJ |Black Belt Club$|Masters Club$)/; // 15 Dec 2026: courses on Mark's and Tate's logins until Mark approves (BJJ, Black Belt Club, Masters Club)
 const BJJ_COURSE_LIVE = false; // 14 Dec 2026 (Mark): BJJ Kids and BJJ Adults courses, preview only
 const HUB_PREVIEW = ["mark", "tate"], HUB_KINDS = ["refrw", "holdnew", "holdefc", "mhub", "bbcsignup", "eospending", "eosreply", "approvals", "apprhold", "cxapprove", "traindecide", "mywork", "mwtick", "partyupdate", "check", "checksave", "reqlist", "reqact", "trialopts", "trialslots", "trialbook", "hubreq", "shifts", "failpay", "stars", "absvideo", "liveatt", "reflist", "partyhub", "pvlist", "camphub", "stocklist", "stockmove", "links", "ihub", "staff", "trainreq", "ppf", "skills", "myavail", "epblist", "epbtoken", "epbnewstaff", "epbsave", "payroster", "payshift", "payshiftdel", "payextra", "payweek", "payleave", "payleaveact", "paycover", "paycoverset", "paystaff", "payclosed", "headleave", "holdlist", "holdaction", "holdextend", "cxlist", "cxsent", "cxaction", "chaselist", "chaseaction", "followups", "followupdone", "replylist", "replydone", "replyundo", "nmlist", "nmaction", "abslist", "absaction", "abstext", "abslogin", "absnsi", "refaction", "trialinfo", "trialcallback", "trialcall24", "trialmove", "trialremove", "gradelist", "gradesave", "gradefix", "pvbook", "pvstatus", "pvavail", "campupdate", "campapprove", "campswap", "campmove", "efcatt", "efcchecks", "efclive", "efcuse", "camplink", "campcash", "printreq", "evcal", "tcabsenttext", "tcresend", "trialff", "trialinfoev", "trialphones", "cgd", "curr", "mkreq", "reclast", "reclog", "absnsilist", "mvid", "clog", "mdspam", "reqadd", "reqhistory", "holdrecord", "holdreport", "cancel", "caudit", "cxdone", "cxfast", "cxlookup", "retention", "winback", "mcdone", "mclist", "mcstart", "moves", "upclass", "upd", "gcans", "gcask", "gcget", "gcwho", "gnums", "gradepace", "gradesend", "ldg", "prepadd", "preplink", "preplist", "preppaid", "prepsess", "prepview", "pno", "pnotexts", "promo", "xmashub", "partylinks", "partysettings", "partysupplier", "camprefund", "camptexts", "pvaddinst", "shopcancel", "shopcheckout", "shopsales", "shopstatus", "stockitem", "instrday", "ionb", "myaccess", "perflog", "staffcfg", "trainmine", "execaction", "execemail", "execget", "execnote", "gmoney", "mgmt", "mgmtextra", "mgmtpeople", "partners", "ytd", "family", "famnote", "famsearch", "ghlcid", "mediaopt", "stucard", "stuinfo", "docopen", "help", "myday", "todo", "upcoming", "campaddday", "meetget", "meetstart", "meettiming", "meetai", "meetsearch", "meetdecisions", "meetaudio", "meetpush", "meetattend", "meetrevisit", "meetbrief", "meettodo"];
 // 7 Dec 2026 (Mark): every remaining staff action can open from AMA OS (still run by the hub, preview logins only until Friday)
@@ -368,7 +369,8 @@ async function refresh(what: string, school: string) {
     try { const MT = await import("../_shared/meeting.ts"); const W = await import("../_shared/wave1.ts"); const to = await MT.meetingRemindTick(async (m) => ((await execGet({ name: "Mark Loughran" }, { meeting: m }, W.tab as never, await W.tab("Hub staff", "Name"))) as Record<string, unknown>).notes as Record<string, unknown>[] ?? []); if (to) console.log("exec meeting reminder: " + to.join(", ")); } catch (e) { console.log("exec remind " + String(e).slice(0, 160)); } // 12 Dec 2026
     try { const MT = await import("../_shared/meeting.ts"); const n = await MT.audioTidy(); if (n) console.log("exec audio tidied: " + n); } catch (_) { /* table not there yet */ } // 12 Dec 2026: meeting audio deleted after 30 days
     try { const RR = await import("../_shared/refreward.ts"); const r = await RR.tick(); if (!(r as { off?: boolean }).off) console.log("referral thank-yous: " + JSON.stringify(r).slice(0, 300)); } catch (e) { console.log("refreward " + String(e).slice(0, 200)); } // 12 Dec 2026: only once AMA OS owns the referral texts
-    try { const BG = await import("../_shared/bjjgen.ts"); const r = await BG.bjjTick(); if (r) console.log("bjj course: started " + r.started.length + ", " + r.done + "/" + r.total + " done"); } catch (e) { console.log("bjjgen " + String(e).slice(0, 200)); } // 14 Dec 2026: BJJ courses being written
+    try { const BG = await import("../_shared/bjjgen.ts"); const r = await BG.bjjTick(); if (r) console.log("bjj course: started " + r.started.length + ", " + r.done + "/" + r.total + " done"); } catch (e) { console.log("bjjgen " + String(e).slice(0, 200)); }
+    try { const BB = await import("../_shared/bbcgen.ts"); const r = await BB.bbcTick(); if (r) console.log("bbc course: started " + r.started.length + ", " + r.done + "/" + r.total + " done"); } catch (e) { console.log("bbcgen " + String(e).slice(0, 200)); } // 15 Dec 2026: Black Belt Club and Masters Club courses being written // 14 Dec 2026: BJJ courses being written
     try { if (!(await sql`select 1 from ama_os.cache where key = 'watchdog' and at > now() - interval '9 minutes'`).length) { const WD = await import("../_shared/watchdog.ts"); console.log("watchdog: " + JSON.stringify(await WD.watchScan()).slice(0, 300)); } } catch (e) { console.log("watchdog " + String(e).slice(0, 200)); } // 15 Dec 2026: every 10 minutes
     try { if (!(await sql`select 1 from ama_os.cache where key = 'w3last' and at > now() - interval '55 minutes'`).length) { await sql`insert into ama_os.cache (key, data, at) values ('w3last', '{}'::jsonb, now()) on conflict (key) do update set at = now()`; const r = await refresh("w3check", ""); console.log("wave3 check: " + JSON.stringify(r).slice(0, 400)); } } catch (e) { console.log("wave3 check " + String(e).slice(0, 200)); } // 14 Dec 2026: hourly side-by-side checks
     try { const TP = await import("../_shared/paths.ts"); await TP.pathsRetry(); const r = await TP.pathsTick(); if (r) console.log("training paths: started " + r.started + ", " + r.done + "/" + r.total + (r.err.length ? " errors " + r.err.join(" | ").slice(0, 300) : "")); } catch (e) { console.log("paths " + String(e).slice(0, 200)); } // 14 Dec 2026: training paths being written
@@ -714,7 +716,8 @@ Deno.serve(async (req) => {
       if (cb.op === "mine") { const C = await import("../_shared/currmine.ts"); return json(await C.myCurriculum(me)); } // 10 Dec 2026: this week's lessons for their Matside shifts
       if (cb.op === "get") {
         const r = await sql`select id, programme, kind, month, week, title, body from ama_os.instr_course where id = ${Number(cb.id) || 0}`;
-        if (!r.length || (!bjjSees(me) && /^BJJ /.test(String(r[0].programme)))) return json({ ok: false, error: "Not found." });
+        if (!r.length || (!bjjSees(me) && PREVIEW_PROG.test(String(r[0].programme)))) return json({ ok: false, error: "Not found." });
+        if (/^(Black Belt Club|Masters Club)$/.test(String(r[0].programme))) { const BB = await import("../_shared/bbcgen.ts"); const o = await sql`select ord from ama_os.instr_course where id = ${r[0].id}`; (r[0] as Record<string, unknown>).layout = await BB.bbcLayoutOf(String(r[0].programme), Number(o[0]?.ord ?? -1)); } // 15 Dec 2026: BBC and Masters Club designed pages
         if (/^BJJ /.test(String(r[0].programme))) { const BG = await import("../_shared/bjjgen.ts"); const o = await sql`select ord from ama_os.instr_course where id = ${r[0].id}`; (r[0] as Record<string, unknown>).layout = await BG.bjjLayoutOf(String(r[0].programme), Number(o[0]?.ord ?? -1)); } // 14 Dec 2026: designed pages
         await sql`insert into ama_os.instr_course_views (email, name, item) values (${me.email}, ${me.name}, ${r[0].id})`.catch(() => {});
         return json({ ok: true, item: r[0] });
@@ -723,10 +726,10 @@ Deno.serve(async (req) => {
       if (cb.op === "search") {
         const q = String(cb.q ?? "").trim().slice(0, 60); if (q.length < 3) return json({ ok: true, hits: [] });
         const r = await sql`select id, programme, kind, month, week, title, substr(body, greatest(1, strpos(lower(body), lower(${q})) - 60), 160) as snip from ama_os.instr_course where body ilike ${"%" + q.replace(/[%_]/g, "") + "%"} or title ilike ${"%" + q.replace(/[%_]/g, "") + "%"} order by programme, ord limit 40`;
-        return json({ ok: true, hits: bjjSees(me) ? r : r.filter((x) => !/^BJJ /.test(String(x.programme))) });
+        return json({ ok: true, hits: bjjSees(me) ? r : r.filter((x) => !PREVIEW_PROG.test(String(x.programme))) });
       }
       const r = await sql`select id, programme, kind, month, week, ord, title, left(body, 900) as head from ama_os.instr_course order by programme, ord`;
-      return json({ ok: true, items: bjjSees(me) ? r : r.filter((x) => !/^BJJ /.test(String(x.programme))) });
+      return json({ ok: true, items: bjjSees(me) ? r : r.filter((x) => !PREVIEW_PROG.test(String(x.programme))) });
     }
     if (b.act === "repl") { // 9 Dec 2026 (Tate): Replacements (screen s.replace): offer a shift in Deputy to the teachers of one type
       if (!can(me, "s.replace")) return json({ ok: false, error: "Replacements isn't switched on for you. Ask Mark (Staff access)." }, 403);
@@ -1187,6 +1190,15 @@ Deno.serve(async (req) => {
           return json({ ok: true, out });
         }
         if (k === "tctick") { const TP = await import("../_shared/tcplan.ts"); const t0 = Date.now(); try { return json({ ok: true, done: await TP.tcTick(), ms: Date.now() - t0 }); } catch (e) { return json({ ok: false, error: String((e as Error)?.stack ?? e).slice(0, 600) }); } } // 12 Dec 2026: run the after-trial reminder tick now (sends only if AMA OS owns it)
+        if (k === "bbcgen") { // 15 Dec 2026 (Mark): write the Black Belt Club and Masters Club courses (background, a few pieces per call)
+          if (!["mark", "tate"].includes(me.first)) return json({ ok: false, error: "Mark or Tate only." });
+          const BB = await import("../_shared/bbcgen.ts"), op = String(body.op ?? "status");
+          if (op === "run") return json(await BB.bbcRun(Number(body.n ?? 6), body.only ? String(body.only) : undefined));
+          if (op === "reset") return json(await BB.bbcReset(String(body.only ?? "")));
+          if (op === "layout") return json(await BB.bbcLayoutRun(Number(body.n ?? 6)));
+          if (op === "items") return json({ ok: true, items: BB.bbcItems().map((x) => x.key) });
+          return json(await BB.bbcStatus());
+        }
         if (k === "bjjgen") { // 14 Dec 2026 (Mark): write the BJJ Kids and BJJ Adults courses (background, a few pieces per call)
           if (!["mark", "tate"].includes(me.first)) return json({ ok: false, error: "Mark or Tate only." });
           const BG = await import("../_shared/bjjgen.ts"), op = String(body.op ?? "status");
