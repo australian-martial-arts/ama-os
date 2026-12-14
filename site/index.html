@@ -931,7 +931,7 @@
       var lk = null; try { lk = localStorage.getItem('amaosLock'); } catch (e) {} // 9 Dec 2026: kept on one screen from Control
       if (lk && view !== lk && view !== 'control' && !go._lk) { go._lk = 1; try { ctlOpen(lk); } finally { go._lk = 0; } return; }
       if (DJ && DJ.me && DJ.me.hub) { if (view === 'list:holds') view = 'holds2'; if (view === 'list:cancels') view = 'cancels2'; if (view === 'list:close') view = 'close2'; if (view === 'list:followup') view = 'follow2'; if (view === 'list:newmembers') view = 'newmem2'; if (view === 'list:absent') view = 'absent2'; if (view === 'list:grading') view = 'grading2'; }
-      CUR = view; OS_PLACE.fn = ''; document.body.classList.remove('menu');
+      CUR = view; window.AMA_VIEW = view; OS_PLACE.fn = ''; document.body.classList.remove('menu');
       ['tabDash', 'tabMgmt', 'tabExec', 'tabYtd', 'tabFam', 'tabList', 'tabFind', 'tabHub', 'tabConn', 'tabAuto', 'tabPk', 'tabAppr', 'tabDay', 'tabChk', 'tabReq', 'tabBook', 'tabHreq', 'tabShift', 'tabFp', 'tabStars', 'tabAv', 'tabLa', 'tabRef', 'tabParty', 'tabPv', 'tabCamp', 'tabEfc', 'tabPrint', 'tabStock', 'tabSec', 'tabPb', 'tabIh', 'tabRc', 'tabSq', 'tabEpb', 'tabPay', 'tabHolds', 'tabMc', 'tabCx', 'tabClose', 'tabFollow', 'tabNm', 'tabAbs', 'tabGr', 'tabEvc', 'tabAccess', 'tabTest', 'tabCkA', 'tabRepl', 'tabMhA', 'tabCtl', 'tabCur', 'tabOnb', 'tabRev', 'tabSmsf', 'tabEmail', 'tabEmtpl', 'tabSpeed', 'tabTerms', 'tabMs'].forEach(function (t) { $(t).hidden = true; });
       if (view === 'home' || view === 'today') { $('tabDash').hidden = false; if (view === 'today') setTimeout(function () { var b = $('osTrialsBox'); if (b) b.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 50); else window.scrollTo(0, 0); }
       else if (view === 'fammail') { $('tabFam').hidden = false; window.scrollTo(0, 0); if (window.AMA_FAMMAIL_OPEN) window.AMA_FAMMAIL_OPEN(); } // 14 Dec 2026 (Mark): Family emails
@@ -993,7 +993,7 @@
       navBuild(); osPlaceSave();
     }
     function hubCard(id) {
-      var x = I[id]; CUR = 'hub:' + id; OS_PLACE.fn = ''; ['tabDash', 'tabMgmt', 'tabExec', 'tabYtd', 'tabFam', 'tabList', 'tabFind', 'tabConn', 'tabAuto', 'tabPk', 'tabAppr', 'tabDay', 'tabChk', 'tabReq', 'tabBook', 'tabHreq', 'tabShift', 'tabFp', 'tabStars', 'tabAv', 'tabLa', 'tabRef', 'tabParty', 'tabPv', 'tabCamp', 'tabEfc', 'tabPrint', 'tabStock', 'tabSec', 'tabPb', 'tabIh', 'tabRc', 'tabSq', 'tabEpb', 'tabPay', 'tabHolds', 'tabMc', 'tabCx', 'tabClose', 'tabFollow', 'tabNm', 'tabAbs', 'tabGr', 'tabEvc', 'tabAccess', 'tabTest', 'tabCkA', 'tabRepl', 'tabMhA', 'tabCtl', 'tabCur', 'tabOnb', 'tabRev', 'tabSmsf', 'tabEmail', 'tabEmtpl', 'tabSpeed', 'tabTerms', 'tabMs'].forEach(function (t) { $(t).hidden = true; }); $('tabHub').hidden = false; document.body.classList.remove('menu');
+      var x = I[id]; CUR = 'hub:' + id; window.AMA_VIEW = id; OS_PLACE.fn = ''; ['tabDash', 'tabMgmt', 'tabExec', 'tabYtd', 'tabFam', 'tabList', 'tabFind', 'tabConn', 'tabAuto', 'tabPk', 'tabAppr', 'tabDay', 'tabChk', 'tabReq', 'tabBook', 'tabHreq', 'tabShift', 'tabFp', 'tabStars', 'tabAv', 'tabLa', 'tabRef', 'tabParty', 'tabPv', 'tabCamp', 'tabEfc', 'tabPrint', 'tabStock', 'tabSec', 'tabPb', 'tabIh', 'tabRc', 'tabSq', 'tabEpb', 'tabPay', 'tabHolds', 'tabMc', 'tabCx', 'tabClose', 'tabFollow', 'tabNm', 'tabAbs', 'tabGr', 'tabEvc', 'tabAccess', 'tabTest', 'tabCkA', 'tabRepl', 'tabMhA', 'tabCtl', 'tabCur', 'tabOnb', 'tabRev', 'tabSmsf', 'tabEmail', 'tabEmtpl', 'tabSpeed', 'tabTerms', 'tabMs'].forEach(function (t) { $(t).hidden = true; }); $('tabHub').hidden = false; document.body.classList.remove('menu');
       $('tabHub').innerHTML = '<h2 class="sec">' + esc(x.l) + '</h2><div class="box hubcard"><p>This part hasn\'t moved to AMA OS yet, so it still lives in the hub. Nothing is lost: use it in the hub as normal.</p><a class="btn" href="' + HUB_URL + (x.h || '') + '" target="_blank" rel="noopener">Open ' + esc(x.l) + ' in the hub</a></div>';
       navBuild(); window.scrollTo(0, 0); osPlaceSave();
     }
@@ -4253,7 +4253,10 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
         $('dayRf').onclick = function () { loadDay(true); };
         Array.prototype.forEach.call(el.querySelectorAll('.dayit'), function (c) {
           var it = all[+c.dataset.i];
-          c.querySelector('.dgo').onclick = function () { if (it.approval) return go('approvals'); openHref(it.href); };
+          c.querySelector('.dgo').onclick = function () { if (it.approval) return go('approvals');
+            // 14 Dec 2026 (Mark): the script for this conversation first, then Open (preview: Mark and Tate)
+            var SC = window.AMA_SCRIPTS, k = SC && SC.on() ? SC.forTask(it) : ''; if (k && SC.open(k, SC.namesFrom(String(it.who || '') + ' ' + String(it.why || ''), String(it.who || '')), { label: it.verb || 'Open', fn: function () { openHref(it.href); } })) return;
+            openHref(it.href); };
           c.querySelector('.dtick').onclick = function () {
             if (it.partyId) { if (!confirm('Have you contacted this family? It moves to Contacted in Birthday parties.')) return;
               hubAct({ kind: 'partyupdate', id: it.partyId, stage: 'Contacted' }).then(function (r) { if (r && r.ok) c.remove(); else alert((r && r.error) || 'Could not update the party.'); }); return; }
@@ -5235,7 +5238,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
     whoAmI();
   })();
   </script>
-  <script src="bjjpages.js?v=20261214c" defer></script><script src="curriculum.js?v=20261214-bjj" defer></script>
+  <script src="bjjpages.js?v=20261214c" defer></script><script src="scripts.js?v=20261214" defer></script><script src="curriculum.js?v=20261214-bjj" defer></script>
   <script src="onb-scenes.js" defer></script>
   <script src="review.js" defer></script>
   <script src="smsfeat.js" defer></script>
