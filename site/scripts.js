@@ -136,7 +136,10 @@
       '<h4>What to say</h4><div class="sc-say">' + x.say.map(function (l) { return '<p>' + fill(l, f) + '</p>'; }).join('') + '</div>' +
       (x.obj ? '<h4>If they say...</h4>' + OBJ.map(function (o) { return '<details class="sc-obj"><summary>' + esc(o[0]) + '</summary><div class="sc-say"><p>' + fill(o[1], f) + '</p></div></details>'; }).join('') : '') +
       '<h4>Steps</h4><ol>' + x.steps.map(function (s) { return '<li>' + fill(s, f) + '</li>'; }).join('') + '</ol>' +
-      (x.sms ? '<h4>No answer? Text this</h4><div class="sc-sms" id="scSms">' + fill(x.sms, f) + '</div><p style="margin:6px 0 0"><button type="button" class="chip" id="scCopy">Copy the text</button> <span class="tsum">Fill in any highlighted part first. No emoji in texts.</span></p>' : '') +
+      // 14 Dec 2026 (Mark): a suggested text, editable, with a Send button when we have their mobile
+      (x.sms ? '<h4>No answer? Text this</h4><textarea id="scSms" rows="5" style="width:100%;box-sizing:border-box;font:inherit;border:1px solid var(--line,#dde);border-radius:12px;padding:10px 12px">' + esc(plain(x.sms, f)) + '</textarea>' +
+        '<p class="tsum" id="scHint" style="margin:4px 0 0"></p><p style="margin:6px 0 0">' + (f.mobile ? '<button type="button" class="btn" id="scSend" style="width:auto;padding:8px 16px">Send to ' + esc(f.parent || f.mobile) + '</button> ' : '') +
+        '<button type="button" class="chip" id="scCopy">Copy</button> <span class="tsum" id="scMsg"></span></p>' : '') +
       '<h4>Before you finish</h4><ul>' + x.check.map(function (c) { return '<li>' + esc(c) + '</li>'; }).join('') + '</ul>' +
       '<p class="tsum" style="margin-top:14px">From the AMA Playbook.</p>';
     var bar = document.createElement('div'); bar.className = 'sc-bar';
@@ -144,7 +147,15 @@
     document.body.appendChild(bg); document.body.appendChild(p); document.body.appendChild(bar);
     bg.onclick = close; bar.querySelector('#scX').onclick = close;
     var g = bar.querySelector('#scGo'); if (g && go.fn) g.onclick = function () { close(); go.fn(); }; else if (g) g.addEventListener('click', function () { setTimeout(close, 300); });
-    var cp = p.querySelector('#scCopy'); if (cp) cp.onclick = function () { var t = plain(x.sms, f); (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { cp.textContent = 'Copied'; }).catch(function () { cp.textContent = 'Select and copy above'; }); };
+    var ta = p.querySelector('#scSms'), hint = p.querySelector('#scHint'), msg = p.querySelector('#scMsg'), sb = p.querySelector('#scSend');
+    var check = function () { if (!ta) return; var t = ta.value, gaps = t.match(/\[[a-z ]+\]/g), emo = /\p{Extended_Pictographic}/u.test(t);
+      hint.textContent = t.length + ' characters' + (t.length > 160 ? ' (' + Math.ceil(t.length / 153) + ' texts)' : '') + (gaps ? ' · fill in ' + gaps.join(', ') : '') + (emo ? ' · take out the emoji' : '');
+      hint.style.color = gaps || emo ? 'var(--err,#b3261e)' : ''; if (sb) sb.disabled = !!(gaps || emo) || t.trim().length < 5; };
+    if (ta) { ta.oninput = check; check(); }
+    var cp = p.querySelector('#scCopy'); if (cp) cp.onclick = function () { var t = ta ? ta.value : ''; (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { cp.textContent = 'Copied'; }).catch(function () { cp.textContent = 'Select and copy above'; }); };
+    if (sb) sb.onclick = function () { if (!confirm('Send this text to ' + (f.parent || f.mobile) + ' (' + f.mobile + ')?')) return; sb.disabled = true; msg.textContent = 'Sending...';
+      window.AMAOS_API('amaos-dash', { act: 'scriptsms', to: f.mobile, text: ta.value, kind: k }).then(function (j) { msg.textContent = j && j.ok ? 'Sent. It shows in their GHL conversation.' : (j && j.error) || 'Not sent.'; msg.style.color = j && j.ok ? 'var(--ok,#1a7f37)' : 'var(--err,#b3261e)'; if (!(j && j.ok)) sb.disabled = false; })
+        .catch(function () { msg.textContent = 'Not sent.'; sb.disabled = false; }); };
     return true;
   }
   function close() { Array.prototype.forEach.call(document.querySelectorAll('.sc-bg,.sc-pan,.sc-bar'), function (e) { e.remove(); }); }
@@ -155,6 +166,7 @@
     var k = VIEW[String(window.AMA_VIEW || '')]; if (!k || !S[k]) return;
     var card = a.closest('.box,.row,details,.cka-row,li') || a.parentNode, b = card && card.querySelector('b');
     var f = namesFrom(card ? card.innerText : '', b ? b.textContent : '');
+    f.mobile = String(a.getAttribute('href') || '').replace(/^tel:/, '').replace(/\s/g, '');
     e.preventDefault(); open(k, f, { label: 'Call ' + (f.parent || a.textContent.trim()), href: a.getAttribute('href') });
   }, true);
   window.AMA_SCRIPTS = { open: open, close: close, forTask: forTask, namesFrom: namesFrom, on: on, list: S };

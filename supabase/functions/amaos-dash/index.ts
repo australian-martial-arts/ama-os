@@ -694,6 +694,17 @@ Deno.serve(async (req) => {
       if (op === "cancel") return json(await R.replCancel(me, x));
       return json({ ok: false, error: "Unknown." });
     }
+    if (b.act === "scriptsms") { // 14 Dec 2026 (Mark: "a suggested text and a button to send if needed, but also allow for editing"): a staff member sends the
+      // script's text (edited as they like) to the family they're calling, through GHL, so it sits in the family's GHL conversation. One at a time.
+      if (!["mark", "tate"].includes(String(me.first))) return json({ ok: false, error: "Sending from scripts is still being tested." }, 403);
+      const x = b as Record<string, unknown>, text = String(x.text ?? "").trim(), to = String(x.to ?? "").trim();
+      if (text.length < 5) return json({ ok: false, error: "Write the text first." });
+      if (/\[(parent|child|school|your name|class|the win from class)\]/i.test(text)) return json({ ok: false, error: "Fill in the highlighted parts first." });
+      if (/\p{Extended_Pictographic}/u.test(text)) return json({ ok: false, error: "No emoji in texts, please." });
+      const SD = await import("../_shared/send.ts"), r = await SD.sendSms(to, text);
+      await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${String(me.name)}, ${String(me.login ?? "")}, ${String(me.role ?? "")}, ${"script text sent"}, ${sql.json({ to: to.replace(/\d(?=\d{3})/g, "•"), kind: String(x.kind ?? ""), result: r.slice(0, 120), chars: text.length } as never)})`;
+      return json(/^sent/.test(r) ? { ok: true } : { ok: false, error: r.replace(/^not sent - |^failed - /, "Not sent: ") });
+    }
     if (b.act === "coach") { // 14 Dec 2026 (Mark): the My Day coach (preview on Mark's and Tate's logins first)
       const CO = await import("../_shared/coach.ts"), hr = String((await sql`select coalesce(hub_role, '') as r from ama_os.staff where email = ${me.email}`)[0]?.r ?? "");
       return json(await CO.coach({ name: String(me.name), first: String(me.first), email: String(me.email), role: String(me.role ?? ""), hub_role: hr }, b as Record<string, unknown>));
