@@ -59,7 +59,9 @@ export async function coach(me: { name: string; first: string; email: string; ro
   const first = me.first.toLowerCase(); if (!coachCan(first)) return { ok: false, off: true };
   const slot = hourNow() < 13 ? "am" : "pm", ck = "coach_" + first + "_" + ymdOf(Date.now()) + "_" + slot;
   const c = await sql`select data, at from ama_os.cache where key = ${ck}`;
-  const fresh = !!b.fresh && (!c.length || Date.now() - new Date(String(c[0].at)).getTime() > 10 * 60000);
+  // a kept plan is used unless the list has changed (a different set of items) or Refresh was pressed (at most every 10 minutes)
+  const sig = ((b.work ?? []) as Row[]).map((g) => s(g.label) + ":" + ((g.items ?? []) as Row[]).length).join("|");
+  const fresh = (!!b.fresh && (!c.length || Date.now() - new Date(String(c[0].at)).getTime() > 10 * 60000)) || (c.length > 0 && s((c[0].data as Row).sig) !== sig);
   if (c.length && !fresh) return { ok: true, ...(c[0].data as Row), cached: true };
   const work = ((b.work ?? []) as Row[]).slice(0, 12).map((g) => ({ list: s(g.label).slice(0, 60), items: ((g.items ?? []) as Row[]).slice(0, 8).map((i) => ({ ref: s(i.ref).slice(0, 10), area: s(i.area).slice(0, 40), stage: s(i.stage).slice(0, 60), who: s(i.who).slice(0, 60), why: s(i.why).slice(0, 160), due: s(i.due).slice(0, 60) })) }));
   const pb = ((b.pb ?? []) as Row[]).slice(0, 60).map((x) => ({ t: s(x.t).slice(0, 80), who: s(x.who).slice(0, 80), when: s(x.when).slice(0, 80) }));
@@ -71,7 +73,7 @@ export async function coach(me: { name: string; first: string; email: string; ro
     workList: work, today, last4Weeks: weeks, oneOnOnes, playbook: pb });
   const j = jsonIn(await ai(SYSTEM, user)); if (!j || !Array.isArray(j.items)) return { ok: false, error: "The coach couldn't work it out just now. Try Refresh." };
   const refs = new Set(work.flatMap((g) => g.items.map((i) => i.ref)));
-  const out = { focus: s(j.focus).slice(0, 240), grow: s(j.grow).slice(0, 300), at: Date.now(),
+  const out = { sig, focus: s(j.focus).slice(0, 240), grow: s(j.grow).slice(0, 300), at: Date.now(),
     items: (j.items as Row[]).slice(0, 5).map((x) => ({ ref: refs.has(s(x.ref)) ? s(x.ref) : "", title: s(x.title).slice(0, 90), why: s(x.why).slice(0, 240) })).filter((x) => x.title) };
   await sql`insert into ama_os.cache (key, data, at) values (${ck}, ${sql.json(out as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`;
   return { ok: true, ...out };
