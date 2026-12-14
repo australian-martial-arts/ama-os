@@ -4,9 +4,10 @@
    Preview: Mark and Tate first. Content: content/staff-onboarding.txt (scripts/onboarding.py). */
 (function () {
   var LOGO = 'https://assets.cdn.filesafe.space/mJHWOMMUzCTf7U6UVESA/media/6abcae596c64b8e488a7587f.png';
-  var S = { d: null, el: null, view: 'home', m: 0, l: 0, ack: {}, answered: {}, preview: false };
+  var S = { d: null, el: null, view: 'home', m: 0, l: 0, ack: {}, answered: {}, preview: false, cid: 'staff', paths: null };
+  var ST = function () { return S.cid === 'staff'; }, TT = function () { return (S.d && S.d.course && S.d.course.title) || 'Staff Onboarding'; }; // 14 Dec 2026: training paths use the same screens
   var esc = function (v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
-  var call = function (b) { return window.AMAOS_API({ act: 'onb' }, b); };
+  var call = function (b) { return window.AMAOS_API({ act: 'onb' }, Object.assign({ course: S.cid }, b)); };
   var HUE = [205, 150, 0, 28, 270, 45, 340], ICON = ['🏯', '🥋', '🛡️', '⛑️', '💬', '⭐', '🚀'];
 
   var css = document.createElement('style');
@@ -118,10 +119,11 @@
   function home() {
     stopSay(); S.view = 'home';
     var M = mods(), n = M.length, d = M.filter(function (_, i) { return modDone(i); }).length, signed = S.d.signed;
-    var h = '<div class="ob-hero">' + ring(signed ? 1 : n ? d / (n + 1) : 0) + '<img src="' + LOGO + '" alt=""><h2>Staff Onboarding</h2><p>Welcome to AMA. ' + n + ' short modules, about ' + M.reduce(function (t, m) { return t + m.mins; }, 0) + ' minutes in all. Each lesson ends with a quick check, and you sign off each module as you go.</p></div>';
-    if (S.d.admin) h += '<p class="note" style="margin:-6px 0 12px"><b>Preview</b>: only Mark and Tate see this for now. <label style="margin-left:8px"><input type="checkbox" id="obPrev"' + (S.preview ? ' checked' : '') + '> Open every module (preview)</label> · <a href="#" id="obTeam">Who has done it</a></p>';
+    var h = '<div class="ob-hero">' + ring(signed ? 1 : n ? d / (n + 1) : 0) + '<img src="' + LOGO + '" alt=""><h2>' + esc(TT()) + '</h2><p>' + (ST() ? 'Welcome to AMA. ' : esc(S.d.course.blurb || '') + ' ') + n + ' short modules, about ' + M.reduce(function (t, m) { return t + m.mins; }, 0) + ' minutes in all. Each lesson ends with a quick check, and you sign off each module as you go.</p></div>';
+    if (S.paths && !S.d.admin) h += '<p class="note" style="margin:-6px 0 12px"><a href="#" id="obPaths">← All training</a></p>';
+    if (S.d.admin) h += '<p class="note" style="margin:-6px 0 12px">' + (S.paths ? '<a href="#" id="obPaths">← All training</a> · ' : '') + '<b>Preview</b>: ' + (ST() || S.d.course.live ? 'only Mark and Tate see this for now.' : 'this path is not switched on for staff yet.') + ' <label style="margin-left:8px"><input type="checkbox" id="obPrev"' + (S.preview ? ' checked' : '') + '> Open every module (preview)</label> · <a href="#" id="obTeam">Who has done it</a></p>';
     var fd = function (x) { return new Date(x).toLocaleDateString('en-AU', { day: 'numeric', month: 'long', year: 'numeric' }); };
-    if (signed) h += '<div class="ob-card" style="margin:0 0 14px;display:flex;gap:14px;align-items:center"><div style="font-size:36px">🏅</div><div><b>Completed and signed</b><br><span class="note" style="margin:0">' + esc(signed.typed_name) + ' · ' + fd(signed.signed_at) + ' · due again by ' + fd(S.d.due) + '</span></div><button class="ob-btn" id="obCert" style="margin-left:auto">Certificate</button></div>';
+    if (signed) h += '<div class="ob-card" style="margin:0 0 14px;display:flex;gap:14px;align-items:center"><div style="font-size:36px">🏅</div><div><b>Completed and signed</b><br><span class="note" style="margin:0">' + esc(signed.typed_name) + ' · ' + fd(signed.signed_at) + (S.d.due ? ' · due again by ' + fd(S.d.due) : '') + '</span></div><button class="ob-btn" id="obCert" style="margin-left:auto">Certificate</button></div>';
     else if (S.d.renew) h += '<div class="ob-card" style="margin:0 0 14px;display:flex;gap:14px;align-items:center;border-color:' + (S.d.overdue ? '#c0392b' : '#f0d670') + '"><div style="font-size:36px">🔁</div><div><b>' + (S.d.overdue ? 'Your yearly refresher is overdue' : 'Your yearly refresher is due') + '</b><br><span class="note" style="margin:0">Every staff member completes Staff Onboarding every year. ' + (S.d.overdue ? 'It was due ' : 'Due by ') + fd(S.d.due) + '. Last signed ' + fd(S.d.last.signed_at) + '.</span></div></div>';
     h += '<div class="ob-mods">' + M.map(function (m, i) {
       var st = modDone(i) ? '<span class="ob-st" style="background:#e8f6ec;color:#1b7a3d">✓ Done</span>' : unlocked(i) ? (M[i].lessons.some(function (_, j) { return done('m' + (i + 1) + 'l' + (j + 1)); }) ? '<span class="ob-st" style="background:#fff6d6;color:#7a5c00">In progress</span>' : '<span class="ob-st" style="background:var(--panel-2)">Start</span>') : '<span class="ob-st" style="background:var(--panel-2)">🔒 Locked</span>';
@@ -132,6 +134,7 @@
     S.el.querySelectorAll('[data-m]').forEach(function (b) { b.onclick = function () { if (b.disabled) return; S.m = Number(b.getAttribute('data-m')); var L = mods()[S.m].lessons; S.l = 0; for (var j = 0; j < L.length; j++) { if (!done('m' + (S.m + 1) + 'l' + (j + 1))) { S.l = j; break; } if (j === L.length - 1) S.l = modDone(S.m) ? 0 : L.length; } lesson(); }; });
     var pv = S.el.querySelector('#obPrev'); if (pv) pv.onchange = function () { S.preview = pv.checked; home(); };
     var tm = S.el.querySelector('#obTeam'); if (tm) tm.onclick = function (e) { e.preventDefault(); team(); };
+    var pa = S.el.querySelector('#obPaths'); if (pa) pa.onclick = function (e) { e.preventDefault(); paths(); };
     var ce = S.el.querySelector('#obCert'); if (ce) ce.onclick = cert;
     var sg = S.el.querySelector('#obSign'); if (sg) sg.onclick = function () { var v = S.el.querySelector('#obName').value.trim(), er = S.el.querySelector('#obErr'); sg.disabled = true; call({ op: 'sign', typed: v }).then(function (j) { if (!j || !j.ok) { er.hidden = false; er.textContent = (j && j.error) || 'Not saved. Try again.'; sg.disabled = false; return; } S.d.signed = { typed_name: v, signed_at: new Date().toISOString(), version: S.d.course.version }; confetti(); cert(); }); };
   }
@@ -218,24 +221,67 @@
   }
   function cert() {
     var s = S.d.signed; if (!s) return home();
-    S.el.innerHTML = '<div class="ob-top"><button class="ob-back">← Staff Onboarding</button><button class="ob-btn ghost" id="obPrint" style="margin-left:auto">Print or save as PDF</button></div><div class="ob-cert"><img src="' + LOGO + '" alt="" style="width:84px;height:84px"><p style="letter-spacing:.14em;text-transform:uppercase;font-weight:700;margin:14px 0 0">Australian Martial Arts Academy</p><h3>Certificate of Completion</h3><p style="margin:0">This certifies that</p><p style="font:800 30px/1.3 Georgia,serif;margin:10px 0">' + esc(s.typed_name) + '</p><p style="margin:0 0 18px">has completed AMA Staff Onboarding, including Child Safety and Duty of Care,<br>and signed each module’s commitments.</p><p style="margin:0"><b>' + new Date(s.signed_at).toLocaleDateString('en-AU', { day: 'numeric', month: 'long', year: 'numeric' }) + '</b> · Version ' + esc(s.version || '') + '</p><p class="note" style="margin:18px 0 0">Valid for 12 months. Yearly refresher due ' + new Date(new Date(s.signed_at).getTime() + 365 * 864e5).toLocaleDateString('en-AU', { month: 'long', year: 'numeric' }) + '</p></div>';
+    S.el.innerHTML = '<div class="ob-top"><button class="ob-back">← ' + esc(TT()) + '</button><button class="ob-btn ghost" id="obPrint" style="margin-left:auto">Print or save as PDF</button></div><div class="ob-cert"><img src="' + LOGO + '" alt="" style="width:84px;height:84px"><p style="letter-spacing:.14em;text-transform:uppercase;font-weight:700;margin:14px 0 0">Australian Martial Arts Academy</p><h3>Certificate of Completion</h3><p style="margin:0">This certifies that</p><p style="font:800 30px/1.3 Georgia,serif;margin:10px 0">' + esc(s.typed_name) + '</p><p style="margin:0 0 18px">' + (ST() ? 'has completed AMA Staff Onboarding, including Child Safety and Duty of Care,<br>and signed each module’s commitments.' : 'has completed the AMA ' + esc(TT()) + '<br>and signed each module’s commitments.') + '</p><p style="margin:0"><b>' + new Date(s.signed_at).toLocaleDateString('en-AU', { day: 'numeric', month: 'long', year: 'numeric' }) + '</b> · Version ' + esc(s.version || '') + '</p>' + (ST() ? '<p class="note" style="margin:18px 0 0">Valid for 12 months. Yearly refresher due ' + new Date(new Date(s.signed_at).getTime() + 365 * 864e5).toLocaleDateString('en-AU', { month: 'long', year: 'numeric' }) + '</p>' : '') + '</div>';
     S.el.querySelector('.ob-back').onclick = home; S.el.querySelector('#obPrint').onclick = function () { window.print(); };
   }
   function team() {
-    S.el.innerHTML = '<div class="ob-top"><button class="ob-back">← Staff Onboarding</button></div><div class="ob-card"><h3>Who has done it</h3><p class="note">Loading…</p></div>';
+    S.el.innerHTML = '<div class="ob-top"><button class="ob-back">← ' + esc(TT()) + '</button></div><div class="ob-card"><h3>Who has done it</h3><p class="note">Loading…</p></div>';
     S.el.querySelector('.ob-back').onclick = home;
     call({ op: 'team' }).then(function (j) {
       var n = mods().length, t = (j && j.team) || [];
-      S.el.querySelector('.ob-card').innerHTML = '<h3>Who has done it</h3><p class="note">Every staff member signs Staff Onboarding once a year. ' + t.filter(function (r) { return r.alerts > 0; }).length + ' of ' + t.length + ' have AMA OS alerts on.</p><table class="ob-team" style="width:100%;border-collapse:collapse"><tr><th>Staff member</th><th>Alerts</th><th>Status</th><th>Signed</th><th>Due again</th><th>Last activity</th></tr>' + t.map(function (r) { var now = Date.now(), due = r.due ? new Date(r.due).getTime() : 0, st = !r.signed ? (r.last ? 'In progress' : 'Not started') : now > due ? '<b style="color:#c0392b">Overdue</b>' : now > due - 30 * 864e5 ? '<b style="color:#7a5c00">Due soon</b>' : '<span style="color:#1b7a3d">✓ Current</span>'; return '<tr><td>' + esc(r.name) + '</td><td>' + (r.alerts > 0 ? '<span style="color:#1b7a3d">✓ On</span>' : '<span style="color:#c0392b">Off</span>') + '</td><td>' + st + '</td><td>' + (r.signed ? new Date(r.signed).toLocaleDateString('en-AU') : '') + '</td><td>' + (r.due ? new Date(r.due).toLocaleDateString('en-AU') : '') + '</td><td>' + (r.last ? new Date(r.last).toLocaleDateString('en-AU') : '') + '</td></tr>'; }).join('') + '</table>';
+      S.el.querySelector('.ob-card').innerHTML = '<h3>Who has done it</h3><p class="note">' + (ST() ? 'Every staff member signs Staff Onboarding once a year. ' : esc(TT()) + ' is for ' + esc(S.d.course.who || 'staff') + '. ') + t.filter(function (r) { return r.alerts > 0; }).length + ' of ' + t.length + ' have AMA OS alerts on.</p><table class="ob-team" style="width:100%;border-collapse:collapse"><tr><th>Staff member</th><th>Alerts</th><th>Status</th><th>Signed</th><th>Due again</th><th>Last activity</th></tr>' + t.map(function (r) { var now = Date.now(), due = r.due ? new Date(r.due).getTime() : 0, st = !r.signed ? (r.last ? 'In progress' : 'Not started') : now > due ? '<b style="color:#c0392b">Overdue</b>' : now > due - 30 * 864e5 ? '<b style="color:#7a5c00">Due soon</b>' : '<span style="color:#1b7a3d">✓ Current</span>'; return '<tr><td>' + esc(r.name) + '</td><td>' + (r.alerts > 0 ? '<span style="color:#1b7a3d">✓ On</span>' : '<span style="color:#c0392b">Off</span>') + '</td><td>' + st + '</td><td>' + (r.signed ? new Date(r.signed).toLocaleDateString('en-AU') : '') + '</td><td>' + (r.due ? new Date(r.due).toLocaleDateString('en-AU') : '') + '</td><td>' + (r.last ? new Date(r.last).toLocaleDateString('en-AU') : '') + '</td></tr>'; }).join('') + '</table>';
+    });
+  }
+  // 14 Dec 2026: training paths. Every course this person can see, their progress in each, and for managers the whole team against
+  // every course. Mark and Tate also see the paths still being written and switch a path on for staff.
+  function paths() {
+    stopSay(); S.view = 'paths'; S.el.innerHTML = '<p class="note">Loading training…</p>';
+    call({ op: 'paths' }).then(function (j) {
+      if (!j || !j.ok) { S.el.innerHTML = '<p class="msg err">' + esc((j && j.error) || 'Could not load training.') + '</p>'; return; }
+      S.paths = j; var fd = function (x) { return new Date(x).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' }); };
+      var h = '<div class="ob-hero"><img src="' + LOGO + '" alt=""><h2>Training</h2><p>Your courses at AMA. Each one has short lessons, a quick check in every lesson, a sign-off for each module and a certificate at the end.</p></div>';
+      if (j.admin) h += '<p class="note" style="margin:-6px 0 12px"><a href="#" id="obMatrix">Who has done what (the whole team)</a></p>';
+      h += '<div class="ob-mods">' + j.list.map(function (c, i) {
+        var st = c.signed ? '<span class="ob-st" style="background:#e8f6ec;color:#1b7a3d">✓ Done ' + fd(c.signed) + '</span>' : c.done ? '<span class="ob-st" style="background:#fff6d6;color:#7a5c00">' + c.done + ' of ' + c.modules + '</span>' : '<span class="ob-st" style="background:var(--panel-2)">Start</span>';
+        return '<button class="ob-mod" data-c="' + esc(c.id) + '" style="animation-delay:' + (i * 0.05) + 's;' + theme(i) + '"><span class="ob-ic" style="background:hsl(' + HUE[i % HUE.length] + ',62%,92%)">' + ICON[i % ICON.length] + '</span><span><b>' + esc(c.title) + '</b><small>' + esc(c.who) + ' · ' + c.modules + ' modules · about ' + c.mins + ' min' + (c.live ? '' : ' · <b>not on for staff yet</b>') + '</small></span>' + st + '</button>';
+      }).join('') + '</div>';
+      if (j.building) {
+        var have = {}; j.list.forEach(function (c) { have[c.id] = c; });
+        h += '<div class="ob-card" style="margin:16px 0 0"><h3>Training paths (preview for Mark and Tate)</h3><p class="note">Written from the AMA Playbook, one module at a time. A path appears above once every module is written. Switch one on and staff with access to Training see it.</p>' + j.building.map(function (p) {
+          var d = p.modules.filter(function (m) { return m.st === 'done'; }).length, e = p.modules.filter(function (m) { return m.st === 'err'; }), c = have[p.id];
+          return '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--line)"><b style="min-width:220px">' + esc(p.title) + '</b><span class="note" style="margin:0">' + d + ' of ' + p.modules.length + ' modules written' + (e.length ? ' · ' + e.length + ' to retry' : '') + '</span>' + (c ? '<label style="margin-left:auto"><input type="checkbox" data-live="' + esc(p.id) + '"' + (c.live ? ' checked' : '') + '> On for staff</label>' : '') + '</div>';
+        }).join('') + '</div>';
+      }
+      S.el.innerHTML = h; window.scrollTo(0, 0);
+      S.el.querySelectorAll('[data-c]').forEach(function (b) { b.onclick = function () { openCourse(b.getAttribute('data-c')); }; });
+      S.el.querySelectorAll('[data-live]').forEach(function (b) { b.onchange = function () { var on = b.checked, keep = S.cid; S.cid = b.getAttribute('data-live'); call({ op: 'live', on: on }).then(function (x) { S.cid = keep; if (!x || !x.ok) { b.checked = !on; alert((x && x.error) || 'Not changed.'); } else paths(); }); }; });
+      var mx = S.el.querySelector('#obMatrix'); if (mx) mx.onclick = function (e) { e.preventDefault(); matrix(); };
+    });
+  }
+  function matrix() {
+    S.el.innerHTML = '<div class="ob-top"><button class="ob-back">← Training</button></div><div class="ob-card"><h3>Who has done what</h3><p class="note">Loading…</p></div>';
+    S.el.querySelector('.ob-back').onclick = paths;
+    call({ op: 'matrix' }).then(function (j) {
+      if (!j || !j.ok) { S.el.querySelector('.ob-card').innerHTML = '<p class="msg err">' + esc((j && j.error) || 'Could not load.') + '</p>'; return; }
+      var cell = function (x, c) { if (x.signed) return '<span style="color:#1b7a3d">✓ ' + new Date(x.signed).toLocaleDateString('en-AU') + '</span>'; if (x.done) return '<span style="color:#7a5c00">' + Math.min(x.done, c.modules) + '/' + c.modules + '</span>'; return '<span style="opacity:.45">–</span>'; };
+      S.el.querySelector('.ob-card').innerHTML = '<h3>Who has done what</h3><p class="note">Every active staff member against every course. ✓ signed (date), a number is modules done so far.</p><div style="overflow-x:auto"><table class="ob-team" style="width:100%;border-collapse:collapse"><tr><th>Staff member</th>' + j.courses.map(function (c) { return '<th>' + esc(c.title) + (c.live ? '' : ' <small>(preview)</small>') + '</th>'; }).join('') + '</tr>' + j.staff.map(function (s) { return '<tr><td>' + esc(s.name) + (s.role ? '<br><small class="note" style="margin:0">' + esc(s.role) + '</small>' : '') + '</td>' + j.courses.map(function (c) { return '<td>' + cell(s.c[c.id] || {}, c) + '</td>'; }).join('') + '</tr>'; }).join('') + '</table></div>';
+    });
+  }
+  function openCourse(cid) {
+    S.cid = cid; S.preview = false; S.el.innerHTML = '<p class="note">Loading…</p>';
+    call({ op: 'get' }).then(function (j) {
+      if (!j || !j.ok || !j.course) { S.el.innerHTML = '<p class="msg err">' + esc((j && j.error) || 'Could not load the course.') + '</p>'; return; }
+      S.d = j; home();
     });
   }
   window.AMA_ONB = {
     open: function (el) {
-      S.el = el; el.innerHTML = '<p class="note">Loading Staff Onboarding…</p>';
-      call({ op: 'get' }).then(function (j) {
-        if (!j || !j.ok || !j.course) { el.innerHTML = '<p class="msg err">' + esc((j && j.error) || 'Could not load Staff Onboarding.') + '</p>'; return; }
-        S.d = j; home();
-      });
+      S.el = el; S.cid = 'staff'; el.innerHTML = '<p class="note">Loading training…</p>';
+      call({ op: 'paths' }).then(function (j) {
+        // Only Staff Onboarding (the usual case for staff until a path is switched on): straight into it, as before.
+        if (j && j.ok && (j.list.length > 1 || j.building)) { paths(); return; }
+        S.paths = null; openCourse('staff');
+      }, function () { openCourse('staff'); });
     }
   };
 })();

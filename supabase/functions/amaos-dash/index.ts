@@ -369,6 +369,7 @@ async function refresh(what: string, school: string) {
     try { const MT = await import("../_shared/meeting.ts"); const n = await MT.audioTidy(); if (n) console.log("exec audio tidied: " + n); } catch (_) { /* table not there yet */ } // 12 Dec 2026: meeting audio deleted after 30 days
     try { const RR = await import("../_shared/refreward.ts"); const r = await RR.tick(); if (!(r as { off?: boolean }).off) console.log("referral thank-yous: " + JSON.stringify(r).slice(0, 300)); } catch (e) { console.log("refreward " + String(e).slice(0, 200)); } // 12 Dec 2026: only once AMA OS owns the referral texts
     try { const BG = await import("../_shared/bjjgen.ts"); const r = await BG.bjjTick(); if (r) console.log("bjj course: started " + r.started.length + ", " + r.done + "/" + r.total + " done"); } catch (e) { console.log("bjjgen " + String(e).slice(0, 200)); } // 14 Dec 2026: BJJ courses being written
+    try { const TP = await import("../_shared/paths.ts"); await TP.pathsRetry(); const r = await TP.pathsTick(); if (r) console.log("training paths: started " + r.started + ", " + r.done + "/" + r.total + (r.err.length ? " errors " + r.err.join(" | ").slice(0, 300) : "")); } catch (e) { console.log("paths " + String(e).slice(0, 200)); } // 14 Dec 2026: training paths being written
     try { const FM = await import("../_shared/fammail.ts"); const r = await FM.fmTick(60000); if (r.length) console.log("family emails: " + r.join(" | ")); } catch (e) { console.log("fammail " + String(e).slice(0, 200)); } // 14 Dec 2026
     try { const TM = await import("../_shared/trialmsg.ts"); const r = await TM.tmTick(); if (r.length) console.log("trial family texts: " + r.join(" | ").slice(0, 600)); } catch (e) { console.log("trialmsg " + String(e).slice(0, 200)); } // 12 Dec 2026: trial booked / 2-hour texts, shadow
     try { const TL = await import("../_shared/triallist.ts"); const r = await TL.tlTick(); if (r.length) console.log("trial list: " + r.join(", ")); } catch (e) { console.log("triallist " + String(e).slice(0, 200)); } // 12 Dec 2026: daily trial list to staff (shadow until owned)
@@ -577,34 +578,69 @@ Deno.serve(async (req) => {
       return json({ ok: false, error: "Unknown" });
     }
     if (b.act === "onb") { // 9 Dec 2026 (Mark): Staff Onboarding in AMA OS (was the GHL "Staff Onboarding 2026" course). Preview: Mark and Tate first.
+      // 14 Dec 2026: training paths: the same engine for more courses (course id in the body; 'staff' when not given). Items for other
+      // courses are stored as '<course>:<item>'. A course with data.live false is seen only by Mark and Tate.
       if (!(HUB_PREVIEW.includes(me.first) || can(me, "s.onb"))) return json({ ok: false, error: "Staff onboarding isn't switched on for you yet." }, 403);
-      const ob = b as unknown as Record<string, unknown>, op = String(ob.op ?? "get");
+      const ob = b as unknown as Record<string, unknown>, op = String(ob.op ?? "get"), cid = String(ob.course ?? "staff").toLowerCase(), pre = cid === "staff" ? "" : cid + ":", prev = HUB_PREVIEW.includes(me.first), admin = can(me, "mgmt") || prev;
+      if (!/^[a-z0-9-]{2,30}$/.test(cid)) return json({ ok: false, error: "Bad course." });
+      const seeC = (d: Record<string, unknown> | undefined, id: string) => !!d && (id === "staff" || d.live === true || prev);
+      if (op === "paths") { // every course this person can see, with their status in each
+        const cs = await sql`select id, data from ama_os.onb_course order by (id = 'staff') desc, id`;
+        const sg = await sql`select course, max(signed_at) as at from ama_os.onb_signoff where email = ${me.email} group by course`;
+        const pr = await sql`select case when item like '%:%' then split_part(item, ':', 1) else 'staff' end as course, count(*) filter (where item like '%ack')::int as mods, max(at) as last from ama_os.onb_progress where email = ${me.email} group by 1`;
+        const S = Object.fromEntries(sg.map((r) => [String(r.course), r.at])), P = Object.fromEntries(pr.map((r) => [String(r.course), r]));
+        const list = cs.filter((c) => seeC(c.data as Record<string, unknown>, String(c.id))).map((c) => { const d = c.data as Record<string, unknown>, mods = (d.modules as unknown[]).length;
+          return { id: c.id, title: d.title, who: d.who ?? "Every staff member", blurb: d.blurb ?? "", live: c.id === "staff" || d.live === true, modules: mods, mins: (d.modules as { mins?: number }[]).reduce((n, m) => n + (Number(m.mins) || 0), 0), done: Math.min(mods, Number(P[String(c.id)]?.mods ?? 0)), last: P[String(c.id)]?.last ?? null, signed: S[String(c.id)] ?? null }; });
+        let building: unknown = null; if (prev) { const TP = await import("../_shared/paths.ts"); building = (await TP.pathsStatus()).paths; }
+        return json({ ok: true, list, admin, building });
+      }
+      if (op === "matrix") { // the manager's view: every active staff member against every live course
+        if (!admin) return json({ ok: false, error: "Management only." }, 403);
+        const cs = (await sql`select id, data from ama_os.onb_course order by (id = 'staff') desc, id`).filter((c) => seeC(c.data as Record<string, unknown>, String(c.id)));
+        const st = await sql`select name, email, coalesce(hub_role, '') as hub_role from ama_os.staff where active order by name`;
+        const sg = await sql`select email, course, max(signed_at) as at from ama_os.onb_signoff group by email, course`;
+        const pr = await sql`select email, case when item like '%:%' then split_part(item, ':', 1) else 'staff' end as course, count(*) filter (where item like '%ack')::int as mods, max(at) as last from ama_os.onb_progress group by 1, 2`;
+        const K = (e: unknown, c: unknown) => String(e) + "|" + String(c), SG = new Map(sg.map((r) => [K(r.email, r.course), r.at])), PR = new Map(pr.map((r) => [K(r.email, r.course), r]));
+        return json({ ok: true, courses: cs.map((c) => ({ id: c.id, title: (c.data as Record<string, unknown>).title, modules: ((c.data as Record<string, unknown>).modules as unknown[]).length, live: c.id === "staff" || (c.data as Record<string, unknown>).live === true })),
+          staff: st.map((s) => ({ name: s.name, role: s.hub_role, c: Object.fromEntries(cs.map((c) => { const p = PR.get(K(s.email, c.id)); return [c.id, { done: Number(p?.mods ?? 0), last: p?.last ?? null, signed: SG.get(K(s.email, c.id)) ?? null }]; })) })) });
+      }
+      if (op === "live") { // Mark switches a path on for staff (or off)
+        if (!prev) return json({ ok: false, error: "Mark and Tate only." }, 403);
+        if (cid === "staff") return json({ ok: false, error: "Staff Onboarding is always on." });
+        await sql`update ama_os.onb_course set data = jsonb_set(data, '{live}', ${ob.on ? "true" : "false"}::jsonb), updated_at = now() where id = ${cid}`;
+        await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, 'training path switched', ${sql.json({ course: cid, on: !!ob.on } as never)})`;
+        return json({ ok: true });
+      }
+      if (op === "rewrite") { if (!prev) return json({ ok: false, error: "Mark and Tate only." }, 403); const TP = await import("../_shared/paths.ts"); return json(await TP.pathsReset(cid, ob.module === undefined ? undefined : Number(ob.module))); }
+      const crow = (await sql`select data from ama_os.onb_course where id = ${cid}`)[0]?.data as Record<string, unknown> | undefined;
+      if (!seeC(crow, cid)) return json({ ok: false, error: "That course isn't open yet." });
+      const renewDays = cid === "staff" ? 365 : Number(crow?.renewDays ?? 0);
       if (op === "get") {
         // 9 Dec 2026 (Mark): every staff member does it every year. A sign-off lasts 12 months; the refresher opens 30 days before it runs out,
-        // and from then on only progress made after the last sign-off counts.
-        const [c, s] = await Promise.all([sql`select data from ama_os.onb_course where id = 'staff'`, sql`select typed_name, version, signed_at from ama_os.onb_signoff where email = ${me.email} order by signed_at desc limit 1`]);
-        const last = s[0] ?? null, due = last ? new Date(new Date(last.signed_at as string).getTime() + 365 * 864e5) : null, renew = !!due && Date.now() >= due.getTime() - 30 * 864e5;
-        const p = await sql`select item, at, tries from ama_os.onb_progress where email = ${me.email} and (${renew ? String(last?.signed_at) : "1970-01-01"}::timestamptz < at)`;
-        return json({ ok: true, course: c[0]?.data ?? null, done: Object.fromEntries(p.map((r) => [String(r.item), { at: r.at, tries: r.tries }])), signed: renew ? null : last, last, due, renew, overdue: !!due && Date.now() > due.getTime(), me: me.name, admin: can(me, "mgmt") || HUB_PREVIEW.includes(me.first) });
+        // and from then on only progress made after the last sign-off counts. (Training paths: no refresher unless the course sets renewDays.)
+        const s = await sql`select typed_name, version, signed_at from ama_os.onb_signoff where email = ${me.email} and course = ${cid} order by signed_at desc limit 1`;
+        const last = s[0] ?? null, due = last && renewDays ? new Date(new Date(last.signed_at as string).getTime() + renewDays * 864e5) : null, renew = !!due && Date.now() >= due.getTime() - 30 * 864e5;
+        const p = await sql`select item, at, tries from ama_os.onb_progress where email = ${me.email} and (${pre} = '' and item not like '%:%' or ${pre} <> '' and item like ${pre + "%"}) and (${renew ? String(last?.signed_at) : "1970-01-01"}::timestamptz < at)`;
+        return json({ ok: true, id: cid, course: crow ?? null, done: Object.fromEntries(p.map((r) => [String(r.item).slice(pre.length), { at: r.at, tries: r.tries }])), signed: renew ? null : last, last, due, renew, overdue: !!due && Date.now() > due.getTime(), me: me.name, admin });
       }
       if (op === "mark") {
         const item = String(ob.item ?? "").slice(0, 20); if (!/^m\d+(l|q|s|ack)\d*$/.test(item)) return json({ ok: false, error: "Bad item." });
-        await sql`insert into ama_os.onb_progress (email, name, item, tries) values (${me.email}, ${me.name}, ${item}, ${Math.max(1, Number(ob.tries) || 1)}) on conflict (email, item) do update set at = now(), tries = excluded.tries`;
+        await sql`insert into ama_os.onb_progress (email, name, item, tries) values (${me.email}, ${me.name}, ${pre + item}, ${Math.max(1, Number(ob.tries) || 1)}) on conflict (email, item) do update set at = now(), tries = excluded.tries`;
         return json({ ok: true });
       }
       if (op === "sign") {
         const typed = String(ob.typed ?? "").trim().slice(0, 80); if (typed.length < 3) return json({ ok: false, error: "Type your full name to sign." });
-        const c = await sql`select data from ama_os.onb_course where id = 'staff'`, course = c[0]?.data as { version: string; modules: { ack: string[] }[] };
-        const need = course.modules.length, prevS = (await sql`select max(signed_at) as at from ama_os.onb_signoff where email = ${me.email}`)[0]?.at,
-          got = (await sql`select count(*)::int as n from ama_os.onb_progress where email = ${me.email} and item like '%ack' and at > ${prevS ? String(prevS) : "1970-01-01"}::timestamptz`)[0].n;
+        const course = crow as unknown as { version: string; title: string; modules: { ack: string[] }[] };
+        const need = course.modules.length, prevS = (await sql`select max(signed_at) as at from ama_os.onb_signoff where email = ${me.email} and course = ${cid}`)[0]?.at,
+          got = (await sql`select count(*)::int as n from ama_os.onb_progress where email = ${me.email} and item like '%ack' and (${pre} = '' and item not like '%:%' or ${pre} <> '' and item like ${pre + "%"}) and at > ${prevS ? String(prevS) : "1970-01-01"}::timestamptz`)[0].n;
         if (got < need) return json({ ok: false, error: "Finish every module first." });
-        await sql`insert into ama_os.onb_signoff (email, name, typed_name, version, statements) values (${me.email}, ${me.name}, ${typed}, ${course.version}, ${sql.json(course.modules.flatMap((m) => m.ack) as never)})`;
-        await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, 'staff onboarding signed', ${sql.json({ typed, version: course.version } as never)})`;
+        await sql`insert into ama_os.onb_signoff (email, name, typed_name, version, statements, course) values (${me.email}, ${me.name}, ${typed}, ${course.version}, ${sql.json(course.modules.flatMap((m) => m.ack) as never)}, ${cid})`;
+        await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, ${cid === "staff" ? "staff onboarding signed" : "training path signed"}, ${sql.json({ typed, version: course.version, course: cid } as never)})`;
         return json({ ok: true });
       }
       if (op === "team") {
-        if (!(can(me, "mgmt") || HUB_PREVIEW.includes(me.first))) return json({ ok: false, error: "Management only." }, 403);
-        const r = await sql`select s.name, s.email, s.role, (select count(*) from ama_os.push_subs ps where ps.staff_email = s.email)::int as alerts, (select count(*) from ama_os.onb_progress p where p.email = s.email and p.item like '%ack')::int as mods, (select max(at) from ama_os.onb_progress p where p.email = s.email) as last, (select max(signed_at) from ama_os.onb_signoff o where o.email = s.email) as signed, (select max(signed_at) + interval '365 days' from ama_os.onb_signoff o where o.email = s.email) as due from ama_os.staff s where s.active order by s.name`;
+        if (!admin) return json({ ok: false, error: "Management only." }, 403);
+        const r = await sql`select s.name, s.email, s.role, (select count(*) from ama_os.push_subs ps where ps.staff_email = s.email)::int as alerts, (select count(*) from ama_os.onb_progress p where p.email = s.email and p.item like '%ack' and (${pre} = '' and p.item not like '%:%' or ${pre} <> '' and p.item like ${pre + "%"}))::int as mods, (select max(at) from ama_os.onb_progress p where p.email = s.email and (${pre} = '' and p.item not like '%:%' or ${pre} <> '' and p.item like ${pre + "%"})) as last, (select max(signed_at) from ama_os.onb_signoff o where o.email = s.email and o.course = ${cid}) as signed, (select max(signed_at) + (${renewDays || 36500} || ' days')::interval from ama_os.onb_signoff o where o.email = s.email and o.course = ${cid}) as due from ama_os.staff s where s.active order by s.name`;
         return json({ ok: true, team: r });
       }
       return json({ ok: false, error: "Unknown." });
