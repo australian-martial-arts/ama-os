@@ -3,7 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#14181d">
+<meta name="theme-color" content="#1B7A3D">
+<!-- 15 Dec 2026 (Tate): installable as its own app (home screen icon, opens straight to this page, no browser bar) -->
+<link rel="manifest" href="/double/manifest.webmanifest"><link rel="apple-touch-icon" href="/icons/apple-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Double class">
 <title>Little Dragons double class · AMA</title>
 <!-- 13 Dec 2026 (Tate): Little Dragons instructors' page. Little Dragons run back to back; this shows, for each double class today at a school,
      who is staying for the second class and who is going home (from EFC: here in the first class, booked or here in the second). Turns amber
@@ -23,6 +26,11 @@
   header .t{flex:1 1 0;min-width:0} header .t b{display:block;font-size:17px;font-weight:800;line-height:1.2} header .t small{opacity:.8;font-size:13px;white-space:nowrap}
   header select{appearance:none;-webkit-appearance:none;background:rgba(255,255,255,.16);color:#fff;border:0;border-radius:999px;padding:7px 28px 7px 12px;font:600 14px Inter,sans-serif;
     background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='white' stroke-width='2' fill='none'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center}
+  header .inst{border:1px solid rgba(255,255,255,.5)!important;border-radius:8px;opacity:1!important;padding:5px 10px!important}
+  .isheet{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:20;display:flex;align-items:flex-end;justify-content:center;padding:16px}.isheet[hidden]{display:none}
+  .ibox{background:var(--panel);color:var(--ink);border-radius:16px;padding:18px;max-width:420px;width:100%;font:15px/1.5 Inter,sans-serif;box-shadow:0 10px 40px rgba(0,0,0,.3)}.ibox ol{padding-left:20px;margin:10px 0}.ibox p{margin:10px 0}
+  .ihd{display:flex;gap:12px;align-items:center}.ihd img{width:48px;height:48px;border-radius:12px}.ihd b{display:block;font-size:17px}.ihd span{color:var(--ink3);font-size:13px}
+  .irow{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}.irow button{font:600 14px Inter,sans-serif;border-radius:10px;padding:10px 16px;border:1px solid var(--line);background:var(--panel2);color:var(--ink)}.irow .go{background:var(--green);border-color:var(--green);color:#fff}
   header select option{color:#000} header .out{background:none;border:0;color:#fff;opacity:.8;font:500 13px Inter,sans-serif;padding:6px}
   main{max-width:820px;margin:0 auto;padding:14px 14px 60px}
   .hero{background:var(--panel);border:1px solid var(--line);border-radius:22px;overflow:hidden;margin:0 0 14px;box-shadow:0 6px 24px rgba(0,0,0,.06)}
@@ -63,7 +71,8 @@
 </style>
 </head>
 <body>
-<header><div class="t"><b>Little Dragons double class</b><small id="sub">Who is staying, who is going home</small></div><select id="sch" hidden></select><button class="out" id="out" hidden>Sign out</button></header>
+<header><div class="t"><b>Little Dragons double class</b><small id="sub">Who is staying, who is going home</small></div><select id="sch" hidden></select><button class="out inst" id="inst" hidden>Install</button><button class="out" id="out" hidden>Sign out</button></header>
+<div class="isheet" id="isheet" hidden><div class="ibox"><div class="ihd"><img src="/icons/icon-192.png" alt=""><div><b id="ittl">Install Double class</b><span>Opens straight to this page, one tap away.</span></div></div><div id="isteps"></div><div class="irow"><button type="button" id="ino">Not now</button><button type="button" class="go" id="igo">Install</button></div></div></div>
 <main id="main"></main>
 <script>
 'use strict';
@@ -164,6 +173,31 @@
   if (device) mainView(false);
   else if (session() && !localStorage.getItem('amaDoubleNoAuto')) { $('main').innerHTML = '<p class="foot">Signing you in with AMA OS…</p>'; osLogin(school || SCHOOLS[0]).then((r) => r.ok ? mainView(true) : signView(), () => signView()); }
   else signView();
+})();
+</script>
+<script>
+/* 15 Dec 2026 (Tate: "make the double class app installable"): an Install button in the header. Android and computers get the
+   browser's own install prompt; iPhone and iPad (Safari) get the Share > Add to Home Screen steps. Hidden once it's installed. */
+(() => {
+  const $ = (id) => document.getElementById(id), ua = navigator.userAgent;
+  const standalone = () => (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+  const IOS = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1), INAPP = /FBAN|FBAV|Instagram|Line\/|GSA\/|CriOS|FxiOS|EdgiOS/i.test(ua);
+  let bip = null;
+  const show = () => { $('inst').hidden = standalone() || !(bip || IOS); };
+  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); bip = e; show(); });
+  window.addEventListener('appinstalled', () => { bip = null; $('isheet').hidden = true; show(); });
+  if ('serviceWorker' in navigator) window.addEventListener('load', () => { navigator.serviceWorker.register('/sw.js').catch(() => {}); });
+  const SHARE = '<svg width="16" height="20" viewBox="0 0 18 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-4px"><path d="M9 14V2M4.5 6.5 9 2l4.5 4.5"/><path d="M6 9H3a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1h-3"/></svg>';
+  $('inst').onclick = () => {
+    if (bip) { $('ittl').textContent = 'Install Double class'; $('isteps').innerHTML = '<p>It gets its own icon and opens straight to this page in its own window, with no browser bar.</p>'; $('igo').textContent = 'Install'; }
+    else { $('ittl').textContent = 'Add Double class to your home screen';
+      $('isteps').innerHTML = (INAPP ? '<p>Open this page in <b>Safari</b> first, then:</p>' : '') + '<ol><li>Tap the <b>Share</b> button ' + SHARE + ' in Safari\u2019s toolbar (if you can\u2019t see it, tap <b>\u00b7\u00b7\u00b7</b> first).</li><li>Scroll down and tap <b>Add to Home Screen</b>.</li><li>Tap <b>Add</b>. Open <b>Double class</b> from your home screen and sign in once.</li></ol>';
+      $('igo').textContent = 'Got it'; }
+    $('isheet').hidden = false; };
+  $('ino').onclick = () => { $('isheet').hidden = true; };
+  $('isheet').onclick = (e) => { if (e.target === $('isheet')) $('isheet').hidden = true; };
+  $('igo').onclick = () => { if (bip) { const p = bip; bip = null; p.prompt(); p.userChoice.finally(() => { $('isheet').hidden = true; show(); }); } else $('isheet').hidden = true; };
+  show();
 })();
 </script>
 </body>

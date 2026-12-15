@@ -1,0 +1,18 @@
+{
+  "id": "/double/",
+  "name": "AMA Double class",
+  "short_name": "Double class",
+  "description": "Little Dragons double class: who is staying and who is going home.",
+  "start_url": "/double/",
+  "scope": "/double/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#1B7A3D",
+  "theme_color": "#1B7A3D",
+  "lang": "en-AU",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
