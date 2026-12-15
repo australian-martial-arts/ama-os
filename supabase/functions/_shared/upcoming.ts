@@ -43,7 +43,7 @@ async function build(me: Me) {
   // The parts run side by side; each one that fails is left out, as the hub does.
   // The parts run one after another (less memory at once than all together); each one that fails is left out, as the hub does.
   const took: Record<string, number> = {};
-  const step = async <T>(k: string, f: () => Promise<T>): Promise<T | null> => { const t0 = Date.now(); try { return await f(); } catch { return null; } finally { took[k] = Date.now() - t0; took[k + "_mb"] = Math.round(Deno.memoryUsage().heapUsed / 1e6); await sql`insert into ama_os.cache (key, data, at) values ('upc_took', ${sql.json(took as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`.catch(() => {}); } };
+  const step = async <T>(k: string, f: () => Promise<T>): Promise<T | null> => { const t0 = Date.now(); try { return await f(); } catch { return null; } finally { took[k] = Date.now() - t0; } };
   const base = await step("base", () => liveAtt(who, {}, tab) as Promise<Row>);
   const gd = (await step("gdays", async () => await sql`select date::text as date, school, venue, start_time::text as start_time, black_belt, private, status, floor_url from ama_os.grading_days` as unknown as Row[])) ?? [];
   const ldg = await step("ldg", () => W.ldgList(me)), prep = await step("prep", () => prepView()) as Row | null, camp = await step("camp", () => W.campHub(me, {})) as Row | null;
