@@ -41,12 +41,14 @@ async function build(me: Me) {
   const who = { first: me.first, name: me.name, hubRole: me.hubRole };
   const W = await import("./wave3.ts"); // the wave 3 reads (ldg, camp, Christmas) live there
   // The parts run side by side; each one that fails is left out, as the hub does.
-  const [base, gd, ldg, prep, camp, ph, pr, pv, xh] = await Promise.all([
-    liveAtt(who, {}, tab).catch(() => null) as Promise<Row | null>,
-    sql`select date::text as date, school, venue, start_time::text as start_time, black_belt, private, status, floor_url from ama_os.grading_days`.catch(() => [] as Row[]),
-    W.ldgList(me).catch(() => null), prepView().catch(() => null), W.campHub(me, {}).catch(() => null),
-    deputyMeta().then((m) => partyHub({ name: me.name }, tab, m.people)).catch(() => null),
-    promoRead({ name: me.name }, {}).catch(() => null), pvList({ name: me.name }).catch(() => null), W.xmasHub(me).catch(() => null)]);
+  // The parts run one after another (less memory at once than all together); each one that fails is left out, as the hub does.
+  const took: Record<string, number> = {};
+  const step = async <T>(k: string, f: () => Promise<T>): Promise<T | null> => { const t0 = Date.now(); try { return await f(); } catch { return null; } finally { took[k] = Date.now() - t0; } };
+  const base = await step("base", () => liveAtt(who, {}, tab) as Promise<Row>);
+  const gd = (await step("gdays", async () => await sql`select date::text as date, school, venue, start_time::text as start_time, black_belt, private, status, floor_url from ama_os.grading_days` as unknown as Row[])) ?? [];
+  const ldg = await step("ldg", () => W.ldgList(me)), prep = await step("prep", () => prepView()) as Row | null, camp = await step("camp", () => W.campHub(me, {})) as Row | null;
+  const ph = await step("party", async () => partyHub({ name: me.name }, tab, (await deputyMeta()).people)) as Row | null;
+  const pr = await step("promo", () => promoRead({ name: me.name }, {})), pv = await step("pv", () => pvList({ name: me.name })) as Row | null, xh = await step("xmas", () => W.xmasHub(me)) as Row | null;
   const schools = ((base?.mine as string[])?.length ? base?.mine : base?.schools) as string[] || [];
   // Classes today at this person's schools: start, end and how many are signed in (the same counts as live attendance, without its student lists)
   const here = (x: Row) => x.status !== "cancelled" && (x.attended || s((x.checkIn as Row)?.status) === "present");
@@ -106,5 +108,6 @@ async function build(me: Me) {
   const hols = HOLS.filter((h) => h[0] >= today && h[0] <= until);
   if (hols.length) out.events.push({ k: "hol", t: "Public holiday" + (hols.length > 1 ? "s" : ""), w: hols.map((h) => nice(h[0]) + " " + h[1]).join(", "), d: hols[0][0] });
   out.events.sort((a, c) => s(a.d || "9").localeCompare(s(c.d || "9")));
+  console.log("upcoming parts ms " + JSON.stringify(took));
   return out;
 }
