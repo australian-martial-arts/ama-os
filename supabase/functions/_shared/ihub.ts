@@ -42,6 +42,6 @@ export async function ihub(who: { name: string; first: string; hubRole: string }
     } catch (_) { /* as the hub: no shifts */ }
   }
   try { const r = await tab("Training requests", "Request ID"); out.asked = r.filter((x) => s(x["Name"]).toLowerCase() === nm).map((x) => ({ p: s(x["Program"]), s: s(x["Status"]) })); } catch (_) { out.asked = []; }
-  try { out.up = await upcoming({ name: who.name, first: who.first, hubRole: who.hubRole }, { fresh: b.fresh }); } catch (_) { /* as the hub */ }
+  try { out.up = await upcoming({ name: who.name, first: who.first, hubRole: who.hubRole }, {}); } catch (_) { /* as the hub */ } // the saved copy (3 minutes); "coming up" is checked on its own
   return out;
 }
