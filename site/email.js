@@ -247,7 +247,7 @@
   /* A new email saved as a draft (not a reply): opens it in the box above the list. */
   function openDraft(n) { API({ op: 'draftbyid', draftId: n }).then(function (r) { if (!r || !r.ok) { alert((r && r.error) || 'Couldn\'t open it.'); list(); return; }
     var d = r.draft; S.compose = { to: d.to, cc: d.cc, subject: d.subject, body: d.body, threadId: d.threadId, inReplyTo: d.inReplyTo, refs: d.refs, draftId: d.draftId, savedAt: d.at, by: d.mine ? '' : d.by };
-    if (d.threadId) openThread(d.threadId); else { drawList(); window.scrollTo(0, 0); } }); }
+    if (d.threadId) openThread(d.threadId); else { drawList(); window.scrollTo(0, 0); var gmm = document.querySelector('#tabEmail .gm-main'); if (gmm) gmm.scrollTop = 0; } }); }
   function staffFirst() { return (S.st && S.st.staff) || ''; }
   function sig() { return '\n\nKind regards,\n' + staffFirst() + '\nAustralian Martial Arts'; }
 

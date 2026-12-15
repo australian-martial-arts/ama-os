@@ -186,6 +186,21 @@
     .sd-none { font-size: 13px; color: var(--ink-3); padding: 10px; }
     .side .foot { border-top: 1px solid var(--line); padding: 10px 14px; font-size: 12px; color: var(--ink-3); }
     .main { margin-left: 232px; padding: 18px 22px 60px; max-width: 1400px; }
+    /* 15 Dec 2026 (Tate: "emails and texts are a page in a page, make it feel natural"): Email and Texts fill the whole space
+       beside the sidebar like a mail app: a flat top bar, no inset card, no page scroll (only their lists and messages scroll). */
+    body.fullapp { overflow: hidden; }
+    body.fullapp .main { max-width: none; padding: 0; height: 100vh; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
+    body.fullapp .main > .bar { border-radius: 0; margin: 0; box-shadow: none; padding: 8px 16px; flex: none; }
+    body.fullapp .main > #alertBar:not([hidden]), body.fullapp .main > #migBar:not([hidden]), body.fullapp .main > #eosBar:not([hidden]) { margin: 8px 12px 0 !important; flex: none; }
+    body.fullapp .main > #pkAddBtn { display: none; }
+    body.fullapp #tabEmail:not([hidden]), body.fullapp #tabTexts:not([hidden]) { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+    body.fullapp #tabTexts .tx-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+    body.fullapp #tabTexts .tx { height: auto; flex: 1; min-height: 0; border: 0; border-radius: 0; }
+    body.fullapp #tabEmail .gm { flex: 1; min-height: 0; border-radius: 0; grid-template-rows: minmax(0, 1fr); padding: 8px 12px 0 0; }
+    body.fullapp #tabEmail .gm-nav { position: static; max-height: none; height: 100%; overflow: auto; }
+    body.fullapp #tabEmail .gm-main { overflow: auto; min-height: 0; padding-bottom: 12px; }
+    body.fullapp #tabEmail .gm-top { position: sticky; top: 0; z-index: 6; background: var(--g-bg); padding-bottom: 8px; margin-bottom: 0; }
+    @media (max-width: 860px) { body.fullapp #tabEmail .gm { grid-template-rows: auto minmax(0, 1fr); padding: 8px 8px 0; } body.fullapp #tabEmail .gm-nav { height: auto; } }
     .la-dbl{margin:10px 0 6px;padding:10px 12px;border-radius:10px;background:color-mix(in srgb,var(--accent,#3d7bd9) 14%,transparent);border:1px solid color-mix(in srgb,var(--accent,#3d7bd9) 40%,transparent);line-height:1.6;font-size:14px} .la-dbl.hot{background:color-mix(in srgb,#e0a400 18%,transparent);border-color:#e0a400}
     #tabLa .la-cls summary .a { white-space: normal; } #tabLa .la-now { font-size: 11px; font-weight: 700; color: #1B7A3D; border: 1px solid #1B7A3D; border-radius: 999px; padding: 1px 8px; margin-left: 6px; }
     #tabLa .la-body { padding: 0 4px 10px; } #tabLa .la-grp { margin: 12px 0 6px; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #b38f00; }
@@ -958,7 +973,7 @@
       var lk = null; try { lk = localStorage.getItem('amaosLock'); } catch (e) {} // 9 Dec 2026: kept on one screen from Control
       if (lk && view !== lk && view !== 'control' && !go._lk) { go._lk = 1; try { ctlOpen(lk); } finally { go._lk = 0; } return; }
       if (DJ && DJ.me && DJ.me.hub) { if (view === 'list:holds') view = 'holds2'; if (view === 'list:cancels') view = 'cancels2'; if (view === 'list:close') view = 'close2'; if (view === 'list:followup') view = 'follow2'; if (view === 'list:newmembers') view = 'newmem2'; if (view === 'list:absent') view = 'absent2'; if (view === 'list:grading') view = 'grading2'; }
-      CUR = view; window.AMA_VIEW = view; OS_PLACE.fn = ''; document.body.classList.remove('menu');
+      CUR = view; window.AMA_VIEW = view; OS_PLACE.fn = ''; document.body.classList.remove('menu'); if (document.body.classList.toggle('fullapp', view === 'email' || view === 'texts')) window.scrollTo(0, 0);
       ['tabDash', 'tabMgmt', 'tabExec', 'tabYtd', 'tabFam', 'tabKpi', 'tabList', 'tabFind', 'tabHub', 'tabConn', 'tabAuto', 'tabPk', 'tabAppr', 'tabDay', 'tabChk', 'tabReq', 'tabBook', 'tabHreq', 'tabShift', 'tabFp', 'tabStars', 'tabAv', 'tabLa', 'tabRef', 'tabParty', 'tabPv', 'tabCamp', 'tabEfc', 'tabPrint', 'tabStock', 'tabSec', 'tabPb', 'tabIh', 'tabRc', 'tabSq', 'tabEpb', 'tabPay', 'tabHolds', 'tabMc', 'tabCx', 'tabClose', 'tabFollow', 'tabNm', 'tabAbs', 'tabGr', 'tabEvc', 'tabAccess', 'tabTest', 'tabCkA', 'tabLsa', 'tabRepl', 'tabMhA', 'tabCtl', 'tabCur', 'tabOnb', 'tabRev', 'tabSmsf', 'tabEmail', 'tabTexts', 'tabEmtpl', 'tabPromo', 'tabSpeed', 'tabTerms', 'tabMs'].forEach(function (t) { $(t).hidden = true; });
       if (view === 'home' || view === 'today') { $('tabDash').hidden = false; if (view === 'today') setTimeout(function () { var b = $('osTrialsBox'); if (b) b.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 50); else window.scrollTo(0, 0); }
       else if (view === 'kpi') { $('tabKpi').hidden = false; window.scrollTo(0, 0); if (window.AMA_KPI_OPEN) window.AMA_KPI_OPEN(); } // 14 Dec 2026: staff scorecards
@@ -1025,7 +1040,7 @@
       navBuild(); osPlaceSave();
     }
     function hubCard(id) {
-      var x = I[id]; CUR = 'hub:' + id; window.AMA_VIEW = id; OS_PLACE.fn = ''; ['tabDash', 'tabMgmt', 'tabExec', 'tabYtd', 'tabFam', 'tabKpi', 'tabList', 'tabFind', 'tabConn', 'tabAuto', 'tabPk', 'tabAppr', 'tabDay', 'tabChk', 'tabReq', 'tabBook', 'tabHreq', 'tabShift', 'tabFp', 'tabStars', 'tabAv', 'tabLa', 'tabRef', 'tabParty', 'tabPv', 'tabCamp', 'tabEfc', 'tabPrint', 'tabStock', 'tabSec', 'tabPb', 'tabIh', 'tabRc', 'tabSq', 'tabEpb', 'tabPay', 'tabHolds', 'tabMc', 'tabCx', 'tabClose', 'tabFollow', 'tabNm', 'tabAbs', 'tabGr', 'tabEvc', 'tabAccess', 'tabTest', 'tabCkA', 'tabLsa', 'tabRepl', 'tabMhA', 'tabCtl', 'tabCur', 'tabOnb', 'tabRev', 'tabSmsf', 'tabEmail', 'tabTexts', 'tabEmtpl', 'tabPromo', 'tabSpeed', 'tabTerms', 'tabMs'].forEach(function (t) { $(t).hidden = true; }); $('tabHub').hidden = false; document.body.classList.remove('menu');
+      var x = I[id]; CUR = 'hub:' + id; window.AMA_VIEW = id; OS_PLACE.fn = ''; document.body.classList.remove('fullapp'); ['tabDash', 'tabMgmt', 'tabExec', 'tabYtd', 'tabFam', 'tabKpi', 'tabList', 'tabFind', 'tabConn', 'tabAuto', 'tabPk', 'tabAppr', 'tabDay', 'tabChk', 'tabReq', 'tabBook', 'tabHreq', 'tabShift', 'tabFp', 'tabStars', 'tabAv', 'tabLa', 'tabRef', 'tabParty', 'tabPv', 'tabCamp', 'tabEfc', 'tabPrint', 'tabStock', 'tabSec', 'tabPb', 'tabIh', 'tabRc', 'tabSq', 'tabEpb', 'tabPay', 'tabHolds', 'tabMc', 'tabCx', 'tabClose', 'tabFollow', 'tabNm', 'tabAbs', 'tabGr', 'tabEvc', 'tabAccess', 'tabTest', 'tabCkA', 'tabLsa', 'tabRepl', 'tabMhA', 'tabCtl', 'tabCur', 'tabOnb', 'tabRev', 'tabSmsf', 'tabEmail', 'tabTexts', 'tabEmtpl', 'tabPromo', 'tabSpeed', 'tabTerms', 'tabMs'].forEach(function (t) { $(t).hidden = true; }); $('tabHub').hidden = false; document.body.classList.remove('menu');
       $('tabHub').innerHTML = '<h2 class="sec">' + esc(x.l) + '</h2><div class="box hubcard"><p>This part hasn\'t moved to AMA OS yet, so it still lives in the hub. Nothing is lost: use it in the hub as normal.</p><a class="btn" href="' + HUB_URL + (x.h || '') + '" target="_blank" rel="noopener">Open ' + esc(x.l) + ' in the hub</a></div>';
       navBuild(); window.scrollTo(0, 0); osPlaceSave();
     }
@@ -5456,7 +5471,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
   <script src="onb-scenes.js" defer></script>
   <script src="review.js" defer></script>
   <script src="smsfeat.js" defer></script>
-  <script src="email.js?v=20261215j" defer></script>
+  <script src="email.js?v=20261215k" defer></script>
   <script src="texts.js?v=20261215j" defer></script>
   <script src="motion.js?v=20261212" defer></script><!-- 12 Dec 2026 (Tate): motion (Mark and Tate first: MOTION_ALL) -->
   <script src="emailtpl.js" defer></script>
