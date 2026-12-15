@@ -26,6 +26,8 @@ const STOCK_LOCS = ["Marrickville", "Sydenham"];
 const MYQ = {
   areaOf: { reply: "Sales", confirm: "Sales", call24: "Sales", follow: "Sales", close: "Sales", recnow: "Sales", newmem: "Front desk", absreply: "Front desk", absent: "Front desk", ref: "Referrals", winback: "Cancellations", hold: "Holds" } as Record<string, string>,
   skip: ["req", "cx", "__desk"],
+  // 15 Dec 2026: where Open goes for a list with no page of its own (it used to fall back to My Day itself, so Open just reloaded My Day)
+  href: { confirm: "#today", call24: "#today", reply: "#followup", follow: "#followup", close: "#close", recnow: "#check", newmem: "#newmem", absreply: "#absent", absent: "#absent", ref: "#referrals", winback: "#cancels", hold: "#holdlist" } as Record<string, string>,
   verb: { reply: "Reply", confirm: "Confirm", call24: "Confirm", follow: "Call", close: "Call", recnow: "Check", newmem: "Call", absreply: "Reply", absent: "Call", ref: "Call", winback: "Call", hold: "Open" } as Record<string, string>,
 };
 
@@ -119,7 +121,7 @@ export async function mywork(me: { name: string; first: string; hubRole: string 
       if (!g.n || MYQ.skip.includes(s(g.k))) continue;
       if (!acc.all) { const need = s(MYQ.areaOf[s(g.k)]).toLowerCase(); if (need && !(areas.includes(need) && !areas.includes("-" + s(g.k)))) continue; }
       const names = ((g.names as string[]) || []).slice(0, 3).join(", "), n = Number(g.n);
-      add({ area: "Members", stage: g.title || g.t || "My Day list", who: n + (n === 1 ? " family" : " families") + (names ? ": " + names + (n > 3 ? " and more" : "") : ""), why: s(g.why).slice(0, 160), days: 0, href: g.href && g.href !== "#" ? g.href : "#myday", team: true, verb: MYQ.verb[s(g.k)] || "Open" });
+      add({ area: "Members", stage: g.title || g.t || "My Day list", who: n + (n === 1 ? " family" : " families") + (names ? ": " + names + (n > 3 ? " and more" : "") : ""), why: s(g.why).slice(0, 160), days: 0, href: g.href && g.href !== "#" && g.href !== "#myday" ? g.href : (MYQ.href[s(g.k)] || "#today"), team: true, verb: MYQ.verb[s(g.k)] || "Open" });
     }
   });
   await step("mc", async () => { // hub mcWork_
