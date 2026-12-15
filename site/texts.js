@@ -8,7 +8,7 @@
   var API = function (b) { return window.AMAOS_API({ act: 'texts' }, b); };
   var esc = function (v) { return String(v == null ? '' : v).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
   var TZ = 'Australia/Sydney', LOC = 'mJHWOMMUzCTf7U6UVESA';
-  var S = { chan: {}, el: null, box: 'open', q: '', rows: [], counts: {}, sync: {}, canSend: false, open: null, cur: -1, th: null, fam: {}, busy: false, more: true, draft: {}, side: true, pending: null };
+  var S = { chan: {}, tc: {}, tcBusy: {}, el: null, box: 'open', q: '', rows: [], counts: {}, sync: {}, canSend: false, open: null, cur: -1, th: null, fam: {}, busy: false, more: true, draft: {}, side: true, pending: null };
   var EMOJI = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{1F000}-\u{1F2FF}\u{FE0F}]/u;
   var BOXES = [['open', 'Open'], ['unread', 'Unread'], ['waiting', 'Reply needed'], ['mine', 'Mine'], ['done', 'Done'], ['staff', 'Staff'], ['all', 'All'], ['fb', 'Facebook'], ['ig', 'Instagram']];
   // 15 Dec 2026 (Tate: "a section in the texts for meta messages from insta and facebook from ghl"): Messenger and Instagram DMs from GHL
@@ -169,7 +169,7 @@
       (S.canSend ? chs + '<div class="tx-cbox"><textarea id="txText" rows="1" placeholder="' + (soc ? 'Message ' + esc(fn || 'them') + ' on ' + CH[ch] : 'Text ' + esc(fn || 'them')) + '">' + esc(d) + '</textarea><button type="button" class="tx-sd" id="txSend" aria-label="Send"' + (!d.trim() || bad || shut ? ' disabled' : '') + '>' + IC.send + '</button></div>' +
         '<div class="tx-cf"><span id="txCnt" class="' + (bad || (!soc && sg.parts > 3) ? 'bad' : '') + '">' + (soc ? (d.length ? d.length + ' characters' : '') : cnt2(d)) + '</span><span class="sp"></span><button type="button" class="tx-ai" id="txSuggest"' + (S.sug && S.sug.busy ? ' disabled' : '') + '>' + IC.spark + ' Suggest a reply</button><button type="button" class="tx-ai" id="txTidy"' + (S.sug && S.sug.busy || !d.trim() ? ' disabled' : '') + ' title="' + (d.trim() ? 'Polish what you wrote' : 'Type your reply first') + '">' + IC.spark + ' Edit with AI</button><span>' + (soc ? 'On ' + CH[ch] : 'To ' + esc(phone(t.phone))) + ' · Enter sends</span></div>'
         : '<div class="tx-cf" style="font-size:13px">Replying from AMA OS is being checked by Mark first. Reply in GHL for now, or add a team note on the right.</div>') + '</div>';
-    return hd + '<div class="tx-msgs" id="txMsgs">' + (out || '<div class="tx-blank">No texts yet.</div>') + '</div>' + cmp;
+    return hd + '<div class="tx-msgs" id="txMsgs">' + (out || '<div class="tx-blank">' + (S.th.stub ? 'Loading messages…' : 'No texts yet.') + '</div>') + '</div>' + cmp;
   }
   function plain(v) { return String(v).replace(/[\u2018\u2019\u201A\u201B\u2032]/g, "'").replace(/[\u201C\u201D\u201E\u2033]/g, '"').replace(/[\u2012\u2013\u2014\u2015]/g, '-').replace(/\u2026/g, '...').replace(/\u00A0/g, ' '); }
   function sugCard() { var g = S.sug;
@@ -203,7 +203,7 @@
     var el = S.el, q = el.querySelector('#txQ'), tmr;
     if (q) { q.oninput = function () { clearTimeout(tmr); tmr = setTimeout(function () { S.q = q.value.trim(); S.cur = -1; load(); }, 300); }; if (S.qFocus) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); S.qFocus = false; } }
     Array.prototype.forEach.call(el.querySelectorAll('[data-box]'), function (b) { b.onclick = function () { S.box = b.dataset.box; S.q = ''; S.cur = -1; load(); }; });
-    Array.prototype.forEach.call(el.querySelectorAll('.tx-row'), function (r) { r.onclick = function () { S.cur = Number(r.dataset.i); openThread(r.dataset.id); }; });
+    Array.prototype.forEach.call(el.querySelectorAll('.tx-row'), function (r) { r.onclick = function () { S.cur = Number(r.dataset.i); openThread(r.dataset.id); }; r.onmouseenter = function () { prefetch(r.dataset.id); }; r.ontouchstart = function () { prefetch(r.dataset.id); }; });
     var mo = el.querySelector('#txMore'); if (mo) mo.onclick = function () { load(true); };
     var bk = el.querySelector('#txBack'); if (bk) bk.onclick = function () { S.open = null; S.th = null; draw(); };
     var st = el.querySelector('#txSideT'); if (st) st.onclick = function () { var w = S.el.querySelector('.tx-wrap'); if (w && w.clientWidth < 1300) { S.drawer = !S.drawer; draw(); return; } S.side = !S.side; try { localStorage.setItem('amaosTxSide', S.side ? '1' : '0'); } catch (e) {} draw(); };
@@ -244,17 +244,23 @@
   function load(more) {
     S.busy = true; if (!more) { S.rows = []; S.more = true; } draw();
     return API({ op: 'list', box: S.box, q: S.q, offset: more ? S.rows.length : 0, limit: 50 }).then(function (j) { S.busy = false; if (!j || !j.ok) { S.el.innerHTML = '<p class="note">' + esc((j && j.error) || 'Texts could not load.') + '</p>'; return; }
-      S.rows = more ? S.rows.concat(j.rows || []) : (j.rows || []); S.more = (j.rows || []).length === 50; S.counts = j.counts || {}; S.sync = j.sync || {}; S.canSend = !!j.canSend; draw(); });
+      S.rows = more ? S.rows.concat(j.rows || []) : (j.rows || []); S.more = (j.rows || []).length === 50; S.counts = j.counts || {}; S.sync = j.sync || {}; S.canSend = !!j.canSend; draw();
+      if (!more) S.rows.slice(0, 8).forEach(function (r) { prefetch(r.id); }); });
   }
+  // 15 Dec 2026 (Tate: "why does it take so long to load the message"): a conversation opens at once from what's already here
+  // (opened before, or fetched ahead for the top of the list and on hover), then the fresh copy replaces it a moment later.
+  function prefetch(id) { if (!id || S.tc[id] || S.tcBusy[id]) return; S.tcBusy[id] = 1;
+    API({ op: 'thread', id: id, peek: true }).then(function (j) { delete S.tcBusy[id]; if (j && j.ok) { S.tc[id] = j; if (S.open === id && (!S.th || S.th.stub)) { S.th = j; draw(); } } }, function () { delete S.tcBusy[id]; }); }
   function openThread(id, peek) {
-    S.drawer = false; S.open = id; S.th = null; draw();
-    API({ op: 'thread', id: id, peek: !!peek }).then(function (j) { if (S.open !== id) return; S.th = j && j.ok ? j : { thread: { id: id, name: 'Could not load' }, msgs: [] }; S.canSend = !!(j && j.canSend);
+    S.drawer = false; S.open = id; var row = S.rows.filter(function (r) { return r.id === id; })[0];
+    S.th = S.tc[id] ? Object.assign({}, S.tc[id], { thread: Object.assign({}, S.tc[id].thread, row ? { status: row.status, handler: row.handler } : {}) }) : row ? { stub: true, thread: row, msgs: [], notes: [] } : null; draw();
+    API({ op: 'thread', id: id, peek: !!peek }).then(function (j) { if (j && j.ok) S.tc[id] = j; if (S.open !== id) return; S.th = j && j.ok ? j : (S.th && !S.th.stub ? S.th : { thread: { id: id, name: 'Could not load' }, msgs: [] }); S.canSend = !!(j && j.canSend);
       if (!peek) S.rows.forEach(function (r) { if (r.id === id) r.unread = false; }); draw(); if (!peek) counts(); });
     if (S.fam[id] === undefined) API({ op: 'family', id: id }).then(function (j) { S.fam[id] = j && j.ok ? j.family : null; if (S.open === id) { var sd = S.el.querySelector('#txSide'); if (sd) { sd.innerHTML = side(); wire(); } } });
   }
   function refresh() { var id = S.open; return Promise.all([API({ op: 'list', box: S.box, q: S.q, limit: Math.max(50, S.rows.length) }), id ? API({ op: 'thread', id: id }) : null]).then(function (r) {
     if (r[0] && r[0].ok) { S.rows = r[0].rows || []; S.counts = r[0].counts || {}; S.sync = r[0].sync || {}; }
-    if (id && r[1] && r[1].ok && S.open === id) S.th = r[1]; draw(); }); }
+    if (id && r[1] && r[1].ok) { S.tc[id] = r[1]; if (S.open === id) S.th = r[1]; } draw(); }); }
   document.addEventListener('keydown', function (e) {
     if (!S.el || !S.el.isConnected || S.el.closest('[hidden]')) return; var a = document.activeElement, typing = a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable);
     if (e.key === 'Escape') { if (typing) { a.blur(); return; } if (S.open) { S.open = null; S.th = null; draw(); } return; }
