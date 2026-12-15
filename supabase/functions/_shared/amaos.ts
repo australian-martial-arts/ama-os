@@ -69,6 +69,7 @@ export const SCREENS: [string, string, string][] = [ // [menu id, label, menu gr
   ["cgd", "Christmas grading day", "Events"],
   ["ihub", "Instructor Hub", "Team"], ["revcal", "My review calendar", "Team"], ["playbook", "AMA Playbook", "Team"], ["shifts", "Extra shifts", "Team"],
   ["hubreq", "Hub change requests", "Team"], ["printreq", "Print requests", "Team"], ["updates", "Staff updates", "Team"],
+  ["bjjcurr", "BJJ curriculum", "Team"], ["bbccurr", "Black Belt Club and Masters Club curriculum", "Team"], // 15 Dec 2026 (Mark): switches in Staff access for who sees these courses in Curriculum
   ["clock", "Clock on (Deputy)", "Links"], ["efc", "Log into EFC", "Links"], ["ghl", "Log into GHL", "Links"], ["toolkit", "AMA Toolkit", "Links"],
   ["matside", "Matside (roster, timesheets, leave)", "Staff and pay"], ["pay", "Roster, leave and pay", "Staff and pay"], ["failpay", "Failed payments", "Staff and pay"], ["epb", "Employment packs", "Staff and pay"],
   ["staffm", "Staff", "Staff and pay"], ["skillq", "Training and sign-off", "Staff and pay"], ["staffcfg", "Staff settings", "Staff and pay"],
