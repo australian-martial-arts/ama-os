@@ -18,3 +18,8 @@ on conflict do nothing;
 insert into ama_os.staff_efc_link (staff_email, member_id, set_by)
 values ('deputy:39', '486c7d18-350d-43a7-80db-1019b9987fa1', 'Tate (via Claude)')
 on conflict do nothing;
+
+-- Beatrix (Deputy only, employee 20) is EFC "Beatrix Breuer" (Sydenham)
+insert into ama_os.staff_efc_link (staff_email, member_id, set_by)
+values ('deputy:20', '7eeb1575-30e9-4c2c-aae1-c0aba0ed0ac6', 'Tate (via Claude)')
+on conflict do nothing;
