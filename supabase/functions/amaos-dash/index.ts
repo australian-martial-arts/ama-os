@@ -1608,6 +1608,14 @@ Deno.serve(async (req) => {
         if (out === "slow") { await sql`insert into ama_os.slow_log (tag, ms, who) values (${"myday trace"}, 60000, ${(me.first + ": " + tr.join(" ")).slice(0, 900)})`.catch(() => {}); return json({ ok: false, error: "My Day is taking too long. Try again in a minute.", trace: tr }); }
         if (out) { if (Date.now() - T0 > 8000) await sql`insert into ama_os.slow_log (tag, ms, who) values (${"myday trace"}, ${Date.now() - T0}, ${(me.first + ": " + tr.join(" ")).slice(0, 900)})`.catch(() => {}); return json(out); }
       } // 8 Dec 2026: My Day built by AMA OS (falls back to the hub's if the hub can't send its part)
+      if (kind === "curr" || kind === "upd" || kind === "absnsilist") { // 16 Dec 2026 (Mark: "keep going in getting everything moved across"): curriculum saves, Staff updates and the pauses list by AMA OS, once the hub sends its settings
+        const H = await import("../_shared/hubset.ts").catch(() => null), W = await import("../_shared/wave3.ts").catch(() => null), m3 = { name: String(me.name), first: me.first, hubRole }, bb = body as Record<string, unknown>;
+        try {
+          if (H && W && kind === "curr" && bb.act && bb.act !== "list" && await W.w3Ok("curr") && await H.hubSetReady("MHUB_ONBOARD")) { const r = await H.curr(m3, bb); if (r.ok) await askHubToCopy(me.name); return json({ ...r, native: true }); }
+          if (H && W && kind === "upd" && await H.hubSetReady("UPD_SEEN") && await W.freshOk(["Staff updates"])) { const r = await H.upd(m3, bb); if (r.ok && bb.act === "handled") await askHubToCopy(me.name); return json({ ...r, native: true }); }
+          if (H && kind === "absnsilist" && await H.hubSetReady("ABS_NSI")) return json({ ...(await H.absNsiList()), native: true });
+        } catch (e) { console.log(kind + " native failed, hub instead: " + String((e as Error).message ?? e).slice(0, 120)); }
+      }
       if (kind === "campupdate") { // 15 Dec 2026 (Mark: "get it across asap"): a camp booking's status, notes and follow-up, saved by AMA OS (hub campUpdate_)
         if (!["mark", "sarah", "hakan", "ridvan", "busra", "laurie", "phu", "tate"].includes(String(me.first))) return json({ ok: false, error: "Management only." });
         const W1 = await import("../_shared/wave1.ts"), rows = await W1.tab("Camp bookings", "Booking ID"), r = rows.find((x) => x._row === Number((body as Record<string, unknown>).row));

@@ -47,3 +47,31 @@ In `amaosHoldsPush`, inside `if (slow) { ... }`, after the privates line, add on
 ```
 
 AMA OS's own Grading numbers screen waits for this row ("GNUMS read") and goes live once it matches the hub.
+
+## 5. Curriculum, Staff updates and pauses (16 Dec 2026, not saved yet)
+
+Three small edits in Code.gs. Saving is enough (timers run the saved code). Nothing here texts or emails anyone.
+
+a) `amaosOutboxTick`, the `it.op === 'prop'` line: allow four more settings. Replace
+
+```js
+if (['STAFFCFG', 'party_paylink', 'IONB_LIST', 'AMAOS_OWNS'].indexOf(String(it.record_id)) < 0) throw
+```
+
+with
+
+```js
+if (['STAFFCFG', 'party_paylink', 'IONB_LIST', 'AMAOS_OWNS', 'CURR_BELTS', 'MHUB_ONBOARD', 'ABS_NSI'].indexOf(String(it.record_id)) < 0 && !/^UPD_SEEN_[a-z]+$/.test(String(it.record_id))) throw
+```
+
+b) `amaosHoldsPush`, inside `if (slow) { ... }`, after the GNUMS line, add:
+
+```js
+    try { const P = PropertiesService.getScriptProperties(), N = absNsiGet_(), seen = {}; UPD.to.concat(['ridvan', 'busra']).forEach(function (k) { seen[k] = +(P.getProperty('UPD_SEEN_' + k) || 0); }); amaosPushRows_('Hub settings', [{ key: 'CURR_BELTS', data: { v: currBelts_() } }, { key: 'MHUB_ONBOARD', data: { v: onbGet_() } }, { key: 'ABS_NSI', data: { v: N } }, { key: 'UPD_SEEN', data: seen }]); } catch (e) { Logger.log('push settings: ' + e); } // 16 Dec 2026: settings AMA OS now saves itself (curriculum, pauses, Staff updates seen)
+```
+
+c) `amaosHoldsPush`, the slow tab list: after `PREP.tab` add `, CURR.tab`.
+
+What it switches on: the Belt curriculum screen (list goes live once it matches the hub; saves follow), Staff updates (the list,
+"handled by" and the "seen" mark the hub's short text goes by) and the "training, not signing in" list. Until this is saved, all
+three keep running through the hub as now.
