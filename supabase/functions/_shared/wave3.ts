@@ -201,7 +201,8 @@ export async function evtRead(me: Me, b: Row) {
 }
 
 // ---------- the registry: which kinds, how to run them natively, and the bodies to check them with
-type Entry = { run: (me: Me, b: Row) => Promise<Row>; read: (b: Row) => boolean; checks: Row[]; skip?: (me: Me) => boolean; strip?: string[]; fresh?: string[]; writes?: string[] };
+type Entry = { run: (me: Me, b: Row) => Promise<Row>; read: (b: Row) => boolean; checks: Row[]; skip?: (me: Me) => boolean; strip?: string[]; fresh?: string[]; writes?: string[]; own?: boolean };
+/** own: the hub can't answer this kind through AMA OS at all (it is handled before the hub's AMA OS route), so there is nothing to compare: AMA OS's own version is served. */
 /** fresh: tabs the hub must be sending every few minutes (not just overnight), or AMA OS's copy could miss a change made in the hub. */
 export async function freshOk(tabs?: string[], kind?: string) { if (!tabs?.length) return true;
   const [r, d] = await Promise.all([sql`select source, max(at) as at from (select source, synced_at as at from ama_os.mirror where source = any(${tabs}) union all select source, at from ama_os.mirror_runs where source = any(${tabs}) and at > now() - interval '1 day') x group by source`, /* 15 Dec 2026: an empty tab counts as sent (mirror_runs) */ kind ? sql`select at from ama_os.cache where key = ${"w3dirty:" + kind}` : Promise.resolve([])]);
@@ -222,9 +223,9 @@ export const W3: Record<string, Entry> = {
   upcoming: { run: (me, b) => import("./upcoming.ts").then((m) => m.upcoming(me, b)), read: () => true, checks: [{ kind: "upcoming", fresh: true }], strip: ["now"], fresh: ["LD grading", "Prep bookings"] }, // 15 Dec 2026: Today & coming up
   gnums: { run: (me) => gnums(me.first.toLowerCase()), read: () => true, checks: [{ kind: "gnums", fresh: true }], strip: ["at"], fresh: ["GNUMS read"] }, // 15 Dec 2026: grading numbers (needs the hub to send "GNUMS read")
   xmashub: { run: (me) => xmasHub(me), read: () => true, checks: [{ kind: "xmashub" }], skip: (me) => !MGMT_VIEW.includes(me.first.toLowerCase()) },
-  preplist: { run: () => prepList(), read: () => true, checks: [{ kind: "preplist" }], fresh: ["Prep bookings"], writes: ["prepadd", "preppaid", "preplink", "prepsess"] }, // 15 Dec 2026: prep sessions read by AMA OS
+  preplist: { own: true, run: () => prepList(), read: () => true, checks: [{ kind: "preplist" }], fresh: ["Prep bookings"], writes: ["prepadd", "preppaid", "preplink", "prepsess"] }, // 15 Dec 2026: prep sessions read by AMA OS
   prepview: { run: () => prepView(), read: () => true, checks: [{ kind: "prepview" }], fresh: ["Prep bookings"], writes: ["prepadd", "preppaid", "preplink", "prepsess"] },
-  gmoney: { run: (me) => gmoney(me.first.toLowerCase()), read: () => true, checks: [{ kind: "gmoney" }], strip: ["at"], fresh: ["Prep bookings"] }, // 15 Dec 2026: from the Toolkit's grading data (ama_os.grading_money)
+  gmoney: { run: (me) => gmoney(me.first.toLowerCase()), read: () => true, checks: [{ kind: "gmoney", fresh: true }], strip: ["at"], fresh: ["Prep bookings"] }, // 15 Dec 2026: from the Toolkit's grading data (ama_os.grading_money)
   gradepace: { strip: ["at"], run: (me) => gradePace(me.first.toLowerCase()), read: () => true, checks: [{ kind: "gradepace" }] },
   promo: { run: (me, b) => promoRead(me, b), read: (b) => ["list", "day", "people", "wins"].includes(s(b.act || "list")), checks: [{ kind: "promo", act: "list" }, { kind: "promo", act: "people" }], fresh: ["Promotions", "Promo hand-outs", "Promo attendance", "Promo joins", "Promo follow-ups"] }, // 15 Dec 2026: Promotions read by AMA OS (hub v590 sends the tabs)
   ldg: { run: (me) => ldgList(me), read: (b) => !b.act || b.act === "list", checks: [{ kind: "ldg", act: "list" }], fresh: ["LD grading"] }, // only once the hub sends LD grading every few minutes (hub change for Tate)
@@ -257,6 +258,7 @@ export async function w3Check(hubAs: (b: Row) => Promise<Row>, me: Me, only?: st
   const log: string[] = [];
   for (const [kind, e] of Object.entries(W3)) {
     if (only && only !== kind) continue;
+    if (e.own) { log.push(kind + ": AMA OS's own (the hub can't answer it through AMA OS)"); continue; }
     let same = true; const diffs: string[] = [];
     if (!dev && !(await freshOk(e.fresh))) { same = false; diffs.push("waiting: the hub doesn't send " + (e.fresh ?? []).join(", ") + " every few minutes yet"); }
     else for (const b of e.checks) {

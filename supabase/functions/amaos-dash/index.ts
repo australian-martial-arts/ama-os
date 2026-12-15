@@ -1341,7 +1341,7 @@ Deno.serve(async (req) => {
         const W = await import("../_shared/wave3.ts").catch((e) => { console.log("wave3 load " + String(e).slice(0, 160)); return null; }), e = W?.W3[kind], m3 = { name: String(me.name), first: me.first, hubRole }; // 15 Dec 2026: never let wave 3 stop a hub screen
         if (W) {
         if ((e && !e.read(body)) || W.W3_WRITES.has(kind)) await W.w3Dirty(kind).catch(() => {}); // a change through the hub: read from the hub until it sends the tabs again
-        if (e && e.read(body) && !e.skip?.(m3) && await W.w3Ok(kind) && await W.freshOk(e.fresh, kind)) { try { return json({ ...(await e.run(m3, body)), native: true }); } catch (err) { console.log("wave3 " + kind + " native failed, hub instead: " + String((err as Error).message ?? err).slice(0, 120)); } }
+        if (e && e.read(body) && !e.skip?.(m3) && (e.own || (await W.w3Ok(kind) && await W.freshOk(e.fresh, kind)))) { try { return json({ ...(await e.run(m3, body)), native: true }); } catch (err) { console.log("wave3 " + kind + " native failed, hub instead: " + String((err as Error).message ?? err).slice(0, 120)); } }
         }
       }
       // (staff management: the screen check above)
