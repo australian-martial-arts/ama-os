@@ -45,16 +45,19 @@ async function readConv(id: string, full: boolean, U: Record<string, string>) {
     const j = await ghl("/conversations/" + id + "/messages", { limit: 100, ...(last ? { lastMessageId: last } : {}) });
     const M = (j.messages ?? {}) as Row, list = (Array.isArray(M) ? M : (M.messages ?? [])) as Row[]; pages++;
     if (!list.length) break;
-    let known = 0;
+    const rows: Row[] = [];
     for (const m of list) {
       const t = s(m.messageType || m.type); if (!/SMS|MMS|^1$|^2$/i.test(t) || /EMAIL|CALL|ACTIVITY/i.test(t)) continue; // texts only
       const dir = /in/i.test(s(m.direction)) ? "in" : "out", src = s(m.source), uid = s(m.userId);
-      const auto = dir === "out" && (AUTO_SRC.test(src) || (!uid && src !== "app"));
-      const r = await sql`insert into ama_os.sms_messages (id, conv_id, contact_id, dir, body, at, status, source, auto, user_id, by_name, files)
-        values (${s(m.id)}, ${id}, ${s(m.contactId)}, ${dir}, ${s(m.body)}, ${new Date(s(m.dateAdded) || Date.now())}, ${s(m.status)}, ${src}, ${auto}, ${uid}, ${uid ? (U[uid] ?? "") : ""},
-          ${Array.isArray(m.attachments) && (m.attachments as unknown[]).length ? sql.json(m.attachments as never) : null})
+      rows.push({ id: s(m.id), conv_id: id, contact_id: s(m.contactId), dir, body: s(m.body), at: new Date(s(m.dateAdded) || Date.now()), status: s(m.status), source: src,
+        auto: dir === "out" && (AUTO_SRC.test(src) || (!uid && src !== "app")), user_id: uid, by_name: uid ? (U[uid] ?? "") : "",
+        files: Array.isArray(m.attachments) && (m.attachments as unknown[]).length ? JSON.stringify(m.attachments) : null });
+    }
+    let known = 0;
+    if (rows.length) { // one insert per page of texts
+      const r = await sql`insert into ama_os.sms_messages ${sql(rows as never, "id", "conv_id", "contact_id", "dir", "body", "at", "status", "source", "auto", "user_id", "by_name", "files")}
         on conflict (id) do update set status = excluded.status returning (xmax = 0) as fresh`;
-      if (r[0]?.fresh) added++; else known++;
+      for (const x of r) { if (x.fresh) added++; else known++; }
     }
     if (!full && known) break;
     const nx = M.nextPage; last = s(M.lastMessageId || list[list.length - 1]?.id); if (!nx || !last) break;
@@ -92,8 +95,8 @@ export async function textsSync() {
       await lput("sms_hist", H); }
     // 3. texts for the conversations that changed (newest first), then the ones never read
     const todo = await sql`select id, full_done from ama_os.sms_threads where synced_at is null or conv_at > synced_at order by full_done desc, conv_at desc nulls last limit 400`;
-    for (let i = 0; i < todo.length && left() > 8000; i += 4) {
-      const r = await Promise.all(todo.slice(i, i + 4).map((t) => readConv(s(t.id), !t.full_done, U).catch((e) => { console.log("texts read " + String(e).slice(0, 120)); return -1; })));
+    for (let i = 0; i < todo.length && left() > 8000; i += 6) {
+      const r = await Promise.all(todo.slice(i, i + 6).map((t) => readConv(s(t.id), !t.full_done, U).catch((e) => { console.log("texts read " + String(e).slice(0, 120)); return -1; })));
       out.read = Number(out.read) + r.filter((x) => x >= 0).length; out.texts = Number(out.texts) + r.filter((x) => x > 0).reduce((a, b) => a + b, 0);
     }
     out.left = Number((await sql`select count(*)::int n from ama_os.sms_threads where synced_at is null or conv_at > synced_at`)[0]?.n) || 0;
