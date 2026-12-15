@@ -127,7 +127,7 @@ export async function mydayQueues(parts: Parts, mk: (x: string) => void = () => 
     const t = Date.now(); mk(n + ">");
     try {
       const old = await sql`select data, at from ama_os.cache where key = ${"myday_" + n}`, age = old.length ? Date.now() - new Date(old[0].at as string).getTime() : Infinity;
-      if (age < 180000) return old[0].data as Row;
+      if (age < 390000) return old[0].data as Row; // 15 Dec 2026: the background warm-up refreshes these every 4 minutes, so a copy up to 6.5 minutes old is fresh
       if (age < 3600000) {
         timing[n + "_saved"] = 1;
         if (!REFRESHING.has(n)) { REFRESHING.add(n); BG = BG.then(() => limit(f().then((r) => save(n, r)), 60000)).catch(() => null).finally(() => REFRESHING.delete(n)); const rt = (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime; if (rt) rt.waitUntil(BG); }
@@ -141,7 +141,7 @@ export async function mydayQueues(parts: Parts, mk: (x: string) => void = () => 
   const safe = async (n: string, f: () => Promise<Row>): Promise<Row | null> => { const t = Date.now(); mk(n + ">");
     try {
       const old = await sql`select data, at from ama_os.cache where key = ${"myday_" + n}`.catch(() => [] as Row[]), age = old.length ? Date.now() - new Date(old[0].at as string).getTime() : Infinity;
-      if (age < 90000) return old[0].data as Row;
+      if (age < 390000) return old[0].data as Row; // 15 Dec 2026: kept fresh by the background warm-up (every 4 minutes)
       if (age < 900000) {
         timing[n + "_saved"] = 1;
         if (!REFRESHING.has(n)) { REFRESHING.add(n); BG = BG.then(() => limit(f().then((r) => save(n, r)), 30000)).catch(() => null).finally(() => REFRESHING.delete(n)); const rt = (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime; if (rt) rt.waitUntil(BG); }

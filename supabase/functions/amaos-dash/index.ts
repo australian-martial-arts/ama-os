@@ -1590,8 +1590,8 @@ Deno.serve(async (req) => {
         return null;
         })();
         const out = await Promise.race([work, new Promise<"slow">((ok) => setTimeout(() => ok("slow"), 60000))]);
-        if (out === "slow") return json({ ok: false, error: "My Day is taking too long. Try again in a minute.", trace: tr });
-        if (out) return json(out);
+        if (out === "slow") { await sql`insert into ama_os.slow_log (tag, ms, who) values (${"myday trace"}, 60000, ${(me.first + ": " + tr.join(" ")).slice(0, 900)})`.catch(() => {}); return json({ ok: false, error: "My Day is taking too long. Try again in a minute.", trace: tr }); }
+        if (out) { if (Date.now() - T0 > 8000) await sql`insert into ama_os.slow_log (tag, ms, who) values (${"myday trace"}, ${Date.now() - T0}, ${(me.first + ": " + tr.join(" ")).slice(0, 900)})`.catch(() => {}); return json(out); }
       } // 8 Dec 2026: My Day built by AMA OS (falls back to the hub's if the hub can't send its part)
       if (NATIVE.followups && kind === "followupdone") { const r = await followupDone(body, { name: String(me.name) }); if (r) { if (r.ok) await askHubToCopy(me.name); await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, ${"followupdone (native)"}, ${sql.json({ body, ok: r.ok } as never)})`; return json(r); } }
       if (NATIVE.holds && kind === "holdlist") return json(await holdList());
