@@ -439,12 +439,15 @@ async function refresh(what: string, school: string) {
     const have = new Set((await sql`select key, text from ama_os.email_templates`).flatMap((r) => [String(r.key), String(r.text).trim()]));
     const added: string[] = [], skipped: string[] = []; let ord = 900;
     for (const id of ids) {
-      const m = await G.g("/drafts/" + id + "?format=full").catch(() => null); const msg = (m?.message ?? {}) as Record<string, unknown>;
-      if (!msg.payload) continue; const sub = G.hdr(msg, "Subject"); if (G.hdr(msg, "To") || G.hdr(msg, "In-Reply-To") || /^(re|fw|fwd):/i.test(sub)) continue;
+      let m: Record<string, unknown> | null = null, err = ""; for (let k = 0; k < 3 && !m; k++) { m = await G.g("/drafts/" + id + "?format=full").catch((e) => { err = String((e as Error).message ?? e).slice(0, 60); return null; }); if (!m) await new Promise((r) => setTimeout(r, 1500)); }
+      if (!m) { skipped.push("a draft Gmail wouldn't open: " + err); continue; }
+      const msg = (m.message ?? {}) as Record<string, unknown>;
+      const sub = G.hdr(msg, "Subject"); if (G.hdr(msg, "To") || G.hdr(msg, "In-Reply-To") || /^(re|fw|fwd):/i.test(sub)) continue;
+      if (!msg.payload) { skipped.push((sub || "(no subject)").slice(0, 40) + ": no body from Gmail (" + Object.keys(m ?? {}).join(",") + ")"); continue; }
       const o = { text: "", html: "", files: [] as Record<string, unknown>[] }; G.parts(msg.payload as Record<string, unknown>, o);
       const body = (o.html ? toText(o.html) : o.text).trim(), key = "g" + id;
       if (body.length < 40) { skipped.push((sub || "(no subject)").slice(0, 40) + ": empty or attachment only"); continue; }
-      if (have.has(key) || have.has(body)) continue;
+      if (have.has(key)) continue; if (have.has(body)) { skipped.push((sub || "(no subject)").slice(0, 40) + ": same text as a template already there"); continue; }
       const name = (sub || body.split("\n").find((l) => l.trim() && !/^(hi|hello|dear|good (morning|afternoon))\b/i.test(l.trim())) || "Template").replace(/\s+/g, " ").trim().slice(0, 60);
       await sql`insert into ama_os.email_templates (key, section, name, subject, text, ord, custom, status, edited_by, edited_at, approved_by, approved_at) values (${key}, ${"Sarah's templates"}, ${name}, ${sub}, ${body}, ${ord++}, true, 'approved', ${"From info@ Gmail templates"}, now(), ${"Mark (asked 15 Dec)"}, now())`;
       have.add(key); have.add(body); added.push(name);
