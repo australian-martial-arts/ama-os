@@ -1536,7 +1536,7 @@
     }
     setInterval(function () { if (document.visibilityState === 'visible' && CUR === 'home' && $('osShift')) { shPaint(); if (Date.now() - SH.at > 180000) shiftHome(); } else if (document.visibilityState === 'visible' && CUR === 'ihub' && SH.j) { ihShiftRedraw(); if (Date.now() - SH.at > 180000) shiftHome(); } }, 60000);
     function ihShiftRedraw() { var t = $('tabIh'); if (t && !t.hidden && IHV.d && ih2On() && (IHV.tab === 'today' || IHV.tab === 'roster') && !t.querySelector('.cu-back')) drawIh2(); }
-    function shPaint() {
+    function shPaint() { SH_INFO = [];
       var box = $('osShift'), j = SH.j; if (!box || !j) return;
       if (j.off || !j.linked) { box.innerHTML = ''; return; }
       var first = String(ME && ME.name || '').split(' ')[0], hr = +new Date().toLocaleString('en-AU', Object.assign({ hour: 'numeric', hour12: false }, shTz));
@@ -1559,18 +1559,19 @@
         // what's happening while they're on, in time order
         var ev = [], s0 = a - 30 * 6e4, s1 = b;
         // 12 Dec 2026 (Tate): classes aren't listed (they know their classes); the lesson cards below still come from them
-        (x.gradings || []).forEach(function (g) { ev.push({ t: shAt(x.day, g.time), k: 'grd', time: shHm24(g.time), title: (g.bb ? 'Black belt grading' : 'Grading') + (g.programme ? ' · ' + g.programme : ''), sub: g.booked + ' booked' }); });
+        (x.gradings || []).forEach(function (g) { ev.push({ t: shAt(x.day, g.time), k: 'grd', time: shHm24(g.time), title: (g.bb ? 'Black belt grading' : 'Grading') + (g.programme ? ' · ' + g.programme : ''), sub: g.booked + ' booked', info: { k: 'grd', school: x.school, day: x.day, time: g.time, title: (g.bb ? 'Black belt grading' : 'Grading') + (g.programme ? ' · ' + g.programme : '') } }); });
         // 15 Dec 2026 (Tate): service awards presented in a class while they're on (one line per class)
         var aw = {}; (x.awards || []).forEach(function (w) { var k = w.time + '|' + w.cls; (aw[k] = aw[k] || []).push(w); });
         Object.keys(aw).forEach(function (k) { var L = aw[k], all = L.every(function (w) { return w.done; });
-          ev.push({ t: shAt(x.day, L[0].time), k: 'lsa', time: shHm24(L[0].time), title: (L.length > 1 ? L.length + ' service awards' : 'Service award') + (L[0].cls ? ' · ' + L[0].cls : ''), sub: L.map(function (w) { return w.name + ' (' + w.years + ' years)'; }).join(', '), status: all ? 'Presented' : '' }); });
-        (x.privates || []).forEach(function (p) { ev.push({ t: shAt(x.day, p.time), k: 'pv', time: shHm24(p.time), title: 'Private lesson' + (p.student ? ' · ' + p.student : ''), sub: p.mins + ' min' + (p.type && !/min/i.test(p.type) ? ' · ' + p.type : '') + (p.paid ? ' · paid' : '') }); });
+          ev.push({ t: shAt(x.day, L[0].time), k: 'lsa', time: shHm24(L[0].time), title: (L.length > 1 ? L.length + ' service awards' : 'Service award') + (L[0].cls ? ' · ' + L[0].cls : ''), sub: L.map(function (w) { return w.name + ' (' + w.years + ' years)'; }).join(', '), status: all ? 'Presented' : '', info: { k: 'lsa', school: x.school, day: x.day, list: L } }); });
+        (x.privates || []).forEach(function (p) { ev.push({ t: shAt(x.day, p.time), k: 'pv', time: shHm24(p.time), info: { k: 'pv', day: x.day, school: x.school, p: p }, title: 'Private lesson' + (p.student ? ' · ' + p.student : ''), sub: p.mins + ' min' + (p.type && !/min/i.test(p.type) ? ' · ' + p.type : '') + (p.paid ? ' · paid' : '') }); });
         ((DJ && DJ.trials) || []).forEach(function (t) { if (t.loc === x.school && t.t >= s0 && t.t < s1 && !t.reward) ev.push({ t: t.t, k: 'tri', time: t.time, title: (t.walkin ? 'Walk-in: ' : t.promo ? 'Promotion: ' : 'Trial: ') + (t.who || ''), sub: [t.cls, t.num, t.promo ? (t.promo === true || t.promo === 'Promotion' ? 'Promotion' : t.promo + ' promotion') : ''].filter(Boolean).join(' · '), promo: !!t.promo, fam: t.mob && String(t.mob).length === 9 ? '0' + t.mob : t.cid ? 'c:' + t.cid : '', status: t.status }); });
         ev.sort(function (p, q) { return p.t - q.t; });
         var KN = { cls: 'Class', grd: 'Grading', pv: 'Private', tri: 'Trial', lsa: 'Award' }, nowDone = false;
         var tl = ev.map(function (e) { var past = e.t + 45 * 6e4 < now, mark = '';
           if (on && !nowDone && e.t > now) { nowDone = true; mark = '<div class="sh-now"><span>Now</span></div>'; }
-          return mark + '<div class="sh-ev k-' + e.k + (past ? ' past' : '') + '"' + (e.fam ? ' data-shfam="' + esc(e.fam) + '" role="button" tabindex="0"' : '') + '><div class="sh-t">' + esc(e.time) + '</div><i class="sh-dot"></i><div class="sh-w"><b>' + esc(e.title) + '</b>' +
+          if (e.info) { SH_INFO.push(e.info); e.ii = SH_INFO.length - 1; }
+          return mark + '<div class="sh-ev k-' + e.k + (past ? ' past' : '') + (e.info || e.fam ? ' sh-click' : '') + '"' + (e.fam ? ' data-shfam="' + esc(e.fam) + '" role="button" tabindex="0"' : e.info ? ' data-shinfo="' + e.ii + '" role="button" tabindex="0"' : '') + '><div class="sh-t">' + esc(e.time) + '</div><i class="sh-dot"></i><div class="sh-w"><b>' + esc(e.title) + '</b>' +
             (e.sub ? '<span>' + esc(e.sub) + '</span>' : '') + '</div><span class="sh-k' + (e.promo ? ' promo' : '') + '">' + (e.status && e.status !== 'No update' ? esc(e.status) : e.promo ? 'Promotion' : KN[e.k]) + '</span></div>'; }).join('');
         var cnt = function (k) { return ev.filter(function (e) { return e.k === k; }).length; }, sum = [];
 if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'));
@@ -1626,7 +1627,36 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
         shPaint(); ihShiftRedraw(); setTimeout(function () { shiftHome(true); }, 1500);
       }, function () { btn.disabled = false; btn.textContent = lbl; alert('No connection. Try again.'); });
     }
+    var SH_INFO = [];
+    /* 15 Dec 2026 (Mark: "click and get more information on anything"): the details behind a line on the shift card, in a panel */
+    function shPanel(html) { var o = document.getElementById('shPanel'); if (!o) { o = document.createElement('div'); o.id = 'shPanel'; document.body.appendChild(o);
+        var st = document.createElement('style'); st.textContent = '#shPanel{position:fixed;inset:0;z-index:300;background:rgba(0,0,0,.35);display:none;align-items:flex-start;justify-content:center;padding:6vh 16px}#shPanel.on{display:flex}' +
+          '#shPanel .pn{background:var(--panel);color:var(--ink);border-radius:16px;max-width:560px;width:100%;max-height:84vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.25);padding:18px 20px}' +
+          '#shPanel h3{margin:0 0 2px;font-size:18px}#shPanel .sub{color:var(--ink-3);font-size:13px;margin-bottom:12px}#shPanel .x{float:right;font:inherit;font-size:20px;line-height:1;border:0;background:none;color:var(--ink-3);cursor:pointer;padding:2px 6px}' +
+          '#shPanel .st{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0 14px}#shPanel .st div{background:var(--panel-2);border-radius:10px;padding:8px 10px}#shPanel .st b{display:block;font-size:20px}#shPanel .st small{color:var(--ink-3);font-size:11.5px}' +
+          '#shPanel table{width:100%;border-collapse:collapse;font-size:13.5px}#shPanel td,#shPanel th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left}#shPanel th{font-size:11.5px;color:var(--ink-3);font-weight:600;text-transform:uppercase;letter-spacing:.04em}' +
+          '#shPanel .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}#shPanel .note2{font-size:12.5px;color:var(--ink-3);margin-top:10px}.sh-click{cursor:pointer}.sh-click:hover{background:var(--panel-2)}';
+        document.head.appendChild(st); o.onclick = function (e) { if (e.target === o) o.classList.remove('on'); }; document.addEventListener('keydown', function (e) { if (e.key === 'Escape') o.classList.remove('on'); }); }
+      o.innerHTML = '<div class="pn" role="dialog" aria-modal="true"><button type="button" class="x" aria-label="Close">&times;</button>' + html + '</div>'; o.classList.add('on');
+      o.querySelector('.x').onclick = function () { o.classList.remove('on'); };
+      Array.prototype.forEach.call(o.querySelectorAll('[data-pfam]'), function (b) { b.onclick = function () { o.classList.remove('on'); if (CUR !== 'find') go('find'); setTimeout(function () { var q = $('findQ'); if (q) { q.value = b.dataset.pfam; q.dispatchEvent(new Event('input', { bubbles: true })); q.focus(); } }, 60); }; }); return o; }
+    function shInfoOpen(i) { var f = SH_INFO[i]; if (!f) return; var when = shDay(f.day + 'T12:00:00');
+      if (f.k === 'lsa') { shPanel('<h3>Service award' + (f.list.length > 1 ? 's' : '') + '</h3><div class="sub">' + esc(when) + ' · ' + esc(f.school) + ' · ' + esc(f.list[0].cls || '') + ' at ' + esc(shHm24(f.list[0].time)) + '</div>' +
+          '<table><tr><th>Member</th><th>Years</th><th>Status</th><th></th></tr>' + f.list.map(function (w) { return '<tr><td><b>' + esc(w.name) + '</b></td><td>' + esc(w.years) + ' years</td><td>' + (w.done ? 'Presented' : 'To present') + '</td><td><button type="button" class="chip" data-pfam="' + esc(w.name) + '">Family</button></td></tr>'; }).join('') + '</table>' +
+          '<div class="note2">Booked through the Toolkit. Mark it presented on the check-in tablet or in Live attendance.</div>'); return; }
+      if (f.k === 'pv') { var p = f.p; shPanel('<h3>Private lesson</h3><div class="sub">' + esc(when) + ' · ' + esc(shHm24(p.time)) + ' · ' + esc(f.school) + '</div><table><tr><td>Student</td><td><b>' + esc(p.student || '') + '</b></td></tr><tr><td>Length</td><td>' + esc(p.mins) + ' min</td></tr>' +
+          (p.type ? '<tr><td>Type</td><td>' + esc(p.type) + '</td></tr>' : '') + '<tr><td>Payment</td><td>' + (p.paid ? 'Paid' : 'Not paid yet') + '</td></tr></table>' + (p.student ? '<div class="acts"><button type="button" class="btn" data-pfam="' + esc(p.student) + '">Open family</button></div>' : '')); return; }
+      if (f.k === 'grd') { var o = shPanel('<h3>' + esc(f.title) + '</h3><div class="sub">' + esc(when) + ' · ' + esc(shHm24(f.time)) + ' · ' + esc(f.school) + '</div><p class="note">Loading…</p>');
+        api('amaos-dash', { act: 'shiftinfo', school: f.school, day: f.day, time: f.time }).then(function (j) { if (!o.classList.contains('on')) return;
+          if (!j || !j.ok) { o.querySelector('.note').textContent = (j && j.error) || 'Could not load.'; return; } var d = j.day;
+          shPanel('<h3>' + esc(f.title) + '</h3><div class="sub">' + esc(when) + ' · ' + esc(shHm24(d.time || f.time)) + ' · ' + esc(d.venue || d.school || f.school) + (d.status ? ' · ' + esc(d.status) : '') + '</div>' +
+            '<div class="st"><div><b>' + d.entries + '</b><small>Entered</small></div><div><b>' + d.booked + '</b><small>Booked</small></div><div><b>' + d.paid + '</b><small>Paid</small></div><div><b>' + d.checkedIn + '</b><small>Checked in</small></div></div>' +
+            (j.belts.length ? '<table><tr><th>Grading</th><th>Booked</th><th>Paid</th></tr>' + j.belts.map(function (b) { return '<tr><td>' + esc(b.from) + ' to ' + esc(b.to) + '</td><td>' + b.booked + '</td><td>' + b.paid + '</td></tr>'; }).join('') + '</table>' : '') +
+            '<div class="acts">' + (d.floor ? '<a class="btn" href="' + esc(d.floor) + '" target="_blank" rel="noopener">Open the Grading Floor (every student)</a>' : '') + '</div>' +
+            '<div class="note2">Names are on the Grading Floor in the Toolkit.</div>'); }); }
+    }
     function shBind(box) {
+      Array.prototype.forEach.call(box.querySelectorAll('[data-shinfo]'), function (b) { var go = function () { shInfoOpen(+b.dataset.shinfo); }; b.onclick = go; b.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } }; });
       Array.prototype.forEach.call(box.querySelectorAll('[data-shclk]'), function (b) { b.onclick = function (e) { e.stopPropagation(); shClock(b.dataset.shclk, +b.dataset.shi, b); }; });
       Array.prototype.forEach.call(box.querySelectorAll('[data-shgo]'), function (b) { b.onclick = function () { if (!(I.matside && roleSees('matside'))) return; MS.path = b.dataset.shgo; try { sessionStorage.setItem('amaosMsPath', MS.path); } catch (e) {} var f = $('msFrame'); if (f) f.src = '/matside' + MS.path; osOpen('matside'); }; });
       Array.prototype.forEach.call(box.querySelectorAll('[data-shfam]'), function (b) { b.onclick = function () { if (b.dataset.shfam.length > 2) famPick(b.dataset.shfam); }; });

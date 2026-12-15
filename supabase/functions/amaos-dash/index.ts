@@ -708,6 +708,11 @@ Deno.serve(async (req) => {
       }
       return json({ ok: false, error: "Unknown." });
     }
+    if (b.act === "shiftinfo") { // 15 Dec 2026 (Mark): details behind a line on the shift card (a grading: counts by belt and the Grading Floor link)
+      if (!(HUB_PREVIEW.includes(me.first) || can(me, "s.myshift"))) return json({ ok: false, error: "Not switched on for you." }, 403);
+      const G = await import("../_shared/grading.ts");
+      const q = b as unknown as Record<string, unknown>; return json(await G.shiftGrading(String(q.school ?? ""), String(q.day ?? ""), String(q.time ?? "")));
+    }
     if (b.act === "myshift") { // 12 Dec 2026 (Tate): the staff home page: their shift today (or next) and what's happening on it (Mark and Tate first)
       if (!(HUB_PREVIEW.includes(me.first) || can(me, "s.myshift"))) return json({ ok: true, off: true });
       const u = await getUser(req.headers.get("authorization") ?? "");

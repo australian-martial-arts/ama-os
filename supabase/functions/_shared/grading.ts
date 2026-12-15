@@ -246,3 +246,20 @@ export async function gnums(first: string) {
   out.sheetUrl = "https://docs.google.com/spreadsheets/d/" + GNUMS.sheetId + "/edit";
   return out;
 }
+
+/** 15 Dec 2026 (Mark: "click and get more information ... who is in that grading"): one grading from the shift card. The Toolkit's
+ *  grading days (ama_os.grading_days) and this round's entries (ama_os.grading_money(), belts only: the Toolkit keeps names to itself),
+ *  plus the Grading Floor link, which lists every student. Read only. */
+export async function shiftGrading(school: string, day: string, time: string) {
+  const D = await sql`select day_id, date::text as date, school, venue, to_char(start_time, 'HH24:MI') as time, programme, black_belt, status, entries, booked, paid, checked_in, floor_url
+    from ama_os.grading_days where date = ${day}::date and (lower(coalesce(school, '')) like ${"%" + school.toLowerCase() + "%"} or lower(coalesce(venue, '')) like ${"%" + school.toLowerCase() + "%"})
+    order by abs(extract(epoch from (start_time - ${time || "00:00"}::time)))`;
+  const d = D[0]; if (!d) return { ok: false, error: "That grading isn't in the Toolkit's grading days yet." };
+  const T = await feed(), belts: Record<string, { from: string; to: string; booked: number; paid: number; invited: number }> = {};
+  if (T.ok) for (const r of (((T.data ?? {}) as Row).colour ?? []) as Row[]) { if (s(r.day_id) !== s(d.day_id)) continue;
+    const k = s(r.belt_from) + "|" + s(r.belt_to), o = belts[k] = belts[k] ?? { from: s(r.belt_from).replace(/ belt$/i, ""), to: s(r.belt_to).replace(/ belt$/i, ""), booked: 0, paid: 0, invited: 0 };
+    if (r.invited) o.invited++; if (r.booked) o.booked++; if (r.paid) o.paid++; }
+  return { ok: true, day: { date: s(d.date), time: s(d.time), school: s(d.school), venue: s(d.venue), programme: s(d.programme), bb: !!d.black_belt, status: s(d.status),
+    entries: Number(d.entries) || 0, booked: Number(d.booked) || 0, paid: Number(d.paid) || 0, checkedIn: Number(d.checked_in) || 0, floor: s(d.floor_url) },
+    belts: Object.values(belts).filter((x) => x.booked || x.paid).sort((a, b) => b.booked - a.booked) };
+}
