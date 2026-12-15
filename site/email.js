@@ -79,7 +79,7 @@
     /* side panel */
     '.em-card{background:var(--g-pan);border:1px solid var(--g-line);border-radius:12px;padding:12px 14px;margin:0 0 10px;font-size:13.5px;color:var(--g-ink)}.em-card h4{margin:0 0 8px;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--g-ink3)}' +
     '.em-card .k{padding:6px 0;border-top:1px solid var(--g-line)}.em-card h4+.k{border-top:0}.em-card small{color:var(--g-ink3)}.em-card.fam{background:var(--g-read)}.em-card.need{border-color:#e37400}.em-card .acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}' +
-    '.em-card textarea{width:100%;box-sizing:border-box;min-height:60px;padding:8px;border-radius:8px;border:1px solid var(--g-line);font:inherit;background:var(--g-pan);color:inherit;margin-top:6px}' +
+    '.em-side textarea,.em-card textarea{width:100%;box-sizing:border-box;min-height:60px;padding:8px;border-radius:8px;border:1px solid var(--g-line);font:inherit;background:var(--g-pan);color:inherit;margin-top:6px}' +
     /* compose */
     '.em-cmp{background:var(--g-pan);color:var(--g-ink);display:flex;flex-direction:column;font-size:14px}.em-cmp.pop{position:fixed;right:24px;bottom:0;width:560px;max-width:calc(100vw - 16px);height:min(600px,calc(100vh - 80px));z-index:9000;border-radius:8px 8px 0 0;box-shadow:0 8px 10px 1px rgba(0,0,0,.14),0 3px 14px 2px rgba(0,0,0,.12),0 5px 5px -3px rgba(0,0,0,.2);overflow:hidden}' +
     '.em-cmp.pop.min{height:40px}.em-cmp.inl{margin:8px 24px 0 72px;border-radius:12px;box-shadow:0 1px 2px 0 rgba(60,64,67,.3),0 2px 6px 2px rgba(60,64,67,.15);min-height:330px}' +
@@ -93,6 +93,11 @@
     '.em-side .chip{display:inline-flex;align-items:center;height:32px;padding:0 14px;border-radius:16px;border:1px solid #747775;background:none;color:var(--g-ink2);font-size:13px;font-weight:500;cursor:pointer}.em-side .chip:hover{background:rgba(68,71,70,.08)}' +
     '.em-side .btn{display:inline-flex;align-items:center;height:32px!important;padding:0 16px!important;border-radius:16px;border:0;background:var(--g-blue);color:var(--g-bluet);font-size:13px;font-weight:600;cursor:pointer;width:auto!important}' +
     /* side panel (15 Dec 2026) */
+    '.em-side{position:sticky;top:56px;max-height:calc(100vh - 72px);overflow:auto;gap:0!important;border-left:1px solid var(--g-line);padding:4px 16px 16px!important;margin:8px 0}' +
+    '.sx-who2{display:flex;align-items:center;gap:10px;padding:8px 0 10px}.sx-who2 .gm-av{margin:0;width:36px;height:36px;font-size:15px;flex:none}.sx-who2 .sx-id{flex:1}.sx-who2 .sx-id b{font-size:15px}.sx-who2 .sx-id a{color:inherit;text-decoration:none}.sx-who2 .gm-ib{width:34px;height:34px}.sx-who2 .gm-ib svg{width:18px;height:18px}' +
+    '.sx-tabs{display:flex;gap:2px;border-bottom:1px solid var(--g-line);margin:0 -4px 10px;position:sticky;top:-4px;background:var(--g-pan);z-index:1}.sx-t{flex:1;border:0;background:none;padding:10px 4px 9px;font-size:13px!important;font-weight:500!important;color:var(--g-ink3)!important;cursor:pointer;border-bottom:3px solid transparent;white-space:nowrap}' +
+    '.sx-t:hover{color:var(--g-ink)!important}.sx-t.on{color:var(--g-blue)!important;border-bottom-color:var(--g-blue)}.sx-t em{font-style:normal;font-size:11px;margin-left:4px;background:var(--g-hov);border-radius:8px;padding:0 5px}.sx-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#e37400;font-style:normal}.sx-t em:has(.sx-dot){background:none;padding:0}' +
+    '.sx-body .sx-sub:first-child{margin-top:4px}.sx-warn{border:1px solid #e37400;border-radius:8px;padding:8px 10px;font-size:13px}.sx-more{border:0;background:none;color:var(--g-blue)!important;font-size:12.5px!important;padding:2px 0 6px;cursor:pointer}.sx-body .sx-quote{max-height:150px}' +
     '.em-side{display:flex;flex-direction:column;gap:12px;padding:12px 16px 16px 0}.em-side .em-card{margin:0;padding:14px 16px;border-radius:12px}.em-side .em-card.warn{border-color:#e37400}' +
     '.sx-h{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--g-ink);margin:0 0 10px}.sx-h svg{width:18px;height:18px;color:var(--g-ink3)}' +
     '.sx-top{display:flex;align-items:center;gap:12px}.sx-top .gm-av{margin:0;width:44px;height:44px;flex:none}.sx-id{min-width:0;display:flex;flex-direction:column}.sx-id b{font-size:16px;font-weight:600;color:var(--g-ink)}.sx-id span{font-size:12.5px;color:var(--g-ink3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
@@ -310,23 +315,21 @@
   /* The side panel: the family, what the email is about (with one-tap actions), who is handling it, and team notes. */
   function drawSide() {
     var el = S.el && S.el.querySelector('#emSide'); if (!el || !S.th) return;
-    var f = S.fam, I = S.ins, W = S.work, h = '', me = String((S.work && S.work.me) || '');
+    var f = S.fam, I = S.ins, W = S.work, h = '', fb = '', me = String((S.work && S.work.me) || '');
     var sec = function (ic, title, body, cls) { return '<div class="em-card' + (cls ? ' ' + cls : '') + '"><div class="sx-h">' + ic + '<span>' + title + '</span></div>' + body + '</div>'; };
     // 15 Dec 2026 (Tate: "the info on the side should be better"): who it's from first (contact card, children with belts and how often
     // they train, what's open), then what the email is about with the one-tap actions, the suggested reply, who's on it and notes.
     if (f) {
       var em = S.th.email || '', mob = String(f.mobile || '');
-      h += '<div class="em-card sx-who"><div class="sx-top">' + avatar(f.title) + '<div class="sx-id"><b>' + esc(f.title) + '</b>' + (em ? '<span>' + esc(em) + '</span>' : '') + '</div></div>' +
-        '<div class="sx-meta">' + (mob ? '<a href="tel:' + esc(mob.replace(/[^\d+]/g, '')) + '">' + IC.phone + esc(mob) + '</a>' : '') + (f.school ? '<span>' + IC.pin + esc(f.school) + '</span>' : '') + '</div>' +
-        '<div class="sx-acts"><button type="button" class="sx-b pri" id="emFam">' + IC.user + 'Family page</button>' + (em ? '<button type="button" class="sx-b" id="emCopy" title="Copy the email address">' + IC.copy + 'Copy email</button>' : '') + '</div>';
-      if ((f.students || []).length) h += '<div class="sx-sub">' + (f.students.length === 1 ? 'Student' : f.students.length + ' students') + '</div>' + f.students.map(function (x) { var d = daysAgo(x.last), cold = d != null && d > 21 && !x.trial;
+      h += '<div class="sx-who2">' + avatar(f.title) + '<div class="sx-id"><b>' + esc(f.title) + '</b><span>' + (mob ? '<a href="tel:' + esc(mob.replace(/[^\d+]/g, '')) + '">' + esc(mob) + '</a>' : esc(em)) + (f.school ? ' · ' + esc(f.school) : '') + '</span></div>' +
+        (em ? '<button type="button" class="gm-ib" id="emCopy" title="Copy ' + esc(em) + '">' + IC.copy + '</button>' : '') + '<button type="button" class="gm-ib" id="emFam" title="Open their family page">' + IC.user + '</button></div>';
+      if ((f.students || []).length) fb += '<div class="sx-sub">' + (f.students.length === 1 ? 'Student' : f.students.length + ' students') + '</div>' + f.students.map(function (x) { var d = daysAgo(x.last), cold = d != null && d > 21 && !x.trial;
         return '<div class="sx-kid"><span class="sx-belt" style="background:' + beltC(x.belt) + '" title="' + esc(x.belt ? x.belt + ' belt' : 'Belt not known') + '"></span><div><b>' + esc(x.name) + '</b>' + (x.trial ? '<em class="sx-tg">Trial</em>' : '') +
           '<small>' + esc([x.belt && x.belt + ' belt', x.program, x.school && x.school !== f.school ? x.school : ''].filter(Boolean).join(' · ')) + '</small>' +
           (x.last ? '<small class="' + (cold ? 'sx-cold' : '') + '">Last class ' + esc(d != null ? (d === 0 ? 'today' : d === 1 ? 'yesterday' : d + ' days ago') : x.last) + (x.lastMonth !== '' && x.lastMonth != null ? ' · ' + esc(x.lastMonth) + ' last month' : '') + '</small>' : '') + '</div></div>'; }).join('');
-      if ((f.need || []).length) h += '<div class="sx-sub">Open for this family</div>' + f.need.map(function (n) { return '<div class="sx-need">' + IC.clock + '<span>' + esc(n) + '</span></div>'; }).join('');
-      h += '</div>';
-    } else if (S.fam === null) h += '<div class="em-card sx-who"><div class="sx-top">' + avatar(who(S.th.messages[0].from)) + '<div class="sx-id"><b>' + esc(who(S.th.messages[0].from)) + '</b><span>' + esc(S.th.email || '') + '</span></div></div><small class="sx-none">Not an AMA family yet. It may be a new enquiry or a supplier.</small></div>';
-    else h += '<div class="em-card sx-who"><small class="sx-none">Looking up the family…</small></div>';
+      if ((f.need || []).length) fb += '<div class="sx-sub">Open for this family</div>' + f.need.map(function (n) { return '<div class="sx-need">' + IC.clock + '<span>' + esc(n) + '</span></div>'; }).join('');
+    } else if (S.fam === null) h += '<div class="sx-who2">' + avatar(who(S.th.messages[0].from)) + '<div class="sx-id"><b>' + esc(who(S.th.messages[0].from)) + '</b><span>Not an AMA family yet</span></div></div>';
+    else h += '<div class="sx-who2"><small class="sx-none">Looking up the family…</small></div>';
     var ab = '';
     if (!I) ab = '<small class="sx-none">Reading the email…</small>';
     else if (I.error) ab = '<small class="sx-none">' + esc(I.error) + '</small>';
@@ -343,9 +346,8 @@
       ab += '<button type="button" class="sx-b" id="emAiR">' + IC.ai + 'Draft with AI</button></div><div id="emReqMsg" class="sx-msg"></div>';
       if ((I.quick || []).length) ab += '<div class="sx-sub">Quick replies</div><div class="sx-acts">' + I.quick.slice(0, 3).map(function (q, i) { return '<button type="button" class="sx-b" data-quick="' + i + '" title="' + esc(q.text) + '">' + IC.reply + esc(q.label) + '</button>'; }).join('') + '</div>';
     }
-    h += sec(IC.doc, 'What it’s about', ab);
-    if (S.other && !(S.compose && S.compose.threadId)) h += sec(IC.file, 'Draft reply', '<div><b>' + esc(first(S.other.by)) + '</b> started a reply (' + esc(longWhen(S.other.at)) + ').</div><div class="sx-quote">' + esc(String(S.other.body).slice(0, 400)) + '</div><div class="sx-acts"><button type="button" class="sx-b pri" id="emOther">Open their draft</button></div>', 'warn');
-    if (S.sug) h += sec(IC.ai, 'Suggested reply', S.sug.busy ? '<small class="sx-none">Writing a reply using the family’s details…</small>' : S.sug.error ? '<small class="sx-none">' + esc(S.sug.error) + '</small>' :
+    if (S.other && !(S.compose && S.compose.threadId)) ab += '<div class="sx-sub">Draft reply</div><div class="sx-warn"><div><b>' + esc(first(S.other.by)) + '</b> started a reply (' + esc(longWhen(S.other.at)) + ').</div><div class="sx-quote">' + esc(String(S.other.body).slice(0, 400)) + '</div><div class="sx-acts"><button type="button" class="sx-b pri" id="emOther">Open their draft</button></div></div>';
+    if (S.sug) ab += '<div class="sx-sub">Suggested reply</div>' + (S.sug.busy ? '<small class="sx-none">Writing a reply using the family’s details…</small>' : S.sug.error ? '<small class="sx-none">' + esc(S.sug.error) + '</small>' :
       '<div class="sx-quote">' + esc(S.sug.text).replace(/\[check:[^\]]*\]/g, function (m) { return '<mark>' + m + '</mark>'; }) + '</div><div class="sx-acts"><button type="button" class="sx-b pri" id="emSugUse">Use this reply</button><button type="button" class="sx-b" id="emSugNew">Write another</button></div><small class="sx-none">Read it and fill in anything highlighted before sending.</small>');
     var wb = '';
     if (!W) wb = '<small class="sx-none">Loading…</small>';
@@ -354,18 +356,25 @@
       wb = '<div class="sx-st">' + (hn ? avatar(hn) : '<span class="gm-av sx-nob">' + IC.user + '</span>') + '<div>' + (W.status === 'done' ? '<b>Done</b><small>by ' + esc(first(W.doneBy)) + (W.doneAt ? ', ' + longWhen(W.doneAt) : '') + '</small>' : W.handler ? '<b>' + esc(W.handler) + '</b><small>is handling this' + (W.handlerAt ? ' since ' + longWhen(W.handlerAt) : '') + '</small>' : '<b>Nobody yet</b><small>Take it so the team knows</small>') + '</div></div>' +
         '<div class="sx-acts">' + (W.status !== 'done' ? (W.handler && W.handler === me ? '<button type="button" class="sx-b" data-w="unclaim">Let go</button>' : '<button type="button" class="sx-b" data-w="claim">I’m handling this</button>') +
         '<button type="button" class="sx-b pri" data-w="done">' + IC.check + 'Done</button>' : '<button type="button" class="sx-b" data-w="reopen">Reopen</button>') + '</div>' +
-        '<div class="sx-sub">Team notes <span>(never sent)</span></div>' + (W.notes || []).map(function (n) { return '<div class="sx-note">' + esc(n.text) + '<small>' + esc(first(n.by)) + ', ' + longWhen(n.at) + '</small></div>'; }).join('') +
+        '<div class="sx-sub">Team notes <span>(never sent)</span></div>' + (S.allNotes ? W.notes || [] : (W.notes || []).slice(-2)).map(function (n) { return '<div class="sx-note">' + esc(n.text) + '<small>' + esc(first(n.by)) + ', ' + longWhen(n.at) + '</small></div>'; }).join('') +
         '<textarea id="emNote" placeholder="Add a note for the team"></textarea><div class="sx-acts"><button type="button" class="sx-b" id="emNoteGo">Add note</button></div>';
     }
-    h += sec(IC.user, 'Who’s on it', wb);
     // Everything this family has across AMA's systems, each a tap away (trials, joining, parties, private lessons, camp, holds...)
-    if (S.links && S.links.length) h += sec(IC.stack, 'Across AMA', S.links.map(function (g, gi) { return '<div class="sx-sub">' + esc(g.sys) + '</div>' +
+    var rb = S.links && S.links.length ? (S.links.map(function (g, gi) { return '<div class="sx-sub">' + esc(g.sys) + '</div>' +
       g.items.map(function (it, ii) { var k = gi + '_' + ii, op = S.linkOpen === k; return '<div class="sx-lk' + (op ? ' on' : '') + '" data-lk="' + k + '">' + IC.right + '<span>' + esc([it.when, it.what, it.status].filter(Boolean).join(' · ')) + '</span></div>' +
         (op ? '<div class="sx-det">' + (it.detail || []).map(function (kv) { return '<div><span>' + esc(kv[0]) + '</span> ' + esc(kv[1]) + '</div>'; }).join('') + '</div>' : ''); }).join('') +
       (g.screen ? '<button type="button" class="sx-b sx-go" data-go="' + esc(g.screen) + '">Open ' + esc(g.sys.replace(/^Mentioned in the email: /, '')) + IC.right + '</button>' : ''); }).join('') +
-      (f && f.key ? '<div class="sx-acts"><button type="button" class="sx-b" id="emFam2">Everything on their family page</button></div>' : ''));
+      (f && f.key ? '<div class="sx-acts"><button type="button" class="sx-b" id="emFam2">Everything on their family page</button></div>' : '')) : '';
+    // 15 Dec 2026 (Tate: "too long still"): one short contact line, then tabs so only one part shows at a time
+    var nn = W && (W.notes || []).length, tabs = [['about', 'About', ''], f ? ['family', 'Family', (f.need || []).length ? '<i class="sx-dot"></i>' : ''] : null, ['team', 'Team', nn ? nn : ''], rb ? ['records', 'Records', S.links.reduce(function (a, g) { return a + g.items.length; }, 0)] : null].filter(Boolean);
+    if (!tabs.some(function (t) { return t[0] === S.sideTab; })) S.sideTab = 'about';
+    if (W && W.notes && W.notes.length > 2 && !S.allNotes) wb = wb.replace('<textarea id="emNote"', '<button type="button" class="sx-more" id="emAllNotes">Show all ' + W.notes.length + ' notes</button><textarea id="emNote"');
+    var body = { about: ab, family: fb || '<small class="sx-none">No students on this family.</small>', team: wb, records: rb }[S.sideTab];
+    h += '<div class="sx-tabs">' + tabs.map(function (t) { return '<button type="button" class="sx-t' + (t[0] === S.sideTab ? ' on' : '') + '" data-stab="' + t[0] + '">' + t[1] + (t[2] !== '' ? '<em>' + t[2] + '</em>' : '') + '</button>'; }).join('') + '</div><div class="sx-body">' + body + '</div>';
     el.innerHTML = h;
-    var cp = el.querySelector('#emCopy'); if (cp) cp.onclick = function () { try { navigator.clipboard.writeText(S.th.email); cp.lastChild.textContent = 'Copied'; } catch (e) {} };
+    Array.prototype.forEach.call(el.querySelectorAll('[data-stab]'), function (b) { b.onclick = function () { S.sideTab = b.dataset.stab; drawSide(); }; });
+    var an = el.querySelector('#emAllNotes'); if (an) an.onclick = function () { S.allNotes = true; drawSide(); };
+    var cp = el.querySelector('#emCopy'); if (cp) cp.onclick = function () { try { navigator.clipboard.writeText(S.th.email); cp.title = 'Copied'; cp.style.color = 'var(--g-blue)'; } catch (e) {} };
     var reload = function () { API({ op: 'work', id: S.th.id }).then(function (w) { if (w && w.ok && S.th) { S.work = w; drawSide(); } }); };
     var fb = el.querySelector('#emFam'); if (fb) fb.onclick = function () { if (window.AMAOS_OPEN_FAMILY) window.AMAOS_OPEN_FAMILY(f.key); };
     Array.prototype.forEach.call(el.querySelectorAll('[data-w]'), function (b) { b.onclick = function () { var op = b.dataset.w; b.disabled = true;
