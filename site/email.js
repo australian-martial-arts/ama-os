@@ -126,14 +126,14 @@
     var it = function (attr, val, ic, label, n, title, bold) { var on = attr === 'tag' ? S.tag === val : (!S.tag && S.box === val);
       return '<button type="button" class="gm-nv' + (on ? ' on' : '') + (n && bold ? ' b' : '') + '" data-' + attr + '="' + val + '"' + (title ? ' title="' + esc(title) + '"' : '') + '>' + ic + '<span>' + label + '</span>' + (n ? '<em>' + n + '</em>' : '') + '</button>'; };
     return '<aside class="gm-nav"><button type="button" class="gm-cmpb" id="emNew">' + IC.pen + '<span>Compose</span></button>' +
-      it('tag', 'families', IC.inbox, 'Families', '', 'Families and real people only (no automatic emails or newsletters)') +
-      it('tag', 'inbox', IC.tray, 'Whole inbox', pv() && C.unread ? C.unread : '', 'Everything in the inbox', true) +
+      it('tag', 'families', IC.inbox, 'Families', C.famUnread || '', 'Families and real people only (no automatic emails or newsletters). The number is how many are unread.', true) +
+      it('tag', 'inbox', IC.tray, 'Whole inbox', C.unread > 0 ? C.unread : '', 'Everything in the inbox. The number is how many are unread.', true) +
       it('box', 'starred', IC.star, 'Starred') +
       it('tag', 'waiting', IC.clock, 'Waiting for a reply', C.waiting || '', 'The last message is theirs', true) +
       it('tag', 'mine', IC.user, 'I’m handling', C.mine || '') +
       it('box', 'sent', IC.send, 'Sent') +
       it('tag', 'drafts', IC.file, 'Drafts', C.drafts || '', '', true) +
-      it('box', 'unread', IC.mail, 'Unread') +
+      it('box', 'unread', IC.mail, 'Unread', C.unread > 0 ? C.unread : '', '', true) +
       it('box', 'all', IC.stack, 'All mail') +
       (Object.keys(S.labels).some(function (k) { return (C.tags || {})[k]; }) ? '<div class="gm-nh">Labels</div>' + Object.keys(S.labels).filter(function (k) { return (C.tags || {})[k]; }).map(function (k) {
         return it('tag', k, '<i style="color:' + (TAGC[k] || '#777') + ';display:contents">' + IC.lab + '</i>', esc(S.labels[k]), C.tags[k]); }).join('') : '') +
@@ -171,7 +171,7 @@
     }).catch(function () { shell('<p class="msg err">Couldn\'t reach AMA OS. Please try again.</p>'); });
   }
 
-  function counts() { return API({ op: 'counts' }).then(function (j) { if (j && j.ok) { S.counts = j; S.labels = j.labels || S.labels; if (window.AMAOS_EMAILN) window.AMAOS_EMAILN(j.waiting); if (!S.open && !S.compose && S.el) drawList(); } }).catch(function () {}); }
+  function counts() { return API({ op: 'counts' }).then(function (j) { if (j && j.ok) { S.counts = j; S.labels = j.labels || S.labels; if (window.AMAOS_EMAILN) window.AMAOS_EMAILN(j.famUnread != null ? j.famUnread : j.waiting); if (!S.open && !S.compose && S.el) drawList(); } }).catch(function () {}); }
 
   function list(more, quiet) {
     if (!more || quiet) { S.items = []; S.next = ''; }
@@ -258,7 +258,7 @@
       if (S.open !== id) return;
       S.cur = S.items.map(function (x) { return x.id; }).indexOf(id);
       if (!j || !j.ok) { shell('<p class="msg err">' + esc((j && j.error) || 'Couldn\'t open it.') + '</p><button type="button" class="chip" id="emBack">Back</button>'); S.el.querySelector('#emBack').onclick = back; return; }
-      S.th = j; S.fam = j.family || null; var it = S.items.filter(function (x) { return x.id === id; })[0]; if (it) it.unread = false; S.other = null;
+      S.th = j; S.fam = j.family || null; var it = S.items.filter(function (x) { return x.id === id; })[0]; if (it && it.unread && S.counts) { S.counts.unread = Math.max(0, (S.counts.unread || 0) - 1); if (!NOWAIT[(it.meta || {}).tag]) { S.counts.famUnread = Math.max(0, (S.counts.famUnread || 0) - 1); if (window.AMAOS_EMAILN) window.AMAOS_EMAILN(S.counts.famUnread); } } if (it) it.unread = false; S.other = null;
       if (S.compose && S.compose.threadId && S.compose.threadId !== id) S.compose = null; drawThread();
       // A saved draft for this email: yours opens straight away; someone else's is offered on the right.
       if (!S.compose || !S.compose.threadId) API({ op: 'draftget', threadId: id }).then(function (r) { if (S.open !== id || (S.compose && S.compose.threadId) || !r || !r.ok || !r.draft) return; var d = r.draft;
