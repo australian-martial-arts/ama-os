@@ -397,6 +397,20 @@ Deno.serve(async (req) => {
       if (act === "clockres") return json(await clockRes(dev, s(b.ticket)));
       if (act === "clockfind") { // the staff clock buttons for a name typed on the tablet (Deputy), with the managers who can do it for them
         const q = nameKey(b.q), [clk, mg] = await Promise.all([clockButtons(q, dev.school, st.rules.clockAll).catch((e) => { console.error("clock", String(e)); return []; }), managerRows()]);
+        // 15 Dec 2026 (Tate: "I tap on my EFC name and can either sign in to class or clock in or out"): the EFC records that are this
+        // staff member (same mobile, or the same full name), so the tablet shows one name with both
+        if (clk.length) {
+          const ph = new Map((await sql`select email, regexp_replace(coalesce(phone, ''), '\\D', '', 'g') as p from ama_os.staff where email = any(${clk.map((c) => c.key).filter(Boolean)})`).map((r) => [s(r.email), s(r.p).slice(-9)]));
+          const all = await members().catch(() => [] as Row[]);
+          for (const c of clk) { const m9 = ph.get(c.key) ?? "", nm = nameKey(c.name);
+            // family mobiles and emails are shared, so those also need the same first name (Jarvis isn't Tate)
+            const f = nm.split(" ")[0], em = c.key.includes("@staff.") ? "" : c.key.toLowerCase();
+            (c as Record<string, unknown>).mids = [...new Set(all.filter((m) => { const sn = nameKey(m["Student"]), sf = sn.split(" ")[0];
+              if (nm.includes(" ") && sn === nm) return true;
+              const sameF = f.length >= 3 && (sf === f || sf.startsWith(f) || f.startsWith(sf));
+              return sameF && ((m9.length === 9 && s(m["Mobile"]).replace(/\D/g, "").slice(-9) === m9) || (!!em && s(m["Email"]).toLowerCase() === em)); })
+              .map((m) => s(m["Member ID"])))].slice(0, 6); }
+        }
         return json({ ok: true, clock: clk, managers: clk.length ? mg.map((x) => ({ key: x.key, name: x.name })) : [] });
       }
       if (act === "clocklist") { const p = await pinOk(dev, s(b.pin)); if (!p.ok) return json({ ok: false, pinError: p.error }); return json(await clockList(dev.school)); } // staff menu (tablet staff PIN)
