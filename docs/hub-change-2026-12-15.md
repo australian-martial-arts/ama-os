@@ -1,4 +1,4 @@
-# Hub change for Tate (15 Dec 2026): send nine more tabs to AMA OS every few minutes
+# Hub change (15 Dec 2026, DEPLOYED as hub v589 at 12:19pm): send nine more tabs to AMA OS every few minutes
 
 Why: AMA OS now builds the holiday camp page (management view), the Little Dragons grading list the events calendar and the employment packs list, and the Parents' Night Out and Community Growth Day lists itself, but only switches each one
 over once (a) the hub sends its tabs every few minutes, not just overnight, and (b) its answer matches the hub's side by side
