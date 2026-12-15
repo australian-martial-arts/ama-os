@@ -157,6 +157,8 @@ function gasDateString(v: unknown) { const t = s(v); if (!ISO.test(t)) return t;
   return g("weekday") + " " + g("month") + " " + g("day") + " " + g("year") + " " + g("hour").replace(/^24$/, "00") + ":" + g("minute") + ":" + g("second") + " GMT" + off + " (Australian Eastern " + (dst ? "Daylight" : "Standard") + " Time)"; }
 const jsonOf = (v: unknown) => { try { const o = JSON.parse(s(v) || "{}"); return o && typeof o === "object" ? o : {}; } catch (_) { return {}; } };
 const ymdCell = (v: unknown) => s(v).replace(/^'/, "").slice(0, 10);
+/** Mark's month themes (hub setting EVCAL_THEMES), as the hub showed them at the last check; the built-in list until then. */
+async function evcalThemes() { const r = (await sql`select data from ama_os.cache where key = 'evcal_themes'`.catch(() => []))[0]; return Array.isArray(r?.data) && (r.data as unknown[]).length === 12 ? r.data : EVCAL.themes; }
 export async function evcalList(me: Me) {
   const first = me.name.toLowerCase().split(" ")[0];
   const [rows, evs, pps, people] = await Promise.all([tab("Events calendar", "Id"), tab("Community Growth Days", "Id"), tab("CGD people", "Id"), depMeta().then((m) => m.people)]);
@@ -168,7 +170,7 @@ export async function evcalList(me: Me) {
     times: s(r["Times"]), ages: s(r["Ages"]), price: s(r["Price"]), cap: Number(r["Cap"]) || 0, booking: s(r["Booking"]), link: s(r["Link"]), blurb: s(r["Blurb"]), owners: jsonOf(r["Owners"]), data: jsonOf(r["Data"]),
     by: s(r["Updated by"]), at: r["Updated at"] ? gasDateString(r["Updated at"]) : "" } as Row)).filter((e) => e.id).map((e) => { e.booked = counts[s(e.id)] || 0; e.lists = L[s(e.id)] || []; return e; });
   return { ok: true, can: EVCAL.editors.includes(first), seeded: 0, live: EVCAL.live, year: EVCAL.year, pageBase: EVCAL.pageBase, schools: EVCAL.schools, bookings: EVCAL.bookings, jobs: EVCAL.jobs,
-    kinds: Object.keys(EVCAL.kinds).map((k) => ({ k, l: EVCAL.kinds[k][0], job: EVCAL.kinds[k][1], look: EVCAL.kinds[k][2] })), themes: EVCAL.themes, staff: people.map((p) => p.name), events };
+    kinds: Object.keys(EVCAL.kinds).map((k) => ({ k, l: EVCAL.kinds[k][0], job: EVCAL.kinds[k][1], look: EVCAL.kinds[k][2] })), themes: await evcalThemes(), staff: people.map((p) => p.name), events };
 }
 
 // ---------- Employment packs list (hub epbList_). Needs the hub to send 'Staff documents' every few minutes (hub change for Tate).
@@ -201,7 +203,8 @@ export async function evtRead(me: Me, b: Row) {
 }
 
 // ---------- the registry: which kinds, how to run them natively, and the bodies to check them with
-type Entry = { run: (me: Me, b: Row) => Promise<Row>; read: (b: Row) => boolean; checks: Row[]; skip?: (me: Me) => boolean; strip?: string[]; fresh?: string[]; writes?: string[]; own?: boolean };
+type Entry = { run: (me: Me, b: Row) => Promise<Row>; read: (b: Row) => boolean; checks: Row[]; skip?: (me: Me) => boolean; strip?: string[]; fresh?: string[]; writes?: string[]; own?: boolean; learn?: (hub: Row) => Promise<void> };
+/** learn: keeps a hub setting AMA OS can't read itself (e.g. Mark's month themes) from the hub's own answer at each check. */
 /** own: the hub can't answer this kind through AMA OS at all (it is handled before the hub's AMA OS route), so there is nothing to compare: AMA OS's own version is served. */
 /** fresh: tabs the hub must be sending every few minutes (not just overnight), or AMA OS's copy could miss a change made in the hub. */
 export async function freshOk(tabs?: string[], kind?: string) { if (!tabs?.length) return true;
@@ -216,7 +219,7 @@ export const W3_WRITES = new Set(["prepadd", "preppaid", "preplink", "prepsess",
 export const W3: Record<string, Entry> = {
   absvideo: { run: (me) => absVideo(me), read: () => true, checks: [{ kind: "absvideo" }], fresh: ["Absentees"], skip: (me) => me.hubRole === "instructor" },
   camphub: { run: (me, b) => campHub(me, b), read: (b) => !b.links, checks: [{ kind: "camphub" }], fresh: ["Camp bookings", "Camp staff", "Camp roster", "Camp roster log"], writes: ["campupdate", "campcash", "campapprove", "campswap", "campmove", "camprefund", "campaddday"], skip: (me) => !MGMT_VIEW.includes(me.first.toLowerCase()) },
-  evcal: { run: (me) => evcalList(me), read: (b) => !b.act || b.act === "list", checks: [{ kind: "evcal", act: "list" }], fresh: ["Events calendar", "Community Growth Days", "CGD people"], skip: (me) => !MGMT_VIEW.includes(me.first.toLowerCase()) },
+  evcal: { learn: async (h) => { if (Array.isArray(h.themes) && h.themes.length === 12) await sql`insert into ama_os.cache (key, data, at) values ('evcal_themes', ${sql.json(h.themes as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`; }, run: (me) => evcalList(me), read: (b) => !b.act || b.act === "list", checks: [{ kind: "evcal", act: "list" }], fresh: ["Events calendar", "Community Growth Days", "CGD people"], skip: (me) => !MGMT_VIEW.includes(me.first.toLowerCase()) },
   epblist: { run: (me) => epbList(me), read: () => true, checks: [{ kind: "epblist" }], fresh: ["Staff documents"], writes: ["epbsave", "epbnewstaff"] },
   pno: { run: (me, b) => evtRead(me, b), read: (b) => !b.act || b.act === "list" || b.act === "event", checks: [{ kind: "pno", act: "list" }], fresh: ["PNO events", "PNO bookings"] },
   cgd: { run: (me, b) => evtRead(me, b), read: (b) => !b.act || b.act === "list" || b.act === "event", checks: [{ kind: "cgd", act: "list" }], fresh: ["Community Growth Days", "CGD people"] },
@@ -263,8 +266,9 @@ export async function w3Check(hubAs: (b: Row) => Promise<Row>, me: Me, only?: st
     if (!dev && !(await freshOk(e.fresh))) { same = false; diffs.push("waiting: the hub doesn't send " + (e.fresh ?? []).join(", ") + " every few minutes yet"); }
     else for (const b of e.checks) {
       try {
-        const [os, hub] = await Promise.all([e.run(me, dev ? { ...b, _dev: true } : b), hubAs(b)]);
+        let [os, hub] = await Promise.all([e.run(me, dev ? { ...b, _dev: true } : b), hubAs(b)]);
         if (!hub || (hub as Row).ok === false) { same = false; diffs.push("hub answered " + s((hub as Row)?.error).slice(0, 80)); continue; }
+        if (e.learn) { await e.learn(hub as Row); os = await e.run(me, dev ? { ...b, _dev: true } : b); }
         const d = compare(os, hub, e.strip); if (d.length) { same = false; diffs.push(...d.map((x) => JSON.stringify(b).slice(0, 60) + " " + x)); }
       } catch (err) { same = false; diffs.push("native failed: " + String((err as Error).message ?? err).slice(0, 160)); }
     }
