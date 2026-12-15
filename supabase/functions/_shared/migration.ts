@@ -1,7 +1,7 @@
 // 8 Dec 2026 (Mark): the live "moving to AMA OS" bar at the top of AMA OS (Mark and Tate only). Update with every build,
 // together with the Progress tracker in the Claude Doc "Hub to AMA OS: what's left to move".
 export const MIGRATION = {
-  at: "2026-12-15T12:20:00+11:00",
+  at: "2026-12-15T23:15:00+11:00",
   actions: { total: 235, native: 121, viaHub: 63, hubOnly: 51 }, // hub actions: done by AMA OS itself / work from AMA OS but the hub does it / not in AMA OS yet
   lists: { native: 18, total: 18 }, // daily staff lists
   timers: { moved: 0, total: 26 },
@@ -10,6 +10,7 @@ export const MIGRATION = {
   friday: "Fri 11 Dec: every staff member works in AMA OS",
   next: ["After-trial check reminders: compare with the hub tonight, then switch over (Mark's OK)", "Daily trial list to rostered staff: AMA OS builds it from the live roster", "Other staff timers, then family texts one at a time with Mark's OK"],
   recent: [
+    { at: "Tue 15 Dec, 11:15pm", what: "Built by AMA OS now (switching over as each matches the hub): Today & coming up, grading numbers, grading money and pace, prep bookings, promotions, events calendar, Instructor hub; camp booking updates saved by AMA OS. Texts: every family text from GHL in AMA OS (Quo-style inbox, AI suggest and edit, staff box), open to the Email staff with its own Staff access switch. Shift card: tap a grading, award or private for details. My Day uses one shared copy of the hub's part (no 30 second wait). Sarah's Gmail templates in Email; AI drafts follow them." },
     { at: "Tue 15 Dec, 12:20pm", what: "Hub v589 sends AMA OS the LD grading, camp roster, events calendar, staff documents, PNO and Community Growth Day tabs every 15 minutes. AMA OS's own camp page, LD grading list, events calendar, employment packs, PNO and CGD lists switch over by themselves once each matches the hub side by side (checked hourly)." },
     { at: "Tue 15 Dec, 12:00pm", what: "Close the sale checks EFC itself when the hub says 'Not in EFC yet' (finds ended memberships); Not going ahead works on every card. My Day links open AMA OS screens, not the hub." },
     { at: "Tue 15 Dec, 11:30am", what: "My Day priorities, checklists, Ask AMA OS and Waiting on us opened to all staff (Mark's OK); background builders moved to their own timer so family texts never wait; screens open from the server's copy at once." },
