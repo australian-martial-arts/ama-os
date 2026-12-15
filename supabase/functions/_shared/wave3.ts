@@ -219,6 +219,8 @@ export const W3: Record<string, Entry> = {
   xmashub: { run: (me) => xmasHub(me), read: () => true, checks: [{ kind: "xmashub" }], skip: (me) => !MGMT_VIEW.includes(me.first.toLowerCase()) },
   preplist: { run: async () => (await import("./prep.ts")).prepList(), read: () => true, checks: [{ kind: "preplist" }], fresh: ["Prep bookings"], writes: ["prepadd", "preppaid", "preplink", "prepsess"] }, // 15 Dec 2026: prep sessions read by AMA OS
   prepview: { run: async () => (await import("./prep.ts")).prepView(), read: () => true, checks: [{ kind: "prepview" }], fresh: ["Prep bookings"], writes: ["prepadd", "preppaid", "preplink", "prepsess"] },
+  gmoney: { run: async (me) => (await import("./grading.ts")).gmoney(me.first.toLowerCase()), read: () => true, checks: [{ kind: "gmoney" }], strip: ["at"], fresh: ["Prep bookings"] }, // 15 Dec 2026: from the Toolkit's grading data (ama_os.grading_money)
+  gradepace: { run: async (me) => (await import("./grading.ts")).gradePace(me.first.toLowerCase()), read: () => true, checks: [{ kind: "gradepace" }] },
   promo: { run: async (me, b) => (await import("./promos.ts")).promoRead(me, b), read: (b) => ["list", "day", "people", "wins"].includes(s(b.act || "list")), checks: [{ kind: "promo", act: "list" }, { kind: "promo", act: "people" }], fresh: ["Promotions", "Promo hand-outs", "Promo attendance", "Promo joins", "Promo follow-ups"] }, // 15 Dec 2026: Promotions read by AMA OS (hub v590 sends the tabs)
   ldg: { run: (me) => ldgList(me), read: (b) => !b.act || b.act === "list", checks: [{ kind: "ldg", act: "list" }], fresh: ["LD grading"] }, // only once the hub sends LD grading every few minutes (hub change for Tate)
 };
