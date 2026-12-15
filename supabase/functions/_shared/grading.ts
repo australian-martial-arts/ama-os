@@ -106,3 +106,141 @@ export async function gradePace(first: string) {
   for (const sc of Object.keys(GRPACE.dates)) days[sc] = Math.round((syd(GRPACE.dates[sc], "00:00").getTime() - today) / 864e5);
   return { ok: true, live: !!(live && live.by), now: live && live.by ? live : null, days, base: GRPACE.base };
 }
+
+// ---------- Grading numbers (hub gnums_/gnumsBuild_), 15 Dec 2026. The "Grading Numbers – all schools" sheet's tabs (history, Targets,
+// Plan, style tabs, Booking log) come from the hub as one row ("GNUMS read", the hub's own gnRead_), and this round's bookings from
+// the Toolkit feed (ama_os.grading_money()), the same one the hub reads. Same sums, targets and wording as the hub. Read only.
+const GNUMS = {
+  sheetId: "1iu4ISrgigMReiNO8MTOpiNlXSfYkLb6oHbyW-VEnedM",
+  groups: [
+    { key: "Marrickville", label: "Marrickville", sub: "Kids + Teens & Adults (Sydenham students grade here)", sheet: ["Marrickville Kids", "Marrickville Teens & Adults"], locs: ["marrickville"] },
+    { key: "Concord", label: "Concord", sub: "", sheet: ["Concord"], locs: ["concord"] },
+    { key: "Auburn", label: "Auburn", sub: "West in EFC", sheet: ["Auburn"], locs: ["west", "auburn"] },
+    { key: "Sylvania", label: "Sylvania", sub: "", sheet: ["Sylvania"], locs: ["sylvania"] },
+  ],
+  historySchools: ["Marrickville Kids", "Marrickville Teens & Adults", "Concord", "Auburn", "Sylvania", "Black belts"],
+  reviewers: ["mark", "sarah", "hakan", "bianca", "mady", "maddie", "madeleine", "busra", "ridvan", "tate"], marketingOnly: ["laurie"],
+};
+type H = { school: string; month: string; season: string; year: number; total: number | null; note: string; ord: number };
+type Tg = { school: string; ref: number; how: string; basePct: number; stretchPct: number; base: number; stretch: number };
+type S = { hist: H[]; targets: Record<string, { base: number; stretch: number; why: string }>; plan: Row[]; styles: Row[]; log: { date: string; round: string; key: string; daysToGo: number | null; booked: number; ord: number }[] };
+const gnSIdx = (x: string) => ({ "Mar/Apr": 1, "Jun": 2, "Sep": 3, "Dec": 4 } as Record<string, number>)[x] || 0;
+const gnSeason = (i: number) => i >= 2 && i <= 4 ? "Mar/Apr" : i >= 5 && i <= 7 ? "Jun" : i >= 8 && i <= 10 ? "Sep" : "Dec";
+function gnRef(hist: H[], school: string, season: string, year: number) {
+  const ord = year * 10 + gnSIdx(season);
+  for (let back = 1; back <= 2; back++) { const h = hist.filter((x) => x.school === school && x.season === season && x.year === year - back && x.total != null)[0];
+    if (h) return { ref: h.total as number, how: "Same grading " + (back === 1 ? "last year" : "two years ago") + " (" + h.month + " " + h.year + ": " + h.total + ")" }; }
+  const prior = hist.filter((x) => x.school === school && x.total != null && x.ord < ord).sort((a, b) => b.ord - a.ord).slice(0, 3);
+  if (!prior.length) return null;
+  const avg = prior.reduce((t, x) => t + (x.total as number), 0) / prior.length;
+  return { ref: Math.round(avg * 10) / 10, how: "No same grading in the last two years, so the average of the last " + (prior.length === 1 ? "grading" : prior.length + " gradings") + " (" + prior.map((x) => x.month + " " + x.year + ": " + x.total).join(", ") + ")" };
+}
+function gnTarget(S: S, school: string, season: string, year: number): Tg | null {
+  const r = gnRef(S.hist, school, season, year); if (!r) return null;
+  const t = S.targets[school.toLowerCase()] || S.targets[school.split(" ")[0].toLowerCase()] || { base: 0.05, stretch: 0.12 };
+  return { school, ref: r.ref, how: r.how, basePct: t.base, stretchPct: t.stretch, base: Math.round(r.ref * (1 + t.base)), stretch: Math.round(r.ref * (1 + t.stretch)) };
+}
+function gnPrevCurve(log: S["log"], key: string, round: string) {
+  const rows = (log || []).filter((r) => r.key === key && r.round !== round); if (!rows.length) return null;
+  const last = rows.reduce((a, r) => r.ord > a ? r.ord : a, 0), pr = rows.filter((r) => r.ord === last);
+  const fin = pr.filter((r) => r.daysToGo === 0)[0] || pr.sort((a, b) => Number(a.daysToGo) - Number(b.daysToGo))[0];
+  return { round: pr[0].round, final: fin ? fin.booked : 0, points: pr };
+}
+// deno-lint-ignore no-explicit-any
+function gnPace(o: any, now: Date, prev: ReturnType<typeof gnPrevCurve>) {
+  const day = 864e5, g = o.gradingEnd ? syd(o.gradingEnd, "18:00") : null;
+  if (!o.base) { o.status = "No target yet"; return o; }
+  o.pct = Math.round(100 * o.booked / o.base); o.needed = Math.max(0, o.base - o.booked);
+  if (!g) { o.status = o.pct + "% of target"; return o; }
+  o.daysToGo = Math.max(0, Math.ceil((g.getTime() - now.getTime()) / day));
+  o.perDay = o.daysToGo ? Math.ceil(o.needed / o.daysToGo * 10) / 10 : o.needed;
+  if (now >= g) { o.status = o.booked >= o.stretch ? "Beat stretch" : o.booked >= o.base ? "Hit target" : "Missed target"; o.tone = o.booked >= o.base ? "good" : "bad"; return o; }
+  o.status = o.pct + "% of target"; o.tone = "neutral";
+  if (prev && prev.final) {
+    const at = prev.points.filter((p) => Number(p.daysToGo) >= o.daysToGo).sort((a, b) => Number(a.daysToGo) - Number(b.daysToGo))[0];
+    if (at) { const thenFrac = at.booked / prev.final, nowFrac = o.booked / o.base;
+      o.lastRound = { round: prev.round, pctAtSamePoint: Math.round(100 * thenFrac) };
+      if (nowFrac >= thenFrac + 0.05) { o.status = "Ahead of last round"; o.tone = "good"; } else if (nowFrac <= thenFrac - 0.05) { o.status = "Behind last round"; o.tone = "bad"; } else { o.status = "Level with last round"; o.tone = "mid"; }
+      o.why = "At " + o.daysToGo + " days to go, " + prev.round + " had " + Math.round(100 * thenFrac) + "% of its final bookings; this round has " + Math.round(100 * nowFrac) + "% of its target."; }
+  }
+  if (o.invited != null && o.invited < o.base) o.warn = "Only " + o.invited + " " + (o.key === "Black belts" ? "enrolled" : "invited") + ", fewer than the expected " + o.base + ", so it cannot be reached unless more students " + (o.key === "Black belts" ? "enrol" : "are invited") + ".";
+  return o;
+}
+export async function gnums(first: string) {
+  if (!(GNUMS.reviewers.includes(first) || (VIEW.includes(first) && !GNUMS.marketingOnly.includes(first)))) return { ok: false, error: "Grading numbers are for the grading and management team." };
+  const row = (await tab("GNUMS read", "_none"))[0] as Row | undefined; if (!row?.hist) throw new Error("GNUMS read not sent by the hub yet");
+  const S = row as unknown as S, now = new Date(), nice = (x: string) => x ? EEEdMMM(syd(x)) : "";
+  const out: Row = { ok: true, at: nowText() };
+  const T = await feed(); out.toolkit = T.ok ? { ok: true } : { ok: false, error: T.error };
+  const D = (T.data ?? {}) as Row, wk = now.getTime() - 7 * 864e5;
+  // deno-lint-ignore no-explicit-any
+  const grp: Record<string, any> = {}; GNUMS.groups.forEach((gp) => { grp[gp.key] = { key: gp.key, label: gp.label, sub: gp.sub, eligible: 0, invited: 0, booked: 0, week: 0, dates: {}, belts: {}, firstBooking: null }; });
+  if (T.ok) ((D.colour as Row[]) || []).forEach((r) => {
+    if (/little dragon/i.test(s(r.programme))) return;
+    const loc = s(r.location).trim().toLowerCase(), gp = GNUMS.groups.filter((x) => x.locs.includes(loc))[0]; if (!gp) return;
+    const o = grp[gp.key]; o.eligible++; if (r.invited) o.invited++; if (r.date) o.dates[s(r.date).slice(0, 10)] = 1;
+    const bt = s(r.belt_from || "?").replace(/ Belt$/i, ""), b = o.belts[bt] || (o.belts[bt] = { belt: bt, eligible: 0, invited: 0, booked: 0 });
+    b.eligible++; if (r.invited) b.invited++;
+    if (r.paid) { o.booked++; b.booked++; const pa = r.paid_at ? new Date(s(r.paid_at)) : null;
+      if (pa && !isNaN(pa.getTime())) { if (pa.getTime() >= wk) o.week++; if (!o.firstBooking || pa < new Date(o.firstBooking)) o.firstBooking = pa.toISOString(); } }
+  });
+  const nowMon = Number(new Intl.DateTimeFormat("en-CA", { timeZone: TZ, month: "numeric" }).format(now)), nowYr = Number(new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric" }).format(now));
+  const rows: Row[] = [];
+  GNUMS.groups.forEach((gp) => {
+    const o = grp[gp.key], ds = Object.keys(o.dates).sort();
+    o.gradingStart = ds[0] || ""; o.gradingEnd = ds[ds.length - 1] || "";
+    o.when = ds.length ? (ds.length > 1 ? nice(ds[0]) + " – " + nice(ds[ds.length - 1]) : nice(ds[0])) : "";
+    const mi = o.gradingEnd ? Number(o.gradingEnd.slice(5, 7)) : nowMon, season = gnSeason(mi), year = o.gradingEnd ? Number(o.gradingEnd.slice(0, 4)) + (mi === 1 ? -1 : 0) : nowYr;
+    o.round = season + " " + year;
+    let tg = gp.sheet.map((x) => gnTarget(S, x, season, year)); if (tg.some((x) => !x)) tg = tg.filter(Boolean);
+    const T2 = tg as Tg[]; o.parts = T2;
+    o.ref = T2.reduce((t, x) => t + x.ref, 0); o.base = T2.reduce((t, x) => t + x.base, 0); o.stretch = T2.reduce((t, x) => t + x.stretch, 0);
+    o.how = T2.map((x) => (T2.length > 1 ? x.school + ": " : "") + x.how + ", +" + Math.round(x.basePct * 100) + "% base / +" + Math.round(x.stretchPct * 100) + "% stretch").join(". ");
+    o.belts = Object.values(o.belts); delete o.dates;
+    if (o.eligible || o.base) rows.push(gnPace(o, now, gnPrevCurve(S.log, o.key, o.round)));
+  });
+  out.colour = rows;
+  if (T.ok) {
+    // deno-lint-ignore no-explicit-any
+    const bl: any = { key: "Black belts", label: "Black belts", sub: "Combined black belt grading. Booked = paid something; invited = enrolled in the Toolkit", eligible: null, invited: 0, booked: 0, paidFull: 0, week: 0, firstBooking: null, gradingEnd: "", belts: {} };
+    ((D.black as Row[]) || []).forEach((r) => {
+      if (r.kind === "sessions") return;
+      bl.invited++; if (Number(r.paid || 0) > 0) bl.booked++;
+      if (Number(r.due || 0) > 0 && Number(r.paid || 0) >= Number(r.due || 0)) bl.paidFull++;
+      if (Number(r.paid_week || 0) > 0) bl.week++;
+      bl.gradingEnd = bl.gradingEnd || s(r.grading_date).slice(0, 10);
+      const lp = r.last_paid ? new Date(s(r.last_paid)) : null;
+      if (lp && !isNaN(lp.getTime()) && (!bl.firstBooking || lp < new Date(bl.firstBooking))) bl.firstBooking = lp.toISOString();
+      const k = s(r.target_rank) || "Not set"; bl.belts[k] = bl.belts[k] || { belt: k, invited: 0, booked: 0 }; bl.belts[k].invited++; if (Number(r.paid || 0) > 0) bl.belts[k].booked++;
+    });
+    if (bl.invited) {
+      bl.when = nice(bl.gradingEnd); bl.gradingStart = bl.gradingEnd;
+      const mi = bl.gradingEnd ? Number(bl.gradingEnd.slice(5, 7)) : 12, year = bl.gradingEnd ? Number(bl.gradingEnd.slice(0, 4)) : nowYr, season = gnSeason(mi);
+      bl.round = season + " " + year;
+      const t = gnTarget(S, "Black belts", season, year);
+      if (t) { bl.parts = [t]; bl.ref = t.ref; bl.base = t.base; bl.stretch = t.stretch; bl.how = t.how + ", +" + Math.round(t.basePct * 100) + "% base / +" + Math.round(t.stretchPct * 100) + "% stretch"; }
+      bl.belts = Object.values(bl.belts);
+      out.black = gnPace(bl, now, gnPrevCurve(S.log, bl.key, bl.round));
+    }
+  }
+  const all = (out.colour as Row[]).concat(out.black ? [out.black as Row] : []), n = (x: unknown) => Number(x || 0);
+  const totals = { booked: all.reduce((t, x) => t + n(x.booked), 0), base: all.reduce((t, x) => t + n(x.base), 0), stretch: all.reduce((t, x) => t + n(x.stretch), 0),
+    colourBooked: rows.reduce((t, x) => t + n(x.booked), 0), colourBase: rows.reduce((t, x) => t + n(x.base), 0),
+    ahead: all.filter((x) => /Ahead|Beat|Hit/.test(s(x.status))).length, onTrack: all.filter((x) => /Level|On track/.test(s(x.status))).length, pct: 0,
+    behind: all.filter((x) => /Behind|Missed/.test(s(x.status))).length };
+  totals.pct = totals.base ? Math.round(100 * totals.booked / totals.base) : 0; out.totals = totals;
+  const Hh = S.hist;
+  const histFor = (_school: string, list: H[]) => list.sort((a, b) => b.ord - a.ord).slice(0, 8).map((x) => {
+    const prev = list.filter((y) => y.season === x.season && y.year === x.year - 1 && y.total != null)[0];
+    return { label: x.month + " " + x.year, total: x.total, prev: prev ? prev.total : null, change: (prev && x.total != null && prev.total) ? Math.round((x.total - prev.total) / prev.total * 100) : null, note: x.note };
+  });
+  const history = GNUMS.historySchools.map((sc) => ({ school: sc, rows: histFor(sc, Hh.filter((x) => x.school === sc)) }));
+  const comb: H[] = [];
+  Hh.filter((x) => x.school === "Marrickville Kids" && x.total != null).forEach((k) => { const a = Hh.filter((x) => x.school === "Marrickville Teens & Adults" && x.season === k.season && x.year === k.year && x.total != null)[0];
+    if (a) comb.push({ school: "Marrickville (combined)", month: k.month, season: k.season, year: k.year, total: (k.total as number) + (a.total as number), note: "", ord: k.ord }); });
+  history.splice(2, 0, { school: "Marrickville (combined)", rows: histFor("Marrickville (combined)", comb) });
+  out.history = history; out.styles = S.styles; out.plan = S.plan;
+  out.targets = Object.keys(S.targets).map((k) => ({ school: k, base: S.targets[k].base, stretch: S.targets[k].stretch, why: S.targets[k].why }));
+  out.sheetUrl = "https://docs.google.com/spreadsheets/d/" + GNUMS.sheetId + "/edit";
+  return out;
+}
