@@ -16,6 +16,6 @@ jobs:
           HOST: ${{ vars.SUPABASE_DB_HOST || 'aws-0-ap-southeast-2.pooler.supabase.com' }}
           SCRIPT: ${{ github.event.inputs.script }}
         run: |
-          case "$SCRIPT" in kpicheck|tables|sarahday|tplfix|textscheck) ;; *) echo "not allowed"; exit 1;; esac
+          case "$SCRIPT" in kpicheck|tables|sarahday|tplfix|textscheck|gradeprobe) ;; *) echo "not allowed"; exit 1;; esac
           export AMA_OS_DB_URL="postgres://ama_os_app.ptdrcxngaptcgswfbjhg:$(python3 -c 'import os,urllib.parse;print(urllib.parse.quote(os.environ["PW"],safe=""))')@${HOST}:5432/postgres?sslmode=require"
           deno run -A "scripts/$SCRIPT.ts"
