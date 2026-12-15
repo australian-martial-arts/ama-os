@@ -1608,6 +1608,16 @@ Deno.serve(async (req) => {
         if (out === "slow") { await sql`insert into ama_os.slow_log (tag, ms, who) values (${"myday trace"}, 60000, ${(me.first + ": " + tr.join(" ")).slice(0, 900)})`.catch(() => {}); return json({ ok: false, error: "My Day is taking too long. Try again in a minute.", trace: tr }); }
         if (out) { if (Date.now() - T0 > 8000) await sql`insert into ama_os.slow_log (tag, ms, who) values (${"myday trace"}, ${Date.now() - T0}, ${(me.first + ": " + tr.join(" ")).slice(0, 900)})`.catch(() => {}); return json(out); }
       } // 8 Dec 2026: My Day built by AMA OS (falls back to the hub's if the hub can't send its part)
+      if (kind === "campupdate") { // 15 Dec 2026 (Mark: "get it across asap"): a camp booking's status, notes and follow-up, saved by AMA OS (hub campUpdate_)
+        if (!["mark", "sarah", "hakan", "ridvan", "busra", "laurie", "phu", "tate"].includes(String(me.first))) return json({ ok: false, error: "Management only." });
+        const W1 = await import("../_shared/wave1.ts"), rows = await W1.tab("Camp bookings", "Booking ID"), r = rows.find((x) => x._row === Number((body as Record<string, unknown>).row));
+        const id = r ? String(r["Booking ID"] ?? "") : "";
+        if (id) { const allowed = ["Status", "Instructor notes", "Trial offered", "Trial booked", "Follow-up stage", "Notes"], set = ((body as Record<string, unknown>).set ?? {}) as Record<string, unknown>, f: Record<string, string> = {};
+          for (const k of Object.keys(set)) if (allowed.includes(k)) f[k] = String(set[k] ?? "").slice(0, 1000);
+          if (Object.keys(f).length) await sql`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values ('Camp bookings', ${id}, 'Booking ID', 'set', ${sql.json(f as never)}, ${me.name})`;
+          await askHubToCopy(me.name); return json({ ok: true }); }
+        // no Booking ID on that row: the hub saves it, as before
+      }
       if (NATIVE.followups && kind === "followupdone") { const r = await followupDone(body, { name: String(me.name) }); if (r) { if (r.ok) await askHubToCopy(me.name); await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, ${"followupdone (native)"}, ${sql.json({ body, ok: r.ok } as never)})`; return json(r); } }
       if (NATIVE.holds && kind === "holdlist") return json(await holdList());
       // 7 Dec 2026 (Mark): wave 1. New-member list for office staff (instructors still use the hub's), requests, referrals.
