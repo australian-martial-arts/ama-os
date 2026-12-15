@@ -208,7 +208,7 @@ export async function freshOk(tabs?: string[], kind?: string) { if (!tabs?.lengt
 export async function w3Dirty(kind: string) {
   const ks = Object.entries(W3).filter(([k, e]) => e.fresh && (k === kind || e.writes?.includes(kind))).map(([k]) => k);
   for (const k of ks) await sql`insert into ama_os.cache (key, data, at) values (${"w3dirty:" + k}, '{}'::jsonb, now()) on conflict (key) do update set at = now()`; }
-export const W3_WRITES = new Set(["campupdate", "campcash", "campapprove", "campswap", "campmove", "camprefund", "campaddday", "epbsave", "epbnewstaff"]);
+export const W3_WRITES = new Set(["prepadd", "preppaid", "preplink", "prepsess", "campupdate", "campcash", "campapprove", "campswap", "campmove", "camprefund", "campaddday", "epbsave", "epbnewstaff"]);
 export const W3: Record<string, Entry> = {
   absvideo: { run: (me) => absVideo(me), read: () => true, checks: [{ kind: "absvideo" }], fresh: ["Absentees"], skip: (me) => me.hubRole === "instructor" },
   camphub: { run: (me, b) => campHub(me, b), read: (b) => !b.links, checks: [{ kind: "camphub" }], fresh: ["Camp bookings", "Camp staff", "Camp roster", "Camp roster log"], writes: ["campupdate", "campcash", "campapprove", "campswap", "campmove", "camprefund", "campaddday"], skip: (me) => !MGMT_VIEW.includes(me.first.toLowerCase()) },
@@ -217,6 +217,8 @@ export const W3: Record<string, Entry> = {
   pno: { run: (me, b) => evtRead(me, b), read: (b) => !b.act || b.act === "list" || b.act === "event", checks: [{ kind: "pno", act: "list" }], fresh: ["PNO events", "PNO bookings"] },
   cgd: { run: (me, b) => evtRead(me, b), read: (b) => !b.act || b.act === "list" || b.act === "event", checks: [{ kind: "cgd", act: "list" }], fresh: ["Community Growth Days", "CGD people"] },
   xmashub: { run: (me) => xmasHub(me), read: () => true, checks: [{ kind: "xmashub" }], skip: (me) => !MGMT_VIEW.includes(me.first.toLowerCase()) },
+  preplist: { run: async () => (await import("./prep.ts")).prepList(), read: () => true, checks: [{ kind: "preplist" }], fresh: ["Prep bookings"], writes: ["prepadd", "preppaid", "preplink", "prepsess"] }, // 15 Dec 2026: prep sessions read by AMA OS
+  prepview: { run: async () => (await import("./prep.ts")).prepView(), read: () => true, checks: [{ kind: "prepview" }], fresh: ["Prep bookings"], writes: ["prepadd", "preppaid", "preplink", "prepsess"] },
   promo: { run: async (me, b) => (await import("./promos.ts")).promoRead(me, b), read: (b) => ["list", "day", "people", "wins"].includes(s(b.act || "list")), checks: [{ kind: "promo", act: "list" }, { kind: "promo", act: "people" }], fresh: ["Promotions", "Promo hand-outs", "Promo attendance", "Promo joins", "Promo follow-ups"] }, // 15 Dec 2026: Promotions read by AMA OS (hub v590 sends the tabs)
   ldg: { run: (me) => ldgList(me), read: (b) => !b.act || b.act === "list", checks: [{ kind: "ldg", act: "list" }], fresh: ["LD grading"] }, // only once the hub sends LD grading every few minutes (hub change for Tate)
 };
