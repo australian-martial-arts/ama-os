@@ -34,6 +34,8 @@ canvas{display:block;width:100%;height:180px;border-radius:12px}
 .err{color:var(--red);font-weight:600;margin:10px 0 0;min-height:1em}
 .done{text-align:center}.done .tick{font-size:44px;color:var(--g2);line-height:1}
 .muted{color:var(--mut);font-size:14px}
+.up{display:flex;align-items:center;justify-content:center;gap:8px;border:2px dashed #9db3a6;border-radius:12px;padding:16px;font-weight:600;color:var(--g);cursor:pointer;background:#fbfdfb;text-align:center}
+.up input{display:none}.upok{background:var(--mint);border-radius:12px;padding:12px 14px;font-weight:600;color:var(--g)}
 </style>
 </head>
 <body>
@@ -62,18 +64,47 @@ canvas{display:block;width:100%;height:180px;border-radius:12px}
       row('What you told us', d.words) + row('Spoke with', d.staff) + row('Extension of hold', d.ext) + row(d.ext ? 'Extension starts' : 'Hold starts', d.start) +
       row('Hold ends and billing restarts', d.end) + row('Length', d.weeks ? d.weeks + ' weeks' : '') + row('Medical certificate', d.certificate) + '</table>';
   }
+  /* 15 Dec 2026 (Tate): for an injury or illness hold the family uploads the doctor's certificate here (photo or PDF). */
+  const MED = (d) => !CX(d) && !MC(d) && !!d.certificate;
+  function certCard(d) {
+    if (!MED(d)) return '';
+    const have = d.certificate === 'Received' || d.certs > 0;
+    return '<div class="card" id="certBox"><b>Medical certificate</b><p class="sub" style="margin:4px 0 10px">' + (have ? 'Thank you, we have the certificate. You can add another page if there is one.' : 'Please upload the doctor\'s certificate. A clear photo is fine.') + '</p>' +
+      (have ? '<p class="upok">&#10003; Certificate received</p>' : '') +
+      '<label class="up" style="margin-top:10px"><input type="file" id="certF" accept="image/*,application/pdf"><span id="certL">' + (have ? 'Add another page' : 'Take a photo or choose a file') + '</span></label><p class="err" id="certE"></p></div>';
+  }
+  function shrink(file) { // a photo goes up as a JPEG no wider than 2000px (phone photos are large, and HEIC is turned into JPEG here)
+    return new Promise((ok, no) => { const u = URL.createObjectURL(file), im = new Image();
+      im.onload = () => { const k = Math.min(1, 2000 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas'); c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k);
+        const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u); ok(c.toDataURL('image/jpeg', 0.85)); };
+      im.onerror = () => { URL.revokeObjectURL(u); no(new Error('read')); }; im.src = u; });
+  }
+  function certWire(d) {
+    const f = document.getElementById('certF'); if (!f) return;
+    f.onchange = async () => { const file = f.files && f.files[0]; if (!file) return; const L = document.getElementById('certL'), E = document.getElementById('certE'); E.textContent = ''; L.textContent = 'Uploading...';
+      let data = '';
+      try { if (file.type === 'application/pdf') { if (file.size > 8e6) throw new Error('big'); data = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(file); }); }
+        else data = await shrink(file); }
+      catch (e) { E.textContent = e && e.message === 'big' ? 'That PDF is too big. Please take a photo of the certificate instead.' : 'We couldn\'t open that file. Please try a photo of the certificate.'; L.textContent = 'Take a photo or choose a file'; f.value = ''; return; }
+      const r = await call({ act: 'cert', file: data });
+      if (r && r.ok) { Object.assign(d, r.doc || {}, { certificate: 'Received' }); const box = document.getElementById('certBox'); box.outerHTML = certCard(d); certWire(d);
+        const cell = Array.prototype.filter.call(document.querySelectorAll('td.k'), (k) => k.textContent === 'Medical certificate')[0]; if (cell) cell.nextElementSibling.textContent = 'Received'; return; }
+      E.textContent = (r && r.error) || 'Something went wrong. Please try again.'; L.textContent = 'Take a photo or choose a file'; f.value = ''; };
+  }
   function signed(d, note) {
     msg('<div class="done"><div class="tick">&#10003;</div><h1>Thank you, ' + esc(d.first || '') + '</h1><p class="sub">Your ' + (MC(d) ? 'membership change' : CX(d) ? 'cancellation' : 'hold ' + (d.ext ? 'extension ' : '') + 'agreement') + ' (' + esc(d.id) + ') is signed' + (d.signedAt ? ' (' + esc(d.signedAt) + ')' : '') + '.</p>' +
       '<p class="muted">' + esc(note || 'We have emailed you a copy for your records.') + '</p><p class="muted">Questions? Call us on 02 9569 1943.</p></div>');
+    if (MED(d) && !(d.certificate === 'Received' || d.certs > 0)) { app.insertAdjacentHTML('beforeend', certCard(d)); certWire(d); }
   }
   function form(d) {
-    app.innerHTML = '<div class="card"><h1>' + title(d) + '</h1><p class="sub">Ref ' + esc(d.id) + '. Please check the details, then sign below.</p>' + table(d) + '</div>' +
+    app.innerHTML = '<div class="card"><h1>' + title(d) + '</h1><p class="sub">Ref ' + esc(d.id) + '. Please check the details, then sign below.</p>' + table(d) + '</div>' + certCard(d) +
       '<div class="card"><div class="terms"><b>' + (CX(d) ? 'Membership terms' : 'Terms') + '</b><br>' + esc(d.terms) + '</div>' +
       '<label class="ck"><input type="checkbox" id="agree"><span>' + (MC(d) ? 'I agree to this change and to AMA\'s membership terms.' : CX(d) ? 'I confirm this is my notice to cancel the membership above, and I agree to the dates and terms shown.' : 'I agree to the hold and the dates and terms shown above.') + '</span></label>' +
       '<label class="f" for="nm">Your full name</label><input class="t" id="nm" autocomplete="name" value="' + esc(d.holder) + '">' +
       '<label class="f">Sign in the box</label><div class="pad"><canvas id="cv"></canvas><button class="clear" id="clr" type="button">Clear</button></div><p class="hint">Use your finger or mouse.</p>' +
       '<button class="btn" id="go">' + (CX(d) ? 'Sign and confirm' : 'Sign the agreement') + '</button><p class="err" id="err"></p>' +
       '<p class="muted">If any of these details are incorrect, please call us on 02 9569 1943 before signing.</p></div>';
+    certWire(d);
     const cv = document.getElementById('cv'), ctx = cv.getContext('2d'); let drawn = 0, down = false, last = null;
     const size = () => { const r = cv.getBoundingClientRect(), k = window.devicePixelRatio || 1; cv.width = r.width * k; cv.height = r.height * k; ctx.setTransform(k, 0, 0, k, 0, 0); ctx.lineWidth = 2.4; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#111'; drawn = 0; };
     size(); window.addEventListener('resize', size);

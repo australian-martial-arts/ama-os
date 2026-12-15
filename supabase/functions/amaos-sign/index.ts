@@ -5,7 +5,7 @@
 // and then that flow's messages run at once (the family's signed copy, the staff alerts), only if AMA OS owns them.
 import { cors, sql } from "../_shared/amaos.ts";
 import { rows, stamp, writeRecord } from "../_shared/holds.ts";
-import { details, holdTick, savePdf } from "../_shared/holdflow.ts";
+import { certList, certSave, details, holdTick, savePdf } from "../_shared/holdflow.ts";
 import { cxDetails, cxSignFields, cxTick } from "../_shared/cxflow.ts";
 import { mcDetails, mcRows, mcSigned, mcTick } from "../_shared/mcflow.ts";
 import { agreementPdf } from "../_shared/signpdf.ts";
@@ -43,7 +43,19 @@ Deno.serve(async (req) => {
       if (d.waiting) return json({ ok: false, error: "This hold is still being approved. We will email you as soon as it is ready to sign." });
     } else if (cxDetails(f.v).closed) return json({ ok: false, error: "This cancellation has been withdrawn, so there is nothing to sign." });
     const doc = (v: Row) => change ? mcDetails(v) : hold ? pubHold(details(v)) : pubCx(cxDetails(v));
-    if (act === "doc") return json({ ok: true, doc: doc(f.v) });
+    const certs = async (d: Row) => hold && d.certificate ? { ...d, certs: ((await certList([f.id]))[f.id] ?? []).length } : d;
+    if (act === "doc") return json({ ok: true, doc: await certs(doc(f.v) as Row) });
+    if (act === "cert") { // 15 Dec 2026 (Tate): the family uploads the doctor's certificate for a medical hold (photo or PDF)
+      if (!hold || s(f.v["Reason"]) !== "medical") return json({ ok: false, error: "A certificate is only needed for an injury or illness hold." });
+      const m = /^data:(image\/jpeg|image\/png|application\/pdf);base64,([A-Za-z0-9+/=]+)$/.exec(s(b.file));
+      if (!m) return json({ ok: false, error: "Please choose a photo or a PDF of the certificate." });
+      if (m[2].length > 11000000) return json({ ok: false, error: "That file is too big. Please take a photo of the certificate instead." });
+      const bin = atob(m[2]), bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const path = await certSave(f.id, m[1], bytes, "family").catch((e) => { console.log("cert " + e); return ""; });
+      if (!path) return json({ ok: false, error: "We couldn't read that file. Please try a photo of the certificate, or call us on 02 9569 1943." });
+      await writeRecord("Holds", "holds", f.id, { Certificate: "received" }, "Family (signing page): medical certificate uploaded");
+      return json({ ok: true, doc: await certs(doc({ ...f.v, Certificate: "received" }) as Row) });
+    }
     if (act !== "sign") return json({ ok: false, error: "Unknown request" });
     if (s(f.v["Signed at"])) return json({ ok: true, already: true, doc: doc(f.v) });
     const name = s(b.name).replace(/\s+/g, " ").slice(0, 80), sig = s(b.sig);

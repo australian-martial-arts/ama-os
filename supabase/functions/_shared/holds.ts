@@ -40,6 +40,8 @@ export async function holdList() {
       s0: fs, e0: fe, startsIn: fs ? diff(fs, t) : null, endsIn: fe ? diff(fe, t) : null,
     };
   });
+  try { const HF = await import("./holdflow.ts"), cl = await HF.certList(items.filter((x) => s(x.reason) === "medical").map((x) => x.id)); // 15 Dec 2026: certificates the family uploaded
+    items.forEach((x) => { const c = cl[x.id]; if (c && c.length) (x as Row).certs = c.map((y) => "amaos:" + y.path); }); } catch (e) { console.log("certList " + e); }
   return { ok: true, items, native: true };
 }
 

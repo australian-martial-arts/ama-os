@@ -262,6 +262,27 @@ export async function savePdf(path: string, bytes: Uint8Array) {
   const r = await store("/object/" + BUCKET + "/" + path, { method: "POST", headers: { "content-type": "application/pdf", "x-upsert": "true" }, body: bytes as unknown as BodyInit });
   return r.ok;
 }
+/** 15 Dec 2026 (Tate): a family's medical certificate from the signing page, kept as a PDF in the same private bucket.
+ *  The list of files per hold lives in ama_os.cache (holdcert_<id>) so the hub's sheet sync can never drop it. */
+export async function certSave(id: string, mime: string, bytes: Uint8Array, by: string) {
+  const { PDFDocument } = await import("npm:pdf-lib@1.17.1");
+  let pdf = bytes;
+  if (mime !== "application/pdf") {
+    const doc = await PDFDocument.create(), img = mime === "image/png" ? await doc.embedPng(bytes) : await doc.embedJpg(bytes);
+    const W = 595, H = 842, m = 24, k = Math.min((W - 2 * m) / img.width, (H - 2 * m) / img.height, 1), w = img.width * k, h = img.height * k;
+    doc.addPage([W, H]).drawImage(img, { x: (W - w) / 2, y: H - m - h, width: w, height: h }); pdf = await doc.save();
+  } else { try { await PDFDocument.load(bytes, { ignoreEncryption: true }); } catch { return ""; } }
+  const path = "certs/" + id.replace(/[^A-Za-z0-9-]/g, "") + "-" + Date.now() + ".pdf";
+  if (!(await savePdf(path, pdf))) return "";
+  await sql`insert into ama_os.cache (key, data, at) values (${"holdcert_" + id}, ${sql.json([{ path, at: new Date().toISOString(), by }] as never)}, now())
+    on conflict (key) do update set data = ama_os.cache.data || excluded.data, at = now()`;
+  return path;
+}
+export async function certList(ids: string[]): Promise<Record<string, { path: string; at: string }[]>> {
+  if (!ids.length) return {};
+  const r = await sql`select key, data from ama_os.cache where key = any(${ids.map((i) => "holdcert_" + i)})`;
+  return Object.fromEntries(r.map((x) => [String(x.key).slice(9), (x.data ?? []) as { path: string; at: string }[]]));
+}
 export async function pdfBytes(path: string): Promise<Uint8Array | null> {
   const r = await store("/object/" + BUCKET + "/" + path, { method: "GET" }).catch(() => null);
   return r && r.ok ? new Uint8Array(await r.arrayBuffer()) : null;

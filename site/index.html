@@ -3015,7 +3015,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
         F('hfKids', 'Students (first and last names)') + '</details></div>' +
         '<div class="hf-step"><h3><span>2</span>School</h3>' + pick('hfLoc', ['Marrickville', 'Sydenham', 'Concord', 'Auburn', 'Sylvania'].map(function (x) { return [x, x]; })) + '</div>' +
         '<div class="hf-step"><h3><span>3</span>Why do they want to pause?</h3>' + pick('hfWhy', [['medical', 'Sick or injured', 'Up to 6 weeks is inside the terms'], ['travel', 'Going away', 'Needs approval'], ['other', 'Something else', 'Needs approval']]) +
-        '<div id="hfMed" hidden><div class="hf-2">' + F('hfCond', 'Injury or illness') + '<div>' + lab('Medical certificate', 'hfCert') + '<select id="hfCert"><option value="received">Received</option><option value="tofollow">To follow (before the hold starts)</option></select></div></div></div>' +
+        '<div id="hfMed" hidden><div class="hf-2">' + F('hfCond', 'Injury or illness') + '<div>' + lab('Medical certificate', 'hfCert') + '<select id="hfCert"><option value="received">Received</option><option value="tofollow">To follow: the family uploads it on the signing page</option></select></div></div></div>' +
         '<div id="hfOth" hidden>' + F('hfOther', 'What is the reason?') + '</div>' +
         F('hfWords', 'What the family told you, in their words', 'area') + F('hfOffered', 'What you offered instead (make-up classes, watching class, a later start...)') +
         '<label class="hf-ck"><input type="checkbox" id="hfSaved"> They took the make-up classes instead, so no hold is needed (it is just recorded)</label></div>' +
@@ -3144,6 +3144,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
             hcRow('Reason: ', esc(R[x.reason] || x.reason) + (x.detail ? ' · ' + esc(x.detail) : '') + (x.debit ? ' · Next payment ' + esc(x.debit) : '')) +
             hcRow('Logged by ', esc(x.by) + (x.approvedBy ? ' · Approved: ' + esc(x.approvedBy) : '') + (x.efc ? ' · In EFC ' + esc(x.efc) : '')) +
             (x.signed ? hcRow('Signed ', esc(x.signed) + (x.pdf ? ' · ' + (/^amaos:/.test(x.pdf) ? '<a href="#" data-agr="' + esc(x.pdf) + '">Signed PDF</a>' : '<a href="' + esc(x.pdf) + '" target="_blank" rel="noopener">Signed PDF</a>') : '')) : (g[0] !== 'waiting' ? hcRow('Not signed yet · ', x.email ? 'link ' + esc(x.linkSent || 'not sent') + ' to ' + esc(x.email) : 'no email on file') : '')) +
+            (x.certs && x.certs.length ? hcRow('Medical certificate ', x.certs.map(function (c, n) { return '<a href="#" data-agr="' + esc(c) + '">' + (x.certs.length > 1 ? 'Page ' + (n + 1) : 'Uploaded by the family') + '</a>'; }).join(' · ')) : '') + // 15 Dec 2026 (Tate)
             (x.words ? '<p class="note" style="margin:6px 0">Family\'s words: ' + esc(x.words) + '</p>' : '') + (x.staffNotes ? '<p class="note" style="margin:6px 0">Staff notes: ' + esc(x.staffNotes) + '</p>' : '') +
             (x.ext && g[0] === 'efc' ? '<p class="note">Extension: in EFC, change the date billing restarts to ' + esc(x.end) + '.</p>' : '') +
             '<div class="chips" style="margin-top:8px">' + (g[0] === 'waiting' ? '<button type="button" class="chip" data-go3="approvals">Open Approvals</button>' : '') +
