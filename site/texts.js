@@ -65,7 +65,7 @@
     var items = (S.th.msgs || []).map(function (m) { return { k: 'm', at: m.at, m: m }; }).concat((S.th.notes || []).map(function (n) { return { k: 'n', at: n.at, n: n }; })).sort(function (a, b) { return new Date(a.at) - new Date(b.at); });
     var last = '', body = items.map(function (x) { var d = dayLabel(x.at), h = d !== last ? '<div class="tx-day">' + esc(d) + '</div>' : ''; last = d;
       if (x.k === 'n') return h + '<div class="tx-note"><b>Team note</b> · ' + esc(x.n.by_name) + ' · ' + clock(x.at) + '<br>' + esc(x.n.text) + '</div>';
-      var m = x.m, cls = m.dir === 'in' ? 'in' : 'out' + (m.auto ? ' auto' : ''), who = m.dir === 'in' ? '' : (m.auto ? 'Automatic' + (m.source ? ' (' + esc(m.source) + ')' : '') : esc(m.by_name || 'AMA'));
+      var m = x.m, cls = m.dir === 'in' ? 'in' : 'out' + (m.auto ? ' auto' : ''), who = m.dir === 'in' ? '' : (m.auto ? (/bulk|campaign/i.test(m.source) ? 'Bulk text' : /workflow|automation|trigger/i.test(m.source) ? 'Automatic (GHL workflow)' + (m.by_name ? ' · ' + esc(m.by_name) : '') : 'Automatic (AMA system)') : esc(m.by_name || 'AMA'));
       var files = Array.isArray(m.files) ? m.files.map(function (u) { return '<br><a href="' + esc(u) + '" target="_blank" rel="noopener" style="color:inherit">Picture or file</a>'; }).join('') : '';
       return h + '<div class="tx-b ' + cls + '">' + esc(m.body) + files + '<div class="tx-meta">' + clock(m.at) + (who ? ' · ' + who : '') + (m.status && /fail|undeliver/i.test(m.status) ? ' · not delivered' : '') + '</div></div>'; }).join('');
     var mine = t.handler && String(t.handler).split(' ')[0].toLowerCase() === me.toLowerCase();

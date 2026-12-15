@@ -50,7 +50,7 @@ async function readConv(id: string, full: boolean, U: Record<string, string>) {
       const t = s(m.messageType || m.type); if (!/SMS|MMS|^1$|^2$/i.test(t) || /EMAIL|CALL|ACTIVITY/i.test(t)) continue; // texts only
       const dir = /in/i.test(s(m.direction)) ? "in" : "out", src = s(m.source), uid = s(m.userId);
       rows.push({ id: s(m.id), conv_id: id, contact_id: s(m.contactId), dir, body: s(m.body), at: new Date(s(m.dateAdded) || Date.now()), status: s(m.status), source: src,
-        auto: dir === "out" && (AUTO_SRC.test(src) || (!uid && src !== "app")), user_id: uid, by_name: uid ? (U[uid] ?? "") : "",
+        auto: dir === "out" && (AUTO_SRC.test(src) || !uid), user_id: uid, by_name: uid ? (U[uid] ?? "") : "",
         files: Array.isArray(m.attachments) && (m.attachments as unknown[]).length ? JSON.stringify(m.attachments) : null });
     }
     let known = 0;
@@ -73,13 +73,16 @@ async function readConv(id: string, full: boolean, U: Record<string, string>) {
 }
 
 /** From the 2-minute timer. New conversations first, then the history import a few hundred at a time, for up to ~100 seconds. */
+/** 15 Dec 2026: texts with no GHL user are AMA's own system texts (the hub's and AMA OS's automatic ones), once. */
+async function fixAuto() { if (await lget("sms_autofix1")) return; await sql`update ama_os.sms_messages set auto = true where dir = 'out' and user_id = '' and source <> 'amaos' and not auto`;
+  await sql`update ama_os.sms_threads t set last_auto = m.auto from (select distinct on (conv_id) conv_id, auto from ama_os.sms_messages order by conv_id, at desc) m where m.conv_id = t.id and t.last_auto <> m.auto`; await lput("sms_autofix1", { at: Date.now() }); }
 export async function textsSync() {
   const T0 = Date.now(), left = () => 100000 - (Date.now() - T0);
   if ((await sql`select 1 from ama_os.cache where key = 'sms_lock' and at > now() - interval '3 minutes'`).length) return { ok: true, busy: true };
   await lput("sms_lock", {});
   const out: Row = { convs: 0, read: 0, texts: 0 };
   try {
-    const U = await users();
+    const U = await users(); await fixAuto();
     // 1. the newest conversations, until one that hasn't changed
     const head = Number((await lget("sms_head"))?.at ?? 0); let after: number | undefined, top = 0;
     for (let p = 0; p < 5 && left() > 60000; p++) {
@@ -95,8 +98,8 @@ export async function textsSync() {
       await lput("sms_hist", H); }
     // 3. texts for the conversations that changed (newest first), then the ones never read
     const todo = await sql`select id, full_done from ama_os.sms_threads where synced_at is null or conv_at > synced_at order by full_done desc, conv_at desc nulls last limit 400`;
-    for (let i = 0; i < todo.length && left() > 8000; i += 6) {
-      const r = await Promise.all(todo.slice(i, i + 6).map((t) => readConv(s(t.id), !t.full_done, U).catch((e) => { console.log("texts read " + String(e).slice(0, 120)); return -1; })));
+    for (let i = 0; i < todo.length && left() > 8000; i += 10) {
+      const r = await Promise.all(todo.slice(i, i + 10).map((t) => readConv(s(t.id), !t.full_done, U).catch((e) => { console.log("texts read " + String(e).slice(0, 120)); return -1; })));
       out.read = Number(out.read) + r.filter((x) => x >= 0).length; out.texts = Number(out.texts) + r.filter((x) => x > 0).reduce((a, b) => a + b, 0);
     }
     out.left = Number((await sql`select count(*)::int n from ama_os.sms_threads where synced_at is null or conv_at > synced_at`)[0]?.n) || 0;
