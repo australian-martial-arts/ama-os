@@ -6,4 +6,11 @@ const m = await sql`select to_char(at at time zone 'Australia/Sydney','HH24:MI')
 for (const x of m) console.log("MYDAY " + x.t + " " + x.ms + "ms " + x.who);
 const tr = await sql`select to_char(at at time zone 'Australia/Sydney','HH24:MI') t, ms, who from ama_os.slow_log where tag = 'myday trace' order by at desc limit 8`;
 for (const x of tr) console.log("TRACE " + x.t + " " + x.ms + "ms " + x.who);
+try { const B = await import("../supabase/functions/_shared/bbcgen.ts"); const st = await B.bbcStatus(); const by: Record<string, number[]> = {};
+  const S = await sql`select key, data->>'st' st from ama_os.cache where key like 'bbcg:%'`; const m = new Map(S.map((x) => [String(x.key).slice(5), String(x.st)]));
+  for (const it of B.bbcItems()) { const p = String(it.programme); by[p] = by[p] ?? [0, 0, 0]; by[p][0]++; if (m.get(it.key) === "done") by[p][1]++; if (m.get(it.key) === "run") by[p][2]++; }
+  console.log("BBC total " + st.total + " done " + st.done + " running " + st.running.length + " errors " + Object.keys(st.errors).length + " " + JSON.stringify(Object.values(st.errors)).slice(0, 200));
+  for (const [p, v] of Object.entries(by)) console.log("BBC " + p + ": " + v[1] + "/" + v[0] + " done, " + v[2] + " being written");
+  const l = await sql`select count(*)::int n from ama_os.cache where key like 'bbclay:%'`; console.log("BBC designed pages " + l[0].n);
+} catch (e) { console.log("BBC check " + String(e).slice(0, 200)); }
 Deno.exit(0);
