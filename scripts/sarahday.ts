@@ -8,7 +8,8 @@ const tr = await sql`select to_char(at at time zone 'Australia/Sydney','HH24:MI'
 for (const x of tr) console.log("TRACE " + x.t + " " + x.ms + "ms " + x.who);
 try { const B = await import("../supabase/functions/_shared/bbcgen.ts"); const st = await B.bbcStatus(); const by: Record<string, number[]> = {};
   const S = await sql`select key, data->>'st' st from ama_os.cache where key like 'bbcg:%'`; const m = new Map(S.map((x) => [String(x.key).slice(5), String(x.st)]));
-  for (const it of B.bbcItems()) { const p = String(it.programme); by[p] = by[p] ?? [0, 0, 0]; by[p][0]++; if (m.get(it.key) === "done") by[p][1]++; if (m.get(it.key) === "run") by[p][2]++; }
+  for (const it of B.bbcItems()) { const p = String(it.programme); by[p] = by[p] ?? [0, 0, 0]; by[p][0]++; if (m.get(it.key) === "done") by[p][1]++; if (m.get(it.key) === "run" || m.get(it.key) === "batch") by[p][2]++; }
+  const nb = await sql`select count(*)::int n, count(distinct data->>'batch')::int b from ama_os.cache where key like 'bbcg:%' and data->>'st' = 'batch'`; console.log("BBC with the batch service " + nb[0].n + " pieces in " + nb[0].b + " batch(es)");
   console.log("BBC errkeys " + Object.keys(st.errors).join(","));
   const cj = await sql`select key, at from ama_os.cache where key in ('coursejobs_at','bgjobs_at','bbcspecver')`; for (const x of cj) console.log("BBC " + x.key + " " + new Date(String(x.at)).toLocaleTimeString("en-AU", { timeZone: "Australia/Sydney" }));
   const sz = await sql`select programme, max(length(body)) mx, round(avg(length(body))) av from ama_os.instr_course where source = 'bbcgen' group by 1`; for (const x of sz) console.log("BBC size " + x.programme + " max " + x.mx + " avg " + x.av);
