@@ -4240,28 +4240,41 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
           hubAct({ kind: 'shifts', act: 'withdraw', id: c.dataset.id }).then(function (r) { if (r && r.ok) c.style.opacity = '.4'; else { b.disabled = false; alert((r && r.error) || 'Not saved.'); } }); }; });
       });
     }
-    /* Book a trial (preview on Mark's login): the hub books it in GHL and sends its usual confirmation, exactly as in the hub. */
-    var BK = { opts: null, loc: 'Marrickville', cal: '', slots: null, slot: null, kids: 1 };
-    window.AMAOS_BOOK = function (pre) { BK.pre = pre || null; BK.rebookOf = ''; BK.rebookWho = ''; if (pre && pre.loc && /^(Marrickville|Sydenham|Concord|Auburn|Sylvania)$/.test(pre.loc)) { BK.loc = pre.loc; BK.cal = ''; BK.slots = null; BK.slot = null; } ['bkFirst', 'bkLast', 'bkPhone', 'bkEmail', 'bkK1', 'bkWhy'].forEach(function (k) { var e = $(k); if (e) e.value = ''; }); osOpen('book'); }; // 10 Dec 2026: Email → Book a trial, filled in
+    /* Book a trial (preview on Mark's login). AMA OS books it in GHL (contact, appointment, note) and GHL sends the family its
+       usual confirmation. 15 Dec 2026 (Tate: "fix it"): the hub's full fact find, up to 4 students each in their own class and time,
+       all six weeks of times, and "Book anyway" when the family already has a trial. */
+    var BK = { opts: null, loc: 'Marrickville', st: null, kids: 1, slotsBy: {}, more: {} };
+    var BK_LOCS = ['Marrickville', 'Concord', 'Sydenham', 'Auburn', 'Sylvania'];
+    var BK_F = ['bkFirst', 'bkLast', 'bkPhone', 'bkEmail', 'bkK1', 'bkD1', 'bkK2', 'bkD2', 'bkK3', 'bkD3', 'bkK4', 'bkD4', 'bkWhy', 'bkWc',
+      'bkWhyNow', 'bkScore', 'bkTf', 'bkDm', 'bkDmAt', 'bkExp', 'bkDays', 'bkHeard', 'bkRef', 'bkKnow', 'bkMem1', 'bkMem2', 'bkPromo', 'bkRec'];
+    var BK_CH = {
+      bkScore: ['10', '9', '8', '7', '6', '5', '4', '3', '2', '1'],
+      bkTf: ['4 weeks', '8 weeks', '3 months', '6 months', '12 months', 'No fixed timeframe'],
+      bkDmAt: ['Yes', 'No', 'Not sure'],
+      bkExp: ['No, first time', 'Yes, another style or club', 'Yes, trained at AMA before'],
+      bkHeard: ['Google search', 'Google Maps', 'Facebook or Instagram', 'Friend or family', 'A current member', 'Walked or drove past', 'School or community event', 'Birthday party', 'Other'],
+      bkMem1: ['1 Per Week', 'Kickstarter', 'Gold', 'Unlimited'], bkMem2: ['1 Per Week', 'Kickstarter', 'Gold', 'Unlimited'],
+      bkPromo: ['No promotion - normal pricing', 'Registration Week', 'Birthday Party', 'Event / Special Offer', 'School Promo Offer Free Uniform', 'Referral $50 off']
+    };
+    function bkReset(kids) { BK.st = null; BK.slotsBy = {}; BK.kids = kids || 1; BK.more = {}; BK.dup = false; BK_F.forEach(function (k) { var e = $(k); if (e) e.value = ''; }); }
+    window.AMAOS_BOOK = function (pre) { bkReset(1); BK.pre = pre || null; BK.rebookOf = ''; BK.rebookWho = ''; if (pre && pre.loc && BK_LOCS.indexOf(pre.loc) >= 0) BK.loc = pre.loc; if (pre && pre.bkK2) BK.kids = 2; osOpen('book'); if (CUR === 'book' && BK.opts) drawBook(); }; // 10 Dec 2026: Email → Book a trial, filled in
     /* 11 Dec 2026 (Tate: "rebook trial doesn't work"): Rebook opens Book a trial filled in from the earlier trial's GHL contact, and the
        booking is sent with rebookOf so the earlier trial shows as Rebooked (as in the hub). Used by the trial Actions button and the
        hub-style #book/e/<event id> links inside the hub screens. */
     /* 15 Dec 2026 (Tate): Book, filled in from a family already in GHL (Promotions: Book a session) */
     window.AMAOS_BOOKFOR = function (x) { x = x || {};
-      BK.rebookOf = ''; BK.rebookWho = ''; BK.cal = ''; BK.slots = null; BK.slot = null; BK.kids = x.kid2 ? 2 : 1;
-      if (x.loc && /^(Marrickville|Sydenham|Concord|Auburn|Sylvania)$/.test(x.loc)) BK.loc = x.loc;
-      ['bkFirst', 'bkLast', 'bkPhone', 'bkEmail', 'bkK1', 'bkD1', 'bkK2', 'bkD2', 'bkWhy'].forEach(function (k) { var e = $(k); if (e) e.value = ''; });
+      bkReset(x.kid2 ? 2 : 1); BK.rebookOf = ''; BK.rebookWho = '';
+      if (x.loc && BK_LOCS.indexOf(x.loc) >= 0) BK.loc = x.loc;
       var nm = String(x.first || '').trim().split(/\s+/); BK.pre = { bkFirst: nm[0] || '', bkLast: nm.slice(1).join(' '), bkPhone: x.phone || '', bkEmail: x.email || '', bkK1: x.kid || '', bkK2: x.kid2 || '' };
       osOpen('book'); if (CUR === 'book' && BK.opts) drawBook(); };
     window.AMAOS_REBOOK = function (eventId, loc) {
       eventId = String(eventId || ''); if (!eventId) return osOpen('book');
-      BK.rebookOf = eventId; BK.rebookWho = ''; BK.kids = 1; BK.cal = ''; BK.slots = null; BK.slot = null;
-      if (loc && /^(Marrickville|Sydenham|Concord|Auburn|Sylvania)$/.test(loc)) BK.loc = loc;
-      ['bkFirst', 'bkLast', 'bkPhone', 'bkEmail', 'bkK1', 'bkD1', 'bkK2', 'bkD2', 'bkWhy'].forEach(function (k) { var e = $(k); if (e) e.value = ''; });
+      bkReset(1); BK.rebookOf = eventId; BK.rebookWho = '';
+      if (loc && BK_LOCS.indexOf(loc) >= 0) BK.loc = loc;
       BK.pre = null; BK.loadingPre = true; osOpen('book');
       hubAct({ kind: 'trialopts', eventId: eventId }).then(function (j) { BK.loadingPre = false; if (BK.rebookOf !== eventId) return;
         var p = j && j.pre; if (p) { BK.pre = { bkFirst: p.first, bkLast: p.last, bkPhone: p.phone, bkEmail: p.email, bkK1: p.kid1, bkK2: p.kid2, bkWhy: p.why, bkWc: p.whyCat }; BK.rebookWho = p.kid1 || p.first || ''; if (p.kid2) BK.kids = 2; }
-        if (CUR === 'book' && BK.opts) { ['bkFirst', 'bkLast', 'bkPhone', 'bkEmail', 'bkK1', 'bkK2', 'bkWhy'].forEach(function (k) { var e = $(k); if (e) e.value = ''; }); drawBook(); } }, function () { BK.loadingPre = false; if (CUR === 'book' && BK.opts) drawBook(); });
+        if (CUR === 'book' && BK.opts) { bkReset(BK.kids); drawBook(); } }, function () { BK.loadingPre = false; if (CUR === 'book' && BK.opts) drawBook(); });
     };
     function loadBook() {
       var el = $('tabBook');
@@ -4271,43 +4284,93 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
       drawBook();
     }
     function bkVal(id) { var e = $(id); return e ? e.value.trim() : ''; }
+    function bkSt(i) { if (!BK.st) BK.st = []; while (BK.st.length <= i) BK.st.push({ cal: '', slot: null }); return BK.st[i]; }
+    function bkSlots(cal) { // times for one class, kept per class so a second student in the same class needs no second fetch
+      if (!cal || BK.slotsBy[cal]) return;
+      BK.slotsBy[cal] = 'loading';
+      hubAct({ kind: 'trialslots', calendarId: cal }).then(function (j) { BK.slotsBy[cal] = j && j.ok ? (j.days || []) : []; if (CUR === 'book') drawBook(); },
+        function () { delete BK.slotsBy[cal]; if (CUR === 'book') drawBook(); });
+    }
     function drawBook() {
-      var el = $('tabBook'), O = BK.opts, keep = {}; ['bkFirst', 'bkLast', 'bkPhone', 'bkEmail', 'bkK1', 'bkD1', 'bkK2', 'bkD2', 'bkWhy', 'bkWc'].forEach(function (k) { keep[k] = bkVal(k) || (BK.pre && BK.pre[k]) || ''; }); BK.pre = null;
+      var el = $('tabBook'), O = BK.opts, keep = {}; BK_F.forEach(function (k) { keep[k] = bkVal(k) || (BK.pre && BK.pre[k]) || ''; }); BK.pre = null;
       var cals = (O.cals || []).filter(function (c) { return c.loc === BK.loc; });
-      var inp = function (id, lab, type, ph) { return '<div><label for="' + id + '">' + lab + '</label><input id="' + id + '" type="' + (type || 'text') + '" placeholder="' + (ph || '') + '" value="' + esc(keep[id] || '') + '"></div>'; };
-      var h = '<h2 class="sec">Book a trial</h2><p class="note">Booked in GHL by the hub, with the hub\'s usual confirmation text to the family.</p>' +
+      var inp = function (id, lab, type, ph) { return '<div><label for="' + id + '">' + lab + '</label><input id="' + id + '" type="' + (type || 'text') + '" placeholder="' + esc(ph || '') + '" value="' + esc(keep[id] || '') + '"></div>'; };
+      var sel = function (id, lab, list) { return '<div><label for="' + id + '">' + lab + '</label><select id="' + id + '"><option value="">Choose…</option>' + list.map(function (v) { return '<option' + (keep[id] === v ? ' selected' : '') + '>' + esc(v) + '</option>'; }).join('') + '</select></div>'; };
+      var stud = function (i) {
+        var s = bkSt(i), n = i + 1, days = s.cal ? BK.slotsBy[s.cal] : null, all = BK.more[i];
+        var h = '<div class="bkst"' + (i ? ' style="border-top:1px solid var(--line);margin-top:14px;padding-top:4px"' : '') + '>' +
+          '<div class="g2">' + inp('bkK' + n, BK.kids > 1 ? 'Student ' + n : 'Student name') + inp('bkD' + n, 'Date of birth', 'date') + '</div>' +
+          '<label>Class' + (BK.kids > 1 ? ' for student ' + n : '') + '</label><div class="chips">' + (cals.length ? cals.map(function (c) { return '<button type="button" class="chip" data-bc="' + i + '|' + esc(c.id) + '" aria-pressed="' + (c.id === s.cal) + '">' + esc(c.cls) + '</button>'; }).join('') : '<span class="note">No trial classes at this school.</span>') + '</div>';
+        if (s.cal) {
+          h += '<label>Day and time</label>';
+          if (!days || days === 'loading') h += '<p class="note">Loading times…</p>';
+          else if (!days.length) h += '<p class="note">No free times in the next six weeks.</p>';
+          else {
+            var show = all ? days : days.slice(0, 7);
+            h += show.map(function (d) { return '<div class="tsum" style="margin:8px 0 4px">' + esc(d.label) + '</div><div class="chips">' + d.slots.map(function (x) { return '<button type="button" class="chip" data-bs="' + i + '|' + esc(x.iso) + '|' + esc(x.cal) + '" aria-pressed="' + (s.slot && s.slot.iso === x.iso && s.slot.cal === x.cal) + '">' + esc(x.t) + '</button>'; }).join('') + '</div>'; }).join('');
+            if (!all && days.length > show.length) h += '<button type="button" class="link" data-bm="' + i + '" style="margin-top:6px">Show later days (' + (days.length - show.length) + ' more, up to six weeks)</button>';
+            if (s.slot && !show.some(function (d) { return d.slots.some(function (x) { return x.iso === s.slot.iso; }); })) h += '<p class="note">Chosen: ' + esc(new Date(s.slot.iso).toLocaleString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })) + '</p>';
+          }
+        }
+        return h + '</div>';
+      };
+      var studs = ''; for (var i = 0; i < BK.kids; i++) studs += stud(i);
+      var h = '<h2 class="sec">Book a trial</h2><p class="note">Booked in GHL by AMA OS. GHL sends the family its usual confirmation and reminders.</p>' +
         (BK.rebookOf ? '<div class="box" style="margin-bottom:10px;border-color:var(--warn-line);background:var(--warn-bg)"><b>Rebooking' + (BK.rebookWho ? ' ' + esc(BK.rebookWho) : '') + '.</b> ' + (BK.loadingPre ? 'Getting their details from GHL…' : 'Their details are filled in. Pick the class and time; their earlier trial will show as Rebooked.') + ' <button type="button" class="link" id="bkNoRb">Book someone new instead</button></div>' : '') +
         '<div class="box bkf">' +
         '<div class="g2">' + inp('bkFirst', 'Parent first name') + inp('bkLast', 'Parent last name') + '</div><div class="g2">' + inp('bkPhone', 'Mobile', 'tel', '04xx xxx xxx') + inp('bkEmail', 'Email', 'email') + '</div>' +
-        '<div class="g2">' + inp('bkK1', 'Student name') + inp('bkD1', 'Date of birth', 'date') + '</div>' +
-        (BK.kids > 1 ? '<div class="g2">' + inp('bkK2', 'Second student') + inp('bkD2', 'Date of birth', 'date') + '</div>' : '<button type="button" class="link" id="bkAdd">+ Add a second student (same class and time)</button>') +
-        '<label>School</label><div class="chips">' + ['Marrickville', 'Concord', 'Sydenham', 'Auburn', 'Sylvania'].map(function (l) { return '<button type="button" class="chip" data-bl="' + l + '" aria-pressed="' + (l === BK.loc) + '">' + l + '</button>'; }).join('') + '</div>' +
-        '<label>Class</label><div class="chips">' + (cals.length ? cals.map(function (c) { return '<button type="button" class="chip" data-bc="' + esc(c.id) + '" aria-pressed="' + (c.id === BK.cal) + '">' + esc(c.cls) + '</button>'; }).join('') : '<span class="note">No trial classes at this school.</span>') + '</div>' +
-        (BK.cal ? '<label>Day and time</label><div id="bkSlots">' + (BK.slots ? (BK.slots.length ? BK.slots.slice(0, 14).map(function (d) { return '<div class="tsum" style="margin:8px 0 4px">' + esc(d.label) + '</div><div class="chips">' + d.slots.map(function (x) { return '<button type="button" class="chip" data-bs="' + esc(x.iso) + '|' + esc(x.cal) + '" aria-pressed="' + (BK.slot && BK.slot.iso === x.iso && BK.slot.cal === x.cal) + '">' + esc(x.t) + '</button>'; }).join('') + '</div>'; }).join('') : '<p class="note">No free times in the next six weeks.</p>') : '<p class="note">Loading times…</p>') + '</div>' : '') +
-        '<label for="bkWc">Why are they looking at martial arts?</label><select id="bkWc"><option value="">Choose…</option>' + (O.why || []).map(function (w) { var v = typeof w === 'string' ? w : (w.value || w.name || ''); return '<option' + (keep.bkWc === v ? ' selected' : '') + '>' + esc(v) + '</option>'; }).join('') + '</select>' +
-        inp('bkWhy', 'In their words (optional)') +
-        '<button type="button" class="btn" id="bkGo" style="margin-top:14px">Book the trial</button><p class="tmsg note" id="bkMsg"></p></div>';
+        '<label>School</label><div class="chips">' + BK_LOCS.map(function (l) { return '<button type="button" class="chip" data-bl="' + l + '" aria-pressed="' + (l === BK.loc) + '">' + l + '</button>'; }).join('') + '</div>' +
+        '<label for="bkKids">How many students?</label><select id="bkKids" style="max-width:120px">' + [1, 2, 3, 4].map(function (n) { return '<option' + (n === BK.kids ? ' selected' : '') + '>' + n + '</option>'; }).join('') + '</select>' +
+        studs +
+        '<h3 class="tsum" style="margin:18px 0 2px">Fact find</h3>' +
+        '<div class="g2">' + sel('bkWc', 'Main reason', (O.why || []).map(function (w) { return typeof w === 'string' ? w : (w.value || w.name || ''); })) + sel('bkScore', 'How important is it to them? (10 = very)', BK_CH.bkScore) + '</div>' +
+        '<label for="bkWhy">Why: in their words</label><textarea id="bkWhy" rows="2">' + esc(keep.bkWhy) + '</textarea>' +
+        '<label for="bkWhyNow">Why now: what has happened that made them look now?</label><textarea id="bkWhyNow" rows="2">' + esc(keep.bkWhyNow) + '</textarea>' +
+        '<div class="g2">' + sel('bkTf', 'When do they want to see results?', BK_CH.bkTf) + sel('bkExp', 'Trained before?', BK_CH.bkExp) + '</div>' +
+        '<div class="g2">' + inp('bkDm', 'Who decides about joining?') + sel('bkDmAt', 'Will they be at the trial?', BK_CH.bkDmAt) + '</div>' +
+        '<div class="g2">' + inp('bkDays', 'Days and times that suit them') + sel('bkHeard', 'How did they hear about us?', BK_CH.bkHeard) + '</div>' +
+        '<div class="g2">' + inp('bkRef', 'Referred by (name)') + inp('bkKnow', 'Anything the instructor should know', 'text', 'medical, shy, learning needs') + '</div>' +
+        '<details style="margin-top:12px"' + (keep.bkMem1 || keep.bkMem2 || keep.bkPromo || keep.bkRec ? ' open' : '') + '><summary style="cursor:pointer;font-weight:600">Add a recommendation now (optional)</summary>' +
+          '<div class="g2">' + sel('bkMem1', 'First membership', BK_CH.bkMem1) + sel('bkMem2', 'Second membership', BK_CH.bkMem2) + '</div>' +
+          sel('bkPromo', 'Promotion', BK_CH.bkPromo) +
+          '<label for="bkRec">Notes for the recommendation (staff only)</label><textarea id="bkRec" rows="2">' + esc(keep.bkRec) + '</textarea></details>' +
+        '<button type="button" class="btn" id="bkGo" style="margin-top:14px">Book the trial</button><p class="tmsg note" id="bkMsg"></p>' +
+        '<div id="bkDup"></div></div>';
       el.innerHTML = h;
-      if ($('bkAdd')) $('bkAdd').onclick = function () { BK.kids = 2; drawBook(); };
       if ($('bkNoRb')) $('bkNoRb').onclick = function () { BK.rebookOf = ''; BK.rebookWho = ''; drawBook(); };
-      Array.prototype.forEach.call(el.querySelectorAll('[data-bl]'), function (b) { b.onclick = function () { BK.loc = b.dataset.bl; BK.cal = ''; BK.slots = null; BK.slot = null; drawBook(); }; });
-      Array.prototype.forEach.call(el.querySelectorAll('[data-bc]'), function (b) { b.onclick = function () { BK.cal = b.dataset.bc; BK.slots = null; BK.slot = null; drawBook();
-        var want = BK.cal; hubAct({ kind: 'trialslots', calendarId: want }).then(function (j) { if (BK.cal !== want) return; BK.slots = j && j.ok ? j.days || [] : []; drawBook(); }); }; });
-      Array.prototype.forEach.call(el.querySelectorAll('[data-bs]'), function (b) { b.onclick = function () { var p = b.dataset.bs.split('|'); BK.slot = { iso: p[0], cal: p[1] }; drawBook(); }; });
-      $('bkGo').onclick = function () {
-        var m = $('bkMsg'), first = bkVal('bkFirst'), phone = bkVal('bkPhone'), k1 = bkVal('bkK1');
-        if (!first || !phone || !k1) { m.textContent = 'Add the parent\'s first name, mobile and the student\'s name.'; return; }
-        if (!BK.slot) { m.textContent = 'Choose a class and a time.'; return; }
-        var studs = [{ name: k1, dob: bkVal('bkD1'), calendarId: BK.slot.cal, slot: BK.slot.iso }]; if (BK.kids > 1 && bkVal('bkK2')) studs.push({ name: bkVal('bkK2'), dob: bkVal('bkD2'), calendarId: BK.slot.cal, slot: BK.slot.iso });
-        $('bkGo').disabled = true; m.textContent = 'Booking through the hub…';
-        hubAct({ kind: 'trialbook', first: first, last: bkVal('bkLast'), phone: phone, email: bkVal('bkEmail'), students: studs, whyCat: bkVal('bkWc'), why: bkVal('bkWhy'), rebookOf: BK.rebookOf || '' }).then(function (r) {
+      $('bkKids').onchange = function () { BK.kids = parseInt(this.value, 10) || 1; drawBook(); };
+      Array.prototype.forEach.call(el.querySelectorAll('[data-bl]'), function (b) { b.onclick = function () { if (BK.loc === b.dataset.bl) return; BK.loc = b.dataset.bl; BK.st = null; BK.more = {}; drawBook(); }; });
+      Array.prototype.forEach.call(el.querySelectorAll('[data-bc]'), function (b) { b.onclick = function () { var p = b.dataset.bc.split('|'), s = bkSt(+p[0]); if (s.cal === p[1]) return; s.cal = p[1]; s.slot = null; BK.more[+p[0]] = false; bkSlots(s.cal); drawBook(); }; });
+      Array.prototype.forEach.call(el.querySelectorAll('[data-bs]'), function (b) { b.onclick = function () { var p = b.dataset.bs.split('|'); bkSt(+p[0]).slot = { iso: p[1], cal: p[2] }; drawBook(); }; });
+      Array.prototype.forEach.call(el.querySelectorAll('[data-bm]'), function (b) { b.onclick = function () { BK.more[+b.dataset.bm] = true; drawBook(); }; });
+      var send = function (allowDouble) {
+        var m = $('bkMsg'), first = bkVal('bkFirst'), phone = bkVal('bkPhone');
+        if (!first || !phone) { m.textContent = 'Add the parent\'s first name and mobile.'; return; }
+        var studs = [];
+        for (var i = 0; i < BK.kids; i++) { var nm = bkVal('bkK' + (i + 1)), s = bkSt(i);
+          if (!nm) { m.textContent = 'Add the name of student ' + (i + 1) + '.'; return; }
+          if (!s.slot) { m.textContent = 'Choose a class and a time for ' + nm + '.'; return; }
+          studs.push({ name: nm, dob: bkVal('bkD' + (i + 1)), calendarId: s.slot.cal || s.cal, slot: s.slot.iso }); }
+        var ff = { whyNow: bkVal('bkWhyNow'), score: bkVal('bkScore'), tf: bkVal('bkTf'), dm: bkVal('bkDm'), dmAt: bkVal('bkDmAt'), exp: bkVal('bkExp'), days: bkVal('bkDays'),
+          heard: bkVal('bkHeard'), ref: bkVal('bkRef'), know: bkVal('bkKnow'), mem1: bkVal('bkMem1'), mem2: bkVal('bkMem2'), promo: bkVal('bkPromo'), dob1: bkVal('bkD1'), dob2: bkVal('bkD2') };
+        $('bkGo').disabled = true; $('bkDup').innerHTML = ''; m.textContent = 'Booking…';
+        hubAct({ kind: 'trialbook', first: first, last: bkVal('bkLast'), phone: phone, email: bkVal('bkEmail'), kid1: studs[0].name, kid2: studs[1] ? studs[1].name : '', students: studs,
+          whyCat: bkVal('bkWc'), why: bkVal('bkWhy'), recNotes: bkVal('bkRec'), rebookOf: BK.rebookOf || '', allowDouble: !!allowDouble, ff: ff }).then(function (r) {
+          if (r && r.dup && !allowDouble) { $('bkGo').disabled = false; m.textContent = r.error || 'This family already has a trial booked.';
+            $('bkDup').innerHTML = '<button type="button" class="btn" id="bkAnyway" style="width:auto;padding:10px 18px;margin-top:6px">Book anyway (a different child or an extra class)</button>';
+            $('bkAnyway').onclick = function () { send(true); }; return; }
           if (!r || !r.ok) { $('bkGo').disabled = false; m.textContent = (r && r.error) || 'Not booked.'; return; }
-          $('tabBook').innerHTML = '<h2 class="sec">Book a trial</h2><div class="box"><p><b>Booked.</b> ' + esc([r.cls, r.loc, r.when].filter(Boolean).join(' · ')) + '</p>' + (r.warn ? '<p class="msg err">' + esc(r.warn) + '</p>' : '') + '<button type="button" class="btn" id="bkNew" style="width:auto;padding:10px 18px">Book another</button></div>';
-          var wasRb = !!BK.rebookOf; BK.rebookOf = ''; BK.rebookWho = ''; if (wasRb) $('tabBook').querySelector('.box p').insertAdjacentHTML('beforeend', ' Their earlier trial now shows as Rebooked.');
-          BK.cal = ''; BK.slots = null; BK.slot = null; BK.kids = 1; $('bkNew').onclick = function () { drawBook(); };
+          var bs = r.bookings && r.bookings.length ? r.bookings : [{ kids: studs.map(function (x) { return x.name; }).join(' and '), cls: r.cls, loc: r.loc, when: r.when }];
+          var wasRb = !!BK.rebookOf;
+          $('tabBook').innerHTML = '<h2 class="sec">Book a trial</h2><div class="box"><p><b>Booked.</b>' + (wasRb ? ' Their earlier trial now shows as Rebooked.' : '') + '</p><ul style="margin:6px 0 10px 18px;padding:0">' +
+            bs.map(function (b) { return '<li>' + esc([b.kids, b.cls, b.loc, b.when].filter(Boolean).join(' · ')) + '</li>'; }).join('') + '</ul>' +
+            '<p class="note">GHL sends the family its usual confirmation and reminders.</p>' + (r.warn ? '<p class="msg err">' + esc(r.warn) + '</p>' : '') +
+            '<button type="button" class="btn" id="bkNew" style="width:auto;padding:10px 18px">Book another</button></div>';
+          BK.rebookOf = ''; BK.rebookWho = ''; bkReset(1); $('bkNew').onclick = function () { drawBook(); };
           try { sessionStorage.removeItem('amaosDash'); Object.keys(localStorage).forEach(function (k) { if (k.indexOf('amaosDash:') === 0) localStorage.removeItem(k); }); } catch (e) {}
         }).catch(function () { $('bkGo').disabled = false; m.textContent = 'Could not reach AMA OS. Please try again.'; });
       };
+      $('bkGo').onclick = function () { send(false); };
     }
     /* After-trial check (preview on Mark's login): the hub's own check list per school and day; saved by the hub
        (a No-show sends the hub's usual text, once). Instructors only see the schools they're rostered at, as in the hub. */
