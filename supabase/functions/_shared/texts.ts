@@ -50,9 +50,10 @@ async function convPage(after?: number) {
 }
 
 /** Read one conversation's texts from GHL. All of them the first time; after that, only until a text already here. */
-async function readConv(id: string, full: boolean, U: Record<string, string>) {
-  let last = "", pages = 0, added = 0;
+async function readConv(id: string, full: boolean, U: Record<string, string>, until = Infinity) {
+  let last = "", pages = 0, added = 0, cut = false; // until: stop paging at this time (the background pass), and read it again next time
   while (pages < (full ? 40 : 3)) {
+    if (Date.now() > until) { cut = true; break; }
     const j = await ghl("/conversations/" + id + "/messages", { limit: 100, ...(last ? { lastMessageId: last } : {}) });
     const M = (j.messages ?? {}) as Row, list = (Array.isArray(M) ? M : (M.messages ?? [])) as Row[]; pages++;
     if (!list.length) break;
@@ -75,7 +76,7 @@ async function readConv(id: string, full: boolean, U: Record<string, string>) {
   }
   // the thread's summary from its texts
   await sql`update ama_os.sms_threads t set n = x.n, last_at = x.at, last_in = x.dir = 'in', last_body = left(x.body, 300), last_auto = x.auto,
-      synced_at = coalesce(t.conv_at, now()), full_done = true, updated_at = now(), last_channel = x.channel, social_done = t.social_done or ${full},
+      synced_at = coalesce(t.conv_at, now()), full_done = true, updated_at = now(), last_channel = x.channel, social_done = t.social_done or ${full && !cut},
       social = coalesce((select string_agg(distinct c.channel, ',' order by c.channel) from ama_os.sms_messages c where c.conv_id = ${id} and c.channel <> 'sms'), ''),
       fb_in_at = (select max(c.at) from ama_os.sms_messages c where c.conv_id = ${id} and c.channel = 'fb' and c.dir = 'in'),
       ig_in_at = (select max(c.at) from ama_os.sms_messages c where c.conv_id = ${id} and c.channel = 'ig' and c.dir = 'in'),
@@ -83,7 +84,7 @@ async function readConv(id: string, full: boolean, U: Record<string, string>) {
     from (select (select count(*)::int from ama_os.sms_messages where conv_id = ${id}) n, m.at, m.dir, m.body, m.auto, m.channel from ama_os.sms_messages m where m.conv_id = ${id} order by m.at desc limit 1) x
     where t.id = ${id}`;
   await sql`update ama_os.sms_threads set synced_at = coalesce(conv_at, now()), full_done = true where id = ${id} and synced_at is null`; // no texts (email-only or calls)
-  if (full) await sql`update ama_os.sms_threads set social_done = true where id = ${id} and not social_done`;
+  if (full && !cut) await sql`update ama_os.sms_threads set social_done = true where id = ${id} and not social_done`;
   return added;
 }
 
@@ -118,9 +119,10 @@ export async function textsSync() {
       out.read = Number(out.read) + r.filter((x) => x >= 0).length; out.texts = Number(out.texts) + r.filter((x) => x > 0).reduce((a, b) => a + b, 0);
     }
     // 4. 15 Dec 2026: read every conversation once more for its older Facebook and Instagram messages (newest first)
-    if (left() > 20000) { const back = await sql`select id from ama_os.sms_threads where not social_done order by conv_at desc nulls last limit 400`; out.social = 0;
-      for (let i = 0; i < back.length && left() > 15000; i += 10) {
-        await Promise.all(back.slice(i, i + 10).map((t) => readConv(s(t.id), true, U).catch(async (e) => { console.log("texts social " + String(e).slice(0, 120));
+    // (15 Dec 2026: each read stops paging at T0 + 70 s, so the run always ends well inside the function's time limit and writes sms_sync)
+    if (left() > 40000) { const back = await sql`select id from ama_os.sms_threads where not social_done order by conv_at desc nulls last limit 300`; out.social = 0;
+      for (let i = 0; i < back.length && left() > 35000; i += 10) {
+        await Promise.all(back.slice(i, i + 10).map((t) => readConv(s(t.id), true, U, T0 + 70000).catch(async (e) => { console.log("texts social " + String(e).slice(0, 120));
           await sql`update ama_os.sms_threads set social_done = true where id = ${s(t.id)}`; }))); // a conversation GHL won't give is not tried again and again
         out.social = Number(out.social) + Math.min(10, back.length - i);
       } }
