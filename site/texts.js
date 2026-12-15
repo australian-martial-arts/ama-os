@@ -30,7 +30,7 @@
   function av(name, sz) { var p = String(name || '?').trim().split(/\s+/), t = ((p[0] || '?')[0] + ((p[1] || '')[0] || '')).toUpperCase().replace(/[^A-Z0-9?]/g, '') || '#';
     return '<span class="tx-av" style="--h:' + hue(name) + (sz ? ';width:' + sz + 'px;height:' + sz + 'px;font-size:' + Math.round(sz * 0.38) + 'px' : '') + '">' + esc(t) + '</span>'; }
   function first(n) { return String(n || '').trim().split(/\s+/)[0] || ''; }
-  function me() { return String(window.AMAOS_ME_NAME || '').split(' ')[0].toLowerCase(); }
+  function me() { var m = typeof window.AMAOS_ME === 'function' ? window.AMAOS_ME() : null; return String((m && m.name) || window.AMAOS_ME_NAME || '').split(' ')[0].toLowerCase(); }
   function css() { if (document.getElementById('txCss')) return; var st = document.createElement('style'); st.id = 'txCss'; st.textContent =
     '.tx{--blue:#1a73e8;--me:#1f5fae;--auto:#6b7685;display:grid;grid-template-columns:200px minmax(280px,360px) 1fr 290px;height:calc(100vh - 120px);min-height:520px;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--panel)}' +
     '.tx.noside{grid-template-columns:200px minmax(280px,360px) 1fr}.tx.noside .tx-side{display:none}' +
@@ -91,15 +91,16 @@
     '@container (max-width:640px){.tx,.tx.sideon,.tx.noside{grid-template-columns:1fr;height:calc(100vh - 100px)}.tx.op .tx-lc{display:none}.tx:not(.op) .tx-th{display:none}.tx-bk{display:inline-flex}.tx-b{max-width:84%}.tx-hd .hide-s{display:none}.tx.drawer .tx-side{width:100%}}';
     document.head.appendChild(st); }
 
+  function boxes() { return BOXES.filter(function (b) { return b[0] !== 'staff' || /^(mark|tate)$/.test(me()); }); }
   function cnt(b) { var C = S.counts || {}; return { open: C.open, unread: C.unread, waiting: C.waiting, mine: C.mine, staff: C.staff }[b]; }
   function draw() {
     css(); var el = S.el; if (!el) return; var C = S.counts || {};
-    var nav = '<nav class="tx-nav" aria-label="Text boxes"><h2>Texts</h2>' + BOXES.map(function (b) { var n = cnt(b[0]);
+    var nav = '<nav class="tx-nav" aria-label="Text boxes"><h2>Texts</h2>' + boxes().map(function (b) { var n = cnt(b[0]);
       return '<button type="button" class="tx-nb" data-box="' + b[0] + '" aria-current="' + (!S.q && S.box === b[0]) + '">' + IC[b[0]] + '<span>' + b[1] + (b[0] === 'waiting' && C.waiting ? '<span class="s2">' + (C.waiting_read || 0) + ' already read</span>' : '') + '</span>' + (n ? '<span class="c">' + n + '</span>' : '') + '</button>'; }).join('') +
       '<div class="tx-sync">' + syncLine() + '</div></nav>';
     var bx = BOXES.filter(function (b) { return b[0] === S.box; })[0] || BOXES[0];
     var lc = '<section class="tx-lc"><div class="tx-srch">' + IC.search + '<input id="txQ" type="search" placeholder="Search name, mobile or words" value="' + esc(S.q) + '" aria-label="Search texts"></div>' +
-      '<div class="tx-mchips">' + BOXES.map(function (b) { var n = cnt(b[0]); return '<button type="button" data-box="' + b[0] + '" aria-pressed="' + (!S.q && S.box === b[0]) + '">' + b[1] + (n ? ' ' + n : '') + '</button>'; }).join('') + '</div>' +
+      '<div class="tx-mchips">' + boxes().map(function (b) { var n = cnt(b[0]); return '<button type="button" data-box="' + b[0] + '" aria-pressed="' + (!S.q && S.box === b[0]) + '">' + b[1] + (n ? ' ' + n : '') + '</button>'; }).join('') + '</div>' +
       '<div class="tx-bh"><b>' + esc(S.q ? 'Search results' : bx[1]) + '</b>' + (S.q ? '' : S.box === 'waiting' ? 'the family texted last' : S.box === 'done' ? 'recently done first' : 'newest first') + '</div>' +
       '<div class="tx-list" id="txList">' + (S.rows.length ? S.rows.map(row).join('') + (S.more ? '<div class="tx-empty"><button type="button" class="tx-ib" id="txMore">Show more</button></div>' : '') :
         '<div class="tx-empty">' + (S.busy ? 'Loading…' : S.q ? 'No texts match “' + esc(S.q) + '”.' : S.box === 'waiting' ? 'Nothing waiting for a reply.' : S.box === 'unread' ? 'All read.' : 'Nothing here.') + '</div>') + '</div></section>';

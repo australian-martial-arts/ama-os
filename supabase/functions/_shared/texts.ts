@@ -11,7 +11,7 @@ const s = (v: unknown) => String(v ?? "");
 const fname = (n: string) => n.trim().split(/\s+/)[0] || "";
 const LOC = "mJHWOMMUzCTf7U6UVESA", BASE = "https://services.leadconnectorhq.com";
 const AUTO_SRC = /workflow|campaign|bulk|automation|trigger|drip|sequence/i;
-export const TEXT_PREVIEW = ["mark", "tate"]; // replies from AMA OS: Mark and Tate first (Mark's OK opens it to staff)
+export const TEXT_PREVIEW = ["mark", "tate"]; // 15 Dec 2026: Mark OK'd Texts for the Email staff; the Staff box (alerts about other staff) stays Mark and Tate
 
 // ---------- sync ----------
 async function lput(k: string, v: unknown) { await sql`insert into ama_os.cache (key, data, at) values (${k}, ${sql.json(v as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`; }
@@ -132,7 +132,7 @@ async function familyByMobile(phone: string) {
     need: need.slice(0, 6), recent: ((f.events as Row[]) || []).slice(0, 5).map((x) => ({ when: s(x.when), area: s(x.area), text: s(x.text).slice(0, 160) })) };
 }
 export async function textsApi(me: { name: string; first: string }, b: Row) {
-  const op = s(b.op || "list"), first = me.first.toLowerCase(), canSend = TEXT_PREVIEW.includes(first);
+  const op = s(b.op || "list"), first = me.first.toLowerCase(), canSend = true, seeStaff = TEXT_PREVIEW.includes(first); // everyone who can open Texts can reply (Mark, 15 Dec 2026)
   if (op === "list") { // every box newest first (Quo, Front, Messages)
     const box = s(b.box || "open"), q = s(b.q).trim(), lim = Math.min(100, Number(b.limit) || 50), off = Math.max(0, Number(b.offset) || 0);
     const like = "%" + q.toLowerCase() + "%", digits = q.replace(/\D/g, "");
@@ -143,9 +143,9 @@ export async function textsApi(me: { name: string; first: string }, b: Row) {
       : box === "done" ? sql`n > 0 and status = 'done'`
       : box === "staff" ? sql`n > 0 and ${STAFF}`
       : box === "all" ? sql`n > 0` : sql`n > 0 and status = 'open'`;
-    const W2 = box === "staff" || q ? W : sql`${W} and not ${STAFF}`; // staff conversations (alerts to staff) have their own box
+    const W2 = (box === "staff" || q) && seeStaff ? W : sql`${W} and not ${STAFF}`; // staff conversations (alerts to staff) have their own box
     const rows = await sql`select ${SEL} from ama_os.sms_threads where ${W2} order by ${box === "done" && !q ? sql`done_at desc nulls last` : sql`last_at desc nulls last`} limit ${lim} offset ${off}`;
-    const c = (await sql`select count(*) filter (where n > 0 and ${STAFF})::int staff, count(*) filter (where n > 0 and status = 'open' and not ${STAFF})::int open, count(*) filter (where n > 0 and status = 'open' and last_in and not ${STAFF})::int waiting,
+    const c = (await sql`select (case when ${seeStaff} then count(*) filter (where n > 0 and ${STAFF}) else 0 end)::int staff, count(*) filter (where n > 0 and status = 'open' and not ${STAFF})::int open, count(*) filter (where n > 0 and status = 'open' and last_in and not ${STAFF})::int waiting,
       count(*) filter (where n > 0 and status = 'open' and last_in and not ${UNREAD} and not ${STAFF})::int waiting_read, count(*) filter (where n > 0 and ${UNREAD} and not ${STAFF})::int unread,
       count(*) filter (where n > 0 and status = 'open' and lower(split_part(handler, ' ', 1)) = ${first})::int mine, count(*) filter (where n > 0)::int total from ama_os.sms_threads`)[0];
     const sync = await lget("sms_sync"), hist = await lget("sms_hist");
@@ -153,7 +153,7 @@ export async function textsApi(me: { name: string; first: string }, b: Row) {
   }
   const id = s(b.id); if (!id) return { ok: false, error: "Which conversation?" };
   if (op === "thread") {
-    const t = (await sql`select ${SEL} from ama_os.sms_threads where id = ${id}`)[0]; if (!t) return { ok: false, error: "Not found." };
+    const t = (await sql`select ${SEL}, ${STAFF} as is_staff from ama_os.sms_threads where id = ${id}`)[0]; if (!t || (t.is_staff && !seeStaff)) return { ok: false, error: "Not found." };
     const msgs = await sql`select id, dir, body, at, status, auto, by_name, source, files from ama_os.sms_messages where conv_id = ${id} order by at desc limit ${Math.min(2000, Number(b.limit) || 300)}`;
     const notes = await sql`select id, by_name, at, text from ama_os.sms_notes where conv_id = ${id} order by at`;
     if (!b.peek) await sql`update ama_os.sms_threads set seen_at = now(), seen_by = ${me.name} where id = ${id}`; // opened = read (arrow keys only peek)
