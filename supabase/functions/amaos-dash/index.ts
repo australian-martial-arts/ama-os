@@ -55,7 +55,7 @@ import { famNote, todo, trainDecide, trainMine, trainReq } from "../_shared/misc
 import { partyHub, partySettings, partySupplier, partyUpdate } from "../_shared/party.ts";
 import { meta as deputyMeta } from "../_shared/deputy.ts";
 import { cxDone, cxLookup, holdRecord, holdReport, mcList, reqHistory } from "../_shared/history.ts";
-import { trialBook, trialCallback, trialFf, trialInfo, trialMove, trialOpts, trialCall24, trialRemove, trialSlots } from "../_shared/trials.ts";
+import { trialBook, trialCallback, trialFf, trialInfo, trialMove, trialOpts, trialCall24, trialRemove, trialSlots, trialFind } from "../_shared/trials.ts";
 
 let refreshKeyHash = "", refreshKeyAt = 0, bgQueue: Promise<unknown> = Promise.resolve();
 let BG_RUNNING = "";
@@ -111,7 +111,7 @@ const HUB_READ_ACTS: Record<string, string[]> = { stars: ["cfg"], liveatt: ["day
 const HUB_LOOKUP: Record<string, string[]> = { stars: ["family"], ppf: ["get"], efcatt: ["members", "classes", "history"], camplink: [] }; // read-only look-ups that are not saved or logged
 const HUB_READ: Record<string, number> = { printreq: 300, efcchecks: 3600, efclive: 3600, efcuse: 3600, approvals: 900, mywork: 900, reqlist: 900, check: 600, trialopts: 21600, hubreq: 900, shifts: 900, failpay: 900, stars: 900, absvideo: 900, liveatt: 120, reflist: 900, partyhub: 600, pvlist: 900, camphub: 600, stocklist: 600, links: 3600, ihub: 600, staff: 900, ppf: 600, skills: 600, myavail: 600, epblist: 600, payroster: 300, payweek: 3600, payleave: 300, paycover: 300, paystaff: 600, holdlist: 600, cxlist: 600, cxsent: 900, chaselist: 600, followups: 600, replylist: 600, nmlist: 600, abslist: 600, gradelist: 900, evcal: 600, promo: 300, curr: 900 }; // seconds a saved copy may be shown
 const WARM_KINDS = new Set(["myday", "approvals", "mywork", "chaselist", "followups", "replylist", "nmlist", "abslist", "holdlist", "cxlist", "reqlist", "reflist", "stocklist", "pvlist", "trialopts", "links", "shifts", "hubreq", "printreq"]); // the page's background refresh list (SWR.warm in site/index.html)
-const HUB_LOOKUP_KINDS = new Set(["holdefc", "famsearch", "family", "stucard", "stuinfo", "ghlcid", "trialslots", "trialinfo", "trialinfoev", "cxlookup", "reqhistory", "myaccess", "whoami", "help", "clog", "docopen", "efcatt", "camplink", "epbtoken", "reclast", "gcget", "gcwho", "execget", "photos"]); // look-ups that change nothing
+const HUB_LOOKUP_KINDS = new Set(["holdefc", "famsearch", "family", "stucard", "stuinfo", "ghlcid", "trialslots", "trialfind", "trialinfo", "trialinfoev", "cxlookup", "reqhistory", "myaccess", "whoami", "help", "clog", "docopen", "efcatt", "camplink", "epbtoken", "reclast", "gcget", "gcwho", "execget", "photos"]); // look-ups that change nothing
 const READ_KINDS = new Set(["myday", "mywork", "approvals", "nmlist", "abslist", "chaselist", "cxlist", "cxsent", "followups", "holdlist", "reqlist", "replylist", "reflist", "stocklist", "pvlist", "printreq", "hubreq", "check", "shifts", "failpay", "absvideo", "liveatt", "partyhub", "camphub", "links", "ihub", "epblist", "payroster", "payweek", "payleave", "paycover", "paystaff", "gradelist", "efcchecks", "efclive", "efcuse", "trialopts", "todo", "upcoming", "stars", "staff", "ppf", "skills", "myavail", "evcal", "mgmt", "mgmtpeople", "ytd", "retention", "moves", "upd"]); // screens that only read (SWR.READ in site/index.html)
 const hubKey = (first: string, body: Record<string, unknown>) => "hub:" + first + ":" + String(body.kind) + ["act", "loc", "school", "date", "from", "days", "mon"].filter((k) => body[k] != null && body[k] !== "").map((k) => ":" + String(body[k])).join("");
 async function hubCall(who: string, mobile: string, body: Record<string, unknown>) {
@@ -1418,6 +1418,10 @@ Deno.serve(async (req) => {
       }
       const PAYOK = can(me, "s.pay"); // 8 Dec 2026: the Roster, leave and pay screen
       if (NATIVE.leavescreen && PAYOK && kind === "payleave") { try { return json(await leaveScreen({ first: me.first }, tab, day)); } catch (e) { console.log("payleave native failed, hub instead: " + String((e as Error).message ?? e).slice(0, 120)); } }
+      if (kind === "trialfind" && hubRole !== "instructor") { // 15 Dec 2026: family search on Book a trial (trials done, booked, credits left)
+        try { return json(await trialFind(body, async (cids) => cids.length ? await sql`select id, cid, student, program, size, created_at::text from ama_os.trial_programs where cid in ${sql(cids)} and closed_at is null order by id` as never : [])); }
+        catch (e) { return json({ ok: false, error: "Could not search GHL (" + String((e as Error).message ?? e).slice(0, 100) + ")." }); }
+      }
       if (NATIVE.trialreads && ["trialopts", "trialslots", "trialinfo", "trialinfoev"].includes(kind)) { try { return json(kind === "trialopts" ? await trialOpts(body) : kind === "trialslots" ? await trialSlots(body) : await trialInfo(body, tab)); } catch (e) { console.log(kind + " native failed, hub instead: " + String((e as Error).message ?? e).slice(0, 120)); } }
       if (NATIVE.trialff && kind === "trialff" && hubRole !== "instructor") { // 8 Dec 2026: confirm and fact find written by AMA OS (GHL fields + note, booking row and contact log through the outbox). Sends no message.
         try {
@@ -1524,6 +1528,9 @@ Deno.serve(async (req) => {
           const r = await trialBook({ name: String(me.name) }, body, async (t, kc, id, f) => { await sql`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values (${t}, ${id}, ${kc}, 'add', ${sql.json(f as never)}, ${me.name})`; });
           await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, ${"trialbook (native)"}, ${sql.json({ ok: r.ok, dup: (r as Record<string, unknown>).dup ?? false, n: ((r as Record<string, unknown>).bookings as unknown[] | undefined)?.length ?? 0 } as never)})`;
           if (r.ok) await askHubToCopy(me.name);
+          if (r.ok && body.program && !body.programFrom && (parseInt(String(body.programOf), 10) || 0) > 1 && (r as Record<string, unknown>).cid) { // 15 Dec 2026: record each student's program so its credits can be shown
+            try { for (const st of (Array.isArray(body.students) ? body.students : []) as Record<string, unknown>[]) if (String(st.name ?? "").trim()) await sql`insert into ama_os.trial_programs (cid, student, program, size, booked_by) values (${String((r as Record<string, unknown>).cid)}, ${String(st.name).trim().slice(0, 80)}, ${String(body.program).slice(0, 50)}, ${Math.min(20, parseInt(String(body.programOf), 10))}, ${me.name})`; } catch (e) { console.log("trial_programs: " + e); }
+          }
           return json(r);
         } catch (e) { return json({ ok: false, error: "The booking didn't finish (" + String((e as Error).message ?? e).slice(0, 100) + "). Check the family's trials in GHL before booking again." }); } // never retried through the hub: a half-made booking must not be made twice
       }
@@ -1837,7 +1844,7 @@ Deno.serve(async (req) => {
       if (out.ok && PUSH[kind]) { const p = fetch(HUB_EXEC, { method: "POST", headers: { "content-type": "application/json" }, redirect: "follow", body: JSON.stringify({ kind: "amaoswrite", key: Deno.env.get("AMAOS_SYNC_KEY") ?? "", who: me.name, act: "push", tabs: PUSH[kind] === "Abs extras" ? ["Absentees", "Abs extras"] : PUSH[kind].split("|") }) }).then((x) => x.text()).catch(() => "");
         const rt = (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime; if (rt) rt.waitUntil(p); else await p; }
       if ((HUB_LOOKUP[kind] ?? []).includes(String(body.act)) || kind === "epbtoken" || kind === "trialinfo" || (kind === "headleave" && body.preview) || (kind === "camplink" && body.preview)) return json(out); // a look-up, not a change
-      if (!["trialslots"].includes(kind)) await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, ${"hub " + kind}, ${sql.json({ body: kind === "ppf" && body.data ? { ...body, data: "(their goals)" } : Array.isArray(body.files) ? { ...body, files: (body.files as { name?: string }[]).map((f) => f.name) } : body, ok: !!out.ok, error: out.error ?? null } as never)})`;
+      if (!["trialslots", "trialfind"].includes(kind)) await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, ${"hub " + kind}, ${sql.json({ body: kind === "ppf" && body.data ? { ...body, data: "(their goals)" } : Array.isArray(body.files) ? { ...body, files: (body.files as { name?: string }[]).map((f) => f.name) } : body, ok: !!out.ok, error: out.error ?? null } as never)})`;
       // 27 Nov 2026: saved copies are kept (no longer cleared), so the next screen still opens at once; it refreshes itself straight after.
       return json(out);
     }
