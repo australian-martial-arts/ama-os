@@ -434,7 +434,7 @@ async function refresh(what: string, school: string) {
     const mk = (await sql`select name, coalesce(phone, '') as mobile, coalesce(hub_role, '') as hub_role from ama_os.staff where lower(split_part(name, ' ', 1)) = 'mark' limit 1`)[0];
     if (!mk) return { ok: false };
     const W = await import("../_shared/wave3.ts");
-    return { ok: true, log: await W.w3Check((b) => hubCall(String(mk.name), String(mk.mobile), b), { name: String(mk.name), first: "mark", hubRole: String(mk.hub_role) }, what.split(":")[1] || undefined, what.split(":")[2] === "dev") };
+    return { ok: true, log: await W.w3Check((b: Record<string, unknown>) => hubCall(String(mk.name), String(mk.mobile), b), { name: String(mk.name), first: "mark", hubRole: String(mk.hub_role) }, what.split(":")[1] || undefined, what.split(":")[2] === "dev") };
   }
   if (what === "stars") return await starsEfcTick(); // 8 Dec 2026 (Tate): AMA Stars for classes marked present in EFC, every 5 minutes (only while Stars is on)
   if (what === "photos") { await sql`delete from ama_os.cache where (key like 'famcard:%' and at < now() - interval '7 days') or (key like 'warm:%' and at < now() - interval '1 day')`; return await syncPhotos(); } // 8 Dec 2026 (Tate): Toolkit profile photos, every 10 minutes (new or newer ones only)
