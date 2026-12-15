@@ -430,12 +430,14 @@ async function refresh(what: string, school: string) {
     await Promise.all([worker(), worker()]); // 8 Dec 2026: 2 at a time (was 4), so staff using the hub don't queue behind AMA OS
     return { warmed: done.length, failed, waiting: Math.max(0, jobs.length - i), ms: Date.now() - t0 };
   }
-  if (what === "gmscan") { // 15 Dec 2026 (Mark): where Sarah's Gmail templates live in info@ (read only: label names and counts, draft subjects that aren't replies)
-    const G = await import("../_shared/gmail.ts"), L = await G.g("/labels"), labs = ((L.labels ?? []) as Record<string, unknown>[]);
-    const user = await Promise.all(labs.filter((x) => x.type === "user").map(async (x) => { const d = await G.g("/labels/" + String(x.id)).catch(() => ({} as Record<string, unknown>)); return String(x.name) + " (" + (d.threadsTotal ?? "?") + ")"; }));
-    const D = await G.g("/drafts?maxResults=200"), ds = ((D.drafts ?? []) as Record<string, unknown>[]);
-    const subj = await Promise.all(ds.slice(0, 120).map(async (d) => { const m = await G.g("/drafts/" + String(d.id) + "?format=metadata").catch(() => null); const msg = (m?.message ?? {}) as Record<string, unknown>; return G.hdr(msg, "Subject"); }));
-    return { labels: user, drafts: ds.length, templates: subj.filter((x) => x && !/^(re|fw|fwd):/i.test(x)).map((x) => x.slice(0, 60)) };
+  if (what === "gmscan") { // 15 Dec 2026 (Mark): where Sarah's Gmail templates live in info@ (read only: subjects of drafts with nobody to send to, counts only otherwise)
+    const G = await import("../_shared/gmail.ts"), ids: string[] = []; let pg = "";
+    do { const D = await G.g("/drafts?maxResults=500" + (pg ? "&pageToken=" + pg : "")); for (const d of (D.drafts ?? []) as Record<string, unknown>[]) ids.push(String(d.id)); pg = String(D.nextPageToken ?? ""); } while (pg && ids.length < 1000);
+    const out = { drafts: ids.length, noTo: [] as string[], noToReply: 0, withTo: 0, inThread: 0 }; // subjects of replies are never shown (they can name families)
+    for (let i = 0; i < ids.length; i += 20) await Promise.all(ids.slice(i, i + 20).map(async (id) => { const m = await G.g("/drafts/" + id + "?format=metadata").catch(() => null); const msg = (m?.message ?? {}) as Record<string, unknown>;
+      const to = G.hdr(msg, "To"), sub = G.hdr(msg, "Subject"), th = String(msg.threadId ?? ""), inTh = !!G.hdr(msg, "In-Reply-To");
+      if (inTh) out.inThread++; if (to) out.withTo++; else if (/^(re|fw|fwd):/i.test(sub) || inTh) out.noToReply++; else out.noTo.push((sub || "(no subject)").slice(0, 60)); void th; }));
+    return out;
   }
   if (what.startsWith("w3check")) { // 14 Dec 2026: wave 3 side-by-side checks, as Mark (also hourly from the scheduled refresh)
     const mk = (await sql`select name, coalesce(phone, '') as mobile, coalesce(hub_role, '') as hub_role from ama_os.staff where lower(split_part(name, ' ', 1)) = 'mark' limit 1`)[0];
