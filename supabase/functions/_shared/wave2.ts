@@ -153,8 +153,11 @@ export async function replyList() {
     .filter((k) => k.cid && k.at && now - k.at <= 7 * DAY && k.type && !/^staff/.test(k.type) && !joined.has(k.cid) && !elsewhere.has(k.cid))
     .sort((a, b) => a.at - b.at).slice(0, 40);
   const items: Row[] = [];
+  // 15 Dec 2026 (Tate): the contacts are looked up 5 at a time (they were one after another: up to 40 GHL calls in a row)
+  const got: Record<string, Record<string, unknown>> = {}, todo = list.map((k) => k.cid);
+  await Promise.all(Array.from({ length: 5 }, async () => { for (let cid = todo.shift(); cid; cid = todo.shift()) { try { got[cid] = await contactBasic(cid); } catch { /* shown with what we have */ } } }));
   for (const k of list) {
-    let c: Record<string, unknown> = {}; try { c = await contactBasic(k.cid); } catch { /* shown with what we have */ }
+    const c: Record<string, unknown> = got[k.cid] ?? {};
     if (c.gone) continue;
     const name = (s(c.firstName) + " " + s(c.lastName)).trim() || s(c.contactName) || s(c.name) || s(c.email) || s(c.phone) || "No name (blank enquiry)";
     if (isTest(name)) continue;

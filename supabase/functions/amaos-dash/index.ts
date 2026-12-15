@@ -161,6 +161,7 @@ async function hubCallAct(who: string, b: Record<string, unknown>) {
   return await r.json().catch(() => ({ ok: false })) as Record<string, unknown>;
 }
 /** 8 Dec 2026: a list opened on its own screen is also saved as My Day's copy (My Day reads the GHL-heavy lists from these). */
+let REPLY_RUN: Promise<Record<string, unknown>> | null = null; // 15 Dec 2026: one Waiting-on-us build at a time
 async function mydaySave(n: string, r: Record<string, unknown>) { if (r && r.ok !== false) await sql`insert into ama_os.cache (key, data, at) values (${"myday_" + n}, ${sql.json(r as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`.catch(() => {}); return r; }
 async function hubSave(ck: string, data: Record<string, unknown>) {
   await sql`insert into ama_os.cache (key, data, at) values (${ck}, ${sql.json(data as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`;
@@ -1520,7 +1521,13 @@ Deno.serve(async (req) => {
         await askHubToCopy(me.name);
         return json({ ok: true });
       }
-      if (NATIVE.replies && kind === "replylist") return json(await mydaySave("reply", await replyList()));
+      if (NATIVE.replies && kind === "replylist") { // 15 Dec 2026 (Tate): the same list for everyone, so a copy under 90 seconds old (My Day keeps it fresh) is used as is,
+        // and only one build runs at a time in this worker (it was rebuilt on every open: ~40 GHL lookups, up to 2 minutes, and it slowed My Day)
+        const old = body.fresh ? [] : await sql`select data, at from ama_os.cache where key = 'myday_reply'`.catch(() => [] as Record<string, unknown>[]);
+        if (old.length && Date.now() - new Date(String(old[0].at)).getTime() < 90000) return json(old[0].data);
+        if (!REPLY_RUN) REPLY_RUN = replyList().then((r) => mydaySave("reply", r)).finally(() => { REPLY_RUN = null; });
+        return json(await REPLY_RUN);
+      }
       if (NATIVE.replies && (kind === "replydone" || kind === "replyundo")) { const r = kind === "replydone" ? await replyDone(body, { name: String(me.name) }) : await replyUndo(body, { name: String(me.name) }); if (r) { if (r.ok) await askHubToCopy(me.name); await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, ${kind + " (native)"}, ${sql.json({ body, ok: r.ok } as never)})`; return json(r); } }
       if (NATIVE.followups && kind === "followups") return json(await mydaySave("follow", await followupList({ name: String(me.name) })));
       if (NATIVE.myday && kind === "myday" && !/^instructor$/i.test(hubRole)) { // the hub's part is reused for 3 minutes (it changes slowly), and refreshed in the background after that
