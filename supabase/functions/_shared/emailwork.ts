@@ -282,8 +282,12 @@ export async function emailWork(me: Me, b: Row): Promise<Row | null> {
     const mine = await sql`select count(*)::int as n from ama_os.email_threads where in_inbox and status = 'open' and handler = ${me.name}`;
     const scan = await sql`select max(updated_at) as at from ama_os.email_threads`;
     const dr = await sql`select count(*)::int as n from ama_os.email_drafts`;
+    // 15 Dec 2026 (Mark): how many are unread (Gmail's own count for the inbox), and how many waiting for a reply are already read
+    const wu = await sql`select count(*)::int as n from ama_os.email_threads where in_inbox and status = 'open' and last_in and unread and not (tag = any(${NOT_WAITING}))`;
+    let unread = -1; try { const L = await g("/labels/INBOX"); unread = Number(L.threadsUnread); } catch { /* the copy below */ }
+    if (!(unread >= 0)) unread = Number((await sql`select count(*)::int as n from ama_os.email_threads where in_inbox and unread`)[0]?.n) || 0;
     return { ok: true, waiting: Number(w[0]?.n) || 0, oldest: w[0]?.oldest ? new Date(w[0].oldest as string).getTime() : 0, oldestHours: w[0]?.oldest ? workHours(new Date(w[0].oldest as string), new Date()) : 0,
-      mine: Number(mine[0]?.n) || 0, drafts: Number(dr[0]?.n) || 0, tags: Object.fromEntries(t.map((x) => [s(x.tag), Number(x.n)])), labels: TAGS, scanned: scan[0]?.at ? new Date(scan[0].at as string).getTime() : 0 };
+      mine: Number(mine[0]?.n) || 0, unread, waitingUnread: Number(wu[0]?.n) || 0, drafts: Number(dr[0]?.n) || 0, tags: Object.fromEntries(t.map((x) => [s(x.tag), Number(x.n)])), labels: TAGS, scanned: scan[0]?.at ? new Date(scan[0].at as string).getTime() : 0 };
   }
   if (op === "family") { // the family panel (thread view)
     return { ok: true, family: await familyByEmail(s(b.email)) };
