@@ -94,9 +94,10 @@ export async function coach(me: { name: string; first: string; email: string; ro
   const user = JSON.stringify({ person: { first: me.first, systemRole: me.role, hubRole: me.hub_role ?? "" }, now: new Date().toLocaleString("en-AU", { timeZone: TZ, weekday: "long", hour: "numeric", minute: "2-digit" }),
     workList: work, today, last4Weeks: weeks, scorecardThisWeek: card, oneOnOnes, playbook: pb });
   const j = jsonIn(await ai(SYSTEM, user).catch(() => "")); if (!j || !Array.isArray(j.items)) return { ok: false, error: "The coach couldn't work it out just now. Try Refresh." };
-  const refs = new Set(work.flatMap((g) => g.items.map((i) => i.ref)));
+  const refs = new Set(work.flatMap((g) => g.items.map((i) => i.ref))), keyOf: Record<string, string> = {};
+  work.forEach((g) => g.items.forEach((i) => { keyOf[i.ref] = i.stage + "|" + i.who; })); // 15 Dec 2026: a kept plan finds its item by what it is, not where it was in the list
   const out = { sig, focus: s(j.focus).slice(0, 240), grow: s(j.grow).slice(0, 300), at: Date.now(),
-    items: (j.items as Row[]).slice(0, 5).map((x) => ({ ref: refs.has(s(x.ref)) ? s(x.ref) : "", title: s(x.title).slice(0, 90), why: s(x.why).slice(0, 240) })).filter((x) => x.title) };
+    items: (j.items as Row[]).slice(0, 5).map((x) => ({ ref: refs.has(s(x.ref)) ? s(x.ref) : "", key: refs.has(s(x.ref)) ? keyOf[s(x.ref)] : "", title: s(x.title).slice(0, 90), why: s(x.why).slice(0, 240) })).filter((x) => x.title) };
   await sql`insert into ama_os.cache (key, data, at) values (${ck}, ${sql.json(out as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`;
   return { ok: true, ...out };
 }

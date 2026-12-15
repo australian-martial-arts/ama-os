@@ -4261,13 +4261,21 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
     /* My Day (preview on Mark's login): the hub's own "Your work today" list, ticks saved by the hub. */
     var HUBMAP = { '#sales': 'sec:sales', '#marketing': 'sec:marketing', '#retention': 'sec:retention', '#camp': 'camp', '#stock': 'stock', '#parties': 'parties', '#attendance': 'liveatt', '#referrals': 'referrals', '#absvideo': 'absvideo', '#stars': 'stars', '#failpay': 'failpay', '#hubreq': 'hubreq', '#shifts': 'shifts', '#book': 'book', '#cxlist': 'requests', '#holds': 'list:holds', '#cancels': 'list:cancels', '#close': 'list:close', '#absent': 'list:absent', '#newmembers': 'list:newmembers', '#trials': 'list:followup', '#check': 'checkday', '#grading': 'list:grading', '#promos': 'list:promos' };
     // 15 Dec 2026 (Mark: Bianca's priorities sent her to the hub): every My Day link opens its AMA OS screen; the hub only for something AMA OS doesn't have
-    Object.assign(HUBMAP, { '#holdlist': 'list:holds', '#newmem': 'list:newmembers', '#followup': 'list:followup', '#check': 'checkday', '#myday': 'myday', '#approvals': 'approvals', '#family': 'find', '#requests': 'requests' });
+    Object.assign(HUBMAP, { '#holdlist': 'list:holds', '#newmem': 'list:newmembers', '#followup': 'list:followup', '#check': 'checkday', '#myday': 'myday', '#today': 'today', '#approvals': 'approvals', '#family': 'find', '#requests': 'requests' });
     var HUBFN = { '#bbcsignups': 'AMA_BBCF_OPEN', '#ldg': 'AMA_LDG_OPEN' };
     function openHref(u) { u = String(u || ''); if (!u || u === '#') return; if (/^https?:/.test(u)) { window.open(u, '_blank', 'noopener'); return; }
       var k = u.split('?')[0].replace(/\/+$/, ''), k1 = k.split('/')[0];
       if (HUBMAP[k]) return go(HUBMAP[k]); if (HUBMAP[k1]) return go(HUBMAP[k1]);
       var fn = HUBFN[k] || HUBFN[k1]; if (fn && typeof window[fn] === 'function') return window[fn]();
       window.open(HUB_URL + u, '_blank', 'noopener'); }
+    /* 15 Dec 2026 (Tate): Open on a My Day item or a priority. A list with no page of its own used to point at My Day, so Open just reloaded
+       My Day; trial confirmations go to Today's trials. */
+    function dayOpen(it) { var h = String(it.href || '');
+      if (h === '#myday') return go('today'); // the only lists still pointing here (from a kept copy) are the trial confirmations
+      if (!h || h === '#') { var cards = document.querySelectorAll('#tabDay .dayit'), c = null; // nothing to open: show its card on My Day
+        Array.prototype.forEach.call(cards, function (x) { if (!c && x.__it === it) c = x; });
+        if (c) { c.scrollIntoView({ behavior: 'smooth', block: 'center' }); c.style.outline = '3px solid var(--ok,#0B6A35)'; setTimeout(function () { c.style.outline = ''; }, 2000); } return; }
+      openHref(h); }
     function loadDay(fresh) {
       var el = $('tabDay'); if (!el.innerHTML || fresh) el.innerHTML = '<h2 class="sec">My Day</h2><p class="note">Loading your work…</p>';
       (fresh ? hubAct({ kind: 'mywork' }, true).then(function (j) { return j; }) : Promise.resolve(null)).then(function (pre) { return pre ? (dayDraw(pre), null) : hubRead({ kind: 'mywork' }, 'myday', dayDraw); }).catch(function () { $('tabDay').innerHTML = '<h2 class="sec">My Day</h2><p class="msg err">Could not reach AMA OS. Please try again.</p>'; });
@@ -4294,10 +4302,11 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
         if (!j.ok) { b.innerHTML = '<b>Your priorities</b><p class="note">' + esc(j.error || 'Not available just now.') + '</p>'; return; }
         b.innerHTML = '<div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><b>Your priorities</b><button type="button" class="link" id="coachRf">Refresh</button></div>' +
           (j.focus ? '<p style="margin:6px 0 8px">' + esc(j.focus) + '</p>' : '') +
-          '<ol style="margin:0;padding-left:20px">' + j.items.map(function (x, n) { return '<li style="margin:0 0 8px"><b>' + esc(x.title) + '</b>' + (x.ref ? ' <button type="button" class="chip" data-cref="' + esc(x.ref) + '">Open</button>' : '') + '<div class="note">' + esc(x.why) + '</div></li>'; }).join('') + '</ol>' +
+          '<ol style="margin:0;padding-left:20px">' + j.items.map(function (x, n) { return '<li style="margin:0 0 8px"><b>' + esc(x.title) + '</b>' + (x.ref ? ' <button type="button" class="chip" data-cref="' + esc(x.ref) + '" data-ckey="' + esc(x.key || '') + '">Open</button>' : '') + '<div class="note">' + esc(x.why) + '</div></li>'; }).join('') + '</ol>' +
           (j.grow ? '<p class="note" style="margin:6px 0 0"><b>Grow today:</b> ' + esc(j.grow) + '</p>' : '') +
           '<p class="tsum" style="margin:8px 0 0">From your list, what you\u2019ve done, your last one-on-one and the Playbook. Updated ' + esc(new Date(j.at).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' })) + '.</p>';
-        Array.prototype.forEach.call(b.querySelectorAll('[data-cref]'), function (q) { q.onclick = function () { var it = all[+q.dataset.cref.slice(1)]; if (!it) return; if (it.approval) return go('approvals'); openHref(it.href); }; });
+        Array.prototype.forEach.call(b.querySelectorAll('[data-cref]'), function (q) { q.onclick = function () { var key = q.dataset.ckey || '', it = key ? all.filter(function (z) { return String(z.stage || '').slice(0, 60) + '|' + String(z.who || '').slice(0, 60) === key; })[0] : null; // 15 Dec 2026: by what the item is first
+            if (!it && !key) it = all[+q.dataset.cref.slice(1)]; if (!it) { q.textContent = 'Done'; q.disabled = true; return; } if (it.approval) return go('approvals'); dayOpen(it); }; });
         var rf = b.querySelector('#coachRf'); if (rf) rf.onclick = function () { dayCoach(el, groups, all, true); };
       }).catch(function () { if (!b.isConnected) return; // 15 Dec 2026: a dropped connection (e.g. during an update) tries once more by itself
         if (!dayCoach.retry) { dayCoach.retry = 1; b.innerHTML = '<b>Your priorities</b><p class="note" style="margin:6px 0 0">Working out what matters most today…</p>'; setTimeout(function () { dayCoach(el, groups, all, fresh); }, 4000); return; }
@@ -4319,11 +4328,11 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
         if ($('dayAp')) $('dayAp').onclick = function () { go('approvals'); };
         $('dayRf').onclick = function () { loadDay(true); };
         Array.prototype.forEach.call(el.querySelectorAll('.dayit'), function (c) {
-          var it = all[+c.dataset.i];
+          var it = all[+c.dataset.i]; c.__it = it;
           c.querySelector('.dgo').onclick = function () { if (it.approval) return go('approvals');
             // 14 Dec 2026 (Mark): the script for this conversation first, then Open (preview: Mark and Tate)
-            var SC = window.AMA_SCRIPTS, k = SC && SC.on() ? SC.forTask(it) : ''; if (k && SC.open(k, SC.namesFrom(String(it.who || '') + ' ' + String(it.why || ''), String(it.who || '')), { label: it.verb || 'Open', fn: function () { openHref(it.href); } })) return;
-            openHref(it.href); };
+            var SC = window.AMA_SCRIPTS, k = SC && SC.on() ? SC.forTask(it) : ''; if (k && SC.open(k, SC.namesFrom(String(it.who || '') + ' ' + String(it.why || ''), String(it.who || '')), { label: it.verb || 'Open', fn: function () { dayOpen(it); } })) return;
+            dayOpen(it); };
           c.querySelector('.dtick').onclick = function () {
             if (it.partyId) { if (!confirm('Have you contacted this family? It moves to Contacted in Birthday parties.')) return;
               hubAct({ kind: 'partyupdate', id: it.partyId, stage: 'Contacted' }).then(function (r) { if (r && r.ok) c.remove(); else alert((r && r.error) || 'Could not update the party.'); }); return; }
