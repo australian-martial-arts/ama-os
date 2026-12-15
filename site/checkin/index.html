@@ -837,6 +837,20 @@
     } catch (e) { /* the next one */ }
   }
   setInterval(beat, 30000); setTimeout(beat, 4000);
+  /* 15 Dec 2026 (Tate, Toolkit tablet list): what the Toolkit's slides page does for itself, also on the check-in page (FreeKiosk's
+     main screen): a red bar when the battery is low (25%, as the Toolkit tablets; hidden while charging), no long-press menu,
+     and a reload once a night (3am) to pick up updates. */
+  async function batBar() {
+    const k = fkLast && fkLast.battery != null ? fkLast : null; let lvl = k ? k.battery : null, chg = k ? k.charging : null;
+    if (lvl == null && navigator.getBattery) { try { const b = await navigator.getBattery(); lvl = Math.round(b.level * 100); chg = b.charging; } catch (e) { /* not offered */ } }
+    let el = $('lowBat'); const low = lvl != null && lvl < 25 && !chg;
+    if (!low) { if (el) el.remove(); return; }
+    if (!el) { el = document.createElement('div'); el.id = 'lowBat'; el.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:99999;background:#c62828;color:#fff;text-align:center;font-weight:700;font-size:16px;padding:6px 10px;pointer-events:none'; document.body.appendChild(el); }
+    el.textContent = 'Battery low (' + Math.round(lvl) + '%). Please plug this tablet in.';
+  }
+  setInterval(batBar, 60000); setTimeout(batBar, 8000);
+  document.addEventListener('contextmenu', (e) => e.preventDefault());
+  setInterval(() => { const n = new Date(); if (n.getHours() === 3 && n.getMinutes() < 2 && Date.now() - performance.timeOrigin > 10 * 60000) location.reload(); }, 60000);
 
   setOnline(online);
   try { st = JSON.parse(localStorage.getItem(SK) || 'null'); fkSet(st && st.fk); } catch (e) {}
