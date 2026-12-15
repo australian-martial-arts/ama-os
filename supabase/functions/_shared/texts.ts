@@ -8,6 +8,7 @@ import { key as secretKey } from "./keys.ts";
 
 type Row = Record<string, unknown>;
 const s = (v: unknown) => String(v ?? "");
+const fname = (n: string) => n.trim().split(/\s+/)[0] || "";
 const LOC = "mJHWOMMUzCTf7U6UVESA", BASE = "https://services.leadconnectorhq.com";
 const AUTO_SRC = /workflow|campaign|bulk|automation|trigger|drip|sequence/i;
 export const TEXT_PREVIEW = ["mark", "tate"]; // replies from AMA OS: Mark and Tate first (Mark's OK opens it to staff)
@@ -110,6 +111,8 @@ export async function textsSync() {
 }
 
 // ---------- the screen ----------
+// 15 Dec 2026 (Mark): texts with AMA staff (their shift and clock-in alerts) are kept apart from families
+const STAFF = sql`(right(regexp_replace(phone, '\\D', '', 'g'), 9) in (select right(regexp_replace(coalesce(phone, ''), '\\D', '', 'g'), 9) from ama_os.staff where length(regexp_replace(coalesce(phone, ''), '\\D', '', 'g')) >= 9) or name ilike '%(staff)%')`;
 // unread in AMA OS: the family texted after anyone here last opened it (GHL's unread count until it is first opened here)
 const UNREAD = sql`(seen_at = 'epoch'::timestamptz or (last_in and case when seen_at is null then unread > 0 else seen_at < last_at end))`; // epoch = marked unread by hand
 const SEL = sql`id, contact_id, name, phone, n, last_at, last_in, left(last_body, 160) as last_body, last_auto, ${UNREAD} as unread, handler, status, done_by, done_at`;
@@ -138,10 +141,12 @@ export async function textsApi(me: { name: string; first: string }, b: Row) {
       : box === "unread" ? sql`n > 0 and ${UNREAD}`
       : box === "mine" ? sql`n > 0 and status = 'open' and lower(split_part(handler, ' ', 1)) = ${first}`
       : box === "done" ? sql`n > 0 and status = 'done'`
+      : box === "staff" ? sql`n > 0 and ${STAFF}`
       : box === "all" ? sql`n > 0` : sql`n > 0 and status = 'open'`;
-    const rows = await sql`select ${SEL} from ama_os.sms_threads where ${W} order by ${box === "done" && !q ? sql`done_at desc nulls last` : sql`last_at desc nulls last`} limit ${lim} offset ${off}`;
-    const c = (await sql`select count(*) filter (where n > 0 and status = 'open')::int open, count(*) filter (where n > 0 and status = 'open' and last_in)::int waiting,
-      count(*) filter (where n > 0 and status = 'open' and last_in and not ${UNREAD})::int waiting_read, count(*) filter (where n > 0 and ${UNREAD})::int unread,
+    const W2 = box === "staff" || q ? W : sql`${W} and not ${STAFF}`; // staff conversations (alerts to staff) have their own box
+    const rows = await sql`select ${SEL} from ama_os.sms_threads where ${W2} order by ${box === "done" && !q ? sql`done_at desc nulls last` : sql`last_at desc nulls last`} limit ${lim} offset ${off}`;
+    const c = (await sql`select count(*) filter (where n > 0 and ${STAFF})::int staff, count(*) filter (where n > 0 and status = 'open' and not ${STAFF})::int open, count(*) filter (where n > 0 and status = 'open' and last_in and not ${STAFF})::int waiting,
+      count(*) filter (where n > 0 and status = 'open' and last_in and not ${UNREAD} and not ${STAFF})::int waiting_read, count(*) filter (where n > 0 and ${UNREAD} and not ${STAFF})::int unread,
       count(*) filter (where n > 0 and status = 'open' and lower(split_part(handler, ' ', 1)) = ${first})::int mine, count(*) filter (where n > 0)::int total from ama_os.sms_threads`)[0];
     const sync = await lget("sms_sync"), hist = await lget("sms_hist");
     return { ok: true, rows, counts: c, canSend, sync: { ...(sync ?? {}), histDone: !!hist?.done, histConvs: hist?.n ?? 0 } };
@@ -162,9 +167,30 @@ export async function textsApi(me: { name: string; first: string }, b: Row) {
   if (op === "take" || op === "drop") { await sql`update ama_os.sms_threads set handler = ${op === "take" ? me.name : ""}, handler_at = now(), updated_at = now() where id = ${id}`; return { ok: true }; }
   if (op === "note") { const tx = s(b.text).trim(); if (!tx) return { ok: false, error: "Type a note." }; await sql`insert into ama_os.sms_notes (conv_id, by_name, text) values (${id}, ${me.name}, ${tx.slice(0, 2000)})`; return { ok: true }; }
   if (op === "refresh") { const U = await users(); const t = (await sql`select full_done from ama_os.sms_threads where id = ${id}`)[0]; await readConv(id, !t?.full_done, U); return { ok: true }; }
+  if (op === "tidy") { // 15 Dec 2026 (Mark): "a suggested response based on what i wrote, tidy it up". Nothing sends: the person picks it, edits, presses Send.
+    const draft = s(b.text).trim(), th = (await sql`select name from ama_os.sms_threads where id = ${id}`)[0];
+    const recent = (await sql`select dir, body, auto, by_name, at from ama_os.sms_messages where conv_id = ${id} order by at desc limit 12`).reverse();
+    const conv = recent.map((m) => (m.dir === "in" ? "Family" : m.auto ? "AMA (automatic)" : "AMA (" + fname(s(m.by_name)) + ")") + ": " + s(m.body).slice(0, 600)).join("\n");
+    const k = await secretKey("ANTHROPIC_API_KEY"); if (!k) return { ok: false, error: "No AI key set up." };
+    const prompt = "You help AMA (Australian Martial Arts, a martial arts school for kids and adults in Sydney) staff reply to families by text message.\n" +
+      "Rules: Australian English. Warm, clear, professional and kind, like a friendly front-desk team member; never stiff or salesy. Keep every fact, promise and detail the staff member wrote; do not add new facts, times, prices or promises. " +
+      "Fix spelling, grammar and punctuation, and make it read naturally. Keep it short: one text (160 characters) if it fits, never more than three. Plain characters only: straight quotes and apostrophes, no emoji, no curly quotes, no dashes like an en or em dash. " +
+      "Start with 'Hi " + (fname(s(th?.name)) || "there") + ",' unless the conversation is mid-flow. Sign off with the staff member's first name (" + fname(me.name) + ") only if it reads naturally. No hashtags, no links unless the staff member wrote them.\n\n" +
+      "The conversation so far (oldest first):\n" + (conv || "(none)") + "\n\n" +
+      (draft ? "What the staff member wrote (tidy this up):\n" + draft : "The staff member has not written anything yet: suggest a reply to the family's latest text. If it needs facts you don't have (a time, a price, a yes or no), put them in [square brackets] for the staff member to fill in.") +
+      "\n\nReply with the text message only, nothing else.";
+    const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", signal: AbortSignal.timeout(45000), headers: { "x-api-key": k, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+      body: JSON.stringify({ model: "claude-sonnet-5-5", max_tokens: 800, messages: [{ role: "user", content: prompt }] }) });
+    const j = await r.json().catch(() => ({})) as { content?: { type?: string; text?: string }[]; error?: { message?: string } };
+    if (!r.ok) return { ok: false, error: "AI didn't answer: " + s(j.error?.message).slice(0, 120) };
+    const { smsClean } = await import("./send.ts");
+    const out = smsClean((j.content ?? []).filter((c) => c.type === "text").map((c) => s(c.text)).join("\n").replace(/^["']|["']$/g, ""));
+    return { ok: true, text: out, from: draft ? "tidy" : "suggest" };
+  }
   if (op === "send") {
     if (!canSend) return { ok: false, error: "Replies from AMA OS are being checked by Mark first. Reply in GHL for now." };
-    const text = s(b.text).replace(/\r/g, "").trim(); if (!text) return { ok: false, error: "Type the text first." };
+    const { smsClean } = await import("./send.ts"); // curly quotes and dashes to plain ones (they turn one text into several)
+    const text = smsClean(s(b.text).replace(/\r/g, "")); if (!text) return { ok: false, error: "Type the text first." };
     if (/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{1F000}-\u{1F2FF}\u{FE0F}]/u.test(text)) return { ok: false, error: "No emoji in texts (they make each text cost much more)." };
     const t = (await sql`select contact_id from ama_os.sms_threads where id = ${id}`)[0]; if (!t?.contact_id) return { ok: false, error: "No GHL contact on this conversation." };
     const tok = await secretKey("GHL_TOKEN");
