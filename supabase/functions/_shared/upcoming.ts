@@ -48,9 +48,18 @@ async function build(me: Me) {
     deputyMeta().then((m) => partyHub({ name: me.name }, tab, m.people)).catch(() => null),
     promoRead({ name: me.name }, {}).catch(() => null), pvList({ name: me.name }).catch(() => null), W.xmasHub(me).catch(() => null)]);
   const schools = ((base?.mine as string[])?.length ? base?.mine : base?.schools) as string[] || [];
-  // Classes today at this person's schools
-  const days = await Promise.all(schools.slice(0, 6).map((sc) => liveAtt(who, { act: "day", school: sc, date: today }, tab).catch(() => null) as Promise<Row | null>));
-  days.forEach((r) => ((r?.data as Row[]) || []).forEach((d) => ((d.classes as Row[]) || []).forEach((c) => out.classes.push({ s: d.school, id: c.id, n: c.name, a: c.start, b: c.end, c: c.count || 0 }))));
+  // Classes today at this person's schools: start, end and how many are signed in (the same counts as live attendance, without its student lists)
+  const here = (x: Row) => x.status !== "cancelled" && (x.attended || s((x.checkIn as Row)?.status) === "present");
+  const days = await Promise.all(schools.slice(0, 6).map((sc) => cached("upc_today_" + sc + "_" + today, 120, async () => {
+    const loc = await efcLoc(sc), L = "/version/1/locations/" + loc;
+    const [ses, bks] = await Promise.all([efcGet(sc, L + "/calendar/sessions?dateFrom=" + today + "&dateTo=" + today), efcGet(sc, L + "/calendar/sessions/" + today + "/bookings")]);
+    if (ses.code !== 200) throw new Error("EFC " + ses.code);
+    const n: Record<string, number> = {}; (Array.isArray(bks.body) ? bks.body as Row[] : []).forEach((x) => { const id = s((x.bookable as Row)?.id); if (id && here(x)) n[id] = (n[id] || 0) + 1; });
+    return (Array.isArray(ses.body) ? ses.body as Row[] : []).filter((x) => (x.location as Row)?.id === loc && s(x.date).slice(0, 10) === today)
+      .map((x) => ({ s: sc, id: x.id, n: x.name, a: s(x.startTime).slice(0, 5), b: s(x.endTime).slice(0, 5), c: n[s(x.id)] || 0 }))
+      .sort((p, q) => p.a.localeCompare(q.a) || s(p.n).localeCompare(s(q.n)));
+  }).catch(() => [] as Row[])));
+  days.forEach((list) => list.forEach((c) => out.classes.push(c)));
   // Grading days (Tate's AMA Toolkit)
   const kind = (d: Row) => d.black_belt ? "Black belt grading" : d.private ? "Private grading" : "Colour belt grading";
   const G = (gd as Row[]).map((d): Row & { date: string } => ({ ...d, date: s(d.date).slice(0, 10) })).filter((d) => s(d.status) !== "cancelled");

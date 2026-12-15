@@ -240,7 +240,9 @@ export async function gnums(first: string) {
     if (a) comb.push({ school: "Marrickville (combined)", month: k.month, season: k.season, year: k.year, total: (k.total as number) + (a.total as number), note: "", ord: k.ord }); });
   history.splice(2, 0, { school: "Marrickville (combined)", rows: histFor("Marrickville (combined)", comb) });
   out.history = history; out.styles = S.styles; out.plan = S.plan;
-  out.targets = Object.keys(S.targets).map((k) => ({ school: k, base: S.targets[k].base, stretch: S.targets[k].stretch, why: S.targets[k].why }));
+  const tord = ((await sql`select data from ama_os.cache where key = 'gnums_torder'`.catch(() => []))[0]?.data ?? []) as string[]; // the sheet's order, as the hub showed it
+  const tk = Object.keys(S.targets).sort((a, b) => { const i = tord.indexOf(a), j = tord.indexOf(b); return (i < 0 ? 999 : i) - (j < 0 ? 999 : j); });
+  out.targets = tk.map((k) => ({ school: k, base: S.targets[k].base, stretch: S.targets[k].stretch, why: S.targets[k].why }));
   out.sheetUrl = "https://docs.google.com/spreadsheets/d/" + GNUMS.sheetId + "/edit";
   return out;
 }
