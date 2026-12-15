@@ -201,7 +201,7 @@ export async function evtRead(me: Me, b: Row) {
 type Entry = { run: (me: Me, b: Row) => Promise<Row>; read: (b: Row) => boolean; checks: Row[]; skip?: (me: Me) => boolean; strip?: string[]; fresh?: string[]; writes?: string[] };
 /** fresh: tabs the hub must be sending every few minutes (not just overnight), or AMA OS's copy could miss a change made in the hub. */
 export async function freshOk(tabs?: string[], kind?: string) { if (!tabs?.length) return true;
-  const [r, d] = await Promise.all([sql`select source, max(synced_at) as at from ama_os.mirror where source = any(${tabs}) group by source`, kind ? sql`select at from ama_os.cache where key = ${"w3dirty:" + kind}` : Promise.resolve([])]);
+  const [r, d] = await Promise.all([sql`select source, max(at) as at from (select source, synced_at as at from ama_os.mirror where source = any(${tabs}) union all select source, at from ama_os.mirror_runs where source = any(${tabs}) and at > now() - interval '1 day') x group by source`, // 15 Dec 2026: an empty tab counts as sent (mirror_runs) kind ? sql`select at from ama_os.cache where key = ${"w3dirty:" + kind}` : Promise.resolve([])]);
   const dirty = d[0]?.at ? new Date(d[0].at as string).getTime() : 0; // a change made through the hub since: wait for the hub's fresh copy
   return tabs.every((x) => { const a = r.find((y) => y.source === x)?.at, t = a ? new Date(a as string).getTime() : 0; return !!t && Date.now() - t < 25 * 60000 && t > dirty; }); }
 /** A change to this kind went through the hub: AMA OS's copy is behind until the hub sends the tabs again. */
@@ -217,6 +217,7 @@ export const W3: Record<string, Entry> = {
   pno: { run: (me, b) => evtRead(me, b), read: (b) => !b.act || b.act === "list" || b.act === "event", checks: [{ kind: "pno", act: "list" }], fresh: ["PNO events", "PNO bookings"] },
   cgd: { run: (me, b) => evtRead(me, b), read: (b) => !b.act || b.act === "list" || b.act === "event", checks: [{ kind: "cgd", act: "list" }], fresh: ["Community Growth Days", "CGD people"] },
   xmashub: { run: (me) => xmasHub(me), read: () => true, checks: [{ kind: "xmashub" }], skip: (me) => !MGMT_VIEW.includes(me.first.toLowerCase()) },
+  promo: { run: async (me, b) => (await import("./promos.ts")).promoRead(me, b), read: (b) => ["list", "day", "people", "wins"].includes(s(b.act || "list")), checks: [{ kind: "promo", act: "list" }, { kind: "promo", act: "people" }], fresh: ["Promotions", "Promo hand-outs", "Promo attendance", "Promo joins", "Promo follow-ups"] }, // 15 Dec 2026: Promotions read by AMA OS (hub v590 sends the tabs)
   ldg: { run: (me) => ldgList(me), read: (b) => !b.act || b.act === "list", checks: [{ kind: "ldg", act: "list" }], fresh: ["LD grading"] }, // only once the hub sends LD grading every few minutes (hub change for Tate)
 };
 
