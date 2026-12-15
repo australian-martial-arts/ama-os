@@ -5,7 +5,7 @@
 import { sql } from "./amaos.ts";
 import { dayAt, members, mins, minsNow, s, ymdNow } from "./checkday.ts";
 import { ldRostered, staffOnNow } from "./clockin.ts";
-import { notify } from "./push.ts";
+import { notify, notifyDblDevices } from "./push.ts";
 import { SCHOOLS } from "./efc.ts";
 
 const sydOff = () => { const p = new Intl.DateTimeFormat("en-AU", { timeZone: "Australia/Sydney", timeZoneName: "longOffset" }).formatToParts(new Date()).find((x) => x.type === "timeZoneName")?.value ?? "GMT+11:00"; return p.replace("GMT", "") || "+11:00"; };
@@ -46,8 +46,10 @@ export async function ldDoubleTick() {
       const to = [...new Set([...on, ...ros])];
       const msg = ldText({ start: s(c.start) }, { start: s(n!.start) }, staying, going);
       const sent = to.length ? await notify(to, { ...msg, url: "/double/", tag: "lddbl-" + s(c.id) }).catch(() => null) : null;
+      // 15 Dec 2026 (Tate): and every Double class app at that school that turned alerts on
+      const dev = await notifyDblDevices(school, { ...msg, url: "/double/", tag: "lddbl-" + s(c.id) }).catch(() => null);
       await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values ('AMA OS', '', 'system', 'little dragons double class push', ${sql.json({ school, cls: c.name, start: c.start, staying: staying.length, going: going.length, to, rostered: ros, told: sent?.sent ?? [] } as never)})`.catch(() => {});
-      out.push({ school, cls: c.name, to, told: sent?.sent ?? [] });
+      out.push({ school, cls: c.name, to, told: sent?.sent ?? [], devices: dev?.sent ?? 0 });
     }
   }
   return { ld: out };
