@@ -413,6 +413,11 @@
     .bkf label { display: block; margin: 12px 0 4px; font-weight: 700; font-size: 13px; } .bkf .g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } @media (max-width: 560px) { .bkf .g2 { grid-template-columns: 1fr; } }
     .bkf input { width: 100%; box-sizing: border-box; padding: 12px; border: 1px solid var(--line-2); border-radius: 12px; font: inherit; background: var(--card, #fff); color: inherit; min-height: 46px; }
     .bkf textarea { width: 100%; box-sizing: border-box; padding: 10px; border: 1px solid var(--line-2); border-radius: 12px; font: inherit; background: var(--card, #fff); color: inherit; margin: 0 0 10px; }
+    .bkf .bkh { margin: 22px 0 0; padding-top: 14px; border-top: 1px solid var(--line); font-size: 15px; } .bkf .bkh:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+    .bkf .bkdays { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; scroll-snap-type: x proximity; } .bkf .bkday { flex: 0 0 auto; scroll-snap-align: start; display: flex; flex-direction: column; align-items: center; min-width: 64px; padding: 8px 6px; border: 1px solid var(--line-2); border-radius: 12px; background: var(--card, #fff); color: inherit; font: inherit; cursor: pointer; }
+    .bkf .bkday span { font-size: 12px; opacity: .7; } .bkf .bkday b { font-size: 14px; } .bkf .bkday small { font-size: 11px; opacity: .6; } .bkf .bkday[aria-pressed="true"] { background: var(--chip-on); border-color: var(--chip-on); color: #111; }
+    .bkf .bkpicks { margin-top: 10px; padding: 10px 12px; border: 1px dashed var(--line-2); border-radius: 12px; } .bkf .bkpicks ol { margin: 6px 0 4px 18px; padding: 0; } .bkf .bkpicks li { margin: 3px 0; }
+    .bkf .bkpick { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border: 1px solid var(--line-2); border-radius: 12px; }
     .bkf select { width: 100%; padding: 12px; border: 1px solid var(--line-2); border-radius: 12px; font: inherit; background: var(--card, #fff); color: inherit; }
     .tright { display: flex; gap: 6px; align-items: center; justify-content: flex-end; flex-wrap: wrap; } .tchk { margin: 0; }
     .tform { padding: 12px 14px 14px; border-bottom: 1px solid var(--line); background: var(--bg-2, rgba(0,0,0,.03)); }
@@ -4243,7 +4248,10 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
     /* Book a trial (preview on Mark's login). AMA OS books it in GHL (contact, appointment, note) and GHL sends the family its
        usual confirmation. 15 Dec 2026 (Tate: "fix it"): the hub's full fact find, up to 4 students each in their own class and time,
        all six weeks of times, and "Book anyway" when the family already has a trial. */
-    var BK = { opts: null, loc: 'Marrickville', st: null, kids: 1, slotsBy: {}, more: {} };
+    var BK = { opts: null, loc: 'Marrickville', st: null, kids: 1, slotsBy: {}, prog: 0, progName: '' };
+    /* Trial programs for promotions (as in the hub): every class of the program is its own GHL booking; the family gets one confirmation, for the first. */
+    var BK_PROGS = [['', 'Standard trial (1 class)', 1], ['2-class trial offer', '2-class trial offer', 2], ['School readiness', 'School readiness (3 weeks, 6 classes)', 6], ['1-month trial', '1-month trial (up to 8 classes)', 8], ['other', 'Other program…', 12]];
+    function bkProgN() { return BK_PROGS[BK.prog][2]; }
     var BK_LOCS = ['Marrickville', 'Concord', 'Sydenham', 'Auburn', 'Sylvania'];
     var BK_F = ['bkFirst', 'bkLast', 'bkPhone', 'bkEmail', 'bkK1', 'bkD1', 'bkK2', 'bkD2', 'bkK3', 'bkD3', 'bkK4', 'bkD4', 'bkWhy', 'bkWc',
       'bkWhyNow', 'bkScore', 'bkTf', 'bkDm', 'bkDmAt', 'bkExp', 'bkDays', 'bkHeard', 'bkRef', 'bkKnow', 'bkMem1', 'bkMem2', 'bkPromo', 'bkRec'];
@@ -4256,7 +4264,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
       bkMem1: ['1 Per Week', 'Kickstarter', 'Gold', 'Unlimited'], bkMem2: ['1 Per Week', 'Kickstarter', 'Gold', 'Unlimited'],
       bkPromo: ['No promotion - normal pricing', 'Registration Week', 'Birthday Party', 'Event / Special Offer', 'School Promo Offer Free Uniform', 'Referral $50 off']
     };
-    function bkReset(kids) { BK.st = null; BK.slotsBy = {}; BK.kids = kids || 1; BK.more = {}; BK.dup = false; BK_F.forEach(function (k) { var e = $(k); if (e) e.value = ''; }); }
+    function bkReset(kids) { BK.st = null; BK.slotsBy = {}; BK.kids = kids || 1; BK.prog = 0; BK.progName = ''; BK.dup = false; BK_F.forEach(function (k) { var e = $(k); if (e) e.value = ''; }); }
     window.AMAOS_BOOK = function (pre) { bkReset(1); BK.pre = pre || null; BK.rebookOf = ''; BK.rebookWho = ''; if (pre && pre.loc && BK_LOCS.indexOf(pre.loc) >= 0) BK.loc = pre.loc; if (pre && pre.bkK2) BK.kids = 2; osOpen('book'); if (CUR === 'book' && BK.opts) drawBook(); }; // 10 Dec 2026: Email → Book a trial, filled in
     /* 11 Dec 2026 (Tate: "rebook trial doesn't work"): Rebook opens Book a trial filled in from the earlier trial's GHL contact, and the
        booking is sent with rebookOf so the earlier trial shows as Rebooked (as in the hub). Used by the trial Actions button and the
@@ -4284,7 +4292,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
       drawBook();
     }
     function bkVal(id) { var e = $(id); return e ? e.value.trim() : ''; }
-    function bkSt(i) { if (!BK.st) BK.st = []; while (BK.st.length <= i) BK.st.push({ cal: '', slot: null }); return BK.st[i]; }
+    function bkSt(i) { if (!BK.st) BK.st = []; while (BK.st.length <= i) BK.st.push({ cal: '', slot: null, picks: [] }); return BK.st[i]; }
     function bkSlots(cal) { // times for one class, kept per class so a second student in the same class needs no second fetch
       if (!cal || BK.slotsBy[cal]) return;
       BK.slotsBy[cal] = 'loading';
@@ -4297,32 +4305,46 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
       var inp = function (id, lab, type, ph) { return '<div><label for="' + id + '">' + lab + '</label><input id="' + id + '" type="' + (type || 'text') + '" placeholder="' + esc(ph || '') + '" value="' + esc(keep[id] || '') + '"></div>'; };
       var sel = function (id, lab, list) { return '<div><label for="' + id + '">' + lab + '</label><select id="' + id + '"><option value="">Choose…</option>' + list.map(function (v) { return '<option' + (keep[id] === v ? ' selected' : '') + '>' + esc(v) + '</option>'; }).join('') + '</select></div>'; };
       var stud = function (i) {
-        var s = bkSt(i), n = i + 1, days = s.cal ? BK.slotsBy[s.cal] : null, all = BK.more[i];
+        var s = bkSt(i), n = i + 1, days = s.cal ? BK.slotsBy[s.cal] : null;
         var h = '<div class="bkst"' + (i ? ' style="border-top:1px solid var(--line);margin-top:14px;padding-top:4px"' : '') + '>' +
           '<div class="g2">' + inp('bkK' + n, BK.kids > 1 ? 'Student ' + n : 'Student name') + inp('bkD' + n, 'Date of birth', 'date') + '</div>' +
           '<label>Class' + (BK.kids > 1 ? ' for student ' + n : '') + '</label><div class="chips">' + (cals.length ? cals.map(function (c) { return '<button type="button" class="chip" data-bc="' + i + '|' + esc(c.id) + '" aria-pressed="' + (c.id === s.cal) + '">' + esc(c.cls) + '</button>'; }).join('') : '<span class="note">No trial classes at this school.</span>') + '</div>';
+        if (i && BK.kids > 1) { var s0 = bkSt(0); if (bkProgN() > 1 ? (s0.picks.length && JSON.stringify(s0.picks) !== JSON.stringify(s.picks)) : (s0.slot && !(s.slot && s.slot.iso === s0.slot.iso && s.slot.cal === s0.slot.cal))) h += '<button type="button" class="link" data-bsame="' + i + '" style="margin-top:8px">Same class and time as ' + esc(bkVal('bkK1') || (BK.pre && BK.pre.bkK1) || 'student 1') + '</button>'; }
         if (s.cal) {
           h += '<label>Day and time</label>';
           if (!days || days === 'loading') h += '<p class="note">Loading times…</p>';
           else if (!days.length) h += '<p class="note">No free times in the next six weeks.</p>';
-          else {
-            var show = all ? days : days.slice(0, 7);
-            h += show.map(function (d) { return '<div class="tsum" style="margin:8px 0 4px">' + esc(d.label) + '</div><div class="chips">' + d.slots.map(function (x) { return '<button type="button" class="chip" data-bs="' + i + '|' + esc(x.iso) + '|' + esc(x.cal) + '" aria-pressed="' + (s.slot && s.slot.iso === x.iso && s.slot.cal === x.cal) + '">' + esc(x.t) + '</button>'; }).join('') + '</div>'; }).join('');
-            if (!all && days.length > show.length) h += '<button type="button" class="link" data-bm="' + i + '" style="margin-top:6px">Show later days (' + (days.length - show.length) + ' more, up to six weeks)</button>';
-            if (s.slot && !show.some(function (d) { return d.slots.some(function (x) { return x.iso === s.slot.iso; }); })) h += '<p class="note">Chosen: ' + esc(new Date(s.slot.iso).toLocaleString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })) + '</p>';
+          else if (bkProgN() > 1) {
+            var di2 = Math.max(0, Math.min(days.length - 1, s.day || 0)), on = function (x) { return s.picks.some(function (q) { return q.iso === x.iso && q.cal === x.cal; }); };
+            h += '<div class="bkdays">' + days.map(function (d, k) { var p = String(d.label).split(' '), c = d.slots.filter(on).length; return '<button type="button" class="bkday" data-bd="' + i + '|' + k + '" aria-pressed="' + (k === di2) + '"><span>' + esc(p[0] || '') + '</span><b>' + esc(p.slice(1).join(' ')) + '</b><small>' + (c ? c + ' picked' : d.slots.length + (d.slots.length === 1 ? ' time' : ' times')) + '</small></button>'; }).join('') + '</div>' +
+              '<div class="chips" style="margin-top:8px">' + days[di2].slots.map(function (x) { return '<button type="button" class="chip" data-bp="' + i + '|' + esc(x.iso) + '|' + esc(x.cal) + '|' + esc(days[di2].label + ' · ' + x.t) + '" aria-pressed="' + on(x) + '">' + esc(x.t) + '</button>'; }).join('') + '</div>';
+          } else if (s.slot && !s.edit) {
+            var dl = ''; days.forEach(function (d) { d.slots.forEach(function (x) { if (x.iso === s.slot.iso) dl = d.label + ' · ' + x.t; }); });
+            h += '<div class="bkpick"><b>' + esc(dl || new Date(s.slot.iso).toLocaleString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })) + '</b> <button type="button" class="link" data-bx="' + i + '">Change</button></div>';
+          } else {
+            var di = Math.max(0, Math.min(days.length - 1, s.day || 0));
+            if (s.slot) days.forEach(function (d, k) { if (s.day == null && d.slots.some(function (x) { return x.iso === s.slot.iso; })) di = k; });
+            h += '<div class="bkdays">' + days.map(function (d, k) { var p = String(d.label).split(' '); return '<button type="button" class="bkday" data-bd="' + i + '|' + k + '" aria-pressed="' + (k === di) + '"><span>' + esc(p[0] || '') + '</span><b>' + esc(p.slice(1).join(' ')) + '</b><small>' + d.slots.length + (d.slots.length === 1 ? ' time' : ' times') + '</small></button>'; }).join('') + '</div>' +
+              '<div class="chips" style="margin-top:8px">' + days[di].slots.map(function (x) { return '<button type="button" class="chip" data-bs="' + i + '|' + esc(x.iso) + '|' + esc(x.cal) + '" aria-pressed="' + (s.slot && s.slot.iso === x.iso && s.slot.cal === x.cal) + '">' + esc(x.t) + '</button>'; }).join('') + '</div>';
           }
         }
+        if (bkProgN() > 1) { var N = bkProgN();
+          h += '<div class="bkpicks"><b>' + s.picks.length + ' of ' + N + ' classes picked</b>' + (s.picks.length && s.picks.length < N ? ' <span class="note">(you can book now and add the rest later)</span>' : '') +
+            (s.picks.length ? '<ol>' + s.picks.map(function (q, j) { return '<li>' + esc(q.label) + ' <button type="button" class="link" data-bpx="' + i + '|' + j + '">remove</button></li>'; }).join('') + '</ol>' : '<p class="note" style="margin:4px 0 0">Tap a class, then tap each day and time in the program. They can be different classes, days and times.</p>') +
+            (s.picks.length && s.picks.length < N ? '<button type="button" class="link" data-bpw="' + i + '">Same class and time each week until ' + N + ' are picked</button>' : '') + '</div>'; }
         return h + '</div>';
       };
       var studs = ''; for (var i = 0; i < BK.kids; i++) studs += stud(i);
       var h = '<h2 class="sec">Book a trial</h2><p class="note">Booked in GHL by AMA OS. GHL sends the family its usual confirmation and reminders.</p>' +
         (BK.rebookOf ? '<div class="box" style="margin-bottom:10px;border-color:var(--warn-line);background:var(--warn-bg)"><b>Rebooking' + (BK.rebookWho ? ' ' + esc(BK.rebookWho) : '') + '.</b> ' + (BK.loadingPre ? 'Getting their details from GHL…' : 'Their details are filled in. Pick the class and time; their earlier trial will show as Rebooked.') + ' <button type="button" class="link" id="bkNoRb">Book someone new instead</button></div>' : '') +
         '<div class="box bkf">' +
-        '<div class="g2">' + inp('bkFirst', 'Parent first name') + inp('bkLast', 'Parent last name') + '</div><div class="g2">' + inp('bkPhone', 'Mobile', 'tel', '04xx xxx xxx') + inp('bkEmail', 'Email', 'email') + '</div>' +
+        '<h3 class="bkh">Parent</h3><div class="g2">' + inp('bkFirst', 'Parent first name') + inp('bkLast', 'Parent last name') + '</div><div class="g2">' + inp('bkPhone', 'Mobile', 'tel', '04xx xxx xxx') + inp('bkEmail', 'Email', 'email') + '</div>' +
         '<label>School</label><div class="chips">' + BK_LOCS.map(function (l) { return '<button type="button" class="chip" data-bl="' + l + '" aria-pressed="' + (l === BK.loc) + '">' + l + '</button>'; }).join('') + '</div>' +
-        '<label for="bkKids">How many students?</label><select id="bkKids" style="max-width:120px">' + [1, 2, 3, 4].map(function (n) { return '<option' + (n === BK.kids ? ' selected' : '') + '>' + n + '</option>'; }).join('') + '</select>' +
+        '<h3 class="bkh">Students and trial times</h3><div class="g2"><div><label for="bkKids">How many students?</label><select id="bkKids">' + [1, 2, 3, 4].map(function (n) { return '<option' + (n === BK.kids ? ' selected' : '') + '>' + n + '</option>'; }).join('') + '</select></div>' +
+        '<div><label for="bkProg">Trial type</label><select id="bkProg">' + BK_PROGS.map(function (q, k) { return '<option value="' + k + '"' + (k === BK.prog ? ' selected' : '') + '>' + esc(q[1]) + '</option>'; }).join('') + '</select></div></div>' +
+        (BK_PROGS[BK.prog][0] === 'other' ? '<label for="bkProgName">Program name</label><input id="bkProgName" maxlength="50" placeholder="e.g. Holiday program" value="' + esc(BK.progName) + '">' : '') +
         studs +
-        '<h3 class="tsum" style="margin:18px 0 2px">Fact find</h3>' +
+        '<h3 class="bkh">Fact find</h3>' +
         '<div class="g2">' + sel('bkWc', 'Main reason', (O.why || []).map(function (w) { return typeof w === 'string' ? w : (w.value || w.name || ''); })) + sel('bkScore', 'How important is it to them? (10 = very)', BK_CH.bkScore) + '</div>' +
         '<label for="bkWhy">Why: in their words</label><textarea id="bkWhy" rows="2">' + esc(keep.bkWhy) + '</textarea>' +
         '<label for="bkWhyNow">Why now: what has happened that made them look now?</label><textarea id="bkWhyNow" rows="2">' + esc(keep.bkWhyNow) + '</textarea>' +
@@ -4338,24 +4360,41 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
         '<div id="bkDup"></div></div>';
       el.innerHTML = h;
       if ($('bkNoRb')) $('bkNoRb').onclick = function () { BK.rebookOf = ''; BK.rebookWho = ''; drawBook(); };
+      $('bkProg').onchange = function () { var k = +this.value; if (k === BK.prog) return; BK.prog = k; (BK.st || []).forEach(function (t) { t.picks = []; t.edit = false; }); drawBook(); };
+      if ($('bkProgName')) $('bkProgName').oninput = function () { BK.progName = this.value; };
+      Array.prototype.forEach.call(el.querySelectorAll('[data-bp]'), function (b) { b.onclick = function () { var p = b.dataset.bp.split('|'), t = bkSt(+p[0]), c = (BK.opts.cals || []).find(function (x) { return x.id === t.cal; });
+        var at = -1; t.picks.forEach(function (q, j) { if (q.iso === p[1] && q.cal === p[2]) at = j; });
+        if (at >= 0) t.picks.splice(at, 1); else { if (t.picks.length >= bkProgN()) { $('bkMsg').textContent = 'That is all ' + bkProgN() + ' classes. Remove one to change it.'; return; } t.picks.push({ iso: p[1], cal: p[2], calId: t.cal, label: p.slice(3).join('|') + (c ? ' · ' + c.cls : '') }); }
+        t.picks.sort(function (x, y) { return new Date(x.iso) - new Date(y.iso); }); drawBook(); }; });
+      Array.prototype.forEach.call(el.querySelectorAll('[data-bpx]'), function (b) { b.onclick = function () { var p = b.dataset.bpx.split('|'); bkSt(+p[0]).picks.splice(+p[1], 1); drawBook(); }; });
+      Array.prototype.forEach.call(el.querySelectorAll('[data-bpw]'), function (b) { b.onclick = function () { var t = bkSt(+b.dataset.bpw), last = t.picks[t.picks.length - 1], days = BK.slotsBy[last.calId] || [], c = (BK.opts.cals || []).find(function (x) { return x.id === last.calId; }), added = 0;
+        if (!Array.isArray(days)) return;
+        for (var w = 1; t.picks.length < bkProgN() && w <= 12; w++) { var want = new Date(new Date(last.iso).getTime() + w * 7 * 864e5).getTime();
+          days.forEach(function (d) { d.slots.forEach(function (x) { if (new Date(x.iso).getTime() === want && t.picks.length < bkProgN() && !t.picks.some(function (q) { return q.iso === x.iso; })) { t.picks.push({ iso: x.iso, cal: x.cal, calId: last.calId, label: d.label + ' · ' + x.t + (c ? ' · ' + c.cls : '') }); added++; } }); }); }
+        t.picks.sort(function (x, y) { return new Date(x.iso) - new Date(y.iso); }); drawBook(); if (!added) $('bkMsg').textContent = 'No free spots at that time in the following weeks. Pick the rest by hand.'; }; });
       $('bkKids').onchange = function () { BK.kids = parseInt(this.value, 10) || 1; drawBook(); };
-      Array.prototype.forEach.call(el.querySelectorAll('[data-bl]'), function (b) { b.onclick = function () { if (BK.loc === b.dataset.bl) return; BK.loc = b.dataset.bl; BK.st = null; BK.more = {}; drawBook(); }; });
-      Array.prototype.forEach.call(el.querySelectorAll('[data-bc]'), function (b) { b.onclick = function () { var p = b.dataset.bc.split('|'), s = bkSt(+p[0]); if (s.cal === p[1]) return; s.cal = p[1]; s.slot = null; BK.more[+p[0]] = false; bkSlots(s.cal); drawBook(); }; });
-      Array.prototype.forEach.call(el.querySelectorAll('[data-bs]'), function (b) { b.onclick = function () { var p = b.dataset.bs.split('|'); bkSt(+p[0]).slot = { iso: p[1], cal: p[2] }; drawBook(); }; });
-      Array.prototype.forEach.call(el.querySelectorAll('[data-bm]'), function (b) { b.onclick = function () { BK.more[+b.dataset.bm] = true; drawBook(); }; });
+      Array.prototype.forEach.call(el.querySelectorAll('[data-bl]'), function (b) { b.onclick = function () { if (BK.loc === b.dataset.bl) return; BK.loc = b.dataset.bl; BK.st = null; drawBook(); }; });
+      Array.prototype.forEach.call(el.querySelectorAll('[data-bc]'), function (b) { b.onclick = function () { var p = b.dataset.bc.split('|'), s = bkSt(+p[0]); if (s.cal === p[1]) return; s.cal = p[1]; s.slot = null; s.day = null; s.edit = false; bkSlots(s.cal); drawBook(); }; });
+      Array.prototype.forEach.call(el.querySelectorAll('[data-bs]'), function (b) { b.onclick = function () { var p = b.dataset.bs.split('|'); var t = bkSt(+p[0]); t.slot = { iso: p[1], cal: p[2] }; t.edit = false; drawBook(); }; });
+      Array.prototype.forEach.call(el.querySelectorAll('[data-bd]'), function (b) { b.onclick = function () { var p = b.dataset.bd.split('|'); bkSt(+p[0]).day = +p[1]; drawBook(); }; });
+      Array.prototype.forEach.call(el.querySelectorAll('[data-bx]'), function (b) { b.onclick = function () { var t = bkSt(+b.dataset.bx); t.edit = true; t.day = null; drawBook(); }; });
+      Array.prototype.forEach.call(el.querySelectorAll('[data-bsame]'), function (b) { b.onclick = function () { var a = bkSt(0), t = bkSt(+b.dataset.bsame); t.cal = a.cal; t.slot = a.slot ? { iso: a.slot.iso, cal: a.slot.cal } : null; t.picks = a.picks.slice(); t.edit = false; bkSlots(t.cal); drawBook(); }; });
       var send = function (allowDouble) {
         var m = $('bkMsg'), first = bkVal('bkFirst'), phone = bkVal('bkPhone');
         if (!first || !phone) { m.textContent = 'Add the parent\'s first name and mobile.'; return; }
         var studs = [];
         for (var i = 0; i < BK.kids; i++) { var nm = bkVal('bkK' + (i + 1)), s = bkSt(i);
           if (!nm) { m.textContent = 'Add the name of student ' + (i + 1) + '.'; return; }
+          if (bkProgN() > 1) { if (!s.picks.length) { m.textContent = 'Pick at least the first class for ' + nm + '.'; return; }
+            studs.push({ name: nm, dob: bkVal('bkD' + (i + 1)), calendarId: s.picks[0].cal || s.picks[0].calId, slot: s.picks[0].iso, more: s.picks.slice(1).map(function (q) { return { calendarId: q.cal || q.calId, slot: q.iso }; }) }); continue; }
           if (!s.slot) { m.textContent = 'Choose a class and a time for ' + nm + '.'; return; }
           studs.push({ name: nm, dob: bkVal('bkD' + (i + 1)), calendarId: s.slot.cal || s.cal, slot: s.slot.iso }); }
+        var pn = BK_PROGS[BK.prog][0] === 'other' ? (BK.progName.trim() || 'Trial program') : BK_PROGS[BK.prog][0];
         var ff = { whyNow: bkVal('bkWhyNow'), score: bkVal('bkScore'), tf: bkVal('bkTf'), dm: bkVal('bkDm'), dmAt: bkVal('bkDmAt'), exp: bkVal('bkExp'), days: bkVal('bkDays'),
           heard: bkVal('bkHeard'), ref: bkVal('bkRef'), know: bkVal('bkKnow'), mem1: bkVal('bkMem1'), mem2: bkVal('bkMem2'), promo: bkVal('bkPromo'), dob1: bkVal('bkD1'), dob2: bkVal('bkD2') };
         $('bkGo').disabled = true; $('bkDup').innerHTML = ''; m.textContent = 'Booking…';
         hubAct({ kind: 'trialbook', first: first, last: bkVal('bkLast'), phone: phone, email: bkVal('bkEmail'), kid1: studs[0].name, kid2: studs[1] ? studs[1].name : '', students: studs,
-          whyCat: bkVal('bkWc'), why: bkVal('bkWhy'), recNotes: bkVal('bkRec'), rebookOf: BK.rebookOf || '', allowDouble: !!allowDouble, ff: ff }).then(function (r) {
+          whyCat: bkVal('bkWc'), why: bkVal('bkWhy'), recNotes: bkVal('bkRec'), rebookOf: BK.rebookOf || '', allowDouble: !!allowDouble, ff: ff, program: bkProgN() > 1 ? pn : '', programOf: bkProgN() > 1 ? bkProgN() : '' }).then(function (r) {
           if (r && r.dup && !allowDouble) { $('bkGo').disabled = false; m.textContent = r.error || 'This family already has a trial booked.';
             $('bkDup').innerHTML = '<button type="button" class="btn" id="bkAnyway" style="width:auto;padding:10px 18px;margin-top:6px">Book anyway (a different child or an extra class)</button>';
             $('bkAnyway').onclick = function () { send(true); }; return; }
