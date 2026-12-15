@@ -740,7 +740,7 @@ Deno.serve(async (req) => {
       return json({ ok: true, hours: hrs, rows, recent, fixes });
     }
     if (b.act === "texts") { // 15 Dec 2026 (Mark): every family text from GHL in AMA OS, like Email (same staff as Email; replies Mark and Tate first)
-      if (!(HUB_PREVIEW.includes(me.first) || can(me, "s.email"))) return json({ ok: false, error: "Texts aren't switched on for you. Ask Mark (Staff access: Email)." }, 403);
+      if (!(HUB_PREVIEW.includes(me.first) || can(me, "s.texts"))) return json({ ok: false, error: "Texts aren't switched on for you. Ask Mark (Staff access: Texts)." }, 403);
       tag = "texts"; const TX = await import("../_shared/texts.ts");
       return json(await TX.textsApi({ name: String(me.name), first: String(me.first) }, b as unknown as Record<string, unknown>));
     }
