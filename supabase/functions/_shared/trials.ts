@@ -165,10 +165,13 @@ export async function trialBook(who: { name: string }, b: Row, q: Queue) {
   const weeks = Math.max(1, Math.min(10, parseInt(s(b.weeks), 10) || 1)), blockLbl = t(b.blockLabel, 40) || "Block";
   if (weeks > 1) groups.slice().forEach((g) => { g.of = 1; g.weeks = weeks; for (let k = 1; k < weeks; k++) groups.push({ cal: g.cal, calId: g.calId, start: new Date(g.start.getTime() + 7 * k * 864e5), kids: g.kids, of: k + 1, weeks, extra: true }); });
   const prog = t(b.program, 50) || "Trial program", progBad: string[] = [];
+  // 15 Dec 2026 (Tate): a program is numbered against its full size ("1-month trial 3 of 8"); programFrom = classes already booked
+  // on it (booking the rest of a program later), so the numbering carries on.
+  const progOf = Math.max(0, Math.min(20, parseInt(s(b.programOf), 10) || 0)), progFrom = Math.max(0, Math.min(19, parseInt(s(b.programFrom), 10) || 0));
   studs.forEach((x) => {
-    if (!x.more.length) return; const n = x.more.length + 1;
-    const g0 = groups.find((g) => g.kids.length === 1 && g.kids[0] === x.name && g.start.getTime() === x.start!.getTime()); if (g0) { g0.of = 1; g0.weeks = n; g0.lbl = prog; }
-    x.more.forEach((m, k) => { const cal = cals.find((c) => c.ids.includes(m.calendarId)), st = new Date(m.slot); if (!cal || isNaN(st.getTime()) || st.getTime() < Date.now()) { progBad.push(x.name + " class " + (k + 2)); return; } groups.push({ cal, calId: m.calendarId, start: st, kids: [x.name], of: k + 2, weeks: n, lbl: prog, extra: true }); });
+    if (!x.more.length && !(b.program && progOf > 1)) return; const n = progOf > 1 ? Math.max(progOf, progFrom + x.more.length + 1) : x.more.length + 1;
+    const g0 = groups.find((g) => g.kids.length === 1 && g.kids[0] === x.name && g.start.getTime() === x.start!.getTime()); if (g0) { g0.of = 1 + progFrom; g0.weeks = n; g0.lbl = prog; }
+    x.more.forEach((m, k) => { const cal = cals.find((c) => c.ids.includes(m.calendarId)), st = new Date(m.slot); if (!cal || isNaN(st.getTime()) || st.getTime() < Date.now()) { progBad.push(x.name + " class " + (k + 2)); return; } groups.push({ cal, calId: m.calendarId, start: st, kids: [x.name], of: k + 2 + progFrom, weeks: n, lbl: prog, extra: true }); });
   });
   if (progBad.length) return { ok: false, error: "Check these classes, the time is missing or has passed: " + progBad.join(", ") + ". Nothing was booked." };
   const kid1 = studs[0].name, kid2 = studs[1] ? studs[1].name : "", why = t(b.why, 1000), whyCat = t(b.whyCat, 100), rec = t(b.recNotes, 2000), fin = (b.ff || {}) as Row, ff: Record<string, string> = {};
@@ -184,7 +187,7 @@ export async function trialBook(who: { name: string }, b: Row, q: Queue) {
   if (up.code < 200 || up.code >= 300) return { ok: false, error: "GHL would not save the contact (" + up.code + "): " + up.body.slice(0, 160) };
   let cid = ""; try { cid = s((JSON.parse(up.body).contact || {}).id); } catch { /* none */ }
   if (!cid) return { ok: false, error: "GHL did not return a contact." };
-  const isBlock = (parseInt(s(b.weeks), 10) || 1) > 1 || studs.some((x) => x.more.length);
+  const isBlock = (parseInt(s(b.weeks), 10) || 1) > 1 || studs.some((x) => x.more.length) || (!!b.program && progOf > 1);
   if (!b.allowDouble && !isBlock) {
     try {
       const ex = (((await ghl("/contacts/" + cid + "/appointments")).events || []) as Row[]).filter((e) => { const st = s(e.appointmentStatus).toLowerCase(); return !e.deleted && !/cancel|noshow|no-show|invalid/.test(st) && s(e.id) !== s(b.rebookOf) && new Date(s(e.startTime).replace(" ", "T") + "+11:00").getTime() > Date.now() - 3600000; });
@@ -263,4 +266,40 @@ export async function trialCall24(who: { name: string }, b: Row) {
     ${sql.json({ When: { $date: new Date().toISOString() }, Staff: who.name, "Contact ID": cid, Family: s(b.who).slice(0, 120), Trial: trial, Outcome: oc, Note: note } as never)}, ${who.name})`;
   if (cid) await ghlSend("POST", "/contacts/" + encodeURIComponent(cid) + "/notes", { body: "24-hour trial confirmation call (" + trial + "): " + oc + ". Logged in AMA OS by " + who.name + "." + (note ? "\n" + note : "") }).catch(() => null);
   return { ok: true, outcome: oc };
+}
+
+/* 15 Dec 2026 (Tate: "a search for trials where you can see how many trials they have done, how many are booked in and how many are
+   left (credit)"). Finds families in GHL by name, mobile or email and lists every trial appointment (from GHL) per student, with
+   the trial programs AMA OS recorded (ama_os.trial_programs) and what is left on each. */
+type Prog = { id: number; cid: string; student: string; program: string; size: number; created_at: string };
+export async function trialFind(b: Row, progs: (cids: string[]) => Promise<Prog[]>) {
+  const qy = s(b.q).trim().slice(0, 80); if (qy.length < 2) return { ok: true, people: [] };
+  const digits = qy.replace(/\D/g, ""), term = digits.length >= 6 ? (digits.startsWith("0") ? digits.slice(1) : digits.replace(/^61/, "")) : qy;
+  const found = ((await ghl("/contacts/", { locationId: LOCATION, query: term, limit: "8" })).contacts ?? []) as Row[];
+  const cals = await calendars(), byId: Record<string, { loc: string; cls: string }> = {}; cals.forEach((c) => c.ids.forEach((id) => { byId[id] = { loc: c.loc, cls: c.cls }; }));
+  const list = found.slice(0, 6), now = Date.now();
+  const P = await progs(list.map((c) => s(c.id))).catch(() => [] as Prog[]);
+  const people = await Promise.all(list.map(async (c) => {
+    const cid = s(c.id); let evs: Row[] = [];
+    try { evs = ((await ghl("/contacts/" + cid + "/appointments")).events || []) as Row[]; } catch { /* none */ }
+    const trials = evs.filter((e) => byId[s(e.calendarId)] && !e.deleted).map((e) => {
+      const st = new Date(s(e.startTime).replace(" ", "T") + (/[zZ]|[+-]\d\d:?\d\d$/.test(s(e.startTime)) ? "" : "+11:00")), raw = s(e.appointmentStatus).toLowerCase(), title = s(e.title);
+      const status = /cancel|invalid/.test(raw) ? "cancelled" : /noshow|no-show/.test(raw) ? "noshow" : st.getTime() < now ? "done" : "booked";
+      const pm = title.match(/\(([^()]+?) (\d+) of (\d+)\)/), who = title.split(" - ")[0].trim();
+      return { eventId: s(e.id), iso: st.toISOString(), when: isNaN(st.getTime()) ? s(e.startTime) : whenText(st), loc: byId[s(e.calendarId)].loc, cls: byId[s(e.calendarId)].cls, student: who, status, program: pm ? pm[1] : "", of: pm ? +pm[2] : 0, size: pm ? +pm[3] : 0 };
+    }).sort((x, y) => x.iso < y.iso ? -1 : 1);
+    const programs = P.filter((p) => p.cid === cid).map((p) => {
+      const mine = trials.filter((t) => t.program === p.program && t.status !== "cancelled" && t.student.toLowerCase().split(/\s*&\s*/).includes(p.student.toLowerCase()) && t.iso >= new Date(new Date(p.created_at).getTime() - 864e5).toISOString());
+      return { id: p.id, student: p.student, program: p.program, size: p.size, done: mine.filter((t) => t.status === "done").length, noshow: mine.filter((t) => t.status === "noshow").length, booked: mine.filter((t) => t.status === "booked").length, used: mine.length, left: Math.max(0, p.size - mine.length) };
+    });
+    // programs booked before AMA OS kept a record (hub bookings): worked out from the GHL titles "(<program> 2 of 6)"
+    const seen = new Set(programs.map((p) => p.student.toLowerCase() + "|" + p.program));
+    trials.filter((t) => t.program && t.status !== "cancelled").forEach((t) => { const k = t.student.toLowerCase() + "|" + t.program; if (seen.has(k)) return; seen.add(k);
+      const mine = trials.filter((u) => u.program === t.program && u.student === t.student && u.status !== "cancelled"), size = Math.max(...mine.map((u) => u.size));
+      programs.push({ id: 0, student: t.student, program: t.program, size, done: mine.filter((u) => u.status === "done").length, noshow: mine.filter((u) => u.status === "noshow").length, booked: mine.filter((u) => u.status === "booked").length, used: mine.length, left: Math.max(0, size - mine.length) }); });
+    const f: Row = {}; ((c.customFields || []) as Row[]).forEach((x) => { f[s(x.id)] = x.value ?? x.field_value; });
+    return { cid, first: s(c.firstName || c.firstNameRaw), last: s(c.lastName || c.lastNameRaw), phone: pretty(s(c.phone)), email: s(c.email), kid1: s(f[F.student_1]), kid2: s(f[F.student_2]), trials, programs,
+      counts: { done: trials.filter((t) => t.status === "done").length, booked: trials.filter((t) => t.status === "booked").length, noshow: trials.filter((t) => t.status === "noshow").length, cancelled: trials.filter((t) => t.status === "cancelled").length } };
+  }));
+  return { ok: true, people };
 }

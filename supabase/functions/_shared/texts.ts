@@ -11,6 +11,16 @@ const s = (v: unknown) => String(v ?? "");
 const fname = (n: string) => n.trim().split(/\s+/)[0] || "";
 const LOC = "mJHWOMMUzCTf7U6UVESA", BASE = "https://services.leadconnectorhq.com";
 const AUTO_SRC = /workflow|campaign|bulk|automation|trigger|drip|sequence/i;
+// 15 Dec 2026 (Tate): Facebook Messenger and Instagram direct messages are kept too (not comments). GHL's message types are
+// TYPE_SMS, TYPE_FACEBOOK, TYPE_INSTAGRAM and so on; any other type is counted in cache 'sms_types' so a new one shows up.
+export function chanOf(type: string) { const u = type.toUpperCase();
+  if (/COMMENT/.test(u)) return "";
+  if (/INSTAGRAM|(^|_)IG($|_)/.test(u)) return "ig";
+  if (/FACEBOOK|MESSENGER|(^|_)FB($|_)/.test(u)) return "fb";
+  if (/SMS|MMS|^1$|^2$/.test(u) && !/EMAIL|CALL|ACTIVITY/.test(u)) return "sms";
+  return ""; }
+const SKIPPED: Record<string, number> = {};
+export const CHAN_NAME: Record<string, string> = { sms: "Text", fb: "Facebook Messenger", ig: "Instagram" };
 export const TEXT_PREVIEW = ["mark", "tate"]; // 15 Dec 2026: Mark OK'd Texts for the Email staff; the Staff box (alerts about other staff) stays Mark and Tate
 
 // ---------- sync ----------
@@ -40,23 +50,24 @@ async function convPage(after?: number) {
 }
 
 /** Read one conversation's texts from GHL. All of them the first time; after that, only until a text already here. */
-async function readConv(id: string, full: boolean, U: Record<string, string>) {
-  let last = "", pages = 0, added = 0;
+async function readConv(id: string, full: boolean, U: Record<string, string>, until = Infinity) {
+  let last = "", pages = 0, added = 0, cut = false; // until: stop paging at this time (the background pass), and read it again next time
   while (pages < (full ? 40 : 3)) {
+    if (Date.now() > until) { cut = true; break; }
     const j = await ghl("/conversations/" + id + "/messages", { limit: 100, ...(last ? { lastMessageId: last } : {}) });
     const M = (j.messages ?? {}) as Row, list = (Array.isArray(M) ? M : (M.messages ?? [])) as Row[]; pages++;
     if (!list.length) break;
     const rows: Row[] = [];
     for (const m of list) {
-      const t = s(m.messageType || m.type); if (!/SMS|MMS|^1$|^2$/i.test(t) || /EMAIL|CALL|ACTIVITY/i.test(t)) continue; // texts only
+      const t = s(m.messageType || m.type), ch = chanOf(t); if (!ch) { SKIPPED[t || "?"] = (SKIPPED[t || "?"] ?? 0) + 1; continue; } // texts, Messenger and Instagram only
       const dir = /in/i.test(s(m.direction)) ? "in" : "out", src = s(m.source), uid = s(m.userId);
       rows.push({ id: s(m.id), conv_id: id, contact_id: s(m.contactId), dir, body: s(m.body), at: new Date(s(m.dateAdded) || Date.now()), status: s(m.status), source: src,
         auto: dir === "out" && (AUTO_SRC.test(src) || !uid), user_id: uid, by_name: uid ? (U[uid] ?? "") : "",
-        files: Array.isArray(m.attachments) && (m.attachments as unknown[]).length ? JSON.stringify(m.attachments) : null });
+        files: Array.isArray(m.attachments) && (m.attachments as unknown[]).length ? JSON.stringify(m.attachments) : null, channel: ch });
     }
     let known = 0;
     if (rows.length) { // one insert per page of texts
-      const r = await sql`insert into ama_os.sms_messages ${sql(rows as never, "id", "conv_id", "contact_id", "dir", "body", "at", "status", "source", "auto", "user_id", "by_name", "files")}
+      const r = await sql`insert into ama_os.sms_messages ${sql(rows as never, "id", "conv_id", "contact_id", "dir", "body", "at", "status", "source", "auto", "user_id", "by_name", "files", "channel")}
         on conflict (id) do update set status = excluded.status returning (xmax = 0) as fresh`;
       for (const x of r) { if (x.fresh) added++; else known++; }
     }
@@ -65,11 +76,15 @@ async function readConv(id: string, full: boolean, U: Record<string, string>) {
   }
   // the thread's summary from its texts
   await sql`update ama_os.sms_threads t set n = x.n, last_at = x.at, last_in = x.dir = 'in', last_body = left(x.body, 300), last_auto = x.auto,
-      synced_at = coalesce(t.conv_at, now()), full_done = true, updated_at = now(),
+      synced_at = coalesce(t.conv_at, now()), full_done = true, updated_at = now(), last_channel = x.channel, social_done = t.social_done or ${full && !cut},
+      social = coalesce((select string_agg(distinct c.channel, ',' order by c.channel) from ama_os.sms_messages c where c.conv_id = ${id} and c.channel <> 'sms'), ''),
+      fb_in_at = (select max(c.at) from ama_os.sms_messages c where c.conv_id = ${id} and c.channel = 'fb' and c.dir = 'in'),
+      ig_in_at = (select max(c.at) from ama_os.sms_messages c where c.conv_id = ${id} and c.channel = 'ig' and c.dir = 'in'),
       status = case when x.dir = 'in' and t.status = 'done' and x.at > coalesce(t.done_at, 'epoch') then 'open' else t.status end
-    from (select (select count(*)::int from ama_os.sms_messages where conv_id = ${id}) n, m.at, m.dir, m.body, m.auto from ama_os.sms_messages m where m.conv_id = ${id} order by m.at desc limit 1) x
+    from (select (select count(*)::int from ama_os.sms_messages where conv_id = ${id}) n, m.at, m.dir, m.body, m.auto, m.channel from ama_os.sms_messages m where m.conv_id = ${id} order by m.at desc limit 1) x
     where t.id = ${id}`;
   await sql`update ama_os.sms_threads set synced_at = coalesce(conv_at, now()), full_done = true where id = ${id} and synced_at is null`; // no texts (email-only or calls)
+  if (full && !cut) await sql`update ama_os.sms_threads set social_done = true where id = ${id} and not social_done`;
   return added;
 }
 
@@ -103,6 +118,16 @@ export async function textsSync() {
       const r = await Promise.all(todo.slice(i, i + 10).map((t) => readConv(s(t.id), !t.full_done, U).catch((e) => { console.log("texts read " + String(e).slice(0, 120)); return -1; })));
       out.read = Number(out.read) + r.filter((x) => x >= 0).length; out.texts = Number(out.texts) + r.filter((x) => x > 0).reduce((a, b) => a + b, 0);
     }
+    // 4. 15 Dec 2026: read every conversation once more for its older Facebook and Instagram messages (newest first)
+    // (15 Dec 2026: each read stops paging at T0 + 70 s, so the run always ends well inside the function's time limit and writes sms_sync)
+    if (left() > 40000) { const back = await sql`select id from ama_os.sms_threads where not social_done order by conv_at desc nulls last limit 300`; out.social = 0;
+      for (let i = 0; i < back.length && left() > 35000; i += 10) {
+        await Promise.all(back.slice(i, i + 10).map((t) => readConv(s(t.id), true, U, T0 + 70000).catch(async (e) => { console.log("texts social " + String(e).slice(0, 120));
+          await sql`update ama_os.sms_threads set social_done = true where id = ${s(t.id)}`; }))); // a conversation GHL won't give is not tried again and again
+        out.social = Number(out.social) + Math.min(10, back.length - i);
+      } }
+    out.socialLeft = Number((await sql`select count(*)::int n from ama_os.sms_threads where not social_done`)[0]?.n) || 0;
+    if (Object.keys(SKIPPED).length) { const was = (await lget("sms_types")) ?? {}; for (const [k, v] of Object.entries(SKIPPED)) { was[k] = Number(was[k] ?? 0) + v; delete SKIPPED[k]; } await lput("sms_types", was); }
     out.left = Number((await sql`select count(*)::int n from ama_os.sms_threads where synced_at is null or conv_at > synced_at`)[0]?.n) || 0;
     out.histDone = !!H.done;
   } finally { await sql`delete from ama_os.cache where key = 'sms_lock'`.catch(() => {}); }
@@ -110,12 +135,29 @@ export async function textsSync() {
   return { ok: true, ...out };
 }
 
+/** 15 Dec 2026 (Tate: "it takes 5 min after GHL's notification"): every 20 seconds, only the newest page of conversations and the
+ *  ones that changed (new texts, Messenger and Instagram messages). The 2-minute textsSync still does the history and the background pass. */
+export async function textsQuick() {
+  if ((await sql`select 1 from ama_os.cache where key = 'sms_qlock' and at > now() - interval '50 seconds'`).length) return { ok: true, busy: true };
+  await lput("sms_qlock", {}); const T0 = Date.now(), out: Row = { convs: 0, read: 0, texts: 0 };
+  try {
+    const list = await convPage(); if (list.length) { await saveConvs(list); out.convs = list.length;
+      const top = Math.max(...list.map((c) => Number(c.lastMessageDate) || 0)), head = Number((await lget("sms_head"))?.at ?? 0);
+      if (top > head) await lput("sms_head", { at: top }); }
+    const todo = await sql`select id, full_done from ama_os.sms_threads where synced_at is null or conv_at > synced_at order by conv_at desc nulls last limit 20`;
+    if (todo.length) { const U = await users();
+      const r = await Promise.all(todo.map((t) => readConv(s(t.id), !t.full_done, U).catch((e) => { console.log("texts quick " + String(e).slice(0, 120)); return -1; })));
+      out.read = r.filter((x) => x >= 0).length; out.texts = r.filter((x) => x > 0).reduce((a, b) => a + b, 0); }
+  } finally { await sql`delete from ama_os.cache where key = 'sms_qlock'`.catch(() => {}); }
+  return { ok: true, ...out, ms: Date.now() - T0 };
+}
+
 // ---------- the screen ----------
 // 15 Dec 2026 (Mark): texts with AMA staff (their shift and clock-in alerts) are kept apart from families
 const STAFF = sql`(right(regexp_replace(phone, '\\D', '', 'g'), 9) in (select right(regexp_replace(coalesce(phone, ''), '\\D', '', 'g'), 9) from ama_os.staff where length(regexp_replace(coalesce(phone, ''), '\\D', '', 'g')) >= 9) or name ilike '%(staff)%')`;
 // unread in AMA OS: the family texted after anyone here last opened it (GHL's unread count until it is first opened here)
 const UNREAD = sql`(seen_at = 'epoch'::timestamptz or (last_in and case when seen_at is null then unread > 0 else seen_at < last_at end))`; // epoch = marked unread by hand
-const SEL = sql`id, contact_id, name, phone, n, last_at, last_in, left(last_body, 160) as last_body, last_auto, ${UNREAD} as unread, handler, status, done_by, done_at`;
+const SEL = sql`id, contact_id, name, phone, n, last_at, last_in, left(last_body, 160) as last_body, last_auto, ${UNREAD} as unread, handler, status, done_by, done_at, social, last_channel, fb_in_at, ig_in_at`;
 /** The AMA family for a mobile (children, belts, school, what's open), as the Email side panel shows it. */
 async function familyByMobile(phone: string) {
   const d = s(phone).replace(/\D/g, ""); if (d.length < 9) return null; const m9 = d.slice(-9);
@@ -142,19 +184,22 @@ export async function textsApi(me: { name: string; first: string }, b: Row) {
       : box === "mine" ? sql`n > 0 and status = 'open' and lower(split_part(handler, ' ', 1)) = ${first}`
       : box === "done" ? sql`n > 0 and status = 'done'`
       : box === "staff" ? sql`n > 0 and ${STAFF}`
+      : box === "fb" ? sql`n > 0 and social like '%fb%'`
+      : box === "ig" ? sql`n > 0 and social like '%ig%'`
       : box === "all" ? sql`n > 0` : sql`n > 0 and status = 'open'`;
     const W2 = (box === "staff" || q) && seeStaff ? W : sql`${W} and not ${STAFF}`; // staff conversations (alerts to staff) have their own box
     const rows = await sql`select ${SEL} from ama_os.sms_threads where ${W2} order by ${box === "done" && !q ? sql`done_at desc nulls last` : sql`last_at desc nulls last`} limit ${lim} offset ${off}`;
     const c = (await sql`select (case when ${seeStaff} then count(*) filter (where n > 0 and ${STAFF}) else 0 end)::int staff, count(*) filter (where n > 0 and status = 'open' and not ${STAFF})::int open, count(*) filter (where n > 0 and status = 'open' and last_in and not ${STAFF})::int waiting,
       count(*) filter (where n > 0 and status = 'open' and last_in and not ${UNREAD} and not ${STAFF})::int waiting_read, count(*) filter (where n > 0 and ${UNREAD} and not ${STAFF})::int unread,
-      count(*) filter (where n > 0 and status = 'open' and lower(split_part(handler, ' ', 1)) = ${first})::int mine, count(*) filter (where n > 0)::int total from ama_os.sms_threads`)[0];
+      count(*) filter (where n > 0 and status = 'open' and lower(split_part(handler, ' ', 1)) = ${first})::int mine, count(*) filter (where n > 0)::int total,
+      count(*) filter (where n > 0 and status = 'open' and social like '%fb%' and not ${STAFF})::int fb, count(*) filter (where n > 0 and status = 'open' and social like '%ig%' and not ${STAFF})::int ig from ama_os.sms_threads`)[0];
     const sync = await lget("sms_sync"), hist = await lget("sms_hist");
     return { ok: true, rows, counts: c, canSend, sync: { ...(sync ?? {}), histDone: !!hist?.done, histConvs: hist?.n ?? 0 } };
   }
   const id = s(b.id); if (!id) return { ok: false, error: "Which conversation?" };
   if (op === "thread") {
     const t = (await sql`select ${SEL}, ${STAFF} as is_staff from ama_os.sms_threads where id = ${id}`)[0]; if (!t || (t.is_staff && !seeStaff)) return { ok: false, error: "Not found." };
-    const msgs = await sql`select id, dir, body, at, status, auto, by_name, source, files from ama_os.sms_messages where conv_id = ${id} order by at desc limit ${Math.min(2000, Number(b.limit) || 300)}`;
+    const msgs = await sql`select id, dir, body, at, status, auto, by_name, source, files, channel from ama_os.sms_messages where conv_id = ${id} order by at desc limit ${Math.min(2000, Number(b.limit) || 300)}`;
     const notes = await sql`select id, by_name, at, text from ama_os.sms_notes where conv_id = ${id} order by at`;
     if (!b.peek) await sql`update ama_os.sms_threads set seen_at = now(), seen_by = ${me.name} where id = ${id}`; // opened = read (arrow keys only peek)
     return { ok: true, thread: { ...t, unread: b.peek ? t.unread : false }, msgs: msgs.reverse(), notes, canSend };
@@ -170,12 +215,13 @@ export async function textsApi(me: { name: string; first: string }, b: Row) {
   if (op === "tidy") { // 15 Dec 2026 (Mark): "a suggested response based on what i wrote, tidy it up". Nothing sends: the person picks it, edits, presses Send.
     const mode = s(b.mode) === "suggest" ? "suggest" : "edit", how = s(b.how).slice(0, 80); // how: Shorter, Warmer, More formal
     const draft = mode === "suggest" ? "" : s(b.text).trim(), th = (await sql`select name from ama_os.sms_threads where id = ${id}`)[0];
-    const recent = (await sql`select dir, body, auto, by_name, at from ama_os.sms_messages where conv_id = ${id} order by at desc limit 12`).reverse();
-    const conv = recent.map((m) => (m.dir === "in" ? "Family" : m.auto ? "AMA (automatic)" : "AMA (" + fname(s(m.by_name)) + ")") + ": " + s(m.body).slice(0, 600)).join("\n");
+    const chan = ["fb", "ig"].includes(s(b.channel)) ? s(b.channel) : "sms", social = chan !== "sms";
+    const recent = (await sql`select dir, body, auto, by_name, at, channel from ama_os.sms_messages where conv_id = ${id} order by at desc limit 12`).reverse();
+    const conv = recent.map((m) => (m.dir === "in" ? "Family" : m.auto ? "AMA (automatic)" : "AMA (" + fname(s(m.by_name)) + ")") + (m.channel !== "sms" ? " [" + CHAN_NAME[s(m.channel)] + "]" : "") + ": " + s(m.body).slice(0, 600)).join("\n");
     const k = await secretKey("ANTHROPIC_API_KEY"); if (!k) return { ok: false, error: "No AI key set up." };
-    const prompt = "You help AMA (Australian Martial Arts, a martial arts school for kids and adults in Sydney) staff reply to families by text message.\n" +
+    const prompt = "You help AMA (Australian Martial Arts, a martial arts school for kids and adults in Sydney) staff reply to families by " + (social ? CHAN_NAME[chan] + " message (a direct message to AMA's " + (chan === "ig" ? "Instagram" : "Facebook page") + "; the person may not be a member yet, so if they are asking about classes, be welcoming and helpful)" : "text message") + ".\n" +
       "Rules: Australian English. Warm, clear, professional and kind, like a friendly front-desk team member; never stiff or salesy. Keep every fact, promise and detail the staff member wrote; do not add new facts, times, prices or promises. " +
-      "Fix spelling, grammar and punctuation, and make it read naturally. Keep it short: one text (160 characters) if it fits, never more than three. Plain characters only: straight quotes and apostrophes, no emoji, no curly quotes, no dashes like an en or em dash. " +
+      "Fix spelling, grammar and punctuation, and make it read naturally.  " + (social ? "Keep it short and conversational, a few sentences at most." : "Keep it short: one text (160 characters) if it fits, never more than three.") + " Plain characters only: straight quotes and apostrophes, no emoji, no curly quotes, no dashes like an en or em dash. " +
       "Start with 'Hi " + (fname(s(th?.name)) || "there") + ",' unless the conversation is mid-flow. Sign off with the staff member's first name (" + fname(me.name) + ") only if it reads naturally. No hashtags, no links unless the staff member wrote them.\n\n" +
       "The conversation so far (oldest first):\n" + (conv || "(none)") + "\n\n" +
       (draft ? "What the staff member wrote (tidy this up):\n" + draft : "The staff member has not written anything yet: suggest a reply to the family's latest text. If it needs facts you don't have (a time, a price, a yes or no), put them in [square brackets] for the staff member to fill in.") +
@@ -189,21 +235,26 @@ export async function textsApi(me: { name: string; first: string }, b: Row) {
     const out = smsClean((j.content ?? []).filter((c) => c.type === "text").map((c) => s(c.text)).join("\n").replace(/^["']|["']$/g, ""));
     return { ok: true, text: out, from: draft ? "tidy" : "suggest" };
   }
-  if (op === "send") {
+  if (op === "send") { // 15 Dec 2026: on the channel the staff member picked: a text, or Facebook Messenger / Instagram (Meta: within 24 hours of their last message)
+    const chan = ["fb", "ig"].includes(s(b.channel)) ? s(b.channel) : "sms";
     if (!canSend) return { ok: false, error: "Replies from AMA OS are being checked by Mark first. Reply in GHL for now." };
     const { smsClean } = await import("./send.ts"); // curly quotes and dashes to plain ones (they turn one text into several)
     const text = smsClean(s(b.text).replace(/\r/g, "")); if (!text) return { ok: false, error: "Type the text first." };
-    if (/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{1F000}-\u{1F2FF}\u{FE0F}]/u.test(text)) return { ok: false, error: "No emoji in texts (they make each text cost much more)." };
-    const t = (await sql`select contact_id from ama_os.sms_threads where id = ${id}`)[0]; if (!t?.contact_id) return { ok: false, error: "No GHL contact on this conversation." };
+    if (chan === "sms" && /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{1F000}-\u{1F2FF}\u{FE0F}]/u.test(text)) return { ok: false, error: "No emoji in texts (they make each text cost much more)." };
+    const t = (await sql`select contact_id, fb_in_at, ig_in_at from ama_os.sms_threads where id = ${id}`)[0]; if (!t?.contact_id) return { ok: false, error: "No GHL contact on this conversation." };
+    if (chan !== "sms") { const lastIn = t[chan + "_in_at"] as Date | null;
+      if (!lastIn) return { ok: false, error: "They haven't messaged AMA on " + CHAN_NAME[chan] + ", so a reply can't go there." };
+      if (Date.now() - new Date(lastIn).getTime() > 24 * 3600e3) return { ok: false, error: CHAN_NAME[chan] + " only lets AMA reply within 24 hours of their last message. Send a text instead, or wait for them to write again." };
+      if (text.length > (chan === "ig" ? 1000 : 2000)) return { ok: false, error: "Too long for " + CHAN_NAME[chan] + " (" + (chan === "ig" ? 1000 : 2000) + " characters at most)." }; }
     const tok = await secretKey("GHL_TOKEN");
     const r = await fetch(BASE + "/conversations/messages", { method: "POST", signal: AbortSignal.timeout(15000), headers: { Authorization: "Bearer " + tok, Version: "2021-04-15", Accept: "application/json", "content-type": "application/json" },
-      body: JSON.stringify({ type: "SMS", contactId: s(t.contact_id), message: text.slice(0, 1500) }) });
+      body: JSON.stringify({ type: chan === "fb" ? "FB" : chan === "ig" ? "IG" : "SMS", contactId: s(t.contact_id), message: text.slice(0, 1500) }) });
     const j = await r.json().catch(() => ({})) as Row; if (!r.ok) return { ok: false, error: "GHL didn't send it (" + r.status + "): " + s(j.message).slice(0, 120) };
     const mid = s(j.messageId || (j.message as Row)?.id || j.id);
-    if (mid) await sql`insert into ama_os.sms_messages (id, conv_id, contact_id, dir, body, at, status, source, auto, by_name) values (${mid}, ${id}, ${s(t.contact_id)}, 'out', ${text}, now(), 'sent', 'amaos', false, ${me.name})
+    if (mid) await sql`insert into ama_os.sms_messages (id, conv_id, contact_id, dir, body, at, status, source, auto, by_name, channel) values (${mid}, ${id}, ${s(t.contact_id)}, 'out', ${text}, now(), 'sent', 'amaos', false, ${me.name}, ${chan})
       on conflict (id) do update set by_name = excluded.by_name, auto = false`;
-    await sql`update ama_os.sms_threads set last_at = now(), last_in = false, last_body = left(${text}, 300), last_auto = false, n = n + 1, handler = case when handler = '' then ${me.name} else handler end, updated_at = now() where id = ${id}`;
-    await sql`insert into ama_os.audit (actor, action, detail) values (${me.name}, 'text sent', ${sql.json({ conv: id, chars: text.length } as never)})`.catch(() => {});
+    await sql`update ama_os.sms_threads set last_at = now(), last_in = false, last_body = left(${text}, 300), last_auto = false, n = n + 1, last_channel = ${chan}, handler = case when handler = '' then ${me.name} else handler end, updated_at = now() where id = ${id}`;
+    await sql`insert into ama_os.audit (actor, action, detail) values (${me.name}, ${chan === "sms" ? "text sent" : chan + " message sent"}, ${sql.json({ conv: id, chars: text.length, channel: chan } as never)})`.catch(() => {});
     return { ok: true, id: mid };
   }
   return { ok: false, error: "Unknown texts request." };

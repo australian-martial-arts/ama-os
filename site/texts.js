@@ -8,11 +8,15 @@
   var API = function (b) { return window.AMAOS_API({ act: 'texts' }, b); };
   var esc = function (v) { return String(v == null ? '' : v).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
   var TZ = 'Australia/Sydney', LOC = 'mJHWOMMUzCTf7U6UVESA';
-  var S = { el: null, box: 'open', q: '', rows: [], counts: {}, sync: {}, canSend: false, open: null, cur: -1, th: null, fam: {}, busy: false, more: true, draft: {}, side: true, pending: null };
+  var S = { chan: {}, tc: {}, tcBusy: {}, el: null, box: 'open', q: '', rows: [], counts: {}, sync: {}, canSend: false, open: null, cur: -1, th: null, fam: {}, busy: false, more: true, draft: {}, side: true, pending: null };
   var EMOJI = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{1F000}-\u{1F2FF}\u{FE0F}]/u;
-  var BOXES = [['open', 'Open'], ['unread', 'Unread'], ['waiting', 'Reply needed'], ['mine', 'Mine'], ['done', 'Done'], ['staff', 'Staff'], ['all', 'All']];
+  var BOXES = [['open', 'Open'], ['unread', 'Unread'], ['waiting', 'Reply needed'], ['mine', 'Mine'], ['done', 'Done'], ['staff', 'Staff'], ['all', 'All'], ['fb', 'Facebook'], ['ig', 'Instagram']];
+  // 15 Dec 2026 (Tate: "a section in the texts for meta messages from insta and facebook from ghl"): Messenger and Instagram DMs from GHL
+  var CH = { sms: 'Text', fb: 'Messenger', ig: 'Instagram' };
   var IC = (function () { var s = function (d) { return '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + d + '</svg>'; };
-    return { open: s('<path d="M3 13l2.5-8h13L21 13v6H3z"/><path d="M3 13h5l1.5 2.5h5L16 13h5"/>'), unread: s('<circle cx="12" cy="12" r="4" fill="currentColor"/>'), waiting: s('<path d="M4 5h16v11H8l-4 4z"/><path d="M9 10h6"/>'),
+    return { fb: s('<path d="M12 3C7 3 3 6.7 3 11.3c0 2.6 1.3 4.9 3.3 6.4V21l3-1.7c.9.3 1.8.4 2.7.4 5 0 9-3.7 9-8.4S17 3 12 3z"/><path d="M7.5 13.5l3-3 2.2 2 3.8-3"/>'),
+      ig: s('<rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r=".9" fill="currentColor"/>'),
+      open: s('<path d="M3 13l2.5-8h13L21 13v6H3z"/><path d="M3 13h5l1.5 2.5h5L16 13h5"/>'), unread: s('<circle cx="12" cy="12" r="4" fill="currentColor"/>'), waiting: s('<path d="M4 5h16v11H8l-4 4z"/><path d="M9 10h6"/>'),
       mine: s('<circle cx="12" cy="8" r="3.8"/><path d="M4.5 20c1.2-3.6 4-5.3 7.5-5.3s6.3 1.7 7.5 5.3"/>'), done: s('<circle cx="12" cy="12" r="8.5"/><path d="M8 12.3l2.7 2.7L16 9.5"/>'), staff: s('<circle cx="9" cy="8" r="3.2"/><path d="M3 19c.9-3 3.1-4.4 6-4.4s5.1 1.4 6 4.4"/><path d="M16 5.5a3 3 0 0 1 0 5.6M18 14.8c1.5.6 2.5 1.9 3 4.2"/>'), all: s('<path d="M4 7h16M4 12h16M4 17h16"/>'),
       back: s('<path d="M20 12H5M11 6l-6 6 6 6"/>'), send: s('<path d="M4 12l16-8-6 16-2.5-6.5z"/><path d="M11.5 13.5L20 4"/>'), side: s('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/>'),
       ext: s('<path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5H5V6h5"/>'), spark: s('<path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M18.5 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/>'), search: s('<circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/>'), dot: s('<circle cx="12" cy="12" r="3.5" fill="currentColor"/>') }; })();
@@ -38,6 +42,12 @@
     '.tx-nb{display:flex;align-items:center;gap:10px;width:100%;font:inherit;font-size:14px;text-align:left;background:none;border:0;border-radius:8px;padding:7px 10px;color:var(--ink);cursor:pointer}' +
     '.tx-nb:hover{background:rgba(0,0,0,.05)}.tx-nb[aria-current=true]{background:var(--panel);box-shadow:0 1px 2px rgba(0,0,0,.08);font-weight:700}.tx-nb svg{flex:none;color:var(--ink-2)}.tx-nb[data-box=unread] svg{color:var(--blue)}' +
     '.tx-nb .c{margin-left:auto;font-size:12.5px;color:var(--ink-3);font-weight:600}.tx-nb .s2{display:block;font-size:11px;color:var(--ink-3);font-weight:400}' +
+    '.tx-nh{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-3);margin:12px 10px 4px}.tx-nb[data-box=fb] svg{color:#0866ff}.tx-nb[data-box=ig] svg{color:#c13584}' +
+    '.tx-ch{display:inline-flex;align-items:center;gap:3px;font-size:11px;font-weight:700;border-radius:999px;padding:1px 7px}.tx-ch svg{width:12px;height:12px}.tx-ch.fb{background:#e7f0ff;color:#0a4fc4}.tx-ch.ig{background:#fde8f1;color:#a3195b}' +
+    'html[data-theme=dark] .tx-ch.fb{background:rgba(8,102,255,.2);color:#9cc1ff}html[data-theme=dark] .tx-ch.ig{background:rgba(193,53,132,.22);color:#f3a6cf}' +
+    '.tx-b.out.fb{background:#0866ff}.tx-b.out.ig{background:#a3195b}.tx-b.in.fb{box-shadow:inset 3px 0 0 #0866ff}.tx-b.in.ig{box-shadow:inset 3px 0 0 #c13584}' +
+    '.tx-chs{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:8px;font-size:12.5px;color:var(--ink-3)}.tx-chs button{display:inline-flex;align-items:center;gap:5px;font:inherit;font-size:12.5px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:3px 10px;cursor:pointer}' +
+    '.tx-chs button svg{width:14px;height:14px}.tx-chs button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}.tx-win{margin-left:auto}.tx-win.bad{color:var(--err,#b3261e);font-weight:700}' +
     '.tx-sync{margin-top:auto;font-size:11px;color:var(--ink-3);padding:8px 10px;line-height:1.4}' +
     '.tx-lc{border-right:1px solid var(--line);display:flex;flex-direction:column;min-width:0;min-height:0}.tx-srch{padding:10px;border-bottom:1px solid var(--line);position:relative}' +
     '.tx-srch input{width:100%;box-sizing:border-box;padding:8px 10px 8px 34px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;font-size:14px}.tx-srch svg{position:absolute;left:20px;top:19px;color:var(--ink-3)}' +
@@ -92,18 +102,24 @@
     document.head.appendChild(st); }
 
   function boxes() { return BOXES.filter(function (b) { return b[0] !== 'staff' || /^(mark|tate)$/.test(me()); }); }
-  function cnt(b) { var C = S.counts || {}; return { open: C.open, unread: C.unread, waiting: C.waiting, mine: C.mine, staff: C.staff }[b]; }
+  function cnt(b) { var C = S.counts || {}; return { open: C.open, unread: C.unread, waiting: C.waiting, mine: C.mine, staff: C.staff, fb: C.fb, ig: C.ig }[b]; }
+  function socs(r) { return String((r && r.social) || '').split(',').filter(Boolean); }
+  function chTag(c) { return '<span class="tx-ch ' + c + '">' + IC[c] + CH[c] + '</span>'; }
+  // the channels a reply can go on: a text if there's a mobile, Messenger / Instagram if they've written there
+  function chans(t) { var o = []; if (String(t.phone || '').replace(/\D/g, '').length >= 9) o.push('sms'); socs(t).forEach(function (c) { if (CH[c]) o.push(c); }); return o.length ? o : ['sms']; }
+  function chanOf(t) { var o = chans(t), c = S.chan[t.id]; if (c && o.indexOf(c) >= 0) return c; if (o.indexOf(t.last_channel) >= 0 && t.last_channel !== 'sms' && (winLeft(t, t.last_channel) > 0 || o.indexOf('sms') < 0)) return t.last_channel; return o.indexOf('sms') >= 0 ? 'sms' : o[0]; }
+  function winLeft(t, c) { var at = t[c + '_in_at']; return at ? 24 * 36e5 - (Date.now() - new Date(at).getTime()) : -1; }
   function draw() {
     css(); var el = S.el; if (!el) return; var C = S.counts || {};
     var nav = '<nav class="tx-nav" aria-label="Text boxes"><h2>Texts</h2>' + boxes().map(function (b) { var n = cnt(b[0]);
-      return '<button type="button" class="tx-nb" data-box="' + b[0] + '" aria-current="' + (!S.q && S.box === b[0]) + '">' + IC[b[0]] + '<span>' + b[1] + (b[0] === 'waiting' && C.waiting ? '<span class="s2">' + (C.waiting_read || 0) + ' already read</span>' : '') + '</span>' + (n ? '<span class="c">' + n + '</span>' : '') + '</button>'; }).join('') +
+      return (b[0] === 'fb' ? '<div class="tx-nh">Facebook and Instagram</div>' : '') + '<button type="button" class="tx-nb" data-box="' + b[0] + '" aria-current="' + (!S.q && S.box === b[0]) + '">' + IC[b[0]] + '<span>' + b[1] + (b[0] === 'waiting' && C.waiting ? '<span class="s2">' + (C.waiting_read || 0) + ' already read</span>' : '') + '</span>' + (n ? '<span class="c">' + n + '</span>' : '') + '</button>'; }).join('') +
       '<div class="tx-sync">' + syncLine() + '</div></nav>';
     var bx = BOXES.filter(function (b) { return b[0] === S.box; })[0] || BOXES[0];
     var lc = '<section class="tx-lc"><div class="tx-srch">' + IC.search + '<input id="txQ" type="search" placeholder="Search name, mobile or words" value="' + esc(S.q) + '" aria-label="Search texts"></div>' +
       '<div class="tx-mchips">' + boxes().map(function (b) { var n = cnt(b[0]); return '<button type="button" data-box="' + b[0] + '" aria-pressed="' + (!S.q && S.box === b[0]) + '">' + b[1] + (n ? ' ' + n : '') + '</button>'; }).join('') + '</div>' +
-      '<div class="tx-bh"><b>' + esc(S.q ? 'Search results' : bx[1]) + '</b>' + (S.q ? '' : S.box === 'waiting' ? 'the family texted last' : S.box === 'done' ? 'recently done first' : 'newest first') + '</div>' +
+      '<div class="tx-bh"><b>' + esc(S.q ? 'Search results' : bx[1]) + '</b>' + (S.q ? '' : S.box === 'waiting' ? 'the family texted last' : S.box === 'done' ? 'recently done first' : S.box === 'fb' ? 'Messenger messages from GHL, newest first' : S.box === 'ig' ? 'Instagram messages from GHL, newest first' : 'newest first') + '</div>' +
       '<div class="tx-list" id="txList">' + (S.rows.length ? S.rows.map(row).join('') + (S.more ? '<div class="tx-empty"><button type="button" class="tx-ib" id="txMore">Show more</button></div>' : '') :
-        '<div class="tx-empty">' + (S.busy ? 'Loading…' : S.q ? 'No texts match “' + esc(S.q) + '”.' : S.box === 'waiting' ? 'Nothing waiting for a reply.' : S.box === 'unread' ? 'All read.' : 'Nothing here.') + '</div>') + '</div></section>';
+        '<div class="tx-empty">' + (S.busy ? 'Loading…' : S.q ? 'No texts match “' + esc(S.q) + '”.' : S.box === 'waiting' ? 'Nothing waiting for a reply.' : S.box === 'unread' ? 'All read.' : S.box === 'fb' || S.box === 'ig' ? (S.sync && S.sync.socialLeft ? 'Bringing in ' + CH[S.box] + ' messages from GHL. They show here as each conversation is read.' : 'No ' + CH[S.box] + ' messages.') : 'Nothing here.') + '</div>') + '</div></section>';
     var th = '<section class="tx-th" id="txTh">' + (S.open ? thread() : '<div class="tx-blank"><div>Pick a conversation<div class="tx-kbd"><kbd>j</kbd> <kbd>k</kbd> move · <kbd>Enter</kbd> open · <kbd>e</kbd> done · <kbd>u</kbd> unread · <kbd>/</kbd> search</div></div></div>') + '</section>';
     var sd = '<aside class="tx-side" id="txSide">' + (S.open ? side() : '') + '</aside>';
     var scroll = el.querySelector('#txList') ? el.querySelector('#txList').scrollTop : 0;
@@ -113,13 +129,13 @@
   }
   function bottom() { var m = S.el && S.el.querySelector('#txMsgs'); if (m) m.scrollTop = m.scrollHeight; }
   function syncLine() { var y = S.sync || {}, t = (S.counts && S.counts.total) || 0;
-    return t.toLocaleString() + ' conversations' + (y.histDone ? '' : '<br>Importing the full history from GHL: ' + (y.histConvs || 0).toLocaleString() + ' listed' + (y.left ? ', ' + Number(y.left).toLocaleString() + ' to read' : '')) + '<br>New texts every 2 minutes'; }
+    return t.toLocaleString() + ' conversations' + (y.socialLeft ? '<br>Adding Facebook and Instagram messages: ' + Number(y.socialLeft).toLocaleString() + ' conversations to go' : '') + (y.histDone ? '' : '<br>Importing the full history from GHL: ' + (y.histConvs || 0).toLocaleString() + ' listed' + (y.left ? ', ' + Number(y.left).toLocaleString() + ' to read' : '')) + '<br>New texts every 2 minutes'; }
   function row(r, i) {
-    var un = !!r.unread, need = r.last_in && r.status !== 'done', pre = r.last_in ? '' : (r.last_auto ? 'Auto: ' : 'You: ');
+    var un = !!r.unread, need = r.last_in && r.status !== 'done', pre = r.last_in ? '' : (r.last_auto ? 'Auto: ' : 'You: '), sc = socs(r);
     return '<div class="tx-row' + (S.open === r.id ? ' on' : '') + (i === S.cur && S.open !== r.id ? ' kb' : '') + (un ? ' un' : '') + '" data-id="' + esc(r.id) + '" data-i="' + i + '">' + av(r.name || r.phone) +
       '<div style="min-width:0"><div class="tx-r1"><span class="tx-nm">' + esc(r.name || phone(r.phone) || 'Unknown') + '</span><span class="tx-tm">' + when(r.last_at) + '</span></div>' +
       '<div class="tx-r2"><div class="tx-sn">' + esc(pre + (r.last_body || '')) + '</div>' + (un ? '<span class="tx-bd" title="Unread"></span>' : '') + '</div>' +
-      ((need || r.handler || r.status === 'done') ? '<div class="tx-tags">' + (need ? '<span class="tx-tg need">Reply needed</span>' : '') + (r.handler && r.status !== 'done' ? '<span class="tx-tg">' + esc(first(r.handler)) + '</span>' : '') + (r.status === 'done' ? '<span class="tx-tg dn">Done</span>' : '') + '</div>' : '') + '</div></div>';
+      ((need || r.handler || r.status === 'done' || sc.length) ? '<div class="tx-tags">' + sc.map(chTag).join('') + (need ? '<span class="tx-tg need">Reply needed</span>' : '') + (r.handler && r.status !== 'done' ? '<span class="tx-tg">' + esc(first(r.handler)) + '</span>' : '') + (r.status === 'done' ? '<span class="tx-tg dn">Done</span>' : '') + '</div>' : '') + '</div></div>';
   }
   function thread() {
     var t = S.th && S.th.thread; if (!t) return '<div class="tx-blank">Loading…</div>';
@@ -130,27 +146,30 @@
       if (x.k === 'n') { out += '<div class="tx-note"><b>Team note</b> · ' + esc(x.n.by_name) + ', ' + clock(x.at) + '<br>' + esc(x.n.text) + '</div>'; prev = null; return; }
       var m = x.m, dir = m.dir === 'in' ? 'in' : 'out', nx = items[i + 1], nm = nx && nx.k === 'm' ? nx.m : null;
       var gap = prev && (prev.dir !== m.dir || new Date(m.at) - new Date(prev.at) > 10 * 60000);
-      var last = !nm || nm.dir !== m.dir || new Date(nm.at) - new Date(m.at) > 10 * 60000 || dayLabel(nm.at) !== d || (nm.dir === 'out' && !!nm.auto !== !!m.auto);
+      var mc = m.channel || 'sms', last = !nm || nm.dir !== m.dir || new Date(nm.at) - new Date(m.at) > 10 * 60000 || dayLabel(nm.at) !== d || (nm.dir === 'out' && !!nm.auto !== !!m.auto) || (nm.channel || 'sms') !== mc;
       var files = Array.isArray(m.files) ? m.files.map(function (u) { return '<br><a href="' + esc(u) + '" target="_blank" rel="noopener">Picture or file</a>'; }).join('') : '';
-      out += '<div class="tx-b ' + dir + (m.auto ? ' auto' : '') + (last ? ' last' : '') + (gap ? ' gap' : '') + '">' + esc(m.body) + files + '</div>';
+      out += '<div class="tx-b ' + dir + (mc !== 'sms' ? ' ' + mc : '') + (m.auto ? ' auto' : '') + (last ? ' last' : '') + (gap ? ' gap' : '') + '">' + esc(m.body) + files + '</div>';
       if (last) { var who = dir === 'in' ? '' : (m.auto ? (/bulk|campaign/i.test(m.source) ? 'Bulk text' : /workflow|automation|trigger/i.test(m.source) ? 'GHL workflow' : 'AMA system') : esc(first(m.by_name) || 'AMA'));
-        out += '<div class="tx-meta ' + dir + '">' + clock(m.at) + (who ? ' · ' + who : '') + (m.status && /fail|undeliver/i.test(m.status) ? ' · <span class="bad">Not delivered</span>' : '') + '</div>'; }
+        out += '<div class="tx-meta ' + dir + '">' + clock(m.at) + (mc !== 'sms' ? ' · ' + CH[mc] : '') + (who ? ' · ' + who : '') + (m.status && /fail|undeliver/i.test(m.status) ? ' · <span class="bad">Not delivered</span>' : '') + '</div>'; }
       prev = m;
     });
     var mine = t.handler && first(t.handler).toLowerCase() === me();
     var hd = '<div class="tx-hd"><button type="button" class="tx-ib icon tx-bk" id="txBack" aria-label="Back">' + IC.back + '</button>' + av(t.name || t.phone, 36) +
-      '<div class="who"><div class="nm">' + esc(t.name || phone(t.phone)) + '</div><div class="ph">' + esc(phone(t.phone)) + (t.handler ? ' · ' + esc(first(t.handler)) + ' has it' : '') + '</div></div><div class="acts">' +
+      '<div class="who"><div class="nm">' + esc(t.name || phone(t.phone)) + '</div><div class="ph">' + esc([phone(t.phone)].concat(socs(t).map(function (c) { return CH[c]; })).filter(Boolean).join(' · ')) + (t.handler ? ' · ' + esc(first(t.handler)) + ' has it' : '') + '</div></div><div class="acts">' +
       '<button type="button" class="tx-ib hide-s" data-op="unread" title="Mark as unread (u)">Mark unread</button>' +
       '<button type="button" class="tx-ib hide-s" data-op="' + (mine ? 'drop' : 'take') + '">' + (mine ? 'Let go' : 'Assign to me') + '</button>' +
       '<button type="button" class="tx-ib ' + (t.status === 'done' ? 'ok' : 'pri') + '" data-op="' + (t.status === 'done' ? 'undone' : 'done') + '" title="Done (e)">' + (t.status === 'done' ? IC.done + ' Done' : 'Mark done') + '</button>' +
       '<button type="button" class="tx-ib icon" id="txSideT" title="Family details" aria-label="Family details">' + IC.side + '</button></div></div>';
-    var d = S.draft[t.id] || '', sg = segs(d), bad = EMOJI.test(d), fn = first(t.name);
-    var cmp = '<div class="tx-cmp">' + (S.pending && S.pending.id === t.id ? '<div class="tx-undo">Sending to ' + esc(fn || phone(t.phone)) + ' in <b id="txCd">' + S.pending.left + '</b>…<button type="button" id="txUndo">Undo</button></div>' : '') +
+    var ch = chanOf(t), soc = ch !== 'sms', wl = soc ? winLeft(t, ch) : 1, shut = soc && wl <= 0, os = chans(t);
+    var d = S.draft[t.id] || '', sg = segs(d), bad = !soc && EMOJI.test(d), fn = first(t.name);
+    var chs = (os.length > 1 || soc) ? '<div class="tx-chs">Reply by ' + os.map(function (c) { return '<button type="button" data-ch="' + c + '" aria-pressed="' + (c === ch) + '">' + (IC[c] || IC.waiting) + CH[c] + '</button>'; }).join('') +
+      (soc ? '<span class="tx-win' + (shut || wl < 2 * 36e5 ? ' bad' : '') + '">' + (shut ? 'Closed: ' + CH[ch] + ' only allows replies within 24 hours of their last message' : 'Reply window: ' + (wl >= 36e5 ? Math.floor(wl / 36e5) + ' h ' : '') + Math.max(1, Math.floor(wl % 36e5 / 6e4)) + ' min left') + '</span>' : '') + '</div>' : '';
+    var cmp = '<div class="tx-cmp">' + (S.pending && S.pending.id === t.id ? '<div class="tx-undo">Sending to ' + esc(fn || phone(t.phone)) + (S.pending.ch && S.pending.ch !== 'sms' ? ' on ' + CH[S.pending.ch] : '') + ' in <b id="txCd">' + S.pending.left + '</b>…<button type="button" id="txUndo">Undo</button></div>' : '') +
       (S.sug && S.sug.id === t.id ? sugCard() : '') +
-      (S.canSend ? '<div class="tx-cbox"><textarea id="txText" rows="1" placeholder="Text ' + esc(fn || 'them') + '">' + esc(d) + '</textarea><button type="button" class="tx-sd" id="txSend" aria-label="Send"' + (!d.trim() || bad ? ' disabled' : '') + '>' + IC.send + '</button></div>' +
-        '<div class="tx-cf"><span id="txCnt" class="' + (bad || sg.parts > 3 ? 'bad' : '') + '">' + cnt2(d) + '</span><span class="sp"></span><button type="button" class="tx-ai" id="txSuggest"' + (S.sug && S.sug.busy ? ' disabled' : '') + '>' + IC.spark + ' Suggest a reply</button><button type="button" class="tx-ai" id="txTidy"' + (S.sug && S.sug.busy || !d.trim() ? ' disabled' : '') + ' title="' + (d.trim() ? 'Polish what you wrote' : 'Type your reply first') + '">' + IC.spark + ' Edit with AI</button><span>To ' + esc(phone(t.phone)) + ' · Enter sends</span></div>'
+      (S.canSend ? chs + '<div class="tx-cbox"><textarea id="txText" rows="1" placeholder="' + (soc ? 'Message ' + esc(fn || 'them') + ' on ' + CH[ch] : 'Text ' + esc(fn || 'them')) + '">' + esc(d) + '</textarea><button type="button" class="tx-sd" id="txSend" aria-label="Send"' + (!d.trim() || bad || shut ? ' disabled' : '') + '>' + IC.send + '</button></div>' +
+        '<div class="tx-cf"><span id="txCnt" class="' + (bad || (!soc && sg.parts > 3) ? 'bad' : '') + '">' + (soc ? (d.length ? d.length + ' characters' : '') : cnt2(d)) + '</span><span class="sp"></span><button type="button" class="tx-ai" id="txSuggest"' + (S.sug && S.sug.busy ? ' disabled' : '') + '>' + IC.spark + ' Suggest a reply</button><button type="button" class="tx-ai" id="txTidy"' + (S.sug && S.sug.busy || !d.trim() ? ' disabled' : '') + ' title="' + (d.trim() ? 'Polish what you wrote' : 'Type your reply first') + '">' + IC.spark + ' Edit with AI</button><span>' + (soc ? 'On ' + CH[ch] : 'To ' + esc(phone(t.phone))) + ' · Enter sends</span></div>'
         : '<div class="tx-cf" style="font-size:13px">Replying from AMA OS is being checked by Mark first. Reply in GHL for now, or add a team note on the right.</div>') + '</div>';
-    return hd + '<div class="tx-msgs" id="txMsgs">' + (out || '<div class="tx-blank">No texts yet.</div>') + '</div>' + cmp;
+    return hd + '<div class="tx-msgs" id="txMsgs">' + (out || '<div class="tx-blank">' + (S.th.stub ? 'Loading messages…' : 'No texts yet.') + '</div>') + '</div>' + cmp;
   }
   function plain(v) { return String(v).replace(/[\u2018\u2019\u201A\u201B\u2032]/g, "'").replace(/[\u201C\u201D\u201E\u2033]/g, '"').replace(/[\u2012\u2013\u2014\u2015]/g, '-').replace(/\u2026/g, '...').replace(/\u00A0/g, ' '); }
   function sugCard() { var g = S.sug;
@@ -162,7 +181,7 @@
   function tidy(mode, how, prev) { var tx = S.el.querySelector('#txText'), v = tx ? plain(tx.value).trim() : (S.draft[S.open] || ''), id = S.open; if (!id) return;
     mode = mode || (v ? 'edit' : 'suggest'); if (mode === 'edit' && !v) return;
     S.sug = { id: id, busy: true, from: mode === 'edit' ? 'tidy' : 'suggest', mode: mode, base: v }; draw();
-    API({ op: 'tidy', id: id, mode: mode, text: v, how: how || '', prev: prev || '' }).then(function (j) { if (!S.sug || S.sug.id !== id) return;
+    API({ op: 'tidy', id: id, mode: mode, text: v, how: how || '', prev: prev || '', channel: S.th && S.th.thread ? chanOf(S.th.thread) : 'sms' }).then(function (j) { if (!S.sug || S.sug.id !== id) return;
       S.sug = j && j.ok ? { id: id, text: j.text, from: j.from, mode: mode, base: v } : { id: id, error: (j && j.error) || 'No suggestion this time.' }; draw(); }); }
   function cnt2(d) { var sg = segs(d); if (EMOJI.test(d)) return 'No emoji in texts (they make each text cost much more)'; return sg.n ? sg.n + ' characters · ' + sg.parts + ' text' + (sg.parts === 1 ? '' : 's') + (sg.uni ? ' (special characters make each text shorter)' : '') : ''; }
   function side() {
@@ -175,7 +194,7 @@
       '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">' + (window.AMAOS_OPEN_FAMILY ? '<button type="button" class="tx-ib" id="txFam">Open family page</button>' : '') + '</div>') + '</div>';
     h += '<div><h4>Team notes</h4>' + ((S.th.notes || []).slice().reverse().map(function (n) { return '<div class="tx-nt">' + esc(n.text) + '<small>' + esc(first(n.by_name)) + ' · ' + when(n.at) + '</small></div>'; }).join('') || '') +
       '<textarea id="txNoteT" placeholder="Add a note for the team (families never see this)"></textarea><div style="margin-top:6px"><button type="button" class="tx-ib" id="txNoteB">Add note</button></div></div>';
-    h += '<div><h4>Conversation</h4><div style="font-size:12.5px;color:var(--ink-2);line-height:1.6">' + (t.n || 0) + ' texts' + (t.status === 'done' && t.done_by ? '<br>Done by ' + esc(first(t.done_by)) + (t.done_at ? ', ' + when(t.done_at) : '') : '') + (t.handler ? '<br>' + esc(t.handler) + ' has it' : '') + '</div>' +
+    h += '<div><h4>Conversation</h4><div style="font-size:12.5px;color:var(--ink-2);line-height:1.6">' + (t.n || 0) + (socs(t).length ? ' messages' : ' texts') + (t.status === 'done' && t.done_by ? '<br>Done by ' + esc(first(t.done_by)) + (t.done_at ? ', ' + when(t.done_at) : '') : '') + (t.handler ? '<br>' + esc(t.handler) + ' has it' : '') + '</div>' +
       '<div style="margin-top:8px"><a class="tx-ib" href="https://app.gohighlevel.com/v2/location/' + LOC + '/conversations/conversations/' + encodeURIComponent(t.id) + '" target="_blank" rel="noopener">' + IC.ext + ' Open in GHL</a></div></div>';
     return h;
   }
@@ -184,16 +203,17 @@
     var el = S.el, q = el.querySelector('#txQ'), tmr;
     if (q) { q.oninput = function () { clearTimeout(tmr); tmr = setTimeout(function () { S.q = q.value.trim(); S.cur = -1; load(); }, 300); }; if (S.qFocus) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); S.qFocus = false; } }
     Array.prototype.forEach.call(el.querySelectorAll('[data-box]'), function (b) { b.onclick = function () { S.box = b.dataset.box; S.q = ''; S.cur = -1; load(); }; });
-    Array.prototype.forEach.call(el.querySelectorAll('.tx-row'), function (r) { r.onclick = function () { S.cur = Number(r.dataset.i); openThread(r.dataset.id); }; });
+    Array.prototype.forEach.call(el.querySelectorAll('.tx-row'), function (r) { r.onclick = function () { S.cur = Number(r.dataset.i); openThread(r.dataset.id); }; r.onmouseenter = function () { prefetch(r.dataset.id); }; r.ontouchstart = function () { prefetch(r.dataset.id); }; });
     var mo = el.querySelector('#txMore'); if (mo) mo.onclick = function () { load(true); };
     var bk = el.querySelector('#txBack'); if (bk) bk.onclick = function () { S.open = null; S.th = null; draw(); };
     var st = el.querySelector('#txSideT'); if (st) st.onclick = function () { var w = S.el.querySelector('.tx-wrap'); if (w && w.clientWidth < 1300) { S.drawer = !S.drawer; draw(); return; } S.side = !S.side; try { localStorage.setItem('amaosTxSide', S.side ? '1' : '0'); } catch (e) {} draw(); };
     Array.prototype.forEach.call(el.querySelectorAll('[data-op]'), function (b) { b.onclick = function () { act(b.dataset.op); }; });
     var tx = el.querySelector('#txText'), sd = el.querySelector('#txSend'), cn = el.querySelector('#txCnt');
     var grow = function () { if (!tx) return; tx.style.height = 'auto'; tx.style.height = Math.min(110, tx.scrollHeight) + 'px'; };
-    if (tx) { grow(); tx.oninput = function () { var pv = plain(tx.value); if (pv !== tx.value) { var c0 = tx.selectionStart, d0 = tx.value.length - pv.length; tx.value = pv; try { tx.setSelectionRange(c0 - d0, c0 - d0); } catch (e) {} } S.draft[S.open] = tx.value; grow(); if (cn) { cn.textContent = cnt2(tx.value); cn.className = EMOJI.test(tx.value) || segs(tx.value).parts > 3 || segs(tx.value).uni ? 'bad' : ''; } if (sd) sd.disabled = !tx.value.trim() || EMOJI.test(tx.value); var eb = S.el.querySelector('#txTidy'); if (eb && !(S.sug && S.sug.busy)) eb.disabled = !tx.value.trim(); };
+    if (tx) { grow(); tx.oninput = function () { var pv = plain(tx.value); if (pv !== tx.value) { var c0 = tx.selectionStart, d0 = tx.value.length - pv.length; tx.value = pv; try { tx.setSelectionRange(c0 - d0, c0 - d0); } catch (e) {} } S.draft[S.open] = tx.value; grow(); var th0 = S.th && S.th.thread, c0 = th0 ? chanOf(th0) : 'sms', so0 = c0 !== 'sms'; if (cn) { cn.textContent = so0 ? (tx.value.length ? tx.value.length + ' characters' : '') : cnt2(tx.value); cn.className = !so0 && (EMOJI.test(tx.value) || segs(tx.value).parts > 3 || segs(tx.value).uni) ? 'bad' : ''; } if (sd) sd.disabled = !tx.value.trim() || (!so0 && EMOJI.test(tx.value)) || (so0 && winLeft(th0, c0) <= 0); var eb = S.el.querySelector('#txTidy'); if (eb && !(S.sug && S.sug.busy)) eb.disabled = !tx.value.trim(); };
       tx.onkeydown = function (e) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } }; if (S.replyFocus) { tx.focus(); S.replyFocus = false; } }
     if (sd) sd.onclick = send;
+    Array.prototype.forEach.call(el.querySelectorAll('[data-ch]'), function (b) { b.onclick = function () { if (S.open) { S.chan[S.open] = b.dataset.ch; S.replyFocus = true; draw(); } }; });
     var ti = el.querySelector('#txTidy'); if (ti) ti.onclick = function () { tidy('edit'); };
     var sgb = el.querySelector('#txSuggest'); if (sgb) sgb.onclick = function () { tidy('suggest'); };
     Array.prototype.forEach.call(el.querySelectorAll('[data-sug]'), function (b) { b.onclick = function () { var a = b.dataset.sug;
@@ -206,11 +226,11 @@
     var nb = el.querySelector('#txNoteB'), nt = el.querySelector('#txNoteT'); if (nb) nb.onclick = function () { var v = (nt.value || '').trim(); if (!v) return; nb.disabled = true; API({ op: 'note', id: S.open, text: v }).then(function () { refresh(); }); };
   }
   function send() {
-    var tx = S.el.querySelector('#txText'), v = tx ? plain(tx.value).trim() : ''; if (!v || EMOJI.test(v) || S.pending) return;
-    var id = S.open; S.draft[id] = ''; S.pending = { id: id, text: v, left: 5 };
+    var tx = S.el.querySelector('#txText'), v = tx ? plain(tx.value).trim() : '', th = S.th && S.th.thread, ch = th ? chanOf(th) : 'sms'; if (!v || (ch === 'sms' && EMOJI.test(v)) || S.pending || (ch !== 'sms' && winLeft(th, ch) <= 0)) return;
+    var id = S.open; S.draft[id] = ''; S.pending = { id: id, text: v, left: 5, ch: ch };
     S.pending.iv = setInterval(function () { if (!S.pending) return; S.pending.left--; var c = S.el.querySelector('#txCd'); if (c) c.textContent = S.pending.left;
       if (S.pending.left <= 0) { var p = S.pending; clearInterval(p.iv); S.pending = null;
-        API({ op: 'send', id: p.id, text: p.text }).then(function (j) { if (!j || !j.ok) { S.draft[p.id] = p.text; window.alert((j && j.error) || 'Not sent.'); } refresh(); }); draw(); } }, 1000);
+        API({ op: 'send', id: p.id, text: p.text, channel: p.ch }).then(function (j) { if (!j || !j.ok) { S.draft[p.id] = p.text; window.alert((j && j.error) || 'Not sent.'); } refresh(); }); draw(); } }, 1000);
     draw();
   }
   function act(op) { var id = S.open; if (!id) return;
@@ -224,17 +244,23 @@
   function load(more) {
     S.busy = true; if (!more) { S.rows = []; S.more = true; } draw();
     return API({ op: 'list', box: S.box, q: S.q, offset: more ? S.rows.length : 0, limit: 50 }).then(function (j) { S.busy = false; if (!j || !j.ok) { S.el.innerHTML = '<p class="note">' + esc((j && j.error) || 'Texts could not load.') + '</p>'; return; }
-      S.rows = more ? S.rows.concat(j.rows || []) : (j.rows || []); S.more = (j.rows || []).length === 50; S.counts = j.counts || {}; S.sync = j.sync || {}; S.canSend = !!j.canSend; draw(); });
+      S.rows = more ? S.rows.concat(j.rows || []) : (j.rows || []); S.more = (j.rows || []).length === 50; S.counts = j.counts || {}; S.sync = j.sync || {}; S.canSend = !!j.canSend; draw();
+      if (!more) S.rows.slice(0, 8).forEach(function (r) { prefetch(r.id); }); });
   }
+  // 15 Dec 2026 (Tate: "why does it take so long to load the message"): a conversation opens at once from what's already here
+  // (opened before, or fetched ahead for the top of the list and on hover), then the fresh copy replaces it a moment later.
+  function prefetch(id) { if (!id || S.tc[id] || S.tcBusy[id]) return; S.tcBusy[id] = 1;
+    API({ op: 'thread', id: id, peek: true }).then(function (j) { delete S.tcBusy[id]; if (j && j.ok) { S.tc[id] = j; if (S.open === id && (!S.th || S.th.stub)) { S.th = j; draw(); } } }, function () { delete S.tcBusy[id]; }); }
   function openThread(id, peek) {
-    S.drawer = false; S.open = id; S.th = null; draw();
-    API({ op: 'thread', id: id, peek: !!peek }).then(function (j) { if (S.open !== id) return; S.th = j && j.ok ? j : { thread: { id: id, name: 'Could not load' }, msgs: [] }; S.canSend = !!(j && j.canSend);
+    S.drawer = false; S.open = id; var row = S.rows.filter(function (r) { return r.id === id; })[0];
+    S.th = S.tc[id] ? Object.assign({}, S.tc[id], { thread: Object.assign({}, S.tc[id].thread, row ? { status: row.status, handler: row.handler } : {}) }) : row ? { stub: true, thread: row, msgs: [], notes: [] } : null; draw();
+    API({ op: 'thread', id: id, peek: !!peek }).then(function (j) { if (j && j.ok) S.tc[id] = j; if (S.open !== id) return; S.th = j && j.ok ? j : (S.th && !S.th.stub ? S.th : { thread: { id: id, name: 'Could not load' }, msgs: [] }); S.canSend = !!(j && j.canSend);
       if (!peek) S.rows.forEach(function (r) { if (r.id === id) r.unread = false; }); draw(); if (!peek) counts(); });
     if (S.fam[id] === undefined) API({ op: 'family', id: id }).then(function (j) { S.fam[id] = j && j.ok ? j.family : null; if (S.open === id) { var sd = S.el.querySelector('#txSide'); if (sd) { sd.innerHTML = side(); wire(); } } });
   }
   function refresh() { var id = S.open; return Promise.all([API({ op: 'list', box: S.box, q: S.q, limit: Math.max(50, S.rows.length) }), id ? API({ op: 'thread', id: id }) : null]).then(function (r) {
     if (r[0] && r[0].ok) { S.rows = r[0].rows || []; S.counts = r[0].counts || {}; S.sync = r[0].sync || {}; }
-    if (id && r[1] && r[1].ok && S.open === id) S.th = r[1]; draw(); }); }
+    if (id && r[1] && r[1].ok) { S.tc[id] = r[1]; if (S.open === id) S.th = r[1]; } draw(); }); }
   document.addEventListener('keydown', function (e) {
     if (!S.el || !S.el.isConnected || S.el.closest('[hidden]')) return; var a = document.activeElement, typing = a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable);
     if (e.key === 'Escape') { if (typing) { a.blur(); return; } if (S.open) { S.open = null; S.th = null; draw(); } return; }
@@ -250,6 +276,6 @@
   });
   var poll = null;
   window.AMA_TEXTS = { open: function (el) { S.el = el; try { S.side = localStorage.getItem('amaosTxSide') !== '0'; } catch (e) {} load(); clearInterval(poll);
-    poll = setInterval(function () { if (S.el && S.el.isConnected && !S.el.closest('[hidden]') && !document.hidden && !S.pending) { var a = document.activeElement; if (!(a && (a.id === 'txText' || a.id === 'txNoteT' || a.id === 'txQ'))) refresh(); } }, 30000); } };
+    poll = setInterval(function () { if (S.el && S.el.isConnected && !S.el.closest('[hidden]') && !document.hidden && !S.pending) { var a = document.activeElement; if (!(a && (a.id === 'txText' || a.id === 'txNoteT' || a.id === 'txQ'))) refresh(); } }, 15000); } };
   var t0 = document.getElementById('tabTexts'); if (t0 && !t0.hidden) window.AMA_TEXTS.open(t0);
 })();
