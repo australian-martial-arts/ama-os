@@ -10,7 +10,7 @@ import { promoRead } from "./promos.ts";
 import { prepView } from "./prep.ts";
 import { pvList } from "./privates.ts";
 import { partyHub } from "./party.ts";
-import { meta as deputyMeta } from "./deputy.ts";
+import { meta as deputyMeta, schoolsToday } from "./deputy.ts";
 
 type Row = Record<string, unknown>;
 type Me = { name: string; first: string; hubRole: string };
@@ -49,7 +49,8 @@ async function build(me: Me) {
   const ldg = await step("ldg", () => W.ldgList(me)), prep = await step("prep", () => prepView()) as Row | null, camp = await step("camp", () => W.campHub(me, {})) as Row | null;
   const ph = await step("party", async () => partyHub({ name: me.name }, tab, (await deputyMeta()).people)) as Row | null;
   const pr = await step("promo", () => promoRead({ name: me.name }, {})), pv = await step("pv", () => pvList({ name: me.name })) as Row | null, xh = await step("xmas", () => W.xmasHub(me)) as Row | null;
-  const schools = ((base?.mine as string[])?.length ? base?.mine : base?.schools) as string[] || [];
+  const mine = (await step("mine", () => schoolsToday(me.first.toLowerCase()))) ?? []; // the schools this person is rostered at today (hub hubInstrLocs_), for owners too
+  const schools = (mine.length ? mine : base?.schools) as string[] || [];
   // Classes today at this person's schools: start, end and how many are signed in (the same counts as live attendance, without its student lists)
   const here = (x: Row) => x.status !== "cancelled" && (x.attended || s((x.checkIn as Row)?.status) === "present");
   const days = await Promise.all(schools.slice(0, 6).map((sc) => cached("upc_today_" + sc + "_" + today, 120, async () => {
