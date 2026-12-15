@@ -719,13 +719,15 @@ Deno.serve(async (req) => {
       return json(await staffReview(String(rb.email ?? ""), from, to, { name: me.name, role: me.role }));
     }
     const bjjSees = (m: { first?: string }) => BJJ_COURSE_LIVE || ["mark", "tate"].includes(String(m.first ?? "")); // 14 Dec 2026: BJJ courses on Mark's and Tate's logins until Mark approves
+    // 15 Dec 2026 (Mark): Oscar (BJJ) sees the BJJ courses to check them; Black Belt Club and Masters Club stay with Mark and Tate
+    const progSees = (m: { first?: string }, prog: unknown) => bjjSees(m) || !PREVIEW_PROG.test(String(prog)) || (/^BJJ /.test(String(prog)) && ["oscar"].includes(String(m.first ?? "").toLowerCase()));
     if (b.act === "course") { // 9 Dec 2026 (Mark): the instructor courses (kids curriculum 2027) in AMA OS. Preview: Mark and Tate first.
       // 12 Dec 2026 (Tate, Mark's OK): every staff member can read the curriculum (it only reads)
       const cb = b as unknown as Record<string, unknown>;
       if (cb.op === "mine") { const C = await import("../_shared/currmine.ts"); return json(await C.myCurriculum(me)); } // 10 Dec 2026: this week's lessons for their Matside shifts
       if (cb.op === "get") {
         const r = await sql`select id, programme, kind, month, week, title, body from ama_os.instr_course where id = ${Number(cb.id) || 0}`;
-        if (!r.length || (!bjjSees(me) && PREVIEW_PROG.test(String(r[0].programme)))) return json({ ok: false, error: "Not found." });
+        if (!r.length || !progSees(me, r[0].programme)) return json({ ok: false, error: "Not found." });
         if (/^(Black Belt Club|Masters Club)$/.test(String(r[0].programme))) { const BB = await import("../_shared/bbcgen.ts"); const o = await sql`select ord from ama_os.instr_course where id = ${r[0].id}`; (r[0] as Record<string, unknown>).layout = await BB.bbcLayoutOf(String(r[0].programme), Number(o[0]?.ord ?? -1)); } // 15 Dec 2026: BBC and Masters Club designed pages
         if (/^BJJ /.test(String(r[0].programme))) { const BG = await import("../_shared/bjjgen.ts"); const o = await sql`select ord from ama_os.instr_course where id = ${r[0].id}`; (r[0] as Record<string, unknown>).layout = await BG.bjjLayoutOf(String(r[0].programme), Number(o[0]?.ord ?? -1)); } // 14 Dec 2026: designed pages
         await sql`insert into ama_os.instr_course_views (email, name, item) values (${me.email}, ${me.name}, ${r[0].id})`.catch(() => {});
@@ -735,10 +737,10 @@ Deno.serve(async (req) => {
       if (cb.op === "search") {
         const q = String(cb.q ?? "").trim().slice(0, 60); if (q.length < 3) return json({ ok: true, hits: [] });
         const r = await sql`select id, programme, kind, month, week, title, substr(body, greatest(1, strpos(lower(body), lower(${q})) - 60), 160) as snip from ama_os.instr_course where body ilike ${"%" + q.replace(/[%_]/g, "") + "%"} or title ilike ${"%" + q.replace(/[%_]/g, "") + "%"} order by programme, ord limit 40`;
-        return json({ ok: true, hits: bjjSees(me) ? r : r.filter((x) => !PREVIEW_PROG.test(String(x.programme))) });
+        return json({ ok: true, hits: r.filter((x) => progSees(me, x.programme)) });
       }
       const r = await sql`select id, programme, kind, month, week, ord, title, left(body, 900) as head from ama_os.instr_course order by programme, ord`;
-      return json({ ok: true, items: bjjSees(me) ? r : r.filter((x) => !PREVIEW_PROG.test(String(x.programme))) });
+      return json({ ok: true, items: r.filter((x) => progSees(me, x.programme)) });
     }
     if (b.act === "lsa") { // 14 Dec 2026 (Tate): service award presentations booked through the Toolkit (public.lsa_presentations)
       if (!can(me, "s.lsa") && !can(me, "s.attendance")) return json({ ok: false, error: "Service awards isn't switched on for you. Ask Mark (Staff access)." }, 403);
