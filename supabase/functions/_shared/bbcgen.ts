@@ -159,7 +159,7 @@ const bg = (job: Promise<unknown>) => { const rt = (globalThis as { EdgeRuntime?
 /** Start the next n pieces in the background (only = one piece again). Errors are retried after 10 minutes. */
 export async function bbcRun(n = 6, only?: string) {
   const S = await states(), all = bbcItems(), now = Date.now();
-  const todo = all.filter((it) => { const x = S[it.key]; return only ? it.key === only : !(x && (x.st === "done" || (x.st === "run" && now - x.at < 9 * 60000) || (x.st === "err" && now - x.at < 10 * 60000))); }).slice(0, Math.max(1, Math.min(8, n)));
+  const todo = all.filter((it) => { const x = S[it.key]; return only ? it.key === only : !(x && (x.st === "done" || (x.st === "run" && now - x.at < 9 * 60000) || (x.st === "err" && now - x.at < 10 * 60000))); }).slice(0, Math.max(1, Math.min(12, n)));
   for (const it of todo) await put(it.key, { st: "run", at: now });
   await bg(Promise.all(todo.map(one)));
   return { ...(await bbcStatus()), started: todo.map((x) => x.key) };
@@ -185,7 +185,7 @@ export async function bbcTick() {
   // 15 Dec 2026: start the next lessons first (in the background), then design finished ones with the time left
   const S = await states(), allDone = bbcItems().every((x) => S[x.key]?.st === "done");
   const busy = Object.values(S).filter((x) => x.st === "run" && Date.now() - x.at < 9 * 60000).length;
-  const r = allDone || busy >= 12 ? null : await bbcRun(6);
+  const r = allDone || busy >= 20 ? null : await bbcRun(Math.min(10, 20 - busy)); // 15 Dec 2026 (Mark: finish tonight): up to 20 at once
   await bbcLayoutRun(8).catch((e) => console.log("bbc layout " + String(e).slice(0, 120)));
   return r;
 }
