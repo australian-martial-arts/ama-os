@@ -648,6 +648,7 @@
       <section id="tabEmail" hidden></section>
       <section id="tabMs" hidden></section>
       <section id="tabEmtpl" hidden></section>
+      <section id="tabPromo" hidden></section>
       <section id="tabSpeed" hidden></section>
       <section id="tabTerms" hidden></section>
       <section id="tabCtl" hidden></section>
@@ -817,7 +818,7 @@
       pay: { l: 'Roster, leave and pay', h: '', os2: 'pay', can: function () { return perm('pay'); } }, epb: { l: 'Employment packs', h: '', os2: 'epb', can: function () { return perm('mgmt'); } }, printreq: { l: 'Print requests', h: '#printreq', os2: 'printreq' }, hubreq: { l: 'Hub change requests', h: '#hubreq', os2: 'hubreq' }, printreq: { l: 'Print requests', h: '#printreq', os2: 'printreq' }, toolkit: { l: 'AMA Toolkit', x: 'https://app.train-ama.com' },
       exec: { l: 'Executive meeting', os: 'exec', can: function () { return /^(mark|tate|sarah|hakan|ridvan|busra|laurie|phu)\b/i.test(String((ME && ME.name) || '')); } }, fammail: { l: 'Family emails', os: 'fammail', can: function () { return /^(mark|tate)\b/i.test(String((ME && ME.name) || '')); } }, kpi: { l: 'Staff scorecards', os: 'kpi', can: function () { return /^(mark|tate)\b/i.test(String((ME && ME.name) || '')); } }, /* 14 Dec 2026: KPI scorecards, Mark and Tate first */ ytd: { l: 'Year to date', os: 'ytd', can: function () { return /^(mark|tate)\b/i.test(String((ME && ME.name) || '')); } }, /* 12 Dec 2026: AMA OS's own executive meeting (Start meeting, Summary AI notes) and year to date; Mark and Tate first */ mgmtd: { l: 'Management dashboard', os: 'mgmt', can: function () { return isMgmt() || perm('reports'); } }, efcchk: { l: 'EFC checks', h: '', os2: 'efcchk', can: function () { return isMgmt() || perm('reports'); } }, staffm: { l: 'Staff', os: 'list:staff', fn: 'AMA_STAFFM_OPEN', can: isMgmt }, students: { l: 'Students (EFC)', os: 'list:students' }, skillq: { l: 'Training and sign-off', h: '', os2: 'skillq', can: isMgmt }, sales: { l: 'Sales', h: '#sales', os2: 'sec:sales', can: isMgmt },
       marketing: { l: 'Marketing', h: '#marketing', os2: 'sec:marketing', can: isMgmt }, mediaopt: { l: 'Media opt-outs', os: 'list:mediaopt', can: isMgmt }, retention: { l: 'Retention', h: '#retention', os2: 'sec:retention', can: isMgmt }, failpay: { l: 'Failed payments', h: '', os2: 'failpay', can: function () { return perm('pay'); } },
-      promos: { l: 'Promotions', os: 'list:promos', fn: 'AMA_PROMO_OPEN' }, ldg: { l: 'Little Dragons gradings', fn: 'AMA_LDG_OPEN' }, prep: { l: 'Prep sessions', fn: 'AMA_PREP_OPEN' }, prepday: { l: 'Prep check-in', fn: 'AMA_PREPDAY_OPEN' },
+      promos: { l: 'Promotions', os: 'promos' }, // 15 Dec 2026 (Tate): its own page (promos.js), not the hub's pop-up ldg: { l: 'Little Dragons gradings', fn: 'AMA_LDG_OPEN' }, prep: { l: 'Prep sessions', fn: 'AMA_PREP_OPEN' }, prepday: { l: 'Prep check-in', fn: 'AMA_PREPDAY_OPEN' },
       staffcfg: { l: 'Staff settings', fn: 'AMA_STAFFCFG_OPEN', can: isMgmt }, partners: { l: 'Partners', fn: 'AMA_PARTNERS_OPEN', can: isMgmt }, pno: { l: 'Parents\' Night Out', fn: 'AMA_PNO_OPEN', can: isMgmt }, cgd: { l: 'Christmas grading day', fn: 'AMA_CGD_OPEN', can: isMgmt },
       updates: { l: 'Staff updates', fn: 'AMA_UPD_OPEN', can: function () { return perm('updates'); } }, moves: { l: 'Upgrades and downgrades', fn: 'AMA_MOVES_OPEN', can: function () { return perm('moves'); } },
       gnums: { l: 'Grading numbers', fn: 'AMA_GNUMS_OPEN', can: isMgmt }, family: { l: 'Find a family', os: 'find' },
@@ -900,7 +901,7 @@
     /* 8 Dec 2026 (Tate): links inside the hub's screens point at hub pages (#close, #book, #holdlist...). Open the AMA OS screen instead;
        a hub page AMA OS doesn't have yet (#cancel: the cancellation form) opens in the hub in a new tab. */
     var HUB_HASH = { check: 'check', followup: 'trials', cxlist: 'requests', holdlist: 'holds', referrals: 'referrals', close: 'close', mgmt: 'mgmtd', absent: 'absent',
-      absvideo: 'absvideo', newmem: 'newmem', grading: 'grading', myday: 'myday', book: 'book', shifts: 'shifts', retention: 'retention', sales: 'sales', marketing: 'marketing' };
+      absvideo: 'absvideo', promos: 'promos', newmem: 'newmem', grading: 'grading', myday: 'myday', book: 'book', shifts: 'shifts', retention: 'retention', sales: 'sales', marketing: 'marketing' };
     document.addEventListener('click', function (e) {
       var a = e.target.closest && e.target.closest('a[href^="#"]'); if (!a) return; var h = a.getAttribute('href');
       var rb = /^#book\/e\/([^/]+)(?:\/([^/]*))?$/.exec(h); if (rb) { e.preventDefault(); var fw0 = document.getElementById('famWrap'); if (fw0) fw0.style.display = 'none'; window.AMAOS_REBOOK(decodeURIComponent(rb[1]), rb[2] ? decodeURIComponent(rb[2]) : ''); return; } // 11 Dec 2026: Rebook trial
@@ -957,7 +958,7 @@
       if (lk && view !== lk && view !== 'control' && !go._lk) { go._lk = 1; try { ctlOpen(lk); } finally { go._lk = 0; } return; }
       if (DJ && DJ.me && DJ.me.hub) { if (view === 'list:holds') view = 'holds2'; if (view === 'list:cancels') view = 'cancels2'; if (view === 'list:close') view = 'close2'; if (view === 'list:followup') view = 'follow2'; if (view === 'list:newmembers') view = 'newmem2'; if (view === 'list:absent') view = 'absent2'; if (view === 'list:grading') view = 'grading2'; }
       CUR = view; window.AMA_VIEW = view; OS_PLACE.fn = ''; document.body.classList.remove('menu');
-      ['tabDash', 'tabMgmt', 'tabExec', 'tabYtd', 'tabFam', 'tabKpi', 'tabList', 'tabFind', 'tabHub', 'tabConn', 'tabAuto', 'tabPk', 'tabAppr', 'tabDay', 'tabChk', 'tabReq', 'tabBook', 'tabHreq', 'tabShift', 'tabFp', 'tabStars', 'tabAv', 'tabLa', 'tabRef', 'tabParty', 'tabPv', 'tabCamp', 'tabEfc', 'tabPrint', 'tabStock', 'tabSec', 'tabPb', 'tabIh', 'tabRc', 'tabSq', 'tabEpb', 'tabPay', 'tabHolds', 'tabMc', 'tabCx', 'tabClose', 'tabFollow', 'tabNm', 'tabAbs', 'tabGr', 'tabEvc', 'tabAccess', 'tabTest', 'tabCkA', 'tabLsa', 'tabRepl', 'tabMhA', 'tabCtl', 'tabCur', 'tabOnb', 'tabRev', 'tabSmsf', 'tabEmail', 'tabEmtpl', 'tabSpeed', 'tabTerms', 'tabMs'].forEach(function (t) { $(t).hidden = true; });
+      ['tabDash', 'tabMgmt', 'tabExec', 'tabYtd', 'tabFam', 'tabKpi', 'tabList', 'tabFind', 'tabHub', 'tabConn', 'tabAuto', 'tabPk', 'tabAppr', 'tabDay', 'tabChk', 'tabReq', 'tabBook', 'tabHreq', 'tabShift', 'tabFp', 'tabStars', 'tabAv', 'tabLa', 'tabRef', 'tabParty', 'tabPv', 'tabCamp', 'tabEfc', 'tabPrint', 'tabStock', 'tabSec', 'tabPb', 'tabIh', 'tabRc', 'tabSq', 'tabEpb', 'tabPay', 'tabHolds', 'tabMc', 'tabCx', 'tabClose', 'tabFollow', 'tabNm', 'tabAbs', 'tabGr', 'tabEvc', 'tabAccess', 'tabTest', 'tabCkA', 'tabLsa', 'tabRepl', 'tabMhA', 'tabCtl', 'tabCur', 'tabOnb', 'tabRev', 'tabSmsf', 'tabEmail', 'tabEmtpl', 'tabPromo', 'tabSpeed', 'tabTerms', 'tabMs'].forEach(function (t) { $(t).hidden = true; });
       if (view === 'home' || view === 'today') { $('tabDash').hidden = false; if (view === 'today') setTimeout(function () { var b = $('osTrialsBox'); if (b) b.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 50); else window.scrollTo(0, 0); }
       else if (view === 'kpi') { $('tabKpi').hidden = false; window.scrollTo(0, 0); if (window.AMA_KPI_OPEN) window.AMA_KPI_OPEN(); } // 14 Dec 2026: staff scorecards
       else if (view === 'fammail') { $('tabFam').hidden = false; window.scrollTo(0, 0); if (window.AMA_FAMMAIL_OPEN) window.AMA_FAMMAIL_OPEN(); } // 14 Dec 2026 (Mark): Family emails
@@ -1008,6 +1009,8 @@
       else if (view === 'ckadmin') { $('tabCkA').hidden = false; window.scrollTo(0, 0); if (perm('s.ckadmin')) loadCkA(); else $('tabCkA').innerHTML = '<p class="msg err">This screen isn\u2019t switched on for you. Ask Mark (Staff access).</p>'; }
       else if (view === 'speed') { $('tabSpeed').hidden = false; window.scrollTo(0, 0); loadSpeed(); }
       else if (view === 'terms') { $('tabTerms').hidden = false; window.scrollTo(0, 0); loadTerms(); }
+      else if (view === 'promos') { var pe = $('tabPromo'); pe.hidden = false; window.scrollTo(0, 0); // 15 Dec 2026 (Tate): Promotions as a page
+        if (window.AMA_PROMOS) window.AMA_PROMOS.open(pe); else { pe.innerHTML = '<h2 class="sec">Promotions</h2><p class="note">Loading…</p>'; if (!go._pr) { go._pr = 1; var ps = document.createElement('script'); ps.src = 'promos.js?v=20261215a'; ps.onload = function () { if (CUR === 'promos') window.AMA_PROMOS.open($('tabPromo')); }; ps.onerror = function () { go._pr = 0; pe.innerHTML = '<p class="msg err">Could not load Promotions. Please reload.</p>'; }; document.head.appendChild(ps); } } }
       else if (view === 'emtpl') { $('tabEmtpl').hidden = false; window.scrollTo(0, 0); if (window.AMA_EMTPL) window.AMA_EMTPL.open($('tabEmtpl')); else $('tabEmtpl').innerHTML = '<p class="note">Loading…</p>'; } // 10 Dec 2026 (Mark): email templates
       else if (view === 'matside') { $('tabMs').hidden = false; window.scrollTo(0, 0); msOpen(); } // 12 Dec 2026 (Tate): Matside inside AMA OS
       else if (view === 'email') { $('tabEmail').hidden = false; window.scrollTo(0, 0); if (window.AMA_EMAIL) window.AMA_EMAIL.open($('tabEmail')); else $('tabEmail').innerHTML = '<p class="note">Loading…</p>'; } // 10 Dec 2026 (Mark): the info@ inbox
@@ -1020,7 +1023,7 @@
       navBuild(); osPlaceSave();
     }
     function hubCard(id) {
-      var x = I[id]; CUR = 'hub:' + id; window.AMA_VIEW = id; OS_PLACE.fn = ''; ['tabDash', 'tabMgmt', 'tabExec', 'tabYtd', 'tabFam', 'tabKpi', 'tabList', 'tabFind', 'tabConn', 'tabAuto', 'tabPk', 'tabAppr', 'tabDay', 'tabChk', 'tabReq', 'tabBook', 'tabHreq', 'tabShift', 'tabFp', 'tabStars', 'tabAv', 'tabLa', 'tabRef', 'tabParty', 'tabPv', 'tabCamp', 'tabEfc', 'tabPrint', 'tabStock', 'tabSec', 'tabPb', 'tabIh', 'tabRc', 'tabSq', 'tabEpb', 'tabPay', 'tabHolds', 'tabMc', 'tabCx', 'tabClose', 'tabFollow', 'tabNm', 'tabAbs', 'tabGr', 'tabEvc', 'tabAccess', 'tabTest', 'tabCkA', 'tabLsa', 'tabRepl', 'tabMhA', 'tabCtl', 'tabCur', 'tabOnb', 'tabRev', 'tabSmsf', 'tabEmail', 'tabEmtpl', 'tabSpeed', 'tabTerms', 'tabMs'].forEach(function (t) { $(t).hidden = true; }); $('tabHub').hidden = false; document.body.classList.remove('menu');
+      var x = I[id]; CUR = 'hub:' + id; window.AMA_VIEW = id; OS_PLACE.fn = ''; ['tabDash', 'tabMgmt', 'tabExec', 'tabYtd', 'tabFam', 'tabKpi', 'tabList', 'tabFind', 'tabConn', 'tabAuto', 'tabPk', 'tabAppr', 'tabDay', 'tabChk', 'tabReq', 'tabBook', 'tabHreq', 'tabShift', 'tabFp', 'tabStars', 'tabAv', 'tabLa', 'tabRef', 'tabParty', 'tabPv', 'tabCamp', 'tabEfc', 'tabPrint', 'tabStock', 'tabSec', 'tabPb', 'tabIh', 'tabRc', 'tabSq', 'tabEpb', 'tabPay', 'tabHolds', 'tabMc', 'tabCx', 'tabClose', 'tabFollow', 'tabNm', 'tabAbs', 'tabGr', 'tabEvc', 'tabAccess', 'tabTest', 'tabCkA', 'tabLsa', 'tabRepl', 'tabMhA', 'tabCtl', 'tabCur', 'tabOnb', 'tabRev', 'tabSmsf', 'tabEmail', 'tabEmtpl', 'tabPromo', 'tabSpeed', 'tabTerms', 'tabMs'].forEach(function (t) { $(t).hidden = true; }); $('tabHub').hidden = false; document.body.classList.remove('menu');
       $('tabHub').innerHTML = '<h2 class="sec">' + esc(x.l) + '</h2><div class="box hubcard"><p>This part hasn\'t moved to AMA OS yet, so it still lives in the hub. Nothing is lost: use it in the hub as normal.</p><a class="btn" href="' + HUB_URL + (x.h || '') + '" target="_blank" rel="noopener">Open ' + esc(x.l) + ' in the hub</a></div>';
       navBuild(); window.scrollTo(0, 0); osPlaceSave();
     }
@@ -4143,6 +4146,13 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
     /* 11 Dec 2026 (Tate: "rebook trial doesn't work"): Rebook opens Book a trial filled in from the earlier trial's GHL contact, and the
        booking is sent with rebookOf so the earlier trial shows as Rebooked (as in the hub). Used by the trial Actions button and the
        hub-style #book/e/<event id> links inside the hub screens. */
+    /* 15 Dec 2026 (Tate): Book, filled in from a family already in GHL (Promotions: Book a session) */
+    window.AMAOS_BOOKFOR = function (x) { x = x || {};
+      BK.rebookOf = ''; BK.rebookWho = ''; BK.cal = ''; BK.slots = null; BK.slot = null; BK.kids = x.kid2 ? 2 : 1;
+      if (x.loc && /^(Marrickville|Sydenham|Concord|Auburn|Sylvania)$/.test(x.loc)) BK.loc = x.loc;
+      ['bkFirst', 'bkLast', 'bkPhone', 'bkEmail', 'bkK1', 'bkD1', 'bkK2', 'bkD2', 'bkWhy'].forEach(function (k) { var e = $(k); if (e) e.value = ''; });
+      var nm = String(x.first || '').trim().split(/\s+/); BK.pre = { bkFirst: nm[0] || '', bkLast: nm.slice(1).join(' '), bkPhone: x.phone || '', bkEmail: x.email || '', bkK1: x.kid || '', bkK2: x.kid2 || '' };
+      osOpen('book'); if (CUR === 'book' && BK.opts) drawBook(); };
     window.AMAOS_REBOOK = function (eventId, loc) {
       eventId = String(eventId || ''); if (!eventId) return osOpen('book');
       BK.rebookOf = eventId; BK.rebookWho = ''; BK.kids = 1; BK.cal = ''; BK.slots = null; BK.slot = null;
@@ -4272,7 +4282,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
       }).catch(function () { el.innerHTML = '<h2 class="sec">Requests to log</h2><p class="msg err">Could not reach AMA OS. Please try again.</p>'; });
     }
     /* My Day (preview on Mark's login): the hub's own "Your work today" list, ticks saved by the hub. */
-    var HUBMAP = { '#sales': 'sec:sales', '#marketing': 'sec:marketing', '#retention': 'sec:retention', '#camp': 'camp', '#stock': 'stock', '#parties': 'parties', '#attendance': 'liveatt', '#referrals': 'referrals', '#absvideo': 'absvideo', '#stars': 'stars', '#failpay': 'failpay', '#hubreq': 'hubreq', '#shifts': 'shifts', '#book': 'book', '#cxlist': 'requests', '#holds': 'list:holds', '#cancels': 'list:cancels', '#close': 'list:close', '#absent': 'list:absent', '#newmembers': 'list:newmembers', '#trials': 'list:followup', '#check': 'checkday', '#grading': 'list:grading', '#promos': 'list:promos' };
+    var HUBMAP = { '#sales': 'sec:sales', '#marketing': 'sec:marketing', '#retention': 'sec:retention', '#camp': 'camp', '#stock': 'stock', '#parties': 'parties', '#attendance': 'liveatt', '#referrals': 'referrals', '#absvideo': 'absvideo', '#stars': 'stars', '#failpay': 'failpay', '#hubreq': 'hubreq', '#shifts': 'shifts', '#book': 'book', '#cxlist': 'requests', '#holds': 'list:holds', '#cancels': 'list:cancels', '#close': 'list:close', '#absent': 'list:absent', '#newmembers': 'list:newmembers', '#trials': 'list:followup', '#check': 'checkday', '#grading': 'list:grading', '#promos': 'promos' };
     // 15 Dec 2026 (Mark: Bianca's priorities sent her to the hub): every My Day link opens its AMA OS screen; the hub only for something AMA OS doesn't have
     Object.assign(HUBMAP, { '#holdlist': 'list:holds', '#newmem': 'list:newmembers', '#followup': 'list:followup', '#check': 'checkday', '#myday': 'myday', '#today': 'today', '#approvals': 'approvals', '#family': 'find', '#requests': 'requests' });
     var HUBFN = { '#bbcsignups': 'AMA_BBCF_OPEN', '#ldg': 'AMA_LDG_OPEN' };
