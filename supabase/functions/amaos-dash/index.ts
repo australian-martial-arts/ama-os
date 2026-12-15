@@ -384,6 +384,7 @@ async function refresh(what: string, school: string) {
     try { if (!(await sql`select 1 from ama_os.cache where key = 'bgjobs_at' and at > now() - interval '4 minutes'`).length) { await sql`insert into ama_os.cache (key, data, at) values ('bgjobs_at', '{}'::jsonb, now()) on conflict (key) do update set at = now()`; await sql`select ama_os.refresh_call('bgjobs')`; } } catch (e) { console.log("bgjobs start " + String(e).slice(0, 160)); }
     try { if (!(await sql`select 1 from ama_os.cache where key = 'coursejobs_at' and at > now() - interval '4 minutes'`).length) { await sql`insert into ama_os.cache (key, data, at) values ('coursejobs_at', '{}'::jsonb, now()) on conflict (key) do update set at = now()`; await sql`select ama_os.refresh_call('coursejobs')`; } } catch (e) { console.log("bgjobs start " + String(e).slice(0, 160)); } // 15 Dec 2026: the course writers in their own run (a lesson takes minutes to write)
     return scanOut; }
+  if (what === "texts") { const TX = await import("../_shared/texts.ts"); return await TX.textsSync(); } // 15 Dec 2026: GHL texts into AMA OS (timer every 2 minutes)
   if (what === "coursejobs") { // 15 Dec 2026: BJJ, Black Belt Club and Masters Club course writers, in their own run so each lesson has the time it needs
     try { const BB = await import("../_shared/bbcgen.ts"); const r = await BB.bbcTick(); if (r) console.log("bbc course: started " + r.started.length + ", " + r.done + "/" + r.total + " done"); } catch (e) { console.log("bbcgen " + String(e).slice(0, 200)); } // 15 Dec 2026: Black Belt Club and Masters Club courses being written // 14 Dec 2026: BJJ courses being written
     try { const BG = await import("../_shared/bjjgen.ts"); const r = await BG.bjjTick(); if (r) console.log("bjj course: started " + r.started.length + ", " + r.done + "/" + r.total + " done"); } catch (e) { console.log("bjjgen " + String(e).slice(0, 200)); }
@@ -736,6 +737,11 @@ Deno.serve(async (req) => {
       const recent = await sql`select at, tag, ms, who from ama_os.slow_log order by at desc limit 40`;
       const fixes = await sql`select key, data, at from ama_os.cache where key like 'fix\_%' order by at desc limit 5`.catch(() => []);
       return json({ ok: true, hours: hrs, rows, recent, fixes });
+    }
+    if (b.act === "texts") { // 15 Dec 2026 (Mark): every family text from GHL in AMA OS, like Email (same staff as Email; replies Mark and Tate first)
+      if (!(HUB_PREVIEW.includes(me.first) || can(me, "s.email"))) return json({ ok: false, error: "Texts aren't switched on for you. Ask Mark (Staff access: Email)." }, 403);
+      tag = "texts"; const TX = await import("../_shared/texts.ts");
+      return json(await TX.textsApi({ name: String(me.name), first: String(me.first) }, b as unknown as Record<string, unknown>));
     }
     if (b.act === "email") { // 10 Dec 2026 (Mark): the info@ inbox in AMA OS, for front desk and management
       if (!(HUB_PREVIEW.includes(me.first) || can(me, "s.email"))) return json({ ok: false, error: "Email isn't switched on for you. Ask Mark (Staff access: Email)." }, 403); // 11 Dec 2026 (Tate): a Staff access permission now

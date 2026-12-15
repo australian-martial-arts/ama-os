@@ -1,0 +1,154 @@
+// 15 Dec 2026 (Mark: "an SMS feature ... see the entire SMS history (import GHL) here and have it set as its own system").
+// Texts in AMA OS, like Email: every GHL text conversation copied into ama_os.sms_threads / sms_messages (the whole history,
+// then new texts every 2 minutes), plus AMA OS's own working state (done, handler, team notes). GHL still sends every text and
+// still owns its automatic ones (one owner); a reply typed here is sent through GHL as the staff member, never automatically.
+import { sql } from "./amaos.ts";
+import { ghl } from "./ghl.ts";
+import { key as secretKey } from "./keys.ts";
+
+type Row = Record<string, unknown>;
+const s = (v: unknown) => String(v ?? "");
+const LOC = "mJHWOMMUzCTf7U6UVESA", BASE = "https://services.leadconnectorhq.com";
+const AUTO_SRC = /workflow|campaign|bulk|automation|trigger|drip|sequence/i;
+export const TEXT_PREVIEW = ["mark", "tate"]; // replies from AMA OS: Mark and Tate first (Mark's OK opens it to staff)
+
+// ---------- sync ----------
+async function lput(k: string, v: unknown) { await sql`insert into ama_os.cache (key, data, at) values (${k}, ${sql.json(v as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`; }
+async function lget(k: string) { return ((await sql`select data from ama_os.cache where key = ${k}`)[0]?.data ?? null) as Row | null; }
+
+async function users(): Promise<Record<string, string>> {
+  const c = await sql`select data from ama_os.cache where key = 'ghl_users' and at > now() - interval '12 hours'`;
+  if (c.length) return c[0].data as Record<string, string>;
+  const o: Record<string, string> = {};
+  try { const j = await ghl("/users/", { locationId: LOC }); for (const u of ((j.users ?? []) as Row[])) o[s(u.id)] = s(u.name || [u.firstName, u.lastName].filter(Boolean).join(" ")); } catch (_) { /* names stay blank */ }
+  await lput("ghl_users", o); return o;
+}
+
+const convRow = (c: Row) => ({ id: s(c.id), contact_id: s(c.contactId), name: s(c.fullName || c.contactName || c.email || c.phone).slice(0, 120), phone: s(c.phone),
+  unread: Number(c.unreadCount) || 0, conv_at: c.lastMessageDate ? new Date(Number(c.lastMessageDate) || s(c.lastMessageDate)) : null });
+
+async function saveConvs(list: Row[]) {
+  for (const c of list) { const r = convRow(c); if (!r.id) continue;
+    await sql`insert into ama_os.sms_threads (id, contact_id, name, phone, unread, conv_at) values (${r.id}, ${r.contact_id}, ${r.name}, ${r.phone}, ${r.unread}, ${r.conv_at})
+      on conflict (id) do update set contact_id = excluded.contact_id, name = case when excluded.name <> '' then excluded.name else sms_threads.name end,
+      phone = case when excluded.phone <> '' then excluded.phone else sms_threads.phone end, unread = excluded.unread, conv_at = excluded.conv_at, updated_at = now()`; }
+}
+async function convPage(after?: number) {
+  const q: Record<string, string | number> = { locationId: LOC, limit: 100, sort: "desc", sortBy: "last_message_date" }; if (after) q.startAfterDate = after;
+  const j = await ghl("/conversations/search", q); return ((j.conversations ?? []) as Row[]);
+}
+
+/** Read one conversation's texts from GHL. All of them the first time; after that, only until a text already here. */
+async function readConv(id: string, full: boolean, U: Record<string, string>) {
+  let last = "", pages = 0, added = 0;
+  while (pages < (full ? 40 : 3)) {
+    const j = await ghl("/conversations/" + id + "/messages", { limit: 100, ...(last ? { lastMessageId: last } : {}) });
+    const M = (j.messages ?? {}) as Row, list = (Array.isArray(M) ? M : (M.messages ?? [])) as Row[]; pages++;
+    if (!list.length) break;
+    let known = 0;
+    for (const m of list) {
+      const t = s(m.messageType || m.type); if (!/SMS|MMS|^1$|^2$/i.test(t) || /EMAIL|CALL|ACTIVITY/i.test(t)) continue; // texts only
+      const dir = /in/i.test(s(m.direction)) ? "in" : "out", src = s(m.source), uid = s(m.userId);
+      const auto = dir === "out" && (AUTO_SRC.test(src) || (!uid && src !== "app"));
+      const r = await sql`insert into ama_os.sms_messages (id, conv_id, contact_id, dir, body, at, status, source, auto, user_id, by_name, files)
+        values (${s(m.id)}, ${id}, ${s(m.contactId)}, ${dir}, ${s(m.body)}, ${new Date(s(m.dateAdded) || Date.now())}, ${s(m.status)}, ${src}, ${auto}, ${uid}, ${uid ? (U[uid] ?? "") : ""},
+          ${Array.isArray(m.attachments) && (m.attachments as unknown[]).length ? sql.json(m.attachments as never) : null})
+        on conflict (id) do update set status = excluded.status returning (xmax = 0) as fresh`;
+      if (r[0]?.fresh) added++; else known++;
+    }
+    if (!full && known) break;
+    const nx = M.nextPage; last = s(M.lastMessageId || list[list.length - 1]?.id); if (!nx || !last) break;
+  }
+  // the thread's summary from its texts
+  await sql`update ama_os.sms_threads t set n = x.n, last_at = x.at, last_in = x.dir = 'in', last_body = left(x.body, 300), last_auto = x.auto,
+      synced_at = coalesce(t.conv_at, now()), full_done = true, updated_at = now(),
+      status = case when x.dir = 'in' and t.status = 'done' and x.at > coalesce(t.done_at, 'epoch') then 'open' else t.status end
+    from (select (select count(*)::int from ama_os.sms_messages where conv_id = ${id}) n, m.at, m.dir, m.body, m.auto from ama_os.sms_messages m where m.conv_id = ${id} order by m.at desc limit 1) x
+    where t.id = ${id}`;
+  await sql`update ama_os.sms_threads set synced_at = coalesce(conv_at, now()), full_done = true where id = ${id} and synced_at is null`; // no texts (email-only or calls)
+  return added;
+}
+
+/** From the 2-minute timer. New conversations first, then the history import a few hundred at a time, for up to ~100 seconds. */
+export async function textsSync() {
+  const T0 = Date.now(), left = () => 100000 - (Date.now() - T0);
+  if ((await sql`select 1 from ama_os.cache where key = 'sms_lock' and at > now() - interval '3 minutes'`).length) return { ok: true, busy: true };
+  await lput("sms_lock", {});
+  const out: Row = { convs: 0, read: 0, texts: 0 };
+  try {
+    const U = await users();
+    // 1. the newest conversations, until one that hasn't changed
+    const head = Number((await lget("sms_head"))?.at ?? 0); let after: number | undefined, top = 0;
+    for (let p = 0; p < 5 && left() > 60000; p++) {
+      const list = await convPage(after); if (!list.length) break; await saveConvs(list); out.convs = Number(out.convs) + list.length;
+      const dates = list.map((c) => Number(c.lastMessageDate) || 0); top = Math.max(top, ...dates);
+      if (Math.min(...dates) <= head) break; after = Math.min(...dates);
+    }
+    if (top) await lput("sms_head", { at: Math.max(top, head) });
+    // 2. the history: older conversation pages, until GHL has no more
+    const H = (await lget("sms_hist")) ?? {};
+    if (!H.done) { let cur = Number(H.after ?? 0) || undefined;
+      for (let p = 0; p < 6 && left() > 50000; p++) { const list = await convPage(cur); if (!list.length) { H.done = true; break; } await saveConvs(list); out.convs = Number(out.convs) + list.length; cur = Math.min(...list.map((c) => Number(c.lastMessageDate) || 0)); H.after = cur; H.n = Number(H.n ?? 0) + list.length; }
+      await lput("sms_hist", H); }
+    // 3. texts for the conversations that changed (newest first), then the ones never read
+    const todo = await sql`select id, full_done from ama_os.sms_threads where synced_at is null or conv_at > synced_at order by full_done desc, conv_at desc nulls last limit 400`;
+    for (let i = 0; i < todo.length && left() > 8000; i += 4) {
+      const r = await Promise.all(todo.slice(i, i + 4).map((t) => readConv(s(t.id), !t.full_done, U).catch((e) => { console.log("texts read " + String(e).slice(0, 120)); return -1; })));
+      out.read = Number(out.read) + r.filter((x) => x >= 0).length; out.texts = Number(out.texts) + r.filter((x) => x > 0).reduce((a, b) => a + b, 0);
+    }
+    out.left = Number((await sql`select count(*)::int n from ama_os.sms_threads where synced_at is null or conv_at > synced_at`)[0]?.n) || 0;
+    out.histDone = !!H.done;
+  } finally { await sql`delete from ama_os.cache where key = 'sms_lock'`.catch(() => {}); }
+  await lput("sms_sync", { ...out, ms: Date.now() - T0 });
+  return { ok: true, ...out };
+}
+
+// ---------- the screen ----------
+const SEL = sql`id, contact_id, name, phone, n, last_at, last_in, left(last_body, 160) as last_body, last_auto, unread, handler, status, done_by, done_at`;
+export async function textsApi(me: { name: string; first: string }, b: Row) {
+  const op = s(b.op || "list"), first = me.first.toLowerCase(), canSend = TEXT_PREVIEW.includes(first);
+  if (op === "list") {
+    const box = s(b.box || "waiting"), q = s(b.q).trim(), lim = Math.min(100, Number(b.limit) || 50), off = Math.max(0, Number(b.offset) || 0);
+    const like = "%" + q.toLowerCase() + "%", digits = q.replace(/\D/g, "");
+    const rows = q
+      ? await sql`select ${SEL} from ama_os.sms_threads where n > 0 and (lower(name) like ${like} or (${digits} <> '' and phone like ${"%" + digits.slice(-8) + "%"}) or id in (select conv_id from ama_os.sms_messages where to_tsvector('simple', body) @@ plainto_tsquery('simple', ${q}) limit 300)) order by last_at desc nulls last limit ${lim} offset ${off}`
+      : box === "waiting" ? await sql`select ${SEL} from ama_os.sms_threads where n > 0 and status = 'open' and last_in order by last_at asc limit ${lim} offset ${off}`
+      : box === "unread" ? await sql`select ${SEL} from ama_os.sms_threads where n > 0 and unread > 0 order by last_at desc limit ${lim} offset ${off}`
+      : box === "mine" ? await sql`select ${SEL} from ama_os.sms_threads where n > 0 and status = 'open' and lower(split_part(handler, ' ', 1)) = ${first} order by last_at desc limit ${lim} offset ${off}`
+      : box === "done" ? await sql`select ${SEL} from ama_os.sms_threads where n > 0 and status = 'done' order by done_at desc nulls last limit ${lim} offset ${off}`
+      : await sql`select ${SEL} from ama_os.sms_threads where n > 0 order by last_at desc nulls last limit ${lim} offset ${off}`;
+    const c = (await sql`select count(*) filter (where n > 0 and status = 'open' and last_in)::int waiting, count(*) filter (where n > 0 and status = 'open' and last_in and unread = 0)::int waiting_read,
+      count(*) filter (where n > 0 and unread > 0)::int unread, count(*) filter (where n > 0 and status = 'open' and lower(split_part(handler, ' ', 1)) = ${first})::int mine,
+      count(*) filter (where n > 0)::int total from ama_os.sms_threads`)[0];
+    const sync = await lget("sms_sync"), hist = await lget("sms_hist");
+    return { ok: true, rows, counts: c, canSend, sync: { ...(sync ?? {}), histDone: !!hist?.done, histConvs: hist?.n ?? 0 } };
+  }
+  const id = s(b.id); if (!id) return { ok: false, error: "Which conversation?" };
+  if (op === "thread") {
+    const t = (await sql`select ${SEL} from ama_os.sms_threads where id = ${id}`)[0]; if (!t) return { ok: false, error: "Not found." };
+    const msgs = await sql`select id, dir, body, at, status, auto, by_name, source, files from ama_os.sms_messages where conv_id = ${id} order by at desc limit ${Math.min(2000, Number(b.limit) || 300)}`;
+    const notes = await sql`select id, by_name, at, text from ama_os.sms_notes where conv_id = ${id} order by at`;
+    return { ok: true, thread: t, msgs: msgs.reverse(), notes, canSend };
+  }
+  if (op === "done" || op === "undone") { await sql`update ama_os.sms_threads set status = ${op === "done" ? "done" : "open"}, done_by = ${op === "done" ? me.name : ""}, done_at = ${op === "done" ? new Date() : null}, updated_at = now() where id = ${id}`; return { ok: true }; }
+  if (op === "take" || op === "drop") { await sql`update ama_os.sms_threads set handler = ${op === "take" ? me.name : ""}, handler_at = now(), updated_at = now() where id = ${id}`; return { ok: true }; }
+  if (op === "note") { const tx = s(b.text).trim(); if (!tx) return { ok: false, error: "Type a note." }; await sql`insert into ama_os.sms_notes (conv_id, by_name, text) values (${id}, ${me.name}, ${tx.slice(0, 2000)})`; return { ok: true }; }
+  if (op === "refresh") { const U = await users(); const t = (await sql`select full_done from ama_os.sms_threads where id = ${id}`)[0]; await readConv(id, !t?.full_done, U); return { ok: true }; }
+  if (op === "send") {
+    if (!canSend) return { ok: false, error: "Replies from AMA OS are being checked by Mark first. Reply in GHL for now." };
+    const text = s(b.text).replace(/\r/g, "").trim(); if (!text) return { ok: false, error: "Type the text first." };
+    if (/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{1F000}-\u{1F2FF}\u{FE0F}]/u.test(text)) return { ok: false, error: "No emoji in texts (they make each text cost much more)." };
+    const t = (await sql`select contact_id from ama_os.sms_threads where id = ${id}`)[0]; if (!t?.contact_id) return { ok: false, error: "No GHL contact on this conversation." };
+    const tok = await secretKey("GHL_TOKEN");
+    const r = await fetch(BASE + "/conversations/messages", { method: "POST", signal: AbortSignal.timeout(15000), headers: { Authorization: "Bearer " + tok, Version: "2021-04-15", Accept: "application/json", "content-type": "application/json" },
+      body: JSON.stringify({ type: "SMS", contactId: s(t.contact_id), message: text.slice(0, 1500) }) });
+    const j = await r.json().catch(() => ({})) as Row; if (!r.ok) return { ok: false, error: "GHL didn't send it (" + r.status + "): " + s(j.message).slice(0, 120) };
+    const mid = s(j.messageId || (j.message as Row)?.id || j.id);
+    if (mid) await sql`insert into ama_os.sms_messages (id, conv_id, contact_id, dir, body, at, status, source, auto, by_name) values (${mid}, ${id}, ${s(t.contact_id)}, 'out', ${text}, now(), 'sent', 'amaos', false, ${me.name})
+      on conflict (id) do update set by_name = excluded.by_name, auto = false`;
+    await sql`update ama_os.sms_threads set last_at = now(), last_in = false, last_body = left(${text}, 300), last_auto = false, n = n + 1, handler = case when handler = '' then ${me.name} else handler end, updated_at = now() where id = ${id}`;
+    await sql`insert into ama_os.audit (actor, action, detail) values (${me.name}, 'text sent', ${sql.json({ conv: id, chars: text.length } as never)})`.catch(() => {});
+    return { ok: true, id: mid };
+  }
+  return { ok: false, error: "Unknown texts request." };
+}
