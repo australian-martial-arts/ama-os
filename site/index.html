@@ -519,6 +519,12 @@
 .sh-wk { display: flex; flex-direction: column; padding: 7px 0; border-top: 1px solid var(--line); font-size: 14px; } .sh-wk:first-of-type { border-top: 0; padding-top: 0; } .sh-wk span { color: var(--ink-3); font-size: 13px; }
 .sh-mini .chip, .sh-quiet .chip { margin-top: 10px; }
 @media (max-width: 860px) { .sh-wrap { grid-template-columns: 1fr; } .sh-card { padding: 16px; } .sh-big { font-size: 20px; } .sh-ev { grid-template-columns: 52px 12px 1fr auto; gap: 8px; } }
+/* 15 Dec 2026: My Day priorities */
+.cp { list-style: none; margin: 4px 0 0; padding: 0; } .cp-i { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; border-top: 1px solid var(--line, #e3e8e5); }
+.cp-i:first-child { border-top: 0; } .cp-n { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 13px; background: color-mix(in srgb, var(--green, #0B6A35) 12%, transparent); color: var(--green, #0B6A35); }
+.cp-n.cp-ok { background: var(--green, #0B6A35); color: #fff; } .cp-b { flex: 1; min-width: 0; } .cp-done b { text-decoration: line-through; opacity: .6; font-weight: 600; } .cp-fin { margin-top: 6px; }
+.cp-bar { height: 6px; border-radius: 999px; background: color-mix(in srgb, var(--green, #0B6A35) 12%, transparent); margin: 8px 0 2px; overflow: hidden; } .cp-bar i { display: block; height: 100%; background: var(--green, #0B6A35); border-radius: 999px; transition: width .3s; }
+.cp-all { padding: 10px 0 4px; }
 </style>
 <style id="hrCss">/* 8 Dec 2026 (Tate: Upgrades and downgrades drawn under the menu): the hub's pop-up styles for its screens (hr-wrap: moves, staff updates, events calendar...) were never copied into AMA OS */
 .hr-wrap{position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:10000;overflow:auto;padding:18px 10px}
@@ -1531,9 +1537,9 @@
       var first = String(ME && ME.name || '').split(' ')[0], hr = +new Date().toLocaleString('en-AU', Object.assign({ hour: 'numeric', hour12: false }, shTz));
       var hi = (hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening') + (first ? ', ' + esc(first) : '');
       // 15 Dec 2026 (Tate): clocked in with no shift (extra time from the tablet without a finish time, or unscheduled time in Matside)
-      var oc = j.open && j.open.clock_in ? '<section class="sh-card is-on">' + '<div class="sh-hi">' + hi + '</div><div class="sh-row"><div><div class="sh-big">Clocked in at ' + esc(j.open.school || 'AMA') + '</div>' +
-        '<div class="sh-when">Since ' + shHm(j.open.clock_in) + ' · ' + shDur(Date.now() - new Date(j.open.clock_in).getTime()) + (j.open.area ? ' · ' + esc(j.open.area) : '') + ' · not on the roster</div></div>' +
-        '<div class="sh-pills"><span class="sh-pill ok">Clocked in ' + shHm(j.open.clock_in) + '</span><button type="button" class="sh-pill clk out" data-shclk="out" data-shi="-1">Clock out</button></div></div>' +
+      var oc = j.open && j.open.clock_in ? '<section class="sh-card is-on">' + '<div class="sh-hi">' + hi + '</div><div class="sh-row"><div><div class="sh-big">You\'ve been working ' + shDur(Date.now() - new Date(j.open.clock_in).getTime()) + '</div>' +
+        '<div class="sh-when">Clocked in at ' + esc(j.open.school || 'AMA') + ' since ' + shHm(j.open.clock_in) + (j.open.area ? ' · ' + esc(j.open.area) : '') + ' · extra time, not on the roster</div></div>' +
+        '<div class="sh-pills"><span class="sh-pill on">Clocked in</span><button type="button" class="sh-pill clk out" data-shclk="out" data-shi="-1">Clock out</button></div></div>' +
         '<p class="note" style="margin:8px 0 0">Your manager approves the time on your timesheet.</p></section>' : '';
       if (oc) hi = '';
       if (!j.shifts.length) { if (oc) { box.innerHTML = oc; shBind(box); return; } box.innerHTML = '<section class="sh-card sh-quiet"><div class="sh-hi">' + hi + '</div><div class="sh-big">No shifts in the next week</div><p class="note" style="margin:4px 0 0">Your roster is in Matside. Pick up a shift there when one comes up.</p>' +
@@ -1587,7 +1593,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
        A school that needs a photo, or a long shift (the break question), opens Matside's Home instead. */
     function shClockBtn(x, on, soon) {
       var now = Date.now(), a = new Date(x.start_at).getTime(), i = SH.j && SH.j.shifts ? SH.j.shifts.indexOf(x) : -1, ms = !!(I.matside && roleSees('matside'));
-      if (x.clock_in && !x.clock_out) return '<span class="sh-pill ok">Clocked in ' + shHm(x.clock_in) + '</span>' + (i > -1 ? '<button type="button" class="sh-pill clk out" data-shclk="out" data-shi="' + i + '">Clock out</button>' : '');
+      if (x.clock_in && !x.clock_out) return '<span class="sh-pill ok">Working ' + shDur(Date.now() - new Date(x.clock_in).getTime()) + ' · since ' + shHm(x.clock_in) + '</span>' + (i > -1 ? '<button type="button" class="sh-pill clk out" data-shclk="out" data-shi="' + i + '">Clock out</button>' : '');
       if (x.clock_in) return '<span class="sh-pill ok">Clocked out ' + shHm(x.clock_out) + '</span>';
       if (x.id && i > -1 && now >= a - 30 * 6e4 && now < new Date(x.end_at).getTime()) return '<button type="button" class="sh-pill clk in" data-shclk="in" data-shi="' + i + '">Clock in</button>';
       if ((on || soon) && ms) return '<button type="button" class="sh-pill warn" data-shgo="/me/">' + (on ? 'Not clocked in' : 'Clock in when you arrive') + ' ›</button>';
@@ -4304,20 +4310,45 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
       var b = el.querySelector('#dayCoach'); if (!b) { b = document.createElement('div'); b.id = 'dayCoach'; b.className = 'box'; b.style.cssText = 'margin:12px 0;border-left:5px solid var(--ok,#0B6A35)';
         var c0 = el.querySelector('.chips'); if (c0 && c0.parentNode === el) c0.insertAdjacentElement('afterend', b); else el.insertBefore(b, el.firstChild); }
       if (!b.innerHTML || fresh) b.innerHTML = '<b>Your priorities</b><p class="note" style="margin:6px 0 0">Working out what matters most today…</p>';
-      api('amaos-dash', { act: 'coach', work: work, pb: pb, fresh: !!fresh }).then(function (j) { if (!b.isConnected) return;
+      api('amaos-dash', { act: 'coach', work: work, pb: pb, fresh: fresh === true, next: fresh === 'next' }).then(function (j) { if (!b.isConnected) return;
         if (!j || j.off) { b.remove(); return; }
         if (!j.ok) { b.innerHTML = '<b>Your priorities</b><p class="note">' + esc(j.error || 'Not available just now.') + '</p>'; return; }
-        b.innerHTML = '<div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><b>Your priorities</b><button type="button" class="link" id="coachRf">Refresh</button></div>' +
-          (j.focus ? '<p style="margin:6px 0 8px">' + esc(j.focus) + '</p>' : '') +
-          '<ol style="margin:0;padding-left:20px">' + j.items.map(function (x, n) { return '<li style="margin:0 0 8px"><b>' + esc(x.title) + '</b>' + (x.ref ? ' <button type="button" class="chip" data-cref="' + esc(x.ref) + '" data-ckey="' + esc(x.key || '') + '">Open</button>' : '') + '<div class="note">' + esc(x.why) + '</div></li>'; }).join('') + '</ol>' +
-          (j.grow ? '<p class="note" style="margin:6px 0 0"><b>Grow today:</b> ' + esc(j.grow) + '</p>' : '') +
-          '<p class="tsum" style="margin:8px 0 0">From your list, what you\u2019ve done, your last one-on-one and the Playbook. Updated ' + esc(new Date(j.at).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' })) + '.</p>';
-        Array.prototype.forEach.call(b.querySelectorAll('[data-cref]'), function (q) { q.onclick = function () { var key = q.dataset.ckey || '', it = key ? all.filter(function (z) { return String(z.stage || '').slice(0, 60) + '|' + String(z.who || '').slice(0, 60) === key; })[0] : null; // 15 Dec 2026: by what the item is first
-            if (!it && !key) it = all[+q.dataset.cref.slice(1)]; if (!it) { q.textContent = 'Done'; q.disabled = true; return; } if (it.approval) return go('approvals'); dayOpen(it); }; });
-        var rf = b.querySelector('#coachRf'); if (rf) rf.onclick = function () { dayCoach(el, groups, all, true); };
+        dayCoach.j = j; coachDraw(b, j, el, groups, all);
       }).catch(function () { if (!b.isConnected) return; // 15 Dec 2026: a dropped connection (e.g. during an update) tries once more by itself
         if (!dayCoach.retry) { dayCoach.retry = 1; b.innerHTML = '<b>Your priorities</b><p class="note" style="margin:6px 0 0">Working out what matters most today…</p>'; setTimeout(function () { dayCoach(el, groups, all, fresh); }, 4000); return; }
         dayCoach.retry = 0; b.innerHTML = '<b>Your priorities</b><p class="note">Not available just now. <button type="button" class="link" id="coachRf2">Try again</button></p>'; var r2 = b.querySelector('#coachRf2'); if (r2) r2.onclick = function () { dayCoach(el, groups, all, true); }; });
+    }
+    /* 15 Dec 2026 (Tate): a priority ticks itself off once its item leaves the My Day list (done in its own screen), or with its Done
+       button; done ones drop to the bottom. Once all are done, 'What's next' asks for the next few. */
+    function coachFind(x, all) { if (!x.key) return null; var k = function (z) { return String(z.stage || '').slice(0, 60) + '|' + String(z.who || '').slice(0, 60); };
+      var it = all.filter(function (z) { return k(z) === x.key; })[0]; if (it) return it;
+      var st = x.key.split('|')[0], w = x.key.slice(st.length + 1); // a list of families ("3 families: ..."): the same list, whatever the count now
+      if (/^\d+ famil/.test(w)) return all.filter(function (z) { return String(z.stage || '').slice(0, 60) === st && /^\d+ famil/.test(String(z.who || '')); })[0] || null;
+      return null; }
+    function coachDraw(b, j, el, groups, all) {
+      var done = j.done || [], rows = j.items.map(function (x) { var it = coachFind(x, all), id = x.key || x.title;
+        return { x: x, it: it, id: id, done: done.indexOf(id) > -1 || (!!x.key && !it), auto: !!x.key && !it && done.indexOf(id) < 0 }; });
+      var todo = rows.filter(function (r) { return !r.done; }), fin = rows.filter(function (r) { return r.done; }), n = rows.length;
+      var CK = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+      var li = function (r, k) { var ix = rows.indexOf(r);
+        if (r.done) return '<li class="cp-i cp-done"><span class="cp-n cp-ok">' + CK + '</span><div class="cp-b"><b>' + esc(r.x.title) + '</b><span class="tsum">' + (r.auto ? 'Done (gone from your list)' : 'Done') + '</span></div>' + (r.auto ? '' : '<button type="button" class="link" data-cundo="' + ix + '">Undo</button>') + '</li>';
+        return '<li class="cp-i"><span class="cp-n">' + (k + 1) + '</span><div class="cp-b"><b>' + esc(r.x.title) + '</b><div class="note">' + esc(r.x.why) + '</div><div class="chips" style="margin:6px 0 0">' +
+          (r.it ? '<button type="button" class="btn" style="width:auto;padding:7px 14px" data-copen="' + ix + '">' + esc(r.it.approval ? 'Decide' : r.it.verb || 'Open') + '</button>' : '') +
+          '<button type="button" class="chip" data-cdone="' + ix + '">Done</button></div></div></li>'; };
+      b.innerHTML = '<div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><b>Your priorities</b><span class="tsum" style="margin:0">' + fin.length + ' of ' + n + ' done</span></div>' +
+        '<div class="cp-bar"><i style="width:' + (n ? Math.round(fin.length * 100 / n) : 0) + '%"></i></div>' +
+        (todo.length ? (j.focus ? '<p style="margin:8px 0">' + esc(j.focus) + '</p>' : '') + '<ol class="cp">' + todo.map(li).join('') + '</ol>'
+          : '<div class="cp-all"><b>All done. Nice work.</b><p class="note" style="margin:2px 0 8px">Get the next few from what’s left on your list.</p><button type="button" class="btn" style="width:auto;padding:9px 18px" id="coachNext">What’s next</button></div>') +
+        (fin.length ? '<ol class="cp cp-fin">' + fin.map(li).join('') + '</ol>' : '') +
+        (j.grow ? '<p class="note" style="margin:8px 0 0"><b>Grow today:</b> ' + esc(j.grow) + '</p>' : '') +
+        '<p class="tsum" style="margin:8px 0 0">From your list, what you’ve done, your last one-on-one and the Playbook. Updated ' + esc(new Date(j.at).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' })) + '. <button type="button" class="link" id="coachRf">Refresh</button></p>';
+      var mark = function (r, op) { j.done = op === 'done' ? (j.done || []).concat([r.id]) : (j.done || []).filter(function (z) { return z !== r.id; }); coachDraw(b, j, el, groups, all);
+        api('amaos-dash', { act: 'coach', op: op, key: r.id }).catch(function () {}); };
+      Array.prototype.forEach.call(b.querySelectorAll('[data-copen]'), function (q) { q.onclick = function () { var r = rows[+q.dataset.copen]; if (!r || !r.it) return; if (r.it.approval) return go('approvals'); dayOpen(r.it); }; });
+      Array.prototype.forEach.call(b.querySelectorAll('[data-cdone]'), function (q) { q.onclick = function () { mark(rows[+q.dataset.cdone], 'done'); }; });
+      Array.prototype.forEach.call(b.querySelectorAll('[data-cundo]'), function (q) { q.onclick = function () { mark(rows[+q.dataset.cundo], 'undo'); }; });
+      var rf = b.querySelector('#coachRf'); if (rf) rf.onclick = function () { dayCoach(el, groups, all, true); };
+      var nx = b.querySelector('#coachNext'); if (nx) nx.onclick = function () { dayCoach(el, groups, all, 'next'); };
     }
     function dayDraw(j) { var el = $('tabDay');
         if (!j || !j.ok) { el.innerHTML = '<h2 class="sec">My Day</h2><p class="msg err">' + esc((j && j.error) || 'Could not load.') + '</p>'; return; }

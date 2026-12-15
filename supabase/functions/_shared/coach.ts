@@ -60,6 +60,8 @@ const SYSTEM = `You are the My Day coach inside AMA OS, the staff system of Aust
 Each morning and afternoon you look at one team member's day and tell them what to do first and why, like a good manager standing next to them.
 Use: their work list for today (each item has a ref), what they've done so far today against their targets, the last 4 weeks of their work against the team, their latest one-on-one (strengths, things to work on, agreed actions, KPI) and the AMA Playbook expectations for their role.
 Rules:
+- alreadyDoneToday is what they have already ticked off today: never give those again.
+- Check the day in each item against now: only call something today if it is today.
 - Pick 3 to 5 priorities, most important first. Prefer items from the work list (give its ref). Money and families first: speed to lead, trials, enrolments, holds and cancellations before admin. Overdue items before new ones.
 - Tie each "why" to them: their targets (scorecardThisWeek shows this week's numbers against the weekly targets; point at the measure that is furthest behind), a strength to use, a habit from their one-on-one, or a Playbook expectation. One short sentence.
 - "grow" is one concrete thing to practise today, built on a strength or a thing to work on from their one-on-one. Encouraging, never harsh.
@@ -80,10 +82,21 @@ export async function coach(me: { name: string; first: string; email: string; ro
   const first = me.first.toLowerCase(); if (!coachCan(first)) return { ok: false, off: true };
   const slot = hourNow() < 13 ? "am" : "pm", ck = "coach_" + first + "_" + ymdOf(Date.now()) + "_" + slot;
   const c = await sql`select data, at from ama_os.cache where key = ${ck}`;
-  // a kept plan is used unless the list has changed (a different set of items) or Refresh was pressed (at most every 10 minutes)
+  const C0 = (c[0]?.data ?? {}) as Row, done0 = ((C0.done ?? []) as unknown[]).map(s), age = c.length ? Date.now() - new Date(String(c[0].at)).getTime() : Infinity;
+  // 15 Dec 2026 (Tate): tick a priority off (the screen also ticks one off by itself once its item leaves the list)
+  if (b.op === "done" || b.op === "undo") {
+    if (!c.length) return { ok: false, error: "Nothing to tick off." };
+    const k = s(b.key).slice(0, 200); if (!k) return { ok: false, error: "Which one?" };
+    const done = b.op === "done" ? [...new Set([...done0, k])].slice(-40) : done0.filter((x) => x !== k);
+    await sql`update ama_os.cache set data = jsonb_set(data, '{done}', ${sql.json(done as never)}) where key = ${ck}`; return { ok: true, done };
+  }
+  // A kept plan is used until: Refresh (at most every 10 minutes); 'next' once all of it is done (at most every minute); the list has
+  // changed and the plan is over 30 minutes old (so new work gets a look in without reshuffling every few minutes); or it is from before
+  // the item keys (15 Dec 2026).
   const sig = ((b.work ?? []) as Row[]).map((g) => s(g.label) + ":" + ((g.items ?? []) as Row[]).length).join("|");
-  const fresh = (!!b.fresh && (!c.length || Date.now() - new Date(String(c[0].at)).getTime() > 10 * 60000)) || (c.length > 0 && s((c[0].data as Row).sig) !== sig);
-  if (c.length && !fresh) return { ok: true, ...(c[0].data as Row), cached: true };
+  const oldKeys = ((C0.items ?? []) as Row[]).some((x) => s(x.ref) && !s(x.key));
+  const fresh = !c.length || oldKeys || (!!b.fresh && age > 10 * 60000) || (!!b.next && age > 60000) || (s(C0.sig) !== sig && age > 30 * 60000);
+  if (!fresh) return { ok: true, ...C0, done: done0, cached: true };
   const work = ((b.work ?? []) as Row[]).slice(0, 12).map((g) => ({ list: s(g.label).slice(0, 60), items: ((g.items ?? []) as Row[]).slice(0, 8).map((i) => ({ ref: s(i.ref).slice(0, 10), area: s(i.area).slice(0, 40), stage: s(i.stage).slice(0, 60), who: s(i.who).slice(0, 60), why: s(i.why).slice(0, 160), due: s(i.due).slice(0, 60) })) }));
   const pb = ((b.pb ?? []) as Row[]).slice(0, 60).map((x) => ({ t: s(x.t).slice(0, 80), who: s(x.who).slice(0, 80), when: s(x.when).slice(0, 80) }));
   const md = await sql`select data from ama_os.cache where key = ${"myday_" + first}`, M = (md[0]?.data ?? {}) as Row;
@@ -92,11 +105,12 @@ export async function coach(me: { name: string; first: string; email: string; ro
   const [weeks, oneOnOnes, card] = await Promise.all([lastWeeks(me.email).catch(() => ({ none: true })), reviews(me.email).catch(() => []),
     kpiCard(first).then((x) => (x && x.cards[0] ? { role: x.cards[0].role, hit: x.cards[0].hit, of: x.cards[0].of, rows: x.cards[0].rows.map((r) => ({ m: r.m, thisWeek: r.now, target: r.target })) } : null)).catch(() => null)]); // 14 Dec 2026: the weekly scorecard
   const user = JSON.stringify({ person: { first: me.first, systemRole: me.role, hubRole: me.hub_role ?? "" }, now: new Date().toLocaleString("en-AU", { timeZone: TZ, weekday: "long", hour: "numeric", minute: "2-digit" }),
-    workList: work, today, last4Weeks: weeks, scorecardThisWeek: card, oneOnOnes, playbook: pb });
+    workList: work, today, last4Weeks: weeks, scorecardThisWeek: card, oneOnOnes, playbook: pb,
+    alreadyDoneToday: [...done0, ...((C0.items ?? []) as Row[]).filter((x) => done0.includes(s(x.key) || s(x.title))).map((x) => s(x.title))].slice(0, 30) });
   const j = jsonIn(await ai(SYSTEM, user).catch(() => "")); if (!j || !Array.isArray(j.items)) return { ok: false, error: "The coach couldn't work it out just now. Try Refresh." };
   const refs = new Set(work.flatMap((g) => g.items.map((i) => i.ref))), keyOf: Record<string, string> = {};
   work.forEach((g) => g.items.forEach((i) => { keyOf[i.ref] = i.stage + "|" + i.who; })); // 15 Dec 2026: a kept plan finds its item by what it is, not where it was in the list
-  const out = { sig, focus: s(j.focus).slice(0, 240), grow: s(j.grow).slice(0, 300), at: Date.now(),
+  const out = { sig, done: done0, focus: s(j.focus).slice(0, 240), grow: s(j.grow).slice(0, 300), at: Date.now(),
     items: (j.items as Row[]).slice(0, 5).map((x) => ({ ref: refs.has(s(x.ref)) ? s(x.ref) : "", key: refs.has(s(x.ref)) ? keyOf[s(x.ref)] : "", title: s(x.title).slice(0, 90), why: s(x.why).slice(0, 240) })).filter((x) => x.title) };
   await sql`insert into ama_os.cache (key, data, at) values (${ck}, ${sql.json(out as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`;
   return { ok: true, ...out };
