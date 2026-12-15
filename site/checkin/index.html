@@ -234,7 +234,7 @@
   }
   async function refresh() {
     if (!device) return;
-    try { const r = await call({ act: 'state' }); if (!r.ok) return; st = r; r.ymd = ymdHere(); localStorage.setItem(SK, JSON.stringify(r)); showState(); keepNames();
+    try { const r = await call({ act: 'state' }); if (!r.ok) return; st = r; fkSet(r.fk); r.ymd = ymdHere(); localStorage.setItem(SK, JSON.stringify(r)); showState(); keepNames();
     } catch (e) { if (e instanceof TypeError) setOnline(false); }
   }
   function showState() { const r = st; if (!r) return;
@@ -779,8 +779,67 @@
   setInterval(flush, 20000); window.addEventListener('online', flush); window.addEventListener('offline', () => setOnline(false));
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { refresh(); flush(); } });
   try { if (navigator.wakeLock) { const lock = () => navigator.wakeLock.request('screen').catch(() => {}); lock(); document.addEventListener('visibilitychange', () => { if (!document.hidden) lock(); }); } } catch (e) {}
+  /* ---------- FreeKiosk (15 Dec 2026, Tate: "control it via FreeKiosk") ----------
+     On the tablets this page is FreeKiosk's main page and the Toolkit's TV page is its screensaver. The Toolkit decides FreeKiosk's
+     main page (its TV editor: Home page "Class check-in (AMA OS)"), so this page never changes it. Every 30 s it tells AMA OS the
+     battery and the device's name (from FreeKiosk's REST API on the tablet itself) and picks up a command sent from Check-in tablets:
+     reload this page, show the tablet's name, or close the screensaver. FreeKiosk is only asked inside an Android app (so a
+     computer's browser never asks about local network access); ?fk=1 / ?fk=0 on the link turns that on or off for this device. */
+  const APPV = '20261215';
+  const fkQ = new URLSearchParams(location.search).get('fk'); if (fkQ === '1' || fkQ === '0') localStorage.setItem('amaCkFk', fkQ);
+  const fkHere = () => localStorage.getItem('amaCkFk') === '1' || (localStorage.getItem('amaCkFk') !== '0' && /; wv\)|FreeKiosk/i.test(navigator.userAgent || ''));
+  let fk = null, fkName = '', fkLast = null, fkAt = 0;
+  function fkSet(x) { if (!x) return; if (!fk || fk.key !== x.key || fk.port !== x.port) { fk = x; if (fkLast && !fkLast.fk) fkAt = 0; } }   // new port or key: ask FreeKiosk again now
+  const fkUrl = (p) => 'http://127.0.0.1:' + ((fk && fk.port) || 8080) + p;
+  async function fkFetch(p, post) {
+    const h = {}; if (fk && fk.key) h['X-Api-Key'] = fk.key; if (post) h['Content-Type'] = 'application/json';
+    const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 4000);
+    try { const r = await fetch(fkUrl(p), { method: post ? 'POST' : 'GET', mode: 'cors', headers: h, body: post ? '{}' : undefined, signal: ac.signal });
+      if (!r.ok) throw new Error(r.status === 401 || r.status === 403 ? 'FreeKiosk said the API key is wrong' : 'FreeKiosk replied ' + r.status); return await r.text();
+    } catch (e) { throw new Error(e && e.name === 'AbortError' ? 'FreeKiosk didn’t answer' : (e && e.message) || String(e)); } finally { clearTimeout(tm); }
+  }
+  async function readKiosk() {
+    const k = { app: APPV };
+    if (fkHere() && Date.now() - fkAt > 55000) {   // FreeKiosk once a minute
+      fkAt = Date.now(); fkLast = {};
+      try { const j = JSON.parse(await fkFetch('/api/battery')); let d = (j && (j.data || j)) || {}; if (d.battery) d = d.battery;
+        if (d.level != null) { fkLast.battery = Number(d.level); fkLast.charging = !!(d.charging != null ? d.charging : d.isCharging); } fkLast.fk = true;
+      } catch (e) { fkLast.fkErr = e.message; }
+      if (fkLast.fk && !fkName) for (const p of ['/api/info', '/api/device', '/api/status']) {
+        try { const j = JSON.parse(await fkFetch(p)), d = (j && (j.data || j)) || {};
+          const n = d.deviceName || d.device_name || d.name || d.hostname || (d.manufacturer && d.model ? d.manufacturer + ' ' + d.model : d.model) || '';
+          if (n) { fkName = String(n).slice(0, 60); break; } } catch (e) { /* try the next */ }
+      }
+    }
+    Object.assign(k, fkLast || {}); if (fkName) k.device = fkName;
+    if (k.battery == null && navigator.getBattery) { try { const b = await navigator.getBattery(); k.battery = Math.round(b.level * 100); k.charging = b.charging; } catch (e) { /* not offered */ } }
+    return k;
+  }
+  function showName() {
+    let el = $('identBox'); if (!el) { el = document.createElement('div'); el.id = 'identBox'; document.body.appendChild(el);
+      el.style.cssText = 'position:fixed;inset:0;z-index:100000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2vh;background:rgba(0,0,0,.9);color:#fff;text-align:center;padding:20px';
+      el.onclick = () => el.remove(); }
+    el.innerHTML = '<div style="font-size:min(18vw,22vh);font-weight:800;line-height:1">' + esc((st && st.name) || 'Tablet') + '</div><div style="font-size:min(5vw,5vh)">' + esc((st && st.school) || '') + '</div><div style="font-size:16px;opacity:.7">Tap to close</div>';
+    clearTimeout(showName.t); showName.t = setTimeout(() => el.remove(), 30000);
+  }
+  async function beat() {
+    if (!device || !online) return;
+    try {
+      const done = localStorage.getItem('amaCkCmdDone') || '';
+      const r = await call({ act: 'beat', kiosk: await readKiosk(), done });
+      if (!r.ok) return; fkSet(r.fk);
+      const c = r.cmd; if (!c || !c.id || c.id === done) return;
+      localStorage.setItem('amaCkCmdDone', c.id);   // done before it runs, so a reload never repeats it
+      if (c.do === 'reload') { setTimeout(() => location.reload(), 300); return; }
+      if (c.do === 'name') showName();
+      if (c.do === 'wake' && fkHere()) fkFetch('/api/wake', true).catch(() => {});
+      setTimeout(beat, 1500);   // tell AMA OS it's done
+    } catch (e) { /* the next one */ }
+  }
+  setInterval(beat, 30000); setTimeout(beat, 4000);
+
   setOnline(online);
-  try { st = JSON.parse(localStorage.getItem(SK) || 'null'); } catch (e) {}
+  try { st = JSON.parse(localStorage.getItem(SK) || 'null'); fkSet(st && st.fk); } catch (e) {}
   if (!device) pairView(); else { start(); showState(); refresh(); flush(); }
 })();
 </script>

@@ -1869,6 +1869,19 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
        set each school's staff PIN, today's sign-ins. EFC booking stays off (practice mode) until an admin switches it on after Mark's OK. */
     var CKA = { code: null };
     function ckApi(b) { return api('amaos-checkin', b).catch(function () { return { ok: false, error: 'No answer just now.' }; }); }
+    // 15 Dec 2026 (Tate: "control it via FreeKiosk"): what the tablet last reported (battery, FreeKiosk's device name) and the command waiting for it
+    function ckKiosk(d) { var k = d.kiosk || {}, fresh = k.at && Date.now() - new Date(k.at).getTime() < 10 * 60000, bits = [];
+      if (!k.at) return '';
+      if (k.battery != null) bits.push('<span class="cka-tag' + (k.battery <= 20 && !k.charging ? ' bad' : '') + '">Battery ' + k.battery + '%' + (k.charging ? ', charging' : '') + '</span>');
+      bits.push(k.fk ? '<span class="cka-tag ok">FreeKiosk' + (k.device ? ': ' + esc(k.device) : '') + '</span>' : '<span class="cka-tag" title="' + esc(k.fkErr || 'Not in FreeKiosk, or its REST API is off') + '">Not in FreeKiosk</span>');
+      var c = d.cmd; if (c && c.at && Date.now() - new Date(c.at).getTime() < 15 * 60000) bits.push('<span class="cka-tag">Waiting: ' + esc({ reload: 'Reload', name: 'Show name', wake: 'Wake' }[c.do] || c.do) + '</span>');
+      return '<div class="cka-meta" style="margin-top:6px' + (fresh ? '' : ';opacity:.6') + '">' + bits.join('') + '</div>' + (k.fkErr && /key/i.test(k.fkErr) ? '<p class="tsum" style="margin:4px 0 0;color:var(--bad,#b42318)">' + esc(k.fkErr) + '</p>' : ''); }
+    function ckFkBox(fk) {
+      return '<div class="box" style="margin-top:14px"><b>FreeKiosk</b><p class="tsum" style="margin:6px 0 10px">The tablets run FreeKiosk. The AMA Toolkit’s TV page is its screensaver and picks its main page, so the Toolkit stays in charge of what FreeKiosk opens. To put a tablet on this check-in: in the Toolkit (TV, Tablets), tap the tablet’s <b>Home page</b> and pick <b>Class check-in (AMA OS)</b>. The first time, connect it here with a code or QR; after that it stays connected.</p>' +
+        '<p class="tsum" style="margin:0 0 10px">AMA OS only reads FreeKiosk (battery and the tablet’s name) and can reload the check-in page, show the tablet’s name or close the screensaver. Use the same REST API port and key as the Toolkit’s TV Settings (in FreeKiosk: Settings, REST API on).</p>' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><label class="tsum">Port <input id="ckFkPort" type="number" min="1" max="65535" value="' + esc(fk.port || 8080) + '" style="width:90px"></label>' +
+        '<label class="tsum">API key <input id="ckFkKey" type="password" autocomplete="off" placeholder="' + (fk.keySet ? 'Saved (type to change)' : 'Not set') + '" style="width:220px"></label>' +
+        '<button type="button" class="chip" id="ckFkSave">Save</button>' + (fk.keySet ? '<button type="button" class="chip" id="ckFkClear">Remove key</button>' : '') + '</div></div>'; }
     /* 9 Dec 2026 (Tate): Replacements. Pick the shift that needs covering, pick a type of teacher (Little Dragons, Outside, Admin):
        everyone of that type shows, ticked (not anyone already working then or on leave). Untick anyone already asked, then offer the
        shift in Deputy: they get a notification in the Deputy app and the first to accept gets it. Teachers' types are set at the bottom. */
@@ -2061,11 +2074,11 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
       // ---- Tablets
       var tabIc = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="4" y="2.5" width="16" height="19" rx="2.5"/><path d="M11 18h2"/></svg>',
         phIc = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M11 18h2"/></svg>';
-      h += pane('tabs', !D.length ? '<p class="tsum">No tablets connected yet. Connect one from Overview.</p>' : '<div class="cka-grid">' + D.map(function (d) { var dbl = /^Double class:/.test(d.name || ''), on = live(d);
+      h += pane('tabs', (!D.length ? '<p class="tsum">No tablets connected yet. Connect one from Overview.</p>' : '<div class="cka-grid">' + D.map(function (d) { var dbl = /^Double class:/.test(d.name || ''), on = live(d);
         return '<div class="box"><div class="cka-dev"><span class="cka-ic">' + (dbl ? phIc : tabIc) + '</span><div style="flex:1;min-width:0"><b>' + esc(dbl ? String(d.name).replace(/^Double class:\s*/, '') : d.name || 'Tablet') + '</b>' +
           '<div class="cka-meta"><span class="cka-tag">' + esc(d.school) + '</span>' + (dbl ? '<span class="cka-tag">Double class page</span>' : '') + '</div>' +
-          '<p class="tsum" style="margin:6px 0 0"><span class="cka-dot' + (on ? ' on' : '') + '"></span>' + (on ? 'Online' : 'Last used ' + esc(ago(d.last_seen))) + '<br>Connected by ' + esc(d.created_by || '?') + ', ' + esc(when(d.created_at)) + '</p></div></div>' +
-          '<div class="chips"><button type="button" class="chip" data-ckren="' + esc(d.id) + '">Rename</button><button type="button" class="chip" data-ckrev="' + esc(d.id) + '">Disconnect</button></div></div>'; }).join('') + '</div>');
+          '<p class="tsum" style="margin:6px 0 0"><span class="cka-dot' + (on ? ' on' : '') + '"></span>' + (on ? 'Online' : 'Last used ' + esc(ago(d.last_seen))) + '<br>Connected by ' + esc(d.created_by || '?') + ', ' + esc(when(d.created_at)) + '</p>' + (dbl ? '' : ckKiosk(d)) + '</div></div>' +
+          '<div class="chips">' + (dbl ? '' : '<button type="button" class="chip" data-ckcmd="reload" data-id="' + esc(d.id) + '">Reload</button><button type="button" class="chip" data-ckcmd="name" data-id="' + esc(d.id) + '">Show name</button>' + (d.kiosk && d.kiosk.fk ? '<button type="button" class="chip" data-ckcmd="wake" data-id="' + esc(d.id) + '">Wake</button>' : '')) + '<button type="button" class="chip" data-ckren="' + esc(d.id) + '">Rename</button><button type="button" class="chip" data-ckrev="' + esc(d.id) + '">Disconnect</button></div></div>'; }).join('') + '</div>') + ckFkBox(j.fk || {}));
 
       // ---- Today's sign-ins
       h += pane('ins', !R.length ? '<p class="tsum">No sign-ins yet today.</p>' : '<div class="box cka-list">' + R.map(function (r) {
@@ -2129,6 +2142,10 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
         ckApi({ act: 'efc', school: sc, on: on }).then(function (r) { after(r); }); }; });
       Array.prototype.forEach.call(el.querySelectorAll('[data-ckren]'), function (b) { b.onclick = function () { var n = prompt('New name for this tablet'); if (n == null) return; ckApi({ act: 'rename', id: b.dataset.ckren, name: n }).then(function (r) { after(r); }); }; });
       Array.prototype.forEach.call(el.querySelectorAll('[data-ckrev]'), function (b) { b.onclick = function () { if (!confirm('Disconnect this tablet? It will need a new code to connect again.')) return; ckApi({ act: 'revoke', id: b.dataset.ckrev }).then(function (r) { after(r, 'Disconnected.'); }); }; });
+      Array.prototype.forEach.call(el.querySelectorAll('[data-ckcmd]'), function (b) { b.onclick = function () { b.disabled = true;
+        ckApi({ act: 'ckcmd', id: b.dataset.id, do: b.dataset.ckcmd }).then(function (r) { after(r, b.textContent + ' sent. The tablet picks it up within 30 seconds.'); }); }; });
+      if ($('ckFkSave')) $('ckFkSave').onclick = function () { ckApi({ act: 'fkset', port: $('ckFkPort').value, key: $('ckFkKey').value }).then(function (r) { after(r, 'FreeKiosk settings saved. The tablets use them within a minute.'); }); };
+      if ($('ckFkClear')) $('ckFkClear').onclick = function () { if (!confirm('Remove the FreeKiosk API key from AMA OS?')) return; ckApi({ act: 'fkset', port: $('ckFkPort').value, clear: true }).then(function (r) { after(r, 'Key removed.'); }); };
       var CKAPP = null;
       var saveRules = function (extra, okText) { var r = {}; ['closeAfter', 'staffMinutes', 'clearAfter', 'idleAfter', 'offlineHours'].forEach(function (k) { var i = $('ckr_' + k); r[k] = i ? i.value : RU[k]; });
         r.offlineNames = $('ckr_offlineNames').checked; r.newHere = $('ckr_newHere').checked; r.clockAll = $('ckr_clockAll').checked; r.clockApp = CKAPP || RU.clockApp || 'deputy'; r.ldPush = !!($('ckr_ldPush') && $('ckr_ldPush').checked); r.promoIn = $('ckr_promoIn').checked; r.classes = extra || RU.classes || {};
@@ -2146,7 +2163,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
       Array.prototype.forEach.call(el.querySelectorAll('[data-ckrm]'), function (b) { b.onclick = function () { if (!confirm('Take this sign-in out?')) return; ckApi({ act: 'remove', id: b.dataset.ckrm }).then(function (r) { after(r); }); }; });
       // 13 Dec 2026 (Tate): setting tablets up (codes, disconnect, staff PIN, rules, classes) needs "Set up check-in tablets" (ckboss)
       if (!perm('ckboss')) { ['ckCode', 'ckPin', 'ckRules', 'ckCn', 'ckClsSave', 'ckQrGo'].forEach(function (id) { var x = $(id), bx = x && x.closest('.box'); if (bx) bx.remove(); });
-        Array.prototype.forEach.call(el.querySelectorAll('[data-ckren],[data-ckrev]'), function (b) { b.remove(); });
+        Array.prototype.forEach.call(el.querySelectorAll('[data-ckren],[data-ckrev],[data-ckcmd]'), function (b) { b.remove(); }); var fkb = $('ckFkSave'); if (fkb) fkb.closest('.box').remove();
         var stb = el.querySelector('[data-cktab="set"]'); if (stb) stb.remove(); if (CKA.tab === 'set') { CKA.tab = 'home'; var hb = el.querySelector('[data-cktab="home"]'), hp = el.querySelector('[data-ckpane="home"]'); if (hb) hb.classList.add('on'); if (hp) hp.classList.add('on'); }
         var nt = document.createElement('p'); nt.className = 'tsum'; nt.textContent = 'Connecting tablets, the staff PIN and tablet rules are for managers (Set up check-in tablets in Staff access).'; el.insertBefore(nt, el.children[2] || null); }
     }

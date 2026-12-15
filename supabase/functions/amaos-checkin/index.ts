@@ -171,10 +171,12 @@ async function retire(old: unknown, by: string) {
   const t = s(old); if (t.length < 20) return;
   await sql`update ama_os.checkin_devices set revoked_at = now(), revoked_by = ${by} where token_hash = ${await sha256(t)} and revoked_at is null`;
 }
+// 15 Dec 2026: FreeKiosk's REST API on each tablet (http://127.0.0.1:port, X-Api-Key), the same port and key as the Toolkit's TV Settings
+function fkOf(x: unknown) { const k = (x && typeof x === "object" ? x : {}) as Row; return { port: between(k.port, 1, 65535, 8080), key: s(k.key).slice(0, 200) }; }
 async function settingsOf(school: string) {
   // one staff PIN for every school (kept on the row for school '*'); EFC booking is still switched on school by school
-  const r = await sql`select school, efc_on, staff_pin_hash, rules from ama_os.checkin_settings where school in (${school}, '*')`, all = r.find((x) => x.school === "*");
-  return { efcOn: !!r.find((x) => x.school === school)?.efc_on, pinHash: s(all?.staff_pin_hash), rules: cleanRules(all?.rules) };
+  const r = await sql`select school, efc_on, staff_pin_hash, rules, kiosk from ama_os.checkin_settings where school in (${school}, '*')`, all = r.find((x) => x.school === "*");
+  return { efcOn: !!r.find((x) => x.school === school)?.efc_on, pinHash: s(all?.staff_pin_hash), rules: cleanRules(all?.rules), fk: fkOf(all?.kiosk) };
 }
 /** A staff PIN typed on a tablet. 5 wrong tries lock that tablet's PIN pad for 5 minutes. */
 async function pinOk(dev: { id: string; school: string }, pin: string) {
@@ -278,7 +280,7 @@ Deno.serve(async (req) => {
       return json(await linkTablet(s(b.nonce), b.school, b.name, s(j.name), "PIN"));
     }
     // ---------- the tablet ----------
-    if (["state", "search", "student", "signin", "staff", "remove", "roster", "photos", "undo", "names", "lead", "photo", "clock", "clocklist", "clockfor", "clockfind", "clockres", "setschool", "lddouble", "dblpushkey", "dblpush", "dblpushoff"].includes(act)) {
+    if (["state", "search", "student", "signin", "staff", "remove", "roster", "photos", "undo", "names", "lead", "photo", "clock", "clocklist", "clockfor", "clockfind", "clockres", "setschool", "lddouble", "dblpushkey", "dblpush", "dblpushoff", "beat"].includes(act)) {
       const dev = await deviceOf(s(b.device));
       if (!dev) return json({ ok: false, unpaired: true, error: "This tablet isn't connected. Ask a staff member for a code." }, 401);
       if (act === "bye") { // the tablet or the double class page disconnected itself
@@ -290,6 +292,17 @@ Deno.serve(async (req) => {
       if (act === "dblpush") return json(await saveDblSub(dev, SCHOOLS.find((x) => x === s(b.school)) ?? dev.school, (b.sub ?? {}) as { endpoint?: string; keys?: { p256dh?: string; auth?: string } }));
       if (act === "dblpushoff") return json(await dropDblSub(dev, s(b.endpoint)));
       const st = await settingsOf(dev.school);
+      if (act === "beat") { // 15 Dec 2026 (Tate): every 30 s the tablet says what FreeKiosk reports (battery, its name) and picks up a waiting command
+        const k = (b.kiosk ?? {}) as Row, lv = Number(k.battery);
+        const rep = { battery: k.battery != null && isFinite(lv) ? Math.round(Math.max(0, Math.min(100, lv))) : null,
+          charging: typeof k.charging === "boolean" ? k.charging : null, device: s(k.device).replace(/[\u0000-\u001f<>]/g, "").slice(0, 60), fk: !!k.fk, fkErr: s(k.fkErr).replace(/[\u0000-\u001f<>]/g, "").slice(0, 80),
+          app: s(k.app).slice(0, 20), at: new Date().toISOString() };
+        const done = s(b.done);
+        const r = await sql`update ama_os.checkin_devices set kiosk = ${sql.json(rep as never)}, cmd = case when ${done} <> '' and cmd->>'id' = ${done} then null else cmd end, last_seen = now()
+          where id = ${dev.id} returning cmd`;
+        const cmd = r[0]?.cmd as Row | null;
+        return json({ ok: true, cmd: cmd && Date.now() - new Date(s(cmd.at)).getTime() < 15 * 60000 ? cmd : null, fk: st.fk });
+      }
       if (act === "lddouble") { // 13 Dec 2026 (Tate): Little Dragons double classes today at a school: who is staying and who is going home
         const school = SCHOOLS.find((x) => x === s(b.school)) ?? dev.school, day = await dayAt(school, !!b.fresh), byId = new Map((await members()).map((m) => [s(m["Member ID"]), s(m["Student"])]));
         const isLd = (n: unknown) => /little dragons?/i.test(s(n)) && !/grading/i.test(s(n)), nm = (id: string) => byId.get(id) || "Someone (in EFC)";
@@ -303,7 +316,7 @@ Deno.serve(async (req) => {
       }
       if (act === "state") {
         const day = await dayAt(dev.school, !!b.fresh), now = minsNow(), sc = await starsCfg();
-        return json({ ok: true, starsOn: sc.on, board: sc.on && sc.game.board ? await weekBoard(dev.school) : null, school: dev.school, name: dev.name, efcOn: st.efcOn, pin: !!st.pinHash, now, error: day.error,
+        return json({ ok: true, fk: st.fk, starsOn: sc.on, board: sc.on && sc.game.board ? await weekBoard(dev.school) : null, school: dev.school, name: dev.name, efcOn: st.efcOn, pin: !!st.pinHash, now, error: day.error,
           rules: { ...st.rules, classes: undefined }, classes: day.classes.filter((x) => mins(s(x.end || x.start)) + 5 > now).map((x) => { const w = winOf(x, st.rules), kind = kindOf(x.name, st.rules); return { id: x.id, name: x.name, start: x.start, end: x.end, kind, grading: kind !== "open", opens: w.opens, closes: w.closes, open: now >= w.opens && now <= w.closes, on: now >= mins(s(x.start)) && now < mins(s(x.end || x.start)) }; }) });
       }
       if (act === "search") { // names only show after 2 letters, and only up to 12, so no one can scroll the member list
@@ -476,17 +489,18 @@ Deno.serve(async (req) => {
     if (act === "admin") {
       const ymd = ymdNow();
       const [devices, sets, counts, recent, leads] = await Promise.all([
-        sql`select id, school, name, created_by, created_at, last_seen from ama_os.checkin_devices where revoked_at is null order by school, name`,
-        sql`select school, efc_on, staff_pin_hash is not null as pin, rules, updated_by, updated_at from ama_os.checkin_settings`,
+        sql`select id, school, name, created_by, created_at, last_seen, kiosk, cmd from ama_os.checkin_devices where revoked_at is null order by school, name`,
+        sql`select school, efc_on, staff_pin_hash is not null as pin, rules, kiosk, updated_by, updated_at from ama_os.checkin_settings`,
         sql`select school, count(*)::int as n, count(*) filter (where efc_ok = false)::int as efc_failed from ama_os.checkin_signins where ymd = ${ymd} and removed_at is null group by school`,
         sql`select id, school, class_name, class_start, student, at, by_staff, efc_ok, efc_result from ama_os.checkin_signins where ymd = ${ymd} and removed_at is null order by at desc limit 200`,
         sql`select id, at, school, child, parent, mobile, age, done_at, done_by from ama_os.checkin_leads where done_at is null or done_at > now() - interval '7 days' order by done_at nulls first, at desc limit 100`]);
       const writable = Object.fromEntries(await Promise.all(SCHOOLS.map(async (x) => [x, await efcCanWrite(x)])));
       const all = sets.find((x) => x.school === "*");
-      return json({ ok: true, schools: SCHOOLS, devices, settings: sets.map((x) => ({ ...x, rules: undefined })), counts, recent, leads, writable, canEfc: can(me, "admin"), rules: cleanRules(all?.rules), defaults: RULES_DEF });
+      const fk = fkOf(all?.kiosk);
+      return json({ ok: true, schools: SCHOOLS, devices, fk: { port: fk.port, keySet: !!fk.key }, settings: sets.map((x) => ({ ...x, rules: undefined, kiosk: undefined })), counts, recent, leads, writable, canEfc: can(me, "admin"), rules: cleanRules(all?.rules), defaults: RULES_DEF });
     }
     // 13 Dec 2026 (Tate): setting tablets up needs "Set up check-in tablets" (ckboss); seeing them, leads and taking out a sign-in only the screen
-    if (["code", "revoke", "rename", "pin", "rules", "qrlink"].includes(act) && !can(me, "ckboss")) return json({ ok: false, error: "Setting up check-in tablets isn't switched on for you. Ask Mark (Staff access: Set up check-in tablets)." }, 403);
+    if (["code", "revoke", "rename", "pin", "rules", "qrlink", "ckcmd", "fkset"].includes(act) && !can(me, "ckboss")) return json({ ok: false, error: "Setting up check-in tablets isn't switched on for you. Ask Mark (Staff access: Set up check-in tablets)." }, 403);
     if (act === "qrlink") { // 13 Dec 2026 (Tate): a manager signed in to AMA OS scanned a tablet's QR
       return json(await linkTablet(s(b.nonce), b.school, b.name, me.name, "AMA OS"));
     }
@@ -502,6 +516,21 @@ Deno.serve(async (req) => {
       const r = await sql`update ama_os.checkin_devices set revoked_at = now(), revoked_by = ${me.name} where id = ${s(b.id)} and revoked_at is null returning school, name`;
       if (r.length) await audit("check-in tablet disconnected", { id: s(b.id), school: r[0].school, name: r[0].name });
       return json({ ok: !!r.length });
+    }
+    if (act === "ckcmd") { // 15 Dec 2026 (Tate): reload a tablet's check-in page, show its name on it, or close FreeKiosk's screensaver
+      const what = ["reload", "name", "wake"].find((x) => x === s(b.do)); if (!what) return json({ ok: false, error: "Pick what to send." });
+      const cmd = { id: newToken(8), do: what, by: me.name, at: new Date().toISOString() };
+      const r = await sql`update ama_os.checkin_devices set cmd = ${sql.json(cmd as never)} where id = ${s(b.id)} and revoked_at is null returning school, name`;
+      if (r.length) await audit("check-in tablet command", { id: s(b.id), school: r[0].school, name: r[0].name, do: what });
+      return json({ ok: !!r.length, error: r.length ? undefined : "That tablet isn't connected any more." });
+    }
+    if (act === "fkset") { // FreeKiosk REST API port and key (a blank key keeps the one saved; clear: true removes it)
+      const was = fkOf((await sql`select kiosk from ama_os.checkin_settings where school = '*'`)[0]?.kiosk);
+      const key = b.clear ? "" : s(b.key).trim() || was.key, fk = { port: between(b.port, 1, 65535, 8080), key: key.slice(0, 200) };
+      await sql`insert into ama_os.checkin_settings (school, kiosk, updated_by, updated_at) values ('*', ${sql.json(fk as never)}, ${me.name}, now())
+        on conflict (school) do update set kiosk = excluded.kiosk, updated_by = excluded.updated_by, updated_at = now()`;
+      await audit("check-in FreeKiosk settings saved", { port: fk.port, key: fk.key ? "set" : "none" });
+      return json({ ok: true, fk: { port: fk.port, keySet: !!fk.key } });
     }
     if (act === "rename") {
       const r = await sql`update ama_os.checkin_devices set name = ${s(b.name).trim().slice(0, 40)} where id = ${s(b.id)} and revoked_at is null returning id`;
