@@ -30,9 +30,16 @@ const jsonIn = (t: string) => { const m = t.match(/\{[\s\S]*\}/); try { return m
 async function lastWeeks(email: string) {
   const k = "coachrev_" + email + "_" + ymdOf(Date.now()), c = await sql`select data from ama_os.cache where key = ${k}`; if (c.length) return c[0].data as Row;
   // 15 Dec 2026: building the 4-week numbers is heavy, so it is done in the background and used from the next refresh (the coach runs without it now)
-  const job = lastWeeksBuild(email, k).catch(() => null), rt = (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime;
-  if (rt) { rt.waitUntil(job); return { none: true, building: true }; }
-  return await job;
+  await sql`insert into ama_os.cache (key, data, at) values ('coachrev_want', ${sql.json([email] as never)}, now()) on conflict (key) do update set data = (select coalesce(jsonb_agg(distinct v), '[]'::jsonb) from jsonb_array_elements(ama_os.cache.data || excluded.data) v), at = now()`.catch(() => {});
+  return { none: true, building: true };
+}
+/** From the scheduled refresh: build the 4-week numbers for up to n people who opened My Day. */
+export async function coachPrep(n = 2) {
+  const w = await sql`select data from ama_os.cache where key = 'coachrev_want'`, want = ((w[0]?.data ?? []) as unknown[]).map(String);
+  const done: string[] = [];
+  for (const email of want.slice(0, n)) { const k = "coachrev_" + email + "_" + ymdOf(Date.now()); await lastWeeksBuild(email, k).catch(() => null); done.push(email); }
+  if (done.length) await sql`update ama_os.cache set data = ${sql.json(want.filter((x) => !done.includes(x)) as never)} where key = 'coachrev_want'`;
+  return done.length;
 }
 async function lastWeeksBuild(email: string, k: string) {
   const { staffReview } = await import("./review.ts"), to = ymdOf(Date.now()), from = ymdOf(Date.now() - 28 * 864e5);
@@ -64,9 +71,7 @@ Reply with JSON only: {"focus": "<one sentence on what today is about>", "items"
  *  background, and kept; the coach only reads the kept copy. */
 async function kpiCard(first: string): Promise<{ cards: { role: string; hit: number; of: number; rows: { m: string; now: number; target: number }[] }[] } | null> {
   const c = await sql`select data, at from ama_os.cache where key = 'kpiboard_all'`, age = c.length ? Date.now() - new Date(String(c[0].at)).getTime() : Infinity;
-  if (age > 30 * 60000) { const job = import("./kpi.ts").then((K) => K.kpiBoard()).then((x) => sql`insert into ama_os.cache (key, data, at) values ('kpiboard_all', ${sql.json(x as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`).catch(() => null);
-    const rt = (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime; if (rt) rt.waitUntil(job); else await job; }
-  if (!c.length) return null;
+  void age; if (!c.length) return null; // built by the scheduled refresh only
   const all = c[0].data as { cards?: { name: string }[] };
   return { cards: ((all.cards ?? []) as never[]).filter((x: { name: string }) => String(x.name).toLowerCase() === first) } as never;
 }
