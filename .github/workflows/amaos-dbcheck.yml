@@ -58,7 +58,7 @@ jobs:
             echo "== Slow requests, last 2 hours =="
             psql -c "select to_char(at at time zone 'Australia/Sydney','HH24:MI:SS') t, tag, ms, who from ama_os.slow_log where at > now() - interval '2 hours' order by at desc limit 80" || true
             psql -c "select tag, count(*) n, round(avg(ms)) avg_ms, max(ms) max_ms from ama_os.slow_log where at > now() - interval '24 hours' group by tag order by sum(ms) desc limit 25" || true
-            psql -c "select key, at, left(data::text,200) from ama_os.cache where key in ('timer_beat','watchdog','kpiboard_all','coachrev_want','mdwarm','bbcspecver') or key like 'bbcg:%' order by at desc limit 12" || true
+            psql -c "select key, at, left(data::text,200) from ama_os.cache where key in ('timer_beat','watchdog','kpiboard_all','coachrev_want','mdwarm','bbcspecver','upc_took') or key like 'bbcg:%' order by at desc limit 12" || true
           fi
           echo "== Busy database sessions =="
           psql -c "select pid, state, wait_event_type, wait_event, now()-query_start as running, left(query,120) q from pg_stat_activity where state <> 'idle' and pid <> pg_backend_pid() order by query_start" || true
