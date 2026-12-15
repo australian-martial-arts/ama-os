@@ -37,3 +37,13 @@ LDG.tab, 'Camp roster', 'Camp roster log', EVCAL.tab, EVT.cgd.ev, EVT.cgd.pp, EP
 
 Nothing else to do. Within an hour AMA OS's check runs, sees the tabs are fresh, compares with the hub, and switches each screen over
 only if it matches. Results: AMA OS db check workflow with `w3=1` (paths only, no family details).
+
+## 4. Grading numbers (not saved yet: Google asked to re-verify the account)
+
+In `amaosHoldsPush`, inside `if (slow) { ... }`, after the privates line, add one line. Saving is enough (timers run the saved code):
+
+```js
+    try { amaosPushRows_('GNUMS read', [{ key: 'gn', data: gnRead_() }]); } catch (e) { Logger.log('push gnums: ' + e); } // 15 Dec 2026: grading numbers sheet for AMA OS
+```
+
+AMA OS's own Grading numbers screen waits for this row ("GNUMS read") and goes live once it matches the hub.
