@@ -440,7 +440,7 @@ async function refresh(what: string, school: string) {
     const added: string[] = [], skipped: string[] = []; let ord = 900;
     for (const id of ids) {
       const m = await G.g("/drafts/" + id + "?format=full").catch(() => null); const msg = (m?.message ?? {}) as Record<string, unknown>;
-      const sub = G.hdr(msg, "Subject"); if (G.hdr(msg, "To") || G.hdr(msg, "In-Reply-To") || /^(re|fw|fwd):/i.test(sub)) continue;
+      if (!msg.payload) continue; const sub = G.hdr(msg, "Subject"); if (G.hdr(msg, "To") || G.hdr(msg, "In-Reply-To") || /^(re|fw|fwd):/i.test(sub)) continue;
       const o = { text: "", html: "", files: [] as Record<string, unknown>[] }; G.parts(msg.payload as Record<string, unknown>, o);
       const body = (o.html ? toText(o.html) : o.text).trim(), key = "g" + id;
       if (body.length < 40) { skipped.push((sub || "(no subject)").slice(0, 40) + ": empty or attachment only"); continue; }
