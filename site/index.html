@@ -4247,7 +4247,14 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
     }
     /* My Day (preview on Mark's login): the hub's own "Your work today" list, ticks saved by the hub. */
     var HUBMAP = { '#sales': 'sec:sales', '#marketing': 'sec:marketing', '#retention': 'sec:retention', '#camp': 'camp', '#stock': 'stock', '#parties': 'parties', '#attendance': 'liveatt', '#referrals': 'referrals', '#absvideo': 'absvideo', '#stars': 'stars', '#failpay': 'failpay', '#hubreq': 'hubreq', '#shifts': 'shifts', '#book': 'book', '#cxlist': 'requests', '#holds': 'list:holds', '#cancels': 'list:cancels', '#close': 'list:close', '#absent': 'list:absent', '#newmembers': 'list:newmembers', '#trials': 'list:followup', '#check': 'checkday', '#grading': 'list:grading', '#promos': 'list:promos' };
-    function openHref(u) { u = String(u || ''); if (!u) return; if (/^https?:/.test(u)) { window.open(u, '_blank', 'noopener'); return; } var k = u.split('?')[0]; if (HUBMAP[k]) return go(HUBMAP[k]); window.open(HUB_URL + u, '_blank', 'noopener'); }
+    // 15 Dec 2026 (Mark: Bianca's priorities sent her to the hub): every My Day link opens its AMA OS screen; the hub only for something AMA OS doesn't have
+    Object.assign(HUBMAP, { '#holdlist': 'list:holds', '#newmem': 'list:newmembers', '#followup': 'list:followup', '#check': 'checkday', '#myday': 'myday', '#approvals': 'approvals', '#family': 'find', '#requests': 'requests' });
+    var HUBFN = { '#bbcsignups': 'AMA_BBCF_OPEN', '#ldg': 'AMA_LDG_OPEN' };
+    function openHref(u) { u = String(u || ''); if (!u || u === '#') return; if (/^https?:/.test(u)) { window.open(u, '_blank', 'noopener'); return; }
+      var k = u.split('?')[0].replace(/\/+$/, ''), k1 = k.split('/')[0];
+      if (HUBMAP[k]) return go(HUBMAP[k]); if (HUBMAP[k1]) return go(HUBMAP[k1]);
+      var fn = HUBFN[k] || HUBFN[k1]; if (fn && typeof window[fn] === 'function') return window[fn]();
+      window.open(HUB_URL + u, '_blank', 'noopener'); }
     function loadDay(fresh) {
       var el = $('tabDay'); if (!el.innerHTML || fresh) el.innerHTML = '<h2 class="sec">My Day</h2><p class="note">Loading your work…</p>';
       (fresh ? hubAct({ kind: 'mywork' }, true).then(function (j) { return j; }) : Promise.resolve(null)).then(function (pre) { return pre ? (dayDraw(pre), null) : hubRead({ kind: 'mywork' }, 'myday', dayDraw); }).catch(function () { $('tabDay').innerHTML = '<h2 class="sec">My Day</h2><p class="msg err">Could not reach AMA OS. Please try again.</p>'; });
