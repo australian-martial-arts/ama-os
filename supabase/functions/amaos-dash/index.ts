@@ -1338,9 +1338,11 @@ Deno.serve(async (req) => {
       if (kind.startsWith("efc") && (body.run || body.sync)) return json({ ok: false, error: "Running the EFC checks again is still done in the hub. The checks run every night." }); // heavy jobs stay in the hub
       if (kind === "efcuse" && !mgmt) return json({ ok: false, error: "Enrolled vs paying is for Mark, Sarah, Hakan and Ridvan." }, 403);
       { // 14 Dec 2026 (wave 3): read-only screens AMA OS builds itself, each live only once its side-by-side check with the hub matched
-        const W = await import("../_shared/wave3.ts"), e = W.W3[kind], m3 = { name: String(me.name), first: me.first, hubRole };
+        const W = await import("../_shared/wave3.ts").catch((e) => { console.log("wave3 load " + String(e).slice(0, 160)); return null; }), e = W?.W3[kind], m3 = { name: String(me.name), first: me.first, hubRole }; // 15 Dec 2026: never let wave 3 stop a hub screen
+        if (W) {
         if ((e && !e.read(body)) || W.W3_WRITES.has(kind)) await W.w3Dirty(kind).catch(() => {}); // a change through the hub: read from the hub until it sends the tabs again
         if (e && e.read(body) && !e.skip?.(m3) && await W.w3Ok(kind) && await W.freshOk(e.fresh, kind)) { try { return json({ ...(await e.run(m3, body)), native: true }); } catch (err) { console.log("wave3 " + kind + " native failed, hub instead: " + String((err as Error).message ?? err).slice(0, 120)); } }
+        }
       }
       // (staff management: the screen check above)
       if (NATIVE.approvals && kind === "approvals") return json(await approvalList({ first: me.first }, async () => ((await hubCall(me.name, String(me.login ?? ""), { kind: "approvals" })).items ?? []) as Record<string, unknown>[], NATIVE.leave ? leaveApprovalItems : undefined));
