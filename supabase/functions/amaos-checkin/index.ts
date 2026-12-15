@@ -402,6 +402,8 @@ Deno.serve(async (req) => {
         if (clk.length) {
           const ph = new Map((await sql`select email, regexp_replace(coalesce(phone, ''), '\\D', '', 'g') as p from ama_os.staff where email = any(${clk.map((c) => c.key).filter(Boolean)})`).map((r) => [s(r.email), s(r.p).slice(-9)]));
           const all = await members().catch(() => [] as Row[]);
+          // linked by hand (ama_os.staff_efc_link) when the EFC record has a parent's mobile and email
+          const lk = new Map<string, string[]>(); for (const r of await sql`select staff_email, member_id from ama_os.staff_efc_link where staff_email = any(${clk.map((c) => c.key).filter(Boolean)})`.catch(() => [])) lk.set(s(r.staff_email), [...(lk.get(s(r.staff_email)) ?? []), s(r.member_id)]);
           for (const c of clk) { const m9 = ph.get(c.key) ?? "", nm = nameKey(c.name);
             // family mobiles and emails are shared, so those also need the same first name (Jarvis isn't Tate)
             const f = nm.split(" ")[0], em = c.key.includes("@staff.") ? "" : c.key.toLowerCase();
@@ -409,7 +411,7 @@ Deno.serve(async (req) => {
               if (nm.includes(" ") && sn === nm) return true;
               const sameF = f.length >= 3 && (sf === f || sf.startsWith(f) || f.startsWith(sf));
               return sameF && ((m9.length === 9 && s(m["Mobile"]).replace(/\D/g, "").slice(-9) === m9) || (!!em && s(m["Email"]).toLowerCase() === em)); })
-              .map((m) => s(m["Member ID"])))].slice(0, 6); }
+              .map((m) => s(m["Member ID"])).concat(lk.get(c.key) ?? []))].slice(0, 6); }
         }
         return json({ ok: true, clock: clk, managers: clk.length ? mg.map((x) => ({ key: x.key, name: x.name })) : [] });
       }
