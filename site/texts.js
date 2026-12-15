@@ -75,7 +75,7 @@
     '.tx-open{font-size:12.5px;background:#fff3c4;color:#5a4500;border-radius:8px;padding:6px 8px;margin-top:5px}html[data-theme=dark] .tx-open{background:rgba(255,210,0,.1);color:#f3d36b}' +
     '.tx-nt{font-size:13px;padding:7px 9px;background:var(--panel-2);border-radius:8px;margin-bottom:6px}.tx-nt small{display:block;color:var(--ink-3);font-size:11px;margin-top:2px}' +
     '.tx-side textarea{width:100%;box-sizing:border-box;min-height:54px;border:1px solid var(--line);border-radius:8px;padding:7px 9px;font:inherit;font-size:13px;background:var(--bg);color:var(--ink);resize:vertical}' +
-    '.tx-ai{display:inline-flex;align-items:center;gap:5px;font:inherit;font-size:12.5px;font-weight:600;color:#6a3fc1;background:#f3edff;border:1px solid #e0d3ff;border-radius:999px;padding:3px 10px;cursor:pointer}.tx-ai[disabled]{opacity:.6}.tx-ai svg{width:15px;height:15px}' +
+    '.tx-ai{display:inline-flex;align-items:center;gap:5px;font:inherit;font-size:12.5px;font-weight:600;color:#6a3fc1;background:#f3edff;border:1px solid #e0d3ff;border-radius:999px;padding:3px 10px;cursor:pointer}.tx-ai[disabled]{opacity:.45;cursor:default}.tx-ai+.tx-ai{margin-left:-4px}.tx-ai svg{width:15px;height:15px}' +
     'html[data-theme=dark] .tx-ai{background:rgba(140,100,255,.16);color:#c8b4ff;border-color:rgba(140,100,255,.35)}' +
     '.tx-sug{border:1px solid #e0d3ff;background:#faf7ff;border-radius:12px;padding:10px 12px;margin-bottom:8px}html[data-theme=dark] .tx-sug{background:rgba(140,100,255,.08);border-color:rgba(140,100,255,.3)}' +
     '.tx-sugh{display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;color:#6a3fc1}.tx-sugh .n{margin-left:auto;font-weight:400;color:var(--ink-3)}html[data-theme=dark] .tx-sugh{color:#c8b4ff}.tx-sugh svg{width:15px;height:15px}' +
@@ -147,20 +147,22 @@
     var cmp = '<div class="tx-cmp">' + (S.pending && S.pending.id === t.id ? '<div class="tx-undo">Sending to ' + esc(fn || phone(t.phone)) + ' in <b id="txCd">' + S.pending.left + '</b>…<button type="button" id="txUndo">Undo</button></div>' : '') +
       (S.sug && S.sug.id === t.id ? sugCard() : '') +
       (S.canSend ? '<div class="tx-cbox"><textarea id="txText" rows="1" placeholder="Text ' + esc(fn || 'them') + '">' + esc(d) + '</textarea><button type="button" class="tx-sd" id="txSend" aria-label="Send"' + (!d.trim() || bad ? ' disabled' : '') + '>' + IC.send + '</button></div>' +
-        '<div class="tx-cf"><span id="txCnt" class="' + (bad || sg.parts > 3 ? 'bad' : '') + '">' + cnt2(d) + '</span><span class="sp"></span><button type="button" class="tx-ai" id="txTidy"' + (S.sug && S.sug.busy ? ' disabled' : '') + '>' + IC.spark + (S.sug && S.sug.busy ? ' Working…' : d.trim() ? ' Tidy up' : ' Suggest a reply') + '</button><span>To ' + esc(phone(t.phone)) + ' · Enter sends</span></div>'
+        '<div class="tx-cf"><span id="txCnt" class="' + (bad || sg.parts > 3 ? 'bad' : '') + '">' + cnt2(d) + '</span><span class="sp"></span><button type="button" class="tx-ai" id="txSuggest"' + (S.sug && S.sug.busy ? ' disabled' : '') + '>' + IC.spark + ' Suggest a reply</button><button type="button" class="tx-ai" id="txTidy"' + (S.sug && S.sug.busy || !d.trim() ? ' disabled' : '') + ' title="' + (d.trim() ? 'Polish what you wrote' : 'Type your reply first') + '">' + IC.spark + ' Edit with AI</button><span>To ' + esc(phone(t.phone)) + ' · Enter sends</span></div>'
         : '<div class="tx-cf" style="font-size:13px">Replying from AMA OS is being checked by Mark first. Reply in GHL for now, or add a team note on the right.</div>') + '</div>';
     return hd + '<div class="tx-msgs" id="txMsgs">' + (out || '<div class="tx-blank">No texts yet.</div>') + '</div>' + cmp;
   }
   function plain(v) { return String(v).replace(/[\u2018\u2019\u201A\u201B\u2032]/g, "'").replace(/[\u201C\u201D\u201E\u2033]/g, '"').replace(/[\u2012\u2013\u2014\u2015]/g, '-').replace(/\u2026/g, '...').replace(/\u00A0/g, ' '); }
   function sugCard() { var g = S.sug;
-    if (g.busy) return '<div class="tx-sug"><div class="tx-sugh">' + IC.spark + ' ' + (g.from === 'tidy' ? 'Tidying up your text…' : 'Writing a suggestion…') + '</div></div>';
+    if (g.busy) return '<div class="tx-sug"><div class="tx-sugh">' + IC.spark + ' ' + (g.from === 'tidy' ? 'Editing your text…' : 'Writing a suggestion…') + '</div></div>';
     if (g.error) return '<div class="tx-sug"><div class="tx-sugh">' + esc(g.error) + '</div><div class="tx-sugb"><button type="button" class="tx-ib" data-sug="close">Close</button></div></div>';
     var sg = segs(g.text || '');
-    return '<div class="tx-sug"><div class="tx-sugh">' + IC.spark + ' ' + (g.from === 'tidy' ? 'Tidied up' : 'Suggested reply') + '<span class="n">' + sg.n + ' characters · ' + sg.parts + ' text' + (sg.parts === 1 ? '' : 's') + '</span></div>' +
-      '<div class="tx-sugt">' + esc(g.text) + '</div><div class="tx-sugb"><button type="button" class="tx-ib pri" data-sug="use">Use this</button><button type="button" class="tx-ib" data-sug="again">Try again</button><button type="button" class="tx-ib" data-sug="close">' + (g.from === 'tidy' ? 'Keep mine' : 'Close') + '</button></div></div>'; }
-  function tidy() { var tx = S.el.querySelector('#txText'), v = tx ? plain(tx.value).trim() : '', id = S.open; if (!id) return;
-    S.sug = { id: id, busy: true, from: v ? 'tidy' : 'suggest', base: v }; draw();
-    API({ op: 'tidy', id: id, text: v }).then(function (j) { if (!S.sug || S.sug.id !== id) return; S.sug = j && j.ok ? { id: id, text: j.text, from: j.from, base: v } : { id: id, error: (j && j.error) || 'No suggestion this time.' }; draw(); }); }
+    return '<div class="tx-sug"><div class="tx-sugh">' + IC.spark + ' ' + (g.from === 'tidy' ? 'Edited with AI' : 'Suggested reply') + '<span class="n">' + sg.n + ' characters · ' + sg.parts + ' text' + (sg.parts === 1 ? '' : 's') + '</span></div>' +
+      '<div class="tx-sugt">' + esc(g.text) + '</div><div class="tx-sugb"><button type="button" class="tx-ib pri" data-sug="use">Use this</button><button type="button" class="tx-ib" data-sug="how" data-how="Shorter">Shorter</button><button type="button" class="tx-ib" data-sug="how" data-how="Warmer">Warmer</button><button type="button" class="tx-ib" data-sug="how" data-how="More formal">More formal</button><button type="button" class="tx-ib" data-sug="again">Try again</button><button type="button" class="tx-ib" data-sug="close">' + (g.from === 'tidy' ? 'Keep mine' : 'Close') + '</button></div></div>'; }
+  function tidy(mode, how, prev) { var tx = S.el.querySelector('#txText'), v = tx ? plain(tx.value).trim() : (S.draft[S.open] || ''), id = S.open; if (!id) return;
+    mode = mode || (v ? 'edit' : 'suggest'); if (mode === 'edit' && !v) return;
+    S.sug = { id: id, busy: true, from: mode === 'edit' ? 'tidy' : 'suggest', mode: mode, base: v }; draw();
+    API({ op: 'tidy', id: id, mode: mode, text: v, how: how || '', prev: prev || '' }).then(function (j) { if (!S.sug || S.sug.id !== id) return;
+      S.sug = j && j.ok ? { id: id, text: j.text, from: j.from, mode: mode, base: v } : { id: id, error: (j && j.error) || 'No suggestion this time.' }; draw(); }); }
   function cnt2(d) { var sg = segs(d); if (EMOJI.test(d)) return 'No emoji in texts (they make each text cost much more)'; return sg.n ? sg.n + ' characters · ' + sg.parts + ' text' + (sg.parts === 1 ? '' : 's') + (sg.uni ? ' (special characters make each text shorter)' : '') : ''; }
   function side() {
     var t = S.th && S.th.thread; if (!t) return ''; var f = S.fam[t.id];
@@ -188,13 +190,15 @@
     Array.prototype.forEach.call(el.querySelectorAll('[data-op]'), function (b) { b.onclick = function () { act(b.dataset.op); }; });
     var tx = el.querySelector('#txText'), sd = el.querySelector('#txSend'), cn = el.querySelector('#txCnt');
     var grow = function () { if (!tx) return; tx.style.height = 'auto'; tx.style.height = Math.min(110, tx.scrollHeight) + 'px'; };
-    if (tx) { grow(); tx.oninput = function () { var pv = plain(tx.value); if (pv !== tx.value) { var c0 = tx.selectionStart, d0 = tx.value.length - pv.length; tx.value = pv; try { tx.setSelectionRange(c0 - d0, c0 - d0); } catch (e) {} } S.draft[S.open] = tx.value; grow(); if (cn) { cn.textContent = cnt2(tx.value); cn.className = EMOJI.test(tx.value) || segs(tx.value).parts > 3 || segs(tx.value).uni ? 'bad' : ''; } if (sd) sd.disabled = !tx.value.trim() || EMOJI.test(tx.value); };
+    if (tx) { grow(); tx.oninput = function () { var pv = plain(tx.value); if (pv !== tx.value) { var c0 = tx.selectionStart, d0 = tx.value.length - pv.length; tx.value = pv; try { tx.setSelectionRange(c0 - d0, c0 - d0); } catch (e) {} } S.draft[S.open] = tx.value; grow(); if (cn) { cn.textContent = cnt2(tx.value); cn.className = EMOJI.test(tx.value) || segs(tx.value).parts > 3 || segs(tx.value).uni ? 'bad' : ''; } if (sd) sd.disabled = !tx.value.trim() || EMOJI.test(tx.value); var eb = S.el.querySelector('#txTidy'); if (eb && !(S.sug && S.sug.busy)) eb.disabled = !tx.value.trim(); };
       tx.onkeydown = function (e) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } }; if (S.replyFocus) { tx.focus(); S.replyFocus = false; } }
     if (sd) sd.onclick = send;
-    var ti = el.querySelector('#txTidy'); if (ti) ti.onclick = tidy;
+    var ti = el.querySelector('#txTidy'); if (ti) ti.onclick = function () { tidy('edit'); };
+    var sgb = el.querySelector('#txSuggest'); if (sgb) sgb.onclick = function () { tidy('suggest'); };
     Array.prototype.forEach.call(el.querySelectorAll('[data-sug]'), function (b) { b.onclick = function () { var a = b.dataset.sug;
       if (a === 'use' && S.sug) { S.draft[S.open] = S.sug.text; S.sug = null; S.replyFocus = true; draw(); return; }
-      if (a === 'again' && S.sug) { var keep = S.sug.base; S.sug = null; draw(); var t2 = S.el.querySelector('#txText'); if (t2) t2.value = keep || ''; tidy(); return; }
+      if (a === 'again' && S.sug) { tidy(S.sug.mode); return; }
+      if (a === 'how' && S.sug) { tidy(S.sug.mode, b.dataset.how, S.sug.text); return; }
       S.sug = null; draw(); }; });
     var un = el.querySelector('#txUndo'); if (un) un.onclick = function () { if (S.pending) { clearInterval(S.pending.iv); S.draft[S.pending.id] = S.pending.text; S.pending = null; S.replyFocus = true; draw(); } };
     var fb = el.querySelector('#txFam'); if (fb) fb.onclick = function () { var f = S.fam[S.open]; if (f && window.AMAOS_OPEN_FAMILY) window.AMAOS_OPEN_FAMILY(f.key); };

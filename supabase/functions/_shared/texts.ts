@@ -168,7 +168,8 @@ export async function textsApi(me: { name: string; first: string }, b: Row) {
   if (op === "note") { const tx = s(b.text).trim(); if (!tx) return { ok: false, error: "Type a note." }; await sql`insert into ama_os.sms_notes (conv_id, by_name, text) values (${id}, ${me.name}, ${tx.slice(0, 2000)})`; return { ok: true }; }
   if (op === "refresh") { const U = await users(); const t = (await sql`select full_done from ama_os.sms_threads where id = ${id}`)[0]; await readConv(id, !t?.full_done, U); return { ok: true }; }
   if (op === "tidy") { // 15 Dec 2026 (Mark): "a suggested response based on what i wrote, tidy it up". Nothing sends: the person picks it, edits, presses Send.
-    const draft = s(b.text).trim(), th = (await sql`select name from ama_os.sms_threads where id = ${id}`)[0];
+    const mode = s(b.mode) === "suggest" ? "suggest" : "edit", how = s(b.how).slice(0, 80); // how: Shorter, Warmer, More formal
+    const draft = mode === "suggest" ? "" : s(b.text).trim(), th = (await sql`select name from ama_os.sms_threads where id = ${id}`)[0];
     const recent = (await sql`select dir, body, auto, by_name, at from ama_os.sms_messages where conv_id = ${id} order by at desc limit 12`).reverse();
     const conv = recent.map((m) => (m.dir === "in" ? "Family" : m.auto ? "AMA (automatic)" : "AMA (" + fname(s(m.by_name)) + ")") + ": " + s(m.body).slice(0, 600)).join("\n");
     const k = await secretKey("ANTHROPIC_API_KEY"); if (!k) return { ok: false, error: "No AI key set up." };
@@ -178,6 +179,7 @@ export async function textsApi(me: { name: string; first: string }, b: Row) {
       "Start with 'Hi " + (fname(s(th?.name)) || "there") + ",' unless the conversation is mid-flow. Sign off with the staff member's first name (" + fname(me.name) + ") only if it reads naturally. No hashtags, no links unless the staff member wrote them.\n\n" +
       "The conversation so far (oldest first):\n" + (conv || "(none)") + "\n\n" +
       (draft ? "What the staff member wrote (tidy this up):\n" + draft : "The staff member has not written anything yet: suggest a reply to the family's latest text. If it needs facts you don't have (a time, a price, a yes or no), put them in [square brackets] for the staff member to fill in.") +
+      (how ? "\n\nAlso make it: " + how + "." + (s(b.prev) ? " Start from this version: " + s(b.prev).slice(0, 1200) : "") : "") +
       "\n\nReply with the text message only, nothing else.";
     const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", signal: AbortSignal.timeout(45000), headers: { "x-api-key": k, "anthropic-version": "2023-06-01", "content-type": "application/json" },
       body: JSON.stringify({ model: "claude-sonnet-5-5", max_tokens: 800, messages: [{ role: "user", content: prompt }] }) });
