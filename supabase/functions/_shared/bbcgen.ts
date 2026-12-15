@@ -144,9 +144,11 @@ async function ai(model: string, system: string, user: string, max: number) {
 type St = { st: "run" | "done" | "err"; at: number; n?: number; err?: string };
 async function states(): Promise<Record<string, St>> { const r = await sql`select key, data from ama_os.cache where key like 'bbcg:%'`; const o: Record<string, St> = {}; for (const x of r) o[String(x.key).slice(5)] = x.data as St; return o; }
 const put = (k: string, v: St) => sql`insert into ama_os.cache (key, data, at) values (${"bbcg:" + k}, ${sql.json(v as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`;
+// 15 Dec 2026: with kicks and a weapon in every class some lessons ran past the length limit. Not part of the spec (so finished lessons are kept).
+const KEEP_TIGHT = `\n\nLength: keep each piece tight and practical, about 3,500 to 5,000 words. Short lines, no repeated explanations; say a drill once and refer back to it. Always finish the whole piece.`;
 async function one(it: Item) {
   try {
-    const body = it.body ?? await ai(MODEL, SYSTEM, userFor(it, await Promise.all((it.sample ?? []).map(sampleText))), 20000);
+    const body = it.body ?? await ai(MODEL, SYSTEM + KEEP_TIGHT, userFor(it, await Promise.all((it.sample ?? []).map(sampleText))), 32000);
     if (body.length < 400) throw new Error("came back too short");
     await sql`delete from ama_os.instr_course where source = ${SRC} and programme = ${it.programme} and ord = ${it.ord}`;
     await sql`insert into ama_os.instr_course (programme, kind, month, week, ord, title, body, source) values (${it.programme}, ${it.kind}, ${it.month}, ${it.week}, ${it.ord}, ${it.title}, ${body}, ${SRC})`;
@@ -180,10 +182,12 @@ export async function bbcTick() {
     await lput("bbcspecver", { v: ver });
     console.log("bbc course: spec changed, writing again from the start");
   }
+  // 15 Dec 2026: start the next lessons first (in the background), then design finished ones with the time left
+  const S = await states(), allDone = bbcItems().every((x) => S[x.key]?.st === "done");
+  const busy = Object.values(S).filter((x) => x.st === "run" && Date.now() - x.at < 9 * 60000).length;
+  const r = allDone || busy >= 12 ? null : await bbcRun(6);
   await bbcLayoutRun(8).catch((e) => console.log("bbc layout " + String(e).slice(0, 120)));
-  const S = await states(); if (bbcItems().every((x) => S[x.key]?.st === "done")) return null;
-  const busy = Object.values(S).filter((x) => x.st === "run" && Date.now() - x.at < 9 * 60000).length; if (busy >= 12) return null;
-  return await bbcRun(6);
+  return r;
 }
 
 // ---- Designed pages: the same page data as the BJJ courses (site/bjjpages.js draws them in the club's colours) ----
