@@ -385,6 +385,7 @@ async function refresh(what: string, school: string) {
     try { const EA = await import("../_shared/enqalert.ts"); const r = await EA.enqAlertTick(); if ((r as { would?: unknown[] }).would?.length) console.log("enquiry alerts (shadow): " + JSON.stringify((r as { would: unknown[] }).would).slice(0, 600)); } catch (e) { console.log("enqalert " + String(e).slice(0, 200)); } // 11 Dec 2026: enquiry alerts, shadow (sends nothing)
     const W = await import("../_shared/emailwork.ts"); const scanOut = await W.emailScan().catch((e) => { console.log("emailscan " + String(e).slice(0, 200)); return { ok: false }; }); // 10 Dec 2026: the info@ queue, every 5 minutes
     return scanOut; }
+  if (what === "textsq") { const TX = await import("../_shared/texts.ts"); return await TX.textsQuick(); } // 15 Dec 2026 (Tate: Instagram took 5 minutes): only what's new, every 20 seconds
   if (what === "texts") { const TX = await import("../_shared/texts.ts"); return await TX.textsSync(); } // 15 Dec 2026: GHL texts into AMA OS (timer every 2 minutes)
   if (what === "coursejobs") { // 15 Dec 2026: BJJ, Black Belt Club and Masters Club course writers, in their own run so each lesson has the time it needs
     try { const BB = await import("../_shared/bbcgen.ts"); const r = await BB.bbcTick(); if (r) console.log("bbc course: started " + r.started.length + ", " + r.done + "/" + r.total + " done"); } catch (e) { console.log("bbcgen " + String(e).slice(0, 200)); } // 15 Dec 2026: Black Belt Club and Masters Club courses being written // 14 Dec 2026: BJJ courses being written

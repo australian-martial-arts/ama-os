@@ -135,6 +135,23 @@ export async function textsSync() {
   return { ok: true, ...out };
 }
 
+/** 15 Dec 2026 (Tate: "it takes 5 min after GHL's notification"): every 20 seconds, only the newest page of conversations and the
+ *  ones that changed (new texts, Messenger and Instagram messages). The 2-minute textsSync still does the history and the background pass. */
+export async function textsQuick() {
+  if ((await sql`select 1 from ama_os.cache where key = 'sms_qlock' and at > now() - interval '50 seconds'`).length) return { ok: true, busy: true };
+  await lput("sms_qlock", {}); const T0 = Date.now(), out: Row = { convs: 0, read: 0, texts: 0 };
+  try {
+    const list = await convPage(); if (list.length) { await saveConvs(list); out.convs = list.length;
+      const top = Math.max(...list.map((c) => Number(c.lastMessageDate) || 0)), head = Number((await lget("sms_head"))?.at ?? 0);
+      if (top > head) await lput("sms_head", { at: top }); }
+    const todo = await sql`select id, full_done from ama_os.sms_threads where synced_at is null or conv_at > synced_at order by conv_at desc nulls last limit 20`;
+    if (todo.length) { const U = await users();
+      const r = await Promise.all(todo.map((t) => readConv(s(t.id), !t.full_done, U).catch((e) => { console.log("texts quick " + String(e).slice(0, 120)); return -1; })));
+      out.read = r.filter((x) => x >= 0).length; out.texts = r.filter((x) => x > 0).reduce((a, b) => a + b, 0); }
+  } finally { await sql`delete from ama_os.cache where key = 'sms_qlock'`.catch(() => {}); }
+  return { ok: true, ...out, ms: Date.now() - T0 };
+}
+
 // ---------- the screen ----------
 // 15 Dec 2026 (Mark): texts with AMA staff (their shift and clock-in alerts) are kept apart from families
 const STAFF = sql`(right(regexp_replace(phone, '\\D', '', 'g'), 9) in (select right(regexp_replace(coalesce(phone, ''), '\\D', '', 'g'), 9) from ama_os.staff where length(regexp_replace(coalesce(phone, ''), '\\D', '', 'g')) >= 9) or name ilike '%(staff)%')`;
