@@ -23,6 +23,10 @@ export async function shiftHome(me: { email?: string; name?: string }, uid: stri
   if (!j || !j.linked) return { ok: true, linked: false, shifts: [], week: [], posts: [] };
   // 12 Dec 2026: a shift they're still clocked in on stays (so they can clock out), even after it ends
   const left = j.shifts.filter((x) => new Date(s(x.end_at)).getTime() > now.getTime() || (x.clock_in && !x.clock_out));
+  // 15 Dec 2026 (Tate): clocked in with no shift (an extra shift from the tablet with no finish time, or unscheduled time from the phone):
+  // shown on its own so they see it and can clock out from the home page
+  const oc = (await sql`select ama_ms.ms_open_clock(${uid}::uuid, ${s(st.phone)}, ${s(st.email)}) as j`.catch(() => []))[0]?.j as Row | null | undefined;
+  const open = oc && !left.some((x) => x.clock_in && !x.clock_out) ? { clock_in: oc.clock_in, school: schoolOf(s(oc.location)), area: s(oc.area), photo_out: !!oc.photo_out } : null;
   const today = ymd(now), first = left[0] ? ymd(new Date(s(left[0].start_at))) : "";
   // in detail: every shift still to come today, or else the next day they work
   const detail = left.filter((x) => ymd(new Date(s(x.start_at))) === (left.some((y) => ymd(new Date(s(y.start_at))) === today) ? today : first)).slice(0, 3);
@@ -54,5 +58,5 @@ export async function shiftHome(me: { email?: string; name?: string }, uid: stri
       team: x.team ?? [], tasks: x.tasks ?? [], classes, lessons, early: w0 < 1, gradings, privates });
   }
   const week = left.filter((x) => !detail.includes(x)).slice(0, 6).map((x) => ({ start_at: x.start_at, end_at: x.end_at, school: schoolOf(s(x.location)), area: s(x.area) }));
-  return { ok: true, linked: true, business: j.business ?? null, breakAfter: Number(j.break_after ?? 5), shifts: out, week, posts: j.posts ?? [] };
+  return { ok: true, linked: true, business: j.business ?? null, breakAfter: Number(j.break_after ?? 5), shifts: out, week, posts: j.posts ?? [], open };
 }
