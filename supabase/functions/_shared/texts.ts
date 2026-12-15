@@ -110,22 +110,39 @@ export async function textsSync() {
 }
 
 // ---------- the screen ----------
-const SEL = sql`id, contact_id, name, phone, n, last_at, last_in, left(last_body, 160) as last_body, last_auto, unread, handler, status, done_by, done_at`;
+// unread in AMA OS: the family texted after anyone here last opened it (GHL's unread count until it is first opened here)
+const UNREAD = sql`(seen_at = 'epoch'::timestamptz or (last_in and case when seen_at is null then unread > 0 else seen_at < last_at end))`; // epoch = marked unread by hand
+const SEL = sql`id, contact_id, name, phone, n, last_at, last_in, left(last_body, 160) as last_body, last_auto, ${UNREAD} as unread, handler, status, done_by, done_at`;
+/** The AMA family for a mobile (children, belts, school, what's open), as the Email side panel shows it. */
+async function familyByMobile(phone: string) {
+  const d = s(phone).replace(/\D/g, ""); if (d.length < 9) return null; const m9 = d.slice(-9);
+  const { familyGet } = await import("./family.ts"); const { tab } = await import("./wave1.ts");
+  const f = await familyGet({ key: m9 }, tab as never, false).catch(() => null) as Row | null; if (!f || !f.ok) return null;
+  const now = Date.now(), DAY = 864e5, need: string[] = [];
+  for (const ev of ((f.events as Row[]) || [])) { const tx = s(ev.text), st = (/\(([^)]+)\)/.exec(tx) || [])[1] || "", t = Number(ev.t) || 0;
+    if (ev.area === "Hold" && /^Hold /.test(tx) && !/declined|withdrawn|cancel/i.test(st) && now - t < 120 * DAY) need.push("Hold: " + tx);
+    if (ev.area === "Cancel" && /^Cancellation /.test(tx) && now - t < 90 * DAY && !/withdrawn|saved|stayed|declined|closed/i.test(st)) need.push("Cancellation: " + tx);
+    if (/^Request \(/.test(tx) && now - t < 30 * DAY) { const rs = tx.split(" · ").pop() || ""; if (!/done|closed|logged|handled|replied|actioned|spam/i.test(rs)) need.push(tx); } }
+  ((f.trials as Row[]) || []).forEach((x) => { if (Number(x.t) > now) need.push("Trial booked " + s(x.date) + ": " + s(x.child) + (x.cls ? ", " + s(x.cls) : "") + (x.loc ? " at " + s(x.loc) : "")); });
+  return { key: m9, title: s(f.title), email: s(f.email), school: s(f.school),
+    students: ((f.students as Row[]) || []).slice(0, 6).map((x) => ({ name: s(x.name), belt: s(x.belt), program: s(x.program || x.pkg), school: s(x.school), last: s(x.last), trial: !!x.trial })),
+    need: need.slice(0, 6), recent: ((f.events as Row[]) || []).slice(0, 5).map((x) => ({ when: s(x.when), area: s(x.area), text: s(x.text).slice(0, 160) })) };
+}
 export async function textsApi(me: { name: string; first: string }, b: Row) {
   const op = s(b.op || "list"), first = me.first.toLowerCase(), canSend = TEXT_PREVIEW.includes(first);
-  if (op === "list") {
-    const box = s(b.box || "waiting"), q = s(b.q).trim(), lim = Math.min(100, Number(b.limit) || 50), off = Math.max(0, Number(b.offset) || 0);
+  if (op === "list") { // every box newest first (Quo, Front, Messages)
+    const box = s(b.box || "open"), q = s(b.q).trim(), lim = Math.min(100, Number(b.limit) || 50), off = Math.max(0, Number(b.offset) || 0);
     const like = "%" + q.toLowerCase() + "%", digits = q.replace(/\D/g, "");
-    const rows = q
-      ? await sql`select ${SEL} from ama_os.sms_threads where n > 0 and (lower(name) like ${like} or (${digits} <> '' and phone like ${"%" + digits.slice(-8) + "%"}) or id in (select conv_id from ama_os.sms_messages where to_tsvector('simple', body) @@ plainto_tsquery('simple', ${q}) limit 300)) order by last_at desc nulls last limit ${lim} offset ${off}`
-      : box === "waiting" ? await sql`select ${SEL} from ama_os.sms_threads where n > 0 and status = 'open' and last_in order by last_at asc limit ${lim} offset ${off}`
-      : box === "unread" ? await sql`select ${SEL} from ama_os.sms_threads where n > 0 and unread > 0 order by last_at desc limit ${lim} offset ${off}`
-      : box === "mine" ? await sql`select ${SEL} from ama_os.sms_threads where n > 0 and status = 'open' and lower(split_part(handler, ' ', 1)) = ${first} order by last_at desc limit ${lim} offset ${off}`
-      : box === "done" ? await sql`select ${SEL} from ama_os.sms_threads where n > 0 and status = 'done' order by done_at desc nulls last limit ${lim} offset ${off}`
-      : await sql`select ${SEL} from ama_os.sms_threads where n > 0 order by last_at desc nulls last limit ${lim} offset ${off}`;
-    const c = (await sql`select count(*) filter (where n > 0 and status = 'open' and last_in)::int waiting, count(*) filter (where n > 0 and status = 'open' and last_in and unread = 0)::int waiting_read,
-      count(*) filter (where n > 0 and unread > 0)::int unread, count(*) filter (where n > 0 and status = 'open' and lower(split_part(handler, ' ', 1)) = ${first})::int mine,
-      count(*) filter (where n > 0)::int total from ama_os.sms_threads`)[0];
+    const W = q ? sql`n > 0 and (lower(name) like ${like} or (${digits} <> '' and length(${digits}) >= 4 and phone like ${"%" + digits.slice(-8) + "%"}) or id in (select conv_id from ama_os.sms_messages where to_tsvector('simple', body) @@ plainto_tsquery('simple', ${q}) limit 300))`
+      : box === "waiting" ? sql`n > 0 and status = 'open' and last_in`
+      : box === "unread" ? sql`n > 0 and ${UNREAD}`
+      : box === "mine" ? sql`n > 0 and status = 'open' and lower(split_part(handler, ' ', 1)) = ${first}`
+      : box === "done" ? sql`n > 0 and status = 'done'`
+      : box === "all" ? sql`n > 0` : sql`n > 0 and status = 'open'`;
+    const rows = await sql`select ${SEL} from ama_os.sms_threads where ${W} order by ${box === "done" && !q ? sql`done_at desc nulls last` : sql`last_at desc nulls last`} limit ${lim} offset ${off}`;
+    const c = (await sql`select count(*) filter (where n > 0 and status = 'open')::int open, count(*) filter (where n > 0 and status = 'open' and last_in)::int waiting,
+      count(*) filter (where n > 0 and status = 'open' and last_in and not ${UNREAD})::int waiting_read, count(*) filter (where n > 0 and ${UNREAD})::int unread,
+      count(*) filter (where n > 0 and status = 'open' and lower(split_part(handler, ' ', 1)) = ${first})::int mine, count(*) filter (where n > 0)::int total from ama_os.sms_threads`)[0];
     const sync = await lget("sms_sync"), hist = await lget("sms_hist");
     return { ok: true, rows, counts: c, canSend, sync: { ...(sync ?? {}), histDone: !!hist?.done, histConvs: hist?.n ?? 0 } };
   }
@@ -134,7 +151,12 @@ export async function textsApi(me: { name: string; first: string }, b: Row) {
     const t = (await sql`select ${SEL} from ama_os.sms_threads where id = ${id}`)[0]; if (!t) return { ok: false, error: "Not found." };
     const msgs = await sql`select id, dir, body, at, status, auto, by_name, source, files from ama_os.sms_messages where conv_id = ${id} order by at desc limit ${Math.min(2000, Number(b.limit) || 300)}`;
     const notes = await sql`select id, by_name, at, text from ama_os.sms_notes where conv_id = ${id} order by at`;
-    return { ok: true, thread: t, msgs: msgs.reverse(), notes, canSend };
+    if (!b.peek) await sql`update ama_os.sms_threads set seen_at = now(), seen_by = ${me.name} where id = ${id}`; // opened = read (arrow keys only peek)
+    return { ok: true, thread: { ...t, unread: b.peek ? t.unread : false }, msgs: msgs.reverse(), notes, canSend };
+  }
+  if (op === "family") { const t = (await sql`select phone from ama_os.sms_threads where id = ${id}`)[0]; return { ok: true, family: t ? await familyByMobile(s(t.phone)).catch(() => null) : null }; }
+  if (op === "unread" || op === "read") { await sql`update ama_os.sms_threads set seen_at = ${op === "read" ? new Date() : new Date(0)}, seen_by = ${me.name} where id = ${id}`;
+    return { ok: true };
   }
   if (op === "done" || op === "undone") { await sql`update ama_os.sms_threads set status = ${op === "done" ? "done" : "open"}, done_by = ${op === "done" ? me.name : ""}, done_at = ${op === "done" ? new Date() : null}, updated_at = now() where id = ${id}`; return { ok: true }; }
   if (op === "take" || op === "drop") { await sql`update ama_os.sms_threads set handler = ${op === "take" ? me.name : ""}, handler_at = now(), updated_at = now() where id = ${id}`; return { ok: true }; }
