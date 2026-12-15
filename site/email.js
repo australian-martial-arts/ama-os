@@ -16,29 +16,117 @@
   function addr(f) { var m = String(f || '').match(/<([^>]+)>/); return m ? m[1] : String(f || '').trim(); }
   function first(n) { return String(n || '').trim().split(/\s+/)[0] || ''; }
   function pill(tag) { if (!tag) return ''; var l = S.labels[tag] || tag; return '<span class="em-tag" style="--c:' + (TAGC[tag] || '#777') + '">' + esc(l) + '</span>'; }
-  var CSS = '<style>.em-wrap{max-width:1240px}.em-top{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0 8px}.em-top input{flex:1;min-width:200px;padding:9px 11px;border-radius:10px;border:1px solid var(--line,#ddd);font:inherit;background:var(--card,#fff);color:inherit}' +
-    '.em-q{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}.em-q .chip b{margin-left:6px}' +
-    '.em-list{background:var(--card,#fff);border:1px solid var(--line,#e4e4e4);border-radius:14px;overflow:hidden}.em-it{display:grid;grid-template-columns:24px 190px minmax(0,1fr) auto 64px;gap:10px;align-items:center;padding:10px 14px;border-top:1px solid var(--line,#eee);cursor:pointer}' +
-    '.em-it:first-child{border-top:0}.em-it:hover{background:rgba(0,0,0,.025)}.em-it.u .f,.em-it.u .s{font-weight:700}.em-it .f,.em-it .s{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.em-it .sn{color:#888;font-weight:400}.em-it .d{font-size:12.5px;color:#777;text-align:right}' +
-    '.em-it .x{display:flex;gap:5px;align-items:center;justify-content:flex-end;white-space:nowrap}.em-tag{display:inline-block;font-size:11.5px;font-weight:700;color:var(--c);border:1px solid var(--c);border-radius:999px;padding:1px 8px;line-height:1.5;white-space:nowrap}' +
-    '.em-need{font-size:11.5px;font-weight:700;background:#fff3c4;color:#7a5600;border:1px solid #f0dc8a;border-radius:999px;padding:1px 8px;white-space:nowrap}.em-rd{font-size:11px;font-weight:400;opacity:.75;margin-left:6px}html[data-theme=dark] .em-need{background:rgba(255,210,0,.12);color:#f3d36b;border-color:rgba(255,210,0,.35)}' +
-    '.em-who{font-size:11.5px;background:#eef2f7;color:#334;border-radius:999px;padding:1px 8px;white-space:nowrap}.em-wt{width:8px;height:8px;border-radius:50%;background:#e0a800;display:inline-block}.em-dn{font-size:11.5px;color:#1e6b3a;font-weight:700}' +
-    '.em-star{background:none;border:0;cursor:pointer;font-size:16px;color:#bbb;padding:0}.em-star.on{color:#e6a400}@media(max-width:800px){.em-it{grid-template-columns:20px 1fr 54px}.em-it .f{grid-column:2}.em-it .s{grid-column:2/4}.em-it .x{grid-column:2/4;justify-content:flex-start}}' +
-    '.em-grid{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:14px;align-items:start}@media(max-width:980px){.em-grid{grid-template-columns:1fr}.em-side{order:-1}}' +
-    '.em-msg{background:var(--card,#fff);border:1px solid var(--line,#e4e4e4);border-radius:14px;padding:14px 16px;margin:0 0 10px}.em-msg .h{display:flex;justify-content:space-between;gap:10px;font-size:13.5px}.em-msg .b{margin-top:10px;font-size:14.5px;line-height:1.5;white-space:pre-wrap;word-break:break-word}' +
-    '.em-msg iframe{width:100%;border:0;min-height:120px;margin-top:8px;background:#fff;border-radius:8px}.em-card{background:var(--card,#fff);border:1px solid var(--line,#e4e4e4);border-radius:14px;padding:12px 14px;margin:0 0 10px;font-size:14px}' +
-    '.em-card h4{margin:0 0 8px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#777}.em-card .k{padding:5px 0;border-top:1px solid var(--line,#eee)}.em-card h4+.k{border-top:0}.em-card small{color:#777}' +
-    '.em-card.fam{background:#eef7f0;border-color:#cfe8d6}.em-card.need{border-color:#e0a800}.em-card .acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.em-card textarea{width:100%;box-sizing:border-box;min-height:60px;padding:8px;border-radius:9px;border:1px solid var(--line,#ddd);font:inherit;background:var(--card,#fff);color:inherit;margin-top:6px}' +
-    '.em-cmp{background:var(--card,#fff);border:1px solid var(--line,#e4e4e4);border-radius:14px;padding:14px 16px;margin:10px 0}' +
-    '.em-cmp input,.em-cmp textarea,.em-cmp select{width:100%;box-sizing:border-box;padding:9px 10px;border-radius:9px;border:1px solid var(--line,#ddd);font:inherit;margin:4px 0;background:var(--card,#fff);color:inherit}.em-cmp textarea#emBody{min-height:240px}.em-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}' +
-    '.em-it{grid-template-columns:22px 24px 190px minmax(0,1fr) auto 64px}.em-it .ck{width:16px;height:16px;margin:0;cursor:pointer}.em-it.cur{box-shadow:inset 3px 0 0 #e0a800;background:rgba(224,168,0,.07)}.em-it .lb{display:block;font-size:11.5px;color:#777;font-weight:400;overflow:hidden;text-overflow:ellipsis}' +
-    '.em-bulk{position:sticky;top:0;z-index:3;display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:#fff8db;border:1px solid #f0dc8a;border-radius:12px;padding:8px 12px;margin:0 0 8px}.em-rp{font-size:11.5px;font-weight:700;color:#b3261e;white-space:nowrap}' +
-    '.em-undo{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:9999;background:#1b1b1b;color:#fff;border-radius:12px;padding:12px 16px;display:flex;gap:14px;align-items:center;box-shadow:0 6px 24px rgba(0,0,0,.25)}.em-undo button{background:#ffd200;border:0;border-radius:8px;padding:6px 14px;font-weight:700;cursor:pointer}' +
-    '.em-keys{font-size:12px;color:#777;margin:8px 2px}.em-keys kbd{border:1px solid #ccc;border-bottom-width:2px;border-radius:4px;padding:0 5px;font:inherit;font-size:11px;background:#fff;color:#333}.em-files{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0}' +
-    '@media(max-width:800px){.em-it{grid-template-columns:20px 20px 1fr 54px}.em-it .f{grid-column:3}.em-it .s{grid-column:2/5}.em-it .x{grid-column:2/5}}' +
-    'html[data-theme=dark] .em-bulk{background:rgba(255,210,0,.1);border-color:rgba(255,210,0,.35)}html[data-theme=dark] .em-card.fam{background:rgba(60,140,80,.12);border-color:rgba(60,140,80,.35)}html[data-theme=dark] .em-who{background:rgba(255,255,255,.08);color:inherit}</style>';
-
-  function shell(inner) { S.el.innerHTML = CSS + '<div class="em-wrap"><h2 class="sec">Email <span class="tsum" style="font-weight:400">info@australianmartialarts.com.au</span></h2>' + inner + '</div>'; }
+  /* 15 Dec 2026 (Tate: "make it look like Gmail"): Gmail's layout and behaviour (folder rail with Compose, search bar, toolbar, dense rows,
+     reading view, pop-up compose), drawn with AMA OS's own icons and font, no Google branding. */
+  var IC = (function () { var s = function (d, f) { return '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="' + (f ? 'currentColor' : 'none') + '" stroke="' + (f ? 'none' : 'currentColor') + '" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + d + '</svg>'; };
+    return { pen: s('<path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/>'), inbox: s('<path d="M3 13l2.5-8h13L21 13v6H3z"/><path d="M3 13h5l1.5 2.5h5L16 13h5"/>'),
+      tray: s('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/>'), star: s('<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z"/>'),
+      clock: s('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>'), user: s('<circle cx="12" cy="8" r="3.8"/><path d="M4.5 20c1.2-3.6 4-5.3 7.5-5.3s6.3 1.7 7.5 5.3"/>'),
+      send: s('<path d="M4 12l16-8-6 16-2.5-6.5z"/><path d="M11.5 13.5L20 4"/>'), file: s('<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/>'),
+      mail: s('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3.5 6.5L12 13l8.5-6.5"/>'), open: s('<path d="M3 10l9-6 9 6v10H3z"/><path d="M3.5 10.5L12 16l8.5-5.5"/>'),
+      stack: s('<path d="M4 7h16M4 12h16M4 17h16"/>'), tag: s('<path d="M3 7.5V4h3.5L20 12l-5 5z" /><circle cx="6.5" cy="6.5" r=".8"/>'), lab: s('<path d="M4 6h11l5 6-5 6H4z"/>', true),
+      doc: s('<path d="M5 4h14v16H5z"/><path d="M8.5 8.5h7M8.5 12h7M8.5 15.5h4"/>'), search: s('<circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/>'),
+      ref: s('<path d="M19 12a7 7 0 1 1-2-4.9"/><path d="M19 4.5V8h-3.5"/>'), arch: s('<rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10h14V9M10 13h4"/>'),
+      check: s('<circle cx="12" cy="12" r="8.5"/><path d="M8 12.3l2.7 2.7L16 9.5"/>'), back: s('<path d="M20 12H5M11 6l-6 6 6 6"/>'), reply: s('<path d="M10 7L4 12l6 5"/><path d="M4 12h9a7 7 0 0 1 7 7"/>'),
+      right: s('<path d="M9 5l7 7-7 7"/>'), left: s('<path d="M15 5l-7 7 7 7"/>'), x: s('<path d="M6 6l12 12M18 6L6 18"/>'), min: s('<path d="M6 17h12"/>'), clip: s('<path d="M20 11.5l-7.8 7.8a5 5 0 0 1-7-7L13 4.5a3.4 3.4 0 0 1 4.8 4.8l-7.8 7.8a1.7 1.7 0 0 1-2.4-2.4L15 7.3"/>'),
+      trash: s('<path d="M5 7h14M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13"/>'), ai: s('<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/>') }; })();
+  var AVC = ['#1a73e8', '#188038', '#c5221f', '#e37400', '#9334e6', '#00897b', '#d01884', '#5f6368', '#a142f4', '#12858d'];
+  function avatar(n) { n = String(n || '?').trim(); var h = 0; for (var i = 0; i < n.length; i++) h = (h * 31 + n.charCodeAt(i)) >>> 0; return '<span class="gm-av" style="background:' + AVC[h % AVC.length] + '">' + esc((n.replace(/[^A-Za-z0-9]/g, '')[0] || '?').toUpperCase()) + '</span>'; }
+  var CSS = '<style>' +
+    '.gm{--g-bg:#f6f8fc;--g-pan:#fff;--g-read:#f2f6fc;--g-line:#eceff1;--g-ink:#1f1f1f;--g-ink2:#444746;--g-ink3:#5f6368;--g-sel:#d3e3fd;--g-cmp:#c2e7ff;--g-cmph:#b3dcf6;--g-blue:#0b57d0;--g-bluet:#fff;--g-hov:#e8ebee;--g-chk:#c2dbff;--g-srch:#e9eef6;--g-head:#f2f6fc;--g-chip:#e1e3e1;' +
+      'display:grid;grid-template-columns:248px minmax(0,1fr);gap:0 8px;background:var(--g-bg);color:var(--g-ink);border-radius:16px;padding:8px 12px 12px 0;min-height:calc(100vh - 120px);font-size:14px}' +
+    'html[data-theme=dark] .gm{--g-bg:#111213;--g-pan:#1e1f20;--g-read:#191a1b;--g-line:#2d2f31;--g-ink:#e3e3e3;--g-ink2:#c4c7c5;--g-ink3:#9aa0a6;--g-sel:#004a77;--g-cmp:#004a77;--g-cmph:#0b5a8c;--g-blue:#a8c7fa;--g-bluet:#062e6f;--g-hov:#2b2c2e;--g-chk:#0a3a6b;--g-srch:#28292a;--g-head:#28292a;--g-chip:#3c3d3e}' +
+    '.gm.solo{display:block;padding:16px}.gm button{font:inherit;color:inherit}.gm svg{flex:none;display:block}' +
+    '.gm-nav{display:flex;flex-direction:column;padding:0 0 12px;min-width:0;position:sticky;top:8px;align-self:start;max-height:calc(100vh - 24px);overflow:auto}' +
+    '.gm-cmpb{display:inline-flex;align-items:center;gap:12px;align-self:flex-start;margin:0 0 14px 8px;background:var(--g-cmp);color:var(--g-ink)!important;border:0;border-radius:16px;height:56px;padding:0 24px 0 18px;font-weight:600!important;cursor:pointer;transition:box-shadow .15s}' +
+    '.gm-cmpb:hover{box-shadow:0 1px 3px rgba(0,0,0,.3),0 4px 8px 3px rgba(0,0,0,.15)}' +
+    '.gm-nv{display:flex;align-items:center;gap:16px;height:32px;padding:0 12px 0 26px;margin:0;border:0;background:none;border-radius:0 16px 16px 0;cursor:pointer;text-align:left;color:var(--g-ink2)!important;white-space:nowrap}' +
+    '.gm-nv span{flex:1;overflow:hidden;text-overflow:ellipsis}.gm-nv em{font-style:normal;font-size:12.5px;letter-spacing:.2px}.gm-nv.b span,.gm-nv.b em{font-weight:700}.gm-nv:hover{background:var(--g-hov)}' +
+    '.gm-nv.on{background:var(--g-sel);color:var(--g-ink)!important;font-weight:700}.gm-nv.on em{font-weight:700}.gm-nh{font-size:16px;font-weight:500;color:var(--g-ink);padding:16px 12px 6px 26px}' +
+    '.gm-main{min-width:0;display:flex;flex-direction:column}' +
+    '.gm-top{display:flex;align-items:center;gap:12px;margin:0 0 8px}.gm-srch{flex:1;max-width:720px;display:flex;align-items:center;gap:10px;background:var(--g-srch);border-radius:24px;height:48px;padding:0 6px 0 16px;color:var(--g-ink2);transition:background .15s,box-shadow .15s}' +
+    '.gm-srch:focus-within{background:var(--g-pan);box-shadow:0 1px 1px rgba(65,69,73,.3),0 1px 3px 1px rgba(65,69,73,.15)}.gm-srch input{flex:1;min-width:0;border:0;background:none;outline:0;font:inherit;font-size:16px;color:var(--g-ink)}' +
+    '.gm-srch button,.gm-ib{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:50%;border:0;background:none;cursor:pointer;color:var(--g-ink2)!important;flex:none;padding:0}' +
+    '.gm-srch button:hover,.gm-ib:hover{background:rgba(68,71,70,.1)}html[data-theme=dark] .gm-ib:hover{background:rgba(227,227,227,.1)}.gm-acct{margin-left:auto;font-size:12.5px;color:var(--g-ink3);white-space:nowrap}' +
+    '.gm-pan{flex:1;background:var(--g-pan);border-radius:16px;overflow:hidden;min-width:0}' +
+    '.gm-bar{display:flex;align-items:center;gap:4px;height:48px;padding:0 8px 0 10px;border-bottom:1px solid var(--g-line);position:sticky;top:0;z-index:4;background:var(--g-pan)}' +
+    '.gm-bar input[type=checkbox],.gm-ck input{width:16px;height:16px;margin:0;cursor:pointer;accent-color:var(--g-blue)}.gm-bar label.gm-ib{cursor:pointer}.gm-sp{flex:1}.gm-pg{font-size:12.5px;color:var(--g-ink3);padding:0 6px;white-space:nowrap}.gm-bn{font-size:13px;color:var(--g-ink2);padding:0 6px}' +
+    '.gm-note{padding:10px 20px;font-size:13px;color:var(--g-ink2);border-bottom:1px solid var(--g-line);background:var(--g-head)}.gm-note.err{color:#c5221f}' +
+    '.gm-r{display:grid;grid-template-columns:34px 30px 200px minmax(0,1fr) 92px;align-items:center;height:40px;padding:0 16px 0 10px;border-bottom:1px solid var(--g-line);background:var(--g-read);cursor:pointer;position:relative;color:var(--g-ink2)}' +
+    '.gm-r.u{background:var(--g-pan);color:var(--g-ink)}.gm-r.u .f,.gm-r.u .s b,.gm-r.u .d{font-weight:700;color:var(--g-ink)}.gm-r.sel{background:var(--g-chk)}' +
+    '.gm-r:hover{box-shadow:inset 1px 0 0 #dadce0,inset -1px 0 0 #dadce0,0 1px 2px 0 rgba(60,64,67,.3),0 1px 3px 1px rgba(60,64,67,.15);z-index:2}html[data-theme=dark] .gm-r:hover{box-shadow:0 1px 3px rgba(0,0,0,.6),0 2px 6px 2px rgba(0,0,0,.35)}' +
+    '.gm-r.cur::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--g-blue)}' +
+    '.gm-ck{display:flex;align-items:center;justify-content:center;height:100%}.gm-st{border:0;background:none;padding:0;width:24px;height:24px;cursor:pointer;color:#9aa0a6!important}.gm-st svg{width:18px;height:18px}.gm-st.on{color:#f4b400!important}.gm-st.on svg{fill:#f4b400}' +
+    '.gm-r .f{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:16px}.gm-r .f .n{font-weight:400;color:var(--g-ink3);font-size:12.5px;margin-left:4px}' +
+    '.gm-r .s{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}.gm-r .s b{font-weight:500;color:var(--g-ink)}.gm-r:not(.u) .s b{font-weight:400}.gm-r .sn{color:var(--g-ink3)}' +
+    '.gm-r .d{text-align:right;font-size:12.5px;white-space:nowrap}.gm-r .hv{display:none;position:absolute;right:8px;top:0;bottom:0;align-items:center;background:inherit}.gm-r:hover .hv{display:flex}.gm-r:hover .d{visibility:hidden}.gm-r .hv .gm-ib{width:36px;height:36px}' +
+    '.gm-lb{display:inline-block;vertical-align:1px;font-size:12px;line-height:18px;font-weight:500;border-radius:4px;padding:0 6px;margin-right:6px;background:var(--g-chip);color:var(--g-ink2)}' +
+    '.em-tag{display:inline-block;vertical-align:1px;font-size:12px;line-height:18px;font-weight:500;border-radius:4px;padding:0 6px;margin-right:6px;color:#fff;background:var(--c)}' +
+    '.gm-lb.need{background:#fce8b2;color:#7a4f01}.gm-lb.rp{background:#fad2cf;color:#a50e0e}.gm-lb.dn{background:#ceead6;color:#0d652d}html[data-theme=dark] .gm-lb.need{background:#5c4300;color:#fde293}html[data-theme=dark] .gm-lb.rp{background:#601410;color:#f6aea9}html[data-theme=dark] .gm-lb.dn{background:#0d3d1f;color:#a8dab5}' +
+    '.em-wt{width:8px;height:8px;border-radius:50%;background:#e37400;display:inline-block;margin-right:6px;vertical-align:1px}' +
+    '.gm-empty{padding:48px 20px;text-align:center;color:var(--g-ink3)}.gm-keys{font-size:12px;color:var(--g-ink3);padding:14px 20px}.gm-keys kbd{border:1px solid var(--g-line);border-bottom-width:2px;border-radius:4px;padding:0 5px;font:inherit;font-size:11px}' +
+    /* reading view */
+    '.gm-th{padding:0 0 24px}.gm-subj{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:20px 24px 8px 72px;font-size:22px;line-height:28px;font-weight:400;color:var(--g-ink)}.gm-subj .em-tag,.gm-subj .gm-lb{font-size:12px}' +
+    '.em-grid{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:0;align-items:start}.em-side{padding:12px 16px 12px 0}' +
+    '.gm-m{display:grid;grid-template-columns:56px minmax(0,1fr);padding:16px 24px 8px 16px;border-bottom:1px solid var(--g-line)}.gm-m:last-of-type{border-bottom:0}.gm-av{width:40px;height:40px;border-radius:50%;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:18px;font-weight:500;margin-left:8px}' +
+    '.gm-mh{display:flex;align-items:flex-start;gap:8px}.gm-mh .w{flex:1;min-width:0;font-size:14px;line-height:20px}.gm-mh .w b{font-weight:700;color:var(--g-ink)}.gm-mh .w .a{color:var(--g-ink3);font-size:12px}.gm-mh .w .t{color:var(--g-ink3);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+    '.gm-mh .tm{font-size:12px;color:var(--g-ink3);white-space:nowrap;padding-top:2px}.gm-mb{margin-top:14px;font-size:14px;line-height:1.55;white-space:pre-wrap;word-break:break-word;color:var(--g-ink)}.gm-m iframe{width:100%;border:0;min-height:80px;margin-top:10px;background:#fff;border-radius:6px}' +
+    '.gm-att{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 6px}.gm-att button{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--g-line);background:var(--g-pan);border-radius:8px;padding:8px 12px;cursor:pointer;max-width:260px;font-size:13px}.gm-att button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+    '.gm-rbtns{display:flex;gap:12px;padding:16px 24px 0 72px}.gm-pill{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 20px 0 16px;border-radius:20px;border:1px solid #747775;background:none;cursor:pointer;font-weight:500!important;color:var(--g-ink2)!important}.gm-pill:hover{background:rgba(68,71,70,.08)}' +
+    /* side panel */
+    '.em-card{background:var(--g-pan);border:1px solid var(--g-line);border-radius:12px;padding:12px 14px;margin:0 0 10px;font-size:13.5px;color:var(--g-ink)}.em-card h4{margin:0 0 8px;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--g-ink3)}' +
+    '.em-card .k{padding:6px 0;border-top:1px solid var(--g-line)}.em-card h4+.k{border-top:0}.em-card small{color:var(--g-ink3)}.em-card.fam{background:var(--g-read)}.em-card.need{border-color:#e37400}.em-card .acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}' +
+    '.em-card textarea{width:100%;box-sizing:border-box;min-height:60px;padding:8px;border-radius:8px;border:1px solid var(--g-line);font:inherit;background:var(--g-pan);color:inherit;margin-top:6px}' +
+    /* compose */
+    '.em-cmp{background:var(--g-pan);color:var(--g-ink);display:flex;flex-direction:column;font-size:14px}.em-cmp.pop{position:fixed;right:24px;bottom:0;width:560px;max-width:calc(100vw - 16px);height:min(600px,calc(100vh - 80px));z-index:9000;border-radius:8px 8px 0 0;box-shadow:0 8px 10px 1px rgba(0,0,0,.14),0 3px 14px 2px rgba(0,0,0,.12),0 5px 5px -3px rgba(0,0,0,.2);overflow:hidden}' +
+    '.em-cmp.pop.min{height:40px}.em-cmp.inl{margin:8px 24px 0 72px;border-radius:12px;box-shadow:0 1px 2px 0 rgba(60,64,67,.3),0 2px 6px 2px rgba(60,64,67,.15);min-height:330px}' +
+    '.gm-ch{display:flex;align-items:center;height:40px;padding:0 6px 0 16px;background:var(--g-head);font-size:14px;font-weight:500;cursor:default;flex:none}.gm-ch span{flex:1}.gm-ch .gm-ib{width:30px;height:30px}.gm-ch .gm-ib svg{width:18px;height:18px}.em-cmp.inl .gm-ch{background:none;border-bottom:1px solid var(--g-line)}' +
+    '.gm-cf{display:flex;align-items:center;gap:8px;margin:0 16px;border-bottom:1px solid var(--g-line);min-height:38px}.gm-cf label{color:var(--g-ink3);font-size:14px;min-width:24px}.gm-cf input,.gm-cf select{flex:1;min-width:0;border:0;outline:0;background:none;font:inherit;color:var(--g-ink);padding:8px 0}' +
+    '.gm-cf select option,.gm-cf select optgroup{background:var(--g-pan);color:var(--g-ink)}.em-cmp textarea#emBody{flex:1;min-height:160px;border:0;outline:0;resize:none;background:none;font:inherit;color:var(--g-ink);padding:12px 16px;line-height:1.5}' +
+    '.em-files{display:flex;flex-wrap:wrap;gap:6px;padding:0 16px 6px}.em-files .f{display:inline-flex;align-items:center;gap:6px;background:var(--g-read);border:1px solid var(--g-line);border-radius:6px;padding:4px 8px;font-size:12.5px}.em-files a{color:var(--g-ink3);text-decoration:none;font-weight:700}' +
+    '.gm-cb{display:flex;align-items:center;gap:4px;padding:10px 12px 12px 16px;flex-wrap:wrap}.gm-send{height:36px;padding:0 24px;border-radius:18px;border:0;background:var(--g-blue);color:var(--g-bluet)!important;font-weight:600!important;cursor:pointer}.gm-send:hover{box-shadow:0 1px 2px rgba(0,0,0,.3),0 1px 3px 1px rgba(0,0,0,.15)}.gm-send:disabled{opacity:.6}' +
+    '.gm-cb .gm-ib{width:36px;height:36px}.gm-cmsg{flex-basis:100%;font-size:12px;color:var(--g-ink3);padding:6px 0 0}.gm-cmsg:empty{display:none}.gm-hint{margin:0 16px 4px;border:0;border-bottom:1px dashed var(--g-line);background:none;font:inherit;font-size:13px;color:var(--g-ink);padding:6px 0;outline:0}' +
+    '.em-undo{position:fixed;left:24px;bottom:24px;z-index:9999;background:#323232;color:#fff;border-radius:4px;padding:14px 16px 14px 24px;display:flex;gap:24px;align-items:center;font-size:14px;box-shadow:0 3px 5px -1px rgba(0,0,0,.2),0 6px 10px 0 rgba(0,0,0,.14)}.em-undo button{background:none;border:0;color:#8ab4f8;font:inherit;font-weight:600;cursor:pointer}' +
+    '.em-side .chip{display:inline-flex;align-items:center;height:32px;padding:0 14px;border-radius:16px;border:1px solid #747775;background:none;color:var(--g-ink2);font-size:13px;font-weight:500;cursor:pointer}.em-side .chip:hover{background:rgba(68,71,70,.08)}' +
+    '.em-side .btn{display:inline-flex;align-items:center;height:32px!important;padding:0 16px!important;border-radius:16px;border:0;background:var(--g-blue);color:var(--g-bluet);font-size:13px;font-weight:600;cursor:pointer;width:auto!important}' +
+    '@media(max-width:1100px){.em-grid{grid-template-columns:1fr}.em-side{padding:0 16px}}' +
+    '@media(max-width:860px){.gm{grid-template-columns:1fr;padding:8px;align-content:start}.gm-keys:last-child{display:none}.gm-nav{align-items:center}.gm-nav{position:static;flex-direction:row;overflow-x:auto;max-height:none;gap:4px;padding:0 0 8px}.gm-cmpb{height:40px;margin:0;padding:0 16px 0 12px;flex:none}.gm-nv{border-radius:16px;padding:0 12px;flex:none;gap:8px}.gm-nh,.gm-acct{display:none}' +
+      '.gm-r{grid-template-columns:30px 26px minmax(0,1fr) 56px;grid-template-rows:auto auto;height:auto;padding:8px 10px}.gm-r .f{grid-column:3}.gm-r .d{grid-column:4;grid-row:1}.gm-r .s{grid-column:3/5;grid-row:2}.gm-r .gm-ck,.gm-r .gm-st{grid-row:1/3}.gm-r:hover .hv{display:none}.gm-r:hover .d{visibility:visible}' +
+      '.gm-subj{padding:16px}.gm-m{padding:12px}.gm-rbtns{padding:12px 16px 0}.em-cmp.inl{margin:8px 12px 0}.em-cmp.pop{right:8px}}' +
+    '</style>';
+  function nav() {
+    var C = S.counts || { tags: {} };
+    var it = function (attr, val, ic, label, n, title, bold) { var on = attr === 'tag' ? S.tag === val : (!S.tag && S.box === val);
+      return '<button type="button" class="gm-nv' + (on ? ' on' : '') + (n && bold ? ' b' : '') + '" data-' + attr + '="' + val + '"' + (title ? ' title="' + esc(title) + '"' : '') + '>' + ic + '<span>' + label + '</span>' + (n ? '<em>' + n + '</em>' : '') + '</button>'; };
+    return '<aside class="gm-nav"><button type="button" class="gm-cmpb" id="emNew">' + IC.pen + '<span>Compose</span></button>' +
+      it('tag', 'families', IC.inbox, 'Families', '', 'Families and real people only (no automatic emails or newsletters)') +
+      it('tag', 'inbox', IC.tray, 'Whole inbox', pv() && C.unread ? C.unread : '', 'Everything in the inbox', true) +
+      it('box', 'starred', IC.star, 'Starred') +
+      it('tag', 'waiting', IC.clock, 'Waiting for a reply', C.waiting || '', 'The last message is theirs', true) +
+      it('tag', 'mine', IC.user, 'I’m handling', C.mine || '') +
+      it('box', 'sent', IC.send, 'Sent') +
+      it('tag', 'drafts', IC.file, 'Drafts', C.drafts || '', '', true) +
+      it('box', 'unread', IC.mail, 'Unread') +
+      it('box', 'all', IC.stack, 'All mail') +
+      (Object.keys(S.labels).some(function (k) { return (C.tags || {})[k]; }) ? '<div class="gm-nh">Labels</div>' + Object.keys(S.labels).filter(function (k) { return (C.tags || {})[k]; }).map(function (k) {
+        return it('tag', k, '<i style="color:' + (TAGC[k] || '#777') + ';display:contents">' + IC.lab + '</i>', esc(S.labels[k]), C.tags[k]); }).join('') : '') +
+      '<div class="gm-nh">More</div><button type="button" class="gm-nv" id="emTpls">' + IC.doc + '<span>Templates and automatic emails</span></button></aside>';
+  }
+  function shell(inner) { var c = !!(S.st && S.st.connected);
+    S.el.innerHTML = CSS + '<div class="gm' + (c ? '' : ' solo') + '">' + (c ? nav() : '') + '<div class="gm-main">' +
+      (c ? '<div class="gm-top"><label class="gm-srch">' + IC.search + '<input id="emQ" placeholder="Search mail" value="' + esc(S.q) + '" autocomplete="off">' + (S.q ? '<button type="button" id="emQx" title="Clear search">' + IC.x + '</button>' : '') + '</label><span class="gm-acct">info@australianmartialarts.com.au</span></div>'
+        : '<h2 class="sec">Email <span class="tsum" style="font-weight:400">info@australianmartialarts.com.au</span></h2>') +
+      '<div class="gm-pan">' + inner + '</div></div></div>';
+    if (c) wireNav(); }
+  function leave() { S.open = null; S.th = null; if (S.compose && S.compose.threadId) S.compose = null; S.sel = {}; S.cur = -1; }
+  function wireNav() {
+    Array.prototype.forEach.call(S.el.querySelectorAll('.gm-nav [data-box]'), function (b) { b.onclick = function () { leave(); S.box = b.dataset.box; S.tag = ''; S.q = ''; list(); }; });
+    Array.prototype.forEach.call(S.el.querySelectorAll('.gm-nav [data-tag]'), function (b) { b.onclick = function () { leave(); S.tag = b.dataset.tag; S.q = ''; list(); }; });
+    var q = S.el.querySelector('#emQ'); if (q) q.onkeydown = function (e) { if (e.key === 'Enter') { leave(); S.q = q.value.trim(); S.tag = ''; if (!S.q) S.tag = 'families'; list(); } };
+    var qx = S.el.querySelector('#emQx'); if (qx) qx.onclick = function (e) { e.preventDefault(); leave(); S.q = ''; S.tag = 'families'; list(); };
+    var tp = S.el.querySelector('#emTpls'); if (tp) tp.onclick = function () { if (typeof window.AMAOS_GO === 'function') window.AMAOS_GO('emtpl'); else location.hash = '#/emtpl'; };
+    var nw = S.el.querySelector('#emNew'); if (nw) nw.onclick = function () { if (S.compose && !S.compose.threadId) { S.compose.min = false; } else S.compose = { to: '', subject: '', body: sig() }; if (S.open && S.th) drawThread(); else drawList(); var t = S.el.querySelector('#emTo'); if (t) t.focus(); };
+  }
 
   function start() {
     shell('<p class="note">Loading the inbox…</p>');
@@ -81,42 +169,44 @@
   function pv() { var f = String((S.st && S.st.staff) || '').toLowerCase(); return f === 'mark' || f === 'tate'; } // 15 Dec 2026 (Mark): unread and reply-needed counts, preview on Mark's and Tate's logins first
   var NOWAIT = { spam: 1, supplier: 1, system: 1 };
   function drawList() {
-    var C = S.counts || { tags: {}, waiting: 0, mine: 0 };
-    var h = '<div class="em-top"><button type="button" class="btn" id="emNew" style="width:auto;padding:9px 16px">New email</button>' +
-      '<button type="button" class="chip" data-tag="families" aria-pressed="' + (S.tag === 'families') + '" title="Families and real people only (no automatic emails or newsletters)">Families</button>' +
-      '<button type="button" class="chip" data-tag="inbox" aria-pressed="' + (S.tag === 'inbox') + '">Whole inbox</button>' +
-      [['unread', 'Unread'], ['starred', 'Starred'], ['sent', 'Sent'], ['all', 'All mail']].map(function (b) { return '<button type="button" class="chip" data-box="' + b[0] + '" aria-pressed="' + (!S.tag && S.box === b[0]) + '">' + b[1] + (pv() && b[0] === 'unread' && C.unread >= 0 && C.unread != null ? '<b>' + C.unread + '</b>' : '') + '</button>'; }).join('') +
-      '<input id="emQ" placeholder="Search email (name, subject, words)" value="' + esc(S.q) + '"><button type="button" class="chip" id="emTpls">Templates and automatic emails</button></div>' +
-      '<div class="em-q"><button type="button" class="chip" data-tag="waiting" aria-pressed="' + (S.tag === 'waiting') + '"><span class="em-wt"></span> Waiting for a reply<b>' + (C.waiting || 0) + '</b>' + (pv() && C.waiting && C.waitingUnread != null ? '<span class="em-rd">' + (C.waiting - C.waitingUnread) + ' already read</span>' : '') + '</button>' +
-      '<button type="button" class="chip" data-tag="mine" aria-pressed="' + (S.tag === 'mine') + '">I\'m handling<b>' + (C.mine || 0) + '</b></button>' +
-      '<button type="button" class="chip" data-tag="drafts" aria-pressed="' + (S.tag === 'drafts') + '">Drafts<b>' + (C.drafts || 0) + '</b></button>' +
-      Object.keys(S.labels).filter(function (k) { return (C.tags || {})[k]; }).map(function (k) { return '<button type="button" class="chip" data-tag="' + k + '" aria-pressed="' + (S.tag === k) + '">' + esc(S.labels[k]) + '<b>' + C.tags[k] + '</b></button>'; }).join('') + '</div>';
-    if (S.tagError && !S.tag) h += '<p class="msg err" style="margin:0 0 10px">The AI couldn\'t sort these emails just now (' + esc(S.tagError) + '). Tags will appear on the next try.</p>';
-    if (S.tag === 'waiting') h += '<p class="note" style="margin:-4px 0 10px">Emails in the inbox where the last message is theirs' + (pv() ? ', read or not' : '') + ', oldest first' + (C.oldestHours ? ' (the oldest has waited ' + C.oldestHours + ' working hours)' : '') + '. Press Done when it\'s sorted.</p>';
-    if (S.compose && !S.open) h += composeBox();
-    var nsel = Object.keys(S.sel).length;
-    if (nsel) h += '<div class="em-bulk"><b>' + nsel + ' selected</b><button type="button" class="btn" style="width:auto;padding:6px 14px" data-bulk="done">Done</button><button type="button" class="chip" data-bulk="archive">Archive</button><button type="button" class="chip" data-bulk="read">Mark read</button><button type="button" class="chip" data-bulk="unread">Mark unread</button><button type="button" class="chip" data-bulk="all">Select all ' + S.items.length + '</button><button type="button" class="chip" data-bulk="none">Clear</button><span class="note" id="emBulkMsg"></span></div>';
-    h += '<div class="em-list">' + (S.items.length ? S.items.map(function (x, i) { var m = x.meta || {}, nm = S.box === 'sent' && !S.tag ? 'To: ' + who(x.to) : (m.fam || who(x.from));
-      return '<div class="em-it' + (x.unread ? ' u' : '') + (i === S.cur ? ' cur' : '') + '" data-th="' + esc(x.id) + '" data-i="' + i + '"><input type="checkbox" class="ck" data-sel="' + esc(x.id) + '"' + (S.sel[x.id] ? ' checked' : '') + ' title="Select (X)"><button type="button" class="em-star' + (x.starred ? ' on' : '') + '" data-star="' + esc(x.id) + '" title="Star">★</button><div class="f">' + (m.waiting && m.status !== 'done' && (S.box !== 'sent' || S.tag) ? '<span class="em-wt" title="Waiting for our reply"></span> ' : '') + esc(nm) + (x.n > 1 ? ' <span class="sn">(' + x.n + ')</span>' : '') + (m.label ? '<span class="lb">' + esc(m.label) + '</span>' : '') + '</div>' +
-        '<div class="s">' + esc(x.subject) + ' <span class="sn">– ' + esc(m.summary || x.snippet) + '</span></div><div class="x">' + (m.replying ? '<span class="em-rp">' + esc(first(m.replying)) + ' is replying</span>' : '') + pill(m.tag) + (m.handler ? '<span class="em-who" title="Handling it">' + esc(first(m.handler)) + '</span>' : '') + (m.status === 'done' ? '<span class="em-dn">Done</span>' : '') + (pv() && m.waiting && m.status !== 'done' && !NOWAIT[m.tag] && (S.box !== 'sent' || S.tag) ? '<span class="em-need" title="The last message is theirs: still needs our reply">Reply needed</span>' : '') + '</div><div class="d">' + when(x.at) + '</div></div>'; }).join('') : '<p class="note" style="padding:14px">' + (S.busy ? 'Loading…' : S.tag === 'waiting' ? 'Nothing waiting. Every family has a reply.' : 'Nothing here.') + '</p>') + '</div>' +
-      (S.next ? '<div class="em-row"><button type="button" class="chip" id="emMore">' + (S.busy ? 'Loading…' : 'Show more') + '</button></div>' : '') +
-      '<div class="em-keys">Keys: <kbd>J</kbd>/<kbd>K</kbd> next/previous · <kbd>Enter</kbd> open · <kbd>R</kbd> reply · <kbd>E</kbd> archive · <kbd>D</kbd> done · <kbd>X</kbd> select · <kbd>U</kbd> back to the list · <kbd>/</kbd> search</div>';
+    var C = S.counts || { tags: {}, waiting: 0, mine: 0 }, nsel = Object.keys(S.sel).length, all = S.items.length && nsel >= S.items.length;
+    var h = '<div class="gm-bar"><label class="gm-ib" title="Select all"><input type="checkbox" id="emAll"' + (all ? ' checked' : '') + '></label>' +
+      (nsel ? [['done', 'Done (sorted)', IC.check], ['archive', 'Archive', IC.arch], ['read', 'Mark as read', IC.open], ['unread', 'Mark as unread', IC.mail]].map(function (b) { return '<button type="button" class="gm-ib" data-bulk="' + b[0] + '" title="' + b[1] + '">' + b[2] + '</button>'; }).join('') +
+        '<span class="gm-bn">' + nsel + ' selected</span><span class="gm-bn" id="emBulkMsg"></span>'
+        : '<button type="button" class="gm-ib" id="emRef" title="Refresh">' + IC.ref + '</button>') +
+      '<span class="gm-sp"></span><span class="gm-pg">' + (S.items.length ? '1–' + S.items.length + (S.next ? ' of many' : ' of ' + S.items.length) : '') + '</span>' +
+      '<button type="button" class="gm-ib" disabled style="opacity:.35" title="Newer">' + IC.left + '</button><button type="button" class="gm-ib" id="emMore" title="Older"' + (S.next ? '' : ' disabled style="opacity:.35"') + '>' + IC.right + '</button></div>';
+    if (S.tagError && !S.tag) h += '<div class="gm-note err">The AI couldn\'t sort these emails just now (' + esc(S.tagError) + '). Labels will appear on the next try.</div>';
+    if (S.tag === 'waiting') h += '<div class="gm-note">Emails in the inbox where the last message is theirs' + (pv() ? ', read or not' : '') + ', oldest first' + (C.oldestHours ? ' (the oldest has waited ' + C.oldestHours + ' working hours)' : '') + '. Press Done when it\'s sorted.</div>';
+    if (S.q) h += '<div class="gm-note">Results for <b>' + esc(S.q) + '</b></div>';
+    h += '<div class="gm-list">' + (S.items.length ? S.items.map(function (x, i) { var m = x.meta || {}, nm = S.box === 'sent' && !S.tag ? 'To: ' + who(x.to) : (m.fam || who(x.from)), open = m.status !== 'done' && (S.box !== 'sent' || S.tag);
+      var lbl = (m.replying ? '<span class="gm-lb rp">' + esc(first(m.replying)) + ' is replying</span>' : '') + pill(m.tag) + (m.handler ? '<span class="gm-lb" title="Handling it">' + esc(first(m.handler)) + '</span>' : '') +
+        (m.status === 'done' ? '<span class="gm-lb dn">Done</span>' : '') + (pv() && m.waiting && open && !NOWAIT[m.tag] ? '<span class="gm-lb need" title="The last message is theirs: still needs our reply">Reply needed</span>' : '') + (m.label ? '<span class="gm-lb">' + esc(m.label) + '</span>' : '');
+      return '<div class="gm-r' + (x.unread ? ' u' : '') + (S.sel[x.id] ? ' sel' : '') + (i === S.cur ? ' cur' : '') + '" data-th="' + esc(x.id) + '" data-i="' + i + '">' +
+        '<label class="gm-ck" title="Select (X)"><input type="checkbox" class="ck" data-sel="' + esc(x.id) + '"' + (S.sel[x.id] ? ' checked' : '') + '></label>' +
+        '<button type="button" class="gm-st' + (x.starred ? ' on' : '') + '" data-star="' + esc(x.id) + '" title="' + (x.starred ? 'Starred' : 'Not starred') + '">' + IC.star + '</button>' +
+        '<div class="f">' + (m.waiting && open ? '<span class="em-wt" title="Waiting for our reply"></span>' : '') + esc(nm) + (x.n > 1 ? '<span class="n">' + x.n + '</span>' : '') + '</div>' +
+        '<div class="s">' + lbl + '<b>' + esc(x.subject || '(no subject)') + '</b><span class="sn"> - ' + esc(m.summary || x.snippet) + '</span></div>' +
+        '<div class="d">' + when(x.at) + '</div>' +
+        '<div class="hv"><button type="button" class="gm-ib" data-hv="archive" title="Archive">' + IC.arch + '</button><button type="button" class="gm-ib" data-hv="done" title="Done (sorted)">' + IC.check + '</button>' +
+        '<button type="button" class="gm-ib" data-hv="' + (x.unread ? 'read' : 'unread') + '" title="' + (x.unread ? 'Mark as read' : 'Mark as unread') + '">' + (x.unread ? IC.open : IC.mail) + '</button></div></div>'; }).join('')
+      : '<div class="gm-empty">' + (S.busy ? 'Loading…' : S.tag === 'waiting' ? 'Nothing waiting. Every family has a reply.' : S.q ? 'No messages matched your search.' : 'Nothing here.') + '</div>') + '</div>' +
+      (S.next ? '<div class="gm-keys" style="text-align:center"><button type="button" class="gm-pill" id="emMore2">' + (S.busy ? 'Loading…' : 'Show older') + '</button></div>' : '') +
+      '<div class="gm-keys">Keys: <kbd>J</kbd>/<kbd>K</kbd> next/previous · <kbd>Enter</kbd> open · <kbd>R</kbd> reply · <kbd>E</kbd> archive · <kbd>D</kbd> done · <kbd>X</kbd> select · <kbd>U</kbd> back to the list · <kbd>/</kbd> search</div>';
+    if (S.compose) h += composeBox();
     shell(h); wireList();
   }
 
   function wireList() {
-    Array.prototype.forEach.call(S.el.querySelectorAll('[data-box]'), function (b) { b.onclick = function () { S.box = b.dataset.box; S.tag = ''; S.sel = {}; S.cur = -1; list(); }; });
-    Array.prototype.forEach.call(S.el.querySelectorAll('[data-tag]'), function (b) { b.onclick = function () { S.tag = S.tag === b.dataset.tag ? 'families' : b.dataset.tag; S.sel = {}; S.cur = -1; list(); }; });
-    var q = S.el.querySelector('#emQ'); q.onkeydown = function (e) { if (e.key === 'Enter') { S.q = q.value.trim(); S.tag = ''; list(); } };
-    var tp = S.el.querySelector('#emTpls'); if (tp) tp.onclick = function () { if (typeof window.AMAOS_GO === 'function') window.AMAOS_GO('emtpl'); else location.hash = '#/emtpl'; };
-    S.el.querySelector('#emNew').onclick = function () { S.compose = { to: '', subject: '', body: sig() }; drawList(); };
-    var m = S.el.querySelector('#emMore'); if (m) m.onclick = function () { list(true); };
-    Array.prototype.forEach.call(S.el.querySelectorAll('[data-th]'), function (r) { r.onclick = function (e) { if (e.target.closest('[data-star]') || e.target.closest('[data-sel]')) return; var dr = /^draft:(\d+)$/.exec(r.dataset.th); if (dr) openDraft(+dr[1]); else openThread(r.dataset.th); };
+    var more = function () { if (S.next && !S.busy) list(true); };
+    var m = S.el.querySelector('#emMore'); if (m) m.onclick = more; var m2 = S.el.querySelector('#emMore2'); if (m2) m2.onclick = more;
+    var rf = S.el.querySelector('#emRef'); if (rf) rf.onclick = function () { rf.style.transform = 'rotate(360deg)'; rf.style.transition = 'transform .6s'; if (S.tag && S.tag !== 'drafts') sync(true); list(false, S.items.length > 0); };
+    var al = S.el.querySelector('#emAll'); if (al) al.onchange = function () { if (al.checked) S.items.forEach(function (x) { S.sel[x.id] = 1; }); else S.sel = {}; drawList(); };
+    Array.prototype.forEach.call(S.el.querySelectorAll('[data-th]'), function (r) { r.onclick = function (e) { if (e.target.closest('[data-star]') || e.target.closest('.gm-ck') || e.target.closest('[data-hv]')) return; var dr = /^draft:(\d+)$/.exec(r.dataset.th); if (dr) openDraft(+dr[1]); else openThread(r.dataset.th); };
       var t = 0; r.onmouseenter = function () { t = setTimeout(function () { prefetch(r.dataset.th); }, 150); }; r.onmouseleave = function () { clearTimeout(t); }; });
     Array.prototype.forEach.call(S.el.querySelectorAll('[data-sel]'), function (c) { c.onchange = function () { if (c.checked) S.sel[c.dataset.sel] = 1; else delete S.sel[c.dataset.sel]; drawList(); }; });
-    Array.prototype.forEach.call(S.el.querySelectorAll('[data-bulk]'), function (b) { b.onclick = function () { var a = b.dataset.bulk;
-      if (a === 'none') { S.sel = {}; drawList(); return; } if (a === 'all') { S.items.forEach(function (x) { S.sel[x.id] = 1; }); drawList(); return; }
-      bulk(a, Object.keys(S.sel)); }; });
+    Array.prototype.forEach.call(S.el.querySelectorAll('[data-bulk]'), function (b) { b.onclick = function () { bulk(b.dataset.bulk, Object.keys(S.sel)); }; });
+    Array.prototype.forEach.call(S.el.querySelectorAll('[data-hv]'), function (b) { b.onclick = function (e) { e.stopPropagation(); var id = b.closest('[data-th]').dataset.th; if (/^draft:/.test(id)) return; bulk(b.dataset.hv, [id]); }; });
     Array.prototype.forEach.call(S.el.querySelectorAll('[data-star]'), function (b) { b.onclick = function () { var x = S.items.filter(function (i) { return i.id === b.dataset.star; })[0]; x.starred = !x.starred; b.classList.toggle('on', x.starred); API({ op: 'modify', id: x.id, action: x.starred ? 'star' : 'unstar' }); }; });
     wireCompose();
   }
@@ -135,17 +225,17 @@
   function sig() { return '\n\nKind regards,\n' + staffFirst() + '\nAustralian Martial Arts'; }
 
   function openThread(id) {
-    S.open = id; S.th = null; if (S.compose && S.compose.threadId !== id) S.compose = null; S.work = null; S.ins = null; S.sug = null; S.fam = undefined; shell('<p class="note">Opening…</p>');
+    S.open = id; S.th = null; if (S.compose && S.compose.threadId && S.compose.threadId !== id) S.compose = null; S.work = null; S.ins = null; S.sug = null; S.fam = undefined; shell('<p class="note">Opening…</p>');
     var pre = S.cache[id]; delete S.cache[id];
     (pre ? pre.then(function (j) { if (j && j.ok) { var it0 = S.items.filter(function (x) { return x.id === id; })[0]; if (it0 && it0.unread) API({ op: 'modify', id: id, action: 'read' }); } return j && j.ok ? j : API({ op: 'thread', id: id }); }) : API({ op: 'thread', id: id })).then(function (j) {
       if (S.open !== id) return;
       S.cur = S.items.map(function (x) { return x.id; }).indexOf(id);
       if (!j || !j.ok) { shell('<p class="msg err">' + esc((j && j.error) || 'Couldn\'t open it.') + '</p><button type="button" class="chip" id="emBack">Back</button>'); S.el.querySelector('#emBack').onclick = back; return; }
       S.th = j; S.fam = j.family || null; var it = S.items.filter(function (x) { return x.id === id; })[0]; if (it) it.unread = false; S.other = null;
-      if (S.compose && S.compose.threadId !== id) S.compose = null; drawThread();
+      if (S.compose && S.compose.threadId && S.compose.threadId !== id) S.compose = null; drawThread();
       // A saved draft for this email: yours opens straight away; someone else's is offered on the right.
-      if (!S.compose) API({ op: 'draftget', threadId: id }).then(function (r) { if (S.open !== id || S.compose || !r || !r.ok || !r.draft) return; var d = r.draft;
-        if (d.mine) { S.compose = { to: d.to, cc: d.cc, subject: d.subject, body: d.body, threadId: id, inReplyTo: d.inReplyTo, refs: d.refs, draftId: d.draftId, savedAt: d.at }; drawThread(); }
+      if (!S.compose || !S.compose.threadId) API({ op: 'draftget', threadId: id }).then(function (r) { if (S.open !== id || (S.compose && S.compose.threadId) || !r || !r.ok || !r.draft) return; var d = r.draft;
+        if (d.mine && !S.compose) { S.compose = { to: d.to, cc: d.cc, subject: d.subject, body: d.body, threadId: id, inReplyTo: d.inReplyTo, refs: d.refs, draftId: d.draftId, savedAt: d.at }; drawThread(); }
         else { S.other = d; drawSide(); } });
       var refs = []; j.messages.forEach(function (m) { ((m.subject || '') + ' ' + (m.text || String(m.html || '').replace(/<[^>]+>/g, ' '))).replace(/\b([A-Z]{1,3}[0-9][0-9A-Z-]{3,19})\b/g, function (x) { if (refs.indexOf(x) < 0 && refs.length < 8) refs.push(x); return x; }); });
       S.links = null; API({ op: 'links', email: j.email, key: (j.family && j.family.key) || '', refs: refs }).then(function (r) { if (S.open !== id) return; S.links = r && r.ok ? r.groups : []; drawSide(); });
@@ -158,24 +248,33 @@
   function back() { S.open = null; S.th = null; S.compose = null; if (!S.items.length) list(); else drawList(); counts(); }
 
   function drawThread() {
-    var j = S.th, ms = j.messages;
-    var h = '<div class="em-row" style="margin:0 0 12px"><button type="button" class="chip" id="emBack">← Back</button><button type="button" class="chip" data-act="archive">Archive</button><button type="button" class="chip" data-act="unread">Mark unread</button><button type="button" class="btn" id="emReply" style="width:auto;padding:8px 16px">Reply</button></div>' +
-      '<h3 style="margin:0 0 10px">' + esc(ms[0].subject || '(no subject)') + '</h3><div class="em-grid"><div>';
-    h += ms.map(function (m, i) {
-      return '<div class="em-msg"><div class="h"><div><b>' + esc(who(m.from)) + '</b> <span class="tsum">&lt;' + esc(addr(m.from)) + '&gt;</span><div class="tsum">To: ' + esc(m.to) + (m.cc ? ' · Cc: ' + esc(m.cc) : '') + '</div></div><div class="tsum">' + longWhen(m.at) + '</div></div>' +
-        (m.html ? '<iframe sandbox="allow-same-origin" data-i="' + i + '"></iframe>' : '<div class="b">' + esc(m.text) + '</div>') +
-        (m.files.length ? '<div class="em-row">' + m.files.map(function (f, k) { return '<button type="button" class="chip" data-att="' + i + ':' + k + '">Attachment: ' + esc(f.name) + '</button>'; }).join('') + '</div>' : '') + '</div>';
+    var j = S.th, ms = j.messages, it = S.items.filter(function (x) { return x.id === j.id; })[0], tg = (it && it.meta && it.meta.tag) || (S.ins && S.ins.tag) || '';
+    var h = '<div class="gm-bar"><button type="button" class="gm-ib" id="emBack" title="Back to the list (U)">' + IC.back + '</button>' +
+      '<button type="button" class="gm-ib" data-act="archive" title="Archive (E)">' + IC.arch + '</button><button type="button" class="gm-ib" id="emDoneT" title="Done (D)">' + IC.check + '</button>' +
+      '<button type="button" class="gm-ib" data-act="unread" title="Mark as unread">' + IC.mail + '</button><span class="gm-sp"></span>' +
+      (S.cur > -1 && S.items.length ? '<span class="gm-pg">' + (S.cur + 1) + ' of ' + S.items.length + (S.next ? '+' : '') + '</span><button type="button" class="gm-ib" data-nav="-1" title="Newer (K)"' + (S.cur > 0 ? '' : ' disabled style="opacity:.35"') + '>' + IC.left + '</button><button type="button" class="gm-ib" data-nav="1" title="Older (J)"' + (S.cur < S.items.length - 1 ? '' : ' disabled style="opacity:.35"') + '>' + IC.right + '</button>' : '') + '</div>' +
+      '<div class="gm-th"><div class="gm-subj">' + esc(ms[0].subject || '(no subject)') + (tg ? pill(tg) : '') + '</div><div class="em-grid"><div>';
+    h += ms.map(function (m, i) { var nm = who(m.from);
+      return '<div class="gm-m">' + avatar(nm) + '<div style="min-width:0"><div class="gm-mh"><div class="w"><b>' + esc(nm) + '</b> <span class="a">&lt;' + esc(addr(m.from)) + '&gt;</span><div class="t">to ' + esc(m.to) + (m.cc ? ', cc ' + esc(m.cc) : '') + '</div></div><div class="tm">' + longWhen(m.at) + '</div>' +
+        '<button type="button" class="gm-ib" data-rep="1" title="Reply" style="width:36px;height:36px;margin-top:-6px">' + IC.reply + '</button></div>' +
+        (m.html ? '<iframe sandbox="allow-same-origin" data-i="' + i + '"></iframe>' : '<div class="gm-mb">' + esc(m.text) + '</div>') +
+        (m.files.length ? '<div class="gm-att">' + m.files.map(function (f, k) { return '<button type="button" data-att="' + i + ':' + k + '" title="Download ' + esc(f.name) + '">' + IC.clip + '<span>' + esc(f.name) + '</span></button>'; }).join('') + '</div>' : '') + '</div></div>';
     }).join('');
-    if (S.compose) h += composeBox();
-    h += '</div><div class="em-side" id="emSide"></div></div>';
+    if (S.compose && S.compose.threadId === j.id) h += composeBox();
+    else h += '<div class="gm-rbtns"><button type="button" class="gm-pill" id="emReply">' + IC.reply + 'Reply</button></div>';
+    h += '</div><div class="em-side" id="emSide"></div></div></div>';
+    if (S.compose && !S.compose.threadId) h += composeBox();
     shell(h); drawSide();
-    Array.prototype.forEach.call(S.el.querySelectorAll('iframe[data-i]'), function (f) { var m = ms[+f.dataset.i]; f.srcdoc = '<base target="_blank"><style>body{font-family:system-ui,sans-serif;font-size:14px;line-height:1.5;margin:8px;color:#222;word-break:break-word}img{max-width:100%;height:auto}</style>' + m.html;
-      f.onload = function () { try { f.style.height = (f.contentDocument.body.scrollHeight + 24) + 'px'; } catch (e) { f.style.height = '500px'; } }; });
+    Array.prototype.forEach.call(S.el.querySelectorAll('iframe[data-i]'), function (f) { var m = ms[+f.dataset.i]; f.srcdoc = '<base target="_blank"><style>body{font-family:system-ui,sans-serif;font-size:14px;line-height:1.5;margin:0;color:#222;word-break:break-word}img{max-width:100%;height:auto}</style>' + m.html;
+      f.onload = function () { try { f.style.height = (f.contentDocument.body.scrollHeight + 16) + 'px'; } catch (e) { f.style.height = '500px'; } }; });
     S.el.querySelector('#emBack').onclick = back;
-    Array.prototype.forEach.call(S.el.querySelectorAll('[data-act]'), function (b) { b.onclick = function () { API({ op: 'modify', id: j.id, action: b.dataset.act }).then(function () { if (b.dataset.act === 'archive') S.items = S.items.filter(function (x) { return x.id !== j.id; }); else { var it = S.items.filter(function (x) { return x.id === j.id; })[0]; if (it) it.unread = true; } back(); }); }; });
-    S.el.querySelector('#emReply').onclick = function () { startReply(''); };
-    Array.prototype.forEach.call(S.el.querySelectorAll('[data-att]'), function (b) { b.onclick = function () { var p = b.dataset.att.split(':'), m = ms[+p[0]], f = m.files[+p[1]], was = b.textContent; b.textContent = 'Opening…';
-      API({ op: 'attachment', msg: m.id, att: f.id }).then(function (r) { b.textContent = was; if (!r || !r.ok) { alert((r && r.error) || 'Couldn\'t open it.'); return; }
+    Array.prototype.forEach.call(S.el.querySelectorAll('[data-act]'), function (b) { b.onclick = function () { API({ op: 'modify', id: j.id, action: b.dataset.act }).then(function () { if (b.dataset.act === 'archive') S.items = S.items.filter(function (x) { return x.id !== j.id; }); else { var it2 = S.items.filter(function (x) { return x.id === j.id; })[0]; if (it2) it2.unread = true; } back(); }); }; });
+    var dn = S.el.querySelector('#emDoneT'); if (dn) dn.onclick = function () { dn.disabled = true; API({ op: 'done', id: j.id }).then(function () { S.items = S.items.filter(function (x) { return x.id !== j.id; }); back(); }); };
+    Array.prototype.forEach.call(S.el.querySelectorAll('[data-nav]'), function (b) { b.onclick = function () { var n = S.items[S.cur + Number(b.dataset.nav)]; if (n) { S.cur += Number(b.dataset.nav); openThread(n.id); } }; });
+    var rp = S.el.querySelector('#emReply'); if (rp) rp.onclick = function () { startReply(''); };
+    Array.prototype.forEach.call(S.el.querySelectorAll('[data-rep]'), function (b) { b.onclick = function () { startReply(''); }; });
+    Array.prototype.forEach.call(S.el.querySelectorAll('[data-att]'), function (b) { b.onclick = function () { var p = b.dataset.att.split(':'), m = ms[+p[0]], f = m.files[+p[1]], sp = b.querySelector('span'), was = sp.textContent; sp.textContent = 'Opening…';
+      API({ op: 'attachment', msg: m.id, att: f.id }).then(function (r) { sp.textContent = was; if (!r || !r.ok) { alert((r && r.error) || 'Couldn\'t open it.'); return; }
         var bin = atob(r.data.replace(/-/g, '+').replace(/_/g, '/')), u8 = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
         var url = URL.createObjectURL(new Blob([u8], { type: f.type || 'application/octet-stream' })), a = document.createElement('a'); a.href = url; a.download = f.name; a.target = '_blank'; document.body.appendChild(a); a.click(); a.remove(); }); }; });
     wireCompose();
@@ -219,7 +318,7 @@
       if ((I.quick || []).length) h += '<h4 style="margin-top:12px">Quick replies</h4><div class="acts" style="margin-top:0">' + I.quick.slice(0, 3).map(function (q, i) { return '<button type="button" class="chip" data-quick="' + i + '" title="' + esc(q.text) + '">' + esc(q.label) + '</button>'; }).join('') + '</div>';
     }
     h += '</div>';
-    if (S.other && !S.compose) h += '<div class="em-card" style="border-color:#e0a800"><h4>Draft reply</h4><b>' + esc(first(S.other.by)) + '</b> started a reply (' + esc(longWhen(S.other.at)) + ').<div style="white-space:pre-wrap;font-size:13px;max-height:120px;overflow:auto;margin-top:6px;color:#555">' + esc(String(S.other.body).slice(0, 400)) + '</div><div class="acts"><button type="button" class="btn" style="width:auto;padding:7px 14px" id="emOther">Open their draft</button></div></div>';
+    if (S.other && !(S.compose && S.compose.threadId)) h += '<div class="em-card" style="border-color:#e0a800"><h4>Draft reply</h4><b>' + esc(first(S.other.by)) + '</b> started a reply (' + esc(longWhen(S.other.at)) + ').<div style="white-space:pre-wrap;font-size:13px;max-height:120px;overflow:auto;margin-top:6px;color:#555">' + esc(String(S.other.body).slice(0, 400)) + '</div><div class="acts"><button type="button" class="btn" style="width:auto;padding:7px 14px" id="emOther">Open their draft</button></div></div>';
     if (S.sug) h += '<div class="em-card" style="border-color:#9bc4a8"><h4>Suggested reply</h4>' + (S.sug.busy ? '<small>Writing a reply using the family\'s details…</small>' : S.sug.error ? '<small>' + esc(S.sug.error) + '</small>' :
       '<div style="white-space:pre-wrap;font-size:13.5px;line-height:1.45;max-height:260px;overflow:auto">' + esc(S.sug.text).replace(/\[check:[^\]]*\]/g, function (m) { return '<mark>' + m + '</mark>'; }) + '</div><div class="acts"><button type="button" class="btn" style="width:auto;padding:7px 14px" id="emSugUse">Use this reply</button><button type="button" class="chip" id="emSugNew">Write another</button></div><small>Read it and fill in anything highlighted before sending.</small>') + '</div>';
     h += '<div class="em-card"><h4>Who\'s on it</h4>';
@@ -272,15 +371,22 @@
       .replace(/\{school\}/g, f.school || I.school || '[check: school]').replace(/\{staff\}/g, staffFirst()); }
 
   function composeBox() {
-    var c = S.compose, T = S.tpls || [];
-    return '<div class="em-cmp" id="emCmp"><b>' + (c.threadId ? 'Reply' : 'New email') + '</b><input id="emTo" placeholder="To" value="' + esc(c.to) + '"><input id="emCc" placeholder="Cc (optional)" value="' + esc(c.cc || '') + '"><input id="emSub" placeholder="Subject" value="' + esc(c.subject) + '">' +
-      '<select id="emTpl"><option value="">' + (S.tpls ? (T.length ? 'Start from a template…' : 'No approved templates yet') : 'Loading templates…') + '</option>' + groupOpts(T) + '</select>' +
-      '<textarea id="emBody" placeholder="Write your email…">' + esc(c.body) + '</textarea>' +
-      '<div class="em-files">' + S.files.map(function (f, i) { return '<span class="chip">' + esc(f.name) + ' (' + Math.max(1, Math.round(f.size / 1024)) + ' KB) <a href="#" data-rmf="' + i + '" title="Remove">×</a></span>'; }).join('') + '<label class="chip" style="cursor:pointer">Attach files<input type="file" id="emFile" multiple hidden></label></div>' +
-      (c.threadId ? '<input id="emHint" placeholder="Optional: what the AI reply should say (e.g. offer Tuesday 4pm instead)" value="' + esc(c.hint || '') + '">' : '') +
-      '<div class="em-row"><button type="button" class="btn" id="emSend" style="width:auto;padding:9px 18px">Send</button>' + (c.threadId ? '<button type="button" class="chip" id="emDraft">Draft a reply with AI</button>' : '') +
-      '<button type="button" class="chip" id="emCancel" title="Close the box; the draft is kept">Close</button>' + (c.draftId ? '<button type="button" class="chip" id="emDiscard">Discard draft</button>' : '') +
-      '<span class="note" id="emSaved">' + (c.savedAt ? (c.by ? esc(first(c.by)) + '\'s draft, saved ' : 'Draft saved ') + esc(longWhen(c.savedAt)) : '') + '</span><span class="note" id="emMsg">Sends from info@australianmartialarts.com.au, signed by you.</span></div></div>';
+    var c = S.compose, T = S.tpls || [], pop = !c.threadId;
+    return '<div class="em-cmp ' + (pop ? 'pop' : 'inl') + (pop && c.min ? ' min' : '') + '" id="emCmp"><div class="gm-ch" id="emCmpH"><span>' + (c.threadId ? (c.by ? esc(first(c.by)) + '’s reply' : 'Reply') : (c.subject ? esc(c.subject) : 'New message')) + '</span>' +
+      (pop ? '<button type="button" class="gm-ib" id="emMin" title="' + (c.min ? 'Open' : 'Minimise') + '">' + IC.min + '</button>' : '') + '<button type="button" class="gm-ib" id="emCancel" title="Save and close">' + IC.x + '</button></div>' +
+      '<div class="gm-cf"><label for="emTo">To</label><input id="emTo" value="' + esc(c.to) + '" autocomplete="off"></div>' +
+      '<div class="gm-cf"><label for="emCc">Cc</label><input id="emCc" value="' + esc(c.cc || '') + '" autocomplete="off"></div>' +
+      '<div class="gm-cf"><input id="emSub" placeholder="Subject" value="' + esc(c.subject) + '"></div>' +
+      '<div class="gm-cf"><select id="emTpl" title="Approved templates"><option value="">' + (S.tpls ? (T.length ? 'Insert a template…' : 'No approved templates yet') : 'Loading templates…') + '</option>' + groupOpts(T) + '</select></div>' +
+      '<textarea id="emBody">' + esc(c.body) + '</textarea>' +
+      (c.threadId ? '<input id="emHint" class="gm-hint" placeholder="Optional: what the AI reply should say (e.g. offer Tuesday 4pm instead)" value="' + esc(c.hint || '') + '">' : '') +
+      '<div class="em-files">' + S.files.map(function (f, i) { return '<span class="f">' + IC.clip + esc(f.name) + ' (' + Math.max(1, Math.round(f.size / 1024)) + ' KB) <a href="#" data-rmf="' + i + '" title="Remove">×</a></span>'; }).join('') + '</div>' +
+      '<div class="gm-cb"><button type="button" class="gm-send" id="emSend">Send</button>' +
+      '<label class="gm-ib" title="Attach files" style="cursor:pointer;margin-left:8px">' + IC.clip + '<input type="file" id="emFile" multiple hidden></label>' +
+      (c.threadId ? '<button type="button" class="gm-ib" id="emDraft" title="Draft a reply with AI">' + IC.ai + '</button>' : '') +
+      '<span class="gm-sp"></span><span class="gm-pg" id="emSaved">' + (c.savedAt ? (c.by ? esc(first(c.by)) + '\'s draft, saved ' : 'Draft saved ') + esc(longWhen(c.savedAt)) : '') + '</span>' +
+      '<button type="button" class="gm-ib" id="emDiscard" title="Discard draft">' + IC.trash + '</button>' +
+      '<span class="gm-cmsg" id="emMsg">Sends from info@australianmartialarts.com.au, signed by you.</span></div></div>';
   }
   function groupOpts(T) { var by = {}; T.forEach(function (t) { (by[t.section] = by[t.section] || []).push(t); });
     var tag = (S.ins && S.ins.tag) || '', fit = { enquiry: /enquir|trial/i, hold: /hold|cancel/i, cancel: /hold|cancel/i, billing: /bill|pay/i, classes: /class|grad/i, events: /event|part|camp/i }[tag];
@@ -301,12 +407,14 @@
       var sv = S.el.querySelector('#emSaved'); if (sv) sv.textContent = 'Saving draft…';
       API({ op: 'draftsave', draftId: c.draftId || 0, to: c.to, cc: c.cc, subject: c.subject, body: c.body, threadId: c.threadId || '', inReplyTo: c.inReplyTo || '', refs: c.refs || '' }).then(function (r) {
         if (!r || !r.ok || S.compose !== c) return; c.draftId = r.draftId; c.savedAt = r.at; c.by = ''; var sv2 = S.el.querySelector('#emSaved'); if (sv2) sv2.textContent = 'Draft saved ' + longWhen(r.at);
-        if (!S.el.querySelector('#emDiscard')) { var cb = S.el.querySelector('#emCancel'); if (cb) { cb.insertAdjacentHTML('afterend', '<button type="button" class="chip" id="emDiscard">Discard draft</button>'); wireDiscard(); } } }); }, 2000); };
+         }); }, 2000); };
     S.saveNow = save;
     box.oninput = function () { keep(); save(); };
     var wireDiscard = function () { var dz = S.el.querySelector('#emDiscard'); if (dz) dz.onclick = function () { if (!confirm('Discard this draft? It can\'t be got back.')) return; var c = S.compose; clearTimeout(S.saveT);
       if (c && c.draftId) API({ op: 'draftdel', draftId: c.draftId }); S.compose = null; S.files = []; presence(false); counts(); if (S.tag === 'drafts') list(); else if (S.open) drawThread(); else drawList(); }; };
     wireDiscard();
+    var mn = S.el.querySelector('#emMin'); if (mn) mn.onclick = function (e) { e.stopPropagation(); keep(); S.compose.min = !S.compose.min; box.classList.toggle('min', S.compose.min); };
+    var hd = S.el.querySelector('#emCmpH'); if (hd) hd.onclick = function (e) { if (S.compose && S.compose.min && !e.target.closest('#emCancel')) { S.compose.min = false; box.classList.remove('min'); } };
     S.el.querySelector('#emTpl').onchange = function () { var v = this.value, t = (S.tpls || []).filter(function (x) { return x.key === v; })[0]; if (!t) return; keep();
       if (S.compose.body.replace(sig(), '').trim() && !confirm('Replace what you\'ve written with this template?')) { this.value = ''; return; }
       S.compose.body = fill(t.text); if (t.subject && !S.compose.threadId) S.compose.subject = fill(t.subject); S.el.querySelector('#emBody').value = S.compose.body; S.el.querySelector('#emSub').value = S.compose.subject;
@@ -338,7 +446,7 @@
     var k = e.key.toLowerCase(), it = S.items[S.cur];
     if (k === '/') { e.preventDefault(); if (S.open) back(); setTimeout(function () { var q = S.el.querySelector('#emQ'); if (q) q.focus(); }, 0); return; }
     if (k === 'j' || k === 'k') { e.preventDefault(); if (!S.items.length) return; S.cur = Math.max(0, Math.min(S.items.length - 1, S.cur + (k === 'j' ? 1 : -1)));
-      if (S.open) openThread(S.items[S.cur].id); else { drawList(); var r = S.el.querySelector('.em-it.cur'); if (r) { r.scrollIntoView({ block: 'nearest' }); prefetch(S.items[S.cur].id); } } return; }
+      if (S.open) openThread(S.items[S.cur].id); else { drawList(); var r = S.el.querySelector('.gm-r.cur'); if (r) { r.scrollIntoView({ block: 'nearest' }); prefetch(S.items[S.cur].id); } } return; }
     if ((k === 'enter' || k === 'o') && !S.open && it) { e.preventDefault(); openThread(it.id); return; }
     if (k === 'u' || k === 'escape') { if (S.open) { e.preventDefault(); back(); } return; }
     if (k === 'x' && !S.open && it) { e.preventDefault(); if (S.sel[it.id]) delete S.sel[it.id]; else S.sel[it.id] = 1; drawList(); return; }
@@ -356,5 +464,5 @@
     show: function (id) { S.want = id; S.open = null; }, // the family page opens an email here (then goes to the Email screen)
     queue: function (tag) { S.tag = tag || 'waiting'; S.open = null; S.items = []; }
   };
-  var t0 = document.getElementById('tabEmail'); if (t0 && !t0.hidden && !t0.querySelector('.em-wrap')) window.AMA_EMAIL.open(t0);
+  var t0 = document.getElementById('tabEmail'); if (t0 && !t0.hidden && !t0.querySelector('.gm')) window.AMA_EMAIL.open(t0);
 })();
