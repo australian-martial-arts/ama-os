@@ -1660,6 +1660,35 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
         if (!window.AMA_MGMT_NATIVE) $('tabMgmt').innerHTML = m; // 12 Dec 2026: AMA OS's full management dashboard (mgmt.js) replaces this summary
     }
     var DJ = null, trialMode = 'today', trialLoc = 'All', ST = { 'Rebooked': 'rec', 'Enrolled': 'en', 'Rec sent': 'rec', 'Attended': 'att', 'Absent': 'abs', 'No update': '' };
+    /* 15 Dec 2026 (Tate): a promotion family on Trials shows where they're up to in the offer and what's next: book the next
+       session while they have some left, or talk about joining once it's finished (from Promotions: people and pinfo). */
+    var PRM = { ppl: null, info: {}, busy: 0, at: 0 };
+    function promoTrials(list) {
+      var cids = list.filter(function (t) { return t.promo && t.cid; }).map(function (t) { return t.cid; }); if (!cids.length || PRM.busy) return;
+      var need = cids.filter(function (c) { return !PRM.info[c]; });
+      if (PRM.ppl && Date.now() - PRM.at < 5 * 6e4 && !need.length) return;
+      PRM.busy = 1;
+      (PRM.ppl && Date.now() - PRM.at < 5 * 6e4 ? Promise.resolve(null) : hubAct({ kind: 'promo', act: 'people' })).then(function (j) {
+        if (j && j.ok) { PRM.ppl = {}; (j.people || []).forEach(function (x) { PRM.ppl[x.cid] = x; }); PRM.at = Date.now(); }
+        return need.length ? hubAct({ kind: 'promo', act: 'pinfo', cids: need.slice(0, 40) }) : null;
+      }).then(function (k) { PRM.busy = 0; if (k && k.info) Object.keys(k.info).forEach(function (c) { PRM.info[c] = k.info[c]; }); need.forEach(function (c) { if (!PRM.info[c]) PRM.info[c] = { err: 1 }; }); renderTrials(); },
+        function () { PRM.busy = 0; });
+    }
+    function promoLine(t, past) {
+      if (!t.promo || !t.cid) return '';
+      var pp = PRM.ppl && PRM.ppl[t.cid], inf = PRM.info[t.cid], nx = inf && !inf.err ? inf.next : null;
+      if (!pp && !inf) return '<div class="note" style="margin:4px 0 0">Checking their promotion sessions…</div>';
+      var fd = function (d) { var x = new Date(String(d).slice(0, 10) + 'T12:00:00'); return isNaN(x) ? String(d || '') : x.toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short' }); };
+      var msg = '', act = '', warn = false;
+      if (pp && pp.joined) msg = 'Joined. Membership starts ' + (pp.joined.start ? fd(pp.joined.start) : 'at the end of the offer') + '.';
+      else if (pp && pp.finished) { warn = true; msg = 'Offer finished, not joined yet. Membership would start ' + (pp.startText || 'at the end of the offer') + '.'; act = '<button type="button" class="chip" data-prgo="1">Talk about joining</button>'; }
+      else {
+        msg = (pp ? (pp.done ? pp.label : 'Offer not started yet') : 'On a promotion') + (nx ? '. Next: ' + fd(nx.d) + ' ' + (nx.t || '') + (nx.school ? ' at ' + nx.school : '') : inf && !inf.err ? '. Next session not booked.' : '.');
+        if (inf && !inf.err && !nx) { warn = past; act = '<button type="button" class="chip" data-prnext="' + esc(t.cid) + '">Book next session</button>'; }
+        if (pp && pp.near) msg += ' Nearly finished: talk about joining (membership would start ' + (pp.startText || 'at the end of the offer') + ').';
+      }
+      return '<div class="tpromo' + (warn ? ' warn' : '') + '" style="margin:6px 0 0;padding:6px 10px;border-radius:10px;font-size:13px;background:' + (warn ? 'var(--warn-bg,#fff8e1)' : 'var(--chip,#eef3ef)') + '">' + esc(msg) + (act ? ' ' + act : '') + '</div>';
+    }
     function renderTrials() {
       var box = $('osTrialsBox'); if (!box || !DJ) return;
       var all = DJ.trials || [];
@@ -1687,10 +1716,12 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
         h += '<div class="trial"><div class="t">' + esc(t.time) + '</div><div class="w"><b><a href="#" class="tfam" data-fam="' + esc(t.mob && String(t.mob).length === 9 ? '0' + t.mob : t.cid ? 'c:' + t.cid : 'n:' + String(t.kidsFull || t.who || '').split(' & ')[0]) + '" title="Open their family page" style="color:inherit">' + esc(t.who) + '</a>' + num + pill + '</b><span>' + esc(t.walkin && /^Walk-in/.test(t.cls) ? 'Recommendation only, no trial booked' : t.cls) + ' · ' + esc(t.loc) + (t.famNote ? ' · <span title="Someone else on this family contact">' + esc(t.famNote) + '</span>' : '') + '</span></div>' +
           '<div class="tright">' + (t.status ? '<div class="st ' + (ST[t.status] || '') + '">' + esc(stLabel(t)) + '</div>' : '') +
           (canChk ? '<button type="button" class="chip tchk" data-chk="' + esc(t.id) + '">' + (t.att ? 'Edit check' : 'Check') + '</button>' : '') + (DJ.me && DJ.me.hub && !t.walkin && String(t.id).charAt(0) !== 'W' ? '<button type="button" class="chip" data-tm="' + esc(t.id) + '">Actions</button>' : '') + '</div></div>' +
-          (canChk && chkOpen === t.id ? chkForm(t) : '') + (TMV.open === t.id ? trialPanel(t) : '');
+          promoLine(t, past) + (canChk && chkOpen === t.id ? chkForm(t) : '') + (TMV.open === t.id ? trialPanel(t) : '');
       });
       h += '</div><p class="note" style="margin:12px 0 0">' + (DJ.trialsLive ? 'From GHL' : 'From GHL via the hub') + (DJ.trialsAt ? ', updated ' + esc(when(DJ.trialsAt)) : '') + '.</p>';
-      box.innerHTML = h;
+      box.innerHTML = h; promoTrials(list);
+      Array.prototype.forEach.call(box.querySelectorAll('[data-prnext]'), function (b) { b.onclick = function () { var x = PRM.info[b.dataset.prnext] || {}; if (window.AMAOS_BOOKFOR) window.AMAOS_BOOKFOR({ first: x.first || '', phone: x.phone || '', email: x.email || '', kid: (x.kids || [])[0] || '', kid2: (x.kids || [])[1] || '', loc: x.school || '' }); }; });
+      Array.prototype.forEach.call(box.querySelectorAll('[data-prgo]'), function (b) { b.onclick = function () { go('promos'); }; });
       Array.prototype.forEach.call(box.querySelectorAll('[data-m]'), function (b) { b.onclick = function () { trialMode = b.dataset.m; renderTrials(); }; });
       Array.prototype.forEach.call(box.querySelectorAll('[data-fam]'), function (a) { a.onclick = function (e) { e.preventDefault(); if (a.dataset.fam.length > 2) famPick(a.dataset.fam); }; }); // 10 Dec 2026 (Mark): tap a name to open the family
       Array.prototype.forEach.call(box.querySelectorAll('[data-l]'), function (b) { b.onchange = function () { trialLoc = b.value; renderTrials(); }; });
