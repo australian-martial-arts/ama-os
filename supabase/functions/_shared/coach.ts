@@ -29,6 +29,12 @@ const jsonIn = (t: string) => { const m = t.match(/\{[\s\S]*\}/); try { return m
 /** Last 4 weeks against the team (the manager's review pack numbers), kept for the day. */
 async function lastWeeks(email: string) {
   const k = "coachrev_" + email + "_" + ymdOf(Date.now()), c = await sql`select data from ama_os.cache where key = ${k}`; if (c.length) return c[0].data as Row;
+  // 15 Dec 2026: building the 4-week numbers is heavy, so it is done in the background and used from the next refresh (the coach runs without it now)
+  const job = lastWeeksBuild(email, k).catch(() => null), rt = (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime;
+  if (rt) { rt.waitUntil(job); return { none: true, building: true }; }
+  return await job;
+}
+async function lastWeeksBuild(email: string, k: string) {
   const { staffReview } = await import("./review.ts"), to = ymdOf(Date.now()), from = ymdOf(Date.now() - 28 * 864e5);
   const r = await staffReview(email, from, to, { name: "My Day coach", role: "system" }).catch(() => null) as Row | null;
   const out = r && r.ok ? { role: r.role, metrics: ((r.metrics ?? []) as Row[]).filter((m) => Number(m.n) || Number(m.team)).map((m) => ({ what: m.label, mine: m.n, team: m.team, people: m.people, rank: m.rank })),
@@ -54,6 +60,16 @@ Rules:
 - Plain words, short sentences, Australian spelling, no emoji, no jargon. Talk to them as "you".
 Reply with JSON only: {"focus": "<one sentence on what today is about>", "items": [{"ref": "<ref from the work list, or empty>", "title": "<what to do, 3 to 9 words>", "why": "<one sentence>"}], "grow": "<one sentence>"}`;
 
+/** 15 Dec 2026 (Bianca's priorities hit the compute limit): the weekly scorecard for everyone is built at most every 30 minutes, in the
+ *  background, and kept; the coach only reads the kept copy. */
+async function kpiCard(first: string): Promise<{ cards: { role: string; hit: number; of: number; rows: { m: string; now: number; target: number }[] }[] } | null> {
+  const c = await sql`select data, at from ama_os.cache where key = 'kpiboard_all'`, age = c.length ? Date.now() - new Date(String(c[0].at)).getTime() : Infinity;
+  if (age > 30 * 60000) { const job = import("./kpi.ts").then((K) => K.kpiBoard()).then((x) => sql`insert into ama_os.cache (key, data, at) values ('kpiboard_all', ${sql.json(x as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`).catch(() => null);
+    const rt = (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime; if (rt) rt.waitUntil(job); else await job; }
+  if (!c.length) return null;
+  const all = c[0].data as { cards?: { name: string }[] };
+  return { cards: ((all.cards ?? []) as never[]).filter((x: { name: string }) => String(x.name).toLowerCase() === first) } as never;
+}
 /** The coach for one person. b.work: their My Day list as the screen has it; b.pb: the Playbook (title, who, when). */
 export async function coach(me: { name: string; first: string; email: string; role: string; hub_role?: string }, b: Row) {
   const first = me.first.toLowerCase(); if (!coachCan(first)) return { ok: false, off: true };
@@ -69,10 +85,10 @@ export async function coach(me: { name: string; first: string; email: string; ro
   const today = { role: s(((M.plan ?? {}) as Row).role) || me.hub_role || me.role, shift: M.shift ?? null, targets: M.targets ?? null, doneSoFar: M.done ?? null,
     lists: ((M.queues ?? []) as Row[]).map((q) => ({ list: q.title ?? q.k, n: q.n, expectation: q.why })).filter((q) => Number(q.n)) };
   const [weeks, oneOnOnes, card] = await Promise.all([lastWeeks(me.email).catch(() => ({ none: true })), reviews(me.email).catch(() => []),
-    import("./kpi.ts").then((K) => K.kpiBoard(first)).then((x) => (x.cards[0] ? { role: x.cards[0].role, hit: x.cards[0].hit, of: x.cards[0].of, rows: x.cards[0].rows.map((r) => ({ m: r.m, thisWeek: r.now, target: r.target })) } : null)).catch(() => null)]); // 14 Dec 2026: the weekly scorecard
+    kpiCard(first).then((x) => (x && x.cards[0] ? { role: x.cards[0].role, hit: x.cards[0].hit, of: x.cards[0].of, rows: x.cards[0].rows.map((r) => ({ m: r.m, thisWeek: r.now, target: r.target })) } : null)).catch(() => null)]); // 14 Dec 2026: the weekly scorecard
   const user = JSON.stringify({ person: { first: me.first, systemRole: me.role, hubRole: me.hub_role ?? "" }, now: new Date().toLocaleString("en-AU", { timeZone: TZ, weekday: "long", hour: "numeric", minute: "2-digit" }),
     workList: work, today, last4Weeks: weeks, scorecardThisWeek: card, oneOnOnes, playbook: pb });
-  const j = jsonIn(await ai(SYSTEM, user)); if (!j || !Array.isArray(j.items)) return { ok: false, error: "The coach couldn't work it out just now. Try Refresh." };
+  const j = jsonIn(await ai(SYSTEM, user).catch(() => "")); if (!j || !Array.isArray(j.items)) return { ok: false, error: "The coach couldn't work it out just now. Try Refresh." };
   const refs = new Set(work.flatMap((g) => g.items.map((i) => i.ref)));
   const out = { sig, focus: s(j.focus).slice(0, 240), grow: s(j.grow).slice(0, 300), at: Date.now(),
     items: (j.items as Row[]).slice(0, 5).map((x) => ({ ref: refs.has(s(x.ref)) ? s(x.ref) : "", title: s(x.title).slice(0, 90), why: s(x.why).slice(0, 240) })).filter((x) => x.title) };
