@@ -1904,7 +1904,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
     // 15 Dec 2026 (Tate: "control it via FreeKiosk"): what the tablet last reported (battery, FreeKiosk's device name) and the command waiting for it
     function ckKiosk(d) { var k = d.kiosk || {}, fresh = k.at && Date.now() - new Date(k.at).getTime() < 10 * 60000, bits = [];
       if (!k.at) return '';
-      if (k.battery != null) bits.push('<span class="cka-tag' + (k.battery <= 20 && !k.charging ? ' bad' : '') + '">Battery ' + k.battery + '%' + (k.charging ? ', charging' : '') + '</span>');
+      if (k.battery != null) bits.push('<span class="cka-tag' + (k.battery <= 25 && !k.charging ? ' bad' : '') + '">Battery ' + k.battery + '%' + (k.charging ? ', charging' : '') + '</span>');
       bits.push(k.fk ? '<span class="cka-tag ok">FreeKiosk' + (k.device ? ': ' + esc(k.device) : '') + '</span>' : '<span class="cka-tag" title="' + esc(k.fkErr || 'Not in FreeKiosk, or its REST API is off') + '">Not in FreeKiosk</span>');
       var c = d.cmd; if (c && c.at && Date.now() - new Date(c.at).getTime() < 15 * 60000) bits.push('<span class="cka-tag">Waiting: ' + esc({ reload: 'Reload', name: 'Show name', wake: 'Wake' }[c.do] || c.do) + '</span>');
       return '<div class="cka-meta" style="margin-top:6px' + (fresh ? '' : ';opacity:.6') + '">' + bits.join('') + '</div>' + (k.fkErr && /key/i.test(k.fkErr) ? '<p class="tsum" style="margin:4px 0 0;color:var(--bad,#b42318)">' + esc(k.fkErr) + '</p>' : ''); }
