@@ -64,7 +64,7 @@ const TESTERS = ["mark", "tate"]; // until Mark turns on clockAll in AMA OS (Che
 type Staff = { key: string; name: string; phone: string };
 type Shift = { roster: number; start: number; end: number; unit: number; school: string; area: string };
 export type Cover = { rid: number; name: string; when: string; area: string; note?: string; mine?: boolean };
-export type Clock = { note?: string; cover?: Cover[]; key: string; emp: number; name: string; can: "in" | "out"; when: string; school: string; since?: string; here: boolean; rostered: boolean; away?: string; late?: boolean; over?: number; rEnd?: string };
+export type Clock = { noPin?: boolean; note?: string; cover?: Cover[]; key: string; emp: number; name: string; can: "in" | "out"; when: string; school: string; since?: string; here: boolean; rostered: boolean; away?: string; late?: boolean; over?: number; rEnd?: string };
 const GRACE = 10 * 60; // clocking out more than 10 minutes after the rostered finish asks why
 const overOf = (live: { rEnd: number }) => live.rEnd && Date.now() / 1000 > live.rEnd + GRACE ? Math.round((Date.now() / 1000 - live.rEnd) / 60) : 0;
 
@@ -149,7 +149,18 @@ async function stateOfEmp(emp: number, school: string, fresh = false) {
 }
 
 /** 9 Dec 2026: does what was typed match a staff name? (AMA OS only, no Deputy) The tablet then asks for the clock buttons separately. */
-export async function staffNameHit(q: string, all: boolean) { return (await staffMatches(q, all)).length > 0; }
+export async function staffNameHit(q: string, all: boolean) { return (await staffMatches(q, all)).length > 0 || (all && (await deputyOnly(q)).length > 0); }
+
+/** 15 Dec 2026 (Tate: "Lara isn't showing up", she is staff): people in Deputy (or Matside) with no AMA OS staff record. They have no AMA OS
+ *  PIN, so their button is for a manager to clock them in or out with the manager's own PIN. */
+async function deputyOnly(q: string): Promise<{ id: number; name: string }[]> {
+  const words = nk(q).split(" ").filter(Boolean); if (!words.length || words[0].length < 3) return [];
+  const m = await meta(), hits = m.people.filter((x) => { const n = nk(x.name).split(" "); return words.every((w) => n.some((y) => y.startsWith(w))); });
+  if (!hits.length) return [];
+  const rows = await sql`select name from ama_os.staff where active`;
+  const known = new Set<number>(); for (const r of rows) { const e = await employeeOf(s(r.name)).catch(() => null); if (e) known.add(e.id); }
+  return hits.filter((x) => !known.has(x.id)).slice(0, 3).map((x) => ({ id: x.id, name: x.name }));
+}
 
 /** For the tablet's name search: the staff button(s) to show at the top (only for someone rostered today or clocked in). */
 export async function clockButtons(q: string, school: string, all: boolean): Promise<Clock[]> {
@@ -164,6 +175,12 @@ export async function clockButtons(q: string, school: string, all: boolean): Pro
       else out.push({ key: st.key, emp: (x as { emp: number }).emp, name: st.name, can: "in", when: "", school: "", here: false, rostered: false, away: (x as { away?: string }).away ?? "", cover: await coverable(school, (x as { emp: number }).emp) }); // 9 Dec 2026: no shift today: only a manager can clock them in
     } catch (e) { console.error("clock", String(e)); }
   }
+  if (all) for (const p of await deputyOnly(q).catch(() => [])) { // 15 Dec 2026: no AMA OS account, a manager clocks them
+    try { const x = await stateOfEmp(p.id, school);
+      if ("live" in x && x.live) out.push({ key: "", noPin: true, emp: p.id, name: p.name, can: "out", when: "", since: hm(x.live.start), school: x.live.school, here: x.here, rostered: true, over: 0, rEnd: x.live.rEnd ? hm(x.live.rEnd) : "" });
+      else if ("shift" in x && x.shift) out.push({ key: "", noPin: true, emp: p.id, name: p.name, can: "in", when: hm(x.shift.start) + "–" + hm(x.shift.end), school: x.shift.school, here: true, rostered: true, late: Date.now() / 1000 > x.shift.start + 5 * 60 });
+      else out.push({ key: "", noPin: true, emp: p.id, name: p.name, can: "in", when: "", school: "", here: false, rostered: false, away: (x as { away?: string }).away ?? "" });
+    } catch (e) { console.error("clock", String(e)); } }
   return out;
 }
 

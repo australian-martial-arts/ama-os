@@ -106,6 +106,12 @@
   .form .two{display:flex;gap:10px} .form .two>*{flex:1} .form .err{text-align:left}
   .clk{display:flex;align-items:center;gap:14px;width:100%;text-align:left;background:#14324f;border:1.5px solid #3f7cb8;border-radius:14px;padding:14px 16px;margin-bottom:14px}
   .clk .ic{flex:none;width:46px;height:46px;border-radius:50%;background:#1f4c78;display:grid;place-items:center} .clk b{display:block;font-size:19px;font-weight:600} .clk span span{font-size:15px;color:#b9cde2}
+  .who.stf{border-color:#3f7cb8;background:#14324f} .who.stf.out{border-color:#8e3a2f} .sav{display:grid;place-items:center;background:#1f4c78;border-radius:50%;width:56px;height:56px;flex:none} .sav.big{width:84px;height:84px;margin:0 auto 10px} .sav.big svg{width:40px;height:40px}
+  .stag{font-style:normal;font-size:12px;font-weight:700;background:#1f4c78;color:#cfe3f7;border-radius:999px;padding:2px 9px;margin-left:8px;vertical-align:middle}
+  .clkme{text-align:center} .clkme h2{margin:4px 0} .clkbig{display:block;width:100%;max-width:420px;margin:18px auto 6px;background:var(--green);color:#fff;border:0;border-radius:14px;padding:20px;font-size:22px;font-weight:700} .clkbig.out{background:#8e3a2f}
+  .clkbar{display:flex;align-items:center;gap:14px;background:#14324f;border:1.5px solid #3f7cb8;border-radius:14px;padding:14px 16px;margin-bottom:10px} .clkbar.out{border-color:#8e3a2f}
+  .clkbar div{flex:1;min-width:0} .clkbar b{display:block;font-size:18px} .clkbar div span{font-size:15px;color:#b9cde2} .clkbtn{flex:none;background:var(--green);color:#fff;border:0;border-radius:12px;padding:14px 22px;font-size:18px;font-weight:700} .clkbar.out .clkbtn{background:#8e3a2f}
+  .clkor{text-align:center;color:var(--muted,#8fa3b8);font-size:14px;margin:6px 0 10px}
   .clk .go{flex:none;margin-left:auto;background:var(--green);color:#fff;border-radius:10px;padding:12px 18px;font-weight:600;font-size:17px;white-space:nowrap} .clk.out .go{background:#8e3a2f}
   .ptag{display:inline-block;margin-left:8px;vertical-align:2px;font-size:12px;font-weight:700;font-style:normal;letter-spacing:.04em;text-transform:uppercase;color:#17140a;background:var(--gold);border-radius:999px;padding:2px 9px}
   .mchips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px} .mchips button{background:#1d2024;border:1px solid var(--line2);border-radius:999px;padding:9px 14px;font-weight:600;font-size:15px}
@@ -329,13 +335,21 @@
     let h = '<div class="box' + (typed ? '' : ' ph') + '">' + (typed ? esc(typed) : 'Type your name') + (person && person.promo && view !== 'idle' && view !== 'typing' ? '<em class="ptag">' + esc(person.promo) + '</em>' : '') + '</div><div class="content" id="content">';
     if (view === 'loading') h += '<div class="empty">Searching…</div>';
     // 9 Dec 2026: a staff member who typed their name and is rostered today (or clocked in) gets a Deputy clock button at the top
-    if (view === 'people') h += clk.map((c, i) => '<button class="clk' + (c.can === 'out' ? ' out' : '') + '" data-clk="' + i + '"><span class="ic">' + CLOCK + '</span><span><b>' + esc(c.name) + '</b><span>' +
-      esc(c.can === 'out' ? 'Clocked in since ' + c.since + (c.school ? ' at ' + c.school : '') : c.rostered === false ? (c.away ? 'Rostered at ' + c.away + ', not here: tap if you are replacing someone or working extra here' : 'No shift here today: tap if you are replacing someone or working extra') : 'Rostered ' + c.when + (c.school ? ' at ' + c.school : '') + (c.note ? ' · ' + c.note : '')) + '</span></span><span class="go">' + (c.can === 'out' ? 'Clock out' : 'Clock in') + '</span></button>').join('');
+    // 15 Dec 2026 (Tate: "tap on my name then I can clock into my shift / clock out"): staff show as a name; tapping it opens their clock screen
+    if (view === 'people') h += clk.map((c, i) => clkMine(c) ? '' : '<button class="who stf' + (c.can === 'out' ? ' out' : '') + '" data-clkme="' + i + '"><span class="av sav">' + CLOCK + '</span><span><b>' + esc(c.name) + '<em class="stag">Staff</em></b><span>' + esc(clkLine(c)) + '</span></span></button>').join('');
+    if (view === 'clkme' && clkSel) { const c = clkSel;
+      h += '<div class="card clkme"><span class="av sav big">' + CLOCK + '</span><h2>' + esc(c.name) + '</h2><p>' + esc(clkLine(c)) + '</p>' +
+        '<button class="clkbig' + (c.can === 'out' ? ' out' : '') + '" data-clk="' + clk.indexOf(c) + '">' + (c.can === 'out' ? 'Clock out' : 'Clock in') + '</button>' +
+        (c.noPin ? '<p class="mnote">You\u2019re not set up in AMA OS yet, so a manager enters their PIN.</p>' : '') +
+        '<button class="done-btn" id="clkBack">Not me</button></div>'; }
     if (view === 'people' && clkWait) h += '<div class="clk" style="opacity:.6;justify-content:center"><span>Checking ' + DEP() + ' for your shift…</span></div>';
-    if (view === 'people') h += found.length || clk.length || clkWait ? found.map((p) => '<button class="who" data-id="' + esc(p.id) + '">' + avatar(p.id, p.name) + '<span><b>' + esc(p.name) + (p.promo ? '<em class="ptag">' + esc(p.promo) + '</em>' : '') + '</b><span>' + esc(p.prog || '') + (p.away ? (p.prog ? ' · ' : '') + esc(p.away) : '') + '</span></span></button>').join('')
+    if (view === 'people') h += found.length || clk.length || clkWait ? found.map((p) => { const sc = clkFor_(p.id); return '<button class="who' + (sc ? ' stf' + (sc.can === 'out' ? ' out' : '') : '') + '" data-id="' + esc(p.id) + '">' + avatar(p.id, p.name) + '<span><b>' + esc(p.name) + (sc ? '<em class="stag">Staff</em>' : '') + (p.promo ? '<em class="ptag">' + esc(p.promo) + '</em>' : '') + '</b><span>' + (sc ? esc(clkLine(sc)) + ' · or sign in to a class' : esc(p.prog || '') + (p.away ? (p.prog ? ' · ' : '') + esc(p.away) : '')) + '</span></span></button>'; }).join('')
       : '<div class="empty">We couldn’t find that name. Check the spelling, or speak to a member of staff.</div>';
     const dbl = (view === 'sessions' || view === 'thanks') ? list.find((c) => { const n = dblNext(c, list); return n && !n.signed; }) : null, dbl2 = dbl && dblNext(dbl, list);
     if (view === 'sessions' && dbl && !dbl.signed) h += '<div class="dbl"><b>Staying for the double class?</b> Tap both Little Dragons classes (' + t12(dbl.start) + ' and ' + t12(dbl2.start) + ') and the instructor will know ' + esc(first(person && person.name)) + ' is staying.</div>';
+    const myClk = (view === 'sessions' || view === 'thanks') && person ? clkFor_(person.id) : null;
+    if (myClk) h += '<div class="clkbar' + (myClk.can === 'out' ? ' out' : '') + '"><span class="av sav">' + CLOCK + '</span><div><b>Working today?</b><span>' + esc(clkLine(myClk)) + '</span></div><button class="clkbtn" data-clk="' + clk.indexOf(myClk) + '">' + (myClk.can === 'out' ? 'Clock out' : 'Clock in') + '</button></div>' +
+      (view === 'sessions' ? '<div class="clkor">Or sign in to a class</div>' : '');
     if (view === 'sessions') h += list.length ? list.map((c) => '<div class="ses' + (c.signed ? ' done' : '') + '"><span class="l">' + esc(String(c.name || '?').trim()[0].toUpperCase()) + '</span><div class="i"><b>' + esc(c.name) + '</b><span>' + t12(c.start) + ' – ' + t12(c.end || c.start) + '</span></div>' + sesBtn(c) + '</div>').join('')
       : '<div class="empty">Hi ' + esc(first(person && person.name)) + ', there are no sessions left to check in to today. Please speak to a member of staff.</div>';
     if (view === 'thanks') {
@@ -352,6 +366,8 @@
     col.innerHTML = h;
     const go = $('goKey'); if (go) { go.textContent = finished() ? 'Clear' : 'Search'; go.classList.toggle('dim', !finished() && typed.replace(/ /g, '').length < 2); }
     $('content').onclick = (e) => {
+      const cm = e.target.closest('[data-clkme]'); if (cm) { clkSel = clk[Number(cm.dataset.clkme)]; view = 'clkme'; draw(); return; }
+      if (e.target.closest('#clkBack')) { view = 'people'; draw(); return; }
       const ck = e.target.closest('[data-clk]'); if (ck) { clockGo(clk[Number(ck.dataset.clk)]); return; }
       const w = e.target.closest('.who[data-id]'); if (w) { openPerson(w.dataset.id, w.querySelector('b').textContent); return; }
       const b = e.target.closest('[data-ci]'); if (b) { b.classList.add('busy'); checkIn(b.dataset.ci); return; }
@@ -359,7 +375,13 @@
     if ($('newHere')) $('newHere').onclick = newHere;
     if (view === 'people') photos(found.map((p) => p.id));
   }
-  let clkWait = false;
+  let clkWait = false, clkSel = null;
+  // 15 Dec 2026 (Tate): a staff member who is also in EFC (same mobile or full name) shows once: their own name, with class sign-in and the clock
+  function clkFor_(id) { return clk.find((c) => (c.mids || []).includes(String(id))) || null; }
+  function clkMine(c) { return (c.mids || []).some((m) => found.some((p) => String(p.id) === m)); }
+  function clkLine(c) { return c.can === 'out' ? 'Clocked in since ' + c.since + (c.school ? ' at ' + c.school : '')
+    : c.noPin && c.rostered === false ? 'Not rostered here today' : c.rostered === false ? (c.away ? 'Rostered at ' + c.away + ', not here today' : 'No shift here today')
+    : 'Your shift: ' + c.when + (c.school ? ' at ' + c.school : '') + (c.note ? ' · ' + c.note : ''); }
   async function search() {
     const q = typed.trim(); if (q.replace(/ /g, '').length < 2) return;
     clearTimeout(liveT); const x = fetchQ(q), here = searchHere(q);
@@ -493,6 +515,7 @@
     $('clkMode').hidden = clkM.pick === 'extra' || !clkMgrs.length || clkM.why === 'extended';
     if (clkM.rid) $('clkP').textContent = (clkM.rnote ? clkM.rnote + '. ' : 'Replacing ' + clkM.repl + ': their shift becomes ' + (on ? first(c.name) + '’s' : 'yours') + ' in ' + DEP() + '. ') + (on ? (clkM.key ? 'Manager, enter your own AMA OS PIN, then OK.' : 'Manager, pick your name.') : 'Enter your AMA OS PIN, then OK.');
     if (clkM.why) $('clkP').textContent = (clkM.why === 'extended' ? 'Hours extended: the shift is extended to now. ' : 'Forgot to clock out: you finish at ' + c.rEnd + '. ') + (on ? (clkM.key ? 'Manager, enter your own AMA OS PIN, then OK.' : 'Manager, pick your name.') : 'Enter your AMA OS PIN, then OK.'); $('clkMode').textContent = on ? 'It’s me, I’m clocking myself' : 'I’m a manager, clocking them in';
+    if (c.noPin) { $('clkMode').hidden = true; $('clkP').textContent = first(c.name) + ' isn\u2019t set up in AMA OS yet, so a manager ' + (c.can === 'out' ? 'clocks them out' : 'clocks them in') + '. ' + (clkM.key ? 'Manager, enter your own AMA OS PIN, then OK.' : 'Manager, pick your name.'); }
     $('clkDots').hidden = $('clkKeys').hidden = on && !clkM.key;
   }
   // 9 Dec 2026 (Tate): a manager clocking someone in can set when they started (they didn't clock in on time) and, for an extra
@@ -509,6 +532,8 @@
   }
   function clockGo(c) { if (!c) return; clkFor = c; clkBuf = ''; clkPin = '';
     const k = localStorage.getItem('amaCkMgr') || ''; clkM = { on: false, key: clkMgrs.some((x) => x.key === k) ? k : '', from: 'now', why: '', pick: '', rid: 0, repl: '', startAt: 0, until: 0, step: '' };
+    // 15 Dec 2026 (Tate): staff in Deputy with no AMA OS account have no PIN of their own, so a manager clocks them in or out
+    if (c.noPin) { clkM.on = true; if (c.rostered === false) clkM.pick = 'extra'; }
     $('clkErr').textContent = ''; drawClk(); drawClkMode(); $('clkDlg').showModal(); }
   $('clkMode').onclick = () => { clkM.on = !clkM.on; clkBuf = ''; $('clkErr').textContent = ''; drawClk(); drawClkMode(); };
   $('clkKeys').innerHTML = [1, 2, 3, 4, 5, 6, 7, 8, 9, '⌫', 0, 'OK'].map((k) => '<button data-k="' + k + '">' + k + '</button>').join('');
