@@ -54,8 +54,13 @@ export async function shiftHome(me: { email?: string; name?: string }, uid: stri
     const privates = pvName ? (await sql`select start_t, mins, type, student, family, status from ama_os.pv_bookings
         where inst = ${pvName} and d = ${day}::date and status in ('booked', 'paid') order by start_t`)
         .map((r) => ({ time: s(r.start_t), mins: Number(r.mins) || 45, type: s(r.type), student: s(r.student) || s(r.family), paid: s(r.status) === "paid" })) : [];
+    // 15 Dec 2026 (Tate): service awards to present in a class while they're on (Toolkit bookings, public.lsa_presentations)
+    const sch = (v: string) => v.toLowerCase();
+    const awards = (await (await import("./lsa.ts")).lsaFrom(day).catch(() => []))
+      .filter((r) => s(r.class_date).slice(0, 10) === day && sch(s(r.location || r.school)).includes(sch(school)) && s(r.class_time).slice(0, 5) >= s0 && s(r.class_time).slice(0, 5) < s1)
+      .map((r) => ({ name: s(r.person_name), years: Number(r.years) || 0, time: s(r.class_time).slice(0, 5), cls: s(r.class_name), done: s(r.status) === "done" }));
     out.push({ id: x.id ?? null, photo_in: !!x.photo_in, photo_out: !!x.photo_out, phone_in: x.phone_in !== false, day, start_at: x.start_at, end_at: x.end_at, school, area, notes, confirmed: !!x.confirmed, clock_in: x.clock_in ?? null, clock_out: x.clock_out ?? null,
-      team: x.team ?? [], tasks: x.tasks ?? [], classes, lessons, early: w0 < 1, gradings, privates });
+      team: x.team ?? [], tasks: x.tasks ?? [], classes, lessons, early: w0 < 1, gradings, privates, awards });
   }
   const week = left.filter((x) => !detail.includes(x)).slice(0, 6).map((x) => ({ start_at: x.start_at, end_at: x.end_at, school: schoolOf(s(x.location)), area: s(x.area) }));
   return { ok: true, linked: true, business: j.business ?? null, breakAfter: Number(j.break_after ?? 5), shifts: out, week, posts: j.posts ?? [], open };
