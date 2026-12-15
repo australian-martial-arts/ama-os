@@ -1530,7 +1530,13 @@
       if (j.off || !j.linked) { box.innerHTML = ''; return; }
       var first = String(ME && ME.name || '').split(' ')[0], hr = +new Date().toLocaleString('en-AU', Object.assign({ hour: 'numeric', hour12: false }, shTz));
       var hi = (hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening') + (first ? ', ' + esc(first) : '');
-      if (!j.shifts.length) { box.innerHTML = '<section class="sh-card sh-quiet"><div class="sh-hi">' + hi + '</div><div class="sh-big">No shifts in the next week</div><p class="note" style="margin:4px 0 0">Your roster is in Matside. Pick up a shift there when one comes up.</p>' +
+      // 15 Dec 2026 (Tate): clocked in with no shift (extra time from the tablet without a finish time, or unscheduled time in Matside)
+      var oc = j.open && j.open.clock_in ? '<section class="sh-card is-on">' + '<div class="sh-hi">' + hi + '</div><div class="sh-row"><div><div class="sh-big">Clocked in at ' + esc(j.open.school || 'AMA') + '</div>' +
+        '<div class="sh-when">Since ' + shHm(j.open.clock_in) + ' · ' + shDur(Date.now() - new Date(j.open.clock_in).getTime()) + (j.open.area ? ' · ' + esc(j.open.area) : '') + ' · not on the roster</div></div>' +
+        '<div class="sh-pills"><span class="sh-pill ok">Clocked in ' + shHm(j.open.clock_in) + '</span><button type="button" class="sh-pill clk out" data-shclk="out" data-shi="-1">Clock out</button></div></div>' +
+        '<p class="note" style="margin:8px 0 0">Your manager approves the time on your timesheet.</p></section>' : '';
+      if (oc) hi = '';
+      if (!j.shifts.length) { if (oc) { box.innerHTML = oc; shBind(box); return; } box.innerHTML = '<section class="sh-card sh-quiet"><div class="sh-hi">' + hi + '</div><div class="sh-big">No shifts in the next week</div><p class="note" style="margin:4px 0 0">Your roster is in Matside. Pick up a shift there when one comes up.</p>' +
         (I.matside && roleSees('matside') ? '<button type="button" class="chip" data-shgo="/shifts/">Available shifts</button>' : '') + '</section>'; shBind(box); return; }
       var now = Date.now(), h = '';
       j.shifts.forEach(function (x, i) {
@@ -1573,7 +1579,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
       if ((j.posts || []).length) side += '<section class="sh-mini"><h3>Newsfeed</h3>' + j.posts.map(function (p) { return '<button type="button" class="sh-post" data-shgo="/feed/">' + (p.pinned ? '<span class="sh-pin">Pinned</span>' : '') + '<span>' + esc(String(p.body).slice(0, 160)) + (String(p.body).length > 160 ? '…' : '') + '</span><small>' + esc(p.by || '') + (p.by ? ' · ' : '') + esc(shDay(p.at)) + '</small></button>'; }).join('') + '</section>';
       if ((j.week || []).length) side += '<section class="sh-mini"><h3>Later this week</h3>' + j.week.map(function (w) { return '<div class="sh-wk"><b>' + esc(shDay(w.start_at)) + '</b><span>' + shHm(w.start_at) + ' – ' + shHm(w.end_at) + ' · ' + esc(w.school) + (w.area ? ' · ' + esc(w.area) : '') + '</span></div>'; }).join('') +
         (I.matside && roleSees('matside') ? '<button type="button" class="chip" data-shgo="/schedule/">Full roster</button>' : '') + '</section>';
-      box.innerHTML = '<div class="sh-wrap' + (side ? '' : ' one') + '"><div class="sh-main">' + h + '</div>' + (side ? '<div class="sh-side">' + side + '</div>' : '') + '</div>';
+      box.innerHTML = '<div class="sh-wrap' + (side ? '' : ' one') + '"><div class="sh-main">' + oc + h + '</div>' + (side ? '<div class="sh-side">' + side + '</div>' : '') + '</div>';
       shBind(box);
     }
     /* 12 Dec 2026 (Tate): Clock in on the shift card from 30 minutes before the shift until it ends; Clock out until they do. With
@@ -1589,7 +1595,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
     }
     function shToMs(why) { if (I.matside && roleSees('matside')) { if (why) alert(why); MS.path = '/me/'; try { sessionStorage.setItem('amaosMsPath', MS.path); } catch (e) {} var f = $('msFrame'); if (f) f.src = '/matside/me/'; osOpen('matside'); } else alert(why || 'Clock in on the Matside app.'); }
     function shClock(kind, i, btn) {
-      var j = SH.j, x = j && j.shifts && j.shifts[i]; if (!x || !j.business) return;
+      var j = SH.j, x = j && (i === -1 ? (j.open ? { clock_in: j.open.clock_in, school: j.open.school, photo_out: j.open.photo_out, phone_in: true } : null) : j.shifts && j.shifts[i]); if (!x || !j.business) return;
       if (kind === 'in' && !x.phone_in) return alert('At ' + x.school + ' you start your shift on the tablet.');
       if (kind === 'in' && x.photo_in) return shToMs(x.school + ' needs a photo to start a shift, so Matside will open to take it.');
       if (kind === 'out' && x.photo_out) return shToMs(x.school + ' needs a photo to end a shift, so Matside will open to take it.');
@@ -1601,7 +1607,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
           : sb.rpc('rs_clock_out_v2', { p_business: j.business, p_lat: p ? p.lat : null, p_lng: p ? p.lng : null, p_notes: null, p_break_answer: null, p_photo: null });
       }).then(function (r) {
         if (r && r.error) { btn.disabled = false; btn.textContent = lbl; var m = r.error.message || 'That did not work.'; if (/photo/i.test(m)) shToMs(m); else alert(m); return; }
-        if (kind === 'in') x.clock_in = new Date().toISOString(); else x.clock_out = new Date().toISOString();
+        if (kind === 'in') x.clock_in = new Date().toISOString(); else x.clock_out = new Date().toISOString(); if (i === -1) j.open = null;
         shPaint(); ihShiftRedraw(); setTimeout(function () { shiftHome(true); }, 1500);
       }, function () { btn.disabled = false; btn.textContent = lbl; alert('No connection. Try again.'); });
     }
