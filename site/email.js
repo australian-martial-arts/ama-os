@@ -29,7 +29,10 @@
       ref: s('<path d="M19 12a7 7 0 1 1-2-4.9"/><path d="M19 4.5V8h-3.5"/>'), arch: s('<rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10h14V9M10 13h4"/>'),
       check: s('<circle cx="12" cy="12" r="8.5"/><path d="M8 12.3l2.7 2.7L16 9.5"/>'), back: s('<path d="M20 12H5M11 6l-6 6 6 6"/>'), reply: s('<path d="M10 7L4 12l6 5"/><path d="M4 12h9a7 7 0 0 1 7 7"/>'),
       right: s('<path d="M9 5l7 7-7 7"/>'), left: s('<path d="M15 5l-7 7 7 7"/>'), x: s('<path d="M6 6l12 12M18 6L6 18"/>'), min: s('<path d="M6 17h12"/>'), clip: s('<path d="M20 11.5l-7.8 7.8a5 5 0 0 1-7-7L13 4.5a3.4 3.4 0 0 1 4.8 4.8l-7.8 7.8a1.7 1.7 0 0 1-2.4-2.4L15 7.3"/>'),
-      trash: s('<path d="M5 7h14M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13"/>'), ai: s('<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/>') }; })();
+      trash: s('<path d="M5 7h14M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13"/>'), phone: s('<path d="M5 4h3.5l1.5 4.5-2 1.5a11 11 0 0 0 6 6l1.5-2 4.5 1.5V19a1.5 1.5 0 0 1-1.5 1.5A16.5 16.5 0 0 1 3.5 5.5 1.5 1.5 0 0 1 5 4z"/>'), pin: s('<path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>'), copy: s('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8"/>'), ai: s('<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/>') }; })();
+  function beltC(b) { var m = String(b || '').toLowerCase(), C = { white: '#e8eaed', yellow: '#fbbc04', orange: '#f57c00', green: '#188038', blue: '#1a73e8', purple: '#8430ce', brown: '#795548', red: '#d93025', black: '#202124', grey: '#9aa0a6', gray: '#9aa0a6' };
+    for (var k in C) if (m.indexOf(k) > -1) return C[k]; return 'transparent'; }
+  function daysAgo(v) { if (!v) return null; var t = Date.parse(/^\d{4}-\d\d-\d\d$/.test(v) ? v + 'T12:00:00' : v); if (isNaN(t)) return null; var d = Math.floor((Date.now() - t) / 864e5); return d < 0 ? null : d; }
   var AVC = ['#1a73e8', '#188038', '#c5221f', '#e37400', '#9334e6', '#00897b', '#d01884', '#5f6368', '#a142f4', '#12858d'];
   function avatar(n) { n = String(n || '?').trim(); var h = 0; for (var i = 0; i < n.length; i++) h = (h * 31 + n.charCodeAt(i)) >>> 0; return '<span class="gm-av" style="background:' + AVC[h % AVC.length] + '">' + esc((n.replace(/[^A-Za-z0-9]/g, '')[0] || '?').toUpperCase()) + '</span>'; }
   var CSS = '<style>' +
@@ -89,6 +92,25 @@
     '.em-undo{position:fixed;left:24px;bottom:24px;z-index:9999;background:#323232;color:#fff;border-radius:4px;padding:14px 16px 14px 24px;display:flex;gap:24px;align-items:center;font-size:14px;box-shadow:0 3px 5px -1px rgba(0,0,0,.2),0 6px 10px 0 rgba(0,0,0,.14)}.em-undo button{background:none;border:0;color:#8ab4f8;font:inherit;font-weight:600;cursor:pointer}' +
     '.em-side .chip{display:inline-flex;align-items:center;height:32px;padding:0 14px;border-radius:16px;border:1px solid #747775;background:none;color:var(--g-ink2);font-size:13px;font-weight:500;cursor:pointer}.em-side .chip:hover{background:rgba(68,71,70,.08)}' +
     '.em-side .btn{display:inline-flex;align-items:center;height:32px!important;padding:0 16px!important;border-radius:16px;border:0;background:var(--g-blue);color:var(--g-bluet);font-size:13px;font-weight:600;cursor:pointer;width:auto!important}' +
+    /* side panel (15 Dec 2026) */
+    '.em-side{display:flex;flex-direction:column;gap:12px;padding:12px 16px 16px 0}.em-side .em-card{margin:0;padding:14px 16px;border-radius:12px}.em-side .em-card.warn{border-color:#e37400}' +
+    '.sx-h{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--g-ink);margin:0 0 10px}.sx-h svg{width:18px;height:18px;color:var(--g-ink3)}' +
+    '.sx-top{display:flex;align-items:center;gap:12px}.sx-top .gm-av{margin:0;width:44px;height:44px;flex:none}.sx-id{min-width:0;display:flex;flex-direction:column}.sx-id b{font-size:16px;font-weight:600;color:var(--g-ink)}.sx-id span{font-size:12.5px;color:var(--g-ink3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+    '.sx-meta{display:flex;flex-wrap:wrap;gap:6px 16px;margin:12px 0 0;font-size:13px;color:var(--g-ink2)}.sx-meta a,.sx-meta span{display:inline-flex;align-items:center;gap:6px;color:inherit;text-decoration:none}.sx-meta a:hover{color:var(--g-blue)}.sx-meta svg{width:16px;height:16px;color:var(--g-ink3)}' +
+    '.sx-acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}.sx-col{display:flex;flex-direction:column;gap:6px;margin-top:12px}.sx-col:empty{display:none}.sx-col .sx-b{justify-content:center;height:36px;border-radius:18px}' +
+    '.sx-b{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:8px;border:1px solid var(--g-line);background:var(--g-pan);color:var(--g-ink2)!important;font-size:13px!important;font-weight:500!important;cursor:pointer}.sx-b:hover{background:var(--g-hov)}.sx-b svg{width:16px;height:16px}.sx-b:disabled{opacity:.6}' +
+    '.sx-b.pri{background:var(--g-blue);border-color:var(--g-blue);color:var(--g-bluet)!important}.sx-b.pri:hover{filter:brightness(1.08);background:var(--g-blue)}' +
+    '.sx-sub{font-size:11.5px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--g-ink3);margin:16px 0 6px}.sx-sub span{text-transform:none;letter-spacing:0;font-weight:400}' +
+    '.sx-kid{display:flex;gap:10px;padding:8px 0;border-top:1px solid var(--g-line)}.sx-sub+.sx-kid{border-top:0;padding-top:2px}.sx-belt{width:10px;height:28px;border-radius:3px;flex:none;margin-top:2px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.15)}' +
+    '.sx-kid b{font-weight:600;font-size:14px;color:var(--g-ink)}.sx-kid small{display:block;font-size:12.5px;color:var(--g-ink3);line-height:1.45}.sx-kid small.sx-cold{color:#c5221f}html[data-theme=dark] .sx-kid small.sx-cold{color:#f28b82}' +
+    '.sx-tg{font-style:normal;font-size:11px;font-weight:600;background:#e8f0fe;color:#1a56c4;border-radius:4px;padding:1px 6px;margin-left:6px}html[data-theme=dark] .sx-tg{background:#0b3a6b;color:#a8c7fa}' +
+    '.sx-need{display:flex;gap:8px;align-items:flex-start;background:#fef7e0;color:#7a4f01;border-radius:8px;padding:8px 10px;margin:0 0 6px;font-size:13px}.sx-need svg{width:16px;height:16px;flex:none;margin-top:1px}html[data-theme=dark] .sx-need{background:#3d2e00;color:#fde293}' +
+    '.sx-none{display:block;color:var(--g-ink3);font-size:13px}.sx-who .sx-none{margin-top:10px}.sx-sum{font-size:14px;line-height:1.5;color:var(--g-ink)}.sx-msg{font-size:13px;margin-top:6px}.sx-msg:empty{display:none}' +
+    '.sx-quote{white-space:pre-wrap;font-size:13.5px;line-height:1.5;max-height:220px;overflow:auto;background:var(--g-read);border-radius:8px;padding:10px 12px;margin:2px 0 0;color:var(--g-ink)}' +
+    '.sx-st{display:flex;align-items:center;gap:10px}.sx-st .gm-av{margin:0;width:36px;height:36px;font-size:15px;flex:none}.sx-st b{display:block;font-weight:600;color:var(--g-ink)}.sx-st small{display:block;font-size:12.5px;color:var(--g-ink3)}.sx-nob{background:var(--g-hov)!important;color:var(--g-ink3)!important}.sx-nob svg{width:18px;height:18px}' +
+    '.sx-note{background:var(--g-read);border-radius:8px;padding:8px 10px;margin:0 0 6px;font-size:13.5px}.sx-note small{display:block;color:var(--g-ink3);font-size:12px;margin-top:2px}.em-side textarea{min-height:44px!important;border-radius:8px!important;margin-top:4px!important}' +
+    '.sx-lk{display:flex;align-items:center;gap:6px;padding:6px 4px;border-radius:6px;cursor:pointer;font-size:13px;color:var(--g-ink2)}.sx-lk:hover{background:var(--g-hov)}.sx-lk svg{width:14px;height:14px;flex:none;transition:transform .15s}.sx-lk.on svg{transform:rotate(90deg)}' +
+    '.sx-det{background:var(--g-read);border-radius:8px;padding:8px 10px;margin:2px 0 6px 20px;font-size:12.5px}.sx-det span{color:var(--g-ink3)}.sx-go{margin-top:6px;height:28px}' +
     '@media(max-width:1100px){.em-grid{grid-template-columns:1fr}.em-side{padding:0 16px}}' +
     '@media(max-width:860px){.gm{grid-template-columns:1fr;padding:8px;align-content:start}.gm-keys:last-child{display:none}.gm-nav{align-items:center}.gm-nav{position:static;flex-direction:row;overflow-x:auto;max-height:none;gap:4px;padding:0 0 8px}.gm-cmpb{height:40px;margin:0;padding:0 16px 0 12px;flex:none}.gm-nv{border-radius:16px;padding:0 12px;flex:none;gap:8px}.gm-nh,.gm-acct{display:none}' +
       '.gm-r{grid-template-columns:30px 26px minmax(0,1fr) 56px;grid-template-rows:auto auto;height:auto;padding:8px 10px}.gm-r .f{grid-column:3}.gm-r .d{grid-column:4;grid-row:1}.gm-r .s{grid-column:3/5;grid-row:2}.gm-r .gm-ck,.gm-r .gm-st{grid-row:1/3}.gm-r:hover .hv{display:none}.gm-r:hover .d{visibility:visible}' +
@@ -289,49 +311,61 @@
   function drawSide() {
     var el = S.el && S.el.querySelector('#emSide'); if (!el || !S.th) return;
     var f = S.fam, I = S.ins, W = S.work, h = '', me = String((S.work && S.work.me) || '');
+    var sec = function (ic, title, body, cls) { return '<div class="em-card' + (cls ? ' ' + cls : '') + '"><div class="sx-h">' + ic + '<span>' + title + '</span></div>' + body + '</div>'; };
+    // 15 Dec 2026 (Tate: "the info on the side should be better"): who it's from first (contact card, children with belts and how often
+    // they train, what's open), then what the email is about with the one-tap actions, the suggested reply, who's on it and notes.
     if (f) {
-      h += '<div class="em-card fam"><h4>AMA family</h4><b>' + esc(f.title) + '</b><div><small>' + esc([f.mobile, f.school].filter(Boolean).join(' · ')) + '</small></div>' +
-        (f.students || []).map(function (x) { return '<div class="k"><b>' + esc(x.name) + '</b>' + (x.trial ? ' <small>(trial)</small>' : '') + '<br><small>' + esc([x.belt && x.belt + ' belt', x.program, x.school].filter(Boolean).join(' · ')) + (x.last ? '<br>Last class ' + esc(x.last) + (x.lastMonth !== '' && x.lastMonth != null ? ' · ' + esc(x.lastMonth) + ' classes last month' : '') : '') + '</small></div>'; }).join('') +
-        '<div class="acts"><button type="button" class="chip" id="emFam">Open family page</button></div></div>';
-      if ((f.need || []).length) h += '<div class="em-card need"><h4>Open for this family</h4>' + f.need.map(function (n) { return '<div class="k">' + esc(n) + '</div>'; }).join('') + '</div>';
-    } else if (S.fam === null) h += '<div class="em-card"><h4>AMA family</h4><small>No AMA family matches ' + esc(S.th.email || 'this address') + '. It may be a new enquiry or a supplier.</small></div>';
-    // Everything this family has across AMA's systems, each a tap away (trials, joining, parties, private lessons, camp, holds...)
-    // Tap a record to see it all here; the list button goes to that system's screen (the record is in that list).
-    if (S.links && S.links.length) h += '<div class="em-card"><h4>Across AMA</h4><small style="display:block;margin:-4px 0 6px">Tap a line to see the whole record.</small>' + S.links.map(function (g, gi) { return '<div class="k"><b>' + esc(g.sys) + '</b>' +
-      g.items.map(function (it, ii) { var k = gi + '_' + ii, op = S.linkOpen === k; return '<div data-lk="' + k + '" style="cursor:pointer;padding:3px 0"><small style="display:block">' + (op ? '▾ ' : '▸ ') + esc([it.when, it.what, it.status].filter(Boolean).join(' · ')) + '</small>' +
-        (op ? '<div style="background:rgba(0,0,0,.03);border-radius:8px;padding:6px 8px;margin:4px 0;font-size:12.5px">' + (it.detail || []).map(function (kv) { return '<div><span style="color:#777">' + esc(kv[0]) + ':</span> ' + esc(kv[1]) + '</div>'; }).join('') + '</div>' : '') + '</div>'; }).join('') +
-      (g.screen ? '<button type="button" class="chip" data-go="' + esc(g.screen) + '" style="padding:3px 10px;margin-top:4px">Go to the ' + esc(g.sys.replace(/^Mentioned in the email: /, '')) + ' screen</button>' : '') + '</div>'; }).join('') +
-      (f && f.key ? '<div class="acts"><button type="button" class="chip" id="emFam2">Everything on their family page</button></div>' : '') + '</div>';
-    h += '<div class="em-card"><h4>What it\'s about</h4>';
-    if (!I) h += '<small>Reading the email…</small>';
-    else if (I.error) h += '<small>' + esc(I.error) + '</small>';
+      var em = S.th.email || '', mob = String(f.mobile || '');
+      h += '<div class="em-card sx-who"><div class="sx-top">' + avatar(f.title) + '<div class="sx-id"><b>' + esc(f.title) + '</b>' + (em ? '<span>' + esc(em) + '</span>' : '') + '</div></div>' +
+        '<div class="sx-meta">' + (mob ? '<a href="tel:' + esc(mob.replace(/[^\d+]/g, '')) + '">' + IC.phone + esc(mob) + '</a>' : '') + (f.school ? '<span>' + IC.pin + esc(f.school) + '</span>' : '') + '</div>' +
+        '<div class="sx-acts"><button type="button" class="sx-b pri" id="emFam">' + IC.user + 'Family page</button>' + (em ? '<button type="button" class="sx-b" id="emCopy" title="Copy the email address">' + IC.copy + 'Copy email</button>' : '') + '</div>';
+      if ((f.students || []).length) h += '<div class="sx-sub">' + (f.students.length === 1 ? 'Student' : f.students.length + ' students') + '</div>' + f.students.map(function (x) { var d = daysAgo(x.last), cold = d != null && d > 21 && !x.trial;
+        return '<div class="sx-kid"><span class="sx-belt" style="background:' + beltC(x.belt) + '" title="' + esc(x.belt ? x.belt + ' belt' : 'Belt not known') + '"></span><div><b>' + esc(x.name) + '</b>' + (x.trial ? '<em class="sx-tg">Trial</em>' : '') +
+          '<small>' + esc([x.belt && x.belt + ' belt', x.program, x.school && x.school !== f.school ? x.school : ''].filter(Boolean).join(' · ')) + '</small>' +
+          (x.last ? '<small class="' + (cold ? 'sx-cold' : '') + '">Last class ' + esc(d != null ? (d === 0 ? 'today' : d === 1 ? 'yesterday' : d + ' days ago') : x.last) + (x.lastMonth !== '' && x.lastMonth != null ? ' · ' + esc(x.lastMonth) + ' last month' : '') + '</small>' : '') + '</div></div>'; }).join('');
+      if ((f.need || []).length) h += '<div class="sx-sub">Open for this family</div>' + f.need.map(function (n) { return '<div class="sx-need">' + IC.clock + '<span>' + esc(n) + '</span></div>'; }).join('');
+      h += '</div>';
+    } else if (S.fam === null) h += '<div class="em-card sx-who"><div class="sx-top">' + avatar(who(S.th.messages[0].from)) + '<div class="sx-id"><b>' + esc(who(S.th.messages[0].from)) + '</b><span>' + esc(S.th.email || '') + '</span></div></div><small class="sx-none">Not an AMA family yet. It may be a new enquiry or a supplier.</small></div>';
+    else h += '<div class="em-card sx-who"><small class="sx-none">Looking up the family…</small></div>';
+    var ab = '';
+    if (!I) ab = '<small class="sx-none">Reading the email…</small>';
+    else if (I.error) ab = '<small class="sx-none">' + esc(I.error) + '</small>';
     else {
-      h += pill(I.tag) + '<div style="margin-top:6px">' + esc(I.summary || '') + '</div><div class="acts">';
-      if (I.action === 'cancel' || I.tag === 'cancel') h += '<button type="button" class="btn" style="width:auto;padding:7px 14px" data-req="cancel">Log cancellation request</button>';
-      if (I.action === 'hold' || I.tag === 'hold') h += '<button type="button" class="btn" style="width:auto;padding:7px 14px" data-req="hold">Log hold request</button>';
-      if (I.action === 'trial' || I.tag === 'enquiry') h += '<button type="button" class="btn" style="width:auto;padding:7px 14px" id="emTrial">Book a trial (filled in)</button>';
-      if (I.party || (I.go || []).indexOf('parties') > -1) h += '<button type="button" class="btn" style="width:auto;padding:7px 14px" id="emParty">Add party enquiry</button>';
-      if (I.private || (I.go || []).indexOf('privates') > -1) h += '<button type="button" class="btn" style="width:auto;padding:7px 14px" id="emPv">Book a private lesson</button>';
+      ab = '<div class="sx-sum">' + pill(I.tag) + esc(I.summary || '') + '</div><div class="sx-col">';
+      if (I.action === 'cancel' || I.tag === 'cancel') ab += '<button type="button" class="sx-b pri" data-req="cancel">Log cancellation request</button>';
+      if (I.action === 'hold' || I.tag === 'hold') ab += '<button type="button" class="sx-b pri" data-req="hold">Log hold request</button>';
+      if (I.action === 'trial' || I.tag === 'enquiry') ab += '<button type="button" class="sx-b pri" id="emTrial">Book a trial (filled in)</button>';
+      if (I.party || (I.go || []).indexOf('parties') > -1) ab += '<button type="button" class="sx-b pri" id="emParty">Add party enquiry</button>';
+      if (I.private || (I.go || []).indexOf('privates') > -1) ab += '<button type="button" class="sx-b pri" id="emPv">Book a private lesson</button>';
+      ab += '</div><div class="sx-acts">';
       var GOL = { trials: 'Trials', close: 'Close the sale', parties: 'Birthday parties', privates: 'Private lessons', camp: 'Holiday camp', pno: 'Parents\' Night Out', holds: 'Holds', cancels: 'Cancels', grading: 'Gradings', shop: 'Shop', referrals: 'Referrals' };
-      (I.go || []).forEach(function (g) { if (GOL[g]) h += '<button type="button" class="chip" data-go="' + g + '">Open ' + GOL[g] + '</button>'; });
-      h += '<button type="button" class="chip" id="emAiR">Draft a reply with AI</button></div><div id="emReqMsg" class="note" style="margin-top:6px"></div>';
-      if ((I.quick || []).length) h += '<h4 style="margin-top:12px">Quick replies</h4><div class="acts" style="margin-top:0">' + I.quick.slice(0, 3).map(function (q, i) { return '<button type="button" class="chip" data-quick="' + i + '" title="' + esc(q.text) + '">' + esc(q.label) + '</button>'; }).join('') + '</div>';
+      (I.go || []).forEach(function (g) { if (GOL[g]) ab += '<button type="button" class="sx-b" data-go="' + g + '">' + GOL[g] + IC.right + '</button>'; });
+      ab += '<button type="button" class="sx-b" id="emAiR">' + IC.ai + 'Draft with AI</button></div><div id="emReqMsg" class="sx-msg"></div>';
+      if ((I.quick || []).length) ab += '<div class="sx-sub">Quick replies</div><div class="sx-acts">' + I.quick.slice(0, 3).map(function (q, i) { return '<button type="button" class="sx-b" data-quick="' + i + '" title="' + esc(q.text) + '">' + IC.reply + esc(q.label) + '</button>'; }).join('') + '</div>';
     }
-    h += '</div>';
-    if (S.other && !(S.compose && S.compose.threadId)) h += '<div class="em-card" style="border-color:#e0a800"><h4>Draft reply</h4><b>' + esc(first(S.other.by)) + '</b> started a reply (' + esc(longWhen(S.other.at)) + ').<div style="white-space:pre-wrap;font-size:13px;max-height:120px;overflow:auto;margin-top:6px;color:#555">' + esc(String(S.other.body).slice(0, 400)) + '</div><div class="acts"><button type="button" class="btn" style="width:auto;padding:7px 14px" id="emOther">Open their draft</button></div></div>';
-    if (S.sug) h += '<div class="em-card" style="border-color:#9bc4a8"><h4>Suggested reply</h4>' + (S.sug.busy ? '<small>Writing a reply using the family\'s details…</small>' : S.sug.error ? '<small>' + esc(S.sug.error) + '</small>' :
-      '<div style="white-space:pre-wrap;font-size:13.5px;line-height:1.45;max-height:260px;overflow:auto">' + esc(S.sug.text).replace(/\[check:[^\]]*\]/g, function (m) { return '<mark>' + m + '</mark>'; }) + '</div><div class="acts"><button type="button" class="btn" style="width:auto;padding:7px 14px" id="emSugUse">Use this reply</button><button type="button" class="chip" id="emSugNew">Write another</button></div><small>Read it and fill in anything highlighted before sending.</small>') + '</div>';
-    h += '<div class="em-card"><h4>Who\'s on it</h4>';
-    if (!W) h += '<small>Loading…</small>';
+    h += sec(IC.doc, 'What it’s about', ab);
+    if (S.other && !(S.compose && S.compose.threadId)) h += sec(IC.file, 'Draft reply', '<div><b>' + esc(first(S.other.by)) + '</b> started a reply (' + esc(longWhen(S.other.at)) + ').</div><div class="sx-quote">' + esc(String(S.other.body).slice(0, 400)) + '</div><div class="sx-acts"><button type="button" class="sx-b pri" id="emOther">Open their draft</button></div>', 'warn');
+    if (S.sug) h += sec(IC.ai, 'Suggested reply', S.sug.busy ? '<small class="sx-none">Writing a reply using the family’s details…</small>' : S.sug.error ? '<small class="sx-none">' + esc(S.sug.error) + '</small>' :
+      '<div class="sx-quote">' + esc(S.sug.text).replace(/\[check:[^\]]*\]/g, function (m) { return '<mark>' + m + '</mark>'; }) + '</div><div class="sx-acts"><button type="button" class="sx-b pri" id="emSugUse">Use this reply</button><button type="button" class="sx-b" id="emSugNew">Write another</button></div><small class="sx-none">Read it and fill in anything highlighted before sending.</small>');
+    var wb = '';
+    if (!W) wb = '<small class="sx-none">Loading…</small>';
     else {
-      h += W.status === 'done' ? '<div><b>Done</b> by ' + esc(first(W.doneBy)) + (W.doneAt ? ', ' + longWhen(W.doneAt) : '') + '</div>' : W.handler ? '<div><b>' + esc(W.handler) + '</b> is handling this' + (W.handlerAt ? ' (since ' + longWhen(W.handlerAt) + ')' : '') + '</div>' : '<div><small>Nobody yet.</small></div>';
-      h += '<div class="acts">' + (W.status !== 'done' ? (W.handler && W.handler === me ? '<button type="button" class="chip" data-w="unclaim">Let go</button>' : '<button type="button" class="chip" data-w="claim">I\'m handling this</button>') +
-        '<button type="button" class="btn" style="width:auto;padding:7px 14px" data-w="done">Done</button>' : '<button type="button" class="chip" data-w="reopen">Reopen</button>') + '</div>';
-      h += '<h4 style="margin-top:14px">Team notes <span style="text-transform:none;letter-spacing:0;font-weight:400">(never sent)</span></h4>' + (W.notes || []).map(function (n) { return '<div class="k">' + esc(n.text) + '<br><small>' + esc(first(n.by)) + ', ' + longWhen(n.at) + '</small></div>'; }).join('') +
-        '<textarea id="emNote" placeholder="A note for the team"></textarea><div class="acts"><button type="button" class="chip" id="emNoteGo">Add note</button></div>';
+      var hn = W.status === 'done' ? W.doneBy : W.handler;
+      wb = '<div class="sx-st">' + (hn ? avatar(hn) : '<span class="gm-av sx-nob">' + IC.user + '</span>') + '<div>' + (W.status === 'done' ? '<b>Done</b><small>by ' + esc(first(W.doneBy)) + (W.doneAt ? ', ' + longWhen(W.doneAt) : '') + '</small>' : W.handler ? '<b>' + esc(W.handler) + '</b><small>is handling this' + (W.handlerAt ? ' since ' + longWhen(W.handlerAt) : '') + '</small>' : '<b>Nobody yet</b><small>Take it so the team knows</small>') + '</div></div>' +
+        '<div class="sx-acts">' + (W.status !== 'done' ? (W.handler && W.handler === me ? '<button type="button" class="sx-b" data-w="unclaim">Let go</button>' : '<button type="button" class="sx-b" data-w="claim">I’m handling this</button>') +
+        '<button type="button" class="sx-b pri" data-w="done">' + IC.check + 'Done</button>' : '<button type="button" class="sx-b" data-w="reopen">Reopen</button>') + '</div>' +
+        '<div class="sx-sub">Team notes <span>(never sent)</span></div>' + (W.notes || []).map(function (n) { return '<div class="sx-note">' + esc(n.text) + '<small>' + esc(first(n.by)) + ', ' + longWhen(n.at) + '</small></div>'; }).join('') +
+        '<textarea id="emNote" placeholder="Add a note for the team"></textarea><div class="sx-acts"><button type="button" class="sx-b" id="emNoteGo">Add note</button></div>';
     }
-    h += '</div>';
+    h += sec(IC.user, 'Who’s on it', wb);
+    // Everything this family has across AMA's systems, each a tap away (trials, joining, parties, private lessons, camp, holds...)
+    if (S.links && S.links.length) h += sec(IC.stack, 'Across AMA', S.links.map(function (g, gi) { return '<div class="sx-sub">' + esc(g.sys) + '</div>' +
+      g.items.map(function (it, ii) { var k = gi + '_' + ii, op = S.linkOpen === k; return '<div class="sx-lk' + (op ? ' on' : '') + '" data-lk="' + k + '">' + IC.right + '<span>' + esc([it.when, it.what, it.status].filter(Boolean).join(' · ')) + '</span></div>' +
+        (op ? '<div class="sx-det">' + (it.detail || []).map(function (kv) { return '<div><span>' + esc(kv[0]) + '</span> ' + esc(kv[1]) + '</div>'; }).join('') + '</div>' : ''); }).join('') +
+      (g.screen ? '<button type="button" class="sx-b sx-go" data-go="' + esc(g.screen) + '">Open ' + esc(g.sys.replace(/^Mentioned in the email: /, '')) + IC.right + '</button>' : ''); }).join('') +
+      (f && f.key ? '<div class="sx-acts"><button type="button" class="sx-b" id="emFam2">Everything on their family page</button></div>' : ''));
     el.innerHTML = h;
+    var cp = el.querySelector('#emCopy'); if (cp) cp.onclick = function () { try { navigator.clipboard.writeText(S.th.email); cp.lastChild.textContent = 'Copied'; } catch (e) {} };
     var reload = function () { API({ op: 'work', id: S.th.id }).then(function (w) { if (w && w.ok && S.th) { S.work = w; drawSide(); } }); };
     var fb = el.querySelector('#emFam'); if (fb) fb.onclick = function () { if (window.AMAOS_OPEN_FAMILY) window.AMAOS_OPEN_FAMILY(f.key); };
     Array.prototype.forEach.call(el.querySelectorAll('[data-w]'), function (b) { b.onclick = function () { var op = b.dataset.w; b.disabled = true;
