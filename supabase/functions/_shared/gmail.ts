@@ -145,6 +145,11 @@ export async function gmail(me: { name: string; first: string; role: string }, b
       const th = await gmail(me, { op: "thread", id: b.id, nofam: true }) as Row; if (!th.ok) return th;
       const W = await import("./emailwork.ts"), ctx = await W.draftContext(s(th.email)).catch(() => W.AMA_FACTS);
       const ms = (th.messages as Row[]).slice(-6).map((m) => "From: " + s(m.from) + "\n" + (s(m.text) || s(m.html).replace(/<[^>]+>/g, " ")).replace(/\n>.*$/gs, "").slice(0, 2500)).join("\n\n---\n\n");
+      // 15 Dec 2026 (Mark): AMA's own approved templates (Sarah's included) guide the draft: the ones that fit this email's kind first
+      const tg = s((await sql`select tag from ama_os.email_threads where id = ${s(b.id)}`.catch(() => []))[0]?.tag), TW: Record<string, RegExp> = { cancel: /cancel/i, hold: /hold|recovery/i, enquiry: /trial|getting started|join|enrol|welcome|enquir/i, events: /party|camp|birthday|night out/i, billing: /pay|invoice|bill|fee/i, classes: /class|grading|essay|belt|uniform/i };
+      const T = (await sql`select name, text from ama_os.email_templates where status = 'approved' order by ord`.catch(() => [])) as unknown as { name: string; text: string }[];
+      const fit = T.filter((x) => TW[tg]?.test(x.name + " " + x.text.slice(0, 300))), pick = (fit.length ? fit : T).slice(0, 6);
+      const tplTxt = pick.length ? "\n\nAMA's approved email templates" + (fit.length ? " for this kind of email" : "") + ". When one fits, base the reply on it: keep its wording, steps and links, and fill it in for this family. If none fits, write in the same style:\n\n" + pick.map((x) => "### " + x.name + "\n" + x.text.slice(0, 2000)).join("\n\n").slice(0, 9000) : "";
       const k = await key("ANTHROPIC_API_KEY"); if (!k) return { ok: false, error: "No AI key set up." };
       const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { "x-api-key": k, "anthropic-version": "2023-06-01", "content-type": "application/json" },
         body: JSON.stringify({ model: "claude-sonnet-5-5", max_tokens: 3000, messages: [{ role: "user", content:
@@ -152,7 +157,7 @@ export async function gmail(me: { name: string; first: string; role: string }, b
           "Never promise anything you don't know (prices, dates, gradings, refunds, discounts); where a staff member must check something, write [check: ...] in square brackets so they fill it in. Never offer discounts. " +
           "Use the family's AMA record below where it helps (children's names, school, class, belt, what is open for them), and only facts it gives. " +
           (s(b.hint).trim() ? "The staff member wants the reply to say: " + s(b.hint).trim().slice(0, 500) + "\n" : "") +
-          "Sign off: Kind regards,\n" + me.name.split(" ")[0] + "\nAustralian Martial Arts\n\n" + ctx + "\n\nThe email thread (newest last):\n\n" + ms + "\n\nWrite only the reply body." }] }) });
+          "Sign off: Kind regards,\n" + me.name.split(" ")[0] + "\nAustralian Martial Arts\n\n" + ctx + tplTxt + "\n\nThe email thread (newest last):\n\n" + ms + "\n\nWrite only the reply body." }] }) });
       const j = await r.json() as { content?: { type?: string; text?: string }[]; error?: { message?: string } };
       if (!r.ok) return { ok: false, error: j.error?.message ?? "The AI didn't answer." };
       return { ok: true, text: (j.content ?? []).filter((c) => c.type === "text").map((c) => s(c.text)).join("\n").trim() };

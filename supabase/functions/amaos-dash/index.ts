@@ -430,6 +430,27 @@ async function refresh(what: string, school: string) {
     await Promise.all([worker(), worker()]); // 8 Dec 2026: 2 at a time (was 4), so staff using the hub don't queue behind AMA OS
     return { warmed: done.length, failed, waiting: Math.max(0, jobs.length - i), ms: Date.now() - t0 };
   }
+  if (what === "gmtplimport") { // 15 Dec 2026 (Mark: "take all of Sarah's templates from AMA Gmail and pop them in there for her"): her saved templates in info@ (drafts with nobody to
+    // send to that aren't replies) become AMA OS email templates, section "Sarah's templates", switched on because Mark asked; he can switch any off on the Templates screen. Re-running only adds new ones.
+    const G = await import("../_shared/gmail.ts"), ids: string[] = []; let pg = "";
+    do { const D = await G.g("/drafts?maxResults=500" + (pg ? "&pageToken=" + pg : "")); for (const d of (D.drafts ?? []) as Record<string, unknown>[]) ids.push(String(d.id)); pg = String(D.nextPageToken ?? ""); } while (pg && ids.length < 1000);
+    const toText = (h: string) => h.replace(/<a [^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi, (_m, u, x) => { const tx = x.replace(/<[^>]+>/g, "").trim(); return tx && tx !== u ? tx + " (" + u + ")" : u; })
+      .replace(/<(br|\/p|\/div|\/li|\/h\d)[^>]*>/gi, "\n").replace(/<li[^>]*>/gi, "- ").replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+    const have = new Set((await sql`select key, text from ama_os.email_templates`).flatMap((r) => [String(r.key), String(r.text).trim()]));
+    const added: string[] = [], skipped: string[] = []; let ord = 900;
+    for (const id of ids) {
+      const m = await G.g("/drafts/" + id + "?format=full").catch(() => null); const msg = (m?.message ?? {}) as Record<string, unknown>;
+      const sub = G.hdr(msg, "Subject"); if (G.hdr(msg, "To") || G.hdr(msg, "In-Reply-To") || /^(re|fw|fwd):/i.test(sub)) continue;
+      const o = { text: "", html: "", files: [] as Record<string, unknown>[] }; G.parts(msg.payload as Record<string, unknown>, o);
+      const body = (o.html ? toText(o.html) : o.text).trim(), key = "g" + id;
+      if (body.length < 40) { skipped.push((sub || "(no subject)").slice(0, 40) + ": empty or attachment only"); continue; }
+      if (have.has(key) || have.has(body)) continue;
+      const name = (sub || body.split("\n").find((l) => l.trim() && !/^(hi|hello|dear|good (morning|afternoon))\b/i.test(l.trim())) || "Template").replace(/\s+/g, " ").trim().slice(0, 60);
+      await sql`insert into ama_os.email_templates (key, section, name, subject, text, ord, custom, status, edited_by, edited_at, approved_by, approved_at) values (${key}, ${"Sarah's templates"}, ${name}, ${sub}, ${body}, ${ord++}, true, 'approved', ${"From info@ Gmail templates"}, now(), ${"Mark (asked 15 Dec)"}, now())`;
+      have.add(key); have.add(body); added.push(name);
+    }
+    return { added: added.length, names: added, skipped };
+  }
   if (what === "gmscan") { // 15 Dec 2026 (Mark): where Sarah's Gmail templates live in info@ (read only: subjects of drafts with nobody to send to, counts only otherwise)
     const G = await import("../_shared/gmail.ts"), ids: string[] = []; let pg = "";
     do { const D = await G.g("/drafts?maxResults=500" + (pg ? "&pageToken=" + pg : "")); for (const d of (D.drafts ?? []) as Record<string, unknown>[]) ids.push(String(d.id)); pg = String(D.nextPageToken ?? ""); } while (pg && ids.length < 1000);
