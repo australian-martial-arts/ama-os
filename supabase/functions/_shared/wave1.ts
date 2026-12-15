@@ -418,6 +418,11 @@ export async function chaseList(me: { name: string; first: string }, hubPost: (b
   // chaseList_: late counts the person's working days
   const wd = await workDays(me.first, hubPost); mark("workdays");
   if (wd) for (const x of items) { const late = Number(x.late); if (late > 0) { let n = 0; for (let k = late; k >= 1; k--) if (wd[String(dow(addDays(t, -k)))]) n++; x.late = n; } }
+  // 15 Dec 2026 (Mark's video): when the hub's EFC check says "Not in EFC yet", AMA OS looks the family up in EFC itself and says what it found
+  try { const EF = await import("./efcfam.ts"), todo = setup.filter((x) => !s(x.efc) || /not in efc/i.test(s(x.efc))).slice(0, 8);
+    await Promise.race([Promise.all(todo.map(async (x) => { const o = opps.find((y) => y.id === x.opp); const r = await EF.efcFamily(s(x.cid), s(o?.phone), s(x.name)).catch(() => null); if (r) { x.efc = r.text; x.efcLevel = r.level; } })), new Promise((ok) => setTimeout(ok, 12000))]);
+  } catch (_) { /* keep the hub's check */ }
+  mark("efc");
   return { ok: true, items, setup, reasons: CHASE2.reasons, resendOn: true, confirmOn: true, fixStageOn: true, native: true, copyAge: await freshness("Sales chase") };
 }
 
