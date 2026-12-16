@@ -65,7 +65,11 @@ export const hdr = (m: Row, n: string) => s(((m.payload as Row)?.headers as Row[
 const b64 = (d: string) => { try { const bin = atob(d.replace(/-/g, "+").replace(/_/g, "/")); return new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0))); } catch (_) { return ""; } };
 export function parts(p: Row, out: { text: string; html: string; files: Row[] }) {
   const mt = s(p.mimeType), body = (p.body ?? {}) as Row;
-  if (s(p.filename) && body.attachmentId) out.files.push({ name: s(p.filename), type: mt, size: Number(body.size) || 0, id: s(body.attachmentId) });
+  // 16 Dec 2026 (Tate): images inside an email point at a part by its Content-ID ("cid:"); keep it so the page can show them in place
+  const cidH = s(((p.headers ?? []) as Row[]).find((h) => s(h.name).toLowerCase() === "content-id")?.value).replace(/^<|>$/g, "");
+  if (cidH && /^image\//.test(mt) && !body.attachmentId && body.data) out.files.push({ name: s(p.filename) || "image", type: mt, size: Number(body.size) || 0, cid: cidH, inline: true, data: s(body.data) });
+  else if (s(p.filename) && body.attachmentId) out.files.push({ name: s(p.filename), type: mt, size: Number(body.size) || 0, id: s(body.attachmentId), ...(cidH ? { cid: cidH } : {}) });
+  else if (cidH && /^image\//.test(mt) && body.attachmentId) out.files.push({ name: "image", type: mt, size: Number(body.size) || 0, id: s(body.attachmentId), cid: cidH, inline: true });
   else if (mt === "text/plain" && body.data && !out.text) out.text = b64(s(body.data));
   else if (mt === "text/html" && body.data && !out.html) out.html = b64(s(body.data));
   ((p.parts ?? []) as Row[]).forEach((x) => parts(x, out));

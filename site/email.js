@@ -251,6 +251,17 @@
   function staffFirst() { return (S.st && S.st.staff) || ''; }
   function sig() { return '\n\nKind regards,\n' + staffFirst() + '\nAustralian Martial Arts'; }
 
+  /* 16 Dec 2026 (Tate: "images don't show"): pictures inside an email (src="cid:...") are parts of the email itself; fetch each one and show it in place */
+  function emCidOf(f) { return String(f.cid || '').toLowerCase(); }
+  function emInl(m, f) { var c = emCidOf(f); return !!(f.inline || (c && String(m.html || '').toLowerCase().indexOf('cid:' + c) >= 0)); }
+  function emCids(fr, m, fit) {
+    var d; try { d = fr.contentDocument; } catch (e) { return; } if (!d) return;
+    Array.prototype.forEach.call(d.querySelectorAll('img[src^="cid:"],img[src^="CID:"]'), function (img) {
+      var c = img.getAttribute('src').slice(4).replace(/^<|>$/g, '').toLowerCase(), f = m.files.filter(function (x) { return emCidOf(x) === c; })[0]; if (!f) return;
+      var show = function (data) { img.onload = fit; img.src = 'data:' + (f.type || 'image/png') + ';base64,' + String(data).replace(/-/g, '+').replace(/_/g, '/'); };
+      if (f.data) show(f.data); else if (f.id) API({ op: 'attachment', msg: m.id, att: f.id }).then(function (r) { if (r && r.ok) show(r.data); });
+    });
+  }
   function openThread(id) {
     S.open = id; S.th = null; if (S.compose && S.compose.threadId && S.compose.threadId !== id) S.compose = null; S.work = null; S.ins = null; S.sug = null; S.fam = undefined; shell('<p class="note">Opening…</p>');
     var pre = S.cache[id]; delete S.cache[id];
@@ -285,7 +296,7 @@
       return '<div class="gm-m">' + avatar(nm) + '<div style="min-width:0"><div class="gm-mh"><div class="w"><b>' + esc(nm) + '</b> <span class="a">&lt;' + esc(addr(m.from)) + '&gt;</span><div class="t">to ' + esc(m.to) + (m.cc ? ', cc ' + esc(m.cc) : '') + '</div></div><div class="tm">' + longWhen(m.at) + '</div>' +
         '<button type="button" class="gm-ib" data-rep="1" title="Reply" style="width:36px;height:36px;margin-top:-6px">' + IC.reply + '</button></div>' +
         (m.html ? '<iframe sandbox="allow-same-origin" data-i="' + i + '"></iframe>' : '<div class="gm-mb">' + esc(m.text) + '</div>') +
-        (m.files.length ? '<div class="gm-att">' + m.files.map(function (f, k) { return '<button type="button" data-att="' + i + ':' + k + '" title="Download ' + esc(f.name) + '">' + IC.clip + '<span>' + esc(f.name) + '</span></button>'; }).join('') + '</div>' : '') + '</div></div>';
+        (m.files.some(function (f) { return !emInl(m, f); }) ? '<div class="gm-att">' + m.files.map(function (f, k) { if (emInl(m, f)) return ''; return '<button type="button" data-att="' + i + ':' + k + '" title="Download ' + esc(f.name) + '">' + IC.clip + '<span>' + esc(f.name) + '</span></button>'; }).join('') + '</div>' : '') + '</div></div>';
     }).join('');
     if (S.compose && S.compose.threadId === j.id) h += composeBox();
     else h += '<div class="gm-rbtns"><button type="button" class="gm-pill" id="emReply">' + IC.reply + 'Reply</button></div>';
@@ -293,7 +304,7 @@
     if (S.compose && !S.compose.threadId) h += composeBox();
     shell(h); drawSide();
     Array.prototype.forEach.call(S.el.querySelectorAll('iframe[data-i]'), function (f) { var m = ms[+f.dataset.i]; f.srcdoc = '<base target="_blank"><style>body{font-family:system-ui,sans-serif;font-size:14px;line-height:1.5;margin:0;color:#222;word-break:break-word}img{max-width:100%;height:auto}</style>' + m.html;
-      f.onload = function () { try { f.style.height = (f.contentDocument.body.scrollHeight + 16) + 'px'; } catch (e) { f.style.height = '500px'; } }; });
+      f.onload = function () { var fit = function () { try { f.style.height = (f.contentDocument.body.scrollHeight + 16) + 'px'; } catch (e) { f.style.height = '500px'; } }; fit(); emCids(f, m, fit); }; });
     S.el.querySelector('#emBack').onclick = back;
     Array.prototype.forEach.call(S.el.querySelectorAll('[data-act]'), function (b) { b.onclick = function () { API({ op: 'modify', id: j.id, action: b.dataset.act }).then(function () { if (b.dataset.act === 'archive') S.items = S.items.filter(function (x) { return x.id !== j.id; }); else { var it2 = S.items.filter(function (x) { return x.id === j.id; })[0]; if (it2) it2.unread = true; } back(); }); }; });
     var dn = S.el.querySelector('#emDoneT'); if (dn) dn.onclick = function () { dn.disabled = true; API({ op: 'done', id: j.id }).then(function () { S.items = S.items.filter(function (x) { return x.id !== j.id; }); back(); }); };
