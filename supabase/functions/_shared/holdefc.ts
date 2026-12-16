@@ -67,7 +67,7 @@ const DAY = /^\d{4}-\d{2}-\d{2}/;
 const arrOf = (b: unknown) => (Array.isArray(b) ? b : ((b as Row)?.records ?? (b as Row)?.items ?? (b as Row)?.data ?? (b as Row)?.subscriptions ?? (b as Row)?.invoices ?? [])) as Row[];
 export async function efcPayInfo(school: string, id: string): Promise<Row> {
   if (!/^[0-9a-f-]{36}$/i.test(id) || !school) return { every: 0, n: 0 };
-  const ck = "efcpay2_" + id; // v2: the cycle guess fixed
+  const ck = "efcpay3_" + id; // v2: the cycle guess fixed
   const hit = await sql`select data from ama_os.cache where key = ${ck} and at > now() - interval '6 hours'`;
   if (hit.length) return hit[0].data as Row;
   const { efcGet, efcLoc } = await import("./efc.ts");
@@ -93,6 +93,12 @@ export async function efcPayInfo(school: string, id: string): Promise<Row> {
     const lastAmt = Number(arrOf(pay.body).map((p) => p.amount ?? p.amountPaid ?? p.total).find((a) => Number(a) > 0)) || 0;
     if (d.toISOString().slice(0, 10) >= today && d.getTime() - Date.now() < 40 * 864e5) cands.push({ d: d.toISOString().slice(0, 10), a: lastAmt, src: "cycle" }); }
   cands.sort((p, q) => p.d.localeCompare(q.d));
+  if (!cands.length && !(await sql`select 1 from ama_os.cache where key = 'efcpayer_shape'`).length) { // 17 Dec 2026 (Tate: "another account pays"): how EFC links a student to the account that pays (field names only)
+    const m = await efcGet(school, base).catch(() => ({ code: -1, body: null })), c = await efcGet(school, base + "/contacts").catch(() => ({ code: -1, body: null }));
+    const mb = (m.body ?? {}) as Row, walk = (o: unknown, pre = ""): string[] => !o || typeof o !== "object" ? [] : Object.entries(o as Row).flatMap(([k, v]) => v && typeof v === "object" && !Array.isArray(v) ? [pre + k + "{}"].concat(walk(v, pre + k + ".")) : [pre + k + (Array.isArray(v) ? "[" + v.length + "]" : /^[0-9a-f-]{36}$/i.test(s(v)) ? "=id" : "")]);
+    const shape = { member: walk(mb).join(" "), contacts: walk(arrOf(c.body)[0]).join(" "), codes: m.code + "," + c.code };
+    console.log("efcpayer shape: " + JSON.stringify(shape).slice(0, 1500));
+    await sql`insert into ama_os.cache (key, data, at) values ('efcpayer_shape', ${sql.json(shape as never)}, now()) on conflict (key) do nothing`; }
   const out: Row = { every, n: days.length, last, next: cands[0]?.d ?? "", amt: cands[0]?.a || "", src: cands[0]?.src ?? "", codes: [pay.code, inv.code, sub.code].join(",") };
   if (!(await sql`select 1 from ama_os.cache where key = 'efcpay_shape'`).length) { // once: what EFC's answers look like (field names only, no values)
     const keys = (b: unknown) => Object.keys(arrOf(b)[0] ?? {}).join(" ");
