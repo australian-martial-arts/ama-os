@@ -1,20 +1,15 @@
-// 16 Dec 2026 (Mark: "there are duplicates appearing in the holds in the OS. please check holds and cancels for duplicates and fix it").
-// Read-only: finds hold and cancel requests logged more than once for the same family and shows how each pair differs
-// (ids, status, dates, who logged it, which fields differ). No names or numbers are printed.
+// 16 Dec 2026 (Mark: "there are duplicates appearing in the holds ... check holds and cancels for duplicates and fix it").
+// Read-only detail on the pairs: students (counted, and how many are the same), dates, stages, links between them. No names printed.
 import { sql } from "../supabase/functions/_shared/amaos.ts";
 const s = (v: unknown) => String(v ?? "").trim();
-for (const [t, a, b] of [["holds", "Freeze starts", "Freeze ends"], ["cancellations", "Last class", "Notice ends"]] as const) {
-  const rows = await sql`select id, data from ama_os.${sql(t)}`;
-  const fam = new Map<string, Record<string, unknown>[]>();
-  for (const r of rows) { const d = r.data as Record<string, unknown>; const st = s(d.Status);
-    if (/declin|withdrawn|test|^saved/i.test(st)) continue;
-    const k = s(d["Account holder"]).toLowerCase() + "|" + s(d.Mobile).replace(/\D/g, "").slice(-9); (fam.get(k) ?? fam.set(k, []).get(k)!).push({ id: r.id, ...d }); }
-  let n = 0;
-  for (const list of fam.values()) { if (list.length < 2) continue; n++;
-    const keys = [...new Set(list.flatMap((x) => Object.keys(x)))].filter((k) => k !== "id");
-    const diff = keys.filter((k) => new Set(list.map((x) => s(x[k]))).size > 1);
-    console.log("DUP " + t + " " + list.map((x) => s(x.id) + " [" + s(x.Status) + "] logged " + s(x["Logged at"]).slice(0, 16) + " by " + s(x["Taken by"]).split(" ")[0] + " " + a + " " + s(x[a]).slice(0, 10) + " " + b + " " + s(x[b]).slice(0, 10) + " students-same=" + (s(x.Students) === s(list[0].Students))).join("  ||  ") + "  differ: " + diff.join(", "));
-  }
-  console.log("DUP " + t + " families with more than one open request: " + n);
+const kids = (v: unknown) => s(v).split(/,|&|\band\b|\//i).map((x) => x.trim().toLowerCase().split(/\s+/)[0]).filter(Boolean);
+const PAIRS: [string, string, string][] = [["holds", "H8960", "H6140"], ["holds", "H3916", "H6646"], ["holds", "H4420", "H4726"], ["holds", "H9270", "H4556"], ["cancellations", "C1361", "C7001"], ["holds", "H8796", "H3164"]];
+for (const [t, a, b] of PAIRS) {
+  const r = await sql`select id, data from ama_os.${sql(t)} where id in (${a}, ${b})`; const A = r.find((x) => x.id === a)?.data as Record<string, unknown>, B = r.find((x) => x.id === b)?.data as Record<string, unknown>;
+  if (!A || !B) { console.log("PAIR " + a + " " + b + " missing"); continue; }
+  const ka = kids(A.Students), kb = kids(B.Students), same = ka.filter((k) => kb.includes(k)).length;
+  const f = (d: Record<string, unknown>) => JSON.stringify({ st: s(d.Status), logged: s(d["Logged at"]).slice(0, 10), by: s(d["Taken by"]).split(" ")[0], from: s(d["Freeze starts"] || d["Last class"]).slice(0, 10), to: s(d["Freeze ends"] || d["Notice ends"]).slice(0, 10),
+    weeks: s(d.Weeks), signed: s(d["Signed at"]).slice(0, 10), efc: s(d["EFC actioned at"]).slice(0, 10), extends: s(d.Extends), extBy: s(d["Extended by"]), reason: s(d.Reason), school: s(d["Trains at"]), kids: kids(d.Students).length, wanted: s(d["Wanted last class"]).slice(0, 10), notice: s(d["Notice email received"]).slice(0, 10), email_same: s(A.Email).toLowerCase() === s(B.Email).toLowerCase() });
+  console.log("PAIR " + a + " " + f(A) + " | " + b + " " + f(B) + " | students the same: " + same + " of " + ka.length + "/" + kb.length);
 }
 Deno.exit(0);
