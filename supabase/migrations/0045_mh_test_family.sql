@@ -14,7 +14,7 @@ create table if not exists ama_os.mh_test_kids (
 );
 revoke all on ama_os.mh_test_kids from public;
 insert into ama_os.mh_test_kids (member_id, mobile, student, parent, school, age, programme, belt, added_by)
-values ('TEST-TATE-1', '0483896150', 'Test Kid (Tate)', 'Tate Heggaton-Klenner', 'Marrickville', '9', 'Taekwondo', 'Yellow Belt', 'Tate')
+values ('TEST-TATE-1', '0400000000', 'Test Kid (Tate)', 'Tate Heggaton-Klenner', 'Marrickville', '9', 'Taekwondo', 'Yellow Belt', 'Tate')
 on conflict (member_id) do nothing;
 -- Tate's number can sign in while the Member Hub is closed
-update ama_os.mh_settings set testers = array(select distinct unnest(testers || array['483896150']::text[])) where id = 1;
+update ama_os.mh_settings set testers = array(select distinct unnest(testers || array['400000000']::text[])) where id = 1;

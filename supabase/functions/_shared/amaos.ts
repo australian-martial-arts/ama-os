@@ -29,7 +29,7 @@ export async function getUser(authHeader: string) {
   if (error || !data?.user) return null;
   const email = (data.user.email ?? "").toLowerCase();
   let digits = (data.user.phone ?? "").replace(/\D/g, "");
-  // Toolkit logins are named after the mobile: hub-<9 digits>@staff.amatoolkit.local (0432 917 313 -> hub-432917313).
+  // Toolkit logins are named after the mobile: hub-<9 digits>@staff.amatoolkit.local (0412 345 678 -> hub-412345678).
   const hub = email.match(/^hub-(\d{9})@staff\.amatoolkit\.local$/);
   if (!digits && hub) digits = "61" + hub[1];
   return { id: data.user.id, email: hub ? "" : email, digits };
