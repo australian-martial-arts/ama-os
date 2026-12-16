@@ -52,6 +52,7 @@ async function weekly() { if (WK && Date.now() - WK.t < 300000) return WK.v; con
 async function weeklyRaw() {
   const tabs = [...new Set(M.map((m) => m[2]))], rows = await sql`select source, data from ama_os.mirror where source = any(${tabs})`, by: Record<string, Row[]> = {};
   rows.forEach((r) => (by[s(r.source)] ??= []).push(r.data as Row));
+  await (await import("./holdstats.ts")).creditRows(by["Holds"]); // 17 Dec 2026: holds count for the person who did them
   const w0 = weekStart(), first = syd(new Date(w0 + "T00:00:00Z").getTime() - WEEKS * 7 * DAY), wk = (d: string) => weekStart(new Date(d + "T12:00:00Z").getTime());
   const out: Record<string, Record<string, Record<string, number>>> = {}; // measure -> person -> week -> n
   for (const [label, , tabName, who, date] of M) for (const r of by[tabName] ?? []) {
