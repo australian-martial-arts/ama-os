@@ -21,7 +21,7 @@ async function cfg() {
 }
 
 type DepPart = { at: number; shifts: Record<string, unknown>[]; busy: { emp: number; start: number; end: number }[]; leave: { emp: number; start: number; end: number }[];
-  people: { id: number; name: string }[]; state: Record<string, { open: boolean; emp: number; who: string }>; inv: Record<string, Record<string, string>> };
+  people: { id: number; name: string; band?: string }[]; state: Record<string, { open: boolean; emp: number; who: string }>; inv: Record<string, Record<string, string>> };
 /** 9 Dec 2026 (Tate): everything the screen needs from Deputy, built in one go and kept in ama_os.cache ('repl_dep'). Deputy is slow
  *  (all staff, 14 days of roster, leave, offers), so the screen answers from the kept copy and refreshes it in the background. */
 async function buildDep(): Promise<DepPart> {
@@ -43,7 +43,9 @@ async function buildDep(): Promise<DepPart> {
     try { const j = await depV2("shifts/" + rid + "/open:invitations", null, "GET"), d = (Array.isArray(j.data) ? j.data : []) as Record<string, unknown>[];
       inv[String(rid)] = Object.fromEntries(d.map((x) => [String((x.employee as { id?: number })?.id ?? 0), String(x.status ?? "AWAITING") === "DECLINED" ? "declined" : "waiting"])); }
     catch (e) { console.log("repl inv " + rid + " " + String(e).slice(0, 120)); } }));
-  const out: DepPart = { at: Date.now(), shifts, busy, leave, people: m.people, state, inv };
+  // 17 Dec 2026 (Tate): under 19 or 19 and over, from Deputy's date of birth (the date itself stays here); "" when Deputy has none
+  const band = (id: number) => { const d = (m.dob ?? {})[String(id)]; if (!d) return ""; const t = ymd(new Date()), age = Number(t.slice(0, 4)) - Number(d.slice(0, 4)) - (t.slice(5) < d.slice(5) ? 1 : 0); return age < 19 ? "u19" : "19+"; };
+  const out: DepPart = { at: Date.now(), shifts, busy, leave, people: m.people.map((p) => ({ ...p, band: band(p.id) })), state, inv };
   await sql`insert into ama_os.cache (key, data, at) values ('repl_dep', ${sql.json(out as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`;
   return out;
 }
@@ -77,7 +79,7 @@ export async function replHome(fresh = false) {
   for (const x of log) { const iv = fresh2[s(x.roster_id)] ?? (d.inv ?? {})[s(x.roster_id)], st = d.state[s(x.roster_id)];
     x.seen = (x.offered_to as number[]).map((id, i) => ({ id, name: (x.names as string[])[i] || String(id),
       st: x.taken_by ? (st && st.emp === id ? "accepted" : "") : x.cancelled_at ? "" : iv ? (iv[String(id)] ?? "") : "" })); }
-  const people = d.people.map((p) => ({ id: p.id, name: p.name, types: T.get(p.id) ?? [] }));
+  const people = d.people.map((p) => ({ id: p.id, name: p.name, types: T.get(p.id) ?? [], band: p.band ?? "" }));
   return { ok: true, types: TYPES, shifts: d.shifts, people, busy: d.busy, leave: d.leave, log, on: c.on, msg: c.msg, setBy: c.setBy, now: Math.floor(Date.now() / 1000), asOf: d.at };
 }
 

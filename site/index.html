@@ -1971,7 +1971,10 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
       if (j.busy.some(function (b) { return b.emp === p.id && b.start < sh.end && b.end > sh.start; })) return 'working then';
       if (j.leave.some(function (l) { return l.emp === p.id && l.start < sh.end && l.end > sh.start; })) return 'on leave';
       return ''; }
-    function rplPeople(j, sh) { return j.people.filter(function (p) { return p.id !== sh.emp && RPL.type && p.types.indexOf(RPL.type) > -1; }); }
+    /* 17 Dec 2026 (Tate): cover comes from the same age group as the person away: under 19 for an under-19, 19 and over otherwise (from
+       Deputy's date of birth; people with no date of birth in Deputy still show, marked). An open shift (no one on it) shows everyone. */
+    function rplBand(j, sh) { var me = sh && sh.emp ? j.people.filter(function (p) { return p.id === sh.emp; })[0] : null; return me && me.band ? me.band : ''; }
+    function rplPeople(j, sh) { var b = rplBand(j, sh); return j.people.filter(function (p) { return p.id !== sh.emp && RPL.type && p.types.indexOf(RPL.type) > -1 && (!b || !p.band || p.band === b); }); }
     function drawRepl() {
       var el = $('tabRepl'), j = RPL.d, boss = /^(mark|tate)$/.test(ME.first), T = j.types, sh = j.shifts.filter(function (x) { return x.id === RPL.sel; })[0], h = '';
       var nSet = j.people.filter(function (p) { return p.types.length; }).length;
@@ -2008,12 +2011,13 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
         h += '<div class="rp-card"><div class="rp-h"><button type="button" class="rp-back" id="rplBack">‹ All shifts</button><h3>' + esc(sh.who) + '</h3><p>' + esc(sh.when) + ' · ' + esc(sh.school) + (sh.area && sh.area !== 'Staff' ? ' ' + esc(sh.area) : '') + (sh.note ? ' · ' + esc(sh.note) : '') + '</p></div><div class="rp-b">';
         var prev = j.log.filter(function (x) { return x.roster_id === sh.id && /^Offered/.test(x.result) && !x.taken_by && !x.cancelled_at; })[0];
         if (prev) h += '<p class="rp-off" style="margin:0 0 14px">Already offered to ' + esc((prev.names || []).map(function (n) { return n.split(' ')[0]; }).join(', ')) + ' by ' + esc(prev.by_name) + '. Only offer it again to add more people. <a href="#" data-rplv="offers">See the offer</a></p>';
+        var bnd = rplBand(j, sh); if (bnd) h += '<p class="rp-sub" style="margin:0 0 8px">' + esc(sh.who.split(' ')[0]) + (bnd === 'u19' ? ' is under 19, so only under-19s show.' : ' is 19 or over, so only people 19 and over show.') + '</p>';
         h += '<p class="rp-lab">Who can cover?</p><div class="rp-seg">' + Object.keys(T).map(function (t) { return '<button type="button" data-rplt="' + t + '" aria-pressed="' + (RPL.type === t) + '">' + esc(T[t]) + '</button>'; }).join('') + '</div>';
         var n = 0, P = RPL.type ? rplPeople(j, sh) : [];
         if (!RPL.type) h += '<p class="rp-sub" style="margin:0">Choose a type to see who can cover.</p>';
         else if (!P.length) h += '<p class="rp-sub" style="margin:0">No one is set as ' + esc(T[RPL.type]) + ' yet. Use Teacher types above.</p>';
         else h += '<div class="rp-ppl">' + P.map(function (p) { var why = prev && (prev.offered_to || []).indexOf(p.id) > -1 ? 'already offered' : rplFree(j, p, sh), on = !RPL.off[p.id] && !(why && RPL.off[p.id] !== false); if (on) n++;
-          return '<label class="rp-p' + (on ? '' : ' dim') + '"><span class="rp-pn">' + esc(p.name) + (why ? '<small>' + esc(why) + '</small>' : '') + '</span><span class="cph-sw"><input type="checkbox" data-rplp="' + p.id + '"' + (on ? ' checked' : '') + '><i></i></span></label>'; }).join('') + '</div>';
+          return '<label class="rp-p' + (on ? '' : ' dim') + '"><span class="rp-pn">' + esc(p.name) + (why ? '<small>' + esc(why) + '</small>' : bnd && !p.band ? '<small>no date of birth in Deputy</small>' : '') + '</span><span class="cph-sw"><input type="checkbox" data-rplp="' + p.id + '"' + (on ? ' checked' : '') + '><i></i></span></label>'; }).join('') + '</div>';
         h += '</div>' + (P.length ? '<div class="rp-foot"><button type="button" class="btn" id="rplGo"' + (!n || !j.on || RPL.busy ? ' disabled' : '') + '>' + (RPL.busy ? 'Sending…' : 'Offer to ' + n) + '</button><span class="rp-can">Switch off anyone already asked.</span><p class="msg" id="rplMsg">' + esc(RPL.msg) + '</p></div>' : (RPL.msg ? '<div class="rp-foot"><p class="msg" id="rplMsg">' + esc(RPL.msg) + '</p></div>' : '')) + '</div>';
       }
       if (RPL.view === 'offers') {
