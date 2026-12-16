@@ -5359,7 +5359,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
           last ? ['Last class', String(last[1]).replace(/^\w{3},? /, ''), fvAgo(last[0])] : null,
           nextT ? ['Trial', nextT.date || '', [nextT.child, nextT.cls, nextT.loc].filter(Boolean).join(', ')] : lastMsg ? ['Last message', lastMsg.when || '', lastMsg.dir || ''] : null].filter(Boolean);
         fv = document.createElement('div'); fv.className = 'fv';
-        try { var sel0 = window.getSelection(); if (sel0 && !sel0.isCollapsed) sel0.removeAllRanges(); } catch (e) {} // 16 Dec 2026 (Tate): the click that opened the family left the name highlighted
+        try { var sel0 = window.getSelection(); if (sel0 && !sel0.isCollapsed) sel0.removeAllRanges(); } catch (e) {} setTimeout(function () { try { var s1 = window.getSelection(), h0 = b.querySelector('.fv-hero'); if (s1 && !s1.isCollapsed && h0 && h0.contains(s1.anchorNode)) s1.removeAllRanges(); } catch (e) {} }, 450); // 16 Dec 2026 (Tate): the click that opened the family left the name highlighted
         fv.innerHTML = '<header class="fv-hero"><span class="fv-av" style="background:' + cphHue(f.title || '') + '">' + esc(cphIni(f.title || '?')) + '</span><div class="fv-who"><h2>' + esc(f.title || 'Family') + '</h2>' +
           (others.length ? '<p class="fv-also">Also ' + esc(others.join(', ')) + '</p>' : '') +
           '<p class="fv-meta">' + [f.school ? '<span>' + esc(f.school) + '</span>' : '', f.mobile ? '<a href="tel:' + esc(f.mobile) + '">' + esc(f.mobile) + '</a>' : '<span>No mobile on file</span>', f.email ? '<a href="mailto:' + esc(f.email) + '" data-fvmail>' + esc(f.email) + '</a>' : ''].filter(Boolean).join('<i>·</i>') + '</p>' +
