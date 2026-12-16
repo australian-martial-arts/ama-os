@@ -203,20 +203,31 @@ export async function bbcRun(n = 6, only?: string) {
 export async function bbcStatus() {
   const S = await states(), all = bbcItems(), v = Object.entries(S);
   return { ok: true, total: all.length, done: v.filter(([, x]) => x.st === "done").length, running: v.filter(([, x]) => x.st === "run").map(([k]) => k),
-    errors: Object.fromEntries(v.filter(([, x]) => x.st === "err").map(([k, x]) => [k, x.err])), left: all.filter((x) => S[x.key]?.st !== "done").length };
+    errors: Object.fromEntries(v.filter(([, x]) => x.st === "err").map(([k, x]) => [k, x.err])), left: all.filter((x) => S[x.key]?.st !== "done").length, rewriteWaiting: await rewriteWaiting() };
+}
+async function specVer() { return await sha(JSON.stringify([BBC_WEEKS, MC_WEEKS, BBC_FACTS, MC_FACTS, BBC_FLAGS, SYL_BBC, SYL_MC, SYSTEM, String(userFor)])); }
+/** 16 Dec 2026: is there a change to the instructions that the written course doesn't have yet? */
+async function rewriteWaiting() { const r = await sql`select data->>'v' as v from ama_os.cache where key = 'bbcspecver'`; return !!r.length && String(r[0].v) !== await specVer(); }
+/** 16 Dec 2026 (Tate): Mark or Tate OK a full rewrite after the instructions changed (every piece written again: costs API credit). */
+export async function bbcRewrite() {
+  if (!(await rewriteWaiting())) return { ok: true, rewrite: false, note: "Nothing has changed; the course is up to date." };
+  await sql`delete from ama_os.cache where key like 'bbcg:%' or key like 'bbclay:%' or key = 'bbcspecnew'`;
+  await sql`delete from ama_os.instr_course where source = ${SRC}`;
+  await lput("bbcspecver", { v: await specVer() });
+  console.log("bbc course: rewrite OK'd, writing again from the start");
+  return { ok: true, rewrite: true };
 }
 export async function bbcReset(k: string) { await sql`delete from ama_os.cache where key = ${"bbcg:" + k}`; return { ok: true }; }
 /** From the scheduled refresh: keep writing until both courses are done (stops by itself). */
 export async function bbcTick() {
-  // 15 Dec 2026: when the year maps, facts or grading sheets change, the draft courses are written again from the start (drafts only;
-  // Mark and Tate are the only ones who can see them)
-  const ver = await sha(JSON.stringify([BBC_WEEKS, MC_WEEKS, BBC_FACTS, MC_FACTS, BBC_FLAGS, SYL_BBC, SYL_MC, SYSTEM, String(userFor)]));
+  // 15 Dec 2026: when the year maps, facts or grading sheets change, the draft courses can be written again from the start.
+  // 16 Dec 2026 (Tate, API credit): no longer by itself - a full rewrite (146 long Opus pieces) waits for Mark or Tate to OK it
+  // (amaos-dash hub kind "bbcgen", op "rewrite"). Until then the course stays as written and the change is shown in the status.
+  const ver = await specVer();
   const was = String(((await sql`select data from ama_os.cache where key = 'bbcspecver'`)[0]?.data as Row | undefined)?.v ?? "");
-  if (was !== ver) {
-    await sql`delete from ama_os.cache where key like 'bbcg:%' or key like 'bbclay:%'`;
-    await sql`delete from ama_os.instr_course where source = ${SRC}`;
-    await lput("bbcspecver", { v: ver });
-    console.log("bbc course: spec changed, writing again from the start");
+  if (!was) await lput("bbcspecver", { v: ver });
+  else if (was !== ver && !(await sql`select 1 from ama_os.cache where key = 'bbcspecnew' and data->>'v' = ${ver}`).length) {
+    await lput("bbcspecnew", { v: ver }); console.log("bbc course: instructions changed; a full rewrite waits for Mark or Tate to OK it");
   }
   // 15 Dec 2026: start the next lessons first (in the background), then design finished ones with the time left
   const got = await batchCollect().catch((e) => { console.log("bbc collect " + String(e).slice(0, 160)); return 0; }); if (got) console.log("bbc course: " + got + " pieces back from the batch service");

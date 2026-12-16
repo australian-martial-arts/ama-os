@@ -1289,6 +1289,7 @@ Deno.serve(async (req) => {
           const BB = await import("../_shared/bbcgen.ts"), op = String(body.op ?? "status");
           if (op === "run") return json(await BB.bbcRun(Number(body.n ?? 6), body.only ? String(body.only) : undefined));
           if (op === "reset") return json(await BB.bbcReset(String(body.only ?? "")));
+          if (op === "rewrite") return json(await BB.bbcRewrite()); // 16 Dec 2026: a full rewrite only when Mark or Tate OK it
           if (op === "layout") return json(await BB.bbcLayoutRun(Number(body.n ?? 6)));
           if (op === "items") return json({ ok: true, items: BB.bbcItems().map((x) => x.key) });
           return json(await BB.bbcStatus());
