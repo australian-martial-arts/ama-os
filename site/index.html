@@ -3236,8 +3236,20 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
         t.innerHTML = saved ? 'This is only recorded. Nothing is sent to the family.' : !why || !wks ? 'Choose the reason and dates to see whether this is inside the terms.' : meets ? '<b>Inside the terms</b> (' + wks + ' weeks). The family is emailed the hold agreement to sign straight away.' : '<b>Outside the terms</b>: ' + esc(why2) + '. It goes to Mark or Sarah to approve first; the family is emailed once it is approved.';
         return { wks: wks, meets: meets, why2: why2 };
       };
-      var startQuick = function () { var o = [[today, 'Today']], d = new Date(); d.setDate(d.getDate() + ((8 - d.getDay()) % 7 || 7)); o.push([ymd(d), 'Next Mon']); if (v('hfDebit') && v('hfDebit') >= today) o.push([v('hfDebit'), 'Next payment']);
+      // 16 Dec 2026 (Tate: "you have to pick an invoice"): with the family from EFC, the hold starts on one of their coming EFC payments
+      var invDates = function () { return HF.inv && HF.inv.invoices && HF.inv.invoices.length ? HF.inv.invoices : null; };
+      var EVERY = { 7: 'every week', 14: 'every fortnight', month: 'every month' };
+      var startQuick = function () { var iv = invDates();
+        if (iv) { var st = v('hfStart');
+          $('hfSq').innerHTML = '<p class="hf-l" style="margin:6px 0 4px;width:100%">Start on a payment' + (EVERY[HF.inv.every] ? ' (they pay ' + EVERY[HF.inv.every] + ')' : '') + ':</p>' + iv.map(function (x) { return '<button type="button" class="chip" data-sd="' + x.date + '" aria-pressed="' + (st === x.date) + '">' + esc(nice(x.date)) + (x.amt ? ' <small>$' + esc(Math.round(x.amt * 100) / 100) + '</small>' : '') + '</button>'; }).join('') +
+            (HF.inv.every ? '' : '<p class="tsum" style="width:100%;margin:4px 0 0">EFC didn\u2019t show how often they pay, so only the next payment is listed. A later start must be on one of their payment days.</p>');
+          calc(); return; }
+        if (HF.fam && HF.invBusy) { $('hfSq').innerHTML = '<span class="tsum">Getting their EFC payments\u2026</span>'; return; }
+        var o = [[today, 'Today']], d = new Date(); d.setDate(d.getDate() + ((8 - d.getDay()) % 7 || 7)); o.push([ymd(d), 'Next Mon']); if (v('hfDebit') && v('hfDebit') >= today) o.push([v('hfDebit'), 'Next payment']);
         $('hfSq').innerHTML = o.map(function (x) { return '<button type="button" class="chip" data-sd="' + x[0] + '">' + x[1] + '</button>'; }).join(''); calc(); };
+      var getInv = function () { var f = HF.fam; HF.inv = null; if (!f) return; var ms = (f.students || []).filter(function (k) { return k.id && k.next; });
+        if (!ms.length) { startQuick(); return; } HF.invBusy = 1; startQuick(); var my = HF.fam;
+        hubAct({ kind: 'holdinv', members: ms.map(function (k) { return { id: k.id, school: k.school, next: k.next, amt: k.amt, name: k.name }; }) }).then(function (r) { if (HF.fam !== my) return; HF.invBusy = 0; HF.inv = r && r.ok ? r : null; startQuick(); }, function () { HF.invBusy = 0; startQuick(); }); };
       var kidsText = function () { $('hfKids').value = HF.kids.filter(function (k) { return k.on; }).map(function (k) { return k.name; }).join(', '); };
       var drawFam = function () { var f = HF.fam, el = $('hfFam'); if (!f) { el.innerHTML = ''; return; }
         var recent = (f.prior || []).filter(function (p) { return p.end && p.end >= addD(today, -365); });
@@ -3247,13 +3259,13 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
           (recent.length ? '<p class="hf-warn">Earlier hold' + (recent.length > 1 ? 's' : '') + ' in the last year: ' + recent.map(function (p) { return esc(p.id) + ' ' + esc(nice(p.start)) + ' to ' + esc(nice(p.end)) + (p.weeks ? ' (' + esc(p.weeks) + ' wks)' : ''); }).join('; ') + '</p>' : '') +
           '<button type="button" class="chip" id="hfClear" style="margin-top:8px">Not them: search again</button></div>';
         Array.prototype.forEach.call(el.querySelectorAll('[data-kid]'), function (b) { b.onclick = function () { var k = HF.kids[+b.dataset.kid]; k.on = !k.on; b.setAttribute('aria-pressed', k.on); kidsText(); }; });
-        $('hfClear').onclick = function () { HF.fam = null; drawFam(); $('hfFind').value = ''; $('hfFind').focus(); };
+        $('hfClear').onclick = function () { HF.fam = null; HF.inv = null; HF.invBusy = 0; startQuick(); drawFam(); $('hfFind').value = ''; $('hfFind').focus(); };
       };
       var useFam = function (f) { HF.fam = f; HF.kids = f.students.map(function (k) { return { name: k.name, groups: k.groups, on: f.students.some(function (x) { return x.picked; }) && f.students.length > 1 ? !!k.picked : true }; });
         $('hfFirst').value = f.first; $('hfLast').value = f.last; $('hfMobile').value = f.mobile; $('hfEmail').value = f.email; kidsText();
         if (f.school) setPick('hfLoc', f.school); if (f.nextInvoice) $('hfDebit').value = f.nextInvoice;
         $('hfPrior').value = f.prior && f.prior.length ? f.prior.map(function (p) { return p.id + ': ' + nice(p.start) + ' to ' + nice(p.end) + (p.weeks ? ' (' + p.weeks + ' weeks)' : ''); }).join('; ') : 'None';
-        $('hfRes').innerHTML = ''; $('hfMan').open = false; $('hfMan').querySelector('summary').textContent = 'Family details (from EFC, tap to change)'; drawFam(); startQuick(); };
+        $('hfRes').innerHTML = ''; $('hfMan').open = false; $('hfMan').querySelector('summary').textContent = 'Family details (from EFC, tap to change)'; drawFam(); getInv(); };
       var seq = 0, find = function (q, auto) { var my = ++seq, m = $('hfFindMsg'); if (q.length < 3) { $('hfRes').innerHTML = ''; return; } m.textContent = 'Looking in EFC...';
         hubAct({ kind: 'holdefc', q: q }).then(function (r) { if (my !== seq) return;
           if (!r || !r.ok) { m.textContent = (r && r.error) || 'Could not look in EFC. Fill in the family by hand.'; $('hfMan').open = true; return; }
@@ -3265,9 +3277,9 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
       var ft; $('hfFind').oninput = function () { clearTimeout(ft); var q = v('hfFind'); ft = setTimeout(function () { find(q); }, /^https?:|AU-\d/i.test(q) ? 0 : 350); };
       Array.prototype.forEach.call(box.querySelectorAll('.hf-pick button'), function (b) { b.onclick = function () { setPick(b.parentNode.dataset.for, b.dataset.v); calc(); }; });
       box.addEventListener('click', function (e) { var w = e.target.closest('[data-wk]'), sd = e.target.closest('[data-sd]');
-        if (sd) { $('hfStart').value = sd.dataset.sd; calc(); }
+        if (sd) { $('hfStart').value = sd.dataset.sd; if (invDates()) $('hfDebit').value = sd.dataset.sd; startQuick(); }
         if (w) { if (!v('hfStart')) $('hfStart').value = today; $('hfEnd').value = addD(v('hfStart'), 7 * w.dataset.wk); calc(); } });
-      ['hfStart', 'hfEnd', 'hfSaved'].forEach(function (id) { $(id).onchange = calc; }); $('hfDebit').onchange = startQuick;
+      ['hfEnd', 'hfSaved'].forEach(function (id) { $(id).onchange = calc; }); $('hfStart').onchange = startQuick; $('hfDebit').onchange = startQuick;
       if (pre.hfLoc) setPick('hfLoc', pre.hfLoc); startQuick();
       if (pre.hfMobile) { $('hfFind').value = pre.hfMobile; find(pre.hfMobile, true); } else setTimeout(function () { try { $('hfFind').focus(); } catch (e) {} }, 50);
       $('hfX').onclick = function () { box.innerHTML = ''; };
@@ -3280,6 +3292,9 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
         if (!v('hfLoc')) return need('Choose the school.');
         if (!v('hfWhy')) return need('Choose why they want to pause.');
         if (v('hfWords').length < 5) return need('Add what the family told you.');
+        if (!saved && HF.fam && HF.invBusy) return need('Getting their EFC payments. Try again in a moment.');
+        if (!saved && invDates()) { var ivs = invDates().map(function (x) { return x.date; }), st0 = v('hfStart');
+          if (ivs.indexOf(st0) < 0 && !(!HF.inv.every && st0 > ivs[0])) return need('Pick the payment the hold starts from (the dates under Hold starts).'); }
         if (!saved && (!c.wks || c.wks <= 0)) return need('Check the dates: the hold must end after it starts.');
         if (!saved && !/@/.test(v('hfEmail'))) return need('Add their email: the agreement is emailed to them to sign.', 1);
         m.textContent = '';
@@ -5368,6 +5383,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
        (hold, cancel, change) in one place, then tabs: Overview, History, Messages, Attendance, Documents. Every hub add-on keeps working:
        their boxes are moved into the tabs, not redrawn. Preview first (Mark's rule): FAMV2_PREVIEW only; for all staff set FAMV2_ALL true. */
     var FAMV2_ALL = false, FAMV2_PREVIEW = ['mark', 'tate', 'sarah']; // 16 Dec 2026: Sarah too (Tate)
+    function fvPay(d) { var x = new Date(String(d).slice(0, 10) + 'T12:00:00'); return isNaN(x) ? String(d) : x.toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short' }); } // 16 Dec 2026: next EFC payment
     function famV2On() { return !!(ME && (FAMV2_ALL || FAMV2_PREVIEW.indexOf(ME.first) >= 0)); }
     var FV_MON = { Jan: 0, Feb: 1, Mar: 2, Apr: 3, May: 4, Jun: 5, Jul: 6, Aug: 7, Sep: 8, Oct: 9, Nov: 10, Dec: 11 };
     function fvDt(t) { t = String(t || ''); var m = /(\d{1,2}) ([A-Z][a-z]{2})[a-z]* (\d{4})/.exec(t); if (m) return new Date(+m[3], FV_MON[m[2]], +m[1]).getTime();
@@ -5400,6 +5416,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
         var tiles = [['Students', mem.length + (tri.length ? ' + ' + tri.length + ' trial' : ''), mem.map(function (x) { return String(x.name || '').split(' ')[0]; }).concat(tri.map(function (x) { return String(x.name || '').split(' ')[0]; })).join(', ')],
           joined ? ['Member since', String(joined[1]).replace(/^\w{3},? /, ''), fvAgo(joined[0])] : null,
           last ? ['Last class', String(last[1]).replace(/^\w{3},? /, ''), fvAgo(last[0])] : null,
+          f.nextPay && f.nextPay.date ? ['Next EFC payment', fvPay(f.nextPay.date), (f.nextPay.amt ? '$' + (Math.round(f.nextPay.amt * 100) / 100) : '') + (f.nextPay.who && f.nextPay.who.length && kids.length > 1 ? (f.nextPay.amt ? ' · ' : '') + f.nextPay.who.join(', ') : '')] : null,
           nextT ? ['Trial', nextT.date || '', [nextT.child, nextT.cls, nextT.loc].filter(Boolean).join(', ')] : lastMsg ? ['Last message', lastMsg.when || '', lastMsg.dir || ''] : null].filter(Boolean);
         fv = document.createElement('div'); fv.className = 'fv';
         try { var sel0 = window.getSelection(); if (sel0 && !sel0.isCollapsed) sel0.removeAllRanges(); } catch (e) {} setTimeout(function () { try { var s1 = window.getSelection(), h0 = b.querySelector('.fv-hero'); if (s1 && !s1.isCollapsed && h0 && h0.contains(s1.anchorNode)) s1.removeAllRanges(); } catch (e) {} }, 450); // 16 Dec 2026 (Tate): the click that opened the family left the name highlighted
@@ -5422,7 +5439,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
         // students, drawn again as cards (belt colour, programme, last class)
         var st = document.createElement('div'); st.className = 'fv-card fv-kids';
         st.innerHTML = '<h3>Students</h3>' + (kids.length ? '<div class="fv-kgrid">' + kids.map(function (s) { var l = fvDt(s.last), cold = l && Date.now() - l > 21 * 864e5;
-          var have = [['Programme', [s.belt, s.program].filter(Boolean).join(' · ')], ['Package', s.pkg], ['Age', s.age], ['Last class', s.last], ['Joined', s.joined]].filter(function (x) { return x[1]; });
+          var have = [['Programme', [s.belt, s.program].filter(Boolean).join(' · ')], ['Package', s.pkg], ['Age', s.age], ['Last class', s.last], ['Joined', s.joined], ['Next payment', s.nextPay ? fvPay(s.nextPay) + (s.nextAmt ? ' · $' + s.nextAmt : '') : '']].filter(function (x) { return x[1]; });
           return '<div class="fv-kid" tabindex="0" role="button" title="Open ' + esc(s.name) + '\'s record" data-stuname="' + esc(s.name) + '" data-stuschool="' + esc(s.school || f.school || '') + '" data-stuhave="' + esc(JSON.stringify(have)) + '" style="--belt:' + fvBelt(s.belt) + '">' + (window.amaPhotoTag ? window.amaPhotoTag(s.name + '|' + (s.school || f.school || '') + '|' + (f.mobile || ''), true) : '') +
             '<div><b>' + esc(s.name) + '</b>' + (s.trial ? ' <span class="fv-chip fvc-trial">Trial</span>' : '') + (s.age ? ' <small>' + esc(s.age) + '</small>' : '') +
             '<p>' + esc([s.belt, s.program].filter(Boolean).join(' · ') || (s.trial ? 'Trial booked' : '')) + '</p>' +

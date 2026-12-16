@@ -208,6 +208,16 @@ async function shopEvents(r: Row, tab: Tab) { // hub shopFamEvents_: paid shop s
 export async function familyGet(b: Row, tab: Tab, instructor: boolean): Promise<Row> {
   const r = await familyGet0(b, tab, instructor);
   if (r && r.ok && r.mobile) { const { familyInvites } = await import("./invites.ts"); r.invites = await familyInvites(r.mobile); }
+  if (r && r.ok && r.mobile && !instructor) { // 16 Dec 2026 (Tate): each student's next EFC payment (from AMA OS's copy of EFC)
+    try { const m9 = String(r.mobile).replace(/\D/g, "").slice(-9), { sql } = await import("./amaos.ts");
+      const efc = await sql`select x->>'Student' as name, x->>'School' as school, x->>'Next invoice' as next, x->>'Next amount' as amt from ama_os.cache c, jsonb_array_elements(c.data->'rows') x
+        where c.key like 'efc_school_%' and right(regexp_replace(coalesce(x->>'Mobile', ''), '\\D', '', 'g'), 9) = ${m9}`;
+      const low = (v: unknown) => s(v).toLowerCase().replace(/[^a-z ]/g, "").trim();
+      for (const e of efc) { if (!e.next) continue; const st = ((r.students as Row[]) || []).find((x) => low(x.name) === low(e.name) || low(x.name).split(" ")[0] === low(e.name).split(" ")[0]);
+        if (st) { st.nextPay = s(e.next); st.nextAmt = s(e.amt); } }
+      const due = efc.filter((e) => e.next).sort((a, c) => s(a.next).localeCompare(s(c.next)));
+      if (due.length) r.nextPay = { date: s(due[0].next), amt: due.filter((e) => e.next === due[0].next).reduce((a, e) => a + (Number(e.amt) || 0), 0), who: due.filter((e) => e.next === due[0].next).map((e) => s(e.name).split(" ")[0]) };
+    } catch (e) { console.log("family nextPay " + String((e as Error)?.message ?? e).slice(0, 100)); } }
   return r;
 }
 async function familyGet0(b: Row, tab: Tab, instructor: boolean): Promise<Row> {
