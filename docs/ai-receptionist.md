@@ -76,7 +76,12 @@ When they are booked or their details are taken, thank them, tell them the team 
 lovely day.
 ```
 
-## How it picks the class
-From the class names in GHL (Trials calendars, the same list as Book a trial): the age goes into the class whose name
-covers it ("Dragons (6-8 years)"). Family, Kickboxing, BJJ, Tricking, Women's Only and Recovery classes are offered only
-when the caller asks for them by name. Times are the GHL free slots for that class over the next six weeks.
+## How it picks the class and times (16 Dec 2026, Mark)
+- **Calendars:** only "Book a Trial | <school> | <class>" calendars in that school's "Trials - <school>" group
+  (`receptionistCals` in `_shared/trials.ts`). Never Open Day or Buddy Day calendars, even when they are switched on. The list is
+  read from GHL every ten minutes. Staff's Book a trial keeps its own list.
+- **Class:** by age (`_shared/voicepick.ts`): Mini Dragons 18-36 months, Little Dragons 3-5, Dragons 6-8, Ninjas 9-12, Teens 13-17,
+  Adults 18+. Family Class, Kickboxing, BJJ, Kung Fu, Tricking, NeuroArts, Women's Only and Recovery only when the caller asks for
+  them by name and the age fits.
+- **Times:** only that calendar's GHL free slots over the next six weeks. Asked for a day, it gives every time on the next such day;
+  not asked, the next four times and which other days have times. A slot that is not free is never swapped for another time.

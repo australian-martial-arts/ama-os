@@ -8,8 +8,9 @@
 // This function sends nothing itself. A real booking gets AMA OS's usual trial texts (trialmsg), as a staff booking does.
 import { sql } from "../_shared/amaos.ts";
 import { AU } from "../_shared/au.ts";
-import { calendars, trialBook, trialSlots, whyOptions } from "../_shared/trials.ts";
+import { receptionistCalendars, slotsFor, trialBook, whyOptions } from "../_shared/trials.ts";
 import { voiceKey } from "../_shared/voicekey.ts";
+import { fits, months, pick } from "../_shared/voicepick.ts";
 
 type Row = Record<string, unknown>;
 const s = (v: unknown) => String(v ?? "").trim();
@@ -19,68 +20,38 @@ const json = (d: unknown, status = 200) => new Response(JSON.stringify(d), { sta
 function same(a: string, b: string) { if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; }
 
 // ---- finding the school and class -------------------------------------------------------------------------------------------
-type Cal = Awaited<ReturnType<typeof calendars>>[0];
+type Cal = Awaited<ReturnType<typeof receptionistCalendars>>[0];
 const norm = (x: string) => x.toLowerCase().replace(/['’]/g, "").replace(/[^a-z0-9+]+/g, " ").trim();
 function school(x: unknown) { const n = norm(s(x)); if (!n) return ""; return SCHOOLS.find((k) => n.includes(k.toLowerCase()) || k.toLowerCase().startsWith(n)) ?? ""; }
-/** Age range from the class name, in months: "(6-8 years)", "(18+ years)", "(18-36 months)". */
-function range(cls: string): [number, number] | null {
-  const m = /\((\d+)\s*(?:-\s*(\d+)|(\+))\s*(years?|months?)?\)/i.exec(cls); if (!m) return null;
-  const mult = /month/i.test(m[4] ?? "") ? 1 : 12, lo = Number(m[1]) * mult, hi = m[3] ? 1200 : (Number(m[2]) + 1) * mult - 1;
-  return [lo, hi];
-}
-/** Age said by the caller ("7", "7 years", "2 and a half", "30 months", "adult") in months. */
-function months(x: unknown): number | null {
-  const t = s(x).toLowerCase(); if (!t) return null;
-  if (/adult|grown|parent|myself|\bme\b/.test(t)) return 30 * 12;
-  const n = parseFloat(t.replace(/\s*(and a half|½)/, ".5").replace(/[^\d.]/g, " ").trim().split(/\s+/)[0] ?? ""); if (!isFinite(n)) return null;
-  return /month/.test(t) ? Math.round(n) : Math.round(n * 12);
-}
-const SPECIAL = /family|tricking|women|recovery|bjj|kick|sparring|open|kung fu|neuro/i; // only when asked for by name
-function fits(cals: Cal[], ageM: number | null) {
-  if (ageM == null) return cals;
-  const ok = cals.filter((c) => { const r = range(c.cls); return r && ageM >= r[0] && ageM <= r[1]; });
-  return ok.sort((a, b) => Number(SPECIAL.test(a.cls)) - Number(SPECIAL.test(b.cls)) || ((range(a.cls)![1] - range(a.cls)![0]) - (range(b.cls)![1] - range(b.cls)![0])));
-}
-/** The class the caller wants: by name ("Dragons", "BJJ kids", "kickboxing"), else the main class for the age. */
-function pick(cals: Cal[], cls: unknown, ageM: number | null): Cal | null {
-  const want = norm(s(cls).replace(/class(es)?|trial/gi, ""));
-  if (want) {
-    const words = want.split(" ").filter((w) => w.length > 1 && !/^(years?|yrs?|old|for|the|a)$/.test(w));
-    const scored = cals.map((c) => { const n = norm(c.cls), name = n.replace(/\(.*$/, "").trim(); let sc = 0;
-      if (name === want) sc += 10; for (const w of words) if (new RegExp("\\b" + w).test(n)) sc += 2;
-      if (/little/.test(want) !== /little/.test(n)) sc -= 3; if (/mini/.test(want) !== /mini/.test(n)) sc -= 3;
-      if (ageM != null) { const r = range(c.cls); if (r && ageM >= r[0] && ageM <= r[1]) sc += 1; }
-      return { c, sc }; }).filter((x) => x.sc > 0).sort((a, b) => b.sc - a.sc);
-    if (scored.length) return scored[0].c;
-  }
-  return fits(cals, ageM)[0] ?? null;
-}
 function sayList(xs: string[]) { return xs.length < 2 ? xs.join("") : xs.slice(0, -1).join(", ") + " or " + xs[xs.length - 1]; }
 
 // ---- times -------------------------------------------------------------------------------------------------------------------
 const tlabel = (iso: string) => AU({ timeZone: TZ, weekday: "long", day: "numeric", month: "long" }).format(new Date(iso)).replace(",", "") + " at " + AU({ timeZone: TZ, hour: "numeric", minute: "2-digit", hour12: true }).format(new Date(iso)).replace(/\s/g, " ").toLowerCase();
 const ymd = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(d);
 const DOW = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
-function dayWanted(x: unknown): { ymd?: string; dow?: number } {
+function dayWanted(x: unknown): { ymd?: string; dow?: number; weekend?: boolean } {
   const t = s(x).toLowerCase(); if (!t) return {};
   if (/^\d{4}-\d{2}-\d{2}/.test(t)) return { ymd: t.slice(0, 10) };
   if (/today/.test(t)) return { ymd: ymd(new Date()) }; if (/tomorrow/.test(t)) return { ymd: ymd(new Date(Date.now() + 864e5)) };
-  const i = DOW.findIndex((d) => t.includes(d)); if (i >= 0) return { dow: i };
-  const d = new Date(t + " " + new Date().getFullYear()); if (!isNaN(d.getTime())) { if (d.getTime() < Date.now() - 864e5) d.setFullYear(d.getFullYear() + 1); return { ymd: ymd(new Date(d.getTime() + 12 * 3600e3)) }; }
-  return {};
+  if (/weekend/.test(t)) return { weekend: true };
+  const md = /\d/.test(t) && /\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)/.test(t); // "Sunday 20 December" is that date, not the next Sunday
+  const i = DOW.findIndex((d) => new RegExp("\\b" + d).test(t)); if (i >= 0 && !md) return { dow: i };
+  if (!md) return {};
+  const d = new Date(t.replace(/(\d)(st|nd|rd|th)\b/g, "$1").replace(/\b(the|of|at.*)\b/g, " ").replace(/\b20\d\d\b/, "") + " " + new Date().getFullYear()); if (!isNaN(d.getTime())) { if (d.getTime() < Date.now() - 864e5) d.setFullYear(d.getFullYear() + 1); return { ymd: ymd(new Date(d.getTime() + 12 * 3600e3)) }; }
+  return i >= 0 ? { dow: i } : {};
 }
 async function freeTimes(cal: Cal, day: unknown) {
-  const r = await trialSlots({ calendarId: cal.id }) as { ok: boolean; days?: { ymd: string; slots: { iso: string; cal: string }[] }[] };
-  const want = dayWanted(day);
-  const days = (r.days ?? []).filter((d) => want.ymd ? d.ymd === want.ymd : want.dow != null ? new Date(d.ymd + "T12:00:00Z").getUTCDay() === want.dow : true);
+  const r = await slotsFor(cal.ids) as { ok: boolean; days?: { ymd: string; slots: { iso: string; cal: string }[] }[] };
+  const want = dayWanted(day), wd = (y: string) => new Date(y + "T12:00:00Z").getUTCDay();
+  const days = (r.days ?? []).filter((d) => want.weekend ? [0, 6].includes(wd(d.ymd)) : want.ymd ? d.ymd === want.ymd : want.dow != null ? new Date(d.ymd + "T12:00:00Z").getUTCDay() === want.dow : true);
   const seen = new Set<number>(); // a class with two GHL calendars can list the same time twice
   return days.flatMap((d) => d.slots.map((x) => ({ iso: x.iso, cal: x.cal, when: tlabel(x.iso) }))).filter((x) => { const k = new Date(x.iso).getTime(); if (seen.has(k)) return false; seen.add(k); return true; });
 }
 /** The time the caller chose: the slot value we gave, or a date and a time ("2026-12-22", "4:30pm"), or "Tuesday 4:30". */
 function matchTime(list: { iso: string; cal: string; when: string }[], b: Row) {
-  const slot = s(b.slot); if (slot) { const t = new Date(slot).getTime(); const hit = list.find((x) => new Date(x.iso).getTime() === t); if (hit) return hit; }
+  const slot = s(b.slot); if (slot) { const t = new Date(slot).getTime(); const hit = list.find((x) => new Date(x.iso).getTime() === t); if (hit) return hit; if (/^\d{4}-\d{2}-\d{2}T/.test(slot)) return null; } // a slot that is not free is never swapped for another time
   const tm = s(b.time || slot).toLowerCase().match(/(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm)?/); if (!tm) return null;
-  let h = Number(tm[1]); const mi = Number(tm[2] ?? 0); if (tm[3] === "pm" && h < 12) h += 12; if (tm[3] === "am" && h === 12) h = 0; if (!tm[3] && h < 9) h += 12; // classes run 9am to 9pm
+  let h = Number(tm[1]); const mi = Number(tm[2] ?? 0); if (tm[3] === "pm" && h < 12) h += 12; if (tm[3] === "am" && h === 12) h = 0; if (!tm[3] && h < 8) h += 12; // classes run 8am to 8:30pm
   const want = dayWanted(b.date || b.day || slot);
   return list.find((x) => { const d = new Date(x.iso), p = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(d).map((q) => [q.type, q.value]));
     if (Number(p.hour) % 24 !== h || Number(p.minute) !== mi) return false;
@@ -89,21 +60,26 @@ function matchTime(list: { iso: string; cal: string; when: string }[], b: Row) {
 
 // ---- the actions -------------------------------------------------------------------------------------------------------------
 async function classes(b: Row) {
-  const all = await calendars(), sc = school(b.school || b.location), ageM = months(b.age || b.child_age);
+  const all = await receptionistCalendars(), sc = school(b.school || b.location), ageM = months(b.age || b.child_age);
   if (!sc) return { ok: false, say: "Which of our schools suits you best: " + sayList(SCHOOLS) + "?" };
-  const here = all.filter((c) => c.loc === sc), ok = fits(here, ageM);
+  const here = all.filter((c) => c.loc === sc), ok = fits(here, b.age || b.child_age);
   if (!ok.length) return { ok: true, school: sc, classes: [], say: "We don't have a class at " + sc + " for that age. A team member will call to help find the right class." };
   const names = ok.map((c) => c.cls);
   return { ok: true, school: sc, classes: names, say: (ageM == null ? "Classes at " + sc + ": " : "At " + sc + " the best class is " + names[0] + (names.length > 1 ? "; they could also try " + sayList(names.slice(1)) : "") + ".") + (ageM == null ? sayList(names) + "." : "") };
 }
 async function times(b: Row) {
   const sc = school(b.school || b.location); if (!sc) return { ok: false, say: "Which school: " + sayList(SCHOOLS) + "?" };
-  const cal = pick((await calendars()).filter((c) => c.loc === sc), b.class || b.program, months(b.age || b.child_age));
+  const cal = pick((await receptionistCalendars()).filter((c) => c.loc === sc), b.class || b.program, b.age || b.child_age);
   if (!cal) return { ok: false, say: "I couldn't find that class at " + sc + ". Ask the caller's child's age, or a team member will call to help." };
   const list = await freeTimes(cal, b.day || b.date);
   if (!list.length) return { ok: true, school: sc, class: cal.cls, times: [], say: "There are no free trial times for " + cal.cls + " at " + sc + (s(b.day || b.date) ? " on that day" : " in the next six weeks") + ". Offer another day, or a team member will call." };
-  const top = list.slice(0, 6);
-  return { ok: true, school: sc, class: cal.cls, times: top.map((x) => ({ when: x.when, slot: x.iso })), say: cal.cls + " at " + sc + ": the next free times are " + sayList(top.slice(0, 4).map((x) => x.when)) + "." };
+  // A day they asked for: every time on the first such day. No day: the next four times.
+  const want = dayWanted(b.day || b.date), asked = !!(want.ymd || want.dow != null || want.weekend);
+  const first = ymd(new Date(list[0].iso)), top = asked ? (want.weekend ? list.filter((x) => new Date(x.iso).getTime() - new Date(list[0].iso).getTime() < 2 * 864e5) : list.filter((x) => ymd(new Date(x.iso)) === first)).slice(0, 16) : list.slice(0, 4);
+  // 16 Dec 2026 (Tate's test call): the agent said "no" to a Sunday it had never looked up, so name the other days that have times.
+  const dow = (iso: string) => AU({ timeZone: TZ, weekday: "long" }).format(new Date(iso)), given = new Set(top.map((x) => dow(x.iso)));
+  const more = asked ? [] : [...new Set(list.map((x) => dow(x.iso)))].filter((d) => !given.has(d));
+  return { ok: true, school: sc, class: cal.cls, times: top.map((x) => ({ when: x.when, slot: x.iso })), say: cal.cls + " at " + sc + ": the next free times are " + sayList(top.map((x) => x.when)) + "." + (more.length ? " There are also times on " + more.join(", ").replace(/, ([^,]*)$/, " and $1") + "; which day suits?" : ""), ...(more.length ? { other_days: more, note: "Other days also have times. Before answering about a day or time not listed here, call this action again with that day." } : {}) };
 }
 function whyCat(text: string, opts: string[]) {
   const t = text.toLowerCase(), m: [RegExp, string][] = [[/confiden|shy/, "Confidence"], [/focus|discipline|listen|behav|adhd/, "Discipline and focus"], [/fit|energy|active|exercise|weight/, "Fitness and energy"],
@@ -112,7 +88,7 @@ function whyCat(text: string, opts: string[]) {
 }
 async function book(b: Row) {
   const sc = school(b.school || b.location); if (!sc) return { ok: false, say: "Which school: " + sayList(SCHOOLS) + "?" };
-  const ageM = months(b.child_age || b.age), cal = pick((await calendars()).filter((c) => c.loc === sc), b.class || b.program, ageM);
+  const ageM = months(b.child_age || b.age), cal = pick((await receptionistCalendars()).filter((c) => c.loc === sc), b.class || b.program, b.child_age || b.age);
   if (!cal) return { ok: false, say: "I couldn't find that class at " + sc + "." };
   const first = s(b.parent_first_name || b.first_name || b.first), last = s(b.parent_last_name || b.last_name || b.last), phone = s(b.mobile || b.phone);
   const kid = s(b.child_name || b.student_name) || (ageM != null && ageM >= 18 * 12 ? (first + " " + last).trim() : ""), kid2 = s(b.child2_name);
