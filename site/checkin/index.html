@@ -169,7 +169,7 @@
   function setOnline(on) { online = on; const o = $('online'); o.classList.toggle('off', !on);
     o.querySelector('span').textContent = (on ? 'Online' : 'Offline') + (queue.length ? ' · ' + queue.length + (on ? ' to send' : ' saved') : ''); }
   function forget() { if (device) localStorage.setItem('amaCheckinOld', device); device = ''; localStorage.removeItem(KEY); localStorage.removeItem(SK); localStorage.removeItem(NK); NAMES = null; st = null; staff = null; pairView(); }
-  function toast(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 3500); }
+  function toast(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), Math.max(3500, String(t).length * 60)); }
   ['pointerdown', 'keydown'].forEach((e) => document.addEventListener(e, () => { idle = Date.now(); }, true));
 
   /* photos for the name list (fetched once, kept while the page runs) */
@@ -673,14 +673,18 @@
     view = 'staff'; staffAt = Date.now(); drawStaff(); $('kb').hidden = true;
     col.innerHTML = '<div class="content"><h2 style="margin:0 0 4px">Staff</h2><p style="color:var(--sub);margin:0 0 14px">' + esc(st ? st.school + (st.name ? ' · ' + st.name : '') : '') +
       (st && !st.efcOn ? ' · Practice mode: check-ins are kept in AMA OS only and not sent to EFC yet.' : st ? ' · Check-ins are booked into EFC.' : '') + '</p>' +
-      '<div class="sbar"><button class="btn navy" id="sOut">Back to check-in</button><button class="btn" id="sKid">Check in a student</button><button class="btn" id="sRef">Refresh</button><button class="btn navy" id="sClk">Clock staff in / out</button><button class="btn" id="sSchool">Change school</button>' + (fkHere() ? '<button class="btn" id="sFk">FreeKiosk settings</button>' : '') + '<button class="btn red" id="sForget">Disconnect this tablet</button></div><div id="sSchoolBox"></div>' +
+      '<div class="sbar"><button class="btn navy" id="sOut">Back to check-in</button><button class="btn" id="sKid">Check in a student</button><button class="btn" id="sRef">Refresh</button><button class="btn navy" id="sClk">Clock staff in / out</button><button class="btn" id="sSchool">Change school</button><button class="btn" id="sFk">FreeKiosk settings</button><button class="btn red" id="sForget">Disconnect this tablet</button></div><div id="sSchoolBox"></div>' +
       '<p style="color:var(--faint);font-size:14px;margin:0 0 10px">In staff mode (' + rule('staffMinutes') + ' minute' + (rule('staffMinutes') === 1 ? '' : 's') + ') you can tap Check in a student, type a student’s name and check them in to any class today, gradings included, even after check-in has closed. Back to check-in ends staff mode; the PIN is needed to come back in.</p>' +
       '<div id="roster"><p style="color:var(--sub)">Loading…</p></div></div>';
     $('sRef').onclick = () => { refresh(); staffMenu(); }; $('sSchool').onclick = schoolPick; $('sKid').onclick = backToKiosk; // stays in staff mode (closed classes, gradings) until it times out // 12 Dec 2026 (Tate): one way back (it ends staff mode)
     if ($('sFk')) $('sFk').onclick = async () => { // 16 Dec 2026 (Tate): open FreeKiosk's settings (its PIN screen; FreeKiosk still asks for its PIN)
       const x = $('sFk'); x.disabled = true;
-      try { await fkFetch('/api/open-settings', true); toast('Opening FreeKiosk settings. Enter the FreeKiosk PIN.'); }
-      catch (e) { toast('Could not open FreeKiosk settings: ' + e.message + '. Tap the secret corner 5 times instead.'); }
+      try { await fkFetch('/api/open-settings', true); localStorage.setItem('amaCkFk', '1'); toast('Opening FreeKiosk settings. Enter the FreeKiosk PIN.'); }
+      catch (e) {
+        if (/key is wrong/.test(e.message)) { toast('FreeKiosk said the API key is wrong. Check it in AMA OS, Check-in tablets, or tap FreeKiosk\u2019s secret corner 5 times.'); return; }
+        try { await fetch(fkUrl('/api/open-settings'), { mode: 'no-cors' }); toast('Asked FreeKiosk to open its settings. If nothing opens, tap FreeKiosk\u2019s secret corner 5 times, then turn on Advanced > REST API (port 8080).'); }
+        catch (e2) { toast('FreeKiosk didn\u2019t answer. Tap its secret corner 5 times, then turn on Advanced > REST API (port 8080) so this button works.'); }
+      }
       finally { x.disabled = false; }
     };
     $('sOut').onclick = () => { staff = null; drawStaff(); backToKiosk(); }; $('sClk').onclick = clockPanel; CLon = false; clockLoad().catch(() => {});
@@ -791,7 +795,7 @@
      battery and the device's name (from FreeKiosk's REST API on the tablet itself) and picks up a command sent from Check-in tablets:
      reload this page, show the tablet's name, or close the screensaver. FreeKiosk is only asked inside an Android app (so a
      computer's browser never asks about local network access); ?fk=1 / ?fk=0 on the link turns that on or off for this device. */
-  const APPV = '20261215';
+  const APPV = '20261216';
   const fkQ = new URLSearchParams(location.search).get('fk'); if (fkQ === '1' || fkQ === '0') localStorage.setItem('amaCkFk', fkQ);
   const fkHere = () => localStorage.getItem('amaCkFk') === '1' || (localStorage.getItem('amaCkFk') !== '0' && /; wv\)|FreeKiosk/i.test(navigator.userAgent || ''));
   let fk = null, fkName = '', fkLast = null, fkAt = 0;
@@ -804,7 +808,18 @@
       if (!r.ok) throw new Error(r.status === 401 || r.status === 403 ? 'FreeKiosk said the API key is wrong' : 'FreeKiosk replied ' + r.status); return await r.text();
     } catch (e) { throw new Error(e && e.name === 'AbortError' ? 'FreeKiosk didn’t answer' : (e && e.message) || String(e)); } finally { clearTimeout(tm); }
   }
+  /* 16 Dec 2026 (Tate): the tablets' FreeKiosk browser doesn't always say so in its user agent, so ask FreeKiosk itself once:
+     any answer from its REST API (even "wrong key") means this page runs inside FreeKiosk, and it is remembered on this tablet */
+  let fkProbed = false;
+  async function fkProbe() {
+    if (fkProbed || localStorage.getItem('amaCkFk') != null || fkHere()) return; fkProbed = true;
+    const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 3000);
+    try { const r = await fetch(fkUrl('/api/status'), { mode: 'cors', headers: fk && fk.key ? { 'X-Api-Key': fk.key } : {}, signal: ac.signal });
+      if (r.ok || r.status === 401 || r.status === 403) { localStorage.setItem('amaCkFk', '1'); fkAt = 0; }
+    } catch (e) {} finally { clearTimeout(tm); }
+  }
   async function readKiosk() {
+    await fkProbe();
     const k = { app: APPV };
     if (fkHere() && Date.now() - fkAt > 55000) {   // FreeKiosk once a minute
       fkAt = Date.now(); fkLast = {};
