@@ -65,7 +65,7 @@ const write = (id: string, fields: Row, actor: string) => writeRecord("Holds", "
 /** Native hold actions. Returns null for actions that still go through the hub. */
 export async function holdAction(b: Row, me: { name: string }) {
   const act = s(b.act), id = s(b.id);
-  if (!["cert", "efc", "resume", "cancelling", "note"].includes(act)) return null; // approve, decline, resend: hub
+  if (!["cert", "efc", "resume", "cancelling", "note", "edit"].includes(act)) return null; // approve, decline, resend: hub
   const all = await rows(), v = all.find((r) => s(r["Request ID"]) === id);
   if (!v) return { ok: false, error: "Not found" };
   if (act === "cert") await write(id, { Certificate: "received" }, me.name);
@@ -82,7 +82,20 @@ export async function holdAction(b: Row, me: { name: string }) {
       if (!s(prev["Resumed at"])) await write(s(prev["Request ID"]), { "Resumed at": stamp(), "Resumed by": me.name }, me.name);
       cur = prev;
     }
-    } else if (act === "note") {
+    } else if (act === "edit") { // 16 Dec 2026 (Tate): fix a hold's details (before approval, before the link goes out, or after); every change is noted on the record
+    const s0 = day(b.start), e0 = day(b.end); if (!s0 || !e0 || e0 <= s0) return { ok: false, error: "Check the dates: the hold must end after it starts." };
+    if (/declined|cancel|withdrawn/i.test(s(v["Status"]))) return { ok: false, error: "This hold is closed, so it can't be changed." };
+    const reason = ["medical", "travel", "other"].includes(s(b.reason)) ? s(b.reason) : s(v["Reason"]);
+    const f: Row = {}, said: string[] = [], was0 = day(v["Freeze starts"]), was1 = day(v["Freeze ends"]);
+    if (s0 !== was0 || e0 !== was1) { f["Freeze starts"] = s0; f["Freeze ends"] = e0; f["Weeks"] = Math.round(diff(e0, s0) / 7 * 10) / 10; said.push(`dates ${nice(was0)} to ${nice(was1)} -> ${nice(s0)} to ${nice(e0)}`); }
+    if (reason !== s(v["Reason"])) { f["Reason"] = reason; said.push(`reason ${s(v["Reason"]) || "-"} -> ${reason}`); }
+    const det = s(b.detail).slice(0, 500); if (b.detail !== undefined && det !== s(v["Detail"])) { f["Detail"] = det; said.push("detail"); }
+    const wd = s(b.words).slice(0, 2000); if (b.words !== undefined && wd !== s(v["In their words"])) { f["In their words"] = wd; said.push("family's words"); }
+    const n = s(b.note).slice(0, 1000);
+    if (!said.length && !n) return { ok: true, native: true, same: true };
+    f["Staff notes"] = (s(v["Staff notes"]) ? s(v["Staff notes"]) + "\n" : "") + `${me.name} (${nice(today())}): ` + (said.length ? "edited " + said.join("; ") : "") + (n ? (said.length ? ". " : "") + n : "");
+    await write(id, f, me.name);
+  } else if (act === "note") {
     const n = s(b.note).slice(0, 1000); if (!n) return { ok: false, error: "Type a note first." };
     await write(id, { "Staff notes": (s(v["Staff notes"]) ? s(v["Staff notes"]) + "\n" : "") + `${me.name} (${nice(today())}): ${n}` }, me.name);
   }
