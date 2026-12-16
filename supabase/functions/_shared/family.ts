@@ -218,7 +218,7 @@ export async function familyGet(b: Row, tab: Tab, instructor: boolean): Promise<
       for (const e of efc) { if (!e.next) continue; const st = ((r.students as Row[]) || []).find((x) => low(x.name) === low(e.name) || low(x.name).split(" ")[0] === low(e.name).split(" ")[0]);
         if (st) { st.nextPay = s(e.next); st.nextAmt = s(e.amt); } }
       const due = efc.filter((e) => e.next).sort((a, c) => s(a.next).localeCompare(s(c.next)));
-      if (due.length) r.nextPay = { date: s(due[0].next), amt: due.filter((e) => e.next === due[0].next).reduce((a, e) => a + (Number(e.amt) || 0), 0), who: due.filter((e) => e.next === due[0].next).map((e) => s(e.name).split(" ")[0]) };
+      if (due.length) r.nextPay = { date: s(due[0].next), amt: due.filter((e) => e.next === due[0].next).filter((e, i, all) => !e.payerId || all.findIndex((x) => x.payerId === e.payerId) === i).reduce((a, e) => a + (Number(e.amt) || 0), 0) /* one account paying for two children counts once */, who: due.filter((e) => e.next === due[0].next).map((e) => s(e.name).split(" ")[0]) };
     } catch (e) { console.log("family nextPay " + String((e as Error)?.message ?? e).slice(0, 100)); } }
   return r;
 }

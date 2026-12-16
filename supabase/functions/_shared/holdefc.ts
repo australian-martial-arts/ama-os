@@ -67,7 +67,7 @@ const DAY = /^\d{4}-\d{2}-\d{2}/;
 const arrOf = (b: unknown) => (Array.isArray(b) ? b : ((b as Row)?.records ?? (b as Row)?.items ?? (b as Row)?.data ?? (b as Row)?.subscriptions ?? (b as Row)?.invoices ?? [])) as Row[];
 export async function efcPayInfo(school: string, id: string, depth = 0): Promise<Row> {
   if (!/^[0-9a-f-]{36}$/i.test(id) || !school) return { every: 0, n: 0 };
-  const ck = "efcpay4_" + id + (depth ? "_d" : ""); // v2: the cycle guess fixed
+  const ck = "efcpay5_" + id + (depth ? "_d" : ""); // v2: the cycle guess fixed
   const hit = await sql`select data from ama_os.cache where key = ${ck} and at > now() - interval '6 hours'`;
   if (hit.length) return hit[0].data as Row;
   const { efcGet, efcLoc } = await import("./efc.ts");
@@ -95,7 +95,7 @@ export async function efcPayInfo(school: string, id: string, depth = 0): Promise
   cands.sort((p, q) => p.d.localeCompare(q.d));
   // 17 Dec 2026 (Tate: "another account pays"): nothing on this student, so look at the others in the household (EFC's exact
   // email and telephone look-ups, the same parent), and take the next payment from the account that pays
-  let payer = "";
+  let payer = "", payerId = "";
   if (!cands.length && !depth) {
     const mb = ((await efcGet(school, base).catch(() => ({ code: -1, body: null }))).body ?? {}) as Row, loc = await efcLoc(school);
     const qs = [s(mb.email) ? "email=" + encodeURIComponent(s(mb.email)) : "", ...[mb.telephoneMobile, mb.telephoneHome].map(s).filter((t) => t.replace(/\D/g, "").length >= 8).map((t) => "telephone=" + encodeURIComponent(t))].filter(Boolean);
@@ -103,10 +103,10 @@ export async function efcPayInfo(school: string, id: string, depth = 0): Promise
     for (const q of qs.slice(0, 3)) { const r = await efcGet(school, `/version/1/locations/${loc}/members/query?${q}&pageSize=20`).catch(() => ({ code: -1, body: null }));
       for (const o of arrOf(r.body)) { const oid = s(o.id); if (oid && oid !== id && !others.has(oid)) others.set(oid, [s(o.firstName), s(o.lastName)].filter(Boolean).join(" ")); } }
     for (const [oid, nm] of [...others].slice(0, 5)) { const o = await efcPayInfo(school, oid, 1).catch(() => null);
-      if (o && s(o.next)) { cands.push({ d: s(o.next), a: Number(o.amt) || 0, src: "payer" }); payer = nm; if (!every && o.every) every = o.every as number | string; break; } }
+      if (o && s(o.next)) { cands.push({ d: s(o.next), a: Number(o.amt) || 0, src: "payer" }); payer = nm; payerId = oid; if (!every && o.every) every = o.every as number | string; break; } }
     console.log("efc payer: " + others.size + " others in the household, " + (payer ? "found the payer" : "none paying"));
   }
-  const out: Row = { every, n: days.length, last, next: cands[0]?.d ?? "", amt: cands[0]?.a || "", src: cands[0]?.src ?? "", payer, codes: [pay.code, inv.code, sub.code].join(",") };
+  const out: Row = { every, n: days.length, last, next: cands[0]?.d ?? "", amt: cands[0]?.a || "", src: cands[0]?.src ?? "", payer, payerId, codes: [pay.code, inv.code, sub.code].join(",") };
   if (!(await sql`select 1 from ama_os.cache where key = 'efcpay_shape'`).length) { // once: what EFC's answers look like (field names only, no values)
     const keys = (b: unknown) => Object.keys(arrOf(b)[0] ?? {}).join(" ");
     console.log("efcpay shape: payments [" + keys(pay.body) + "] invoices [" + keys(inv.body) + "] subscriptions [" + keys(sub.body) + "] codes " + out.codes);
@@ -117,7 +117,7 @@ export async function efcPayInfo(school: string, id: string, depth = 0): Promise
 /** Fill in the next payment for students the saved EFC copy has none for (at most `max`, looked up together). */
 export async function efcFillNext(list: Row[], max = 6) {
   const need = list.filter((x) => !s(x.next) && /^[0-9a-f-]{36}$/i.test(s(x.id)) && s(x.school)).slice(0, max);
-  await Promise.all(need.map(async (x) => { try { const i = await efcPayInfo(s(x.school), s(x.id)); if (i.next) { x.next = s(i.next); if (!s(x.amt)) x.amt = i.amt ?? ""; x.nextFrom = s(i.src); } } catch (e) { console.log("efcFillNext " + String((e as Error)?.message ?? e).slice(0, 100)); } }));
+  await Promise.all(need.map(async (x) => { try { const i = await efcPayInfo(s(x.school), s(x.id)); if (i.next) { x.next = s(i.next); if (!s(x.amt)) x.amt = i.amt ?? ""; x.nextFrom = s(i.src); if (i.payerId) { x.payerId = s(i.payerId); x.payer = s(i.payer); } } } catch (e) { console.log("efcFillNext " + String((e as Error)?.message ?? e).slice(0, 100)); } }));
   return list;
 }
 
@@ -126,16 +126,17 @@ export async function holdEfcInvoices(list0: unknown) {
   const out: Row[] = [];
   await Promise.all(list.map(async (x) => {
     let cyc: Row; try { cyc = await efcPayInfo(s(x.school), s(x.id)); } catch (e) { cyc = { every: 0, n: 0, error: String((e as Error)?.message ?? e).slice(0, 100) }; }
-    out.push({ id: s(x.id), name: s(x.name), ...cyc, next: s(x.next) || s(cyc.next), amt: s(x.amt) || s(cyc.amt) });
+    out.push({ id: s(x.id), name: s(x.name), ...cyc, next: s(x.next) || s(cyc.next), amt: s(x.amt) || s(cyc.amt), payerId: !s(x.next) || s(x.next) === s(cyc.next) ? s(cyc.payerId) : "" });
   }));
   // the dates: from each student's next payment, on their cycle (8 payments)
   const dates = new Map<string, { date: string; amt: number; who: string[] }>();
-  const add = (d: string, a: number, who: string) => { const e = dates.get(d) ?? { date: d, amt: 0, who: [] }; e.amt += a; if (!e.who.includes(who)) e.who.push(who); dates.set(d, e); };
+  const counted = new Set<string>(); // 17 Dec 2026: one account paying for two children is one payment, not two
+  const add = (d: string, a: number, who: string, pid = "") => { const e = dates.get(d) ?? { date: d, amt: 0, who: [] }; if (!pid || !counted.has(pid + d)) e.amt += a; if (pid) counted.add(pid + d); if (!e.who.includes(who)) e.who.push(who); dates.set(d, e); };
   for (const m of out) {
     const n = s(m.next); if (!/^\d{4}-\d{2}-\d{2}$/.test(n)) continue; const a = Number(m.amt) || 0, first = s(m.name).split(" ")[0];
     for (let k = 0; k < (m.every ? 8 : 1); k++) {
       const d = new Date(n + "T12:00:00Z"); if (m.every === "month") d.setUTCMonth(d.getUTCMonth() + k); else d.setUTCDate(d.getUTCDate() + k * Number(m.every));
-      add(d.toISOString().slice(0, 10), a, first);
+      add(d.toISOString().slice(0, 10), a, first, s(m.payerId));
     }
   }
   const every = [...new Set(out.map((m) => m.every).filter(Boolean))];
