@@ -213,6 +213,7 @@ export async function familyGet(b: Row, tab: Tab, instructor: boolean): Promise<
       const efc = await sql`select x->>'Student' as name, x->>'School' as school, x->>'Next invoice' as next, x->>'Next amount' as amt from ama_os.cache c, jsonb_array_elements(c.data->'rows') x
         where c.key like 'efc_school_%' and right(regexp_replace(coalesce(x->>'Mobile', ''), '\\D', '', 'g'), 9) = ${m9}`;
       const low = (v: unknown) => s(v).toLowerCase().replace(/[^a-z ]/g, "").trim();
+      console.log("family nextPay check: " + efc.length + " EFC rows, " + efc.filter((e) => e.next).length + " with a date");
       for (const e of efc) { if (!e.next) continue; const st = ((r.students as Row[]) || []).find((x) => low(x.name) === low(e.name) || low(x.name).split(" ")[0] === low(e.name).split(" ")[0]);
         if (st) { st.nextPay = s(e.next); st.nextAmt = s(e.amt); } }
       const due = efc.filter((e) => e.next).sort((a, c) => s(a.next).localeCompare(s(c.next)));

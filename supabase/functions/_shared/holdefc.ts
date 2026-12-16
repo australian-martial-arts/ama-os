@@ -90,5 +90,6 @@ export async function holdEfcInvoices(list0: unknown) {
     }
   }
   const every = [...new Set(out.map((m) => m.every).filter(Boolean))];
+  console.log("holdinv: " + (Array.isArray(list0) ? list0.length : -1) + " asked, " + list.length + " usable, " + out.map((m) => String(m.every) + (m.error ? " err " + m.error : "")).join("; "));
   return { ok: true, members: out, every: every.length === 1 ? every[0] : every.length ? "mixed" : 0, invoices: [...dates.values()].sort((a, c) => a.date.localeCompare(c.date)).slice(0, 10) };
 }
