@@ -3290,6 +3290,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
       Array.prototype.forEach.call(el.querySelectorAll('[data-lsclr]'), function (b) { b.onclick = function () { S.st = ''; S.loc = ''; S.q = ''; redraw(); }; });
       var q = el.querySelector('.ls-q'), tm; if (q) q.oninput = function () { clearTimeout(tm); tm = setTimeout(function () { S.q = q.value; redraw(); var n = el.querySelector('.ls-q'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }, 250); };
     }
+    function HL_APPR() { return ME.first === 'mark' || ME.first === 'sarah'; } // the hold approvers (holdflow APPROVERS); the server checks too
     function drawHolds() {
       var el = $('tabHolds'), j = HLV.d; if (!j || !j.ok) { el.innerHTML = '<h2 class="sec">Holds</h2><p class="msg err">' + esc((j && j.error) || 'Could not load.') + '</p>'; return; }
       var R = { medical: 'Sick or injured', travel: 'Going away', other: 'Something else' }, when = function (n, a, b) { return n === null || n === undefined ? '' : n === 0 ? 'today' : n > 0 ? a + ' ' + n + (n === 1 ? ' day' : ' days') : b + ' ' + (-n) + (n === -1 ? ' day' : ' days') + ' ago'; };
@@ -3310,7 +3311,8 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
             (x.certs && x.certs.length ? hcRow('Medical certificate ', x.certs.map(function (c, n) { return '<a href="#" data-agr="' + esc(c) + '">' + (x.certs.length > 1 ? 'Page ' + (n + 1) : 'Uploaded by the family') + '</a>'; }).join(' · ')) : '') + // 15 Dec 2026 (Tate)
             (x.words ? '<p class="note" style="margin:6px 0">Family\'s words: ' + esc(x.words) + '</p>' : '') + (x.staffNotes ? '<p class="note" style="margin:6px 0">Staff notes: ' + esc(x.staffNotes) + '</p>' : '') +
             (x.ext && g[0] === 'efc' ? '<p class="note">Extension: in EFC, change the date billing restarts to ' + esc(x.end) + '.</p>' : '') +
-            '<div class="chips" style="margin-top:8px">' + (g[0] === 'waiting' ? '<button type="button" class="chip" data-go3="approvals">Open Approvals</button>' : '') +
+            '<div class="chips" style="margin-top:8px">' + (g[0] === 'waiting' ? (HL_APPR() ? B('approve', 'Approve', 1) + '<button type="button" class="chip hld">Change dates and approve</button>' + B('decline', 'Decline') : '<button type="button" class="chip" data-go3="approvals">Open Approvals</button>') : '') + // 16 Dec 2026 (Tate): Mark and Sarah approve right here
+
             (g[0] === 'sign' ? B('resend', 'Resend signing link', 1) + B('efc', 'Done in EFC anyway') : '') + (g[0] === 'cert' ? B('cert', 'Certificate received', 1) : '') + (g[0] === 'efc' ? B('efc', 'Done in EFC', 1) : '') +
             (g[0] === 'resume' || g[0] === 'onhold' ? B('resume', 'Restarted in EFC', g[0] === 'resume') : '') + (x.canExtend ? '<button type="button" class="chip hlx">Extend this hold</button>' : '') + B('cancelling', 'Cancelling instead') + '</div><div class="hlf"></div><p class="tmsg note"></p></div>';
         });
@@ -3321,8 +3323,14 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
       Array.prototype.forEach.call(el.querySelectorAll('.hla'), function (b) { b.onclick = function () { var c = b.closest('.hlc'), m = c.querySelector('.tmsg'), a = b.dataset.a;
         if (a === 'cancelling' && !confirm('Take this hold off the list? Only do this if the family is cancelling instead. Log the cancellation as usual.')) return;
         if (a === 'resend' && !confirm('Email the family their signing link again?')) return;
+        if (a === 'decline' && !confirm('Decline this hold? It is acted on straight away.')) return;
         b.disabled = true; m.textContent = 'Saving through the hub…';
-        hubAct({ kind: 'holdaction', id: c.dataset.id, act: a }).then(function (r) { if (r && r.ok) { m.textContent = 'Saved.'; setTimeout(function () { loadHolds(true); }, 600); } else { b.disabled = false; m.textContent = (r && r.error) || 'Not saved.'; } }); }; });
+        hubAct(a === 'approve' || a === 'decline' ? { kind: 'apprhold', id: c.dataset.id, yes: a === 'approve' } : { kind: 'holdaction', id: c.dataset.id, act: a }).then(function (r) { if (r && r.ok) { m.textContent = 'Saved.'; setTimeout(function () { loadHolds(true); }, 600); } else { b.disabled = false; m.textContent = (r && r.error) || 'Not saved.'; } }); }; });
+      Array.prototype.forEach.call(el.querySelectorAll('.hld'), function (b) { b.onclick = function () { var c = b.closest('.hlc'), x = j.items.filter(function (i) { return i.id === c.dataset.id; })[0], f = c.querySelector('.hlf'), m = c.querySelector('.tmsg'); if (!x || f.innerHTML) return;
+        f.innerHTML = '<div class="box" style="margin-top:8px"><label>Hold starts</label><input type="date" class="hds" value="' + esc(x.s0 || '') + '"><label>Hold ends</label><input type="date" class="hde" value="' + esc(x.e0 || '') + '"><button type="button" class="btn hdy" style="width:auto;padding:8px 14px;margin-top:8px">Approve with these dates</button></div>';
+        f.querySelector('.hdy').onclick = function () { var y = this, s0 = f.querySelector('.hds').value, e0 = f.querySelector('.hde').value; if (!s0 || !e0 || e0 <= s0) { m.textContent = 'Check the dates: the hold must end after it starts.'; return; }
+          y.disabled = true; m.textContent = 'Saving…';
+          hubAct({ kind: 'apprhold', id: c.dataset.id, yes: true, start: s0, end: e0 }).then(function (r) { if (r && r.ok) { m.textContent = 'Approved.'; setTimeout(function () { loadHolds(true); }, 600); } else { y.disabled = false; m.textContent = (r && r.error) || 'Not saved.'; } }); }; }; });
       Array.prototype.forEach.call(el.querySelectorAll('.hlx'), function (b) { b.onclick = function () { var c = b.closest('.hlc'), x = j.items.filter(function (i) { return i.id === c.dataset.id; })[0], f = c.querySelector('.hlf'); if (!x || f.innerHTML) return; var med = x.reason === 'medical';
         f.innerHTML = '<div class="bkf" style="border-top:1px dashed var(--line-2);margin-top:10px;padding-top:6px"><label>How much longer? (currently back on ' + esc(x.end) + ')</label><select class="hxw">' + [1, 2, 3, 4, 5, 6, 8, 10, 12].map(function (n) { return '<option value="' + n + '"' + (n === 3 ? ' selected' : '') + '>' + n + (n === 1 ? ' more week' : ' more weeks') + '</option>'; }).join('') + '</select><p class="tsum hxd"></p>' +
           (med ? '<label>Updated medical certificate</label><select class="hxc"><option value="received">Received</option><option value="tofollow">To follow</option></select>' : '<p class="tsum">Not a medical hold, so this goes to Mark or Sarah to approve.</p>') +
@@ -5647,7 +5655,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
   <script src="onb-scenes.js" defer></script>
   <script src="review.js" defer></script>
   <script src="smsfeat.js" defer></script>
-  <script src="email.js?v=20261216d" defer></script>
+  <script src="email.js?v=20261216e" defer></script>
   <script src="texts.js?v=20261215k" defer></script>
   <script src="team.js?v=20261216b" defer></script>
   <script src="incidents.js?v=20261216c" defer></script>
