@@ -32,7 +32,7 @@
     if (!/^[A-Za-z0-9_-]{20,64}$/.test(key)) { gone('This link isn’t complete. Ask the person at AMA who sent it to send it again.'); return; }
     window.AMA_TEAM_CFG = { guest: true, title: 'AMA Team', onGone: gone,
       api: function (b) { return fetch(URL_, { method: 'POST', headers: { 'content-type': 'application/json', apikey: CFG.supabaseAnonKey || '', Authorization: 'Bearer ' + (CFG.supabaseAnonKey || '') }, body: JSON.stringify(Object.assign({ key: key }, b)) }).then(function (r) { return r.json(); }); } };
-    var s = document.createElement('script'); s.src = '/team.js?v=20261216a'; s.onload = function () { window.AMA_TEAM.open(app); }; document.body.appendChild(s);
+    var s = document.createElement('script'); s.src = '/team.js?v=20261216b'; s.onload = function () { window.AMA_TEAM.open(app); }; document.body.appendChild(s);
   })();
 </script>
 </body>
