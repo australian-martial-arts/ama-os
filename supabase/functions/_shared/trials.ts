@@ -26,6 +26,28 @@ export async function calendars() {
     return merged;
   });
 }
+/** 16 Dec 2026 (Mark): what the AI receptionist may book from. Only "Book a Trial | <school> | <class>" calendars in that school's
+ *  "Trials - <school>" group: never Open Day or Buddy Day calendars, even when they are switched on. Ten minutes, so a calendar
+ *  switched on or off in GHL is picked up quickly. Staff's Book a trial keeps its own list (calendars() above). */
+export type GhlCal = { id: string; name: string; groupId: string; isActive?: boolean };
+export function receptionistCals(groups: { id: string; name: string }[], cl: GhlCal[]) {
+  const out: { id: string; ids: string[]; loc: string; cls: string; open: boolean }[] = [];
+  for (const loc of Object.keys(LOCS)) {
+    const g = groups.find((x) => x.name.trim().toLowerCase() === "trials - " + loc.toLowerCase()); if (!g) continue;
+    for (const c of cl) {
+      if (c.groupId !== g.id || c.isActive === false || /open\s*day|buddy/i.test(c.name)) continue;
+      const p = c.name.split("|").map((x) => x.trim()); if (p.length < 3 || p[0].toLowerCase() !== "book a trial" || p[1].toLowerCase() !== loc.toLowerCase()) continue;
+      const cls = className(c.name), had = out.find((x) => x.loc === loc && x.cls.toLowerCase() === cls.toLowerCase());
+      if (had) had.ids.push(c.id); else out.push({ id: c.id, ids: [c.id], loc, cls, open: false });
+    }
+  }
+  return out;
+}
+export async function receptionistCalendars() {
+  return await cached("voice_cals1", 600, async () => receptionistCals(
+    ((await ghl("/calendars/groups", { locationId: LOCATION })).groups ?? []) as { id: string; name: string }[],
+    ((await ghl("/calendars/", { locationId: LOCATION })).calendars ?? []) as GhlCal[]));
+}
 /** hub tbWhyOptions_ (6 hours). */
 export async function whyOptions() {
   return await cached("tb_whyopts", 21600, async () => {
@@ -45,9 +67,13 @@ export async function trialOpts(b: Row) {
 }
 export async function trialSlots(b: Row) {
   const cal = (await calendars()).find((c) => c.ids.includes(s(b.calendarId))); if (!cal) return { ok: false, error: "Choose a class." };
+  return await slotsFor(cal.ids);
+}
+/** The GHL free slots of these calendars, by day. */
+export async function slotsFor(ids: string[]) {
   const now = Date.now(), end = now + DAYS * 864e5, byDay: Record<string, { iso: string; cal: string; t: string }[]> = {};
   const tfmt = AU({ timeZone: TZ, hour: "numeric", minute: "2-digit", hour12: true });
-  const perCal = await Promise.all(cal.ids.map(async (id) => {
+  const perCal = await Promise.all(ids.map(async (id) => {
     const data: Record<string, string[]> = {};
     for (let from = now; from < end; from += 28 * 864e5) {
       const to = Math.min(end, from + 28 * 864e5);
