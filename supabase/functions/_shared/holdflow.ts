@@ -330,8 +330,8 @@ export async function holdResend(me: { name: string }, id: string) {
 }
 
 /** hub holdLog_ + holdHandleRequest_: a hold request logged by staff. */
-export async function holdLogNew(me: { name: string }, p: Row) {
-  const all = await rows(), id = await newId(all), tidy = (x: unknown) => s(x).replace(/\s+/g, " ");
+function holdFields(me: { name: string }, p: Row, id: string) {
+  const tidy = (x: unknown) => s(x).replace(/\s+/g, " ");
   const saved = !!p.saved, meets = !!(p.meets_terms === true || p.meets_terms === "true" || p.meets_terms === "yes");
   const status = saved ? "no freeze needed - make-ups" : (meets ? "approved - agreement not sent" : "awaiting approval");
   const startD = day(p.start), notice = startD ? diffDays(startD, todayYmd()) : "";
@@ -341,6 +341,20 @@ export async function holdLogNew(me: { name: string }, p: Row) {
     Certificate: s(p.certificate), "Freeze starts": s(p.start), "Freeze ends": s(p.end), Weeks: s(p.weeks), "Next payment": s(p.debit), "Notice days": notice,
     "Meets terms": meets ? "yes" : "no", "Exception reason": tidy(p.exception_reason), "Taken by": s(p.staff) || me.name, "Prior freezes": s(p.prior) };
   if (meets && !saved) Object.assign(f, { "Approved by": "Terms v" + (s(p.terms_version) || "2026.2"), "Approved at": stamp() });
+  return { f, saved, meets, status };
+}
+/** 16 Dec 2026 (Tate): what saving this hold request would do, before it is saved: the exact email and what the family sees when they sign. */
+export async function holdPreview(me: { name: string }, p: Row) {
+  await warmTerms();
+  const { f, saved, meets } = holdFields(me, p, "(new)"), d = details(f);
+  const rowsOut = [["Account holder", d.holder], ["Students", d.students], ["School", d.location], ["Reason", d.reason + (d.detail ? " - " + d.detail : "")], ["What you told us", d.words],
+    ["Spoke with", d.staff], ["Hold starts", d.start], ["Hold ends and billing restarts", d.end], ["Length", d.weeks ? d.weeks + " weeks" : ""], ["Medical certificate", d.certificate]].filter((r) => r[1]);
+  return { ok: true, saved, meets, to: s(f["Email"]), rows: rowsOut, staffOnly: [["Notes for Mark and Sarah", s(f["Staff notes"])], ["Offered instead", s(f["Offered instead"])], ["Earlier holds", s(f["Prior freezes"])]].filter((r) => r[1]),
+    email: saved ? null : { subject: signLinkSubject(d).replace("((new))", "(new)"), body: signLinkText(d, "[the signing link]") },
+    next: saved ? "Only recorded. Nothing is sent to the family." : meets ? "The family is emailed this straight away." : "Mark or Sarah approve it first. Once approved, the family is emailed this." };
+}
+export async function holdLogNew(me: { name: string }, p: Row) {
+  const all = await rows(), id = await newId(all), { f, saved, meets, status } = holdFields(me, p, id);
   await writeRecord("Holds", "holds", id, f, me.name, "add");
   if (saved) return { ok: true, id, status, approval: "not needed", saved: true };
   const sent = await holdTick(id);
