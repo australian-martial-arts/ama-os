@@ -678,14 +678,15 @@
       '<div id="roster"><p style="color:var(--sub)">Loading…</p></div></div>';
     $('sRef').onclick = () => { refresh(); staffMenu(); }; $('sSchool').onclick = schoolPick; $('sKid').onclick = backToKiosk; // stays in staff mode (closed classes, gradings) until it times out // 12 Dec 2026 (Tate): one way back (it ends staff mode)
     if ($('sFk')) $('sFk').onclick = async () => { // 16 Dec 2026 (Tate): open FreeKiosk's settings (its PIN screen; FreeKiosk still asks for its PIN)
-      const x = $('sFk'); x.disabled = true;
-      try { await fkFetch('/api/open-settings', true); localStorage.setItem('amaCkFk', '1'); toast('Opening FreeKiosk settings. Enter the FreeKiosk PIN.'); }
+      const x = $('sFk'); x.disabled = true; const v = fkVer ? ' (FreeKiosk ' + fkVer + ')' : '';
+      try { const t = await fkFetch('/api/open-settings', true); localStorage.setItem('amaCkFk', '1'); fkOpen = 'ok: ' + String(t).slice(0, 60);
+        toast('FreeKiosk said yes' + v + '. Its PIN screen should open now. If it doesn\u2019t, press Volume Up 5 times quickly.'); }
       catch (e) {
-        if (/key is wrong/.test(e.message)) { toast('FreeKiosk said the API key is wrong. Check it in AMA OS, Check-in tablets, or tap FreeKiosk\u2019s secret corner 5 times.'); return; }
-        try { await fetch(fkUrl('/api/open-settings'), { mode: 'no-cors' }); toast('Asked FreeKiosk to open its settings. If nothing opens, tap FreeKiosk\u2019s secret corner 5 times, then turn on Advanced > REST API (port 8080).'); }
-        catch (e2) { toast('FreeKiosk didn\u2019t answer. Tap its secret corner 5 times, then turn on Advanced > REST API (port 8080) so this button works.'); }
-      }
-      finally { x.disabled = false; }
+        fkOpen = 'error: ' + e.message;
+        if (/key is wrong/.test(e.message)) toast('FreeKiosk said the API key is wrong. Check it in AMA OS, Check-in tablets.');
+        else if (/replied 404/.test(e.message)) toast('This FreeKiosk' + v + ' is too old to open its settings from here. Press Volume Up 5 times quickly (or tap the bottom-right corner 5 times), then update FreeKiosk from the Play Store.');
+        else toast('FreeKiosk didn\u2019t open its settings (' + e.message + ')' + v + '. Press Volume Up 5 times quickly, or tap the bottom-right corner 5 times.');
+      } finally { x.disabled = false; fkAt = 0; }
     };
     $('sOut').onclick = () => { staff = null; drawStaff(); backToKiosk(); }; $('sClk').onclick = clockPanel; CLon = false; clockLoad().catch(() => {});
     $('sForget').onclick = () => { if (confirm('Disconnect this tablet? You will need a new code from AMA OS to connect it again.')) { call({ act: 'bye' }).catch(() => {}); forget(); } };
@@ -795,7 +796,7 @@
      battery and the device's name (from FreeKiosk's REST API on the tablet itself) and picks up a command sent from Check-in tablets:
      reload this page, show the tablet's name, or close the screensaver. FreeKiosk is only asked inside an Android app (so a
      computer's browser never asks about local network access); ?fk=1 / ?fk=0 on the link turns that on or off for this device. */
-  const APPV = '20261216';
+  const APPV = '20261216b';
   const fkQ = new URLSearchParams(location.search).get('fk'); if (fkQ === '1' || fkQ === '0') localStorage.setItem('amaCkFk', fkQ);
   const fkHere = () => localStorage.getItem('amaCkFk') === '1' || (localStorage.getItem('amaCkFk') !== '0' && /; wv\)|FreeKiosk/i.test(navigator.userAgent || ''));
   let fk = null, fkName = '', fkLast = null, fkAt = 0;
@@ -810,7 +811,7 @@
   }
   /* 16 Dec 2026 (Tate): the tablets' FreeKiosk browser doesn't always say so in its user agent, so ask FreeKiosk itself once:
      any answer from its REST API (even "wrong key") means this page runs inside FreeKiosk, and it is remembered on this tablet */
-  let fkProbed = false;
+  let fkProbed = false, fkVer = '', fkOpen = '';
   async function fkProbe() {
     if (fkProbed || localStorage.getItem('amaCkFk') != null || fkHere()) return; fkProbed = true;
     const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 3000);
@@ -826,13 +827,14 @@
       try { const j = JSON.parse(await fkFetch('/api/battery')); let d = (j && (j.data || j)) || {}; if (d.battery) d = d.battery;
         if (d.level != null) { fkLast.battery = Number(d.level); fkLast.charging = !!(d.charging != null ? d.charging : d.isCharging); } fkLast.fk = true;
       } catch (e) { fkLast.fkErr = e.message; }
+      if (fkLast.fk && !fkVer) try { const j = JSON.parse(await fkFetch('/api/status')), d = (j && (j.data || j)) || {}; fkVer = String((d.device && d.device.version) || d.version || '?').slice(0, 20); } catch (e) { /* older FreeKiosk */ }
       if (fkLast.fk && !fkName) for (const p of ['/api/info', '/api/device', '/api/status']) {
         try { const j = JSON.parse(await fkFetch(p)), d = (j && (j.data || j)) || {};
           const n = d.deviceName || d.device_name || d.name || d.hostname || (d.manufacturer && d.model ? d.manufacturer + ' ' + d.model : d.model) || '';
           if (n) { fkName = String(n).slice(0, 60); break; } } catch (e) { /* try the next */ }
       }
     }
-    Object.assign(k, fkLast || {}); if (fkName) k.device = fkName;
+    Object.assign(k, fkLast || {}); if (fkName) k.device = fkName; if (fkVer) k.fkVer = fkVer; if (fkOpen) k.fkOpen = fkOpen;
     if (k.battery == null && navigator.getBattery) { try { const b = await navigator.getBattery(); k.battery = Math.round(b.level * 100); k.charging = b.charging; } catch (e) { /* not offered */ } }
     return k;
   }

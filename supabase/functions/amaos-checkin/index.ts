@@ -296,7 +296,7 @@ Deno.serve(async (req) => {
         const k = (b.kiosk ?? {}) as Row, lv = Number(k.battery);
         const rep = { battery: k.battery != null && isFinite(lv) ? Math.round(Math.max(0, Math.min(100, lv))) : null,
           charging: typeof k.charging === "boolean" ? k.charging : null, device: s(k.device).replace(/[\u0000-\u001f<>]/g, "").slice(0, 60), fk: !!k.fk, fkErr: s(k.fkErr).replace(/[\u0000-\u001f<>]/g, "").slice(0, 80),
-          app: s(k.app).slice(0, 20), at: new Date().toISOString() };
+          app: s(k.app).slice(0, 20), fkVer: s(k.fkVer).replace(/[\u0000-\u001f<>]/g, "").slice(0, 20) || undefined, fkOpen: s(k.fkOpen).replace(/[\u0000-\u001f<>]/g, "").slice(0, 90) || undefined, at: new Date().toISOString() };
         const done = s(b.done);
         const r = await sql`update ama_os.checkin_devices set kiosk = ${sql.json(rep as never)}, cmd = case when ${done} <> '' and cmd->>'id' = ${done} then null else cmd end, last_seen = now()
           where id = ${dev.id} returning cmd`;
