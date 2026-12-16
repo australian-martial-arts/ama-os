@@ -117,7 +117,7 @@
     /* 11 Dec 2026 (Tate): the family page, redone (famLayout) */
     #famWrap .fv { display: flex; flex-direction: column; gap: 14px; margin-top: 4px; }
     #famWrap .fv-hero { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; align-items: start; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 18px; }
-    #famWrap .fv-av { width: 60px; height: 60px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 800; font-size: 22px; grid-row: span 2; }
+    #famWrap .fv-av { user-select: none; width: 60px; height: 60px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 800; font-size: 22px; grid-row: span 2; }
     #famWrap .fv-who h2 { margin: 0; font-size: 26px; line-height: 1.15; letter-spacing: -.01em; }
     #famWrap .fv-also { margin: 3px 0 0; color: var(--ink-3); font-size: 13.5px; }
     #famWrap .fv-meta { margin: 6px 0 0; display: flex; flex-wrap: wrap; gap: 4px 8px; font-size: 14.5px; color: var(--ink-2); } #famWrap .fv-meta i { color: var(--ink-3); font-style: normal; }
@@ -5359,6 +5359,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
           last ? ['Last class', String(last[1]).replace(/^\w{3},? /, ''), fvAgo(last[0])] : null,
           nextT ? ['Trial', nextT.date || '', [nextT.child, nextT.cls, nextT.loc].filter(Boolean).join(', ')] : lastMsg ? ['Last message', lastMsg.when || '', lastMsg.dir || ''] : null].filter(Boolean);
         fv = document.createElement('div'); fv.className = 'fv';
+        try { var sel0 = window.getSelection(); if (sel0 && !sel0.isCollapsed) sel0.removeAllRanges(); } catch (e) {} // 16 Dec 2026 (Tate): the click that opened the family left the name highlighted
         fv.innerHTML = '<header class="fv-hero"><span class="fv-av" style="background:' + cphHue(f.title || '') + '">' + esc(cphIni(f.title || '?')) + '</span><div class="fv-who"><h2>' + esc(f.title || 'Family') + '</h2>' +
           (others.length ? '<p class="fv-also">Also ' + esc(others.join(', ')) + '</p>' : '') +
           '<p class="fv-meta">' + [f.school ? '<span>' + esc(f.school) + '</span>' : '', f.mobile ? '<a href="tel:' + esc(f.mobile) + '">' + esc(f.mobile) + '</a>' : '<span>No mobile on file</span>', f.email ? '<a href="mailto:' + esc(f.email) + '" data-fvmail>' + esc(f.email) + '</a>' : ''].filter(Boolean).join('<i>·</i>') + '</p>' +
