@@ -67,7 +67,7 @@ const DAY = /^\d{4}-\d{2}-\d{2}/;
 const arrOf = (b: unknown) => (Array.isArray(b) ? b : ((b as Row)?.records ?? (b as Row)?.items ?? (b as Row)?.data ?? (b as Row)?.subscriptions ?? (b as Row)?.invoices ?? [])) as Row[];
 export async function efcPayInfo(school: string, id: string): Promise<Row> {
   if (!/^[0-9a-f-]{36}$/i.test(id) || !school) return { every: 0, n: 0 };
-  const ck = "efcpay_" + id;
+  const ck = "efcpay2_" + id; // v2: the cycle guess fixed
   const hit = await sql`select data from ama_os.cache where key = ${ck} and at > now() - interval '6 hours'`;
   if (hit.length) return hit[0].data as Row;
   const { efcGet, efcLoc } = await import("./efc.ts");
@@ -88,9 +88,10 @@ export async function efcPayInfo(school: string, id: string): Promise<Row> {
     for (const [k, x] of Object.entries(v)) { const d = s(x).slice(0, 10); if (/next/i.test(k) && DAY.test(d) && d >= today) cands.push({ d, a: Number(v.followingPaymentAmount ?? v.amount ?? v.paymentAmount ?? v.recurringAmount) || 0, src: "subscription" }); } }
   // else: the next date on their cycle after the last payment
   const last = days[days.length - 1] ?? "";
-  if (!cands.length && every && last) { const d = new Date(last + "T12:00:00Z"); for (let i = 0; i < 60 && d.toISOString().slice(0, 10) < today; i++) { if (every === "month") d.setUTCMonth(d.getUTCMonth() + 1); else d.setUTCDate(d.getUTCDate() + Number(every)); }
+  const recent = last && (Date.now() - new Date(last + "T12:00:00Z").getTime()) / 864e5 <= (every === "month" ? 45 : Number(every) * 2 + 3); // 17 Dec 2026: only a family still paying (a 2016 payment gave 2021 dates)
+  if (!cands.length && every && recent) { const d = new Date(last + "T12:00:00Z"); for (let i = 0; i < 60 && d.toISOString().slice(0, 10) < today; i++) { if (every === "month") d.setUTCMonth(d.getUTCMonth() + 1); else d.setUTCDate(d.getUTCDate() + Number(every)); }
     const lastAmt = Number(arrOf(pay.body).map((p) => p.amount ?? p.amountPaid ?? p.total).find((a) => Number(a) > 0)) || 0;
-    if (d.getTime() - Date.now() < 40 * 864e5) cands.push({ d: d.toISOString().slice(0, 10), a: lastAmt, src: "cycle" }); }
+    if (d.toISOString().slice(0, 10) >= today && d.getTime() - Date.now() < 40 * 864e5) cands.push({ d: d.toISOString().slice(0, 10), a: lastAmt, src: "cycle" }); }
   cands.sort((p, q) => p.d.localeCompare(q.d));
   const out: Row = { every, n: days.length, last, next: cands[0]?.d ?? "", amt: cands[0]?.a || "", src: cands[0]?.src ?? "", codes: [pay.code, inv.code, sub.code].join(",") };
   if (!(await sql`select 1 from ama_os.cache where key = 'efcpay_shape'`).length) { // once: what EFC's answers look like (field names only, no values)
