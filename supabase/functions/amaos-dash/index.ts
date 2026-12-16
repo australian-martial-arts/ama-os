@@ -723,7 +723,7 @@ Deno.serve(async (req) => {
     if (b.act === "mslink") { // 12 Dec 2026 (Tate): Matside inside AMA OS. Accepts the signed-in person's Matside invite with their AMA OS
       // sign-in (Matside profile matched to their AMA OS staff record by email, then mobile), so they never sign in to Matside separately.
       // Only a profile not yet linked to a sign-in is linked; ama_ms.ms_link (owner function) does it, as AMA OS can't touch rs_* itself.
-      if (!(HUB_PREVIEW.includes(me.first) || can(me, "s.matside") || can(me, "s.myshift"))) return json({ ok: false, error: "Matside in AMA OS isn't switched on for you yet." }, 403); // s.myshift: the shift card's Clock in
+      if (!(HUB_PREVIEW.includes(me.first) || me.first === "sarah" || can(me, "s.matside") || can(me, "s.myshift"))) return json({ ok: false, error: "Matside in AMA OS isn't switched on for you yet." }, 403); // s.myshift: the shift card's Clock in
       const u = await getUser(req.headers.get("authorization") ?? ""); if (!u) return json({ ok: false, error: "Sign in again." }, 401);
       const st = (await sql`select coalesce(phone, '') as phone from ama_os.staff where email = ${me.email}`)[0];
       const m9 = String(st?.phone ?? "").replace(/\D/g, "").slice(-9);
