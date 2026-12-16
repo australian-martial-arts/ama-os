@@ -673,10 +673,16 @@
     view = 'staff'; staffAt = Date.now(); drawStaff(); $('kb').hidden = true;
     col.innerHTML = '<div class="content"><h2 style="margin:0 0 4px">Staff</h2><p style="color:var(--sub);margin:0 0 14px">' + esc(st ? st.school + (st.name ? ' · ' + st.name : '') : '') +
       (st && !st.efcOn ? ' · Practice mode: check-ins are kept in AMA OS only and not sent to EFC yet.' : st ? ' · Check-ins are booked into EFC.' : '') + '</p>' +
-      '<div class="sbar"><button class="btn navy" id="sOut">Back to check-in</button><button class="btn" id="sKid">Check in a student</button><button class="btn" id="sRef">Refresh</button><button class="btn navy" id="sClk">Clock staff in / out</button><button class="btn" id="sSchool">Change school</button><button class="btn red" id="sForget">Disconnect this tablet</button></div><div id="sSchoolBox"></div>' +
+      '<div class="sbar"><button class="btn navy" id="sOut">Back to check-in</button><button class="btn" id="sKid">Check in a student</button><button class="btn" id="sRef">Refresh</button><button class="btn navy" id="sClk">Clock staff in / out</button><button class="btn" id="sSchool">Change school</button>' + (fkHere() ? '<button class="btn" id="sFk">FreeKiosk settings</button>' : '') + '<button class="btn red" id="sForget">Disconnect this tablet</button></div><div id="sSchoolBox"></div>' +
       '<p style="color:var(--faint);font-size:14px;margin:0 0 10px">In staff mode (' + rule('staffMinutes') + ' minute' + (rule('staffMinutes') === 1 ? '' : 's') + ') you can tap Check in a student, type a student’s name and check them in to any class today, gradings included, even after check-in has closed. Back to check-in ends staff mode; the PIN is needed to come back in.</p>' +
       '<div id="roster"><p style="color:var(--sub)">Loading…</p></div></div>';
     $('sRef').onclick = () => { refresh(); staffMenu(); }; $('sSchool').onclick = schoolPick; $('sKid').onclick = backToKiosk; // stays in staff mode (closed classes, gradings) until it times out // 12 Dec 2026 (Tate): one way back (it ends staff mode)
+    if ($('sFk')) $('sFk').onclick = async () => { // 16 Dec 2026 (Tate): open FreeKiosk's settings (its PIN screen; FreeKiosk still asks for its PIN)
+      const x = $('sFk'); x.disabled = true;
+      try { await fkFetch('/api/open-settings', true); toast('Opening FreeKiosk settings. Enter the FreeKiosk PIN.'); }
+      catch (e) { toast('Could not open FreeKiosk settings: ' + e.message + '. Tap the secret corner 5 times instead.'); }
+      finally { x.disabled = false; }
+    };
     $('sOut').onclick = () => { staff = null; drawStaff(); backToKiosk(); }; $('sClk').onclick = clockPanel; CLon = false; clockLoad().catch(() => {});
     $('sForget').onclick = () => { if (confirm('Disconnect this tablet? You will need a new code from AMA OS to connect it again.')) { call({ act: 'bye' }).catch(() => {}); forget(); } };
     try {
