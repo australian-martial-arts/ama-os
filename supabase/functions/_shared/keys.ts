@@ -10,6 +10,7 @@ const SECRET: Record<string, string> = {
   EFC_KEY_SYLVANIA: "EFC_API_KEY_SYLVANIA", EFC_KEY_AUBURN: "EFC_API_KEY_WEST", // West is Auburn
   DEPUTY_TOKEN: "DEPUTY_TOKEN", DEPUTY_HOST: "DEPUTY_HOST",
   ANTHROPIC_API_KEY: "ANTHROPIC_API_KEY", // 9 Dec 2026: the Member Hub move check (Claude), as the hub used
+  ANTHROPIC_API_KEY_BACKUP: "ANTHROPIC_API_KEY_BACKUP", // 16 Dec 2026 (Tate): used when Claude turns the main key down (claude.ts)
   GMAIL_CLIENT_ID: "GMAIL_CLIENT_ID", GMAIL_CLIENT_SECRET: "GMAIL_CLIENT_SECRET", // 10 Dec 2026: AMA OS email (info@), AMA's internal Google app
 };
 const memo: Record<string, { v: string; at: number }> = {};
@@ -20,6 +21,7 @@ export async function key(name: string): Promise<string> {
   let v = "";
   try { const r = await sql`select value from ama_os.connections where name = ${name}`; v = r.length ? String(r[0].value ?? "").trim() : ""; } catch (_) { /* fall through to the secret */ }
   if (!v && SECRET[name]) v = (Deno.env.get(SECRET[name]) ?? "").trim();
+  if (!v && name === "ANTHROPIC_API_KEY") v = await key("ANTHROPIC_API_KEY_BACKUP"); // no main Claude key at all: use the backup
   memo[name] = { v, at: Date.now() };
   return v;
 }

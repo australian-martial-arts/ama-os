@@ -5,6 +5,7 @@
 // My Day opens instantly. Preview on Mark's and Tate's logins first (COACH_LIVE); Mark opens it to everyone.
 import { sql } from "./amaos.ts";
 import { key } from "./keys.ts";
+import { claudeFetch } from "./claude.ts";
 
 type Row = Record<string, unknown>;
 const s = (v: unknown) => String(v ?? "");
@@ -17,7 +18,7 @@ const hourNow = () => Number(new Intl.DateTimeFormat("en-AU", { timeZone: TZ, ho
 
 async function ai(system: string, user: string) {
   const k = await key("ANTHROPIC_API_KEY"); if (!k) throw new Error("No AI key set up.");
-  const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", signal: AbortSignal.timeout(90000),
+  const r = await claudeFetch("https://api.anthropic.com/v1/messages", { method: "POST", signal: AbortSignal.timeout(90000),
     headers: { "x-api-key": k, "anthropic-version": "2023-06-01", "content-type": "application/json" },
     body: JSON.stringify({ model: MODEL, max_tokens: 3000, system, messages: [{ role: "user", content: user }] }) });
   const j = await r.json() as { content?: { type?: string; text?: string }[]; error?: { message?: string } };

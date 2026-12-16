@@ -12,6 +12,7 @@ import { tab } from "./wave1.ts";
 import { ghl, cached } from "./ghl.ts";
 import { key as secretKey } from "./keys.ts";
 import { smsClean } from "./send.ts";
+import { claudeFetch } from "./claude.ts";
 
 type Row = Record<string, unknown>;
 const s = (v: unknown) => String(v ?? "");
@@ -40,7 +41,7 @@ async function who(phone: unknown, email: unknown) { const K = await known(); re
 
 async function claude(system: string, user: string, max = 4000) {
   const k = await secretKey("ANTHROPIC_API_KEY"); if (!k) throw new Error("No AI key.");
-  const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", signal: AbortSignal.timeout(120000),
+  const r = await claudeFetch("https://api.anthropic.com/v1/messages", { method: "POST", signal: AbortSignal.timeout(120000),
     headers: { "x-api-key": k, "anthropic-version": "2023-06-01", "content-type": "application/json" },
     body: JSON.stringify({ model: "claude-sonnet-5-5", max_tokens: max, system, messages: [{ role: "user", content: user }] }) });
   const j = await r.json() as { content?: { type?: string; text?: string }[]; error?: { message?: string } };

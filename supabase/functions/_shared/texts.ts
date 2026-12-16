@@ -5,6 +5,7 @@
 import { sql } from "./amaos.ts";
 import { ghl } from "./ghl.ts";
 import { key as secretKey } from "./keys.ts";
+import { claudeFetch } from "./claude.ts";
 
 type Row = Record<string, unknown>;
 const s = (v: unknown) => String(v ?? "");
@@ -227,7 +228,7 @@ export async function textsApi(me: { name: string; first: string }, b: Row) {
       (draft ? "What the staff member wrote (tidy this up):\n" + draft : "The staff member has not written anything yet: suggest a reply to the family's latest text. If it needs facts you don't have (a time, a price, a yes or no), put them in [square brackets] for the staff member to fill in.") +
       (how ? "\n\nAlso make it: " + how + "." + (s(b.prev) ? " Start from this version: " + s(b.prev).slice(0, 1200) : "") : "") +
       "\n\nReply with the text message only, nothing else.";
-    const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", signal: AbortSignal.timeout(45000), headers: { "x-api-key": k, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+    const r = await claudeFetch("https://api.anthropic.com/v1/messages", { method: "POST", signal: AbortSignal.timeout(45000), headers: { "x-api-key": k, "anthropic-version": "2023-06-01", "content-type": "application/json" },
       body: JSON.stringify({ model: "claude-sonnet-5-5", max_tokens: 800, messages: [{ role: "user", content: prompt }] }) });
     const j = await r.json().catch(() => ({})) as { content?: { type?: string; text?: string }[]; error?: { message?: string } };
     if (!r.ok) return { ok: false, error: "AI didn't answer: " + s(j.error?.message).slice(0, 120) };

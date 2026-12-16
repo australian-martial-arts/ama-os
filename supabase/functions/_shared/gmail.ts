@@ -4,6 +4,7 @@
 // the AMA family each email is from.
 import { sql } from "./amaos.ts";
 import { key } from "./keys.ts";
+import { claudeFetch } from "./claude.ts";
 
 type Row = Record<string, unknown>;
 const s = (v: unknown) => String(v ?? "");
@@ -151,7 +152,7 @@ export async function gmail(me: { name: string; first: string; role: string }, b
       const fit = T.filter((x) => TW[tg]?.test(x.name + " " + x.text.slice(0, 300))), pick = (fit.length ? fit : T).slice(0, 6);
       const tplTxt = pick.length ? "\n\nAMA's approved email templates" + (fit.length ? " for this kind of email" : "") + ". When one fits, base the reply on it: keep its wording, steps and links, and fill it in for this family. If none fits, write in the same style:\n\n" + pick.map((x) => "### " + x.name + "\n" + x.text.slice(0, 2000)).join("\n\n").slice(0, 9000) : "";
       const k = await key("ANTHROPIC_API_KEY"); if (!k) return { ok: false, error: "No AI key set up." };
-      const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { "x-api-key": k, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+      const r = await claudeFetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { "x-api-key": k, "anthropic-version": "2023-06-01", "content-type": "application/json" },
         body: JSON.stringify({ model: "claude-sonnet-5-5", max_tokens: 3000, messages: [{ role: "user", content:
           "You write email replies for the front desk of Australian Martial Arts Academy (AMA), a family martial arts school in Sydney with five schools. Warm, clear, professional, Australian spelling, short paragraphs. " +
           "Never promise anything you don't know (prices, dates, gradings, refunds, discounts); where a staff member must check something, write [check: ...] in square brackets so they fill it in. Never offer discounts. " +

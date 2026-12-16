@@ -14,7 +14,7 @@ type Row = Record<string, unknown>;
 const TZ = "Australia/Sydney";
 const s = (v: unknown) => String(v ?? "").trim();
 const last9 = (v: unknown) => s(v).replace(/\D/g, "").slice(-9);
-export const APPROVERS = [{ name: "Mark", mobile: "+61432917313" }, { name: "Sarah", mobile: "+61412185504" }]; // hub HOLD.approvers
+export const APPROVERS = [{ name: "Mark" }, { name: "Sarah" }]; // hub HOLD.approvers (by name; no phone numbers in the code)
 export const SIGN_PAGE = "https://ama-os.train-ama.com/sign/";
 const CARE = { hour: 10, backDays: 5, midMinDays: 28 }; // hub HOLDCARE
 const TERMS = "Medical freeze (Membership terms v2026.2): if a student cannot train because of an injury or illness, payments can be paused for up to 6 weeks with a medical certificate. Billing restarts on the resume date and the membership is not extended. There is no fee for a freeze.";

@@ -7,6 +7,7 @@
 import { sql } from "./amaos.ts";
 import { key } from "./keys.ts";
 import { BJJ_ADULT_FACTS, BJJ_KIDS_FACTS, BJJ_SRC_ADULTS, BJJ_SRC_KIDS, BJJ_WEEKS } from "./bjjspec.ts";
+import { claudeFetch } from "./claude.ts";
 
 type Row = Record<string, unknown>;
 type Item = { key: string; programme: string; kind: string; month: number; week: number; ord: number; title: string; body?: string; brief?: string; sample?: string[] };
@@ -114,7 +115,7 @@ Pages like the pattern: page 1 Class plan (header lines: "Week ${it.week} · ${i
 
 async function claude(user: string) {
   const k = await key("ANTHROPIC_API_KEY"); if (!k) throw new Error("No AI key set up.");
-  const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", signal: AbortSignal.timeout(330000),
+  const r = await claudeFetch("https://api.anthropic.com/v1/messages", { method: "POST", signal: AbortSignal.timeout(330000),
     headers: { "x-api-key": k, "anthropic-version": "2023-06-01", "content-type": "application/json" },
     body: JSON.stringify({ model: MODEL, max_tokens: 20000, system: SYSTEM, messages: [{ role: "user", content: user }] }) });
   const j = await r.json() as { content?: { type?: string; text?: string }[]; error?: { message?: string }; stop_reason?: string };
@@ -184,7 +185,7 @@ async function layoutOne(r: Row) {
   const k = "bjjlay:" + r.programme + "|" + r.ord, h = await sha(String(r.body));
   try {
     const key0 = await key("ANTHROPIC_API_KEY"); if (!key0) throw new Error("No AI key set up.");
-    const res = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", signal: AbortSignal.timeout(330000),
+    const res = await claudeFetch("https://api.anthropic.com/v1/messages", { method: "POST", signal: AbortSignal.timeout(330000),
       headers: { "x-api-key": key0, "anthropic-version": "2023-06-01", "content-type": "application/json" },
       body: JSON.stringify({ model: "claude-sonnet-5-5", max_tokens: 24000, system: LAYOUT_SYSTEM, messages: [{ role: "user", content: "Programme: " + r.programme + " · " + r.kind + " · " + r.title + "\n\n" + r.body }] }) });
     const j = await res.json() as { content?: { type?: string; text?: string }[]; error?: { message?: string }; stop_reason?: string };

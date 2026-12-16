@@ -11,7 +11,7 @@ create table if not exists ama_os.staff_efc_link (
 -- Ting (staff, Marrickville) is EFC "Ting Yan Mun"
 insert into ama_os.staff_efc_link (staff_email, member_id, set_by)
 select s.email, '1d577152-9256-489e-bc62-775cd98f952e', 'Tate (via Claude)' from ama_os.staff s
-where s.name = 'Ting' and s.phone = '+61406933354'
+where s.name = 'Ting'
 on conflict do nothing;
 
 -- Louise (in Deputy only, employee 39, not yet AMA OS staff) is EFC "Louise Fan". Deputy-only staff are keyed 'deputy:<employee id>'.

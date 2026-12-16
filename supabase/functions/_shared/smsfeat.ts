@@ -3,6 +3,7 @@
 // together later (each text then moves from the hub to AMA OS and is switched off in the hub at the same moment).
 import { sql } from "./amaos.ts";
 import { key as secretKey } from "./keys.ts";
+import { claudeFetch } from "./claude.ts";
 
 type Row = Record<string, unknown>;
 const s = (v: unknown) => String(v ?? "");
@@ -20,7 +21,7 @@ const RULES = `AMA (Australian Martial Arts Academy) text message rules:
 
 async function claude(prompt: string): Promise<string> {
   const k = await secretKey("ANTHROPIC_API_KEY"); if (!k) throw new Error("No AI key set up.");
-  const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { "x-api-key": k, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+  const r = await claudeFetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { "x-api-key": k, "anthropic-version": "2023-06-01", "content-type": "application/json" },
     body: JSON.stringify({ model: "claude-sonnet-5-5", max_tokens: 4000, messages: [{ role: "user", content: prompt }] }) });
   const j = await r.json() as { content?: { type?: string; text?: string }[]; error?: { message?: string } };
   if (!r.ok) throw new Error(j.error?.message ?? "AI didn't answer.");

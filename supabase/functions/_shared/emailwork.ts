@@ -9,6 +9,7 @@
 import { sql } from "./amaos.ts";
 import { key } from "./keys.ts";
 import { g, hdr, GMAIL_BOX } from "./gmail.ts";
+import { claudeFetch } from "./claude.ts";
 
 type Row = Record<string, unknown>;
 type Me = { name: string; first: string; role: string };
@@ -31,7 +32,7 @@ const isUs = (f: string) => addrOf(f) === GMAIL_BOX;
 
 async function ai(prompt: string, model = "claude-sonnet-5-5", max = 2500): Promise<string> {
   const k = await key("ANTHROPIC_API_KEY"); if (!k) throw new Error("No AI key set up.");
-  const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { "x-api-key": k, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+  const r = await claudeFetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { "x-api-key": k, "anthropic-version": "2023-06-01", "content-type": "application/json" },
     body: JSON.stringify({ model, max_tokens: max, messages: [{ role: "user", content: prompt }] }) });
   const j = await r.json() as { content?: { type?: string; text?: string }[]; error?: { message?: string } };
   if (!r.ok) throw new Error(j.error?.message ?? "The AI didn't answer.");

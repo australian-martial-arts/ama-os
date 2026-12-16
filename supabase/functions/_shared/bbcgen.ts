@@ -11,6 +11,7 @@
 import { sql } from "./amaos.ts";
 import { key } from "./keys.ts";
 import { BBC_FACTS, BBC_FLAGS, BBC_WEEKS, MC_FACTS, MC_WEEKS, SYL_BBC, SYL_MC } from "./bbcspec.ts"; // BBC_FLAGS = AMA's reading notes for the 4th and 5th Dan sheets
+import { claudeFetch } from "./claude.ts";
 
 type Row = Record<string, unknown>;
 type Item = { key: string; programme: string; kind: string; month: number; week: number; ord: number; title: string; body?: string; brief?: string; sample?: string[] };
@@ -133,7 +134,7 @@ Footer on each page: "${foot}" then "Week ${it.week} · page N · <page name>".`
 
 async function ai(model: string, system: string, user: string, max: number) {
   const k = await key("ANTHROPIC_API_KEY"); if (!k) throw new Error("No AI key set up.");
-  const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", signal: AbortSignal.timeout(330000),
+  const r = await claudeFetch("https://api.anthropic.com/v1/messages", { method: "POST", signal: AbortSignal.timeout(330000),
     headers: { "x-api-key": k, "anthropic-version": "2023-06-01", "content-type": "application/json" },
     body: JSON.stringify({ model, max_tokens: max, system, messages: [{ role: "user", content: user }] }) });
   const j = await r.json() as { content?: { type?: string; text?: string }[]; error?: { message?: string }; stop_reason?: string };
@@ -158,7 +159,7 @@ async function batchSubmit(items: Item[]) {
   const k = await key("ANTHROPIC_API_KEY"); if (!k) throw new Error("No AI key set up.");
   const all = bbcItems(), reqs = [];
   for (const it of items) reqs.push({ custom_id: "i" + all.findIndex((x) => x.key === it.key), params: { model: MODEL, max_tokens: 32000, system: SYSTEM + KEEP_TIGHT, messages: [{ role: "user", content: userFor(it, await Promise.all((it.sample ?? []).map(sampleText))) }] } });
-  const r = await fetch("https://api.anthropic.com/v1/messages/batches", { method: "POST", signal: AbortSignal.timeout(60000), headers: { "x-api-key": k, "anthropic-version": "2023-06-01", "content-type": "application/json" }, body: JSON.stringify({ requests: reqs }) });
+  const r = await claudeFetch("https://api.anthropic.com/v1/messages/batches", { method: "POST", signal: AbortSignal.timeout(60000), headers: { "x-api-key": k, "anthropic-version": "2023-06-01", "content-type": "application/json" }, body: JSON.stringify({ requests: reqs }) });
   const j = await r.json() as { id?: string; error?: { message?: string } }; if (!r.ok || !j.id) throw new Error(j.error?.message ?? "batch " + r.status);
   for (const it of items) await put(it.key, { st: "batch", at: Date.now(), batch: j.id });
   return j.id;
@@ -167,7 +168,7 @@ async function batchCollect() {
   const S = await states(), ids = [...new Set(Object.values(S).filter((x) => x.st === "batch" && x.batch).map((x) => String(x.batch)))]; if (!ids.length) return 0;
   const k = await key("ANTHROPIC_API_KEY"); if (!k) return 0; const H = { "x-api-key": k, "anthropic-version": "2023-06-01" }, all = bbcItems(); let n = 0;
   for (const id of ids) {
-    const b = await (await fetch("https://api.anthropic.com/v1/messages/batches/" + id, { headers: H, signal: AbortSignal.timeout(20000) })).json() as { processing_status?: string; results_url?: string };
+    const b = await (await claudeFetch("https://api.anthropic.com/v1/messages/batches/" + id, { headers: H, signal: AbortSignal.timeout(20000) })).json() as { processing_status?: string; results_url?: string };
     if (b.processing_status !== "ended" || !b.results_url) continue;
     const txt = await (await fetch(b.results_url, { headers: H, signal: AbortSignal.timeout(60000) })).text();
     for (const line of txt.split("\n")) { if (!line.trim()) continue; const x = JSON.parse(line) as { custom_id: string; result: { type: string; message?: { stop_reason?: string; content?: { type?: string; text?: string }[] }; error?: { message?: string } } };

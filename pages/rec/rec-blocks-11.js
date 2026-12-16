@@ -1,6 +1,6 @@
 
 /* Normalise Australian mobiles before they reach the intake form.
-   +61432917313 and 61432917313 both become 0432917313.
+   +61412345678 and 61412345678 both become 0412345678.
    GHL's phone field silently drops some E.164 input, which kills the SMS. */
 (function(){
   var _snPhone = setNative;

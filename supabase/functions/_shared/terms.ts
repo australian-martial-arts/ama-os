@@ -3,6 +3,7 @@
 // new version (year-based: 2026.3, then 2027.1 ...) kept for ever. Every manager and owner can read the page.
 import { sql } from "./amaos.ts";
 import { key } from "./keys.ts";
+import { claudeFetch } from "./claude.ts";
 
 type Row = Record<string, unknown>;
 const s = (v: unknown) => String(v ?? "").trim();
@@ -101,7 +102,7 @@ export async function termsAct(me: { first: string; name: string }, b: Row) {
       "Do not repeat anything already covered. Write each in plain, friendly Australian English in AMA's voice, fair to families, avoiding anything likely to be an unfair contract term under the Australian Consumer Law. " +
       "Also flag any current term that could be unclear or could be seen as unfair, as a suggestion with section set to the same section and title starting with \"Review: \".\n\n" +
       'Reply with JSON only: [{"section":"joining|holds|cancels|changes","title":"short title","body":"the wording","why":"one sentence on why AMA should have this"}]';
-    const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { "x-api-key": k, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+    const r = await claudeFetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { "x-api-key": k, "anthropic-version": "2023-06-01", "content-type": "application/json" },
       body: JSON.stringify({ model: "claude-sonnet-5-5", max_tokens: 3000, messages: [{ role: "user", content: prompt }] }) });
     const j = await r.json() as { content?: { type?: string; text?: string }[]; error?: { message?: string } };
     if (!r.ok) return { ok: false, error: j.error?.message ?? "The AI didn't answer." };
