@@ -52,3 +52,11 @@ export function pick<T extends C>(cals: T[], cls: unknown, age: unknown): T | nu
   if (m != null) return mainClass(cals, age);
   const k = MAIN.find((x) => x.re.test(want)); return k ? cals.find((c) => k.re.test(c.cls)) ?? null : null;
 }
+/** 17 Dec 2026: is this a whole phone number? A caller's number was saved a digit short. Australian mobiles (04.., 4.., 614..);
+ *  Australian landlines too unless `mobileOnly` (a trial's details go by text); an overseas number if it starts with +. */
+export function goodPhone(x: unknown, mobileOnly = false): boolean {
+  const raw = str(x).replace(/[^\d+]/g, ""), d = raw.replace(/\D/g, "");
+  const au = d.replace(/^61/, "0").replace(/^4(?=\d{8}$)/, "04");
+  if (/^04\d{8}$/.test(au) || (!mobileOnly && /^0[2378]\d{8}$/.test(au))) return true;
+  return raw.startsWith("+") && !d.startsWith("61") && d.length >= 8 && d.length <= 15;
+}

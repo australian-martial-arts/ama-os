@@ -10,7 +10,7 @@ import { sql } from "../_shared/amaos.ts";
 import { AU } from "../_shared/au.ts";
 import { receptionistCalendars, slotsFor, trialBook, whyOptions } from "../_shared/trials.ts";
 import { voiceKey } from "../_shared/voicekey.ts";
-import { fits, months, pick } from "../_shared/voicepick.ts";
+import { fits, goodPhone, months, pick } from "../_shared/voicepick.ts";
 
 type Row = Record<string, unknown>;
 const s = (v: unknown) => String(v ?? "").trim();
@@ -92,7 +92,7 @@ async function book(b: Row) {
   if (!cal) return { ok: false, say: "I couldn't find that class at " + sc + "." };
   const first = s(b.parent_first_name || b.first_name || b.first), last = s(b.parent_last_name || b.last_name || b.last), phone = s(b.mobile || b.phone);
   const kid = s(b.child_name || b.student_name) || (ageM != null && ageM >= 18 * 12 ? (first + " " + last).trim() : ""), kid2 = s(b.child2_name);
-  const miss = [!first && "the parent's first name", phone.replace(/\D/g, "").length < 9 && "a mobile number", !kid && "the student's name"].filter(Boolean) as string[];
+  const miss = [!first && "the parent's first name", !goodPhone(phone, true) && (phone ? "the full mobile number, all ten digits, as the one I have doesn't look right" : "a mobile number"), !kid && "the student's name"].filter(Boolean) as string[];
   if (miss.length) return { ok: false, say: "Before I can book, I need " + sayList(miss) + "." };
   const list = await freeTimes(cal, ""), hit = matchTime(list, b);
   if (!hit) return { ok: false, say: "That time isn't free for " + cal.cls + " at " + sc + ". The next free times are " + sayList(list.slice(0, 3).map((x) => x.when)) + "." };
@@ -114,7 +114,8 @@ async function book(b: Row) {
 async function callback(b: Row) {
   const name = s(b.name || b.caller_name || [b.parent_first_name || b.first_name, b.parent_last_name || b.last_name].filter(Boolean).join(" ")).slice(0, 80);
   const mobile = s(b.mobile || b.phone).slice(0, 30), d = mobile.replace(/\D/g, "");
-  if (!name || d.length < 9) return { ok: false, say: "Before I finish, I need " + [!name && "your name", d.length < 9 && "the best mobile number to call you on"].filter(Boolean).join(" and ") + "." };
+  const okNum = goodPhone(mobile);
+  if (!name || !okNum) return { ok: false, say: "Before I finish, I need " + [!name && "your name", !okNum && (d ? "the full number to call you on, as the one I have doesn't look right" : "the best mobile number to call you on")].filter(Boolean).join(" and ") + "." };
   const t = s(b.topic || b.reason_type).toLowerCase(), topic = /cancel/.test(t) ? "cancel" : /hold|pause|freeze/.test(t) ? "hold" : /trial|book/.test(t) ? "trial" : /bill|pay|fee|price|cost/.test(t) ? "billing" : /class|time|timetable/.test(t) ? "class" : "other";
   const sc = school(b.school || b.location), details = s(b.details || b.notes || b.reason || b.message).slice(0, 600), students = s(b.students || b.child_name).slice(0, 120);
   const dup = await sql`select id from ama_os.callbacks where status = 'open' and right(regexp_replace(mobile, '\\D', '', 'g'), 9) = ${d.slice(-9)} and at > now() - interval '2 hours'`;
