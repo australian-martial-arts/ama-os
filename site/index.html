@@ -5402,7 +5402,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
         rb.onclick = function () { var nm = String(f.title || '').replace(/'s family$/, '').trim().split(/\s+/); window.AMA_OPEN_REC({ first: nm[0] || '', last: nm.slice(1).join(' '), phone: f.mobile || '', email: f.email || '', loc: f.school || '', cid: f.cid || '' }); };
         acts.appendChild(rb); }
       var inv = b.querySelector('.fx-inv'); if (inv && inv.parentNode !== ov) ov.insertBefore(inv, fv.__kids.nextSibling);
-      var fh = b.querySelector('.fx-holds'); if (fh && fh.parentNode !== ov) ov.insertBefore(fh, fv.__kids.nextSibling);
+      var fh = b.querySelector('.fx-holds'), nd = ov.querySelector('.fx-need'); if (fh && fh.previousElementSibling !== nd) ov.insertBefore(fh, nd ? nd.nextSibling : ov.firstChild); // 16 Dec 2026: straight under Needs attention
       [b.querySelector('.fx-mc'), b.querySelector('.fx-rec'), b.querySelector('.fx-ff'), b.querySelector('.fx-note')].forEach(function (x) { if (x && !ov.contains(x)) ov.appendChild(x); });
       var oldKids = card(/^Students$/); if (oldKids) oldKids.remove();
       fvMove(P('hist'), card(/Everything with this family/i)); fvMove(P('msg'), card(/texts and emails/i)); fvMove(P('msg'), b.querySelector('.fx-mail'));
