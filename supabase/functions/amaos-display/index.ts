@@ -131,7 +131,7 @@ async function feedFull(b: Row): Promise<Row> {
              select coalesce(jsonb_agg(jsonb_build_object('start', e.starts_on, 'end', e.ends_on, 'title', e.title, 'note', e.note) order by e.starts_on, e.ends_on nulls first, e.title), '[]'::jsonb)
                from ama_os.disp_events e where coalesce(e.ends_on, e.starts_on) >= two.td and greatest(date_trunc('month', e.starts_on)::date, two.m0) = q.mm)) order by q.mm), '[]'::jsonb)
              from two, lateral (select two.m0 mm union all select two.m1 where two.two) q) events,
-      (select jsonb_build_object('month', mt.month, 'theme', mt.theme) from ama_os.disp_months mt, d where mt.month = d.m0) month`)[0];
+      (select jsonb_build_object('month', mt.month, 'theme', mt.theme) from ama_os.disp_months mt, d where mt.month = d.m0) as "month"`)[0];
   const live: Row = { ...(await toolkitLive()), events: ev.events, month: ev.month };
   const changed = s(sl.changed), ver = changed && new Date(changed) > new Date(s(S.updated_at)) ? changed : S.updated_at;
   return { settings: { ...base, show_clock: S.show_clock, show_logo: S.show_logo, banner: s(S.banner).trim() || null, shuffle: S.shuffle },
@@ -153,7 +153,7 @@ async function checkin(b: Row) {
   const linkLoc = W.loc ? s((await sql`select slug from ama_os.disp_locations where slug = ${W.loc}`)[0]?.slug) || null : null;
   const det = (b.p_details && typeof b.p_details === "object" ? b.p_details : {}) as Row;
   await sql`insert into ama_os.disp_screens as t (screen_id, display, name, location, device_id, last_seen, started_at, loaded_at, showing, details, loads)
-    values (${W.screen}, ${s(S.display)}, ${W.dev ? s(W.dev.name) : null}, ${linkLoc}, ${W.dev ? Number(W.dev.id) : null}, now(), ${k || null}, ${loaded}, ${s(b.p_showing).slice(0, 200)}, ${sql.json(det as never)}, ${sql.json(loads as never)})
+    values (${W.screen}, ${s(S.display)}, ${W.dev ? s(W.dev.name) : null}, ${linkLoc}, ${W.dev ? s(W.dev.id) : null}, now(), ${k || null}, ${loaded}, ${s(b.p_showing).slice(0, 200)}, ${sql.json(det as never)}, ${sql.json(loads as never)})
     on conflict (screen_id) do update set display = excluded.display, name = coalesce(excluded.name, t.name), location = coalesce(t.location, excluded.location), device_id = coalesce(excluded.device_id, t.device_id),
       last_seen = now(), started_at = excluded.started_at, loaded_at = excluded.loaded_at, showing = excluded.showing, details = excluded.details, loads = excluded.loads`;
   await sql`delete from ama_os.disp_screens where last_seen < now() - interval '30 days'`;
