@@ -201,7 +201,9 @@ export async function bjjLayoutRun(n = 6) {
   const L = await sql`select key, data from ama_os.cache where key like 'bjjlay:%'`, have: Record<string, Row> = {}; for (const x of L) have[String(x.key).slice(7)] = x.data as Row;
   const todo: Row[] = [];
   for (const r of rows) { const d = have[r.programme + "|" + r.ord]; if (d && d.run && Date.now() - Number(d.run) < 9 * 60000) continue;
-    if (d && d.h && d.h === await sha(String(r.body))) continue; if (d && d.err && Date.now() - Number(d.at) < 10 * 60000) continue; todo.push(r); if (todo.length >= Math.min(8, n)) break; }
+    if (d && d.h && d.h === await sha(String(r.body))) continue; if (d && d.err && Date.now() - Number(d.at) < 10 * 60000) continue;
+    if (d && d.err === "too long" && (!d.bh || d.bh === await sha(String(r.body)))) continue; // 16 Dec 2026: too long fails the same way every time; not tried again until the text changes
+    todo.push(r); if (todo.length >= Math.min(8, n)) break; }
   for (const r of todo) await sql`insert into ama_os.cache (key, data, at) values (${"bjjlay:" + r.programme + "|" + r.ord}, ${sql.json({ h: "", run: Date.now() } as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`;
   const job = Promise.all(todo.map(layoutOne));
   const rt = (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime; if (rt) rt.waitUntil(job); else await job;

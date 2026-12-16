@@ -252,14 +252,16 @@ async function layoutOne(r: Row) {
     const t = await ai("claude-sonnet-5-5", LAYOUT_SYSTEM, "Programme: " + r.programme + " · " + r.kind + " · " + r.title + "\n\n" + r.body, 24000), m = t.match(/\{[\s\S]*\}/);
     const L = m ? JSON.parse(m[0]) as { pages?: unknown[] } : null; if (!L || !Array.isArray(L.pages) || !L.pages.length) throw new Error("no pages");
     await lput(k, { h, pages: L.pages });
-  } catch (e) { await lput(k, { h: "", err: String((e as Error).message ?? e).slice(0, 160), at: Date.now() }); }
+  } catch (e) { await lput(k, { h: "", bh: h, err: String((e as Error).message ?? e).slice(0, 160), at: Date.now() }); } // bh: which text failed
 }
 export async function bbcLayoutRun(n = 6) {
   const rows = await sql`select programme, kind, ord, title, body from ama_os.instr_course where source = ${SRC} order by programme, ord`;
   const L = await sql`select key, data from ama_os.cache where key like 'bbclay:%'`, have: Record<string, Row> = {}; for (const x of L) have[String(x.key).slice(7)] = x.data as Row;
   const todo: Row[] = [];
   for (const r of rows) { const d = have[r.programme + "|" + r.ord]; if (d && d.run && Date.now() - Number(d.run) < 9 * 60000) continue;
-    if (d && d.h && d.h === await sha(String(r.body))) continue; if (d && d.err && Date.now() - Number(d.at) < 10 * 60000) continue; todo.push(r); if (todo.length >= Math.min(8, n)) break; }
+    if (d && d.h && d.h === await sha(String(r.body))) continue; if (d && d.err && Date.now() - Number(d.at) < 10 * 60000) continue;
+    if (d && d.err === "too long" && (!d.bh || d.bh === await sha(String(r.body)))) continue; // 16 Dec 2026 (Tate, API credit): a piece too long to lay out fails the same way every time (each try paid for up to 24,000 tokens): not tried again until its text changes
+    todo.push(r); if (todo.length >= Math.min(8, n)) break; }
   for (const r of todo) await lput("bbclay:" + r.programme + "|" + r.ord, { h: "", run: Date.now() });
   await bg(Promise.all(todo.map(layoutOne)));
   return { ok: true, started: todo.length, laidOut: L.filter((x) => (x.data as Row).pages).length, written: rows.length };
