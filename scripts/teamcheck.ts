@@ -3,7 +3,7 @@
 import { sql } from "../supabase/functions/_shared/amaos.ts";
 import { teamApi, staffKey, isTeamMgmt } from "../supabase/functions/_shared/team.ts";
 import { incidentsApi } from "../supabase/functions/_shared/incidents.ts";
-const m = (await sql`select email, name, role from ama_os.staff where active and lower(name) like 'mark %' order by name limit 1`)[0];
+const m = (await sql`select email, name, role from ama_os.staff where email = 'mark.loughran@australianmartialarts.com.au'`)[0];
 if (!m) { console.log("TEAM no Mark"); Deno.exit(1); }
 const first = String(m.name).split(" ")[0].toLowerCase();
 const who = { key: staffKey(String(m.email)), name: String(m.name), first, guest: false, mgmt: isTeamMgmt(first, String(m.role)) };
