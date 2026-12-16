@@ -14,7 +14,7 @@ type Row = Record<string, unknown>;
 const TZ = "Australia/Sydney";
 const s = (v: unknown) => String(v ?? "").trim();
 const last9 = (v: unknown) => s(v).replace(/\D/g, "").slice(-9);
-export const APPROVERS = [{ name: "Mark" }, { name: "Sarah" }]; // hub HOLD.approvers (by name; no phone numbers in the code)
+export const APPROVERS = [{ name: "Mark" }, { name: "Sarah" }, { name: "Tate" }]; // 16 Dec 2026: Tate added (asked by Tate) // hub HOLD.approvers (by name; no phone numbers in the code)
 export const SIGN_PAGE = "https://ama-os.train-ama.com/sign/";
 const CARE = { hour: 10, backDays: 5, midMinDays: 28 }; // hub HOLDCARE
 const TERMS = "Medical freeze (Membership terms v2026.2): if a student cannot train because of an injury or illness, payments can be paused for up to 6 weeks with a medical certificate. Billing restarts on the resume date and the membership is not extended. There is no fee for a freeze.";
@@ -299,7 +299,7 @@ async function newId(all: Row[]) { const used = new Set(all.map((r) => s(r["Requ
 
 /** hub hubHoldAction_ approve/decline and apprHold_: Mark or Sarah decide a hold waiting for approval (optionally with new dates). */
 export async function holdDecide(me: { name: string; first: string }, b: Row) {
-  const ap = isApprover(me.first); if (!ap) return { ok: false, error: "Only Mark or Sarah can approve or decline a hold." };
+  const ap = isApprover(me.first); if (!ap) return { ok: false, error: "Only Mark, Sarah or Tate can approve or decline a hold." };
   const id = s(b.id), all = await rows(), v = all.find((r) => s(r["Request ID"]) === id); if (!v) return { ok: false, error: "Not found" };
   if (!/awaiting/i.test(s(v["Status"]))) return { ok: false, error: "This hold has already been decided." };
   const yes = !(b.yes === false || b.yes === "no" || b.act === "decline");
