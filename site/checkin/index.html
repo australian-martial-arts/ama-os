@@ -683,7 +683,7 @@
         toast('FreeKiosk said yes' + v + '. Its PIN screen should open now. If it doesn\u2019t, press Volume Up 5 times quickly.'); }
       catch (e) {
         fkOpen = 'error: ' + e.message;
-        if (/key is wrong/.test(e.message)) toast('FreeKiosk said the API key is wrong. Check it in AMA OS, Check-in tablets.');
+        if (/key is wrong/.test(e.message)) toast('FreeKiosk turned down the API key' + (fk && fk.key2 ? ' and the backup key' : '') + '. Check them in AMA OS, Check-in tablets.');
         else if (/replied 404/.test(e.message)) toast('This FreeKiosk' + v + ' is too old to open its settings from here. Press Volume Up 5 times quickly (or tap the bottom-right corner 5 times), then update FreeKiosk from the Play Store.');
         else toast('FreeKiosk didn\u2019t open its settings (' + e.message + ')' + v + '. Press Volume Up 5 times quickly, or tap the bottom-right corner 5 times.');
       } finally { x.disabled = false; fkAt = 0; }
@@ -796,14 +796,23 @@
      battery and the device's name (from FreeKiosk's REST API on the tablet itself) and picks up a command sent from Check-in tablets:
      reload this page, show the tablet's name, or close the screensaver. FreeKiosk is only asked inside an Android app (so a
      computer's browser never asks about local network access); ?fk=1 / ?fk=0 on the link turns that on or off for this device. */
-  const APPV = '20261216b';
+  const APPV = '20261216c';
   const fkQ = new URLSearchParams(location.search).get('fk'); if (fkQ === '1' || fkQ === '0') localStorage.setItem('amaCkFk', fkQ);
   const fkHere = () => localStorage.getItem('amaCkFk') === '1' || (localStorage.getItem('amaCkFk') !== '0' && /; wv\)|FreeKiosk/i.test(navigator.userAgent || ''));
-  let fk = null, fkName = '', fkLast = null, fkAt = 0;
-  function fkSet(x) { if (!x) return; if (!fk || fk.key !== x.key || fk.port !== x.port) { fk = x; if (fkLast && !fkLast.fk) fkAt = 0; } }   // new port or key: ask FreeKiosk again now
+  let fk = null, fkName = '', fkLast = null, fkAt = 0, fkUse = 0;   // fkUse: 1 when the backup key is the one FreeKiosk takes
+  function fkSet(x) { if (!x) return; if (!fk || fk.key !== x.key || fk.key2 !== x.key2 || fk.port !== x.port) { fkUse = 0; fk = x; if (fkLast && !fkLast.fk) fkAt = 0; } }   // new port or key: ask FreeKiosk again now
   const fkUrl = (p) => 'http://127.0.0.1:' + ((fk && fk.port) || 8080) + p;
-  async function fkFetch(p, post) {
-    const h = {}; if (fk && fk.key) h['X-Api-Key'] = fk.key; if (post) h['Content-Type'] = 'application/json';
+  async function fkFetch(p, post) {   // 16 Dec 2026 (Tate): if FreeKiosk turns the key down, try the backup key (and keep using whichever works)
+    const keys = fk ? [fk.key, fk.key2].filter(Boolean) : []; if (fkUse && keys.length > 1) keys.reverse();
+    let last = null;
+    for (let i = 0; i < Math.max(1, keys.length); i++) {
+      try { const t = await fkOnce(p, post, keys[i]); if (keys.length > 1 && fk) fkUse = keys[i] === fk.key2 ? 1 : 0; return t; }
+      catch (e) { last = e; if (!/key is wrong/.test(e.message)) throw e; }
+    }
+    throw last;
+  }
+  async function fkOnce(p, post, key) {
+    const h = {}; if (key) h['X-Api-Key'] = key; if (post) h['Content-Type'] = 'application/json';
     const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 4000);
     try { const r = await fetch(fkUrl(p), { method: post ? 'POST' : 'GET', mode: 'cors', headers: h, body: post ? '{}' : undefined, signal: ac.signal });
       if (!r.ok) throw new Error(r.status === 401 || r.status === 403 ? 'FreeKiosk said the API key is wrong' : 'FreeKiosk replied ' + r.status); return await r.text();

@@ -172,7 +172,7 @@ async function retire(old: unknown, by: string) {
   await sql`update ama_os.checkin_devices set revoked_at = now(), revoked_by = ${by} where token_hash = ${await sha256(t)} and revoked_at is null`;
 }
 // 15 Dec 2026: FreeKiosk's REST API on each tablet (http://127.0.0.1:port, X-Api-Key), the same port and key as the Toolkit's TV Settings
-function fkOf(x: unknown) { const k = (x && typeof x === "object" ? x : {}) as Row; return { port: between(k.port, 1, 65535, 8080), key: s(k.key).slice(0, 200) }; }
+function fkOf(x: unknown) { const k = (x && typeof x === "object" ? x : {}) as Row; return { port: between(k.port, 1, 65535, 8080), key: s(k.key).slice(0, 200), key2: s(k.key2).slice(0, 200) }; }   // key2 (16 Dec 2026, Tate): a backup key, tried when FreeKiosk turns the first one down
 async function settingsOf(school: string) {
   // one staff PIN for every school (kept on the row for school '*'); EFC booking is still switched on school by school
   const r = await sql`select school, efc_on, staff_pin_hash, rules, kiosk from ama_os.checkin_settings where school in (${school}, '*')`, all = r.find((x) => x.school === "*");
@@ -497,7 +497,7 @@ Deno.serve(async (req) => {
       const writable = Object.fromEntries(await Promise.all(SCHOOLS.map(async (x) => [x, await efcCanWrite(x)])));
       const all = sets.find((x) => x.school === "*");
       const fk = fkOf(all?.kiosk);
-      return json({ ok: true, schools: SCHOOLS, devices, fk: { port: fk.port, keySet: !!fk.key }, settings: sets.map((x) => ({ ...x, rules: undefined, kiosk: undefined })), counts, recent, leads, writable, canEfc: can(me, "admin"), rules: cleanRules(all?.rules), defaults: RULES_DEF });
+      return json({ ok: true, schools: SCHOOLS, devices, fk: { port: fk.port, keySet: !!fk.key, key2Set: !!fk.key2 }, settings: sets.map((x) => ({ ...x, rules: undefined, kiosk: undefined })), counts, recent, leads, writable, canEfc: can(me, "admin"), rules: cleanRules(all?.rules), defaults: RULES_DEF });
     }
     // 13 Dec 2026 (Tate): setting tablets up needs "Set up check-in tablets" (ckboss); seeing them, leads and taking out a sign-in only the screen
     if (["code", "revoke", "rename", "pin", "rules", "qrlink", "ckcmd", "fkset"].includes(act) && !can(me, "ckboss")) return json({ ok: false, error: "Setting up check-in tablets isn't switched on for you. Ask Mark (Staff access: Set up check-in tablets)." }, 403);
@@ -526,11 +526,12 @@ Deno.serve(async (req) => {
     }
     if (act === "fkset") { // FreeKiosk REST API port and key (a blank key keeps the one saved; clear: true removes it)
       const was = fkOf((await sql`select kiosk from ama_os.checkin_settings where school = '*'`)[0]?.kiosk);
-      const key = b.clear ? "" : s(b.key).trim() || was.key, fk = { port: between(b.port, 1, 65535, 8080), key: key.slice(0, 200) };
+      const key = b.clear ? "" : s(b.key).trim() || was.key, key2 = b.clear || b.clear2 ? "" : s(b.key2).trim() || was.key2;
+      const fk = { port: between(b.port, 1, 65535, 8080), key: key.slice(0, 200), key2: key2.slice(0, 200) };
       await sql`insert into ama_os.checkin_settings (school, kiosk, updated_by, updated_at) values ('*', ${sql.json(fk as never)}, ${me.name}, now())
         on conflict (school) do update set kiosk = excluded.kiosk, updated_by = excluded.updated_by, updated_at = now()`;
-      await audit("check-in FreeKiosk settings saved", { port: fk.port, key: fk.key ? "set" : "none" });
-      return json({ ok: true, fk: { port: fk.port, keySet: !!fk.key } });
+      await audit("check-in FreeKiosk settings saved", { port: fk.port, key: fk.key ? "set" : "none", backup: fk.key2 ? "set" : "none" });
+      return json({ ok: true, fk: { port: fk.port, keySet: !!fk.key, key2Set: !!fk.key2 } });
     }
     if (act === "rename") {
       const r = await sql`update ama_os.checkin_devices set name = ${s(b.name).trim().slice(0, 40)} where id = ${s(b.id)} and revoked_at is null returning id`;
