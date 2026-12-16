@@ -102,7 +102,7 @@
     '@container (max-width:640px){.tx,.tx.sideon,.tx.noside{grid-template-columns:1fr;height:calc(100vh - 100px)}.tx.op .tx-lc{display:none}.tx:not(.op) .tx-th{display:none}.tx-bk{display:inline-flex}.tx-b{max-width:84%}.tx-hd .hide-s{display:none}.tx.drawer .tx-side{width:100%}}';
     document.head.appendChild(st); }
 
-  function boxes() { return BOXES.filter(function (b) { return (b[0] !== 'staff' && b[0] !== 'calls') || /^(mark|tate)$/.test(me()); }); }
+  function boxes() { return BOXES.filter(function (b) { return b[0] !== 'staff' || /^(mark|tate)$/.test(me()); }); }
   // 16 Dec 2026 (Tate): calls from GHL. A call row opens its conversation; the family card and calling back in GHL are on the conversation.
   function callTxt(c) { var miss = c.dir === 'in' && (!c.duration || /no-answer|missed|busy|cancel|voicemail|fail/.test(c.status || '')), live = /ringing|in-progress|initiated|queued|answered/.test(c.status || '') && !c.duration && Date.now() - new Date(c.at).getTime() < 5 * 60000;
     var len = c.duration ? (c.duration >= 60 ? Math.round(c.duration / 60) + ' min' : c.duration + ' sec') : '';
@@ -167,7 +167,7 @@
     var mine = t.handler && first(t.handler).toLowerCase() === me();
     var hd = '<div class="tx-hd"><button type="button" class="tx-ib icon tx-bk" id="txBack" aria-label="Back">' + IC.back + '</button>' + av(t.name || t.phone, 36) +
       '<div class="who"><div class="nm">' + esc(t.name || phone(t.phone)) + '</div><div class="ph">' + esc([phone(t.phone)].concat(socs(t).map(function (c) { return CH[c]; })).filter(Boolean).join(' · ')) + (t.handler ? ' · ' + esc(first(t.handler)) + ' has it' : '') + '</div></div><div class="acts">' +
-      (/^(mark|tate)$/.test(me()) ? (S.fam[t.id] && window.AMAOS_OPEN_FAMILY ? '<button type="button" class="tx-ib" id="txFam2">Family card</button>' : '') +
+      (true ? (S.fam[t.id] && window.AMAOS_OPEN_FAMILY ? '<button type="button" class="tx-ib" id="txFam2">Family card</button>' : '') +
         '<a class="tx-ib" href="' + ghlCall(t.id) + '" target="_blank" rel="noopener" title="Opens this conversation in GHL: press the phone icon there to call">' + IC.calls + ' Call in GHL</a>' : '') +
       '<button type="button" class="tx-ib hide-s" data-op="unread" title="Mark as unread (u)">Mark unread</button>' +
       '<button type="button" class="tx-ib hide-s" data-op="' + (mine ? 'drop' : 'take') + '">' + (mine ? 'Let go' : 'Assign to me') + '</button>' +
@@ -255,7 +255,7 @@
     if (op === 'unread') { API({ op: 'unread', id: id }).then(function () { refresh(); }); S.open = null; S.th = null; draw(); return; }
     API({ op: op, id: id }).then(function () { refresh(); }); }
   function counts() { API({ op: 'list', box: S.box === 'calls' ? 'open' : S.box, q: S.q, limit: 1 }).then(function (j) { if (j && j.ok) { S.counts = j.counts || {}; S.sync = j.sync || {}; S.canSend = !!j.canSend; draw(); } });
-    if (/^(mark|tate)$/.test(me()) && S.box !== 'calls') API({ op: 'calls', limit: 1 }).then(function (j) { if (j && j.ok) { S.callMissed = (j.counts || {}).missed || 0; draw(); } }); }
+    if (S.box !== 'calls') API({ op: 'calls', limit: 1 }).then(function (j) { if (j && j.ok) { S.callMissed = (j.counts || {}).missed || 0; draw(); } }); }
   function loadCalls(more) {
     return API({ op: 'calls', offset: more ? S.rows.length : 0, limit: 60 }).then(function (j) { S.busy = false; if (!j || !j.ok) { S.rows = []; draw(); return; }
       var rows = (j.rows || []).map(function (c) { return Object.assign({}, c, { call_id: c.id, id: c.conv_id }); });
@@ -276,7 +276,7 @@
     S.th = S.tc[id] ? Object.assign({}, S.tc[id], { thread: Object.assign({}, S.tc[id].thread, row ? { status: row.status, handler: row.handler } : {}) }) : row ? { stub: true, thread: row, msgs: [], notes: [] } : null; draw();
     API({ op: 'thread', id: id, peek: !!peek }).then(function (j) { if (j && j.ok) S.tc[id] = j; if (S.open !== id) return; S.th = j && j.ok ? j : (S.th && !S.th.stub ? S.th : { thread: { id: id, name: 'Could not load' }, msgs: [] }); S.canSend = !!(j && j.canSend);
       if (!peek) S.rows.forEach(function (r) { if (r.id === id) r.unread = false; }); draw(); if (!peek) counts(); });
-    if (S.fam[id] === undefined) API({ op: 'family', id: id }).then(function (j) { S.fam[id] = j && j.ok ? j.family : null; if (S.open === id) { if (S.fam[id] && /^(mark|tate)$/.test(me())) { draw(); return; } var sd = S.el.querySelector('#txSide'); if (sd) { sd.innerHTML = side(); wire(); } } });
+    if (S.fam[id] === undefined) API({ op: 'family', id: id }).then(function (j) { S.fam[id] = j && j.ok ? j.family : null; if (S.open === id) { if (S.fam[id]) { draw(); return; } var sd = S.el.querySelector('#txSide'); if (sd) { sd.innerHTML = side(); wire(); } } });
   }
   function refresh() { var id = S.open; if (S.box === 'calls' && !S.q) { return Promise.all([loadCalls(), id ? API({ op: 'thread', id: id }) : null]).then(function (r) { if (id && r[1] && r[1].ok) { S.tc[id] = r[1]; if (S.open === id) S.th = r[1]; draw(); } }); }
     return Promise.all([API({ op: 'list', box: S.box, q: S.q, limit: Math.max(50, S.rows.length) }), id ? API({ op: 'thread', id: id }) : null]).then(function (r) {

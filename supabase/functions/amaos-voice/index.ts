@@ -109,6 +109,20 @@ async function book(b: Row) {
   return { ok: true, booked: true, ...plan, say: "Booked: " + plan.kids + ", " + cal.cls + " at " + sc + " on " + hit.when + ". A text with the details is on its way." };
 }
 
+/** 16 Dec 2026 (Tate): every callback the receptionist promises goes on My Day ("Calls to return") until someone calls or texts them back.
+ *  Always on (test mode or not): it only tells the team; nothing is sent to the family. */
+async function callback(b: Row) {
+  const name = s(b.name || b.caller_name || [b.parent_first_name || b.first_name, b.parent_last_name || b.last_name].filter(Boolean).join(" ")).slice(0, 80);
+  const mobile = s(b.mobile || b.phone).slice(0, 30), d = mobile.replace(/\D/g, "");
+  if (!name || d.length < 9) return { ok: false, say: "Before I finish, I need " + [!name && "your name", d.length < 9 && "the best mobile number to call you on"].filter(Boolean).join(" and ") + "." };
+  const t = s(b.topic || b.reason_type).toLowerCase(), topic = /cancel/.test(t) ? "cancel" : /hold|pause|freeze/.test(t) ? "hold" : /trial|book/.test(t) ? "trial" : /bill|pay|fee|price|cost/.test(t) ? "billing" : /class|time|timetable/.test(t) ? "class" : "other";
+  const sc = school(b.school || b.location), details = s(b.details || b.notes || b.reason || b.message).slice(0, 600), students = s(b.students || b.child_name).slice(0, 120);
+  const dup = await sql`select id from ama_os.callbacks where status = 'open' and right(regexp_replace(mobile, '\\D', '', 'g'), 9) = ${d.slice(-9)} and at > now() - interval '2 hours'`;
+  if (dup.length) await sql`update ama_os.callbacks set details = trim(both ' ' from coalesce(details, '') || ' | ' || ${details}), topic = case when topic = 'other' then ${topic} else topic end where id = ${dup[0].id}`;
+  else await sql`insert into ama_os.callbacks (name, mobile, school, topic, students, details) values (${name}, ${mobile}, ${sc}, ${topic}, ${students}, ${details})`;
+  return { ok: true, saved: true, say: "Done. A team member will call " + name.split(" ")[0] + " back on " + mobile + "." };
+}
+
 Deno.serve(async (req) => {
   if (req.method !== "POST" && req.method !== "GET") return json({ ok: false }, 405);
   const url = new URL(req.url);
@@ -120,8 +134,8 @@ Deno.serve(async (req) => {
   const act = s(url.searchParams.get("act") ?? b.act).toLowerCase();
   let out: Row;
   try {
-    out = act === "classes" ? await classes(b) : act === "times" ? await times(b) : act === "book" ? await book(b)
-      : { ok: false, say: "Unknown action (classes, times or book)." };
+    out = act === "classes" ? await classes(b) : act === "times" ? await times(b) : act === "book" ? await book(b) : act === "callback" ? await callback(b)
+      : { ok: false, say: "Unknown action (classes, times, book or callback)." };
   } catch (e) { console.log("amaos-voice " + act + ": " + String((e as Error)?.message ?? e)); out = { ok: false, say: "Something went wrong on our side. A team member will call back." }; }
   const keep = { ...b }; delete keep.key;
   try { await sql`insert into ama_os.voice_calls (act, input, result, booked) values (${act}, ${sql.json(keep as never)}, ${sql.json(out as never)}, ${!!out.booked})`; } catch (e) { console.log("voice_calls: " + e); }
