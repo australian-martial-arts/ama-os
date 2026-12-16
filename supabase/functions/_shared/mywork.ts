@@ -24,10 +24,10 @@ const BBCF_WHO = ["mark", "sarah", "busra", "bianca", "mady", "tate", "dilek", "
 const PARTY_OWNERS = ["busra", "mark"];
 const STOCK_LOCS = ["Marrickville", "Sydenham"];
 const MYQ = {
-  areaOf: { reply: "Sales", confirm: "Sales", call24: "Sales", follow: "Sales", close: "Sales", recnow: "Sales", newmem: "Front desk", absreply: "Front desk", absent: "Front desk", ref: "Referrals", winback: "Cancellations", hold: "Holds" } as Record<string, string>,
+  areaOf: { callback: "Front desk", reply: "Sales", confirm: "Sales", call24: "Sales", follow: "Sales", close: "Sales", recnow: "Sales", newmem: "Front desk", absreply: "Front desk", absent: "Front desk", ref: "Referrals", winback: "Cancellations", hold: "Holds" } as Record<string, string>,
   skip: ["req", "cx", "__desk"],
   // 15 Dec 2026: where Open goes for a list with no page of its own (it used to fall back to My Day itself, so Open just reloaded My Day)
-  href: { confirm: "#today", call24: "#today", reply: "#followup", follow: "#followup", close: "#close", recnow: "#check", newmem: "#newmem", absreply: "#absent", absent: "#absent", ref: "#referrals", winback: "#cancels", hold: "#holdlist" } as Record<string, string>,
+  href: { callback: "#texts", confirm: "#today", call24: "#today", reply: "#followup", follow: "#followup", close: "#close", recnow: "#check", newmem: "#newmem", absreply: "#absent", absent: "#absent", ref: "#referrals", winback: "#cancels", hold: "#holdlist" } as Record<string, string>,
   verb: { reply: "Reply", confirm: "Confirm", call24: "Confirm", follow: "Call", close: "Call", recnow: "Check", newmem: "Call", absreply: "Reply", absent: "Call", ref: "Call", winback: "Call", hold: "Open" } as Record<string, string>,
 };
 

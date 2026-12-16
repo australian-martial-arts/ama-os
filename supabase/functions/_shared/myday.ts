@@ -97,6 +97,7 @@ const kids = (a: unknown) => typeof a === "string" ? a.trim() : ((a as unknown[]
 function cards(k: string, items: Row[]) {
   return items.slice(0, 80).map((x) => {
     switch (k) {
+      case "callback": return { n: s(x.name), s: s(x.school), p: e164(x.mobile), d: (({ cancel: "Wants to cancel", hold: "Wants to pause (hold)", trial: "About a trial", billing: "Billing question", class: "About classes" } as Record<string, string>)[s(x.topic)] || "Asked for a call back") + (x.students ? " for " + s(x.students) : "") + (x.details ? ": " + s(x.details).slice(0, 160) : "") + " · " + s(x.when), f: s(x.name) };
       case "confirm": return { n: s(x.who), s: s(x.loc), d: "Trial " + s(x.day) + " " + s(x.time) + " · " + s(x.cls), f: s(x.who), t: { id: x.id, cid: x.cid, who: x.who, cls: x.cls, loc: x.loc, when: s(x.day) + " " + s(x.time) } };
       case "call24": return { n: s(x.who), s: s(x.loc), d: "Trial " + s(x.when) + " · " + s(x.cls) + (x.tried ? " · " + s(x.tried) : ""), f: s(x.who), t: x };
       case "reply": return { n: s(x.name), p: ph(x.phone), d: "Enquired " + s(x.at) + (x.channel ? " · " + s(x.channel) : "") + " · waiting " + s(x.waited), f: s(x.name), w: parseFloat(s(x.waited)) || 0 };
@@ -116,6 +117,20 @@ function cards(k: string, items: Row[]) {
 export type Parts = { ok?: boolean; error?: string; name?: string; info?: Row; groups?: Row[]; roster?: string[][]; acts?: Record<string, string[][]>; spam?: string[]; gradeCan?: boolean; promo?: Row | null; promobook?: Row | null; builtAt?: number };
 
 /** The queues, in the hub's order. */
+/** 16 Dec 2026: open callbacks; closes the ones already returned (an answered outgoing call, or a text a person sent, after the request). */
+export async function callbacksOpen() {
+  await sql`update ama_os.callbacks b set status = 'done', done_at = now(), done_how = x.how from (
+      select b2.id, case when exists (select 1 from ama_os.calls c join ama_os.sms_threads t on t.id = c.conv_id where right(regexp_replace(t.phone, '\\D', '', 'g'), 9) = right(regexp_replace(b2.mobile, '\\D', '', 'g'), 9)
+        and c.dir = 'out' and c.at > b2.at and c.status = 'completed' and c.duration >= 20) then 'called back'
+      when exists (select 1 from ama_os.calls c join ama_os.sms_threads t on t.id = c.conv_id where right(regexp_replace(t.phone, '\\D', '', 'g'), 9) = right(regexp_replace(b2.mobile, '\\D', '', 'g'), 9)
+        and c.dir = 'in' and c.at > b2.at + interval '2 minutes' and c.status = 'completed' and c.duration >= 20) then 'they called again and were answered'
+      when exists (select 1 from ama_os.sms_messages m join ama_os.sms_threads t on t.id = m.conv_id where right(regexp_replace(t.phone, '\\D', '', 'g'), 9) = right(regexp_replace(b2.mobile, '\\D', '', 'g'), 9)
+        and m.dir = 'out' and not m.auto and m.at > b2.at) then 'texted' end as how
+      from ama_os.callbacks b2 where b2.status = 'open') x where b.id = x.id and x.how is not null`;
+  const r = await sql`select id, at, name, mobile, school, topic, students, details from ama_os.callbacks where status = 'open' and at > now() - interval '14 days' order by at`;
+  const when = (d: Date) => AU({ timeZone: "Australia/Sydney", weekday: "short", hour: "numeric", minute: "2-digit", hour12: true }).format(d).replace(",", "");
+  return r.map((x) => ({ ...x, when: "asked " + when(new Date(x.at as string)) })) as Row[];
+}
 export async function mydayQueues(parts: Parts, mk: (x: string) => void = () => {}) {
   const S = { name: "My day", first: "my" }, noHub = async () => ({ ok: false }) as Row;
   const timing: Record<string, number> = {};
@@ -161,6 +176,11 @@ export async function mydayQueues(parts: Parts, mk: (x: string) => void = () => 
   const items = (r: Row | null, key = "items") => ((r?.[key] ?? []) as Row[]);
   const hub = (k: string) => { const g = hubG.get(k); if (g) q.push(g); };
   add("reply", "New enquiries waiting for a reply", "#followup", items(rep), "Reply within 15 minutes. The longer they wait, the less likely they book.", (x) => x.name);
+  { // 16 Dec 2026 (Tate): callbacks the AI receptionist promised. Each one clears itself once someone calls the family back (an answered
+    // call in GHL) or texts them (a text sent by a person, from GHL or AMA OS) after the request.
+    const cb = await callbacksOpen().catch(() => [] as Row[]);
+    add("callback", "Calls to return (from the AI receptionist)", "#texts", cb, "The receptionist told them a team member would call back. Call them from GHL; it comes off this list once you've spoken (or texted them).", (x) => s(x.name) + " " + s(x.mobile) + " (" + (({ cancel: "wants to cancel", hold: "wants a hold", trial: "trial", billing: "billing", class: "classes" } as Record<string, string>)[s(x.topic)] || "call back") + (x.details ? ": " + s(x.details).slice(0, 80) : "") + ")");
+  }
   hub("recnow"); hub("winback");
   { const cl = await safe("confirm", () => confirmLists()); // 8 Dec 2026: online bookings to confirm + tomorrow's 24-hour calls, built by AMA OS
     if (cl && cl.ok) {
