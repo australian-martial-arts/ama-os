@@ -182,7 +182,7 @@ export async function trialBook(who: { name: string }, b: Row, q: Queue) {
     ["Good to know", ff.know], ["Recommended membership", [ff.mem1, ff.mem2].filter(Boolean).join(" + ")], ["Promotion", ff.promo]] as [string, string][]).filter((x) => x[1]).map((x) => x[0] + ": " + x[1]).join("\n");
   const cf: Row[] = [{ id: F.student_1, field_value: kid1 }, { id: STUDENT_COUNT, field_value: String(studs.length) }];
   if (kid2) cf.push({ id: F.student_2, field_value: kid2 }); if (why) cf.push({ id: F.trial_why, field_value: why }); if (whyCat) cf.push({ id: F.trial_why_category, field_value: whyCat });
-  const body: Row = { locationId: LOCATION, firstName: first, lastName: last, phone, customFields: cf, source: "Hub - staff booking" }; if (email) body.email = email;
+  const body: Row = { locationId: LOCATION, firstName: first, lastName: last, phone, customFields: cf, source: t(b.source, 40) || "Hub - staff booking" }; if (email) body.email = email;
   const up = await ghlSend("POST", "/contacts/upsert", body);
   if (up.code < 200 || up.code >= 300) return { ok: false, error: "GHL would not save the contact (" + up.code + "): " + up.body.slice(0, 160) };
   let cid = ""; try { cid = s((JSON.parse(up.body).contact || {}).id); } catch { /* none */ }
