@@ -1,17 +1,20 @@
 // 16 Dec 2026 (Mark: "there are duplicates appearing in the holds in the OS. please check holds and cancels for duplicates and fix it").
-// Read-only: counts and record ids only (no names or numbers).
+// Read-only: finds hold and cancel requests logged more than once for the same family and shows how each pair differs
+// (ids, status, dates, who logged it, which fields differ). No names or numbers are printed.
 import { sql } from "../supabase/functions/_shared/amaos.ts";
-for (const [t, src, d1] of [["holds", "Holds", "freeze_starts"], ["cancellations", "Cancellations", "last_class"]] as const) {
-  const all = await sql`select count(*)::int n, count(*) filter (where id like 'hub-row:%')::int rowkeys, count(*) filter (where source = 'hub')::int hub, count(*) filter (where source <> 'hub')::int own from ama_os.${sql(t)}`;
-  console.log("DUP " + t + " " + JSON.stringify(all[0]));
-  const mir = await sql`select count(*)::int n, count(distinct nullif(data->>'Request ID',''))::int ids, count(*) filter (where coalesce(data->>'Request ID','') = '')::int noid from ama_os.mirror where source = ${src}`;
-  console.log("DUP " + t + " mirror " + JSON.stringify(mir[0]));
-  const stale = await sql`select h.id, h.source, h.status from ama_os.${sql(t)} h where h.source = 'hub' and not exists (select 1 from ama_os.mirror m where m.source = ${src} and coalesce(nullif(m.data->>'Request ID',''), 'hub-row:' || m.key) = h.id)`;
-  console.log("DUP " + t + " not on the hub sheet any more: " + stale.length + " " + JSON.stringify(stale.slice(0, 40).map((x) => x.id + "/" + x.source + "/" + x.status)));
-  const groups = await sql`select mobile9, ${sql(d1)}::text d, array_agg(id || '/' || source || '/' || coalesce(status,'') order by id) ids from ama_os.${sql(t)} where coalesce(mobile9,'') <> '' group by mobile9, ${sql(d1)} having count(*) > 1`;
-  console.log("DUP " + t + " same family and date: " + groups.length);
-  for (const g of groups.slice(0, 40)) console.log("DUP   " + t + " " + g.d + " " + JSON.stringify(g.ids));
-  const mg = await sql`select data->>'Request ID' rid, count(*)::int n, array_agg(key) keys from ama_os.mirror where source = ${src} and coalesce(data->>'Request ID','') <> '' group by 1 having count(*) > 1`;
-  console.log("DUP " + t + " same Request ID on several hub rows: " + mg.length + " " + JSON.stringify(mg.slice(0, 20)));
+const s = (v: unknown) => String(v ?? "").trim();
+for (const [t, a, b] of [["holds", "Freeze starts", "Freeze ends"], ["cancellations", "Last class", "Notice ends"]] as const) {
+  const rows = await sql`select id, data from ama_os.${sql(t)}`;
+  const fam = new Map<string, Record<string, unknown>[]>();
+  for (const r of rows) { const d = r.data as Record<string, unknown>; const st = s(d.Status);
+    if (/declin|withdrawn|test|^saved/i.test(st)) continue;
+    const k = s(d["Account holder"]).toLowerCase() + "|" + s(d.Mobile).replace(/\D/g, "").slice(-9); (fam.get(k) ?? fam.set(k, []).get(k)!).push({ id: r.id, ...d }); }
+  let n = 0;
+  for (const list of fam.values()) { if (list.length < 2) continue; n++;
+    const keys = [...new Set(list.flatMap((x) => Object.keys(x)))].filter((k) => k !== "id");
+    const diff = keys.filter((k) => new Set(list.map((x) => s(x[k]))).size > 1);
+    console.log("DUP " + t + " " + list.map((x) => s(x.id) + " [" + s(x.Status) + "] logged " + s(x["Logged at"]).slice(0, 16) + " by " + s(x["Taken by"]).split(" ")[0] + " " + a + " " + s(x[a]).slice(0, 10) + " " + b + " " + s(x[b]).slice(0, 10) + " students-same=" + (s(x.Students) === s(list[0].Students))).join("  ||  ") + "  differ: " + diff.join(", "));
+  }
+  console.log("DUP " + t + " families with more than one open request: " + n);
 }
 Deno.exit(0);
