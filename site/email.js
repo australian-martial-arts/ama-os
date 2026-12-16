@@ -102,7 +102,7 @@
     '.sx-h{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--g-ink);margin:0 0 10px}.sx-h svg{width:18px;height:18px;color:var(--g-ink3)}' +
     '.sx-top{display:flex;align-items:center;gap:12px}.sx-top .gm-av{margin:0;width:44px;height:44px;flex:none}.sx-id{min-width:0;display:flex;flex-direction:column}.sx-id b{font-size:16px;font-weight:600;color:var(--g-ink)}.sx-id span{font-size:12.5px;color:var(--g-ink3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
     '.sx-meta{display:flex;flex-wrap:wrap;gap:6px 16px;margin:12px 0 0;font-size:13px;color:var(--g-ink2)}.sx-meta a,.sx-meta span{display:inline-flex;align-items:center;gap:6px;color:inherit;text-decoration:none}.sx-meta a:hover{color:var(--g-blue)}.sx-meta svg{width:16px;height:16px;color:var(--g-ink3)}' +
-    '.sx-acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}.sx-col{display:flex;flex-direction:column;gap:6px;margin-top:12px}.sx-col:empty{display:none}.sx-col .sx-b{justify-content:center;height:36px;border-radius:18px}' +
+    '.sx-give{margin-top:10px}.sx-give label{display:flex;align-items:center;gap:8px;font-size:13px;color:#5f6368}.sx-give select{flex:1;min-width:0;padding:7px 8px;border:1px solid #dadce0;border-radius:8px;font:inherit;color:#202124;background:#fff}'+'.sx-acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}.sx-col{display:flex;flex-direction:column;gap:6px;margin-top:12px}.sx-col:empty{display:none}.sx-col .sx-b{justify-content:center;height:36px;border-radius:18px}' +
     '.sx-b{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:8px;border:1px solid var(--g-line);background:var(--g-pan);color:var(--g-ink2)!important;font-size:13px!important;font-weight:500!important;cursor:pointer}.sx-b:hover{background:var(--g-hov)}.sx-b svg{width:16px;height:16px}.sx-b:disabled{opacity:.6}' +
     '.sx-b.pri{background:var(--g-blue);border-color:var(--g-blue);color:var(--g-bluet)!important}.sx-b.pri:hover{filter:brightness(1.08);background:var(--g-blue)}' +
     '.sx-sub{font-size:11.5px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--g-ink3);margin:16px 0 6px}.sx-sub span{text-transform:none;letter-spacing:0;font-weight:400}' +
@@ -130,7 +130,8 @@
       it('tag', 'inbox', IC.tray, 'Whole inbox', C.unread > 0 ? C.unread : '', 'Everything in the inbox. The number is how many are unread.', true) +
       it('box', 'starred', IC.star, 'Starred') +
       it('tag', 'waiting', IC.clock, 'Waiting for a reply', C.waiting || '', 'The last message is theirs', true) +
-      it('tag', 'mine', IC.user, 'I’m handling', C.mine || '') +
+      it('tag', 'mine', IC.user, 'My inbox', C.mine || '', 'Emails given to you (or you took) that are still open', true) +
+      it('tag', 'team', IC.inbox, 'Team inbox', C.team || '', 'Emails from families not given to anyone yet. The number is how many are unread.', true) +
       it('box', 'sent', IC.send, 'Sent') +
       it('tag', 'drafts', IC.file, 'Drafts', C.drafts || '', '', true) +
       it('box', 'unread', IC.mail, 'Unread', C.unread > 0 ? C.unread : '', '', true) +
@@ -367,6 +368,8 @@
       wb = '<div class="sx-st">' + (hn ? avatar(hn) : '<span class="gm-av sx-nob">' + IC.user + '</span>') + '<div>' + (W.status === 'done' ? '<b>Done</b><small>by ' + esc(first(W.doneBy)) + (W.doneAt ? ', ' + longWhen(W.doneAt) : '') + '</small>' : W.handler ? '<b>' + esc(W.handler) + '</b><small>is handling this' + (W.handlerAt ? ' since ' + longWhen(W.handlerAt) : '') + '</small>' : '<b>Nobody yet</b><small>Take it so the team knows</small>') + '</div></div>' +
         '<div class="sx-acts">' + (W.status !== 'done' ? (W.handler && W.handler === me ? '<button type="button" class="sx-b" data-w="unclaim">Let go</button>' : '<button type="button" class="sx-b" data-w="claim">I’m handling this</button>') +
         '<button type="button" class="sx-b pri" data-w="done">' + IC.check + 'Done</button>' : '<button type="button" class="sx-b" data-w="reopen">Reopen</button>') + '</div>' +
+        (W.status !== 'done' ? '<div class="sx-give"><label>Give to <select id="emGive"><option value="">' + (W.handler ? 'Team inbox (nobody)' : 'Choose a person…') + '</option>' +
+          (S.people || []).map(function (p) { return '<option' + (p === W.handler ? ' selected' : '') + '>' + esc(p) + '</option>'; }).join('') + '</select></label></div>' : '') +
         '<div class="sx-sub">Team notes <span>(never sent)</span></div>' + (S.allNotes ? W.notes || [] : (W.notes || []).slice(-2)).map(function (n) { return '<div class="sx-note">' + esc(n.text) + '<small>' + esc(first(n.by)) + ', ' + longWhen(n.at) + '</small></div>'; }).join('') +
         '<textarea id="emNote" placeholder="Add a note for the team"></textarea><div class="sx-acts"><button type="button" class="sx-b" id="emNoteGo">Add note</button></div>';
     }
@@ -390,6 +393,11 @@
     var fb = el.querySelector('#emFam'); if (fb) fb.onclick = function () { if (window.AMAOS_OPEN_FAMILY) window.AMAOS_OPEN_FAMILY(f.key); };
     Array.prototype.forEach.call(el.querySelectorAll('[data-w]'), function (b) { b.onclick = function () { var op = b.dataset.w; b.disabled = true;
       API({ op: op, id: S.th.id }).then(function () { if (op === 'done') { var id = S.th.id; S.items = S.items.filter(function (x) { return x.id !== id; }); back(); return; } reload(); }); }; });
+    // 16 Dec 2026 (Tate): give the email to one person (it goes into their own inbox, out of the team inbox; their phone gets a note)
+    if (!S.people && !S.peopleAsk) { S.peopleAsk = true; API({ op: 'people' }).then(function (r) { if (r && r.ok) { S.people = r.people; if (S.th) drawSide(); } }); }
+    var gv = el.querySelector('#emGive'); if (gv) gv.onchange = function () { var to = gv.value; if (to === (W && W.handler || '')) return; gv.disabled = true;
+      API({ op: 'assign', id: S.th.id, to: to }).then(function (r) { if (!r || !r.ok) { alert((r && r.error) || 'That didn’t work. Try again.'); gv.disabled = false; return; }
+        var it2 = S.items.filter(function (x) { return x.id === S.th.id; })[0]; if (it2 && it2.meta) it2.meta.handler = to; reload(); }); };
     var ng = el.querySelector('#emNoteGo'); if (ng) ng.onclick = function () { var t = el.querySelector('#emNote').value.trim(); if (!t) return; ng.disabled = true; API({ op: 'note', id: S.th.id, text: t, key: (f && f.key) || '' }).then(function (r) { reload(); if (r && r.ghl) setTimeout(function () { var x = S.el.querySelector('#emNote'); if (x) x.placeholder = 'Saved here and on their GHL contact.'; }, 400); }); };
     Array.prototype.forEach.call(el.querySelectorAll('[data-quick]'), function (b) { b.onclick = function () { var q = I.quick[+b.dataset.quick]; S.compose = null; startReply(fill(q.text) + sig()); }; });
     if (W && W.replying) el.insertAdjacentHTML('afterbegin', '<div class="em-card" style="border-color:#b3261e"><b style="color:#b3261e">' + esc(W.replying) + ' is replying to this right now.</b><br><small>Check with them before you reply too.</small></div>');

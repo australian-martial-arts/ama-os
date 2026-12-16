@@ -230,6 +230,7 @@ export async function emailWork(me: Me, b: Row): Promise<Row | null> {
       : tg === "waiting"
       ? await sql`select * from ama_os.email_threads where in_inbox and status = 'open' and last_in and not (tag = any(${NOT_WAITING})) order by last_at asc limit 80`
       : mine ? await sql`select * from ama_os.email_threads where in_inbox and status = 'open' and handler = ${me.name} order by last_at desc limit 80`
+      : tg === "team" ? await sql`select * from ama_os.email_threads where in_inbox and status = 'open' and handler = '' and not (tag = any(${NOT_WAITING})) order by last_at desc limit 100` // 16 Dec 2026: not given to anyone yet
       : await sql`select * from ama_os.email_threads where in_inbox and tag = ${tg} order by last_at desc limit 80`;
     return { ok: true, items: r.map((x) => ({ id: s(x.id), subject: s(x.subject), from: s(x.from_name) + " <" + s(x.from_addr) + ">", to: "", at: new Date(x.last_at as string).getTime(), snippet: s(x.snippet), n: Number(x.n), unread: !!x.unread, starred: !!x.starred,
       meta: metaOf(x, me) })), tags: TAGS };
@@ -281,6 +282,7 @@ export async function emailWork(me: Me, b: Row): Promise<Row | null> {
     const w = await sql`select count(*)::int as n, min(last_at) as oldest from ama_os.email_threads where in_inbox and status = 'open' and last_in and not (tag = any(${NOT_WAITING}))`;
     const t = await sql`select tag, count(*)::int as n from ama_os.email_threads where in_inbox and status = 'open' and tag <> '' group by tag`;
     const mine = await sql`select count(*)::int as n from ama_os.email_threads where in_inbox and status = 'open' and handler = ${me.name}`;
+    const team = await sql`select count(*)::int as n from ama_os.email_threads where in_inbox and status = 'open' and handler = '' and unread and not (tag = any(${NOT_WAITING}))`;
     const scan = await sql`select max(updated_at) as at from ama_os.email_threads`;
     const dr = await sql`select count(*)::int as n from ama_os.email_drafts`;
     // 15 Dec 2026 (Mark): how many are unread (Gmail's own count for the inbox), and how many waiting for a reply are already read
@@ -290,7 +292,7 @@ export async function emailWork(me: Me, b: Row): Promise<Row | null> {
     let unread = -1; try { const L = await g("/labels/INBOX"); unread = Number(L.threadsUnread); } catch { /* the copy below */ }
     if (!(unread >= 0)) unread = Number((await sql`select count(*)::int as n from ama_os.email_threads where in_inbox and unread`)[0]?.n) || 0;
     return { ok: true, waiting: Number(w[0]?.n) || 0, oldest: w[0]?.oldest ? new Date(w[0].oldest as string).getTime() : 0, oldestHours: w[0]?.oldest ? workHours(new Date(w[0].oldest as string), new Date()) : 0,
-      mine: Number(mine[0]?.n) || 0, unread, famUnread: Number(fu[0]?.n) || 0, waitingUnread: Number(wu[0]?.n) || 0, drafts: Number(dr[0]?.n) || 0, tags: Object.fromEntries(t.map((x) => [s(x.tag), Number(x.n)])), labels: TAGS, scanned: scan[0]?.at ? new Date(scan[0].at as string).getTime() : 0 };
+      mine: Number(mine[0]?.n) || 0, team: Number(team[0]?.n) || 0, unread, famUnread: Number(fu[0]?.n) || 0, waitingUnread: Number(wu[0]?.n) || 0, drafts: Number(dr[0]?.n) || 0, tags: Object.fromEntries(t.map((x) => [s(x.tag), Number(x.n)])), labels: TAGS, scanned: scan[0]?.at ? new Date(scan[0].at as string).getTime() : 0 };
   }
   if (op === "family") { // the family panel (thread view)
     return { ok: true, family: await familyByEmail(s(b.email)) };
@@ -316,6 +318,21 @@ export async function emailWork(me: Me, b: Row): Promise<Row | null> {
     const replying = rp && s(rp.replying_by) && s(rp.replying_by) !== me.name && rp.replying_at && Date.now() - new Date(rp.replying_at as string).getTime() < 90000 ? s(rp.replying_by) : "";
     return { ok: true, me: me.name, replying, handler: s(t.handler), handlerAt: t.handler_at ? new Date(t.handler_at as string).getTime() : 0, status: s(t.status) || "open", doneBy: s(t.done_by), doneAt: t.done_at ? new Date(t.done_at as string).getTime() : 0,
       tag: s(t.tag), summary: s(t.summary), notes: notes.map((n) => ({ by: s(n.by), text: s(n.text), at: new Date(n.at as string).getTime() })), tags: TAGS };
+  }
+  if (op === "people") { // 16 Dec 2026 (Tate: "give it to a specific person"): who an email can be given to (active staff who can use Email)
+    const r = await sql`select name from ama_os.staff s where active and name <> '' and (role = 'full'
+      or exists (select 1 from ama_os.permissions p where p.email = s.email and p.perm in ('s.email', 'admin'))) order by name`;
+    return { ok: true, people: [...new Set(r.map((x) => s(x.name)))] };
+  }
+  if (op === "assign") { // give the email to one person: it leaves the team inbox and goes into their own inbox (and their phone gets a note)
+    const to = s(b.to).trim();
+    if (to) { const ok = await sql`select 1 from ama_os.staff where active and name = ${to}`; if (!ok.length) return { ok: false, error: "That person isn't on the staff list." }; }
+    const t = (await sql`update ama_os.email_threads set handler = ${to}, handler_at = ${to ? new Date() : null} where id = ${id} returning subject, from_name`)[0];
+    await sql`insert into ama_os.email_notes (thread_id, by, text) values (${id}, ${me.name}, ${to ? (to === me.name ? "Took this email." : "Gave this email to " + to + ".") : "Put this email back in the team inbox."})`.catch(() => {});
+    await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, '', ${me.role}, 'email given to', ${sql.json({ id, to } as never)})`.catch(() => {});
+    if (to && to !== me.name && t) { try { const { notify } = await import("./push.ts");
+      await notify([to.split(" ")[0]], { title: me.name.split(" ")[0] + " gave you an email", body: (s(t.from_name) ? s(t.from_name) + ": " : "") + s(t.subject), url: "/#/email", tag: "email-give-" + id }); } catch (_) { /* no phone set up */ } }
+    return { ok: true };
   }
   if (op === "claim" || op === "unclaim") {
     await sql`update ama_os.email_threads set handler = ${op === "claim" ? me.name : ""}, handler_at = ${op === "claim" ? new Date() : null} where id = ${id}`;
