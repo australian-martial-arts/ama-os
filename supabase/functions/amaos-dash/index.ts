@@ -1183,6 +1183,12 @@ Deno.serve(async (req) => {
         try { out.areas = (await depQuery("OperationalUnit", { s1: { field: "Active", type: "eq", data: true } })).length; } catch (e) { out.areaError = String((e as Error).message ?? e).slice(0, 160); }
         return json({ ok: true, ...out });
       }
+      if (kind === "voicekey" && (me.first === "mark" || me.first === "tate")) { // 16 Dec 2026: the AI receptionist (amaos-voice): its key and URLs, booking on/off, last calls
+        if (typeof body.on === "boolean") await sql`insert into ama_os.settings (key, value, set_by) values ('voice_booking', ${body.on ? "on" : "off"}, ${me.name}) on conflict (key) do update set value = excluded.value, set_by = excluded.set_by, set_at = now()`;
+        const { voiceKey } = await import("../_shared/voicekey.ts"), k = await voiceKey(), base = (Deno.env.get("SUPABASE_URL") ?? "") + "/functions/v1/amaos-voice";
+        const st = await sql`select value, set_by, set_at from ama_os.settings where key = 'voice_booking'`, calls = await sql`select at, act, input, result, booked from ama_os.voice_calls order by id desc limit ${Math.min(50, Number(body.n ?? 15))}`;
+        return json({ ok: true, key: k, header: "x-ama-key", urls: { classes: base + "?act=classes", times: base + "?act=times", book: base + "?act=book" }, booking: st[0]?.value ?? "off", setBy: st[0]?.set_by ?? "", calls });
+      }
       if (kind === "ping") return json({ ok: true, isolate: ISOLATE, up: Math.round((Date.now() - ISOLATE_AT) / 1000), bg: BG_RUNNING });
       if (kind === "seccheck" && can(me, "diag")) { // 8 Dec 2026: the read-only security check (same queries as security-check.yml): names and permission flags only
         const q = async (f: () => Promise<unknown>) => { try { return await f(); } catch (e) { return { error: String((e as Error).message ?? e).slice(0, 160) }; } };
