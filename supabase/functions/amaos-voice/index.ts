@@ -35,7 +35,7 @@ function months(x: unknown): number | null {
   const n = parseFloat(t.replace(/\s*(and a half|½)/, ".5").replace(/[^\d.]/g, " ").trim().split(/\s+/)[0] ?? ""); if (!isFinite(n)) return null;
   return /month/.test(t) ? Math.round(n) : Math.round(n * 12);
 }
-const SPECIAL = /family|tricking|women|recovery|bjj|kick|sparring|open/i; // only when asked for by name
+const SPECIAL = /family|tricking|women|recovery|bjj|kick|sparring|open|kung fu|neuro/i; // only when asked for by name
 function fits(cals: Cal[], ageM: number | null) {
   if (ageM == null) return cals;
   const ok = cals.filter((c) => { const r = range(c.cls); return r && ageM >= r[0] && ageM <= r[1]; });
