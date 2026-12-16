@@ -42,7 +42,15 @@ export async function holdList() {
   });
   try { const HF = await import("./holdflow.ts"), cl = await HF.certList(items.filter((x) => s(x.reason) === "medical").map((x) => x.id)); // 15 Dec 2026: certificates the family uploaded
     items.forEach((x) => { const c = cl[x.id]; if (c && c.length) (x as Row).certs = c.map((y) => "amaos:" + y.path); }); } catch (e) { console.log("certList " + e); }
+  famDups(items as Row[], (x) => s(x.ext) || ""); // 16 Dec 2026 (Mark): flag a family with two open holds
   return { ok: true, items, native: true };
+}
+/** 16 Dec 2026 (Mark: "how will we stop this from happening again"): mark each open request whose family (mobile, or account holder) has another
+ *  open one, as dupOf [the other ids]. A hold that extends the other is not a duplicate. */
+export function famDups(items: Row[], linked: (x: Row) => string) {
+  const key = (x: Row) => { const d = s(x.mobile).replace(/\D/g, "").slice(-9); return d.length === 9 ? "m" + d : "n" + s(x.holder).toLowerCase(); };
+  const by = new Map<string, Row[]>(); for (const x of items) { const k = key(x); if (k.length > 2) (by.get(k) ?? by.set(k, []).get(k)!).push(x); }
+  for (const g of by.values()) if (g.length > 1) for (const x of g) { const o = g.filter((y) => y !== x && linked(y) !== s(x.id) && linked(x) !== s(y.id)).map((y) => s(y.id)); if (o.length) x.dupOf = o; }
 }
 
 /** 12 Dec 2026: add to the end of one column (e.g. "Care texts") instead of rewriting it from AMA OS's copy, which may be minutes old,

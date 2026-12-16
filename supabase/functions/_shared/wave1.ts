@@ -226,6 +226,7 @@ export async function cancelList() {
       uniform: v["Uniform balance"], by: v["Taken by"], approvedBy: v["Approved by"], complaint: v["Complaint"], complaintOutcome: s(v["Complaint outcome"]), efcDone: !!s(v["EFC actioned at"]),
       signedAt: cxDate(v["Signed at"]), pdf: s(v["Agreement PDF"]), email: s(v["Email"]), linkSent: s(v["Sign link sent"]) });
   }
+  try { (await import("./holds.ts")).famDups(out, () => ""); } catch (_) { /* the list still shows */ } // 16 Dec 2026 (Mark): flag a family with two open cancellations
   return { ok: true, items: out, native: true, copyAge: await freshness("Cancellations") };
 }
 export async function cancelSent() {

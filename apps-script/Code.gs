@@ -3331,7 +3331,27 @@ return out({ ok: false, error: String(err) });
 }
 }
 
+/* 16 Dec 2026 (Mark: "there are duplicates appearing in the holds ... how will we stop this from happening again"): before a hold or a
+   cancellation is logged, look for an open one for the same family (mobile, or account holder). AMA OS does the same check and lets
+   staff go ahead if it really is a separate request ('separate'). */
+function hubOpenDup_(kind, p) {
+  try {
+    const m9 = String(p.mobile || '').replace(/\D/g, '').slice(-9), nm = (String(p.first || '') + ' ' + String(p.last || '')).trim().toLowerCase();
+    const t = hubRows_(SpreadsheetApp.openById(HOLD.sheetId), kind === 'hold' ? HOLD.tab : HUBDASH.cancelTab), H = {}; t.head.forEach(function (h, i) { H[h] = i; });
+    const today = Utilities.formatDate(new Date(), CONFIG.timezone, 'yyyy-MM-dd');
+    for (let i = 0; i < t.rows.length; i++) { const r = t.rows[i], st = String(r[H['Status']] || '');
+      if (kind === 'hold') { if (/declin|withdrawn|no freeze needed|^duplicate/i.test(st) || r[H['Resumed at']]) continue;
+        const fe = r[H['Freeze ends']] instanceof Date ? Utilities.formatDate(r[H['Freeze ends']], CONFIG.timezone, 'yyyy-MM-dd') : String(r[H['Freeze ends']] || '').slice(0, 10); if (fe && fe < today && !/awaiting/i.test(st)) continue; }
+      else if (/declin|withdrawn|test|^saved|^duplicate|^completed|cancelled in efc|^done/i.test(st) || r[H['EFC actioned at']]) continue;
+      const rm = String(r[H['Mobile']] || '').replace(/\D/g, '').slice(-9), rn = String(r[H['Account holder']] || '').trim().toLowerCase();
+      if ((m9.length === 9 && rm === m9) || (nm.length > 3 && rn === nm)) return 'This family already has ' + (kind === 'hold' ? 'a hold' : 'a cancellation') + ': ' + String(r[H['Request ID']] || '') + ' (' + st + '). Open that one instead. If this really is a separate ' + (kind === 'hold' ? 'hold' : 'cancellation') + ', log it in AMA OS, which lets you go ahead.';
+    }
+  } catch (e) { Logger.log('hubOpenDup_ ' + e); }
+  return '';
+}
+
 function holdHandleRequest_(p) {
+const dupH = p && !p.saved && !p.separate ? hubOpenDup_('hold', p) : ''; if (dupH) return { ok: false, dup: true, error: dupH }; // 16 Dec 2026 (Mark): stop the same family being logged twice
 const r = holdLog_(p);
 // Saves (going away, resolved by make-up classes): log only, never text approvers.
 if (p.saved) return { ok: true, id: r.id, status: r.status, approval: 'not needed', saved: true };
@@ -16294,6 +16314,7 @@ function cxSubmit_(b, who) {
   const lp = tcParseYmd_(b && b.lastPay);
   if (lp) b.notes = String(b.notes || '').trim() + (b.notes ? ' | ' : '') + 'Last payment (EFC billing): ' + Utilities.formatDate(lp, CONFIG.timezone, 'yyyy-MM-dd');
   CXDATES_ = { lastPay: lp || null, wanted: tcParseYmd_(b && b.wanted) || null };
+  const dupC = b && !b.saved && !b.separate ? hubOpenDup_('cancel', b) : ''; if (dupC) return { ok: false, dup: true, error: dupC }; // 16 Dec 2026 (Mark): stop the same family being logged twice
   let res; try { res = cxSubmitRaw_(b, who); } finally { CXDATES_ = null; }
   if (res && res.ok && res.id) { try { cxCloseRequests_(b, res.id, who); } catch (e) { Logger.log('cxCloseRequests_ ' + e); } }
   if (res && res.ok && res.id && amaosOwns_('cancels')) { try { const out0 = cxApplyDates_(res.id); if (out0 && out0.lastPay) res.noticeEnds = out0.lastPay; if (out0 && out0.lastClass) res.lastClass = out0.lastClass; } catch (e) { } try { SpreadsheetApp.flush(); amaosSyncTab_('Cancellations'); } catch (e) { } return res; }
