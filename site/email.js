@@ -255,14 +255,24 @@
   /* 16 Dec 2026 (Tate: "images don't show"): pictures inside an email (src="cid:...") are parts of the email itself; fetch each one and show it in place */
   function emCidOf(f) { return String(f.cid || '').toLowerCase(); }
   function emInl(m, f) { var c = emCidOf(f); return !!(f.inline || (c && String(m.html || '').toLowerCase().indexOf('cid:' + c) >= 0)); }
+  var EMIMG = {};   // pictures already fetched (msg:att -> data URL), so a redraw shows them at once instead of fetching again
   function emCids(fr, m, fit) {
     var d; try { d = fr.contentDocument; } catch (e) { return; } if (!d) return;
-    Array.prototype.forEach.call(d.querySelectorAll('img[src^="cid:"],img[src^="CID:"]'), function (img) {
-      var c = img.getAttribute('src').slice(4).replace(/^<|>$/g, '').toLowerCase(), f = m.files.filter(function (x) { return emCidOf(x) === c; })[0]; if (!f) return;
-      var show = function (data) { img.onload = fit; img.src = 'data:' + (f.type || 'image/png') + ';base64,' + String(data).replace(/-/g, '+').replace(/_/g, '/'); };
-      if (f.data) show(f.data); else if (f.id) API({ op: 'attachment', msg: m.id, att: f.id }).then(function (r) { if (r && r.ok) show(r.data); });
+    Array.prototype.forEach.call(d.querySelectorAll('img'), function (img) {
+      var src = img.getAttribute('src') || ''; if (!/^cid:/i.test(src)) return;
+      var c = src.slice(4).replace(/^<|>$/g, '').toLowerCase(), nm = (img.getAttribute('alt') || '').toLowerCase();
+      var f = m.files.filter(function (x) { return emCidOf(x) === c; })[0] || m.files.filter(function (x) { return nm && String(x.name || '').toLowerCase() === nm && /^image\//.test(x.type || ''); })[0]; if (!f) return;
+      var key = m.id + ':' + (f.id || f.cid);
+      var show = function (url) { img.onload = fit; img.src = url; };
+      if (EMIMG[key]) { show(EMIMG[key]); return; }
+      img.style.minHeight = '40px'; img.setAttribute('alt', 'Loading picture…');
+      var p = f.data ? Promise.resolve({ ok: true, data: f.data }) : (EMIMG[key + ':p'] || (EMIMG[key + ':p'] = API({ op: 'attachment', msg: m.id, att: f.id })));
+      p.then(function (r) { if (!r || !r.ok || !r.data) { delete EMIMG[key + ':p']; img.setAttribute('alt', 'Couldn’t load ' + (f.name || 'the picture') + ' (try the download in Gmail)'); return; }
+        EMIMG[key] = 'data:' + (f.type || 'image/jpeg') + ';base64,' + String(r.data).replace(/-/g, '+').replace(/_/g, '/'); if (img.isConnected) show(EMIMG[key]); },
+        function () { delete EMIMG[key + ':p']; img.setAttribute('alt', 'Couldn’t load the picture'); });
     });
   }
+
   function openThread(id) {
     S.open = id; S.th = null; if (S.compose && S.compose.threadId && S.compose.threadId !== id) S.compose = null; S.work = null; S.ins = null; S.sug = null; S.fam = undefined; shell('<p class="note">Opening…</p>');
     var pre = S.cache[id]; delete S.cache[id];
@@ -304,8 +314,13 @@
     h += '</div><div class="em-side" id="emSide"></div></div></div>';
     if (S.compose && !S.compose.threadId) h += composeBox();
     shell(h); drawSide();
-    Array.prototype.forEach.call(S.el.querySelectorAll('iframe[data-i]'), function (f) { var m = ms[+f.dataset.i]; f.srcdoc = '<base target="_blank"><style>body{font-family:system-ui,sans-serif;font-size:14px;line-height:1.5;margin:0;color:#222;word-break:break-word}img{max-width:100%;height:auto}</style>' + m.html;
-      f.onload = function () { var fit = function () { try { f.style.height = (f.contentDocument.body.scrollHeight + 16) + 'px'; } catch (e) { f.style.height = '500px'; } }; fit(); emCids(f, m, fit); }; });
+    Array.prototype.forEach.call(S.el.querySelectorAll('iframe[data-i]'), function (f) { var m = ms[+f.dataset.i]; f.setAttribute('scrolling', 'no'); f.srcdoc = '<base target="_blank"><style>html,body{overflow:hidden}body{font-family:system-ui,sans-serif;font-size:14px;line-height:1.5;margin:0;color:#222;word-break:break-word}img{max-width:100%;height:auto}</style>' + m.html;
+      f.onload = function () { var fit = function () { try { f.style.height = (f.contentDocument.body.scrollHeight + 16) + 'px'; } catch (e) { f.style.height = '500px'; } }; fit(); emCids(f, m, fit);
+        try { if (window.ResizeObserver) new ResizeObserver(fit).observe(f.contentDocument.body); } catch (e) { /* refits on picture load anyway */ }
+        // 16 Dec 2026 (Tate: "wouldn't let me scroll"): the mouse wheel over an email scrolls the page, not the email's frame
+        try { f.contentDocument.addEventListener('wheel', function (e) { var sc = f.parentNode; while (sc && sc !== document.body && !(sc.scrollHeight > sc.clientHeight + 2 && /auto|scroll/.test(getComputedStyle(sc).overflowY))) sc = sc.parentNode;
+          (sc && sc !== document.body ? sc : document.scrollingElement || document.documentElement).scrollBy(0, e.deltaY); e.preventDefault(); }, { passive: false }); } catch (e) { /* not reachable */ }
+      }; });
     S.el.querySelector('#emBack').onclick = back;
     Array.prototype.forEach.call(S.el.querySelectorAll('[data-act]'), function (b) { b.onclick = function () { API({ op: 'modify', id: j.id, action: b.dataset.act }).then(function () { if (b.dataset.act === 'archive') S.items = S.items.filter(function (x) { return x.id !== j.id; }); else { var it2 = S.items.filter(function (x) { return x.id === j.id; })[0]; if (it2) it2.unread = true; } back(); }); }; });
     var dn = S.el.querySelector('#emDoneT'); if (dn) dn.onclick = function () { dn.disabled = true; API({ op: 'done', id: j.id }).then(function () { S.items = S.items.filter(function (x) { return x.id !== j.id; }); back(); }); };
