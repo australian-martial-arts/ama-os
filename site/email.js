@@ -51,7 +51,7 @@
     '.gm-srch:focus-within{background:var(--g-pan);box-shadow:0 1px 1px rgba(65,69,73,.3),0 1px 3px 1px rgba(65,69,73,.15)}.gm-srch input{flex:1;min-width:0;border:0;background:none;outline:0;font:inherit;font-size:16px;color:var(--g-ink)}' +
     '.gm-srch button,.gm-ib{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:50%;border:0;background:none;cursor:pointer;color:var(--g-ink2)!important;flex:none;padding:0}' +
     '.gm-srch button:hover,.gm-ib:hover{background:rgba(68,71,70,.1)}html[data-theme=dark] .gm-ib:hover{background:rgba(227,227,227,.1)}.gm-acct{margin-left:auto;font-size:12.5px;color:var(--g-ink3);white-space:nowrap}' +
-    '.gm-pan{flex:1;background:var(--g-pan);border-radius:16px;overflow:hidden;min-width:0}' +
+    '.gm-pan{flex:1 0 auto;background:var(--g-pan);border-radius:16px;overflow:hidden;min-width:0}' +
     '.gm-bar{display:flex;align-items:center;gap:4px;height:48px;padding:0 8px 0 10px;border-bottom:1px solid var(--g-line);position:sticky;top:0;z-index:4;background:var(--g-pan)}' +
     '.gm-bar input[type=checkbox],.gm-ck input{width:16px;height:16px;margin:0;cursor:pointer;accent-color:var(--g-blue)}.gm-bar label.gm-ib{cursor:pointer}.gm-sp{flex:1}.gm-pg{font-size:12.5px;color:var(--g-ink3);padding:0 6px;white-space:nowrap}.gm-bn{font-size:13px;color:var(--g-ink2);padding:0 6px}' +
     '.gm-note{padding:10px 20px;font-size:13px;color:var(--g-ink2);border-bottom:1px solid var(--g-line);background:var(--g-head)}.gm-note.err{color:#c5221f}' +
@@ -409,7 +409,7 @@
     Array.prototype.forEach.call(el.querySelectorAll('[data-w]'), function (b) { b.onclick = function () { var op = b.dataset.w; b.disabled = true;
       API({ op: op, id: S.th.id }).then(function () { if (op === 'done') { var id = S.th.id; S.items = S.items.filter(function (x) { return x.id !== id; }); back(); return; } reload(); }); }; });
     // 16 Dec 2026 (Tate): give the email to one person (it goes into their own inbox, out of the team inbox; their phone gets a note)
-    if (!S.people && !S.peopleAsk) { S.peopleAsk = true; API({ op: 'people' }).then(function (r) { if (r && r.ok) { S.people = r.people; if (S.th) drawSide(); } }); }
+    if (!S.people && !S.peopleAsk) { S.peopleAsk = true; API({ op: 'people' }).then(function (r) { if (r && r.ok && r.people && r.people.length) { S.people = r.people; if (S.th) drawSide(); } else setTimeout(function () { S.peopleAsk = false; }, 20000); }, function () { setTimeout(function () { S.peopleAsk = false; }, 20000); }); }
     var gv = el.querySelector('#emGive'); if (gv) gv.onchange = function () { var to = gv.value; if (to === (W && W.handler || '')) return; gv.disabled = true;
       API({ op: 'assign', id: S.th.id, to: to }).then(function (r) { if (!r || !r.ok) { alert((r && r.error) || 'That didn’t work. Try again.'); gv.disabled = false; return; }
         var it2 = S.items.filter(function (x) { return x.id === S.th.id; })[0]; if (it2 && it2.meta) it2.meta.handler = to; reload(); }); };
