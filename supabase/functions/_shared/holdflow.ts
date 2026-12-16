@@ -332,6 +332,12 @@ export async function holdResend(me: { name: string }, id: string) {
 /** hub holdLog_ + holdHandleRequest_: a hold request logged by staff. */
 export async function holdLogNew(me: { name: string }, p: Row) {
   const all = await rows(), id = await newId(all), tidy = (x: unknown) => s(x).replace(/\s+/g, " ");
+  // 16 Dec 2026 (Mark: "there are duplicates appearing in the holds"): the same family logged twice. Stop and show the open one first.
+  if (!p.separate) { const m9 = last9(p.mobile), nm = (s(p.first) + " " + s(p.last)).trim().toLowerCase(), t0 = todayYmd();
+    const open = all.find((r) => { const st = s(r["Status"]); if (/declin|withdrawn|no freeze needed|^duplicate/i.test(st) || s(r["Resumed at"])) return false;
+      const fe = day(r["Freeze ends"]); if (fe && fe < t0 && !/awaiting/i.test(st)) return false;
+      return (m9.length === 9 && last9(r["Mobile"]) === m9) || (nm.length > 3 && s(r["Account holder"]).toLowerCase() === nm); });
+    if (open) return { ok: false, dup: true, dupId: s(open["Request ID"]), error: "This family already has a hold: " + s(open["Request ID"]) + " (" + s(open["Status"]) + (day(open["Freeze starts"]) ? ", " + dShort(day(open["Freeze starts"])) + " to " + dShort(day(open["Freeze ends"])) : "") + "). Open that one instead, or log this as a separate hold." }; }
   const saved = !!p.saved, meets = !!(p.meets_terms === true || p.meets_terms === "true" || p.meets_terms === "yes");
   const status = saved ? "no freeze needed - make-ups" : (meets ? "approved - agreement not sent" : "awaiting approval");
   const startD = day(p.start), notice = startD ? diffDays(startD, todayYmd()) : "";

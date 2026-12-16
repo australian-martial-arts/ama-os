@@ -275,6 +275,10 @@ export async function cxLogNew(me: { name: string; first: string; role?: string 
   if (inPerson && !canInPerson) return { ok: false, error: "Only head instructors can take notice in person. Ask them to email instead." };
   if (!b.saved && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(s(b.email))) return { ok: false, error: "Add the parent's email so they can sign the cancellation." };
   const all = await rows("cancellations", "Cancellations"), id = await newId(all), t = todayYmd(), holder = (s(b.first) + " " + s(b.last)).trim();
+  if (!b.separate && !b.saved) { const m9 = last9(b.mobile), nm = holder.toLowerCase(); // 16 Dec 2026 (Mark): the same family logged twice. Stop and show the open one first.
+    const open = all.find((r) => { const st = s(r["Status"]); if (/declin|withdrawn|test|^saved|^duplicate|^completed|cancelled in efc|^done/i.test(st) || s(r["EFC actioned at"])) return false;
+      return (m9.length === 9 && last9(r["Mobile"]) === m9) || (nm.length > 3 && s(r["Account holder"]).toLowerCase() === nm); });
+    if (open) return { ok: false, dup: true, dupId: s(open["Request ID"]), error: "This family already has a cancellation: " + s(open["Request ID"]) + " (" + s(open["Status"]) + "). Open that one instead, or log this as a separate cancellation." }; }
   const lastPay = day(b.lastPay), wanted = day(b.wanted);
   const notes = [s(b.notes).replace(/\s+/g, " "), lastPay ? "Last payment (EFC billing): " + lastPay : ""].filter(Boolean).join(" | ");
   const f: Row = { "Request ID": id, "Logged at": stamp(), "Account holder": holder, Mobile: s(b.mobile) ? "+61" + last9(b.mobile) : "", Email: s(b.email), Students: s(b.students),
