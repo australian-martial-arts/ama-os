@@ -78,6 +78,7 @@ export const SCREENS: [string, string, string][] = [ // [menu id, label, menu gr
   ["mhub", "Member Hub", "Business"], ["partners", "Partners", "Business"], ["moves", "Upgrades and downgrades", "Business"], ["gnums", "Grading numbers", "Business"],
   ["conns", "Connections", "Settings"], ["autos", "Automations", "Settings"],
   ["lsa", "Service awards", "Classes"], // 14 Dec 2026 (Tate): service award presentations booked through the Toolkit
+  ["displays", "TV and tablet displays", "Classes"], // 15 Dec 2026 (Tate): the dojang TV and tablet slideshow, moved from the Toolkit (setting up screens needs dispboss)
   ["ckadmin", "Check-in tablets", "Classes"], // 8 Dec 2026 (Tate): the class sign-in tablets (13 Dec: moved from Testing; setting up needs ckboss)
   ["mhadmin", "Member Hub admin", "Testing"], ["control", "Control (screens)", "Testing"], ["replace", "Replacements", "Staff and pay"], // 9 Dec 2026 (Tate): offer a shift in Deputy to one type of teacher (10 Dec: live, out of Testing) // 8 Dec 2026 (Tate): mock-ups being tried out; off for everyone but admins until switched on
 ];
@@ -94,6 +95,7 @@ export const PERMS: { key: string; label: string; what: string; group: string }[
   { key: "access", label: "Staff access", what: "Change everyone's sign-in and permissions (this screen)", group: "Actions" },
   { key: "ckboss", label: "Set up check-in tablets", what: "Connect and disconnect check-in tablets, set the tablets' staff PIN, tablet rules and how each class checks in", group: "Actions" },
   { key: "clockboss", label: "Clock staff in on the tablets", what: "Clock other staff in and out of Deputy on the check-in tablets, with their own PIN (managers)", group: "Actions" },
+  { key: "dispboss", label: "Set up displays", what: "Screen codes, the staff code for the TV and tablets, and bringing the slides over from the Toolkit", group: "Actions" },
   { key: "diag", label: "Diagnostics", what: "Checks, diagnostics and the move progress bar", group: "Actions" },
 ];
 /** Screens someone gets when none have been set for them yet (a new staff member): the hub's menu for their hub role. */

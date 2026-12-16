@@ -837,6 +837,36 @@
     } catch (e) { /* the next one */ }
   }
   setInterval(beat, 30000); setTimeout(beat, 4000);
+  /* 15 Dec 2026 (Tate: "change it so the main page runs it so we have full control"): the slideshow runs inside this page
+     (/display/?embed=1, AMA OS's own TV and tablet displays), not as FreeKiosk's screensaver. It shows after no taps for the
+     set time (Displays > Setup), and at once when a party or blackout starts; then taps do nothing (staff: hold the top-left
+     corner and type the staff code). Otherwise a tap goes back to check-in. */
+  const DSP = { el: null, lock: false, idle: 60, n: 0, quiet: false, last: Date.now(), on: false };
+  function dspShow(on) {
+    if (!DSP.el) return; DSP.on = on;
+    DSP.el.style.visibility = on ? 'visible' : 'hidden'; DSP.el.style.pointerEvents = on ? 'auto' : 'none';
+  }
+  function dspStart() {
+    if (DSP.el || !device) return;
+    const f = document.createElement('iframe'); f.id = 'dspFrame'; f.title = 'Slides'; f.src = '/display/?embed=1';
+    f.setAttribute('allow', 'autoplay; fullscreen');
+    f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:99990;background:#000;visibility:hidden;pointer-events:none';
+    document.body.appendChild(f); DSP.el = f;
+  }
+  window.addEventListener('message', (e) => {
+    if (e.origin !== location.origin || !e.data || !e.data.amaosDisp) return;
+    const d = e.data;
+    if (d.amaosDisp === 'lock') { DSP.lock = !!d.on; if (DSP.lock) dspShow(true); else { DSP.last = Date.now(); dspShow(false); } }
+    if (d.amaosDisp === 'cfg') { DSP.idle = Math.max(10, Number(d.idle) || 60); DSP.n = Number(d.n) || 0; DSP.quiet = !!d.quiet; }
+    if (d.amaosDisp === 'tap' && !DSP.lock) { DSP.last = Date.now(); dspShow(false); }
+  });
+  ['pointerdown', 'keydown', 'touchstart'].forEach((ev) => document.addEventListener(ev, () => { DSP.last = Date.now(); }, { passive: true, capture: true }));
+  setInterval(() => {
+    if (!DSP.el) { dspStart(); return; }
+    if (DSP.lock) { if (!DSP.on) dspShow(true); return; }
+    const want = (DSP.n > 0 || DSP.quiet) && Date.now() - DSP.last > DSP.idle * 1000 && !document.querySelector('input:focus');
+    if (want && !DSP.on) dspShow(true);
+  }, 2000);
   /* 15 Dec 2026 (Tate, Toolkit tablet list): what the Toolkit's slides page does for itself, also on the check-in page (FreeKiosk's
      main screen): a red bar when the battery is low (25%, as the Toolkit tablets; hidden while charging), no long-press menu,
      and a reload once a night (3am) to pick up updates. */
