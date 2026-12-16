@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>AMA Team</title>
+<!-- 16 Dec 2026 (Mark: "the ability to add and remove people both staff and not staff"): Team for guests who aren't AMA staff.
+     The private link's key is after the # (never sent to a server in the address); this page sends it to amaos-team with each request.
+     A guest sees only what they were added to. -->
+<style>
+  :root { --bg:#f3f5f4; --panel:#fff; --panel-2:#f7f9f8; --line:#e1e7e3; --line-2:#d3dcd6; --ink:#15241b; --ink-2:#4d5f54; --ink-3:#77897e; --green:#1B7A3D; --gold:#ffd200; --warn-bg:#fffbea; --hot-bg:#fdf3f1; --hot-line:#efc2bb; color-scheme: light; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0d1511; --panel:#131d17; --panel-2:#16211a; --line:#24332a; --line-2:#2f4236; --ink:#e8efe9; --ink-2:#b6c4bb; --ink-3:#8a9c91; --warn-bg:#251f0c; --hot-bg:#2a1714; --hot-line:#5b2a22; color-scheme: dark; } }
+  * { box-sizing: border-box; } [hidden] { display: none !important; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  #app { height: 100dvh; display: flex; flex-direction: column; }
+  #app .tm { height: auto; flex: 1; border: 0; border-radius: 0; }
+  .msg { max-width: 460px; margin: 18vh auto 0; padding: 24px; text-align: center; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; }
+  .msg h1 { font-size: 20px; margin: 0 0 8px; }
+</style>
+</head>
+<body>
+<div id="app"><div class="msg"><h1>AMA Team</h1><p>Opening…</p></div></div>
+<script src="/config.js"></script>
+<script>
+  (function () {
+    var CFG = window.AMAOS_CONFIG || {}, URL_ = (CFG.supabaseUrl || '') + '/functions/v1/amaos-team';
+    var key = (location.hash || '').replace(/^#/, '').split(/[?&]/)[0];
+    try { if (key) localStorage.setItem('amaTeamGuestKey', key); else key = localStorage.getItem('amaTeamGuestKey') || ''; } catch (e) {}
+    var app = document.getElementById('app');
+    var gone = function (t) { try { localStorage.removeItem('amaTeamGuestKey'); } catch (e) {} app.innerHTML = '<div class="msg"><h1>AMA Team</h1><p>' + String(t).replace(/[&<>]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]; }) + '</p></div>'; };
+    if (!/^[A-Za-z0-9_-]{20,64}$/.test(key)) { gone('This link isn’t complete. Ask the person at AMA who sent it to send it again.'); return; }
+    window.AMA_TEAM_CFG = { guest: true, title: 'AMA Team', onGone: gone,
+      api: function (b) { return fetch(URL_, { method: 'POST', headers: { 'content-type': 'application/json', apikey: CFG.supabaseAnonKey || '', Authorization: 'Bearer ' + (CFG.supabaseAnonKey || '') }, body: JSON.stringify(Object.assign({ key: key }, b)) }).then(function (r) { return r.json(); }); } };
+    var s = document.createElement('script'); s.src = '/team.js?v=20261216a'; s.onload = function () { window.AMA_TEAM.open(app); }; document.body.appendChild(s);
+  })();
+</script>
+</body>
+</html>
