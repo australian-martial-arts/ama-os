@@ -354,7 +354,14 @@ export async function holdPreview(me: { name: string }, p: Row) {
     next: saved ? "Only recorded. Nothing is sent to the family." : meets ? "The family is emailed this straight away." : "Mark or Sarah approve it first. Once approved, the family is emailed this." };
 }
 export async function holdLogNew(me: { name: string }, p: Row) {
-  const all = await rows(), id = await newId(all), { f, saved, meets, status } = holdFields(me, p, id);
+  const all = await rows();
+  // 16 Dec 2026 (Mark: "there are duplicates appearing in the holds"): the same family logged twice. Stop and show the open one first.
+  if (!p.separate) { const m9 = last9(p.mobile), nm = (s(p.first) + " " + s(p.last)).trim().toLowerCase(), t0 = todayYmd();
+    const open = all.find((r) => { const st = s(r["Status"]); if (/declin|withdrawn|no freeze needed|^duplicate/i.test(st) || s(r["Resumed at"])) return false;
+      const fe = day(r["Freeze ends"]); if (fe && fe < t0 && !/awaiting/i.test(st)) return false;
+      return (m9.length === 9 && last9(r["Mobile"]) === m9) || (nm.length > 3 && s(r["Account holder"]).toLowerCase() === nm); });
+    if (open) return { ok: false, dup: true, dupId: s(open["Request ID"]), error: "This family already has a hold: " + s(open["Request ID"]) + " (" + s(open["Status"]) + (day(open["Freeze starts"]) ? ", " + dShort(day(open["Freeze starts"])) + " to " + dShort(day(open["Freeze ends"])) : "") + "). Open that one instead, or log this as a separate hold." }; }
+  const id = await newId(all), { f, saved, meets, status } = holdFields(me, p, id);
   await writeRecord("Holds", "holds", id, f, me.name, "add");
   if (saved) return { ok: true, id, status, approval: "not needed", saved: true };
   const sent = await holdTick(id);

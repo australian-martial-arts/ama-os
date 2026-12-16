@@ -3286,9 +3286,10 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
         formPrev('holdpreview', { first: v('hfFirst'), last: v('hfLast'), mobile: v('hfMobile'), email: v('hfEmail'), students: v('hfKids'), location: v('hfLoc'), reason: v('hfWhy'),
           condition: v('hfWhy') === 'medical' ? v('hfCond') : '', other: v('hfWhy') === 'other' ? v('hfOther') : '', certificate: v('hfWhy') === 'medical' ? v('hfCert') : '',
           words: v('hfWords'), offered: v('hfOffered'), saved: saved, start: saved ? '' : v('hfStart'), end: saved ? '' : v('hfEnd'), weeks: saved ? '' : c.wks, debit: v('hfDebit'), prior: v('hfPrior'),
-          staffNotes: v('hfNotes'), meets_terms: !saved && c.meets, exception_reason: c.meets ? '' : c.why2, terms_version: '2026.2' }, m, function (P) {
+          staffNotes: v('hfNotes'), meets_terms: !saved && c.meets, exception_reason: c.meets ? '' : c.why2, terms_version: '2026.2' }, m, function hfSave(P) {
         $('hfGo').disabled = true; m.className = 'msg'; m.textContent = 'Saving...';
         hubAct(Object.assign({ kind: 'holdnew' }, P)).then(function (r) {
+          if (r && r.dup) { $('hfGo').disabled = false; m.className = 'msg err'; m.innerHTML = esc(r.error) + ' <button type="button" class="chip" data-hfsep>Log it as a separate hold</button>'; m.querySelector('[data-hfsep]').onclick = function () { hfSave(Object.assign({}, P, { separate: true })); }; return; } // 16 Dec 2026 (Mark): no more double-logged holds
           $('hfGo').disabled = false;
           if (!r || !r.ok) { m.className = 'msg err'; m.innerHTML = esc((r && r.error) || 'Not saved.') + (r && r.useOld ? ' <a href="https://train.australianmartialarts.com.au/membership-freeze" target="_blank" rel="noopener">Open the old hold form &#8599;</a>' : ''); return; }
           box.innerHTML = '<div class="box"><p class="msg ok">Saved as ' + esc(r.id) + '. ' + (r.saved ? 'Recorded: no hold needed.' : r.approval === 'requested' ? 'Sent for approval. The family is emailed once it is approved.' : 'The family has been emailed the hold agreement to sign.') + '</p></div>';
@@ -3598,10 +3599,11 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
         formPrev('cxpreview', { first: v('cxFirst'), last: v('cxLast'), mobile: v('cxMobile'), email: v('cxEmail'), students: v('cxKids'), location: v('cxLoc'),
           reason: r.k, reasonText: r.t, words: v('cxWords'), offered: offer && !/^Nothing/.test(offer) ? offer : '', saved: saved, complaint: !!r.complaint,
           emailIn: saved ? '' : C.emailIn, emailDate: C.emailIn === 'yes' ? v('cxEdate') || today : today, wanted: saved ? '' : v('cxWanted'), pushBack: C.push === 'yes',
-          uniform: saved ? '' : ($('cxUniBox').hidden ? 'No balance - member over 12 months' : v('cxUni')), joined: L.joined || '', months: L.months == null ? '' : L.months, notes: v('cxNotes'), lastPay: v('cxLastPay') }, m, function (P) {
+          uniform: saved ? '' : ($('cxUniBox').hidden ? 'No balance - member over 12 months' : v('cxUni')), joined: L.joined || '', months: L.months == null ? '' : L.months, notes: v('cxNotes'), lastPay: v('cxLastPay') }, m, function cxSave(P) {
         $('cxGo').disabled = true; m.className = 'msg'; m.textContent = 'Saving...';
         hubAct(Object.assign({ kind: 'cancel' }, P)).then(function (j) {
           $('cxGo').disabled = false;
+          if (j && j.dup) { m.className = 'msg err'; m.innerHTML = esc(j.error) + ' <button type="button" class="chip" data-cxsep>Log it as a separate cancellation</button>'; m.querySelector('[data-cxsep]').onclick = function () { cxSave(Object.assign({}, P, { separate: true })); }; return; } // 16 Dec 2026 (Mark): no more double-logged cancellations
           if (!j || !j.ok) { m.className = 'msg err'; m.textContent = (j && j.error) || 'Not saved.'; return; }
           var st = j.status || '', next = /^saved/.test(st) ? 'Logged as a save. Nothing goes to EFC.' : st === 'waiting for signature' ? 'The parent is emailed a link to check the details and sign. The 30 days start on the day they sign.' :
             st === 'awaiting approval' ? 'Sent to Mark and Sarah. Until one of them replies, the 30 days stand (to ' + esc(j.noticeEnds) + ').' : 'Notice runs to ' + esc(j.noticeEnds) + '. It is on the list to action in EFC.';
