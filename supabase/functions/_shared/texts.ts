@@ -22,6 +22,7 @@ export function chanOf(type: string) { const u = type.toUpperCase();
   return ""; }
 const SKIPPED: Record<string, number> = {};
 export const CHAN_NAME: Record<string, string> = { sms: "Text", fb: "Facebook Messenger", ig: "Instagram" };
+export const CALLS_PREVIEW = ["mark", "tate"]; // 16 Dec 2026: Calls box and the incoming-call banner, Mark and Tate first
 export const TEXT_PREVIEW = ["mark", "tate"]; // 15 Dec 2026: Mark OK'd Texts for the Email staff; the Staff box (alerts about other staff) stays Mark and Tate
 
 // ---------- sync ----------
@@ -58,14 +59,20 @@ async function readConv(id: string, full: boolean, U: Record<string, string>, un
     const j = await ghl("/conversations/" + id + "/messages", { limit: 100, ...(last ? { lastMessageId: last } : {}) });
     const M = (j.messages ?? {}) as Row, list = (Array.isArray(M) ? M : (M.messages ?? [])) as Row[]; pages++;
     if (!list.length) break;
-    const rows: Row[] = [];
+    const rows: Row[] = [], calls: Row[] = [];
     for (const m of list) {
-      const t = s(m.messageType || m.type), ch = chanOf(t); if (!ch) { SKIPPED[t || "?"] = (SKIPPED[t || "?"] ?? 0) + 1; continue; } // texts, Messenger and Instagram only
+      const t = s(m.messageType || m.type), ch = chanOf(t);
+      if (/CALL/i.test(t) && !/ACTIVITY/i.test(t)) { const cm = ((m.meta as Row)?.call ?? {}) as Row, uid = s(m.userId); // 16 Dec 2026: calls, for Calls and the incoming-call banner
+        calls.push({ id: s(m.id), conv_id: id, contact_id: s(m.contactId), dir: /in/i.test(s(m.direction)) ? "in" : "out", status: s(cm.status || m.status).toLowerCase(),
+          duration: Math.round(Number(cm.duration) || 0), at: new Date(s(m.dateAdded) || Date.now()), user_id: uid, by_name: uid ? (U[uid] ?? "") : "", meta: JSON.stringify(m.meta ?? {}) }); continue; }
+      if (!ch) { SKIPPED[t || "?"] = (SKIPPED[t || "?"] ?? 0) + 1; continue; } // texts, Messenger and Instagram only
       const dir = /in/i.test(s(m.direction)) ? "in" : "out", src = s(m.source), uid = s(m.userId);
       rows.push({ id: s(m.id), conv_id: id, contact_id: s(m.contactId), dir, body: s(m.body), at: new Date(s(m.dateAdded) || Date.now()), status: s(m.status), source: src,
         auto: dir === "out" && (AUTO_SRC.test(src) || !uid), user_id: uid, by_name: uid ? (U[uid] ?? "") : "",
         files: Array.isArray(m.attachments) && (m.attachments as unknown[]).length ? JSON.stringify(m.attachments) : null, channel: ch });
     }
+    if (calls.length) await sql`insert into ama_os.calls ${sql(calls as never, "id", "conv_id", "contact_id", "dir", "status", "duration", "at", "user_id", "by_name", "meta")}
+        on conflict (id) do update set status = excluded.status, duration = excluded.duration, meta = excluded.meta, by_name = case when excluded.by_name <> '' then excluded.by_name else calls.by_name end, updated_at = now()`;
     let known = 0;
     if (rows.length) { // one insert per page of texts
       const r = await sql`insert into ama_os.sms_messages ${sql(rows as never, "id", "conv_id", "contact_id", "dir", "body", "at", "status", "source", "auto", "user_id", "by_name", "files", "channel")}
@@ -197,13 +204,27 @@ export async function textsApi(me: { name: string; first: string }, b: Row) {
     const sync = await lget("sms_sync"), hist = await lget("sms_hist");
     return { ok: true, rows, counts: c, canSend, sync: { ...(sync ?? {}), histDone: !!hist?.done, histConvs: hist?.n ?? 0 } };
   }
+  if (op === "calls" || op === "callnow") { // 16 Dec 2026 (Tate): who is calling, the calls list; Mark and Tate first
+    if (!CALLS_PREVIEW.includes(first)) return { ok: true, rows: [], off: true };
+    const q = s(b.q).trim(), digits = q.replace(/\D/g, ""), like = "%" + q.toLowerCase() + "%";
+    const W = op === "callnow" ? sql`c.dir = 'in' and c.at > now() - interval '3 minutes'`
+      : q ? sql`(lower(t.name) like ${like} or (length(${digits}) >= 4 and t.phone like ${"%" + digits.slice(-8) + "%"}))`
+      : s(b.box) === "missed" ? sql`c.dir = 'in' and (c.duration = 0 or c.status ~ 'no-answer|missed|busy|cancel|voicemail|fail')` : sql`true`;
+    const rows = await sql`select c.id, c.conv_id, c.contact_id, c.dir, c.status, c.duration, c.at, c.by_name, coalesce(t.name, '') as name, coalesce(t.phone, '') as phone,
+        right(regexp_replace(coalesce(t.phone, ''), '\\D', '', 'g'), 9) as fam_key
+      from ama_os.calls c left join ama_os.sms_threads t on t.id = c.conv_id where ${W} order by c.at desc limit ${op === "callnow" ? 5 : Math.min(100, Number(b.limit) || 60)} offset ${Math.max(0, Number(b.offset) || 0)}`;
+    if (op === "callnow") return { ok: true, rows };
+    const c = (await sql`select count(*) filter (where dir = 'in' and (duration = 0 or status ~ 'no-answer|missed|busy|cancel|voicemail|fail') and at > now() - interval '24 hours')::int missed, count(*)::int total from ama_os.calls`)[0];
+    return { ok: true, rows, counts: c };
+  }
   const id = s(b.id); if (!id) return { ok: false, error: "Which conversation?" };
   if (op === "thread") {
     const t = (await sql`select ${SEL}, ${STAFF} as is_staff from ama_os.sms_threads where id = ${id}`)[0]; if (!t || (t.is_staff && !seeStaff)) return { ok: false, error: "Not found." };
     const msgs = await sql`select id, dir, body, at, status, auto, by_name, source, files, channel from ama_os.sms_messages where conv_id = ${id} order by at desc limit ${Math.min(2000, Number(b.limit) || 300)}`;
     const notes = await sql`select id, by_name, at, text from ama_os.sms_notes where conv_id = ${id} order by at`;
+    const calls = CALLS_PREVIEW.includes(first) ? await sql`select id, dir, status, duration, at, by_name from ama_os.calls where conv_id = ${id} order by at desc limit 200` : [];
     if (!b.peek) await sql`update ama_os.sms_threads set seen_at = now(), seen_by = ${me.name} where id = ${id}`; // opened = read (arrow keys only peek)
-    return { ok: true, thread: { ...t, unread: b.peek ? t.unread : false }, msgs: msgs.reverse(), notes, canSend };
+    return { ok: true, thread: { ...t, unread: b.peek ? t.unread : false }, msgs: msgs.reverse(), notes, calls: calls.reverse(), canSend };
   }
   if (op === "family") { const t = (await sql`select phone from ama_os.sms_threads where id = ${id}`)[0]; return { ok: true, family: t ? await familyByMobile(s(t.phone)).catch(() => null) : null }; }
   if (op === "unread" || op === "read") { await sql`update ama_os.sms_threads set seen_at = ${op === "read" ? new Date() : new Date(0)}, seen_by = ${me.name} where id = ${id}`;

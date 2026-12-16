@@ -5245,6 +5245,48 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
     window.AMAOS_GO = function (id) { osOpen(id); }; // 10 Dec 2026: screens in their own file open another screen
     window.AMA_SCREENS = function () { return Object.keys(I).filter(function (id) { try { return I[id].l && (!I[id].can || I[id].can()); } catch (e) { return false; } }).map(function (id) { return { id: id, l: I[id].l }; }); }; // 14 Dec 2026: Ask AMA OS offers a button to the right screen
     window.AMAOS_OPEN_FAMILY = function (key) { if (key) famPick(key); }; // 10 Dec 2026: the Email screen opens a family page
+    // 16 Dec 2026 (Tate: "see who is calling and open the family card, and call via GHL"): a banner on every screen when a family calls
+    // the GHL number (from GHL's call log, read every 20 seconds). Mark and Tate first.
+    (function () {
+      var seen = {}; try { seen = JSON.parse(localStorage.getItem('amaosCallSeen') || '{}'); } catch (e) {}
+      var esc2 = function (v) { return String(v == null ? '' : v).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+      var ph = function (p) { var d = String(p || '').replace(/\D/g, ''); if (/^614\d{8}$/.test(d)) d = '0' + d.slice(2); return d.length === 10 ? d.slice(0, 4) + ' ' + d.slice(4, 7) + ' ' + d.slice(7) : String(p || ''); };
+      function who() { return String((ME && ME.name) || '').split(' ')[0].toLowerCase(); }
+      function css() { if (document.getElementById('clCss')) return; var st = document.createElement('style'); st.id = 'clCss';
+        st.textContent = '#clBox{position:fixed;right:16px;bottom:16px;z-index:9999;display:flex;flex-direction:column;gap:8px;max-width:min(360px,calc(100vw - 32px))}' +
+          '.cl-c{background:var(--panel,#fff);color:var(--ink,#111);border:1px solid var(--line,#ddd);border-left:4px solid #0B6A35;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.18);padding:12px 14px;font-size:14px}' +
+          '.cl-c.miss{border-left-color:#c0392b}.cl-c .h{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#0B6A35}.cl-c.miss .h{color:#c0392b}' +
+          '.cl-c .n{font-size:16px;font-weight:700;margin:2px 0}.cl-c .p{color:var(--ink-3,#666);font-size:13px}.cl-c .b{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}' +
+          '.cl-c .b button,.cl-c .b a{font:inherit;font-size:13px;border:1px solid var(--line,#ddd);background:var(--bg,#fff);color:var(--ink,#111);border-radius:999px;padding:5px 11px;cursor:pointer;text-decoration:none}' +
+          '.cl-c .b .pri{background:#0B6A35;border-color:#0B6A35;color:#fff}.cl-x{float:right;border:0;background:none;font-size:18px;line-height:1;color:var(--ink-3,#888);cursor:pointer}';
+        document.head.appendChild(st); }
+      function show(c) {
+        css(); var box = document.getElementById('clBox'); if (!box) { box = document.createElement('div'); box.id = 'clBox'; document.body.appendChild(box); }
+        if (box.querySelector('[data-cl="' + c.id + '"]')) return;
+        var live = /ringing|in-progress|initiated|queued/.test(c.status || '') && !c.duration, miss = !live && (!c.duration || /no-answer|missed|busy|cancel|voicemail|fail/.test(c.status || ''));
+        var d = document.createElement('div'); d.className = 'cl-c' + (miss ? ' miss' : ''); d.dataset.cl = c.id;
+        d.innerHTML = '<button type="button" class="cl-x" aria-label="Dismiss">&times;</button><div class="h">' + (live ? 'Calling now' : miss ? 'Missed call' : 'Just called') + '</div>' +
+          '<div class="n">' + esc2(c.name || ph(c.phone) || 'Unknown caller') + '</div><div class="p">' + esc2(ph(c.phone)) + '</div><div class="b">' +
+          (c.fam_key && String(c.fam_key).length === 9 ? '<button type="button" class="pri" data-a="fam">Family card</button>' : '') +
+          '<button type="button" data-a="tx">Texts and calls</button>' +
+          '<a href="https://app.gohighlevel.com/v2/location/mJHWOMMUzCTf7U6UVESA/conversations/conversations/' + encodeURIComponent(c.conv_id) + '" target="_blank" rel="noopener" data-a="ghl">Call back in GHL</a></div>';
+        var bye = function () { seen[c.id] = Date.now(); try { localStorage.setItem('amaosCallSeen', JSON.stringify(seen)); } catch (e) {} d.remove(); };
+        d.querySelector('.cl-x').onclick = bye;
+        d.querySelectorAll('[data-a]').forEach(function (b) { b.addEventListener('click', function () { var a = b.dataset.a;
+          if (a === 'fam') famPick(String(c.fam_key));
+          if (a === 'tx') { if (window.AMA_TEXTS_OPEN_CONV) window.AMA_TEXTS_OPEN_CONV(c.conv_id); go('texts'); }
+          bye(); }); });
+        box.appendChild(d);
+        setTimeout(function () { if (d.isConnected && !live) bye(); }, 10 * 60000);
+      }
+      function tick() {
+        if (document.hidden || !/^(mark|tate)$/.test(who())) return;
+        window.AMAOS_API({ act: 'texts' }, { op: 'callnow' }).then(function (j) { if (!j || !j.ok) return;
+          var now = Date.now(); Object.keys(seen).forEach(function (k) { if (now - seen[k] > 864e5) delete seen[k]; });
+          (j.rows || []).forEach(function (c) { if (!seen[c.id]) show(c); }); }, function () {});
+      }
+      setInterval(tick, 15000); setTimeout(tick, 4000);
+    })();
     function famPick(key) { $('findDrop').hidden = true; $('findQ').blur(); if (CUR !== 'find') go('find'); famOpen(key); }
     // the hub screens' own ways in (Upgrades, My work search, the review screens...) open this page
     /* 9 Dec 2026 (Mark): the family card, tidier. What needs doing goes at the top; each message shows two lines (tap to read it all);

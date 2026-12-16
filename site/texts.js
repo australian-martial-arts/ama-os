@@ -10,7 +10,7 @@
   var TZ = 'Australia/Sydney', LOC = 'mJHWOMMUzCTf7U6UVESA';
   var S = { chan: {}, tc: {}, tcBusy: {}, el: null, box: 'open', q: '', rows: [], counts: {}, sync: {}, canSend: false, open: null, cur: -1, th: null, fam: {}, busy: false, more: true, draft: {}, side: true, pending: null };
   var EMOJI = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{1F000}-\u{1F2FF}\u{FE0F}]/u;
-  var BOXES = [['open', 'Open'], ['unread', 'Unread'], ['waiting', 'Reply needed'], ['mine', 'Mine'], ['done', 'Done'], ['staff', 'Staff'], ['all', 'All'], ['fb', 'Facebook'], ['ig', 'Instagram']];
+  var BOXES = [['open', 'Open'], ['unread', 'Unread'], ['waiting', 'Reply needed'], ['mine', 'Mine'], ['done', 'Done'], ['staff', 'Staff'], ['all', 'All'], ['calls', 'Calls'], ['fb', 'Facebook'], ['ig', 'Instagram']];
   // 15 Dec 2026 (Tate: "a section in the texts for meta messages from insta and facebook from ghl"): Messenger and Instagram DMs from GHL
   var CH = { sms: 'Text', fb: 'Messenger', ig: 'Instagram' };
   var IC = (function () { var s = function (d) { return '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + d + '</svg>'; };
@@ -19,7 +19,8 @@
       open: s('<path d="M3 13l2.5-8h13L21 13v6H3z"/><path d="M3 13h5l1.5 2.5h5L16 13h5"/>'), unread: s('<circle cx="12" cy="12" r="4" fill="currentColor"/>'), waiting: s('<path d="M4 5h16v11H8l-4 4z"/><path d="M9 10h6"/>'),
       mine: s('<circle cx="12" cy="8" r="3.8"/><path d="M4.5 20c1.2-3.6 4-5.3 7.5-5.3s6.3 1.7 7.5 5.3"/>'), done: s('<circle cx="12" cy="12" r="8.5"/><path d="M8 12.3l2.7 2.7L16 9.5"/>'), staff: s('<circle cx="9" cy="8" r="3.2"/><path d="M3 19c.9-3 3.1-4.4 6-4.4s5.1 1.4 6 4.4"/><path d="M16 5.5a3 3 0 0 1 0 5.6M18 14.8c1.5.6 2.5 1.9 3 4.2"/>'), all: s('<path d="M4 7h16M4 12h16M4 17h16"/>'),
       back: s('<path d="M20 12H5M11 6l-6 6 6 6"/>'), send: s('<path d="M4 12l16-8-6 16-2.5-6.5z"/><path d="M11.5 13.5L20 4"/>'), side: s('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/>'),
-      ext: s('<path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5H5V6h5"/>'), spark: s('<path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M18.5 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/>'), search: s('<circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/>'), dot: s('<circle cx="12" cy="12" r="3.5" fill="currentColor"/>') }; })();
+      ext: s('<path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5H5V6h5"/>'), spark: s('<path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M18.5 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/>'), search: s('<circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/>'), dot: s('<circle cx="12" cy="12" r="3.5" fill="currentColor"/>'),
+      calls: s('<path d="M5 4h3.5l1.5 4.5-2 1.3a11 11 0 0 0 6.2 6.2l1.3-2L20 15.5V19a1.5 1.5 0 0 1-1.6 1.5C10.6 20 4 13.4 3.5 5.6A1.5 1.5 0 0 1 5 4z"/>') }; })();
   function day(v) { return new Date(v).toLocaleDateString('en-AU', { timeZone: TZ }); }
   function when(v) { var d = new Date(v), now = new Date(); if (isNaN(d)) return ''; if (day(d) === day(now)) return d.toLocaleTimeString('en-AU', { timeZone: TZ, hour: 'numeric', minute: '2-digit' });
     var y = new Date(now.getTime() - 864e5); if (day(d) === day(y)) return 'Yesterday';
@@ -101,8 +102,17 @@
     '@container (max-width:640px){.tx,.tx.sideon,.tx.noside{grid-template-columns:1fr;height:calc(100vh - 100px)}.tx.op .tx-lc{display:none}.tx:not(.op) .tx-th{display:none}.tx-bk{display:inline-flex}.tx-b{max-width:84%}.tx-hd .hide-s{display:none}.tx.drawer .tx-side{width:100%}}';
     document.head.appendChild(st); }
 
-  function boxes() { return BOXES.filter(function (b) { return b[0] !== 'staff' || /^(mark|tate)$/.test(me()); }); }
-  function cnt(b) { var C = S.counts || {}; return { open: C.open, unread: C.unread, waiting: C.waiting, mine: C.mine, staff: C.staff, fb: C.fb, ig: C.ig }[b]; }
+  function boxes() { return BOXES.filter(function (b) { return (b[0] !== 'staff' && b[0] !== 'calls') || /^(mark|tate)$/.test(me()); }); }
+  // 16 Dec 2026 (Tate): calls from GHL. A call row opens its conversation; the family card and calling back in GHL are on the conversation.
+  function callTxt(c) { var miss = c.dir === 'in' && (!c.duration || /no-answer|missed|busy|cancel|voicemail|fail/.test(c.status || '')), live = /ringing|in-progress|initiated|queued|answered/.test(c.status || '') && !c.duration;
+    var len = c.duration ? (c.duration >= 60 ? Math.round(c.duration / 60) + ' min' : c.duration + ' sec') : '';
+    return { miss: miss && !live, t: live ? (c.dir === 'in' ? 'Calling now' : 'Calling out') : c.dir === 'in' ? (miss ? (/voicemail/.test(c.status || '') ? 'Missed call, voicemail' : 'Missed call') : 'Incoming call' + (len ? ', ' + len : '')) : (c.duration ? 'Outgoing call, ' + len : 'Outgoing call, no answer') }; }
+  function ghlCall(id) { return 'https://app.gohighlevel.com/v2/location/' + LOC + '/conversations/conversations/' + encodeURIComponent(id); }
+  function callRow(r, i) { var c = callTxt(r);
+    return '<div class="tx-row' + (S.open === r.id ? ' on' : '') + (i === S.cur && S.open !== r.id ? ' kb' : '') + '" data-id="' + esc(r.id) + '" data-i="' + i + '">' + av(r.name || r.phone) +
+      '<div style="min-width:0"><div class="tx-r1"><span class="tx-nm">' + esc(r.name || phone(r.phone) || 'Unknown caller') + '</span><span class="tx-tm">' + when(r.at) + '</span></div>' +
+      '<div class="tx-r2"><div class="tx-sn"' + (c.miss ? ' style="color:#c0392b"' : '') + '>' + esc(c.t + (r.by_name && !c.miss ? ' · ' + first(r.by_name) : '')) + '</div></div></div></div>'; }
+  function cnt(b) { var C = S.counts || {}; return { open: C.open, unread: C.unread, waiting: C.waiting, mine: C.mine, staff: C.staff, fb: C.fb, ig: C.ig, calls: S.callMissed }[b]; }
   function socs(r) { return String((r && r.social) || '').split(',').filter(Boolean); }
   function chTag(c) { return '<span class="tx-ch ' + c + '">' + IC[c] + CH[c] + '</span>'; }
   // the channels a reply can go on: a text if there's a mobile, Messenger / Instagram if they've written there
@@ -117,9 +127,9 @@
     var bx = BOXES.filter(function (b) { return b[0] === S.box; })[0] || BOXES[0];
     var lc = '<section class="tx-lc"><div class="tx-srch">' + IC.search + '<input id="txQ" type="search" placeholder="Search name, mobile or words" value="' + esc(S.q) + '" aria-label="Search texts"></div>' +
       '<div class="tx-mchips">' + boxes().map(function (b) { var n = cnt(b[0]); return '<button type="button" data-box="' + b[0] + '" aria-pressed="' + (!S.q && S.box === b[0]) + '">' + b[1] + (n ? ' ' + n : '') + '</button>'; }).join('') + '</div>' +
-      '<div class="tx-bh"><b>' + esc(S.q ? 'Search results' : bx[1]) + '</b>' + (S.q ? '' : S.box === 'waiting' ? 'the family texted last' : S.box === 'done' ? 'recently done first' : S.box === 'fb' ? 'Messenger messages from GHL, newest first' : S.box === 'ig' ? 'Instagram messages from GHL, newest first' : 'newest first') + '</div>' +
-      '<div class="tx-list" id="txList">' + (S.rows.length ? S.rows.map(row).join('') + (S.more ? '<div class="tx-empty"><button type="button" class="tx-ib" id="txMore">Show more</button></div>' : '') :
-        '<div class="tx-empty">' + (S.busy ? 'Loading…' : S.q ? 'No texts match “' + esc(S.q) + '”.' : S.box === 'waiting' ? 'Nothing waiting for a reply.' : S.box === 'unread' ? 'All read.' : S.box === 'fb' || S.box === 'ig' ? (S.sync && S.sync.socialLeft ? 'Bringing in ' + CH[S.box] + ' messages from GHL. They show here as each conversation is read.' : 'No ' + CH[S.box] + ' messages.') : 'Nothing here.') + '</div>') + '</div></section>';
+      '<div class="tx-bh"><b>' + esc(S.q ? 'Search results' : bx[1]) + '</b>' + (S.q ? '' : S.box === 'waiting' ? 'the family texted last' : S.box === 'done' ? 'recently done first' : S.box === 'fb' ? 'Messenger messages from GHL, newest first' : S.box === 'ig' ? 'Instagram messages from GHL, newest first' : S.box === 'calls' ? 'GHL calls, newest first' + (S.callMissed ? ' · ' + S.callMissed + ' missed today' : '') : 'newest first') + '</div>' +
+      '<div class="tx-list" id="txList">' + (S.rows.length ? S.rows.map(S.box === 'calls' && !S.q ? callRow : row).join('') + (S.more ? '<div class="tx-empty"><button type="button" class="tx-ib" id="txMore">Show more</button></div>' : '') :
+        '<div class="tx-empty">' + (S.busy ? 'Loading…' : S.q ? 'No texts match “' + esc(S.q) + '”.' : S.box === 'waiting' ? 'Nothing waiting for a reply.' : S.box === 'unread' ? 'All read.' : S.box === 'calls' ? 'No calls yet. Calls show here as GHL logs them (new calls from 16 December).' : S.box === 'fb' || S.box === 'ig' ? (S.sync && S.sync.socialLeft ? 'Bringing in ' + CH[S.box] + ' messages from GHL. They show here as each conversation is read.' : 'No ' + CH[S.box] + ' messages.') : 'Nothing here.') + '</div>') + '</div></section>';
     var th = '<section class="tx-th" id="txTh">' + (S.open ? thread() : '<div class="tx-blank"><div>Pick a conversation<div class="tx-kbd"><kbd>j</kbd> <kbd>k</kbd> move · <kbd>Enter</kbd> open · <kbd>e</kbd> done · <kbd>u</kbd> unread · <kbd>/</kbd> search</div></div></div>') + '</section>';
     var sd = '<aside class="tx-side" id="txSide">' + (S.open ? side() : '') + '</aside>';
     var scroll = el.querySelector('#txList') ? el.querySelector('#txList').scrollTop : 0;
@@ -139,10 +149,11 @@
   }
   function thread() {
     var t = S.th && S.th.thread; if (!t) return '<div class="tx-blank">Loading…</div>';
-    var items = (S.th.msgs || []).map(function (m) { return { k: 'm', at: m.at, m: m }; }).concat((S.th.notes || []).map(function (n) { return { k: 'n', at: n.at, n: n }; })).sort(function (a, b) { return new Date(a.at) - new Date(b.at); });
+    var items = (S.th.msgs || []).map(function (m) { return { k: 'm', at: m.at, m: m }; }).concat((S.th.notes || []).map(function (n) { return { k: 'n', at: n.at, n: n }; })).concat((S.th.calls || []).map(function (c) { return { k: 'c', at: c.at, c: c }; })).sort(function (a, b) { return new Date(a.at) - new Date(b.at); });
     var out = '', lastDay = '', prev = null;
     items.forEach(function (x, i) {
       var d = dayLabel(x.at); if (d !== lastDay) { out += '<div class="tx-day">' + esc(d) + '</div>'; lastDay = d; prev = null; }
+      if (x.k === 'c') { var ct = callTxt(x.c); out += '<div class="tx-note" style="text-align:center;background:none;border:0' + (ct.miss ? ';color:#c0392b' : '') + '">' + IC.calls.replace('width="18" height="18"', 'width="14" height="14" style="vertical-align:-2px"') + ' ' + esc(ct.t) + ' · ' + clock(x.at) + (x.c.by_name ? ' · ' + esc(first(x.c.by_name)) : '') + '</div>'; prev = null; return; }
       if (x.k === 'n') { out += '<div class="tx-note"><b>Team note</b> · ' + esc(x.n.by_name) + ', ' + clock(x.at) + '<br>' + esc(x.n.text) + '</div>'; prev = null; return; }
       var m = x.m, dir = m.dir === 'in' ? 'in' : 'out', nx = items[i + 1], nm = nx && nx.k === 'm' ? nx.m : null;
       var gap = prev && (prev.dir !== m.dir || new Date(m.at) - new Date(prev.at) > 10 * 60000);
@@ -156,6 +167,8 @@
     var mine = t.handler && first(t.handler).toLowerCase() === me();
     var hd = '<div class="tx-hd"><button type="button" class="tx-ib icon tx-bk" id="txBack" aria-label="Back">' + IC.back + '</button>' + av(t.name || t.phone, 36) +
       '<div class="who"><div class="nm">' + esc(t.name || phone(t.phone)) + '</div><div class="ph">' + esc([phone(t.phone)].concat(socs(t).map(function (c) { return CH[c]; })).filter(Boolean).join(' · ')) + (t.handler ? ' · ' + esc(first(t.handler)) + ' has it' : '') + '</div></div><div class="acts">' +
+      (/^(mark|tate)$/.test(me()) ? (S.fam[t.id] && window.AMAOS_OPEN_FAMILY ? '<button type="button" class="tx-ib" id="txFam2">Family card</button>' : '') +
+        '<a class="tx-ib" href="' + ghlCall(t.id) + '" target="_blank" rel="noopener" title="Opens this conversation in GHL: press the phone icon there to call">' + IC.calls + ' Call in GHL</a>' : '') +
       '<button type="button" class="tx-ib hide-s" data-op="unread" title="Mark as unread (u)">Mark unread</button>' +
       '<button type="button" class="tx-ib hide-s" data-op="' + (mine ? 'drop' : 'take') + '">' + (mine ? 'Let go' : 'Assign to me') + '</button>' +
       '<button type="button" class="tx-ib ' + (t.status === 'done' ? 'ok' : 'pri') + '" data-op="' + (t.status === 'done' ? 'undone' : 'done') + '" title="Done (e)">' + (t.status === 'done' ? IC.done + ' Done' : 'Mark done') + '</button>' +
@@ -222,6 +235,7 @@
       if (a === 'how' && S.sug) { tidy(S.sug.mode, b.dataset.how, S.sug.text); return; }
       S.sug = null; draw(); }; });
     var un = el.querySelector('#txUndo'); if (un) un.onclick = function () { if (S.pending) { clearInterval(S.pending.iv); S.draft[S.pending.id] = S.pending.text; S.pending = null; S.replyFocus = true; draw(); } };
+    var fb2 = el.querySelector('#txFam2'); if (fb2) fb2.onclick = function () { var f = S.fam[S.open]; if (f && window.AMAOS_OPEN_FAMILY) window.AMAOS_OPEN_FAMILY(f.key); };
     var fb = el.querySelector('#txFam'); if (fb) fb.onclick = function () { var f = S.fam[S.open]; if (f && window.AMAOS_OPEN_FAMILY) window.AMAOS_OPEN_FAMILY(f.key); };
     var nb = el.querySelector('#txNoteB'), nt = el.querySelector('#txNoteT'); if (nb) nb.onclick = function () { var v = (nt.value || '').trim(); if (!v) return; nb.disabled = true; API({ op: 'note', id: S.open, text: v }).then(function () { refresh(); }); };
   }
@@ -240,9 +254,15 @@
       else { S.th.thread.status = 'done'; draw(); } return; }
     if (op === 'unread') { API({ op: 'unread', id: id }).then(function () { refresh(); }); S.open = null; S.th = null; draw(); return; }
     API({ op: op, id: id }).then(function () { refresh(); }); }
-  function counts() { API({ op: 'list', box: S.box, q: S.q, limit: 1 }).then(function (j) { if (j && j.ok) { S.counts = j.counts || {}; S.sync = j.sync || {}; draw(); } }); }
+  function counts() { API({ op: 'list', box: S.box === 'calls' ? 'open' : S.box, q: S.q, limit: 1 }).then(function (j) { if (j && j.ok) { S.counts = j.counts || {}; S.sync = j.sync || {}; S.canSend = !!j.canSend; draw(); } });
+    if (/^(mark|tate)$/.test(me()) && S.box !== 'calls') API({ op: 'calls', limit: 1 }).then(function (j) { if (j && j.ok) { S.callMissed = (j.counts || {}).missed || 0; draw(); } }); }
+  function loadCalls(more) {
+    return API({ op: 'calls', offset: more ? S.rows.length : 0, limit: 60 }).then(function (j) { S.busy = false; if (!j || !j.ok) { S.rows = []; draw(); return; }
+      var rows = (j.rows || []).map(function (c) { return Object.assign({}, c, { call_id: c.id, id: c.conv_id }); });
+      S.rows = more ? S.rows.concat(rows) : rows; S.more = rows.length === 60; S.callMissed = (j.counts || {}).missed || 0; draw(); }); }
   function load(more) {
     S.busy = true; if (!more) { S.rows = []; S.more = true; } draw();
+    if (S.box === 'calls' && !S.q) { counts(); return loadCalls(more); }
     return API({ op: 'list', box: S.box, q: S.q, offset: more ? S.rows.length : 0, limit: 50 }).then(function (j) { S.busy = false; if (!j || !j.ok) { S.el.innerHTML = '<p class="note">' + esc((j && j.error) || 'Texts could not load.') + '</p>'; return; }
       S.rows = more ? S.rows.concat(j.rows || []) : (j.rows || []); S.more = (j.rows || []).length === 50; S.counts = j.counts || {}; S.sync = j.sync || {}; S.canSend = !!j.canSend; draw();
       if (!more) S.rows.slice(0, 8).forEach(function (r) { prefetch(r.id); }); });
@@ -256,9 +276,10 @@
     S.th = S.tc[id] ? Object.assign({}, S.tc[id], { thread: Object.assign({}, S.tc[id].thread, row ? { status: row.status, handler: row.handler } : {}) }) : row ? { stub: true, thread: row, msgs: [], notes: [] } : null; draw();
     API({ op: 'thread', id: id, peek: !!peek }).then(function (j) { if (j && j.ok) S.tc[id] = j; if (S.open !== id) return; S.th = j && j.ok ? j : (S.th && !S.th.stub ? S.th : { thread: { id: id, name: 'Could not load' }, msgs: [] }); S.canSend = !!(j && j.canSend);
       if (!peek) S.rows.forEach(function (r) { if (r.id === id) r.unread = false; }); draw(); if (!peek) counts(); });
-    if (S.fam[id] === undefined) API({ op: 'family', id: id }).then(function (j) { S.fam[id] = j && j.ok ? j.family : null; if (S.open === id) { var sd = S.el.querySelector('#txSide'); if (sd) { sd.innerHTML = side(); wire(); } } });
+    if (S.fam[id] === undefined) API({ op: 'family', id: id }).then(function (j) { S.fam[id] = j && j.ok ? j.family : null; if (S.open === id) { if (S.fam[id] && /^(mark|tate)$/.test(me())) { draw(); return; } var sd = S.el.querySelector('#txSide'); if (sd) { sd.innerHTML = side(); wire(); } } });
   }
-  function refresh() { var id = S.open; return Promise.all([API({ op: 'list', box: S.box, q: S.q, limit: Math.max(50, S.rows.length) }), id ? API({ op: 'thread', id: id }) : null]).then(function (r) {
+  function refresh() { var id = S.open; if (S.box === 'calls' && !S.q) { return Promise.all([loadCalls(), id ? API({ op: 'thread', id: id }) : null]).then(function (r) { if (id && r[1] && r[1].ok) { S.tc[id] = r[1]; if (S.open === id) S.th = r[1]; draw(); } }); }
+    return Promise.all([API({ op: 'list', box: S.box, q: S.q, limit: Math.max(50, S.rows.length) }), id ? API({ op: 'thread', id: id }) : null]).then(function (r) {
     if (r[0] && r[0].ok) { S.rows = r[0].rows || []; S.counts = r[0].counts || {}; S.sync = r[0].sync || {}; }
     if (id && r[1] && r[1].ok) { S.tc[id] = r[1]; if (S.open === id) S.th = r[1]; } draw(); }); }
   document.addEventListener('keydown', function (e) {
@@ -275,7 +296,8 @@
     if (k === 'r' && S.open) { e.preventDefault(); var t = S.el.querySelector('#txText'); if (t) t.focus(); return; }
   });
   var poll = null;
-  window.AMA_TEXTS = { open: function (el) { S.el = el; try { S.side = localStorage.getItem('amaosTxSide') !== '0'; } catch (e) {} load(); clearInterval(poll);
+  window.AMA_TEXTS_OPEN_CONV = function (id) { S.want = id; };
+  window.AMA_TEXTS = { open: function (el) { S.el = el; try { S.side = localStorage.getItem('amaosTxSide') !== '0'; } catch (e) {} if (S.want) { var w = S.want; S.want = null; S.box = 'calls'; S.q = ''; load().then(function () { openThread(w); }); } else load(); clearInterval(poll);
     poll = setInterval(function () { if (S.el && S.el.isConnected && !S.el.closest('[hidden]') && !document.hidden && !S.pending) { var a = document.activeElement; if (!(a && (a.id === 'txText' || a.id === 'txNoteT' || a.id === 'txQ'))) refresh(); } }, 15000); } };
   var t0 = document.getElementById('tabTexts'); if (t0 && !t0.hidden) window.AMA_TEXTS.open(t0);
 })();
