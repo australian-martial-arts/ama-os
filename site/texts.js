@@ -104,7 +104,7 @@
 
   function boxes() { return BOXES.filter(function (b) { return (b[0] !== 'staff' && b[0] !== 'calls') || /^(mark|tate)$/.test(me()); }); }
   // 16 Dec 2026 (Tate): calls from GHL. A call row opens its conversation; the family card and calling back in GHL are on the conversation.
-  function callTxt(c) { var miss = c.dir === 'in' && (!c.duration || /no-answer|missed|busy|cancel|voicemail|fail/.test(c.status || '')), live = /ringing|in-progress|initiated|queued|answered/.test(c.status || '') && !c.duration;
+  function callTxt(c) { var miss = c.dir === 'in' && (!c.duration || /no-answer|missed|busy|cancel|voicemail|fail/.test(c.status || '')), live = /ringing|in-progress|initiated|queued|answered/.test(c.status || '') && !c.duration && Date.now() - new Date(c.at).getTime() < 5 * 60000;
     var len = c.duration ? (c.duration >= 60 ? Math.round(c.duration / 60) + ' min' : c.duration + ' sec') : '';
     return { miss: miss && !live, t: live ? (c.dir === 'in' ? 'Calling now' : 'Calling out') : c.dir === 'in' ? (miss ? (/voicemail/.test(c.status || '') ? 'Missed call, voicemail' : 'Missed call') : 'Incoming call' + (len ? ', ' + len : '')) : (c.duration ? 'Outgoing call, ' + len : 'Outgoing call, no answer') }; }
   function ghlCall(id) { return 'https://app.gohighlevel.com/v2/location/' + LOC + '/conversations/conversations/' + encodeURIComponent(id); }

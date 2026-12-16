@@ -152,6 +152,8 @@ export async function textsQuick() {
     const list = await convPage(); if (list.length) { await saveConvs(list); out.convs = list.length;
       const top = Math.max(...list.map((c) => Number(c.lastMessageDate) || 0)), head = Number((await lget("sms_head"))?.at ?? 0);
       if (top > head) await lput("sms_head", { at: top }); }
+    // 16 Dec 2026: a call still ringing when it was read: read its conversation again until GHL says how it ended
+    await sql`update ama_os.sms_threads set synced_at = null where id in (select conv_id from ama_os.calls where status ~ 'ringing|in-progress|initiated|queued' and at > now() - interval '30 minutes' and updated_at < now() - interval '15 seconds')`.catch(() => {});
     const todo = await sql`select id, full_done from ama_os.sms_threads where synced_at is null or conv_at > synced_at order by conv_at desc nulls last limit 20`;
     if (todo.length) { const U = await users();
       const r = await Promise.all(todo.map((t) => readConv(s(t.id), !t.full_done, U).catch((e) => { console.log("texts quick " + String(e).slice(0, 120)); return -1; })));

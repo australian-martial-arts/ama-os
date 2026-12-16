@@ -5263,7 +5263,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
       function show(c) {
         css(); var box = document.getElementById('clBox'); if (!box) { box = document.createElement('div'); box.id = 'clBox'; document.body.appendChild(box); }
         if (box.querySelector('[data-cl="' + c.id + '"]')) return;
-        var live = /ringing|in-progress|initiated|queued/.test(c.status || '') && !c.duration, miss = !live && (!c.duration || /no-answer|missed|busy|cancel|voicemail|fail/.test(c.status || ''));
+        var live = /ringing|in-progress|initiated|queued/.test(c.status || '') && !c.duration && Date.now() - new Date(c.at).getTime() < 5 * 60000, miss = !live && (!c.duration || /no-answer|missed|busy|cancel|voicemail|fail/.test(c.status || ''));
         var d = document.createElement('div'); d.className = 'cl-c' + (miss ? ' miss' : ''); d.dataset.cl = c.id;
         d.innerHTML = '<button type="button" class="cl-x" aria-label="Dismiss">&times;</button><div class="h">' + (live ? 'Calling now' : miss ? 'Missed call' : 'Just called') + '</div>' +
           '<div class="n">' + esc2(c.name || ph(c.phone) || 'Unknown caller') + '</div><div class="p">' + esc2(ph(c.phone)) + '</div><div class="b">' +
