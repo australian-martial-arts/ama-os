@@ -84,4 +84,4 @@ lovely day.
   Adults 18+. Family Class, Kickboxing, BJJ, Kung Fu, Tricking, NeuroArts, Women's Only and Recovery only when the caller asks for
   them by name and the age fits.
 - **Times:** only that calendar's GHL free slots over the next six weeks. Asked for a day, it gives every time on the next such day;
-  not asked, the next six times and which other days have times. A slot that is not free is never swapped for another time.
+  not asked, the next four times and which other days have times. A slot that is not free is never swapped for another time.
