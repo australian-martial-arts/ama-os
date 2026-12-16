@@ -102,6 +102,9 @@
     '.sx-h{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--g-ink);margin:0 0 10px}.sx-h svg{width:18px;height:18px;color:var(--g-ink3)}' +
     '.sx-top{display:flex;align-items:center;gap:12px}.sx-top .gm-av{margin:0;width:44px;height:44px;flex:none}.sx-id{min-width:0;display:flex;flex-direction:column}.sx-id b{font-size:16px;font-weight:600;color:var(--g-ink)}.sx-id span{font-size:12.5px;color:var(--g-ink3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
     '.sx-meta{display:flex;flex-wrap:wrap;gap:6px 16px;margin:12px 0 0;font-size:13px;color:var(--g-ink2)}.sx-meta a,.sx-meta span{display:inline-flex;align-items:center;gap:6px;color:inherit;text-decoration:none}.sx-meta a:hover{color:var(--g-blue)}.sx-meta svg{width:16px;height:16px;color:var(--g-ink3)}' +
+    '.gm-mc{cursor:pointer;align-items:center;padding-top:10px;padding-bottom:10px}.gm-mc:hover{background:rgba(127,127,127,.06)}.gm-mc .gm-av{width:32px;height:32px;font-size:14px}.gm-mcl{min-width:0;display:flex;gap:12px;align-items:baseline;overflow:hidden}.gm-mcl b{flex:none;font-weight:600}.gm-mcl span{color:#5f6368;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}.gm-mc{grid-template-columns:56px minmax(0,1fr) auto}.gm-mc .tm{font-size:12px;color:#5f6368;padding-left:12px;white-space:nowrap}'+
+    '.gm-fold{display:flex;align-items:center;gap:12px;width:100%;border:0;border-bottom:1px solid var(--g-line);background:none;padding:6px 16px;cursor:pointer;font:inherit;font-size:13px;color:#1a73e8}.gm-fold span{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:50%;border:1px solid #dadce0;background:#fff;color:#444;font-weight:600;margin-left:12px}.gm-fold:hover{background:rgba(127,127,127,.06)}'+
+    '.gm-dots{display:inline-block;margin:6px 0 4px;padding:0 8px;height:18px;line-height:12px;border:0;border-radius:6px;background:#e8eaed;color:#444;font-size:14px;letter-spacing:1px;cursor:pointer}.gm-dots:hover{background:#dadce0}'+
     '.sx-give{margin-top:10px}.sx-give label{display:flex;align-items:center;gap:8px;font-size:13px;color:#5f6368}.sx-give select{flex:1;min-width:0;padding:7px 8px;border:1px solid #dadce0;border-radius:8px;font:inherit;color:#202124;background:#fff}'+'.sx-acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}.sx-col{display:flex;flex-direction:column;gap:6px;margin-top:12px}.sx-col:empty{display:none}.sx-col .sx-b{justify-content:center;height:36px;border-radius:18px}' +
     '.sx-b{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:8px;border:1px solid var(--g-line);background:var(--g-pan);color:var(--g-ink2)!important;font-size:13px!important;font-weight:500!important;cursor:pointer}.sx-b:hover{background:var(--g-hov)}.sx-b svg{width:16px;height:16px}.sx-b:disabled{opacity:.6}' +
     '.sx-b.pri{background:var(--g-blue);border-color:var(--g-blue);color:var(--g-bluet)!important}.sx-b.pri:hover{filter:brightness(1.08);background:var(--g-blue)}' +
@@ -273,6 +276,18 @@
     });
   }
 
+  /* 16 Dec 2026: the quoted part of a reply (Gmail, Apple Mail, Outlook, Yahoo), hidden until ••• is pressed */
+  var EMQSEL = '.gmail_quote,blockquote[type=cite],#appendonsend~*,#divRplyFwdMsg,#divRplyFwdMsg~*,.yahoo_quoted,[id^=mail-editor-reference-message],.moz-cite-prefix,blockquote.moz-cite';
+  var EMQCSS = EMQSEL.split(',').map(function (x) { return '.amaq ' + x; }).join(',') + '{display:none!important}';
+  var EMQRE = /^(?:On\s.{4,300}\swrote:\s*$|-{2,}\s*Original Message|_{8,}\s*$|From:\s.+\n(?:Sent|Date):\s)|^>/m;
+  function emMain(t) { t = String(t || ''); var k = t.search(EMQRE); return k > 0 ? t.slice(0, k).replace(/\s+$/, '') : t; }
+  function emHasQ(m) { return m.html ? /gmail_quote|type="?cite|appendonsend|divRplyFwdMsg|yahoo_quoted|mail-editor-reference-message|moz-cite/i.test(m.html) : emMain(m.text) !== String(m.text || ''); }
+  function emSnip(m) {
+    var t = '';
+    if (m.html) { try { var d = new DOMParser().parseFromString(String(m.html).replace(/<(br|\/div|\/p|\/li|\/h\d|\/tr)\b/gi, ' <$1'), 'text/html'); Array.prototype.forEach.call(d.querySelectorAll(EMQSEL + ',style,script,title'), function (x) { x.remove(); }); t = d.body ? d.body.textContent : ''; } catch (e) { t = String(m.html).replace(/<[^>]+>/g, ' '); } }
+    else t = emMain(m.text);
+    return t.replace(/\s+/g, ' ').trim().slice(0, 160);
+  }
   function openThread(id) {
     S.open = id; S.th = null; if (S.compose && S.compose.threadId && S.compose.threadId !== id) S.compose = null; S.work = null; S.ins = null; S.sug = null; S.fam = undefined; shell('<p class="note">Opening…</p>');
     var pre = S.cache[id]; delete S.cache[id];
@@ -303,10 +318,20 @@
       '<button type="button" class="gm-ib" data-act="unread" title="Mark as unread">' + IC.mail + '</button><span class="gm-sp"></span>' +
       (S.cur > -1 && S.items.length ? '<span class="gm-pg">' + (S.cur + 1) + ' of ' + S.items.length + (S.next ? '+' : '') + '</span><button type="button" class="gm-ib" data-nav="-1" title="Newer (K)"' + (S.cur > 0 ? '' : ' disabled style="opacity:.35"') + '>' + IC.left + '</button><button type="button" class="gm-ib" data-nav="1" title="Older (J)"' + (S.cur < S.items.length - 1 ? '' : ' disabled style="opacity:.35"') + '>' + IC.right + '</button>' : '') + '</div>' +
       '<div class="gm-th"><div class="gm-subj">' + esc(ms[0].subject || '(no subject)') + (tg ? pill(tg) : '') + '</div><div class="em-grid"><div>';
+    // 16 Dec 2026 (Tate: "email chains look ugly"): like Gmail, only the newest message is open; older ones are one line each (tap to open),
+    // a long run of them folds into "N more", and each message's quoted copy of the earlier emails is hidden behind •••
+    var X = S.exp && S.exp.id === j.id ? S.exp : (S.exp = { id: j.id, open: {}, all: false, q: {} }), last = ms.length - 1;
+    var isOpen = function (m, i) { return i === last || !!X.open[m.id]; };
+    var shut = []; ms.forEach(function (m, i) { if (!isOpen(m, i)) shut.push(i); });
+    var fold = !X.all && shut.length > 3 ? shut.slice(1, -1) : [];
+    var foldShown = false;
     h += ms.map(function (m, i) { var nm = who(m.from);
-      return '<div class="gm-m">' + avatar(nm) + '<div style="min-width:0"><div class="gm-mh"><div class="w"><b>' + esc(nm) + '</b> <span class="a">&lt;' + esc(addr(m.from)) + '&gt;</span><div class="t">to ' + esc(m.to) + (m.cc ? ', cc ' + esc(m.cc) : '') + '</div></div><div class="tm">' + longWhen(m.at) + '</div>' +
+      if (fold.indexOf(i) >= 0) { if (foldShown) return ''; foldShown = true; return '<button type="button" class="gm-fold" id="emFold"><span>' + fold.length + '</span>more messages</button>'; }
+      if (!isOpen(m, i)) return '<div class="gm-m gm-mc" data-mx="' + esc(m.id) + '" title="Open this message">' + avatar(nm) + '<div class="gm-mcl"><b>' + esc(nm) + '</b><span>' + esc(emSnip(m)) + '</span></div><div class="tm">' + esc(when(m.at)) + '</div></div>';
+      var q = emHasQ(m), showQ = !!X.q[m.id], body = m.html ? '<iframe sandbox="allow-same-origin" data-i="' + i + '"></iframe>' : '<div class="gm-mb">' + esc(showQ ? m.text : emMain(m.text)) + '</div>';
+      return '<div class="gm-m' + (i < last ? ' gm-mo' : '') + '"' + (i < last ? ' data-mx="' + esc(m.id) + '"' : '') + '>' + avatar(nm) + '<div style="min-width:0"><div class="gm-mh"><div class="w"><b>' + esc(nm) + '</b> <span class="a">&lt;' + esc(addr(m.from)) + '&gt;</span><div class="t">to ' + esc(m.to) + (m.cc ? ', cc ' + esc(m.cc) : '') + '</div></div><div class="tm">' + longWhen(m.at) + '</div>' +
         '<button type="button" class="gm-ib" data-rep="1" title="Reply" style="width:36px;height:36px;margin-top:-6px">' + IC.reply + '</button></div>' +
-        (m.html ? '<iframe sandbox="allow-same-origin" data-i="' + i + '"></iframe>' : '<div class="gm-mb">' + esc(m.text) + '</div>') +
+        body + (q ? '<button type="button" class="gm-dots" data-q="' + i + '" title="' + (showQ ? 'Hide' : 'Show') + ' the earlier emails quoted in this one">•••</button>' : '') +
         (m.files.some(function (f) { return !emInl(m, f); }) ? '<div class="gm-att">' + m.files.map(function (f, k) { if (emInl(m, f)) return ''; return '<button type="button" data-att="' + i + ':' + k + '" title="Download ' + esc(f.name) + '">' + IC.clip + '<span>' + esc(f.name) + '</span></button>'; }).join('') + '</div>' : '') + '</div></div>';
     }).join('');
     if (S.compose && S.compose.threadId === j.id) h += composeBox();
@@ -314,13 +339,21 @@
     h += '</div><div class="em-side" id="emSide"></div></div></div>';
     if (S.compose && !S.compose.threadId) h += composeBox();
     shell(h); drawSide();
-    Array.prototype.forEach.call(S.el.querySelectorAll('iframe[data-i]'), function (f) { var m = ms[+f.dataset.i]; f.setAttribute('scrolling', 'no'); f.srcdoc = '<base target="_blank"><style>html,body{overflow:hidden}body{font-family:system-ui,sans-serif;font-size:14px;line-height:1.5;margin:0;color:#222;word-break:break-word}img{max-width:100%;height:auto}</style>' + m.html;
-      f.onload = function () { var fit = function () { try { f.style.height = (f.contentDocument.body.scrollHeight + 16) + 'px'; } catch (e) { f.style.height = '500px'; } }; fit(); emCids(f, m, fit);
+    Array.prototype.forEach.call(S.el.querySelectorAll('iframe[data-i]'), function (f) { var m = ms[+f.dataset.i]; f.setAttribute('scrolling', 'no'); f.srcdoc = '<base target="_blank"><style>' + EMQCSS + 'html,body{overflow:hidden}body{font-family:system-ui,sans-serif;font-size:14px;line-height:1.5;margin:0;color:#222;word-break:break-word}img{max-width:100%;height:auto}</style>' + m.html;
+      f.onload = function () { try { if (!(S.exp && S.exp.q[m.id])) f.contentDocument.body.classList.add('amaq'); } catch (e) { /* shows everything */ }
+        var fit = function () { try { f.style.height = (f.contentDocument.body.scrollHeight + 16) + 'px'; } catch (e) { f.style.height = '500px'; } }; fit(); emCids(f, m, fit);
         try { if (window.ResizeObserver) new ResizeObserver(fit).observe(f.contentDocument.body); } catch (e) { /* refits on picture load anyway */ }
         // 16 Dec 2026 (Tate: "wouldn't let me scroll"): the mouse wheel over an email scrolls the page, not the email's frame
         try { f.contentDocument.addEventListener('wheel', function (e) { var sc = f.parentNode; while (sc && sc !== document.body && !(sc.scrollHeight > sc.clientHeight + 2 && /auto|scroll/.test(getComputedStyle(sc).overflowY))) sc = sc.parentNode;
           (sc && sc !== document.body ? sc : document.scrollingElement || document.documentElement).scrollBy(0, e.deltaY); e.preventDefault(); }, { passive: false }); } catch (e) { /* not reachable */ }
       }; });
+    Array.prototype.forEach.call(S.el.querySelectorAll('.gm-mc[data-mx]'), function (r) { r.onclick = function () { X.open[r.dataset.mx] = true; drawThread(); }; });
+    Array.prototype.forEach.call(S.el.querySelectorAll('.gm-mo[data-mx] .gm-mh .w'), function (r) { r.onclick = function () { delete X.open[r.closest('[data-mx]').dataset.mx]; drawThread(); }; r.title = 'Fold this message'; r.style.cursor = 'pointer'; });
+    var fd = S.el.querySelector('#emFold'); if (fd) fd.onclick = function () { X.all = true; drawThread(); };
+    Array.prototype.forEach.call(S.el.querySelectorAll('[data-q]'), function (b) { b.onclick = function () { var m = ms[+b.dataset.q], on = !X.q[m.id]; X.q[m.id] = on; b.title = (on ? 'Hide' : 'Show') + ' the earlier emails quoted in this one';
+      var box = b.parentNode, fr = box.querySelector('iframe[data-i]');
+      if (fr) { try { fr.contentDocument.body.classList.toggle('amaq', !on); fr.style.height = (fr.contentDocument.body.scrollHeight + 16) + 'px'; } catch (e) { /* not reachable */ } }
+      else { var mb = box.querySelector('.gm-mb'); if (mb) mb.textContent = on ? m.text : emMain(m.text); } }; });
     S.el.querySelector('#emBack').onclick = back;
     Array.prototype.forEach.call(S.el.querySelectorAll('[data-act]'), function (b) { b.onclick = function () { API({ op: 'modify', id: j.id, action: b.dataset.act }).then(function () { if (b.dataset.act === 'archive') S.items = S.items.filter(function (x) { return x.id !== j.id; }); else { var it2 = S.items.filter(function (x) { return x.id === j.id; })[0]; if (it2) it2.unread = true; } back(); }); }; });
     var dn = S.el.querySelector('#emDoneT'); if (dn) dn.onclick = function () { dn.disabled = true; API({ op: 'done', id: j.id }).then(function () { S.items = S.items.filter(function (x) { return x.id !== j.id; }); back(); }); };
