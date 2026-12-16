@@ -750,6 +750,18 @@ Deno.serve(async (req) => {
       tag = "texts"; const TX = await import("../_shared/texts.ts");
       return json(await TX.textsApi({ name: String(me.name), first: String(me.first) }, b as unknown as Record<string, unknown>));
     }
+    if (b.act === "team") { // 16 Dec 2026 (Hakan, via Mark: "look at slack and build an exact system we can use"): Team, AMA's own Slack (Mark and Tate first)
+      if (!(HUB_PREVIEW.includes(me.first) || can(me, "s.team"))) return json({ ok: false, error: "Team isn't switched on for you yet. Ask Mark (Staff access: Team)." }, 403);
+      tag = "team"; const T = await import("../_shared/team.ts");
+      try { return json(await T.teamApi({ key: T.staffKey(String(me.email)), name: String(me.name), first: String(me.first), guest: false, mgmt: T.isTeamMgmt(String(me.first), String(me.role)) }, b as unknown as Record<string, unknown>)); }
+      catch (e) { return json({ ok: false, error: String((e as Error).message ?? e).slice(0, 200) }); }
+    }
+    if (b.act === "incidents") { // 16 Dec 2026 (Hakan, via Mark): the incident protocol and form (Mark and Tate first)
+      if (!(HUB_PREVIEW.includes(me.first) || can(me, "s.incidents"))) return json({ ok: false, error: "Incidents aren't switched on for you yet. Ask Mark (Staff access: Incidents)." }, 403);
+      tag = "incidents"; const N = await import("../_shared/incidents.ts");
+      try { return json(await N.incidentsApi({ name: String(me.name), first: String(me.first), email: String(me.email).toLowerCase(), mgmt: N.isIncMgmt(String(me.first), String(me.role)) }, b as unknown as Record<string, unknown>)); }
+      catch (e) { return json({ ok: false, error: String((e as Error).message ?? e).slice(0, 200) }); }
+    }
     if (b.act === "email") { // 10 Dec 2026 (Mark): the info@ inbox in AMA OS, for front desk and management
       if (!(HUB_PREVIEW.includes(me.first) || can(me, "s.email"))) return json({ ok: false, error: "Email isn't switched on for you. Ask Mark (Staff access: Email)." }, 403); // 11 Dec 2026 (Tate): a Staff access permission now
       tag = "email"; const G = await import("../_shared/gmail.ts");
