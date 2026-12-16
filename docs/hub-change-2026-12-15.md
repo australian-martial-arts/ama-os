@@ -48,7 +48,7 @@ In `amaosHoldsPush`, inside `if (slow) { ... }`, after the privates line, add on
 
 AMA OS's own Grading numbers screen waits for this row ("GNUMS read") and goes live once it matches the hub.
 
-## 5. Curriculum, Staff updates and pauses (16 Dec 2026, not saved yet)
+## 5. Curriculum, Staff updates and pauses (saved 16 Dec 2026, about 11am, by Claude at Mark's request)
 
 Three small edits in Code.gs. Saving is enough (timers run the saved code). Nothing here texts or emails anyone.
 
