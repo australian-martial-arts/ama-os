@@ -73,7 +73,8 @@ async function freeTimes(cal: Cal, day: unknown) {
   const r = await trialSlots({ calendarId: cal.id }) as { ok: boolean; days?: { ymd: string; slots: { iso: string; cal: string }[] }[] };
   const want = dayWanted(day);
   const days = (r.days ?? []).filter((d) => want.ymd ? d.ymd === want.ymd : want.dow != null ? new Date(d.ymd + "T12:00:00Z").getUTCDay() === want.dow : true);
-  return days.flatMap((d) => d.slots.map((x) => ({ iso: x.iso, cal: x.cal, when: tlabel(x.iso) })));
+  const seen = new Set<number>(); // a class with two GHL calendars can list the same time twice
+  return days.flatMap((d) => d.slots.map((x) => ({ iso: x.iso, cal: x.cal, when: tlabel(x.iso) }))).filter((x) => { const k = new Date(x.iso).getTime(); if (seen.has(k)) return false; seen.add(k); return true; });
 }
 /** The time the caller chose: the slot value we gave, or a date and a time ("2026-12-22", "4:30pm"), or "Tuesday 4:30". */
 function matchTime(list: { iso: string; cal: string; when: string }[], b: Row) {
