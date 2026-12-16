@@ -51,7 +51,7 @@
     '.gm-srch:focus-within{background:var(--g-pan);box-shadow:0 1px 1px rgba(65,69,73,.3),0 1px 3px 1px rgba(65,69,73,.15)}.gm-srch input{flex:1;min-width:0;border:0;background:none;outline:0;font:inherit;font-size:16px;color:var(--g-ink)}' +
     '.gm-srch button,.gm-ib{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:50%;border:0;background:none;cursor:pointer;color:var(--g-ink2)!important;flex:none;padding:0}' +
     '.gm-srch button:hover,.gm-ib:hover{background:rgba(68,71,70,.1)}html[data-theme=dark] .gm-ib:hover{background:rgba(227,227,227,.1)}.gm-acct{margin-left:auto;font-size:12.5px;color:var(--g-ink3);white-space:nowrap}' +
-    '.gm-pan{flex:1;background:var(--g-pan);border-radius:16px;overflow:hidden;min-width:0}' +
+    '.gm-pan{flex:1 0 auto;background:var(--g-pan);border-radius:16px;overflow:hidden;min-width:0}' +
     '.gm-bar{display:flex;align-items:center;gap:4px;height:48px;padding:0 8px 0 10px;border-bottom:1px solid var(--g-line);position:sticky;top:0;z-index:4;background:var(--g-pan)}' +
     '.gm-bar input[type=checkbox],.gm-ck input{width:16px;height:16px;margin:0;cursor:pointer;accent-color:var(--g-blue)}.gm-bar label.gm-ib{cursor:pointer}.gm-sp{flex:1}.gm-pg{font-size:12.5px;color:var(--g-ink3);padding:0 6px;white-space:nowrap}.gm-bn{font-size:13px;color:var(--g-ink2);padding:0 6px}' +
     '.gm-note{padding:10px 20px;font-size:13px;color:var(--g-ink2);border-bottom:1px solid var(--g-line);background:var(--g-head)}.gm-note.err{color:#c5221f}' +
@@ -102,7 +102,7 @@
     '.sx-h{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--g-ink);margin:0 0 10px}.sx-h svg{width:18px;height:18px;color:var(--g-ink3)}' +
     '.sx-top{display:flex;align-items:center;gap:12px}.sx-top .gm-av{margin:0;width:44px;height:44px;flex:none}.sx-id{min-width:0;display:flex;flex-direction:column}.sx-id b{font-size:16px;font-weight:600;color:var(--g-ink)}.sx-id span{font-size:12.5px;color:var(--g-ink3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
     '.sx-meta{display:flex;flex-wrap:wrap;gap:6px 16px;margin:12px 0 0;font-size:13px;color:var(--g-ink2)}.sx-meta a,.sx-meta span{display:inline-flex;align-items:center;gap:6px;color:inherit;text-decoration:none}.sx-meta a:hover{color:var(--g-blue)}.sx-meta svg{width:16px;height:16px;color:var(--g-ink3)}' +
-    '.sx-acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}.sx-col{display:flex;flex-direction:column;gap:6px;margin-top:12px}.sx-col:empty{display:none}.sx-col .sx-b{justify-content:center;height:36px;border-radius:18px}' +
+    '.sx-give{margin-top:10px}.sx-give label{display:flex;align-items:center;gap:8px;font-size:13px;color:#5f6368}.sx-give select{flex:1;min-width:0;padding:7px 8px;border:1px solid #dadce0;border-radius:8px;font:inherit;color:#202124;background:#fff}'+'.sx-acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}.sx-col{display:flex;flex-direction:column;gap:6px;margin-top:12px}.sx-col:empty{display:none}.sx-col .sx-b{justify-content:center;height:36px;border-radius:18px}' +
     '.sx-b{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:8px;border:1px solid var(--g-line);background:var(--g-pan);color:var(--g-ink2)!important;font-size:13px!important;font-weight:500!important;cursor:pointer}.sx-b:hover{background:var(--g-hov)}.sx-b svg{width:16px;height:16px}.sx-b:disabled{opacity:.6}' +
     '.sx-b.pri{background:var(--g-blue);border-color:var(--g-blue);color:var(--g-bluet)!important}.sx-b.pri:hover{filter:brightness(1.08);background:var(--g-blue)}' +
     '.sx-sub{font-size:11.5px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--g-ink3);margin:16px 0 6px}.sx-sub span{text-transform:none;letter-spacing:0;font-weight:400}' +
@@ -130,7 +130,8 @@
       it('tag', 'inbox', IC.tray, 'Whole inbox', C.unread > 0 ? C.unread : '', 'Everything in the inbox. The number is how many are unread.', true) +
       it('box', 'starred', IC.star, 'Starred') +
       it('tag', 'waiting', IC.clock, 'Waiting for a reply', C.waiting || '', 'The last message is theirs', true) +
-      it('tag', 'mine', IC.user, 'I’m handling', C.mine || '') +
+      it('tag', 'mine', IC.user, 'My inbox', C.mine || '', 'Emails given to you (or you took) that are still open', true) +
+      it('tag', 'team', IC.inbox, 'Team inbox', C.team || '', 'Emails from families not given to anyone yet. The number is how many are unread.', true) +
       it('box', 'sent', IC.send, 'Sent') +
       it('tag', 'drafts', IC.file, 'Drafts', C.drafts || '', '', true) +
       it('box', 'unread', IC.mail, 'Unread', C.unread > 0 ? C.unread : '', '', true) +
@@ -251,6 +252,27 @@
   function staffFirst() { return (S.st && S.st.staff) || ''; }
   function sig() { return '\n\nKind regards,\n' + staffFirst() + '\nAustralian Martial Arts'; }
 
+  /* 16 Dec 2026 (Tate: "images don't show"): pictures inside an email (src="cid:...") are parts of the email itself; fetch each one and show it in place */
+  function emCidOf(f) { return String(f.cid || '').toLowerCase(); }
+  function emInl(m, f) { var c = emCidOf(f); return !!(f.inline || (c && String(m.html || '').toLowerCase().indexOf('cid:' + c) >= 0)); }
+  var EMIMG = {};   // pictures already fetched (msg:att -> data URL), so a redraw shows them at once instead of fetching again
+  function emCids(fr, m, fit) {
+    var d; try { d = fr.contentDocument; } catch (e) { return; } if (!d) return;
+    Array.prototype.forEach.call(d.querySelectorAll('img'), function (img) {
+      var src = img.getAttribute('src') || ''; if (!/^cid:/i.test(src)) return;
+      var c = src.slice(4).replace(/^<|>$/g, '').toLowerCase(), nm = (img.getAttribute('alt') || '').toLowerCase();
+      var f = m.files.filter(function (x) { return emCidOf(x) === c; })[0] || m.files.filter(function (x) { return nm && String(x.name || '').toLowerCase() === nm && /^image\//.test(x.type || ''); })[0]; if (!f) return;
+      var key = m.id + ':' + (f.id || f.cid);
+      var show = function (url) { img.onload = fit; img.src = url; };
+      if (EMIMG[key]) { show(EMIMG[key]); return; }
+      img.style.minHeight = '40px'; img.setAttribute('alt', 'Loading picture…');
+      var p = f.data ? Promise.resolve({ ok: true, data: f.data }) : (EMIMG[key + ':p'] || (EMIMG[key + ':p'] = API({ op: 'attachment', msg: m.id, att: f.id })));
+      p.then(function (r) { if (!r || !r.ok || !r.data) { delete EMIMG[key + ':p']; img.setAttribute('alt', 'Couldn’t load ' + (f.name || 'the picture') + ' (try the download in Gmail)'); return; }
+        EMIMG[key] = 'data:' + (f.type || 'image/jpeg') + ';base64,' + String(r.data).replace(/-/g, '+').replace(/_/g, '/'); if (img.isConnected) show(EMIMG[key]); },
+        function () { delete EMIMG[key + ':p']; img.setAttribute('alt', 'Couldn’t load the picture'); });
+    });
+  }
+
   function openThread(id) {
     S.open = id; S.th = null; if (S.compose && S.compose.threadId && S.compose.threadId !== id) S.compose = null; S.work = null; S.ins = null; S.sug = null; S.fam = undefined; shell('<p class="note">Opening…</p>');
     var pre = S.cache[id]; delete S.cache[id];
@@ -285,15 +307,20 @@
       return '<div class="gm-m">' + avatar(nm) + '<div style="min-width:0"><div class="gm-mh"><div class="w"><b>' + esc(nm) + '</b> <span class="a">&lt;' + esc(addr(m.from)) + '&gt;</span><div class="t">to ' + esc(m.to) + (m.cc ? ', cc ' + esc(m.cc) : '') + '</div></div><div class="tm">' + longWhen(m.at) + '</div>' +
         '<button type="button" class="gm-ib" data-rep="1" title="Reply" style="width:36px;height:36px;margin-top:-6px">' + IC.reply + '</button></div>' +
         (m.html ? '<iframe sandbox="allow-same-origin" data-i="' + i + '"></iframe>' : '<div class="gm-mb">' + esc(m.text) + '</div>') +
-        (m.files.length ? '<div class="gm-att">' + m.files.map(function (f, k) { return '<button type="button" data-att="' + i + ':' + k + '" title="Download ' + esc(f.name) + '">' + IC.clip + '<span>' + esc(f.name) + '</span></button>'; }).join('') + '</div>' : '') + '</div></div>';
+        (m.files.some(function (f) { return !emInl(m, f); }) ? '<div class="gm-att">' + m.files.map(function (f, k) { if (emInl(m, f)) return ''; return '<button type="button" data-att="' + i + ':' + k + '" title="Download ' + esc(f.name) + '">' + IC.clip + '<span>' + esc(f.name) + '</span></button>'; }).join('') + '</div>' : '') + '</div></div>';
     }).join('');
     if (S.compose && S.compose.threadId === j.id) h += composeBox();
     else h += '<div class="gm-rbtns"><button type="button" class="gm-pill" id="emReply">' + IC.reply + 'Reply</button></div>';
     h += '</div><div class="em-side" id="emSide"></div></div></div>';
     if (S.compose && !S.compose.threadId) h += composeBox();
     shell(h); drawSide();
-    Array.prototype.forEach.call(S.el.querySelectorAll('iframe[data-i]'), function (f) { var m = ms[+f.dataset.i]; f.srcdoc = '<base target="_blank"><style>body{font-family:system-ui,sans-serif;font-size:14px;line-height:1.5;margin:0;color:#222;word-break:break-word}img{max-width:100%;height:auto}</style>' + m.html;
-      f.onload = function () { try { f.style.height = (f.contentDocument.body.scrollHeight + 16) + 'px'; } catch (e) { f.style.height = '500px'; } }; });
+    Array.prototype.forEach.call(S.el.querySelectorAll('iframe[data-i]'), function (f) { var m = ms[+f.dataset.i]; f.setAttribute('scrolling', 'no'); f.srcdoc = '<base target="_blank"><style>html,body{overflow:hidden}body{font-family:system-ui,sans-serif;font-size:14px;line-height:1.5;margin:0;color:#222;word-break:break-word}img{max-width:100%;height:auto}</style>' + m.html;
+      f.onload = function () { var fit = function () { try { f.style.height = (f.contentDocument.body.scrollHeight + 16) + 'px'; } catch (e) { f.style.height = '500px'; } }; fit(); emCids(f, m, fit);
+        try { if (window.ResizeObserver) new ResizeObserver(fit).observe(f.contentDocument.body); } catch (e) { /* refits on picture load anyway */ }
+        // 16 Dec 2026 (Tate: "wouldn't let me scroll"): the mouse wheel over an email scrolls the page, not the email's frame
+        try { f.contentDocument.addEventListener('wheel', function (e) { var sc = f.parentNode; while (sc && sc !== document.body && !(sc.scrollHeight > sc.clientHeight + 2 && /auto|scroll/.test(getComputedStyle(sc).overflowY))) sc = sc.parentNode;
+          (sc && sc !== document.body ? sc : document.scrollingElement || document.documentElement).scrollBy(0, e.deltaY); e.preventDefault(); }, { passive: false }); } catch (e) { /* not reachable */ }
+      }; });
     S.el.querySelector('#emBack').onclick = back;
     Array.prototype.forEach.call(S.el.querySelectorAll('[data-act]'), function (b) { b.onclick = function () { API({ op: 'modify', id: j.id, action: b.dataset.act }).then(function () { if (b.dataset.act === 'archive') S.items = S.items.filter(function (x) { return x.id !== j.id; }); else { var it2 = S.items.filter(function (x) { return x.id === j.id; })[0]; if (it2) it2.unread = true; } back(); }); }; });
     var dn = S.el.querySelector('#emDoneT'); if (dn) dn.onclick = function () { dn.disabled = true; API({ op: 'done', id: j.id }).then(function () { S.items = S.items.filter(function (x) { return x.id !== j.id; }); back(); }); };
@@ -356,6 +383,8 @@
       wb = '<div class="sx-st">' + (hn ? avatar(hn) : '<span class="gm-av sx-nob">' + IC.user + '</span>') + '<div>' + (W.status === 'done' ? '<b>Done</b><small>by ' + esc(first(W.doneBy)) + (W.doneAt ? ', ' + longWhen(W.doneAt) : '') + '</small>' : W.handler ? '<b>' + esc(W.handler) + '</b><small>is handling this' + (W.handlerAt ? ' since ' + longWhen(W.handlerAt) : '') + '</small>' : '<b>Nobody yet</b><small>Take it so the team knows</small>') + '</div></div>' +
         '<div class="sx-acts">' + (W.status !== 'done' ? (W.handler && W.handler === me ? '<button type="button" class="sx-b" data-w="unclaim">Let go</button>' : '<button type="button" class="sx-b" data-w="claim">I’m handling this</button>') +
         '<button type="button" class="sx-b pri" data-w="done">' + IC.check + 'Done</button>' : '<button type="button" class="sx-b" data-w="reopen">Reopen</button>') + '</div>' +
+        (W.status !== 'done' ? '<div class="sx-give"><label>Give to <select id="emGive"><option value="">' + (W.handler ? 'Team inbox (nobody)' : 'Choose a person…') + '</option>' +
+          (S.people || []).map(function (p) { return '<option' + (p === W.handler ? ' selected' : '') + '>' + esc(p) + '</option>'; }).join('') + '</select></label></div>' : '') +
         '<div class="sx-sub">Team notes <span>(never sent)</span></div>' + (S.allNotes ? W.notes || [] : (W.notes || []).slice(-2)).map(function (n) { return '<div class="sx-note">' + esc(n.text) + '<small>' + esc(first(n.by)) + ', ' + longWhen(n.at) + '</small></div>'; }).join('') +
         '<textarea id="emNote" placeholder="Add a note for the team"></textarea><div class="sx-acts"><button type="button" class="sx-b" id="emNoteGo">Add note</button></div>';
     }
@@ -379,6 +408,11 @@
     var fb = el.querySelector('#emFam'); if (fb) fb.onclick = function () { if (window.AMAOS_OPEN_FAMILY) window.AMAOS_OPEN_FAMILY(f.key); };
     Array.prototype.forEach.call(el.querySelectorAll('[data-w]'), function (b) { b.onclick = function () { var op = b.dataset.w; b.disabled = true;
       API({ op: op, id: S.th.id }).then(function () { if (op === 'done') { var id = S.th.id; S.items = S.items.filter(function (x) { return x.id !== id; }); back(); return; } reload(); }); }; });
+    // 16 Dec 2026 (Tate): give the email to one person (it goes into their own inbox, out of the team inbox; their phone gets a note)
+    if (!S.people && !S.peopleAsk) { S.peopleAsk = true; API({ op: 'people' }).then(function (r) { if (r && r.ok && r.people && r.people.length) { S.people = r.people; if (S.th) drawSide(); } else setTimeout(function () { S.peopleAsk = false; }, 20000); }, function () { setTimeout(function () { S.peopleAsk = false; }, 20000); }); }
+    var gv = el.querySelector('#emGive'); if (gv) gv.onchange = function () { var to = gv.value; if (to === (W && W.handler || '')) return; gv.disabled = true;
+      API({ op: 'assign', id: S.th.id, to: to }).then(function (r) { if (!r || !r.ok) { alert((r && r.error) || 'That didn’t work. Try again.'); gv.disabled = false; return; }
+        var it2 = S.items.filter(function (x) { return x.id === S.th.id; })[0]; if (it2 && it2.meta) it2.meta.handler = to; reload(); }); };
     var ng = el.querySelector('#emNoteGo'); if (ng) ng.onclick = function () { var t = el.querySelector('#emNote').value.trim(); if (!t) return; ng.disabled = true; API({ op: 'note', id: S.th.id, text: t, key: (f && f.key) || '' }).then(function (r) { reload(); if (r && r.ghl) setTimeout(function () { var x = S.el.querySelector('#emNote'); if (x) x.placeholder = 'Saved here and on their GHL contact.'; }, 400); }); };
     Array.prototype.forEach.call(el.querySelectorAll('[data-quick]'), function (b) { b.onclick = function () { var q = I.quick[+b.dataset.quick]; S.compose = null; startReply(fill(q.text) + sig()); }; });
     if (W && W.replying) el.insertAdjacentHTML('afterbegin', '<div class="em-card" style="border-color:#b3261e"><b style="color:#b3261e">' + esc(W.replying) + ' is replying to this right now.</b><br><small>Check with them before you reply too.</small></div>');
