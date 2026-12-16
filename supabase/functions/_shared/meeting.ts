@@ -5,6 +5,7 @@
 // Audio (optional) is kept 30 days in a private bucket. Search covers every meeting's notes, decisions, actions and transcripts.
 import { sql } from "./amaos.ts";
 import { key } from "./keys.ts";
+import { claudeFetch } from "./claude.ts";
 
 type Row = Record<string, any>;
 const s = (v: unknown) => String(v ?? "");
@@ -38,7 +39,7 @@ export async function meetingTiming(who: { name: string }, b: Row) {
 
 async function ai(content: unknown[], max = 6000): Promise<string> {
   const k = await key("ANTHROPIC_API_KEY"); if (!k) throw new Error("No AI key set up.");
-  const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { "x-api-key": k, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+  const r = await claudeFetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { "x-api-key": k, "anthropic-version": "2023-06-01", "content-type": "application/json" },
     body: JSON.stringify({ model: "claude-sonnet-5-5", max_tokens: max, messages: [{ role: "user", content }] }) });
   const j = await r.json() as { content?: { type?: string; text?: string }[]; error?: { message?: string } };
   if (!r.ok) throw new Error(j.error?.message ?? "The AI didn't answer.");

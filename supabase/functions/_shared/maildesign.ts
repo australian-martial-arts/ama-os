@@ -4,6 +4,7 @@
 // picks it up. Nothing is sent: the design lands in the Family emails editor for a test and a check first.
 import { sql } from "./amaos.ts";
 import { key as secretKey } from "./keys.ts";
+import { claudeFetch } from "./claude.ts";
 
 const MODEL = "claude-opus-5-5";
 // AMA's email look, taken from the Christmas break 2026 emails Mark approved. The AI copies this frame and these styles.
@@ -52,7 +53,7 @@ const KEY = (id: string) => "fmdesign_" + id;
 
 async function claude(system: string, user: string) {
   const k = await secretKey("ANTHROPIC_API_KEY"); if (!k) throw new Error("No AI key set up.");
-  const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", signal: AbortSignal.timeout(280000),
+  const r = await claudeFetch("https://api.anthropic.com/v1/messages", { method: "POST", signal: AbortSignal.timeout(280000),
     headers: { "x-api-key": k, "anthropic-version": "2023-06-01", "content-type": "application/json" },
     body: JSON.stringify({ model: MODEL, max_tokens: 32000, system, messages: [{ role: "user", content: user }] }) });
   const j = await r.json() as { content?: { type?: string; text?: string }[]; error?: { message?: string }; stop_reason?: string };

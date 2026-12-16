@@ -6,6 +6,7 @@
 import { sql } from "./amaos.ts";
 import { key } from "./keys.ts";
 import { PB } from "./pbdata.ts";
+import { claudeFetch } from "./claude.ts";
 
 type Row = Record<string, unknown>;
 type Mod = { title: string; tag: string; pb: string[] };
@@ -45,7 +46,7 @@ Block kinds:
 
 async function claude(user: string) {
   const k = await key("ANTHROPIC_API_KEY"); if (!k) throw new Error("No AI key set up.");
-  const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", signal: AbortSignal.timeout(300000),
+  const r = await claudeFetch("https://api.anthropic.com/v1/messages", { method: "POST", signal: AbortSignal.timeout(300000),
     headers: { "x-api-key": k, "anthropic-version": "2023-06-01", "content-type": "application/json" },
     body: JSON.stringify({ model: MODEL, max_tokens: 16000, system: SYSTEM, messages: [{ role: "user", content: user }] }) });
   const j = await r.json() as { content?: { type?: string; text?: string }[]; error?: { message?: string }; stop_reason?: string };

@@ -7,6 +7,7 @@ import { sql } from "./amaos.ts";
 import { key } from "./keys.ts";
 import { PB } from "./pbdata.ts";
 import { HELP_DOCS } from "./helpdocs.ts";
+import { claudeFetch } from "./claude.ts";
 
 type Row = Record<string, unknown>;
 const s = (v: unknown) => String(v ?? "");
@@ -61,7 +62,7 @@ export async function ask(me: { first: string; role: string }, b: Row) {
 Output ONLY JSON: {"answer": text (use \\n for line breaks, "- " for steps), "go": [up to 2 screen ids from the list that do this], "from": [titles of the notes you used]}
 AMA OS SCREENS: ${JSON.stringify(screens)}`;
   const user = `REFERENCE NOTES:\n${found.map((d) => `### ${d.t} (${d.src})\n${d.body.slice(0, 2500)}`).join("\n\n") || "(nothing matched)"}\n\nQUESTION: ${q}`;
-  const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", signal: AbortSignal.timeout(60000),
+  const r = await claudeFetch("https://api.anthropic.com/v1/messages", { method: "POST", signal: AbortSignal.timeout(60000),
     headers: { "x-api-key": k, "anthropic-version": "2023-06-01", "content-type": "application/json" },
     body: JSON.stringify({ model: "claude-sonnet-5-5", max_tokens: 900, system, messages: [...hist, { role: "user", content: user }] }) });
   const j = await r.json() as { content?: { type?: string; text?: string }[]; error?: { message?: string } };
