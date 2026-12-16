@@ -3381,7 +3381,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
           y.disabled = true; m.textContent = 'Saving…';
           hubAct({ kind: 'holdaction', act: 'edit', id: x.id, start: s0, end: e0, reason: f.querySelector('.her').value, detail: f.querySelector('.hed').value, words: f.querySelector('.hew').value, note: f.querySelector('.hen').value }).then(function (r) { if (r && r.ok) { m.textContent = r.same ? 'Nothing changed.' : 'Saved.'; setTimeout(reload, 600); } else { y.disabled = false; m.textContent = (r && r.error) || 'Not saved.'; } }); }; }; });
     }
-    function HL_APPR() { return ME.first === 'mark' || ME.first === 'sarah'; } // the hold approvers (holdflow APPROVERS); the server checks too
+    function HL_APPR() { return ME.first === 'mark' || ME.first === 'sarah' || ME.first === 'tate'; } // the hold approvers (holdflow APPROVERS); the server checks too
     function drawHolds() {
       var el = $('tabHolds'), j = HLV.d; if (!j || !j.ok) { el.innerHTML = '<h2 class="sec">Holds</h2><p class="msg err">' + esc((j && j.error) || 'Could not load.') + '</p>'; return; }
       var R = { medical: 'Sick or injured', travel: 'Going away', other: 'Something else' }, when = function (n, a, b) { return n === null || n === undefined ? '' : n === 0 ? 'today' : n > 0 ? a + ' ' + n + (n === 1 ? ' day' : ' days') : b + ' ' + (-n) + (n === -1 ? ' day' : ' days') + ' ago'; };
