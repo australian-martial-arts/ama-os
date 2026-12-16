@@ -662,5 +662,6 @@
   }
 
   window.AMA_TEAM = { open: open };
+  var t0 = document.getElementById('tabTeam'); if (t0 && !t0.hidden) open(t0);
   window.addEventListener('focus', function () { if (S.el && document.body.contains(S.el)) tick(); });
 })();
