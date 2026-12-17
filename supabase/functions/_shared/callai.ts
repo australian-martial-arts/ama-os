@@ -53,12 +53,13 @@ type Line = { ch: number; t: number; text: string; w?: string };
 async function judge(lines: Line[], who: string) {
   const k = await key("ANTHROPIC_API_KEY"); if (!k) throw new Error("No AI key");
   const text = "Caller on file: " + (who || "unknown") + "\n\n" + lines.map((l, i) => (i + 1) + ". [ch " + (l.ch || "?") + "] " + l.text).join("\n").slice(0, 30000);
-  const r = await claudeFetch("https://api.anthropic.com/v1/messages", { method: "POST", signal: AbortSignal.timeout(45000),
+  const r = await claudeFetch("https://api.anthropic.com/v1/messages", { method: "POST", signal: AbortSignal.timeout(90000),
     headers: { "x-api-key": k, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-    body: JSON.stringify({ model: "claude-haiku-5-5", max_tokens: 1500, system: SYSTEM, messages: [{ role: "user", content: text }] }) });
-  const j = await r.json().catch(() => ({})) as { content?: { type?: string; text?: string }[]; error?: { message?: string } };
+    body: JSON.stringify({ model: "claude-haiku-5-5", max_tokens: 6000, system: SYSTEM, messages: [{ role: "user", content: text }] }) });
+  const j = await r.json().catch(() => ({})) as { content?: { type?: string; text?: string }[]; error?: { message?: string }; stop_reason?: string };
   if (!r.ok) throw new Error("AI " + r.status + " " + s(j.error?.message).slice(0, 100));
   const out = (j.content ?? []).filter((c) => c.type === "text").map((c) => s(c.text)).join("").replace(/^```(?:json)?|```$/g, "").trim();
+  if (!out) throw new Error("AI gave no answer (" + s(j.stop_reason) + ")");
   const m = out.match(/\{[\s\S]*\}/); const v = JSON.parse(m ? m[0] : out) as Row;
   // each line's side: the AI's letter; where it ran out, the side most of that channel's lines were given
   const L = s(v.who).toUpperCase().replace(/[^ACR]/g, ""), byCh: Record<number, Record<string, number>> = {};
@@ -73,7 +74,7 @@ export async function callAiTick() {
   const due = await sql`select c.id, c.conv_id, c.at, coalesce(t.name, '') as name, coalesce(t.phone, '') as phone, a.tries, a.status as ai_status, a.labelled, a.transcript as old_tr
     from ama_os.calls c left join ama_os.call_ai a on a.call_id = c.id left join ama_os.sms_threads t on t.id = c.conv_id
     where c.duration >= 15 and c.status ~ 'completed|answered' and c.at > now() - interval '3 days' and c.at < now() - interval '1 minute'
-      and (a.call_id is null or (a.status = 'waiting' and a.tried_at < now() - interval '10 minutes' and a.tries < 12) or (a.status = 'done' and not a.labelled))
+      and (a.call_id is null or (a.status = 'waiting' and a.tried_at < now() - interval '10 minutes' and a.tries < 12) or (a.status = 'done' and not a.labelled and a.tried_at < now() - interval '5 minutes' and a.tries < 10))
     order by c.at desc limit 3`;
   const out: string[] = [];
   for (const c of due) {
