@@ -10,8 +10,11 @@ import { sql } from "../_shared/amaos.ts";
 import { AU } from "../_shared/au.ts";
 import { receptionistCalendars, slotsFor, trialBook, whyOptions, trialMove } from "../_shared/trials.ts";
 import { cancelTrial, comingTrials, named } from "../_shared/voicetrial.ts";
+import { tab } from "../_shared/wave1.ts";
+import { closedMap } from "../_shared/deputy.ts";
 import { voiceKey } from "../_shared/voicekey.ts";
-import { fits, goodPhone, mainClass, months, noClass, pick } from "../_shared/voicepick.ts";
+import { missedRows } from "../_shared/voicemissed.ts";
+import { d9, fits, goodPhone, mainClass, months, noClass, pick, wholeDays } from "../_shared/voicepick.ts";
 
 type Row = Record<string, unknown>;
 const s = (v: unknown) => String(v ?? "").trim();
@@ -41,13 +44,24 @@ function dayWanted(x: unknown): { ymd?: string; dow?: number; weekend?: boolean 
   const d = new Date(t.replace(/(\d)(st|nd|rd|th)\b/g, "$1").replace(/\b(the|of|at.*)\b/g, " ").replace(/\b20\d\d\b/, "") + " " + new Date().getFullYear()); if (!isNaN(d.getTime())) { if (d.getTime() < Date.now() - 864e5) d.setFullYear(d.getFullYear() + 1); return { ymd: ymd(new Date(d.getTime() + 12 * 3600e3)) }; }
   return i >= 0 ? { dow: i } : {};
 }
+/** 17 Dec 2026 (Tate: "if we are shut it should say we are shut"): the days every school is closed, from the hub's Closed dates list
+ *  (Mark's). Never offered or booked, even if GHL has them open. If the list can't be read, GHL's own blocks still apply. */
+async function closed(): Promise<Record<string, string>> { try { return await closedMap(tab, (v) => ymd(new Date(s(v)))); } catch (e) { console.log("closed dates: " + String((e as Error)?.message ?? e)); return {}; } }
+const dlabel = (y: string) => AU({ timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }).format(new Date(y + "T12:00:00Z")).replace(",", "");
+/** The date asked for, if we are closed then: "We're closed on Thursday 24 December (Christmas Eve)." */
+function shut(map: Record<string, string>, day: unknown) { const named = () => { const n = " " + norm(s(day)).replace(/\bnew years?$/, "new years day").replace(/\b(christmas|xmas)$/, "christmas day") + " ", now = ymd(new Date()); // "Boxing Day", "Christmas"
+    return Object.keys(map).sort().find((d) => d >= now && /[a-z]{4}/.test(norm(map[d])) && n.includes(" " + norm(map[d].replace(/\([^)]*\)/g, "")) + " ")); };
+  const y = dayWanted(day).ymd ?? named(); return y && map[y] ? { ymd: y, say: "We're closed on " + dlabel(y) + (/^closed$/i.test(map[y]) ? "" : " for " + map[y].replace(/\s*\([^)]*\)/g, "")) + "." } : null; }
 async function freeTimes(cal: Cal, day: unknown) {
-  const r = await slotsFor(cal.ids) as { ok: boolean; days?: { ymd: string; slots: { iso: string; cal: string }[] }[] };
+  const [r, off] = await Promise.all([slotsFor(cal.ids), closed()]) as [{ ok: boolean; failed?: number; days?: { ymd: string; slots: { iso: string; cal: string }[] }[] }, Record<string, string>];
   const want = dayWanted(day), wd = (y: string) => new Date(y + "T12:00:00Z").getUTCDay();
-  const days = (r.days ?? []).filter((d) => want.weekend ? [0, 6].includes(wd(d.ymd)) : want.ymd ? d.ymd === want.ymd : want.dow != null ? new Date(d.ymd + "T12:00:00Z").getUTCDay() === want.dow : true);
+  const days = (r.days ?? []).filter((d) => !off[d.ymd]).filter((d) => want.weekend ? [0, 6].includes(wd(d.ymd)) : want.ymd ? d.ymd === want.ymd : want.dow != null ? new Date(d.ymd + "T12:00:00Z").getUTCDay() === want.dow : true);
   const seen = new Set<number>(); // a class with two GHL calendars can list the same time twice
-  return days.flatMap((d) => d.slots.map((x) => ({ iso: x.iso, cal: x.cal, when: tlabel(x.iso) }))).filter((x) => { const k = new Date(x.iso).getTime(); if (seen.has(k)) return false; seen.add(k); return true; });
+  const list = days.flatMap((d) => d.slots.map((x) => ({ iso: x.iso, cal: x.cal, when: tlabel(x.iso) }))).filter((x) => { const k = new Date(x.iso).getTime(); if (seen.has(k)) return false; seen.add(k); return true; });
+  return Object.assign(list, { failed: !!r.failed });
 }
+/** GHL would not give the whole calendar: never say "no times" or "that time isn't free" from half a list. */
+const BUSY = { ok: false, cannot_check: true, say: "I can't see the calendar just now. Try once more in a moment; if it still doesn't work, offer a callback. Don't say there are no times." };
 /** The time the caller chose: the slot value we gave, or a date and a time ("2026-12-22", "4:30pm"), or "Tuesday 4:30". */
 function matchTime(list: { iso: string; cal: string; when: string }[], b: Row) {
   const slot = s(b.slot); if (slot) { const t = new Date(slot).getTime(); const hit = list.find((x) => new Date(x.iso).getTime() === t); if (hit) return hit; if (/^\d{4}-\d{2}-\d{2}T/.test(slot)) return null; } // a slot that is not free is never swapped for another time
@@ -69,18 +83,28 @@ async function classes(b: Row) {
   return { ok: true, school: sc, classes: names, say: (ageM == null ? "Classes at " + sc + ": " : "At " + sc + " the best class is " + names[0] + (names.length > 1 ? "; they could also try " + sayList(names.slice(1)) : "") + ".") + (ageM == null ? sayList(names) + "." : "") };
 }
 async function times(b: Row) {
-  const sc = school(b.school || b.location); if (!sc) return { ok: false, say: "Which school: " + sayList(SCHOOLS) + "?" };
+  const off = await closed(), no = shut(off, b.day || b.date); // closed that day: say so first, whatever else is missing
+  const soon = Object.keys(off).filter((d) => d >= ymd(new Date()) && d <= ymd(new Date(Date.now() + 42 * 864e5))).sort().map((d) => dlabel(d) + " (" + off[d] + ")");
+  const sc = school(b.school || b.location); if (no && (!sc || !(s(b.age || b.child_age) || s(b.class || b.program)))) return { ok: true, closed: true, closed_days: soon, say: no.say + " All of our schools are closed that day." };
+  if (!sc) return { ok: false, say: "Which school: " + sayList(SCHOOLS) + "?" };
   const all = await receptionistCalendars(), cal = pick(all.filter((c) => c.loc === sc), b.class || b.program, b.age || b.child_age);
   if (!cal) return { ...noClass(all, sc, b.class || b.program, b.age || b.child_age), school: sc };
+  if (no) { const next = (await freeTimes(cal, "")).filter((x) => ymd(new Date(x.iso)) > no.ymd).slice(0, 3);
+    return { ok: true, closed: true, school: sc, class: cal.cls, times: next.map((x) => ({ when: x.when, slot: x.iso })), closed_days: soon, say: no.say + (next.length ? " The next times after that for " + cal.cls + " at " + sc + " are " + sayList(next.map((x) => x.when)) + "." : "") }; }
   const list = await freeTimes(cal, b.day || b.date);
-  if (!list.length) return { ok: true, school: sc, class: cal.cls, times: [], say: "There are no free trial times for " + cal.cls + " at " + sc + (s(b.day || b.date) ? " on that day" : " in the next six weeks") + ". Offer another day, or a team member will call." };
-  // A day they asked for: every time on the first such day. No day: the next four times.
-  const want = dayWanted(b.day || b.date), asked = !!(want.ymd || want.dow != null || want.weekend);
-  const first = ymd(new Date(list[0].iso)), top = asked ? (want.weekend ? list.filter((x) => new Date(x.iso).getTime() - new Date(list[0].iso).getTime() < 2 * 864e5) : list.filter((x) => ymd(new Date(x.iso)) === first)).slice(0, 16) : list.slice(0, 4);
-  // 16 Dec 2026 (Tate's test call): the agent said "no" to a Sunday it had never looked up, so name the other days that have times.
-  const dow = (iso: string) => AU({ timeZone: TZ, weekday: "long" }).format(new Date(iso)), given = new Set(top.map((x) => dow(x.iso)));
-  const more = asked ? [] : [...new Set(list.map((x) => dow(x.iso)))].filter((d) => !given.has(d));
-  return { ok: true, school: sc, class: cal.cls, times: top.map((x) => ({ when: x.when, slot: x.iso })), say: cal.cls + " at " + sc + ": the next free times are " + sayList(top.map((x) => x.when)) + "." + (more.length ? " There are also times on " + more.join(", ").replace(/, ([^,]*)$/, " and $1") + "; which day suits?" : ""), ...(more.length ? { other_days: more, note: "Other days also have times. Before answering about a day or time not listed here, call this action again with that day." } : {}) };
+  if (list.failed && (!list.length || !dayWanted(b.day || b.date).ymd)) return { ...BUSY, school: sc, class: cal.cls };
+  if (!list.length) return { ok: true, school: sc, class: cal.cls, times: [], closed_days: soon, say: "There are no free trial times for " + cal.cls + " at " + sc + (s(b.day || b.date) ? " on that day" : " in the next six weeks") + ". Offer another day, or a team member will call." };
+  // A day they asked for: every time on the first such day. No day: every time over the next seven days.
+  // 17 Dec 2026 (Mark's test call): it used to give only the next four times, which cut Saturday off after 8:40, so the agent said there
+  // was nothing later. Days are now always whole; "say" offers a few and the full list is in "times".
+  const want = dayWanted(b.day || b.date), asked = !!(want.ymd || want.dow != null || want.weekend), { top, few, until } = wholeDays(list, asked, !!want.weekend, ymd);
+  const all7 = top.map((x) => ({ when: x.when, slot: x.iso }));
+  // "Thursday", and the next one or two are closed days: say so, or the date jumps weeks without a reason
+  const gone = want.dow != null ? Object.keys(off).sort().filter((d) => d >= ymd(new Date()) && d < ymd(new Date(top[0].iso)) && new Date(d + "T12:00:00Z").getUTCDay() === want.dow) : [];
+  if (asked) return { ok: true, school: sc, class: cal.cls, times: all7, closed_days: soon, say: (gone.length ? "We're closed on " + sayList(gone.map(dlabel)).replace(/ or ([^,]*)$/, " and $1") + ". " : "") + cal.cls + " at " + sc + ": the free times are " + sayList(top.map((x) => x.when)) + "." };
+  const dow = (iso: string) => AU({ timeZone: TZ, weekday: "long" }).format(new Date(iso)), days = [...new Set(top.map((x) => dow(x.iso)))];
+  return { ok: true, school: sc, class: cal.cls, times: all7, say: cal.cls + " at " + sc + " has free times on " + sayList(days).replace(/ or ([^,]*)$/, " and $1") + ". The first few are " + sayList(few.map((x) => x.when)) + ", and there are more. Which day and time of day suits?",
+    closed_days: soon, note: "times is every free time up to " + until + ". If they ask for earlier, later or another day, look through times before you answer, and never say there is nothing else unless times shows that. For dates after that, call this action again with the day." };
 }
 function whyCat(text: string, opts: string[]) {
   const t = text.toLowerCase(), m: [RegExp, string][] = [[/confiden|shy/, "Confidence"], [/focus|discipline|listen|behav|adhd/, "Discipline and focus"], [/fit|energy|active|exercise|weight/, "Fitness and energy"],
@@ -95,7 +119,9 @@ async function book(b: Row) {
   const kid = s(b.child_name || b.student_name) || (ageM != null && ageM >= 18 * 12 ? (first + " " + last).trim() : ""), kid2 = s(b.child2_name);
   const miss = [!first && "the parent's first name", !goodPhone(phone, true) && (phone ? "the full mobile number, all ten digits, as the one I have doesn't look right" : "a mobile number"), !kid && "the student's name"].filter(Boolean) as string[];
   if (miss.length) return { ok: false, say: "Before I can book, I need " + sayList(miss) + "." };
-  const list = await freeTimes(cal, ""), hit = matchTime(list, b);
+  const list = await freeTimes(cal, ""), hit = matchTime(list, b), no = hit ? null : shut(await closed(), s(b.slot) || b.date || b.day);
+  if (!hit && !no && list.failed) return { ...BUSY, school: sc, class: cal.cls };
+  if (no) return { ok: false, closed: true, say: no.say + " The next free times are " + sayList(list.filter((x) => ymd(new Date(x.iso)) > no.ymd).slice(0, 3).map((x) => x.when)) + "." };
   if (!hit) return { ok: false, say: "That time isn't free for " + cal.cls + " at " + sc + ". The next free times are " + sayList(list.slice(0, 3).map((x) => x.when)) + "." };
   const why = s(b.reason || b.why).slice(0, 600), age = s(b.child_age || b.age);
   const plan = { school: sc, class: cal.cls, when: hit.when, kids: [kid, kid2].filter(Boolean).join(" and "), parent: (first + " " + last).trim() };
@@ -151,14 +177,42 @@ async function mytrial(b: Row) {
   const sc = school(b.school) || t.loc, cals = await receptionistCalendars(), here = cals.filter((c) => c.loc === sc);
   const cal = here.find((c) => norm(c.cls) === norm(s(b.class) || t.cls)) ?? pick(here, s(b.class) || t.cls, "");
   if (!cal) return { ...noClass(cals, sc, s(b.class) || t.cls, ""), school: sc };
-  const free = (await freeTimes(cal, "")).filter((x) => !(sc === t.loc && new Date(x.iso).getTime() === new Date(t.iso).getTime()));
+  const got = await freeTimes(cal, ""), free = got.filter((x) => !(sc === t.loc && new Date(x.iso).getTime() === new Date(t.iso).getTime()));
   if (!s(b.slot) && !s(b.time)) return { ok: false, need_time: true, school: sc, class: cal.cls, say: "Which day would suit instead? Use Find trial times for " + cal.cls + " at " + sc + ", then move it to the time they pick." };
-  const hit = matchTime(free, b); if (!hit) return { ok: false, say: "That time isn't free for " + cal.cls + " at " + sc + ". The next free times are " + sayList(free.slice(0, 3).map((x) => x.when)) + "." };
+  const hit = matchTime(free, b); if (!hit && got.failed) return BUSY; if (!hit) return { ok: false, say: "That time isn't free for " + cal.cls + " at " + sc + ". The next free times are " + sayList(free.slice(0, 3).map((x) => x.when)) + "." };
   const to = { ...plan, school: sc, class: cal.cls, when: hit.when, was };
   if (!on) return { ok: true, test: true, ...to, say: "Test mode, nothing was changed. It would move " + tell(t) + " to " + hit.when + " at " + sc + "." };
   const r = await trialMove({ name: WHO }, { eventId: t.id, calendarId: hit.cal, slot: hit.iso, was }, async (tab, kc, id, f) => { await sql`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values (${tab}, ${id}, ${kc}, 'set', ${sql.json(f as never)}, ${WHO})`; }) as Row;
   if (!r.ok) return { ok: false, error: s(r.error), say: "I couldn't move it just now. A team member will call to sort it out." };
   await clear(); return { ok: true, moved: true, ...to, say: "Done. " + (t.student || "The trial") + " is now in " + cal.cls.replace(/\s*\([^)]*\)/g, "") + " at " + sc + " on " + hit.when + "." };
+}
+
+/** 17 Dec 2026 (Tate): the outbound agent's three actions, for a call about a missed trial. */
+const myMissed = async (b: Row) => { const n = d9(b.mobile || b.phone); return n.length === 9 ? (await missedRows()).find((m) => d9(m.mobile) === n) : undefined; };
+const plain = (cls: string) => cls.replace(/\s*\([^)]*\)/g, "");
+async function missed(b: Row) {
+  const m = await myMissed(b); if (!m) return { ok: true, found: false, say: "There is no missed trial to rebook for this number. Apologise for the bother, thank them and end the call." };
+  const coming = await comingTrials(m.mobile); if (coming.length) return { ok: true, found: false, already_booked: true, say: "They already have a trial booked on " + tlabel(coming[0].iso) + ". Say we look forward to seeing them, and end the call." };
+  return { ok: true, found: true, trial: m.id, student: m.child, school: m.school, class: m.cls, missed_on: dlabel(m.date), say: "Missed trial: " + (m.child || m.parent) + ", " + plain(m.cls) + " at " + m.school + " on " + dlabel(m.date) + ". Use Find trial times with this school and class for new times." };
+}
+async function rebook(b: Row) {
+  const m = await myMissed(b); if (!m) return { ok: false, say: "I can't find the missed trial for this number. Offer a callback." };
+  const sc = school(b.school) || m.school, here = (await receptionistCalendars()).filter((c) => c.loc === sc), want = s(b.class) || m.cls;
+  const cal = here.find((c) => norm(c.cls) === norm(want)) ?? pick(here, want, ""); if (!cal) return { ok: false, say: sc + " doesn't have " + plain(want) + " trials. Offer " + m.school + ", or a callback." };
+  const list = await freeTimes(cal, ""), hit = matchTime(list, b); if (!hit && list.failed) return BUSY;
+  if (!hit) return { ok: false, say: "That time isn't free for " + cal.cls + " at " + sc + ". The next free times are " + sayList(list.slice(0, 3).map((x) => x.when)) + "." };
+  const kids = m.child.split(/\s*(?:&|,|\band\b)\s*/i).filter(Boolean), [first, ...rest] = m.parent.split(/\s+/), plan = { trial: m.id, school: sc, class: cal.cls, when: hit.when, kids: kids.join(" and "), parent: m.parent };
+  if ((await sql`select value from ama_os.settings where key = 'voice_rebook'`)[0]?.value !== "on") return { ok: true, test: true, ...plan, say: "Test mode, nothing was booked. It would rebook " + (plan.kids || m.parent) + " into " + cal.cls + " at " + sc + " on " + hit.when + "." };
+  const r = await trialBook({ name: WHO }, { first, last: rest.join(" "), email: "", phone: m.mobile, source: "AI receptionist (missed trial call)", rebookOf: m.id, why: "", whyCat: "",
+    students: (kids.length ? kids : [m.parent]).map((n) => ({ name: n, dob: "", calendarId: hit.cal, slot: hit.iso })), ff: { know: "Rebooked by the AI assistant on a call about a missed trial." } },
+    async (t, kc, id, f) => { await sql`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values (${t}, ${id}, ${kc}, 'add', ${sql.json(f as never)}, ${WHO})`; }) as Row;
+  if (!r.ok) return { ok: false, dup: !!r.dup, error: s(r.error), say: r.dup ? "They already have a trial booked. A team member will call to confirm it." : "I couldn't finish the booking. Offer a callback." };
+  return { ok: true, booked: true, ...plan, say: "Booked: " + (plan.kids || m.parent) + ", " + plain(cal.cls) + " at " + sc + " on " + hit.when + ". A text with the details is on its way." };
+}
+async function missedresult(b: Row) {
+  const m = await myMissed(b), t = s(b.result || b.outcome).toLowerCase();
+  const outcome = /stop|don.?t call|do not call|remove|unsub/.test(t) ? "stop" : /wrong/.test(t) ? "wrong number" : /call.?back|later|person/.test(t) ? "wants a callback" : /voicemail|no answer|machine/.test(t) ? "voicemail" : /not interested|^no\b|not now/.test(t) ? "not interested" : /rebook|booked|yes/.test(t) ? "rebooked" : "other";
+  return { ok: true, saved: true, outcome, trial: m?.id ?? "", say: outcome === "stop" ? "Done. We won't ring them again about this. Say sorry for the bother and end the call now." : "Done. Thank them and end the call." };
 }
 
 Deno.serve(async (req) => {
@@ -173,7 +227,8 @@ Deno.serve(async (req) => {
   let out: Row;
   try {
     out = act === "classes" ? await classes(b) : act === "times" ? await times(b) : act === "book" ? await book(b) : act === "callback" ? await callback(b) : act === "mytrial" ? await mytrial(b)
-      : { ok: false, say: "Unknown action (classes, times, book, mytrial or callback)." };
+      : act === "missed" ? await missed(b) : act === "rebook" ? await rebook(b) : act === "missedresult" ? await missedresult(b)
+      : { ok: false, say: "Unknown action (classes, times, book, mytrial, callback, missed, rebook or missedresult)." };
   } catch (e) { console.log("amaos-voice " + act + ": " + String((e as Error)?.message ?? e)); out = { ok: false, say: "Something went wrong on our side. A team member will call back." }; }
   const keep = { ...b }; delete keep.key;
   try { await sql`insert into ama_os.voice_calls (act, input, result, booked) values (${act}, ${sql.json(keep as never)}, ${sql.json(out as never)}, ${!!out.booked})`; } catch (e) { console.log("voice_calls: " + e); }

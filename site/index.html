@@ -2072,6 +2072,16 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
     var VOI = { day: '', n: 0 };
     function loadVoice() { var el = $('tabVoice'), n = ++VOI.n; el.innerHTML = '<h2 class="sec">AI receptionist</h2><p class="note">Loading\u2026</p>';
       window.AMAOS_HUBACT({ kind: 'voicesummary', day: VOI.day }).catch(function () { return null; }).then(function (j) { if (CUR !== 'voice' || n !== VOI.n) return; drawVoice(j || { ok: false, error: 'No answer just now.' }); }); }
+    /* 17 Dec 2026 (Tate): missed trials the AI could ring about. Off until Mark's OK; a call only starts when Mark or Tate press Ring. */
+    function loadVoiMiss() { window.AMAOS_HUBACT({ kind: 'voicemissed' }).catch(function () { return null; }).then(drawVoiMiss); }
+    function drawVoiMiss(m) {
+      var el = $('voiMiss'); if (!el || CUR !== 'voice') return; if (!m || !m.ok) { el.innerHTML = '<p class="msg err">' + esc((m && m.error) || 'Missed trials could not load.') + '</p>'; return; }
+      var day = function (d) { return new Date(d + 'T12:00:00').toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short' }); };
+      el.innerHTML = '<div class="box" style="margin:10px 0;padding:10px 16px"><b>Missed trials, last 2 weeks</b><p class="note">' + (m.calls ? (m.timeOk ? 'Ring starts one AI call to that family.' : esc(m.timeWhy)) + (m.rebook ? '' : ' Rebooking on the call is in test mode.') : 'AI calls are switched off. This shows who it could ring.') + '</p>' +
+        (m.list.length ? m.list.map(function (x) { return '<p style="margin:6px 0">' + [day(x.date), x.child, x.cls, x.school, x.parent, x.mobile].filter(Boolean).map(esc).join(' \u00b7 ') + ' ' + (x.can ? (m.calls ? '<button type="button" class="chip" data-vring="' + esc(x.id) + '"' + (m.timeOk ? '' : ' disabled') + '>Ring</button>' : '<b>Could ring</b>') : '<span class="note">' + esc(x.why) + '</span>') + '</p>'; }).join('') : '<p class="note">None.</p>') + '<p class="msg" id="voiMissMsg"></p></div>';
+      Array.prototype.forEach.call(el.querySelectorAll('[data-vring]'), function (b) { b.onclick = function () { if (!confirm('Ring this family now with the AI assistant?')) return; b.disabled = true;
+        window.AMAOS_HUBACT({ kind: 'voicemissedcall', id: b.dataset.vring }).catch(function () { return null; }).then(function (r) { if (r && r.ok) loadVoiMiss(); else { $('voiMissMsg').textContent = (r && r.error) || 'Not started.'; $('voiMissMsg').className = 'msg err'; } }); }; });
+    }
     function drawVoice(j) {
       var el = $('tabVoice'), h = '<h2 class="sec">AI receptionist</h2><p class="tsum">What the phone receptionist did each day. Only Mark and Tate see this.</p>';
       if (!j.ok) { el.innerHTML = h + '<p class="msg err">' + esc(j.error || 'Could not load.') + '</p>'; return; }
@@ -2084,6 +2094,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
         box('Callbacks', j.callbacks.map(function (c) { return [c.time, c.name, c.mobile, c.school, c.topic, c.students, c.details, c.status === 'open' ? 'Waiting' : 'Done' + (c.done_how ? ': ' + c.done_how : '')]; })) +
         box('Wanted a class that school doesn\u2019t run', j.noClass.map(function (x) { return [x.time, x.school, x.cls, x.age && 'Age ' + x.age]; })) +
         box('Booking tries that didn\u2019t go through', j.notBooked.map(function (x) { return [x.time, x.who, x.school, x.why]; }));
+      h += '<div id="voiMiss"></div>'; setTimeout(loadVoiMiss, 0);
       el.innerHTML = h + (b || '<p class="note">Nothing that day.</p>') + (j.tested ? '<p class="note">' + esc(j.tested) + ' in test mode, not counted above.</p>' : '');
       Array.prototype.forEach.call(el.querySelectorAll('[data-vd]'), function (x) { x.onclick = function () { var d = new Date(VOI.day + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + (+x.dataset.vd)); VOI.day = d.toISOString().slice(0, 10); loadVoice(); }; });
     }

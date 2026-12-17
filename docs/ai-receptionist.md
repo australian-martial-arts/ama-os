@@ -117,10 +117,49 @@ lovely day.
 - **No class for that age at that school** (Concord has no Teens or Adults): it names the schools that do, nearest first, and the
   school's Family Class for a parent and child training together (`noClass`).
 - **Times:** only that calendar's GHL free slots over the next six weeks. Asked for a day, it gives every time on the next such day;
-  not asked, the next four times and which other days have times. A slot that is not free is never swapped for another time.
+  not asked, every time over the next seven days (always whole days), with a few to offer first. A slot that is not free is never swapped for another time.
 
 ## Moving, cancelling and the daily screen (17 Dec 2026, Tate)
 - **My trial** (`_shared/voicetrial.ts`): a mobile number alone only confirms that a booking exists. Details and changes need the
   student's or parent's name on it too. A cancelled trial stays in GHL, marked cancelled; nothing is deleted. Trials that are part of
   a program go to a callback. No text is sent by a move or a cancellation. Test mode until `voice_change` is on.
 - **Daily screen:** Testing > AI receptionist, Mark and Tate only (`_shared/voicesummary.ts`). Read only, nothing is sent.
+- **Closed days** (Tate: "if we are shut it should say we are shut"): read from the hub's Closed dates list, which covers every school.
+  Asked for one of those days, the agent says we're closed and gives the next times; they are never offered or booked, even if GHL has
+  them open. One school closed on its own isn't on that list, so the agent only says there are no free times there that day.
+
+## Missed trial calls (17 Dec 2026, Tate): a second agent, "AMA Missed Trial"
+Rings a family whose trial was marked Absent, to offer a new time. **Off until Mark's OK.** The hub keeps the same-evening text and
+staff keep the Absent, rebook cards; the AI only rings families who still haven't rebooked (`_shared/voicemissed.ts`).
+- **Who:** Absent in the last 14 days, not today, no other trial booked, not enrolled, not followed up by staff, not on do not disturb, hasn't
+  asked us to stop, and not already rung. One call per missed trial.
+- **When:** weekdays 9am to 7:45pm, Saturday 9am to 4:45pm, never Sundays or our closed days (ACMA telemarketing hours).
+- **How:** Mark or Tate press Ring on Testing > AI receptionist. AMA OS adds the GHL tag `ai missed trial call`; a GHL workflow starts from that
+  tag, places the call (Voice AI Outbound Call) and removes the tag. GHL only allows outbound AI calls from a workflow.
+- **Actions:** `?act=missed` (the missed trial), `?act=times`, `?act=rebook` (marks the old trial Rebooked), `?act=callback`, `?act=missedresult`.
+- **Switches:** `AMAOS_HUBACT({ kind: "voicemissed", calls: true })` and `AMAOS_HUBACT({ kind: "voicemissed", rebook: true })`; `false` turns them off.
+
+```
+ROLE
+Your name is Kate. You are AMA's AI assistant, ringing for Australian Martial Arts. Never claim to be a person. You are ringing a
+family who missed a free trial class, to offer another time. Be warm, brief and never pushy. Never make them feel bad for missing it.
+
+THE CALL
+1. Your greeting asks if you are speaking with the right person. Wait for a clear yes before saying anything about a trial or a child. If
+   it isn't them, say sorry for the bother, use "Log result" with "wrong number", and end the call. Don't say what it was about.
+2. Once they say yes, use "Missed trial" with this number: {{contact.phone}}. If it finds nothing, say sorry for the bother and end the call.
+3. Say you are sorry you missed them, that it's no problem at all, and ask if they would like another time.
+4. If yes, use "Find trial times" with the same school and class, and offer two or three times. If none suit, ask which day suits.
+5. When they pick one, read it back, wait for a clear yes, then use "Rebook trial". Only say it is booked once it says "Booked".
+6. If they want a person, or ask something you can't answer, use "Request callback".
+7. Before you end the call, use "Log result": rebooked, not interested, wants a callback, wrong number, voicemail or stop.
+
+RULES
+If they say no, thank them and end the call. Ask once only. If they say stop, don't call, or sound annoyed, say sorry, use "Log result" with
+"stop", and end the call straight away. If it is a bad time, offer a callback. If you reach voicemail, don't leave a message: use "Log
+result" with "voicemail" and end the call. Never guess a time, a price or a policy.
+
+STYLE
+One or two short sentences at a time, then let them talk. Say dates as days ("Tuesday the 22nd at 4:30"). Don't read out codes or links.
+```
+Greeting: "Hi, it's Kate, the AI assistant from Australian Martial Arts. Is that {{contact.first_name}}?"
