@@ -21,7 +21,7 @@ export const M: [string, string, string, string, string][] = [
   ["Sales chase actions", "sales", "Sales chase", "Last action by", "Last action at"],
   ["Contact log entries", "calls", "Contact log", "By", "At"],
   ["Absentee follow-ups", "calls", "Absentees", "Handled by", "Received at"],
-  ["Holds taken", "admin", "Holds", "Taken by", "Logged at"],
+  ["Holds taken", "admin", "Holds", "Credited to", "Logged at"], // 17 Dec 2026 (Tate): the person who did the hold, not only who typed it in (holdstats.ts)
   ["Cancellations taken", "admin", "Cancellations", "Taken by", "Logged at"],
   ["Class attendance added", "admin", "Attendance added", "Added by", "Added at"],
   ["Little Dragons grading nominations", "floor", "LD grading", "Nominated by", "Nominated at"],
@@ -51,6 +51,7 @@ export async function staffReview(email: string, from: string, to: string, runBy
 
   const rows = await sql`select source, data from ama_os.mirror where source = any(${TABS})`;
   const by: Record<string, Row[]> = {}; rows.forEach((r) => { (by[s(r.source)] ??= []).push(r.data as Row); });
+  await (await import("./holdstats.ts")).creditRows(by["Holds"]);
 
   // Counts for this person and the team, plus a month-by-month line for them.
   const metrics = M.map(([label, section, tab, who, date]) => {

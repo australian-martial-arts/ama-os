@@ -53,7 +53,7 @@ const fmtDay = (d: string) => d ? AU({ timeZone: TZ, weekday: "short", day: "num
 const hm = (u: number) => AU({ timeZone: TZ, hour: "numeric", minute: "2-digit", hour12: true }).format(new Date(u * 1000)).replace(/\s/g, "").toLowerCase();
 const payFmt = (u: number) => fmtDay(new Date(u * 1000).toISOString()) + ", " + hm(u); // hub payFmt_ "EEE d MMM, h:mma"
 type Unit = { id: number; name: string; school: string; co: number };
-let META: { at: number; names: Record<string, string>; school: Record<string, string>; rules: Record<string, string>; units: Unit[]; people: { id: number; name: string }[]; schools: { id: number; name: string }[] } | null = null;
+let META: { at: number; names: Record<string, string>; school: Record<string, string>; rules: Record<string, string>; units: Unit[]; people: { id: number; name: string }[]; schools: { id: number; name: string }[]; dob?: Record<string, string> } | null = null;
 export async function meta() { // hub payMeta_ + payLeaveRules_ (10 minutes)
   if (META && Date.now() - META.at < 600000) return META;
   const [cos, units, emps, rules] = await Promise.all([dep("resource/Company"), dep("resource/OperationalUnit"), depAll("Employee", { s1: { field: "Active", type: "eq", data: true } }), dep("resource/LeaveRules")]) as Record<string, unknown>[][];
@@ -64,7 +64,8 @@ export async function meta() { // hub payMeta_ + payLeaveRules_ (10 minutes)
   const names: Record<string, string> = {}; emps.forEach((e) => { names[String(e.Id)] = String(e.DisplayName); });
   const rl: Record<string, string> = {}; rules.forEach((r) => { rl[String(r.Id)] = String(r.Name).replace(/\s*\(.*?\)\s*/g, " ").replace(/\s+-\s+Leave$/, "").trim(); });
   const schools = Object.keys(co).map(Number).sort((a, b) => a - b).map((k) => ({ id: k, name: co[String(k)] }));
-  META = { at: Date.now(), names, school, rules: rl, units: ulist, people, schools }; return META;
+  const dob: Record<string, string> = {}; emps.forEach((e) => { const d = String(e.DateOfBirth ?? "").slice(0, 10); if (/^\d{4}-\d{2}-\d{2}$/.test(d) && d > "1900") dob[String(e.Id)] = d; }); // 17 Dec 2026: for Replacements' age groups only (never sent to a screen)
+  META = { at: Date.now(), names, school, rules: rl, units: ulist, people, schools, dob }; return META;
 }
 let LEAVE: { at: number; items: Record<string, unknown>[] } | null = null;
 /** The leave and cover items the hub's Approvals shows (Deputy leave ending today or later: awaiting approval, or approved with rostered shifts to cover). 2 minutes. */

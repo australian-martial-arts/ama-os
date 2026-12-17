@@ -208,6 +208,17 @@ async function shopEvents(r: Row, tab: Tab) { // hub shopFamEvents_: paid shop s
 export async function familyGet(b: Row, tab: Tab, instructor: boolean): Promise<Row> {
   const r = await familyGet0(b, tab, instructor);
   if (r && r.ok && r.mobile) { const { familyInvites } = await import("./invites.ts"); r.invites = await familyInvites(r.mobile); }
+  if (r && r.ok && r.mobile && !instructor) { // 16 Dec 2026 (Tate): each student's next EFC payment (from AMA OS's copy of EFC)
+    try { const m9 = String(r.mobile).replace(/\D/g, "").slice(-9), { sql } = await import("./amaos.ts");
+      const efc = await sql`select x->>'Student' as name, x->>'School' as school, x->>'Member ID' as id, x->>'Next invoice' as next, x->>'Next amount' as amt from ama_os.cache c, jsonb_array_elements(c.data->'rows') x
+        where c.key like 'efc_school_%' and right(regexp_replace(coalesce(x->>'Mobile', ''), '\\D', '', 'g'), 9) = ${m9}`;
+      const low = (v: unknown) => s(v).toLowerCase().replace(/[^a-z ]/g, "").trim();
+      if (efc.some((e) => !e.next)) { const { efcFillNext } = await import("./holdefc.ts"); await efcFillNext(efc as unknown as Row[], 4); } // 17 Dec 2026: EFC's roster often has no date; ask EFC itself
+      for (const e of efc) { if (!e.next) continue; const st = ((r.students as Row[]) || []).find((x) => low(x.name) === low(e.name) || low(x.name).split(" ")[0] === low(e.name).split(" ")[0]);
+        if (st) { st.nextPay = s(e.next); st.nextAmt = s(e.amt); if (e.payer) st.nextPayer = s(e.payer); } }
+      const due = efc.filter((e) => e.next).sort((a, c) => s(a.next).localeCompare(s(c.next)));
+      if (due.length) r.nextPay = { date: s(due[0].next), amt: due.filter((e) => e.next === due[0].next).filter((e, i, all) => !e.payerId || all.findIndex((x) => x.payerId === e.payerId) === i).reduce((a, e) => a + (Number(e.amt) || 0), 0) /* one account paying for two children counts once */, who: due.filter((e) => e.next === due[0].next).map((e) => s(e.name).split(" ")[0]), payer: [...new Set(due.filter((e) => e.next === due[0].next).map((e) => s(e.payer)).filter(Boolean))].join(", ") }; // 17 Dec 2026 (Tate): who pays, when it is another account
+    } catch (e) { console.log("family nextPay " + String((e as Error)?.message ?? e).slice(0, 100)); } }
   return r;
 }
 async function familyGet0(b: Row, tab: Tab, instructor: boolean): Promise<Row> {
