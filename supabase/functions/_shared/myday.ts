@@ -123,7 +123,7 @@ export async function callbacksOpen() {
       select b2.id, case when exists (select 1 from ama_os.calls c join ama_os.sms_threads t on t.id = c.conv_id where right(regexp_replace(t.phone, '\\D', '', 'g'), 9) = right(regexp_replace(b2.mobile, '\\D', '', 'g'), 9)
         and c.dir = 'out' and c.at > b2.at and c.status = 'completed' and c.duration >= 20) then 'called back'
       when exists (select 1 from ama_os.calls c join ama_os.sms_threads t on t.id = c.conv_id where right(regexp_replace(t.phone, '\\D', '', 'g'), 9) = right(regexp_replace(b2.mobile, '\\D', '', 'g'), 9)
-        and c.dir = 'in' and c.user_id is not null and c.at > b2.at + interval '2 minutes' and c.status = 'completed' and c.duration >= 20) then 'they called again and were answered'
+        and c.dir = 'in' and coalesce(c.user_id, '') <> '' and c.at > b2.at + interval '2 minutes' and c.status = 'completed' and c.duration >= 20) then 'they called again and were answered'
       when exists (select 1 from ama_os.sms_messages m join ama_os.sms_threads t on t.id = m.conv_id where right(regexp_replace(t.phone, '\\D', '', 'g'), 9) = right(regexp_replace(b2.mobile, '\\D', '', 'g'), 9)
         and m.dir = 'out' and not m.auto and m.at > b2.at) then 'texted' end as how
       from ama_os.callbacks b2 where b2.status = 'open') x where b.id = x.id and x.how is not null`;
