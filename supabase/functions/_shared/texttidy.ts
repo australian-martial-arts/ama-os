@@ -1,16 +1,19 @@
 // 17 Dec 2026 (Tate: "go thru the open texts shouldnt be that high and sort them out, not replying but check what has already been
-// sorted and close them"). One-off: each open conversation last active before CUTOFF is looked at once (ama_os.sms_tidy).
+// sorted and close them"). Each open conversation is looked at once per new message (ama_os.sms_tidy).
 // By rule: the family never texted (AMA-only messages), or a staff member replied after the family's last text -> closed.
 // Otherwise Claude reads the last messages and closes it only when nothing is left for AMA to do (a thank-you, a confirmation "yes"
 // to a reminder, STOP, spam or a sales pitch, wrong number, "already done"); any open question or request stays open.
 // Nothing is sent to anyone. Closed ones are done by "AMA OS tidy" and reopen as usual when the family texts again.
+// 17 Dec 2026 (Tate: "close sorted texts every day automatically"): now nightly, 1am to 5am Sydney time, on open conversations quiet
+// for a day that haven't been looked at since their last message. The row in sms_tidy is updated each time it's looked at.
 import { sql } from "./amaos.ts";
 import { key } from "./keys.ts";
 import { claudeFetch } from "./claude.ts";
 
 type Row = Record<string, unknown>;
 const s = (v: unknown) => (v == null ? "" : String(v));
-const CUTOFF = "2026-12-17T11:30:00Z", WHO = "AMA OS tidy";
+const WHO = "AMA OS tidy";
+const sydHour = () => Number(new Intl.DateTimeFormat("en-AU", { timeZone: "Australia/Sydney", hour: "numeric", hourCycle: "h23" }).format(new Date()));
 const STAFF = sql`(right(regexp_replace(t.phone, '\\D', '', 'g'), 9) in (select right(regexp_replace(coalesce(phone, ''), '\\D', '', 'g'), 9) from ama_os.staff where length(regexp_replace(coalesce(phone, ''), '\\D', '', 'g')) >= 9) or t.name ilike '%(staff)%')`;
 
 const SYSTEM = "You help tidy the shared text inbox of AMA (Australian Martial Arts), a martial arts school in Sydney. You are shown the last messages of one conversation " +
@@ -38,12 +41,14 @@ async function judge(msgs: Row[]) {
 
 async function close(id: string, rule: string, why: string, lastAt: unknown) {
   await sql`update ama_os.sms_threads set status = 'done', done_by = ${WHO}, done_at = now(), updated_at = now() where id = ${id} and status = 'open' and last_at <= ${lastAt as string}`;
-  await sql`insert into ama_os.sms_tidy (conv_id, closed, rule, why, last_at) values (${id}, true, ${rule}, ${why}, ${lastAt as string}) on conflict (conv_id) do nothing`;
+  await sql`insert into ama_os.sms_tidy (conv_id, closed, rule, why, last_at) values (${id}, true, ${rule}, ${why}, ${lastAt as string})
+    on conflict (conv_id) do update set at = now(), closed = true, rule = excluded.rule, why = excluded.why, last_at = excluded.last_at`;
 }
 
 /** Each minute until done: the rule cases in one go, then up to `max` conversations read by AI. */
 export async function tidyTick(max = 40) {
-  const base = sql`t.n > 0 and t.status = 'open' and t.last_at < ${CUTOFF} and not ${STAFF} and not exists (select 1 from ama_os.sms_tidy d where d.conv_id = t.id)`;
+  const h = sydHour(); if (h < 1 || h >= 5) return [];
+  const base = sql`t.n > 0 and t.status = 'open' and t.last_at < now() - interval '1 day' and not ${STAFF} and not exists (select 1 from ama_os.sms_tidy d where d.conv_id = t.id and d.last_at >= t.last_at)`;
   const out: string[] = [];
   // by rule: AMA-only conversations, and ones a staff member answered after the family's last text
   const ruled = await sql`select t.id, t.last_at,
@@ -63,10 +68,11 @@ export async function tidyTick(max = 40) {
     const id = s(c.id);
     try {
       const msgs = (await sql`select dir, body, at, auto, files from ama_os.sms_messages where conv_id = ${id} order by at desc limit 10`).reverse();
-      if (!msgs.length) { await sql`insert into ama_os.sms_tidy (conv_id, closed, rule, why, last_at) values (${id}, false, 'skip', 'no messages here', ${c.last_at as string}) on conflict do nothing`; return; }
+      if (!msgs.length) { await sql`insert into ama_os.sms_tidy (conv_id, closed, rule, why, last_at) values (${id}, false, 'skip', 'no messages here', ${c.last_at as string}) on conflict (conv_id) do update set at = now(), closed = false, rule = 'skip', why = 'no messages here', last_at = excluded.last_at`; return; }
       const v = await judge(msgs);
       if (v.sorted) { await close(id, "ai", v.why, c.last_at); closed++; }
-      else { await sql`insert into ama_os.sms_tidy (conv_id, closed, rule, why, last_at) values (${id}, false, 'ai', ${v.why}, ${c.last_at as string}) on conflict do nothing`; kept++; }
+      else { await sql`insert into ama_os.sms_tidy (conv_id, closed, rule, why, last_at) values (${id}, false, 'ai', ${v.why}, ${c.last_at as string})
+        on conflict (conv_id) do update set at = now(), closed = false, rule = 'ai', why = excluded.why, last_at = excluded.last_at`; kept++; }
     } catch (e) { err++; console.log("tidy " + id + " " + String((e as Error)?.message ?? e).slice(0, 120)); }
   };
   for (let i = 0; i < due.length; i += 8) await Promise.all(due.slice(i, i + 8).map(one));

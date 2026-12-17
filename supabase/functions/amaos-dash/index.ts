@@ -490,7 +490,7 @@ async function refresh(what: string, school: string) {
     { const rt = (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime; // 17 Dec 2026 (Tate): call transcripts read by AI, problem calls flagged
       const ca = import("../_shared/callai.ts").then((CA) => CA.callAiTick()).then((r) => { if (r.length) console.log("call ai: " + r.join(" | ").slice(0, 900)); }).catch((e) => console.log("callai " + String(e).slice(0, 200)));
       if (rt) rt.waitUntil(ca); }
-    { const rt = (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime; // 17 Dec 2026 (Tate): one-off tidy of open texts (texttidy.ts), stops when all are looked at
+    { const rt = (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime; // 17 Dec 2026 (Tate): nightly tidy of open texts (texttidy.ts), 1am to 5am Sydney
       const tt = import("../_shared/texttidy.ts").then((TT) => TT.tidyTick()).then((r) => { if (r.length) console.log("text tidy: " + r.join(" | ")); }).catch((e) => console.log("texttidy " + String(e).slice(0, 200)));
       if (rt) rt.waitUntil(tt); }
     { const rt = (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime; // 14 Dec 2026: Family emails batches, checked every minute
