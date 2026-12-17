@@ -273,7 +273,7 @@
       S.rows = more ? S.rows.concat(rows) : rows; S.more = rows.length === 60; S.callMissed = (j.counts || {}).missed || 0; S.callProblems = (j.counts || {}).problems || 0; draw(); });
   }
   // who gets the problem-call alerts (Mark and Tate set it; off until they switch it on)
-  var ALERT_WHO = ['Mark', 'Tate', 'Sarah', 'Mady', 'Bianca', 'Busra'];
+  var ALERT_WHO = ['Mark', 'Sarah', 'Tate']; // Tate: "only mark, sarah and me"
   function alertLine() { var a = S.alert; if (!a) return ''; var on = a.on && (a.people || []).length;
     return '<div style="margin-top:6px;font-size:12.5px">' + (on ? 'Alerts go to ' + esc(a.people.map(function (x) { return x.charAt(0).toUpperCase() + x.slice(1); }).join(', ')) : 'Alerts are off') + (a.canSet ? ' · <button type="button" class="tx-ib" id="txAlertSet" style="padding:2px 8px">Change</button>' : '') + '</div>' +
       (S.alertEdit ? '<div style="margin-top:6px;font-size:12.5px;display:flex;flex-wrap:wrap;gap:8px;align-items:center"><label><input type="checkbox" id="txAlOn"' + (a.on ? ' checked' : '') + '> Alerts on</label>' +
