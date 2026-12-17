@@ -168,6 +168,9 @@
       #famWrap .fv-tiles { grid-template-columns: 1fr 1fr; } #famWrap .fv-tabs button { padding: 10px 10px; } }
     @media (min-width: 1100px) { #famWrap .fw-grid > div:first-child { flex: 1 1 420px !important; } #famWrap .fw-grid > .fw-card:last-child { flex: 1.4 1 520px !important; } }
     #famWrap:not(.fw-page) { background: var(--bg) !important; color: var(--ink); } /* 9 Dec 2026 (Mark): the family card opened over a screen uses AMA OS colours (light or dark), not the hub's black */
+    .sd-qs { display: flex; align-items: center; gap: 8px; width: calc(100% - 24px); margin: 0 12px 8px; padding: 8px 10px; border: 1px solid var(--line-2); border-radius: 9px; background: var(--panel-2); color: var(--ink-3); font: inherit; font-size: 13px; cursor: pointer; text-align: left; }
+    .sd-qs:hover { color: var(--ink); } .sd-qs kbd { margin-left: auto; font: 600 11px/1 inherit; border: 1px solid var(--line-2); border-radius: 5px; padding: 3px 5px; background: var(--panel); }
+    @media (hover: none) { .sd-qs kbd { display: none; } }
     .sd-find { padding: 0 12px 6px; } .sd-find input { width: 100%; padding: 8px 10px; border-radius: 9px; font-size: 13px; }
     .sd-g { margin-top: 2px; }
     .sd-h { display: flex; align-items: center; gap: 6px; width: 100%; border: 0; background: transparent; color: var(--ink-3); padding: 9px 8px 5px; border-radius: 8px; text-align: left; cursor: pointer; }
@@ -639,6 +642,7 @@
   <div id="stepIn" hidden>
     <aside class="side" id="side">
       <div class="top"><img src="https://assets.cdn.filesafe.space/mJHWOMMUzCTf7U6UVESA/media/6abcae596c64b8e488a7587f.png" alt="AMA"><span class="brand">AMA <span>OS</span></span></div>
+      <button type="button" class="sd-qs" id="qsBtn" title="Search families, screens and quick actions"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Search everything</span><kbd id="qsKbd">Ctrl K</kbd></button>
       <div class="sd-find"><input id="navQ" type="search" placeholder="Find a screen" autocomplete="off" aria-label="Find a screen"></div>
       <nav class="scroll" id="nav"></nav>
       <div class="foot">Signed in as <b id="whoName"></b> · <span id="whoRole"></span><br><button class="link" type="button" id="pkSettingsBtn" style="padding:4px 0">Passkeys</button> · <span id="instLink" hidden><button class="link" type="button" id="instBtn" style="padding:4px 0">Install app</button> · </span><button class="link" type="button" id="outBtn" style="padding:4px 0">Sign out</button></div>
@@ -5430,6 +5434,8 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
       if (CUR === 'team' || !ME || !ME.name || (e.target && e.target.isContentEditable)) return; // Team keeps its own Ctrl+K; in the email box it adds a link, as in Gmail
       e.preventDefault(); if ($('qs')) qsClose(); else qsOpen(); });
     window.AMAOS_QS = qsOpen;
+    $('qsBtn').onclick = function () { document.body.classList.remove('menu'); qsOpen(); };
+    if (/Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)) $('qsKbd').textContent = '\u2318 K';
     // the hub screens' own ways in (Upgrades, My work search, the review screens...) open this page
     /* 9 Dec 2026 (Mark): the family card, tidier. What needs doing goes at the top; each message shows two lines (tap to read it all);
        the history can be filtered (Holds, Cancellations, Trials, Messages) and shows the newest 12 until "Show all". */
