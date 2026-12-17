@@ -974,7 +974,7 @@
       var links = NAV_LINKS.filter(function (id) { return I[id] && roleSees(id) && (!q || I[id].l.toLowerCase().indexOf(q) > -1); });
       if (links.length) h += '<div class="sd-links">' + links.map(function (id) { return '<button type="button" data-id="' + id + '" title="' + esc(I[id].l) + ' (opens in a new tab)">' + esc(I[id].l.replace(/^Log into /, '').replace(/ \(Deputy\)$/, '')) + ' &#8599;</button>'; }).join('') + '</div>';
       if (q && h.indexOf('data-id=') < 0) h += '<p class="sd-none">No screen called \u201c' + esc(NAV.q) + '\u201d.</p>';
-      $('nav').innerHTML = h; if (window.AMAOS_BELL) try { window.AMAOS_BELL(); } catch (e) {}
+      $('nav').innerHTML = h; if (window.AMAOS_BELL) try { window.AMAOS_BELL(); } catch (e) {} if (window.AMAOS_PBAR) try { window.AMAOS_PBAR(); } catch (e) {}
     }
     /* 12 Dec 2026 (Tate): Matside inside AMA OS. The same Matside app, built into AMA OS at /matside/ (from the Matside repo), signed in
        with the AMA OS sign-in and reading the same tables, so the roster, timesheets, leave and swaps are the same in both. The
@@ -5562,6 +5562,28 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
       if (KEYS.g && Date.now() - KEYS.g < 1500) { KEYS.g = 0; var g = GO_KEYS.filter(function (x) { return x[0] === k; })[0];
         if (g) { e.preventDefault(); e.stopImmediatePropagation(); if ($('keysSheet')) $('keysSheet').remove(); if (g[1] === 'home') go('home'); else if (I[g[1]] && roleSees(g[1])) navOpen(g[1]); else toast('You don\u2019t have ' + g[2] + '.', null, 3000); } return; }
       if (k === 'g' && !e.shiftKey) { KEYS.g = Date.now(); e.stopImmediatePropagation(); } }, true);
+    /* 17 Dec 2026 (Tate): on a phone, a bar at the bottom with the four things used most (My Day, Texts, Search, Family)
+       and the menu, big enough for a thumb. Mark and Tate first (preview), then everyone. */
+    var PBAR_ALL = false, PBAR_PREVIEW = ['mark', 'tate'];
+    var PBAR = [['myday', 'My Day', '<path d="M4 6h16M4 12h10M4 18h7"/><circle cx="18" cy="16" r="3"/>'], ['texts', 'Texts', '<path d="M4 5h16v11H9l-5 4z"/>'],
+      ['_search', 'Search', '<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>'], ['family', 'Family', '<circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.4"/><path d="M3 19c.8-3 3-4.5 6-4.5s5.2 1.5 6 4.5M15 14.6c2.6-.2 4.6 1.2 5.4 3.9"/>'],
+      ['_menu', 'Menu', '<path d="M4 7h16M4 12h16M4 17h16"/>']];
+    function pbarOn() { return PBAR_ALL || PBAR_PREVIEW.indexOf(ME.first) > -1; }
+    function pbarDraw() {
+      if (!pbarOn()) return; var el = $('pbar');
+      if (!el) { var st = document.createElement('style'); st.textContent = '#pbar{display:none}@media (max-width:900px){body.pbar #pbar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:40;background:var(--card,#fff);border-top:1px solid var(--line,#ddd);padding:4px 4px calc(4px + env(safe-area-inset-bottom));box-shadow:0 -4px 16px rgba(0,0,0,.06)}' +
+          '#pbar button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:52px;padding:6px 2px;border:0;border-radius:12px;background:none;color:var(--mut,#667);font:600 11px/1.1 system-ui,sans-serif;cursor:pointer;position:relative;-webkit-tap-highlight-color:transparent}' +
+          '#pbar button svg{width:24px;height:24px}#pbar button[aria-current=true]{color:#1B7A3D;background:rgba(27,122,61,.09)}#pbar button:active{background:rgba(127,127,127,.15)}#pbar em{position:absolute;top:3px;left:calc(50% + 6px);min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:#d93025;color:#fff;font:700 10px/17px system-ui;font-style:normal}' +
+          'body.pbar .main{padding-bottom:84px}body.pbar.fullapp .main{padding-bottom:0;height:calc(100dvh - 62px - env(safe-area-inset-bottom))}body.pbar .bar form{display:none}}';
+        document.head.appendChild(st); el = document.createElement('nav'); el.id = 'pbar'; el.setAttribute('aria-label', 'Quick menu'); document.body.appendChild(el); document.body.classList.add('pbar');
+        el.onclick = function (e) { var b = e.target.closest('button'); if (!b) return; var id = b.dataset.pb;
+          if (id === '_menu') { document.body.classList.toggle('menu'); return; } document.body.classList.remove('menu');
+          if (id === '_search') { qsOpen(''); return; } if (I[id] && roleSees(id)) navOpen(id); }; }
+      var N = (DJ && DJ.needs) || {}, txN = window.__txWait || 0;
+      el.innerHTML = PBAR.filter(function (p) { return p[0].charAt(0) === '_' || (I[p[0]] && roleSees(p[0])); }).map(function (p) {
+        var x = I[p[0]] || {}, on = p[0].charAt(0) !== '_' && ((x.os && CUR === x.os) || (x.os2 && CUR === x.os2)), n = p[0] === 'texts' ? txN : 0;
+        return '<button type="button" data-pb="' + p[0] + '" aria-current="' + on + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + p[2] + '</svg>' + p[1] + (n ? '<em>' + (n > 99 ? '99+' : n) + '</em>' : '') + '</button>'; }).join(''); }
+    window.AMAOS_PBAR = pbarDraw; setTimeout(pbarDraw, 1500);
     /* 17 Dec 2026 (Tate: "now we have 3 search bars"): one search. The top bar opens the quick search (what's typed carries over);
        the side menu's own boxes are gone. */
     (function () { var q = $('findQ'), k = $('qsKbd'); if (!q) return;
