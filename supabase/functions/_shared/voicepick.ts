@@ -110,3 +110,16 @@ export function missedState(x: { date: string; today: string; mobile: string; fo
   if (x.followed) return no("Staff have followed up"); if (!goodPhone(x.mobile, true)) return no("No mobile"); if (x.date >= x.today) return no("Missed today: they get the text first");
   if (x.unsure) return no("Couldn't check GHL just now"); if (x.dnd) return no("Do not disturb is on"); if (x.coming) return no("Has another trial booked"); return { ok: true, why: "" };
 }
+/** 17 Dec 2026 (Tate: "check if there is an active promotion"): an offer the AI receptionist may tell callers about, in these exact words.
+ *  Not the Promotions list: "Live" there can mean families who already paid are still being looked after (Black Friday in December). */
+export type Offer = { id: string; name: string; words: string; start: string; end: string; schools: string[]; by: string; off?: string };
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+export function offerProblem(o: { name: string; words: string; start: string; end: string; schools: string[] }, today: string, all: string[]): string {
+  if (o.name.length < 3) return "Give the offer a name."; if (o.words.length < 15 || o.words.length > 300) return "Write what she should say, 15 to 300 letters.";
+  if (/\p{Extended_Pictographic}|https?:|www\./u.test(o.words)) return "No emoji or links: she reads this out.";
+  if (!DAY.test(o.start) || !DAY.test(o.end)) return "Add a first and last day."; if (o.end < o.start) return "The last day is before the first day."; if (o.end < today) return "The last day has passed.";
+  if (Date.parse(o.end) - Date.parse(o.start) > 92 * 864e5) return "An offer can run for 3 months at most. Add it again if it is extended.";
+  return !o.schools.length || o.schools.some((x) => !all.includes(x)) ? "Choose the schools." : "";
+}
+/** Running today, at this school (or any school when none is given). */
+export const offersOn = (list: Offer[], today: string, sc: string) => list.filter((o) => !o.off && o.start <= today && today <= o.end && (!sc || o.schools.includes(sc)));

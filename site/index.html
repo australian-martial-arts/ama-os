@@ -2072,6 +2072,18 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
     var VOI = { day: '', n: 0 };
     function loadVoice() { var el = $('tabVoice'), n = ++VOI.n; el.innerHTML = '<h2 class="sec">AI receptionist</h2><p class="note">Loading\u2026</p>';
       window.AMAOS_HUBACT({ kind: 'voicesummary', day: VOI.day }).catch(function () { return null; }).then(function (j) { if (CUR !== 'voice' || n !== VOI.n) return; drawVoice(j || { ok: false, error: 'No answer just now.' }); }); }
+    /* 17 Dec 2026 (Tate): offers she may mention to callers, word for word, between the two days. */
+    function loadVoiOff(b) { return window.AMAOS_HUBACT(Object.assign({ kind: 'voiceoffers' }, b || {})).catch(function () { return null; }).then(function (r) { if (r && r.ok) drawVoiOff(r); else { var m = $('voiOffMsg') || $('voiOff'); if (m) { m.textContent = (r && r.error) || 'Offers could not load.'; m.className = 'msg err'; } } return r; }); }
+    function drawVoiOff(r) {
+      var el = $('voiOff'); if (!el || CUR !== 'voice') return; el.className = '';
+      var day = function (d) { return new Date(d + 'T12:00:00').toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short' }); };
+      el.innerHTML = '<div class="box" style="margin:10px 0;padding:10px 16px"><b>Offers she can mention</b><p class="note">She says these word for word, only between the two days. Add only wording Mark has approved.</p>' +
+        (r.offers.length ? r.offers.map(function (o) { return '<p style="margin:6px 0"><b>' + esc(o.name) + '</b> \u00b7 ' + esc(day(o.start) + ' to ' + day(o.end)) + ' \u00b7 ' + esc(o.schools.length === r.schools.length ? 'All schools' : o.schools.join(', ')) + ' \u00b7 ' + (o.start <= r.today ? 'Running now' : 'Starts later') + '<br>' + esc(o.words) + ' <button type="button" class="chip" data-voff="' + esc(o.id) + '">Take off</button></p>'; }).join('') : '<p class="note">None, so she says there is no offer running.</p>') +
+        '<details><summary>Add an offer</summary><p><label>Name<br><input id="voN" maxlength="60" style="width:100%"></label></p><p><label>What she says<br><textarea id="voW" maxlength="300" rows="3" style="width:100%"></textarea></label></p>' +
+        '<p><label>First day <input type="date" id="voS"></label> <label>Last day <input type="date" id="voE"></label></p><p>' + r.schools.map(function (x) { return '<label style="margin-right:10px"><input type="checkbox" data-vosc="' + esc(x) + '" checked> ' + esc(x) + '</label>'; }).join('') + '</p><button type="button" class="btn" id="voAdd">Add offer</button></details><p class="msg" id="voiOffMsg"></p></div>';
+      $('voAdd').onclick = function () { var b = this; b.disabled = true; loadVoiOff({ op: 'add', name: $('voN').value, words: $('voW').value, start: $('voS').value, end: $('voE').value, schools: Array.prototype.filter.call(el.querySelectorAll('[data-vosc]'), function (c) { return c.checked; }).map(function (c) { return c.dataset.vosc; }) }).then(function () { b.disabled = false; }); };
+      Array.prototype.forEach.call(el.querySelectorAll('[data-voff]'), function (b) { b.onclick = function () { if (!confirm('Stop her mentioning this offer?')) return; b.disabled = true; loadVoiOff({ op: 'off', id: b.dataset.voff }); }; });
+    }
     /* 17 Dec 2026 (Tate): missed trials the AI could ring about. Off until Mark's OK; a call only starts when Mark or Tate press Ring. */
     function loadVoiMiss() { window.AMAOS_HUBACT({ kind: 'voicemissed' }).catch(function () { return null; }).then(drawVoiMiss); }
     function drawVoiMiss(m) {
@@ -2094,7 +2106,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
         box('Callbacks', j.callbacks.map(function (c) { return [c.time, c.name, c.mobile, c.school, c.topic, c.students, c.details, c.status === 'open' ? 'Waiting' : 'Done' + (c.done_how ? ': ' + c.done_how : '')]; })) +
         box('Wanted a class that school doesn\u2019t run', j.noClass.map(function (x) { return [x.time, x.school, x.cls, x.age && 'Age ' + x.age]; })) +
         box('Booking tries that didn\u2019t go through', j.notBooked.map(function (x) { return [x.time, x.who, x.school, x.why]; }));
-      h += '<div id="voiMiss"></div>'; setTimeout(loadVoiMiss, 0);
+      h += '<div id="voiOff"></div><div id="voiMiss"></div>'; setTimeout(function () { loadVoiOff(); loadVoiMiss(); }, 0);
       el.innerHTML = h + (b || '<p class="note">Nothing that day.</p>') + (j.tested ? '<p class="note">' + esc(j.tested) + ' in test mode, not counted above.</p>' : '');
       Array.prototype.forEach.call(el.querySelectorAll('[data-vd]'), function (x) { x.onclick = function () { var d = new Date(VOI.day + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + (+x.dataset.vd)); VOI.day = d.toISOString().slice(0, 10); loadVoice(); }; });
     }

@@ -163,3 +163,8 @@ STYLE
 One or two short sentences at a time, then let them talk. Say dates as days ("Tuesday the 22nd at 4:30"). Don't read out codes or links.
 ```
 Greeting: "Hi, it's Kate, the AI assistant from Australian Martial Arts. Is that {{contact.first_name}}?"
+
+## Offers (17 Dec 2026, Tate)
+Testing > AI receptionist > "Offers she can mention" (Mark and Tate, `_shared/voiceoffers.ts`). Exact words, schools, first and last day; it stops by
+itself. "Find classes" returns `offers` and `offers_say`, so the agent uses it when asked about prices or specials. The Promotions list is not used:
+an offer stays "Live" there while families who paid are followed up, long after new families can buy it.
