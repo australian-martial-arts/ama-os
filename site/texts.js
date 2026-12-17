@@ -268,10 +268,14 @@
     API({ op: op, id: id }).then(function () { refresh(); }); }
   function counts() { API({ op: 'list', box: S.box === 'calls' || S.box === 'problems' ? 'open' : S.box, q: S.q, limit: 1 }).then(function (j) { if (j && j.ok) { S.counts = j.counts || {}; S.sync = j.sync || {}; S.canSend = !!j.canSend; draw(); } });
     if (S.box !== 'calls' && S.box !== 'problems') API({ op: 'calls', limit: 1 }).then(function (j) { if (j && j.ok) { S.callMissed = (j.counts || {}).missed || 0; S.callProblems = (j.counts || {}).problems || 0; draw(); } }); }
+  // 17 Dec 2026 (Tate: "faster-feeling screens"): the last list shown for each box comes up at once (kept for this tab only), then the fresh one replaces it
+  var LC = {}; function lcKey(k) { return 'amaosLC_tx_' + k; }
+  function lcGet(k) { if (LC[k]) return LC[k]; try { var v = JSON.parse(sessionStorage.getItem(lcKey(k)) || 'null'); if (v) LC[k] = v; return v; } catch (e) { return null; } }
+  function lcPut(k, v) { LC[k] = v; try { sessionStorage.setItem(lcKey(k), JSON.stringify(v)); } catch (e) {} }
   function loadCalls(more) {
-    return API({ op: 'calls', box: S.box === 'problems' ? 'problems' : undefined, offset: more ? S.rows.length : 0, limit: 60 }).then(function (j) { S.busy = false; if (!j || !j.ok) { S.rows = []; draw(); return; }
+    return API({ op: 'calls', box: S.box === 'problems' ? 'problems' : undefined, offset: more ? S.rows.length : 0, limit: 60 }).then(function (j) { S.busy = false; if (!j || !j.ok) { if (!S.rows.length) draw(); return; }
       var rows = (j.rows || []).map(function (c) { return Object.assign({}, c, { call_id: c.id, id: c.conv_id }); });
-      S.rows = more ? S.rows.concat(rows) : rows; S.more = rows.length === 60; S.callMissed = (j.counts || {}).missed || 0; S.callProblems = (j.counts || {}).problems || 0; draw(); });
+      S.rows = more ? S.rows.concat(rows) : rows; if (!more) lcPut(S.box, { rows: rows }); S.more = rows.length === 60; S.callMissed = (j.counts || {}).missed || 0; S.callProblems = (j.counts || {}).problems || 0; draw(); });
   }
   // who gets the problem-call alerts (Mark and Tate set it; off until they switch it on)
   var ALERT_WHO = ['Mark', 'Sarah', 'Tate']; // Tate: "only mark, sarah and me"
@@ -288,10 +292,11 @@
       window.AMAOS_BLOB({ act: 'texts', op: 'callaudio', id: id }).then(function (bl) { var a = document.createElement('audio'); a.controls = true; a.autoplay = true; a.style.cssText = 'width:100%;max-width:360px;margin-top:6px'; a.src = URL.createObjectURL(bl); r.replaceWith(a); })
         .catch(function (e) { r.disabled = false; r.textContent = 'Play recording'; alert(String((e && e.message) || e || 'No recording.')); }); }; }); }
   function load(more) {
-    S.busy = true; if (!more) { S.rows = []; S.more = true; } draw();
-    if ((S.box === 'calls' || S.box === 'problems') && !S.q) { counts(); if (S.box === 'problems' && !S.alert) loadAlert(); return loadCalls(more); }
+    var ck = S.box + '|' + (S.q || ''), cached = !more ? lcGet(ck) : null;
+    S.busy = !cached; if (!more) { S.rows = cached ? cached.rows.slice() : []; S.more = true; } draw();
+    if ((S.box === 'calls' || S.box === 'problems') && !S.q) { if (!more) { var cc = lcGet(S.box); S.rows = cc ? cc.rows.slice() : []; S.busy = !cc; draw(); } counts(); if (S.box === 'problems' && !S.alert) loadAlert(); return loadCalls(more); }
     return API({ op: 'list', box: S.box, q: S.q, offset: more ? S.rows.length : 0, limit: 50 }).then(function (j) { S.busy = false; if (!j || !j.ok) { S.el.innerHTML = '<p class="note">' + esc((j && j.error) || 'Texts could not load.') + '</p>'; return; }
-      S.rows = more ? S.rows.concat(j.rows || []) : (j.rows || []); S.more = (j.rows || []).length === 50; S.counts = j.counts || {}; S.sync = j.sync || {}; S.canSend = !!j.canSend; draw();
+      S.rows = more ? S.rows.concat(j.rows || []) : (j.rows || []); S.more = (j.rows || []).length === 50; if (!more) lcPut(ck, { rows: j.rows || [] }); S.counts = j.counts || {}; S.sync = j.sync || {}; S.canSend = !!j.canSend; draw();
       if (!more && S.autoOne) { S.autoOne = false; if (S.rows.length === 1) { S.cur = 0; openThread(S.rows[0].id); } }
       if (!more) S.rows.slice(0, 8).forEach(function (r) { prefetch(r.id); }); });
   }

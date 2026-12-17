@@ -178,15 +178,20 @@
 
   function counts() { return API({ op: 'counts' }).then(function (j) { if (j && j.ok) { S.counts = j; S.labels = j.labels || S.labels; if (window.AMAOS_EMAILN) window.AMAOS_EMAILN(j.famUnread != null ? j.famUnread : j.waiting); if (!S.open && !S.compose && S.el) drawList(); } }).catch(function () {}); }
 
+  // 17 Dec 2026 (Tate: "faster-feeling screens"): the last list shown for each box comes up at once (kept for this tab only), then the fresh one replaces it
+  var LC = {}; function lcKey(k) { return 'amaosLC_em_' + k; }
+  function lcGet(k) { if (LC[k]) return LC[k]; try { var v = JSON.parse(sessionStorage.getItem(lcKey(k)) || 'null'); if (v) LC[k] = v; return v; } catch (e) { return null; } }
+  function lcPut(k, v) { LC[k] = v; try { sessionStorage.setItem(lcKey(k), JSON.stringify(v)); } catch (e) {} }
   function list(more, quiet) {
-    if (!more || quiet) { S.items = []; S.next = ''; }
-    S.busy = true; if (!quiet) drawList(); counts();
+    var ck = (S.tag || '') + '|' + S.box + '|' + (S.q || ''), cached = !more && !quiet ? lcGet(ck) : null;
+    if (!more || quiet) { S.items = cached ? cached.items.slice() : []; S.next = cached ? cached.next : ''; }
+    S.busy = !cached; if (!quiet) drawList(); counts();
     var req = S.tag === 'drafts' ? API({ op: 'drafts' }) : S.tag ? API({ op: 'queue', tag: S.tag === 'mine' ? '' : S.tag, who: S.tag === 'mine' ? 'me' : '' }) : API({ op: 'list', box: S.box, q: S.q, page: more && !quiet ? S.next : '' });
     if (S.tag && S.tag !== 'drafts') sync();
     req.then(function (j) {
       S.busy = false; if (!j || !j.ok) { if (!S.open) shell('<p class="msg err">' + esc((j && j.error) || 'Couldn\'t load.') + '</p>'); return; }
       if (j.tags) S.labels = j.tags;
-      S.items = S.items.concat(j.items); S.next = j.next || ''; if (!S.open) drawList();
+      if (!more || quiet) S.items = []; S.items = S.items.concat(j.items); S.next = j.next || ''; if (!S.open) drawList(); if (!more) lcPut(ck, { items: j.items, next: j.next || '' });
       S.tagError = j.tagError || ''; if (S.tagError && !S.open) drawList();
     }).catch(function () { S.busy = false; if (!S.open) drawList(); });
   }
