@@ -230,6 +230,25 @@ export async function textsApi(me: { name: string; first: string }, b: Row) {
     const c = (await sql`select count(*) filter (where dir = 'in' and (duration = 0 or status ~ 'no-answer|missed|busy|cancel|voicemail|fail') and at > now() - interval '24 hours')::int missed, count(*)::int total, (select count(*) from ama_os.call_ai where problem and at > now() - interval '7 days')::int problems from ama_os.calls`)[0];
     return { ok: true, rows, counts: c };
   }
+  if (op === "why") { // 18 Dec 2026 (Tate: "can we see why it isnt delivered?"): GHL's own reason for a text that didn't arrive
+    const mid = s(b.mid); if (!mid) return { ok: false, error: "Which text?" };
+    const m = (await sql`select m.id, m.status, t.phone from ama_os.sms_messages m left join ama_os.sms_threads t on t.id = m.conv_id where m.id = ${mid}`)[0]; if (!m) return { ok: false, error: "Not found." };
+    let j: Row = {}; try { j = await ghl("/conversations/messages/" + mid) as Row; } catch (e) { return { ok: false, error: "GHL didn't answer: " + String(e).slice(0, 120) }; }
+    const msg = (j.message ?? j) as Row, found: string[] = [];
+    const walk = (o: unknown, path: string, d: number) => { if (!o || typeof o !== "object" || d > 4) return; for (const [k, v] of Object.entries(o as Row)) {
+      const p = path ? path + "." + k : k; if (/error|reason|fail|code|carrier|meta/i.test(k) && (typeof v === "string" || typeof v === "number") && String(v).trim()) found.push(p + ": " + String(v).slice(0, 300)); else walk(v, p, d + 1); } };
+    walk(msg, "", 0);
+    const all = found.join(" | "), code = (/\b(2\d{4}|3\d{4})\b/.exec(all) ?? [])[1] ?? "", ph = s(m.phone), overseas = !!ph && !/^\+?61/.test(ph.replace(/[^\d+]/g, "")) && /^\+/.test(ph);
+    const CODES: Record<string, string> = { "21408": "Texting this country isn't switched on for AMA's number.", "21610": "They replied STOP, so texts to them are blocked.", "21211": "The number isn't a valid mobile number.",
+      "21612": "AMA's number can't text this number (often an overseas or special number).", "21614": "The number isn't a mobile (probably a landline).", "30003": "Their phone was off or out of reach.", "30004": "Their phone or carrier blocked it.",
+      "30005": "The number doesn't exist or isn't in use any more.", "30006": "The number is a landline or can't get texts.", "30007": "Their phone company filtered it as possible spam.", "30008": "Unknown error from their phone company.", "30034": "Blocked: the sending number isn't registered for this kind of message." };
+    let why = CODES[code] ?? "";
+    if (!why && /unsubscrib|opt.?out|stop/i.test(all)) why = "They unsubscribed (replied STOP), so texts to them are blocked.";
+    if (!why && /dnd/i.test(all)) why = "Do Not Disturb is on for this contact in GHL, so texts are blocked.";
+    if (!why && overseas) why = "It's an overseas number (" + ph + "). AMA's Australian number usually can't text overseas mobiles.";
+    if (!why) why = all ? "GHL gave this reason: " + all.slice(0, 300) : "GHL marked it " + (s(msg.status) || s(m.status) || "failed") + " but didn't say why.";
+    return { ok: true, why, code, status: s(msg.status) || s(m.status), detail: all.slice(0, 600), overseas };
+  }
   const id = s(b.id); if (!id) return { ok: false, error: "Which conversation?" };
   if (op === "thread") {
     const t = (await sql`select ${SEL}, ${STAFF} as is_staff from ama_os.sms_threads where id = ${id}`)[0]; if (!t || (t.is_staff && !seeStaff)) return { ok: false, error: "Not found." };

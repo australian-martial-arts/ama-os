@@ -8,7 +8,7 @@
   var API = function (b) { return window.AMAOS_API({ act: 'texts' }, b); };
   var esc = function (v) { return String(v == null ? '' : v).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
   var TZ = 'Australia/Sydney', LOC = 'mJHWOMMUzCTf7U6UVESA';
-  var S = { chan: {}, tc: {}, tcBusy: {}, el: null, box: 'open', q: '', rows: [], counts: {}, sync: {}, canSend: false, open: null, cur: -1, th: null, fam: {}, busy: false, more: true, draft: {}, side: true, pending: null };
+  var S = { why: {}, chan: {}, tc: {}, tcBusy: {}, el: null, box: 'open', q: '', rows: [], counts: {}, sync: {}, canSend: false, open: null, cur: -1, th: null, fam: {}, busy: false, more: true, draft: {}, side: true, pending: null };
   var EMOJI = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{1F000}-\u{1F2FF}\u{FE0F}]/u;
   var BOXES = [['open', 'Open'], ['unread', 'Unread'], ['waiting', 'Reply needed'], ['mine', 'Mine'], ['done', 'Done'], ['snoozed', 'Snoozed'], ['staff', 'Staff'], ['all', 'All'], ['calls', 'Calls'], ['problems', 'Problem calls'], ['fb', 'Facebook'], ['ig', 'Instagram']];
   // 15 Dec 2026 (Tate: "a section in the texts for meta messages from insta and facebook from ghl"): Messenger and Instagram DMs from GHL
@@ -172,7 +172,7 @@
       var files = Array.isArray(m.files) ? m.files.map(function (u) { return '<br><a href="' + esc(u) + '" target="_blank" rel="noopener">Picture or file</a>'; }).join('') : '';
       out += '<div class="tx-b ' + dir + (mc !== 'sms' ? ' ' + mc : '') + (m.auto ? ' auto' : '') + (last ? ' last' : '') + (gap ? ' gap' : '') + '">' + esc(m.body) + files + '</div>';
       if (last) { var who = dir === 'in' ? '' : (m.auto ? (/bulk|campaign/i.test(m.source) ? 'Bulk text' : /workflow|automation|trigger/i.test(m.source) ? 'GHL workflow' : 'AMA system') : esc(first(m.by_name) || 'AMA'));
-        out += '<div class="tx-meta ' + dir + '">' + clock(m.at) + (mc !== 'sms' ? ' · ' + CH[mc] : '') + (who ? ' · ' + who : '') + (m.status && /fail|undeliver/i.test(m.status) ? ' · <span class="bad">Not delivered</span>' : '') + '</div>'; }
+        out += '<div class="tx-meta ' + dir + '">' + clock(m.at) + (mc !== 'sms' ? ' · ' + CH[mc] : '') + (who ? ' · ' + who : '') + (m.status && /fail|undeliver/i.test(m.status) ? ' · <span class="bad">Not delivered</span> · <button type="button" class="link tx-why" data-why="' + esc(m.id) + '" style="font-size:inherit;padding:0">Why?</button>' + (S.why[m.id] ? '<div class="tx-whyt" style="margin-top:4px;padding:8px 10px;border-radius:10px;background:var(--panel-2);border:1px solid var(--line);color:var(--ink);font-size:13px;max-width:420px;margin-left:auto;text-align:left">' + esc(S.why[m.id]) + '</div>' : '') : '') + '</div>'; }
       prev = m;
     });
     var mine = t.handler && first(t.handler).toLowerCase() === me();
@@ -244,6 +244,8 @@
     var bk = el.querySelector('#txBack'); if (bk) bk.onclick = function () { S.open = null; S.th = null; draw(); };
     var st = el.querySelector('#txSideT'); if (st) st.onclick = function () { var w = S.el.querySelector('.tx-wrap'); if (w && w.clientWidth < 1300) { S.drawer = !S.drawer; draw(); return; } S.side = !S.side; try { localStorage.setItem('amaosTxSide', S.side ? '1' : '0'); } catch (e) {} draw(); };
     Array.prototype.forEach.call(el.querySelectorAll('[data-op]'), function (b) { b.onclick = function () { act(b.dataset.op); }; });
+    Array.prototype.forEach.call(el.querySelectorAll('[data-why]'), function (b) { b.onclick = function () { var mid = b.dataset.why; S.why[mid] = 'Asking GHL…'; draw();
+      API({ op: 'why', mid: mid }).then(function (j) { S.why[mid] = j && j.ok ? j.why + (j.code ? ' (code ' + j.code + ')' : '') : (j && j.error) || 'Could not get the reason.'; draw(); }); }; });
     var x0; if ((x0 = el.querySelector('#txSnz'))) x0.onclick = function (e) { e.stopPropagation(); snzMenu(x0); };
     var tx = el.querySelector('#txText'), sd = el.querySelector('#txSend'), cn = el.querySelector('#txCnt');
     var grow = function () { if (!tx) return; tx.style.height = 'auto'; tx.style.height = Math.min(110, tx.scrollHeight) + 'px'; };
