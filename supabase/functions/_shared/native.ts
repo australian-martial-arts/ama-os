@@ -23,7 +23,7 @@ const staffName = (full: unknown, me: Me) => { const f = s(full).split(/\s+/)[0]
 /** Same as the hub's cxAction_ (except resend, which sends a signing link: hub). */
 export async function cancelAction(b: Row, me: Me, hubRole: string) {
   const act = s(b.act), id = s(b.id);
-  if (!["email", "efc", "lastpay", "saved", "withdrawn", "complaint"].includes(act)) return null;
+  if (!["email", "efc", "lastpay", "saved", "withdrawn", "complaint", "edit"].includes(act)) return null;
   const v = (await rows("cancellations", "Cancellations")).find((r) => s(r["Request ID"]) === id);
   if (!v) return { ok: false, error: "Not found" };
   const w = (f: Row) => writeRecord("Cancellations", "cancellations", id, f, me.name);
@@ -41,6 +41,28 @@ export async function cancelAction(b: Row, me: Me, hubRole: string) {
     const by = staffName(b.by || me.name, me);
     await w({ Status: "saved - kept by " + by, Notes: addNote(v["Notes"], `Saved by ${by}${b.note ? " (" + s(b.note).slice(0, 200) + ")" : ""}, recorded by ${me.name} ${dm()}`) });
   } else if (act === "withdrawn") await w({ Status: "withdrawn - stayed", Notes: addNote(v["Notes"], `Withdrawn by ${me.name} ${dm()}`) });
+  else if (act === "edit") { // 18 Dec 2026 (Tate: "edit cancel requests ... like edit who is included too"): fix the details; every change is noted on the request
+    if (/^withdrawn|^saved|^declin|^completed|cancelled in efc|^done|^duplicate/i.test(s(v["Status"])) || s(v["EFC actioned at"])) return { ok: false, error: "This cancellation is closed, so it can't be changed." };
+    const f: Row = {}, said: string[] = [];
+    const set = (col: string, val: unknown, label: string, max = 500) => { if (val === undefined) return; const x = s(val).replace(/\s+/g, " ").slice(0, max); if (x !== s(v[col])) { f[col] = x; said.push(label); } };
+    const sts = b.students === undefined ? undefined : s(b.students).split(/\s*(?:,|&|\n|\band\b)\s*/i).map((x) => x.trim()).filter(Boolean);
+    if (sts !== undefined) { if (!sts.length) return { ok: false, error: "Add at least one student." };
+      const was = s(v["Students"]), now = sts.join(", ");
+      if (now !== was) { f["Students"] = now; f["Student count"] = sts.length; said.push(`students ${was || "-"} -> ${now}`); } }
+    set("Account holder", b.holder, "account holder", 120);
+    if (b.email !== undefined) { const e = s(b.email); if (e && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) return { ok: false, error: "Check the email address." }; set("Email", e, "email", 200); }
+    if (b.mobile !== undefined) { const d = s(b.mobile).replace(/\D/g, ""), l9 = d.slice(-9); if (d && l9.length !== 9) return { ok: false, error: "Check the mobile number." }; set("Mobile", d ? "+61" + l9 : "", "mobile"); }
+    set("Trains at", b.location, "school", 80);
+    set("Reason", b.reason, "reason", 200);
+    set("In their words", b.words, "family's words", 2000);
+    const n = s(b.note).slice(0, 1000);
+    if (!said.length && !n) return { ok: true, native: true, same: true };
+    f["Notes"] = addNote(v["Notes"], `${me.name} ${dm()}: ` + (said.length ? "edited " + said.join("; ") : "") + (n ? (said.length ? ". " : "") + n : ""));
+    await w(f);
+    const signed = !!s(v["Signed at"]) || !!s(v["Notice email received"]), linkOut = /^sent/i.test(s(v["Sign link sent"]));
+    return { ok: true, native: true, changed: said, resend: !signed && linkOut && said.length > 0,
+      warn: signed && said.some((x) => /^students|account holder/.test(x)) ? "They have already signed. If who is included changed, check EFC matches and tell the family." : "" };
+  }
   else if (act === "complaint") {
     const note = s(b.note); if (!note) return { ok: false, error: "Write what happened first" };
     await w({ "Complaint outcome": `${note} - ${me.name} ${dm()}` });
