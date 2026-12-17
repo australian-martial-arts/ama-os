@@ -1567,6 +1567,26 @@
       if (k(d) === k(t)) return 'Today'; if (k(d) === k(new Date(t.getTime() + 864e5))) return 'Tomorrow';
       return d.toLocaleDateString('en-AU', Object.assign({ weekday: 'long', day: 'numeric', month: 'short' }, shTz)); }
     function shDur(ms) { var m = Math.max(1, Math.round(ms / 6e4)), h = Math.floor(m / 60); return h ? h + 'h' + (m % 60 ? ' ' + (m % 60) + 'm' : '') : m + 'm'; }
+    /* 18 Dec 2026 (Tate): calls nobody picked up that the AI couldn't sort, at the top of Home with everything the caller told it. A card goes once
+       someone calls the family back from GHL or texts them, or it is ticked off here. Mark and Tate first; My Day already shows them to everyone. */
+    var CN = { items: null, at: 0, busy: 0 }, CN_PREVIEW = ['mark', 'tate'];
+    var CN_T = { cancel: 'Wants to cancel', hold: 'Wants to pause', trial: 'About a trial', billing: 'Billing question', class: 'About classes', event: "Camp or Parents' Night Out", urgent: 'Complaint, injury or upset' };
+    function callNowHome(force) {
+      if (CN_PREVIEW.indexOf(ME.first) < 0) return; callNowPaint(); if (CN.busy || (!force && Date.now() - CN.at < 45000)) return; CN.busy = 1;
+      window.AMAOS_HUBACT({ kind: 'callnow' }).then(function (j) { CN.busy = 0; CN.at = Date.now(); if (j && j.ok) { CN.items = j.items; callNowPaint(); } }, function () { CN.busy = 0; CN.at = Date.now(); });
+    }
+    function callNowPaint() {
+      var box = $('osCallNow'), L = CN.items; if (!box || !L) return; if (!L.length) { box.innerHTML = ''; return; }
+      var ago = function (m) { return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.floor(m / 60) + ' hr ago' : Math.floor(m / 1440) + (m < 2880 ? ' day ago' : ' days ago'); };
+      box.innerHTML = '<section class="hm-c" style="border:2px solid var(--err);margin-bottom:14px"><h2 class="hm-h" style="color:var(--err)">Urgent: call back now (' + L.length + ')</h2>' + L.map(function (x) {
+        return '<div style="padding:10px 0;border-top:1px solid var(--line)"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><b>' + esc(x.name) + '</b><span class="tsum">' + (x.missed ? 'Missed call' : 'Asked for a call') + ' \u00b7 ' + esc(ago(x.waiting)) + '</span></div>' +
+          '<p class="tsum" style="margin:3px 0">' + [x.mobile, x.school, CN_T[x.topic], x.students && 'Student: ' + x.students].filter(Boolean).map(esc).join(' \u00b7 ') + '</p>' +
+          '<p style="margin:4px 0 8px;white-space:pre-wrap;overflow-wrap:anywhere">' + esc(x.details || 'They hung up before saying why they rang.') + '</p>' +
+          '<div class="chips"><a class="chip" href="tel:' + esc(String(x.mobile).replace(/[^\d+]/g, '')) + '">Call</a><button type="button" class="chip" data-cndone="' + esc(x.id) + '">Called back</button></div></div>'; }).join('') + '</section>';
+      Array.prototype.forEach.call(box.querySelectorAll('[data-cndone]'), function (b) { b.onclick = function () { b.disabled = true; b.textContent = 'Saving\u2026';
+        window.AMAOS_HUBACT({ kind: 'callnow', done: Number(b.dataset.cndone) }).then(function (j) { if (!j || !j.ok) throw 0; CN.items = j.items; callNowPaint(); }).catch(function () { b.disabled = false; b.textContent = 'Not saved, try again'; }); }; });
+    }
+    setInterval(function () { if (document.visibilityState === 'visible' && CUR === 'home' && $('osCallNow')) callNowHome(); }, 60000);
     function shAt(day, hhmm) { // a Sydney date and time as a moment, whatever the device's own time zone
       var d = String(day).split('-'), t = String(hhmm).split(':'), g = Date.UTC(+d[0], +d[1] - 1, +d[2], +t[0], +(t[1] || 0));
       var syd = new Date(new Date(g).toLocaleString('en-US', shTz) + ' UTC').getTime(); return g - (syd - g); }
@@ -1721,10 +1741,10 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
         var rows = nr(toFinish, 'Trials to finish', 'today', true) + nr(N.holds || 0, 'Holds to action', 'list:holds') + nr(N.cancels || 0, 'Cancels to action', 'list:cancels') +
           nr(N.absreply || 0, 'Absent replies', 'list:absent') + nr(N.newmem || 0, 'New members, first 90 days', 'list:newmembers');
         var wc = function (n, l) { return '<div class="hw-s"><b>' + fmtN(n) + '</b><span>' + esc(l) + '</span></div>'; };
-        var h = '<div id="osShift"></div><div class="hm-top"><section class="hm-c"><h2 class="hm-h">Needs you now</h2>' + (rows || '<p class="hn-ok">Nothing waiting. All clear.</p>') + '</section>' +
+        var h = '<div id="osCallNow"></div><div id="osShift"></div><div class="hm-top"><section class="hm-c"><h2 class="hm-h">Needs you now</h2>' + (rows || '<p class="hn-ok">Nothing waiting. All clear.</p>') + '</section>' +
           '<section class="hm-c"><h2 class="hm-h">This week <small>' + esc(nice(W.from)) + ' – ' + esc(nice(W.to)) + '</small></h2><div class="hw">' + wc(wkTrials, 'Trials') + wc(W.joined || 0, 'Joined') + wc(W.holds || 0, 'Holds') + wc(W.cancelled || 0, 'Cancels') + wc(W.members || 0, 'Active') + '</div></section></div>';
         h += '<div class="box tcard" id="osTrialsBox"></div><p class="note hm-foot">' + (j.membersLive ? 'Members from EFC. ' : '') + 'Counts from the hub copy, ' + esc(when(j.syncedAt) || 'overnight') + '. Read-only: the hub is still the master.</p>';
-        el.innerHTML = h; renderTrials(); navBuild(); shiftHome();
+        el.innerHTML = h; renderTrials(); navBuild(); shiftHome(); callNowHome();
         Array.prototype.forEach.call(el.querySelectorAll('[data-go2]'), function (b) { b.onclick = function () { var g = b.dataset.go2; if (g.indexOf('hub:') === 0) hubCard(g.slice(4)); else go(g); }; });
         // Management dashboard (Business menu)
         var att = T.trialsLast30 ? Math.round(T.attendedLast30 * 100 / T.trialsLast30) : 0;
@@ -4845,7 +4865,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
       var READ = { myday: 1, mywork: 1, approvals: 1, nmlist: 1, abslist: 1, chaselist: 1, cxlist: 1, cxsent: 1, followups: 1, holdlist: 1, reqlist: 1, replylist: 1, reflist: 1, stocklist: 1, pvlist: 1,
         printreq: 1, hubreq: 1, check: 1, shifts: 1, failpay: 1, absvideo: 1, liveatt: 1, partyhub: 1, camphub: 1, links: 1, ihub: 1, epblist: 1, payroster: 1, payweek: 1, payleave: 1, paycover: 1, paystaff: 1,
         gradelist: 1, efcchecks: 1, efclive: 1, efcuse: 1, trialopts: 1, todo: 1, upcoming: 1, stars: 1, staff: 1, ppf: 1, skills: 1, myavail: 1, evcal: 1, mgmt: 1, mgmtpeople: 1, ytd: 1, retention: 1, moves: 1, upd: 1, promo: 1, ionb: 1, partners: 1, winback: 1, shopsales: 1, help: 1, curr: 1 }; // 9 Dec 2026: promotions, onboarding, partners, win-back, sales, help and curriculum open from this device's copy at once
-      var LOOK = { holdefc: 1, famsearch: 1, family: 1, stucard: 1, stuinfo: 1, ghlcid: 1, trialslots: 1, trialfind: 1, trialinfo: 1, trialinfoev: 1, cxlookup: 1, reqhistory: 1, myaccess: 1, whoami: 1, help: 1, clog: 1, docopen: 1, efcatt: 1, camplink: 1, epbtoken: 1, reclast: 1, gcget: 1, gcwho: 1, execget: 1, meetget: 1, meetsearch: 1, meetdecisions: 1 };
+      var LOOK = { callnow: 1, holdefc: 1, famsearch: 1, family: 1, stucard: 1, stuinfo: 1, ghlcid: 1, trialslots: 1, trialfind: 1, trialinfo: 1, trialinfoev: 1, cxlookup: 1, reqhistory: 1, myaccess: 1, whoami: 1, help: 1, clog: 1, docopen: 1, efcatt: 1, camplink: 1, epbtoken: 1, reclast: 1, gcget: 1, gcwho: 1, execget: 1, meetget: 1, meetsearch: 1, meetdecisions: 1 };
       var READ_ACTS = { list: 1, me: 1, mine: 1, cal: 1, queue: 1, get: 1, cfg: 1, day: 1 }, FILTERS = { kind: 1, loc: 1, date: 1, view: 1, week: 1, school: 1, type: 1, month: 1, period: 1, mon: 1, days: 1, from: 1, fresh: 1 };
       var PFX = 'osswr:', MAXAGE = 14 * 3600e3, QUIET = 15000;
       var who = function () { return String((DJ && DJ.me && DJ.me.name) || (window.AMA_HUB_USER || {}).name || '').toLowerCase(); };

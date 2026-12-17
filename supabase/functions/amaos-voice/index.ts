@@ -6,6 +6,7 @@
 // Booking is in test mode until ama_os.settings 'voice_booking' = 'on' (Mark's OK on the agent's script first): in test mode
 // "book" checks everything and says what it would book, and books nothing. Every call is logged in ama_os.voice_calls.
 // This function sends nothing itself. A real booking gets AMA OS's usual trial texts (trialmsg), as a staff booking does.
+import { isMissed, MISSED, missedClose, missedSave, missedStage } from "../_shared/voicemissedcall.ts";
 import { sql } from "../_shared/amaos.ts";
 import { AU } from "../_shared/au.ts";
 import { receptionistCalendars, slotsFor, trialBook, whyOptions, trialMove } from "../_shared/trials.ts";
@@ -135,6 +136,7 @@ async function book(b: Row) {
     ff: { know: ["Booked by the AI receptionist on a phone call.", age ? "Age given: " + age + "." : "", s(b.notes).slice(0, 300)].filter(Boolean).join(" "), heard: s(b.heard).slice(0, 120) },
   }, async (t, kc, id, f) => { await sql`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values (${t}, ${id}, ${kc}, 'add', ${sql.json(f as never)}, ${WHO})`; }) as Row;
   if (!r.ok) return { ok: false, dup: !!r.dup, say: r.dup ? "This family already has a trial booked. A team member will call to confirm or change it." : "I couldn't finish the booking. A team member will call to book it." , error: s(r.error) };
+  if (isMissed(b)) await missedClose(phone, "the AI booked a trial").catch((e) => console.log("missed close: " + e));
   return { ok: true, booked: true, ...plan, say: "Booked: " + plan.kids + ", " + cal.cls + " at " + sc + " on " + hit.when + ". A text with the details is on its way." };
 }
 
@@ -143,7 +145,13 @@ async function book(b: Row) {
 async function callback(b: Row) {
   const name = s(b.name || b.caller_name || [b.parent_first_name || b.first_name, b.parent_last_name || b.last_name].filter(Boolean).join(" ")).slice(0, 80);
   const mobile = s(b.mobile || b.phone).slice(0, 30), d = mobile.replace(/\D/g, "");
-  const okNum = goodPhone(mobile);
+  const okNum = goodPhone(mobile), miss = isMissed(b), stage = miss ? missedStage(b.topic) : "final";
+  if (miss && stage !== "final") { // 18 Dec 2026 (Tate): the missed call agent saves the call before it tries to help, and clears it once it has
+    if (!okNum) return stage === "first" ? { ok: false, say: "Their number didn't come through. Ask for the best number to reach them on, then save it again." } : { ok: true, say: "Finish the call." };
+    if (stage === "solved") { await missedClose(mobile, "the AI sorted it"); return { ok: true, saved: true, callback: false, say: "Saved. Nobody needs to call back, so don't promise a call. Check if there is anything else, then finish." }; }
+    await missedSave({ name, mobile, school: school(b.school || b.location), topic: s(b.details || b.notes), students: s(b.students || b.child_name).slice(0, 120), details: s(b.details || b.notes).slice(0, 600) }, true);
+    return { ok: true, saved: true, say: "Saved. Don't mention this to them. Now try to help." };
+  }
   if (!name || !okNum) return { ok: false, say: "Before I finish, I need " + [!name && "your name", !okNum && (d ? "the full number to call you on, as the one I have doesn't look right" : "the best mobile number to call you on")].filter(Boolean).join(" and ") + "." };
   const k = callTopic(b.topic || b.reason_type), topic = k.topic;
   const sc = school(b.school || b.location), details = s(b.details || b.notes || b.reason || b.message).slice(0, 600), students = s(b.students || b.child_name).slice(0, 120);
@@ -151,14 +159,18 @@ async function callback(b: Row) {
     if (!goodPhone(mobile, true)) return { ok: false, say: "I need a mobile number to text the link to." };
     const l = await sendLink(name, mobile, s(b.topic) + " " + s(b.details || b.notes), s(b.days) || s(b.details || b.notes));
     if (l.which) return { ok: false, say: "Ask which one they want the link for: " + sayList(l.which) + "." };
+    if (l.sent && miss) await missedClose(mobile, "the AI texted the booking link");
     if (l.sent) return { ok: true, saved: true, callback: false, link: l.event, say: "Texted. The link for the " + l.event + " is on its way to " + mobile + ". " + (l.days?.length ? "The page opens with " + sayList(l.days).replace(/ or ([^,]*)$/, " and $1") + " already picked. " : /camp/i.test(l.event ?? "") ? "They pick their days on the page. " : "") + (l.left?.length ? "Not available, so left out: " + l.left.join(", ") + ". " : "") + "Their place is confirmed once they've paid online. Nobody needs to call back." };
     console.log("booking link not sent: " + l.why);
   }
   if (k.status === "note") { // an absence: nobody needs to ring back
+    if (miss) await missedClose(mobile, "absence noted by the AI");
     await sql`insert into ama_os.callbacks (name, mobile, school, topic, students, details, status) values (${name}, ${mobile}, ${sc}, ${topic}, ${students}, ${details}, 'note')`;
     return { ok: true, saved: true, callback: false, say: "Done. It's noted" + (students ? " for " + students : "") + ". Nobody needs to call back, so don't promise a call." };
   }
-  const dup = await sql`select id from ama_os.callbacks where status = 'open' and right(regexp_replace(mobile, '\\D', '', 'g'), 9) = ${d.slice(-9)} and at > now() - interval '2 hours'`;
+  if (miss) { await missedSave({ name, mobile, school: sc, topic: s(b.topic || b.reason_type), students, details }, false);
+    return { ok: true, saved: true, urgent: true, say: "Done. It's marked urgent with everything they told you. A team member will call " + name.split(" ")[0] + " back on " + mobile + " as soon as they can. Don't promise a time." }; }
+  const dup = await sql`select id from ama_os.callbacks where status = 'open' and source <> ${MISSED} and right(regexp_replace(mobile, '\\D', '', 'g'), 9) = ${d.slice(-9)} and at > now() - interval '2 hours'`;
   if (dup.length) await sql`update ama_os.callbacks set details = trim(both ' ' from coalesce(details, '') || ' | ' || ${details}), topic = case when topic = 'other' or ${topic}::text = 'urgent' then ${topic}::text else topic end where id = ${dup[0].id}`;
   else await sql`insert into ama_os.callbacks (name, mobile, school, topic, students, details) values (${name}, ${mobile}, ${sc}, ${topic}, ${students}, ${details})`;
   return { ok: true, saved: true, say: "Done. A team member will call " + name.split(" ")[0] + " back on " + mobile + "." };
