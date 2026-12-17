@@ -61,8 +61,10 @@ Yes. If your friend joins too, you both get $50 off sign up. Give us their name 
 Yes. The third family member onwards gets 25% off standard programs.
 
 ## How much does it cost?
-(Not in the knowledge base.) A team member will call with membership options. Families hear about them after the trial,
-when the instructor recommends the right class.
+DRAFT, 17 Dec 2026 (Tate), waiting for Mark's OK; it is in the agent's script (COMMON QUESTIONS), not yet in the GHL knowledge base.
+The trial class is free. Memberships start from $35 a week, or from $29 a week at Auburn, for one class a week. There is also a one-off
+$75 joining fee and a $130 uniform when they join. Anything else about memberships: the instructor goes through it after the trial.
+(Source: the 1 Per Week membership on the recommendation form, `pages/rec/`. If those prices change, change this and the script.)
 
 ## How do I cancel or pause a membership?
 - Cancelling needs 30 days' written notice, by email to info@australianmartialarts.com.au.
