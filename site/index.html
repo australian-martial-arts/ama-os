@@ -5342,13 +5342,14 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
       function show(c) {
         css(); var box = document.getElementById('clBox'); if (!box) { box = document.createElement('div'); box.id = 'clBox'; document.body.appendChild(box); }
         if (box.querySelector('[data-cl="' + c.id + '"]')) return;
-        var live = /ringing|in-progress|initiated|queued/.test(c.status || '') && !c.duration && Date.now() - new Date(c.at).getTime() < 5 * 60000, miss = !live && (!c.duration || /no-answer|missed|busy|cancel|voicemail|fail/.test(c.status || ''));
+        var live = /ringing|in-progress|initiated|queued/.test(c.status || '') && !c.duration && Date.now() - new Date(c.at).getTime() < 5 * 60000, miss = !live && (!c.duration || /no-answer|missed|busy|cancel|voicemail|fail/.test(c.status || '')), out = c.dir === 'out'; // 17 Dec 2026 (Tate): outbound calls too
+        if (out) miss = false;
         var d = document.createElement('div'); d.className = 'cl-c' + (miss ? ' miss' : ''); d.dataset.cl = c.id;
-        d.innerHTML = '<button type="button" class="cl-x" aria-label="Dismiss">&times;</button><div class="h">' + (live ? 'Calling now' : miss ? 'Missed call' : 'Just called') + '</div>' +
-          '<div class="n">' + esc2(c.name || ph(c.phone) || 'Unknown caller') + '</div><div class="p">' + esc2(ph(c.phone)) + '</div><div class="b">' +
+        d.innerHTML = '<button type="button" class="cl-x" aria-label="Dismiss">&times;</button><div class="h">' + (out ? (live ? 'Calling out now' : c.duration ? 'Just called out' : 'Called out, no answer') : live ? 'Calling now' : miss ? 'Missed call' : 'Just called') + '</div>' +
+          '<div class="n">' + esc2(c.name || ph(c.phone) || (out ? 'Unknown number' : 'Unknown caller')) + '</div><div class="p">' + esc2(ph(c.phone)) + '</div><div class="b">' +
           (c.fam_key && String(c.fam_key).length === 9 ? '<button type="button" class="pri" data-a="fam">Family card</button>' : '') +
           '<button type="button" data-a="tx">Texts and calls</button>' +
-          '<a href="https://app.gohighlevel.com/v2/location/mJHWOMMUzCTf7U6UVESA/conversations/conversations/' + encodeURIComponent(c.conv_id) + '" target="_blank" rel="noopener" data-a="ghl">Call back in GHL</a></div>';
+          '<a href="https://app.gohighlevel.com/v2/location/mJHWOMMUzCTf7U6UVESA/conversations/conversations/' + encodeURIComponent(c.conv_id) + '" target="_blank" rel="noopener" data-a="ghl">' + (out ? 'Open in GHL' : 'Call back in GHL') + '</a></div>';
         var bye = function () { seen[c.id] = Date.now(); try { localStorage.setItem('amaosCallSeen', JSON.stringify(seen)); } catch (e) {} d.remove(); };
         d.querySelector('.cl-x').onclick = bye;
         d.querySelectorAll('[data-a]').forEach(function (b) { b.addEventListener('click', function () { var a = b.dataset.a;
