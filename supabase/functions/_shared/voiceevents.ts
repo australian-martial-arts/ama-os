@@ -4,6 +4,7 @@ import { sql } from "./amaos.ts";
 import { deliver, owns, sendSms } from "./send.ts";
 import { tab } from "./wave1.ts";
 import { d9, pickEvent } from "./voicepick.ts";
+import { campForCallers } from "./wave3.ts";
 type Row = Record<string, unknown>;
 const s = (v: unknown) => String(v ?? "").trim(), J = (v: unknown): Row => { try { return JSON.parse(s(v) || "{}") as Row; } catch { return {}; } };
 const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(new Date());
@@ -43,7 +44,10 @@ export async function linkCfg(who: string, on?: unknown) {
 }
 export async function eventsFor(): Promise<Row> {
   try {
-    const evs = await list();
-    return { events: evs.map((e) => ({ name: e.name, school: e.school, words: e.words, has_link: !!e.link })), events_say: evs.length ? evs.map((e) => e.words).join(" ") : "There are no holiday camps or Parents' Night Out coming up that I can see. Offer a callback." };
+    const evs = await list(), hasCamp = evs.some((e) => /camp/i.test(e.name));
+    // From tomorrow once today's camp has started (9am)
+    const from = hm() >= "09:00" ? new Date(Date.parse(today() + "T12:00:00Z") + 864e5).toISOString().slice(0, 10) : today();
+    const camp = hasCamp ? await tab("Camp bookings", "Booking ID").then((r) => campForCallers(r as Row[], from)).catch((e) => { console.log("camp days: " + e); return null; }) : null;
+    return { ...(camp && camp.open_days.length + camp.full_days.length ? { camp } : {}), events: evs.map((e) => ({ name: e.name, school: e.school, words: e.words, has_link: !!e.link })), events_say: evs.length ? evs.map((e) => e.words).join(" ") : "There are no holiday camps or Parents' Night Out coming up that I can see. Offer a callback." };
   } catch (e) { console.log("voice events: " + e); return { events: [], events_say: "I can't check the events just now. Offer a callback." }; }
 }
