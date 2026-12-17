@@ -214,7 +214,7 @@ export async function textsApi(me: { name: string; first: string }, b: Row) {
           if (cv.length) { await saveConvs(cv); const U = await users(); await Promise.all(cv.map((c) => readConv(s(c.id), false, U).catch(() => 0))); } } } catch (e) { console.log("call probe " + String(e).slice(0, 120)); }
     }
     const q = s(b.q).trim(), digits = q.replace(/\D/g, ""), like = "%" + q.toLowerCase() + "%";
-    const W = op === "callnow" ? sql`c.dir = 'in' and c.at > now() - interval '3 minutes'`
+    const W = op === "callnow" ? sql`c.at > now() - interval '3 minutes'` // 17 Dec 2026 (Tate): outbound calls too
       : q ? sql`(lower(t.name) like ${like} or (length(${digits}) >= 4 and t.phone like ${"%" + digits.slice(-8) + "%"}))`
       : s(b.box) === "problems" ? sql`a.problem` // 17 Dec 2026: calls the AI flagged
       : s(b.box) === "missed" ? sql`c.dir = 'in' and (c.duration = 0 or c.status ~ 'no-answer|missed|busy|cancel|voicemail|fail')` : sql`true`;

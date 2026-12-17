@@ -535,6 +535,7 @@
     var eb = S.el.querySelector('#emBody'), clr = S.el.querySelector('#emClr'), saved = null;
     var mark = function () { var sl = getSelection(); if (sl.rangeCount && eb.contains(sl.anchorNode)) saved = sl.getRangeAt(0).cloneRange(); };
     var restoreSel = function () { eb.focus(); if (saved) { var sl = getSelection(); sl.removeAllRanges(); sl.addRange(saved); } };
+    eb.addEventListener('keydown', function (e) { if ((e.ctrlKey || e.metaKey) && !e.altKey && String(e.key).toLowerCase() === 'k') { e.preventDefault(); mark(); var lb = S.el.querySelector('[data-fmt=link]'); if (lb) lb.click(); } }); // Ctrl+K: add a link, as in Gmail
     eb.onkeyup = mark; eb.onmouseup = mark; eb.onblur = mark;
     var fmtDone = function () { mark(); keep(); save(); };
     Array.prototype.forEach.call(S.el.querySelectorAll('[data-fmt]'), function (b) { b.onmousedown = function (e) { e.preventDefault(); }; b.onclick = function () { var f = b.dataset.fmt; restoreSel();

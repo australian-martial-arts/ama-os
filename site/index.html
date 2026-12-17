@@ -1075,8 +1075,9 @@
       if (b.dataset.grp) { var k = b.dataset.grp, g = b.parentNode, op = !g.classList.contains('open'); g.classList.toggle('open', op); if (op) delete NAV.shut[k]; else NAV.shut[k] = 1;
         try { localStorage.setItem('amaosNavShut', JSON.stringify(NAV.shut)); } catch (x) {} return; }
       if (b.dataset.go) return go(b.dataset.go);
-      var x = I[b.dataset.id]; if (!x) return; if (x.fn && DJ && DJ.me && DJ.me.hub && typeof window[x.fn] === 'function') { document.body.classList.remove('menu'); OS_PLACE.fn = b.dataset.id; osPlaceSave(); return window[x.fn](); } if (x.os2 && DJ && DJ.me && DJ.me.hub) return go(x.os2); if (x.x) { window.open(x.x, '_blank', 'noopener'); return; } if (x.os) go(x.os); else hubCard(b.dataset.id);
+      navOpen(b.dataset.id);
     });
+    function navOpen(id) { var x = I[id]; if (!x) return; if (x.fn && DJ && DJ.me && DJ.me.hub && typeof window[x.fn] === 'function') { document.body.classList.remove('menu'); OS_PLACE.fn = id; osPlaceSave(); return window[x.fn](); } if (x.os2 && DJ && DJ.me && DJ.me.hub) return go(x.os2); if (x.x) { window.open(x.x, '_blank', 'noopener'); return; } if (x.os) go(x.os); else hubCard(id); }
     document.addEventListener('click', function (e) { var a = e.target.closest && e.target.closest('[data-go-access]'); if (a) { e.preventDefault(); go('access'); } });
     $('navQ').oninput = function () { NAV.q = this.value; navBuild(); };
     $('navQ').onkeydown = function (e) { if (e.key === 'Enter') { var f = $('nav').querySelector('[data-id]'); if (f) { f.click(); this.value = ''; NAV.q = ''; navBuild(); } } else if (e.key === 'Escape') { this.value = ''; NAV.q = ''; navBuild(); } };
@@ -5342,13 +5343,14 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
       function show(c) {
         css(); var box = document.getElementById('clBox'); if (!box) { box = document.createElement('div'); box.id = 'clBox'; document.body.appendChild(box); }
         if (box.querySelector('[data-cl="' + c.id + '"]')) return;
-        var live = /ringing|in-progress|initiated|queued/.test(c.status || '') && !c.duration && Date.now() - new Date(c.at).getTime() < 5 * 60000, miss = !live && (!c.duration || /no-answer|missed|busy|cancel|voicemail|fail/.test(c.status || ''));
+        var live = /ringing|in-progress|initiated|queued/.test(c.status || '') && !c.duration && Date.now() - new Date(c.at).getTime() < 5 * 60000, miss = !live && (!c.duration || /no-answer|missed|busy|cancel|voicemail|fail/.test(c.status || '')), out = c.dir === 'out'; // 17 Dec 2026 (Tate): outbound calls too
+        if (out) miss = false;
         var d = document.createElement('div'); d.className = 'cl-c' + (miss ? ' miss' : ''); d.dataset.cl = c.id;
-        d.innerHTML = '<button type="button" class="cl-x" aria-label="Dismiss">&times;</button><div class="h">' + (live ? 'Calling now' : miss ? 'Missed call' : 'Just called') + '</div>' +
-          '<div class="n">' + esc2(c.name || ph(c.phone) || 'Unknown caller') + '</div><div class="p">' + esc2(ph(c.phone)) + '</div><div class="b">' +
+        d.innerHTML = '<button type="button" class="cl-x" aria-label="Dismiss">&times;</button><div class="h">' + (out ? (live ? 'Calling out now' : c.duration ? 'Just called out' : 'Called out, no answer') : live ? 'Calling now' : miss ? 'Missed call' : 'Just called') + '</div>' +
+          '<div class="n">' + esc2(c.name || ph(c.phone) || (out ? 'Unknown number' : 'Unknown caller')) + '</div><div class="p">' + esc2(ph(c.phone)) + '</div><div class="b">' +
           (c.fam_key && String(c.fam_key).length === 9 ? '<button type="button" class="pri" data-a="fam">Family card</button>' : '') +
           '<button type="button" data-a="tx">Texts and calls</button>' +
-          '<a href="https://app.gohighlevel.com/v2/location/mJHWOMMUzCTf7U6UVESA/conversations/conversations/' + encodeURIComponent(c.conv_id) + '" target="_blank" rel="noopener" data-a="ghl">Call back in GHL</a></div>';
+          '<a href="https://app.gohighlevel.com/v2/location/mJHWOMMUzCTf7U6UVESA/conversations/conversations/' + encodeURIComponent(c.conv_id) + '" target="_blank" rel="noopener" data-a="ghl">' + (out ? 'Open in GHL' : 'Call back in GHL') + '</a></div>';
         var bye = function () { seen[c.id] = Date.now(); try { localStorage.setItem('amaosCallSeen', JSON.stringify(seen)); } catch (e) {} d.remove(); };
         d.querySelector('.cl-x').onclick = bye;
         d.querySelectorAll('[data-a]').forEach(function (b) { b.addEventListener('click', function () { var a = b.dataset.a;
@@ -5368,6 +5370,66 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
       setInterval(tick, 3000); setTimeout(tick, 1500); document.addEventListener('visibilitychange', function () { if (!document.hidden) tick(); }); window.addEventListener('focus', tick); // 17 Dec 2026 (Tate): every 3 seconds (was 5)
     })();
     function famPick(key) { $('findDrop').hidden = true; $('findQ').blur(); if (CUR !== 'find') go('find'); famOpen(key); }
+    /* 17 Dec 2026 (Tate: "add the control k feature from ada hub"): Ctrl+K (Cmd+K on a Mac) opens a quick search from anywhere:
+       families (the same fast search as the top bar), the screens this person can open, and a few quick actions. Arrow keys move,
+       Enter opens, Esc closes. On Team, Ctrl+K stays Team's own "jump to a conversation". */
+    var QS = { q: '', i: 0, items: [], fam: [], seq: 0, t: 0 };
+    var QS_ACTS = [['New hold request', 'holds', 'hfOpen'], ['New cancellation request', 'cancels', 'cxfOpen'], ['Book a trial', 'book', ''], ['New email', 'email', 'em:new'], ['Texts and calls', 'texts', '']];
+    function qsCss() { if ($('qsCss')) return; var st = document.createElement('style'); st.id = 'qsCss'; st.textContent =
+      '.qs{position:fixed;inset:0;z-index:9000;background:rgba(10,25,18,.45);display:flex;justify-content:center;align-items:flex-start;padding:10vh 12px 12px}' +
+      '.qs .box{background:var(--panel);color:var(--ink);border-radius:16px;width:100%;max-width:620px;box-shadow:0 20px 60px rgba(0,0,0,.3);overflow:hidden;display:flex;flex-direction:column;max-height:76vh}' +
+      '.qs input{border:0;border-bottom:1px solid var(--line);border-radius:0;padding:16px 18px;font:inherit;font-size:17px;outline:0;background:none;color:inherit}' +
+      '.qs .res{overflow:auto;padding:6px}.qs .grp{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3);padding:10px 12px 4px}' +
+      '.qs .r{display:flex;gap:10px;align-items:center;width:100%;text-align:left;font:inherit;border:0;background:none;padding:9px 12px;border-radius:10px;cursor:pointer;color:var(--ink)}' +
+      '.qs .r.on,.qs .r:hover{background:var(--panel-2);box-shadow:inset 3px 0 0 #0B6A35}.qs .r .ic{width:30px;height:30px;border-radius:8px;background:var(--panel-2);display:grid;place-items:center;flex:none;font-weight:700;font-size:12px;color:#0B6A35}' +
+      '.qs .r .s{font-size:12px;color:var(--ink-3)}.qs .r .g{flex:1;min-width:0}.qs .r .g div{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.qs .none{padding:14px;color:var(--ink-3)}' +
+      '.qs .foot{border-top:1px solid var(--line);padding:8px 14px;font-size:12px;color:var(--ink-3)}'; document.head.appendChild(st); }
+    function qsScreens() { var out = [];
+      GROUPS.forEach(function (g) { g[1].forEach(function (id) { if (id.charAt(0) !== '-' && I[id] && roleSees(id)) out.push({ id: id, l: I[id].l, g: g[0] }); }); });
+      NAV_LINKS.forEach(function (id) { if (I[id] && roleSees(id)) out.push({ id: id, l: I[id].l, g: 'Link' }); }); return out; }
+    function qsItems() { var q = QS.q.toLowerCase().trim(), out = [], words = q.split(/\s+/).filter(Boolean);
+      var hit = function (t) { t = t.toLowerCase(); return words.every(function (w) { return t.indexOf(w) > -1; }); };
+      var acts = QS_ACTS.filter(function (a) { return roleSees(a[1]) || a[1] === 'email' && roleSees('email'); });
+      if (!q) { acts.forEach(function (a) { out.push({ grp: 'Quick actions', t: a[0], ic: '+', act: a }); });
+        qsScreens().slice(0, 12).forEach(function (x) { out.push({ grp: 'Go to', t: x.l, s: x.g, ic: ini(x.l), nav: x.id }); }); return out; }
+      if (q.length >= 3) { if (QS.famQ !== q) out.push({ grp: 'Families', t: 'Searching families\u2026', ic: '\u2026', wait: true });
+        QS.fam.slice(0, 8).forEach(function (f) { out.push({ grp: 'Families', t: f.title, s: famSub(f), ic: ini(f.title || '?') || '?', fam: f.key }); }); }
+      acts.filter(function (a) { return hit(a[0]); }).forEach(function (a) { out.push({ grp: 'Quick actions', t: a[0], ic: '+', act: a }); });
+      qsScreens().filter(function (x) { return hit(x.l + ' ' + x.g); }).slice(0, 10).forEach(function (x) { out.push({ grp: 'Go to', t: x.l, s: x.g, ic: ini(x.l), nav: x.id }); });
+      if (q.length >= 3 && QS.famQ === q && !QS.fam.length) out.unshift({ grp: 'Families', t: 'No family for \u201c' + QS.q.trim() + '\u201d', s: 'Search the hub too (leads and enquiries)', ic: '?', hub: QS.q.trim() });
+      return out; }
+    function qsDraw() { var m = $('qs'); if (!m) return; QS.items = qsItems(); var sel = QS.items.filter(function (x) { return !x.wait; }); QS.i = Math.max(0, Math.min(QS.i, sel.length - 1));
+      var g = '', k = -1; m.querySelector('.res').innerHTML = QS.items.map(function (x) { var on = !x.wait && ++k === QS.i;
+        return (x.grp !== g ? '<div class="grp">' + esc(g = x.grp) + '</div>' : '') + '<button type="button" class="r' + (on ? ' on' : '') + '"' + (x.wait ? ' disabled' : ' data-qi="' + k + '"') + '><span class="ic">' + esc(x.ic) + '</span><span class="g"><div>' + esc(x.t) + '</div>' + (x.s ? '<div class="s">' + esc(x.s) + '</div>' : '') + '</span></button>'; }).join('') ||
+        '<p class="none">Nothing matches \u201c' + esc(QS.q) + '\u201d. Try a parent\u2019s or child\u2019s name, a mobile, or a screen.</p>';
+      var on = m.querySelector('.r.on'); if (on) on.scrollIntoView({ block: 'nearest' }); }
+    function qsFam() { var q = QS.q.trim(), n = ++QS.seq; clearTimeout(QS.t); if (q.length < 3) { QS.fam = []; QS.famQ = ''; return; }
+      QS.t = setTimeout(function () { api('amaos-dash', { act: 'famq', q: q }).then(function (j) { if (n !== QS.seq) return; QS.fam = (j && j.ok && j.items) || []; QS.famQ = q.toLowerCase(); qsDraw(); }, function () { if (n !== QS.seq) return; QS.fam = []; QS.famQ = q.toLowerCase(); qsDraw(); }); }, 180); }
+    function qsOpen() { if ($('qs')) return; qsCss(); QS.q = ''; QS.i = 0; QS.fam = []; QS.famQ = '';
+      var m = document.createElement('div'); m.className = 'qs'; m.id = 'qs';
+      m.innerHTML = '<div class="box" role="dialog" aria-label="Quick search"><input id="qsIn" placeholder="Search a family, child, mobile or screen\u2026" autocomplete="off" aria-label="Quick search"><div class="res"></div><div class="foot">\u2191 \u2193 to move \u00b7 Enter to open \u00b7 Esc to close \u00b7 Ctrl+K any time</div></div>';
+      m.addEventListener('mousedown', function (e) { if (e.target === m) qsClose(); });
+      m.addEventListener('click', function (e) { var b = e.target.closest('[data-qi]'); if (b) qsRun(+b.dataset.qi); });
+      document.body.appendChild(m); var inp = $('qsIn'); inp.focus();
+      inp.addEventListener('input', function () { QS.q = inp.value; QS.i = 0; qsFam(); qsDraw(); });
+      inp.addEventListener('keydown', function (e) { var n = QS.items.filter(function (x) { return !x.wait; }).length;
+        if (e.key === 'ArrowDown') { e.preventDefault(); QS.i = Math.min(n - 1, QS.i + 1); qsDraw(); }
+        else if (e.key === 'ArrowUp') { e.preventDefault(); QS.i = Math.max(0, QS.i - 1); qsDraw(); }
+        else if (e.key === 'Enter') { e.preventDefault(); qsRun(QS.i); }
+        else if (e.key === 'Escape') { e.preventDefault(); qsClose(); } });
+      qsDraw(); }
+    function qsClose() { var m = $('qs'); if (m) m.remove(); }
+    function qsRun(i) { var x = QS.items.filter(function (y) { return !y.wait; })[i]; if (!x) return; qsClose(); document.body.classList.remove('menu');
+      if (x.fam) { famPick(String(x.fam)); return; }
+      if (x.hub) { $('findQ').value = x.hub; go('find'); $('findOut').innerHTML = '<p class="note">Searching the hub\u2026</p>'; famSearch(x.hub, function () { famResults(); }, true); return; }
+      if (x.nav) { navOpen(x.nav); return; }
+      if (x.act) { var a = x.act; if (a[2] === 'em:new') { if (window.AMAOS_EMAIL_TO) window.AMAOS_EMAIL_TO('', ''); else navOpen('email'); return; }
+        navOpen(a[1]); if (!a[2]) return; var tries = 0, t = setInterval(function () { var b = $(a[2]); if (b) { clearInterval(t); b.click(); b.scrollIntoView({ block: 'center', behavior: 'smooth' }); } else if (++tries > 40) clearInterval(t); }, 100); } }
+    document.addEventListener('keydown', function (e) {
+      if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || String(e.key).toLowerCase() !== 'k') return;
+      if (CUR === 'team' || !ME || !ME.name || (e.target && e.target.isContentEditable)) return; // Team keeps its own Ctrl+K; in the email box it adds a link, as in Gmail
+      e.preventDefault(); if ($('qs')) qsClose(); else qsOpen(); });
+    window.AMAOS_QS = qsOpen;
     // the hub screens' own ways in (Upgrades, My work search, the review screens...) open this page
     /* 9 Dec 2026 (Mark): the family card, tidier. What needs doing goes at the top; each message shows two lines (tap to read it all);
        the history can be filtered (Holds, Cancellations, Trials, Messages) and shows the newest 12 until "Show all". */
@@ -5859,7 +5921,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
   <script src="onb-scenes.js" defer></script>
   <script src="review.js" defer></script>
   <script src="smsfeat.js" defer></script>
-  <script src="email.js?v=20261217a" defer></script>
+  <script src="email.js?v=20261217b" defer></script>
   <script src="texts.js?v=20261217e" defer></script>
   <script src="team.js?v=20261216b" defer></script>
   <script src="incidents.js?v=20261216c" defer></script>
