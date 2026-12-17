@@ -169,7 +169,7 @@
     @media (min-width: 1100px) { #famWrap .fw-grid > div:first-child { flex: 1 1 420px !important; } #famWrap .fw-grid > .fw-card:last-child { flex: 1.4 1 520px !important; } }
     #famWrap:not(.fw-page) { background: var(--bg) !important; color: var(--ink); } /* 9 Dec 2026 (Mark): the family card opened over a screen uses AMA OS colours (light or dark), not the hub's black */
     .sd-qs { display: flex; align-items: center; gap: 8px; width: calc(100% - 24px); margin: 0 12px 8px; padding: 8px 10px; border: 1px solid var(--line-2); border-radius: 9px; background: var(--panel-2); color: var(--ink-3); font: inherit; font-size: 13px; cursor: pointer; text-align: left; }
-    .sd-qs:hover { color: var(--ink); } .sd-qs kbd { margin-left: auto; font: 600 11px/1 inherit; border: 1px solid var(--line-2); border-radius: 5px; padding: 3px 5px; background: var(--panel); }
+    .sd-qs:hover { color: var(--ink); } .sd-qs kbd { margin-left: auto; font-weight: 600; font-size: 11px; line-height: 1; font-family: inherit; border: 1px solid var(--line-2); border-radius: 5px; padding: 3px 5px; background: var(--panel); }
     @media (hover: none) { .sd-qs kbd { display: none; } }
     .sd-find { padding: 0 12px 6px; } .sd-find input { width: 100%; padding: 8px 10px; border-radius: 9px; font-size: 13px; }
     .sd-g { margin-top: 2px; }
@@ -5378,55 +5378,83 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
        families (the same fast search as the top bar), the screens this person can open, and a few quick actions. Arrow keys move,
        Enter opens, Esc closes. On Team, Ctrl+K stays Team's own "jump to a conversation". */
     var QS = { q: '', i: 0, items: [], fam: [], seq: 0, t: 0 };
-    var QS_ACTS = [['New hold request', 'holds', 'hfOpen'], ['New cancellation request', 'cancels', 'cxfOpen'], ['Book a trial', 'book', ''], ['New email', 'email', 'em:new'], ['Texts and calls', 'texts', '']];
+    // quick actions: [label, screen, what to press there, words that also find it]
+    var QS_ACTS = [['New hold request', 'holds', 'hfOpen', 'pause freeze'], ['New cancellation request', 'cancels', 'cxfOpen', 'cancel leave quit'], ['Book a trial', 'book', '', 'trial lead'],
+      ['New email', 'email', 'em:new', 'mail compose'], ['Texts and calls', 'texts', '', 'sms messages calls'], ['Report an incident', 'incidents', '', 'injury accident'], ['My Day', 'myday', '', 'tasks today'],
+      ['Approvals', 'appr', '', 'approve requests']];
+    function qsRecent() { try { return JSON.parse(localStorage.getItem('amaosQsRecent') || '[]'); } catch (e) { return []; } }
+    function qsRemember(r) { var l = qsRecent().filter(function (x) { return !(x.k === r.k && x.id === r.id); }); l.unshift(r); try { localStorage.setItem('amaosQsRecent', JSON.stringify(l.slice(0, 6))); } catch (e) {} }
     function qsCss() { if ($('qsCss')) return; var st = document.createElement('style'); st.id = 'qsCss'; st.textContent =
-      '.qs{position:fixed;inset:0;z-index:9000;background:rgba(10,25,18,.45);display:flex;justify-content:center;align-items:flex-start;padding:10vh 12px 12px}' +
-      '.qs .box{background:var(--panel);color:var(--ink);border-radius:16px;width:100%;max-width:620px;box-shadow:0 20px 60px rgba(0,0,0,.3);overflow:hidden;display:flex;flex-direction:column;max-height:76vh}' +
-      '.qs input{border:0;border-bottom:1px solid var(--line);border-radius:0;padding:16px 18px;font:inherit;font-size:17px;outline:0;background:none;color:inherit}' +
+      '.qs{position:fixed;inset:0;z-index:9000;background:rgba(10,25,18,.45);display:flex;justify-content:center;align-items:flex-start;padding:10vh 12px 12px;animation:qsIn .12s ease-out}' +
+      '@keyframes qsIn{from{opacity:0}to{opacity:1}}@keyframes qsUp{from{transform:translateY(8px) scale(.98)}to{transform:none}}' +
+      '.qs .box{background:var(--panel);color:var(--ink);border-radius:16px;width:100%;max-width:640px;box-shadow:0 20px 60px rgba(0,0,0,.3);overflow:hidden;display:flex;flex-direction:column;max-height:76vh;animation:qsUp .14s ease-out}' +
+      '.qs .top{display:flex;align-items:center;gap:10px;padding:0 16px;border-bottom:1px solid var(--line);color:var(--ink-3)}' +
+      '.qs input{flex:1;border:0;padding:16px 0;font:inherit;font-size:17px;outline:0;background:none;color:var(--ink)}.qs .top kbd{font-weight:600;font-size:11px;line-height:1;font-family:inherit;border:1px solid var(--line-2);border-radius:5px;padding:3px 5px}' +
       '.qs .res{overflow:auto;padding:6px}.qs .grp{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3);padding:10px 12px 4px}' +
-      '.qs .r{display:flex;gap:10px;align-items:center;width:100%;text-align:left;font:inherit;border:0;background:none;padding:9px 12px;border-radius:10px;cursor:pointer;color:var(--ink)}' +
-      '.qs .r.on,.qs .r:hover{background:var(--panel-2);box-shadow:inset 3px 0 0 #0B6A35}.qs .r .ic{width:30px;height:30px;border-radius:8px;background:var(--panel-2);display:grid;place-items:center;flex:none;font-weight:700;font-size:12px;color:#0B6A35}' +
-      '.qs .r .s{font-size:12px;color:var(--ink-3)}.qs .r .g{flex:1;min-width:0}.qs .r .g div{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.qs .none{padding:14px;color:var(--ink-3)}' +
-      '.qs .foot{border-top:1px solid var(--line);padding:8px 14px;font-size:12px;color:var(--ink-3)}'; document.head.appendChild(st); }
-    function qsScreens() { var out = [];
-      GROUPS.forEach(function (g) { g[1].forEach(function (id) { if (id.charAt(0) !== '-' && I[id] && roleSees(id)) out.push({ id: id, l: I[id].l, g: g[0] }); }); });
-      NAV_LINKS.forEach(function (id) { if (I[id] && roleSees(id)) out.push({ id: id, l: I[id].l, g: 'Link' }); }); return out; }
-    function qsItems() { var q = QS.q.toLowerCase().trim(), out = [], words = q.split(/\s+/).filter(Boolean);
-      var hit = function (t) { t = t.toLowerCase(); return words.every(function (w) { return t.indexOf(w) > -1; }); };
-      var acts = QS_ACTS.filter(function (a) { return roleSees(a[1]) || a[1] === 'email' && roleSees('email'); });
-      if (!q) { acts.forEach(function (a) { out.push({ grp: 'Quick actions', t: a[0], ic: '+', act: a }); });
-        qsScreens().slice(0, 12).forEach(function (x) { out.push({ grp: 'Go to', t: x.l, s: x.g, ic: ini(x.l), nav: x.id }); }); return out; }
-      if (q.length >= 3) { if (QS.famQ !== q) out.push({ grp: 'Families', t: 'Searching families\u2026', ic: '\u2026', wait: true });
-        QS.fam.slice(0, 8).forEach(function (f) { out.push({ grp: 'Families', t: f.title, s: famSub(f), ic: ini(f.title || '?') || '?', fam: f.key }); }); }
-      acts.filter(function (a) { return hit(a[0]); }).forEach(function (a) { out.push({ grp: 'Quick actions', t: a[0], ic: '+', act: a }); });
-      qsScreens().filter(function (x) { return hit(x.l + ' ' + x.g); }).slice(0, 10).forEach(function (x) { out.push({ grp: 'Go to', t: x.l, s: x.g, ic: ini(x.l), nav: x.id }); });
-      if (q.length >= 3 && QS.famQ === q && !QS.fam.length) out.unshift({ grp: 'Families', t: 'No family for \u201c' + QS.q.trim() + '\u201d', s: 'Search the hub too (leads and enquiries)', ic: '?', hub: QS.q.trim() });
+      '.qs .r{display:flex;gap:10px;align-items:center;width:100%;text-align:left;font:inherit;border:0;background:none;padding:8px 12px;border-radius:10px;cursor:pointer;color:var(--ink)}' +
+      '.qs .r.on{background:var(--panel-2);box-shadow:inset 3px 0 0 #0B6A35}.qs .r:hover{background:var(--panel-2)}.qs .r[disabled]{cursor:default;opacity:.7}' +
+      '.qs .r .ic{width:30px;height:30px;border-radius:8px;background:var(--panel-2);display:grid;place-items:center;flex:none;font-weight:700;font-size:12px;color:#0B6A35}.qs .r.on .ic{background:#0B6A35;color:#fff}' +
+      '.qs .r .s{font-size:12px;color:var(--ink-3)}.qs .r .g{flex:1;min-width:0}.qs .r .g div{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.qs .r b{font-weight:700;color:var(--ink)}' +
+      '.qs .r .n{flex:none;font-size:12px;font-weight:700;color:#fff;background:#c0392b;border-radius:999px;padding:2px 8px}.qs .r .go{flex:none;font-size:12px;color:var(--ink-3);visibility:hidden}.qs .r.on .go{visibility:visible}' +
+      '.qs .none{padding:14px;color:var(--ink-3)}.qs .foot{display:flex;gap:14px;border-top:1px solid var(--line);padding:8px 14px;font-size:12px;color:var(--ink-3)}.qs .foot kbd{font-weight:600;font-size:11px;line-height:1;font-family:inherit;border:1px solid var(--line-2);border-radius:4px;padding:2px 4px;margin-right:3px}' +
+      '@media (max-width:640px){.qs{padding:8px}.qs .box{max-height:86vh}.qs .foot{display:none}}'; document.head.appendChild(st); }
+    function qsScreens() { var out = [], N = (DJ && DJ.needs) || {};
+      GROUPS.forEach(function (g) { g[1].forEach(function (id) { if (id.charAt(0) !== '-' && I[id] && roleSees(id)) out.push({ id: id, l: I[id].l, g: g[0], n: I[id].n && N[I[id].n] ? N[I[id].n] : 0 }); }); });
+      NAV_LINKS.forEach(function (id) { if (I[id] && roleSees(id)) out.push({ id: id, l: I[id].l, g: 'Opens in a new tab', n: 0 }); }); return out; }
+    function qsWords() { return QS.q.toLowerCase().trim().split(/\s+/).filter(Boolean); }
+    function qsHl(t) { var h = esc(t); qsWords().forEach(function (w) { if (w.length < 2) return; h = h.replace(new RegExp('(' + esc(w).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'ig'), '<b>$1</b>'); }); return h; }
+    function qsScore(label, extra) { var q = QS.q.toLowerCase().trim(), l = label.toLowerCase(), ws = qsWords(), hay = l + ' ' + (extra || '').toLowerCase();
+      if (!ws.every(function (w) { return hay.indexOf(w) > -1; })) { var initials = l.split(/[^a-z0-9]+/).filter(Boolean).map(function (w) { return w[0]; }).join(''); return q.length >= 2 && initials.indexOf(q.replace(/\s/g, '')) === 0 ? 1 : 0; }
+      return l.indexOf(q) === 0 ? 4 : (' ' + l).indexOf(' ' + ws[0]) > -1 ? 3 : 2; }
+    function qsItems() { var q = QS.q.trim(), out = [], ql = q.toLowerCase();
+      var acts = QS_ACTS.filter(function (a) { return roleSees(a[1]); });
+      var act = function (a) { return { grp: 'Quick actions', t: a[0], ic: '+', act: a }; }, scr = function (x) { return { grp: 'Go to', t: x.l, s: x.g, ic: ini(x.l), nav: x.id, n: x.n }; };
+      if (!q) { var rec = qsRecent().filter(function (r) { return r.k === 'fam' || (I[r.id] && roleSees(r.id)); });
+        rec.forEach(function (r) { out.push(r.k === 'fam' ? { grp: 'Recent', t: r.t, s: r.s || 'Family', ic: ini(r.t || '?') || '?', fam: r.id } : { grp: 'Recent', t: I[r.id].l, s: 'Screen', ic: ini(I[r.id].l), nav: r.id }); });
+        acts.slice(0, 5).forEach(function (a) { out.push(act(a)); });
+        qsScreens().filter(function (x) { return x.n; }).sort(function (a, b) { return b.n - a.n; }).slice(0, 6).forEach(function (x) { var it = scr(x); it.grp = 'Waiting for you'; out.push(it); });
+        return out; }
+      if (ql.length >= 3) { if (QS.famQ !== ql) out.push({ grp: 'Families', t: 'Searching families\u2026', ic: '\u2026', wait: true });
+        QS.fam.slice(0, 7).forEach(function (f) { out.push({ grp: 'Families', t: f.title, s: famSub(f), ic: ini(f.title || '?') || '?', fam: f.key, f: f }); });
+        if (QS.famQ === ql && !QS.fam.length) out.push({ grp: 'Families', t: 'No family for \u201c' + q + '\u201d: search the hub too', s: 'Leads and enquiries (slower)', ic: '?', hub: q });
+        else if (QS.fam.length > 7) out.push({ grp: 'Families', t: 'See all ' + QS.fam.length + ' families for \u201c' + q + '\u201d', ic: '\u2192', all: q }); }
+      acts.map(function (a) { return { a: a, sc: qsScore(a[0], a[3]) }; }).filter(function (x) { return x.sc; }).sort(function (a, b) { return b.sc - a.sc; }).forEach(function (x) { out.push(act(x.a)); });
+      qsScreens().map(function (x) { return { x: x, sc: qsScore(x.l, x.g) }; }).filter(function (x) { return x.sc; }).sort(function (a, b) { return b.sc - a.sc; }).slice(0, 8).forEach(function (x) { out.push(scr(x.x)); });
+      if (ql.length >= 2) { if (roleSees('texts')) out.push({ grp: 'Search inside', t: 'Texts and calls with \u201c' + q + '\u201d', ic: 'Tx', find: 'texts' });
+        if (roleSees('email')) out.push({ grp: 'Search inside', t: 'Email with \u201c' + q + '\u201d', ic: '@', find: 'email' }); }
       return out; }
     function qsDraw() { var m = $('qs'); if (!m) return; QS.items = qsItems(); var sel = QS.items.filter(function (x) { return !x.wait; }); QS.i = Math.max(0, Math.min(QS.i, sel.length - 1));
       var g = '', k = -1; m.querySelector('.res').innerHTML = QS.items.map(function (x) { var on = !x.wait && ++k === QS.i;
-        return (x.grp !== g ? '<div class="grp">' + esc(g = x.grp) + '</div>' : '') + '<button type="button" class="r' + (on ? ' on' : '') + '"' + (x.wait ? ' disabled' : ' data-qi="' + k + '"') + '><span class="ic">' + esc(x.ic) + '</span><span class="g"><div>' + esc(x.t) + '</div>' + (x.s ? '<div class="s">' + esc(x.s) + '</div>' : '') + '</span></button>'; }).join('') ||
+        return (x.grp !== g ? '<div class="grp">' + esc(g = x.grp) + '</div>' : '') + '<button type="button" class="r' + (on ? ' on' : '') + '"' + (x.wait ? ' disabled' : ' data-qi="' + k + '"') + '><span class="ic">' + esc(x.ic) + '</span><span class="g"><div>' + qsHl(x.t) + '</div>' + (x.s ? '<div class="s">' + qsHl(x.s) + '</div>' : '') + '</span>' +
+          (x.n ? '<span class="n">' + x.n + '</span>' : '') + (x.wait ? '' : '<span class="go">Enter \u21b5</span>') + '</button>'; }).join('') ||
         '<p class="none">Nothing matches \u201c' + esc(QS.q) + '\u201d. Try a parent\u2019s or child\u2019s name, a mobile, or a screen.</p>';
       var on = m.querySelector('.r.on'); if (on) on.scrollIntoView({ block: 'nearest' }); }
     function qsFam() { var q = QS.q.trim(), n = ++QS.seq; clearTimeout(QS.t); if (q.length < 3) { QS.fam = []; QS.famQ = ''; return; }
-      QS.t = setTimeout(function () { api('amaos-dash', { act: 'famq', q: q }).then(function (j) { if (n !== QS.seq) return; QS.fam = (j && j.ok && j.items) || []; QS.famQ = q.toLowerCase(); qsDraw(); }, function () { if (n !== QS.seq) return; QS.fam = []; QS.famQ = q.toLowerCase(); qsDraw(); }); }, 180); }
-    function qsOpen() { if ($('qs')) return; qsCss(); QS.q = ''; QS.i = 0; QS.fam = []; QS.famQ = '';
-      var m = document.createElement('div'); m.className = 'qs'; m.id = 'qs';
-      m.innerHTML = '<div class="box" role="dialog" aria-label="Quick search"><input id="qsIn" placeholder="Search a family, child, mobile or screen\u2026" autocomplete="off" aria-label="Quick search"><div class="res"></div><div class="foot">\u2191 \u2193 to move \u00b7 Enter to open \u00b7 Esc to close \u00b7 Ctrl+K any time</div></div>';
+      QS.t = setTimeout(function () { api('amaos-dash', { act: 'famq', q: q }).then(function (j) { if (n !== QS.seq) return; QS.fam = (j && j.ok && j.items) || []; QS.famQ = q.toLowerCase(); qsDraw(); }, function () { if (n !== QS.seq) return; QS.fam = []; QS.famQ = q.toLowerCase(); qsDraw(); }); }, 150); }
+    function qsOpen(pre) { if ($('qs')) return; qsCss(); QS.q = typeof pre === 'string' ? pre : ''; QS.i = 0; QS.fam = []; QS.famQ = '';
+      var mac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent), m = document.createElement('div'); m.className = 'qs'; m.id = 'qs';
+      m.innerHTML = '<div class="box" role="dialog" aria-label="Quick search"><div class="top"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>' +
+        '<input id="qsIn" placeholder="Search families, screens, texts and email\u2026" autocomplete="off" spellcheck="false" aria-label="Quick search"><kbd>Esc</kbd></div><div class="res"></div>' +
+        '<div class="foot"><span><kbd>\u2191</kbd><kbd>\u2193</kbd>move</span><span><kbd>Enter</kbd>open</span><span><kbd>Esc</kbd>close</span><span style="margin-left:auto"><kbd>' + (mac ? '\u2318' : 'Ctrl') + '</kbd><kbd>K</kbd>from anywhere</span></div></div>';
       m.addEventListener('mousedown', function (e) { if (e.target === m) qsClose(); });
       m.addEventListener('click', function (e) { var b = e.target.closest('[data-qi]'); if (b) qsRun(+b.dataset.qi); });
-      document.body.appendChild(m); var inp = $('qsIn'); inp.focus();
+      m.addEventListener('mousemove', function (e) { var b = e.target.closest('[data-qi]'); if (b && +b.dataset.qi !== QS.i) { QS.i = +b.dataset.qi; m.querySelectorAll('.r.on').forEach(function (x) { x.classList.remove('on'); }); b.classList.add('on'); } });
+      document.body.appendChild(m); var inp = $('qsIn'); inp.value = QS.q; inp.focus(); if (QS.q) qsFam();
       inp.addEventListener('input', function () { QS.q = inp.value; QS.i = 0; qsFam(); qsDraw(); });
       inp.addEventListener('keydown', function (e) { var n = QS.items.filter(function (x) { return !x.wait; }).length;
-        if (e.key === 'ArrowDown') { e.preventDefault(); QS.i = Math.min(n - 1, QS.i + 1); qsDraw(); }
-        else if (e.key === 'ArrowUp') { e.preventDefault(); QS.i = Math.max(0, QS.i - 1); qsDraw(); }
+        if (e.key === 'ArrowDown' || (e.key === 'Tab' && !e.shiftKey)) { e.preventDefault(); QS.i = (QS.i + 1) % Math.max(1, n); qsDraw(); }
+        else if (e.key === 'ArrowUp' || (e.key === 'Tab' && e.shiftKey)) { e.preventDefault(); QS.i = (QS.i - 1 + n) % Math.max(1, n); qsDraw(); }
         else if (e.key === 'Enter') { e.preventDefault(); qsRun(QS.i); }
-        else if (e.key === 'Escape') { e.preventDefault(); qsClose(); } });
+        else if (e.key === 'Escape') { e.preventDefault(); if (inp.value) { inp.value = ''; QS.q = ''; QS.i = 0; qsFam(); qsDraw(); } else qsClose(); } });
       qsDraw(); }
     function qsClose() { var m = $('qs'); if (m) m.remove(); }
     function qsRun(i) { var x = QS.items.filter(function (y) { return !y.wait; })[i]; if (!x) return; qsClose(); document.body.classList.remove('menu');
-      if (x.fam) { famPick(String(x.fam)); return; }
+      if (x.fam) { qsRemember({ k: 'fam', id: String(x.fam), t: x.t, s: x.f ? [x.f.kids && x.f.kids.length ? x.f.kids.slice(0, 3).join(', ') : '', x.f.school].filter(Boolean).join(' \u00b7 ') : x.s }); if (x.f && x.f.key) { FAM.items = QS.fam.slice(); FAM.q = QS.q.trim(); } famPick(String(x.fam)); return; }
+      if (x.all) { $('findQ').value = x.all; FAM.items = QS.fam.slice(); FAM.q = x.all; go('find'); famResults(); return; }
       if (x.hub) { $('findQ').value = x.hub; go('find'); $('findOut').innerHTML = '<p class="note">Searching the hub\u2026</p>'; famSearch(x.hub, function () { famResults(); }, true); return; }
-      if (x.nav) { navOpen(x.nav); return; }
+      if (x.find === 'texts') { if (window.AMA_TEXTS_SEARCH) window.AMA_TEXTS_SEARCH(QS.q.trim()); navOpen('texts'); return; }
+      if (x.find === 'email') { if (window.AMA_EMAIL && window.AMA_EMAIL.search) window.AMA_EMAIL.search(QS.q.trim()); navOpen('email'); return; }
+      if (x.nav) { qsRemember({ k: 'nav', id: x.nav }); navOpen(x.nav); return; }
       if (x.act) { var a = x.act; if (a[2] === 'em:new') { if (window.AMAOS_EMAIL_TO) window.AMAOS_EMAIL_TO('', ''); else navOpen('email'); return; }
         navOpen(a[1]); if (!a[2]) return; var tries = 0, t = setInterval(function () { var b = $(a[2]); if (b) { clearInterval(t); b.click(); b.scrollIntoView({ block: 'center', behavior: 'smooth' }); } else if (++tries > 40) clearInterval(t); }, 100); } }
     document.addEventListener('keydown', function (e) {
@@ -5927,8 +5955,8 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
   <script src="onb-scenes.js" defer></script>
   <script src="review.js" defer></script>
   <script src="smsfeat.js" defer></script>
-  <script src="email.js?v=20261217b" defer></script>
-  <script src="texts.js?v=20261217e" defer></script>
+  <script src="email.js?v=20261217c" defer></script>
+  <script src="texts.js?v=20261217f" defer></script>
   <script src="team.js?v=20261216b" defer></script>
   <script src="incidents.js?v=20261216c" defer></script>
   <script src="motion.js?v=20261212" defer></script><!-- 12 Dec 2026 (Tate): motion (Mark and Tate first: MOTION_ALL) -->

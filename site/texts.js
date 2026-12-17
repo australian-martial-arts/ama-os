@@ -324,7 +324,8 @@
   });
   var poll = null;
   window.AMA_TEXTS_OPEN_CONV = function (id) { S.want = id; };
-  window.AMA_TEXTS = { open: function (el) { S.el = el; try { S.side = localStorage.getItem('amaosTxSide') !== '0'; } catch (e) {} if (S.want) { var w = S.want; S.want = null; S.box = 'calls'; S.q = ''; load().then(function () { openThread(w); }); } else load(); clearInterval(poll);
+  window.AMA_TEXTS_SEARCH = function (q) { S.wantQ = String(q || ''); }; // 17 Dec 2026: from the Ctrl+K search
+  window.AMA_TEXTS = { open: function (el) { S.el = el; try { S.side = localStorage.getItem('amaosTxSide') !== '0'; } catch (e) {} if (S.wantQ) { S.q = S.wantQ; S.wantQ = ''; S.open = null; S.th = null; S.cur = -1; } if (S.want) { var w = S.want; S.want = null; S.box = 'calls'; S.q = ''; load().then(function () { openThread(w); }); } else load(); clearInterval(poll);
     poll = setInterval(function () { if (S.el && S.el.isConnected && !S.el.closest('[hidden]') && !document.hidden && !S.pending) { var a = document.activeElement; if (!(a && (a.id === 'txText' || a.id === 'txNoteT' || a.id === 'txQ'))) refresh(); } }, 15000); } };
   var t0 = document.getElementById('tabTexts'); if (t0 && !t0.hidden) window.AMA_TEXTS.open(t0);
 })();

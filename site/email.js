@@ -601,8 +601,9 @@
   /* Any screen can start an email to a family: opens Email with a new email to them (and a template that fits, if one is approved). */
   window.AMAOS_EMAIL_TO = function (to, name) { S.open = null; S.tag = S.tag || 'families'; S.compose = { to: to || '', subject: '', body: 'Hi ' + (first(name) || 'there') + ',\n\n' + sig().replace(/^\n\n/, '\n\n') }; if (window.AMAOS_GO) window.AMAOS_GO('email'); };
   window.AMA_EMAIL = {
-    open: function (el) { S.el = el; if (S.want) { start(); return; } if (S.st && S.st.connected && S.open && S.th) { drawThread(); return; } if (S.st && S.st.connected) { if (S.items.length) { drawList(); counts(); } else list(); return; } start(); },
-    show: function (id) { S.want = id; S.open = null; }, // the family page opens an email here (then goes to the Email screen)
+    open: function (el) { S.el = el; if (S.wantQ) { S.q = S.wantQ; S.wantQ = ''; S.tag = ''; S.open = null; S.th = null; S.items = []; } if (S.want) { start(); return; } if (S.st && S.st.connected && S.open && S.th) { drawThread(); return; } if (S.st && S.st.connected) { if (S.items.length) { drawList(); counts(); } else list(); return; } start(); },
+    show: function (id) { S.want = id; S.open = null; },
+    search: function (q) { S.wantQ = String(q || ''); }, // 17 Dec 2026: from the Ctrl+K search // the family page opens an email here (then goes to the Email screen)
     queue: function (tag) { S.tag = tag || 'waiting'; S.open = null; S.items = []; }
   };
   var t0 = document.getElementById('tabEmail'); if (t0 && !t0.hidden && !t0.querySelector('.gm')) window.AMA_EMAIL.open(t0);
