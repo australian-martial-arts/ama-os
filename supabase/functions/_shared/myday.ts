@@ -127,7 +127,7 @@ export async function callbacksOpen() {
       when exists (select 1 from ama_os.sms_messages m join ama_os.sms_threads t on t.id = m.conv_id where right(regexp_replace(t.phone, '\\D', '', 'g'), 9) = right(regexp_replace(b2.mobile, '\\D', '', 'g'), 9)
         and m.dir = 'out' and not m.auto and m.at > b2.at) then 'texted' end as how
       from ama_os.callbacks b2 where b2.status = 'open') x where b.id = x.id and x.how is not null`;
-  const r = await sql`select id, at, name, mobile, school, topic, students, details from ama_os.callbacks where status = 'open' and at > now() - interval '14 days' order by at`;
+  const r = await sql`select id, at, name, mobile, school, topic, students, details from ama_os.callbacks where status = 'open' and at > now() - interval '14 days' order by (topic = 'urgent') desc nulls last, at`;
   const when = (d: Date) => AU({ timeZone: "Australia/Sydney", weekday: "short", hour: "numeric", minute: "2-digit", hour12: true }).format(d).replace(",", "");
   return r.map((x) => ({ ...x, when: "asked " + when(new Date(x.at as string)) })) as Row[];
 }
@@ -179,7 +179,7 @@ export async function mydayQueues(parts: Parts, mk: (x: string) => void = () => 
   { // 16 Dec 2026 (Tate): callbacks the AI receptionist promised. Each one clears itself once someone calls the family back (an answered
     // call in GHL) or texts them (a text sent by a person, from GHL or AMA OS) after the request.
     const cb = await callbacksOpen().catch(() => [] as Row[]);
-    add("callback", "Calls to return (from the AI receptionist)", "#texts", cb, "The receptionist told them a team member would call back. Call them from GHL; it comes off this list once you've spoken (or texted them).", (x) => s(x.name) + " " + s(x.mobile) + " (" + (({ cancel: "wants to cancel", hold: "wants a hold", trial: "trial", billing: "billing", class: "classes" } as Record<string, string>)[s(x.topic)] || "call back") + (x.details ? ": " + s(x.details).slice(0, 80) : "") + ")");
+    add("callback", "Calls to return (from the AI receptionist)", "#texts", cb, "The receptionist told them a team member would call back. Call them from GHL; it comes off this list once you've spoken (or texted them).", (x) => s(x.name) + " " + s(x.mobile) + " (" + (({ cancel: "wants to cancel", hold: "wants a hold", trial: "trial", billing: "billing", class: "classes", event: "camp or Parents' Night Out", urgent: "URGENT" } as Record<string, string>)[s(x.topic)] || "call back") + (x.details ? ": " + s(x.details).slice(0, 80) : "") + ")");
   }
   hub("recnow"); hub("winback");
   { const cl = await safe("confirm", () => confirmLists()); // 8 Dec 2026: online bookings to confirm + tomorrow's 24-hour calls, built by AMA OS

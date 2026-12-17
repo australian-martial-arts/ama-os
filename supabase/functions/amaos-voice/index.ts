@@ -15,7 +15,8 @@ import { closedMap } from "../_shared/deputy.ts";
 import { voiceKey } from "../_shared/voicekey.ts";
 import { offersFor } from "../_shared/voiceoffers.ts";
 import { missedRows } from "../_shared/voicemissed.ts";
-import { d9, fits, goodPhone, mainClass, months, noClass, pick, wholeDays } from "../_shared/voicepick.ts";
+import { eventsFor } from "../_shared/voiceevents.ts";
+import { callTopic, d9, fits, goodPhone, mainClass, months, noClass, pick, wholeDays } from "../_shared/voicepick.ts";
 
 type Row = Record<string, unknown>;
 const s = (v: unknown) => String(v ?? "").trim();
@@ -144,10 +145,14 @@ async function callback(b: Row) {
   const mobile = s(b.mobile || b.phone).slice(0, 30), d = mobile.replace(/\D/g, "");
   const okNum = goodPhone(mobile);
   if (!name || !okNum) return { ok: false, say: "Before I finish, I need " + [!name && "your name", !okNum && (d ? "the full number to call you on, as the one I have doesn't look right" : "the best mobile number to call you on")].filter(Boolean).join(" and ") + "." };
-  const t = s(b.topic || b.reason_type).toLowerCase(), topic = /cancel/.test(t) ? "cancel" : /hold|pause|freeze/.test(t) ? "hold" : /trial|book/.test(t) ? "trial" : /bill|pay|fee|price|cost/.test(t) ? "billing" : /class|time|timetable/.test(t) ? "class" : "other";
+  const k = callTopic(b.topic || b.reason_type), topic = k.topic;
   const sc = school(b.school || b.location), details = s(b.details || b.notes || b.reason || b.message).slice(0, 600), students = s(b.students || b.child_name).slice(0, 120);
+  if (k.status === "note") { // an absence: nobody needs to ring back
+    await sql`insert into ama_os.callbacks (name, mobile, school, topic, students, details, status) values (${name}, ${mobile}, ${sc}, ${topic}, ${students}, ${details}, 'note')`;
+    return { ok: true, saved: true, callback: false, say: "Done. It's noted" + (students ? " for " + students : "") + ". Nobody needs to call back, so don't promise a call." };
+  }
   const dup = await sql`select id from ama_os.callbacks where status = 'open' and right(regexp_replace(mobile, '\\D', '', 'g'), 9) = ${d.slice(-9)} and at > now() - interval '2 hours'`;
-  if (dup.length) await sql`update ama_os.callbacks set details = trim(both ' ' from coalesce(details, '') || ' | ' || ${details}), topic = case when topic = 'other' then ${topic} else topic end where id = ${dup[0].id}`;
+  if (dup.length) await sql`update ama_os.callbacks set details = trim(both ' ' from coalesce(details, '') || ' | ' || ${details}), topic = case when topic = 'other' or ${topic}::text = 'urgent' then ${topic}::text else topic end where id = ${dup[0].id}`;
   else await sql`insert into ama_os.callbacks (name, mobile, school, topic, students, details) values (${name}, ${mobile}, ${sc}, ${topic}, ${students}, ${details})`;
   return { ok: true, saved: true, say: "Done. A team member will call " + name.split(" ")[0] + " back on " + mobile + "." };
 }
@@ -227,7 +232,7 @@ Deno.serve(async (req) => {
   const act = s(url.searchParams.get("act") ?? b.act).toLowerCase();
   let out: Row;
   try {
-    out = act === "classes" ? { ...await classes(b), ...await offersFor(school(b.school || b.location)) } : act === "times" ? await times(b) : act === "book" ? await book(b) : act === "callback" ? await callback(b) : act === "mytrial" ? await mytrial(b)
+    out = act === "classes" ? { ...await classes(b), ...await offersFor(school(b.school || b.location)), ...await eventsFor() } : act === "times" ? await times(b) : act === "book" ? await book(b) : act === "callback" ? await callback(b) : act === "mytrial" ? await mytrial(b)
       : act === "missed" ? await missed(b) : act === "rebook" ? await rebook(b) : act === "missedresult" ? await missedresult(b)
       : { ok: false, say: "Unknown action (classes, times, book, mytrial, callback, missed, rebook or missedresult)." };
   } catch (e) { console.log("amaos-voice " + act + ": " + String((e as Error)?.message ?? e)); out = { ok: false, say: "Something went wrong on our side. A team member will call back." }; }

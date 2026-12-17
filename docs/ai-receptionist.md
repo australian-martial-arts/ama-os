@@ -168,3 +168,10 @@ Greeting: "Hi, it's Kate, the AI assistant from Australian Martial Arts. Is that
 Testing > AI receptionist > "Offers she can mention" (Mark and Tate, `_shared/voiceoffers.ts`). Exact words, schools, first and last day; it stops by
 itself. "Find classes" returns `offers` and `offers_say`, so the agent uses it when asked about prices or specials. The Promotions list is not used:
 an offer stays "Live" there while families who paid are followed up, long after new families can buy it.
+
+## When staff are needed (17 Dec 2026, Tate: "have Kate only call us if it needs us")
+"Request callback" sorts by the topic she gives (`callTopic`): **absence** is noted on Testing > AI receptionist and nobody calls back; **urgent**
+(complaint, injury, upset, unsafe, refund, legal) goes to the top of My Day; everything else is a normal callback. Alerts to phones are left to the
+call checker (`callai.ts`), which already reads every answered call, hers included.
+"Find classes" also returns `events` (holiday camps and Parents' Night Out from the Events calendar and PNO events, not parties). She can't see how
+full they are and can't take payment, so a booking is a callback. Sales calls are declined and not logged.
