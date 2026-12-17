@@ -16,6 +16,7 @@ export async function voiceSummary(day?: unknown) {
     booked: books.filter((x) => x.booked).map(trial), tested: books.filter((x) => R(x).test).length + ch.filter((x) => R(x).test).length,
     moved: ch.filter((x) => R(x).moved).map(trial), cancelled: ch.filter((x) => R(x).cancelled).map(trial),
     notBooked: books.filter((x) => !R(x).ok).map((x) => ({ time: x.time, who: [s(I(x).parent_first_name), s(I(x).parent_last_name)].filter(Boolean).join(" "), school: s(I(x).school), why: s(R(x).say) })),
+    links: log.filter((x) => R(x).link).map((x) => ({ time: x.time, name: s(I(x).name), mobile: s(I(x).mobile), event: s(R(x).link) })),
     noClass: log.filter((x) => R(x).no_class).map((x) => ({ time: x.time, school: s(R(x).school), age: s(I(x).age || I(x).child_age), cls: s(I(x).class) })),
     callbacks: cbs.filter((c) => c.status !== "note"), absences: cbs.filter((c) => c.status === "note"), openCallbacks: open, lookups: log.filter((x) => x.act === "times" || x.act === "classes").length };
 }

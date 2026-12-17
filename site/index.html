@@ -2072,6 +2072,12 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
     var VOI = { day: '', n: 0 };
     function loadVoice() { var el = $('tabVoice'), n = ++VOI.n; el.innerHTML = '<h2 class="sec">AI receptionist</h2><p class="note">Loading\u2026</p>';
       window.AMAOS_HUBACT({ kind: 'voicesummary', day: VOI.day }).catch(function () { return null; }).then(function (j) { if (CUR !== 'voice' || n !== VOI.n) return; drawVoice(j || { ok: false, error: 'No answer just now.' }); }); }
+    /* 17 Dec 2026 (Tate): the text with the camp or Parents' Night Out booking page. Shows the exact wording before it is switched on. */
+    function loadVoiLink(on) { var b = { kind: 'voicelinks' }; if (typeof on === 'boolean') b.on = on; window.AMAOS_HUBACT(b).catch(function () { return null; }).then(function (r) {
+      var el = $('voiLink'); if (!el || CUR !== 'voice') return; if (!r || !r.ok) { el.innerHTML = '<p class="msg err">' + esc((r && r.error) || 'Booking link texts could not load.') + '</p>'; return; }
+      el.innerHTML = '<div class="box" style="margin:10px 0;padding:10px 16px"><b>Booking link texts: ' + (r.on ? 'On' : 'Off') + '</b><p class="note">When a caller asks to book, she texts them this. While it is off, staff get a callback instead.</p>' +
+        (r.texts.length ? r.texts.map(function (x) { return '<p style="margin:6px 0"><b>' + esc(x.name) + '</b><br>' + (x.text ? esc(x.text) : '<span class="note">No booking page yet, so staff call them.</span>') + '</p>'; }).join('') : '<p class="note">No camps or nights coming up.</p>') + '<button type="button" class="chip" id="voLinkB">' + (r.on ? 'Turn off' : 'Turn on') + '</button></div>';
+      $('voLinkB').onclick = function () { if (!r.on && !confirm('Has Mark approved these exact texts and links? Families will start getting them.')) return; this.disabled = true; loadVoiLink(!r.on); }; }); }
     /* 17 Dec 2026 (Tate): offers she may mention to callers, word for word, between the two days. */
     function loadVoiOff(b) { return window.AMAOS_HUBACT(Object.assign({ kind: 'voiceoffers' }, b || {})).catch(function () { return null; }).then(function (r) { if (r && r.ok) drawVoiOff(r); else { var m = $('voiOffMsg') || $('voiOff'); if (m) { m.textContent = (r && r.error) || 'Offers could not load.'; m.className = 'msg err'; } } return r; }); }
     function drawVoiOff(r) {
@@ -2104,10 +2110,11 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
       var tr = function (x) { return [x.time, x.kids, x.cls, x.school, x.when, x.parent && 'Parent: ' + x.parent]; };
       var b = box('Trials booked', j.booked.map(tr)) + box('Trials moved', j.moved.map(tr)) + box('Trials cancelled', j.cancelled.map(tr)) +
         box('Callbacks', j.callbacks.map(function (c) { return [c.time, c.name, c.mobile, c.school, c.topic, c.students, c.details, c.status === 'open' ? 'Waiting' : 'Done' + (c.done_how ? ': ' + c.done_how : '')]; })) +
+        box('Booking links texted', (j.links || []).map(function (x) { return [x.time, x.name, x.mobile, x.event]; })) +
         box('Absences (nobody needs to call)', (j.absences || []).map(function (c) { return [c.time, c.students || c.name, c.school, c.details, c.name, c.mobile]; })) +
         box('Wanted a class that school doesn\u2019t run', j.noClass.map(function (x) { return [x.time, x.school, x.cls, x.age && 'Age ' + x.age]; })) +
         box('Booking tries that didn\u2019t go through', j.notBooked.map(function (x) { return [x.time, x.who, x.school, x.why]; }));
-      h += '<div id="voiOff"></div><div id="voiMiss"></div>'; setTimeout(function () { loadVoiOff(); loadVoiMiss(); }, 0);
+      h += '<div id="voiOff"></div><div id="voiLink"></div><div id="voiMiss"></div>'; setTimeout(function () { loadVoiOff(); loadVoiLink(); loadVoiMiss(); }, 0);
       el.innerHTML = h + (b || '<p class="note">Nothing that day.</p>') + (j.tested ? '<p class="note">' + esc(j.tested) + ' in test mode, not counted above.</p>' : '');
       Array.prototype.forEach.call(el.querySelectorAll('[data-vd]'), function (x) { x.onclick = function () { var d = new Date(VOI.day + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + (+x.dataset.vd)); VOI.day = d.toISOString().slice(0, 10); loadVoice(); }; });
     }

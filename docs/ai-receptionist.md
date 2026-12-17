@@ -175,3 +175,8 @@ an offer stays "Live" there while families who paid are followed up, long after 
 call checker (`callai.ts`), which already reads every answered call, hers included.
 "Find classes" also returns `events` (holiday camps and Parents' Night Out from the Events calendar and PNO events, not parties). She can't see how
 full they are and can't take payment, so a booking is a callback. Sales calls are declined and not logged.
+
+## Booking link texts (17 Dec 2026, Tate)
+"Request callback" with the topic `event link` texts the booking page for a camp or Parents' Night Out (`sendLink` in `_shared/voiceevents.ts`), once per
+event, mobile and day, through `deliver()`. Automation `voice_links`, **off until Mark OKs the exact text** shown on Testing > AI receptionist. The page is
+checked before it is sent. Off, unclear or failed: it becomes a normal callback.

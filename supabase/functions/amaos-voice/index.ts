@@ -15,7 +15,7 @@ import { closedMap } from "../_shared/deputy.ts";
 import { voiceKey } from "../_shared/voicekey.ts";
 import { offersFor } from "../_shared/voiceoffers.ts";
 import { missedRows } from "../_shared/voicemissed.ts";
-import { eventsFor } from "../_shared/voiceevents.ts";
+import { eventsFor, sendLink } from "../_shared/voiceevents.ts";
 import { callTopic, d9, fits, goodPhone, mainClass, months, noClass, pick, wholeDays } from "../_shared/voicepick.ts";
 
 type Row = Record<string, unknown>;
@@ -147,6 +147,13 @@ async function callback(b: Row) {
   if (!name || !okNum) return { ok: false, say: "Before I finish, I need " + [!name && "your name", !okNum && (d ? "the full number to call you on, as the one I have doesn't look right" : "the best mobile number to call you on")].filter(Boolean).join(" and ") + "." };
   const k = callTopic(b.topic || b.reason_type), topic = k.topic;
   const sc = school(b.school || b.location), details = s(b.details || b.notes || b.reason || b.message).slice(0, 600), students = s(b.students || b.child_name).slice(0, 120);
+  if (/link/i.test(s(b.topic))) { // 17 Dec 2026 (Tate): text them the booking page; staff only hear about it if that didn't work
+    if (!goodPhone(mobile, true)) return { ok: false, say: "I need a mobile number to text the link to." };
+    const l = await sendLink(name, mobile, s(b.topic) + " " + s(b.details || b.notes));
+    if (l.which) return { ok: false, say: "Ask which one they want the link for: " + sayList(l.which) + "." };
+    if (l.sent) return { ok: true, saved: true, callback: false, link: l.event, say: "Texted. The link for the " + l.event + " is on its way to " + mobile + ". Their place is confirmed once they've paid online. Nobody needs to call back." };
+    console.log("booking link not sent: " + l.why);
+  }
   if (k.status === "note") { // an absence: nobody needs to ring back
     await sql`insert into ama_os.callbacks (name, mobile, school, topic, students, details, status) values (${name}, ${mobile}, ${sc}, ${topic}, ${students}, ${details}, 'note')`;
     return { ok: true, saved: true, callback: false, say: "Done. It's noted" + (students ? " for " + students : "") + ". Nobody needs to call back, so don't promise a call." };

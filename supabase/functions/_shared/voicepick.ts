@@ -132,3 +132,9 @@ export function callTopic(topic: unknown): { topic: string; status: "open" | "no
   if (/cancel/.test(t)) return open("cancel"); if (/hold|pause|freeze/.test(t)) return open("hold"); if (/camp|night|event/.test(t)) return open("event");
   if (/trial|book/.test(t)) return open("trial"); if (/bill|pay|fee|price|cost/.test(t)) return open("billing"); if (/class|time/.test(t)) return open("class"); return open("other");
 }
+/** Which coming event does the caller want the link for? Its place in the list, "which" when it isn't clear, null when there is nothing to send. */
+export function pickEvent(about: unknown, names: string[]): number | "which" | null {
+  const t = str(about).toLowerCase(), hit = (re: RegExp) => names.map((n, i) => re.test(n) ? i : -1).filter((i) => i >= 0), night = /night/.test(t), camp = /camp/.test(t);
+  if (!names.length) return null; if (night !== camp) { const h = hit(night ? /night/i : /camp/i); return h.length === 1 ? h[0] : h.length ? "which" : null; }
+  return names.length === 1 && !night ? 0 : "which";
+}
