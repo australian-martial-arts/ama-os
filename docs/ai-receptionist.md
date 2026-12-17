@@ -117,7 +117,7 @@ lovely day.
 - **No class for that age at that school** (Concord has no Teens or Adults): it names the schools that do, nearest first, and the
   school's Family Class for a parent and child training together (`noClass`).
 - **Times:** only that calendar's GHL free slots over the next six weeks. Asked for a day, it gives every time on the next such day;
-  not asked, the next four times and which other days have times. A slot that is not free is never swapped for another time.
+  not asked, every time over the next seven days (always whole days), with a few to offer first. A slot that is not free is never swapped for another time.
 
 ## Moving, cancelling and the daily screen (17 Dec 2026, Tate)
 - **My trial** (`_shared/voicetrial.ts`): a mobile number alone only confirms that a booking exists. Details and changes need the

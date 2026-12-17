@@ -87,3 +87,10 @@ export function nameMatch(said: unknown, names: string[]): boolean {
   const dist = (a: string, b: string) => { let p = Array.from({ length: b.length + 1 }, (_, i) => i); for (let i = 1; i <= a.length; i++) { const q = [i]; for (let j = 1; j <= b.length; j++) q[j] = Math.min(p[j] + 1, q[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); p = q; } return p[b.length]; };
   const have = names.flatMap(w); return w(said).some((a) => have.some((b) => a === b || (Math.min(a.length, b.length) >= 4 && dist(a, b) <= (Math.min(a.length, b.length) >= 7 ? 2 : 1))));
 }
+/** The times to give the agent, always whole days. Asked for a day: that day (or both days of the weekend). Not asked: seven days from
+ *  the first free one. `few` is what to offer first: up to two from each of the first two days. `until` is the last date covered. */
+export function wholeDays<T extends { iso: string }>(list: T[], asked: boolean, weekend: boolean, ymd: (d: Date) => string) {
+  const day = (x: T) => ymd(new Date(x.iso)), first = day(list[0]), span = asked ? (weekend ? 1 : 0) : 6;
+  const until = new Date(Date.parse(first + "T12:00:00Z") + span * 864e5).toISOString().slice(0, 10), top = list.filter((x) => day(x) <= until);
+  return { top, until, few: [...new Set(top.map(day))].slice(0, 2).flatMap((d) => top.filter((x) => day(x) === d).slice(0, 2)) };
+}

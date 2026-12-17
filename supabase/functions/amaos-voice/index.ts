@@ -11,7 +11,7 @@ import { AU } from "../_shared/au.ts";
 import { receptionistCalendars, slotsFor, trialBook, whyOptions, trialMove } from "../_shared/trials.ts";
 import { cancelTrial, comingTrials, named } from "../_shared/voicetrial.ts";
 import { voiceKey } from "../_shared/voicekey.ts";
-import { fits, goodPhone, mainClass, months, noClass, pick } from "../_shared/voicepick.ts";
+import { fits, goodPhone, mainClass, months, noClass, pick, wholeDays } from "../_shared/voicepick.ts";
 
 type Row = Record<string, unknown>;
 const s = (v: unknown) => String(v ?? "").trim();
@@ -74,13 +74,15 @@ async function times(b: Row) {
   if (!cal) return { ...noClass(all, sc, b.class || b.program, b.age || b.child_age), school: sc };
   const list = await freeTimes(cal, b.day || b.date);
   if (!list.length) return { ok: true, school: sc, class: cal.cls, times: [], say: "There are no free trial times for " + cal.cls + " at " + sc + (s(b.day || b.date) ? " on that day" : " in the next six weeks") + ". Offer another day, or a team member will call." };
-  // A day they asked for: every time on the first such day. No day: the next four times.
-  const want = dayWanted(b.day || b.date), asked = !!(want.ymd || want.dow != null || want.weekend);
-  const first = ymd(new Date(list[0].iso)), top = asked ? (want.weekend ? list.filter((x) => new Date(x.iso).getTime() - new Date(list[0].iso).getTime() < 2 * 864e5) : list.filter((x) => ymd(new Date(x.iso)) === first)).slice(0, 16) : list.slice(0, 4);
-  // 16 Dec 2026 (Tate's test call): the agent said "no" to a Sunday it had never looked up, so name the other days that have times.
-  const dow = (iso: string) => AU({ timeZone: TZ, weekday: "long" }).format(new Date(iso)), given = new Set(top.map((x) => dow(x.iso)));
-  const more = asked ? [] : [...new Set(list.map((x) => dow(x.iso)))].filter((d) => !given.has(d));
-  return { ok: true, school: sc, class: cal.cls, times: top.map((x) => ({ when: x.when, slot: x.iso })), say: cal.cls + " at " + sc + ": the next free times are " + sayList(top.map((x) => x.when)) + "." + (more.length ? " There are also times on " + more.join(", ").replace(/, ([^,]*)$/, " and $1") + "; which day suits?" : ""), ...(more.length ? { other_days: more, note: "Other days also have times. Before answering about a day or time not listed here, call this action again with that day." } : {}) };
+  // A day they asked for: every time on the first such day. No day: every time over the next seven days.
+  // 17 Dec 2026 (Mark's test call): it used to give only the next four times, which cut Saturday off after 8:40, so the agent said there
+  // was nothing later. Days are now always whole; "say" offers a few and the full list is in "times".
+  const want = dayWanted(b.day || b.date), asked = !!(want.ymd || want.dow != null || want.weekend), { top, few, until } = wholeDays(list, asked, !!want.weekend, ymd);
+  const all7 = top.map((x) => ({ when: x.when, slot: x.iso }));
+  if (asked) return { ok: true, school: sc, class: cal.cls, times: all7, say: cal.cls + " at " + sc + ": the free times are " + sayList(top.map((x) => x.when)) + "." };
+  const dow = (iso: string) => AU({ timeZone: TZ, weekday: "long" }).format(new Date(iso)), days = [...new Set(top.map((x) => dow(x.iso)))];
+  return { ok: true, school: sc, class: cal.cls, times: all7, say: cal.cls + " at " + sc + " has free times on " + sayList(days).replace(/ or ([^,]*)$/, " and $1") + ". The first few are " + sayList(few.map((x) => x.when)) + ", and there are more. Which day and time of day suits?",
+    note: "times is every free time up to " + until + ". If they ask for earlier, later or another day, look through times before you answer, and never say there is nothing else unless times shows that. For dates after that, call this action again with the day." };
 }
 function whyCat(text: string, opts: string[]) {
   const t = text.toLowerCase(), m: [RegExp, string][] = [[/confiden|shy/, "Confidence"], [/focus|discipline|listen|behav|adhd/, "Discipline and focus"], [/fit|energy|active|exercise|weight/, "Fitness and energy"],
