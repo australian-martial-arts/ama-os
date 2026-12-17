@@ -38,39 +38,50 @@ async function transcript(id: string): Promise<{ lines: { ch: number; t: number;
 }
 
 const SYSTEM = "You read transcripts of phone calls to AMA (Australian Martial Arts), a martial arts school for children and adults in Sydney. " +
-  "The transcript is machine-made, so expect mistakes; the two sides are channel 1 and channel 2 (one is the AMA staff member, the other the caller; work out which from what they say). " +
+  "The transcript is machine-made, so expect mistakes. Each line is numbered and shows its audio channel, but the channel is NOT reliable: often both people are on the same channel. " +
+  "Work out who said each line from what is said (AMA staff answer with the school name, offer classes and times, look things up; the caller asks, gives their child's details, and so on). " +
   "Reply with JSON only, no other text: {\"summary\": \"two short sentences: who called, what about, what was agreed or what happens next\", " +
   "\"problem\": true or false, \"kind\": \"one of: complaint, upset, leaving, injury, child safety, staff conduct, billing dispute, legal, promise not kept, other, none\", " +
-  "\"severity\": \"low, medium or high\", \"why\": \"one sentence a manager can act on, naming the family and the problem, or empty when there is no problem\"}. " +
+  "\"severity\": \"low, medium or high\", \"why\": \"one sentence a manager can act on, naming the family and the problem, or empty when there is no problem\", " +
+  "\"staff\": \"the first name of the AMA staff member on the call if they say it, else empty (if AMA's AI receptionist answered, Kate)\", \"caller\": \"the caller's name if said, else empty\", " +
+  "\"who\": \"one letter per numbered line, in order, no spaces: A = AMA side (staff or AMA's AI receptionist), C = caller, R = recorded or automatic message (this call is recorded, voicemail, hold message)\"}. " +
   "problem is true only when a manager should look at this call: the caller is upset or complaining, says they will cancel or leave because of something, mentions an injury or a safety worry, " +
   "raises anything about a child's safety or wellbeing, a staff member is rude or unprofessional, there is a dispute about money, a legal threat, or a promise AMA made was not kept. " +
   "Routine bookings, questions, holds, ordinary cancellations without a complaint, and missed or very short calls are not problems. Australian English. No emoji.";
 
-async function judge(lines: { ch: number; t: number; text: string }[], who: string) {
+type Line = { ch: number; t: number; text: string; w?: string };
+async function judge(lines: Line[], who: string) {
   const k = await key("ANTHROPIC_API_KEY"); if (!k) throw new Error("No AI key");
-  const text = "Caller on file: " + (who || "unknown") + "\n\n" + lines.map((l) => "[" + (l.ch || "?") + "] " + l.text).join("\n").slice(0, 24000);
-  const r = await claudeFetch("https://api.anthropic.com/v1/messages", { method: "POST", signal: AbortSignal.timeout(45000),
+  const text = "Caller on file: " + (who || "unknown") + "\n\n" + lines.map((l, i) => (i + 1) + ". [ch " + (l.ch || "?") + "] " + l.text).join("\n").slice(0, 30000);
+  const r = await claudeFetch("https://api.anthropic.com/v1/messages", { method: "POST", signal: AbortSignal.timeout(90000),
     headers: { "x-api-key": k, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-    body: JSON.stringify({ model: "claude-haiku-5-5", max_tokens: 600, system: SYSTEM, messages: [{ role: "user", content: text }] }) });
-  const j = await r.json().catch(() => ({})) as { content?: { type?: string; text?: string }[]; error?: { message?: string } };
+    body: JSON.stringify({ model: "claude-haiku-5-5", max_tokens: 6000, system: SYSTEM, messages: [{ role: "user", content: text }] }) });
+  const j = await r.json().catch(() => ({})) as { content?: { type?: string; text?: string }[]; error?: { message?: string }; stop_reason?: string };
   if (!r.ok) throw new Error("AI " + r.status + " " + s(j.error?.message).slice(0, 100));
   const out = (j.content ?? []).filter((c) => c.type === "text").map((c) => s(c.text)).join("").replace(/^```(?:json)?|```$/g, "").trim();
+  if (!out) throw new Error("AI gave no answer (" + s(j.stop_reason) + ")");
   const m = out.match(/\{[\s\S]*\}/); const v = JSON.parse(m ? m[0] : out) as Row;
-  return { summary: s(v.summary).slice(0, 600), problem: v.problem === true, kind: s(v.kind).slice(0, 40), severity: s(v.severity).toLowerCase().slice(0, 10), why: s(v.why).slice(0, 400) };
+  // each line's side: the AI's letter; where it ran out, the side most of that channel's lines were given
+  const L = s(v.who).toUpperCase().replace(/[^ACR]/g, ""), byCh: Record<number, Record<string, number>> = {};
+  lines.forEach((l, i) => { if (L[i]) { const m = byCh[l.ch] ??= {}; m[L[i]] = (m[L[i]] ?? 0) + 1; } });
+  const chGuess = (ch: number) => { const m = byCh[ch] ?? {}; return Object.keys(m).sort((a, b) => m[b] - m[a])[0] ?? ""; };
+  const labelled = lines.map((l, i) => ({ ...l, w: ({ A: "s", C: "c", R: "x" } as Record<string, string>)[L[i] || chGuess(l.ch)] ?? "" }));
+  return { lines: labelled, staff: s(v.staff).slice(0, 40), caller: s(v.caller).slice(0, 60), summary: s(v.summary).slice(0, 600), problem: v.problem === true, kind: s(v.kind).slice(0, 40), severity: s(v.severity).toLowerCase().slice(0, 10), why: s(v.why).slice(0, 400) };
 }
 
 /** Each minute (refresh): up to 3 calls. A call is tried again every 10 minutes for 2 hours while GHL has no transcript yet. */
 export async function callAiTick() {
-  const due = await sql`select c.id, c.conv_id, c.at, coalesce(t.name, '') as name, coalesce(t.phone, '') as phone, a.tries
+  const due = await sql`select c.id, c.conv_id, c.at, coalesce(t.name, '') as name, coalesce(t.phone, '') as phone, a.tries, a.status as ai_status, a.labelled, a.transcript as old_tr
     from ama_os.calls c left join ama_os.call_ai a on a.call_id = c.id left join ama_os.sms_threads t on t.id = c.conv_id
     where c.duration >= 15 and c.status ~ 'completed|answered' and c.at > now() - interval '3 days' and c.at < now() - interval '1 minute'
-      and (a.call_id is null or (a.status = 'waiting' and a.tried_at < now() - interval '10 minutes' and a.tries < 12))
+      and (a.call_id is null or (a.status = 'waiting' and a.tried_at < now() - interval '10 minutes' and a.tries < 12) or (a.status = 'done' and not a.labelled and a.tried_at < now() - interval '5 minutes' and a.tries < 10))
     order by c.at desc limit 3`;
   const out: string[] = [];
   for (const c of due) {
     const id = s(c.id);
     try {
-      const tr = await transcript(id);
+      const redo = s(c.ai_status) === "done" && Array.isArray(c.old_tr) && (c.old_tr as unknown[]).length > 0; // done before lines were labelled: label them, no new alert
+      const tr = redo ? { lines: c.old_tr as Line[], code: 200, note: "" } : await transcript(id);
       if (!tr.lines) {
         const tries = (Number(c.tries) || 0) + 1, gaveUp = tries >= 12;
         await sql`insert into ama_os.call_ai (call_id, conv_id, at, status, tries, tried_at, error) values (${id}, ${s(c.conv_id)}, ${c.at}, ${gaveUp ? "no transcript" : "waiting"}, ${tries}, now(), ${"GHL " + tr.code + " " + tr.note})
@@ -78,12 +89,12 @@ export async function callAiTick() {
         out.push(id + " no transcript (" + tr.code + " " + tr.note.slice(0, 60) + ")"); continue;
       }
       const v = await judge(tr.lines, s(c.name));
-      await sql`insert into ama_os.call_ai (call_id, conv_id, at, status, tries, tried_at, transcript, summary, problem, kind, severity, why, error)
-        values (${id}, ${s(c.conv_id)}, ${c.at}, 'done', ${(Number(c.tries) || 0) + 1}, now(), ${sql.json(tr.lines as never)}, ${v.summary}, ${v.problem}, ${v.kind}, ${v.severity}, ${v.why}, null)
+      await sql`insert into ama_os.call_ai (call_id, conv_id, at, status, tries, tried_at, transcript, summary, problem, kind, severity, why, error, staff_name, caller_name, labelled)
+        values (${id}, ${s(c.conv_id)}, ${c.at}, 'done', ${(Number(c.tries) || 0) + 1}, now(), ${sql.json(v.lines as never)}, ${v.summary}, ${v.problem}, ${v.kind}, ${v.severity}, ${v.why}, null, ${v.staff}, ${v.caller}, true)
         on conflict (call_id) do update set status = 'done', tries = excluded.tries, tried_at = now(), transcript = excluded.transcript, summary = excluded.summary, problem = excluded.problem,
-          kind = excluded.kind, severity = excluded.severity, why = excluded.why, error = null, updated_at = now()`;
-      out.push(id + (v.problem ? " PROBLEM " + v.kind : " ok"));
-      if (v.problem) await alert(id, s(c.conv_id), s(c.name) || s(c.phone) || "A caller", v);
+          kind = excluded.kind, severity = excluded.severity, why = excluded.why, error = null, staff_name = excluded.staff_name, caller_name = excluded.caller_name, labelled = true, updated_at = now()`;
+      out.push(id + (redo ? " relabelled" : "") + (v.problem ? " PROBLEM " + v.kind : " ok"));
+      if (v.problem && !redo) await alert(id, s(c.conv_id), s(c.name) || s(c.phone) || "A caller", v);
     } catch (e) {
       const msg = String((e as Error)?.message ?? e).slice(0, 200);
       await sql`insert into ama_os.call_ai (call_id, conv_id, at, status, tries, tried_at, error) values (${id}, ${s(c.conv_id)}, ${c.at}, 'waiting', ${(Number(c.tries) || 0) + 1}, now(), ${msg})
