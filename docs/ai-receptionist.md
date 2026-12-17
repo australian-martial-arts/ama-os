@@ -188,3 +188,6 @@ The camp page reads `?days=2026-12-21,2027-01-05` and opens with those days chos
 "Request callback" has a `days` field; `pickDays` reads the dates and only open days go on the link. Setting `voice_link_days`, **off until Mark OKs the longer
 link** (button on Testing > AI receptionist). Off: the plain link is sent. `site/camp/summer-2027.js` was patched by hand with this change only, because the
 .html has other changes that are not live yet (in-app view); `build-camp.py` will include both.
+**GHL drops new fields:** an action only passes the agent the reply fields found when "Test webhook" was last run on it. On 17 Dec the camp days
+were sent but not on that list, so she said she couldn't confirm the day. `say` is always passed, so `inSay` (amaos-voice) repeats the camp, event
+and offer facts there. Put anything new she must know in `say`.
