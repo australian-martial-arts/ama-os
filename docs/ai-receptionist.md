@@ -124,3 +124,6 @@ lovely day.
   student's or parent's name on it too. A cancelled trial stays in GHL, marked cancelled; nothing is deleted. Trials that are part of
   a program go to a callback. No text is sent by a move or a cancellation. Test mode until `voice_change` is on.
 - **Daily screen:** Testing > AI receptionist, Mark and Tate only (`_shared/voicesummary.ts`). Read only, nothing is sent.
+- **Closed days** (Tate: "if we are shut it should say we are shut"): read from the hub's Closed dates list, which covers every school.
+  Asked for one of those days, the agent says we're closed and gives the next times; they are never offered or booked, even if GHL has
+  them open. One school closed on its own isn't on that list, so the agent only says there are no free times there that day.

@@ -10,6 +10,8 @@ import { sql } from "../_shared/amaos.ts";
 import { AU } from "../_shared/au.ts";
 import { receptionistCalendars, slotsFor, trialBook, whyOptions, trialMove } from "../_shared/trials.ts";
 import { cancelTrial, comingTrials, named } from "../_shared/voicetrial.ts";
+import { tab } from "../_shared/wave1.ts";
+import { closedMap } from "../_shared/deputy.ts";
 import { voiceKey } from "../_shared/voicekey.ts";
 import { fits, goodPhone, mainClass, months, noClass, pick, wholeDays } from "../_shared/voicepick.ts";
 
@@ -41,10 +43,18 @@ function dayWanted(x: unknown): { ymd?: string; dow?: number; weekend?: boolean 
   const d = new Date(t.replace(/(\d)(st|nd|rd|th)\b/g, "$1").replace(/\b(the|of|at.*)\b/g, " ").replace(/\b20\d\d\b/, "") + " " + new Date().getFullYear()); if (!isNaN(d.getTime())) { if (d.getTime() < Date.now() - 864e5) d.setFullYear(d.getFullYear() + 1); return { ymd: ymd(new Date(d.getTime() + 12 * 3600e3)) }; }
   return i >= 0 ? { dow: i } : {};
 }
+/** 17 Dec 2026 (Tate: "if we are shut it should say we are shut"): the days every school is closed, from the hub's Closed dates list
+ *  (Mark's). Never offered or booked, even if GHL has them open. If the list can't be read, GHL's own blocks still apply. */
+async function closed(): Promise<Record<string, string>> { try { return await closedMap(tab, (v) => ymd(new Date(s(v)))); } catch (e) { console.log("closed dates: " + String((e as Error)?.message ?? e)); return {}; } }
+const dlabel = (y: string) => AU({ timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }).format(new Date(y + "T12:00:00Z")).replace(",", "");
+/** The date asked for, if we are closed then: "We're closed on Thursday 24 December (Christmas Eve)." */
+function shut(map: Record<string, string>, day: unknown) { const named = () => { const n = " " + norm(s(day)).replace(/\bnew years?$/, "new years day").replace(/\b(christmas|xmas)$/, "christmas day") + " ", now = ymd(new Date()); // "Boxing Day", "Christmas"
+    return Object.keys(map).sort().find((d) => d >= now && /[a-z]{4}/.test(norm(map[d])) && n.includes(" " + norm(map[d].replace(/\([^)]*\)/g, "")) + " ")); };
+  const y = dayWanted(day).ymd ?? named(); return y && map[y] ? { ymd: y, say: "We're closed on " + dlabel(y) + (/^closed$/i.test(map[y]) ? "" : " for " + map[y].replace(/\s*\([^)]*\)/g, "")) + "." } : null; }
 async function freeTimes(cal: Cal, day: unknown) {
-  const r = await slotsFor(cal.ids) as { ok: boolean; days?: { ymd: string; slots: { iso: string; cal: string }[] }[] };
+  const [r, off] = await Promise.all([slotsFor(cal.ids), closed()]) as [{ ok: boolean; days?: { ymd: string; slots: { iso: string; cal: string }[] }[] }, Record<string, string>];
   const want = dayWanted(day), wd = (y: string) => new Date(y + "T12:00:00Z").getUTCDay();
-  const days = (r.days ?? []).filter((d) => want.weekend ? [0, 6].includes(wd(d.ymd)) : want.ymd ? d.ymd === want.ymd : want.dow != null ? new Date(d.ymd + "T12:00:00Z").getUTCDay() === want.dow : true);
+  const days = (r.days ?? []).filter((d) => !off[d.ymd]).filter((d) => want.weekend ? [0, 6].includes(wd(d.ymd)) : want.ymd ? d.ymd === want.ymd : want.dow != null ? new Date(d.ymd + "T12:00:00Z").getUTCDay() === want.dow : true);
   const seen = new Set<number>(); // a class with two GHL calendars can list the same time twice
   return days.flatMap((d) => d.slots.map((x) => ({ iso: x.iso, cal: x.cal, when: tlabel(x.iso) }))).filter((x) => { const k = new Date(x.iso).getTime(); if (seen.has(k)) return false; seen.add(k); return true; });
 }
@@ -69,20 +79,27 @@ async function classes(b: Row) {
   return { ok: true, school: sc, classes: names, say: (ageM == null ? "Classes at " + sc + ": " : "At " + sc + " the best class is " + names[0] + (names.length > 1 ? "; they could also try " + sayList(names.slice(1)) : "") + ".") + (ageM == null ? sayList(names) + "." : "") };
 }
 async function times(b: Row) {
-  const sc = school(b.school || b.location); if (!sc) return { ok: false, say: "Which school: " + sayList(SCHOOLS) + "?" };
+  const off = await closed(), no = shut(off, b.day || b.date); // closed that day: say so first, whatever else is missing
+  const soon = Object.keys(off).filter((d) => d >= ymd(new Date()) && d <= ymd(new Date(Date.now() + 42 * 864e5))).sort().map((d) => dlabel(d) + " (" + off[d] + ")");
+  const sc = school(b.school || b.location); if (no && (!sc || !(s(b.age || b.child_age) || s(b.class || b.program)))) return { ok: true, closed: true, closed_days: soon, say: no.say + " All of our schools are closed that day." };
+  if (!sc) return { ok: false, say: "Which school: " + sayList(SCHOOLS) + "?" };
   const all = await receptionistCalendars(), cal = pick(all.filter((c) => c.loc === sc), b.class || b.program, b.age || b.child_age);
   if (!cal) return { ...noClass(all, sc, b.class || b.program, b.age || b.child_age), school: sc };
+  if (no) { const next = (await freeTimes(cal, "")).filter((x) => ymd(new Date(x.iso)) > no.ymd).slice(0, 3);
+    return { ok: true, closed: true, school: sc, class: cal.cls, times: next.map((x) => ({ when: x.when, slot: x.iso })), closed_days: soon, say: no.say + (next.length ? " The next times after that for " + cal.cls + " at " + sc + " are " + sayList(next.map((x) => x.when)) + "." : "") }; }
   const list = await freeTimes(cal, b.day || b.date);
-  if (!list.length) return { ok: true, school: sc, class: cal.cls, times: [], say: "There are no free trial times for " + cal.cls + " at " + sc + (s(b.day || b.date) ? " on that day" : " in the next six weeks") + ". Offer another day, or a team member will call." };
+  if (!list.length) return { ok: true, school: sc, class: cal.cls, times: [], closed_days: soon, say: "There are no free trial times for " + cal.cls + " at " + sc + (s(b.day || b.date) ? " on that day" : " in the next six weeks") + ". Offer another day, or a team member will call." };
   // A day they asked for: every time on the first such day. No day: every time over the next seven days.
   // 17 Dec 2026 (Mark's test call): it used to give only the next four times, which cut Saturday off after 8:40, so the agent said there
   // was nothing later. Days are now always whole; "say" offers a few and the full list is in "times".
   const want = dayWanted(b.day || b.date), asked = !!(want.ymd || want.dow != null || want.weekend), { top, few, until } = wholeDays(list, asked, !!want.weekend, ymd);
   const all7 = top.map((x) => ({ when: x.when, slot: x.iso }));
-  if (asked) return { ok: true, school: sc, class: cal.cls, times: all7, say: cal.cls + " at " + sc + ": the free times are " + sayList(top.map((x) => x.when)) + "." };
+  // "Thursday", and the next one or two are closed days: say so, or the date jumps weeks without a reason
+  const gone = want.dow != null ? Object.keys(off).sort().filter((d) => d >= ymd(new Date()) && d < ymd(new Date(top[0].iso)) && new Date(d + "T12:00:00Z").getUTCDay() === want.dow) : [];
+  if (asked) return { ok: true, school: sc, class: cal.cls, times: all7, closed_days: soon, say: (gone.length ? "We're closed on " + sayList(gone.map(dlabel)).replace(/ or ([^,]*)$/, " and $1") + ". " : "") + cal.cls + " at " + sc + ": the free times are " + sayList(top.map((x) => x.when)) + "." };
   const dow = (iso: string) => AU({ timeZone: TZ, weekday: "long" }).format(new Date(iso)), days = [...new Set(top.map((x) => dow(x.iso)))];
   return { ok: true, school: sc, class: cal.cls, times: all7, say: cal.cls + " at " + sc + " has free times on " + sayList(days).replace(/ or ([^,]*)$/, " and $1") + ". The first few are " + sayList(few.map((x) => x.when)) + ", and there are more. Which day and time of day suits?",
-    note: "times is every free time up to " + until + ". If they ask for earlier, later or another day, look through times before you answer, and never say there is nothing else unless times shows that. For dates after that, call this action again with the day." };
+    closed_days: soon, note: "times is every free time up to " + until + ". If they ask for earlier, later or another day, look through times before you answer, and never say there is nothing else unless times shows that. For dates after that, call this action again with the day." };
 }
 function whyCat(text: string, opts: string[]) {
   const t = text.toLowerCase(), m: [RegExp, string][] = [[/confiden|shy/, "Confidence"], [/focus|discipline|listen|behav|adhd/, "Discipline and focus"], [/fit|energy|active|exercise|weight/, "Fitness and energy"],
@@ -97,7 +114,8 @@ async function book(b: Row) {
   const kid = s(b.child_name || b.student_name) || (ageM != null && ageM >= 18 * 12 ? (first + " " + last).trim() : ""), kid2 = s(b.child2_name);
   const miss = [!first && "the parent's first name", !goodPhone(phone, true) && (phone ? "the full mobile number, all ten digits, as the one I have doesn't look right" : "a mobile number"), !kid && "the student's name"].filter(Boolean) as string[];
   if (miss.length) return { ok: false, say: "Before I can book, I need " + sayList(miss) + "." };
-  const list = await freeTimes(cal, ""), hit = matchTime(list, b);
+  const list = await freeTimes(cal, ""), hit = matchTime(list, b), no = hit ? null : shut(await closed(), s(b.slot) || b.date || b.day);
+  if (no) return { ok: false, closed: true, say: no.say + " The next free times are " + sayList(list.filter((x) => ymd(new Date(x.iso)) > no.ymd).slice(0, 3).map((x) => x.when)) + "." };
   if (!hit) return { ok: false, say: "That time isn't free for " + cal.cls + " at " + sc + ". The next free times are " + sayList(list.slice(0, 3).map((x) => x.when)) + "." };
   const why = s(b.reason || b.why).slice(0, 600), age = s(b.child_age || b.age);
   const plan = { school: sc, class: cal.cls, when: hit.when, kids: [kid, kid2].filter(Boolean).join(" and "), parent: (first + " " + last).trim() };
