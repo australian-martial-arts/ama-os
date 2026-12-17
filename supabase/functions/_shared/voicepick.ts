@@ -60,3 +60,24 @@ export function goodPhone(x: unknown, mobileOnly = false): boolean {
   if (/^04\d{8}$/.test(au) || (!mobileOnly && /^0[2378]\d{8}$/.test(au))) return true;
   return raw.startsWith("+") && !d.startsWith("61") && d.length >= 8 && d.length <= 15;
 }
+const NEAR: Record<string, string[]> = { // the other schools, nearest first
+  Auburn: ["Concord", "Marrickville", "Sydenham", "Sylvania"], Concord: ["Auburn", "Marrickville", "Sydenham", "Sylvania"],
+  Marrickville: ["Sydenham", "Concord", "Auburn", "Sylvania"], Sydenham: ["Marrickville", "Concord", "Auburn", "Sylvania"],
+  Sylvania: ["Sydenham", "Marrickville", "Auburn", "Concord"] };
+const list = (xs: string[], w: string) => xs.length < 2 ? xs.join("") : xs.slice(0, -1).join(", ") + " " + w + " " + xs[xs.length - 1];
+const spoken = (cls: string) => cls.replace(/\s*\([^)]*\)/g, "").trim();
+/** 17 Dec 2026 (Tate's test call): the school has no class for this age (Concord has no Adults or Teens), so say which schools do
+ *  instead of "couldn't find that class". Family Class is mentioned only for training together (Mark, 16 Dec). */
+export function noClass<T extends C & { loc: string }>(all: T[], sc: string, cls: unknown, age: unknown) {
+  const m = months(age), here = all.filter((c) => c.loc === sc), named = SPECIAL.test(norm(str(cls).replace(/jiu[\s-]*jitsu|brazilian/gi, "bjj")));
+  if (m == null && !str(cls)) return { ok: false, say: "How old is the person the trial is for?" };
+  const other = (NEAR[sc] ?? []).map((l) => ({ l, c: pick(all.filter((c) => c.loc === l), cls, age) })).filter((x) => x.c);
+  if (!other.length) {
+    const main = named ? mainClass(here, age) : null;
+    return { ok: false, no_class: true, say: (named ? "We don't have that class for that age." : "We don't have a trial class for that age at any of our schools.") + (main ? " For that age " + sc + " has " + spoken(main.cls) + ". Would you like to try that?" : " A team member can call to help.") };
+  }
+  const names = other.map((x) => spoken(x.c!.cls)), nm = names.every((x) => x === names[0]) ? names[0] : names[0].split(" ")[0]; // "BJJ" when one school has BJJ Kids and another BJJ Family
+  const what = (/^[aeiou]/i.test(nm) ? "an " : "a ") + nm + (/class$/i.test(nm) ? "" : " class"), fam = !named && m != null && m >= 156 ? here.find((c) => /^family class/i.test(c.cls)) : undefined;
+  return { ok: false, no_class: true, other_schools: other.map((x) => x.l), say: sc + " doesn't have " + what + ", but " + list(other.map((x) => x.l), "and") + (other.length > 1 ? " do." : " does.")
+    + (fam ? " " + (m! >= 216 ? "Or, to train together with a child aged 6 or over, " : "Or, to train together with a parent, ") + sc + " has a Family Class." : "") + (other.length > 1 || fam ? " Which would suit?" : " Would that suit?") };
+}

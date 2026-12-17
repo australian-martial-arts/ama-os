@@ -91,5 +91,7 @@ lovely day.
 - **Class:** by age (`_shared/voicepick.ts`): Mini Dragons 18-36 months, Little Dragons 3-5, Dragons 6-8, Ninjas 9-12, Teens 13-17,
   Adults 18+. Family Class, Kickboxing, BJJ, Kung Fu, Tricking, NeuroArts, Women's Only and Recovery only when the caller asks for
   them by name and the age fits.
+- **No class for that age at that school** (Concord has no Teens or Adults): it names the schools that do, nearest first, and the
+  school's Family Class for a parent and child training together (`noClass`).
 - **Times:** only that calendar's GHL free slots over the next six weeks. Asked for a day, it gives every time on the next such day;
   not asked, the next four times and which other days have times. A slot that is not free is never swapped for another time.

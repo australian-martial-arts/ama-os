@@ -10,7 +10,7 @@ import { sql } from "../_shared/amaos.ts";
 import { AU } from "../_shared/au.ts";
 import { receptionistCalendars, slotsFor, trialBook, whyOptions } from "../_shared/trials.ts";
 import { voiceKey } from "../_shared/voicekey.ts";
-import { fits, goodPhone, months, pick } from "../_shared/voicepick.ts";
+import { fits, goodPhone, mainClass, months, noClass, pick } from "../_shared/voicepick.ts";
 
 type Row = Record<string, unknown>;
 const s = (v: unknown) => String(v ?? "").trim();
@@ -63,14 +63,14 @@ async function classes(b: Row) {
   const all = await receptionistCalendars(), sc = school(b.school || b.location), ageM = months(b.age || b.child_age);
   if (!sc) return { ok: false, say: "Which of our schools suits you best: " + sayList(SCHOOLS) + "?" };
   const here = all.filter((c) => c.loc === sc), ok = fits(here, b.age || b.child_age);
-  if (!ok.length) return { ok: true, school: sc, classes: [], say: "We don't have a class at " + sc + " for that age. A team member will call to help find the right class." };
+  if (!ok.length || (ageM != null && !mainClass(here, b.age || b.child_age))) return { ...noClass(all, sc, "", b.age || b.child_age), school: sc, classes: ok.map((c) => c.cls) };
   const names = ok.map((c) => c.cls);
   return { ok: true, school: sc, classes: names, say: (ageM == null ? "Classes at " + sc + ": " : "At " + sc + " the best class is " + names[0] + (names.length > 1 ? "; they could also try " + sayList(names.slice(1)) : "") + ".") + (ageM == null ? sayList(names) + "." : "") };
 }
 async function times(b: Row) {
   const sc = school(b.school || b.location); if (!sc) return { ok: false, say: "Which school: " + sayList(SCHOOLS) + "?" };
-  const cal = pick((await receptionistCalendars()).filter((c) => c.loc === sc), b.class || b.program, b.age || b.child_age);
-  if (!cal) return { ok: false, say: "I couldn't find that class at " + sc + ". Ask the caller's child's age, or a team member will call to help." };
+  const all = await receptionistCalendars(), cal = pick(all.filter((c) => c.loc === sc), b.class || b.program, b.age || b.child_age);
+  if (!cal) return { ...noClass(all, sc, b.class || b.program, b.age || b.child_age), school: sc };
   const list = await freeTimes(cal, b.day || b.date);
   if (!list.length) return { ok: true, school: sc, class: cal.cls, times: [], say: "There are no free trial times for " + cal.cls + " at " + sc + (s(b.day || b.date) ? " on that day" : " in the next six weeks") + ". Offer another day, or a team member will call." };
   // A day they asked for: every time on the first such day. No day: the next four times.
@@ -88,8 +88,8 @@ function whyCat(text: string, opts: string[]) {
 }
 async function book(b: Row) {
   const sc = school(b.school || b.location); if (!sc) return { ok: false, say: "Which school: " + sayList(SCHOOLS) + "?" };
-  const ageM = months(b.child_age || b.age), cal = pick((await receptionistCalendars()).filter((c) => c.loc === sc), b.class || b.program, b.child_age || b.age);
-  if (!cal) return { ok: false, say: "I couldn't find that class at " + sc + "." };
+  const ageM = months(b.child_age || b.age), all = await receptionistCalendars(), cal = pick(all.filter((c) => c.loc === sc), b.class || b.program, b.child_age || b.age);
+  if (!cal) return { ...noClass(all, sc, b.class || b.program, b.child_age || b.age), school: sc };
   const first = s(b.parent_first_name || b.first_name || b.first), last = s(b.parent_last_name || b.last_name || b.last), phone = s(b.mobile || b.phone);
   const kid = s(b.child_name || b.student_name) || (ageM != null && ageM >= 18 * 12 ? (first + " " + last).trim() : ""), kid2 = s(b.child2_name);
   const miss = [!first && "the parent's first name", !goodPhone(phone, true) && (phone ? "the full mobile number, all ten digits, as the one I have doesn't look right" : "a mobile number"), !kid && "the student's name"].filter(Boolean) as string[];
