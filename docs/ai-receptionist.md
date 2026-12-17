@@ -191,3 +191,7 @@ link** (button on Testing > AI receptionist). Off: the plain link is sent. `site
 **GHL drops new fields:** an action only passes the agent the reply fields found when "Test webhook" was last run on it. On 17 Dec the camp days
 were sent but not on that list, so she said she couldn't confirm the day. `say` is always passed, so `inSay` (amaos-voice) repeats the camp, event
 and offer facts there. Put anything new she must know in `say`.
+
+**Camp page speed (17 Dec):** the hub's `campinfo` takes about 8 seconds, so the page draws the calendar from dates built into it (`FIRST`) and the hub's
+answer replaces them. If the camp dates, closed days or themes change in the hub, change `FIRST` in `site/camp/summer-2027.html` and `.js` too.
+She also mentions the 5-day price once (any five days for one child, $70 a day).
