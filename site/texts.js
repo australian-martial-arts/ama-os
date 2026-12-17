@@ -261,7 +261,7 @@
   }
   function act(op) { var id = S.open; if (!id) return;
     if (op === 'done') { var i = S.rows.map(function (r) { return r.id; }).indexOf(id), nx = S.rows[i + 1] || S.rows[i - 1];
-      API({ op: 'done', id: id }).then(function () { counts(); });
+      API({ op: 'done', id: id }).then(function () { counts(); if (window.AMAOS_TOAST) window.AMAOS_TOAST('Marked done.', function () { API({ op: 'undone', id: id }).then(function () { refresh(); }); }); }); // 17 Dec 2026: with Undo
       if (S.box !== 'all' && S.box !== 'done' && !S.q) { S.rows = S.rows.filter(function (r) { return r.id !== id; }); if (nx) { S.cur = S.rows.indexOf(nx); openThread(nx.id); } else { S.open = null; S.th = null; draw(); } }
       else { S.th.thread.status = 'done'; draw(); } return; }
     if (op === 'unread') { API({ op: 'unread', id: id }).then(function () { refresh(); }); S.open = null; S.th = null; draw(); return; }

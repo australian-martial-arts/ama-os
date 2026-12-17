@@ -503,7 +503,8 @@
       el.onchange = function () { if (k === 'title' && !el.value.trim()) { el.value = t.title; return; } if (String(t[k] || '') !== el.value) upd(k, el.value); }; if (!can) el.disabled = true; });
     host.querySelector('[data-ck]').onclick = function () { upd('status', t.status === 'done' ? 'todo' : 'done'); };
     host.querySelector('[data-close]').onclick = function () { S.task = null; S.taskData = null; drawPane(); };
-    host.querySelector('[data-arch]').onclick = function () { if (!confirm('Archive this task? It leaves the list (nothing is deleted).')) return; call({ op: 'taskarchive', id: t.id }).then(function () { S.task = null; drawPane(); loadTasks(); toast('Task archived.'); }).catch(fail); };
+    host.querySelector('[data-arch]').onclick = function () { call({ op: 'taskarchive', id: t.id }).then(function () { S.task = null; drawPane(); loadTasks(); // 17 Dec 2026: at once, with Undo
+      if (window.AMAOS_TOAST) window.AMAOS_TOAST('Task archived.', function () { call({ op: 'taskarchive', id: t.id, undo: true }).then(function () { loadTasks(); }).catch(fail); }); else toast('Task archived.'); }).catch(fail); };
     var sa = host.querySelector('[data-subadd]'); sa.onkeydown = function (e) { if (e.key === 'Enter' && sa.value.trim()) { var v = sa.value.trim(); sa.value = ''; call({ op: 'sub', task: t.id, add: v }).then(function () { openTask(t.id); loadTasks(true); }).catch(fail); } };
     host.querySelectorAll('[data-sub]').forEach(function (cb) { cb.onchange = function () { call({ op: 'sub', task: t.id, toggle: +cb.getAttribute('data-sub') }).then(function () { openTask(t.id); loadTasks(true); }).catch(fail); }; });
     host.querySelectorAll('[data-subx]').forEach(function (b) { b.onclick = function () { call({ op: 'sub', task: t.id, drop: +b.getAttribute('data-subx') }).then(function () { openTask(t.id); loadTasks(true); }).catch(fail); }; });

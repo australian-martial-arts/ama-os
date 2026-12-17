@@ -356,8 +356,8 @@
       if (fr) { try { fr.contentDocument.body.classList.toggle('amaq', !on); fr.style.height = (fr.contentDocument.body.scrollHeight + 16) + 'px'; } catch (e) { /* not reachable */ } }
       else { var mb = box.querySelector('.gm-mb'); if (mb) mb.textContent = on ? m.text : emMain(m.text); } }; });
     S.el.querySelector('#emBack').onclick = back;
-    Array.prototype.forEach.call(S.el.querySelectorAll('[data-act]'), function (b) { b.onclick = function () { API({ op: 'modify', id: j.id, action: b.dataset.act }).then(function () { if (b.dataset.act === 'archive') S.items = S.items.filter(function (x) { return x.id !== j.id; }); else { var it2 = S.items.filter(function (x) { return x.id === j.id; })[0]; if (it2) it2.unread = true; } back(); }); }; });
-    var dn = S.el.querySelector('#emDoneT'); if (dn) dn.onclick = function () { dn.disabled = true; API({ op: 'done', id: j.id }).then(function () { S.items = S.items.filter(function (x) { return x.id !== j.id; }); back(); }); };
+    Array.prototype.forEach.call(S.el.querySelectorAll('[data-act]'), function (b) { b.onclick = function () { API({ op: 'modify', id: j.id, action: b.dataset.act }).then(function () { if (b.dataset.act === 'archive') { S.items = S.items.filter(function (x) { return x.id !== j.id; }); undoMsg(j.id, 'archive'); } else { var it2 = S.items.filter(function (x) { return x.id === j.id; })[0]; if (it2) it2.unread = true; } back(); }); }; });
+    var dn = S.el.querySelector('#emDoneT'); if (dn) dn.onclick = function () { dn.disabled = true; API({ op: 'done', id: j.id }).then(function () { S.items = S.items.filter(function (x) { return x.id !== j.id; }); back(); undoMsg(j.id, 'done'); }); };
     Array.prototype.forEach.call(S.el.querySelectorAll('[data-nav]'), function (b) { b.onclick = function () { var n = S.items[S.cur + Number(b.dataset.nav)]; if (n) { S.cur += Number(b.dataset.nav); openThread(n.id); } }; });
     var rp = S.el.querySelector('#emReply'); if (rp) rp.onclick = function () { startReply(''); };
     Array.prototype.forEach.call(S.el.querySelectorAll('[data-rep]'), function (b) { b.onclick = function () { startReply(''); }; });
@@ -594,11 +594,14 @@
     if (k === 'r' && S.open && S.th) { e.preventDefault(); startReply(''); return; }
     if ((k === 'e' || k === 'd') && (S.open || it)) { e.preventDefault(); var id = S.open || it.id, a = k === 'e' ? 'archive' : 'done';
       var nx = S.items[S.items.map(function (x) { return x.id; }).indexOf(id) + 1];
-      API(a === 'done' ? { op: 'done', id: id } : { op: 'modify', id: id, action: 'archive' }).then(function () { counts(); });
+      API(a === 'done' ? { op: 'done', id: id } : { op: 'modify', id: id, action: 'archive' }).then(function () { counts(); undoMsg(id, a); });
       S.items = S.items.filter(function (x) { return x.id !== id; });
       if (S.open) { if (nx) openThread(nx.id); else back(); } else { if (S.cur >= S.items.length) S.cur = S.items.length - 1; drawList(); } }
   });
   /* Any screen can start an email to a family: opens Email with a new email to them (and a template that fits, if one is approved). */
+  // 17 Dec 2026 (Tate): Done and Archive happen at once, with Undo for 10 seconds
+  function undoMsg(id, a) { if (!window.AMAOS_TOAST) return; window.AMAOS_TOAST(a === 'done' ? 'Marked done.' : 'Archived.', function () {
+    API(a === 'done' ? { op: 'reopen', id: id } : { op: 'modify', id: id, action: 'inbox' }).then(function () { counts(); if (!S.open) list(); }); }); }
   window.AMAOS_EMAIL_TO = function (to, name) { S.open = null; S.tag = S.tag || 'families'; S.compose = { to: to || '', subject: '', body: 'Hi ' + (first(name) || 'there') + ',\n\n' + sig().replace(/^\n\n/, '\n\n') }; if (window.AMAOS_GO) window.AMAOS_GO('email'); };
   window.AMA_EMAIL = {
     open: function (el) { S.el = el; if (S.wantQ) { S.q = S.wantQ; S.wantQ = ''; S.tag = ''; S.open = null; S.th = null; S.items = []; } if (S.want) { start(); return; } if (S.st && S.st.connected && S.open && S.th) { drawThread(); return; } if (S.st && S.st.connected) { if (S.items.length) { drawList(); counts(); } else list(); return; } start(); },
