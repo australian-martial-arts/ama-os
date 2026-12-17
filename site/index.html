@@ -5268,7 +5268,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
     window.AMA_SCREENS = function () { return Object.keys(I).filter(function (id) { try { return I[id].l && (!I[id].can || I[id].can()); } catch (e) { return false; } }).map(function (id) { return { id: id, l: I[id].l }; }); }; // 14 Dec 2026: Ask AMA OS offers a button to the right screen
     window.AMAOS_OPEN_FAMILY = function (key) { if (key) famPick(key); }; // 10 Dec 2026: the Email screen opens a family page
     // 16 Dec 2026 (Tate: "see who is calling and open the family card, and call via GHL"): a banner on every screen when a family calls
-    // the GHL number (GHL's call log, checked every 5 seconds). Everyone with Texts.
+    // the GHL number (GHL's call log, checked every 3 seconds). Everyone with Texts.
     (function () {
       var seen = {}; try { seen = JSON.parse(localStorage.getItem('amaosCallSeen') || '{}'); } catch (e) {}
       var esc2 = function (v) { return String(v == null ? '' : v).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
@@ -5303,12 +5303,12 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
       }
       var off = false; // everyone who can open Texts (16 Dec 2026, Tate); stops for staff without Texts
       function tick() {
-        if (document.hidden || off || !who()) return;
-        window.AMAOS_API({ act: 'texts' }, { op: 'callnow' }).then(function (j) { if (!j || !j.ok) { if (j && /switched on|Texts/i.test(String(j.error || ''))) off = true; return; }
+        if (document.hidden || off || !who() || tick.busy) return; tick.busy = true; setTimeout(function () { tick.busy = false; }, 10000); // one check at a time
+        window.AMAOS_API({ act: 'texts' }, { op: 'callnow' }).then(function (j) { tick.busy = false; if (!j || !j.ok) { if (j && /switched on|Texts/i.test(String(j.error || ''))) off = true; return; }
           var now = Date.now(); Object.keys(seen).forEach(function (k) { if (now - seen[k] > 864e5) delete seen[k]; });
-          (j.rows || []).forEach(function (c) { if (!seen[c.id]) show(c); }); }, function () {});
+          (j.rows || []).forEach(function (c) { if (!seen[c.id]) show(c); }); }, function () { tick.busy = false; });
       }
-      setInterval(tick, 5000); setTimeout(tick, 3000); document.addEventListener('visibilitychange', function () { if (!document.hidden) tick(); });
+      setInterval(tick, 3000); setTimeout(tick, 1500); document.addEventListener('visibilitychange', function () { if (!document.hidden) tick(); }); window.addEventListener('focus', tick); // 17 Dec 2026 (Tate): every 3 seconds (was 5)
     })();
     function famPick(key) { $('findDrop').hidden = true; $('findQ').blur(); if (CUR !== 'find') go('find'); famOpen(key); }
     // the hub screens' own ways in (Upgrades, My work search, the review screens...) open this page

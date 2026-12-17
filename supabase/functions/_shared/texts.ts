@@ -206,9 +206,9 @@ export async function textsApi(me: { name: string; first: string }, b: Row) {
     return { ok: true, rows, counts: c, canSend, sync: { ...(sync ?? {}), histDone: !!hist?.done, histConvs: hist?.n ?? 0 } };
   }
   if (op === "calls" || op === "callnow") { // 16 Dec 2026 (Tate): who is calling, the calls list; Mark and Tate first
-    if (op === "callnow") { // 16 Dec 2026 (Tate: "make it faster"): at most every 5 seconds (for everyone together), ask GHL for its newest
+    if (op === "callnow") { // 16 Dec 2026 (Tate: "make it faster"): at most every 3 seconds (5 until 17 Dec) (for everyone together), ask GHL for its newest
       // conversations and read any with a call in the last 5 minutes, so a ringing call shows in seconds, not at the next 20-second sync
-      try { const won = await sql`insert into ama_os.cache (key, data, at) values ('call_probe', '{}', now()) on conflict (key) do update set at = now() where ama_os.cache.at < now() - interval '5 seconds' returning key`;
+      try { const won = await sql`insert into ama_os.cache (key, data, at) values ('call_probe', '{}', now()) on conflict (key) do update set at = now() where ama_os.cache.at < now() - interval '3 seconds' returning key`;
         if (won.length) { const list = await ghl("/conversations/search", { locationId: LOC, limit: 20, sort: "desc", sortBy: "last_message_date" }) as { conversations?: Row[] };
           const cv = (list.conversations ?? []).filter((c) => /CALL/i.test(s(c.lastMessageType)) && Date.now() - (Number(c.lastMessageDate) || 0) < 5 * 60000).slice(0, 4);
           if (cv.length) { await saveConvs(cv); const U = await users(); await Promise.all(cv.map((c) => readConv(s(c.id), false, U).catch(() => 0))); } } } catch (e) { console.log("call probe " + String(e).slice(0, 120)); }
