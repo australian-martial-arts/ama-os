@@ -296,7 +296,7 @@
   function snzOut(e) { var m = document.getElementById('txSnzM'); if (m && !m.contains(e.target)) snzShut(); }
   function snzMenu(btn) { if (!btn) return; snzShut(); var o = snzOpts(), m = document.createElement('div'), r = btn.getBoundingClientRect();
     m.id = 'txSnzM'; m.setAttribute('role', 'menu');
-    m.style.cssText = 'position:fixed;z-index:80;min-width:230px;background:var(--card,#fff);color:var(--ink,#222);border:1px solid var(--line,#ddd);border-radius:12px;box-shadow:0 10px 28px rgba(0,0,0,.18);padding:6px;font-size:14px';
+    m.style.cssText = 'position:fixed;z-index:80;min-width:230px;background:var(--panel,#fff);color:var(--ink,#222);border:1px solid var(--line,#ddd);border-radius:12px;box-shadow:0 10px 28px rgba(0,0,0,.18);padding:6px;font-size:14px';
     m.style.top = Math.min(r.bottom + 6, window.innerHeight - 330) + 'px'; m.style.left = Math.max(8, Math.min(r.right - 240, window.innerWidth - 248)) + 'px';
     var bs = 'display:flex;justify-content:space-between;gap:12px;width:100%;padding:9px 10px;border:0;border-radius:8px;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer';
     m.innerHTML = '<div style="padding:6px 10px 4px;font-weight:700">Snooze until…</div>' + o.map(function (x, i) { return '<button type="button" role="menuitem" data-sz="' + i + '" style="' + bs + '"><span>' + x[0] + '</span><span style="opacity:.6">' + esc(szWhen(x[1])) + '</span></button>'; }).join('') +

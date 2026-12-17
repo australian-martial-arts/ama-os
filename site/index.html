@@ -420,20 +420,20 @@
     .trial { display: grid; grid-template-columns: 90px 1fr auto; gap: 10px; align-items: center; padding: 12px 14px; border-bottom: 1px solid var(--line); }
     .trial .t { font-weight: 700; font-variant-numeric: tabular-nums; } .trial .w b { display: block; font-size: 16px; } .trial .w > span { display: block; color: var(--ink-2); font-size: 13px; margin-top: 1px; }
     .bkf label { display: block; margin: 12px 0 4px; font-weight: 700; font-size: 13px; } .bkf .g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } @media (max-width: 560px) { .bkf .g2 { grid-template-columns: 1fr; } }
-    .bkf input { width: 100%; box-sizing: border-box; padding: 12px; border: 1px solid var(--line-2); border-radius: 12px; font: inherit; background: var(--card, #fff); color: inherit; min-height: 46px; }
-    .bkf textarea { width: 100%; box-sizing: border-box; padding: 10px; border: 1px solid var(--line-2); border-radius: 12px; font: inherit; background: var(--card, #fff); color: inherit; margin: 0 0 10px; }
+    .bkf input { width: 100%; box-sizing: border-box; padding: 12px; border: 1px solid var(--line-2); border-radius: 12px; font: inherit; background: var(--panel, #fff); color: inherit; min-height: 46px; }
+    .bkf textarea { width: 100%; box-sizing: border-box; padding: 10px; border: 1px solid var(--line-2); border-radius: 12px; font: inherit; background: var(--panel, #fff); color: inherit; margin: 0 0 10px; }
     .bkf .bkh { margin: 22px 0 0; padding-top: 14px; border-top: 1px solid var(--line); font-size: 15px; } .bkf .bkh:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
-    .bkf .bkdays { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; scroll-snap-type: x proximity; } .bkf .bkday { flex: 0 0 auto; scroll-snap-align: start; display: flex; flex-direction: column; align-items: center; min-width: 64px; padding: 8px 6px; border: 1px solid var(--line-2); border-radius: 12px; background: var(--card, #fff); color: inherit; font: inherit; cursor: pointer; }
+    .bkf .bkdays { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; scroll-snap-type: x proximity; } .bkf .bkday { flex: 0 0 auto; scroll-snap-align: start; display: flex; flex-direction: column; align-items: center; min-width: 64px; padding: 8px 6px; border: 1px solid var(--line-2); border-radius: 12px; background: var(--panel, #fff); color: inherit; font: inherit; cursor: pointer; }
     .bkf .bkday span { font-size: 12px; opacity: .7; } .bkf .bkday b { font-size: 14px; } .bkf .bkday small { font-size: 11px; opacity: .6; } .bkf .bkday[aria-pressed="true"] { background: var(--chip-on); border-color: var(--chip-on); color: #111; }
     .bkf .bkpicks { margin-top: 10px; padding: 10px 12px; border: 1px dashed var(--line-2); border-radius: 12px; } .bkf .bkpicks ol { margin: 6px 0 4px 18px; padding: 0; } .bkf .bkpicks li { margin: 3px 0; }
     .bkfam { margin-top: 10px; padding: 12px; border: 1px solid var(--line-2); border-radius: 12px; } .bkfam-h { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
     .bkcnt { display: flex; gap: 14px; margin: 8px 0 2px; font-size: 13px; } .bkprog { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 8px; padding: 8px 10px; border-radius: 10px; background: var(--warn-bg); }
     .bkfam details { margin-top: 8px; font-size: 13px; } .bkfam summary { cursor: pointer; font-weight: 600; } .bktr { margin: 5px 0; } .bktag { display: inline-block; padding: 1px 8px; border-radius: 8px; font-size: 11px; font-weight: 700; color: #111; }
     .bkf .bkpick { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border: 1px solid var(--line-2); border-radius: 12px; }
-    .bkf select { width: 100%; padding: 12px; border: 1px solid var(--line-2); border-radius: 12px; font: inherit; background: var(--card, #fff); color: inherit; }
+    .bkf select { width: 100%; padding: 12px; border: 1px solid var(--line-2); border-radius: 12px; font: inherit; background: var(--panel, #fff); color: inherit; }
     .tright { display: flex; gap: 6px; align-items: center; justify-content: flex-end; flex-wrap: wrap; } .tchk { margin: 0; }
     .tform { padding: 12px 14px 14px; border-bottom: 1px solid var(--line); background: var(--bg-2, rgba(0,0,0,.03)); }
-    .tform .tnote { width: 100%; box-sizing: border-box; margin: 6px 0 10px; padding: 10px; border: 1px solid var(--line-2); border-radius: 10px; font: inherit; background: var(--card, #fff); color: inherit; }
+    .tform .tnote { width: 100%; box-sizing: border-box; margin: 6px 0 10px; padding: 10px; border: 1px solid var(--line-2); border-radius: 10px; font: inherit; background: var(--panel, #fff); color: inherit; }
     .tform .btn { width: auto; padding: 10px 18px; } .tform .tmsg { margin: 8px 0 0; }
     .st { font-size: 12px; font-weight: 800; border-radius: 999px; padding: 5px 11px; white-space: nowrap; border: 1px solid var(--line-2); color: var(--ink-2); }
     .st.en { background: var(--green); border-color: var(--green); color: #fff; } .st.rec { border-color: #c9a100; color: var(--gold-ink); } .st.abs { border-color: var(--err); color: var(--err); }
@@ -466,9 +466,9 @@
       .tpill { white-space: nowrap; }
     }
       /* 7 Dec 2026: the hub's fact-find form (hubscreens.js) in AMA OS's look */
-    .ffwrap .hb-label { font-weight: 700; margin: 10px 0 6px; } .ffwrap .hb-card { border: 1px solid var(--line, #dfe5e1); border-radius: 12px; background: var(--card, #fff); }
-    .ffwrap .hb-fl { display: block; margin: 8px 0; font-size: 13px; color: var(--muted, #5b6b62); } .ffwrap .hb-in { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; padding: 8px 10px; border: 1px solid var(--line, #cfd8d2); border-radius: 8px; font: inherit; font-size: 15px; color: inherit; background: var(--bg, #fff); }
-    .ffwrap .hb-note { font-size: 13px; color: var(--muted, #5b6b62); } .ffwrap .hb-nav { display: flex; gap: 8px; align-items: center; } .ffwrap .hb-save { background: var(--green, #1b7a3d); color: #fff; border: 0; border-radius: 999px; padding: 9px 18px; font: inherit; font-weight: 700; cursor: pointer; }
+    .ffwrap .hb-label { font-weight: 700; margin: 10px 0 6px; } .ffwrap .hb-card { border: 1px solid var(--line, #dfe5e1); border-radius: 12px; background: var(--panel, #fff); }
+    .ffwrap .hb-fl { display: block; margin: 8px 0; font-size: 13px; color: var(--ink-2, #5b6b62); } .ffwrap .hb-in { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; padding: 8px 10px; border: 1px solid var(--line, #cfd8d2); border-radius: 8px; font: inherit; font-size: 15px; color: inherit; background: var(--bg, #fff); }
+    .ffwrap .hb-note { font-size: 13px; color: var(--ink-2, #5b6b62); } .ffwrap .hb-nav { display: flex; gap: 8px; align-items: center; } .ffwrap .hb-save { background: var(--green, #1b7a3d); color: #fff; border: 0; border-radius: 999px; padding: 9px 18px; font: inherit; font-weight: 700; cursor: pointer; }
     .ffwrap .hb-ok { color: var(--green, #1b7a3d); font-weight: 600; } .ffwrap .hb-bad { color: #b3261e; font-weight: 600; } .ffwrap summary { margin: 2px 0; }
 /* 12 Dec 2026 (Tate): Matside inside AMA OS */
 .ms-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 0 0 8px; }
@@ -654,7 +654,7 @@
         <span class="brand">AMA <span>OS</span></span>
         <form id="findForm"><kbd class="fq-k" id="qsKbd">Ctrl K</kbd><input id="findQ" placeholder="Find a family or student" autocomplete="off" aria-label="Find a family or student" aria-controls="findDrop" aria-autocomplete="list"><div id="findDrop" class="fdrop" hidden role="listbox"></div></form>
         <span class="me" id="barName"></span>
-        <span class="bl-w" id="bellWrap" hidden><button type="button" class="hbtn bl-b" id="bellBtn" aria-label="What needs you" aria-haspopup="true" aria-expanded="false">&#128276;<em id="bellN" hidden></em></button><div class="bl-d" id="bellDrop" hidden role="menu"></div></span>
+        <span class="bl-w" id="bellWrap" hidden><button type="button" class="hbtn bl-b" id="bellBtn" aria-label="What needs you" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/></svg><em id="bellN" hidden></em></button><div class="bl-d" id="bellDrop" hidden role="menu"></div></span>
         <button type="button" class="hbtn" id="themeBtn">Dark</button>
       </header>
       <div id="migBar" hidden></div>
@@ -974,7 +974,7 @@
       var links = NAV_LINKS.filter(function (id) { return I[id] && roleSees(id) && (!q || I[id].l.toLowerCase().indexOf(q) > -1); });
       if (links.length) h += '<div class="sd-links">' + links.map(function (id) { return '<button type="button" data-id="' + id + '" title="' + esc(I[id].l) + ' (opens in a new tab)">' + esc(I[id].l.replace(/^Log into /, '').replace(/ \(Deputy\)$/, '')) + ' &#8599;</button>'; }).join('') + '</div>';
       if (q && h.indexOf('data-id=') < 0) h += '<p class="sd-none">No screen called \u201c' + esc(NAV.q) + '\u201d.</p>';
-      $('nav').innerHTML = h; if (window.AMAOS_BELL) try { window.AMAOS_BELL(); } catch (e) {} if (window.AMAOS_PBAR) try { window.AMAOS_PBAR(); } catch (e) {}
+      $('nav').innerHTML = h; if (window.AMAOS_BELL) try { window.AMAOS_BELL(); } catch (e) {} if (window.AMAOS_PBAR) try { window.AMAOS_PBAR(); } catch (e) {} if (window.AMAOS_TIDY) try { window.AMAOS_TIDY(); } catch (e) {}
     }
     /* 12 Dec 2026 (Tate): Matside inside AMA OS. The same Matside app, built into AMA OS at /matside/ (from the Matside repo), signed in
        with the AMA OS sign-in and reading the same tables, so the roster, timesheets, leave and swaps are the same in both. The
@@ -5270,13 +5270,29 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
     setInterval(function emailN() { if (!(DJ && I.email && I.email.can && I.email.can()) || document.visibilityState !== 'visible') return;
       api('amaos-dash', { act: 'email', op: 'counts' }).then(function (j) { if (j && j.ok) window.AMAOS_EMAILN(j.famUnread != null ? j.famUnread : j.waiting); }).catch(function () {}); }, 180000);
     setTimeout(function () { if (DJ && I.email && I.email.can && I.email.can()) api('amaos-dash', { act: 'email', op: 'counts' }).then(function (j) { if (j && j.ok) window.AMAOS_EMAILN(j.famUnread != null ? j.famUnread : j.waiting); }).catch(function () {}); }, 8000);
+    /* 17 Dec 2026 (Tate): design tidy-up. Small things that make every screen feel the same: one focus ring for keyboard
+       users, thumb-sized buttons on touch screens, numbers that line up, calmer motion for people who ask for it, the same
+       corners and spacing on cards and buttons. Mark and Tate first (preview, body.tidy), then everyone. */
+    var TIDY_ALL = false, TIDY_PREVIEW = ['mark', 'tate'];
+    function tidyOn() { if (!(TIDY_ALL || TIDY_PREVIEW.indexOf(ME.first) > -1) || $('tidyCss')) return; document.body.classList.add('tidy');
+      var st = document.createElement('style'); st.id = 'tidyCss'; st.textContent =
+        'body.tidy :focus-visible{outline:2px solid var(--green,#1B7A3D);outline-offset:2px}body.tidy :focus:not(:focus-visible){outline:none}' +
+        'body.tidy .box{border-radius:14px;box-shadow:0 1px 2px rgba(16,40,24,.04)}body.tidy .box > b:first-child{letter-spacing:-.01em}' +
+        'body.tidy .btn,body.tidy .chip,body.tidy .hbtn{border-radius:10px;transition:background-color .12s,border-color .12s,box-shadow .12s}body.tidy .btn:not(:disabled):hover{box-shadow:0 2px 8px rgba(0,0,0,.12)}' +
+        'body.tidy h2.sec{letter-spacing:-.015em;line-height:1.2}body.tidy .note{line-height:1.45}' +
+        'body.tidy em,body.tidy .bl-i b,body.tidy table td,body.tidy .tsum{font-variant-numeric:tabular-nums}' +
+        'body.tidy input,body.tidy select,body.tidy textarea{border-radius:10px}body.tidy ::placeholder{color:var(--ink-3);opacity:1}' +
+        '@media (pointer:coarse){body.tidy .btn,body.tidy .chip,body.tidy .hbtn,body.tidy .sd-i{min-height:44px}body.tidy .chip{display:inline-flex;align-items:center}}' +
+        '@media (prefers-reduced-motion:reduce){body.tidy *,body.tidy *::before,body.tidy *::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}';
+      document.head.appendChild(st); }
+    window.AMAOS_TIDY = tidyOn; setTimeout(tidyOn, 1500);
     /* 17 Dec 2026 (Tate): one bell for what needs you. Approvals, problem calls, missed calls, Team messages and the
        counts from the menu (holds, cancels, trials, email…) in one list. Mark and Tate first (preview), then everyone. */
     var BELL_ALL = false, BELL_PREVIEW = ['mark', 'tate'], BELL = { appr: null, calls: null, team: null, at: 0 };
     function bellOn() { return BELL_ALL || BELL_PREVIEW.indexOf(ME.first) > -1; }
     function bellCss() { if ($('bellCss')) return; var st = document.createElement('style'); st.id = 'bellCss'; st.textContent =
       '.bl-w{position:relative;display:inline-block}.bl-b{position:relative;font-size:16px;line-height:1}.bl-b em{position:absolute;top:-5px;right:-6px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#d93025;color:#fff;font:700 11px/18px system-ui,sans-serif;font-style:normal;text-align:center}' +
-      '.bl-d{position:absolute;right:0;top:calc(100% + 8px);width:320px;max-width:calc(100vw - 24px);background:var(--card,#fff);color:var(--ink,#222);border:1px solid var(--line,#ddd);border-radius:14px;box-shadow:0 12px 32px rgba(0,0,0,.18);z-index:60;overflow:hidden}' +
+      '.bl-d{position:absolute;right:0;top:calc(100% + 8px);width:320px;max-width:calc(100vw - 24px);background:var(--panel,#fff);color:var(--ink,#222);border:1px solid var(--line,#ddd);border-radius:14px;box-shadow:0 12px 32px rgba(0,0,0,.18);z-index:60;overflow:hidden}' +
       '.bl-d h4{margin:0;padding:12px 14px 8px;font-size:14px}.bl-d .bl-i{display:flex;align-items:center;gap:10px;width:100%;padding:11px 14px;border:0;border-top:1px solid var(--line,#eee);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}' +
       '.bl-d .bl-i:hover,.bl-d .bl-i:focus{background:rgba(127,127,127,.1);outline:none}.bl-i span{flex:1}.bl-i small{display:block;opacity:.65;font-size:12px}.bl-i b{min-width:26px;padding:2px 8px;border-radius:10px;background:#d93025;color:#fff;font-size:12px;text-align:center}.bl-i b.q{background:#8a8f98}' +
       '.bl-d .bl-none{padding:14px;margin:0;opacity:.7}.bl-d .bl-ft{padding:8px 14px;font-size:12px;opacity:.6;border-top:1px solid var(--line,#eee)}'; document.head.appendChild(st); }
@@ -5571,8 +5587,8 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
     function pbarOn() { return PBAR_ALL || PBAR_PREVIEW.indexOf(ME.first) > -1; }
     function pbarDraw() {
       if (!pbarOn()) return; var el = $('pbar');
-      if (!el) { var st = document.createElement('style'); st.textContent = '#pbar{display:none}@media (max-width:900px){body.pbar #pbar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:40;background:var(--card,#fff);border-top:1px solid var(--line,#ddd);padding:4px 4px calc(4px + env(safe-area-inset-bottom));box-shadow:0 -4px 16px rgba(0,0,0,.06)}' +
-          '#pbar button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:52px;padding:6px 2px;border:0;border-radius:12px;background:none;color:var(--mut,#667);font:600 11px/1.1 system-ui,sans-serif;cursor:pointer;position:relative;-webkit-tap-highlight-color:transparent}' +
+      if (!el) { var st = document.createElement('style'); st.textContent = '#pbar{display:none}@media (max-width:900px){body.pbar #pbar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:40;background:var(--panel,#fff);border-top:1px solid var(--line,#ddd);padding:4px 4px calc(4px + env(safe-area-inset-bottom));box-shadow:0 -4px 16px rgba(0,0,0,.06)}' +
+          '#pbar button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:52px;padding:6px 2px;border:0;border-radius:12px;background:none;color:var(--ink-3,#667);font:600 11px/1.1 system-ui,sans-serif;cursor:pointer;position:relative;-webkit-tap-highlight-color:transparent}' +
           '#pbar button svg{width:24px;height:24px}#pbar button[aria-current=true]{color:#1B7A3D;background:rgba(27,122,61,.09)}#pbar button:active{background:rgba(127,127,127,.15)}#pbar em{position:absolute;top:3px;left:calc(50% + 6px);min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:#d93025;color:#fff;font:700 10px/17px system-ui;font-style:normal}' +
           'body.pbar .main{padding-bottom:84px}body.pbar.fullapp .main{padding-bottom:0;height:calc(100dvh - 62px - env(safe-area-inset-bottom))}body.pbar .bar form{display:none}}';
         document.head.appendChild(st); el = document.createElement('nav'); el.id = 'pbar'; el.setAttribute('aria-label', 'Quick menu'); document.body.appendChild(el); document.body.classList.add('pbar');
