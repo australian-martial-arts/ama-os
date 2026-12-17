@@ -81,3 +81,9 @@ export function noClass<T extends C & { loc: string }>(all: T[], sc: string, cls
   return { ok: false, no_class: true, other_schools: other.map((x) => x.l), say: sc + " doesn't have " + what + ", but " + list(other.map((x) => x.l), "and") + (other.length > 1 ? " do." : " does.")
     + (fam ? " " + (m! >= 216 ? "Or, to train together with a child aged 6 or over, " : "Or, to train together with a parent, ") + sc + " has a Family Class." : "") + (other.length > 1 || fam ? " Which would suit?" : " Would that suit?") };
 }
+/** Does the name a caller gave match one on the booking? A letter or two misheard is allowed on longer names. */
+export function nameMatch(said: unknown, names: string[]): boolean {
+  const w = (x: unknown) => norm(str(x).normalize("NFD").replace(/[\u0300-\u036f]/g, "")).split(" ").filter((y) => y.length > 1);
+  const dist = (a: string, b: string) => { let p = Array.from({ length: b.length + 1 }, (_, i) => i); for (let i = 1; i <= a.length; i++) { const q = [i]; for (let j = 1; j <= b.length; j++) q[j] = Math.min(p[j] + 1, q[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); p = q; } return p[b.length]; };
+  const have = names.flatMap(w); return w(said).some((a) => have.some((b) => a === b || (Math.min(a.length, b.length) >= 4 && dist(a, b) <= (Math.min(a.length, b.length) >= 7 ? 2 : 1))));
+}

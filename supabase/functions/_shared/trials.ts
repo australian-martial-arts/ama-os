@@ -107,7 +107,7 @@ export async function trialInfo(b: Row, tab: Tab) {
 // ---------------- Confirm and fact find (hub hubTrialFfRaw_), written by AMA OS. Sends no message. ----------------
 const DOB1 = "UUs0AXBey0dweoqtL6bq";
 import { key as secretKey } from "./keys.ts";
-async function ghlSend(method: string, path: string, body: unknown) {
+export async function ghlSend(method: string, path: string, body: unknown) {
   const r = await fetch("https://services.leadconnectorhq.com" + path, { method, signal: AbortSignal.timeout(15000), headers: { Authorization: "Bearer " + (await secretKey("GHL_TOKEN")), Version: "2021-07-28", Accept: "application/json", "content-type": "application/json" }, body: JSON.stringify(body) });
   return { code: r.status, body: await r.text() };
 }

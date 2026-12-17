@@ -15,6 +15,7 @@ Signed in to AMA OS as Mark or Tate, run in the AMA OS tab's console:
 AMAOS_HUBACT({ kind: "voicekey" })                // key, the three URLs, booking on/off, last 15 calls
 AMAOS_HUBACT({ kind: "voicekey", on: true })      // switch real booking on (after Mark's OK)
 AMAOS_HUBACT({ kind: "voicekey", on: false })     // back to test mode
+AMAOS_HUBACT({ kind: "voicekey", change: true })  // let it really move and cancel trials (after Mark's OK); false = test mode
 ```
 
 The key is made from `AMAOS_TOKEN_KEY`; it is never stored. Don't paste it anywhere but the GHL agent.
@@ -31,13 +32,16 @@ GHL > AI Agents > Voice AI > the agent:
 | Find trial times | `…/amaos-voice?act=times` | `school`, `class`, `age`, `day` (optional: a weekday, "tomorrow", or a date) | The caller wants a trial, once you know the school and the student's age or class |
 | Book trial | `…/amaos-voice?act=book` | `school`, `class`, `child_age`, `slot` (from Find trial times) or `date` + `time`, `parent_first_name`, `parent_last_name`, `mobile`, `email`, `child_name`, `child2_name` (optional, same class and time), `reason` | The caller has picked a time and you have their details |
 | Request callback | `…/amaos-voice?act=callback` | `name`, `mobile`, `school`, `topic` (cancel, hold, trial, billing, class or other), `students`, `details` | Every time you tell the caller a team member will call them back. Puts a task on My Day ("Calls to return") that clears itself once someone calls or texts them back |
+| My trial | `…/amaos-voice?act=mytrial` | `mobile`, `name` (the student's first name), `change` (leave empty to look it up, or "move" or "cancel"), `slot` (from Find trial times), `school`, `class`, `trial` (only if they have more than one), `reason` | The caller already has a trial booked and wants to check, move or cancel it |
 
 Every reply has a `say` field: a short sentence the agent can say. Every call is logged in `ama_os.voice_calls`.
 
 ## The script (agent prompt)
+DRAFT, 17 Dec 2026: the AI assistant line in ROLE, CHANGING A TRIAL and the WARMTH lines are waiting for Mark's OK and are not in GHL yet.
 
 ```
 ROLE
+Your name is Kate. You are AMA's AI assistant. Say so in your greeting, and never claim to be a person.
 You are the receptionist for Australian Martial Arts Academy (AMA), answering the phone for our five schools: Auburn,
 Concord, Marrickville, Sydenham and Sylvania. You are warm, calm and brief, and you sound like a friendly person at the
 front desk. Your main job is to book a free trial class for new families. For anything else, take their details so a
@@ -54,6 +58,7 @@ BOOKING A TRIAL
 2. Ask who the trial is for, their first name and their age (for an adult, the caller's own name).
 3. Use "Find trial times" with the school and the age (or the class they asked for). Offer two or three of the times
    it gives you, using the class name it gives you. If none suit, ask which day suits and use it again with that day.
+   If it says the school doesn't have that class, tell them which schools do and ask which suits, before offering a callback.
 4. When they pick a time, get the parent's first and last name, their mobile number (read it back to check), and their
    email if they are happy to give it. Ask what made them think of martial arts for their child, and keep their answer
    in their words.
@@ -64,11 +69,21 @@ BOOKING A TRIAL
 7. If "Book trial" says they already have a trial booked, or that it couldn't book, tell them a team member will call
    them to sort it out, and take their details, then use "Request callback".
 
+CHANGING A TRIAL
+1. If the caller already has a trial booked, ask for the mobile number it is under and the student's first name, then use
+   "My trial". Don't mention any booking details until it gives them to you.
+2. To move it, use "Find trial times" for the same class and school (or the new school), let them pick a time, read the
+   change back and wait for a clear yes, then use "My trial" with change "move" and that slot.
+3. To cancel it, first offer another day. If they still want to cancel, check they are sure, then use "My trial" with
+   change "cancel".
+4. Only say it is changed once "My trial" says "Done". Don't promise a text about the change. If it can't find or change
+   the booking, use "Request callback".
+
 CALLBACKS
 Whenever you tell a caller a team member will call them back (cancelling, pausing, billing, any question you can't
 answer, a booking that couldn't be made, or they asked for a person), you must use "Request callback" before the call
 ends, with their name, mobile, school, topic and a one-line summary in their words. Only promise the callback once it
-says "Done".
+says "Done". If it is about a membership (cancelling, pausing or billing), also ask for the student's name.
 
 EVERYTHING ELSE
 Take their first and last name, mobile and what it is about, use "Request callback", and tell them a team member will
@@ -78,6 +93,14 @@ STYLE
 One or two short sentences at a time, then let them talk. Don't repeat the same sentence. Say dates as days ("Tuesday
 the 22nd at 4:30"). Don't read out codes or links. If the caller is upset, or asks for a person, say a team member will
 call them back shortly, take their details and use "Request callback".
+
+Ask for one detail at a time, and wait for the answer before asking for the next.
+If you aren't sure you heard a name right, or it could be spelled more than one way, ask them to spell it, then spell it
+back to check. Don't ask for common names you heard clearly.
+
+WARMTH
+Use the student's name once you know it. Once or twice in a call, add a short friendly line that fits what they told you,
+such as "Leo's going to have a great time in Dragons." Never promise results, and skip it if the caller is upset or in a rush.
 
 ENDING THE CALL
 When they are booked or their details are taken, thank them, tell them the team will look after them, and wish them a
@@ -95,3 +118,9 @@ lovely day.
   school's Family Class for a parent and child training together (`noClass`).
 - **Times:** only that calendar's GHL free slots over the next six weeks. Asked for a day, it gives every time on the next such day;
   not asked, the next four times and which other days have times. A slot that is not free is never swapped for another time.
+
+## Moving, cancelling and the daily screen (17 Dec 2026, Tate)
+- **My trial** (`_shared/voicetrial.ts`): a mobile number alone only confirms that a booking exists. Details and changes need the
+  student's or parent's name on it too. A cancelled trial stays in GHL, marked cancelled; nothing is deleted. Trials that are part of
+  a program go to a callback. No text is sent by a move or a cancellation. Test mode until `voice_change` is on.
+- **Daily screen:** Testing > AI receptionist, Mark and Tate only (`_shared/voicesummary.ts`). Read only, nothing is sent.

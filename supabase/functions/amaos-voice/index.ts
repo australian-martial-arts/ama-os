@@ -8,7 +8,8 @@
 // This function sends nothing itself. A real booking gets AMA OS's usual trial texts (trialmsg), as a staff booking does.
 import { sql } from "../_shared/amaos.ts";
 import { AU } from "../_shared/au.ts";
-import { receptionistCalendars, slotsFor, trialBook, whyOptions } from "../_shared/trials.ts";
+import { receptionistCalendars, slotsFor, trialBook, whyOptions, trialMove } from "../_shared/trials.ts";
+import { cancelTrial, comingTrials, named } from "../_shared/voicetrial.ts";
 import { voiceKey } from "../_shared/voicekey.ts";
 import { fits, goodPhone, mainClass, months, noClass, pick } from "../_shared/voicepick.ts";
 
@@ -124,6 +125,42 @@ async function callback(b: Row) {
   return { ok: true, saved: true, say: "Done. A team member will call " + name.split(" ")[0] + " back on " + mobile + "." };
 }
 
+/** 17 Dec 2026 (Tate): find, move or cancel the caller's own trial. No text is sent for a move or a cancellation, so the agent must not promise one. */
+async function mytrial(b: Row) {
+  const mobile = s(b.mobile || b.phone), what = s(b.change || b.op).toLowerCase(), name = s(b.name);
+  if (!goodPhone(mobile)) return { ok: false, say: "What's the mobile number the trial is booked under?" };
+  const all = await comingTrials(mobile);
+  if (!all.length) return { ok: true, found: false, say: "I can't see a trial coming up under that number. It may be under a different number, or a team member can call to check." };
+  if (!name) return { ok: true, found: true, need_name: true, say: "I can see a booking under that number. What's the student's first name?" };
+  const mine = named(all, name);
+  if (!mine.length) return { ok: false, need_name: true, say: "That name doesn't match the booking under that number. Could you spell the student's first name? Otherwise a team member will call." };
+  const tell = (t: typeof mine[0]) => (t.student || "the") + (t.student ? "'s " : " ") + t.cls.replace(/\s*\([^)]*\)/g, "") + " trial at " + t.loc + " on " + tlabel(t.iso);
+  const list = mine.map((t) => ({ trial: t.id, student: t.student, class: t.cls, school: t.loc, when: tlabel(t.iso) }));
+  if (!/move|change|resched|cancel/.test(what)) return { ok: true, found: true, parent_first_name: mine[0].parent, trials: list, say: "I can see " + sayList(mine.slice(0, 3).map(tell)).replace(/ or ([^,]*)$/, " and $1") + "." };
+  const t = s(b.trial) ? mine.find((x) => x.id === s(b.trial)) : mine.length === 1 ? mine[0] : undefined;
+  if (!t) return { ok: false, trials: list, say: "Which one: " + sayList(mine.slice(0, 4).map(tell)) + "?" };
+  if (t.multi) return { ok: false, say: "That one is part of a trial program, so a team member will call to change it." };
+  const on = (await sql`select value from ama_os.settings where key = 'voice_change'`)[0]?.value === "on", was = tlabel(t.iso);
+  const plan = { kids: t.student, parent: t.parent, school: t.loc, class: t.cls, when: was };
+  const clear = () => sql`delete from ama_os.cache where key like 'ghl_trial_events%'`.catch(() => {});
+  if (/cancel/.test(what)) {
+    if (!on) return { ok: true, test: true, ...plan, say: "Test mode, nothing was changed. It would cancel " + tell(t) + "." };
+    const r = await cancelTrial(t, was, s(b.reason).slice(0, 300)); if (!r.ok) return { ok: false, error: s((r as Row).error), say: "I couldn't cancel it just now. A team member will call to sort it out." };
+    await clear(); return { ok: true, cancelled: true, ...plan, say: "Done. " + tell(t).replace(/^the /, "The ") + " is cancelled." };
+  }
+  const sc = school(b.school) || t.loc, cals = await receptionistCalendars(), here = cals.filter((c) => c.loc === sc);
+  const cal = here.find((c) => norm(c.cls) === norm(s(b.class) || t.cls)) ?? pick(here, s(b.class) || t.cls, "");
+  if (!cal) return { ...noClass(cals, sc, s(b.class) || t.cls, ""), school: sc };
+  const free = (await freeTimes(cal, "")).filter((x) => !(sc === t.loc && new Date(x.iso).getTime() === new Date(t.iso).getTime()));
+  if (!s(b.slot) && !s(b.time)) return { ok: false, need_time: true, school: sc, class: cal.cls, say: "Which day would suit instead? Use Find trial times for " + cal.cls + " at " + sc + ", then move it to the time they pick." };
+  const hit = matchTime(free, b); if (!hit) return { ok: false, say: "That time isn't free for " + cal.cls + " at " + sc + ". The next free times are " + sayList(free.slice(0, 3).map((x) => x.when)) + "." };
+  const to = { ...plan, school: sc, class: cal.cls, when: hit.when, was };
+  if (!on) return { ok: true, test: true, ...to, say: "Test mode, nothing was changed. It would move " + tell(t) + " to " + hit.when + " at " + sc + "." };
+  const r = await trialMove({ name: WHO }, { eventId: t.id, calendarId: hit.cal, slot: hit.iso, was }, async (tab, kc, id, f) => { await sql`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values (${tab}, ${id}, ${kc}, 'set', ${sql.json(f as never)}, ${WHO})`; }) as Row;
+  if (!r.ok) return { ok: false, error: s(r.error), say: "I couldn't move it just now. A team member will call to sort it out." };
+  await clear(); return { ok: true, moved: true, ...to, say: "Done. " + (t.student || "The trial") + " is now in " + cal.cls.replace(/\s*\([^)]*\)/g, "") + " at " + sc + " on " + hit.when + "." };
+}
+
 Deno.serve(async (req) => {
   if (req.method !== "POST" && req.method !== "GET") return json({ ok: false }, 405);
   const url = new URL(req.url);
@@ -135,8 +172,8 @@ Deno.serve(async (req) => {
   const act = s(url.searchParams.get("act") ?? b.act).toLowerCase();
   let out: Row;
   try {
-    out = act === "classes" ? await classes(b) : act === "times" ? await times(b) : act === "book" ? await book(b) : act === "callback" ? await callback(b)
-      : { ok: false, say: "Unknown action (classes, times, book or callback)." };
+    out = act === "classes" ? await classes(b) : act === "times" ? await times(b) : act === "book" ? await book(b) : act === "callback" ? await callback(b) : act === "mytrial" ? await mytrial(b)
+      : { ok: false, say: "Unknown action (classes, times, book, mytrial or callback)." };
   } catch (e) { console.log("amaos-voice " + act + ": " + String((e as Error)?.message ?? e)); out = { ok: false, say: "Something went wrong on our side. A team member will call back." }; }
   const keep = { ...b }; delete keep.key;
   try { await sql`insert into ama_os.voice_calls (act, input, result, booked) values (${act}, ${sql.json(keep as never)}, ${sql.json(out as never)}, ${!!out.booked})`; } catch (e) { console.log("voice_calls: " + e); }
