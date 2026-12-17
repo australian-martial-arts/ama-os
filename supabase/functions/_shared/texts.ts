@@ -87,7 +87,8 @@ async function readConv(id: string, full: boolean, U: Record<string, string>, un
       social = coalesce((select string_agg(distinct c.channel, ',' order by c.channel) from ama_os.sms_messages c where c.conv_id = ${id} and c.channel <> 'sms'), ''),
       fb_in_at = (select max(c.at) from ama_os.sms_messages c where c.conv_id = ${id} and c.channel = 'fb' and c.dir = 'in'),
       ig_in_at = (select max(c.at) from ama_os.sms_messages c where c.conv_id = ${id} and c.channel = 'ig' and c.dir = 'in'),
-      status = case when x.dir = 'in' and t.status = 'done' and x.at > coalesce(t.done_at, 'epoch') then 'open' else t.status end
+      status = case when x.dir = 'in' and t.status in ('done', 'snoozed') and x.at > coalesce(t.done_at, 'epoch') then 'open' else t.status end,
+      snooze_until = case when x.dir = 'in' and t.status = 'snoozed' and x.at > coalesce(t.done_at, 'epoch') then null else t.snooze_until end
     from (select (select count(*)::int from ama_os.sms_messages where conv_id = ${id}) n, m.at, m.dir, m.body, m.auto, m.channel from ama_os.sms_messages m where m.conv_id = ${id} order by m.at desc limit 1) x
     where t.id = ${id}`;
   await sql`update ama_os.sms_threads set synced_at = coalesce(conv_at, now()), full_done = true where id = ${id} and synced_at is null`; // no texts (email-only or calls)
@@ -166,7 +167,7 @@ export async function textsQuick() {
 const STAFF = sql`(right(regexp_replace(phone, '\\D', '', 'g'), 9) in (select right(regexp_replace(coalesce(phone, ''), '\\D', '', 'g'), 9) from ama_os.staff where length(regexp_replace(coalesce(phone, ''), '\\D', '', 'g')) >= 9) or name ilike '%(staff)%')`;
 // unread in AMA OS: the family texted after anyone here last opened it (GHL's unread count until it is first opened here)
 const UNREAD = sql`(seen_at = 'epoch'::timestamptz or (last_in and case when seen_at is null then unread > 0 else seen_at < last_at end))`; // epoch = marked unread by hand
-const SEL = sql`id, contact_id, name, phone, n, last_at, last_in, left(last_body, 160) as last_body, last_auto, ${UNREAD} as unread, handler, status, done_by, done_at, social, last_channel, fb_in_at, ig_in_at`;
+const SEL = sql`id, contact_id, name, phone, n, last_at, last_in, left(last_body, 160) as last_body, last_auto, ${UNREAD} as unread, handler, status, done_by, done_at, snooze_until, snooze_by, social, last_channel, fb_in_at, ig_in_at`;
 /** The AMA family for a mobile (children, belts, school, what's open), as the Email side panel shows it. */
 async function familyByMobile(phone: string) {
   const d = s(phone).replace(/\D/g, ""); if (d.length < 9) return null; const m9 = d.slice(-9);
@@ -182,6 +183,9 @@ async function familyByMobile(phone: string) {
     students: ((f.students as Row[]) || []).slice(0, 6).map((x) => ({ name: s(x.name), belt: s(x.belt), program: s(x.program || x.pkg), school: s(x.school), last: s(x.last), trial: !!x.trial })),
     need: need.slice(0, 6), recent: ((f.events as Row[]) || []).slice(0, 5).map((x) => ({ when: s(x.when), area: s(x.area), text: s(x.text).slice(0, 160) })) };
 }
+// 17 Dec 2026: snoozed conversations whose time has come go back to Open (run from the minute tick).
+export async function snoozeWake() { const r = await sql`update ama_os.sms_threads set status = 'open', snooze_until = null, updated_at = now() where status = 'snoozed' and snooze_until is not null and snooze_until <= now() returning id`; return r.length; }
+
 export async function textsApi(me: { name: string; first: string }, b: Row) {
   const op = s(b.op || "list"), first = me.first.toLowerCase(), canSend = true, seeStaff = TEXT_PREVIEW.includes(first); // everyone who can open Texts can reply (Mark, 15 Dec 2026)
   if (op === "list") { // every box newest first (Quo, Front, Messages)
@@ -192,15 +196,16 @@ export async function textsApi(me: { name: string; first: string }, b: Row) {
       : box === "unread" ? sql`n > 0 and ${UNREAD}`
       : box === "mine" ? sql`n > 0 and status = 'open' and lower(split_part(handler, ' ', 1)) = ${first}`
       : box === "done" ? sql`n > 0 and status = 'done'`
+      : box === "snoozed" ? sql`n > 0 and status = 'snoozed'`
       : box === "staff" ? sql`n > 0 and ${STAFF}`
       : box === "fb" ? sql`n > 0 and social like '%fb%'`
       : box === "ig" ? sql`n > 0 and social like '%ig%'`
       : box === "all" ? sql`n > 0` : sql`n > 0 and status = 'open'`;
     const W2 = (box === "staff" || q) && seeStaff ? W : sql`${W} and not ${STAFF}`; // staff conversations (alerts to staff) have their own box
-    const rows = await sql`select ${SEL} from ama_os.sms_threads where ${W2} order by ${box === "done" && !q ? sql`done_at desc nulls last` : sql`last_at desc nulls last`} limit ${lim} offset ${off}`;
+    const rows = await sql`select ${SEL} from ama_os.sms_threads where ${W2} order by ${box === "done" && !q ? sql`done_at desc nulls last` : box === "snoozed" && !q ? sql`snooze_until asc nulls last` : sql`last_at desc nulls last`} limit ${lim} offset ${off}`;
     const c = (await sql`select (case when ${seeStaff} then count(*) filter (where n > 0 and ${STAFF}) else 0 end)::int staff, count(*) filter (where n > 0 and status = 'open' and not ${STAFF})::int open, count(*) filter (where n > 0 and status = 'open' and last_in and not ${STAFF})::int waiting,
       count(*) filter (where n > 0 and status = 'open' and last_in and not ${UNREAD} and not ${STAFF})::int waiting_read, count(*) filter (where n > 0 and ${UNREAD} and not ${STAFF})::int unread,
-      count(*) filter (where n > 0 and status = 'open' and lower(split_part(handler, ' ', 1)) = ${first})::int mine, count(*) filter (where n > 0)::int total,
+      count(*) filter (where n > 0 and status = 'open' and lower(split_part(handler, ' ', 1)) = ${first})::int mine, count(*) filter (where n > 0)::int total, count(*) filter (where n > 0 and status = 'snoozed' and not ${STAFF})::int snoozed,
       count(*) filter (where n > 0 and status = 'open' and social like '%fb%' and not ${STAFF})::int fb, count(*) filter (where n > 0 and status = 'open' and social like '%ig%' and not ${STAFF})::int ig from ama_os.sms_threads`)[0];
     const sync = await lget("sms_sync"), hist = await lget("sms_hist");
     return { ok: true, rows, counts: c, canSend, sync: { ...(sync ?? {}), histDone: !!hist?.done, histConvs: hist?.n ?? 0 } };
@@ -238,7 +243,10 @@ export async function textsApi(me: { name: string; first: string }, b: Row) {
   if (op === "unread" || op === "read") { await sql`update ama_os.sms_threads set seen_at = ${op === "read" ? new Date() : new Date(0)}, seen_by = ${me.name} where id = ${id}`;
     return { ok: true };
   }
-  if (op === "done" || op === "undone") { await sql`update ama_os.sms_threads set status = ${op === "done" ? "done" : "open"}, done_by = ${op === "done" ? me.name : ""}, done_at = ${op === "done" ? new Date() : null}, updated_at = now() where id = ${id}`; return { ok: true }; }
+  if (op === "snooze") { // 17 Dec 2026: until a time (b.until, ISO) or until they reply (no until). The family texting back reopens it.
+    const u = s(b.until) ? new Date(s(b.until)) : null; if (u && (isNaN(+u) || +u < Date.now() + 60000 || +u > Date.now() + 60 * 864e5)) return { ok: false, error: "Pick a time in the next 60 days." };
+    await sql`update ama_os.sms_threads set status = 'snoozed', snooze_until = ${u}, snooze_by = ${me.name}, done_by = ${me.name}, done_at = now(), updated_at = now() where id = ${id}`; return { ok: true }; }
+  if (op === "done" || op === "undone") { await sql`update ama_os.sms_threads set status = ${op === "done" ? "done" : "open"}, snooze_until = null, done_by = ${op === "done" ? me.name : ""}, done_at = ${op === "done" ? new Date() : null}, updated_at = now() where id = ${id}`; return { ok: true }; }
   if (op === "take" || op === "drop") { await sql`update ama_os.sms_threads set handler = ${op === "take" ? me.name : ""}, handler_at = now(), updated_at = now() where id = ${id}`; return { ok: true }; }
   if (op === "note") { const tx = s(b.text).trim(); if (!tx) return { ok: false, error: "Type a note." }; await sql`insert into ama_os.sms_notes (conv_id, by_name, text) values (${id}, ${me.name}, ${tx.slice(0, 2000)})`; return { ok: true }; }
   if (op === "refresh") { const U = await users(); const t = (await sql`select full_done from ama_os.sms_threads where id = ${id}`)[0]; await readConv(id, !t?.full_done, U); return { ok: true }; }

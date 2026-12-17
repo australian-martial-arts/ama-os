@@ -491,8 +491,9 @@ async function refresh(what: string, school: string) {
       const ca = import("../_shared/callai.ts").then((CA) => CA.callAiTick()).then((r) => { if (r.length) console.log("call ai: " + r.join(" | ").slice(0, 900)); }).catch((e) => console.log("callai " + String(e).slice(0, 200)));
       if (rt) rt.waitUntil(ca); }
     { const rt = (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime; // 17 Dec 2026 (Tate): nightly tidy of open texts (texttidy.ts), 1am to 5am Sydney
+      const sw = import("../_shared/texts.ts").then((T) => T.snoozeWake()).then((n) => { if (n) console.log("snooze: woke " + n); }).catch((e) => console.log("snooze " + String(e).slice(0, 200)));
       const tt = import("../_shared/texttidy.ts").then((TT) => TT.tidyTick()).then((r) => { if (r.length) console.log("text tidy: " + r.join(" | ")); }).catch((e) => console.log("texttidy " + String(e).slice(0, 200)));
-      if (rt) rt.waitUntil(tt); }
+      if (rt) { rt.waitUntil(tt); rt.waitUntil(sw); } }
     { const rt = (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime; // 14 Dec 2026: Family emails batches, checked every minute
       const fm = import("../_shared/fammail.ts").then((FM) => FM.fmTick(200000)).then((r) => { if (r.length) console.log("family emails: " + r.join(" | ")); }).catch((e) => console.log("fammail " + String(e).slice(0, 200)));
       if (rt) rt.waitUntil(fm); }
