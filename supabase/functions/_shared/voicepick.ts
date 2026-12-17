@@ -123,3 +123,12 @@ export function offerProblem(o: { name: string; words: string; start: string; en
 }
 /** Running today, at this school (or any school when none is given). */
 export const offersOn = (list: Offer[], today: string, sc: string) => list.filter((o) => !o.off && o.start <= today && today <= o.end && (!sc || o.schools.includes(sc)));
+/** 17 Dec 2026 (Tate: "have Kate only call us if it needs us"): what a message from the AI receptionist needs. Judged by the topic she gives,
+ *  not the details ("away, hurt his knee" is an absence). note = nothing to do; open = call them back; urgent goes to the top of My Day. */
+export function callTopic(topic: unknown): { topic: string; status: "open" | "note" } {
+  const t = str(topic).toLowerCase(), open = (x: string) => ({ topic: x, status: "open" as const });
+  if (/absen|away from class|missing class|not coming/.test(t)) return { topic: "absence", status: "note" };
+  if (/urgent|complain|injur|upset|angry|unsafe|safety|emergency|refund|legal/.test(t)) return open("urgent");
+  if (/cancel/.test(t)) return open("cancel"); if (/hold|pause|freeze/.test(t)) return open("hold"); if (/camp|night|event/.test(t)) return open("event");
+  if (/trial|book/.test(t)) return open("trial"); if (/bill|pay|fee|price|cost/.test(t)) return open("billing"); if (/class|time/.test(t)) return open("class"); return open("other");
+}

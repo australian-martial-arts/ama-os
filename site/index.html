@@ -2104,6 +2104,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
       var tr = function (x) { return [x.time, x.kids, x.cls, x.school, x.when, x.parent && 'Parent: ' + x.parent]; };
       var b = box('Trials booked', j.booked.map(tr)) + box('Trials moved', j.moved.map(tr)) + box('Trials cancelled', j.cancelled.map(tr)) +
         box('Callbacks', j.callbacks.map(function (c) { return [c.time, c.name, c.mobile, c.school, c.topic, c.students, c.details, c.status === 'open' ? 'Waiting' : 'Done' + (c.done_how ? ': ' + c.done_how : '')]; })) +
+        box('Absences (nobody needs to call)', (j.absences || []).map(function (c) { return [c.time, c.students || c.name, c.school, c.details, c.name, c.mobile]; })) +
         box('Wanted a class that school doesn\u2019t run', j.noClass.map(function (x) { return [x.time, x.school, x.cls, x.age && 'Age ' + x.age]; })) +
         box('Booking tries that didn\u2019t go through', j.notBooked.map(function (x) { return [x.time, x.who, x.school, x.why]; }));
       h += '<div id="voiOff"></div><div id="voiMiss"></div>'; setTimeout(function () { loadVoiOff(); loadVoiMiss(); }, 0);
