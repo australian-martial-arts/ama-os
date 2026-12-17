@@ -180,3 +180,11 @@ full they are and can't take payment, so a booking is a callback. Sales calls ar
 "Request callback" with the topic `event link` texts the booking page for a camp or Parents' Night Out (`sendLink` in `_shared/voiceevents.ts`), once per
 event, mobile and day, through `deliver()`. Automation `voice_links`, **off until Mark OKs the exact text** shown on Testing > AI receptionist. The page is
 checked before it is sent. Off, unclear or failed: it becomes a normal callback.
+"Find classes" also returns `camp` (`campForCallers` in `_shared/wave3.ts`): the open days, full days and weekday themes, from the same settings as the camp
+screen. Camp and Parents' Night Out are only at Marrickville (Tate, 17 Dec). She asks which days they want before texting the link.
+
+## Camp links with the days picked (17 Dec 2026, Tate)
+The camp page reads `?days=2026-12-21,2027-01-05` and opens with those days chosen for the first child; full, closed and past days are left out and named.
+"Request callback" has a `days` field; `pickDays` reads the dates and only open days go on the link. Setting `voice_link_days`, **off until Mark OKs the longer
+link** (button on Testing > AI receptionist). Off: the plain link is sent. `site/camp/summer-2027.js` was patched by hand with this change only, because the
+.html has other changes that are not live yet (in-app view); `build-camp.py` will include both.
