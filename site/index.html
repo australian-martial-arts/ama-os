@@ -5402,10 +5402,14 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
         document.head.appendChild(st); }
       function show(c) {
         css(); var box = document.getElementById('clBox'); if (!box) { box = document.createElement('div'); box.id = 'clBox'; document.body.appendChild(box); }
-        if (box.querySelector('[data-cl="' + c.id + '"]')) return;
         var live = /ringing|in-progress|initiated|queued/.test(c.status || '') && !c.duration && Date.now() - new Date(c.at).getTime() < 5 * 60000, miss = !live && (!c.duration || /no-answer|missed|busy|cancel|voicemail|fail/.test(c.status || '')), out = c.dir === 'out'; // 17 Dec 2026 (Tate): outbound calls too
         if (out) miss = false;
-        var d = document.createElement('div'); d.className = 'cl-c' + (miss ? ' miss' : ''); d.dataset.cl = c.id;
+        // 18 Dec 2026 (Tate: "should go away if the call is done"): the card follows the call. An outgoing call's card goes when it ends;
+        // an incoming one turns into "Just called" or "Missed call".
+        var st = live ? 'live' : miss ? 'miss' : 'done', old = box.querySelector('[data-cl="' + c.id + '"]');
+        if (old) { if (old.dataset.st === st) return; old.remove(); if (out) { seen[c.id] = Date.now(); try { localStorage.setItem('amaosCallSeen', JSON.stringify(seen)); } catch (e) {} return; } }
+        else if (out && !live && Date.now() - new Date(c.at).getTime() > 60000) return; // an outgoing call that has already ended: nothing to show
+        var d = document.createElement('div'); d.className = 'cl-c' + (miss ? ' miss' : ''); d.dataset.cl = c.id; d.dataset.st = st; d.dataset.at = c.at;
         d.innerHTML = '<button type="button" class="cl-x" aria-label="Dismiss">&times;</button><div class="h">' + (out ? (live ? 'Calling out now' : c.duration ? 'Just called out' : 'Called out, no answer') : live ? 'Calling now' : miss ? 'Missed call' : 'Just called') + '</div>' +
           '<div class="n">' + esc2(c.name || ph(c.phone) || (out ? 'Unknown number' : 'Unknown caller')) + '</div><div class="p">' + esc2(ph(c.phone)) + '</div><div class="b">' +
           (c.fam_key && String(c.fam_key).length === 9 ? '<button type="button" class="pri" data-a="fam">Family card</button>' : '') +
@@ -5425,7 +5429,9 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
         if (document.hidden || off || !who() || tick.busy) return; tick.busy = true; setTimeout(function () { tick.busy = false; }, 10000); // one check at a time
         window.AMAOS_API({ act: 'texts' }, { op: 'callnow' }).then(function (j) { tick.busy = false; if (!j || !j.ok) { if (j && /switched on|Texts/i.test(String(j.error || ''))) off = true; return; }
           var now = Date.now(); Object.keys(seen).forEach(function (k) { if (now - seen[k] > 864e5) delete seen[k]; });
-          (j.rows || []).forEach(function (c) { if (!seen[c.id]) show(c); }); }, function () { tick.busy = false; });
+          var ids = {}; (j.rows || []).forEach(function (c) { ids[c.id] = 1; if (!seen[c.id]) show(c); });
+          var box = document.getElementById('clBox'); if (box) Array.prototype.forEach.call(box.querySelectorAll('[data-st="live"]'), function (d) { // a "now" card whose call has dropped off the list, or is over 5 minutes old
+            if (!ids[d.dataset.cl] || now - new Date(d.dataset.at).getTime() > 5 * 60000) d.remove(); }); }, function () { tick.busy = false; });
       }
       setInterval(tick, 3000); setTimeout(tick, 1500); document.addEventListener('visibilitychange', function () { if (!document.hidden) tick(); }); window.addEventListener('focus', tick); // 17 Dec 2026 (Tate): every 3 seconds (was 5)
     })();
