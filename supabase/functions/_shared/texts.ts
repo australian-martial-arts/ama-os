@@ -230,7 +230,7 @@ export async function textsApi(me: { name: string; first: string }, b: Row) {
     const t = (await sql`select ${SEL}, ${STAFF} as is_staff from ama_os.sms_threads where id = ${id}`)[0]; if (!t || (t.is_staff && !seeStaff)) return { ok: false, error: "Not found." };
     const msgs = await sql`select id, dir, body, at, status, auto, by_name, source, files, channel from ama_os.sms_messages where conv_id = ${id} order by at desc limit ${Math.min(2000, Number(b.limit) || 300)}`;
     const notes = await sql`select id, by_name, at, text from ama_os.sms_notes where conv_id = ${id} order by at`;
-    const calls = await sql`select c.id, c.dir, c.status, c.duration, c.at, c.by_name, a.summary as ai_summary, a.problem as ai_problem, a.kind as ai_kind, a.severity as ai_sev, a.why as ai_why, a.status as ai_status, a.transcript as ai_tr from ama_os.calls c left join ama_os.call_ai a on a.call_id = c.id where c.conv_id = ${id} order by c.at desc limit 200`; // 17 Dec 2026: with the AI summary and transcript
+    const calls = await sql`select c.id, c.dir, c.status, c.duration, c.at, c.by_name, a.summary as ai_summary, a.problem as ai_problem, a.kind as ai_kind, a.severity as ai_sev, a.why as ai_why, a.status as ai_status, a.transcript as ai_tr, a.staff_name as ai_staff, a.caller_name as ai_caller from ama_os.calls c left join ama_os.call_ai a on a.call_id = c.id where c.conv_id = ${id} order by c.at desc limit 200`; // 17 Dec 2026: with the AI summary and transcript
     if (!b.peek) await sql`update ama_os.sms_threads set seen_at = now(), seen_by = ${me.name} where id = ${id}`; // opened = read (arrow keys only peek)
     return { ok: true, thread: { ...t, unread: b.peek ? t.unread : false }, msgs: msgs.reverse(), notes, calls: calls.reverse(), canSend };
   }
