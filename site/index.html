@@ -5375,6 +5375,15 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
     /* 17 Dec 2026 (Tate: "add the control k feature from ada hub"): Ctrl+K (Cmd+K on a Mac) opens a quick search from anywhere:
        families (the same fast search as the top bar), the screens this person can open, and a few quick actions. Arrow keys move,
        Enter opens, Esc closes. On Team, Ctrl+K stays Team's own "jump to a conversation". */
+    /* 17 Dec 2026 (Tate): a message at the bottom of the screen, with Undo when the thing can be taken back (10 seconds, like Gmail). */
+    function toast(msg, undo, ms) { var box = $('osSnack'); if (!box) { box = document.createElement('div'); box.id = 'osSnack'; box.setAttribute('role', 'status'); box.setAttribute('aria-live', 'polite');
+        box.style.cssText = 'position:fixed;left:16px;bottom:16px;z-index:9500;display:flex;flex-direction:column;gap:8px;max-width:calc(100vw - 32px)'; document.body.appendChild(box); }
+      var d = document.createElement('div'); d.style.cssText = 'display:flex;align-items:center;gap:14px;background:#202124;color:#fff;border-radius:10px;padding:11px 14px;font-size:14px;box-shadow:0 4px 14px rgba(0,0,0,.3)';
+      d.innerHTML = '<span></span>' + (undo ? '<button type="button" style="font:inherit;font-weight:700;color:#8ab4f8;background:none;border:0;cursor:pointer;padding:0">Undo</button>' : '') + '<button type="button" aria-label="Close" style="font:inherit;font-size:18px;line-height:1;color:#bbb;background:none;border:0;cursor:pointer;padding:0 0 0 4px">&times;</button>';
+      d.firstChild.textContent = msg; var bye = function () { clearTimeout(t); d.remove(); }, t = setTimeout(bye, ms || 10000);
+      var bs = d.querySelectorAll('button'); if (undo) bs[0].onclick = function () { bye(); try { undo(); } catch (e) {} }; bs[bs.length - 1].onclick = bye;
+      box.appendChild(d); return bye; }
+    window.AMAOS_TOAST = toast;
     var QS = { q: '', i: 0, items: [], fam: [], seq: 0, t: 0 };
     // quick actions: [label, screen, what to press there, words that also find it]
     var QS_ACTS = [['New hold request', 'holds', 'hfOpen', 'pause freeze'], ['New cancellation request', 'cancels', 'cxfOpen', 'cancel leave quit'], ['Book a trial', 'book', '', 'trial lead'],
@@ -5394,6 +5403,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
       '.qs .r .ic{width:30px;height:30px;border-radius:8px;background:var(--panel-2);display:grid;place-items:center;flex:none;font-weight:700;font-size:12px;color:#0B6A35}.qs .r.on .ic{background:#0B6A35;color:#fff}' +
       '.qs .r .s{font-size:12px;color:var(--ink-3)}.qs .r .g{flex:1;min-width:0}.qs .r .g div{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.qs .r b{font-weight:700;color:var(--ink)}' +
       '.qs .r .n{flex:none;font-size:12px;font-weight:700;color:#fff;background:#c0392b;border-radius:999px;padding:2px 8px}.qs .r .go{flex:none;font-size:12px;color:var(--ink-3);visibility:hidden}.qs .r.on .go{visibility:visible}' +
+      '.qs .r .fa{flex:none;font-size:15px;color:var(--ink-3);border:1px solid var(--line-2);border-radius:7px;padding:2px 8px}.qs .r .fa:hover,.qs .r.on .fa{color:#fff;background:#0B6A35;border-color:#0B6A35}' +
       '.qs .none{padding:14px;color:var(--ink-3)}.qs .foot{display:flex;gap:14px;border-top:1px solid var(--line);padding:8px 14px;font-size:12px;color:var(--ink-3)}.qs .foot kbd{font-weight:600;font-size:11px;line-height:1;font-family:inherit;border:1px solid var(--line-2);border-radius:4px;padding:2px 4px;margin-right:3px}' +
       '@media (max-width:640px){.qs{padding:8px}.qs .box{max-height:86vh}.qs .foot{display:none}}'; document.head.appendChild(st); }
     function qsScreens() { var out = [], N = (DJ && DJ.needs) || {};
@@ -5404,11 +5414,23 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
     function qsScore(label, extra) { var q = QS.q.toLowerCase().trim(), l = label.toLowerCase(), ws = qsWords(), hay = l + ' ' + (extra || '').toLowerCase();
       if (!ws.every(function (w) { return hay.indexOf(w) > -1; })) { var initials = l.split(/[^a-z0-9]+/).filter(Boolean).map(function (w) { return w[0]; }).join(''); return q.length >= 2 && initials.indexOf(q.replace(/\s/g, '')) === 0 ? 1 : 0; }
       return l.indexOf(q) === 0 ? 4 : (' ' + l).indexOf(' ' + ws[0]) > -1 ? 3 : 2; }
-    function qsItems() { var q = QS.q.trim(), out = [], ql = q.toLowerCase();
+    /* 17 Dec 2026 (Tate): actions on a family. On a family press the right arrow (or the arrow button) for what to do with them. */
+    function qsFamActs(f) { var nm = String(f.title || '').trim().split(/\s+/), kids = (f.kids || []).join(', '), out = [];
+      var A = function (t, s, run, ok) { if (ok !== false) out.push({ grp: f.title || 'Family', t: t, s: s, ic: '\u203a', run: run }); };
+      A('Open the family card', [f.mobile, kids].filter(Boolean).join(' \u00b7 '), function () { famPick(String(f.key)); });
+      A('Text them', f.mobile || '', function () { if (window.AMA_TEXTS_SEARCH) window.AMA_TEXTS_SEARCH(String(f.mobile || '').replace(/\D/g, '').slice(-9), true); navOpen('texts'); }, roleSees('texts') && !!f.mobile);
+      A('Email them', f.email || 'no email on file', function () { if (window.AMAOS_EMAIL_TO) window.AMAOS_EMAIL_TO(f.email, f.title || ''); }, roleSees('email') && !!f.email);
+      var form = function (scr, box, fn, pre) { navOpen(scr); var n = 0, t = setInterval(function () { if ($(box)) { clearInterval(t); fn(pre); var b = $(box); if (b) b.scrollIntoView({ block: 'start', behavior: 'smooth' }); } else if (++n > 50) clearInterval(t); }, 100); };
+      A('New hold request', 'the form filled in for them', function () { form('holds', 'hfBox', holdForm, { hfFirst: nm[0] || '', hfLast: nm.slice(1).join(' '), hfMobile: f.mobile || '', hfEmail: f.email || '', hfKids: kids, hfLoc: f.school || '' }); }, roleSees('holds'));
+      A('New cancellation request', 'the form filled in for them', function () { form('cancels', 'cxfBox', cxForm, { cxFirst: nm[0] || '', cxLast: nm.slice(1).join(' '), cxMobile: f.mobile || '', cxEmail: f.email || '', cxKids: kids, cxLoc: f.school || '' }); }, roleSees('cancels'));
+      A('Book a trial', 'for a brother or sister, with their details in', function () { if (window.AMAOS_BOOKFOR) window.AMAOS_BOOKFOR({ first: f.title || '', phone: f.mobile || '', email: f.email || '', loc: f.school || '' }); else navOpen('book'); }, roleSees('book'));
+      A('Copy their mobile', f.mobile || '', function () { try { navigator.clipboard.writeText(String(f.mobile || '').replace(/\s/g, '')); toast('Copied ' + f.mobile); } catch (e) {} }, !!f.mobile);
+      var ws = qsWords(); return ws.length ? out.filter(function (x) { var h = (x.t + ' ' + x.s).toLowerCase(); return ws.every(function (w) { return h.indexOf(w) > -1; }); }) : out; }
+    function qsItems() { var q = QS.q.trim(), out = [], ql = q.toLowerCase(); if (QS.famSel) return qsFamActs(QS.famSel);
       var acts = QS_ACTS.filter(function (a) { return roleSees(a[1]); });
       var act = function (a) { return { grp: 'Quick actions', t: a[0], ic: '+', act: a }; }, scr = function (x) { return { grp: 'Go to', t: x.l, s: x.g, ic: ini(x.l), nav: x.id, n: x.n }; };
       if (!q) { var rec = qsRecent().filter(function (r) { return r.k === 'fam' || (I[r.id] && roleSees(r.id)); });
-        rec.forEach(function (r) { out.push(r.k === 'fam' ? { grp: 'Recent', t: r.t, s: r.s || 'Family', ic: ini(r.t || '?') || '?', fam: r.id } : { grp: 'Recent', t: I[r.id].l, s: 'Screen', ic: ini(I[r.id].l), nav: r.id }); });
+        rec.forEach(function (r) { out.push(r.k === 'fam' ? { grp: 'Recent', t: r.t, s: r.s || 'Family', ic: ini(r.t || '?') || '?', fam: r.id, f: r.f || { key: r.id, title: r.t } } : { grp: 'Recent', t: I[r.id].l, s: 'Screen', ic: ini(I[r.id].l), nav: r.id }); });
         acts.slice(0, 5).forEach(function (a) { out.push(act(a)); });
         qsScreens().filter(function (x) { return x.n; }).sort(function (a, b) { return b.n - a.n; }).slice(0, 6).forEach(function (x) { var it = scr(x); it.grp = 'Waiting for you'; out.push(it); });
         return out; }
@@ -5422,9 +5444,10 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
         if (roleSees('email')) out.push({ grp: 'Search inside', t: 'Email with \u201c' + q + '\u201d', ic: '@', find: 'email' }); }
       return out; }
     function qsDraw() { var m = $('qs'); if (!m) return; QS.items = qsItems(); var sel = QS.items.filter(function (x) { return !x.wait; }); QS.i = Math.max(0, Math.min(QS.i, sel.length - 1));
-      var g = '', k = -1; m.querySelector('.res').innerHTML = QS.items.map(function (x) { var on = !x.wait && ++k === QS.i;
+      var inp0 = $('qsIn'); if (inp0) inp0.placeholder = QS.famSel ? 'What to do for ' + (QS.famSel.title || 'this family') + '\u2026 (\u2190 back)' : 'Search families, screens, texts and email\u2026';
+      var g = '', k = -1; m.querySelector('.res').innerHTML = (QS.famSel ? '<button type="button" class="r" data-qback><span class="ic">\u2190</span><span class="g"><div>Back to the search</div></span></button>' : '') + QS.items.map(function (x) { var on = !x.wait && ++k === QS.i;
         return (x.grp !== g ? '<div class="grp">' + esc(g = x.grp) + '</div>' : '') + '<button type="button" class="r' + (on ? ' on' : '') + '"' + (x.wait ? ' disabled' : ' data-qi="' + k + '"') + '><span class="ic">' + esc(x.ic) + '</span><span class="g"><div>' + qsHl(x.t) + '</div>' + (x.s ? '<div class="s">' + qsHl(x.s) + '</div>' : '') + '</span>' +
-          (x.n ? '<span class="n">' + x.n + '</span>' : '') + (x.wait ? '' : '<span class="go">Enter \u21b5</span>') + '</button>'; }).join('') ||
+          (x.n ? '<span class="n">' + x.n + '</span>' : '') + (x.fam ? '<span class="fa" data-qfa="' + k + '" title="What to do with this family (right arrow)">\u2192</span>' : x.wait ? '' : '<span class="go">Enter \u21b5</span>') + '</button>'; }).join('') ||
         '<p class="none">Nothing matches \u201c' + esc(QS.q) + '\u201d. Try a parent\u2019s or child\u2019s name, a mobile, or a screen.</p>';
       var on = m.querySelector('.r.on'); if (on) on.scrollIntoView({ block: 'nearest' }); }
     function qsFam() { var q = QS.q.trim(), n = ++QS.seq; clearTimeout(QS.t); if (q.length < 3) { QS.fam = []; QS.famQ = ''; return; }
@@ -5435,7 +5458,8 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
         '<input id="qsIn" placeholder="Search families, screens, texts and email\u2026" autocomplete="off" spellcheck="false" aria-label="Quick search"><kbd>Esc</kbd></div><div class="res"></div>' +
         '<div class="foot"><span><kbd>\u2191</kbd><kbd>\u2193</kbd>move</span><span><kbd>Enter</kbd>open</span><span><kbd>Esc</kbd>close</span><span style="margin-left:auto"><kbd>' + (mac ? '\u2318' : 'Ctrl') + '</kbd><kbd>K</kbd>from anywhere</span></div></div>';
       m.addEventListener('mousedown', function (e) { if (e.target === m) qsClose(); });
-      m.addEventListener('click', function (e) { var b = e.target.closest('[data-qi]'); if (b) qsRun(+b.dataset.qi); });
+      m.addEventListener('click', function (e) { if (e.target.closest('[data-qback]')) { qsFamMode(null); return; } var fa = e.target.closest('[data-qfa]'); if (fa) { e.stopPropagation(); qsFamMode(+fa.dataset.qfa); return; }
+        var b = e.target.closest('[data-qi]'); if (b) qsRun(+b.dataset.qi); });
       m.addEventListener('mousemove', function (e) { var b = e.target.closest('[data-qi]'); if (b && +b.dataset.qi !== QS.i) { QS.i = +b.dataset.qi; m.querySelectorAll('.r.on').forEach(function (x) { x.classList.remove('on'); }); b.classList.add('on'); } });
       document.body.appendChild(m); var inp = $('qsIn'); inp.value = QS.q; inp.focus(); if (QS.q) qsFam();
       inp.addEventListener('input', function () { QS.q = inp.value; QS.i = 0; qsFam(); qsDraw(); });
@@ -5443,11 +5467,19 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
         if (e.key === 'ArrowDown' || (e.key === 'Tab' && !e.shiftKey)) { e.preventDefault(); QS.i = (QS.i + 1) % Math.max(1, n); qsDraw(); }
         else if (e.key === 'ArrowUp' || (e.key === 'Tab' && e.shiftKey)) { e.preventDefault(); QS.i = (QS.i - 1 + n) % Math.max(1, n); qsDraw(); }
         else if (e.key === 'Enter') { e.preventDefault(); qsRun(QS.i); }
+        else if (e.key === 'ArrowRight' && !QS.famSel && inp.selectionStart === inp.value.length) { var cur = QS.items.filter(function (x) { return !x.wait; })[QS.i]; if (cur && cur.fam) { e.preventDefault(); qsFamMode(QS.i); } }
+        else if ((e.key === 'ArrowLeft' && QS.famSel && inp.selectionStart === 0) || (e.key === 'Backspace' && QS.famSel && !inp.value)) { e.preventDefault(); qsFamMode(null); }
+        else if (e.key === 'Escape' && QS.famSel) { e.preventDefault(); qsFamMode(null); }
         else if (e.key === 'Escape') { e.preventDefault(); if (inp.value) { inp.value = ''; QS.q = ''; QS.i = 0; qsFam(); qsDraw(); } else qsClose(); } });
       qsDraw(); }
-    function qsClose() { var m = $('qs'); if (m) m.remove(); }
-    function qsRun(i) { var x = QS.items.filter(function (y) { return !y.wait; })[i]; if (!x) return; qsClose(); document.body.classList.remove('menu');
-      if (x.fam) { qsRemember({ k: 'fam', id: String(x.fam), t: x.t, s: x.f ? [x.f.kids && x.f.kids.length ? x.f.kids.slice(0, 3).join(', ') : '', x.f.school].filter(Boolean).join(' \u00b7 ') : x.s }); if (x.f && x.f.key) { FAM.items = QS.fam.slice(); FAM.q = QS.q.trim(); } famPick(String(x.fam)); return; }
+    function qsClose() { var m = $('qs'); if (m) m.remove(); QS.famSel = null; }
+    function qsFamMode(i) { var inp = $('qsIn');
+      if (i == null) { QS.famSel = null; if (inp) inp.value = QS.saveQ || ''; QS.q = QS.saveQ || ''; QS.i = QS.saveI || 0; }
+      else { var x = QS.items.filter(function (y) { return !y.wait; })[i]; if (!x || !x.fam) return; QS.famSel = x.f || { key: x.fam, title: x.t }; QS.saveQ = QS.q; QS.saveI = i; QS.q = ''; QS.i = 0; if (inp) inp.value = ''; }
+      if (inp) inp.focus(); qsDraw(); }
+    function qsRun(i) { var x = QS.items.filter(function (y) { return !y.wait; })[i]; if (!x) return; var fs = QS.famSel; qsClose(); document.body.classList.remove('menu');
+      if (x.run) { if (fs) qsRemember({ k: 'fam', id: String(fs.key), t: fs.title, f: fs, s: [fs.kids && fs.kids.length ? fs.kids.slice(0, 3).join(', ') : '', fs.school].filter(Boolean).join(' \u00b7 ') }); x.run(); return; }
+      if (x.fam) { qsRemember({ k: 'fam', id: String(x.fam), t: x.t, f: x.f ? { key: x.f.key, title: x.f.title, mobile: x.f.mobile, email: x.f.email, kids: x.f.kids, school: x.f.school } : null, s: x.f ? [x.f.kids && x.f.kids.length ? x.f.kids.slice(0, 3).join(', ') : '', x.f.school].filter(Boolean).join(' \u00b7 ') : x.s }); if (x.f && x.f.key) { FAM.items = QS.fam.slice(); FAM.q = QS.q.trim(); } famPick(String(x.fam)); return; }
       if (x.all) { $('findQ').value = x.all; FAM.items = QS.fam.slice(); FAM.q = x.all; go('find'); famResults(); return; }
       if (x.hub) { $('findQ').value = x.hub; go('find'); $('findOut').innerHTML = '<p class="note">Searching the hub\u2026</p>'; famSearch(x.hub, function () { famResults(); }, true); return; }
       if (x.find === 'texts') { if (window.AMA_TEXTS_SEARCH) window.AMA_TEXTS_SEARCH(QS.q.trim()); navOpen('texts'); return; }
@@ -5960,7 +5992,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
   <script src="review.js" defer></script>
   <script src="smsfeat.js" defer></script>
   <script src="email.js?v=20261217c" defer></script>
-  <script src="texts.js?v=20261217f" defer></script>
+  <script src="texts.js?v=20261217g" defer></script>
   <script src="team.js?v=20261216b" defer></script>
   <script src="incidents.js?v=20261216c" defer></script>
   <script src="motion.js?v=20261212" defer></script><!-- 12 Dec 2026 (Tate): motion (Mark and Tate first: MOTION_ALL) -->

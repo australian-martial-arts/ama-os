@@ -1921,22 +1921,23 @@ Deno.serve(async (req) => {
       if (ql.length < 2 && qd.length < 6) return json({ ok: true, items: [] });
       const like = "%" + ql + "%", dl = "%" + qd.slice(-9) + "%", byNum = qd.length >= 6, byName = ql.replace(/[^a-z]/g, "").length >= 2;
       const rows = await sql`
-        select 'efc' as src, m->>'Student' as kid, m->>'Parent' as parent, m->>'Mobile' as mobile, m->>'School' as school
+        select 'efc' as src, m->>'Student' as kid, m->>'Parent' as parent, m->>'Mobile' as mobile, m->>'School' as school, m->>'Email' as email
         from ama_os.cache c cross join lateral jsonb_array_elements(c.data->'rows') m
         where c.key like 'efc_school_%' and ((${byNum} and regexp_replace(coalesce(m->>'Mobile', ''), '[^0-9]', '', 'g') like ${dl})
           or (${byName} and (lower(coalesce(m->>'Student', '')) like ${like} or lower(coalesce(m->>'Parent', '')) like ${like} or lower(coalesce(m->>'Email', '')) like ${like} or lower(coalesce(m->>'Reference', '')) like ${like})))
         union all
-        select 'trial', data->>'Child', data->>'Parent', data->>'Mobile', data->>'School' from ama_os.mirror
+        select 'trial', data->>'Child', data->>'Parent', data->>'Mobile', data->>'School', data->>'Email' from ama_os.mirror
         where source = 'Hub trial bookings' and ((${byNum} and regexp_replace(coalesce(data->>'Mobile', ''), '[^0-9]', '', 'g') like ${dl})
           or (${byName} and (lower(coalesce(data->>'Child', '')) like ${like} or lower(coalesce(data->>'Parent', '')) like ${like})))
         limit 300`;
-      const fams = new Map<string, { key: string; title: string; mobile: string; school: string; kids: string[]; srcs: string[]; rank: number }>();
+      const fams = new Map<string, { key: string; title: string; mobile: string; school: string; email: string; kids: string[]; srcs: string[]; rank: number }>();
       for (const r of rows) {
         const m9 = last9(r.mobile); if (m9.length !== 9) continue; // the family card is found by mobile
-        const f = fams.get(m9) ?? { key: "0" + m9, title: "", mobile: "0" + m9.replace(/^(\d{3})(\d{3})(\d{3})$/, "$1 $2 $3"), school: "", kids: [], srcs: [], rank: 9 };
+        const f = fams.get(m9) ?? { key: "0" + m9, title: "", mobile: "0" + m9.replace(/^(\d{3})(\d{3})(\d{3})$/, "$1 $2 $3"), school: "", email: "", kids: [], srcs: [], rank: 9 };
         const parent = String(r.parent ?? "").trim(), kid = String(r.kid ?? "").trim();
         if (!f.title || (r.src === "efc" && parent)) f.title = parent || f.title || kid;
         if (!f.school && r.school) f.school = String(r.school);
+        if (!f.email && /@/.test(String(r.email ?? ""))) f.email = String(r.email).trim(); // 17 Dec 2026: for "Email them" in the Ctrl+K search
         if (kid && !f.kids.some((k) => k.toLowerCase() === kid.toLowerCase())) f.kids.push(kid);
         const src = r.src === "efc" ? "efcparent" : "trial"; if (!f.srcs.includes(src)) f.srcs.push(src);
         const words = (parent + " " + kid).toLowerCase().split(/\s+/);

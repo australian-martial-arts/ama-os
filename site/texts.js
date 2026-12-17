@@ -292,6 +292,7 @@
     if ((S.box === 'calls' || S.box === 'problems') && !S.q) { counts(); if (S.box === 'problems' && !S.alert) loadAlert(); return loadCalls(more); }
     return API({ op: 'list', box: S.box, q: S.q, offset: more ? S.rows.length : 0, limit: 50 }).then(function (j) { S.busy = false; if (!j || !j.ok) { S.el.innerHTML = '<p class="note">' + esc((j && j.error) || 'Texts could not load.') + '</p>'; return; }
       S.rows = more ? S.rows.concat(j.rows || []) : (j.rows || []); S.more = (j.rows || []).length === 50; S.counts = j.counts || {}; S.sync = j.sync || {}; S.canSend = !!j.canSend; draw();
+      if (!more && S.autoOne) { S.autoOne = false; if (S.rows.length === 1) { S.cur = 0; openThread(S.rows[0].id); } }
       if (!more) S.rows.slice(0, 8).forEach(function (r) { prefetch(r.id); }); });
   }
   // 15 Dec 2026 (Tate: "why does it take so long to load the message"): a conversation opens at once from what's already here
@@ -324,8 +325,8 @@
   });
   var poll = null;
   window.AMA_TEXTS_OPEN_CONV = function (id) { S.want = id; };
-  window.AMA_TEXTS_SEARCH = function (q) { S.wantQ = String(q || ''); }; // 17 Dec 2026: from the Ctrl+K search
-  window.AMA_TEXTS = { open: function (el) { S.el = el; try { S.side = localStorage.getItem('amaosTxSide') !== '0'; } catch (e) {} if (S.wantQ) { S.q = S.wantQ; S.wantQ = ''; S.open = null; S.th = null; S.cur = -1; } if (S.want) { var w = S.want; S.want = null; S.box = 'calls'; S.q = ''; load().then(function () { openThread(w); }); } else load(); clearInterval(poll);
+  window.AMA_TEXTS_SEARCH = function (q, one) { S.wantQ = String(q || ''); S.wantOne = !!one; }; // 17 Dec 2026: from the Ctrl+K search (one: open it if there's just one)
+  window.AMA_TEXTS = { open: function (el) { S.el = el; try { S.side = localStorage.getItem('amaosTxSide') !== '0'; } catch (e) {} if (S.wantQ) { S.q = S.wantQ; S.wantQ = ''; S.open = null; S.th = null; S.cur = -1; S.autoOne = S.wantOne; S.wantOne = false; } if (S.want) { var w = S.want; S.want = null; S.box = 'calls'; S.q = ''; load().then(function () { openThread(w); }); } else load(); clearInterval(poll);
     poll = setInterval(function () { if (S.el && S.el.isConnected && !S.el.closest('[hidden]') && !document.hidden && !S.pending) { var a = document.activeElement; if (!(a && (a.id === 'txText' || a.id === 'txNoteT' || a.id === 'txQ'))) refresh(); } }, 15000); } };
   var t0 = document.getElementById('tabTexts'); if (t0 && !t0.hidden) window.AMA_TEXTS.open(t0);
 })();
