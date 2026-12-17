@@ -73,18 +73,22 @@ export async function trialSlots(b: Row) {
 export async function slotsFor(ids: string[]) {
   const now = Date.now(), end = now + DAYS * 864e5, byDay: Record<string, { iso: string; cal: string; t: string }[]> = {};
   const tfmt = AU({ timeZone: TZ, hour: "numeric", minute: "2-digit", hour12: true });
+  let failed = 0; // pieces GHL would not answer even after trying again: the list is then incomplete, not empty
+  const ask = async (id: string, from: number, to: number) => { // 17 Dec 2026: GHL is often busy (429), and that read as "no free times"
+    for (let i = 0; ; i++) { try { return await ghl("/calendars/" + id + "/free-slots", { startDate: from, endDate: to, timezone: TZ }) as Record<string, { slots?: string[] }>; }
+      catch (e) { if (i >= 3 || !/ (429|5\d\d)$/.test(String((e as Error)?.message ?? e))) throw e; await new Promise((r) => setTimeout(r, 700 * (i + 1) + Math.random() * 400)); } } };
   const perCal = await Promise.all(ids.map(async (id) => {
     const data: Record<string, string[]> = {};
     for (let from = now; from < end; from += 28 * 864e5) {
       const to = Math.min(end, from + 28 * 864e5);
-      try { const part = await ghl("/calendars/" + id + "/free-slots", { startDate: from, endDate: to, timezone: TZ }) as Record<string, { slots?: string[] }>;
-        for (const k of Object.keys(part || {})) if (/^\d{4}-\d{2}-\d{2}$/.test(k)) data[k] = [...new Set([...(data[k] || []), ...((part[k] && part[k].slots) || [])])]; } catch { /* that piece failed */ }
+      try { const part = await ask(id, from, to);
+        for (const k of Object.keys(part || {})) if (/^\d{4}-\d{2}-\d{2}$/.test(k)) data[k] = [...new Set([...(data[k] || []), ...((part[k] && part[k].slots) || [])])]; } catch (e) { failed++; console.log("free slots " + id + ": " + String((e as Error)?.message ?? e)); }
     }
     return { id, data };
   }));
   for (const { id, data } of perCal) for (const k of Object.keys(data)) for (const x of data[k]) if (new Date(x).getTime() > now) (byDay[k] = byDay[k] || []).push({ iso: x, cal: id, t: tfmt.format(new Date(x)).replace(/\s/g, " ").toLowerCase() }); // in calendar order, like the hub
   const label = (k: string) => AU({ timeZone: "UTC", weekday: "short", day: "numeric", month: "short" }).format(new Date(k + "T00:00:00Z")).replace(",", "");
-  return { ok: true, days: Object.keys(byDay).sort().map((k) => ({ ymd: k, label: label(k), slots: byDay[k].sort((a, c) => new Date(a.iso).getTime() - new Date(c.iso).getTime()) })) };
+  return { ok: true, failed, days: Object.keys(byDay).sort().map((k) => ({ ymd: k, label: label(k), slots: byDay[k].sort((a, c) => new Date(a.iso).getTime() - new Date(c.iso).getTime()) })) };
 }
 /** hub tbNotesFor_ + tbFf_: the newest hub booking row for this contact ("Hub trial bookings" tab). */
 async function notesFor(tab: Tab, cid: string) {
