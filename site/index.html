@@ -654,6 +654,7 @@
         <span class="brand">AMA <span>OS</span></span>
         <form id="findForm"><kbd class="fq-k" id="qsKbd">Ctrl K</kbd><input id="findQ" placeholder="Find a family or student" autocomplete="off" aria-label="Find a family or student" aria-controls="findDrop" aria-autocomplete="list"><div id="findDrop" class="fdrop" hidden role="listbox"></div></form>
         <span class="me" id="barName"></span>
+        <span class="bl-w" id="bellWrap" hidden><button type="button" class="hbtn bl-b" id="bellBtn" aria-label="What needs you" aria-haspopup="true" aria-expanded="false">&#128276;<em id="bellN" hidden></em></button><div class="bl-d" id="bellDrop" hidden role="menu"></div></span>
         <button type="button" class="hbtn" id="themeBtn">Dark</button>
       </header>
       <div id="migBar" hidden></div>
@@ -973,7 +974,7 @@
       var links = NAV_LINKS.filter(function (id) { return I[id] && roleSees(id) && (!q || I[id].l.toLowerCase().indexOf(q) > -1); });
       if (links.length) h += '<div class="sd-links">' + links.map(function (id) { return '<button type="button" data-id="' + id + '" title="' + esc(I[id].l) + ' (opens in a new tab)">' + esc(I[id].l.replace(/^Log into /, '').replace(/ \(Deputy\)$/, '')) + ' &#8599;</button>'; }).join('') + '</div>';
       if (q && h.indexOf('data-id=') < 0) h += '<p class="sd-none">No screen called \u201c' + esc(NAV.q) + '\u201d.</p>';
-      $('nav').innerHTML = h;
+      $('nav').innerHTML = h; if (window.AMAOS_BELL) try { window.AMAOS_BELL(); } catch (e) {}
     }
     /* 12 Dec 2026 (Tate): Matside inside AMA OS. The same Matside app, built into AMA OS at /matside/ (from the Matside repo), signed in
        with the AMA OS sign-in and reading the same tables, so the roster, timesheets, leave and swaps are the same in both. The
@@ -5269,6 +5270,47 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
     setInterval(function emailN() { if (!(DJ && I.email && I.email.can && I.email.can()) || document.visibilityState !== 'visible') return;
       api('amaos-dash', { act: 'email', op: 'counts' }).then(function (j) { if (j && j.ok) window.AMAOS_EMAILN(j.famUnread != null ? j.famUnread : j.waiting); }).catch(function () {}); }, 180000);
     setTimeout(function () { if (DJ && I.email && I.email.can && I.email.can()) api('amaos-dash', { act: 'email', op: 'counts' }).then(function (j) { if (j && j.ok) window.AMAOS_EMAILN(j.famUnread != null ? j.famUnread : j.waiting); }).catch(function () {}); }, 8000);
+    /* 17 Dec 2026 (Tate): one bell for what needs you. Approvals, problem calls, missed calls, Team messages and the
+       counts from the menu (holds, cancels, trials, email…) in one list. Mark and Tate first (preview), then everyone. */
+    var BELL_ALL = false, BELL_PREVIEW = ['mark', 'tate'], BELL = { appr: null, calls: null, team: null, at: 0 };
+    function bellOn() { return BELL_ALL || BELL_PREVIEW.indexOf(ME.first) > -1; }
+    function bellCss() { if ($('bellCss')) return; var st = document.createElement('style'); st.id = 'bellCss'; st.textContent =
+      '.bl-w{position:relative;display:inline-block}.bl-b{position:relative;font-size:16px;line-height:1}.bl-b em{position:absolute;top:-5px;right:-6px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#d93025;color:#fff;font:700 11px/18px system-ui,sans-serif;font-style:normal;text-align:center}' +
+      '.bl-d{position:absolute;right:0;top:calc(100% + 8px);width:320px;max-width:calc(100vw - 24px);background:var(--card,#fff);color:var(--ink,#222);border:1px solid var(--line,#ddd);border-radius:14px;box-shadow:0 12px 32px rgba(0,0,0,.18);z-index:60;overflow:hidden}' +
+      '.bl-d h4{margin:0;padding:12px 14px 8px;font-size:14px}.bl-d .bl-i{display:flex;align-items:center;gap:10px;width:100%;padding:11px 14px;border:0;border-top:1px solid var(--line,#eee);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}' +
+      '.bl-d .bl-i:hover,.bl-d .bl-i:focus{background:rgba(127,127,127,.1);outline:none}.bl-i span{flex:1}.bl-i small{display:block;opacity:.65;font-size:12px}.bl-i b{min-width:26px;padding:2px 8px;border-radius:10px;background:#d93025;color:#fff;font-size:12px;text-align:center}.bl-i b.q{background:#8a8f98}' +
+      '.bl-d .bl-none{padding:14px;margin:0;opacity:.7}.bl-d .bl-ft{padding:8px 14px;font-size:12px;opacity:.6;border-top:1px solid var(--line,#eee)}'; document.head.appendChild(st); }
+    function bellItems() {
+      var N = (DJ && DJ.needs) || {}, L = [], add = function (k, label, n, why, open, quiet) { if (n) L.push({ k: k, l: label, n: n, why: why, open: open, quiet: quiet }); };
+      if (BELL.appr != null) add('appr', 'Approvals', BELL.appr, 'Waiting for you to say yes or no', function () { navOpen('appr'); });
+      if (BELL.calls) { add('problems', 'Problem calls', BELL.calls.problems, 'Calls the AI flagged in the last 7 days', function () { if (window.AMA_TEXTS_BOX) window.AMA_TEXTS_BOX('problems'); navOpen('texts'); });
+        add('missed', 'Missed calls', BELL.calls.missed, 'In the last 24 hours', function () { if (window.AMA_TEXTS_BOX) window.AMA_TEXTS_BOX('missed'); navOpen('texts'); }); }
+      if (BELL.team) add('team', 'Team', BELL.team, 'Unread messages and mentions', function () { navOpen('team'); });
+      [['holds', 'Holds waiting'], ['cancels', 'Cancels waiting'], ['email', 'Family emails'], ['trials', 'Trials to follow up'], ['newmem', 'New members to call'], ['absent', 'Absent follow-up']].forEach(function (x) {
+        if (I[x[0]] && roleSees(x[0]) && N[I[x[0]].n || x[0]]) add(x[0], x[1], N[I[x[0]].n || x[0]], '', function () { navOpen(x[0]); }, x[0] === 'trials' || x[0] === 'absent' || x[0] === 'newmem'); });
+      return L; }
+    function bellDraw() {
+      if (!bellOn()) return; $('bellWrap').hidden = false; bellCss();
+      var L = bellItems(), urgent = L.filter(function (x) { return !x.quiet; }).reduce(function (s, x) { return s + x.n; }, 0), em = $('bellN');
+      em.hidden = !urgent; em.textContent = urgent > 99 ? '99+' : urgent;
+      $('bellBtn').title = urgent ? urgent + ' things need you' : 'Nothing urgent';
+      if ($('bellDrop').hidden) return;
+      $('bellDrop').innerHTML = '<h4>What needs you</h4>' + (L.length ? L.map(function (x, i) { return '<button type="button" class="bl-i" role="menuitem" data-bl="' + i + '"><span>' + esc(x.l) + (x.why ? '<small>' + esc(x.why) + '</small>' : '') + '</span><b' + (x.quiet ? ' class="q"' : '') + '>' + x.n + '</b></button>'; }).join('') : '<p class="bl-none">Nothing needs you right now.</p>') +
+        '<div class="bl-ft">Red counts add up on the bell. Grey ones are lists to work through.</div>';
+      Array.prototype.forEach.call($('bellDrop').querySelectorAll('[data-bl]'), function (b) { b.onclick = function () { var x = L[+b.dataset.bl]; bellShut(); if (x) x.open(); }; }); }
+    function bellShut() { $('bellDrop').hidden = true; $('bellBtn').setAttribute('aria-expanded', 'false'); }
+    function bellLoad() {
+      if (!bellOn() || !DJ || document.visibilityState === 'hidden') return; BELL.at = Date.now();
+      if (I.appr && roleSees('appr')) hubRead({ kind: 'approvals' }, 'approvals', function (j) { if (j && j.ok) { BELL.appr = (j.items || []).length; bellDraw(); } }).catch(function () {});
+      if (I.texts && I.texts.can()) api('amaos-dash', { act: 'texts', op: 'calls', limit: 1 }).then(function (j) { if (j && j.ok && j.counts) { BELL.calls = j.counts; bellDraw(); } }).catch(function () {});
+      if (I.team && I.team.can()) api('amaos-dash', { act: 'team', op: 'boot' }).then(function (j) { if (j && j.ok !== false && j.chans) { BELL.team = j.chans.reduce(function (n, c) { return n + (c.muted ? 0 : (c.kind === 'dm' ? c.unread : c.mentions) || 0); }, 0); bellDraw(); } }).catch(function () {});
+      bellDraw(); }
+    window.AMA_TEAM_BADGE = function (n) { BELL.team = n; bellDraw(); };
+    $('bellBtn').onclick = function (e) { e.stopPropagation(); var d = $('bellDrop'), opening = d.hidden; d.hidden = !opening; $('bellBtn').setAttribute('aria-expanded', String(opening)); if (opening) { bellDraw(); if (Date.now() - BELL.at > 30000) bellLoad(); var f = d.querySelector('[data-bl]'); if (f) f.focus(); } };
+    document.addEventListener('click', function (e) { if (!$('bellDrop').hidden && !$('bellWrap').contains(e.target)) bellShut(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('bellDrop').hidden) { bellShut(); $('bellBtn').focus(); } });
+    setInterval(bellLoad, 120000); setTimeout(bellLoad, 4000);
+    window.AMAOS_BELL = bellDraw;
     /* 10 Dec 2026 (Mark): Speed check. What was slow in the last few hours: AMA OS's own requests over 0.8 seconds, and what people waited for on screen. */
     window.AMAOS_SPEEDMARK = function (what, ms) { if (ms > 700) api('amaos-dash', { act: 'speedmark', what: what, ms: ms }).catch(function () {}); };
     /* 11 Dec 2026 (Mark): AMA T&Cs. Every term families agree to, by section. Managers and owners can read it; Mark and Sarah edit, and
@@ -6020,7 +6062,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
   <script src="review.js" defer></script>
   <script src="smsfeat.js" defer></script>
   <script src="email.js?v=20261217e" defer></script>
-  <script src="texts.js?v=20261217i" defer></script>
+  <script src="texts.js?v=20261217j" defer></script>
   <script src="team.js?v=20261217a" defer></script>
   <script src="incidents.js?v=20261216c" defer></script>
   <script src="motion.js?v=20261212" defer></script><!-- 12 Dec 2026 (Tate): motion (Mark and Tate first: MOTION_ALL) -->
