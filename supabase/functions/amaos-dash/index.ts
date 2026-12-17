@@ -490,6 +490,9 @@ async function refresh(what: string, school: string) {
     { const rt = (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime; // 17 Dec 2026 (Tate): call transcripts read by AI, problem calls flagged
       const ca = import("../_shared/callai.ts").then((CA) => CA.callAiTick()).then((r) => { if (r.length) console.log("call ai: " + r.join(" | ").slice(0, 900)); }).catch((e) => console.log("callai " + String(e).slice(0, 200)));
       if (rt) rt.waitUntil(ca); }
+    { const rt = (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime; // 17 Dec 2026 (Tate): one-off tidy of open texts (texttidy.ts), stops when all are looked at
+      const tt = import("../_shared/texttidy.ts").then((TT) => TT.tidyTick()).then((r) => { if (r.length) console.log("text tidy: " + r.join(" | ")); }).catch((e) => console.log("texttidy " + String(e).slice(0, 200)));
+      if (rt) rt.waitUntil(tt); }
     { const rt = (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime; // 14 Dec 2026: Family emails batches, checked every minute
       const fm = import("../_shared/fammail.ts").then((FM) => FM.fmTick(200000)).then((r) => { if (r.length) console.log("family emails: " + r.join(" | ")); }).catch((e) => console.log("fammail " + String(e).slice(0, 200)));
       if (rt) rt.waitUntil(fm); }
@@ -1206,7 +1209,7 @@ Deno.serve(async (req) => {
         const { missedList, missedCall } = await import("../_shared/voicemissed.ts"); if (kind === "voicemissedcall") return json(await missedCall(me.name, String(body.id ?? "")));
         for (const [k, v] of [["voice_missed_calls", body.calls], ["voice_rebook", body.rebook]] as [string, unknown][]) if (typeof v === "boolean") await sql`insert into ama_os.settings (key, value, set_by) values (${k}, ${v ? "on" : "off"}, ${me.name}) on conflict (key) do update set value = excluded.value, set_by = excluded.set_by, set_at = now()`;
         return json(await missedList()); }
-      if (kind === "voicelinks" && (me.first === "mark" || me.first === "tate")) { const { linkCfg } = await import("../_shared/voiceevents.ts"); return json(await linkCfg(me.name, body.on)); } // 17 Dec 2026: booking link texts, on or off
+      if (kind === "voicelinks" && (me.first === "mark" || me.first === "tate")) { const { linkCfg } = await import("../_shared/voiceevents.ts"); return json(await linkCfg(me.name, body.on, body.days)); } // 17 Dec 2026: booking link texts, on or off
       if (kind === "voiceoffers" && (me.first === "mark" || me.first === "tate")) { const { offersEdit } = await import("../_shared/voiceoffers.ts"); return json(await offersEdit(me.name, body)); } // 17 Dec 2026: offers the AI receptionist may mention
       if (kind === "voicesummary" && (me.first === "mark" || me.first === "tate")) { const { voiceSummary } = await import("../_shared/voicesummary.ts"); return json(await voiceSummary(body.day)); } // 17 Dec 2026: the AI receptionist's day
       if (kind === "ping") return json({ ok: true, isolate: ISOLATE, up: Math.round((Date.now() - ISOLATE_AT) / 1000), bg: BG_RUNNING });

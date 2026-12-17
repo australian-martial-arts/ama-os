@@ -43,8 +43,8 @@ const SYSTEM = "You read transcripts of phone calls to AMA (Australian Martial A
   "Reply with JSON only, no other text: {\"summary\": \"two short sentences: who called, what about, what was agreed or what happens next\", " +
   "\"problem\": true or false, \"kind\": \"one of: complaint, upset, leaving, injury, child safety, staff conduct, billing dispute, legal, promise not kept, other, none\", " +
   "\"severity\": \"low, medium or high\", \"why\": \"one sentence a manager can act on, naming the family and the problem, or empty when there is no problem\", " +
-  "\"staff\": \"the first name of the AMA staff member on the call if they say it, else empty (if AMA's AI receptionist answered, Kate)\", \"caller\": \"the caller's name if said, else empty\", " +
-  "\"who\": \"one letter per numbered line, in order, no spaces: A = AMA side (staff or AMA's AI receptionist), C = caller, R = recorded or automatic message (this call is recorded, voicemail, hold message)\"}. " +
+  "\"staff\": \"the first name of the AMA staff member on the call if they say it, else empty (if AMA's AI receptionist Kate is the AMA side, Kate)\", \"caller\": \"the caller's name if said, else empty\", " +
+  "\"who\": \"every line's number followed by its letter, comma-separated, covering every line, e.g. 1R,2A,3C,4C,5A: A = AMA side (staff or AMA's AI receptionist), C = caller, R = recorded or automatic message (this call is recorded, voicemail, hold message)\"}. " +
   "problem is true only when a manager should look at this call: the caller is upset or complaining, says they will cancel or leave because of something, mentions an injury or a safety worry, " +
   "raises anything about a child's safety or wellbeing, a staff member is rude or unprofessional, there is a dispute about money, a legal threat, or a promise AMA made was not kept. " +
   "Routine bookings, questions, holds, ordinary cancellations without a complaint, and missed or very short calls are not problems. Australian English. No emoji.";
@@ -62,7 +62,9 @@ async function judge(lines: Line[], who: string) {
   if (!out) throw new Error("AI gave no answer (" + s(j.stop_reason) + ")");
   const m = out.match(/\{[\s\S]*\}/); const v = JSON.parse(m ? m[0] : out) as Row;
   // each line's side: the AI's letter; where it ran out, the side most of that channel's lines were given
-  const L = s(v.who).toUpperCase().replace(/[^ACR]/g, ""), byCh: Record<number, Record<string, number>> = {};
+  // "1R,2A,3C": by line number, so one slip can't shift every line after it
+  const L: string[] = []; for (const m of s(v.who).toUpperCase().matchAll(/(\d+)\s*[:.=-]?\s*([ACR])/g)) { const n = Number(m[1]) - 1; if (n >= 0 && n < lines.length) L[n] = m[2]; }
+  const byCh: Record<number, Record<string, number>> = {};
   lines.forEach((l, i) => { if (L[i]) { const m = byCh[l.ch] ??= {}; m[L[i]] = (m[L[i]] ?? 0) + 1; } });
   const chGuess = (ch: number) => { const m = byCh[ch] ?? {}; return Object.keys(m).sort((a, b) => m[b] - m[a])[0] ?? ""; };
   const labelled = lines.map((l, i) => ({ ...l, w: ({ A: "s", C: "c", R: "x" } as Record<string, string>)[L[i] || chGuess(l.ch)] ?? "" }));
@@ -73,8 +75,9 @@ async function judge(lines: Line[], who: string) {
 export async function callAiTick() {
   const due = await sql`select c.id, c.conv_id, c.at, coalesce(t.name, '') as name, coalesce(t.phone, '') as phone, a.tries, a.status as ai_status, a.labelled, a.transcript as old_tr
     from ama_os.calls c left join ama_os.call_ai a on a.call_id = c.id left join ama_os.sms_threads t on t.id = c.conv_id
-    where c.duration >= 15 and c.status ~ 'completed|answered' and c.at > now() - interval '3 days' and c.at < now() - interval '1 minute'
-      and (a.call_id is null or (a.status = 'waiting' and a.tried_at < now() - interval '10 minutes' and a.tries < 12) or (a.status = 'done' and not a.labelled and a.tried_at < now() - interval '5 minutes' and a.tries < 10))
+    where c.duration >= 15 and c.status ~ 'completed|answered' and c.at < now() - interval '1 minute'
+      and ((c.at > now() - interval '3 days' and (a.call_id is null or (a.status = 'waiting' and a.tried_at < now() - interval '10 minutes' and a.tries < 12)))
+        or (a.status = 'done' and not a.labelled and a.tried_at < now() - interval '5 minutes' and a.tries < 30))
     order by c.at desc limit 3`;
   const out: string[] = [];
   for (const c of due) {

@@ -67,6 +67,17 @@ const fmtT = (v: unknown, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFor
 const day10 = (v: unknown) => s(v).slice(0, 10);
 const atLog = (v: unknown) => { const t = s(v); if (!ISO.test(t)) return t; const d = new Date(t); const p = new Intl.DateTimeFormat("en-AU", { timeZone: TZ, day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true }).formatToParts(d); const g = (k: string) => p.find((x) => x.type === k)?.value ?? "";
   return g("day") + " " + g("month").replace(/\.$/, "") + " " + g("hour") + ":" + g("minute") + " " + g("dayPeriod").toUpperCase(); }; // hub 'd MMM h:mm a'
+/** The open camp days from a date on, as yyyy-mm-dd (for a booking link with the days already picked). */
+export const campOpen = (rows: Row[], from: string) => { const open = campForCallers(rows, from).open_days; return campDays().map((d) => s(d.date)).filter((d) => d >= from && open.includes(campLong(d))); };
+const campLong = (d: string) => new Intl.DateTimeFormat("en-AU", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }).format(new Date(d + "T12:00:00Z")).replace(",", "");
+/** 17 Dec 2026 (Tate): what the AI receptionist can tell a parent about camp: the days left (full ones apart), each weekday's theme, and the day itself. */
+export function campForCallers(rows: Row[], from: string) {
+  const taken: Record<string, number> = {}; rows.filter((r) => /^paid/i.test(s(r["Status"]))).forEach((r) => s(r["Days"]).split(",").map((x) => x.trim().slice(0, 10)).filter(Boolean).forEach((d) => { taken[d] = (taken[d] || 0) + 1; }));
+  const L = (d: string) => new Intl.DateTimeFormat("en-AU", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }).format(new Date(d + "T12:00:00Z")).replace(",", "");
+  const left = campDays().map((d) => s(d.date)).filter((d) => d >= from), N = ["", "Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays"];
+  return { only_at: CAMP.school, hours: CAMP.hours, open_days: left.filter((d) => (taken[d] || 0) < CAMP.cap).map(L), full_days: left.filter((d) => (taken[d] || 0) >= CAMP.cap).map(L),
+    themes: Object.entries(CAMP.themes).map(([k, t]) => N[+k] + ": " + t.name + " (" + t.heroes.join(", ").toLowerCase() + ")") };
+}
 function campDays() {
   const out: Row[] = [];
   for (let t = new Date(CAMP.first + "T12:00:00Z"); t <= new Date(CAMP.last + "T12:00:00Z"); t.setUTCDate(t.getUTCDate() + 1)) {

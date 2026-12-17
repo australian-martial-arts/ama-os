@@ -75,6 +75,23 @@ export function parts(p: Row, out: { text: string; html: string; files: Row[] })
   ((p.parts ?? []) as Row[]).forEach((x) => parts(x, out));
 }
 /** The email in Gmail's raw format (plain text, optional attachments), for sending or saving as a draft. */
+// 17 Dec 2026 (Tate: "add email bold and all that"): formatted emails. Only simple formatting is kept: bold, italic, underline,
+// strikethrough, lists, links (http, https, mailto), text colour, quotes and line breaks; anything else is dropped, its words kept.
+const OK_TAGS = new Set(["b", "strong", "i", "em", "u", "s", "strike", "br", "p", "div", "span", "ul", "ol", "li", "a", "blockquote", "font"]);
+export function cleanHtml(h: string): string {
+  return h.replace(/<!--[\s\S]*?-->/g, "").replace(/<(script|style|iframe|object|embed|head|title|svg|math|template|noscript|textarea|select|button)\b[\s\S]*?<\/\1\s*>/gi, "")
+    .replace(/<(\/?)([a-zA-Z0-9]+)([^>]*)>/g, (_m, close: string, tag: string, attrs: string) => {
+      const t = tag.toLowerCase(); if (!OK_TAGS.has(t)) return "";
+      if (close) return "</" + t + ">";
+      let keep = "";
+      if (t === "a") { const h = /href\s*=\s*("([^"]*)"|'([^']*)')/i.exec(attrs); const u = h ? (h[2] ?? h[3] ?? "").trim() : ""; if (/^(https?:|mailto:)/i.test(u)) keep += ' href="' + u.replace(/"/g, "&quot;") + '"'; }
+      const st = /style\s*=\s*("([^"]*)"|'([^']*)')/i.exec(attrs);
+      if (st) { const ok = (st[2] ?? st[3] ?? "").split(";").map((x) => x.trim()).filter((x) => /^(color|background-color|font-weight|font-style|text-decoration(-line)?)\s*:\s*[#a-zA-Z0-9(),.\s%-]+$/i.test(x)); if (ok.length) keep += ' style="' + ok.join("; ") + '"'; }
+      if (t === "font") { const c = /color\s*=\s*"?(#[0-9a-fA-F]{3,6}|[a-zA-Z]+)"?/i.exec(attrs); return c ? '<span style="color: ' + c[1] + '">' : "<span>"; }
+      return "<" + t + keep + (t === "br" ? "" : "") + ">";
+    }).replace(/<\/font>/g, "</span>");
+}
+
 export function buildRaw(b: Row): string | Row {
   const to = s(b.to).trim(), subject = s(b.subject).trim(), body = s(b.body);
   const enc = (t: string) => /[^\x20-\x7E]/.test(t) ? "=?UTF-8?B?" + btoa(String.fromCharCode(...new TextEncoder().encode(t))) + "?=" : t;
@@ -84,9 +101,14 @@ export function buildRaw(b: Row): string | Row {
   if (files.reduce((a, f) => a + s(f.data).length * 0.75, 0) > 18e6) return { ok: false, error: "Attachments are too big (18 MB at most)." };
   const head = ["From: Australian Martial Arts <" + GMAIL_BOX + ">", "To: " + to, ...(s(b.cc).trim() ? ["Cc: " + s(b.cc).trim()] : []), "Subject: " + enc(subject || "(no subject)"),
     ...(s(b.inReplyTo) ? ["In-Reply-To: " + s(b.inReplyTo), "References: " + (s(b.refs) ? s(b.refs) + " " : "") + s(b.inReplyTo)] : []), "MIME-Version: 1.0"];
-  const bnd = "amaos" + Date.now().toString(36);
-  const lines = !files.length ? [...head, "Content-Type: text/plain; charset=UTF-8", "Content-Transfer-Encoding: base64", "", wrap(b64u(body))]
-    : [...head, 'Content-Type: multipart/mixed; boundary="' + bnd + '"', "", "--" + bnd, "Content-Type: text/plain; charset=UTF-8", "Content-Transfer-Encoding: base64", "", wrap(b64u(body)),
+  const bnd = "amaos" + Date.now().toString(36), html = s(b.html).trim() ? cleanHtml(s(b.html)) : "";
+  // with formatting: the words as plain text and the formatted version together (multipart/alternative), so every mail app shows one
+  const alt = "amaalt" + Date.now().toString(36), bodyPart = html
+    ? ['Content-Type: multipart/alternative; boundary="' + alt + '"', "", "--" + alt, "Content-Type: text/plain; charset=UTF-8", "Content-Transfer-Encoding: base64", "", wrap(b64u(body)),
+      "--" + alt, "Content-Type: text/html; charset=UTF-8", "Content-Transfer-Encoding: base64", "", wrap(b64u('<div style="font-family: Arial, Helvetica, sans-serif; font-size: 14px; line-height: 1.5">' + html + "</div>")), "--" + alt + "--"]
+    : ["Content-Type: text/plain; charset=UTF-8", "Content-Transfer-Encoding: base64", "", wrap(b64u(body))];
+  const lines = !files.length ? [...head, ...bodyPart]
+    : [...head, 'Content-Type: multipart/mixed; boundary="' + bnd + '"', "", "--" + bnd, ...bodyPart,
       ...files.flatMap((f) => { const nm = s(f.name).replace(/["\r\n]/g, "") || "file"; return ["--" + bnd, "Content-Type: " + (s(f.type) || "application/octet-stream") + '; name="' + enc(nm) + '"', "Content-Transfer-Encoding: base64", 'Content-Disposition: attachment; filename="' + enc(nm) + '"', "", wrap(s(f.data).replace(/\s/g, ""))]; }),
       "--" + bnd + "--"];
   const u8 = new TextEncoder().encode(lines.join("\r\n")); let bin = ""; for (let i = 0; i < u8.length; i += 32768) bin += String.fromCharCode(...u8.subarray(i, i + 32768)); // big attachments: in chunks

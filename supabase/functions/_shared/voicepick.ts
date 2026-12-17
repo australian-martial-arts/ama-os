@@ -138,3 +138,19 @@ export function pickEvent(about: unknown, names: string[]): number | "which" | n
   if (!names.length) return null; if (night !== camp) { const h = hit(night ? /night/i : /camp/i); return h.length === 1 ? h[0] : h.length ? "which" : null; }
   return names.length === 1 && !night ? 0 : "which";
 }
+/** The dates in what a parent said ("21 and 22 December, Tuesday the 5th of January", "29 to 30 December", or 2027-01-05), each as the next one from today. */
+export function pickDays(said: unknown, today: string): string[] {
+  const out: string[] = [], M = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"], t = str(said).toLowerCase();
+  for (const m of t.matchAll(/\b(\d{4}-\d\d-\d\d)\b/g)) out.push(m[1]);
+  const toks = t.replace(/\b\d{4}-\d\d-\d\d\b/g, " ").match(/\d+(?:st|nd|rd|th)?|[a-z]+|-|–/g) ?? []; let nums: number[] = [], range = false;
+  const add = (d: number, mo: number) => { for (const y of [+today.slice(0, 4), +today.slice(0, 4) + 1]) { const x = y + "-" + String(mo + 1).padStart(2, "0") + "-" + String(d).padStart(2, "0"), ok = new Date(x + "T12:00:00Z"); if (!isNaN(ok.getTime()) && ok.getUTCDate() === d && x >= today) { out.push(x); return; } } };
+  for (const k of toks) {
+    const n = /^\d/.test(k) ? parseInt(k, 10) : NaN, mo = M.findIndex((x) => k.startsWith(x) && k.length >= 3 && /^(jan(uary)?|feb(ruary)?|mar(ch)?|apr(il)?|may|june?|july?|aug(ust)?|sept?(ember)?|oct(ober)?|nov(ember)?|dec(ember)?)$/.test(k));
+    if (!isNaN(n)) { if (n < 1 || n > 31) continue; if (range && nums.length && n > nums[nums.length - 1] && n - nums[nums.length - 1] < 14) for (let i = nums[nums.length - 1] + 1; i < n; i++) nums.push(i); nums.push(n); range = false; }
+    else if (mo >= 0) { nums.forEach((d) => add(d, mo)); nums = []; range = false; }
+    else if (k === "to" || k === "-" || k === "–") range = nums.length > 0;
+    else if (!/^(and|the|of|also|plus|on|(mon|tue|wed|thu|fri|sat|sun)[a-z]*)$/.test(k)) { nums = []; range = false; } // "8 year old" is not a date
+  }
+  const far = new Date(Date.parse(today + "T12:00:00Z") + 120 * 864e5).toISOString().slice(0, 10);
+  return [...new Set(out)].filter((x) => x >= today && x <= far).sort();
+}

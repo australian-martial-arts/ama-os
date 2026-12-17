@@ -85,7 +85,8 @@
     '.em-cmp.pop.min{height:40px}.em-cmp.inl{margin:8px 24px 0 72px;border-radius:12px;box-shadow:0 1px 2px 0 rgba(60,64,67,.3),0 2px 6px 2px rgba(60,64,67,.15);min-height:330px}' +
     '.gm-ch{display:flex;align-items:center;height:40px;padding:0 6px 0 16px;background:var(--g-head);font-size:14px;font-weight:500;cursor:default;flex:none}.gm-ch span{flex:1}.gm-ch .gm-ib{width:30px;height:30px}.gm-ch .gm-ib svg{width:18px;height:18px}.em-cmp.inl .gm-ch{background:none;border-bottom:1px solid var(--g-line)}' +
     '.gm-cf{display:flex;align-items:center;gap:8px;margin:0 16px;border-bottom:1px solid var(--g-line);min-height:38px}.gm-cf label{color:var(--g-ink3);font-size:14px;min-width:24px}.gm-cf input,.gm-cf select{flex:1;min-width:0;border:0;outline:0;background:none;font:inherit;color:var(--g-ink);padding:8px 0}' +
-    '.gm-cf select option,.gm-cf select optgroup{background:var(--g-pan);color:var(--g-ink)}.em-cmp textarea#emBody{flex:1;min-height:160px;border:0;outline:0;resize:none;background:none;font:inherit;color:var(--g-ink);padding:12px 16px;line-height:1.5}' +
+    '.gm-cf select option,.gm-cf select optgroup{background:var(--g-pan);color:var(--g-ink)}.em-cmp textarea#emBody,.em-cmp div#emBody{flex:1;min-height:160px;border:0;outline:0;resize:none;background:none;font:inherit;color:var(--g-ink);padding:12px 16px;line-height:1.5}.em-cmp div#emBody{overflow:auto;word-wrap:break-word}.em-cmp div#emBody a{color:#1a73e8}.em-cmp div#emBody ul,.em-cmp div#emBody ol{margin:4px 0;padding-left:24px}.em-cmp div#emBody blockquote{margin:4px 0 4px 8px;padding-left:10px;border-left:3px solid var(--g-line);color:var(--g-ink2,inherit)}' +
+    '.em-fmt{display:flex;flex-wrap:wrap;gap:2px;align-items:center;padding:4px 10px;border-top:1px solid var(--g-line)}.em-fmt button{font:inherit;font-size:14px;min-width:30px;height:30px;border:0;border-radius:6px;background:none;color:var(--g-ink);cursor:pointer;padding:0 6px}.em-fmt button:hover{background:rgba(127,127,127,.15)}.em-fmt .sep{width:1px;height:20px;background:var(--g-line);margin:0 4px}.em-fmt .clr{display:none;position:absolute;gap:4px;padding:6px;background:var(--g-pan);border:1px solid var(--g-line);border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,.2);z-index:5}.em-fmt .clr.on{display:flex}.em-fmt .clr button{min-width:22px;width:22px;height:22px;border-radius:50%;padding:0;border:1px solid rgba(0,0,0,.15)}' +
     '.em-files{display:flex;flex-wrap:wrap;gap:6px;padding:0 16px 6px}.em-files .f{display:inline-flex;align-items:center;gap:6px;background:var(--g-read);border:1px solid var(--g-line);border-radius:6px;padding:4px 8px;font-size:12.5px}.em-files a{color:var(--g-ink3);text-decoration:none;font-weight:700}' +
     '.gm-cb{display:flex;align-items:center;gap:4px;padding:10px 12px 12px 16px;flex-wrap:wrap}.gm-send{height:36px;padding:0 24px;border-radius:18px;border:0;background:var(--g-blue);color:var(--g-bluet)!important;font-weight:600!important;cursor:pointer}.gm-send:hover{box-shadow:0 1px 2px rgba(0,0,0,.3),0 1px 3px 1px rgba(0,0,0,.15)}.gm-send:disabled{opacity:.6}' +
     '.gm-cb .gm-ib{width:36px;height:36px}.gm-cmsg{flex-basis:100%;font-size:12px;color:var(--g-ink3);padding:6px 0 0}.gm-cmsg:empty{display:none}.gm-hint{margin:0 16px 4px;border:0;border-bottom:1px dashed var(--g-line);background:none;font:inherit;font-size:13px;color:var(--g-ink);padding:6px 0;outline:0}' +
@@ -250,7 +251,7 @@
   function prefetch(id) { if (S.cache[id]) return; S.cache[id] = API({ op: 'thread', id: id, peek: true }).then(function (j) { if (!j || !j.ok) delete S.cache[id]; return j; }, function () { delete S.cache[id]; return null; }); }
   /* A new email saved as a draft (not a reply): opens it in the box above the list. */
   function openDraft(n) { API({ op: 'draftbyid', draftId: n }).then(function (r) { if (!r || !r.ok) { alert((r && r.error) || 'Couldn\'t open it.'); list(); return; }
-    var d = r.draft; S.compose = { to: d.to, cc: d.cc, subject: d.subject, body: d.body, threadId: d.threadId, inReplyTo: d.inReplyTo, refs: d.refs, draftId: d.draftId, savedAt: d.at, by: d.mine ? '' : d.by };
+    var d = r.draft; S.compose = { to: d.to, cc: d.cc, subject: d.subject, body: d.body, html: d.html || '', threadId: d.threadId, inReplyTo: d.inReplyTo, refs: d.refs, draftId: d.draftId, savedAt: d.at, by: d.mine ? '' : d.by };
     if (d.threadId) openThread(d.threadId); else { drawList(); window.scrollTo(0, 0); var gmm = document.querySelector('#tabEmail .gm-main'); if (gmm) gmm.scrollTop = 0; } }); }
   function staffFirst() { return (S.st && S.st.staff) || ''; }
   function sig() { return '\n\nKind regards,\n' + staffFirst() + '\nAustralian Martial Arts'; }
@@ -299,7 +300,7 @@
       if (S.compose && S.compose.threadId && S.compose.threadId !== id) S.compose = null; drawThread();
       // A saved draft for this email: yours opens straight away; someone else's is offered on the right.
       if (!S.compose || !S.compose.threadId) API({ op: 'draftget', threadId: id }).then(function (r) { if (S.open !== id || (S.compose && S.compose.threadId) || !r || !r.ok || !r.draft) return; var d = r.draft;
-        if (d.mine && !S.compose) { S.compose = { to: d.to, cc: d.cc, subject: d.subject, body: d.body, threadId: id, inReplyTo: d.inReplyTo, refs: d.refs, draftId: d.draftId, savedAt: d.at }; drawThread(); }
+        if (d.mine && !S.compose) { S.compose = { to: d.to, cc: d.cc, subject: d.subject, body: d.body, html: d.html || '', threadId: id, inReplyTo: d.inReplyTo, refs: d.refs, draftId: d.draftId, savedAt: d.at }; drawThread(); }
         else { S.other = d; drawSide(); } });
       var refs = []; j.messages.forEach(function (m) { ((m.subject || '') + ' ' + (m.text || String(m.html || '').replace(/<[^>]+>/g, ' '))).replace(/\b([A-Z]{1,3}[0-9][0-9A-Z-]{3,19})\b/g, function (x) { if (refs.indexOf(x) < 0 && refs.length < 8) refs.push(x); return x; }); });
       S.links = null; API({ op: 'links', email: j.email, key: (j.family && j.family.key) || '', refs: refs }).then(function (r) { if (S.open !== id) return; S.links = r && r.ok ? r.groups : []; drawSide(); });
@@ -370,7 +371,7 @@
     var re = /^re:/i.test(ms[0].subject) ? ms[0].subject : 'Re: ' + ms[0].subject, fr = addr(last.from).toLowerCase() === 'info@australianmartialarts.com.au' ? last.to : addr(last.from);
     if (!S.compose) S.compose = { to: fr, subject: re, body: body || sig(), threadId: j.id, inReplyTo: last.msgId, refs: last.refs };
     drawThread();
-    var c = S.el.querySelector('#emCmp'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); var t = S.el.querySelector('#emBody'); if (t) { t.focus(); t.setSelectionRange(0, 0); } }
+    var c = S.el.querySelector('#emCmp'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); var t = S.el.querySelector('#emBody'); if (t) { t.focus(); try { var rg = document.createRange(); rg.setStart(t, 0); rg.collapse(true); var sl = getSelection(); sl.removeAllRanges(); sl.addRange(rg); } catch (e) {} } }
 
   /* The side panel: the family, what the email is about (with one-tap actions), who is handling it, and team notes. */
   function drawSide() {
@@ -449,7 +450,7 @@
     var ng = el.querySelector('#emNoteGo'); if (ng) ng.onclick = function () { var t = el.querySelector('#emNote').value.trim(); if (!t) return; ng.disabled = true; API({ op: 'note', id: S.th.id, text: t, key: (f && f.key) || '' }).then(function (r) { reload(); if (r && r.ghl) setTimeout(function () { var x = S.el.querySelector('#emNote'); if (x) x.placeholder = 'Saved here and on their GHL contact.'; }, 400); }); };
     Array.prototype.forEach.call(el.querySelectorAll('[data-quick]'), function (b) { b.onclick = function () { var q = I.quick[+b.dataset.quick]; S.compose = null; startReply(fill(q.text) + sig()); }; });
     if (W && W.replying) el.insertAdjacentHTML('afterbegin', '<div class="em-card" style="border-color:#b3261e"><b style="color:#b3261e">' + esc(W.replying) + ' is replying to this right now.</b><br><small>Check with them before you reply too.</small></div>');
-    var ob = el.querySelector('#emOther'); if (ob) ob.onclick = function () { var d = S.other; S.compose = { to: d.to, cc: d.cc, subject: d.subject, body: d.body, threadId: d.threadId, inReplyTo: d.inReplyTo, refs: d.refs, draftId: d.draftId, savedAt: d.at, by: d.by }; S.other = null; drawThread(); var c = S.el.querySelector('#emCmp'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+    var ob = el.querySelector('#emOther'); if (ob) ob.onclick = function () { var d = S.other; S.compose = { to: d.to, cc: d.cc, subject: d.subject, body: d.body, html: d.html || '', threadId: d.threadId, inReplyTo: d.inReplyTo, refs: d.refs, draftId: d.draftId, savedAt: d.at, by: d.by }; S.other = null; drawThread(); var c = S.el.querySelector('#emCmp'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
     Array.prototype.forEach.call(el.querySelectorAll('[data-lk]'), function (r) { r.onclick = function () { S.linkOpen = S.linkOpen === r.dataset.lk ? '' : r.dataset.lk; drawSide(); }; });
     var f2 = el.querySelector('#emFam2'); if (f2) f2.onclick = function () { if (window.AMAOS_OPEN_FAMILY) window.AMAOS_OPEN_FAMILY(f.key); };
     Array.prototype.forEach.call(el.querySelectorAll('[data-go]'), function (b) { b.onclick = function () { if (window.AMAOS_GO) window.AMAOS_GO(b.dataset.go); }; });
@@ -480,6 +481,17 @@
     return String(t || '').replace(/\{first\}/g, par || 'there').replace(/\{child\}/g, kids.length ? kids.slice(0, -1).join(', ') + (kids.length > 1 ? ' and ' : '') + kids[kids.length - 1] : '[check: child\'s name]')
       .replace(/\{school\}/g, f.school || I.school || '[check: school]').replace(/\{staff\}/g, staffFirst()); }
 
+  // 17 Dec 2026 (Tate: "add email bold and all that"): formatting in the compose box, sent as a formatted email (the plain words go with it)
+  function txt2html(t) { return esc(t || '').replace(/\n/g, '<br>'); }
+  function bodyHtml(c) { return c.html || txt2html(c.body); }
+  var FMT = [['bold', '<b>B</b>', 'Bold (Ctrl+B)'], ['italic', '<i>I</i>', 'Italic (Ctrl+I)'], ['underline', '<u>U</u>', 'Underline (Ctrl+U)'], ['strikeThrough', '<s>S</s>', 'Strikethrough'], '|',
+    ['color', '<span style="border-bottom:3px solid #d93025;padding:0 2px">A</span>', 'Text colour'], '|', ['insertUnorderedList', '&#8226; List', 'Bulleted list'], ['insertOrderedList', '1. List', 'Numbered list'],
+    ['formatBlock', '&#8220;', 'Quote'], ['link', 'Link', 'Add a link'], '|', ['removeFormat', 'T&#824;', 'Clear formatting']];
+  var COLOURS = ['#202124', '#d93025', '#e37400', '#188038', '#1a73e8', '#9334e6', '#5f6368'];
+  function fmtBar() { return '<div class="em-fmt" id="emFmt" style="position:relative">' + FMT.map(function (f) { return f === '|' ? '<span class="sep"></span>' : '<button type="button" data-fmt="' + f[0] + '" title="' + f[2] + '" aria-label="' + f[2] + '">' + f[1] + '</button>'; }).join('') +
+    '<div class="clr" id="emClr">' + COLOURS.map(function (c) { return '<button type="button" data-clr="' + c + '" title="' + c + '" style="background:' + c + '"></button>'; }).join('') + '</div></div>'; }
+  function isFormatted(h) { return /<(b|strong|i|em|u|s|strike|ul|ol|a|font|blockquote)\b|style="[^"]*(color|font-weight|font-style|text-decoration)/i.test(h || ''); }
+  function setBody(text) { S.compose.body = text; S.compose.html = ''; var e = S.el.querySelector('#emBody'); if (e) e.innerHTML = txt2html(text); }
   function composeBox() {
     var c = S.compose, T = S.tpls || [], pop = !c.threadId;
     return '<div class="em-cmp ' + (pop ? 'pop' : 'inl') + (pop && c.min ? ' min' : '') + '" id="emCmp"><div class="gm-ch" id="emCmpH"><span>' + (c.threadId ? (c.by ? esc(first(c.by)) + '’s reply' : 'Reply') : (c.subject ? esc(c.subject) : 'New message')) + '</span>' +
@@ -488,7 +500,7 @@
       '<div class="gm-cf"><label for="emCc">Cc</label><input id="emCc" value="' + esc(c.cc || '') + '" autocomplete="off"></div>' +
       '<div class="gm-cf"><input id="emSub" placeholder="Subject" value="' + esc(c.subject) + '"></div>' +
       '<div class="gm-cf"><select id="emTpl" title="Approved templates"><option value="">' + (S.tpls ? (T.length ? 'Insert a template…' : 'No approved templates yet') : 'Loading templates…') + '</option>' + groupOpts(T) + '</select></div>' +
-      '<textarea id="emBody">' + esc(c.body) + '</textarea>' +
+      '<div id="emBody" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Message">' + bodyHtml(c) + '</div>' + fmtBar() +
       (c.threadId ? '<input id="emHint" class="gm-hint" placeholder="Optional: what the AI reply should say (e.g. offer Tuesday 4pm instead)" value="' + esc(c.hint || '') + '">' : '') +
       '<div class="em-files">' + S.files.map(function (f, i) { return '<span class="f">' + IC.clip + esc(f.name) + ' (' + Math.max(1, Math.round(f.size / 1024)) + ' KB) <a href="#" data-rmf="' + i + '" title="Remove">×</a></span>'; }).join('') + '</div>' +
       '<div class="gm-cb"><button type="button" class="gm-send" id="emSend">Send</button>' +
@@ -511,15 +523,33 @@
       var rd = new FileReader(); rd.onload = function () { S.files.push({ name: f.name, type: f.type || 'application/octet-stream', size: f.size, data: String(rd.result).split(',')[1] || '' }); if (S.open) drawThread(); else drawList(); }; rd.readAsDataURL(f); }); };
     Array.prototype.forEach.call(S.el.querySelectorAll('[data-rmf]'), function (a) { a.onclick = function (e) { e.preventDefault(); S.files.splice(+a.dataset.rmf, 1); if (S.open) drawThread(); else drawList(); }; });
     if (!S.tpls) API({ op: 'tpl', a: 'list' }).then(function (j) { S.tpls = j && j.ok ? j.items.filter(function (t) { return t.status === 'approved'; }) : []; var sel = S.el.querySelector('#emTpl'); if (sel) sel.innerHTML = '<option value="">' + (S.tpls.length ? 'Start from a template…' : 'No approved templates yet') + '</option>' + groupOpts(S.tpls); });
-    var keep = function () { S.compose.to = S.el.querySelector('#emTo').value; S.compose.cc = S.el.querySelector('#emCc').value; S.compose.subject = S.el.querySelector('#emSub').value; S.compose.body = S.el.querySelector('#emBody').value; var hi = S.el.querySelector('#emHint'); if (hi) S.compose.hint = hi.value; };
+    var keep = function () { S.compose.to = S.el.querySelector('#emTo').value; S.compose.cc = S.el.querySelector('#emCc').value; S.compose.subject = S.el.querySelector('#emSub').value; var eb = S.el.querySelector('#emBody'); S.compose.body = eb.innerText.replace(/\u00a0/g, ' ').replace(/\n{3,}/g, '\n\n'); S.compose.html = isFormatted(eb.innerHTML) ? eb.innerHTML : ''; var hi = S.el.querySelector('#emHint'); if (hi) S.compose.hint = hi.value; };
     /* Saved as you type (2 seconds after you stop), in AMA OS and in Gmail's Drafts. */
     var save = function () { clearTimeout(S.saveT); S.saveT = setTimeout(function () { var c = S.compose; if (!c || !(String(c.body || '').replace(sig(), '').trim() || c.subject && !c.threadId)) return;
       var sv = S.el.querySelector('#emSaved'); if (sv) sv.textContent = 'Saving draft…';
-      API({ op: 'draftsave', draftId: c.draftId || 0, to: c.to, cc: c.cc, subject: c.subject, body: c.body, threadId: c.threadId || '', inReplyTo: c.inReplyTo || '', refs: c.refs || '' }).then(function (r) {
+      API({ op: 'draftsave', draftId: c.draftId || 0, to: c.to, cc: c.cc, subject: c.subject, body: c.body, html: c.html || '', threadId: c.threadId || '', inReplyTo: c.inReplyTo || '', refs: c.refs || '' }).then(function (r) {
         if (!r || !r.ok || S.compose !== c) return; c.draftId = r.draftId; c.savedAt = r.at; c.by = ''; var sv2 = S.el.querySelector('#emSaved'); if (sv2) sv2.textContent = 'Draft saved ' + longWhen(r.at);
          }); }, 2000); };
     S.saveNow = save;
     box.oninput = function () { keep(); save(); };
+    var eb = S.el.querySelector('#emBody'), clr = S.el.querySelector('#emClr'), saved = null;
+    var mark = function () { var sl = getSelection(); if (sl.rangeCount && eb.contains(sl.anchorNode)) saved = sl.getRangeAt(0).cloneRange(); };
+    var restoreSel = function () { eb.focus(); if (saved) { var sl = getSelection(); sl.removeAllRanges(); sl.addRange(saved); } };
+    eb.onkeyup = mark; eb.onmouseup = mark; eb.onblur = mark;
+    var fmtDone = function () { mark(); keep(); save(); };
+    Array.prototype.forEach.call(S.el.querySelectorAll('[data-fmt]'), function (b) { b.onmousedown = function (e) { e.preventDefault(); }; b.onclick = function () { var f = b.dataset.fmt; restoreSel();
+      if (f === 'color') { clr.classList.toggle('on'); clr.style.left = b.offsetLeft + 'px'; clr.style.top = (b.offsetTop - 38) + 'px'; return; }
+      if (f === 'link') { var sl = getSelection(), u = prompt('Link address (web page or email address)', 'https://'); if (!u || u === 'https://') return; restoreSel();
+        u = u.trim(); if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(u)) u = 'mailto:' + u; else if (!/^(https?:|mailto:)/i.test(u)) u = 'https://' + u;
+        if (sl.isCollapsed) document.execCommand('insertHTML', false, '<a href="' + esc(u) + '">' + esc(u.replace(/^mailto:/, '')) + '</a>&nbsp;'); else document.execCommand('createLink', false, u); fmtDone(); return; }
+      if (f === 'formatBlock') { document.execCommand('formatBlock', false, 'blockquote'); fmtDone(); return; }
+      document.execCommand(f, false, null); fmtDone(); }; });
+    Array.prototype.forEach.call(S.el.querySelectorAll('[data-clr]'), function (b) { b.onmousedown = function (e) { e.preventDefault(); }; b.onclick = function () { restoreSel(); document.execCommand('foreColor', false, b.dataset.clr); clr.classList.remove('on'); fmtDone(); }; });
+    eb.onpaste = function (e) { /* pasted from Word or a web page: keep the words and simple formatting only */ var h = e.clipboardData && e.clipboardData.getData('text/html'); if (!h) return; e.preventDefault();
+      var d = document.createElement('div'); d.innerHTML = h.replace(/<(script|style|meta|link|title|head)[\s\S]*?(<\/\1>|>)/gi, '');
+      Array.prototype.forEach.call(d.querySelectorAll('*'), function (n) { var keepT = /^(B|STRONG|I|EM|U|S|BR|P|DIV|UL|OL|LI|A|BLOCKQUOTE|SPAN)$/.test(n.tagName); if (!keepT) { n.replaceWith.apply(n, Array.prototype.slice.call(n.childNodes)); return; }
+        Array.prototype.slice.call(n.attributes).forEach(function (a) { if (!(n.tagName === 'A' && a.name === 'href' && /^(https?:|mailto:)/i.test(a.value))) n.removeAttribute(a.name); }); });
+      document.execCommand('insertHTML', false, d.innerHTML); fmtDone(); };
     var wireDiscard = function () { var dz = S.el.querySelector('#emDiscard'); if (dz) dz.onclick = function () { if (!confirm('Discard this draft? It can\'t be got back.')) return; var c = S.compose; clearTimeout(S.saveT);
       if (c && c.draftId) API({ op: 'draftdel', draftId: c.draftId }); S.compose = null; S.files = []; presence(false); counts(); if (S.tag === 'drafts') list(); else if (S.open) drawThread(); else drawList(); }; };
     wireDiscard();
@@ -527,12 +557,12 @@
     var hd = S.el.querySelector('#emCmpH'); if (hd) hd.onclick = function (e) { if (S.compose && S.compose.min && !e.target.closest('#emCancel')) { S.compose.min = false; box.classList.remove('min'); } };
     S.el.querySelector('#emTpl').onchange = function () { var v = this.value, t = (S.tpls || []).filter(function (x) { return x.key === v; })[0]; if (!t) return; keep();
       if (S.compose.body.replace(sig(), '').trim() && !confirm('Replace what you\'ve written with this template?')) { this.value = ''; return; }
-      S.compose.body = fill(t.text); if (t.subject && !S.compose.threadId) S.compose.subject = fill(t.subject); S.el.querySelector('#emBody').value = S.compose.body; S.el.querySelector('#emSub').value = S.compose.subject;
+      setBody(fill(t.text)); if (t.subject && !S.compose.threadId) S.compose.subject = fill(t.subject); S.el.querySelector('#emSub').value = S.compose.subject;
       S.el.querySelector('#emMsg').textContent = 'Template added: fill in anything in [check: …], then send.'; save(); };
-    S.el.querySelector('#emCancel').onclick = function () { keep(); var c = S.compose; clearTimeout(S.saveT); if (c && (String(c.body || '').replace(sig(), '').trim())) { S.compose = c; S.saveT = 0; API({ op: 'draftsave', draftId: c.draftId || 0, to: c.to, cc: c.cc, subject: c.subject, body: c.body, threadId: c.threadId || '', inReplyTo: c.inReplyTo || '', refs: c.refs || '' }).then(function () { counts(); }); }
+    S.el.querySelector('#emCancel').onclick = function () { keep(); var c = S.compose; clearTimeout(S.saveT); if (c && (String(c.body || '').replace(sig(), '').trim())) { S.compose = c; S.saveT = 0; API({ op: 'draftsave', draftId: c.draftId || 0, to: c.to, cc: c.cc, subject: c.subject, body: c.body, html: c.html || '', threadId: c.threadId || '', inReplyTo: c.inReplyTo || '', refs: c.refs || '' }).then(function () { counts(); }); }
       S.compose = null; S.files = []; presence(false); if (S.open) drawThread(); else drawList(); };
     var d = S.el.querySelector('#emDraft'); if (d) d.onclick = function () { keep(); d.disabled = true; d.textContent = 'Writing…';
-      API({ op: 'draft', id: S.compose.threadId, hint: S.compose.hint || '' }).then(function (r) { d.disabled = false; d.textContent = 'Draft a reply with AI'; if (r && r.ok) { S.compose.body = r.text; S.el.querySelector('#emBody').value = r.text; save(); S.el.querySelector('#emMsg').textContent = 'AI draft using the family\'s details: read it, fill in anything in [check: …], then send.'; } else alert((r && r.error) || 'The AI didn\'t answer.'); }); };
+      API({ op: 'draft', id: S.compose.threadId, hint: S.compose.hint || '' }).then(function (r) { d.disabled = false; d.textContent = 'Draft a reply with AI'; if (r && r.ok) { setBody(r.text); save(); S.el.querySelector('#emMsg').textContent = 'AI draft using the family\'s details: read it, fill in anything in [check: …], then send.'; } else alert((r && r.error) || 'The AI didn\'t answer.'); }); };
     S.el.querySelector('#emSend').onclick = function () { keep(); var c = S.compose, m = S.el.querySelector('#emMsg');
       if (/\[check:/i.test(c.body) || /\[check:/i.test(c.subject)) { m.innerHTML = '<span style="color:#b3261e">Fill in the [check: …] parts first.</span>'; return; }
       if (/\{(first|child|school|staff)\}/.test(c.body)) { m.innerHTML = '<span style="color:#b3261e">Replace the {…} parts first.</span>'; return; }
@@ -544,7 +574,7 @@
       bar.querySelector('button').onclick = function () { clearInterval(tick); bar.remove(); b.disabled = false; m.textContent = 'Not sent. Change anything you like, then press Send again.'; };
       function go() { bar.querySelector('span').textContent = 'Sending…'; bar.querySelector('button').remove(); m.textContent = 'Sending…';
       clearTimeout(S.saveT);
-      API({ op: 'send', to: c.to, cc: c.cc, subject: c.subject, body: c.body, threadId: c.threadId, inReplyTo: c.inReplyTo, refs: c.refs, files: files, draftId: c.draftId || 0 }).then(function (r) {
+      API({ op: 'send', to: c.to, cc: c.cc, subject: c.subject, body: c.body, html: c.html || '', threadId: c.threadId, inReplyTo: c.inReplyTo, refs: c.refs, files: files, draftId: c.draftId || 0 }).then(function (r) {
         bar.remove();
         if (r && r.ok) { var t = c.threadId; S.compose = null; S.files = []; presence(false); if (t) openThread(t); else { S.box = 'sent'; S.tag = ''; list(); } } else { b.disabled = false; m.innerHTML = '<span style="color:#b3261e">' + esc((r && r.error) || 'Not sent.') + '</span>'; } }, function () { bar.remove(); b.disabled = false; m.innerHTML = '<span style="color:#b3261e">Not sent: no connection. Try again.</span>'; }); } };
   }

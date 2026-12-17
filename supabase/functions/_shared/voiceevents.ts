@@ -3,7 +3,8 @@
 import { sql } from "./amaos.ts";
 import { deliver, owns, sendSms } from "./send.ts";
 import { tab } from "./wave1.ts";
-import { d9, pickEvent } from "./voicepick.ts";
+import { d9, pickDays, pickEvent } from "./voicepick.ts";
+import { campForCallers, campOpen } from "./wave3.ts";
 type Row = Record<string, unknown>;
 const s = (v: unknown) => String(v ?? "").trim(), J = (v: unknown): Row => { try { return JSON.parse(s(v) || "{}") as Row; } catch { return {}; } };
 const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(new Date());
@@ -25,25 +26,37 @@ async function list(): Promise<Ev[]> {
     return [...nights, ...camps].sort((a, b) => a.start < b.start ? -1 : 1).slice(0, 4);
 }
 /** The text a caller gets. Mark sees this exact wording on Testing > AI receptionist before it is switched on. */
-export const linkText = (first: string, e: Ev) => "Hi " + (first || "there") + ", it's AMA. Here's the link to book the " + e.name + " at " + e.school + " (" + e.when + "): " + e.link + " Your place is confirmed once you've paid online. Any questions, call 02 9569 1943.";
+export const linkText = (first: string, e: Ev, days: string[] = []) => "Hi " + (first || "there") + ", it's AMA. Here's the link to book the " + e.name + " at " + e.school + " (" + e.when + "): " + e.link + (days.length ? "?days=" + days.join(",") : "") + " Your place is confirmed once you've paid online. Any questions, call 02 9569 1943.";
 /** Text the booking page to the caller. Anything but { sent: true } means staff should call instead. */
-export async function sendLink(name: string, mobile: string, about: string): Promise<{ sent: boolean; event?: string; which?: string[]; why?: string }> {
+export async function sendLink(name: string, mobile: string, about: string, wanted = ""): Promise<{ sent: boolean; days?: string[]; left?: string[]; event?: string; which?: string[]; why?: string }> {
   try {
     const evs = (await list()).filter((e) => e.link), p = pickEvent(about, evs.map((e) => e.name)); if (p === "which") return { sent: false, which: evs.map((e) => e.name) }; if (p === null) return { sent: false, why: "no booking page" };
     const e = evs[p]; if (!(await owns("voicelink"))) return { sent: false, event: e.name, why: "switched off" };
     const pg = await fetch(e.link, { signal: AbortSignal.timeout(6000) }).catch(() => null); if (!pg?.ok) return { sent: false, event: e.name, why: "the booking page did not open" };
-    const body = linkText(name.split(/\s+/)[0], e), r = await deliver(["voicelink", e.start, d9(mobile), today()].join("|"), { flow: "voicelink", record: e.name + " " + e.start, kind: "link", channel: "sms", to: mobile, body }, () => sendSms(mobile, body));
-    return /^(already: )?sent/.test(r) ? { sent: true, event: e.name } : { sent: false, event: e.name, why: r };
+    // Camp: the days they chose, already picked on the page (once Mark has OK'd links with the days on the end)
+    let days: string[] = [], left: string[] = [];
+    if (wanted && /camp/i.test(e.name) && await daysOn()) { const open = campOpen(await tab("Camp bookings", "Booking ID") as Row[], today()), p = pickDays(wanted, today()); days = p.filter((d) => open.includes(d)); left = p.filter((d) => !open.includes(d)).map(long); }
+    const n = (await sql`select count(*)::int as n from ama_os.flow_sends where flow = 'voicelink' and status = 'sent' and right(regexp_replace(to_who, '\\D', '', 'g'), 9) = ${d9(mobile)} and at > now() - interval '1 day'`)[0]?.n ?? 0;
+    const key = ["voicelink", e.start, d9(mobile), today(), ...days].join("|"), again = (await sql`select 1 from ama_os.flow_sends where key = ${key} and status = 'sent'`).length > 0;
+    if (Number(n) >= 4 && !again) return { sent: false, event: e.name, why: "already had 4 links today" };
+    const body = linkText(name.split(/\s+/)[0], e, days), r = await deliver(key, { flow: "voicelink", record: e.name + " " + e.start, kind: "link", channel: "sms", to: mobile, body }, () => sendSms(mobile, body));
+    return /^(already: )?sent/.test(r) ? { sent: true, event: e.name, days: days.map(long), left } : { sent: false, event: e.name, why: r };
   } catch (e) { return { sent: false, why: String((e as Error)?.message ?? e).slice(0, 120) }; }
 }
+const daysOn = async () => (await sql`select value from ama_os.settings where key = 'voice_link_days'`)[0]?.value === "on";
 /** For the screen: is it on, and exactly what would be sent. */
-export async function linkCfg(who: string, on?: unknown) {
+export async function linkCfg(who: string, on?: unknown, withDays?: unknown) {
+  if (typeof withDays === "boolean") await sql`insert into ama_os.settings (key, value, set_by) values ('voice_link_days', ${withDays ? "on" : "off"}, ${who}) on conflict (key) do update set value = excluded.value, set_by = excluded.set_by, set_at = now()`;
   if (typeof on === "boolean") await sql`update ama_os.automations set owner = ${on ? "amaos" : "hub"}, moved_at = now(), moved_by = ${who} where key = 'voice_links'`;
-  return { ok: true, on: await owns("voicelink"), texts: (await list()).map((e) => ({ name: e.name, text: e.link ? linkText("Sarah", e) : "" })) };
+  const evs = await list(), camp = evs.find((e) => e.link && /camp/i.test(e.name)), eg = camp ? campOpen(await tab("Camp bookings", "Booking ID") as Row[], today()).slice(0, 2) : [];
+  return { ok: true, on: await owns("voicelink"), days: await daysOn(), daysText: camp && eg.length ? linkText("Sarah", camp, eg) : "", texts: evs.map((e) => ({ name: e.name, text: e.link ? linkText("Sarah", e) : "" })) };
 }
 export async function eventsFor(): Promise<Row> {
   try {
-    const evs = await list();
-    return { events: evs.map((e) => ({ name: e.name, school: e.school, words: e.words, has_link: !!e.link })), events_say: evs.length ? evs.map((e) => e.words).join(" ") : "There are no holiday camps or Parents' Night Out coming up that I can see. Offer a callback." };
+    const evs = await list(), hasCamp = evs.some((e) => /camp/i.test(e.name));
+    // From tomorrow once today's camp has started (9am)
+    const from = hm() >= "09:00" ? new Date(Date.parse(today() + "T12:00:00Z") + 864e5).toISOString().slice(0, 10) : today();
+    const camp = hasCamp ? await tab("Camp bookings", "Booking ID").then((r) => campForCallers(r as Row[], from)).catch((e) => { console.log("camp days: " + e); return null; }) : null;
+    return { ...(camp && camp.open_days.length + camp.full_days.length ? { camp } : {}), events: evs.map((e) => ({ name: e.name, school: e.school, words: e.words, has_link: !!e.link })), events_say: evs.length ? evs.map((e) => e.words).join(" ") : "There are no holiday camps or Parents' Night Out coming up that I can see. Offer a callback." };
   } catch (e) { console.log("voice events: " + e); return { events: [], events_say: "I can't check the events just now. Offer a callback." }; }
 }
