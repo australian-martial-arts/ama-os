@@ -143,7 +143,7 @@ async function book(b: Row) {
 /** 16 Dec 2026 (Tate): every callback the receptionist promises goes on My Day ("Calls to return") until someone calls or texts them back.
  *  Always on (test mode or not): it only tells the team; nothing is sent to the family. */
 async function callback(b: Row) {
-  const name = s(b.name || b.caller_name || [b.parent_first_name || b.first_name, b.parent_last_name || b.last_name].filter(Boolean).join(" ")).slice(0, 80);
+  const name = s(b.name || b.caller_name || [b.parent_first_name || b.first_name, b.parent_last_name || b.last_name].filter(Boolean).join(" ")).slice(0, 80).replace(/^(name )?(not given|unknown|not provided)$/i, "");
   const mobile = s(b.mobile || b.phone).slice(0, 30), d = mobile.replace(/\D/g, "");
   const okNum = goodPhone(mobile), miss = isMissed(b), stage = miss ? missedStage(b.topic) : "final";
   if (miss && stage !== "final") { // 18 Dec 2026 (Tate): the missed call agent saves the call before it tries to help, and clears it once it has
