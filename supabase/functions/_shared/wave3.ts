@@ -88,7 +88,7 @@ export async function campHub(me: Me, b: Row) {
   const byDay: Record<string, Row[]> = {}; for (const d of days) byDay[s(d.date)] = [];
   let paid = 0, money = 0, nonMembers = 0, kids = 0;
   for (const r of rows) {
-    const st = s(r["Status"]), isTest = /^TEST/i.test(st); if (/cancel/i.test(st) || (isTest && !showTest)) continue;
+    const st = s(r["Status"]), isTest = /^TEST/i.test(st); if (/cancel/i.test(st) || /^held/i.test(st) || (isTest && !showTest)) continue; // 17 Dec 2026 (Hakan): not paid = not booked
     kids++; if (/^paid/i.test(st)) { paid++; money += Number(r["Total"]) || 0; } if (r["Member"] === "No") nonMembers++;
     for (const d of s(r["Days"]).split(",").map((x) => day10(x.trim()))) { if (!byDay[d]) continue;
       byDay[d].push({ row: r._row, id: r["Booking ID"], child: r["Child"], age: r["Age"], member: r["Member"], status: st, parent: (s(r["Parent first"]) + " " + s(r["Parent last"])).trim(), mobile: r["Mobile"], medical: r["Medical"], allergies: r["Allergies"], medication: r["Medication"], pickup: r["Pickup people"], emergency: r["Emergency contact"], photo: r["Photo OK"], notes: r["Notes"], instructor: r["Instructor notes"], trial: dMMM(r["Trial booked"]), trialOffered: dMMM(r["Trial offered"]), stage: r["Follow-up stage"] }); }
@@ -102,7 +102,7 @@ export async function campHub(me: Me, b: Row) {
   res.rosterLog = log.slice(-40).reverse().map((r) => ({ at: atLog(r["At"]), by: r["By"] ?? "", change: r["Change"] ?? "", staff: r["Staff"] ?? "", day: day10(r["Day"]), other: r["Other"] ?? "", mobile: r["Mobile"] ?? "", text: r["Text"] ?? "", sent: r["Sent"] ?? "" }));
   if (!noMoney) { // campMoney_
     const C = CAMP.costs; let pd = 0, booked = 0, refunded = 0;
-    for (const r of rows) { const st = s(r["Status"]), t = Number(r["Total"]) || 0; if (/^TEST/i.test(st)) continue; if (/^refunded/i.test(st)) refunded += t; else if (/^paid/i.test(st)) pd += t; if (!/cancel|refund/i.test(st)) booked += t; }
+    for (const r of rows) { const st = s(r["Status"]), t = Number(r["Total"]) || 0; if (/^TEST/i.test(st)) continue; if (/^refunded/i.test(st)) refunded += t; else if (/^paid/i.test(st)) pd += t; if (!/cancel|refund|^held/i.test(st)) booked += t; }
     const perDay = out.map((d) => { const K = d.kids as Row[], kn = K.filter((k) => !/^TEST/i.test(s(k.status)) && !/cancel|refund/i.test(s(k.status))).length, staff = kn ? Math.max(1, Math.ceil(kn / CAMP.ratio)) : 0;
       const rev = K.reduce((a, k) => { const r = rows.find((x) => x._row === k.row); return a + (r && !/^TEST/i.test(s(r["Status"])) ? (Number(r["Price per day"]) || 0) : 0); }, 0);
       const cost = staff * C.staffHours * C.staffHourly + kn * C.perChildDay + (kn ? C.perDayFixed : 0) + rev * C.squarePct / 100;

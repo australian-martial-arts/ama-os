@@ -18657,7 +18657,7 @@ function campTaken_(rows) {
   const taken = {}, now = Date.now();
   (rows || campRows_()).forEach(function (r) {
     const st = String(r.Status || ''), at = r.At instanceof Date ? r.At.getTime() : 0;
-    if (!(/^paid/i.test(st) || (/^held/i.test(st) && now - at < 30 * 60000))) return;
+    if (!/^paid/i.test(st)) return; // 17 Dec 2026 (Hakan): only paid bookings take a place (no places held while paying)
     String(r.Days || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean).forEach(function (d) { taken[d] = (taken[d] || 0) + 1; });
   });
   return taken;
@@ -18928,21 +18928,29 @@ function campBook_(b) {
     const full = Object.keys(need).filter(function (d) { return (taken[d] || 0) + need[d] > CAMP.cap; });
     if (full.length && CAMP.live) return { ok: false, full: full, error: 'Sorry, ' + full.map(function (d) { return valid[d].label; }).join(', ') + (full.length > 1 ? ' are' : ' is') + ' now full. Please choose another day.' };
     // 27 Nov 2026 (Mark): 5 random letters/numbers (not guessable, no clashes); still HC + date so staff can read it
-    const AB = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', have = {}; rows.forEach(function (r) { have[String(r['Booking ID'])] = 1; });
+    const AB = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', have = {}; rows.forEach(function (r) { have[String(r['Booking ID'])] = 1; }); campCoRows_().forEach(function (c) { have[c.id] = 1; });
     let id = ''; do { id = 'HC' + Utilities.formatDate(new Date(), CONFIG.timezone, 'MMdd'); for (let q = 0; q < 5; q++) id += AB.charAt(Math.floor(Math.random() * AB.length)); } while (have[id]);
     const now = new Date();
     /* friend referral (no discount): ?ref=<booking id> on the camp link */
     const ref = String(b.ref || '').replace(/[^A-Z0-9]/gi, '').toUpperCase().slice(0, 12); let refBy = '';
     if (ref) { const rr = rows.filter(function (r) { return String(r['Booking ID']) === ref; })[0]; if (rr) refBy = ref + ' (' + (rr['Parent first'] + ' ' + rr['Parent last']).trim() + ')'; }
-    const sh = campSheet_(), H = CAMP.headers; let total = 0;
+    const sh = campSheet_(), H = CAMP.headers, out = []; let total = 0;
     kids.forEach(function (k) {
       const p = campPrice_(k.days.length, now); total += p.total;
       const o = { 'Booking ID': id, 'At': now, 'Status': CAMP.live ? 'held - waiting for payment' : 'TEST (payment not connected)', 'Parent first': first, 'Parent last': last,
         'Mobile': mobile, 'Email': email, 'Child': k.name, 'Age': k.age, 'Member': k.member, 'Days': k.days.join(', '), 'Day count': k.days.length,
         'Price per day': p.per, 'Total': p.total, 'Medical': k.medical, 'Allergies': k.allergies, 'Medication': k.medication, 'Pickup people': s(b.pickup, 300),
         'Emergency contact': s(b.emergency, 200), 'Photo OK': b.photos ? 'Yes' : 'No', 'Heard about': refBy ? 'Referred by ' + refBy : s(b.heard, 120), 'Notes': (b.marketing === false ? '[No marketing] ' : '') + (k.stay ? '[Staying for class: ' + k.stay + '] ' : '') + s(b.notes, 400), 'Trial offered': k.trial ? 'Asked for a free trial before camp' : '', 'Source': campSrc_(b) };
-      sh.appendRow(H.map(function (h) { return o[h] == null ? '' : o[h]; }));
+      out.push(H.map(function (h) { return o[h] == null ? '' : o[h]; }));
     });
+    // 17 Dec 2026 (Hakan, Mark): a live booking is only made once Square has the payment (campCoTick_). Until then it is a checkout: not counted, in no list, nothing sent.
+    if (CAMP.live) {
+      const pay = campCoStart_(id, total, email, mobile, out);
+      if (!pay) return { ok: false, error: 'Sorry, we couldn\'t open the payment page, so nothing has been booked. Please try again, or call us on (02) 9569 1943.' };
+      try { campGhl_(first, last, mobile, email, b); } catch (e) { Logger.log('campGhl_ ' + e); }
+      return { ok: true, id: id, total: total, live: true, share: campShareUrl_(id), pay: pay, message: '' };
+    }
+    out.forEach(function (row) { sh.appendRow(row); });
     try { if (CAMP.live || /@australianmartialarts\.com\.au$/i.test(email)) campGhl_(first, last, mobile, email, b); } catch (e) { Logger.log('campGhl_ ' + e); }
     return { ok: true, id: id, total: total, live: CAMP.live, share: campShareUrl_(id), pay: CAMP.live ? campPaySafe_(id, total, email, mobile) : '',
       message: CAMP.live ? 'Your places are held for 30 minutes while you pay.' : 'Test booking saved. Payment is not connected yet, so no money was taken and nothing was sent.' };
@@ -19001,12 +19009,13 @@ function campPayUrl_(id, total, email, mobile) {
 /* mark bookings paid when Square shows the order paid */
 function campCheckPaid_() {
   if (!sqReady_()) return 0;
+  try { campCoTick_(); } catch (e) { Logger.log('camp checkouts ' + e); } // 17 Dec 2026: paid checkouts become bookings first
   const sh = campSheet_(), v = sh.getDataRange().getValues(), H = v[0].map(String);
   const c = function (h) { return H.indexOf(h); }, cSt = c('Status'), cRef = c('Payment ref'), cPaid = c('Paid at'), cAt = c('At');
   let n = 0;
 
   // (1) held bookings -> paid
-  const open = []; v.forEach(function (r, i) { if (i && /^held/i.test(String(r[cSt])) && r[cRef] && (!(r[cAt] instanceof Date) || Date.now() - r[cAt].getTime() < 3 * 864e5)) open.push(i); });
+  const open = []; v.forEach(function (r, i) { if (i && /^held/i.test(String(r[cSt])) && r[cRef]) open.push(i); }); // 17 Dec 2026: no 3-day limit, so a late payment is still seen
   if (open.length) {
     const ids = open.map(function (i) { return String(v[i][cRef]); }).filter(function (x, k, a) { return a.indexOf(x) === k; });
     const paid = {}; (sq_('/orders/batch-retrieve', { location_id: sqLocation_(), order_ids: ids.slice(0, 100) }).orders || []).forEach(function (o) {
@@ -19035,6 +19044,127 @@ function campCheckPaid_() {
   return n;
 }
 function campPaySafe_(id, total, email, mobile) { try { return campPayUrl_(id, total, email, mobile); } catch (e) { Logger.log('campPayUrl_ ' + e); return ''; } }
+/* ===== 17 Dec 2026 (Hakan, Mark): no booking without payment =====
+   The booking form saves a CHECKOUT in 'Camp checkouts' (one row per family): not a booking, takes no place, is in no list or number,
+   and nothing is sent. campCoTick_ (part of every camp paid check, every 10 minutes and when the camp page loads) turns a paid
+   checkout into the booking rows (status paid) and the usual confirmation goes. One reminder text with the same payment link after an
+   hour (CAMP_CO.remindOn: OFF until Mark approves the wording). After 7 days an unpaid checkout is closed and kept as a record. */
+const CAMP_CO = { tab: 'Camp checkouts', remindOn: false, remindAfterMin: 60, closeAfterDays: 7,
+  headers: ['Booking ID', 'At', 'Status', 'Parent', 'Mobile', 'Total', 'Order id', 'Link', 'Rows', 'Reminded', 'Done at'] };
+function campCoSheet_() { return stockSheetOf_(CAMP_CO.tab, CAMP_CO.headers); }
+function campCoRows_() {
+  const sh = campCoSheet_(), v = sh.getDataRange().getValues(), H = v[0].map(String);
+  return v.slice(1).map(function (r, i) { const o = { _row: i + 2 }; H.forEach(function (h, j) { o[h] = r[j]; }); o.id = String(o['Booking ID'] || ''); return o; }).filter(function (o) { return o.id; });
+}
+/* a Square link for the whole family, and the checkout row. Returns the link, or '' (then nothing is saved) */
+function campCoStart_(id, total, email, mobile, rows) {
+  if (!sqReady_() || !(total > 0)) return '';
+  let link = {};
+  try {
+    const m9 = String(mobile || '').replace(/\D/g, '').slice(-9);
+    const body = { idempotency_key: 'camp-' + id, description: 'AMA Holiday Camp ' + id, payment_note: 'Holiday camp booking ' + id,
+      quick_pay: { name: 'AMA Holiday Ninja Camp (booking ' + id + ')', price_money: { amount: Math.round(total * 100), currency: 'AUD' }, location_id: sqLocation_() },
+      checkout_options: { redirect_url: CAMP.pageUrl + '?paid=' + encodeURIComponent(id), ask_for_shipping_address: false }, pre_populated_data: {} };
+    if (email) body.pre_populated_data.buyer_email = email;
+    if (m9.length === 9 && m9[0] === '4') body.pre_populated_data.buyer_phone_number = '+61' + m9;
+    link = sq_('/online-checkout/payment-links', body).payment_link || {};
+  } catch (e) { Logger.log('campCoStart_ ' + e); return ''; }
+  if (!link.url || !link.order_id) return '';
+  const H = CAMP.headers, r0 = rows[0];
+  campCoSheet_().appendRow([id, new Date(), 'checkout', (String(r0[H.indexOf('Parent first')]) + ' ' + String(r0[H.indexOf('Parent last')])).trim(), String(mobile), total, link.order_id, link.url,
+    JSON.stringify(rows.map(function (r) { return r.map(function (x) { return x instanceof Date ? x.toISOString() : x; }); })), '', '']);
+  return link.url;
+}
+function campCoKids_(rows) { const H = CAMP.headers, k = rows.map(function (r) { return String(r[H.indexOf('Child')] || '').trim().split(/\s+/)[0]; }).filter(Boolean); return k.length < 2 ? (k[0] || 'your child') : k.slice(0, -1).join(', ') + ' and ' + k[k.length - 1]; }
+/* the reminder for a checkout that was not paid (OFF until Mark approves it: CAMP_CO.remindOn) */
+function campCoRemindText_(c) {
+  const rows = JSON.parse(c.Rows || '[]'), first = String((rows[0] || [])[CAMP.headers.indexOf('Parent first')] || '').trim();
+  return 'Hi ' + first + ', you started booking AMA Holiday Camp for ' + campCoKids_(rows) + ' but the payment wasn\'t finished, so nothing is booked yet. Places are only saved once payment is made. ' +
+    'To book, please pay $' + c.Total + ' here: ' + c.Link + ' Any questions, call us on (02) 9569 1943. AMA';
+}
+function campCoTick_() {
+  const open = campCoRows_().filter(function (c) { return /^checkout/i.test(String(c.Status)); }); if (!open.length) return 0;
+  const lock = LockService.getScriptLock(); if (!lock.tryLock(15000)) return 0;
+  try {
+    const ids = open.map(function (c) { return String(c['Order id']); }).filter(function (x, k, a) { return x && a.indexOf(x) === k; }), paid = {};
+    for (let i = 0; i < ids.length; i += 100) (sq_('/orders/batch-retrieve', { location_id: sqLocation_(), order_ids: ids.slice(i, i + 100) }).orders || []).forEach(function (o) {
+      const due = o.net_amount_due_money ? o.net_amount_due_money.amount : null; if (o.state === 'COMPLETED' || (o.tenders && o.tenders.length && due === 0)) paid[o.id] = 1; });
+    const cs = campCoSheet_(), CH = cs.getRange(1, 1, 1, cs.getLastColumn()).getValues()[0].map(String), cc = function (h) { return CH.indexOf(h) + 1; };
+    const now = new Date(), stamp = Utilities.formatDate(now, CONFIG.timezone, 'd MMM h:mm a'); let n = 0;
+    open.forEach(function (c) {
+      if (paid[String(c['Order id'])]) {
+        const bs = campSheet_(), have = campRows_().some(function (r) { return String(r['Booking ID']) === c.id; });
+        if (!have) {
+          const BH = bs.getRange(1, 1, 1, bs.getLastColumn()).getValues()[0].map(String), taken = campTaken_();
+          JSON.parse(c.Rows || '[]').forEach(function (arr) {
+            const o = {}; CAMP.headers.forEach(function (h, j) { o[h] = arr[j]; });
+            o.Status = 'paid'; o['Paid at'] = now; o['Payment ref'] = String(c['Order id']); o.At = o.At ? new Date(o.At) : now;
+            const over = String(o.Days || '').split(',').map(function (x) { return x.trim(); }).filter(function (d) { return d && (taken[d] || 0) >= CAMP.cap; });
+            if (over.length) o.Notes = '[Paid when ' + over.join(', ') + ' was already full: check numbers] ' + String(o.Notes || '');
+            bs.appendRow(BH.map(function (h) { return o[h] == null ? '' : o[h]; }));
+          });
+        }
+        cs.getRange(c._row, cc('Status')).setValue('booked'); cs.getRange(c._row, cc('Done at')).setValue(now); n++;
+        try { campAfterPaid_(c.id); } catch (e) { Logger.log('campAfterPaid_ ' + e); }
+        return;
+      }
+      const age = c.At instanceof Date ? now.getTime() - c.At.getTime() : 0;
+      if (age > CAMP_CO.closeAfterDays * 864e5) { cs.getRange(c._row, cc('Status')).setValue('not paid - closed'); cs.getRange(c._row, cc('Done at')).setValue(now); return; }
+      if (CAMP_CO.remindOn && !c.Reminded && age > CAMP_CO.remindAfterMin * 60000) {
+        const e = normalisePhone_(String(c.Mobile || '')), ok = !!(e && sendSms_(e, campCoRemindText_(c)));
+        cs.getRange(c._row, cc('Reminded')).setValue(stamp + (ok ? ' sent' : ' not sent'));
+      }
+    });
+    return n;
+  } finally { lock.releaseLock(); }
+}
+/* management preview of the checkout reminder, exactly as sent */
+function campCoRemindPreview17Dec() {
+  const ex = { Total: 240, Link: 'https://square.link/u/EXAMPLE', Rows: JSON.stringify([CAMP.headers.map(function (h) { return h === 'Parent first' ? 'Sarah' : h === 'Child' ? 'Leo Smith' : ''; })]) };
+  Logger.log(smsClean_(campCoRemindText_(ex)));
+}
+
+/* 17 Dec 2026 (Hakan; wording approved by Mark 17 Dec): one-off payment reminder for the unpaid bookings Hakan listed.
+   Checks Square first (anything paid is marked paid and is not texted). Preview logs the texts; Send sends them once. */
+const CAMP17 = ['HC1201XLCP2', 'HC1214TFD56', 'HC1216W7FEQ'];
+function campPayRemindText_(first, kids, firstDay, total, link) {
+  return 'Hi ' + first + ', ' + kids + '\'s AMA Holiday Camp booking isn\'t paid yet, so their places aren\'t confirmed. Their first day is ' + firstDay + '. To lock in their days, please pay $' + total + ' here: ' + link + '. Any questions, call us on (02) 9569 1943. AMA';
+}
+function camp17DecRemind_(send) {
+  try { campCheckPaid_(); } catch (e) { Logger.log('campCheckPaid_ ' + e); }
+  const rows = campRows_(), sh = campSheet_(), H = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String), cT = H.indexOf('Texts') + 1, cN = H.indexOf('Notes') + 1;
+  CAMP17.forEach(function (id) {
+    const rs = rows.filter(function (r) { return String(r['Booking ID']) === id; });
+    if (!rs.length) { Logger.log(id + ': not found'); return; }
+    if (!rs.every(function (r) { return /^held/i.test(String(r.Status)); })) { Logger.log(id + ': ' + rs[0].Status + ', so no reminder'); return; }
+    if (rs.some(function (r) { return /payment reminder/i.test(String(r.Texts || '')); })) { Logger.log(id + ': already reminded'); return; }
+    const total = rs.reduce(function (a, r) { return a + (Number(r.Total) || 0); }, 0), days = [];
+    rs.forEach(function (r) { String(r.Days || '').split(',').map(function (x) { return x.trim().slice(0, 10); }).forEach(function (d) { if (d && days.indexOf(d) < 0) days.push(d); }); });
+    days.sort(); const firstDay = campLabels_(days[0])[0], kids = campCoKids_(rs.map(function (r) { return CAMP.headers.map(function (h) { return r[h]; }); })), pf = String(rs[0]['Parent first'] || '').trim().replace(/^./, function (c) { return c.toUpperCase(); });
+    if (!send) { Logger.log(id + ' | ' + rs.length + ' children | $' + total + ' | ' + smsClean_(campPayRemindText_(pf, kids, firstDay, total, '[Square link]'))); return; }
+    const oldRef = String(rs[0]['Payment ref'] || ''), link = campPayFresh_(id, total, String(rs[0].Email || ''), String(rs[0].Mobile || ''));
+    if (!link) { Logger.log(id + ': no Square link, not sent'); return; }
+    const e = normalisePhone_(String(rs[0].Mobile || '')), ok = !!(e && sendSms_(e, campPayRemindText_(pf, kids, firstDay, total, link)));
+    rs.forEach(function (r) { sh.getRange(r._row, cT).setValue(String(r.Texts || '') + ' [17 Dec payment reminder ' + (ok ? 'sent' : 'NOT sent') + ']');
+      if (oldRef) sh.getRange(r._row, cN).setValue((String(r.Notes || '') + ' [17 Dec: new payment link; old Square order ' + oldRef + ']').trim()); });
+    Logger.log(id + ': ' + (ok ? 'sent' : 'NOT sent'));
+  });
+}
+function camp17DecRemindPreview() { camp17DecRemind_(false); }
+function camp17DecRemindSend() { camp17DecRemind_(true); }
+
+/* 17 Dec 2026 (Hakan, Mark: archive, don't delete): test bookings and duplicates move to 'Camp test archive'. Only rows still unpaid move. */
+const CAMP17_OUT = ['HC12022DSP4', 'HC11274KJ8T', 'HC1204CPCDX', 'HC1204YXRYK', 'HC1206SMFMW'];
+function camp17DecArchive_(ids, why) {
+  const sh = campSheet_(), v = sh.getDataRange().getValues(), H = v[0].map(String), cId = H.indexOf('Booking ID'), cSt = H.indexOf('Status'), ss = SpreadsheetApp.openById(HOLD.sheetId);
+  let arc = ss.getSheetByName('Camp test archive'); if (!arc) { arc = ss.insertSheet('Camp test archive'); arc.appendRow(['Moved at', 'From tab', 'Row values']); }
+  const now = new Date(), go = [];
+  v.forEach(function (r, i) { if (i && ids.indexOf(String(r[cId])) > -1) { if (/^held/i.test(String(r[cSt]))) go.push(i + 1); else Logger.log(r[cId] + ' is ' + r[cSt] + ', left alone'); } });
+  go.forEach(function (row) { arc.appendRow([now, CAMP.tab + ' (' + why + ')'].concat(v[row - 1])); });
+  go.sort(function (a, b) { return b - a; }).forEach(function (row) { sh.deleteRow(row); });
+  Logger.log('Moved ' + go.length + ' rows to Camp test archive');
+}
+function camp17DecArchive() { camp17DecArchive_(CAMP17_OUT, '17 Dec: test or duplicate, Hakan'); }
 /* Mark: makes one real $1 Square checkout link to try the flow (pay it, then refund it in Square). Nothing else changes. */
 function campSquareTestLink9Nov() {
   const j = sq_('/online-checkout/payment-links', { idempotency_key: 'camp-test-' + Date.now(), quick_pay: { name: 'AMA camp payment TEST ($1, refund after)', price_money: { amount: 100, currency: 'AUD' }, location_id: sqLocation_() },
@@ -19080,7 +19210,7 @@ function campHub_(who, b) {
   let paid = 0, money = 0, nonMembers = 0, kids = 0;
   rows.forEach(function (r) {
     const st = String(r.Status || ''), isTest = /^TEST/i.test(st);
-    if (/cancel/i.test(st) || (isTest && !showTest)) return;
+    if (/cancel/i.test(st) || /^held/i.test(st) || (isTest && !showTest)) return; // 17 Dec 2026 (Hakan): not paid = not booked (still in the bookings list)
     kids++; if (/^paid/i.test(st)) { paid++; money += Number(r.Total) || 0; } if (r.Member === 'No') nonMembers++;
     String(r.Days || '').split(',').map(function (x) { return x.trim(); }).forEach(function (d) {
       if (!byDay[d]) return;
@@ -19316,7 +19446,7 @@ function campRefund_(who, b) {
 function campMoney_(days, rows) {
   const C = CAMP.costs; let paid = 0, booked = 0, refunded = 0;
   rows.forEach(function (r) { const st = String(r.Status || ''), t = Number(r.Total) || 0; if (/^TEST/i.test(st)) return;
-    if (/^refunded/i.test(st)) refunded += t; else if (/^paid/i.test(st)) paid += t; if (!/cancel|refund/i.test(st)) booked += t; });
+    if (/^refunded/i.test(st)) refunded += t; else if (/^paid/i.test(st)) paid += t; if (!/cancel|refund|^held/i.test(st)) booked += t; });
   const perDay = days.map(function (d) {
     const kids = d.kids.filter(function (k) { return !/^TEST/i.test(String(k.status)) && !/cancel|refund/i.test(String(k.status)); }).length, staff = kids ? Math.max(1, Math.ceil(kids / CAMP.ratio)) : 0;
     const rev = d.kids.reduce(function (s, k) { const r = rows.filter(function (x) { return x._row === k.row; })[0]; return s + (r && !/^TEST/i.test(String(r.Status)) ? (Number(r['Price per day']) || 0) : 0); }, 0);
