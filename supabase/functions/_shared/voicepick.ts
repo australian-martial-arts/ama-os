@@ -94,3 +94,19 @@ export function wholeDays<T extends { iso: string }>(list: T[], asked: boolean, 
   const until = new Date(Date.parse(first + "T12:00:00Z") + span * 864e5).toISOString().slice(0, 10), top = list.filter((x) => day(x) <= until);
   return { top, until, few: [...new Set(top.map(day))].slice(0, 2).flatMap((d) => top.filter((x) => day(x) === d).slice(0, 2)) };
 }
+export const d9 = (x: unknown) => str(x).replace(/\D/g, "").slice(-9);
+/** 17 Dec 2026: when the AI may ring a family. ACMA's telemarketing hours: weekdays 9am to 8pm, Saturday 9am to 5pm, never on a Sunday or
+ *  a public holiday. Our closed days count as holidays. The last call starts 15 minutes before the end. */
+export function callTime(now: Date, closed: Record<string, string>): { ok: boolean; why: string } {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: "Australia/Sydney", weekday: "short", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(now).map((x) => [x.type, x.value]));
+  const d = p.year + "-" + p.month + "-" + p.day, m = (Number(p.hour) % 24) * 60 + Number(p.minute), end = p.weekday === "Sat" ? 17 * 60 : 20 * 60;
+  if (closed[d]) return { ok: false, why: "No calls today: " + closed[d] + "." }; if (p.weekday === "Sun") return { ok: false, why: "No calls on a Sunday." };
+  return m >= 9 * 60 && m <= end - 15 ? { ok: true, why: "" } : { ok: false, why: "Calls are weekdays 9am to 7:45pm and Saturday 9am to 4:45pm." };
+}
+/** May the AI ring about this missed trial? The first reason that stops it, in plain words. */
+export function missedState(x: { date: string; today: string; mobile: string; followed: boolean; rung: boolean; result: string; stop: boolean; enrolled: boolean; coming: boolean; dnd: boolean; unsure: boolean }): { ok: boolean; why: string } {
+  const no = (why: string) => ({ ok: false, why });
+  if (x.stop) return no("Asked us not to ring"); if (x.result) return no("AI call: " + x.result); if (x.rung) return no("Already rung"); if (x.enrolled) return no("Enrolled");
+  if (x.followed) return no("Staff have followed up"); if (!goodPhone(x.mobile, true)) return no("No mobile"); if (x.date >= x.today) return no("Missed today: they get the text first");
+  if (x.unsure) return no("Couldn't check GHL just now"); if (x.dnd) return no("Do not disturb is on"); if (x.coming) return no("Has another trial booked"); return { ok: true, why: "" };
+}

@@ -13,7 +13,8 @@ import { cancelTrial, comingTrials, named } from "../_shared/voicetrial.ts";
 import { tab } from "../_shared/wave1.ts";
 import { closedMap } from "../_shared/deputy.ts";
 import { voiceKey } from "../_shared/voicekey.ts";
-import { fits, goodPhone, mainClass, months, noClass, pick, wholeDays } from "../_shared/voicepick.ts";
+import { missedRows } from "../_shared/voicemissed.ts";
+import { d9, fits, goodPhone, mainClass, months, noClass, pick, wholeDays } from "../_shared/voicepick.ts";
 
 type Row = Record<string, unknown>;
 const s = (v: unknown) => String(v ?? "").trim();
@@ -186,6 +187,34 @@ async function mytrial(b: Row) {
   await clear(); return { ok: true, moved: true, ...to, say: "Done. " + (t.student || "The trial") + " is now in " + cal.cls.replace(/\s*\([^)]*\)/g, "") + " at " + sc + " on " + hit.when + "." };
 }
 
+/** 17 Dec 2026 (Tate): the outbound agent's three actions, for a call about a missed trial. */
+const myMissed = async (b: Row) => { const n = d9(b.mobile || b.phone); return n.length === 9 ? (await missedRows()).find((m) => d9(m.mobile) === n) : undefined; };
+const plain = (cls: string) => cls.replace(/\s*\([^)]*\)/g, "");
+async function missed(b: Row) {
+  const m = await myMissed(b); if (!m) return { ok: true, found: false, say: "There is no missed trial to rebook for this number. Apologise for the bother, thank them and end the call." };
+  const coming = await comingTrials(m.mobile); if (coming.length) return { ok: true, found: false, already_booked: true, say: "They already have a trial booked on " + tlabel(coming[0].iso) + ". Say we look forward to seeing them, and end the call." };
+  return { ok: true, found: true, trial: m.id, student: m.child, school: m.school, class: m.cls, missed_on: dlabel(m.date), say: "Missed trial: " + (m.child || m.parent) + ", " + plain(m.cls) + " at " + m.school + " on " + dlabel(m.date) + ". Use Find trial times with this school and class for new times." };
+}
+async function rebook(b: Row) {
+  const m = await myMissed(b); if (!m) return { ok: false, say: "I can't find the missed trial for this number. Offer a callback." };
+  const sc = school(b.school) || m.school, here = (await receptionistCalendars()).filter((c) => c.loc === sc), want = s(b.class) || m.cls;
+  const cal = here.find((c) => norm(c.cls) === norm(want)) ?? pick(here, want, ""); if (!cal) return { ok: false, say: sc + " doesn't have " + plain(want) + " trials. Offer " + m.school + ", or a callback." };
+  const list = await freeTimes(cal, ""), hit = matchTime(list, b); if (!hit && list.failed) return BUSY;
+  if (!hit) return { ok: false, say: "That time isn't free for " + cal.cls + " at " + sc + ". The next free times are " + sayList(list.slice(0, 3).map((x) => x.when)) + "." };
+  const kids = m.child.split(/\s*(?:&|,|\band\b)\s*/i).filter(Boolean), [first, ...rest] = m.parent.split(/\s+/), plan = { trial: m.id, school: sc, class: cal.cls, when: hit.when, kids: kids.join(" and "), parent: m.parent };
+  if ((await sql`select value from ama_os.settings where key = 'voice_rebook'`)[0]?.value !== "on") return { ok: true, test: true, ...plan, say: "Test mode, nothing was booked. It would rebook " + (plan.kids || m.parent) + " into " + cal.cls + " at " + sc + " on " + hit.when + "." };
+  const r = await trialBook({ name: WHO }, { first, last: rest.join(" "), email: "", phone: m.mobile, source: "AI receptionist (missed trial call)", rebookOf: m.id, why: "", whyCat: "",
+    students: (kids.length ? kids : [m.parent]).map((n) => ({ name: n, dob: "", calendarId: hit.cal, slot: hit.iso })), ff: { know: "Rebooked by the AI assistant on a call about a missed trial." } },
+    async (t, kc, id, f) => { await sql`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values (${t}, ${id}, ${kc}, 'add', ${sql.json(f as never)}, ${WHO})`; }) as Row;
+  if (!r.ok) return { ok: false, dup: !!r.dup, error: s(r.error), say: r.dup ? "They already have a trial booked. A team member will call to confirm it." : "I couldn't finish the booking. Offer a callback." };
+  return { ok: true, booked: true, ...plan, say: "Booked: " + (plan.kids || m.parent) + ", " + plain(cal.cls) + " at " + sc + " on " + hit.when + ". A text with the details is on its way." };
+}
+async function missedresult(b: Row) {
+  const m = await myMissed(b), t = s(b.result || b.outcome).toLowerCase();
+  const outcome = /stop|don.?t call|do not call|remove|unsub/.test(t) ? "stop" : /wrong/.test(t) ? "wrong number" : /call.?back|later|person/.test(t) ? "wants a callback" : /voicemail|no answer|machine/.test(t) ? "voicemail" : /not interested|^no\b|not now/.test(t) ? "not interested" : /rebook|booked|yes/.test(t) ? "rebooked" : "other";
+  return { ok: true, saved: true, outcome, trial: m?.id ?? "", say: outcome === "stop" ? "Done. We won't ring them again about this. Say sorry for the bother and end the call now." : "Done. Thank them and end the call." };
+}
+
 Deno.serve(async (req) => {
   if (req.method !== "POST" && req.method !== "GET") return json({ ok: false }, 405);
   const url = new URL(req.url);
@@ -198,7 +227,8 @@ Deno.serve(async (req) => {
   let out: Row;
   try {
     out = act === "classes" ? await classes(b) : act === "times" ? await times(b) : act === "book" ? await book(b) : act === "callback" ? await callback(b) : act === "mytrial" ? await mytrial(b)
-      : { ok: false, say: "Unknown action (classes, times, book, mytrial or callback)." };
+      : act === "missed" ? await missed(b) : act === "rebook" ? await rebook(b) : act === "missedresult" ? await missedresult(b)
+      : { ok: false, say: "Unknown action (classes, times, book, mytrial, callback, missed, rebook or missedresult)." };
   } catch (e) { console.log("amaos-voice " + act + ": " + String((e as Error)?.message ?? e)); out = { ok: false, say: "Something went wrong on our side. A team member will call back." }; }
   const keep = { ...b }; delete keep.key;
   try { await sql`insert into ama_os.voice_calls (act, input, result, booked) values (${act}, ${sql.json(keep as never)}, ${sql.json(out as never)}, ${!!out.booked})`; } catch (e) { console.log("voice_calls: " + e); }
