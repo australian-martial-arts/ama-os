@@ -19,6 +19,10 @@ async function token() { if (TOKEN) return TOKEN; TOKEN = await secretKey("GHL_T
 /** 7 Dec 2026: a contact's mobile for AMA OS's own trial records (cached 15 minutes). */
 export async function contactPhone(cid: string) { return await cached("ghl_ph_" + cid, 900, async () => { try { const d = await ghl("/contacts/" + cid); return String((d.contact ?? d).phone ?? ""); } catch { return ""; } }); }
 export async function ghlConnected() { return !!(await token()); }
+/** 17 Dec 2026: a GHL answer as it comes (for call recordings, which are audio, and answers that may be missing). Never throws on a status. */
+export async function ghlRaw(path: string, accept = "application/json") {
+  return await fetch(BASE + path, { headers: { Authorization: "Bearer " + (await token()), Version: VERSION, Accept: accept }, signal: AbortSignal.timeout(20000) });
+}
 export async function ghl(path: string, q: Record<string, string | number> = {}) {
   const u = new URL(BASE + path); for (const [k, v] of Object.entries(q)) u.searchParams.set(k, String(v));
   // 8 Dec 2026: never wait more than 12 seconds for GHL (one slow answer was holding Close the sale for over a minute)

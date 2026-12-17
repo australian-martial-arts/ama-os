@@ -10,7 +10,7 @@
   var TZ = 'Australia/Sydney', LOC = 'mJHWOMMUzCTf7U6UVESA';
   var S = { chan: {}, tc: {}, tcBusy: {}, el: null, box: 'open', q: '', rows: [], counts: {}, sync: {}, canSend: false, open: null, cur: -1, th: null, fam: {}, busy: false, more: true, draft: {}, side: true, pending: null };
   var EMOJI = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{1F000}-\u{1F2FF}\u{FE0F}]/u;
-  var BOXES = [['open', 'Open'], ['unread', 'Unread'], ['waiting', 'Reply needed'], ['mine', 'Mine'], ['done', 'Done'], ['staff', 'Staff'], ['all', 'All'], ['calls', 'Calls'], ['fb', 'Facebook'], ['ig', 'Instagram']];
+  var BOXES = [['open', 'Open'], ['unread', 'Unread'], ['waiting', 'Reply needed'], ['mine', 'Mine'], ['done', 'Done'], ['staff', 'Staff'], ['all', 'All'], ['calls', 'Calls'], ['problems', 'Problem calls'], ['fb', 'Facebook'], ['ig', 'Instagram']];
   // 15 Dec 2026 (Tate: "a section in the texts for meta messages from insta and facebook from ghl"): Messenger and Instagram DMs from GHL
   var CH = { sms: 'Text', fb: 'Messenger', ig: 'Instagram' };
   var IC = (function () { var s = function (d) { return '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + d + '</svg>'; };
@@ -20,6 +20,7 @@
       mine: s('<circle cx="12" cy="8" r="3.8"/><path d="M4.5 20c1.2-3.6 4-5.3 7.5-5.3s6.3 1.7 7.5 5.3"/>'), done: s('<circle cx="12" cy="12" r="8.5"/><path d="M8 12.3l2.7 2.7L16 9.5"/>'), staff: s('<circle cx="9" cy="8" r="3.2"/><path d="M3 19c.9-3 3.1-4.4 6-4.4s5.1 1.4 6 4.4"/><path d="M16 5.5a3 3 0 0 1 0 5.6M18 14.8c1.5.6 2.5 1.9 3 4.2"/>'), all: s('<path d="M4 7h16M4 12h16M4 17h16"/>'),
       back: s('<path d="M20 12H5M11 6l-6 6 6 6"/>'), send: s('<path d="M4 12l16-8-6 16-2.5-6.5z"/><path d="M11.5 13.5L20 4"/>'), side: s('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/>'),
       ext: s('<path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5H5V6h5"/>'), spark: s('<path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M18.5 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/>'), search: s('<circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/>'), dot: s('<circle cx="12" cy="12" r="3.5" fill="currentColor"/>'),
+      problems: s('<path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17.5v.01"/>'),
       calls: s('<path d="M5 4h3.5l1.5 4.5-2 1.3a11 11 0 0 0 6.2 6.2l1.3-2L20 15.5V19a1.5 1.5 0 0 1-1.6 1.5C10.6 20 4 13.4 3.5 5.6A1.5 1.5 0 0 1 5 4z"/>') }; })();
   function day(v) { return new Date(v).toLocaleDateString('en-AU', { timeZone: TZ }); }
   function when(v) { var d = new Date(v), now = new Date(); if (isNaN(d)) return ''; if (day(d) === day(now)) return d.toLocaleTimeString('en-AU', { timeZone: TZ, hour: 'numeric', minute: '2-digit' });
@@ -111,8 +112,17 @@
   function callRow(r, i) { var c = callTxt(r);
     return '<div class="tx-row' + (S.open === r.id ? ' on' : '') + (i === S.cur && S.open !== r.id ? ' kb' : '') + '" data-id="' + esc(r.id) + '" data-i="' + i + '">' + av(r.name || r.phone) +
       '<div style="min-width:0"><div class="tx-r1"><span class="tx-nm">' + esc(r.name || phone(r.phone) || 'Unknown caller') + '</span><span class="tx-tm">' + when(r.at) + '</span></div>' +
-      '<div class="tx-r2"><div class="tx-sn"' + (c.miss ? ' style="color:#c0392b"' : '') + '>' + esc(c.t + (r.by_name && !c.miss ? ' · ' + first(r.by_name) : '')) + '</div></div></div></div>'; }
-  function cnt(b) { var C = S.counts || {}; return { open: C.open, unread: C.unread, waiting: C.waiting, mine: C.mine, staff: C.staff, fb: C.fb, ig: C.ig, calls: S.callMissed }[b]; }
+      '<div class="tx-r2"><div class="tx-sn"' + (c.miss ? ' style="color:#c0392b"' : '') + '>' + esc(c.t + (r.by_name && !c.miss ? ' · ' + first(r.by_name) : '')) + '</div></div>' +
+      (r.ai_problem ? '<div class="tx-r2"><div class="tx-sn" style="color:#c0392b;font-weight:600">Needs a look: ' + esc(r.ai_why || r.ai_summary || '') + '</div></div>' : r.ai_summary ? '<div class="tx-r2"><div class="tx-sn">' + esc(r.ai_summary) + '</div></div>' : '') + '</div></div>'; }
+  // 17 Dec 2026 (Tate: "see the call recordings on ama os, and u can like ai the transcription and if there is a problem it alerts selected people")
+  function callAi(c) { var h = '';
+    if (c.ai_summary) h += '<div style="margin-top:6px;font-size:13px;color:var(--ink);text-align:left">' + (c.ai_problem ? '<b style="color:#c0392b">Needs a look' + (c.ai_kind ? ' (' + esc(c.ai_kind) + ')' : '') + ':</b> ' + esc(c.ai_why || '') + '<br>' : '') + esc(c.ai_summary) + '</div>';
+    else if (c.duration >= 15 && c.ai_status === 'waiting') h += '<div style="margin-top:4px;font-size:12px;color:var(--ink-3)">Summary comes once GHL has the transcript.</div>';
+    var tr = Array.isArray(c.ai_tr) ? c.ai_tr : [];
+    if (tr.length) h += '<details style="margin-top:6px;text-align:left;font-size:12.5px"><summary style="cursor:pointer;color:var(--ink-2)">Transcript</summary><div style="max-height:260px;overflow:auto;padding:6px 0;line-height:1.5">' + tr.map(function (l) { return '<div><span style="color:var(--ink-3)">' + (l.ch === 1 ? 'Side 1' : l.ch === 2 ? 'Side 2' : 'Speaker') + ':</span> ' + esc(l.text) + '</div>'; }).join('') + '</div></details>';
+    return h; }
+  function callRec(c) { return c.duration > 0 ? '<div style="margin-top:6px"><button type="button" class="tx-ib" data-rec="' + esc(c.id) + '">Play recording</button></div>' : ''; }
+  function cnt(b) { var C = S.counts || {}; return { open: C.open, unread: C.unread, waiting: C.waiting, mine: C.mine, staff: C.staff, fb: C.fb, ig: C.ig, calls: S.callMissed, problems: S.callProblems }[b]; }
   function socs(r) { return String((r && r.social) || '').split(',').filter(Boolean); }
   function chTag(c) { return '<span class="tx-ch ' + c + '">' + IC[c] + CH[c] + '</span>'; }
   // the channels a reply can go on: a text if there's a mobile, Messenger / Instagram if they've written there
@@ -127,9 +137,9 @@
     var bx = BOXES.filter(function (b) { return b[0] === S.box; })[0] || BOXES[0];
     var lc = '<section class="tx-lc"><div class="tx-srch">' + IC.search + '<input id="txQ" type="search" placeholder="Search name, mobile or words" value="' + esc(S.q) + '" aria-label="Search texts"></div>' +
       '<div class="tx-mchips">' + boxes().map(function (b) { var n = cnt(b[0]); return '<button type="button" data-box="' + b[0] + '" aria-pressed="' + (!S.q && S.box === b[0]) + '">' + b[1] + (n ? ' ' + n : '') + '</button>'; }).join('') + '</div>' +
-      '<div class="tx-bh"><b>' + esc(S.q ? 'Search results' : bx[1]) + '</b>' + (S.q ? '' : S.box === 'waiting' ? 'the family texted last' : S.box === 'done' ? 'recently done first' : S.box === 'fb' ? 'Messenger messages from GHL, newest first' : S.box === 'ig' ? 'Instagram messages from GHL, newest first' : S.box === 'calls' ? 'GHL calls, newest first' + (S.callMissed ? ' · ' + S.callMissed + ' missed today' : '') : 'newest first') + '</div>' +
-      '<div class="tx-list" id="txList">' + (S.rows.length ? S.rows.map(S.box === 'calls' && !S.q ? callRow : row).join('') + (S.more ? '<div class="tx-empty"><button type="button" class="tx-ib" id="txMore">Show more</button></div>' : '') :
-        '<div class="tx-empty">' + (S.busy ? 'Loading…' : S.q ? 'No texts match “' + esc(S.q) + '”.' : S.box === 'waiting' ? 'Nothing waiting for a reply.' : S.box === 'unread' ? 'All read.' : S.box === 'calls' ? 'No calls yet. Calls show here as GHL logs them (new calls from 16 December).' : S.box === 'fb' || S.box === 'ig' ? (S.sync && S.sync.socialLeft ? 'Bringing in ' + CH[S.box] + ' messages from GHL. They show here as each conversation is read.' : 'No ' + CH[S.box] + ' messages.') : 'Nothing here.') + '</div>') + '</div></section>';
+      '<div class="tx-bh"><b>' + esc(S.q ? 'Search results' : bx[1]) + '</b>' + (S.q ? '' : S.box === 'waiting' ? 'the family texted last' : S.box === 'done' ? 'recently done first' : S.box === 'fb' ? 'Messenger messages from GHL, newest first' : S.box === 'ig' ? 'Instagram messages from GHL, newest first' : S.box === 'problems' ? 'calls the AI thinks need a look, newest first' + alertLine() : S.box === 'calls' ? 'GHL calls, newest first' + (S.callMissed ? ' · ' + S.callMissed + ' missed today' : '') : 'newest first') + '</div>' +
+      '<div class="tx-list" id="txList">' + (S.rows.length ? S.rows.map((S.box === 'calls' || S.box === 'problems') && !S.q ? callRow : row).join('') + (S.more ? '<div class="tx-empty"><button type="button" class="tx-ib" id="txMore">Show more</button></div>' : '') :
+        '<div class="tx-empty">' + (S.busy ? 'Loading…' : S.q ? 'No texts match “' + esc(S.q) + '”.' : S.box === 'waiting' ? 'Nothing waiting for a reply.' : S.box === 'unread' ? 'All read.' : S.box === 'problems' ? 'No problem calls. Each answered call gets an AI summary once GHL has its transcript, and any that sound like a problem show here.' : S.box === 'calls' ? 'No calls yet. Calls show here as GHL logs them (new calls from 16 December).' : S.box === 'fb' || S.box === 'ig' ? (S.sync && S.sync.socialLeft ? 'Bringing in ' + CH[S.box] + ' messages from GHL. They show here as each conversation is read.' : 'No ' + CH[S.box] + ' messages.') : 'Nothing here.') + '</div>') + '</div></section>';
     var th = '<section class="tx-th" id="txTh">' + (S.open ? thread() : '<div class="tx-blank"><div>Pick a conversation<div class="tx-kbd"><kbd>j</kbd> <kbd>k</kbd> move · <kbd>Enter</kbd> open · <kbd>e</kbd> done · <kbd>u</kbd> unread · <kbd>/</kbd> search</div></div></div>') + '</section>';
     var sd = '<aside class="tx-side" id="txSide">' + (S.open ? side() : '') + '</aside>';
     var scroll = el.querySelector('#txList') ? el.querySelector('#txList').scrollTop : 0;
@@ -153,7 +163,7 @@
     var out = '', lastDay = '', prev = null;
     items.forEach(function (x, i) {
       var d = dayLabel(x.at); if (d !== lastDay) { out += '<div class="tx-day">' + esc(d) + '</div>'; lastDay = d; prev = null; }
-      if (x.k === 'c') { var ct = callTxt(x.c); out += '<div class="tx-note" style="text-align:center;background:none;border:0' + (ct.miss ? ';color:#c0392b' : '') + '">' + IC.calls.replace('width="18" height="18"', 'width="14" height="14" style="vertical-align:-2px"') + ' ' + esc(ct.t) + ' · ' + clock(x.at) + (x.c.by_name ? ' · ' + esc(first(x.c.by_name)) : '') + '</div>'; prev = null; return; }
+      if (x.k === 'c') { var ct = callTxt(x.c); out += '<div class="tx-note" style="text-align:center;background:none;border:0' + (ct.miss ? ';color:#c0392b' : '') + '">' + IC.calls.replace('width="18" height="18"', 'width="14" height="14" style="vertical-align:-2px"') + ' ' + esc(ct.t) + ' · ' + clock(x.at) + (x.c.by_name ? ' · ' + esc(first(x.c.by_name)) : '') + callRec(x.c) + callAi(x.c) + '</div>'; prev = null; return; }
       if (x.k === 'n') { out += '<div class="tx-note"><b>Team note</b> · ' + esc(x.n.by_name) + ', ' + clock(x.at) + '<br>' + esc(x.n.text) + '</div>'; prev = null; return; }
       var m = x.m, dir = m.dir === 'in' ? 'in' : 'out', nx = items[i + 1], nm = nx && nx.k === 'm' ? nx.m : null;
       var gap = prev && (prev.dir !== m.dir || new Date(m.at) - new Date(prev.at) > 10 * 60000);
@@ -217,6 +227,7 @@
     if (q) { q.oninput = function () { clearTimeout(tmr); tmr = setTimeout(function () { S.q = q.value.trim(); S.cur = -1; load(); }, 300); }; if (S.qFocus) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); S.qFocus = false; } }
     Array.prototype.forEach.call(el.querySelectorAll('[data-box]'), function (b) { b.onclick = function () { S.box = b.dataset.box; S.q = ''; S.cur = -1; load(); }; });
     Array.prototype.forEach.call(el.querySelectorAll('.tx-row'), function (r) { r.onclick = function () { S.cur = Number(r.dataset.i); openThread(r.dataset.id); }; r.onmouseenter = function () { prefetch(r.dataset.id); }; r.ontouchstart = function () { prefetch(r.dataset.id); }; });
+    wireAlert(el);
     var mo = el.querySelector('#txMore'); if (mo) mo.onclick = function () { load(true); };
     var bk = el.querySelector('#txBack'); if (bk) bk.onclick = function () { S.open = null; S.th = null; draw(); };
     var st = el.querySelector('#txSideT'); if (st) st.onclick = function () { var w = S.el.querySelector('.tx-wrap'); if (w && w.clientWidth < 1300) { S.drawer = !S.drawer; draw(); return; } S.side = !S.side; try { localStorage.setItem('amaosTxSide', S.side ? '1' : '0'); } catch (e) {} draw(); };
@@ -254,15 +265,30 @@
       else { S.th.thread.status = 'done'; draw(); } return; }
     if (op === 'unread') { API({ op: 'unread', id: id }).then(function () { refresh(); }); S.open = null; S.th = null; draw(); return; }
     API({ op: op, id: id }).then(function () { refresh(); }); }
-  function counts() { API({ op: 'list', box: S.box === 'calls' ? 'open' : S.box, q: S.q, limit: 1 }).then(function (j) { if (j && j.ok) { S.counts = j.counts || {}; S.sync = j.sync || {}; S.canSend = !!j.canSend; draw(); } });
-    if (S.box !== 'calls') API({ op: 'calls', limit: 1 }).then(function (j) { if (j && j.ok) { S.callMissed = (j.counts || {}).missed || 0; draw(); } }); }
+  function counts() { API({ op: 'list', box: S.box === 'calls' || S.box === 'problems' ? 'open' : S.box, q: S.q, limit: 1 }).then(function (j) { if (j && j.ok) { S.counts = j.counts || {}; S.sync = j.sync || {}; S.canSend = !!j.canSend; draw(); } });
+    if (S.box !== 'calls' && S.box !== 'problems') API({ op: 'calls', limit: 1 }).then(function (j) { if (j && j.ok) { S.callMissed = (j.counts || {}).missed || 0; S.callProblems = (j.counts || {}).problems || 0; draw(); } }); }
   function loadCalls(more) {
-    return API({ op: 'calls', offset: more ? S.rows.length : 0, limit: 60 }).then(function (j) { S.busy = false; if (!j || !j.ok) { S.rows = []; draw(); return; }
+    return API({ op: 'calls', box: S.box === 'problems' ? 'problems' : undefined, offset: more ? S.rows.length : 0, limit: 60 }).then(function (j) { S.busy = false; if (!j || !j.ok) { S.rows = []; draw(); return; }
       var rows = (j.rows || []).map(function (c) { return Object.assign({}, c, { call_id: c.id, id: c.conv_id }); });
-      S.rows = more ? S.rows.concat(rows) : rows; S.more = rows.length === 60; S.callMissed = (j.counts || {}).missed || 0; draw(); }); }
+      S.rows = more ? S.rows.concat(rows) : rows; S.more = rows.length === 60; S.callMissed = (j.counts || {}).missed || 0; S.callProblems = (j.counts || {}).problems || 0; draw(); });
+  }
+  // who gets the problem-call alerts (Mark and Tate set it; off until they switch it on)
+  var ALERT_WHO = ['Mark', 'Tate', 'Sarah', 'Mady', 'Bianca', 'Busra'];
+  function alertLine() { var a = S.alert; if (!a) return ''; var on = a.on && (a.people || []).length;
+    return '<div style="margin-top:6px;font-size:12.5px">' + (on ? 'Alerts go to ' + esc(a.people.map(function (x) { return x.charAt(0).toUpperCase() + x.slice(1); }).join(', ')) : 'Alerts are off') + (a.canSet ? ' · <button type="button" class="tx-ib" id="txAlertSet" style="padding:2px 8px">Change</button>' : '') + '</div>' +
+      (S.alertEdit ? '<div style="margin-top:6px;font-size:12.5px;display:flex;flex-wrap:wrap;gap:8px;align-items:center"><label><input type="checkbox" id="txAlOn"' + (a.on ? ' checked' : '') + '> Alerts on</label>' +
+        ALERT_WHO.map(function (n) { return '<label><input type="checkbox" data-alp="' + n + '"' + ((a.people || []).indexOf(n.toLowerCase()) >= 0 ? ' checked' : '') + '> ' + n + '</label>'; }).join('') + '<button type="button" class="tx-ib" id="txAlSave" style="padding:2px 8px">Save</button></div>' : ''); }
+  function loadAlert() { API({ op: 'callalert' }).then(function (j) { if (j && j.ok) { S.alert = j; draw(); } }); }
+  function wireAlert(el) {
+    var b = el.querySelector('#txAlertSet'); if (b) b.onclick = function () { S.alertEdit = !S.alertEdit; draw(); };
+    var sv = el.querySelector('#txAlSave'); if (sv) sv.onclick = function () { var ppl = Array.prototype.filter.call(el.querySelectorAll('[data-alp]'), function (x) { return x.checked; }).map(function (x) { return x.dataset.alp; });
+      sv.disabled = true; API({ op: 'callalert', set: true, on: !!(el.querySelector('#txAlOn') || {}).checked, people: ppl }).then(function (j) { if (j && j.ok) { S.alertEdit = false; loadAlert(); } else { sv.disabled = false; alert((j && j.error) || 'Could not save.'); } }); };
+    Array.prototype.forEach.call(el.querySelectorAll('[data-rec]'), function (r) { r.onclick = function () { var id = r.dataset.rec; r.disabled = true; r.textContent = 'Getting the recording…';
+      window.AMAOS_BLOB({ act: 'texts', op: 'callaudio', id: id }).then(function (bl) { var a = document.createElement('audio'); a.controls = true; a.autoplay = true; a.style.cssText = 'width:100%;max-width:360px;margin-top:6px'; a.src = URL.createObjectURL(bl); r.replaceWith(a); })
+        .catch(function (e) { r.disabled = false; r.textContent = 'Play recording'; alert(String((e && e.message) || e || 'No recording.')); }); }; }); }
   function load(more) {
     S.busy = true; if (!more) { S.rows = []; S.more = true; } draw();
-    if (S.box === 'calls' && !S.q) { counts(); return loadCalls(more); }
+    if ((S.box === 'calls' || S.box === 'problems') && !S.q) { counts(); if (S.box === 'problems' && !S.alert) loadAlert(); return loadCalls(more); }
     return API({ op: 'list', box: S.box, q: S.q, offset: more ? S.rows.length : 0, limit: 50 }).then(function (j) { S.busy = false; if (!j || !j.ok) { S.el.innerHTML = '<p class="note">' + esc((j && j.error) || 'Texts could not load.') + '</p>'; return; }
       S.rows = more ? S.rows.concat(j.rows || []) : (j.rows || []); S.more = (j.rows || []).length === 50; S.counts = j.counts || {}; S.sync = j.sync || {}; S.canSend = !!j.canSend; draw();
       if (!more) S.rows.slice(0, 8).forEach(function (r) { prefetch(r.id); }); });

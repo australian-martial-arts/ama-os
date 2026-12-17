@@ -5056,7 +5056,11 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
       ctlCards();
     }
     window.AMAOS_ME = function () { return { name: String((ME && ME.name) || '') }; };
-    window.AMAOS_API = function (a, b) { return api('amaos-dash', Object.assign({}, a || {}, b || {})); }; // 9 Dec 2026: for screens in their own file (curriculum.js)
+    window.AMAOS_API = function (a, b) { return api('amaos-dash', Object.assign({}, a || {}, b || {})); };
+    // 17 Dec 2026 (Tate): a call recording (audio) from amaos-dash, as a Blob; an answer in JSON is an error message
+    window.AMAOS_BLOB = function (body) { return sb.auth.getSession().then(function (r) { var ss = r.data && r.data.session;
+      return fetch(C.supabaseUrl + '/functions/v1/amaos-dash', { method: 'POST', headers: { Authorization: 'Bearer ' + (ss ? ss.access_token : ''), apikey: C.supabaseAnonKey, 'content-type': 'application/json' }, body: JSON.stringify(body || {}) }); })
+      .then(function (x) { var ct = x.headers.get('content-type') || ''; if (/json/.test(ct) || !x.ok) return x.json().then(function (j) { throw new Error((j && j.error) || 'No recording.'); }, function () { throw new Error('No recording (' + x.status + ').'); }); return x.blob(); }); }; // 9 Dec 2026: for screens in their own file (curriculum.js)
     window.AMAOS_HUBACT = function (b) {
       b = b || {}; var kind = String(b.kind || '');
       if (kind === 'family' && b.key && Object.keys(b).every(function (k) { return k === 'kind' || k === 'key'; })) return famGet(String(b.key));
@@ -5824,7 +5828,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
   <script src="review.js" defer></script>
   <script src="smsfeat.js" defer></script>
   <script src="email.js?v=20261216e" defer></script>
-  <script src="texts.js?v=20261215k" defer></script>
+  <script src="texts.js?v=20261217c" defer></script>
   <script src="team.js?v=20261216b" defer></script>
   <script src="incidents.js?v=20261216c" defer></script>
   <script src="motion.js?v=20261212" defer></script><!-- 12 Dec 2026 (Tate): motion (Mark and Tate first: MOTION_ALL) -->

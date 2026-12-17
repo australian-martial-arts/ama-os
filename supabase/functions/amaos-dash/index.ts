@@ -487,6 +487,9 @@ async function refresh(what: string, school: string) {
     const age = (k: string) => { const r = c.find((x) => x.key === k); return r ? Date.now() - new Date(r.at as string).getTime() : Infinity; };
     const busy = EFC_SCHOOLS.find((s) => age("efc_pull_" + s) < 15 * 60000);
     const due = busy ?? EFC_SCHOOLS.filter((s) => age("efc_school_" + s) > 10 * 60000).sort((x, y) => age("efc_school_" + y) - age("efc_school_" + x))[0];
+    { const rt = (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime; // 17 Dec 2026 (Tate): call transcripts read by AI, problem calls flagged
+      const ca = import("../_shared/callai.ts").then((CA) => CA.callAiTick()).then((r) => { if (r.length) console.log("call ai: " + r.join(" | ").slice(0, 900)); }).catch((e) => console.log("callai " + String(e).slice(0, 200)));
+      if (rt) rt.waitUntil(ca); }
     { const rt = (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime; // 14 Dec 2026: Family emails batches, checked every minute
       const fm = import("../_shared/fammail.ts").then((FM) => FM.fmTick(200000)).then((r) => { if (r.length) console.log("family emails: " + r.join(" | ")); }).catch((e) => console.log("fammail " + String(e).slice(0, 200)));
       if (rt) rt.waitUntil(fm); }
@@ -747,7 +750,16 @@ Deno.serve(async (req) => {
     }
     if (b.act === "texts") { // 15 Dec 2026 (Mark): every family text from GHL in AMA OS, like Email (same staff as Email; replies Mark and Tate first)
       if (!(HUB_PREVIEW.includes(me.first) || can(me, "s.texts"))) return json({ ok: false, error: "Texts aren't switched on for you. Ask Mark (Staff access: Texts)." }, 403);
-      tag = "texts"; const TX = await import("../_shared/texts.ts");
+      tag = "texts";
+      if ((b as { op?: string }).op === "callaudio") { // 17 Dec 2026 (Tate): play a call's recording, fetched from GHL as it's asked for (AMA OS keeps no audio)
+        const CA = await import("../_shared/callai.ts"), r = await CA.callAudio(String((b as { id?: string }).id ?? ""));
+        if ("error" in r) return json({ ok: false, error: r.error }, 200);
+        return new Response(r.bytes as unknown as BodyInit, { status: 200, headers: { ...c.headers, "content-type": r.type, "cache-control": "private, max-age=600" } }); }
+      if ((b as { op?: string }).op === "callalert") { // who gets the problem-call alerts: Mark and Tate set it
+        const CA = await import("../_shared/callai.ts");
+        if ((b as { set?: boolean }).set) { if (!HUB_PREVIEW.includes(me.first)) return json({ ok: false, error: "Mark or Tate set who gets call alerts." }); return json(await CA.alertSet({ name: String(me.name) }, b as unknown as Record<string, unknown>)); }
+        return json({ ok: true, ...(await CA.alertCfg()), canSet: HUB_PREVIEW.includes(me.first) }); }
+      const TX = await import("../_shared/texts.ts");
       return json(await TX.textsApi({ name: String(me.name), first: String(me.first) }, b as unknown as Record<string, unknown>));
     }
     if (b.act === "team") { // 16 Dec 2026 (Hakan, via Mark: "look at slack and build an exact system we can use"): Team, AMA's own Slack (Mark and Tate first)
