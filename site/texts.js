@@ -198,16 +198,26 @@
   }
   function plain(v) { return String(v).replace(/[\u2018\u2019\u201A\u201B\u2032]/g, "'").replace(/[\u201C\u201D\u201E\u2033]/g, '"').replace(/[\u2012\u2013\u2014\u2015]/g, '-').replace(/\u2026/g, '...').replace(/\u00A0/g, ' '); }
   function sugCard() { var g = S.sug;
-    if (g.busy) return '<div class="tx-sug"><div class="tx-sugh">' + IC.spark + ' ' + (g.from === 'tidy' ? 'Editing your text…' : 'Writing a suggestion…') + '</div></div>';
+    if (g.busy) return '<div class="tx-sug"><div class="tx-sugh">' + IC.spark + ' ' + (g.from === 'tidy' ? 'Editing your text…' : g.auto ? 'They need a reply. Writing a suggestion…' : 'Writing a suggestion…') + '</div></div>';
     if (g.error) return '<div class="tx-sug"><div class="tx-sugh">' + esc(g.error) + '</div><div class="tx-sugb"><button type="button" class="tx-ib" data-sug="close">Close</button></div></div>';
     var sg = segs(g.text || '');
     return '<div class="tx-sug"><div class="tx-sugh">' + IC.spark + ' ' + (g.from === 'tidy' ? 'Edited with AI' : 'Suggested reply') + '<span class="n">' + sg.n + ' characters · ' + sg.parts + ' text' + (sg.parts === 1 ? '' : 's') + '</span></div>' +
-      '<div class="tx-sugt">' + esc(g.text) + '</div><div class="tx-sugb"><button type="button" class="tx-ib pri" data-sug="use">Use this</button><button type="button" class="tx-ib" data-sug="how" data-how="Shorter">Shorter</button><button type="button" class="tx-ib" data-sug="how" data-how="Warmer">Warmer</button><button type="button" class="tx-ib" data-sug="how" data-how="More formal">More formal</button><button type="button" class="tx-ib" data-sug="again">Try again</button><button type="button" class="tx-ib" data-sug="close">' + (g.from === 'tidy' ? 'Keep mine' : 'Close') + '</button></div></div>'; }
+      '<div class="tx-sugt">' + esc(g.text) + '</div><div class="tx-sugb"><button type="button" class="tx-ib pri" data-sug="use">Use this</button><button type="button" class="tx-ib" data-sug="how" data-how="Shorter">Shorter</button><button type="button" class="tx-ib" data-sug="how" data-how="Warmer">Warmer</button><button type="button" class="tx-ib" data-sug="how" data-how="More formal">More formal</button><button type="button" class="tx-ib" data-sug="again">Try again</button><button type="button" class="tx-ib" data-sug="close">' + (g.from === 'tidy' ? 'Keep mine' : 'Close') + '</button>' + (g.auto ? '<button type="button" class="link" data-sug="autooff" style="margin-left:auto;font-size:12px;opacity:.7">Stop suggesting on its own</button>' : '') + '</div></div>'; }
   function tidy(mode, how, prev) { var tx = S.el.querySelector('#txText'), v = tx ? plain(tx.value).trim() : (S.draft[S.open] || ''), id = S.open; if (!id) return;
     mode = mode || (v ? 'edit' : 'suggest'); if (mode === 'edit' && !v) return;
-    S.sug = { id: id, busy: true, from: mode === 'edit' ? 'tidy' : 'suggest', mode: mode, base: v }; draw();
+    var was = S.sug && S.sug.id === id ? S.sug : {}; S.sug = { id: id, busy: true, from: mode === 'edit' ? 'tidy' : 'suggest', mode: mode, base: v, auto: mode === 'suggest' && was.auto, key: mode === 'suggest' ? was.key : '' }; draw();
     API({ op: 'tidy', id: id, mode: mode, text: v, how: how || '', prev: prev || '', channel: S.th && S.th.thread ? chanOf(S.th.thread) : 'sms' }).then(function (j) { if (!S.sug || S.sug.id !== id) return;
-      S.sug = j && j.ok ? { id: id, text: j.text, from: j.from, mode: mode, base: v } : { id: id, error: (j && j.error) || 'No suggestion this time.' }; draw(); }); }
+      S.sug = j && j.ok ? { id: id, text: j.text, from: j.from, mode: mode, base: v, auto: S.sug.auto, key: S.sug.key } : { id: id, error: (j && j.error) || 'No suggestion this time.' };
+      if (S.sug.key && S.sug.text) S.sugMem[S.sug.key] = S.sug; draw(); }); }
+  /* 17 Dec 2026 (Tate): when someone opens a conversation the family is waiting on, the suggested reply starts on its own
+     (same AI and wording as the Suggest a reply button; nothing sends until they press Send). Kept per message, so opening it again costs nothing. */
+  S.sugMem = {};
+  function autoOn() { try { return localStorage.getItem('amaosTxAutoSug') !== '0'; } catch (e) { return true; } }
+  function autoSug(id, j) { if (!autoOn() || !j || !j.ok || !j.canSend || S.open !== id) return;
+    var t = j.thread || {}, m = (j.msgs || [])[0]; if (!m || m.dir !== 'in' || t.status !== 'open' || (S.draft[id] || '').trim() || (S.sug && S.sug.id === id)) return;
+    if (Date.now() - new Date(m.at) > 7 * 864e5) return;
+    var key = id + '|' + m.id; if (S.sugMem[key]) { S.sug = S.sugMem[key]; draw(); return; }
+    S.sug = { id: id, auto: true, key: key }; tidy('suggest'); if (S.sug) { S.sug.auto = true; S.sug.key = key; draw(); } }
   function cnt2(d) { var sg = segs(d); if (EMOJI.test(d)) return 'No emoji in texts (they make each text cost much more)'; return sg.n ? sg.n + ' characters · ' + sg.parts + ' text' + (sg.parts === 1 ? '' : 's') + (sg.uni ? ' (special characters make each text shorter)' : '') : ''; }
   function side() {
     var t = S.th && S.th.thread; if (!t) return ''; var f = S.fam[t.id];
@@ -244,6 +254,7 @@
     var ti = el.querySelector('#txTidy'); if (ti) ti.onclick = function () { tidy('edit'); };
     var sgb = el.querySelector('#txSuggest'); if (sgb) sgb.onclick = function () { tidy('suggest'); };
     Array.prototype.forEach.call(el.querySelectorAll('[data-sug]'), function (b) { b.onclick = function () { var a = b.dataset.sug;
+      if (a === 'autooff') { try { localStorage.setItem('amaosTxAutoSug', '0'); } catch (e) {} S.sug = null; draw(); if (window.AMAOS_TOAST) window.AMAOS_TOAST('Suggestions now only come when you press Suggest a reply.', function () { try { localStorage.removeItem('amaosTxAutoSug'); } catch (e) {} }); return; }
       if (a === 'use' && S.sug) { S.draft[S.open] = S.sug.text; S.sug = null; S.replyFocus = true; draw(); return; }
       if (a === 'again' && S.sug) { tidy(S.sug.mode); return; }
       if (a === 'how' && S.sug) { tidy(S.sug.mode, b.dataset.how, S.sug.text); return; }
@@ -349,7 +360,7 @@
     S.drawer = false; S.open = id; var row = S.rows.filter(function (r) { return r.id === id; })[0];
     S.th = S.tc[id] ? Object.assign({}, S.tc[id], { thread: Object.assign({}, S.tc[id].thread, row ? { status: row.status, handler: row.handler } : {}) }) : row ? { stub: true, thread: row, msgs: [], notes: [] } : null; draw();
     API({ op: 'thread', id: id, peek: !!peek }).then(function (j) { if (j && j.ok) S.tc[id] = j; if (S.open !== id) return; S.th = j && j.ok ? j : (S.th && !S.th.stub ? S.th : { thread: { id: id, name: 'Could not load' }, msgs: [] }); S.canSend = !!(j && j.canSend);
-      if (!peek) S.rows.forEach(function (r) { if (r.id === id) r.unread = false; }); draw(); if (!peek) counts(); });
+      if (!peek) S.rows.forEach(function (r) { if (r.id === id) r.unread = false; }); draw(); if (!peek) { counts(); autoSug(id, j); } });
     if (S.fam[id] === undefined) API({ op: 'family', id: id }).then(function (j) { S.fam[id] = j && j.ok ? j.family : null; if (S.open === id) { if (S.fam[id]) { draw(); return; } var sd = S.el.querySelector('#txSide'); if (sd) { sd.innerHTML = side(); wire(); } } });
   }
   function refresh() { var id = S.open; if ((S.box === 'calls' || S.box === 'problems') && !S.q) { return Promise.all([loadCalls(), id ? API({ op: 'thread', id: id }) : null]).then(function (r) { if (id && r[1] && r[1].ok) { S.tc[id] = r[1]; if (S.open === id) S.th = r[1]; draw(); } }); }
