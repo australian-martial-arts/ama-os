@@ -48,7 +48,7 @@
     var d = S.data, h = '<div class="xr"><h2>Christmas roster</h2><div class="sub">Sat 19 Dec – Sun 10 Jan · live from Deputy and Matside, classes from EFC · ' + new Date(d.at).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' }) +
       (d.open ? '' : ' · <b>preview: only Mark and Tate see this</b>') + '</div>';
     var open = 0, shifts = 0, bad = 0, warn = 0, exp = 0, people = {};
-    d.days.forEach(function (x) { var L = sch(x); if (!L.length) return; open++; L.forEach(function (s) { shifts += s.shifts.length; exp += s.expected || 0; s.shifts.forEach(function (p) { if (p.emp) people[p.emp] = 1; }); s.flags.forEach(function (f) { if (f.lvl === 'bad') bad++; else if (f.lvl === 'warn') warn++; }); }); });
+    d.days.forEach(function (x) { var L = sch(x).filter(function (y) { return !y.closedHere; }); if (!L.length) return; open++; L.forEach(function (s) { shifts += s.shifts.length; exp += s.expected || 0; s.shifts.forEach(function (p) { if (p.emp) people[p.emp] = 1; }); s.flags.forEach(function (f) { if (f.lvl === 'bad') bad++; else if (f.lvl === 'warn') warn++; }); }); });
     h += '<div class="xr-kpis"><div class="xr-kpi"><b>' + open + '</b><span>open days</span></div><div class="xr-kpi"><b>' + shifts + '</b><span>shifts · ' + Object.keys(people).length + ' people</span></div>' +
       '<div class="xr-kpi"><b style="color:' + (bad ? '#c62828' : '#2e7d32') + '">' + bad + '</b><span>problems to fix</span></div><div class="xr-kpi"><b style="color:' + (warn ? '#ef8f00' : '#2e7d32') + '">' + warn + '</b><span>things to check</span></div>' +
       '<div class="xr-kpi"><b>' + exp.toLocaleString() + '</b><span>student visits expected</span></div></div>';
@@ -61,9 +61,10 @@
       var k = new Date(t).toISOString().slice(0, 10), x = by[k], dn = new Date(t).getUTCDate() + ' ' + ['Jan', '', '', '', '', '', '', '', '', '', '', 'Dec'][new Date(t).getUTCMonth()];
       if (!x) { h += '<div class="xr-day out"><div class="dt">' + dn + '</div></div>'; continue; }
       var L = sch(x);
-      if (!L.length) { h += '<div class="xr-day closed"><div class="dt"><span>' + esc(x.label) + '</span></div><div class="ln">' + (x.closed ? 'Closed' : 'Nothing at this school') + '</div></div>'; continue; }
+      if (!L.length || L.every(function (s) { return s.closedHere; })) { h += '<div class="xr-day closed"><div class="dt"><span>' + esc(x.label) + '</span></div><div class="ln">' + (x.closed ? 'Closed · ' + esc(x.reason || '') : 'Closed at ' + (S.school === 'All' ? 'every school' : esc(S.school))) + '</div></div>'; continue; }
       h += '<button class="xr-day' + (S.day === k ? ' sel' : '') + '" data-d="' + k + '"><div class="dt"><span>' + esc(x.label) + '</span><span class="xr-dot ' + worst(L) + '"></span></div>';
       L.forEach(function (s) {
+        if (s.closedHere) { h += '<div class="ln" style="opacity:.55"><b>' + SHORT[s.school] + '</b> closed</div>'; return; }
         if (S.view === 'who') { h += '<div class="ln"><b>' + SHORT[s.school] + '</b> ' + esc(s.shifts.filter(function (p) { return p.emp; }).map(function (p) { return fn(p.name); }).join(', ') || 'nobody') + '</div>'; return; }
         h += '<div class="ln"><span class="xr-dot ' + worst([s]) + '"></span><b>' + SHORT[s.school] + '</b> ' + s.checks.staff + ' on' + (s.expected ? ' · ~' + s.expected : '') + ' ' + yn(s.checks.senior, 'S') + yn(s.checks.ld, 'LD') + yn(s.checks.admin, 'A') + '</div>';
       });
@@ -81,9 +82,11 @@
   function panel() {
     var host = document.getElementById('xrPanel'), d = S.data, x = d.days.filter(function (y) { return y.date === S.day; })[0]; if (!host || !x) return;
     var L = sch(x), h = '<div class="xr-panel"><h3>' + esc(x.label) + '</h3>';
-    if (!L.length) { host.innerHTML = h + '<p class="xr-note">' + (x.closed ? 'All schools closed.' : 'Nothing on at this school.') + '</p></div>'; return; }
+    if (x.closed) { host.innerHTML = h + '<p>All schools closed · ' + esc(x.reason || '') + '.</p>' + ((x.efcLeft || []).length ? '<div class="xr-flag info"><span class="tx">EFC still shows the usual classes on this day at ' + x.efcLeft.map(function (e) { return esc(e.school) + ' (' + e.n + ')'; }).join(', ') + '. Cancel them in EFC so nobody books or signs in.</span></div>' : '') + '</div>'; return; }
+    if (!L.length) { host.innerHTML = h + '<p class="xr-note">Nothing on at this school.</p></div>'; return; }
     L.forEach(function (s, si) {
       var c = s.checks, ck = function (v, t) { return v === null || v === undefined ? '' : '<span class="xr-ck ' + (v ? 'y' : 'n') + '">' + (v ? '✓ ' : '✗ ') + t + '</span>'; };
+      if (s.closedHere) { h += '<div class="xr-sch"><h4>' + esc(s.school) + '</h4><p class="xr-note">Closed this day (Christmas plan).</p>' + s.flags.map(function (f) { return '<div class="xr-flag info"><span class="tx">' + esc(f.t) + '</span></div>'; }).join('') + '</div>'; return; }
       h += '<div class="xr-sch"><h4>' + esc(s.school) + '</h4><div class="xr-checks">' + ck(c.senior, 'Senior instructor') + ck(c.ld, 'Little Dragons teacher') + ck(c.admin, 'Admin') +
         '<span class="xr-ck">Support: ' + c.support + '</span><span class="xr-ck">' + c.staff + ' staff</span>' + (s.classes.length ? '<span class="xr-ck">~' + s.expected + ' students (' + Math.round(s.factor * 100) + '% of normal)</span>' : '') + '</div>';
       s.flags.forEach(function (f, fi) { h += '<div class="xr-flag ' + f.lvl + '"><span class="tx">' + esc(f.t) + '</span>' + (f.fix ? '<button class="xr-btn" data-fix="' + si + ':' + fi + '">' + fixLabel(f.fix) + '</button>' : '') + '</div>'; });

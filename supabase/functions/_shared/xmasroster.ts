@@ -45,6 +45,9 @@ const factor = (school: string, d: string) => { const f = FACTORS[school]; retur
 const progOf = (t: string) => /mini\s*dragon/i.test(t) ? "Mini Dragons" : /little\s*dragon/i.test(t) ? "Little Dragons" : /bjj|jiu|jitsu|grappl/i.test(t) ? "BJJ"
   : /kick/i.test(t) ? "Kickboxing" : /teen/i.test(t) ? "Teens" : /adult|black\s*belt|leader/i.test(t) ? "Adults" : /ninja/i.test(t) ? "Ninjas" : /dragon/i.test(t) ? "Dragons" : "Other";
 const isLD = (p: string) => p === "Little Dragons" || p === "Mini Dragons";
+// Closed at every school (the hub's XMAS_CLOSED, 17 Nov 2026): EFC still lists the usual classes on these days
+const CLOSED: Record<string, string> = { "2026-12-24": "Christmas Eve", "2026-12-25": "Christmas Day", "2026-12-26": "Boxing Day", "2026-12-28": "Boxing Day holiday", "2026-12-31": "New Year's Eve", "2027-01-01": "New Year's Day" };
+const isBJJ = (p: string) => p === "BJJ"; // BJJ classes have their own coaches, so they don't need AMA floor staff
 const isKids = (p: string) => ["Little Dragons", "Mini Dragons", "Dragons", "Ninjas"].includes(p);
 export const roleOf = (area: string) => /head/i.test(area) ? "Head instructor" : /senior/i.test(area) ? "Senior instructor" : /little|\bld\b|dragon/i.test(area) ? "Little Dragons"
   : /admin|front|desk|office|reception/i.test(area) ? "Admin" : "Floor";
@@ -121,28 +124,38 @@ export async function xrView() {
     // pair Deputy and Matside shifts: same person (full name, else first name), same school, start and finish within 15 minutes
     const used = new Set<number>();
     for (const x of dsh) { const t = msh.find((y) => !used.has(y.id) && sameSchool(y.school, x.school) && Math.abs(y.start - x.start) <= 900 && Math.abs(y.end - x.end) <= 900 && (norm(y.name) === norm(x.name) || first(y.name) === first(x.name)));
-      if (t) { used.add(t.id); x.twin = t.id; } x.leave = onLeave[d]?.has(x.emp) ?? false; }
+      if (t) { used.add(t.id); x.twin = t.id; if (x.role === "Floor" && t.role !== "Floor") { x.role = t.role; x.area = x.area + " / " + t.area; } } x.leave = onLeave[d]?.has(x.emp) ?? false; }
     const schools: Row[] = [];
+    if (CLOSED[d]) { const left = SCHOOLS.map((sc, si) => ({ school: sc, n: (tts[si] ?? []).filter((c) => c.day === d).length, sh: dsh.filter((x) => sameSchool(x.school, sc)).length + msh.filter((y) => sameSchool(y.school, sc)).length })).filter((x) => x.n || x.sh);
+      return { date: d, label: lab(d), schools, closed: true, reason: CLOSED[d], efcLeft: left }; }
     for (let si = 0; si < SCHOOLS.length; si++) {
       const sc = SCHOOLS[si], tt = tts[si], cl = (tt ?? []).filter((c) => c.day === d), wd = new Date(d + "T00:00:00Z").getUTCDay(), f = factor(sc, d);
       const cls = cl.map((c) => { const base = nms[si][wd + "|" + norm(c.name) + "|" + c.start]; return { ...c, normal: base ?? null, exp: base == null ? null : Math.round(base * f) }; });
       const sh = dsh.filter((x) => sameSchool(x.school, sc)).sort((a, b) => a.start - b.start), ms = msh.filter((y) => sameSchool(y.school, sc) && !used.has(y.id));
       const pp = pl[d]?.[Object.keys(pl[d] ?? {}).find((k) => sameSchool(k, sc)) ?? ""] ?? null;
       if (!cls.length && !sh.length && !ms.length && !pp) continue;
+      if (pl[d] && !pp && !sh.length && !ms.length) { schools.push({ school: sc, closedHere: true, classes: [], shifts: [], msOnly: [], plan: null, factor: f, expected: 0, checks: { senior: null, ld: null, admin: null, support: 0, staff: 0 },
+        flags: cls.length ? [{ lvl: "info", t: "Closed this day in the Christmas plan, but EFC still shows " + cls.length + " classes. Cancel them in EFC so nobody books." }] : [] }); continue; }
       const on = (a: number, b: number, pred: (x: Shift) => boolean) => sh.filter((x) => x.emp && pred(x) && x.start < b && x.end > a);
       const flags: Flag[] = [], fixAdd = (area: string, a: string, b: string) => ({ op: "add", date: d, school: sc, area, start: a, end: b });
       const teach = (x: Shift) => x.role !== "Admin";
       if (cls.length && !sh.length) flags.push({ lvl: "bad", t: "Classes on but nobody is rostered in Deputy", fix: fixAdd("Senior instructor", cls[0].start, cls[cls.length - 1].end) });
       let senior = cls.length ? true : null, ld: boolean | null = null, admin: boolean | null = null; const busy: string[] = [];
+      const noSen: typeof cls = [], noLd: typeof cls = [], noOne: typeof cls = [];
       for (const c of cls) {
         const a = unix(d, c.start), b = unix(d, c.end), staff = on(a, b, teach);
-        if (isKids(c.prog) && !on(a, b, (x) => isSenior(x.role)).length) { senior = false; if (sh.length) flags.push({ lvl: "bad", t: "No senior instructor for " + ampm(c.start) + " " + c.name, fix: fixAdd("Senior instructor", c.start, c.end) }); }
-        if (isLD(c.prog)) { const ok = on(a, b, (x) => x.role === "Little Dragons").length > 0; ld = (ld ?? true) && ok;
-          if (!ok && sh.length) flags.push({ lvl: "warn", t: "No Little Dragons teacher for " + ampm(c.start) + " " + c.name, fix: fixAdd("Little Dragons", c.start, c.end) }); }
-        if (sh.length && !staff.length) flags.push({ lvl: "bad", t: "Nobody on the floor for " + ampm(c.start) + " " + c.name, fix: fixAdd("Floor", c.start, c.end) });
+        if (isBJJ(c.prog)) continue;
+        if (isKids(c.prog) && !on(a, b, (x) => isSenior(x.role)).length) { senior = false; noSen.push(c); }
+        if (isLD(c.prog)) { const ok = on(a, b, (x) => x.role === "Little Dragons").length > 0; ld = (ld ?? true) && ok; if (!ok) noLd.push(c); }
+        if (!staff.length) noOne.push(c);
         if (c.exp != null && staff.length && c.exp / staff.length > 15) busy.push(ampm(c.start) + " " + c.name + " (about " + c.exp + " students, " + staff.length + " on)");
       }
-      if (cls.length) { const a = unix(d, cls[0].start) - 15 * 60, b = unix(d, cls[cls.length - 1].end); admin = on(a, b, (x) => x.role === "Admin").length > 0;
+      const list = (L: typeof cls) => L.map((c) => ampm(c.start) + " " + c.name).join(", "), span = (L: typeof cls): [string, string] => [L[0].start, L.reduce((m, c) => c.end > m ? c.end : m, L[0].end)];
+      if (sh.length && noOne.length) flags.push({ lvl: "bad", t: "Nobody on the floor for " + list(noOne), fix: fixAdd("Floor", ...span(noOne)) });
+      if (sh.length && noSen.length) flags.push({ lvl: "bad", t: "No senior instructor on for " + list(noSen), fix: fixAdd("Senior instructor", ...span(noSen)) });
+      if (sh.length && noLd.length) flags.push({ lvl: "warn", t: "No Little Dragons teacher rostered for " + list(noLd) + " (Matside's Little Dragons area)", fix: fixAdd("Little Dragons", ...span(noLd)) });
+      const core = cls.filter((c) => !isBJJ(c.prog));
+      if (core.length) { const cls = core, a = unix(d, cls[0].start) - 15 * 60, b = unix(d, cls[cls.length - 1].end); admin = on(a, b, (x) => x.role === "Admin").length > 0;
         if (!admin && sh.length) flags.push({ lvl: "warn", t: "No admin shift rostered (front desk)", fix: fixAdd("Admin", cls[0].start, cls[cls.length - 1].end) });
         const firstOn = sh.filter((x) => x.emp).map((x) => x.start).sort((p, q) => p - q)[0], lastOff = sh.filter((x) => x.emp).map((x) => x.end).sort((p, q) => q - p)[0];
         if (firstOn && firstOn > unix(d, cls[0].start)) flags.push({ lvl: "bad", t: "First class " + ampm(cls[0].start) + " but the first shift starts " + hmU(firstOn), fix: fixAdd("Floor", cls[0].start, hm24U(firstOn)) });
@@ -154,7 +167,7 @@ export async function xrView() {
       for (const x of sh) {
         if (!x.emp) flags.push({ lvl: "bad", t: "Open shift " + hmU(x.start) + "–" + hmU(x.end) + " (" + x.area + ") has nobody on it", fix: { op: "replace", rid: x.id } });
         if (x.leave) flags.push({ lvl: "bad", t: x.name + " is rostered but on approved leave", fix: { op: "replace", rid: x.id } });
-        if (!x.pub) flags.push({ lvl: "warn", t: x.name + "'s shift " + hmU(x.start) + "–" + hmU(x.end) + " isn't published in Deputy", fix: { op: "publish", rid: x.id } });
+        if (!x.pub && x.emp) flags.push({ lvl: "warn", t: x.name + "'s shift " + hmU(x.start) + "–" + hmU(x.end) + " isn't published in Deputy", fix: { op: "publish", rid: x.id } });
         if (!x.twin && x.emp) flags.push({ lvl: "warn", t: x.name + " " + hmU(x.start) + "–" + hmU(x.end) + " is in Deputy but not in Matside", fix: { op: "tomatside", rid: x.id } });
       }
       for (const y of ms) flags.push({ lvl: "warn", t: y.name + " " + hmU(y.start) + "–" + hmU(y.end) + " is in Matside but not in Deputy", fix: { op: "todeputy", msid: y.id, date: d } });
