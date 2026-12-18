@@ -7,7 +7,8 @@ import { starsEfcTick } from "../_shared/stars.ts";
 import { famPhotos, photosFor, syncPhotos } from "../_shared/photos.ts";
 import { AU } from "../_shared/au.ts";
 import { closedList, coverList, coverSet, extraTime, payWeek, staffTab, leaveAct, leaveApprovalItems, leaveScreen, RAW1, rosterWeek, shiftDelete, shiftSave, shiftsList } from "../_shared/deputy.ts";
-import { can, cors, effectivePerms, getUser, PERMS, requireStaff, sql } from "../_shared/amaos.ts";
+import { can, cors, effectivePerms, getUser, PERMS, requireStaff, SCREENS, sql } from "../_shared/amaos.ts";
+import { canEdit, editFree, editOn, editSet, hubWriteScreens, nativeWriteScreens, VIEW_ONLY } from "../_shared/editperm.ts";
 import { ghlConnected, ghlMediaList, ghlProbe, lastMessages, trialsFromGhl } from "../_shared/ghl.ts";
 import { membersSaved, pullSchool, SCHOOLS as EFC_SCHOOLS } from "../_shared/efc.ts";
 import { sha256 } from "../_shared/amaos.ts";
@@ -761,6 +762,8 @@ Deno.serve(async (req) => {
       const fixes = await sql`select key, data, at from ama_os.cache where key like 'fix\_%' order by at desc limit 5`.catch(() => []);
       return json({ ok: true, hours: hrs, rows, recent, fixes });
     }
+    { const ws = nativeWriteScreens(String(b.act), b as unknown as Record<string, unknown>); // 18 Dec 2026 (Tate): View and Edit are separate; a change needs Edit
+      if (ws && !(await canEdit(me, ws))) return json({ ok: false, viewOnly: true, error: VIEW_ONLY }, 403); }
     if (b.act === "texts") { // 15 Dec 2026 (Mark): every family text from GHL in AMA OS, like Email (same staff as Email; replies Mark and Tate first)
       if (!(HUB_PREVIEW.includes(me.first) || can(me, "s.texts"))) return json({ ok: false, error: "Texts aren't switched on for you. Ask Mark (Staff access: Texts)." }, 403);
       tag = "texts";
@@ -968,6 +971,15 @@ Deno.serve(async (req) => {
     }
     // 8 Dec 2026 (Tate): Staff access. Everyone's AMA OS permissions as ticks (ama_os.permissions); 'access' needed to see or change them.
     // accessset is the old hub on/off switch, kept for open pages: it now ticks 'hub'.
+    if (b.act === "editswitch") { // 18 Dec 2026 (Tate): View and Edit checked by the server, switched on by Mark or Tate once Edit is ticked for people
+      if (!can(me, "access")) return json({ ok: false, error: "Only people with Staff access can see this." }, 403);
+      const boss = ["mark", "tate"].includes(me.first);
+      const eo = (b as { on?: boolean }).on;
+      if (eo !== undefined) { if (!boss) return json({ ok: false, error: "Mark or Tate switch this on and off." }, 403);
+        await editSet(!!eo, String(me.name));
+        await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, 'edit permissions switch', ${sql.json({ on: !!eo } as never)})`; }
+      return json({ ok: true, on: await editOn(true), canSwitch: boss });
+    }
     if (b.act === "access" || b.act === "accessset" || b.act === "permset" || b.act === "signinset" || b.act === "staffadd" || b.act === "staffactive" || b.act === "pinset" || b.act === "pinlink" || b.act === "pintext" || b.act === "depmissing" || b.act === "pinsmscfg") {
       if (!can(me, "access")) return json({ ok: false, error: "Only people with Staff access can change permissions." }, 403);
       if (b.act === "pinsmscfg") { const P = await import("../_shared/staffpin.ts"); return json(await P.pinSmsCfg({ name: String(me.name), first: String(me.first ?? String(me.name).split(" ")[0]) }, b as unknown as Record<string, unknown>)); }
@@ -1014,8 +1026,11 @@ Deno.serve(async (req) => {
         await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, 'signin access', ${sql.json({ who: who[0].name, on: !!c.on } as never)})`;
       } else if (b.act !== "access") {
         const c = b as { email?: string; first?: string; perm?: string; perms?: string[]; on?: boolean };
-        const list = b.act === "accessset" ? ["hub"] : Array.isArray(c.perms) ? c.perms.map(String) : [String(c.perm ?? "")], perm = list.join(", ");
-        if (!list.length || list.some((k) => !PERMS.some((x) => x.key === k))) return json({ ok: false, error: "Unknown permission." });
+        let list = b.act === "accessset" ? ["hub"] : Array.isArray(c.perms) ? c.perms.map(String) : [String(c.perm ?? "")];
+        if (!list.length || list.some((k) => !PERMS.some((x) => x.key === k) && !(k.startsWith("e.") && SCREENS.some((x) => "e." + x[0] === k)))) return json({ ok: false, error: "Unknown permission." });
+        // 18 Dec 2026 (Tate): Edit includes View (Edit on also switches View on), and taking View off takes Edit off too
+        list = [...new Set(c.on ? list.concat(list.filter((k) => k.startsWith("e.")).map((k) => "s." + k.slice(2))) : list.concat(list.filter((k) => k.startsWith("s.")).map((k) => "e." + k.slice(2))))];
+        const perm = list.join(", ");
         const who = c.email ? await sql`select email, name from ama_os.staff where email = ${String(c.email)}`
           : await sql`select email, name from ama_os.staff where active and lower(split_part(trim(name), ' ', 1)) = ${String(c.first ?? "").trim().toLowerCase()}`;
         if (!who.length) return json({ ok: false, error: "Who?" });
@@ -1037,7 +1052,7 @@ Deno.serve(async (req) => {
       const ppl = await sql`select s.email, s.name, s.role, s.hub_role, s.preview, s.active, right(regexp_replace(coalesce(s.phone, ''), '[^0-9]', '', 'g'), 9) as m9, array(select perm from ama_os.permissions p where p.email = s.email order by perm) as perms
         from ama_os.staff s order by s.active desc, s.name`; // 11 Dec 2026: switched-off staff listed last, so they can be switched back on
       return json({ ok: true, perms: PERMS, me: me.email, list: ppl.map((p) => { const f = String(p.name).trim().split(/\s+/)[0].toLowerCase(), raw = (p.perms ?? []) as string[], perms = effectivePerms(raw, String(p.hub_role ?? ""));
-        return { email: p.email, m9: String(p.m9 ?? ""), name: p.name, first: f, role: p.role, hubRole: p.hub_role ?? "", signIn: !!p.preview, perms, roleDefault: perms.length !== raw.length, on: perms.includes("admin") || perms.includes("hub"), always: perms.includes("admin"), blocked: false, off: !p.active }; }) });
+        return { email: p.email, m9: String(p.m9 ?? ""), name: p.name, first: f, role: p.role, hubRole: p.hub_role ?? "", signIn: !!p.preview, perms, editFree: editFree({ role: String(p.role ?? ""), perms }), roleDefault: perms.length !== raw.length, on: perms.includes("admin") || perms.includes("hub"), always: perms.includes("admin"), blocked: false, off: !p.active }; }) });
     }
     if (b.act === "autos") {
       const sw = await sql`select value, set_by, set_at from ama_os.settings where key = 'sending'`;
@@ -1463,6 +1478,8 @@ Deno.serve(async (req) => {
       if (!HUB_KINDS.includes(kind)) return json({ ok: false, error: "Not available in AMA OS yet." });
       { const need = kindScreens(kind, body); // 8 Dec 2026 (Tate): screen permissions, checked here as well as in the menu
         if (need && !need.some((id) => can(me, "s." + id))) return json({ ok: false, error: "This screen isn't switched on for you. Ask Mark (Staff access)." }, 403); }
+      { const ws = hubWriteScreens(kind, body); // 18 Dec 2026 (Tate): View and Edit are separate; a change needs Edit on one of its screens
+        if (ws && !(await canEdit(me, ws))) return json({ ok: false, viewOnly: true, error: VIEW_ONLY }, 403); }
       if (kind.startsWith("efc") && (body.run || body.sync)) return json({ ok: false, error: "Running the EFC checks again is still done in the hub. The checks run every night." }); // heavy jobs stay in the hub
       if (kind === "efcuse" && !mgmt) return json({ ok: false, error: "Enrolled vs paying is for Mark, Sarah, Hakan and Ridvan." }, 403);
       { // 14 Dec 2026 (wave 3): read-only screens AMA OS builds itself, each live only once its side-by-side check with the hub matched
