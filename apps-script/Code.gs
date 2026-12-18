@@ -3827,6 +3827,7 @@ function hubRouteIn_(body, who) {
     if (body.kind === 'campaddday') return campAddDay_(who, body);
     if (body.kind === 'campsquare') return campSquareSet_(who, body);
     if (body.kind === 'campmove') return campMove_(who, body);
+    if (body.kind === 'campedit') return campEdit_(who, body); // 18 Dec 2026 (Tate): edit a camp booking's details from AMA OS
     if (body.kind === 'campapprove') return campApprove_(who, body);
     if (body.kind === 'campswap') return campSwap_(who, body);
     if (body.kind === 'camprefund') return campRefund_(who, body);
@@ -19314,6 +19315,38 @@ function campMove_(who, b) {
   const nc = H.indexOf('Notes'); sh.getRange(row, nc + 1).setValue((String(r[nc] || '') + ' [Moved by ' + (who && who.name || 'staff') + ' ' + Utilities.formatDate(new Date(), CONFIG.timezone, 'd MMM') + ': was ' + was + ']').trim());
   return { ok: true };
 }
+/* 18 Dec 2026 (Tate): edit a camp booking's details (AMA OS Holiday camp > Bookings > Edit). Parent name, mobile and email change on
+   every row of the booking; the child's details on that child's row only. Days and money are not changed here (Move days / Add day / refund).
+   Only the fields sent are changed; a note records who changed what. Sends nothing. */
+function campEdit_(who, b) {
+  if (!mgmtCanSee_(who)) return { ok: false, error: 'Management only.' };
+  const PARENT = ['Parent first', 'Parent last', 'Mobile', 'Email'], CHILD = ['Child', 'Age', 'Member', 'Medical', 'Allergies', 'Medication', 'Pickup people', 'Emergency contact', 'Photo OK'];
+  const set = (b && b.set) || {}, keys = Object.keys(set).filter(function (k) { return PARENT.indexOf(k) > -1 || CHILD.indexOf(k) > -1; }), note = String((b && b.note) || '').trim().slice(0, 500);
+  if (!keys.length && !note) return { ok: false, error: 'Nothing to change.' };
+  const val = {}; keys.forEach(function (k) { val[k] = String(set[k] == null ? '' : set[k]).trim().slice(0, 500); });
+  if ('Mobile' in val) { val.Mobile = val.Mobile.replace(/\D/g, '').replace(/^61(?=4)/, '0'); if (!/^04\d{8}$/.test(val.Mobile)) return { ok: false, error: 'Please enter an Australian mobile number, like 0412 345 678 (the camp texts go to it).' }; }
+  if ('Email' in val) val.Email = val.Email.toLowerCase();
+  if ('Email' in val && val.Email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val.Email)) return { ok: false, error: 'That email does not look right.' };
+  if ('Child' in val && !val.Child) return { ok: false, error: 'The child needs a name.' };
+  if ('Parent first' in val && !val['Parent first']) return { ok: false, error: 'The parent needs a first name.' };
+  if ('Age' in val && val.Age) { const n = Number(val.Age); if (!(n >= CAMP.minAge && n <= CAMP.maxAge && Math.floor(n) === n)) return { ok: false, error: 'Age must be ' + CAMP.minAge + ' to ' + CAMP.maxAge + '.' }; }
+  if ('Member' in val && ['Yes', 'No', 'Not sure', ''].indexOf(val.Member) < 0) return { ok: false, error: 'Member must be Yes, No or Not sure.' };
+  if ('Photo OK' in val && ['Yes', 'No', ''].indexOf(val['Photo OK']) < 0) return { ok: false, error: 'Photo OK must be Yes or No.' };
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const sh = campSheet_(), v = sh.getDataRange().getValues(), H = v[0].map(String), row = Number(b.row), cId = H.indexOf('Booking ID'), cN = H.indexOf('Notes');
+    if (!(row > 1) || row > v.length) return { ok: false, error: 'Booking not found.' };
+    const id = String(v[row - 1][cId]); if (b.id && String(b.id) !== id) return { ok: false, error: 'The bookings changed: refresh and try again.' };
+    const changed = [];
+    keys.forEach(function (k) { const c = H.indexOf(k); if (c < 0) return;
+      const rows = PARENT.indexOf(k) > -1 ? v.map(function (r, i) { return i && String(r[cId]) === id ? i + 1 : 0; }).filter(Boolean) : [row];
+      let any = false; rows.forEach(function (rr) { if (String(v[rr - 1][c]).replace(k === 'Mobile' ? /^(?=4)/ : /$^/, k === 'Mobile' ? '0' : '') !== val[k]) { sh.getRange(rr, c + 1).setValue(k === 'Mobile' ? "'" + val[k] : val[k]); any = true; } });
+      if (any) changed.push(k); });
+    if (changed.length || note) { const stamp = ' [Edited by ' + (who && who.name || 'staff') + ' ' + Utilities.formatDate(new Date(), CONFIG.timezone, 'd MMM') + (changed.length ? ': ' + changed.join(', ') : '') + (note ? ' - ' + note : '') + ']';
+      sh.getRange(row, cN + 1).setValue((String(v[row - 1][cN] || '') + stamp).trim()); }
+    return { ok: true, changed: changed };
+  } finally { lock.releaseLock(); }
+}
 /* refund steps (only after a reschedule was offered). Money is refunded by Hakan in Square; the hub just tracks it. */
 /* 27 Nov 2026 (Laurie/Hakan): admin sends a family the booking link by text. Staff type the mobile; the wording is fixed
    and OFF (CAMP.linkTextOn) until Mark approves it. preview: true returns the text and link without sending. */
@@ -24770,7 +24803,7 @@ function amaosWrite_(b) {
   }
   return { ok: false, error: 'Not available from AMA OS yet.' };
 }
-const AMAOS_ROUTE = ['approvals', 'apprhold', 'cxapprove', 'traindecide', 'mywork', 'mwtick', 'partyupdate', 'check', 'checksave', 'reqlist', 'reqact', 'trialopts', 'trialslots', 'trialbook', 'hubreq', 'shifts', 'failpay', 'stars', 'absvideo', 'liveatt', 'reflist', 'partyhub', 'pvlist', 'camphub', 'stocklist', 'stockmove', 'links', 'ihub', 'staff', 'trainreq', 'ppf', 'skills', 'myavail', 'epblist', 'epbtoken', 'epbnewstaff', 'epbsave', 'payroster', 'payshift', 'payshiftdel', 'payextra', 'payweek', 'payleave', 'payleaveact', 'paycover', 'paycoverset', 'paystaff', 'payclosed', 'headleave', 'holdlist', 'holdaction', 'holdextend', 'cxlist', 'cxsent', 'cxaction', 'chaselist', 'chaseaction', 'followups', 'followupdone', 'replylist', 'replydone', 'replyundo', 'nmlist', 'nmaction', 'abslist', 'absaction', 'abstext', 'abslogin', 'absnsi', 'absnsilist', 'refaction', 'trialinfo', 'trialcallback', 'trialcall24', 'trialmove', 'trialremove', 'gradelist', 'gradesave', 'gradefix', 'pvbook', 'pvstatus', 'pvavail', 'campupdate', 'campapprove', 'campswap', 'campmove', 'efcatt', 'efcchecks', 'efclive', 'efcuse', 'partylinks', 'partysettings', 'partysupplier', 'shopsales', 'shopcheckout', 'shopcancel', 'shopstatus', 'stockitem', 'trialff', 'winback', 'myday', 'todo', 'promo', 'tcresend', 'reclog', 'reclast', 'trialinfoev', 'tcabsenttext', 'camplink', 'campcash', 'printreq', 'camptexts', 'pnotexts', 'moves', 'evcal', 'upd', 'trialphones','cgd','curr','mkreq','mvid','clog','mdspam','reqadd','reqhistory','holdrecord','holdreport','cancel','caudit','cxdone','cxfast','cxlookup','retention','mcdone','mclist','mcstart','upclass','gcans','gcask','gcget','gcwho','gnums','gradepace','gradesend','ldg','prepadd','preplink','preplist','preppaid','prepsess','prepview','pno','xmashub','camprefund','pvaddinst','instrday','ionb','myaccess','perflog','staffcfg','trainmine','execaction','execemail','execget','execnote','gmoney','mgmt','mgmtextra','mgmtpeople','partners','ytd','family','famnote','famsearch','ghlcid','mediaopt','stucard','stuinfo','docopen','help','upcoming','campaddday','mhub','bbcsignup']; // 27 Nov 2026: grows one feature at a time
+const AMAOS_ROUTE = ['approvals', 'apprhold', 'cxapprove', 'traindecide', 'mywork', 'mwtick', 'partyupdate', 'check', 'checksave', 'reqlist', 'reqact', 'trialopts', 'trialslots', 'trialbook', 'hubreq', 'shifts', 'failpay', 'stars', 'absvideo', 'liveatt', 'reflist', 'partyhub', 'pvlist', 'camphub', 'stocklist', 'stockmove', 'links', 'ihub', 'staff', 'trainreq', 'ppf', 'skills', 'myavail', 'epblist', 'epbtoken', 'epbnewstaff', 'epbsave', 'payroster', 'payshift', 'payshiftdel', 'payextra', 'payweek', 'payleave', 'payleaveact', 'paycover', 'paycoverset', 'paystaff', 'payclosed', 'headleave', 'holdlist', 'holdaction', 'holdextend', 'cxlist', 'cxsent', 'cxaction', 'chaselist', 'chaseaction', 'followups', 'followupdone', 'replylist', 'replydone', 'replyundo', 'nmlist', 'nmaction', 'abslist', 'absaction', 'abstext', 'abslogin', 'absnsi', 'absnsilist', 'refaction', 'trialinfo', 'trialcallback', 'trialcall24', 'trialmove', 'trialremove', 'gradelist', 'gradesave', 'gradefix', 'pvbook', 'pvstatus', 'pvavail', 'campupdate', 'campapprove', 'campswap', 'campmove', 'campedit', 'efcatt', 'efcchecks', 'efclive', 'efcuse', 'partylinks', 'partysettings', 'partysupplier', 'shopsales', 'shopcheckout', 'shopcancel', 'shopstatus', 'stockitem', 'trialff', 'winback', 'myday', 'todo', 'promo', 'tcresend', 'reclog', 'reclast', 'trialinfoev', 'tcabsenttext', 'camplink', 'campcash', 'printreq', 'camptexts', 'pnotexts', 'moves', 'evcal', 'upd', 'trialphones','cgd','curr','mkreq','mvid','clog','mdspam','reqadd','reqhistory','holdrecord','holdreport','cancel','caudit','cxdone','cxfast','cxlookup','retention','mcdone','mclist','mcstart','upclass','gcans','gcask','gcget','gcwho','gnums','gradepace','gradesend','ldg','prepadd','preplink','preplist','preppaid','prepsess','prepview','pno','xmashub','camprefund','pvaddinst','instrday','ionb','myaccess','perflog','staffcfg','trainmine','execaction','execemail','execget','execnote','gmoney','mgmt','mgmtextra','mgmtpeople','partners','ytd','family','famnote','famsearch','ghlcid','mediaopt','stucard','stuinfo','docopen','help','upcoming','campaddday','mhub','bbcsignup']; // 27 Nov 2026: grows one feature at a time
 function amaosLiveNow() { Logger.log(JSON.stringify(amaosLiveTick_())); }
 function amaosTrialsNow() { const d = hubDashboard_({ name: 'AMA OS', role: 'admin' }); CacheService.getScriptCache().remove('amaos_trh'); Logger.log(JSON.stringify(amaosTrialsPush_()) + ' | trials in hub: ' + (d.trials || []).length); }
 function amaosSyncTab_(tab, lastN) { /* 12 Dec 2026: lastN = send only the newest rows (Activity log) */

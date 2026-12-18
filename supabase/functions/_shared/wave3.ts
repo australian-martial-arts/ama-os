@@ -134,7 +134,7 @@ export async function campHub(me: Me, b: Row) {
     const by: Record<string, Row> = {};
     for (const r of rows) { const st = s(r["Status"]); if (/^TEST/i.test(st) && !showTest) continue; const id = s(r["Booking ID"]);
       const o = by[id] ??= { id, parent: (s(r["Parent first"]) + " " + s(r["Parent last"])).trim(), mobile: r["Mobile"], email: r["Email"], status: st, kids: [], total: 0, owing: 0, ref: r["Payment ref"] || "", at: ISO.test(s(r["At"])) ? dMMM(r["At"]) : "" };
-      (o.kids as Row[]).push({ row: r._row, child: r["Child"], days: s(r["Days"]), count: r["Day count"] }); o.total = Number(o.total) + (Number(r["Total"]) || 0);
+      (o.kids as Row[]).push({ row: r._row, child: r["Child"], days: s(r["Days"]), count: r["Day count"], ed: Object.fromEntries(["Parent first", "Parent last", "Mobile", "Email", "Child", "Age", "Member", "Medical", "Allergies", "Medication", "Pickup people", "Emergency contact", "Photo OK"].map((k) => [k, k === "Mobile" ? s(r[k]).replace(/^(?=4)/, "0") : s(r[k])])) }); o.total = Number(o.total) + (Number(r["Total"]) || 0);
       if (r["Top-up ref"] && !r["Top-up paid at"]) o.owing = Number(o.owing) + (Number(r["Top-up owing"]) || 0); }
     res.bookings = Object.values(by).map((o) => { if (noMoney) { delete o.total; delete o.owing; } return o; }).reverse();
   }
@@ -226,10 +226,10 @@ export async function freshOk(tabs?: string[], kind?: string) { if (!tabs?.lengt
 export async function w3Dirty(kind: string) {
   const ks = Object.entries(W3).filter(([k, e]) => e.fresh && (k === kind || e.writes?.includes(kind))).map(([k]) => k);
   for (const k of ks) await sql`insert into ama_os.cache (key, data, at) values (${"w3dirty:" + k}, '{}'::jsonb, now()) on conflict (key) do update set at = now()`; }
-export const W3_WRITES = new Set(["prepadd", "preppaid", "preplink", "prepsess", "campupdate", "campcash", "campapprove", "campswap", "campmove", "camprefund", "campaddday", "epbsave", "epbnewstaff"]);
+export const W3_WRITES = new Set(["prepadd", "preppaid", "preplink", "prepsess", "campupdate", "campcash", "campapprove", "campswap", "campmove", "camprefund", "campaddday", "campedit", "epbsave", "epbnewstaff"]);
 export const W3: Record<string, Entry> = {
   absvideo: { run: (me) => absVideo(me), read: () => true, checks: [{ kind: "absvideo" }], fresh: ["Absentees"], skip: (me) => me.hubRole === "instructor" },
-  camphub: { run: (me, b) => campHub(me, b), read: (b) => !b.links, checks: [{ kind: "camphub" }], fresh: ["Camp bookings", "Camp staff", "Camp roster", "Camp roster log"], writes: ["campupdate", "campcash", "campapprove", "campswap", "campmove", "camprefund", "campaddday"], skip: (me) => !MGMT_VIEW.includes(me.first.toLowerCase()) },
+  camphub: { run: (me, b) => campHub(me, b), read: (b) => !b.links, checks: [{ kind: "camphub" }], fresh: ["Camp bookings", "Camp staff", "Camp roster", "Camp roster log"], writes: ["campupdate", "campcash", "campapprove", "campswap", "campmove", "camprefund", "campaddday", "campedit"], strip: ["ed"] /* 18 Dec 2026: AMA OS adds the details for Edit */, skip: (me) => !MGMT_VIEW.includes(me.first.toLowerCase()) },
   evcal: { learn: async (h) => { if (Array.isArray(h.themes) && h.themes.length === 12) await sql`insert into ama_os.cache (key, data, at) values ('evcal_themes', ${sql.json(h.themes as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`; }, run: (me) => evcalList(me), read: (b) => !b.act || b.act === "list", checks: [{ kind: "evcal", act: "list" }], fresh: ["Events calendar", "Community Growth Days", "CGD people"], skip: (me) => !MGMT_VIEW.includes(me.first.toLowerCase()) },
   epblist: { run: (me) => epbList(me), read: () => true, checks: [{ kind: "epblist" }], fresh: ["Staff documents"], writes: ["epbsave", "epbnewstaff"] },
   pno: { run: (me, b) => evtRead(me, b), read: (b) => !b.act || b.act === "list" || b.act === "event", checks: [{ kind: "pno", act: "list" }], fresh: ["PNO events", "PNO bookings"] },
