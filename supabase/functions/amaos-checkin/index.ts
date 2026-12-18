@@ -22,6 +22,8 @@ import { classStar, famKey, famWallet, starsCfg, studentGame, voidClassStar, wee
 // 9 Dec 2026 (Tate): modelled on the EFC kiosk AMA uses now: a student can pre-check in to any of today's classes, up to
 // closeAfter minutes after it starts; a class marked "booking" (a grading, unless staff set it otherwise) says "Booking required"
 // at the kiosk and staff check those in. The rules are changed in AMA OS (Check-in tablets), kept on the settings row for '*'.
+// 19 Dec 2026 (Tate): seconds since midnight in Sydney, so the Double class countdown can show m:ss
+const secsNow = () => { const [h, m, x] = new Intl.DateTimeFormat("en-GB", { timeZone: "Australia/Sydney", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }).format(new Date()).split(":").map(Number); return h * 3600 + m * 60 + x; };
 const RULES_DEF = { closeAfter: 15, staffMinutes: 3, clearAfter: 20, idleAfter: 45, offlineHours: 2, offlineNames: true, newHere: true, clockAll: true, promoIn: false, clockApp: "deputy", ldPush: true }; // 9 Dec 2026 (Tate): every staff member can clock in on the tablets
 type Rules = typeof RULES_DEF & { classes: Record<string, string> };
 const KINDS = ["open", "booking", "hidden"];
@@ -339,7 +341,7 @@ Deno.serve(async (req) => {
           const sort = (a: string[]) => a.map(nm).sort((x, y) => x.localeCompare(y));
           return { first: { id: c.id, name: c.name, start: c.start, end: c.end }, next: { id: n!.id, name: n!.name, start: n!.start, end: n!.end },
             staying: sort(here.filter((id) => id in next)), going: sort(here.filter((id) => !(id in next))), notHere: sort(notYet), onlyNext: sort(Object.keys(next).filter((id) => !(id in bk))) }; });
-        return json({ ok: true, school, schools: SCHOOLS, now: minsNow(), error: day.error, pairs, singles: ld.filter((c) => !pairs.some((p) => p.first.id === c.id || p.next.id === c.id)).map((c) => ({ name: c.name, start: c.start, end: c.end })) });
+        return json({ ok: true, school, schools: SCHOOLS, now: minsNow(), nowS: secsNow(), error: day.error, pairs, singles: ld.filter((c) => !pairs.some((p) => p.first.id === c.id || p.next.id === c.id)).map((c) => ({ name: c.name, start: c.start, end: c.end })) });
       }
       if (act === "state") {
         const day = await dayAt(dev.school, !!b.fresh), now = minsNow(), sc = await starsCfg();

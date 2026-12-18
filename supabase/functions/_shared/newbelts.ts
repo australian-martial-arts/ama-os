@@ -30,3 +30,12 @@ export function ymdOf(v: unknown): string {
   m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(t); if (m) return m[3] + "-" + m[2].padStart(2, "0") + "-" + m[1].padStart(2, "0");
   const d = t ? new Date(t) : null; return d && !isNaN(d.getTime()) ? d.toISOString().slice(0, 10) : "";
 }
+
+/** Promotions page, New belts tab: every pass in the last `days` days (default 28), newest first, with counts. */
+export async function newBeltsList(b: Record<string, unknown>) {
+  const days = Math.min(Math.max(Number(b.days) || 28, 1), 180), now = new Date(), syd = new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" });
+  const today = syd.format(now), from = syd.format(new Date(now.getTime() - days * 864e5)), wk = syd.format(new Date(now.getTime() - 7 * 864e5)), mon = today.slice(0, 7);
+  const all = await newBelts(), rows = all.filter((x) => x.date >= from);
+  return { ok: true, days, today, week: all.filter((x) => x.date > wk).length, month: all.filter((x) => x.date.slice(0, 7) === mon).length, total: rows.length,
+    passes: rows.map((x) => ({ name: x.name, mid: x.mid, school: x.school, programme: x.programme, from: x.from, belt: x.belt, date: x.date })) };
+}
