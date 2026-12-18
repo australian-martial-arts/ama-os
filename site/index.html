@@ -3762,7 +3762,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
     /* Cancels (preview): the hub's cancellation list by stage, with its buttons, plus forms sent. */
     var CXV = { tab: 'todo' };
     function loadCx(fresh) { var el = $('tabCx'); if (!el.innerHTML) el.innerHTML = '<h2 class="sec">Cancels</h2><p class="note">Loading…</p>';
-      var k = CXV.tab === 'sent' ? 'cxsent' : 'cxlist', cb = function (j) { if (CUR !== 'cancels2') return; CXV[k] = j; drawCx(); }; if (fresh) hubAct({ kind: k }, true).then(cb); else hubRead({ kind: k }, 'cancels2', cb); }
+      var k = CXV.tab === 'sent' ? 'cxsent' : 'cxlist', cb = function (j) { if (CUR !== 'cancels2') return; CXV[k] = j; if ($('tabCx').querySelector('.cxedf')) return; /* an Edit details form is open: show the new list after it closes */ drawCx(); }; if (fresh) hubAct({ kind: k }, true).then(cb); else hubRead({ kind: k }, 'cancels2', cb); }
     function drawCx() {
       var el = $('tabCx'), sent = CXV.tab === 'sent', j = CXV[sent ? 'cxsent' : 'cxlist'];
       var h = '<h2 class="sec">Cancels</h2><div class="chips"><button type="button" class="chip" data-cxt="todo" aria-pressed="' + !sent + '">To action</button><button type="button" class="chip" data-cxt="sent" aria-pressed="' + sent + '">Forms sent</button></div>' + '<button type="button" class="btn" id="cxfOpen" style="width:auto;padding:9px 16px;margin:8px 0 6px">Log a cancellation</button><div id="cxfBox"></div>';
@@ -3787,7 +3787,16 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
               '<div class="chips" style="margin-top:8px">' + (x.complaint && !x.complaintOutcome ? '<button type="button" class="chip cxa" data-a="complaint">Save complaint outcome</button>' : '') + (sg2 ? '<button type="button" class="btn cxa" data-a="email" style="width:auto;padding:8px 14px">Email received</button>' : '') + (x.noticeEnds && !sg2 && canPay ? '<button type="button" class="chip cxa" data-a="lastpay">Change last payment</button>' : '') +
               (act ? '<button type="button" class="btn cxa" data-a="efc" style="width:auto;padding:8px 14px">Done in EFC</button>' : '') + (!x.signedAt && x.email ? '<button type="button" class="chip cxa" data-a="resend">Resend signing link</button>' : '') + (CXEDIT_ALL || CXEDIT_PREVIEW.indexOf(ME.first) > -1 ? '<button type="button" class="chip cxed">Edit details</button>' : '') + '<button type="button" class="chip cxa" data-a="withdrawn">Changed their mind</button><button type="button" class="chip cxa" data-a="saved">Saved: they\'re staying</button></div><p class="tmsg note"></p></div>'; }); });
       }
-      el.innerHTML = h; if ($('cxfOpen')) $('cxfOpen').onclick = function () { cxForm(); }; if (!sent) lsBind(el, CXV, drawCx);
+      /* 18 Dec 2026 (Tate: "the calendar and dates don't work for cancels"): the list redraws when it loads or refreshes, which emptied an open
+         Log a cancellation form and any date typed on a card. Keep the open form (the same element, so its picked dates and buttons still work)
+         and the dates, notes and names typed on each card. */
+      var keepF = $('cxfBox') && $('cxfBox').childNodes.length ? $('cxfBox') : null, keepV = {}, foc = document.activeElement && el.contains(document.activeElement) && document.activeElement.closest('.cxc') ? [document.activeElement.closest('.cxc').dataset.id, document.activeElement.className] : null;
+      Array.prototype.forEach.call(el.querySelectorAll('.cxc'), function (c) { ['cxdate', 'cxnote', 'cxby'].forEach(function (k) { var i = c.querySelector('.' + k); if (i && i.value !== i.defaultValue && !(i.tagName === 'SELECT' && !i.value)) keepV[c.dataset.id + '|' + k] = i.value; }); });
+      if (keepF) keepF.remove();
+      el.innerHTML = h; if (keepF && $('cxfBox')) $('cxfBox').replaceWith(keepF);
+      Object.keys(keepV).forEach(function (k) { var p = k.split('|'), c = el.querySelector('.cxc[data-id="' + p[0].replace(/"/g, '') + '"]'), i = c && c.querySelector('.' + p[1]); if (i) i.value = keepV[k]; });
+      if (foc) { var fc = el.querySelector('.cxc[data-id="' + String(foc[0]).replace(/"/g, '') + '"] .' + String(foc[1]).split(' ')[0]); if (fc) try { fc.focus(); } catch (e) {} }
+      if ($('cxfOpen')) $('cxfOpen').onclick = function () { cxForm(); }; if (!sent) lsBind(el, CXV, drawCx);
       Array.prototype.forEach.call(el.querySelectorAll('[data-cxt]'), function (b) { b.onclick = function () { CXV.tab = b.dataset.cxt; drawCx(); loadCx(); }; });
       Array.prototype.forEach.call(el.querySelectorAll('.cxed'), function (b) { b.onclick = function () { var c = b.closest('.cxc'), x = (CXV.cxlist && CXV.cxlist.items || []).filter(function (i) { return i.id === c.dataset.id; })[0]; if (x) cxEdit(c, x, function () { loadCx(true); }); }; });
       Array.prototype.forEach.call(el.querySelectorAll('.cxa'), function (b) { b.onclick = function () { var c = b.closest('.cxc'), m = c.querySelector('.tmsg'), a = b.dataset.a, dt = c.querySelector('.cxdate');
