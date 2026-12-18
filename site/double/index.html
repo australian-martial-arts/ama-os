@@ -172,6 +172,8 @@
     MU.s = r; $('muMsg').textContent = r.device || r.track ? '' : noDev ? 'Spotify is asleep on this tablet. Tap Start Spotify, then come back here and press play.' : '';
     if (r.playlists) { MU.lists = true; MU.la = Date.now(); $('muPl').innerHTML = '<option value="">Playlist…</option>' + r.playlists.map((p) => '<option value="' + esc(p.uri) + '">' + esc(p.name) + '</option>').join(''); }
     if (r.context) $('muPl').value = [...$('muPl').options].some((o) => o.value === r.context) ? r.context : '';
+    if (/^spotify:playlist:/.test(r.context || '')) localStorage.setItem('amaDblSpCtx', r.context);
+    muWoke(r);
     if (r.device && !muDev()) localStorage.setItem('amaDblSpDev', r.device);
     $('muT').textContent = r.track ? r.track.name : 'Nothing playing'; $('muA').textContent = r.track ? r.track.artist : (r.device ? 'Spotify on ' + r.device : 'Spotify on this tablet');
     $('muArt').style.backgroundImage = r.track && r.track.art ? 'url("' + r.track.art.replace(/"/g, '') + '")' : '';
@@ -181,7 +183,21 @@
   async function muDo(op, extra) { MU.busy = 1; $('muMsg').textContent = '';
     try { const r = await call(Object.assign({ act: 'spdo', op, dev: muDev() }, extra || {})); if (!r.ok) $('muMsg').textContent = r.error || 'That didn’t work.'; } catch (e) { $('muMsg').textContent = 'No internet just now.'; }
     MU.busy = 0; setTimeout(muPoll, 700); }
-  $('muWake').onclick = () => { $('muMsg').textContent = 'Opening Spotify… Come back to this page, then press play.'; setTimeout(muPoll, 4000); };
+  /* 18 Dec 2026 (Tate: "make it so Spotify can wake up from Start Spotify"): after Start Spotify, keep checking for 3 minutes;
+     as soon as the tablet's Spotify shows up, the music starts by itself (the last playlist, or where it left off). */
+  function muWoke(r) {
+    if (!MU.wake || Date.now() > MU.wake) { MU.wake = 0; return; }
+    if (!r || !r.ok || r.playing || !(r.device || (r.devices || []).length)) return;
+    MU.wake = 0; clearInterval(MU.wt); const pl = localStorage.getItem('amaDblSpCtx') || $('muPl').value || '';
+    $('muMsg').textContent = 'Spotify is awake. Starting the music…';
+    muDo('play', pl && !r.track ? { uri: pl } : {});
+  }
+  $('muWake').onclick = () => {
+    $('muMsg').textContent = 'Opening Spotify… The music starts by itself, then come back to this page.';
+    MU.wake = Date.now() + 180000; clearInterval(MU.wt);
+    MU.wt = setInterval(() => { if (!MU.wake) { clearInterval(MU.wt); return; } if (!MU.busy) muPoll(); }, 3000);
+  };
+  document.addEventListener('visibilitychange', () => { if (MU.wake && document.visibilityState === 'visible' && !MU.busy) muPoll(); });
   $('muPP').onclick = () => muDo(MU.s && MU.s.playing ? 'pause' : 'play');
   $('muNext').onclick = () => muDo('next'); $('muPrev').onclick = () => muDo('prev');
   $('muVol').oninput = () => { MU.drag = true; }; $('muVol').onchange = () => { MU.drag = false; MU.was = null; muDo('vol', { v: +$('muVol').value }); };
