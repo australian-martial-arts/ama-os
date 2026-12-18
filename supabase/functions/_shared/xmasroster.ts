@@ -103,13 +103,16 @@ async function msMeta() { return await msJ(sql`select ama_ms.ms_meta() as j`) as
 const sameSchool = (a: string, b: string) => norm(a).includes(norm(b)) || norm(b).includes(norm(a));
 
 type Shift = { set?: boolean; src: "deputy" | "matside"; id: number; emp: number; name: string; school: string; area: string; role: string; unit: number; start: number; end: number; s: string; e: string; pub: boolean; twin?: number; leave?: boolean };
-type Flag = { lvl: "bad" | "warn" | "info"; t: string; fix?: Row };
+type Flag = { k?: string; lvl: "bad" | "warn" | "info"; t: string; fix?: Row; ok?: { by: string; all: boolean } };
+// 18 Dec 2026 (Mark: "does not need an admin. is there a way to approve without?"): a manager can OK a warning for that day, or for
+// every day at that school. Kept in AMA OS (ama_os.cache 'xr_ok'): "date|school|kind" or "*|school|kind" -> who OK'd it.
+async function okMap(): Promise<Record<string, string>> { const r = await sql`select data from ama_os.cache where key = 'xr_ok'`.catch(() => []); return (r[0]?.data ?? {}) as Record<string, string>; }
 
 /** Everything for the calendar. */
 export async function xrView() {
-  const DAYS = days(), [m, mm, pl, ro, lv, RM] = await Promise.all([meta(), msMeta(), plan(),
+  const DAYS = days(), [m, mm, pl, ro, lv, RM, OK] = await Promise.all([meta(), msMeta(), plan(),
     depAll("Roster", { s1: { field: "Date", type: "ge", data: FROM }, s2: { field: "Date", type: "le", data: TO } }),
-    depAll("Leave", { s1: { field: "DateEnd", type: "ge", data: FROM } }).catch(() => [] as Row[]), roleMap()]);
+    depAll("Leave", { s1: { field: "DateEnd", type: "ge", data: FROM } }).catch(() => [] as Row[]), roleMap(), okMap()]);
   const U = new Map(m.units.map((u) => [u.id, u])), MU = new Map(mm.units.map((u) => [u.id, u])), MP = new Map(mm.people.map((p) => [p.id, p.name]));
   const msByName = new Map(mm.people.map((p) => [norm(p.name), p.id]));
   const [tts, nms, msDays] = await Promise.all([Promise.all(SCHOOLS.map(classes)), Promise.all(SCHOOLS.map(normals)),
@@ -143,7 +146,7 @@ export async function xrView() {
       const on = (a: number, b: number, pred: (x: Shift) => boolean) => sh.filter((x) => x.emp && pred(x) && x.start < b && x.end > a);
       const flags: Flag[] = [], fixAdd = (area: string, a: string, b: string) => ({ op: "add", date: d, school: sc, area, start: a, end: b });
       const teach = (x: Shift) => x.role !== "Admin";
-      if (cls.length && !sh.length) flags.push({ lvl: "bad", t: "Classes on but nobody is rostered in Deputy", fix: fixAdd("Senior instructor", cls[0].start, cls[cls.length - 1].end) });
+      if (cls.length && !sh.length) flags.push({ k: "nobody", lvl: "bad", t: "Classes on but nobody is rostered in Deputy", fix: fixAdd("Senior instructor", cls[0].start, cls[cls.length - 1].end) });
       let senior = cls.length ? true : null, ld: boolean | null = null, admin: boolean | null = null; const busy: string[] = [];
       const noSen: typeof cls = [], noLd: typeof cls = [], noOne: typeof cls = [];
       for (const c of cls) {
@@ -155,29 +158,33 @@ export async function xrView() {
         if (c.exp != null && staff.length && c.exp / staff.length > 15) busy.push(ampm(c.start) + " " + c.name + " (about " + c.exp + " students, " + staff.length + " on)");
       }
       const list = (L: typeof cls) => L.map((c) => ampm(c.start) + " " + c.name).join(", "), span = (L: typeof cls): [string, string] => [L[0].start, L.reduce((m, c) => c.end > m ? c.end : m, L[0].end)];
-      if (sh.length && noOne.length) flags.push({ lvl: "bad", t: "Nobody on the floor for " + list(noOne), fix: fixAdd("Instructor", ...span(noOne)) });
-      if (sh.length && noSen.length) flags.push({ lvl: "bad", t: "No senior instructor on for " + list(noSen), fix: fixAdd("Senior instructor", ...span(noSen)) });
-      if (sh.length && noLd.length) flags.push({ lvl: "warn", t: "No Little Dragons teacher rostered for " + list(noLd) + " (Matside's Little Dragons area)", fix: fixAdd("Little Dragons", ...span(noLd)) });
+      if (sh.length && noOne.length) flags.push({ k: "floor", lvl: "bad", t: "Nobody on the floor for " + list(noOne), fix: fixAdd("Instructor", ...span(noOne)) });
+      if (sh.length && noSen.length) flags.push({ k: "senior", lvl: "bad", t: "No senior instructor on for " + list(noSen), fix: fixAdd("Senior instructor", ...span(noSen)) });
+      if (sh.length && noLd.length) flags.push({ k: "ld", lvl: "warn", t: "No Little Dragons teacher rostered for " + list(noLd) + " (Matside's Little Dragons area)", fix: fixAdd("Little Dragons", ...span(noLd)) });
       const core = cls.filter((c) => !isBJJ(c.prog));
       if (core.length) { const cls = core, a = unix(d, cls[0].start) - 15 * 60, b = unix(d, cls[cls.length - 1].end); admin = on(a, b, (x) => x.role === "Admin").length > 0;
-        if (!admin && sh.length) flags.push({ lvl: "warn", t: "No admin shift rostered (front desk)", fix: fixAdd("Admin", cls[0].start, cls[cls.length - 1].end) });
+        if (!admin && sh.length) flags.push({ k: "admin", lvl: "warn", t: "No admin shift rostered (front desk)", fix: fixAdd("Admin", cls[0].start, cls[cls.length - 1].end) });
         const firstOn = sh.filter((x) => x.emp).map((x) => x.start).sort((p, q) => p - q)[0], lastOff = sh.filter((x) => x.emp).map((x) => x.end).sort((p, q) => q - p)[0];
-        if (firstOn && firstOn > unix(d, cls[0].start)) flags.push({ lvl: "bad", t: "First class " + ampm(cls[0].start) + " but the first shift starts " + hmU(firstOn), fix: fixAdd("Instructor", cls[0].start, hm24U(firstOn)) });
-        if (lastOff && lastOff < unix(d, cls[cls.length - 1].end)) flags.push({ lvl: "bad", t: "Last class ends " + ampm(cls[cls.length - 1].end) + " but the last shift finishes " + hmU(lastOff), fix: fixAdd("Instructor", hm24U(lastOff), cls[cls.length - 1].end) });
+        if (firstOn && firstOn > unix(d, cls[0].start)) flags.push({ k: "first", lvl: "bad", t: "First class " + ampm(cls[0].start) + " but the first shift starts " + hmU(firstOn), fix: fixAdd("Instructor", cls[0].start, hm24U(firstOn)) });
+        if (lastOff && lastOff < unix(d, cls[cls.length - 1].end)) flags.push({ k: "last", lvl: "bad", t: "Last class ends " + ampm(cls[cls.length - 1].end) + " but the last shift finishes " + hmU(lastOff), fix: fixAdd("Instructor", hm24U(lastOff), cls[cls.length - 1].end) });
       }
-      if (busy.length) flags.push({ lvl: "warn", t: "Busy classes: " + busy.join("; ") });
-      if (!cls.length && sh.length && tt) flags.push({ lvl: "warn", t: "Shifts rostered but no classes on the EFC timetable" });
+      if (busy.length) flags.push({ k: "busy", lvl: "warn", t: "Busy classes: " + busy.join("; ") });
+      if (!cls.length && sh.length && tt) flags.push({ k: "noclass", lvl: "warn", t: "Shifts rostered but no classes on the EFC timetable" });
       if (!tt) flags.push({ lvl: "info", t: "Couldn't read the EFC timetable for " + sc + " just now" });
       for (const x of sh) {
-        if (!x.emp) flags.push({ lvl: "bad", t: "Open shift " + hmU(x.start) + "–" + hmU(x.end) + " (" + x.area + ") has nobody on it", fix: { op: "replace", rid: x.id } });
-        if (x.leave) flags.push({ lvl: "bad", t: x.name + " is rostered but on approved leave", fix: { op: "replace", rid: x.id } });
-        if (!x.pub && x.emp) flags.push({ lvl: "warn", t: x.name + "'s shift " + hmU(x.start) + "–" + hmU(x.end) + " isn't published in Deputy", fix: { op: "publish", rid: x.id } });
-        if (!x.twin && x.emp) flags.push({ lvl: "warn", t: x.name + " " + hmU(x.start) + "–" + hmU(x.end) + " is in Deputy but not in Matside", fix: { op: "tomatside", rid: x.id } });
+        if (!x.emp) flags.push({ k: `open:${x.id}`, lvl: "bad", t: "Open shift " + hmU(x.start) + "–" + hmU(x.end) + " (" + x.area + ") has nobody on it", fix: { op: "replace", rid: x.id } });
+        if (x.leave) flags.push({ k: `leave:${x.id}`, lvl: "bad", t: x.name + " is rostered but on approved leave", fix: { op: "replace", rid: x.id } });
+        if (!x.pub && x.emp) flags.push({ k: `pub:${x.id}`, lvl: "warn", t: x.name + "'s shift " + hmU(x.start) + "–" + hmU(x.end) + " isn't published in Deputy", fix: { op: "publish", rid: x.id } });
+        if (!x.twin && x.emp) flags.push({ k: `ms:${x.id}`, lvl: "warn", t: x.name + " " + hmU(x.start) + "–" + hmU(x.end) + " is in Deputy but not in Matside", fix: { op: "tomatside", rid: x.id } });
       }
-      for (const y of ms) flags.push({ lvl: "warn", t: y.name + " " + hmU(y.start) + "–" + hmU(y.end) + " is in Matside but not in Deputy", fix: { op: "todeputy", msid: y.id, date: d } });
+      for (const y of ms) flags.push({ k: `dep:${y.id}`, lvl: "warn", t: y.name + " " + hmU(y.start) + "–" + hmU(y.end) + " is in Matside but not in Deputy", fix: { op: "todeputy", msid: y.id, date: d } });
       if (pp) { const live = new Set(sh.map((x) => first(x.name))), pln = new Set(pp.map((p) => first(p.name)));
         const gone = [...pln].filter((x) => x && !live.has(x)), added = [...live].filter((x) => x && x !== "open" && !pln.has(x));
         if (gone.length || added.length) flags.push({ lvl: "info", t: "Different from the November plan:" + (gone.length ? " not rostered now: " + gone.map(cap).join(", ") + "." : "") + (added.length ? " added since: " + added.map(cap).join(", ") + "." : "") }); }
+      for (const f of flags) { if (!f.k) continue; const one = OK[d + "|" + sc + "|" + f.k], all = OK["*|" + sc + "|" + f.k.split(":")[0]];
+        if (one || all) f.ok = { by: one || all, all: !one }; }
+      const okd = (k: string) => flags.some((f) => f.k === k && f.ok);
+      if (admin === false && okd("admin")) admin = "na" as unknown as boolean; if (senior === false && okd("senior")) senior = "na" as unknown as boolean; if (ld === false && okd("ld")) ld = "na" as unknown as boolean;
       const expTot = cls.reduce((a, c) => a + (c.exp ?? 0), 0);
       schools.push({ school: sc, classes: cls.map((c) => ({ name: c.name, prog: c.prog, start: c.start, end: c.end, normal: c.normal, exp: c.exp })), factor: f,
         shifts: sh.map((x) => ({ id: x.id, emp: x.emp, name: x.name, area: x.area, role: x.role, set: !!x.set, s: x.s, e: x.e, pub: x.pub, matside: !!x.twin, leave: !!x.leave })),
@@ -210,6 +217,14 @@ async function depShift(rid: number) { const r = await dep("resource/Roster/" + 
 export async function xrAct(by: string, b: Row) {
   const op = s(b.op), m = await meta(), U = new Map(m.units.map((u) => [u.id, u])), reason = (s(b.reason).trim() || "Christmas roster (AMA OS)").slice(0, 300);
   const q = queue(by), note = (t: string) => t + " (by " + by + ", Christmas roster)";
+  if (op === "okflag") { // OK a warning without fixing it (this day, or every day at this school)
+    const k = s(b.k).slice(0, 60), sc = s(b.school), d = s(b.date); if (!k || !SCHOOLS.includes(sc)) return { ok: false, error: "Missing details." };
+    const key = (b.all ? "*" : d) + "|" + sc + "|" + (b.all ? k.split(":")[0] : k), cur = await okMap();
+    if (b.undo) { delete cur[d + "|" + sc + "|" + k]; delete cur["*|" + sc + "|" + k.split(":")[0]]; } else cur[key] = by.split(" ")[0] + " " + new Date().toLocaleDateString("en-AU", { timeZone: TZ, day: "numeric", month: "short" });
+    await sql`insert into ama_os.cache (key, data, at) values ('xr_ok', ${sql.json(cur as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`;
+    await sql`insert into ama_os.audit (actor, role, action, detail) values (${by}, 'staff', 'christmas roster ok', ${sql.json({ key, undo: !!b.undo } as never)})`.catch(() => {});
+    return { ok: true, msg: b.undo ? "Warning back on." : "OK'd" + (b.all ? " for every day at " + sc + "." : " for this day.") };
+  }
   if (op === "role") { // set the role on one shift, or on all of this person's Christmas shifts
     const role = s(b.role), rid = n(b.rid); if (!ROLES.includes(role) && role !== "") return { ok: false, error: "Pick a role." };
     const ids = [rid];
