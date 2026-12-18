@@ -204,3 +204,7 @@ answers when nobody does. Its "Request callback" and "Book trial" URLs end in `&
 - anything else: stays urgent, top of My Day (everyone) and "Urgent: call back now" on Home (Mark and Tate first, `CN_PREVIEW`).
 A card clears when staff call back and speak for 20 seconds, text them, or press Called back. A call answered by the AI doesn't count as called back.
 Script changes to AMA Reception (prices, camp, rules) must be made in this agent too.
+
+**Speed (18 Dec):** GHL calls from the US, so `amaos-voice` hands each request to a copy of itself in Sydney (`viaSydney`), next to the database. A lookup went
+from 5 to 7 seconds to about 1. The class list is served from the saved copy and renewed in the background (`cachedNow`).
+Boosted Keywords (Transcription & Speech) hold the school and class names on both agents: add new ones there.

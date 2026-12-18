@@ -1,7 +1,7 @@
 // 8 Dec 2026 (Mark): booking-form reads built in AMA OS, straight from GHL (hub hubTrialOpts_, hubTrialSlots_, hubTrialInfo_, trialinfoev).
 // Same answers as the hub. Booking, moving and texting still go through the hub until each is moved with its texts.
 import { AU } from "./au.ts";
-import { cached, ghl } from "./ghl.ts";
+import { cached, cachedNow, ghl } from "./ghl.ts";
 
 type Row = Record<string, unknown>;
 type Tab = (source: string, keyCol: string) => Promise<(Row & { _row: number })[]>;
@@ -44,7 +44,7 @@ export function receptionistCals(groups: { id: string; name: string }[], cl: Ghl
   return out;
 }
 export async function receptionistCalendars() {
-  return await cached("voice_cals1", 600, async () => receptionistCals(
+  return await cachedNow("voice_cals1", 600, async () => receptionistCals(
     ((await ghl("/calendars/groups", { locationId: LOCATION })).groups ?? []) as { id: string; name: string }[],
     ((await ghl("/calendars/", { locationId: LOCATION })).calendars ?? []) as GhlCal[]));
 }

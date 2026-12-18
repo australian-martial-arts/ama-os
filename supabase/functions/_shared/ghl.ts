@@ -30,6 +30,15 @@ export async function ghl(path: string, q: Record<string, string | number> = {})
   if (!r.ok) throw new Error("GHL " + path + " " + r.status);
   return await r.json();
 }
+/** 18 Dec 2026: for someone waiting on the phone. A copy past its time is still used (up to a day old) and renewed in the background for the next one. */
+export async function cachedNow<T>(key: string, secs: number, fn: () => Promise<T>): Promise<T> {
+  const hit = (await sql`select data, at from ama_os.cache where key = ${key}`)[0], age = hit ? Date.now() - new Date(hit.at as string).getTime() : Infinity;
+  if (age < secs * 1000) return hit.data as T;
+  const renew = async () => { const data = await fn(); await sql`insert into ama_os.cache (key, data, at) values (${key}, ${sql.json(data as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`; return data; };
+  if (age > 864e5) return await renew();
+  const p = renew().catch((e) => console.log("renew " + key + ": " + e)), rt = (globalThis as { EdgeRuntime?: { waitUntil(p: Promise<unknown>): void } }).EdgeRuntime; rt?.waitUntil(p);
+  return hit.data as T;
+}
 export async function cached<T>(key: string, secs: number, fn: () => Promise<T>): Promise<T> {
   const hit = await sql`select data, at from ama_os.cache where key = ${key}`;
   if (hit.length && Date.now() - new Date(hit[0].at as string).getTime() < secs * 1000) return hit[0].data as T;
