@@ -1114,6 +1114,17 @@
             api('amaos-conn', { act: 'set', name: n, value: v }).then(function (r) { inp.value = ''; show(r); if (r.ok !== undefined) setTimeout(loadConns, 1500); }); };
           box.querySelector('[data-t]').onclick = function () { out.textContent = 'Testing…'; out.style.color = ''; api('amaos-conn', { act: 'test', name: n }).then(show); };
         });
+        /* 18 Dec 2026 (Tate): the "is an admin clocked in at Marrickville?" link for GHL workflows (Deputy and Matside) */
+        el.insertAdjacentHTML('beforeend', '<div class="box" id="admOn"><h3>Is an admin clocked in? (link for GHL)</h3><p class="note">Loading…</p></div>');
+        var ad = $('admOn'), adDraw = function (r) { if (!r || !r.ok) { ad.querySelector('.note').textContent = (r && r.error) || 'Only owners can see this.'; return; }
+          ad.innerHTML = '<h3>Is an admin clocked in? (link for GHL)</h3><p class="note">For a GHL workflow: add a <b>Custom Webhook</b> action, method GET, this URL. It answers <code>admin_on</code> true or false (and <code>answer</code> yes or no, <code>names</code>): true when someone is clocked in at Marrickville (Deputy or Matside) in an admin, front desk, reception or office area, or is on the list below. Change <code>school=</code> for another school. Keep the link private.</p>' +
+            '<div class="srch" style="margin:0 0 8px"><input readonly value="' + esc(r.url) + '" onclick="this.select()"><button class="chip" type="button" data-adcopy>Copy</button><button class="chip" type="button" data-adnew>New key</button></div>' +
+            '<p class="note" style="margin:0 0 4px"><b>Right now:</b> ' + (r.now && r.now.people && r.now.people.length ? 'yes, ' + esc(r.now.people.map(function (p) { return p.name + ' (' + p.area + ', since ' + p.since + ', ' + p.app + ')'; }).join('; ')) : 'no admin clocked in at Marrickville') + (r.now && r.now.errors && r.now.errors.length ? ' <span style="color:var(--err)">(' + esc(r.now.errors.join('; ')) + ')</span>' : '') + '</p>' +
+            '<label class="note" style="display:block;margin:8px 0 2px"><b>Also counts as admin</b> (one name per line, first name or full name, any area):</label><textarea data-adppl rows="4" style="width:100%;max-width:420px">' + esc((r.people || []).join('\n')) + '</textarea><div><button class="chip" type="button" data-adsave>Save list</button> <span class="note" data-admsg></span></div>';
+          ad.querySelector('[data-adcopy]').onclick = function () { try { navigator.clipboard.writeText(r.url); ad.querySelector('[data-admsg]').textContent = 'Copied.'; } catch (e) {} };
+          ad.querySelector('[data-adnew]').onclick = function () { if (confirm('Make a new key? The old link stops working, so update it in GHL.')) api('amaos-conn', { act: 'adminon', value: 'newkey' }).then(adDraw); };
+          ad.querySelector('[data-adsave]').onclick = function () { ad.querySelector('[data-admsg]').textContent = 'Saving…'; api('amaos-conn', { act: 'adminon', uris: ad.querySelector('[data-adppl]').value.split('\n').map(function (x) { return x.trim(); }).filter(Boolean) }).then(adDraw); }; };
+        api('amaos-conn', { act: 'adminon' }).then(adDraw);
       }).catch(function () { el.innerHTML = '<h2 class="sec">Connections</h2><p class="msg err">Could not reach AMA OS. Please try again.</p>'; });
     }
     /* Automations: who sends what (the hub or AMA OS). One owner each, so nothing is ever sent twice. */

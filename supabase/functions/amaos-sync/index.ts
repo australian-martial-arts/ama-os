@@ -22,6 +22,13 @@ function mapRole(name: string, hubRole: string) {
 Deno.serve(async (req) => {
   if (req.method === "GET" && new URL(req.url).searchParams.get("spotify") === "cb") { const S = await import("../_shared/spotify.ts"); return await S.spCallback(new URL(req.url)); } // 18 Dec 2026: Spotify sends Mark or Tate back here
   if (req.method === "GET" && new URL(req.url).searchParams.get("gmail") === "cb") { const G = await import("../_shared/gmail.ts"); return await G.gmailCallback(new URL(req.url)); } // 10 Dec 2026: Google sends Mark back here after he connects info@ (no AMA OS sign-in on this hop; the link is signed)
+  if (new URL(req.url).searchParams.get("adminon") === "1") { // 18 Dec 2026 (Tate): for GHL workflows: is an admin clocked in at a school right now? (key in Connections: ADMIN_ON_KEY)
+    const u = new URL(req.url), k = await sql`select value from ama_os.connections where name = 'ADMIN_ON_KEY'`, want = String(k[0]?.value ?? "");
+    if (!want || u.searchParams.get("key") !== want) return json({ ok: false, error: "Wrong key." }, 401);
+    const C = await import("../_shared/clockin.ts"), school = (u.searchParams.get("school") || "Marrickville").slice(0, 40), r = await C.adminOn(school);
+    const on = r.people.length > 0;
+    return json({ ok: true, school, admin_on: on, answer: on ? "yes" : "no", count: r.people.length, names: r.people.map((p) => p.name).join(", "), people: r.people, errors: r.errors, at: new Date().toISOString() });
+  }
   if (req.method !== "POST") return json({ ok: false, error: "POST only." }, 405);
   // 7 Dec 2026 (Mark): hub code backup from the hub editor page (plain-text post, so no browser pre-check). Checked against the backup code's SHA-256.
   if (new URL(req.url).searchParams.get("backup") === "1") {
