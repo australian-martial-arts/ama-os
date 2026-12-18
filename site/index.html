@@ -326,6 +326,72 @@
     .cph-pb i.lo { background: var(--gold); } .cph-pb i.no { background: var(--err); }
     .cph-who { display: flex; flex-wrap: wrap; gap: 6px; } .cph-none { font-size: 13px; color: var(--ink-3); }
     .cph-p { display: inline-flex; align-items: center; gap: 7px; padding: 3px 4px 3px 3px; border-radius: 999px; border: 1px solid var(--line-2); background: var(--panel); font-size: 13px; font-weight: 600; }
+    /* 18 Dec 2026 (Tate): Holiday camp restyle (cpx-, Mark and Tate first) */
+    .cpx-hd { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; justify-content: space-between; } .cpx-hda { display: flex; gap: 6px; } .cpx-hda .chip { margin: 0; text-decoration: none; }
+    .cpx-sub { color: var(--ink-3); font-size: 13px; line-height: 1.45; margin: 2px 0 0; }
+    .cpx-test { margin: 10px 0 0; padding: 8px 12px; border-radius: 10px; background: var(--warn-bg); border: 1px solid var(--warn-line); font-size: 13px; }
+    .cpx-tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); margin: 14px 0 14px; overflow-x: auto; scrollbar-width: none; }
+    .cpx-tabs button { background: none; border: 0; border-bottom: 3px solid transparent; margin-bottom: -1px; padding: 10px 14px; font: inherit; font-size: 14px; font-weight: 700; color: var(--ink-3); cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
+    .cpx-tabs button:hover { color: var(--ink); } .cpx-tabs button[aria-pressed="true"] { color: var(--green); border-bottom-color: var(--green); }
+    :root[data-theme="dark"] .cpx-tabs button[aria-pressed="true"] { color: var(--ok); border-bottom-color: var(--ok); }
+    .cpx-tabs em { font-style: normal; font-size: 11px; font-weight: 800; min-width: 20px; text-align: center; background: var(--err); color: #fff; border-radius: 999px; padding: 1px 6px; } .cpx-tabs em.n { background: var(--gold); color: #3a2c00; }
+    .cpx-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 0 0 14px; }
+    .cpx-kpi { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; }
+    .cpx-kpi b { font-size: 26px; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; } .cpx-kpi b small { font-size: 14px; font-weight: 600; color: var(--ink-3); }
+    .cpx-kpi span { font-size: 13px; color: var(--ink-3); font-weight: 600; } .cpx-kpi .cpx-bar { margin-top: 6px; }
+    .cpx-kpi.bad { border-color: var(--hot-line); background: var(--hot-bg); } .cpx-kpi.bad b { color: var(--err); }
+    .cpx-bar { display: block; height: 6px; border-radius: 99px; background: var(--line); overflow: hidden; } .cpx-bar > i { display: block; height: 100%; border-radius: 99px; background: var(--green); }
+    .cpx-bar.hi > i { background: #e69500; } .cpx-bar.full > i { background: var(--err); } .cpx-bar.f1 > i { opacity: .8; } .cpx-bar.f2 > i { background: #1565c0; } .cpx-bar.f3 > i { background: var(--gold); }
+    .cpx-main { display: grid; grid-template-columns: minmax(0, 1fr) 390px; gap: 16px; align-items: start; }
+    @media (max-width: 1180px) { .cpx-main { grid-template-columns: 1fr; } }
+    .cpx-side { position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow-y: auto; scrollbar-width: thin; display: flex; flex-direction: column; gap: 12px; } @media (max-width: 1180px) { .cpx-side { position: static; max-height: none; overflow: visible; } }
+    .cpx-cal { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+    .cpx-wd { display: contents; } .cpx-wd span { font-size: 12px; font-weight: 800; color: var(--ink-3); text-align: center; padding-bottom: 2px; }
+    .cpx-wk { grid-column: 1 / -1; display: flex; gap: 10px; align-items: baseline; margin-top: 10px; padding-bottom: 2px; border-bottom: 1px solid var(--line); } .cpx-wk b { font-size: 14px; } .cpx-wk span { font-size: 12px; color: var(--ink-3); }
+    .cpx-day { position: relative; text-align: left; display: flex; flex-direction: column; gap: 5px; padding: 10px 11px; min-height: 128px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); color: var(--ink); font: inherit; font-size: 12px; cursor: pointer; transition: border-color .12s, box-shadow .12s, transform .12s; }
+    button.cpx-day:hover { border-color: var(--line-2); box-shadow: 0 4px 14px rgba(0,0,0,.07); transform: translateY(-1px); }
+    .cpx-day.sel { border-color: var(--green); box-shadow: 0 0 0 2px var(--green); } :root[data-theme="dark"] .cpx-day.sel { border-color: var(--ok); box-shadow: 0 0 0 2px var(--ok); }
+    .cpx-day.short::before { content: ''; position: absolute; left: 0; top: 12px; bottom: 12px; width: 3px; border-radius: 0 3px 3px 0; background: var(--err); }
+    .cpx-day.past { opacity: .62; } .cpx-day.today { background: var(--panel-2); }
+    .cpx-day.off { cursor: default; background: transparent; border-style: dashed; color: var(--ink-3); min-height: 0; opacity: .55; } .cpx-day.off.shut { background: repeating-linear-gradient(135deg, transparent 0 8px, var(--line) 8px 9px); opacity: .8; }
+    .cpx-dh { display: flex; align-items: center; gap: 6px; } .cpx-dn { font-size: 20px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+    .cpx-dh em, em.cpx-today { font-style: normal; font-size: 10.5px; font-weight: 800; background: var(--green); color: #fff; border-radius: 6px; padding: 2px 6px; }
+    .cpx-th { color: var(--ink-2); font-weight: 600; font-size: 12px; line-height: 1.25; min-height: 15px; }
+    .cpx-cap { display: flex; justify-content: space-between; align-items: baseline; margin-top: auto; font-variant-numeric: tabular-nums; color: var(--ink-3); } .cpx-cap b { font-size: 15px; color: var(--ink); }
+    .cpx-cap .hi { color: #b36b00; font-weight: 700; } .cpx-cap .full { color: var(--err); font-weight: 800; } :root[data-theme="dark"] .cpx-cap .hi { color: #ffb74d; }
+    .cpx-tags { display: flex; gap: 4px; flex-wrap: wrap; min-height: 20px; }
+    .cpx-t { display: inline-flex; align-items: center; gap: 3px; font-size: 11.5px; font-weight: 700; padding: 2px 6px; border-radius: 6px; background: var(--icon); color: var(--ink-2); font-variant-numeric: tabular-nums; }
+    .cpx-t.ok { color: var(--green); } :root[data-theme="dark"] .cpx-t.ok { color: var(--ok); } .cpx-t.bad { background: var(--hot-bg); color: var(--err); } .cpx-t.warn { background: var(--warn-bg); color: var(--gold-ink); } .cpx-t.mut { background: none; color: var(--ink-3); font-weight: 600; padding: 2px 2px; }
+    .cpx-key { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 12px 0 0; font-size: 12px; color: var(--ink-3); } .cpx-key span { display: inline-flex; align-items: center; gap: 4px; }
+    .cpx-key i { display: inline-block; width: 14px; height: 6px; border-radius: 9px; background: var(--green); } .cpx-key i.hi { background: #e69500; } .cpx-key i.full { background: var(--err); }
+    .cpx-card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; } .cpx-card.warnc { border-color: var(--hot-line); }
+    .cpx-hint { color: var(--ink-3); font-size: 13px; background: var(--panel-2); border-style: dashed; }
+    .cpx-ch { display: flex; gap: 8px; align-items: center; margin-bottom: 6px; } .cpx-ch b { font-size: 15px; }
+    .cpx-n { font-size: 12px; font-weight: 800; padding: 2px 9px; border-radius: 999px; background: var(--icon); color: var(--ink-2); } .cpx-n.bad { background: var(--err); color: #fff; }
+    .cpx-lnk { font-size: 13px; font-weight: 700; color: var(--green); text-decoration: none; } :root[data-theme="dark"] .cpx-lnk { color: var(--ok); }
+    .cpx-wide { width: 100%; margin: 8px 0 4px; padding: 9px 14px; }
+    .cpx-li, .cpx-kid { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; border-top: 1px solid var(--line); } .cpx-li .chip { margin: 0; flex: none; } .cpx-li.done { opacity: .55; }
+    .cpx-li .cph-av, .cpx-kid .cph-av { width: 30px; height: 30px; font-size: 11.5px; margin-top: 1px; }
+    .cpx-lt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 12.5px; color: var(--ink-3); } .cpx-lt b { font-size: 14px; color: var(--ink); } .cpx-lt b small { font-weight: 600; color: var(--ink-3); font-size: 12px; }
+    .cpx-lt a { color: inherit; } .cpx-lt span b { font-size: 12.5px; color: var(--ink-2); }
+    .cpx-more summary { cursor: pointer; font-size: 13px; font-weight: 700; color: var(--ink-3); padding: 8px 0 2px; border-top: 1px solid var(--line); }
+    .cpx-ddt { font-size: 20px; font-weight: 800; } .cpx-x { flex: none; width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel-2); color: var(--ink-2); font-size: 20px; line-height: 1; cursor: pointer; }
+    .cpx-mini { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 10px 0; } .cpx-mini div { background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 7px 4px; text-align: center; }
+    .cpx-mini b { display: block; font-size: 18px; font-weight: 800; font-variant-numeric: tabular-nums; } .cpx-mini span { font-size: 11px; color: var(--ink-3); font-weight: 600; }
+    .cpx-mini .bad { background: var(--hot-bg); border-color: var(--hot-line); } .cpx-mini .bad b { color: var(--err); } .cpx-mini .warn { background: var(--warn-bg); border-color: var(--warn-line); }
+    .cpx-money { font-size: 13px; color: var(--ink-2); margin: 0 0 10px; } .cpx-money .pos { color: var(--green); } .cpx-money .neg { color: var(--err); } :root[data-theme="dark"] .cpx-money .pos { color: var(--ok); }
+    .cpx-acts { display: flex; gap: 6px; flex-wrap: wrap; } .cpx-acts .btn { width: auto; padding: 8px 14px; } .cpx-acts .chip { margin: 0; }
+    .cpx-h { font-size: 12px; font-weight: 800; color: var(--ink-3); text-transform: none; margin: 14px 0 6px; display: flex; align-items: center; gap: 8px; } .cpx-h small { font-weight: 600; } .cpx-h.bad { color: var(--err); }
+    .cpx-need { font-size: 11px; background: var(--hot-bg); color: var(--err); border-radius: 6px; padding: 1px 6px; }
+    .cpx-ppl { display: flex; gap: 6px; flex-wrap: wrap; }
+    .cpx-pp { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 3px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel-2); color: var(--ink); font: inherit; font-size: 13px; font-weight: 600; }
+    button.cpx-pp { cursor: pointer; } button.cpx-pp.add { border-style: dashed; } button.cpx-pp.add b { color: var(--green); font-size: 15px; } button.cpx-pp:hover { border-color: var(--green); }
+    .cpx-pp.bad { padding: 5px 11px; background: var(--hot-bg); border-color: var(--hot-line); color: var(--err); }
+    .cpx-bdg { display: flex; gap: 4px; flex-wrap: wrap; } .cpx-bdg i { font-style: normal; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 6px; background: var(--icon); color: var(--ink-2); }
+    .cpx-bdg i.nm { background: var(--warn-bg); color: var(--gold-ink); border: 1px solid var(--warn-line); } .cpx-bdg i.bad { background: var(--hot-bg); color: var(--err); }
+    .cpx-med { color: var(--err); font-weight: 600; }
+    .cpx-fn { display: grid; grid-template-columns: 130px 1fr 28px; gap: 8px; align-items: center; font-size: 12.5px; color: var(--ink-2); padding: 4px 0; } .cpx-fn b { text-align: right; font-variant-numeric: tabular-nums; } .cpx-fn .cpx-bar { height: 8px; }
+    @media (max-width: 640px) { .cpx-cal { gap: 4px; } .cpx-day { min-height: 96px; padding: 7px 6px; border-radius: 10px; } .cpx-th, .cpx-t.mut { display: none; } .cpx-dn { font-size: 16px; } .cpx-cap b { font-size: 13px; } .cpx-cap span:last-child { display: none; } .cpx-t { padding: 1px 4px; font-size: 10.5px; } .cpx-dh em { display: none; } .cpx-day.today { border: 2px solid var(--green); } .cpx-kpis { grid-template-columns: repeat(2, 1fr); gap: 8px; } .cpx-kpi b { font-size: 22px; } }
     .cph-av { width: 24px; height: 24px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 10.5px; font-weight: 800; color: #fff; background: var(--green); flex: none; }
     .cph-x { border: 0; background: none; color: var(--ink-3); width: 22px; height: 22px; border-radius: 50%; font-size: 15px; line-height: 1; padding: 0; cursor: pointer; } .cph-x:hover { background: var(--hot-bg); color: var(--err); }
     .cph-side { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
@@ -2638,7 +2704,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
     /* Holiday camp (preview; management): days with their children, the staff roster (approve, remove, swap) and camp follow-ups. Moving bookings, money and refunds stay in the hub. */
     var CPV = { tab: 'cal' };
     /* 18 Dec 2026 (Mark): the camp as a calendar, like the Christmas roster: each day's bookings and staff, and the unpaid (incomplete) bookings with a resend button. */
-    function cpKpis(L) { return '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:6px;margin:8px 0">' + L.map(function (x) { return '<div class="box" style="margin:0;padding:8px 10px;text-align:center"><div style="font-size:22px;font-weight:700;color:' + (x[2] ? '#c62828' : 'inherit') + '">' + x[0] + '</div><div class="tsum">' + esc(x[1]) + '</div></div>'; }).join('') + '</div>'; }
+    function cpKpis(L) { if (cpNew()) return cpKpis2(L); return '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:6px;margin:8px 0">' + L.map(function (x) { return '<div class="box" style="margin:0;padding:8px 10px;text-align:center"><div style="font-size:22px;font-weight:700;color:' + (x[2] ? '#c62828' : 'inherit') + '">' + x[0] + '</div><div class="tsum">' + esc(x[1]) + '</div></div>'; }).join('') + '</div>'; }
     function cpPill(t, col) { return '<span style="font-size:12px;font-weight:600;padding:2px 9px;border-radius:999px;color:' + col + ';border:1px solid ' + col + ';white-space:nowrap">' + esc(String(t || '').replace(/^paid.*/i, 'Paid')) + '</span>'; }
     function cpCal(j) {
       var D = j.days || [], g = j.staffGrid || { days: [], staff: [] }, inc = j.incomplete || [], open = inc.filter(function (c) { return c.open; }), byD = {}, gi = {};
@@ -2693,6 +2759,87 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
       } else h += '<p class="note">Tap a day to see who is booked and who is working.</p>';
       return h;
     }
+    /* 18 Dec 2026 (Tate): the camp screen restyled: a clear header and tabs, a calendar with a day panel beside it, what needs doing first.
+       Same data and buttons as before. Mark and Tate first; Hakan and the rest keep the current look until Mark OKs it. */
+    var CPNEW = ['mark', 'tate']; function cpNew() { return CPNEW.indexOf(ME.first) > -1; }
+    function cpYmdNow() { return new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Sydney' }).format(new Date()); }
+    var CPMON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    var CPI = { staff: '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>',
+      med: '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+      pay: '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18"/></svg>' };
+    function cpAv(n, big) { return '<span class="cph-av' + (big ? ' cpx-avb' : '') + '" style="background:' + cphHue(n) + '">' + esc(cphIni(n)) + '</span>'; }
+    function cpKpis2(L) { return '<div class="cpx-kpis">' + L.map(function (x) { return '<div class="cpx-kpi' + (x[2] ? ' bad' : '') + '"><b>' + x[0] + '</b><span>' + esc(x[1]) + '</span>' + (x[3] != null ? '<i class="cpx-bar"><i style="width:' + x[3] + '%"></i></i>' : '') + '</div>'; }).join('') + '</div>'; }
+    function cpHead(j) {
+      var D = j.days || [], g = j.staffGrid, info = {}, ap = {}, short = 0, todo = 0, seen = {}, B = j.bookings || [];
+      D.forEach(function (d) { info[d.date] = d; (d.kids || []).forEach(function (k) { if (seen[k.row]) return; seen[k.row] = 1; if (k.member === 'No' && !/joined|not interested/i.test(String(k.stage || ''))) todo++; }); });
+      if (g) g.days.forEach(function (d, di) { ap[d.date] = g.staff.filter(function (s) { return s.days[di] === 2; }).length; if (((info[d.date] || {}).staffNeeded || 0) > ap[d.date]) short++; });
+      var unpaid = (j.incomplete || []).filter(function (c) { return c.open; }).length, bk = B.filter(function (b) { return b.owing > 0 || /refund due|^held/i.test(String(b.status || '')); }).length;
+      var cnt = { cal: unpaid, book: bk, roster: short, follow: todo }, f = D[0], l = D[D.length - 1];
+      return '<div class="cpx-hd"><div><h2 class="sec" style="margin:0">Holiday camp</h2><div class="cpx-sub">' + (f ? esc(f.label) + ' to ' + esc(l.label) + ' · ' + D.length + ' camp days · ' : '') + esc(j.hours || '') + '</div></div>' +
+        '<div class="cpx-hda"><button type="button" class="chip" data-cprf>Refresh</button><a class="chip" href="' + HUB_URL + '#camp" target="_blank" rel="noopener">Hub &#8599;</a></div></div>' +
+        (j.live ? '' : '<div class="cpx-test">Test mode: bookings shown are tests and parents are not sent anything.</div>') +
+        '<div class="cpx-tabs" role="tablist">' + [['cal', 'Calendar'], ['book', 'Bookings'], ['link', 'Booking link'], ['roster', 'Staff roster'], ['follow', 'Follow-ups'], ['helpers', 'Helpers']].map(function (t) {
+          return '<button type="button" role="tab" data-cpt="' + t[0] + '" aria-pressed="' + (CPV.tab === t[0]) + '">' + t[1] + (cnt[t[0]] ? '<em' + (t[0] === 'follow' ? ' class="n"' : '') + '>' + cnt[t[0]] + '</em>' : '') + '</button>'; }).join('') + '</div>'; }
+    function cpCal2(j) {
+      var D = j.days || [], g = j.staffGrid || { days: [], staff: [] }, inc = j.incomplete || [], open = inc.filter(function (c) { return c.open; }), byD = {}, gi = {}, M = {}, td = cpYmdNow(), cap = j.cap || 50;
+      D.forEach(function (d) { byD[d.date] = d; }); g.days.forEach(function (d, i) { gi[d.date] = i; }); ((j.money && j.money.perDay) || []).forEach(function (x) { M[x.date] = x; });
+      var who = function (date, v) { var i = gi[date]; return i == null ? [] : g.staff.filter(function (s) { return s.days[i] === v; }); };
+      var unpaidOn = function (date) { return open.filter(function (c) { return (c.days || []).indexOf(date) > -1; }); };
+      var gapOf = function (d) { return Math.max(0, (d.staffNeeded || 0) - who(d.date, 2).length); };
+      var $m = function (n) { return '$' + Math.round(n).toLocaleString(); };
+      var T = j.totals || {}, tk = D.reduce(function (a, d) { return a + (d.count || 0); }, 0), tg = D.reduce(function (a, d) { return a + gapOf(d); }, 0), shortD = D.filter(function (d) { return gapOf(d) > 0 && d.date >= td; });
+      var h = cpKpis2([[T.children || 0, 'children booked'], [tk + '<small> / ' + cap * D.length + '</small>', 'places filled', false, D.length ? Math.min(100, Math.round(100 * tk / (cap * D.length))) : 0], [tg, 'staff days short', tg > 0], [open.length, 'unpaid bookings', open.length > 0]].concat(T.money != null ? [[$m(T.money), 'paid so far']] : []));
+      if (!D.length) return h + '<p class="note">No camp days.</p>';
+      // the calendar
+      var first = new Date(D[0].date + 'T00:00:00Z'), last = new Date(D[D.length - 1].date + 'T00:00:00Z'); first.setUTCDate(first.getUTCDate() - ((first.getUTCDay() + 6) % 7));
+      var cal = '<div class="cpx-cal"><div class="cpx-wd">' + ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'].map(function (n) { return '<span>' + n + '</span>'; }).join('') + '</div>';
+      for (var x = new Date(first); x <= last || x.getUTCDay() !== 1; x.setUTCDate(x.getUTCDate() + 1)) { var wd = x.getUTCDay(), ds = x.toISOString().slice(0, 10), d = byD[ds]; if (wd === 0 || wd === 6) continue;
+        if (wd === 1) { var wk = D.filter(function (y) { var t = new Date(y.date + 'T00:00:00Z'); return t >= x && t - x < 7 * 864e5; }), wn = wk.reduce(function (a, y) { return a + (y.count || 0); }, 0);
+          cal += '<div class="cpx-wk"><b>Week of ' + x.getUTCDate() + ' ' + CPMON[x.getUTCMonth()] + '</b><span>' + (wk.length ? wn + ' child-days over ' + wk.length + ' day' + (wk.length === 1 ? '' : 's') : 'no camp') + '</span></div>'; }
+        if (!d) { var inside = ds > D[0].date && ds < D[D.length - 1].date; cal += '<div class="cpx-day off' + (inside ? ' shut' : '') + '"><span class="cpx-dh"><span class="cpx-dn">' + x.getUTCDate() + '</span></span>' + (inside ? '<span class="cpx-th">Closed</span>' : '') + '</div>'; continue; }
+        var n = d.count || 0, pct = Math.min(100, Math.round(100 * n / cap)), full = (d.left || 0) === 0, lv = full ? 'full' : pct >= 70 ? 'hi' : 'ok', gp = gapOf(d), ap = who(ds, 2).length, up = unpaidOn(ds).length, isT = ds === td, past = ds < td;
+        cal += '<button type="button" class="cpx-day' + (CPV.sel === ds ? ' sel' : '') + (isT ? ' today' : '') + (past ? ' past' : '') + (gp ? ' short' : '') + '" data-cpday="' + ds + '" aria-pressed="' + (CPV.sel === ds) + '">' +
+          '<span class="cpx-dh"><span class="cpx-dn">' + x.getUTCDate() + '</span>' + (isT ? '<em>Today</em>' : '') + '</span>' +
+          '<span class="cpx-th">' + esc(String(d.theme || '').replace(/ Day$/, '')) + '</span>' +
+          '<span class="cpx-cap"><span><b>' + n + '</b> / ' + cap + '</span><span class="' + lv + '">' + (full ? 'Full' : d.left + ' left') + '</span></span><i class="cpx-bar ' + lv + '"><i style="width:' + pct + '%"></i></i>' +
+          '<span class="cpx-tags">' + (d.staffNeeded || ap ? '<span class="cpx-t ' + (gp ? 'bad' : 'ok') + '" title="Staff approved of needed">' + CPI.staff + ap + '/' + (d.staffNeeded || 0) + '</span>' : '') +
+          (d.alerts ? '<span class="cpx-t warn" title="Medical or allergy notes">' + CPI.med + d.alerts + '</span>' : '') + (up ? '<span class="cpx-t bad" title="Started but not paid">' + CPI.pay + up + '</span>' : '') +
+          (M[ds] && M[ds].kids ? '<span class="cpx-t mut" title="Profit this day">' + $m(M[ds].profit) + '</span>' : '') + '</span></button>'; }
+      cal += '</div><div class="cpx-key"><span><i class="ok"></i>Room</span><span><i class="hi"></i>Filling (70%+)</span><span><i class="full"></i>Full</span><span>' + CPI.staff + ' staff approved / needed (1 per ' + (j.ratio || 8) + ' kids)</span><span>' + CPI.med + ' medical</span><span>' + CPI.pay + ' not paid</span></div>';
+      // the side panel: the day you picked, or what needs doing
+      var side = '', sd = byD[CPV.sel];
+      if (sd) { var A = who(sd.date, 2), S = who(sd.date, 1), U = unpaidOn(sd.date), mm = M[sd.date], K = (sd.kids || []).slice().sort(function (a, b) { return String(a.child).localeCompare(String(b.child)); }), gp2 = gapOf(sd);
+        side += '<div class="cpx-card cpx-dd"><div class="cpx-ch"><div style="flex:1"><div class="cpx-ddt">' + esc(sd.label) + (sd.date === td ? ' <em class="cpx-today">Today</em>' : '') + '</div><div class="cpx-sub">' + esc([sd.theme, j.hours].filter(Boolean).join(' · ')) + '</div></div><button type="button" class="cpx-x" data-cpday="' + sd.date + '" aria-label="Close this day">&times;</button></div>' +
+          '<div class="cpx-mini"><div><b>' + (sd.count || 0) + '</b><span>booked</span></div><div><b>' + (sd.left || 0) + '</b><span>places left</span></div><div class="' + (gp2 ? 'bad' : '') + '"><b>' + A.length + '/' + (sd.staffNeeded || 0) + '</b><span>staff</span></div><div class="' + (sd.alerts ? 'warn' : '') + '"><b>' + (sd.alerts || 0) + '</b><span>medical</span></div></div>' +
+          (mm ? '<p class="cpx-money">' + $m(mm.revenue) + ' in · about ' + $m(mm.cost) + ' costs (' + mm.staff + ' staff) · <b class="' + (mm.profit < 0 ? 'neg' : 'pos') + '">' + $m(mm.profit) + ' profit</b></p>' : '') +
+          '<div class="cpx-acts">' + (sd.date === td ? '<button type="button" class="btn" data-cpck>Open camp check-in</button>' : '') + '<button type="button" class="chip" data-cproll="' + sd.date + '">Print the roll</button></div>' +
+          '<div class="cpx-h">Working' + (gp2 ? ' <span class="cpx-need">need ' + gp2 + ' more</span>' : '') + '</div>' + (A.length ? '<div class="cpx-ppl">' + A.map(function (s) { return '<span class="cpx-pp">' + cpAv(s.name) + esc(s.name) + '</span>'; }).join('') + '</div>' : '<p class="cpx-sub">Nobody approved yet.</p>') +
+          (S.length ? '<div class="cpx-h">Said they can work' + (j.rosterAdmin ? '<small>tap to approve</small>' : '') + '</div><div class="cpx-ppl">' + S.map(function (s) { return j.rosterAdmin ? '<button type="button" class="cpx-pp add" data-cpok="' + s.id + '|' + sd.date + '">' + cpAv(s.name) + esc(s.name) + '<b>+</b></button>' : '<span class="cpx-pp">' + cpAv(s.name) + esc(s.name) + '</span>'; }).join('') + '</div>' : '') +
+          (U.length ? '<div class="cpx-h bad">Started but not paid (' + U.length + ')</div>' + U.map(function (c) { return '<div class="cpx-li">' + cpAv(c.parent || '?') + '<div class="cpx-lt"><b>' + esc(c.parent || '(no name)') + '</b><span>' + esc((c.kids || []).map(function (k) { return k.child; }).join(', ')) + '</span></div>' + (c.hasLink ? '<button type="button" class="chip" data-cprs="' + esc(c.id) + '">Resend link</button>' : '') + '</div>'; }).join('') : '') +
+          '<div class="cpx-h">Booked (' + K.length + ')</div>' + (K.map(function (k) { var med = [k.medical, k.allergies && 'Allergies: ' + k.allergies, k.medication && 'Medication: ' + k.medication].filter(Boolean).join(' · ');
+            return '<div class="cpx-kid">' + cpAv(k.child) + '<div class="cpx-lt"><b>' + esc(k.child) + (k.age ? '<small> ' + esc(k.age) + '</small>' : '') + '</b>' +
+              '<span class="cpx-bdg">' + (k.member === 'No' ? '<i class="nm">New</i>' : '<i>Member</i>') + (k.photo === 'No' ? '<i class="bad">No photos</i>' : '') + (med ? '<i class="bad">Medical</i>' : '') + '</span>' +
+              (med ? '<span class="cpx-med">' + esc(med) + '</span>' : '') +
+              '<span>' + esc(k.parent || '') + (k.mobile ? ' · <a href="tel:' + esc(k.mobile) + '">' + esc(k.mobile) + '</a>' : '') + '</span>' + (k.pickup ? '<span>Pick-up: ' + esc(k.pickup) + '</span>' : '') +
+              (k.member === 'No' ? '<span>Follow-up: <b>' + esc(k.stage || 'not started') + '</b>' + (k.trial ? ' · trial ' + esc(k.trial) : '') + ' · <a href="#" data-cpfu>open</a></span>' : '') + '</div></div>'; }).join('') || '<p class="cpx-sub">No bookings yet.</p>') + '</div>'; }
+      else {
+        side += '<div class="cpx-card cpx-hint">Tap a day to see who is booked, who is working and to print the roll.</div>';
+        if (shortD.length) side += '<div class="cpx-card"><div class="cpx-ch"><b style="flex:1">Short of staff</b><span class="cpx-n bad">' + shortD.length + ' day' + (shortD.length === 1 ? '' : 's') + '</span></div><div class="cpx-ppl">' + shortD.slice(0, 8).map(function (d) { return '<button type="button" class="cpx-pp bad" data-cpday="' + d.date + '">' + esc(d.label) + ' · need ' + gapOf(d) + '</button>'; }).join('') + '</div>' + (shortD.length > 8 ? '<p class="cpx-sub" style="margin-top:6px">And ' + (shortD.length - 8) + ' more: see Staff roster.</p>' : '') + '</div>';
+      }
+      var gone = inc.filter(function (c) { return !c.open; }), irow = function (c) { return '<div class="cpx-li' + (c.open ? '' : ' done') + '">' + cpAv(c.parent || '?') + '<div class="cpx-lt"><b>' + esc(c.parent || '(no name)') + (c.total != null ? '<small> $' + esc(c.total) + '</small>' : '') + '</b>' +
+          '<span>' + esc((c.kids || []).map(function (k) { return k.child + (k.age ? ' (' + k.age + ')' : '') + ': ' + (k.days || []).map(cpDayLbl).join(', '); }).join(' · ')) + '</span>' +
+          '<span>' + (c.mobile ? '<a href="tel:' + esc(c.mobile) + '">' + esc(c.mobile) + '</a> · ' : '') + 'started ' + esc(c.at) + ' · ' + (c.reminded ? 'reminded ' + esc(c.reminded) : 'no reminder yet') + ((c.resent || []).length ? ' · resent ' + c.resent.length + 'x, last by ' + esc(c.resent[0].by) + ' (' + esc(c.resent[0].result) + ')' : '') + (c.open ? '' : ' · ' + esc(c.status)) + '</span></div>' +
+          (c.open && c.hasLink ? '<button type="button" class="chip" data-cprs="' + esc(c.id) + '">Resend link</button>' : '') + '</div>'; };
+      if (!sd) side += '<div class="cpx-card' + (open.length ? ' warnc' : '') + '"><div class="cpx-ch"><b style="flex:1">Not paid yet</b><span class="cpx-n' + (open.length ? ' bad' : '') + '">' + open.length + '</span></div>' +
+        '<p class="cpx-sub">Started on the booking page but not paid, so no place is held. The hub texts each one once after an hour; resending sends the same text with their own payment link. Unpaid ones close after 7 days.</p>' +
+        (open.length > 1 ? '<button type="button" class="btn cpx-wide" data-cprs="all">Resend payment link to all ' + open.length + '</button>' : '') +
+        (open.length ? open.map(irow).join('') : '<p class="cpx-sub">None right now.</p>') + (gone.length ? '<details class="cpx-more"><summary>Closed or paid (' + gone.length + ')</summary>' + gone.map(irow).join('') + '</details>' : '') + '</div>';
+      side += '<div id="cpRsBox"></div>';
+      if (!sd) { var seen = {}, F = { nm: 0, fu: 0, tr: 0, jn: 0 }; D.forEach(function (d) { (d.kids || []).forEach(function (k) { if (k.member !== 'No' || seen[k.row]) return; seen[k.row] = 1; F.nm++; var st = String(k.stage || ''); if (st) F.fu++; if (/trial/i.test(st) || k.trial) F.tr++; if (/joined/i.test(st)) F.jn++; }); });
+        if (F.nm) side += '<div class="cpx-card"><div class="cpx-ch"><b style="flex:1">Campers to members</b><a href="#" data-cpfu class="cpx-lnk">Follow-ups &rsaquo;</a></div>' + [['Non-members at camp', F.nm], ['Followed up', F.fu], ['Trial booked', F.tr], ['Joined', F.jn]].map(function (r, i) {
+          return '<div class="cpx-fn"><span>' + r[0] + '</span><i class="cpx-bar f' + i + '"><i style="width:' + Math.max(r[1] ? 4 : 0, Math.round(100 * r[1] / F.nm)) + '%"></i></i><b>' + r[1] + '</b></div>'; }).join('') + '</div>'; }
+      return h + '<div class="cpx-main"><div class="cpx-left">' + cal + '</div><div class="cpx-side">' + side + '</div></div>';
+    }
     function cpRoll(date) { var j = CPV.d, d = (j.days || []).filter(function (x) { return x.date === date; })[0]; if (!d) return;
       var K = (d.kids || []).slice().sort(function (a, b) { return String(a.child).localeCompare(String(b.child)); }), w = window.open('', '_blank'); if (!w) return;
       w.document.write('<!DOCTYPE html><html><head><title>Camp roll ' + esc(d.label) + '</title><style>body{font:13px system-ui,sans-serif;margin:20px}h1{font-size:18px;margin:0 0 4px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #999;padding:5px;text-align:left;vertical-align:top}th{background:#eee}.m{color:#b00;font-weight:600}td.x{width:46px}</style></head><body><h1>AMA Holiday Camp roll: ' + esc(d.label) + (d.theme ? ' (' + esc(d.theme) + ')' : '') + '</h1><p>' + K.length + ' children · ' + esc(j.hours || '') + '</p><table><tr><th>#</th><th>Child</th><th>Age</th><th>Medical / allergies</th><th>Parent and mobile</th><th>Pick-up</th><th>Photos</th><th>In</th><th>Out</th></tr>' +
@@ -2704,7 +2851,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
       Array.prototype.forEach.call(el.querySelectorAll('[data-cproll]'), function (b) { b.onclick = function () { cpRoll(b.dataset.cproll); }; });
       Array.prototype.forEach.call(el.querySelectorAll('[data-cpok]'), function (b) { b.onclick = function () { var p = b.dataset.cpok.split('|'); b.disabled = true; b.textContent = 'Approving…';
         hubAct({ kind: 'campapprove', emp: +p[0], day: p[1], on: true }).then(function (r) { if (r && r.ok) cpReload(null, ''); else { b.disabled = false; b.textContent = (r && r.error) || 'Not saved'; } }); }; });
-      Array.prototype.forEach.call(el.querySelectorAll('[data-cpday]'), function (b) { b.onclick = function () { CPV.sel = CPV.sel === b.dataset.cpday ? '' : b.dataset.cpday; drawCamp(); }; });
+      Array.prototype.forEach.call(el.querySelectorAll('[data-cpday]'), function (b) { b.onclick = function () { CPV.sel = CPV.sel === b.dataset.cpday ? '' : b.dataset.cpday; drawCamp(); var sd = CPV.sel && document.querySelector('#tabCamp .cpx-dd'); if (sd && window.innerWidth <= 1180) sd.scrollIntoView({ block: 'start', behavior: 'smooth' }); }; });
       Array.prototype.forEach.call(el.querySelectorAll('[data-cprs]'), function (b) { b.onclick = function () { var all = b.dataset.cprs === 'all', box = $('cpRsBox'); box.innerHTML = '<p class="note">Loading the text…</p>'; box.scrollIntoView({ block: 'nearest' });
         var q = all ? { kind: 'campresend', all: true } : { kind: 'campresend', id: b.dataset.cprs };
         hubAct(Object.assign({ preview: true }, q)).then(function (r) { if (!r || !r.ok) { box.innerHTML = '<p class="msg err">' + esc((r && r.error) || 'Could not load.') + '</p>'; return; }
@@ -2778,7 +2925,8 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
       var el = $('tabCamp'), j = CPV.d; if (!j || !j.ok) { el.innerHTML = '<h2 class="sec">Holiday camp</h2><p class="msg err">' + esc((j && j.error) || 'Could not load.') + '</p>'; return; }
       var T = j.totals || {}, h = '<h2 class="sec">Holiday camp</h2><p class="note">' + (j.live ? '' : 'Test mode: bookings shown are tests and parents are not sent anything. ') + (T.children || 0) + ' children, ' + (T.paid || 0) + ' paid, ' + (T.nonMembers || 0) + ' non-members · ' + (T.places || 0) + ' of ' + (T.capacity || 0) + ' child-days booked. ' + (cpEdOn() ? 'Change days, add days, edit details and refunds: Bookings. Also in the ' : 'Moving bookings, money and refunds: ') + '<a href="' + HUB_URL + '#camp" target="_blank" rel="noopener">hub &#8599;</a></p>' +
         '<div class="chips">' + [['cal', 'Calendar'], ['days', 'Days'], ['book', 'Bookings'], ['link', 'Booking link'], ['roster', 'Staff roster'], ['follow', 'Follow-ups'], ['helpers', 'Helpers']].filter(function (t) { return t[0] === 'cal' ? cpCalOn() : t[0] === 'days' ? !cpCalOn() : true; }).map(function (t) { return '<button type="button" class="chip" data-cpt="' + t[0] + '" aria-pressed="' + (CPV.tab === t[0]) + '">' + t[1] + '</button>'; }).join('') + '</div>';
-      if (CPV.tab === 'cal') h += cpCal(j);
+      if (cpNew()) h = cpHead(j);
+      if (CPV.tab === 'cal') h += cpNew() ? cpCal2(j) : cpCal(j);
       else if (CPV.tab === 'days') h += (j.days || []).map(function (d) {
         return '<details class="row"><summary><span class="a">' + esc(d.label || d.date) + (d.theme ? ' · ' + esc(d.theme) : '') + '</span><span class="b">' + d.count + ' booked · ' + d.left + ' left · staff ' + (d.staffAvailable || []).length + '/' + d.staffNeeded + (d.gap ? ' (need ' + d.gap + ' more)' : '') + '</span>' + (d.alerts ? '<span class="c st" style="color:var(--err)">' + d.alerts + ' medical</span>' : '') + '</summary>' +
           (d.kids || []).map(function (k) { return '<div style="padding:8px 0;border-top:1px solid var(--line)"><b>' + esc(k.child) + '</b> <span class="tsum">' + esc([k.age ? 'age ' + k.age : '', k.member === 'No' ? 'not a member' : 'member', k.status].filter(Boolean).join(' · ')) + '</span>' +
@@ -2883,6 +3031,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
       el.innerHTML = h;
       Array.prototype.forEach.call(el.querySelectorAll('[data-cpt]'), function (b) { b.onclick = function () { CPV.tab = b.dataset.cpt; drawCamp(); }; });
       if (CPV.tab === 'helpers') loadCampHelpers();
+      Array.prototype.forEach.call(el.querySelectorAll('[data-cprf]'), function (b) { b.onclick = function () { b.disabled = true; b.textContent = 'Refreshing…'; cpReload(null, ''); }; });
       if ($('cpBq')) { var bqi = $('cpBq'); bqi.oninput = function () { CPV.bq = bqi.value; clearTimeout(CPV.bqt); CPV.bqt = setTimeout(function () { drawCamp(); var n = $('cpBq'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }, 250); }; }
       Array.prototype.forEach.call(el.querySelectorAll('[data-cpbf]'), function (b) { b.onclick = function () { CPV.bf = b.dataset.cpbf; drawCamp(); }; });
       Array.prototype.forEach.call(el.querySelectorAll('[data-cpff]'), function (b) { b.onclick = function () { CPV.ff = b.dataset.cpff; drawCamp(); }; });
