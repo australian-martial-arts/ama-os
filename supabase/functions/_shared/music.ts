@@ -50,9 +50,9 @@ async function lists() {
   for (const d of dirs) {
     const files = (await listDir("p/" + d + "/")).filter((x) => x.id), have = new Map(files.filter((f) => AUDIO.test(s(f.name))).map((f) => [s(f.name), Number((f.metadata as Row | null)?.size ?? 0)]));
     const m = files.some((f) => f.name === "list.m3u8") ? parseM3u(await readText("p/" + d + "/list.m3u8")) : { name: "", tracks: [] };
-    const seen = new Set<string>(), tracks = [] as { key: string; file: string; artist: string; title: string; here: boolean; size: number }[];
+    const seen = new Set<string>(), tracks = [] as { key: string; file: string; artist: string; title: string; here: boolean; size: number; extra?: boolean }[];
     for (const t of m.tracks) { if (!t.key || seen.has(t.key)) continue; seen.add(t.key); tracks.push({ ...t, here: have.has(t.key), size: have.get(t.key) ?? 0 }); }
-    for (const [k, size] of have) if (!seen.has(k)) tracks.push({ ...fromFile(k), here: true, size });
+    for (const [k, size] of have) if (!seen.has(k)) tracks.push({ ...fromFile(k), here: true, size, extra: m.tracks.length > 0 }); // extra: a song that isn't in the playlist file
     out.push({ id: d, name: m.name || d, tracks });
   }
   return out;
