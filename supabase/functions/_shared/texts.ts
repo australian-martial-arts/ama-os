@@ -153,7 +153,7 @@ export async function textsQuick() {
       const top = Math.max(...list.map((c) => Number(c.lastMessageDate) || 0)), head = Number((await lget("sms_head"))?.at ?? 0);
       if (top > head) await lput("sms_head", { at: top }); }
     // 16 Dec 2026: a call still ringing when it was read: read its conversation again until GHL says how it ended
-    await sql`update ama_os.sms_threads set synced_at = null where id in (select conv_id from ama_os.calls where status ~ 'ringing|in-progress|initiated|queued' and at > now() - interval '30 minutes' and updated_at < now() - interval '15 seconds')`.catch(() => {});
+    await sql`update ama_os.sms_threads set synced_at = null where id in (select conv_id from ama_os.calls where status ~ 'ringing|in-progress|initiated|queued' and at > now() - interval '2 hours' and updated_at < now() - interval '15 seconds')`.catch(() => {});
     const todo = await sql`select id, full_done from ama_os.sms_threads where synced_at is null or conv_at > synced_at order by conv_at desc nulls last limit 20`;
     if (todo.length) { const U = await users();
       const r = await Promise.all(todo.map((t) => readConv(s(t.id), !t.full_done, U).catch((e) => { console.log("texts quick " + String(e).slice(0, 120)); return -1; })));
@@ -219,7 +219,7 @@ export async function textsApi(me: { name: string; first: string }, b: Row) {
           if (cv.length) { await saveConvs(cv); const U = await users(); await Promise.all(cv.map((c) => readConv(s(c.id), false, U).catch(() => 0))); } } } catch (e) { console.log("call probe " + String(e).slice(0, 120)); }
     }
     const q = s(b.q).trim(), digits = q.replace(/\D/g, ""), like = "%" + q.toLowerCase() + "%";
-    const W = op === "callnow" ? sql`c.at > now() - interval '3 minutes'` // 17 Dec 2026 (Tate): outbound calls too
+    const W = op === "callnow" ? sql`(c.at > now() - interval '3 minutes' or (c.status ~ 'ringing|in-progress|initiated|queued' and coalesce(c.duration, 0) = 0 and c.at > now() - interval '2 hours'))` /* 18 Dec 2026 (Tate): a call still going stays on the card however long it runs */ // 17 Dec 2026 (Tate): outbound calls too
       : q ? sql`(lower(t.name) like ${like} or (length(${digits}) >= 4 and t.phone like ${"%" + digits.slice(-8) + "%"}))`
       : s(b.box) === "problems" ? sql`a.problem` // 17 Dec 2026: calls the AI flagged
       : s(b.box) === "missed" ? sql`c.dir = 'in' and (c.duration = 0 or c.status ~ 'no-answer|missed|busy|cancel|voicemail|fail')` : sql`true`;
