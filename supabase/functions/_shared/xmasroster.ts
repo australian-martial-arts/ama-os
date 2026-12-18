@@ -50,7 +50,11 @@ const CLOSED: Record<string, string> = { "2026-12-24": "Christmas Eve", "2026-12
 const isBJJ = (p: string) => p === "BJJ"; // BJJ classes have their own coaches, so they don't need AMA floor staff
 const isKids = (p: string) => ["Little Dragons", "Mini Dragons", "Dragons", "Ninjas"].includes(p);
 export const roleOf = (area: string) => /head/i.test(area) ? "Head instructor" : /senior/i.test(area) ? "Senior instructor" : /little|\bld\b|dragon/i.test(area) ? "Little Dragons"
-  : /admin|front|desk|office|reception/i.test(area) ? "Admin" : "Floor";
+  : /admin|front|desk|office|reception/i.test(area) ? "Admin" : /support|assist/i.test(area) ? "Support" : "Instructor";
+// 18 Dec 2026 (Mark: "a way to change and assign their roles"): the role a manager sets on a shift here, by Deputy shift id. Kept in
+// AMA OS (ama_os.cache 'xr_roles'); Deputy's area (which can carry the pay rate) and Matside's area are left as they are.
+export const ROLES = ["Head instructor", "Senior instructor", "Little Dragons", "Instructor", "Support", "Admin"];
+async function roleMap(): Promise<Record<string, string>> { const r = await sql`select data from ama_os.cache where key = 'xr_roles'`.catch(() => []); return (r[0]?.data ?? {}) as Record<string, string>; }
 const isSenior = (r: string) => r === "Head instructor" || r === "Senior instructor";
 
 /** The November plan (hub XMAS_DAYS, 21 Dec to 10 Jan), by date and school: first names with their planned times. */
@@ -98,14 +102,14 @@ const msJ = async (q: Promise<Row[]>) => (await q)[0]?.j as unknown;
 async function msMeta() { return await msJ(sql`select ama_ms.ms_meta() as j`) as MsMeta; }
 const sameSchool = (a: string, b: string) => norm(a).includes(norm(b)) || norm(b).includes(norm(a));
 
-type Shift = { src: "deputy" | "matside"; id: number; emp: number; name: string; school: string; area: string; role: string; unit: number; start: number; end: number; s: string; e: string; pub: boolean; twin?: number; leave?: boolean };
+type Shift = { set?: boolean; src: "deputy" | "matside"; id: number; emp: number; name: string; school: string; area: string; role: string; unit: number; start: number; end: number; s: string; e: string; pub: boolean; twin?: number; leave?: boolean };
 type Flag = { lvl: "bad" | "warn" | "info"; t: string; fix?: Row };
 
 /** Everything for the calendar. */
 export async function xrView() {
-  const DAYS = days(), [m, mm, pl, ro, lv] = await Promise.all([meta(), msMeta(), plan(),
+  const DAYS = days(), [m, mm, pl, ro, lv, RM] = await Promise.all([meta(), msMeta(), plan(),
     depAll("Roster", { s1: { field: "Date", type: "ge", data: FROM }, s2: { field: "Date", type: "le", data: TO } }),
-    depAll("Leave", { s1: { field: "DateEnd", type: "ge", data: FROM } }).catch(() => [] as Row[])]);
+    depAll("Leave", { s1: { field: "DateEnd", type: "ge", data: FROM } }).catch(() => [] as Row[]), roleMap()]);
   const U = new Map(m.units.map((u) => [u.id, u])), MU = new Map(mm.units.map((u) => [u.id, u])), MP = new Map(mm.people.map((p) => [p.id, p.name]));
   const msByName = new Map(mm.people.map((p) => [norm(p.name), p.id]));
   const [tts, nms, msDays] = await Promise.all([Promise.all(SCHOOLS.map(classes)), Promise.all(SCHOOLS.map(normals)),
@@ -124,7 +128,7 @@ export async function xrView() {
     // pair Deputy and Matside shifts: same person (full name, else first name), same school, start and finish within 15 minutes
     const used = new Set<number>();
     for (const x of dsh) { const t = msh.find((y) => !used.has(y.id) && sameSchool(y.school, x.school) && Math.abs(y.start - x.start) <= 900 && Math.abs(y.end - x.end) <= 900 && (norm(y.name) === norm(x.name) || first(y.name) === first(x.name)));
-      if (t) { used.add(t.id); x.twin = t.id; if (x.role === "Floor" && t.role !== "Floor") { x.role = t.role; x.area = x.area + " / " + t.area; } } x.leave = onLeave[d]?.has(x.emp) ?? false; }
+      if (t) { used.add(t.id); x.twin = t.id; if (x.role === "Instructor" && t.role !== "Instructor") { x.role = t.role; x.area = x.area + " / " + t.area; } } x.leave = onLeave[d]?.has(x.emp) ?? false; if (RM[String(x.id)]) { x.set = true; x.role = RM[String(x.id)]; } }
     const schools: Row[] = [];
     if (CLOSED[d]) { const left = SCHOOLS.map((sc, si) => ({ school: sc, n: (tts[si] ?? []).filter((c) => c.day === d).length, sh: dsh.filter((x) => sameSchool(x.school, sc)).length + msh.filter((y) => sameSchool(y.school, sc)).length })).filter((x) => x.n || x.sh);
       return { date: d, label: lab(d), schools, closed: true, reason: CLOSED[d], efcLeft: left }; }
@@ -151,15 +155,15 @@ export async function xrView() {
         if (c.exp != null && staff.length && c.exp / staff.length > 15) busy.push(ampm(c.start) + " " + c.name + " (about " + c.exp + " students, " + staff.length + " on)");
       }
       const list = (L: typeof cls) => L.map((c) => ampm(c.start) + " " + c.name).join(", "), span = (L: typeof cls): [string, string] => [L[0].start, L.reduce((m, c) => c.end > m ? c.end : m, L[0].end)];
-      if (sh.length && noOne.length) flags.push({ lvl: "bad", t: "Nobody on the floor for " + list(noOne), fix: fixAdd("Floor", ...span(noOne)) });
+      if (sh.length && noOne.length) flags.push({ lvl: "bad", t: "Nobody on the floor for " + list(noOne), fix: fixAdd("Instructor", ...span(noOne)) });
       if (sh.length && noSen.length) flags.push({ lvl: "bad", t: "No senior instructor on for " + list(noSen), fix: fixAdd("Senior instructor", ...span(noSen)) });
       if (sh.length && noLd.length) flags.push({ lvl: "warn", t: "No Little Dragons teacher rostered for " + list(noLd) + " (Matside's Little Dragons area)", fix: fixAdd("Little Dragons", ...span(noLd)) });
       const core = cls.filter((c) => !isBJJ(c.prog));
       if (core.length) { const cls = core, a = unix(d, cls[0].start) - 15 * 60, b = unix(d, cls[cls.length - 1].end); admin = on(a, b, (x) => x.role === "Admin").length > 0;
         if (!admin && sh.length) flags.push({ lvl: "warn", t: "No admin shift rostered (front desk)", fix: fixAdd("Admin", cls[0].start, cls[cls.length - 1].end) });
         const firstOn = sh.filter((x) => x.emp).map((x) => x.start).sort((p, q) => p - q)[0], lastOff = sh.filter((x) => x.emp).map((x) => x.end).sort((p, q) => q - p)[0];
-        if (firstOn && firstOn > unix(d, cls[0].start)) flags.push({ lvl: "bad", t: "First class " + ampm(cls[0].start) + " but the first shift starts " + hmU(firstOn), fix: fixAdd("Floor", cls[0].start, hm24U(firstOn)) });
-        if (lastOff && lastOff < unix(d, cls[cls.length - 1].end)) flags.push({ lvl: "bad", t: "Last class ends " + ampm(cls[cls.length - 1].end) + " but the last shift finishes " + hmU(lastOff), fix: fixAdd("Floor", hm24U(lastOff), cls[cls.length - 1].end) });
+        if (firstOn && firstOn > unix(d, cls[0].start)) flags.push({ lvl: "bad", t: "First class " + ampm(cls[0].start) + " but the first shift starts " + hmU(firstOn), fix: fixAdd("Instructor", cls[0].start, hm24U(firstOn)) });
+        if (lastOff && lastOff < unix(d, cls[cls.length - 1].end)) flags.push({ lvl: "bad", t: "Last class ends " + ampm(cls[cls.length - 1].end) + " but the last shift finishes " + hmU(lastOff), fix: fixAdd("Instructor", hm24U(lastOff), cls[cls.length - 1].end) });
       }
       if (busy.length) flags.push({ lvl: "warn", t: "Busy classes: " + busy.join("; ") });
       if (!cls.length && sh.length && tt) flags.push({ lvl: "warn", t: "Shifts rostered but no classes on the EFC timetable" });
@@ -176,13 +180,13 @@ export async function xrView() {
         if (gone.length || added.length) flags.push({ lvl: "info", t: "Different from the November plan:" + (gone.length ? " not rostered now: " + gone.map(cap).join(", ") + "." : "") + (added.length ? " added since: " + added.map(cap).join(", ") + "." : "") }); }
       const expTot = cls.reduce((a, c) => a + (c.exp ?? 0), 0);
       schools.push({ school: sc, classes: cls.map((c) => ({ name: c.name, prog: c.prog, start: c.start, end: c.end, normal: c.normal, exp: c.exp })), factor: f,
-        shifts: sh.map((x) => ({ id: x.id, emp: x.emp, name: x.name, area: x.area, role: x.role, s: x.s, e: x.e, pub: x.pub, matside: !!x.twin, leave: !!x.leave })),
+        shifts: sh.map((x) => ({ id: x.id, emp: x.emp, name: x.name, area: x.area, role: x.role, set: !!x.set, s: x.s, e: x.e, pub: x.pub, matside: !!x.twin, leave: !!x.leave })),
         msOnly: ms.map((y) => ({ id: y.id, name: y.name, area: y.area, role: y.role, s: y.s, e: y.e })), plan: pp,
-        checks: { senior, ld, admin, support: sh.filter((x) => x.emp && x.role === "Floor").length, staff: new Set(sh.filter((x) => x.emp).map((x) => x.emp)).size }, expected: expTot, flags });
+        checks: { senior, ld, admin, support: sh.filter((x) => x.emp && (x.role === "Support" || x.role === "Instructor")).length, staff: new Set(sh.filter((x) => x.emp).map((x) => x.emp)).size }, expected: expTot, flags });
     }
     return { date: d, label: lab(d), schools, closed: !schools.length };
   });
-  return { ok: true, from: FROM, to: TO, open: XR_OPEN, days: out,
+  return { ok: true, from: FROM, to: TO, open: XR_OPEN, days: out, roles: ROLES,
     people: m.people.map((p) => ({ id: p.id, name: p.name })), units: m.units.map((u) => ({ id: u.id, school: u.school, name: u.name, role: roleOf(u.name) })),
     leave: Object.fromEntries(Object.entries(onLeave).map(([d, v]) => [d, [...v]])), at: new Date().toISOString() };
 }
@@ -206,6 +210,16 @@ async function depShift(rid: number) { const r = await dep("resource/Roster/" + 
 export async function xrAct(by: string, b: Row) {
   const op = s(b.op), m = await meta(), U = new Map(m.units.map((u) => [u.id, u])), reason = (s(b.reason).trim() || "Christmas roster (AMA OS)").slice(0, 300);
   const q = queue(by), note = (t: string) => t + " (by " + by + ", Christmas roster)";
+  if (op === "role") { // set the role on one shift, or on all of this person's Christmas shifts
+    const role = s(b.role), rid = n(b.rid); if (!ROLES.includes(role) && role !== "") return { ok: false, error: "Pick a role." };
+    const ids = [rid];
+    if (b.all) { const r = await depShift(rid), all = await depAll("Roster", { s1: { field: "Date", type: "ge", data: FROM }, s2: { field: "Date", type: "le", data: TO } });
+      for (const x of all) if (n(x.Employee) === n(r.Employee) && n(x.Id) !== rid) ids.push(n(x.Id)); }
+    const cur = await roleMap(); for (const id of ids) { if (role) cur[String(id)] = role; else delete cur[String(id)]; }
+    await sql`insert into ama_os.cache (key, data, at) values ('xr_roles', ${sql.json(cur as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`;
+    await sql`insert into ama_os.audit (actor, role, action, detail) values (${by}, 'staff', 'christmas roster role', ${sql.json({ ids, role } as never)})`.catch(() => {});
+    return { ok: true, msg: (role ? role : "Role from Deputy") + (ids.length > 1 ? " set on all " + ids.length + " of their Christmas shifts." : " set on this shift.") };
+  }
   if (op === "replace") {
     const rid = n(b.rid), emp = n(b.emp); if (!rid || !emp) return { ok: false, error: "Pick who takes the shift." };
     const before = await depShift(rid), unit = U.get(n(before.OperationalUnit));
@@ -231,6 +245,7 @@ export async function xrAct(by: string, b: Row) {
     if (en - st > 12 * 3600) return { ok: false, error: "That shift is over 12 hours. Check the times." };
     const id = await addShift(by, emp, unit, st, en, note(reason), q);
     if (!id) return { ok: false, error: "Deputy didn't make the shift. Try again, or add it in Deputy." };
+    if (ROLES.includes(s(b.role))) { const cur = await roleMap(); cur[String(id)] = s(b.role); await sql`insert into ama_os.cache (key, data, at) values ('xr_roles', ${sql.json(cur as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`; }
     let msg = ""; try { const t = await msFor(m.names[String(emp)] ?? "", u.school, u.name);
       if (!t.emp || !t.unit) msg = " Matside: couldn't match " + (t.emp ? "the area" : "the person") + ", so add it there by hand.";
       else { const x = n(await msJ(sql`select ama_ms.ms_add_shift(${t.emp}, ${t.unit}, ${st}, ${en}, ${note(reason)}) as j`)); msg = x ? " Added in Matside too." : " Matside didn't take it: add it there by hand."; } }

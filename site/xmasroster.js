@@ -31,7 +31,7 @@
       '.xr-btn{border:1px solid #2e7d32;color:#2e7d32;background:transparent;border-radius:8px;padding:4px 10px;font:inherit;font-size:12px;font-weight:600;cursor:pointer}.xr-btn.go{background:#2e7d32;color:#fff}.xr-btn:disabled{opacity:.5}' +
       '.xr-flag{display:flex;gap:8px;align-items:flex-start;padding:7px 10px;border-radius:10px;margin:4px 0;font-size:13px}.xr-flag.bad{background:#fde4e4}.xr-flag.warn{background:#fff3e0}.xr-flag.info{background:rgba(127,127,127,.08)}.xr-flag .tx{flex:1}' +
       '.xr-form{border:1px solid #2e7d32;border-radius:12px;padding:10px 12px;margin:8px 0;display:grid;gap:8px;font-size:13px}.xr-form label{display:grid;gap:3px;font-weight:600}.xr-form select,.xr-form input{font:inherit;padding:6px 8px;border-radius:8px;border:1px solid rgba(127,127,127,.4)}.xr-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}' +
-      '.xr-note{font-size:12px;color:#5b6b61}.xr-list .xr-p{display:grid;grid-template-columns:140px 1fr;gap:6px;padding:5px 0;border-top:1px solid rgba(127,127,127,.18);font-size:13px}' +
+      '.xr-note{font-size:12px;color:#5b6b61}.xr-role{font:inherit;font-size:13px;padding:3px 6px;border-radius:7px;border:1px solid rgba(127,127,127,.4);background:transparent;color:inherit;max-width:150px}.xr-list .xr-p{display:grid;grid-template-columns:140px 1fr;gap:6px;padding:5px 0;border-top:1px solid rgba(127,127,127,.18);font-size:13px}' +
       '.xr-toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#15241b;color:#fff;padding:10px 16px;border-radius:10px;z-index:9999;font-size:14px;max-width:92vw}.xr-toast.bad{background:#b71c1c}' +
       '@media(max-width:760px){.xr-grid{grid-template-columns:1fr}.xr-dow,.xr-day.out{display:none}.xr-day{min-height:0}.xr-two{grid-template-columns:1fr}.xr-list .xr-p{grid-template-columns:1fr}}';
     document.head.appendChild(st);
@@ -81,7 +81,7 @@
   }
   function panel() {
     var host = document.getElementById('xrPanel'), d = S.data, x = d.days.filter(function (y) { return y.date === S.day; })[0]; if (!host || !x) return;
-    var L = sch(x), h = '<div class="xr-panel"><h3>' + esc(x.label) + '</h3>';
+    var L = sch(x), h = '<div class="xr-panel"><h3>' + esc(x.label) + '</h3><label class="xr-note" style="display:flex;gap:6px;align-items:center;margin:-2px 0 6px"><input type="checkbox" data-allroles> When I change someone’s role, set it on all their Christmas shifts</label>';
     if (x.closed) { host.innerHTML = h + '<p>All schools closed · ' + esc(x.reason || '') + '.</p>' + ((x.efcLeft || []).length ? '<div class="xr-flag info"><span class="tx">EFC still shows the usual classes on this day at ' + x.efcLeft.map(function (e) { return esc(e.school) + ' (' + e.n + ')'; }).join(', ') + '. Cancel them in EFC so nobody books or signs in.</span></div>' : '') + '</div>'; return; }
     if (!L.length) { host.innerHTML = h + '<p class="xr-note">Nothing on at this school.</p></div>'; return; }
     L.forEach(function (s, si) {
@@ -92,7 +92,7 @@
       s.flags.forEach(function (f, fi) { h += '<div class="xr-flag ' + f.lvl + '"><span class="tx">' + esc(f.t) + '</span>' + (f.fix ? '<button class="xr-btn" data-fix="' + si + ':' + fi + '">' + fixLabel(f.fix) + '</button>' : '') + '</div>'; });
       if (S.form && S.form.si === si) h += formHtml(s);
       h += '<div class="xr-two" style="margin-top:8px"><div><table class="xr-t"><tr><th>Who</th><th>Role</th><th>Time</th><th></th></tr>' +
-        (s.shifts.length ? s.shifts.map(function (p) { return '<tr><td><b>' + esc(p.name) + '</b>' + (p.leave ? '<span class="xr-tag red">on leave</span>' : '') + (!p.pub ? '<span class="xr-tag">unpublished</span>' : '') + (!p.matside && p.emp ? '<span class="xr-tag">not in Matside</span>' : '') + '</td><td>' + esc(p.role) + (p.area && p.area !== p.role ? '<div class="xr-note">' + esc(p.area) + '</div>' : '') + '</td><td>' + ap(p.s) + '–' + ap(p.e) + '</td><td><button class="xr-btn" data-rep="' + si + ':' + p.id + '">Replace</button></td></tr>'; }).join('') : '<tr><td colspan="4" class="xr-note">Nobody rostered in Deputy.</td></tr>') +
+        (s.shifts.length ? s.shifts.map(function (p) { return '<tr><td><b>' + esc(p.name) + '</b>' + (p.leave ? '<span class="xr-tag red">on leave</span>' : '') + (!p.pub ? '<span class="xr-tag">unpublished</span>' : '') + (!p.matside && p.emp ? '<span class="xr-tag">not in Matside</span>' : '') + '</td><td>' + roleSel(p) + '<div class="xr-note">' + (p.set ? 'set here' : 'from ' + esc(p.area || 'Deputy')) + '</div></td><td>' + ap(p.s) + '–' + ap(p.e) + '</td><td><button class="xr-btn" data-rep="' + si + ':' + p.id + '">Replace</button></td></tr>'; }).join('') : '<tr><td colspan="4" class="xr-note">Nobody rostered in Deputy.</td></tr>') +
         (s.msOnly.length ? s.msOnly.map(function (y) { return '<tr><td>' + esc(y.name) + '<span class="xr-tag">Matside only</span></td><td>' + esc(y.role) + '</td><td>' + ap(y.s) + '–' + ap(y.e) + '</td><td></td></tr>'; }).join('') : '') +
         '</table><div style="margin-top:8px"><button class="xr-btn go" data-add="' + si + '">+ Add a shift</button></div></div>';
       h += '<div><table class="xr-t"><tr><th>Class</th><th>Time</th><th>Normal</th><th>Expect</th></tr>' + (s.classes.length ? s.classes.map(function (k) { return '<tr><td>' + esc(k.name) + '</td><td>' + ap(k.start) + '–' + ap(k.end) + '</td><td>' + (k.normal == null ? '–' : k.normal) + '</td><td><b>' + (k.exp == null ? '–' : k.exp) + '</b></td></tr>'; }).join('') : '<tr><td colspan="4" class="xr-note">No classes on the EFC timetable.</td></tr>') + '</table>';
@@ -102,10 +102,16 @@
     h += '<p class="xr-note">Expected students: each class’s average over the 4 weeks before 19 Dec, times last Christmas’s drop at that school on that day (EFC sign-ins). Changes here are published in Deputy straight away (the staff member gets Deputy’s notice) and made in Matside too.</p></div>';
     host.innerHTML = h;
     host.querySelectorAll('[data-fix]').forEach(function (b) { b.onclick = function () { var p = b.getAttribute('data-fix').split(':'), s = L[+p[0]], f = s.flags[+p[1]].fix; doFix(+p[0], s, f, b); }; });
+    host.querySelectorAll('[data-role]').forEach(function (sel) { sel.onchange = function () { var all = !!(host.querySelector('[data-allroles]') || {}).checked; sel.disabled = true;
+      call({ op: 'role', rid: +sel.getAttribute('data-role'), role: sel.value, all: all }).then(function (r) { toast(r.msg || 'Saved.'); load(); }).catch(function (e) { toast(e.message, true); sel.disabled = false; }); }; });
+    var ar = host.querySelector('[data-allroles]'); if (ar) { ar.checked = !!S.allRoles; ar.onchange = function () { S.allRoles = ar.checked; }; }
     host.querySelectorAll('[data-rep]').forEach(function (b) { b.onclick = function () { var p = b.getAttribute('data-rep').split(':'); S.form = { si: +p[0], op: 'replace', rid: +p[1] }; panel(); }; });
-    host.querySelectorAll('[data-add]').forEach(function (b) { b.onclick = function () { var si = +b.getAttribute('data-add'), s = L[si], k = s.classes; S.form = { si: si, op: 'add', school: s.school, area: 'Floor', start: k[0] ? k[0].start : '15:30', end: k[0] ? k[k.length - 1].end : '19:00' }; panel(); }; });
+    host.querySelectorAll('[data-add]').forEach(function (b) { b.onclick = function () { var si = +b.getAttribute('data-add'), s = L[si], k = s.classes; S.form = { si: si, op: 'add', school: s.school, area: 'Instructor', start: k[0] ? k[0].start : '15:30', end: k[0] ? k[k.length - 1].end : '19:00' }; panel(); }; });
     var fm = host.querySelector('.xr-form'); if (fm) wireForm(fm, L[S.form.si]);
   }
+  function roleSel(p) { var R = S.data.roles || ['Head instructor', 'Senior instructor', 'Little Dragons', 'Instructor', 'Support', 'Admin'];
+    if (R.indexOf(p.role) < 0) R = [p.role].concat(R);
+    return '<select class="xr-role" data-role="' + p.id + '">' + R.map(function (r) { return '<option' + (r === p.role ? ' selected' : '') + '>' + esc(r) + '</option>'; }).join('') + (p.set ? '<option value="">Back to Deputy’s area</option>' : '') + '</select>'; }
   function fixLabel(f) { return f.op === 'add' ? 'Add a shift' : f.op === 'replace' ? 'Replace' : f.op === 'publish' ? 'Publish' : f.op === 'tomatside' ? 'Add to Matside' : f.op === 'todeputy' ? 'Add to Deputy' : 'Fix'; }
   function doFix(si, s, f, btn) {
     if (f.op === 'add') { S.form = { si: si, op: 'add', school: f.school, area: f.area, start: f.start, end: f.end }; panel(); return; }
@@ -129,15 +135,15 @@
     var pick = units.filter(function (u) { return u.role === roleName(f.area); })[0] || units[0];
     return '<div class="xr-form"><b>Add a shift · ' + esc(f.school) + ' · ' + esc(S.data.days.filter(function (y) { return y.date === S.day; })[0].label) + '</b><div class="xr-row"><label>Who<select data-f="emp"><option value="">Choose…</option>' + peopleFor(s) + '</select></label>' +
       '<label>Area<select data-f="unit">' + units.map(function (u) { return '<option value="' + u.id + '"' + (pick && u.id === pick.id ? ' selected' : '') + '>' + esc(u.name) + '</option>'; }).join('') + '</select></label>' +
-      '<label>Start<input type="time" data-f="start" value="' + esc(f.start) + '"></label><label>Finish<input type="time" data-f="end" value="' + esc(f.end) + '"></label></div>' +
+      '<label>Role<select data-f="role">' + (S.data.roles || []).map(function (r) { return '<option' + (r === roleName(f.area) ? ' selected' : '') + '>' + esc(r) + '</option>'; }).join('') + '</select></label>' + '<label>Start<input type="time" data-f="start" value="' + esc(f.start) + '"></label><label>Finish<input type="time" data-f="end" value="' + esc(f.end) + '"></label></div>' +
       '<label>Reason<input data-f="reason" placeholder="e.g. extra senior for the 4:30pm Dragons"></label><div><button class="xr-btn go" data-go>Add and publish</button> <button class="xr-btn" data-x>Cancel</button></div><div class="xr-note">Published in Deputy straight away (they get Deputy’s notice) and added in Matside too.</div></div>';
   }
-  function roleName(a) { return /senior/i.test(a) ? 'Senior instructor' : /head/i.test(a) ? 'Head instructor' : /little/i.test(a) ? 'Little Dragons' : /admin/i.test(a) ? 'Admin' : 'Floor'; }
+  function roleName(a) { return /senior/i.test(a) ? 'Senior instructor' : /head/i.test(a) ? 'Head instructor' : /little/i.test(a) ? 'Little Dragons' : /admin/i.test(a) ? 'Admin' : /support/i.test(a) ? 'Support' : 'Instructor'; }
   function wireForm(fm, s) {
     var v = function (k) { var e = fm.querySelector('[data-f="' + k + '"]'); return e ? e.value : ''; };
     fm.querySelector('[data-x]').onclick = function () { S.form = null; panel(); };
     fm.querySelector('[data-go]').onclick = function () {
-      var b = this, f = S.form, body = f.op === 'replace' ? { op: 'replace', rid: f.rid, emp: +v('emp'), reason: v('reason') } : { op: 'add', emp: +v('emp'), unit: +v('unit'), date: S.day, start: v('start'), end: v('end'), reason: v('reason') };
+      var b = this, f = S.form, body = f.op === 'replace' ? { op: 'replace', rid: f.rid, emp: +v('emp'), reason: v('reason') } : { op: 'add', emp: +v('emp'), unit: +v('unit'), role: v('role'), date: S.day, start: v('start'), end: v('end'), reason: v('reason') };
       if (!body.emp) { toast('Choose who.', true); return; }
       b.disabled = true; b.textContent = 'Publishing…';
       call(body).then(function (r) { toast(r.msg || 'Done.'); S.form = null; load(); }).catch(function (e) { toast(e.message, true); b.disabled = false; b.textContent = f.op === 'replace' ? 'Replace and publish' : 'Add and publish'; });
