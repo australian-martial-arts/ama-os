@@ -303,12 +303,15 @@ Deno.serve(async (req) => {
       if (act === "dblbeat") { // 19 Dec 2026 (Tate: "I want to see it on the back end"): the Double class page says, once a minute, what FreeKiosk reports and what's playing
         const k = (b.kiosk ?? {}) as Row, cl = (v: unknown, n: number) => s(v).replace(/[\u0000-\u001f<>]/g, "").slice(0, n), num = (v: unknown) => v == null || v === "" || !isFinite(Number(v)) ? null : Math.round(Math.max(0, Math.min(100, Number(v))));
         const rep = { app: "double", at: new Date().toISOString(), fk: !!k.fk, fkErr: cl(k.fkErr, 80), volume: num(k.volume), volAt: cl(k.volAt, 30), playing: !!k.playing, song: cl(k.song, 120), list: cl(k.list, 60),
-          saved: num(k.saved) === null ? null : Math.round(Number(k.saved)), total: Number.isFinite(Number(k.total)) ? Math.round(Number(k.total)) : null, spotify: !!k.spotify };
+          saved: num(k.saved) === null ? null : Math.round(Number(k.saved)), total: Number.isFinite(Number(k.total)) ? Math.round(Number(k.total)) : null, spotify: !!k.spotify,
+          lists: (Array.isArray(k.lists) ? k.lists : []).slice(0, 12).map((x) => cl(x, 60)), shuf: !!k.shuf, loop: !!k.loop, pos: num(k.pos), dur: Number.isFinite(Number(k.dur)) ? Math.round(Number(k.dur)) : null };
         const done = s(b.done); // 19 Dec 2026: and picks up a Reload sent from AMA OS (Check-in tablets > Tablets)
         const r = await sql`update ama_os.checkin_devices set kiosk = ${sql.json({ ...rep, ver: cl(k.ver, 20) } as never)}, last_seen = now(),
             cmd = case when ${done} <> '' and cmd->>'id' = ${done} then null else cmd end where id = ${dev.id} returning cmd`;
         const cmd = r[0]?.cmd as Row | null;
-        return json({ ok: true, cmd: cmd && s(cmd.do) === "reload" && Date.now() - new Date(s(cmd.at)).getTime() < 15 * 60000 ? cmd : null });
+        // 19 Dec 2026 (Tate: "make it so I can control the music"): music buttons pressed in AMA OS reach the tablet on its next report (every 15 s)
+        const age = cmd ? Date.now() - new Date(s(cmd.at)).getTime() : 1e12;
+        return json({ ok: true, cmd: cmd && ((s(cmd.do) === "reload" && age < 15 * 60000) || (s(cmd.do) === "music" && age < 2 * 60000)) ? cmd : null });
       }
       if (act === "music") { const M = await import("../_shared/music.ts"); return json({ ...(await M.musPlay()), fk: (await settingsOf(dev.school)).fk }); } // 18 Dec 2026: AMA's own songs
       if (act === "spotify" || act === "spdo") { const S = await import("../_shared/spotify.ts"); return json(act === "spotify" ? await S.spState(s(b.dev), !!b.lists) : await S.spDo(s(b.op), b)); }
@@ -562,10 +565,12 @@ Deno.serve(async (req) => {
       return json({ ok: !!r.length });
     }
     if (act === "ckcmd") { // 15 Dec 2026 (Tate): reload a tablet's check-in page, show its name on it, or close FreeKiosk's screensaver
-      const what = ["reload", "name", "wake"].find((x) => x === s(b.do)); if (!what) return json({ ok: false, error: "Pick what to send." });
-      const cmd = { id: newToken(8), do: what, by: me.name, at: new Date().toISOString() };
+      const what = ["reload", "name", "wake", "music"].find((x) => x === s(b.do)); if (!what) return json({ ok: false, error: "Pick what to send." });
+      const op = ["play", "pause", "next", "prev", "vol", "list", "shuf", "loop"].find((x) => x === s(b.op)) ?? "";
+      if (what === "music" && !op) return json({ ok: false, error: "Pick what the music should do." });
+      const cmd = { id: newToken(8), do: what, by: me.name, at: new Date().toISOString(), ...(what === "music" ? { op, v: op === "vol" ? Math.max(0, Math.min(100, Math.round(Number(b.v) || 0))) : op === "list" ? s(b.v).slice(0, 60) : op === "shuf" || op === "loop" ? !!b.v : null } : {}) };
       const r = await sql`update ama_os.checkin_devices set cmd = ${sql.json(cmd as never)} where id = ${s(b.id)} and revoked_at is null returning school, name`;
-      if (r.length) await audit("check-in tablet command", { id: s(b.id), school: r[0].school, name: r[0].name, do: what });
+      if (r.length) await audit("check-in tablet command", { id: s(b.id), school: r[0].school, name: r[0].name, do: what, op: cmd.op });
       return json({ ok: !!r.length, error: r.length ? undefined : "That tablet isn't connected any more." });
     }
     if (act === "fkset") { // FreeKiosk REST API port and key (a blank key keeps the one saved; clear: true removes it)

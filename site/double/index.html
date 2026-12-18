@@ -274,18 +274,36 @@
   async function dbBeat() { if (!device) return; const l = LM.L[LM.li], t = lmT();
     const k = { fk: !!LV.at, fkErr: LV.at ? '' : LV.err || (LV.fk ? '' : 'No FreeKiosk key set in AMA OS'), volume: LV.at ? LV.lvl : null, volAt: LV.at ? new Date(LV.at).toISOString() : '',
       playing: LM.on ? !AU.paused : false, song: LM.on && t ? (t.artist ? t.artist + ' - ' : '') + t.title : '', list: LM.on && l ? l.name : '',
-      saved: LM.on && l ? l.tracks.filter((x) => LC.have.has(x.id)).length : null, total: LM.on && l ? l.tracks.length : null, spotify: !LM.on && !$('mu').hidden };
+      saved: LM.on && l ? l.tracks.filter((x) => LC.have.has(x.id)).length : null, total: LM.on && l ? l.tracks.length : null, spotify: !LM.on && !$('mu').hidden,
+      lists: LM.on ? LM.L.map((x) => x.name) : [], shuf: lmShuf(), loop: lmLoop(), pos: null, dur: LM.on && isFinite(AU.duration) ? AU.duration : null };
+    if (k.dur) k.pos = Math.round(AU.currentTime * 100 / AU.duration);
     k.ver = DBL_VER; let r = null; try { r = await call({ act: 'dblbeat', kiosk: k, done: localStorage.getItem('amaDblCmdDone') || '' }); } catch (e) {}
-    if (r && r.cmd && r.cmd.do === 'reload' && localStorage.getItem('amaDblCmdDone') !== r.cmd.id) { localStorage.setItem('amaDblCmdDone', r.cmd.id); dbReload(true); } }
+    if (r && r.cmd && r.cmd.do === 'reload' && localStorage.getItem('amaDblCmdDone') !== r.cmd.id) { localStorage.setItem('amaDblCmdDone', r.cmd.id); dbReload(true); }
+    if (r && r.cmd && r.cmd.do === 'music' && localStorage.getItem('amaDblCmdDone') !== r.cmd.id) { localStorage.setItem('amaDblCmdDone', r.cmd.id); await dbMusic(r.cmd); setTimeout(dbBeat, 1500); } }
+  /* 19 Dec 2026 (Tate: "make it so I can control the music"): the music buttons in AMA OS (Check-in tablets > Tablets) */
+  async function dbMusic(c) { if (!LM.on) return; const v = c.v;
+    if (c.op === 'play') { if (AU.paused) $('muPP').click(); }
+    else if (c.op === 'pause') { if (!AU.paused) AU.pause(); }
+    else if (c.op === 'next') $('muNext').click();
+    else if (c.op === 'prev') $('muPrev').click();
+    else if (c.op === 'shuf') { if (lmShuf() !== !!v) $('muShuf').click(); }
+    else if (c.op === 'loop') { if (lmLoop() !== !!v) $('muLoop').click(); }
+    else if (c.op === 'list') { const i = LM.L.findIndex((l) => l.name === v); if (i > -1 && i !== LM.li) { $('muPl').value = String(i); $('muPl').dispatchEvent(new Event('change')); } }
+    else if (c.op === 'vol') await lvSet(+v);
+    $('muMsg').textContent = (c.by ? c.by.split(' ')[0] + ' changed the music from AMA OS.' : ''); setTimeout(() => { if (/from AMA OS/.test($('muMsg').textContent)) $('muMsg').textContent = ''; }, 8000); }
+  async function lvSet(n) { if (!LV.fk) return; const keys = [LV.fk.key, LV.fk.key2].filter(Boolean); if (!keys.length) keys.push('');
+    for (const k of keys) { try { const h = { 'Content-Type': 'application/json' }; if (k) h['X-Api-Key'] = k;
+      const r = await fetch('http://127.0.0.1:' + (LV.fk.port || 8080) + '/api/volume', { method: 'POST', mode: 'cors', headers: h, body: JSON.stringify({ value: Math.max(0, Math.min(100, n)) }) });
+      if (r.ok) { LV.next = 0; await lvRead(); return; } } catch (e) {} } }
   /* 19 Dec 2026 (Tate: "free kiosk still isn't showing up"): the tablet kept the old page. Every 10 minutes the page checks for a newer version of
      itself and reloads: at once if no music is playing, otherwise when the song ends. AMA OS can also send Reload (Check-in tablets > Tablets). */
-  const DBL_VER = '20261219c';
+  const DBL_VER = '20261219d';
   function dbReload(now) { if (now || !LM.on || AU.paused) { location.reload(); return; } DBV.wait = true; }
   const DBV = { wait: false };
   AU.addEventListener('ended', () => { if (DBV.wait) location.reload(); });
   setInterval(async () => { try { const t = await (await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' })).text(), m = /const DBL_VER = '([^']+)'/.exec(t);
     if (m && m[1] !== DBL_VER) dbReload(false); } catch (e) {} }, 600000);
-  setInterval(dbBeat, 60000); setTimeout(dbBeat, 8000); AU.addEventListener('play', () => setTimeout(dbBeat, 4000)); AU.addEventListener('pause', () => setTimeout(dbBeat, 1000));
+  setInterval(dbBeat, 15000); setTimeout(dbBeat, 8000); AU.addEventListener('play', () => setTimeout(dbBeat, 4000)); AU.addEventListener('pause', () => setTimeout(dbBeat, 1000));
   AU.addEventListener('playing', plStart); AU.addEventListener('pause', plMark); AU.addEventListener('emptied', plMark);
   setInterval(plSend, 60000); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { if (!AU.paused) plStart(); plSend(); } });
   $('muShuf').onclick = () => { localStorage.setItem('amaDblMuShuf', lmShuf() ? '0' : '1'); lmTg(); lmOrd(); lmDraw(); };
