@@ -61,6 +61,13 @@
   .tag.new{background:var(--blueBg);color:var(--blue)} .tag.bad{background:var(--errBg);color:var(--err)} .tag.ok{background:var(--okBg);color:var(--ok)} .tag.away{background:var(--warnBg);color:var(--warn)}
   .sib{flex:none;background:var(--green);color:#fff;border:0;border-radius:12px;padding:10px 14px;font-weight:800;font-size:15px}
   .x{flex:none;background:none;border:1px solid var(--line);border-radius:10px;padding:7px 10px;font-size:13px;color:var(--ink2)}
+  .avw{position:relative;flex:none;display:block;line-height:0}
+  .cam{position:absolute;right:-8px;bottom:-8px;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;border:2px solid var(--panel);background:var(--panel2);color:var(--ink2);padding:0;box-shadow:0 1px 3px rgba(0,0,0,.2)} .cam svg{width:15px;height:15px}
+  .phm{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:30;display:grid;place-items:center;padding:16px} .phm[hidden]{display:none}
+  .phb{background:var(--panel);border-radius:22px;padding:20px;width:min(440px,100%);text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.4)}
+  .phb h3{margin:0 0 12px;font-size:20px} .phb canvas{width:100%;max-width:340px;aspect-ratio:1;border-radius:18px;background:var(--panel2);display:block;margin:0 auto}
+  .phb .row{display:flex;gap:8px;justify-content:center;margin-top:14px;flex-wrap:wrap} .phb .row button{border:1px solid var(--line);background:var(--panel2);border-radius:12px;padding:11px 16px;font-weight:700;font-size:15px}
+  .phb .row .go{background:var(--green);border-color:var(--green);color:#fff} .phb p{margin:10px 0 0;color:var(--ink3);font-size:13px}
   .empty{background:var(--panel);border:1px dashed var(--line);border-radius:16px;padding:22px;text-align:center;color:var(--ink3)}
   .note{color:var(--ink3);font-size:13px;margin:18px 4px 0}
   .toast{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom));transform:translateX(-50%);background:#111;color:#fff;border-radius:14px;padding:12px 16px;display:flex;gap:14px;align-items:center;z-index:20;box-shadow:0 10px 30px rgba(0,0,0,.3);max-width:92vw;font-weight:600}
@@ -76,6 +83,10 @@
 <body>
 <header><div class="t"><b>Class sign-in</b><small id="sub">Who is here, and signing people in</small></div><span class="clk" id="clk"></span><select id="sch" hidden aria-label="School"></select><button class="out" id="out" hidden>Disconnect</button></header>
 <div id="root"></div>
+<input type="file" id="camIn" accept="image/*" hidden>
+<div class="phm" id="phm" hidden><div class="phb"><h3 id="phT">Photo</h3><canvas id="phC" width="400" height="400"></canvas>
+  <div class="row"><button type="button" id="phRot">&#8635; Rotate</button><button type="button" id="phAgain">Take again</button><button type="button" id="phNo">Cancel</button><button type="button" class="go" id="phOk">Save photo</button></div>
+  <p>Turn it with Rotate until it’s the right way up. Shown on the check-in tablets and in AMA OS.</p></div></div>
 <div class="toast" id="toast" hidden><span id="toastT"></span><button type="button" id="toastU" hidden>Undo</button></div>
 <script>
 'use strict';
@@ -133,6 +144,8 @@
   async function photos() { const ids = [...new Set((R.classes || []).flatMap((c) => c.people.concat(c.waiting || []).map((p) => String(p.member_id))))].filter((id) => id && !id.startsWith('promo:') && !(id in PH)).slice(0, 60);
     if (!ids.length) return; ids.forEach((id) => { PH[id] = ''; }); try { const j = await call({ act: 'photos', ids }); if (j.ok) { Object.assign(PH, j.photos || {}); draw(); } } catch (e) {} }
   const av = (id, n) => '<span class="av">' + (PH[id] ? '<img alt="" src="' + esc(PH[id]) + '">' : esc(ini(n))) + '</span>';
+  const CAM = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/></svg>';
+  const cam = (p) => p.member_id && !String(p.member_id).startsWith('promo:') ? '<button type="button" class="cam" data-photo="' + esc(p.member_id) + '" data-nm="' + esc(p.student) + '" aria-label="Take a photo of ' + esc(p.student) + '" title="' + (PH[p.member_id] ? 'New photo' : 'Take a photo') + '">' + CAM + '</button>' : '';
   const tags = (p) => (p.away ? '<span class="tag away">From ' + esc(p.away) + '</span>' : '') + (p.isNew ? '<span class="tag new">New</span>' : '') + (p.back ? '<span class="tag new">Back after ' + p.back + ' wks</span>' : '') +
     (p.overdue ? '<span class="tag bad" title="Overdue in EFC">Owes $' + esc(p.overdue) + '</span>' : '') + (p.promo ? '<span class="tag">' + esc(p.promo) + '</span>' : '');
   function pick() { const cls = R.classes || [], n = nowM(); if (cls.some((c) => c.id === SEL)) return;
@@ -151,8 +164,8 @@
       '<div class="find"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>' +
       '<input id="q" type="search" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Sign someone in: type a name"><div class="res" id="res" hidden></div></div>' +
       (W.length ? '<p class="sec">Booked, not here yet <small>' + W.length + '</small><span style="flex:1"></span><span style="font-size:13px;font-weight:600;color:var(--ink3)">Tap to sign in</span></p><div class="grid">' +
-        W.map((p) => '<button type="button" class="p wt' + (busy.has(p.member_id) ? ' busy' : '') + '" data-in="' + esc(p.member_id) + '" data-nm="' + esc(p.student) + '">' + av(p.member_id, p.student) + '<span class="i"><b>' + esc(p.student) + '</b><span class="tags">' + tags(p) + '</span></span><span class="sib">Sign in</span></button>').join('') + '</div>' : '') +
-      '<p class="sec">Checked in <small>' + c.people.length + '</small></p>' + (c.people.length ? '<div class="grid">' + c.people.slice().sort((a, b) => String(a.student).localeCompare(String(b.student))).map((p) => '<div class="p in">' + av(p.member_id, p.student) + '<span class="i"><b>' + esc(p.student) + '</b><small>' +
+        W.map((p) => '<div role="button" tabindex="0" class="p wt' + (busy.has(p.member_id) ? ' busy' : '') + '" data-in="' + esc(p.member_id) + '" data-nm="' + esc(p.student) + '"><span class="avw">' + av(p.member_id, p.student) + cam(p) + '</span><span class="i"><b>' + esc(p.student) + '</b><span class="tags">' + tags(p) + '</span></span><span class="sib">Sign in</span></div>').join('') + '</div>' : '') +
+      '<p class="sec">Checked in <small>' + c.people.length + '</small></p>' + (c.people.length ? '<div class="grid">' + c.people.slice().sort((a, b) => String(a.student).localeCompare(String(b.student))).map((p) => '<div class="p in"><span class="avw">' + av(p.member_id, p.student) + cam(p) + '</span><span class="i"><b>' + esc(p.student) + '</b><small>' +
         (p.efc && !p.signin ? 'Checked in in EFC' : new Date(p.at).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' }).replace(/\s/g, '').toLowerCase() + (p.staff ? ' · by staff' : '')) + '</small><span class="tags">' + tags(p) +
         (p.efcOk === false ? '<span class="tag bad" title="' + esc(p.efcResult || '') + '">EFC didn\u2019t take it</span>' : '') + '</span></span>' + (p.signin ? '<button type="button" class="x" data-out="' + esc(p.signin) + '" data-nm="' + esc(p.student) + '">Take out</button>' : '') + '</div>').join('') + '</div>'
         : '<div class="empty">No one checked in yet.</div>') +
@@ -161,6 +174,7 @@
   }
   document.addEventListener('click', async (e) => {
     const cl = e.target.closest('[data-cl]'); if (cl) { SEL = cl.dataset.cl; localStorage.setItem('amaClassSel', SEL); draw(); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+    const ph = e.target.closest('[data-photo]'); if (ph) { PHT.who = { id: ph.dataset.photo, name: ph.dataset.nm }; $('camIn').value = ''; $('camIn').click(); return; }
     const g = e.target.closest('[data-in]'); if (g) { signIn(g.dataset.in, g.dataset.nm); return; }
     const o = e.target.closest('[data-out]'); if (o) { if (!confirm('Take ' + o.dataset.nm + ' out of this class?')) return; o.disabled = true;
       try { const j = await call({ act: 'remove', signin: o.dataset.out }); if (j.note) alert(j.note); else if (!j.ok) toast(j.error || 'It was already taken out.'); else toast(o.dataset.nm + ' taken out.'); } catch (err) { toast(err.message || 'No internet just now.'); } load(); return; }
@@ -177,7 +191,7 @@
   }
   let sT = 0, sQ = '';
   document.addEventListener('input', (e) => { if (e.target.id === 'q') { clearTimeout(sT); sT = setTimeout(search, 220); } });
-  document.addEventListener('keydown', (e) => { if (e.target.id === 'q' && e.key === 'Enter') { const b = $('res') && $('res').querySelector('[data-in]'); if (b) b.click(); } if (e.key === 'Escape' && $('res')) $('res').hidden = true; });
+  document.addEventListener('keydown', (e) => { if (e.target.id === 'q' && e.key === 'Enter') { const b = $('res') && $('res').querySelector('[data-in]'); if (b) b.click(); } if (e.key === 'Escape' && $('res')) $('res').hidden = true; if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('.p.wt')) { e.preventDefault(); e.target.click(); } });
   async function search() {
     const q = ($('q') && $('q').value || '').trim(), box = $('res'); if (!box) return; if (q.length < 2) { box.hidden = true; return; } sQ = q;
     let j; try { j = await call({ act: 'search', q }); } catch (e) { return; } if (sQ !== q || !$('res')) return;
@@ -187,6 +201,25 @@
       (here.has(String(x.id)) ? '<span class="go al">In</span>' : '<span class="go">Sign in</span>') + '</button>').join('') : '<p>No one found for \u201c' + esc(q) + '\u201d.</p>';
     box.hidden = false;
   }
+
+  /* 19 Dec 2026 (Tate: "add an option to take a photo and make sure it's rotated the right way"): the iPad's camera (or a photo from it).
+     The picture is read with its camera orientation applied, cut to a square, then shown with a Rotate button before it is saved. */
+  const PHT = { who: null, img: null, rot: 0 };
+  async function phLoad(f) {
+    try { if (window.createImageBitmap) return await createImageBitmap(f, { imageOrientation: 'from-image' }); } catch (e) {}
+    return await new Promise((ok, no) => { const u = URL.createObjectURL(f), im = new Image(); im.onload = () => { ok(im); setTimeout(() => URL.revokeObjectURL(u), 1000); }; im.onerror = no; im.src = u; });
+  }
+  function phDraw() { const c = $('phC'), x = c.getContext('2d'), im = PHT.img, w = im.width, h = im.height, sz = Math.min(w, h);
+    x.save(); x.clearRect(0, 0, 400, 400); x.translate(200, 200); x.rotate(PHT.rot * Math.PI / 2); x.drawImage(im, (w - sz) / 2, (h - sz) / 2, sz, sz, -200, -200, 400, 400); x.restore(); }
+  $('camIn').onchange = async () => { const f = $('camIn').files[0]; if (!f || !PHT.who) return;
+    try { PHT.img = await phLoad(f); PHT.rot = 0; $('phT').textContent = PHT.who.name; phDraw(); $('phm').hidden = false; } catch (e) { toast('That photo didn\u2019t open. Try again.'); } };
+  $('phRot').onclick = () => { PHT.rot = (PHT.rot + 1) % 4; phDraw(); };
+  $('phAgain').onclick = () => { $('phm').hidden = true; $('camIn').value = ''; $('camIn').click(); };
+  $('phNo').onclick = () => { $('phm').hidden = true; PHT.img = null; };
+  $('phOk').onclick = async () => { const b = $('phOk'), who = PHT.who, img = $('phC').toDataURL('image/jpeg', 0.85); b.disabled = true;
+    try { const r = await call({ act: 'photo', member: who.id, img }); if (!r.ok) { toast(r.error || r.pinError || 'Photo not saved.'); b.disabled = false; return; }
+      PH[who.id] = img; $('phm').hidden = true; PHT.img = null; toast('Photo saved for ' + who.name + '.'); draw(); }
+    catch (e) { toast(e.message || 'No internet just now.'); } b.disabled = false; };
 
   if (device) mainView(); else signView();
 })();
