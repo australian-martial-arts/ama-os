@@ -174,6 +174,7 @@ export async function emailScan() {
   // Our own automatic emails (trial reminders, recommendation notices) are copies of what was already sent: archived after a day. Nothing is deleted.
   const old = await sql`select id from ama_os.email_threads where in_inbox and tag = 'system' and last_at < now() - interval '1 day' limit 40`;
   for (const x of old) { await g("/threads/" + s(x.id) + "/modify", { method: "POST", body: JSON.stringify({ removeLabelIds: ["INBOX"] }) }).catch(() => {}); await sql`update ama_os.email_threads set in_inbox = false where id = ${s(x.id)}`; }
+  const elsewhere = await repliedElsewhere(Date.now() + 25000).catch((e) => { console.log("email elsewhere " + String(e).slice(0, 120)); return null; });
   // Suggested replies and quick replies, written ahead for emails waiting for a reply (a few each run).
   let ahead = 0; const t0 = Date.now();
   const wait = await sql`select id, n, from_addr from ama_os.email_threads where in_inbox and status = 'open' and last_in and tag <> '' and not (tag = any(${NOT_WAITING})) order by last_at desc limit 12`;
@@ -181,7 +182,6 @@ export async function emailScan() {
     const has = await sql`select 1 from ama_os.cache where key = ${"em_sug_" + s(w.id) + "_" + Number(w.n)}`; if (has.length) continue;
     try { const fam = await familyByEmail(s(w.from_addr)).catch(() => null); await insight(s(w.id), fam);
       const { gmail } = await import("./gmail.ts"); await suggested({ name: "", first: "", role: "" }, s(w.id), () => gmail({ name: "{staff}", first: "", role: "" }, { op: "draft", id: w.id })); ahead++; } catch (e) { console.log("email ahead " + String(e).slice(0, 100)); } }
-  const elsewhere = await repliedElsewhere(Date.now() + 40000).catch((e) => { console.log("email elsewhere " + String(e).slice(0, 120)); return null; });
   let alerted = 0;
   const { notify } = await import("./push.ts");
   if (EMAIL_ALERT.on && EMAIL_ALERT.to.length) {
