@@ -183,7 +183,7 @@
     let r; try { r = await call({ act: 'music' }); } catch (e) { return LM.on; }
     if (!r || !r.ok || !(r.lists || []).length) { if (LM.on) { AU.pause(); LM.on = false; } return false; }
     const keep = LM.on && LM.L[LM.li] ? LM.L[LM.li].id : localStorage.getItem('amaDblMuL'), first = !LM.on;
-    LM.L = r.lists; LM.at = Date.now(); LM.on = true; MU.local = true;
+    LM.L = r.lists; LM.at = Date.now(); if (r.fk) LV.fk = r.fk; LM.on = true; MU.local = true;
     LM.li = Math.max(0, LM.L.findIndex((l) => l.id === keep));
     if (first) { LM.ti = Math.min(+(localStorage.getItem('amaDblMuI') || 0) || 0, LM.L[LM.li].tracks.length - 1); AU.volume = 1; }
     $('mu').hidden = false; document.body.classList.add('muon'); $('muWake').hidden = true; $('muVolW').hidden = true; // own songs: the tablet's own volume buttons set the loudness
@@ -216,7 +216,7 @@
         catch (e) { if (/QuotaExceeded/.test(String(e && e.name))) break; LC.have.add(t.id); setTimeout(() => LC.have.delete(t.id), 600000); await new Promise((ok) => setTimeout(ok, 5000)); } }
     } catch (e) {} finally { LC.run = 0; lcDraw(); } }
   function lcDraw() { const l = LM.L[LM.li]; if (!l || !('caches' in window)) { $('muSv').textContent = ''; return; } const n = l.tracks.length, h = l.tracks.filter((x) => LC.have.has(x.id)).length;
-    $('muSv').textContent = h >= n ? '· all ' + n + ' songs saved on this tablet' : '· saving songs on this tablet: ' + h + ' of ' + n; }
+    $('muSv').textContent = (LV.lvl != null ? '· tablet volume ' + LV.lvl + '%' + (lvQuiet() ? ' (too low to count as music on) ' : ' ') : '') + (h >= n ? '· all ' + n + ' songs saved on this tablet' : '· saving songs on this tablet: ' + h + ' of ' + n); }
   /* 19 Dec 2026 (Tate: "add a scrubber"): drag to move through the song. */
   const SKD = { drag: false }, mmss = (v) => { v = Math.max(0, Math.floor(v || 0)); return Math.floor(v / 60) + ':' + String(v % 60).padStart(2, '0'); };
   function skDraw() { $('muSk').hidden = !LM.on; const d = isFinite(AU.duration) ? AU.duration : 0; $('muDur').textContent = d ? mmss(d) : '0:00';
@@ -246,9 +246,23 @@
     return { cls: '', start: '', end: '' }; } // only while a class is on; changeover and before or after count as between classes
   function plMark() { if (PL.t0 && PL.t) { const sec = Math.round((Date.now() - PL.t0) / 1000); if (sec >= 3) PL.q.push(Object.assign({ at: new Date(PL.t0).toISOString(), seconds: Math.min(sec, 3600) }, PL.t)); PL.q = PL.q.slice(-200); localStorage.setItem('amaDblMuQ', JSON.stringify(PL.q)); }
     PL.t0 = 0; PL.t = null; }
-  function plStart() { plMark(); const t = lmT(); if (!t || AU.paused) return; PL.t0 = Date.now(); PL.t = Object.assign({ title: t.title, artist: t.artist, list: (LM.L[LM.li] || {}).name || '' }, plCls()); }
+  function plStart() { plMark(); const t = lmT(); if (!t || AU.paused || lvQuiet()) return; PL.t0 = Date.now(); PL.t = Object.assign({ title: t.title, artist: t.artist, list: (LM.L[LM.li] || {}).name || '' }, plCls()); }
   async function plSend() { if (PL.t0 && Date.now() - PL.t0 > 50000) plStart(); if (!PL.q.length || PL.busy) return; PL.busy = 1; const out = PL.q.slice(0, 30);
     try { const r = await call({ act: 'musiclog', school, plays: out }); if (r && r.ok) { PL.q = PL.q.slice(out.length); localStorage.setItem('amaDblMuQ', JSON.stringify(PL.q)); } } catch (e) {} PL.busy = 0; }
+  /* 19 Dec 2026 (Tate: "get the device's volume, under 10% doesn't count as the music is on"): FreeKiosk on the tablet says the media
+     volume (GET /api/volume, the same key as the check-in tablets) every 30 s; while it is under 10% the music isn't counted in the report.
+     Where the page isn't in FreeKiosk the volume can't be read, and playing counts as before. */
+  const LV = { fk: null, lvl: null, miss: 0, next: 0 };
+  const lvQuiet = () => LV.lvl != null && LV.lvl < 10;
+  async function lvRead() { if (!LM.on || !LV.fk || Date.now() < LV.next) return; const keys = [LV.fk.key, LV.fk.key2].filter(Boolean); if (!keys.length) keys.push('');
+    let got = null; for (const k of keys) { const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 3000);
+      try { const r = await fetch('http://127.0.0.1:' + (LV.fk.port || 8080) + '/api/volume', { mode: 'cors', headers: k ? { 'X-Api-Key': k } : {}, signal: ac.signal });
+        if (r.ok) { const j = await r.json(), d = (j && (j.data || j)) || {}, lv = Number(d.level ?? d.volume), mx = Number(d.maxLevel || 100); if (isFinite(lv)) { got = Math.round(lv * 100 / (mx || 100)); break; } } }
+      catch (e) {} finally { clearTimeout(tm); } }
+    if (got == null) { if (++LV.miss >= 3) { LV.lvl = null; LV.next = Date.now() + 600000; LV.miss = 0; } return; }
+    LV.miss = 0; const was = lvQuiet(); LV.lvl = got; lcDraw();
+    if (!was && lvQuiet()) plMark(); else if (was && !lvQuiet() && !AU.paused) plStart(); }
+  setInterval(lvRead, 30000); AU.addEventListener('play', () => setTimeout(lvRead, 1500));
   AU.addEventListener('playing', plStart); AU.addEventListener('pause', plMark); AU.addEventListener('emptied', plMark);
   setInterval(plSend, 60000); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { if (!AU.paused) plStart(); plSend(); } });
   $('muShuf').onclick = () => { localStorage.setItem('amaDblMuShuf', lmShuf() ? '0' : '1'); lmTg(); lmOrd(); lmDraw(); };

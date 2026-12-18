@@ -298,7 +298,7 @@ Deno.serve(async (req) => {
             values (${dev.id}, ${sch}, ${ymd}, ${t.toISOString()}, ${sec}, ${s(p.title).slice(0, 200)}, ${s(p.artist).slice(0, 200)}, ${s(p.list).slice(0, 100)}, ${s(p.cls).slice(0, 100)}, ${s(p.start).slice(0, 5)}, ${s(p.end).slice(0, 5)})`; }
         return json({ ok: true });
       }
-      if (act === "music") { const M = await import("../_shared/music.ts"); return json(await M.musPlay()); } // 18 Dec 2026: AMA's own songs
+      if (act === "music") { const M = await import("../_shared/music.ts"); return json({ ...(await M.musPlay()), fk: (await settingsOf(dev.school)).fk }); } // 18 Dec 2026: AMA's own songs
       if (act === "spotify" || act === "spdo") { const S = await import("../_shared/spotify.ts"); return json(act === "spotify" ? await S.spState(s(b.dev), !!b.lists) : await S.spDo(s(b.op), b)); }
       if (act === "dblpushkey") return json({ ok: true, key: await pushPublicKey() });
       if (act === "dblpush") return json(await saveDblSub(dev, SCHOOLS.find((x) => x === s(b.school)) ?? dev.school, (b.sub ?? {}) as { endpoint?: string; keys?: { p256dh?: string; auth?: string } }));
