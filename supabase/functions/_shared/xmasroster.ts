@@ -25,14 +25,14 @@ export async function xrEditors() {
   for (const r of ro) { const u = U.get(n(r.OperationalUnit)); if (u && /head/i.test(u.name) && n(r.Employee)) (heads.get(n(r.Employee)) ?? heads.set(n(r.Employee), new Set()).get(n(r.Employee))!).add(u.school); }
   const out: { name: string; why: string; on: boolean }[] = [];
   for (const p of m.people) { const f = first(p.name), isM = XR_MANAGERS.includes(f), h = heads.get(p.id), add = ov.add.includes(norm(p.name)), drop = ov.drop.includes(norm(p.name));
-    if (isM || h || add || drop) out.push({ name: p.name, why: isM ? "Manager" : h ? "Head instructor (" + [...h].join(", ") + ")" : add ? "Added by Mark" : "Taken off by Mark", on: !drop && (isM || !!h || add) }); }
+    if (isM || add || drop) out.push({ name: p.name, why: isM ? "Manager" : add ? "Added by Mark" : "Taken off by Mark", on: !drop && (isM || add) }); void h; }
   return out.sort((a, b) => (a.why === "Manager" ? 0 : 1) - (b.why === "Manager" ? 0 : 1) || a.name.localeCompare(b.name));
 }
 export async function xrCanEdit(me: { first: string; name: string }) {
   if (["mark", "tate"].includes(me.first)) return true;
   const ov = await editorsOver(); if (ov.drop.includes(norm(me.name))) return false;
   if (XR_MANAGERS.includes(me.first) || ov.add.includes(norm(me.name))) return true;
-  return (await xrEditors()).some((e) => e.on && (norm(e.name) === norm(me.name) || first(e.name) === me.first && e.why.startsWith("Head")));
+  return false; // 18 Dec 2026 (Mark: "only the managers can edit"): head instructors see it view only, like everyone else
 }
 export const XR_OPEN = false; // false: Mark and Tate only (preview). Mark: management + head instructors once approved.
 const ymd = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(d);
