@@ -87,5 +87,5 @@ export async function musPlay() {
   const all = L.flatMap((l) => l.tracks.map((t) => "p/" + l.id + "/" + t.key));
   const r = await fetch(SB + "/storage/v1/object/sign/" + BUCKET, { method: "POST", headers: H, body: JSON.stringify({ expiresIn: 43200, paths: all }) });
   const j = r.ok ? await r.json() as Row[] : [], url = new Map(j.map((x) => [s(x.path), x.signedURL ? SB + "/storage/v1" + s(x.signedURL) : ""]));
-  return { ok: true, lists: L.map((l) => ({ id: l.id, name: l.name, tracks: l.tracks.map((t) => ({ title: t.title, artist: t.artist, url: url.get("p/" + l.id + "/" + t.key) ?? "" })).filter((t) => t.url) })) };
+  return { ok: true, lists: L.map((l) => ({ id: l.id, name: l.name, tracks: l.tracks.map((t) => ({ id: l.id + "/" + t.key, size: t.size ?? 0, title: t.title, artist: t.artist, url: url.get("p/" + l.id + "/" + t.key) ?? "" })).filter((t) => t.url) })) };
 }

@@ -81,16 +81,17 @@
   .mu button.pp{background:var(--green);border-color:var(--green);color:#fff;min-width:52px;height:52px;font-size:18px} .mu button:disabled{opacity:.45}
   .mu .vol{display:flex;align-items:center;gap:6px;flex:none;color:var(--ink3);font-size:13px;font-weight:600} .mu input[type=range]{width:120px;accent-color:var(--green)}
   .mu select{max-width:200px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);border-radius:10px;padding:10px;font:600 14px Inter,sans-serif}
+  .mu .sk{flex-basis:100%;display:flex;align-items:center;gap:10px;font:600 13px Inter,sans-serif;color:var(--ink3)} .mu .sk[hidden]{display:none} .mu .sk input[type=range]{flex:1;width:auto;height:28px} .mu .sk small{font-weight:500;white-space:nowrap}
   .mu .msg{flex-basis:100%;color:var(--err);font-size:13px;margin:0} .mu .msg:empty{display:none}
   .mu label.dk{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--ink2);flex:none}
-  body.muon main{padding-bottom:170px}
+  body.muon main{padding-bottom:210px}
 </style>
 </head>
 <body>
 <header><div class="t"><b>Little Dragons double class</b><small id="sub">Who is staying, who is going home</small></div><select id="sch" hidden></select><button class="out inst" id="inst" hidden>Install</button><button class="out" id="out" hidden>Sign out</button></header>
 <div class="isheet" id="isheet" hidden><div class="ibox"><div class="ihd"><img src="/icons/icon-192.png" alt=""><div><b id="ittl">Install Double class</b><span>Opens straight to this page, one tap away.</span></div></div><div id="isteps"></div><div class="irow"><button type="button" id="ino">Not now</button><button type="button" class="go" id="igo">Install</button></div></div></div>
 <main id="main"></main>
-<div class="mu" id="mu" hidden><div class="in"><div class="art" id="muArt"></div><div class="tr"><b id="muT">Music</b><span id="muA">Spotify on this tablet</span></div><div class="ctl"><button type="button" id="muPrev" aria-label="Previous song">&#9198;</button><button type="button" class="pp" id="muPP" aria-label="Play">&#9654;</button><button type="button" id="muNext" aria-label="Next song">&#9197;</button><button type="button" class="tg" id="muShuf" hidden aria-pressed="true" title="Play the songs in a random order">&#8644; Shuffle</button><button type="button" class="tg" id="muLoop" hidden aria-pressed="true" title="Start the playlist again when it ends">&#8635; Loop</button></div><div class="vol"><span>Vol</span><input type="range" id="muVol" min="0" max="100" step="5" aria-label="Volume"></div><select id="muPl" aria-label="Playlist"><option value="">Playlist…</option></select><label class="dk"><input type="checkbox" id="muDuck"> Quieter at change-over</label><a class="wake" id="muWake" hidden href="intent://open#Intent;scheme=spotify;package=com.spotify.music;S.browser_fallback_url=https%3A%2F%2Fopen.spotify.com%2F;end">Start Spotify</a><p class="msg" id="muMsg"></p></div></div>
+<div class="mu" id="mu" hidden><div class="in"><div class="art" id="muArt"></div><div class="tr"><b id="muT">Music</b><span id="muA">Spotify on this tablet</span></div><div class="ctl"><button type="button" id="muPrev" aria-label="Previous song">&#9198;</button><button type="button" class="pp" id="muPP" aria-label="Play">&#9654;</button><button type="button" id="muNext" aria-label="Next song">&#9197;</button><button type="button" class="tg" id="muShuf" hidden aria-pressed="true" title="Play the songs in a random order">&#8644; Shuffle</button><button type="button" class="tg" id="muLoop" hidden aria-pressed="true" title="Start the playlist again when it ends">&#8635; Loop</button></div><div class="vol"><span>Vol</span><input type="range" id="muVol" min="0" max="100" step="5" aria-label="Volume"></div><select id="muPl" aria-label="Playlist"><option value="">Playlist…</option></select><label class="dk"><input type="checkbox" id="muDuck"> Quieter at change-over</label><a class="wake" id="muWake" hidden href="intent://open#Intent;scheme=spotify;package=com.spotify.music;S.browser_fallback_url=https%3A%2F%2Fopen.spotify.com%2F;end">Start Spotify</a><div class="sk" id="muSk" hidden><span id="muCur">0:00</span><input type="range" id="muSeek" min="0" max="1000" step="1" value="0" aria-label="Where in the song"><span id="muDur">0:00</span><small id="muSv"></small></div><p class="msg" id="muMsg"></p></div></div>
 <script>
 'use strict';
 (() => {
@@ -191,9 +192,40 @@
     if (first || LM.ord.length !== LM.L[LM.li].tracks.length) lmOrd(); if (first) lmSet(false); lmDraw(); return true;
   }
   const lmT = () => (LM.L[LM.li] || { tracks: [] }).tracks[LM.ti];
-  function lmSet(play) { const t = lmT(); if (!t) return; const pos = AU.src === t.url ? AU.currentTime : 0; AU.src = t.url; if (pos) AU.currentTime = pos;
+  /* 19 Dec 2026 (Tate: "it takes forever for the music to load"): each song is saved on the tablet the first time (one at a time, in the
+     background, the next songs first), so after that it starts straight away and doesn't need the internet. Songs no longer on a list are cleared. */
+  const LC = { k: 'ama-music-v1', cur: '', obj: '', run: 0, have: new Set() };
+  const lcOpen = () => ('caches' in window ? caches.open(LC.k).catch(() => null) : Promise.resolve(null));
+  async function lmSrc(t) { if (t.id) try { const c = await lcOpen(), m = c && await c.match('/__music/' + t.id);
+      if (m) { const b = await m.blob(); if (b.size > 1000) { LC.have.add(t.id); return URL.createObjectURL(b); } } } catch (e) {}
+    return t.url; }
+  async function lmSet(play) { const t = lmT(); if (!t) return; const k = t.id || t.url, same = LC.cur === k && AU.getAttribute('src');
     localStorage.setItem('amaDblMuL', LM.L[LM.li].id); localStorage.setItem('amaDblMuI', String(LM.ti));
-    if (play) AU.play().catch(() => { $('muMsg').textContent = 'Tap play to start the music.'; }); lmDraw(); }
+    if (!same) { LC.cur = k; const src = await lmSrc(t); if (LC.cur !== k) return; const old = LC.obj; LC.obj = src.startsWith('blob:') ? src : '';
+      AU.src = src; if (old) setTimeout(() => URL.revokeObjectURL(old), 2000); skDraw(); }
+    if (play) AU.play().catch(() => { $('muMsg').textContent = 'Tap play to start the music.'; }); lmDraw(); setTimeout(lcFill, 8000); }
+  async function lcFill() { if (LC.run || !LM.on) return; LC.run = 1; try { const c = await lcOpen(); if (!c) return;
+      const keys = new Set((await c.keys()).map((r) => new URL(r.url).pathname.replace('/__music/', ''))); LC.have = new Set([...keys]);
+      const all = new Set(LM.L.flatMap((l) => l.tracks.map((x) => x.id))); for (const k of keys) if (!all.has(k)) { await c.delete('/__music/' + k); LC.have.delete(k); }
+      try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
+      for (let guard = 0; guard < 400 && LM.on; guard++) { const l = LM.L[LM.li]; if (!l) break; lcDraw(); const n = l.tracks.length, ord = LM.ord.length === n ? LM.ord : [...Array(n).keys()];
+        let t = null; for (let j = 0; j < n && !t; j++) { const x = l.tracks[ord[(LM.pi + j) % n]]; if (x && x.id && !LC.have.has(x.id)) t = x; }
+        if (!t) break;
+        try { const r = await fetch(t.url); if (!r.ok) throw new Error(String(r.status)); const b = await r.blob(); if (b.size < 1000) throw new Error('small');
+          await c.put('/__music/' + t.id, new Response(b, { headers: { 'content-type': b.type || 'audio/mpeg' } })); LC.have.add(t.id); }
+        catch (e) { if (/QuotaExceeded/.test(String(e && e.name))) break; LC.have.add(t.id); setTimeout(() => LC.have.delete(t.id), 600000); await new Promise((ok) => setTimeout(ok, 5000)); } }
+    } catch (e) {} finally { LC.run = 0; lcDraw(); } }
+  function lcDraw() { const l = LM.L[LM.li]; if (!l || !('caches' in window)) { $('muSv').textContent = ''; return; } const n = l.tracks.length, h = l.tracks.filter((x) => LC.have.has(x.id)).length;
+    $('muSv').textContent = h >= n ? '· all ' + n + ' songs saved on this tablet' : '· saving songs on this tablet: ' + h + ' of ' + n; }
+  /* 19 Dec 2026 (Tate: "add a scrubber"): drag to move through the song. */
+  const SKD = { drag: false }, mmss = (v) => { v = Math.max(0, Math.floor(v || 0)); return Math.floor(v / 60) + ':' + String(v % 60).padStart(2, '0'); };
+  function skDraw() { $('muSk').hidden = !LM.on; const d = isFinite(AU.duration) ? AU.duration : 0; $('muDur').textContent = d ? mmss(d) : '0:00';
+    if (!SKD.drag) { $('muCur').textContent = mmss(AU.currentTime); $('muSeek').value = d ? Math.round(AU.currentTime / d * 1000) : 0; } $('muSeek').disabled = !d; }
+  AU.addEventListener('timeupdate', skDraw); AU.addEventListener('loadedmetadata', skDraw); AU.addEventListener('durationchange', skDraw);
+  $('muSeek').oninput = () => { SKD.drag = true; const d = isFinite(AU.duration) ? AU.duration : 0; $('muCur').textContent = mmss(+$('muSeek').value / 1000 * d); };
+  $('muSeek').onchange = () => { const d = isFinite(AU.duration) ? AU.duration : 0; if (d) AU.currentTime = +$('muSeek').value / 1000 * d; SKD.drag = false; skDraw(); };
+  AU.addEventListener('waiting', () => { if (LM.on) $('muMsg').textContent = 'Loading the song…'; });
+  AU.addEventListener('playing', () => { if (/^Loading the song|^Tap play|^That song/.test($('muMsg').textContent)) $('muMsg').textContent = ''; });
   function lmDraw() { const t = lmT(), n = (LM.L[LM.li] || { tracks: [] }).tracks.length;
     $('muT').textContent = t ? t.title : 'No songs'; $('muA').textContent = t ? (t.artist ? t.artist + ' · ' : '') + 'song ' + (LM.pi + 1) + ' of ' + n : '';
     $('muArt').style.backgroundImage = ''; $('muArt').textContent = '\u266B';
@@ -204,7 +236,7 @@
     if (pi >= n) { if (auto && !lmLoop()) { go = false; $('muMsg').textContent = 'End of the playlist. Press play to start it again.'; }
       if (lmShuf()) { lmOrd(LM.ti); pi = 0; } else pi = 0; }
     if (pi < 0) pi = n - 1;
-    LM.pi = pi; LM.ti = LM.ord[pi]; AU.src = ''; lmSet(go); }
+    LM.pi = pi; LM.ti = LM.ord[pi]; lmSet(go); }
   AU.addEventListener('ended', () => lmMove(1, true));
   /* 19 Dec 2026 (Tate: "a report on how much music they use each class"): each stretch of a song that plays is noted with the class on at the time,
      and sent every minute (and when the page is hidden). AMA OS shows the totals: Classes > Check-in tablets, Music played. */
