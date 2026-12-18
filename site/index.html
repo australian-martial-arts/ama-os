@@ -2345,7 +2345,10 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
       var D = (j.devices || []).slice().sort(function (a, b) { return new Date(b.last_seen || 0) - new Date(a.last_seen || 0); }), R = j.recent || [], L = j.leads || [], lo = L.filter(function (l) { return !l.done_at; });
       var live = function (d) { return d.last_seen && Date.now() - new Date(d.last_seen).getTime() < 5 * 60000; }, nLive = D.filter(live).length;
       var nIn = 0, nBad = 0; S.forEach(function (x) { nIn += +((cnt[x] || {}).n || 0); nBad += +((cnt[x] || {}).efc_failed || 0); });
-      if (CKA.qr) CKA.tab = 'home'; var T = CKA.tab || 'home';
+      /* 19 Dec 2026 (Tate: "its crowded and info is everywhere"): one job per tab: Overview is just the schools; Connect a tablet, Music and
+         Classes get their own tabs. Mark and Tate first; everyone else keeps the current layout until Mark OKs it. */
+      var CKN = ME.first === 'mark' || ME.first === 'tate';
+      if (CKA.qr) CKA.tab = CKN ? 'conn' : 'home'; var T = CKA.tab || 'home';
       // 13 Dec 2026 (Tate): number boxes: icon, the number, what it means, a detail line; tap one to open its tab
       var ic = function (d) { return '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + d + '</svg>'; };
       var bySch = function (f) { return S.map(function (x) { var n = f(x); return n ? x + ' ' + n : ''; }).filter(Boolean).join(' \u00b7 '); };
@@ -2357,8 +2360,11 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
         tile(nIn ? '' : 'calm', 'ins', ic('<path d="M20 6 9 17l-5-5"/>'), nIn, 'Sign-ins today', bySch(function (x) { return +((cnt[x] || {}).n || 0); }) || 'None yet today') +
         tile(nBad ? 'bad' : 'calm', 'ins', ic(nBad ? '<path d="M12 8v5"/><path d="M12 16.5v.01"/><path d="M10.3 3.9 2.5 17.5A2 2 0 0 0 4.2 20.5h15.6a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/>' : '<circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/>'), nBad, 'EFC didn\u2019t take', nBad ? 'Book these in EFC by hand' : 'All good') +
         tile(lo.length ? 'warn' : 'calm', 'new', ic('<path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.5c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/>'), lo.length, 'New families to call', lo.length ? lo.slice(0, 3).map(function (l) { return l.child; }).join(', ') + (lo.length > 3 ? ' and ' + (lo.length - 3) + ' more' : '') : 'All called') + '</div>';
-      var TABS = [['home', 'Overview'], ['tabs', 'Tablets', D.length], ['ins', 'Sign-ins', R.length], ['new', 'New here', lo.length], ['set', 'Settings']];
+      var TABS = CKN ? [['home', 'Overview'], ['tabs', 'Tablets', D.length], ['ins', 'Sign-ins', R.length], ['new', 'New here', lo.length], ['conn', 'Connect a tablet'], ['music', 'Music'], ['set', 'Rules'], ['cls', 'Classes']]
+        : [['home', 'Overview'], ['tabs', 'Tablets', D.length], ['ins', 'Sign-ins', R.length], ['new', 'New here', lo.length], ['set', 'Settings']];
+      if (!TABS.some(function (t) { return t[0] === T; })) T = CKA.tab = 'home';
       h += '<div class="cka-tabs" role="tablist">' + TABS.map(function (t) { return '<button type="button" role="tab" data-cktab="' + t[0] + '" class="' + (T === t[0] ? 'on' : '') + '">' + t[1] + (t[2] ? '<i>' + t[2] + '</i>' : '') + '</button>'; }).join('') + '</div>';
+      if (CKN) h += '<p class="msg" id="ckMsg" style="margin:0 0 10px"></p>'; // messages under the tabs, where you're looking
       var pane = function (k, inner) { return '<div class="cka-pane' + (T === k ? ' on' : '') + '" data-ckpane="' + k + '">' + inner + '</div>'; };
       var opts = S.map(function (x) { return '<option>' + esc(x) + '</option>'; }).join('');
 
@@ -2367,20 +2373,24 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
       if (CKA.qr) home += '<div class="box cka-qr"><div class="cka-h"><b>Connect the tablet you scanned</b></div><p class="tsum" style="margin:0 0 8px">Choose where it is, then tap Connect. The tablet signs itself in within a few seconds.</p>' +
         '<div class="bkf"><label>School</label><select id="ckQrSchool">' + opts + '</select><label>Tablet name (optional)</label><input id="ckQrName" maxlength="40" placeholder="e.g. Front desk"></div>' +
         '<div class="chips"><button type="button" class="chip cka-go" id="ckQrGo">Connect</button><button type="button" class="chip" id="ckQrNo">Cancel</button></div><p class="tsum" id="ckQrMsg" style="margin:4px 0 0"></p></div>';
-      home += '<div class="box"><div class="cka-h"><b>Connect a tablet</b></div><div class="cka-two">' +
+      var conn = '';
+      conn += '<div class="box"><div class="cka-h"><b>Connect a tablet</b></div><div class="cka-two">' +
         '<div class="cka-way"><span class="cka-n">1</span><div><b>Scan the QR</b><p class="tsum">On the tablet open <a href="/checkin/" target="_blank" rel="noopener">' + esc(location.host) + '/checkin</a>. Scan the QR on its screen with your phone and pick the school.</p></div></div>' +
         '<div class="cka-way"><span class="cka-n">2</span><div><b>Or make a code</b><p class="tsum">Type it on the tablet within 10 minutes. It works once.</p>' +
         '<div class="bkf"><label>School</label><select id="ckSchool">' + opts + '</select><label>Tablet name (optional)</label><input id="ckName" maxlength="40" placeholder="e.g. Front desk"></div>' +
         '<div class="chips"><button type="button" class="chip cka-go" id="ckCode">Make a code</button></div>' +
         (CKA.code ? '<div class="cka-code">' + esc(CKA.code.code) + '</div><p class="tsum" style="margin:0">For ' + esc(CKA.code.school) + '.</p>' : '') + '</div></div></div></div>';
+      if (CKN) { if (home) { conn = home + conn; home = ''; } } else { home += conn; conn = ''; }
       home += '<h3 class="sec">Schools</h3><div class="cka-grid">' + S.map(function (x) { var st = set[x] || {}, c = cnt[x] || {}, nd = D.filter(function (d) { return d.school === x; }), nl = nd.filter(live).length;
         return '<div class="box cka-sch"><div class="cka-h"><b>' + esc(x) + '</b><span class="cka-tag ' + (st.efc_on ? 'ok' : 'prac') + '">' + (st.efc_on ? 'Booking into EFC' : 'Practice mode') + '</span></div>' +
           '<div class="cka-nums"><span><b>' + (c.n || 0) + '</b> sign-in' + (c.n == 1 ? '' : 's') + ' today</span><span><b>' + nl + '</b> of ' + nd.length + ' tablet' + (nd.length === 1 ? '' : 's') + ' online</span>' + (c.efc_failed ? '<span class="bad"><b>' + c.efc_failed + '</b> EFC didn’t take</span>' : '') + '</div>' +
           (j.canEfc ? '<div class="chips"><button type="button" class="chip" data-ckefc="' + esc(x) + '" data-on="' + (st.efc_on ? '' : '1') + '"' + (!st.efc_on && !(j.writable || {})[x] ? ' disabled title="AMA OS can’t write to EFC for this school yet"' : '') + '>' + (st.efc_on ? 'Back to practice mode' : 'Book into EFC') + '</button></div>' : '') + '</div>'; }).join('') + '</div>' +
         '<p class="tsum" style="margin-top:10px">Practice mode: sign-ins are kept in AMA OS only and nothing goes to EFC. Booking into EFC is switched on school by school after Mark’s OK.</p>';
-      if (ME.first === 'mark' || ME.first === 'tate') home = '<div class="box" id="ckSpBox"><div class="cka-h"><b>Double class music (Spotify)</b></div><p class="tsum" id="ckSpMsg" style="margin:0 0 8px">Checking Spotify\u2026</p><div class="chips"><button type="button" class="chip cka-go" id="ckSpGo">Connect Spotify</button></div></div>' + home;
-      if (ME.first === 'mark' || ME.first === 'tate') home = '<div class="box" id="ckMuBox"><div class="cka-h"><b>Double class music (AMA\u2019s own songs)</b></div><p class="tsum" id="ckMuMsg" style="margin:0 0 8px">Loading\u2026</p><div id="ckMuIn"></div></div>' + home;
-      h += pane('home', home);
+      var musH = '';
+      if (ME.first === 'mark' || ME.first === 'tate') { if (CKN) musH = '<div class="box" id="ckMuBox"><div class="cka-h"><b>Double class music (AMA\u2019s own songs)</b></div><p class="tsum" id="ckMuMsg" style="margin:0 0 8px">Loading\u2026</p><div id="ckMuIn"></div></div>' + '<details class="box" style="padding:0"><summary class="tsum" style="cursor:pointer;padding:14px 16px;font-weight:700">Spotify (the old way, used only when no songs are uploaded)</summary>' + '<div class="box" id="ckSpBox" style="margin:0;border:0"><div class="cka-h"><b>Double class music (Spotify)</b></div><p class="tsum" id="ckSpMsg" style="margin:0 0 8px">Checking Spotify\u2026</p><div class="chips"><button type="button" class="chip cka-go" id="ckSpGo">Connect Spotify</button></div></div>' + '</details>';
+        else home = '<div class="box" id="ckMuBox"><div class="cka-h"><b>Double class music (AMA\u2019s own songs)</b></div><p class="tsum" id="ckMuMsg" style="margin:0 0 8px">Loading\u2026</p><div id="ckMuIn"></div></div>' + '<div class="box" id="ckSpBox"><div class="cka-h"><b>Double class music (Spotify)</b></div><p class="tsum" id="ckSpMsg" style="margin:0 0 8px">Checking Spotify\u2026</p><div class="chips"><button type="button" class="chip cka-go" id="ckSpGo">Connect Spotify</button></div></div>' + home; }
+      if (CKN) h += pane('home', home) + pane('conn', conn) + pane('music', musH);
+      else h += pane('home', home);
 
       // ---- Tablets
       var tabIc = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="4" y="2.5" width="16" height="19" rx="2.5"/><path d="M11 18h2"/></svg>',
@@ -2424,6 +2434,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
         sw('ldPush', 'Little Dragons double class alert', '5 minutes before the first class ends, an AMA OS push to the staff clocked in at that school and the Little Dragons teachers rostered there (tagged Little Dragons in Replacements). They need AMA OS notifications on on their phone. It reads: <b>Little Dragons double: 4:30pm class ends in 5 min</b> / Staying for 5:00pm (3): Ava, Leo, Ting. Going home (2): Mia, Noah. App notification only: no text or email.') +
         '<div class="chips" style="margin-top:12px"><button type="button" class="chip cka-go" id="ckRules">Save rules</button></div></div>';
       var CN = CKA.cn, KL = { '': 'Automatic', open: 'Students check in', booking: 'Booking required (staff check in)', hidden: 'Not on the tablets' };
+      var stCut = st.length;
       st += '<div class="box"><div class="cka-h"><b>Classes</b></div><p class="tsum">How each EFC class is checked in at the tablets. Automatic: a class with “grading” in its name says “Booking required”, the rest are open. Staff in staff mode can check anyone in to any class.</p>' +
         (!CN ? '<div class="chips"><button type="button" class="chip" id="ckCn">Show the classes (next 2 weeks, from EFC)</button></div>' : CN.loading ? '<p class="tsum">Loading from EFC…</p>' : !CN.ok ? '<p class="msg err">' + esc(CN.error || 'EFC didn’t answer.') + '</p>' :
           (CN.failed ? '<p class="tsum">EFC didn’t answer for ' + CN.failed + ' school' + (CN.failed === 1 ? '' : 's') + ', so some classes may be missing.</p>' : '') + '<div class="cka-list">' +
@@ -2431,8 +2442,8 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
             return '<div class="cka-row"><span class="n"><b>' + esc(c.name) + '</b><small>' + esc(c.schools.join(', ')) + (v ? '' : ' · now: ' + (c.auto === 'booking' ? 'booking required' : 'students check in')) + '</small></span>' +
               '<select data-ckcls="' + esc(c.key) + '">' + ['', 'open', 'booking', 'hidden'].map(function (k) { return '<option value="' + k + '"' + (k === v ? ' selected' : '') + '>' + KL[k] + '</option>'; }).join('') + '</select></div>'; }).join('') +
           '</div><div class="chips"><button type="button" class="chip cka-go" id="ckClsSave">Save classes</button><button type="button" class="chip" id="ckCnRe">Reload from EFC</button></div>') + '</div>';
-      h += pane('set', st);
-      h += '<p class="msg" id="ckMsg"></p>';
+      h += CKN ? pane('set', st.slice(0, stCut)) + pane('cls', st.slice(stCut)) : pane('set', st);
+      if (!CKN) h += '<p class="msg" id="ckMsg"></p>';
       el.innerHTML = h;
       Array.prototype.forEach.call(el.querySelectorAll('[data-cktab]'), function (b) { b.onclick = function () { CKA.tab = b.dataset.cktab;
         Array.prototype.forEach.call(el.querySelectorAll('.cka-tabs [data-cktab]'), function (x) { x.classList.toggle('on', x.dataset.cktab === CKA.tab); });
