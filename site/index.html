@@ -5528,7 +5528,18 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
     // quick actions: [label, screen, what to press there, words that also find it]
     var QS_ACTS = [['New hold request', 'holds', 'hfOpen', 'pause freeze'], ['New cancellation request', 'cancels', 'cxfOpen', 'cancel leave quit'], ['Book a trial', 'book', '', 'trial lead'],
       ['New email', 'email', 'em:new', 'mail compose'], ['Texts and calls', 'texts', '', 'sms messages calls'], ['Report an incident', 'incidents', '', 'injury accident'], ['My Day', 'myday', '', 'tasks today'],
-      ['Approvals', 'appr', '', 'approve requests']];
+      ['Approvals', 'appr', '', 'approve requests'], ['New enrolment form', 'family', 'join:pick', 'enrol enroll join joining sign up membership']];
+    /* 18 Dec 2026 (Tate: "a way to start a new enrolment form"): the family's AMA OS joining form, opened in a new tab and the link copied to
+       text them. Needs the family in GHL (found by mobile): AMA OS doesn't create GHL contacts, as that can start GHL's own texts. */
+    function joinStart(f) { var mob = String((f && f.mobile) || '').replace(/\D/g, ''), w = window.open('about:blank', '_blank');
+      if (mob.length < 9) { if (w) w.close(); toast('No mobile for ' + ((f && f.title) || 'this family') + ', so their GHL contact can\u2019t be found.', null, 6000); return; }
+      if (w) w.document.write('<p style="font:16px system-ui;padding:24px">Opening the joining form\u2026</p>');
+      hubAct({ kind: 'ghlcid', phone: mob }).then(function (j) {
+        if (!j || !j.ok || !j.cid) { if (w) w.close(); toast(((f && f.title) || 'This family') + ' isn\u2019t in GHL yet. Book a trial or add them in GHL first, then start the form.', null, 8000); return; }
+        var url = location.origin + '/join/?c=' + encodeURIComponent(j.cid); if (w) w.location.href = url; else window.open(url, '_blank');
+        var who = (f && f.title) || 'the family', said = function (ok) { toast('Joining form opened for ' + who + '.' + (ok ? ' Link copied, so you can text it to them.' : ''), null, 6000); };
+        try { navigator.clipboard.writeText(url).then(function () { said(true); }, function () { said(false); }); } catch (e) { said(false); } },
+        function () { if (w) w.close(); toast('Could not reach AMA OS. Please try again.', null, 5000); }); }
     function qsRecent() { try { return JSON.parse(localStorage.getItem('amaosQsRecent') || '[]'); } catch (e) { return []; } }
     function qsRemember(r) { var l = qsRecent().filter(function (x) { return !(x.k === r.k && x.id === r.id); }); l.unshift(r); try { localStorage.setItem('amaosQsRecent', JSON.stringify(l.slice(0, 6))); } catch (e) {} }
     function qsCss() { if ($('qsCss')) return; var st = document.createElement('style'); st.id = 'qsCss'; st.textContent =
@@ -5564,9 +5575,15 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
       A('New hold request', 'the form filled in for them', function () { form('holds', 'hfBox', holdForm, { hfFirst: nm[0] || '', hfLast: nm.slice(1).join(' '), hfMobile: f.mobile || '', hfEmail: f.email || '', hfKids: kids, hfLoc: f.school || '' }); }, roleSees('holds'));
       A('New cancellation request', 'the form filled in for them', function () { form('cancels', 'cxfBox', cxForm, { cxFirst: nm[0] || '', cxLast: nm.slice(1).join(' '), cxMobile: f.mobile || '', cxEmail: f.email || '', cxKids: kids, cxLoc: f.school || '' }); }, roleSees('cancels'));
       A('Book a trial', 'for a brother or sister, with their details in', function () { if (window.AMAOS_BOOKFOR) window.AMAOS_BOOKFOR({ first: f.title || '', phone: f.mobile || '', email: f.email || '', loc: f.school || '' }); else navOpen('book'); }, roleSees('book'));
+      A('New enrolment form', 'their joining form in a new tab, link copied to text them', function () { joinStart(f); }, !!f.mobile);
       A('Copy their mobile', f.mobile || '', function () { try { navigator.clipboard.writeText(String(f.mobile || '').replace(/\s/g, '')); toast('Copied ' + f.mobile); } catch (e) {} }, !!f.mobile);
       var ws = qsWords(); return ws.length ? out.filter(function (x) { var h = (x.t + ' ' + x.s).toLowerCase(); return ws.every(function (w) { return h.indexOf(w) > -1; }); }) : out; }
     function qsItems() { var q = QS.q.trim(), out = [], ql = q.toLowerCase(); if (QS.famSel) return qsFamActs(QS.famSel);
+      if (QS.pick) { if (ql.length < 3) return [{ grp: 'New enrolment form', t: 'Type the family\u2019s name or mobile', s: 'Then press Enter on the family', ic: '+', wait: true }];
+        if (QS.famQ !== ql) out.push({ grp: 'Which family?', t: 'Searching families\u2026', ic: '\u2026', wait: true });
+        QS.fam.slice(0, 8).forEach(function (f) { out.push({ grp: 'Which family?', t: f.title, s: famSub(f), ic: ini(f.title || '?') || '?', fam: f.key, f: f }); });
+        if (QS.famQ === ql && !QS.fam.length) out.push({ grp: 'Which family?', t: 'No family for \u201c' + q + '\u201d', s: 'Book a trial or add them in GHL first', ic: '?', wait: true });
+        return out; }
       var acts = QS_ACTS.filter(function (a) { return roleSees(a[1]); });
       var act = function (a) { return { grp: 'Quick actions', t: a[0], ic: '+', act: a }; }, scr = function (x) { return { grp: 'Go to', t: x.l, s: x.g, ic: ini(x.l), nav: x.id, n: x.n }; };
       if (!q) { var rec = qsRecent().filter(function (r) { return r.k === 'fam' || (I[r.id] && roleSees(r.id)); });
@@ -5584,7 +5601,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
         if (roleSees('email')) out.push({ grp: 'Search inside', t: 'Email with \u201c' + q + '\u201d', ic: '@', find: 'email' }); }
       return out; }
     function qsDraw() { var m = $('qs'); if (!m) return; QS.items = qsItems(); var sel = QS.items.filter(function (x) { return !x.wait; }); QS.i = Math.max(0, Math.min(QS.i, sel.length - 1));
-      var inp0 = $('qsIn'); if (inp0) inp0.placeholder = QS.famSel ? 'What to do for ' + (QS.famSel.title || 'this family') + '\u2026 (\u2190 back)' : 'Search families, screens, texts and email\u2026';
+      var inp0 = $('qsIn'); if (inp0) inp0.placeholder = QS.pick ? 'New enrolment form: which family? (name or mobile)' : QS.famSel ? 'What to do for ' + (QS.famSel.title || 'this family') + '\u2026 (\u2190 back)' : 'Search families, screens, texts and email\u2026';
       var g = '', k = -1; m.querySelector('.res').innerHTML = (QS.famSel ? '<button type="button" class="r" data-qback><span class="ic">\u2190</span><span class="g"><div>Back to the search</div></span></button>' : '') + QS.items.map(function (x) { var on = !x.wait && ++k === QS.i;
         return (x.grp !== g ? '<div class="grp">' + esc(g = x.grp) + '</div>' : '') + '<button type="button" class="r' + (on ? ' on' : '') + '"' + (x.wait ? ' disabled' : ' data-qi="' + k + '"') + '><span class="ic">' + esc(x.ic) + '</span><span class="g"><div>' + qsHl(x.t) + '</div>' + (x.s ? '<div class="s">' + qsHl(x.s) + '</div>' : '') + '</span>' +
           (x.n ? '<span class="n">' + x.n + '</span>' : '') + (x.fam ? '<span class="fa" data-qfa="' + k + '" title="What to do with this family (right arrow)">\u2192</span>' : x.wait ? '' : '<span class="go">Enter \u21b5</span>') + '</button>'; }).join('') ||
@@ -5610,14 +5627,18 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
         else if (e.key === 'ArrowRight' && !QS.famSel && inp.selectionStart === inp.value.length) { var cur = QS.items.filter(function (x) { return !x.wait; })[QS.i]; if (cur && cur.fam) { e.preventDefault(); qsFamMode(QS.i); } }
         else if ((e.key === 'ArrowLeft' && QS.famSel && inp.selectionStart === 0) || (e.key === 'Backspace' && QS.famSel && !inp.value)) { e.preventDefault(); qsFamMode(null); }
         else if (e.key === 'Escape' && QS.famSel) { e.preventDefault(); qsFamMode(null); }
+        else if (e.key === 'Escape' && QS.pick && !inp.value) { e.preventDefault(); QS.pick = ''; qsDraw(); }
         else if (e.key === 'Escape') { e.preventDefault(); if (inp.value) { inp.value = ''; QS.q = ''; QS.i = 0; qsFam(); qsDraw(); } else qsClose(); } });
       qsDraw(); }
-    function qsClose() { var m = $('qs'); if (m) m.remove(); QS.famSel = null; }
+    function qsClose() { var m = $('qs'); if (m) m.remove(); QS.famSel = null; QS.pick = ''; }
     function qsFamMode(i) { var inp = $('qsIn');
       if (i == null) { QS.famSel = null; if (inp) inp.value = QS.saveQ || ''; QS.q = QS.saveQ || ''; QS.i = QS.saveI || 0; }
       else { var x = QS.items.filter(function (y) { return !y.wait; })[i]; if (!x || !x.fam) return; QS.famSel = x.f || { key: x.fam, title: x.t }; QS.saveQ = QS.q; QS.saveI = i; QS.q = ''; QS.i = 0; if (inp) inp.value = ''; }
       if (inp) inp.focus(); qsDraw(); }
-    function qsRun(i) { var x = QS.items.filter(function (y) { return !y.wait; })[i]; if (!x) return; var fs = QS.famSel; qsClose(); document.body.classList.remove('menu');
+    function qsRun(i) { var x = QS.items.filter(function (y) { return !y.wait; })[i]; if (!x) return; var fs = QS.famSel, pk = QS.pick;
+      if (x.act && x.act[2] === 'join:pick') { QS.pick = 'join'; QS.famSel = null; QS.q = ''; QS.i = 0; QS.fam = []; QS.famQ = ''; var ji = $('qsIn'); if (ji) { ji.value = ''; ji.focus(); } qsDraw(); return; }
+      qsClose(); document.body.classList.remove('menu');
+      if (pk === 'join' && x.f) { qsRemember({ k: 'fam', id: String(x.fam), t: x.t, f: { key: x.f.key, title: x.f.title, mobile: x.f.mobile, email: x.f.email, kids: x.f.kids, school: x.f.school }, s: x.s }); joinStart(x.f); return; }
       if (x.run) { if (fs) qsRemember({ k: 'fam', id: String(fs.key), t: fs.title, f: fs, s: [fs.kids && fs.kids.length ? fs.kids.slice(0, 3).join(', ') : '', fs.school].filter(Boolean).join(' \u00b7 ') }); x.run(); return; }
       if (x.fam) { qsRemember({ k: 'fam', id: String(x.fam), t: x.t, f: x.f ? { key: x.f.key, title: x.f.title, mobile: x.f.mobile, email: x.f.email, kids: x.f.kids, school: x.f.school } : null, s: x.f ? [x.f.kids && x.f.kids.length ? x.f.kids.slice(0, 3).join(', ') : '', x.f.school].filter(Boolean).join(' \u00b7 ') : x.s }); if (x.f && x.f.key) { FAM.items = QS.fam.slice(); FAM.q = QS.q.trim(); } famPick(String(x.fam)); return; }
       if (x.all) { $('findQ').value = x.all; FAM.items = QS.fam.slice(); FAM.q = x.all; go('find'); famResults(); return; }
