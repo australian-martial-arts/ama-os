@@ -489,6 +489,7 @@ async function refresh(what: string, school: string) {
     const W = await import("../_shared/wave3.ts");
     return { ok: true, log: await W.w3Check((b: Record<string, unknown>) => hubCall(String(mk.name), String(mk.mobile), b), { name: String(mk.name), first: "mark", hubRole: String(mk.hub_role) }, what.split(":")[1] || undefined, what.split(":")[2] === "dev") };
   }
+  if (what === "campinc") { const r = await (await import("../_shared/wave1.ts")).tab("Camp checkouts", "Booking ID").catch(() => [] as Record<string, unknown>[]); return { ok: true, rows: r.length, open: r.filter((x) => /^checkout/i.test(String(x["Status"] ?? ""))).length, withLink: r.filter((x) => String(x["Link"] ?? "")).length }; } // 18 Dec 2026: counts only
   if (what === "milestones") return await (await import("../_shared/milestones.ts")).msTick(); // 18 Dec 2026 (Mark): class milestone texts (every 30 min)
   if (what === "msview") { const v = await (await import("../_shared/milestones.ts")).msView(); return { ok: true, on: v.on, seeded: v.seeded, members: v.members, sample: v.sample, due: v.due.length, close: v.close.length }; }
   if (what === "stars") return await starsEfcTick(); // 8 Dec 2026 (Tate): AMA Stars for classes marked present in EFC, every 5 minutes (only while Stars is on)
