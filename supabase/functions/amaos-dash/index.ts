@@ -795,7 +795,12 @@ Deno.serve(async (req) => {
       tag = "evck";
       const E = await import("../_shared/eventck.ts"), eb = b as unknown as Record<string, unknown>, op = String(eb.op ?? "");
       try {
-        if (!op) return json(await E.evDash(String(eb.school ?? "")));
+        const evEdit = HUB_PREVIEW.includes(me.first) || can(me, "ckboss") || can(me, "mgmt"); // 19 Dec 2026 (Tate): who can change the event check-in settings
+        if (!op) return json({ ...(await E.evDash(String(eb.school ?? ""))), canEdit: evEdit });
+        if (op === "rules") { if (!evEdit) return json({ ok: false, error: "Changing these settings isn't switched on for you. Ask Mark." }, 403);
+          const r = await E.evRulesSet((eb.rules ?? {}) as Record<string, unknown>, String(me.name));
+          await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, 'event check-in settings changed', ${sql.json(r.rules as never)})`;
+          return json(r); }
         if (op === "in") return json(await E.evIn("", "e_" + String(eb.ev ?? "") + "|" + String(eb.person ?? ""), String(me.name)));
         return json(await E.evAct(op, eb, String(me.name)));
       } catch (e) { return json({ ok: false, error: String((e as Error).message ?? e).slice(0, 200) }); }

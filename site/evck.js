@@ -35,6 +35,8 @@
       '.ev2 .ev-pick{margin:8px 0 0;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}',
       '.ev2 .ev-pick input{font:inherit;width:100%;max-width:320px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink)}',
       '.ev2 .btn{padding:8px 14px;font-size:14px;border-radius:10px;cursor:pointer}.ev2 .btn.ghost{background:none;border:1px solid var(--line);color:var(--ink-2);font-weight:600}',
+      '.ev2 .ev-set .ev-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}.ev2 .ev-f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--ink-2)}.ev2 .ev-f input{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);max-width:180px}',
+      '.ev2 .ev-sw{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-top:1px solid var(--line);cursor:pointer}.ev2 .ev-sw input{margin-top:3px;width:18px;height:18px;accent-color:var(--green)}.ev2 .ev-sw b{display:block;font-size:14px}.ev2 .ev-sw small{display:block;color:var(--ink-3);font-size:12.5px}',
       '@media(max-width:700px){.ev2 .ev-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.ev2 .ev-p{flex-wrap:wrap}.ev2 .ev-act{justify-content:flex-start}}'
     ].join('\n');
     document.head.appendChild(st);
@@ -53,14 +55,15 @@
     if (open) { var who = String(p.pickup || '').split(/,|;|\band\b/).map(function (x) { return x.trim(); }).filter(Boolean).slice(0, 6);
       h += '<div class="ev-pick"><b>Who picked ' + esc(p.name.split(' ')[0]) + ' up?</b><div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0">' + who.map(function (w) { return '<button class="btn" data-pick="' + esc(w) + '">' + esc(w) + '</button>'; }).join('') + '</div>' +
         (who.length ? '' : '<p style="margin:0 0 8px;color:var(--warn,#b45309);font-size:13.5px">No pick-up people on the booking: check with the parent.</p>') +
-        '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><input id="evWho" placeholder="Someone else: their name" autocomplete="off"><button class="btn" id="evWhoGo">Sign out</button><button class="btn ghost" id="evWhoX">Cancel</button></div></div>'; }
+        '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><input id="evWho" placeholder="Someone else: their name" autocomplete="off"><button class="btn" id="evWhoGo">Sign out</button>' + (S.d && S.d.rules && !S.d.rules.needPickup ? '<button class="btn ghost" id="evNoName">Sign out without a name</button>' : '') + '<button class="btn ghost" id="evWhoX">Cancel</button></div></div>'; }
     return h + '</div><div class="ev-act">' + btn + '</div></div>';
   }
 
   function draw() {
     if (!S.el) return; var d = S.d;
-    var h = '<div class="ev2"><div class="ev-top"><div><h2>Event check-in</h2><p>Today\u2019s holiday camp and Parents\u2019 Night Out. Kids sign in on the check-in tablet by typing their name; sign them out here or on the tablet (Staff, Events today).</p></div><button class="btn ghost" id="evRef">Refresh</button></div>';
+    var h = '<div class="ev2"><div class="ev-top"><div><h2>Event check-in</h2><p>Today\u2019s holiday camp and Parents\u2019 Night Out. Kids sign in on the check-in tablet by typing their name; sign them out here or on the tablet (Staff, Events today).</p></div>' + (S.d && S.d.canEdit ? '<button class="btn ghost" id="evSet" aria-pressed="' + !!S.set + '">Settings</button> ' : '') + '<button class="btn ghost" id="evRef">Refresh</button></div>';
     if (S.msg) h += '<p class="msg err">' + esc(S.msg) + '</p>';
+    if (S.set && d && d.rules) h += setCard(d.rules);
     if (!d) h += '<p class="note">Loading…</p>';
     else if (!(d.events || []).length) h += '<div class="ev-card"><p style="margin:0">No holiday camp or Parents\u2019 Night Out today.</p></div>';
     else d.events.forEach(function (e) {
@@ -72,6 +75,10 @@
     });
     S.el.innerHTML = h + '</div>';
     $q('#evRef').onclick = function () { S.open = ''; load(); };
+    if ($q('#evSet')) $q('#evSet').onclick = function () { S.set = !S.set; S.setMsg = ''; draw(); };
+    if ($q('#evSave')) $q('#evSave').onclick = saveSet;
+    if ($q('#evSetX')) $q('#evSetX').onclick = function () { S.set = false; draw(); };
+    if ($q('#evNoName')) $q('#evNoName').onclick = function () { act('out', S.open, { picked: '' }); };
     var each = function (sel, fn) { Array.prototype.forEach.call(S.el.querySelectorAll(sel), fn); };
     each('[data-in]', function (b) { b.onclick = function () { act('in', b.dataset.in); }; });
     each('[data-unin]', function (b) { b.onclick = function () { if (confirm('Take this sign-in out? (Use this if they were signed in by mistake.)')) act('unin', b.dataset.unin); }; });
@@ -80,10 +87,38 @@
     each('[data-pick]', function (b) { b.onclick = function () { act('out', S.open, { picked: b.dataset.pick }); }; });
     if ($q('#evWhoGo')) { $q('#evWhoGo').onclick = function () { var v = $q('#evWho').value.trim(); if (!v) { $q('#evWho').focus(); return; } // 18 Dec 2026 (Mark): someone not on the pick-up list needs a check first
       var P = null; ((S.d && S.d.events) || []).forEach(function (e) { (e.people || []).forEach(function (x) { if (e.key + '|' + x.key === S.open) P = x; }); }); var list = String((P && P.pickup) || '') + ' ' + String((P && P.parent) || ''), on = v.toLowerCase().split(/\s+/).some(function (w) { return w.length > 2 && list.toLowerCase().indexOf(w) > -1; });
-      if (!on && !window.confirm(v + ' is not on the pick-up list' + (P && P.pickup ? ' (' + P.pickup + ')' : '') + '. Call the parent to check before letting them go. Sign out to ' + v + '?')) return; act('out', S.open, { picked: v }); };
+      if (!on && (!S.d || !S.d.rules || S.d.rules.pickupCheck) && !window.confirm(v + ' is not on the pick-up list' + (P && P.pickup ? ' (' + P.pickup + ')' : '') + '. Call the parent to check before letting them go. Sign out to ' + v + '?')) return; act('out', S.open, { picked: v }); };
       $q('#evWho').onkeydown = function (e) { if (e.key === 'Enter') $q('#evWhoGo').click(); }; $q('#evWhoX').onclick = function () { S.open = ''; draw(); }; }
   }
 
+  /* 19 Dec 2026 (Tate: "add settings to the page so we can edit this, like can sign into other things"): the event check-in rules.
+     Shown to Mark, Tate, management and whoever can set up check-in tablets. Saved for every tablet at once. */
+  var hm12 = function (v) { return t12(v); };
+  function setCard(r) {
+    var tg = function (k, t, sub) { return '<label class="ev-sw"><input type="checkbox" data-r="' + k + '"' + (r[k] ? ' checked' : '') + '><span><b>' + t + '</b><small>' + sub + '</small></span></label>'; };
+    var num = function (k, t) { return '<label class="ev-f"><span>' + t + '</span><input type="number" min="0" max="480" step="5" data-r="' + k + '" value="' + esc(r[k]) + '"></label>'; };
+    var tm = function (k, t) { return '<label class="ev-f"><span>' + t + '</span><input type="time" step="300" data-r="' + k + '" value="' + esc(r[k]) + '"></label>'; };
+    var camp = hm12(r.campStart) + '–' + hm12(r.campEnd), from = function (st) { var m = /^(\d+):(\d+)/.exec(st); if (!m) return ''; var x = +m[1] * 60 + +m[2] - r.opensBefore; x = (x + 1440) % 1440; return hm12(String(Math.floor(x / 60)).padStart(2, '0') + ':' + String(x % 60).padStart(2, '0')); };
+    return '<div class="ev-card ev-set"><h3>Settings</h3><p class="ev-sub">For every check-in tablet. Right now kids can sign in to holiday camp from ' + esc(from(r.campStart)) + ' (camp runs ' + esc(camp) + ').</p>' +
+      '<div class="ev-h">When kids can sign in on the tablet</div><div class="ev-grid">' + num('opensBefore', 'Opens, minutes before it starts') + num('closesAfter', 'Closes, minutes after it ends') + '</div>' +
+      '<div class="ev-h">Times</div><div class="ev-grid">' + tm('campStart', 'Holiday camp starts') + tm('campEnd', 'Holiday camp ends') + tm('pnoStart', 'Parents\u2019 Night Out starts (if the event has no time)') + tm('pnoEnd', 'Parents\u2019 Night Out ends (if the event has no time)') + '</div>' +
+      '<div class="ev-h">Signing in</div>' +
+      tg('camp', 'Holiday camp kids can sign in on the tablet', 'Off: only staff sign them in.') +
+      tg('pno', 'Parents\u2019 Night Out kids can sign in on the tablet', 'Off: only staff sign them in.') +
+      tg('selfIn', 'Kids sign themselves in', 'Off: the tablet tells them to see a staff member, and staff sign them in with the PIN or here.') +
+      tg('alsoClasses', 'They can also sign in to their normal classes', 'A member booked into camp or PNO still sees their own classes when they type their name. Off: only the event shows that day.') +
+      tg('anySchool', 'Sign in at any school\u2019s tablet', 'Off: only on the tablets at the school the event is at.') +
+      '<div class="ev-h">Going home</div>' +
+      tg('needPickup', 'Ask who picked them up', 'Off: staff can sign a child out without a name.') +
+      tg('pickupCheck', 'Check the name against the pick-up list', 'Someone not on the booking\u2019s pick-up list needs a second tap, after calling the parent.') +
+      '<div style="display:flex;gap:8px;align-items:center;margin-top:14px"><button class="btn" id="evSave">Save</button><button class="btn ghost" id="evSetX">Close</button><span class="ev-sub" style="margin:0" id="evSetM">' + esc(S.setMsg || '') + '</span></div></div>';
+  }
+  function saveSet() {
+    var r = {}; Array.prototype.forEach.call(S.el.querySelectorAll('[data-r]'), function (i) { r[i.dataset.r] = i.type === 'checkbox' ? i.checked : i.type === 'number' ? +i.value : i.value; });
+    var b = $q('#evSave'); b.disabled = true; $q('#evSetM').textContent = 'Saving\u2026';
+    A({ op: 'rules', rules: r }).then(function (x) { if (x && x.ok) { S.d.rules = x.rules; S.setMsg = 'Saved. The tablets use it within a minute.'; draw(); load(); } else { b.disabled = false; $q('#evSetM').textContent = (x && x.error) || 'Not saved.'; } },
+      function () { b.disabled = false; $q('#evSetM').textContent = 'No internet just now.'; });
+  }
   function act(op, k, extra) {
     if (S.busy) return; S.busy = 1; var i = k.indexOf('|');
     A(Object.assign({ op: op, ev: k.slice(0, i), person: k.slice(i + 1) }, extra || {})).then(function (r) { S.busy = 0; S.msg = r && r.ok ? '' : (r && r.error) || 'That didn\u2019t work.'; S.open = ''; load(); },

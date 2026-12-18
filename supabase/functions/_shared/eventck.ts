@@ -8,7 +8,31 @@ import { tab } from "./wave1.ts";
 import { minsNow, type Row, s, ymdNow } from "./checkday.ts";
 
 export const CAMP_SCHOOL = "Marrickville";
-const CAMP_HOURS = { start: "09:00", end: "15:00" };
+/* 19 Dec 2026 (Tate: "add settings to the page so we can edit this, like can sign into other things"): the event check-in rules, edited on
+   AMA OS > Event check-in > Settings, kept in ama_os.settings 'evck_rules' (JSON). Anything not set uses these. */
+export const EVR_DEF = { opensBefore: 90, closesAfter: 60, campStart: "09:00", campEnd: "15:00", pnoStart: "16:00", pnoEnd: "19:00",
+  camp: true, pno: true, selfIn: true, alsoClasses: true, anySchool: false, needPickup: true, pickupCheck: true };
+export type EvRules = typeof EVR_DEF;
+let RC: { at: number; r: EvRules } | null = null;
+const hhmm = (v: unknown, d: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(s(v)) ? s(v) : d;
+const mins = (v: unknown, d: number) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.max(0, Math.min(480, n)) : d; };
+export function evClean(x: Record<string, unknown>): EvRules {
+  const D = EVR_DEF, b = (k: keyof EvRules) => typeof x[k] === "boolean" ? x[k] as boolean : D[k] as boolean;
+  return { opensBefore: mins(x.opensBefore, D.opensBefore), closesAfter: mins(x.closesAfter, D.closesAfter), campStart: hhmm(x.campStart, D.campStart), campEnd: hhmm(x.campEnd, D.campEnd),
+    pnoStart: hhmm(x.pnoStart, D.pnoStart), pnoEnd: hhmm(x.pnoEnd, D.pnoEnd), camp: b("camp"), pno: b("pno"), selfIn: b("selfIn"), alsoClasses: b("alsoClasses"),
+    anySchool: b("anySchool"), needPickup: b("needPickup"), pickupCheck: b("pickupCheck") };
+}
+export async function evRules(fresh = false): Promise<EvRules> {
+  if (!fresh && RC && Date.now() - RC.at < 60000) return RC.r;
+  const v = s((await sql`select value from ama_os.settings where key = 'evck_rules'`.catch(() => []))[0]?.value);
+  let x: Record<string, unknown> = {}; try { x = JSON.parse(v || "{}"); } catch { x = {}; }
+  RC = { at: Date.now(), r: evClean(x) }; return RC.r;
+}
+export async function evRulesSet(x: Record<string, unknown>, by: string) {
+  const r = evClean(x);
+  await sql`insert into ama_os.settings (key, value, set_by) values ('evck_rules', ${JSON.stringify(r)}, ${by}) on conflict (key) do update set value = excluded.value, set_by = excluded.set_by`;
+  RC = { at: Date.now(), r }; return { ok: true, rules: r };
+}
 const GONE = /test|remov|cancel|refund|declin|no.?show|void/i;
 const nothing = (v: string) => !v || /^(none|no|nil|n\/?a|-|na|nothing|no allergies|none known|not applicable)\.?$/i.test(v.trim());
 const clean = (v: unknown) => { const t = s(v).replace(/\s+/g, " ").trim(); return nothing(t) ? "" : t; };
@@ -21,7 +45,7 @@ export type Ev = { key: string; kind: "camp" | "pno"; title: string; school: str
 
 /** Today's camp day and PNO events (at one school, or every school). */
 export async function eventsToday(school = "", ymd = ymdNow()): Promise<Ev[]> {
-  const out: Ev[] = [];
+  const out: Ev[] = [], RR = await evRules();
   if (!school || school === CAMP_SCHOOL) {
     const rows = await tab("Camp bookings", "Booking ID").catch((e) => { console.error("evck camp", String(e)); return [] as Row[]; });
     const people = (rows as Row[]).filter((r) => !GONE.test(s(r["Status"])) && s(r["Child"]) && s(r["Days"]).split(",").some((d) => d.trim().slice(0, 10) === ymd))
@@ -29,7 +53,7 @@ export async function eventsToday(school = "", ymd = ymdNow()): Promise<Ev[]> {
         mobile: mob(r["Mobile"]), email: s(r["Email"]), pickup: clean(r["Pickup people"]), emergency: clean(r["Emergency contact"]), medical: clean(r["Medical"]), allergies: clean(r["Allergies"]),
         medication: clean(r["Medication"]), notes: clean(s(r["Notes"]).replace(/\[No marketing\]/gi, "")), paid: /paid/i.test(s(r["Status"])) && !/wait/i.test(s(r["Status"])) ? "Paid" : s(r["Status"]) || "",
         photoOk: s(r["Photo OK"]), booking: s(r["Booking ID"]) }));
-    if (people.length) out.push({ key: "camp:" + ymd, kind: "camp", title: "Holiday camp", school: CAMP_SCHOOL, ...CAMP_HOURS, people: people.sort((a, b) => a.name.localeCompare(b.name)) });
+    if (people.length) out.push({ key: "camp:" + ymd, kind: "camp", title: "Holiday camp", school: CAMP_SCHOOL, start: RR.campStart, end: RR.campEnd, people: people.sort((a, b) => a.name.localeCompare(b.name)) });
   }
   const evs = (await tab("PNO events", "Id").catch(() => [] as Row[]) as Row[]).filter((e) => s(e["Date"]).slice(0, 10) === ymd && (!school || s(e["School"]) === school));
   if (evs.length) {
@@ -42,7 +66,7 @@ export async function eventsToday(school = "", ymd = ymdNow()): Promise<Ev[]> {
           pickup: clean(d.collectors), emergency: clean(d.emergency), medical: clean(d.medical), allergies: clean(d.allergies), medication: clean(d.medication), notes: clean(d.notes),
           paid: s(d.paid), photoOk: s(d.photos), booking: s(d.bookingId) || s(b["Id"]) };
       });
-      out.push({ key: "pno:" + s(e["Id"]), kind: "pno", title: s(e["Title"]) || "Parents' Night Out", school: s(e["School"]), start: s(ed.start) || "16:00", end: s(ed.end) || "19:00",
+      out.push({ key: "pno:" + s(e["Id"]), kind: "pno", title: s(e["Title"]) || "Parents' Night Out", school: s(e["School"]), start: s(ed.start) || RR.pnoStart, end: s(ed.end) || RR.pnoEnd,
         people: people.sort((a, b) => a.name.localeCompare(b.name)) });
     }
   }
@@ -52,21 +76,22 @@ export async function eventsToday(school = "", ymd = ymdNow()): Promise<Ev[]> {
 /** The tablet's search: booked kids at this school today whose name matches every typed word. ids start with e_ so the tablet treats them like a class. */
 export async function evSearch(school: string, q: string) {
   const words = nameKey(q).split(" ").filter(Boolean); if (!words.length) return [];
-  const evs = await eventsToday(school), hits: { id: string; name: string; prog: string; promo: string; away: string }[] = [];
+  const RR = await evRules(), evs = (await eventsToday(RR.anySchool ? "" : school)).filter((e) => RR[e.kind]), hits: { id: string; name: string; prog: string; promo: string; away: string }[] = [];
   for (const e of evs) for (const p of e.people) { const n = nameKey(p.name).split(" ");
-    if (words.every((w) => n.some((x) => x.startsWith(w)))) hits.push({ id: "e_" + e.key + "|" + p.key, name: p.name, prog: e.title, promo: e.title, away: "" }); }
+    if (words.every((w) => n.some((x) => x.startsWith(w)))) hits.push({ id: "e_" + e.key + "|" + p.key, name: p.name, prog: e.title, promo: e.title, away: e.school !== school ? e.school : "" }); }
   return hits.slice(0, 6);
 }
 function split(id: string) { const x = id.replace(/^e_/, ""), i = x.indexOf("|"); return { ev: x.slice(0, i), person: x.slice(i + 1) }; }
-async function find(school: string, id: string) { const k = split(id), e = (await eventsToday(school)).find((x) => x.key === k.ev); return { e, p: e?.people.find((x) => x.key === k.person) }; }
+async function find(school: string, id: string) { const k = split(id), RR = await evRules(), e = (await eventsToday(RR.anySchool ? "" : school)).find((x) => x.key === k.ev); return { e, p: e?.people.find((x) => x.key === k.person) }; }
 const hm = (t: string) => { const m = /^(\d{1,2}):(\d{2})/.exec(t); return m ? +m[1] * 60 + +m[2] : 0; };
 
 /** The tablet's "student" answer for an event booking: one "class" to check in to. */
 export async function evStudent(school: string, id: string) {
   const { e, p } = await find(school, id); if (!e || !p) return null;
   const r = await sql`select in_at, out_at from ama_os.event_attend where ev_key = ${e.key} and person_key = ${p.key}`;
-  const now = minsNow(), open = now >= hm(e.start) - 90 && now <= hm(e.end) + 60;
-  return { e, p, cls: { id: e.key, name: e.title, start: e.start, end: e.end, kind: "open", grading: false, open, opens: hm(e.start) - 90, closes: hm(e.end) + 60, signed: !!r[0]?.in_at && !r[0]?.out_at } };
+  const RR = await evRules(), now = minsNow(), opens = hm(e.start) - RR.opensBefore, closes = hm(e.end) + RR.closesAfter, inTime = now >= opens && now <= closes;
+  const why = !RR[e.kind] ? "Sign-in for this is switched off. Please see a member of staff." : !RR.selfIn ? "Please see a member of staff to sign in." : !inTime ? (now < opens ? "Sign-in hasn't opened yet" : "Sign-in has closed") : "";
+  return { e, p, why, cls: { id: e.key, name: e.title, start: e.start, end: e.end, kind: "open", grading: false, open: !why, opens, closes, signed: !!r[0]?.in_at && !r[0]?.out_at } };
 }
 
 /** Sign a booked child in (tablet tap, or staff). Signing in again after being signed out starts a new visit. */
@@ -85,7 +110,8 @@ export async function evIn(school: string, id: string, by: string, device = "") 
 export async function evAct(op: string, b: Row, by: string) {
   const ev = s(b.ev), person = s(b.person);
   if (op === "out") {
-    const who = s(b.picked).replace(/[\u0000-\u001f<>]/g, " ").trim().slice(0, 80); if (!who) return { ok: false, error: "Who picked them up?" };
+    let who = s(b.picked).replace(/[\u0000-\u001f<>]/g, " ").trim().slice(0, 80);
+    if (!who) { if ((await evRules()).needPickup) return { ok: false, error: "Who picked them up?" }; who = "Not recorded"; }
     const r = await sql`update ama_os.event_attend set out_at = now(), out_by = ${by}, picked_by = ${who} where ev_key = ${ev} and person_key = ${person} and in_at is not null and out_at is null returning id`;
     return r.length ? { ok: true } : { ok: false, error: "They aren't signed in." };
   }
@@ -100,7 +126,7 @@ export async function evDash(school = "") {
   const att = keys.length ? await sql`select ev_key, person_key, in_at, in_by, out_at, out_by, picked_by from ama_os.event_attend where ev_key = any(${keys})` : [];
   const by = new Map(att.map((a) => [s(a.ev_key) + "|" + s(a.person_key), a]));
   const t = (v: unknown) => v ? new Intl.DateTimeFormat("en-AU", { timeZone: "Australia/Sydney", hour: "numeric", minute: "2-digit" }).format(new Date(v as string)).replace(/\s/g, "").toLowerCase() : "";
-  return { ok: true, ymd: ymdNow(), events: evs.map((e) => {
+  return { ok: true, ymd: ymdNow(), rules: await evRules(), events: evs.map((e) => {
     const people = e.people.map((p) => { const a = by.get(e.key + "|" + p.key);
       return { ...p, state: !a ? "due" : a.out_at ? "gone" : "here", in: t(a?.in_at), inBy: s(a?.in_by), out: t(a?.out_at), outBy: s(a?.out_by), picked: s(a?.picked_by) }; });
     const n = (st: string) => people.filter((p) => p.state === st).length;
