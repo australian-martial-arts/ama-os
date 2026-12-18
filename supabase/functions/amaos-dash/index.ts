@@ -1591,7 +1591,7 @@ Deno.serve(async (req) => {
           return json(r);
         } catch (e) { return json({ ok: false, error: "The booking didn't finish (" + String((e as Error).message ?? e).slice(0, 100) + "). Check the family's trials in GHL before booking again." }); } // never retried through the hub: a half-made booking must not be made twice
       }
-      if (NATIVE.trialff && hubRole !== "instructor" && (kind === "trialcallback" || kind === "trialmove")) { // 8 Dec 2026: called back / move (no text) done by AMA OS
+      if (NATIVE.trialff && hubRole !== "instructor" && (kind === "trialcallback" || (kind === "trialmove" && !body.notify))) { // 8 Dec 2026: called back / move (no text) done by AMA OS
         try {
           const r = kind === "trialcallback" ? await trialCallback({ name: String(me.name) }, body) : await trialMove({ name: String(me.name) }, body, async (t, kc, id, f) => { await sql`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values (${t}, ${id}, ${kc}, 'set', ${sql.json(f as never)}, ${me.name})`; });
           await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, ${kind + " (native)"}, ${sql.json({ body, ok: r.ok } as never)})`;
