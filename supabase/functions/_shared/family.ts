@@ -57,7 +57,13 @@ export async function familySearch(b: Row, tab: Tab) {
   const q = s(b.q).trim().toLowerCase(); if (q.length < 3) return { ok: true, items: [] };
   const qd = q.replace(/\D/g, ""), qn = q.replace(/[\d+()]/g, "").replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
   const byKey: Record<string, { key: string; names: string[]; m9: string; srcs: string[]; alt?: string[] }> = {};
-  for (const x of await sources(tab)) {
+  // 18 Dec 2026 (Mark: "Why is Rajini not showing up in family search - it says they are in GHL"): GHL contacts too, so a family that is
+  // only in GHL (an enquiry, a lead, a new contact) is found. Name or mobile, up to 15, kept 5 minutes.
+  const ghlHits: Src[] = await (async () => { try { const { cached } = await import("./ghl.ts");
+    return await cached("famghl_" + q, 300, async () => { const j = await ghl("/contacts/?locationId=" + LOC + "&query=" + encodeURIComponent(qd.length >= 6 ? qd : qn) + "&limit=15");
+      return ((j.contacts ?? []) as Row[]).map((c) => ({ src: "ghl", names: [[s(c.firstName), s(c.lastName)].join(" ").replace(/\s+/g, " ").trim() || s(c.contactName) || s(c.email)].filter(Boolean), m9: m9Of(c.phone), row: { ghlId: s(c.id) } as Row })); }); }
+    catch (e) { console.log("family ghl search " + String(e).slice(0, 100)); return []; } })();
+  for (const x of (await sources(tab)).concat(ghlHits)) {
     const hay = " " + x.names.join(" | ").toLowerCase().replace(/[^a-z0-9| ]/g, " ").replace(/ +/g, " ");
     const hit = (qd.length >= 6 && x.m9 && x.m9.indexOf(qd.length > 9 ? qd.slice(-9) : qd.replace(/^0/, "")) > -1) || (qn.length >= 3 && hay.indexOf(" " + qn.replace(/[^a-z0-9 ]/g, " ")) > -1);
     if (!hit) continue;

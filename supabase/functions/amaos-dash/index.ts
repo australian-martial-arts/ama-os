@@ -473,6 +473,10 @@ async function refresh(what: string, school: string) {
       if (inTh) out.inThread++; if (to) out.withTo++; else if (/^(re|fw|fwd):/i.test(sub) || inTh) out.noToReply++; else out.noTo.push((sub || "(no subject)").slice(0, 60)); void th; }));
     return out;
   }
+  if (what.startsWith("famq:")) { // 18 Dec 2026: family search self-check (counts and sources only, no names)
+    const F = await import("../_shared/family.ts"), r = await F.familySearch({ q: what.slice(5) }, tab) as { items: { srcs: string[]; mobile: string }[] };
+    return { ok: true, n: r.items.length, items: r.items.map((x) => ({ srcs: x.srcs, mobile: !!x.mobile })) };
+  }
   if (what === "xrcheck") { // 18 Dec 2026: Christmas roster self-check (counts and kinds of flag only, no names)
     const X = await import("../_shared/xmasroster.ts"), v = await X.xrView(), kind = (t: string) => t.replace(/[A-Z][a-z]+(?: [A-Z][a-z]+)?(?='s| is| [0-9])/g, "<name>").replace(/\d{1,2}(:\d{2})?(am|pm)/g, "<t>").slice(0, 70);
     return { ok: true, availRead: v.availRead, uaTypes: v.uaTypes, uaSample: (v as Record<string, unknown>).uaSample, avail: v.days.map((d) => d.date.slice(5) + ":" + JSON.stringify(((d as { avail?: { st: string }[] }).avail ?? []).reduce((o: Record<string, number>, x) => { o[x.st] = (o[x.st] || 0) + 1; return o; }, {}))).join(" "), people: v.people.length, units: v.units.map((u) => u.school + "/" + u.name + "=" + u.role), days: v.days.map((d) => d.date + " " + (d.closed ? "closed" : (d.schools as Record<string, unknown>[]).map((x) => {

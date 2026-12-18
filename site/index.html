@@ -5399,7 +5399,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
        open this page instead. Without hub work switched on it falls back to the read-only EFC copy. */
     var FAM = { key: '', want: '', q: '', items: null, sel: -1, t: 0, seq: 0, show: null };
     OS_TABS.fam = [function () { return CUR === 'find' ? FAM.key : ''; }, function (v) { FAM.want = v; }];
-    var FAM_SRC = { enrol: 'Enrolments', efcparent: 'EFC', grading: 'EFC', request: 'Inbox request', cancel: 'Cancellation', hold: 'Hold', party: 'Party', trial: 'Trial' };
+    var FAM_SRC = { enrol: 'Enrolments', efcparent: 'EFC', grading: 'EFC', request: 'Inbox request', cancel: 'Cancellation', hold: 'Hold', party: 'Party', trial: 'Trial', ghl: 'GHL contact' };
     function famHub() { return !!(DJ && DJ.me && DJ.me.hub && window.AMAOS_HUBACT); }
     function famSub(f) { return [f.kids && f.kids.length ? f.kids.slice(0, 3).join(', ') + (f.kids.length > 3 ? ' +' + (f.kids.length - 3) : '') : '', f.school, f.mobile || 'no mobile on file', famSrcs(f)].filter(Boolean).join(' \u00b7 '); }
     function famHubBtn() { return FAM.hub ? '' : '<button type="button" class="fd-all" data-famhub>Search the hub too (leads and enquiries, slower)</button>'; }
