@@ -169,7 +169,7 @@
       var m = x.m, dir = m.dir === 'in' ? 'in' : 'out', nx = items[i + 1], nm = nx && nx.k === 'm' ? nx.m : null;
       var gap = prev && (prev.dir !== m.dir || new Date(m.at) - new Date(prev.at) > 10 * 60000);
       var mc = m.channel || 'sms', last = !nm || nm.dir !== m.dir || new Date(nm.at) - new Date(m.at) > 10 * 60000 || dayLabel(nm.at) !== d || (nm.dir === 'out' && !!nm.auto !== !!m.auto) || (nm.channel || 'sms') !== mc;
-      var files = Array.isArray(m.files) ? m.files.map(function (u) { return '<br><a href="' + esc(u) + '" target="_blank" rel="noopener">Picture or file</a>'; }).join('') : '';
+      var files = Array.isArray(m.files) ? m.files.map(function (u) { var im = /\.(png|jpe?g|gif|webp|heic)(\?|$)/i.test(u); return '<br><a href="' + esc(u) + '" target="_blank" rel="noopener" data-pvu="' + esc(u) + '">' + (im ? '<img src="' + esc(u) + '" alt="Picture" loading="lazy" style="max-width:220px;max-height:220px;border-radius:8px;display:block;margin-top:4px">' : 'Picture or file') + '</a>'; }).join('') : '';
       out += '<div class="tx-b ' + dir + (mc !== 'sms' ? ' ' + mc : '') + (m.auto ? ' auto' : '') + (last ? ' last' : '') + (gap ? ' gap' : '') + '">' + esc(m.body) + files + '</div>';
       if (last) { var who = dir === 'in' ? '' : (m.auto ? (/bulk|campaign/i.test(m.source) ? 'Bulk text' : /workflow|automation|trigger/i.test(m.source) ? 'GHL workflow' : 'AMA system') : esc(first(m.by_name) || 'AMA'));
         out += '<div class="tx-meta ' + dir + '">' + clock(m.at) + (mc !== 'sms' ? ' · ' + CH[mc] : '') + (who ? ' · ' + who : '') + (m.status && /fail|undeliver/i.test(m.status) ? ' · <span class="bad">Not delivered</span> · <button type="button" class="link tx-why" data-why="' + esc(m.id) + '" style="font-size:inherit;padding:0">Why?</button>' + (S.why[m.id] ? '<div class="tx-whyt" style="margin-top:4px;padding:8px 10px;border-radius:10px;background:var(--panel-2);border:1px solid var(--line);color:var(--ink);font-size:13px;max-width:420px;margin-left:auto;text-align:left">' + esc(S.why[m.id]) + '</div>' : '') : '') + '</div>'; }
@@ -391,3 +391,6 @@
     poll = setInterval(function () { if (S.el && S.el.isConnected && !S.el.closest('[hidden]') && !document.hidden && !S.pending) { var a = document.activeElement; if (!(a && (a.id === 'txText' || a.id === 'txNoteT' || a.id === 'txQ'))) refresh(); } }, 15000); } };
   var t0 = document.getElementById('tabTexts'); if (t0 && !t0.hidden) window.AMA_TEXTS.open(t0);
 })();
+/* 18 Dec 2026 (Tate): pictures and files in a text open in the preview (email.js AMA_PREVIEW) instead of a new tab */
+document.addEventListener('click', function (e) { var a = e.target.closest && e.target.closest('a[data-pvu]'); if (!a || !window.AMA_PREVIEW || e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault();
+  var u = a.dataset.pvu, nm = decodeURIComponent((u.split('?')[0].split('/').pop() || 'file')); window.AMA_PREVIEW({ name: nm, url: u }); });

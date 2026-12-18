@@ -282,6 +282,31 @@
     });
   }
 
+  /* 18 Dec 2026 (Tate: "make attachments show up like preview rather than downloading"): pictures, PDFs, text, audio and video open in a
+     preview over the page (Esc or click outside to close), with Download and Open in a new tab. Anything else (Word, Excel...) still downloads. */
+  function amaPreview(f) {
+    var name = String(f.name || 'file'), ty = String(f.type || '').toLowerCase(), ext = (name.split('.').pop() || '').toLowerCase(), url = f.url;
+    var kind = /^image\//.test(ty) || /^(png|jpe?g|gif|webp|bmp|svg|heic)$/.test(ext) ? 'img' : ty === 'application/pdf' || ext === 'pdf' ? 'pdf' : /^video\//.test(ty) || /^(mp4|mov|webm)$/.test(ext) ? 'video' : /^audio\//.test(ty) || /^(mp3|m4a|wav|ogg)$/.test(ext) ? 'audio' : /^text\//.test(ty) || /^(txt|csv|log)$/.test(ext) ? 'text' : '';
+    var dl = function () { var a = document.createElement('a'); a.href = url; a.download = name; a.rel = 'noopener'; if (!f.blob) a.target = '_blank'; document.body.appendChild(a); a.click(); a.remove(); };
+    if (!kind) { dl(); return; }
+    var old = document.getElementById('amaPv'); if (old) old.remove();
+    var o = document.createElement('div'); o.id = 'amaPv'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-label', name);
+    o.style.cssText = 'position:fixed;inset:0;z-index:10050;background:rgba(0,0,0,.72);display:flex;flex-direction:column;padding:16px;gap:10px';
+    var bs = 'font:600 14px system-ui,-apple-system,sans-serif;border-radius:999px;padding:7px 14px;cursor:pointer;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.12);color:#fff;text-decoration:none';
+    var body = kind === 'img' ? '<img alt="' + esc(name) + '" style="max-width:100%;max-height:100%;object-fit:contain;border-radius:8px;background:#fff">' : kind === 'pdf' ? '<iframe title="' + esc(name) + '" style="width:min(1000px,100%);height:100%;border:0;border-radius:8px;background:#fff"></iframe>' :
+      kind === 'video' ? '<video controls autoplay style="max-width:100%;max-height:100%;border-radius:8px;background:#000"></video>' : kind === 'audio' ? '<audio controls autoplay style="width:min(520px,100%)"></audio>' : '<pre style="width:min(1000px,100%);height:100%;overflow:auto;margin:0;padding:16px;border-radius:8px;background:#fff;color:#111;font:13px/1.5 ui-monospace,monospace;white-space:pre-wrap">Loading\u2026</pre>';
+    o.innerHTML = '<div style="display:flex;align-items:center;gap:8px;color:#fff"><b style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 15px system-ui,-apple-system,sans-serif">' + esc(name) + '</b><button type="button" data-pv="dl" style="' + bs + '">Download</button><a href="#" data-pv="tab" target="_blank" rel="noopener" style="' + bs + '">New tab</a><button type="button" data-pv="x" aria-label="Close" style="' + bs + '">Close</button></div>' +
+      '<div data-pv="b" style="flex:1;min-height:0;display:flex;align-items:center;justify-content:center">' + body + '</div>';
+    var el = o.querySelector('[data-pv="b"]').firstChild; o.querySelector('[data-pv="tab"]').href = url;
+    if (kind === 'text') fetch(url).then(function (r) { return r.text(); }).then(function (s) { el.textContent = s.slice(0, 500000); }, function () { el.textContent = 'Couldn\u2019t show it: use Download.'; }); else el.src = url;
+    var close = function () { o.remove(); document.removeEventListener('keydown', esc1, true); if (f.blob) setTimeout(function () { try { URL.revokeObjectURL(url); } catch (e) {} }, 60000); };
+    var esc1 = function (e) { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } };
+    document.addEventListener('keydown', esc1, true);
+    o.addEventListener('click', function (e) { var a = e.target.closest && e.target.closest('[data-pv]'); if (e.target === o || (a && a.dataset.pv === 'b' && e.target === a)) close(); else if (a && a.dataset.pv === 'x') close(); else if (a && a.dataset.pv === 'dl') dl(); });
+    document.body.appendChild(o); o.querySelector('[data-pv="x"]').focus();
+  }
+  window.AMA_PREVIEW = amaPreview;
+
   /* 16 Dec 2026: the quoted part of a reply (Gmail, Apple Mail, Outlook, Yahoo), hidden until ••• is pressed */
   var EMQSEL = '.gmail_quote,blockquote[type=cite],#appendonsend~*,#divRplyFwdMsg,#divRplyFwdMsg~*,.yahoo_quoted,[id^=mail-editor-reference-message],.moz-cite-prefix,blockquote.moz-cite';
   var EMQCSS = EMQSEL.split(',').map(function (x) { return '.amaq ' + x; }).join(',') + '{display:none!important}';
@@ -338,7 +363,7 @@
       return '<div class="gm-m' + (i < last ? ' gm-mo' : '') + '"' + (i < last ? ' data-mx="' + esc(m.id) + '"' : '') + '>' + avatar(nm) + '<div style="min-width:0"><div class="gm-mh"><div class="w"><b>' + esc(nm) + '</b> <span class="a">&lt;' + esc(addr(m.from)) + '&gt;</span><div class="t">to ' + esc(m.to) + (m.cc ? ', cc ' + esc(m.cc) : '') + '</div></div><div class="tm">' + longWhen(m.at) + '</div>' +
         '<button type="button" class="gm-ib" data-rep="1" title="Reply" style="width:36px;height:36px;margin-top:-6px">' + IC.reply + '</button></div>' +
         body + (q ? '<button type="button" class="gm-dots" data-q="' + i + '" title="' + (showQ ? 'Hide' : 'Show') + ' the earlier emails quoted in this one">•••</button>' : '') +
-        (m.files.some(function (f) { return !emInl(m, f); }) ? '<div class="gm-att">' + m.files.map(function (f, k) { if (emInl(m, f)) return ''; return '<button type="button" data-att="' + i + ':' + k + '" title="Download ' + esc(f.name) + '">' + IC.clip + '<span>' + esc(f.name) + '</span></button>'; }).join('') + '</div>' : '') + '</div></div>';
+        (m.files.some(function (f) { return !emInl(m, f); }) ? '<div class="gm-att">' + m.files.map(function (f, k) { if (emInl(m, f)) return ''; return '<button type="button" data-att="' + i + ':' + k + '" title="Open ' + esc(f.name) + '">' + IC.clip + '<span>' + esc(f.name) + '</span></button>'; }).join('') + '</div>' : '') + '</div></div>';
     }).join('');
     if (S.compose && S.compose.threadId === j.id) h += composeBox();
     else h += '<div class="gm-rbtns"><button type="button" class="gm-pill" id="emReply">' + IC.reply + 'Reply</button></div>';
@@ -369,7 +394,7 @@
     Array.prototype.forEach.call(S.el.querySelectorAll('[data-att]'), function (b) { b.onclick = function () { var p = b.dataset.att.split(':'), m = ms[+p[0]], f = m.files[+p[1]], sp = b.querySelector('span'), was = sp.textContent; sp.textContent = 'Opening…';
       API({ op: 'attachment', msg: m.id, att: f.id }).then(function (r) { sp.textContent = was; if (!r || !r.ok) { alert((r && r.error) || 'Couldn\'t open it.'); return; }
         var bin = atob(r.data.replace(/-/g, '+').replace(/_/g, '/')), u8 = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
-        var url = URL.createObjectURL(new Blob([u8], { type: f.type || 'application/octet-stream' })), a = document.createElement('a'); a.href = url; a.download = f.name; a.target = '_blank'; document.body.appendChild(a); a.click(); a.remove(); }); }; });
+        var url = URL.createObjectURL(new Blob([u8], { type: f.type || 'application/octet-stream' })); amaPreview({ name: f.name, type: f.type, url: url, blob: true }); }); }; });
     wireCompose();
   }
   function startReply(body) { var j = S.th, ms = j.messages, last = ms[ms.length - 1];
