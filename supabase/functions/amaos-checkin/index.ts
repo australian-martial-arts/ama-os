@@ -13,6 +13,7 @@ import { subsUps } from "../_shared/efcatt.ts";
 import { dayAt, groupsOf, members, mins, minsNow, type Row, s, ymdNow } from "../_shared/checkday.ts";
 import { liveAdd } from "../_shared/liveatt.ts";
 import { tab } from "../_shared/wave1.ts";
+import { evAct, evDash, evIn, evSearch, evStudent } from "../_shared/eventck.ts";
 import { clock, clockButtons, clockRes, clockFor, clockList, managerRows, staffNameHit, staffOnNow } from "../_shared/clockin.ts";
 import { cached, promoToday } from "../_shared/ghl.ts";
 import { dropDblSub, notify, pushPublicKey, saveDblSub } from "../_shared/push.ts";
@@ -328,9 +329,10 @@ Deno.serve(async (req) => {
           .sort((x, y) => (x.school === dev.school ? 0 : 1) - (y.school === dev.school ? 0 : 1) || s(x["Student"]).localeCompare(s(y["Student"]))).slice(0, 12);
         const promo = st.rules.promoIn ? (await promosHere(dev.school).catch((e) => { console.error("promo", String(e)); return [] as Promo[]; }))
           .filter((p) => { const n = nameKey(p.name).split(" "); return words.every((w) => n.some((x) => x.startsWith(w))); }).slice(0, 4).map((p) => ({ id: p.id, name: p.name, prog: p.cls + " " + t12(p.start), promo: p.promo, away: "" })) : [];
+        const evHits = await evSearch(dev.school, q).catch((e) => { console.error("evck search", String(e)); return []; }); // 18 Dec 2026: camp and PNO kids booked for today
         const staffHit = await staffNameHit(q, st.rules.clockAll).catch(() => false); // 9 Dec 2026: the clock buttons come from a second call (act clockfind), so names show at once
         if (hits.length && hits.length <= 4) hits.forEach((m) => later(whoOf(m, dev.school))); // warm their EFC details before they tap their name
-        return json({ ok: true, staffHit, results: [...promo, ...hits.map((m) => ({ id: m["Member ID"], name: m["Student"], prog: groupsOf(m).join(", "), away: m.school !== dev.school ? m.school : "" }))] });
+        return json({ ok: true, staffHit, results: [...evHits, ...promo, ...hits.map((m) => ({ id: m["Member ID"], name: m["Student"], prog: groupsOf(m).join(", "), away: m.school !== dev.school ? m.school : "" }))] });
       }
       if (act === "names") { // the names list kept on the tablet so students can still find themselves when the internet drops
         if (!st.rules.offlineNames) return json({ ok: true, off: true, names: [] });
@@ -358,6 +360,22 @@ Deno.serve(async (req) => {
         const r = ids.length ? await sql`update ama_os.checkin_signins set removed_at = now(), removed_by = 'Undone on the check-in tablet' where id = any(${ids}) and device_id = ${dev.id} and at > now() - interval '3 minutes' and removed_at is null returning ymd::text, session_id, member_id, efc_ok` : [];
         for (const x of r) await voidClassStar(s(x.ymd), s(x.session_id), s(x.member_id), "Undone on the check-in tablet");
         return json({ ok: r.length > 0, undone: r.length, note: r.some((x) => x.efc_ok) ? "It was booked in EFC too: a staff member needs to take it out in EFC." : "" });
+      }
+      if ((act === "student" || act === "signin") && s(b.id).startsWith("e_")) { // 18 Dec 2026 (Tate): holiday camp and Parents' Night Out
+        const x = await evStudent(dev.school, s(b.id));
+        if (!x) return json({ ok: false, error: "We couldn't find your booking for today. Please see a member of staff." });
+        if (act === "student") return json({ ok: true, id: s(b.id), name: x.p.name, prog: x.e.title, promo: x.e.title, age: x.p.age, away: "", photo: "", stars: null, siblings: [], classes: [x.cls] });
+        if (x.cls.signed) return json({ ok: true, results: [{ id: x.cls.id, ok: true, already: true }], name: x.p.name, stars: null, siblings: [] });
+        if (!s(b.pin) && !x.cls.open) return json({ ok: false, results: [{ id: x.cls.id, ok: false, error: minsNow() < x.cls.opens ? "Sign-in hasn't opened yet" : "Sign-in has closed" }], name: x.p.name });
+        if (s(b.pin)) { const pp = await pinOk(dev, s(b.pin)); if (!pp.ok) return json({ ok: false, pinError: pp.error }); }
+        const r = await evIn(dev.school, s(b.id), s(b.pin) ? "Staff on the tablet" : "Tablet", dev.id);
+        return json({ ok: r.ok, results: [{ id: x.cls.id, ok: r.ok, error: r.error, signin: 0 }], efcOn: false, stars: null, siblings: [], name: x.p.name });
+      }
+      if (act === "evdash" || act === "evdo") { // staff only (PIN): today's events at this school, and signing kids out
+        const p = await pinOk(dev, s(b.pin)); if (!p.ok) return json({ ok: false, pinError: p.error });
+        if (act === "evdash") return json(await evDash(dev.school));
+        if (s(b.op) === "in") return json(await evIn(dev.school, "e_" + s(b.ev) + "|" + s(b.person), "Staff on the tablet", dev.id));
+        return json(await evAct(s(b.op), b, "Staff on the tablet"));
       }
       if ((act === "student" || act === "signin") && s(b.id).startsWith("p_")) {
         const p = st.rules.promoIn ? (await promosHere(dev.school)).find((x) => x.id === s(b.id)) : undefined;

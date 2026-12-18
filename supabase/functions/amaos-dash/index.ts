@@ -777,6 +777,16 @@ Deno.serve(async (req) => {
       try { return json(await T.teamApi({ key: T.staffKey(String(me.email)), name: String(me.name), first: String(me.first), guest: false, mgmt: T.isTeamMgmt(String(me.first), String(me.role)) }, b as unknown as Record<string, unknown>)); }
       catch (e) { return json({ ok: false, error: String((e as Error).message ?? e).slice(0, 200) }); }
     }
+    if (b.act === "evck") { // 18 Dec 2026 (Tate): holiday camp and Parents' Night Out check-in: who's here, sign-outs (Mark and Tate first)
+      if (!(HUB_PREVIEW.includes(me.first) || can(me, "s.evck"))) return json({ ok: false, error: "Event check-in isn't switched on for you yet. Ask Mark (Staff access: Event check-in)." }, 403);
+      tag = "evck";
+      const E = await import("../_shared/eventck.ts"), eb = b as unknown as Record<string, unknown>, op = String(eb.op ?? "");
+      try {
+        if (!op) return json(await E.evDash(String(eb.school ?? "")));
+        if (op === "in") return json(await E.evIn("", "e_" + String(eb.ev ?? "") + "|" + String(eb.person ?? ""), String(me.name)));
+        return json(await E.evAct(op, eb, String(me.name)));
+      } catch (e) { return json({ ok: false, error: String((e as Error).message ?? e).slice(0, 200) }); }
+    }
     if (b.act === "xmasroster") { // 18 Dec 2026 (Mark, for Grandmaster Ridvan): the Christmas roster calendar (Mark and Tate first)
       const X = await import("../_shared/xmasroster.ts");
       if (!(HUB_PREVIEW.includes(me.first) || can(me, "s.xmasroster") || (X.XR_OPEN && can(me, "mgmt")))) return json({ ok: false, error: "The Christmas roster isn't switched on for you yet. Ask Mark (Staff access: Christmas roster)." }, 403);
