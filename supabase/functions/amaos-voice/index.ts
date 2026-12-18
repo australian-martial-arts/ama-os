@@ -248,10 +248,22 @@ function inSay(o: Row): Row {
     c ? "Camp open_days (running, with places): " + c.open_days.join(", ") + ". Camp full_days: " + (c.full_days.join(", ") || "none") + ". Camp themes: " + c.themes.join("; ") + "." : ""].filter(Boolean).join(" ") };
 }
 
+/** 18 Dec 2026 (Tate's calls: 5 to 9 seconds of silence on each lookup): GHL rings from America, so this ran there with every query crossing to the
+ *  database in Sydney. Started anywhere else, it hands the whole request to a copy in Sydney: one crossing instead of a dozen. */
+const HOME = "ap-southeast-2";
+async function viaSydney(req: Request, url: URL, body: string) {
+  const at = Deno.env.get("SB_REGION") ?? "", base = Deno.env.get("SUPABASE_URL") ?? "";
+  if (!at || !base || at === HOME || req.headers.get("x-ama-hop")) return null;
+  const h: Record<string, string> = { "content-type": "application/json", "x-region": HOME, "x-ama-hop": "1" }, k = req.headers.get("x-ama-key"); if (k) h["x-ama-key"] = k;
+  try { const r = await fetch(base + "/functions/v1/amaos-voice" + url.search, { method: req.method, headers: h, ...(req.method === "POST" ? { body } : {}) }), t = await r.text();
+    if (r.status < 500) return new Response(t, { status: r.status, headers: { "content-type": "application/json" } }); console.log("sydney: " + r.status); } catch (e) { console.log("sydney: " + e); }
+  return null; // couldn't hand over: do it here, slower (bookings, links and callbacks all check for a double)
+}
 Deno.serve(async (req) => {
   if (req.method !== "POST" && req.method !== "GET") return json({ ok: false }, 405);
   const url = new URL(req.url);
-  let b: Row = {}; if (req.method === "POST") { try { b = await req.json() as Row; } catch { b = {}; } }
+  const raw = req.method === "POST" ? await req.text() : "", far = await viaSydney(req, url, raw); if (far) return far;
+  let b: Row = {}; if (raw) { try { b = JSON.parse(raw) as Row; } catch { b = {}; } }
   for (const [k, v] of url.searchParams) if (k !== "key" && b[k] == null) b[k] = v;
   if ((b.args && typeof b.args === "object")) b = { ...(b.args as Row), ...b }; // some agents wrap the parameters
   const given = req.headers.get("x-ama-key") ?? url.searchParams.get("key") ?? s(b.key);
@@ -259,7 +271,7 @@ Deno.serve(async (req) => {
   const act = s(url.searchParams.get("act") ?? b.act).toLowerCase();
   let out: Row;
   try {
-    out = act === "classes" ? inSay({ ...await classes(b), ...await offersFor(school(b.school || b.location)), ...await eventsFor() }) : act === "times" ? await times(b) : act === "book" ? await book(b) : act === "callback" ? await callback(b) : act === "mytrial" ? await mytrial(b)
+    out = act === "classes" ? inSay(Object.assign({}, ...await Promise.all([classes(b), offersFor(school(b.school || b.location)), eventsFor()])) as Row) : act === "times" ? await times(b) : act === "book" ? await book(b) : act === "callback" ? await callback(b) : act === "mytrial" ? await mytrial(b)
       : act === "missed" ? await missed(b) : act === "rebook" ? await rebook(b) : act === "missedresult" ? await missedresult(b)
       : { ok: false, say: "Unknown action (classes, times, book, mytrial, callback, missed, rebook or missedresult)." };
   } catch (e) { console.log("amaos-voice " + act + ": " + String((e as Error)?.message ?? e)); out = { ok: false, say: "Something went wrong on our side. A team member will call back." }; }

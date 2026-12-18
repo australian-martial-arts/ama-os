@@ -16,9 +16,9 @@ export async function missedClose(mobile: string, how: string) {
 }
 export async function missedSave(x: { name: string; mobile: string; school: string; topic: string; students: string; details: string }, live: boolean) {
   const topic = callTopic(x.topic).topic, until = live ? sql`now() + ${TALK_MIN + " minutes"}::interval` : sql`null`;
-  const old = (await sql`select id, details from ama_os.callbacks where ${same(x.mobile)} order by id desc limit 1`)[0];
+  const old = (await sql`select id, details, (live_until > now() - interval '10 minutes') as note from ama_os.callbacks where ${same(x.mobile)} order by id desc limit 1`)[0];
   if (!old) { await sql`insert into ama_os.callbacks (name, mobile, school, topic, students, details, source, live_until) values (${x.name || "Name not given"}, ${x.mobile}, ${x.school}, ${topic}, ${x.students}, ${x.details}, ${MISSED}, ${until})`; return; }
-  const had = s(old.details), all = !x.details || had.includes(x.details) ? had : x.details.includes(had) ? x.details : had + " | " + x.details;
+  const had = old.note && x.details ? "" : s(old.details), all = !x.details || had.includes(x.details) ? had : x.details.includes(had) ? x.details : [had, x.details].filter(Boolean).join(" | "); // the full story replaces the first note from the same call
   // Rang again a while later: it counts from the new call, so an earlier call back doesn't clear it
   await sql`update ama_os.callbacks set name = case when ${x.name} <> '' then ${x.name} else name end, school = coalesce(nullif(${x.school}, ''), school), students = coalesce(nullif(${x.students}, ''), students),
     topic = case when ${topic}::text <> 'other' and topic is distinct from 'urgent' then ${topic}::text else topic end, details = ${all.slice(0, 1500)}, live_until = ${until}, at = case when at < now() - interval '10 minutes' then now() else at end where id = ${old.id}`;
