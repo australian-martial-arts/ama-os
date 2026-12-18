@@ -97,6 +97,7 @@ export const PERMS: { key: string; label: string; what: string; group: string; t
   { key: "access", label: "Staff access", what: "Change everyone's sign-in and permissions (this screen)", group: "Actions" },
   { key: "ckboss", label: "Set up check-in tablets", what: "Connect and disconnect check-in tablets, set the tablets' staff PIN, tablet rules and how each class checks in", group: "Actions" },
   { key: "clockboss", label: "Clock staff in on the tablets", what: "Clock other staff in and out of Deputy on the check-in tablets, with their own PIN (managers)", group: "Actions" },
+  { key: "dblmove", label: "Move kids on the double class list", what: "Double-tap a child on the Little Dragons double class page to move them between staying for both classes and going home after the first (AMA OS only; EFC bookings stay as they are)", group: "Actions" }, // 19 Dec 2026 (Tate)
   { key: "dispboss", label: "Set up displays", what: "Screen codes, the staff code for the TV and tablets, and bringing the slides over from the Toolkit", group: "Actions" },
   { key: "xmasedit", label: "Edit the Christmas roster", what: "Change shifts on the Christmas roster. Without it the roster is view only (managers can always edit)", group: "Actions" }, // 18 Dec 2026 (Tate)
   { key: "diag", label: "Diagnostics", what: "Checks, diagnostics and the move progress bar", group: "Actions" },

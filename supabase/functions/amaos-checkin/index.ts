@@ -7,6 +7,7 @@
 // Staff actions (signed in to AMA OS, screen permission s.ckadmin): make a connect code, list and disconnect tablets, today's
 //   sign-ins, the staff PIN; EFC booking on/off needs admin.
 // Deployed with --no-verify-jwt. Uses the ama_os_app login only.
+import { ldMoves, ldSplit } from "../_shared/lddouble.ts";
 import { can, cors, requireStaff, sha256, sql } from "../_shared/amaos.ts";
 import { efcCanWrite, efcGet, efcLoc, SCHOOLS } from "../_shared/efc.ts";
 import { subsUps } from "../_shared/efcatt.ts";
@@ -172,10 +173,10 @@ async function classIpad(school: string, who: string, how: string, old: unknown)
 }
 async function deviceOf(token: string) {
   if (!token || token.length < 20) return null;
-  const r = await sql`select id, school, name, staff_ipad from ama_os.checkin_devices where token_hash = ${await sha256(token)} and revoked_at is null`;
+  const r = await sql`select id, school, name, staff_ipad, created_by from ama_os.checkin_devices where token_hash = ${await sha256(token)} and revoked_at is null`;
   if (!r.length) return null;
   await sql`update ama_os.checkin_devices set last_seen = now() where id = ${r[0].id} and (last_seen is null or last_seen < now() - interval '1 minute')`;
-  return r[0] as { id: string; school: string; name: string; staff_ipad?: boolean };
+  return r[0] as { id: string; school: string; name: string; staff_ipad?: boolean; created_by?: string };
 }
 // 13 Dec 2026: a tablet connected again retires the sign-in it had before, so old entries don't pile up in Check-in tablets
 async function retire(old: unknown, by: string) {
@@ -297,13 +298,18 @@ Deno.serve(async (req) => {
       return json(await linkTablet(s(b.nonce), b.school, b.name, s(j.name), "PIN"));
     }
     // ---------- the tablet ----------
-    if (["state", "search", "student", "signin", "staff", "remove", "roster", "photos", "undo", "names", "lead", "photo", "clock", "clocklist", "clockfor", "clockfind", "clockres", "setschool", "lddouble", "dblpushkey", "dblpush", "dblpushoff", "beat", "spotify", "spdo", "music", "musiclog", "evdash", "evdo", "dblbeat"].includes(act)) {
+    if (["state", "search", "student", "signin", "staff", "remove", "roster", "photos", "undo", "names", "lead", "photo", "clock", "clocklist", "clockfor", "clockfind", "clockres", "setschool", "lddouble", "dblpushkey", "dblpush", "dblpushoff", "beat", "spotify", "spdo", "music", "musiclog", "evdash", "evdo", "dblbeat", "ldmove"].includes(act)) {
       let dev = await deviceOf(s(b.device));
       // 19 Dec 2026 (Tate): the staff class iPad (train-ama.com/class) is staff mode without the PIN: it was connected by a staff member signed in as themselves
       const ipad = !!dev?.staff_ipad; if (ipad) b.pin = "class-ipad";
       const pinChk = (pin: string) => ipad ? Promise.resolve({ ok: true, error: "" }) : pinOk(dev as { id: string; school: string }, pin);
       // 19 Dec 2026 (Tate: "see the double class without connecting my device"): signed in to AMA OS, the list can be looked at with no device connected
-      if (!dev && act === "lddouble" && !s(b.device)) { const a0 = await requireStaff(req); if (a0.staff) dev = { id: "", school: SCHOOLS[0], name: "AMA OS: " + a0.staff.name } as unknown as typeof dev; }
+      let viewer: { name: string; perms?: string[] } | null = null;
+      if (!dev && (act === "lddouble" || act === "ldmove") && !s(b.device)) { const a0 = await requireStaff(req); if (a0.staff) { viewer = a0.staff; dev = { id: "", school: SCHOOLS[0], name: "AMA OS: " + a0.staff.name } as unknown as typeof dev; } }
+      // 19 Dec 2026 (Tate): who may move children on the double class list (dblmove): the person signed in, or for a connected device, whoever connected it
+      const dblWho = async () => { if (viewer) return viewer; if (!dev?.created_by) return null;
+        const r = await sql`select name, array(select perm from ama_os.permissions p where lower(p.email) = lower(st.email)) as perms from ama_os.staff st where active and lower(name) = lower(${s(dev.created_by)}) limit 1`;
+        return r.length ? { name: s(r[0].name), perms: r[0].perms as string[] } : null; };
       if (!dev) return json({ ok: false, unpaired: true, error: "This tablet isn't connected. Ask a staff member for a code." }, 401);
       if (act === "bye") { // the tablet or the double class page disconnected itself
         await sql`update ama_os.checkin_devices set revoked_at = now(), revoked_by = 'Disconnected on the device' where id = ${dev.id} and revoked_at is null`;
@@ -349,16 +355,30 @@ Deno.serve(async (req) => {
         const cmd = r[0]?.cmd as Row | null;
         return json({ ok: true, cmd: cmd && Date.now() - new Date(s(cmd.at)).getTime() < 15 * 60000 ? cmd : null, fk: st.fk });
       }
+      if (act === "ldmove") { // 19 Dec 2026 (Tate): double-tap on the double class page: move a child between staying (both classes) and going home
+        const who = await dblWho();
+        if (!can(who, "dblmove")) return json({ ok: false, error: "Moving children on this list isn't switched on for " + (who ? who.name.split(" ")[0] : "this device") + ". Ask Mark (Staff access: Move kids on the double class list)." });
+        const school = SCHOOLS.find((x) => x === s(b.school)) ?? dev.school, first = s(b.first), mid = s(b.member), day = await dayAt(school);
+        const c = day.classes.find((x) => s(x.id) === first); if (!c || !mid) return json({ ok: false, error: "That class isn't on today." });
+        if (b.reset) await sql`delete from ama_os.ld_double_moves where ymd = ${ymdNow()}::date and first_id = ${first} and member_id = ${mid}`;
+        else await sql`insert into ama_os.ld_double_moves (ymd, school, first_id, member_id, stay, by_name) values (${ymdNow()}::date, ${school}, ${first}, ${mid}, ${!!b.stay}, ${who!.name})
+          on conflict (ymd, first_id, member_id) do update set stay = excluded.stay, by_name = excluded.by_name, at = now()`;
+        await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${who!.name}, '', 'staff', 'double class: child moved', ${sql.json({ school, cls: s(c.name), start: s(c.start), member: mid, stay: !!b.stay, reset: !!b.reset, device: dev.id } as never)})`;
+        return json({ ok: true });
+      }
       if (act === "lddouble") { // 13 Dec 2026 (Tate): Little Dragons double classes today at a school: who is staying and who is going home
         const school = SCHOOLS.find((x) => x === s(b.school)) ?? dev.school, day = await dayAt(school, !!b.fresh), byId = new Map((await members()).map((m) => [s(m["Member ID"]), s(m["Student"])]));
         const isLd = (n: unknown) => /little dragons?/i.test(s(n)) && !/grading/i.test(s(n)), nm = (id: string) => byId.get(id) || "Someone (in EFC)";
         const ld = day.classes.filter((c) => isLd(c.name));
+        const MV = await ldMoves(ymdNow(), ld.map((c) => s(c.id)));
         const pairs = ld.map((c) => ({ c, n: ld.find((x) => x !== c && s(c.end) && Math.abs(mins(s(x.start)) - mins(s(c.end))) <= 5) })).filter((x) => x.n).map(({ c, n }) => {
           const bk = day.booked[s(c.id)] ?? {}, next = day.booked[s(n!.id)] ?? {}, here = Object.keys(bk).filter((id) => bk[id]), notYet = Object.keys(bk).filter((id) => !bk[id]);
           const sort = (a: string[]) => a.map(nm).sort((x, y) => x.localeCompare(y));
+          const sp = ldSplit(here, next, MV[s(c.id)]), ids = (a: string[]) => a.slice().sort((x, y) => nm(x).localeCompare(nm(y)));
           return { first: { id: c.id, name: c.name, start: c.start, end: c.end }, next: { id: n!.id, name: n!.name, start: n!.start, end: n!.end },
-            staying: sort(here.filter((id) => id in next)), going: sort(here.filter((id) => !(id in next))), notHere: sort(notYet), onlyNext: sort(Object.keys(next).filter((id) => !(id in bk))) }; });
-        return json({ ok: true, school, schools: SCHOOLS, now: minsNow(), nowS: secsNow(), error: day.error, pairs, singles: ld.filter((c) => !pairs.some((p) => p.first.id === c.id || p.next.id === c.id)).map((c) => ({ name: c.name, start: c.start, end: c.end })) });
+            staying: sort(sp.stay), going: sort(sp.go), stayIds: ids(sp.stay), goIds: ids(sp.go), moved: sp.moved, notHere: sort(notYet), onlyNext: sort(Object.keys(next).filter((id) => !(id in bk))) }; });
+        const who = await dblWho();
+        return json({ ok: true, canMove: can(who, "dblmove"), mover: who?.name ?? "", school, schools: SCHOOLS, now: minsNow(), nowS: secsNow(), error: day.error, pairs, singles: ld.filter((c) => !pairs.some((p) => p.first.id === c.id || p.next.id === c.id)).map((c) => ({ name: c.name, start: c.start, end: c.end })) });
       }
       if (act === "state") {
         const day = await dayAt(dev.school, !!b.fresh), now = minsNow(), sc = await starsCfg();

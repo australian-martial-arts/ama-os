@@ -71,6 +71,11 @@
   .stay .kid{background:var(--stay)} .go .kid{background:var(--go)}
   .kid i{flex:none;font-style:normal;width:36px;height:36px;border-radius:10px;display:grid;place-items:center;font-size:13px;font-weight:800;color:#fff}
   .stay .kid i{background:var(--green)} .go .kid i{background:#d9822b}
+  .kid[data-mid]{cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none} .kid.mv{box-shadow:inset 0 0 0 2px currentColor} .kid.mv span:after{content:" \2194";font-size:13px;opacity:.6}
+  .mvh{margin:0;padding:0 24px 14px;color:var(--ink3);font-size:13px}
+  .dtoast{position:fixed;left:50%;bottom:max(24px,env(safe-area-inset-bottom));transform:translateX(-50%);background:#111;color:#fff;border-radius:14px;padding:12px 16px;display:flex;gap:14px;align-items:center;z-index:30;box-shadow:0 10px 30px rgba(0,0,0,.3);max-width:92vw;font:600 15px Inter,sans-serif}
+  .dtoast[hidden]{display:none} .dtoast button{background:none;border:0;color:var(--gold);font:800 15px Inter,sans-serif;padding:4px}
+  body.muon .dtoast{bottom:230px} @media(min-width:1000px){body.muon .dtoast{bottom:24px}}
   .none{color:var(--ink3);margin:0;font-size:15px}
   .extra{border-top:1px solid var(--line);padding:14px 24px 18px;display:flex;flex-wrap:wrap;gap:10px 22px;font-size:15px;color:var(--ink2)} .extra > div{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
   .extra b{color:var(--ink);margin-right:2px} .extra .ch{background:var(--panel2);border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-weight:600;color:var(--ink);font-size:14px}
@@ -329,7 +334,7 @@
       if (r.ok) { LV.next = 0; await lvRead(); return; } } catch (e) {} } }
   /* 19 Dec 2026 (Tate: "free kiosk still isn't showing up"): the tablet kept the old page. Every 10 minutes the page checks for a newer version of
      itself and reloads: at once if no music is playing, otherwise when the song ends. AMA OS can also send Reload (Check-in tablets > Tablets). */
-  const DBL_VER = '20261219e';
+  const DBL_VER = '20261219f';
   function dbReload(now) { if (now || !LM.on || AU.paused) { location.reload(); return; } DBV.wait = true; }
   const DBV = { wait: false };
   AU.addEventListener('ended', () => { if (DBV.wait) location.reload(); });
@@ -394,7 +399,11 @@
     if (hot) { const v = MU.s.volume == null ? 60 : MU.s.volume; MU.was = v; muDo('vol', { v: Math.round(v * 0.3) }); }
     else if (MU.was != null) { muDo('vol', { v: MU.was }); MU.was = null; } }
 
-  const kids = (a) => a && a.length ? '<div class="kids">' + a.map((n) => '<div class="kid"><i>' + esc(ini(n)) + '</i><span>' + esc(short(n)) + '</span></div>').join('') + '</div>' : '<p class="none">No one</p>';
+  /* 19 Dec 2026 (Tate: "double tap so they can change people from doing 1 or 2"): each name carries its member id, the double class and which
+     side it is on; a double-tap moves it to the other side (needs "Move kids on the double class list" in Staff access). */
+  const kids = (p, side) => { const a = side === 'stay' ? p.staying : p.going, ids = (side === 'stay' ? p.stayIds : p.goIds) || [], mv = new Set(p.moved || []);
+    return a && a.length ? '<div class="kids">' + a.map((n, i) => '<div class="kid' + (mv.has(ids[i]) ? ' mv' : '') + '"' + (ids[i] ? ' data-mid="' + esc(ids[i]) + '" data-first="' + esc(p.first.id) + '" data-side="' + side + '" data-nm="' + esc(n) + '"' : '') +
+      (mv.has(ids[i]) ? ' title="Moved by hand"' : '') + '><i>' + esc(ini(n)) + '</i><span>' + esc(short(n)) + '</span></div>').join('') + '</div>' : '<p class="none">No one</p>'; };
   /* 19 Dec 2026 (Tate: "could be way better"): the time in minutes with fractions, from Sydney's clock on the server (seconds since midnight)
      moved on by this tablet's own clock since then, so the countdown can run every second. */
   const nowF = () => { const d = D || {}, gone = (Date.now() - (at || Date.now())) / 1000; return d.nowS != null ? (d.nowS + gone) / 60 : (d.now ?? 0) + gone / 60; };
@@ -416,8 +425,8 @@
       '<div class="ht"><span class="phase" id="rtag">' + esc(f.tag) + '</span><h2 id="rhead">' + esc(f.head) + '</h2><p>' + esc(p.first.name) + ' · ' + t12(p.first.start) + ' then ' + t12(p.next.start) + ', ends ' + t12(p.next.end) + '</p>' +
       '<div class="tl" style="--a:' + A + 'fr;--b:' + B + 'fr"><span><i style="width:' + (f.ph === 'before' ? 0 : now >= f.e0 ? 100 : f.seg * 100).toFixed(1) + '%"></i><em>1st class</em></span><span><i style="width:' + (now >= f.e0 ? f.seg * 100 : 0).toFixed(1) + '%"></i><em>2nd class</em></span>' +
       '<b class="now" id="rnow" style="left:calc(' + (f.at * 100).toFixed(2) + '% - 1px)"></b></div><div class="tlt"><span>' + t12(p.first.start) + '</span><span>' + t12(p.next.start) + '</span><span>' + t12(p.next.end) + '</span></div></div></div>' +
-      '<div class="cols"><div class="col stay"><h3><b>' + p.staying.length + '</b><span>Staying<small>for the ' + t12(p.next.start) + ' class</small></span></h3>' + kids(p.staying) + '</div>' +
-      '<div class="col go"><h3><b>' + p.going.length + '</b><span>Going home<small>at ' + t12(p.first.end || p.next.start) + '</small></span></h3>' + kids(p.going) + '</div></div>' +
+      '<div class="cols"><div class="col stay"><h3><b>' + p.staying.length + '</b><span>Staying<small>for the ' + t12(p.next.start) + ' class</small></span></h3>' + kids(p, 'stay') + '</div>' +
+      '<div class="col go"><h3><b>' + p.going.length + '</b><span>Going home<small>at ' + t12(p.first.end || p.next.start) + '</small></span></h3>' + kids(p, 'go') + '</div></div>' + ((D || {}).canMove ? '<p class="mvh">Double-tap a name to move them between staying and going home.</p>' : '') +
       (p.notHere.length || p.onlyNext.length ? '<div class="extra">' + (p.notHere.length ? '<div><b>Not here yet</b> <small>(booked ' + t12(p.first.start) + ')</small>' + p.notHere.map((n) => '<span class="ch">' + esc(short(n)) + '</span>').join('') + '</div>' : '') +
         (p.onlyNext.length ? '<div><b>Joining at ' + t12(p.next.start) + '</b>' + p.onlyNext.map((n) => '<span class="ch">' + esc(short(n)) + '</span>').join('') + '</div>' : '') + '</div>' : '') + '</section>';
   }
@@ -429,6 +438,28 @@
     $('rfg').setAttribute('stroke-dashoffset', (CIRC * (1 - f.seg)).toFixed(1)); $('rnow').style.left = 'calc(' + (f.at * 100).toFixed(2) + '% - 1px)';
   }
   const TK = { p: null, ph: '' }; setInterval(() => { if (document.visibilityState === 'visible') tick(); }, 1000);
+  const DT = { el: null, at: 0 }; let toT = 0;
+  function toast(msg, undo) { let b = $('dtoast'); if (!b) { b = document.createElement('div'); b.id = 'dtoast'; b.className = 'dtoast'; document.body.appendChild(b); }
+    b.innerHTML = '<span>' + esc(msg) + '</span>' + (undo ? '<button type="button">Undo</button>' : ''); b.hidden = false; if (undo) b.querySelector('button').onclick = () => { b.hidden = true; undo(); };
+    clearTimeout(toT); toT = setTimeout(() => { b.hidden = true; }, undo ? 7000 : 4500); }
+  $('main').addEventListener('pointerup', (e) => { const k = e.target.closest('.kid[data-mid]'); if (!k) { DT.el = null; return; }
+    const key = k.dataset.first + '|' + k.dataset.mid, now = Date.now();
+    if (DT.el === key && now - DT.at < 400) { DT.el = null; e.preventDefault(); ldMove(k.dataset.first, k.dataset.mid, k.dataset.side === 'stay' ? 'go' : 'stay', k.dataset.nm, true); }
+    else { DT.el = key; DT.at = now; } });
+  $('main').addEventListener('dblclick', (e) => { if (e.target.closest('.kid')) e.preventDefault(); });
+  async function ldMove(first, mid, to, name, undoable) {
+    if (!(D || {}).canMove) { toast('Moving children isn\u2019t switched on for ' + ((D && D.mover) ? D.mover.split(' ')[0] : 'this device') + '. Ask Mark (Staff access).'); return; }
+    const p = (D.pairs || []).find((x) => String(x.first.id) === String(first)); if (!p) return;
+    const from = to === 'stay' ? 'go' : 'stay', A = from === 'stay' ? ['staying', 'stayIds'] : ['going', 'goIds'], B = to === 'stay' ? ['staying', 'stayIds'] : ['going', 'goIds'];
+    const i = (p[A[1]] || []).indexOf(mid); if (i < 0) return;
+    const nm = p[A[0]][i]; p[A[0]].splice(i, 1); p[A[1]].splice(i, 1); p[B[0]].push(nm); p[B[1]].push(mid);
+    const ord = p[B[1]].map((id, j) => [p[B[0]][j], id]).sort((x, y) => x[0].localeCompare(y[0])); p[B[0]] = ord.map((x) => x[0]); p[B[1]] = ord.map((x) => x[1]);
+    const mv = new Set(p.moved || []); if (mv.has(mid)) mv.delete(mid); else mv.add(mid); p.moved = [...mv]; draw();
+    try { const r = await call({ act: 'ldmove', school: D.school || school, first, member: mid, stay: to === 'stay' });
+      if (!r.ok) { toast(r.error || 'Not moved.'); load(true); return; }
+      if (undoable) toast(short(name) + (to === 'stay' ? ' is staying for the second class' : ' is going home after the first class'), () => ldMove(first, mid, from, name, false)); }
+    catch (err) { toast(err.message || 'No internet just now.'); load(true); }
+  }
   // 15 Dec 2026 (Tate: "what about the notifications"): this device's own alert, 5 minutes before the first class ends, for the
   // school it is showing. iPhone and iPad only allow it once the app is on the home screen.
   const PUSHK = 'amaDoublePush', canPush = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
