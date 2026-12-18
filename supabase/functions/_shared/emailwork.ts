@@ -250,11 +250,11 @@ export async function emailWork(me: Me, b: Row): Promise<Row | null> {
     await sql`update ama_os.email_threads set replying_by = ${b.on ? me.name : ""}, replying_at = ${b.on ? new Date() : null} where id = ${id} and (${!!b.on} or replying_by = ${me.name})`; return { ok: true };
   }
   if (op === "draftsave") { // saved as you type: AMA OS keeps it (with who started it) and so does Gmail's Drafts folder in info@
-    const did = Number(b.draftId) || 0, f = { to: s(b.to), cc: s(b.cc), subject: s(b.subject), body: s(b.body), threadId: s(b.threadId), inReplyTo: s(b.inReplyTo), refs: s(b.refs) };
+    const did = Number(b.draftId) || 0, f = { to: s(b.to), cc: s(b.cc), subject: s(b.subject), body: s(b.body), html: s(b.html).slice(0, 200000), threadId: s(b.threadId), inReplyTo: s(b.inReplyTo), refs: s(b.refs) };
     let row = did ? (await sql`select * from ama_os.email_drafts where id = ${did}`)[0] : null;
     if (!row && f.threadId) row = (await sql`select * from ama_os.email_drafts where thread_id = ${f.threadId} and by = ${me.name} order by updated_at desc limit 1`)[0] ?? null;
-    if (row) await sql`update ama_os.email_drafts set to_addr = ${f.to}, cc = ${f.cc}, subject = ${f.subject}, body = ${f.body}, in_reply_to = ${f.inReplyTo}, refs = ${f.refs}, updated_at = now() where id = ${Number(row.id)}`;
-    else row = (await sql`insert into ama_os.email_drafts (thread_id, by, to_addr, cc, subject, body, in_reply_to, refs) values (${f.threadId}, ${me.name}, ${f.to}, ${f.cc}, ${f.subject}, ${f.body}, ${f.inReplyTo}, ${f.refs}) returning *`)[0];
+    if (row) await sql`update ama_os.email_drafts set to_addr = ${f.to}, cc = ${f.cc}, subject = ${f.subject}, body = ${f.body}, html = ${f.html}, in_reply_to = ${f.inReplyTo}, refs = ${f.refs}, updated_at = now() where id = ${Number(row.id)}`;
+    else row = (await sql`insert into ama_os.email_drafts (thread_id, by, to_addr, cc, subject, body, html, in_reply_to, refs) values (${f.threadId}, ${me.name}, ${f.to}, ${f.cc}, ${f.subject}, ${f.body}, ${f.html}, ${f.inReplyTo}, ${f.refs}) returning *`)[0];
     const { buildRaw } = await import("./gmail.ts"), raw = buildRaw({ ...f, files: [] });
     if (typeof raw === "string") { // mirror into Gmail's Drafts (best effort; AMA OS's copy is what the screen uses)
       const msg = { message: { raw, ...(f.threadId ? { threadId: f.threadId } : {}) } }, gid = s(row.gmail_id);
@@ -273,10 +273,10 @@ export async function emailWork(me: Me, b: Row): Promise<Row | null> {
   if (op === "draftget") { // the draft for one email: yours first, then anyone else's
     const r = await sql`select * from ama_os.email_drafts where thread_id = ${s(b.threadId)} order by (by = ${me.name}) desc, updated_at desc limit 1`;
     const x = r[0]; if (!x) return { ok: true, draft: null };
-    return { ok: true, draft: { draftId: Number(x.id), by: s(x.by), mine: s(x.by) === me.name, at: new Date(x.updated_at as string).getTime(), to: s(x.to_addr), cc: s(x.cc), subject: s(x.subject), body: s(x.body), threadId: s(x.thread_id), inReplyTo: s(x.in_reply_to), refs: s(x.refs) } };
+    return { ok: true, draft: { draftId: Number(x.id), by: s(x.by), mine: s(x.by) === me.name, at: new Date(x.updated_at as string).getTime(), to: s(x.to_addr), cc: s(x.cc), subject: s(x.subject), body: s(x.body), html: s(x.html), threadId: s(x.thread_id), inReplyTo: s(x.in_reply_to), refs: s(x.refs) } };
   }
   if (op === "draftbyid") { const x = (await sql`select * from ama_os.email_drafts where id = ${Number(b.draftId) || 0}`)[0]; if (!x) return { ok: false, error: "That draft has gone (sent or discarded)." };
-    return { ok: true, draft: { draftId: Number(x.id), by: s(x.by), mine: s(x.by) === me.name, at: new Date(x.updated_at as string).getTime(), to: s(x.to_addr), cc: s(x.cc), subject: s(x.subject), body: s(x.body), threadId: s(x.thread_id), inReplyTo: s(x.in_reply_to), refs: s(x.refs) } }; }
+    return { ok: true, draft: { draftId: Number(x.id), by: s(x.by), mine: s(x.by) === me.name, at: new Date(x.updated_at as string).getTime(), to: s(x.to_addr), cc: s(x.cc), subject: s(x.subject), body: s(x.body), html: s(x.html), threadId: s(x.thread_id), inReplyTo: s(x.in_reply_to), refs: s(x.refs) } }; }
   if (op === "draftdel") { await draftDelete(String(Number(b.draftId) || 0)); return { ok: true }; }
   if (op === "counts") { // My Day and the tag chips
     const w = await sql`select count(*)::int as n, min(last_at) as oldest from ama_os.email_threads where in_inbox and status = 'open' and last_in and not (tag = any(${NOT_WAITING}))`;

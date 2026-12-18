@@ -8,18 +8,19 @@
   var API = function (b) { return window.AMAOS_API({ act: 'texts' }, b); };
   var esc = function (v) { return String(v == null ? '' : v).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
   var TZ = 'Australia/Sydney', LOC = 'mJHWOMMUzCTf7U6UVESA';
-  var S = { chan: {}, tc: {}, tcBusy: {}, el: null, box: 'open', q: '', rows: [], counts: {}, sync: {}, canSend: false, open: null, cur: -1, th: null, fam: {}, busy: false, more: true, draft: {}, side: true, pending: null };
+  var S = { why: {}, chan: {}, tc: {}, tcBusy: {}, el: null, box: 'open', q: '', rows: [], counts: {}, sync: {}, canSend: false, open: null, cur: -1, th: null, fam: {}, busy: false, more: true, draft: {}, side: true, pending: null };
   var EMOJI = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{1F000}-\u{1F2FF}\u{FE0F}]/u;
-  var BOXES = [['open', 'Open'], ['unread', 'Unread'], ['waiting', 'Reply needed'], ['mine', 'Mine'], ['done', 'Done'], ['staff', 'Staff'], ['all', 'All'], ['calls', 'Calls'], ['fb', 'Facebook'], ['ig', 'Instagram']];
+  var BOXES = [['open', 'Open'], ['unread', 'Unread'], ['waiting', 'Reply needed'], ['mine', 'Mine'], ['done', 'Done'], ['snoozed', 'Snoozed'], ['staff', 'Staff'], ['all', 'All'], ['calls', 'Calls'], ['problems', 'Problem calls'], ['fb', 'Facebook'], ['ig', 'Instagram']];
   // 15 Dec 2026 (Tate: "a section in the texts for meta messages from insta and facebook from ghl"): Messenger and Instagram DMs from GHL
   var CH = { sms: 'Text', fb: 'Messenger', ig: 'Instagram' };
   var IC = (function () { var s = function (d) { return '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + d + '</svg>'; };
     return { fb: s('<path d="M12 3C7 3 3 6.7 3 11.3c0 2.6 1.3 4.9 3.3 6.4V21l3-1.7c.9.3 1.8.4 2.7.4 5 0 9-3.7 9-8.4S17 3 12 3z"/><path d="M7.5 13.5l3-3 2.2 2 3.8-3"/>'),
       ig: s('<rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r=".9" fill="currentColor"/>'),
       open: s('<path d="M3 13l2.5-8h13L21 13v6H3z"/><path d="M3 13h5l1.5 2.5h5L16 13h5"/>'), unread: s('<circle cx="12" cy="12" r="4" fill="currentColor"/>'), waiting: s('<path d="M4 5h16v11H8l-4 4z"/><path d="M9 10h6"/>'),
-      mine: s('<circle cx="12" cy="8" r="3.8"/><path d="M4.5 20c1.2-3.6 4-5.3 7.5-5.3s6.3 1.7 7.5 5.3"/>'), done: s('<circle cx="12" cy="12" r="8.5"/><path d="M8 12.3l2.7 2.7L16 9.5"/>'), staff: s('<circle cx="9" cy="8" r="3.2"/><path d="M3 19c.9-3 3.1-4.4 6-4.4s5.1 1.4 6 4.4"/><path d="M16 5.5a3 3 0 0 1 0 5.6M18 14.8c1.5.6 2.5 1.9 3 4.2"/>'), all: s('<path d="M4 7h16M4 12h16M4 17h16"/>'),
+      mine: s('<circle cx="12" cy="8" r="3.8"/><path d="M4.5 20c1.2-3.6 4-5.3 7.5-5.3s6.3 1.7 7.5 5.3"/>'), done: s('<circle cx="12" cy="12" r="8.5"/><path d="M8 12.3l2.7 2.7L16 9.5"/>'), snoozed: s('<circle cx="12" cy="13" r="7.5"/><path d="M12 9.5V13l2.5 1.5M5 4.5L3 6.5M19 4.5l2 2"/>'), staff: s('<circle cx="9" cy="8" r="3.2"/><path d="M3 19c.9-3 3.1-4.4 6-4.4s5.1 1.4 6 4.4"/><path d="M16 5.5a3 3 0 0 1 0 5.6M18 14.8c1.5.6 2.5 1.9 3 4.2"/>'), all: s('<path d="M4 7h16M4 12h16M4 17h16"/>'),
       back: s('<path d="M20 12H5M11 6l-6 6 6 6"/>'), send: s('<path d="M4 12l16-8-6 16-2.5-6.5z"/><path d="M11.5 13.5L20 4"/>'), side: s('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/>'),
       ext: s('<path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5H5V6h5"/>'), spark: s('<path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M18.5 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/>'), search: s('<circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/>'), dot: s('<circle cx="12" cy="12" r="3.5" fill="currentColor"/>'),
+      problems: s('<path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17.5v.01"/>'),
       calls: s('<path d="M5 4h3.5l1.5 4.5-2 1.3a11 11 0 0 0 6.2 6.2l1.3-2L20 15.5V19a1.5 1.5 0 0 1-1.6 1.5C10.6 20 4 13.4 3.5 5.6A1.5 1.5 0 0 1 5 4z"/>') }; })();
   function day(v) { return new Date(v).toLocaleDateString('en-AU', { timeZone: TZ }); }
   function when(v) { var d = new Date(v), now = new Date(); if (isNaN(d)) return ''; if (day(d) === day(now)) return d.toLocaleTimeString('en-AU', { timeZone: TZ, hour: 'numeric', minute: '2-digit' });
@@ -64,7 +65,7 @@
     '.tx-tg{font-size:11px;font-weight:600;border-radius:999px;padding:1px 7px;background:var(--panel-2);color:var(--ink-2)}.tx-tg.need{background:#fff3c4;color:#7a5600}.tx-tg.dn{background:#e6f4ea;color:#1e6b3a}' +
     'html[data-theme=dark] .tx-tg.need{background:rgba(255,210,0,.14);color:#f3d36b}html[data-theme=dark] .tx-tg.dn{background:rgba(52,168,83,.18);color:#8fd6a5}' +
     '.tx-th{display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--bg)}.tx-hd{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--panel)}' +
-    '.tx-hd .who{min-width:0;flex:1}.tx-hd .nm{font-weight:700;font-size:15.5px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tx-hd .ph{font-size:12.5px;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tx-hd .sp{display:none}.tx-hd .acts{display:flex;gap:6px;flex:none}' +
+    '.tx-hd .who{min-width:0;flex:1}.tx-hd .nm{font-weight:700;font-size:15.5px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tx-hd .ph{font-size:12.5px;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tx-hd .sp{display:none}.tx-hd .acts{display:flex;gap:6px;flex:0 1 auto;flex-wrap:wrap;justify-content:flex-end;min-width:0}.tx-hd .acts .tx-ib{white-space:nowrap}.tx-hd .who{min-width:120px}' +
     '.tx-ib{display:inline-flex;align-items:center;gap:6px;font:inherit;font-size:13px;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:8px;padding:6px 10px;cursor:pointer;text-decoration:none;white-space:nowrap}' +
     '.tx-ib:hover{background:var(--panel-2)}.tx-ib.pri{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:700}.tx-ib.ok{background:#e6f4ea;color:#1e6b3a;border-color:#b7dfc3}.tx-ib.icon{padding:6px 8px}' +
     '.tx-bk{display:none}.tx-msgs{flex:1;overflow:auto;padding:16px 18px 8px;display:flex;flex-direction:column;min-height:0}' +
@@ -111,8 +112,18 @@
   function callRow(r, i) { var c = callTxt(r);
     return '<div class="tx-row' + (S.open === r.id ? ' on' : '') + (i === S.cur && S.open !== r.id ? ' kb' : '') + '" data-id="' + esc(r.id) + '" data-i="' + i + '">' + av(r.name || r.phone) +
       '<div style="min-width:0"><div class="tx-r1"><span class="tx-nm">' + esc(r.name || phone(r.phone) || 'Unknown caller') + '</span><span class="tx-tm">' + when(r.at) + '</span></div>' +
-      '<div class="tx-r2"><div class="tx-sn"' + (c.miss ? ' style="color:#c0392b"' : '') + '>' + esc(c.t + (r.by_name && !c.miss ? ' · ' + first(r.by_name) : '')) + '</div></div></div></div>'; }
-  function cnt(b) { var C = S.counts || {}; return { open: C.open, unread: C.unread, waiting: C.waiting, mine: C.mine, staff: C.staff, fb: C.fb, ig: C.ig, calls: S.callMissed }[b]; }
+      '<div class="tx-r2"><div class="tx-sn"' + (c.miss ? ' style="color:#c0392b"' : '') + '>' + esc(c.t + (r.by_name && !c.miss ? ' · ' + first(r.by_name) : '')) + '</div></div>' +
+      (r.ai_problem ? '<div class="tx-r2"><div class="tx-sn" style="color:#c0392b;font-weight:600">Needs a look: ' + esc(r.ai_why || r.ai_summary || '') + '</div></div>' : r.ai_summary ? '<div class="tx-r2"><div class="tx-sn">' + esc(r.ai_summary) + '</div></div>' : '') + '</div></div>'; }
+  // 17 Dec 2026 (Tate: "see the call recordings on ama os, and u can like ai the transcription and if there is a problem it alerts selected people")
+  function callAi(c) { var h = '';
+    if (c.ai_summary) h += '<div style="margin-top:6px;font-size:13px;color:var(--ink);text-align:left">' + (c.ai_problem ? '<b style="color:#c0392b">Needs a look' + (c.ai_kind ? ' (' + esc(c.ai_kind) + ')' : '') + ':</b> ' + esc(c.ai_why || '') + '<br>' : '') + esc(c.ai_summary) + '</div>';
+    else if (c.duration >= 15 && c.ai_status === 'waiting') h += '<div style="margin-top:4px;font-size:12px;color:var(--ink-3)">Summary comes once GHL has the transcript.</div>';
+    var tr = Array.isArray(c.ai_tr) ? c.ai_tr : [];
+    if (tr.length) h += '<details style="margin-top:6px;text-align:left;font-size:12.5px"><summary style="cursor:pointer;color:var(--ink-2)">Transcript</summary><div style="max-height:260px;overflow:auto;padding:6px 0;line-height:1.5">' + tr.map(function (l) { var w = l.w === 's' ? (c.ai_staff ? c.ai_staff + ' (AMA)' : 'AMA') : l.w === 'c' ? (c.ai_caller || 'Caller') : l.w === 'x' ? 'Recorded message' : 'Not sure';
+      return '<div' + (l.w === 's' ? ' style="padding-left:14px"' : '') + '><span style="font-weight:600;color:' + (l.w === 's' ? '#1d6fb8' : l.w === 'c' ? 'var(--ink)' : 'var(--ink-3)') + '">' + esc(w) + ':</span> ' + esc(l.text) + '</div>'; }).join('') + '</div></details>';
+    return h; }
+  function callRec(c) { return c.duration > 0 ? '<div style="margin-top:6px"><button type="button" class="tx-ib" data-rec="' + esc(c.id) + '">Play recording</button></div>' : ''; }
+  function cnt(b) { var C = S.counts || {}; return { open: C.open, unread: C.unread, waiting: C.waiting, mine: C.mine, staff: C.staff, fb: C.fb, ig: C.ig, calls: S.callMissed, problems: S.callProblems }[b]; }
   function socs(r) { return String((r && r.social) || '').split(',').filter(Boolean); }
   function chTag(c) { return '<span class="tx-ch ' + c + '">' + IC[c] + CH[c] + '</span>'; }
   // the channels a reply can go on: a text if there's a mobile, Messenger / Instagram if they've written there
@@ -127,9 +138,9 @@
     var bx = BOXES.filter(function (b) { return b[0] === S.box; })[0] || BOXES[0];
     var lc = '<section class="tx-lc"><div class="tx-srch">' + IC.search + '<input id="txQ" type="search" placeholder="Search name, mobile or words" value="' + esc(S.q) + '" aria-label="Search texts"></div>' +
       '<div class="tx-mchips">' + boxes().map(function (b) { var n = cnt(b[0]); return '<button type="button" data-box="' + b[0] + '" aria-pressed="' + (!S.q && S.box === b[0]) + '">' + b[1] + (n ? ' ' + n : '') + '</button>'; }).join('') + '</div>' +
-      '<div class="tx-bh"><b>' + esc(S.q ? 'Search results' : bx[1]) + '</b>' + (S.q ? '' : S.box === 'waiting' ? 'the family texted last' : S.box === 'done' ? 'recently done first' : S.box === 'fb' ? 'Messenger messages from GHL, newest first' : S.box === 'ig' ? 'Instagram messages from GHL, newest first' : S.box === 'calls' ? 'GHL calls, newest first' + (S.callMissed ? ' · ' + S.callMissed + ' missed today' : '') : 'newest first') + '</div>' +
-      '<div class="tx-list" id="txList">' + (S.rows.length ? S.rows.map(S.box === 'calls' && !S.q ? callRow : row).join('') + (S.more ? '<div class="tx-empty"><button type="button" class="tx-ib" id="txMore">Show more</button></div>' : '') :
-        '<div class="tx-empty">' + (S.busy ? 'Loading…' : S.q ? 'No texts match “' + esc(S.q) + '”.' : S.box === 'waiting' ? 'Nothing waiting for a reply.' : S.box === 'unread' ? 'All read.' : S.box === 'calls' ? 'No calls yet. Calls show here as GHL logs them (new calls from 16 December).' : S.box === 'fb' || S.box === 'ig' ? (S.sync && S.sync.socialLeft ? 'Bringing in ' + CH[S.box] + ' messages from GHL. They show here as each conversation is read.' : 'No ' + CH[S.box] + ' messages.') : 'Nothing here.') + '</div>') + '</div></section>';
+      '<div class="tx-bh"><b>' + esc(S.q ? 'Search results' : bx[1]) + '</b>' + (S.q ? '' : S.box === 'waiting' ? 'the family texted last' : S.box === 'snoozed' ? 'they come back on their own' : S.box === 'done' ? 'recently done first' : S.box === 'fb' ? 'Messenger messages from GHL, newest first' : S.box === 'ig' ? 'Instagram messages from GHL, newest first' : S.box === 'problems' ? 'calls the AI thinks need a look, newest first' + alertLine() : S.box === 'calls' ? 'GHL calls, newest first' + (S.callMissed ? ' · ' + S.callMissed + ' missed today' : '') : 'newest first') + '</div>' +
+      '<div class="tx-list" id="txList">' + (S.rows.length ? S.rows.map((S.box === 'calls' || S.box === 'problems') && !S.q ? callRow : row).join('') + (S.more ? '<div class="tx-empty"><button type="button" class="tx-ib" id="txMore">Show more</button></div>' : '') :
+        '<div class="tx-empty">' + (S.busy ? 'Loading…' : S.q ? 'No texts match “' + esc(S.q) + '”.' : S.box === 'waiting' ? 'Nothing waiting for a reply.' : S.box === 'snoozed' ? 'Nothing snoozed. Press Snooze on a conversation to hide it till later.' : S.box === 'unread' ? 'All read.' : S.box === 'problems' ? 'No problem calls. Each answered call gets an AI summary once GHL has its transcript, and any that sound like a problem show here.' : S.box === 'calls' ? 'No calls yet. Calls show here as GHL logs them (new calls from 16 December).' : S.box === 'fb' || S.box === 'ig' ? (S.sync && S.sync.socialLeft ? 'Bringing in ' + CH[S.box] + ' messages from GHL. They show here as each conversation is read.' : 'No ' + CH[S.box] + ' messages.') : 'Nothing here.') + '</div>') + '</div></section>';
     var th = '<section class="tx-th" id="txTh">' + (S.open ? thread() : '<div class="tx-blank"><div>Pick a conversation<div class="tx-kbd"><kbd>j</kbd> <kbd>k</kbd> move · <kbd>Enter</kbd> open · <kbd>e</kbd> done · <kbd>u</kbd> unread · <kbd>/</kbd> search</div></div></div>') + '</section>';
     var sd = '<aside class="tx-side" id="txSide">' + (S.open ? side() : '') + '</aside>';
     var scroll = el.querySelector('#txList') ? el.querySelector('#txList').scrollTop : 0;
@@ -145,7 +156,7 @@
     return '<div class="tx-row' + (S.open === r.id ? ' on' : '') + (i === S.cur && S.open !== r.id ? ' kb' : '') + (un ? ' un' : '') + '" data-id="' + esc(r.id) + '" data-i="' + i + '">' + av(r.name || r.phone) +
       '<div style="min-width:0"><div class="tx-r1"><span class="tx-nm">' + esc(r.name || phone(r.phone) || 'Unknown') + '</span><span class="tx-tm">' + when(r.last_at) + '</span></div>' +
       '<div class="tx-r2"><div class="tx-sn">' + esc(pre + (r.last_body || '')) + '</div>' + (un ? '<span class="tx-bd" title="Unread"></span>' : '') + '</div>' +
-      ((need || r.handler || r.status === 'done' || sc.length) ? '<div class="tx-tags">' + sc.map(chTag).join('') + (need ? '<span class="tx-tg need">Reply needed</span>' : '') + (r.handler && r.status !== 'done' ? '<span class="tx-tg">' + esc(first(r.handler)) + '</span>' : '') + (r.status === 'done' ? '<span class="tx-tg dn">Done</span>' : '') + '</div>' : '') + '</div></div>';
+      ((need || r.handler || r.status === 'done' || r.status === 'snoozed' || sc.length) ? '<div class="tx-tags">' + sc.map(chTag).join('') + (need ? '<span class="tx-tg need">Reply needed</span>' : '') + (r.handler && r.status !== 'done' ? '<span class="tx-tg">' + esc(first(r.handler)) + '</span>' : '') + (r.status === 'done' ? '<span class="tx-tg dn">Done</span>' : '') + (r.status === 'snoozed' ? '<span class="tx-tg dn">' + esc(snzTxt(r)) + '</span>' : '') + '</div>' : '') + '</div></div>';
   }
   function thread() {
     var t = S.th && S.th.thread; if (!t) return '<div class="tx-blank">Loading…</div>';
@@ -153,15 +164,15 @@
     var out = '', lastDay = '', prev = null;
     items.forEach(function (x, i) {
       var d = dayLabel(x.at); if (d !== lastDay) { out += '<div class="tx-day">' + esc(d) + '</div>'; lastDay = d; prev = null; }
-      if (x.k === 'c') { var ct = callTxt(x.c); out += '<div class="tx-note" style="text-align:center;background:none;border:0' + (ct.miss ? ';color:#c0392b' : '') + '">' + IC.calls.replace('width="18" height="18"', 'width="14" height="14" style="vertical-align:-2px"') + ' ' + esc(ct.t) + ' · ' + clock(x.at) + (x.c.by_name ? ' · ' + esc(first(x.c.by_name)) : '') + '</div>'; prev = null; return; }
+      if (x.k === 'c') { var ct = callTxt(x.c); out += '<div class="tx-note" style="text-align:center;background:none;border:0' + (ct.miss ? ';color:#c0392b' : '') + '">' + IC.calls.replace('width="18" height="18"', 'width="14" height="14" style="vertical-align:-2px"') + ' ' + esc(ct.t) + ' · ' + clock(x.at) + (x.c.by_name ? ' · ' + esc(first(x.c.by_name)) : '') + callRec(x.c) + callAi(x.c) + '</div>'; prev = null; return; }
       if (x.k === 'n') { out += '<div class="tx-note"><b>Team note</b> · ' + esc(x.n.by_name) + ', ' + clock(x.at) + '<br>' + esc(x.n.text) + '</div>'; prev = null; return; }
       var m = x.m, dir = m.dir === 'in' ? 'in' : 'out', nx = items[i + 1], nm = nx && nx.k === 'm' ? nx.m : null;
       var gap = prev && (prev.dir !== m.dir || new Date(m.at) - new Date(prev.at) > 10 * 60000);
       var mc = m.channel || 'sms', last = !nm || nm.dir !== m.dir || new Date(nm.at) - new Date(m.at) > 10 * 60000 || dayLabel(nm.at) !== d || (nm.dir === 'out' && !!nm.auto !== !!m.auto) || (nm.channel || 'sms') !== mc;
-      var files = Array.isArray(m.files) ? m.files.map(function (u) { return '<br><a href="' + esc(u) + '" target="_blank" rel="noopener">Picture or file</a>'; }).join('') : '';
+      var files = Array.isArray(m.files) ? m.files.map(function (u) { var im = /\.(png|jpe?g|gif|webp|heic)(\?|$)/i.test(u); return '<br><a href="' + esc(u) + '" target="_blank" rel="noopener" data-pvu="' + esc(u) + '">' + (im ? '<img src="' + esc(u) + '" alt="Picture" loading="lazy" style="max-width:220px;max-height:220px;border-radius:8px;display:block;margin-top:4px">' : 'Picture or file') + '</a>'; }).join('') : '';
       out += '<div class="tx-b ' + dir + (mc !== 'sms' ? ' ' + mc : '') + (m.auto ? ' auto' : '') + (last ? ' last' : '') + (gap ? ' gap' : '') + '">' + esc(m.body) + files + '</div>';
       if (last) { var who = dir === 'in' ? '' : (m.auto ? (/bulk|campaign/i.test(m.source) ? 'Bulk text' : /workflow|automation|trigger/i.test(m.source) ? 'GHL workflow' : 'AMA system') : esc(first(m.by_name) || 'AMA'));
-        out += '<div class="tx-meta ' + dir + '">' + clock(m.at) + (mc !== 'sms' ? ' · ' + CH[mc] : '') + (who ? ' · ' + who : '') + (m.status && /fail|undeliver/i.test(m.status) ? ' · <span class="bad">Not delivered</span>' : '') + '</div>'; }
+        out += '<div class="tx-meta ' + dir + '">' + clock(m.at) + (mc !== 'sms' ? ' · ' + CH[mc] : '') + (who ? ' · ' + who : '') + (m.status && /fail|undeliver/i.test(m.status) ? ' · <span class="bad">Not delivered</span> · <button type="button" class="link tx-why" data-why="' + esc(m.id) + '" style="font-size:inherit;padding:0">Why?</button>' + (S.why[m.id] ? '<div class="tx-whyt" style="margin-top:4px;padding:8px 10px;border-radius:10px;background:var(--panel-2);border:1px solid var(--line);color:var(--ink);font-size:13px;max-width:420px;margin-left:auto;text-align:left">' + esc(S.why[m.id]) + '</div>' : '') : '') + '</div>'; }
       prev = m;
     });
     var mine = t.handler && first(t.handler).toLowerCase() === me();
@@ -171,6 +182,7 @@
         '<a class="tx-ib" href="' + ghlCall(t.id) + '" target="_blank" rel="noopener" title="Opens this conversation in GHL: press the phone icon there to call">' + IC.calls + ' Call in GHL</a>' : '') +
       '<button type="button" class="tx-ib hide-s" data-op="unread" title="Mark as unread (u)">Mark unread</button>' +
       '<button type="button" class="tx-ib hide-s" data-op="' + (mine ? 'drop' : 'take') + '">' + (mine ? 'Let go' : 'Assign to me') + '</button>' +
+      (t.status === 'snoozed' ? '<button type="button" class="tx-ib" data-op="undone" title="Wake it now">' + esc(snzTxt(t)) + ' · Wake</button>' : t.status === 'done' ? '' : '<button type="button" class="tx-ib" id="txSnz" title="Snooze (z)" aria-haspopup="true">Snooze</button>') +
       '<button type="button" class="tx-ib ' + (t.status === 'done' ? 'ok' : 'pri') + '" data-op="' + (t.status === 'done' ? 'undone' : 'done') + '" title="Done (e)">' + (t.status === 'done' ? IC.done + ' Done' : 'Mark done') + '</button>' +
       '<button type="button" class="tx-ib icon" id="txSideT" title="Family details" aria-label="Family details">' + IC.side + '</button></div></div>';
     var ch = chanOf(t), soc = ch !== 'sms', wl = soc ? winLeft(t, ch) : 1, shut = soc && wl <= 0, os = chans(t);
@@ -186,16 +198,26 @@
   }
   function plain(v) { return String(v).replace(/[\u2018\u2019\u201A\u201B\u2032]/g, "'").replace(/[\u201C\u201D\u201E\u2033]/g, '"').replace(/[\u2012\u2013\u2014\u2015]/g, '-').replace(/\u2026/g, '...').replace(/\u00A0/g, ' '); }
   function sugCard() { var g = S.sug;
-    if (g.busy) return '<div class="tx-sug"><div class="tx-sugh">' + IC.spark + ' ' + (g.from === 'tidy' ? 'Editing your text…' : 'Writing a suggestion…') + '</div></div>';
+    if (g.busy) return '<div class="tx-sug"><div class="tx-sugh">' + IC.spark + ' ' + (g.from === 'tidy' ? 'Editing your text…' : g.auto ? 'They need a reply. Writing a suggestion…' : 'Writing a suggestion…') + '</div></div>';
     if (g.error) return '<div class="tx-sug"><div class="tx-sugh">' + esc(g.error) + '</div><div class="tx-sugb"><button type="button" class="tx-ib" data-sug="close">Close</button></div></div>';
     var sg = segs(g.text || '');
     return '<div class="tx-sug"><div class="tx-sugh">' + IC.spark + ' ' + (g.from === 'tidy' ? 'Edited with AI' : 'Suggested reply') + '<span class="n">' + sg.n + ' characters · ' + sg.parts + ' text' + (sg.parts === 1 ? '' : 's') + '</span></div>' +
-      '<div class="tx-sugt">' + esc(g.text) + '</div><div class="tx-sugb"><button type="button" class="tx-ib pri" data-sug="use">Use this</button><button type="button" class="tx-ib" data-sug="how" data-how="Shorter">Shorter</button><button type="button" class="tx-ib" data-sug="how" data-how="Warmer">Warmer</button><button type="button" class="tx-ib" data-sug="how" data-how="More formal">More formal</button><button type="button" class="tx-ib" data-sug="again">Try again</button><button type="button" class="tx-ib" data-sug="close">' + (g.from === 'tidy' ? 'Keep mine' : 'Close') + '</button></div></div>'; }
+      '<div class="tx-sugt">' + esc(g.text) + '</div><div class="tx-sugb"><button type="button" class="tx-ib pri" data-sug="use">Use this</button><button type="button" class="tx-ib" data-sug="how" data-how="Shorter">Shorter</button><button type="button" class="tx-ib" data-sug="how" data-how="Warmer">Warmer</button><button type="button" class="tx-ib" data-sug="how" data-how="More formal">More formal</button><button type="button" class="tx-ib" data-sug="again">Try again</button><button type="button" class="tx-ib" data-sug="close">' + (g.from === 'tidy' ? 'Keep mine' : 'Close') + '</button>' + (g.auto ? '<button type="button" class="link" data-sug="autooff" style="margin-left:auto;font-size:12px;opacity:.7">Stop suggesting on its own</button>' : '') + '</div></div>'; }
   function tidy(mode, how, prev) { var tx = S.el.querySelector('#txText'), v = tx ? plain(tx.value).trim() : (S.draft[S.open] || ''), id = S.open; if (!id) return;
     mode = mode || (v ? 'edit' : 'suggest'); if (mode === 'edit' && !v) return;
-    S.sug = { id: id, busy: true, from: mode === 'edit' ? 'tidy' : 'suggest', mode: mode, base: v }; draw();
+    var was = S.sug && S.sug.id === id ? S.sug : {}; S.sug = { id: id, busy: true, from: mode === 'edit' ? 'tidy' : 'suggest', mode: mode, base: v, auto: mode === 'suggest' && was.auto, key: mode === 'suggest' ? was.key : '' }; draw();
     API({ op: 'tidy', id: id, mode: mode, text: v, how: how || '', prev: prev || '', channel: S.th && S.th.thread ? chanOf(S.th.thread) : 'sms' }).then(function (j) { if (!S.sug || S.sug.id !== id) return;
-      S.sug = j && j.ok ? { id: id, text: j.text, from: j.from, mode: mode, base: v } : { id: id, error: (j && j.error) || 'No suggestion this time.' }; draw(); }); }
+      S.sug = j && j.ok ? { id: id, text: j.text, from: j.from, mode: mode, base: v, auto: S.sug.auto, key: S.sug.key } : { id: id, error: (j && j.error) || 'No suggestion this time.' };
+      if (S.sug.key && S.sug.text) S.sugMem[S.sug.key] = S.sug; draw(); }); }
+  /* 17 Dec 2026 (Tate): when someone opens a conversation the family is waiting on, the suggested reply starts on its own
+     (same AI and wording as the Suggest a reply button; nothing sends until they press Send). Kept per message, so opening it again costs nothing. */
+  S.sugMem = {};
+  function autoOn() { try { return localStorage.getItem('amaosTxAutoSug') !== '0'; } catch (e) { return true; } }
+  function autoSug(id, j) { if (!autoOn() || !j || !j.ok || !j.canSend || S.open !== id) return;
+    var t = j.thread || {}, m = (j.msgs || [])[0]; if (!m || m.dir !== 'in' || t.status !== 'open' || (S.draft[id] || '').trim() || (S.sug && S.sug.id === id)) return;
+    if (Date.now() - new Date(m.at) > 7 * 864e5) return;
+    var key = id + '|' + m.id; if (S.sugMem[key]) { S.sug = S.sugMem[key]; draw(); return; }
+    S.sug = { id: id, auto: true, key: key }; tidy('suggest'); if (S.sug) { S.sug.auto = true; S.sug.key = key; draw(); } }
   function cnt2(d) { var sg = segs(d); if (EMOJI.test(d)) return 'No emoji in texts (they make each text cost much more)'; return sg.n ? sg.n + ' characters · ' + sg.parts + ' text' + (sg.parts === 1 ? '' : 's') + (sg.uni ? ' (special characters make each text shorter)' : '') : ''; }
   function side() {
     var t = S.th && S.th.thread; if (!t) return ''; var f = S.fam[t.id];
@@ -217,10 +239,14 @@
     if (q) { q.oninput = function () { clearTimeout(tmr); tmr = setTimeout(function () { S.q = q.value.trim(); S.cur = -1; load(); }, 300); }; if (S.qFocus) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); S.qFocus = false; } }
     Array.prototype.forEach.call(el.querySelectorAll('[data-box]'), function (b) { b.onclick = function () { S.box = b.dataset.box; S.q = ''; S.cur = -1; load(); }; });
     Array.prototype.forEach.call(el.querySelectorAll('.tx-row'), function (r) { r.onclick = function () { S.cur = Number(r.dataset.i); openThread(r.dataset.id); }; r.onmouseenter = function () { prefetch(r.dataset.id); }; r.ontouchstart = function () { prefetch(r.dataset.id); }; });
+    wireAlert(el);
     var mo = el.querySelector('#txMore'); if (mo) mo.onclick = function () { load(true); };
     var bk = el.querySelector('#txBack'); if (bk) bk.onclick = function () { S.open = null; S.th = null; draw(); };
     var st = el.querySelector('#txSideT'); if (st) st.onclick = function () { var w = S.el.querySelector('.tx-wrap'); if (w && w.clientWidth < 1300) { S.drawer = !S.drawer; draw(); return; } S.side = !S.side; try { localStorage.setItem('amaosTxSide', S.side ? '1' : '0'); } catch (e) {} draw(); };
     Array.prototype.forEach.call(el.querySelectorAll('[data-op]'), function (b) { b.onclick = function () { act(b.dataset.op); }; });
+    Array.prototype.forEach.call(el.querySelectorAll('[data-why]'), function (b) { b.onclick = function () { var mid = b.dataset.why; S.why[mid] = 'Asking GHL…'; draw();
+      API({ op: 'why', mid: mid }).then(function (j) { S.why[mid] = j && j.ok ? j.why + (j.code ? ' (code ' + j.code + ')' : '') : (j && j.error) || 'Could not get the reason.'; draw(); }); }; });
+    var x0; if ((x0 = el.querySelector('#txSnz'))) x0.onclick = function (e) { e.stopPropagation(); snzMenu(x0); };
     var tx = el.querySelector('#txText'), sd = el.querySelector('#txSend'), cn = el.querySelector('#txCnt');
     var grow = function () { if (!tx) return; tx.style.height = 'auto'; tx.style.height = Math.min(110, tx.scrollHeight) + 'px'; };
     if (tx) { grow(); tx.oninput = function () { var pv = plain(tx.value); if (pv !== tx.value) { var c0 = tx.selectionStart, d0 = tx.value.length - pv.length; tx.value = pv; try { tx.setSelectionRange(c0 - d0, c0 - d0); } catch (e) {} } S.draft[S.open] = tx.value; grow(); var th0 = S.th && S.th.thread, c0 = th0 ? chanOf(th0) : 'sms', so0 = c0 !== 'sms'; if (cn) { cn.textContent = so0 ? (tx.value.length ? tx.value.length + ' characters' : '') : cnt2(tx.value); cn.className = !so0 && (EMOJI.test(tx.value) || segs(tx.value).parts > 3 || segs(tx.value).uni) ? 'bad' : ''; } if (sd) sd.disabled = !tx.value.trim() || (!so0 && EMOJI.test(tx.value)) || (so0 && winLeft(th0, c0) <= 0); var eb = S.el.querySelector('#txTidy'); if (eb && !(S.sug && S.sug.busy)) eb.disabled = !tx.value.trim(); };
@@ -230,6 +256,7 @@
     var ti = el.querySelector('#txTidy'); if (ti) ti.onclick = function () { tidy('edit'); };
     var sgb = el.querySelector('#txSuggest'); if (sgb) sgb.onclick = function () { tidy('suggest'); };
     Array.prototype.forEach.call(el.querySelectorAll('[data-sug]'), function (b) { b.onclick = function () { var a = b.dataset.sug;
+      if (a === 'autooff') { try { localStorage.setItem('amaosTxAutoSug', '0'); } catch (e) {} S.sug = null; draw(); if (window.AMAOS_TOAST) window.AMAOS_TOAST('Suggestions now only come when you press Suggest a reply.', function () { try { localStorage.removeItem('amaosTxAutoSug'); } catch (e) {} }); return; }
       if (a === 'use' && S.sug) { S.draft[S.open] = S.sug.text; S.sug = null; S.replyFocus = true; draw(); return; }
       if (a === 'again' && S.sug) { tidy(S.sug.mode); return; }
       if (a === 'how' && S.sug) { tidy(S.sug.mode, b.dataset.how, S.sug.text); return; }
@@ -247,24 +274,84 @@
         API({ op: 'send', id: p.id, text: p.text, channel: p.ch }).then(function (j) { if (!j || !j.ok) { S.draft[p.id] = p.text; window.alert((j && j.error) || 'Not sent.'); } refresh(); }); draw(); } }, 1000);
     draw();
   }
+  /* 17 Dec 2026 (Tate): snooze. Hides a conversation until a time, or until the family replies (their text reopens it). */
+  var SZ_DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  function szHm(d) { var h = d.getHours(), m = d.getMinutes(); return (h % 12 || 12) + (m ? ':' + (m < 10 ? '0' : '') + m : '') + (h < 12 ? 'am' : 'pm'); }
+  function szWhen(d) { var n = new Date(), t = new Date(n.getFullYear(), n.getMonth(), n.getDate()), dd = new Date(d.getFullYear(), d.getMonth(), d.getDate()), days = Math.round((dd - t) / 864e5);
+    return (days === 0 ? 'today ' : days === 1 ? 'tomorrow ' : days < 7 ? SZ_DAYS[d.getDay()] + ' ' : d.getDate() + '/' + (d.getMonth() + 1) + ' ') + szHm(d); }
+  function snzTxt(r) { return r.snooze_until ? 'Snoozed till ' + szWhen(new Date(r.snooze_until)) : 'Snoozed till they reply'; }
+  function szAt(days, h) { var d = new Date(); d.setDate(d.getDate() + days); d.setHours(h, 0, 0, 0); return d; }
+  function snzOpts() { var n = new Date(), o = [], mon = (8 - n.getDay()) % 7 || 7;
+    o.push(['In 3 hours', new Date(Date.now() + 3 * 36e5)]);
+    if (n.getHours() < 16) o.push(['This evening', szAt(0, 18)]);
+    o.push(['Tomorrow morning', szAt(1, 9)]);
+    if (mon > 1) o.push(['Monday morning', szAt(mon, 9)]);
+    o.push(['In a week', szAt(7, 9)]);
+    return o; }
+  function snooze(until) { var id = S.open; if (!id) return; snzShut();
+    var i = S.rows.map(function (r) { return r.id; }).indexOf(id), nx = S.rows[i + 1] || S.rows[i - 1];
+    API({ op: 'snooze', id: id, until: until ? until.toISOString() : '' }).then(function (j) { if (!j || !j.ok) { window.alert((j && j.error) || 'Could not snooze.'); refresh(); return; } counts();
+      if (window.AMAOS_TOAST) window.AMAOS_TOAST(until ? 'Snoozed till ' + szWhen(until) + '.' : 'Snoozed till they reply.', function () { API({ op: 'undone', id: id }).then(function () { refresh(); }); }); });
+    if (S.box !== 'all' && !S.q) { S.rows = S.rows.filter(function (r) { return r.id !== id; }); if (nx) { S.cur = S.rows.indexOf(nx); openThread(nx.id); } else { S.open = null; S.th = null; draw(); } }
+    else { S.th.thread.status = 'snoozed'; S.th.thread.snooze_until = until ? until.toISOString() : null; draw(); } }
+  function snzShut() { var m = document.getElementById('txSnzM'); if (m) m.remove(); document.removeEventListener('mousedown', snzOut, true); }
+  function snzOut(e) { var m = document.getElementById('txSnzM'); if (m && !m.contains(e.target)) snzShut(); }
+  function snzMenu(btn) { if (!btn) return; snzShut(); var o = snzOpts(), m = document.createElement('div'), r = btn.getBoundingClientRect();
+    m.id = 'txSnzM'; m.setAttribute('role', 'menu');
+    m.style.cssText = 'position:fixed;z-index:80;min-width:230px;background:var(--panel,#fff);color:var(--ink,#222);border:1px solid var(--line,#ddd);border-radius:12px;box-shadow:0 10px 28px rgba(0,0,0,.18);padding:6px;font-size:14px';
+    m.style.top = Math.min(r.bottom + 6, window.innerHeight - 330) + 'px'; m.style.left = Math.max(8, Math.min(r.right - 240, window.innerWidth - 248)) + 'px';
+    var bs = 'display:flex;justify-content:space-between;gap:12px;width:100%;padding:9px 10px;border:0;border-radius:8px;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer';
+    m.innerHTML = '<div style="padding:6px 10px 4px;font-weight:700">Snooze until…</div>' + o.map(function (x, i) { return '<button type="button" role="menuitem" data-sz="' + i + '" style="' + bs + '"><span>' + x[0] + '</span><span style="opacity:.6">' + esc(szWhen(x[1])) + '</span></button>'; }).join('') +
+      '<button type="button" role="menuitem" data-sz="reply" style="' + bs + '"><span>They reply</span><span style="opacity:.6">no time</span></button>' +
+      '<div style="border-top:1px solid var(--line,#eee);margin:4px 0 0;padding:8px 10px 4px"><label style="font-size:12px;opacity:.7">Pick a time</label><div style="display:flex;gap:6px;margin-top:4px"><input type="datetime-local" id="txSnzT" style="flex:1;min-width:0;padding:6px;border:1px solid var(--line,#ccc);border-radius:8px;font:inherit;background:transparent;color:inherit"><button type="button" id="txSnzGo" class="tx-ib pri">Set</button></div></div>';
+    document.body.appendChild(m);
+    Array.prototype.forEach.call(m.querySelectorAll('[data-sz]'), function (b) { b.onmouseenter = function () { b.style.background = 'rgba(127,127,127,.12)'; }; b.onmouseleave = function () { b.style.background = 'none'; };
+      b.onclick = function () { snooze(b.dataset.sz === 'reply' ? null : o[+b.dataset.sz][1]); }; });
+    m.querySelector('#txSnzGo').onclick = function () { var v = m.querySelector('#txSnzT').value, d = v ? new Date(v) : null; if (!d || isNaN(+d) || +d < Date.now() + 60000) { window.alert('Pick a time later than now.'); return; } snooze(d); };
+    m.onkeydown = function (e) { var it = Array.prototype.slice.call(m.querySelectorAll('[data-sz]')), i = it.indexOf(document.activeElement);
+      if (e.key === 'Escape') { e.stopPropagation(); snzShut(); btn.focus(); } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); e.stopPropagation(); (it[(i + (e.key === 'ArrowDown' ? 1 : it.length - 1)) % it.length] || it[0]).focus(); } };
+    setTimeout(function () { document.addEventListener('mousedown', snzOut, true); var f = m.querySelector('[data-sz]'); if (f) f.focus(); }, 0); }
   function act(op) { var id = S.open; if (!id) return;
     if (op === 'done') { var i = S.rows.map(function (r) { return r.id; }).indexOf(id), nx = S.rows[i + 1] || S.rows[i - 1];
-      API({ op: 'done', id: id }).then(function () { counts(); });
+      API({ op: 'done', id: id }).then(function () { counts(); if (window.AMAOS_TOAST) window.AMAOS_TOAST('Marked done.', function () { API({ op: 'undone', id: id }).then(function () { refresh(); }); }); }); // 17 Dec 2026: with Undo
       if (S.box !== 'all' && S.box !== 'done' && !S.q) { S.rows = S.rows.filter(function (r) { return r.id !== id; }); if (nx) { S.cur = S.rows.indexOf(nx); openThread(nx.id); } else { S.open = null; S.th = null; draw(); } }
       else { S.th.thread.status = 'done'; draw(); } return; }
+    if (op === 'snooze') return snzMenu(S.el.querySelector('#txSnz'));
+    if (op === 'undone' && S.th && S.th.thread && S.th.thread.status === 'snoozed' && S.box === 'snoozed') { API({ op: 'undone', id: id }).then(function () { refresh(); }); S.rows = S.rows.filter(function (r) { return r.id !== id; }); S.open = null; S.th = null; draw(); return; }
     if (op === 'unread') { API({ op: 'unread', id: id }).then(function () { refresh(); }); S.open = null; S.th = null; draw(); return; }
     API({ op: op, id: id }).then(function () { refresh(); }); }
-  function counts() { API({ op: 'list', box: S.box === 'calls' ? 'open' : S.box, q: S.q, limit: 1 }).then(function (j) { if (j && j.ok) { S.counts = j.counts || {}; S.sync = j.sync || {}; S.canSend = !!j.canSend; draw(); } });
-    if (S.box !== 'calls') API({ op: 'calls', limit: 1 }).then(function (j) { if (j && j.ok) { S.callMissed = (j.counts || {}).missed || 0; draw(); } }); }
+  function counts() { API({ op: 'list', box: S.box === 'calls' || S.box === 'problems' ? 'open' : S.box, q: S.q, limit: 1 }).then(function (j) { if (j && j.ok) { S.counts = j.counts || {}; S.sync = j.sync || {}; S.canSend = !!j.canSend; draw(); } });
+    if (S.box !== 'calls' && S.box !== 'problems') API({ op: 'calls', limit: 1 }).then(function (j) { if (j && j.ok) { S.callMissed = (j.counts || {}).missed || 0; S.callProblems = (j.counts || {}).problems || 0; draw(); } }); }
+  // 17 Dec 2026 (Tate: "faster-feeling screens"): the last list shown for each box comes up at once (kept for this tab only), then the fresh one replaces it
+  var LC = {}; function lcKey(k) { return 'amaosLC_tx_' + k; }
+  function lcGet(k) { if (LC[k]) return LC[k]; try { var v = JSON.parse(sessionStorage.getItem(lcKey(k)) || 'null'); if (v) LC[k] = v; return v; } catch (e) { return null; } }
+  function lcPut(k, v) { LC[k] = v; try { sessionStorage.setItem(lcKey(k), JSON.stringify(v)); } catch (e) {} }
   function loadCalls(more) {
-    return API({ op: 'calls', offset: more ? S.rows.length : 0, limit: 60 }).then(function (j) { S.busy = false; if (!j || !j.ok) { S.rows = []; draw(); return; }
+    return API({ op: 'calls', box: S.box === 'problems' ? 'problems' : undefined, offset: more ? S.rows.length : 0, limit: 60 }).then(function (j) { S.busy = false; if (!j || !j.ok) { if (!S.rows.length) draw(); return; }
       var rows = (j.rows || []).map(function (c) { return Object.assign({}, c, { call_id: c.id, id: c.conv_id }); });
-      S.rows = more ? S.rows.concat(rows) : rows; S.more = rows.length === 60; S.callMissed = (j.counts || {}).missed || 0; draw(); }); }
+      S.rows = more ? S.rows.concat(rows) : rows; if (!more) lcPut(S.box, { rows: rows }); S.more = rows.length === 60; S.callMissed = (j.counts || {}).missed || 0; S.callProblems = (j.counts || {}).problems || 0; draw(); });
+  }
+  // who gets the problem-call alerts (Mark and Tate set it; off until they switch it on)
+  var ALERT_WHO = ['Mark', 'Sarah', 'Tate']; // Tate: "only mark, sarah and me"
+  function alertLine() { var a = S.alert; if (!a) return ''; var on = a.on && (a.people || []).length;
+    return '<div style="margin-top:6px;font-size:12.5px">' + (on ? 'Alerts go to ' + esc(a.people.map(function (x) { return x.charAt(0).toUpperCase() + x.slice(1); }).join(', ')) : 'Alerts are off') + (a.canSet ? ' · <button type="button" class="tx-ib" id="txAlertSet" style="padding:2px 8px">Change</button>' : '') + '</div>' +
+      (S.alertEdit ? '<div style="margin-top:6px;font-size:12.5px;display:flex;flex-wrap:wrap;gap:8px;align-items:center"><label><input type="checkbox" id="txAlOn"' + (a.on ? ' checked' : '') + '> Alerts on</label>' +
+        ALERT_WHO.map(function (n) { return '<label><input type="checkbox" data-alp="' + n + '"' + ((a.people || []).indexOf(n.toLowerCase()) >= 0 ? ' checked' : '') + '> ' + n + '</label>'; }).join('') + '<button type="button" class="tx-ib" id="txAlSave" style="padding:2px 8px">Save</button></div>' : ''); }
+  function loadAlert() { API({ op: 'callalert' }).then(function (j) { if (j && j.ok) { S.alert = j; draw(); } }); }
+  function wireAlert(el) {
+    var b = el.querySelector('#txAlertSet'); if (b) b.onclick = function () { S.alertEdit = !S.alertEdit; draw(); };
+    var sv = el.querySelector('#txAlSave'); if (sv) sv.onclick = function () { var ppl = Array.prototype.filter.call(el.querySelectorAll('[data-alp]'), function (x) { return x.checked; }).map(function (x) { return x.dataset.alp; });
+      sv.disabled = true; API({ op: 'callalert', set: true, on: !!(el.querySelector('#txAlOn') || {}).checked, people: ppl }).then(function (j) { if (j && j.ok) { S.alertEdit = false; loadAlert(); } else { sv.disabled = false; alert((j && j.error) || 'Could not save.'); } }); };
+    Array.prototype.forEach.call(el.querySelectorAll('[data-rec]'), function (r) { r.onclick = function () { var id = r.dataset.rec; r.disabled = true; r.textContent = 'Getting the recording…';
+      window.AMAOS_BLOB({ act: 'texts', op: 'callaudio', id: id }).then(function (bl) { var a = document.createElement('audio'); a.controls = true; a.autoplay = true; a.style.cssText = 'width:100%;max-width:360px;margin-top:6px'; a.src = URL.createObjectURL(bl); r.replaceWith(a); })
+        .catch(function (e) { r.disabled = false; r.textContent = 'Play recording'; alert(String((e && e.message) || e || 'No recording.')); }); }; }); }
   function load(more) {
-    S.busy = true; if (!more) { S.rows = []; S.more = true; } draw();
-    if (S.box === 'calls' && !S.q) { counts(); return loadCalls(more); }
+    var ck = S.box + '|' + (S.q || ''), cached = !more ? lcGet(ck) : null;
+    S.busy = !cached; if (!more) { S.rows = cached ? cached.rows.slice() : []; S.more = true; } draw();
+    if ((S.box === 'calls' || S.box === 'problems') && !S.q) { if (!more) { var cc = lcGet(S.box); S.rows = cc ? cc.rows.slice() : []; S.busy = !cc; draw(); } counts(); if (S.box === 'problems' && !S.alert) loadAlert(); return loadCalls(more); }
     return API({ op: 'list', box: S.box, q: S.q, offset: more ? S.rows.length : 0, limit: 50 }).then(function (j) { S.busy = false; if (!j || !j.ok) { S.el.innerHTML = '<p class="note">' + esc((j && j.error) || 'Texts could not load.') + '</p>'; return; }
-      S.rows = more ? S.rows.concat(j.rows || []) : (j.rows || []); S.more = (j.rows || []).length === 50; S.counts = j.counts || {}; S.sync = j.sync || {}; S.canSend = !!j.canSend; draw();
+      S.rows = more ? S.rows.concat(j.rows || []) : (j.rows || []); S.more = (j.rows || []).length === 50; if (!more) lcPut(ck, { rows: j.rows || [] }); S.counts = j.counts || {}; S.sync = j.sync || {}; S.canSend = !!j.canSend; draw();
+      if (!more && S.autoOne) { S.autoOne = false; if (S.rows.length === 1) { S.cur = 0; openThread(S.rows[0].id); } }
       if (!more) S.rows.slice(0, 8).forEach(function (r) { prefetch(r.id); }); });
   }
   // 15 Dec 2026 (Tate: "why does it take so long to load the message"): a conversation opens at once from what's already here
@@ -275,10 +362,10 @@
     S.drawer = false; S.open = id; var row = S.rows.filter(function (r) { return r.id === id; })[0];
     S.th = S.tc[id] ? Object.assign({}, S.tc[id], { thread: Object.assign({}, S.tc[id].thread, row ? { status: row.status, handler: row.handler } : {}) }) : row ? { stub: true, thread: row, msgs: [], notes: [] } : null; draw();
     API({ op: 'thread', id: id, peek: !!peek }).then(function (j) { if (j && j.ok) S.tc[id] = j; if (S.open !== id) return; S.th = j && j.ok ? j : (S.th && !S.th.stub ? S.th : { thread: { id: id, name: 'Could not load' }, msgs: [] }); S.canSend = !!(j && j.canSend);
-      if (!peek) S.rows.forEach(function (r) { if (r.id === id) r.unread = false; }); draw(); if (!peek) counts(); });
+      if (!peek) S.rows.forEach(function (r) { if (r.id === id) r.unread = false; }); draw(); if (!peek) { counts(); autoSug(id, j); } });
     if (S.fam[id] === undefined) API({ op: 'family', id: id }).then(function (j) { S.fam[id] = j && j.ok ? j.family : null; if (S.open === id) { if (S.fam[id]) { draw(); return; } var sd = S.el.querySelector('#txSide'); if (sd) { sd.innerHTML = side(); wire(); } } });
   }
-  function refresh() { var id = S.open; if (S.box === 'calls' && !S.q) { return Promise.all([loadCalls(), id ? API({ op: 'thread', id: id }) : null]).then(function (r) { if (id && r[1] && r[1].ok) { S.tc[id] = r[1]; if (S.open === id) S.th = r[1]; draw(); } }); }
+  function refresh() { var id = S.open; if ((S.box === 'calls' || S.box === 'problems') && !S.q) { return Promise.all([loadCalls(), id ? API({ op: 'thread', id: id }) : null]).then(function (r) { if (id && r[1] && r[1].ok) { S.tc[id] = r[1]; if (S.open === id) S.th = r[1]; draw(); } }); }
     return Promise.all([API({ op: 'list', box: S.box, q: S.q, limit: Math.max(50, S.rows.length) }), id ? API({ op: 'thread', id: id }) : null]).then(function (r) {
     if (r[0] && r[0].ok) { S.rows = r[0].rows || []; S.counts = r[0].counts || {}; S.sync = r[0].sync || {}; }
     if (id && r[1] && r[1].ok) { S.tc[id] = r[1]; if (S.open === id) S.th = r[1]; } draw(); }); }
@@ -291,13 +378,19 @@
       S.cur = Math.max(0, Math.min(S.rows.length - 1, (S.cur < 0 ? (dn ? -1 : 1) : S.cur) + (dn ? 1 : -1))); openThread(S.rows[S.cur].id, true);
       var r = S.el.querySelector('.tx-row[data-i="' + S.cur + '"]'); if (r) r.scrollIntoView({ block: 'nearest' }); return; }
     if (k === 'Enter' && S.cur >= 0 && S.rows[S.cur]) { e.preventDefault(); if (S.open === S.rows[S.cur].id) API({ op: 'read', id: S.open }).then(counts); else openThread(S.rows[S.cur].id); S.replyFocus = true; draw(); return; }
+    if (k === 'z' && S.open && S.th && S.th.thread && S.th.thread.status === 'open') { e.preventDefault(); snzMenu(S.el.querySelector('#txSnz')); return; }
     if (k === 'e' && S.open) { e.preventDefault(); act(S.th && S.th.thread && S.th.thread.status === 'done' ? 'undone' : 'done'); return; }
     if (k === 'u' && S.open) { e.preventDefault(); act('unread'); return; }
     if (k === 'r' && S.open) { e.preventDefault(); var t = S.el.querySelector('#txText'); if (t) t.focus(); return; }
   });
   var poll = null;
   window.AMA_TEXTS_OPEN_CONV = function (id) { S.want = id; };
-  window.AMA_TEXTS = { open: function (el) { S.el = el; try { S.side = localStorage.getItem('amaosTxSide') !== '0'; } catch (e) {} if (S.want) { var w = S.want; S.want = null; S.box = 'calls'; S.q = ''; load().then(function () { openThread(w); }); } else load(); clearInterval(poll);
+  window.AMA_TEXTS_SEARCH = function (q, one) { S.wantQ = String(q || ''); S.wantOne = !!one; }; // 17 Dec 2026: from the Ctrl+K search (one: open it if there's just one)
+  window.AMA_TEXTS_BOX = function (b) { S.wantBox = String(b || ''); }; // 17 Dec 2026: the bell opens a box (calls, missed, problems)
+  window.AMA_TEXTS = { open: function (el) { S.el = el; try { S.side = localStorage.getItem('amaosTxSide') !== '0'; } catch (e) {} if (S.wantBox) { S.box = S.wantBox; S.wantBox = ''; S.q = ''; S.open = null; S.th = null; S.cur = -1; } if (S.wantQ) { S.q = S.wantQ; S.wantQ = ''; S.open = null; S.th = null; S.cur = -1; S.autoOne = S.wantOne; S.wantOne = false; } if (S.want) { var w = S.want; S.want = null; S.box = 'calls'; S.q = ''; load().then(function () { openThread(w); }); } else load(); clearInterval(poll);
     poll = setInterval(function () { if (S.el && S.el.isConnected && !S.el.closest('[hidden]') && !document.hidden && !S.pending) { var a = document.activeElement; if (!(a && (a.id === 'txText' || a.id === 'txNoteT' || a.id === 'txQ'))) refresh(); } }, 15000); } };
   var t0 = document.getElementById('tabTexts'); if (t0 && !t0.hidden) window.AMA_TEXTS.open(t0);
 })();
+/* 18 Dec 2026 (Tate): pictures and files in a text open in the preview (email.js AMA_PREVIEW) instead of a new tab */
+document.addEventListener('click', function (e) { var a = e.target.closest && e.target.closest('a[data-pvu]'); if (!a || !window.AMA_PREVIEW || e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault();
+  var u = a.dataset.pvu, nm = decodeURIComponent((u.split('?')[0].split('/').pop() || 'file')); window.AMA_PREVIEW({ name: nm, url: u }); });

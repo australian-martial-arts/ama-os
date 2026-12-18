@@ -112,6 +112,41 @@
   /* 27 Nov 2026 (Mark): booking without days takes them to the calendar, then straight back to finish */
   S.picking = false;
   /* 27 Nov 2026 (Mark): came from a friend's link? Show who's booked and which days, so they can join them */
+  /* 17 Dec 2026 (Tate): a link with days on the end (?days=2026-12-21,2027-01-05), texted by the AI receptionist, opens with those days picked for the
+     first child. Days that are full, closed or over are left out and named, so nobody thinks they are booked. They can still change anything. */
+  function preDays() {
+    var want = (Q.get('days') || '').split(',').map(function (x) { return x.trim(); }).filter(function (x, i, a) { return /^\d{4}-\d{2}-\d{2}$/.test(x) && a.indexOf(x) === i; }).slice(0, 30);
+    if (!want.length) return; var by = byDateOf(), k = S.kids[0], ok = want.filter(function (d) { return by[d] && !by[d].full; });
+    ok.forEach(function (d) { if (k.days.indexOf(d) < 0) k.days.push(d); }); k.days.sort();
+    S.pre = { ok: ok.length, out: want.filter(function (d) { return ok.indexOf(d) < 0; }) };
+  }
+  function showPre(still) {
+    var P = S.pre, box = $('pickMsg'), day = function (d) { return new Date(d + 'T12:00:00').toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short' }); };
+    box.hidden = false;
+    box.innerHTML = '<span>' + (P.ok ? '✅ Your ' + (P.ok === 1 ? 'day is' : P.ok + ' days are') + ' picked below. ' + (S.wait ? 'Checking places now. ' : '') + 'Not booked until you\'ve paid.' : 'Please pick your days below.') + (P.out.length ? ' Not available: ' + esc(andList(P.out.map(day))) + '.' : '') + '</span>' + (P.ok ? '<button type="button" id="preGo">Continue booking →</button>' : '');
+    var g = $('preGo'); if (g) g.onclick = function () { box.hidden = true; $('book').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+    if (!still) setTimeout(function () { $('days').scrollIntoView({ block: 'start' }); }, 300);
+  }
+  /* 17 Dec 2026 (Tate: "the link took a while to load the day i wanted"): the hub takes about 8 seconds to say how busy each day is, so the calendar is
+     drawn straight away from these dates (the same as CAMP in the hub) and the hub's answer replaces them. The hub checks every booking for full
+     or closed days itself, so nobody can book a day that has gone. If the camp dates or themes change in the hub, change them here too. */
+  var FIRST = { first: '2026-12-21', last: '2027-01-27', closed: ['2026-12-24', '2026-12-25', '2026-12-28', '2026-12-31', '2027-01-01', '2027-01-26'], themes: { 1: ['Bo Staff Day', ['Bo staff', 'Dodgeball', 'Floor is lava and indoor ball games']],
+    2: ['Nunchuck Day', ['Single and double nunchucks', 'Flying side kick challenges', 'Trampolines and dodgeball']], 3: ['Kama and Nerf Wars Day', ['Kamas', 'Nerf wars', 'Tumble track flips and tricks', 'Handstands and handstand walking']],
+    4: ['Sword and Board Breaking Day', ['Swords', 'Board breaking', 'Dodgeball']], 5: ['Superhero and Nerf Wars Day', ['Superhero outfit day', 'Nerf wars', 'All weapons']] } };
+  function firstInfo() {
+    var out = [], t = new Date(FIRST.first + 'T12:00:00Z'), z = new Date(FIRST.last + 'T12:00:00Z'), M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    for (; t <= z; t.setUTCDate(t.getUTCDate() + 1)) { var y = t.toISOString().slice(0, 10), w = t.getUTCDay(), th = FIRST.themes[w]; if (!th || FIRST.closed.indexOf(y) > -1) continue;
+      out.push({ date: y, label: WD[w] + ' ' + t.getUTCDate() + ' ' + M[t.getUTCMonth()], theme: th[0], heroes: th[1], full: false, urgency: 'Checking' }); }
+    return { ok: true, days: out, price: { day: 80, threePlus: 80, fivePlus: 70 }, runSheet: [] };
+  }
+  /* the hub's answer: days picked in the meantime stay, unless they are full or not running, and those are named */
+  function fresh(j) {
+    var shown = S.wait && !$('pickMsg').hidden && !S.picking, gone = []; S.wait = false; S.info = j; var by = byDateOf();
+    S.kids.forEach(function (k) { k.days = k.days.filter(function (d) { var ok = by[d] && !by[d].full; if (!ok && gone.indexOf(d) < 0) gone.push(d); return ok; }); });
+    drawWeek(); drawRun(); drawTabs(); drawCal(); drawSum(); if (gone.length) drawKids(); drawPick(); loadFriend();
+    if (gone.length) S.pre = { ok: S.kids[0].days.length, out: ((S.pre && S.pre.out) || []).concat(gone).sort() };
+    if (S.pre && (shown || gone.length) && !S.picking) showPre(true);
+  }
   function loadFriend() {
     if (!S.refP) return;
     S.refP.then(function (j) {
@@ -254,11 +289,13 @@
   }
   /* inside the Member Hub the payment page opens over the whole app (card pages won't run in a frame) */
   function payGo(u) { if (INAPP) { try { window.top.location.href = u; return; } catch (e) { } } location.href = u; }
+  if (!Q.get('paid')) { S.wait = true; S.info = firstInfo(); preDays(); drawWeek(); drawAll(); if (S.pre) showPre(); }
   post({ kind: 'campinfo' }).then(function (j) {
     if (!j || !j.ok) throw new Error('no');
-    S.info = j; $('previewBar').hidden = !!j.live; $('refH').textContent = j.refundHours || 48;
-    drawWeek(); drawRun(); drawAll(); loadFriend();
-  }).catch(function () { $('months').innerHTML = '<div class="month"><p>Camp days could not load. Please refresh, or call (02) 9569 1943 to book.</p></div>'; });
+    $('previewBar').hidden = !!j.live; $('refH').textContent = j.refundHours || 48;
+    if (S.wait) return fresh(j);
+    S.info = j; preDays(); drawWeek(); drawRun(); drawAll(); loadFriend(); if (S.pre) showPre();
+  }).catch(function () { S.info = null; S.wait = false; $('pickMsg').hidden = true; $('months').innerHTML = '<div class="month"><p>Camp days could not load. Please refresh, or call (02) 9569 1943 to book.</p></div>'; });
 })();
 
 })();

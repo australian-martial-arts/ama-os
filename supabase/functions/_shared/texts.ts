@@ -87,7 +87,8 @@ async function readConv(id: string, full: boolean, U: Record<string, string>, un
       social = coalesce((select string_agg(distinct c.channel, ',' order by c.channel) from ama_os.sms_messages c where c.conv_id = ${id} and c.channel <> 'sms'), ''),
       fb_in_at = (select max(c.at) from ama_os.sms_messages c where c.conv_id = ${id} and c.channel = 'fb' and c.dir = 'in'),
       ig_in_at = (select max(c.at) from ama_os.sms_messages c where c.conv_id = ${id} and c.channel = 'ig' and c.dir = 'in'),
-      status = case when x.dir = 'in' and t.status = 'done' and x.at > coalesce(t.done_at, 'epoch') then 'open' else t.status end
+      status = case when x.dir = 'in' and t.status in ('done', 'snoozed') and x.at > coalesce(t.done_at, 'epoch') then 'open' else t.status end,
+      snooze_until = case when x.dir = 'in' and t.status = 'snoozed' and x.at > coalesce(t.done_at, 'epoch') then null else t.snooze_until end
     from (select (select count(*)::int from ama_os.sms_messages where conv_id = ${id}) n, m.at, m.dir, m.body, m.auto, m.channel from ama_os.sms_messages m where m.conv_id = ${id} order by m.at desc limit 1) x
     where t.id = ${id}`;
   await sql`update ama_os.sms_threads set synced_at = coalesce(conv_at, now()), full_done = true where id = ${id} and synced_at is null`; // no texts (email-only or calls)
@@ -152,7 +153,7 @@ export async function textsQuick() {
       const top = Math.max(...list.map((c) => Number(c.lastMessageDate) || 0)), head = Number((await lget("sms_head"))?.at ?? 0);
       if (top > head) await lput("sms_head", { at: top }); }
     // 16 Dec 2026: a call still ringing when it was read: read its conversation again until GHL says how it ended
-    await sql`update ama_os.sms_threads set synced_at = null where id in (select conv_id from ama_os.calls where status ~ 'ringing|in-progress|initiated|queued' and at > now() - interval '30 minutes' and updated_at < now() - interval '15 seconds')`.catch(() => {});
+    await sql`update ama_os.sms_threads set synced_at = null where id in (select conv_id from ama_os.calls where status ~ 'ringing|in-progress|initiated|queued' and at > now() - interval '2 hours' and updated_at < now() - interval '15 seconds')`.catch(() => {});
     const todo = await sql`select id, full_done from ama_os.sms_threads where synced_at is null or conv_at > synced_at order by conv_at desc nulls last limit 20`;
     if (todo.length) { const U = await users();
       const r = await Promise.all(todo.map((t) => readConv(s(t.id), !t.full_done, U).catch((e) => { console.log("texts quick " + String(e).slice(0, 120)); return -1; })));
@@ -166,7 +167,7 @@ export async function textsQuick() {
 const STAFF = sql`(right(regexp_replace(phone, '\\D', '', 'g'), 9) in (select right(regexp_replace(coalesce(phone, ''), '\\D', '', 'g'), 9) from ama_os.staff where length(regexp_replace(coalesce(phone, ''), '\\D', '', 'g')) >= 9) or name ilike '%(staff)%')`;
 // unread in AMA OS: the family texted after anyone here last opened it (GHL's unread count until it is first opened here)
 const UNREAD = sql`(seen_at = 'epoch'::timestamptz or (last_in and case when seen_at is null then unread > 0 else seen_at < last_at end))`; // epoch = marked unread by hand
-const SEL = sql`id, contact_id, name, phone, n, last_at, last_in, left(last_body, 160) as last_body, last_auto, ${UNREAD} as unread, handler, status, done_by, done_at, social, last_channel, fb_in_at, ig_in_at`;
+const SEL = sql`id, contact_id, name, phone, n, last_at, last_in, left(last_body, 160) as last_body, last_auto, ${UNREAD} as unread, handler, status, done_by, done_at, snooze_until, snooze_by, social, last_channel, fb_in_at, ig_in_at`;
 /** The AMA family for a mobile (children, belts, school, what's open), as the Email side panel shows it. */
 async function familyByMobile(phone: string) {
   const d = s(phone).replace(/\D/g, ""); if (d.length < 9) return null; const m9 = d.slice(-9);
@@ -182,6 +183,9 @@ async function familyByMobile(phone: string) {
     students: ((f.students as Row[]) || []).slice(0, 6).map((x) => ({ name: s(x.name), belt: s(x.belt), program: s(x.program || x.pkg), school: s(x.school), last: s(x.last), trial: !!x.trial })),
     need: need.slice(0, 6), recent: ((f.events as Row[]) || []).slice(0, 5).map((x) => ({ when: s(x.when), area: s(x.area), text: s(x.text).slice(0, 160) })) };
 }
+// 17 Dec 2026: snoozed conversations whose time has come go back to Open (run from the minute tick).
+export async function snoozeWake() { const r = await sql`update ama_os.sms_threads set status = 'open', snooze_until = null, updated_at = now() where status = 'snoozed' and snooze_until is not null and snooze_until <= now() returning id`; return r.length; }
+
 export async function textsApi(me: { name: string; first: string }, b: Row) {
   const op = s(b.op || "list"), first = me.first.toLowerCase(), canSend = true, seeStaff = TEXT_PREVIEW.includes(first); // everyone who can open Texts can reply (Mark, 15 Dec 2026)
   if (op === "list") { // every box newest first (Quo, Front, Messages)
@@ -192,44 +196,65 @@ export async function textsApi(me: { name: string; first: string }, b: Row) {
       : box === "unread" ? sql`n > 0 and ${UNREAD}`
       : box === "mine" ? sql`n > 0 and status = 'open' and lower(split_part(handler, ' ', 1)) = ${first}`
       : box === "done" ? sql`n > 0 and status = 'done'`
+      : box === "snoozed" ? sql`n > 0 and status = 'snoozed'`
       : box === "staff" ? sql`n > 0 and ${STAFF}`
       : box === "fb" ? sql`n > 0 and social like '%fb%'`
       : box === "ig" ? sql`n > 0 and social like '%ig%'`
       : box === "all" ? sql`n > 0` : sql`n > 0 and status = 'open'`;
     const W2 = (box === "staff" || q) && seeStaff ? W : sql`${W} and not ${STAFF}`; // staff conversations (alerts to staff) have their own box
-    const rows = await sql`select ${SEL} from ama_os.sms_threads where ${W2} order by ${box === "done" && !q ? sql`done_at desc nulls last` : sql`last_at desc nulls last`} limit ${lim} offset ${off}`;
+    const rows = await sql`select ${SEL} from ama_os.sms_threads where ${W2} order by ${box === "done" && !q ? sql`done_at desc nulls last` : box === "snoozed" && !q ? sql`snooze_until asc nulls last` : sql`last_at desc nulls last`} limit ${lim} offset ${off}`;
     const c = (await sql`select (case when ${seeStaff} then count(*) filter (where n > 0 and ${STAFF}) else 0 end)::int staff, count(*) filter (where n > 0 and status = 'open' and not ${STAFF})::int open, count(*) filter (where n > 0 and status = 'open' and last_in and not ${STAFF})::int waiting,
       count(*) filter (where n > 0 and status = 'open' and last_in and not ${UNREAD} and not ${STAFF})::int waiting_read, count(*) filter (where n > 0 and ${UNREAD} and not ${STAFF})::int unread,
-      count(*) filter (where n > 0 and status = 'open' and lower(split_part(handler, ' ', 1)) = ${first})::int mine, count(*) filter (where n > 0)::int total,
+      count(*) filter (where n > 0 and status = 'open' and lower(split_part(handler, ' ', 1)) = ${first})::int mine, count(*) filter (where n > 0)::int total, count(*) filter (where n > 0 and status = 'snoozed' and not ${STAFF})::int snoozed,
       count(*) filter (where n > 0 and status = 'open' and social like '%fb%' and not ${STAFF})::int fb, count(*) filter (where n > 0 and status = 'open' and social like '%ig%' and not ${STAFF})::int ig from ama_os.sms_threads`)[0];
     const sync = await lget("sms_sync"), hist = await lget("sms_hist");
     return { ok: true, rows, counts: c, canSend, sync: { ...(sync ?? {}), histDone: !!hist?.done, histConvs: hist?.n ?? 0 } };
   }
   if (op === "calls" || op === "callnow") { // 16 Dec 2026 (Tate): who is calling, the calls list; Mark and Tate first
-    if (op === "callnow") { // 16 Dec 2026 (Tate: "make it faster"): at most every 5 seconds (for everyone together), ask GHL for its newest
+    if (op === "callnow") { // 16 Dec 2026 (Tate: "make it faster"): at most every 3 seconds (5 until 17 Dec) (for everyone together), ask GHL for its newest
       // conversations and read any with a call in the last 5 minutes, so a ringing call shows in seconds, not at the next 20-second sync
-      try { const won = await sql`insert into ama_os.cache (key, data, at) values ('call_probe', '{}', now()) on conflict (key) do update set at = now() where ama_os.cache.at < now() - interval '5 seconds' returning key`;
+      try { const won = await sql`insert into ama_os.cache (key, data, at) values ('call_probe', '{}', now()) on conflict (key) do update set at = now() where ama_os.cache.at < now() - interval '3 seconds' returning key`;
         if (won.length) { const list = await ghl("/conversations/search", { locationId: LOC, limit: 20, sort: "desc", sortBy: "last_message_date" }) as { conversations?: Row[] };
           const cv = (list.conversations ?? []).filter((c) => /CALL/i.test(s(c.lastMessageType)) && Date.now() - (Number(c.lastMessageDate) || 0) < 5 * 60000).slice(0, 4);
           if (cv.length) { await saveConvs(cv); const U = await users(); await Promise.all(cv.map((c) => readConv(s(c.id), false, U).catch(() => 0))); } } } catch (e) { console.log("call probe " + String(e).slice(0, 120)); }
     }
     const q = s(b.q).trim(), digits = q.replace(/\D/g, ""), like = "%" + q.toLowerCase() + "%";
-    const W = op === "callnow" ? sql`c.dir = 'in' and c.at > now() - interval '3 minutes'`
+    const W = op === "callnow" ? sql`(c.at > now() - interval '3 minutes' or (c.status ~ 'ringing|in-progress|initiated|queued' and coalesce(c.duration, 0) = 0 and c.at > now() - interval '2 hours'))` /* 18 Dec 2026 (Tate): a call still going stays on the card however long it runs */ // 17 Dec 2026 (Tate): outbound calls too
       : q ? sql`(lower(t.name) like ${like} or (length(${digits}) >= 4 and t.phone like ${"%" + digits.slice(-8) + "%"}))`
+      : s(b.box) === "problems" ? sql`a.problem` // 17 Dec 2026: calls the AI flagged
       : s(b.box) === "missed" ? sql`c.dir = 'in' and (c.duration = 0 or c.status ~ 'no-answer|missed|busy|cancel|voicemail|fail')` : sql`true`;
     const rows = await sql`select c.id, c.conv_id, c.contact_id, c.dir, c.status, c.duration, c.at, c.by_name, coalesce(t.name, '') as name, coalesce(t.phone, '') as phone,
-        right(regexp_replace(coalesce(t.phone, ''), '\\D', '', 'g'), 9) as fam_key
-      from ama_os.calls c left join ama_os.sms_threads t on t.id = c.conv_id where ${W} order by c.at desc limit ${op === "callnow" ? 5 : Math.min(100, Number(b.limit) || 60)} offset ${Math.max(0, Number(b.offset) || 0)}`;
+        right(regexp_replace(coalesce(t.phone, ''), '\\D', '', 'g'), 9) as fam_key, a.summary as ai_summary, a.problem as ai_problem, a.kind as ai_kind, a.severity as ai_sev, a.why as ai_why, a.status as ai_status
+      from ama_os.calls c left join ama_os.sms_threads t on t.id = c.conv_id left join ama_os.call_ai a on a.call_id = c.id where ${W} order by c.at desc limit ${op === "callnow" ? 5 : Math.min(100, Number(b.limit) || 60)} offset ${Math.max(0, Number(b.offset) || 0)}`;
     if (op === "callnow") return { ok: true, rows };
-    const c = (await sql`select count(*) filter (where dir = 'in' and (duration = 0 or status ~ 'no-answer|missed|busy|cancel|voicemail|fail') and at > now() - interval '24 hours')::int missed, count(*)::int total from ama_os.calls`)[0];
+    const c = (await sql`select count(*) filter (where dir = 'in' and (duration = 0 or status ~ 'no-answer|missed|busy|cancel|voicemail|fail') and at > now() - interval '24 hours')::int missed, count(*)::int total, (select count(*) from ama_os.call_ai where problem and at > now() - interval '7 days')::int problems from ama_os.calls`)[0];
     return { ok: true, rows, counts: c };
+  }
+  if (op === "why") { // 18 Dec 2026 (Tate: "can we see why it isnt delivered?"): GHL's own reason for a text that didn't arrive
+    const mid = s(b.mid); if (!mid) return { ok: false, error: "Which text?" };
+    const m = (await sql`select m.id, m.status, t.phone from ama_os.sms_messages m left join ama_os.sms_threads t on t.id = m.conv_id where m.id = ${mid}`)[0]; if (!m) return { ok: false, error: "Not found." };
+    let j: Row = {}; try { j = await ghl("/conversations/messages/" + mid) as Row; } catch (e) { return { ok: false, error: "GHL didn't answer: " + String(e).slice(0, 120) }; }
+    const msg = (j.message ?? j) as Row, found: string[] = [];
+    const walk = (o: unknown, path: string, d: number) => { if (!o || typeof o !== "object" || d > 4) return; for (const [k, v] of Object.entries(o as Row)) {
+      const p = path ? path + "." + k : k; if (/error|reason|fail|code|carrier|meta/i.test(k) && (typeof v === "string" || typeof v === "number") && String(v).trim()) found.push(p + ": " + String(v).slice(0, 300)); else walk(v, p, d + 1); } };
+    walk(msg, "", 0);
+    const all = found.join(" | "), code = (/\b(2\d{4}|3\d{4})\b/.exec(all) ?? [])[1] ?? "", ph = s(m.phone), overseas = !!ph && !/^\+?61/.test(ph.replace(/[^\d+]/g, "")) && /^\+/.test(ph);
+    const CODES: Record<string, string> = { "21408": "Texting this country isn't switched on for AMA's number.", "21610": "They replied STOP, so texts to them are blocked.", "21211": "The number isn't a valid mobile number.",
+      "21612": "AMA's number can't text this number (often an overseas or special number).", "21614": "The number isn't a mobile (probably a landline).", "30003": "Their phone was off or out of reach.", "30004": "Their phone or carrier blocked it.",
+      "30005": "The number doesn't exist or isn't in use any more.", "30006": "The number is a landline or can't get texts.", "30007": "Their phone company filtered it as possible spam.", "30008": "Unknown error from their phone company.", "30034": "Blocked: the sending number isn't registered for this kind of message." };
+    let why = CODES[code] ?? "";
+    if (!why && /unsubscrib|opt.?out|stop/i.test(all)) why = "They unsubscribed (replied STOP), so texts to them are blocked.";
+    if (!why && /dnd/i.test(all)) why = "Do Not Disturb is on for this contact in GHL, so texts are blocked.";
+    if (!why && overseas) why = "It's an overseas number (" + ph + "). AMA's Australian number usually can't text overseas mobiles.";
+    if (!why) why = all ? "GHL gave this reason: " + all.slice(0, 300) : "GHL marked it " + (s(msg.status) || s(m.status) || "failed") + " but didn't say why.";
+    return { ok: true, why, code, status: s(msg.status) || s(m.status), detail: all.slice(0, 600), overseas };
   }
   const id = s(b.id); if (!id) return { ok: false, error: "Which conversation?" };
   if (op === "thread") {
     const t = (await sql`select ${SEL}, ${STAFF} as is_staff from ama_os.sms_threads where id = ${id}`)[0]; if (!t || (t.is_staff && !seeStaff)) return { ok: false, error: "Not found." };
     const msgs = await sql`select id, dir, body, at, status, auto, by_name, source, files, channel from ama_os.sms_messages where conv_id = ${id} order by at desc limit ${Math.min(2000, Number(b.limit) || 300)}`;
     const notes = await sql`select id, by_name, at, text from ama_os.sms_notes where conv_id = ${id} order by at`;
-    const calls = await sql`select id, dir, status, duration, at, by_name from ama_os.calls where conv_id = ${id} order by at desc limit 200`;
+    const calls = await sql`select c.id, c.dir, c.status, c.duration, c.at, c.by_name, a.summary as ai_summary, a.problem as ai_problem, a.kind as ai_kind, a.severity as ai_sev, a.why as ai_why, a.status as ai_status, a.transcript as ai_tr, a.staff_name as ai_staff, a.caller_name as ai_caller from ama_os.calls c left join ama_os.call_ai a on a.call_id = c.id where c.conv_id = ${id} order by c.at desc limit 200`; // 17 Dec 2026: with the AI summary and transcript
     if (!b.peek) await sql`update ama_os.sms_threads set seen_at = now(), seen_by = ${me.name} where id = ${id}`; // opened = read (arrow keys only peek)
     return { ok: true, thread: { ...t, unread: b.peek ? t.unread : false }, msgs: msgs.reverse(), notes, calls: calls.reverse(), canSend };
   }
@@ -237,7 +262,10 @@ export async function textsApi(me: { name: string; first: string }, b: Row) {
   if (op === "unread" || op === "read") { await sql`update ama_os.sms_threads set seen_at = ${op === "read" ? new Date() : new Date(0)}, seen_by = ${me.name} where id = ${id}`;
     return { ok: true };
   }
-  if (op === "done" || op === "undone") { await sql`update ama_os.sms_threads set status = ${op === "done" ? "done" : "open"}, done_by = ${op === "done" ? me.name : ""}, done_at = ${op === "done" ? new Date() : null}, updated_at = now() where id = ${id}`; return { ok: true }; }
+  if (op === "snooze") { // 17 Dec 2026: until a time (b.until, ISO) or until they reply (no until). The family texting back reopens it.
+    const u = s(b.until) ? new Date(s(b.until)) : null; if (u && (isNaN(+u) || +u < Date.now() + 60000 || +u > Date.now() + 60 * 864e5)) return { ok: false, error: "Pick a time in the next 60 days." };
+    await sql`update ama_os.sms_threads set status = 'snoozed', snooze_until = ${u}, snooze_by = ${me.name}, done_by = ${me.name}, done_at = now(), updated_at = now() where id = ${id}`; return { ok: true }; }
+  if (op === "done" || op === "undone") { await sql`update ama_os.sms_threads set status = ${op === "done" ? "done" : "open"}, snooze_until = null, done_by = ${op === "done" ? me.name : ""}, done_at = ${op === "done" ? new Date() : null}, updated_at = now() where id = ${id}`; return { ok: true }; }
   if (op === "take" || op === "drop") { await sql`update ama_os.sms_threads set handler = ${op === "take" ? me.name : ""}, handler_at = now(), updated_at = now() where id = ${id}`; return { ok: true }; }
   if (op === "note") { const tx = s(b.text).trim(); if (!tx) return { ok: false, error: "Type a note." }; await sql`insert into ama_os.sms_notes (conv_id, by_name, text) values (${id}, ${me.name}, ${tx.slice(0, 2000)})`; return { ok: true }; }
   if (op === "refresh") { const U = await users(); const t = (await sql`select full_done from ama_os.sms_threads where id = ${id}`)[0]; await readConv(id, !t?.full_done, U); return { ok: true }; }

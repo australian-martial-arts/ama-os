@@ -56,7 +56,7 @@
     var tab = document.getElementById('tabRef'); if (!tab || tab.hidden) return;
     var me = (window.AMAOS_ME && window.AMAOS_ME().name || '').toLowerCase().split(' ')[0];
     if (!document.getElementById('rrBox')) {
-      if (['mark', 'tate'].indexOf(me) < 0 && !(D && D.owned)) return; // preview on Mark's and Tate's logins first
+      if (!me) return; // 18 Dec 2026: everyone (Mark's OK, via Tate)
       css(); var box = document.createElement('div'); box.id = 'rrBox'; box.innerHTML = '<h3>Gift card thank-yous</h3><p class="rr-sub">Loading...</p>'; tab.insertBefore(box, tab.firstChild); load();
     }
   }

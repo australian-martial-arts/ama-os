@@ -19,12 +19,25 @@ async function token() { if (TOKEN) return TOKEN; TOKEN = await secretKey("GHL_T
 /** 7 Dec 2026: a contact's mobile for AMA OS's own trial records (cached 15 minutes). */
 export async function contactPhone(cid: string) { return await cached("ghl_ph_" + cid, 900, async () => { try { const d = await ghl("/contacts/" + cid); return String((d.contact ?? d).phone ?? ""); } catch { return ""; } }); }
 export async function ghlConnected() { return !!(await token()); }
+/** 17 Dec 2026: a GHL answer as it comes (for call recordings, which are audio, and answers that may be missing). Never throws on a status. */
+export async function ghlRaw(path: string, accept = "application/json") {
+  return await fetch(BASE + path, { headers: { Authorization: "Bearer " + (await token()), Version: VERSION, Accept: accept }, signal: AbortSignal.timeout(20000) });
+}
 export async function ghl(path: string, q: Record<string, string | number> = {}) {
   const u = new URL(BASE + path); for (const [k, v] of Object.entries(q)) u.searchParams.set(k, String(v));
   // 8 Dec 2026: never wait more than 12 seconds for GHL (one slow answer was holding Close the sale for over a minute)
   const r = await fetch(u, { headers: { Authorization: "Bearer " + (await token()), Version: VERSION, Accept: "application/json" }, signal: AbortSignal.timeout(12000) });
   if (!r.ok) throw new Error("GHL " + path + " " + r.status);
   return await r.json();
+}
+/** 18 Dec 2026: for someone waiting on the phone. A copy past its time is still used (up to a day old) and renewed in the background for the next one. */
+export async function cachedNow<T>(key: string, secs: number, fn: () => Promise<T>): Promise<T> {
+  const hit = (await sql`select data, at from ama_os.cache where key = ${key}`)[0], age = hit ? Date.now() - new Date(hit.at as string).getTime() : Infinity;
+  if (age < secs * 1000) return hit.data as T;
+  const renew = async () => { const data = await fn(); await sql`insert into ama_os.cache (key, data, at) values (${key}, ${sql.json(data as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`; return data; };
+  if (age > 864e5) return await renew();
+  const p = renew().catch((e) => console.log("renew " + key + ": " + e)), rt = (globalThis as { EdgeRuntime?: { waitUntil(p: Promise<unknown>): void } }).EdgeRuntime; rt?.waitUntil(p);
+  return hit.data as T;
 }
 export async function cached<T>(key: string, secs: number, fn: () => Promise<T>): Promise<T> {
   const hit = await sql`select data, at from ama_os.cache where key = ${key}`;

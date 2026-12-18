@@ -15,6 +15,7 @@ Signed in to AMA OS as Mark or Tate, run in the AMA OS tab's console:
 AMAOS_HUBACT({ kind: "voicekey" })                // key, the three URLs, booking on/off, last 15 calls
 AMAOS_HUBACT({ kind: "voicekey", on: true })      // switch real booking on (after Mark's OK)
 AMAOS_HUBACT({ kind: "voicekey", on: false })     // back to test mode
+AMAOS_HUBACT({ kind: "voicekey", change: true })  // let it really move and cancel trials (after Mark's OK); false = test mode
 ```
 
 The key is made from `AMAOS_TOKEN_KEY`; it is never stored. Don't paste it anywhere but the GHL agent.
@@ -31,13 +32,16 @@ GHL > AI Agents > Voice AI > the agent:
 | Find trial times | `…/amaos-voice?act=times` | `school`, `class`, `age`, `day` (optional: a weekday, "tomorrow", or a date) | The caller wants a trial, once you know the school and the student's age or class |
 | Book trial | `…/amaos-voice?act=book` | `school`, `class`, `child_age`, `slot` (from Find trial times) or `date` + `time`, `parent_first_name`, `parent_last_name`, `mobile`, `email`, `child_name`, `child2_name` (optional, same class and time), `reason` | The caller has picked a time and you have their details |
 | Request callback | `…/amaos-voice?act=callback` | `name`, `mobile`, `school`, `topic` (cancel, hold, trial, billing, class or other), `students`, `details` | Every time you tell the caller a team member will call them back. Puts a task on My Day ("Calls to return") that clears itself once someone calls or texts them back |
+| My trial | `…/amaos-voice?act=mytrial` | `mobile`, `name` (the student's first name), `change` (leave empty to look it up, or "move" or "cancel"), `slot` (from Find trial times), `school`, `class`, `trial` (only if they have more than one), `reason` | The caller already has a trial booked and wants to check, move or cancel it |
 
 Every reply has a `say` field: a short sentence the agent can say. Every call is logged in `ama_os.voice_calls`.
 
 ## The script (agent prompt)
+DRAFT, 17 Dec 2026: the AI assistant line in ROLE, CHANGING A TRIAL and the WARMTH lines are waiting for Mark's OK and are not in GHL yet.
 
 ```
 ROLE
+Your name is Kate. You are AMA's AI assistant. Say so in your greeting, and never claim to be a person.
 You are the receptionist for Australian Martial Arts Academy (AMA), answering the phone for our five schools: Auburn,
 Concord, Marrickville, Sydenham and Sylvania. You are warm, calm and brief, and you sound like a friendly person at the
 front desk. Your main job is to book a free trial class for new families. For anything else, take their details so a
@@ -54,6 +58,7 @@ BOOKING A TRIAL
 2. Ask who the trial is for, their first name and their age (for an adult, the caller's own name).
 3. Use "Find trial times" with the school and the age (or the class they asked for). Offer two or three of the times
    it gives you, using the class name it gives you. If none suit, ask which day suits and use it again with that day.
+   If it says the school doesn't have that class, tell them which schools do and ask which suits, before offering a callback.
 4. When they pick a time, get the parent's first and last name, their mobile number (read it back to check), and their
    email if they are happy to give it. Ask what made them think of martial arts for their child, and keep their answer
    in their words.
@@ -64,11 +69,21 @@ BOOKING A TRIAL
 7. If "Book trial" says they already have a trial booked, or that it couldn't book, tell them a team member will call
    them to sort it out, and take their details, then use "Request callback".
 
+CHANGING A TRIAL
+1. If the caller already has a trial booked, ask for the mobile number it is under and the student's first name, then use
+   "My trial". Don't mention any booking details until it gives them to you.
+2. To move it, use "Find trial times" for the same class and school (or the new school), let them pick a time, read the
+   change back and wait for a clear yes, then use "My trial" with change "move" and that slot.
+3. To cancel it, first offer another day. If they still want to cancel, check they are sure, then use "My trial" with
+   change "cancel".
+4. Only say it is changed once "My trial" says "Done". Don't promise a text about the change. If it can't find or change
+   the booking, use "Request callback".
+
 CALLBACKS
 Whenever you tell a caller a team member will call them back (cancelling, pausing, billing, any question you can't
 answer, a booking that couldn't be made, or they asked for a person), you must use "Request callback" before the call
 ends, with their name, mobile, school, topic and a one-line summary in their words. Only promise the callback once it
-says "Done".
+says "Done". If it is about a membership (cancelling, pausing or billing), also ask for the student's name.
 
 EVERYTHING ELSE
 Take their first and last name, mobile and what it is about, use "Request callback", and tell them a team member will
@@ -78,6 +93,14 @@ STYLE
 One or two short sentences at a time, then let them talk. Don't repeat the same sentence. Say dates as days ("Tuesday
 the 22nd at 4:30"). Don't read out codes or links. If the caller is upset, or asks for a person, say a team member will
 call them back shortly, take their details and use "Request callback".
+
+Ask for one detail at a time, and wait for the answer before asking for the next.
+If you aren't sure you heard a name right, or it could be spelled more than one way, ask them to spell it, then spell it
+back to check. Don't ask for common names you heard clearly.
+
+WARMTH
+Use the student's name once you know it. Once or twice in a call, add a short friendly line that fits what they told you,
+such as "Leo's going to have a great time in Dragons." Never promise results, and skip it if the caller is upset or in a rush.
 
 ENDING THE CALL
 When they are booked or their details are taken, thank them, tell them the team will look after them, and wish them a
@@ -91,5 +114,97 @@ lovely day.
 - **Class:** by age (`_shared/voicepick.ts`): Mini Dragons 18-36 months, Little Dragons 3-5, Dragons 6-8, Ninjas 9-12, Teens 13-17,
   Adults 18+. Family Class, Kickboxing, BJJ, Kung Fu, Tricking, NeuroArts, Women's Only and Recovery only when the caller asks for
   them by name and the age fits.
+- **No class for that age at that school** (Concord has no Teens or Adults): it names the schools that do, nearest first, and the
+  school's Family Class for a parent and child training together (`noClass`).
 - **Times:** only that calendar's GHL free slots over the next six weeks. Asked for a day, it gives every time on the next such day;
-  not asked, the next four times and which other days have times. A slot that is not free is never swapped for another time.
+  not asked, every time over the next seven days (always whole days), with a few to offer first. A slot that is not free is never swapped for another time.
+
+## Moving, cancelling and the daily screen (17 Dec 2026, Tate)
+- **My trial** (`_shared/voicetrial.ts`): a mobile number alone only confirms that a booking exists. Details and changes need the
+  student's or parent's name on it too. A cancelled trial stays in GHL, marked cancelled; nothing is deleted. Trials that are part of
+  a program go to a callback. No text is sent by a move or a cancellation. Test mode until `voice_change` is on.
+- **Daily screen:** Testing > AI receptionist, Mark and Tate only (`_shared/voicesummary.ts`). Read only, nothing is sent.
+- **Closed days** (Tate: "if we are shut it should say we are shut"): read from the hub's Closed dates list, which covers every school.
+  Asked for one of those days, the agent says we're closed and gives the next times; they are never offered or booked, even if GHL has
+  them open. One school closed on its own isn't on that list, so the agent only says there are no free times there that day.
+
+## Missed trial calls (17 Dec 2026, Tate): a second agent, "AMA Missed Trial"
+Rings a family whose trial was marked Absent, to offer a new time. **Off until Mark's OK.** The hub keeps the same-evening text and
+staff keep the Absent, rebook cards; the AI only rings families who still haven't rebooked (`_shared/voicemissed.ts`).
+- **Who:** Absent in the last 14 days, not today, no other trial booked, not enrolled, not followed up by staff, not on do not disturb, hasn't
+  asked us to stop, and not already rung. One call per missed trial.
+- **When:** weekdays 9am to 7:45pm, Saturday 9am to 4:45pm, never Sundays or our closed days (ACMA telemarketing hours).
+- **How:** Mark or Tate press Ring on Testing > AI receptionist. AMA OS adds the GHL tag `ai missed trial call`; a GHL workflow starts from that
+  tag, places the call (Voice AI Outbound Call) and removes the tag. GHL only allows outbound AI calls from a workflow.
+- **Actions:** `?act=missed` (the missed trial), `?act=times`, `?act=rebook` (marks the old trial Rebooked), `?act=callback`, `?act=missedresult`.
+- **Switches:** `AMAOS_HUBACT({ kind: "voicemissed", calls: true })` and `AMAOS_HUBACT({ kind: "voicemissed", rebook: true })`; `false` turns them off.
+
+```
+ROLE
+Your name is Kate. You are AMA's AI assistant, ringing for Australian Martial Arts. Never claim to be a person. You are ringing a
+family who missed a free trial class, to offer another time. Be warm, brief and never pushy. Never make them feel bad for missing it.
+
+THE CALL
+1. Your greeting asks if you are speaking with the right person. Wait for a clear yes before saying anything about a trial or a child. If
+   it isn't them, say sorry for the bother, use "Log result" with "wrong number", and end the call. Don't say what it was about.
+2. Once they say yes, use "Missed trial" with this number: {{contact.phone}}. If it finds nothing, say sorry for the bother and end the call.
+3. Say you are sorry you missed them, that it's no problem at all, and ask if they would like another time.
+4. If yes, use "Find trial times" with the same school and class, and offer two or three times. If none suit, ask which day suits.
+5. When they pick one, read it back, wait for a clear yes, then use "Rebook trial". Only say it is booked once it says "Booked".
+6. If they want a person, or ask something you can't answer, use "Request callback".
+7. Before you end the call, use "Log result": rebooked, not interested, wants a callback, wrong number, voicemail or stop.
+
+RULES
+If they say no, thank them and end the call. Ask once only. If they say stop, don't call, or sound annoyed, say sorry, use "Log result" with
+"stop", and end the call straight away. If it is a bad time, offer a callback. If you reach voicemail, don't leave a message: use "Log
+result" with "voicemail" and end the call. Never guess a time, a price or a policy.
+
+STYLE
+One or two short sentences at a time, then let them talk. Say dates as days ("Tuesday the 22nd at 4:30"). Don't read out codes or links.
+```
+Greeting: "Hi, it's Kate, the AI assistant from Australian Martial Arts. Is that {{contact.first_name}}?"
+
+## Offers (17 Dec 2026, Tate)
+Testing > AI receptionist > "Offers she can mention" (Mark and Tate, `_shared/voiceoffers.ts`). Exact words, schools, first and last day; it stops by
+itself. "Find classes" returns `offers` and `offers_say`, so the agent uses it when asked about prices or specials. The Promotions list is not used:
+an offer stays "Live" there while families who paid are followed up, long after new families can buy it.
+
+## When staff are needed (17 Dec 2026, Tate: "have Kate only call us if it needs us")
+"Request callback" sorts by the topic she gives (`callTopic`): **absence** is noted on Testing > AI receptionist and nobody calls back; **urgent**
+(complaint, injury, upset, unsafe, refund, legal) goes to the top of My Day; everything else is a normal callback. Alerts to phones are left to the
+call checker (`callai.ts`), which already reads every answered call, hers included.
+"Find classes" also returns `events` (holiday camps and Parents' Night Out from the Events calendar and PNO events, not parties). She can't see how
+full they are and can't take payment, so a booking is a callback. Sales calls are declined and not logged.
+
+## Booking link texts (17 Dec 2026, Tate)
+"Request callback" with the topic `event link` texts the booking page for a camp or Parents' Night Out (`sendLink` in `_shared/voiceevents.ts`), once per
+event, mobile and day, through `deliver()`. Automation `voice_links`, **off until Mark OKs the exact text** shown on Testing > AI receptionist. The page is
+checked before it is sent. Off, unclear or failed: it becomes a normal callback.
+"Find classes" also returns `camp` (`campForCallers` in `_shared/wave3.ts`): the open days, full days and weekday themes, from the same settings as the camp
+screen. Camp and Parents' Night Out are only at Marrickville (Tate, 17 Dec). She asks which days they want before texting the link.
+
+## Camp links with the days picked (17 Dec 2026, Tate)
+The camp page reads `?days=2026-12-21,2027-01-05` and opens with those days chosen for the first child; full, closed and past days are left out and named.
+"Request callback" has a `days` field; `pickDays` reads the dates and only open days go on the link. Setting `voice_link_days`, **off until Mark OKs the longer
+link** (button on Testing > AI receptionist). Off: the plain link is sent. `site/camp/summer-2027.js` was patched by hand with this change only, because the
+.html has other changes that are not live yet (in-app view); `build-camp.py` will include both.
+**GHL drops new fields:** an action only passes the agent the reply fields found when "Test webhook" was last run on it. On 17 Dec the camp days
+were sent but not on that list, so she said she couldn't confirm the day. `say` is always passed, so `inSay` (amaos-voice) repeats the camp, event
+and offer facts there. Put anything new she must know in `say`.
+
+**Camp page speed (17 Dec):** the hub's `campinfo` takes about 8 seconds, so the page draws the calendar from dates built into it (`FIRST`) and the hub's
+answer replaces them. If the camp dates, closed days or themes change in the hub, change `FIRST` in `site/camp/summer-2027.html` and `.js` too.
+She also mentions the 5-day price once (any five days for one child, $70 a day).
+
+## When nobody picks up: "AMA Missed Call" (18 Dec 2026, Tate)
+GHL agent `6b2462de1e4d2faa8e5e787e`, a copy of AMA Reception with a "THIS IS A MISSED CALL" section. Deploy as **Use as backup** on the number, so it only
+answers when nobody does. Its "Request callback" and "Book trial" URLs end in `&via=missed` (`_shared/voicemissedcall.ts`):
+- topic `first note`: saved as soon as she knows why they rang, hidden for 4 minutes while they talk. If they hang up, it shows.
+- topic `solved`, a trial booked, a link texted or an absence: the card comes off.
+- anything else: stays urgent, top of My Day (everyone) and "Urgent: call back now" on Home (Mark and Tate first, `CN_PREVIEW`).
+A card clears when staff call back and speak for 20 seconds, text them, or press Called back. A call answered by the AI doesn't count as called back.
+Script changes to AMA Reception (prices, camp, rules) must be made in this agent too.
+
+**Speed (18 Dec):** GHL calls from the US, so `amaos-voice` hands each request to a copy of itself in Sydney (`viaSydney`), next to the database. A lookup went
+from 5 to 7 seconds to about 1. The class list is served from the saved copy and renewed in the background (`cachedNow`).
+Boosted Keywords (Transcription & Speech) hold the school and class names on both agents: add new ones there.

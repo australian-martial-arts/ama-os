@@ -96,12 +96,12 @@ async function checkDayNative(loc: string, date: string) {
   });
   return { ok: true, native: true, loc, date, today, trials };
 }
-const MGMT_NATIVE = ["mark", "tate"]; // 11 Dec 2026: management numbers from AMA OS, Mark and Tate first
+const MGMT_NATIVE_ALL = true, MGMT_NATIVE = ["mark", "tate"]; // 18 Dec 2026: everyone with management access (Mark's OK, via Tate) // 11 Dec 2026: management numbers from AMA OS, Mark and Tate first
 const PREVIEW_PROG = /^(BJJ |Black Belt Club$|Masters Club$)/; // 15 Dec 2026: courses on Mark's and Tate's logins until Mark approves (BJJ, Black Belt Club, Masters Club)
 const BJJ_COURSE_LIVE = false; // 15 Dec 2026 (Mark): now a switch per person in Staff access (Team: BJJ curriculum)
 // // 14 Dec 2026 (Mark): BJJ Kids and BJJ Adults courses, preview only
 const GRADE_REVIEWERS = ["mark", "sarah", "hakan", "bianca", "mady", "maddie", "madeleine", "busra", "ridvan", "tate"]; // hub GRADE.reviewers (gradeCan_)
-const HUB_PREVIEW = ["mark", "tate"], HUB_KINDS = ["refrw", "trialfind", "holdnew", "holdefc", "holdinv", "holdstats", "holddoneby", "tidytext", "holdpreview", "cxpreview", "mhub", "bbcsignup", "eospending", "eosreply", "approvals", "apprhold", "cxapprove", "traindecide", "mywork", "mwtick", "partyupdate", "check", "checksave", "reqlist", "reqact", "trialopts", "trialslots", "trialbook", "hubreq", "shifts", "failpay", "stars", "absvideo", "liveatt", "reflist", "partyhub", "pvlist", "camphub", "stocklist", "stockmove", "links", "ihub", "staff", "trainreq", "ppf", "skills", "myavail", "epblist", "epbtoken", "epbnewstaff", "epbsave", "payroster", "payshift", "payshiftdel", "payextra", "payweek", "payleave", "payleaveact", "paycover", "paycoverset", "paystaff", "payclosed", "headleave", "holdlist", "holdaction", "holdextend", "cxlist", "cxsent", "cxaction", "chaselist", "chaseaction", "followups", "followupdone", "replylist", "replydone", "replyundo", "nmlist", "nmaction", "abslist", "absaction", "abstext", "abslogin", "absnsi", "refaction", "trialinfo", "trialcallback", "trialcall24", "trialmove", "trialremove", "gradelist", "gradesave", "gradefix", "pvbook", "pvstatus", "pvavail", "campupdate", "campapprove", "campswap", "campmove", "efcatt", "efcchecks", "efclive", "efcuse", "camplink", "campcash", "printreq", "evcal", "tcabsenttext", "tcresend", "trialff", "trialinfoev", "trialphones", "cgd", "curr", "mkreq", "reclast", "reclog", "absnsilist", "mvid", "clog", "mdspam", "reqadd", "reqhistory", "holdrecord", "holdreport", "cancel", "caudit", "cxdone", "cxfast", "cxlookup", "retention", "winback", "mcdone", "mclist", "mcstart", "moves", "upclass", "upd", "gcans", "gcask", "gcget", "gcwho", "gnums", "gradepace", "gradesend", "ldg", "prepadd", "preplink", "preplist", "preppaid", "prepsess", "prepview", "pno", "pnotexts", "promo", "xmashub", "partylinks", "partysettings", "partysupplier", "camprefund", "camptexts", "pvaddinst", "shopcancel", "shopcheckout", "shopsales", "shopstatus", "stockitem", "instrday", "ionb", "myaccess", "perflog", "staffcfg", "trainmine", "execaction", "execemail", "execget", "execnote", "gmoney", "mgmt", "mgmtextra", "mgmtpeople", "partners", "ytd", "family", "famnote", "famsearch", "ghlcid", "mediaopt", "stucard", "stuinfo", "docopen", "help", "myday", "todo", "upcoming", "campaddday", "meetget", "meetstart", "meettiming", "meetai", "meetsearch", "meetdecisions", "meetaudio", "meetpush", "meetattend", "meetrevisit", "meetbrief", "meettodo"];
+const HUB_PREVIEW = ["mark", "tate"], HUB_KINDS = ["refrw", "trialfind", "holdnew", "holdefc", "holdinv", "holdstats", "holddoneby", "tidytext", "holdpreview", "cxpreview", "mhub", "bbcsignup", "eospending", "eosreply", "approvals", "apprhold", "cxapprove", "traindecide", "mywork", "mwtick", "partyupdate", "check", "checksave", "reqlist", "reqact", "trialopts", "trialslots", "trialbook", "hubreq", "shifts", "failpay", "stars", "absvideo", "liveatt", "reflist", "partyhub", "pvlist", "camphub", "stocklist", "stockmove", "links", "ihub", "staff", "trainreq", "ppf", "skills", "myavail", "epblist", "epbtoken", "epbnewstaff", "epbsave", "payroster", "payshift", "payshiftdel", "payextra", "payweek", "payleave", "payleaveact", "paycover", "paycoverset", "paystaff", "payclosed", "headleave", "holdlist", "holdaction", "holdextend", "cxlist", "cxsent", "cxaction", "chaselist", "chaseaction", "followups", "followupdone", "replylist", "replydone", "replyundo", "nmlist", "nmaction", "abslist", "absaction", "abstext", "abslogin", "absnsi", "refaction", "trialinfo", "trialcallback", "trialcall24", "trialmove", "trialremove", "gradelist", "gradesave", "gradefix", "pvbook", "pvstatus", "pvavail", "campupdate", "campapprove", "campswap", "campmove", "efcatt", "efcchecks", "efclive", "efcuse", "camplink", "campcash", "printreq", "evcal", "tcabsenttext", "tcresend", "trialff", "trialinfoev", "trialphones", "cgd", "curr", "mkreq", "reclast", "reclog", "absnsilist", "mvid", "clog", "mdspam", "reqadd", "reqhistory", "holdrecord", "holdreport", "cancel", "caudit", "cxdone", "cxfast", "cxlookup", "retention", "winback", "mcdone", "mclist", "mcstart", "moves", "upclass", "upd", "gcans", "gcask", "gcget", "gcwho", "gnums", "gradepace", "gradesend", "ldg", "prepadd", "preplink", "preplist", "preppaid", "prepsess", "prepview", "pno", "pnotexts", "promo", "xmashub", "partylinks", "partysettings", "partysupplier", "camprefund", "camptexts", "pvaddinst", "shopcancel", "shopcheckout", "shopsales", "shopstatus", "stockitem", "instrday", "ionb", "myaccess", "perflog", "staffcfg", "trainmine", "execaction", "execemail", "execget", "execnote", "gmoney", "mgmt", "mgmtextra", "mgmtpeople", "partners", "ytd", "family", "famnote", "famsearch", "ghlcid", "mediaopt", "stucard", "stuinfo", "docopen", "help", "myday", "todo", "upcoming", "campaddday", "campedit", "meetget", "meetstart", "meettiming", "meetai", "meetsearch", "meetdecisions", "meetaudio", "meetpush", "meetattend", "meetrevisit", "meetbrief", "meettodo"];
 // 7 Dec 2026 (Mark): every remaining staff action can open from AMA OS (still run by the hub, preview logins only until Friday)
 // 7 Dec 2026 (Mark): flows that now run natively in AMA OS. Switched on only once the hub copies AMA OS changes back (outbox) and pushes its Holds tab every 5 minutes.
 const FAMILY_ALL = true; // 9 Dec 2026: the family page built by AMA OS is on for Mark and Tate first; everyone once Mark has checked it
@@ -487,6 +487,13 @@ async function refresh(what: string, school: string) {
     const age = (k: string) => { const r = c.find((x) => x.key === k); return r ? Date.now() - new Date(r.at as string).getTime() : Infinity; };
     const busy = EFC_SCHOOLS.find((s) => age("efc_pull_" + s) < 15 * 60000);
     const due = busy ?? EFC_SCHOOLS.filter((s) => age("efc_school_" + s) > 10 * 60000).sort((x, y) => age("efc_school_" + y) - age("efc_school_" + x))[0];
+    { const rt = (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime; // 17 Dec 2026 (Tate): call transcripts read by AI, problem calls flagged
+      const ca = import("../_shared/callai.ts").then((CA) => CA.callAiTick()).then((r) => { if (r.length) console.log("call ai: " + r.join(" | ").slice(0, 900)); }).catch((e) => console.log("callai " + String(e).slice(0, 200)));
+      if (rt) rt.waitUntil(ca); }
+    { const rt = (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime; // 17 Dec 2026 (Tate): nightly tidy of open texts (texttidy.ts), 1am to 5am Sydney
+      const sw = import("../_shared/texts.ts").then((T) => T.snoozeWake()).then((n) => { if (n) console.log("snooze: woke " + n); }).catch((e) => console.log("snooze " + String(e).slice(0, 200)));
+      const tt = import("../_shared/texttidy.ts").then((TT) => TT.tidyTick()).then((r) => { if (r.length) console.log("text tidy: " + r.join(" | ")); }).catch((e) => console.log("texttidy " + String(e).slice(0, 200)));
+      if (rt) { rt.waitUntil(tt); rt.waitUntil(sw); } }
     { const rt = (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime; // 14 Dec 2026: Family emails batches, checked every minute
       const fm = import("../_shared/fammail.ts").then((FM) => FM.fmTick(200000)).then((r) => { if (r.length) console.log("family emails: " + r.join(" | ")); }).catch((e) => console.log("fammail " + String(e).slice(0, 200)));
       if (rt) rt.waitUntil(fm); }
@@ -747,7 +754,16 @@ Deno.serve(async (req) => {
     }
     if (b.act === "texts") { // 15 Dec 2026 (Mark): every family text from GHL in AMA OS, like Email (same staff as Email; replies Mark and Tate first)
       if (!(HUB_PREVIEW.includes(me.first) || can(me, "s.texts"))) return json({ ok: false, error: "Texts aren't switched on for you. Ask Mark (Staff access: Texts)." }, 403);
-      tag = "texts"; const TX = await import("../_shared/texts.ts");
+      tag = "texts";
+      if ((b as { op?: string }).op === "callaudio") { // 17 Dec 2026 (Tate): play a call's recording, fetched from GHL as it's asked for (AMA OS keeps no audio)
+        const CA = await import("../_shared/callai.ts"), r = await CA.callAudio(String((b as { id?: string }).id ?? ""));
+        if ("error" in r) return json({ ok: false, error: r.error }, 200);
+        return new Response(r.bytes as unknown as BodyInit, { status: 200, headers: { ...c.headers, "content-type": r.type, "cache-control": "private, max-age=600" } }); }
+      if ((b as { op?: string }).op === "callalert") { // who gets the problem-call alerts: Mark and Tate set it
+        const CA = await import("../_shared/callai.ts");
+        if ((b as { set?: boolean }).set) { if (!HUB_PREVIEW.includes(me.first)) return json({ ok: false, error: "Mark or Tate set who gets call alerts." }); return json(await CA.alertSet({ name: String(me.name) }, b as unknown as Record<string, unknown>)); }
+        return json({ ok: true, ...(await CA.alertCfg()), canSet: HUB_PREVIEW.includes(me.first) }); }
+      const TX = await import("../_shared/texts.ts");
       return json(await TX.textsApi({ name: String(me.name), first: String(me.first) }, b as unknown as Record<string, unknown>));
     }
     if (b.act === "team") { // 16 Dec 2026 (Hakan, via Mark: "look at slack and build an exact system we can use"): Team, AMA's own Slack (Mark and Tate first)
@@ -833,7 +849,7 @@ Deno.serve(async (req) => {
     }
     if (b.act === "scriptsms") { // 14 Dec 2026 (Mark: "a suggested text and a button to send if needed, but also allow for editing"): a staff member sends the
       // script's text (edited as they like) to the family they're calling, through GHL, so it sits in the family's GHL conversation. One at a time.
-      if (!["mark", "tate"].includes(String(me.first))) return json({ ok: false, error: "Sending from scripts is still being tested." }, 403);
+      // 18 Dec 2026: open to everyone (Mark's OK, via Tate)
       const x = b as Record<string, unknown>, text = String(x.text ?? "").trim(), to = String(x.to ?? "").trim();
       if (text.length < 5) return json({ ok: false, error: "Write the text first." });
       if (/\[(parent|child|school|your name|class|the win from class)\]/i.test(text)) return json({ ok: false, error: "Fill in the highlighted parts first." });
@@ -848,7 +864,7 @@ Deno.serve(async (req) => {
     }
     if (b.act === "watch") { // 15 Dec 2026 (Mark): the watchdog: conversations waiting on us, and the wrong people in GHL sequences (preview: Mark and Tate)
       const WD = await import("../_shared/watchdog.ts"), x = b as Record<string, unknown>, op = String(x.op ?? "get");
-      if (!WD.WD_USERS.includes(String(me.first ?? "").toLowerCase()) && !can(me, "s.email")) return json({ ok: false, error: "Waiting on us is for staff who answer families' messages." }, 403); // 15 Dec 2026 (Mark): open to everyone who answers families (Email screen)
+      if (false && !WD.WD_USERS.includes(String(me.first ?? "").toLowerCase()) && !can(me, "s.email")) return json({ ok: false, error: "Waiting on us is for staff who answer families' messages." }, 403); // 15 Dec 2026 (Mark): open to everyone who answers families (Email screen)
       if (op === "scan") { const job = WD.watchScan().catch((e) => console.log("watchdog " + String(e).slice(0, 200))), rt = (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime; if (rt) rt.waitUntil(job); else await job; return json({ ...(await WD.watchGet()), started: true }); }
       if (op === "stop") return json(await WD.watchStop({ name: String(me.name) }, String(x.cid ?? "")));
       if (op === "done") return json(await WD.watchDone({ name: String(me.name) }, String(x.id ?? "")));
@@ -863,7 +879,7 @@ Deno.serve(async (req) => {
     }
     if (b.act === "roleplay") { // 14 Dec 2026 (Mark's list): AI role-play call practice, scored against the Playbook (preview: Mark and Tate)
       const RP = await import("../_shared/roleplay.ts"), x = b as Record<string, unknown>, op = String(x.op ?? "list"), f = String(me.first ?? "").toLowerCase();
-      if (!RP.RP_USERS.includes(f)) return json({ ok: false, error: "Call practice is with Mark and Tate for now." }, 403);
+      if (false && !RP.RP_USERS.includes(f)) return json({ ok: false, error: "Call practice is with Mark and Tate for now." }, 403);
       const who = { first: f, name: String(me.name) };
       try {
         if (op === "start") return json(await RP.rpStart(who, x));
@@ -875,14 +891,14 @@ Deno.serve(async (req) => {
     }
     if (b.act === "kpi") { // 14 Dec 2026 (Mark): staff KPI scorecards with drafted targets (preview: Mark and Tate)
       const K = await import("../_shared/kpi.ts"), x = b as Record<string, unknown>, op = String(x.op ?? "board"), f = String(me.first ?? me.name).toLowerCase().split(" ")[0];
-      if (!K.KPI_USERS.includes(f)) return json({ ok: false, error: "Scorecards are with Mark and Tate for now." }, 403);
+      if (false && !K.KPI_USERS.includes(f)) return json({ ok: false, error: "Scorecards are with Mark and Tate for now." }, 403);
       if (op === "draft") return json({ ok: true, ...(await K.kpiDraft()) });
       if (op === "save") return json(await K.kpiSave({ name: String(me.name) }, x));
       return json(await K.kpiBoard(x.who ? String(x.who).toLowerCase() : undefined));
     }
     if (b.act === "fammail") { // 14 Dec 2026 (Mark): Family emails screen
       const FM = await import("../_shared/fammail.ts"), x = b as Record<string, unknown>, op = String(x.op ?? "audience");
-      if (!FM.FM_USERS.includes(String(me.name).toLowerCase().split(" ")[0])) return json({ ok: false, error: "Family emails is with Mark and Tate." }, 403);
+      if (false && !FM.FM_USERS.includes(String(me.name).toLowerCase().split(" ")[0])) return json({ ok: false, error: "Family emails is with Mark and Tate." }, 403);
       if (op === "audience") return json(await FM.fmAudience());
       if (op === "status") { if (x.kick !== false) { const rt0 = (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime; if (rt0) rt0.waitUntil(FM.fmTick(200000).catch((e) => { console.log("fammail kick " + String(e).slice(0, 200)); return []; })); } return json(await FM.fmStatus()); } // 14 Dec 2026: the open screen also moves the next batch along
       if (op === "tick") { try { return json({ ok: true, out: await FM.fmTick(200000) }); } catch (e) { return json({ ok: false, error: String((e as Error).stack ?? e).slice(0, 600) }); } }
@@ -1185,10 +1201,20 @@ Deno.serve(async (req) => {
       }
       if (kind === "voicekey" && (me.first === "mark" || me.first === "tate")) { // 16 Dec 2026: the AI receptionist (amaos-voice): its key and URLs, booking on/off, last calls
         if (typeof body.on === "boolean") await sql`insert into ama_os.settings (key, value, set_by) values ('voice_booking', ${body.on ? "on" : "off"}, ${me.name}) on conflict (key) do update set value = excluded.value, set_by = excluded.set_by, set_at = now()`;
+        if (typeof body.change === "boolean") await sql`insert into ama_os.settings (key, value, set_by) values ('voice_change', ${body.change ? "on" : "off"}, ${me.name}) on conflict (key) do update set value = excluded.value, set_by = excluded.set_by, set_at = now()`; // moving and cancelling trials by phone
         const { voiceKey } = await import("../_shared/voicekey.ts"), k = await voiceKey(), base = (Deno.env.get("SUPABASE_URL") ?? "") + "/functions/v1/amaos-voice";
         const st = await sql`select value, set_by, set_at from ama_os.settings where key = 'voice_booking'`, calls = await sql`select at, act, input, result, booked from ama_os.voice_calls order by id desc limit ${Math.min(50, Number(body.n ?? 15))}`;
-        return json({ ok: true, key: k, header: "x-ama-key", urls: { classes: base + "?act=classes", times: base + "?act=times", book: base + "?act=book" }, booking: st[0]?.value ?? "off", setBy: st[0]?.set_by ?? "", calls });
+        return json({ ok: true, key: k, header: "x-ama-key", urls: { classes: base + "?act=classes", times: base + "?act=times", book: base + "?act=book", mytrial: base + "?act=mytrial", callback: base + "?act=callback" }, booking: st[0]?.value ?? "off", change: (await sql`select value from ama_os.settings where key = 'voice_change'`)[0]?.value ?? "off", setBy: st[0]?.set_by ?? "", calls });
       }
+      if ((kind === "voicemissed" || kind === "voicemissedcall") && (me.first === "mark" || me.first === "tate")) { // 17 Dec 2026: AI calls about missed trials (off until Mark's OK)
+        const { missedList, missedCall } = await import("../_shared/voicemissed.ts"); if (kind === "voicemissedcall") return json(await missedCall(me.name, String(body.id ?? "")));
+        for (const [k, v] of [["voice_missed_calls", body.calls], ["voice_rebook", body.rebook]] as [string, unknown][]) if (typeof v === "boolean") await sql`insert into ama_os.settings (key, value, set_by) values (${k}, ${v ? "on" : "off"}, ${me.name}) on conflict (key) do update set value = excluded.value, set_by = excluded.set_by, set_at = now()`;
+        return json(await missedList()); }
+      if (kind === "callnow") { // 18 Dec 2026: everyone, like My Day (Mark's OK, via Tate) // 18 Dec 2026 (Tate): missed calls to return now, on Home (Mark and Tate first)
+        const [{ callNow }, { callbacksOpen }] = await Promise.all([import("../_shared/voicemissedcall.ts"), import("../_shared/myday.ts")]); return json(await callNow(await callbacksOpen(), me.name, body.done)); }
+      if (kind === "voicelinks" && (me.first === "mark" || me.first === "tate")) { const { linkCfg } = await import("../_shared/voiceevents.ts"); return json(await linkCfg(me.name, body.on, body.days)); } // 17 Dec 2026: booking link texts, on or off
+      if (kind === "voiceoffers" && (me.first === "mark" || me.first === "tate")) { const { offersEdit } = await import("../_shared/voiceoffers.ts"); return json(await offersEdit(me.name, body)); } // 17 Dec 2026: offers the AI receptionist may mention
+      if (kind === "voicesummary" && (me.first === "mark" || me.first === "tate")) { const { voiceSummary } = await import("../_shared/voicesummary.ts"); return json(await voiceSummary(body.day)); } // 17 Dec 2026: the AI receptionist's day
       if (kind === "ping") return json({ ok: true, isolate: ISOLATE, up: Math.round((Date.now() - ISOLATE_AT) / 1000), bg: BG_RUNNING });
       if (kind === "seccheck" && can(me, "diag")) { // 8 Dec 2026: the read-only security check (same queries as security-check.yml): names and permission flags only
         const q = async (f: () => Promise<unknown>) => { try { return await f(); } catch (e) { return { error: String((e as Error).message ?? e).slice(0, 160) }; } };
@@ -1802,7 +1828,7 @@ Deno.serve(async (req) => {
           return json({ ...(hit[0].data as Record<string, unknown>), savedCopy: true, savedAge: Number(hit[0].age) });
         }
       }
-      if (kind === "mgmt" && MGMT_NATIVE.includes(me.first) && !body.month && !body.week) {
+      if (kind === "mgmt" && (MGMT_NATIVE_ALL || MGMT_NATIVE.includes(me.first)) && !body.month && !body.week) {
         const M = await import("../_shared/mgmtbuild.ts");
         const G = await import("../_shared/ghl.ts"), [nat, hub] = await Promise.all([(body.fresh ? M.mgmtNative() : G.cached("mgmt_native_v1", 300, () => M.mgmtNative())).catch(() => null), hubCall(me.name, String(me.login ?? ""), { kind: "mgmt", fresh: !!body.fresh })]) as [Record<string, any>, Record<string, any>];
         if (!hub || !hub.ok || hub.noMoney || !nat || !nat.periods) return json(hub); // AMA OS's numbers failed: the hub's, as before
@@ -1871,7 +1897,7 @@ Deno.serve(async (req) => {
       }
       const out = await hubCall(me.name, String(me.login ?? ""), body);
       // 7 Dec 2026: a change made through the hub: ask it to send that tab now, so AMA OS's own lists show it straight away
-      const PUSH: Record<string, string> = { promo: "Promo hand-outs|Promo attendance|Promo joins|Promo follow-ups|Promotions", prepadd: "Prep bookings", preppaid: "Prep bookings", pno: "PNO events|PNO bookings", cgd: "Community Growth Days|CGD people", epbsave: "Staff documents", epbnewstaff: "Staff documents", evcal: "Events calendar|Community Growth Days", ldg: "LD grading", campupdate: "Camp bookings", campcash: "Camp bookings", campapprove: "Camp roster|Camp roster log", campswap: "Camp roster|Camp roster log", campmove: "Camp bookings", holdaction: "Holds", holdextend: "Holds", holdrecord: "Holds", cxaction: "Cancellations", cxapprove: "Cancellations", cancel: "Cancellations", cxdone: "Cancellations", cxfast: "Cancellations",
+      const PUSH: Record<string, string> = { promo: "Promo hand-outs|Promo attendance|Promo joins|Promo follow-ups|Promotions", prepadd: "Prep bookings", preppaid: "Prep bookings", pno: "PNO events|PNO bookings", cgd: "Community Growth Days|CGD people", epbsave: "Staff documents", epbnewstaff: "Staff documents", evcal: "Events calendar|Community Growth Days", ldg: "LD grading", campupdate: "Camp bookings", campcash: "Camp bookings", campapprove: "Camp roster|Camp roster log", campswap: "Camp roster|Camp roster log", campmove: "Camp bookings", campedit: "Camp bookings", campaddday: "Camp bookings", holdaction: "Holds", holdextend: "Holds", holdrecord: "Holds", cxaction: "Cancellations", cxapprove: "Cancellations", cancel: "Cancellations", cxdone: "Cancellations", cxfast: "Cancellations",
         nmaction: "New members", shifts: "Shift offers", trialbook: "Hub trial bookings", trialff: "Hub trial bookings", trialmove: "Hub trial bookings", payclosed: "Closed dates", headleave: "Head leave", traindecide: "Training requests", reqact: "Requests received", reqadd: "Requests received", refaction: "Referral history", absaction: "Absentees", abstext: "Absentees", absnsi: "Abs extras", checksave: "Trial follow-up", chaseaction: "Sales chase", stockmove: "Stock", stockitem: "Stock", shopcheckout: "Stock", shopcancel: "Stock", pvbook: "Private bookings", pvstatus: "Private bookings", pvavail: "Private availability", pvaddinst: "Private instructors", printreq: "Print requests", hubreq: "Hub change requests", replydone: "Lead sources", replyundo: "Lead sources", followupdone: "Trial follow-up" };
       if (out.ok && PUSH[kind]) { const p = fetch(HUB_EXEC, { method: "POST", headers: { "content-type": "application/json" }, redirect: "follow", body: JSON.stringify({ kind: "amaoswrite", key: Deno.env.get("AMAOS_SYNC_KEY") ?? "", who: me.name, act: "push", tabs: PUSH[kind] === "Abs extras" ? ["Absentees", "Abs extras"] : PUSH[kind].split("|") }) }).then((x) => x.text()).catch(() => "");
         const rt = (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime; if (rt) rt.waitUntil(p); else await p; }
@@ -1898,22 +1924,23 @@ Deno.serve(async (req) => {
       if (ql.length < 2 && qd.length < 6) return json({ ok: true, items: [] });
       const like = "%" + ql + "%", dl = "%" + qd.slice(-9) + "%", byNum = qd.length >= 6, byName = ql.replace(/[^a-z]/g, "").length >= 2;
       const rows = await sql`
-        select 'efc' as src, m->>'Student' as kid, m->>'Parent' as parent, m->>'Mobile' as mobile, m->>'School' as school
+        select 'efc' as src, m->>'Student' as kid, m->>'Parent' as parent, m->>'Mobile' as mobile, m->>'School' as school, m->>'Email' as email
         from ama_os.cache c cross join lateral jsonb_array_elements(c.data->'rows') m
         where c.key like 'efc_school_%' and ((${byNum} and regexp_replace(coalesce(m->>'Mobile', ''), '[^0-9]', '', 'g') like ${dl})
           or (${byName} and (lower(coalesce(m->>'Student', '')) like ${like} or lower(coalesce(m->>'Parent', '')) like ${like} or lower(coalesce(m->>'Email', '')) like ${like} or lower(coalesce(m->>'Reference', '')) like ${like})))
         union all
-        select 'trial', data->>'Child', data->>'Parent', data->>'Mobile', data->>'School' from ama_os.mirror
+        select 'trial', data->>'Child', data->>'Parent', data->>'Mobile', data->>'School', data->>'Email' from ama_os.mirror
         where source = 'Hub trial bookings' and ((${byNum} and regexp_replace(coalesce(data->>'Mobile', ''), '[^0-9]', '', 'g') like ${dl})
           or (${byName} and (lower(coalesce(data->>'Child', '')) like ${like} or lower(coalesce(data->>'Parent', '')) like ${like})))
         limit 300`;
-      const fams = new Map<string, { key: string; title: string; mobile: string; school: string; kids: string[]; srcs: string[]; rank: number }>();
+      const fams = new Map<string, { key: string; title: string; mobile: string; school: string; email: string; kids: string[]; srcs: string[]; rank: number }>();
       for (const r of rows) {
         const m9 = last9(r.mobile); if (m9.length !== 9) continue; // the family card is found by mobile
-        const f = fams.get(m9) ?? { key: "0" + m9, title: "", mobile: "0" + m9.replace(/^(\d{3})(\d{3})(\d{3})$/, "$1 $2 $3"), school: "", kids: [], srcs: [], rank: 9 };
+        const f = fams.get(m9) ?? { key: "0" + m9, title: "", mobile: "0" + m9.replace(/^(\d{3})(\d{3})(\d{3})$/, "$1 $2 $3"), school: "", email: "", kids: [], srcs: [], rank: 9 };
         const parent = String(r.parent ?? "").trim(), kid = String(r.kid ?? "").trim();
         if (!f.title || (r.src === "efc" && parent)) f.title = parent || f.title || kid;
         if (!f.school && r.school) f.school = String(r.school);
+        if (!f.email && /@/.test(String(r.email ?? ""))) f.email = String(r.email).trim(); // 17 Dec 2026: for "Email them" in the Ctrl+K search
         if (kid && !f.kids.some((k) => k.toLowerCase() === kid.toLowerCase())) f.kids.push(kid);
         const src = r.src === "efc" ? "efcparent" : "trial"; if (!f.srcs.includes(src)) f.srcs.push(src);
         const words = (parent + " " + kid).toLowerCase().split(/\s+/);

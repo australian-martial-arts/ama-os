@@ -103,7 +103,7 @@
     if (/enquir|reply/.test(t) && !/party/.test(t)) return 'enquiry'; if (/party/.test(t)) return 'party'; if (/24|tomorrow|confirm/.test(t)) return 'confirm'; if (/missed|no.?show|rebook/.test(t)) return 'rebook';
     if (/close|recommend/.test(t)) return 'close'; if (/follow/.test(t)) return 'follow'; if (/absent|miss/.test(t)) return 'absent'; if (/hold/.test(t)) return 'hold'; if (/cancel/.test(t)) return 'cancel';
     if (/win.?back|past member/.test(t)) return 'winback'; if (/referr/.test(t)) return 'referral'; if (/payment/.test(t)) return 'failpay'; if (/new member/.test(t)) return 'newmem'; if (/review/.test(t)) return 'review'; return ''; }
-  function on() { return /^(mark|tate)\b/i.test(String(window.AMAOS_ME ? window.AMAOS_ME().name : '')); }
+  function on() { return !!(window.AMAOS_ME && window.AMAOS_ME().name); } // 18 Dec 2026: everyone (Mark's OK, via Tate)
   function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function first(n) { return String(n || '').trim().split(/\s+/)[0] || ''; }
   function fill(t, f) { return esc(t).replace(/\[(parent|child|school|your name|class)\]/g, function (m, k) { var v = k === 'your name' ? f.me : f[k]; return v ? '<b>' + esc(v) + '</b>' : '<span class="sc-ph">[' + k + ']</span>'; }).replace(/\[([a-z ]+)\]/g, '<span class="sc-ph">[$1]</span>'); }

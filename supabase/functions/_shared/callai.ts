@@ -1,0 +1,128 @@
+// 17 Dec 2026 (Tate: "see the call recordings on AMA OS, AI the transcription, and if there is a problem it alerts selected people").
+// Every answered call on the GHL number (15 seconds or longer): AMA OS gets GHL's transcript, Claude writes a two-line summary and says
+// whether a manager should look at it (an upset or complaining family, a threat to leave, an injury or safety worry, a child-safety
+// concern, staff being rude, a billing dispute, a legal threat, a promise not kept). If so, and alerts are on, the people picked in
+// settings 'call_alert' get a push notification. The recording itself is played from GHL on demand (callAudio); AMA OS keeps no audio.
+// Read only towards GHL: nothing is sent to families.
+import { sql } from "./amaos.ts";
+import { key } from "./keys.ts";
+import { claudeFetch } from "./claude.ts";
+import { ghlRaw } from "./ghl.ts";
+
+type Row = Record<string, unknown>;
+const s = (v: unknown) => String(v ?? "").trim();
+const LOC = "mJHWOMMUzCTf7U6UVESA";
+
+export async function alertCfg() {
+  const r = await sql`select value, set_by, set_at from ama_os.settings where key = 'call_alert'`;
+  let v: { on?: boolean; people?: string[] } = {}; try { v = JSON.parse(s(r[0]?.value) || "{}"); } catch (_) { /* default */ }
+  return { on: !!v.on, people: (v.people ?? []).map((x) => s(x).toLowerCase()).filter(Boolean), setBy: s(r[0]?.set_by), setAt: r[0]?.set_at ?? null };
+}
+export async function alertSet(me: { name: string }, b: Row) {
+  const people = (Array.isArray(b.people) ? b.people : []).map((x) => s(x).toLowerCase().split(" ")[0]).filter((x) => /^[a-z]{2,20}$/.test(x)).slice(0, 12);
+  const v = JSON.stringify({ on: !!b.on, people });
+  await sql`insert into ama_os.settings (key, value, set_by, set_at) values ('call_alert', ${v}, ${me.name}, now())
+    on conflict (key) do update set value = excluded.value, set_by = excluded.set_by, set_at = now()`;
+  return { ok: true, ...(await alertCfg()) };
+}
+
+/** GHL's transcript for one call: [{who, text, t}] or null when GHL has none (yet). */
+async function transcript(id: string): Promise<{ lines: { ch: number; t: number; text: string }[] | null; code: number; note: string }> {
+  const r = await ghlRaw(`/conversations/locations/${LOC}/messages/${id}/transcription`);
+  const body = await r.text(); let j: unknown = null; try { j = JSON.parse(body); } catch (_) { /* not json */ }
+  if (!r.ok) return { lines: null, code: r.status, note: body.slice(0, 160) };
+  const arr = (Array.isArray(j) ? j : ((j as Row)?.transcription ?? (j as Row)?.data ?? (j as Row)?.sentences ?? [])) as Row[];
+  const lines = arr.map((x) => ({ ch: Number(x.mediaChannel ?? x.channel ?? 0) || 0, t: Number(x.startTime ?? x.start ?? 0) || 0, text: s(x.transcript ?? x.text) }))
+    .filter((x) => x.text).sort((a, c) => a.t - c.t);
+  return { lines: lines.length ? lines : null, code: r.status, note: lines.length ? "" : "empty: " + Object.keys((Array.isArray(j) ? (j[0] ?? {}) : (j ?? {})) as Row).join(" ").slice(0, 120) };
+}
+
+const SYSTEM = "You read transcripts of phone calls to AMA (Australian Martial Arts), a martial arts school for children and adults in Sydney. " +
+  "The transcript is machine-made, so expect mistakes. Each line is numbered and shows its audio channel, but the channel is NOT reliable: often both people are on the same channel. " +
+  "Work out who said each line from what is said (AMA staff answer with the school name, offer classes and times, look things up; the caller asks, gives their child's details, and so on). " +
+  "Reply with JSON only, no other text: {\"summary\": \"two short sentences: who called, what about, what was agreed or what happens next\", " +
+  "\"problem\": true or false, \"kind\": \"one of: complaint, upset, leaving, injury, child safety, staff conduct, billing dispute, legal, promise not kept, other, none\", " +
+  "\"severity\": \"low, medium or high\", \"why\": \"one sentence a manager can act on, naming the family and the problem, or empty when there is no problem\", " +
+  "\"staff\": \"the first name of the AMA staff member on the call if they say it, else empty (if AMA's AI receptionist Kate is the AMA side, Kate)\", \"caller\": \"the caller's name if said, else empty\", " +
+  "\"who\": \"every line's number followed by its letter, comma-separated, covering every line, e.g. 1R,2A,3C,4C,5A: A = AMA side (staff or AMA's AI receptionist), C = caller, R = recorded or automatic message (this call is recorded, voicemail, hold message)\"}. " +
+  "problem is true only when a manager should look at this call: the caller is upset or complaining, says they will cancel or leave because of something, reports an injury that happened at AMA (in class, at camp, at a party, on the premises) or a safety worry about AMA, " +
+  "raises anything about a child's safety or wellbeing, a staff member is rude or unprofessional, there is a dispute about money, a legal threat, or a promise AMA made was not kept. " +
+  "Routine bookings, questions, holds, ordinary cancellations without a complaint, and missed or very short calls are not problems. " +
+  "An injury or illness that did not happen at AMA, given as the reason for a hold, pause, absence, make-up class or cancellation (for example a sports injury, a broken arm, surgery, a medical certificate), is routine, not a problem, " +
+  "unless the caller is also upset or complaining about how AMA handled it. Australian English. No emoji."; // 18 Dec 2026 (Tate: a hold for a ligament injury shouldn't be a problem call)
+
+type Line = { ch: number; t: number; text: string; w?: string };
+async function judge(lines: Line[], who: string) {
+  const k = await key("ANTHROPIC_API_KEY"); if (!k) throw new Error("No AI key");
+  const text = "Caller on file: " + (who || "unknown") + "\n\n" + lines.map((l, i) => (i + 1) + ". [ch " + (l.ch || "?") + "] " + l.text).join("\n").slice(0, 30000);
+  const r = await claudeFetch("https://api.anthropic.com/v1/messages", { method: "POST", signal: AbortSignal.timeout(90000),
+    headers: { "x-api-key": k, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+    body: JSON.stringify({ model: "claude-haiku-5-5", max_tokens: 6000, system: SYSTEM, messages: [{ role: "user", content: text }] }) });
+  const j = await r.json().catch(() => ({})) as { content?: { type?: string; text?: string }[]; error?: { message?: string }; stop_reason?: string };
+  if (!r.ok) throw new Error("AI " + r.status + " " + s(j.error?.message).slice(0, 100));
+  const out = (j.content ?? []).filter((c) => c.type === "text").map((c) => s(c.text)).join("").replace(/^```(?:json)?|```$/g, "").trim();
+  if (!out) throw new Error("AI gave no answer (" + s(j.stop_reason) + ")");
+  const m = out.match(/\{[\s\S]*\}/); const v = JSON.parse(m ? m[0] : out) as Row;
+  // each line's side: the AI's letter; where it ran out, the side most of that channel's lines were given
+  // "1R,2A,3C": by line number, so one slip can't shift every line after it
+  const L: string[] = []; for (const m of s(v.who).toUpperCase().matchAll(/(\d+)\s*[:.=-]?\s*([ACR])/g)) { const n = Number(m[1]) - 1; if (n >= 0 && n < lines.length) L[n] = m[2]; }
+  const byCh: Record<number, Record<string, number>> = {};
+  lines.forEach((l, i) => { if (L[i]) { const m = byCh[l.ch] ??= {}; m[L[i]] = (m[L[i]] ?? 0) + 1; } });
+  const chGuess = (ch: number) => { const m = byCh[ch] ?? {}; return Object.keys(m).sort((a, b) => m[b] - m[a])[0] ?? ""; };
+  const labelled = lines.map((l, i) => ({ ...l, w: ({ A: "s", C: "c", R: "x" } as Record<string, string>)[L[i] || chGuess(l.ch)] ?? "" }));
+  return { lines: labelled, staff: s(v.staff).slice(0, 40), caller: s(v.caller).slice(0, 60), summary: s(v.summary).slice(0, 600), problem: v.problem === true, kind: s(v.kind).slice(0, 40), severity: s(v.severity).toLowerCase().slice(0, 10), why: s(v.why).slice(0, 400) };
+}
+
+/** Each minute (refresh): up to 3 calls. A call is tried again every 10 minutes for 2 hours while GHL has no transcript yet. */
+export async function callAiTick() {
+  const due = await sql`select c.id, c.conv_id, c.at, coalesce(t.name, '') as name, coalesce(t.phone, '') as phone, a.tries, a.status as ai_status, a.labelled, a.transcript as old_tr
+    from ama_os.calls c left join ama_os.call_ai a on a.call_id = c.id left join ama_os.sms_threads t on t.id = c.conv_id
+    where c.duration >= 15 and c.status ~ 'completed|answered' and c.at < now() - interval '1 minute'
+      and ((c.at > now() - interval '3 days' and (a.call_id is null or (a.status = 'waiting' and a.tried_at < now() - interval '10 minutes' and a.tries < 12)))
+        or (a.status = 'done' and not a.labelled and a.tried_at < now() - interval '5 minutes' and a.tries < 30))
+    order by c.at desc limit 3`;
+  const out: string[] = [];
+  for (const c of due) {
+    const id = s(c.id);
+    try {
+      const redo = s(c.ai_status) === "done" && Array.isArray(c.old_tr) && (c.old_tr as unknown[]).length > 0; // done before lines were labelled: label them, no new alert
+      const tr = redo ? { lines: c.old_tr as Line[], code: 200, note: "" } : await transcript(id);
+      if (!tr.lines) {
+        const tries = (Number(c.tries) || 0) + 1, gaveUp = tries >= 12;
+        await sql`insert into ama_os.call_ai (call_id, conv_id, at, status, tries, tried_at, error) values (${id}, ${s(c.conv_id)}, ${c.at}, ${gaveUp ? "no transcript" : "waiting"}, ${tries}, now(), ${"GHL " + tr.code + " " + tr.note})
+          on conflict (call_id) do update set status = excluded.status, tries = excluded.tries, tried_at = now(), error = excluded.error, updated_at = now()`;
+        out.push(id + " no transcript (" + tr.code + " " + tr.note.slice(0, 60) + ")"); continue;
+      }
+      const v = await judge(tr.lines, s(c.name));
+      await sql`insert into ama_os.call_ai (call_id, conv_id, at, status, tries, tried_at, transcript, summary, problem, kind, severity, why, error, staff_name, caller_name, labelled)
+        values (${id}, ${s(c.conv_id)}, ${c.at}, 'done', ${(Number(c.tries) || 0) + 1}, now(), ${sql.json(v.lines as never)}, ${v.summary}, ${v.problem}, ${v.kind}, ${v.severity}, ${v.why}, null, ${v.staff}, ${v.caller}, true)
+        on conflict (call_id) do update set status = 'done', tries = excluded.tries, tried_at = now(), transcript = excluded.transcript, summary = excluded.summary, problem = excluded.problem,
+          kind = excluded.kind, severity = excluded.severity, why = excluded.why, error = null, staff_name = excluded.staff_name, caller_name = excluded.caller_name, labelled = true, updated_at = now()`;
+      out.push(id + (redo ? " relabelled" : "") + (v.problem ? " PROBLEM " + v.kind : " ok"));
+      if (v.problem && !redo) await alert(id, s(c.conv_id), s(c.name) || s(c.phone) || "A caller", v);
+    } catch (e) {
+      const msg = String((e as Error)?.message ?? e).slice(0, 200);
+      await sql`insert into ama_os.call_ai (call_id, conv_id, at, status, tries, tried_at, error) values (${id}, ${s(c.conv_id)}, ${c.at}, 'waiting', ${(Number(c.tries) || 0) + 1}, now(), ${msg})
+        on conflict (call_id) do update set tries = excluded.tries, tried_at = now(), error = excluded.error, updated_at = now()`.catch(() => {});
+      out.push(id + " error " + msg.slice(0, 80));
+    }
+  }
+  return out;
+}
+
+async function alert(id: string, conv: string, who: string, v: { kind: string; severity: string; why: string }) {
+  const c = await alertCfg(); if (!c.on || !c.people.length) return;
+  const { notify } = await import("./push.ts");
+  const title = "Call to check: " + who.slice(0, 40), body = (v.severity === "high" ? "Urgent. " : "") + (v.why || v.kind);
+  await notify(c.people, { title, body, url: "/#/texts?conv=" + encodeURIComponent(conv), tag: "callai-" + id }).catch((e) => console.log("callai push " + String(e).slice(0, 100)));
+  await sql`update ama_os.call_ai set alerted_to = ${c.people}, alerted_at = now() where call_id = ${id}`;
+}
+
+/** The recording, from GHL, for playing in AMA OS (audio bytes and their type), or null when GHL has none. */
+export async function callAudio(id: string): Promise<{ bytes: Uint8Array; type: string } | { error: string; code: number }> {
+  if (!/^[A-Za-z0-9]{10,40}$/.test(id)) return { error: "Which call?", code: 400 };
+  const known = await sql`select 1 from ama_os.calls where id = ${id}`; if (!known.length) return { error: "That call isn't in AMA OS.", code: 404 };
+  const r = await ghlRaw(`/conversations/messages/${id}/locations/${LOC}/recording`, "audio/*, application/octet-stream, */*");
+  if (!r.ok) { const t = (await r.text()).slice(0, 160); console.log("callaudio " + id + " GHL " + r.status + " " + t); return { error: r.status === 404 ? "GHL has no recording for this call." : "GHL didn't send the recording (" + r.status + ").", code: r.status }; }
+  return { bytes: new Uint8Array(await r.arrayBuffer()), type: r.headers.get("content-type") || "audio/wav" };
+}

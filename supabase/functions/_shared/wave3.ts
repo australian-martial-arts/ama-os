@@ -67,6 +67,17 @@ const fmtT = (v: unknown, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFor
 const day10 = (v: unknown) => s(v).slice(0, 10);
 const atLog = (v: unknown) => { const t = s(v); if (!ISO.test(t)) return t; const d = new Date(t); const p = new Intl.DateTimeFormat("en-AU", { timeZone: TZ, day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true }).formatToParts(d); const g = (k: string) => p.find((x) => x.type === k)?.value ?? "";
   return g("day") + " " + g("month").replace(/\.$/, "") + " " + g("hour") + ":" + g("minute") + " " + g("dayPeriod").toUpperCase(); }; // hub 'd MMM h:mm a'
+/** The open camp days from a date on, as yyyy-mm-dd (for a booking link with the days already picked). */
+export const campOpen = (rows: Row[], from: string) => { const open = campForCallers(rows, from).open_days; return campDays().map((d) => s(d.date)).filter((d) => d >= from && open.includes(campLong(d))); };
+const campLong = (d: string) => new Intl.DateTimeFormat("en-AU", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }).format(new Date(d + "T12:00:00Z")).replace(",", "");
+/** 17 Dec 2026 (Tate): what the AI receptionist can tell a parent about camp: the days left (full ones apart), each weekday's theme, and the day itself. */
+export function campForCallers(rows: Row[], from: string) {
+  const taken: Record<string, number> = {}; rows.filter((r) => /^paid/i.test(s(r["Status"]))).forEach((r) => s(r["Days"]).split(",").map((x) => x.trim().slice(0, 10)).filter(Boolean).forEach((d) => { taken[d] = (taken[d] || 0) + 1; }));
+  const L = (d: string) => new Intl.DateTimeFormat("en-AU", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }).format(new Date(d + "T12:00:00Z")).replace(",", "");
+  const left = campDays().map((d) => s(d.date)).filter((d) => d >= from), N = ["", "Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays"];
+  return { only_at: CAMP.school, hours: CAMP.hours, open_days: left.filter((d) => (taken[d] || 0) < CAMP.cap).map(L), full_days: left.filter((d) => (taken[d] || 0) >= CAMP.cap).map(L),
+    themes: Object.entries(CAMP.themes).map(([k, t]) => N[+k] + ": " + t.name + " (" + t.heroes.join(", ").toLowerCase() + ")") };
+}
 function campDays() {
   const out: Row[] = [];
   for (let t = new Date(CAMP.first + "T12:00:00Z"); t <= new Date(CAMP.last + "T12:00:00Z"); t.setUTCDate(t.getUTCDate() + 1)) {
@@ -123,7 +134,7 @@ export async function campHub(me: Me, b: Row) {
     const by: Record<string, Row> = {};
     for (const r of rows) { const st = s(r["Status"]); if (/^TEST/i.test(st) && !showTest) continue; const id = s(r["Booking ID"]);
       const o = by[id] ??= { id, parent: (s(r["Parent first"]) + " " + s(r["Parent last"])).trim(), mobile: r["Mobile"], email: r["Email"], status: st, kids: [], total: 0, owing: 0, ref: r["Payment ref"] || "", at: ISO.test(s(r["At"])) ? dMMM(r["At"]) : "" };
-      (o.kids as Row[]).push({ row: r._row, child: r["Child"], days: s(r["Days"]), count: r["Day count"] }); o.total = Number(o.total) + (Number(r["Total"]) || 0);
+      (o.kids as Row[]).push({ row: r._row, child: r["Child"], days: s(r["Days"]), count: r["Day count"], ed: Object.fromEntries(["Parent first", "Parent last", "Mobile", "Email", "Child", "Age", "Member", "Medical", "Allergies", "Medication", "Pickup people", "Emergency contact", "Photo OK"].map((k) => [k, k === "Mobile" ? s(r[k]).replace(/^(?=4)/, "0") : s(r[k])])) }); o.total = Number(o.total) + (Number(r["Total"]) || 0);
       if (r["Top-up ref"] && !r["Top-up paid at"]) o.owing = Number(o.owing) + (Number(r["Top-up owing"]) || 0); }
     res.bookings = Object.values(by).map((o) => { if (noMoney) { delete o.total; delete o.owing; } return o; }).reverse();
   }
@@ -215,10 +226,10 @@ export async function freshOk(tabs?: string[], kind?: string) { if (!tabs?.lengt
 export async function w3Dirty(kind: string) {
   const ks = Object.entries(W3).filter(([k, e]) => e.fresh && (k === kind || e.writes?.includes(kind))).map(([k]) => k);
   for (const k of ks) await sql`insert into ama_os.cache (key, data, at) values (${"w3dirty:" + k}, '{}'::jsonb, now()) on conflict (key) do update set at = now()`; }
-export const W3_WRITES = new Set(["prepadd", "preppaid", "preplink", "prepsess", "campupdate", "campcash", "campapprove", "campswap", "campmove", "camprefund", "campaddday", "epbsave", "epbnewstaff"]);
+export const W3_WRITES = new Set(["prepadd", "preppaid", "preplink", "prepsess", "campupdate", "campcash", "campapprove", "campswap", "campmove", "camprefund", "campaddday", "campedit", "epbsave", "epbnewstaff"]);
 export const W3: Record<string, Entry> = {
   absvideo: { run: (me) => absVideo(me), read: () => true, checks: [{ kind: "absvideo" }], fresh: ["Absentees"], skip: (me) => me.hubRole === "instructor" },
-  camphub: { run: (me, b) => campHub(me, b), read: (b) => !b.links, checks: [{ kind: "camphub" }], fresh: ["Camp bookings", "Camp staff", "Camp roster", "Camp roster log"], writes: ["campupdate", "campcash", "campapprove", "campswap", "campmove", "camprefund", "campaddday"], skip: (me) => !MGMT_VIEW.includes(me.first.toLowerCase()) },
+  camphub: { run: (me, b) => campHub(me, b), read: (b) => !b.links, checks: [{ kind: "camphub" }], fresh: ["Camp bookings", "Camp staff", "Camp roster", "Camp roster log"], writes: ["campupdate", "campcash", "campapprove", "campswap", "campmove", "camprefund", "campaddday", "campedit"], strip: ["ed"] /* 18 Dec 2026: AMA OS adds the details for Edit */, skip: (me) => !MGMT_VIEW.includes(me.first.toLowerCase()) },
   evcal: { learn: async (h) => { if (Array.isArray(h.themes) && h.themes.length === 12) await sql`insert into ama_os.cache (key, data, at) values ('evcal_themes', ${sql.json(h.themes as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`; }, run: (me) => evcalList(me), read: (b) => !b.act || b.act === "list", checks: [{ kind: "evcal", act: "list" }], fresh: ["Events calendar", "Community Growth Days", "CGD people"], skip: (me) => !MGMT_VIEW.includes(me.first.toLowerCase()) },
   epblist: { run: (me) => epbList(me), read: () => true, checks: [{ kind: "epblist" }], fresh: ["Staff documents"], writes: ["epbsave", "epbnewstaff"] },
   pno: { run: (me, b) => evtRead(me, b), read: (b) => !b.act || b.act === "list" || b.act === "event", checks: [{ kind: "pno", act: "list" }], fresh: ["PNO events", "PNO bookings"] },
