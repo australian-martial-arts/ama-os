@@ -82,6 +82,16 @@ Deno.serve(async (req) => {
     }
     if (!OWNERS.includes(g.staff.first)) return json({ ok: false, error: "Owners only." }, 403);
     const act = String(body.act ?? "list");
+    if (act === "adminon") { // 18 Dec 2026 (Tate): the "is an admin clocked in?" link for GHL workflows, and its set list of admin people
+      let k = String((await sql`select value from ama_os.connections where name = 'ADMIN_ON_KEY'`)[0]?.value ?? "");
+      if (!k || body.value === "newkey") { k = [...crypto.getRandomValues(new Uint8Array(18))].map((x) => x.toString(16).padStart(2, "0")).join("");
+        await sql`insert into ama_os.connections (name, value, set_by) values ('ADMIN_ON_KEY', ${k}, ${g.staff.name}) on conflict (name) do update set value = excluded.value, set_by = excluded.set_by, set_at = now()`; }
+      if (Array.isArray(body.uris)) { const list = body.uris.map((x) => String(x ?? "").replace(/[\u0000-\u001f<>]/g, " ").trim().slice(0, 60)).filter(Boolean).slice(0, 40);
+        await sql`insert into ama_os.connections (name, value, set_by) values ('ADMIN_ON_PEOPLE', ${JSON.stringify(list)}, ${g.staff.name}) on conflict (name) do update set value = excluded.value, set_by = excluded.set_by, set_at = now()`; }
+      let people: string[] = []; try { people = JSON.parse(String((await sql`select value from ama_os.connections where name = 'ADMIN_ON_PEOPLE'`)[0]?.value ?? "[]")); } catch { people = []; }
+      const C = await import("../_shared/clockin.ts"), now = await C.adminOn("Marrickville").catch((e) => ({ school: "Marrickville", people: [], errors: [String(e)] }));
+      return json({ ok: true, url: (Deno.env.get("SUPABASE_URL") ?? "") + "/functions/v1/amaos-sync?adminon=1&school=Marrickville&key=" + k, people, now });
+    }
     if (act === "phonesset") {
       const r0 = await sql`select value from ama_os.connections where name = 'DESK_PHONES'`;
       let old: { ip?: string; pw?: string }[] = []; try { old = JSON.parse(String(r0[0]?.value ?? "{}")).phones || []; } catch { old = []; }
