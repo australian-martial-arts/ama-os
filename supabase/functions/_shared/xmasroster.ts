@@ -9,7 +9,7 @@
 // and day (EFC sign-ins, Christmas 2025 against the 4 weeks before it, worked out 18 Dec 2026: FACTORS).
 import { sql } from "./amaos.ts";
 import { cached } from "./ghl.ts";
-import { addShift, depAll, dep, meta, replaceShift, shiftSave } from "./deputy.ts";
+import { addShift, depAll, dep, meta, replaceShift, shiftDelete, shiftSave } from "./deputy.ts";
 import { efcGet, efcLoc, SCHOOLS } from "./efc.ts";
 
 type Row = Record<string, unknown>;
@@ -255,6 +255,12 @@ export async function xrAct(by: string, b: Row) {
     if (!v) { delete cur[d + "|" + emp]; if (b.all) delete cur["*|" + emp]; } else cur[key] = { v, by: by.split(" ")[0] + " " + new Date().toLocaleDateString("en-AU", { timeZone: TZ, day: "numeric", month: "short" }) };
     await sql`insert into ama_os.cache (key, data, at) values ('xr_avail', ${sql.json(cur as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`;
     return { ok: true, msg: (m.names[String(emp)] ?? "They") + (v === "yes" ? " marked available if needed" : v === "no" ? " marked not available" : " back to normal") + (b.all ? " for the whole Christmas period." : " for this day.") };
+  }
+  if (op === "remove") { // 18 Dec 2026 (Mark: "how do i remove a shift?"): removed in Deputy (the person gets Deputy's notice); Matside has no remove yet
+    const rid = n(b.rid), r = await depShift(rid), who = m.names[s(r.Employee)] || "Open shift";
+    if (!s(b.reason).trim()) return { ok: false, error: "Add a reason for removing the shift." };
+    const x = await shiftDelete({ name: by }, { id: rid, reason: note(s(b.reason).trim()) }, q);
+    return x.ok ? { ok: true, msg: who + "'s shift is removed in Deputy. If it's in Matside too, remove it there by hand (it will show here as “in Matside but not in Deputy” until then)." } : x;
   }
   if (op === "offercancel") { const R = await import("./replace.ts"); return await R.replCancel({ name: by }, { id: n(b.id) }); }
   if (op === "offer" || op === "offernew") { // 18 Dec 2026 (Mark): offer a shift in Deputy to the people picked (Replacements' offer: first to accept gets it)
