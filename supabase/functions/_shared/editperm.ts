@@ -105,3 +105,5 @@ export function nativeWriteScreens(act: string, body: Record<string, unknown>): 
   if (m.reads.includes(op) || (m.mine ?? []).includes(op)) return null;
   return m.screens;
 }
+/** 18 Dec 2026 (Tate: "if the permission doesn't have edit things no point needing a button for edit"): the screens with anything to change. */
+export const EDITABLE: string[] = [...new Set([...Object.values(WRITE).flat(), ...Object.values(MIXED).flatMap((m) => m.screens), ...Object.values(NATIVE).flatMap((m) => m.screens), "check", "today"])].sort();

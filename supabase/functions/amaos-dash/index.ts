@@ -8,7 +8,7 @@ import { famPhotos, photosFor, syncPhotos } from "../_shared/photos.ts";
 import { AU } from "../_shared/au.ts";
 import { closedList, coverList, coverSet, extraTime, payWeek, staffTab, leaveAct, leaveApprovalItems, leaveScreen, RAW1, rosterWeek, shiftDelete, shiftSave, shiftsList } from "../_shared/deputy.ts";
 import { can, cors, effectivePerms, getUser, PERMS, requireStaff, SCREENS, sql } from "../_shared/amaos.ts";
-import { canEdit, editFree, editOn, editSet, hubWriteScreens, nativeWriteScreens, VIEW_ONLY } from "../_shared/editperm.ts";
+import { canEdit, EDITABLE, editFree, editOn, editSet, hubWriteScreens, nativeWriteScreens, VIEW_ONLY } from "../_shared/editperm.ts";
 import { ghlConnected, ghlMediaList, ghlProbe, lastMessages, trialsFromGhl } from "../_shared/ghl.ts";
 import { membersSaved, pullSchool, SCHOOLS as EFC_SCHOOLS } from "../_shared/efc.ts";
 import { sha256 } from "../_shared/amaos.ts";
@@ -1051,7 +1051,7 @@ Deno.serve(async (req) => {
       }
       const ppl = await sql`select s.email, s.name, s.role, s.hub_role, s.preview, s.active, right(regexp_replace(coalesce(s.phone, ''), '[^0-9]', '', 'g'), 9) as m9, array(select perm from ama_os.permissions p where p.email = s.email order by perm) as perms
         from ama_os.staff s order by s.active desc, s.name`; // 11 Dec 2026: switched-off staff listed last, so they can be switched back on
-      return json({ ok: true, perms: PERMS, me: me.email, list: ppl.map((p) => { const f = String(p.name).trim().split(/\s+/)[0].toLowerCase(), raw = (p.perms ?? []) as string[], perms = effectivePerms(raw, String(p.hub_role ?? ""));
+      return json({ ok: true, perms: PERMS, editable: EDITABLE, me: me.email, list: ppl.map((p) => { const f = String(p.name).trim().split(/\s+/)[0].toLowerCase(), raw = (p.perms ?? []) as string[], perms = effectivePerms(raw, String(p.hub_role ?? ""));
         return { email: p.email, m9: String(p.m9 ?? ""), name: p.name, first: f, role: p.role, hubRole: p.hub_role ?? "", signIn: !!p.preview, perms, editFree: editFree({ role: String(p.role ?? ""), perms }), roleDefault: perms.length !== raw.length, on: perms.includes("admin") || perms.includes("hub"), always: perms.includes("admin"), blocked: false, off: !p.active }; }) });
     }
     if (b.act === "autos") {
