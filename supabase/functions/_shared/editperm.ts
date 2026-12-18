@@ -45,13 +45,13 @@ const WRITE: Record<string, string[]> = {
   epbtoken: ["epb"], epbnewstaff: ["epb"], epbsave: ["epb"],
   payshift: ["pay", "matside"], payshiftdel: ["pay", "matside"], payextra: ["pay", "matside"], payleaveact: ["pay", "matside", "appr"], paycoverset: ["pay", "matside"],
   chaseaction: ["myday", "family"], followupdone: ["myday", "family"], replydone: ["myday", "texts", "email"], replyundo: ["myday", "texts", "email"],
-  nmaction: ["newmem"], refaction: ["referrals"], refrw: ["referrals"],
-  absaction: ["absent"], abstext: ["absent"], abslogin: ["absent"], absnsi: ["absent"], mvid: ["absvideo"],
+  nmaction: ["newmem"], refaction: ["referrals"],
+  absaction: ["absent"], abstext: ["absent"], abslogin: ["absent"], absnsi: ["absent"],
   gradesave: ["grading", "ldg", "cgd"], gradefix: ["grading", "ldg", "cgd"], gradesend: ["grading", "ldg", "cgd"], gcans: ["grading", "cgd"], gcask: ["grading", "cgd"],
   pvbook: ["privates"], pvstatus: ["privates"], pvaddinst: ["privates"],
   campupdate: ["camp"], campapprove: ["camp"], campswap: ["camp"], campmove: ["camp"], camplink: ["camp"], campcash: ["camp"], campresend: ["camp"], camprefund: ["camp"],
   camptexts: ["camp"], campaddday: ["camp"], campedit: ["camp"],
-  clog: ["myday", "family"], mdspam: ["myday"], prepadd: ["prep", "prepday"], preplink: ["prep", "prepday"], preppaid: ["prep", "prepday"], prepsess: ["prep", "prepday"],
+  mdspam: ["myday"], prepadd: ["prep", "prepday"], preplink: ["prep", "prepday"], preppaid: ["prep", "prepday"], prepsess: ["prep", "prepday"],
   pnotexts: ["pno"], execaction: ["mgmtd"], execemail: ["mgmtd"], execnote: ["mgmtd"], famnote: ["family"],
 };
 /** Hub kinds that read or change depending on body.act (or body.op): the reads are listed, anything else is a change. */
@@ -77,6 +77,15 @@ const MIXED: Record<string, { field?: string; reads: string[]; mine?: string[]; 
   ppf: { reads: ["", "mine", "get", "cal"], mine: ["book", "cancelbook"], screens: ["staffm", "skillq", "pay"] },
   winback: { field: "op", reads: ["", "list"], screens: ["retention"] },
   bbcsignup: { reads: ["", "list"], screens: ["grading", "ldg"] },
+  // 18 Dec 2026 (Tate: "make sure they all work"): checked against every button that calls the hub
+  refrw: { reads: ["", "options"], screens: ["referrals"] }, // referral gift cards: picking from the options only reads
+  liveatt: { reads: ["", "day", "search"], screens: ["attendance"] }, // add / miss change attendance
+  efcatt: { reads: ["", "classes", "history", "members"], screens: ["attendance", "students", "family"] },
+  payclosed: { reads: [""], screens: ["pay", "matside"] }, // add / remove a closed day
+  caudit: { reads: ["", "items", "mine"], screens: ["skillq", "ihub", "staffm"] }, // class audits
+  ionb: { reads: ["", "mine", "team"], mine: ["tick"], screens: ["ihub", "staffm"] }, // instructor onboarding: ticking your own steps is yours
+  mvid: { reads: ["", "queue", "watch", "watchmine", "moves", "kid"], mine: ["consent", "upstart", "upchunk", "submit"], screens: ["mhadmin", "mhub", "absvideo"] },
+  clog: { field: "op", reads: ["", "list"], screens: ["myday", "family", "trials", "close", "book"] }, // call notes
 };
 /** The screens a hub request changes, or null if it only reads (or is someone's own: their availability, requests, My work ticks). */
 export function hubWriteScreens(kind: string, body: Record<string, unknown>): string[] | null {
@@ -92,7 +101,7 @@ const NATIVE: Record<string, { field?: string; reads: string[]; mine?: string[];
   texts: { reads: ["", "list", "thread", "family", "calls", "why", "refresh", "read", "unread", "callaudio", "callalert", "counts", "tidy"], screens: ["texts"] },
   email: { reads: ["", "status", "list", "thread", "attachment", "suggest", "draft", "meta", "queue", "sync", "counts", "draftbyid", "draftget", "drafts", "famemails", "family", "insight", "links", "people", "tpl", "work", "replying"], screens: ["email"] },
   evck: { reads: [""], screens: ["evck", "camp", "pno"] },
-  xmasroster: { reads: [""], screens: ["xmasroster"] },
+  xmasroster: { reads: ["", "editors"], mine: ["myavail"], screens: ["xmasroster"] }, // saying when you can work is yours
   incidents: { reads: ["", "list", "get", "photos", "file"], mine: ["add"], screens: ["incidents"] },
   team: { reads: ["", "boot", "browse", "msgs", "thread", "search", "files", "file", "pins", "saved", "tasks", "mytasks", "activity", "guests", "task"],
     mine: ["prefs", "sub", "react", "join", "leave", "save", "post", "dm", "edit", "del", "taskupd"], screens: ["team"] }, // talking in Team is everyone's; setting it up isn't
