@@ -404,13 +404,14 @@ Deno.serve(async (req) => {
           .sort((x, y) => (x.school === dev.school ? 0 : 1) - (y.school === dev.school ? 0 : 1) || s(x["Student"]).localeCompare(s(y["Student"]))).slice(0, 12);
         const promo = st.rules.promoIn ? (await promosHere(dev.school).catch((e) => { console.error("promo", String(e)); return [] as Promo[]; }))
           .filter((p) => { const n = nameKey(p.name).split(" "); return words.every((w) => n.some((x) => x.startsWith(w))); }).slice(0, 4).map((p) => ({ id: p.id, name: p.name, prog: p.cls + " " + t12(p.start), promo: p.promo, away: "" })) : [];
+        const SBM = ipad ? await beltMap().catch(() => ({} as Record<string, string>)) : {} as Record<string, string>; // 19 Dec 2026: belts on the staff iPad's search
         const evHits = await evSearch(dev.school, q).catch((e) => { console.error("evck search", String(e)); return []; }); // 18 Dec 2026: camp and PNO kids booked for today
         const staffHit = await staffNameHit(q, st.rules.clockAll).catch(() => false); // 9 Dec 2026: the clock buttons come from a second call (act clockfind), so names show at once
         if (hits.length && hits.length <= 4) hits.forEach((m) => later(whoOf(m, dev.school))); // warm their EFC details before they tap their name
         // 19 Dec 2026 (Tate): Event check-in setting "also sign in to classes": off hides a member's own classes while they're booked in an event today
         const evNames = (await evRules()).alsoClasses ? null : new Set(evHits.map((x) => nameKey(x.name)));
         if (evNames && evNames.size) hits = hits.filter((m) => !evNames.has(nameKey(m["Student"])));
-        return json({ ok: true, staffHit, results: [...evHits, ...promo, ...hits.map((m) => ({ id: m["Member ID"], name: m["Student"], prog: groupsOf(m).join(", "), away: m.school !== dev.school ? m.school : "" }))] });
+        return json({ ok: true, staffHit, results: [...evHits, ...promo, ...hits.map((m) => ({ id: m["Member ID"], name: m["Student"], prog: groupsOf(m).join(", "), away: m.school !== dev.school ? m.school : "", ...(SBM[s(m["Member ID"])] ? { belt: SBM[s(m["Member ID"])] } : {}) }))] });
       }
       if (act === "names") { // the names list kept on the tablet so students can still find themselves when the internet drops
         if (!st.rules.offlineNames) return json({ ok: true, off: true, names: [] });

@@ -68,7 +68,14 @@
   .phb h3{margin:0 0 12px;font-size:20px} .phb canvas{width:100%;max-width:340px;aspect-ratio:1;border-radius:18px;background:var(--panel2);display:block;margin:0 auto}
   .phb .row{display:flex;gap:8px;justify-content:center;margin-top:14px;flex-wrap:wrap} .phb .row button{border:1px solid var(--line);background:var(--panel2);border-radius:12px;padding:11px 16px;font-weight:700;font-size:15px}
   .phb .row .go{background:var(--green);border-color:var(--green);color:#fff} .phb p{margin:10px 0 0;color:var(--ink3);font-size:13px}
-  .tag.belt{display:inline-flex;align-items:center;gap:5px;background:var(--panel2);color:var(--ink2)} .tag.belt i{width:10px;height:10px;border-radius:50%;box-shadow:0 0 0 1px color-mix(in srgb,var(--ink) 35%,transparent);flex:none}
+  .bf{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:12px 0 16px} .bfl{font-size:12px;font-weight:800;color:var(--ink3);margin-right:2px}
+  .bfc{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--panel);color:var(--ink2);border-radius:999px;padding:7px 12px;font-size:14px;font-weight:700}
+  .bfc small{color:var(--ink3);font-weight:700} .bfc.on{background:var(--green);border-color:var(--green);color:#fff} .bfc.on small{color:rgba(255,255,255,.8)}
+  .bd{display:inline-block;width:10px;height:10px;border-radius:50%;box-shadow:0 0 0 1px color-mix(in srgb,var(--ink) 35%,transparent);flex:none}
+  .res .hit{display:flex;align-items:center;gap:12px;border-top:1px solid var(--line);padding:10px 14px;background:color-mix(in srgb,var(--ok) 7%,transparent)} .res .hit:first-child{border-top:0}
+  .res .go.al{display:flex;flex-direction:column;align-items:flex-end;text-align:right;line-height:1.2} .res .go.al small{font-size:11px;font-weight:600;opacity:.85}
+  .oth{display:block;color:color-mix(in srgb,var(--gold) 55%,var(--ink));font-weight:700}
+  .tag.belt{display:inline-flex;align-items:center;gap:5px;background:var(--panel2);color:var(--ink2)}
   .empty{background:var(--panel);border:1px dashed var(--line);border-radius:16px;padding:22px;text-align:center;color:var(--ink3)}
   .note{color:var(--ink3);font-size:13px;margin:18px 4px 0}
   .toast{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom));transform:translateX(-50%);background:#111;color:#fff;border-radius:14px;padding:12px 16px;display:flex;gap:14px;align-items:center;z-index:20;box-shadow:0 10px 30px rgba(0,0,0,.3);max-width:92vw;font-weight:600}
@@ -149,11 +156,24 @@
   const cam = (p) => p.member_id && !String(p.member_id).startsWith('promo:') ? '<button type="button" class="cam" data-photo="' + esc(p.member_id) + '" data-nm="' + esc(p.student) + '" aria-label="Take a photo of ' + esc(p.student) + '" title="' + (PH[p.member_id] ? 'New photo' : 'Take a photo') + '">' + CAM + '</button>' : '';
   /* 19 Dec 2026 (Tate): each child's belt, with its colour (same colours as the Promotions page's New belts) */
   const BC = [['black', '#1b1b1b'], ['brown', '#7a4a24'], ['red', '#d32f2f'], ['purple', '#7b3fb5'], ['blue', '#1e63d0'], ['green', '#2e9a4b'], ['orange', '#f07c16'], ['yellow', '#f4c20d'], ['white', '#ffffff'], ['master', '#c9a227']];
-  const beltTag = (b) => { if (!b) return ''; const l = String(b).toLowerCase(); let bg = '';
+  const dotOf = (b) => { const l = String(b).toLowerCase(); let bg = '';
     if (/cho dan|red\/black|poom/.test(l)) bg = 'linear-gradient(90deg,#d32f2f 50%,#1b1b1b 50%)'; else { const m = BC.find((x) => l.includes(x[0])); bg = m ? m[1] : 'var(--ink3)'; }
-    return '<span class="tag belt"><i style="background:' + bg + '"></i>' + esc(String(b).replace(/\s*belt$/i, '').replace(/^Black Belt: /i, 'Black ')) + '</span>'; };
+    return '<i class="bd" style="background:' + bg + '"></i>'; };
+  const shortB = (b) => String(b).replace(/\s*belt$/i, '').replace(/^Black Belt: /i, 'Black ');
+  const beltTag = (b) => b ? '<span class="tag belt">' + dotOf(b) + esc(shortB(b)) + '</span>' : '';
   const tags = (p) => beltTag(p.belt) + (p.away ? '<span class="tag away">From ' + esc(p.away) + '</span>' : '') + (p.isNew ? '<span class="tag new">New</span>' : '') + (p.back ? '<span class="tag new">Back after ' + p.back + ' wks</span>' : '') +
     (p.overdue ? '<span class="tag bad" title="Overdue in EFC">Owes $' + esc(p.overdue) + '</span>' : '') + (p.promo ? '<span class="tag">' + esc(p.promo) + '</span>' : '');
+  /* 19 Dec 2026 (Tate: "add filter for belt"): show only the belts picked (tap again to drop; All clears). Kept on this iPad. */
+  let BF = new Set(JSON.parse(localStorage.getItem('amaClassBelts') || '[]'));
+  const RANK = ['white', 'yellow', 'orange', 'green', 'blue', 'purple', 'red', 'brown', 'cho dan', 'poom', 'red/black', 'black', 'master'];
+  const rankOf = (b) => { const l = String(b || '').toLowerCase(); let r = -1; RANK.forEach((k, i) => { if (l.includes(k)) r = i; }); return r < 0 ? 99 : r; };
+  const bkey = (b) => String(b || '').trim() || 'No belt on record';
+  const bOk = (p) => !BF.size || BF.has(bkey(p.belt));
+  function beltBar(c) { const all = [...(c.waiting || []), ...c.people].filter((p) => !p.promo), n = {};
+    all.forEach((p) => { const k = bkey(p.belt); n[k] = (n[k] || 0) + 1; });
+    const ks = Object.keys(n).sort((a, b) => rankOf(a) - rankOf(b) || a.localeCompare(b)); if (ks.length < 2 && !BF.size) return '';
+    return '<div class="bf"><span class="bfl">Belts</span><button type="button" class="bfc' + (BF.size ? '' : ' on') + '" data-bf="">All</button>' +
+      ks.map((k) => '<button type="button" class="bfc' + (BF.has(k) ? ' on' : '') + '" data-bf="' + esc(k) + '">' + (k === 'No belt on record' ? '' : dotOf(k)) + esc(shortB(k)) + ' <small>' + n[k] + '</small></button>').join('') + '</div>'; }
   function pick() { const cls = R.classes || [], n = nowM(); if (cls.some((c) => c.id === SEL)) return;
     SEL = (cls.find((c) => mm(c.start) - 20 <= n && n <= mm(c.end || c.start)) || cls.find((c) => mm(c.start) > n) || cls[cls.length - 1] || {}).id || ''; }
   function draw() {
@@ -164,22 +184,23 @@
         '<span class="ct"><span class="pill in">' + c.people.length + ' in</span>' + ((c.waiting || []).length ? '<span class="pill wt">' + c.waiting.length + ' to come</span>' : '') + '</span></button>'; }).join('') : '<div class="empty">No classes in EFC today.</div>');
     const c = cls.find((x) => x.id === SEL), det = $('det'), keep = $('q') ? { v: $('q').value, f: document.activeElement === $('q') } : null;
     if (!c) { det.innerHTML = '<div class="empty">Pick a class.</div>'; return; }
-    const W = c.waiting || [];
+    const W = (c.waiting || []).filter(bOk), P = c.people.filter(bOk), fl = BF.size ? ' of ' : '';
     det.innerHTML = '<div class="dh"><div class="h"><h2>' + t12(c.start) + ' ' + esc(c.name) + '</h2><p>' + t12(c.start) + (c.end ? ' to ' + t12(c.end) : '') + (c.lsa && c.lsa.length ? ' · Service award to present: ' + c.lsa.map((a) => esc(a.name) + ' (' + a.years + ' yrs)').join(', ') : '') + '</p></div>' +
-      '<div class="big"><div class="g"><b>' + c.people.length + '</b><span>Checked in</span></div><div class="w"><b>' + W.length + '</b><span>Booked, not here</span></div></div></div>' +
+      '<div class="big"><div class="g"><b>' + c.people.length + '</b><span>Checked in</span></div><div class="w"><b>' + (c.waiting || []).length + '</b><span>Booked, not here</span></div></div></div>' +
       '<div class="find"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>' +
-      '<input id="q" type="search" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Sign someone in: type a name"><div class="res" id="res" hidden></div></div>' +
-      (W.length ? '<p class="sec">Booked, not here yet <small>' + W.length + '</small><span style="flex:1"></span><span style="font-size:13px;font-weight:600;color:var(--ink3)">Tap to sign in</span></p><div class="grid">' +
+      '<input id="q" type="search" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Sign someone in: type a name"><div class="res" id="res" hidden></div></div>' + beltBar(c) +
+      (W.length ? '<p class="sec">Booked, not here yet <small>' + W.length + (fl ? fl + (c.waiting || []).length : '') + '</small><span style="flex:1"></span><span style="font-size:13px;font-weight:600;color:var(--ink3)">Tap to sign in</span></p><div class="grid">' +
         W.map((p) => '<div role="button" tabindex="0" class="p wt' + (busy.has(p.member_id) ? ' busy' : '') + '" data-in="' + esc(p.member_id) + '" data-nm="' + esc(p.student) + '"><span class="avw">' + av(p.member_id, p.student) + cam(p) + '</span><span class="i"><b>' + esc(p.student) + '</b><span class="tags">' + tags(p) + '</span></span><span class="sib">Sign in</span></div>').join('') + '</div>' : '') +
-      '<p class="sec">Checked in <small>' + c.people.length + '</small></p>' + (c.people.length ? '<div class="grid">' + c.people.slice().sort((a, b) => String(a.student).localeCompare(String(b.student))).map((p) => '<div class="p in"><span class="avw">' + av(p.member_id, p.student) + cam(p) + '</span><span class="i"><b>' + esc(p.student) + '</b><small>' +
+      '<p class="sec">Checked in <small>' + P.length + (fl ? fl + c.people.length : '') + '</small></p>' + (P.length ? '<div class="grid">' + P.slice().sort((a, b) => String(a.student).localeCompare(String(b.student))).map((p) => '<div class="p in"><span class="avw">' + av(p.member_id, p.student) + cam(p) + '</span><span class="i"><b>' + esc(p.student) + '</b><small>' +
         (p.efc && !p.signin ? 'Checked in in EFC' : new Date(p.at).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' }).replace(/\s/g, '').toLowerCase() + (p.staff ? ' · by staff' : '')) + '</small><span class="tags">' + tags(p) +
         (p.efcOk === false ? '<span class="tag bad" title="' + esc(p.efcResult || '') + '">EFC didn\u2019t take it</span>' : '') + '</span></span>' + (p.signin ? '<button type="button" class="x" data-out="' + esc(p.signin) + '" data-nm="' + esc(p.student) + '">Take out</button>' : '') + '</div>').join('') + '</div>'
-        : '<div class="empty">No one checked in yet.</div>') +
+        : '<div class="empty">' + (BF.size && c.people.length ? 'No one checked in with ' + (BF.size > 1 ? 'those belts' : 'that belt') + '.' : 'No one checked in yet.') + '</div>') +
       '<p class="note">From EFC and the check-in tablets. Signing someone in here books them into the class in EFC too, like the check-in tablet. Updates every 20 seconds.</p>';
     if (keep) { $('q').value = keep.v; if (keep.f) { $('q').focus(); search(); } }
   }
   document.addEventListener('click', async (e) => {
     const cl = e.target.closest('[data-cl]'); if (cl) { SEL = cl.dataset.cl; localStorage.setItem('amaClassSel', SEL); draw(); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+    const bf = e.target.closest('[data-bf]'); if (bf) { const k = bf.dataset.bf; if (!k) BF.clear(); else if (BF.has(k)) BF.delete(k); else BF.add(k); localStorage.setItem('amaClassBelts', JSON.stringify([...BF])); draw(); return; }
     const ph = e.target.closest('[data-photo]'); if (ph) { PHT.who = { id: ph.dataset.photo, name: ph.dataset.nm }; $('camIn').value = ''; $('camIn').click(); return; }
     const g = e.target.closest('[data-in]'); if (g) { signIn(g.dataset.in, g.dataset.nm); return; }
     const o = e.target.closest('[data-out]'); if (o) { if (!confirm('Take ' + o.dataset.nm + ' out of this class?')) return; o.disabled = true;
@@ -201,10 +222,16 @@
   async function search() {
     const q = ($('q') && $('q').value || '').trim(), box = $('res'); if (!box) return; if (q.length < 2) { box.hidden = true; return; } sQ = q;
     let j; try { j = await call({ act: 'search', q }); } catch (e) { return; } if (sQ !== q || !$('res')) return;
-    const c = (R.classes || []).find((x) => x.id === SEL) || { people: [] }, here = new Set(c.people.map((p) => String(p.member_id)));
+    /* 19 Dec 2026 (Tate): show who is already in this class (no second sign-in), booked for it, or in another class today */
+    const c = (R.classes || []).find((x) => x.id === SEL) || { people: [], waiting: [] }, here = {}, booked = new Set((c.waiting || []).map((p) => String(p.member_id))), other = {};
+    c.people.forEach((p) => { here[String(p.member_id)] = p; });
+    (R.classes || []).forEach((k) => { if (k.id !== SEL) k.people.forEach((p) => { const id = String(p.member_id); if (!other[id]) other[id] = t12(k.start) + ' ' + k.name; }); });
+    const whenIn = (p) => p.efc && !p.signin ? 'checked in in EFC' : 'since ' + new Date(p.at).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' }).replace(/\s/g, '').toLowerCase();
     const L = (j.results || []).filter((x) => !String(x.id).startsWith('e_'));
-    box.innerHTML = L.length ? L.map((x) => '<button type="button" data-in="' + esc(x.id) + '" data-nm="' + esc(x.name) + '">' + av(x.id, x.name) + '<span class="nm"><b>' + esc(x.name) + '</b><small>' + esc([x.prog, x.away ? 'From ' + x.away : ''].filter(Boolean).join(' · ')) + '</small></span>' +
-      (here.has(String(x.id)) ? '<span class="go al">In</span>' : '<span class="go">Sign in</span>') + '</button>').join('') : '<p>No one found for \u201c' + esc(q) + '\u201d.</p>';
+    box.innerHTML = L.length ? L.map((x) => { const id = String(x.id), h = here[id], sub = esc([x.prog, x.away ? 'From ' + x.away : ''].filter(Boolean).join(' · ')) + (x.belt ? ' ' + beltTag(x.belt) : '');
+      if (h) return '<div class="hit al">' + av(x.id, x.name) + '<span class="nm"><b>' + esc(x.name) + '</b><small>' + sub + '</small></span><span class="go al">Already in this class<small>' + esc(whenIn(h)) + '</small></span></div>';
+      return '<button type="button" data-in="' + esc(x.id) + '" data-nm="' + esc(x.name) + '">' + av(x.id, x.name) + '<span class="nm"><b>' + esc(x.name) + '</b><small>' + sub + (other[id] ? '<span class="oth">In ' + esc(other[id]) + ' today</span>' : '') + '</small></span>' +
+        '<span class="go">' + (booked.has(id) ? 'Booked · Sign in' : 'Sign in') + '</span></button>'; }).join('') : '<p>No one found for \u201c' + esc(q) + '\u201d.</p>';
     box.hidden = false;
   }
 
