@@ -10,6 +10,8 @@ const NAMES: Record<string, string> = {
   GHL_TOKEN: "GHL (GoHighLevel) private integration token",
   GMAIL_CLIENT_ID: "Email (info@): Google app Client ID",
   GMAIL_CLIENT_SECRET: "Email (info@): Google app Client secret",
+  SPOTIFY_CLIENT_ID: "Spotify (Double class music): app Client ID",
+  SPOTIFY_CLIENT_SECRET: "Spotify (Double class music): app Client secret",
   ...Object.fromEntries(SCHOOLS.map((s) => ["EFC_KEY_" + s.toUpperCase(), "EFC read key: " + s])),
 };
 const GHL = { base: "https://services.leadconnectorhq.com", version: "2021-04-15", location: "mJHWOMMUzCTf7U6UVESA" };
@@ -20,6 +22,11 @@ async function test(name: string) {
   const v = await get(name); if (!v) return { ok: false, result: "Not set yet" };
   try {
     if (name === "GMAIL_CLIENT_ID") return /\.apps\.googleusercontent\.com$/.test(v) ? { ok: true, result: "Saved. Looks like a Google Client ID." } : { ok: false, result: "Saved, but a Client ID normally ends in .apps.googleusercontent.com" };
+    if (name === "SPOTIFY_CLIENT_ID") return /^[0-9a-f]{32}$/i.test(v) ? { ok: true, result: "Saved. Looks like a Spotify Client ID." } : { ok: false, result: "Saved, but a Spotify Client ID is normally 32 letters and numbers" };
+    if (name === "SPOTIFY_CLIENT_SECRET") { // 18 Dec 2026: check the pair with Spotify (an app-only token, no account access)
+      const id = await get("SPOTIFY_CLIENT_ID"); if (!id) return { ok: true, result: "Saved. Add the Client ID too, then test." };
+      const r = await fetch("https://accounts.spotify.com/api/token", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded", Authorization: "Basic " + btoa(id + ":" + v) }, body: "grant_type=client_credentials" });
+      return { ok: r.ok, result: r.ok ? "Spotify accepted the app. Now press Connect Spotify (Classes > Check-in tablets)." : "Spotify didn't accept the Client ID and secret (" + r.status + ")" }; }
     if (name === "GMAIL_CLIENT_SECRET") return { ok: true, result: "Saved. It is checked when you press Connect Gmail on My work > Email." };
     if (name === "GHL_TOKEN") {
       // Same call the hub makes (calendar groups), so it only needs the access the hub's key already has.
@@ -71,6 +78,10 @@ Deno.serve(async (req) => {
       await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${g.staff.name}, ${g.staff.login}, ${g.staff.role}, 'connection-set', ${sql.json({ name })})`;
       return json({ ok: true, ...(await test(name)) });
     }
+    if (act === "spconnect") { // 18 Dec 2026: the Spotify sign-in link (Mark or Tate)
+      if (!["mark", "tate"].includes(g.staff.first)) return json({ ok: false, error: "Mark or Tate connects Spotify." }, 403);
+      const S = await import("../_shared/spotify.ts"); return json(await S.spConnectUrl(g.staff.name)); }
+    if (act === "spstate") { const S = await import("../_shared/spotify.ts"); return json(await S.spState("", false)); }
     if (act === "test") { const name = String(body.name ?? ""); if (!NAMES[name]) return json({ ok: false, error: "Unknown connection." }, 400); return json(await test(name)); }
     const rows = await sql`select name, set_by, set_at from ama_os.connections`;
     const have = Object.fromEntries(rows.map((r) => [r.name, { by: r.set_by, at: new Date(r.set_at as string).toISOString() }]));
