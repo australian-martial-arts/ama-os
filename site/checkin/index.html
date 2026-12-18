@@ -393,7 +393,7 @@
     person = { id, name }; view = 'loading';
     // 13 Dec 2026 (Tate): show this tablet's own list of today's classes at once (filtered by the student's groups), then swap in
     // the server's answer (their EFC programmes, what they're already in) when it lands, so picking a name feels instant
-    let quick = null; try { quick = classesHere(id); } catch (e) { quick = null; } // never let the quick list stop a tap
+    let quick = null; try { quick = String(id).indexOf('e_') === 0 ? null : classesHere(id); } catch (e) { quick = null; } // never let the quick list stop a tap (18 Dec 2026: not for camp/PNO bookings)
     const pick = (a) => a.filter((c) => (c.signed || c.open || isStaff()) && (c.kind !== 'hidden' || isStaff())).sort((a2, b) => String(a2.start).localeCompare(String(b.start)));
     if (quick && quick.length) { typed = name || typed; list = pick(quick); view = 'sessions'; }
     draw(); const shown = view === 'sessions';
@@ -621,6 +621,52 @@
     $('clkBack').onclick = staffMenu;
     el.querySelectorAll('[data-emp]').forEach((b) => { b.onclick = () => { const id = +b.dataset.emp, p = CL.people.find((x) => x.emp === id) || { ...CL.everyone.find((x) => x.emp === id), can: 'in', when: '' }; mgrGo(p); }; });
   }
+  /* 18 Dec 2026 (Tate): holiday camp and Parents' Night Out today: who's here, not here yet and gone home, medical notes and parent
+     contacts, and signing kids out to whoever picks them up. Kids sign themselves in by typing their name, like a class. */
+  let EV = null, EVon = false, EVopen = '', EVt = 0;
+  async function evPanel() {
+    staffAt = Date.now(); CLon = false; EVon = true; const el = $('roster'); if (!el) return;
+    if (!EV) el.innerHTML = '<p style="color:var(--sub)">Loading today’s events…</p>';
+    try { const r = await call({ act: 'evdash', pin: staff }); if (!EVon || !$('roster')) return;
+      if (r.pinError) { staff = null; drawStaff(); backToKiosk(); toast(r.pinError); return; }
+      if (!r.ok) { el.innerHTML = '<p class="err">' + esc(r.error || 'That didn’t load.') + '</p>'; return; }
+      EV = r; evDraw();
+    } catch (e) { if (!EV) el.innerHTML = '<p class="err">' + esc(e instanceof TypeError ? 'No internet just now.' : e.message) + '</p>'; }
+    clearTimeout(EVt); EVt = setTimeout(() => { if (EVon && view === 'staff' && !EVopen) evPanel(); }, 30000);
+  }
+  function evDraw() {
+    const el = $('roster'); if (!el || !EV) return; const evs = EV.events || [];
+    const med = (p) => [p.allergies && 'Allergies: ' + p.allergies, p.medical && 'Medical: ' + p.medical, p.medication && 'Medication: ' + p.medication].filter(Boolean).join(' · ');
+    const ph = (m) => String(m || '').replace(/^(\d{4})(\d{3})(\d{3})$/, '$1 $2 $3');
+    const row = (e, p) => { const k = e.key + '|' + p.key, open = EVopen === k, m = med(p);
+      const st = p.state === 'here' ? '<span class="tag ok">Here since ' + esc(p.in) + '</span>' : p.state === 'gone' ? '<span class="tag">Gone home ' + esc(p.out) + (p.picked ? ' · ' + esc(p.picked) : '') + '</span>' : '<span class="tag bad">Not here yet</span>';
+      const btn = p.state === 'here' ? '<button class="btn red" data-evout="' + esc(k) + '">Sign out</button>' : p.state === 'gone' ? '<button class="btn" data-evunout="' + esc(k) + '">Undo</button>' : '<button class="btn navy" data-evin="' + esc(k) + '">Sign in</button>';
+      let h = '<div class="rp" style="flex-wrap:wrap"><span class="av">' + esc(initials(p.name)) + '</span><b>' + esc(p.name) + (p.age ? ' <small style="color:var(--faint);font-weight:500">' + esc(p.age) + '</small>' : '') + (m ? ' <span class="tag bad">Medical</span>' : '') + (/^no$/i.test(p.photoOk) ? ' <span class="tag">No photos</span>' : '') + '</b>' + st + btn +
+        '<div style="flex-basis:100%;font-size:14px;color:var(--sub);padding-left:48px">' + esc(p.parent || 'Parent') + (p.mobile ? ' · ' + esc(ph(p.mobile)) : '') + (p.pickup ? ' · Pick-up: ' + esc(p.pickup) : '') + (m ? '<br><span style="color:#ffb4a3">' + esc(m) + '</span>' : '') + (p.notes ? '<br>Notes: ' + esc(p.notes) : '') + (p.paid && !/paid/i.test(p.paid) ? '<br><span style="color:#ffd27a">' + esc(p.paid) + '</span>' : '') + '</div>';
+      if (open) { const who = String(p.pickup || '').split(/,|;|\band\b/).map((x) => x.trim()).filter(Boolean).slice(0, 6);
+        h += '<div style="flex-basis:100%;padding:8px 0 4px 48px"><p style="margin:0 0 6px;font-weight:600">Who picked ' + esc(p.name.split(' ')[0]) + ' up?</p><div class="sbar" style="margin:0 0 6px">' + who.map((w) => '<button class="btn navy" data-evpick="' + esc(w) + '">' + esc(w) + '</button>').join('') + '</div>' +
+          '<input class="csearch" id="evWho" placeholder="Someone else: their name" autocomplete="off"><div class="sbar" style="margin:6px 0 0"><button class="btn navy" id="evWhoGo">Sign out</button><button class="btn" id="evWhoX">Cancel</button></div>' +
+          (who.length ? '' : '<p style="color:#ffd27a;font-size:14px;margin:6px 0 0">No pick-up people on the booking: check with the parent.</p>') + '</div>'; }
+      return h + '</div>'; };
+    const sec = (title, list, e) => list.length ? '<p class="cap">' + title + ' (' + list.length + ')</p>' + list.map((p) => row(e, p)).join('') : '';
+    el.innerHTML = (evs.length ? evs.map((e) => { const meds = e.people.filter((p) => med(p) && p.state !== 'gone');
+      return '<div class="rc"><h4>' + esc(e.title) + ' <small>' + esc(e.school) + ' · ' + esc(t12(e.start)) + '–' + esc(t12(e.end)) + '</small></h4>' +
+        '<div class="sumrow"><div><b>' + e.here + '</b> here</div><div><b>' + e.due + '</b> not here yet</div><div><b>' + e.gone + '</b> gone home</div><div><b>' + e.booked + '</b> booked</div></div>' +
+        (meds.length ? '<div class="rc fix" style="margin:0 0 10px"><h4 style="font-size:16px">Medical and allergies</h4>' + meds.map((p) => '<div style="padding:4px 0"><b>' + esc(p.name) + '</b>: ' + esc(med(p)) + '</div>').join('') + '</div>' : '') +
+        sec('Here now', e.people.filter((p) => p.state === 'here'), e) + sec('Not here yet', e.people.filter((p) => p.state === 'due'), e) + sec('Gone home', e.people.filter((p) => p.state === 'gone'), e) + '</div>'; }).join('')
+      : '<div class="rc"><h4>Events today</h4><p style="color:var(--sub)">No holiday camp or Parents’ Night Out here today.</p></div>') +
+      '<button class="btn" id="evBack">Back to class lists</button> <button class="btn" id="evRef">Refresh</button>';
+    $('evBack').onclick = () => { EVon = false; EVopen = ''; staffMenu(); }; $('evRef').onclick = () => { EVopen = ''; evPanel(); };
+    const go = async (op, k, extra) => { staffAt = Date.now(); const i = k.indexOf('|'), body = Object.assign({ act: 'evdo', pin: staff, op, ev: k.slice(0, i), person: k.slice(i + 1) }, extra || {});
+      try { const r = await call(body); if (r.pinError) { staff = null; drawStaff(); backToKiosk(); toast(r.pinError); return; } if (!r.ok) toast(r.error || 'That didn’t work.'); } catch (e) { toast('No internet just now.'); }
+      EVopen = ''; evPanel(); };
+    el.querySelectorAll('[data-evin]').forEach((b) => { b.onclick = () => go('in', b.dataset.evin); });
+    el.querySelectorAll('[data-evunout]').forEach((b) => { b.onclick = () => go('unout', b.dataset.evunout); });
+    el.querySelectorAll('[data-evout]').forEach((b) => { b.onclick = () => { EVopen = b.dataset.evout; staffAt = Date.now(); evDraw(); const w = $('evWho'); if (w) w.scrollIntoView({ block: 'center' }); }; });
+    el.querySelectorAll('[data-evpick]').forEach((b) => { b.onclick = () => go('out', EVopen, { picked: b.dataset.evpick }); });
+    if ($('evWhoGo')) $('evWhoGo').onclick = () => { const v = $('evWho').value.trim(); if (!v) { toast('Type who picked them up.'); return; } go('out', EVopen, { picked: v }); };
+    if ($('evWhoX')) $('evWhoX').onclick = () => { EVopen = ''; evDraw(); };
+  }
   let mgr = { p: null, key: '', pin: '', from: 'now' };
   function mgrGo(p) {
     mgr = { p, key: localStorage.getItem('amaCkMgr') || '', pin: '', from: 'now', why: p.can === 'out' && p.over ? 'extended' : '' };
@@ -673,7 +719,7 @@
     view = 'staff'; staffAt = Date.now(); drawStaff(); $('kb').hidden = true;
     col.innerHTML = '<div class="content"><h2 style="margin:0 0 4px">Staff</h2><p style="color:var(--sub);margin:0 0 14px">' + esc(st ? st.school + (st.name ? ' · ' + st.name : '') : '') +
       (st && !st.efcOn ? ' · Practice mode: check-ins are kept in AMA OS only and not sent to EFC yet.' : st ? ' · Check-ins are booked into EFC.' : '') + '</p>' +
-      '<div class="sbar"><button class="btn navy" id="sOut">Back to check-in</button><button class="btn" id="sKid">Check in a student</button><button class="btn" id="sRef">Refresh</button><button class="btn navy" id="sClk">Clock staff in / out</button><button class="btn" id="sSchool">Change school</button><button class="btn" id="sFk">FreeKiosk settings</button><button class="btn red" id="sForget">Disconnect this tablet</button></div><div id="sSchoolBox"></div>' +
+      '<div class="sbar"><button class="btn navy" id="sOut">Back to check-in</button><button class="btn" id="sKid">Check in a student</button><button class="btn" id="sRef">Refresh</button><button class="btn navy" id="sClk">Clock staff in / out</button><button class="btn navy" id="sEv">Events today</button><button class="btn" id="sSchool">Change school</button><button class="btn" id="sFk">FreeKiosk settings</button><button class="btn red" id="sForget">Disconnect this tablet</button></div><div id="sSchoolBox"></div>' +
       '<p style="color:var(--faint);font-size:14px;margin:0 0 10px">In staff mode (' + rule('staffMinutes') + ' minute' + (rule('staffMinutes') === 1 ? '' : 's') + ') you can tap Check in a student, type a student’s name and check them in to any class today, gradings included, even after check-in has closed. Back to check-in ends staff mode; the PIN is needed to come back in.</p>' +
       '<div id="roster"><p style="color:var(--sub)">Loading…</p></div></div>';
     $('sRef').onclick = () => { refresh(); staffMenu(); }; $('sSchool').onclick = schoolPick; $('sKid').onclick = backToKiosk; // stays in staff mode (closed classes, gradings) until it times out // 12 Dec 2026 (Tate): one way back (it ends staff mode)
@@ -688,7 +734,7 @@
         else toast('FreeKiosk didn\u2019t open its settings (' + e.message + ')' + v + '. Press Volume Up 5 times quickly, or tap the bottom-right corner 5 times.');
       } finally { x.disabled = false; fkAt = 0; }
     };
-    $('sOut').onclick = () => { staff = null; drawStaff(); backToKiosk(); }; $('sClk').onclick = clockPanel; CLon = false; clockLoad().catch(() => {});
+    $('sOut').onclick = () => { staff = null; drawStaff(); backToKiosk(); }; $('sClk').onclick = clockPanel; $('sEv').onclick = evPanel; EVon = false; CLon = false; clockLoad().catch(() => {});
     $('sForget').onclick = () => { if (confirm('Disconnect this tablet? You will need a new code from AMA OS to connect it again.')) { call({ act: 'bye' }).catch(() => {}); forget(); } };
     try {
       const r = await call({ act: 'roster', pin: staff });

@@ -64,7 +64,7 @@ export const SCREENS: [string, string, string][] = [ // [menu id, label, menu gr
   ["holds", "Holds", "Families"], ["cancels", "Cancels", "Families"], ["changes", "Membership changes", "Families"], ["absvideo", "Absentee videos", "Families"],
   ["attendance", "Live attendance", "Classes"], ["promos", "Promotions", "Classes"], ["grading", "Gradings", "Classes"],
   ["ldg", "Little Dragons gradings", "Classes"], ["prep", "Prep sessions", "Classes"], ["prepday", "Prep check-in", "Classes"],
-  ["parties", "Birthday parties", "Events"], ["camp", "Holiday camp", "Events"], ["evcal", "Events calendar", "Events"],
+  ["parties", "Birthday parties", "Events"], ["camp", "Holiday camp", "Events"], ["evck", "Event check-in", "Events"], ["evcal", "Events calendar", "Events"],
   ["privates", "Private lessons", "Classes"], ["shop", "Shop and stock", "Classes"], ["pno", "Parents' Night Out", "Events"],
   ["cgd", "Christmas grading day", "Events"],
   ["ihub", "Instructor Hub", "Team"], ["revcal", "My review calendar", "Team"], ["playbook", "AMA Playbook", "Team"], ["shifts", "Extra shifts", "Team"],
