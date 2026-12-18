@@ -50,7 +50,7 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: c.headers });
   const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...c.headers, "content-type": "application/json" } });
   try {
-    const body = await req.json().catch(() => ({})) as { act?: string; name?: string; value?: string; keys?: Record<string, string>; by?: string; lists?: boolean; uris?: string[] };
+    const body = await req.json().catch(() => ({})) as { act?: string; name?: string; value?: string; keys?: Record<string, string>; by?: string; lists?: boolean; uris?: string[]; phones?: { name?: string; ip?: string; https?: boolean; popup?: boolean }[]; all?: boolean; intl?: boolean; ips?: string[] };
     // From the hub, when an owner taps "Send to AMA OS" (checked with the sync key).
     const sk = req.headers.get("x-amaos-sync-key");
     if (sk) {
@@ -68,8 +68,26 @@ Deno.serve(async (req) => {
     }
     const g = await requireStaff(req);
     if (!g.staff) return json({ ok: false, error: g.error }, g.status ?? 403);
+    // 18 Dec 2026 (Tate: "can i set up for everyone so its the same for ip address"): the office desk phones, shared by every computer.
+    if (body.act === "phones") {
+      const r = await sql`select value, set_by, set_at from ama_os.connections where name = 'DESK_PHONES'`;
+      let v: Record<string, unknown> = {}; try { v = JSON.parse(String(r[0]?.value ?? "{}")); } catch { v = {}; }
+      // "can u make it so u need to be on the wifi": the desk phones show only from the office's internet address(es)
+      const ip = (req.headers.get("cf-connecting-ip") || req.headers.get("x-forwarded-for")?.split(",")[0] || req.headers.get("x-real-ip") || "").trim();
+      const ips = Array.isArray(v.ips) ? (v.ips as unknown[]).map(String) : [];
+      return json({ ok: true, phones: Array.isArray(v.phones) ? v.phones : [], all: !!v.all, intl: !!v.intl, ips, ip, here: !ips.length || ips.includes(ip), by: String(r[0]?.set_by ?? ""), canEdit: OWNERS.includes(g.staff.first) });
+    }
     if (!OWNERS.includes(g.staff.first)) return json({ ok: false, error: "Owners only." }, 403);
     const act = String(body.act ?? "list");
+    if (act === "phonesset") {
+      const list = (Array.isArray(body.phones) ? body.phones : []).slice(0, 12).map((x) => ({ name: String(x?.name ?? "").trim().slice(0, 40), ip: String(x?.ip ?? "").trim().replace(/^https?:\/\//, "").replace(/\/.*$/, "").slice(0, 60), https: !!x?.https, popup: !!x?.popup }))
+        .filter((x) => /^[\w.-]+(:\d+)?$/.test(x.ip));
+      const ips = (Array.isArray(body.ips) ? body.ips : []).map((x) => String(x ?? "").trim()).filter((x) => /^[0-9a-fA-F:.]{3,45}$/.test(x)).slice(0, 10);
+      const v = JSON.stringify({ phones: list, all: !!body.all, intl: !!body.intl, ips });
+      await sql`insert into ama_os.connections (name, value, set_by) values ('DESK_PHONES', ${v}, ${g.staff.name}) on conflict (name) do update set value = excluded.value, set_by = excluded.set_by, set_at = now()`;
+      await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${g.staff.name}, ${g.staff.login}, ${g.staff.role}, 'desk-phones', ${sql.json({ n: list.length, all: !!body.all })})`;
+      return json({ ok: true, phones: list, all: !!body.all, intl: !!body.intl, ips });
+    }
     if (act === "set") {
       const name = String(body.name ?? ""), v = String(body.value ?? "").trim();
       if (!NAMES[name]) return json({ ok: false, error: "Unknown connection." }, 400);
