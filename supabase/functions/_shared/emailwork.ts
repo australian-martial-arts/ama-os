@@ -52,7 +52,7 @@ export async function upsertThread(th: Row) {
   await sql`insert into ama_os.email_threads (id, subject, from_addr, from_name, snippet, n, last_at, last_in, unread, in_inbox, hist, starred, updated_at)
     values (${v.id}, ${v.subject}, ${v.from_addr}, ${v.from_name}, ${v.snippet}, ${v.n}, ${v.last_at}, ${v.last_in}, ${v.unread}, ${v.in_inbox}, ${v.hist}, ${v.starred}, now())
     on conflict (id) do update set subject = excluded.subject, from_addr = excluded.from_addr, from_name = excluded.from_name, snippet = excluded.snippet, n = excluded.n, last_at = excluded.last_at,
-      last_in = excluded.last_in, unread = excluded.unread, in_inbox = excluded.in_inbox, hist = excluded.hist, starred = excluded.starred, updated_at = now(),
+      last_in = excluded.last_in and coalesce(ama_os.email_threads.ext_reply_at, 'epoch') < excluded.last_at, unread = excluded.unread, in_inbox = excluded.in_inbox, hist = excluded.hist, starred = excluded.starred, updated_at = now(),
       fam_checked = case when excluded.from_addr <> ama_os.email_threads.from_addr then false else ama_os.email_threads.fam_checked end,
       status = case when ama_os.email_threads.status = 'done' and excluded.last_in and excluded.last_at > coalesce(ama_os.email_threads.done_at, 'epoch') then 'open' else ama_os.email_threads.status end,
       alerted_at = case when excluded.last_at > coalesce(ama_os.email_threads.last_at, 'epoch') then null else ama_os.email_threads.alerted_at end`;
@@ -123,6 +123,50 @@ async function labelFamilies() {
   }
 }
 
+/** 18 Dec 2026 (Tate: "some people under waiting for reply have already been replied to"): staff often answer an email from GHL (an email or a text),
+ * with a call, or in a new Gmail email. Any of those after the family's last email counts as a reply, until the family writes again. */
+const OUT_TYPE = /EMAIL|SMS|FACEBOOK|INSTAGRAM|WHATSAPP|LIVE_CHAT|GMB/i, AUTO_SRC = /workflow|campaign|bulk|automation|trigger|drip|sequence/i;
+export async function repliedElsewhere(deadline = Date.now() + 40000, ids?: string[]) {
+  const rows = ids?.length
+    ? await sql`select id, from_addr, last_at from ama_os.email_threads where id = any(${ids}) and last_in`
+    : await sql`select id, from_addr, last_at from ama_os.email_threads where in_inbox and status = 'open' and last_in and not (tag = any(${NOT_WAITING})) and from_addr <> ''
+        and coalesce(ext_checked_at, 'epoch') < now() - interval '10 minutes' order by ext_checked_at asc nulls first, last_at desc limit 30`;
+  const { ghl } = await import("./ghl.ts"); const LOC = "mJHWOMMUzCTf7U6UVESA";
+  let checked = 0, found = 0;
+  for (const r of rows) {
+    if (Date.now() > deadline) break;
+    const e = s(r.from_addr).toLowerCase(), since = new Date(r.last_at as string).getTime(); let at = 0, via = "", by = "";
+    const take = (t: number, v: string, b = "") => { if (t > since && (!at || t < at)) { at = t; via = v; by = b; } };
+    try {
+      const gm = await sql`select min(last_at) as at from ama_os.email_threads where from_addr = ${e} and id <> ${s(r.id)} and not last_in and last_at > ${r.last_at as string}`;
+      if (gm[0]?.at) take(new Date(gm[0].at as string).getTime(), "email");
+      if (e !== GMAIL_BOX && !AUTO_FROM.test(e) && !/@(australianmartialarts\.com\.au|train-ama\.com|aquilamailservice\.net)$/.test(e)) {
+        const q = await ghl("/contacts/search/duplicate", { locationId: LOC, email: e }).catch(() => ({})) as Row, cid = s((q.contact as Row)?.id);
+        if (cid) {
+          const c = await sql`select min(at) as at, (array_agg(by_name order by at))[1] as by from ama_os.calls where contact_id = ${cid} and dir = 'out' and duration > 0 and at > ${r.last_at as string}`;
+          if (c[0]?.at) take(new Date(c[0].at as string).getTime(), "call", s(c[0].by));
+          const cs = await ghl("/conversations/search", { locationId: LOC, contactId: cid }) as Row;
+          for (const cv of ((cs.conversations ?? []) as Row[]).slice(0, 3)) {
+            const lm = Number(cv.lastMessageDate) || Date.parse(s(cv.lastMessageDate)) || 0; if (lm <= since) continue;
+            const j = await ghl("/conversations/" + s(cv.id) + "/messages", { limit: 60 }) as Row, M = (j.messages ?? {}) as Row;
+            for (const m of (Array.isArray(M) ? M : (M.messages ?? [])) as Row[]) {
+              const t = s(m.messageType || m.type), when = Date.parse(s(m.dateAdded)) || 0;
+              if (/in/i.test(s(m.direction)) || !OUT_TYPE.test(t) || AUTO_SRC.test(s(m.source)) || when <= since) continue;
+              take(when, /EMAIL/i.test(t) ? "GHL email" : /SMS/i.test(t) ? "text" : "message", s(m.userId) ? "" : "AMA OS");
+            }
+          }
+        }
+      }
+    } catch (err) { console.log("email elsewhere " + String(err).slice(0, 120)); continue; }
+    checked++;
+    if (at) { found++;
+      await sql`update ama_os.email_threads set ext_checked_at = now(), ext_reply_at = ${new Date(at)}, ext_reply_via = ${via}, ext_reply_by = ${by},
+        last_in = case when last_at < ${new Date(at)} then false else last_in end where id = ${s(r.id)}`; }
+    else await sql`update ama_os.email_threads set ext_checked_at = now() where id = ${s(r.id)}`;
+  }
+  return { checked, found };
+}
+
 /** The timer (every 5 minutes): sync, archive our own automatic emails after a day, write suggested replies ahead, alerts (off until Mark OKs). */
 export async function emailScan() {
   const r = await emailSync(100) as Row; if (r.skipped) return r;
@@ -136,6 +180,7 @@ export async function emailScan() {
     const has = await sql`select 1 from ama_os.cache where key = ${"em_sug_" + s(w.id) + "_" + Number(w.n)}`; if (has.length) continue;
     try { const fam = await familyByEmail(s(w.from_addr)).catch(() => null); await insight(s(w.id), fam);
       const { gmail } = await import("./gmail.ts"); await suggested({ name: "", first: "", role: "" }, s(w.id), () => gmail({ name: "{staff}", first: "", role: "" }, { op: "draft", id: w.id })); ahead++; } catch (e) { console.log("email ahead " + String(e).slice(0, 100)); } }
+  const elsewhere = await repliedElsewhere(Date.now() + 40000).catch((e) => { console.log("email elsewhere " + String(e).slice(0, 120)); return null; });
   let alerted = 0;
   const { notify } = await import("./push.ts");
   if (EMAIL_ALERT.on && EMAIL_ALERT.to.length) {
@@ -149,7 +194,7 @@ export async function emailScan() {
     const f = await sql`select id, subject, from_name, fam_name from ama_os.email_threads where id = any(${fresh}) and last_in and not (tag = any(${NOT_WAITING}))`;
     for (const x of f) await notify(EMAIL_NEW_ALERT.to, { title: EMAIL_NEW_ALERT.title, body: EMAIL_NEW_ALERT.body(s(x.fam_name) || s(x.from_name), s(x.subject)), url: "/#/email", tag: "email-new-" + s(x.id) });
   }
-  return { ...r, archived: old.length, ahead, alerted };
+  return { ...r, archived: old.length, ahead, alerted, elsewhere };
 }
 
 /** The family an email address belongs to, as AMA OS's family page sees it. */
@@ -212,7 +257,8 @@ async function insight(id: string, fam: Row | null) {
 /** What the list shows beside each conversation. */
 function metaOf(x: Row, me: Me) {
   const rp = s(x.replying_by) && x.replying_at && Date.now() - new Date(x.replying_at as string).getTime() < 90000 && s(x.replying_by) !== me.name ? s(x.replying_by) : "";
-  return { tag: s(x.tag), summary: s(x.summary), handler: s(x.handler), status: s(x.status), waiting: !!x.last_in, fam: s(x.fam_name), label: s(x.fam_label), famKey: s(x.fam_key), replying: rp };
+  return { tag: s(x.tag), summary: s(x.summary), handler: s(x.handler), status: s(x.status), waiting: !!x.last_in, fam: s(x.fam_name), label: s(x.fam_label), famKey: s(x.fam_key), replying: rp,
+    answered: !x.last_in && x.ext_reply_at && new Date(x.ext_reply_at as string) >= new Date(x.last_at as string) ? s(x.ext_reply_via) : "" };
 }
 const canTpl = (me: Me) => me.first === "mark" || me.first === "tate";
 

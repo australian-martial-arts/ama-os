@@ -280,7 +280,7 @@ Deno.serve(async (req) => {
       return json(await linkTablet(s(b.nonce), b.school, b.name, s(j.name), "PIN"));
     }
     // ---------- the tablet ----------
-    if (["state", "search", "student", "signin", "staff", "remove", "roster", "photos", "undo", "names", "lead", "photo", "clock", "clocklist", "clockfor", "clockfind", "clockres", "setschool", "lddouble", "dblpushkey", "dblpush", "dblpushoff", "beat"].includes(act)) {
+    if (["state", "search", "student", "signin", "staff", "remove", "roster", "photos", "undo", "names", "lead", "photo", "clock", "clocklist", "clockfor", "clockfind", "clockres", "setschool", "lddouble", "dblpushkey", "dblpush", "dblpushoff", "beat", "spotify", "spdo"].includes(act)) {
       const dev = await deviceOf(s(b.device));
       if (!dev) return json({ ok: false, unpaired: true, error: "This tablet isn't connected. Ask a staff member for a code." }, 401);
       if (act === "bye") { // the tablet or the double class page disconnected itself
@@ -288,6 +288,8 @@ Deno.serve(async (req) => {
         return json({ ok: true });
       }
       // 15 Dec 2026 (Tate): the Double class app turns alerts on for itself (the school it is showing)
+      // 18 Dec 2026 (Tate): the Double class page's Spotify remote (the Spotify app on the same tablet, AMA's account)
+      if (act === "spotify" || act === "spdo") { const S = await import("../_shared/spotify.ts"); return json(act === "spotify" ? await S.spState(s(b.dev), !!b.lists) : await S.spDo(s(b.op), b)); }
       if (act === "dblpushkey") return json({ ok: true, key: await pushPublicKey() });
       if (act === "dblpush") return json(await saveDblSub(dev, SCHOOLS.find((x) => x === s(b.school)) ?? dev.school, (b.sub ?? {}) as { endpoint?: string; keys?: { p256dh?: string; auth?: string } }));
       if (act === "dblpushoff") return json(await dropDblSub(dev, s(b.endpoint)));

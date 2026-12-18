@@ -2248,6 +2248,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
           '<div class="cka-nums"><span><b>' + (c.n || 0) + '</b> sign-in' + (c.n == 1 ? '' : 's') + ' today</span><span><b>' + nl + '</b> of ' + nd.length + ' tablet' + (nd.length === 1 ? '' : 's') + ' online</span>' + (c.efc_failed ? '<span class="bad"><b>' + c.efc_failed + '</b> EFC didn’t take</span>' : '') + '</div>' +
           (j.canEfc ? '<div class="chips"><button type="button" class="chip" data-ckefc="' + esc(x) + '" data-on="' + (st.efc_on ? '' : '1') + '"' + (!st.efc_on && !(j.writable || {})[x] ? ' disabled title="AMA OS can’t write to EFC for this school yet"' : '') + '>' + (st.efc_on ? 'Back to practice mode' : 'Book into EFC') + '</button></div>' : '') + '</div>'; }).join('') + '</div>' +
         '<p class="tsum" style="margin-top:10px">Practice mode: sign-ins are kept in AMA OS only and nothing goes to EFC. Booking into EFC is switched on school by school after Mark’s OK.</p>';
+      if (ME.first === 'mark' || ME.first === 'tate') home = '<div class="box" id="ckSpBox"><div class="cka-h"><b>Double class music (Spotify)</b></div><p class="tsum" id="ckSpMsg" style="margin:0 0 8px">Checking Spotify\u2026</p><div class="chips"><button type="button" class="chip cka-go" id="ckSpGo">Connect Spotify</button></div></div>' + home;
       h += pane('home', home);
 
       // ---- Tablets
@@ -2312,6 +2313,15 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
           ckApi({ act: 'qrlink', nonce: CKA.qr, school: $('ckQrSchool').value, name: $('ckQrName').value }).then(function (r) {
             if (r && r.ok) { CKA.qr = ''; loadCkA(); setTimeout(function () { msg('Connected. The tablet at ' + r.school + ' (' + r.name + ') signs in by itself within a few seconds.'); }, 500); }
             else { b.disabled = false; $('ckQrMsg').textContent = (r && r.error) || 'That didn\u2019t work. Scan the QR again.'; } }); }; }
+      if ($('ckSpGo')) {
+        if (CKA.sp == null) { var spq = new URLSearchParams(location.search).get('sp'); if (spq) { CKA.sp = spq; try { var u0 = new URL(location.href); u0.searchParams.delete('sp'); history.replaceState(null, '', u0.pathname + u0.search + u0.hash); } catch (e) {} } else CKA.sp = ''; }
+        if (CKA.sp) { msg(CKA.sp, !/^Connected/.test(CKA.sp) || /isn't Premium/.test(CKA.sp)); CKA.sp = ' '; }
+        api('amaos-conn', { act: 'spstate' }).then(function (r) { var m = $('ckSpMsg'); if (!m) return;
+          if (!r || r.connected === false || r.error) { m.textContent = (r && r.error) ? r.error : 'Not connected. Connect the AMA Spotify account once, then the Double class page shows play, pause, skip, volume and playlists for the Spotify app on the tablet.'; return; }
+          $('ckSpGo').textContent = 'Reconnect Spotify';
+          m.textContent = 'Connected. ' + (r.devices && r.devices.length ? 'Speakers Spotify can see: ' + r.devices.map(function (d) { return d.name + (d.active ? ' (playing)' : ''); }).join(', ') + '.' : 'No device online right now: open the Spotify app on the tablet.') + (r.track ? ' Now: ' + r.track.name + ' by ' + r.track.artist + '.' : ''); });
+        $('ckSpGo').onclick = function () { var b = this; b.disabled = true; api('amaos-conn', { act: 'spconnect' }).then(function (r) { if (r && r.url) location.href = r.url; else { b.disabled = false; msg((r && r.error) || 'Couldn\u2019t start the Spotify sign-in.', true); } }); };
+      }
       $('ckCode').onclick = function () { var b = this; b.disabled = true; ckApi({ act: 'code', school: $('ckSchool').value, name: $('ckName').value }).then(function (r) {
         b.disabled = false; if (r && r.ok) { CKA.code = r; drawCkA(); setTimeout(function () { if (CKA.code === r) { CKA.code = null; if (CUR === 'ckadmin') loadCkA(); } }, 600000); } else msg((r && r.error) || 'No code made.', true); }); };
       $('ckPin').onclick = function () { var p = prompt('New staff PIN for every school (4 to 8 digits, not all the same and not in order). The old one stops working straight away.'); if (!p) return;
@@ -6280,7 +6290,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
   <script src="onb-scenes.js" defer></script>
   <script src="review.js" defer></script>
   <script src="smsfeat.js" defer></script>
-  <script src="email.js?v=20261218b" defer></script>
+  <script src="email.js?v=20261218c" defer></script>
   <script src="texts.js?v=20261218c" defer></script>
   <script src="team.js?v=20261217a" defer></script>
   <script src="incidents.js?v=20261216c" defer></script>
