@@ -19049,7 +19049,7 @@ function campPaySafe_(id, total, email, mobile) { try { return campPayUrl_(id, t
    and nothing is sent. campCoTick_ (part of every camp paid check, every 10 minutes and when the camp page loads) turns a paid
    checkout into the booking rows (status paid) and the usual confirmation goes. One reminder text with the same payment link after an
    hour (CAMP_CO.remindOn: OFF until Mark approves the wording). After 7 days an unpaid checkout is closed and kept as a record. */
-const CAMP_CO = { tab: 'Camp checkouts', remindOn: false, remindAfterMin: 60, closeAfterDays: 7,
+const CAMP_CO = { tab: 'Camp checkouts', remindOn: true /* 18 Dec 2026: Mark OK'd the wording */, remindAfterMin: 60, closeAfterDays: 7,
   headers: ['Booking ID', 'At', 'Status', 'Parent', 'Mobile', 'Total', 'Order id', 'Link', 'Rows', 'Reminded', 'Done at'] };
 function campCoSheet_() { return stockSheetOf_(CAMP_CO.tab, CAMP_CO.headers); }
 function campCoRows_() {
@@ -19165,6 +19165,32 @@ function camp17DecArchive_(ids, why) {
   Logger.log('Moved ' + go.length + ' rows to Camp test archive');
 }
 function camp17DecArchive() { camp17DecArchive_(CAMP17_OUT, '17 Dec: test or duplicate, Hakan'); }
+
+/* 18 Dec 2026 (Hakan; Mark OK'd the wording and the $100): Ninna Dorgan. Wed 6 Jan goes onto her paid booking HC1201KKZKJ
+   (6 days at $70 = $420; she paid $320, so $100 owing incl. the earlier $30), one text with the $100 Square link, and her separate
+   unpaid $80 booking HC1201K5Y85 moves to 'Camp test archive'. Preview logs the text; Send does it once. */
+function camp18DecNinna_(send) {
+  const KK = 'HC1201KKZKJ', K5 = 'HC1201K5Y85', day = '2027-01-06';
+  try { campCheckPaid_(); } catch (e) { Logger.log('campCheckPaid_ ' + e); }
+  const rows = campRows_(), kk = rows.filter(function (r) { return String(r['Booking ID']) === KK; }), k5 = rows.filter(function (r) { return String(r['Booking ID']) === K5; });
+  if (kk.length !== 1 || !/^paid/i.test(String(kk[0].Status))) { Logger.log(KK + ' not found as one paid row, stopped'); return; }
+  if (/payment reminder/i.test(String(kk[0].Texts || ''))) { Logger.log('already sent'); return; }
+  if (String(kk[0].Days || '').indexOf(day) > -1) { Logger.log(KK + ' already has 6 Jan, stopped'); return; }
+  if (k5.length && !k5.every(function (r) { return /^held/i.test(String(r.Status)); })) { Logger.log(K5 + ' is ' + k5[0].Status + ', stopped'); return; }
+  const first = String(kk[0]['Parent first'] || '').trim().replace(/^./, function (c) { return c.toUpperCase(); }), child = String(kk[0].Child || '').trim().split(/\s+/)[0];
+  const text = function (link, owing) { return 'Hi ' + first + ', ' + child + '\'s Wed 6 Jan day at AMA Holiday Camp isn\'t paid yet, so that place isn\'t confirmed. We\'ve added it to ' + child + '\'s main booking, so all 6 days are now $70 a day. To lock it in, please pay $' + owing + ' here: ' + link + '. That also covers the $30 still owing on the other days. Any questions, call us on (02) 9569 1943. AMA'; };
+  if (!send) { Logger.log('now ' + String(kk[0].Days) + ' | total ' + kk[0].Total + ' | owing ' + kk[0]['Top-up owing'] + ' | ' + smsClean_(text('[Square link]', 100))); return; }
+  const r = campAddDay_({ name: 'Mark' }, { id: KK, days: [day] });
+  Logger.log('add day: ' + JSON.stringify({ ok: r.ok, total: r.total, per: r.per, owing: r.owing, link: r.pay ? r.pay.slice(0, 26) + '...' : '', error: r.error || '' }));
+  if (!r.ok || r.owing !== 100 || r.total !== 420 || r.per !== 70 || !/^https:\/\/(square\.link|checkout\.square\.site)\//.test(String(r.pay || ''))) { Logger.log('not as expected, NOT texted'); return; }
+  const e = normalisePhone_(String(kk[0].Mobile || '')), ok = !!(e && sendSms_(e, text(r.pay, r.owing)));
+  const sh = campSheet_(), H = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String);
+  sh.getRange(kk[0]._row, H.indexOf('Texts') + 1).setValue(String(kk[0].Texts || '') + ' [18 Dec payment reminder ' + (ok ? 'sent' : 'NOT sent') + ', $100 for 6 Jan + $30]');
+  Logger.log('text ' + (ok ? 'sent' : 'NOT sent'));
+  if (k5.length) camp17DecArchive_([K5], '18 Dec: 6 Jan moved onto ' + KK + ', Mark');
+}
+function camp18DecNinnaPreview() { camp18DecNinna_(false); }
+function camp18DecNinnaSend() { camp18DecNinna_(true); }
 /* Mark: makes one real $1 Square checkout link to try the flow (pay it, then refund it in Square). Nothing else changes. */
 function campSquareTestLink9Nov() {
   const j = sq_('/online-checkout/payment-links', { idempotency_key: 'camp-test-' + Date.now(), quick_pay: { name: 'AMA camp payment TEST ($1, refund after)', price_money: { amount: 100, currency: 'AUD' }, location_id: sqLocation_() },
