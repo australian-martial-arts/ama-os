@@ -7,7 +7,7 @@
 (function () {
   var API = function (b) { return window.AMAOS_API({ act: 'xmasroster' }, b); };
   var esc = function (v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
-  var S = { el: null, data: null, school: 'All', view: 'mgr', day: null, busy: false, form: null };
+  var S = { el: null, data: null, school: 'All', view: 'who', day: null, busy: false, form: null };
   var SCH = ['Marrickville', 'Concord', 'Sydenham', 'Auburn', 'Sylvania'], SHORT = { Marrickville: 'Marr', Concord: 'Conc', Sydenham: 'Syd', Auburn: 'Aub', Sylvania: 'Sylv' };
   function call(b) { return Promise.resolve(API(b)).then(function (r) { if (!r || r.ok === false) throw new Error((r && r.error) || 'Something went wrong.'); return r; }); }
   function toast(t, bad) { var d = document.createElement('div'); d.className = 'xr-toast' + (bad ? ' bad' : ''); d.textContent = t; document.body.appendChild(d); setTimeout(function () { d.remove(); }, bad ? 7000 : 5000); }
@@ -31,7 +31,7 @@
       '.xr-btn{border:1px solid #2e7d32;color:#2e7d32;background:transparent;border-radius:8px;padding:4px 10px;font:inherit;font-size:12px;font-weight:600;cursor:pointer}.xr-btn.go{background:#2e7d32;color:#fff}.xr-btn:disabled{opacity:.5}' +
       '.xr-flag{display:flex;gap:8px;align-items:flex-start;padding:7px 10px;border-radius:10px;margin:4px 0;font-size:13px}.xr-flag.bad{background:#fde4e4}.xr-flag.warn{background:#fff3e0}.xr-flag.info{background:rgba(127,127,127,.08)}.xr-flag .tx{flex:1}.xr-flag .xr-btn{margin-left:4px}' +
       '.xr-form{border:1px solid #2e7d32;border-radius:12px;padding:10px 12px;margin:8px 0;display:grid;gap:8px;font-size:13px}.xr-form label{display:grid;gap:3px;font-weight:600}.xr-form select,.xr-form input{font:inherit;padding:6px 8px;border-radius:8px;border:1px solid rgba(127,127,127,.4)}.xr-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}' +
-      '.xr-note{font-size:12px;color:#5b6b61}.xr-role{font:inherit;font-size:13px;padding:3px 6px;border-radius:7px;border:1px solid rgba(127,127,127,.4);background:transparent;color:inherit;max-width:150px}.xr-list .xr-p{display:grid;grid-template-columns:140px 1fr;gap:6px;padding:5px 0;border-top:1px solid rgba(127,127,127,.18);font-size:13px}' +
+      '.xr-note{font-size:12px;color:#5b6b61}.xr-grip{color:#9aa69f;cursor:grab;margin-right:6px;font-size:12px;letter-spacing:-2px}tr[draggable]{cursor:grab}.xr-sch.xr-over{outline:2px dashed #2e7d32;outline-offset:4px;border-radius:10px;background:rgba(46,125,50,.05)}.xr-role{font:inherit;font-size:13px;padding:3px 6px;border-radius:7px;border:1px solid rgba(127,127,127,.4);background:transparent;color:inherit;max-width:150px}.xr-list .xr-p{display:grid;grid-template-columns:140px 1fr;gap:6px;padding:5px 0;border-top:1px solid rgba(127,127,127,.18);font-size:13px}' +
       '.xr-toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#15241b;color:#fff;padding:10px 16px;border-radius:10px;z-index:9999;font-size:14px;max-width:92vw}.xr-toast.bad{background:#b71c1c}' +
       '@media(max-width:760px){.xr-grid{grid-template-columns:1fr}.xr-dow,.xr-day.out{display:none}.xr-day{min-height:0}.xr-two{grid-template-columns:1fr}.xr-list .xr-p{grid-template-columns:1fr}}';
     document.head.appendChild(st);
@@ -46,14 +46,14 @@
   function yn(v, t) { return v === null || v === undefined ? '' : v === 'na' ? '<span class="xr-ic na">' + t + '–</span>' : '<span class="xr-ic ' + (v ? 'y' : 'n') + '">' + t + (v ? '' : '✗') + '</span>'; }
   function render() {
     var d = S.data, h = '<div class="xr"><h2>Christmas roster</h2><div class="sub">Sat 19 Dec – Sun 10 Jan · live from Deputy and Matside, classes from EFC · ' + new Date(d.at).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' }) +
-      (d.open ? '' : ' · <b>preview: only Mark and Tate see this</b>') + '</div>';
+      (d.open ? '' : ' · <b>preview: only Mark and Tate see this</b>') + (d.canEdit ? '' : ' · view only') + '</div>';
     var open = 0, shifts = 0, bad = 0, warn = 0, exp = 0, people = {};
     d.days.forEach(function (x) { var L = sch(x).filter(function (y) { return !y.closedHere; }); if (!L.length) return; open++; L.forEach(function (s) { shifts += s.shifts.length; exp += s.expected || 0; s.shifts.forEach(function (p) { if (p.emp) people[p.emp] = 1; }); s.flags.forEach(function (f) { if (f.ok) return; if (f.lvl === 'bad') bad++; else if (f.lvl === 'warn') warn++; }); }); });
     h += '<div class="xr-kpis"><div class="xr-kpi"><b>' + open + '</b><span>open days</span></div><div class="xr-kpi"><b>' + shifts + '</b><span>shifts · ' + Object.keys(people).length + ' people</span></div>' +
-      '<div class="xr-kpi"><b style="color:' + (bad ? '#c62828' : '#2e7d32') + '">' + bad + '</b><span>problems to fix</span></div><div class="xr-kpi"><b style="color:' + (warn ? '#ef8f00' : '#2e7d32') + '">' + warn + '</b><span>things to check</span></div>' +
+      (d.canEdit ? '<div class="xr-kpi"><b style="color:' + (bad ? '#c62828' : '#2e7d32') + '">' + bad + '</b><span>problems to fix</span></div><div class="xr-kpi"><b style="color:' + (warn ? '#ef8f00' : '#2e7d32') + '">' + warn + '</b><span>things to check</span></div>' : '') +
       '<div class="xr-kpi"><b>' + exp.toLocaleString() + '</b><span>student visits expected</span></div></div>';
     h += '<div class="xr-bar">' + ['All'].concat(SCH).map(function (s) { return '<button class="xr-chip' + (S.school === s ? ' on' : '') + '" data-s="' + s + '">' + s + '</button>'; }).join('') + '<span class="xr-sp"></span>' +
-      '<button class="xr-chip' + (S.view === 'mgr' ? ' on' : '') + '" data-v="mgr">Manager view</button><button class="xr-chip' + (S.view === 'who' ? ' on' : '') + '" data-v="who">Who’s working</button><button class="xr-chip" data-re>Refresh</button></div>';
+      '<button class="xr-chip' + (S.view === 'who' ? ' on' : '') + '" data-v="who">Who’s working</button>' + (d.canEdit ? '<button class="xr-chip' + (S.view === 'mgr' ? ' on' : '') + '" data-v="mgr">Manager view</button>' : '') + '<button class="xr-chip" data-re>Refresh</button></div>';
     // calendar from Mon 14 Dec to Sun 10 Jan
     h += '<div class="xr-grid">' + ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(function (x) { return '<div class="xr-dow">' + x + '</div>'; }).join('');
     var by = {}; d.days.forEach(function (x) { by[x.date] = x; });
@@ -62,7 +62,7 @@
       if (!x) { h += '<div class="xr-day out"><div class="dt">' + dn + '</div></div>'; continue; }
       var L = sch(x);
       if (!L.length || L.every(function (s) { return s.closedHere; })) { h += '<div class="xr-day closed"><div class="dt"><span>' + esc(x.label) + '</span></div><div class="ln">' + (x.closed ? 'Closed · ' + esc(x.reason || '') : 'Closed at ' + (S.school === 'All' ? 'every school' : esc(S.school))) + '</div></div>'; continue; }
-      h += '<button class="xr-day' + (S.day === k ? ' sel' : '') + '" data-d="' + k + '"><div class="dt"><span>' + esc(x.label) + '</span><span class="xr-dot ' + worst(L) + '"></span></div>';
+      h += '<button class="xr-day' + (S.day === k ? ' sel' : '') + '" data-d="' + k + '"><div class="dt"><span>' + esc(x.label) + '</span>' + (S.data.canEdit ? '<span class="xr-dot ' + worst(L) + '"></span>' : '') + '</div>';
       L.forEach(function (s) {
         if (s.closedHere) { h += '<div class="ln" style="opacity:.55"><b>' + SHORT[s.school] + '</b> closed</div>'; return; }
         if (S.view === 'who') { h += '<div class="ln"><b>' + SHORT[s.school] + '</b> ' + esc(s.shifts.filter(function (p) { return p.emp; }).map(function (p) { return fn(p.name); }).join(', ') || 'nobody') + '</div>'; return; }
@@ -71,23 +71,27 @@
       h += '</button>';
     }
     h += '</div><p class="xr-note">S = senior instructor on for every kids class · LD = Little Dragons teacher on · A = admin rostered · ~ = students expected. Red: fix it. Orange: check it.</p>';
+    if (d.canEdit && /^(mark|tate)\b/i.test(d.me || '')) h += '<details style="margin-top:12px" data-eds><summary class="xr-note" style="cursor:pointer"><b>Who can edit this roster</b> (everyone else with AMA OS sees it view only)</summary><div data-edlist class="xr-list"><p class="xr-note">Loading…</p></div></details>';
     h += '<div id="xrPanel"></div></div>';
     S.el.innerHTML = h;
     S.el.querySelectorAll('[data-s]').forEach(function (b) { b.onclick = function () { S.school = b.getAttribute('data-s'); S.form = null; render(); }; });
     S.el.querySelectorAll('[data-v]').forEach(function (b) { b.onclick = function () { S.view = b.getAttribute('data-v'); render(); }; });
     S.el.querySelector('[data-re]').onclick = function () { load(true); };
+    var eds = S.el.querySelector('[data-eds]'); if (eds) eds.ontoggle = function () { if (!eds.open || eds._l) return; eds._l = 1;
+      call({ op: 'editors' }).then(function (r) { eds.querySelector('[data-edlist]').innerHTML = r.list.map(function (e) { return '<div class="xr-p"><b>' + esc(e.name) + '</b><span>' + esc(e.why) + (e.on ? '' : ' · <i>can’t edit</i>') + '</span></div>'; }).join(''); }).catch(function (e) { eds.querySelector('[data-edlist]').innerHTML = '<p class="xr-note">' + esc(e.message) + '</p>'; }); };
     S.el.querySelectorAll('[data-d]').forEach(function (b) { b.onclick = function () { S.day = b.getAttribute('data-d'); S.form = null; render(); var p = document.getElementById('xrPanel'); if (p) p.scrollIntoView({ behavior: 'smooth', block: 'start' }); }; });
     panel();
   }
   function panel() {
     var host = document.getElementById('xrPanel'), d = S.data, x = d.days.filter(function (y) { return y.date === S.day; })[0]; if (!host || !x) return;
-    var L = sch(x), h = '<div class="xr-panel"><h3>' + esc(x.label) + '</h3><label class="xr-note" style="display:flex;gap:6px;align-items:center;margin:-2px 0 6px"><input type="checkbox" data-allroles> When I change someone’s role, set it on all their Christmas shifts</label>';
+    var L = sch(x); if (!d.canEdit) return viewPanel(host, x, L);
+    var h = '<div class="xr-panel"><h3>' + esc(x.label) + '</h3><label class="xr-note" style="display:flex;gap:6px;align-items:center;margin:-2px 0 6px"><input type="checkbox" data-allroles> When I change someone’s role, set it on all their Christmas shifts</label>';
     if (x.closed) { host.innerHTML = h + '<p>All schools closed · ' + esc(x.reason || '') + '.</p>' + ((x.efcLeft || []).length ? '<div class="xr-flag info"><span class="tx">EFC still shows the usual classes on this day at ' + x.efcLeft.map(function (e) { return esc(e.school) + ' (' + e.n + ')'; }).join(', ') + '. Cancel them in EFC so nobody books or signs in.</span></div>' : '') + '</div>'; return; }
     if (!L.length) { host.innerHTML = h + '<p class="xr-note">Nothing on at this school.</p></div>'; return; }
     L.forEach(function (s, si) {
       var c = s.checks, ck = function (v, t) { return v === null || v === undefined ? '' : v === 'na' ? '<span class="xr-ck">' + t + ': not needed</span>' : '<span class="xr-ck ' + (v ? 'y' : 'n') + '">' + (v ? '✓ ' : '✗ ') + t + '</span>'; };
       if (s.closedHere) { h += '<div class="xr-sch"><h4>' + esc(s.school) + '</h4><p class="xr-note">Closed this day (Christmas plan).</p>' + s.flags.map(function (f) { return '<div class="xr-flag info"><span class="tx">' + esc(f.t) + '</span></div>'; }).join('') + '</div>'; return; }
-      h += '<div class="xr-sch"><h4>' + esc(s.school) + '</h4><div class="xr-checks">' + ck(c.senior, 'Senior instructor') + ck(c.ld, 'Little Dragons teacher') + ck(c.admin, 'Admin') +
+      h += '<div class="xr-sch" data-drop="' + si + '"><h4>' + esc(s.school) + '</h4><div class="xr-checks">' + ck(c.senior, 'Senior instructor') + ck(c.ld, 'Little Dragons teacher') + ck(c.admin, 'Admin') +
         '<span class="xr-ck">Support: ' + c.support + '</span><span class="xr-ck">' + c.staff + ' staff</span>' + (s.classes.length ? '<span class="xr-ck">~' + s.expected + ' students (' + Math.round(s.factor * 100) + '% of normal)</span>' : '') + '</div>';
       s.flags.forEach(function (f, fi) {
         if (f.ok) { h += '<div class="xr-flag info" style="opacity:.7"><span class="tx">✓ ' + esc(f.t) + ' <span class="xr-note">· OK’d by ' + esc(f.ok.by) + (f.ok.all ? ' for every day at ' + esc(s.school) : ' for this day') + '</span></span><button class="xr-btn" data-ok="' + si + ':' + fi + ':undo">Undo</button></div>'; return; }
@@ -96,7 +100,7 @@
           (f.k && f.lvl !== 'info' ? (pick ? '<button class="xr-btn go" data-ok="' + si + ':' + fi + ':day">OK this day</button><button class="xr-btn go" data-ok="' + si + ':' + fi + ':all">OK every day at ' + esc(s.school) + '</button><button class="xr-btn" data-ok="' + si + ':' + fi + ':x">Cancel</button>' : '<button class="xr-btn" data-ok="' + si + ':' + fi + ':pick">OK without</button>') : '') + '</div>'; });
       if (S.form && S.form.si === si) h += formHtml(s);
       h += '<div class="xr-two" style="margin-top:8px"><div><table class="xr-t"><tr><th>Who</th><th>Role</th><th>Time</th><th></th></tr>' +
-        (s.shifts.length ? s.shifts.map(function (p) { return '<tr><td><b>' + esc(p.name) + '</b>' + (p.leave ? '<span class="xr-tag red">on leave</span>' : '') + (!p.pub ? '<span class="xr-tag">unpublished</span>' : '') + (!p.matside && p.emp ? '<span class="xr-tag">not in Matside</span>' : '') + '</td><td>' + roleSel(p) + '<div class="xr-note">' + (p.set ? 'set here' : 'from ' + esc(p.area || 'Deputy')) + '</div></td><td>' + ap(p.s) + '–' + ap(p.e) + '</td><td style="white-space:nowrap"><button class="xr-btn" data-tim="' + si + ':' + p.id + '">Change times</button> <button class="xr-btn" data-rep="' + si + ':' + p.id + '">Replace</button> <button class="xr-btn" data-off="' + si + ':' + p.id + '">' + (p.offers && p.offers.length ? 'Offer to more' : 'Offer') + '</button> <button class="xr-btn" style="border-color:#b71c1c;color:#b71c1c" data-rm="' + si + ':' + p.id + '">Remove</button></td></tr>' + offRow(p, si); }).join('') : '<tr><td colspan="4" class="xr-note">Nobody rostered in Deputy.</td></tr>') +
+        (s.shifts.length ? s.shifts.map(function (p) { return '<tr draggable="true" data-drag="' + si + ':' + p.id + '" title="Drag onto another school to move this shift"><td><span class="xr-grip">⋮⋮</span><b>' + esc(p.name) + '</b>' + (p.leave ? '<span class="xr-tag red">on leave</span>' : '') + (!p.pub ? '<span class="xr-tag">unpublished</span>' : '') + (!p.matside && p.emp ? '<span class="xr-tag">not in Matside</span>' : '') + '</td><td>' + roleSel(p) + '<div class="xr-note">' + (p.set ? 'set here' : 'from ' + esc(p.area || 'Deputy')) + '</div></td><td>' + ap(p.s) + '–' + ap(p.e) + '</td><td style="white-space:nowrap"><button class="xr-btn" data-tim="' + si + ':' + p.id + '">Change times</button> <button class="xr-btn" data-rep="' + si + ':' + p.id + '">Replace</button> <button class="xr-btn" data-off="' + si + ':' + p.id + '">' + (p.offers && p.offers.length ? 'Offer to more' : 'Offer') + '</button> <button class="xr-btn" data-mv="' + si + ':' + p.id + '">Move</button> <button class="xr-btn" style="border-color:#b71c1c;color:#b71c1c" data-rm="' + si + ':' + p.id + '">Remove</button></td></tr>' + offRow(p, si); }).join('') : '<tr><td colspan="4" class="xr-note">Nobody rostered in Deputy.</td></tr>') +
         (s.msOnly.length ? s.msOnly.map(function (y) { return '<tr><td>' + esc(y.name) + '<span class="xr-tag">Matside only</span></td><td>' + esc(y.role) + '</td><td>' + ap(y.s) + '–' + ap(y.e) + '</td><td></td></tr>'; }).join('') : '') +
         '</table><div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap"><button class="xr-btn go" data-add="' + si + '">+ Add a shift</button><button class="xr-btn go" data-offnew="' + si + '">+ Offer a new shift</button></div></div>';
       h += '<div><table class="xr-t"><tr><th>Class</th><th>Time</th><th>Normal</th><th>Expect</th></tr>' + (s.classes.length ? s.classes.map(function (k) { return '<tr><td>' + esc(k.name) + '</td><td>' + ap(k.start) + '–' + ap(k.end) + '</td><td>' + (k.normal == null ? '–' : k.normal) + '</td><td><b>' + (k.exp == null ? '–' : k.exp) + '</b></td></tr>'; }).join('') : '<tr><td colspan="4" class="xr-note">No classes on the EFC timetable.</td></tr>') + '</table>';
@@ -115,6 +119,11 @@
     var ar = host.querySelector('[data-allroles]'); if (ar) { ar.checked = !!S.allRoles; ar.onchange = function () { S.allRoles = ar.checked; }; }
     host.querySelectorAll('[data-av]').forEach(function (b) { b.onclick = function () { var si = L.findIndex(function (s) { return !s.closedHere; }), s = L[si], k = s.classes;
       S.form = { si: si, op: 'add', school: s.school, area: 'Instructor', start: k[0] ? k[0].start : '15:30', end: k[0] ? k[k.length - 1].end : '19:00', emp: +b.getAttribute('data-av') }; panel(); var fm = document.querySelector('#xrPanel .xr-form'); if (fm) fm.scrollIntoView({ behavior: 'smooth', block: 'center' }); }; });
+    host.querySelectorAll('[data-mv]').forEach(function (b) { b.onclick = function () { var p = b.getAttribute('data-mv').split(':'); S.form = { si: +p[0], op: 'move', rid: +p[1], fromSi: +p[0] }; panel(); }; });
+    host.querySelectorAll('[data-drag]').forEach(function (tr) { tr.ondragstart = function (e) { e.dataTransfer.setData('text/plain', tr.getAttribute('data-drag')); e.dataTransfer.effectAllowed = 'move'; tr.style.opacity = '.5'; }; tr.ondragend = function () { tr.style.opacity = ''; }; });
+    host.querySelectorAll('[data-drop]').forEach(function (z) { z.ondragover = function (e) { e.preventDefault(); z.classList.add('xr-over'); }; z.ondragleave = function () { z.classList.remove('xr-over'); };
+      z.ondrop = function (e) { e.preventDefault(); z.classList.remove('xr-over'); var p = (e.dataTransfer.getData('text/plain') || '').split(':'), to = +z.getAttribute('data-drop'); if (p.length < 2 || +p[0] === to) return;
+        S.form = { si: +p[0], op: 'move', rid: +p[1], fromSi: +p[0], toSchool: L[to].school }; panel(); var fm = document.querySelector('#xrPanel .xr-form'); if (fm) fm.scrollIntoView({ behavior: 'smooth', block: 'center' }); }; });
     host.querySelectorAll('[data-rm]').forEach(function (b) { b.onclick = function () { var p = b.getAttribute('data-rm').split(':'); S.form = { si: +p[0], op: 'remove', rid: +p[1] }; panel(); }; });
     host.querySelectorAll('[data-offx]').forEach(function (b) { b.onclick = function () { b.disabled = true; b.textContent = 'Cancelling…';
       call({ op: 'offercancel', id: +b.getAttribute('data-offx') }).then(function (r) { toast(r.msg || 'Offer cancelled in Deputy.'); load(); }).catch(function (e) { toast(e.message, true); b.disabled = false; b.textContent = 'Cancel offer'; }); }; });
@@ -146,6 +155,23 @@
     if (more.length) h += '<details style="margin-top:8px"><summary class="xr-note" style="cursor:pointer">Not available or already working (' + more.length + ')</summary><div class="xr-list">' + more.map(function (p) { return row(p, p.st === 'no' ? b(p, '', 'Undo') : ''); }).join('') + '</div></details>';
     return h + '</div>';
   }
+  function viewPanel(host, x, L) {
+    var h = '<div class="xr-panel"><h3>' + esc(x.label) + '</h3>';
+    if (x.closed) { host.innerHTML = h + '<p>All schools closed · ' + esc(x.reason || '') + '.</p></div>'; return; }
+    L.forEach(function (s) {
+      if (s.closedHere) { h += '<div class="xr-sch"><h4>' + esc(s.school) + '</h4><p class="xr-note">Closed this day.</p></div>'; return; }
+      var order = { 'Head instructor': 0, 'Senior instructor': 1, 'Little Dragons': 2, 'Instructor': 3, 'Support': 4, 'Admin': 5 };
+      var sh = s.shifts.filter(function (p) { return p.emp; }).sort(function (a, b) { return (order[a.role] || 9) - (order[b.role] || 9) || a.s.localeCompare(b.s); });
+      h += '<div class="xr-sch"><h4>' + esc(s.school) + '</h4><div class="xr-two"><div><table class="xr-t"><tr><th>Who</th><th>Role</th><th>Time</th></tr>' +
+        (sh.length ? sh.map(function (p) { var mine = S.data.me && (p.name === S.data.me || fn(p.name) === fn(S.data.me) && p.name.indexOf(' ') < 0); return '<tr' + (mine ? ' style="background:rgba(46,125,50,.08)"' : '') + '><td><b>' + esc(p.name) + '</b>' + (mine ? ' <span class="xr-tag" style="background:#e3f1e5;color:#1b5e20">you</span>' : '') + '</td><td>' + esc(p.role) + '</td><td>' + ap(p.s) + '–' + ap(p.e) + '</td></tr>'; }).join('') : '<tr><td colspan="3" class="xr-note">Nobody rostered yet.</td></tr>') +
+        '</table></div><div><table class="xr-t"><tr><th>Class</th><th>Time</th></tr>' + (s.classes.length ? s.classes.map(function (k) { return '<tr><td>' + esc(k.name) + '</td><td>' + ap(k.start) + '–' + ap(k.end) + '</td></tr>'; }).join('') : '<tr><td colspan="2" class="xr-note">No classes.</td></tr>') + '</table></div></div></div>';
+    });
+    var me = (x.avail || []).filter(function (p) { return S.data.me && (p.name === S.data.me || fn(p.name) === fn(S.data.me)); })[0];
+    h += '<div class="xr-sch"><h4>My availability · ' + esc(x.label) + '</h4>' + (me ? '<p style="margin:0 0 6px">' + (me.st === 'working' ? 'You’re working: ' + esc(me.note) : me.st === 'ifneeded' ? '<b>You’re down as available if needed.</b>' : me.st === 'no' ? '<b>You’re down as not available.</b>' : me.st === 'leave' ? 'You’re on leave.' : 'You’re not rostered this day.') + '</p>' +
+      (me.st !== 'working' && me.st !== 'leave' ? '<label class="xr-note" style="display:flex;gap:6px;align-items:center;margin-bottom:6px"><input type="checkbox" data-myall> For the whole Christmas period (19 Dec – 10 Jan)</label><button class="xr-btn go" data-my="yes">I’m available if needed</button> <button class="xr-btn" data-my="no">I can’t work</button>' + (me.set ? ' <button class="xr-btn" data-my="">Clear</button>' : '') + '<p class="xr-note">So the managers know who to call if someone is sick.</p>' : '') : '<p class="xr-note">We couldn’t match you to Deputy. Ask Mark.</p>') + '</div></div>';
+    host.innerHTML = h;
+    host.querySelectorAll('[data-my]').forEach(function (b) { b.onclick = function () { b.disabled = true; call({ op: 'myavail', v: b.getAttribute('data-my'), date: S.day, all: !!(host.querySelector('[data-myall]') || {}).checked }).then(function (r) { toast(r.msg || 'Saved.'); load(); }).catch(function (e) { toast(e.message, true); b.disabled = false; }); }; });
+  }
   function offRow(p, si) {
     var O = (p.offers || []).filter(function (o) { return !o.cancelled || o === (p.offers || [])[p.offers.length - 1]; }); if (!O.length) return '';
     var ST = { accepted: ['#e3f1e5', '#1b5e20', '✓ took it'], declined: ['#fde4e4', '#b71c1c', '✗ declined'], waiting: ['#fff3e0', '#8a4b00', '… waiting'], '': ['rgba(127,127,127,.12)', '#5b6b61', ''] };
@@ -175,21 +201,27 @@
     var f = S.form, d = S.data;
     if (f.op === 'offer' || f.op === 'offernew') {
       var day = S.data.days.filter(function (y) { return y.date === S.day; })[0], sh0 = f.op === 'offer' ? s.shifts.filter(function (p) { return p.id === f.rid; })[0] : null, role = sh0 ? sh0.role : roleName(f.area);
-      var want = role === 'Little Dragons' ? 'Little Dragons' : role === 'Admin' ? 'Admin' : '', C = (day.avail || []).filter(function (p) { return p.st === 'ifneeded' || p.st === 'free'; })
-        .sort(function (a, b) { return (a.st === 'ifneeded' ? 0 : 1) - (b.st === 'ifneeded' ? 0 : 1) || a.name.localeCompare(b.name); });
+      var want = role === 'Little Dragons' ? 'Little Dragons' : role === 'Admin' ? 'Admin' : '', C = (day.avail || []).filter(function (p) { return p.st === 'ifneeded' || p.st === 'free' || p.st === 'working'; })
+        .sort(function (a, b) { var o = { ifneeded: 0, free: 1, working: 2 }; return o[a.st] - o[b.st] || a.name.localeCompare(b.name); });
       var units = S.data.units.filter(function (u) { return u.school === f.school || u.school.indexOf(f.school) > -1 || f.school.indexOf(u.school) > -1; }), pick = units.filter(function (u) { return u.role === roleName(f.area); })[0] || units[0];
       var h2 = '<div class="xr-form"><b>' + (sh0 ? 'Offer ' + esc(sh0.name) + '’s shift · ' + ap(sh0.s) + '–' + ap(sh0.e) + ' (' + esc(sh0.role) + ')' : 'Offer a new shift · ' + esc(f.school) + ' · ' + esc(day.label)) + '</b>';
       if (!sh0) h2 += '<div class="xr-row"><label>Area<select data-f="unit">' + units.map(function (u) { return '<option value="' + u.id + '"' + (pick && u.id === pick.id ? ' selected' : '') + '>' + esc(u.name) + '</option>'; }).join('') + '</select></label>' +
         '<label>Role<select data-f="role">' + (S.data.roles || []).map(function (r) { return '<option' + (r === roleName(f.area) ? ' selected' : '') + '>' + esc(r) + '</option>'; }).join('') + '</select></label>' +
         '<label>Start<input type="time" data-f="start" value="' + esc(f.start) + '"></label><label>Finish<input type="time" data-f="end" value="' + esc(f.end) + '"></label></div>';
-      h2 += '<div><b style="font-size:13px">Offer it to</b> <span class="xr-note">(available if needed first, then everyone free that day' + (want ? '; ' + esc(want) + ' people ticked' : '') + ')</span></div><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:4px">' +
+      h2 += '<div><b style="font-size:13px">Offer it to</b> <span class="xr-note">(available if needed first, then everyone free that day, then people already working that day' + (want ? '; ' + esc(want) + ' people ticked' : '') + ')</span></div><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:4px">' +
         (C.length ? C.map(function (p) { var asked = {}; ((sh0 && sh0.offers) || []).forEach(function (o) { if (!o.cancelled) o.seen.forEach(function (x) { asked[x.id] = x.st || 'asked'; }); });
           if (asked[p.id]) return '<label style="font-weight:400;display:flex;gap:6px;opacity:.6"><input type="checkbox" disabled> <span><b>' + esc(p.name) + '</b> <span class="xr-note">already asked (' + esc(asked[p.id]) + ')</span></span></label>';
+          if (p.st === 'working') return '<label style="font-weight:400;display:flex;gap:6px;align-items:flex-start"><input type="checkbox" data-pp="' + p.id + '"> <span><b>' + esc(p.name) + '</b> <span class="xr-tag">already working</span><br><span class="xr-note">' + esc(p.note) + '</span></span></label>';
           var on = p.st === 'ifneeded' || (want ? (p.types || []).indexOf(want) > -1 : false); return '<label style="font-weight:400;display:flex;gap:6px;align-items:flex-start"><input type="checkbox" data-pp="' + p.id + '"' + (on ? ' checked' : '') + '> <span><b>' + esc(p.name) + '</b>' + (p.st === 'ifneeded' ? ' <span class="xr-tag" style="background:#e3f1e5;color:#1b5e20">if needed</span>' : '') + ((p.types || []).length ? ' <span class="xr-note">' + esc(p.types.join(', ')) + '</span>' : '') + (p.note && p.st !== 'ifneeded' ? '<br><span class="xr-note">' + esc(p.note) + '</span>' : '') + '</span></label>'; }).join('') : '<p class="xr-note">Nobody is free that day.</p>') + '</div>';
       h2 += '<label>Reason<input data-f="reason" placeholder="e.g. need a second Little Dragons teacher"></label><div class="xr-note">Deputy sends each person: “' + esc(S.data.offerMsg || '') + '” The first to accept in the Deputy app gets the shift.</div>' +
         (S.data.offerOn ? '<div><button class="xr-btn go" data-go>Offer in Deputy</button> <button class="xr-btn" data-x>Cancel</button></div>' : '<div class="xr-note"><b>Sending offers is switched off in Replacements.</b></div><div><button class="xr-btn" data-x>Close</button></div>') + '</div>';
       return h2;
     }
+    if (f.op === 'move') { var m0 = s.shifts.filter(function (p) { return p.id === f.rid; })[0] || {}, others = SCH.filter(function (x) { return x !== s.school; }), to = f.toSchool || others[0];
+      var opts = S.data.units.filter(function (u) { return u.school !== s.school && !(s.school.indexOf(u.school) > -1); }), best = function (u) { return u.role === m0.role; };
+      var sel = opts.filter(function (u) { return (u.school === to || to.indexOf(u.school) > -1) && best(u); })[0] || opts.filter(function (u) { return u.school === to || to.indexOf(u.school) > -1; })[0];
+      return '<div class="xr-form"><b>Move ' + esc(m0.name || 'shift') + ' · ' + ap(m0.s) + '–' + ap(m0.e) + ' from ' + esc(s.school) + '</b><label>To<select data-f="unit">' + opts.map(function (u) { return '<option value="' + u.id + '"' + (sel && u.id === sel.id ? ' selected' : '') + '>' + esc(u.school + ' · ' + u.name) + '</option>'; }).join('') + '</select></label>' +
+        '<label>Reason<input data-f="reason" placeholder="e.g. Sydenham needs a senior instructor"></label><div><button class="xr-btn go" data-go>Move and publish</button> <button class="xr-btn" data-x>Cancel</button></div><div class="xr-note">Same person, same times, same role. Published in Deputy straight away (they get Deputy’s notice). Matside can’t move shifts from AMA OS yet, so move it there by hand.</div></div>'; }
     if (f.op === 'remove') { var r0 = s.shifts.filter(function (p) { return p.id === f.rid; })[0] || {};
       return '<div class="xr-form" style="border-color:#b71c1c"><b>Remove ' + esc(r0.name || 'this') + '’s shift · ' + ap(r0.s) + '–' + ap(r0.e) + ' (' + esc(r0.role || '') + ')?</b><label>Reason<input data-f="reason" placeholder="e.g. not needed, low numbers"></label>' +
         '<div><button class="xr-btn go" style="background:#b71c1c;border-color:#b71c1c" data-go>Remove the shift</button> <button class="xr-btn" data-x>Keep it</button></div><div class="xr-note">Removed in Deputy straight away (they get Deputy’s notice). It can’t be undone here: add it again if needed. Matside can’t remove shifts from AMA OS yet, so remove it there by hand.</div></div>'; }
@@ -214,10 +246,10 @@
       var b = this, f = S.form, ids = [].slice.call(fm.querySelectorAll('[data-pp]')).filter(function (x) { return x.checked; }).map(function (x) { return +x.getAttribute('data-pp'); });
       if ((f.op === 'offer' || f.op === 'offernew') && !ids.length) { toast('Tick at least one person.', true); return; }
       if (f.op === 'remove' && !v('reason').trim()) { toast('Add a reason.', true); return; }
-      var body = f.op === 'remove' ? { op: 'remove', rid: f.rid, reason: v('reason') } : f.op === 'offer' ? { op: 'offer', rid: f.rid, ids: ids, reason: v('reason') } : f.op === 'offernew' ? { op: 'offernew', unit: +v('unit'), role: v('role'), date: S.day, start: v('start'), end: v('end'), ids: ids, reason: v('reason') } : f.op === 'times' ? { op: 'times', rid: f.rid, start: v('start'), end: v('end'), reason: v('reason') } : f.op === 'replace' ? { op: 'replace', rid: f.rid, emp: +v('emp'), reason: v('reason') } : { op: 'add', emp: +v('emp'), unit: +v('unit'), role: v('role'), date: S.day, start: v('start'), end: v('end'), reason: v('reason') };
+      var body = f.op === 'move' ? { op: 'move', rid: f.rid, unit: +v('unit'), reason: v('reason') } : f.op === 'remove' ? { op: 'remove', rid: f.rid, reason: v('reason') } : f.op === 'offer' ? { op: 'offer', rid: f.rid, ids: ids, reason: v('reason') } : f.op === 'offernew' ? { op: 'offernew', unit: +v('unit'), role: v('role'), date: S.day, start: v('start'), end: v('end'), ids: ids, reason: v('reason') } : f.op === 'times' ? { op: 'times', rid: f.rid, start: v('start'), end: v('end'), reason: v('reason') } : f.op === 'replace' ? { op: 'replace', rid: f.rid, emp: +v('emp'), reason: v('reason') } : { op: 'add', emp: +v('emp'), unit: +v('unit'), role: v('role'), date: S.day, start: v('start'), end: v('end'), reason: v('reason') };
       if ((f.op === 'add' || f.op === 'replace') && !body.emp) { toast('Choose who.', true); return; }
       b.disabled = true; b.textContent = f.op === 'offer' || f.op === 'offernew' ? 'Offering…' : 'Publishing…';
-      call(body).then(function (r) { toast(r.msg || 'Done.'); S.form = null; load(); }).catch(function (e) { toast(e.message, true); b.disabled = false; b.textContent = f.op === 'remove' ? 'Remove the shift' : f.op === 'offer' || f.op === 'offernew' ? 'Offer in Deputy' : f.op === 'times' ? 'Save and publish' : f.op === 'replace' ? 'Replace and publish' : 'Add and publish'; });
+      call(body).then(function (r) { toast(r.msg || 'Done.'); S.form = null; load(); }).catch(function (e) { toast(e.message, true); b.disabled = false; b.textContent = f.op === 'move' ? 'Move and publish' : f.op === 'remove' ? 'Remove the shift' : f.op === 'offer' || f.op === 'offernew' ? 'Offer in Deputy' : f.op === 'times' ? 'Save and publish' : f.op === 'replace' ? 'Replace and publish' : 'Add and publish'; });
     };
   }
   function open(el) { css(); S.el = el; if (S.data) render(); load(!S.data); }

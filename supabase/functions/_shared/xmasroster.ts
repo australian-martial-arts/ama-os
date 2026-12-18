@@ -15,6 +15,25 @@ import { efcGet, efcLoc, SCHOOLS } from "./efc.ts";
 type Row = Record<string, unknown>;
 const TZ = "Australia/Sydney", FROM = "2026-12-19", TO = "2027-01-10";
 const s = (v: unknown) => String(v ?? ""), n = (v: unknown) => Number(v) || 0;
+// 18 Dec 2026 (Mark: "view only for the team who has access to the OS, except for Managers and Head Instructors who can edit"):
+// managers by first name; head instructors = anyone with a Head Instructor shift in Deputy over Christmas; Mark can add or take people off (cache 'xr_editors').
+export const XR_MANAGERS = ["mark", "tate", "hakan", "sarah", "ridvan", "busra"];
+async function editorsOver(): Promise<{ add: string[]; drop: string[] }> { const r = await sql`select data from ama_os.cache where key = 'xr_editors'`.catch(() => []); const d = (r[0]?.data ?? {}) as { add?: string[]; drop?: string[] }; return { add: d.add ?? [], drop: d.drop ?? [] }; }
+export async function xrEditors() {
+  const [m, ro, ov] = await Promise.all([meta(), depAll("Roster", { s1: { field: "Date", type: "ge", data: FROM }, s2: { field: "Date", type: "le", data: TO } }), editorsOver()]);
+  const U = new Map(m.units.map((u) => [u.id, u])), heads = new Map<number, Set<string>>();
+  for (const r of ro) { const u = U.get(n(r.OperationalUnit)); if (u && /head/i.test(u.name) && n(r.Employee)) (heads.get(n(r.Employee)) ?? heads.set(n(r.Employee), new Set()).get(n(r.Employee))!).add(u.school); }
+  const out: { name: string; why: string; on: boolean }[] = [];
+  for (const p of m.people) { const f = first(p.name), isM = XR_MANAGERS.includes(f), h = heads.get(p.id), add = ov.add.includes(norm(p.name)), drop = ov.drop.includes(norm(p.name));
+    if (isM || add || drop) out.push({ name: p.name, why: isM ? "Manager" : add ? "Added by Mark" : "Taken off by Mark", on: !drop && (isM || add) }); void h; }
+  return out.sort((a, b) => (a.why === "Manager" ? 0 : 1) - (b.why === "Manager" ? 0 : 1) || a.name.localeCompare(b.name));
+}
+export async function xrCanEdit(me: { first: string; name: string }) {
+  if (["mark", "tate"].includes(me.first)) return true;
+  const ov = await editorsOver(); if (ov.drop.includes(norm(me.name))) return false;
+  if (XR_MANAGERS.includes(me.first) || ov.add.includes(norm(me.name))) return true;
+  return false; // 18 Dec 2026 (Mark: "only the managers can edit"): head instructors see it view only, like everyone else
+}
 export const XR_OPEN = false; // false: Mark and Tate only (preview). Mark: management + head instructors once approved.
 const ymd = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(d);
 const hmU = (u: number) => new Intl.DateTimeFormat("en-AU", { timeZone: TZ, hour: "numeric", minute: "2-digit", hour12: true }).format(new Date(u * 1000)).replace(/\s/g, "").toLowerCase();
@@ -248,13 +267,24 @@ async function depShift(rid: number) { const r = await dep("resource/Roster/" + 
 export async function xrAct(by: string, b: Row) {
   const op = s(b.op), m = await meta(), U = new Map(m.units.map((u) => [u.id, u])), reason = (s(b.reason).trim() || "Christmas roster (AMA OS)").slice(0, 300);
   const q = queue(by), note = (t: string) => t + " (by " + by + ", Christmas roster)";
-  if (op === "avail") { // mark someone available if needed / not available, for a day or the whole period ("" clears)
+  if (op === "myavail") { // a staff member says they're available if needed, or can't work, on a day (or the whole period)
+    const me = m.people.find((p) => norm(p.name) === norm(by)) ?? m.people.find((p) => first(p.name) === first(by)); if (!me) return { ok: false, error: "We couldn't find you in Deputy. Ask Mark." };
+    b = { ...b, emp: me.id }; }
+  if (op === "avail" || op === "myavail") { // mark someone available if needed / not available, for a day or the whole period ("" clears)
     const emp = n(b.emp), v = s(b.v), d = s(b.date); if (!m.names[String(emp)]) return { ok: false, error: "That person isn't in Deputy." };
     if (!["yes", "no", ""].includes(v)) return { ok: false, error: "Pick available or not." };
     const cur = await availMap(), key = (b.all ? "*" : d) + "|" + emp;
     if (!v) { delete cur[d + "|" + emp]; if (b.all) delete cur["*|" + emp]; } else cur[key] = { v, by: by.split(" ")[0] + " " + new Date().toLocaleDateString("en-AU", { timeZone: TZ, day: "numeric", month: "short" }) };
     await sql`insert into ama_os.cache (key, data, at) values ('xr_avail', ${sql.json(cur as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`;
     return { ok: true, msg: (m.names[String(emp)] ?? "They") + (v === "yes" ? " marked available if needed" : v === "no" ? " marked not available" : " back to normal") + (b.all ? " for the whole Christmas period." : " for this day.") };
+  }
+  if (op === "move") { // 18 Dec 2026 (Mark: "drag and drop staff to move them to another location"): same person, same times, another school
+    const rid = n(b.rid), before = await depShift(rid), unit = n(b.unit), u = U.get(unit), d = ymd(new Date(n(before.StartTime) * 1000));
+    if (!u) return { ok: false, error: "Pick the school and area." }; const from = U.get(n(before.OperationalUnit));
+    if (from && from.id === unit) return { ok: false, error: "That's where the shift already is." };
+    const x = await shiftSave({ name: by }, { id: rid, start: d + "T" + hm24U(n(before.StartTime)), end: d + "T" + hm24U(n(before.EndTime)), unit, emp: n(before.Employee), reason: note(reason || "Moved to " + u.school) }, q);
+    if (!x.ok) return x;
+    return { ok: true, msg: (m.names[s(before.Employee)] || "The shift") + " moved to " + u.school + " (" + u.name + "), published in Deputy. Matside can't move shifts from AMA OS yet, so move it there by hand." };
   }
   if (op === "remove") { // 18 Dec 2026 (Mark: "how do i remove a shift?"): removed in Deputy (the person gets Deputy's notice); Matside has no remove yet
     const rid = n(b.rid), r = await depShift(rid), who = m.names[s(r.Employee)] || "Open shift";

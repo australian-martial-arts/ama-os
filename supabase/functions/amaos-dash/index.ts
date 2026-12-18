@@ -474,6 +474,10 @@ async function refresh(what: string, school: string) {
       if (inTh) out.inThread++; if (to) out.withTo++; else if (/^(re|fw|fwd):/i.test(sub) || inTh) out.noToReply++; else out.noTo.push((sub || "(no subject)").slice(0, 60)); void th; }));
     return out;
   }
+  if (what.startsWith("famq:")) { // 18 Dec 2026: family search self-check (counts and sources only, no names)
+    const F = await import("../_shared/family.ts"), r = await F.familySearch({ q: what.slice(5) }, tab) as { items: { srcs: string[]; mobile: string }[] };
+    return { ok: true, n: r.items.length, items: r.items.map((x) => ({ srcs: x.srcs, mobile: !!x.mobile })) };
+  }
   if (what === "xrcheck") { // 18 Dec 2026: Christmas roster self-check (counts and kinds of flag only, no names)
     const X = await import("../_shared/xmasroster.ts"), v = await X.xrView(), kind = (t: string) => t.replace(/[A-Z][a-z]+(?: [A-Z][a-z]+)?(?='s| is| [0-9])/g, "<name>").replace(/\d{1,2}(:\d{2})?(am|pm)/g, "<t>").slice(0, 70);
     return { ok: true, availRead: v.availRead, uaTypes: v.uaTypes, uaSample: (v as Record<string, unknown>).uaSample, avail: v.days.map((d) => d.date.slice(5) + ":" + JSON.stringify(((d as { avail?: { st: string }[] }).avail ?? []).reduce((o: Record<string, number>, x) => { o[x.st] = (o[x.st] || 0) + 1; return o; }, {}))).join(" "), people: v.people.length, units: v.units.map((u) => u.school + "/" + u.name + "=" + u.role), days: v.days.map((d) => d.date + " " + (d.closed ? "closed" : (d.schools as Record<string, unknown>[]).map((x) => {
@@ -792,9 +796,13 @@ Deno.serve(async (req) => {
     }
     if (b.act === "xmasroster") { // 18 Dec 2026 (Mark, for Grandmaster Ridvan): the Christmas roster calendar (Mark and Tate first)
       const X = await import("../_shared/xmasroster.ts");
-      if (!(HUB_PREVIEW.includes(me.first) || can(me, "s.xmasroster") || (X.XR_OPEN && can(me, "mgmt")))) return json({ ok: false, error: "The Christmas roster isn't switched on for you yet. Ask Mark (Staff access: Christmas roster)." }, 403);
+      if (!(HUB_PREVIEW.includes(me.first) || can(me, "s.xmasroster") || X.XR_OPEN)) return json({ ok: false, error: "The Christmas roster isn't switched on for you yet. Ask Mark (Staff access: Christmas roster)." }, 403);
       tag = "xmasroster";
-      const xb = b as unknown as Record<string, unknown>; try { return json(xb.op ? await X.xrAct(String(me.name), xb) : await X.xrView()); }
+      const xb = b as unknown as Record<string, unknown>, ed = await X.xrCanEdit({ first: me.first, name: String(me.name) }).catch(() => false);
+      try {
+        if (xb.op && xb.op !== "myavail" && !ed) return json({ ok: false, error: "Only managers and head instructors can change the roster." });
+        if (xb.op === "editors") return json(["mark", "tate"].includes(me.first) ? { ok: true, list: await X.xrEditors() } : { ok: false, error: "Only Mark or Tate." });
+        return json(xb.op ? await X.xrAct(String(me.name), xb) : { ...(await X.xrView()), canEdit: ed, me: String(me.name) }); }
       catch (e) { return json({ ok: false, error: String((e as Error).message ?? e).slice(0, 200) }); }
     }
     if (b.act === "incidents") { // 16 Dec 2026 (Hakan, via Mark): the incident protocol and form (Mark and Tate first)

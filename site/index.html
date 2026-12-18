@@ -5423,7 +5423,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
        open this page instead. Without hub work switched on it falls back to the read-only EFC copy. */
     var FAM = { key: '', want: '', q: '', items: null, sel: -1, t: 0, seq: 0, show: null };
     OS_TABS.fam = [function () { return CUR === 'find' ? FAM.key : ''; }, function (v) { FAM.want = v; }];
-    var FAM_SRC = { enrol: 'Enrolments', efcparent: 'EFC', grading: 'EFC', request: 'Inbox request', cancel: 'Cancellation', hold: 'Hold', party: 'Party', trial: 'Trial' };
+    var FAM_SRC = { enrol: 'Enrolments', efcparent: 'EFC', grading: 'EFC', request: 'Inbox request', cancel: 'Cancellation', hold: 'Hold', party: 'Party', trial: 'Trial', ghl: 'GHL contact' };
     function famHub() { return !!(DJ && DJ.me && DJ.me.hub && window.AMAOS_HUBACT); }
     function famSub(f) { return [f.kids && f.kids.length ? f.kids.slice(0, 3).join(', ') + (f.kids.length > 3 ? ' +' + (f.kids.length - 3) : '') : '', f.school, f.mobile || 'no mobile on file', famSrcs(f)].filter(Boolean).join(' \u00b7 '); }
     function famHubBtn() { return FAM.hub ? '' : '<button type="button" class="fd-all" data-famhub>Search the hub too (leads and enquiries, slower)</button>'; }
@@ -6353,7 +6353,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
   <script src="texts.js?v=20261218s" defer></script>
   <script src="team.js?v=20261217a" defer></script>
   <script src="incidents.js?v=20261216c" defer></script>
-  <script src="xmasroster.js?v=20261218l" defer></script>
+  <script src="xmasroster.js?v=20261218o" defer></script>
   <script src="motion.js?v=20261212" defer></script><!-- 12 Dec 2026 (Tate): motion (Mark and Tate first: MOTION_ALL) -->
   <script src="emailtpl.js" defer></script>
   <script src="onboarding.js?v=20261218a" defer></script><script src="roleplay.js?v=20261214b" defer></script><script src="daytools.js?v=20261215a" defer></script><script src="mhnews.js?v=20261215a" defer></script><script src="watch.js?v=20261218a" defer></script><!-- 9 Dec 2026 (Mark): Staff Onboarding --><!-- 9 Dec 2026 (Mark): instructor courses -->
