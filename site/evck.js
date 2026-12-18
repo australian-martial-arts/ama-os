@@ -78,7 +78,9 @@
     each('[data-unout]', function (b) { b.onclick = function () { act('unout', b.dataset.unout); }; });
     each('[data-out]', function (b) { b.onclick = function () { S.open = b.dataset.out; draw(); var w = $q('#evWho'); if (w) w.scrollIntoView({ block: 'center' }); }; });
     each('[data-pick]', function (b) { b.onclick = function () { act('out', S.open, { picked: b.dataset.pick }); }; });
-    if ($q('#evWhoGo')) { $q('#evWhoGo').onclick = function () { var v = $q('#evWho').value.trim(); if (!v) { $q('#evWho').focus(); return; } act('out', S.open, { picked: v }); };
+    if ($q('#evWhoGo')) { $q('#evWhoGo').onclick = function () { var v = $q('#evWho').value.trim(); if (!v) { $q('#evWho').focus(); return; } // 18 Dec 2026 (Mark): someone not on the pick-up list needs a check first
+      var P = null; ((S.d && S.d.events) || []).forEach(function (e) { (e.people || []).forEach(function (x) { if (e.key + '|' + x.key === S.open) P = x; }); }); var list = String((P && P.pickup) || '') + ' ' + String((P && P.parent) || ''), on = v.toLowerCase().split(/\s+/).some(function (w) { return w.length > 2 && list.toLowerCase().indexOf(w) > -1; });
+      if (!on && !window.confirm(v + ' is not on the pick-up list' + (P && P.pickup ? ' (' + P.pickup + ')' : '') + '. Call the parent to check before letting them go. Sign out to ' + v + '?')) return; act('out', S.open, { picked: v }); };
       $q('#evWho').onkeydown = function (e) { if (e.key === 'Enter') $q('#evWhoGo').click(); }; $q('#evWhoX').onclick = function () { S.open = ''; draw(); }; }
   }
 
