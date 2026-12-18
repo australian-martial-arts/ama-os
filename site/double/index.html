@@ -73,7 +73,7 @@
   /* 18 Dec 2026 (Tate): the Spotify remote (the Spotify app on this tablet, AMA's account) */
   .mu .wake{display:inline-block;background:#1db954;color:#fff;font-weight:700;border-radius:999px;padding:8px 16px;text-decoration:none;margin:4px 8px 0 0}.mu{position:fixed;left:0;right:0;bottom:0;z-index:4;background:var(--panel);border-top:1px solid var(--line);box-shadow:0 -6px 24px rgba(0,0,0,.08);padding:10px 14px max(10px,env(safe-area-inset-bottom))}
   .mu[hidden]{display:none} .mu .in{max-width:820px;margin:0 auto;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-  .mu .art{flex:none;width:48px;height:48px;border-radius:8px;background:var(--panel2) center/cover;border:1px solid var(--line)}
+  .mu .art{flex:none;width:48px;height:48px;border-radius:8px;background:var(--panel2) center/cover;border:1px solid var(--line);display:grid;place-items:center;font-size:22px;color:var(--green)}
   .mu .tr{flex:1 1 160px;min-width:0} .mu .tr b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px} .mu .tr span{display:block;color:var(--ink3);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .mu .ctl{display:flex;align-items:center;gap:6px;flex:none}
   .mu button{border:1px solid var(--line);background:var(--panel2);color:var(--ink);border-radius:999px;min-width:44px;height:44px;padding:0 12px;font:700 15px Inter,sans-serif;display:grid;place-items:center}
@@ -160,9 +160,40 @@
   // ---------- 18 Dec 2026 (Tate): music. The Spotify app plays on this tablet; these buttons control it through AMA OS (Spotify Connect). ----------
   const MU = { t: 0, s: null, lists: false, busy: 0, hot: false, was: null, drag: false };
   const muDev = () => localStorage.getItem('amaDblSpDev') || '';
-  function muStop() { clearInterval(MU.t); MU.t = 0; $('mu').hidden = true; document.body.classList.remove('muon'); }
-  function muStart() { clearInterval(MU.t); muPoll(); MU.t = setInterval(() => { if (document.visibilityState === 'visible' && !MU.busy) muPoll(); }, 5000);
-    $('muDuck').checked = localStorage.getItem('amaDblDuck') !== '0'; }
+  function muStop() { try { AU.pause(); } catch (e) {} clearInterval(MU.t); MU.t = 0; $('mu').hidden = true; document.body.classList.remove('muon'); }
+  function muStart() { clearInterval(MU.t); $('muDuck').checked = localStorage.getItem('amaDblDuck') !== '0';
+    lmLoad().then((on) => { if (on) return; // AMA's own songs uploaded: play those here; otherwise the Spotify remote as before
+      muPoll(); MU.t = setInterval(() => { if (document.visibilityState === 'visible' && !MU.busy) muPoll(); }, 5000); }); }
+  /* 18 Dec 2026 (Tate: "i got all the music files, use that rather than spotify"): AMA's own songs, played by this page on the tablet itself.
+     Uploaded in AMA OS (Classes > Check-in tablets). The links to the songs last 12 hours, so the list is fetched again every 3 hours. */
+  const AU = new Audio(), LM = { on: false, L: [], li: 0, ti: 0, at: 0 };
+  AU.preload = 'auto';
+  async function lmLoad() {
+    let r; try { r = await call({ act: 'music' }); } catch (e) { return LM.on; }
+    if (!r || !r.ok || !(r.lists || []).length) { if (LM.on) { AU.pause(); LM.on = false; } return false; }
+    const keep = LM.on && LM.L[LM.li] ? LM.L[LM.li].id : localStorage.getItem('amaDblMuL'), first = !LM.on;
+    LM.L = r.lists; LM.at = Date.now(); LM.on = true; MU.local = true;
+    LM.li = Math.max(0, LM.L.findIndex((l) => l.id === keep));
+    if (first) { LM.ti = Math.min(+(localStorage.getItem('amaDblMuI') || 0) || 0, LM.L[LM.li].tracks.length - 1); const v = localStorage.getItem('amaDblMuV'); AU.volume = v == null ? 0.7 : +v / 100; }
+    $('mu').hidden = false; document.body.classList.add('muon'); $('muWake').hidden = true;
+    $('muPl').innerHTML = LM.L.map((l, i) => '<option value="' + i + '"' + (i === LM.li ? ' selected' : '') + '>' + esc(l.name) + ' (' + l.tracks.length + ')</option>').join('');
+    if (first) lmSet(false); lmDraw(); return true;
+  }
+  const lmT = () => (LM.L[LM.li] || { tracks: [] }).tracks[LM.ti];
+  function lmSet(play) { const t = lmT(); if (!t) return; const pos = AU.src === t.url ? AU.currentTime : 0; AU.src = t.url; if (pos) AU.currentTime = pos;
+    localStorage.setItem('amaDblMuL', LM.L[LM.li].id); localStorage.setItem('amaDblMuI', String(LM.ti));
+    if (play) AU.play().catch(() => { $('muMsg').textContent = 'Tap play to start the music.'; }); lmDraw(); }
+  function lmDraw() { const t = lmT(), n = (LM.L[LM.li] || { tracks: [] }).tracks.length;
+    $('muT').textContent = t ? t.title : 'No songs'; $('muA').textContent = t ? (t.artist ? t.artist + ' · ' : '') + 'song ' + (LM.ti + 1) + ' of ' + n : '';
+    $('muArt').style.backgroundImage = ''; $('muArt').textContent = '\u266B';
+    $('muPP').innerHTML = AU.paused ? '&#9654;' : '&#10074;&#10074;'; $('muPP').setAttribute('aria-label', AU.paused ? 'Play' : 'Pause');
+    if (!MU.drag) $('muVol').value = Math.round(AU.volume * 100 / 5) * 5; }
+  function lmMove(d) { const n = (LM.L[LM.li] || { tracks: [] }).tracks.length; if (!n) return; LM.ti = (LM.ti + d + n) % n; const go = !AU.paused || d !== 0; AU.src = ''; lmSet(go); }
+  AU.addEventListener('ended', () => lmMove(1));
+  AU.addEventListener('play', lmDraw); AU.addEventListener('pause', lmDraw);
+  AU.addEventListener('error', () => { if (!LM.on || !AU.getAttribute('src')) return; $('muMsg').textContent = 'That song didn’t play. Trying the next one…';
+    if (Date.now() - LM.at > 3600000) lmLoad().then(() => lmMove(1)); else setTimeout(() => lmMove(1), 1500); });
+  setInterval(() => { if (LM.on && Date.now() - LM.at > 3 * 3600000 && document.visibilityState === 'visible') lmLoad(); }, 600000);
   async function muPoll() {
     let r; try { r = await call({ act: 'spotify', dev: muDev(), lists: !MU.lists || Date.now() - (MU.la || 0) > 300000 }); } catch (e) { return; }
     if (!r || r.connected === false) { muStop(); return; } // not connected to AMA OS yet: no bar at all
@@ -198,13 +229,17 @@
     MU.wt = setInterval(() => { if (!MU.wake) { clearInterval(MU.wt); return; } if (!MU.busy) muPoll(); }, 3000);
   };
   document.addEventListener('visibilitychange', () => { if (MU.wake && document.visibilityState === 'visible' && !MU.busy) muPoll(); });
-  $('muPP').onclick = () => muDo(MU.s && MU.s.playing ? 'pause' : 'play');
-  $('muNext').onclick = () => muDo('next'); $('muPrev').onclick = () => muDo('prev');
-  $('muVol').oninput = () => { MU.drag = true; }; $('muVol').onchange = () => { MU.drag = false; MU.was = null; muDo('vol', { v: +$('muVol').value }); };
-  $('muPl').onchange = () => { if ($('muPl').value) muDo('play', { uri: $('muPl').value }); };
+  $('muPP').onclick = () => { if (!LM.on) return muDo(MU.s && MU.s.playing ? 'pause' : 'play'); $('muMsg').textContent = ''; if (AU.paused) { if (!AU.getAttribute('src')) lmSet(true); else AU.play().catch(() => lmSet(true)); } else AU.pause(); };
+  $('muNext').onclick = () => LM.on ? lmMove(1) : muDo('next'); $('muPrev').onclick = () => LM.on ? (AU.currentTime > 5 ? (AU.currentTime = 0) : lmMove(-1)) : muDo('prev');
+  $('muVol').oninput = () => { MU.drag = true; if (LM.on) { AU.volume = +$('muVol').value / 100; } };
+  $('muVol').onchange = () => { MU.drag = false; MU.was = null; if (LM.on) { AU.volume = +$('muVol').value / 100; localStorage.setItem('amaDblMuV', $('muVol').value); return; } muDo('vol', { v: +$('muVol').value }); };
+  $('muPl').onchange = () => { if (LM.on) { const i = +$('muPl').value; if (LM.L[i]) { const go = !AU.paused; LM.li = i; LM.ti = 0; AU.src = ''; lmSet(go); } return; } if ($('muPl').value) muDo('play', { uri: $('muPl').value }); };
   $('muDuck').onchange = () => localStorage.setItem('amaDblDuck', $('muDuck').checked ? '1' : '0');
   // Quieter at change-over: 5 minutes either side of the first class ending, the music goes to 30% of what it was, then back.
-  function muHot(hot) { if (hot === MU.hot || $('mu').hidden || !MU.s || !MU.s.playing) { if (!hot) MU.hot = hot; return; } MU.hot = hot;
+  function muHot(hot) { if (LM.on) { if (hot === MU.hot) return; MU.hot = hot; if (!$('muDuck').checked) return; // own songs: fade to 30%, then back
+      const to = hot ? (MU.was = AU.volume) * 0.3 : (MU.was == null ? AU.volume : MU.was), from = AU.volume; if (!hot) MU.was = null; let k = 0;
+      clearInterval(MU.fd); MU.fd = setInterval(() => { k++; AU.volume = Math.max(0, Math.min(1, from + (to - from) * k / 20)); if (k >= 20) { clearInterval(MU.fd); lmDraw(); } }, 100); return; }
+    if (hot === MU.hot || $('mu').hidden || !MU.s || !MU.s.playing) { if (!hot) MU.hot = hot; return; } MU.hot = hot;
     if (!$('muDuck').checked) return;
     if (hot) { const v = MU.s.volume == null ? 60 : MU.s.volume; MU.was = v; muDo('vol', { v: Math.round(v * 0.3) }); }
     else if (MU.was != null) { muDo('vol', { v: MU.was }); MU.was = null; } }
