@@ -120,6 +120,19 @@ export async function xrView() {
     depAll("EmployeeAvailability", { s1: { field: "EndTime", type: "ge", data: unix(FROM, "00:00") } }).catch((e) => { console.error("xr unavailability", String(e).slice(0, 120)); return null; }), availMap(),
     sql`select deputy_id, types from ama_os.staff_types`.catch(() => [] as Row[]), sql`select value from ama_os.settings where key = 'replacements'`.catch(() => [] as Row[])]);
   const types = new Map((TY as Row[]).map((t) => [n(t.deputy_id), (t.types ?? []) as string[]]));
+  // 18 Dec 2026 (Mark: "this has been offered already - can i see the results?"): offers made in Deputy (here or in Replacements), with who
+  // declined or is still waiting (asked of Deputy for shifts still open, up to 15), and who took it
+  const rids = ro.map((r) => n(r.Id)), offRows = rids.length ? await sql`select * from ama_os.replacements where roster_id = any(${rids}) order by id`.catch(() => [] as Row[]) : [];
+  const roNow = new Map(ro.map((r) => [n(r.Id), r])), offers = new Map<number, Row[]>();
+  const live = [...new Set(offRows.filter((x) => !x.cancelled_at && !x.taken_by && String(x.result).startsWith("Offered")).map((x) => n(x.roster_id)))].slice(0, 15);
+  const inv: Record<number, Record<string, string>> = {};
+  await Promise.all(live.map(async (rid) => { try { const R = await import("./deputy.ts"), j = await R.depV2("shifts/" + rid + "/open:invitations", null, "GET"), dd = (Array.isArray(j.data) ? j.data : []) as Row[];
+    inv[rid] = Object.fromEntries(dd.map((x) => [String((x.employee as Row)?.id ?? 0), String(x.status ?? "AWAITING") === "DECLINED" ? "declined" : "waiting"])); } catch (_) { /* unknown */ } }));
+  for (const x of offRows) { const rid = n(x.roster_id), r = roNow.get(rid), emp = n(r?.Employee), to = (x.offered_to ?? []) as number[];
+    const taken = x.taken_by ? s(x.taken_by) : (!x.cancelled_at && r && !r.Open && emp && to.includes(emp) ? m.names[String(emp)] ?? "Someone" : "");
+    if (taken && !x.taken_by) await sql`update ama_os.replacements set taken_by = ${taken} where id = ${x.id}`.catch(() => {});
+    offers.set(rid, (offers.get(rid) ?? []).concat([{ id: n(x.id), at: x.at, by: s(x.by_name), result: s(x.result), cancelled: !!x.cancelled_at, taken,
+      seen: to.map((id, i) => ({ id, name: ((x.names ?? []) as string[])[i] || m.names[String(id)] || String(id), st: taken ? (emp === id ? "accepted" : "") : x.cancelled_at ? "" : inv[rid]?.[String(id)] ?? "waiting" })) }])); }
   let rc: { on?: boolean; msg?: string } = {}; try { rc = JSON.parse(s((RC as Row[])[0]?.value) || "{}"); } catch (_) { /* default */ }
   const U = new Map(m.units.map((u) => [u.id, u])), MU = new Map(mm.units.map((u) => [u.id, u])), MP = new Map(mm.people.map((p) => [p.id, p.name]));
   const msByName = new Map(mm.people.map((p) => [norm(p.name), p.id]));
@@ -135,10 +148,10 @@ export async function xrView() {
   const out = DAYS.map((d, di) => {
     const dsh = dep.filter((x) => ymd(new Date(x.start * 1000)) === d);
     const msh: Shift[] = msDays[di].map((r) => { const u = MU.get(n(r.OperationalUnit)); const st = n(r.StartTime), en = n(r.EndTime);
-      return { src: "matside", id: n(r.Id), emp: n(r.Employee), name: MP.get(n(r.Employee)) ?? "?", school: u?.school ?? "?", area: u?.name ?? "", role: roleOf(u?.name ?? ""), unit: n(r.OperationalUnit), start: st, end: en, s: hm24U(st), e: hm24U(en), pub: true } as Shift; });
+      return { src: "matside", id: n(r.Id), emp: n(r.Employee), name: MP.get(n(r.Employee)) ?? (n(r.Employee) ? "?" : "Open shift"), school: u?.school ?? "?", area: u?.name ?? "", role: roleOf(u?.name ?? ""), unit: n(r.OperationalUnit), start: st, end: en, s: hm24U(st), e: hm24U(en), pub: true } as Shift; });
     // pair Deputy and Matside shifts: same person (full name, else first name), same school, start and finish within 15 minutes
     const used = new Set<number>();
-    for (const x of dsh) { const t = msh.find((y) => !used.has(y.id) && sameSchool(y.school, x.school) && Math.abs(y.start - x.start) <= 900 && Math.abs(y.end - x.end) <= 900 && (norm(y.name) === norm(x.name) || first(y.name) === first(x.name)));
+    for (const x of dsh) { const t = msh.find((y) => !used.has(y.id) && sameSchool(y.school, x.school) && Math.abs(y.start - x.start) <= 900 && Math.abs(y.end - x.end) <= 900 && (norm(y.name) === norm(x.name) || first(y.name) === first(x.name) || (!x.emp && (!y.emp || y.name === "?"))));
       if (t) { used.add(t.id); x.twin = t.id; if (x.role === "Instructor" && t.role !== "Instructor") { x.role = t.role; x.area = x.area + " / " + t.area; } } x.leave = onLeave[d]?.has(x.emp) ?? false; if (RM[String(x.id)]) { x.set = true; x.role = RM[String(x.id)]; } }
     const schools: Row[] = [];
     if (CLOSED[d]) { const left = SCHOOLS.map((sc, si) => ({ school: sc, n: (tts[si] ?? []).filter((c) => c.day === d).length, sh: dsh.filter((x) => sameSchool(x.school, sc)).length + msh.filter((y) => sameSchool(y.school, sc)).length })).filter((x) => x.n || x.sh);
@@ -195,7 +208,7 @@ export async function xrView() {
       if (admin === false && okd("admin")) admin = "na" as unknown as boolean; if (senior === false && okd("senior")) senior = "na" as unknown as boolean; if (ld === false && okd("ld")) ld = "na" as unknown as boolean;
       const expTot = cls.reduce((a, c) => a + (c.exp ?? 0), 0);
       schools.push({ school: sc, classes: cls.map((c) => ({ name: c.name, prog: c.prog, start: c.start, end: c.end, normal: c.normal, exp: c.exp })), factor: f,
-        shifts: sh.map((x) => ({ id: x.id, emp: x.emp, name: x.name, area: x.area, role: x.role, set: !!x.set, s: x.s, e: x.e, pub: x.pub, matside: !!x.twin, leave: !!x.leave })),
+        shifts: sh.map((x) => ({ offers: offers.get(x.id) ?? [], id: x.id, emp: x.emp, name: x.name, area: x.area, role: x.role, set: !!x.set, s: x.s, e: x.e, pub: x.pub, matside: !!x.twin, leave: !!x.leave })),
         msOnly: ms.map((y) => ({ id: y.id, name: y.name, area: y.area, role: y.role, s: y.s, e: y.e })), plan: pp,
         checks: { senior, ld, admin, support: sh.filter((x) => x.emp && (x.role === "Support" || x.role === "Instructor")).length, staff: new Set(sh.filter((x) => x.emp).map((x) => x.emp)).size }, expected: expTot, flags });
     }
@@ -243,6 +256,7 @@ export async function xrAct(by: string, b: Row) {
     await sql`insert into ama_os.cache (key, data, at) values ('xr_avail', ${sql.json(cur as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`;
     return { ok: true, msg: (m.names[String(emp)] ?? "They") + (v === "yes" ? " marked available if needed" : v === "no" ? " marked not available" : " back to normal") + (b.all ? " for the whole Christmas period." : " for this day.") };
   }
+  if (op === "offercancel") { const R = await import("./replace.ts"); return await R.replCancel({ name: by }, { id: n(b.id) }); }
   if (op === "offer" || op === "offernew") { // 18 Dec 2026 (Mark): offer a shift in Deputy to the people picked (Replacements' offer: first to accept gets it)
     const R = await import("./replace.ts"); let rid = n(b.rid);
     if (op === "offernew") { const unit = n(b.unit), d = s(b.date), st = unix(d, s(b.start)), en = unix(d, s(b.end)), u = U.get(unit);
