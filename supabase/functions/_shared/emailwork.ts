@@ -139,9 +139,10 @@ export async function repliedElsewhere(deadline = Date.now() + 40000, ids?: stri
     const e = s(r.from_addr).toLowerCase(), since = new Date(r.last_at as string).getTime(); let at = 0, via = "", by = "";
     const take = (t: number, v: string, b = "") => { if (t > since && (!at || t < at)) { at = t; via = v; by = b; } };
     try {
+      if (e === GMAIL_BOX || AUTO_FROM.test(e) || /@(.*\.)?(australianmartialarts\.com\.au|train-ama\.com|aquilamailservice\.net)$/.test(e)) { await sql`update ama_os.email_threads set ext_checked_at = now() where id = ${s(r.id)}`; continue; } // our own and system addresses: only a reply in the conversation counts
       const gm = await sql`select min(last_at) as at from ama_os.email_threads where from_addr = ${e} and id <> ${s(r.id)} and not last_in and last_at > ${r.last_at as string}`;
       if (gm[0]?.at) take(new Date(gm[0].at as string).getTime(), "email");
-      if (e !== GMAIL_BOX && !AUTO_FROM.test(e) && !/@(australianmartialarts\.com\.au|train-ama\.com|aquilamailservice\.net)$/.test(e)) {
+      {
         const q = await ghl("/contacts/search/duplicate", { locationId: LOC, email: e }).catch(() => ({})) as Row, cid = s((q.contact as Row)?.id);
         if (cid) {
           const c = await sql`select min(at) as at, (array_agg(by_name order by at))[1] as by from ama_os.calls where contact_id = ${cid} and dir = 'out' and duration > 0 and at > ${r.last_at as string}`;
@@ -153,7 +154,10 @@ export async function repliedElsewhere(deadline = Date.now() + 40000, ids?: stri
             for (const m of (Array.isArray(M) ? M : (M.messages ?? [])) as Row[]) {
               const t = s(m.messageType || m.type), when = Date.parse(s(m.dateAdded)) || 0;
               if (/in/i.test(s(m.direction)) || !OUT_TYPE.test(t) || AUTO_SRC.test(s(m.source)) || when <= since) continue;
-              take(when, /EMAIL/i.test(t) ? "GHL email" : /SMS/i.test(t) ? "text" : "message", s(m.userId) ? "" : "AMA OS");
+              let who = "";
+              if (!s(m.userId)) { // sent by a system, not a person in GHL: counts only when a staff member sent it from AMA OS (automatic texts and emails don't)
+                const st = await sql`select by_name from ama_os.sms_messages where id = ${s(m.id)} and not auto and by_name <> ''`; if (!st.length) continue; who = s(st[0].by_name); }
+              take(when, /EMAIL/i.test(t) ? "GHL email" : /SMS/i.test(t) ? "text" : "message", who);
             }
           }
         }
