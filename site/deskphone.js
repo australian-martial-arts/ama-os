@@ -45,14 +45,10 @@
   /* Ring out on a Yealink. cb(ok, error) for the setup test; without cb a note shows. */
   function deskDial(raw, ph, intl, cb) {
     if (!ph || !ph.ip) { setup(); return; } var n = num(raw, { intl: intl }); if (!n) return; var u = url(ph, n);
-    if (ph.popup) { var ok = popup(u); if (cb) cb(ok, ok ? '' : 'The browser blocked the small window. Allow pop-ups for AMA OS.'); }
-    else {
-      var opt = { mode: 'no-cors', cache: 'no-store', credentials: 'include' }; opt.targetAddressSpace = 'local';
-      fetch(u, opt).then(function () { if (cb) cb(true, ''); }, function () {
-        if (!cb) toast('The browser wouldn\u2019t reach ' + phName(ph) + ' directly. In Phone settings, tick "Dial through a small window" for it.');
-        else cb(false, 'The browser wouldn\u2019t reach the phone directly. Try "Test in a small window".');
-      });
-    }
+    /* 18 Dec 2026: always through a small window. Calling the phone straight from the AMA OS page made Chrome mark AMA OS
+       "not secure" (the phone's own certificate isn't trusted, so it counted as content with certificate errors). */
+    var ok = popup(u); if (cb) cb(ok, ok ? '' : 'The browser blocked the small window. Allow pop-ups for AMA OS.');
+    if (!ok && !cb) { toast('The browser blocked the small window. Allow pop-ups for AMA OS, then press Call again.'); return; }
     if (!cb) toast('Calling ' + n + ' on ' + phName(ph) + '. Pick up the handset, or it goes to speaker.');
   }
   function softDial(raw, p) { var n = num(raw, p); if (!n) return; window.location.href = ((p && p.scheme) || 'sip') + ':' + n; }
@@ -113,8 +109,8 @@
       '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><div><label style="display:block;font-weight:600;margin:0 0 2px">Name</label><input data-nm value="' + esc(ph.name || '') + '" placeholder="e.g. Front desk" style="' + INP + '"' + dis + '></div>' +
       '<div><label style="display:block;font-weight:600;margin:0 0 2px">IP address</label><input data-ip value="' + esc(ph.ip || '') + '" placeholder="192.168.1.50" style="' + INP + '"' + dis + '></div></div>' +
       '<label style="display:flex;gap:8px;align-items:center;margin:8px 0 0"><input type="checkbox" data-https' + (ph.https ? ' checked' : '') + dis + '> Its web page uses https</label>' +
-      '<label style="display:flex;gap:8px;align-items:center;margin:4px 0 0"><input type="checkbox" data-pop' + (ph.popup ? ' checked' : '') + dis + '> Dial through a small window (if it doesn\u2019t dial otherwise)</label>' +
-      '<div style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 0"><button type="button" data-test="' + tag + ':' + i + '" class="chip">Test</button><button type="button" data-testw="' + tag + ':' + i + '" class="chip">Test in a small window</button><span style="flex:1"></span>' +
+      '<input type="checkbox" data-pop hidden' + (ph.popup ? ' checked' : '') + dis + '>' +
+      '<div style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 0"><button type="button" data-testw="' + tag + ':' + i + '" class="chip">Test</button><span style="flex:1"></span>' +
       (canEdit ? '<button type="button" data-rm="' + tag + ':' + i + '" class="chip">Remove</button>' : '') + '</div></div>'; }).join('');
   }
   function setup() {
