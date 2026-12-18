@@ -106,15 +106,21 @@ type Shift = { set?: boolean; src: "deputy" | "matside"; id: number; emp: number
 type Flag = { k?: string; lvl: "bad" | "warn" | "info"; t: string; fix?: Row; ok?: { by: string; all: boolean } };
 // 18 Dec 2026 (Mark: "does not need an admin. is there a way to approve without?"): a manager can OK a warning for that day, or for
 // every day at that school. Kept in AMA OS (ama_os.cache 'xr_ok'): "date|school|kind" or "*|school|kind" -> who OK'd it.
+// 18 Dec 2026 (Mark: "a 'is available if needed' at the bottom of that day"): who a manager has marked available if needed, or not
+// available, for a day ("date|emp") or the whole period ("*|emp"). Kept in AMA OS (ama_os.cache 'xr_avail'): { v: "yes" | "no", by }.
+async function availMap(): Promise<Record<string, { v: string; by: string }>> { const r = await sql`select data from ama_os.cache where key = 'xr_avail'`.catch(() => []); return (r[0]?.data ?? {}) as Record<string, { v: string; by: string }>; }
 async function okMap(): Promise<Record<string, string>> { const r = await sql`select data from ama_os.cache where key = 'xr_ok'`.catch(() => []); return (r[0]?.data ?? {}) as Record<string, string>; }
 
 /** Everything for the calendar. */
 export async function xrView() {
-  const DAYS = days(), [m, mm, pl, ro, lv, RM, OK, UA] = await Promise.all([meta(), msMeta(), plan(),
+  const DAYS = days(), [m, mm, pl, ro, lv, RM, OK, UA, AV, TY, RC] = await Promise.all([meta(), msMeta(), plan(),
     depAll("Roster", { s1: { field: "Date", type: "ge", data: FROM }, s2: { field: "Date", type: "le", data: TO } }),
     depAll("Leave", { s1: { field: "DateEnd", type: "ge", data: FROM } }).catch(() => [] as Row[]), roleMap(), okMap(),
     // 18 Dec 2026 (Mark: "can i also see who is available"): times people have marked themselves unavailable in Deputy
-    depAll("EmployeeAvailability", { s1: { field: "EndTime", type: "ge", data: unix(FROM, "00:00") } }).catch((e) => { console.error("xr unavailability", String(e).slice(0, 120)); return null; })]);
+    depAll("EmployeeAvailability", { s1: { field: "EndTime", type: "ge", data: unix(FROM, "00:00") } }).catch((e) => { console.error("xr unavailability", String(e).slice(0, 120)); return null; }), availMap(),
+    sql`select deputy_id, types from ama_os.staff_types`.catch(() => [] as Row[]), sql`select value from ama_os.settings where key = 'replacements'`.catch(() => [] as Row[])]);
+  const types = new Map((TY as Row[]).map((t) => [n(t.deputy_id), (t.types ?? []) as string[]]));
+  let rc: { on?: boolean; msg?: string } = {}; try { rc = JSON.parse(s((RC as Row[])[0]?.value) || "{}"); } catch (_) { /* default */ }
   const U = new Map(m.units.map((u) => [u.id, u])), MU = new Map(mm.units.map((u) => [u.id, u])), MP = new Map(mm.people.map((p) => [p.id, p.name]));
   const msByName = new Map(mm.people.map((p) => [norm(p.name), p.id]));
   const [tts, nms, msDays] = await Promise.all([Promise.all(SCHOOLS.map(classes)), Promise.all(SCHOOLS.map(normals)),
@@ -197,12 +203,15 @@ export async function xrView() {
     const working = new Map<number, string[]>(); for (const x of dsh) if (x.emp) working.set(x.emp, (working.get(x.emp) ?? []).concat([x.school + " " + hmU(x.start) + "–" + hmU(x.end)]));
     const d0 = unix(d, "00:00"), d1 = d0 + 86400, ua = new Map<number, string>();
     for (const a of UA ?? []) { const st = n(a.StartTime), en = n(a.EndTime); if (!(st < d1 && en > d0) || n(a.Type) === 1) continue; // Type 1 = available (only "unavailable" blocks count)
-      const all = st <= d0 + 60 && en >= d1 - 60; ua.set(n(a.Employee), all ? "all day" : hmU(Math.max(st, d0)) + "–" + hmU(Math.min(en, d1))); }
-    const avail = m.people.map((p) => ({ id: p.id, name: p.name, st: onLeave[d]?.has(p.id) ? "leave" : working.has(p.id) ? "working" : ua.get(p.id) === "all day" ? "unavailable" : askLeave[d]?.has(p.id) ? "asked" : "free",
-      note: onLeave[d]?.has(p.id) ? "On approved leave" : working.has(p.id) ? working.get(p.id)!.join(", ") : ua.has(p.id) ? "Unavailable " + ua.get(p.id) : askLeave[d]?.has(p.id) ? "Has asked for leave (not approved yet)" : "" }));
+      const all = st <= d0 + 60 && en >= d1 - 60, e = n(a.Employee); if (ua.get(e) === "all day") continue; ua.set(e, all ? "all day" : (ua.has(e) ? ua.get(e) + ", " : "") + hmU(Math.max(st, d0)) + "–" + hmU(Math.min(en, d1))); }
+    const avail = m.people.map((p) => { const o = AV[d + "|" + p.id] ?? AV["*|" + p.id], ty = (types.get(p.id) ?? []).map((t) => ({ ld: "Little Dragons", outside: "Outside", admin: "Admin" } as Record<string, string>)[t] ?? t);
+      const st = onLeave[d]?.has(p.id) ? "leave" : working.has(p.id) ? "working" : o?.v === "no" ? "no" : ua.get(p.id) === "all day" ? "unavailable" : o?.v === "yes" ? "ifneeded" : askLeave[d]?.has(p.id) ? "asked" : "free";
+      const note = st === "leave" ? "On approved leave" : st === "working" ? working.get(p.id)!.join(", ") : st === "no" ? "Not available (" + o!.by + (AV[d + "|" + p.id] ? "" : ", whole period") + ")"
+        : st === "unavailable" ? "Unavailable all day (Deputy)" : (st === "ifneeded" ? "Available if needed (" + o!.by + (AV[d + "|" + p.id] ? "" : ", whole period") + ")" : st === "asked" ? "Has asked for leave (not approved yet)" : "") + (ua.has(p.id) ? (st === "free" || st === "ifneeded" ? " Unavailable " + ua.get(p.id) + " (Deputy)" : "") : "");
+      return { id: p.id, name: p.name, st, note: note.trim(), types: ty, set: o ? (AV[d + "|" + p.id] ? "day" : "all") : "" }; });
     return { date: d, label: lab(d), schools, closed: !schools.length, avail };
   });
-  return { ok: true, from: FROM, to: TO, open: XR_OPEN, days: out, roles: ROLES, availRead: UA !== null, uaSample: Object.fromEntries([...new Set((UA ?? []).map((x) => String(x.Type)))].map((t) => [t, (UA ?? []).filter((x) => String(x.Type) === t).slice(0, 3).map((x) => ({ keys: Object.keys(x).join(","), st: new Date(n(x.StartTime) * 1000).toISOString().slice(0, 16), hrs: Math.round((n(x.EndTime) - n(x.StartTime)) / 360) / 10, sched: x.Schedule ? JSON.stringify(x.Schedule).slice(0, 160) : "", rec: s(x.Recurring ?? x.IsRecurring ?? ""), creator: n(x.Creator) === n(x.Employee) ? "self" : "other" }))])), uaTypes: (UA ?? []).reduce((o: Record<string, number>, x) => { const k = String(x.Type ?? "?"); o[k] = (o[k] || 0) + 1; return o; }, {}),
+  return { ok: true, from: FROM, to: TO, open: XR_OPEN, days: out, roles: ROLES, offerOn: !!rc.on, offerMsg: s(rc.msg).trim() || "Hi, can you cover a {area} shift at {school} on {when}? First in, first served: tap Accept in the Deputy app to take it.", availRead: UA !== null, uaSample: Object.fromEntries([...new Set((UA ?? []).map((x) => String(x.Type)))].map((t) => [t, (UA ?? []).filter((x) => String(x.Type) === t).slice(0, 3).map((x) => ({ keys: Object.keys(x).join(","), st: new Date(n(x.StartTime) * 1000).toISOString().slice(0, 16), hrs: Math.round((n(x.EndTime) - n(x.StartTime)) / 360) / 10, sched: x.Schedule ? JSON.stringify(x.Schedule).slice(0, 160) : "", rec: s(x.Recurring ?? x.IsRecurring ?? ""), creator: n(x.Creator) === n(x.Employee) ? "self" : "other" }))])), uaTypes: (UA ?? []).reduce((o: Record<string, number>, x) => { const k = String(x.Type ?? "?"); o[k] = (o[k] || 0) + 1; return o; }, {}),
     people: m.people.map((p) => ({ id: p.id, name: p.name })), units: m.units.map((u) => ({ id: u.id, school: u.school, name: u.name, role: roleOf(u.name) })),
     leave: Object.fromEntries(Object.entries(onLeave).map(([d, v]) => [d, [...v]])), at: new Date().toISOString() };
 }
@@ -226,6 +235,24 @@ async function depShift(rid: number) { const r = await dep("resource/Roster/" + 
 export async function xrAct(by: string, b: Row) {
   const op = s(b.op), m = await meta(), U = new Map(m.units.map((u) => [u.id, u])), reason = (s(b.reason).trim() || "Christmas roster (AMA OS)").slice(0, 300);
   const q = queue(by), note = (t: string) => t + " (by " + by + ", Christmas roster)";
+  if (op === "avail") { // mark someone available if needed / not available, for a day or the whole period ("" clears)
+    const emp = n(b.emp), v = s(b.v), d = s(b.date); if (!m.names[String(emp)]) return { ok: false, error: "That person isn't in Deputy." };
+    if (!["yes", "no", ""].includes(v)) return { ok: false, error: "Pick available or not." };
+    const cur = await availMap(), key = (b.all ? "*" : d) + "|" + emp;
+    if (!v) { delete cur[d + "|" + emp]; if (b.all) delete cur["*|" + emp]; } else cur[key] = { v, by: by.split(" ")[0] + " " + new Date().toLocaleDateString("en-AU", { timeZone: TZ, day: "numeric", month: "short" }) };
+    await sql`insert into ama_os.cache (key, data, at) values ('xr_avail', ${sql.json(cur as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`;
+    return { ok: true, msg: (m.names[String(emp)] ?? "They") + (v === "yes" ? " marked available if needed" : v === "no" ? " marked not available" : " back to normal") + (b.all ? " for the whole Christmas period." : " for this day.") };
+  }
+  if (op === "offer" || op === "offernew") { // 18 Dec 2026 (Mark): offer a shift in Deputy to the people picked (Replacements' offer: first to accept gets it)
+    const R = await import("./replace.ts"); let rid = n(b.rid);
+    if (op === "offernew") { const unit = n(b.unit), d = s(b.date), st = unix(d, s(b.start)), en = unix(d, s(b.end)), u = U.get(unit);
+      if (!u) return { ok: false, error: "Pick the school and area." }; if (!(d >= FROM && d <= TO)) return { ok: false, error: "That day is outside the Christmas roster." };
+      if (!(en > st)) return { ok: false, error: "The finish time must be after the start time." };
+      rid = await addShift(by, 0, unit, st, en, note(reason || "Open shift offered"), q); if (!rid) return { ok: false, error: "Deputy didn't make the open shift." };
+      if (ROLES.includes(s(b.role))) { const cur = await roleMap(); cur[String(rid)] = s(b.role); await sql`insert into ama_os.cache (key, data, at) values ('xr_roles', ${sql.json(cur as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`; } }
+    const r = await R.replOffer({ name: by }, { roster: rid, ids: b.ids, skipped: [], type: "christmas", reason });
+    return r.ok ? { ...r, msg: (op === "offernew" ? "Open shift made in Deputy. " : "") + (r as { msg?: string }).msg + " Once someone takes it, use “Add to Matside” here." } : r;
+  }
   if (op === "times") { // 18 Dec 2026 (Mark: "how do i adjust shift times here?"): new start and finish, published in Deputy; Matside follows
     const rid = n(b.rid), before = await depShift(rid), d = ymd(new Date(n(before.StartTime) * 1000)), a = s(b.start), z = s(b.end);
     if (!/^\d{2}:\d{2}$/.test(a) || !/^\d{2}:\d{2}$/.test(z)) return { ok: false, error: "Set the start and finish times." };
