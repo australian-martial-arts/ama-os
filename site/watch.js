@@ -7,7 +7,7 @@
   var V = { d: null, open: false, busy: false };
   var GHL = 'https://app.gohighlevel.com/v2/location/mJHWOMMUzCTf7U6UVESA/conversations/conversations/';
   var KIND = { question: 'Question', booking: 'Booking', cancel: 'Cancelling', hold: 'Hold', payment: 'Payment', complaint: 'Complaint', 'opt-out': 'Opt-out', 'not interested': 'Not interested', thanks: 'Thanks', grading: 'Grading', other: 'Other' };
-  function boss() { var m = window.AMAOS_ME && window.AMAOS_ME(); return /^(mark|tate)\b/i.test(String((m && m.name) || '')); } // sending from AMA OS is still Mark and Tate only; others reply in GHL
+  function boss() { return true; } // 18 Dec 2026: everyone (Mark's OK, via Tate) // sending from AMA OS is still Mark and Tate only; others reply in GHL
   function on() { var m = window.AMAOS_ME && window.AMAOS_ME(); return !!(m && m.name); } // 15 Dec 2026 (Mark): everyone who answers families (the server decides)
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function api(b) { return window.AMAOS_API('amaos-dash', Object.assign({ act: 'watch' }, b)); }

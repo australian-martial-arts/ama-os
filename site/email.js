@@ -203,7 +203,7 @@
   function refreshMeta() { var ids = S.items.map(function (x) { return x.id; }); if (!ids.length) return;
     API({ op: 'meta', ids: ids }).then(function (j) { if (!j || !j.ok) return; if (j.tags) S.labels = j.tags; S.items.forEach(function (x) { if (j.meta[x.id]) x.meta = j.meta[x.id]; }); if (!S.open) drawList(); counts(); }); }
 
-  function pv() { var f = String((S.st && S.st.staff) || '').toLowerCase(); return f === 'mark' || f === 'tate'; } // 15 Dec 2026 (Mark): unread and reply-needed counts, preview on Mark's and Tate's logins first
+  function pv() { return true; } // 15 Dec 2026 (Mark): unread and reply-needed counts, preview on Mark's and Tate's logins first
   var NOWAIT = { spam: 1, supplier: 1, system: 1 };
   function drawList() {
     var C = S.counts || { tags: {}, waiting: 0, mine: 0 }, nsel = Object.keys(S.sel).length, all = S.items.length && nsel >= S.items.length;

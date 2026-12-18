@@ -96,7 +96,7 @@ async function checkDayNative(loc: string, date: string) {
   });
   return { ok: true, native: true, loc, date, today, trials };
 }
-const MGMT_NATIVE = ["mark", "tate"]; // 11 Dec 2026: management numbers from AMA OS, Mark and Tate first
+const MGMT_NATIVE_ALL = true, MGMT_NATIVE = ["mark", "tate"]; // 18 Dec 2026: everyone with management access (Mark's OK, via Tate) // 11 Dec 2026: management numbers from AMA OS, Mark and Tate first
 const PREVIEW_PROG = /^(BJJ |Black Belt Club$|Masters Club$)/; // 15 Dec 2026: courses on Mark's and Tate's logins until Mark approves (BJJ, Black Belt Club, Masters Club)
 const BJJ_COURSE_LIVE = false; // 15 Dec 2026 (Mark): now a switch per person in Staff access (Team: BJJ curriculum)
 // // 14 Dec 2026 (Mark): BJJ Kids and BJJ Adults courses, preview only
@@ -849,7 +849,7 @@ Deno.serve(async (req) => {
     }
     if (b.act === "scriptsms") { // 14 Dec 2026 (Mark: "a suggested text and a button to send if needed, but also allow for editing"): a staff member sends the
       // script's text (edited as they like) to the family they're calling, through GHL, so it sits in the family's GHL conversation. One at a time.
-      if (!["mark", "tate"].includes(String(me.first))) return json({ ok: false, error: "Sending from scripts is still being tested." }, 403);
+      // 18 Dec 2026: open to everyone (Mark's OK, via Tate)
       const x = b as Record<string, unknown>, text = String(x.text ?? "").trim(), to = String(x.to ?? "").trim();
       if (text.length < 5) return json({ ok: false, error: "Write the text first." });
       if (/\[(parent|child|school|your name|class|the win from class)\]/i.test(text)) return json({ ok: false, error: "Fill in the highlighted parts first." });
@@ -864,7 +864,7 @@ Deno.serve(async (req) => {
     }
     if (b.act === "watch") { // 15 Dec 2026 (Mark): the watchdog: conversations waiting on us, and the wrong people in GHL sequences (preview: Mark and Tate)
       const WD = await import("../_shared/watchdog.ts"), x = b as Record<string, unknown>, op = String(x.op ?? "get");
-      if (!WD.WD_USERS.includes(String(me.first ?? "").toLowerCase()) && !can(me, "s.email")) return json({ ok: false, error: "Waiting on us is for staff who answer families' messages." }, 403); // 15 Dec 2026 (Mark): open to everyone who answers families (Email screen)
+      if (false && !WD.WD_USERS.includes(String(me.first ?? "").toLowerCase()) && !can(me, "s.email")) return json({ ok: false, error: "Waiting on us is for staff who answer families' messages." }, 403); // 15 Dec 2026 (Mark): open to everyone who answers families (Email screen)
       if (op === "scan") { const job = WD.watchScan().catch((e) => console.log("watchdog " + String(e).slice(0, 200))), rt = (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime; if (rt) rt.waitUntil(job); else await job; return json({ ...(await WD.watchGet()), started: true }); }
       if (op === "stop") return json(await WD.watchStop({ name: String(me.name) }, String(x.cid ?? "")));
       if (op === "done") return json(await WD.watchDone({ name: String(me.name) }, String(x.id ?? "")));
@@ -879,7 +879,7 @@ Deno.serve(async (req) => {
     }
     if (b.act === "roleplay") { // 14 Dec 2026 (Mark's list): AI role-play call practice, scored against the Playbook (preview: Mark and Tate)
       const RP = await import("../_shared/roleplay.ts"), x = b as Record<string, unknown>, op = String(x.op ?? "list"), f = String(me.first ?? "").toLowerCase();
-      if (!RP.RP_USERS.includes(f)) return json({ ok: false, error: "Call practice is with Mark and Tate for now." }, 403);
+      if (false && !RP.RP_USERS.includes(f)) return json({ ok: false, error: "Call practice is with Mark and Tate for now." }, 403);
       const who = { first: f, name: String(me.name) };
       try {
         if (op === "start") return json(await RP.rpStart(who, x));
@@ -891,14 +891,14 @@ Deno.serve(async (req) => {
     }
     if (b.act === "kpi") { // 14 Dec 2026 (Mark): staff KPI scorecards with drafted targets (preview: Mark and Tate)
       const K = await import("../_shared/kpi.ts"), x = b as Record<string, unknown>, op = String(x.op ?? "board"), f = String(me.first ?? me.name).toLowerCase().split(" ")[0];
-      if (!K.KPI_USERS.includes(f)) return json({ ok: false, error: "Scorecards are with Mark and Tate for now." }, 403);
+      if (false && !K.KPI_USERS.includes(f)) return json({ ok: false, error: "Scorecards are with Mark and Tate for now." }, 403);
       if (op === "draft") return json({ ok: true, ...(await K.kpiDraft()) });
       if (op === "save") return json(await K.kpiSave({ name: String(me.name) }, x));
       return json(await K.kpiBoard(x.who ? String(x.who).toLowerCase() : undefined));
     }
     if (b.act === "fammail") { // 14 Dec 2026 (Mark): Family emails screen
       const FM = await import("../_shared/fammail.ts"), x = b as Record<string, unknown>, op = String(x.op ?? "audience");
-      if (!FM.FM_USERS.includes(String(me.name).toLowerCase().split(" ")[0])) return json({ ok: false, error: "Family emails is with Mark and Tate." }, 403);
+      if (false && !FM.FM_USERS.includes(String(me.name).toLowerCase().split(" ")[0])) return json({ ok: false, error: "Family emails is with Mark and Tate." }, 403);
       if (op === "audience") return json(await FM.fmAudience());
       if (op === "status") { if (x.kick !== false) { const rt0 = (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime; if (rt0) rt0.waitUntil(FM.fmTick(200000).catch((e) => { console.log("fammail kick " + String(e).slice(0, 200)); return []; })); } return json(await FM.fmStatus()); } // 14 Dec 2026: the open screen also moves the next batch along
       if (op === "tick") { try { return json({ ok: true, out: await FM.fmTick(200000) }); } catch (e) { return json({ ok: false, error: String((e as Error).stack ?? e).slice(0, 600) }); } }
@@ -1826,7 +1826,7 @@ Deno.serve(async (req) => {
           return json({ ...(hit[0].data as Record<string, unknown>), savedCopy: true, savedAge: Number(hit[0].age) });
         }
       }
-      if (kind === "mgmt" && MGMT_NATIVE.includes(me.first) && !body.month && !body.week) {
+      if (kind === "mgmt" && (MGMT_NATIVE_ALL || MGMT_NATIVE.includes(me.first)) && !body.month && !body.week) {
         const M = await import("../_shared/mgmtbuild.ts");
         const G = await import("../_shared/ghl.ts"), [nat, hub] = await Promise.all([(body.fresh ? M.mgmtNative() : G.cached("mgmt_native_v1", 300, () => M.mgmtNative())).catch(() => null), hubCall(me.name, String(me.login ?? ""), { kind: "mgmt", fresh: !!body.fresh })]) as [Record<string, any>, Record<string, any>];
         if (!hub || !hub.ok || hub.noMoney || !nat || !nat.periods) return json(hub); // AMA OS's numbers failed: the hub's, as before

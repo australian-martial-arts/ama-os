@@ -855,7 +855,7 @@
       attendance: { l: 'Live attendance', h: '#attendance', os2: 'liveatt' }, grading: { l: 'Gradings', os: 'list:grading', os2: 'grading2' }, parties: { l: 'Birthday parties', h: '#parties', os2: 'parties' }, camp: { l: 'Holiday camp', h: '#camp', os2: 'camp' }, evcal: { l: 'Events calendar', os: 'evcal', can: function () { return perm('evcal'); } }, privates: { l: 'Private lessons', h: '', os2: 'privates' }, shop: { l: 'Shop and stock', h: '#stock', os2: 'stock' },
       ihub: { l: 'Instructor Hub', h: '', os2: 'ihub' }, revcal: { l: 'My review calendar', h: '', os2: 'revcal' }, playbook: { l: 'AMA Playbook', os: 'playbook' }, clock: { l: 'Clock on (Deputy)', x: 'https://748e6a11114707.au.deputy.com' }, shifts: { l: 'Extra shifts', h: '#shifts', os2: 'shifts' }, efc: { l: 'Log into EFC', x: 'https://app.efcaquila.net' }, ghl: { l: 'Log into GHL', x: 'https://app.gohighlevel.com/' },
       pay: { l: 'Roster, leave and pay', h: '', os2: 'pay', can: function () { return perm('pay'); } }, epb: { l: 'Employment packs', h: '', os2: 'epb', can: function () { return perm('mgmt'); } }, printreq: { l: 'Print requests', h: '#printreq', os2: 'printreq' }, hubreq: { l: 'Hub change requests', h: '#hubreq', os2: 'hubreq' }, printreq: { l: 'Print requests', h: '#printreq', os2: 'printreq' }, toolkit: { l: 'AMA Toolkit', x: 'https://app.train-ama.com' }, evsite: { l: 'Events website', os: 'evsite' },
-      exec: { l: 'Executive meeting', os: 'exec', can: function () { return /^(mark|tate|sarah|hakan|ridvan|busra|laurie|phu)\b/i.test(String((ME && ME.name) || '')); } }, fammail: { l: 'Family emails', os: 'fammail', can: function () { return /^(mark|tate)\b/i.test(String((ME && ME.name) || '')); } }, holdsd: { l: 'Holds dashboard', os: 'holdsd', can: function () { return /^(mark|tate|sarah)\b/i.test(String((ME && ME.name) || '')); } }, /* 17 Dec 2026 (Tate): who does the holds; Sarah, Mark and Tate */ kpi: { l: 'Staff scorecards', os: 'kpi', can: function () { return /^(mark|tate)\b/i.test(String((ME && ME.name) || '')); } }, /* 14 Dec 2026: KPI scorecards, Mark and Tate first */ ytd: { l: 'Year to date', os: 'ytd', can: function () { return /^(mark|tate)\b/i.test(String((ME && ME.name) || '')); } }, /* 12 Dec 2026: AMA OS's own executive meeting (Start meeting, Summary AI notes) and year to date; Mark and Tate first */ mgmtd: { l: 'Management dashboard', os: 'mgmt', can: function () { return isMgmt() || perm('reports'); } }, efcchk: { l: 'EFC checks', h: '', os2: 'efcchk', can: function () { return isMgmt() || perm('reports'); } }, staffm: { l: 'Staff', os: 'list:staff', fn: 'AMA_STAFFM_OPEN', can: isMgmt }, students: { l: 'Students (EFC)', os: 'list:students' }, skillq: { l: 'Training and sign-off', h: '', os2: 'skillq', can: isMgmt }, sales: { l: 'Sales', h: '#sales', os2: 'sec:sales', can: isMgmt },
+      exec: { l: 'Executive meeting', os: 'exec', can: function () { return /^(mark|tate|sarah|hakan|ridvan|busra|laurie|phu)\b/i.test(String((ME && ME.name) || '')); } }, fammail: { l: 'Family emails', os: 'fammail', can: function () { return true /* 18 Dec 2026: Mark OK'd for everyone (via Tate) */; } }, holdsd: { l: 'Holds dashboard', os: 'holdsd', can: function () { return /^(mark|tate|sarah)\b/i.test(String((ME && ME.name) || '')); } }, /* 17 Dec 2026 (Tate): who does the holds; Sarah, Mark and Tate */ kpi: { l: 'Staff scorecards', os: 'kpi', can: function () { return true /* 18 Dec 2026: Mark OK'd for everyone (via Tate) */; } }, /* 14 Dec 2026: KPI scorecards, Mark and Tate first */ ytd: { l: 'Year to date', os: 'ytd', can: function () { return true /* 18 Dec 2026: Mark OK'd for everyone (via Tate) */; } }, /* 12 Dec 2026: AMA OS's own executive meeting (Start meeting, Summary AI notes) and year to date; Mark and Tate first */ mgmtd: { l: 'Management dashboard', os: 'mgmt', can: function () { return isMgmt() || perm('reports'); } }, efcchk: { l: 'EFC checks', h: '', os2: 'efcchk', can: function () { return isMgmt() || perm('reports'); } }, staffm: { l: 'Staff', os: 'list:staff', fn: 'AMA_STAFFM_OPEN', can: isMgmt }, students: { l: 'Students (EFC)', os: 'list:students' }, skillq: { l: 'Training and sign-off', h: '', os2: 'skillq', can: isMgmt }, sales: { l: 'Sales', h: '#sales', os2: 'sec:sales', can: isMgmt },
       marketing: { l: 'Marketing', h: '#marketing', os2: 'sec:marketing', can: isMgmt }, mediaopt: { l: 'Media opt-outs', os: 'list:mediaopt', can: isMgmt }, retention: { l: 'Retention', h: '#retention', os2: 'sec:retention', can: isMgmt }, failpay: { l: 'Failed payments', h: '', os2: 'failpay', can: function () { return perm('pay'); } },
       promos: { l: 'Promotions', os: 'promos' }, // 15 Dec 2026 (Tate): its own page (promos.js), not the hub's pop-up ldg: { l: 'Little Dragons gradings', fn: 'AMA_LDG_OPEN' }, prep: { l: 'Prep sessions', fn: 'AMA_PREP_OPEN' }, prepday: { l: 'Prep check-in', fn: 'AMA_PREPDAY_OPEN' },
       staffcfg: { l: 'Staff settings', fn: 'AMA_STAFFCFG_OPEN', can: isMgmt }, partners: { l: 'Partners', fn: 'AMA_PARTNERS_OPEN', can: isMgmt }, pno: { l: 'Parents\' Night Out', fn: 'AMA_PNO_OPEN', can: isMgmt }, cgd: { l: 'Christmas grading day', fn: 'AMA_CGD_OPEN', can: isMgmt },
@@ -1379,8 +1379,8 @@
     var PUSH_PREVIEW = ['mark', 'tate'];
     /* 9 Dec 2026 (Mark): staff messages go by AMA OS alert. Anyone without alerts on THIS device sees a bar asking them to turn them on.
        Preview first: PUSH_PREVIEW only. Opening it to all staff = PUSH_ALL true. */
-    var MOTION_ALL = false; // 12 Dec 2026 (Tate): motion.js (press feedback, counting numbers, ticks, shakes, confetti). Mark and Tate first; true = every staff member
-    var EMAIL_ALL = false; // 10 Dec 2026: Email (info@) for front desk and management once Mark has seen it; Mark and Tate only until then
+    var MOTION_ALL = true; // 12 Dec 2026 (Tate): motion.js (press feedback, counting numbers, ticks, shakes, confetti). Mark and Tate first; true = every staff member
+    var EMAIL_ALL = true; // 10 Dec 2026: Email (info@) for front desk and management once Mark has seen it; Mark and Tate only until then
     var PUSH_ALL = true; // 10 Dec 2026 (Mark): open to all staff; no message is sent asking staff to use AMA OS until the build is finished
     /* 10 Dec 2026 (Tate: "prompt AMA OS to install as a PWA on iPhone and computer like the app"): after signing in, a pop-up asking to
        add AMA OS. Chrome and Edge (Android, Windows, Mac): a real Install button. iPhone/iPad Safari can't be prompted by a website, so it
@@ -3718,7 +3718,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
               (x.words ? '<p class="note" style="margin:6px 0">' + esc(x.words) + '</p>' : '') + (x.complaintOutcome ? hcRow('Complaint outcome: ', esc(x.complaintOutcome)) : '') +
               '<div class="bkf" style="margin-top:6px">' + (x.complaint && !x.complaintOutcome ? '<label>Complaint: what happened, and how it was resolved</label><input class="cxnote">' : '') + (sg2 ? '<label>Date their email came in</label><input type="date" class="cxdate" value="' + today + '">' : '') + (x.noticeEnds && !sg2 && canPay ? '<label>New last payment date (only if changing it)</label><input type="date" class="cxdate">' : '') + '<label>Saved by</label><select class="cxby"><option value="">Me</option>' + ['Busra', 'Sarah', 'Mark', 'Hakan', 'Bianca', 'Mady', 'Tate', 'Dilek', 'Phu', 'Gericho', 'Lincoln'].map(function (n) { return '<option>' + n + '</option>'; }).join('') + '</select></div>' +
               '<div class="chips" style="margin-top:8px">' + (x.complaint && !x.complaintOutcome ? '<button type="button" class="chip cxa" data-a="complaint">Save complaint outcome</button>' : '') + (sg2 ? '<button type="button" class="btn cxa" data-a="email" style="width:auto;padding:8px 14px">Email received</button>' : '') + (x.noticeEnds && !sg2 && canPay ? '<button type="button" class="chip cxa" data-a="lastpay">Change last payment</button>' : '') +
-              (act ? '<button type="button" class="btn cxa" data-a="efc" style="width:auto;padding:8px 14px">Done in EFC</button>' : '') + (!x.signedAt && x.email ? '<button type="button" class="chip cxa" data-a="resend">Resend signing link</button>' : '') + (CXEDIT_PREVIEW.indexOf(ME.first) > -1 ? '<button type="button" class="chip cxed">Edit details</button>' : '') + '<button type="button" class="chip cxa" data-a="withdrawn">Changed their mind</button><button type="button" class="chip cxa" data-a="saved">Saved: they\'re staying</button></div><p class="tmsg note"></p></div>'; }); });
+              (act ? '<button type="button" class="btn cxa" data-a="efc" style="width:auto;padding:8px 14px">Done in EFC</button>' : '') + (!x.signedAt && x.email ? '<button type="button" class="chip cxa" data-a="resend">Resend signing link</button>' : '') + (CXEDIT_ALL || CXEDIT_PREVIEW.indexOf(ME.first) > -1 ? '<button type="button" class="chip cxed">Edit details</button>' : '') + '<button type="button" class="chip cxa" data-a="withdrawn">Changed their mind</button><button type="button" class="chip cxa" data-a="saved">Saved: they\'re staying</button></div><p class="tmsg note"></p></div>'; }); });
       }
       el.innerHTML = h; if ($('cxfOpen')) $('cxfOpen').onclick = function () { cxForm(); }; if (!sent) lsBind(el, CXV, drawCx);
       Array.prototype.forEach.call(el.querySelectorAll('[data-cxt]'), function (b) { b.onclick = function () { CXV.tab = b.dataset.cxt; drawCx(); loadCx(); }; });
@@ -3730,7 +3730,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
     }
     /* 18 Dec 2026 (Tate: "edit cancel requests ... like edit who is included too"): fix a cancellation's details. Every change is noted on the request.
        The signing page reads the request live, so they sign the new details; the email they already got lists the old ones, so a resend is offered. */
-    var CXEDIT_PREVIEW = ['mark', 'tate'];
+    var CXEDIT_ALL = true, CXEDIT_PREVIEW = ['mark', 'tate']; // 18 Dec 2026: everyone (Mark's OK, via Tate)
     function cxEdit(card, x, done) {
       var bx = card.querySelector('.cxedf'); if (bx) { bx.remove(); return; } bx = document.createElement('div'); bx.className = 'cxedf bkf'; bx.style.cssText = 'margin-top:10px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--panel-2)';
       var sts = String(x.students || '').split(/\s*(?:,|&|\n|\band\b)\s*/i).map(function (t) { return t.trim(); }).filter(Boolean);
@@ -4819,7 +4819,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
               '<b>' + esc(it.who || '') + '</b>' + (it.why ? '<p style="margin:4px 0">' + esc(it.why) + '</p>' : '') + '<p class="tsum" style="margin:4px 0 8px">' + esc(it.due || '') + '</p>' +
               '<div class="chips"><button type="button" class="btn dgo" style="width:auto;padding:9px 16px">' + esc(it.approval ? 'Decide' : it.verb || 'Open') + '</button><button type="button" class="chip dtick">' + (it.partyId ? 'Contacted' : 'Done for today') + '</button></div></div>'; });
         });
-        el.innerHTML = h; dayEmail(el); dayCoach(el, groups, all, false); if (window.AMA_DAYCHK) window.AMA_DAYCHK(el); // 14 Dec 2026: opening and wrap-up checklists if (window.AMA_WATCH) window.AMA_WATCH(el); // 15 Dec 2026: the watchdog
+        el.innerHTML = h; dayEmail(el); dayCoach(el, groups, all, false); if (window.AMA_DAYCHK) window.AMA_DAYCHK(el); /* 14 Dec 2026: opening and wrap-up checklists */ if (window.AMA_WATCH) window.AMA_WATCH(el); // 15 Dec 2026: the watchdog (18 Dec: was stuck inside the comment)
         if ($('dayAp')) $('dayAp').onclick = function () { go('approvals'); };
         $('dayRf').onclick = function () { loadDay(true); };
         Array.prototype.forEach.call(el.querySelectorAll('.dayit'), function (c) {
@@ -5300,7 +5300,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
     /* 17 Dec 2026 (Tate): design tidy-up. Small things that make every screen feel the same: one focus ring for keyboard
        users, thumb-sized buttons on touch screens, numbers that line up, calmer motion for people who ask for it, the same
        corners and spacing on cards and buttons. Mark and Tate first (preview, body.tidy), then everyone. */
-    var TIDY_ALL = false, TIDY_PREVIEW = ['mark', 'tate'];
+    var TIDY_ALL = true, TIDY_PREVIEW = ['mark', 'tate'];
     function tidyOn() { if (!(TIDY_ALL || TIDY_PREVIEW.indexOf(ME.first) > -1) || $('tidyCss')) return; document.body.classList.add('tidy');
       var st = document.createElement('style'); st.id = 'tidyCss'; st.textContent =
         'body.tidy :focus-visible{outline:2px solid var(--green,#1B7A3D);outline-offset:2px}body.tidy :focus:not(:focus-visible){outline:none}' +
@@ -5315,7 +5315,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
     window.AMAOS_TIDY = tidyOn; setTimeout(tidyOn, 1500);
     /* 17 Dec 2026 (Tate): one bell for what needs you. Approvals, problem calls, missed calls, Team messages and the
        counts from the menu (holds, cancels, trials, email…) in one list. Mark and Tate first (preview), then everyone. */
-    var BELL_ALL = false, BELL_PREVIEW = ['mark', 'tate'], BELL = { appr: null, calls: null, team: null, at: 0 };
+    var BELL_ALL = true, BELL_PREVIEW = ['mark', 'tate'], BELL = { appr: null, calls: null, team: null, at: 0 };
     function bellOn() { return BELL_ALL || BELL_PREVIEW.indexOf(ME.first) > -1; }
     function bellCss() { if ($('bellCss')) return; var st = document.createElement('style'); st.id = 'bellCss'; st.textContent =
       '.bl-w{position:relative;display:inline-block}.bl-b{position:relative;font-size:16px;line-height:1}.bl-b em{position:absolute;top:-5px;right:-6px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#d93025;color:#fff;font:700 11px/18px system-ui,sans-serif;font-style:normal;text-align:center}' +
@@ -5613,7 +5613,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
       if (k === 'g' && !e.shiftKey) { KEYS.g = Date.now(); e.stopImmediatePropagation(); } }, true);
     /* 17 Dec 2026 (Tate): on a phone, a bar at the bottom with the four things used most (My Day, Texts, Search, Family)
        and the menu, big enough for a thumb. Mark and Tate first (preview), then everyone. */
-    var PBAR_ALL = false, PBAR_PREVIEW = ['mark', 'tate'];
+    var PBAR_ALL = true, PBAR_PREVIEW = ['mark', 'tate'];
     var PBAR = [['myday', 'My Day', '<path d="M4 6h16M4 12h10M4 18h7"/><circle cx="18" cy="16" r="3"/>'], ['texts', 'Texts', '<path d="M4 5h16v11H9l-5 4z"/>'],
       ['_search', 'Search', '<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>'], ['family', 'Family', '<circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.4"/><path d="M3 19c.8-3 3-4.5 6-4.5s5.2 1.5 6 4.5M15 14.6c2.6-.2 4.6 1.2 5.4 3.9"/>'],
       ['_menu', 'Menu', '<path d="M4 7h16M4 12h16M4 17h16"/>']];
@@ -5719,7 +5719,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
     /* 11 Dec 2026 (Tate): the family page, redone. A clear header (who, school, status, how to reach them), the quick facts, the actions
        (hold, cancel, change) in one place, then tabs: Overview, History, Messages, Attendance, Documents. Every hub add-on keeps working:
        their boxes are moved into the tabs, not redrawn. Preview first (Mark's rule): FAMV2_PREVIEW only; for all staff set FAMV2_ALL true. */
-    var FAMV2_ALL = false, FAMV2_PREVIEW = ['mark', 'tate', 'sarah']; // 16 Dec 2026: Sarah too (Tate)
+    var FAMV2_ALL = true, FAMV2_PREVIEW = ['mark', 'tate', 'sarah']; // 16 Dec 2026: Sarah too (Tate)
     function fvPay(d) { var x = new Date(String(d).slice(0, 10) + 'T12:00:00'); return isNaN(x) ? String(d) : x.toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short' }); } // 16 Dec 2026: next EFC payment
     function famV2On() { return !!(ME && (FAMV2_ALL || FAMV2_PREVIEW.indexOf(ME.first) >= 0)); }
     var FV_MON = { Jan: 0, Feb: 1, Mar: 2, Apr: 3, May: 4, Jun: 5, Jul: 6, Aug: 7, Sep: 8, Oct: 9, Nov: 10, Dec: 11 };
@@ -6128,18 +6128,18 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
     whoAmI();
   })();
   </script>
-  <script src="bjjpages.js?v=20261215c" defer></script><script src="scripts.js?v=20261214c" defer></script><script src="curriculum.js?v=20261215-bbc" defer></script>
+  <script src="bjjpages.js?v=20261215c" defer></script><script src="scripts.js?v=20261218a" defer></script><script src="curriculum.js?v=20261215-bbc" defer></script>
   <script src="onb-scenes.js" defer></script>
   <script src="review.js" defer></script>
   <script src="smsfeat.js" defer></script>
-  <script src="email.js?v=20261217e" defer></script>
+  <script src="email.js?v=20261218a" defer></script>
   <script src="texts.js?v=20261218a" defer></script>
   <script src="team.js?v=20261217a" defer></script>
   <script src="incidents.js?v=20261216c" defer></script>
   <script src="motion.js?v=20261212" defer></script><!-- 12 Dec 2026 (Tate): motion (Mark and Tate first: MOTION_ALL) -->
   <script src="emailtpl.js" defer></script>
-  <script src="onboarding.js?v=20261214c" defer></script><script src="roleplay.js?v=20261214b" defer></script><script src="daytools.js?v=20261215a" defer></script><script src="mhnews.js?v=20261215a" defer></script><script src="watch.js?v=20261215d" defer></script><!-- 9 Dec 2026 (Mark): Staff Onboarding --><!-- 9 Dec 2026 (Mark): instructor courses -->
+  <script src="onboarding.js?v=20261218a" defer></script><script src="roleplay.js?v=20261214b" defer></script><script src="daytools.js?v=20261215a" defer></script><script src="mhnews.js?v=20261215a" defer></script><script src="watch.js?v=20261218a" defer></script><!-- 9 Dec 2026 (Mark): Staff Onboarding --><!-- 9 Dec 2026 (Mark): instructor courses -->
   <script src="hubscreens.js" defer></script>
-  <script src="mgmt.js" defer></script><script src="exec.js" defer></script><script src="fammail.js" defer></script><script src="kpi.js?v=20261214a" defer></script><script src="holdstats.js?v=20261217a" defer></script><script src="meeting.js" defer></script><script src="room.js" defer></script><script src="stucard.js" defer></script><script src="refrw.js" defer></script><!-- 12 Dec 2026: referral gift card thank-yous --><!-- 12 Dec 2026: tap a student for their record --><!-- 12 Dec 2026: executive meeting and Start meeting --><!-- 12 Dec 2026: AMA OS's own management dashboard --><!-- 7 Dec 2026: the hub screens AMA OS hasn't rebuilt yet (generated by scripts/hubscreens.py) -->
+  <script src="mgmt.js" defer></script><script src="exec.js" defer></script><script src="fammail.js" defer></script><script src="kpi.js?v=20261214a" defer></script><script src="holdstats.js?v=20261217a" defer></script><script src="meeting.js" defer></script><script src="room.js" defer></script><script src="stucard.js" defer></script><script src="refrw.js?v=20261218a" defer></script><!-- 12 Dec 2026: referral gift card thank-yous --><!-- 12 Dec 2026: tap a student for their record --><!-- 12 Dec 2026: executive meeting and Start meeting --><!-- 12 Dec 2026: AMA OS's own management dashboard --><!-- 7 Dec 2026: the hub screens AMA OS hasn't rebuilt yet (generated by scripts/hubscreens.py) -->
 </body>
 </html>
