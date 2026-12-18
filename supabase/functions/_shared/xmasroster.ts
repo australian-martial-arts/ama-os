@@ -202,7 +202,7 @@ export async function xrView() {
       note: onLeave[d]?.has(p.id) ? "On approved leave" : working.has(p.id) ? working.get(p.id)!.join(", ") : ua.has(p.id) ? "Unavailable " + ua.get(p.id) : askLeave[d]?.has(p.id) ? "Has asked for leave (not approved yet)" : "" }));
     return { date: d, label: lab(d), schools, closed: !schools.length, avail };
   });
-  return { ok: true, from: FROM, to: TO, open: XR_OPEN, days: out, roles: ROLES, availRead: UA !== null, uaTypes: (UA ?? []).reduce((o: Record<string, number>, x) => { const k = String(x.Type ?? "?"); o[k] = (o[k] || 0) + 1; return o; }, {}),
+  return { ok: true, from: FROM, to: TO, open: XR_OPEN, days: out, roles: ROLES, availRead: UA !== null, uaSample: Object.fromEntries([...new Set((UA ?? []).map((x) => String(x.Type)))].map((t) => [t, (UA ?? []).filter((x) => String(x.Type) === t).slice(0, 3).map((x) => ({ keys: Object.keys(x).join(","), st: new Date(n(x.StartTime) * 1000).toISOString().slice(0, 16), hrs: Math.round((n(x.EndTime) - n(x.StartTime)) / 360) / 10, sched: x.Schedule ? JSON.stringify(x.Schedule).slice(0, 160) : "", rec: s(x.Recurring ?? x.IsRecurring ?? ""), creator: n(x.Creator) === n(x.Employee) ? "self" : "other" }))])), uaTypes: (UA ?? []).reduce((o: Record<string, number>, x) => { const k = String(x.Type ?? "?"); o[k] = (o[k] || 0) + 1; return o; }, {}),
     people: m.people.map((p) => ({ id: p.id, name: p.name })), units: m.units.map((u) => ({ id: u.id, school: u.school, name: u.name, role: roleOf(u.name) })),
     leave: Object.fromEntries(Object.entries(onLeave).map(([d, v]) => [d, [...v]])), at: new Date().toISOString() };
 }

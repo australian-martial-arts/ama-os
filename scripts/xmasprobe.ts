@@ -1,9 +1,9 @@
-// 18 Dec 2026: read-only probe for the Christmas roster view. Counts and labels only.
+// 18 Dec 2026: read-only. Replacements on/off and its message (staff-facing text, no names), counts of staff types.
 import { sql } from "../supabase/functions/_shared/amaos.ts";
-const r1 = await sql`select coalesce(role,'') as role, coalesce(hub_role,'') as hub_role, count(*)::int as n from ama_os.staff where coalesce(active,true) group by 1,2 order by 3 desc`;
-console.log("ROLES " + JSON.stringify(r1));
-const r2 = await sql`select rules->>'clockApp' as a from ama_os.checkin_settings where school = '*'`.catch(() => []);
-console.log("CLOCKAPP " + JSON.stringify(r2));
-const cols = await sql`select column_name from information_schema.columns where table_schema='ama_os' and table_name='staff'`;
-console.log("STAFFCOLS " + cols.map((c) => c.column_name).join(","));
+const r = await sql`select value, set_by, set_at from ama_os.settings where key = 'replacements'`;
+console.log("REPLCFG " + JSON.stringify(r[0] ?? null));
+const t = await sql`select unnest(types) as t, count(*)::int as n from ama_os.staff_types group by 1`;
+console.log("TYPES " + JSON.stringify(t));
+const l = await sql`select count(*)::int as n, max(at) as last from ama_os.replacements`.catch(() => sql`select count(*)::int as n from ama_os.replacements`);
+console.log("OFFERS " + JSON.stringify(l));
 Deno.exit(0);
