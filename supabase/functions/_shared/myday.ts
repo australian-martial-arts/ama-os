@@ -97,7 +97,7 @@ const kids = (a: unknown) => typeof a === "string" ? a.trim() : ((a as unknown[]
 function cards(k: string, items: Row[]) {
   return items.slice(0, 80).map((x) => {
     switch (k) {
-      case "callback": return { n: s(x.name), s: s(x.school), p: e164(x.mobile), d: (({ cancel: "Wants to cancel", hold: "Wants to pause (hold)", trial: "About a trial", billing: "Billing question", class: "About classes" } as Record<string, string>)[s(x.topic)] || "Asked for a call back") + (x.students ? " for " + s(x.students) : "") + (x.details ? ": " + s(x.details).slice(0, 160) : "") + " · " + s(x.when), f: s(x.name) };
+      case "callback": return { ...(x.source === "Missed call AI" ? { r: 0.5 } : {}), n: s(x.name), s: s(x.school), p: e164(x.mobile), d: (x.source === "Missed call AI" ? "URGENT, we missed their call. " : "") + (({ cancel: "Wants to cancel", hold: "Wants to pause (hold)", trial: "About a trial", billing: "Billing question", class: "About classes" } as Record<string, string>)[s(x.topic)] || "Asked for a call back") + (x.students ? " for " + s(x.students) : "") + (x.details ? ": " + s(x.details).slice(0, x.source === "Missed call AI" ? 600 : 160) : "") + " · " + s(x.when), f: s(x.name) };
       case "confirm": return { n: s(x.who), s: s(x.loc), d: "Trial " + s(x.day) + " " + s(x.time) + " · " + s(x.cls), f: s(x.who), t: { id: x.id, cid: x.cid, who: x.who, cls: x.cls, loc: x.loc, when: s(x.day) + " " + s(x.time) } };
       case "call24": return { n: s(x.who), s: s(x.loc), d: "Trial " + s(x.when) + " · " + s(x.cls) + (x.tried ? " · " + s(x.tried) : ""), f: s(x.who), t: x };
       case "reply": return { n: s(x.name), p: ph(x.phone), d: "Enquired " + s(x.at) + (x.channel ? " · " + s(x.channel) : "") + " · waiting " + s(x.waited), f: s(x.name), w: parseFloat(s(x.waited)) || 0 };
@@ -123,11 +123,11 @@ export async function callbacksOpen() {
       select b2.id, case when exists (select 1 from ama_os.calls c join ama_os.sms_threads t on t.id = c.conv_id where right(regexp_replace(t.phone, '\\D', '', 'g'), 9) = right(regexp_replace(b2.mobile, '\\D', '', 'g'), 9)
         and c.dir = 'out' and c.at > b2.at and c.status = 'completed' and c.duration >= 20) then 'called back'
       when exists (select 1 from ama_os.calls c join ama_os.sms_threads t on t.id = c.conv_id where right(regexp_replace(t.phone, '\\D', '', 'g'), 9) = right(regexp_replace(b2.mobile, '\\D', '', 'g'), 9)
-        and c.dir = 'in' and c.at > b2.at + interval '2 minutes' and c.status = 'completed' and c.duration >= 20) then 'they called again and were answered'
+        and c.dir = 'in' and coalesce(c.user_id, '') <> '' and c.at > b2.at + interval '2 minutes' and c.status = 'completed' and c.duration >= 20) then 'they called again and were answered'
       when exists (select 1 from ama_os.sms_messages m join ama_os.sms_threads t on t.id = m.conv_id where right(regexp_replace(t.phone, '\\D', '', 'g'), 9) = right(regexp_replace(b2.mobile, '\\D', '', 'g'), 9)
         and m.dir = 'out' and not m.auto and m.at > b2.at) then 'texted' end as how
       from ama_os.callbacks b2 where b2.status = 'open') x where b.id = x.id and x.how is not null`;
-  const r = await sql`select id, at, name, mobile, school, topic, students, details from ama_os.callbacks where status = 'open' and at > now() - interval '14 days' order by (topic = 'urgent') desc nulls last, at`;
+  const r = await sql`select id, at, name, mobile, school, topic, students, details, source from ama_os.callbacks where status = 'open' and at > now() - interval '14 days' and (live_until is null or live_until < now()) order by (source = 'Missed call AI' or topic = 'urgent') desc nulls last, at`;
   const when = (d: Date) => AU({ timeZone: "Australia/Sydney", weekday: "short", hour: "numeric", minute: "2-digit", hour12: true }).format(d).replace(",", "");
   return r.map((x) => ({ ...x, when: "asked " + when(new Date(x.at as string)) })) as Row[];
 }

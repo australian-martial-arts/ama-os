@@ -195,3 +195,12 @@ and offer facts there. Put anything new she must know in `say`.
 **Camp page speed (17 Dec):** the hub's `campinfo` takes about 8 seconds, so the page draws the calendar from dates built into it (`FIRST`) and the hub's
 answer replaces them. If the camp dates, closed days or themes change in the hub, change `FIRST` in `site/camp/summer-2027.html` and `.js` too.
 She also mentions the 5-day price once (any five days for one child, $70 a day).
+
+## When nobody picks up: "AMA Missed Call" (18 Dec 2026, Tate)
+GHL agent `6b2462de1e4d2faa8e5e787e`, a copy of AMA Reception with a "THIS IS A MISSED CALL" section. Deploy as **Use as backup** on the number, so it only
+answers when nobody does. Its "Request callback" and "Book trial" URLs end in `&via=missed` (`_shared/voicemissedcall.ts`):
+- topic `first note`: saved as soon as she knows why they rang, hidden for 4 minutes while they talk. If they hang up, it shows.
+- topic `solved`, a trial booked, a link texted or an absence: the card comes off.
+- anything else: stays urgent, top of My Day (everyone) and "Urgent: call back now" on Home (Mark and Tate first, `CN_PREVIEW`).
+A card clears when staff call back and speak for 20 seconds, text them, or press Called back. A call answered by the AI doesn't count as called back.
+Script changes to AMA Reception (prices, camp, rules) must be made in this agent too.

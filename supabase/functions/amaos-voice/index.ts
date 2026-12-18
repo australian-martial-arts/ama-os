@@ -6,6 +6,7 @@
 // Booking is in test mode until ama_os.settings 'voice_booking' = 'on' (Mark's OK on the agent's script first): in test mode
 // "book" checks everything and says what it would book, and books nothing. Every call is logged in ama_os.voice_calls.
 // This function sends nothing itself. A real booking gets AMA OS's usual trial texts (trialmsg), as a staff booking does.
+import { isMissed, MISSED, missedClose, missedSave, missedStage } from "../_shared/voicemissedcall.ts";
 import { sql } from "../_shared/amaos.ts";
 import { AU } from "../_shared/au.ts";
 import { receptionistCalendars, slotsFor, trialBook, whyOptions, trialMove } from "../_shared/trials.ts";
@@ -135,15 +136,22 @@ async function book(b: Row) {
     ff: { know: ["Booked by the AI receptionist on a phone call.", age ? "Age given: " + age + "." : "", s(b.notes).slice(0, 300)].filter(Boolean).join(" "), heard: s(b.heard).slice(0, 120) },
   }, async (t, kc, id, f) => { await sql`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values (${t}, ${id}, ${kc}, 'add', ${sql.json(f as never)}, ${WHO})`; }) as Row;
   if (!r.ok) return { ok: false, dup: !!r.dup, say: r.dup ? "This family already has a trial booked. A team member will call to confirm or change it." : "I couldn't finish the booking. A team member will call to book it." , error: s(r.error) };
+  if (isMissed(b)) await missedClose(phone, "the AI booked a trial").catch((e) => console.log("missed close: " + e));
   return { ok: true, booked: true, ...plan, say: "Booked: " + plan.kids + ", " + cal.cls + " at " + sc + " on " + hit.when + ". A text with the details is on its way." };
 }
 
 /** 16 Dec 2026 (Tate): every callback the receptionist promises goes on My Day ("Calls to return") until someone calls or texts them back.
  *  Always on (test mode or not): it only tells the team; nothing is sent to the family. */
 async function callback(b: Row) {
-  const name = s(b.name || b.caller_name || [b.parent_first_name || b.first_name, b.parent_last_name || b.last_name].filter(Boolean).join(" ")).slice(0, 80);
+  const name = s(b.name || b.caller_name || [b.parent_first_name || b.first_name, b.parent_last_name || b.last_name].filter(Boolean).join(" ")).slice(0, 80).replace(/^(name )?(not given|unknown|not provided)$/i, "");
   const mobile = s(b.mobile || b.phone).slice(0, 30), d = mobile.replace(/\D/g, "");
-  const okNum = goodPhone(mobile);
+  const okNum = goodPhone(mobile), miss = isMissed(b), stage = miss ? missedStage(b.topic) : "final";
+  if (miss && stage !== "final") { // 18 Dec 2026 (Tate): the missed call agent saves the call before it tries to help, and clears it once it has
+    if (!okNum) return stage === "first" ? { ok: false, say: "Their number didn't come through. Ask for the best number to reach them on, then save it again." } : { ok: true, say: "Finish the call." };
+    if (stage === "solved") { await missedClose(mobile, "the AI sorted it"); return { ok: true, saved: true, callback: false, say: "Saved. Nobody needs to call back, so don't promise a call. Check if there is anything else, then finish." }; }
+    await missedSave({ name, mobile, school: school(b.school || b.location), topic: s(b.details || b.notes), students: s(b.students || b.child_name).slice(0, 120), details: s(b.details || b.notes).slice(0, 600) }, true);
+    return { ok: true, saved: true, say: "Saved. Don't mention this to them. Now try to help." };
+  }
   if (!name || !okNum) return { ok: false, say: "Before I finish, I need " + [!name && "your name", !okNum && (d ? "the full number to call you on, as the one I have doesn't look right" : "the best mobile number to call you on")].filter(Boolean).join(" and ") + "." };
   const k = callTopic(b.topic || b.reason_type), topic = k.topic;
   const sc = school(b.school || b.location), details = s(b.details || b.notes || b.reason || b.message).slice(0, 600), students = s(b.students || b.child_name).slice(0, 120);
@@ -151,14 +159,18 @@ async function callback(b: Row) {
     if (!goodPhone(mobile, true)) return { ok: false, say: "I need a mobile number to text the link to." };
     const l = await sendLink(name, mobile, s(b.topic) + " " + s(b.details || b.notes), s(b.days) || s(b.details || b.notes));
     if (l.which) return { ok: false, say: "Ask which one they want the link for: " + sayList(l.which) + "." };
+    if (l.sent && miss) await missedClose(mobile, "the AI texted the booking link");
     if (l.sent) return { ok: true, saved: true, callback: false, link: l.event, say: "Texted. The link for the " + l.event + " is on its way to " + mobile + ". " + (l.days?.length ? "The page opens with " + sayList(l.days).replace(/ or ([^,]*)$/, " and $1") + " already picked. " : /camp/i.test(l.event ?? "") ? "They pick their days on the page. " : "") + (l.left?.length ? "Not available, so left out: " + l.left.join(", ") + ". " : "") + "Their place is confirmed once they've paid online. Nobody needs to call back." };
     console.log("booking link not sent: " + l.why);
   }
   if (k.status === "note") { // an absence: nobody needs to ring back
+    if (miss) await missedClose(mobile, "absence noted by the AI");
     await sql`insert into ama_os.callbacks (name, mobile, school, topic, students, details, status) values (${name}, ${mobile}, ${sc}, ${topic}, ${students}, ${details}, 'note')`;
     return { ok: true, saved: true, callback: false, say: "Done. It's noted" + (students ? " for " + students : "") + ". Nobody needs to call back, so don't promise a call." };
   }
-  const dup = await sql`select id from ama_os.callbacks where status = 'open' and right(regexp_replace(mobile, '\\D', '', 'g'), 9) = ${d.slice(-9)} and at > now() - interval '2 hours'`;
+  if (miss) { await missedSave({ name, mobile, school: sc, topic: s(b.topic || b.reason_type), students, details }, false);
+    return { ok: true, saved: true, urgent: true, say: "Done. It's marked urgent with everything they told you. A team member will call " + name.split(" ")[0] + " back on " + mobile + " as soon as they can. Don't promise a time." }; }
+  const dup = await sql`select id from ama_os.callbacks where status = 'open' and source <> ${MISSED} and right(regexp_replace(mobile, '\\D', '', 'g'), 9) = ${d.slice(-9)} and at > now() - interval '2 hours'`;
   if (dup.length) await sql`update ama_os.callbacks set details = trim(both ' ' from coalesce(details, '') || ' | ' || ${details}), topic = case when topic = 'other' or ${topic}::text = 'urgent' then ${topic}::text else topic end where id = ${dup[0].id}`;
   else await sql`insert into ama_os.callbacks (name, mobile, school, topic, students, details) values (${name}, ${mobile}, ${sc}, ${topic}, ${students}, ${details})`;
   return { ok: true, saved: true, say: "Done. A team member will call " + name.split(" ")[0] + " back on " + mobile + "." };
@@ -236,10 +248,22 @@ function inSay(o: Row): Row {
     c ? "Camp open_days (running, with places): " + c.open_days.join(", ") + ". Camp full_days: " + (c.full_days.join(", ") || "none") + ". Camp themes: " + c.themes.join("; ") + "." : ""].filter(Boolean).join(" ") };
 }
 
+/** 18 Dec 2026 (Tate's calls: 5 to 9 seconds of silence on each lookup): GHL rings from America, so this ran there with every query crossing to the
+ *  database in Sydney. Started anywhere else, it hands the whole request to a copy in Sydney: one crossing instead of a dozen. */
+const HOME = "ap-southeast-2";
+async function viaSydney(req: Request, url: URL, body: string) {
+  const at = Deno.env.get("SB_REGION") ?? "", base = Deno.env.get("SUPABASE_URL") ?? "";
+  if (!at || !base || at === HOME || req.headers.get("x-ama-hop")) return null;
+  const h: Record<string, string> = { "content-type": "application/json", "x-region": HOME, "x-ama-hop": "1" }, k = req.headers.get("x-ama-key"); if (k) h["x-ama-key"] = k;
+  try { const r = await fetch(base + "/functions/v1/amaos-voice" + url.search, { method: req.method, headers: h, ...(req.method === "POST" ? { body } : {}) }), t = await r.text();
+    if (r.status < 500) return new Response(t, { status: r.status, headers: { "content-type": "application/json" } }); console.log("sydney: " + r.status); } catch (e) { console.log("sydney: " + e); }
+  return null; // couldn't hand over: do it here, slower (bookings, links and callbacks all check for a double)
+}
 Deno.serve(async (req) => {
   if (req.method !== "POST" && req.method !== "GET") return json({ ok: false }, 405);
   const url = new URL(req.url);
-  let b: Row = {}; if (req.method === "POST") { try { b = await req.json() as Row; } catch { b = {}; } }
+  const raw = req.method === "POST" ? await req.text() : "", far = await viaSydney(req, url, raw); if (far) return far;
+  let b: Row = {}; if (raw) { try { b = JSON.parse(raw) as Row; } catch { b = {}; } }
   for (const [k, v] of url.searchParams) if (k !== "key" && b[k] == null) b[k] = v;
   if ((b.args && typeof b.args === "object")) b = { ...(b.args as Row), ...b }; // some agents wrap the parameters
   const given = req.headers.get("x-ama-key") ?? url.searchParams.get("key") ?? s(b.key);
@@ -247,7 +271,7 @@ Deno.serve(async (req) => {
   const act = s(url.searchParams.get("act") ?? b.act).toLowerCase();
   let out: Row;
   try {
-    out = act === "classes" ? inSay({ ...await classes(b), ...await offersFor(school(b.school || b.location)), ...await eventsFor() }) : act === "times" ? await times(b) : act === "book" ? await book(b) : act === "callback" ? await callback(b) : act === "mytrial" ? await mytrial(b)
+    out = act === "classes" ? inSay(Object.assign({}, ...await Promise.all([classes(b), offersFor(school(b.school || b.location)), eventsFor()])) as Row) : act === "times" ? await times(b) : act === "book" ? await book(b) : act === "callback" ? await callback(b) : act === "mytrial" ? await mytrial(b)
       : act === "missed" ? await missed(b) : act === "rebook" ? await rebook(b) : act === "missedresult" ? await missedresult(b)
       : { ok: false, say: "Unknown action (classes, times, book, mytrial, callback, missed, rebook or missedresult)." };
   } catch (e) { console.log("amaos-voice " + act + ": " + String((e as Error)?.message ?? e)); out = { ok: false, say: "Something went wrong on our side. A team member will call back." }; }

@@ -1,0 +1,33 @@
+// 18 Dec 2026 (Tate: "if we miss the call this is the AI we get"): the agent that answers when nobody picks up. It saves the call first, then
+// tries to help. Sorted: the card comes off. Not sorted, or they hung up: it stays at the top of Home and My Day until someone calls back.
+import { sql } from "./amaos.ts";
+import { callTopic, d9 } from "./voicepick.ts";
+type Row = Record<string, unknown>;
+const s = (v: unknown) => String(v ?? "").trim();
+export const MISSED = "Missed call AI", TALK_MIN = 4;
+export const isMissed = (b: Row) => s(b.via).toLowerCase() === "missed";
+const same = (mobile: string) => sql`status = 'open' and source = ${MISSED} and right(regexp_replace(mobile, '\\D', '', 'g'), 9) = ${d9(mobile)} and at > now() - interval '2 hours'`;
+/** What this save is: "first" = just found out why they rang; "solved" = she sorted it; "final" = staff need to call. */
+export function missedStage(topic: unknown): "first" | "solved" | "final" {
+  const t = s(topic).toLowerCase(); return /\b(not|un)[ -]?(solved|sorted|resolved)/.test(t) ? "final" : /^first note|^first$/.test(t) ? "first" : /solved|sorted|resolved|not needed|sales call|wrong number/.test(t) ? "solved" : "final";
+}
+export async function missedClose(mobile: string, how: string) {
+  if (d9(mobile).length < 8) return; await sql`update ama_os.callbacks set status = 'done', done_at = now(), done_how = ${how}, live_until = null where ${same(mobile)}`;
+}
+export async function missedSave(x: { name: string; mobile: string; school: string; topic: string; students: string; details: string }, live: boolean) {
+  const topic = callTopic(x.topic).topic, until = live ? sql`now() + ${TALK_MIN + " minutes"}::interval` : sql`null`;
+  const old = (await sql`select id, details, (live_until > now() - interval '10 minutes') as note from ama_os.callbacks where ${same(x.mobile)} order by id desc limit 1`)[0];
+  if (!old) { await sql`insert into ama_os.callbacks (name, mobile, school, topic, students, details, source, live_until) values (${x.name || "Name not given"}, ${x.mobile}, ${x.school}, ${topic}, ${x.students}, ${x.details}, ${MISSED}, ${until})`; return; }
+  const had = old.note && x.details ? "" : s(old.details), all = !x.details || had.includes(x.details) ? had : x.details.includes(had) ? x.details : [had, x.details].filter(Boolean).join(" | "); // the full story replaces the first note from the same call
+  // Rang again a while later: it counts from the new call, so an earlier call back doesn't clear it
+  await sql`update ama_os.callbacks set name = case when ${x.name} <> '' then ${x.name} else name end, school = coalesce(nullif(${x.school}, ''), school), students = coalesce(nullif(${x.students}, ''), students),
+    topic = case when ${topic}::text <> 'other' and topic is distinct from 'urgent' then ${topic}::text else topic end, details = ${all.slice(0, 1500)}, live_until = ${until}, at = case when at < now() - interval '10 minutes' then now() else at end where id = ${old.id}`;
+}
+/** Home: the missed calls to return now, and anything urgent from the receptionist, with everything the AI was told. */
+export async function callNow(list: Row[], who: string, done?: unknown) {
+  if (done != null) { const id = Number(done); if (!Number.isInteger(id)) return { ok: false, error: "Which call?" };
+    const r = await sql`update ama_os.callbacks set status = 'done', done_at = now(), done_how = 'ticked off', done_by = ${who} where id = ${id} and status = 'open' returning id`; list = list.filter((x) => Number(x.id) !== id); if (!r.length) return { ok: true, gone: true, items: pack(list) }; }
+  return { ok: true, items: pack(list) };
+}
+const pack = (l: Row[]) => l.filter((x) => x.source === MISSED || x.topic === "urgent").map((x) => ({ id: Number(x.id), name: s(x.name), mobile: s(x.mobile), school: s(x.school), topic: s(x.topic), students: s(x.students), details: s(x.details), missed: x.source === MISSED,
+  when: s(x.when).replace(/^asked /, ""), waiting: Math.max(0, Math.round((Date.now() - new Date(x.at as string).getTime()) / 60000)) }));
