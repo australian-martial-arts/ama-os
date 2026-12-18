@@ -143,6 +143,20 @@ export async function textsSync() {
   return { ok: true, ...out };
 }
 
+/** 18 Dec 2026 (Tate: "add spam filter"): open conversations nobody at AMA has ever replied to, from a sender someone marked spam,
+ *  or whose messages read like spam (prize and parcel scams, SEO and "verification" offers, overseas uniform and gear manufacturers).
+ *  They move to the Spam box; "Not spam" brings one back for good. Runs after each quick sync. */
+const SPAM_RE = "(bit\\.ly|tinyurl|cutt\\.ly|rb\\.gy|is\\.gd|shorturl|you('|’)?ve won|claim your (prize|reward|gift)|gift ?card|crypto|bitcoin|forex|investment opportunit|unpaid toll|toll (notice|payment|invoice)|linkt|e-?toll|parcel (is|has been|was) (held|on hold|returned)|redeliver|delivery (failed|attempt)|auspost|usps|verify your (account|identity)|account (has been )?(suspended|locked)|mygov|ato (refund|debt)|tax refund|loan approv|pre-?approved|cash advance|\\mseo\\M|backlinks|rank your (site|website)|web ?design services|marketing services|whatsapp me|telegram|verification (icon|badge|tick)|blue (tick|badge)|meta (support|team)|page (will be|has been|is) (disabled|restricted|suspended|deleted)|copyright (violation|infringement)|increase your (account|page) visibility|manufactur(er|ers|e|ing)|exporter|sialkot|wholesale|b2b|alibaba|hello boss|\\mdear (sir|madam)|sir/madam)";
+export async function spamSweep() {
+  const r = await sql`update ama_os.sms_threads t set status = 'spam', spam_by = 'Spam filter', spam_at = now(), updated_at = now(),
+      spam_why = case when exists (select 1 from ama_os.sms_spam_senders x where x.key = 'p:' || right(regexp_replace(t.phone, '\\D', '', 'g'), 9) or x.key = 'c:' || t.contact_id) then 'Sender marked spam before' else 'Reads like spam' end
+    where t.status = 'open' and not t.spam_ok and t.last_in and t.n > 0 and not ${STAFF}
+      and not exists (select 1 from ama_os.sms_messages o where o.conv_id = t.id and o.dir = 'out' and not o.auto)
+      and (exists (select 1 from ama_os.sms_spam_senders x where (length(regexp_replace(t.phone, '\\D', '', 'g')) >= 9 and x.key = 'p:' || right(regexp_replace(t.phone, '\\D', '', 'g'), 9)) or (t.contact_id <> '' and x.key = 'c:' || t.contact_id))
+        or exists (select 1 from ama_os.sms_messages m where m.conv_id = t.id and m.dir = 'in' and m.body ~* ${SPAM_RE}))
+    returning t.id`;
+  return r.length;
+}
 /** 15 Dec 2026 (Tate: "it takes 5 min after GHL's notification"): every 20 seconds, only the newest page of conversations and the
  *  ones that changed (new texts, Messenger and Instagram messages). The 2-minute textsSync still does the history and the background pass. */
 export async function textsQuick() {
@@ -159,6 +173,7 @@ export async function textsQuick() {
       const r = await Promise.all(todo.map((t) => readConv(s(t.id), !t.full_done, U).catch((e) => { console.log("texts quick " + String(e).slice(0, 120)); return -1; })));
       out.read = r.filter((x) => x >= 0).length; out.texts = r.filter((x) => x > 0).reduce((a, b) => a + b, 0); }
   } finally { await sql`delete from ama_os.cache where key = 'sms_qlock'`.catch(() => {}); }
+  out.spam = await spamSweep().catch((e) => { console.log("spam sweep " + String(e).slice(0, 120)); return 0; });
   return { ok: true, ...out, ms: Date.now() - T0 };
 }
 
@@ -167,7 +182,7 @@ export async function textsQuick() {
 const STAFF = sql`(right(regexp_replace(phone, '\\D', '', 'g'), 9) in (select right(regexp_replace(coalesce(phone, ''), '\\D', '', 'g'), 9) from ama_os.staff where length(regexp_replace(coalesce(phone, ''), '\\D', '', 'g')) >= 9) or name ilike '%(staff)%')`;
 // unread in AMA OS: the family texted after anyone here last opened it (GHL's unread count until it is first opened here)
 const UNREAD = sql`(seen_at = 'epoch'::timestamptz or (last_in and case when seen_at is null then unread > 0 else seen_at < last_at end))`; // epoch = marked unread by hand
-const SEL = sql`id, contact_id, name, phone, n, last_at, last_in, left(last_body, 160) as last_body, last_auto, ${UNREAD} as unread, handler, status, done_by, done_at, snooze_until, snooze_by, social, last_channel, fb_in_at, ig_in_at`;
+const SEL = sql`id, contact_id, name, phone, n, last_at, last_in, left(last_body, 160) as last_body, last_auto, ${UNREAD} as unread, handler, status, done_by, done_at, snooze_until, snooze_by, social, last_channel, fb_in_at, ig_in_at, spam_by, spam_why`;
 /** The AMA family for a mobile (children, belts, school, what's open), as the Email side panel shows it. */
 async function familyByMobile(phone: string) {
   const d = s(phone).replace(/\D/g, ""); if (d.length < 9) return null; const m9 = d.slice(-9);
@@ -201,10 +216,11 @@ export async function textsApi(me: { name: string; first: string }, b: Row) {
       : box === "fb" ? sql`n > 0 and social like '%fb%'`
       : box === "ig" ? sql`n > 0 and social like '%ig%'`
       : box === "all" ? sql`n > 0` : sql`n > 0 and status = 'open'`;
-    const W2 = (box === "staff" || q) && seeStaff ? W : sql`${W} and not ${STAFF}`; // staff conversations (alerts to staff) have their own box
-    const rows = await sql`select ${SEL} from ama_os.sms_threads where ${W2} order by ${box === "done" && !q ? sql`done_at desc nulls last` : box === "snoozed" && !q ? sql`snooze_until asc nulls last` : sql`last_at desc nulls last`} limit ${lim} offset ${off}`;
+    const W1 = box === "spam" && !q ? sql`n > 0 and status = 'spam'` : sql`${W} and status <> 'spam'`; // 18 Dec 2026: spam only in the Spam box
+    const W2 = (box === "staff" || q) && seeStaff ? W1 : sql`${W1} and not ${STAFF}`; // staff conversations (alerts to staff) have their own box
+    const rows = await sql`select ${SEL} from ama_os.sms_threads where ${W2} order by ${box === "done" && !q ? sql`done_at desc nulls last` : box === "snoozed" && !q ? sql`snooze_until asc nulls last` : box === "spam" && !q ? sql`spam_at desc nulls last` : sql`last_at desc nulls last`} limit ${lim} offset ${off}`;
     const c = (await sql`select (case when ${seeStaff} then count(*) filter (where n > 0 and ${STAFF}) else 0 end)::int staff, count(*) filter (where n > 0 and status = 'open' and not ${STAFF})::int open, count(*) filter (where n > 0 and status = 'open' and last_in and not ${STAFF})::int waiting,
-      count(*) filter (where n > 0 and status = 'open' and last_in and not ${UNREAD} and not ${STAFF})::int waiting_read, count(*) filter (where n > 0 and ${UNREAD} and not ${STAFF})::int unread,
+      count(*) filter (where n > 0 and status = 'open' and last_in and not ${UNREAD} and not ${STAFF})::int waiting_read, count(*) filter (where n > 0 and ${UNREAD} and status <> 'spam' and not ${STAFF})::int unread, count(*) filter (where n > 0 and status = 'spam')::int spam,
       count(*) filter (where n > 0 and status = 'open' and lower(split_part(handler, ' ', 1)) = ${first})::int mine, count(*) filter (where n > 0)::int total, count(*) filter (where n > 0 and status = 'snoozed' and not ${STAFF})::int snoozed,
       count(*) filter (where n > 0 and status = 'open' and social like '%fb%' and not ${STAFF})::int fb, count(*) filter (where n > 0 and status = 'open' and social like '%ig%' and not ${STAFF})::int ig from ama_os.sms_threads`)[0];
     const sync = await lget("sms_sync"), hist = await lget("sms_hist");
@@ -266,6 +282,14 @@ export async function textsApi(me: { name: string; first: string }, b: Row) {
     const u = s(b.until) ? new Date(s(b.until)) : null; if (u && (isNaN(+u) || +u < Date.now() + 60000 || +u > Date.now() + 60 * 864e5)) return { ok: false, error: "Pick a time in the next 60 days." };
     await sql`update ama_os.sms_threads set status = 'snoozed', snooze_until = ${u}, snooze_by = ${me.name}, done_by = ${me.name}, done_at = now(), updated_at = now() where id = ${id}`; return { ok: true }; }
   if (op === "done" || op === "undone") { await sql`update ama_os.sms_threads set status = ${op === "done" ? "done" : "open"}, snooze_until = null, done_by = ${op === "done" ? me.name : ""}, done_at = ${op === "done" ? new Date() : null}, updated_at = now() where id = ${id}`; return { ok: true }; }
+  if (op === "spam" || op === "notspam") { // 18 Dec 2026 (Tate): the Spam button; the sender is remembered so their next message goes to Spam too
+    const t = (await sql`select phone, contact_id from ama_os.sms_threads where id = ${id}`)[0]; if (!t) return { ok: false, error: "Not found." };
+    const d = s(t.phone).replace(/\D/g, ""), keys = [d.length >= 9 ? "p:" + d.slice(-9) : "", s(t.contact_id) ? "c:" + s(t.contact_id) : ""].filter(Boolean);
+    if (op === "spam") { await sql`update ama_os.sms_threads set status = 'spam', spam_by = ${me.name}, spam_at = now(), spam_why = '', spam_ok = false, snooze_until = null, updated_at = now() where id = ${id}`;
+      for (const k of keys) await sql`insert into ama_os.sms_spam_senders (key, by_name) values (${k}, ${me.name}) on conflict (key) do nothing`; }
+    else { await sql`update ama_os.sms_threads set status = 'open', spam_by = '', spam_at = null, spam_why = '', spam_ok = true, updated_at = now() where id = ${id}`;
+      if (keys.length) await sql`delete from ama_os.sms_spam_senders where key = any(${keys})`; }
+    return { ok: true }; }
   if (op === "take" || op === "drop") { await sql`update ama_os.sms_threads set handler = ${op === "take" ? me.name : ""}, handler_at = now(), updated_at = now() where id = ${id}`; return { ok: true }; }
   if (op === "note") { const tx = s(b.text).trim(); if (!tx) return { ok: false, error: "Type a note." }; await sql`insert into ama_os.sms_notes (conv_id, by_name, text) values (${id}, ${me.name}, ${tx.slice(0, 2000)})`; return { ok: true }; }
   if (op === "refresh") { const U = await users(); const t = (await sql`select full_done from ama_os.sms_threads where id = ${id}`)[0]; await readConv(id, !t?.full_done, U); return { ok: true }; }
