@@ -1569,10 +1569,10 @@
     function shDur(ms) { var m = Math.max(1, Math.round(ms / 6e4)), h = Math.floor(m / 60); return h ? h + 'h' + (m % 60 ? ' ' + (m % 60) + 'm' : '') : m + 'm'; }
     /* 18 Dec 2026 (Tate): calls nobody picked up that the AI couldn't sort, at the top of Home with everything the caller told it. A card goes once
        someone calls the family back from GHL or texts them, or it is ticked off here. Mark and Tate first; My Day already shows them to everyone. */
-    var CN = { items: null, at: 0, busy: 0 }, CN_PREVIEW = ['mark', 'tate'];
+    var CN = { items: null, at: 0, busy: 0 }, CN_ALL = true, CN_PREVIEW = ['mark', 'tate']; // 18 Dec 2026: everyone (Mark's OK, via Tate)
     var CN_T = { cancel: 'Wants to cancel', hold: 'Wants to pause', trial: 'About a trial', billing: 'Billing question', class: 'About classes', event: "Camp or Parents' Night Out", urgent: 'Complaint, injury or upset' };
     function callNowHome(force) {
-      if (CN_PREVIEW.indexOf(ME.first) < 0) return; callNowPaint(); if (CN.busy || (!force && Date.now() - CN.at < 45000)) return; CN.busy = 1;
+      if (!CN_ALL && CN_PREVIEW.indexOf(ME.first) < 0) return; callNowPaint(); if (CN.busy || (!force && Date.now() - CN.at < 45000)) return; CN.busy = 1;
       window.AMAOS_HUBACT({ kind: 'callnow' }).then(function (j) { CN.busy = 0; CN.at = Date.now(); if (j && j.ok) { CN.items = j.items; callNowPaint(); } }, function () { CN.busy = 0; CN.at = Date.now(); });
     }
     function callNowPaint() {

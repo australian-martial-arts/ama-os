@@ -1210,7 +1210,7 @@ Deno.serve(async (req) => {
         const { missedList, missedCall } = await import("../_shared/voicemissed.ts"); if (kind === "voicemissedcall") return json(await missedCall(me.name, String(body.id ?? "")));
         for (const [k, v] of [["voice_missed_calls", body.calls], ["voice_rebook", body.rebook]] as [string, unknown][]) if (typeof v === "boolean") await sql`insert into ama_os.settings (key, value, set_by) values (${k}, ${v ? "on" : "off"}, ${me.name}) on conflict (key) do update set value = excluded.value, set_by = excluded.set_by, set_at = now()`;
         return json(await missedList()); }
-      if (kind === "callnow" && (me.first === "mark" || me.first === "tate")) { // 18 Dec 2026 (Tate): missed calls to return now, on Home (Mark and Tate first)
+      if (kind === "callnow") { // 18 Dec 2026: everyone, like My Day (Mark's OK, via Tate) // 18 Dec 2026 (Tate): missed calls to return now, on Home (Mark and Tate first)
         const [{ callNow }, { callbacksOpen }] = await Promise.all([import("../_shared/voicemissedcall.ts"), import("../_shared/myday.ts")]); return json(await callNow(await callbacksOpen(), me.name, body.done)); }
       if (kind === "voicelinks" && (me.first === "mark" || me.first === "tate")) { const { linkCfg } = await import("../_shared/voiceevents.ts"); return json(await linkCfg(me.name, body.on, body.days)); } // 17 Dec 2026: booking link texts, on or off
       if (kind === "voiceoffers" && (me.first === "mark" || me.first === "tate")) { const { offersEdit } = await import("../_shared/voiceoffers.ts"); return json(await offersEdit(me.name, body)); } // 17 Dec 2026: offers the AI receptionist may mention
