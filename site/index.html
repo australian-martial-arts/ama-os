@@ -4773,7 +4773,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
     /* 10 Dec 2026 (Mark): emails waiting for a reply, on My Day (for whoever sees Email). */
     function dayEmail(el) { if (!(I.email && I.email.can && I.email.can())) return;
       api('amaos-dash', { act: 'email', op: 'counts' }).then(function (j) { if (!j || !j.ok || (!j.waiting && !j.mine) || !el.isConnected) return;
-        var b = document.createElement('div'); b.className = 'box'; b.style.cssText = 'margin:12px 0;display:flex;flex-wrap:wrap;gap:10px;align-items:center';
+        var b = document.createElement('div'); b.className = 'box dv-email'; b.style.cssText = 'margin:12px 0;display:flex;flex-wrap:wrap;gap:10px;align-items:center';
         b.innerHTML = '<b>Email</b><span>' + (j.waiting ? j.waiting + ' waiting for a reply' + (j.oldestHours ? ' (oldest ' + j.oldestHours + ' working hours)' : '') : '') + (j.waiting && j.mine ? ' · ' : '') + (j.mine ? j.mine + ' you\u2019re handling' : '') + '</span><button type="button" class="btn" style="width:auto;padding:8px 16px">Open</button>';
         b.querySelector('button').onclick = function () { if (window.AMA_EMAIL) window.AMA_EMAIL.queue(j.waiting ? 'waiting' : 'mine'); osOpen('email'); };
         var h2 = el.querySelector('.chips'); if (h2 && h2.parentNode === el) h2.insertAdjacentElement('afterend', b); else el.insertBefore(b, el.firstChild); }).catch(function () {}); }
@@ -4827,12 +4827,39 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
       var rf = b.querySelector('#coachRf'); if (rf) rf.onclick = function () { dayCoach(el, groups, all, true); };
       var nx = b.querySelector('#coachNext'); if (nx) nx.onclick = function () { dayCoach(el, groups, all, 'next'); };
     }
+    /* 18 Dec 2026 (Tate: "tidy My Day layout"): the panels at the top in one fixed order (priorities, the watchdog, email, checklists)
+       whichever loads first; each list as one card of compact rows (who, what it is, Open and a tick) that folds away (remembered;
+       Overdue always open). Mark and Tate first (Mark's rule for layout changes), then everyone: DAYV2_ALL true. */
+    var DAYV2_ALL = false, DAYV2_PREVIEW = ['mark', 'tate'], DAYV2 = { shut: {} };
+    try { DAYV2.shut = JSON.parse(localStorage.getItem('amaosDayShut') || '{}') || {}; } catch (e) {}
+    function dayRm(c) { var g = c.closest('.dv-g'); c.remove(); if (!g) return; var n = g.querySelectorAll('.dv-r').length, em = g.querySelector('.dv-h em'); if (n) { if (em) em.textContent = n; } else g.remove(); }
+    function dayV2On() { return !!(ME && (DAYV2_ALL || DAYV2_PREVIEW.indexOf(ME.first) > -1)); }
+    function dayV2Css() { if ($('dayV2Css')) return; var st = document.createElement('style'); st.id = 'dayV2Css'; st.textContent =
+      '#tabDay.dv2{display:flex;flex-direction:column}#tabDay.dv2>*{order:20}#tabDay.dv2>h2.sec{order:0}#tabDay.dv2>.chips{order:1}#tabDay.dv2>#dayCoach{order:2}#tabDay.dv2>#dayWatch{order:3}#tabDay.dv2>.dv-email{order:4}#tabDay.dv2>#dayChk{order:5}' +
+      '#tabDay.dv2>#dayCoach,#tabDay.dv2>#dayWatch,#tabDay.dv2>.dv-email,#tabDay.dv2>#dayChk{margin:0 0 10px!important}#tabDay.dv2>.chips{margin-bottom:12px}' +
+      '.dv-g{background:var(--panel);border:1px solid var(--line);border-radius:14px;margin:0 0 10px;overflow:hidden}.dv-g.late{border-color:var(--err)}' +
+      '.dv-h{display:flex;align-items:center;gap:10px;width:100%;padding:12px 14px;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}.dv-h b{flex:1;font-size:15px}.dv-g.late .dv-h b{color:var(--err)}' +
+      '.dv-h em{font-style:normal;font-weight:700;font-size:12px;min-width:24px;padding:2px 8px;border-radius:10px;background:var(--panel-2);border:1px solid var(--line);text-align:center;font-variant-numeric:tabular-nums}.dv-g.late .dv-h em{background:var(--err);border-color:var(--err);color:#fff}' +
+      '.dv-cv{transition:transform .15s;transform:rotate(90deg);color:var(--ink-3);font-size:18px;line-height:1}.dv-g.shut .dv-cv{transform:none}.dv-g.shut .dv-b{display:none}' +
+      '.dv-r{display:flex;align-items:center;gap:12px;padding:10px 14px;border-top:1px solid var(--line)}.dv-t{flex:1;min-width:0}.dv-w{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px}.dv-w b{font-size:14.5px}' +
+      '.dv-a{font-size:12px;color:var(--ink-3)}.dv-y{font-size:13px;color:var(--ink-2);margin-top:2px;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}' +
+      '.dv-x{display:flex;align-items:center;gap:6px;flex:none}.dv-x .btn{width:auto;padding:7px 14px;font-size:13px}' +
+      '.dv-k{width:36px;height:36px;display:grid;place-items:center;border:1px solid var(--line-2);border-radius:10px;background:var(--panel);color:var(--ink-3);cursor:pointer}.dv-k:hover{color:var(--green,#1B7A3D);border-color:var(--green,#1B7A3D)}' +
+      '@media (max-width:560px){.dv-r{flex-wrap:wrap}.dv-x{width:100%;justify-content:flex-end}}'; document.head.appendChild(st); }
     function dayDraw(j) { var el = $('tabDay');
         if (!j || !j.ok) { el.innerHTML = '<h2 class="sec">My Day</h2><p class="msg err">' + esc((j && j.error) || 'Could not load.') + '</p>'; return; }
         var groups = (j.groups || []).filter(function (g) { return g.items && g.items.length; }), all = [];
         var h = '<h2 class="sec">Your work today, ' + esc(String(j.name || ME.name || '').split(' ')[0]) + '</h2><div class="chips">' + (j.approvals ? '<button type="button" class="btn" id="dayAp" style="width:auto;padding:10px 18px">Approvals · ' + j.approvals + '</button>' : '') + '<button type="button" class="chip" id="dayRf">Refresh</button></div>';
         if (!groups.length) h += '<div class="box"><p>Nothing waiting. Nice work.</p></div>';
-        groups.forEach(function (g) {
+        var v2 = dayV2On(); if (v2) { dayV2Css(); el.classList.add('dv2'); } else el.classList.remove('dv2');
+        if (v2) groups.forEach(function (g, gi) { var shut = g.label !== 'Overdue' && DAYV2.shut[g.label];
+          h += '<section class="dv-g' + (shut ? ' shut' : '') + (g.label === 'Overdue' ? ' late' : '') + '"><button type="button" class="dv-h" data-dvg="' + esc(g.label) + '" aria-expanded="' + !shut + '"><b>' + esc(g.label) + '</b><em>' + g.items.length + '</em><span class="dv-cv">&#8250;</span></button><div class="dv-b">';
+          g.items.forEach(function (it) { var i = all.push(it) - 1;
+            h += '<div class="dayit dv-r" data-i="' + i + '"><div class="dv-t"><div class="dv-w"><b>' + esc(it.who || '') + '</b><span class="dv-a">' + esc([it.area, it.stage].filter(Boolean).join(' \u00b7 ')) + (it.team ? ' \u00b7 team' : '') + '</span></div>' +
+              (it.why || it.due ? '<div class="dv-y">' + esc([it.why, it.due].filter(Boolean).join(' \u2014 ')) + '</div>' : '') + '</div>' +
+              '<div class="dv-x"><button type="button" class="btn dgo">' + esc(it.approval ? 'Decide' : it.verb || 'Open') + '</button><button type="button" class="dtick dv-k" title="' + (it.partyId ? 'Contacted' : 'Done for today') + '" aria-label="' + (it.partyId ? 'Contacted' : 'Done for today') + '"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button></div></div>'; });
+          h += '</div></section>'; });
+        else groups.forEach(function (g) {
           h += '<div class="tday" style="margin-top:14px' + (g.label === 'Overdue' ? ';color:var(--err)' : '') + '">' + esc(g.label) + ' (' + g.items.length + ')</div>';
           g.items.forEach(function (it) { var i = all.push(it) - 1;
             h += '<div class="box dayit" data-i="' + i + '" style="margin:8px 0"><div class="chips" style="margin:0 0 4px"><span class="chip" aria-pressed="true">' + esc(it.area || '') + '</span><span class="tsum" style="margin:6px 0 0 4px">' + esc(it.stage || '') + (it.team ? ' · team' : '') + '</span></div>' +
@@ -4842,6 +4869,8 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
         el.innerHTML = h; dayEmail(el); dayCoach(el, groups, all, false); if (window.AMA_DAYCHK) window.AMA_DAYCHK(el); /* 14 Dec 2026: opening and wrap-up checklists */ if (window.AMA_WATCH) window.AMA_WATCH(el); // 15 Dec 2026: the watchdog (18 Dec: was stuck inside the comment)
         if ($('dayAp')) $('dayAp').onclick = function () { go('approvals'); };
         $('dayRf').onclick = function () { loadDay(true); };
+        Array.prototype.forEach.call(el.querySelectorAll('[data-dvg]'), function (b) { b.onclick = function () { var g = b.closest('.dv-g'), k = b.dataset.dvg, sh = !g.classList.contains('shut');
+          g.classList.toggle('shut', sh); b.setAttribute('aria-expanded', String(!sh)); if (sh) DAYV2.shut[k] = 1; else delete DAYV2.shut[k]; try { localStorage.setItem('amaosDayShut', JSON.stringify(DAYV2.shut)); } catch (e) {} }; });
         Array.prototype.forEach.call(el.querySelectorAll('.dayit'), function (c) {
           var it = all[+c.dataset.i]; c.__it = it;
           c.querySelector('.dgo').onclick = function () { if (it.approval) return go('approvals');
@@ -4850,8 +4879,8 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
             dayOpen(it); };
           c.querySelector('.dtick').onclick = function () {
             if (it.partyId) { if (!confirm('Have you contacted this family? It moves to Contacted in Birthday parties.')) return;
-              hubAct({ kind: 'partyupdate', id: it.partyId, stage: 'Contacted' }).then(function (r) { if (r && r.ok) c.remove(); else alert((r && r.error) || 'Could not update the party.'); }); return; }
-            c.style.opacity = '.4'; hubAct({ kind: 'mwtick', k: it.stage + '|' + it.who }).then(function () { c.remove(); }).catch(function () { c.style.opacity = ''; });
+              hubAct({ kind: 'partyupdate', id: it.partyId, stage: 'Contacted' }).then(function (r) { if (r && r.ok) dayRm(c); else alert((r && r.error) || 'Could not update the party.'); }); return; }
+            c.style.opacity = '.4'; hubAct({ kind: 'mwtick', k: it.stage + '|' + it.who }).then(function () { dayRm(c); }).catch(function () { c.style.opacity = ''; });
           };
         });
     }
