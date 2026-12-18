@@ -990,6 +990,8 @@
     var APPR_FOCUS = ''; // 13 Dec 2026 (Mark): an alert opens just that one request (#/approvals?id=HOLD-123)
     var OS_TABS = {
       id: [function () { return APPR_FOCUS; }, function (v) { APPR_FOCUS = v; }],
+      // 19 Dec 2026 (Tate: "have the check-in tab pages be sticky and in the url so I can share a specific page"): #/ckadmin?ck=music
+      ck: [function () { return typeof CKA !== 'undefined' && CUR === 'ckadmin' && CKA.tab && CKA.tab !== 'home' ? CKA.tab : ''; }, function (v) { if (typeof CKA !== 'undefined') CKA.tab = v; }],
       ckqr: [function () { return (typeof CKA !== 'undefined' && CKA.qr) || ''; }, function (v) { if (typeof CKA !== 'undefined') CKA.qr = v; }], // 13 Dec 2026 (Tate): a tablet's QR (#/ckadmin?ckqr=...)
       camp: [function () { return CPV.tab; }, function (v) { CPV.tab = v; }], camphelp: [function () { return CPH.view; }, function (v) { CPH.view = v; }],
       cx: [function () { return CXV.tab; }, function (v) { CXV.tab = v; }], efc: [function () { return EFV.tab; }, function (v) { EFV.tab = v; }],
@@ -2372,6 +2374,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
       /* 19 Dec 2026 (Tate: "its crowded and info is everywhere"): one job per tab: Overview is just the schools; Connect a tablet, Music and
          Classes get their own tabs. Mark and Tate first; everyone else keeps the current layout until Mark OKs it. */
       var CKN = ME.first === 'mark' || ME.first === 'tate';
+      if (CKA.tab == null) try { CKA.tab = localStorage.getItem('amaosCkTab') || 'home'; } catch (e) { CKA.tab = 'home'; } // the tab you were on last, on this device
       if (CKA.qr) CKA.tab = CKN ? 'conn' : 'home'; var T = CKA.tab || 'home';
       // 13 Dec 2026 (Tate): number boxes: icon, the number, what it means, a detail line; tap one to open its tab
       var ic = function (d) { return '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + d + '</svg>'; };
@@ -2469,7 +2472,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
       h += CKN ? pane('set', st.slice(0, stCut)) + pane('cls', st.slice(stCut)) : pane('set', st);
       if (!CKN) h += '<p class="msg" id="ckMsg"></p>';
       el.innerHTML = h;
-      Array.prototype.forEach.call(el.querySelectorAll('[data-cktab]'), function (b) { b.onclick = function () { CKA.tab = b.dataset.cktab;
+      Array.prototype.forEach.call(el.querySelectorAll('[data-cktab]'), function (b) { b.onclick = function () { CKA.tab = b.dataset.cktab; try { localStorage.setItem('amaosCkTab', CKA.tab); } catch (e) {}
         Array.prototype.forEach.call(el.querySelectorAll('.cka-tabs [data-cktab]'), function (x) { x.classList.toggle('on', x.dataset.cktab === CKA.tab); });
         Array.prototype.forEach.call(el.querySelectorAll('[data-ckpane]'), function (p) { p.classList.toggle('on', p.dataset.ckpane === CKA.tab); }); }; });
       var msg = function (t, bad) { var m = $('ckMsg'); if (m) { m.textContent = t || ''; m.className = 'msg' + (bad ? ' err' : ''); } };
