@@ -102,7 +102,7 @@
   const mm = (t) => { const [h, m] = String(t || '').split(':').map(Number); return (h || 0) * 60 + (m || 0); };
   const ini = (n) => String(n || '?').trim().split(/\s+/).slice(0, 2).map((x) => x[0] || '').join('').toUpperCase();
   const short = (n) => { const p = String(n || '').trim().split(/\s+/); return p.length > 1 ? p[0] + ' ' + p[p.length - 1][0] + '.' : p[0]; };
-  let device = localStorage.getItem(KEY) || '', school = localStorage.getItem(SK) || '', mode = 'pin', timer = 0, D = null, at = 0;
+  let VIEW = false, device = localStorage.getItem(KEY) || '', school = localStorage.getItem(SK) || '', mode = 'pin', timer = 0, D = null, at = 0;
   const session = () => { try { const ref = new URL(CFG.supabaseUrl).hostname.split('.')[0], j = JSON.parse(localStorage.getItem('sb-' + ref + '-auth-token') || 'null');
     return j && j.access_token && j.expires_at * 1000 > Date.now() + 30000 ? { token: j.access_token, name: (j.user && j.user.user_metadata && j.user.user_metadata.name) || (j.user && j.user.email) || '' } : null; } catch (e) { return null; } };
   async function osLogin(sch) { // already signed in to AMA OS in this browser: use that (read only, never renewed here)
@@ -112,8 +112,11 @@
     if (j.ok) { device = j.token; localStorage.setItem(KEY, device); school = j.school; localStorage.setItem(SK, school); localStorage.removeItem('amaDoubleNoAuto'); }
     return j;
   }
+  /* 19 Dec 2026 (Tate: "make it so I can see the double class without connecting my device"): signed in to AMA OS in this browser, the page
+     just shows the list with that sign-in (never renewed here): nothing is connected, no music, no alerts. "Use as the class tablet" connects it. */
   async function call(body) {
-    const r = await fetch(URL_, { method: 'POST', signal: AbortSignal.timeout ? AbortSignal.timeout(20000) : undefined, headers: { 'content-type': 'application/json', apikey: CFG.supabaseAnonKey || '', Authorization: 'Bearer ' + (CFG.supabaseAnonKey || '') }, body: JSON.stringify(Object.assign({ device }, body)) });
+    const vs = VIEW && !device ? session() : null; if (VIEW && !device && !vs) { VIEW = false; clearInterval(timer); signView(); throw new Error('Your AMA OS sign-in has run out. Open AMA OS, then come back.'); }
+    const r = await fetch(URL_, { method: 'POST', signal: AbortSignal.timeout ? AbortSignal.timeout(20000) : undefined, headers: { 'content-type': 'application/json', apikey: CFG.supabaseAnonKey || '', Authorization: 'Bearer ' + (vs ? vs.token : CFG.supabaseAnonKey || '') }, body: JSON.stringify(vs ? body : Object.assign({ device }, body)) });
     const j = await r.json().catch(() => ({ ok: false, error: 'No answer just now. Try again.' }));
     if (j.unpaired) { signOut(); throw new Error(j.error || 'Signed out.'); }
     return j;
@@ -148,16 +151,17 @@
 
   async function load(fresh) {
     try { const r = await call({ act: 'lddouble', school, fresh: !!fresh }); if (r.ok) { D = r; at = Date.now(); school = r.school; localStorage.setItem(SK, school); } else D = { error: r.error || 'Could not load.' }; }
-    catch (e) { if (!device) return; D = Object.assign({}, D || {}, { offline: true }); }
+    catch (e) { if (!device && !VIEW) return; D = Object.assign({}, D || {}, { offline: true }); }
     draw();
   }
   function mainView(fresh) {
     $('out').hidden = false; $('sch').hidden = false;
     $('sch').innerHTML = SCHOOLS.map((x) => '<option' + (x === school ? ' selected' : '') + '>' + x + '</option>').join('');
     clearInterval(timer); timer = setInterval(() => { if (document.visibilityState !== 'visible') return; if (Date.now() - at > 25000) load(true); else draw(); }, 5000);
-    $('main').innerHTML = '<p class="foot">Loading…</p>'; load(fresh); muStart();
+    $('main').innerHTML = '<p class="foot">Loading…</p>'; load(fresh);
+    if (VIEW && !device) { $('out').hidden = true; $('sub').textContent = 'Just looking, with your AMA OS sign-in. Nothing connected.'; } else muStart();
   }
-  document.addEventListener('visibilitychange', () => { if (device && document.visibilityState === 'visible') load(true); });
+  document.addEventListener('visibilitychange', () => { if ((device || VIEW) && document.visibilityState === 'visible') load(true); });
 
   // ---------- 18 Dec 2026 (Tate): music. The Spotify app plays on this tablet; these buttons control it through AMA OS (Spotify Connect). ----------
   const MU = { t: 0, s: null, lists: false, busy: 0, hot: false, was: null, drag: false };
@@ -350,7 +354,7 @@
   const IOSD = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const standaloneD = () => (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
   let pushMsg = '';
-  function alertRow() {
+  function alertRow() { if (VIEW && !device) return '<p class="foot"><a href="#" id="asTab">Use this as the class tablet</a> (connects it, for the music and alerts)</p>';
     const on = localStorage.getItem(PUSHK) === school && canPush && Notification.permission === 'granted';
     if (on) return '<div class="alrt on"><span>Alerts on for ' + esc(school) + ': 5 minutes before each changeover.</span><button type="button" data-push="off">Turn off</button></div>';
     if (IOSD && !standaloneD()) return '<div class="alrt"><span>To get an alert 5 minutes before each changeover, add this to your home screen first (Install, top right), then open it from there.</span></div>';
@@ -391,11 +395,11 @@
     if (done.length && live.length) h += '<p class="sec">Earlier today</p>' + done.map((p) => '<div class="row" style="opacity:.6"><span class="tm">' + t12(p.first.start) + ' → ' + t12(p.next.start) + '</span><span class="n">' + esc(p.first.name) + '</span><span class="pill s">' + p.staying.length + ' stayed</span></div>').join('');
     h += alertRow();
     h += '<p class="foot">From EFC. Staying: checked in to the first class and booked or checked in for the second. Updates every 30 seconds.</p>';
-    $('main').innerHTML = h;
+    $('main').innerHTML = h; if ($('asTab')) $('asTab').onclick = (e) => { e.preventDefault(); VIEW = false; clearInterval(timer); signView(); };
   }
 
   if (device) mainView(false);
-  else if (session() && !localStorage.getItem('amaDoubleNoAuto')) { $('main').innerHTML = '<p class="foot">Signing you in with AMA OS…</p>'; osLogin(school || SCHOOLS[0]).then((r) => r.ok ? mainView(true) : signView(), () => signView()); }
+  else if (session()) { VIEW = true; school = school || SCHOOLS[0]; mainView(true); }
   else signView();
 })();
 </script>

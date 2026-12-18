@@ -282,7 +282,9 @@ Deno.serve(async (req) => {
     }
     // ---------- the tablet ----------
     if (["state", "search", "student", "signin", "staff", "remove", "roster", "photos", "undo", "names", "lead", "photo", "clock", "clocklist", "clockfor", "clockfind", "clockres", "setschool", "lddouble", "dblpushkey", "dblpush", "dblpushoff", "beat", "spotify", "spdo", "music", "musiclog", "evdash", "evdo", "dblbeat"].includes(act)) {
-      const dev = await deviceOf(s(b.device));
+      let dev = await deviceOf(s(b.device));
+      // 19 Dec 2026 (Tate: "see the double class without connecting my device"): signed in to AMA OS, the list can be looked at with no device connected
+      if (!dev && act === "lddouble" && !s(b.device)) { const a0 = await requireStaff(req); if (a0.staff) dev = { id: "", school: SCHOOLS[0], name: "AMA OS: " + a0.staff.name } as unknown as typeof dev; }
       if (!dev) return json({ ok: false, unpaired: true, error: "This tablet isn't connected. Ask a staff member for a code." }, 401);
       if (act === "bye") { // the tablet or the double class page disconnected itself
         await sql`update ama_os.checkin_devices set revoked_at = now(), revoked_by = 'Disconnected on the device' where id = ${dev.id} and revoked_at is null`;
