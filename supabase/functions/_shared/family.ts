@@ -60,7 +60,10 @@ export async function familySearch(b: Row, tab: Tab) {
   // 18 Dec 2026 (Mark: "Why is Rajini not showing up in family search - it says they are in GHL"): GHL contacts too, so a family that is
   // only in GHL (an enquiry, a lead, a new contact) is found. Name or mobile, up to 15, kept 5 minutes.
   const ghlHits: Src[] = await (async () => { try { const { cached } = await import("./ghl.ts");
-    return await cached("famghl_" + q, 300, async () => { const j = await ghl("/contacts/?locationId=" + LOC + "&query=" + encodeURIComponent(qd.length >= 6 ? qd : qn) + "&limit=15");
+    return await cached("famghl2_" + q, 300, async () => { // POST /contacts/search (the GET contacts list with a query returns nothing for this location)
+      const r = await fetch("https://services.leadconnectorhq.com/contacts/search", { method: "POST", signal: AbortSignal.timeout(12000), headers: { Authorization: "Bearer " + (await secretKey("GHL_TOKEN")), Version: "2021-07-28", Accept: "application/json", "content-type": "application/json" },
+        body: JSON.stringify({ locationId: LOC, pageLimit: 15, query: qd.length >= 6 ? qd : qn }) });
+      if (!r.ok) throw new Error("GHL search " + r.status); const j = await r.json() as Row;
       return ((j.contacts ?? []) as Row[]).map((c) => ({ src: "ghl", names: [[s(c.firstName), s(c.lastName)].join(" ").replace(/\s+/g, " ").trim() || s(c.contactName) || s(c.email)].filter(Boolean), m9: m9Of(c.phone), row: { ghlId: s(c.id) } as Row })); }); }
     catch (e) { console.log("family ghl search " + String(e).slice(0, 100)); return []; } })();
   for (const x of (await sources(tab)).concat(ghlHits)) {
