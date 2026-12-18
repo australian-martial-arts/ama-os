@@ -571,8 +571,9 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: c.headers });
   // 8 Dec 2026 (Tate): requests over 1.5 seconds are noted in the function log (which screen and how long; no details), to find what to speed up
   const t0 = Date.now(); let tag = "", warmKey = "";
-  let whoTag = "";
+  let whoTag = "", reqSum = "";
   const json = (b: unknown, s = 200) => { const ms = Date.now() - t0; if (ms > 1500 && tag) console.log("slow " + tag + " " + ms + "ms");
+    if (s === 403) console.log("refused " + (whoTag || "?") + " " + reqSum + " : " + String((b as { error?: unknown })?.error ?? "").slice(0, 60)); // 18 Dec 2026: which request a looping page keeps sending
     if (ms > 800 && tag) { const p = sql`insert into ama_os.slow_log (tag, ms, who) values (${tag.slice(0, 60)}, ${ms}, ${whoTag})`.catch(() => {}); (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime?.waitUntil(p); } // 10 Dec 2026: the speed log
     if (warmKey && s === 200 && b && (b as { ok?: unknown }).ok !== false) { const k = warmKey; warmKey = ""; const p = sql`insert into ama_os.cache (key, data, at) values (${k}, ${sql.json(b as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`.catch(() => {});
       (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime?.waitUntil(p); }
@@ -636,6 +637,7 @@ Deno.serve(async (req) => {
     const me = g.staff, money = can(me, "pay"), mgmt = can(me, "mgmt");
     whoTag = String(me.name ?? "").split(" ")[0];
     const b = await req.json().catch(() => ({})) as { act?: string; q?: string };
+    { const x = b as Record<string, unknown>, y = (x.body ?? {}) as Record<string, unknown>; reqSum = [x.act, x.op, y.kind, y.act, y.op].filter(Boolean).join("/").slice(0, 80); }
     { const hb = (b as { body?: { kind?: unknown; act?: unknown } }).body; tag = String(b.act ?? "dash") + (hb && hb.kind ? ":" + String(hb.kind).slice(0, 30) + (hb.act ? "." + String(hb.act).slice(0, 20) : "") : "") + ((b as { fresh?: boolean }).fresh ? " fresh" : ""); }
     // 7 Dec 2026 (Mark): who can do hub work from AMA OS. Mark and Tate always; Mark switches others on one at a time (ama_os.settings 'hub_open').
     // 8 Dec 2026 (Tate): now the 'hub' permission (ama_os.permissions), filled from Mark and Tate plus the old hub_open list.
