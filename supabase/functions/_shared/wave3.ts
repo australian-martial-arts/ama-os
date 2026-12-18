@@ -89,6 +89,29 @@ function campDays() {
   }
   return out;
 }
+// ---------- 18 Dec 2026 (Mark): camp checkouts that were not paid, and the "resend the payment link" text (the hub's campCoRemindText_, word for word)
+const CO_H = { first: 3, child: 7, age: 8, days: 10 };
+function coKids(c: Row) { let R: unknown[][] = []; try { R = JSON.parse(s(c["Rows"]) || "[]"); } catch { /* bad row */ }
+  return R.map((r) => ({ first: s(r[CO_H.first]), child: s(r[CO_H.child]), age: s(r[CO_H.age]), days: s(r[CO_H.days]).split(",").map((x) => day10(x.trim())).filter(Boolean) })); }
+function coNames(K: { child: string }[]) { const k = K.map((x) => x.child.split(/\s+/)[0]).filter(Boolean); return k.length < 2 ? (k[0] || "your child") : k.slice(0, -1).join(", ") + " and " + k[k.length - 1]; }
+export function campResendText(c: Row) { const K = coKids(c), first = (K[0]?.first ?? "").trim();
+  return "Hi " + first + ", you started booking AMA Holiday Camp for " + coNames(K) + " but the payment wasn't finished, so nothing is booked yet. Places are only saved once payment is made. " +
+    "To book, please pay $" + s(c["Total"]) + " here: " + s(c["Link"]) + " Any questions, call us on (02) 9569 1943. AMA"; }
+async function campResent(): Promise<Record<string, { at: string; by: string; result: string }[]>> { const r = await sql`select data from ama_os.cache where key = 'camp_resend'`; return (r[0]?.data ?? {}) as never; }
+/** Resend the payment link to one checkout (id) or every open one (all: true). preview: the exact texts, nothing sent. */
+export async function campResend(me: Me, b: Row) {
+  const first = me.name.toLowerCase().split(" ")[0]; if (!MGMT_VIEW.includes(first) && !CAMP.rosterAdmins.includes(first)) throw new Error("Only management can resend camp payment links.");
+  const co = (await tab("Camp checkouts", "Booking ID")).filter((c) => /^checkout/i.test(s(c["Status"])) && s(c["Link"]) && (b.all ? true : s(c["Booking ID"]) === s(b.id)));
+  if (!co.length) throw new Error(b.all ? "There are no unpaid bookings with a payment link." : "That booking is paid, closed or has no payment link.");
+  const texts = co.map((c) => ({ id: s(c["Booking ID"]), parent: s(c["Parent"]), mobile: s(c["Mobile"]), text: campResendText(c) }));
+  if (b.preview) return { ok: true, texts };
+  const { sendSms } = await import("./send.ts"), log = await campResent(), out: Row[] = [];
+  for (const t of texts) { const r = await sendSms(t.mobile, t.text).catch((e) => "failed - " + String(e).slice(0, 80));
+    (log[t.id] ??= []).unshift({ at: new Date().toISOString(), by: me.name, result: r }); out.push({ id: t.id, parent: t.parent, result: r }); }
+  await sql`insert into ama_os.cache (key, data, at) values ('camp_resend', ${sql.json(log as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`;
+  return { ok: true, sent: out.filter((x) => /^sent/.test(s(x.result))).length, results: out };
+}
+
 export async function campHub(me: Me, b: Row) {
   const first = me.name.toLowerCase().split(" ")[0], noMoney = ["laurie", "phu"].includes(first);
   const [rows, staffRows, appr, log, people] = await Promise.all([tab("Camp bookings", "Booking ID"), tab("Camp staff", "Emp ID"), tab("Camp roster", "Emp ID"), tab("Camp roster log", "At"), depMeta().then((m) => m.people)]);
@@ -137,6 +160,14 @@ export async function campHub(me: Me, b: Row) {
       (o.kids as Row[]).push({ row: r._row, child: r["Child"], days: s(r["Days"]), count: r["Day count"], ed: Object.fromEntries(["Parent first", "Parent last", "Mobile", "Email", "Child", "Age", "Member", "Medical", "Allergies", "Medication", "Pickup people", "Emergency contact", "Photo OK"].map((k) => [k, k === "Mobile" ? s(r[k]).replace(/^(?=4)/, "0") : s(r[k])])) }); o.total = Number(o.total) + (Number(r["Total"]) || 0);
       if (r["Top-up ref"] && !r["Top-up paid at"]) o.owing = Number(o.owing) + (Number(r["Top-up owing"]) || 0); }
     res.bookings = Object.values(by).map((o) => { if (noMoney) { delete o.total; delete o.owing; } return o; }).reverse();
+  }
+  { // 18 Dec 2026 (Mark): incomplete bookings (the hub's 'Camp checkouts': started, not paid) with the resend button
+    const co = await tab("Camp checkouts", "Booking ID").catch(() => [] as Row[]), rs = await campResent();
+    res.incomplete = co.filter((c) => /^checkout/i.test(s(c["Status"])) || /^not paid/i.test(s(c["Status"]))).map((c) => { const K = coKids(c);
+      return { id: s(c["Booking ID"]), parent: s(c["Parent"]), mobile: s(c["Mobile"]), total: noMoney ? undefined : Number(c["Total"]) || 0, at: ISO.test(s(c["At"])) ? dMMM(c["At"]) : "", atIso: s(c["At"]),
+        open: /^checkout/i.test(s(c["Status"])), status: /^checkout/i.test(s(c["Status"])) ? "Not paid yet" : "Closed after 7 days (link no longer booked)", kids: K.map((k) => ({ child: k.child, age: k.age, days: k.days })),
+        days: [...new Set(K.flatMap((k) => k.days))].sort(), reminded: s(c["Reminded"]), resent: rs[s(c["Booking ID"])] ?? [], hasLink: !!s(c["Link"]) }; })
+      .sort((x, y) => (x.open === y.open ? 0 : x.open ? -1 : 1) || s(y.atIso).localeCompare(s(x.atIso)));
   }
   { const n: Record<string, number> = {}; for (const r of rows) { const m = /^Referred by (\w+) \((.*)\)/.exec(s(r["Heard about"])); if (m) { const k = m[2] + " (" + m[1] + ")"; n[k] = (n[k] || 0) + 1; } }
     res.referrals = Object.keys(n).map((k) => ({ who: k, children: n[k] })).sort((p, q) => q.children - p.children); }
@@ -229,7 +260,7 @@ export async function w3Dirty(kind: string) {
 export const W3_WRITES = new Set(["prepadd", "preppaid", "preplink", "prepsess", "campupdate", "campcash", "campapprove", "campswap", "campmove", "camprefund", "campaddday", "campedit", "epbsave", "epbnewstaff"]);
 export const W3: Record<string, Entry> = {
   absvideo: { run: (me) => absVideo(me), read: () => true, checks: [{ kind: "absvideo" }], fresh: ["Absentees"], skip: (me) => me.hubRole === "instructor" },
-  camphub: { run: (me, b) => campHub(me, b), read: (b) => !b.links, checks: [{ kind: "camphub" }], fresh: ["Camp bookings", "Camp staff", "Camp roster", "Camp roster log"], writes: ["campupdate", "campcash", "campapprove", "campswap", "campmove", "camprefund", "campaddday", "campedit"], strip: ["ed"] /* 18 Dec 2026: AMA OS adds the details for Edit */, skip: (me) => !MGMT_VIEW.includes(me.first.toLowerCase()) },
+  camphub: { run: (me, b) => campHub(me, b), read: (b) => !b.links, checks: [{ kind: "camphub" }], fresh: ["Camp bookings", "Camp staff", "Camp roster", "Camp roster log"], writes: ["campupdate", "campcash", "campapprove", "campswap", "campmove", "camprefund", "campaddday", "campedit"], strip: ["ed", "incomplete"] /* 18 Dec 2026: AMA OS adds the details for Edit, and the unpaid checkouts */, skip: (me) => !MGMT_VIEW.includes(me.first.toLowerCase()) },
   evcal: { learn: async (h) => { if (Array.isArray(h.themes) && h.themes.length === 12) await sql`insert into ama_os.cache (key, data, at) values ('evcal_themes', ${sql.json(h.themes as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`; }, run: (me) => evcalList(me), read: (b) => !b.act || b.act === "list", checks: [{ kind: "evcal", act: "list" }], fresh: ["Events calendar", "Community Growth Days", "CGD people"], skip: (me) => !MGMT_VIEW.includes(me.first.toLowerCase()) },
   epblist: { run: (me) => epbList(me), read: () => true, checks: [{ kind: "epblist" }], fresh: ["Staff documents"], writes: ["epbsave", "epbnewstaff"] },
   pno: { run: (me, b) => evtRead(me, b), read: (b) => !b.act || b.act === "list" || b.act === "event", checks: [{ kind: "pno", act: "list" }], fresh: ["PNO events", "PNO bookings"] },
