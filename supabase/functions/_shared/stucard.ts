@@ -4,6 +4,7 @@
 // forms, EFC feed) are filled in from the hub's own record in the background and kept for an hour.
 import { sql } from "./amaos.ts";
 import { tab } from "./wave1.ts";
+import { newBelts } from "./newbelts.ts";
 
 type Row = Record<string, unknown>;
 const TZ = "Australia/Sydney";
@@ -84,6 +85,16 @@ export async function stuCardNative(name0: string, noMoney: boolean, school: str
   const efc = (sections["EFC students"] ?? [])[0] ?? (sections["Grading EFC"] ?? [])[0], gr = (sections["Grading EFC"] ?? [])[0];
   if (efc) for (const h of ["Reference", "Age", "EFC groups", "Sessions per week", "Classes last month", "Last attended", "Usual classes"]) { const v = pick(efc, h); if (v) facts[h] = v; }
   if (gr) for (const h of ["Belt", "Next belt", "Classes since belt", "Classes needed"]) { const v = pick(gr, h); if (v) facts[h] = v; }
+  // grading passes from the Toolkit (ama_os.grading_new_belts): matched by EFC member ID, or by full name when there is no ID
+  const mids = new Set(found.map((x) => String(x.r["Member ID"] ?? "").trim()).filter(Boolean));
+  const passes = (await newBelts()).filter((b) => (b.mid && mids.has(b.mid)) || (!one && low(b.name) === low(name)));
+  for (const b of passes) { const d = new Date(b.date + "T12:00:00Z");
+    timeline.push({ t: d.getTime(), d: new Intl.DateTimeFormat("en-AU", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" }).format(d),
+      what: "Passed grading: " + (b.from ? b.from.replace(/ Belt$/i, "") + " to " : "") + b.belt + (b.programme ? " (" + b.programme + ")" : "") }); }
+  if (passes.length) { const b = passes[0];
+    if (low(String(facts.Belt ?? "")).replace(/ belt$/, "") !== low(b.belt).replace(/ belt$/, "")) { facts.Belt = b.belt; delete facts["Next belt"]; delete facts["Classes since belt"]; delete facts["Classes needed"]; }
+    facts["Last graded"] = new Intl.DateTimeFormat("en-AU", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" }).format(new Date(b.date + "T12:00:00Z")); }
+  timeline.sort((a, b) => b.t - a.t);
   const cx = (sections["Cancellations"] ?? []).slice(-1)[0], ho = (sections["Holds"] ?? []).slice(-1)[0];
   if (cx) facts.Cancellation = pick(cx, "Status") + (pick(cx, "Last class") ? ", last class " + pick(cx, "Last class") : "");
   if (ho) facts.Hold = pick(ho, "Status") + (pick(ho, "Freeze ends") ? ", back " + pick(ho, "Freeze ends") : "");

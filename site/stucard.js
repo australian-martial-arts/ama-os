@@ -46,7 +46,7 @@
     var f = j.facts || {}, c = f.contact || {}, h = '';
     h += '<p class="sc-sub">' + esc([f.school, f.Reference ? 'EFC ' + f.Reference : '', f.Age ? 'age ' + f.Age : '', j.at ? 'as at ' + j.at : ''].filter(Boolean).join(' · ')) + '</p>';
     var tiles = [['Status', f.Cancellation ? 'Cancelling: ' + f.Cancellation : (f.Hold ? 'Hold: ' + f.Hold : '')], ['Classes', f['EFC groups']], ['Usual classes', f['Usual classes']], ['Sessions a week', f['Sessions per week']],
-      ['Classes last month', f['Classes last month']], ['Last attended', f['Last attended']], ['Belt', f.Belt ? f.Belt + (f['Next belt'] ? ' → ' + f['Next belt'] : '') : ''],
+      ['Classes last month', f['Classes last month']], ['Last attended', f['Last attended']], ['Belt', f.Belt ? f.Belt + (f['Next belt'] ? ' → ' + f['Next belt'] : '') + (f['Last graded'] ? ', graded ' + f['Last graded'] : '') : ''],
       ['Classes since belt', f['Classes since belt'] ? f['Classes since belt'] + (f['Classes needed'] ? ' of ' + f['Classes needed'] : '') : ''],
       ['Parent', c.Parent], ['Mobile', c.Mobile ? '<a href="tel:' + esc(String(c.Mobile).replace(/[^\d+]/g, '')) + '">' + esc(c.Mobile) + '</a>' : '', true],
       ['Email', c.Email ? '<a href="mailto:' + esc(c.Email) + '">' + esc(c.Email) + '</a>' : '', true], ['Suburb', c.Suburb]];
