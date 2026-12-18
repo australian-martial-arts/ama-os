@@ -7,7 +7,9 @@ import { sql } from "./amaos.ts";
 type Me = { role?: string; perms?: string[] };
 let ON: { v: boolean; at: number } = { v: false, at: 0 };
 
+const EDIT_LIVE = false; // 18 Dec 2026 (Tate): held off in code while Edit is ticked for people (the switch in Staff access didn't save)
 export async function editOn(fresh = false): Promise<boolean> {
+  if (!EDIT_LIVE) return false;
   if (!fresh && Date.now() - ON.at < 30000) return ON.v;
   const r = await sql`select value from ama_os.settings where key = 'edit_perms'`.catch(() => []);
   ON = { v: String(r[0]?.value ?? "") === "on", at: Date.now() };
