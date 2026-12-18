@@ -275,7 +275,16 @@
     const k = { fk: !!LV.at, fkErr: LV.at ? '' : LV.err || (LV.fk ? '' : 'No FreeKiosk key set in AMA OS'), volume: LV.at ? LV.lvl : null, volAt: LV.at ? new Date(LV.at).toISOString() : '',
       playing: LM.on ? !AU.paused : false, song: LM.on && t ? (t.artist ? t.artist + ' - ' : '') + t.title : '', list: LM.on && l ? l.name : '',
       saved: LM.on && l ? l.tracks.filter((x) => LC.have.has(x.id)).length : null, total: LM.on && l ? l.tracks.length : null, spotify: !LM.on && !$('mu').hidden };
-    try { await call({ act: 'dblbeat', kiosk: k }); } catch (e) {} }
+    k.ver = DBL_VER; let r = null; try { r = await call({ act: 'dblbeat', kiosk: k, done: localStorage.getItem('amaDblCmdDone') || '' }); } catch (e) {}
+    if (r && r.cmd && r.cmd.do === 'reload' && localStorage.getItem('amaDblCmdDone') !== r.cmd.id) { localStorage.setItem('amaDblCmdDone', r.cmd.id); dbReload(true); } }
+  /* 19 Dec 2026 (Tate: "free kiosk still isn't showing up"): the tablet kept the old page. Every 10 minutes the page checks for a newer version of
+     itself and reloads: at once if no music is playing, otherwise when the song ends. AMA OS can also send Reload (Check-in tablets > Tablets). */
+  const DBL_VER = '20261219b';
+  function dbReload(now) { if (now || !LM.on || AU.paused) { location.reload(); return; } DBV.wait = true; }
+  const DBV = { wait: false };
+  AU.addEventListener('ended', () => { if (DBV.wait) location.reload(); });
+  setInterval(async () => { try { const t = await (await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' })).text(), m = /const DBL_VER = '([^']+)'/.exec(t);
+    if (m && m[1] !== DBL_VER) dbReload(false); } catch (e) {} }, 600000);
   setInterval(dbBeat, 60000); setTimeout(dbBeat, 8000); AU.addEventListener('play', () => setTimeout(dbBeat, 4000)); AU.addEventListener('pause', () => setTimeout(dbBeat, 1000));
   AU.addEventListener('playing', plStart); AU.addEventListener('pause', plMark); AU.addEventListener('emptied', plMark);
   setInterval(plSend, 60000); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { if (!AU.paused) plStart(); plSend(); } });
