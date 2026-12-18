@@ -162,6 +162,8 @@ async function callback(b: Row) {
     if (l.sent && miss) await missedClose(mobile, "the AI texted the booking link");
     if (l.sent) return { ok: true, saved: true, callback: false, link: l.event, say: "Texted. The link for the " + l.event + " is on its way to " + mobile + ". " + (l.days?.length ? "The page opens with " + sayList(l.days).replace(/ or ([^,]*)$/, " and $1") + " already picked. " : /camp/i.test(l.event ?? "") ? "They pick their days on the page. " : "") + (l.left?.length ? "Not available, so left out: " + l.left.join(", ") + ". " : "") + "Their place is confirmed once they've paid online. Nobody needs to call back." };
     console.log("booking link not sent: " + l.why);
+    if (l.had) { if (miss) await missedClose(mobile, "already has the booking link");
+      return { ok: true, saved: true, callback: false, say: "Not sent again: they have already been texted booking links today. Say the link is in the texts from us today, and they can add or change days on that page. Don't promise another text or a call, unless they can't find it: then use this again with the topic event." }; }
   }
   if (k.status === "note") { // an absence: nobody needs to ring back
     if (miss) await missedClose(mobile, "absence noted by the AI");

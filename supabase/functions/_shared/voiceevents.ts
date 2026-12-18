@@ -28,7 +28,7 @@ async function list(): Promise<Ev[]> {
 /** The text a caller gets. Mark sees this exact wording on Testing > AI receptionist before it is switched on. */
 export const linkText = (first: string, e: Ev, days: string[] = []) => "Hi " + (first || "there") + ", it's AMA. Here's the link to book the " + e.name + " at " + e.school + " (" + e.when + "): " + e.link + (days.length ? "?days=" + days.join(",") : "") + " Your place is confirmed once you've paid online. Any questions, call 02 9569 1943.";
 /** Text the booking page to the caller. Anything but { sent: true } means staff should call instead. */
-export async function sendLink(name: string, mobile: string, about: string, wanted = ""): Promise<{ sent: boolean; days?: string[]; left?: string[]; event?: string; which?: string[]; why?: string }> {
+export async function sendLink(name: string, mobile: string, about: string, wanted = ""): Promise<{ sent: boolean; days?: string[]; left?: string[]; event?: string; which?: string[]; why?: string; had?: boolean }> {
   try {
     const evs = (await list()).filter((e) => e.link), p = pickEvent(about, evs.map((e) => e.name)); if (p === "which") return { sent: false, which: evs.map((e) => e.name) }; if (p === null) return { sent: false, why: "no booking page" };
     const e = evs[p]; if (!(await owns("voicelink"))) return { sent: false, event: e.name, why: "switched off" };
@@ -38,7 +38,9 @@ export async function sendLink(name: string, mobile: string, about: string, want
     if (wanted && /camp/i.test(e.name) && await daysOn()) { const open = campOpen(await tab("Camp bookings", "Booking ID") as Row[], today()), p = pickDays(wanted, today()); days = p.filter((d) => open.includes(d)); left = p.filter((d) => !open.includes(d)).map(long); }
     const n = (await sql`select count(*)::int as n from ama_os.flow_sends where flow = 'voicelink' and status = 'sent' and right(regexp_replace(to_who, '\\D', '', 'g'), 9) = ${d9(mobile)} and at > now() - interval '1 day'`)[0]?.n ?? 0;
     const key = ["voicelink", e.start, d9(mobile), today(), ...days].join("|"), again = (await sql`select 1 from ama_os.flow_sends where key = ${key} and status = 'sent'`).length > 0;
-    if (Number(n) >= 4 && !again) return { sent: false, event: e.name, why: "already had 4 links today" };
+    // 18 Dec 2026 (Tate's test calls used up the 4): staff testing get 40. A family that has had 4 today is pointed to their texts, not to staff.
+    if (Number(n) >= 4 && !again) { const staff = (await sql`select 1 from ama_os.staff where active and length(regexp_replace(coalesce(phone, ''), '\\D', '', 'g')) >= 9 and right(regexp_replace(phone, '\\D', '', 'g'), 9) = ${d9(mobile)} limit 1`).length > 0;
+      if (Number(n) >= (staff ? 40 : 4)) return { sent: false, event: e.name, had: true, why: "already had " + n + " links today" }; }
     const body = linkText(name.split(/\s+/)[0], e, days), r = await deliver(key, { flow: "voicelink", record: e.name + " " + e.start, kind: "link", channel: "sms", to: mobile, body }, () => sendSms(mobile, body));
     return /^(already: )?sent/.test(r) ? { sent: true, event: e.name, days: days.map(long), left } : { sent: false, event: e.name, why: r };
   } catch (e) { return { sent: false, why: String((e as Error)?.message ?? e).slice(0, 120) }; }
