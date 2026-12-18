@@ -741,7 +741,7 @@ Deno.serve(async (req) => {
       if (!(HUB_PREVIEW.includes(me.first) || can(me, "s.myshift"))) return json({ ok: true, off: true });
       const u = await getUser(req.headers.get("authorization") ?? "");
       const H = await import("../_shared/shifthome.ts");
-      return json(await H.shiftHome(me, u?.id ?? null));
+      return json(await H.shiftHome(me, u?.id ?? null, can(me, "mgmt") || me.role === "owner"));
     }
     if (b.act === "mslink") { // 12 Dec 2026 (Tate): Matside inside AMA OS. Accepts the signed-in person's Matside invite with their AMA OS
       // sign-in (Matside profile matched to their AMA OS staff record by email, then mobile), so they never sign in to Matside separately.

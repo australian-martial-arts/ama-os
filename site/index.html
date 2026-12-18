@@ -618,7 +618,7 @@
 .sh-l { display: flex; gap: 10px; align-items: center; text-align: left; background: var(--panel-2); border: 1px solid var(--line); border-radius: 14px; padding: 8px; color: inherit; }
 .sh-l img, .sh-lph { width: 64px; height: 48px; object-fit: cover; border-radius: 9px; flex: none; background: var(--icon); } .sh-l small { display: block; color: var(--ink-3); font-size: 12px; font-weight: 700; } .sh-l b { display: block; font-size: 14px; line-height: 1.25; }
 .sh-team { display: flex; flex-wrap: wrap; gap: 8px; } .sh-p { display: flex; gap: 8px; align-items: center; background: var(--panel-2); border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px 4px 4px; }
-.sh-p b { display: block; font-size: 13px; line-height: 1.1; } .sh-p small { display: block; font-size: 11px; color: var(--ink-3); }
+.sh-p small.sh-arr { color: var(--green); font-weight: 600; } .sh-p small.sh-arr.late { color: var(--err); } .sh-p b { display: block; font-size: 13px; line-height: 1.1; } .sh-p small { display: block; font-size: 11px; color: var(--ink-3); }
 .sh-av { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 800; background: var(--icon); color: var(--ink-2); position: relative; flex: none; }
 .sh-av.in::after { content: ""; position: absolute; right: -1px; bottom: -1px; width: 10px; height: 10px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 2px var(--panel-2); }
 .sh-task { display: grid; grid-template-columns: 1fr 90px auto; gap: 10px; align-items: center; width: 100%; text-align: left; background: none; border: 0; padding: 6px 0; color: inherit; }
@@ -1733,6 +1733,9 @@
         try { localStorage.setItem('amaosShift', JSON.stringify({ who: String(ME && ME.name || ''), at: SH.at, j: j })); } catch (e) {} shPaint();  ihShiftRedraw(); }, function () { SH.busy = 0; });
     }
     setInterval(function () { if (document.visibilityState === 'visible' && CUR === 'home' && $('osShift')) { shPaint(); if (Date.now() - SH.at > 180000) shiftHome(); } else if (document.visibilityState === 'visible' && CUR === 'ihub' && SH.j) { ihShiftRedraw(); if (Date.now() - SH.at > 180000) shiftHome(); } }, 60000);
+    /* 19 Dec 2026 (Tate: "on with you, show what time they arrived, to managers"): the server adds 'arrived' for managers only */
+    function shArr(p) { if (!p.arrived) return ''; var late = Math.round((new Date(p.arrived) - new Date(p.start_at)) / 60000);
+      return '<small class="sh-arr' + (late > 0 ? ' late' : '') + '">Arrived ' + shHm(p.arrived) + (late > 0 ? ', ' + late + ' min late' : '') + '</small>'; }
     function ihShiftRedraw() { var t = $('tabIh'); if (t && !t.hidden && IHV.d && ih2On() && (IHV.tab === 'today' || IHV.tab === 'roster') && !t.querySelector('.cu-back')) drawIh2(); }
     function shPaint() { SH_INFO = [];
       var box = $('osShift'), j = SH.j; if (!box || !j) return;
@@ -1779,7 +1782,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
           : x.early && (x.lessons || []).length ? '<p class="note sh-sec">The 2027 curriculum starts Mon 4 Jan.</p>' : '';
         var team = (x.team || []).length ? '<div class="sh-sec"><h3>On with you</h3><div class="sh-team">' + x.team.map(function (p) {
             var ini = String(p.name).split(' ').map(function (w) { return w.charAt(0); }).join('').slice(0, 2).toUpperCase();
-            return '<div class="sh-p" title="' + esc(p.name + ', ' + (p.area || '') + ', ' + shHm(p.start_at) + ' – ' + shHm(p.end_at)) + '"><span class="sh-av' + (p['in'] ? ' in' : '') + '">' + esc(ini) + '</span><span><b>' + esc(p.name) + '</b><small>' + esc(p.area || '') + ' · ' + shHm(p.start_at) + '–' + shHm(p.end_at) + '</small></span></div>'; }).join('') + '</div></div>' : '';
+            return '<div class="sh-p" title="' + esc(p.name + ', ' + (p.area || '') + ', ' + shHm(p.start_at) + ' – ' + shHm(p.end_at)) + '"><span class="sh-av' + (p['in'] ? ' in' : '') + '">' + esc(ini) + '</span><span><b>' + esc(p.name) + '</b><small>' + esc(p.area || '') + ' · ' + shHm(p.start_at) + '–' + shHm(p.end_at) + '</small>' + shArr(p) + '</span></div>'; }).join('') + '</div></div>' : '';
         var tasks = (x.tasks || []).length ? '<div class="sh-sec"><h3>Checklists</h3>' + x.tasks.map(function (t) { var pc = t.total ? Math.round(t.done * 100 / t.total) : 0;
             return '<button type="button" class="sh-task" data-shgo="/tasks/"><span>' + esc(t.name) + '</span><span class="sh-tb"><i style="width:' + pc + '%"></i></span><small>' + t.done + '/' + t.total + '</small></button>'; }).join('') + '</div>' : '';
         var notes = x.notes ? '<div class="sh-note"><b>Shift note</b> ' + esc(x.notes) + '</div>' : '';
