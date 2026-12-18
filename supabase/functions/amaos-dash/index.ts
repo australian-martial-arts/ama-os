@@ -778,7 +778,7 @@ Deno.serve(async (req) => {
       catch (e) { return json({ ok: false, error: String((e as Error).message ?? e).slice(0, 200) }); }
     }
     if (b.act === "evck") { // 18 Dec 2026 (Tate): holiday camp and Parents' Night Out check-in: who's here, sign-outs (Mark and Tate first)
-      if (!(HUB_PREVIEW.includes(me.first) || can(me, "s.evck"))) return json({ ok: false, error: "Event check-in isn't switched on for you yet. Ask Mark (Staff access: Event check-in)." }, 403);
+      // on for all staff (Tate, 18 Dec 2026)
       tag = "evck";
       const E = await import("../_shared/eventck.ts"), eb = b as unknown as Record<string, unknown>, op = String(eb.op ?? "");
       try {
