@@ -9,7 +9,7 @@
 // and day (EFC sign-ins, Christmas 2025 against the 4 weeks before it, worked out 18 Dec 2026: FACTORS).
 import { sql } from "./amaos.ts";
 import { cached } from "./ghl.ts";
-import { addShift, depAll, dep, dep as depRaw, meta, replaceShift, shiftDelete, shiftSave } from "./deputy.ts";
+import { addShift, depAll, dep, meta, replaceShift, shiftDelete, shiftSave } from "./deputy.ts";
 import { efcGet, efcLoc, SCHOOLS } from "./efc.ts";
 
 type Row = Record<string, unknown>;
@@ -233,17 +233,22 @@ export async function xrView() {
     }
     // who's available this day: not working, not on leave, not marked unavailable in Deputy (times shown if part of the day)
     const working = new Map<number, string[]>(); for (const x of dsh) if (x.emp) working.set(x.emp, (working.get(x.emp) ?? []).concat([x.school + " " + hmU(x.start) + "–" + hmU(x.end)]));
-    const d0 = unix(d, "00:00"), d1 = d0 + 86400, ua = new Map<number, string>();
-    for (const a of UA ?? []) { const st = n(a.StartTime), en = n(a.EndTime); if (!(st < d1 && en > d0) || n(a.Type) === 1) continue; // Type 1 = available (only "unavailable" blocks count)
-      const all = st <= d0 + 60 && en >= d1 - 60, e = n(a.Employee); if (ua.get(e) === "all day") continue; ua.set(e, all ? "all day" : (ua.has(e) ? ua.get(e) + ", " : "") + hmU(Math.max(st, d0)) + "–" + hmU(Math.min(en, d1))); }
+    // Deputy availability: Type 0 = one-off unavailable, 1 = recurring unavailable (2 = its weekly copies); 6 = recurring available (7 = its weekly copies)
+    const d0 = unix(d, "00:00"), d1 = d0 + 86400, ua = new Map<number, string>(), da = new Map<number, string>();
+    for (const a of UA ?? []) { const st = n(a.StartTime), en = n(a.EndTime), ty = n(a.Type); if (!(st < d1 && en > d0)) continue;
+      const M = ty === 0 || ty === 1 || ty === 2 ? ua : ty === 6 || ty === 7 ? da : null; if (!M) continue;
+      const all = st <= d0 + 60 && en >= d1 - 60, e = n(a.Employee); if (M.get(e) === "all day") continue; M.set(e, all ? "all day" : (M.has(e) ? M.get(e) + ", " : "") + hmU(Math.max(st, d0)) + "–" + hmU(Math.min(en, d1))); }
     const avail = m.people.map((p) => { const o = AV[d + "|" + p.id] ?? AV["*|" + p.id], ty = (types.get(p.id) ?? []).map((t) => ({ ld: "Little Dragons", outside: "Outside", admin: "Admin" } as Record<string, string>)[t] ?? t);
-      const st = onLeave[d]?.has(p.id) ? "leave" : working.has(p.id) ? "working" : o?.v === "no" ? "no" : ua.get(p.id) === "all day" ? "unavailable" : o?.v === "yes" ? "ifneeded" : askLeave[d]?.has(p.id) ? "asked" : "free";
+      const dA = da.get(p.id), un = ua.get(p.id);
+      const st = onLeave[d]?.has(p.id) ? "leave" : working.has(p.id) ? "working" : o?.v === "no" ? "no" : un === "all day" ? "unavailable" : o?.v === "yes" || dA ? "ifneeded" : askLeave[d]?.has(p.id) ? "asked" : "free";
+      const by = o?.v === "yes" ? o.by + (AV[d + "|" + p.id] ? "" : ", whole period") : "";
       const note = st === "leave" ? "On approved leave" : st === "working" ? working.get(p.id)!.join(", ") : st === "no" ? "Not available (" + o!.by + (AV[d + "|" + p.id] ? "" : ", whole period") + ")"
-        : st === "unavailable" ? "Unavailable all day (Deputy)" : (st === "ifneeded" ? "Available if needed (" + o!.by + (AV[d + "|" + p.id] ? "" : ", whole period") + ")" : st === "asked" ? "Has asked for leave (not approved yet)" : "") + (ua.has(p.id) ? (st === "free" || st === "ifneeded" ? " Unavailable " + ua.get(p.id) + " (Deputy)" : "") : "");
-      return { id: p.id, name: p.name, st, note: note.trim(), types: ty, set: o ? (AV[d + "|" + p.id] ? "day" : "all") : "" }; });
+        : st === "unavailable" ? "Unavailable all day (Deputy)"
+        : (st === "ifneeded" ? "Available if needed (" + [by, dA ? "Deputy" + (dA === "all day" ? "" : ": " + dA) : ""].filter(Boolean).join("; ") + ")" : st === "asked" ? "Has asked for leave (not approved yet)" : "") + (un && (st === "free" || st === "ifneeded") ? " Unavailable " + un + " (Deputy)" : "");
+      return { id: p.id, name: p.name, st, note: note.trim(), types: ty, set: o ? (AV[d + "|" + p.id] ? "day" : "all") : "", deputy: dA ? "available" : un ? "unavailable" : "" }; });
     return { date: d, label: lab(d), schools, closed: !schools.length, avail };
   });
-  return { ok: true, from: FROM, to: TO, open: XR_OPEN, days: out, roles: ROLES, offerOn: !!rc.on, offerMsg: s(rc.msg).trim() || "Hi, can you cover a {area} shift at {school} on {when}? First in, first served: tap Accept in the Deputy app to take it.", availRead: UA !== null, uaInfo: JSON.stringify(await depRaw("resource/EmployeeAvailability/INFO").catch((e: unknown) => String(e).slice(0, 100))).slice(0, 3000), uaStats: (() => { const ids = new Set(m.people.map((p) => p.id)), o: Record<string, Record<string, unknown>> = {};
+  return { ok: true, from: FROM, to: TO, open: XR_OPEN, days: out, roles: ROLES, offerOn: !!rc.on, offerMsg: s(rc.msg).trim() || "Hi, can you cover a {area} shift at {school} on {when}? First in, first served: tap Accept in the Deputy app to take it.", availRead: UA !== null, uaStats: (() => { const ids = new Set(m.people.map((p) => p.id)), o: Record<string, Record<string, unknown>> = {};
     for (const t of [...new Set((UA ?? []).map((x) => String(x.Type)))]) { const L = (UA ?? []).filter((x) => String(x.Type) === t), E = new Set(L.map((x) => n(x.Employee))), d0 = unix(FROM, "00:00"), d1 = unix(TO, "23:59");
       const inR = L.filter((x) => n(x.StartTime) < d1 && n(x.EndTime) > d0), wd: Record<string, number> = {}; inR.forEach((x) => { const k = new Date(n(x.StartTime) * 1000 + 11 * 3600e3).getUTCDay(); wd[k] = (wd[k] || 0) + 1; });
       const hm: Record<string, number> = {}; inR.forEach((x) => { const k = hmU(n(x.StartTime)) + "/" + Math.round((n(x.EndTime) - n(x.StartTime)) / 3600) + "h"; hm[k] = (hm[k] || 0) + 1; });
