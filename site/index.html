@@ -2379,6 +2379,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
           (j.canEfc ? '<div class="chips"><button type="button" class="chip" data-ckefc="' + esc(x) + '" data-on="' + (st.efc_on ? '' : '1') + '"' + (!st.efc_on && !(j.writable || {})[x] ? ' disabled title="AMA OS can’t write to EFC for this school yet"' : '') + '>' + (st.efc_on ? 'Back to practice mode' : 'Book into EFC') + '</button></div>' : '') + '</div>'; }).join('') + '</div>' +
         '<p class="tsum" style="margin-top:10px">Practice mode: sign-ins are kept in AMA OS only and nothing goes to EFC. Booking into EFC is switched on school by school after Mark’s OK.</p>';
       if (ME.first === 'mark' || ME.first === 'tate') home = '<div class="box" id="ckSpBox"><div class="cka-h"><b>Double class music (Spotify)</b></div><p class="tsum" id="ckSpMsg" style="margin:0 0 8px">Checking Spotify\u2026</p><div class="chips"><button type="button" class="chip cka-go" id="ckSpGo">Connect Spotify</button></div></div>' + home;
+      if (ME.first === 'mark' || ME.first === 'tate') home = '<div class="box" id="ckMuBox"><div class="cka-h"><b>Double class music (AMA\u2019s own songs)</b></div><p class="tsum" id="ckMuMsg" style="margin:0 0 8px">Loading\u2026</p><div id="ckMuIn"></div></div>' + home;
       h += pane('home', home);
 
       // ---- Tablets
@@ -2443,6 +2444,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
           ckApi({ act: 'qrlink', nonce: CKA.qr, school: $('ckQrSchool').value, name: $('ckQrName').value }).then(function (r) {
             if (r && r.ok) { CKA.qr = ''; loadCkA(); setTimeout(function () { msg('Connected. The tablet at ' + r.school + ' (' + r.name + ') signs in by itself within a few seconds.'); }, 500); }
             else { b.disabled = false; $('ckQrMsg').textContent = (r && r.error) || 'That didn\u2019t work. Scan the QR again.'; } }); }; }
+      if ($('ckMuBox')) ckMusic();
       if ($('ckSpGo')) {
         if (CKA.sp == null) { var spq = new URLSearchParams(location.search).get('sp'); if (spq) { CKA.sp = spq; try { var u0 = new URL(location.href); u0.searchParams.delete('sp'); history.replaceState(null, '', u0.pathname + u0.search + u0.hash); } catch (e) {} } else CKA.sp = ''; }
         if (CKA.sp) { msg(CKA.sp, !/^Connected/.test(CKA.sp) || /isn't Premium/.test(CKA.sp)); CKA.sp = ' '; }
@@ -2917,6 +2919,35 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
     document.addEventListener('click', function (e) { var a = e.target.closest && e.target.closest('#tabEvc a[href^="/events-new/"]'); if (!a) return; e.preventDefault(); go('evsite'); evSite(a.getAttribute('href')); }); // the calendar's "public" links stay inside AMA OS
     function loadEvc() { var el = $('tabEvc'); var go = function () { if (el.dataset.on) return; el.dataset.on = '1'; window.AMA_EVCAL_MOUNT(el, function (b) { var f = !(b.act === 'list' && !b._fresh), x = Object.assign({}, b); delete x._fresh; return Promise.resolve(hubAct(x, f)).then(function (r) { if (r && typeof r === 'object' && 'pageBase' in r) r.pageBase = '/events-new/'; return r; }); }); /* 16 Dec 2026 (Mark): the public buttons open the new events site */ }; // 1 Dec 2026: the calendar opens from the saved copy, then refreshes itself
       if (window.AMA_EVCAL_MOUNT) return go(); el.innerHTML = '<p class="note">Loading…</p>'; var s = document.createElement('script'); s.src = '/events/admin.js?v=20261201'; s.onload = go; s.onerror = function () { el.innerHTML = '<p class="note">Could not load the events calendar.</p>'; }; document.head.appendChild(s); }
+    /* 18 Dec 2026 (Tate: "i got all the music files, use that rather than spotify"): upload AMA's own songs for the Double class page.
+       Pick the playlist file (m3u8, from the music app) and the songs together: the playlist gives the order and the names. Kept private. */
+    function ckMusic() { var box = $('ckMuIn'), m = $('ckMuMsg'); if (!box) return;
+      var fmt = function (n) { return n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.round(n / 1024) + ' KB'; };
+      api('amaos-conn', { act: 'muslist' }).then(function (r) { if (!$('ckMuIn')) return;
+        if (!r || !r.ok) { m.textContent = (r && r.error) || 'Could not load the music.'; return; }
+        var L = r.lists || [];
+        m.textContent = L.length ? 'The Double class page plays these on the tablet itself (no Spotify needed). Staff press play once; it carries on through the list.' : 'No songs yet. Pick the playlist file (.m3u8) and the songs below and upload them: the Double class page then plays them instead of Spotify.';
+        box.innerHTML = L.map(function (l) { var here = l.tracks.filter(function (t) { return t.here; }), miss = l.tracks.filter(function (t) { return !t.here; }), mb = here.reduce(function (a, t) { return a + (t.size || 0); }, 0);
+          return '<div style="border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:0 0 8px"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b style="flex:1">' + esc(l.name) + '</b><span class="tsum">' + here.length + ' of ' + l.tracks.length + ' songs' + (mb ? ' · ' + fmt(mb) : '') + '</span><button type="button" class="chip" data-mudel="' + esc(l.id) + '">Remove playlist</button></div>' +
+            (miss.length ? '<details style="margin-top:6px"><summary class="tsum" style="cursor:pointer;color:var(--err)">' + miss.length + ' song' + (miss.length === 1 ? '' : 's') + ' still to upload</summary><p class="tsum" style="margin:4px 0">' + miss.map(function (t) { return esc(t.file); }).join('<br>') + '</p></details>' : '') +
+            (here.length ? '<details style="margin-top:6px"><summary class="tsum" style="cursor:pointer">Songs uploaded</summary><p class="tsum" style="margin:4px 0">' + here.map(function (t, i) { return (i + 1) + '. ' + esc((t.artist ? t.artist + ' - ' : '') + t.title); }).join('<br>') + '</p></details>' : '') + '</div>'; }).join('') +
+          '<div class="bkf"><label>Playlist name</label><input id="ckMuName" placeholder="e.g. LD AWESOME" value="' + esc(L.length === 1 ? L[0].name : '') + '"><label>Songs and the playlist file</label><input type="file" id="ckMuF" multiple accept="audio/*,.mp3,.m4a,.m3u8,.m3u"></div>' +
+          '<div class="chips" style="margin-top:8px"><button type="button" class="chip cka-go" id="ckMuGo">Upload</button></div><p class="tsum" id="ckMuP" style="margin:6px 0 0"></p>';
+        Array.prototype.forEach.call(box.querySelectorAll('[data-mudel]'), function (b) { b.onclick = function () { if (!confirm('Remove this playlist and its songs from AMA OS? (Your own copies are not touched.)')) return; b.disabled = true;
+          api('amaos-conn', { act: 'musdel', list: b.dataset.mudel }).then(function (x) { if (x && x.ok) ckMusic(); else { b.disabled = false; m.textContent = (x && x.error) || 'Not removed.'; } }); }; });
+        $('ckMuF').onchange = function () { var f = Array.prototype.filter.call(this.files, function (x) { return /\.m3u8?$/i.test(x.name); })[0]; if (!f || $('ckMuName').value.trim()) return;
+          f.text().then(function (t) { var mm = t.match(/#EXTPLAYLIST:(.+)/); if (mm && !$('ckMuName').value.trim()) $('ckMuName').value = mm[1].trim(); }); };
+        $('ckMuGo').onclick = function () { var b = this, F = Array.prototype.slice.call($('ckMuF').files || []), nm = $('ckMuName').value.trim(), p = $('ckMuP');
+          if (!F.length) { p.textContent = 'Pick the songs first (you can pick lots at once).'; return; } if (!nm) { p.textContent = 'Name the playlist first.'; return; }
+          F.sort(function (a, c) { return (/\.m3u8?$/i.test(c.name) ? 1 : 0) - (/\.m3u8?$/i.test(a.name) ? 1 : 0); }); // the playlist file first
+          b.disabled = true; var i = 0, ok = 0, bad = [];
+          var next = function () { if (i >= F.length) { p.textContent = 'Uploaded ' + ok + ' of ' + F.length + '.' + (bad.length ? ' Not uploaded: ' + bad.join('; ') : ''); b.disabled = false; setTimeout(ckMusic, 1200); return; }
+            var f = F[i++]; p.textContent = 'Uploading ' + i + ' of ' + F.length + ': ' + f.name + '…';
+            api('amaos-conn', { act: 'musup', list: nm, file: f.name }).then(function (u) { if (!u || !u.ok) { bad.push(f.name + ' (' + ((u && u.error) || 'refused') + ')'); return next(); }
+              fetch(u.url, { method: 'PUT', headers: { 'Content-Type': /\.m3u8?$/i.test(f.name) ? 'text/plain' : (f.type || 'audio/mpeg'), 'cache-control': 'max-age=31536000', 'x-upsert': 'true' }, body: f })
+                .then(function (x) { if (x.ok) ok++; else bad.push(f.name + ' (' + x.status + ')'); next(); }, function () { bad.push(f.name + ' (no internet)'); next(); }); }); };
+          next(); };
+      }); }
     function loadCamp(fresh) { var el = $('tabCamp'); if (!el.innerHTML) el.innerHTML = '<h2 class="sec">Holiday camp</h2><p class="note">Loading…</p>';
       var cb = function (j) { if (CUR !== 'camp' || el.querySelector('.cped:not([hidden])') || Array.prototype.some.call(el.querySelectorAll('.cpf textarea,.cpf input'), function (i) { return i === document.activeElement; })) return; CPV.d = j; drawCamp(); };
       if (fresh) hubAct({ kind: 'camphub' }, true).then(cb); else hubRead({ kind: 'camphub' }, 'camp', cb); }
