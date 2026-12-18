@@ -96,13 +96,14 @@
           (f.k && f.lvl !== 'info' ? (pick ? '<button class="xr-btn go" data-ok="' + si + ':' + fi + ':day">OK this day</button><button class="xr-btn go" data-ok="' + si + ':' + fi + ':all">OK every day at ' + esc(s.school) + '</button><button class="xr-btn" data-ok="' + si + ':' + fi + ':x">Cancel</button>' : '<button class="xr-btn" data-ok="' + si + ':' + fi + ':pick">OK without</button>') : '') + '</div>'; });
       if (S.form && S.form.si === si) h += formHtml(s);
       h += '<div class="xr-two" style="margin-top:8px"><div><table class="xr-t"><tr><th>Who</th><th>Role</th><th>Time</th><th></th></tr>' +
-        (s.shifts.length ? s.shifts.map(function (p) { return '<tr><td><b>' + esc(p.name) + '</b>' + (p.leave ? '<span class="xr-tag red">on leave</span>' : '') + (!p.pub ? '<span class="xr-tag">unpublished</span>' : '') + (!p.matside && p.emp ? '<span class="xr-tag">not in Matside</span>' : '') + '</td><td>' + roleSel(p) + '<div class="xr-note">' + (p.set ? 'set here' : 'from ' + esc(p.area || 'Deputy')) + '</div></td><td>' + ap(p.s) + '–' + ap(p.e) + '</td><td><button class="xr-btn" data-rep="' + si + ':' + p.id + '">Replace</button></td></tr>'; }).join('') : '<tr><td colspan="4" class="xr-note">Nobody rostered in Deputy.</td></tr>') +
+        (s.shifts.length ? s.shifts.map(function (p) { return '<tr><td><b>' + esc(p.name) + '</b>' + (p.leave ? '<span class="xr-tag red">on leave</span>' : '') + (!p.pub ? '<span class="xr-tag">unpublished</span>' : '') + (!p.matside && p.emp ? '<span class="xr-tag">not in Matside</span>' : '') + '</td><td>' + roleSel(p) + '<div class="xr-note">' + (p.set ? 'set here' : 'from ' + esc(p.area || 'Deputy')) + '</div></td><td>' + ap(p.s) + '–' + ap(p.e) + '</td><td style="white-space:nowrap"><button class="xr-btn" data-tim="' + si + ':' + p.id + '">Change times</button> <button class="xr-btn" data-rep="' + si + ':' + p.id + '">Replace</button></td></tr>'; }).join('') : '<tr><td colspan="4" class="xr-note">Nobody rostered in Deputy.</td></tr>') +
         (s.msOnly.length ? s.msOnly.map(function (y) { return '<tr><td>' + esc(y.name) + '<span class="xr-tag">Matside only</span></td><td>' + esc(y.role) + '</td><td>' + ap(y.s) + '–' + ap(y.e) + '</td><td></td></tr>'; }).join('') : '') +
         '</table><div style="margin-top:8px"><button class="xr-btn go" data-add="' + si + '">+ Add a shift</button></div></div>';
       h += '<div><table class="xr-t"><tr><th>Class</th><th>Time</th><th>Normal</th><th>Expect</th></tr>' + (s.classes.length ? s.classes.map(function (k) { return '<tr><td>' + esc(k.name) + '</td><td>' + ap(k.start) + '–' + ap(k.end) + '</td><td>' + (k.normal == null ? '–' : k.normal) + '</td><td><b>' + (k.exp == null ? '–' : k.exp) + '</b></td></tr>'; }).join('') : '<tr><td colspan="4" class="xr-note">No classes on the EFC timetable.</td></tr>') + '</table>';
       if (s.plan) h += '<details style="margin-top:8px"><summary class="xr-note" style="cursor:pointer">November plan for this day</summary><div class="xr-list">' + s.plan.map(function (p) { return '<div class="xr-p"><b>' + esc(p.name) + ' ' + esc(p.time) + '</b><span>' + esc(p.note) + '</span></div>'; }).join('') + '</div></details>';
       h += '</div></div></div>';
     });
+    h += availHtml(x, L);
     h += '<p class="xr-note">Expected students: each class’s average over the 4 weeks before 19 Dec, times last Christmas’s drop at that school on that day (EFC sign-ins). Changes here are published in Deputy straight away (the staff member gets Deputy’s notice) and made in Matside too.</p></div>';
     host.innerHTML = h;
     host.querySelectorAll('[data-fix]').forEach(function (b) { b.onclick = function () { var p = b.getAttribute('data-fix').split(':'), s = L[+p[0]], f = s.flags[+p[1]].fix; doFix(+p[0], s, f, b); }; });
@@ -112,6 +113,9 @@
     host.querySelectorAll('[data-role]').forEach(function (sel) { sel.onchange = function () { var all = !!(host.querySelector('[data-allroles]') || {}).checked; sel.disabled = true;
       call({ op: 'role', rid: +sel.getAttribute('data-role'), role: sel.value, all: all }).then(function (r) { toast(r.msg || 'Saved.'); load(); }).catch(function (e) { toast(e.message, true); sel.disabled = false; }); }; });
     var ar = host.querySelector('[data-allroles]'); if (ar) { ar.checked = !!S.allRoles; ar.onchange = function () { S.allRoles = ar.checked; }; }
+    host.querySelectorAll('[data-av]').forEach(function (b) { b.onclick = function () { var si = L.findIndex(function (s) { return !s.closedHere; }), s = L[si], k = s.classes;
+      S.form = { si: si, op: 'add', school: s.school, area: 'Instructor', start: k[0] ? k[0].start : '15:30', end: k[0] ? k[k.length - 1].end : '19:00', emp: +b.getAttribute('data-av') }; panel(); var fm = document.querySelector('#xrPanel .xr-form'); if (fm) fm.scrollIntoView({ behavior: 'smooth', block: 'center' }); }; });
+    host.querySelectorAll('[data-tim]').forEach(function (b) { b.onclick = function () { var p = b.getAttribute('data-tim').split(':'); S.form = { si: +p[0], op: 'times', rid: +p[1] }; panel(); }; });
     host.querySelectorAll('[data-rep]').forEach(function (b) { b.onclick = function () { var p = b.getAttribute('data-rep').split(':'); S.form = { si: +p[0], op: 'replace', rid: +p[1] }; panel(); }; });
     host.querySelectorAll('[data-add]').forEach(function (b) { b.onclick = function () { var si = +b.getAttribute('data-add'), s = L[si], k = s.classes; S.form = { si: si, op: 'add', school: s.school, area: 'Instructor', start: k[0] ? k[0].start : '15:30', end: k[0] ? k[k.length - 1].end : '19:00' }; panel(); }; });
     var fm = host.querySelector('.xr-form'); if (fm) wireForm(fm, L[S.form.si]);
@@ -119,6 +123,15 @@
   function roleSel(p) { var R = S.data.roles || ['Head instructor', 'Senior instructor', 'Little Dragons', 'Instructor', 'Support', 'Admin'];
     if (R.indexOf(p.role) < 0) R = [p.role].concat(R);
     return '<select class="xr-role" data-role="' + p.id + '">' + R.map(function (r) { return '<option' + (r === p.role ? ' selected' : '') + '>' + esc(r) + '</option>'; }).join('') + (p.set ? '<option value="">Back to Deputy’s area</option>' : '') + '</select>'; }
+  function availHtml(x, L) {
+    var A = x.avail || [], g = function (st) { return A.filter(function (p) { return p.st === st; }); }, free = g('free'), sc = (L.filter(function (s) { return !s.closedHere; })[0] || {}).school || '';
+    var row = function (p, btn) { return '<div class="xr-p"><b>' + esc(p.name) + '</b><span>' + (p.note ? esc(p.note) + ' ' : '') + (btn && sc ? '<button class="xr-btn" data-av="' + p.id + '">Roster at ' + esc(sc) + '</button>' : '') + '</span></div>'; };
+    var h = '<div class="xr-sch"><h4>Who’s available · ' + esc(x.label) + '</h4>' + (S.data.availRead === false ? '<p class="xr-note">Couldn’t read Deputy’s unavailability just now, so this only uses shifts and leave.</p>' : '') +
+      '<p class="xr-note">Not working that day, not on leave and not marked unavailable in Deputy.' + (S.school === 'All' ? ' Pick a school above to roster them there.' : '') + '</p><div class="xr-list">' + (free.length ? free.map(function (p) { return row(p, S.school !== 'All'); }).join('') : '<p class="xr-note">Nobody free.</p>') + '</div>';
+    var more = g('asked').concat(g('unavailable'), g('working'), g('leave'));
+    if (more.length) h += '<details style="margin-top:8px"><summary class="xr-note" style="cursor:pointer">Not available or already working (' + more.length + ')</summary><div class="xr-list">' + more.map(function (p) { return row(p, false); }).join('') + '</div></details>';
+    return h + '</div>';
+  }
   function fixLabel(f) { return f.op === 'add' ? 'Add a shift' : f.op === 'replace' ? 'Replace' : f.op === 'publish' ? 'Publish' : f.op === 'tomatside' ? 'Add to Matside' : f.op === 'todeputy' ? 'Add to Deputy' : 'Fix'; }
   function doFix(si, s, f, btn) {
     if (f.op === 'add') { S.form = { si: si, op: 'add', school: f.school, area: f.area, start: f.start, end: f.end }; panel(); return; }
@@ -135,12 +148,15 @@
   }
   function formHtml(s) {
     var f = S.form, d = S.data;
+    if (f.op === 'times') { var t = s.shifts.filter(function (p) { return p.id === f.rid; })[0] || {};
+      return '<div class="xr-form"><b>Change times · ' + esc(t.name || 'shift') + ' (now ' + ap(t.s) + '–' + ap(t.e) + ')</b><div class="xr-row"><label>Start<input type="time" data-f="start" value="' + esc(t.s) + '"></label><label>Finish<input type="time" data-f="end" value="' + esc(t.e) + '"></label></div>' +
+        '<label>Reason<input data-f="reason" placeholder="e.g. stays for Master’s Club"></label><div><button class="xr-btn go" data-go>Save and publish</button> <button class="xr-btn" data-x>Cancel</button></div><div class="xr-note">Published in Deputy straight away (they get Deputy’s notice). Matside changes too when the shift gets longer; a shorter or moved shift needs changing in Matside by hand.</div></div>'; }
     if (f.op === 'replace') { var sh = s.shifts.filter(function (p) { return p.id === f.rid; })[0];
       return '<div class="xr-form"><b>Replace ' + esc(sh ? sh.name : 'shift') + (sh ? ' · ' + ap(sh.s) + '–' + ap(sh.e) + ' (' + esc(sh.role) + ')' : '') + '</b><label>Who takes it<select data-f="emp"><option value="">Choose…</option>' + peopleFor(s) + '</select></label>' +
         '<label>Reason<input data-f="reason" placeholder="e.g. Phu covering for Lincoln"></label><div><button class="xr-btn go" data-go>Replace and publish</button> <button class="xr-btn" data-x>Cancel</button></div><div class="xr-note">Published in Deputy straight away (they get Deputy’s notice) and changed in Matside too.</div></div>'; }
     var units = d.units.filter(function (u) { return u.school === f.school || u.school.indexOf(f.school) > -1 || f.school.indexOf(u.school) > -1; });
     var pick = units.filter(function (u) { return u.role === roleName(f.area); })[0] || units[0];
-    return '<div class="xr-form"><b>Add a shift · ' + esc(f.school) + ' · ' + esc(S.data.days.filter(function (y) { return y.date === S.day; })[0].label) + '</b><div class="xr-row"><label>Who<select data-f="emp"><option value="">Choose…</option>' + peopleFor(s) + '</select></label>' +
+    return '<div class="xr-form"><b>Add a shift · ' + esc(f.school) + ' · ' + esc(S.data.days.filter(function (y) { return y.date === S.day; })[0].label) + '</b><div class="xr-row"><label>Who<select data-f="emp"><option value="">Choose…</option>' + peopleFor(s).replace('value="' + f.emp + '"', 'value="' + f.emp + '" selected') + '</select></label>' +
       '<label>Area<select data-f="unit">' + units.map(function (u) { return '<option value="' + u.id + '"' + (pick && u.id === pick.id ? ' selected' : '') + '>' + esc(u.name) + '</option>'; }).join('') + '</select></label>' +
       '<label>Role<select data-f="role">' + (S.data.roles || []).map(function (r) { return '<option' + (r === roleName(f.area) ? ' selected' : '') + '>' + esc(r) + '</option>'; }).join('') + '</select></label>' + '<label>Start<input type="time" data-f="start" value="' + esc(f.start) + '"></label><label>Finish<input type="time" data-f="end" value="' + esc(f.end) + '"></label></div>' +
       '<label>Reason<input data-f="reason" placeholder="e.g. extra senior for the 4:30pm Dragons"></label><div><button class="xr-btn go" data-go>Add and publish</button> <button class="xr-btn" data-x>Cancel</button></div><div class="xr-note">Published in Deputy straight away (they get Deputy’s notice) and added in Matside too.</div></div>';
@@ -150,10 +166,10 @@
     var v = function (k) { var e = fm.querySelector('[data-f="' + k + '"]'); return e ? e.value : ''; };
     fm.querySelector('[data-x]').onclick = function () { S.form = null; panel(); };
     fm.querySelector('[data-go]').onclick = function () {
-      var b = this, f = S.form, body = f.op === 'replace' ? { op: 'replace', rid: f.rid, emp: +v('emp'), reason: v('reason') } : { op: 'add', emp: +v('emp'), unit: +v('unit'), role: v('role'), date: S.day, start: v('start'), end: v('end'), reason: v('reason') };
-      if (!body.emp) { toast('Choose who.', true); return; }
+      var b = this, f = S.form, body = f.op === 'times' ? { op: 'times', rid: f.rid, start: v('start'), end: v('end'), reason: v('reason') } : f.op === 'replace' ? { op: 'replace', rid: f.rid, emp: +v('emp'), reason: v('reason') } : { op: 'add', emp: +v('emp'), unit: +v('unit'), role: v('role'), date: S.day, start: v('start'), end: v('end'), reason: v('reason') };
+      if (f.op !== 'times' && !body.emp) { toast('Choose who.', true); return; }
       b.disabled = true; b.textContent = 'Publishing…';
-      call(body).then(function (r) { toast(r.msg || 'Done.'); S.form = null; load(); }).catch(function (e) { toast(e.message, true); b.disabled = false; b.textContent = f.op === 'replace' ? 'Replace and publish' : 'Add and publish'; });
+      call(body).then(function (r) { toast(r.msg || 'Done.'); S.form = null; load(); }).catch(function (e) { toast(e.message, true); b.disabled = false; b.textContent = f.op === 'times' ? 'Save and publish' : f.op === 'replace' ? 'Replace and publish' : 'Add and publish'; });
     };
   }
   function open(el) { css(); S.el = el; if (S.data) render(); load(!S.data); }

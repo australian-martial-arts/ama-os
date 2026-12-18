@@ -475,7 +475,7 @@ async function refresh(what: string, school: string) {
   }
   if (what === "xrcheck") { // 18 Dec 2026: Christmas roster self-check (counts and kinds of flag only, no names)
     const X = await import("../_shared/xmasroster.ts"), v = await X.xrView(), kind = (t: string) => t.replace(/[A-Z][a-z]+(?: [A-Z][a-z]+)?(?='s| is| [0-9])/g, "<name>").replace(/\d{1,2}(:\d{2})?(am|pm)/g, "<t>").slice(0, 70);
-    return { ok: true, people: v.people.length, units: v.units.map((u) => u.school + "/" + u.name + "=" + u.role), days: v.days.map((d) => d.date + " " + (d.closed ? "closed" : (d.schools as Record<string, unknown>[]).map((x) => {
+    return { ok: true, availRead: v.availRead, uaTypes: v.uaTypes, avail: v.days.map((d) => d.date.slice(5) + ":" + JSON.stringify(((d as { avail?: { st: string }[] }).avail ?? []).reduce((o: Record<string, number>, x) => { o[x.st] = (o[x.st] || 0) + 1; return o; }, {}))).join(" "), people: v.people.length, units: v.units.map((u) => u.school + "/" + u.name + "=" + u.role), days: v.days.map((d) => d.date + " " + (d.closed ? "closed" : (d.schools as Record<string, unknown>[]).map((x) => {
       const f = x.flags as { lvl: string; t: string }[]; return String(x.school).slice(0, 4) + " cls" + (x.classes as unknown[]).length + " sh" + (x.shifts as unknown[]).length + " ms" + (x.msOnly as unknown[]).length + " exp" + x.expected + " " + JSON.stringify(x.checks) + " flags[" + f.map((y) => y.lvl[0] + ":" + kind(y.t)).join(" | ") + "]"; }).join(" ; "))) };
   }
   if (what.startsWith("w3check")) { // 14 Dec 2026: wave 3 side-by-side checks, as Mark (also hourly from the scheduled refresh)
@@ -1591,7 +1591,7 @@ Deno.serve(async (req) => {
           return json(r);
         } catch (e) { return json({ ok: false, error: "The booking didn't finish (" + String((e as Error).message ?? e).slice(0, 100) + "). Check the family's trials in GHL before booking again." }); } // never retried through the hub: a half-made booking must not be made twice
       }
-      if (NATIVE.trialff && hubRole !== "instructor" && (kind === "trialcallback" || (kind === "trialmove" && !body.notify))) { // 8 Dec 2026: called back / move (no text) done by AMA OS
+      if (NATIVE.trialff && hubRole !== "instructor" && (kind === "trialcallback" || kind === "trialmove")) { // 8 Dec 2026: called back / move (no text) done by AMA OS
         try {
           const r = kind === "trialcallback" ? await trialCallback({ name: String(me.name) }, body) : await trialMove({ name: String(me.name) }, body, async (t, kc, id, f) => { await sql`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values (${t}, ${id}, ${kc}, 'set', ${sql.json(f as never)}, ${me.name})`; });
           await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, ${kind + " (native)"}, ${sql.json({ body, ok: r.ok } as never)})`;

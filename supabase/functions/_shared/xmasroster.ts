@@ -9,7 +9,7 @@
 // and day (EFC sign-ins, Christmas 2025 against the 4 weeks before it, worked out 18 Dec 2026: FACTORS).
 import { sql } from "./amaos.ts";
 import { cached } from "./ghl.ts";
-import { addShift, depAll, dep, meta, replaceShift } from "./deputy.ts";
+import { addShift, depAll, dep, meta, replaceShift, shiftSave } from "./deputy.ts";
 import { efcGet, efcLoc, SCHOOLS } from "./efc.ts";
 
 type Row = Record<string, unknown>;
@@ -110,16 +110,18 @@ async function okMap(): Promise<Record<string, string>> { const r = await sql`se
 
 /** Everything for the calendar. */
 export async function xrView() {
-  const DAYS = days(), [m, mm, pl, ro, lv, RM, OK] = await Promise.all([meta(), msMeta(), plan(),
+  const DAYS = days(), [m, mm, pl, ro, lv, RM, OK, UA] = await Promise.all([meta(), msMeta(), plan(),
     depAll("Roster", { s1: { field: "Date", type: "ge", data: FROM }, s2: { field: "Date", type: "le", data: TO } }),
-    depAll("Leave", { s1: { field: "DateEnd", type: "ge", data: FROM } }).catch(() => [] as Row[]), roleMap(), okMap()]);
+    depAll("Leave", { s1: { field: "DateEnd", type: "ge", data: FROM } }).catch(() => [] as Row[]), roleMap(), okMap(),
+    // 18 Dec 2026 (Mark: "can i also see who is available"): times people have marked themselves unavailable in Deputy
+    depAll("EmployeeAvailability", { s1: { field: "EndTime", type: "ge", data: unix(FROM, "00:00") } }).catch((e) => { console.error("xr unavailability", String(e).slice(0, 120)); return null; })]);
   const U = new Map(m.units.map((u) => [u.id, u])), MU = new Map(mm.units.map((u) => [u.id, u])), MP = new Map(mm.people.map((p) => [p.id, p.name]));
   const msByName = new Map(mm.people.map((p) => [norm(p.name), p.id]));
   const [tts, nms, msDays] = await Promise.all([Promise.all(SCHOOLS.map(classes)), Promise.all(SCHOOLS.map(normals)),
     Promise.all(DAYS.map((d) => msJ(sql`select ama_ms.ms_today(${d}::date) as j`).then((j) => ((j as Row)?.ro ?? []) as Row[]).catch(() => [] as Row[])))]);
-  // approved leave per person per day
-  const onLeave: Record<string, Set<number>> = {};
-  for (const l of lv) { if (n(l.Status) !== 1) continue; const a = s(l.DateStart || l.Start).slice(0, 10), b = s(l.DateEnd || l.End).slice(0, 10);
+  // approved leave per person per day (and leave asked for, not yet approved)
+  const onLeave: Record<string, Set<number>> = {}, askLeave: Record<string, Set<number>> = {};
+  for (const l of lv) { if (n(l.Status) === 0) { const a = s(l.DateStart || l.Start).slice(0, 10), b = s(l.DateEnd || l.End).slice(0, 10); for (const d of DAYS) if (d >= a && d <= b) (askLeave[d] ??= new Set()).add(n(l.Employee)); } if (n(l.Status) !== 1) continue; const a = s(l.DateStart || l.Start).slice(0, 10), b = s(l.DateEnd || l.End).slice(0, 10);
     for (const d of DAYS) if (d >= a && d <= b) (onLeave[d] ??= new Set()).add(n(l.Employee)); }
   const dep: Shift[] = ro.map((r) => { const u = U.get(n(r.OperationalUnit)); const st = n(r.StartTime), en = n(r.EndTime);
     return { src: "deputy", id: n(r.Id), emp: n(r.Employee), name: m.names[s(r.Employee)] || "Open shift", school: u?.school ?? "?", area: u?.name ?? "", role: roleOf(u?.name ?? ""), unit: n(r.OperationalUnit),
@@ -134,7 +136,7 @@ export async function xrView() {
       if (t) { used.add(t.id); x.twin = t.id; if (x.role === "Instructor" && t.role !== "Instructor") { x.role = t.role; x.area = x.area + " / " + t.area; } } x.leave = onLeave[d]?.has(x.emp) ?? false; if (RM[String(x.id)]) { x.set = true; x.role = RM[String(x.id)]; } }
     const schools: Row[] = [];
     if (CLOSED[d]) { const left = SCHOOLS.map((sc, si) => ({ school: sc, n: (tts[si] ?? []).filter((c) => c.day === d).length, sh: dsh.filter((x) => sameSchool(x.school, sc)).length + msh.filter((y) => sameSchool(y.school, sc)).length })).filter((x) => x.n || x.sh);
-      return { date: d, label: lab(d), schools, closed: true, reason: CLOSED[d], efcLeft: left }; }
+      return { date: d, label: lab(d), schools, closed: true, reason: CLOSED[d], efcLeft: left, avail: [] }; }
     for (let si = 0; si < SCHOOLS.length; si++) {
       const sc = SCHOOLS[si], tt = tts[si], cl = (tt ?? []).filter((c) => c.day === d), wd = new Date(d + "T00:00:00Z").getUTCDay(), f = factor(sc, d);
       const cls = cl.map((c) => { const base = nms[si][wd + "|" + norm(c.name) + "|" + c.start]; return { ...c, normal: base ?? null, exp: base == null ? null : Math.round(base * f) }; });
@@ -191,9 +193,16 @@ export async function xrView() {
         msOnly: ms.map((y) => ({ id: y.id, name: y.name, area: y.area, role: y.role, s: y.s, e: y.e })), plan: pp,
         checks: { senior, ld, admin, support: sh.filter((x) => x.emp && (x.role === "Support" || x.role === "Instructor")).length, staff: new Set(sh.filter((x) => x.emp).map((x) => x.emp)).size }, expected: expTot, flags });
     }
-    return { date: d, label: lab(d), schools, closed: !schools.length };
+    // who's available this day: not working, not on leave, not marked unavailable in Deputy (times shown if part of the day)
+    const working = new Map<number, string[]>(); for (const x of dsh) if (x.emp) working.set(x.emp, (working.get(x.emp) ?? []).concat([x.school + " " + hmU(x.start) + "–" + hmU(x.end)]));
+    const d0 = unix(d, "00:00"), d1 = d0 + 86400, ua = new Map<number, string>();
+    for (const a of UA ?? []) { const st = n(a.StartTime), en = n(a.EndTime); if (!(st < d1 && en > d0) || n(a.Type) === 1) continue; // Type 1 = available (only "unavailable" blocks count)
+      const all = st <= d0 + 60 && en >= d1 - 60; ua.set(n(a.Employee), all ? "all day" : hmU(Math.max(st, d0)) + "–" + hmU(Math.min(en, d1))); }
+    const avail = m.people.map((p) => ({ id: p.id, name: p.name, st: onLeave[d]?.has(p.id) ? "leave" : working.has(p.id) ? "working" : ua.get(p.id) === "all day" ? "unavailable" : askLeave[d]?.has(p.id) ? "asked" : "free",
+      note: onLeave[d]?.has(p.id) ? "On approved leave" : working.has(p.id) ? working.get(p.id)!.join(", ") : ua.has(p.id) ? "Unavailable " + ua.get(p.id) : askLeave[d]?.has(p.id) ? "Has asked for leave (not approved yet)" : "" }));
+    return { date: d, label: lab(d), schools, closed: !schools.length, avail };
   });
-  return { ok: true, from: FROM, to: TO, open: XR_OPEN, days: out, roles: ROLES,
+  return { ok: true, from: FROM, to: TO, open: XR_OPEN, days: out, roles: ROLES, availRead: UA !== null, uaTypes: (UA ?? []).reduce((o: Record<string, number>, x) => { const k = String(x.Type ?? "?"); o[k] = (o[k] || 0) + 1; return o; }, {}),
     people: m.people.map((p) => ({ id: p.id, name: p.name })), units: m.units.map((u) => ({ id: u.id, school: u.school, name: u.name, role: roleOf(u.name) })),
     leave: Object.fromEntries(Object.entries(onLeave).map(([d, v]) => [d, [...v]])), at: new Date().toISOString() };
 }
@@ -217,6 +226,22 @@ async function depShift(rid: number) { const r = await dep("resource/Roster/" + 
 export async function xrAct(by: string, b: Row) {
   const op = s(b.op), m = await meta(), U = new Map(m.units.map((u) => [u.id, u])), reason = (s(b.reason).trim() || "Christmas roster (AMA OS)").slice(0, 300);
   const q = queue(by), note = (t: string) => t + " (by " + by + ", Christmas roster)";
+  if (op === "times") { // 18 Dec 2026 (Mark: "how do i adjust shift times here?"): new start and finish, published in Deputy; Matside follows
+    const rid = n(b.rid), before = await depShift(rid), d = ymd(new Date(n(before.StartTime) * 1000)), a = s(b.start), z = s(b.end);
+    if (!/^\d{2}:\d{2}$/.test(a) || !/^\d{2}:\d{2}$/.test(z)) return { ok: false, error: "Set the start and finish times." };
+    const st = unix(d, a), en = unix(d, z); if (!(en > st)) return { ok: false, error: "The finish time must be after the start time." };
+    const r = await shiftSave({ name: by }, { id: rid, start: d + "T" + a, end: d + "T" + z, unit: n(before.OperationalUnit), emp: n(before.Employee), reason: note(reason) }, queue(by));
+    if (!r.ok) return r;
+    let msg = ""; try {
+      const j = await msJ(sql`select ama_ms.ms_today(${d}::date) as j`) as Row, mm = await msMeta(), MU = new Map(mm.units.map((u) => [u.id, u])), unit = U.get(n(before.OperationalUnit)), was = m.names[s(before.Employee)] ?? "";
+      const y = ((j?.ro ?? []) as Row[]).find((x) => sameSchool(MU.get(n(x.OperationalUnit))?.school ?? "", unit?.school ?? "") && Math.abs(n(x.StartTime) - n(before.StartTime)) <= 900 && Math.abs(n(x.EndTime) - n(before.EndTime)) <= 900 && first(mm.people.find((p) => p.id === n(x.Employee))?.name ?? "") === first(was));
+      if (!y) msg = " It isn't in Matside, so nothing to change there.";
+      else if (Math.abs(n(y.StartTime) - st) < 60 && en > n(y.EndTime)) { const x = await msJ(sql`select ama_ms.ms_extend(${n(y.Id)}, ${Math.round((en - n(y.EndTime)) / 60)}) as j`) as Row; msg = x?.ok ? " Matside updated too." : " Matside didn't update: change it there by hand."; }
+      else if (Math.abs(n(y.StartTime) - st) < 60 && Math.abs(n(y.EndTime) - en) < 60) msg = " Matside already matches.";
+      else msg = " Matside can only be lengthened from AMA OS, so change this one in Matside by hand.";
+    } catch (e) { msg = " Matside didn't update (" + String((e as Error).message ?? e).slice(0, 60) + ")."; }
+    return { ok: true, msg: "Shift now " + ampm(a) + "–" + ampm(z) + ", published in Deputy." + msg };
+  }
   if (op === "okflag") { // OK a warning without fixing it (this day, or every day at this school)
     const k = s(b.k).slice(0, 60), sc = s(b.school), d = s(b.date); if (!k || !SCHOOLS.includes(sc)) return { ok: false, error: "Missing details." };
     const key = (b.all ? "*" : d) + "|" + sc + "|" + (b.all ? k.split(":")[0] : k), cur = await okMap();
