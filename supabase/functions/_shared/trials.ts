@@ -161,7 +161,19 @@ export async function trialMove(who: { name: string }, b: Row, q: Queue) {
   const was = s(b.was).slice(0, 120);
   if (ev.contactId) { try { await ghlSend("POST", "/contacts/" + s(ev.contactId) + "/notes", { body: "Trial moved in the hub by " + who.name + (was ? " from " + was : "") + " to " + cal.loc + ", " + cal.cls + ", " + when + "." }); } catch { /* note only */ } }
   await q("Hub trial bookings", "Event ID", id, { School: cal.loc, Class: cal.cls, Trial: when }).catch(() => {});
-  return { ok: true, loc: cal.loc, cls: cal.cls, when, texted: "", native: true };
+  let texted = "";
+  if (b.notify && ev.contactId) { // 16 Dec 2026 (Mark: "do the trials"): the hub's move text (tbMoveText_), word for word, now sent by AMA OS
+    try { const c = ((await ghl("/contacts/" + s(ev.contactId))).contact ?? {}) as Row;
+      if (!s(c.phone)) texted = "no mobile"; else {
+        const student = kids.length ? kids.map((k) => k.split(" ")[0]).join(" and ") : "your";
+        const day = AU({ timeZone: TZ, weekday: "short", day: "numeric", month: "short" }).format(start).replace(",", ""), time = AU({ timeZone: TZ, hour: "numeric", minute: "2-digit", hour12: true }).format(start).replace(/\s/g, "").toLowerCase();
+        let txt = "Hi " + (s(c.firstName).trim() || "there") + ", quick update: " + student + "'s free trial at AMA " + cal.loc + " is now in our " + cal.cls + " on " + day + " at " + time + ". See you then! Any questions, just reply here.";
+        const { promoCids } = await import("./ghl.ts"); if ((await promoCids().catch(() => [] as string[])).includes(s(ev.contactId))) txt = txt.replace("'s free trial at AMA", "'s first class at AMA"); // promotions: no 'free trial'
+        const { sendSms } = await import("./send.ts"); texted = await sendSms(s(c.phone), txt);
+        try { await ghlSend("POST", "/contacts/" + s(ev.contactId) + "/notes", { body: "Trial move text " + (/^sent/.test(texted) ? "sent" : "NOT sent") + ": " + txt }); } catch { /* note only */ } } }
+    catch (e) { texted = "not sent (" + String((e as Error).message ?? e).slice(0, 80) + ")"; }
+  }
+  return { ok: true, loc: cal.loc, cls: cal.cls, when, texted, native: true };
 }
 
 // ---------------- Book a trial (hub hubTrialBookRaw_), done by AMA OS in GHL ----------------
