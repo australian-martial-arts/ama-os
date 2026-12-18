@@ -162,12 +162,20 @@ async function pinWho(mobile: unknown, pin: unknown): Promise<{ ok: boolean; err
   const perms = st.length ? (await sql`select perm from ama_os.permissions where lower(email) = lower(${s(st[0].email)})`).map((x) => s(x.perm)) : [];
   return { ok: true, name: s(st[0]?.name || j.name), perms };
 }
+/** 19 Dec 2026 (Tate): connect the staff class iPad (train-ama.com/class): a connected device marked staff_ipad, named after who connected it. */
+async function classIpad(school: string, who: string, how: string, old: unknown) {
+  const token = newToken(), name = ("Class iPad: " + who).slice(0, 40);
+  const d = await sql`insert into ama_os.checkin_devices (school, name, token_hash, created_by, staff_ipad) values (${school}, ${name}, ${await sha256(token)}, ${who}, true) returning id`;
+  await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${who}, '', 'staff', ${"class iPad connected (" + how + ")"}, ${sql.json({ school, device: d[0].id } as never)})`;
+  await retire(old, "Connected again");
+  return { ok: true, token, school, name, who };
+}
 async function deviceOf(token: string) {
   if (!token || token.length < 20) return null;
-  const r = await sql`select id, school, name from ama_os.checkin_devices where token_hash = ${await sha256(token)} and revoked_at is null`;
+  const r = await sql`select id, school, name, staff_ipad from ama_os.checkin_devices where token_hash = ${await sha256(token)} and revoked_at is null`;
   if (!r.length) return null;
   await sql`update ama_os.checkin_devices set last_seen = now() where id = ${r[0].id} and (last_seen is null or last_seen < now() - interval '1 minute')`;
-  return r[0] as { id: string; school: string; name: string };
+  return r[0] as { id: string; school: string; name: string; staff_ipad?: boolean };
 }
 // 13 Dec 2026: a tablet connected again retires the sign-in it had before, so old entries don't pile up in Check-in tablets
 async function retire(old: unknown, by: string) {
@@ -272,6 +280,12 @@ Deno.serve(async (req) => {
       return json({ ok: true, token, school, name, who: s(j.name) });
     }
 
+    // 19 Dec 2026 (Tate): the staff class iPad, connected with a staff member's own mobile and AMA OS PIN
+    if (act === "clspin") {
+      const school = SCHOOLS.find((x) => x === s(b.school)); if (!school) return json({ ok: false, error: "Choose your school." });
+      const j = await pinWho(b.mobile, b.pin); if (!j.ok) return json({ ok: false, error: j.error });
+      return json(await classIpad(school, s(j.name), "PIN", b.old));
+    }
     if (act === "qrinfo") { // the link page: is this QR on a tablet right now?
       const n = s(b.nonce); if (n.length < 24) return json({ ok: false, error: "That QR code isn't right." });
       const w = await sql`select 1 from ama_os.cache where key = ${"ckqrw_" + await sha256("qr:" + n)} and at > now() - interval '1 minute'`;
@@ -285,6 +299,9 @@ Deno.serve(async (req) => {
     // ---------- the tablet ----------
     if (["state", "search", "student", "signin", "staff", "remove", "roster", "photos", "undo", "names", "lead", "photo", "clock", "clocklist", "clockfor", "clockfind", "clockres", "setschool", "lddouble", "dblpushkey", "dblpush", "dblpushoff", "beat", "spotify", "spdo", "music", "musiclog", "evdash", "evdo", "dblbeat"].includes(act)) {
       let dev = await deviceOf(s(b.device));
+      // 19 Dec 2026 (Tate): the staff class iPad (train-ama.com/class) is staff mode without the PIN: it was connected by a staff member signed in as themselves
+      const ipad = !!dev?.staff_ipad; if (ipad) b.pin = "class-ipad";
+      const pinChk = (pin: string) => ipad ? Promise.resolve({ ok: true, error: "" }) : pinOk(dev as { id: string; school: string }, pin);
       // 19 Dec 2026 (Tate: "see the double class without connecting my device"): signed in to AMA OS, the list can be looked at with no device connected
       if (!dev && act === "lddouble" && !s(b.device)) { const a0 = await requireStaff(req); if (a0.staff) dev = { id: "", school: SCHOOLS[0], name: "AMA OS: " + a0.staff.name } as unknown as typeof dev; }
       if (!dev) return json({ ok: false, unpaired: true, error: "This tablet isn't connected. Ask a staff member for a code." }, 401);
@@ -396,12 +413,12 @@ Deno.serve(async (req) => {
         if (act === "student") return json({ ok: true, id: s(b.id), name: x.p.name, prog: x.e.title, promo: x.e.title, age: x.p.age, away: "", photo: "", stars: null, siblings: [], classes: [x.cls] });
         if (x.cls.signed) return json({ ok: true, results: [{ id: x.cls.id, ok: true, already: true }], name: x.p.name, stars: null, siblings: [] });
         if (!s(b.pin) && !x.cls.open) return json({ ok: false, results: [{ id: x.cls.id, ok: false, error: x.why }], name: x.p.name });
-        if (s(b.pin)) { const pp = await pinOk(dev, s(b.pin)); if (!pp.ok) return json({ ok: false, pinError: pp.error }); }
+        if (s(b.pin)) { const pp = await pinChk(s(b.pin)); if (!pp.ok) return json({ ok: false, pinError: pp.error }); }
         const r = await evIn(dev.school, s(b.id), s(b.pin) ? "Staff on the tablet" : "Tablet", dev.id);
         return json({ ok: r.ok, results: [{ id: x.cls.id, ok: r.ok, error: r.error, signin: 0 }], efcOn: false, stars: null, siblings: [], name: x.p.name });
       }
       if (act === "evdash" || act === "evdo") { // staff only (PIN): today's events at this school, and signing kids out
-        const p = await pinOk(dev, s(b.pin)); if (!p.ok) return json({ ok: false, pinError: p.error });
+        const p = await pinChk(s(b.pin)); if (!p.ok) return json({ ok: false, pinError: p.error });
         if (act === "evdash") return json(await evDash(dev.school));
         if (s(b.op) === "in") return json(await evIn(dev.school, "e_" + s(b.ev) + "|" + s(b.person), "Staff on the tablet", dev.id));
         return json(await evAct(s(b.op), b, "Staff on the tablet"));
@@ -434,7 +451,7 @@ Deno.serve(async (req) => {
       if (act === "signin") {
         if (!m) return json({ ok: false, error: "We couldn't find you. Please see a member of staff." });
         let byStaff = "";
-        if (s(b.pin)) { const p = await pinOk(dev, s(b.pin)); if (!p.ok) return json({ ok: false, pinError: p.error }); byStaff = "Staff"; }
+        if (s(b.pin)) { const p = await pinChk(s(b.pin)); if (!p.ok) return json({ ok: false, pinError: p.error }); byStaff = "Staff"; }
         const tap = Number(b.at) || 0, late = tap > Date.now() - st.rules.offlineHours * 3600e3 && tap <= Date.now() + 60e3 ? Math.round((Date.now() - tap) / 60000) : 0; // saved on the tablet while offline: judged at the time it was tapped
         const day = await dayAt(dev.school), now = minsNow() - late, want = (Array.isArray(b.sessions) ? b.sessions : []).map(s).slice(0, 6);
         const results = [];
@@ -452,7 +469,7 @@ Deno.serve(async (req) => {
         return json({ ok: results.every((r) => r.ok), results: results.map((r) => ({ ...r, star: undefined })), efcOn: st.efcOn, stars, siblings, name: m["Student"] });
       }
       if (act === "setschool") { // 12 Dec 2026 (Tate): staff mode moves this tablet to another school (staff PIN), with no new code
-        const p = await pinOk(dev, s(b.pin)); if (!p.ok) return json({ ok: false, pinError: p.error });
+        const p = await pinChk(s(b.pin)); if (!p.ok) return json({ ok: false, pinError: p.error });
         if (!b.school) return json({ ok: true, schools: SCHOOLS, school: dev.school });
         const school = SCHOOLS.find((x) => x === s(b.school)); if (!school) return json({ ok: false, error: "Choose the school." });
         await sql`update ama_os.checkin_devices set school = ${school} where id = ${dev.id} and revoked_at is null`;
@@ -482,11 +499,11 @@ Deno.serve(async (req) => {
         }
         return json({ ok: true, clock: clk, managers: clk.length ? mg.map((x) => ({ key: x.key, name: x.name })) : [] });
       }
-      if (act === "clocklist") { const p = await pinOk(dev, s(b.pin)); if (!p.ok) return json({ ok: false, pinError: p.error }); return json(await clockList(dev.school)); } // staff menu (tablet staff PIN)
+      if (act === "clocklist") { const p = await pinChk(s(b.pin)); if (!p.ok) return json({ ok: false, pinError: p.error }); return json(await clockList(dev.school)); } // staff menu (tablet staff PIN)
       if (act === "clockfor") return json(await clockFor(dev, b)); // the manager's own PIN is checked inside
-      if (act === "staff") { const p = await pinOk(dev, s(b.pin)); return json(p.ok ? { ok: true } : { ok: false, error: p.error }); }
+      if (act === "staff") { const p = await pinChk(s(b.pin)); return json(p.ok ? { ok: true } : { ok: false, error: p.error }); }
       if (act === "photo") { // staff mode: take a student's photo on the tablet for a student who has none (or a poor one)
-        const p = await pinOk(dev, s(b.pin)); if (!p.ok) return json({ ok: false, pinError: p.error });
+        const p = await pinChk(s(b.pin)); if (!p.ok) return json({ ok: false, pinError: p.error });
         const pm = (await members()).find((x) => s(x["Member ID"]) === s(b.member)); if (!pm) return json({ ok: false, error: "Student not found." });
         const mt = s(b.img).match(/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/); if (!mt) return json({ ok: false, error: "No photo." });
         const img = Uint8Array.from(atob(mt[2]), (ch) => ch.charCodeAt(0)); if (img.length < 500 || img.length > 400000) return json({ ok: false, error: "That photo didn't work. Try again." });
@@ -499,13 +516,13 @@ Deno.serve(async (req) => {
         return json({ ok: true });
       }
       if (act === "roster" || act === "remove") { // staff only (PIN): who is in each class today, and taking out a wrong sign-in
-        const p = await pinOk(dev, s(b.pin)); if (!p.ok) return json({ ok: false, pinError: p.error });
+        const p = await pinChk(s(b.pin)); if (!p.ok) return json({ ok: false, pinError: p.error });
         if (act === "remove") {
           const r = await sql`update ama_os.checkin_signins set removed_at = now(), removed_by = 'Staff (check-in tablet)' where id = ${Number(b.signin) || 0} and school = ${dev.school} and ymd = ${ymdNow()} and removed_at is null returning efc_ok, ymd::text, session_id, member_id`;
           if (r.length) await voidClassStar(s(r[0].ymd), s(r[0].session_id), s(r[0].member_id), "Staff (check-in tablet)");
           return json({ ok: !!r.length, note: r.length && r[0].efc_ok ? "Taken out of AMA OS's list. It was booked in EFC too: take it out in EFC." : "" });
         }
-        const day = await dayAt(dev.school, true), list = await sql`select id, session_id, member_id, student, at, by_staff, efc_ok, efc_result from ama_os.checkin_signins where school = ${dev.school} and ymd = ${ymdNow()} and removed_at is null order by student`;
+        const day = await dayAt(dev.school, ipad ? !!b.fresh : true), list = await sql`select id, session_id, member_id, student, at, by_staff, efc_ok, efc_result from ama_os.checkin_signins where school = ${dev.school} and ymd = ${ymdNow()} and removed_at is null order by student`;
         const byId = Object.fromEntries((await members()).map((x) => [s(x["Member ID"]), x]));
         const awards = await (await import("../_shared/lsa.ts")).lsaByClass(dev.school, ymdNow()).catch(() => ({} as Record<string, never[]>)); // 14 Dec 2026: service awards to present
         return json({ ok: true, classes: day.classes.map((cl) => {
@@ -533,6 +550,7 @@ Deno.serve(async (req) => {
       await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, 'double class page signed in (AMA OS)', ${sql.json({ school, device: d[0].id } as never)})`;
       return json({ ok: true, token, school, name, who: me.name });
     }
+    if (act === "clslogin") return json(await classIpad(SCHOOLS.find((x) => x === s(b.school)) ?? SCHOOLS[0], me.name, "AMA OS", b.old)); // the class iPad, signed in to AMA OS in this browser
     if (!can(me, "s.ckadmin") && !(act === "qrlink" && can(me, "ckboss"))) return json({ ok: false, error: "Check-in tablets isn't switched on for you. Ask Mark (Staff access)." }, 403);
     const audit = (action: string, detail: Row) => sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, ${action}, ${sql.json(detail as never)})`;
     if (act === "admin") {
