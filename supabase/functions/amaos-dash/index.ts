@@ -489,6 +489,8 @@ async function refresh(what: string, school: string) {
     const W = await import("../_shared/wave3.ts");
     return { ok: true, log: await W.w3Check((b: Record<string, unknown>) => hubCall(String(mk.name), String(mk.mobile), b), { name: String(mk.name), first: "mark", hubRole: String(mk.hub_role) }, what.split(":")[1] || undefined, what.split(":")[2] === "dev") };
   }
+  if (what === "milestones") return await (await import("../_shared/milestones.ts")).msTick(); // 18 Dec 2026 (Mark): class milestone texts (every 30 min)
+  if (what === "msview") { const v = await (await import("../_shared/milestones.ts")).msView(); return { ok: true, on: v.on, seeded: v.seeded, members: v.members, sample: v.sample, due: v.due.length, close: v.close.length }; }
   if (what === "stars") return await starsEfcTick(); // 8 Dec 2026 (Tate): AMA Stars for classes marked present in EFC, every 5 minutes (only while Stars is on)
   if (what === "photos") { await sql`delete from ama_os.cache where (key like 'famcard:%' and at < now() - interval '7 days') or (key like 'warm:%' and at < now() - interval '1 day')`; return await syncPhotos(); } // 8 Dec 2026 (Tate): Toolkit profile photos, every 10 minutes (new or newer ones only)
   if (what === "efcnext") {
@@ -793,6 +795,12 @@ Deno.serve(async (req) => {
         if (op === "in") return json(await E.evIn("", "e_" + String(eb.ev ?? "") + "|" + String(eb.person ?? ""), String(me.name)));
         return json(await E.evAct(op, eb, String(me.name)));
       } catch (e) { return json({ ok: false, error: String((e as Error).message ?? e).slice(0, 200) }); }
+    }
+    if (b.act === "milestones") { // 18 Dec 2026 (Mark): congratulations texts at 100, 150, 200... classes (Mark and Tate run it)
+      if (!HUB_PREVIEW.includes(me.first)) return json({ ok: false, error: "Only Mark and Tate can open this for now." }, 403);
+      const MS = await import("../_shared/milestones.ts"), op = String((b as Record<string, unknown>).op ?? "view");
+      if (op === "on" || op === "off") return json(await MS.msSet(op === "on"));
+      return json(await MS.msView());
     }
     if (b.act === "xmasroster") { // 18 Dec 2026 (Mark, for Grandmaster Ridvan): the Christmas roster calendar (Mark and Tate first)
       const X = await import("../_shared/xmasroster.ts");
