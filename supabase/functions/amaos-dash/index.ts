@@ -795,9 +795,9 @@ Deno.serve(async (req) => {
       const X = await import("../_shared/xmasroster.ts");
       if (!(HUB_PREVIEW.includes(me.first) || can(me, "s.xmasroster") || X.XR_OPEN)) return json({ ok: false, error: "The Christmas roster isn't switched on for you yet. Ask Mark (Staff access: Christmas roster)." }, 403);
       tag = "xmasroster";
-      const xb = b as unknown as Record<string, unknown>, ed = await X.xrCanEdit({ first: me.first, name: String(me.name) }).catch(() => false);
+      const xb = b as unknown as Record<string, unknown>, ed = can(me, "xmasedit") || await X.xrCanEdit({ first: me.first, name: String(me.name) }).catch(() => false); // 18 Dec 2026 (Tate): "Edit the Christmas roster" permission
       try {
-        if (xb.op && xb.op !== "myavail" && !ed) return json({ ok: false, error: "Only managers and head instructors can change the roster." });
+        if (xb.op && xb.op !== "myavail" && !ed) return json({ ok: false, error: "The Christmas roster is view only for you. Ask Mark or Tate (Staff access: Edit the Christmas roster)." });
         if (xb.op === "editors") return json(["mark", "tate"].includes(me.first) ? { ok: true, list: await X.xrEditors() } : { ok: false, error: "Only Mark or Tate." });
         return json(xb.op ? await X.xrAct(String(me.name), xb) : { ...(await X.xrView()), canEdit: ed, me: String(me.name) }); }
       catch (e) { return json({ ok: false, error: String((e as Error).message ?? e).slice(0, 200) }); }

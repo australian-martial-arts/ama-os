@@ -58,7 +58,7 @@ export type Staff = { name: string; role: string; email: string; first: string; 
 /** 8 Dec 2026 (Tate): AMA OS permissions (ama_os.permissions). 'admin' means every permission.
  *  Two kinds: a switch for each screen in the menu ("s.<menu id>"), and actions/data inside screens. Edited on Staff access. */
 export const SCREENS: [string, string, string][] = [ // [menu id, label, menu group]; keep in step with the menu (I and GROUPS) in site/index.html
-  ["myday", "My Day", "My work"], ["team", "Team (chat and projects)", "My work"], ["xmasroster", "Christmas roster (Dec–Jan)", "Team"], ["incidents", "Incidents", "Team"], ["myshift", "My shift (top of Home)", "My work"], ["email", "Email (info@ inbox)", "My work"], ["texts", "Texts (family SMS)", "My work"], ["today", "Today's trials", "My work"], ["check", "After-trial check", "My work"], ["appr", "Approvals", "My work"],
+  ["myday", "My Day", "My work"], ["team", "Team (chat and projects)", "My work"], ["xmasroster", "Christmas roster (Dec–Jan), view", "Team"], ["incidents", "Incidents", "Team"], ["myshift", "My shift (top of Home)", "My work"], ["email", "Email (info@ inbox)", "My work"], ["texts", "Texts (family SMS)", "My work"], ["today", "Today's trials", "My work"], ["check", "After-trial check", "My work"], ["appr", "Approvals", "My work"],
   ["family", "Find a family", "Families"], ["book", "Book a trial", "Families"], ["trials", "Trials", "Families"], ["close", "Close the sale", "Families"],
   ["newmem", "New members", "Families"], ["referrals", "Referrals", "Families"], ["absent", "Absent follow-up", "Families"], ["requests", "Requests to log", "Families"],
   ["holds", "Holds", "Families"], ["cancels", "Cancels", "Families"], ["changes", "Membership changes", "Families"], ["absvideo", "Absentee videos", "Families"],
@@ -96,6 +96,7 @@ export const PERMS: { key: string; label: string; what: string; group: string }[
   { key: "ckboss", label: "Set up check-in tablets", what: "Connect and disconnect check-in tablets, set the tablets' staff PIN, tablet rules and how each class checks in", group: "Actions" },
   { key: "clockboss", label: "Clock staff in on the tablets", what: "Clock other staff in and out of Deputy on the check-in tablets, with their own PIN (managers)", group: "Actions" },
   { key: "dispboss", label: "Set up displays", what: "Screen codes, the staff code for the TV and tablets, and bringing the slides over from the Toolkit", group: "Actions" },
+  { key: "xmasedit", label: "Edit the Christmas roster", what: "Change shifts on the Christmas roster. Without it the roster is view only (managers can always edit)", group: "Actions" }, // 18 Dec 2026 (Tate)
   { key: "diag", label: "Diagnostics", what: "Checks, diagnostics and the move progress bar", group: "Actions" },
 ];
 /** Screens someone gets when none have been set for them yet (a new staff member): the hub's menu for their hub role. */
