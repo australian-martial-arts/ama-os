@@ -37,7 +37,9 @@
     return n;
   }
   function host(ip) { return String(ip || '').trim().replace(/^https?:\/\//, '').replace(/\/.*$/, ''); }
-  function url(ph, n) { return (ph.https ? 'https://' : 'http://') + host(ph.ip) + '/servlet?key=number=' + encodeURIComponent(n); }
+  function url(ph, n) { // 18 Dec 2026: a phone's limited "user" login rides along, so staff never see the sign-in box
+    var cr = ph.user && ph.pw ? encodeURIComponent(ph.user) + ':' + encodeURIComponent(ph.pw) + '@' : '';
+    return (ph.https ? 'https://' : 'http://') + cr + host(ph.ip) + '/servlet?key=number=' + encodeURIComponent(n); }
   function toast(t) { if (window.AMAOS_TOAST) window.AMAOS_TOAST(t, null, 7000); }
   function popup(u) { var w = window.open(u, 'amaDeskDial', 'width=420,height=280'); if (w) setTimeout(function () { try { w.close(); } catch (e) {} }, 8000); return !!w; }
   function phName(ph) { return String(ph && ph.name || '').trim() || 'Desk phone'; }
@@ -110,6 +112,11 @@
       '<div><label style="display:block;font-weight:600;margin:0 0 2px">IP address</label><input data-ip value="' + esc(ph.ip || '') + '" placeholder="192.168.1.50" style="' + INP + '"' + dis + '></div></div>' +
       '<label style="display:flex;gap:8px;align-items:center;margin:8px 0 0"><input type="checkbox" data-https' + (ph.https ? ' checked' : '') + dis + '> Its web page uses https</label>' +
       '<input type="checkbox" data-pop hidden' + (ph.popup ? ' checked' : '') + dis + '>' +
+      (canEdit ? '<details style="margin:8px 0 0"' + (ph.user ? ' open' : '') + '><summary style="cursor:pointer">Phone login (only if the phone asks for one when you call)</summary>' +
+        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:6px 0 0"><div><label style="display:block;font-weight:600;margin:0 0 2px">Username</label><input data-us value="' + esc(ph.user || '') + '" placeholder="user" autocomplete="off" style="' + INP + '"></div>' +
+        '<div><label style="display:block;font-weight:600;margin:0 0 2px">Password</label><input data-pw type="password" value="" placeholder="' + (ph.haspw || ph.pw ? 'Saved. Leave blank to keep' : '') + '" autocomplete="new-password" style="' + INP + '"></div></div>' +
+        '<p style="font-size:12px;opacity:.75;margin:4px 0 0">Use the phone\u2019s limited <b>user</b> login, never admin. Staff never see it. Clear the username to remove it.</p></details>'
+        : (ph.user ? '<p style="font-size:12px;opacity:.75;margin:6px 0 0">Phone login saved by an owner.</p>' : '')) +
       '<div style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 0"><button type="button" data-testw="' + tag + ':' + i + '" class="chip">Test</button><span style="flex:1"></span>' +
       (canEdit ? '<button type="button" data-rm="' + tag + ':' + i + '" class="chip">Remove</button>' : '') + '</div></div>'; }).join('');
   }
@@ -140,7 +147,7 @@
       '<p data-m style="margin:10px 0 0;min-height:1.2em"></p></div>';
     document.body.appendChild(o);
     var q = function (s) { return o.querySelector(s); }, m = q('[data-m]');
-    var read = function (tag) { return Array.prototype.map.call(o.querySelectorAll('[data-' + tag + ']'), function (r) { return { name: r.querySelector('[data-nm]').value.trim(), ip: r.querySelector('[data-ip]').value.trim(), https: r.querySelector('[data-https]').checked, popup: r.querySelector('[data-pop]').checked }; }); };
+    var read = function (tag) { return Array.prototype.map.call(o.querySelectorAll('[data-' + tag + ']'), function (r) { return { name: r.querySelector('[data-nm]').value.trim(), ip: r.querySelector('[data-ip]').value.trim(), https: r.querySelector('[data-https]').checked, popup: r.querySelector('[data-pop]').checked, user: r.querySelector('[data-us]') ? r.querySelector('[data-us]').value.trim() : (r._ph && r._ph.user) || '', pw: (r.querySelector('[data-pw]') && r.querySelector('[data-pw]').value) || (r._ph && r._ph.pw) || '', haspw: !!(r._ph && r._ph.haspw) }; }).map(function (x) { if (!x.user) { x.pw = ''; x.haspw = false; } return x; }); };
     var drawPick = function (keep) { var v = keep || q('[data-pick]').value || p.pick, sh = SH.canEdit ? read('sh') : (SH.phones || []), lo = read('lo');
       var opt = [['ask', 'Ask me each time']].concat(sh.map(function (x, i) { return ['desk:s:' + i, 'Always ' + phName(x)]; }), lo.map(function (x, i) { return ['desk:l:' + i, 'Always ' + phName(x) + ' (this computer)']; }), [['soft', 'Always the softphone'], ['app', 'Always the phone app']]);
       if (!opt.some(function (x) { return x[0] === v; })) v = 'ask';
@@ -150,7 +157,8 @@
       Array.prototype.forEach.call(o.querySelectorAll('[data-rm]'), function (b) { b.onclick = function () { var t = b.dataset.rm.split(':'), l = read(t[0]); l.splice(+t[1], 1); draw(t[0], l); }; });
       Array.prototype.forEach.call(o.querySelectorAll('[data-nm]'), function (x) { x.oninput = function () { drawPick(); }; });
     };
-    var draw = function (tag, list) { if (tag === 'sh') q('[data-shared]').innerHTML = phoneRows(list, 'sh', SH.canEdit); else q('[data-local]').innerHTML = phoneRows(list, 'lo', true); wire(); drawPick(); };
+    var draw = function (tag, list) { if (tag === 'sh') q('[data-shared]').innerHTML = phoneRows(list, 'sh', SH.canEdit); else q('[data-local]').innerHTML = phoneRows(list, 'lo', true);
+      Array.prototype.forEach.call(o.querySelectorAll('[data-' + tag + ']'), function (r, i) { r._ph = list[i]; }); wire(); drawPick(); };
     var drawShared = function () {
       q('[data-shnote]').textContent = (here() ? '' : 'This computer isn\u2019t on the office Wi-Fi right now, so the desk phones are hidden here. ') + (SH.canEdit ? 'You can change these for everyone.' + (SH.by ? ' Last set by ' + SH.by + '.' : '') : (SH.phones && SH.phones.length ? 'Set by ' + (SH.by || 'an owner') + '. Ask an owner to change them.' : 'None yet. Ask an owner (Mark, Sarah, Hakan, Ridvan or Tate) to add the office phones.'));
       draw('sh', SH.phones && SH.phones.length ? SH.phones : (SH.canEdit ? [{ name: '', ip: '' }] : []));
