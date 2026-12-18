@@ -5890,7 +5890,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
        open this page instead. Without hub work switched on it falls back to the read-only EFC copy. */
     var FAM = { key: '', want: '', q: '', items: null, sel: -1, t: 0, seq: 0, show: null };
     OS_TABS.fam = [function () { return CUR === 'find' ? FAM.key : ''; }, function (v) { FAM.want = v; }];
-    var FAM_SRC = { enrol: 'Enrolments', efcparent: 'EFC', grading: 'EFC', request: 'Inbox request', cancel: 'Cancellation', hold: 'Hold', party: 'Party', trial: 'Trial', ghl: 'GHL contact' };
+    var FAM_SRC = { enrol: 'Enrolments', efcparent: 'EFC', grading: 'EFC', efcm: 'EFC', efc: 'EFC', request: 'Inbox request', cancel: 'Cancellation', hold: 'Hold', party: 'Party', trial: 'Trial', ghl: 'GHL contact' };
     function famHub() { return !!(DJ && DJ.me && DJ.me.hub && window.AMAOS_HUBACT); }
     function famSub(f) { return [f.kids && f.kids.length ? f.kids.slice(0, 3).join(', ') + (f.kids.length > 3 ? ' +' + (f.kids.length - 3) : '') : '', f.school, f.mobile || 'no mobile on file', famSrcs(f)].filter(Boolean).join(' \u00b7 '); }
     function famHubBtn() { return FAM.hub ? '' : '<button type="button" class="fd-all" data-famhub>Search the hub too (leads and enquiries, slower)</button>'; }
@@ -5919,7 +5919,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
     /* 11 Dec 2026 (Tate): search results as cards: the parent, each child, school, mobile, where they were found; the search words in bold */
     function famHi(t) { var s = esc(t), w = String(FAM.q || '').trim().split(/\s+/).filter(function (x) { return x.length > 1 && !/^\d+$/.test(x); });
       w.forEach(function (x) { s = s.replace(new RegExp('(' + esc(x).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'ig'), '<mark>$1</mark>'); }); return s; }
-    function famCardV2(f) { var src = (f.srcs || []), mem = src.indexOf('efcparent') > -1 || src.indexOf('enrol') > -1 || src.indexOf('grading') > -1;
+    function famCardV2(f) { var src = (f.srcs || []), mem = src.indexOf('efcparent') > -1 || src.indexOf('enrol') > -1 || src.indexOf('grading') > -1 || src.indexOf('efcm') > -1;
       return '<button type="button" class="fr-i fr-v2" data-fk="' + esc(f.key) + '"><span class="cph-av" style="background:' + cphHue(f.title || '') + '">' + esc(cphIni(f.title || '?')) + '</span><span class="fr-b"><b>' + famHi(f.title || 'Family') + '</b>' +
         (f.kids && f.kids.length ? '<span class="fr-kids">' + f.kids.slice(0, 5).map(function (k) { return '<i>' + famHi(k) + '</i>'; }).join('') + (f.kids.length > 5 ? '<i>+' + (f.kids.length - 5) + '</i>' : '') + '</span>' : '') +
         '<small>' + esc([f.school, f.mobile || 'no mobile on file'].filter(Boolean).join(' \u00b7 ')) + '</small></span>' +
@@ -6412,7 +6412,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
     function fvAgo(ms) { if (!ms) return ''; var d = Math.round((Date.now() - ms) / 864e5); return d <= 0 ? 'today' : d === 1 ? 'yesterday' : d < 14 ? d + ' days ago' : d < 60 ? Math.round(d / 7) + ' weeks ago' : d < 730 ? Math.round(d / 30.4) + ' months ago' : Math.round(d / 365) + ' years ago'; }
     function fvBelt(b) { b = String(b || '').toLowerCase(); var C = [['black', '#111'], ['brown', '#7a4a21'], ['red', '#c0392b'], ['purple', '#7d3cff'], ['blue', '#2563eb'], ['green', '#1B7A3D'], ['orange', '#f08a24'], ['yellow', '#f5c400'], ['grey', '#8a8f8c'], ['gray', '#8a8f8c'], ['white', '#e9ecea']];
       for (var i = 0; i < C.length; i++) if (b.indexOf(C[i][0]) > -1) return C[i][1]; return 'var(--line-2)'; }
-    function fvStatus(f) { var now = Date.now(), out = [], kids = f.students || [], mem = kids.some(function (x) { return !x.trial && (x.belt || x.pkg || x.joined || x.program || x.last); });
+    function fvStatus(f) { var now = Date.now(), out = [], kids = f.students || [], mem = kids.some(function (x) { return !x.trial && (x.belt || x.pkg || x.joined || x.program || x.last || x.mid); });
       var seen = {};
       (f.events || []).forEach(function (e) { if (!e.t || now - e.t > 120 * 864e5) return; var st = ((/\(([^)]+)\)/.exec(e.text || '') || [])[1] || '');
         if (e.area === 'Hold' && !seen.h && /^Hold /.test(e.text || '') && !/declined|withdrawn|cancel/i.test(st)) { var to = fvDt(String(e.text).split(' to ')[1]); if (!to || to >= now - 864e5) { seen.h = 1; out.push(['hold', to && to > now && /approved|active|on hold|signed/i.test(st + ' ') ? 'On hold until ' + new Date(to).toLocaleDateString('en-AU', { day: 'numeric', month: 'short' }) : 'Hold' + (st ? ': ' + st : '')]); } }

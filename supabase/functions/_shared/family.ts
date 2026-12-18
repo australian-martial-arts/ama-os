@@ -43,6 +43,12 @@ async function sourcesRaw(tab: Tab): Promise<Src[]> {
   await add("efcparent", "EFC parents", [["Parent first name", "Parent last name"]], ["Parent mobile"]);
   await add("grading", "Grading EFC", [["First name", "Last name"]], ["Mobile"]);
   await add("efc", "EFC students", [["First name", "Last name"]], ["Mobile", "Parent mobile", "Phone", "Contact mobile"]);
+  // 19 Dec 2026 (Tate: "why is it showing no students"): AMA OS's own copy of every EFC member (ama_os.cache efc_school_*), which has the
+  // account's mobile. The hub's EFC students tab has none, so a child only in EFC (not on Enrolments or Grading EFC) was never found by mobile.
+  for (const h of await sql`select key, data from ama_os.cache where key like 'efc_school_%'`) for (const r of ((h.data as { rows?: Row[] })?.rows ?? [])) {
+    const st = s(r["Student"]).replace(/\s+/g, " ").trim(), m9 = m9Of(r["Mobile"]); if (!st || !m9) continue;
+    out.push({ src: "efcm", names: [st], m9, row: { ...r, School: s(r["School"]) || s(h.key).replace("efc_school_", "") } as Row });
+  }
   await add("request", "Requests received", ["From", "Students"], ["Mobile"]);
   await add("cancel", "Cancellations", ["Account holder", "Students"], ["Mobile"]);
   await add("hold", "Holds", ["Account holder", "Students"], ["Mobile"]);
@@ -123,6 +129,10 @@ async function familyRaw(key: string, all: Src[], withGhl: boolean): Promise<Row
       const st = (s(g(x, "First name")) + " " + s(g(x, "Last name"))).replace(/\s+/g, " ").trim(); if (!st) continue;
       const cl = s(g(x, "Usual classes")).split(/\s*;\s*/).map((c) => c.trim()).filter(Boolean), o = students[st.toLowerCase()] || { name: st };
       if (cl.length || !o.classes) students[st.toLowerCase()] = Object.assign(o, { classes: cl, perWeek: s(g(x, "Sessions per week")), lastAtt: fmt(g(x, "Last attended")) }, o.school ? {} : { school: g(x, "School") });
+    } else if (x.src === "efcm") { // 19 Dec 2026: a child in EFC under this mobile
+      const st = s(g(x, "Student")).replace(/\s+/g, " ").trim(), o = students[st.toLowerCase()] || { name: st };
+      students[st.toLowerCase()] = Object.assign(o, o.mid ? {} : { mid: s(g(x, "Member ID")) }, o.school ? {} : { school: g(x, "School") }, o.age ? {} : { age: g(x, "Age") }, o.lastAtt ? {} : { lastAtt: fmt(g(x, "Last attended")) }, o.joined ? {} : { joined: fmt(g(x, "Enrolled on")) });
+      addName(g(x, "Parent")); email = email || s(g(x, "Email")); school = school || s(g(x, "School"));
     } else if (x.src === "efcparent") { addName(s(g(x, "Parent first name")) + " " + s(g(x, "Parent last name"))); email = email || s(g(x, "Parent email")); }
     else if (x.src === "grading") {
       const st = (s(g(x, "First name")) + " " + s(g(x, "Last name"))).trim();
