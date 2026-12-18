@@ -57,7 +57,7 @@ export async function xmasHub(me: Me) {
 // (in the hub change for Tate); until then the check differs and the hub keeps doing it. Paid checks (Square) stay in the hub's timer.
 import { staffList } from "./party.ts";
 import { meta as depMeta } from "./deputy.ts";
-const CAMP = { live: true, textsOn: false, coordinator: "Hakan", rosterAdmins: ["mark", "hakan"], staffTextsOn: false, school: "Marrickville", hours: "9:00am to 3:00pm", cap: 50, ratio: 8,
+const CAMP = { live: true, textsOn: false, coordinator: "Hakan", rosterAdmins: ["mark", "hakan", "tate"], staffTextsOn: false, school: "Marrickville", hours: "9:00am to 3:00pm", cap: 50, ratio: 8,
   first: "2026-12-21", last: "2027-01-27", closed: ["2026-12-24", "2026-12-25", "2026-12-28", "2026-12-31", "2027-01-01", "2027-01-26"],
   costs: { staffHourly: 35, staffHours: 7, perChildDay: 4, perDayFixed: 0, squarePct: 2.2 },
   themes: { 1: { name: "Bo Staff Day", heroes: ["Bo staff", "Dodgeball", "Floor is lava and indoor ball games"] }, 2: { name: "Nunchuck Day", heroes: ["Single and double nunchucks", "Flying side kick challenges", "Trampolines and dodgeball"] }, 3: { name: "Kama and Nerf Wars Day", heroes: ["Kamas", "Nerf wars", "Tumble track flips and tricks", "Handstands and handstand walking"] }, 4: { name: "Sword and Board Breaking Day", heroes: ["Swords", "Board breaking", "Dodgeball"] }, 5: { name: "Superhero and Nerf Wars Day", heroes: ["Superhero outfit day", "Nerf wars", "All weapons"] } } as Record<number, { name: string; heroes: string[] }>,
