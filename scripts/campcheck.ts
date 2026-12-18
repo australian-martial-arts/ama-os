@@ -1,16 +1,14 @@
-// 17 Dec 2026: camp bookings that are not paid, and the bookings Hakan named (ids, statuses, days, amounts only; no family details).
+// 18 Dec 2026: read-only. Two paid camp bookings on the same mobile (HC1216XD6ZS, HC12168XBQR): same children? same days? both paid in Square?
+// Prints ids, statuses, days, amounts and yes/no comparisons only (no names).
 import { tab } from "../supabase/functions/_shared/wave1.ts";
 const s = (x: unknown) => String(x ?? "");
-const rows = await tab("Camp bookings", "Booking ID");
-const named = ["HC1201XLCP2", "HC1214TFD56", "HC1216W7FEQ", "HC1201K5Y85", "HC1201KKZKJ", "HC12022DSP4", "HC11274KJ8T", "HC1204CPCDX", "HC1204YXRYK", "HC1206SMFMW"];
-const st: Record<string, number> = {}; for (const r of rows) { const k = s(r["Status"]).slice(0, 30); st[k] = (st[k] || 0) + 1; }
-console.log("ROWS " + rows.length + " " + JSON.stringify(st));
-const line = (r: Record<string, unknown>) => [s(r["Booking ID"]), s(r["Status"]), s(r["At"]).slice(0, 16), "days=" + s(r["Days"]), "n=" + s(r["Day count"]), "per=" + s(r["Price per day"]), "total=" + s(r["Total"]), "paidAt=" + s(r["Paid at"]).slice(0, 16), "ref=" + (r["Payment ref"] ? (/^cash/i.test(s(r["Payment ref"])) ? "cash" : "sq") : "-"), "topRef=" + (r["Top-up ref"] ? "y" : "-"), "topPaid=" + s(r["Top-up paid at"]).slice(0, 16), "topOwe=" + s(r["Top-up owing"]), "texts=" + s(r["Texts"]).slice(0, 40), "row=" + s(r._row)].join(" | ");
-console.log("UNPAID (not paid/cancelled/refunded/test):");
-for (const r of rows) if (!/^(paid|cancel|refund|test)/i.test(s(r["Status"]))) console.log("  " + line(r));
-console.log("NAMED:");
-for (const id of named) for (const r of rows.filter((x) => s(x["Booking ID"]) === id)) console.log("  " + line(r));
-// same mobile (last 9) on more than one booking id: pairs of ids only
-const by: Record<string, Set<string>> = {}; for (const r of rows) { const m = s(r["Mobile"]).replace(/\D/g, "").slice(-9); if (m.length === 9) (by[m] ??= new Set()).add(s(r["Booking ID"]) + ":" + s(r["Status"]).slice(0, 6)); }
-console.log("SAME FAMILY, MORE THAN ONE BOOKING: " + JSON.stringify(Object.values(by).filter((x) => x.size > 1).map((x) => [...x].join(" "))));
+const rows = await tab("Camp bookings", "Booking ID"), ids = ["HC1216XD6ZS", "HC12168XBQR"];
+const R = ids.map((id) => rows.filter((r) => s(r["Booking ID"]) === id));
+for (const [i, rs] of R.entries()) for (const r of rs) console.log("B " + ids[i] + " | " + s(r.Status) + " | at " + s(r.At).slice(0, 16) + " | days " + s(r.Days) + " | total " + s(r.Total) + " | paid " + s(r["Paid at"]).slice(0, 16) + " | ref " + (r["Payment ref"] ? (/^cash/i.test(s(r["Payment ref"])) ? "cash" : "sq") : "-") + " | texts " + s(r.Texts).slice(0, 60));
+const kids = (rs: Record<string, unknown>[]) => rs.map((r) => s(r.Child).trim().toLowerCase()).sort();
+const k0 = kids(R[0]), k1 = kids(R[1]);
+console.log("SAME CHILDREN: " + (JSON.stringify(k0) === JSON.stringify(k1)) + " | overlap " + k0.filter((k) => k1.includes(k)).length + " of " + k0.length + "/" + k1.length);
+const days = (rs: Record<string, unknown>[]) => new Set(rs.flatMap((r) => s(r.Days).split(",").map((x) => x.trim()).filter(Boolean)));
+const d0 = days(R[0]), d1 = days(R[1]); console.log("DAY OVERLAP: " + [...d0].filter((d) => d1.has(d)).join(","));
+console.log("SAME PARENT EMAIL: " + (s(R[0][0]?.Email).toLowerCase() === s(R[1][0]?.Email).toLowerCase()));
 Deno.exit(0);
