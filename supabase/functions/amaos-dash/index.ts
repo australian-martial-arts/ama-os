@@ -511,6 +511,9 @@ async function refresh(what: string, school: string) {
     { const rt = (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime; // 14 Dec 2026: Family emails batches, checked every minute
       const fm = import("../_shared/fammail.ts").then((FM) => FM.fmTick(200000)).then((r) => { if (r.length) console.log("family emails: " + r.join(" | ")); }).catch((e) => console.log("fammail " + String(e).slice(0, 200)));
       if (rt) rt.waitUntil(fm); }
+    { const rt = (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime; // 19 Dec 2026 (Tate): EFC bookings to cancel (efcundo.ts)
+      const eu = import("../_shared/efcundo.ts").then((EU) => EU.efcUndoTick()).then((r) => { if (r.length) console.log("efc undo: " + r.join(" | ")); }).catch((e) => console.log("efcundo " + String(e).slice(0, 200)));
+      if (rt) rt.waitUntil(eu); }
     const ld = await (await import("../_shared/lddouble.ts")).ldDoubleTick().catch((e) => ({ ldError: String(e).slice(0, 200) })); // 13 Dec 2026 (Tate): Little Dragons double class push
     return { ...(due ? await pullSchool(due) : { idle: true }), ...ld };
   }
