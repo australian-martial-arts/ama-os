@@ -1741,7 +1741,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
         var rows = nr(toFinish, 'Trials to finish', 'today', true) + nr(N.holds || 0, 'Holds to action', 'list:holds') + nr(N.cancels || 0, 'Cancels to action', 'list:cancels') +
           nr(N.absreply || 0, 'Absent replies', 'list:absent') + nr(N.newmem || 0, 'New members, first 90 days', 'list:newmembers');
         var wc = function (n, l) { return '<div class="hw-s"><b>' + fmtN(n) + '</b><span>' + esc(l) + '</span></div>'; };
-        var h = '<div id="osCallNow"></div><div id="osShift"></div><div class="hm-top"><section class="hm-c"><h2 class="hm-h">Needs you now</h2>' + (rows || '<p class="hn-ok">Nothing waiting. All clear.</p>') + '</section>' +
+        var h = '<div id="osOnPhone"></div><div id="osCallNow"></div><div id="osShift"></div><div class="hm-top"><section class="hm-c"><h2 class="hm-h">Needs you now</h2>' + (rows || '<p class="hn-ok">Nothing waiting. All clear.</p>') + '</section>' +
           '<section class="hm-c"><h2 class="hm-h">This week <small>' + esc(nice(W.from)) + ' – ' + esc(nice(W.to)) + '</small></h2><div class="hw">' + wc(wkTrials, 'Trials') + wc(W.joined || 0, 'Joined') + wc(W.holds || 0, 'Holds') + wc(W.cancelled || 0, 'Cancels') + wc(W.members || 0, 'Active') + '</div></section></div>';
         h += '<div class="box tcard" id="osTrialsBox"></div><p class="note hm-foot">' + (j.membersLive ? 'Members from EFC. ' : '') + 'Counts from the hub copy, ' + esc(when(j.syncedAt) || 'overnight') + '. Read-only: the hub is still the master.</p>';
         el.innerHTML = h; renderTrials(); navBuild(); shiftHome(); callNowHome();
@@ -5554,9 +5554,23 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
         window.AMAOS_API({ act: 'texts' }, { op: 'callnow' }).then(function (j) { tick.busy = false; if (!j || !j.ok) { if (j && /switched on|Texts/i.test(String(j.error || ''))) off = true; return; }
           var now = Date.now(); Object.keys(seen).forEach(function (k) { if (now - seen[k] > 864e5) delete seen[k]; });
           var ids = {}; (j.rows || []).forEach(function (c) { ids[c.id] = 1; if (!seen[c.id]) show(c); });
+          window.AMAOS_LIVECALLS = (j.rows || []).filter(function (c) { return /ringing|in-progress|initiated|queued/.test(c.status || '') && !c.duration && now - new Date(c.at).getTime() < 2 * 3600e3; }); onPhonePaint();
           var box = document.getElementById('clBox'); if (box) Array.prototype.forEach.call(box.querySelectorAll('[data-st="live"]'), function (d) { // a "now" card whose call has dropped off the list (ended), or is over 2 hours old
             if (!ids[d.dataset.cl] || now - new Date(d.dataset.at).getTime() > 2 * 3600e3) { seen[d.dataset.cl] = now; d.remove(); } }); }, function () { tick.busy = false; });
       }
+      // 18 Dec 2026 (Tate: "add on the phone now to the home page"): the calls going right now, at the top of Home, from the same 3-second check
+      var OPH_ALL = false, OPH_PREVIEW = ['mark', 'tate']; // preview until Mark approves
+      function onPhonePaint() { var box = document.getElementById('osOnPhone'), L = window.AMAOS_LIVECALLS || []; if (!box || (!OPH_ALL && OPH_PREVIEW.indexOf(who()) < 0)) return; if (!L.length) { if (box.innerHTML) box.innerHTML = ''; return; }
+        var el = function (at) { var s = Math.max(0, Math.floor((Date.now() - new Date(at).getTime()) / 1000)); return Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2); };
+        var key = L.map(function (c) { return c.id + c.status + (c.by_name || ''); }).join('|');
+        if (box.dataset.k !== key) { box.dataset.k = key; box.innerHTML = '<section class="hm-c" style="border:2px solid #0B6A35;margin-bottom:14px"><h2 class="hm-h" style="color:#0B6A35">On the phone now (' + L.length + ')</h2>' + L.map(function (c) { var out = c.dir === 'out', ring = /ringing|initiated|queued/.test(c.status || '');
+            return '<div class="oph" data-id="' + esc2(c.id) + '" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--line)"><div><b>' + esc2(c.name || ph(c.phone) || (out ? 'Unknown number' : 'Unknown caller')) + '</b> <span class="tsum">' + (c.name ? esc2(ph(c.phone)) : '') + '</span><div class="tsum">' +
+              (out ? (ring ? 'Ringing out' : 'Outgoing call') : (ring ? 'Ringing in' : 'Incoming call')) + (c.by_name ? ' \u00b7 ' + esc2(c.by_name) : '') + ' \u00b7 <span class="oph-t" data-at="' + esc2(c.at) + '">' + el(c.at) + '</span></div></div><div class="chips">' +
+              (c.fam_key && String(c.fam_key).length === 9 ? '<button type="button" class="chip" data-ophf="' + esc2(c.fam_key) + '">Family card</button>' : '') + '<button type="button" class="chip" data-opht="' + esc2(c.conv_id) + '">Texts and calls</button></div></div>'; }).join('') + '</section>';
+          Array.prototype.forEach.call(box.querySelectorAll('[data-ophf]'), function (b) { b.onclick = function () { famPick(b.dataset.ophf); }; });
+          Array.prototype.forEach.call(box.querySelectorAll('[data-opht]'), function (b) { b.onclick = function () { if (window.AMA_TEXTS_OPEN_CONV) window.AMA_TEXTS_OPEN_CONV(b.dataset.opht); go('texts'); }; }); }
+        else Array.prototype.forEach.call(box.querySelectorAll('.oph-t'), function (s) { s.textContent = el(s.dataset.at); }); }
+      window.AMAOS_ONPHONE = onPhonePaint; setInterval(onPhonePaint, 1000);
       setInterval(tick, 3000); setTimeout(tick, 1500); document.addEventListener('visibilitychange', function () { if (!document.hidden) tick(); }); window.addEventListener('focus', tick); // 17 Dec 2026 (Tate): every 3 seconds (was 5)
     })();
     function famPick(key) { $('findDrop').hidden = true; $('findQ').blur(); if (CUR !== 'find') go('find'); famOpen(key); }
