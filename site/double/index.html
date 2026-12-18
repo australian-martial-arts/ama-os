@@ -208,8 +208,8 @@
      and sent every minute (and when the page is hidden). AMA OS shows the totals: Classes > Check-in tablets, Music played. */
   const PL = { t0: 0, t: null, q: JSON.parse(localStorage.getItem('amaDblMuQ') || '[]') };
   function plCls() { const d = D || {}, now = (d.now ?? 0) + Math.floor((Date.now() - (at || Date.now())) / 60000);
-    const p = (d.pairs || []).find((x) => now >= mm(x.first.start) - 10 && now <= mm(x.next.end || x.next.start) + 10); if (!p) return { cls: '', start: '' };
-    const c = now < mm(p.first.end) ? p.first : p.next; return { cls: c.name || '', start: c.start || '' }; }
+    for (const p of d.pairs || []) for (const c of [p.first, p.next]) if (c && c.start && c.end && now >= mm(c.start) && now < mm(c.end)) return { cls: c.name || '', start: c.start, end: c.end };
+    return { cls: '', start: '', end: '' }; } // only while a class is on; changeover and before or after count as between classes
   function plMark() { if (PL.t0 && PL.t) { const sec = Math.round((Date.now() - PL.t0) / 1000); if (sec >= 3) PL.q.push(Object.assign({ at: new Date(PL.t0).toISOString(), seconds: Math.min(sec, 3600) }, PL.t)); PL.q = PL.q.slice(-200); localStorage.setItem('amaDblMuQ', JSON.stringify(PL.q)); }
     PL.t0 = 0; PL.t = null; }
   function plStart() { plMark(); const t = lmT(); if (!t || AU.paused) return; PL.t0 = Date.now(); PL.t = Object.assign({ title: t.title, artist: t.artist, list: (LM.L[LM.li] || {}).name || '' }, plCls()); }

@@ -122,7 +122,7 @@ Deno.serve(async (req) => {
     if (act === "musreport") { // 19 Dec 2026: how much music each class used (Double class page, AMA's own songs)
       if (!["mark", "tate"].includes(g.staff.first)) return json({ ok: false, error: "Mark or Tate sees the music report." }, 403);
       const days = Math.max(1, Math.min(90, Number((body as Record<string, unknown>).days) || 14));
-      const rows = await sql`select ymd::text as ymd, school, class_name, class_start, round(sum(seconds) / 60.0, 1)::float as minutes, count(*)::int as plays, count(distinct title)::int as songs, min(started_at) as first, max(started_at + seconds * interval '1 second') as last
+      const rows = await sql`select ymd::text as ymd, school, class_name, class_start, max(class_end) as class_end, round(sum(seconds) / 60.0, 1)::float as minutes, count(*)::int as plays, count(distinct title)::int as songs, min(started_at) as first, max(started_at + seconds * interval '1 second') as last
         from ama_os.music_plays where ymd >= (now() at time zone 'Australia/Sydney')::date - ${days}::int group by 1, 2, 3, 4 order by 1 desc, 2, 4`;
       const top = await sql`select title, artist, count(*)::int as plays, round(sum(seconds) / 60.0)::int as minutes from ama_os.music_plays where ymd >= (now() at time zone 'Australia/Sydney')::date - ${days}::int group by 1, 2 order by 3 desc limit 10`;
       return json({ ok: true, days, rows, top });

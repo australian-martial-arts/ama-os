@@ -2971,9 +2971,19 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
         if (!R.length) { el.innerHTML = h + '<p class="tsum">Nothing yet. The Double class page notes each song it plays (from 19 Dec 2026), with the class that was on.</p>'; }
         else {
           h += '<p class="tsum" style="margin:0 0 6px">' + Math.round(tot) + ' minutes of music' + (cls.length ? ' · ' + cls.length + ' class' + (cls.length === 1 ? '' : 'es') + ', about ' + Math.round(cls.reduce(function (a, x) { return a + x.minutes; }, 0) / cls.length) + ' minutes each' : '') + '. Counts only AMA\u2019s own songs on the Double class page (not Spotify).</p>' +
-            '<div style="overflow-x:auto"><table class="t" style="font-size:13px"><tr><th>Day</th><th>School</th><th>Class</th><th style="text-align:right">Minutes</th><th style="text-align:right">Songs</th><th>Played</th></tr>' +
-            R.map(function (x) { var f = new Date(x.first), l = new Date(x.last), tm = function (d) { return d.toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit', timeZone: 'Australia/Sydney' }).replace(/\s/g, '').toLowerCase(); };
-              return '<tr><td>' + esc(dl(x.ymd)) + '</td><td>' + esc(x.school) + '</td><td>' + (x.class_name ? esc(t12(x.class_start) + ' ' + x.class_name) : '<span class="tsum">Between classes</span>') + '</td><td style="text-align:right"><b>' + x.minutes + '</b></td><td style="text-align:right">' + x.songs + '</td><td class="tsum">' + tm(f) + ' to ' + tm(l) + '</td></tr>'; }).join('') + '</table></div>' +
+            (function () { var mins = function (t) { var p = String(t || '').split(':'); return (+p[0]) * 60 + (+p[1] || 0); }, byDay = {}, out = '';
+              R.forEach(function (x) { (byDay[x.ymd] = byDay[x.ymd] || []).push(x); });
+              Object.keys(byDay).sort().reverse().forEach(function (dd) { var L = byDay[dd].slice().sort(function (a, b) { return (a.school + (a.class_start || '99')).localeCompare(b.school + (b.class_start || '99')); }), sch = '';
+                out += '<div style="border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:0 0 8px"><b>' + esc(dl(dd)) + '</b>';
+                L.forEach(function (x) { var len = x.class_end && x.class_start ? mins(x.class_end) - mins(x.class_start) : 0, m = Math.round(x.minutes), pc = len ? Math.min(100, Math.round(100 * x.minutes / len)) : 0;
+                  var col = !len ? 'var(--ink-3)' : pc >= 75 ? 'var(--green)' : pc >= 40 ? '#e69500' : 'var(--err)';
+                  if (x.school !== sch) { sch = x.school; out += '<div class="tsum" style="margin:8px 0 2px;font-weight:700">' + esc(sch) + '</div>'; }
+                  out += '<div style="display:grid;grid-template-columns:minmax(150px,1.4fr) minmax(90px,1fr) auto;gap:10px;align-items:center;padding:5px 0;border-top:1px solid var(--line);font-size:13px">' +
+                    '<span>' + (x.class_name ? '<b>' + esc(t12(x.class_start)) + '</b> ' + esc(x.class_name) : '<span class="tsum">Between classes</span>') + '</span>' +
+                    (len ? '<span style="height:8px;border-radius:9px;background:var(--line);overflow:hidden"><i style="display:block;height:100%;width:' + pc + '%;background:' + col + '"></i></span>' : '<span></span>') +
+                    '<span style="white-space:nowrap;text-align:right"><b style="color:' + col + '">' + m + '</b>' + (len ? ' of ' + len + ' min' : ' min') + ' <span class="tsum">· ' + x.songs + ' song' + (x.songs === 1 ? '' : 's') + '</span></span></div>'; });
+                out += '</div>'; });
+              return out; })() +
             ((r.top || []).length ? '<details style="margin-top:8px"><summary class="tsum" style="cursor:pointer">Most played songs</summary><p class="tsum" style="margin:4px 0">' + r.top.map(function (t, i) { return (i + 1) + '. ' + esc((t.artist ? t.artist + ' - ' : '') + t.title) + ' (' + t.plays + 'x, ' + t.minutes + ' min)'; }).join('<br>') + '</p></details>' : '');
           el.innerHTML = h; }
         Array.prototype.forEach.call(el.querySelectorAll('[data-murd]'), function (b) { b.onclick = function () { ckMusicReport(+b.dataset.murd); }; }); }); }
