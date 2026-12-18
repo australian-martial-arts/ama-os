@@ -70,6 +70,19 @@ async function pick(dev: string) {
   return d.find((x) => want && s(x.name).toLowerCase() === want) ?? d.find((x) => x.is_active) ?? (d.length === 1 ? d[0] : null) ?? null;
 }
 
+/** 18 Dec 2026 (Tate: "can i lock it down to certain playlists"): the playlists the tablet may play, chosen by Mark or Tate. None chosen: every playlist. */
+export async function spAllowed(): Promise<string[]> {
+  const r = await sql`select value from ama_os.connections where name = 'SPOTIFY_PLAYLISTS'`;
+  try { const a = JSON.parse(s(r[0]?.value || "[]")); return Array.isArray(a) ? a.map(s).filter((u) => /^spotify:playlist:[A-Za-z0-9]+$/.test(u)) : []; } catch { return []; }
+}
+export async function spSetAllowed(uris: unknown, by: string) {
+  const list = (Array.isArray(uris) ? uris : []).map(s).filter((u) => /^spotify:playlist:[A-Za-z0-9]+$/.test(u)).slice(0, 100);
+  await sql`insert into ama_os.connections (name, value, set_by) values ('SPOTIFY_PLAYLISTS', ${JSON.stringify(list)}, ${by})
+    on conflict (name) do update set value = excluded.value, set_by = excluded.set_by, set_at = now()`;
+  await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${by}, '', '', 'spotify playlists', ${sql.json({ n: list.length } as never)})`.catch(() => {});
+  return { ok: true, allowed: list };
+}
+
 /** What the page shows: connected?, the device, what's playing, volume, the account's playlists (once). */
 export async function spState(dev: string, lists: boolean) {
   try {
@@ -79,7 +92,9 @@ export async function spState(dev: string, lists: boolean) {
     const out: Row = { ok: true, connected: true, devices, playing: !!pl.is_playing, device: pl.device ? s((pl.device as Row).name) : "", volume: pl.device ? (pl.device as Row).volume_percent : null,
       track: it ? { name: s(it.name), artist: ((it.artists ?? []) as Row[]).map((a) => s(a.name)).join(", "), art: s((((it.album as Row)?.images ?? []) as Row[]).slice(-1)[0]?.url || (((it.album as Row)?.images ?? []) as Row[])[0]?.url || "") } : null,
       context: ctx ? s(ctx.uri) : "" };
-    if (lists) out.playlists = (((await sp("/me/playlists?limit=50")).items ?? []) as Row[]).filter(Boolean).map((p) => ({ uri: s(p.uri), name: s(p.name), n: (p.tracks as Row)?.total ?? null }));
+    if (lists) { const ok = await spAllowed();
+      const all = (((await sp("/me/playlists?limit=50")).items ?? []) as Row[]).filter(Boolean).map((p) => ({ uri: s(p.uri), name: s(p.name), n: (p.tracks as Row)?.total ?? null, allowed: !ok.length || ok.includes(s(p.uri)) }));
+      out.playlists = dev === "*" ? all : all.filter((p) => p.allowed); out.locked = ok.length > 0; }
     void dev; return out;
   } catch (e) { const m = String((e as Error).message ?? e); return m === "NOTCONNECTED" ? { ok: true, connected: false } : { ok: false, error: m === "NODEVICE" ? "Spotify isn't open on the tablet. Open the Spotify app there and play something." : m }; }
 }
@@ -89,6 +104,7 @@ export async function spDo(op: string, b: Row) {
   try {
     const d = await pick(s(b.dev)); if (!d) return { ok: false, error: "Spotify isn't open on the tablet. Open the Spotify app there and play something, then try again." };
     const q = "?device_id=" + encodeURIComponent(s(d.id));
+    if (op === "play" && b.uri) { const ok = await spAllowed(); if (ok.length && !ok.includes(s(b.uri))) return { ok: false, error: "That playlist isn't one of the tablet's playlists." }; }
     if (op === "play") await sp("/me/player/play" + q, { method: "PUT", body: b.uri && /^spotify:playlist:[A-Za-z0-9]+$/.test(s(b.uri)) ? JSON.stringify({ context_uri: s(b.uri) }) : undefined });
     else if (op === "pause") await sp("/me/player/pause" + q, { method: "PUT" });
     else if (op === "next") await sp("/me/player/next" + q, { method: "POST" });

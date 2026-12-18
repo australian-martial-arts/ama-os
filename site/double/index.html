@@ -164,12 +164,12 @@
   function muStart() { clearInterval(MU.t); muPoll(); MU.t = setInterval(() => { if (document.visibilityState === 'visible' && !MU.busy) muPoll(); }, 5000);
     $('muDuck').checked = localStorage.getItem('amaDblDuck') !== '0'; }
   async function muPoll() {
-    let r; try { r = await call({ act: 'spotify', dev: muDev(), lists: !MU.lists }); } catch (e) { return; }
+    let r; try { r = await call({ act: 'spotify', dev: muDev(), lists: !MU.lists || Date.now() - (MU.la || 0) > 300000 }); } catch (e) { return; }
     if (!r || r.connected === false) { muStop(); return; } // not connected to AMA OS yet: no bar at all
     $('mu').hidden = false; document.body.classList.add('muon');
     if (!r.ok) { $('muMsg').textContent = r.error || 'Spotify didn’t answer.'; return; }
     MU.s = r; $('muMsg').textContent = r.device || r.track ? '' : 'Open the Spotify app on this tablet and play something, then the buttons work.';
-    if (r.playlists) { MU.lists = true; $('muPl').innerHTML = '<option value="">Playlist…</option>' + r.playlists.map((p) => '<option value="' + esc(p.uri) + '">' + esc(p.name) + '</option>').join(''); }
+    if (r.playlists) { MU.lists = true; MU.la = Date.now(); $('muPl').innerHTML = '<option value="">Playlist…</option>' + r.playlists.map((p) => '<option value="' + esc(p.uri) + '">' + esc(p.name) + '</option>').join(''); }
     if (r.context) $('muPl').value = [...$('muPl').options].some((o) => o.value === r.context) ? r.context : '';
     if (r.device && !muDev()) localStorage.setItem('amaDblSpDev', r.device);
     $('muT').textContent = r.track ? r.track.name : 'Nothing playing'; $('muA').textContent = r.track ? r.track.artist : (r.device ? 'Spotify on ' + r.device : 'Spotify on this tablet');
