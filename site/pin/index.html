@@ -53,6 +53,7 @@
     return fetch(URL_, { method: 'POST', headers: { 'content-type': 'application/json', apikey: CFG.supabaseAnonKey || '', Authorization: 'Bearer ' + (CFG.supabaseAnonKey || '') }, body: JSON.stringify(body) })
       .then(function (r) { return r.json(); }).catch(function () { return { ok: false, error: 'No answer just now. Please try again.' }; });
   }
+  var OS = 'https://ama-os.train-ama.com/';   // where they sign in (mobile + PIN)
   function esc(s) { return String(s || '').replace(/[&<>"]/g, function (ch) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]; }); }
   function stop(title, msg) { c.innerHTML = '<h1>' + esc(title) + '</h1><p class="sub" style="margin:0">' + esc(msg) + '</p>'; }
   function bad(p) { return /^(\d)\1+$/.test(p) || ['1234', '123456', '654321', '4321'].indexOf(p) > -1; }
@@ -64,7 +65,9 @@
       (again ? '' : '<div class="len"><button data-l="4" class="' + (len === 4 ? 'on' : '') + '">4 digits</button><button data-l="6" class="' + (len === 6 ? 'on' : '') + '">6 digits</button></div>') +
       '<div class="dots" id="d">' + Array(len + 1).join('<i></i>') + '</div><div class="msg" id="m">' + esc(err || '') + '</div>' +
       '<div class="pad">' + [1, 2, 3, 4, 5, 6, 7, 8, 9].map(function (n) { return '<button data-k="' + n + '">' + n + '</button>'; }).join('') +
-      '<button class="k" data-k="b">' + (again ? 'Back' : '') + '</button><button data-k="0">0</button><button class="k" data-k="x" aria-label="Delete">Delete</button></div>';
+      '<button class="k" data-k="b">' + (again ? 'Back' : '') + '</button><button data-k="0">0</button><button class="k" data-k="x" aria-label="Delete">Delete</button></div>' +
+      // 18 Dec 2026 (Tate): no need to change it: sign in with the PIN they already have
+      (again ? '' : '<p class="sub" style="margin:16px 0 0;text-align:center">Happy with your current PIN? <a href="' + OS + '" style="color:inherit;font-weight:700">Sign in to AMA OS</a></p>');
     if (err) { var d = document.getElementById('d'); d.classList.add('shake'); setTimeout(function () { d.classList.remove('shake'); }, 400); }
     dots();
   }
@@ -82,7 +85,7 @@
       busy = true; c.innerHTML = '<div class="spin"></div><p class="sub" style="margin:0">Saving…</p>';
       call({ t: t, pin: cur }).then(function (r) {
         busy = false;
-        if (r.ok) { c.innerHTML = '<div class="done"><div class="tick"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg></div><h1>You’re all set</h1><p class="sub" style="margin:0">' + esc(r.msg) + '</p></div>'; return; }
+        if (r.ok) { c.innerHTML = '<div class="done"><div class="tick"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg></div><h1>You’re all set</h1><p class="sub" style="margin:0">' + esc(r.msg) + '</p><p style="margin:18px 0 0"><a href="' + OS + '" style="display:inline-block;padding:12px 20px;border-radius:12px;background:#111;color:#fff;font-weight:700;text-decoration:none">Open AMA OS</a></p></div>'; return; }
         first = ''; cur = ''; draw(r.error || 'Not saved. Try again.');
       });
     }, 140);
