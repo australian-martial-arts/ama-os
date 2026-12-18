@@ -65,6 +65,18 @@ const pnorm = (x: unknown) => s(x).toLowerCase().replace(/['\u2019]/g, "").repla
 type Who = { progs: Set<string>; dan: number; gender: string };
 const DAN: Record<string, number> = { first: 1, second: 2, third: 3, fourth: 4, fifth: 5, sixth: 6, seventh: 7, eighth: 8, ninth: 9 };
 /** "Black Belt: Third Dan Level 2" -> 3, "3rd Dan" -> 3, anything else 0. */
+// 19 Dec 2026 (Tate: "have the iPad also show what belt they are"): belt by Member ID, from the hub's Grading EFC tab,
+// with a newer pass from the Toolkit's grading (ama_os.grading_new_belts) winning, as on the student card. Kept 5 minutes.
+let BELTS: { at: number; m: Record<string, string> } = { at: 0, m: {} };
+async function beltMap(): Promise<Record<string, string>> {
+  if (Date.now() - BELTS.at < 300000) return BELTS.m;
+  const [g, nb] = await Promise.all([tab("Grading EFC", "_none").catch(() => [] as Row[]), import("../_shared/newbelts.ts").then((N) => N.latestBelt()).catch(() => ({} as Record<string, { belt: string; date: string }>))]);
+  const ymd = (v: unknown) => { const x = s(v), m = /^(\d{4})-(\d{2})-(\d{2})/.exec(x) ?? null; if (m) return m[0]; const d = /^(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(x); return d ? d[3] + "-" + d[2].padStart(2, "0") + "-" + d[1].padStart(2, "0") : ""; };
+  const m: Record<string, string> = {}, gd: Record<string, string> = {};
+  for (const r of g as Row[]) { const id = s(r["Member ID"]).trim(), b = s(r["Belt"]).replace(/ Belt$/i, "").trim(); if (id && b) { m[id] = b; gd[id] = ymd(r["Promoted"]); } }
+  for (const [id, b] of Object.entries(nb)) { if (id.includes("|") || !b.belt || !b.date || (gd[id] && gd[id] > b.date)) continue; m[id] = b.belt.replace(/ Belt$/i, "").trim(); }
+  BELTS = { at: Date.now(), m }; return m;
+}
 const danOf = (belt: string) => { const t = belt.toLowerCase(), w = /(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth) dan/.exec(t), n = /(\d)(?:st|nd|rd|th)? dan/.exec(t);
   return /cho dan bo|probationary/.test(t) ? 0 : w ? DAN[w[1]] : n ? Number(n[1]) : 0; };
 /** The EFC programmes a student is enrolled in, their highest Dan and their gender (cached an hour), or null when EFC can't say
@@ -544,14 +556,15 @@ Deno.serve(async (req) => {
         }
         const day = await dayAt(dev.school, ipad ? !!b.fresh : true), list = await sql`select id, session_id, member_id, student, at, by_staff, efc_ok, efc_result from ama_os.checkin_signins where school = ${dev.school} and ymd = ${ymdNow()} and removed_at is null order by student`;
         const byId = Object.fromEntries((await members()).map((x) => [s(x["Member ID"]), x]));
-        const awards = await (await import("../_shared/lsa.ts")).lsaByClass(dev.school, ymdNow()).catch(() => ({} as Record<string, never[]>)); // 14 Dec 2026: service awards to present
+        const awards = await (await import("../_shared/lsa.ts")).lsaByClass(dev.school, ymdNow()).catch(() => ({} as Record<string, never[]>));
+        const BM = ipad ? await beltMap().catch(() => ({} as Record<string, string>)) : {} as Record<string, string>; // 14 Dec 2026: service awards to present
         return json({ ok: true, classes: day.classes.map((cl) => {
           const rows = list.filter((r) => s(r.session_id) === s(cl.id)), seen = new Set(rows.map((r) => s(r.member_id)));
           const owes = (id: string) => Math.max(0, Math.round(Number(s(byId[id]?.["Overdue"]).replace(/[^\d.]/g, "")) || 0)); // staff only, never shown to students
           // 13 Dec 2026 (Tate): staff page tags: visiting from another school, new (first few classes), back after a break
-          const tags = (id: string) => { const x = byId[id]; if (!x) return {}; const tot = Number(s(x["Total classes"]).replace(/\D/g, "")), last = s(x["Last attended"]).slice(0, 10);
+          const tags = (id: string) => { const x = byId[id]; if (!x) return { belt: BM[id] || "" }; const tot = Number(s(x["Total classes"]).replace(/\D/g, "")), last = s(x["Last attended"]).slice(0, 10);
             const gap = /^\d{4}-\d{2}-\d{2}$/.test(last) ? Math.floor((Date.parse(ymdNow()) - Date.parse(last)) / 864e5) : 0;
-            return { away: x.school !== dev.school ? x.school : "", isNew: s(x["Total classes"]) !== "" && tot <= 3, back: gap >= 21 ? Math.floor(gap / 7) : 0 }; };
+            return { belt: BM[id] || "", away: x.school !== dev.school ? x.school : "", isNew: s(x["Total classes"]) !== "" && tot <= 3, back: gap >= 21 ? Math.floor(gap / 7) : 0 }; };
           const efcOnly = Object.entries(day.booked[s(cl.id)] ?? {}).filter(([id, pres]) => pres && !seen.has(id)).map(([id]) => ({ member_id: id, student: s(byId[id]?.["Student"]) || "Someone (in EFC)", efc: true, overdue: owes(id), ...tags(id) }));
           const waiting = Object.entries(day.booked[s(cl.id)] ?? {}).filter(([id, pres]) => !pres && !seen.has(id)).map(([id]) => ({ member_id: id, student: s(byId[id]?.["Student"]) || "Someone (in EFC)", overdue: owes(id), ...tags(id) })).sort((x, y) => x.student.localeCompare(y.student));
           return { ...cl, lsa: awards[s(cl.id)] || [], waiting, people: rows.map((r) => ({ promo: s(r.member_id).startsWith("promo:") ? s(r.efc_result).replace(/^Promotion: | \(not in EFC\)$/g, "") : "", signin: r.id, member_id: r.member_id, student: r.student, at: r.at, staff: !!r.by_staff, efcOk: r.efc_ok, efcResult: r.efc_result, overdue: owes(s(r.member_id)), ...tags(s(r.member_id)) })).concat(efcOnly as never[]) }; }) });

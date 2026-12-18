@@ -68,6 +68,7 @@
   .phb h3{margin:0 0 12px;font-size:20px} .phb canvas{width:100%;max-width:340px;aspect-ratio:1;border-radius:18px;background:var(--panel2);display:block;margin:0 auto}
   .phb .row{display:flex;gap:8px;justify-content:center;margin-top:14px;flex-wrap:wrap} .phb .row button{border:1px solid var(--line);background:var(--panel2);border-radius:12px;padding:11px 16px;font-weight:700;font-size:15px}
   .phb .row .go{background:var(--green);border-color:var(--green);color:#fff} .phb p{margin:10px 0 0;color:var(--ink3);font-size:13px}
+  .tag.belt{display:inline-flex;align-items:center;gap:5px;background:var(--panel2);color:var(--ink2)} .tag.belt i{width:10px;height:10px;border-radius:50%;box-shadow:0 0 0 1px color-mix(in srgb,var(--ink) 35%,transparent);flex:none}
   .empty{background:var(--panel);border:1px dashed var(--line);border-radius:16px;padding:22px;text-align:center;color:var(--ink3)}
   .note{color:var(--ink3);font-size:13px;margin:18px 4px 0}
   .toast{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom));transform:translateX(-50%);background:#111;color:#fff;border-radius:14px;padding:12px 16px;display:flex;gap:14px;align-items:center;z-index:20;box-shadow:0 10px 30px rgba(0,0,0,.3);max-width:92vw;font-weight:600}
@@ -146,7 +147,12 @@
   const av = (id, n) => '<span class="av">' + (PH[id] ? '<img alt="" src="' + esc(PH[id]) + '">' : esc(ini(n))) + '</span>';
   const CAM = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/></svg>';
   const cam = (p) => p.member_id && !String(p.member_id).startsWith('promo:') ? '<button type="button" class="cam" data-photo="' + esc(p.member_id) + '" data-nm="' + esc(p.student) + '" aria-label="Take a photo of ' + esc(p.student) + '" title="' + (PH[p.member_id] ? 'New photo' : 'Take a photo') + '">' + CAM + '</button>' : '';
-  const tags = (p) => (p.away ? '<span class="tag away">From ' + esc(p.away) + '</span>' : '') + (p.isNew ? '<span class="tag new">New</span>' : '') + (p.back ? '<span class="tag new">Back after ' + p.back + ' wks</span>' : '') +
+  /* 19 Dec 2026 (Tate): each child's belt, with its colour (same colours as the Promotions page's New belts) */
+  const BC = [['black', '#1b1b1b'], ['brown', '#7a4a24'], ['red', '#d32f2f'], ['purple', '#7b3fb5'], ['blue', '#1e63d0'], ['green', '#2e9a4b'], ['orange', '#f07c16'], ['yellow', '#f4c20d'], ['white', '#ffffff'], ['master', '#c9a227']];
+  const beltTag = (b) => { if (!b) return ''; const l = String(b).toLowerCase(); let bg = '';
+    if (/cho dan|red\/black|poom/.test(l)) bg = 'linear-gradient(90deg,#d32f2f 50%,#1b1b1b 50%)'; else { const m = BC.find((x) => l.includes(x[0])); bg = m ? m[1] : 'var(--ink3)'; }
+    return '<span class="tag belt"><i style="background:' + bg + '"></i>' + esc(String(b).replace(/\s*belt$/i, '').replace(/^Black Belt: /i, 'Black ')) + '</span>'; };
+  const tags = (p) => beltTag(p.belt) + (p.away ? '<span class="tag away">From ' + esc(p.away) + '</span>' : '') + (p.isNew ? '<span class="tag new">New</span>' : '') + (p.back ? '<span class="tag new">Back after ' + p.back + ' wks</span>' : '') +
     (p.overdue ? '<span class="tag bad" title="Overdue in EFC">Owes $' + esc(p.overdue) + '</span>' : '') + (p.promo ? '<span class="tag">' + esc(p.promo) + '</span>' : '');
   function pick() { const cls = R.classes || [], n = nowM(); if (cls.some((c) => c.id === SEL)) return;
     SEL = (cls.find((c) => mm(c.start) - 20 <= n && n <= mm(c.end || c.start)) || cls.find((c) => mm(c.start) > n) || cls[cls.length - 1] || {}).id || ''; }
