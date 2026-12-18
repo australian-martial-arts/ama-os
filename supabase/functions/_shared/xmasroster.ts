@@ -9,7 +9,7 @@
 // and day (EFC sign-ins, Christmas 2025 against the 4 weeks before it, worked out 18 Dec 2026: FACTORS).
 import { sql } from "./amaos.ts";
 import { cached } from "./ghl.ts";
-import { addShift, depAll, dep, meta, replaceShift, shiftDelete, shiftSave } from "./deputy.ts";
+import { addShift, depAll, dep, dep as depRaw, meta, replaceShift, shiftDelete, shiftSave } from "./deputy.ts";
 import { efcGet, efcLoc, SCHOOLS } from "./efc.ts";
 
 type Row = Record<string, unknown>;
@@ -243,14 +243,15 @@ export async function xrView() {
       return { id: p.id, name: p.name, st, note: note.trim(), types: ty, set: o ? (AV[d + "|" + p.id] ? "day" : "all") : "" }; });
     return { date: d, label: lab(d), schools, closed: !schools.length, avail };
   });
-  return { ok: true, from: FROM, to: TO, open: XR_OPEN, days: out, roles: ROLES, offerOn: !!rc.on, offerMsg: s(rc.msg).trim() || "Hi, can you cover a {area} shift at {school} on {when}? First in, first served: tap Accept in the Deputy app to take it.", availRead: UA !== null, uaStats: (() => { const ids = new Set(m.people.map((p) => p.id)), o: Record<string, Record<string, unknown>> = {};
+  return { ok: true, from: FROM, to: TO, open: XR_OPEN, days: out, roles: ROLES, offerOn: !!rc.on, offerMsg: s(rc.msg).trim() || "Hi, can you cover a {area} shift at {school} on {when}? First in, first served: tap Accept in the Deputy app to take it.", availRead: UA !== null, uaInfo: JSON.stringify(await depRaw("resource/EmployeeAvailability/INFO").catch((e: unknown) => String(e).slice(0, 100))).slice(0, 3000), uaStats: (() => { const ids = new Set(m.people.map((p) => p.id)), o: Record<string, Record<string, unknown>> = {};
     for (const t of [...new Set((UA ?? []).map((x) => String(x.Type)))]) { const L = (UA ?? []).filter((x) => String(x.Type) === t), E = new Set(L.map((x) => n(x.Employee))), d0 = unix(FROM, "00:00"), d1 = unix(TO, "23:59");
       const inR = L.filter((x) => n(x.StartTime) < d1 && n(x.EndTime) > d0), wd: Record<string, number> = {}; inR.forEach((x) => { const k = new Date(n(x.StartTime) * 1000 + 11 * 3600e3).getUTCDay(); wd[k] = (wd[k] || 0) + 1; });
       const hm: Record<string, number> = {}; inR.forEach((x) => { const k = hmU(n(x.StartTime)) + "/" + Math.round((n(x.EndTime) - n(x.StartTime)) / 3600) + "h"; hm[k] = (hm[k] || 0) + 1; });
       const kw: Record<string, number> = {}; L.forEach((x) => { const c = JSON.stringify(x).toLowerCase(); for (const w of ["unavail", "avail", "prefer", "not available", "can work", "comment"]) if (c.includes(w)) kw[w] = (kw[w] || 0) + 1; });
       const fk: Record<string, string> = {}; for (const k of Object.keys(L[0] ?? {})) { const v = (L[0] as Record<string, unknown>)[k]; if (typeof v === "number" || typeof v === "boolean") fk[k] = [...new Set(L.map((x) => String((x as Record<string, unknown>)[k])))].slice(0, 4).join("|"); }
       const xs: Record<string, number> = {}; inR.forEach((x) => { const dd = new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date((n(x.StartTime) + 3600) * 1000)), dy = out.find((q) => q.date === dd), a = dy?.avail.find((q) => q.id === n(x.Employee)); const k = (a?.st ?? (dy ? "notlisted" : "noday")) + (dy?.closed ? "-closed" : ""); xs[k] = (xs[k] || 0) + 1; });
-      o[t] = { recs: L.length, xs: JSON.stringify(xs), hm: JSON.stringify(hm).slice(0, 400), kw: JSON.stringify(kw), fk: JSON.stringify(fk).slice(0, 600), emps: E.size, known: [...E].filter((e) => ids.has(e)).length, inRange: inR.length, allDay: inR.filter((x) => n(x.EndTime) - n(x.StartTime) >= 86340).length, wd: JSON.stringify(wd) }; }
+      const cw: Record<string, number> = {}; L.forEach((x) => { const c = String((x as Record<string, unknown>).Comment ?? "").toLowerCase(); if (!c) return; cw.any = (cw.any || 0) + 1; for (const w of ["unavail", "not avail", "available", "can work", "can't", "cannot", "uni", "school", "study", "work", "off", "busy"]) if (c.includes(w)) cw[w] = (cw[w] || 0) + 1; });
+      o[t] = { recs: L.length, cw: JSON.stringify(cw), xs: JSON.stringify(xs), hm: JSON.stringify(hm).slice(0, 400), kw: JSON.stringify(kw), fk: JSON.stringify(fk).slice(0, 600), emps: E.size, known: [...E].filter((e) => ids.has(e)).length, inRange: inR.length, allDay: inR.filter((x) => n(x.EndTime) - n(x.StartTime) >= 86340).length, wd: JSON.stringify(wd) }; }
     return o; })(), uaSample: Object.fromEntries([...new Set((UA ?? []).map((x) => String(x.Type)))].map((t) => [t, (UA ?? []).filter((x) => String(x.Type) === t).slice(0, 3).map((x) => ({ keys: Object.keys(x).join(","), st: new Date(n(x.StartTime) * 1000).toISOString().slice(0, 16), hrs: Math.round((n(x.EndTime) - n(x.StartTime)) / 360) / 10, sched: x.Schedule ? JSON.stringify(x.Schedule).slice(0, 160) : "", rec: s(x.Recurring ?? x.IsRecurring ?? ""), creator: n(x.Creator) === n(x.Employee) ? "self" : "other" }))])), uaTypes: (UA ?? []).reduce((o: Record<string, number>, x) => { const k = String(x.Type ?? "?"); o[k] = (o[k] || 0) + 1; return o; }, {}),
     people: m.people.map((p) => ({ id: p.id, name: p.name })), units: m.units.map((u) => ({ id: u.id, school: u.school, name: u.name, role: roleOf(u.name) })),
     leave: Object.fromEntries(Object.entries(onLeave).map(([d, v]) => [d, [...v]])), at: new Date().toISOString() };
