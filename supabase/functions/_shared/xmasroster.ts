@@ -256,6 +256,14 @@ export async function xrAct(by: string, b: Row) {
     await sql`insert into ama_os.cache (key, data, at) values ('xr_avail', ${sql.json(cur as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`;
     return { ok: true, msg: (m.names[String(emp)] ?? "They") + (v === "yes" ? " marked available if needed" : v === "no" ? " marked not available" : " back to normal") + (b.all ? " for the whole Christmas period." : " for this day.") };
   }
+  if (op === "move") { // 18 Dec 2026 (Mark: "drag and drop staff to move them to another location"): same person, same times, another school
+    const rid = n(b.rid), before = await depShift(rid), unit = n(b.unit), u = U.get(unit), d = ymd(new Date(n(before.StartTime) * 1000));
+    if (!u) return { ok: false, error: "Pick the school and area." }; const from = U.get(n(before.OperationalUnit));
+    if (from && from.id === unit) return { ok: false, error: "That's where the shift already is." };
+    const x = await shiftSave({ name: by }, { id: rid, start: d + "T" + hm24U(n(before.StartTime)), end: d + "T" + hm24U(n(before.EndTime)), unit, emp: n(before.Employee), reason: note(reason || "Moved to " + u.school) }, q);
+    if (!x.ok) return x;
+    return { ok: true, msg: (m.names[s(before.Employee)] || "The shift") + " moved to " + u.school + " (" + u.name + "), published in Deputy. Matside can't move shifts from AMA OS yet, so move it there by hand." };
+  }
   if (op === "remove") { // 18 Dec 2026 (Mark: "how do i remove a shift?"): removed in Deputy (the person gets Deputy's notice); Matside has no remove yet
     const rid = n(b.rid), r = await depShift(rid), who = m.names[s(r.Employee)] || "Open shift";
     if (!s(b.reason).trim()) return { ok: false, error: "Add a reason for removing the shift." };
