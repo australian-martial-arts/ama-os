@@ -279,7 +279,7 @@
     if (r && r.cmd && r.cmd.do === 'reload' && localStorage.getItem('amaDblCmdDone') !== r.cmd.id) { localStorage.setItem('amaDblCmdDone', r.cmd.id); dbReload(true); } }
   /* 19 Dec 2026 (Tate: "free kiosk still isn't showing up"): the tablet kept the old page. Every 10 minutes the page checks for a newer version of
      itself and reloads: at once if no music is playing, otherwise when the song ends. AMA OS can also send Reload (Check-in tablets > Tablets). */
-  const DBL_VER = '20261219b';
+  const DBL_VER = '20261219c';
   function dbReload(now) { if (now || !LM.on || AU.paused) { location.reload(); return; } DBV.wait = true; }
   const DBV = { wait: false };
   AU.addEventListener('ended', () => { if (DBV.wait) location.reload(); });
@@ -395,9 +395,9 @@
     let h = '';
     if (d.offline) h += '<p class="err">No internet just now. Showing the last list.</p>';
     if (d.error) h += '<p class="err">' + esc(d.error) + '</p>';
-    const all = d.pairs || [], live = all.filter((p) => mm(p.next.end || p.next.start) + 10 > now), done = all.filter((p) => !live.includes(p));
+    const all = d.pairs || [], live = all.filter((p) => mm(p.first.end || p.next.start) + 10 > now) /* 19 Dec 2026 (Tate: stuck on the 8:30 changeover): moves on 10 min after each changeover, so back-to-back pairs (8:30, then 9:00) each get their turn */, done = all.filter((p) => !live.includes(p));
     if (!all.length) h += '<div class="empty"><b>No double classes today</b>There are no back-to-back Little Dragons classes at ' + esc(d.school || school) + ' today. Try another school at the top.</div>';
-    else if (!live.length) h += '<div class="empty"><b>All done for today</b>Today’s Little Dragons double classes at ' + esc(d.school || school) + ' have finished.</div>';
+    else if (!live.length) h += '<div class="empty"><b>No more changeovers today</b>The Little Dragons changeovers at ' + esc(d.school || school) + ' are done for today.</div>';
     if (live.length) h += hero(live[0], now);
     muHot(live.length ? (now >= mm(live[0].first.end) - 5 && now <= mm(live[0].first.end) + 5) : false);
     if (live.length > 1) h += '<p class="sec">Later today</p>' + live.slice(1).map((p) => '<div class="row"><span class="tm">' + t12(p.first.start) + ' → ' + t12(p.next.start) + '</span><span class="n">' + esc(p.first.name) + '</span><span class="pill s">' + p.staying.length + ' staying</span><span class="pill g">' + p.going.length + ' home</span></div>').join('');
