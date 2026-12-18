@@ -5246,6 +5246,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
     }
     window.AMAOS_ME = function () { return { name: String((ME && ME.name) || '') }; };
     window.AMAOS_API = function (a, b) { return api('amaos-dash', Object.assign({}, a || {}, b || {})); };
+    window.AMAOS_FN = function (fn, b) { return api(fn, b || {}); }; /* 18 Dec 2026: other functions for small add-ons (desk phones) */
     // 17 Dec 2026 (Tate): a call recording (audio) from amaos-dash, as a Blob; an answer in JSON is an error message
     window.AMAOS_BLOB = function (body) { return sb.auth.getSession().then(function (r) { var ss = r.data && r.data.session;
       return fetch(C.supabaseUrl + '/functions/v1/amaos-dash', { method: 'POST', headers: { Authorization: 'Bearer ' + (ss ? ss.access_token : ''), apikey: C.supabaseAnonKey, 'content-type': 'application/json' }, body: JSON.stringify(body || {}) }); })
@@ -5620,7 +5621,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
     // quick actions: [label, screen, what to press there, words that also find it]
     var QS_ACTS = [['New hold request', 'holds', 'hfOpen', 'pause freeze'], ['New cancellation request', 'cancels', 'cxfOpen', 'cancel leave quit'], ['Book a trial', 'book', '', 'trial lead'],
       ['New email', 'email', 'em:new', 'mail compose'], ['Texts and calls', 'texts', '', 'sms messages calls'], ['Report an incident', 'incidents', '', 'injury accident'], ['My Day', 'myday', '', 'tasks today'],
-      ['Approvals', 'appr', '', 'approve requests'], ['New enrolment form', 'family', 'join:pick', 'enrol enroll join joining sign up membership'], ['New recommendation', 'family', 'rec:pick', 'rec recommendation recommend quote plan membership price']];
+      ['Approvals', 'appr', '', 'approve requests'], ['New enrolment form', 'family', 'join:pick', 'enrol enroll join joining sign up membership'], ['New recommendation', 'family', 'rec:pick', 'rec recommendation recommend quote plan membership price'], ['Desk phone or softphone for this computer', '', 'desk:set', 'call calls phone dial voip yealink softphone microsip sip']];
     /* 18 Dec 2026 (Tate: "a way to start a new enrolment form"): the family's AMA OS joining form, opened in a new tab and the link copied to
        text them. Needs the family in GHL (found by mobile): AMA OS doesn't create GHL contacts, as that can start GHL's own texts. */
     function joinStart(f) { var mob = String((f && f.mobile) || '').replace(/\D/g, ''), w = window.open('about:blank', '_blank');
@@ -5680,7 +5681,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
         QS.fam.slice(0, 8).forEach(function (f) { out.push({ grp: 'Which family?', t: f.title, s: famSub(f), ic: ini(f.title || '?') || '?', fam: f.key, f: f }); });
         if (QS.famQ === ql && !QS.fam.length) out.push({ grp: 'Which family?', t: 'No family for \u201c' + q + '\u201d', s: QS.pick === 'rec' ? 'Use Start a blank recommendation above' : 'Book a trial or add them in GHL first', ic: '?', wait: true });
         return out; }
-      var acts = QS_ACTS.filter(function (a) { return roleSees(a[1]) && !(a[2] === 'rec:pick' && hubRoleKey() === 'instructor'); });
+      var acts = QS_ACTS.filter(function (a) { return (a[1] === '' || roleSees(a[1])) && !(a[2] === 'rec:pick' && hubRoleKey() === 'instructor'); });
       var act = function (a) { return { grp: 'Quick actions', t: a[0], ic: '+', act: a }; }, scr = function (x) { return { grp: 'Go to', t: x.l, s: x.g, ic: ini(x.l), nav: x.id, n: x.n }; };
       if (!q) { var rec = qsRecent().filter(function (r) { return r.k === 'fam' || (I[r.id] && roleSees(r.id)); });
         rec.forEach(function (r) { out.push(r.k === 'fam' ? { grp: 'Recent', t: r.t, s: r.s || 'Family', ic: ini(r.t || '?') || '?', fam: r.id, f: r.f || { key: r.id, title: r.t } } : { grp: 'Recent', t: I[r.id].l, s: 'Screen', ic: ini(I[r.id].l), nav: r.id }); });
@@ -5743,7 +5744,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
       if (x.find === 'texts') { if (window.AMA_TEXTS_SEARCH) window.AMA_TEXTS_SEARCH(QS.q.trim()); navOpen('texts'); return; }
       if (x.find === 'email') { if (window.AMA_EMAIL && window.AMA_EMAIL.search) window.AMA_EMAIL.search(QS.q.trim()); navOpen('email'); return; }
       if (x.nav) { qsRemember({ k: 'nav', id: x.nav }); navOpen(x.nav); return; }
-      if (x.act) { var a = x.act; if (a[2] === 'em:new') { if (window.AMAOS_EMAIL_TO) window.AMAOS_EMAIL_TO('', ''); else navOpen('email'); return; }
+      if (x.act) { var a = x.act; if (a[2] === 'desk:set') { if (window.AMA_DESKPHONE) window.AMA_DESKPHONE.setup(); return; } if (a[2] === 'em:new') { if (window.AMAOS_EMAIL_TO) window.AMAOS_EMAIL_TO('', ''); else navOpen('email'); return; }
         navOpen(a[1]); if (!a[2]) return; var tries = 0, t = setInterval(function () { var b = $(a[2]); if (b) { clearInterval(t); b.click(); b.scrollIntoView({ block: 'center', behavior: 'smooth' }); } else if (++tries > 40) clearInterval(t); }, 100); } }
     document.addEventListener('keydown', function (e) {
       if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || String(e.key).toLowerCase() !== 'k') return;
@@ -6295,7 +6296,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
     whoAmI();
   })();
   </script>
-  <script src="bjjpages.js?v=20261215c" defer></script><script src="scripts.js?v=20261218a" defer></script><script src="curriculum.js?v=20261215-bbc" defer></script>
+  <script src="bjjpages.js?v=20261215c" defer></script><script src="scripts.js?v=20261218a" defer></script><script src="deskphone.js?v=20261218d" defer></script><script src="curriculum.js?v=20261215-bbc" defer></script>
   <script src="onb-scenes.js" defer></script>
   <script src="review.js" defer></script>
   <script src="smsfeat.js" defer></script>
