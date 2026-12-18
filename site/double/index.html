@@ -76,6 +76,7 @@
   .mu .art{flex:none;width:48px;height:48px;border-radius:8px;background:var(--panel2) center/cover;border:1px solid var(--line);display:grid;place-items:center;font-size:22px;color:var(--green)}
   .mu .tr{flex:1 1 160px;min-width:0} .mu .tr b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px} .mu .tr span{display:block;color:var(--ink3);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .mu .ctl{display:flex;align-items:center;gap:6px;flex:none}
+  .mu button.tg{font-size:13px;color:var(--ink3)} .mu button.tg[aria-pressed="true"]{background:var(--green);border-color:var(--green);color:#fff}
   .mu button{border:1px solid var(--line);background:var(--panel2);color:var(--ink);border-radius:999px;min-width:44px;height:44px;padding:0 12px;font:700 15px Inter,sans-serif;display:grid;place-items:center}
   .mu button.pp{background:var(--green);border-color:var(--green);color:#fff;min-width:52px;height:52px;font-size:18px} .mu button:disabled{opacity:.45}
   .mu .vol{display:flex;align-items:center;gap:6px;flex:none;color:var(--ink3);font-size:13px;font-weight:600} .mu input[type=range]{width:120px;accent-color:var(--green)}
@@ -89,7 +90,7 @@
 <header><div class="t"><b>Little Dragons double class</b><small id="sub">Who is staying, who is going home</small></div><select id="sch" hidden></select><button class="out inst" id="inst" hidden>Install</button><button class="out" id="out" hidden>Sign out</button></header>
 <div class="isheet" id="isheet" hidden><div class="ibox"><div class="ihd"><img src="/icons/icon-192.png" alt=""><div><b id="ittl">Install Double class</b><span>Opens straight to this page, one tap away.</span></div></div><div id="isteps"></div><div class="irow"><button type="button" id="ino">Not now</button><button type="button" class="go" id="igo">Install</button></div></div></div>
 <main id="main"></main>
-<div class="mu" id="mu" hidden><div class="in"><div class="art" id="muArt"></div><div class="tr"><b id="muT">Music</b><span id="muA">Spotify on this tablet</span></div><div class="ctl"><button type="button" id="muPrev" aria-label="Previous song">&#9198;</button><button type="button" class="pp" id="muPP" aria-label="Play">&#9654;</button><button type="button" id="muNext" aria-label="Next song">&#9197;</button></div><div class="vol"><span>Vol</span><input type="range" id="muVol" min="0" max="100" step="5" aria-label="Volume"></div><select id="muPl" aria-label="Playlist"><option value="">Playlist…</option></select><label class="dk"><input type="checkbox" id="muDuck"> Quieter at change-over</label><a class="wake" id="muWake" hidden href="intent://open#Intent;scheme=spotify;package=com.spotify.music;S.browser_fallback_url=https%3A%2F%2Fopen.spotify.com%2F;end">Start Spotify</a><p class="msg" id="muMsg"></p></div></div>
+<div class="mu" id="mu" hidden><div class="in"><div class="art" id="muArt"></div><div class="tr"><b id="muT">Music</b><span id="muA">Spotify on this tablet</span></div><div class="ctl"><button type="button" id="muPrev" aria-label="Previous song">&#9198;</button><button type="button" class="pp" id="muPP" aria-label="Play">&#9654;</button><button type="button" id="muNext" aria-label="Next song">&#9197;</button><button type="button" class="tg" id="muShuf" hidden aria-pressed="true" title="Play the songs in a random order">&#8644; Shuffle</button><button type="button" class="tg" id="muLoop" hidden aria-pressed="true" title="Start the playlist again when it ends">&#8635; Loop</button></div><div class="vol"><span>Vol</span><input type="range" id="muVol" min="0" max="100" step="5" aria-label="Volume"></div><select id="muPl" aria-label="Playlist"><option value="">Playlist…</option></select><label class="dk"><input type="checkbox" id="muDuck"> Quieter at change-over</label><a class="wake" id="muWake" hidden href="intent://open#Intent;scheme=spotify;package=com.spotify.music;S.browser_fallback_url=https%3A%2F%2Fopen.spotify.com%2F;end">Start Spotify</a><p class="msg" id="muMsg"></p></div></div>
 <script>
 'use strict';
 (() => {
@@ -166,7 +167,14 @@
       muPoll(); MU.t = setInterval(() => { if (document.visibilityState === 'visible' && !MU.busy) muPoll(); }, 5000); }); }
   /* 18 Dec 2026 (Tate: "i got all the music files, use that rather than spotify"): AMA's own songs, played by this page on the tablet itself.
      Uploaded in AMA OS (Classes > Check-in tablets). The links to the songs last 12 hours, so the list is fetched again every 3 hours. */
-  const AU = new Audio(), LM = { on: false, L: [], li: 0, ti: 0, at: 0 };
+  const AU = new Audio(), LM = { on: false, L: [], li: 0, ti: 0, at: 0, ord: [], pi: 0 };
+  /* 19 Dec 2026 (Tate: "make it so it loops and shuffles and settings for that"): Shuffle and Loop buttons on the bar, both on to start, remembered on this tablet. */
+  const lmShuf = () => localStorage.getItem('amaDblMuShuf') !== '0', lmLoop = () => localStorage.getItem('amaDblMuLoop') !== '0';
+  function lmTg() { $('muShuf').setAttribute('aria-pressed', String(lmShuf())); $('muLoop').setAttribute('aria-pressed', String(lmLoop())); }
+  function lmOrd(avoid) { const n = (LM.L[LM.li] || { tracks: [] }).tracks.length, o = [...Array(n).keys()];
+    if (lmShuf()) { for (let i = n - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [o[i], o[j]] = [o[j], o[i]]; }
+      if (avoid != null && n > 1 && o[0] === avoid) o.push(o.shift()); }
+    LM.ord = o; LM.pi = Math.max(0, o.indexOf(LM.ti)); if (lmShuf() && avoid == null && n) { o.splice(LM.pi, 1); o.unshift(LM.ti); LM.pi = 0; } }
   AU.preload = 'auto';
   async function lmLoad() {
     let r; try { r = await call({ act: 'music' }); } catch (e) { return LM.on; }
@@ -177,19 +185,40 @@
     if (first) { LM.ti = Math.min(+(localStorage.getItem('amaDblMuI') || 0) || 0, LM.L[LM.li].tracks.length - 1); const v = localStorage.getItem('amaDblMuV'); AU.volume = v == null ? 0.7 : +v / 100; }
     $('mu').hidden = false; document.body.classList.add('muon'); $('muWake').hidden = true;
     $('muPl').innerHTML = LM.L.map((l, i) => '<option value="' + i + '"' + (i === LM.li ? ' selected' : '') + '>' + esc(l.name) + ' (' + l.tracks.length + ')</option>').join('');
-    if (first) lmSet(false); lmDraw(); return true;
+    $('muShuf').hidden = $('muLoop').hidden = false; lmTg();
+    if (first || LM.ord.length !== LM.L[LM.li].tracks.length) lmOrd(); if (first) lmSet(false); lmDraw(); return true;
   }
   const lmT = () => (LM.L[LM.li] || { tracks: [] }).tracks[LM.ti];
   function lmSet(play) { const t = lmT(); if (!t) return; const pos = AU.src === t.url ? AU.currentTime : 0; AU.src = t.url; if (pos) AU.currentTime = pos;
     localStorage.setItem('amaDblMuL', LM.L[LM.li].id); localStorage.setItem('amaDblMuI', String(LM.ti));
     if (play) AU.play().catch(() => { $('muMsg').textContent = 'Tap play to start the music.'; }); lmDraw(); }
   function lmDraw() { const t = lmT(), n = (LM.L[LM.li] || { tracks: [] }).tracks.length;
-    $('muT').textContent = t ? t.title : 'No songs'; $('muA').textContent = t ? (t.artist ? t.artist + ' · ' : '') + 'song ' + (LM.ti + 1) + ' of ' + n : '';
+    $('muT').textContent = t ? t.title : 'No songs'; $('muA').textContent = t ? (t.artist ? t.artist + ' · ' : '') + 'song ' + (LM.pi + 1) + ' of ' + n : '';
     $('muArt').style.backgroundImage = ''; $('muArt').textContent = '\u266B';
     $('muPP').innerHTML = AU.paused ? '&#9654;' : '&#10074;&#10074;'; $('muPP').setAttribute('aria-label', AU.paused ? 'Play' : 'Pause');
     if (!MU.drag) $('muVol').value = Math.round(AU.volume * 100 / 5) * 5; }
-  function lmMove(d) { const n = (LM.L[LM.li] || { tracks: [] }).tracks.length; if (!n) return; LM.ti = (LM.ti + d + n) % n; const go = !AU.paused || d !== 0; AU.src = ''; lmSet(go); }
-  AU.addEventListener('ended', () => lmMove(1));
+  function lmMove(d, auto) { const n = (LM.L[LM.li] || { tracks: [] }).tracks.length; if (!n) return; if (LM.ord.length !== n) lmOrd();
+    let pi = LM.pi + d, go = auto || !AU.paused;
+    if (pi >= n) { if (auto && !lmLoop()) { go = false; $('muMsg').textContent = 'End of the playlist. Press play to start it again.'; }
+      if (lmShuf()) { lmOrd(LM.ti); pi = 0; } else pi = 0; }
+    if (pi < 0) pi = n - 1;
+    LM.pi = pi; LM.ti = LM.ord[pi]; AU.src = ''; lmSet(go); }
+  AU.addEventListener('ended', () => lmMove(1, true));
+  /* 19 Dec 2026 (Tate: "a report on how much music they use each class"): each stretch of a song that plays is noted with the class on at the time,
+     and sent every minute (and when the page is hidden). AMA OS shows the totals: Classes > Check-in tablets, Music played. */
+  const PL = { t0: 0, t: null, q: JSON.parse(localStorage.getItem('amaDblMuQ') || '[]') };
+  function plCls() { const d = D || {}, now = (d.now ?? 0) + Math.floor((Date.now() - (at || Date.now())) / 60000);
+    const p = (d.pairs || []).find((x) => now >= mm(x.first.start) - 10 && now <= mm(x.next.end || x.next.start) + 10); if (!p) return { cls: '', start: '' };
+    const c = now < mm(p.first.end) ? p.first : p.next; return { cls: c.name || '', start: c.start || '' }; }
+  function plMark() { if (PL.t0 && PL.t) { const sec = Math.round((Date.now() - PL.t0) / 1000); if (sec >= 3) PL.q.push(Object.assign({ at: new Date(PL.t0).toISOString(), seconds: Math.min(sec, 3600) }, PL.t)); PL.q = PL.q.slice(-200); localStorage.setItem('amaDblMuQ', JSON.stringify(PL.q)); }
+    PL.t0 = 0; PL.t = null; }
+  function plStart() { plMark(); const t = lmT(); if (!t || AU.paused) return; PL.t0 = Date.now(); PL.t = Object.assign({ title: t.title, artist: t.artist, list: (LM.L[LM.li] || {}).name || '' }, plCls()); }
+  async function plSend() { if (PL.t0 && Date.now() - PL.t0 > 50000) plStart(); if (!PL.q.length || PL.busy) return; PL.busy = 1; const out = PL.q.slice(0, 30);
+    try { const r = await call({ act: 'musiclog', school, plays: out }); if (r && r.ok) { PL.q = PL.q.slice(out.length); localStorage.setItem('amaDblMuQ', JSON.stringify(PL.q)); } } catch (e) {} PL.busy = 0; }
+  AU.addEventListener('playing', plStart); AU.addEventListener('pause', plMark); AU.addEventListener('emptied', plMark);
+  setInterval(plSend, 60000); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { if (!AU.paused) plStart(); plSend(); } });
+  $('muShuf').onclick = () => { localStorage.setItem('amaDblMuShuf', lmShuf() ? '0' : '1'); lmTg(); lmOrd(); lmDraw(); };
+  $('muLoop').onclick = () => { localStorage.setItem('amaDblMuLoop', lmLoop() ? '0' : '1'); lmTg(); };
   AU.addEventListener('play', lmDraw); AU.addEventListener('pause', lmDraw);
   AU.addEventListener('error', () => { if (!LM.on || !AU.getAttribute('src')) return; $('muMsg').textContent = 'That song didn’t play. Trying the next one…';
     if (Date.now() - LM.at > 3600000) lmLoad().then(() => lmMove(1)); else setTimeout(() => lmMove(1), 1500); });
@@ -233,7 +262,7 @@
   $('muNext').onclick = () => LM.on ? lmMove(1) : muDo('next'); $('muPrev').onclick = () => LM.on ? (AU.currentTime > 5 ? (AU.currentTime = 0) : lmMove(-1)) : muDo('prev');
   $('muVol').oninput = () => { MU.drag = true; if (LM.on) { AU.volume = +$('muVol').value / 100; } };
   $('muVol').onchange = () => { MU.drag = false; MU.was = null; if (LM.on) { AU.volume = +$('muVol').value / 100; localStorage.setItem('amaDblMuV', $('muVol').value); return; } muDo('vol', { v: +$('muVol').value }); };
-  $('muPl').onchange = () => { if (LM.on) { const i = +$('muPl').value; if (LM.L[i]) { const go = !AU.paused; LM.li = i; LM.ti = 0; AU.src = ''; lmSet(go); } return; } if ($('muPl').value) muDo('play', { uri: $('muPl').value }); };
+  $('muPl').onchange = () => { if (LM.on) { const i = +$('muPl').value; if (LM.L[i]) { const go = !AU.paused; LM.li = i; LM.ti = 0; lmOrd(); LM.ti = LM.ord[0] || 0; LM.pi = 0; AU.src = ''; lmSet(go); } return; } if ($('muPl').value) muDo('play', { uri: $('muPl').value }); };
   $('muDuck').onchange = () => localStorage.setItem('amaDblDuck', $('muDuck').checked ? '1' : '0');
   // Quieter at change-over: 5 minutes either side of the first class ending, the music goes to 30% of what it was, then back.
   function muHot(hot) { if (LM.on) { if (hot === MU.hot) return; MU.hot = hot; if (!$('muDuck').checked) return; // own songs: fade to 30%, then back

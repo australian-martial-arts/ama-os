@@ -119,6 +119,14 @@ Deno.serve(async (req) => {
       if (!["mark", "tate"].includes(g.staff.first)) return json({ ok: false, error: "Mark or Tate connects Spotify." }, 403);
       const S = await import("../_shared/spotify.ts"); return json(await S.spConnectUrl(g.staff.name)); }
     if (act === "spstate") { const S = await import("../_shared/spotify.ts"); return json(await S.spState(body.lists ? "*" : "", !!body.lists)); }
+    if (act === "musreport") { // 19 Dec 2026: how much music each class used (Double class page, AMA's own songs)
+      if (!["mark", "tate"].includes(g.staff.first)) return json({ ok: false, error: "Mark or Tate sees the music report." }, 403);
+      const days = Math.max(1, Math.min(90, Number((body as Record<string, unknown>).days) || 14));
+      const rows = await sql`select ymd::text as ymd, school, class_name, class_start, round(sum(seconds) / 60.0, 1)::float as minutes, count(*)::int as plays, count(distinct title)::int as songs, min(started_at) as first, max(started_at + seconds * interval '1 second') as last
+        from ama_os.music_plays where ymd >= (now() at time zone 'Australia/Sydney')::date - ${days}::int group by 1, 2, 3, 4 order by 1 desc, 2, 4`;
+      const top = await sql`select title, artist, count(*)::int as plays, round(sum(seconds) / 60.0)::int as minutes from ama_os.music_plays where ymd >= (now() at time zone 'Australia/Sydney')::date - ${days}::int group by 1, 2 order by 3 desc limit 10`;
+      return json({ ok: true, days, rows, top });
+    }
     if (act === "muslist" || act === "musup" || act === "musdel") { // 18 Dec 2026: AMA's own music for the Double class page (Mark or Tate)
       if (!["mark", "tate"].includes(g.staff.first)) return json({ ok: false, error: "Mark or Tate looks after the music." }, 403);
       const M = await import("../_shared/music.ts"); return json(act === "muslist" ? await M.musList() : act === "musup" ? await M.musUp(body) : await M.musDel(body));

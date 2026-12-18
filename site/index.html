@@ -2932,7 +2932,8 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
             (miss.length ? '<details style="margin-top:6px"><summary class="tsum" style="cursor:pointer;color:var(--err)">' + miss.length + ' song' + (miss.length === 1 ? '' : 's') + ' still to upload</summary><p class="tsum" style="margin:4px 0">' + miss.map(function (t) { return esc(t.file); }).join('<br>') + '</p></details>' : '') +
             (here.length ? '<details style="margin-top:6px"><summary class="tsum" style="cursor:pointer">Songs uploaded</summary><p class="tsum" style="margin:4px 0">' + here.map(function (t, i) { return (i + 1) + '. ' + esc((t.artist ? t.artist + ' - ' : '') + t.title); }).join('<br>') + '</p></details>' : '') + '</div>'; }).join('') +
           '<div class="bkf"><label>Playlist name</label><input id="ckMuName" placeholder="e.g. LD AWESOME" value="' + esc(L.length === 1 ? L[0].name : '') + '"><label>Songs and the playlist file</label><input type="file" id="ckMuF" multiple accept="audio/*,.mp3,.m4a,.m3u8,.m3u"></div>' +
-          '<div class="chips" style="margin-top:8px"><button type="button" class="chip cka-go" id="ckMuGo">Upload</button></div><p class="tsum" id="ckMuP" style="margin:6px 0 0"></p>';
+          '<div class="chips" style="margin-top:8px"><button type="button" class="chip cka-go" id="ckMuGo">Upload</button></div><p class="tsum" id="ckMuP" style="margin:6px 0 0"></p>' + '<div id="ckMuRep" style="margin-top:14px"></div>';
+        ckMusicReport(14);
         Array.prototype.forEach.call(box.querySelectorAll('[data-mudel]'), function (b) { b.onclick = function () { if (!confirm('Remove this playlist and its songs from AMA OS? (Your own copies are not touched.)')) return; b.disabled = true;
           api('amaos-conn', { act: 'musdel', list: b.dataset.mudel }).then(function (x) { if (x && x.ok) ckMusic(); else { b.disabled = false; m.textContent = (x && x.error) || 'Not removed.'; } }); }; });
         $('ckMuF').onchange = function () { var f = Array.prototype.filter.call(this.files, function (x) { return /\.m3u8?$/i.test(x.name); })[0]; if (!f || $('ckMuName').value.trim()) return;
@@ -2948,6 +2949,23 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
                 .then(function (x) { if (x.ok) ok++; else bad.push(f.name + ' (' + x.status + ')'); next(); }, function () { bad.push(f.name + ' (no internet)'); next(); }); }); };
           next(); };
       }); }
+    /* 19 Dec 2026 (Tate: "a report on how much music they use each class"): what the Double class page played, by class (from when the logging went live). */
+    function ckMusicReport(days) { var el = $('ckMuRep'); if (!el) return; el.innerHTML = '<p class="tsum">Loading the music report\u2026</p>';
+      api('amaos-conn', { act: 'musreport', days: days }).then(function (r) { el = $('ckMuRep'); if (!el) return;
+        if (!r || !r.ok) { el.innerHTML = '<p class="tsum">' + esc((r && r.error) || 'Could not load the music report.') + '</p>'; return; }
+        var R = r.rows || [], t12 = function (t) { var p = String(t || '').split(':'), h = +p[0]; return isNaN(h) || !t ? '' : ((h % 12) || 12) + ':' + (p[1] || '00') + (h < 12 ? 'am' : 'pm'); };
+        var dl = function (d) { var x = new Date(d + 'T12:00:00'); return x.toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short' }); };
+        var tot = R.reduce(function (a, x) { return a + x.minutes; }, 0), cls = R.filter(function (x) { return x.class_name; });
+        var h = '<div class="cka-h" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b style="flex:1">Music played, last ' + r.days + ' days</b>' + [7, 14, 30, 90].map(function (n) { return '<button type="button" class="chip" data-murd="' + n + '" aria-pressed="' + (n === r.days) + '">' + n + ' days</button>'; }).join('') + '</div>';
+        if (!R.length) { el.innerHTML = h + '<p class="tsum">Nothing yet. The Double class page notes each song it plays (from 19 Dec 2026), with the class that was on.</p>'; }
+        else {
+          h += '<p class="tsum" style="margin:0 0 6px">' + Math.round(tot) + ' minutes of music' + (cls.length ? ' · ' + cls.length + ' class' + (cls.length === 1 ? '' : 'es') + ', about ' + Math.round(cls.reduce(function (a, x) { return a + x.minutes; }, 0) / cls.length) + ' minutes each' : '') + '. Counts only AMA\u2019s own songs on the Double class page (not Spotify).</p>' +
+            '<div style="overflow-x:auto"><table class="t" style="font-size:13px"><tr><th>Day</th><th>School</th><th>Class</th><th style="text-align:right">Minutes</th><th style="text-align:right">Songs</th><th>Played</th></tr>' +
+            R.map(function (x) { var f = new Date(x.first), l = new Date(x.last), tm = function (d) { return d.toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit', timeZone: 'Australia/Sydney' }).replace(/\s/g, '').toLowerCase(); };
+              return '<tr><td>' + esc(dl(x.ymd)) + '</td><td>' + esc(x.school) + '</td><td>' + (x.class_name ? esc(t12(x.class_start) + ' ' + x.class_name) : '<span class="tsum">Between classes</span>') + '</td><td style="text-align:right"><b>' + x.minutes + '</b></td><td style="text-align:right">' + x.songs + '</td><td class="tsum">' + tm(f) + ' to ' + tm(l) + '</td></tr>'; }).join('') + '</table></div>' +
+            ((r.top || []).length ? '<details style="margin-top:8px"><summary class="tsum" style="cursor:pointer">Most played songs</summary><p class="tsum" style="margin:4px 0">' + r.top.map(function (t, i) { return (i + 1) + '. ' + esc((t.artist ? t.artist + ' - ' : '') + t.title) + ' (' + t.plays + 'x, ' + t.minutes + ' min)'; }).join('<br>') + '</p></details>' : '');
+          el.innerHTML = h; }
+        Array.prototype.forEach.call(el.querySelectorAll('[data-murd]'), function (b) { b.onclick = function () { ckMusicReport(+b.dataset.murd); }; }); }); }
     function loadCamp(fresh) { var el = $('tabCamp'); if (!el.innerHTML) el.innerHTML = '<h2 class="sec">Holiday camp</h2><p class="note">Loading…</p>';
       var cb = function (j) { if (CUR !== 'camp' || el.querySelector('.cped:not([hidden])') || Array.prototype.some.call(el.querySelectorAll('.cpf textarea,.cpf input'), function (i) { return i === document.activeElement; })) return; CPV.d = j; drawCamp(); };
       if (fresh) hubAct({ kind: 'camphub' }, true).then(cb); else hubRead({ kind: 'camphub' }, 'camp', cb); }

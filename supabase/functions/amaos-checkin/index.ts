@@ -281,7 +281,7 @@ Deno.serve(async (req) => {
       return json(await linkTablet(s(b.nonce), b.school, b.name, s(j.name), "PIN"));
     }
     // ---------- the tablet ----------
-    if (["state", "search", "student", "signin", "staff", "remove", "roster", "photos", "undo", "names", "lead", "photo", "clock", "clocklist", "clockfor", "clockfind", "clockres", "setschool", "lddouble", "dblpushkey", "dblpush", "dblpushoff", "beat", "spotify", "spdo", "music"].includes(act)) {
+    if (["state", "search", "student", "signin", "staff", "remove", "roster", "photos", "undo", "names", "lead", "photo", "clock", "clocklist", "clockfor", "clockfind", "clockres", "setschool", "lddouble", "dblpushkey", "dblpush", "dblpushoff", "beat", "spotify", "spdo", "music", "musiclog"].includes(act)) {
       const dev = await deviceOf(s(b.device));
       if (!dev) return json({ ok: false, unpaired: true, error: "This tablet isn't connected. Ask a staff member for a code." }, 401);
       if (act === "bye") { // the tablet or the double class page disconnected itself
@@ -290,6 +290,14 @@ Deno.serve(async (req) => {
       }
       // 15 Dec 2026 (Tate): the Double class app turns alerts on for itself (the school it is showing)
       // 18 Dec 2026 (Tate): the Double class page's Spotify remote (the Spotify app on the same tablet, AMA's account)
+      if (act === "musiclog") { // 19 Dec 2026: what the Double class page played, for the music report (amaos-conn musreport)
+        const L = (Array.isArray(b.plays) ? b.plays : []).slice(0, 30) as Record<string, unknown>[], sch = SCHOOLS.find((x) => x === s(b.school)) ?? dev.school;
+        for (const p of L) { const sec = Math.round(Number(p.seconds)), t = new Date(s(p.at)); if (!(sec >= 3 && sec <= 3600) || isNaN(+t) || Math.abs(Date.now() - +t) > 2 * 864e5) continue;
+          const ymd = new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(t);
+          await sql`insert into ama_os.music_plays (device_id, school, ymd, started_at, seconds, title, artist, playlist, class_name, class_start)
+            values (${dev.id}, ${sch}, ${ymd}, ${t.toISOString()}, ${sec}, ${s(p.title).slice(0, 200)}, ${s(p.artist).slice(0, 200)}, ${s(p.list).slice(0, 100)}, ${s(p.cls).slice(0, 100)}, ${s(p.start).slice(0, 5)})`; }
+        return json({ ok: true });
+      }
       if (act === "music") { const M = await import("../_shared/music.ts"); return json(await M.musPlay()); } // 18 Dec 2026: AMA's own songs
       if (act === "spotify" || act === "spdo") { const S = await import("../_shared/spotify.ts"); return json(act === "spotify" ? await S.spState(s(b.dev), !!b.lists) : await S.spDo(s(b.op), b)); }
       if (act === "dblpushkey") return json({ ok: true, key: await pushPublicKey() });
