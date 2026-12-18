@@ -2615,7 +2615,59 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
         mhApi({ act: 'settings', game: g }).then(function (r) { after(r, 'Dojo Quest rules saved.'); }); };
     }
     /* Holiday camp (preview; management): days with their children, the staff roster (approve, remove, swap) and camp follow-ups. Moving bookings, money and refunds stay in the hub. */
-    var CPV = { tab: 'days' };
+    var CPV = { tab: 'cal' };
+    /* 18 Dec 2026 (Mark): the camp as a calendar, like the Christmas roster: each day's bookings and staff, and the unpaid (incomplete) bookings with a resend button. */
+    function cpCal(j) {
+      var D = j.days || [], g = j.staffGrid || { days: [], staff: [] }, inc = j.incomplete || [], open = inc.filter(function (c) { return c.open; }), byD = {}, gi = {};
+      D.forEach(function (d) { byD[d.date] = d; }); g.days.forEach(function (d, i) { gi[d.date] = i; });
+      var appr = function (date) { var i = gi[date]; return i == null ? [] : g.staff.filter(function (s) { return s.days[i] === 2; }).map(function (s) { return s.name; }); };
+      var said = function (date) { var i = gi[date]; return i == null ? [] : g.staff.filter(function (s) { return s.days[i] === 1; }).map(function (s) { return s.name; }); };
+      var unpaidOn = function (date) { return open.filter(function (c) { return (c.days || []).indexOf(date) > -1; }); };
+      var money = function (c) { return c.total != null ? ' · $' + esc(c.total) : ''; };
+      var h = '<div class="box" style="margin:8px 0;border-left:4px solid ' + (open.length ? 'var(--err)' : 'var(--line)') + '"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b style="flex:1">Incomplete bookings (not paid): ' + open.length + '</b>' +
+        (open.length ? '<button type="button" class="btn" data-cprs="all" style="width:auto;padding:8px 14px">Resend payment link to all ' + open.length + '</button>' : '') + '</div>' +
+        '<p class="tsum" style="margin:4px 0">Started on the booking page but not paid, so no place is held. The hub texts each one once after an hour; this resends the same text with their own payment link. Unpaid ones close after 7 days.</p>' +
+        (inc.length ? inc.map(function (c) { return '<div style="padding:6px 0;border-top:1px solid var(--line)' + (c.open ? '' : ';opacity:.6') + '"><b>' + esc(c.parent || '(no name)') + '</b> <span class="tsum">' + esc(c.id) + ' · started ' + esc(c.at) + money(c) + ' · ' + esc(c.status) + '</span><br><span class="tsum">' +
+          esc((c.kids || []).map(function (k) { return k.child + (k.age ? ' (' + k.age + ')' : '') + ': ' + (k.days || []).map(cpDayLbl).join(', '); }).join(' · ')) + '</span><br><span class="tsum">' + (c.mobile ? '<a href="tel:' + esc(c.mobile) + '">' + esc(c.mobile) + '</a> · ' : '') +
+          (c.reminded ? 'Reminder: ' + esc(c.reminded) : 'No reminder yet') + ((c.resent || []).length ? ' · Resent ' + (c.resent || []).length + 'x, last by ' + esc(c.resent[0].by) + ' (' + esc(c.resent[0].result) + ')' : '') + '</span>' +
+          (c.open && c.hasLink ? ' <button type="button" class="chip" data-cprs="' + esc(c.id) + '">Resend payment link</button>' : '') + '</div>'; }).join('') : '<p class="tsum">None right now.</p>') + '<div id="cpRsBox"></div></div>';
+      if (!D.length) return h + '<p class="note">No camp days.</p>';
+      var first = new Date(D[0].date + 'T00:00:00Z'), last = new Date(D[D.length - 1].date + 'T00:00:00Z'); first.setUTCDate(first.getUTCDate() - ((first.getUTCDay() + 6) % 7));
+      var cells = '', dn = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+      for (var x = new Date(first); x <= last || x.getUTCDay() !== 1; x.setUTCDate(x.getUTCDate() + 1)) { var ds = x.toISOString().slice(0, 10), d = byD[ds];
+        if (!d) { cells += '<div style="padding:6px;border:1px solid var(--line);border-radius:8px;opacity:.45;min-height:74px;font-size:12px">' + x.getUTCDate() + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][x.getUTCMonth()] + '<br>No camp</div>'; continue; }
+        var ap = appr(ds).length, gap = Math.max(0, (d.staffNeeded || 0) - ap), up = unpaidOn(ds).length, full = (d.left || 0) === 0;
+        cells += '<button type="button" data-cpday="' + ds + '" aria-pressed="' + (CPV.sel === ds) + '" style="text-align:left;padding:6px;border:1px solid ' + (CPV.sel === ds ? 'var(--acc,#c8102e)' : 'var(--line)') + ';border-radius:8px;background:var(--card,#fff);min-height:74px;font:inherit;font-size:12px;cursor:pointer">' +
+          '<b>' + esc(d.label || ds) + '</b><br>' + (d.count || 0) + ' of ' + (j.cap || 50) + ' kids' + (full ? ' <b style="color:var(--err)">FULL</b>' : '') + '<br><span style="color:' + (gap ? 'var(--err)' : 'inherit') + '">Staff ' + ap + '/' + (d.staffNeeded || 0) + (gap ? ' (need ' + gap + ')' : '') + '</span>' +
+          (d.alerts ? '<br>' + d.alerts + ' medical/allergy' : '') + (up ? '<br><b style="color:var(--err)">' + up + ' unpaid</b>' : '') + '</button>'; }
+      h += '<div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:8px 0">' + dn.map(function (n) { return '<div class="tsum" style="text-align:center">' + n + '</div>'; }).join('') + cells + '</div>';
+      var sd = byD[CPV.sel];
+      if (sd) { var A = appr(sd.date), S = said(sd.date), U = unpaidOn(sd.date);
+        h += '<div class="box" style="margin:8px 0"><b>' + esc(sd.label) + (sd.theme ? ' · ' + esc(sd.theme) : '') + '</b> <span class="tsum">' + sd.count + ' booked · ' + sd.left + ' places left</span>' +
+          '<div class="tday" style="margin-top:8px">Staff (' + A.length + ' of ' + (sd.staffNeeded || 0) + ' needed)</div><p style="margin:2px 0">' + (A.length ? A.map(esc).join(', ') : '<span class="tsum">Nobody approved yet.</span>') + '</p>' +
+          (S.length ? '<p class="tsum" style="margin:2px 0">Said they can work: ' + S.map(esc).join(', ') + '. Approve them in Staff roster.</p>' : '') +
+          '<div class="tday" style="margin-top:8px">Booked (' + (sd.kids || []).length + ')</div>' + ((sd.kids || []).slice().sort(function (a, b) { return String(a.child).localeCompare(String(b.child)); }).map(function (k) {
+            return '<div style="padding:5px 0;border-top:1px solid var(--line)"><b>' + esc(k.child) + '</b> <span class="tsum">' + esc([k.age ? 'age ' + k.age : '', k.member === 'No' ? 'not a member' : 'member', k.photo === 'No' ? 'NO PHOTOS' : ''].filter(Boolean).join(' · ')) + '</span>' +
+              (k.medical || k.allergies || k.medication ? '<br><span style="color:var(--err)">' + esc([k.medical, k.allergies && 'Allergies: ' + k.allergies, k.medication && 'Medication: ' + k.medication].filter(Boolean).join(' · ')) + '</span>' : '') +
+              '<br><span class="tsum">' + esc(k.parent || '') + (k.mobile ? ' · <a href="tel:' + esc(k.mobile) + '">' + esc(k.mobile) + '</a>' : '') + (k.pickup ? ' · pick-up: ' + esc(k.pickup) : '') + '</span></div>'; }).join('') || '<p class="tsum">No bookings yet.</p>') +
+          (U.length ? '<div class="tday" style="margin-top:8px;color:var(--err)">Started but not paid (' + U.length + ')</div>' + U.map(function (c) { return '<p style="margin:2px 0">' + esc(c.parent) + ': ' + esc((c.kids || []).map(function (k) { return k.child; }).join(', ')) + ' <button type="button" class="chip" data-cprs="' + esc(c.id) + '">Resend payment link</button></p>'; }).join('') : '') + '</div>';
+      } else h += '<p class="note">Tap a day to see who is booked and who is working.</p>';
+      return h;
+    }
+    function cpCalWire(el) {
+      Array.prototype.forEach.call(el.querySelectorAll('[data-cpday]'), function (b) { b.onclick = function () { CPV.sel = CPV.sel === b.dataset.cpday ? '' : b.dataset.cpday; drawCamp(); }; });
+      Array.prototype.forEach.call(el.querySelectorAll('[data-cprs]'), function (b) { b.onclick = function () { var all = b.dataset.cprs === 'all', box = $('cpRsBox'); box.innerHTML = '<p class="note">Loading the text…</p>'; box.scrollIntoView({ block: 'nearest' });
+        var q = all ? { kind: 'campresend', all: true } : { kind: 'campresend', id: b.dataset.cprs };
+        hubAct(Object.assign({ preview: true }, q)).then(function (r) { if (!r || !r.ok) { box.innerHTML = '<p class="msg err">' + esc((r && r.error) || 'Could not load.') + '</p>'; return; }
+          box.innerHTML = '<div class="box" style="margin-top:8px"><b>' + (r.texts.length === 1 ? 'This text goes to ' + esc(r.texts[0].parent) + ' (' + esc(r.texts[0].mobile) + ')' : 'These ' + r.texts.length + ' texts go out (each family gets its own link)') + '</b>' +
+            r.texts.map(function (t) { return '<p class="tsum" style="white-space:pre-wrap;margin:6px 0;padding:6px;border:1px solid var(--line);border-radius:6px">' + (r.texts.length > 1 ? '<b>' + esc(t.parent) + ' (' + esc(t.mobile) + ')</b>\n' : '') + esc(t.text) + '</p>'; }).join('') +
+            '<button type="button" class="btn" id="cpRsGo" style="width:auto;padding:8px 14px">Send ' + (r.texts.length === 1 ? 'it' : 'all ' + r.texts.length) + ' now</button> <button type="button" class="chip" id="cpRsX">Cancel</button><p class="tmsg note" id="cpRsM"></p></div>';
+          $('cpRsX').onclick = function () { box.innerHTML = ''; };
+          $('cpRsGo').onclick = function () { $('cpRsGo').disabled = true; $('cpRsM').textContent = 'Sending…';
+            hubAct(q).then(function (x) { if (!x || !x.ok) { $('cpRsGo').disabled = false; $('cpRsM').textContent = (x && x.error) || 'Not sent.'; return; }
+              var bad = (x.results || []).filter(function (y) { return !/^sent/.test(y.result); }); $('cpRsM').textContent = 'Sent ' + x.sent + ' of ' + (x.results || []).length + '.' + (bad.length ? ' Not sent: ' + bad.map(function (y) { return y.parent + ' (' + y.result + ')'; }).join('; ') : '');
+              setTimeout(function () { cpReload(null, ''); }, 1500); }); }; }); }; });
+    }
     /* 18 Dec 2026 (Tate): edit camp bookings here: change days (same number), add days (makes a Square link to copy, nothing is texted), edit the
        parent's and child's details, refund steps (the refund itself is done in Square). Preview: Mark and Tate until Mark approves. */
     var CPED_ALL = false, CPED_PREVIEW = ['mark', 'tate'], CPED = { open: null };
@@ -2672,10 +2724,12 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
       var cb = function (j) { if (CUR !== 'camp' || el.querySelector('.cped:not([hidden])') || Array.prototype.some.call(el.querySelectorAll('.cpf textarea,.cpf input'), function (i) { return i === document.activeElement; })) return; CPV.d = j; drawCamp(); };
       if (fresh) hubAct({ kind: 'camphub' }, true).then(cb); else hubRead({ kind: 'camphub' }, 'camp', cb); }
     function drawCamp() {
+      if (CPV.tab === 'cal' && !cpEdOn()) CPV.tab = 'days';
       var el = $('tabCamp'), j = CPV.d; if (!j || !j.ok) { el.innerHTML = '<h2 class="sec">Holiday camp</h2><p class="msg err">' + esc((j && j.error) || 'Could not load.') + '</p>'; return; }
       var T = j.totals || {}, h = '<h2 class="sec">Holiday camp</h2><p class="note">' + (j.live ? '' : 'Test mode: bookings shown are tests and parents are not sent anything. ') + (T.children || 0) + ' children, ' + (T.paid || 0) + ' paid, ' + (T.nonMembers || 0) + ' non-members · ' + (T.places || 0) + ' of ' + (T.capacity || 0) + ' child-days booked. ' + (cpEdOn() ? 'Change days, add days, edit details and refunds: Bookings. Also in the ' : 'Moving bookings, money and refunds: ') + '<a href="' + HUB_URL + '#camp" target="_blank" rel="noopener">hub &#8599;</a></p>' +
-        '<div class="chips">' + [['days', 'Days'], ['book', 'Bookings'], ['link', 'Booking link'], ['roster', 'Staff roster'], ['follow', 'Follow-ups'], ['helpers', 'Helpers']].map(function (t) { return '<button type="button" class="chip" data-cpt="' + t[0] + '" aria-pressed="' + (CPV.tab === t[0]) + '">' + t[1] + '</button>'; }).join('') + '</div>';
-      if (CPV.tab === 'days') h += (j.days || []).map(function (d) {
+        '<div class="chips">' + [['cal', 'Calendar'], ['days', 'Days'], ['book', 'Bookings'], ['link', 'Booking link'], ['roster', 'Staff roster'], ['follow', 'Follow-ups'], ['helpers', 'Helpers']].filter(function (t) { return t[0] !== 'cal' || cpEdOn(); }).map(function (t) { return '<button type="button" class="chip" data-cpt="' + t[0] + '" aria-pressed="' + (CPV.tab === t[0]) + '">' + t[1] + '</button>'; }).join('') + '</div>';
+      if (CPV.tab === 'cal') h += cpCal(j);
+      else if (CPV.tab === 'days') h += (j.days || []).map(function (d) {
         return '<details class="row"><summary><span class="a">' + esc(d.label || d.date) + (d.theme ? ' · ' + esc(d.theme) : '') + '</span><span class="b">' + d.count + ' booked · ' + d.left + ' left · staff ' + (d.staffAvailable || []).length + '/' + d.staffNeeded + (d.gap ? ' (need ' + d.gap + ' more)' : '') + '</span>' + (d.alerts ? '<span class="c st" style="color:var(--err)">' + d.alerts + ' medical</span>' : '') + '</summary>' +
           (d.kids || []).map(function (k) { return '<div style="padding:8px 0;border-top:1px solid var(--line)"><b>' + esc(k.child) + '</b> <span class="tsum">' + esc([k.age ? 'age ' + k.age : '', k.member === 'No' ? 'not a member' : 'member', k.status].filter(Boolean).join(' · ')) + '</span>' +
             (k.medical || k.allergies || k.medication ? '<p class="msg err" style="margin:4px 0">' + esc([k.medical, k.allergies && 'Allergies: ' + k.allergies, k.medication && 'Medication: ' + k.medication].filter(Boolean).join(' · ')) + '</p>' : '') +
@@ -2707,6 +2761,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
       el.innerHTML = h;
       Array.prototype.forEach.call(el.querySelectorAll('[data-cpt]'), function (b) { b.onclick = function () { CPV.tab = b.dataset.cpt; drawCamp(); }; });
       if (CPV.tab === 'helpers') loadCampHelpers();
+      if (CPV.tab === 'cal') cpCalWire(el);
       Array.prototype.forEach.call(el.querySelectorAll('.cps'), function (b) { b.onclick = function () { var c = b.closest('.cpf'), m = c.querySelector('.tmsg'), set = {}; Array.prototype.forEach.call(c.querySelectorAll('[data-f]'), function (i) { set[i.dataset.f] = i.value; }); b.disabled = true; m.textContent = 'Saving…';
         hubAct({ kind: 'campupdate', row: +c.dataset.row, set: set }).then(function (r) { b.disabled = false; m.textContent = r && r.ok ? 'Saved.' : ((r && r.error) || 'Not saved.'); }); }; });
       Array.prototype.forEach.call(el.querySelectorAll('[data-ced]'), function (bt) { bt.onclick = function () { var box = bt.closest('.cpbk'), b = (CPV.d.bookings || [])[+box.dataset.bi]; if (!b) return; Array.prototype.forEach.call(el.querySelectorAll('.cped'), function (p) { if (p.closest('.cpbk') !== box) { p.hidden = true; p.innerHTML = ''; } }); cpPanel(box, bt.dataset.ced, b, b.kids[+bt.dataset.ki]); }; });

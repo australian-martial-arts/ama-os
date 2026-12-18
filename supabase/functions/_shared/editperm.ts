@@ -49,7 +49,7 @@ const WRITE: Record<string, string[]> = {
   absaction: ["absent"], abstext: ["absent"], abslogin: ["absent"], absnsi: ["absent"], mvid: ["absvideo"],
   gradesave: ["grading", "ldg", "cgd"], gradefix: ["grading", "ldg", "cgd"], gradesend: ["grading", "ldg", "cgd"], gcans: ["grading", "cgd"], gcask: ["grading", "cgd"],
   pvbook: ["privates"], pvstatus: ["privates"], pvaddinst: ["privates"],
-  campupdate: ["camp"], campapprove: ["camp"], campswap: ["camp"], campmove: ["camp"], camplink: ["camp"], campcash: ["camp"], camprefund: ["camp"],
+  campupdate: ["camp"], campapprove: ["camp"], campswap: ["camp"], campmove: ["camp"], camplink: ["camp"], campcash: ["camp"], campresend: ["camp"], camprefund: ["camp"],
   camptexts: ["camp"], campaddday: ["camp"], campedit: ["camp"],
   clog: ["myday", "family"], mdspam: ["myday"], prepadd: ["prep", "prepday"], preplink: ["prep", "prepday"], preppaid: ["prep", "prepday"], prepsess: ["prep", "prepday"],
   pnotexts: ["pno"], execaction: ["mgmtd"], execemail: ["mgmtd"], execnote: ["mgmtd"], famnote: ["family"],
