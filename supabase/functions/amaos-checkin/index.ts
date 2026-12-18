@@ -281,7 +281,7 @@ Deno.serve(async (req) => {
       return json(await linkTablet(s(b.nonce), b.school, b.name, s(j.name), "PIN"));
     }
     // ---------- the tablet ----------
-    if (["state", "search", "student", "signin", "staff", "remove", "roster", "photos", "undo", "names", "lead", "photo", "clock", "clocklist", "clockfor", "clockfind", "clockres", "setschool", "lddouble", "dblpushkey", "dblpush", "dblpushoff", "beat", "spotify", "spdo", "music", "musiclog", "evdash", "evdo"].includes(act)) {
+    if (["state", "search", "student", "signin", "staff", "remove", "roster", "photos", "undo", "names", "lead", "photo", "clock", "clocklist", "clockfor", "clockfind", "clockres", "setschool", "lddouble", "dblpushkey", "dblpush", "dblpushoff", "beat", "spotify", "spdo", "music", "musiclog", "evdash", "evdo", "dblbeat"].includes(act)) {
       const dev = await deviceOf(s(b.device));
       if (!dev) return json({ ok: false, unpaired: true, error: "This tablet isn't connected. Ask a staff member for a code." }, 401);
       if (act === "bye") { // the tablet or the double class page disconnected itself
@@ -296,6 +296,13 @@ Deno.serve(async (req) => {
           const ymd = new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(t);
           await sql`insert into ama_os.music_plays (device_id, school, ymd, started_at, seconds, title, artist, playlist, class_name, class_start, class_end)
             values (${dev.id}, ${sch}, ${ymd}, ${t.toISOString()}, ${sec}, ${s(p.title).slice(0, 200)}, ${s(p.artist).slice(0, 200)}, ${s(p.list).slice(0, 100)}, ${s(p.cls).slice(0, 100)}, ${s(p.start).slice(0, 5)}, ${s(p.end).slice(0, 5)})`; }
+        return json({ ok: true });
+      }
+      if (act === "dblbeat") { // 19 Dec 2026 (Tate: "I want to see it on the back end"): the Double class page says, once a minute, what FreeKiosk reports and what's playing
+        const k = (b.kiosk ?? {}) as Row, cl = (v: unknown, n: number) => s(v).replace(/[\u0000-\u001f<>]/g, "").slice(0, n), num = (v: unknown) => v == null || v === "" || !isFinite(Number(v)) ? null : Math.round(Math.max(0, Math.min(100, Number(v))));
+        const rep = { app: "double", at: new Date().toISOString(), fk: !!k.fk, fkErr: cl(k.fkErr, 80), volume: num(k.volume), volAt: cl(k.volAt, 30), playing: !!k.playing, song: cl(k.song, 120), list: cl(k.list, 60),
+          saved: num(k.saved) === null ? null : Math.round(Number(k.saved)), total: Number.isFinite(Number(k.total)) ? Math.round(Number(k.total)) : null, spotify: !!k.spotify };
+        await sql`update ama_os.checkin_devices set kiosk = ${sql.json(rep as never)}, last_seen = now() where id = ${dev.id}`;
         return json({ ok: true });
       }
       if (act === "music") { const M = await import("../_shared/music.ts"); return json({ ...(await M.musPlay()), fk: (await settingsOf(dev.school)).fk }); } // 18 Dec 2026: AMA's own songs
