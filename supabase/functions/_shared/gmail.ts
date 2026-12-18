@@ -142,7 +142,7 @@ export async function gmail(me: { name: string; first: string; role: string }, b
     if (op === "thread") {
       const th = await g("/threads/" + encodeURIComponent(s(b.id)) + "?format=full"), ms = (th.messages ?? []) as Row[];
       const out = ms.map((m) => { const o = { text: "", html: "", files: [] as Row[] }; parts(m.payload as Row, o);
-        return { id: s(m.id), from: hdr(m, "From"), to: hdr(m, "To"), cc: hdr(m, "Cc"), subject: hdr(m, "Subject"), at: Number(m.internalDate) || 0, msgId: hdr(m, "Message-ID"), refs: hdr(m, "References"), text: o.text, html: o.html, files: o.files }; });
+        return { id: s(m.id), from: hdr(m, "From"), to: hdr(m, "To"), cc: hdr(m, "Cc"), subject: hdr(m, "Subject"), at: Number(m.internalDate) || 0, msgId: hdr(m, "Message-ID"), refs: hdr(m, "References"), text: o.text, html: o.html, files: o.files, draft: ((m.labelIds ?? []) as string[]).includes("DRAFT") }; });
       if (!b.peek && ms.some((m) => ((m.labelIds ?? []) as string[]).includes("UNREAD"))) await g("/threads/" + encodeURIComponent(s(b.id)) + "/modify", { method: "POST", body: JSON.stringify({ removeLabelIds: ["UNREAD"] }) });
       const W = await import("./emailwork.ts"); await W.upsertThread(th).catch(() => null);
       const other = out.find((m) => (m.from.match(/<([^>]+)>/)?.[1] ?? m.from).trim().toLowerCase() !== GMAIL_BOX);

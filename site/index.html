@@ -2316,10 +2316,19 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
       if ($('ckSpGo')) {
         if (CKA.sp == null) { var spq = new URLSearchParams(location.search).get('sp'); if (spq) { CKA.sp = spq; try { var u0 = new URL(location.href); u0.searchParams.delete('sp'); history.replaceState(null, '', u0.pathname + u0.search + u0.hash); } catch (e) {} } else CKA.sp = ''; }
         if (CKA.sp) { msg(CKA.sp, !/^Connected/.test(CKA.sp) || /isn't Premium/.test(CKA.sp)); CKA.sp = ' '; }
-        api('amaos-conn', { act: 'spstate' }).then(function (r) { var m = $('ckSpMsg'); if (!m) return;
+        api('amaos-conn', { act: 'spstate', lists: true }).then(function (r) { var m = $('ckSpMsg'); if (!m) return;
           if (!r || r.connected === false || r.error) { m.textContent = (r && r.error) ? r.error : 'Not connected. Connect the AMA Spotify account once, then the Double class page shows play, pause, skip, volume and playlists for the Spotify app on the tablet.'; return; }
           $('ckSpGo').textContent = 'Reconnect Spotify';
-          m.textContent = 'Connected. ' + (r.devices && r.devices.length ? 'Speakers Spotify can see: ' + r.devices.map(function (d) { return d.name + (d.active ? ' (playing)' : ''); }).join(', ') + '.' : 'No device online right now: open the Spotify app on the tablet.') + (r.track ? ' Now: ' + r.track.name + ' by ' + r.track.artist + '.' : ''); });
+          m.textContent = 'Connected. ' + (r.devices && r.devices.length ? 'Speakers Spotify can see: ' + r.devices.map(function (d) { return d.name + (d.active ? ' (playing)' : ''); }).join(', ') + '.' : 'No device online right now: open the Spotify app on the tablet.') + (r.track ? ' Now: ' + r.track.name + ' by ' + r.track.artist + '.' : '');
+          var pl = r.playlists || [], bx = $('ckSpBox'); if (!bx || !pl.length) return;
+          var d = document.createElement('div'); d.id = 'ckSpPl';
+          d.innerHTML = '<div class="cka-h" style="margin-top:12px"><b>Playlists the tablet can play</b></div><p class="tsum" style="margin:0 0 6px">' + (r.locked ? 'Only the ticked playlists show on the Double class page, and AMA OS won\u2019t play any other.' : 'None ticked yet, so every playlist shows. Tick the ones staff can play.') + '</p>' +
+            '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:4px 12px;margin-bottom:8px">' + pl.map(function (p) { return '<label style="display:flex;gap:6px;align-items:center;font-size:14px"><input type="checkbox" data-spu="' + esc(p.uri) + '"' + (r.locked && p.allowed ? ' checked' : '') + '>' + esc(p.name) + (p.n != null ? ' <span class="tsum">(' + p.n + ')</span>' : '') + '</label>'; }).join('') + '</div>' +
+            '<div class="chips"><button type="button" class="chip cka-go" id="ckSpSave">Save playlists</button></div>';
+          bx.appendChild(d);
+          $('ckSpSave').onclick = function () { var b = this, uris = Array.prototype.map.call(d.querySelectorAll('[data-spu]:checked'), function (x) { return x.dataset.spu; }); b.disabled = true;
+            api('amaos-conn', { act: 'spallow', uris: uris }).then(function (j) { b.disabled = false; if (j && j.ok) msg(uris.length ? 'Saved. The tablet can play ' + uris.length + ' playlist' + (uris.length === 1 ? '' : 's') + '.' : 'Saved. Every playlist shows again.'); else msg((j && j.error) || 'Not saved.', true); }); };
+        });
         $('ckSpGo').onclick = function () { var b = this; b.disabled = true; api('amaos-conn', { act: 'spconnect' }).then(function (r) { if (r && r.url) location.href = r.url; else { b.disabled = false; msg((r && r.error) || 'Couldn\u2019t start the Spotify sign-in.', true); } }); };
       }
       $('ckCode').onclick = function () { var b = this; b.disabled = true; ckApi({ act: 'code', school: $('ckSchool').value, name: $('ckName').value }).then(function (r) {
@@ -6290,7 +6299,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
   <script src="onb-scenes.js" defer></script>
   <script src="review.js" defer></script>
   <script src="smsfeat.js" defer></script>
-  <script src="email.js?v=20261218c" defer></script>
+  <script src="email.js?v=20261218d" defer></script>
   <script src="texts.js?v=20261218c" defer></script>
   <script src="team.js?v=20261217a" defer></script>
   <script src="incidents.js?v=20261216c" defer></script>

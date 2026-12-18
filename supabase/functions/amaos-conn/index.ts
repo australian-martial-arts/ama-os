@@ -50,7 +50,7 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: c.headers });
   const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...c.headers, "content-type": "application/json" } });
   try {
-    const body = await req.json().catch(() => ({})) as { act?: string; name?: string; value?: string; keys?: Record<string, string>; by?: string };
+    const body = await req.json().catch(() => ({})) as { act?: string; name?: string; value?: string; keys?: Record<string, string>; by?: string; lists?: boolean; uris?: string[] };
     // From the hub, when an owner taps "Send to AMA OS" (checked with the sync key).
     const sk = req.headers.get("x-amaos-sync-key");
     if (sk) {
@@ -81,7 +81,10 @@ Deno.serve(async (req) => {
     if (act === "spconnect") { // 18 Dec 2026: the Spotify sign-in link (Mark or Tate)
       if (!["mark", "tate"].includes(g.staff.first)) return json({ ok: false, error: "Mark or Tate connects Spotify." }, 403);
       const S = await import("../_shared/spotify.ts"); return json(await S.spConnectUrl(g.staff.name)); }
-    if (act === "spstate") { const S = await import("../_shared/spotify.ts"); return json(await S.spState("", false)); }
+    if (act === "spstate") { const S = await import("../_shared/spotify.ts"); return json(await S.spState(body.lists ? "*" : "", !!body.lists)); }
+    if (act === "spallow") { // 18 Dec 2026: the playlists the Double class tablet may play (Mark or Tate)
+      if (!["mark", "tate"].includes(g.staff.first)) return json({ ok: false, error: "Mark or Tate chooses the playlists." }, 403);
+      const S = await import("../_shared/spotify.ts"); return json(await S.spSetAllowed(body.uris, g.staff.name)); }
     if (act === "test") { const name = String(body.name ?? ""); if (!NAMES[name]) return json({ ok: false, error: "Unknown connection." }, 400); return json(await test(name)); }
     const rows = await sql`select name, set_by, set_at from ama_os.connections`;
     const have = Object.fromEntries(rows.map((r) => [r.name, { by: r.set_by, at: new Date(r.set_at as string).toISOString() }]));

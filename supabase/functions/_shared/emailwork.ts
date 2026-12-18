@@ -43,10 +43,11 @@ const jsonIn = (t: string) => { const m = t.match(/[[{][\s\S]*[\]}]/); try { ret
 /** Save what a Gmail thread (metadata format) says into email_threads. */
 export async function upsertThread(th: Row) {
   const ms = (th.messages ?? []) as Row[]; if (!ms.length) return null;
-  const first = ms[0], last = ms[ms.length - 1], other = ms.find((m) => !isUs(hdr(m, "From"))) ?? first;
+  const sent = ms.filter((m) => !((m.labelIds ?? []) as string[]).includes("DRAFT")); // 18 Dec 2026: a draft is not a reply
+  const first = ms[0], last = sent[sent.length - 1] ?? ms[ms.length - 1], other = ms.find((m) => !isUs(hdr(m, "From"))) ?? first;
   const fromH = isUs(hdr(other, "From")) ? hdr(other, "To") : hdr(other, "From");
   const labels = new Set(ms.flatMap((m) => (m.labelIds ?? []) as string[]));
-  const v = { id: s(th.id), subject: hdr(first, "Subject") || "(no subject)", from_addr: addrOf(fromH), from_name: nameOf(fromH), snippet: decodeEnt(s(last.snippet)).slice(0, 300), n: ms.length,
+  const v = { id: s(th.id), subject: hdr(first, "Subject") || "(no subject)", from_addr: addrOf(fromH), from_name: nameOf(fromH), snippet: decodeEnt(s(last.snippet)).slice(0, 300), n: sent.length || ms.length,
     last_at: new Date(Number(last.internalDate) || Date.now()), last_in: !isUs(hdr(last, "From")), unread: ms.some((m) => ((m.labelIds ?? []) as string[]).includes("UNREAD")),
     in_inbox: labels.has("INBOX"), hist: s(th.historyId), starred: labels.has("STARRED") };
   await sql`insert into ama_os.email_threads (id, subject, from_addr, from_name, snippet, n, last_at, last_in, unread, in_inbox, hist, starred, updated_at)
@@ -173,6 +174,7 @@ export async function emailScan() {
   // Our own automatic emails (trial reminders, recommendation notices) are copies of what was already sent: archived after a day. Nothing is deleted.
   const old = await sql`select id from ama_os.email_threads where in_inbox and tag = 'system' and last_at < now() - interval '1 day' limit 40`;
   for (const x of old) { await g("/threads/" + s(x.id) + "/modify", { method: "POST", body: JSON.stringify({ removeLabelIds: ["INBOX"] }) }).catch(() => {}); await sql`update ama_os.email_threads set in_inbox = false where id = ${s(x.id)}`; }
+  const elsewhere = await repliedElsewhere(Date.now() + 25000).catch((e) => { console.log("email elsewhere " + String(e).slice(0, 120)); return null; });
   // Suggested replies and quick replies, written ahead for emails waiting for a reply (a few each run).
   let ahead = 0; const t0 = Date.now();
   const wait = await sql`select id, n, from_addr from ama_os.email_threads where in_inbox and status = 'open' and last_in and tag <> '' and not (tag = any(${NOT_WAITING})) order by last_at desc limit 12`;
@@ -180,7 +182,6 @@ export async function emailScan() {
     const has = await sql`select 1 from ama_os.cache where key = ${"em_sug_" + s(w.id) + "_" + Number(w.n)}`; if (has.length) continue;
     try { const fam = await familyByEmail(s(w.from_addr)).catch(() => null); await insight(s(w.id), fam);
       const { gmail } = await import("./gmail.ts"); await suggested({ name: "", first: "", role: "" }, s(w.id), () => gmail({ name: "{staff}", first: "", role: "" }, { op: "draft", id: w.id })); ahead++; } catch (e) { console.log("email ahead " + String(e).slice(0, 100)); } }
-  const elsewhere = await repliedElsewhere(Date.now() + 40000).catch((e) => { console.log("email elsewhere " + String(e).slice(0, 120)); return null; });
   let alerted = 0;
   const { notify } = await import("./push.ts");
   if (EMAIL_ALERT.on && EMAIL_ALERT.to.length) {
@@ -258,7 +259,7 @@ async function insight(id: string, fam: Row | null) {
 function metaOf(x: Row, me: Me) {
   const rp = s(x.replying_by) && x.replying_at && Date.now() - new Date(x.replying_at as string).getTime() < 90000 && s(x.replying_by) !== me.name ? s(x.replying_by) : "";
   return { tag: s(x.tag), summary: s(x.summary), handler: s(x.handler), status: s(x.status), waiting: !!x.last_in, fam: s(x.fam_name), label: s(x.fam_label), famKey: s(x.fam_key), replying: rp,
-    answered: !x.last_in && x.ext_reply_at && new Date(x.ext_reply_at as string) >= new Date(x.last_at as string) ? s(x.ext_reply_via) : "" };
+    draft: s(x.draft_by) && s(x.draft_by) === me.name ? "you" : s(x.draft_by), answered: !x.last_in && x.ext_reply_at && new Date(x.ext_reply_at as string) >= new Date(x.last_at as string) ? s(x.ext_reply_via) : "" };
 }
 const canTpl = (me: Me) => me.first === "mark" || me.first === "tate";
 
@@ -266,18 +267,18 @@ export async function emailWork(me: Me, b: Row): Promise<Row | null> {
   const op = s(b.op), id = s(b.id);
   if (op === "meta") { // tags, who is handling, done, notes count, for the conversations on screen
     const ids = ((b.ids ?? []) as string[]).map(s).slice(0, 60); if (!ids.length) return { ok: true, meta: {} };
-    const r = await sql`select t.*, (select count(*) from ama_os.email_notes n where n.thread_id = t.id)::int as notes from ama_os.email_threads t where t.id in ${sql(ids)}`;
+    const r = await sql`select t.*, (select count(*) from ama_os.email_notes n where n.thread_id = t.id)::int as notes, (select d.by from ama_os.email_drafts d where d.thread_id = t.id order by d.updated_at desc limit 1) as draft_by from ama_os.email_threads t where t.id in ${sql(ids)}`;
     return { ok: true, meta: Object.fromEntries(r.map((x) => [s(x.id), { ...metaOf(x, me), notes: Number(x.notes) }])), tags: TAGS };
   }
   if (op === "queue") { // a tag, or "waiting": straight from AMA OS's copy (kept fresh every 5 minutes)
     const tg = s(b.tag), mine = s(b.who) === "me";
-    const r = tg === "families" ? await sql`select * from ama_os.email_threads where in_inbox and not (tag = any(${NOT_WAITING})) order by last_at desc limit 100`
-      : tg === "inbox" ? await sql`select * from ama_os.email_threads where in_inbox order by last_at desc limit 100`
+    const r = tg === "families" ? await sql`select *, (select d.by from ama_os.email_drafts d where d.thread_id = email_threads.id order by d.updated_at desc limit 1) as draft_by from ama_os.email_threads where in_inbox and not (tag = any(${NOT_WAITING})) order by last_at desc limit 100`
+      : tg === "inbox" ? await sql`select *, (select d.by from ama_os.email_drafts d where d.thread_id = email_threads.id order by d.updated_at desc limit 1) as draft_by from ama_os.email_threads where in_inbox order by last_at desc limit 100`
       : tg === "waiting"
-      ? await sql`select * from ama_os.email_threads where in_inbox and status = 'open' and last_in and not (tag = any(${NOT_WAITING})) order by last_at asc limit 80`
-      : mine ? await sql`select * from ama_os.email_threads where in_inbox and status = 'open' and handler = ${me.name} order by last_at desc limit 80`
-      : tg === "team" ? await sql`select * from ama_os.email_threads where in_inbox and status = 'open' and handler = '' and not (tag = any(${NOT_WAITING})) order by last_at desc limit 100` // 16 Dec 2026: not given to anyone yet
-      : await sql`select * from ama_os.email_threads where in_inbox and tag = ${tg} order by last_at desc limit 80`;
+      ? await sql`select *, (select d.by from ama_os.email_drafts d where d.thread_id = email_threads.id order by d.updated_at desc limit 1) as draft_by from ama_os.email_threads where in_inbox and status = 'open' and last_in and not (tag = any(${NOT_WAITING})) order by last_at asc limit 80`
+      : mine ? await sql`select *, (select d.by from ama_os.email_drafts d where d.thread_id = email_threads.id order by d.updated_at desc limit 1) as draft_by from ama_os.email_threads where in_inbox and status = 'open' and handler = ${me.name} order by last_at desc limit 80`
+      : tg === "team" ? await sql`select *, (select d.by from ama_os.email_drafts d where d.thread_id = email_threads.id order by d.updated_at desc limit 1) as draft_by from ama_os.email_threads where in_inbox and status = 'open' and handler = '' and not (tag = any(${NOT_WAITING})) order by last_at desc limit 100` // 16 Dec 2026: not given to anyone yet
+      : await sql`select *, (select d.by from ama_os.email_drafts d where d.thread_id = email_threads.id order by d.updated_at desc limit 1) as draft_by from ama_os.email_threads where in_inbox and tag = ${tg} order by last_at desc limit 80`;
     return { ok: true, items: r.map((x) => ({ id: s(x.id), subject: s(x.subject), from: s(x.from_name) + " <" + s(x.from_addr) + ">", to: "", at: new Date(x.last_at as string).getTime(), snippet: s(x.snippet), n: Number(x.n), unread: !!x.unread, starred: !!x.starred,
       meta: metaOf(x, me) })), tags: TAGS };
   }
