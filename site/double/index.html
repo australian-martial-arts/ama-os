@@ -164,7 +164,9 @@
   function muStop() { try { AU.pause(); } catch (e) {} clearInterval(MU.t); MU.t = 0; $('mu').hidden = true; document.body.classList.remove('muon'); }
   function muStart() { clearInterval(MU.t); $('muDuck').checked = localStorage.getItem('amaDblDuck') !== '0';
     lmLoad().then((on) => { if (on) return; // AMA's own songs uploaded: play those here; otherwise the Spotify remote as before
-      muPoll(); MU.t = setInterval(() => { if (document.visibilityState === 'visible' && !MU.busy) muPoll(); }, 5000); }); }
+      muPoll(); MU.t = setInterval(() => { if (document.visibilityState === 'visible' && !MU.busy) muPoll(); }, 5000);
+      // 19 Dec 2026 (Tate: "don't need Start Spotify if using downloaded music"): keep checking for AMA's own songs; once there, Spotify and its button go
+      clearInterval(MU.lt); MU.lt = setInterval(() => { if (document.visibilityState === 'visible') lmLoad().then((on2) => { if (on2) { clearInterval(MU.t); clearInterval(MU.lt); MU.wake = 0; clearInterval(MU.wt); } }); }, 60000); }); }
   /* 18 Dec 2026 (Tate: "i got all the music files, use that rather than spotify"): AMA's own songs, played by this page on the tablet itself.
      Uploaded in AMA OS (Classes > Check-in tablets). The links to the songs last 12 hours, so the list is fetched again every 3 hours. */
   const AU = new Audio(), LM = { on: false, L: [], li: 0, ti: 0, at: 0, ord: [], pi: 0 };
@@ -223,11 +225,11 @@
   AU.addEventListener('error', () => { if (!LM.on || !AU.getAttribute('src')) return; $('muMsg').textContent = 'That song didn’t play. Trying the next one…';
     if (Date.now() - LM.at > 3600000) lmLoad().then(() => lmMove(1)); else setTimeout(() => lmMove(1), 1500); });
   setInterval(() => { if (LM.on && Date.now() - LM.at > 3 * 3600000 && document.visibilityState === 'visible') lmLoad(); }, 600000);
-  async function muPoll() {
+  async function muPoll() { if (LM.on) { $('muWake').hidden = true; return; } // own songs: no Spotify, no Start Spotify button
     let r; try { r = await call({ act: 'spotify', dev: muDev(), lists: !MU.lists || Date.now() - (MU.la || 0) > 300000 }); } catch (e) { return; }
     if (!r || r.connected === false) { muStop(); return; } // not connected to AMA OS yet: no bar at all
     $('mu').hidden = false; document.body.classList.add('muon');
-    const noDev = !r.ok ? /isn't open/.test(r.error || '') : !r.device && !(r.devices || []).length; $('muWake').hidden = !noDev;
+    const noDev = !r.ok ? /isn't open/.test(r.error || '') : !r.device && !(r.devices || []).length; $('muWake').hidden = !noDev || LM.on;
     if (!r.ok) { $('muMsg').textContent = noDev ? 'Spotify is asleep on this tablet. Tap Start Spotify, then come back here and press play.' : (r.error || 'Spotify didn’t answer.'); return; }
     MU.s = r; $('muMsg').textContent = r.device || r.track ? '' : noDev ? 'Spotify is asleep on this tablet. Tap Start Spotify, then come back here and press play.' : '';
     if (r.playlists) { MU.lists = true; MU.la = Date.now(); $('muPl').innerHTML = '<option value="">Playlist…</option>' + r.playlists.map((p) => '<option value="' + esc(p.uri) + '">' + esc(p.name) + '</option>').join(''); }
