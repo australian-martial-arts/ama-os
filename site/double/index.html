@@ -216,7 +216,7 @@
         catch (e) { if (/QuotaExceeded/.test(String(e && e.name))) break; LC.have.add(t.id); setTimeout(() => LC.have.delete(t.id), 600000); await new Promise((ok) => setTimeout(ok, 5000)); } }
     } catch (e) {} finally { LC.run = 0; lcDraw(); } }
   function lcDraw() { const l = LM.L[LM.li]; if (!l || !('caches' in window)) { $('muSv').textContent = ''; return; } const n = l.tracks.length, h = l.tracks.filter((x) => LC.have.has(x.id)).length;
-    $('muSv').textContent = (LV.lvl != null ? '· tablet volume ' + LV.lvl + '%' + (lvQuiet() ? ' (too low to count as music on) ' : ' ') : '') + (h >= n ? '· all ' + n + ' songs saved on this tablet' : '· saving songs on this tablet: ' + h + ' of ' + n); }
+    $('muSv').textContent = (LV.at ? '· tablet volume ' + LV.lvl + '%' + (lvQuiet() ? ' (too low to count as music on)' : '') + ', checked ' + lvAgo(LV.at) + ' ' : '') + (LV.err && LV.tried ? '· ' + LV.err + ' (' + lvAgo(LV.tried) + ') ' : !LV.at && !LV.tried ? (LV.fk ? '· volume not checked yet ' : '· no FreeKiosk key set in AMA OS ') : '') + (h >= n ? '· all ' + n + ' songs saved on this tablet' : '· saving songs on this tablet: ' + h + ' of ' + n); }
   /* 19 Dec 2026 (Tate: "add a scrubber"): drag to move through the song. */
   const SKD = { drag: false }, mmss = (v) => { v = Math.max(0, Math.floor(v || 0)); return Math.floor(v / 60) + ':' + String(v % 60).padStart(2, '0'); };
   function skDraw() { $('muSk').hidden = !LM.on; const d = isFinite(AU.duration) ? AU.duration : 0; $('muDur').textContent = d ? mmss(d) : '0:00';
@@ -252,17 +252,19 @@
   /* 19 Dec 2026 (Tate: "get the device's volume, under 10% doesn't count as the music is on"): FreeKiosk on the tablet says the media
      volume (GET /api/volume, the same key as the check-in tablets) every 30 s; while it is under 10% the music isn't counted in the report.
      Where the page isn't in FreeKiosk the volume can't be read, and playing counts as before. */
-  const LV = { fk: null, lvl: null, miss: 0, next: 0 };
+  const LV = { fk: null, lvl: null, miss: 0, next: 0, at: 0, tried: 0, err: '' };
   const lvQuiet = () => LV.lvl != null && LV.lvl < 10;
   async function lvRead() { if (!LM.on || !LV.fk || Date.now() < LV.next) return; const keys = [LV.fk.key, LV.fk.key2].filter(Boolean); if (!keys.length) keys.push('');
-    let got = null; for (const k of keys) { const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 3000);
+    LV.tried = Date.now(); let got = null; for (const k of keys) { const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 3000);
       try { const r = await fetch('http://127.0.0.1:' + (LV.fk.port || 8080) + '/api/volume', { mode: 'cors', headers: k ? { 'X-Api-Key': k } : {}, signal: ac.signal });
+        if (!r.ok) LV.err = r.status === 401 || r.status === 403 ? 'FreeKiosk says the API key is wrong' : 'FreeKiosk replied ' + r.status;
         if (r.ok) { const j = await r.json(), d = (j && (j.data || j)) || {}, lv = Number(d.level ?? d.volume), mx = Number(d.maxLevel || 100); if (isFinite(lv)) { got = Math.round(lv * 100 / (mx || 100)); break; } } }
-      catch (e) {} finally { clearTimeout(tm); } }
-    if (got == null) { if (++LV.miss >= 3) { LV.lvl = null; LV.next = Date.now() + 600000; LV.miss = 0; } return; }
-    LV.miss = 0; const was = lvQuiet(); LV.lvl = got; lcDraw();
+      catch (e) { LV.err = 'FreeKiosk didn\u2019t answer'; } finally { clearTimeout(tm); } }
+    if (got == null) { lcDraw(); if (++LV.miss >= 3) { LV.lvl = null; LV.at = 0; LV.next = Date.now() + 600000; LV.miss = 0; } return; }
+    LV.miss = 0; LV.err = ''; LV.at = Date.now(); const was = lvQuiet(); LV.lvl = got; lcDraw();
     if (!was && lvQuiet()) plMark(); else if (was && !lvQuiet() && !AU.paused) plStart(); }
-  setInterval(lvRead, 30000); AU.addEventListener('play', () => setTimeout(lvRead, 1500));
+  setInterval(lvRead, 30000); setInterval(() => { if (LM.on) lcDraw(); }, 10000);
+  const lvAgo = (t) => { const s2 = Math.round((Date.now() - t) / 1000); return s2 < 60 ? s2 + 's ago' : Math.round(s2 / 60) + ' min ago'; }; AU.addEventListener('play', () => setTimeout(lvRead, 1500));
   AU.addEventListener('playing', plStart); AU.addEventListener('pause', plMark); AU.addEventListener('emptied', plMark);
   setInterval(plSend, 60000); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { if (!AU.paused) plStart(); plSend(); } });
   $('muShuf').onclick = () => { localStorage.setItem('amaDblMuShuf', lmShuf() ? '0' : '1'); lmTg(); lmOrd(); lmDraw(); };
