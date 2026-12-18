@@ -1,0 +1,146 @@
+/* 18 Dec 2026 (Mark, for Grandmaster Ridvan): the Christmas roster, Sat 19 Dec to Sun 10 Jan, as a calendar.
+   Manager view: for every day and school, a senior instructor on for the kids classes, a Little Dragons teacher, admin, support,
+   the students to expect (last Christmas's drop applied), and anything wrong, each with a one-click fix.
+   Who's working: every person on every day, so everyone is clear.
+   Live from Deputy (the roster the tablets use) and Matside; differences between them and the November plan are flagged.
+   Changes are published in Deputy straight away (staff get Deputy's notice) and made in Matside too. */
+(function () {
+  var API = function (b) { return window.AMAOS_API({ act: 'xmasroster' }, b); };
+  var esc = function (v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var S = { el: null, data: null, school: 'All', view: 'mgr', day: null, busy: false, form: null };
+  var SCH = ['Marrickville', 'Concord', 'Sydenham', 'Auburn', 'Sylvania'], SHORT = { Marrickville: 'Marr', Concord: 'Conc', Sydenham: 'Syd', Auburn: 'Aub', Sylvania: 'Sylv' };
+  function call(b) { return Promise.resolve(API(b)).then(function (r) { if (!r || r.ok === false) throw new Error((r && r.error) || 'Something went wrong.'); return r; }); }
+  function toast(t, bad) { var d = document.createElement('div'); d.className = 'xr-toast' + (bad ? ' bad' : ''); d.textContent = t; document.body.appendChild(d); setTimeout(function () { d.remove(); }, bad ? 7000 : 5000); }
+  function ap(t) { var m = /^(\d{1,2}):(\d{2})/.exec(t || ''); if (!m) return t || ''; var h = +m[1], mi = +m[2]; return (h % 12 || 12) + (mi ? ':' + m[2] : '') + (h < 12 ? 'am' : 'pm'); }
+  function fn(x) { return String(x || '').split(' ')[0]; }
+  function css() {
+    if (document.getElementById('xrCss')) return; var st = document.createElement('style'); st.id = 'xrCss';
+    st.textContent = '.xr{max-width:none;padding:4px 2px 40px}.xr h2{margin:0 0 2px;font-size:22px}.xr .sub{color:#5b6b61;font-size:13px;margin-bottom:12px}' +
+      '.xr-kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:0 0 12px}.xr-kpi{border:1px solid rgba(127,127,127,.25);border-radius:12px;padding:10px 12px}.xr-kpi b{display:block;font-size:20px}.xr-kpi span{font-size:12px;color:#5b6b61}' +
+      '.xr-bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 12px}.xr-chip{border:1px solid rgba(127,127,127,.35);background:transparent;border-radius:999px;padding:6px 12px;font:inherit;font-size:13px;cursor:pointer;color:inherit}.xr-chip.on{background:#15241b;color:#fff;border-color:#15241b}.xr-sp{flex:1}' +
+      '.xr-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}.xr-dow{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#5b6b61;padding:0 4px}' +
+      '.xr-day{border:1px solid rgba(127,127,127,.25);border-radius:12px;padding:8px;min-height:96px;cursor:pointer;background:transparent;text-align:left;font:inherit;color:inherit}.xr-day:hover{border-color:#2e7d32}.xr-day.sel{outline:2px solid #2e7d32}.xr-day.out{opacity:.25;cursor:default}.xr-day.closed{background:rgba(127,127,127,.08);cursor:default}' +
+      '.xr-day .dt{font-weight:700;font-size:14px;margin-bottom:4px;display:flex;justify-content:space-between;gap:4px}.xr-day .ln{font-size:12px;display:flex;gap:4px;align-items:center;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+      '.xr-dot{width:9px;height:9px;border-radius:50%;flex:none;display:inline-block}.xr-dot.bad{background:#c62828}.xr-dot.warn{background:#ef8f00}.xr-dot.ok{background:#2e7d32}' +
+      '.xr-ic{font-size:11px;padding:0 4px;border-radius:5px;font-weight:700}.xr-ic.y{background:#e3f1e5;color:#1b5e20}.xr-ic.n{background:#fde4e4;color:#b71c1c}' +
+      '.xr-panel{margin-top:14px;border:1px solid rgba(127,127,127,.3);border-radius:14px;padding:12px 14px}.xr-panel h3{margin:0 0 8px;font-size:18px}' +
+      '.xr-sch{border-top:1px solid rgba(127,127,127,.2);padding:12px 0}.xr-sch:first-of-type{border-top:0}.xr-sch h4{margin:0 0 8px;font-size:15px;color:#2e7d32;text-transform:uppercase;letter-spacing:.06em}' +
+      '.xr-checks{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}.xr-ck{border-radius:10px;padding:6px 10px;font-size:13px;font-weight:600;border:1px solid rgba(127,127,127,.25)}.xr-ck.y{background:#e3f1e5;border-color:#b9dcbf}.xr-ck.n{background:#fde4e4;border-color:#f3b9b9}' +
+      '.xr-two{display:grid;grid-template-columns:1fr 1fr;gap:14px}.xr-t{width:100%;border-collapse:collapse;font-size:13px}.xr-t td,.xr-t th{padding:5px 6px;border-top:1px solid rgba(127,127,127,.18);text-align:left;vertical-align:top}.xr-t th{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:#5b6b61;border-top:0}' +
+      '.xr-tag{font-size:11px;border-radius:6px;padding:1px 6px;margin-left:4px;background:#fff3e0;color:#8a4b00;white-space:nowrap}.xr-tag.red{background:#fde4e4;color:#b71c1c}' +
+      '.xr-btn{border:1px solid #2e7d32;color:#2e7d32;background:transparent;border-radius:8px;padding:4px 10px;font:inherit;font-size:12px;font-weight:600;cursor:pointer}.xr-btn.go{background:#2e7d32;color:#fff}.xr-btn:disabled{opacity:.5}' +
+      '.xr-flag{display:flex;gap:8px;align-items:flex-start;padding:7px 10px;border-radius:10px;margin:4px 0;font-size:13px}.xr-flag.bad{background:#fde4e4}.xr-flag.warn{background:#fff3e0}.xr-flag.info{background:rgba(127,127,127,.08)}.xr-flag .tx{flex:1}' +
+      '.xr-form{border:1px solid #2e7d32;border-radius:12px;padding:10px 12px;margin:8px 0;display:grid;gap:8px;font-size:13px}.xr-form label{display:grid;gap:3px;font-weight:600}.xr-form select,.xr-form input{font:inherit;padding:6px 8px;border-radius:8px;border:1px solid rgba(127,127,127,.4)}.xr-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}' +
+      '.xr-note{font-size:12px;color:#5b6b61}.xr-list .xr-p{display:grid;grid-template-columns:140px 1fr;gap:6px;padding:5px 0;border-top:1px solid rgba(127,127,127,.18);font-size:13px}' +
+      '.xr-toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#15241b;color:#fff;padding:10px 16px;border-radius:10px;z-index:9999;font-size:14px;max-width:92vw}.xr-toast.bad{background:#b71c1c}' +
+      '@media(max-width:760px){.xr-grid{grid-template-columns:1fr}.xr-dow,.xr-day.out{display:none}.xr-day{min-height:0}.xr-two{grid-template-columns:1fr}.xr-list .xr-p{grid-template-columns:1fr}}';
+    document.head.appendChild(st);
+  }
+  function load(fresh) {
+    if (!S.el) return; if (!S.data || fresh) S.el.innerHTML = '<div class="xr"><h2>Christmas roster</h2><p class="xr-note">Loading the roster from Deputy and Matside, and the classes from EFC… (the first time can take up to a minute)</p></div>';
+    call({}).then(function (d) { S.data = d; if (!S.day) { var t = new Date().toISOString().slice(0, 10), f = d.days.filter(function (x) { return !x.closed && x.date >= t; })[0]; S.day = f ? f.date : d.days[0].date; } render(); })
+      .catch(function (e) { S.el.innerHTML = '<div class="xr"><h2>Christmas roster</h2><p class="xr-note">' + esc(e.message) + '</p><button class="xr-btn" data-re>Try again</button></div>'; S.el.querySelector('[data-re]').onclick = function () { load(true); }; });
+  }
+  function sch(d) { return d.schools.filter(function (x) { return S.school === 'All' || x.school === S.school; }); }
+  function worst(list) { var b = 0, w = 0; list.forEach(function (x) { x.flags.forEach(function (f) { if (f.lvl === 'bad') b++; else if (f.lvl === 'warn') w++; }); }); return b ? 'bad' : w ? 'warn' : 'ok'; }
+  function yn(v, t) { return v === null || v === undefined ? '' : '<span class="xr-ic ' + (v ? 'y' : 'n') + '">' + t + (v ? '' : '✗') + '</span>'; }
+  function render() {
+    var d = S.data, h = '<div class="xr"><h2>Christmas roster</h2><div class="sub">Sat 19 Dec – Sun 10 Jan · live from Deputy and Matside, classes from EFC · ' + new Date(d.at).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' }) +
+      (d.open ? '' : ' · <b>preview: only Mark and Tate see this</b>') + '</div>';
+    var open = 0, shifts = 0, bad = 0, warn = 0, exp = 0, people = {};
+    d.days.forEach(function (x) { var L = sch(x); if (!L.length) return; open++; L.forEach(function (s) { shifts += s.shifts.length; exp += s.expected || 0; s.shifts.forEach(function (p) { if (p.emp) people[p.emp] = 1; }); s.flags.forEach(function (f) { if (f.lvl === 'bad') bad++; else if (f.lvl === 'warn') warn++; }); }); });
+    h += '<div class="xr-kpis"><div class="xr-kpi"><b>' + open + '</b><span>open days</span></div><div class="xr-kpi"><b>' + shifts + '</b><span>shifts · ' + Object.keys(people).length + ' people</span></div>' +
+      '<div class="xr-kpi"><b style="color:' + (bad ? '#c62828' : '#2e7d32') + '">' + bad + '</b><span>problems to fix</span></div><div class="xr-kpi"><b style="color:' + (warn ? '#ef8f00' : '#2e7d32') + '">' + warn + '</b><span>things to check</span></div>' +
+      '<div class="xr-kpi"><b>' + exp.toLocaleString() + '</b><span>student visits expected</span></div></div>';
+    h += '<div class="xr-bar">' + ['All'].concat(SCH).map(function (s) { return '<button class="xr-chip' + (S.school === s ? ' on' : '') + '" data-s="' + s + '">' + s + '</button>'; }).join('') + '<span class="xr-sp"></span>' +
+      '<button class="xr-chip' + (S.view === 'mgr' ? ' on' : '') + '" data-v="mgr">Manager view</button><button class="xr-chip' + (S.view === 'who' ? ' on' : '') + '" data-v="who">Who’s working</button><button class="xr-chip" data-re>Refresh</button></div>';
+    // calendar from Mon 14 Dec to Sun 10 Jan
+    h += '<div class="xr-grid">' + ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(function (x) { return '<div class="xr-dow">' + x + '</div>'; }).join('');
+    var by = {}; d.days.forEach(function (x) { by[x.date] = x; });
+    for (var t = Date.UTC(2026, 11, 14); t <= Date.UTC(2027, 0, 10); t += 864e5) {
+      var k = new Date(t).toISOString().slice(0, 10), x = by[k], dn = new Date(t).getUTCDate() + ' ' + ['Jan', '', '', '', '', '', '', '', '', '', '', 'Dec'][new Date(t).getUTCMonth()];
+      if (!x) { h += '<div class="xr-day out"><div class="dt">' + dn + '</div></div>'; continue; }
+      var L = sch(x);
+      if (!L.length) { h += '<div class="xr-day closed"><div class="dt"><span>' + esc(x.label) + '</span></div><div class="ln">' + (x.closed ? 'Closed' : 'Nothing at this school') + '</div></div>'; continue; }
+      h += '<button class="xr-day' + (S.day === k ? ' sel' : '') + '" data-d="' + k + '"><div class="dt"><span>' + esc(x.label) + '</span><span class="xr-dot ' + worst(L) + '"></span></div>';
+      L.forEach(function (s) {
+        if (S.view === 'who') { h += '<div class="ln"><b>' + SHORT[s.school] + '</b> ' + esc(s.shifts.filter(function (p) { return p.emp; }).map(function (p) { return fn(p.name); }).join(', ') || 'nobody') + '</div>'; return; }
+        h += '<div class="ln"><span class="xr-dot ' + worst([s]) + '"></span><b>' + SHORT[s.school] + '</b> ' + s.checks.staff + ' on' + (s.expected ? ' · ~' + s.expected : '') + ' ' + yn(s.checks.senior, 'S') + yn(s.checks.ld, 'LD') + yn(s.checks.admin, 'A') + '</div>';
+      });
+      h += '</button>';
+    }
+    h += '</div><p class="xr-note">S = senior instructor on for every kids class · LD = Little Dragons teacher on · A = admin rostered · ~ = students expected. Red: fix it. Orange: check it.</p>';
+    h += '<div id="xrPanel"></div></div>';
+    S.el.innerHTML = h;
+    S.el.querySelectorAll('[data-s]').forEach(function (b) { b.onclick = function () { S.school = b.getAttribute('data-s'); S.form = null; render(); }; });
+    S.el.querySelectorAll('[data-v]').forEach(function (b) { b.onclick = function () { S.view = b.getAttribute('data-v'); render(); }; });
+    S.el.querySelector('[data-re]').onclick = function () { load(true); };
+    S.el.querySelectorAll('[data-d]').forEach(function (b) { b.onclick = function () { S.day = b.getAttribute('data-d'); S.form = null; render(); var p = document.getElementById('xrPanel'); if (p) p.scrollIntoView({ behavior: 'smooth', block: 'start' }); }; });
+    panel();
+  }
+  function panel() {
+    var host = document.getElementById('xrPanel'), d = S.data, x = d.days.filter(function (y) { return y.date === S.day; })[0]; if (!host || !x) return;
+    var L = sch(x), h = '<div class="xr-panel"><h3>' + esc(x.label) + '</h3>';
+    if (!L.length) { host.innerHTML = h + '<p class="xr-note">' + (x.closed ? 'All schools closed.' : 'Nothing on at this school.') + '</p></div>'; return; }
+    L.forEach(function (s, si) {
+      var c = s.checks, ck = function (v, t) { return v === null || v === undefined ? '' : '<span class="xr-ck ' + (v ? 'y' : 'n') + '">' + (v ? '✓ ' : '✗ ') + t + '</span>'; };
+      h += '<div class="xr-sch"><h4>' + esc(s.school) + '</h4><div class="xr-checks">' + ck(c.senior, 'Senior instructor') + ck(c.ld, 'Little Dragons teacher') + ck(c.admin, 'Admin') +
+        '<span class="xr-ck">Support: ' + c.support + '</span><span class="xr-ck">' + c.staff + ' staff</span>' + (s.classes.length ? '<span class="xr-ck">~' + s.expected + ' students (' + Math.round(s.factor * 100) + '% of normal)</span>' : '') + '</div>';
+      s.flags.forEach(function (f, fi) { h += '<div class="xr-flag ' + f.lvl + '"><span class="tx">' + esc(f.t) + '</span>' + (f.fix ? '<button class="xr-btn" data-fix="' + si + ':' + fi + '">' + fixLabel(f.fix) + '</button>' : '') + '</div>'; });
+      if (S.form && S.form.si === si) h += formHtml(s);
+      h += '<div class="xr-two" style="margin-top:8px"><div><table class="xr-t"><tr><th>Who</th><th>Role</th><th>Time</th><th></th></tr>' +
+        (s.shifts.length ? s.shifts.map(function (p) { return '<tr><td><b>' + esc(p.name) + '</b>' + (p.leave ? '<span class="xr-tag red">on leave</span>' : '') + (!p.pub ? '<span class="xr-tag">unpublished</span>' : '') + (!p.matside && p.emp ? '<span class="xr-tag">not in Matside</span>' : '') + '</td><td>' + esc(p.role) + (p.area && p.area !== p.role ? '<div class="xr-note">' + esc(p.area) + '</div>' : '') + '</td><td>' + ap(p.s) + '–' + ap(p.e) + '</td><td><button class="xr-btn" data-rep="' + si + ':' + p.id + '">Replace</button></td></tr>'; }).join('') : '<tr><td colspan="4" class="xr-note">Nobody rostered in Deputy.</td></tr>') +
+        (s.msOnly.length ? s.msOnly.map(function (y) { return '<tr><td>' + esc(y.name) + '<span class="xr-tag">Matside only</span></td><td>' + esc(y.role) + '</td><td>' + ap(y.s) + '–' + ap(y.e) + '</td><td></td></tr>'; }).join('') : '') +
+        '</table><div style="margin-top:8px"><button class="xr-btn go" data-add="' + si + '">+ Add a shift</button></div></div>';
+      h += '<div><table class="xr-t"><tr><th>Class</th><th>Time</th><th>Normal</th><th>Expect</th></tr>' + (s.classes.length ? s.classes.map(function (k) { return '<tr><td>' + esc(k.name) + '</td><td>' + ap(k.start) + '–' + ap(k.end) + '</td><td>' + (k.normal == null ? '–' : k.normal) + '</td><td><b>' + (k.exp == null ? '–' : k.exp) + '</b></td></tr>'; }).join('') : '<tr><td colspan="4" class="xr-note">No classes on the EFC timetable.</td></tr>') + '</table>';
+      if (s.plan) h += '<details style="margin-top:8px"><summary class="xr-note" style="cursor:pointer">November plan for this day</summary><div class="xr-list">' + s.plan.map(function (p) { return '<div class="xr-p"><b>' + esc(p.name) + ' ' + esc(p.time) + '</b><span>' + esc(p.note) + '</span></div>'; }).join('') + '</div></details>';
+      h += '</div></div></div>';
+    });
+    h += '<p class="xr-note">Expected students: each class’s average over the 4 weeks before 19 Dec, times last Christmas’s drop at that school on that day (EFC sign-ins). Changes here are published in Deputy straight away (the staff member gets Deputy’s notice) and made in Matside too.</p></div>';
+    host.innerHTML = h;
+    host.querySelectorAll('[data-fix]').forEach(function (b) { b.onclick = function () { var p = b.getAttribute('data-fix').split(':'), s = L[+p[0]], f = s.flags[+p[1]].fix; doFix(+p[0], s, f, b); }; });
+    host.querySelectorAll('[data-rep]').forEach(function (b) { b.onclick = function () { var p = b.getAttribute('data-rep').split(':'); S.form = { si: +p[0], op: 'replace', rid: +p[1] }; panel(); }; });
+    host.querySelectorAll('[data-add]').forEach(function (b) { b.onclick = function () { var si = +b.getAttribute('data-add'), s = L[si], k = s.classes; S.form = { si: si, op: 'add', school: s.school, area: 'Floor', start: k[0] ? k[0].start : '15:30', end: k[0] ? k[k.length - 1].end : '19:00' }; panel(); }; });
+    var fm = host.querySelector('.xr-form'); if (fm) wireForm(fm, L[S.form.si]);
+  }
+  function fixLabel(f) { return f.op === 'add' ? 'Add a shift' : f.op === 'replace' ? 'Replace' : f.op === 'publish' ? 'Publish' : f.op === 'tomatside' ? 'Add to Matside' : f.op === 'todeputy' ? 'Add to Deputy' : 'Fix'; }
+  function doFix(si, s, f, btn) {
+    if (f.op === 'add') { S.form = { si: si, op: 'add', school: f.school, area: f.area, start: f.start, end: f.end }; panel(); return; }
+    if (f.op === 'replace') { S.form = { si: si, op: 'replace', rid: f.rid }; panel(); return; }
+    btn.disabled = true; btn.textContent = 'Working…';
+    call(f).then(function (r) { toast(r.msg || 'Done.'); load(); }).catch(function (e) { toast(e.message, true); btn.disabled = false; btn.textContent = fixLabel(f); });
+  }
+  function peopleFor(s) {
+    var d = S.data, day = S.data.days.filter(function (y) { return y.date === S.day; })[0], busy = {}, lv = {};
+    day.schools.forEach(function (x) { x.shifts.forEach(function (p) { busy[p.emp] = (busy[p.emp] || []).concat([x.school + ' ' + ap(p.s) + '–' + ap(p.e)]); }); });
+    (d.leave[S.day] || []).forEach(function (e) { lv[e] = 1; });
+    return d.people.slice().sort(function (a, b) { return (lv[a.id] ? 2 : busy[a.id] ? 1 : 0) - (lv[b.id] ? 2 : busy[b.id] ? 1 : 0) || a.name.localeCompare(b.name); })
+      .map(function (p) { return '<option value="' + p.id + '"' + (lv[p.id] ? ' disabled' : '') + '>' + esc(p.name) + (lv[p.id] ? ' (on leave)' : busy[p.id] ? ' (already on: ' + esc(busy[p.id].join(', ')) + ')' : ' (free)') + '</option>'; }).join('');
+  }
+  function formHtml(s) {
+    var f = S.form, d = S.data;
+    if (f.op === 'replace') { var sh = s.shifts.filter(function (p) { return p.id === f.rid; })[0];
+      return '<div class="xr-form"><b>Replace ' + esc(sh ? sh.name : 'shift') + (sh ? ' · ' + ap(sh.s) + '–' + ap(sh.e) + ' (' + esc(sh.role) + ')' : '') + '</b><label>Who takes it<select data-f="emp"><option value="">Choose…</option>' + peopleFor(s) + '</select></label>' +
+        '<label>Reason<input data-f="reason" placeholder="e.g. Phu covering for Lincoln"></label><div><button class="xr-btn go" data-go>Replace and publish</button> <button class="xr-btn" data-x>Cancel</button></div><div class="xr-note">Published in Deputy straight away (they get Deputy’s notice) and changed in Matside too.</div></div>'; }
+    var units = d.units.filter(function (u) { return u.school === f.school || u.school.indexOf(f.school) > -1 || f.school.indexOf(u.school) > -1; });
+    var pick = units.filter(function (u) { return u.role === roleName(f.area); })[0] || units[0];
+    return '<div class="xr-form"><b>Add a shift · ' + esc(f.school) + ' · ' + esc(S.data.days.filter(function (y) { return y.date === S.day; })[0].label) + '</b><div class="xr-row"><label>Who<select data-f="emp"><option value="">Choose…</option>' + peopleFor(s) + '</select></label>' +
+      '<label>Area<select data-f="unit">' + units.map(function (u) { return '<option value="' + u.id + '"' + (pick && u.id === pick.id ? ' selected' : '') + '>' + esc(u.name) + '</option>'; }).join('') + '</select></label>' +
+      '<label>Start<input type="time" data-f="start" value="' + esc(f.start) + '"></label><label>Finish<input type="time" data-f="end" value="' + esc(f.end) + '"></label></div>' +
+      '<label>Reason<input data-f="reason" placeholder="e.g. extra senior for the 4:30pm Dragons"></label><div><button class="xr-btn go" data-go>Add and publish</button> <button class="xr-btn" data-x>Cancel</button></div><div class="xr-note">Published in Deputy straight away (they get Deputy’s notice) and added in Matside too.</div></div>';
+  }
+  function roleName(a) { return /senior/i.test(a) ? 'Senior instructor' : /head/i.test(a) ? 'Head instructor' : /little/i.test(a) ? 'Little Dragons' : /admin/i.test(a) ? 'Admin' : 'Floor'; }
+  function wireForm(fm, s) {
+    var v = function (k) { var e = fm.querySelector('[data-f="' + k + '"]'); return e ? e.value : ''; };
+    fm.querySelector('[data-x]').onclick = function () { S.form = null; panel(); };
+    fm.querySelector('[data-go]').onclick = function () {
+      var b = this, f = S.form, body = f.op === 'replace' ? { op: 'replace', rid: f.rid, emp: +v('emp'), reason: v('reason') } : { op: 'add', emp: +v('emp'), unit: +v('unit'), date: S.day, start: v('start'), end: v('end'), reason: v('reason') };
+      if (!body.emp) { toast('Choose who.', true); return; }
+      b.disabled = true; b.textContent = 'Publishing…';
+      call(body).then(function (r) { toast(r.msg || 'Done.'); S.form = null; load(); }).catch(function (e) { toast(e.message, true); b.disabled = false; b.textContent = f.op === 'replace' ? 'Replace and publish' : 'Add and publish'; });
+    };
+  }
+  function open(el) { css(); S.el = el; if (S.data) render(); load(!S.data); }
+  window.AMA_XMASROSTER = { open: open };
+  var t0 = document.getElementById('tabXr'); if (t0 && !t0.hidden) open(t0);
+})();

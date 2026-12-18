@@ -1,0 +1,253 @@
+// 18 Dec 2026 (Mark, for Grandmaster Ridvan): the Christmas roster, Sat 19 Dec 2026 to Sun 10 Jan 2027, as a calendar.
+// Every day, every school: the classes on the EFC timetable (with the students to expect), who is rostered in Deputy (the live roster:
+// the check-in tablets clock in to Deputy) and in Matside, and the checks a head instructor needs: a senior instructor on for the kids
+// classes, a Little Dragons teacher for Little Dragons, admin, support, nobody missing at the start or end, nobody on leave.
+// Differences between Deputy, Matside and the November plan (XMAS_DAYS in the hub) are flagged. Fixes are one click: replace a shift,
+// add a shift, publish, copy a shift across to Matside or Deputy. Every change is published straight away in Deputy (staff get Deputy's
+// notice) and made in Matside too (Mark, 18 Dec 2026), and logged on the hub's "Shift changes" tab like any AMA OS roster change.
+// Expected students: each class's average sign-ins over the 4 weeks before Christmas (EFC), times last Christmas's drop for that school
+// and day (EFC sign-ins, Christmas 2025 against the 4 weeks before it, worked out 18 Dec 2026: FACTORS).
+import { sql } from "./amaos.ts";
+import { cached } from "./ghl.ts";
+import { addShift, depAll, dep, meta, replaceShift } from "./deputy.ts";
+import { efcGet, efcLoc, SCHOOLS } from "./efc.ts";
+
+type Row = Record<string, unknown>;
+const TZ = "Australia/Sydney", FROM = "2026-12-19", TO = "2027-01-10";
+const s = (v: unknown) => String(v ?? ""), n = (v: unknown) => Number(v) || 0;
+export const XR_OPEN = false; // false: Mark and Tate only (preview). Mark: management + head instructors once approved.
+const ymd = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(d);
+const hmU = (u: number) => new Intl.DateTimeFormat("en-AU", { timeZone: TZ, hour: "numeric", minute: "2-digit", hour12: true }).format(new Date(u * 1000)).replace(/\s/g, "").toLowerCase();
+const hm24U = (u: number) => new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(u * 1000));
+const lab = (d: string) => new Intl.DateTimeFormat("en-AU", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" }).format(new Date(d + "T00:00:00Z")).replace(",", "");
+const addDays = (d: string, k: number) => new Date(Date.parse(d + "T00:00:00Z") + k * 864e5).toISOString().slice(0, 10);
+const days = () => { const o: string[] = []; for (let d = FROM; d <= TO; d = addDays(d, 1)) o.push(d); return o; };
+const mins = (t: string) => { const m = /^(\d{1,2}):(\d{2})/.exec(t); return m ? +m[1] * 60 + +m[2] : 0; };
+const ampm = (t: string) => { const v = mins(t), h = Math.floor(v / 60), m = v % 60; return (h % 12 || 12) + (m ? ":" + String(m).padStart(2, "0") : "") + (h < 12 ? "am" : "pm"); };
+/** Sydney "yyyy-mm-dd" + "HH:MM" -> unix seconds */
+function unix(d: string, t: string) {
+  const g = Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10), Math.floor(mins(t) / 60), mins(t) % 60) / 1000;
+  const off = (u: number) => { const p = new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(new Date(u * 1000));
+    const v = (k: string) => +(p.find((x) => x.type === k)?.value ?? 0); return Date.UTC(v("year"), v("month") - 1, v("day"), v("hour") % 24, v("minute")) / 1000 - u; };
+  let u = g - off(g); u = g - off(u); return u;
+}
+const norm = (x: string) => x.toLowerCase().replace(/[^a-z ]/g, " ").replace(/\s+/g, " ").trim();
+const first = (x: string) => norm(x).split(" ")[0] ?? "";
+// Last Christmas's drop, per school and day (2026 date against the same weekday 52 weeks earlier). Other days: the school's typical drop.
+const FACTORS: Record<string, { def: number; d: Record<string, number> }> = {
+  Marrickville: { def: 0.68, d: { "2026-12-19": 0.86, "2026-12-20": 0.71, "2026-12-21": 0.71, "2026-12-22": 0.76, "2026-12-27": 0.57, "2026-12-29": 0.68, "2027-01-02": 0.71, "2027-01-03": 0.68, "2027-01-04": 0.58, "2027-01-05": 0.73, "2027-01-06": 0.59, "2027-01-07": 0.6, "2027-01-08": 0.63, "2027-01-09": 0.65 } },
+  Concord: { def: 0.9, d: { "2026-12-22": 1, "2027-01-05": 1, "2027-01-07": 0.52, "2027-01-08": 0.66 } },
+  Sydenham: { def: 0.58, d: { "2026-12-20": 0.68, "2026-12-21": 0.51, "2026-12-22": 0.75, "2026-12-27": 0.58, "2026-12-29": 0.49, "2027-01-03": 0.64, "2027-01-04": 0.59, "2027-01-05": 0.5, "2027-01-06": 0.58, "2027-01-07": 0.57 } },
+  Auburn: { def: 0.71, d: { "2027-01-04": 0.74 } },
+  Sylvania: { def: 0.7, d: {} },
+};
+const factor = (school: string, d: string) => { const f = FACTORS[school]; return f ? (f.d[d] ?? f.def) : 0.7; };
+const progOf = (t: string) => /mini\s*dragon/i.test(t) ? "Mini Dragons" : /little\s*dragon/i.test(t) ? "Little Dragons" : /bjj|jiu|jitsu|grappl/i.test(t) ? "BJJ"
+  : /kick/i.test(t) ? "Kickboxing" : /teen/i.test(t) ? "Teens" : /adult|black\s*belt|leader/i.test(t) ? "Adults" : /ninja/i.test(t) ? "Ninjas" : /dragon/i.test(t) ? "Dragons" : "Other";
+const isLD = (p: string) => p === "Little Dragons" || p === "Mini Dragons";
+const isKids = (p: string) => ["Little Dragons", "Mini Dragons", "Dragons", "Ninjas"].includes(p);
+export const roleOf = (area: string) => /head/i.test(area) ? "Head instructor" : /senior/i.test(area) ? "Senior instructor" : /little|\bld\b|dragon/i.test(area) ? "Little Dragons"
+  : /admin|front|desk|office|reception/i.test(area) ? "Admin" : "Floor";
+const isSenior = (r: string) => r === "Head instructor" || r === "Senior instructor";
+
+/** The November plan (hub XMAS_DAYS, 21 Dec to 10 Jan), by date and school: first names with their planned times. */
+async function plan(): Promise<Record<string, Record<string, { name: string; time: string; note: string }[]>>> {
+  const r = await sql`select data from ama_os.cache where key = 'xmas_plan'`.catch(() => []);
+  const raw = (r[0]?.data ?? XMAS_PLAN) as { d: string; closed?: string; s?: [string, [string, string, string][]][] }[];
+  const out: Record<string, Record<string, { name: string; time: string; note: string }[]>> = {};
+  for (const d of days()) { const L = lab(d), p = raw.find((x) => x.d === L); if (!p || p.closed) continue;
+    out[d] = {}; for (const [sc, list] of p.s ?? []) out[d][sc] = list.map(([name, time, note]) => ({ name, time, note })); }
+  return out;
+}
+
+/** EFC classes per school for the whole period (1 hour). */
+async function classes(school: string) {
+  return await cached("xr_tt_" + school + "_" + FROM, 3600, async () => {
+    const loc = await efcLoc(school), r = await efcGet(school, "/version/1/locations/" + loc + "/calendar/sessions?dateFrom=" + FROM + "&dateTo=" + TO);
+    if (r.code !== 200 || !Array.isArray(r.body)) throw new Error("EFC " + r.code);
+    return (r.body as Row[]).filter((x) => (x.location as Row)?.id === loc).map((x) => ({ day: s(x.date).slice(0, 10), name: s(x.name).trim(),
+      prog: progOf(s((x.programme as Row)?.name) + " " + s(x.name)), start: s(x.startTime).slice(0, 5), end: s(x.endTime).slice(0, 5) }))
+      .sort((a, b) => a.day.localeCompare(b.day) || a.start.localeCompare(b.start));
+  }).catch((e) => { console.error("xr classes", school, String(e).slice(0, 100)); return null; });
+}
+/** Each class's normal sign-ins (average over the 4 weeks before 19 Dec), keyed weekday|name|start (24 hours). */
+async function normals(school: string) {
+  return await cached("xr_norm_" + school + "_" + FROM, 86400, async () => {
+    const loc = await efcLoc(school), list: string[] = []; for (let k = 28; k >= 1; k--) list.push(addDays(FROM, -k));
+    const tally: Record<string, number[]> = {};
+    for (let i = 0; i < list.length; i += 7) {
+      const got = await Promise.all(list.slice(i, i + 7).map((d) => efcGet(school, "/version/1/locations/" + loc + "/calendar/sessions/" + d + "/bookings").then((r) => ({ d, r }))));
+      for (const { d, r } of got) {
+        if (r.code !== 200 || !Array.isArray(r.body)) continue;
+        const c: Record<string, number> = {};
+        for (const x of r.body as Row[]) { const bk = (x.bookable ?? {}) as Row, here = x.status !== "cancelled" && (x.attended || (x.checkIn as Row)?.status === "present");
+          if (!here) continue; const k = new Date(d + "T00:00:00Z").getUTCDay() + "|" + norm(s(bk.name)) + "|" + s(bk.startTime ?? x.startTime).slice(0, 5); c[k] = (c[k] || 0) + 1; }
+        for (const [k, v] of Object.entries(c)) (tally[k] ??= []).push(v);
+      }
+    }
+    const out: Record<string, number> = {}; for (const [k, v] of Object.entries(tally)) out[k] = Math.round(v.reduce((a, b) => a + b, 0) / v.length);
+    return out;
+  }).catch((e) => { console.error("xr normals", school, String(e).slice(0, 100)); return {} as Record<string, number>; });
+}
+
+type MsMeta = { people: { id: number; name: string }[]; units: { id: number; name: string; school: string }[] };
+const msJ = async (q: Promise<Row[]>) => (await q)[0]?.j as unknown;
+async function msMeta() { return await msJ(sql`select ama_ms.ms_meta() as j`) as MsMeta; }
+const sameSchool = (a: string, b: string) => norm(a).includes(norm(b)) || norm(b).includes(norm(a));
+
+type Shift = { src: "deputy" | "matside"; id: number; emp: number; name: string; school: string; area: string; role: string; unit: number; start: number; end: number; s: string; e: string; pub: boolean; twin?: number; leave?: boolean };
+type Flag = { lvl: "bad" | "warn" | "info"; t: string; fix?: Row };
+
+/** Everything for the calendar. */
+export async function xrView() {
+  const DAYS = days(), [m, mm, pl, ro, lv] = await Promise.all([meta(), msMeta(), plan(),
+    depAll("Roster", { s1: { field: "Date", type: "ge", data: FROM }, s2: { field: "Date", type: "le", data: TO } }),
+    depAll("Leave", { s1: { field: "DateEnd", type: "ge", data: FROM } }).catch(() => [] as Row[])]);
+  const U = new Map(m.units.map((u) => [u.id, u])), MU = new Map(mm.units.map((u) => [u.id, u])), MP = new Map(mm.people.map((p) => [p.id, p.name]));
+  const msByName = new Map(mm.people.map((p) => [norm(p.name), p.id]));
+  const [tts, nms, msDays] = await Promise.all([Promise.all(SCHOOLS.map(classes)), Promise.all(SCHOOLS.map(normals)),
+    Promise.all(DAYS.map((d) => msJ(sql`select ama_ms.ms_today(${d}::date) as j`).then((j) => ((j as Row)?.ro ?? []) as Row[]).catch(() => [] as Row[])))]);
+  // approved leave per person per day
+  const onLeave: Record<string, Set<number>> = {};
+  for (const l of lv) { if (n(l.Status) !== 1) continue; const a = s(l.DateStart || l.Start).slice(0, 10), b = s(l.DateEnd || l.End).slice(0, 10);
+    for (const d of DAYS) if (d >= a && d <= b) (onLeave[d] ??= new Set()).add(n(l.Employee)); }
+  const dep: Shift[] = ro.map((r) => { const u = U.get(n(r.OperationalUnit)); const st = n(r.StartTime), en = n(r.EndTime);
+    return { src: "deputy", id: n(r.Id), emp: n(r.Employee), name: m.names[s(r.Employee)] || "Open shift", school: u?.school ?? "?", area: u?.name ?? "", role: roleOf(u?.name ?? ""), unit: n(r.OperationalUnit),
+      start: st, end: en, s: hm24U(st), e: hm24U(en), pub: !!r.Published } as Shift; });
+  const out = DAYS.map((d, di) => {
+    const dsh = dep.filter((x) => ymd(new Date(x.start * 1000)) === d);
+    const msh: Shift[] = msDays[di].map((r) => { const u = MU.get(n(r.OperationalUnit)); const st = n(r.StartTime), en = n(r.EndTime);
+      return { src: "matside", id: n(r.Id), emp: n(r.Employee), name: MP.get(n(r.Employee)) ?? "?", school: u?.school ?? "?", area: u?.name ?? "", role: roleOf(u?.name ?? ""), unit: n(r.OperationalUnit), start: st, end: en, s: hm24U(st), e: hm24U(en), pub: true } as Shift; });
+    // pair Deputy and Matside shifts: same person (full name, else first name), same school, start and finish within 15 minutes
+    const used = new Set<number>();
+    for (const x of dsh) { const t = msh.find((y) => !used.has(y.id) && sameSchool(y.school, x.school) && Math.abs(y.start - x.start) <= 900 && Math.abs(y.end - x.end) <= 900 && (norm(y.name) === norm(x.name) || first(y.name) === first(x.name)));
+      if (t) { used.add(t.id); x.twin = t.id; } x.leave = onLeave[d]?.has(x.emp) ?? false; }
+    const schools: Row[] = [];
+    for (let si = 0; si < SCHOOLS.length; si++) {
+      const sc = SCHOOLS[si], tt = tts[si], cl = (tt ?? []).filter((c) => c.day === d), wd = new Date(d + "T00:00:00Z").getUTCDay(), f = factor(sc, d);
+      const cls = cl.map((c) => { const base = nms[si][wd + "|" + norm(c.name) + "|" + c.start]; return { ...c, normal: base ?? null, exp: base == null ? null : Math.round(base * f) }; });
+      const sh = dsh.filter((x) => sameSchool(x.school, sc)).sort((a, b) => a.start - b.start), ms = msh.filter((y) => sameSchool(y.school, sc) && !used.has(y.id));
+      const pp = pl[d]?.[Object.keys(pl[d] ?? {}).find((k) => sameSchool(k, sc)) ?? ""] ?? null;
+      if (!cls.length && !sh.length && !ms.length && !pp) continue;
+      const on = (a: number, b: number, pred: (x: Shift) => boolean) => sh.filter((x) => x.emp && pred(x) && x.start < b && x.end > a);
+      const flags: Flag[] = [], fixAdd = (area: string, a: string, b: string) => ({ op: "add", date: d, school: sc, area, start: a, end: b });
+      const teach = (x: Shift) => x.role !== "Admin";
+      if (cls.length && !sh.length) flags.push({ lvl: "bad", t: "Classes on but nobody is rostered in Deputy", fix: fixAdd("Senior instructor", cls[0].start, cls[cls.length - 1].end) });
+      let senior = cls.length ? true : null, ld: boolean | null = null, admin: boolean | null = null; const busy: string[] = [];
+      for (const c of cls) {
+        const a = unix(d, c.start), b = unix(d, c.end), staff = on(a, b, teach);
+        if (isKids(c.prog) && !on(a, b, (x) => isSenior(x.role)).length) { senior = false; if (sh.length) flags.push({ lvl: "bad", t: "No senior instructor for " + ampm(c.start) + " " + c.name, fix: fixAdd("Senior instructor", c.start, c.end) }); }
+        if (isLD(c.prog)) { const ok = on(a, b, (x) => x.role === "Little Dragons").length > 0; ld = (ld ?? true) && ok;
+          if (!ok && sh.length) flags.push({ lvl: "warn", t: "No Little Dragons teacher for " + ampm(c.start) + " " + c.name, fix: fixAdd("Little Dragons", c.start, c.end) }); }
+        if (sh.length && !staff.length) flags.push({ lvl: "bad", t: "Nobody on the floor for " + ampm(c.start) + " " + c.name, fix: fixAdd("Floor", c.start, c.end) });
+        if (c.exp != null && staff.length && c.exp / staff.length > 15) busy.push(ampm(c.start) + " " + c.name + " (about " + c.exp + " students, " + staff.length + " on)");
+      }
+      if (cls.length) { const a = unix(d, cls[0].start) - 15 * 60, b = unix(d, cls[cls.length - 1].end); admin = on(a, b, (x) => x.role === "Admin").length > 0;
+        if (!admin && sh.length) flags.push({ lvl: "warn", t: "No admin shift rostered (front desk)", fix: fixAdd("Admin", cls[0].start, cls[cls.length - 1].end) });
+        const firstOn = sh.filter((x) => x.emp).map((x) => x.start).sort((p, q) => p - q)[0], lastOff = sh.filter((x) => x.emp).map((x) => x.end).sort((p, q) => q - p)[0];
+        if (firstOn && firstOn > unix(d, cls[0].start)) flags.push({ lvl: "bad", t: "First class " + ampm(cls[0].start) + " but the first shift starts " + hmU(firstOn), fix: fixAdd("Floor", cls[0].start, hm24U(firstOn)) });
+        if (lastOff && lastOff < unix(d, cls[cls.length - 1].end)) flags.push({ lvl: "bad", t: "Last class ends " + ampm(cls[cls.length - 1].end) + " but the last shift finishes " + hmU(lastOff), fix: fixAdd("Floor", hm24U(lastOff), cls[cls.length - 1].end) });
+      }
+      if (busy.length) flags.push({ lvl: "warn", t: "Busy classes: " + busy.join("; ") });
+      if (!cls.length && sh.length && tt) flags.push({ lvl: "warn", t: "Shifts rostered but no classes on the EFC timetable" });
+      if (!tt) flags.push({ lvl: "info", t: "Couldn't read the EFC timetable for " + sc + " just now" });
+      for (const x of sh) {
+        if (!x.emp) flags.push({ lvl: "bad", t: "Open shift " + hmU(x.start) + "–" + hmU(x.end) + " (" + x.area + ") has nobody on it", fix: { op: "replace", rid: x.id } });
+        if (x.leave) flags.push({ lvl: "bad", t: x.name + " is rostered but on approved leave", fix: { op: "replace", rid: x.id } });
+        if (!x.pub) flags.push({ lvl: "warn", t: x.name + "'s shift " + hmU(x.start) + "–" + hmU(x.end) + " isn't published in Deputy", fix: { op: "publish", rid: x.id } });
+        if (!x.twin && x.emp) flags.push({ lvl: "warn", t: x.name + " " + hmU(x.start) + "–" + hmU(x.end) + " is in Deputy but not in Matside", fix: { op: "tomatside", rid: x.id } });
+      }
+      for (const y of ms) flags.push({ lvl: "warn", t: y.name + " " + hmU(y.start) + "–" + hmU(y.end) + " is in Matside but not in Deputy", fix: { op: "todeputy", msid: y.id, date: d } });
+      if (pp) { const live = new Set(sh.map((x) => first(x.name))), pln = new Set(pp.map((p) => first(p.name)));
+        const gone = [...pln].filter((x) => x && !live.has(x)), added = [...live].filter((x) => x && x !== "open" && !pln.has(x));
+        if (gone.length || added.length) flags.push({ lvl: "info", t: "Different from the November plan:" + (gone.length ? " not rostered now: " + gone.map(cap).join(", ") + "." : "") + (added.length ? " added since: " + added.map(cap).join(", ") + "." : "") }); }
+      const expTot = cls.reduce((a, c) => a + (c.exp ?? 0), 0);
+      schools.push({ school: sc, classes: cls.map((c) => ({ name: c.name, prog: c.prog, start: c.start, end: c.end, normal: c.normal, exp: c.exp })), factor: f,
+        shifts: sh.map((x) => ({ id: x.id, emp: x.emp, name: x.name, area: x.area, role: x.role, s: x.s, e: x.e, pub: x.pub, matside: !!x.twin, leave: !!x.leave })),
+        msOnly: ms.map((y) => ({ id: y.id, name: y.name, area: y.area, role: y.role, s: y.s, e: y.e })), plan: pp,
+        checks: { senior, ld, admin, support: sh.filter((x) => x.emp && x.role === "Floor").length, staff: new Set(sh.filter((x) => x.emp).map((x) => x.emp)).size }, expected: expTot, flags });
+    }
+    return { date: d, label: lab(d), schools, closed: !schools.length };
+  });
+  return { ok: true, from: FROM, to: TO, open: XR_OPEN, days: out,
+    people: m.people.map((p) => ({ id: p.id, name: p.name })), units: m.units.map((u) => ({ id: u.id, school: u.school, name: u.name, role: roleOf(u.name) })),
+    leave: Object.fromEntries(Object.entries(onLeave).map(([d, v]) => [d, [...v]])), at: new Date().toISOString() };
+}
+const cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
+
+type Queue = (tab: string, keyCol: string, id: string, fields: Record<string, unknown>) => Promise<void>;
+const queue: (by: string) => Queue = (by) => async (tab, kc, id, f) => {
+  await sql`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values (${tab}, ${id}, ${kc}, 'add', ${sql.json(f as never)}, ${by})`; };
+/** The Matside person and area for a Deputy person and area (by name, then first name; by school and role). */
+async function msFor(depName: string, school: string, area: string) {
+  const mm = await msMeta();
+  const p = mm.people.find((x) => norm(x.name) === norm(depName)) ?? mm.people.find((x) => first(x.name) === first(depName));
+  const us = mm.units.filter((u) => sameSchool(u.school, school)), r = roleOf(area);
+  const u = us.find((x) => roleOf(x.name) === r && x.name !== "General") ?? us.find((x) => x.name === "General") ?? us[0];
+  return { emp: p?.id ?? 0, unit: u?.id ?? 0, pname: p?.name ?? "" };
+}
+/** Deputy roster shift (raw). */
+async function depShift(rid: number) { const r = await dep("resource/Roster/" + rid) as Row; if (!r || !r.Id) throw new Error("Shift " + rid + " not found in Deputy"); return r; }
+
+/** Replace, add, publish, copy across. Deputy first (published), then Matside. */
+export async function xrAct(by: string, b: Row) {
+  const op = s(b.op), m = await meta(), U = new Map(m.units.map((u) => [u.id, u])), reason = (s(b.reason).trim() || "Christmas roster (AMA OS)").slice(0, 300);
+  const q = queue(by), note = (t: string) => t + " (by " + by + ", Christmas roster)";
+  if (op === "replace") {
+    const rid = n(b.rid), emp = n(b.emp); if (!rid || !emp) return { ok: false, error: "Pick who takes the shift." };
+    const before = await depShift(rid), unit = U.get(n(before.OperationalUnit));
+    const r = await replaceShift(by, rid, emp, reason, q);
+    if (!r.ok) return { ok: false, error: "Deputy didn't confirm the change. Check the shift in Deputy." };
+    // Matside: the same shift (same school, start and finish), moved to the same person
+    let msg = ""; try {
+      const d = ymd(new Date(n(before.StartTime) * 1000)), j = await msJ(sql`select ama_ms.ms_today(${d}::date) as j`) as Row, mm = await msMeta(), MU = new Map(mm.units.map((u) => [u.id, u]));
+      const was = m.names[s(before.Employee)] ?? "", tgt = await msFor(m.names[String(emp)] ?? "", unit?.school ?? "", unit?.name ?? "");
+      const ms = ((j?.ro ?? []) as Row[]).find((y) => sameSchool(MU.get(n(y.OperationalUnit))?.school ?? "", unit?.school ?? "") && Math.abs(n(y.StartTime) - n(before.StartTime)) <= 900 && Math.abs(n(y.EndTime) - n(before.EndTime)) <= 900
+        && (!was || first(mm.people.find((p) => p.id === n(y.Employee))?.name ?? "") === first(was)));
+      if (!tgt.emp) msg = " Matside: " + (m.names[String(emp)] ?? "they") + " isn't set up in Matside, so change it there by hand.";
+      else if (ms) { const x = await msJ(sql`select ama_ms.ms_reassign(${n(ms.Id)}, ${tgt.emp}) as j`) as Row; msg = x?.ok ? " Matside updated too." : " Matside didn't update: change it there by hand."; }
+      else { const id = n(await msJ(sql`select ama_ms.ms_add_shift(${tgt.emp}, ${tgt.unit}, ${n(before.StartTime)}, ${n(before.EndTime)}, ${note(reason)}) as j`)); msg = id ? " Added in Matside (it wasn't there)." : " Matside didn't take it: add it there by hand."; }
+    } catch (e) { msg = " Matside didn't update (" + String((e as Error).message ?? e).slice(0, 80) + "): change it there by hand."; }
+    return { ok: true, msg: (m.names[String(emp)] ?? "They") + " now has the shift, published in Deputy (they get Deputy's notice)." + msg };
+  }
+  if (op === "add") {
+    const emp = n(b.emp), unit = n(b.unit), d = s(b.date), st = unix(d, s(b.start)), en = unix(d, s(b.end)), u = U.get(unit);
+    if (!emp || !u) return { ok: false, error: "Pick the person, school and area." };
+    if (!(d >= FROM && d <= TO)) return { ok: false, error: "That day is outside the Christmas roster." };
+    if (!(en > st)) return { ok: false, error: "The finish time must be after the start time." };
+    if (en - st > 12 * 3600) return { ok: false, error: "That shift is over 12 hours. Check the times." };
+    const id = await addShift(by, emp, unit, st, en, note(reason), q);
+    if (!id) return { ok: false, error: "Deputy didn't make the shift. Try again, or add it in Deputy." };
+    let msg = ""; try { const t = await msFor(m.names[String(emp)] ?? "", u.school, u.name);
+      if (!t.emp || !t.unit) msg = " Matside: couldn't match " + (t.emp ? "the area" : "the person") + ", so add it there by hand.";
+      else { const x = n(await msJ(sql`select ama_ms.ms_add_shift(${t.emp}, ${t.unit}, ${st}, ${en}, ${note(reason)}) as j`)); msg = x ? " Added in Matside too." : " Matside didn't take it: add it there by hand."; } }
+    catch (e) { msg = " Matside didn't take it (" + String((e as Error).message ?? e).slice(0, 80) + "): add it there by hand."; }
+    return { ok: true, msg: "Shift added for " + (m.names[String(emp)] ?? "them") + ", published in Deputy." + msg };
+  }
+  if (op === "publish") {
+    const rid = n(b.rid), r = await depShift(rid);
+    await dep("supervise/roster", { method: "POST", body: JSON.stringify({ intRosterId: rid, intStartTimestamp: n(r.StartTime), intEndTimestamp: n(r.EndTime), intRosterEmployee: n(r.Employee), intOpunitId: n(r.OperationalUnit),
+      intMealbreakMinute: Math.max(0, Math.round(((n(r.EndTime) - n(r.StartTime)) / 3600 - n(r.TotalTime)) * 60)), strComment: s(r.Comment), blnPublish: 1, blnForceOverwrite: 1 }) });
+    return { ok: true, msg: "Published in Deputy." };
+  }
+  if (op === "tomatside") {
+    const r = await depShift(n(b.rid)), u = U.get(n(r.OperationalUnit)), t = await msFor(m.names[s(r.Employee)] ?? "", u?.school ?? "", u?.name ?? "");
+    if (!t.emp || !t.unit) return { ok: false, error: "Couldn't match " + (t.emp ? "the area" : (m.names[s(r.Employee)] ?? "the person")) + " in Matside. Add it there by hand." };
+    const id = n(await msJ(sql`select ama_ms.ms_add_shift(${t.emp}, ${t.unit}, ${n(r.StartTime)}, ${n(r.EndTime)}, ${note("Copied from Deputy")}) as j`));
+    return id ? { ok: true, msg: "Added to Matside." } : { ok: false, error: "Matside didn't take it." };
+  }
+  if (op === "todeputy") {
+    const d = s(b.date), j = await msJ(sql`select ama_ms.ms_today(${d}::date) as j`) as Row, mm = await msMeta(), y = ((j?.ro ?? []) as Row[]).find((x) => n(x.Id) === n(b.msid));
+    if (!y) return { ok: false, error: "That Matside shift isn't there any more." };
+    const mu = mm.units.find((u) => u.id === n(y.OperationalUnit)), pname = mm.people.find((p) => p.id === n(y.Employee))?.name ?? "";
+    const emp = m.people.find((p) => norm(p.name) === norm(pname)) ?? m.people.find((p) => first(p.name) === first(pname));
+    const unit = m.units.filter((u) => sameSchool(u.school, mu?.school ?? "")).find((u) => roleOf(u.name) === roleOf(mu?.name ?? "")) ?? m.units.find((u) => sameSchool(u.school, mu?.school ?? ""));
+    if (!emp || !unit) return { ok: false, error: "Couldn't match " + (emp ? "the area" : pname || "the person") + " in Deputy. Add it there by hand." };
+    const id = await addShift(by, emp.id, unit.id, n(y.StartTime), n(y.EndTime), note("Copied from Matside"), q);
+    return id ? { ok: true, msg: "Added to Deputy and published." } : { ok: false, error: "Deputy didn't make the shift." };
+  }
+  return { ok: false, error: "Unknown action." };
+}
+
+// The November plan as written in the hub (XMAS_DAYS, 17 Nov 2026), copied 18 Dec 2026. A newer copy in ama_os.cache 'xmas_plan' wins.
+const XMAS_PLAN: unknown = [{"d":"Mon 21 Dec","s":[["Marrickville",[["Phu","9:30am–2:30pm","Instructor · morning classes"],["Derya","9:15–11:30am","Instructor · morning classes"],["Georgia","3:30–6:45pm","Senior instructor"],["Madeleine","3:30–6:30pm","Floor (open to close) · admin trained"],["Phu","3:45–7:30pm","Senior instructor · closes; takes Kickboxing (Sylvania is closed)"],["Shelby","3:45–6:00pm","Support"]]],["Auburn",[["Bianca","3:30–7:30pm","Instructor · admin trained"],["Lincoln","4:30–8:30pm","Senior instructor · covers Gericho"],["Richard","4:30–8:30pm","Instructor · extra support"],["Derya","4:45–7:15pm","Instructor"],["Arsh","5:00–7:30pm","Instructor"]]]]},{"d":"Tue 22 Dec","s":[["Marrickville",[["Georgia","3:30–8:30pm","Senior instructor"],["Bianca","3:30–7:30pm","Floor (open to close) · admin trained"],["Kai","3:30–6:00pm","Support"],["Lara","3:45–5:20pm","Little Dragons"]]],["Sydenham",[["Phu","3:00–8:30pm","Manager"],["Richard","3:45–7:45pm","Instructor"]]],["Concord",[["Lincoln","3:45–6:15pm","Senior instructor · covers Gericho"],["Madeleine","3:45–6:15pm","Instructor · admin trained"],["Josh","3:45–6:15pm","Instructor"]]]]},{"d":"Wed 23 Dec","s":[["Marrickville",[["Lincoln","3:30–7:30pm","Senior instructor"],["Madeleine","3:30–7:30pm","Floor (open to close) · admin trained"],["Bella","3:45–6:45pm","Support"],["Scarlett","3:45–5:15pm","Little Dragons"]]],["Sylvania",[["Phu","3:00–7:00pm","Senior instructor"],["Nicole","3:15–6:15pm","Instructor · admin trained"]]]]},{"d":"Thu 24 Dec","closed":"Christmas Eve"},{"d":"Fri 25 Dec","closed":"Christmas Day"},{"d":"Sat 26 Dec","closed":"Boxing Day"},{"d":"Sun 27 Dec","s":[["Marrickville",[["Georgia","7:45am–12:45pm","Senior instructor · main floor"],["Harry","7:45am–12:45pm","Instructor · main floor"],["Thomas","9:20am–1:20pm","Instructor · main floor, takes Masters Club"],["Asia","7:45am–12:00pm","Little Dragons"],["Dali","8:00am–12:30pm","Little Dragons · stays for Mini Dragons"],["Bianca","9:20am–12:00pm","Support and notes · admin trained, takes notes at the admin table"]]],["Sydenham",[["Georgia","1:00–5:30pm","Manager"],["Ting","1:15–4:15pm","Instructor · admin trained"],["Shelby","1:15–4:15pm","Instructor · covers Jin"]]]]},{"d":"Mon 28 Dec","closed":"Boxing Day holiday"},{"d":"Tue 29 Dec","s":[["Marrickville",[["Georgia","3:30–8:30pm","Senior instructor"],["Lara","3:30–7:30pm","Floor (open to close) · admin trained, covers Bianca's shift"],["Kai","3:30–6:00pm","Support"],["Scarlett","3:45–5:15pm","Little Dragons"]]],["Sydenham",[["Phu","3:00–8:30pm","Manager"],["Richard","3:45–7:45pm","Instructor"]]],["Concord",[["Lincoln","3:45–6:15pm","Senior instructor · covers Gericho"],["Madeleine","3:45–6:15pm","Instructor · admin trained"],["Josh","3:45–6:15pm","Instructor"]]]]},{"d":"Wed 30 Dec","s":[["Marrickville",[["Lincoln","3:30–7:30pm","Senior instructor"],["Madeleine","3:30–7:30pm","Floor (open to close) · admin trained"],["Bella","3:45–6:45pm","Support"],["Scarlett","3:45–5:15pm","Little Dragons"]]]]},{"d":"Thu 31 Dec","closed":"New Year's Eve"},{"d":"Fri 1 Jan","closed":"New Year's Day"},{"d":"Sat 2 Jan","s":[["Marrickville",[["Lincoln","7:45am–12:45pm","Senior instructor · main floor"],["Harrison","7:45am–12:45pm","Instructor · main floor"],["Beatrix","7:45am–12:45pm","Instructor · main floor"],["Scarlett","7:45am–12:45pm","Little Dragons"],["Tate","7:45am–12:45pm","Little Dragons"],["Justyn","9:20am–12:45pm","Support and notes · takes notes at the admin table"]]],["Sylvania",[["Nicole","8:15–11:15am","Instructor · admin trained"],["Phu","8:30–11:45am","Senior instructor"]]],["Sydenham",[["Phu","12:15–4:45pm","Manager · Kung Fu, Kickboxing and BJJ coaches as usual"]]]]},{"d":"Sun 3 Jan","s":[["Marrickville",[["Georgia","7:45am–12:45pm","Senior instructor · main floor"],["Harry","7:45am–12:45pm","Instructor · main floor"],["Thomas","9:20am–1:20pm","Instructor · main floor, takes Masters Club"],["Asia","7:45am–12:00pm","Little Dragons"],["Dali","8:00am–12:30pm","Little Dragons · stays for Mini Dragons"],["Ting","9:20am–12:00pm","Support and notes · admin trained, takes notes at the admin table"]]],["Sydenham",[["Georgia","1:00–5:30pm","Manager"],["Ting","1:15–4:15pm","Instructor · admin trained"],["Justyn","1:15–4:15pm","Instructor · covers Jin"]]]]},{"d":"Mon 4 Jan","s":[["Marrickville",[["Phu","9:30am–2:30pm","Instructor · morning classes"],["Derya","9:15–11:30am","Instructor · morning classes"],["Georgia","3:30–7:30pm","Senior instructor · closes; takes Kickboxing (Phu is at Sylvania)"],["Madeleine","3:30–6:30pm","Floor (open to close) · admin trained"],["Kai","3:30–6:00pm","Support"],["Shelby","3:45–6:00pm","Support"]]],["Sydenham",[["Bella","3:30–6:45pm","Instructor · admin trained"],["Maxie","3:45–6:45pm","Instructor"],["Richard","3:45–7:30pm","Instructor"]]],["Auburn",[["Bianca","3:30–7:30pm","Instructor · admin trained"],["Gericho","4:30–8:30pm","Senior instructor · back from leave"],["Lincoln","4:30–8:30pm","Senior instructor · so Auburn has its proper team"],["Derya","4:45–7:15pm","Instructor"],["Arsh","5:00–7:30pm","Instructor"]]],["Sylvania",[["Phu","3:00–7:00pm","Senior instructor"],["Nicole","3:15–6:15pm","Instructor · admin trained"]]]]},{"d":"Tue 5 Jan","s":[["Marrickville",[["Georgia","3:30–8:30pm","Senior instructor"],["Bianca","3:30–7:30pm","Floor (open to close) · admin trained"],["Kai","3:30–6:00pm","Support"],["Lara","3:45–5:20pm","Little Dragons"]]],["Sydenham",[["Phu","3:00–8:30pm","Manager"],["Lincoln","3:45–7:45pm","Senior instructor"]]],["Concord",[["Gericho","3:45–6:15pm","Senior instructor"],["Madeleine","3:45–6:15pm","Instructor · admin trained"],["Josh","3:45–6:15pm","Instructor"]]]]},{"d":"Wed 6 Jan","s":[["Marrickville",[["Lincoln","3:30–7:30pm","Senior instructor"],["Madeleine","3:30–7:30pm","Floor (open to close) · admin trained"],["Shelby","3:45–6:45pm","Support"],["Scarlett","3:45–5:15pm","Little Dragons"]]],["Sydenham",[["Bella","3:30–6:45pm","Instructor · admin trained"],["Tate","3:45–6:45pm","Instructor · admin trained"],["Richard","3:45–7:30pm","Instructor"]]],["Sylvania",[["Phu","3:00–7:00pm","Senior instructor"],["Nicole","3:15–6:15pm","Instructor · admin trained"]]]]},{"d":"Thu 7 Jan","s":[["Marrickville",[["Madeleine","9:00am–2:45pm","Floor (open to close) · her usual Thursday morning"],["Phu","9:30–10:30am","Instructor · morning class"],["Georgia","3:30–8:30pm","Senior instructor"],["Scarlett","3:30–8:30pm","Floor (open to close) · admin trained"],["Harrison","3:45–7:30pm","Support"],["Lara","3:45–5:20pm","Little Dragons"]]],["Sydenham",[["Phu","3:30–8:30pm","Manager"],["Lincoln","3:30–8:30pm","Senior instructor"],["Claire","3:45–6:00pm","Instructor"]]],["Concord",[["Gericho","3:45–6:15pm","Senior instructor"],["Madeleine","3:45–6:15pm","Instructor · admin trained"],["Louise","3:45–6:15pm","Instructor"]]]]},{"d":"Fri 8 Jan","s":[["Marrickville",[["Phu","7:20am–12:00pm","Senior instructor · both adult classes and BBC (class times as usual)"],["Bianca","9:15am–3:30pm","Little Dragons · runs Little Dragons; her usual Friday day shift"],["Georgia","3:30–8:30pm","Senior instructor"],["Tate","3:30–8:30pm","Floor (open to close) · admin trained"],["Jin","3:45–6:45pm","Support · back from leave"],["Ting","3:45–5:15pm","Little Dragons"]]],["Concord",[["Phu","3:45–6:15pm","Senior instructor"],["Madeleine","3:45–6:15pm","Instructor · admin trained"],["Beatrix","3:45–6:15pm","Instructor"]]],["Sydenham",[["Catherine (to confirm)","4:00–5:00pm","Instructor · her usual class"]]],["Auburn",[["Bianca","3:30–8:00pm","Instructor · admin trained"],["Lincoln","4:30–8:30pm","Senior instructor"],["Gericho","4:30–8:30pm","Senior instructor"],["Derya","4:45–7:15pm","Instructor"],["Arsh","5:00–7:30pm","Instructor"]]]]},{"d":"Sat 9 Jan","s":[["Marrickville",[["Lincoln","7:45am–12:45pm","Senior instructor · main floor"],["Harrison","7:45am–12:45pm","Instructor · main floor"],["Beatrix","7:45am–12:45pm","Instructor · main floor"],["Scarlett","7:45am–12:45pm","Little Dragons"],["Jin","7:45am–12:45pm","Little Dragons"],["Justyn","9:20am–12:45pm","Support and notes · takes notes at the admin table"]]],["Sylvania",[["Nicole","8:15–11:15am","Instructor · admin trained"],["Phu","8:30–11:45am","Senior instructor"]]],["Sydenham",[["Phu","12:15–4:45pm","Manager · Kung Fu, Kickboxing and BJJ coaches as usual"]]]]},{"d":"Sun 10 Jan","s":[["Marrickville",[["Georgia","7:45am–12:45pm","Senior instructor · main floor"],["Harry","7:45am–12:45pm","Instructor · main floor"],["Thomas","9:20am–1:20pm","Instructor · main floor, takes Masters Club"],["Asia","7:45am–12:00pm","Little Dragons"],["Dali","8:00am–12:30pm","Little Dragons · stays for Mini Dragons"],["Ting","9:20am–12:00pm","Support and notes · admin trained, takes notes at the admin table"],["Jin","7:45am–12:45pm","Instructor · extra on the floor"]]],["Sydenham",[["Georgia","1:00–5:30pm","Manager"],["Ting","1:15–4:15pm","Instructor · admin trained"],["Jin","1:15–4:15pm","Instructor · also on in the morning"]]]]}];
