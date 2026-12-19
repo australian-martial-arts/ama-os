@@ -4662,7 +4662,133 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
       var el = $('tabParty'); if (!el.innerHTML) el.innerHTML = '<h2 class="sec">Birthday parties</h2><p class="note">Loading…</p>';
       hubRead({ kind: 'partyhub' }, 'parties', function (j) { PT.data = j; drawParty(); });
     }
+    /* 19 Dec 2026 (Tate: "change how the back end of parties looks, it looks outdated... make it look good"): the Birthday parties screen
+       redone: overview tiles, search, stage filters with counts, parties by month as date cards, and an open party with a stage tracker,
+       details, checklist progress and the invitation panel. Same data and saves as before (hub partyhub / partyupdate).
+       Preview on Mark's and Tate's logins until Mark OKs it; everyone else keeps the old layout (drawParty0). */
+    var PZC = { 'New enquiry': '#3b6fe0', 'Contacted': '#7b5bd6', 'Held (24h)': '#d98a00', 'Confirmed': '#1B7A3D', 'Planning': '#0f8a86', 'Locked (7 days)': '#c2571a', 'Ready': '#0b6e4f', 'Completed': '#6b7b72', 'Follow-up': '#c0407a', 'Closed': '#6b7b72', 'Lost': '#c0392b' };
+    function pzCol(st) { return PZC[st] || '#6b7b72'; }
+    function pzCss() {
+      if ($('pzCss')) return; var st = document.createElement('style'); st.id = 'pzCss';
+      st.textContent = '.pz-hd{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 14px}.pz-hd h2{margin:0;flex:1}.pz-hd a{font-size:13.5px;font-weight:600;color:var(--ink-2);text-decoration:none;border:1px solid var(--line-2);border-radius:10px;padding:8px 12px;background:var(--panel)}.pz-hd a:hover{border-color:var(--green);color:var(--green)}' +
+        '.pz-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:0 0 14px}.pz-tile{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px 16px;text-align:left;font:inherit;color:var(--ink);cursor:pointer;transition:border-color .15s,box-shadow .15s}.pz-tile:hover{border-color:var(--line-2);box-shadow:0 4px 14px #0000000d}.pz-tile[aria-pressed=true]{border-color:var(--green);box-shadow:inset 0 0 0 1px var(--green)}' +
+        '.pz-tile b{display:block;font-size:28px;line-height:1.05;font-weight:800;letter-spacing:-.02em}.pz-tile span{font-size:12.5px;color:var(--ink-3);font-weight:600}.pz-tile.warn b{color:#c2571a}' +
+        '.pz-bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 6px}.pz-q{flex:1;min-width:200px;position:relative}.pz-q input{width:100%;font:inherit;padding:10px 12px 10px 36px;border:1px solid var(--line-2);border-radius:12px;background:var(--panel);color:var(--ink)}.pz-q svg{position:absolute;left:11px;top:50%;transform:translateY(-50%);opacity:.5}' +
+        '.pz-st{display:flex;gap:6px;overflow-x:auto;padding:4px 0 10px;scrollbar-width:none}.pz-st button{flex:none;display:flex;gap:6px;align-items:center;border:1px solid var(--line-2);background:var(--panel);color:var(--ink-2);border-radius:999px;padding:6px 12px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}.pz-st button i{width:8px;height:8px;border-radius:50%;flex:none}.pz-st button em{font-style:normal;color:var(--ink-3);font-weight:500}.pz-st button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--panel)}.pz-st button[aria-pressed=true] em{color:inherit;opacity:.7}' +
+        '.pz-mo{font-size:12.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3);margin:18px 2px 8px;display:flex;gap:8px;align-items:center}.pz-mo::after{content:"";flex:1;height:1px;background:var(--line)}' +
+        '.pz-c{background:var(--panel);border:1px solid var(--line);border-radius:16px;margin:0 0 8px;overflow:hidden;transition:box-shadow .15s,border-color .15s}.pz-c:hover{border-color:var(--line-2)}.pz-c.on{border-color:var(--line-2);box-shadow:0 8px 28px #00000012}' +
+        '.pz-row{display:flex;gap:14px;align-items:center;width:100%;padding:12px 14px;background:none;border:0;font:inherit;color:inherit;text-align:left;cursor:pointer}' +
+        '.pz-d{flex:none;width:58px;border-radius:12px;background:var(--panel-2);border:1px solid var(--line);text-align:center;padding:6px 0 7px;line-height:1.1}.pz-d small{display:block;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--ink-3)}.pz-d b{display:block;font-size:22px;font-weight:800}.pz-d.today{background:var(--green);border-color:var(--green);color:#fff}.pz-d.today small{color:#ffffffcc}.pz-d.none b{font-size:14px;padding:6px 0;color:var(--ink-3)}' +
+        '.pz-m{flex:1;min-width:0}.pz-m b{font-size:16px;font-weight:700}.pz-m .age{font-weight:600;color:var(--ink-3)}.pz-m p{margin:2px 0 0;font-size:13.5px;color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pz-tags{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}.pz-tags span{font-size:12px;font-weight:600;color:var(--ink-2);background:var(--panel-2);border:1px solid var(--line);border-radius:7px;padding:2px 7px}.pz-tags span.hot{color:#c0392b;border-color:var(--hot-line);background:var(--hot-bg)}' +
+        '.pz-r{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:6px}.pz-pill{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;border-radius:999px;padding:4px 10px;color:var(--c);background:color-mix(in srgb,var(--c) 12%,transparent)}.pz-pill i{width:7px;height:7px;border-radius:50%;background:var(--c)}.pz-when{font-size:12.5px;color:var(--ink-3);font-weight:600}.pz-when.soon{color:#c2571a}' +
+        '.pz-ring{--p:0;width:34px;height:34px;border-radius:50%;background:conic-gradient(var(--green) calc(var(--p)*1%),var(--line) 0);display:grid;place-items:center;flex:none}.pz-ring span{width:26px;height:26px;border-radius:50%;background:var(--panel);display:grid;place-items:center;font-size:10px;font-weight:700;color:var(--ink-2)}' +
+        '.pz-x{border-top:1px solid var(--line);padding:16px;background:var(--panel-2)}' +
+        '.pz-steps{display:flex;gap:0;overflow-x:auto;margin:0 0 16px;padding-bottom:4px}.pz-steps button{flex:1 0 auto;min-width:92px;border:0;background:none;font:inherit;cursor:pointer;padding:0 4px;text-align:center;color:var(--ink-3);font-size:11.5px;font-weight:600;position:relative}.pz-steps button i{display:block;width:14px;height:14px;border-radius:50%;margin:0 auto 6px;background:var(--panel);border:2px solid var(--line-2);position:relative;z-index:1}.pz-steps button::before{content:"";position:absolute;top:7px;left:-50%;right:50%;height:2px;background:var(--line-2)}.pz-steps button:first-child::before{display:none}' +
+        '.pz-steps button.done{color:var(--ink-2)}.pz-steps button.done i{background:var(--green);border-color:var(--green)}.pz-steps button.done::before,.pz-steps button.cur::before{background:var(--green)}.pz-steps button.cur{color:var(--ink);font-weight:800}.pz-steps button.cur i{background:var(--panel);border-color:var(--green);box-shadow:0 0 0 4px color-mix(in srgb,var(--green) 22%,transparent)}.pz-steps button:hover i{border-color:var(--green)}' +
+        '.pz-g{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:14px}@media(max-width:820px){.pz-g{grid-template-columns:1fr}}' +
+        '.pz-k{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px}.pz-k h3{margin:0 0 10px;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--ink-3);display:flex;justify-content:space-between;align-items:center}' +
+        '.pz-dl{display:grid;grid-template-columns:auto 1fr;gap:7px 14px;margin:0;font-size:14px}.pz-dl dt{color:var(--ink-3);font-weight:600}.pz-dl dd{margin:0;min-width:0;overflow-wrap:anywhere}.pz-dl a{color:var(--green);font-weight:600;text-decoration:none}' +
+        '.pz-money{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0 0}.pz-money div{background:var(--panel-2);border-radius:10px;padding:8px 10px}.pz-money small{display:block;font-size:11.5px;color:var(--ink-3);font-weight:600}.pz-money b{font-size:16px}.pz-money .due b{color:#c2571a}' +
+        '.pz-note{width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid var(--line-2);border-radius:12px;font:inherit;font-size:14px;background:var(--panel);color:var(--ink);resize:vertical;min-height:76px;margin-top:12px}.pz-save{margin-top:8px;border:0;border-radius:10px;background:var(--green);color:#fff;font:inherit;font-weight:700;padding:8px 14px;cursor:pointer}.pz-msg{font-size:13px;color:var(--ink-3);margin-left:8px}' +
+        '.pz-cg{border-top:1px solid var(--line);padding:9px 0}.pz-cg:first-of-type{border-top:0;padding-top:0}.pz-cg summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;font-weight:700;font-size:14px}.pz-cg summary::-webkit-details-marker{display:none}.pz-cg summary em{font-style:normal;font-size:12px;font-weight:600;color:var(--ink-3);margin-left:auto}.pz-cg summary .due{font-size:11px;font-weight:700;color:#fff;background:#c2571a;border-radius:6px;padding:1px 6px}' +
+        '.pz-pb{height:5px;border-radius:9px;background:var(--line);overflow:hidden;width:70px;flex:none}.pz-pb i{display:block;height:100%;background:var(--green);border-radius:9px}' +
+        '.pz-ci{display:flex;gap:10px;align-items:flex-start;margin:8px 0 0 2px;font-size:14px;cursor:pointer;font-weight:400}.pz-ci input{width:18px;height:18px;margin:1px 0 0;accent-color:var(--green);flex:none}.pz-ci.on span{color:var(--ink-3);text-decoration:line-through;text-decoration-color:var(--line-2)}.pz-ci small{display:block;font-size:11.5px;color:var(--ink-3);text-decoration:none}' +
+        '.pz-inv{margin-top:14px}.pz-lost{margin-left:auto;border:1px solid var(--line-2);background:var(--panel);color:#c0392b;border-radius:9px;font:inherit;font-size:12.5px;font-weight:600;padding:5px 10px;cursor:pointer}' +
+        '.pz-tags span{white-space:nowrap}@media(max-width:600px){.pz-row{flex-wrap:wrap;gap:6px 12px;padding:12px}.pz-m{flex:1 1 calc(100% - 72px)}.pz-m p{white-space:normal}.pz-ring{display:none}.pz-r{flex-direction:row;align-items:center;gap:10px;width:100%;padding-left:70px}.pz-hd h2{font-size:20px}.pz-x{padding:12px}.pz-k{padding:12px}}' +
+        '.pz-empty{background:var(--panel);border:1px dashed var(--line-2);border-radius:16px;padding:34px 16px;text-align:center;color:var(--ink-3)}';
+      document.head.appendChild(st);
+    }
     function drawParty() {
+      if (!/^(mark|tate)\b/i.test(String((ME && ME.name) || ''))) return drawParty0();
+      var el = $('tabParty'), j = PT.data;
+      if (!j || !j.ok) { el.innerHTML = '<h2 class="sec">Birthday parties</h2><p class="msg err">' + esc((j && j.error) || 'Could not load.') + '</p>'; return; }
+      pzCss();
+      var ALL = j.parties || [], closed = /^(Lost|Completed|Closed)$/i, stages = j.stages || [], q = String(PT.q || '').trim().toLowerCase();
+      var openP = ALL.filter(function (p) { return !closed.test(p.stage); });
+      var wk = openP.filter(function (p) { return p.days != null && p.days >= 0 && p.days <= 7; }).length, mo = openP.filter(function (p) { return p.days != null && p.days >= 0 && p.days <= 30; }).length;
+      var held = ALL.filter(function (p) { return /^Held/.test(p.stage) || /^New enquiry|^Contacted/.test(p.stage); }).length, att = ALL.filter(function (p) { return pzAttn(p, j); }).length;
+      var flt = PT.st === 'Upcoming' || PT.st === 'Open' ? function (p) { return !closed.test(p.stage) && !(p.days != null && p.days < -1); } : PT.st === 'All' ? function () { return true; } : PT.st === 'Week' ? function (p) { return !closed.test(p.stage) && p.days != null && p.days >= 0 && p.days <= 7; } : PT.st === 'Month' ? function (p) { return !closed.test(p.stage) && p.days != null && p.days >= 0 && p.days <= 30; } : PT.st === 'Pending' ? function (p) { return /^Held|^New enquiry|^Contacted/.test(p.stage); } : PT.st === 'Attn' ? function (p) { return pzAttn(p, j); } : function (p) { return p.stage === PT.st; };
+      var P = ALL.filter(flt).filter(function (p) { return !q || [p.child, p.parent, p.mobile, p.email, p.school].join(' ').toLowerCase().indexOf(q) > -1; });
+      var past = PT.st === 'All' || closed.test(PT.st);
+      P.sort(function (a, b) { var x = a.date || '9999', y = b.date || '9999'; return past ? (x < y ? 1 : -1) : (x < y ? -1 : 1); });
+      var cnt = function (st) { return ALL.filter(function (p) { return p.stage === st; }).length; };
+      var tile = function (k, n, l, warn) { return '<button type="button" class="pz-tile' + (warn && n ? ' warn' : '') + '" data-pst="' + k + '" aria-pressed="' + (PT.st === k) + '"><b>' + n + '</b><span>' + l + '</span></button>'; };
+      var h = '<div class="pz-hd"><h2 class="sec">Birthday parties</h2><a href="' + HUB_URL + '#parties" target="_blank" rel="noopener" title="Placing or moving a party into a time slot is still done in the hub">Place a party in the hub &#8599;</a></div>' +
+        '<div class="pz-tiles">' + tile('Week', wk, 'This week') + tile('Month', mo, 'Next 30 days') + tile('Pending', held, 'Enquiries and holds') + tile('Attn', att, 'Need attention', 1) + '</div>' +
+        '<div class="pz-bar"><label class="pz-q"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="pzQ" placeholder="Search a child, parent or mobile" value="' + esc(PT.q || '') + '"></label></div>' +
+        '<div class="pz-st">' + [['Upcoming', 'Upcoming', openP.length, '']].concat(stages.map(function (s) { return [s, s, cnt(s), pzCol(s)]; })).concat([['All', 'All', ALL.length, '']]).map(function (x) {
+          var on = PT.st === x[0] || (x[0] === 'Upcoming' && PT.st === 'Open'); return '<button type="button" data-pst="' + esc(x[0]) + '" aria-pressed="' + on + '">' + (x[3] ? '<i style="background:' + x[3] + '"></i>' : '') + esc(x[1]) + ' <em>' + x[2] + '</em></button>'; }).join('') + '</div>';
+      if (!P.length) h += '<div class="pz-empty">' + (q ? 'No party matches \u201c' + esc(PT.q) + '\u201d.' : 'No parties here.') + '</div>';
+      var lastMo = null;
+      P.forEach(function (p) {
+        var mk = p.date ? p.date.slice(0, 7) : 'none';
+        if (mk !== lastMo) { lastMo = mk; h += '<div class="pz-mo">' + (p.date ? esc(new Date(p.date + 'T12:00:00').toLocaleDateString('en-AU', { month: 'long', year: 'numeric' })) : 'No date yet') + '</div>'; }
+        h += pzCard(p, j);
+      });
+      el.innerHTML = h;
+      var qi = $('pzQ'); qi.oninput = function () { PT.q = qi.value; var pos = qi.selectionStart; drawParty(); var n = $('pzQ'); n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) {} };
+      Array.prototype.forEach.call(el.querySelectorAll('[data-pst]'), function (b) { b.onclick = function () { PT.st = PT.st === b.dataset.pst && b.classList.contains('pz-tile') ? 'Upcoming' : b.dataset.pst; drawParty(); }; });
+      Array.prototype.forEach.call(el.querySelectorAll('.pz-c'), function (c) {
+        var id = c.dataset.id, p = ALL.filter(function (x) { return x.id === id; })[0], m = c.querySelector('.pz-msg');
+        var save = function (body, after) { if (m) m.textContent = 'Saving\u2026'; hubAct(Object.assign({ kind: 'partyupdate', id: id }, body)).then(function (r) { if (r && r.ok) { after(); if (m) m.textContent = 'Saved.'; } else { if (m) m.textContent = (r && r.error) || 'Not saved.'; else alert((r && r.error) || 'Not saved.'); } }); };
+        c.querySelector('.pz-row').onclick = function () { PT.open = PT.open === id ? '' : id; drawParty(); if (PT.open) { var n = document.querySelector('.pz-c[data-id="' + id + '"]'); if (n && n.getBoundingClientRect().top < 60) n.scrollIntoView({ block: 'start', behavior: 'smooth' }); } };
+        Array.prototype.forEach.call(c.querySelectorAll('[data-ps]'), function (b) { b.onclick = function () { if (b.dataset.ps === p.stage) return; if (!confirm('Move ' + (p.child || 'this party') + '\u2019s party to ' + b.dataset.ps + '?')) return; save({ stage: b.dataset.ps }, function () { p.stage = b.dataset.ps; drawParty(); }); }; });
+        Array.prototype.forEach.call(c.querySelectorAll('[data-pc]'), function (b) { b.onchange = function () { var k = b.dataset.pc; save({ check: k, on: b.checked }, function () { p.checks = p.checks || {}; if (b.checked) p.checks[k] = ME.name; else delete p.checks[k]; var keep = {}; Array.prototype.forEach.call(c.querySelectorAll('details'), function (d) { keep[d.dataset.g] = d.open; }); PT.keep = keep; drawParty(); PT.keep = null; }); }; });
+        var ns = c.querySelector('.pz-save'); if (ns) ns.onclick = function () { var v = c.querySelector('.pz-note').value; save({ f: { Notes: v } }, function () { p.notes = v; }); };
+        var pi = c.querySelector('.pinv'); if (pi) ptInv(pi, p);
+      });
+    }
+    function pzChecks(p, j) { var n = 0, d = 0; (j.checks || []).forEach(function (g) { g.items.forEach(function (it, i) { n++; if (p.checks && p.checks[g.k + i]) d++; }); }); return { n: n, d: d }; }
+    // which checklist group is due now for this party (by days to go)
+    function pzDue(p) { var x = p.days; if (x == null) return 'booking'; if (x <= 0) return 'day'; if (x <= 2) return 'h48'; if (x <= 7) return 'd7'; if (x <= 14) return 'd14'; if (x <= 21) return 'd21'; return 'booking'; }
+    function pzAttn(p, j) {
+      if (/^(Lost|Completed|Closed)$/i.test(p.stage)) return false;
+      if (p.holdExpired) return true;
+      if (p.days != null && p.days >= 0 && p.days <= 7) { var g = (j.checks || []).filter(function (x) { return x.k === 'd7'; })[0]; if (g && g.items.some(function (it, i) { return !(p.checks && p.checks['d7' + i]); })) return true; }
+      if (p.days != null && p.days < 0 && p.days >= -14 && !/^(Follow-up)$/.test(p.stage)) return true;
+      return false;
+    }
+    function pzCard(p, j) {
+      var on = PT.open === p.id, c = pzCol(p.stage), ck = pzChecks(p, j), pct = ck.n ? Math.round(ck.d * 100 / ck.n) : 0, dt = p.date ? new Date(p.date + 'T12:00:00') : null;
+      var when = p.days == null ? '' : p.days === 0 ? 'Today' : p.days === 1 ? 'Tomorrow' : p.days > 0 ? 'in ' + p.days + ' days' : p.days === -1 ? 'Yesterday' : -p.days + ' days ago';
+      var tags = [p.time, p.school ? 'AMA ' + p.school : '', p.kids ? p.kids + ' kids' : ''].filter(Boolean).map(function (t) { return '<span>' + esc(t) + '</span>'; }).join('') +
+        (p.upgrades || []).map(function (u) { return '<span>' + esc(u) + '</span>'; }).join('') + (p.holdExpired ? '<span class="hot">Hold expired</span>' : p.holdUntil ? '<span>Held until ' + esc(p.holdUntil) + '</span>' : '');
+      var h = '<div class="pz-c' + (on ? ' on' : '') + '" data-id="' + esc(p.id) + '"><button type="button" class="pz-row" aria-expanded="' + on + '">' +
+        '<span class="pz-d' + (p.days === 0 ? ' today' : '') + (dt ? '' : ' none') + '">' + (dt ? '<small>' + dt.toLocaleDateString('en-AU', { weekday: 'short' }) + '</small><b>' + dt.getDate() + '</b><small>' + dt.toLocaleDateString('en-AU', { month: 'short' }) + '</small>' : '<b>TBC</b>') + '</span>' +
+        '<span class="pz-m"><b>' + esc(p.child || 'Birthday party') + '</b>' + (p.turning ? ' <span class="age">turning ' + esc(p.turning) + '</span>' : '') + '<p>' + esc([p.parent, p.mobile].filter(Boolean).join(' \u00b7 ')) + '</p><span class="pz-tags">' + tags + '</span></span>' +
+        '<span class="pz-r"><span class="pz-pill" style="--c:' + c + '"><i></i>' + esc(p.stage) + '</span>' + (when ? '<span class="pz-when' + (p.days != null && p.days >= 0 && p.days <= 7 ? ' soon' : '') + '">' + when + '</span>' : '') + '</span>' +
+        '<span class="pz-ring" style="--p:' + pct + '" title="Checklist ' + ck.d + ' of ' + ck.n + '"><span>' + pct + '%</span></span></button>';
+      if (on) h += pzOpen(p, j);
+      return h + '</div>';
+    }
+    function pzOpen(p, j) {
+      var st = (j.stages || []).filter(function (s) { return s !== 'Lost'; }), ci = st.indexOf(p.stage), due = pzDue(p), money = function (v) { var n = Number(String(v == null ? '' : v).replace(/[^\d.\-]/g, '')); return String(v || '') === '' ? '\u2013' : isNaN(n) ? esc(v) : '$' + n.toLocaleString('en-AU', { maximumFractionDigits: 2 }); };
+      var h = '<div class="pz-x"><div class="pz-steps">' + st.map(function (s, i) { return '<button type="button" data-ps="' + esc(s) + '" class="' + (p.stage === 'Lost' ? '' : i < ci ? 'done' : i === ci ? 'cur' : '') + '" title="Move to ' + esc(s) + '"><i></i>' + esc(s) + '</button>'; }).join('') + '</div>' +
+        (p.stage === 'Lost' ? '<p class="tsum" style="margin:-6px 0 12px;color:#c0392b;font-weight:600">This party is marked Lost. Tap a stage to bring it back.</p>' : '') +
+        '<div class="pz-g"><div class="pz-k"><h3>Details' + (p.stage !== 'Lost' ? '<button type="button" class="pz-lost" data-ps="Lost">Mark as lost</button>' : '') + '</h3><dl class="pz-dl">' +
+        '<dt>Parent</dt><dd>' + esc(p.parent || '\u2013') + '</dd>' +
+        '<dt>Mobile</dt><dd>' + (p.mobile ? '<a href="tel:' + esc(p.mobile) + '">' + esc(p.mobile) + '</a>' : '\u2013') + '</dd>' +
+        (p.email ? '<dt>Email</dt><dd><a href="mailto:' + esc(p.email) + '">' + esc(p.email) + '</a></dd>' : '') +
+        '<dt>When</dt><dd>' + esc([p.label, p.time].filter(Boolean).join(', ') || 'Not placed yet') + '</dd>' +
+        '<dt>School</dt><dd>' + esc(p.school ? 'AMA ' + p.school : '\u2013') + '</dd>' +
+        '<dt>Guests</dt><dd>' + esc(p.kids ? p.kids + ' kids' : '\u2013') + '</dd>' +
+        ((p.upgrades || []).length ? '<dt>Upgrades</dt><dd>' + esc(p.upgrades.join(', ')) + '</dd>' : '') +
+        '<dt>Host</dt><dd>' + esc([p.host, p.assistants].filter(Boolean).join(', ') || 'Not assigned') + '</dd>' +
+        (p.holdUntil || p.holdExpired ? '<dt>Hold</dt><dd' + (p.holdExpired ? ' style="color:#c0392b;font-weight:600"' : '') + '>' + esc(p.holdExpired ? 'Expired' : 'Until ' + p.holdUntil) + '</dd>' : '') +
+        (p.source ? '<dt>Source</dt><dd>' + esc(p.source) + (p.created ? ', ' + esc(p.created) : '') + '</dd>' : '') +
+        (p.opp ? '<dt>GHL</dt><dd><a href="' + esc(p.opp) + '" target="_blank" rel="noopener">Opportunities &#8599;</a></dd>' : '') + '</dl>' +
+        '<div class="pz-money"><div><small>Total</small><b>' + money(p.total) + '</b></div><div><small>Deposit</small><b>' + money(p.deposit) + '</b></div><div class="' + (Number(String(p.balance || 0).replace(/[^\d.\-]/g, '')) > 0 ? 'due' : '') + '"><small>Balance</small><b>' + money(p.balance) + '</b></div></div>' +
+        '<textarea class="pz-note" placeholder="Notes for this party">' + esc(p.notes || '') + '</textarea><button type="button" class="pz-save">Save notes</button><span class="pz-msg"></span></div>' +
+        '<div class="pz-k"><h3>Checklist <span style="text-transform:none;letter-spacing:0;font-weight:600">' + pzChecks(p, j).d + ' of ' + pzChecks(p, j).n + ' done</span></h3>' +
+        (j.checks || []).map(function (g) {
+          var n = g.items.length, d = g.items.filter(function (it, i) { return p.checks && p.checks[g.k + i]; }).length, keep = PT.keep && PT.keep[g.k] != null ? PT.keep[g.k] : g.k === due;
+          return '<details class="pz-cg" data-g="' + esc(g.k) + '"' + (keep ? ' open' : '') + '><summary>' + esc(g.t) + (g.k === due && d < n ? '<span class="due">Now</span>' : '') + '<em>' + d + '/' + n + '</em><span class="pz-pb"><i style="width:' + Math.round(d * 100 / n) + '%"></i></span></summary>' +
+            g.items.map(function (it, i) { var k = g.k + i, on = p.checks && p.checks[k]; /* same key as the hub */ return '<label class="pz-ci' + (on ? ' on' : '') + '"><input type="checkbox" data-pc="' + esc(k) + '"' + (on ? ' checked' : '') + '><span>' + esc(it) + (on ? '<small>' + esc(on) + '</small>' : '') + '</span></label>'; }).join('') + '</details>';
+        }).join('') + '</div></div>' +
+        (/^(mark|tate)\b/i.test(String((ME && ME.name) || '')) ? '<div class="pz-k pz-inv"><div class="pinv"></div></div>' : '') + '</div>';
+      return h;
+    }
+    function drawParty0() {
       var el = $('tabParty'), j = PT.data;
       if (!j || !j.ok) { el.innerHTML = '<h2 class="sec">Birthday parties</h2><p class="msg err">' + esc((j && j.error) || 'Could not load.') + '</p>'; return; }
       var done = /^(Lost|Done|Completed|Cancelled)/i, P = (j.parties || []).filter(function (p) { return PT.st === 'All' || (PT.st === 'Open' ? !done.test(p.stage) : p.stage === PT.st); });
