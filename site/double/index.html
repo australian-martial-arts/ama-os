@@ -289,7 +289,11 @@
   function wdKick(why) { if (!LM.on || !LM.want || !AU.paused || AU.ended) return; lmStop(why); WD.tries++;
     if (!AU.getAttribute('src')) { lmSet(true); return; }
     AU.play().then(() => { WD.tries = 0; }).catch(() => { $('muMsg').textContent = 'The music stopped. Tap play to start it again.'; }); }
-  AU.addEventListener('pause', () => { if (LM.want && !AU.ended) setTimeout(() => wdKick('paused by the tablet'), 1200); });
+  // 20 Dec 2026 (Tate: "there are parts where it will stop for a second mid song and then continue on"): the tablet pauses the music
+  // every 2 minutes (something on it takes the sound for a moment). Start again at once, then check again shortly after, instead of after 1.2 s.
+  AU.addEventListener('pause', () => { if (!LM.want || AU.ended) return; lmStop('paused by the tablet');
+    const again = () => { if (LM.on && LM.want && AU.paused && !AU.ended && AU.getAttribute('src')) AU.play().catch(() => {}); };
+    setTimeout(again, 0); setTimeout(again, 250); setTimeout(() => wdKick('still paused'), 1200); });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(() => wdKick('screen came back'), 800); else if (LM.want) lmStop('screen off or page hidden'); });
   setInterval(() => { if (!LM.on || !LM.want) { WD.same = 0; return; }
     if (AU.paused) { if (WD.tries < 20) wdKick('found stopped'); return; }
@@ -350,7 +354,7 @@
       if (r.ok) { LV.next = 0; await lvRead(); return; } } catch (e) {} } }
   /* 19 Dec 2026 (Tate: "free kiosk still isn't showing up"): the tablet kept the old page. Every 10 minutes the page checks for a newer version of
      itself and reloads: at once if no music is playing, otherwise when the song ends. AMA OS can also send Reload (Check-in tablets > Tablets). */
-  const DBL_VER = '20261219g';
+  const DBL_VER = '20261220a';
   function dbReload(now) { if (now || !LM.on || AU.paused) { location.reload(); return; } DBV.wait = true; }
   const DBV = { wait: false };
   AU.addEventListener('ended', () => { if (DBV.wait) location.reload(); });
