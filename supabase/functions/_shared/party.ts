@@ -8,7 +8,6 @@
 // The family booking page (site/party/book/) and the staff availability link (site/party/staff/) are AMA OS's (amaos-party).
 import { AU } from "./au.ts";
 import { sql } from "./amaos.ts";
-import { staffLevels } from "./deputy.ts";
 import { notify } from "./push.ts";
 import { key as secretKey } from "./keys.ts";
 
@@ -124,11 +123,16 @@ function sessions(fromYmd: string, days: number) {
     for (const school of Object.keys(PARTY.days)) { const c = PARTY.days[school][dow]; if (c) out.push({ date: ymd, school, period: c.period, cfg: c }); } }
   return out;
 }
-export async function staffList(tab: Tab, people: { id: number; name: string }[]) {
-  const lv = await staffLevels(tab), out: { id: number; name: string; host: boolean; schools: string[] }[] = [];
-  people.forEach((p) => { const l = lv[String(p.id)]; if (!l) return; const schools = (l.schools || []).filter((x) => PARTY.days[x]);
-    if (!schools.length || !l.roles.some((r) => /Instructor/.test(r))) return; out.push({ id: p.id, name: p.name, host: l.roles.some((r) => PARTY.hostRoles.includes(r)), schools }); });
-  return out;
+/** 19 Dec 2026 (Tate: "only approved people"; "birthday parties don't go through Deputy or Matside"): the party staff are AMA OS's own
+ * list (setting party_staff), by AMA OS name. Hosts can run a party; assistants help. Every party school unless a person has schools set. */
+type Mate = { id: number; name: string; role: string; schools?: string[] };
+async function team(): Promise<Mate[]> {
+  try { const j = JSON.parse(s((await sql`select value from ama_os.settings where key = 'party_staff'`)[0]?.value) || "{}");
+    return ((j.people || []) as Mate[]).filter((x) => Number(x.id) > 0 && s(x.name).trim()).map((x) => ({ id: Number(x.id), name: s(x.name).trim(), role: x.role === "host" ? "host" : "assistant", schools: x.schools })); }
+  catch { return []; }
+}
+export async function staffList(_tab?: Tab, _people?: unknown) {
+  return (await team()).map((x) => ({ id: x.id, name: x.name, host: x.role === "host", schools: (x.schools || []).filter((y) => PARTY.days[y]).length ? (x.schools || []).filter((y) => PARTY.days[y]) : Object.keys(PARTY.days) }));
 }
 async function availMap(_tab?: Tab) {
   const m: Record<string, Record<string, boolean>> = {}, saved: Record<string, number> = {};
@@ -160,7 +164,7 @@ function score(ps: Row[]) {
 }
 
 export async function partyHub(who: { name: string }, tab: Tab, people: { id: number; name: string }[]) {
-  const ps = await rows(tab), staff = await staffList(tab, people), av = await availMap(tab), sl = await slots(ps, tab, staff, av.m, { all: true });
+  const ps = await rows(tab), staff = await staffList(), av = await availMap(tab), sl = await slots(ps, tab, staff, av.m, { all: true });
   const sup = (await sql`select * from ama_os.party_suppliers order by active desc, type, name`).map((r) => ({ row: Number(r.id), type: s(r.type), name: s(r.name), contact: s(r.contact), phone: s(r.phone), email: s(r.email), link: s(r.link), orderBy: r.order_by ?? "", notes: s(r.notes), active: !!r.active }));
   const today = new Date(ymdOf(new Date()) + "T12:00:00Z").getTime();
   const parties = ps.map((p) => {
@@ -174,8 +178,9 @@ export async function partyHub(who: { name: string }, tab: Tab, people: { id: nu
       host: p.Host, assistants: p.Assistants, checks: ck, notes: p.Notes, source: p.Source, extras: ex, opp: p["Opportunity ID"] ? "https://app.gohighlevel.com/v2/location/" + LOC + "/opportunities/list" : "",
       days: d ? Math.round((new Date(d + "T12:00:00Z").getTime() - today) / 864e5) : null };
   }).reverse();
-  const st = await settings();
-  return { ok: true, parties, slots: sl, stages: PARTY.stages, checks: CHECKS, pkg: PARTY.pkg, upgrades: PARTY.upgrades, deposit: PARTY.deposit, suppliers: sup,
+  const st = await settings(), mates = await team();
+  const names = (await sql`select name from ama_os.staff where active order by name`).map((r) => s(r.name)).filter(Boolean);
+  return { ok: true, team: mates, staffNames: [...new Set(names)], parties, slots: sl, stages: PARTY.stages, checks: CHECKS, pkg: PARTY.pkg, upgrades: PARTY.upgrades, deposit: PARTY.deposit, suppliers: sup,
     staff: staff.map((x) => ({ id: x.id, name: x.name, host: x.host, schools: x.schools, saved: av.saved[String(x.id)] ? fmt(new Date(av.saved[String(x.id)]).toISOString(), { day: "numeric", month: "short" }) : "" })),
     payLink: st.payLink, auto: st.auto, familyTextsOn: PARTY.familyTextsOn, staffTextsOn: PARTY.staffTextsOn, canManage: MANAGE.includes(s(who.name).toLowerCase().split(" ")[0]), score: score(ps), native: true, days: PARTY.days, address: ADDRESS };
 }
@@ -248,6 +253,14 @@ export async function partySettings(who: { name: string }, b: Row) {
   if (b.payLink !== undefined) { const l = s(b.payLink).trim(); if (l && !/^https:\/\//.test(l)) return { ok: false, error: "The payment link must start with https://" };
     await sql`insert into ama_os.settings (key, value, set_by, set_at) values ('party_paylink', ${l}, ${who.name}, now()) on conflict (key) do update set value = excluded.value, set_by = excluded.set_by, set_at = now()`;
     if (HUB_COPY) await sql`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values ('(setting)', 'party_paylink', '', 'prop', ${sql.json({ v: l } as never)}, ${who.name})`.catch(() => {}); }
+  if (Array.isArray(b.team)) { // who does parties: hosts (can run one) and assistants
+    const old = await team(), seen = new Set<string>(); let next = Math.max(0, ...old.map((x) => x.id)) + 1;
+    const people = (b.team as Row[]).map((x) => ({ name: s(x.name).replace(/[<>\u0000-\u001f]/g, " ").trim().slice(0, 60), role: x.role === "host" ? "host" : "assistant", id: Number(x.id) || 0 }))
+      .filter((x) => x.name && !seen.has(x.name.toLowerCase()) && seen.add(x.name.toLowerCase()))
+      .map((x) => ({ ...x, id: old.some((o) => o.id === x.id) ? x.id : (old.find((o) => o.name.toLowerCase() === x.name.toLowerCase())?.id ?? next++) })).slice(0, 40);
+    if (!people.some((x) => x.role === "host")) return { ok: false, error: "Add at least one host." };
+    await sql`insert into ama_os.settings (key, value, set_by, set_at) values ('party_staff', ${JSON.stringify({ people })}, ${who.name}, now()) on conflict (key) do update set value = excluded.value, set_by = excluded.set_by, set_at = now()`;
+    await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${who.name}, '', 'staff', 'party staff', ${sql.json({ people } as never)})`.catch(() => {}); }
   if (b.auto !== undefined) { // 19 Dec 2026: hold expiry and stage moves by date (the hub had these off for Mark: PARTYOFF); Mark's call
     if (s(who.name).toLowerCase().split(" ")[0] !== "mark" && s(who.name).toLowerCase().split(" ")[0] !== "tate") return { ok: false, error: "Only Mark can switch party automations on or off." };
     await sql`insert into ama_os.settings (key, value, set_by, set_at) values ('party_auto', ${b.auto ? "on" : "off"}, ${who.name}, now()) on conflict (key) do update set value = excluded.value, set_by = excluded.set_by, set_at = now()`;
@@ -319,8 +332,8 @@ export async function partyAdd(who: { name: string }, b: Row) {
 }
 
 async function staffPeople() {
-  const { meta: deputyMeta } = await import("./deputy.ts"), { tab } = await import("./wave1.ts");
-  return { tab, staff: await staffList(tab, (await deputyMeta()).people) };
+  const { tab } = await import("./wave1.ts");
+  return { tab, staff: await staffList() };
 }
 
 /** Public: the slots a family can book (hub partyPublic_). */

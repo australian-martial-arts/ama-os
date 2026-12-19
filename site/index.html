@@ -4699,7 +4699,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
         '.pz-panel{margin:0 0 14px}.pz-fg{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px 10px}.pz-fl{display:flex;flex-direction:column;gap:4px;font-size:12.5px;font-weight:600;color:var(--ink-3)}.pz-fl input,.pz-fl select,.pz-mf select{font:inherit;font-size:14px;font-weight:400;color:var(--ink);padding:8px 10px;border:1px solid var(--line-2);border-radius:10px;background:var(--panel)}' +
         '.pz-ef,.pz-mf{margin:0 0 12px;padding:0 0 12px;border-bottom:1px solid var(--line)}.pz-supr{padding:10px 0;border-top:1px solid var(--line)}' +
         '.pz-sl{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px}.pz-slc{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--panel);font-size:13.5px}.pz-slc.ok{border-color:var(--green);box-shadow:inset 3px 0 0 var(--green)}.pz-slc span{color:var(--ink-3)}.pz-slf{margin-top:5px;cursor:pointer;font-weight:600}.pz-slf em{font-style:normal;font-weight:500;color:var(--ink-3);font-size:12px}.pz-sls{margin-top:6px;font-size:12px;color:var(--ink-3)}' +
-        '.pz-sr{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--line);font-size:14px}.pz-sr span{color:var(--ink-3);font-size:13px}.pz-sr em{margin-left:auto;font-style:normal;font-size:12.5px;color:var(--ink-3)}' +
+        '.pz-sr{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--line);font-size:14px}.pz-sr span{color:var(--ink-3);font-size:13px}.pz-sr em{margin-left:auto;font-style:normal;font-size:12.5px;color:var(--ink-3)}.pz-sr select{font:inherit;font-size:13.5px;padding:6px 8px;border:1px solid var(--line-2);border-radius:8px;background:var(--panel);color:var(--ink)}' +
         '.pz-tb{border-collapse:collapse;width:100%;font-size:14px}.pz-tb th,.pz-tb td{text-align:right;padding:7px 10px;border-top:1px solid var(--line)}.pz-tb th:first-child,.pz-tb td:first-child{text-align:left;color:var(--ink-3);font-weight:600}' +
         '.pz-empty{background:var(--panel);border:1px dashed var(--line-2);border-radius:16px;padding:34px 16px;text-align:center;color:var(--ink-3)}';
       document.head.appendChild(st);
@@ -4734,7 +4734,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
         h += pzCard(p, j);
       });
       el.innerHTML = h;
-      Array.prototype.forEach.call(el.querySelectorAll('[data-pv]'), function (b) { b.onclick = function () { PT.view = PT.view === b.dataset.pv ? '' : b.dataset.pv; drawParty(); }; });
+      Array.prototype.forEach.call(el.querySelectorAll('[data-pv]'), function (b) { b.onclick = function () { PT.view = PT.view === b.dataset.pv ? '' : b.dataset.pv; PT.tm = null; drawParty(); }; });
       if (PT.view && $('pzPanel')) pzPanel($('pzPanel'), j);
       var qi = $('pzQ'); qi.oninput = function () { PT.q = qi.value; var pos = qi.selectionStart; drawParty(); var n = $('pzQ'); n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) {} };
       Array.prototype.forEach.call(el.querySelectorAll('[data-pst]'), function (b) { b.onclick = function () { PT.st = PT.st === b.dataset.pst && b.classList.contains('pz-tile') ? 'Upcoming' : b.dataset.pst; drawParty(); }; });
@@ -4833,9 +4833,22 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
           '<tr><td>Revenue</td>' + cell('revenue', PZM) + '</tr><tr><td>Average party</td>' + cell('avg', PZM) + '</tr><tr><td>Children</td>' + cell('kids') + '</tr></table>';
       } else if (v === 'set') {
         var boss = /^(mark|tate)\b/i.test(String((ME && ME.name) || ''));
+        PT.tm = PT.tm || (j.team || []).map(function (x) { return { id: x.id, name: x.name, role: x.role }; });
+        var tm = PT.tm, rsel = function (x, i) { return '<select data-tmr="' + i + '">' + [['host', 'Host (can run a party)'], ['assistant', 'Assistant only']].map(function (o) { return '<option value="' + o[0] + '"' + (x.role === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>'; };
+        var others = (j.staffNames || []).filter(function (n) { return !tm.some(function (x) { return x.name.toLowerCase() === n.toLowerCase(); }); });
         el.innerHTML = '<h3>Settings<button type="button" class="pz-lost" data-pvx style="color:var(--ink-2)">Close</button></h3>' +
+          '<div class="pz-mo" style="margin:4px 2px 6px">Party staff</div><p class="tsum" style="margin:0 0 6px">Only these people do parties (kept in AMA OS, not Deputy or Matside). A time is offered to families once 2 of them are free and one is a host.</p>' +
+          tm.map(function (x, i) { return '<div class="pz-sr"><b style="flex:1">' + esc(x.name) + '</b>' + rsel(x, i) + '<button type="button" class="pz-lost" data-tmx="' + i + '" style="margin-left:0">Remove</button></div>'; }).join('') +
+          '<div class="pz-sr"><select id="pzTmAdd" style="flex:1"><option value="">Add someone\u2026</option>' + others.map(function (n) { return '<option>' + esc(n) + '</option>'; }).join('') + '</select></div>' +
+          '<button type="button" class="pz-save" id="pzTmGo">Save party staff</button>' +
+          '<div class="pz-mo" style="margin:16px 2px 8px">Payments</div>' +
           '<label class="pz-fl">Deposit payment link (shown to families after they hold a time)<input id="pzPay" type="url" placeholder="https://" value="' + esc(j.payLink || '') + '"></label><button type="button" class="pz-save" id="pzPayGo">Save link</button>' +
           '<div class="pz-mo" style="margin:16px 2px 8px">Automations</div><label class="pz-ci"><input type="checkbox" id="pzAuto"' + (j.auto ? ' checked' : '') + (boss ? '' : ' disabled') + '><span>Free a 24-hour hold when it runs out without a deposit, and move booked parties through the stages by date<small>Mark\u2019s call. No texts or emails are sent either way: family and staff party texts stay off.</small></span></label>' + msg;
+        Array.prototype.forEach.call(el.querySelectorAll('[data-tmr]'), function (i) { i.onchange = function () { tm[+i.dataset.tmr].role = i.value; }; });
+        Array.prototype.forEach.call(el.querySelectorAll('[data-tmx]'), function (b) { b.onclick = function () { tm.splice(+b.dataset.tmx, 1); pzPanel(el, j); }; });
+        $('pzTmAdd').onchange = function () { if (this.value) { tm.push({ id: 0, name: this.value, role: 'assistant' }); pzPanel(el, j); } };
+        $('pzTmGo').onclick = function () { if (!tm.some(function (x) { return x.role === 'host'; })) { say('Add at least one host.'); return; } say('Saving\u2026');
+          hubAct({ kind: 'partysettings', team: tm }).then(function (r) { if (r && r.ok) { PT.tm = null; say('Saved.'); pzReload(); } else say((r && r.error) || 'Not saved.'); }); };
         $('pzPayGo').onclick = function () { say('Saving\u2026'); hubAct({ kind: 'partysettings', payLink: $('pzPay').value.trim() }).then(function (r) { say(r && r.ok ? 'Saved.' : (r && r.error) || 'Not saved.'); if (r && r.ok) j.payLink = $('pzPay').value.trim(); }); };
         var au = $('pzAuto'); au.onchange = function () { if (!confirm((au.checked ? 'Switch on' : 'Switch off') + ' party automations?')) { au.checked = !au.checked; return; } say('Saving\u2026');
           hubAct({ kind: 'partysettings', auto: au.checked }).then(function (r) { say(r && r.ok ? 'Saved.' : (r && r.error) || 'Not saved.'); if (r && r.ok) j.auto = au.checked; else au.checked = !au.checked; }); };
