@@ -145,8 +145,9 @@
       it('box', 'all', IC.stack, 'All mail') +
       (Object.keys(S.labels).some(function (k) { return (C.tags || {})[k]; }) ? '<div class="gm-nh">Labels</div>' + Object.keys(S.labels).filter(function (k) { return (C.tags || {})[k]; }).map(function (k) {
         return it('tag', k, '<i style="color:' + (TAGC[k] || '#777') + ';display:contents">' + IC.lab + '</i>', esc(S.labels[k]), C.tags[k]); }).join('') : '') +
+      (efcOn() ? '<div class="gm-nh">EFC</div>' + it('tag', 'efc', '<i style="color:' + EFCC + ';display:contents">' + IC.lab + '</i>', 'EFC', E.unread || '', 'Each school\u2019s EFC Messages. They also show in Families and Whole inbox with an EFC tag. The number is how many are unread in EFC.', true) : '') +
       '<div class="gm-nh">More</div><button type="button" class="gm-nv" id="emTpls">' + IC.doc + '<span>Templates and automatic emails</span></button>' +
-      (/^(mark|tate)\b/i.test(String((S.st && S.st.staff) || '')) ? '<button type="button" class="gm-nv" id="emEfc">' + IC.inbox + '<span>EFC inbox</span></button>' : '') + '</aside>';
+      '</aside>';
   }
   function shell(inner) { var c = !!(S.st && S.st.connected);
     S.el.innerHTML = CSS + '<div class="gm' + (c ? '' : ' solo') + '">' + (c ? nav() : '') + '<div class="gm-main">' +
@@ -154,13 +155,12 @@
         : '<h2 class="sec">Email <span class="tsum" style="font-weight:400">info@australianmartialarts.com.au</span></h2>') +
       '<div class="gm-pan">' + inner + '</div></div></div>';
     if (c) wireNav(); }
-  function leave() { S.open = null; S.th = null; if (S.compose && S.compose.threadId) S.compose = null; S.sel = {}; S.cur = -1; }
+  function leave() { E.open = null; S.open = null; S.th = null; if (S.compose && S.compose.threadId) S.compose = null; S.sel = {}; S.cur = -1; }
   function wireNav() {
     Array.prototype.forEach.call(S.el.querySelectorAll('.gm-nav [data-box]'), function (b) { b.onclick = function () { leave(); S.box = b.dataset.box; S.tag = ''; S.q = ''; list(); }; });
     Array.prototype.forEach.call(S.el.querySelectorAll('.gm-nav [data-tag]'), function (b) { b.onclick = function () { leave(); S.tag = b.dataset.tag; S.q = ''; list(); }; });
     var q = S.el.querySelector('#emQ'); if (q) q.onkeydown = function (e) { if (e.key === 'Enter') { leave(); S.q = q.value.trim(); S.tag = ''; if (!S.q) S.tag = 'families'; list(); } };
     var qx = S.el.querySelector('#emQx'); if (qx) qx.onclick = function (e) { e.preventDefault(); leave(); S.q = ''; S.tag = 'families'; list(); };
-    var ef = S.el.querySelector('#emEfc'); if (ef) ef.onclick = function () { if (typeof window.AMAOS_GO === 'function') window.AMAOS_GO('efcmail'); else location.hash = '#/efcmail'; }; // 19 Dec 2026 (Tate): each school's EFC inbox
     var tp = S.el.querySelector('#emTpls'); if (tp) tp.onclick = function () { if (typeof window.AMAOS_GO === 'function') window.AMAOS_GO('emtpl'); else location.hash = '#/emtpl'; };
     var nw = S.el.querySelector('#emNew'); if (nw) nw.onclick = function () { if (S.compose && !S.compose.threadId) { S.compose.min = false; } else S.compose = { to: '', subject: '', body: sig() }; if (S.open && S.th) drawThread(); else drawList(); var t = S.el.querySelector('#emTo'); if (t) t.focus(); };
   }
@@ -188,6 +188,8 @@
   function lcGet(k) { if (LC[k]) return LC[k]; try { var v = JSON.parse(sessionStorage.getItem(lcKey(k)) || 'null'); if (v) LC[k] = v; return v; } catch (e) { return null; } }
   function lcPut(k, v) { LC[k] = v; try { sessionStorage.setItem(lcKey(k), JSON.stringify(v)); } catch (e) {} }
   function list(more, quiet) {
+    if (S.tag === 'efc') { if (more) return; S.items = []; S.next = ''; S.busy = false; drawList(); counts(); efcLoad(true); return; }
+    efcLoad();
     var ck = (S.tag || '') + '|' + S.box + '|' + (S.q || ''), cached = !more && !quiet ? lcGet(ck) : null;
     if (!more || quiet) { S.items = cached ? cached.items.slice() : []; S.next = cached ? cached.next : ''; }
     S.busy = !cached; if (!quiet) drawList(); counts();
@@ -211,6 +213,8 @@
   function pv() { return true; } // 15 Dec 2026 (Mark): unread and reply-needed counts, preview on Mark's and Tate's logins first
   var NOWAIT = { spam: 1, supplier: 1, system: 1 };
   function drawList() {
+    E.open = null; if (/^efc:/.test(S.open || '')) S.open = null;
+    var R = rows();
     var C = S.counts || { tags: {}, waiting: 0, mine: 0 }, nsel = Object.keys(S.sel).length, all = S.items.length && nsel >= S.items.length;
     var h = '<div class="gm-bar"><label class="gm-ib" title="Select all"><input type="checkbox" id="emAll"' + (all ? ' checked' : '') + '></label>' +
       (nsel ? [['done', 'Done (sorted)', IC.check], ['archive', 'Archive', IC.arch], ['read', 'Mark as read', IC.open], ['unread', 'Mark as unread', IC.mail]].map(function (b) { return '<button type="button" class="gm-ib" data-bulk="' + b[0] + '" title="' + b[1] + '">' + b[2] + '</button>'; }).join('') +
@@ -221,7 +225,10 @@
     if (S.tagError && !S.tag) h += '<div class="gm-note err">The AI couldn\'t sort these emails just now (' + esc(S.tagError) + '). Labels will appear on the next try.</div>';
     if (S.tag === 'waiting') h += '<div class="gm-note">Emails in the inbox where the last message is theirs' + (pv() ? ', read or not' : '') + ', oldest first' + (C.oldestHours ? ' (the oldest has waited ' + C.oldestHours + ' working hours)' : '') + '. Press Done when it\'s sorted.</div>';
     if (S.q) h += '<div class="gm-note">Results for <b>' + esc(S.q) + '</b></div>';
-    h += '<div class="gm-list">' + (S.items.length ? S.items.map(function (x, i) { var m = x.meta || {}, nm = S.box === 'sent' && !S.tag ? 'To: ' + who(x.to) : (m.fam || who(x.from)), open = m.status !== 'done' && (S.box !== 'sent' || S.tag);
+    if (S.tag === 'efc') h += '<div class="gm-note">Messages in EFC for each school. Replies go from that school\u2019s EFC email (or its text number) and show in EFC. Reading here doesn\u2019t mark them read in EFC.<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">' +
+      [''].concat(EFCS).map(function (k) { return '<button type="button" class="gm-lb" data-efs="' + k + '" style="cursor:pointer;border:0;' + (E.school === k ? 'background:' + EFCC + ';color:#fff' : '') + '">' + (k || 'All schools') + '</button>'; }).join('') + '</div></div>';
+    if (efcOn() && E.errs.length && (S.tag === 'efc' || R.length !== S.items.length)) h += '<div class="gm-note err">EFC: ' + E.errs.map(function (e) { return esc(e.school) + ': ' + esc(e.error); }).join(' \u00b7 ') + '</div>';
+    h += '<div class="gm-list">' + (R.length ? R.map(function (x) { if (x.efc) return efcRowHtml(x); var i = S.items.indexOf(x); var m = x.meta || {}, nm = S.box === 'sent' && !S.tag ? 'To: ' + who(x.to) : (m.fam || who(x.from)), open = m.status !== 'done' && (S.box !== 'sent' || S.tag);
       var lbl = (m.replying ? '<span class="gm-lb rp">' + esc(first(m.replying)) + ' is replying</span>' : '') + pill(m.tag) + (m.handler ? '<span class="gm-lb" title="Handling it">' + esc(first(m.handler)) + '</span>' : '') +
         (m.status === 'done' ? '<span class="gm-lb dn">Done</span>' : '') + (pv() && m.waiting && open && !NOWAIT[m.tag] ? '<span class="gm-lb need" title="The last message is theirs: still needs our reply">Reply needed</span>' : '') + (m.draft ? '<span class="gm-lb draft" title="A reply was started but not sent">' + IC.file + (m.draft === 'you' ? 'Your draft' : esc(first(m.draft)) + '\u2019s draft') + ', not sent</span>' : '') + (m.answered && open ? '<span class="gm-lb dn" title="We answered this family outside this email conversation">Answered by ' + esc(m.answered === 'GHL email' ? 'email in GHL' : m.answered === 'email' ? 'another email' : m.answered) + '</span>' : '') + (m.label ? '<span class="gm-lb">' + esc(m.label) + '</span>' : '');
       return '<div class="gm-r' + (x.unread ? ' u' : '') + (S.sel[x.id] ? ' sel' : '') + (i === S.cur ? ' cur' : '') + '" data-th="' + esc(x.id) + '" data-i="' + i + '">' +
@@ -232,7 +239,7 @@
         '<div class="d">' + when(x.at) + '</div>' +
         '<div class="hv"><button type="button" class="gm-ib" data-hv="archive" title="Archive">' + IC.arch + '</button><button type="button" class="gm-ib" data-hv="done" title="Done (sorted)">' + IC.check + '</button>' +
         '<button type="button" class="gm-ib" data-hv="' + (x.unread ? 'read' : 'unread') + '" title="' + (x.unread ? 'Mark as read' : 'Mark as unread') + '">' + (x.unread ? IC.open : IC.mail) + '</button></div></div>'; }).join('')
-      : '<div class="gm-empty">' + (S.busy ? 'Loading…' : S.tag === 'waiting' ? 'Nothing waiting. Every family has a reply.' : S.q ? 'No messages matched your search.' : 'Nothing here.') + '</div>') + '</div>' +
+      : '<div class="gm-empty">' + (S.busy || (S.tag === 'efc' && E.busy) ? 'Loading…' : S.tag === 'waiting' ? 'Nothing waiting. Every family has a reply.' : S.q ? 'No messages matched your search.' : 'Nothing here.') + '</div>') + '</div>' +
       (S.next ? '<div class="gm-keys" style="text-align:center"><button type="button" class="gm-pill" id="emMore2">' + (S.busy ? 'Loading…' : 'Show older') + '</button></div>' : '') +
       '<div class="gm-keys">Keys: <kbd>J</kbd>/<kbd>K</kbd> next/previous · <kbd>Enter</kbd> open · <kbd>R</kbd> reply · <kbd>E</kbd> archive · <kbd>D</kbd> done · <kbd>X</kbd> select · <kbd>U</kbd> back to the list · <kbd>/</kbd> search</div>';
     if (S.compose) h += composeBox();
@@ -246,6 +253,8 @@
     var al = S.el.querySelector('#emAll'); if (al) al.onchange = function () { if (al.checked) S.items.forEach(function (x) { S.sel[x.id] = 1; }); else S.sel = {}; drawList(); };
     Array.prototype.forEach.call(S.el.querySelectorAll('[data-th]'), function (r) { r.onclick = function (e) { if (e.target.closest('[data-star]') || e.target.closest('.gm-ck') || e.target.closest('[data-hv]')) return; var dr = /^draft:(\d+)$/.exec(r.dataset.th); if (dr) openDraft(+dr[1]); else openThread(r.dataset.th); };
       var t = 0; r.onmouseenter = function () { t = setTimeout(function () { prefetch(r.dataset.th); }, 150); }; r.onmouseleave = function () { clearTimeout(t); }; });
+    Array.prototype.forEach.call(S.el.querySelectorAll('[data-efc]'), function (r) { r.onclick = function () { efcOpen(r.dataset.efc); }; });
+    Array.prototype.forEach.call(S.el.querySelectorAll('[data-efs]'), function (b) { b.onclick = function () { E.school = b.dataset.efs; try { localStorage.setItem('amaosEfcmSch', E.school); } catch (e) {} E.items = []; drawList(); efcLoad(true); }; });
     Array.prototype.forEach.call(S.el.querySelectorAll('[data-sel]'), function (c) { c.onchange = function () { if (c.checked) S.sel[c.dataset.sel] = 1; else delete S.sel[c.dataset.sel]; drawList(); }; });
     Array.prototype.forEach.call(S.el.querySelectorAll('[data-bulk]'), function (b) { b.onclick = function () { bulk(b.dataset.bulk, Object.keys(S.sel)); }; });
     Array.prototype.forEach.call(S.el.querySelectorAll('[data-hv]'), function (b) { b.onclick = function (e) { e.stopPropagation(); var id = b.closest('[data-th]').dataset.th; if (/^draft:/.test(id)) return; bulk(b.dataset.hv, [id]); }; });
@@ -616,11 +625,105 @@
         if (r && r.ok) { var t = c.threadId; S.compose = null; S.files = []; presence(false); if (t) openThread(t); else { S.box = 'sent'; S.tag = ''; list(); } } else { b.disabled = false; m.innerHTML = '<span style="color:#b3261e">' + esc((r && r.error) || 'Not sent.') + '</span>'; } }, function () { bar.remove(); b.disabled = false; m.innerHTML = '<span style="color:#b3261e">Not sent: no connection. Try again.</span>'; }); } };
   }
 
+  /* 19 Dec 2026 (Tate: "make it look exactly the same as Gmail, integrate it, with a tag"): each school's EFC Messages in this screen, drawn as
+     Gmail rows and conversations with an EFC tag and the school. They sit in Families and Whole inbox by time, and under their own EFC label.
+     Replies go from the school's EFC email (or its text number) through act efcmail (_shared/efcmail.ts), with the same 10 seconds to undo.
+     Reading here doesn't mark anything read in EFC. Mark's and Tate's logins first (preview). */
+  var EAPI = function (b) { return window.AMAOS_API({ act: 'efcmail' }, b); };
+  var EFCC = '#0b6e4f', EFCS = ['Marrickville', 'Concord', 'Sydenham', 'Auburn', 'Sylvania'], CHL = { email: 'Email', sms: 'Text', phoneCall: 'Call', faceToFace: 'Meeting', print: 'Letter' };
+  var E = { items: [], sch: '', at: 0, sumAt: 0, busy: false, unread: 0, errs: [], school: (function () { try { return localStorage.getItem('amaosEfcmSch') || ''; } catch (e) { return ''; } })(), open: null, th: null, draft: null, msg: '', exp: {} };
+  function efcOn() { return /^(mark|tate)\b/i.test(String((S.st && S.st.staff) || '')); }
+  function efcRow(c) { return { efc: true, id: 'efc:' + c.school + '|' + c.id, school: c.school, cid: c.id, channel: c.channel, name: c.name, address: c.address, memberId: c.memberId, subject: c.subject, snippet: c.preview, at: Date.parse(c.at) || 0, unread: c.unread > 0, n: c.n }; }
+  function rows() {
+    if (S.tag === 'efc') return E.items;
+    if (!efcOn() || S.q || (S.tag !== 'families' && S.tag !== 'inbox') || !E.items.length || E.sch) return S.items;
+    var g = S.items, oldest = S.next && g.length ? g.reduce(function (a, x) { return Math.min(a, x.at || a); }, Infinity) : 0;
+    return g.concat(E.items.filter(function (x) { return x.at >= oldest; })).sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
+  }
+  function efcLoad(force) {
+    if (!efcOn()) return;
+    if (force || Date.now() - E.sumAt > 60000) { E.sumAt = Date.now(); EAPI({ op: 'summary' }).then(function (r) { if (!r || !r.ok) return; E.unread = 0; (r.schools || []).forEach(function (x) { E.unread += x.unread || 0; }); if (!S.open && S.el && S.st && S.st.connected) drawList(); }).catch(function () {}); }
+    var sch = S.tag === 'efc' ? E.school : ''; if (E.busy || (!force && sch === E.sch && Date.now() - E.at < 60000)) return; E.busy = true;
+    EAPI({ op: 'list', school: sch }).then(function (r) { E.busy = false; E.at = Date.now();
+      if (!r || !r.ok) E.errs = [{ school: 'EFC', error: (r && r.error) || 'Couldn\u2019t load.' }]; else { E.items = (r.items || []).map(efcRow); E.errs = r.errors || []; E.sch = sch; }
+      if (!S.open && S.el) drawList(); }, function () { E.busy = false; E.errs = [{ school: 'AMA OS', error: 'Couldn\u2019t reach AMA OS.' }]; if (!S.open && S.el) drawList(); });
+  }
+  function efcRowHtml(x) {
+    return '<div class="gm-r' + (x.unread ? ' u' : '') + '" data-efc="' + esc(x.id) + '"><span class="gm-ck"></span><span class="gm-st"></span>' +
+      '<div class="f">' + esc(x.name || x.address || 'Unknown') + (x.n > 1 ? '<span class="n">' + x.n + '</span>' : '') + '</div>' +
+      '<div class="s"><span class="em-tag" style="--c:' + EFCC + '">EFC</span><span class="gm-lb">' + esc(x.school) + '</span>' + (x.channel !== 'email' ? '<span class="gm-lb">' + esc(CHL[x.channel] || x.channel) + '</span>' : '') +
+      '<b>' + esc(x.subject || (x.channel === 'sms' ? 'Text messages' : '(no subject)')) + '</b><span class="sn"> - ' + esc(x.snippet) + '</span></div><div class="d">' + when(x.at) + '</div></div>';
+  }
+  function efcItem(id) { return E.items.filter(function (x) { return x.id === id; })[0] || null; }
+  function efcOpen(id) { var x = efcItem(id); if (!x) return; E.open = id; S.open = id; E.th = null; E.draft = null; E.msg = ''; E.exp = {}; drawEfc();
+    EAPI({ op: 'thread', school: x.school, id: x.cid }).then(function (r) { if (E.open !== id) return; E.th = r || { ok: false }; x.unread = false; drawEfc(); },
+      function () { if (E.open === id) { E.th = { ok: false, error: 'Couldn\u2019t reach AMA OS.' }; drawEfc(); } }); }
+  function efcBack() { E.open = null; S.open = null; E.th = null; E.draft = null; drawList(); }
+  function efcOut(m) { return m.dir !== 'inbound' && m.dir !== 'received' && m.status !== 'received'; }
+  function efcReply() { var x = efcItem(E.open), ms = (E.th && E.th.messages) || [], last = ms.filter(function (m) { return m.subject; }).slice(-1)[0];
+    E.draft = { subject: last && last.subject ? (/^re:/i.test(last.subject) ? last.subject : 'Re: ' + last.subject) : (x && x.subject ? 'Re: ' + x.subject : ''), body: '' }; E.msg = ''; drawEfc();
+    var c = S.el.querySelector('#efCmp'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); var t = S.el.querySelector('#efBody'); if (t) t.focus(); }
+  function drawEfc() {
+    var x = efcItem(E.open) || {}, t = E.th, sms = x.channel === 'sms', can = x.channel === 'email' || sms;
+    var h = '<style>.ef-body{display:block;width:100%;box-sizing:border-box;min-height:160px;border:0;outline:0;resize:vertical;background:none;font:inherit;color:var(--g-ink);padding:12px 16px;line-height:1.5}</style>' +
+      '<div class="gm-bar"><button type="button" class="gm-ib" id="efBack" title="Back to the list (U)">' + IC.back + '</button><span class="gm-sp"></span><span class="gm-pg">Reading here doesn\u2019t mark it read in EFC</span></div>' +
+      '<div class="gm-th"><div class="gm-subj">' + esc(x.subject || (sms ? 'Text messages' : '(no subject)')) + '<span class="em-tag" style="--c:' + EFCC + '">EFC</span><span class="gm-lb">' + esc(x.school || '') + '</span>' + (x.channel && x.channel !== 'email' ? '<span class="gm-lb">' + esc(CHL[x.channel] || x.channel) + '</span>' : '') + '</div><div class="em-grid"><div>';
+    if (!t) h += '<p class="note" style="padding:0 24px 0 72px">Opening\u2026</p>';
+    else if (!t.ok) h += '<p class="msg err" style="margin:0 24px 0 72px">' + esc(t.error || 'Couldn\u2019t open it.') + '</p>';
+    else {
+      var ms = t.messages, last = ms.length - 1;
+      h += ms.map(function (m, i) { var out = efcOut(m), nm = out ? (m.from.name || 'AMA ' + x.school) : (m.from.name || x.name || m.from.address || 'Unknown'), ad = m.from.address || (out ? '' : x.address), at = Date.parse(m.at) || 0, html = m.channel === 'email' || /<[a-z][\s\S]*>/i.test(m.body);
+        var plain = html ? String(m.body).replace(/<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim() : m.body;
+        if (i < last && !E.exp[i]) return '<div class="gm-m gm-mc" data-efx="' + i + '" title="Open this message">' + avatar(nm) + '<div class="gm-mcl"><b>' + esc(nm) + '</b><span>' + esc(plain.slice(0, 160)) + '</span></div><div class="tm">' + esc(at ? when(at) : '') + '</div></div>';
+        return '<div class="gm-m">' + avatar(nm) + '<div style="min-width:0"><div class="gm-mh"><div class="w"><b>' + esc(nm) + '</b>' + (ad ? ' <span class="a">&lt;' + esc(ad) + '&gt;</span>' : '') + '<div class="t">to ' + esc(m.to.name || m.to.address || (out ? x.name : 'AMA ' + x.school)) + (m.status === 'pending' ? ' \u00b7 sending' : '') + '</div></div><div class="tm">' + (at ? longWhen(at) : '') + '</div>' +
+          (can ? '<button type="button" class="gm-ib" data-efrep="1" title="Reply" style="width:36px;height:36px;margin-top:-6px">' + IC.reply + '</button>' : '') + '</div>' +
+          (html ? '<iframe sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" data-ei="' + i + '" title="Message"></iframe>' : '<div class="gm-mb">' + esc(m.body) + '</div>') +
+          (m.files.length ? '<div class="gm-att">' + m.files.map(function (f) { return f.url ? '<a href="' + esc(f.url) + '" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:6px;text-decoration:none;color:inherit">' + IC.clip + '<span>' + esc(f.name || 'Attachment') + '</span></a>' : '<span>' + IC.clip + esc(f.name) + '</span>'; }).join('') + '</div>' : '') + '</div></div>'; }).join('');
+      if (!can) h += '<div class="gm-note" style="margin:16px 24px 0 72px">This is a logged ' + esc((CHL[x.channel] || x.channel || 'note').toLowerCase()) + ' in EFC, so there\u2019s nothing to reply to.</div>';
+      else if (E.draft) h += '<div class="em-cmp inl" id="efCmp"><div class="gm-ch"><span>Reply from ' + esc(x.school) + '\u2019s EFC' + (sms ? ' (text)' : '') + '</span><button type="button" class="gm-ib" id="efCancel" title="Close">' + IC.x + '</button></div>' +
+        '<div class="gm-cf"><label>To</label><input value="' + esc((x.name ? x.name + ' ' : '') + '<' + (x.address || '') + '>') + '" disabled></div>' +
+        (sms ? '' : '<div class="gm-cf"><input id="efSub" placeholder="Subject" value="' + esc(E.draft.subject) + '"></div>') +
+        '<textarea id="efBody" class="ef-body" placeholder="' + (sms ? 'Your text (no emoji, 640 characters at most)' : 'Your reply') + '">' + esc(E.draft.body) + '</textarea>' +
+        '<div class="gm-cb"><button type="button" class="gm-send" id="efSend">Send</button><span class="gm-sp"></span>' + (sms ? '<span class="gm-pg" id="efLen"></span>' : '') +
+        '<span class="gm-cmsg" id="efMsg">' + (E.msg ? esc(E.msg) : 'Sends from ' + esc(x.school) + '\u2019s EFC ' + (sms ? 'text number' : 'email') + ' and shows in EFC.') + '</span></div></div>';
+      else h += '<div class="gm-rbtns"><button type="button" class="gm-pill" id="efReply">' + IC.reply + 'Reply</button>' + (E.msg ? '<span class="gm-cmsg" style="align-self:center">' + esc(E.msg) + '</span>' : '') + '</div>';
+    }
+    h += '</div><div class="em-side"><div class="em-card"><div class="sx-h">' + IC.user + '<span>From EFC</span></div><div class="sx-st">' + avatar(x.name || x.address) + '<div><b>' + esc(x.name || 'Unknown') + '</b><small>' + esc(x.address || '') + '</small></div></div>' +
+      '<div class="sx-sub">School</div><div class="sx-sum">' + esc(x.school || '') + '</div><div class="sx-sub">Channel</div><div class="sx-sum">' + esc(CHL[x.channel] || x.channel || '') + '</div>' +
+      '<div class="sx-none" style="margin-top:10px">Mark it read in EFC when it\u2019s sorted: EFC doesn\u2019t let AMA OS do that.</div></div></div></div></div>';
+    shell(h);
+    S.el.querySelector('#efBack').onclick = efcBack;
+    if (t && t.ok) Array.prototype.forEach.call(S.el.querySelectorAll('iframe[data-ei]'), function (f) { var m = t.messages[+f.dataset.ei]; f.setAttribute('scrolling', 'no');
+      f.srcdoc = '<base target="_blank"><style>html,body{overflow:hidden}body{font-family:system-ui,sans-serif;font-size:14px;line-height:1.5;margin:0;color:#222;word-break:break-word}img{max-width:100%;height:auto}</style>' + m.body;
+      f.onload = function () { var fit = function () { try { f.style.height = (f.contentDocument.body.scrollHeight + 16) + 'px'; } catch (e) { f.style.height = '500px'; } }; fit();
+        try { if (window.ResizeObserver) new ResizeObserver(fit).observe(f.contentDocument.body); } catch (e) {} }; });
+    Array.prototype.forEach.call(S.el.querySelectorAll('[data-efx]'), function (r) { r.onclick = function () { E.exp[r.dataset.efx] = true; drawEfc(); }; });
+    Array.prototype.forEach.call(S.el.querySelectorAll('[data-efrep]'), function (b) { b.onclick = efcReply; });
+    var rp = S.el.querySelector('#efReply'); if (rp) rp.onclick = efcReply;
+    var cn = S.el.querySelector('#efCancel'); if (cn) cn.onclick = function () { E.draft = null; drawEfc(); };
+    var sb = S.el.querySelector('#efSub'), bd = S.el.querySelector('#efBody'), keep = function () { if (!E.draft) return; if (sb) E.draft.subject = sb.value; if (bd) E.draft.body = bd.value; var l = S.el.querySelector('#efLen'); if (l && bd) l.textContent = bd.value.length + ' characters'; };
+    if (sb) sb.oninput = keep; if (bd) { bd.oninput = keep; keep(); }
+    var go = S.el.querySelector('#efSend'); if (go) go.onclick = function () { keep(); var d = E.draft, m = S.el.querySelector('#efMsg'), id = E.open, body = String(d.body || '').trim();
+      var bad = function (s) { m.innerHTML = '<span style="color:#b3261e">' + esc(s) + '</span>'; };
+      if (!body) return bad('Write your reply first.'); if (!sms && !String(d.subject || '').trim()) return bad('Add a subject.');
+      if (sms && body.length > 640) return bad('That\u2019s too long for a text (640 characters at most).');
+      go.disabled = true; var left = 10, bar = document.createElement('div'); bar.className = 'em-undo'; bar.innerHTML = '<span>Sending to ' + esc(x.name || x.address) + ' from ' + esc(x.school) + '\u2019s EFC in <b>10</b>\u2026</span><button type="button">Undo</button>'; document.body.appendChild(bar);
+      var tick = setInterval(function () { left--; var b = bar.querySelector('b'); if (b) b.textContent = left; if (left <= 0) { clearInterval(tick); send(); } }, 1000);
+      bar.querySelector('button').onclick = function () { clearInterval(tick); bar.remove(); go.disabled = false; m.textContent = 'Not sent. Change anything you like, then press Send again.'; };
+      function send() { bar.querySelector('span').textContent = 'Sending\u2026'; var ub = bar.querySelector('button'); if (ub) ub.remove();
+        EAPI({ op: 'send', school: x.school, channel: sms ? 'sms' : 'email', to: x.address, name: x.name, memberId: x.memberId, conversationId: x.cid, subject: d.subject || '', body: body }).then(function (r) { bar.remove();
+          if (!r || !r.ok) { if (E.open === id) { go.disabled = false; bad((r && r.error) || 'It didn\u2019t send.'); } return; }
+          if (E.open === id) { E.draft = null; E.msg = 'Sent. EFC sends it within a minute.'; efcOpen(id); E.msg = 'Sent. EFC sends it within a minute.'; } },
+          function () { bar.remove(); if (E.open === id) { go.disabled = false; bad('Couldn\u2019t reach AMA OS. Check EFC before sending again.'); } }); }
+    };
+  }
+
   /* Keyboard shortcuts for the desk (only on the Email screen, never while typing). */
   document.addEventListener('keydown', function (e) {
     var t = document.getElementById('tabEmail'); if (!t || t.hidden || !S.el || e.metaKey || e.ctrlKey || e.altKey) return;
     var tg = e.target, typing = tg && (/^(INPUT|TEXTAREA|SELECT)$/.test(tg.tagName) || tg.isContentEditable); if (typing) { if (e.key === 'Escape') tg.blur(); return; }
     var k = e.key.toLowerCase(), it = S.items[S.cur];
+    if (E.open) { if (k === 'u' || k === 'escape') { e.preventDefault(); efcBack(); } else if (k === 'r' && E.th && E.th.ok && !E.draft) { e.preventDefault(); efcReply(); } return; }
     if (k === '/') { e.preventDefault(); if (S.open) back(); setTimeout(function () { var q = S.el.querySelector('#emQ'); if (q) q.focus(); }, 0); return; }
     if (k === 'j' || k === 'k') { e.preventDefault(); if (!S.items.length) return; S.cur = Math.max(0, Math.min(S.items.length - 1, S.cur + (k === 'j' ? 1 : -1)));
       if (S.open) openThread(S.items[S.cur].id); else { drawList(); var r = S.el.querySelector('.gm-r.cur'); if (r) { r.scrollIntoView({ block: 'nearest' }); prefetch(S.items[S.cur].id); } } return; }

@@ -125,14 +125,14 @@ Deno.serve(async (req) => {
       const rows = await sql`select ymd::text as ymd, school, class_name, class_start, max(class_end) as class_end, round(sum(seconds) / 60.0, 1)::float as minutes, count(*)::int as plays, count(distinct title)::int as songs, min(started_at) as first, max(started_at + seconds * interval '1 second') as last
         from ama_os.music_plays where ymd >= (now() at time zone 'Australia/Sydney')::date - ${days}::int group by 1, 2, 3, 4 order by 1 desc, 2, 4`;
       const top = await sql`select title, artist, count(*)::int as plays, round(sum(seconds) / 60.0)::int as minutes from ama_os.music_plays where ymd >= (now() at time zone 'Australia/Sydney')::date - ${days}::int group by 1, 2 order by 3 desc limit 10`;
-      // 19 Dec 2026 (Tate: "show zero classes"): every Little Dragons class that day at a school whose tablet logged music, as 0 when none was
+      // 19 Dec 2026 (Tate: "show zero classes", "include mini dragons"): every Little Dragons and Mini Dragons class that day at a school whose tablet logged music, as 0 when none was
       // played. From EFC's timetable for the day (kept: past days for good, today for 5 minutes); today only classes that have started.
       try {
-        const E = await import("../_shared/efc.ts"), isLd = (n: unknown) => /little dragons?/i.test(String(n ?? "")) && !/grading/i.test(String(n ?? ""));
+        const E = await import("../_shared/efc.ts"), isLd = (n: unknown) => /(little|mini) dragons?/i.test(String(n ?? "")) && !/grading/i.test(String(n ?? ""));
         const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(new Date());
         const nowHm = new Intl.DateTimeFormat("en-GB", { timeZone: "Australia/Sydney", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date());
         const pairs = [...new Set(rows.map((r) => r.ymd + "|" + r.school))];
-        await Promise.all(pairs.map(async (pk) => { const [ymd, school] = pk.split("|"), ck = "musday:" + school + ":" + ymd;
+        await Promise.all(pairs.map(async (pk) => { const [ymd, school] = pk.split("|"), ck = "musday2:" + school + ":" + ymd;
           const hit = await sql`select data from ama_os.cache where key = ${ck} and (${ymd < today} or at > now() - interval '5 minutes')`;
           let cls = hit.length ? (hit[0].data as { c: { name: string; start: string; end: string }[] }).c : null;
           if (!cls) { const loc = await E.efcLoc(school), r = await E.efcGet(school, "/version/1/locations/" + loc + "/calendar/sessions?dateFrom=" + ymd + "&dateTo=" + ymd);
