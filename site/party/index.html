@@ -10,7 +10,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <!-- 19 Dec 2026 (Tate: "recreate it, I will tell you how to connect it and set it up later"): AMA's own Birthday Party Check In,
      remade from the Google Form of that name: parent's name, phone and email, each child's name (as many as they bring), and the
-     waiver with "I Agree". Built for a phone or the party tablet: after a family checks in it thanks them and clears itself for the next.
+     waiver, agreed to by signing (Tate: "make it so you gotta sign, not press to agree"). Built for a phone or the party tablet: after a family checks in it thanks them and clears itself for the next.
      NOT CONNECTED YET: nothing is saved or sent anywhere (SAVE below is the one place to connect it). ?party= shows a party name on top. -->
 <style>
 :root{--g:#00563A;--g2:#007C52;--g3:#003d29;--y:#FAEC1E;--ink:#10241b;--mut:#5a6b62;--line:#dfe8e2;--mint:#E4F1E8;--red:#b3261e}
@@ -35,6 +35,12 @@ input.t.bad{border-color:var(--red);box-shadow:0 0 0 3px rgba(179,38,30,.12)}
 .add{display:inline-flex;align-items:center;gap:8px;border:1.5px dashed #9cc2ad;background:var(--mint);color:var(--g);font:inherit;font-weight:700;font-size:15px;border-radius:12px;padding:11px 16px;cursor:pointer;margin-top:2px}
 .waiver{background:#f6f8f6;border:1px solid var(--line);border-radius:12px;padding:14px 16px;font-size:14.5px;color:#2b3b33;max-height:300px;overflow:auto}
 .waiver p{margin:0 0 10px}.waiver p:last-child{margin:0}
+.sigw{margin-top:14px}.sigh{display:flex;justify-content:space-between;align-items:baseline;margin:0 0 6px}.sigh b{font-size:14.5px}
+.sigh button{border:0;background:none;color:var(--g2);font:inherit;font-weight:700;font-size:14px;cursor:pointer;padding:4px 2px}
+.sigpad{position:relative;border:1.5px dashed #9cc2ad;border-radius:12px;background:#fff;height:170px;touch-action:none}.sigpad.bad{border-color:var(--red);border-style:solid}.sigpad.on{border-style:solid;border-color:var(--g2)}
+.sigpad canvas{position:absolute;inset:0;width:100%;height:100%;border-radius:12px;cursor:crosshair}
+.sigpad .ph{position:absolute;left:16px;right:16px;bottom:34px;border-bottom:1.5px solid #c9d6ce;pointer-events:none}.sigpad .ph span{position:absolute;left:0;bottom:-24px;font-size:12.5px;color:var(--mut)}
+.sigpad .hint{position:absolute;inset:0;display:grid;place-items:center;color:#9aaba2;font-size:15px;pointer-events:none}
 .agree{display:flex;gap:12px;align-items:center;margin-top:14px;padding:14px 16px;border:1.5px solid #c9d6ce;border-radius:12px;cursor:pointer;font-weight:700;font-size:16px;background:#fff;user-select:none}
 .agree input{width:24px;height:24px;accent-color:var(--g2);flex:none;margin:0}
 .agree.on{border-color:var(--g2);background:var(--mint)}.agree.bad{border-color:var(--red)}
@@ -60,16 +66,16 @@ input.t.bad{border-color:var(--red);box-shadow:0 0 0 3px rgba(179,38,30,.12)}
     'I confirm that my child is in good physical condition and able to participate safely in the activities provided during the birthday party.',
     'I agree to release and hold harmless Australian Martial Arts Academy, its instructors, staff, and representatives from any liability, claims, or damages that may arise from participation in this event.',
     'I also understand that photos or videos may be taken during the party and may be used by Australian Martial Arts Academy for social media or promotional purposes. I consent to this unless I notify the school otherwise.',
-    'By selecting \u201cI Agree\u201d below, I confirm that I have read and understood this waiver and release of liability, and I voluntarily agree to its terms.'
+    'By signing below, I confirm that I have read and understood this waiver and release of liability, and I voluntarily agree to its terms.'
   ];
   var party = (new URLSearchParams(location.search).get('party') || '').trim().slice(0, 80);
   if (party) document.getElementById('pty').textContent = party;
   var app = document.getElementById('app');
   var esc = function (v) { return String(v == null ? '' : v).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
   var S;
-  function fresh() { S = { parent: '', phone: '', email: '', kids: [''], agree: false, tried: false, busy: false }; }
+  function fresh() { S = { parent: '', phone: '', email: '', kids: [''], agree: false, sig: '', tried: false, busy: false }; }
 
-  /* The one place to connect it: gets { parent, phone, email, kids: [names], agreed: true, at, party, waiver } and resolves when it is saved. */
+  /* The one place to connect it: gets { parent, phone, email, kids: [names], agreed: true, signature (PNG data URL), at, party, waiver } and resolves when it is saved. */
   function SAVE(rec) { return new Promise(function (res) { setTimeout(function () { res({ ok: true }); }, 400); }); }
 
   function phoneOk(v) { var d = String(v).replace(/[^\d+]/g, '').replace(/^\+?61/, '0'); return /^0[2-478]\d{8}$/.test(d); }
@@ -79,7 +85,7 @@ input.t.bad{border-color:var(--red);box-shadow:0 0 0 3px rgba(179,38,30,.12)}
     if (!phoneOk(S.phone)) p.phone = 'Add a mobile or phone number, like 0412 345 678.';
     if (!emailOk(S.email)) p.email = 'Add an email address, like name@example.com.';
     S.kids.forEach(function (k, i) { if (!k.trim()) p['kid' + i] = 1; }); if (Object.keys(p).some(function (k) { return /^kid/.test(k); })) p.kids = S.kids.length > 1 ? 'Add each child\u2019s name (or take out the empty one).' : 'Add your child\u2019s name.';
-    if (!S.agree) p.agree = 'Tick \u201cI Agree\u201d to check in.';
+    if (!S.agree) p.agree = 'Please sign to agree to the waiver.';
     return p; }
 
   function draw() {
@@ -93,8 +99,10 @@ input.t.bad{border-color:var(--red);box-shadow:0 0 0 3px rgba(179,38,30,.12)}
         (i ? '<button type="button" class="rm" data-rm="' + i + '" aria-label="Take out child ' + (i + 1) + '">\u00d7</button>' : '') + '</div>'; }).join('') +
       '<p class="err' + (P.kids ? ' on' : '') + '" style="margin:-4px 0 10px">' + esc(P.kids || '') + '</p>' +
       (S.kids.length < 6 ? '<button type="button" class="add" id="add"><span style="font-size:20px;line-height:1">+</span> Add another child</button>' : '') + '</div>' +
-      '<div class="card"><h2>Waiver</h2><p class="sub" style="margin-bottom:12px">Please read, then tick I Agree.</p><div class="waiver">' + WAIVER.map(function (t) { return '<p>' + esc(t) + '</p>'; }).join('') + '</div>' +
-      '<label class="agree' + (S.agree ? ' on' : '') + (P.agree ? ' bad' : '') + '"><input type="checkbox" id="agree"' + (S.agree ? ' checked' : '') + '> I Agree</label><p class="err' + (P.agree ? ' on' : '') + '">' + esc(P.agree || '') + '</p></div>' +
+      '<div class="card"><h2>Waiver</h2><p class="sub" style="margin-bottom:12px">Please read, then sign below.</p><div class="waiver">' + WAIVER.map(function (t) { return '<p>' + esc(t) + '</p>'; }).join('') + '</div>' +
+      '<div class="sigw"><div class="sigh"><b>Parent\u2019s signature <i style="color:var(--red);font-style:normal">*</i></b><button type="button" id="sigClr">Clear</button></div>' +
+      '<div class="sigpad' + (S.agree ? ' on' : '') + (P.agree ? ' bad' : '') + '" id="sigpad"><div class="ph"><span>Sign with your finger' + (matchMedia('(pointer:fine)').matches ? ' or mouse' : '') + '</span></div>' + (S.agree ? '' : '<div class="hint">Sign here</div>') + '<canvas id="sig" aria-label="Signature box"></canvas></div>' +
+      '<p class="err' + (P.agree ? ' on' : '') + '">' + esc(P.agree || '') + '</p></div></div>' +
       '<button type="button" class="go" id="go"' + (S.busy ? ' disabled' : '') + '>' + (S.busy ? 'Checking in\u2026' : 'Check in') + '</button>' +
       '<p class="foot">Australian Martial Arts Academy \u00b7 your details are only used for this party.</p>';
     wire();
@@ -104,7 +112,7 @@ input.t.bad{border-color:var(--red);box-shadow:0 0 0 3px rgba(179,38,30,.12)}
     Array.prototype.forEach.call(app.querySelectorAll('[data-kid]'), function (el) { el.oninput = function () { S.kids[+el.dataset.kid] = el.value; if (S.tried) live(); }; });
     Array.prototype.forEach.call(app.querySelectorAll('[data-rm]'), function (b) { b.onclick = function () { S.kids.splice(+b.dataset.rm, 1); draw(); }; });
     var add = document.getElementById('add'); if (add) add.onclick = function () { S.kids.push(''); draw(); var ins = app.querySelectorAll('[data-kid]'); ins[ins.length - 1].focus(); };
-    var ag = document.getElementById('agree'); ag.onchange = function () { S.agree = ag.checked; ag.parentNode.classList.toggle('on', S.agree); if (S.tried) live(); };
+    sigPad();
     document.getElementById('go').onclick = submit;
   }
   /* once they've pressed Check in, the marks clear as each thing is fixed (without redrawing under their fingers) */
@@ -112,12 +120,25 @@ input.t.bad{border-color:var(--red);box-shadow:0 0 0 3px rgba(179,38,30,.12)}
     ['parent', 'phone', 'email'].forEach(function (k) { var el = document.getElementById('f_' + k); el.classList.toggle('bad', !!P[k]); var e = el.nextElementSibling; e.classList.toggle('on', !!P[k]); e.textContent = P[k] || ''; });
     Array.prototype.forEach.call(app.querySelectorAll('[data-kid]'), function (el) { el.classList.toggle('bad', !!P['kid' + el.dataset.kid]); });
     var ke = app.querySelector('.kid ~ .err'); if (ke) { ke.classList.toggle('on', !!P.kids); ke.textContent = P.kids || ''; }
-    var ag = app.querySelector('.agree'); ag.classList.toggle('bad', !!P.agree); var ae = ag.nextElementSibling; ae.classList.toggle('on', !!P.agree); ae.textContent = P.agree || ''; }
+    var ag = document.getElementById('sigpad'); ag.classList.toggle('bad', !!P.agree); var ae = ag.nextElementSibling; ae.classList.toggle('on', !!P.agree); ae.textContent = P.agree || ''; }
+  /* The signature: drawn with a finger, pen or mouse; kept as a picture (S.sig) so it survives the page redrawing. Signing is agreeing. */
+  function sigPad() {
+    var pad = document.getElementById('sigpad'), c = document.getElementById('sig'), x = c.getContext('2d'), dpr = Math.max(1, window.devicePixelRatio || 1), r = c.getBoundingClientRect();
+    c.width = Math.round(r.width * dpr); c.height = Math.round(r.height * dpr); x.scale(dpr, dpr);
+    x.lineCap = 'round'; x.lineJoin = 'round'; x.strokeStyle = '#10241b'; x.lineWidth = 2.6;
+    if (S.sig) { var im = new Image(); im.onload = function () { x.drawImage(im, 0, 0, r.width, r.height); }; im.src = S.sig; }
+    var down = false, last = null, ink = 0, at = function (e) { var b = c.getBoundingClientRect(); return { x: e.clientX - b.left, y: e.clientY - b.top }; };
+    c.onpointerdown = function (e) { e.preventDefault(); down = true; last = at(e); try { c.setPointerCapture(e.pointerId); } catch (er) {} x.beginPath(); x.arc(last.x, last.y, 1.3, 0, 7); x.fillStyle = '#10241b'; x.fill(); var h = pad.querySelector('.hint'); if (h) h.remove(); };
+    c.onpointermove = function (e) { if (!down) return; e.preventDefault(); var p = at(e); x.beginPath(); x.moveTo(last.x, last.y); x.lineTo(p.x, p.y); x.stroke(); ink += Math.abs(p.x - last.x) + Math.abs(p.y - last.y); last = p; };
+    c.onpointerup = c.onpointercancel = function () { if (!down) return; down = false;
+      if (ink + (S.sig ? 999 : 0) > 40) { S.sig = c.toDataURL('image/png'); S.agree = true; pad.classList.add('on'); pad.classList.remove('bad'); if (S.tried) live(); } };
+    document.getElementById('sigClr').onclick = function () { S.sig = ''; S.agree = false; ink = 0; x.clearRect(0, 0, c.width, c.height); pad.classList.remove('on'); if (!pad.querySelector('.hint')) { var h = document.createElement('div'); h.className = 'hint'; h.textContent = 'Sign here'; pad.insertBefore(h, c); } if (S.tried) live(); };
+  }
   function submit() {
     S.tried = true; var P = problems();
     if (Object.keys(P).length) { draw(); var f = app.querySelector('.bad'); if (f) { f.scrollIntoView({ behavior: 'smooth', block: 'center' }); if (f.focus && f.tagName === 'INPUT') f.focus({ preventScroll: true }); } return; }
     S.busy = true; draw();
-    var rec = { parent: S.parent.trim(), phone: S.phone.trim(), email: S.email.trim(), kids: S.kids.map(function (k) { return k.trim(); }), agreed: true, at: new Date().toISOString(), party: party, waiver: WAIVER.join('\n\n') };
+    var rec = { parent: S.parent.trim(), phone: S.phone.trim(), email: S.email.trim(), kids: S.kids.map(function (k) { return k.trim(); }), agreed: true, signature: S.sig, at: new Date().toISOString(), party: party, waiver: WAIVER.join('\n\n') };
     SAVE(rec).then(function (r) { if (!r || !r.ok) throw new Error((r && r.error) || 'Not saved'); thanks(rec); })
       .catch(function () { S.busy = false; draw(); alert('That didn\u2019t go through. Please try again, or tell one of our instructors.'); });
   }
