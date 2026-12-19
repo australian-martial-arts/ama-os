@@ -838,6 +838,12 @@ Deno.serve(async (req) => {
       if (er && er.hub) await askHubToCopy(me.name); // a request logged from an email goes to the hub's Requests received at once
       return json(er);
     }
+    if (b.act === "partyinv") { // 19 Dec 2026 (Tate): birthday party invitations, RSVPs, waivers and check-in (_shared/partyinv.ts). Preview: Mark and Tate first.
+      if (!HUB_PREVIEW.includes(me.first)) return json({ ok: false, error: "Party invitations are only on Mark's and Tate's logins for now." }, 403);
+      tag = "partyinv"; const PI = await import("../_shared/partyinv.ts");
+      try { return json(await PI.partyInv({ name: String(me.name) }, b as unknown as Record<string, unknown>)); }
+      catch (e) { console.log("partyinv " + String((e as Error).stack ?? e).slice(0, 300)); return json({ ok: false, error: "Something went wrong: " + String((e as Error).message ?? e).slice(0, 160) }); }
+    }
     if (b.act === "efcmail") { // 19 Dec 2026 (Tate): each school's EFC inbox (Messages) in AMA OS. Preview: Mark and Tate until Mark approves.
       if (!HUB_PREVIEW.includes(me.first)) return json({ ok: false, error: "The EFC inbox is only on Mark's and Tate's logins for now." }, 403);
       tag = "efcmail"; const EM = await import("../_shared/efcmail.ts");

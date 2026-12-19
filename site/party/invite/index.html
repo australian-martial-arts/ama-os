@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Birthday party invitation | Australian Martial Arts Academy</title>
+<link rel="icon" type="image/png" href="https://assets.cdn.filesafe.space/mJHWOMMUzCTf7U6UVESA/media/6abcae596c64b8e488a7587f.png">
+<link rel="apple-touch-icon" href="/icons/apple-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/party/party.css?v=20261219b">
+<!-- 19 Dec 2026 (Tate): a birthday party invitation the host shares with their guests (?t= is the party's invite token). The party's
+     details, then the RSVP: "Yes" asks for the parent, each child, allergies and the signed party waiver (so check-in on the day is a tap);
+     "No" just their name and phone. Talks to amaos-party only. -->
+<style>
+.inv{position:relative;overflow:hidden;border-radius:22px;background:linear-gradient(165deg,#00563A 0%,#003d29 100%);color:#fff;padding:30px 22px 24px;margin:0 0 16px;text-align:center;box-shadow:0 10px 30px rgba(0,61,41,.25)}
+.inv .dots{position:absolute;inset:0;pointer-events:none;background:
+ radial-gradient(circle at 8% 14%,#FAEC1E 0 5px,transparent 6px),radial-gradient(circle at 92% 10%,#ff8a65 0 4px,transparent 5px),radial-gradient(circle at 85% 32%,#FAEC1E 0 3px,transparent 4px),
+ radial-gradient(circle at 12% 46%,#80deea 0 4px,transparent 5px),radial-gradient(circle at 94% 62%,#ff8a65 0 5px,transparent 6px),radial-gradient(circle at 6% 80%,#FAEC1E 0 4px,transparent 5px),
+ radial-gradient(circle at 30% 6%,#80deea 0 3px,transparent 4px),radial-gradient(circle at 70% 92%,#FAEC1E 0 3px,transparent 4px)}
+.inv .k{position:relative;font-size:13px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#FAEC1E}
+.inv h1{position:relative;color:#fff;font-size:34px;line-height:1.1;margin:8px 0 6px;font-weight:800}
+.inv .age{position:relative;display:inline-grid;place-items:center;width:86px;height:86px;border-radius:50%;background:#FAEC1E;color:#003d29;font-weight:800;margin:6px 0 10px;box-shadow:0 6px 0 rgba(0,0,0,.15)}
+.inv .age{align-content:center;gap:0}.inv .age b{font-size:40px;line-height:1}.inv .age small{font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.08em}
+.inv .lead{position:relative;font-size:16px;color:#d9ecdf;margin:0 0 18px}
+.inv .rows{position:relative;background:rgba(255,255,255,.1);border-radius:16px;padding:6px 14px;text-align:left}
+.inv .row{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-top:1px solid rgba(255,255,255,.12)}.inv .row:first-child{border-top:0}
+.inv .row svg{flex:none;margin-top:2px}.inv .row b{display:block;font-size:15.5px}.inv .row span{font-size:13.5px;color:#cfe5d8}.inv .row a{color:#FAEC1E;font-weight:600;font-size:13.5px}
+.inv .msgx{position:relative;margin:16px 0 0;font-size:15px;color:#fff;font-style:italic}
+.rsvpq{text-align:center}.rsvpq h2{font-size:20px;margin:0 0 4px}.rsvpq .btns{display:grid;gap:10px;margin-top:14px}
+.past{background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px;text-align:center;color:var(--mut)}
+</style>
+</head>
+<body>
+<header><div class="in"><img src="https://www.australianmartialarts.com.au/wp-content/uploads/2019/12/logo1-273x300.png" alt="AMA"><div><b>Australian Martial Arts Academy</b><span>Birthday party invitation</span></div></div></header>
+<main id="app"><p class="msg">Opening your invitation…</p></main>
+<script src="/config.js"></script>
+<script src="/party/party.js?v=20261219b"></script>
+<script>
+(function () {
+  var P = window.AMA_PARTY, esc = P.esc, app = document.getElementById('app'), t = new URLSearchParams(location.search).get('t') || '', D = null;
+  var IC = { cal: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FAEC1E" stroke-width="2" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>',
+    clock: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FAEC1E" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>',
+    pin: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FAEC1E" stroke-width="2" stroke-linecap="round"><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg>',
+    tick: '<svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#007C52" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>' };
+  function card(p) {
+    var maps = p.address ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent('Australian Martial Arts Academy, ' + p.address) : '';
+    return '<div class="inv"><div class="dots"></div><div class="k">You\u2019re invited</div><h1>' + esc(p.child) + '\u2019s birthday party</h1>' +
+      (p.turning ? '<div class="age"><small>turning</small><b>' + esc(p.turning) + '</b></div>' : '') +
+      '<p class="lead">Come and celebrate with a martial arts party at AMA ' + esc(p.school) + '!</p><div class="rows">' +
+      (p.day ? '<div class="row">' + IC.cal + '<div><b>' + esc(p.day) + '</b></div></div>' : '') +
+      (p.time ? '<div class="row">' + IC.clock + '<div><b>' + esc(p.time) + '</b><span>Please arrive 10 minutes early</span></div></div>' : '') +
+      '<div class="row">' + IC.pin + '<div><b>AMA ' + esc(p.school) + '</b>' + (p.address ? '<span>' + esc(p.address) + '</span><br><a href="' + esc(maps) + '" target="_blank" rel="noopener">Open in Maps</a>' : '') + '</div></div></div>' +
+      (p.message ? '<p class="msgx">\u201c' + esc(p.message) + '\u201d' + (p.host ? '<br><span style="font-style:normal;font-size:13.5px;color:#cfe5d8">\u2013 ' + esc(p.host) + '</span>' : '') + '</p>' : '') + '</div>';
+  }
+  function start() {
+    var p = D;
+    if (p.past) { app.innerHTML = card(p) + '<div class="past">This party has already happened. Thanks for coming!</div>'; return; }
+    app.innerHTML = card(p) + '<div class="card rsvpq"><h2>Can you come?</h2><p class="sub">' + (p.rsvpBy ? 'Please let ' + esc(p.host || 'the birthday family') + ' know by ' + esc(p.rsvpBy) + '.' : 'Please let ' + esc(p.host || 'the birthday family') + ' know.') +
+      ' If you\u2019re coming, sign the party waiver now so check-in on the day is quick.</p><div class="btns"><button type="button" class="go" id="yes">Yes, we\u2019ll be there</button><button type="button" class="ghost" id="no">Sorry, we can\u2019t make it</button></div></div>' + foot();
+    document.getElementById('yes').onclick = yes; document.getElementById('no').onclick = no;
+  }
+  function foot() { return '<p class="foot">Australian Martial Arts Academy \u00b7 your details are only used for this party.</p>'; }
+  function yes() {
+    app.innerHTML = card(D) + '<div class="card"><h1 style="font-size:21px">Great! A few details</h1><p class="sub">For each child coming, and the party waiver (a parent or guardian signs).</p></div><div id="f"></div>' + foot();
+    P.form({ el: document.getElementById('f'), waiver: D.waiver, notes: true, button: 'Send RSVP and signed waiver', onSubmit: function (rec) {
+      return P.call(Object.assign({ act: 'rsvp', t: t, rsvp: 'yes' }, rec)).then(function (r) { if (r && r.ok) thanks(true, rec); return r; }); } });
+    document.getElementById('f').scrollIntoView({ behavior: 'smooth' });
+  }
+  function no() {
+    app.innerHTML = card(D) + '<div class="card"><h2>Sorry you can\u2019t make it</h2><p class="sub">Let ' + esc(D.host || 'the birthday family') + ' know who you are.</p>' +
+      '<label class="f" for="n1">Your name <i>*</i></label><input class="t" id="n1" autocomplete="name" placeholder="Full name"><label class="f" for="n2">Your phone <i>*</i></label><input class="t" id="n2" type="tel" inputmode="tel" autocomplete="tel" placeholder="0412 345 678">' +
+      '<p class="err" id="nE"></p><div style="height:14px"></div><button type="button" class="go" id="nGo">Send</button><button type="button" class="ghost" id="nBack" style="margin-top:10px">Back</button></div>' + foot();
+    document.getElementById('nBack').onclick = start;
+    document.getElementById('nGo').onclick = function () { var a = document.getElementById('n1').value.trim(), b = document.getElementById('n2').value.trim(), e = document.getElementById('nE'), g = this;
+      if (!a || !P.phoneOk(b)) { e.textContent = !a ? 'Add your name.' : 'Add a phone number, like 0412 345 678.'; e.classList.add('on'); return; }
+      g.disabled = true; g.textContent = 'Sending\u2026';
+      P.call({ act: 'rsvp', t: t, rsvp: 'no', parent: a, phone: b }).then(function (r) { if (r && r.ok) thanks(false); else { g.disabled = false; g.textContent = 'Send'; e.textContent = (r && r.error) || 'That didn\u2019t go through. Please try again.'; e.classList.add('on'); } }); };
+  }
+  function thanks(going, rec) {
+    app.innerHTML = '<div class="card done"><div class="tick">' + IC.tick + '</div><h1>' + (going ? 'See you at the party!' : 'Thanks for letting us know') + '</h1><p class="sub">' +
+      (going ? esc(P.names(rec.kids)) + (rec.kids.length > 1 ? ' are' : ' is') + ' on the list and the waiver is signed. At the party, just tap your name to check in.' : 'We\u2019ve let ' + esc(D.host || 'the birthday family') + ' know.') + '</p>' +
+      (going && D.day ? '<p class="sub" style="margin-top:14px"><b>' + esc(D.day) + (D.time ? ', ' + esc(D.time) : '') + '</b><br>AMA ' + esc(D.school) + (D.address ? ', ' + esc(D.address) : '') + '</p>' : '') + '</div>' + foot();
+    window.scrollTo(0, 0);
+  }
+  if (!t) { app.innerHTML = '<p class="msg">This invitation link isn\u2019t complete. Please ask the birthday family to send it again.</p>'; return; }
+  P.call({ act: 'invite', t: t }).then(function (r) { if (!r || !r.ok) { app.innerHTML = '<p class="msg">' + esc((r && r.error) || 'We couldn\u2019t open this invitation.') + '</p>'; return; } D = r.party; document.title = D.child + '\u2019s birthday party | AMA'; start(); });
+})();
+</script>
+</body>
+</html>

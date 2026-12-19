@@ -9,152 +9,95 @@
 <link rel="apple-touch-icon" href="/icons/apple-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<!-- 19 Dec 2026 (Tate: "recreate it, I will tell you how to connect it and set it up later"): AMA's own Birthday Party Check In,
-     remade from the Google Form of that name: parent's name, phone and email, each child's name (as many as they bring), and the
-     waiver, agreed to by signing (Tate: "make it so you gotta sign, not press to agree"). Built for a phone or the party tablet: after a family checks in it thanks them and clears itself for the next.
-     NOT CONNECTED YET: nothing is saved or sent anywhere (SAVE below is the one place to connect it). ?party= shows a party name on top. -->
+<link rel="stylesheet" href="/party/party.css?v=20261219b">
+<!-- 19 Dec 2026 (Tate: "recreate it", then "make the check in the same as the current one"): AMA's own Birthday Party Check In, remade
+     from the Google Form of that name: parent's name, phone and email, each child, and the waiver, agreed to by signing. After a family
+     checks in it thanks them and clears itself for the next. ?d= (the party's check-in link, from the party in AMA OS) connects it: families
+     who RSVP'd on the invitation and signed there tap their name at the top instead; everyone else fills in the form. Talks to amaos-party.
+     Without ?d= nothing is saved (a preview); ?party= shows a party name on top. -->
 <style>
-:root{--g:#00563A;--g2:#007C52;--g3:#003d29;--y:#FAEC1E;--ink:#10241b;--mut:#5a6b62;--line:#dfe8e2;--mint:#E4F1E8;--red:#b3261e}
-*{box-sizing:border-box}
-html,body{margin:0}
-body{font-family:Poppins,system-ui,-apple-system,Segoe UI,sans-serif;color:var(--ink);background:#f6f8f6;-webkit-font-smoothing:antialiased;line-height:1.55}
-header{background:linear-gradient(160deg,var(--g) 0%,var(--g3) 100%);color:#fff;padding-top:env(safe-area-inset-top)}
-header .in{max-width:640px;margin:0 auto;padding:18px 16px;display:flex;align-items:center;gap:12px}
-header img{width:42px;height:auto;background:#fff;border-radius:8px;padding:3px}
-header b{display:block;font-size:15px;line-height:1.2}header span{font-size:13px;color:#cfe5d8}
-main{max-width:640px;margin:0 auto;padding:20px 16px 48px}
-.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:20px;margin:0 0 16px}
-h1{font-size:24px;line-height:1.25;margin:0 0 4px;color:var(--g)}h2{font-size:17px;margin:0 0 4px;color:var(--g)}
-.sub{color:var(--mut);margin:0;font-size:14.5px}
-.f{display:block;font-weight:600;font-size:14.5px;margin:16px 0 6px}.f:first-of-type{margin-top:12px}.f i{color:var(--red);font-style:normal}
-input.t{width:100%;font:inherit;font-size:17px;padding:13px 14px;border:1px solid #c9d6ce;border-radius:12px;background:#fff;color:var(--ink);outline:none}
-input.t:focus{border-color:var(--g2);box-shadow:0 0 0 3px rgba(0,124,82,.15)}
-input.t.bad{border-color:var(--red);box-shadow:0 0 0 3px rgba(179,38,30,.12)}
-.err{color:var(--red);font-size:13.5px;font-weight:600;margin:6px 0 0;display:none}.err.on{display:block}
-.kid{display:flex;gap:8px;align-items:center;margin:0 0 10px}.kid .num{flex:none;width:30px;height:30px;border-radius:50%;background:var(--mint);color:var(--g);font-weight:800;display:grid;place-items:center;font-size:14px}
-.kid input{flex:1}.kid .rm{flex:none;width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:#fff;color:var(--mut);font-size:22px;line-height:1;cursor:pointer}
-.add{display:inline-flex;align-items:center;gap:8px;border:1.5px dashed #9cc2ad;background:var(--mint);color:var(--g);font:inherit;font-weight:700;font-size:15px;border-radius:12px;padding:11px 16px;cursor:pointer;margin-top:2px}
-.waiver{background:#f6f8f6;border:1px solid var(--line);border-radius:12px;padding:14px 16px;font-size:14.5px;color:#2b3b33;max-height:300px;overflow:auto}
-.waiver p{margin:0 0 10px}.waiver p:last-child{margin:0}
-.sigw{margin-top:14px}.sigh{display:flex;justify-content:space-between;align-items:baseline;margin:0 0 6px}.sigh b{font-size:14.5px}
-.sigh button{border:0;background:none;color:var(--g2);font:inherit;font-weight:700;font-size:14px;cursor:pointer;padding:4px 2px}
-.sigpad{position:relative;border:1.5px dashed #9cc2ad;border-radius:12px;background:#fff;height:170px;touch-action:none}.sigpad.bad{border-color:var(--red);border-style:solid}.sigpad.on{border-style:solid;border-color:var(--g2)}
-.sigpad canvas{position:absolute;inset:0;width:100%;height:100%;border-radius:12px;cursor:crosshair}
-.sigpad .ph{position:absolute;left:16px;right:16px;bottom:34px;border-bottom:1.5px solid #c9d6ce;pointer-events:none}.sigpad .ph span{position:absolute;left:0;bottom:-24px;font-size:12.5px;color:var(--mut)}
-.sigpad .hint{position:absolute;inset:0;display:grid;place-items:center;color:#9aaba2;font-size:15px;pointer-events:none}
-.agree{display:flex;gap:12px;align-items:center;margin-top:14px;padding:14px 16px;border:1.5px solid #c9d6ce;border-radius:12px;cursor:pointer;font-weight:700;font-size:16px;background:#fff;user-select:none}
-.agree input{width:24px;height:24px;accent-color:var(--g2);flex:none;margin:0}
-.agree.on{border-color:var(--g2);background:var(--mint)}.agree.bad{border-color:var(--red)}
-.go{display:block;width:100%;border:0;border-radius:14px;background:var(--g2);color:#fff;font:inherit;font-size:18px;font-weight:800;padding:16px;cursor:pointer;box-shadow:0 6px 16px rgba(0,86,58,.22)}
-.go:disabled{opacity:.6;cursor:default}
-.foot{text-align:center;color:var(--mut);font-size:12.5px;margin-top:14px}
-.done{text-align:center;padding:36px 20px}
-.done .tick{width:84px;height:84px;border-radius:50%;background:var(--mint);display:grid;place-items:center;margin:0 auto 14px}
-.done h1{font-size:28px}.done .sub{font-size:16px}
-.done .next{margin-top:22px;display:inline-block;width:auto;padding:14px 28px}
-.bar{height:5px;border-radius:9px;background:var(--line);overflow:hidden;margin:22px auto 0;max-width:240px}.bar i{display:block;height:100%;background:var(--g2);width:100%;transition:width linear}
-.note{background:#fff8d6;border:1px solid #efd96a;color:#5a4a00;border-radius:12px;padding:10px 14px;font-size:13.5px;margin:0 0 16px}
+.rsvp h2{margin-bottom:2px}.rsvp .sub{margin-bottom:12px}
+.srch{display:block;margin:0 0 10px}
+.fam{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:0 0 8px;font:inherit;color:inherit;cursor:pointer}
+.fam .w{flex:1;min-width:0}.fam b{display:block;font-size:16px;line-height:1.3}.fam span{display:block;color:var(--mut);font-size:13.5px}
+.fam .st{flex:none;font-size:13.5px;font-weight:700;color:var(--g2);border:1.5px solid var(--g2);border-radius:999px;padding:6px 14px}
+.fam.in{background:var(--mint);border-color:#b8d8c4}.fam.in .st{background:var(--g2);color:#fff}
+.or{text-align:center;color:var(--mut);font-size:14px;font-weight:600;margin:4px 0 16px}
+.sheet{position:fixed;inset:0;background:rgba(16,36,27,.45);display:grid;place-items:end center;z-index:9;padding:16px}
+.sheet .box{width:100%;max-width:520px;background:#fff;border-radius:20px;padding:22px;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.25)}
+.sheet h2{font-size:21px;margin:0 0 4px}.sheet .btns{display:grid;gap:10px;margin-top:18px}
 </style>
 </head>
 <body>
 <header><div class="in"><img src="https://www.australianmartialarts.com.au/wp-content/uploads/2019/12/logo1-273x300.png" alt="AMA"><div><b>Australian Martial Arts Academy</b><span id="pty">Birthday party</span></div></div></header>
 <main id="app"></main>
+<script src="/config.js"></script>
+<script src="/party/party.js?v=20261219b"></script>
 <script>
 (function () {
-  var CONNECTED = false; // set true once SAVE sends the check-in somewhere
-  var WAIVER = [
-    'I understand that martial arts activities may involve physical movement and that there is a small risk of injury.',
+  var P = window.AMA_PARTY, esc = P.esc, app = document.getElementById('app'), q = new URLSearchParams(location.search), d = q.get('d') || '';
+  var WAIVER = ['I understand that martial arts activities may involve physical movement and that there is a small risk of injury.',
     'I confirm that my child is in good physical condition and able to participate safely in the activities provided during the birthday party.',
     'I agree to release and hold harmless Australian Martial Arts Academy, its instructors, staff, and representatives from any liability, claims, or damages that may arise from participation in this event.',
     'I also understand that photos or videos may be taken during the party and may be used by Australian Martial Arts Academy for social media or promotional purposes. I consent to this unless I notify the school otherwise.',
-    'By signing below, I confirm that I have read and understood this waiver and release of liability, and I voluntarily agree to its terms.'
-  ];
-  var party = (new URLSearchParams(location.search).get('party') || '').trim().slice(0, 80);
-  if (party) document.getElementById('pty').textContent = party;
-  var app = document.getElementById('app');
-  var esc = function (v) { return String(v == null ? '' : v).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
-  var S;
-  function fresh() { S = { parent: '', phone: '', email: '', kids: [''], agree: false, sig: '', tried: false, busy: false }; }
-
-  /* The one place to connect it: gets { parent, phone, email, kids: [names], agreed: true, signature (PNG data URL), at, party, waiver } and resolves when it is saved. */
-  function SAVE(rec) { return new Promise(function (res) { setTimeout(function () { res({ ok: true }); }, 400); }); }
-
-  function phoneOk(v) { var d = String(v).replace(/[^\d+]/g, '').replace(/^\+?61/, '0'); return /^0[2-478]\d{8}$/.test(d); }
-  function emailOk(v) { return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(v).trim()); }
-  function problems() { var p = {};
-    if (!S.parent.trim()) p.parent = 'Add your name.';
-    if (!phoneOk(S.phone)) p.phone = 'Add a mobile or phone number, like 0412 345 678.';
-    if (!emailOk(S.email)) p.email = 'Add an email address, like name@example.com.';
-    S.kids.forEach(function (k, i) { if (!k.trim()) p['kid' + i] = 1; }); if (Object.keys(p).some(function (k) { return /^kid/.test(k); })) p.kids = S.kids.length > 1 ? 'Add each child\u2019s name (or take out the empty one).' : 'Add your child\u2019s name.';
-    if (!S.agree) p.agree = 'Please sign to agree to the waiver.';
-    return p; }
+    'By signing below, I confirm that I have read and understood this waiver and release of liability, and I voluntarily agree to its terms.'];
+  var V = { party: null, guests: [], q: '', busy: false }, TICK = '<svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#007C52" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+  var party = (q.get('party') || '').trim().slice(0, 80); if (party) document.getElementById('pty').textContent = party;
 
   function draw() {
-    var P = S.tried ? problems() : {};
-    var fld = function (key, label, type, ac, ph) { return '<label class="f" for="f_' + key + '">' + label + ' <i>*</i></label><input class="t' + (P[key] ? ' bad' : '') + '" id="f_' + key + '" data-k="' + key + '" type="' + type + '" autocomplete="' + ac + '" placeholder="' + ph + '" value="' + esc(S[key]) + '"' + (type === 'tel' ? ' inputmode="tel"' : '') + '><p class="err' + (P[key] ? ' on' : '') + '">' + esc(P[key] || '') + '</p>'; };
-    app.innerHTML = (CONNECTED ? '' : '<div class="note"><b>Preview:</b> not connected yet, so nothing is saved or sent.</div>') +
+    V.busy = false;
+    app.innerHTML = (d ? '' : '<div class="note"><b>Preview:</b> not connected yet, so nothing is saved or sent.</div>') +
       '<div class="card"><h1>Birthday Party Check In</h1><p class="sub">Welcome! Please fill this in for your child before the party starts.</p></div>' +
-      '<div class="card"><h2>Parent</h2>' + fld('parent', 'Parent\u2019s name', 'text', 'name', 'Full name') + fld('phone', 'Parent\u2019s phone', 'tel', 'tel', '0412 345 678') + fld('email', 'Parent\u2019s email', 'email', 'email', 'name@example.com') + '</div>' +
-      '<div class="card"><h2>' + (S.kids.length > 1 ? 'Children' : 'Child') + '</h2><p class="sub" style="margin-bottom:12px">Bringing more than one? Add each of them.</p>' +
-      S.kids.map(function (k, i) { return '<div class="kid"><span class="num">' + (i + 1) + '</span><input class="t' + (P['kid' + i] ? ' bad' : '') + '" data-kid="' + i + '" type="text" autocomplete="off" autocapitalize="words" placeholder="' + (i ? 'Child\u2019s name' : 'Kid\u2019s name') + '" value="' + esc(k) + '" aria-label="Child ' + (i + 1) + ' name">' +
-        (i ? '<button type="button" class="rm" data-rm="' + i + '" aria-label="Take out child ' + (i + 1) + '">\u00d7</button>' : '') + '</div>'; }).join('') +
-      '<p class="err' + (P.kids ? ' on' : '') + '" style="margin:-4px 0 10px">' + esc(P.kids || '') + '</p>' +
-      (S.kids.length < 6 ? '<button type="button" class="add" id="add"><span style="font-size:20px;line-height:1">+</span> Add another child</button>' : '') + '</div>' +
-      '<div class="card"><h2>Waiver</h2><p class="sub" style="margin-bottom:12px">Please read, then sign below.</p><div class="waiver">' + WAIVER.map(function (t) { return '<p>' + esc(t) + '</p>'; }).join('') + '</div>' +
-      '<div class="sigw"><div class="sigh"><b>Parent\u2019s signature <i style="color:var(--red);font-style:normal">*</i></b><button type="button" id="sigClr">Clear</button></div>' +
-      '<div class="sigpad' + (S.agree ? ' on' : '') + (P.agree ? ' bad' : '') + '" id="sigpad"><div class="ph"><span>Sign with your finger' + (matchMedia('(pointer:fine)').matches ? ' or mouse' : '') + '</span></div>' + (S.agree ? '' : '<div class="hint">Sign here</div>') + '<canvas id="sig" aria-label="Signature box"></canvas></div>' +
-      '<p class="err' + (P.agree ? ' on' : '') + '">' + esc(P.agree || '') + '</p></div></div>' +
-      '<button type="button" class="go" id="go"' + (S.busy ? ' disabled' : '') + '>' + (S.busy ? 'Checking in\u2026' : 'Check in') + '</button>' +
+      (d && V.guests.length ? '<div class="card rsvp" id="rsvp"></div><p class="or">Not on the list? Fill this in:</p>' : '') + '<div id="f"></div>' +
       '<p class="foot">Australian Martial Arts Academy \u00b7 your details are only used for this party.</p>';
-    wire();
+    rsvp();
+    P.form({ el: document.getElementById('f'), waiver: (V.party && V.party.waiver) || WAIVER, emailRequired: true, button: 'Check in', onSubmit: function (rec) {
+      if (!d) return new Promise(function (res) { setTimeout(function () { thanks(rec); res({ ok: true }); }, 400); });
+      return P.call(Object.assign({ act: 'signup', d: d, id: 0 }, rec)).then(function (r) { if (r && r.ok) thanks(rec); return r; }); } });
   }
-  function wire() {
-    Array.prototype.forEach.call(app.querySelectorAll('[data-k]'), function (el) { el.oninput = function () { S[el.dataset.k] = el.value; if (S.tried) live(); }; });
-    Array.prototype.forEach.call(app.querySelectorAll('[data-kid]'), function (el) { el.oninput = function () { S.kids[+el.dataset.kid] = el.value; if (S.tried) live(); }; });
-    Array.prototype.forEach.call(app.querySelectorAll('[data-rm]'), function (b) { b.onclick = function () { S.kids.splice(+b.dataset.rm, 1); draw(); }; });
-    var add = document.getElementById('add'); if (add) add.onclick = function () { S.kids.push(''); draw(); var ins = app.querySelectorAll('[data-kid]'); ins[ins.length - 1].focus(); };
-    sigPad();
-    document.getElementById('go').onclick = submit;
+  /* families who RSVP'd on the invitation and signed the waiver there: tap to check in */
+  function rsvp() {
+    var el = document.getElementById('rsvp'); if (!el) return;
+    var s = V.q.trim().toLowerCase(), G = V.guests.filter(function (g) { return !s || (g.parent + ' ' + (g.kids || []).join(' ')).toLowerCase().indexOf(s) > -1; });
+    G.sort(function (a, b) { return (a.in ? 1 : 0) - (b.in ? 1 : 0) || a.parent.localeCompare(b.parent); });
+    el.innerHTML = '<h2>Already RSVP\u2019d?</h2><p class="sub">If you signed the waiver on the invitation, tap your name.</p>' +
+      (V.guests.length > 6 ? '<label class="srch"><input class="t" id="q" placeholder="Search your name or your child\u2019s" autocomplete="off" value="' + esc(V.q) + '"></label>' : '') +
+      (G.length ? G.map(function (g) { return '<button type="button" class="fam' + (g.in ? ' in' : '') + '" data-g="' + g.id + '"><span class="w"><b>' + esc(P.names(g.kids || []) || g.parent) + '</b><span>' + esc(g.parent) + '</span></span><span class="st">' +
+        (g.in ? 'Checked in' : g.signed ? 'Check in' : 'Sign below') + '</span></button>'; }).join('') : '<p class="sub">No one by that name: fill in the form below.</p>');
+    var qi = document.getElementById('q'); if (qi) qi.oninput = function () { V.q = qi.value; var at = qi.selectionStart; rsvp(); var n = document.getElementById('q'); n.focus(); try { n.setSelectionRange(at, at); } catch (e) {} };
+    Array.prototype.forEach.call(el.querySelectorAll('[data-g]'), function (b) { b.onclick = function () { pick(+b.dataset.g); }; });
   }
-  /* once they've pressed Check in, the marks clear as each thing is fixed (without redrawing under their fingers) */
-  function live() { var P = problems();
-    ['parent', 'phone', 'email'].forEach(function (k) { var el = document.getElementById('f_' + k); el.classList.toggle('bad', !!P[k]); var e = el.nextElementSibling; e.classList.toggle('on', !!P[k]); e.textContent = P[k] || ''; });
-    Array.prototype.forEach.call(app.querySelectorAll('[data-kid]'), function (el) { el.classList.toggle('bad', !!P['kid' + el.dataset.kid]); });
-    var ke = app.querySelector('.kid ~ .err'); if (ke) { ke.classList.toggle('on', !!P.kids); ke.textContent = P.kids || ''; }
-    var ag = document.getElementById('sigpad'); ag.classList.toggle('bad', !!P.agree); var ae = ag.nextElementSibling; ae.classList.toggle('on', !!P.agree); ae.textContent = P.agree || ''; }
-  /* The signature: drawn with a finger, pen or mouse; kept as a picture (S.sig) so it survives the page redrawing. Signing is agreeing. */
-  function sigPad() {
-    var pad = document.getElementById('sigpad'), c = document.getElementById('sig'), x = c.getContext('2d'), dpr = Math.max(1, window.devicePixelRatio || 1), r = c.getBoundingClientRect();
-    c.width = Math.round(r.width * dpr); c.height = Math.round(r.height * dpr); x.scale(dpr, dpr);
-    x.lineCap = 'round'; x.lineJoin = 'round'; x.strokeStyle = '#10241b'; x.lineWidth = 2.6;
-    if (S.sig) { var im = new Image(); im.onload = function () { x.drawImage(im, 0, 0, r.width, r.height); }; im.src = S.sig; }
-    var down = false, last = null, ink = 0, at = function (e) { var b = c.getBoundingClientRect(); return { x: e.clientX - b.left, y: e.clientY - b.top }; };
-    c.onpointerdown = function (e) { e.preventDefault(); down = true; last = at(e); try { c.setPointerCapture(e.pointerId); } catch (er) {} x.beginPath(); x.arc(last.x, last.y, 1.3, 0, 7); x.fillStyle = '#10241b'; x.fill(); var h = pad.querySelector('.hint'); if (h) h.remove(); };
-    c.onpointermove = function (e) { if (!down) return; e.preventDefault(); var p = at(e); x.beginPath(); x.moveTo(last.x, last.y); x.lineTo(p.x, p.y); x.stroke(); ink += Math.abs(p.x - last.x) + Math.abs(p.y - last.y); last = p; };
-    c.onpointerup = c.onpointercancel = function () { if (!down) return; down = false;
-      if (ink + (S.sig ? 999 : 0) > 40) { S.sig = c.toDataURL('image/png'); S.agree = true; pad.classList.add('on'); pad.classList.remove('bad'); if (S.tried) live(); } };
-    document.getElementById('sigClr').onclick = function () { S.sig = ''; S.agree = false; ink = 0; x.clearRect(0, 0, c.width, c.height); pad.classList.remove('on'); if (!pad.querySelector('.hint')) { var h = document.createElement('div'); h.className = 'hint'; h.textContent = 'Sign here'; pad.insertBefore(h, c); } if (S.tried) live(); };
-  }
-  function submit() {
-    S.tried = true; var P = problems();
-    if (Object.keys(P).length) { draw(); var f = app.querySelector('.bad'); if (f) { f.scrollIntoView({ behavior: 'smooth', block: 'center' }); if (f.focus && f.tagName === 'INPUT') f.focus({ preventScroll: true }); } return; }
-    S.busy = true; draw();
-    var rec = { parent: S.parent.trim(), phone: S.phone.trim(), email: S.email.trim(), kids: S.kids.map(function (k) { return k.trim(); }), agreed: true, signature: S.sig, at: new Date().toISOString(), party: party, waiver: WAIVER.join('\n\n') };
-    SAVE(rec).then(function (r) { if (!r || !r.ok) throw new Error((r && r.error) || 'Not saved'); thanks(rec); })
-      .catch(function () { S.busy = false; draw(); alert('That didn\u2019t go through. Please try again, or tell one of our instructors.'); });
+  function sheet(h) { var x = document.createElement('div'); x.className = 'sheet'; x.innerHTML = '<div class="box">' + h + '</div>'; x.onclick = function (e) { if (e.target === x) x.remove(); }; document.body.appendChild(x); return x; }
+  function pick(id) {
+    var g = V.guests.filter(function (x) { return x.id === id; })[0]; if (!g) return; var who = P.names(g.kids || []) || g.parent;
+    if (!g.signed) { var f = document.getElementById('f'); f.scrollIntoView({ behavior: 'smooth' }); return; }
+    if (g.in) { var u = sheet('<h2>' + esc(who) + '</h2><p class="sub">Already checked in.</p><div class="btns"><button type="button" class="go" id="ok">OK</button><button type="button" class="ghost" id="un">Take them off the check-in</button></div>');
+      u.querySelector('#ok').onclick = function () { u.remove(); };
+      u.querySelector('#un').onclick = function () { u.remove(); P.call({ act: 'checkin', d: d, id: id, undo: true }).then(function () { g.in = ''; rsvp(); }); }; return; }
+    var s = sheet('<h2>Check in ' + esc(who) + '?</h2><p class="sub">' + esc(g.parent) + ' \u00b7 waiver signed on the invitation</p><div class="btns"><button type="button" class="go" id="yes">Check in</button><button type="button" class="ghost" id="no">That\u2019s not us</button></div>');
+    s.querySelector('#no').onclick = function () { s.remove(); };
+    s.querySelector('#yes').onclick = function () { var b = this; b.disabled = true; b.textContent = 'Checking in\u2026';
+      P.call({ act: 'checkin', d: d, id: id }).then(function (r) { s.remove(); if (r && r.ok) { g.in = new Date().toISOString(); thanks({ kids: g.kids && g.kids.length ? g.kids : [g.parent] }); } else alert((r && r.error) || 'That didn\u2019t work. Please try again.'); }); };
   }
   function thanks(rec) {
-    var names = rec.kids.length > 1 ? rec.kids.slice(0, -1).join(', ') + ' and ' + rec.kids[rec.kids.length - 1] : rec.kids[0];
-    app.innerHTML = '<div class="card done"><div class="tick"><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#007C52" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>' +
-      '<h1>You\u2019re checked in!</h1><p class="sub">' + esc(names) + (rec.kids.length > 1 ? ' are' : ' is') + ' all set. Have a great party!</p>' +
+    var k = rec.kids || [];
+    app.innerHTML = '<div class="card done"><div class="tick">' + TICK + '</div><h1>You\u2019re checked in!</h1><p class="sub">' + esc(P.names(k)) + (k.length > 1 ? ' are' : ' is') + ' all set. Have a great party!</p>' +
       '<button type="button" class="go next" id="next">Check in another family</button><div class="bar"><i id="bar"></i></div></div>';
     window.scrollTo(0, 0);
     var t = setTimeout(restart, 15000), bar = document.getElementById('bar');
     requestAnimationFrame(function () { bar.style.transitionDuration = '15s'; bar.style.width = '0%'; });
     document.getElementById('next').onclick = function () { clearTimeout(t); restart(); };
   }
-  function restart() { fresh(); draw(); window.scrollTo(0, 0); }
-  fresh(); draw();
+  function restart() { V.q = ''; if (d) load(); else draw(); window.scrollTo(0, 0); }
+  function load() {
+    return P.call({ act: 'door', d: d }).then(function (r) {
+      if (!r || !r.ok) { app.innerHTML = '<p class="msg">' + esc((r && r.error) || 'We couldn\u2019t open the check-in.') + '</p>'; return; }
+      V.party = r.party; V.guests = r.guests || [];
+      document.getElementById('pty').textContent = V.party.child + '\u2019s party \u00b7 AMA ' + V.party.school; document.title = V.party.child + '\u2019s party check-in | AMA';
+      draw();
+    });
+  }
+  if (d) { app.innerHTML = '<p class="msg">Opening\u2026</p>'; load(); } else draw();
 })();
 </script>
 </body>

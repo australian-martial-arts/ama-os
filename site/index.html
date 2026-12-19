@@ -4673,6 +4673,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
             (j.checks || []).map(function (g) { return '<div class="tsum" style="margin-top:10px">' + esc(g.t) + '</div>' + g.items.map(function (it, i) { var k = g.k + i, on = p.checks && p.checks[k]; /* same key as the hub */ return '<label style="display:flex;gap:8px;align-items:flex-start;margin:4px 0;font-weight:400"><input type="checkbox" data-pc="' + esc(k) + '"' + (on ? ' checked' : '') + '><span>' + esc(it) + (on ? ' <span class="tsum">' + esc(on) + '</span>' : '') + '</span></label>'; }).join(''); }).join('') +
             '<div class="tsum" style="margin-top:10px">Notes</div><textarea class="tnote pnote" rows="3" style="width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--line-2);border-radius:12px;font:inherit">' + esc(p.notes || '') + '</textarea><button type="button" class="btn pns" style="width:auto;padding:9px 16px">Save notes</button><p class="tmsg note"></p>';
         }
+        if (PT.open === p.id && /^(mark|tate)\b/i.test(String((ME && ME.name) || ''))) o += '<div class="pinv" style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px"></div>'; // 19 Dec 2026: invitations, preview Mark and Tate
         return o + '</div>'; }).join('') : '<div class="box"><p>No parties here.</p></div>';
       el.innerHTML = h;
       Array.prototype.forEach.call(el.querySelectorAll('[data-pst]'), function (b) { b.onclick = function () { PT.st = b.dataset.pst; drawParty(); }; });
@@ -4683,7 +4684,58 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
         Array.prototype.forEach.call(c.querySelectorAll('[data-ps]'), function (b) { b.onclick = function () { if (b.dataset.ps === p.stage) return; if (!confirm('Move this party to ' + b.dataset.ps + '?')) return; save({ stage: b.dataset.ps }, function () { p.stage = b.dataset.ps; drawParty(); }); }; });
         Array.prototype.forEach.call(c.querySelectorAll('[data-pc]'), function (b) { b.onchange = function () { var k = b.dataset.pc; save({ check: k, on: b.checked }, function () { p.checks = p.checks || {}; if (b.checked) p.checks[k] = ME.name; else delete p.checks[k]; }); }; });
         var ns = c.querySelector('.pns'); if (ns) ns.onclick = function () { var v = c.querySelector('.pnote').value; save({ f: { Notes: v } }, function () { p.notes = v; }); };
+        var pi = c.querySelector('.pinv'); if (pi) ptInv(pi, p);
       });
+    }
+    /* 19 Dec 2026 (Tate: "they book the party, the invites get generated, the waiver link gets generated and they get an SMS and email to
+       access it, the waiver on the invitation, then when they come in they sign in from their responses or sign up"): each party's
+       invitation (RSVP and the signed waiver), printable invitations with a QR code, the check-in link for the day, who's coming, and
+       the host's text and email (off until Mark OKs the wording). _shared/partyinv.ts. Preview: Mark and Tate. */
+    var PTI = {};
+    function ptInv(el, p) {
+      var A = function (b) { return window.AMAOS_API({ act: 'partyinv' }, Object.assign({ party: p.id }, b)); };
+      var pf = { child: p.child, turning: p.turning, date: p.date, start: p.start, end: p.end, school: p.school, parent: p.parent, mobile: p.mobile, email: p.email };
+      var when = function (iso) { return iso ? new Date(iso).toLocaleString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : ''; };
+      function draw(j) {
+        PTI[p.id] = j; var I = j.invite, G = j.guests || [];
+        if (!I) { el.innerHTML = '<div class="tday" style="margin-top:0">Invitation, RSVPs and waivers</div><p class="tsum">Makes ' + esc(p.child ? String(p.child).split(' ')[0] + '\u2019s' : 'the') + ' invitation: a page the family shares with their guests, where each guest family RSVPs and signs the party waiver; printable invitations with a QR code; and the check-in for the day.</p>' +
+          '<label class="tsum" style="display:block;margin:8px 0 4px">A message from the family on the invitation (optional)</label><input class="pimsg" maxlength="400" placeholder="e.g. Come ready to kick, punch and have fun!" style="width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--line-2);border-radius:12px;font:inherit">' +
+          '<button type="button" class="btn pimk" style="width:auto;padding:9px 16px;margin-top:8px">Make the invitation</button> <span class="tmsg pim"></span>';
+          el.querySelector('.pimk').onclick = function () { var b = this; b.disabled = true; el.querySelector('.pim').textContent = 'Making\u2026'; A({ op: 'make', p: pf, message: el.querySelector('.pimsg').value }).then(function (r) { if (r && r.ok) draw(r); else { b.disabled = false; el.querySelector('.pim').textContent = (r && r.error) || 'Not made.'; } }); };
+          return; }
+        var yes = G.filter(function (g) { return g.rsvp === 'yes'; }), kids = yes.reduce(function (a, g) { return a + (g.kids || []).length; }, 0), no = G.length - yes.length, inn = yes.filter(function (g) { return g.in; }).length;
+        var lk = function (l, u, copy) { return '<div style="display:flex;gap:6px;align-items:center;margin:4px 0;flex-wrap:wrap"><b style="min-width:150px">' + l + '</b><a class="chip" href="' + esc(u) + '" target="_blank" rel="noopener">Open</a>' + (copy ? '<button type="button" class="chip" data-cp="' + esc(u) + '">Copy link</button>' : '') + '</div>'; };
+        var h = '<div class="tday" style="margin-top:0">Invitation, RSVPs and waivers</div>' +
+          lk('Invitation (RSVP + waiver)', I.invite, 1) + lk('Printable invitations', I.card, 0) + lk('Check-in on the day', I.door, 1) +
+          '<p class="tsum" style="margin:6px 0">' + esc([I.day, I.time, 'AMA ' + I.school].filter(Boolean).join(' \u00b7 ')) + (I.rsvpBy ? ' \u00b7 RSVP by ' + esc(I.rsvpBy) : '') + ' \u00b7 <a href="#" class="piup">Update from the party details</a></p>' +
+          '<div class="chips" style="margin:6px 0"><span class="chip" aria-pressed="true">' + yes.length + ' coming (' + kids + (kids === 1 ? ' child)' : ' children)') + '</span><span class="chip">' + no + ' can\u2019t come</span><span class="chip">' + inn + ' checked in</span></div>';
+        h += G.length ? G.map(function (g) { return '<div class="box" style="margin:6px 0;padding:10px 12px"><b>' + esc((g.kids || []).join(', ') || g.parent) + '</b> ' + (g.rsvp === 'no' ? '<span class="tsum">(can\u2019t come)</span>' : '') +
+          '<div class="tsum">' + esc(g.parent) + ' \u00b7 <a href="tel:' + esc(g.phone) + '">' + esc(g.phone) + '</a>' + (g.email ? ' \u00b7 ' + esc(g.email) : '') + (g.source === 'door' ? ' \u00b7 signed up at the door' : '') + '</div>' +
+          (g.notes ? '<div class="tsum" style="color:var(--err)">' + esc(g.notes) + '</div>' : '') +
+          (g.rsvp === 'yes' ? '<div class="chips" style="margin:6px 0 0">' + (g.signed ? '<button type="button" class="chip" data-sig="' + g.id + '">Waiver signed \u00b7 see signature</button>' : '<span class="chip">Waiver not signed</span>') +
+            (g.in ? '<button type="button" class="chip" aria-pressed="true" data-ci="' + g.id + '" data-undo="1" title="Take off the check-in">Checked in ' + esc(when(g.in)) + '</button>' : '<button type="button" class="chip" data-ci="' + g.id + '">Check in</button>') + '</div>' : '') + '</div>'; }).join('')
+          : '<p class="tsum">No RSVPs yet.</p>';
+        var T = j.texts || {};
+        h += '<div class="tday">Send the invitation to ' + esc(String(I.host || 'the host').split(' ')[0]) + '</div>' +
+          (j.sendOn ? '' : '<p class="tsum" style="color:#8a5a00">Off until Mark OKs this wording. Copy it and send it yourself for now.</p>') +
+          '<div class="tsum">Text to ' + esc(I.hostMobile || 'no mobile') + (I.smsAt ? ' \u00b7 sent ' + esc(when(I.smsAt)) : '') + '</div><div class="box" style="white-space:pre-wrap;margin:4px 0 8px;font-size:14px">' + esc(T.sms) + '</div>' +
+          '<div class="tsum">Email to ' + esc(I.hostEmail || 'no email') + (I.emailAt ? ' \u00b7 sent ' + esc(when(I.emailAt)) : '') + '</div><div class="box" style="white-space:pre-wrap;margin:4px 0 8px;font-size:14px"><b>' + esc(T.subject) + '</b>\n\n' + esc(T.email) + '</div>' +
+          '<div class="chips"><button type="button" class="chip" data-cp="' + esc(T.sms) + '">Copy the text</button><button type="button" class="chip" data-cp="' + esc(T.subject + '\n\n' + T.email) + '">Copy the email</button>' +
+          '<button type="button" class="chip pisend"' + (j.sendOn && I.hostMobile ? '' : ' disabled style="opacity:.45"') + '>Text and email ' + esc(String(I.host || 'the host').split(' ')[0]) + '</button></div><span class="tmsg pim"></span>';
+        el.innerHTML = h;
+        var m = el.querySelector('.pim');
+        Array.prototype.forEach.call(el.querySelectorAll('[data-cp]'), function (b) { b.onclick = function () { try { navigator.clipboard.writeText(b.dataset.cp); var w = b.textContent; b.textContent = 'Copied'; setTimeout(function () { b.textContent = w; }, 1500); } catch (e) {} }; });
+        el.querySelector('.piup').onclick = function (e) { e.preventDefault(); m.textContent = 'Updating\u2026'; A({ op: 'update', p: pf }).then(function (r) { if (r && r.ok) draw(r); else m.textContent = (r && r.error) || 'Not updated.'; }); };
+        Array.prototype.forEach.call(el.querySelectorAll('[data-ci]'), function (b) { b.onclick = function () { if (b.dataset.undo && !confirm('Take them off the check-in?')) return; b.disabled = true; A({ op: 'checkin', id: +b.dataset.ci, undo: !!b.dataset.undo }).then(function (r) { if (r && r.ok) draw(r); else { b.disabled = false; alert((r && r.error) || 'Not saved.'); } }); }; });
+        Array.prototype.forEach.call(el.querySelectorAll('[data-sig]'), function (b) { b.onclick = function () { A({ op: 'signature', id: +b.dataset.sig }).then(function (r) { if (!r || !r.ok) { alert((r && r.error) || 'Not found.'); return; }
+          var w = window.open('', '_blank'); if (!w) return; w.document.title = 'Waiver: ' + r.parent; w.document.body.style.cssText = 'font-family:system-ui,sans-serif;max-width:640px;margin:24px auto;padding:0 16px;line-height:1.5';
+          w.document.body.innerHTML = '<h2>Party waiver</h2><p style="white-space:pre-wrap"></p><p><b></b><br><small></small></p><img style="max-width:100%;border:1px solid #ccc;border-radius:8px">';
+          w.document.querySelector('p').textContent = r.waiver; w.document.querySelector('b').textContent = r.parent; w.document.querySelector('small').textContent = 'Signed ' + when(r.signed_at); w.document.querySelector('img').src = r.signature; }); }; });
+        var sd = el.querySelector('.pisend'); if (sd) sd.onclick = function () { if (sd.disabled) return; if (!confirm('Text and email the invitation link to ' + (I.host || 'the host') + '?')) return; sd.disabled = true; m.textContent = 'Sending\u2026';
+          A({ op: 'send' }).then(function (r) { if (r && r.ok) { draw(r); el.querySelector('.pim').textContent = (r.out || []).join(' \u00b7 '); } else { sd.disabled = false; m.textContent = (r && r.error) || 'Not sent.'; } }); };
+      }
+      if (PTI[p.id]) draw(PTI[p.id]); else el.innerHTML = '<p class="tsum">Loading the invitation\u2026</p>';
+      A({ op: 'get' }).then(function (r) { if (!r || !r.ok) { el.innerHTML = '<p class="msg err">' + esc((r && r.error) || 'Could not load the invitation.') + '</p>'; return; } if (document.body.contains(el)) draw(r); });
     }
     /* Private lessons (preview): book a lesson into an instructor's free times, mark lessons paid, no-show or cancelled, and set each instructor's availability. Adding or editing instructors stays in the hub. */
     var PVV = { tab: 'book', inst: '', type: 'standard', slot: null, ainst: '', amonth: '', binst: 'all', rows: null };
