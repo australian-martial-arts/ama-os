@@ -211,7 +211,13 @@
       clearInterval(MU.lt); MU.lt = setInterval(() => { if (document.visibilityState === 'visible') lmLoad().then((on2) => { if (on2) { clearInterval(MU.t); clearInterval(MU.lt); MU.wake = 0; clearInterval(MU.wt); } }); }, 60000); }); }
   /* 18 Dec 2026 (Tate: "i got all the music files, use that rather than spotify"): AMA's own songs, played by this page on the tablet itself.
      Uploaded in AMA OS (Classes > Check-in tablets). The links to the songs last 12 hours, so the list is fetched again every 3 hours. */
-  const AU = new Audio(), LM = { on: false, L: [], li: 0, ti: 0, at: 0, ord: [], pi: 0 };
+  const AU = new Audio(), LM = { on: false, L: [], li: 0, ti: 0, at: 0, ord: [], pi: 0, want: false, stops: [] };
+  /* 19 Dec 2026 (Tate: "the music would play for like 5 min then decide not to any more and stop"): the page remembers that the music is meant
+     to be on (play pressed here or in AMA OS) until someone presses pause. If the song stops by itself (the tablet or kiosk app paused it,
+     the song got stuck, or the page reloaded for a new version) it starts it again. What stopped it is sent to AMA OS with the tablet's
+     heartbeat (kiosk.stops), so the cause shows up. */
+  function lmWant(on) { LM.want = on; try { localStorage.setItem('amaDblMuWant', on ? String(Date.now()) : '0'); } catch (e) {} }
+  function lmStop(why) { LM.stops.push({ at: new Date().toISOString(), why, vis: document.visibilityState, pos: Math.round(AU.currentTime || 0) }); LM.stops = LM.stops.slice(-8); }
   /* 19 Dec 2026 (Tate: "make it so it loops and shuffles and settings for that"): Shuffle and Loop buttons on the bar, both on to start, remembered on this tablet. */
   const lmShuf = () => localStorage.getItem('amaDblMuShuf') !== '0', lmLoop = () => localStorage.getItem('amaDblMuLoop') !== '0';
   function lmTg() { $('muShuf').setAttribute('aria-pressed', String(lmShuf())); $('muLoop').setAttribute('aria-pressed', String(lmLoop())); }
@@ -230,7 +236,7 @@
     $('mu').hidden = false; document.body.classList.add('muon'); $('muWake').hidden = true; $('muVolW').hidden = true; // own songs: the tablet's own volume buttons set the loudness
     $('muPl').innerHTML = LM.L.map((l, i) => '<option value="' + i + '"' + (i === LM.li ? ' selected' : '') + '>' + esc(l.name) + ' (' + l.tracks.length + ')</option>').join('');
     $('muShuf').hidden = $('muLoop').hidden = false; lmTg();
-    if (first || LM.ord.length !== LM.L[LM.li].tracks.length) lmOrd(); if (first) lmSet(false); lmDraw(); return true;
+    if (first || LM.ord.length !== LM.L[LM.li].tracks.length) lmOrd(); if (first) { const w = +(localStorage.getItem('amaDblMuWant') || 0); if (w && Date.now() - w < 900000) { LM.want = true; lmStop('page reloaded, starting again'); lmSet(true); } else lmSet(false); } lmDraw(); return true;
   }
   const lmT = () => (LM.L[LM.li] || { tracks: [] }).tracks[LM.ti];
   /* 19 Dec 2026 (Tate: "it takes forever for the music to load"): each song is saved on the tablet the first time (one at a time, in the
@@ -244,7 +250,7 @@
     localStorage.setItem('amaDblMuL', LM.L[LM.li].id); localStorage.setItem('amaDblMuI', String(LM.ti));
     if (!same) { LC.cur = k; const src = await lmSrc(t); if (LC.cur !== k) return; const old = LC.obj; LC.obj = src.startsWith('blob:') ? src : '';
       AU.src = src; if (old) setTimeout(() => URL.revokeObjectURL(old), 2000); skDraw(); }
-    if (play) AU.play().catch(() => { $('muMsg').textContent = 'Tap play to start the music.'; }); lmDraw(); setTimeout(lcFill, 8000); }
+    if (play) { lmWant(true); AU.play().catch(() => { $('muMsg').textContent = 'Tap play to start the music.'; }); } lmDraw(); setTimeout(lcFill, 8000); }
   async function lcFill() { if (LC.run || !LM.on) return; LC.run = 1; try { const c = await lcOpen(); if (!c) return;
       const keys = new Set((await c.keys()).map((r) => new URL(r.url).pathname.replace('/__music/', ''))); LC.have = new Set([...keys]);
       const all = new Set(LM.L.flatMap((l) => l.tracks.map((x) => x.id))); for (const k of keys) if (!all.has(k)) { await c.delete('/__music/' + k); LC.have.delete(k); }
@@ -274,11 +280,21 @@
     if (!MU.drag) $('muVol').value = Math.round(AU.volume * 100 / 5) * 5; }
   function lmMove(d, auto) { const n = (LM.L[LM.li] || { tracks: [] }).tracks.length; if (!n) return; if (LM.ord.length !== n) lmOrd();
     let pi = LM.pi + d, go = auto || !AU.paused;
-    if (pi >= n) { if (auto && !lmLoop()) { go = false; $('muMsg').textContent = 'End of the playlist. Press play to start it again.'; }
+    if (pi >= n) { if (auto && !lmLoop()) { go = false; lmWant(false); $('muMsg').textContent = 'End of the playlist. Press play to start it again.'; }
       if (lmShuf()) { lmOrd(LM.ti); pi = 0; } else pi = 0; }
     if (pi < 0) pi = n - 1;
     LM.pi = pi; LM.ti = LM.ord[pi]; lmSet(go); }
   AU.addEventListener('ended', () => lmMove(1, true));
+  const WD = { t: -1, same: 0, tries: 0 };
+  function wdKick(why) { if (!LM.on || !LM.want || !AU.paused || AU.ended) return; lmStop(why); WD.tries++;
+    if (!AU.getAttribute('src')) { lmSet(true); return; }
+    AU.play().then(() => { WD.tries = 0; }).catch(() => { $('muMsg').textContent = 'The music stopped. Tap play to start it again.'; }); }
+  AU.addEventListener('pause', () => { if (LM.want && !AU.ended) setTimeout(() => wdKick('paused by the tablet'), 1200); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(() => wdKick('screen came back'), 800); else if (LM.want) lmStop('screen off or page hidden'); });
+  setInterval(() => { if (!LM.on || !LM.want) { WD.same = 0; return; }
+    if (AU.paused) { if (WD.tries < 20) wdKick('found stopped'); return; }
+    if (Math.abs(AU.currentTime - WD.t) < 0.2) { if (++WD.same >= 4) { WD.same = 0; lmStop('song stuck'); lmMove(1, true); } } else { WD.same = 0; WD.tries = 0; }
+    WD.t = AU.currentTime; }, 5000);
   /* 19 Dec 2026 (Tate: "a report on how much music they use each class"): each stretch of a song that plays is noted with the class on at the time,
      and sent every minute (and when the page is hidden). AMA OS shows the totals: Classes > Check-in tablets, Music played. */
   const PL = { t0: 0, t: null, q: JSON.parse(localStorage.getItem('amaDblMuQ') || '[]') };
@@ -312,7 +328,7 @@
     const k = { fk: !!LV.at, fkErr: LV.at ? '' : LV.err || (LV.fk ? '' : 'No FreeKiosk key set in AMA OS'), volume: LV.at ? LV.lvl : null, volAt: LV.at ? new Date(LV.at).toISOString() : '',
       playing: LM.on ? !AU.paused : false, song: LM.on && t ? (t.artist ? t.artist + ' - ' : '') + t.title : '', list: LM.on && l ? l.name : '',
       saved: LM.on && l ? l.tracks.filter((x) => LC.have.has(x.id)).length : null, total: LM.on && l ? l.tracks.length : null, spotify: !LM.on && !$('mu').hidden,
-      lists: LM.on ? LM.L.map((x) => x.name) : [], shuf: lmShuf(), loop: lmLoop(), pos: null, dur: LM.on && isFinite(AU.duration) ? AU.duration : null };
+      lists: LM.on ? LM.L.map((x) => x.name) : [], want: LM.want, stops: LM.stops, shuf: lmShuf(), loop: lmLoop(), pos: null, dur: LM.on && isFinite(AU.duration) ? AU.duration : null };
     if (k.dur) k.pos = Math.round(AU.currentTime * 100 / AU.duration);
     k.ver = DBL_VER; let r = null; try { r = await call({ act: 'dblbeat', kiosk: k, done: localStorage.getItem('amaDblCmdDone') || '' }); } catch (e) {}
     if (r && r.cmd && r.cmd.do === 'reload' && localStorage.getItem('amaDblCmdDone') !== r.cmd.id) { localStorage.setItem('amaDblCmdDone', r.cmd.id); dbReload(true); }
@@ -320,7 +336,7 @@
   /* 19 Dec 2026 (Tate: "make it so I can control the music"): the music buttons in AMA OS (Check-in tablets > Tablets) */
   async function dbMusic(c) { if (!LM.on) return; const v = c.v;
     if (c.op === 'play') { if (AU.paused) $('muPP').click(); }
-    else if (c.op === 'pause') { if (!AU.paused) AU.pause(); }
+    else if (c.op === 'pause') { lmWant(false); if (!AU.paused) AU.pause(); }
     else if (c.op === 'next') $('muNext').click();
     else if (c.op === 'prev') $('muPrev').click();
     else if (c.op === 'shuf') { if (lmShuf() !== !!v) $('muShuf').click(); }
@@ -334,7 +350,7 @@
       if (r.ok) { LV.next = 0; await lvRead(); return; } } catch (e) {} } }
   /* 19 Dec 2026 (Tate: "free kiosk still isn't showing up"): the tablet kept the old page. Every 10 minutes the page checks for a newer version of
      itself and reloads: at once if no music is playing, otherwise when the song ends. AMA OS can also send Reload (Check-in tablets > Tablets). */
-  const DBL_VER = '20261219f';
+  const DBL_VER = '20261219g';
   function dbReload(now) { if (now || !LM.on || AU.paused) { location.reload(); return; } DBV.wait = true; }
   const DBV = { wait: false };
   AU.addEventListener('ended', () => { if (DBV.wait) location.reload(); });
@@ -384,7 +400,7 @@
     MU.wt = setInterval(() => { if (!MU.wake) { clearInterval(MU.wt); return; } if (!MU.busy) muPoll(); }, 3000);
   };
   document.addEventListener('visibilitychange', () => { if (MU.wake && document.visibilityState === 'visible' && !MU.busy) muPoll(); });
-  $('muPP').onclick = () => { if (!LM.on) return muDo(MU.s && MU.s.playing ? 'pause' : 'play'); $('muMsg').textContent = ''; if (AU.paused) { if (!AU.getAttribute('src')) lmSet(true); else AU.play().catch(() => lmSet(true)); } else AU.pause(); };
+  $('muPP').onclick = () => { if (!LM.on) return muDo(MU.s && MU.s.playing ? 'pause' : 'play'); $('muMsg').textContent = ''; if (AU.paused) { lmWant(true); if (!AU.getAttribute('src')) lmSet(true); else AU.play().catch(() => lmSet(true)); } else { lmWant(false); AU.pause(); } };
   $('muNext').onclick = () => LM.on ? lmMove(1) : muDo('next'); $('muPrev').onclick = () => LM.on ? (AU.currentTime > 5 ? (AU.currentTime = 0) : lmMove(-1)) : muDo('prev');
   $('muVol').oninput = () => { MU.drag = true; if (LM.on) { AU.volume = +$('muVol').value / 100; } };
   $('muVol').onchange = () => { MU.drag = false; MU.was = null; if (LM.on) { AU.volume = +$('muVol').value / 100; localStorage.setItem('amaDblMuV', $('muVol').value); return; } muDo('vol', { v: +$('muVol').value }); };

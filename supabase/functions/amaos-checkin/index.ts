@@ -349,7 +349,7 @@ Deno.serve(async (req) => {
         const k = (b.kiosk ?? {}) as Row, cl = (v: unknown, n: number) => s(v).replace(/[\u0000-\u001f<>]/g, "").slice(0, n), num = (v: unknown) => v == null || v === "" || !isFinite(Number(v)) ? null : Math.round(Math.max(0, Math.min(100, Number(v))));
         const rep = { app: "double", at: new Date().toISOString(), fk: !!k.fk, fkErr: cl(k.fkErr, 80), volume: num(k.volume), volAt: cl(k.volAt, 30), playing: !!k.playing, song: cl(k.song, 120), list: cl(k.list, 60),
           saved: num(k.saved) === null ? null : Math.round(Number(k.saved)), total: Number.isFinite(Number(k.total)) ? Math.round(Number(k.total)) : null, spotify: !!k.spotify,
-          lists: (Array.isArray(k.lists) ? k.lists : []).slice(0, 12).map((x) => cl(x, 60)), shuf: !!k.shuf, loop: !!k.loop, pos: num(k.pos), dur: Number.isFinite(Number(k.dur)) ? Math.round(Number(k.dur)) : null };
+          lists: (Array.isArray(k.lists) ? k.lists : []).slice(0, 12).map((x) => cl(x, 60)), shuf: !!k.shuf, loop: !!k.loop, want: !!k.want, stops: (Array.isArray(k.stops) ? k.stops : []).slice(-8).map((x) => ({ at: cl((x as Row)?.at, 30), why: cl((x as Row)?.why, 60), vis: cl((x as Row)?.vis, 12), pos: Number.isFinite(Number((x as Row)?.pos)) ? Math.round(Number((x as Row)?.pos)) : null })), pos: num(k.pos), dur: Number.isFinite(Number(k.dur)) ? Math.round(Number(k.dur)) : null };
         const done = s(b.done); // 19 Dec 2026: and picks up a Reload sent from AMA OS (Check-in tablets > Tablets)
         const r = await sql`update ama_os.checkin_devices set kiosk = ${sql.json({ ...rep, ver: cl(k.ver, 20) } as never)}, last_seen = now(),
             cmd = case when ${done} <> '' and cmd->>'id' = ${done} then null else cmd end where id = ${dev.id} returning cmd`;
