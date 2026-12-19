@@ -4695,6 +4695,12 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
         '.pz-ci{display:flex;gap:10px;align-items:flex-start;margin:8px 0 0 2px;font-size:14px;cursor:pointer;font-weight:400}.pz-ci input{width:18px;height:18px;margin:1px 0 0;accent-color:var(--green);flex:none}.pz-ci.on span{color:var(--ink-3);text-decoration:line-through;text-decoration-color:var(--line-2)}.pz-ci small{display:block;font-size:11.5px;color:var(--ink-3);text-decoration:none}' +
         '.pz-inv{margin-top:14px}.pz-lost{margin-left:auto;border:1px solid var(--line-2);background:var(--panel);color:#c0392b;border-radius:9px;font:inherit;font-size:12.5px;font-weight:600;padding:5px 10px;cursor:pointer}' +
         '.pz-tags span{white-space:nowrap}@media(max-width:600px){.pz-row{flex-wrap:wrap;gap:6px 12px;padding:12px}.pz-m{flex:1 1 calc(100% - 72px)}.pz-m p{white-space:normal}.pz-ring{display:none}.pz-r{flex-direction:row;align-items:center;gap:10px;width:100%;padding-left:70px}.pz-hd h2{font-size:20px}.pz-x{padding:12px}.pz-k{padding:12px}}' +
+        '.pz-hd .pz-pv{font:inherit;font-size:13.5px;font-weight:600;color:var(--ink-2);border:1px solid var(--line-2);border-radius:10px;padding:8px 12px;background:var(--panel);cursor:pointer}.pz-hd .pz-pv[aria-pressed=true]{background:var(--ink);color:var(--panel);border-color:var(--ink)}.pz-hd .pz-pv:first-of-type{background:var(--green);color:#fff;border-color:var(--green)}' +
+        '.pz-panel{margin:0 0 14px}.pz-fg{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px 10px}.pz-fl{display:flex;flex-direction:column;gap:4px;font-size:12.5px;font-weight:600;color:var(--ink-3)}.pz-fl input,.pz-fl select,.pz-mf select{font:inherit;font-size:14px;font-weight:400;color:var(--ink);padding:8px 10px;border:1px solid var(--line-2);border-radius:10px;background:var(--panel)}' +
+        '.pz-ef,.pz-mf{margin:0 0 12px;padding:0 0 12px;border-bottom:1px solid var(--line)}.pz-supr{padding:10px 0;border-top:1px solid var(--line)}' +
+        '.pz-sl{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px}.pz-slc{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--panel);font-size:13.5px}.pz-slc.ok{border-color:var(--green);box-shadow:inset 3px 0 0 var(--green)}.pz-slc span{color:var(--ink-3)}.pz-slf{margin-top:5px;cursor:pointer;font-weight:600}.pz-slf em{font-style:normal;font-weight:500;color:var(--ink-3);font-size:12px}.pz-sls{margin-top:6px;font-size:12px;color:var(--ink-3)}' +
+        '.pz-sr{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--line);font-size:14px}.pz-sr span{color:var(--ink-3);font-size:13px}.pz-sr em{margin-left:auto;font-style:normal;font-size:12.5px;color:var(--ink-3)}' +
+        '.pz-tb{border-collapse:collapse;width:100%;font-size:14px}.pz-tb th,.pz-tb td{text-align:right;padding:7px 10px;border-top:1px solid var(--line)}.pz-tb th:first-child,.pz-tb td:first-child{text-align:left;color:var(--ink-3);font-weight:600}' +
         '.pz-empty{background:var(--panel);border:1px dashed var(--line-2);border-radius:16px;padding:34px 16px;text-align:center;color:var(--ink-3)}';
       document.head.appendChild(st);
     }
@@ -4713,7 +4719,9 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
       P.sort(function (a, b) { var x = a.date || '9999', y = b.date || '9999'; return past ? (x < y ? 1 : -1) : (x < y ? -1 : 1); });
       var cnt = function (st) { return ALL.filter(function (p) { return p.stage === st; }).length; };
       var tile = function (k, n, l, warn) { return '<button type="button" class="pz-tile' + (warn && n ? ' warn' : '') + '" data-pst="' + k + '" aria-pressed="' + (PT.st === k) + '"><b>' + n + '</b><span>' + l + '</span></button>'; };
-      var h = '<div class="pz-hd"><h2 class="sec">Birthday parties</h2><a href="' + HUB_URL + '#parties" target="_blank" rel="noopener" title="Placing or moving a party into a time slot is still done in the hub">Place a party in the hub &#8599;</a></div>' +
+      var pv = function (k, l) { return '<button type="button" class="pz-pv" data-pv="' + k + '" aria-pressed="' + (PT.view === k) + '">' + l + '</button>'; };
+      var h = '<div class="pz-hd"><h2 class="sec">Birthday parties</h2>' + (j.native ? pv('add', '+ Enquiry') + pv('slots', 'Times') + pv('staff', 'Staff') + pv('sup', 'Suppliers') + pv('score', 'Scorecard') + (j.canManage || /^(mark|tate)\b/i.test(String((ME && ME.name) || '')) ? pv('set', 'Settings') : '') +
+        '<a href="/party/book/" target="_blank" rel="noopener" title="The page families book on">Booking page &#8599;</a>' : '<a href="' + HUB_URL + '#parties" target="_blank" rel="noopener">Place a party in the hub &#8599;</a>') + '</div>' + (PT.view ? '<div class="pz-k pz-panel" id="pzPanel"></div>' : '') +
         '<div class="pz-tiles">' + tile('Week', wk, 'This week') + tile('Month', mo, 'Next 30 days') + tile('Pending', held, 'Enquiries and holds') + tile('Attn', att, 'Need attention', 1) + '</div>' +
         '<div class="pz-bar"><label class="pz-q"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="pzQ" placeholder="Search a child, parent or mobile" value="' + esc(PT.q || '') + '"></label></div>' +
         '<div class="pz-st">' + [['Upcoming', 'Upcoming', openP.length, '']].concat(stages.map(function (s) { return [s, s, cnt(s), pzCol(s)]; })).concat([['All', 'All', ALL.length, '']]).map(function (x) {
@@ -4726,6 +4734,8 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
         h += pzCard(p, j);
       });
       el.innerHTML = h;
+      Array.prototype.forEach.call(el.querySelectorAll('[data-pv]'), function (b) { b.onclick = function () { PT.view = PT.view === b.dataset.pv ? '' : b.dataset.pv; drawParty(); }; });
+      if (PT.view && $('pzPanel')) pzPanel($('pzPanel'), j);
       var qi = $('pzQ'); qi.oninput = function () { PT.q = qi.value; var pos = qi.selectionStart; drawParty(); var n = $('pzQ'); n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) {} };
       Array.prototype.forEach.call(el.querySelectorAll('[data-pst]'), function (b) { b.onclick = function () { PT.st = PT.st === b.dataset.pst && b.classList.contains('pz-tile') ? 'Upcoming' : b.dataset.pst; drawParty(); }; });
       Array.prototype.forEach.call(el.querySelectorAll('.pz-c'), function (c) {
@@ -4736,7 +4746,101 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
         Array.prototype.forEach.call(c.querySelectorAll('[data-pc]'), function (b) { b.onchange = function () { var k = b.dataset.pc; save({ check: k, on: b.checked }, function () { p.checks = p.checks || {}; if (b.checked) p.checks[k] = ME.name; else delete p.checks[k]; var keep = {}; Array.prototype.forEach.call(c.querySelectorAll('details'), function (d) { keep[d.dataset.g] = d.open; }); PT.keep = keep; drawParty(); PT.keep = null; }); }; });
         var ns = c.querySelector('.pz-save'); if (ns) ns.onclick = function () { var v = c.querySelector('.pz-note').value; save({ f: { Notes: v } }, function () { p.notes = v; }); };
         var pi = c.querySelector('.pinv'); if (pi) ptInv(pi, p);
+        var ed = c.querySelector('.pz-edit'); if (ed) ed.onclick = function () { PT.edit = PT.edit === id ? '' : id; drawParty(); };
+        var ef = c.querySelector('.pz-ef'); if (ef) pzEditWire(ef, p, j, save);
+        var mv = c.querySelector('.pz-mvb'); if (mv) mv.onclick = function () { PT.move = PT.move === id ? '' : id; drawParty(); };
+        var mf = c.querySelector('.pz-mf'); if (mf) pzMoveWire(mf, p, j, save);
       });
+    }
+    function pzReload() { hubAct({ kind: 'partyhub' }, true).then(function (r) { if (r && r.ok) PT.data = r; drawParty(); }); }
+    var PZM = function (v) { return '$' + Number(v || 0).toLocaleString('en-AU'); };
+    // 19 Dec 2026 (Tate: "move everything from the hub to AMA OS for bday parties"): what was only in the hub's Birthday Parties tile.
+    function pzEditForm(p, j) {
+      var ups = String(p.upgradeIds || '').split(',');
+      var inp = function (k, l, v, t) { return '<label class="pz-fl">' + l + '<input data-ef="' + k + '" type="' + (t || 'text') + '" value="' + esc(v == null ? '' : v) + '"></label>'; };
+      var sel = function (k, l, v) { return '<label class="pz-fl">' + l + '<select data-ef="' + k + '">' + ['Not paid', 'Paid'].map(function (x) { return '<option' + (String(v || 'Not paid') === x ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select></label>'; };
+      var hosts = (j.staff || []).filter(function (x) { return !p.school || x.schools.indexOf(p.school) > -1; });
+      return '<div class="pz-ef"><div class="pz-fg">' + inp('Parent', 'Parent', p.parent) + inp('Mobile', 'Mobile', p.mobile, 'tel') + inp('Email', 'Email', p.email, 'email') + inp('Child', 'Child', p.child) + inp('Turning', 'Turning', p.turning, 'number') + inp('Kids', 'Children', p.kids, 'number') +
+        '<label class="pz-fl">Host<input data-ef="Host" list="pzHosts" value="' + esc(p.host || '') + '"></label>' + inp('Assistants', 'Assistants (comma between)', p.assistants) + sel('Deposit', 'Deposit', p.deposit) + sel('Balance', 'Balance', p.balance) + '</div>' +
+        '<datalist id="pzHosts">' + hosts.map(function (x) { return '<option value="' + esc(x.name.split(' ')[0]) + '">' + esc(x.name + (x.host ? ' (host)' : '')) + '</option>'; }).join('') + '</datalist>' +
+        '<div class="pz-fl" style="margin-top:8px">Upgrades</div><div class="pz-ups">' + (j.upgrades || []).map(function (u) { return '<label class="pz-ci" style="margin:4px 0"><input type="checkbox" data-eu="' + esc(u.id) + '"' + (ups.indexOf(u.id) > -1 ? ' checked' : '') + '><span>' + esc(u.name) + ' <small style="display:inline">+' + PZM(u.price) + (u.schools ? ', ' + esc(u.schools.join('/')) + ' only' : '') + '</small></span></label>'; }).join('') + '</div>' +
+        '<p class="tsum" style="margin:6px 0 0">The total is worked out again from the children and upgrades. Deposit paid on a held party confirms it.</p><button type="button" class="pz-save pz-efs">Save details</button> <button type="button" class="pz-lost pz-efc" style="margin-left:6px;color:var(--ink-2)">Cancel</button><span class="pz-msg pz-efm"></span></div>';
+    }
+    function pzEditWire(f, p, j, save) {
+      f.querySelector('.pz-efc').onclick = function () { PT.edit = ''; drawParty(); };
+      f.querySelector('.pz-efs').onclick = function () {
+        var o = {}, m = f.querySelector('.pz-efm'); Array.prototype.forEach.call(f.querySelectorAll('[data-ef]'), function (i) { o[i.dataset.ef] = i.value.trim(); });
+        if (!/^04\d{8}$/.test(o.Mobile.replace(/\D/g, ''))) { m.textContent = 'Mobile must start 04 and have 10 digits.'; return; }
+        o.Upgrades = Array.prototype.filter.call(f.querySelectorAll('[data-eu]'), function (i) { return i.checked; }).map(function (i) { return i.dataset.eu; }).join(',');
+        m.textContent = 'Saving\u2026'; hubAct({ kind: 'partyupdate', id: p.id, f: o }).then(function (r) { if (r && r.ok) { PT.edit = ''; pzReload(); } else m.textContent = (r && r.error) || 'Not saved.'; });
+      };
+    }
+    function pzMoveForm(p, j) {
+      var sl = (j.slots || []).filter(function (s) { return s.date >= new Date().toISOString().slice(0, 10); }), opt = '';
+      sl.forEach(function (s) { var times = []; if (s.next) times.push(s.next.start); (s.filled || []).forEach(function (f) { if (f.party === p.id) times.unshift(f.start); });
+        times.forEach(function (t, i) { opt += '<option value="' + esc(s.date + '|' + s.school + '|' + t) + '"' + (p.date === s.date && p.school === s.school && p.start === t ? ' selected' : '') + '>' + esc(s.label + ' · ' + s.school + ' · ' + t + (s.staffed ? '' : ' · not enough staff yet (' + s.staffCount + ')') + ((s.filled || []).length ? ' · ' + s.filled.length + ' booked' : '')) + '</option>'; }); });
+      return '<div class="pz-mf"><p class="tsum" style="margin:0 0 8px">Pick the next open time on a party day, or type a date and start time. Placing an enquiry holds it for 24 hours.</p>' +
+        '<select class="pz-mfs" style="width:100%"><option value="">Next open times\u2026</option>' + opt + '</select>' +
+        '<div class="pz-fg" style="margin-top:8px"><label class="pz-fl">Or a date<input type="date" class="pz-mfd" value="' + esc(p.date || '') + '"></label><label class="pz-fl">School<select class="pz-mfc">' + Object.keys(j.days || { Marrickville: 1, Sydenham: 1 }).map(function (x) { return '<option' + (p.school === x ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select></label><label class="pz-fl">Start<input type="time" step="900" class="pz-mft" value="' + esc(p.start || '') + '"></label></div>' +
+        '<button type="button" class="pz-save pz-mfo">Place party</button>' + (p.date ? ' <button type="button" class="pz-lost pz-mfr" style="margin-left:6px">Free the time</button>' : '') + '<span class="pz-msg pz-mfm"></span></div>';
+    }
+    function pzMoveWire(f, p, j, save) {
+      var m = f.querySelector('.pz-mfm');
+      f.querySelector('.pz-mfo').onclick = function () {
+        var v = f.querySelector('.pz-mfs').value, d = f.querySelector('.pz-mfd').value, t = f.querySelector('.pz-mft').value, c = f.querySelector('.pz-mfc').value;
+        if (!v && (d !== p.date || t !== p.start || c !== p.school) && d && t) v = d + '|' + c + '|' + t;
+        if (!v) { m.textContent = 'Pick a time.'; return; }
+        m.textContent = 'Saving\u2026'; hubAct({ kind: 'partyupdate', id: p.id, slot: v }).then(function (r) { if (r && r.ok) { PT.move = ''; pzReload(); } else m.textContent = (r && r.error) || 'Not saved.'; });
+      };
+      var rl = f.querySelector('.pz-mfr'); if (rl) rl.onclick = function () { if (!confirm('Free ' + (p.child || 'this party') + '\u2019s time? The party goes back to Contacted.')) return; m.textContent = 'Saving\u2026';
+        hubAct({ kind: 'partyupdate', id: p.id, release: true }).then(function (r) { if (r && r.ok) { PT.move = ''; pzReload(); } else m.textContent = (r && r.error) || 'Not saved.'; }); };
+    }
+    function pzPanel(el, j) {
+      var v = PT.view, msg = '<span class="pz-msg" id="pzPm"></span>', say = function (t) { var x = $('pzPm'); if (x) x.textContent = t; };
+      if (v === 'add') {
+        var f = function (k, l, t, ph) { return '<label class="pz-fl">' + l + '<input data-pa="' + k + '" type="' + (t || 'text') + '" placeholder="' + (ph || '') + '"></label>'; };
+        el.innerHTML = '<h3>New enquiry<button type="button" class="pz-lost" data-pvx style="color:var(--ink-2)">Close</button></h3><div class="pz-fg">' + f('parent', 'Parent *') + f('mobile', 'Mobile *', 'tel', '04') + f('email', 'Email', 'email') + f('child', 'Child') + f('turning', 'Turning', 'number') + f('kids', 'Children', 'number', '20') +
+          '<label class="pz-fl">School<select data-pa="school"><option value="">Not sure</option>' + Object.keys(j.days || {}).map(function (x) { return '<option>' + esc(x) + '</option>'; }).join('') + '</select></label>' + f('dates', 'Dates they want') + f('source', 'How they asked', 'text', 'Phone call') + '</div>' +
+          '<textarea class="pz-note" data-pa="notes" placeholder="Notes"></textarea><button type="button" class="pz-save" id="pzAddGo">Add enquiry</button>' + msg + '<p class="tsum" style="margin:8px 0 0">Nothing is sent to the family. To hold a time, open the party after adding it and tap Place.</p>';
+        $('pzAddGo').onclick = function () { var o = { kind: 'partyadd' }; Array.prototype.forEach.call(el.querySelectorAll('[data-pa]'), function (i) { o[i.dataset.pa] = i.value.trim(); });
+          if (!o.parent || !/^04\d{8}$/.test(o.mobile.replace(/\D/g, ''))) { say('Add the parent and a mobile starting 04.'); return; }
+          say('Saving\u2026'); hubAct(o).then(function (r) { if (r && r.ok) { PT.view = ''; PT.open = r.id; PT.st = 'Upcoming'; pzReload(); } else say((r && r.error) || 'Not saved.'); }); };
+      } else if (v === 'slots') {
+        var sl = (j.slots || []), last = '';
+        el.innerHTML = '<h3>Party times, next 2 months<button type="button" class="pz-lost" data-pvx style="color:var(--ink-2)">Close</button></h3><p class="tsum" style="margin:0 0 10px">A time is offered to families once 2 staff (one a host) say they can do it. Green: families can book it now.</p><div class="pz-sl">' +
+          sl.map(function (s) { var mo = s.date.slice(0, 7), hd = mo !== last ? '<div class="pz-mo" style="grid-column:1/-1;margin:10px 2px 2px">' + esc(new Date(s.date + 'T12:00:00').toLocaleDateString('en-AU', { month: 'long', year: 'numeric' })) + '</div>' : ''; last = mo;
+            return hd + '<div class="pz-slc' + (s.bookable ? ' ok' : '') + '"><b>' + esc(s.label) + '</b> <span>' + esc(s.school) + '</span>' +
+              (s.filled || []).map(function (f) { return '<div class="pz-slf" data-po="' + esc(f.party) + '">' + esc(f.start) + ' ' + esc(f.child || 'Party') + ' <em>' + esc(f.stage) + '</em></div>'; }).join('') +
+              '<div class="pz-sls">' + (s.next ? 'Next ' + esc(s.next.start) : 'Full') + ' · ' + (s.staffCount ? esc(s.staff.join(', ')) : 'no staff yet') + '</div></div>'; }).join('') + '</div>';
+        Array.prototype.forEach.call(el.querySelectorAll('[data-po]'), function (b) { b.onclick = function () { PT.view = ''; PT.open = b.dataset.po; PT.st = 'All'; drawParty(); var n = document.querySelector('.pz-c[data-id="' + b.dataset.po + '"]'); if (n) n.scrollIntoView({ block: 'start' }); }; });
+      } else if (v === 'staff') {
+        el.innerHTML = '<h3>Staff who can do parties<button type="button" class="pz-lost" data-pvx style="color:var(--ink-2)">Close</button></h3><p class="tsum" style="margin:0 0 8px">They tick their times in the Instructor Hub (My availability), or on their own link.</p><div id="pzLinks">' +
+          (j.staff || []).map(function (x) { return '<div class="pz-sr"><b>' + esc(x.name) + '</b> <span>' + esc((x.host ? 'Host · ' : '') + x.schools.join(', ')) + '</span><em>' + (x.saved ? 'Saved ' + esc(x.saved) : 'Not saved yet') + '</em></div>'; }).join('') + '</div>' +
+          (j.canManage || /^(mark|tate)\b/i.test(String((ME && ME.name) || '')) ? '<button type="button" class="pz-save" id="pzLk">Show their personal links</button>' + msg : '');
+        var lk = $('pzLk'); if (lk) lk.onclick = function () { say('Loading\u2026'); hubAct({ kind: 'partylinks' }).then(function (r) { if (!r || !r.ok) { say((r && r.error) || 'Could not load.'); return; } say('');
+          $('pzLinks').innerHTML = r.links.map(function (x) { return '<div class="pz-sr"><b>' + esc(x.name) + '</b><input readonly value="' + esc(x.link) + '" onclick="this.select()" style="flex:1;min-width:180px;font:inherit;font-size:12.5px;padding:6px 8px;border:1px solid var(--line-2);border-radius:8px"></div>'; }).join(''); }); };
+      } else if (v === 'sup') {
+        var S = j.suppliers || [], row = function (x) { x = x || {}; return '<div class="pz-fg pz-supr" data-row="' + esc(x.row || '') + '">' + ['type:Type', 'name:Name', 'contact:Contact', 'phone:Phone', 'email:Email', 'link:Website', 'orderBy:Order (days before)', 'notes:Notes'].map(function (k) { var a = k.split(':'); return '<label class="pz-fl">' + a[1] + '<input data-sp="' + a[0] + '" value="' + esc(x[a[0]] == null ? '' : x[a[0]]) + '"></label>'; }).join('') +
+          '<label class="pz-ci" style="align-self:end"><input type="checkbox" data-sp="active"' + (x.active === false ? '' : ' checked') + '><span>Active</span></label><button type="button" class="pz-save pz-sps" style="align-self:end">Save</button></div>'; };
+        el.innerHTML = '<h3>Suppliers<button type="button" class="pz-lost" data-pvx style="color:var(--ink-2)">Close</button></h3><p class="tsum" style="margin:0 0 8px">Families order and pay these directly.</p>' + S.map(row).join('') + '<div class="pz-mo" style="margin:14px 2px 6px">Add a supplier</div>' + row(null) + msg;
+        Array.prototype.forEach.call(el.querySelectorAll('.pz-sps'), function (b) { b.onclick = function () { var r = b.closest('.pz-supr'), o = { kind: 'partysupplier', row: r.dataset.row ? +r.dataset.row : 0 };
+          Array.prototype.forEach.call(r.querySelectorAll('[data-sp]'), function (i) { o[i.dataset.sp] = i.type === 'checkbox' ? i.checked : i.value.trim(); });
+          say('Saving\u2026'); hubAct(o).then(function (x) { if (x && x.ok) { say('Saved.'); pzReload(); } else say((x && x.error) || 'Not saved.'); }); }; });
+      } else if (v === 'score') {
+        var sc = j.score || [], cell = function (k, f) { return sc.map(function (m) { return '<td>' + (f ? f(m[k]) : esc(m[k])) + '</td>'; }).join(''); };
+        el.innerHTML = '<h3>Scorecard<button type="button" class="pz-lost" data-pvx style="color:var(--ink-2)">Close</button></h3><table class="pz-tb"><tr><th></th>' + sc.map(function (m) { return '<th>' + esc(new Date(m.month + '-15').toLocaleDateString('en-AU', { month: 'long', year: 'numeric' })) + '</th>'; }).join('') + '</tr>' +
+          '<tr><td>Enquiries</td>' + cell('enquiries') + '</tr><tr><td>Parties booked</td>' + cell('booked') + '</tr><tr><td>Delivered</td>' + cell('delivered') + '</tr><tr><td>Party slots</td>' + cell('slots') + '</tr><tr><td>Slots used</td>' + cell('utilisation', function (x) { return x + '%'; }) + '</tr>' +
+          '<tr><td>Revenue</td>' + cell('revenue', PZM) + '</tr><tr><td>Average party</td>' + cell('avg', PZM) + '</tr><tr><td>Children</td>' + cell('kids') + '</tr></table>';
+      } else if (v === 'set') {
+        var boss = /^(mark|tate)\b/i.test(String((ME && ME.name) || ''));
+        el.innerHTML = '<h3>Settings<button type="button" class="pz-lost" data-pvx style="color:var(--ink-2)">Close</button></h3>' +
+          '<label class="pz-fl">Deposit payment link (shown to families after they hold a time)<input id="pzPay" type="url" placeholder="https://" value="' + esc(j.payLink || '') + '"></label><button type="button" class="pz-save" id="pzPayGo">Save link</button>' +
+          '<div class="pz-mo" style="margin:16px 2px 8px">Automations</div><label class="pz-ci"><input type="checkbox" id="pzAuto"' + (j.auto ? ' checked' : '') + (boss ? '' : ' disabled') + '><span>Free a 24-hour hold when it runs out without a deposit, and move booked parties through the stages by date<small>Mark\u2019s call. No texts or emails are sent either way: family and staff party texts stay off.</small></span></label>' + msg;
+        $('pzPayGo').onclick = function () { say('Saving\u2026'); hubAct({ kind: 'partysettings', payLink: $('pzPay').value.trim() }).then(function (r) { say(r && r.ok ? 'Saved.' : (r && r.error) || 'Not saved.'); if (r && r.ok) j.payLink = $('pzPay').value.trim(); }); };
+        var au = $('pzAuto'); au.onchange = function () { if (!confirm((au.checked ? 'Switch on' : 'Switch off') + ' party automations?')) { au.checked = !au.checked; return; } say('Saving\u2026');
+          hubAct({ kind: 'partysettings', auto: au.checked }).then(function (r) { say(r && r.ok ? 'Saved.' : (r && r.error) || 'Not saved.'); if (r && r.ok) j.auto = au.checked; else au.checked = !au.checked; }); };
+      }
+      Array.prototype.forEach.call(el.querySelectorAll('[data-pvx]'), function (b) { b.onclick = function () { PT.view = ''; drawParty(); }; });
     }
     function pzChecks(p, j) { var n = 0, d = 0; (j.checks || []).forEach(function (g) { g.items.forEach(function (it, i) { n++; if (p.checks && p.checks[g.k + i]) d++; }); }); return { n: n, d: d }; }
     // which checklist group is due now for this party (by days to go)
@@ -4765,7 +4869,8 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
       var st = (j.stages || []).filter(function (s) { return s !== 'Lost'; }), ci = st.indexOf(p.stage), due = pzDue(p), money = function (v) { var n = Number(String(v == null ? '' : v).replace(/[^\d.\-]/g, '')); return String(v || '') === '' ? '\u2013' : isNaN(n) ? esc(v) : '$' + n.toLocaleString('en-AU', { maximumFractionDigits: 2 }); };
       var h = '<div class="pz-x"><div class="pz-steps">' + st.map(function (s, i) { return '<button type="button" data-ps="' + esc(s) + '" class="' + (p.stage === 'Lost' ? '' : i < ci ? 'done' : i === ci ? 'cur' : '') + '" title="Move to ' + esc(s) + '"><i></i>' + esc(s) + '</button>'; }).join('') + '</div>' +
         (p.stage === 'Lost' ? '<p class="tsum" style="margin:-6px 0 12px;color:#c0392b;font-weight:600">This party is marked Lost. Tap a stage to bring it back.</p>' : '') +
-        '<div class="pz-g"><div class="pz-k"><h3>Details' + (p.stage !== 'Lost' ? '<button type="button" class="pz-lost" data-ps="Lost">Mark as lost</button>' : '') + '</h3><dl class="pz-dl">' +
+        '<div class="pz-g"><div class="pz-k"><h3>Details<span style="display:flex;gap:6px;margin-left:auto">' + (j.native ? '<button type="button" class="pz-lost pz-edit" style="color:var(--ink-2)">' + (PT.edit === p.id ? 'Close' : 'Edit') + '</button><button type="button" class="pz-lost pz-mvb" style="color:var(--green)">' + (PT.move === p.id ? 'Close' : p.date ? 'Move' : 'Place') + '</button>' : '') + (p.stage !== 'Lost' ? '<button type="button" class="pz-lost" data-ps="Lost" style="margin-left:0">Lost</button>' : '') + '</span></h3>' +
+        (PT.move === p.id ? pzMoveForm(p, j) : '') + (PT.edit === p.id ? pzEditForm(p, j) : '<dl class="pz-dl">' +
         '<dt>Parent</dt><dd>' + esc(p.parent || '\u2013') + '</dd>' +
         '<dt>Mobile</dt><dd>' + (p.mobile ? '<a href="tel:' + esc(p.mobile) + '">' + esc(p.mobile) + '</a>' : '\u2013') + '</dd>' +
         (p.email ? '<dt>Email</dt><dd><a href="mailto:' + esc(p.email) + '">' + esc(p.email) + '</a></dd>' : '') +
@@ -4776,7 +4881,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
         '<dt>Host</dt><dd>' + esc([p.host, p.assistants].filter(Boolean).join(', ') || 'Not assigned') + '</dd>' +
         (p.holdUntil || p.holdExpired ? '<dt>Hold</dt><dd' + (p.holdExpired ? ' style="color:#c0392b;font-weight:600"' : '') + '>' + esc(p.holdExpired ? 'Expired' : 'Until ' + p.holdUntil) + '</dd>' : '') +
         (p.source ? '<dt>Source</dt><dd>' + esc(p.source) + (p.created ? ', ' + esc(p.created) : '') + '</dd>' : '') +
-        (p.opp ? '<dt>GHL</dt><dd><a href="' + esc(p.opp) + '" target="_blank" rel="noopener">Opportunities &#8599;</a></dd>' : '') + '</dl>' +
+        (p.opp ? '<dt>GHL</dt><dd><a href="' + esc(p.opp) + '" target="_blank" rel="noopener">Opportunities &#8599;</a></dd>' : '') + (p.extras && p.extras.medical ? '<dt>Medical</dt><dd>' + esc(p.extras.medical) + '</dd>' : '') + (p.extras && p.extras.dates ? '<dt>Dates wanted</dt><dd>' + esc(p.extras.dates) + '</dd>' : '') + (p.extras && p.extras.member ? '<dt>Trains at AMA</dt><dd>' + esc(p.extras.member) + '</dd>' : '') + '</dl>') +
         '<div class="pz-money"><div><small>Total</small><b>' + money(p.total) + '</b></div><div><small>Deposit</small><b>' + money(p.deposit) + '</b></div><div class="' + (Number(String(p.balance || 0).replace(/[^\d.\-]/g, '')) > 0 ? 'due' : '') + '"><small>Balance</small><b>' + money(p.balance) + '</b></div></div>' +
         '<textarea class="pz-note" placeholder="Notes for this party">' + esc(p.notes || '') + '</textarea><button type="button" class="pz-save">Save notes</button><span class="pz-msg"></span></div>' +
         '<div class="pz-k"><h3>Checklist <span style="text-transform:none;letter-spacing:0;font-weight:600">' + pzChecks(p, j).d + ' of ' + pzChecks(p, j).n + ' done</span></h3>' +

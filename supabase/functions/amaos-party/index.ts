@@ -5,8 +5,13 @@
 //   door    {d}            the party and who's coming (names only), for the check-in tablet
 //   checkin {d, id, undo?} a family on the list checks in (or is taken back off)
 //   signup  {d, ...}       a family not on the list (or not signed yet) signs the waiver at the door and is checked in
+// 19 Dec 2026 (the hub's party pages move here, _shared/party.ts):
+//   slots   {school?}      the party times a family can book (site/party/book/)
+//   book    {mode, ...}    a family holds a slot for 24 hours ("book") or asks us to call ("info")
+//   staff   {t, save?, yes?} a staff member's party availability, from their personal link (site/party/staff/)
 import { cors } from "../_shared/amaos.ts";
 import { pubCheckin, pubDoor, pubInvite, pubRsvp, pubSignup } from "../_shared/partyinv.ts";
+import { partyPublic, partyRequest, partyStaffPublic } from "../_shared/party.ts";
 
 type Row = Record<string, unknown>;
 Deno.serve(async (req) => {
@@ -20,6 +25,9 @@ Deno.serve(async (req) => {
     if (act === "door") return json(await pubDoor(b));
     if (act === "checkin") return json(await pubCheckin(b));
     if (act === "signup") return json(await pubSignup(b));
+    if (act === "slots") return json(await partyPublic(b));
+    if (act === "book") return json(await partyRequest(b));
+    if (act === "staff") return json(await partyStaffPublic(b));
     return json({ ok: false, error: "Unknown request" });
   } catch (e) {
     console.log("amaos-party " + String((e as Error).stack ?? e).slice(0, 400));
