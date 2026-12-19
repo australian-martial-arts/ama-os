@@ -15,7 +15,7 @@ type Row = Record<string, unknown>;
 type Tab = (source: string, keyCol: string) => Promise<(Row & { _row: number })[]>;
 const TZ = "Australia/Sydney", LOC = "mJHWOMMUzCTf7U6UVESA", s = (v: unknown) => String(v ?? "");
 export const PARTY = {
-  pkg: { name: "General Package", price: 680, kids: 20, max: 30, extraKid: 25, mins: 90 },
+  pkg: { name: "General Package", price: 720, kids: 20, max: 30, extraKid: 20, mins: 90 }, // 19 Dec 2026 (Tate): new parties $720, $20 per extra child (was $680 / $25)
   upgrades: [
     { id: "turtle", name: "Ninja Turtle Upgrade", price: 150, mins: 0, desc: "Party host dressed as Michelangelo, themed decorations" },
     { id: "warrior", name: "Ninja Warrior Upgrade", price: 200, mins: 30, desc: "Ninja Warrior obstacle course, extra 30 minutes" },
@@ -50,7 +50,10 @@ const hmOf = (m: number) => ("0" + Math.floor(m / 60)).slice(-2) + ":" + ("0" + 
 const nice = (x: string) => { const m = mins(x), h = Math.floor(m / 60), mm = m % 60; return ((h + 11) % 12 + 1) + (mm ? ":" + ("0" + mm).slice(-2) : "") + (h < 12 ? "am" : "pm"); };
 const dayNice = (ymd: string) => AU({ timeZone: "UTC", weekday: "short", day: "numeric", month: "short" }).format(new Date(ymd + "T12:00:00Z")).replace(",", "");
 const upList = (ids: unknown) => s(ids).split(",").map((x) => x.trim()).filter(Boolean).map((id) => PARTY.upgrades.find((u) => u.id === id)).filter(Boolean) as typeof PARTY.upgrades;
-const price = (kids: unknown, ups: typeof PARTY.upgrades) => PARTY.pkg.price + Math.max(0, (Number(kids) || 0) - PARTY.pkg.kids) * PARTY.pkg.extraKid + ups.reduce((t, u) => t + u.price, 0);
+// Parties made before the 19 Dec 2026 price rise keep the old package price ($680, $25 per extra child) when staff change their numbers.
+const PRICE_FROM = Date.parse("2026-12-19T00:00:00+11:00");
+const price = (kids: unknown, ups: typeof PARTY.upgrades, created?: unknown) => { const old = !!created && Date.parse(s(created)) < PRICE_FROM, base = old ? 680 : PARTY.pkg.price, extra = old ? 25 : PARTY.pkg.extraKid;
+  return base + Math.max(0, (Number(kids) || 0) - PARTY.pkg.kids) * extra + ups.reduce((t, u) => t + u.price, 0); };
 const firstCap = (n: unknown) => { const f = s(n).trim().split(/\s+/)[0]; return f.charAt(0).toUpperCase() + f.slice(1).toLowerCase(); };
 const holdGone = (p: Row) => p.Stage === "Held (24h)" && !!p["Hold until"] && new Date(s(p["Hold until"])).getTime() < Date.now();
 const live = (p: Row) => !!cell(p.Date) && !!p.Start && p.Stage !== "Lost" && !holdGone(p) && ["Held (24h)", "Confirmed", "Planning", "Locked (7 days)", "Ready", "Completed", "Follow-up", "Closed"].includes(s(p.Stage));
@@ -192,7 +195,7 @@ export async function partyUpdate(who: { name: string }, b: Row, tab: Tab) {
   if (b.check) { let ck: Record<string, string> = {}; try { ck = JSON.parse(s(p.Checklist) || "{}"); } catch { /* */ } if (b.on) ck[s(b.check)] = s(who.name) + " " + AU({ timeZone: TZ, day: "numeric", month: "short" }).format(new Date()); else delete ck[s(b.check)]; f.Checklist = JSON.stringify(ck); }
   ["Parent", "Mobile", "Email", "Child", "Turning", "Kids", "Host", "Assistants", "Notes", "Deposit", "Balance"].forEach((k) => { if (bf && bf[k] !== undefined) f[k] = s(bf[k]).slice(0, 600); });
   if (bf && bf.Deposit === "Paid" && p.Stage === "Held (24h)") { f.Stage = "Confirmed"; f["Hold until"] = ""; }
-  if (bf && (bf.Kids !== undefined || bf.Upgrades !== undefined)) { const ups = upList(bf.Upgrades !== undefined ? bf.Upgrades : p.Upgrades); if (bf.Upgrades !== undefined) f.Upgrades = ups.map((u) => u.id).join(","); f.Total = price(bf.Kids !== undefined ? bf.Kids : p.Kids, ups); }
+  if (bf && (bf.Kids !== undefined || bf.Upgrades !== undefined)) { const ups = upList(bf.Upgrades !== undefined ? bf.Upgrades : p.Upgrades); if (bf.Upgrades !== undefined) f.Upgrades = ups.map((u) => u.id).join(","); f.Total = price(bf.Kids !== undefined ? bf.Kids : p.Kids, ups, p.Created); }
   if (b.slot) {
     const x = s(b.slot).split("|"), m = PARTY.pkg.mins + upList(f.Upgrades !== undefined ? f.Upgrades : p.Upgrades).reduce((a, u) => Math.max(a, u.mins), 0);
     f.Date = x[0]; f.School = x[1]; f.Start = x[2]; f.End = hmOf(mins(x[2]) + m);
@@ -339,9 +342,13 @@ async function staffPeople() {
 /** Public: the slots a family can book (hub partyPublic_). */
 export async function partyPublic(b: Row) {
   const { tab, staff } = await staffPeople(), ps = await rows(tab), av = await availMap();
-  const sl = (await slots(ps, tab, staff, av.m, { school: PARTY.days[s(b.school)] ? s(b.school) : undefined })).filter((x) => x.bookable && x.next).map((x) => ({
+  const all = await slots(ps, tab, staff, av.m, { school: PARTY.days[s(b.school)] ? s(b.school) : undefined });
+  const sl = all.filter((x) => x.bookable && x.next).map((x) => ({
     id: x.date + "|" + x.school + "|" + x.next!.start, date: x.date, label: x.label, school: x.school, start: x.next!.start, time: nice(x.next!.start) + "–" + nice(x.next!.end), longOk: x.next!.longOk, bigOk: x.bigOk }));
-  return { ok: true, pkg: PARTY.pkg, deposit: PARTY.deposit, upgrades: PARTY.upgrades, slots: sl, address: ADDRESS, schools: Object.keys(PARTY.days) };
+  // 19 Dec 2026 (Tate: a calendar on the booking page): every party day in the window, so the calendar can show days that are open, full,
+  // or a party day with no team yet ("ask": the family can ask about it). Names of staff or other families are never sent.
+  const days = all.map((x) => ({ date: x.date, school: x.school, label: x.label, state: x.bookable && x.next ? "open" : x.next ? "ask" : "full" }));
+  return { ok: true, pkg: PARTY.pkg, deposit: PARTY.deposit, upgrades: PARTY.upgrades, slots: sl, days, address: ADDRESS, schools: Object.keys(PARTY.days), minLeadDays: PARTY.minLeadDays };
 }
 
 /** Public: a family holds a slot for 24 hours, or asks for more information (hub partyRequest_). Sends nothing to the family. */

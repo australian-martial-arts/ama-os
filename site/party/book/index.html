@@ -9,122 +9,251 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/party/party.css?v=20261219b">
-<!-- 19 Dec 2026 (Tate: "move everything from the hub to AMA OS for bday parties"): the family booking page (was the hub's partypublic /
-     partyrequest). A family picks a school and an open time (only times with a host and assistant free), the number of children and any
-     upgrades, then either holds the time for 24 hours ($200 deposit locks it in) or asks us to call first. Sends no texts or emails:
-     Busra and Mark get an in-app notice, and the party shows in AMA OS Birthday parties. Talks to amaos-party (act slots / book). -->
+<!-- 19 Dec 2026 (Tate: "birthday party booking system could be a lot better"; chose a calendar date picker and a better look and feel):
+     the family booking page, step by step: 1 the party (photos, what's included, reviews, pick a school), 2 a month calendar (open days,
+     party days not open online yet = "ask us", booked out), 3 children and upgrades (with photos; upgrades that don't fit the time are
+     greyed with the reason), 4 your details, 5 check and send (hold for 24 hours, or ask us to call). The phone's back button goes back a
+     step. Photos and the "what's included" list come from AMA's own website birthday party page (site/party/img/, resized).
+     Sends no texts or emails: Busra and Mark get an in-app notice and the party shows in AMA OS Birthday parties (amaos-party slots/book). -->
 <style>
-.hero{border-radius:22px;background:linear-gradient(160deg,#00563A,#003d29);color:#fff;padding:26px 22px;margin:0 0 16px;position:relative;overflow:hidden}
-.hero h1{color:#fff;font-size:28px;line-height:1.15;margin:0 0 6px}.hero p{margin:0;color:#d4eadc;font-size:15px}
-.hero .pr{display:inline-block;margin-top:14px;background:#FAEC1E;color:#003d29;font-weight:800;border-radius:999px;padding:6px 14px;font-size:15px}
-.hero ul{margin:14px 0 0;padding:0;list-style:none;display:grid;gap:6px;font-size:14px;color:#e8f4ec}.hero li:before{content:"\2713";color:#FAEC1E;font-weight:800;margin-right:8px}
-.seg{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin:4px 0 6px}
-.seg button,.slot,.up{font:inherit;border:1.5px solid var(--line);background:#fff;border-radius:14px;padding:12px;cursor:pointer;text-align:left;color:inherit}
-.seg button{text-align:center;font-weight:600}.seg button.on,.slot.on,.up.on{border-color:#007C52;background:#eef8f2;box-shadow:0 0 0 2px #007C52 inset}
-.days{display:grid;gap:14px}.day h3{margin:0 0 8px;font-size:14px;color:var(--mut);font-weight:600}
-.slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}.slot b{display:block;font-size:15px}.slot span{font-size:13px;color:var(--mut)}
-.ups{display:grid;gap:8px}.up{display:flex;gap:12px;align-items:flex-start}.up .bx{flex:none;width:22px;height:22px;border-radius:7px;border:2px solid #b9c9bf;display:grid;place-items:center;margin-top:1px}
-.up.on .bx{background:#007C52;border-color:#007C52}.up.on .bx:after{content:"\2713";color:#fff;font-size:13px;font-weight:800}.up b{display:block}.up span{font-size:13px;color:var(--mut)}.up i{font-style:normal;margin-left:auto;font-weight:700;white-space:nowrap}
-.up.off{opacity:.45;cursor:not-allowed}
-.num{display:flex;align-items:center;gap:12px}.num button{width:44px;height:44px;border-radius:12px;border:1.5px solid var(--line);background:#fff;font-size:22px;cursor:pointer}.num b{font-size:24px;min-width:40px;text-align:center}
-.tot{display:flex;justify-content:space-between;align-items:baseline;padding:12px 0 0;border-top:1px solid var(--line);margin-top:12px}.tot b{font-size:22px}
-.tot small{display:block;color:var(--mut);font-size:13px}
-.none{color:var(--mut);font-size:14.5px;background:#f6f8f7;border-radius:12px;padding:14px}
+body{padding-bottom:96px}
+main{padding-top:14px}
+.prog{display:flex;align-items:center;gap:10px;margin:0 0 14px}.prog .bk{flex:none;width:40px;height:40px;border-radius:12px;border:1px solid var(--line);background:#fff;font-size:20px;color:var(--g);cursor:pointer;display:grid;place-items:center}
+.prog .bk[hidden]{display:block;visibility:hidden}.prog .pt{flex:1}.prog .pt small{display:block;color:var(--mut);font-size:12.5px;font-weight:600;letter-spacing:.02em}.prog .pt b{font-size:17px;color:var(--g)}
+.prog .pb{height:5px;border-radius:9px;background:var(--line);overflow:hidden;margin-top:6px}.prog .pb i{display:block;height:100%;background:var(--g2);transition:width .3s}
+.hero{border-radius:20px;overflow:hidden;position:relative;margin:0 0 16px;background:#003d29;color:#fff}
+.hero img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover}
+.hero .ov{position:absolute;inset:auto 0 0 0;padding:60px 20px 18px;background:linear-gradient(180deg,rgba(0,40,27,0),rgba(0,40,27,.92) 55%)}
+.hero h1{color:#fff;font-size:27px;line-height:1.15;margin:0 0 4px}.hero p{margin:0;color:#e1f0e7;font-size:14.5px}
+.chip{display:inline-block;background:#FAEC1E;color:#003d29;font-weight:800;border-radius:999px;padding:5px 13px;font-size:14.5px;margin-top:10px}
+.inc{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:9px}.inc li{display:flex;gap:10px;align-items:flex-start;font-size:14.5px}
+.inc li:before{content:"\2713";flex:none;width:22px;height:22px;border-radius:50%;background:var(--mint);color:var(--g2);font-weight:800;font-size:12px;display:grid;place-items:center;margin-top:1px}
+.revs{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -16px 16px;padding:0 16px 4px}.revs::-webkit-scrollbar{display:none}
+.rev{flex:0 0 78%;scroll-snap-align:start;background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 16px;font-size:14px}.rev .st{color:#f2a900;letter-spacing:2px;font-size:13px}.rev p{margin:4px 0 0}
+.sch{display:grid;gap:10px}.sc{display:flex;gap:12px;align-items:center;text-align:left;font:inherit;color:inherit;background:#fff;border:1.5px solid var(--line);border-radius:16px;padding:14px;cursor:pointer;width:100%}
+.sc .ic{flex:none;width:44px;height:44px;border-radius:12px;background:var(--mint);color:var(--g);display:grid;place-items:center;font-weight:800}
+.sc b{display:block;font-size:16px}.sc span{display:block;font-size:13px;color:var(--mut)}.sc.on{border-color:var(--g2);box-shadow:0 0 0 2px var(--g2) inset;background:#f2faf5}.sc.on .ic{background:var(--g2);color:#fff}
+.lnk{display:block;width:100%;background:none;border:0;font:inherit;color:var(--g2);font-weight:700;font-size:14.5px;padding:14px;cursor:pointer;text-align:center}
+.cal{background:#fff;border:1px solid var(--line);border-radius:18px;padding:14px 12px 10px}
+.cal .mh{display:flex;align-items:center;justify-content:space-between;margin:0 4px 10px}.cal .mh b{font-size:17px;color:var(--g)}
+.cal .mh button{width:38px;height:38px;border-radius:11px;border:1px solid var(--line);background:#fff;font-size:18px;color:var(--g);cursor:pointer}.cal .mh button:disabled{opacity:.3;cursor:default}
+.cal .gr{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}.cal .dw{text-align:center;font-size:11.5px;font-weight:700;color:var(--mut);padding:2px 0 4px}
+.cal .d{aspect-ratio:1;border-radius:12px;border:0;background:none;font:inherit;font-size:15px;color:#b4c0b9;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:0}
+.cal .d.p{cursor:pointer;color:var(--ink)}.cal .d.open{background:#e3f4ea;color:var(--g);font-weight:700}.cal .d.ask{background:#f4f6f5;color:var(--ink)}.cal .d.full{color:#b4c0b9;text-decoration:line-through}
+.cal .d i{width:6px;height:6px;border-radius:50%;background:transparent}.cal .d.open i{background:var(--g2)}.cal .d.ask i{background:#c3cfc8}
+.cal .d.on{background:var(--g2)!important;color:#fff!important}.cal .d.on i{background:#fff}.cal .d.td{box-shadow:inset 0 0 0 1.5px #c9d6ce}
+.leg{display:flex;flex-wrap:wrap;gap:6px 14px;margin:10px 4px 2px;font-size:12.5px;color:var(--mut)}.leg span{display:inline-flex;align-items:center;gap:6px}.leg i{width:12px;height:12px;border-radius:4px;display:inline-block}
+.pick{margin-top:14px}.times{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:8px}
+.tm{font:inherit;text-align:left;background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:12px 14px;cursor:pointer;color:inherit}.tm b{display:block;font-size:16px}.tm span{font-size:12.5px;color:var(--mut)}
+.tm.on{border-color:var(--g2);box-shadow:0 0 0 2px var(--g2) inset;background:#f2faf5}
+.box{background:#f4f6f5;border-radius:14px;padding:14px 16px;font-size:14.5px}.box b{display:block;margin-bottom:2px}.box .ghost{margin-top:12px;font-size:15.5px;padding:12px}
+.num{display:flex;align-items:center;gap:14px}.num button{width:48px;height:48px;border-radius:14px;border:1.5px solid var(--line);background:#fff;font-size:24px;cursor:pointer;color:var(--g)}.num b{font-size:30px;min-width:48px;text-align:center;color:var(--g)}
+.ups{display:grid;grid-template-columns:1fr 1fr;gap:10px}@media (max-width:340px){.ups{grid-template-columns:1fr}}
+.up{position:relative;font:inherit;color:inherit;text-align:left;background:#fff;border:1.5px solid var(--line);border-radius:16px;padding:0;overflow:hidden;cursor:pointer;display:flex;flex-direction:column}
+.up .ph{aspect-ratio:16/10;background:linear-gradient(150deg,#00563A,#007C52);display:grid;place-items:center;color:#FAEC1E;font-size:30px;font-weight:800}.up .ph img{width:100%;height:100%;object-fit:cover;display:block}
+.up .ph.disco{background:linear-gradient(150deg,#3b0a5c,#c2185b)}.up .ph.turtle{background:linear-gradient(150deg,#1b5e20,#f57c00)}
+.up .bd{padding:10px 12px 12px}.up b{display:block;font-size:15px}.up span{display:block;font-size:12.5px;color:var(--mut);line-height:1.4}.up em{font-style:normal;font-weight:800;color:var(--g);font-size:15px;display:block;margin-top:4px}
+.up .bx{position:absolute;top:10px;right:10px;width:28px;height:28px;border-radius:50%;background:rgba(255,255,255,.95);border:2px solid #c9d6ce;display:grid;place-items:center}
+.up.on{border-color:var(--g2);box-shadow:0 0 0 2px var(--g2) inset}.up.on .bx{background:var(--g2);border-color:#fff}.up.on .bx:after{content:"\2713";color:#fff;font-weight:800;font-size:14px}
+.up.off{opacity:.5;cursor:not-allowed}.up .why{color:var(--red);font-weight:600}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}@media (max-width:480px){.two{grid-template-columns:1fr}}
-textarea.t{display:block;width:100%;box-sizing:border-box;min-height:80px;resize:vertical;font:inherit;font-size:16px;padding:12px 14px;border:1.5px solid var(--line);border-radius:12px;background:#fff}
-.modes{display:grid;gap:10px}.mode{border:1.5px solid var(--line);border-radius:14px;padding:14px;cursor:pointer;background:#fff;text-align:left;font:inherit;color:inherit}
-.mode.on{border-color:#007C52;box-shadow:0 0 0 2px #007C52 inset;background:#eef8f2}.mode b{display:block;font-size:15.5px}.mode span{font-size:13.5px;color:var(--mut)}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}.seg button{font:inherit;font-weight:600;border:1.5px solid var(--line);background:#fff;border-radius:12px;padding:11px;cursor:pointer;color:inherit}.seg button.on{border-color:var(--g2);box-shadow:0 0 0 2px var(--g2) inset;background:#f2faf5}
+textarea.t{display:block;width:100%;min-height:84px;resize:vertical;font:inherit;font-size:16px;padding:12px 14px;border:1px solid #c9d6ce;border-radius:12px;background:#fff}
+.sum{display:grid;gap:0}.sum div{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);font-size:14.5px}.sum div:last-child{border:0}.sum div span{color:var(--mut)}.sum div b{text-align:right}
+.sum .tt b{font-size:19px;color:var(--g)}
+.modes{display:grid;gap:10px}.mode{font:inherit;color:inherit;text-align:left;background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:14px;cursor:pointer}.mode b{display:block;font-size:15.5px}.mode span{font-size:13.5px;color:var(--mut)}
+.mode.on{border-color:var(--g2);box-shadow:0 0 0 2px var(--g2) inset;background:#f2faf5}
+.foot2{position:fixed;left:0;right:0;bottom:0;background:rgba(255,255,255,.97);border-top:1px solid var(--line);padding:10px 16px calc(10px + env(safe-area-inset-bottom));backdrop-filter:blur(8px);z-index:5}
+.foot2 .in{max-width:640px;margin:0 auto;display:flex;align-items:center;gap:14px}.foot2 .tl{flex:1;min-width:0}.foot2 .tl small{display:block;font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.foot2 .tl b{font-size:20px;color:var(--g)}
+.foot2 .go{width:auto;flex:none;padding:14px 26px;font-size:16.5px}
+.ferr{max-width:640px;margin:0 auto 6px;text-align:center}
+.ttl{font-size:20px;margin:0 0 4px}.lead{color:var(--mut);font-size:14.5px;margin:0 0 14px}
 </style>
 </head>
 <body>
 <header><div class="in"><img src="https://www.australianmartialarts.com.au/wp-content/uploads/2019/12/logo1-273x300.png" alt="AMA"><div><b>Australian Martial Arts Academy</b><span>Birthday parties</span></div></div></header>
 <main id="app"><p class="msg">Finding party times…</p></main>
+<div class="foot2" id="foot" hidden></div>
 <script src="/config.js"></script>
 <script src="/party/party.js?v=20261219b"></script>
 <script>
 (function () {
-  var P = window.AMA_PARTY, esc = P.esc, app = document.getElementById('app'), q = new URLSearchParams(location.search);
-  var D = null, S = { school: q.get('school') || '', slot: '', kids: 20, ups: {}, mode: 'book', parent: '', mobile: '', email: '', child: '', turning: '', member: '', notes: '', medical: '', dates: '', tried: false, busy: false, err: '' };
+  var P = window.AMA_PARTY, esc = P.esc, app = document.getElementById('app'), foot = document.getElementById('foot'), q = new URLSearchParams(location.search);
+  var D = null, S = { step: 'party', school: q.get('school') || '', day: '', slot: '', month: '', kids: 15, ups: {}, mode: 'book', parent: '', mobile: '', email: '', child: '', turning: '', member: '', notes: '', medical: '', dates: '', tried: {}, busy: false, err: '' };
+  var IMG = { warrior: 'warrior', castle: 'castle', nerf: 'nerf' }, MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  var DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], DOWL = ['Sundays', 'Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays'];
   var money = function (n) { return '$' + Number(n || 0).toLocaleString('en-AU'); };
+  var ymdD = function (s) { return new Date(s + 'T12:00:00'); };
+  function steps() { return S.mode === 'info' ? ['party', 'extras', 'details', 'review'] : ['party', 'date', 'extras', 'details', 'review']; }
+  var TITLE = { party: 'Your party', date: 'Pick a date', extras: 'Children and upgrades', details: 'Your details', review: 'Check and send' };
   function slotOf() { return (D.slots || []).filter(function (s) { return s.id === S.slot; })[0] || null; }
   function upOk(u) { return !u.schools || !S.school || u.schools.indexOf(S.school) > -1; }
-  function total() { var t = D.pkg.price + Math.max(0, S.kids - D.pkg.kids) * D.pkg.extraKid; D.upgrades.forEach(function (u) { if (S.ups[u.id] && upOk(u)) t += u.price; }); return t; }
-  function problems() { var p = {}, sl = slotOf();
-    if (!S.parent.trim()) p.parent = 'Add your name.';
-    if (!/^04\d{8}$/.test(String(S.mobile).replace(/\D/g, '').replace(/^614/, '04'))) p.mobile = 'Add a mobile number, like 0412 345 678.';
-    if (S.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(S.email.trim())) p.email = 'Check your email address.';
-    if (!S.child.trim()) p.child = 'Add the birthday child\u2019s name.';
-    if (S.mode === 'book') { if (!sl) p.slot = 'Pick a party time above.';
-      else { var long = D.upgrades.some(function (u) { return S.ups[u.id] && upOk(u) && u.mins; }); if (long && !sl.longOk) p.slot = 'That time is too late for an upgrade that adds 30 minutes. Pick an earlier time or take the upgrade off.';
-        if (S.kids > 20 && !sl.bigOk) p.slot = 'For more than 20 children we need to check we have extra staff. Choose \u201cAsk us first\u201d below and we\u2019ll call you.'; } }
+  function upWhy(u) { var sl = slotOf();
+    if (!upOk(u)) return 'AMA ' + (u.schools || []).join(', ') + ' only';
+    if (u.mins && sl && !sl.longOk && !S.ups[u.id]) return 'Your time is too late for an extra 30 minutes';
+    return ''; }
+  function chosenUps() { return D.upgrades.filter(function (u) { return S.ups[u.id] && upOk(u); }); }
+  function total() { var t = D.pkg.price + Math.max(0, S.kids - D.pkg.kids) * D.pkg.extraKid; chosenUps().forEach(function (u) { t += u.price; }); return t; }
+  function hrs(m) { return Math.floor(m / 60) + (m % 60 ? '\u00bd' : '') + ' hours'; }
+  function length() { return hrs(D.pkg.mins + chosenUps().reduce(function (a, u) { return Math.max(a, u.mins || 0); }, 0)); }
+  function dshort(ymd) { return ymdD(ymd).toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short' }).replace(',', ''); }
+  function partyDays(school) { var seen = {}; (D.days || []).forEach(function (d) { if (d.school === school) seen[ymdD(d.date).getDay()] = 1; }); return Object.keys(seen).map(Number).sort(function (a, b) { return (a || 7) - (b || 7); }).map(function (n) { return DOWL[n]; }); }
+  function words(a) { return a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]; }
+
+  function problems(step) { var p = {}, sl = slotOf();
+    if (step === 'party' && !S.school) p.school = 'Pick a school.';
+    if (step === 'date' && !sl) p.slot = 'Pick a day and a time, or ask us about a day.';
+    if (step === 'extras' && S.mode === 'book' && sl) {
+      if (chosenUps().some(function (u) { return u.mins; }) && !sl.longOk) p.extras = 'Your time is too late for an upgrade that adds 30 minutes. Take it off, or go back and pick an earlier time.';
+      if (S.kids > 20 && !sl.bigOk) p.extras = 'For more than 20 children we need to check we have extra staff. Keep it to 20 for now, or choose \u201cAsk us first\u201d at the end and we\u2019ll call you.'; }
+    if (step === 'details') {
+      if (!S.parent.trim()) p.parent = 'Add your name.';
+      if (!/^04\d{8}$/.test(String(S.mobile).replace(/\D/g, '').replace(/^614/, '04'))) p.mobile = 'Add a mobile number, like 0412 345 678.';
+      if (S.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(S.email.trim())) p.email = 'Check your email address.';
+      if (!S.child.trim()) p.child = 'Add the birthday child\u2019s name.'; }
     return p; }
-  function fld(k, label, type, ph, req, extra) { var pr = S.tried ? problems() : {};
+
+  function go(step, push) { S.step = step; S.err = ''; if (push !== false) history.pushState({ st: step }, '', ''); draw(); window.scrollTo(0, 0); }
+  window.onpopstate = function (e) { var st = (e.state && e.state.st) || 'party'; if (steps().indexOf(st) < 0) st = 'party'; S.step = st; S.err = ''; draw(); };
+  function next() { var st = steps(), i = st.indexOf(S.step), pr = problems(S.step);
+    S.tried[S.step] = true;
+    if (Object.keys(pr).length) { draw(); var b = app.querySelector('.bad,.err.on'); if (b) b.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+    if (S.step === 'review') return send();
+    go(st[i + 1]); }
+
+  // ---- step 1: the party
+  function stepParty(pr) {
+    var h = '<div class="hero"><img src="/party/img/celebrate.jpg" alt="Children celebrating at an AMA birthday party"><div class="ov"><h1>Birthday parties at AMA</h1>' +
+      '<p>Exciting games, fun challenges, martial arts and unforgettable moments, including cutting the cake with a real samurai sword!</p>' +
+      '<span class="chip">' + money(D.pkg.price) + ' for up to ' + D.pkg.kids + ' children</span></div></div>';
+    h += '<div class="card"><h2>What\u2019s included</h2><ul class="inc"><li>' + hrs(D.pkg.mins) + ' of activities and games led by our party instructors</li><li>Pizza and drinks</li>' +
+      '<li>A pass for every guest to come back for two free classes</li><li>A wooden board for the birthday child to break and take home</li><li>A medal for the birthday child</li><li>Cut the cake with a real samurai sword!</li></ul>' +
+      '<p class="sub" style="margin-top:12px">You just bring the cake and party bags. Up to ' + D.pkg.max + ' children (' + money(D.pkg.extraKid) + ' for each child over ' + D.pkg.kids + ').</p></div>';
+    h += '<div class="revs">' + [['All his friends loved the special martial arts and self defence activities and they had a lot of fun!'], ['The staff were professional, the activities were fun and the parents got to chill out! The kids also loved the pizza and drinks provided.'], ['We highly recommend Australian Martial Arts for a kids birthday party!']].map(function (r) {
+      return '<div class="rev"><span class="st">\u2605\u2605\u2605\u2605\u2605</span><p>\u201c' + esc(r[0]) + '\u201d</p></div>'; }).join('') + '</div>';
+    h += '<div class="card"><h2>Where would you like the party?</h2><div class="sch" style="margin-top:10px">' + D.schools.map(function (s) { var pd = partyDays(s);
+      return '<button type="button" class="sc' + (S.school === s ? ' on' : '') + '" data-school="' + esc(s) + '"><span class="ic">' + esc(s[0]) + '</span><span><b>AMA ' + esc(s) + '</b><span>' + esc(D.address[s] || '') + '</span>' + (pd.length ? '<span>Parties on ' + esc(words(pd)) + '</span>' : '') + '</span></button>'; }).join('') + '</div>' +
+      '<p class="err' + (pr.school ? ' on' : '') + '">' + esc(pr.school || '') + '</p></div>';
+    h += '<button type="button" class="lnk" data-ask="1">Not ready to pick a date? Ask us to call you</button>';
+    return h;
+  }
+  // ---- step 2: the calendar
+  function stepDate(pr) {
+    var mine = (D.days || []).filter(function (d) { return d.school === S.school; }), by = {}; mine.forEach(function (d) { by[d.date] = d; });
+    var months = []; mine.forEach(function (d) { var m = d.date.slice(0, 7); if (months.indexOf(m) < 0) months.push(m); });
+    if (!months.length) return '<h2 class="ttl">Pick a date</h2><div class="box"><b>No party days at AMA ' + esc(S.school) + ' in the next two months.</b>Ask us and we\u2019ll find a date that works.<button type="button" class="ghost" data-ask="1">Ask us to call me</button></div>';
+    if (months.indexOf(S.month) < 0) { var firstOpen = mine.filter(function (d) { return d.state === 'open'; })[0]; S.month = (firstOpen || mine[0]).date.slice(0, 7); }
+    var mi = months.indexOf(S.month), y = +S.month.slice(0, 4), m = +S.month.slice(5, 7) - 1, first = new Date(y, m, 1), lead = (first.getDay() + 6) % 7, nd = new Date(y, m + 1, 0).getDate();
+    var today = new Date(), tdy = today.getFullYear() + '-' + ('0' + (today.getMonth() + 1)).slice(-2) + '-' + ('0' + today.getDate()).slice(-2);
+    var g = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(function (x) { return '<div class="dw">' + x + '</div>'; }).join('');
+    for (var i = 0; i < lead; i++) g += '<div></div>';
+    for (var d = 1; d <= nd; d++) { var k = S.month + '-' + ('0' + d).slice(-2), x = by[k];
+      g += '<button type="button" class="d' + (x ? ' p ' + x.state : '') + (S.day === k ? ' on' : '') + (k === tdy ? ' td' : '') + '"' + (x ? ' data-day="' + k + '"' : ' disabled') + ' aria-label="' + esc(k) + '">' + d + '<i></i></button>'; }
+    var h = '<h2 class="ttl">Pick a date</h2><p class="lead">AMA ' + esc(S.school) + ' runs parties on ' + esc(words(partyDays(S.school))) + '. Green days have a time you can book now.</p>';
+    h += '<div class="cal"><div class="mh"><button type="button" data-mon="-1"' + (mi <= 0 ? ' disabled' : '') + ' aria-label="Previous month">\u2039</button><b>' + MON[m] + ' ' + y + '</b><button type="button" data-mon="1"' + (mi >= months.length - 1 ? ' disabled' : '') + ' aria-label="Next month">\u203a</button></div>' +
+      '<div class="gr">' + g + '</div><div class="leg"><span><i style="background:#e3f4ea;box-shadow:inset 0 0 0 2px #007C52"></i>Book now</span><span><i style="background:#f4f6f5;box-shadow:inset 0 0 0 1px #c3cfc8"></i>Ask us</span><span><i style="background:#fff;box-shadow:inset 0 0 0 1px #dfe8e2"></i>Booked out</span></div></div>';
+    var sel = by[S.day];
+    if (sel) {
+      var dl = ymdD(sel.date).toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'long' });
+      if (sel.state === 'open') { var ts = D.slots.filter(function (s) { return s.date === sel.date && s.school === S.school; });
+        h += '<div class="pick"><h2>' + esc(dl) + '</h2><div class="times">' + ts.map(function (s) { return '<button type="button" class="tm' + (S.slot === s.id ? ' on' : '') + '" data-slot="' + esc(s.id) + '"><b>' + esc(s.time) + '</b><span>' + esc(s.longOk ? 'Room for a 2-hour party' : '90-minute party') + '</span></button>'; }).join('') + '</div></div>'; }
+      else if (sel.state === 'ask') h += '<div class="pick box"><b>' + esc(dl) + '</b>This day isn\u2019t open for online booking yet. Ask us and we\u2019ll check if we can fit your party in.<button type="button" class="ghost" data-askday="' + esc(sel.date) + '">Ask us about this day</button></div>';
+      else h += '<div class="pick box"><b>' + esc(dl) + '</b>This day is booked out. Please pick another day.</div>';
+    }
+    h += '<p class="err' + (pr.slot ? ' on' : '') + '">' + esc(pr.slot || '') + '</p><p class="sub" style="margin-top:14px;font-size:13px">Online bookings open ' + (D.minLeadDays || 7) + ' days ahead. For something sooner, call us on 02 9569 1943.</p>';
+    return h;
+  }
+  // ---- step 3: children and upgrades
+  function stepExtras(pr) {
+    var h = '<h2 class="ttl">Children and upgrades</h2><p class="lead">Your best guess is fine. You confirm the final number a week before.</p>';
+    h += '<div class="card"><h2>How many children?</h2><div class="num" style="margin-top:8px"><button type="button" data-kd="-1" aria-label="Fewer">\u2212</button><b>' + S.kids + '</b><button type="button" data-kd="1" aria-label="More">+</button></div>' +
+      '<p class="sub" style="margin-top:8px">' + D.pkg.kids + ' children are included. ' + (S.kids > D.pkg.kids ? (S.kids - D.pkg.kids) + ' extra \u00d7 ' + money(D.pkg.extraKid) + ' = ' + money((S.kids - D.pkg.kids) * D.pkg.extraKid) + '.' : 'Up to ' + D.pkg.max + ' in total.') + '</p></div>';
+    h += '<h2 style="margin:4px 0 2px">Make it even bigger</h2><p class="lead">Optional. Add as many as you like.</p><div class="ups">' + D.upgrades.map(function (u) { var why = upWhy(u), on = S.ups[u.id] && upOk(u);
+      return '<button type="button" class="up' + (on ? ' on' : '') + (why ? ' off' : '') + '" data-up="' + esc(u.id) + '"' + (why ? ' disabled' : '') + '><div class="ph ' + esc(u.id) + '">' + (IMG[u.id] ? '<img src="/party/img/' + IMG[u.id] + '.jpg" alt="" loading="lazy">' : esc(u.id === 'disco' ? '\u2726' : '\u2605')) + '</div><span class="bx"></span>' +
+        '<div class="bd"><b>' + esc(u.name.replace(/ Upgrade$/, '')) + '</b><span>' + esc(u.desc) + '</span>' + (why ? '<span class="why">' + esc(why) + '</span>' : '') + '<em>+' + money(u.price) + '</em></div></button>'; }).join('') + '</div>';
+    h += '<p class="err' + (pr.extras ? ' on' : '') + '">' + esc(pr.extras || '') + '</p>';
+    return h;
+  }
+  function fld(k, label, type, ph, req, pr, extra) {
     return '<div><label class="f" for="f_' + k + '">' + label + (req ? ' <i>*</i>' : ' <small>(optional)</small>') + '</label><input class="t' + (pr[k] ? ' bad' : '') + '" id="f_' + k + '" data-k="' + k + '" type="' + type + '" placeholder="' + ph + '" value="' + esc(S[k]) + '"' + (extra || '') + '><p class="err' + (pr[k] ? ' on' : '') + '">' + esc(pr[k] || '') + '</p></div>'; }
+  // ---- step 4: details
+  function stepDetails(pr) {
+    var h = '<h2 class="ttl">Your details</h2><p class="lead">So we can reach you about the party.</p><div class="card"><div class="two">' + fld('parent', 'Your name', 'text', 'Full name', 1, pr, ' autocomplete="name"') + fld('mobile', 'Mobile', 'tel', '0412 345 678', 1, pr, ' autocomplete="tel" inputmode="tel"') + '</div>' +
+      fld('email', 'Email', 'email', 'name@example.com', 0, pr, ' autocomplete="email"') + '</div>';
+    h += '<div class="card"><h2>The birthday child</h2><div class="two">' + fld('child', 'Name', 'text', 'First name', 1, pr, ' autocapitalize="words"') + fld('turning', 'Turning', 'number', 'e.g. 7', 0, pr, ' inputmode="numeric" min="1" max="18"') + '</div>' +
+      '<label class="f">Do they train at AMA? <small>(optional)</small></label><div class="seg">' + ['Yes', 'No'].map(function (x) { return '<button type="button" data-member="' + x + '" class="' + (S.member === x ? 'on' : '') + '">' + x + '</button>'; }).join('') + '</div>' +
+      '<label class="f" for="f_medical">Allergies or medical info <small>(optional)</small></label><input class="t" id="f_medical" data-k="medical" type="text" placeholder="e.g. nut allergy" value="' + esc(S.medical) + '"></div>';
+    h += '<div class="card">' + (S.mode === 'info' ? fld('dates', 'Dates you\u2019d like', 'text', 'e.g. any Saturday in March', 0, pr) : '') +
+      '<label class="f" for="f_notes"' + (S.mode === 'info' ? '' : ' style="margin-top:0"') + '>Anything else? <small>(optional)</small></label><textarea class="t" id="f_notes" data-k="notes" placeholder="Questions, themes, ideas">' + esc(S.notes) + '</textarea></div>';
+    return h;
+  }
+  // ---- step 5: check and send
+  function stepReview() { var sl = slotOf(), ups = chosenUps();
+    var rows = [['Where', 'AMA ' + (S.school || 'to be decided')], ['When', S.mode === 'book' && sl ? dshort(sl.date) + ', ' + sl.time : (S.dates || 'We\u2019ll find a date with you')],
+      ['Birthday child', S.child + (S.turning ? ', turning ' + S.turning : '')], ['Children', S.kids + ''], ['Upgrades', ups.length ? ups.map(function (u) { return u.name.replace(/ Upgrade$/, ''); }).join(', ') : 'None'], ['Party length', length()]];
+    var h = '<h2 class="ttl">Check and send</h2><p class="lead">Nothing is charged on this page.</p><div class="card"><div class="sum">' + rows.map(function (r) { return '<div><span>' + esc(r[0]) + '</span><b>' + esc(r[1]) + '</b></div>'; }).join('') +
+      '<div class="tt"><span>Party total</span><b>' + money(total()) + '</b></div></div></div>';
+    if (sl) h += '<div class="card"><h2>How would you like to go ahead?</h2><div class="modes" style="margin-top:10px">' +
+      '<button type="button" class="mode' + (S.mode === 'book' ? ' on' : '') + '" data-mode="book"><b>Hold this time for 24 hours</b><span>We keep it just for you. Pay the ' + money(D.deposit) + ' deposit within 24 hours to lock it in. It comes off the total.</span></button>' +
+      '<button type="button" class="mode' + (S.mode === 'info' ? ' on' : '') + '" data-mode="info"><b>Ask us first</b><span>No booking yet. Our team will call you to talk it through.</span></button></div></div>';
+    else h += '<div class="box">Our team will call you on ' + esc(S.mobile) + ' to talk it through and find the best date.</div>';
+    return h;
+  }
+
   function draw() {
     if (!D) return;
-    var pr = S.tried ? problems() : {}, schools = D.schools || Object.keys(D.address || {});
-    var list = (D.slots || []).filter(function (s) { return !S.school || s.school === S.school; }), byDay = {}, order = [];
-    list.forEach(function (s) { if (!byDay[s.date]) { byDay[s.date] = []; order.push(s.date); } byDay[s.date].push(s); });
-    var h = '<div class="hero"><h1>Birthday parties at AMA</h1><p>90 minutes of martial arts games, a board break for the birthday child, and pizza, drinks and the party room after.</p>' +
-      '<span class="pr">' + money(D.pkg.price) + ' for up to ' + D.pkg.kids + ' children</span><ul><li>A party host and assistant run everything</li><li>Up to ' + D.pkg.max + ' children (' + money(D.pkg.extraKid) + ' each over ' + D.pkg.kids + ')</li><li>' + money(D.deposit) + ' deposit locks in your date</li></ul></div>';
-    h += '<div class="card"><h2>Where</h2><div class="seg">' + schools.map(function (s) { return '<button type="button" data-school="' + esc(s) + '" class="' + (S.school === s ? 'on' : '') + '">AMA ' + esc(s) + '</button>'; }).join('') + '</div>' +
-      (S.school && D.address[S.school] ? '<p class="sub" style="margin:6px 0 0">' + esc(D.address[S.school]) + '</p>' : '') + '</div>';
-    h += '<div class="card"><h2>When</h2>' + (S.mode === 'info' ? '<p class="sub">You\u2019ve chosen to ask us first, so a time is optional.</p>' : '') +
-      (order.length ? '<div class="days">' + order.map(function (d) { return '<div class="day"><h3>' + esc(byDay[d][0].label) + '</h3><div class="slots">' + byDay[d].map(function (s) {
-        return '<button type="button" class="slot' + (S.slot === s.id ? ' on' : '') + '" data-slot="' + esc(s.id) + '"><b>' + esc(s.time) + '</b><span>AMA ' + esc(s.school) + '</span></button>'; }).join('') + '</div></div>'; }).join('') + '</div>'
-        : '<p class="none">' + (S.school ? 'No open times at AMA ' + esc(S.school) + ' right now.' : 'No open party times right now.') + ' Choose \u201cAsk us first\u201d below, tell us the dates you\u2019d like, and we\u2019ll call you.</p>') +
-      '<p class="err' + (pr.slot ? ' on' : '') + '">' + esc(pr.slot || '') + '</p></div>';
-    h += '<div class="card"><h2>How many children?</h2><div class="num"><button type="button" data-kd="-1" aria-label="Fewer">\u2212</button><b>' + S.kids + '</b><button type="button" data-kd="1" aria-label="More">+</button></div>' +
-      '<p class="sub" style="margin:8px 0 0">Your best guess is fine. You confirm final numbers a week before.</p></div>';
-    h += '<div class="card"><h2>Upgrades <small style="font-weight:500;color:var(--mut);font-size:13px">(optional)</small></h2><div class="ups">' + D.upgrades.map(function (u) { var ok = upOk(u);
-      return '<button type="button" class="up' + (S.ups[u.id] && ok ? ' on' : '') + (ok ? '' : ' off') + '" data-up="' + esc(u.id) + '"' + (ok ? '' : ' disabled') + '><span class="bx"></span><div><b>' + esc(u.name) + '</b><span>' + esc(u.desc) + (ok ? '' : ' (AMA ' + esc((u.schools || []).join(', ')) + ' only)') + '</span></div><i>+' + money(u.price) + '</i></button>'; }).join('') + '</div>' +
-      '<div class="tot"><div>Party total<small>Plus ' + money(D.pkg.extraKid) + ' for each child over ' + D.pkg.kids + '</small></div><b>' + money(total()) + '</b></div></div>';
-    h += '<div class="card"><h2>Your details</h2><div class="two">' + fld('parent', 'Your name', 'text', 'Full name', 1, ' autocomplete="name"') + fld('mobile', 'Mobile', 'tel', '0412 345 678', 1, ' autocomplete="tel" inputmode="tel"') + '</div>' +
-      fld('email', 'Email', 'email', 'name@example.com', 0, ' autocomplete="email"') + '<div class="two">' + fld('child', 'Birthday child\u2019s name', 'text', 'First name', 1, ' autocapitalize="words"') + fld('turning', 'Turning', 'number', 'e.g. 7', 0, ' inputmode="numeric" min="1" max="18"') + '</div>' +
-      '<label class="f">Does your child train at AMA? <small>(optional)</small></label><div class="seg">' + ['Yes', 'No'].map(function (x) { return '<button type="button" data-member="' + x + '" class="' + (S.member === x ? 'on' : '') + '">' + x + '</button>'; }).join('') + '</div>' +
-      (S.mode === 'info' ? fld('dates', 'Dates you\u2019d like', 'text', 'e.g. any Saturday in March', 0) : '') +
-      '<label class="f" for="f_medical">Allergies or medical info <small>(optional)</small></label><input class="t" id="f_medical" data-k="medical" type="text" placeholder="e.g. nut allergy" value="' + esc(S.medical) + '">' +
-      '<label class="f" for="f_notes" style="margin-top:12px">Anything else <small>(optional)</small></label><textarea class="t" id="f_notes" data-k="notes" placeholder="Questions, themes, ideas">' + esc(S.notes) + '</textarea></div>';
-    h += '<div class="card"><h2>How would you like to go ahead?</h2><div class="modes">' +
-      '<button type="button" class="mode' + (S.mode === 'book' ? ' on' : '') + '" data-mode="book"><b>Hold this time for 24 hours</b><span>We keep it just for you. Pay the ' + money(D.deposit) + ' deposit within 24 hours to lock it in.</span></button>' +
-      '<button type="button" class="mode' + (S.mode === 'info' ? ' on' : '') + '" data-mode="info"><b>Ask us first</b><span>No booking yet. Busra will call you to talk it through and find the best date.</span></button></div></div>';
-    h += '<button type="button" class="go" id="go"' + (S.busy ? ' disabled' : '') + '>' + (S.busy ? 'Sending\u2026' : S.mode === 'book' ? 'Hold my party time' : 'Ask AMA to call me') + '</button><p class="err' + (S.err ? ' on' : '') + '" style="text-align:center">' + esc(S.err) + '</p>' +
-      '<p class="foot">Australian Martial Arts Academy \u00b7 Questions? Call us on 02 9569 1943.</p>';
-    app.innerHTML = h; wire();
+    var st = steps(); if (st.indexOf(S.step) < 0) S.step = st[0];
+    var i = st.indexOf(S.step), pr = S.tried[S.step] ? problems(S.step) : {};
+    var h = '<div class="prog"><button type="button" class="bk" id="bk"' + (i ? '' : ' hidden') + ' aria-label="Back">\u2039</button><div class="pt"><small>Step ' + (i + 1) + ' of ' + st.length + '</small><b>' + TITLE[S.step] + '</b><div class="pb"><i style="width:' + Math.round((i + 1) / st.length * 100) + '%"></i></div></div></div>';
+    h += ({ party: stepParty, date: stepDate, extras: stepExtras, details: stepDetails, review: stepReview })[S.step](pr);
+    h += '<p class="foot">Australian Martial Arts Academy \u00b7 Questions? Call us on 02 9569 1943.</p>';
+    app.innerHTML = h;
+    var sl = slotOf(), lbl = S.step === 'review' ? (S.busy ? 'Sending\u2026' : S.mode === 'book' && sl ? 'Hold my party' : 'Ask AMA to call me') : 'Next';
+    var sub = S.step === 'party' ? 'From' : sl && S.mode === 'book' ? dshort(sl.date) + ' \u00b7 ' + sl.time.split('\u2013')[0] : 'Party total';
+    foot.hidden = false;
+    foot.innerHTML = (S.err ? '<p class="err on ferr">' + esc(S.err) + '</p>' : '') + '<div class="in"><div class="tl"><small>' + esc(sub) + '</small><b>' + money(S.step === 'party' ? D.pkg.price : total()) + '</b></div><button type="button" class="go" id="go"' + (S.busy ? ' disabled' : '') + '>' + lbl + '</button></div>';
+    wire();
   }
+  function on(sel, fn) { [].forEach.call(app.querySelectorAll(sel), function (b) { b.onclick = function () { fn(b); }; }); }
   function wire() {
-    [].forEach.call(app.querySelectorAll('[data-k]'), function (el) { el.oninput = function () { S[el.dataset.k] = el.value; if (S.tried) { var pr = problems(), k = el.dataset.k; el.classList.toggle('bad', !!pr[k]); var e = el.nextElementSibling; if (e && e.classList.contains('err')) { e.classList.toggle('on', !!pr[k]); e.textContent = pr[k] || ''; } } }; });
-    [].forEach.call(app.querySelectorAll('[data-school]'), function (b) { b.onclick = function () { S.school = S.school === b.dataset.school ? '' : b.dataset.school; var sl = slotOf(); if (sl && S.school && sl.school !== S.school) S.slot = ''; draw(); }; });
-    [].forEach.call(app.querySelectorAll('[data-slot]'), function (b) { b.onclick = function () { S.slot = S.slot === b.dataset.slot ? '' : b.dataset.slot; var sl = slotOf(); if (sl) { S.school = sl.school; S.mode = 'book'; } draw(); }; });
-    [].forEach.call(app.querySelectorAll('[data-kd]'), function (b) { b.onclick = function () { S.kids = Math.max(1, Math.min(D.pkg.max, S.kids + (+b.dataset.kd))); draw(); }; });
-    [].forEach.call(app.querySelectorAll('[data-up]'), function (b) { b.onclick = function () { S.ups[b.dataset.up] = !S.ups[b.dataset.up]; draw(); }; });
-    [].forEach.call(app.querySelectorAll('[data-member]'), function (b) { b.onclick = function () { S.member = S.member === b.dataset.member ? '' : b.dataset.member; draw(); }; });
-    [].forEach.call(app.querySelectorAll('[data-mode]'), function (b) { b.onclick = function () { S.mode = b.dataset.mode; draw(); }; });
-    document.getElementById('go').onclick = send;
+    document.getElementById('go').onclick = next;
+    var bk = document.getElementById('bk'); if (bk) bk.onclick = function () { history.back(); };
+    [].forEach.call(app.querySelectorAll('[data-k]'), function (el) { el.oninput = function () { S[el.dataset.k] = el.value; if (S.tried[S.step]) { var pr = problems(S.step), k = el.dataset.k; el.classList.toggle('bad', !!pr[k]); var e = el.nextElementSibling; if (e && e.classList.contains('err')) { e.classList.toggle('on', !!pr[k]); e.textContent = pr[k] || ''; } } }; });
+    on('[data-school]', function (b) { if (S.school !== b.dataset.school) { S.school = b.dataset.school; S.day = ''; S.slot = ''; S.month = ''; } draw(); });
+    on('[data-ask]', function () { S.mode = 'info'; S.slot = ''; go('extras'); });
+    on('[data-mon]', function (b) { var mine = []; (D.days || []).forEach(function (d) { var m = d.date.slice(0, 7); if (d.school === S.school && mine.indexOf(m) < 0) mine.push(m); }); var i = mine.indexOf(S.month) + (+b.dataset.mon); if (mine[i]) S.month = mine[i]; draw(); });
+    on('[data-day]', function (b) { S.day = b.dataset.day; S.slot = ''; var ts = D.slots.filter(function (s) { return s.date === S.day && s.school === S.school; }); if (ts.length === 1) S.slot = ts[0].id; draw();
+      var p = app.querySelector('.pick'); if (p) p.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); });
+    on('[data-slot]', function (b) { S.slot = b.dataset.slot; S.mode = 'book'; draw(); });
+    on('[data-askday]', function (b) { S.mode = 'info'; S.slot = ''; S.dates = dshort(b.dataset.askday) + ' at AMA ' + S.school; go('extras'); });
+    on('[data-kd]', function (b) { S.kids = Math.max(1, Math.min(D.pkg.max, S.kids + (+b.dataset.kd))); draw(); });
+    on('[data-up]', function (b) { S.ups[b.dataset.up] = !S.ups[b.dataset.up]; draw(); });
+    on('[data-member]', function (b) { S.member = S.member === b.dataset.member ? '' : b.dataset.member; draw(); });
+    on('[data-mode]', function (b) { S.mode = b.dataset.mode; if (S.mode === 'info' && slotOf() && !S.dates) { var sl = slotOf(); S.dates = dshort(sl.date) + ' ' + sl.time; } draw(); });
   }
   function send() {
-    S.tried = true; S.err = ''; var pr = problems();
-    if (Object.keys(pr).length) { draw(); var b = app.querySelector('.bad,.err.on'); if (b) b.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
-    S.busy = true; draw();
-    var sl = slotOf(), ups = D.upgrades.filter(function (u) { return S.ups[u.id] && upOk(u); }).map(function (u) { return u.id; }).join(',');
-    P.call({ act: 'book', mode: S.mode, slot: S.mode === 'book' && sl ? sl.id : '', school: S.school, parent: S.parent, mobile: S.mobile, email: S.email, child: S.child, turning: S.turning, kids: S.kids, upgrades: ups,
+    S.busy = true; S.err = ''; draw();
+    var sl = slotOf(), book = S.mode === 'book' && sl;
+    P.call({ act: 'book', mode: book ? 'book' : 'info', slot: book ? sl.id : '', school: S.school, parent: S.parent, mobile: S.mobile, email: S.email, child: S.child, turning: S.turning, kids: S.kids, upgrades: chosenUps().map(function (u) { return u.id; }).join(','),
       member: S.member, medical: S.medical, notes: S.notes, dates: S.dates, source: q.get('src') || 'Party page' }).then(function (r) {
       S.busy = false;
-      if (!r || !r.ok) { S.err = (r && r.error) || 'That didn\u2019t go through. Please try again.'; if (/taken/.test(S.err)) { S.slot = ''; load(); } draw(); return; }
+      if (!r || !r.ok) { S.err = (r && r.error) || 'That didn\u2019t go through. Please try again.'; if (/taken/.test(S.err)) { S.slot = ''; load().then(function () { go('date'); }); return; } draw(); return; }
       done(r, sl);
     });
   }
   function done(r, sl) {
-    window.scrollTo(0, 0);
+    window.scrollTo(0, 0); foot.hidden = true; history.replaceState({ st: 'done' }, '', '');
     app.innerHTML = '<div class="done"><div class="tick"><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#007C52" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>' +
       (r.mode === 'book' ? '<h1>Your party time is on hold</h1><p>' + esc(sl.label) + ', ' + esc(sl.time) + ' at AMA ' + esc(sl.school) + ' is held for ' + esc(S.child) + ' until <b>' + esc(r.holdUntil) + '</b>.</p>' +
-        '<p>To lock it in, pay the ' + money(r.deposit) + ' deposit before then.' + (r.payLink ? '' : ' Busra will be in touch with how to pay.') + '</p>' +
+        '<p>To lock it in, pay the ' + money(r.deposit) + ' deposit before then.' + (r.payLink ? '' : ' Our team will be in touch with how to pay.') + '</p>' +
         (r.payLink ? '<a class="go" style="display:block;text-decoration:none;text-align:center" href="' + esc(r.payLink) + '" target="_blank" rel="noopener">Pay the ' + money(r.deposit) + ' deposit</a>' : '') +
-        '<p class="note">Party total ' + money(r.total) + ' (the deposit comes off it). The balance and any extra children are due a week before.</p>'
-        : '<h1>Thanks, ' + esc(S.parent.split(' ')[0]) + '!</h1><p>We\u2019ve got your details. Busra or one of our team will call you on ' + esc(S.mobile) + ' to talk about ' + esc(S.child) + '\u2019s party.</p>') +
-      '</div><p class="foot">Australian Martial Arts Academy \u00b7 Questions? Call us on 02 9569 1943.</p>';
+        '<p class="note" style="margin-top:16px">Party total ' + money(r.total) + ' (the deposit comes off it). The balance and any extra children are due a week before.</p>'
+        : '<h1>Thanks, ' + esc(S.parent.split(' ')[0]) + '!</h1><p>We\u2019ve got your details. Our team will call you on ' + esc(S.mobile) + ' to talk about ' + esc(S.child) + '\u2019s party.</p>') +
+      '<img src="/party/img/sword.jpg" alt="" style="width:100%;border-radius:16px;margin-top:18px"></div><p class="foot">Australian Martial Arts Academy \u00b7 Questions? Call us on 02 9569 1943.</p>';
   }
-  function load() { return P.call({ act: 'slots' }).then(function (r) { if (!r || !r.ok) { app.innerHTML = '<p class="msg">' + esc((r && r.error) || 'Something went wrong. Please refresh the page.') + '</p>'; return; } D = r; if (S.slot && !slotOf()) S.slot = ''; draw(); }); }
+  function load() { return P.call({ act: 'slots' }).then(function (r) { if (!r || !r.ok) { app.innerHTML = '<p class="msg">' + esc((r && r.error) || 'Something went wrong. Please refresh the page.') + '</p>'; return; }
+    D = r; D.schools = D.schools || Object.keys(D.address || {}); if (D.schools.indexOf(S.school) < 0) S.school = ''; if (S.slot && !slotOf()) S.slot = '';
+    history.replaceState({ st: S.step }, '', ''); draw(); }); }
   load();
 })();
 </script>
