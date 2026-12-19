@@ -125,6 +125,25 @@ Deno.serve(async (req) => {
       const rows = await sql`select ymd::text as ymd, school, class_name, class_start, max(class_end) as class_end, round(sum(seconds) / 60.0, 1)::float as minutes, count(*)::int as plays, count(distinct title)::int as songs, min(started_at) as first, max(started_at + seconds * interval '1 second') as last
         from ama_os.music_plays where ymd >= (now() at time zone 'Australia/Sydney')::date - ${days}::int group by 1, 2, 3, 4 order by 1 desc, 2, 4`;
       const top = await sql`select title, artist, count(*)::int as plays, round(sum(seconds) / 60.0)::int as minutes from ama_os.music_plays where ymd >= (now() at time zone 'Australia/Sydney')::date - ${days}::int group by 1, 2 order by 3 desc limit 10`;
+      // 19 Dec 2026 (Tate: "show zero classes"): every Little Dragons class that day at a school whose tablet logged music, as 0 when none was
+      // played. From EFC's timetable for the day (kept: past days for good, today for 5 minutes); today only classes that have started.
+      try {
+        const E = await import("../_shared/efc.ts"), isLd = (n: unknown) => /little dragons?/i.test(String(n ?? "")) && !/grading/i.test(String(n ?? ""));
+        const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(new Date());
+        const nowHm = new Intl.DateTimeFormat("en-GB", { timeZone: "Australia/Sydney", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date());
+        const pairs = [...new Set(rows.map((r) => r.ymd + "|" + r.school))];
+        await Promise.all(pairs.map(async (pk) => { const [ymd, school] = pk.split("|"), ck = "musday:" + school + ":" + ymd;
+          const hit = await sql`select data from ama_os.cache where key = ${ck} and (${ymd < today} or at > now() - interval '5 minutes')`;
+          let cls = hit.length ? (hit[0].data as { c: { name: string; start: string; end: string }[] }).c : null;
+          if (!cls) { const loc = await E.efcLoc(school), r = await E.efcGet(school, "/version/1/locations/" + loc + "/calendar/sessions?dateFrom=" + ymd + "&dateTo=" + ymd);
+            if (r.code !== 200 || !Array.isArray(r.body)) return;
+            cls = (r.body as Record<string, unknown>[]).filter((x) => (x.location as Record<string, unknown>)?.id === loc && String(x.date ?? "").slice(0, 10) === ymd && isLd(x.name))
+              .map((x) => ({ name: String(x.name ?? ""), start: String(x.startTime ?? "").slice(0, 5), end: String(x.endTime ?? "").slice(0, 5) }));
+            await sql`insert into ama_os.cache (key, data, at) values (${ck}, ${sql.json({ c: cls } as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`; }
+          for (const c of cls) { if (ymd === today && c.start > nowHm) continue;
+            if (rows.some((r) => r.ymd === ymd && r.school === school && r.class_start === c.start && String(r.class_name).toLowerCase() === c.name.toLowerCase())) continue;
+            rows.push({ ymd, school, class_name: c.name, class_start: c.start, class_end: c.end, minutes: 0, plays: 0, songs: 0, first: null, last: null } as never); } }));
+      } catch (e) { console.log("musreport classes " + String(e).slice(0, 200)); }
       return json({ ok: true, days, rows, top });
     }
     if (act === "muslist" || act === "musup" || act === "musdel") { // 18 Dec 2026: AMA's own music for the Double class page (Mark or Tate)
