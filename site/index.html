@@ -4971,15 +4971,15 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
         var yes = G.filter(function (g) { return g.rsvp === 'yes'; }), kids = yes.reduce(function (a, g) { return a + (g.kids || []).length; }, 0), no = G.length - yes.length, inn = yes.filter(function (g) { return g.in; }).length;
         var lk = function (l, u, copy) { return '<div style="display:flex;gap:6px;align-items:center;margin:4px 0;flex-wrap:wrap"><b style="min-width:150px">' + l + '</b><a class="chip" href="' + esc(u) + '" target="_blank" rel="noopener">Open</a>' + (copy ? '<button type="button" class="chip" data-cp="' + esc(u) + '">Copy link</button>' : '') + '</div>'; };
         var h = '<div class="tday" style="margin-top:0">Invitation, RSVPs and waivers</div>' +
-          lk('Invitation (RSVP + waiver)', I.invite, 1) + lk('Printable invitations', I.card, 0) + lk('Check-in on the day', I.door, 1) + dzRow(I.design) +
+          (I.waiver ? lk('Waiver link', I.waiver, 1) + '<p class="tsum" style="margin:0 0 6px">This party\u2019s own waiver: each family who signs it shows below, and taps their name at check-in.</p>' : '') + lk('Invitation (RSVP + waiver)', I.invite, 1) + lk('Printable invitations', I.card, 0) + lk('Check-in on the day', I.door, 1) + dzRow(I.design) +
           '<p class="tsum" style="margin:6px 0">' + esc([I.day, I.time, 'AMA ' + I.school].filter(Boolean).join(' \u00b7 ')) + (I.rsvpBy ? ' \u00b7 RSVP by ' + esc(I.rsvpBy) : '') + ' \u00b7 <a href="#" class="piup">Update from the party details</a></p>' +
           '<div class="chips" style="margin:6px 0"><span class="chip" aria-pressed="true">' + yes.length + ' coming (' + kids + (kids === 1 ? ' child)' : ' children)') + '</span><span class="chip">' + no + ' can\u2019t come</span><span class="chip">' + inn + ' checked in</span></div>';
         h += G.length ? G.map(function (g) { return '<div class="box" style="margin:6px 0;padding:10px 12px"><b>' + esc((g.kids || []).join(', ') || g.parent) + '</b> ' + (g.rsvp === 'no' ? '<span class="tsum">(can\u2019t come)</span>' : '') +
-          '<div class="tsum">' + esc(g.parent) + ' \u00b7 <a href="tel:' + esc(g.phone) + '">' + esc(g.phone) + '</a>' + (g.email ? ' \u00b7 ' + esc(g.email) : '') + (g.source === 'door' ? ' \u00b7 signed up at the door' : '') + '</div>' +
+          '<div class="tsum">' + esc(g.parent) + ' \u00b7 <a href="tel:' + esc(g.phone) + '">' + esc(g.phone) + '</a>' + (g.email ? ' \u00b7 ' + esc(g.email) : '') + (g.source === 'door' ? ' \u00b7 signed up at the door' : g.source === 'waiver' ? ' \u00b7 signed on the waiver link' : '') + '</div>' +
           (g.notes ? '<div class="tsum" style="color:var(--err)">' + esc(g.notes) + '</div>' : '') +
           (g.rsvp === 'yes' ? '<div class="chips" style="margin:6px 0 0">' + (g.signed ? '<button type="button" class="chip" data-sig="' + g.id + '">Waiver signed \u00b7 see signature</button>' : '<span class="chip">Waiver not signed</span>') +
             (g.in ? '<button type="button" class="chip" aria-pressed="true" data-ci="' + g.id + '" data-undo="1" title="Take off the check-in">Checked in ' + esc(when(g.in)) + '</button>' : '<button type="button" class="chip" data-ci="' + g.id + '">Check in</button>') + '</div>' : '') + '</div>'; }).join('')
-          : '<p class="tsum">No RSVPs yet.</p>';
+          : '<p class="tsum">No RSVPs or signed waivers yet.</p>';
         var T = j.texts || {};
         h += '<div class="tday">Send the invitation to ' + esc(String(I.host || 'the host').split(' ')[0]) + '</div>' +
           (j.sendOn ? '' : '<p class="tsum" style="color:#8a5a00">Off until Mark OKs this wording. Copy it and send it yourself for now.</p>') +

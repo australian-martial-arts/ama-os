@@ -11,7 +11,7 @@
 //   staff   {t, save?, yes?} a staff member's party availability, from their personal link (site/party/staff/)
 //   evfind / evout {school, child, mobile, picked?, sig?}  holiday camp and PNO sign-out on a parent's phone (_shared/eventck.ts)
 import { cors } from "../_shared/amaos.ts";
-import { pubCheckin, pubDoor, pubInvite, pubRsvp, pubSignup } from "../_shared/partyinv.ts";
+import { pubCheckin, pubDoor, pubInvite, pubRsvp, pubSignup, pubWaiver, pubWaiverSign } from "../_shared/partyinv.ts";
 import { partyPublic, partyRequest, partyStaffPublic } from "../_shared/party.ts";
 import { evPhone } from "../_shared/eventck.ts";
 
@@ -27,6 +27,8 @@ Deno.serve(async (req) => {
     if (act === "door") return json(await pubDoor(b));
     if (act === "checkin") return json(await pubCheckin(b));
     if (act === "signup") return json(await pubSignup(b));
+    if (act === "waiver") return json(await pubWaiver(b)); // 19 Dec 2026: the party's own waiver link (site/party/waiver/)
+    if (act === "wsign") return json(await pubWaiverSign(b));
     if (act === "slots") return json(await partyPublic(b));
     if (act === "book") return json(await partyRequest(b));
     if (act === "staff") return json(await partyStaffPublic(b));

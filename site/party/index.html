@@ -60,7 +60,7 @@
     var el = document.getElementById('rsvp'); if (!el) return;
     var s = V.q.trim().toLowerCase(), G = V.guests.filter(function (g) { return !s || (g.parent + ' ' + (g.kids || []).join(' ')).toLowerCase().indexOf(s) > -1; });
     G.sort(function (a, b) { return (a.in ? 1 : 0) - (b.in ? 1 : 0) || a.parent.localeCompare(b.parent); });
-    el.innerHTML = '<h2>Already RSVP\u2019d?</h2><p class="sub">If you signed the waiver on the invitation, tap your name.</p>' +
+    el.innerHTML = '<h2>Already RSVP\u2019d?</h2><p class="sub">If you signed the waiver before the party, tap your name.</p>' +
       (V.guests.length > 6 ? '<label class="srch"><input class="t" id="q" placeholder="Search your name or your child\u2019s" autocomplete="off" value="' + esc(V.q) + '"></label>' : '') +
       (G.length ? G.map(function (g) { return '<button type="button" class="fam' + (g.in ? ' in' : '') + '" data-g="' + g.id + '"><span class="w"><b>' + esc(P.names(g.kids || []) || g.parent) + '</b><span>' + esc(g.parent) + '</span></span><span class="st">' +
         (g.in ? 'Checked in' : g.signed ? 'Check in' : 'Sign below') + '</span></button>'; }).join('') : '<p class="sub">No one by that name: fill in the form below.</p>');
@@ -74,7 +74,7 @@
     if (g.in) { var u = sheet('<h2>' + esc(who) + '</h2><p class="sub">Already checked in.</p><div class="btns"><button type="button" class="go" id="ok">OK</button><button type="button" class="ghost" id="un">Take them off the check-in</button></div>');
       u.querySelector('#ok').onclick = function () { u.remove(); };
       u.querySelector('#un').onclick = function () { u.remove(); P.call({ act: 'checkin', d: d, id: id, undo: true }).then(function () { g.in = ''; rsvp(); }); }; return; }
-    var s = sheet('<h2>Check in ' + esc(who) + '?</h2><p class="sub">' + esc(g.parent) + ' \u00b7 waiver signed on the invitation</p><div class="btns"><button type="button" class="go" id="yes">Check in</button><button type="button" class="ghost" id="no">That\u2019s not us</button></div>');
+    var s = sheet('<h2>Check in ' + esc(who) + '?</h2><p class="sub">' + esc(g.parent) + ' \u00b7 waiver already signed</p><div class="btns"><button type="button" class="go" id="yes">Check in</button><button type="button" class="ghost" id="no">That\u2019s not us</button></div>');
     s.querySelector('#no').onclick = function () { s.remove(); };
     s.querySelector('#yes').onclick = function () { var b = this; b.disabled = true; b.textContent = 'Checking in\u2026';
       P.call({ act: 'checkin', d: d, id: id }).then(function (r) { s.remove(); if (r && r.ok) { g.in = new Date().toISOString(); thanks({ kids: g.kids && g.kids.length ? g.kids : [g.parent] }); } else alert((r && r.error) || 'That didn\u2019t work. Please try again.'); }); };

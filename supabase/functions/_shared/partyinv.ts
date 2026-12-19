@@ -37,7 +37,7 @@ const ymdOf = (v: unknown) => { const t = s(v); return /^\d{4}-\d\d-\d\d/.test(t
 const phoneOk = (v: string) => /^0[2-478]\d{8}$/.test(v.replace(/[^\d+]/g, "").replace(/^\+?61/, "0"));
 const emailOk = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v);
 const kidsOf = (v: unknown) => (Array.isArray(v) ? v : []).map((k) => s(k).slice(0, 60)).filter(Boolean).slice(0, 8);
-export const links = (r: Row) => ({ invite: SITE + "/party/invite/?t=" + s(r.token), card: SITE + "/party/card/?t=" + s(r.token), door: SITE + "/party/?d=" + s(r.door) });
+export const links = (r: Row) => ({ invite: SITE + "/party/invite/?t=" + s(r.token), card: SITE + "/party/card/?t=" + s(r.token), door: SITE + "/party/?d=" + s(r.door), waiver: r.waiver_tok ? SITE + "/party/waiver/?w=" + s(r.waiver_tok) : "" });
 
 /** What a guest sees on the invitation (nothing about the other guests). */
 function pub(r: Row) {
@@ -46,6 +46,7 @@ function pub(r: Row) {
     host: first(r.host_name), message: s(r.message), design: s(r.design), rsvpBy: r.rsvp_by ? dayOf(ymdOf(r.rsvp_by)) : "", past: !!ymd && ymd < todayYmd(), waiver: WAIVER };
 }
 async function byToken(t: unknown) { const v = s(t); if (!/^[a-z0-9]{10,24}$/.test(v)) return null; const r = await sql`select * from ama_os.party_invites where token = ${v}`; return r[0] ?? null; }
+async function byWaiver(w: unknown) { const v = s(w); if (!/^[a-z0-9]{10,24}$/.test(v)) return null; const r = await sql`select * from ama_os.party_invites where waiver_tok = ${v}`; return r[0] ?? null; }
 async function byDoor(d: unknown) { const v = s(d); if (!/^[a-z0-9]{10,24}$/.test(v)) return null; const r = await sql`select * from ama_os.party_invites where door = ${v}`; return r[0] ?? null; }
 
 /** The form a parent fills in (RSVP or at the door): checked here as well as on the page. */
@@ -75,6 +76,27 @@ export async function pubRsvp(b: Row) {
       signature = ${sig}, waiver = ${waiver}, signed_at = ${yes ? new Date() : null}, created_at = now() where id = ${had[0].id}`;
   else await sql`insert into ama_os.party_guests (party_id, rsvp, parent, phone, email, kids, notes, signature, waiver, signed_at, source)
       values (${r.party_id}, ${yes ? "yes" : "no"}, ${v.parent}, ${v.phone}, ${v.email}, ${sql.json(v.kids as never)}, ${v.notes}, ${sig}, ${waiver}, ${yes ? new Date() : null}, 'rsvp')`;
+  return { ok: true, updated: had.length > 0 };
+}
+
+/** 19 Dec 2026 (Tate: "each party gets their own link and it links to their party booking"): the party's own waiver link
+ *  (site/party/waiver/?w=). A guest family signs before the day; the signed waiver is a party_guests row on that party (source 'waiver'),
+ *  so it shows on the party in AMA OS and the family just taps their name on the check-in tablet. Signing again from the same phone
+ *  updates their row (more children, a new signature) rather than adding a second one. */
+export async function pubWaiver(b: Row) {
+  const r = await byWaiver(b.w); if (!r) return { ok: false, error: "This waiver link isn't complete. Please ask the birthday family to send it again." };
+  return { ok: true, party: pub(r) };
+}
+export async function pubWaiverSign(b: Row) {
+  const r = await byWaiver(b.w); if (!r) return { ok: false, error: "This waiver link isn't complete. Please ask the birthday family to send it again." };
+  const p = pub(r); if (p.past) return { ok: false, error: "This party has already happened." };
+  const f = form(b, true); if ("error" in f) return { ok: false, error: f.error }; const v = f.v!;
+  const n = await sql`select count(*)::int as n from ama_os.party_guests where party_id = ${r.party_id}`; if ((n[0]?.n as number) >= MAX_GUESTS) return { ok: false, error: "This party's guest list is full. Please contact the birthday family." };
+  const ph = v.phone.replace(/\D/g, "").slice(-9), had = await sql`select id from ama_os.party_guests where party_id = ${r.party_id} and right(regexp_replace(phone, '\\D', '', 'g'), 9) = ${ph} order by id desc limit 1`;
+  if (had.length) await sql`update ama_os.party_guests set rsvp = 'yes', parent = ${v.parent}, phone = ${v.phone}, email = ${v.email}, kids = ${sql.json(v.kids as never)}, notes = ${v.notes},
+      signature = ${v.sig}, waiver = ${WAIVER.join("\n\n")}, signed_at = now() where id = ${had[0].id}`;
+  else await sql`insert into ama_os.party_guests (party_id, rsvp, parent, phone, email, kids, notes, signature, waiver, signed_at, source)
+      values (${r.party_id}, 'yes', ${v.parent}, ${v.phone}, ${v.email}, ${sql.json(v.kids as never)}, ${v.notes}, ${v.sig}, ${WAIVER.join("\n\n")}, now(), 'waiver')`;
   return { ok: true, updated: had.length > 0 };
 }
 
