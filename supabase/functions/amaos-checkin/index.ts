@@ -45,6 +45,9 @@ const nameKey = (n: unknown) => s(n).toLowerCase().replace(/[^a-z ]/g, " ").repl
 function newToken(n = 24) { const b = new Uint8Array(n); crypto.getRandomValues(b); return btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); }
 function newCode() { const b = new Uint32Array(1); crypto.getRandomValues(b); return String(b[0] % 1000000).padStart(6, "0"); }
 
+/** 20 Dec 2026 (Tate: "for check in tablets, family program is for dragons program and above"): Family classes are for students in
+ *  Dragons or an older group (Ninjas, Teens, Adults, Kung Fu, BJJ...), never Little Dragons or Mini Dragons only. */
+const familyOk = (groups: string[]) => groups.some((g) => !/^(little|mini) dragons?$/i.test(g.trim()));
 /** Does this class suit this student? By their EFC groups against the class name (Little/Mini Dragons only see their own). */
 function fits(groups: string[], className: string) {
   const c = className.toLowerCase().replace(/['\u2019]/g, ""); // "Master's Club" -> "masters club"
@@ -56,7 +59,7 @@ function fits(groups: string[], className: string) {
   if (/kung fu|cubs|tigers|falcons/.test(c)) { const named = ["cubs", "tigers", "falcons"].filter((k) => c.includes(k));
     return named.length ? named.some((k) => has(new RegExp("^" + k + "$", "i"))) || (/adults/.test(c) && has(/kung fu/i)) : has(/^(cubs|tigers|falcons)$|kung fu/i); }
   if (/bjj|jiu/.test(c)) return has(/bjj|jiu/i);
-  if (/family/.test(c)) return groups.length > 0;
+  if (/family/.test(c)) return familyOk(groups);
   return groups.some((g) => { const w = g.toLowerCase();
     if (w === "dragons") return /\bdragons?\b/.test(c.replace(/(little|mini) dragons?/g, ""));
     return c.includes(w.replace(/s$/, "")); });
@@ -110,6 +113,7 @@ function allowed(c: Row, groups: string[], who: Who | null) {
   if (/women?s only|ladies/.test(n) && who?.gender === "male") return false;
   const needDan = /(\d)(?:st|nd|rd|th) dan prep|(first|second|third|fourth|fifth) dan prep/.exec(n);
   if (needDan) return !!who && who.dan >= (needDan[1] ? Number(needDan[1]) : DAN[needDan[2]]);
+  if (/family/.test(n) && (!familyOk(groups) || (who && ![...who.progs].some((p) => !/^(little|mini) dragons?$/.test(p))))) return false; // then the usual checks
   if (!who || !cp) return fits(groups, name);
   const progs = who.progs;
   if (!progs.has(cp)) return false;
@@ -251,7 +255,7 @@ async function classesFor(dev: { id: string; school: string }, m: Row, all: bool
   if (who && day.classes.some((c) => /black belt club|master'?s club/i.test(s(c.name) + " " + s(c.prog)))) (await subsUps(s(m.school) || dev.school, mid)).forEach((u) => who.progs.add(pnorm(u)));
   const mine = await sql`select id, session_id from ama_os.checkin_signins where ymd = ${ymdNow()} and member_id = ${mid} and removed_at is null`;
   const signed = new Set(mine.map((r) => s(r.session_id))), sidOf = Object.fromEntries(mine.map((r) => [s(r.session_id), Number(r.id)]));
-  return { error: day.error, classes: day.classes.filter((c) => all || allowed(c, g, who) || day.booked[s(c.id)]?.[mid] !== undefined).filter((c) => mins(s(c.end || c.start)) + 5 > now || signed.has(s(c.id)))
+  return { error: day.error, classes: day.classes.filter((c) => all || allowed(c, g, who) || (day.booked[s(c.id)]?.[mid] !== undefined && !(/family/i.test(s(c.name)) && !familyOk(g)))).filter((c) => mins(s(c.end || c.start)) + 5 > now || signed.has(s(c.id)))
     .map((c) => { const w = winOf(c, rules), inEfc = day.booked[s(c.id)]?.[mid] === true, kind = kindOf(c.name, rules);
       return { id: c.id, name: c.name, start: c.start, end: c.end, kind, grading: kind !== "open", signed: signed.has(s(c.id)) || inEfc, ...(sidOf[s(c.id)] ? { sid: sidOf[s(c.id)] } : {}), open: now >= w.opens && now <= w.closes, opens: w.opens, closes: w.closes,
         count: Object.values(day.booked[s(c.id)] ?? {}).filter(Boolean).length }; }) };
