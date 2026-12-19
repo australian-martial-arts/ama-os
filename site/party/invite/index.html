@@ -29,6 +29,8 @@
 .inv .row svg{flex:none;margin-top:2px}.inv .row b{display:block;font-size:15.5px}.inv .row span{font-size:13.5px;color:#cfe5d8}.inv .row a{color:#FAEC1E;font-weight:600;font-size:13.5px}
 .inv .msgx{position:relative;margin:16px 0 0;font-size:15px;color:#fff;font-style:italic}
 .rsvpq{text-align:center}.rsvpq h2{font-size:20px;margin:0 0 4px}.rsvpq .btns{display:grid;gap:10px;margin-top:14px}
+.dzw{margin:0 0 16px}.dzw .dz{border-radius:16px;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.18)}.dzm{margin:12px 4px 0;font-size:15px;font-style:italic;text-align:center}.dzm span{font-style:normal;color:var(--mut);font-size:13.5px}
+.dzmap{display:block;text-align:center;margin-top:10px;font-weight:600;color:#007C52}
 .past{background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px;text-align:center;color:var(--mut)}
 </style>
 </head>
@@ -37,6 +39,7 @@
 <main id="app"><p class="msg">Opening your invitation…</p></main>
 <script src="/config.js"></script>
 <script src="/party/party.js?v=20261219b"></script>
+<script src="/party/designs.js?v=20261219c"></script>
 <script>
 (function () {
   var P = window.AMA_PARTY, esc = P.esc, app = document.getElementById('app'), t = new URLSearchParams(location.search).get('t') || '', D = null;
@@ -44,7 +47,13 @@
     clock: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FAEC1E" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>',
     pin: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FAEC1E" stroke-width="2" stroke-linecap="round"><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg>',
     tick: '<svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#007C52" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>' };
+  function put(h) { app.innerHTML = h; var z = app.querySelector('.dz'); if (z) window.AMA_DESIGNS.render(z, D.design, D); }
   function card(p) {
+    if (p.design && window.AMA_DESIGNS && window.AMA_DESIGNS.by[p.design]) { // one of AMA's invitation designs, the blanks filled in
+      var mp = p.address ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent('Australian Martial Arts Academy, ' + p.address) : '';
+      return '<div class="dzw"><div class="dz"></div>' + (p.message ? '<p class="dzm">\u201c' + esc(p.message) + '\u201d' + (p.host ? ' <span>\u2013 ' + esc(p.host) + '</span>' : '') + '</p>' : '') +
+        (mp ? '<a class="dzmap" href="' + esc(mp) + '" target="_blank" rel="noopener">Open AMA ' + esc(p.school) + ' in Maps</a>' : '') + '</div>';
+    }
     var maps = p.address ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent('Australian Martial Arts Academy, ' + p.address) : '';
     return '<div class="inv"><div class="dots"></div><div class="k">You\u2019re invited</div><h1>' + esc(p.child) + '\u2019s birthday party</h1>' +
       (p.turning ? '<div class="age"><small>turning</small><b>' + esc(p.turning) + '</b></div>' : '') +
@@ -56,22 +65,22 @@
   }
   function start() {
     var p = D;
-    if (p.past) { app.innerHTML = card(p) + '<div class="past">This party has already happened. Thanks for coming!</div>'; return; }
-    app.innerHTML = card(p) + '<div class="card rsvpq"><h2>Can you come?</h2><p class="sub">' + (p.rsvpBy ? 'Please let ' + esc(p.host || 'the birthday family') + ' know by ' + esc(p.rsvpBy) + '.' : 'Please let ' + esc(p.host || 'the birthday family') + ' know.') +
-      ' If you\u2019re coming, sign the party waiver now so check-in on the day is quick.</p><div class="btns"><button type="button" class="go" id="yes">Yes, we\u2019ll be there</button><button type="button" class="ghost" id="no">Sorry, we can\u2019t make it</button></div></div>' + foot();
+    if (p.past) { put(card(p) + '<div class="past">This party has already happened. Thanks for coming!</div>'); return; }
+    put(card(p) + '<div class="card rsvpq"><h2>Can you come?</h2><p class="sub">' + (p.rsvpBy ? 'Please let ' + esc(p.host || 'the birthday family') + ' know by ' + esc(p.rsvpBy) + '.' : 'Please let ' + esc(p.host || 'the birthday family') + ' know.') +
+      ' If you\u2019re coming, sign the party waiver now so check-in on the day is quick.</p><div class="btns"><button type="button" class="go" id="yes">Yes, we\u2019ll be there</button><button type="button" class="ghost" id="no">Sorry, we can\u2019t make it</button></div></div>' + foot());
     document.getElementById('yes').onclick = yes; document.getElementById('no').onclick = no;
   }
   function foot() { return '<p class="foot">Australian Martial Arts Academy \u00b7 your details are only used for this party.</p>'; }
   function yes() {
-    app.innerHTML = card(D) + '<div class="card"><h1 style="font-size:21px">Great! A few details</h1><p class="sub">For each child coming, and the party waiver (a parent or guardian signs).</p></div><div id="f"></div>' + foot();
+    put(card(D) + '<div class="card"><h1 style="font-size:21px">Great! A few details</h1><p class="sub">For each child coming, and the party waiver (a parent or guardian signs).</p></div><div id="f"></div>' + foot());
     P.form({ el: document.getElementById('f'), waiver: D.waiver, notes: true, button: 'Send RSVP and signed waiver', onSubmit: function (rec) {
       return P.call(Object.assign({ act: 'rsvp', t: t, rsvp: 'yes' }, rec)).then(function (r) { if (r && r.ok) thanks(true, rec); return r; }); } });
     document.getElementById('f').scrollIntoView({ behavior: 'smooth' });
   }
   function no() {
-    app.innerHTML = card(D) + '<div class="card"><h2>Sorry you can\u2019t make it</h2><p class="sub">Let ' + esc(D.host || 'the birthday family') + ' know who you are.</p>' +
+    put(card(D) + '<div class="card"><h2>Sorry you can\u2019t make it</h2><p class="sub">Let ' + esc(D.host || 'the birthday family') + ' know who you are.</p>' +
       '<label class="f" for="n1">Your name <i>*</i></label><input class="t" id="n1" autocomplete="name" placeholder="Full name"><label class="f" for="n2">Your phone <i>*</i></label><input class="t" id="n2" type="tel" inputmode="tel" autocomplete="tel" placeholder="0412 345 678">' +
-      '<p class="err" id="nE"></p><div style="height:14px"></div><button type="button" class="go" id="nGo">Send</button><button type="button" class="ghost" id="nBack" style="margin-top:10px">Back</button></div>' + foot();
+      '<p class="err" id="nE"></p><div style="height:14px"></div><button type="button" class="go" id="nGo">Send</button><button type="button" class="ghost" id="nBack" style="margin-top:10px">Back</button></div>' + foot());
     document.getElementById('nBack').onclick = start;
     document.getElementById('nGo').onclick = function () { var a = document.getElementById('n1').value.trim(), b = document.getElementById('n2').value.trim(), e = document.getElementById('nE'), g = this;
       if (!a || !P.phoneOk(b)) { e.textContent = !a ? 'Add your name.' : 'Add a phone number, like 0412 345 678.'; e.classList.add('on'); return; }

@@ -22,6 +22,8 @@ export const WAIVER = [
   "By signing below, I confirm that I have read and understood this waiver and release of liability, and I voluntarily agree to its terms.",
 ];
 const MAX_GUESTS = 80;
+// AMA's invitation designs (site/party/designs.js: m01 to m17, Marrickville).
+const designOf = (v: unknown) => { const t = s(v); return /^m(0[1-9]|1[0-7])$/.test(t) ? t : ""; };
 
 // ---- small helpers
 const first = (n: unknown) => s(n).split(/\s+/)[0] ?? "";
@@ -41,7 +43,7 @@ export const links = (r: Row) => ({ invite: SITE + "/party/invite/?t=" + s(r.tok
 function pub(r: Row) {
   const ymd = ymdOf(r.ymd);
   return { child: first(r.child), turning: s(r.turning), ymd, day: dayOf(ymd), time: timeOf(s(r.start_hm), s(r.end_hm)), school: s(r.school), address: ADDRESS[s(r.school)] ?? "",
-    host: first(r.host_name), message: s(r.message), rsvpBy: r.rsvp_by ? dayOf(ymdOf(r.rsvp_by)) : "", past: !!ymd && ymd < todayYmd(), waiver: WAIVER };
+    host: first(r.host_name), message: s(r.message), design: s(r.design), rsvpBy: r.rsvp_by ? dayOf(ymdOf(r.rsvp_by)) : "", past: !!ymd && ymd < todayYmd(), waiver: WAIVER };
 }
 async function byToken(t: unknown) { const v = s(t); if (!/^[a-z0-9]{10,24}$/.test(v)) return null; const r = await sql`select * from ama_os.party_invites where token = ${v}`; return r[0] ?? null; }
 async function byDoor(d: unknown) { const v = s(d); if (!/^[a-z0-9]{10,24}$/.test(v)) return null; const r = await sql`select * from ama_os.party_invites where door = ${v}`; return r[0] ?? null; }
@@ -128,12 +130,12 @@ export async function partyInv(me: { name: string }, b: Row) {
   if (op === "make" || op === "update") { // the party's details as AMA OS has them (the Parties screen sends them)
     const p = (b.p ?? {}) as Row, ymd = ymdOf(p.date), rb = ymdOf(b.rsvpBy) || (ymd ? new Date(new Date(ymd + "T12:00:00Z").getTime() - 4 * 864e5).toISOString().slice(0, 10) : null);
     const f = { child: s(p.child).slice(0, 80), turning: s(p.turning).replace(/\D/g, "").slice(0, 2), ymd: ymd || null, start: s(p.start).slice(0, 5), end: s(p.end).slice(0, 5), school: s(p.school).slice(0, 40),
-      host: s(p.parent).slice(0, 80), mobile: s(p.mobile).slice(0, 20), email: s(p.email).slice(0, 120), message: s(b.message ?? cur?.message).slice(0, 400) };
+      host: s(p.parent).slice(0, 80), mobile: s(p.mobile).slice(0, 20), email: s(p.email).slice(0, 120), message: s(b.message ?? cur?.message).slice(0, 400), design: designOf(b.design ?? cur?.design) };
     if (!f.child) return { ok: false, error: "The party needs the birthday child's name first." };
     if (cur) await sql`update ama_os.party_invites set child = ${f.child}, turning = ${f.turning}, ymd = ${f.ymd}, start_hm = ${f.start}, end_hm = ${f.end}, school = ${f.school}, host_name = ${f.host},
-        host_mobile = ${f.mobile}, host_email = ${f.email}, message = ${f.message}, rsvp_by = ${rb}, updated_at = now() where party_id = ${pid}`;
-    else await sql`insert into ama_os.party_invites (party_id, token, door, child, turning, ymd, start_hm, end_hm, school, host_name, host_mobile, host_email, message, rsvp_by, created_by)
-        values (${pid}, ${tok(14)}, ${tok(16)}, ${f.child}, ${f.turning}, ${f.ymd}, ${f.start}, ${f.end}, ${f.school}, ${f.host}, ${f.mobile}, ${f.email}, ${f.message}, ${rb}, ${me.name})`;
+        host_mobile = ${f.mobile}, host_email = ${f.email}, message = ${f.message}, design = ${f.design}, rsvp_by = ${rb}, updated_at = now() where party_id = ${pid}`;
+    else await sql`insert into ama_os.party_invites (party_id, token, door, child, turning, ymd, start_hm, end_hm, school, host_name, host_mobile, host_email, message, design, rsvp_by, created_by)
+        values (${pid}, ${tok(14)}, ${tok(16)}, ${f.child}, ${f.turning}, ${f.ymd}, ${f.start}, ${f.end}, ${f.school}, ${f.host}, ${f.mobile}, ${f.email}, ${f.message}, ${f.design}, ${rb}, ${me.name})`;
     await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, '', 'staff', ${cur ? "party invitation updated" : "party invitation made"}, ${sql.json({ party: pid } as never)})`.catch(() => {});
     return { ok: true, ...(await view((await sql`select * from ama_os.party_invites where party_id = ${pid}`)[0])) };
   }
@@ -145,6 +147,10 @@ export async function partyInv(me: { name: string }, b: Row) {
     if (b.email !== false && s(cur.host_email)) { const r = await sendEmail(cur.host_mobile, cur.host_email, t.subject, t.email); out.push("Email: " + r); if (r === "sent") await sql`update ama_os.party_invites set email_at = now(), sent_by = ${me.name} where party_id = ${pid}`; }
     await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, '', 'staff', 'party invitation sent to host', ${sql.json({ party: pid, out } as never)})`.catch(() => {});
     return { ok: true, out, ...(await view((await sql`select * from ama_os.party_invites where party_id = ${pid}`)[0])) };
+  }
+  if (op === "design") { // pick one of the invitation designs (or '' for the plain AMA one)
+    await sql`update ama_os.party_invites set design = ${designOf(b.design)}, updated_at = now() where party_id = ${pid}`;
+    return { ok: true, ...(await view((await sql`select * from ama_os.party_invites where party_id = ${pid}`)[0])) };
   }
   if (op === "checkin") { const id = Number(b.id); await sql`update ama_os.party_guests set checked_in_at = ${b.undo ? null : new Date()}, checked_in_by = ${b.undo ? "" : me.name} where id = ${id} and party_id = ${pid}`; return { ok: true, ...(await view(cur)) }; }
   if (op === "signature") { const g = await sql`select signature, waiver, signed_at, parent from ama_os.party_guests where id = ${Number(b.id)} and party_id = ${pid}`; return g.length ? { ok: true, ...g[0] } : { ok: false, error: "Not found." }; }

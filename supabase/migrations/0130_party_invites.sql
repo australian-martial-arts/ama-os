@@ -19,6 +19,7 @@ create table if not exists ama_os.party_invites (
   host_mobile text not null default '',
   host_email text not null default '',
   message text not null default '',
+  design text not null default '',  -- one of AMA's Canva invitations (site/party/designs.js), '' for the plain AMA one
   rsvp_by date,
   created_by text not null default '',
   created_at timestamptz not null default now(),

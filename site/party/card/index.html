@@ -32,6 +32,8 @@ body{font-family:Poppins,system-ui,sans-serif;color:#10241b;background:#eef2ef}
 .c .to{margin-top:auto;width:100%;text-align:left;font-size:9pt;color:#5a6b62;border-bottom:1px solid #b9c9bf;padding-bottom:1mm}
 .c .ama{font-size:7pt;color:#8a9a91;margin-top:1.5mm}
 .c.noage .age{display:none}.c.noage h2{margin-bottom:4mm}
+.page.dzp{display:grid;place-items:center;align-content:stretch}.page.dzp .cell{display:grid;place-items:center;border:1px dashed #c4ccc7;overflow:hidden}
+.page.land{width:297mm;height:210mm}
 .msg{text-align:center;color:#5a6b62;padding:60px 20px}
 @media print{body{background:#fff}.bar{display:none}.page{margin:0;box-shadow:none;page-break-after:always}@page{size:A4;margin:0}}
 @media screen and (max-width:840px){.page{transform-origin:top left;transform:scale(calc(100vw / 220mm));margin-bottom:calc(297mm * (100vw / 220mm) - 297mm + 16px)}}
@@ -43,6 +45,7 @@ body{font-family:Poppins,system-ui,sans-serif;color:#10241b;background:#eef2ef}
 <script src="/config.js"></script>
 <script src="/party/party.js?v=20261219b"></script>
 <script src="/party/qrcode.js"></script>
+<script src="/party/designs.js?v=20261219c"></script>
 <script>
 (function () {
   var P = window.AMA_PARTY, esc = P.esc, t = new URLSearchParams(location.search).get('t') || '', app = document.getElementById('app');
@@ -53,7 +56,19 @@ body{font-family:Poppins,system-ui,sans-serif;color:#10241b;background:#eef2ef}
   if (!t) { app.innerHTML = '<p class="msg">This link isn\u2019t complete. Open it again from the party in AMA OS.</p>'; return; }
   P.call({ act: 'invite', t: t }).then(function (r) {
     if (!r || !r.ok) { app.innerHTML = '<p class="msg">' + esc((r && r.error) || 'We couldn\u2019t make the invitations.') + '</p>'; return; }
-    var p = r.party, qr = qrSvg(link);
+    var p = r.party, qr = qrSvg(link), DZ = window.AMA_DESIGNS, d = p.design && DZ && DZ.by[p.design];
+    if (d) { // one of AMA's invitation designs: as many as fit on an A4 page, each with the QR code to RSVP and sign the waiver
+      var land = d.w > d.h * 1.05, sq = !land && d.h <= d.w * 1.05, cols = 2, rows = sq ? 3 : 2, PW = land ? 297 : 210, PH = land ? 210 : 297;
+      var cw = PW / cols, ch = PH / rows, w = Math.min(cw - 4, (ch - 4) * d.w / d.h), n = cols * rows;
+      document.getElementById('ttl').textContent = p.child + '\u2019s party: printable invitations';
+      document.querySelector('.bar p').textContent = n + ' invitations to an A4 page' + (land ? ' (landscape)' : '') + '. Cut along the dotted lines. Guests scan the QR code to RSVP and sign the party waiver.';
+      var st = document.createElement('style'); st.textContent = '@media print{@page{size:A4 ' + (land ? 'landscape' : 'portrait') + ';margin:0}}' + (land ? '@media screen and (max-width:1160px){.page.land{transform-origin:top left;transform:scale(calc(100vw / 307mm));margin-bottom:calc(210mm * (100vw / 307mm) - 210mm + 16px)}}' : ''); document.head.appendChild(st);
+      var cells = ''; for (var i = 0; i < n; i++) cells += '<div class="cell"><div class="one" style="width:' + w + 'mm"></div></div>';
+      app.innerHTML = '<div class="page dzp' + (land ? ' land' : '') + '" style="grid-template-columns:repeat(' + cols + ',1fr);grid-template-rows:repeat(' + rows + ',1fr)">' + cells + '</div>';
+      Array.prototype.forEach.call(app.querySelectorAll('.one'), function (e) { DZ.render(e, d.id, p, { print: true, qr: qr }); });
+      var b0 = document.getElementById('pr'); b0.hidden = false; b0.onclick = function () { window.print(); };
+      return;
+    }
     document.getElementById('ttl').textContent = p.child + '\u2019s party: printable invitations';
     var one = '<div class="c' + (p.turning ? '' : ' noage') + '"><div class="top"></div><div class="dots"></div><div class="k">You\u2019re invited</div><h2>' + esc(p.child) + '\u2019s birthday party</h2>' +
       '<div class="age"><small>turning</small><b>' + esc(p.turning) + '</b></div>' +
