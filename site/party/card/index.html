@@ -7,28 +7,27 @@
 <title>Printable party invitations | Australian Martial Arts Academy</title>
 <link rel="icon" type="image/png" href="https://assets.cdn.filesafe.space/mJHWOMMUzCTf7U6UVESA/media/6abcae596c64b8e488a7587f.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
 <!-- 19 Dec 2026 (Tate): printable invitations for a party (?t= is its invite token): four to an A4 page, each with the party's details and
      a QR code to the invitation, where guests RSVP and sign the party waiver. -->
 <style>
 *{box-sizing:border-box}html,body{margin:0}
 body{font-family:Poppins,system-ui,sans-serif;color:#10241b;background:#eef2ef}
 .bar{max-width:820px;margin:0 auto;padding:16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-.bar h1{font-size:18px;margin:0;color:#00563A;flex:1}
-.bar button{border:0;border-radius:12px;background:#007C52;color:#fff;font:inherit;font-weight:700;font-size:15px;padding:11px 20px;cursor:pointer}
+.bar h1{font-size:18px;font-weight:600;margin:0;color:#00563A;flex:1}
+.bar button{border:0;border-radius:10px;background:#007C52;color:#fff;font:inherit;font-weight:600;font-size:15px;padding:11px 20px;cursor:pointer}
 .bar p{width:100%;margin:0;color:#5a6b62;font-size:13.5px}
 .page{width:210mm;height:297mm;margin:0 auto 16px;background:#fff;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;box-shadow:0 4px 18px rgba(0,0,0,.1)}
 .c{position:relative;overflow:hidden;border:1px dashed #b9c9bf;padding:9mm 8mm 7mm;display:flex;flex-direction:column;align-items:center;text-align:center}
-.c .top{position:absolute;left:0;right:0;top:0;height:30mm;background:linear-gradient(165deg,#00563A,#003d29)}
-.c .dots{position:absolute;left:0;right:0;top:0;height:30mm;background:radial-gradient(circle at 10% 20%,#FAEC1E 0 2.2mm,transparent 2.4mm),radial-gradient(circle at 88% 16%,#ff8a65 0 1.8mm,transparent 2mm),radial-gradient(circle at 78% 70%,#FAEC1E 0 1.3mm,transparent 1.5mm),radial-gradient(circle at 20% 76%,#80deea 0 1.6mm,transparent 1.8mm)}
-.c .k{position:relative;color:#FAEC1E;font-weight:700;font-size:8.5pt;letter-spacing:.16em;text-transform:uppercase;margin-top:1mm}
-.c h2{position:relative;color:#fff;font-size:17pt;line-height:1.1;margin:1.5mm 0 0;font-weight:800}
-.c .age{position:relative;margin:4mm 0 2mm;width:19mm;height:19mm;border-radius:50%;background:#FAEC1E;color:#003d29;display:grid;place-items:center;align-content:center;font-weight:800;border:1.2mm solid #fff}
-.c .age small{font-size:6pt;text-transform:uppercase;letter-spacing:.08em}.c .age b{font-size:17pt;line-height:1}
-.c .d{font-size:10pt;line-height:1.45;margin:1mm 0 0}.c .d b{display:block;font-size:11pt;color:#00563A}
+.c .top{position:absolute;left:0;right:0;top:0;height:30mm;background:#00563A}
+.c .k{position:relative;color:#FAEC1E;font-weight:500;font-size:9.5pt;margin-top:1mm}
+.c h2{position:relative;color:#fff;font-size:17pt;line-height:1.1;margin:1mm 0 0;font-weight:600}
+.c .age{position:relative;margin:4mm 0 2mm;width:19mm;height:19mm;border-radius:50%;background:#FAEC1E;color:#003d29;display:grid;place-items:center;align-content:center;font-weight:600;border:1.2mm solid #fff}
+.c .age small{font-size:6.5pt;font-weight:500}.c .age b{font-size:17pt;line-height:1}
+.c .d{font-size:10pt;line-height:1.45;margin:1mm 0 0}.c .d b{display:block;font-size:11pt;font-weight:600;color:#00563A}
 .c .qr{margin:5mm 0 2mm;display:flex;gap:3mm;align-items:center;text-align:left}
 .c .qr div:first-child{width:34mm;height:34mm;flex:none}.c .qr svg{width:100%;height:100%;display:block}
-.c .qr p{margin:0;font-size:9.5pt;line-height:1.4;color:#2b3b33;max-width:40mm}.c .qr p b{color:#00563A}
+.c .qr p{margin:0;font-size:9.5pt;line-height:1.4;color:#2b3b33;max-width:40mm}.c .qr p b{color:#00563A;font-weight:600}
 .c .to{margin-top:auto;width:100%;text-align:left;font-size:9pt;color:#5a6b62;border-bottom:1px solid #b9c9bf;padding-bottom:1mm}
 .c .ama{font-size:7pt;color:#8a9a91;margin-top:1.5mm}
 .c.noage .age{display:none}.c.noage h2{margin-bottom:4mm}
@@ -70,7 +69,7 @@ body{font-family:Poppins,system-ui,sans-serif;color:#10241b;background:#eef2ef}
       return;
     }
     document.getElementById('ttl').textContent = p.child + '\u2019s party: printable invitations';
-    var one = '<div class="c' + (p.turning ? '' : ' noage') + '"><div class="top"></div><div class="dots"></div><div class="k">You\u2019re invited</div><h2>' + esc(p.child) + '\u2019s birthday party</h2>' +
+    var one = '<div class="c' + (p.turning ? '' : ' noage') + '"><div class="top"></div><div class="k">You\u2019re invited to</div><h2>' + esc(p.child) + '\u2019s birthday party</h2>' +
       '<div class="age"><small>turning</small><b>' + esc(p.turning) + '</b></div>' +
       '<p class="d"><b>' + esc(p.day) + '</b>' + esc(p.time) + '<br>AMA ' + esc(p.school) + (p.address ? '<br>' + esc(p.address) : '') + '</p>' +
       '<div class="qr"><div>' + qr + '</div><p><b>Scan to RSVP</b>' + (p.rsvpBy ? ' by ' + esc(p.rsvpBy.replace(/^\w+ /, '')) : '') + ' and sign the party waiver, so check-in is quick on the day.</p></div>' +

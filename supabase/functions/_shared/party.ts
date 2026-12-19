@@ -178,7 +178,7 @@ export async function partyHub(who: { name: string }, tab: Tab, people: { id: nu
     return { id: p.Id, created: p.Created ? fmt(p.Created, { day: "numeric", month: "short" }) : "", stage: p.Stage, parent: p.Parent, mobile: s(p.Mobile), email: p.Email, child: p.Child, turning: p.Turning,
       date: d, label: d ? dayNice(d) : "", school: p.School, start: hm(p.Start), end: hm(p.End), time: p.Start ? nice(hm(p.Start)) + "–" + nice(hm(p.End)) : "",
       kids: p.Kids, upgrades: upList(p.Upgrades).map((u) => u.name), upgradeIds: s(p.Upgrades), total: p.Total, deposit: p.Deposit, balance: p.Balance,
-      holdUntil: p["Hold until"] ? fmt(p["Hold until"], { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true }).replace(/\s?(am|pm)$/i, (x) => x.trim().toUpperCase()) : "", holdExpired: holdGone(p),
+      holdUntil: p["Hold until"] ? fmt(p["Hold until"], { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true }).replace(/,/g, "").replace(/\s?(am|pm)$/i, (x) => x.trim().toLowerCase()).replace(/:00(?=[ap]m$)/, "") : "", holdExpired: holdGone(p),
       host: p.Host, assistants: p.Assistants, checks: ck, notes: p.Notes, source: p.Source, extras: ex, opp: p["Opportunity ID"] ? "https://app.gohighlevel.com/v2/location/" + LOC + "/opportunities/list" : "",
       days: d ? Math.round((new Date(d + "T12:00:00Z").getTime() - today) / 864e5) : null };
   }).reverse();
