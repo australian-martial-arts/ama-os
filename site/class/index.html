@@ -203,8 +203,8 @@
     const bf = e.target.closest('[data-bf]'); if (bf) { const k = bf.dataset.bf; if (!k) BF.clear(); else if (BF.has(k)) BF.delete(k); else BF.add(k); localStorage.setItem('amaClassBelts', JSON.stringify([...BF])); draw(); return; }
     const ph = e.target.closest('[data-photo]'); if (ph) { PHT.who = { id: ph.dataset.photo, name: ph.dataset.nm }; $('camIn').value = ''; $('camIn').click(); return; }
     const g = e.target.closest('[data-in]'); if (g) { signIn(g.dataset.in, g.dataset.nm); return; }
-    const o = e.target.closest('[data-out]'); if (o) { if (!confirm('Take ' + o.dataset.nm + ' out of this class?')) return; o.disabled = true;
-      try { const j = await call({ act: 'remove', signin: o.dataset.out }); if (j.note) alert(j.note); else if (!j.ok) toast(j.error || 'It was already taken out.'); else toast(o.dataset.nm + ' taken out.'); } catch (err) { toast(err.message || 'No internet just now.'); } load(); return; }
+    const o = e.target.closest('[data-out]'); if (o) { if (!confirm('Take ' + o.dataset.nm + ' out of this class? If signing in booked them in EFC, that booking is cancelled too.')) return; o.disabled = true;
+      try { const j = await call({ act: 'remove', signin: o.dataset.out }); if (j.note) alert(j.note); else if (!j.ok) toast(j.error || 'It was already taken out.'); else toast(o.dataset.nm + ' taken out' + (j.efc === 'cancelled' ? ', and the EFC booking was cancelled.' : '.')); } catch (err) { toast(err.message || 'No internet just now.'); } load(); return; }
     if (!e.target.closest('.find')) { const r = $('res'); if (r) r.hidden = true; }
   });
   async function signIn(id, name) {

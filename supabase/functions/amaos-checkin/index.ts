@@ -234,6 +234,14 @@ async function signIn(dev: { id: string; school: string; name: string }, m: Row 
   return { id: sid, ok: efcOn ? !!efcOk : true, error: efcOn && !efcOk ? "EFC didn't take it" : "", star, signin };
 }
 
+/** 19 Dec 2026 (Tate): after a sign-in is taken out, cancel in EFC the booking it made (efcundo.ts), and say what happened. */
+async function undoNote(r: Row, by: string): Promise<{ note: string; efc: string }> {
+  if (!r.efc_ok) return { note: "", efc: "" };
+  if (!/^Added/.test(s(r.efc_result))) return { note: "Taken out of AMA OS's list. They were already booked in EFC, so that booking stays: change it in EFC if they aren't coming.", efc: "kept" };
+  const st = await (await import("../_shared/efcundo.ts")).efcUndoOne(Number(r.id), by).catch((e) => "error " + String((e as Error).message ?? e).slice(0, 80));
+  if (/cancelled|already not booked/.test(st)) return { note: "", efc: "cancelled" };
+  return { note: "Taken out of AMA OS's list, but EFC didn't cancel the booking (" + st + "). Take it out in EFC.", efc: "failed" };
+}
 /** One student's classes today at this tablet's school. */
 async function classesFor(dev: { id: string; school: string }, m: Row, all: boolean, rules: Rules) {
   const day = await dayAt(dev.school), now = minsNow(), mid = s(m["Member ID"]), g = groupsOf(m);
@@ -241,11 +249,11 @@ async function classesFor(dev: { id: string; school: string }, m: Row, all: bool
   // Black Belt Club / Masters Club from their subscriptions); within Taekwondo and Kung Fu their group must fit the class too
   const who = all ? null : await whoQuick(m, dev.school);
   if (who && day.classes.some((c) => /black belt club|master'?s club/i.test(s(c.name) + " " + s(c.prog)))) (await subsUps(s(m.school) || dev.school, mid)).forEach((u) => who.progs.add(pnorm(u)));
-  const mine = await sql`select session_id from ama_os.checkin_signins where ymd = ${ymdNow()} and member_id = ${mid} and removed_at is null`;
-  const signed = new Set(mine.map((r) => s(r.session_id)));
+  const mine = await sql`select id, session_id from ama_os.checkin_signins where ymd = ${ymdNow()} and member_id = ${mid} and removed_at is null`;
+  const signed = new Set(mine.map((r) => s(r.session_id))), sidOf = Object.fromEntries(mine.map((r) => [s(r.session_id), Number(r.id)]));
   return { error: day.error, classes: day.classes.filter((c) => all || allowed(c, g, who) || day.booked[s(c.id)]?.[mid] !== undefined).filter((c) => mins(s(c.end || c.start)) + 5 > now || signed.has(s(c.id)))
     .map((c) => { const w = winOf(c, rules), inEfc = day.booked[s(c.id)]?.[mid] === true, kind = kindOf(c.name, rules);
-      return { id: c.id, name: c.name, start: c.start, end: c.end, kind, grading: kind !== "open", signed: signed.has(s(c.id)) || inEfc, open: now >= w.opens && now <= w.closes, opens: w.opens, closes: w.closes,
+      return { id: c.id, name: c.name, start: c.start, end: c.end, kind, grading: kind !== "open", signed: signed.has(s(c.id)) || inEfc, ...(sidOf[s(c.id)] ? { sid: sidOf[s(c.id)] } : {}), open: now >= w.opens && now <= w.closes, opens: w.opens, closes: w.closes,
         count: Object.values(day.booked[s(c.id)] ?? {}).filter(Boolean).length }; }) };
 }
 
@@ -551,9 +559,11 @@ Deno.serve(async (req) => {
       if (act === "roster" || act === "remove") { // staff only (PIN): who is in each class today, and taking out a wrong sign-in
         const p = await pinChk(s(b.pin)); if (!p.ok) return json({ ok: false, pinError: p.error });
         if (act === "remove") {
-          const r = await sql`update ama_os.checkin_signins set removed_at = now(), removed_by = 'Staff (check-in tablet)' where id = ${Number(b.signin) || 0} and school = ${dev.school} and ymd = ${ymdNow()} and removed_at is null returning efc_ok, ymd::text, session_id, member_id`;
-          if (r.length) await voidClassStar(s(r[0].ymd), s(r[0].session_id), s(r[0].member_id), "Staff (check-in tablet)");
-          return json({ ok: !!r.length, note: r.length && r[0].efc_ok ? "Taken out of AMA OS's list. It was booked in EFC too: take it out in EFC." : "" });
+          const by = ipad ? s(dev.name) || "Class iPad" : "Staff (check-in tablet)";
+          const r = await sql`update ama_os.checkin_signins set removed_at = now(), removed_by = ${by} where id = ${Number(b.signin) || 0} and school = ${dev.school} and ymd = ${ymdNow()} and removed_at is null returning id, efc_ok, efc_result, ymd::text, session_id, member_id`;
+          if (r.length) await voidClassStar(s(r[0].ymd), s(r[0].session_id), s(r[0].member_id), by);
+          // 19 Dec 2026 (Tate: "if we tap a class they checked into it can undo it and remove the booking from EFC too"): the booking this sign-in made is cancelled in EFC
+          return json({ ok: !!r.length, ...(r.length ? await undoNote(r[0], by) : {}) });
         }
         const day = await dayAt(dev.school, ipad ? !!b.fresh : true), list = await sql`select id, session_id, member_id, student, at, by_staff, efc_ok, efc_result from ama_os.checkin_signins where school = ${dev.school} and ymd = ${ymdNow()} and removed_at is null order by student`;
         const byId = Object.fromEntries((await members()).map((x) => [s(x["Member ID"]), x]));
@@ -685,10 +695,10 @@ Deno.serve(async (req) => {
       return json({ ok: true });
     }
     if (act === "remove") {
-      const r = await sql`update ama_os.checkin_signins set removed_at = now(), removed_by = ${me.name} where id = ${Number(b.id) || 0} and removed_at is null returning efc_ok, school, student, class_name, ymd::text, session_id, member_id`;
+      const r = await sql`update ama_os.checkin_signins set removed_at = now(), removed_by = ${me.name} where id = ${Number(b.id) || 0} and removed_at is null returning id, efc_ok, efc_result, school, student, class_name, ymd::text, session_id, member_id`;
       if (r.length) await voidClassStar(s(r[0].ymd), s(r[0].session_id), s(r[0].member_id), me.name);
       if (r.length) await audit("check-in sign-in taken out", { id: Number(b.id), school: r[0].school, class: r[0].class_name });
-      return json({ ok: !!r.length, note: r.length && r[0].efc_ok ? "It was booked in EFC too: take it out in EFC." : "" });
+      return json({ ok: !!r.length, ...(r.length ? await undoNote(r[0], me.name) : {}) });
     }
     return json({ ok: false, error: "Unknown action." }, 400);
   } catch (e) {
