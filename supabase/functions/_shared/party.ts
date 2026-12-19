@@ -59,7 +59,7 @@ const holdGone = (p: Row) => p.Stage === "Held (24h)" && !!p["Hold until"] && ne
 const live = (p: Row) => !!cell(p.Date) && !!p.Start && p.Stage !== "Lost" && !holdGone(p) && ["Held (24h)", "Confirmed", "Planning", "Locked (7 days)", "Ready", "Completed", "Follow-up", "Closed"].includes(s(p.Stage));
 const fmt = (v: unknown, o: Intl.DateTimeFormatOptions) => { const d = new Date(s(v)); return isNaN(d.getTime()) ? "" : AU({ timeZone: TZ, ...o }).format(d).replace(/,/g, ""); };
 
-const HUB_COPY = true; // keep writing changes to the hub's Parties / Party suppliers tabs until the hub's party pages are switched off
+const HUB_COPY = false; // 19 Dec 2026 (Tate: "should all be in OS not hub"): parties live only in AMA OS; nothing is copied to the hub's Parties tabs any more
 const iso = (v: unknown) => { if (!v) return ""; const d = new Date(v as string); return isNaN(d.getTime()) ? "" : d.toISOString(); };
 const ymdStr = (v: unknown) => !v ? "" : v instanceof Date ? v.toISOString().slice(0, 10) : s(v).slice(0, 10);
 /** A party from ama_os.parties, in the hub's column names (the rest of this file and the screens use those). */
