@@ -105,7 +105,8 @@ async function pullHub(tab?: Tab) {
     const hub = (await tab("Parties", "Id")).filter((p) => s(p.Id)); if (!hub.length) return;
     const have = new Map((await sql`select id, updated_at from ama_os.parties where id in ${sql(hub.map((p) => s(p.Id)))}`).map((r) => [s(r.id), new Date(r.updated_at as string).getTime()]));
     for (const p of hub) {
-      if (have.has(s(p.Id))) { // changed in the hub's own Birthday Parties tile after AMA OS last changed it: take the hub's version
+      if (have.has(s(p.Id))) { // changed in the hub's own Birthday Parties tile after AMA OS last changed it: take the hub's version (only while the hub still had a copy)
+        if (!HUB_COPY) continue;
         const u = p.Updated as unknown, t = new Date(s(u && typeof u === "object" && "$date" in (u as Row) ? (u as Row).$date : u)).getTime();
         if (t && t > (have.get(s(p.Id)) || 0) + 5000 && s(p["Updated by"]) !== "Auto") { const set: Row = {}; for (const [k, v] of Object.entries(p)) { const c = colOf(k, v); if (c) set[c[0]] = c[1]; }
           set.updated_at = new Date(t); await sql`update ama_os.parties set ${sql(set as never)} where id = ${s(p.Id)}`; }
@@ -247,7 +248,7 @@ export async function partySupplier(who: { name: string }, b: Row) {
   const r = id ? await sql`update ama_os.party_suppliers set ${sql(v as never)} where id = ${id} returning hub_row` : await sql`insert into ama_os.party_suppliers ${sql(v as never)} returning hub_row`;
   if (id && !r.length) return { ok: false, error: "Supplier not found." };
   if (HUB_COPY) { const f: Row = { Type: v.type, Name: v.name, Contact: v.contact, Phone: v.phone, Email: v.email, Link: v.link, "Order by (days before)": v.order_by ?? "", Notes: v.notes, Active: v.active }, hr = Number(r[0]?.hub_row) || 0;
-    await sql`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values ('Party suppliers', ${hr > 1 ? String(hr) : "new"}, '_row', ${hr > 1 ? "set" : "add"}, ${sql.json(f as never)}, ${who.name})`.catch(() => {}); }
+    if (HUB_COPY) await sql`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values ('Party suppliers', ${hr > 1 ? String(hr) : "new"}, '_row', ${hr > 1 ? "set" : "add"}, ${sql.json(f as never)}, ${who.name})`.catch(() => {}); }
   return { ok: true };
 }
 /** Party settings (hub partySettings_): the payment link, management only; copied into the hub's own settings. */
