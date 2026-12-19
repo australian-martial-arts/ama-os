@@ -9,7 +9,7 @@ export async function whoAmI(req: Request, json: (b: unknown, s?: number) => Res
     const auth = req.headers.get("authorization") ?? "";
     const u = await getUser(auth);
     if (!u) return json({ ok: false, error: "Please sign in again." }, 401);
-    const rows = await sql`select name, role, preview, email, coalesce(hub_role, '') as hub_role, array(select perm from ama_os.permissions p where p.email = staff.email order by perm) as perms from ama_os.staff
+    const rows = await sql`select name, role, preview, email, coalesce(hub_role, '') as hub_role, need_passkey, array(select perm from ama_os.permissions p where p.email = staff.email order by perm) as perms from ama_os.staff
       where active and ((${u.digits} <> '' and regexp_replace(coalesce(phone, ''), '\\D', '', 'g') = ${u.digits})
                         or (${u.email} <> '' and email = ${u.email}))
       order by (role = 'full') desc, preview desc limit 1`;
@@ -17,18 +17,19 @@ export async function whoAmI(req: Request, json: (b: unknown, s?: number) => Res
     const s = rows[0];
     if (!s.preview) return json({ ok: false, error: "AMA OS is coming soon." }, 403);
 
-    const needs = SECOND_STEP_ROLES.includes(s.role);
+    const pkOnly = !!s.need_passkey; // 19 Dec 2026 (Tate): "needs a passkey to sign in" (Staff access): only a passkey counts
+    const needs = SECOND_STEP_ROLES.includes(s.role) || pkOnly;
     const aal = String(claims(auth).aal ?? "aal1");
     const native = passkeySignIn(auth);
-    const passkey = needs && aal !== "aal2" ? (native || await hasStepUp(req, u.id)) : false;
-    if (needs && aal !== "aal2" && !passkey) {
+    const passkey = needs && (aal !== "aal2" || pkOnly) ? (native || await hasStepUp(req, u.id)) : false;
+    if (needs && (aal !== "aal2" || pkOnly) && !passkey) {
       const pk = await sql`select count(*)::int as n from ama_os.passkeys where user_id = ${u.id}`;
-      return json({ ok: false, mfa: true, passkeys: pk[0].n, name: s.name, role: s.role, error: "Confirm it's you." }, 403);
+      return json({ ok: false, mfa: true, passkeyOnly: pkOnly, passkeys: pk[0].n, name: s.name, role: s.role, error: "Confirm it's you." }, 403);
     }
     if (req.headers.get("x-amaos-event") === "signin") {
       bg(sql`insert into ama_os.audit (actor, actor_login, role, action, detail)
         values (${s.name}, ${u.digits || u.email}, ${s.role}, 'signin',
-                ${sql.json({ second_step: needs ? (aal === "aal2" ? "authenticator" : native ? "passkey sign-in" : "passkey") : (native ? "passkey sign-in" : "none"), ua: (req.headers.get("user-agent") ?? "").slice(0, 160) })})`);
+                ${sql.json({ second_step: needs ? (aal === "aal2" && !passkey ? "authenticator" : native ? "passkey sign-in" : "passkey") : (native ? "passkey sign-in" : "none"), ua: (req.headers.get("user-agent") ?? "").slice(0, 160) })})`);
     }
     const hr = [{ r: s.hub_role, perms: s.perms }]; // 9 Dec 2026: read with the staff row above (one database trip fewer)
     const perms0 = effectivePerms((hr[0]?.perms ?? []) as string[], String(hr[0]?.r ?? ""));

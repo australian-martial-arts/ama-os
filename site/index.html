@@ -837,23 +837,27 @@
       });
     }
     var canPk = !!(window.SimpleWebAuthnBrowser && SimpleWebAuthnBrowser.browserSupportsWebAuthn());
-    function startMfa(passkeys) {
+    var PK_ONLY = false; // 19 Dec 2026 (Tate): Staff access can say someone needs a passkey to sign in; then the authenticator app isn't offered
+    function startMfa(passkeys, only) {
+      PK_ONLY = !!only;
       show('stepMfa'); if (typeof stopCond === 'function') stopCond(); // 12 Dec 2026: the sign-in screen's background passkey request blocked this step's passkey button
+      if (PK_ONLY && !canPk && !PK_OK) { $('mfaIntro').textContent = 'You need to sign in with a passkey (Face ID, fingerprint or your device PIN), and this browser can\'t use one. Try Chrome or Safari on your phone or computer.'; $('mfaForm').hidden = true; $('mfaQr').hidden = true; $('mfaSecret').hidden = true; $('pkUseBtn').hidden = true; $('totpShowBtn').hidden = true; return Promise.resolve(); }
       if (PK_OK) { // Shared passkeys (same as the Toolkit): one passkey signs in on both sites and counts as the second step
         $('mfaForm').hidden = true; $('mfaQr').hidden = true; $('mfaSecret').hidden = true; $('pkUseBtn').hidden = true;
         return sb.auth.passkey.list().then(function (r) { return (r && r.data && (r.data.passkeys || r.data).length) || 0; }).catch(function () { return 0; }).then(function (n) {
           $('mfaIntro').textContent = n ? "Confirm it's you with Face ID, fingerprint or your device PIN." : "One-time set-up: add a passkey so you can confirm it's you with Face ID or your fingerprint. It also works on the AMA Toolkit.";
           $('pkUseBtn').textContent = n ? 'Use Face ID / fingerprint (passkey)' : 'Set up Face ID / fingerprint (passkey)';
           $('pkUseBtn').dataset.mode = n ? 'native' : 'nativeSetup'; $('pkUseBtn').hidden = false;
-          $('totpShowBtn').textContent = 'Use my authenticator app instead'; $('totpShowBtn').hidden = false;
+          $('totpShowBtn').textContent = 'Use my authenticator app instead'; $('totpShowBtn').hidden = PK_ONLY;
+          if (PK_ONLY && !n) $('mfaIntro').textContent = "You need a passkey to sign in to AMA OS. One-time set-up: add one now so you can confirm it's you with Face ID or your fingerprint.";
         });
       }
       $('pkUseBtn').hidden = !(canPk && passkeys > 0);
-      if (canPk && passkeys > 0) { $('mfaIntro').textContent = "Confirm it's you with Face ID, fingerprint or your device PIN."; $('mfaForm').hidden = true; $('totpShowBtn').hidden = false; $('mfaQr').hidden = true; $('mfaSecret').hidden = true; return Promise.resolve(); }
+      if (canPk && passkeys > 0) { $('mfaIntro').textContent = "Confirm it's you with Face ID, fingerprint or your device PIN."; $('mfaForm').hidden = true; $('totpShowBtn').hidden = PK_ONLY; $('mfaQr').hidden = true; $('mfaSecret').hidden = true; return Promise.resolve(); }
       if (canPk) { // first time: offer Face ID / fingerprint set-up, or the authenticator app
         $('mfaIntro').textContent = "One-time set-up: choose how you'll confirm it's you each time you sign in.";
         $('pkUseBtn').textContent = 'Set up Face ID / fingerprint (passkey)'; $('pkUseBtn').hidden = false; $('pkUseBtn').dataset.mode = 'setup';
-        $('totpShowBtn').textContent = 'Use an authenticator app instead'; $('totpShowBtn').hidden = false; $('mfaForm').hidden = true; $('mfaQr').hidden = true; $('mfaSecret').hidden = true;
+        $('totpShowBtn').textContent = 'Use an authenticator app instead'; $('totpShowBtn').hidden = PK_ONLY; $('mfaForm').hidden = true; $('mfaQr').hidden = true; $('mfaSecret').hidden = true;
         return Promise.resolve();
       }
       $('totpShowBtn').hidden = true; return startTotp();
@@ -1362,7 +1366,8 @@
           return '<div class="acc-p' + (open ? ' on' : '') + '"><button type="button" class="acc-h" data-acco="' + esc(x.email) + '"><span class="cph-av" style="background:' + cphHue(x.name) + '">' + esc(cphIni(x.name)) + '</span>' +
             '<span class="acc-n"><b>' + esc(x.name) + '</b><small>' + esc([x.off ? 'switched off' : '', x.hubRole ? 'hub: ' + x.hubRole : '', x.signIn || x.off ? '' : 'can’t sign in', x.blocked ? 'read-only (Mark)' : ''].filter(Boolean).join(' · ') || 'staff') + '</small></span>' +
             '<span class="acc-c">' + (adm ? '<span class="cph-tag full">Admin</span>' : nS || nA ? [nS ? nS + ' screen' + (nS === 1 ? '' : 's') + (ACC.ed && ACC.ed.on && !x.editFree ? ' (' + nE + ' edit)' : '') : '', nA ? nA + ' action' + (nA === 1 ? '' : 's') : ''].filter(Boolean).join(' · ') : '<span class="tsum">No access</span>') + '</span><span class="acc-ch">' + (open ? '▴' : '▾') + '</span></button>' +
-            (open ? '<div class="acc-g">' + accSw('data-accsi="' + esc(x.email) + '"', x.signIn, (x.blocked && !x.signIn) || x.email === j.me, 'Can sign in to AMA OS', x.email === j.me ? 'This is you' : 'Off: they see “AMA OS is coming soon”. They also need a login (made on the Toolkit’s Staff logins page).') + '</div>' +
+            (open ? '<div class="acc-g">' + accSw('data-accsi="' + esc(x.email) + '"', x.signIn, (x.blocked && !x.signIn) || x.email === j.me, 'Can sign in to AMA OS', x.email === j.me ? 'This is you' : 'Off: they see “AMA OS is coming soon”. They also need a login (made on the Toolkit’s Staff logins page).') +
+              accSw('data-accpk="' + esc(x.email) + '"', x.needPk, false, 'Needs a passkey to sign in', 'On: after their mobile and PIN they must confirm with Face ID, fingerprint or their device PIN (a passkey) every time. An authenticator app code isn’t enough. The first time, they set one up.' + (x.email === j.me ? ' This is you: have your passkey ready before turning it on.' : '')) + '</div>' +
               (x.email === j.me ? '' : '<div class="acc-pin" style="margin:6px 0"><button type="button" class="chip" data-accoff="' + esc(x.email) + '" data-on="' + (x.off ? '1' : '') + '">' + (x.off ? 'Switch ' + esc(x.name.split(' ')[0]) + ' back on' : 'Switch ' + esc(x.name.split(' ')[0]) + ' off (left AMA)') + '</button></div>') +
               (x.off ? '' : '<div class="acc-sub">PIN (for signing in)</div><div class="acc-pin"><button type="button" class="chip" data-accpin="set" data-e="' + esc(x.email) + '">Set their PIN</button><button type="button" class="chip" data-accpin="link" data-e="' + esc(x.email) + '">Link to choose their own</button><button type="button" class="chip" data-accpin="text" data-e="' + esc(x.email) + '">Text a new PIN</button></div>' +
               (ACC.pinOut && ACC.pinOut.email === x.email ? '<div class="acc-pinout">' + ACC.pinOut.html + '</div>' : '') +
@@ -1429,6 +1434,7 @@
         var b = e.target.closest('[data-acco]'); if (!b) return; ACC.open = ACC.open === b.dataset.acco ? '' : b.dataset.acco; draw(); if (ACC.open && !ACC.tk && !ACC.tkBusy) { ACC.tkBusy = 1; tkLoad(function () { ACC.tkBusy = 0; draw(); }); } };
       box.onchange = function (e) { var i = e.target, on = i.checked; say('Saving…');
         var done = function (r, again) { if (r && (r.ok || r.users)) { say('Saved.'); again(); } else { say((r && r.error) || 'Not saved.'); draw(); } };
+        if (i.dataset.accpk) { i.disabled = true; api('amaos-dash', { act: 'needpk', email: i.dataset.accpk, on: on }).then(function (r) { done(r, function () { draw(r); }); }); return; } // 19 Dec 2026 (Tate)
         if (i.dataset.accp || i.dataset.accsi) { i.disabled = true; api('amaos-dash', i.dataset.accsi ? { act: 'signinset', email: i.dataset.accsi, on: on } : { act: 'permset', email: i.dataset.acce, perm: i.dataset.accp, on: on }).then(function (r) { done(r, function () { draw(r); }); }); return; }
         var u = ACC.tk && (ACC.tk.users || []).filter(function (y) { return y.email === (i.dataset.tke || i.dataset.tkfloor || i.dataset.tksa); })[0]; if (!u) { draw(); return; } i.disabled = true;
         var reload = function () { tkLoad(draw); };
@@ -6790,7 +6796,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
         var meUrl = function (u) { return fetch(C.supabaseUrl + '/functions/v1/' + u, { method: 'POST', headers: hdr }).then(function (res) { if (res.status >= 500) throw new Error('down'); return res.json(); }); };
         return meUrl('amaos-dash?me=1').catch(function () { return meUrl('amaos-me'); })
           .then(function (j) {
-            if (!j.ok && j.mfa) { msg(''); return startMfa(j.passkeys || 0); }
+            if (!j.ok && j.mfa) { msg(''); return startMfa(j.passkeys || 0, !!j.passkeyOnly); }
             if (!j.ok) { msg(j.error || 'Not allowed.', 'err'); sb.auth.signOut({ scope: 'local' }); show('stepEmail'); return; }
             idle(); $('pkAddBtn').hidden = true; window.__siMe = Math.round(performance.now() - siT);
             appStart(j);
@@ -6839,7 +6845,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
         justSignedIn = true; whoAmI();
       });
     };
-    $('totpShowBtn').onclick = function () { startTotp(); };
+    $('totpShowBtn').onclick = function () { if (!PK_ONLY) startTotp(); };
     $('mfaOutBtn').onclick = function () { stopCond(); setStep(''); sb.auth.signOut({ scope: 'local' }).catch(function () {}).then(function () { msg(''); show('stepEmail'); }); }; // 12 Dec 2026: never stuck on the second step
     $('pkUseBtn').onclick = function () {
       var mode = $('pkUseBtn').dataset.mode;
