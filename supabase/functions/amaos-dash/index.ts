@@ -838,6 +838,12 @@ Deno.serve(async (req) => {
       if (er && er.hub) await askHubToCopy(me.name); // a request logged from an email goes to the hub's Requests received at once
       return json(er);
     }
+    if (b.act === "efcmail") { // 19 Dec 2026 (Tate): each school's EFC inbox (Messages) in AMA OS. Preview: Mark and Tate until Mark approves.
+      if (!HUB_PREVIEW.includes(me.first)) return json({ ok: false, error: "The EFC inbox is only on Mark's and Tate's logins for now." }, 403);
+      tag = "efcmail"; const EM = await import("../_shared/efcmail.ts");
+      try { return json(await EM.efcMail({ name: String(me.name), login: String(me.login ?? ""), role: String(me.role ?? "") }, b as unknown as Record<string, unknown>)); }
+      catch (e) { return json({ ok: false, error: String((e as Error).message ?? e).slice(0, 200) }); }
+    }
     if (b.act === "sms") { // 10 Dec 2026 (Mark): Settings > SMS features (Mark and Tate change; full-access managers can look)
       if (!(HUB_PREVIEW.includes(me.first) || ["sarah", "hakan", "busra", "ridvan"].includes(me.first))) return json({ ok: false, error: "SMS features are for management." }, 403);
       tag = "sms"; const { smsFeatures, smsRecommendLast } = await import("../_shared/smsfeat.ts"); const rb = b as unknown as Record<string, unknown>;

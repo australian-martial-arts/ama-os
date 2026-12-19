@@ -145,7 +145,8 @@
       it('box', 'all', IC.stack, 'All mail') +
       (Object.keys(S.labels).some(function (k) { return (C.tags || {})[k]; }) ? '<div class="gm-nh">Labels</div>' + Object.keys(S.labels).filter(function (k) { return (C.tags || {})[k]; }).map(function (k) {
         return it('tag', k, '<i style="color:' + (TAGC[k] || '#777') + ';display:contents">' + IC.lab + '</i>', esc(S.labels[k]), C.tags[k]); }).join('') : '') +
-      '<div class="gm-nh">More</div><button type="button" class="gm-nv" id="emTpls">' + IC.doc + '<span>Templates and automatic emails</span></button></aside>';
+      '<div class="gm-nh">More</div><button type="button" class="gm-nv" id="emTpls">' + IC.doc + '<span>Templates and automatic emails</span></button>' +
+      (/^(mark|tate)\b/i.test(String((S.st && S.st.staff) || '')) ? '<button type="button" class="gm-nv" id="emEfc">' + IC.inbox + '<span>EFC inbox</span></button>' : '') + '</aside>';
   }
   function shell(inner) { var c = !!(S.st && S.st.connected);
     S.el.innerHTML = CSS + '<div class="gm' + (c ? '' : ' solo') + '">' + (c ? nav() : '') + '<div class="gm-main">' +
@@ -159,6 +160,7 @@
     Array.prototype.forEach.call(S.el.querySelectorAll('.gm-nav [data-tag]'), function (b) { b.onclick = function () { leave(); S.tag = b.dataset.tag; S.q = ''; list(); }; });
     var q = S.el.querySelector('#emQ'); if (q) q.onkeydown = function (e) { if (e.key === 'Enter') { leave(); S.q = q.value.trim(); S.tag = ''; if (!S.q) S.tag = 'families'; list(); } };
     var qx = S.el.querySelector('#emQx'); if (qx) qx.onclick = function (e) { e.preventDefault(); leave(); S.q = ''; S.tag = 'families'; list(); };
+    var ef = S.el.querySelector('#emEfc'); if (ef) ef.onclick = function () { if (typeof window.AMAOS_GO === 'function') window.AMAOS_GO('efcmail'); else location.hash = '#/efcmail'; }; // 19 Dec 2026 (Tate): each school's EFC inbox
     var tp = S.el.querySelector('#emTpls'); if (tp) tp.onclick = function () { if (typeof window.AMAOS_GO === 'function') window.AMAOS_GO('emtpl'); else location.hash = '#/emtpl'; };
     var nw = S.el.querySelector('#emNew'); if (nw) nw.onclick = function () { if (S.compose && !S.compose.threadId) { S.compose.min = false; } else S.compose = { to: '', subject: '', body: sig() }; if (S.open && S.th) drawThread(); else drawList(); var t = S.el.querySelector('#emTo'); if (t) t.focus(); };
   }
