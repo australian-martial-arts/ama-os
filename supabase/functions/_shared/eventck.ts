@@ -11,16 +11,20 @@ export const CAMP_SCHOOL = "Marrickville";
 /* 19 Dec 2026 (Tate: "add settings to the page so we can edit this, like can sign into other things"): the event check-in rules, edited on
    AMA OS > Event check-in > Settings, kept in ama_os.settings 'evck_rules' (JSON). Anything not set uses these. */
 export const EVR_DEF = { opensBefore: 90, closesAfter: 60, campStart: "09:00", campEnd: "15:00", pnoStart: "16:00", pnoEnd: "19:00",
-  camp: true, pno: true, selfIn: true, alsoClasses: true, anySchool: false, needPickup: true, pickupCheck: true };
+  camp: true, pno: true, selfIn: true, alsoClasses: true, anySchool: false, needPickup: true, pickupCheck: true,
+  // 19 Dec 2026: parents sign their child out on the tablet (name and signature), then the tablet shows a Google review QR code for that school
+  selfOut: false, review: false, reviewMarrickville: "", reviewSydenham: "" };
 export type EvRules = typeof EVR_DEF;
 let RC: { at: number; r: EvRules } | null = null;
 const hhmm = (v: unknown, d: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(s(v)) ? s(v) : d;
+const url = (v: unknown) => /^https:\/\/[^\s<>"']{4,400}$/.test(s(v).trim()) ? s(v).trim() : "";
 const mins = (v: unknown, d: number) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.max(0, Math.min(480, n)) : d; };
 export function evClean(x: Record<string, unknown>): EvRules {
   const D = EVR_DEF, b = (k: keyof EvRules) => typeof x[k] === "boolean" ? x[k] as boolean : D[k] as boolean;
   return { opensBefore: mins(x.opensBefore, D.opensBefore), closesAfter: mins(x.closesAfter, D.closesAfter), campStart: hhmm(x.campStart, D.campStart), campEnd: hhmm(x.campEnd, D.campEnd),
     pnoStart: hhmm(x.pnoStart, D.pnoStart), pnoEnd: hhmm(x.pnoEnd, D.pnoEnd), camp: b("camp"), pno: b("pno"), selfIn: b("selfIn"), alsoClasses: b("alsoClasses"),
-    anySchool: b("anySchool"), needPickup: b("needPickup"), pickupCheck: b("pickupCheck") };
+    anySchool: b("anySchool"), needPickup: b("needPickup"), pickupCheck: b("pickupCheck"), selfOut: b("selfOut"), review: b("review"),
+    reviewMarrickville: url(x.reviewMarrickville), reviewSydenham: url(x.reviewSydenham) };
 }
 export async function evRules(fresh = false): Promise<EvRules> {
   if (!fresh && RC && Date.now() - RC.at < 60000) return RC.r;
@@ -91,7 +95,8 @@ export async function evStudent(school: string, id: string) {
   const r = await sql`select in_at, out_at from ama_os.event_attend where ev_key = ${e.key} and person_key = ${p.key}`;
   const RR = await evRules(), now = minsNow(), opens = hm(e.start) - RR.opensBefore, closes = hm(e.end) + RR.closesAfter, inTime = now >= opens && now <= closes;
   const why = !RR[e.kind] ? "Sign-in for this is switched off. Please see a member of staff." : !RR.selfIn ? "Please see a member of staff to sign in." : !inTime ? (now < opens ? "Sign-in hasn't opened yet" : "Sign-in has closed") : "";
-  return { e, p, why, cls: { id: e.key, name: e.title, start: e.start, end: e.end, kind: "open", grading: false, open: !why, opens, closes, signed: !!r[0]?.in_at && !r[0]?.out_at } };
+  const signed = !!r[0]?.in_at && !r[0]?.out_at;
+  return { e, p, why, cls: { id: e.key, name: e.title, start: e.start, end: e.end, kind: "open", grading: false, open: !why, opens, closes, signed, out: signed && RR.selfOut, gone: !!r[0]?.out_at } };
 }
 
 /** Sign a booked child in (tablet tap, or staff). Signing in again after being signed out starts a new visit. */
@@ -104,6 +109,42 @@ export async function evIn(school: string, id: string, by: string, device = "") 
       out_at = null, out_by = null, picked_by = null, in_device = excluded.in_device
     returning id, (xmax = 0) as fresh`;
   return { ok: true, id: Number(r[0].id), name: p.name, title: e.title };
+}
+
+/** A parent signs their child out on the tablet: who is collecting them, and a signature. With "check the name against the pick-up list"
+ * on, someone not on the booking (the parent or a listed pick-up person) is sent to a staff member. Answers the school's review link. */
+export async function evOutSelf(school: string, id: string, b: Row, device = "") {
+  const RR = await evRules(); if (!RR.selfOut) return { ok: false, error: "Please see a member of staff to sign out." };
+  const { e, p } = await find(school, id); if (!e || !p) return { ok: false, error: "We couldn't find the booking for today. Please see a member of staff." };
+  const who = s(b.picked).replace(/[\u0000-\u001f<>]/g, " ").replace(/\s+/g, " ").trim().slice(0, 80);
+  if (who.length < 2) return { ok: false, error: "Type the name of the person picking up." };
+  const sig = s(b.sig); if (!/^data:image\/png;base64,[A-Za-z0-9+/=]{200,}$/.test(sig) || sig.length > 300000) return { ok: false, error: "Please sign in the box." };
+  if (RR.pickupCheck) { const ok = nameKey(p.parent + " " + p.pickup + " " + p.emergency).split(" "), w = nameKey(who).split(" ").filter((x) => x.length > 1);
+    if (!w.some((x) => ok.includes(x))) return { ok: false, staff: true, error: "Your name isn't on " + p.name.split(" ")[0] + "'s pick-up list. Please see a member of staff." }; }
+  const r = await sql`update ama_os.event_attend set out_at = now(), out_by = 'Parent on the tablet', picked_by = ${who}, out_sig = ${sig}, out_device = ${device}
+    where ev_key = ${e.key} and person_key = ${p.key} and in_at is not null and out_at is null returning id`;
+  if (!r.length) return { ok: false, error: p.name.split(" ")[0] + " isn't signed in. Please see a member of staff." };
+  const review = RR.review ? s((RR as Record<string, unknown>)["review" + e.school]) : "";
+  return { ok: true, name: p.name, title: e.title, school: e.school, review };
+}
+
+/** 19 Dec 2026 (Tate: "they can sign out on their phone"): the parent's own phone (site/event/out/, from the QR code at the door). They find
+ * their child by the child's name and the mobile on the booking (nothing shows without both), then sign out as on the tablet. */
+async function phoneFind(b: Row) {
+  const RR = await evRules(); if (!RR.selfOut) return { err: "Signing out on your phone is switched off. Please see a member of staff." };
+  const school = s(b.school), words = nameKey(b.child).split(" ").filter(Boolean), m = mob(b.mobile);
+  if (!words.length || !/^04\d{8}$/.test(m)) return { err: "Type your child's name and your mobile." };
+  const evs = (await eventsToday(RR.anySchool || s(b.ev) ? "" : school)).filter((e) => RR[e.kind] && (!s(b.ev) || e.key === s(b.ev)));
+  if (s(b.ev) && !evs.length) return { err: "This sign-out code is for another day's event. Please see a member of staff." };
+  for (const e of evs) for (const p of e.people) { const n = nameKey(p.name).split(" ");
+    if (p.mobile === m && words.every((w) => n.some((x) => x.startsWith(w)))) return { id: "e_" + e.key + "|" + p.key, e, p, school: e.school }; }
+  return { err: "We couldn't find a booking today with that name and mobile. Check them, or see a member of staff." };
+}
+export async function evPhone(act: string, b: Row) {
+  const f = await phoneFind(b); if ("err" in f) return { ok: false, error: f.err };
+  if (act === "evfind") { const r = await sql`select in_at, out_at from ama_os.event_attend where ev_key = ${f.e.key} and person_key = ${f.p.key}`;
+    return { ok: true, name: f.p.name.split(" ")[0], title: f.e.title, here: !!r[0]?.in_at && !r[0]?.out_at, gone: !!r[0]?.out_at }; }
+  return evOutSelf(f.school, f.id, b, "phone");
 }
 
 /** Staff: sign out to whoever collected them, undo a sign-in, or undo a sign-out. */

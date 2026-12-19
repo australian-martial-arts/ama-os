@@ -9,9 +9,11 @@
 //   slots   {school?}      the party times a family can book (site/party/book/)
 //   book    {mode, ...}    a family holds a slot for 24 hours ("book") or asks us to call ("info")
 //   staff   {t, save?, yes?} a staff member's party availability, from their personal link (site/party/staff/)
+//   evfind / evout {school, child, mobile, picked?, sig?}  holiday camp and PNO sign-out on a parent's phone (_shared/eventck.ts)
 import { cors } from "../_shared/amaos.ts";
 import { pubCheckin, pubDoor, pubInvite, pubRsvp, pubSignup } from "../_shared/partyinv.ts";
 import { partyPublic, partyRequest, partyStaffPublic } from "../_shared/party.ts";
+import { evPhone } from "../_shared/eventck.ts";
 
 type Row = Record<string, unknown>;
 Deno.serve(async (req) => {
@@ -28,6 +30,7 @@ Deno.serve(async (req) => {
     if (act === "slots") return json(await partyPublic(b));
     if (act === "book") return json(await partyRequest(b));
     if (act === "staff") return json(await partyStaffPublic(b));
+    if (act === "evfind" || act === "evout") return json(await evPhone(act, b)); // 19 Dec 2026: camp / PNO sign-out on the parent's phone (site/event/out/)
     return json({ ok: false, error: "Unknown request" });
   } catch (e) {
     console.log("amaos-party " + String((e as Error).stack ?? e).slice(0, 400));

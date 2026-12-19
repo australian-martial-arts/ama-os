@@ -68,13 +68,14 @@
     else if (!(d.events || []).length) h += '<div class="ev-card"><p style="margin:0">No holiday camp or Parents\u2019 Night Out today.</p></div>';
     else d.events.forEach(function (e) {
       var meds = e.people.filter(function (p) { return med(p) && p.state !== 'gone'; }), sec = function (t, st) { var l = e.people.filter(function (p) { return p.state === st; }); return l.length ? '<div class="ev-h">' + t + ' (' + l.length + ')</div>' + l.map(function (p) { return row(e, p); }).join('') : ''; };
-      h += '<div class="ev-card"><h3>' + esc(e.title) + '</h3><p class="ev-sub">' + esc(e.school) + ' · ' + esc(t12(e.start)) + '–' + esc(t12(e.end)) + '</p>' +
+      h += '<div class="ev-card"><h3 style="display:flex;gap:10px;align-items:center">' + esc(e.title) + (d.rules && d.rules.selfOut ? '<button class="btn ghost" data-evqr="' + esc(e.key) + '" data-evs="' + esc(e.school) + '" data-evt="' + esc(e.title) + '" style="margin-left:auto;width:auto;padding:6px 12px;font-size:13px">Sign-out QR code</button>' : '') + '</h3><p class="ev-sub">' + esc(e.school) + ' · ' + esc(t12(e.start)) + '–' + esc(t12(e.end)) + '</p>' +
         '<div class="ev-stats"><div class="ev-st here"><b>' + e.here + '</b><span>Here now</span></div><div class="ev-st due"><b>' + e.due + '</b><span>Not here yet</span></div><div class="ev-st"><b>' + e.gone + '</b><span>Gone home</span></div><div class="ev-st"><b>' + e.booked + '</b><span>Booked</span></div></div>' +
         (meds.length ? '<div class="ev-med"><h4>Medical and allergies (' + meds.length + ')</h4>' + meds.map(function (p) { return '<div><b>' + esc(p.name) + '</b>: ' + esc(med(p)) + '</div>'; }).join('') + '</div>' : '') +
         sec('Here now', 'here') + sec('Not here yet', 'due') + sec('Gone home', 'gone') + '</div>';
     });
     S.el.innerHTML = h + '</div>';
     $q('#evRef').onclick = function () { S.open = ''; load(); };
+    Array.prototype.forEach.call(S.el.querySelectorAll('[data-evqr]'), function (b) { b.onclick = function () { qrPage(b.dataset.evqr, b.dataset.evs, b.dataset.evt); }; });
     if ($q('#evSet')) $q('#evSet').onclick = function () { S.set = !S.set; S.setMsg = ''; draw(); };
     if ($q('#evSave')) $q('#evSave').onclick = saveSet;
     if ($q('#evSetX')) $q('#evSetX').onclick = function () { S.set = false; draw(); };
@@ -111,7 +112,20 @@
       '<div class="ev-h">Going home</div>' +
       tg('needPickup', 'Ask who picked them up', 'Off: staff can sign a child out without a name.') +
       tg('pickupCheck', 'Check the name against the pick-up list', 'Someone not on the booking\u2019s pick-up list needs a second tap, after calling the parent.') +
+      tg('selfOut', 'Parents sign their child out on the tablet', 'They type who is picking up and sign. With the pick-up list check on, anyone not on the booking is sent to a staff member.') +
+      tg('review', 'Ask for a Google review after signing out', 'Shows a Google review card with a QR code to scan with their phone. Needs the school\u2019s review link below.') +
+      '<div class="ev-grid">' + ['Marrickville', 'Sydenham'].map(function (x) { return '<label class="ev-f"><span>Google review link, ' + x + '</span><input type="url" placeholder="https://g.page/r/\u2026/review" data-r="review' + x + '" value="' + esc(r['review' + x] || '') + '"></label>'; }).join('') + '</div>' +
       '<div style="display:flex;gap:8px;align-items:center;margin-top:14px"><button class="btn" id="evSave">Save</button><button class="btn ghost" id="evSetX">Close</button><span class="ev-sub" style="margin:0" id="evSetM">' + esc(S.setMsg || '') + '</span></div></div>';
+  }
+  /* 19 Dec 2026 (Tate: "they can sign out on their phone, like a QR code to sign out, for events"): a printable sign-out QR code for one
+     event (today's camp day or one PNO); parents scan it at the door and sign their child out on their own phone (site/event/out/). */
+  function qrPage(ev, school, title) {
+    var url = location.origin + '/event/out/?ev=' + encodeURIComponent(ev) + '&s=' + encodeURIComponent(school);
+    var go = function () { var q = window.qrcode(0, 'M'); q.addData(url); q.make(); var w = window.open('', '_blank'); if (!w) { alert('Allow pop-ups to print the QR code.'); return; }
+      w.document.write('<!doctype html><title>Sign-out QR code</title><style>body{font-family:-apple-system,Segoe UI,Roboto,sans-serif;text-align:center;padding:40px 20px;color:#10241b}h1{font-size:44px;margin:0 0 6px}p{font-size:22px;color:#444;margin:0 0 24px}svg{width:min(70vw,420px);height:auto}small{display:block;margin-top:18px;color:#777;font-size:14px}@media print{button{display:none}}</style>' +
+        '<h1>Picking up? Sign out here</h1><p>' + esc(title) + ', AMA ' + esc(school) + '</p>' + q.createSvgTag({ cellSize: 8, margin: 2 }) + '<p style="margin-top:20px">Scan with your phone camera, find your child, type who is picking up and sign.</p><small>' + esc(url) + '</small><button onclick="print()" style="margin-top:20px;font-size:18px;padding:10px 22px">Print</button>');
+      w.document.close(); };
+    if (window.qrcode) go(); else { var sc = document.createElement('script'); sc.src = '/party/qrcode.js'; sc.onload = go; document.head.appendChild(sc); }
   }
   function saveSet() {
     var r = {}; Array.prototype.forEach.call(S.el.querySelectorAll('[data-r]'), function (i) { r[i.dataset.r] = i.type === 'checkbox' ? i.checked : i.type === 'number' ? +i.value : i.value; });

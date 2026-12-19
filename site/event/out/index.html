@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Sign out | Australian Martial Arts Academy</title>
+<link rel="icon" type="image/png" href="https://assets.cdn.filesafe.space/mJHWOMMUzCTf7U6UVESA/media/6abcae596c64b8e488a7587f.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/party/party.css?v=20261219b">
+<!-- 19 Dec 2026 (Tate: "they can sign out on their phone, like a QR code to sign out, for events"): holiday camp and Parents' Night Out
+     sign-out on the parent's own phone, from the event's QR code at the door (?ev=<event>&s=<school>). The parent finds their child with
+     the child's name and the mobile on the booking (nothing shows without both), types who is picking up and signs. Then a Google review
+     prompt (when the school's review link is set in AMA OS > Event check-in > Settings). Talks to amaos-party (evfind / evout). -->
+<style>
+.rv{background:#fff;border:1px solid var(--line);border-radius:20px;padding:30px 22px 22px;text-align:center}
+.rv h1{font-size:25px;margin:14px 0 6px;color:#202124}.rv p{color:#5f6368;margin:0}.rv .st{color:#fbbc04;font-size:46px;letter-spacing:6px;margin:10px 0 18px;line-height:1.2}
+.rv .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.rv .no{display:block;border:1.5px solid var(--line);border-radius:12px;padding:14px;font:inherit;font-weight:700;background:#fff;color:#5f6368;cursor:pointer}
+.rv .yes{display:block;border-radius:12px;padding:14px;font-weight:700;background:#007C52;color:#fff;text-decoration:none}
+.ok{display:flex;gap:10px;align-items:center;justify-content:center;font-weight:600;margin:0 0 14px;color:#00563A}
+</style>
+</head>
+<body>
+<header><div class="in"><img src="https://www.australianmartialarts.com.au/wp-content/uploads/2019/12/logo1-273x300.png" alt="AMA"><div><b>Australian Martial Arts Academy</b><span id="sub">Sign out</span></div></div></header>
+<main id="app"></main>
+<script src="/config.js"></script>
+<script src="/party/party.js?v=20261219b"></script>
+<script>
+(function () {
+  var P = window.AMA_PARTY, esc = P.esc, app = document.getElementById('app'), q = new URLSearchParams(location.search);
+  var F = { ev: q.get('ev') || '', school: q.get('s') || '', child: '', mobile: '' }, K = null, saved = {};
+  try { saved = JSON.parse(localStorage.getItem('ama_evout') || '{}'); F.mobile = saved.mobile || ''; } catch (e) {}
+  var G = '<svg width="58" height="58" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.6 13.2l7.9 6.2C12.4 13.7 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.8c4.3-4 6.9-9.9 6.9-17.2z"/><path fill="#FBBC05" d="M10.5 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.2C.9 16.6 0 20.2 0 24s.9 7.4 2.6 10.8l7.9-6.2z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.8c-2.1 1.4-4.8 2.3-8.5 2.3-6.3 0-11.6-4.2-13.5-9.9l-7.9 6.2C6.6 42.6 14.6 48 24 48z"/></svg>';
+  var TICK = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#007C52" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+  function find() {
+    app.innerHTML = '<div class="card"><h1 style="margin:0 0 6px">Sign out</h1><p class="sub">Picking up from ' + (F.ev.indexOf('pno') === 0 ? 'Parents\u2019 Night Out' : 'holiday camp') + '? Find your child first.</p>' +
+      '<label class="f" for="fc">Child\u2019s name <i>*</i></label><input class="t" id="fc" autocomplete="off" autocapitalize="words" placeholder="First and last name" value="' + esc(F.child) + '">' +
+      '<label class="f" for="fm" style="margin-top:12px">Your mobile (the one on the booking) <i>*</i></label><input class="t" id="fm" type="tel" inputmode="tel" autocomplete="tel" placeholder="0412 345 678" value="' + esc(F.mobile) + '">' +
+      '<p class="err" id="fe"></p></div><button class="go" id="fg">Find my child</button>';
+    document.getElementById('fg').onclick = function () {
+      F.child = document.getElementById('fc').value.trim(); F.mobile = document.getElementById('fm').value.trim(); var e = document.getElementById('fe');
+      if (!F.child || !/^0?4\d{8}$/.test(F.mobile.replace(/\D/g, '').replace(/^61/, '0'))) { e.textContent = 'Type your child\u2019s name and your mobile.'; e.classList.add('on'); return; }
+      this.disabled = true; this.textContent = 'Finding\u2026'; var b = this;
+      P.call(Object.assign({ act: 'evfind' }, F)).then(function (r) { b.disabled = false; b.textContent = 'Find my child';
+        if (!r || !r.ok) { e.textContent = (r && r.error) || 'Please see a member of staff.'; e.classList.add('on'); return; }
+        try { localStorage.setItem('ama_evout', JSON.stringify({ mobile: F.mobile, picked: saved.picked || '' })); } catch (x) {}
+        K = r; if (r.gone) { msg(esc(r.name) + ' is already signed out.', ''); return; } if (!r.here) { msg(esc(r.name) + ' isn\u2019t signed in yet.', 'Please see a member of staff.'); return; } sign(); });
+    };
+  }
+  function msg(h, s) { app.innerHTML = '<div class="card" style="text-align:center"><h1 style="margin:0 0 6px">' + h + '</h1>' + (s ? '<p class="sub">' + esc(s) + '</p>' : '') + '</div><button class="ghost go" id="bk" style="background:#fff;color:#00563A;border:1.5px solid var(--line)">Back</button>'; document.getElementById('bk').onclick = find; }
+  function sign() {
+    app.innerHTML = '<div class="card"><h1 style="margin:0 0 6px">Sign ' + esc(K.name) + ' out</h1><p class="sub">' + esc(K.title) + '</p>' +
+      '<label class="f" for="fp">Who is picking up? <i>*</i></label><input class="t" id="fp" autocomplete="name" autocapitalize="words" placeholder="Your full name" value="' + esc(saved.picked || '') + '">' +
+      '<div class="sigw"><div class="sigh"><b>Signature <i style="color:var(--red);font-style:normal">*</i></b><button type="button" id="sc">Clear</button></div><div class="sigpad" id="sp"><div class="ph"><span>Sign with your finger</span></div><canvas id="sg"></canvas></div></div>' +
+      '<p class="err" id="se"></p></div><button class="go" id="so">Sign ' + esc(K.name) + ' out</button>';
+    var c = document.getElementById('sg'), x = c.getContext('2d'), r = c.getBoundingClientRect(), d = Math.max(1, devicePixelRatio || 1), ink = 0, dn = false, l = null;
+    c.width = r.width * d; c.height = r.height * d; x.scale(d, d); x.lineCap = x.lineJoin = 'round'; x.lineWidth = 2.6; x.strokeStyle = '#10241b';
+    var at = function (e) { var b = c.getBoundingClientRect(); return { x: e.clientX - b.left, y: e.clientY - b.top }; };
+    c.onpointerdown = function (e) { dn = true; l = at(e); c.setPointerCapture(e.pointerId); document.getElementById('sp').classList.add('on'); };
+    c.onpointermove = function (e) { if (!dn) return; var p = at(e); x.beginPath(); x.moveTo(l.x, l.y); x.lineTo(p.x, p.y); x.stroke(); ink += Math.abs(p.x - l.x) + Math.abs(p.y - l.y); l = p; };
+    c.onpointerup = c.onpointercancel = function () { dn = false; };
+    document.getElementById('sc').onclick = function () { x.clearRect(0, 0, c.width, c.height); ink = 0; document.getElementById('sp').classList.remove('on'); };
+    document.getElementById('so').onclick = function () {
+      var who = document.getElementById('fp').value.trim(), e = document.getElementById('se'), b = this;
+      if (who.length < 2) { e.textContent = 'Type the name of the person picking up.'; e.classList.add('on'); return; }
+      if (ink < 40) { e.textContent = 'Please sign in the box.'; e.classList.add('on'); return; }
+      var o = document.createElement('canvas'); o.width = c.width; o.height = c.height; var ox = o.getContext('2d'); ox.fillStyle = '#fff'; ox.fillRect(0, 0, o.width, o.height); ox.drawImage(c, 0, 0);
+      b.disabled = true; b.textContent = 'Signing out\u2026';
+      P.call(Object.assign({ act: 'evout', picked: who, sig: o.toDataURL('image/png') }, F)).then(function (r) { b.disabled = false; b.textContent = 'Sign ' + K.name + ' out';
+        if (!r || !r.ok) { e.textContent = (r && r.error) || 'Please see a member of staff.'; e.classList.add('on'); return; }
+        try { localStorage.setItem('ama_evout', JSON.stringify({ mobile: F.mobile, picked: who })); } catch (x2) {}
+        done(r); });
+    };
+  }
+  function done(r) {
+    window.scrollTo(0, 0); var kid = esc(K.name);
+    app.innerHTML = '<div class="ok">' + TICK + kid + ' is signed out. See you next time!</div>' +
+      (r.review ? '<div class="rv">' + G + '<h1>Leave us a Google review</h1><p>Every rating helps us do even better.</p><div class="st">\u2605\u2605\u2605\u2605\u2605</div>' +
+        '<div class="two"><button class="no" id="nt">No thanks</button><a class="yes" href="' + esc(r.review) + '" target="_blank" rel="noopener">Review us on Google</a></div></div>'
+        : '<div class="card" style="text-align:center"><p class="sub" style="margin:0">Signing out another child? <a href="" id="ag">Sign out someone else</a></p></div>');
+    var nt = document.getElementById('nt'); if (nt) nt.onclick = function () { app.innerHTML = '<div class="ok">' + TICK + kid + ' is signed out. Thanks!</div><button class="go" id="ag2">Sign out another child</button>'; document.getElementById('ag2').onclick = function () { F.child = ''; find(); }; };
+    var ag = document.getElementById('ag'); if (ag) ag.onclick = function (e) { e.preventDefault(); F.child = ''; find(); };
+  }
+  find();
+})();
+</script>
+</body>
+</html>

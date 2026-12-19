@@ -14,7 +14,7 @@ import { subsUps } from "../_shared/efcatt.ts";
 import { dayAt, groupsOf, members, mins, minsNow, type Row, s, ymdNow } from "../_shared/checkday.ts";
 import { liveAdd } from "../_shared/liveatt.ts";
 import { tab } from "../_shared/wave1.ts";
-import { evAct, evDash, evIn, evRules, evSearch, evStudent } from "../_shared/eventck.ts";
+import { evAct, evDash, evIn, evOutSelf, evRules, evSearch, evStudent } from "../_shared/eventck.ts";
 import { clock, clockButtons, clockRes, clockFor, clockList, managerRows, staffNameHit, staffOnNow } from "../_shared/clockin.ts";
 import { cached, promoToday } from "../_shared/ghl.ts";
 import { dropDblSub, notify, pushPublicKey, saveDblSub } from "../_shared/push.ts";
@@ -458,6 +458,7 @@ Deno.serve(async (req) => {
         const r = await evIn(dev.school, s(b.id), s(b.pin) ? "Staff on the tablet" : "Tablet", dev.id);
         return json({ ok: r.ok, results: [{ id: x.cls.id, ok: r.ok, error: r.error, signin: 0 }], efcOn: false, stars: null, siblings: [], name: x.p.name });
       }
+      if (act === "evout" && s(b.id).startsWith("e_")) return json(await evOutSelf(dev.school, s(b.id), b, dev.id)); // 19 Dec 2026: a parent signs their child out
       if (act === "evdash" || act === "evdo") { // staff only (PIN): today's events at this school, and signing kids out
         const p = await pinChk(s(b.pin)); if (!p.ok) return json({ ok: false, pinError: p.error });
         if (act === "evdash") return json(await evDash(dev.school));
