@@ -464,41 +464,14 @@
   /* 19 Dec 2026 (Tate: "for event check in, make a check out system, where it pops up a google review thing and they gotta sign out their
      kid"): holiday camp and Parents' Night Out. The parent types who is collecting and signs; then a Google review card with a QR code for
      their phone (the tablet isn't theirs to sign in to Google on). Settings: Event check-in > Settings > Going home. */
-  function evOut() {
-    if (!person) return; const kid = first(person.name); view = 'evout'; $('kb').hidden = true;
-    col.innerHTML = '<div class="content"><div class="form"><h2>Sign ' + esc(kid) + ' out</h2><p>Type the name of the person picking ' + esc(kid) + ' up, then sign below.</p>' +
-      '<label>Who is picking up?<input id="eoWho" maxlength="80" autocomplete="off" autocapitalize="words" placeholder="Your full name"></label>' +
-      '<label>Signature</label><div class="eosig"><canvas id="eoSig"></canvas><span id="eoPh">Sign here with your finger</span><button type="button" id="eoClr">Clear</button></div>' +
-      '<div class="err" id="eoErr"></div><button class="big-btn" id="eoGo" style="background:var(--green)">Sign ' + esc(kid) + ' out</button><button class="done-btn" id="eoBack">Back</button></div></div>';
-    const c = $('eoSig'), x = c.getContext('2d'), r = c.getBoundingClientRect(), dpr = Math.max(1, window.devicePixelRatio || 1); let ink = 0, down = false, last = null;
-    c.width = r.width * dpr; c.height = r.height * dpr; x.scale(dpr, dpr); x.lineCap = x.lineJoin = 'round'; x.lineWidth = 3; x.strokeStyle = '#10241b';
-    const at = (e) => { const b = c.getBoundingClientRect(); return { x: e.clientX - b.left, y: e.clientY - b.top }; };
-    c.onpointerdown = (e) => { down = true; last = at(e); c.setPointerCapture(e.pointerId); $('eoPh').hidden = true; idle = Date.now(); };
-    c.onpointermove = (e) => { if (!down) return; const p = at(e); x.beginPath(); x.moveTo(last.x, last.y); x.lineTo(p.x, p.y); x.stroke(); ink += Math.abs(p.x - last.x) + Math.abs(p.y - last.y); last = p; };
-    c.onpointerup = c.onpointercancel = () => { down = false; };
-    $('eoClr').onclick = () => { x.clearRect(0, 0, c.width, c.height); ink = 0; $('eoPh').hidden = false; };
-    $('eoBack').onclick = () => { $('kb').hidden = false; view = 'sessions'; draw(); };
-    $('eoWho').focus();
-    $('eoGo').onclick = async () => {
-      const who = $('eoWho').value.trim(), er = $('eoErr');
-      if (who.length < 2) { er.textContent = 'Type the name of the person picking up.'; return; }
-      if (ink < 40) { er.textContent = 'Please sign in the box.'; return; }
-      // white behind the ink, so the saved signature is readable anywhere
-      const o = document.createElement('canvas'); o.width = c.width; o.height = c.height; const ox = o.getContext('2d'); ox.fillStyle = '#fff'; ox.fillRect(0, 0, o.width, o.height); ox.drawImage(c, 0, 0);
-      $('eoGo').disabled = true; er.textContent = '';
-      try { const res = await call({ act: 'evout', id: person.id, picked: who, sig: o.toDataURL('image/png') });
-        if (!res.ok) { $('eoGo').disabled = false; er.textContent = res.error || 'Please see a member of staff.'; chime('bad'); return; }
-        chime('ok'); review(kid, res);
-      } catch (e) { $('eoGo').disabled = false; er.textContent = e instanceof TypeError ? 'No internet just now. Try again, or see a member of staff.' : e.message; }
-    };
-  }
-  function review(kid, res) {
-    view = 'review'; const G = '<svg width="64" height="64" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.6 13.2l7.9 6.2C12.4 13.7 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.8c4.3-4 6.9-9.9 6.9-17.2z"/><path fill="#FBBC05" d="M10.5 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.2C.9 16.6 0 20.2 0 24s.9 7.4 2.6 10.8l7.9-6.2z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.8c-2.1 1.4-4.8 2.3-8.5 2.3-6.3 0-11.6-4.2-13.5-9.9l-7.9 6.2C6.6 42.6 14.6 48 24 48z"/></svg>';
-    let qr = ''; if (res.review) try { const q = qrcode(0, 'M'); q.addData(res.review); q.make(); qr = q.createSvgTag({ cellSize: 6, margin: 2 }); } catch (e) { qr = ''; }
-    col.innerHTML = '<div class="content"><div class="rv"><div class="rvh">' + TICK + '<b>' + esc(kid) + ' is signed out. See you next time!</b></div>' +
-      (qr ? '<div class="rvb">' + G + '<h2>Leave us a Google review</h2><p>Every rating helps us do even better.</p><div class="rvs">\u2605\u2605\u2605\u2605\u2605</div><div class="rvq">' + qr + '</div><p class="rvt">Scan with your phone\u2019s camera</p></div>' : '') +
-      '<button class="done-btn" id="rvDone">' + (qr ? 'No thanks' : 'Done') + '</button></div></div>';
-    $('rvDone').onclick = () => { $('kb').hidden = false; reset(); };
+  function evOut() { // 19 Dec 2026 (Tate: "sign out then QR code to sign out"): the parent signs out on their own phone
+    if (!person) return; const kid = first(person.name), x = String(person.id).replace(/^e_/, ''), ev = x.slice(0, x.indexOf('|'));
+    const url = location.origin + '/event/out/?ev=' + encodeURIComponent(ev) + '&s=' + encodeURIComponent((st && st.school) || '') + '&c=' + encodeURIComponent(person.name);
+    let qr = ''; try { const q = qrcode(0, 'M'); q.addData(url); q.make(); qr = q.createSvgTag({ cellSize: 6, margin: 2 }); } catch (e) { qr = ''; }
+    view = 'evout'; $('kb').hidden = true;
+    col.innerHTML = '<div class="content"><div class="rv"><div class="rvb"><h2>Sign ' + esc(kid) + ' out on your phone</h2><p>Scan with your phone\u2019s camera, then type who is picking up and sign.</p><div class="rvq" style="margin-top:14px">' + qr + '</div></div>' +
+      '<button class="done-btn" id="eoBack">Done</button></div></div>';
+    $('eoBack').onclick = () => { $('kb').hidden = false; reset(); };
   }
   function newHere() {
     view = 'newhere'; $('kb').hidden = true;
