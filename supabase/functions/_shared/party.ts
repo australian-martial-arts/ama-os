@@ -24,7 +24,7 @@ export const PARTY = {
     { id: "castle", name: "Jumping Castle Upgrade", price: 250, mins: 30, desc: "Jumping castle, extra 30 minutes", schools: ["Sydenham"] },
   ],
   days: { Marrickville: { 6: { first: "13:00", period: "pm", max: 2, latest: "18:00" }, 0: { first: "13:30", period: "pm", max: 2, latest: "18:00" } }, Sydenham: { 0: { first: "09:30", period: "am", max: 1, latest: "12:45" } } } as Record<string, Record<number, { first: string; period: string; max: number; latest: string }>>,
-  gapMins: 30, minLeadDays: 7, horizonDays: 61, holdHours: 24, deposit: 200, requireStaff: true, hostRoles: ["Head Instructor", "Senior Instructor", "Instructor"],
+  gapMins: 30, minLeadDays: 7, horizonDays: 61, holdHours: 24, deposit: 100, /* 19 Dec 2026 (Tate): $100, as in the party emails */ requireStaff: true, hostRoles: ["Head Instructor", "Senior Instructor", "Instructor"],
   familyTextsOn: false, staffTextsOn: false,
   stages: ["New enquiry", "Contacted", "Held (24h)", "Confirmed", "Planning", "Locked (7 days)", "Ready", "Completed", "Follow-up", "Closed", "Lost"],
 };
