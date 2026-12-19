@@ -33,7 +33,7 @@ const timeOf = (a: string, b: string) => !a ? "" : !b ? hm12(a) : hm12(a).replac
 const dayOf = (ymd: string) => { if (!/^\d{4}-\d\d-\d\d$/.test(ymd)) return ""; return new Intl.DateTimeFormat("en-AU", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }).format(new Date(ymd + "T12:00:00Z")); };
 const ord = (n: string) => { const k = +n, t = k % 100; return n + (t >= 11 && t <= 13 ? "th" : ["th", "st", "nd", "rd"][k % 10] ?? "th"); };
 const todayYmd = () => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date());
-const ymdOf = (v: unknown) => { const t = s(v); return /^\d{4}-\d\d-\d\d/.test(t) ? t.slice(0, 10) : ""; };
+const ymdOf = (v: unknown) => { if (v instanceof Date && !isNaN(v.getTime())) return v.toISOString().slice(0, 10); const t = s(v); return /^\d{4}-\d\d-\d\d/.test(t) ? t.slice(0, 10) : ""; };
 const phoneOk = (v: string) => /^0[2-478]\d{8}$/.test(v.replace(/[^\d+]/g, "").replace(/^\+?61/, "0"));
 const emailOk = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v);
 const kidsOf = (v: unknown) => (Array.isArray(v) ? v : []).map((k) => s(k).slice(0, 60)).filter(Boolean).slice(0, 8);
