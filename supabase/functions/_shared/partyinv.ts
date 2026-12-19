@@ -138,7 +138,7 @@ export function hostTexts(r: Row) {
 }
 const view = async (r: Row) => {
   const g = await sql`select id, rsvp, parent, phone, email, kids, notes, signature <> '' as signed, signed_at, source, created_at, checked_in_at from ama_os.party_guests where party_id = ${s(r.party_id)} order by created_at`;
-  return { invite: { party: s(r.party_id), ...links(r), ...pub(r), host: s(r.host_name), hostMobile: s(r.host_mobile), hostEmail: s(r.host_email), rsvpByYmd: ymdOf(r.rsvp_by), createdBy: s(r.created_by),
+  return { invite: { party: s(r.party_id), ...pub(r), ...links(r), // links last: pub() also has "waiver" (the wording), which hid the waiver link (19 Dec 2026) host: s(r.host_name), hostMobile: s(r.host_mobile), hostEmail: s(r.host_email), rsvpByYmd: ymdOf(r.rsvp_by), createdBy: s(r.created_by),
       smsAt: r.sms_at ? new Date(r.sms_at as string).toISOString() : "", emailAt: r.email_at ? new Date(r.email_at as string).toISOString() : "", sentBy: s(r.sent_by) },
     texts: hostTexts(r), sendOn: INVITE_SEND_ON,
     guests: g.map((x) => ({ id: Number(x.id), rsvp: s(x.rsvp), parent: s(x.parent), phone: s(x.phone), email: s(x.email), kids: x.kids, notes: s(x.notes), signed: !!x.signed, source: s(x.source),
