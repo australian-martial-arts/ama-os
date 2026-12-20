@@ -22,6 +22,11 @@ function mapRole(name: string, hubRole: string) {
 Deno.serve(async (req) => {
   if (req.method === "GET" && new URL(req.url).searchParams.get("spotify") === "cb") { const S = await import("../_shared/spotify.ts"); return await S.spCallback(new URL(req.url)); } // 18 Dec 2026: Spotify sends Mark or Tate back here
   if (req.method === "GET" && new URL(req.url).searchParams.get("gmail") === "cb") { const G = await import("../_shared/gmail.ts"); return await G.gmailCallback(new URL(req.url)); } // 10 Dec 2026: Google sends Mark back here after he connects info@ (no AMA OS sign-in on this hop; the link is signed)
+  // 20 Dec 2026 (Tate: transfers took 10 to 15 seconds): GHL asks from America, where this ran 4 seconds across the Pacific. Handed to a copy in Sydney first.
+  if (new URL(req.url).searchParams.get("adminon") === "1" && !req.headers.get("x-ama-hop") && (Deno.env.get("SB_REGION") ?? "ap-southeast-2") !== "ap-southeast-2") {
+    try { const r = await fetch(Deno.env.get("SUPABASE_URL") + "/functions/v1/amaos-sync" + new URL(req.url).search, { headers: { "x-region": "ap-southeast-2", "x-ama-hop": "1", "x-caller": req.headers.get("x-caller") ?? "" } }), t = await r.text();
+      if (r.status < 500) return new Response(t, { status: r.status, headers: { "content-type": "application/json" } }); } catch (e) { console.log("sydney: " + e); }
+  }
   if (new URL(req.url).searchParams.get("adminon") === "1") { // 18 Dec 2026 (Tate): for GHL workflows: is an admin clocked in at a school right now? (key in Connections: ADMIN_ON_KEY)
     const u = new URL(req.url), k = await sql`select value from ama_os.connections where name = 'ADMIN_ON_KEY'`, want = String(k[0]?.value ?? "");
     if (!want || u.searchParams.get("key") !== want) return json({ ok: false, error: "Wrong key." }, 401);
@@ -30,6 +35,8 @@ Deno.serve(async (req) => {
     if (u.searchParams.get("answered") === "1") return json({ ok: true, cleared: await V.putThrough(phone) });
     const note = await V.staffBrief(phone).catch(() => ""), fk = !!note, brief = note || "Call for AMA."; // brief = what staff hear before they are joined to the caller
     if (u.searchParams.get("kate") === "1") return json({ ok: true, from_kate: fk, from_kate_answer: fk ? "yes" : "no", brief });
+    // Kate only puts someone through after checking who is clocked in, so don't look again: ring the phones now
+    if (fk) return json({ ok: true, school: (u.searchParams.get("school") || "Marrickville").slice(0, 40), admin_on: true, answer: "yes", from_kate: true, from_kate_answer: "yes", brief, count: 1, names: "", people: [], errors: [], at: new Date().toISOString() });
     const C = await import("../_shared/clockin.ts"), school = (u.searchParams.get("school") || "Marrickville").slice(0, 40), r = await C.adminOn(school);
     const on = r.people.length > 0;
     return json({ ok: true, school, admin_on: on, answer: on ? "yes" : "no", from_kate: fk, from_kate_answer: fk ? "yes" : "no", brief, count: r.people.length, names: r.people.map((p) => p.name).join(", "), people: r.people, errors: r.errors, at: new Date().toISOString() });

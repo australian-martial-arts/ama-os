@@ -137,7 +137,7 @@ lovely day.
 - The workflow talks to AMA OS on the admin-clocked-in link (`amaos-sync?adminon=1`, same key), with the caller's number in the `x-caller` header (not in the address, so it stays out of logs):
   `answered=1` when staff pick up (clears that caller's urgent card); `kate=1` asks if Kate is putting them through now (`from_kate`).
 - **What staff hear before they're joined:** `brief` in that answer, spoken as the whisper on "#1 Connect to admin users" (`briefText` in
-  `_shared/voicemissedcall.ts`): "Call from Kate. Sam is asking about a hold, for Mia, Concord. Her note: ..." Any other call: "Call for AMA."
+  `_shared/voicemissedcall.ts`): "Call from Kate. Sam is asking about a hold, for Mia, Concord. Mia has hurt her ankle." Any other call: "Call for AMA."
   GHL's own transfer summary is a tick box on Connect to staff with no wording to change.
 - GHL logs every workflow call as completed with no name, answered or not, so AMA OS never guesses from its length.
 
