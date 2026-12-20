@@ -9,6 +9,9 @@ import { members, type Row, s, ymdNow } from "./checkday.ts";
 import { sendSms, smsClean } from "./send.ts";
 
 export const XMAS_SMS_ON = false; // Mark's OK first (CLAUDE.md: bulk sends and every family text)
+// 21 Dec 2026 (Mark, via Tate: "just the affected schools, for those who regularly attend on that day"): sending on for these days only
+export const XMAS_SEND_DAYS = ["2026-12-21"];
+const sendOn = (ymd: string) => XMAS_SMS_ON || XMAS_SEND_DAYS.includes(ymd);
 export const XMAS_LINK = "https://ama-os.train-ama.com/christmas/";
 // 21 Dec 2026: closed days per school, from the Christmas break emails families were sent (site/fammail/xmas26-<school>.html); full timetable back Mon 4 Jan
 const CLOSED: Record<string, string[]> = {
@@ -53,7 +56,7 @@ export async function xmasAudience(ymd: string) {
 
 export async function xmasSms(me: { name: string; email: string }, b: Row) {
   const ymd = /^\d{4}-\d{2}-\d{2}$/.test(s(b.date)) ? s(b.date) : ymdNow(), today = ymd === ymdNow(), op = s(b.op) || "preview";
-  if (!closedOn(ymd).length && op !== "test") return { ok: true, ymd, closed: [], count: 0, sample: xmasText("Sarah", "Sylvania", ymd, today), on: XMAS_SMS_ON, note: "Every school is open (or it's not a Christmas closure day) that day." };
+  if (!closedOn(ymd).length && op !== "test") return { ok: true, ymd, closed: [], count: 0, sample: xmasText("Sarah", "Sylvania", ymd, today), on: sendOn(ymd), note: "Every school is open (or it's not a Christmas closure day) that day." };
   if (op === "test") { // to the signed-in staff member's own mobile only
     const r = await sql`select phone from ama_os.staff where lower(email) = lower(${me.email}) limit 1`, to = mob(r[0]?.phone);
     if (!to) return { ok: false, error: "No mobile on your AMA OS staff record." };
@@ -66,10 +69,10 @@ export async function xmasSms(me: { name: string; email: string }, b: Row) {
     return { ok: true, ymd, list: r.map((x) => { const d = x.data as Row; return { first: s(d.first), school: s(d.school), kids: (d.kids as string[]) ?? [], mobile: mob(d.mobile).replace(/^(\d{4})\d+(\d{3})$/, "$1 ... $2"), by: s(d.by), result: s(d.result) || "sent", at: x.at }; }) };
   }
   const a = await xmasAudience(ymd);
-  if (op === "preview") return { ok: true, ymd, closed: a.closed, count: a.families.length, perSchool: a.perSchool, errors: a.errors, on: XMAS_SMS_ON,
+  if (op === "preview") return { ok: true, ymd, closed: a.closed, count: a.families.length, perSchool: a.perSchool, errors: a.errors, on: sendOn(ymd),
     sample: xmasText(a.families[0]?.first ?? "Sarah", a.families[0]?.school ?? a.closed[0], ymd, today), schools: a.families.reduce((o, f) => (o[f.school] = (o[f.school] ?? 0) + 1, o), {} as Record<string, number>) };
   if (op === "send") {
-    if (!XMAS_SMS_ON) return { ok: false, error: "Sending to families is off until Mark has OK'd the exact text and link." };
+    if (!sendOn(ymd)) return { ok: false, error: "Sending to families is off until Mark has OK'd the exact text and link." };
     let sent = 0, skipped = 0, failed = 0;
     for (const f of a.families) { const k = "xmassms_" + ymd + "_" + f.mobile, done = await sql`insert into ama_os.cache (key, data, at) values (${k}, ${sql.json({ by: me.name, first: f.first, school: f.school, kids: f.kids, mobile: f.mobile } as never)}, now()) on conflict (key) do nothing returning key`;
       if (!done.length) { skipped++; continue; } const r = await sendSms(f.mobile, xmasText(f.first, f.school, ymd, today)); if (r === "sent") sent++; else failed++;
