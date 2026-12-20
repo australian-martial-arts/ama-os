@@ -26,7 +26,7 @@ Deno.serve(async (req) => {
     const u = new URL(req.url), k = await sql`select value from ama_os.connections where name = 'ADMIN_ON_KEY'`, want = String(k[0]?.value ?? "");
     if (!want || u.searchParams.get("key") !== want) return json({ ok: false, error: "Wrong key." }, 401);
     // 20 Dec 2026 (Tate): the "Phone call" workflow also sends the caller's number: from_kate = Kate is putting them through now; answered=1 = staff picked up
-    const phone = (u.searchParams.get("phone") || "").slice(0, 30), V = await import("../_shared/voicemissedcall.ts");
+    const phone = (req.headers.get("x-caller") || "").slice(0, 30), V = await import("../_shared/voicemissedcall.ts");
     if (u.searchParams.get("answered") === "1") return json({ ok: true, cleared: await V.putThrough(phone) });
     const fk = await V.fromKate(phone).catch(() => false);
     if (u.searchParams.get("kate") === "1") return json({ ok: true, from_kate: fk, from_kate_answer: fk ? "yes" : "no" });

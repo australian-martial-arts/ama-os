@@ -133,7 +133,7 @@ lovely day.
 ## The main number's "Phone call" workflow (GHL, 20 Dec 2026, Tate)
 0468 087 420 runs the GHL workflow "Phone call", which rings phone voip and phone voip 2. Kate's transfers come in through it too.
 - **Nobody answers:** "Sorry, we are unable to answer at this time. A team member will give you a call back shortly", then voicemail (up to 3 minutes).
-- The workflow talks to AMA OS on the admin-clocked-in link (`amaos-sync?adminon=1`, same key), with `phone` = the caller's number:
+- The workflow talks to AMA OS on the admin-clocked-in link (`amaos-sync?adminon=1`, same key), with the caller's number in the `x-caller` header (not in the address, so it stays out of logs):
   `answered=1` when staff pick up (clears that caller's urgent card); `kate=1` asks if Kate is putting them through now (`from_kate`).
 - GHL logs every workflow call as completed with no name, answered or not, so AMA OS never guesses from its length.
 
