@@ -309,9 +309,17 @@ async function missedresult(b: Row) {
 
 /** 17 Dec 2026 (Tate's test call): GHL only hands the agent the fields ticked when the action was last tested, so anything added later (camp,
  *  events_say) never reached her. "say" always does, so the same facts go on the end of it, under the names her script uses. */
+/** 20 Dec 2026 (Tate: "add to both AI our closed dates for each location so people can ask that"): the days coming up that we're closed, from the hub's
+ *  list. That list covers every school, so it is the same answer for each one. Days in a row with the same reason are kept apart, as Mark has them. */
+async function closedDays(): Promise<Row> {
+  const map = await closed(), now = ymd(new Date()), end = ymd(new Date(Date.now() + 366 * 864e5)), days = Object.keys(map).filter((d) => d >= now && d <= end).sort();
+  const year = (d: string) => d.slice(0, 4) !== now.slice(0, 4) ? " " + d.slice(0, 4) : "";
+  return { closed_say: days.length ? "Every AMA school is closed on: " + days.map((d) => dlabel(d) + year(d) + (/^closed$/i.test(map[d]) ? "" : " (" + map[d].replace(/\s*\(public holiday\)/i, " public holiday") + ")")).join("; ") + ". On every other day each school keeps its normal timetable."
+    : "The closed days couldn't be read just now. Don't guess: offer a callback." };
+}
 function inSay(o: Row): Row {
   const c = o.camp as { hours: string; open_days: string[]; full_days: string[]; themes: string[] } | undefined;
-  return { ...o, say: [s(o.say), "Background, only if they ask. offers_say: " + s(o.offers_say), "events_say: " + s(o.events_say),
+  return { ...o, say: [s(o.say), "Background, only if they ask. offers_say: " + s(o.offers_say), "events_say: " + s(o.events_say), "closed_say (only the dates they ask about, never the whole list): " + s(o.closed_say),
     c ? "Camp open_days (running, with places): " + c.open_days.join(", ") + ". Camp full_days: " + (c.full_days.join(", ") || "none") + ". Camp themes: " + c.themes.join("; ") + "." : ""].filter(Boolean).join(" ") };
 }
 
@@ -338,7 +346,7 @@ Deno.serve(async (req) => {
   const act = s(url.searchParams.get("act") ?? b.act).toLowerCase(), t0 = Date.now();
   let out: Row;
   try {
-    out = act === "classes" ? inSay(Object.assign({}, ...await Promise.all([classes(b), offersFor(school(b.school || b.location)), eventsFor()])) as Row) : act === "times" ? await times(b) : act === "book" ? await book(b) : act === "callback" ? await callback(b) : act === "mytrial" ? await mytrial(b)
+    out = act === "classes" ? inSay(Object.assign({}, ...await Promise.all([classes(b), offersFor(school(b.school || b.location)), eventsFor(), closedDays()])) as Row) : act === "times" ? await times(b) : act === "book" ? await book(b) : act === "callback" ? await callback(b) : act === "mytrial" ? await mytrial(b)
       : act === "missed" ? await missed(b) : act === "rebook" ? await rebook(b) : act === "missedresult" ? await missedresult(b)
       : { ok: false, say: "Unknown action (classes, times, book, mytrial, callback, missed, rebook or missedresult)." };
   } catch (e) { console.log("amaos-voice " + act + ": " + String((e as Error)?.message ?? e)); out = { ok: false, say: "Something went wrong on our side. A team member will call back." }; }

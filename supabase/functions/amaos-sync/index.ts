@@ -29,6 +29,7 @@ Deno.serve(async (req) => {
     const phone = (u.searchParams.get("phone") || "").slice(0, 30), V = await import("../_shared/voicemissedcall.ts");
     if (u.searchParams.get("answered") === "1") return json({ ok: true, cleared: await V.putThrough(phone) });
     const fk = await V.fromKate(phone).catch(() => false);
+    if (u.searchParams.get("kate") === "1") return json({ ok: true, from_kate: fk, from_kate_answer: fk ? "yes" : "no" });
     const C = await import("../_shared/clockin.ts"), school = (u.searchParams.get("school") || "Marrickville").slice(0, 40), r = await C.adminOn(school);
     const on = r.people.length > 0;
     return json({ ok: true, school, admin_on: on, answer: on ? "yes" : "no", from_kate: fk, from_kate_answer: fk ? "yes" : "no", count: r.people.length, names: r.people.map((p) => p.name).join(", "), people: r.people, errors: r.errors, at: new Date().toISOString() });

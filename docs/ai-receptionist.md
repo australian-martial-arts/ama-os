@@ -127,6 +127,15 @@ lovely day.
 - **Closed days** (Tate: "if we are shut it should say we are shut"): read from the hub's Closed dates list, which covers every school.
   Asked for one of those days, the agent says we're closed and gives the next times; they are never offered or booked, even if GHL has
   them open. One school closed on its own isn't on that list, so the agent only says there are no free times there that day.
+- **"When are you closed?"** (20 Dec 2026, Tate): Find classes also returns `closed_say` (inside `say`), every closed day for the next 12 months, the
+  same for every school. Both agents' prompts send closed-day questions there. Change the dates in Payroll & Rostering, Leave, Closed dates.
+
+## The main number's "Phone call" workflow (GHL, 20 Dec 2026, Tate)
+0468 087 420 runs the GHL workflow "Phone call", which rings phone voip and phone voip 2. Kate's transfers come in through it too.
+- **Nobody answers:** "Sorry, we are unable to answer at this time. A team member will give you a call back shortly", then voicemail (up to 3 minutes).
+- The workflow talks to AMA OS on the admin-clocked-in link (`amaos-sync?adminon=1`, same key), with `phone` = the caller's number:
+  `answered=1` when staff pick up (clears that caller's urgent card); `kate=1` asks if Kate is putting them through now (`from_kate`).
+- GHL logs every workflow call as completed with no name, answered or not, so AMA OS never guesses from its length.
 
 ## Missed trial calls (17 Dec 2026, Tate): a second agent, "AMA Missed Trial"
 Rings a family whose trial was marked Absent, to offer a new time. **Off until Mark's OK.** The hub keeps the same-evening text and
