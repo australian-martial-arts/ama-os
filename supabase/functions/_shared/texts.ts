@@ -249,7 +249,15 @@ export async function textsApi(me: { name: string; first: string }, b: Row) {
       from ama_os.calls c left join ama_os.sms_threads t on t.id = c.conv_id left join ama_os.call_ai a on a.call_id = c.id where not c.hidden and ${W} order by c.at desc limit ${op === "callnow" ? 5 : Math.min(100, Number(b.limit) || 60)} offset ${Math.max(0, Number(b.offset) || 0)}`;
     // 20 Dec 2026 (Tate: one caller showed twice): a call through the menu or the AI receptionist that is then put through to staff is two calls
     // in GHL (the menu part, then the transfer). "On the phone now" shows each caller once: the latest call (the transfer when there is one).
-    if (op === "callnow") { const seen = new Set<string>(); return { ok: true, rows: rows.filter((r) => { const k = String(r.conv_id || r.id); if (seen.has(k)) return false; seen.add(k); return true; }) }; }
+    if (op === "callnow") { const seen = new Set<string>(), live = rows.filter((r) => { const k = String(r.conv_id || r.id); if (seen.has(k)) return false; seen.add(k); return true; });
+      // 20 Dec 2026 (Tate: "have it tell me if they are talking to Kate or what"): who the caller is with. Kate putting them through (she set
+      // connect_at in the last 3 minutes), a staff phone that picked up (GHL's user on the call), or Kate herself (she has used a tool for this mobile).
+      for (const r of live) { const m9 = s(r.fam_key); r.with = "";
+        if (r.dir === "out") { r.with = r.by_name ? "Called by " + s(r.by_name) : ""; continue; }
+        if (m9.length === 9 && (await sql`select 1 from ama_os.callbacks where right(regexp_replace(coalesce(mobile, ''), '\\D', '', 'g'), 9) = ${m9} and connect_at > now() - interval '3 minutes' limit 1`).length) { r.with = "Kate is putting them through to staff"; continue; }
+        if (r.by_name) { r.with = "Talking to staff (" + s(r.by_name) + ")"; continue; }
+        if (m9.length === 9 && (await sql`select 1 from ama_os.voice_calls where at > ${r.at}::timestamptz - interval '1 minute' and right(regexp_replace(coalesce(input->>'mobile', ''), '\\D', '', 'g'), 9) = ${m9} limit 1`).length) r.with = "Talking to Kate"; }
+      return { ok: true, rows: live }; }
     const c = (await sql`select count(*) filter (where dir = 'in' and (duration = 0 or status ~ 'no-answer|missed|busy|cancel|voicemail|fail') and at > now() - interval '24 hours')::int missed, count(*)::int total, (select count(*) from ama_os.call_ai where problem and at > now() - interval '7 days')::int problems from ama_os.calls where not hidden`)[0];
     return { ok: true, rows, counts: c };
   }

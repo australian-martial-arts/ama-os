@@ -506,6 +506,8 @@ async function refresh(what: string, school: string) {
     const age = (k: string) => { const r = c.find((x) => x.key === k); return r ? Date.now() - new Date(r.at as string).getTime() : Infinity; };
     const busy = EFC_SCHOOLS.find((s) => age("efc_pull_" + s) < 15 * 60000);
     const due = busy ?? EFC_SCHOOLS.filter((s) => age("efc_school_" + s) > 10 * 60000).sort((x, y) => age("efc_school_" + y) - age("efc_school_" + x))[0];
+    { const w = import("../_shared/clockin.ts").then((C) => C.admWarm()).catch((e) => console.log("who is on: " + String(e).slice(0, 200))); // 20 Dec 2026 (Tate): who is clocked in, kept ready for the phone workflow and Kate
+      (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime?.waitUntil(w); }
     { const rt = (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime; // 17 Dec 2026 (Tate): call transcripts read by AI, problem calls flagged
       const ca = import("../_shared/callai.ts").then((CA) => CA.callAiTick()).then((r) => { if (r.length) console.log("call ai: " + r.join(" | ").slice(0, 900)); }).catch((e) => console.log("callai " + String(e).slice(0, 200)));
       if (rt) rt.waitUntil(ca); }

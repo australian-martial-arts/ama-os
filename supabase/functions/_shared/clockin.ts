@@ -7,7 +7,7 @@ import { sql } from "./amaos.ts";
 import { hex, pinHash, pinRemember, same } from "./pinstore.ts";
 import { AU } from "./au.ts";
 import { addShift, dep, depQuery, extraTime, meta as depMeta, replaceShift } from "./deputy.ts";
-import { cached } from "./ghl.ts";
+import { cached, cachedNow } from "./ghl.ts";
 
 // 9 Dec 2026 (Tate): which app the tablets clock staff in to: Deputy (as before) or Matside (AMA's own rostering app, the rs_* tables in this
 // project, reached only through the ama_ms.ms_* functions, set up by an owner: supabase/owner/0051_matside_clock_owner.sql). The "clockApp" check-in rule, set in AMA OS (Check-in tablets) by Mark or Tate.
@@ -530,6 +530,19 @@ export async function rosteredUnitsAt(school: string, ymdDay: string, hm?: strin
 /** 18 Dec 2026 (Tate: "a webhook for checking if an admin is clocked in at Marrickville"): who is clocked in right now at a school
  *  in an admin or front desk area, or is on the set list of admin people (ADMIN_ON_PEOPLE in Connections, first or full names),
  *  in Deputy and in Matside both. For GHL workflows (amaos-sync ?adminon=1&key=...). */
+/** 20 Dec 2026 (Tate: "make the time in which it checks if admin is rostered faster"): who is clocked in, in Deputy, now. Asking takes about 3 seconds, so
+ *  the every-minute job (amaos-dash refresh efcnext) keeps it ready. Up to 3 minutes old answers at once and is renewed behind it; older is asked for again. */
+const admKey = () => "clk_on_" + ymd(new Date());
+async function admAsk() { const d0 = ymd(new Date()), data = ((await depQuery("Timesheet", { s1: { field: "Date", type: "eq", data: d0 }, s2: { field: "IsInProgress", type: "eq", data: true } })) ?? []).filter((t) => !t.Discarded);
+  await sql`insert into ama_os.cache (key, data, at) values (${admKey()}, ${sql.json(data as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`; return data; }
+async function admNow(): Promise<Record<string, unknown>[]> {
+  const hit = (await sql`select data, extract(epoch from now() - at)::float8 as age from ama_os.cache where key = ${admKey()}`)[0], age = hit ? Number(hit.age) : Infinity;
+  if (age > 180) return await admAsk();
+  if (age > 75) { const p = admAsk().catch((e) => console.log("who is on: " + e)); (globalThis as { EdgeRuntime?: { waitUntil(p: Promise<unknown>): void } }).EdgeRuntime?.waitUntil(p); }
+  return hit.data as Record<string, unknown>[];
+}
+/** The every-minute job: 6am to 10pm Sydney time. Outside that it is asked for when someone rings. */
+export async function admWarm() { const h = Number(new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "2-digit", hour12: false }).format(new Date())) % 24; if (h >= 6 && h < 22) await admAsk(); }
 export async function adminOn(school: string) {
   const r = await sql`select value from ama_os.connections where name = 'ADMIN_ON_PEOPLE'`.catch(() => []);
   let list: string[] = []; try { const v = JSON.parse(s(r[0]?.value || "[]")); list = (Array.isArray(v) ? v : []).map(nk).filter(Boolean); } catch { list = s(r[0]?.value).split(",").map(nk).filter(Boolean); }
@@ -537,9 +550,9 @@ export async function adminOn(school: string) {
   const here = (sc: string) => !!sc && (sc.toLowerCase().includes(school.toLowerCase()) || school.toLowerCase().includes(sc.toLowerCase()));
   const d0 = ymd(new Date()), now = Date.now() / 1000, out: { name: string; area: string; since: string; app: string }[] = [], errors: string[] = [];
   const read = async (app: App) => {
-    const m = app === "matside" ? await msMeta() : await cached("clk_meta", 600, () => depMeta()) as Meta;
+    const [m, dts] = app === "matside" ? [await msMeta(), []] : await Promise.all([cachedNow("clk_meta", 600, () => depMeta()) as Promise<Meta>, admNow()]);
     const ts = app === "matside" ? ((await msJ(sql`select ama_ms.ms_today(${d0}::date) as j`) as { ts?: Record<string, unknown>[] }).ts ?? [])
-      : await cached("clk_adm_" + d0, 45, async () => ((await depQuery("Timesheet", { s1: { field: "Date", type: "eq", data: d0 } })) ?? []).filter((t) => !t.Discarded)) as Record<string, unknown>[];
+      : dts;
     const U = new Map(m.units.map((u) => [u.id, u]));
     for (const t of ts) { if (!t.IsInProgress || Number(t.StartTime) > now + 60) continue; const u = U.get(Number(t.OperationalUnit)), name = s(m.names[String(t.Employee)]);
       if (!u || !here(u.school)) continue;
