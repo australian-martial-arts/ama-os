@@ -242,7 +242,9 @@ export async function textsApi(me: { name: string; first: string }, b: Row) {
     const rows = await sql`select c.id, c.conv_id, c.contact_id, c.dir, c.status, c.duration, c.at, c.by_name, coalesce(t.name, '') as name, coalesce(t.phone, '') as phone,
         right(regexp_replace(coalesce(t.phone, ''), '\\D', '', 'g'), 9) as fam_key, a.summary as ai_summary, a.problem as ai_problem, a.kind as ai_kind, a.severity as ai_sev, a.why as ai_why, a.status as ai_status
       from ama_os.calls c left join ama_os.sms_threads t on t.id = c.conv_id left join ama_os.call_ai a on a.call_id = c.id where not c.hidden and ${W} order by c.at desc limit ${op === "callnow" ? 5 : Math.min(100, Number(b.limit) || 60)} offset ${Math.max(0, Number(b.offset) || 0)}`;
-    if (op === "callnow") return { ok: true, rows };
+    // 20 Dec 2026 (Tate: one caller showed twice): a call through the menu or the AI receptionist that is then put through to staff is two calls
+    // in GHL (the menu part, then the transfer). "On the phone now" shows each caller once: the latest call (the transfer when there is one).
+    if (op === "callnow") { const seen = new Set<string>(); return { ok: true, rows: rows.filter((r) => { const k = String(r.conv_id || r.id); if (seen.has(k)) return false; seen.add(k); return true; }) }; }
     const c = (await sql`select count(*) filter (where dir = 'in' and (duration = 0 or status ~ 'no-answer|missed|busy|cancel|voicemail|fail') and at > now() - interval '24 hours')::int missed, count(*)::int total, (select count(*) from ama_os.call_ai where problem and at > now() - interval '7 days')::int problems from ama_os.calls where not hidden`)[0];
     return { ok: true, rows, counts: c };
   }
