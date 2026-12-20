@@ -23,13 +23,18 @@ export async function missedSave(x: { name: string; mobile: string; school: stri
   await sql`update ama_os.callbacks set name = case when ${x.name} <> '' then ${x.name} else name end, school = coalesce(nullif(${x.school}, ''), school), students = coalesce(nullif(${x.students}, ''), students),
     topic = case when ${topic}::text <> 'other' and topic is distinct from 'urgent' then ${topic}::text else topic end, details = ${all.slice(0, 1500)}, live_until = ${until}, at = case when at < now() - interval '10 minutes' then now() else at end where id = ${old.id}`;
 }
-/** 20 Dec 2026 (Tate: "see if it needs a human and then see if a staff member is available"): after the call is saved as urgent, may she offer to ring
- *  the phones (GHL "Connect to staff", the main mobile number, which rings phone voip)? Not when nobody is in, and not twice in 15 minutes. */
-export const PHONE_HOURS = { from: "09:00", to: "20:00" };
-export const phonesOn = (hm: string, closedToday: boolean) => !closedToday && hm >= PHONE_HOURS.from && hm < PHONE_HOURS.to;
-export async function connectOffer(mobile: string, closedToday: boolean): Promise<"offer" | "tried" | "closed"> {
-  const hm = new Intl.DateTimeFormat("en-GB", { timeZone: "Australia/Sydney", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date());
-  if (!phonesOn(hm, closedToday)) return "closed";
+/** 20 Dec 2026 (Tate: "see if it needs a human and then see if a staff member is available", "depends on if a staff member is on"): after the call is
+ *  saved as urgent, may she offer to ring the desk phones (GHL "Connect to staff": the main mobile number, which rings phone voip)? Only while an admin is
+ *  clocked in where the phones are (the same check as the GHL webhook, adminOn), and not twice in 15 minutes. Can't tell within 6 seconds: no offer. */
+export const PHONES_AT = "Marrickville";
+export async function staffOn(look: () => Promise<{ people: unknown[]; errors?: string[] }>, ms = 6000): Promise<boolean> {
+  let t = 0; const late = new Promise<null>((ok) => { t = setTimeout(() => ok(null), ms); });
+  const r = await Promise.race([look().catch((e) => { console.log("who is on: " + e); return null; }), late]); clearTimeout(t);
+  if (!r) console.log("who is on: no answer"); else if (r.errors?.length) console.log("who is on: " + r.errors.join("; "));
+  return !!r?.people.length;
+}
+export async function connectOffer(mobile: string, on: boolean): Promise<"offer" | "tried" | "nobody"> {
+  if (!on) return "nobody";
   const r = await sql`update ama_os.callbacks set connect_at = now() where ${same(mobile)} and (connect_at is null or connect_at < now() - interval '15 minutes') returning id`;
   return r.length ? "offer" : "tried";
 }
