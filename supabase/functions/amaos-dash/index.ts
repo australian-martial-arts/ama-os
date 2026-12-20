@@ -1911,7 +1911,7 @@ Deno.serve(async (req) => {
           }
         }
       }
-      const MG_SWR: Record<string, number> = { mgmt: 600, mgmtextra: 600, camphub: 600, gradepace: 900, xmashub: 900 };
+      const MG_SWR: Record<string, number> = { mgmt: 600, mgmtextra: 600, camphub: 60, gradepace: 900, xmashub: 900 };
       if (MG_SWR[kind] && !body._swr && !body.month && !body.week && (MGMT_NATIVE.includes(me.first) || can(me, "mgmt") || me.role === "owner")) {
         const ck = "mgswr:" + kind + ":" + me.first, auth = req.headers.get("authorization") ?? "", apikey = req.headers.get("apikey") ?? "";
         const build = async () => { const r = await fetch((Deno.env.get("SUPABASE_URL") ?? "") + "/functions/v1/amaos-dash", { method: "POST", headers: { "content-type": "application/json", authorization: auth, apikey, origin: req.headers.get("origin") ?? "https://ama-os.train-ama.com" }, body: JSON.stringify({ act: "hub", body: { ...body, fresh: true, _swr: true } }) }); // 21 Dec 2026: always fresh, or it re-saved the hub's own old copy (Hakan saw Sunday's camp list on Monday)
@@ -1919,6 +1919,8 @@ Deno.serve(async (req) => {
         const hit = body.fresh ? [] : await sql`select data, extract(epoch from now() - at)::int as age from ama_os.cache where key = ${ck} and at > now() - interval '2 days'`;
         if (!hit.length) { const j = await build().catch(() => null); if (j && j.ok) return json(j); } // if building through the saved-copy step fails, it is built below as before
         else {
+        // 21 Dec 2026 (Mark: Hakan saw 14 kids, Mark 18): on a camp day the camp screen is built fresh once its saved copy is over 2 minutes old
+        if (kind === "camphub" && Number(hit[0].age) > 120) { const j = await build().catch(() => null); if (j && j.ok) return json(j); }
         if (Number(hit[0].age) > MG_SWR[kind]) { const p = build().catch(() => null); (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime?.waitUntil(p); }
         return json({ ...(hit[0].data as Record<string, unknown>), savedCopy: true, savedAge: Number(hit[0].age) }); }
       }
