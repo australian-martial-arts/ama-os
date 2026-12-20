@@ -840,6 +840,11 @@ Deno.serve(async (req) => {
         return json(xb.op ? await X.xrAct(String(me.name), xb) : { ...(await X.xrView()), canEdit: ed, me: String(me.name) }); }
       catch (e) { return json({ ok: false, error: String((e as Error).message ?? e).slice(0, 200) }); }
     }
+    if (b.act === "xmassms") { // 21 Dec 2026 (Tate): the Christmas hours text to families whose school is closed on a day they usually train (Mark and Tate)
+      if (!["mark", "tate"].includes(String(me.first))) return json({ ok: false, error: "Only Mark and Tate can use this." }, 403);
+      const X = await import("../_shared/xmashours.ts");
+      try { return json(await X.xmasSms({ name: String(me.name), email: String(me.email) }, b as unknown as Record<string, unknown>)); } catch (e) { return json({ ok: false, error: String((e as Error).message ?? e).slice(0, 200) }); }
+    }
     if (b.act === "improve") { // 20 Dec 2026 (Tate, from Mark): Report a problem, for room to improve as a team. Mark and Tate first; IMPROVE_ALL opens it to every staff member once Mark OKs it
       const IMPROVE_ALL = false, N = await import("../_shared/improve.ts"); if (!(IMPROVE_ALL || N.canImprove(String(me.first), String(me.role)))) return json({ ok: false, error: "Report a problem isn't switched on for you." }, 403);
       tag = "improve";

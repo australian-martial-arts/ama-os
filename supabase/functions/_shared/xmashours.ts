@@ -1,0 +1,75 @@
+// 21 Dec 2026 (Tate: "For locations affected by closures e.g Sylvania and Sydenham today, let's sms those who regularly attend those days
+// (especially Sylvania) with a link to the Xmas hours ... put something together and send me a test"): a text to the families who usually
+// train on a day their school is closed over Christmas, with the link to the Christmas hours page (site/christmas/).
+// Regulars = came (EFC attended / checked in) on that weekday at that school in at least 2 of the last 4 weeks. One text per mobile.
+// Sending to families is OFF (XMAS_SMS_ON) until Mark has seen the exact text and link and said OK; until then only "send me a test" works.
+import { sql } from "./amaos.ts";
+import { efcGet, efcLoc } from "./efc.ts";
+import { members, type Row, s, ymdNow } from "./checkday.ts";
+import { sendSms, smsClean } from "./send.ts";
+
+export const XMAS_SMS_ON = false; // Mark's OK first (CLAUDE.md: bulk sends and every family text)
+export const XMAS_LINK = "https://ama-os.train-ama.com/christmas/";
+// which schools are open each day, 21 Dec 2026 - 10 Jan 2027 (the Christmas plan, xmasroster.ts XMAS_PLAN); not listed = closed
+const OPEN: Record<string, string[]> = {
+  "2026-12-21": ["Marrickville", "Auburn"], "2026-12-22": ["Marrickville", "Sydenham", "Concord"], "2026-12-23": ["Marrickville", "Sylvania"],
+  "2026-12-27": ["Marrickville", "Sydenham"], "2026-12-29": ["Marrickville", "Sydenham", "Concord"], "2026-12-30": ["Marrickville"],
+  "2027-01-02": ["Marrickville", "Sylvania", "Sydenham"], "2027-01-03": ["Marrickville", "Sydenham"], "2027-01-04": ["Marrickville", "Sydenham", "Auburn", "Sylvania"],
+  "2027-01-05": ["Marrickville", "Sydenham", "Concord"], "2027-01-06": ["Marrickville", "Sydenham", "Sylvania"], "2027-01-07": ["Marrickville", "Sydenham", "Concord"],
+  "2027-01-08": ["Marrickville", "Concord", "Sydenham", "Auburn"], "2027-01-09": ["Marrickville", "Sylvania", "Sydenham"], "2027-01-10": ["Marrickville", "Sydenham"],
+};
+const SCHOOLS = ["Marrickville", "Concord", "Sydenham", "Auburn", "Sylvania"];
+export function closedOn(ymd: string) { if (ymd < "2026-12-21" || ymd > "2027-01-10") return []; const o = OPEN[ymd] ?? []; return SCHOOLS.filter((x) => !o.includes(x)); }
+const dayLabel = (ymd: string) => new Intl.DateTimeFormat("en-AU", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }).format(new Date(ymd + "T12:00:00Z"));
+const back = (ymd: string, n: number) => { const d = new Date(ymd + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() - n); return d.toISOString().slice(0, 10); };
+const mob = (v: unknown) => { let d = s(v).replace(/\D/g, ""); if (/^61\d{9}$/.test(d)) d = "0" + d.slice(2); if (/^4\d{8}$/.test(d)) d = "0" + d; return /^04\d{8}$/.test(d) ? d : ""; };
+const firstOf = (v: unknown) => { const f = s(v).trim().split(/\s+/)[0] ?? ""; return /^[A-Za-z'-]{2,20}$/.test(f) ? f.charAt(0).toUpperCase() + f.slice(1).toLowerCase() : ""; };
+
+export function xmasText(first: string, school: string, ymd: string, today: boolean) {
+  return smsClean("Hi" + (first ? " " + first : "") + ", just a reminder that AMA " + school + " is closed " + (today ? "today" : "on " + dayLabel(ymd)) + " for the Christmas break. " +
+    "Here are the Christmas hours for every school, including the days " + school + " is open: " + XMAS_LINK + " Any questions, just reply to this message. Merry Christmas from the AMA team");
+}
+
+/** Members who usually train at a school on that weekday: attended in 2 or more of the last 4 same weekdays. */
+async function regulars(school: string, ymd: string) {
+  const loc = await efcLoc(school), L = "/version/1/locations/" + loc, n = new Map<string, number>(), errs: string[] = [];
+  await Promise.all([7, 14, 21, 28].map(async (k) => { const d = back(ymd, k), r = await efcGet(school, L + "/calendar/sessions/" + d + "/bookings");
+    if (r.code !== 200) { errs.push(school + " " + d + ": EFC " + r.code); return; }
+    const seen = new Set<string>(); for (const x of (Array.isArray(r.body) ? r.body as Row[] : [])) { if (x.status === "cancelled") continue; const mid = s((x.member as Row)?.id);
+      if (mid && (x.attended || (x.checkIn as Row)?.status === "present")) seen.add(mid); }
+    for (const m of seen) n.set(m, (n.get(m) ?? 0) + 1); }));
+  return { ids: [...n].filter(([, c]) => c >= 2).map(([m]) => m), errs };
+}
+
+export async function xmasAudience(ymd: string) {
+  const shut = closedOn(ymd), all = await members(), byId = new Map(all.map((m) => [s(m["Member ID"]), m])), fam = new Map<string, { mobile: string; first: string; school: string; kids: string[] }>(), errors: string[] = [], per: Record<string, number> = {};
+  for (const sc of shut) { const r = await regulars(sc, ymd).catch((e) => ({ ids: [] as string[], errs: [sc + ": " + String((e as Error).message ?? e).slice(0, 80)] })); errors.push(...r.errs); per[sc] = 0;
+    for (const id of r.ids) { const m = byId.get(id); if (!m) continue; const mobile = mob(m["Mobile"]); if (!mobile) continue; per[sc]++;
+      const f = fam.get(mobile); if (f) { if (!f.kids.includes(s(m["Student"]))) f.kids.push(s(m["Student"])); continue; }
+      fam.set(mobile, { mobile, first: firstOf(m["Parent"]) || "", school: sc, kids: [s(m["Student"])] }); } }
+  return { ymd, closed: shut, families: [...fam.values()], perSchool: per, errors };
+}
+
+export async function xmasSms(me: { name: string; email: string }, b: Row) {
+  const ymd = /^\d{4}-\d{2}-\d{2}$/.test(s(b.date)) ? s(b.date) : ymdNow(), today = ymd === ymdNow(), op = s(b.op) || "preview";
+  if (!closedOn(ymd).length && op !== "test") return { ok: true, ymd, closed: [], count: 0, sample: xmasText("Sarah", "Sylvania", ymd, today), on: XMAS_SMS_ON, note: "Every school is open (or it's outside 21 Dec to 10 Jan) that day." };
+  if (op === "test") { // to the signed-in staff member's own mobile only
+    const r = await sql`select phone from ama_os.staff where lower(email) = lower(${me.email}) limit 1`, to = mob(r[0]?.phone);
+    if (!to) return { ok: false, error: "No mobile on your AMA OS staff record." };
+    const sc = closedOn(ymd).includes("Sylvania") ? "Sylvania" : closedOn(ymd)[0] ?? "Sylvania", text = xmasText(firstOf(me.name), sc, ymd, today), res = await sendSms(to, text);
+    await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, '', 'staff', 'christmas hours text: test', ${sql.json({ to: to.slice(0, 4) + "..." + to.slice(-3), res, text } as never)})`;
+    return { ok: res === "sent", result: res, text, to: to.slice(0, 4) + " ... " + to.slice(-3) };
+  }
+  const a = await xmasAudience(ymd);
+  if (op === "preview") return { ok: true, ymd, closed: a.closed, count: a.families.length, perSchool: a.perSchool, errors: a.errors, on: XMAS_SMS_ON,
+    sample: xmasText(a.families[0]?.first ?? "Sarah", a.families[0]?.school ?? a.closed[0], ymd, today), schools: a.families.reduce((o, f) => (o[f.school] = (o[f.school] ?? 0) + 1, o), {} as Record<string, number>) };
+  if (op === "send") {
+    if (!XMAS_SMS_ON) return { ok: false, error: "Sending to families is off until Mark has OK'd the exact text and link." };
+    let sent = 0, skipped = 0, failed = 0;
+    for (const f of a.families) { const k = "xmassms_" + ymd + "_" + f.mobile, done = await sql`insert into ama_os.cache (key, data, at) values (${k}, ${sql.json({ by: me.name } as never)}, now()) on conflict (key) do nothing returning key`;
+      if (!done.length) { skipped++; continue; } const r = await sendSms(f.mobile, xmasText(f.first, f.school, ymd, today)); if (r === "sent") sent++; else failed++; }
+    await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, '', 'staff', 'christmas hours text: sent', ${sql.json({ ymd, sent, skipped, failed, closed: a.closed } as never)})`;
+    return { ok: true, sent, skipped, failed };
+  }
+  return { ok: false, error: "Unknown action" };
+}
