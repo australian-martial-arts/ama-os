@@ -223,3 +223,38 @@ export async function promoRead(who: { name: string }, b: Row): Promise<Row> {
   return { ok: false, error: "Unknown action." };
 }
 export const PROMO_READ_ACTS = ["list", "day", "people", "wins", "pinfo"];
+
+/* 20 Dec 2026 (Tate: "from each person who are apart of a promotion can u see who joined as a member", then "add joined from EFC"):
+   staff record a join by hand ("They joined"), so joins nobody recorded were missed (the Kevins, School Readiness, enrolled 12 Dec).
+   Each promotion family is matched to EFC's members (the hub's EFC live tab) by mobile or email; a student who enrolled on or after
+   both the promotion's start and the day the family came to AMA counts. Shown as efcJoin, beside the hand-recorded joined (the hub's
+   own answer stays as it is, so the side-by-side check still matches). Works on the hub's answer and AMA OS's own. Kept 10 minutes. */
+const last9 = (v: unknown) => s(v).replace(/\D/g, "").slice(-9);
+async function efcJoinMap(): Promise<Record<string, { d: string; kids: string; school: string }>> {
+  return await cached("promo_efcjoins_v1", 600, async () => {
+    const L = await promoList(), out: Record<string, { d: string; kids: string; school: string }> = {};
+    const efc = (await tab("EFC live", "Member ID")).map((r) => ({ ph: last9(r["Mobile"]), em: s(r["Email"]).trim().toLowerCase(), kid: s(r["Student"]).trim(), school: s(r["School"]), d: s(r["Enrolled on"]).slice(0, 10) })).filter((r) => /^\d{4}-\d{2}-\d{2}$/.test(r.d));
+    const seen: Record<string, 1> = {};
+    for (const p of tracked(L)) for (const tg of p.tags) {
+      const cs = await cached("promo_tagce_" + tg, 600, async () => (await ghlSearch(tg, 10)).map((c) => ({ id: s(c.id), added: s(c.dateAdded).slice(0, 10), ph: last9(c.phone), em: s(c.email).trim().toLowerCase() })));
+      for (const id of (PROMO_MANUAL[tg] ?? []).filter((x) => !cs.some((c) => c.id === x))) {
+        try { const c = ((await ghl("/contacts/" + id)).contact ?? {}) as Row; cs.push({ id, added: s(c.dateAdded).slice(0, 10), ph: last9(c.phone), em: s(c.email).trim().toLowerCase() }); } catch { /* skip */ }
+      }
+      for (const c of cs) {
+        if (seen[c.id]) continue; seen[c.id] = 1;
+        const from = [p.start.slice(0, 10), c.added].filter(Boolean).sort().pop() ?? "";
+        const hit = efc.filter((e) => ((c.ph && e.ph === c.ph) || (c.em && e.em === c.em)) && e.d >= from).sort((a, b) => a.d.localeCompare(b.d));
+        if (hit.length) out[c.id] = { d: hit[0].d, kids: [...new Set(hit.map((h) => h.kid))].join(", "), school: hit[0].school };
+      }
+    }
+    return out;
+  });
+}
+/** Adds efcJoin to every promotion person in a Promotions answer (people, today, tomorrow, to-book, follow-ups). */
+export async function addEfcJoins(out: Row): Promise<Row> {
+  if (!out || out.ok === false) return out;
+  let M: Record<string, { d: string; kids: string; school: string }> = {};
+  try { M = await efcJoinMap(); } catch (e) { console.log("promo efc joins " + String((e as Error).message ?? e).slice(0, 120)); return out; }
+  const mark = (v: unknown): void => { if (Array.isArray(v)) v.forEach(mark); else if (v && typeof v === "object") { const o = v as Row; if (o.cid && M[s(o.cid)]) o.efcJoin = M[s(o.cid)]; for (const k of Object.keys(o)) if (k !== "efcJoin" && typeof o[k] === "object") mark(o[k]); } };
+  mark(out); return out;
+}

@@ -574,6 +574,8 @@ async function dashFast(money: boolean) {
   return await dash(money);
 }
 
+// 20 Dec 2026 (Tate: "add joined from EFC"): promotion families who are EFC members (enrolled since the promotion) get efcJoin, on the hub's answer or AMA OS's own
+async function promoEfc<T>(kind: string, out: T): Promise<T> { if (kind !== "promo" || !out || typeof out !== "object") return out; try { return (await (await import("../_shared/promos.ts")).addEfcJoins(out as Record<string, unknown>)) as T; } catch { return out; } }
 Deno.serve(async (req) => {
   const c = cors(req.headers.get("origin"));
   if (req.method === "OPTIONS") return new Response("ok", { headers: c.headers });
@@ -1535,7 +1537,7 @@ Deno.serve(async (req) => {
         const W = await import("../_shared/wave3.ts").catch((e) => { console.log("wave3 load " + String(e).slice(0, 160)); return null; }), e = W?.W3[kind], m3 = { name: String(me.name), first: me.first, hubRole }; // 15 Dec 2026: never let wave 3 stop a hub screen
         if (W) {
         if ((e && !e.read(body)) || W.W3_WRITES.has(kind)) await W.w3Dirty(kind).catch(() => {}); // a change through the hub: read from the hub until it sends the tabs again
-        if (e && e.read(body) && !e.skip?.(m3) && (e.own || (await W.w3Ok(kind) && await W.freshOk(e.fresh, kind)))) { try { return json({ ...(await e.run(m3, body)), native: true }); } catch (err) { console.log("wave3 " + kind + " native failed, hub instead: " + String((err as Error).message ?? err).slice(0, 120)); } }
+        if (e && e.read(body) && !e.skip?.(m3) && (e.own || (await W.w3Ok(kind) && await W.freshOk(e.fresh, kind)))) { try { const o = await e.run(m3, body); return json({ ...(kind === "promo" ? await (await import("../_shared/promos.ts")).addEfcJoins(o) : o), native: true }); } catch (err) { console.log("wave3 " + kind + " native failed, hub instead: " + String((err as Error).message ?? err).slice(0, 120)); } }
         }
       }
       // (staff management: the screen check above)
@@ -1989,12 +1991,12 @@ Deno.serve(async (req) => {
         // 27 Nov 2026: always show the saved copy at once (the screen then asks again with fresh: true and redraws if anything changed).
         if (!fresh && hit.length && age < Math.max(ttl, 86400) * 1000) {
           const d = { ...(hit[0].data as Record<string, unknown>) }; delete d._req;
-          return json(programOnly(me.first, kind, await pvMyavail(kind, pvOn, { ...d, cachedAt: new Date(hit[0].at as string).toISOString() }, String(me.name))));
+          return json(await promoEfc(kind, programOnly(me.first, kind, await pvMyavail(kind, pvOn, { ...d, cachedAt: new Date(hit[0].at as string).toISOString() }, String(me.name)))));
         }
         const out = await hubCall(me.name, String(me.login ?? ""), body); if (out.ok) await hubSave(ck, { ...out, _req: body }); // _req: what to ask the hub when warming this copy
-        return json(programOnly(me.first, kind, await pvMyavail(kind, pvOn, out, String(me.name))));
+        return json(await promoEfc(kind, programOnly(me.first, kind, await pvMyavail(kind, pvOn, out, String(me.name)))));
       }
-      const out = await hubCall(me.name, String(me.login ?? ""), body);
+      const out = await promoEfc(kind, await hubCall(me.name, String(me.login ?? ""), body));
       // 7 Dec 2026: a change made through the hub: ask it to send that tab now, so AMA OS's own lists show it straight away
       const PUSH: Record<string, string> = { promo: "Promo hand-outs|Promo attendance|Promo joins|Promo follow-ups|Promotions", prepadd: "Prep bookings", preppaid: "Prep bookings", pno: "PNO events|PNO bookings", cgd: "Community Growth Days|CGD people", epbsave: "Staff documents", epbnewstaff: "Staff documents", evcal: "Events calendar|Community Growth Days", ldg: "LD grading", campupdate: "Camp bookings", campcash: "Camp bookings", campapprove: "Camp roster|Camp roster log", campswap: "Camp roster|Camp roster log", campmove: "Camp bookings", campedit: "Camp bookings", campaddday: "Camp bookings", holdaction: "Holds", holdextend: "Holds", holdrecord: "Holds", cxaction: "Cancellations", cxapprove: "Cancellations", cancel: "Cancellations", cxdone: "Cancellations", cxfast: "Cancellations",
         nmaction: "New members", shifts: "Shift offers", trialbook: "Hub trial bookings", trialff: "Hub trial bookings", trialmove: "Hub trial bookings", payclosed: "Closed dates", headleave: "Head leave", traindecide: "Training requests", reqact: "Requests received", reqadd: "Requests received", refaction: "Referral history", absaction: "Absentees", abstext: "Absentees", absnsi: "Abs extras", checksave: "Trial follow-up", chaseaction: "Sales chase", stockmove: "Stock", stockitem: "Stock", shopcheckout: "Stock", shopcancel: "Stock", pvbook: "Private bookings", pvstatus: "Private bookings", pvavail: "Private availability", pvaddinst: "Private instructors", printreq: "Print requests", hubreq: "Hub change requests", replydone: "Lead sources", replyundo: "Lead sources", followupdone: "Trial follow-up" };

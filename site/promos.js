@@ -6,6 +6,8 @@
   var S = { tab: 'today', d: null, ppl: null, chk: null, edit: null, msg: '', info: {}, wins: null, winsAt: 0, el: null };
   var esc = function (x) { return String(x == null ? '' : x).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
   var P = function (b) { b.kind = 'promo'; return window.AMAOS_HUBACT ? window.AMAOS_HUBACT(b) : Promise.resolve({ ok: false, error: 'Sign in again.' }); };
+  // 20 Dec 2026 (Tate: "add joined from EFC"): a promotion family who is already a member in EFC (enrolled since the promotion), even if nobody pressed They joined
+  var efcTag = function (x) { return x && !x.joined && x.efcJoin ? '<span class="pr-tag g" title="' + esc(x.efcJoin.kids) + '">Joined in EFC · enrolled ' + esc(fmt(x.efcJoin.d)) + '</span>' : ''; };
   var fmt = function (d) { if (!d) return ''; var x = new Date(String(d).slice(0, 10) + 'T12:00:00'); return isNaN(x) ? String(d) : x.toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short' }); };
   var $q = function (s) { return S.el ? S.el.querySelector(s) : null; };
 
@@ -84,7 +86,7 @@
   }
   function winsHtml() {
     if (!S.wins || Date.now() - S.winsAt > 60000) { if (!S.winsLoading) { S.winsLoading = 1; P({ act: 'wins' }).then(function (j) { S.winsLoading = 0; if (j && j.ok && j.wins) { S.wins = j.wins; S.winsAt = Date.now(); var w = $q('#prWins'); if (w) w.innerHTML = winsHtml(); } }, function () { S.winsLoading = 0; }); } }
-    var W = S.wins || {}, d = S.d || {}, T = d.today || [], here = T.filter(function (a) { return a.here; }).length, tb = (d.toBook || []).length;
+    var W = S.wins || {}, d = S.d || {}, T = d.today || [], here = T.filter(function (a) { return a.here; }).length, tb = (d.toBook || []).filter(function (x) { return !x.efcJoin; }).length;
     var tile = function (n, l, c) { return '<div class="pr-st' + (c ? ' ' + c : '') + '"><b>' + n + '</b><span>' + l + '</span></div>'; };
     return '<div class="pr-stats">' + tile(T.length ? here + '<small style="font-size:15px;color:var(--ink-3);font-weight:700"> / ' + T.length + '</small>' : '0', 'In today, ticked in', T.length && here < T.length ? 'hot' : '') +
       tile(tb, 'Paid, nothing booked', tb ? 'hot' : '') + tile(W.today != null ? W.today : '–', 'Joined today', 'win') + tile(W.month != null ? W.month : '–', 'Joined this month', 'win') + '</div>' +
@@ -128,7 +130,7 @@
       '<div id="prWins"></div><div class="pr-tabs" id="prTabs" role="tablist"></div><div id="prBody"><p class="note">Loading…</p></div></div>';
   }
   function tabs() {
-    var d = S.d || {}, nT = (d.today || []).length + (d.tomorrow || []).length + (d.toBook || []).length;
+    var d = S.d || {}, nT = (d.today || []).length + (d.tomorrow || []).length + (d.toBook || []).filter(function (x) { return !x.efcJoin; }).length;
     var t = [['today', 'Today & tomorrow', nT], ['people', 'People', S.ppl && S.ppl.people ? S.ppl.people.length : 0], ['promos', 'Promotions', (d.promos || []).length]];
     t.push(['belts', 'New belts', S.nb && S.nb.ok ? S.nb.week : 0]);
     if (d.head) t.push(['fu', 'Follow-ups', 0]);
@@ -162,7 +164,7 @@
   var bar = function (label) { var m = /(\d+)\s*of\s*(\d+)/.exec(String(label || '')); if (!m || !+m[2]) return ''; return '<div class="pr-bar" title="' + esc(label) + '"><i style="width:' + Math.min(100, Math.round(100 * m[1] / m[2])) + '%"></i></div>'; };
   function bookBtn(cid, done) { return '<button type="button" class="pb go" data-prbook="' + esc(cid) + '">' + (done ? 'Book next session' : 'Book first session') + '</button>'; }
   function toBookHtml() {
-    var L = S.d.toBook || []; if (!L.length) return '';
+    var L = (S.d.toBook || []).filter(function (x) { return !x.efcJoin; }); if (!L.length) return '';
     return sec('Paid, nothing booked', L.length) + L.map(function (x) {
       return '<div class="pr-card todo"><div class="pr-h"><div><div class="pr-n">' + esc(x.name) + (x.kids && x.kids.length ? ' <small>for ' + esc(x.kids.join(', ')) + '</small>' : '') + '</div>' +
         '<div class="pr-m">' + esc(x.done ? x.label : 'Not started yet') + (x.phone ? ' · ' + tel(x.phone) : '') + '</div></div><span class="pr-tag y">' + esc(x.promo) + '</span></div>' +
@@ -182,8 +184,8 @@
         var tm = String(a.time || '').split(' '), t2 = a.time2 ? 'to ' + a.time2 : (tm[1] || '');
         h += '<div class="pr-card' + (later ? '' : open ? ' todo' : ' done') + '"><div class="pr-day"><div class="pr-time">' + esc(tm[0]) + '<small>' + esc(t2) + '</small></div><div>' +
           '<div class="pr-h"><div><div class="pr-n">' + esc(a.who) + '</div><div class="pr-m">' + esc([a.prog, a.collect].filter(Boolean).join(' · ')) + '</div></div>' +
-          '<div class="pr-tags">' + (a.joined ? '<span class="pr-tag g">Joined · starts ' + esc(a.joined.start ? fmt(a.joined.start) : 'end of offer') + '</span>' : '') + (!later && !open ? '<span class="pr-tag g">All done</span>' : '') + '<span class="pr-tag y">' + esc(a.promo) + '</span></div></div>' +
-          (a.near && !a.joined ? '<div class="pr-say">Talk to them about joining. Membership would start <b>' + esc(a.startText) + '</b>.</div>' : '') +
+          '<div class="pr-tags">' + (a.joined ? '<span class="pr-tag g">Joined · starts ' + esc(a.joined.start ? fmt(a.joined.start) : 'end of offer') + '</span>' : efcTag(a)) + (!later && !open ? '<span class="pr-tag g">All done</span>' : '') + '<span class="pr-tag y">' + esc(a.promo) + '</span></div></div>' +
+          (a.near && !a.joined && !a.efcJoin ? '<div class="pr-say">Talk to them about joining. Membership would start <b>' + esc(a.startText) + '</b>.</div>' : '') +
           (a.notes ? '<div class="pr-m" style="margin-top:6px">Note: ' + esc(a.notes) + '</div>' : '') +
           '<div class="pr-row">' + (later ? due.map(function (i) { return '<span class="pr-tag">Have ready: ' + esc(i.item) + (i.given ? ' (given ' + esc(fmt(i.given)) + ')' : '') + '</span>'; }).join('') :
             '<button type="button" class="pb' + (a.here ? ' on' : ' go') + '" data-prhere="' + esc(a.cid) + '" data-ev="' + esc(a.ev) + '"' + at + ' data-on="' + (a.here ? 1 : 0) + '">' + (a.here ? '✓ Here' : 'Tick in') + '</button>' +
@@ -228,12 +230,13 @@
     L.forEach(function (x) {
       if (x.promo !== last) { h += '<div class="pr-sch">' + esc(x.promo) + '</div>'; last = x.promo; }
       var st = x.joined ? '<span class="pr-tag g">Joined · starts ' + esc(x.joined.start ? fmt(x.joined.start) : 'end of offer') + '</span>' + (x.joined.efc ? '<span class="pr-tag g">EFC checked (' + esc(x.joined.efc) + ')</span>' : '')
-        : x.finished ? '<span class="pr-tag r">Finished, not joined</span>' : x.near ? '<span class="pr-tag y">Nearly finished</span>' : '';
+        : x.efcJoin ? efcTag(x) : x.finished ? '<span class="pr-tag r">Finished, not joined</span>' : x.near ? '<span class="pr-tag y">Nearly finished</span>' : '';
       var m = [x.done ? x.label + ' · ' + x.done + ' attended' + (x.first ? ', first ' + fmt(x.first) : '') : 'Not started yet'];
-      if (!x.joined && x.startText) m.push('membership would start ' + x.startText);
+      if (!x.joined && x.efcJoin) m.push('in EFC: ' + x.efcJoin.kids + (x.efcJoin.school ? ' at ' + x.efcJoin.school : '') + '. Press They joined to record when their membership starts');
+      else if (!x.joined && x.startText) m.push('membership would start ' + x.startText);
       if (fu[x.cid]) m.push('last call ' + fmt(fu[x.cid].d) + ': ' + fu[x.cid].outcome);
-      h += '<div class="pr-card' + (x.joined ? ' done' : x.finished || x.near ? ' todo' : '') + '"><div class="pr-h"><div><div class="pr-n">' + esc(x.name) + '</div><div class="pr-m">' + esc(m.join(' · ')) + '</div></div><div class="pr-tags">' + st + '</div></div>' +
-        (x.done ? bar(x.label) : '') + infoHtml(x) + '<div class="pr-row">' + (x.joined || x.finished ? '' : bookBtn(x.cid, x.done)) +
+      h += '<div class="pr-card' + (x.joined || x.efcJoin ? ' done' : x.finished || x.near ? ' todo' : '') + '"><div class="pr-h"><div><div class="pr-n">' + esc(x.name) + '</div><div class="pr-m">' + esc(m.join(' · ')) + '</div></div><div class="pr-tags">' + st + '</div></div>' +
+        (x.done ? bar(x.label) : '') + infoHtml(x) + '<div class="pr-row">' + (x.joined || x.finished || x.efcJoin ? '' : bookBtn(x.cid, x.done)) +
         (x.joined ? (x.joined.efc ? '' : '<button type="button" class="pb go" data-prefc="' + esc(x.cid) + '">EFC start date is set</button>') : '<button type="button" class="pb" data-prjoin="' + esc(x.cid) + '" data-name="' + esc(x.name) + '" data-start="' + esc(x.startText) + '" data-iso="' + esc(x.start || '') + '">They joined</button>') + '</div></div>';
     });
     return '<p class="note">Sessions count when the front desk ticks them in. Older ones came from past bookings, so check them if a number looks wrong. They can join any time, and their membership starts at the end of the offer.</p>' + h;
@@ -249,7 +252,7 @@
     var last = function (cid) { var f = fu[cid]; return f ? ' Last call ' + fmt(f.d) + ': ' + f.outcome + (f.by ? ' (' + f.by + ')' : '') + '.' : ''; };
     var part = function (t, L, f) { return sec(t, L.length) + (L.map(f).join('') || empty('None.')); };
     h += part('Paid, not booked into a class', c.unbooked || [], function (u) { return fuRow(u, 'Paid ' + u.days + ' days ago, no class booked.' + last(u.cid)); });
-    h += part('Finished, not joined', c.finishedNotJoined || [], function (x) { return fuRow(x, x.label + '. Membership would start ' + x.startText + '.' + last(x.cid)); });
+    h += part('Finished, not joined', (c.finishedNotJoined || []).filter(function (x) { return !x.efcJoin; }), function (x) { return fuRow(x, x.label + '. Membership would start ' + x.startText + '.' + last(x.cid)); });
     h += part('Booked but not ticked in, last 14 days', c.notHere || [], function (a) { return fuRow({ cid: a.cid, name: a.who, promo: a.promo }, fmt(a.day) + ' ' + a.time + ' at ' + a.school + '. Did they come? If so, tick them in on that day. If not, rebook.' + last(a.cid)); });
     h += part('Hand-outs not ticked', c.notGiven || [], function (a) { return '<div class="pr-card todo"><div class="pr-n">' + esc(a.who) + ' <small>' + esc(a.promo) + '</small></div><div class="pr-m">' + esc(fmt(a.day)) + ' at ' + esc(a.school) + ': ' + esc((a.items || []).filter(function (i) { return i.due && !i.given; }).map(function (i) { return i.item; }).join(', ')) + '</div></div>'; });
     return h;
