@@ -30,6 +30,13 @@ export async function ghl(path: string, q: Record<string, string | number> = {})
   if (!r.ok) throw new Error("GHL " + path + " " + r.status);
   return await r.json();
 }
+/** 20 Dec 2026: a POST to GHL (an email reply from AMA OS's Team inbox). Never throws on a status. */
+export async function ghlPost(path: string, body: unknown) {
+  const r = await fetch(BASE + path, { method: "POST", headers: { Authorization: "Bearer " + (await token()), Version: VERSION, Accept: "application/json", "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(20000) });
+  const text = await r.text(); let j: unknown = null; try { j = JSON.parse(text); } catch { /* not JSON */ }
+  return { code: r.status, body: j, text };
+}
+export const GHL_LOCATION = LOCATION;
 /** 18 Dec 2026: for someone waiting on the phone. A copy past its time is still used (up to a day old) and renewed in the background for the next one. */
 export async function cachedNow<T>(key: string, secs: number, fn: () => Promise<T>): Promise<T> {
   const hit = (await sql`select data, at from ama_os.cache where key = ${key}`)[0], age = hit ? Date.now() - new Date(hit.at as string).getTime() : Infinity;
