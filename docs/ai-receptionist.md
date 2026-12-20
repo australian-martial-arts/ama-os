@@ -197,7 +197,7 @@ answer replaces them. If the camp dates, closed days or themes change in the hub
 She also mentions the 5-day price once (any five days for one child, $70 a day).
 
 ## When nobody picks up: "AMA Missed Call" (18 Dec 2026, Tate)
-GHL agent `6b2462de1e4d2faa8e5e787e`, a copy of AMA Reception with a "THIS IS A MISSED CALL" section. Deploy as **Use as backup** on the number, so it only
+She is called **Jess** (Jess voice, 20 Dec, Tate); reception stays Kate. GHL agent `6b2462de1e4d2faa8e5e787e`, a copy of AMA Reception with a "THIS IS A MISSED CALL" section. Deploy as **Use as backup** on the number, so it only
 answers when nobody does. Its "Request callback" and "Book trial" URLs end in `&via=missed` (`_shared/voicemissedcall.ts`):
 - topic `first note`: saved as soon as she knows why they rang, hidden for 4 minutes while they talk. If they hang up, it shows.
 - topic `solved`, a trial booked, a link texted or an absence: the card comes off.

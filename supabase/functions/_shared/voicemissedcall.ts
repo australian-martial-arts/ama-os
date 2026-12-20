@@ -28,7 +28,7 @@ export async function missedSave(x: { name: string; mobile: string; school: stri
  *  clocked in where the phones are (the same check as the GHL webhook, adminOn), and not twice in 15 minutes. Can't tell within 6 seconds: no offer. */
 export const PHONES_AT = "Marrickville";
 export async function staffOn(look: () => Promise<{ people: unknown[]; errors?: string[] }>, ms = 6000): Promise<boolean> {
-  let t = 0; const late = new Promise<null>((ok) => { t = setTimeout(() => ok(null), ms); });
+  let t: ReturnType<typeof setTimeout> | undefined; const late = new Promise<null>((ok) => { t = setTimeout(() => ok(null), ms); });
   const r = await Promise.race([look().catch((e) => { console.log("who is on: " + e); return null; }), late]); clearTimeout(t);
   if (!r) console.log("who is on: no answer"); else if (r.errors?.length) console.log("who is on: " + r.errors.join("; "));
   return !!r?.people.length;
