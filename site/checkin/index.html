@@ -496,10 +496,12 @@
       '<input id="cfMob" maxlength="15" inputmode="tel" autocomplete="off" placeholder="04"' + (mm ? ' hidden' : '') + ' style="width:100%;background:var(--bg);border:1.5px solid var(--line2);border-radius:12px;padding:13px 14px;font-size:20px;margin-top:6px">' +
       '<label>Who is picking up today?<input id="cfPick" maxlength="200" autocomplete="off" value="' + esc(bk ? d.pickup || '' : mem && mem.campJoin ? mem.campJoin.parent || '' : '') + '"></label>' +
       '<label>Staying for classes after camp today?</label><div class="opts"><button class="opt" data-st="1" aria-pressed="false">Yes, staying for a class</button><button class="opt" data-st="0" aria-pressed="false">No, going home</button></div>' +
+      (!bk && st && (st.campDays || []).length ? '<label>Want to come another day too? Tap any days (optional)</label><div class="opts" style="flex-wrap:wrap">' + st.campDays.map((d) => '<button class="opt" style="flex:0 0 calc(33.3% - 7px);font-size:16px;padding:12px 6px" data-cd="' + esc(d.date) + '" aria-pressed="false">' + esc(d.label) + '</button>').join('') + '</div><p style="margin:6px 0 0;font-size:14px">$80 a day, or $70 a day for 5 days or more. Pay at the front desk.</p>' : '') +
       '<div class="err" id="cfErr"></div><button class="big-btn" id="cfGo">' + (bk ? 'Save' : 'Sign in to camp') + '</button>' + (bk ? '' : '<button class="done-btn" id="cfBack">Back</button>') + '</div></div>';
     const err = (t) => { $('cfErr').textContent = t; };
     if (mm) { $('cfSaved').onclick = () => { useSaved = true; $('cfSaved').setAttribute('aria-pressed', 'true'); $('cfNew').setAttribute('aria-pressed', 'false'); $('cfMob').hidden = true; };
       $('cfNew').onclick = () => { useSaved = false; $('cfNew').setAttribute('aria-pressed', 'true'); $('cfSaved').setAttribute('aria-pressed', 'false'); $('cfMob').hidden = false; $('cfMob').focus(); }; }
+    const more = new Set(); col.querySelectorAll('[data-cd]').forEach((b) => { b.onclick = () => { const d = b.dataset.cd; if (more.has(d)) more.delete(d); else more.add(d); b.setAttribute('aria-pressed', String(more.has(d))); }; });
     col.querySelectorAll('[data-st]').forEach((b) => { b.onclick = () => { stay = b.dataset.st === '1'; col.querySelectorAll('[data-st]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); }; });
     if ($('cfBack')) $('cfBack').onclick = () => { $('kb').hidden = false; if (mem) { view = 'sessions'; draw(); } else reset(); };
     if (!who) $('cfChild').focus();
@@ -510,12 +512,12 @@
       if (!useSaved && !/^(\+?61|0)4\d{8}$/.test(mob)) return err('Type the best mobile number, like 0412 345 678.');
       if (pick.length < 2) return err('Type who is picking up today.');
       if (stay === null) return err('Staying for classes after camp? Tap Yes or No.');
-      if (bk) Object.assign(body, { act: 'evdetails', id: bk.id, mobile: useSaved ? '' : mob }); else Object.assign(body, { act: 'campjoin', member: mem ? mem.id : '', useSaved: !!(mem && useSaved), mobile: useSaved ? '' : mob });
+      if (bk) Object.assign(body, { act: 'evdetails', id: bk.id, mobile: useSaved ? '' : mob }); else Object.assign(body, { act: 'campjoin', member: mem ? mem.id : '', useSaved: !!(mem && useSaved), mobile: useSaved ? '' : mob, more: [...more] });
       $('cfGo').disabled = true; err('');
       try { const r = await call(body); if (!r.ok) { $('cfGo').disabled = false; return err(r.error || 'Please see a member of staff.'); }
         $('kb').hidden = false; chime('ok'); starsHtml = ''; typed = '';
         if (!who) { person = { id: '', name: body.child }; list = []; } else if (o.c) o.c.signed = true;
-        const pay = bk || !r.paid; msg = 'You\u2019re signed in to holiday camp.' + (stay ? ' See you in class after camp!' : '') + (pay ? ' Please see the front desk to pay.' : ''); view = 'thanks'; draw();
+        const pay = bk || !r.paid; msg = 'You\u2019re signed in to holiday camp.' + (r.days > 1 ? ' We\u2019ve also booked ' + (r.days - 1) + ' more day' + (r.days > 2 ? 's' : '') + ' ($' + r.total + ' in total).' : '') + (stay ? ' See you in class after camp!' : '') + (pay ? ' Please see the front desk to pay.' : ''); view = 'thanks'; draw();
       } catch (e) { $('cfGo').disabled = false; err(e instanceof TypeError ? 'No internet just now. Please see a member of staff.' : e.message); }
     };
   }

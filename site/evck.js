@@ -94,6 +94,7 @@
       (p.emergency ? '<div><span>Emergency contact</span>' + esc(p.emergency) + '</div>' : '') +
       (m ? '<div><span>Medical and allergies</span><b class="bad">' + esc(m) + '</b></div>' : '') +
       (p.notes ? '<div><span>Notes</span>' + esc(p.notes) + '</div>' : '') +
+      (p.days && p.days.length > 1 ? '<div><span>Camp days</span>' + esc(p.days.map(function (x) { return new Date(x + 'T12:00:00Z').toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }); }).join(', ')) + '</div>' : '') +
       '<div><span>Payment</span>' + (np ? '<b class="bad">' + esc(p.paid) + '</b>' : esc(p.paid || '\u2013')) + (p.total ? ' \u00b7 $' + esc(p.total) : '') + '</div>' +
       (p.state !== 'due' ? '<div><span>Today</span>In ' + esc(p.in) + (p.inBy ? ' (' + esc(p.inBy) + ')' : '') + (p.state === 'gone' ? ', out ' + esc(p.out) + ' with ' + esc(p.picked) + (p.outBy ? ' (' + esc(p.outBy) + ')' : '') : '') + '</div>' : '') +
       '</div>';

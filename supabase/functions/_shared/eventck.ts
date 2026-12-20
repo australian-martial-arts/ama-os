@@ -50,7 +50,7 @@ const nameKey = (v: unknown) => s(v).toLowerCase().normalize("NFD").replace(/[\u
 
 export type EvPerson = { key: string; ev: string; name: string; age: string; parent: string; mobile: string; email: string; pickup: string; emergency: string;
   medical: string; allergies: string; medication: string; notes: string; paid: string; photoOk: string; booking: string;
-  parentFirst?: string; parentLast?: string; member?: string; door?: boolean; total?: string };
+  parentFirst?: string; parentLast?: string; member?: string; door?: boolean; total?: string; days?: string[] };
 
 /* 21 Dec 2026 (Tate: "make it easy for Hakan to add someone, mark them as paid or add any details"): the camp bookings as the hub has them,
    with AMA OS's changes still waiting in the outbox already applied (a child added at the door shows at once, before the hub copies it).
@@ -83,7 +83,7 @@ export async function eventsToday(school = "", ymd = ymdNow()): Promise<Ev[]> {
         mobile: mob(r["Mobile"]), email: s(r["Email"]), pickup: clean(r["Pickup people"]), emergency: clean(r["Emergency contact"]), medical: clean(r["Medical"]), allergies: clean(r["Allergies"]),
         medication: clean(r["Medication"]), notes: clean(s(r["Notes"]).replace(/\[No marketing\]/gi, "")), paid: /^paid/i.test(s(r["Status"]).trim()) ? "Paid" : s(r["Status"]) || "",
         photoOk: s(r["Photo OK"]), booking: s(r["Booking ID"]), parentFirst: s(r["Parent first"]).trim(), parentLast: s(r["Parent last"]).trim(), member: s(r["Member"]),
-        door: /door|tablet/i.test(s(r["Source"])), total: s(r["Total"]) }));
+        door: /door|tablet/i.test(s(r["Source"])), total: s(r["Total"]), days: s(r["Days"]).split(",").map((d) => d.trim().slice(0, 10)).filter(Boolean) }));
     if (people.length) out.push({ key: "camp:" + ymd, kind: "camp", title: "Holiday camp", school: CAMP_SCHOOL, start: RR.campStart, end: RR.campEnd, people: people.sort((a, b) => a.name.localeCompare(b.name)) });
   }
   const evs = (await tab("PNO events", "Id").catch(() => [] as Row[]) as Row[]).filter((e) => s(e["Date"]).slice(0, 10) === ymd && (!school || s(e["School"]) === school));
@@ -147,6 +147,20 @@ export const mask = (m: string) => /^04\d{8}$/.test(m) ? m.slice(0, 2) + "\u2022
    classes"): while camp sign-in is open at the camp's school, every member who signs in on the tablet gets a Holiday camp option, and the
    tablet has "Here for camp? Can't find your name". Either way the family gives who is picking up, the best number and whether they stay
    for classes; the child is added to today's camp as not paid and signed in, and staff see them on Event check-in to take payment. */
+/* 21 Dec 2026 (Tate: "for unbooked people, did you want to book another day?"): the camp days after today that still have places, the
+   same days as the hub's camp (CAMP.first to CAMP.last, weekdays, minus CAMP.closed; 50 a day), for the tablet to offer. */
+const CAMP_CFG = { first: "2026-12-21", last: "2027-01-27", cap: 50, day: 80, fivePlus: 70, closed: ["2026-12-24", "2026-12-25", "2026-12-28", "2026-12-31", "2027-01-01", "2027-01-26"] };
+export async function campDaysAhead(rows?: Row[]) {
+  const today = ymdNow(), list = rows ?? await campRows(), n = new Map<string, number>();
+  for (const r of list) { if (GONE.test(s(r["Status"])) || !s(r["Child"])) continue; for (const d of s(r["Days"]).split(",")) { const k = d.trim().slice(0, 10); n.set(k, (n.get(k) ?? 0) + 1); } }
+  const out: { date: string; label: string; left: number }[] = [];
+  for (let d = new Date(CAMP_CFG.first + "T12:00:00Z"); d.toISOString().slice(0, 10) <= CAMP_CFG.last; d.setUTCDate(d.getUTCDate() + 1)) {
+    const k = d.toISOString().slice(0, 10), wd = d.getUTCDay(); if (k <= today || wd === 0 || wd === 6 || CAMP_CFG.closed.includes(k)) continue;
+    const left = CAMP_CFG.cap - (n.get(k) ?? 0); if (left <= 0) continue;
+    out.push({ date: k, label: new Intl.DateTimeFormat("en-AU", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" }).format(d), left });
+  }
+  return out.slice(0, 12);
+}
 export async function campOpen(school: string) {
   const RR = await evRules(); if (!RR.camp || (!RR.anySchool && school !== CAMP_SCHOOL)) return { open: false, only: false, camp: null as Ev | null };
   const camp = (await eventsToday(CAMP_SCHOOL)).find((e) => e.kind === "camp") ?? null, now = minsNow();
@@ -165,10 +179,11 @@ export async function evJoin(school: string, b: Row, device: string, member: Row
   const booked = c.camp.people.find((p) => nameKey(p.name) === nameKey(child));
   if (booked) { const id = "e_" + c.camp.key + "|" + booked.key, r = await evIn(school, id, "Check-in tablet", device); if (!r.ok) return r;
     await evStay(school, id, b.stay as boolean); return { ok: true, name: booked.name, booked: true, paid: /^paid$/i.test(booked.paid) }; }
+  const open = new Set((await campDaysAhead()).map((d) => d.date)), more = (Array.isArray(b.more) ? b.more : []).map(s).filter((d) => open.has(d));
   const parent = member ? s(member["Parent"]).trim() : txt(b.parent, 80), sp = parent.split(" ");
   const r = await evManage("add", { Child: child, Age: member ? s(member["Age"]) : txt(b.age, 3), "Parent first": sp[0] || "Parent", "Parent last": sp.slice(1).join(" "), Mobile: mobile,
-    Email: member ? s(member["Email"]) : "", "Pickup people": pickup, Member: member ? "Yes" : "Not sure", tablet: true, signIn: true, stay: b.stay, device, again: true, total: 80 }, "Check-in tablet (camp at the door)");
-  return r.ok ? { ok: true, name: child, booked: false, paid: false } : r;
+    Email: member ? s(member["Email"]) : "", "Pickup people": pickup, Member: member ? "Yes" : "Not sure", tablet: true, signIn: true, stay: b.stay, device, again: true, total: 80, more }, "Check-in tablet (camp at the door)");
+  return r.ok ? { ok: true, name: child, booked: false, paid: false, days: (r as { days?: number }).days ?? 1, total: (r as { total?: number }).total ?? 80 } : r;
 }
 /** A booked child who hasn't paid: who is picking up, a new best number (blank keeps the one on the booking), staying for classes. */
 export async function evDetails(school: string, id: string, b: Row) {
@@ -278,7 +293,9 @@ export async function evManage(op: string, b: Row, by: string) {
     const rows = await campRows(), dup = rows.find((r) => !GONE.test(s(r["Status"])) && nameKey(r["Child"]) === nameKey(v.Child) && s(r["Days"]).includes(ymd));
     if (dup && !b.again) return { ok: false, dup: true, error: v.Child + " is already booked for today's camp." };
     const id = "HCD" + ymd.slice(5).replace("-", "") + [...crypto.getRandomValues(new Uint8Array(5))].map((x) => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[x % 32]).join("");
-    const f: Row = { ...v, Mobile: "'" + v.Mobile, At: { $date: new Date().toISOString() }, Days: ymd, "Day count": 1, "Price per day": total, Total: total,
+    const more = (Array.isArray(b.more) ? b.more : []).map(s).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d) && d > ymd).slice(0, 25), days = [ymd, ...new Set(more)].sort();
+    const per = days.length > 1 ? (days.length >= 5 ? CAMP_CFG.fivePlus : CAMP_CFG.day) : total;
+    const f: Row = { ...v, Mobile: "'" + v.Mobile, At: { $date: new Date().toISOString() }, Days: days.join(", "), "Day count": days.length, "Price per day": per, Total: per * days.length,
       Status: pay ? "paid" : b.tablet ? "Not paid yet (signed in on the tablet)" : "Not paid yet (added at the door)", Source: b.tablet ? "Signed in on the check-in tablet (camp at the door)" : "Added at the door (AMA OS event check-in)",
       Notes: ((v.Notes ? v.Notes + " " : "") + "[" + (b.tablet ? "Signed in on the check-in tablet" : "Added at the door by " + by) + ", " + dmy() + "]").trim() };
     if (pay) { f["Paid at"] = { $date: new Date().toISOString() }; f["Payment ref"] = pay + ", taken by " + by + " at the door"; }
@@ -286,7 +303,7 @@ export async function evManage(op: string, b: Row, by: string) {
     if (b.signIn) await sql`insert into ama_os.event_attend (ymd, school, ev_key, ev_title, person_key, name, in_at, in_by, in_device)
       values (${ymd}, ${CAMP_SCHOOL}, ${"camp:" + ymd}, 'Holiday camp', ${"cb:" + id}, ${v.Child}, now(), ${by}, ${s(b.device) || "AMA OS"}) on conflict (ev_key, person_key) do nothing`;
     if (b.signIn && typeof b.stay === "boolean") await sql`update ama_os.event_attend set stay = ${b.stay}, stay_at = now() where ev_key = ${"camp:" + ymd} and person_key = ${"cb:" + id}`;
-    return { ok: true, id, person: "cb:" + id };
+    return { ok: true, id, person: "cb:" + id, days: days.length, total: per * days.length };
   }
   const rows = await campRows(), keys = campKeys(rows), row = rows.find((r) => keys.get(r) === s(b.person)); if (!row) return { ok: false, error: "That booking wasn't found. Refresh and try again." };
   const id = s(row["Booking ID"]), fam = rows.filter((r) => s(r["Booking ID"]) === id), where = (r: Row & { _row: number }) => fam.length > 1 && r._row ? ["_row", String(r._row)] : ["Booking ID", id];
