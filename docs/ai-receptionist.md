@@ -127,8 +127,9 @@ lovely day.
 - **Closed days** (Tate: "if we are shut it should say we are shut"): read from the hub's Closed dates list, which covers every school.
   Asked for one of those days, the agent says we're closed and gives the next times; they are never offered or booked, even if GHL has
   them open. One school closed on its own isn't on that list, so the agent only says there are no free times there that day.
-- **"When are you closed?"** (20 Dec 2026, Tate): Find classes also returns `closed_say` (inside `say`), every closed day for the next 12 months, the
-  same for every school. Both agents' prompts send closed-day questions there. Change the dates in Payroll & Rostering, Leave, Closed dates.
+- **"When are you closed?"** (20 Dec 2026, Tate): Find classes also returns `closed_say` (inside `say`) for the school asked about. Closed days differ by
+  school: the hub's Closed dates list has the shared ones, `_shared/voicebreak.ts` has each school's own Christmas break days, open days and Concord's
+  shorter hours, copied from the family email Mark approved (14 Dec). Trial times and bookings follow the same days. Add the next break there.
 
 ## The main number's "Phone call" workflow (GHL, 20 Dec 2026, Tate)
 0468 087 420 runs the GHL workflow "Phone call", which rings phone voip and phone voip 2. Kate's transfers come in through it too.
