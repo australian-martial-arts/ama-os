@@ -115,11 +115,14 @@
       '<div class="tx-r2"><div class="tx-sn"' + (c.miss ? ' style="color:#c0392b"' : '') + '>' + esc(c.t + (r.by_name && !c.miss ? ' · ' + first(r.by_name) : '')) + '</div></div>' +
       (r.ai_problem ? '<div class="tx-r2"><div class="tx-sn" style="color:#c0392b;font-weight:600">Needs a look: ' + esc(r.ai_why || r.ai_summary || '') + '</div></div>' : r.ai_summary ? '<div class="tx-r2"><div class="tx-sn">' + esc(r.ai_summary) + '</div></div>' : '') + '</div></div>'; }
   // 17 Dec 2026 (Tate: "see the call recordings on ama os, and u can like ai the transcription and if there is a problem it alerts selected people")
+  // 21 Dec 2026 (Tate: "the transcript keeps disappearing when I'm looking at it"): the screen refreshes every few seconds; an open transcript stays open
+  var TROPEN = {}, TRSC = {}; document.addEventListener('scroll', function (e) { var d = e.target; if (d && d.dataset && d.dataset.trsc) TRSC[d.dataset.trsc] = d.scrollTop; }, true);
+  function trKeep(root) { Array.prototype.forEach.call(root.querySelectorAll('[data-trsc]'), function (d) { if (TRSC[d.dataset.trsc]) d.scrollTop = TRSC[d.dataset.trsc]; }); } document.addEventListener('toggle', function (e) { var d = e.target; if (d && d.matches && d.matches('details[data-tr]')) { if (d.open) TROPEN[d.dataset.tr] = 1; else delete TROPEN[d.dataset.tr]; } }, true);
   function callAi(c) { var h = '';
     if (c.ai_summary) h += '<div style="margin-top:6px;font-size:13px;color:var(--ink);text-align:left">' + (c.ai_problem ? '<b style="color:#c0392b">Needs a look' + (c.ai_kind ? ' (' + esc(c.ai_kind) + ')' : '') + ':</b> ' + esc(c.ai_why || '') + '<br>' : '') + esc(c.ai_summary) + '</div>';
     else if (c.duration >= 15 && c.ai_status === 'waiting') h += '<div style="margin-top:4px;font-size:12px;color:var(--ink-3)">Summary comes once GHL has the transcript.</div>';
     var tr = Array.isArray(c.ai_tr) ? c.ai_tr : [];
-    if (tr.length) h += '<details style="margin-top:6px;text-align:left;font-size:12.5px"><summary style="cursor:pointer;color:var(--ink-2)">Transcript</summary><div style="max-height:260px;overflow:auto;padding:6px 0;line-height:1.5">' + tr.map(function (l) { var w = l.w === 's' ? (c.ai_staff ? c.ai_staff + ' (AMA)' : 'AMA') : l.w === 'c' ? (c.ai_caller || 'Caller') : l.w === 'x' ? 'Recorded message' : 'Not sure';
+    if (tr.length) h += '<details data-tr="' + esc(c.id) + '"' + (TROPEN[c.id] ? ' open' : '') + ' style="margin-top:6px;text-align:left;font-size:12.5px"><summary style="cursor:pointer;color:var(--ink-2)">Transcript</summary><div data-trsc="' + esc(c.id) + '" style="max-height:260px;overflow:auto;padding:6px 0;line-height:1.5">' + tr.map(function (l) { var w = l.w === 's' ? (c.ai_staff ? c.ai_staff + ' (AMA)' : 'AMA') : l.w === 'c' ? (c.ai_caller || 'Caller') : l.w === 'x' ? 'Recorded message' : 'Not sure';
       return '<div' + (l.w === 's' ? ' style="padding-left:14px"' : '') + '><span style="font-weight:600;color:' + (l.w === 's' ? '#1d6fb8' : l.w === 'c' ? 'var(--ink)' : 'var(--ink-3)') + '">' + esc(w) + ':</span> ' + esc(l.text) + '</div>'; }).join('') + '</div></details>';
     return h; }
   function callRec(c) { return c.duration > 0 ? '<div style="margin-top:6px"><button type="button" class="tx-ib" data-rec="' + esc(c.id) + '">Play recording</button></div>' : ''; }
@@ -143,10 +146,10 @@
         '<div class="tx-empty">' + (S.busy ? 'Loading…' : S.q ? 'No texts match “' + esc(S.q) + '”.' : S.box === 'waiting' ? 'Nothing waiting for a reply.' : S.box === 'snoozed' ? 'Nothing snoozed. Press Snooze on a conversation to hide it till later.' : S.box === 'spam' ? 'No spam. Press Spam on a conversation to move it here.' : S.box === 'unread' ? 'All read.' : S.box === 'problems' ? 'No problem calls. Each answered call gets an AI summary once GHL has its transcript, and any that sound like a problem show here.' : S.box === 'calls' ? 'No calls yet. Calls show here as GHL logs them (new calls from 16 December).' : S.box === 'fb' || S.box === 'ig' ? (S.sync && S.sync.socialLeft ? 'Bringing in ' + CH[S.box] + ' messages from GHL. They show here as each conversation is read.' : 'No ' + CH[S.box] + ' messages.') : 'Nothing here.') + '</div>') + '</div></section>';
     var th = '<section class="tx-th" id="txTh">' + (S.open ? thread() : '<div class="tx-blank"><div>Pick a conversation<div class="tx-kbd"><kbd>j</kbd> <kbd>k</kbd> move · <kbd>Enter</kbd> open · <kbd>e</kbd> done · <kbd>u</kbd> unread · <kbd>/</kbd> search</div></div></div>') + '</section>';
     var sd = '<aside class="tx-side" id="txSide">' + (S.open ? side() : '') + '</aside>';
-    var scroll = el.querySelector('#txList') ? el.querySelector('#txList').scrollTop : 0;
+    var scroll = el.querySelector('#txList') ? el.querySelector('#txList').scrollTop : 0; var mOld = el.querySelector('#txMsgs'), mTop = mOld ? mOld.scrollTop : null, mOpen = !!(mOld && mOld.querySelector('details[data-tr][open]'));
     el.innerHTML = '<div class="tx-wrap"><div class="tx' + (S.open ? ' op' : '') + (S.side ? ' sideon' : ' noside') + (S.drawer && S.open ? ' drawer' : '') + '">' + nav + lc + th + sd + '</div></div>';
     var L = el.querySelector('#txList'); if (L) L.scrollTop = scroll;
-    wire(); bottom();
+    wire(); var mNew = el.querySelector('#txMsgs'); if (mOpen && mNew && mTop != null) mNew.scrollTop = mTop; else bottom(); trKeep(el); // keep your place while a transcript is open
   }
   function bottom() { var m = S.el && S.el.querySelector('#txMsgs'); if (m) m.scrollTop = m.scrollHeight; }
   function syncLine() { var y = S.sync || {}, t = (S.counts && S.counts.total) || 0;
