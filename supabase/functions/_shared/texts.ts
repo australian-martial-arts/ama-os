@@ -179,7 +179,7 @@ export async function textsQuick() {
 
 /** Ask GHL for calls happening now (at most every 3 seconds for everyone together). Used by the call card and the phone AI. */
 export async function callProbe() {
-  try { const won = await sql`insert into ama_os.cache (key, data, at) values ('call_probe', '{}', now()) on conflict (key) do update set at = now() where ama_os.cache.at < now() - interval '3 seconds' returning key`;
+  try { const won = await sql`insert into ama_os.cache (key, data, at) values ('call_probe', '{}', now()) on conflict (key) do update set at = now() where ama_os.cache.at < now() - interval '1500 milliseconds' returning key`;
         if (won.length) { const list = await ghl("/conversations/search", { locationId: LOC, limit: 20, sort: "desc", sortBy: "last_message_date" }) as { conversations?: Row[] };
           const cv = (list.conversations ?? []).filter((c) => /CALL/i.test(s(c.lastMessageType)) && Date.now() - (Number(c.lastMessageDate) || 0) < 5 * 60000).slice(0, 4);
           if (cv.length) { await saveConvs(cv); const U = await users(); await Promise.all(cv.map((c) => readConv(s(c.id), false, U).catch(() => 0))); } } } catch (e) { console.log("call probe " + String(e).slice(0, 120)); }
@@ -252,6 +252,11 @@ export async function textsApi(me: { name: string; first: string }, b: Row) {
     if (op === "callnow") { const seen = new Set<string>(), live = rows.filter((r) => { const k = String(r.conv_id || r.id); if (seen.has(k)) return false; seen.add(k); return true; });
       // 20 Dec 2026 (Tate: "have it tell me if they are talking to Kate or what"): who the caller is with. Kate putting them through (she set
       // connect_at in the last 3 minutes), a staff phone that picked up (GHL's user on the call), or Kate herself (she has used a tool for this mobile).
+      // 21 Dec 2026 (Tate: "every time we update the status it acts like a new call; show how long they have actually been on the phone with us"):
+      // the time counts from the first part of this caller's call (Kate or the menu, then the transfer), not from the latest part
+      for (const r of live) { const ch = await sql`select at, coalesce(duration, 0)::int as d from ama_os.calls where conv_id = ${r.conv_id} and at > ${r.at}::timestamptz - interval '45 minutes' and at <= ${r.at}::timestamptz order by at desc`;
+        let since = new Date(r.at as string).getTime(); for (const x of ch) { const t = new Date(x.at as string).getTime(); if (t >= since) continue; if (x.d === 0 || t + x.d * 1000 >= since - 120000) since = t; else break; }
+        r.since = new Date(since).toISOString(); }
       for (const r of live) { const m9 = s(r.fam_key); r.with = "";
         if (r.dir === "out") { r.with = r.by_name ? "Called by " + s(r.by_name) : ""; continue; }
         if (m9.length === 9 && (await sql`select 1 from ama_os.callbacks where right(regexp_replace(coalesce(mobile, ''), '\\D', '', 'g'), 9) = ${m9} and connect_at > now() - interval '3 minutes' limit 1`).length) { r.with = "Kate is putting them through to staff"; continue; }

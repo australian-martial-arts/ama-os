@@ -6530,18 +6530,21 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
         if (out) miss = false;
         // 18 Dec 2026 (Tate: "should go away if the call is done"): the card follows the call. An outgoing call's card goes when it ends;
         // an incoming one turns into "Just called" or "Missed call".
-        var st = live ? 'live' : miss ? 'miss' : 'done', old = box.querySelector('[data-cl="' + c.id + '"]');
+        var st = live ? 'live' : miss ? 'miss' : 'done', old = box.querySelector('[data-cl="' + c.id + '"]') || (c.conv_id ? box.querySelector('[data-cv="' + c.conv_id + '"]') : null);
+        // 21 Dec 2026 (Tate: "every time we update the status it acts like a new call"): Kate or the menu putting a caller through is a second call in GHL; it replaces that caller's card, and a card someone closed stays closed
+        if (live && c.conv_id && seen['cv:' + c.conv_id] && Date.now() - seen['cv:' + c.conv_id] < 2 * 3600e3 && !old) { seen[c.id] = Date.now(); return; }
         // 18 Dec 2026 (Tate: "disappear after the call is over"): every card, incoming too, goes when the call ends. Missed calls stay in Home's call back box.
+        if (old && old.dataset.cl !== String(c.id) && st === 'live') { old.dataset.cl = c.id; old.dataset.at = c.at; if (old.dataset.st === st) return; }
         if (old) { if (old.dataset.st === st) return; old.remove(); }
         if (!live) { seen[c.id] = Date.now(); try { localStorage.setItem('amaosCallSeen', JSON.stringify(seen)); } catch (e) {} return; }
-        var d = document.createElement('div'); d.className = 'cl-c' + (miss ? ' miss' : ''); d.dataset.cl = c.id; d.dataset.st = st; d.dataset.at = c.at;
+        var d = document.createElement('div'); d.className = 'cl-c' + (miss ? ' miss' : ''); d.dataset.cl = c.id; d.dataset.cv = c.conv_id || ''; d.dataset.st = st; d.dataset.at = c.at;
         d.innerHTML = '<button type="button" class="cl-x" aria-label="Dismiss">&times;</button><div class="h">' + (out ? (live ? 'Calling out now' : c.duration ? 'Just called out' : 'Called out, no answer') : live ? 'Calling now' : miss ? 'Missed call' : 'Just called') + '</div>' +
           '<div class="n">' + esc2(c.name || ph(c.phone) || (out ? 'Unknown number' : 'Unknown caller')) + '</div><div class="p">' + esc2(ph(c.phone)) + '</div><div class="b">' +
           (c.fam_key && String(c.fam_key).length === 9 ? '<button type="button" class="pri" data-a="fam">Family card</button>' : '') +
           '<button type="button" data-a="tx">Texts and calls</button>' +
           '<a href="https://app.gohighlevel.com/v2/location/mJHWOMMUzCTf7U6UVESA/conversations/conversations/' + encodeURIComponent(c.conv_id) + '" target="_blank" rel="noopener" data-a="ghl">' + (out ? 'Open in GHL' : 'Call back in GHL') + '</a></div>';
         var bye = function () { seen[c.id] = Date.now(); try { localStorage.setItem('amaosCallSeen', JSON.stringify(seen)); } catch (e) {} d.remove(); };
-        d.querySelector('.cl-x').onclick = bye;
+        d.querySelector('.cl-x').onclick = function () { if (c.conv_id) seen['cv:' + c.conv_id] = Date.now(); bye(); };
         d.querySelectorAll('[data-a]').forEach(function (b) { b.addEventListener('click', function () { var a = b.dataset.a;
           if (a === 'fam') famPick(String(c.fam_key));
           if (a === 'tx') { if (window.AMA_TEXTS_OPEN_CONV) window.AMA_TEXTS_OPEN_CONV(c.conv_id); go('texts'); }
@@ -6551,7 +6554,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
       }
       var off = false; // everyone who can open Texts (16 Dec 2026, Tate); stops for staff without Texts
       function tick() {
-        if (document.hidden || off || !who() || tick.busy) return; tick.busy = true; setTimeout(function () { tick.busy = false; }, 10000); // one check at a time
+        if (document.hidden || off || !who() || tick.busy) return; tick.busy = true; setTimeout(function () { tick.busy = false; }, 6000); // one check at a time
         window.AMAOS_API({ act: 'texts' }, { op: 'callnow' }).then(function (j) { tick.busy = false; if (!j || !j.ok) { if (j && /switched on|Texts/i.test(String(j.error || ''))) off = true; return; }
           var now = Date.now(); Object.keys(seen).forEach(function (k) { if (now - seen[k] > 864e5) delete seen[k]; });
           var ids = {}; (j.rows || []).forEach(function (c) { ids[c.id] = 1; if (!seen[c.id]) show(c); });
@@ -6566,13 +6569,13 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
         var key = L.map(function (c) { return c.id + c.status + (c.by_name || '') + (c.with || ''); }).join('|');
         if (box.dataset.k !== key) { box.dataset.k = key; box.innerHTML = '<section class="hm-c" style="border:2px solid #0B6A35;margin-bottom:14px"><h2 class="hm-h" style="color:#0B6A35">On the phone now (' + L.length + ')</h2>' + L.map(function (c) { var out = c.dir === 'out', ring = /ringing|initiated|queued/.test(c.status || '');
             return '<div class="oph" data-id="' + esc2(c.id) + '" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--line)"><div><b>' + esc2(c.name || ph(c.phone) || (out ? 'Unknown number' : 'Unknown caller')) + '</b> <span class="tsum">' + (c.name ? esc2(ph(c.phone)) : '') + '</span><div class="tsum">' +
-              (c.with && !out ? esc2(c.with) : (out ? (ring ? 'Ringing out' : 'Outgoing call') : (ring ? 'Ringing in' : 'Incoming call')) + (c.by_name ? ' \u00b7 ' + esc2(c.by_name) : '')) /* 20 Dec 2026 (Tate): with Kate or staff */ + ' \u00b7 <span class="oph-t" data-at="' + esc2(c.at) + '">' + el(c.at) + '</span></div></div><div class="chips">' +
+              (c.with && !out ? esc2(c.with) : (out ? (ring ? 'Ringing out' : 'Outgoing call') : (ring ? 'Ringing in' : 'Incoming call')) + (c.by_name ? ' \u00b7 ' + esc2(c.by_name) : '')) /* 20 Dec 2026 (Tate): with Kate or staff */ + ' \u00b7 <span class="oph-t" data-at="' + esc2(c.since || c.at) + '">' + el(c.since || c.at) + '</span></div></div><div class="chips">' +
               (c.fam_key && String(c.fam_key).length === 9 ? '<button type="button" class="chip" data-ophf="' + esc2(c.fam_key) + '">Family card</button>' : '') + '<button type="button" class="chip" data-opht="' + esc2(c.conv_id) + '">Texts and calls</button></div></div>'; }).join('') + '</section>';
           Array.prototype.forEach.call(box.querySelectorAll('[data-ophf]'), function (b) { b.onclick = function () { famPick(b.dataset.ophf); }; });
           Array.prototype.forEach.call(box.querySelectorAll('[data-opht]'), function (b) { b.onclick = function () { if (window.AMA_TEXTS_OPEN_CONV) window.AMA_TEXTS_OPEN_CONV(b.dataset.opht); go('texts'); }; }); }
         else Array.prototype.forEach.call(box.querySelectorAll('.oph-t'), function (s) { s.textContent = el(s.dataset.at); }); }
       window.AMAOS_ONPHONE = onPhonePaint; setInterval(onPhonePaint, 1000);
-      setInterval(tick, 3000); setTimeout(tick, 1500); document.addEventListener('visibilitychange', function () { if (!document.hidden) tick(); }); window.addEventListener('focus', tick); // 17 Dec 2026 (Tate): every 3 seconds (was 5)
+      setInterval(tick, 2000); setTimeout(tick, 800); /* 21 Dec 2026 (Tate: "way faster"): every 2 seconds */ document.addEventListener('visibilitychange', function () { if (!document.hidden) tick(); }); window.addEventListener('focus', tick); // 17 Dec 2026 (Tate): every 3 seconds (was 5)
     })();
     function famPick(key) { $('findDrop').hidden = true; $('findQ').blur(); if (CUR !== 'find') go('find'); famOpen(key); }
     /* 17 Dec 2026 (Tate: "add the control k feature from ada hub"): Ctrl+K (Cmd+K on a Mac) opens a quick search from anywhere:
