@@ -1113,7 +1113,7 @@
       if (lk && view !== lk && view !== 'control' && !go._lk) { go._lk = 1; try { ctlOpen(lk); } finally { go._lk = 0; } return; }
       if (DJ && DJ.me && DJ.me.hub) { if (view === 'list:holds') view = 'holds2'; if (view === 'list:cancels') view = 'cancels2'; if (view === 'list:close') view = 'close2'; if (view === 'list:followup') view = 'follow2'; if (view === 'list:newmembers') view = 'newmem2'; if (view === 'list:absent') view = 'absent2'; if (view === 'list:grading') view = 'grading2'; }
       { var vi = voBar.id && I[voBar.id], vk = vi && (vi.os === view || vi.os2 === view || voBar.id === view) ? voBar.id : Object.keys(I).filter(function (k) { return I[k].os === view || I[k].os2 === view || k === view; })[0]; voBar(vk || ''); }
-      CUR = view; window.AMA_VIEW = view; OS_PLACE.fn = ''; document.body.classList.remove('menu'); if (document.body.classList.toggle('fullapp', view === 'email' || view === 'texts' || view === 'team')) window.scrollTo(0, 0);
+      CUR = view; window.AMA_VIEW = view; OS_PLACE.fn = ''; if (view !== 'team' && document.body.classList.contains('tmchat')) { document.body.classList.remove('tmchat'); document.querySelector('.main').style.height = ''; } document.body.classList.remove('menu'); if (document.body.classList.toggle('fullapp', view === 'email' || view === 'texts' || view === 'team')) window.scrollTo(0, 0);
       ['tabEfcm', 'tabEvck', 'tabDash', 'tabMgmt', 'tabExec', 'tabYtd', 'tabFam', 'tabKpi', 'tabHolds', 'tabList', 'tabFind', 'tabHub', 'tabConn', 'tabAuto', 'tabPk', 'tabAppr', 'tabDay', 'tabChk', 'tabReq', 'tabBook', 'tabHreq', 'tabShift', 'tabFp', 'tabStars', 'tabAv', 'tabLa', 'tabRef', 'tabParty', 'tabPv', 'tabCamp', 'tabEfc', 'tabPrint', 'tabStock', 'tabSec', 'tabPb', 'tabIh', 'tabRc', 'tabSq', 'tabEpb', 'tabPay', 'tabHolds', 'tabMc', 'tabCx', 'tabClose', 'tabFollow', 'tabNm', 'tabAbs', 'tabGr', 'tabEvc', 'tabAccess', 'tabTest', 'tabCkA', 'tabDisp', 'tabLsa', 'tabVoice', 'tabRepl', 'tabMhA', 'tabCtl', 'tabCur', 'tabOnb', 'tabRev', 'tabSmsf', 'tabEmail', 'tabTexts', 'tabTeam', 'tabInc', 'tabXr', 'tabEvs', 'tabEmtpl', 'tabPromo', 'tabSpeed', 'tabTerms', 'tabMs'].forEach(function (t) { $(t).hidden = true; });
       if (view === 'home' || view === 'today') { $('tabDash').hidden = false; if (view === 'today') setTimeout(function () { var b = $('osTrialsBox'); if (b) b.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 50); else window.scrollTo(0, 0); }
       else if (view === 'holdsd') { $('tabHolds').hidden = false; window.scrollTo(0, 0); if (window.AMA_HOLDS_OPEN) window.AMA_HOLDS_OPEN(); } // 17 Dec 2026: holds dashboard
@@ -7178,7 +7178,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
   <script src="smsfeat.js" defer></script>
   <script src="email.js?v=20261219b" defer></script>
   <script src="texts.js?v=20261218s" defer></script>
-  <script src="team.js?v=20261217a" defer></script>
+  <script src="team.js?v=20261220a" defer></script>
   <script src="incidents.js?v=20261216c" defer></script>
   <script src="xmasroster.js?v=20261218o" defer></script>
   <script src="motion.js?v=20261212" defer></script><!-- 12 Dec 2026 (Tate): motion (Mark and Tate first: MOTION_ALL) -->
