@@ -21,9 +21,10 @@
   .brand span { display: block; font-size: 13px; color: rgba(255,255,255,.62); }
   h1 { margin: 20px 0 4px; font-size: 28px; line-height: 1.15; font-weight: 600; letter-spacing: -.01em; }
   .lede { margin: 0; color: rgba(255,255,255,.72); font-size: 15px; }
-  .pick { display: flex; gap: 8px; margin: 16px -20px 0; padding: 0 20px 4px; overflow-x: auto; scrollbar-width: none; }
+  .pick { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 0; }
+  .pick[hidden] { display: none; }
   .pick::-webkit-scrollbar { display: none; }
-  .pick button { flex: none; border: 1px solid rgba(255,255,255,.18); background: transparent; color: #fff; font-family: inherit; font-size: 14px; font-weight: 500; line-height: 1;
+  .pick button { flex: 0 0 auto; border: 1px solid rgba(255,255,255,.18); background: transparent; color: #fff; font-family: inherit; font-size: 14px; font-weight: 500; line-height: 1;
     padding: 10px 14px; border-radius: 999px; cursor: pointer; transition: background-color .15s, color .15s, border-color .15s; }
   .pick button[aria-pressed="true"] { background: #fff; color: var(--dark); border-color: #fff; }
   .pick button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
@@ -200,7 +201,7 @@
     var pick = '';
     ORDER.forEach(function (o) { pick += '<button data-s="' + o + '" aria-pressed="' + (o === cur) + '">' + esc(S[o].name) + '</button>'; });
     document.getElementById('pick').innerHTML = pick;
-    var on = document.querySelector('#pick [aria-pressed="true"]'); if (on) { var pk = document.getElementById('pick'); pk.scrollLeft = on.offsetLeft - pk.offsetLeft - 20; }
+    document.getElementById('pick').hidden = !cur;
     document.getElementById('title').textContent = cur ? S[cur].name + ' over Christmas' : 'Christmas hours';
     document.getElementById('lede').textContent = cur ? 'The days we\'re open and closed, 21 December to 10 January.' : 'Pick your school to see the days it\'s open.';
     document.title = cur ? 'AMA ' + S[cur].name + ' Christmas hours' : 'AMA Christmas hours';
