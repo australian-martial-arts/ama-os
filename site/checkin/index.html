@@ -297,7 +297,7 @@
   }
   const finished = () => view === 'thanks' || view === 'stop' || view === 'clocked';
   function key(k) {
-    if (view === 'staff' || view === 'pair' || view === 'newhere') return;
+    if (view === 'staff' || view === 'pair' || view === 'newhere' || view === 'stay') return;
     if (k === 'clear') { reset(); return; } // 9 Dec 2026 (Tate): start again in one tap
     if (k === 'go') { if (finished()) reset(); else search(); return; }
     if (finished()) typed = '';
@@ -334,7 +334,7 @@
   // 19 Dec 2026 (Tate): in staff mode a class they're checked into (here) can be undone: out of AMA OS's list, and the EFC booking the check-in made is cancelled
   function sesBtn(c) { if (c.out) return '<span class="ckd">✓ Here</span><button class="ci evo" data-evout="1">Sign out</button>'; return c.signed ? '<span class="ckd">✓ Checked in</span>' + (isStaff() && c.sid ? '<button class="undo" data-undo="' + esc(c.sid) + '" data-uc="' + esc(c.id) + '">Undo</button>' : '') : '<button class="ci" data-ci="' + esc(c.id) + '">Check in</button>'; }
   function draw() {
-    if (view === 'pair' || view === 'staff' || view === 'newhere' || view === 'evout' || view === 'review') return;
+    if (view === 'pair' || view === 'staff' || view === 'newhere' || view === 'evout' || view === 'review' || view === 'stay') return;
     let h = '<div class="box' + (typed ? '' : ' ph') + '">' + (typed ? esc(typed) : 'Type your name') + (person && person.promo && view !== 'idle' && view !== 'typing' ? '<em class="ptag">' + esc(person.promo) + '</em>' : '') + '</div><div class="content" id="content">';
     if (view === 'loading') h += '<div class="empty">Searching…</div>';
     // 9 Dec 2026: a staff member who typed their name and is rostered today (or clocked in) gets a Deputy clock button at the top
@@ -452,12 +452,27 @@
         return;
       }
       const S = r.stars; starsHtml = starLine(S);
-      chime(S && (S.levelUp || (S.unlocked || []).length) ? 'big' : 'ok'); thanks();
+      chime(S && (S.levelUp || (S.unlocked || []).length) ? 'big' : 'ok');
+      if (r.askStay && String(person.id).indexOf('e_') === 0) { c.signed = true; askStay(person, c); return; } // 21 Dec 2026: camp: "Staying for classes after camp?"
+      thanks();
     } catch (e) {
       if (e instanceof TypeError) { queue.push(Object.assign({}, body, { at: Date.now() })); saveQ(); setOnline(false); starsHtml = ''; chime('ok');
         thanks(' (Saved on this tablet; it will be sent when the internet is back.)');
       } else stop('Not checked in', e.message);
     }
+  }
+
+  /* 21 Dec 2026 (Tate: "for camp in the sign in process have it so it asks if they staying for classes"): after a camp child signs in,
+     one question; the answer shows on Event check-in in AMA OS so whoever does pick-up knows who stays on. */
+  function askStay(p, c) {
+    view = 'stay'; $('kb').hidden = true; const kid = first(p.name);
+    col.innerHTML = '<div class="content"><div class="form" style="text-align:center"><h2>Hi ' + esc(kid) + '! You\u2019re checked in to camp.</h2><p style="font-size:22px">Are you staying for classes after camp today?</p>' +
+      '<button class="big-btn" id="stYes">Yes, I\u2019m staying for a class</button><button class="big-btn" id="stNo" style="background:#fff;color:var(--ink,#10241b);border:2px solid var(--line,#d6ddd8)">No, going home after camp</button>' +
+      '<p class="note" style="margin-top:14px">Not sure? Tap No, and tell a member of staff.</p></div></div>';
+    const done = (v) => { $('kb').hidden = false; c.signed = true; msg = 'You\u2019re checked in to ' + c.name + '.' + (v ? ' See you in class after camp!' : ''); typed = ''; view = 'thanks'; draw();
+      call({ act: 'evstay', id: p.id, stay: v }).catch(() => {}); };
+    $('stYes').onclick = () => done(true); $('stNo').onclick = () => done(false);
+    clearTimeout(askStay.t); askStay.t = setTimeout(() => { if (view === 'stay') { $('kb').hidden = false; msg = 'You\u2019re checked in to ' + c.name + '.'; typed = ''; view = 'thanks'; draw(); } }, 45000);
   }
 
   /* "New here?": a parent leaves the child's name and a mobile; kept in AMA OS for staff to follow up (nothing is sent) */

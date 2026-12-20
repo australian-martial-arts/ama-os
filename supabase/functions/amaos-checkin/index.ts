@@ -14,7 +14,7 @@ import { subsUps } from "../_shared/efcatt.ts";
 import { dayAt, groupsOf, members, mins, minsNow, type Row, s, ymdNow } from "../_shared/checkday.ts";
 import { liveAdd } from "../_shared/liveatt.ts";
 import { tab } from "../_shared/wave1.ts";
-import { evAct, evDash, evIn, evOutSelf, evRules, evSearch, evStudent } from "../_shared/eventck.ts";
+import { evAct, evDash, evIn, evOnlyNow, evOutSelf, evRules, evSearch, evStay, evStudent } from "../_shared/eventck.ts";
 import { clock, clockButtons, clockRes, clockFor, clockList, managerRows, staffNameHit, staffOnNow } from "../_shared/clockin.ts";
 import { cached, promoToday } from "../_shared/ghl.ts";
 import { dropDblSub, notify, pushPublicKey, saveDblSub } from "../_shared/push.ts";
@@ -423,6 +423,9 @@ Deno.serve(async (req) => {
         // 19 Dec 2026 (Tate): Event check-in setting "also sign in to classes": off hides a member's own classes while they're booked in an event today
         const evNames = (await evRules()).alsoClasses ? null : new Set(evHits.map((x) => nameKey(x.name)));
         if (evNames && evNames.size) hits = hits.filter((m) => !evNames.has(nameKey(m["Student"])));
+        // 21 Dec 2026 (Tate): Event check-in setting "Camp only": while camp (or a PNO) is open for sign-in here, only its kids show
+        const only = await evOnlyNow(dev.school).catch(() => false);
+        if (only) return json({ ok: true, staffHit, eventOnly: true, results: evHits });
         return json({ ok: true, staffHit, results: [...evHits, ...promo, ...hits.map((m) => ({ id: m["Member ID"], name: m["Student"], prog: groupsOf(m).join(", "), away: m.school !== dev.school ? m.school : "", ...(SBM[s(m["Member ID"])] ? { belt: SBM[s(m["Member ID"])] } : {}) }))] });
       }
       if (act === "names") { // the names list kept on the tablet so students can still find themselves when the internet drops
@@ -460,8 +463,9 @@ Deno.serve(async (req) => {
         if (!s(b.pin) && !x.cls.open) return json({ ok: false, results: [{ id: x.cls.id, ok: false, error: x.why }], name: x.p.name });
         if (s(b.pin)) { const pp = await pinChk(s(b.pin)); if (!pp.ok) return json({ ok: false, pinError: pp.error }); }
         const r = await evIn(dev.school, s(b.id), s(b.pin) ? "Staff on the tablet" : "Tablet", dev.id);
-        return json({ ok: r.ok, results: [{ id: x.cls.id, ok: r.ok, error: r.error, signin: 0 }], efcOn: false, stars: null, siblings: [], name: x.p.name });
+        return json({ ok: r.ok, results: [{ id: x.cls.id, ok: r.ok, error: r.error, signin: 0 }], efcOn: false, stars: null, siblings: [], name: x.p.name, askStay: !!(r as { askStay?: boolean }).askStay });
       }
+      if (act === "evstay" && s(b.id).startsWith("e_")) return json(await evStay(dev.school, s(b.id), b.stay === true ? true : b.stay === false ? false : null)); // 21 Dec 2026: "Staying for classes after camp?"
       if (act === "evout" && s(b.id).startsWith("e_")) return json(await evOutSelf(dev.school, s(b.id), b, dev.id)); // 19 Dec 2026: a parent signs their child out
       if (act === "evdash" || act === "evdo") { // staff only (PIN): today's events at this school, and signing kids out
         const p = await pinChk(s(b.pin)); if (!p.ok) return json({ ok: false, pinError: p.error });

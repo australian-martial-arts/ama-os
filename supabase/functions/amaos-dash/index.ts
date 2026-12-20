@@ -808,7 +808,13 @@ Deno.serve(async (req) => {
       const E = await import("../_shared/eventck.ts"), eb = b as unknown as Record<string, unknown>, op = String(eb.op ?? "");
       try {
         const evEdit = HUB_PREVIEW.includes(me.first) || can(me, "ckboss") || can(me, "mgmt"); // 19 Dec 2026 (Tate): who can change the event check-in settings
-        if (!op) return json({ ...(await E.evDash(String(eb.school ?? ""))), canEdit: evEdit });
+        // 21 Dec 2026 (Tate: "make it easy for Hakan to add someone, mark them as paid or add any details"): who can add, mark paid and edit
+        const evMan = evEdit || ["mark", "sarah", "hakan", "ridvan", "busra", "laurie", "phu", "tate"].includes(String(me.first));
+        if (!op) return json({ ...(await E.evDash(String(eb.school ?? ""))), canEdit: evEdit, canManage: evMan });
+        if (op === "add" || op === "paid" || op === "edit") { if (!evMan) return json({ ok: false, error: "Ask Hakan or a manager to do this." }, 403);
+          const r = await E.evManage(op, eb, String(me.name));
+          await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, ${"event check-in " + op}, ${sql.json({ body: { ...eb, act: undefined }, ok: r.ok } as never)})`;
+          if (r.ok) await askHubToCopy(String(me.name)); return json(r); }
         if (op === "rules") { if (!evEdit) return json({ ok: false, error: "Changing these settings isn't switched on for you. Ask Mark." }, 403);
           const r = await E.evRulesSet((eb.rules ?? {}) as Record<string, unknown>, String(me.name));
           await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, 'event check-in settings changed', ${sql.json(r.rules as never)})`;
