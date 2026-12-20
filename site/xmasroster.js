@@ -72,6 +72,17 @@
     }
     h += '</div><p class="xr-note">S = senior instructor on for every kids class · LD = Little Dragons teacher on · A = admin rostered · ~ = students expected. Red: fix it. Orange: check it.</p>';
     if (d.canEdit && /^(mark|tate)\b/i.test(d.me || '')) h += '<details style="margin-top:12px" data-eds><summary class="xr-note" style="cursor:pointer"><b>Who can edit this roster</b> (everyone else with AMA OS sees it view only)</summary><div data-edlist class="xr-list"><p class="xr-note">Loading…</p></div></details>';
+    /* 21 Dec 2026 (Mark: "see who has read the Christmas roster"): everyone rostered over Christmas, and when they last opened this screen */
+    if (d.seen) {
+      var nz = function (t) { return String(t || '').toLowerCase().replace(/[^a-z ]/g, '').replace(/\s+/g, ' ').trim(); }, SK = Object.keys(d.seen), W = {};
+      (d.days || []).forEach(function (x) { (x.avail || []).forEach(function (a) { if (a.st === 'working') (W[a.name] = W[a.name] || []).push(x.label || x.date); }); });
+      var seenOf = function (nm) { var k = SK.filter(function (y) { return nz(y) === nz(nm); })[0]; if (!k) { var f = nz(nm).split(' ')[0], ks = SK.filter(function (y) { return nz(y).split(' ')[0] === f; }); if (ks.length === 1) k = ks[0]; } return k ? d.seen[k] : ''; };
+      var R = Object.keys(W).map(function (nm) { return { nm: nm, at: seenOf(nm), n: W[nm].length }; }).sort(function (a, b) { return (a.at ? 1 : 0) - (b.at ? 1 : 0) || a.nm.localeCompare(b.nm); });
+      var not = R.filter(function (r) { return !r.at; }).length, when = function (t) { return new Date(t).toLocaleString('en-AU', { timeZone: 'Australia/Sydney', weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }); };
+      h += '<details style="margin-top:12px"><summary class="xr-note" style="cursor:pointer"><b>Who has opened this roster</b> (' + (R.length - not) + ' of ' + R.length + ' rostered staff' + (not ? ', ' + not + ' not yet' : '') + ')</summary><div class="xr-list">' +
+        R.map(function (r) { return '<div style="display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-top:1px solid var(--line)"><span><b>' + esc(r.nm) + '</b> <span class="xr-note">' + r.n + ' shift day' + (r.n === 1 ? '' : 's') + '</span></span><span' + (r.at ? '' : ' style="color:#c62828;font-weight:600"') + '>' + (r.at ? 'Opened ' + esc(when(r.at)) : 'Not opened yet') + '</span></div>'; }).join('') +
+        '</div><p class="xr-note">Counted from 21 December, when this started. Opening it on any device counts.</p></details>';
+    }
     /* 21 Dec 2026 (Tate): the Christmas hours text to families whose school is closed on a day they usually train (Mark and Tate) */
     if (/^(mark|tate)\b/i.test(d.me || '')) h += '<details style="margin-top:12px" data-xs><summary class="xr-note" style="cursor:pointer"><b>Christmas hours text to families</b> (for a school that\u2019s closed on a day they usually train)</summary><div data-xsb class="xr-list" style="padding:8px 0"></div></details>';
     h += '<div id="xrPanel"></div></div>';

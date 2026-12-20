@@ -839,7 +839,9 @@ Deno.serve(async (req) => {
       try {
         if (xb.op && xb.op !== "myavail" && !ed) return json({ ok: false, error: "The Christmas roster is view only for you. Ask Mark or Tate (Staff access: Edit the Christmas roster)." });
         if (xb.op === "editors") return json(["mark", "tate"].includes(me.first) ? { ok: true, list: await X.xrEditors() } : { ok: false, error: "Only Mark or Tate." });
-        return json(xb.op ? await X.xrAct(String(me.name), xb) : { ...(await X.xrView()), canEdit: ed, me: String(me.name) }); }
+        if (!xb.op) await sql`insert into ama_os.cache (key, data, at) values ('xr_seen', ${sql.json({ [String(me.name)]: new Date().toISOString() } as never)}, now()) on conflict (key) do update set data = ama_os.cache.data || excluded.data, at = now()`.catch(() => {}); // 21 Dec 2026 (Mark: "see who has read the Christmas roster"): last time each person opened it
+        const seen = !xb.op && ["mark", "tate"].includes(me.first) ? ((await sql`select data from ama_os.cache where key = 'xr_seen'`.catch(() => []))[0]?.data ?? {}) : undefined;
+        return json(xb.op ? await X.xrAct(String(me.name), xb) : { ...(await X.xrView()), canEdit: ed, me: String(me.name), ...(seen ? { seen } : {}) }); }
       catch (e) { return json({ ok: false, error: String((e as Error).message ?? e).slice(0, 200) }); }
     }
     if (b.act === "xmassms") { // 21 Dec 2026 (Tate): the Christmas hours text to families whose school is closed on a day they usually train (Mark and Tate)
