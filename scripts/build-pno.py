@@ -2,7 +2,8 @@
 """Builds site/pno/christmas-2026.js from site/pno/christmas-2026.html, for the GoHighLevel page
 train.australianmartialarts.com.au/parents-night-out/christmas-2026. The GHL page holds one custom code block:
   <div id="ama-pno"></div><script src="https://ama-os.train-ama.com/pno/christmas-2026.js"></script>
-The page is drawn inside a shadow root so GHL's styles and ours never mix."""
+The page is drawn inside a shadow root so GHL's styles and ours never mix.
+21 Dec 2026: the event is over and christmas-2026.js now redirects to the main PNO page. Don't rebuild it."""
 import json, re, sys
 src = open('site/pno/christmas-2026.html').read()
 css = re.search(r'<style>([\s\S]*?)</style>', src).group(1)
