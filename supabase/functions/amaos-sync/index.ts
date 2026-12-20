@@ -30,6 +30,8 @@ Deno.serve(async (req) => {
   if (new URL(req.url).searchParams.get("adminon") === "1") { // 18 Dec 2026 (Tate): for GHL workflows: is an admin clocked in at a school right now? (key in Connections: ADMIN_ON_KEY)
     const u = new URL(req.url), phone = (req.headers.get("x-caller") || "").slice(0, 30), V = await import("../_shared/voicemissedcall.ts"), kind = u.searchParams.get("answered") === "1" ? "answered" : u.searchParams.get("kate") === "1" ? "kate" : "roster";
     const school = (u.searchParams.get("school") || "Marrickville").slice(0, 40);
+    // the every-minute job's knock (admWarm): loads everything a call needs, says nothing, so a caller never waits for this to wake up
+    if (u.searchParams.get("ping") === "1") { await Promise.all([sql`select 1`, import("../_shared/clockin.ts").then((C) => C.adminOn(school))]).catch((e) => console.log("ping: " + e)); return json({ ok: true }); }
     // 20 Dec 2026 (Tate: "calls still take a while to answer from the lookup"): the key, Kate's note and who is clocked in are read side by side (all reads; nothing is answered before the key is checked)
     const noteP = kind === "answered" ? null : V.staffBrief(phone).catch(() => ""), onP = kind === "roster" ? import("../_shared/clockin.ts").then((C) => C.adminOn(school)) : null; onP?.catch(() => {});
     const k = await sql`select value from ama_os.connections where name = 'ADMIN_ON_KEY'`, want = String(k[0]?.value ?? "");
