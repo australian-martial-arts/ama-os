@@ -835,9 +835,9 @@ Deno.serve(async (req) => {
       catch (e) { return json({ ok: false, error: String((e as Error).message ?? e).slice(0, 200) }); }
     }
     if (b.act === "improve") { // 20 Dec 2026 (Tate, from Mark): Report a problem, for room to improve as a team. Mark and Tate first; IMPROVE_ALL opens it to every staff member once Mark OKs it
-      const IMPROVE_ALL = false; if (!(IMPROVE_ALL || HUB_PREVIEW.includes(me.first))) return json({ ok: false, error: "Report a problem isn't switched on yet." }, 403);
-      tag = "improve"; const N = await import("../_shared/improve.ts");
-      try { return json(await N.improveApi({ name: String(me.name), first: String(me.first), email: String(me.email).toLowerCase() }, b as unknown as Record<string, unknown>)); }
+      const IMPROVE_ALL = false, N = await import("../_shared/improve.ts"); if (!(IMPROVE_ALL || N.canImprove(String(me.first), String(me.role)))) return json({ ok: false, error: "Report a problem isn't switched on for you." }, 403);
+      tag = "improve";
+      try { return json(await N.improveApi({ name: String(me.name), first: String(me.first), email: String(me.email).toLowerCase(), role: String(me.role) }, b as unknown as Record<string, unknown>)); }
       catch (e) { return json({ ok: false, error: String((e as Error).message ?? e).slice(0, 200) }); }
     }
     if (b.act === "incidents") { // 16 Dec 2026 (Hakan, via Mark): the incident protocol and form (Mark and Tate first)

@@ -7,14 +7,15 @@ import { sql } from "./amaos.ts";
 
 type Row = Record<string, unknown>;
 const s = (v: unknown) => String(v ?? "").trim();
-export type Me = { name: string; first: string; email: string };
-export const IMP_TEAM = ["mark", "tate"]; // who reads every report and gets the alert
+export type Me = { name: string; first: string; email: string; role?: string };
+export const IMP_TEAM = ["mark", "hakan", "sarah", "tate", "ridvan", "busra", "bianca"]; // 20 Dec 2026 (Tate): managers, Tate and Bianca use it, read every report and get the alert (also IMP_WHO in index.html)
 export const AREAS: [string, string][] = [["classes", "Classes and the mat"], ["desk", "Front desk and phones"], ["bookings", "Bookings, trials and admin"], ["families", "Looking after families"],
   ["systems", "AMA OS, the hub and other systems"], ["place", "Cleaning, equipment and the building"], ["other", "Something else"]];
 export const SCHOOLS = ["Auburn", "Concord", "Marrickville", "Sydenham", "Sylvania", "All schools"];
 export const STATUS: Record<string, string> = { new: "New", looking: "Looking into it", training: "Training planned", fixed: "Fixed", closed: "Closed" };
 
-const lead = (me: Me) => IMP_TEAM.includes(me.first.toLowerCase());
+export const canImprove = (first: string, role: string) => IMP_TEAM.includes(first.toLowerCase()) || /^(owner|full)$/i.test(role);
+const lead = (me: Me) => canImprove(me.first, me.role ?? "");
 async function own(id: number, me: Me) { const r = (await sql`select * from ama_os.improve where id = ${id}`)[0]; return r && (lead(me) || s(r.by_email) === me.email) ? r as Row : null; }
 
 export async function improveApi(me: Me, b: Row): Promise<Row> {
@@ -50,7 +51,7 @@ export async function improveApi(me: Me, b: Row): Promise<Row> {
     return { ok: true, id: Number(r.id) };
   }
   if (op === "set") {
-    if (!L) return { ok: false, error: "Only Mark and Tate change a report." };
+    if (!L) return { ok: false, error: "Only the people who handle reports change one." };
     const r = await own(Number(b.id), me); if (!r) return { ok: false, error: "Not found." };
     const st = STATUS[s(b.status)] ? s(b.status) : s(r.status), reply = b.reply != null ? s(b.reply).slice(0, 4000) : s(r.reply), changed = reply !== s(r.reply);
     await sql`update ama_os.improve set status = ${st}, reply = ${reply}, reply_by = ${changed ? me.name : s(r.reply_by)}, reply_at = ${changed ? new Date() : (r.reply_at as Date | null) ?? null}, updated_at = now() where id = ${Number(r.id)}`;

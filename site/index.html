@@ -976,7 +976,7 @@
       gnums: { l: 'Grading numbers', fn: 'AMA_GNUMS_OPEN', can: isMgmt }, family: { l: 'Find a family', os: 'find' },
       stars: { l: 'AMA Stars', h: '', os2: 'stars', can: isMgmt }, mhub: { l: 'Member Hub', h: '', fn: 'AMA_MHUB_OPEN', can: isMgmt }, conns: { l: 'Connections', os: 'conns', can: isMgmt }, terms: { l: 'AMA T&Cs', os: 'terms', can: function () { return isMgmt(); } }, access: { l: 'Staff access', os: 'access' }, replace: { l: 'Replacements', os: 'replace' }, ckadmin: { l: 'Check-in tablets', os: 'ckadmin' }, displays: { l: 'TV and tablet displays', os: 'displays' }, lsa: { l: 'Service awards', os: 'lsa' }, mhadmin: { l: 'Member Hub admin', os: 'mhadmin' }, matside: { l: 'Matside (roster, timesheets, leave)', os: 'matside', can: function () { var n = String((ME && ME.name) || ''); return /^(mark|tate|sarah)\b/i.test(n) || ((ME && ME.perms) || []).indexOf('s.matside') > -1; /* 16 Dec 2026: Sarah too (Tate) */ } }, /* 12 Dec 2026 (Tate): Matside inside AMA OS, Mark and Tate first */ email: { l: 'Email', os: 'email', n: 'email', can: function () { var n = String((ME && ME.name) || ''); return /^(mark|tate)\b/i.test(n) || perm('s.email'); } }, team: { l: 'Team', os: 'team', can: function () { return /^(mark|tate)\b/i.test(String((ME && ME.name) || '')) || perm('s.team'); } }, xmasroster: { l: 'Christmas roster', os: 'xmasroster', can: function () { return /^(mark|tate)\b/i.test(String((ME && ME.name) || '')) || perm('s.xmasroster'); } }, /* 18 Dec 2026 (Mark, for Grandmaster Ridvan) */
       evck: { l: 'Event check-in', os: 'evck', can: function () { return true; } }, // 18 Dec 2026 (Tate): camp and PNO check-in, on for all staff (Tate, 18 Dec)
-      improve: { l: 'Report a problem', os: 'improve', can: function () { return IMP_ALL || /^(mark|tate)\b/i.test(String((ME && ME.name) || '')); } }, // 20 Dec 2026 (Tate, from Mark): room to improve as a team
+      improve: { l: 'Report a problem', os: 'improve', can: function () { return IMP_ALL || IMP_WHO.indexOf(String((ME && ME.first) || '')) > -1 || /^(owner|full)$/i.test(String((ME && ME.role) || '')); } }, // 20 Dec 2026 (Tate, from Mark): room to improve as a team
       incidents: { l: 'Incidents', os: 'incidents', can: function () { return /^(mark|tate)\b/i.test(String((ME && ME.name) || '')) || perm('s.incidents'); } }, texts: { l: 'Texts', os: 'texts', can: function () { return /^(mark|tate)\b/i.test(String((ME && ME.name) || '')) || perm('s.texts'); } }, /* 15 Dec 2026 (Mark): every family text from GHL, like Email; its own Staff access switch (started on for everyone with Email) */ speed: { l: 'Speed check', os: 'speed', can: function () { return /^(mark|tate)\b/i.test(String((ME && ME.name) || '')); } }, emtpl: { l: 'Email templates', os: 'emtpl', can: function () { return /^(mark|tate|sarah|hakan|busra|ridvan)\b/i.test(String((ME && ME.name) || '')); } }, smsf: { l: 'SMS features', os: 'smsf', can: function () { return /^(mark|tate|sarah|hakan|busra|ridvan)\b/i.test(String((ME && ME.name) || '')); } }, review: { l: 'Staff reviews (preview)', os: 'review', can: function () { return /^(mark|tate|sarah)\b/i.test(String((ME && ME.name) || '')); } }, onb: { l: 'Staff onboarding (preview)', os: 'onb', can: function () { return /^(mark|tate)\b/i.test(String((ME && ME.name) || '')) || perm('s.onb'); } }, curr: { l: 'Curriculum', os: 'curr', can: function () { return !!ME; } } /* 12 Dec 2026: every staff member (Mark's OK, via Tate) */, voice: { l: 'AI receptionist', os: 'voice', can: function () { return /^(mark|tate)\b/i.test(String((ME && ME.name) || '')); } }, control: { l: 'Control (screens)', os: 'control' }, autos: { l: 'Automations', os: 'autos', can: isMgmt }
     };
     /* 8 Dec 2026 (Tate): the menu, in the same groups as the screen permissions (SCREENS in _shared/amaos.ts). A '-' entry is a small sub-heading.
@@ -1545,6 +1545,7 @@
     /* 9 Dec 2026 (Mark): staff messages go by AMA OS alert. Anyone without alerts on THIS device sees a bar asking them to turn them on.
        Preview first: PUSH_PREVIEW only. Opening it to all staff = PUSH_ALL true. */
     var IMP_ALL = false; // 20 Dec 2026: Report a problem for every staff member once Mark OKs it (also IMPROVE_ALL in amaos-dash)
+    var IMP_WHO = ['mark', 'hakan', 'sarah', 'tate', 'ridvan', 'busra', 'bianca']; // 20 Dec 2026 (Tate): managers, Tate and Bianca (also IMP_TEAM in _shared/improve.ts)
     var MOTION_ALL = true; // 12 Dec 2026 (Tate): motion.js (press feedback, counting numbers, ticks, shakes, confetti). Mark and Tate first; true = every staff member
     var EMAIL_ALL = true; // 10 Dec 2026: Email (info@) for front desk and management once Mark has seen it; Mark and Tate only until then
     var PUSH_ALL = true; // 10 Dec 2026 (Mark): open to all staff; no message is sent asking staff to use AMA OS until the build is finished
@@ -5785,6 +5786,15 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
       (fresh ? hubAct({ kind: 'mywork' }, true).then(function (j) { return j; }) : Promise.resolve(null)).then(function (pre) { return pre ? (dayDraw(pre), null) : hubRead({ kind: 'mywork' }, 'myday', dayDraw); }).catch(function () { $('tabDay').innerHTML = '<h2 class="sec">My Day</h2><p class="msg err">Could not reach AMA OS. Please try again.</p>'; });
     }
     /* 10 Dec 2026 (Mark): emails waiting for a reply, on My Day (for whoever sees Email). */
+    /* 20 Dec 2026 (Tate: "should show up on my day"): open Report a problem reports, on the My Day of the people who handle them. */
+    function dayImprove(el) { if (!(I.improve && I.improve.can())) return;
+      api('amaos-dash', { act: 'improve', op: 'list' }).then(function (j) { if (!j || !j.ok || !el.isConnected) return; var L = (j.list || []).filter(function (x) { return x.status === 'new' || x.status === 'looking' || x.status === 'training'; }); if (!L.length) return;
+        var n = L.filter(function (x) { return x.status === 'new'; }).length, A = {}; (j.areas || []).forEach(function (a) { A[a[0]] = a[1]; });
+        var b = document.createElement('div'); b.className = 'box'; b.style.cssText = 'margin:12px 0';
+        b.innerHTML = '<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center"><b style="flex:1">Room to improve: ' + L.length + ' open' + (n ? ', ' + n + ' new' : '') + '</b><button type="button" class="btn" style="width:auto;padding:8px 16px">Open</button></div>' +
+          L.slice(0, 3).map(function (x) { return '<p class="tsum" style="margin:6px 0 0">' + esc(A[x.area] || 'Something else') + (x.school ? ' \u00b7 ' + esc(x.school) : '') + ' \u00b7 ' + esc(String(x.what || '').slice(0, 110)) + (x.status === 'new' ? ' <b>New</b>' : '') + '</p>'; }).join('');
+        b.querySelector('button').onclick = function () { location.hash = '#/improve?i=' + L[0].id; go('improve'); };
+        var h2 = el.querySelector('.chips'); if (h2 && h2.parentNode === el) h2.insertAdjacentElement('afterend', b); else el.insertBefore(b, el.firstChild); }).catch(function () {}); }
     function dayEmail(el) { if (!(I.email && I.email.can && I.email.can())) return;
       api('amaos-dash', { act: 'email', op: 'counts' }).then(function (j) { if (!j || !j.ok || (!j.waiting && !j.mine) || !el.isConnected) return;
         var b = document.createElement('div'); b.className = 'box dv-email'; b.style.cssText = 'margin:12px 0;display:flex;flex-wrap:wrap;gap:10px;align-items:center';
@@ -5880,7 +5890,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
               '<b>' + esc(it.who || '') + '</b>' + (it.why ? '<p style="margin:4px 0">' + esc(it.why) + '</p>' : '') + '<p class="tsum" style="margin:4px 0 8px">' + esc(it.due || '') + '</p>' +
               '<div class="chips"><button type="button" class="btn dgo" style="width:auto;padding:9px 16px">' + esc(it.approval ? 'Decide' : it.verb || 'Open') + '</button><button type="button" class="chip dtick">' + (it.partyId ? 'Contacted' : 'Done for today') + '</button></div></div>'; });
         });
-        el.innerHTML = h; dayEmail(el); dayCoach(el, groups, all, false); if (window.AMA_DAYCHK) window.AMA_DAYCHK(el); /* 14 Dec 2026: opening and wrap-up checklists */ if (window.AMA_WATCH) window.AMA_WATCH(el); // 15 Dec 2026: the watchdog (18 Dec: was stuck inside the comment)
+        el.innerHTML = h; dayEmail(el); dayImprove(el); dayCoach(el, groups, all, false); if (window.AMA_DAYCHK) window.AMA_DAYCHK(el); /* 14 Dec 2026: opening and wrap-up checklists */ if (window.AMA_WATCH) window.AMA_WATCH(el); // 15 Dec 2026: the watchdog (18 Dec: was stuck inside the comment)
         if ($('dayAp')) $('dayAp').onclick = function () { go('approvals'); };
         $('dayRf').onclick = function () { loadDay(true); };
         Array.prototype.forEach.call(el.querySelectorAll('[data-dvg]'), function (b) { b.onclick = function () { var g = b.closest('.dv-g'), k = b.dataset.dvg, sh = !g.classList.contains('shut');
@@ -7250,7 +7260,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
   <script src="email.js?v=20261220d" defer></script>
   <script src="texts.js?v=20261218s" defer></script>
   <script src="team.js?v=20261220a" defer></script>
-  <script src="incidents.js?v=20261216c" defer></script><script src="improve.js?v=20261220a" defer></script>
+  <script src="incidents.js?v=20261216c" defer></script><script src="improve.js?v=20261220b" defer></script>
   <script src="xmasroster.js?v=20261218o" defer></script>
   <script src="motion.js?v=20261212" defer></script><!-- 12 Dec 2026 (Tate): motion (Mark and Tate first: MOTION_ALL) -->
   <script src="emailtpl.js" defer></script>

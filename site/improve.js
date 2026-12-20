@@ -2,8 +2,8 @@
    but legitimate training and room for improvement ... we are always looking to improve as a team ... create a culture of continual
    development not attacks"). Two tabs:
    - Report a problem: what happened, where, what would make it better, and evidence (photos, screenshots, a link) if there is any.
-   - My reports (Mark and Tate: All reports): what's happening with each one and the reply. Mark and Tate set the status and reply.
-   Only the person who reported it, Mark and Tate see a report. Nothing goes to families. Reports are closed, never deleted. */
+   - All reports: what's happening with each one and the reply; anyone with access sets the status and replies.
+   20 Dec 2026 (Tate): only managers, Tate and Bianca have it (IMP_WHO), and they all see every report. On their My Day too. Nothing goes to families. Reports are closed, never deleted. */
 (function () {
   var API = function (b) { return window.AMAOS_API({ act: 'improve' }, b); };
   var esc = function (v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
@@ -48,7 +48,7 @@
   function form(b) {
     var areas = S.areas.length ? S.areas : [['classes', 'Classes and the mat'], ['desk', 'Front desk and phones'], ['bookings', 'Bookings, trials and admin'], ['families', 'Looking after families'], ['systems', 'AMA OS, the hub and other systems'], ['place', 'Cleaning, equipment and the building'], ['other', 'Something else']];
     var schools = S.schools.length ? S.schools : ['Auburn', 'Concord', 'Marrickville', 'Sydenham', 'Sylvania', 'All schools'];
-    b.innerHTML = '<div class="imp-intro"><b>We are always looking to improve as a team</b><p>If something went wrong or could be done better, tell us here so we can fix it or plan some training. It is about learning, not blame.</p><p>Say what happened, not who to blame. Mark and Tate read every report and reply here. Only you, Mark and Tate see it.</p></div>' +
+    b.innerHTML = '<div class="imp-intro"><b>We are always looking to improve as a team</b><p>If something went wrong or could be done better, tell us here so we can fix it or plan some training. It is about learning, not blame.</p><p>Say what happened, not who to blame. Managers, Tate and Bianca read every report and reply here. Nobody else sees it.</p></div>' +
       '<div class="imp-card"><span class="imp-l">What is it about</span><div class="imp-chips" id="impArea">' + areas.map(function (a) { return '<button type="button" data-a="' + a[0] + '" aria-pressed="' + (S.area === a[0]) + '">' + esc(a[1]) + '</button>'; }).join('') + '</div>' +
       '<div class="imp-row" style="margin-top:16px"><label><span class="imp-l">Where</span><select class="imp-in" id="impSch"><option value="">Pick a school</option>' + schools.map(function (x) { return '<option>' + esc(x) + '</option>'; }).join('') + '</select></label>' +
       '<label><span class="imp-l">When</span><input class="imp-in" type="date" id="impDay" value="' + today() + '" max="' + today() + '"></label></div>' +
@@ -57,7 +57,7 @@
       '<label><span class="imp-l">What would make it better <small>(optional)</small></span><textarea class="imp-in" id="impBetter" maxlength="4000" placeholder="A checklist, some training, a change to how we do it\u2026"></textarea></label>' +
       '<span class="imp-l">Evidence <small>(optional, if you have it)</small></span><label class="imp-add">+ Add photos or screenshots<input type="file" id="impFile" accept="image/*,application/pdf" multiple></label><div class="imp-ev" id="impEv"></div>' +
       '<label><span class="imp-l">Link <small>(optional: a call, text thread or page)</small></span><input class="imp-in" id="impLink" type="url" placeholder="https://"></label>' +
-      '<div class="imp-foot"><button type="button" class="imp-go" id="impSend">Send to Mark and Tate</button><small>They get an alert in AMA OS. Nothing goes to families.</small></div></div>';
+      '<div class="imp-foot"><button type="button" class="imp-go" id="impSend">Send</button><small>Managers, Tate and Bianca get an alert in AMA OS. Nothing goes to families.</small></div></div>';
     b.querySelectorAll('[data-a]').forEach(function (x) { x.onclick = function () { S.area = x.dataset.a; b.querySelectorAll('[data-a]').forEach(function (y) { y.setAttribute('aria-pressed', String(y === x)); }); }; });
     drawEv();
     b.querySelector('#impFile').onchange = function () { var fs = Array.prototype.slice.call(this.files || []); this.value = '';
@@ -67,8 +67,8 @@
       if (!what) { toast('Say what happened.', true); b.querySelector('#impWhat').focus(); return; }
       go.disabled = true; go.textContent = 'Sending\u2026';
       call({ op: 'add', area: S.area || 'other', school: b.querySelector('#impSch').value, day: b.querySelector('#impDay').value, what: what, better: b.querySelector('#impBetter').value.trim(), link: b.querySelector('#impLink').value.trim(), files: S.files })
-        .then(function () { S.files = []; S.area = ''; toast('Thanks. Sent to Mark and Tate.'); S.tab = 'list'; load().then(draw); })
-        .catch(function (e) { go.disabled = false; go.textContent = 'Send to Mark and Tate'; toast(e.message, true); }); };
+        .then(function () { S.files = []; S.area = ''; toast('Thanks. Sent.'); S.tab = 'list'; load().then(draw); })
+        .catch(function (e) { go.disabled = false; go.textContent = 'Send'; toast(e.message, true); }); };
   }
   function drawEv() { var ev = S.el.querySelector('#impEv'); if (!ev) return;
     ev.innerHTML = S.files.map(function (f, i) { return '<span>' + (/^image\//.test(f.mime) ? '<img src="' + esc(f.data) + '" alt="">' : '') + '<em>' + esc(f.name) + '</em><button type="button" data-rm="' + i + '" aria-label="Remove">\u00d7</button></span>'; }).join('');
