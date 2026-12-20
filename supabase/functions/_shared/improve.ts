@@ -14,6 +14,7 @@ export const AREAS: [string, string][] = [["classes", "Classes and the mat"], ["
 export const SCHOOLS = ["Auburn", "Concord", "Marrickville", "Sydenham", "Sylvania", "All schools"];
 export const STATUS: Record<string, string> = { new: "New", looking: "Looking into it", training: "Training planned", fixed: "Fixed", closed: "Closed" };
 
+export const IMP_ALERT = ["mark", "hakan", "sarah", "ridvan", "busra"]; // 20 Dec 2026 (Tate: "only managers get alert"): Tate and Bianca see reports on My Day but get no alert
 export const canImprove = (first: string, role: string) => IMP_TEAM.includes(first.toLowerCase()) || /^(owner|full)$/i.test(role);
 const lead = (me: Me) => canImprove(me.first, me.role ?? "");
 async function own(id: number, me: Me) { const r = (await sql`select * from ama_os.improve where id = ${id}`)[0]; return r && (lead(me) || s(r.by_email) === me.email) ? r as Row : null; }
@@ -45,7 +46,7 @@ export async function improveApi(me: Me, b: Row): Promise<Row> {
       await sql`insert into ama_os.improve_files (improve_id, name, mime, size, data) values (${Number(r.id)}, ${s(f.name).slice(0, 160) || "file"}, ${s(f.mime).slice(0, 100) || "image/jpeg"}, ${bytes.length}, ${bytes})`;
     }
     try { const { notify } = await import("./push.ts");
-      await notify(IMP_TEAM.filter((x) => x !== me.first.toLowerCase()), { title: "Room to improve: " + (AREAS.find(([k]) => k === area)?.[1] ?? "Something else") + (school ? " (" + school + ")" : ""), body: what.slice(0, 180) + " (from " + me.name.split(" ")[0] + ")", url: "/#/improve?i=" + r.id, tag: "improve-" + r.id }); }
+      await notify(IMP_ALERT.filter((x) => x !== me.first.toLowerCase()), { title: "Room to improve: " + (AREAS.find(([k]) => k === area)?.[1] ?? "Something else") + (school ? " (" + school + ")" : ""), body: what.slice(0, 180) + " (from " + me.name.split(" ")[0] + ")", url: "/#/improve?i=" + r.id, tag: "improve-" + r.id }); }
     catch (e) { console.log("improve alert: " + String((e as Error).message ?? e).slice(0, 120)); }
     await sql`insert into ama_os.audit (actor, role, action, detail) values (${me.name}, 'staff', 'improve report', ${sql.json({ id: Number(r.id), area } as never)})`.catch(() => {});
     return { ok: true, id: Number(r.id) };

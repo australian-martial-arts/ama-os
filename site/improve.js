@@ -57,7 +57,7 @@
       '<label><span class="imp-l">What would make it better <small>(optional)</small></span><textarea class="imp-in" id="impBetter" maxlength="4000" placeholder="A checklist, some training, a change to how we do it\u2026"></textarea></label>' +
       '<span class="imp-l">Evidence <small>(optional, if you have it)</small></span><label class="imp-add">+ Add photos or screenshots<input type="file" id="impFile" accept="image/*,application/pdf" multiple></label><div class="imp-ev" id="impEv"></div>' +
       '<label><span class="imp-l">Link <small>(optional: a call, text thread or page)</small></span><input class="imp-in" id="impLink" type="url" placeholder="https://"></label>' +
-      '<div class="imp-foot"><button type="button" class="imp-go" id="impSend">Send</button><small>Managers, Tate and Bianca get an alert in AMA OS. Nothing goes to families.</small></div></div>';
+      '<div class="imp-foot"><button type="button" class="imp-go" id="impSend">Send</button><small>Managers get an alert in AMA OS. Nothing goes to families.</small></div></div>';
     b.querySelectorAll('[data-a]').forEach(function (x) { x.onclick = function () { S.area = x.dataset.a; b.querySelectorAll('[data-a]').forEach(function (y) { y.setAttribute('aria-pressed', String(y === x)); }); }; });
     drawEv();
     b.querySelector('#impFile').onchange = function () { var fs = Array.prototype.slice.call(this.files || []); this.value = '';
