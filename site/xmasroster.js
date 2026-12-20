@@ -46,7 +46,7 @@
   function yn(v, t) { return v === null || v === undefined ? '' : v === 'na' ? '<span class="xr-ic na">' + t + '–</span>' : '<span class="xr-ic ' + (v ? 'y' : 'n') + '">' + t + (v ? '' : '✗') + '</span>'; }
   function render() {
     var d = S.data, h = '<div class="xr"><h2>Christmas roster</h2><div class="sub">Sat 19 Dec – Sun 10 Jan · live from Deputy and Matside, classes from EFC · ' + new Date(d.at).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' }) +
-      (d.open ? '' : ' · <b>preview: only Mark and Tate see this</b>') + (d.canEdit ? '' : ' · view only') + '</div>';
+      (d.open ? '' : ' · <b>preview: only Mark and Tate see this</b>') + (d.canEdit ? '' : ' · view only') + '</div>' + '<!--xs-->';
     var open = 0, shifts = 0, bad = 0, warn = 0, exp = 0, people = {};
     d.days.forEach(function (x) { var L = sch(x).filter(function (y) { return !y.closedHere; }); if (!L.length) return; open++; L.forEach(function (s) { shifts += s.shifts.length; exp += s.expected || 0; s.shifts.forEach(function (p) { if (p.emp) people[p.emp] = 1; }); s.flags.forEach(function (f) { if (f.ok) return; if (f.lvl === 'bad') bad++; else if (f.lvl === 'warn') warn++; }); }); });
     h += '<div class="xr-kpis"><div class="xr-kpi"><b>' + open + '</b><span>open days</span></div><div class="xr-kpi"><b>' + shifts + '</b><span>shifts · ' + Object.keys(people).length + ' people</span></div>' +
@@ -84,7 +84,7 @@
         '</div><p class="xr-note">Counted from 21 December, when this started. Opening it on any device counts.</p></details>';
     }
     /* 21 Dec 2026 (Tate): the Christmas hours text to families whose school is closed on a day they usually train (Mark and Tate) */
-    if (/^(mark|tate)\b/i.test(d.me || '')) h += '<details style="margin-top:12px" data-xs><summary class="xr-note" style="cursor:pointer"><b>Christmas hours text to families</b> (for a school that\u2019s closed on a day they usually train)</summary><div data-xsb class="xr-list" style="padding:8px 0"></div></details>';
+    if (/^(mark|tate)\b/i.test(d.me || '')) h = h.replace('<!--xs-->', '<details data-xs style="margin:4px 0 14px;border:2px solid #0b6b37;border-radius:12px;padding:10px 14px"><summary style="cursor:pointer;font-size:15px"><b>Christmas hours text to families</b> (for a school that\u2019s closed on a day they usually train)</summary><div data-xsb class="xr-list" style="padding:8px 0"></div></details>');
     h += '<div id="xrPanel"></div></div>';
     S.el.innerHTML = h;
     var xs = S.el.querySelector('[data-xs]'); if (xs) xs.ontoggle = function () { if (xs.open && !xs._l) { xs._l = 1; xsDraw(xs.querySelector('[data-xsb]'), null); } };
