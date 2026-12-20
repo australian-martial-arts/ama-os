@@ -50,7 +50,7 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: c.headers });
   const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...c.headers, "content-type": "application/json" } });
   try {
-    const body = await req.json().catch(() => ({})) as { act?: string; name?: string; value?: string; keys?: Record<string, string>; by?: string; lists?: boolean; uris?: string[]; phones?: { name?: string; ip?: string; https?: boolean; popup?: boolean; user?: string; pw?: string }[]; all?: boolean; intl?: boolean; ips?: string[] };
+    const body = await req.json().catch(() => ({})) as { act?: string; name?: string; value?: string; keys?: Record<string, string>; by?: string; lists?: boolean; uris?: string[]; phones?: { name?: string; ip?: string; https?: boolean; popup?: boolean; user?: string; pw?: string }[]; all?: boolean; intl?: boolean; ips?: string[]; force?: string };
     // From the hub, when an owner taps "Send to AMA OS" (checked with the sync key).
     const sk = req.headers.get("x-amaos-sync-key");
     if (sk) {
@@ -89,8 +89,12 @@ Deno.serve(async (req) => {
       if (Array.isArray(body.uris)) { const list = body.uris.map((x) => String(x ?? "").replace(/[\u0000-\u001f<>]/g, " ").trim().slice(0, 60)).filter(Boolean).slice(0, 40);
         await sql`insert into ama_os.connections (name, value, set_by) values ('ADMIN_ON_PEOPLE', ${JSON.stringify(list)}, ${g.staff.name}) on conflict (name) do update set value = excluded.value, set_by = excluded.set_by, set_at = now()`; }
       let people: string[] = []; try { people = JSON.parse(String((await sql`select value from ama_os.connections where name = 'ADMIN_ON_PEOPLE'`)[0]?.value ?? "[]")); } catch { people = []; }
-      const C = await import("../_shared/clockin.ts"), now = await C.adminOn("Marrickville").catch((e) => ({ school: "Marrickville", people: [], errors: [String(e)] }));
-      return json({ ok: true, url: (Deno.env.get("SUPABASE_URL") ?? "") + "/functions/v1/amaos-sync?adminon=1&school=Marrickville&key=" + k, people, now });
+      // 20 Dec 2026 (Tate): test switch: auto = the real check, yes / no = every call check gets that answer (Tate and Mark only)
+      if (typeof body.force === "string" && ["tate", "mark"].includes(String(g.staff.name).toLowerCase().split(" ")[0])) { const f = ["yes", "no"].includes(body.force) ? body.force : "auto";
+        await sql`insert into ama_os.connections (name, value, set_by) values ('ADMIN_ON_FORCE', ${f}, ${g.staff.name}) on conflict (name) do update set value = excluded.value, set_by = excluded.set_by, set_at = now()`; }
+      const fr = await sql`select value, set_by, set_at from ama_os.connections where name = 'ADMIN_ON_FORCE'`, force = ["yes", "no"].includes(String(fr[0]?.value)) ? String(fr[0].value) : "auto";
+      const C = await import("../_shared/clockin.ts"), now = await C.adminOn("Marrickville", true).catch((e) => ({ school: "Marrickville", people: [], errors: [String(e)] }));
+      return json({ ok: true, url: (Deno.env.get("SUPABASE_URL") ?? "") + "/functions/v1/amaos-sync?adminon=1&school=Marrickville&key=" + k, people, now, force, force_by: force === "auto" ? "" : String(fr[0]?.set_by ?? ""), canforce: ["tate", "mark"].includes(String(g.staff.name).toLowerCase().split(" ")[0]) });
     }
     if (act === "phonesset") {
       const r0 = await sql`select value from ama_os.connections where name = 'DESK_PHONES'`;

@@ -44,7 +44,7 @@ Deno.serve(async (req) => {
     if (fk) return json({ ok: true, school, admin_on: true, answer: "yes", from_kate: true, from_kate_answer: "yes", brief, count: 1, names: "", people: [], errors: [], at: new Date().toISOString() });
     const r = await onP!;
     const on = r.people.length > 0;
-    return json({ ok: true, school, admin_on: on, answer: on ? "yes" : "no", from_kate: fk, from_kate_answer: fk ? "yes" : "no", brief, count: r.people.length, names: r.people.map((p) => p.name).join(", "), people: r.people, errors: r.errors, at: new Date().toISOString() });
+    return json({ ok: true, school, admin_on: on, answer: on ? "yes" : "no", ...(r.forced ? { forced: r.forced } : {}), from_kate: fk, from_kate_answer: fk ? "yes" : "no", brief, count: r.people.length, names: r.people.map((p) => p.name).join(", "), people: r.people, errors: r.errors, at: new Date().toISOString() });
   }
   if (req.method !== "POST") return json({ ok: false, error: "POST only." }, 405);
   // 7 Dec 2026 (Mark): hub code backup from the hub editor page (plain-text post, so no browser pre-check). Checked against the backup code's SHA-256.

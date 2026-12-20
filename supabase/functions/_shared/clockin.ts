@@ -547,8 +547,13 @@ export async function admWarm() { const h = Number(new Intl.DateTimeFormat("en-G
   // 20 Dec 2026 (Tate: "calls still take a while to answer"): the first lookup after a quiet spell or a deploy took 4 seconds, waking two copies: GHL's requests land in
   // Ohio, which hands them to Sydney. A knock on Ohio's door each minute keeps both awake.
   const base = Deno.env.get("SUPABASE_URL"); if (base) await fetch(base + "/functions/v1/amaos-sync?adminon=1&ping=1", { headers: { "x-region": "us-east-2" } }).then((r) => r.text()).catch((e) => console.log("ping: " + e)); }
-export async function adminOn(school: string) {
-  const r = await sql`select value from ama_os.connections where name = 'ADMIN_ON_PEOPLE'`.catch(() => []);
+// 20 Dec 2026 (Tate): ADMIN_ON_FORCE ('yes' | 'no', anything else = the real check) is Tate's test switch in Connections; every call check
+// (the GHL link, Kate putting a caller through) gets that answer. real = true skips it (the Connections panel shows the real state too).
+export async function adminOn(school: string, real = false): Promise<{ school: string; people: { name: string; area: string; since: string; app: string }[]; errors: string[]; forced?: string }> {
+  const rr = await sql`select name, value from ama_os.connections where name in ('ADMIN_ON_PEOPLE', 'ADMIN_ON_FORCE')`.catch(() => []);
+  const force = s(rr.find((x) => x.name === "ADMIN_ON_FORCE")?.value).toLowerCase(), r = rr.filter((x) => x.name === "ADMIN_ON_PEOPLE");
+  if (!real && (force === "yes" || force === "no"))
+    return { school, people: force === "yes" ? [{ name: "Test switch", area: "Always yes", since: hm(Date.now() / 1000), app: "AMA OS" }] : [], errors: [], forced: force };
   let list: string[] = []; try { const v = JSON.parse(s(r[0]?.value || "[]")); list = (Array.isArray(v) ? v : []).map(nk).filter(Boolean); } catch { list = s(r[0]?.value).split(",").map(nk).filter(Boolean); }
   const listed = (name: string) => { const n = nk(name); return !!n && list.some((x) => x === n || (!x.includes(" ") && n.split(" ")[0] === x)); };
   const here = (sc: string) => !!sc && (sc.toLowerCase().includes(school.toLowerCase()) || school.toLowerCase().includes(sc.toLowerCase()));
