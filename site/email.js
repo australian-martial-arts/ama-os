@@ -648,7 +648,12 @@
     if (S.tag === 'efc') return E.items;
     if (!efcOn() || S.q || (S.tag !== 'families' && S.tag !== 'inbox') || !E.items.length || E.sch) return S.items;
     var g = S.items, oldest = S.next && g.length ? g.reduce(function (a, x) { return Math.min(a, x.at || a); }, Infinity) : 0;
-    return g.concat(E.items.filter(function (x) { return x.at >= oldest; })).sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
+    // 20 Dec 2026 (Tate): the same email often lands in GHL and in info@ Gmail: hide the EFC/GHL copy when Gmail has it
+    var sj = function (t) { return String(t || '').toLowerCase().replace(/^((re|fw|fwd)\s*:\s*)+/g, '').replace(/\s+/g, ' ').trim(); }, seen = {};
+    g.forEach(function (x) { var a = (String(x.from || '').match(/<([^>]+)>/) || [, x.from])[1]; a = String(a || '').trim().toLowerCase(); if (a) (seen[a] = seen[a] || []).push({ s: sj(x.subject), at: x.at || 0 }); });
+    var dup = function (x) { var l = seen[String(x.address || '').trim().toLowerCase()]; if (!l || x.channel === 'sms') return false; var s = sj(x.subject);
+      return l.some(function (m) { return (s && m.s && (m.s === s || m.s.indexOf(s) === 0 || s.indexOf(m.s) === 0)) || Math.abs((m.at || 0) - (x.at || 0)) < 36e5; }); };
+    return g.concat(E.items.filter(function (x) { return x.at >= oldest && !dup(x); })).sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
   }
   function efcLoad(force) {
     if (!efcOn()) return;
