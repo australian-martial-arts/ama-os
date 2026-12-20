@@ -43,7 +43,7 @@ const SYSTEM = "You read transcripts of phone calls to AMA (Australian Martial A
   "Reply with JSON only, no other text: {\"summary\": \"two short sentences: who called, what about, what was agreed or what happens next\", " +
   "\"problem\": true or false, \"kind\": \"one of: complaint, upset, leaving, injury, child safety, staff conduct, billing dispute, legal, promise not kept, other, none\", " +
   "\"severity\": \"low, medium or high\", \"why\": \"one sentence a manager can act on, naming the family and the problem, or empty when there is no problem\", " +
-  "\"staff\": \"the first name of the AMA staff member on the call if they say it, else empty (if AMA's AI receptionist Kate is the AMA side, Kate)\", \"caller\": \"the caller's name if said, else empty\", " +
+  "\"staff\": \"the first name of the AMA staff member on the call if they say it, else empty (if AMA's AI receptionist Kate or Jess is the AMA side, that name)\", \"caller\": \"the caller's name if said, else empty\", " +
   "\"who\": \"every line's number followed by its letter, comma-separated, covering every line, e.g. 1R,2A,3C,4C,5A: A = AMA side (staff or AMA's AI receptionist), C = caller, R = recorded or automatic message (this call is recorded, voicemail, hold message)\"}. " +
   "problem is true only when a manager should look at this call: the caller is upset or complaining, says they will cancel or leave because of something, reports an injury that happened at AMA (in class, at camp, at a party, on the premises) or a safety worry about AMA, " +
   "raises anything about a child's safety or wellbeing, a staff member is rude or unprofessional, there is a dispute about money, a legal threat, or a promise AMA made was not kept. " +

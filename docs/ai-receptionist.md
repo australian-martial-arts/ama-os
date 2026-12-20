@@ -197,7 +197,7 @@ answer replaces them. If the camp dates, closed days or themes change in the hub
 She also mentions the 5-day price once (any five days for one child, $70 a day).
 
 ## When nobody picks up: "AMA Missed Call" (18 Dec 2026, Tate)
-GHL agent `6b2462de1e4d2faa8e5e787e`, a copy of AMA Reception with a "THIS IS A MISSED CALL" section. Deploy as **Use as backup** on the number, so it only
+She is called **Jess** (Jess voice, 20 Dec, Tate); reception stays Kate. GHL agent `6b2462de1e4d2faa8e5e787e`, a copy of AMA Reception with a "THIS IS A MISSED CALL" section. Deploy as **Use as backup** on the number, so it only
 answers when nobody does. Its "Request callback" and "Book trial" URLs end in `&via=missed` (`_shared/voicemissedcall.ts`):
 - topic `first note`: saved as soon as she knows why they rang, hidden for 4 minutes while they talk. If they hang up, it shows.
 - topic `solved`, a trial booked, a link texted or an absence: the card comes off.
@@ -208,3 +208,8 @@ Script changes to AMA Reception (prices, camp, rules) must be made in this agent
 **Speed (18 Dec):** GHL calls from the US, so `amaos-voice` hands each request to a copy of itself in Sydney (`viaSydney`), next to the database. A lookup went
 from 5 to 7 seconds to about 1. The class list is served from the saved copy and renewed in the background (`cachedNow`).
 Boosted Keywords (Transcription & Speech) hold the school and class names on both agents: add new ones there.
+
+**Connect to staff (20 Dec, Tate):** AMA Missed Call saves the urgent card first, then asks if they'd like her to see if someone is available. Yes: GHL "Connect to staff"
+transfers to 0468 087 420, which rings phone voip and phone voip 2 for 20 seconds, then goes to that number's voicemail. The offer is made only when "Request callback" says so
+(`connect=1` on its URL, `connectOffer`): only while an admin is clocked in at Marrickville (Deputy or Matside, `adminOn`, the same check as the "Is an admin clocked in?" GHL link), once in 15 minutes. If that can't be checked, no offer. Don't make AMA Missed Call the backup on 0468 087 420 without rethinking this,
+or an unanswered transfer comes back to her. An answered call clears a card only if it was picked up by a user called "phone voip...".
