@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>My party availability | AMA</title>
+<link rel="icon" type="image/png" href="https://assets.cdn.filesafe.space/mJHWOMMUzCTf7U6UVESA/media/6abcae596c64b8e488a7587f.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/party/party.css?v=20261219u">
+<!-- 19 Dec 2026 (Tate): a staff member's personal party availability link (?t=, was the hub's partystaff page). They tick the party sessions
+     they can do over the next two months; a time is only offered to families once a host and an assistant are free. Talks to amaos-party
+     (act staff). The same list is in the Instructor Hub, My availability. -->
+<style>
+.mon{margin:18px 0 8px;font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mut)}
+.ses{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1.5px solid var(--line);border-radius:14px;background:#fff;margin:0 0 8px;cursor:pointer;width:100%;font:inherit;color:inherit;text-align:left}
+.ses .bx{flex:none;width:24px;height:24px;border-radius:8px;border:2px solid #b9c9bf;display:grid;place-items:center}.ses.on{border-color:#007C52;background:#eef8f2}
+.ses.on .bx{background:#007C52;border-color:#007C52}.ses.on .bx:after{content:"\2713";color:#fff;font-weight:800;font-size:14px}.ses b{display:block;font-size:15px}.ses span{font-size:13px;color:var(--mut)}
+.bar2{position:sticky;bottom:0;background:linear-gradient(transparent,#f4f7f5 30%);padding:18px 0 10px}
+</style>
+</head>
+<body>
+<header><div class="in"><img src="https://www.australianmartialarts.com.au/wp-content/uploads/2019/12/logo1-273x300.png" alt="AMA"><div><b>AMA birthday parties</b><span>My party availability</span></div></div></header>
+<main id="app"><p class="msg">Loading…</p></main>
+<script src="/config.js"></script>
+<script src="/party/party.js?v=20261219b"></script>
+<script>
+(function () {
+  var P = window.AMA_PARTY, esc = P.esc, app = document.getElementById('app'), t = new URLSearchParams(location.search).get('t') || '', D = null, yes = {}, busy = false, msg = '';
+  function draw() {
+    var last = '', n = Object.keys(yes).filter(function (k) { return yes[k]; }).length;
+    var h = '<div class="card"><h1 style="margin:0 0 6px">Hi ' + esc(D.name) + '</h1><p class="sub">Tick every birthday party you can help with over the next two months. A time is only offered to families once a host and an assistant are free, so the more you tick, the more parties we can run.</p></div>';
+    if (!D.sessions.length) h += '<p class="msg">No party sessions coming up at your schools.</p>';
+    D.sessions.forEach(function (s) { var m = new Date(s.date + 'T12:00:00Z').toLocaleDateString('en-AU', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+      if (m !== last) { h += '<div class="mon">' + esc(m) + '</div>'; last = m; }
+      h += '<button type="button" class="ses' + (yes[s.key] ? ' on' : '') + '" data-k="' + esc(s.key) + '"><span class="bx"></span><div><b>' + esc(s.label) + '</b><span>AMA ' + esc(s.school) + ' \u00b7 ' + esc(s.when) + '</span></div></button>'; });
+    h += '<div class="bar2"><button type="button" class="go" id="go"' + (busy ? ' disabled' : '') + '>' + (busy ? 'Saving\u2026' : 'Save (' + n + ' ticked)') + '</button><p class="err' + (msg ? ' on' : '') + '" style="text-align:center' + (/^Saved/.test(msg) ? ';color:#007C52' : '') + '">' + esc(msg) + '</p></div>';
+    app.innerHTML = h;
+    [].forEach.call(app.querySelectorAll('[data-k]'), function (b) { b.onclick = function () { yes[b.dataset.k] = !yes[b.dataset.k]; msg = ''; draw(); }; });
+    document.getElementById('go').onclick = function () { busy = true; draw();
+      P.call({ act: 'staff', t: t, save: true, yes: Object.keys(yes).filter(function (k) { return yes[k]; }) }).then(function (r) { busy = false; msg = r && r.ok ? 'Saved. Thanks!' : (r && r.error) || 'Not saved. Try again.'; draw(); }); };
+  }
+  P.call({ act: 'staff', t: t }).then(function (r) {
+    if (!r || !r.ok) { app.innerHTML = '<p class="msg">' + esc((r && r.error) || 'Something went wrong.') + '</p>'; return; }
+    D = r; D.sessions.forEach(function (s) { if (s.yes) yes[s.key] = true; }); draw();
+  });
+})();
+</script>
+</body>
+</html>

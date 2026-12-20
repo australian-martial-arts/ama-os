@@ -43,6 +43,12 @@ async function sourcesRaw(tab: Tab): Promise<Src[]> {
   await add("efcparent", "EFC parents", [["Parent first name", "Parent last name"]], ["Parent mobile"]);
   await add("grading", "Grading EFC", [["First name", "Last name"]], ["Mobile"]);
   await add("efc", "EFC students", [["First name", "Last name"]], ["Mobile", "Parent mobile", "Phone", "Contact mobile"]);
+  // 19 Dec 2026 (Tate: "why is it showing no students"): AMA OS's own copy of every EFC member (ama_os.cache efc_school_*), which has the
+  // account's mobile. The hub's EFC students tab has none, so a child only in EFC (not on Enrolments or Grading EFC) was never found by mobile.
+  for (const h of await sql`select key, data from ama_os.cache where key like 'efc_school_%'`) for (const r of ((h.data as { rows?: Row[] })?.rows ?? [])) {
+    const st = s(r["Student"]).replace(/\s+/g, " ").trim(), m9 = m9Of(r["Mobile"]); if (!st || !m9) continue;
+    out.push({ src: "efcm", names: [st], m9, row: { ...r, School: s(r["School"]) || s(h.key).replace("efc_school_", "") } as Row });
+  }
   await add("request", "Requests received", ["From", "Students"], ["Mobile"]);
   await add("cancel", "Cancellations", ["Account holder", "Students"], ["Mobile"]);
   await add("hold", "Holds", ["Account holder", "Students"], ["Mobile"]);
@@ -116,13 +122,21 @@ async function familyRaw(key: string, all: Src[], withGhl: boolean): Promise<Row
   const addName = (n: unknown) => { const t = s(n).trim(); if (t && !names.includes(t)) names.push(t); };
   for (const x of src) {
     if (x.src === "enrol") {
-      const st = s(g(x, "Student name")).trim(); if (st) students[st.toLowerCase()] = Object.assign(students[st.toLowerCase()] || { name: st }, { school: g(x, "Location"), joined: fmt(g(x, "Enrolled date")), pkg: g(x, "Package") });
+      const st = s(g(x, "Student name")).trim(); if (st) students[st.toLowerCase()] = Object.assign(students[st.toLowerCase()] || { name: st }, { school: g(x, "Location"), joined: fmt(g(x, "Enrolled date")), pkg: g(x, "Package"), signedFor: s(g(x, "Days and times")).replace(/\s+/g, " ").trim().slice(0, 120) });
       school = school || s(g(x, "Location"));
       events.push({ t: ms(g(x, "Enrolled date")) || 0, when: fmt(g(x, "Enrolled date")), area: "Joined", text: st + " enrolled" + (g(x, "Location") ? " at " + g(x, "Location") : "") + (g(x, "Package") ? " (" + g(x, "Package") + ")" : "") });
+    } else if (x.src === "efc") { // 19 Dec 2026 (Tate: "on the family page show what classes they are in"): their usual classes, from EFC
+      const st = (s(g(x, "First name")) + " " + s(g(x, "Last name"))).replace(/\s+/g, " ").trim(); if (!st) continue;
+      const cl = s(g(x, "Usual classes")).split(/\s*;\s*/).map((c) => c.trim()).filter(Boolean), o = students[st.toLowerCase()] || { name: st };
+      if (cl.length || !o.classes) students[st.toLowerCase()] = Object.assign(o, { classes: cl, perWeek: s(g(x, "Sessions per week")), lastAtt: fmt(g(x, "Last attended")) }, o.school ? {} : { school: g(x, "School") });
+    } else if (x.src === "efcm") { // 19 Dec 2026: a child in EFC under this mobile
+      const st = s(g(x, "Student")).replace(/\s+/g, " ").trim(), o = students[st.toLowerCase()] || { name: st };
+      students[st.toLowerCase()] = Object.assign(o, o.mid ? {} : { mid: s(g(x, "Member ID")) }, o.school ? {} : { school: g(x, "School") }, o.age ? {} : { age: g(x, "Age") }, o.lastAtt ? {} : { lastAtt: fmt(g(x, "Last attended")) }, o.joined ? {} : { joined: fmt(g(x, "Enrolled on")) });
+      addName(g(x, "Parent")); email = email || s(g(x, "Email")); school = school || s(g(x, "School"));
     } else if (x.src === "efcparent") { addName(s(g(x, "Parent first name")) + " " + s(g(x, "Parent last name"))); email = email || s(g(x, "Parent email")); }
     else if (x.src === "grading") {
       const st = (s(g(x, "First name")) + " " + s(g(x, "Last name"))).trim();
-      students[st.toLowerCase()] = Object.assign(students[st.toLowerCase()] || { name: st }, { school: g(x, "School"), belt: g(x, "Belt"), program: g(x, "Programme"), last: fmt(g(x, "Last attended")), lastMonth: g(x, "Classes last month"), age: g(x, "Age") });
+      students[st.toLowerCase()] = Object.assign(students[st.toLowerCase()] || { name: st }, { mid: s(g(x, "Member ID")), school: g(x, "School"), belt: g(x, "Belt"), program: g(x, "Programme"), last: fmt(g(x, "Last attended")), lastMonth: g(x, "Classes last month"), age: g(x, "Age") });
       school = school || s(g(x, "School")); email = email || s(g(x, "Email"));
     } else if (x.src === "request") {
       addName(g(x, "From"));
@@ -179,6 +193,8 @@ async function familyRaw(key: string, all: Src[], withGhl: boolean): Promise<Row
     } catch (e) { console.log("family ghl " + String((e as Error).message ?? e).slice(0, 120)); }
   }
   msgs.sort((a, c) => Number(c.t) - Number(a.t)); events.sort((a, c) => Number(c.t) - Number(a.t));
+  try { const { latestBelt } = await import("./newbelts.ts"), nb = await latestBelt(); // 19 Dec 2026: a grading pass in the Toolkit is newer than Grading EFC
+    for (const st of Object.values(students)) { const b = st.mid ? nb[s(st.mid)] : undefined; if (b && b.belt) { st.belt = b.belt; st.graded = b.date; } } } catch (_e) { /* belts as the hub has them */ }
   const stuList = Object.values(students);
   return { ok: true, title: names[0] || (stuList[0] ? s(stuList[0].name) + "'s family" : "Family"), names, mobile: m9 ? "0" + m9 : "", email, school,
     students: stuList, events: events.slice(0, 40), msgs: msgs.slice(0, 15), ghl: contactUrl, cid: contactUrl ? contactUrl.split("/").pop() : "", trials: trials.sort((p, q) => Number(q.t) - Number(p.t)) };

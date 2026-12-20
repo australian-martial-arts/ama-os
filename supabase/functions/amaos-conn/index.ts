@@ -50,7 +50,7 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: c.headers });
   const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...c.headers, "content-type": "application/json" } });
   try {
-    const body = await req.json().catch(() => ({})) as { act?: string; name?: string; value?: string; keys?: Record<string, string>; by?: string; lists?: boolean; uris?: string[]; phones?: { name?: string; ip?: string; https?: boolean; popup?: boolean; user?: string; pw?: string }[]; all?: boolean; intl?: boolean; ips?: string[] };
+    const body = await req.json().catch(() => ({})) as { act?: string; name?: string; value?: string; keys?: Record<string, string>; by?: string; lists?: boolean; uris?: string[]; phones?: { name?: string; ip?: string; https?: boolean; popup?: boolean; user?: string; pw?: string }[]; all?: boolean; intl?: boolean; ips?: string[]; force?: string };
     // From the hub, when an owner taps "Send to AMA OS" (checked with the sync key).
     const sk = req.headers.get("x-amaos-sync-key");
     if (sk) {
@@ -89,8 +89,12 @@ Deno.serve(async (req) => {
       if (Array.isArray(body.uris)) { const list = body.uris.map((x) => String(x ?? "").replace(/[\u0000-\u001f<>]/g, " ").trim().slice(0, 60)).filter(Boolean).slice(0, 40);
         await sql`insert into ama_os.connections (name, value, set_by) values ('ADMIN_ON_PEOPLE', ${JSON.stringify(list)}, ${g.staff.name}) on conflict (name) do update set value = excluded.value, set_by = excluded.set_by, set_at = now()`; }
       let people: string[] = []; try { people = JSON.parse(String((await sql`select value from ama_os.connections where name = 'ADMIN_ON_PEOPLE'`)[0]?.value ?? "[]")); } catch { people = []; }
-      const C = await import("../_shared/clockin.ts"), now = await C.adminOn("Marrickville").catch((e) => ({ school: "Marrickville", people: [], errors: [String(e)] }));
-      return json({ ok: true, url: (Deno.env.get("SUPABASE_URL") ?? "") + "/functions/v1/amaos-sync?adminon=1&school=Marrickville&key=" + k, people, now });
+      // 20 Dec 2026 (Tate): test switch: auto = the real check, yes / no = every call check gets that answer (Tate and Mark only)
+      if (typeof body.force === "string" && ["tate", "mark"].includes(String(g.staff.name).toLowerCase().split(" ")[0])) { const f = ["yes", "no"].includes(body.force) ? body.force : "auto";
+        await sql`insert into ama_os.connections (name, value, set_by) values ('ADMIN_ON_FORCE', ${f}, ${g.staff.name}) on conflict (name) do update set value = excluded.value, set_by = excluded.set_by, set_at = now()`; }
+      const fr = await sql`select value, set_by, set_at from ama_os.connections where name = 'ADMIN_ON_FORCE'`, force = ["yes", "no"].includes(String(fr[0]?.value)) ? String(fr[0].value) : "auto";
+      const C = await import("../_shared/clockin.ts"), now = await C.adminOn("Marrickville", true).catch((e) => ({ school: "Marrickville", people: [], errors: [String(e)] }));
+      return json({ ok: true, url: (Deno.env.get("SUPABASE_URL") ?? "") + "/functions/v1/amaos-sync?adminon=1&school=Marrickville&key=" + k, people, now, force, force_by: force === "auto" ? "" : String(fr[0]?.set_by ?? ""), canforce: ["tate", "mark"].includes(String(g.staff.name).toLowerCase().split(" ")[0]) });
     }
     if (act === "phonesset") {
       const r0 = await sql`select value from ama_os.connections where name = 'DESK_PHONES'`;
@@ -119,6 +123,53 @@ Deno.serve(async (req) => {
       if (!["mark", "tate"].includes(g.staff.first)) return json({ ok: false, error: "Mark or Tate connects Spotify." }, 403);
       const S = await import("../_shared/spotify.ts"); return json(await S.spConnectUrl(g.staff.name)); }
     if (act === "spstate") { const S = await import("../_shared/spotify.ts"); return json(await S.spState(body.lists ? "*" : "", !!body.lists)); }
+    if (act === "musreport") { // 19 Dec 2026: how much music each class used (Double class page, AMA's own songs)
+      if (!["mark", "tate"].includes(g.staff.first)) return json({ ok: false, error: "Mark or Tate sees the music report." }, 403);
+      const days = Math.max(1, Math.min(90, Number((body as Record<string, unknown>).days) || 14));
+      // 20 Dec 2026 (Tate: "music was played for the mini dragons, also don't count changeover, it should be in a class time"): each stretch the
+      // tablet played is matched to the Little and Mini Dragons classes in EFC's timetable for that day by time, and only the part inside a
+      // class counts (changeovers, and before and after classes, don't). The tablet's own class tag is used only if EFC can't be read.
+      const raw = await sql`select ymd::text as ymd, school, started_at, seconds, title, artist, class_name, class_start, class_end from ama_os.music_plays
+        where ymd >= (now() at time zone 'Australia/Sydney')::date - ${days}::int order by started_at`;
+      const E = await import("../_shared/efc.ts"), isLd = (n: unknown) => /(little|mini) dragons?/i.test(String(n ?? "")) && !/grading/i.test(String(n ?? ""));
+      const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(new Date());
+      const nowHm = new Intl.DateTimeFormat("en-GB", { timeZone: "Australia/Sydney", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date());
+      const hms = new Intl.DateTimeFormat("en-GB", { timeZone: "Australia/Sydney", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
+      const secOfDay = (d: Date) => { const [h, m, x] = hms.format(d).split(":").map(Number); return h * 3600 + m * 60 + x; };
+      const hm2s = (t: string) => { const [h, m] = t.split(":").map(Number); return h * 3600 + m * 60; };
+      type Cls = { name: string; start: string; end: string };
+      const classesFor = async (ymd: string, school: string): Promise<Cls[] | null> => { const ck = "musday2:" + school + ":" + ymd;
+        try {
+          const hit = await sql`select data from ama_os.cache where key = ${ck} and (${ymd < today} or at > now() - interval '5 minutes')`;
+          if (hit.length) return (hit[0].data as { c: Cls[] }).c;
+          const loc = await E.efcLoc(school), r = await E.efcGet(school, "/version/1/locations/" + loc + "/calendar/sessions?dateFrom=" + ymd + "&dateTo=" + ymd);
+          if (r.code !== 200 || !Array.isArray(r.body)) return null;
+          const c = (r.body as Record<string, unknown>[]).filter((x) => (x.location as Record<string, unknown>)?.id === loc && String(x.date ?? "").slice(0, 10) === ymd && isLd(x.name))
+            .map((x) => ({ name: String(x.name ?? ""), start: String(x.startTime ?? "").slice(0, 5), end: String(x.endTime ?? "").slice(0, 5) }));
+          await sql`insert into ama_os.cache (key, data, at) values (${ck}, ${sql.json({ c } as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`;
+          return c;
+        } catch (e) { console.log("musreport classes " + String(e).slice(0, 200)); return null; } };
+      const rows: Record<string, unknown>[] = [], tally = new Map<string, { title: string; artist: string; plays: number; sec: number }>();
+      const pairs = [...new Set(raw.map((r) => r.ymd + "|" + r.school))];
+      const cl = await Promise.all(pairs.map((pk) => classesFor(pk.split("|")[0], pk.split("|")[1])));
+      pairs.forEach((pk, i) => { const [ymd, school] = pk.split("|"), plays = raw.filter((r) => r.ymd === ymd && r.school === school);
+        let cls = cl[i];
+        if (!cls) { const seen = new Map<string, Cls>(); for (const p of plays) if (p.class_start && p.class_end) seen.set(p.class_start + p.class_name, { name: String(p.class_name), start: String(p.class_start), end: String(p.class_end) }); cls = [...seen.values()]; }
+        for (const c of cls) { if (!c.start || !c.end || (ymd === today && c.start > nowHm)) continue;
+          const a0 = hm2s(c.start), a1 = hm2s(c.end); let sec = 0, n = 0, first: Date | null = null, last: Date | null = null; const titles = new Set<string>();
+          for (const p of plays) { const t = new Date(p.started_at as string), s0 = secOfDay(t), s1 = s0 + Number(p.seconds), o = Math.min(s1, a1) - Math.max(s0, a0);
+            if (o < 3) continue; sec += o; n++; titles.add(String(p.title));
+            const f = new Date(+t + Math.max(0, a0 - s0) * 1000), l = new Date(+t + (Math.min(s1, a1) - s0) * 1000); if (!first || f < first) first = f; if (!last || l > last) last = l;
+            const k = p.title + "|" + p.artist, x = tally.get(k) ?? { title: String(p.title), artist: String(p.artist), plays: 0, sec: 0 }; x.plays++; x.sec += o; tally.set(k, x); }
+          rows.push({ ymd, school, class_name: c.name, class_start: c.start, class_end: c.end, minutes: Math.round(sec / 6) / 10, plays: n, songs: titles.size, first, last }); } });
+      rows.sort((x, y) => String(y.ymd).localeCompare(String(x.ymd)) || String(x.school).localeCompare(String(y.school)) || String(x.class_start).localeCompare(String(y.class_start)));
+      const top = [...tally.values()].sort((x, y) => y.plays - x.plays).slice(0, 10).map((x) => ({ title: x.title, artist: x.artist, plays: x.plays, minutes: Math.round(x.sec / 60) }));
+      return json({ ok: true, days, rows, top });
+    }
+    if (act === "muslist" || act === "musup" || act === "musdel") { // 18 Dec 2026: AMA's own music for the Double class page (Mark or Tate)
+      if (!["mark", "tate"].includes(g.staff.first)) return json({ ok: false, error: "Mark or Tate looks after the music." }, 403);
+      const M = await import("../_shared/music.ts"); return json(act === "muslist" ? await M.musList() : act === "musup" ? await M.musUp(body) : await M.musDel(body));
+    }
     if (act === "spallow") { // 18 Dec 2026: the playlists the Double class tablet may play (Mark or Tate)
       if (!["mark", "tate"].includes(g.staff.first)) return json({ ok: false, error: "Mark or Tate chooses the playlists." }, 403);
       const S = await import("../_shared/spotify.ts"); return json(await S.spSetAllowed(body.uris, g.staff.name)); }

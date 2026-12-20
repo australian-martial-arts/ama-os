@@ -6,6 +6,8 @@
   var S = { tab: 'today', d: null, ppl: null, chk: null, edit: null, msg: '', info: {}, wins: null, winsAt: 0, el: null };
   var esc = function (x) { return String(x == null ? '' : x).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
   var P = function (b) { b.kind = 'promo'; return window.AMAOS_HUBACT ? window.AMAOS_HUBACT(b) : Promise.resolve({ ok: false, error: 'Sign in again.' }); };
+  // 20 Dec 2026 (Tate: "add joined from EFC"): a promotion family who is already a member in EFC (enrolled since the promotion), even if nobody pressed They joined
+  var efcTag = function (x) { return x && !x.joined && x.efcJoin ? '<span class="pr-tag g" title="' + esc(x.efcJoin.kids) + '">Joined in EFC · enrolled ' + esc(fmt(x.efcJoin.d)) + '</span>' : ''; };
   var fmt = function (d) { if (!d) return ''; var x = new Date(String(d).slice(0, 10) + 'T12:00:00'); return isNaN(x) ? String(d) : x.toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short' }); };
   var $q = function (s) { return S.el ? S.el.querySelector(s) : null; };
 
@@ -56,6 +58,12 @@
       '.pr2 .pr-2{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}@media(max-width:640px){.pr2 .pr-2{grid-template-columns:1fr}}',
       '.pr2 .pr-chk{display:inline-flex!important;gap:7px;align-items:center;font-weight:500!important;color:var(--ink)!important;margin:0 14px 0 0!important;font-size:14px!important}',
       '.pr2 .pr-pre{white-space:pre-wrap;background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:13px;margin-top:8px}',
+      '.pr2 .pr-bd{display:inline-block;width:11px;height:11px;border-radius:3px;border:1px solid rgba(0,0,0,.25);vertical-align:-1px;margin-right:5px}',
+      '.pr2 .pr-nbf{display:grid;grid-template-columns:minmax(0,1fr) 160px;gap:8px;margin:12px 0 10px}@media(max-width:560px){.pr2 .pr-nbf{grid-template-columns:1fr}}',
+      '.pr2 .pr-nbt{display:flex;gap:4px 12px;flex-wrap:wrap;font-size:12.5px;color:var(--ink-3);margin-top:4px}',
+      '.pr2 .pr-nbl{list-style:none;margin:10px 0 4px;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:0 18px}',
+      '.pr2 .pr-nbl li{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 0;border-top:1px solid var(--line);font-size:14px}.pr2 .pr-nbl li b{font-weight:600;flex:1;min-width:120px}',
+      '.pr2 .pr-nbb{font-size:13px;color:var(--ink-3);white-space:nowrap}.pr2 .pr-nbb em{font-style:normal;margin:0 3px}.pr2 .pr-nbb strong{color:var(--ink);font-weight:700}',
       '.pr2 .pr-foot{font-size:12px;color:var(--ink-3);margin-top:8px;padding-top:8px;border-top:1px solid var(--line)}',
       '.prp-b{position:fixed;left:50%;top:22%;transform:translate(-50%,0) scale(.6);opacity:0;z-index:99999;background:#111;color:#fff;border:3px solid #ffd200;border-radius:18px;padding:22px 26px;text-align:center;min-width:260px;max-width:88vw;box-shadow:0 18px 50px rgba(0,0,0,.45);animation:prpPop .45s cubic-bezier(.2,1.4,.4,1) forwards;cursor:pointer}',
       '@keyframes prpPop{to{transform:translate(-50%,0) scale(1);opacity:1}}.prp-b .t{font-size:32px;font-weight:800;color:#ffd200}.prp-b .n{font-size:21px;font-weight:700;margin-top:4px}.prp-b .s{font-size:13px;opacity:.85;margin-top:8px}',
@@ -78,19 +86,53 @@
   }
   function winsHtml() {
     if (!S.wins || Date.now() - S.winsAt > 60000) { if (!S.winsLoading) { S.winsLoading = 1; P({ act: 'wins' }).then(function (j) { S.winsLoading = 0; if (j && j.ok && j.wins) { S.wins = j.wins; S.winsAt = Date.now(); var w = $q('#prWins'); if (w) w.innerHTML = winsHtml(); } }, function () { S.winsLoading = 0; }); } }
-    var W = S.wins || {}, d = S.d || {}, T = d.today || [], here = T.filter(function (a) { return a.here; }).length, tb = (d.toBook || []).length;
+    var W = S.wins || {}, d = S.d || {}, T = d.today || [], here = T.filter(function (a) { return a.here; }).length, tb = (d.toBook || []).filter(function (x) { return !x.efcJoin; }).length;
     var tile = function (n, l, c) { return '<div class="pr-st' + (c ? ' ' + c : '') + '"><b>' + n + '</b><span>' + l + '</span></div>'; };
     return '<div class="pr-stats">' + tile(T.length ? here + '<small style="font-size:15px;color:var(--ink-3);font-weight:700"> / ' + T.length + '</small>' : '0', 'In today, ticked in', T.length && here < T.length ? 'hot' : '') +
       tile(tb, 'Paid, nothing booked', tb ? 'hot' : '') + tile(W.today != null ? W.today : '–', 'Joined today', 'win') + tile(W.month != null ? W.month : '–', 'Joined this month', 'win') + '</div>' +
       '<p class="pr-wl">' + (W.list && W.list.length ? 'Joined today: ' + W.list.map(function (x) { return '<b>' + esc(x.name) + '</b>' + (x.by || x.at ? ' (' + esc([x.by, x.at].filter(Boolean).join(', ')) + ')' : ''); }).join(' · ') : (S.wins ? 'The first join of the day is up for grabs.' : '&nbsp;')) + '</p>';
+  }
+  /* 19 Dec 2026 (Tate): New belts, from the Toolkit's grading passes (ama_os.grading_new_belts, one row per pass) */
+  var BC = [['black', '#1b1b1b'], ['brown', '#7a4a24'], ['red', '#d32f2f'], ['purple', '#7b3fb5'], ['blue', '#1e63d0'], ['green', '#2e9a4b'], ['orange', '#f07c16'], ['yellow', '#f4c20d'], ['white', '#ffffff'], ['master', '#c9a227']];
+  function beltDot(b) { var l = String(b || '').toLowerCase(), c = '';
+    if (/cho dan|red\/black|poom/.test(l)) return '<i class="pr-bd" style="background:linear-gradient(90deg,#d32f2f 50%,#1b1b1b 50%)"></i>'; for (var i = 0; i < BC.length; i++) if (l.indexOf(BC[i][0]) >= 0) { c = BC[i][1]; break; }
+    return '<i class="pr-bd" style="background:' + (c || 'var(--icon)') + '"></i>'; }
+  var bShort = function (b) { return String(b || '').replace(/\s*belt$/i, ''); };
+  function loadBelts() {
+    var C = window.AMAOS_HUBACT ? window.AMAOS_HUBACT({ kind: 'newbelts', days: S.nbDays || 28 }) : Promise.resolve({ ok: false, error: 'Sign in again.' });
+    C.then(function (j) { S.nb = j || { ok: false }; if (S.tab === 'belts') draw(); else if (S.d && $q('#prTabs')) tabs(); }, function () { S.nb = { ok: false, error: 'Could not reach AMA OS. Please try again.' }; if (S.tab === 'belts') draw(); });
+  }
+  function beltsHtml() {
+    var j = S.nb; if (!j.ok) return '<p class="msg err">' + esc(j.error || 'Could not load the new belts.') + '</p>';
+    var all = j.passes || [], sch = {}; all.forEach(function (x) { sch[x.school || 'Other'] = (sch[x.school || 'Other'] || 0) + 1; });
+    var q = (S.nbQ || '').toLowerCase(), list = all.filter(function (x) { return (!S.nbSch || (x.school || 'Other') === S.nbSch) && (!q || (x.name + ' ' + x.belt + ' ' + x.programme).toLowerCase().indexOf(q) >= 0); });
+    var tile = function (n, l, c) { return '<div class="pr-st' + (c ? ' ' + c : '') + '"><b>' + n + '</b><span>' + l + '</span></div>'; };
+    var h = '<div class="pr-stats">' + tile(j.week, 'New belts this week', 'win') + tile(j.month, 'This month', 'win') + tile(j.total, 'Last ' + j.days + ' days') + tile(Object.keys(sch).length, 'Schools') + '</div>';
+    h += '<div class="pr-nbf"><input type="search" id="prNbQ" placeholder="Find a student or belt" value="' + esc(S.nbQ || '') + '">' +
+      '<select id="prNbD">' + [14, 28, 60, 120].map(function (d) { return '<option value="' + d + '"' + (d === j.days ? ' selected' : '') + '>Last ' + d + ' days</option>'; }).join('') + '</select></div>';
+    h += '<div class="pr-row" style="margin:0 0 12px"><button type="button" class="pb' + (!S.nbSch ? ' on' : '') + '" data-prnbs="">All (' + all.length + ')</button>' +
+      Object.keys(sch).sort().map(function (s) { return '<button type="button" class="pb' + (S.nbSch === s ? ' on' : '') + '" data-prnbs="' + esc(s) + '">' + esc(s) + ' (' + sch[s] + ')</button>'; }).join('') + '</div>';
+    if (!list.length) return h + '<div class="pr-empty">' + (all.length ? 'No new belts match.' : 'No grading passes in the last ' + j.days + ' days.') + '</div>';
+    var groups = [], by = {}; list.forEach(function (x) { var k = x.date + '|' + (x.school || 'Other'); if (!by[k]) { by[k] = { date: x.date, school: x.school || 'Other', rows: [] }; groups.push(by[k]); } by[k].rows.push(x); });
+    S.nbOpen = S.nbOpen || {};
+    h += groups.map(function (g) { var k = g.date + '|' + g.school, open = S.nbOpen[k] || q, rows = open ? g.rows : g.rows.slice(0, 12), tally = {};
+      g.rows.forEach(function (x) { var b = bShort(x.belt); tally[b] = (tally[b] || 0) + 1; });
+      return '<div class="pr-card pr-nbg"><div class="pr-h"><div><div class="pr-n">' + esc(fmt(g.date)) + ' <small>' + esc(g.school) + '</small></div>' +
+        '<div class="pr-nbt">' + Object.keys(tally).map(function (b) { return '<span>' + beltDot(b) + esc(b) + ' ' + tally[b] + '</span>'; }).join('') + '</div></div>' +
+        '<span class="pr-tag g">' + g.rows.length + ' new belt' + (g.rows.length === 1 ? '' : 's') + '</span></div>' +
+        '<ul class="pr-nbl">' + rows.map(function (x) { return '<li><b>' + esc(x.name) + '</b><span class="pr-nbb">' + (x.from ? beltDot(x.from) + esc(bShort(x.from)) + ' <em>→</em> ' : '') + beltDot(x.belt) + '<strong>' + esc(bShort(x.belt)) + '</strong></span>' +
+          (x.programme && x.programme !== 'Taekwondo' ? '<span class="pr-tag">' + esc(x.programme) + '</span>' : '') + '</li>'; }).join('') + '</ul>' +
+        (rows.length < g.rows.length ? '<button type="button" class="pb" data-prnbo="' + esc(k) + '">Show all ' + g.rows.length + '</button>' : '') + '</div>'; }).join('');
+    return h + '<p class="pr-foot">From the Toolkit\'s grading results. Each pass is kept even if the grading entry changes later.</p>';
   }
   function shell() {
     S.el.innerHTML = '<div class="pr2"><div class="pr-top"><div><h2 class="sec">Promotions</h2><p>Who is coming in on an offer, what to hand out, their sessions and joining.</p></div></div>' +
       '<div id="prWins"></div><div class="pr-tabs" id="prTabs" role="tablist"></div><div id="prBody"><p class="note">Loading…</p></div></div>';
   }
   function tabs() {
-    var d = S.d || {}, nT = (d.today || []).length + (d.tomorrow || []).length + (d.toBook || []).length;
+    var d = S.d || {}, nT = (d.today || []).length + (d.tomorrow || []).length + (d.toBook || []).filter(function (x) { return !x.efcJoin; }).length;
     var t = [['today', 'Today & tomorrow', nT], ['people', 'People', S.ppl && S.ppl.people ? S.ppl.people.length : 0], ['promos', 'Promotions', (d.promos || []).length]];
+    t.push(['belts', 'New belts', S.nb && S.nb.ok ? S.nb.week : 0]);
     if (d.head) t.push(['fu', 'Follow-ups', 0]);
     if (d.can) t.push(['add', S.edit && S.edit.id ? 'Edit promotion' : 'Add a promotion', 0]);
     if (d.head) t.push(['log', 'Texts', 0]);
@@ -112,6 +154,7 @@
       else b.innerHTML = peopleHtml();
     }
     else if (S.tab === 'fu') { if (!S.chk) { b.innerHTML = '<p class="note">Loading… (this checks every booking, give it a moment)</p>'; P({ act: 'checks' }).then(function (j) { S.chk = j || {}; if (S.tab === 'fu') draw(); }); } else b.innerHTML = fuHtml(); }
+    else if (S.tab === 'belts') { if (!S.nb) { b.innerHTML = '<p class="note">Loading…</p>'; loadBelts(); } else b.innerHTML = beltsHtml(); }
     else if (S.tab === 'add') b.innerHTML = formHtml();
     else if (S.tab === 'log') { b.innerHTML = '<p class="note">Loading…</p>'; P({ act: 'log' }).then(function (j) { if (S.tab === 'log') b.innerHTML = logHtml(j); }); }
   }
@@ -121,7 +164,7 @@
   var bar = function (label) { var m = /(\d+)\s*of\s*(\d+)/.exec(String(label || '')); if (!m || !+m[2]) return ''; return '<div class="pr-bar" title="' + esc(label) + '"><i style="width:' + Math.min(100, Math.round(100 * m[1] / m[2])) + '%"></i></div>'; };
   function bookBtn(cid, done) { return '<button type="button" class="pb go" data-prbook="' + esc(cid) + '">' + (done ? 'Book next session' : 'Book first session') + '</button>'; }
   function toBookHtml() {
-    var L = S.d.toBook || []; if (!L.length) return '';
+    var L = (S.d.toBook || []).filter(function (x) { return !x.efcJoin; }); if (!L.length) return '';
     return sec('Paid, nothing booked', L.length) + L.map(function (x) {
       return '<div class="pr-card todo"><div class="pr-h"><div><div class="pr-n">' + esc(x.name) + (x.kids && x.kids.length ? ' <small>for ' + esc(x.kids.join(', ')) + '</small>' : '') + '</div>' +
         '<div class="pr-m">' + esc(x.done ? x.label : 'Not started yet') + (x.phone ? ' · ' + tel(x.phone) : '') + '</div></div><span class="pr-tag y">' + esc(x.promo) + '</span></div>' +
@@ -141,8 +184,8 @@
         var tm = String(a.time || '').split(' '), t2 = a.time2 ? 'to ' + a.time2 : (tm[1] || '');
         h += '<div class="pr-card' + (later ? '' : open ? ' todo' : ' done') + '"><div class="pr-day"><div class="pr-time">' + esc(tm[0]) + '<small>' + esc(t2) + '</small></div><div>' +
           '<div class="pr-h"><div><div class="pr-n">' + esc(a.who) + '</div><div class="pr-m">' + esc([a.prog, a.collect].filter(Boolean).join(' · ')) + '</div></div>' +
-          '<div class="pr-tags">' + (a.joined ? '<span class="pr-tag g">Joined · starts ' + esc(a.joined.start ? fmt(a.joined.start) : 'end of offer') + '</span>' : '') + (!later && !open ? '<span class="pr-tag g">All done</span>' : '') + '<span class="pr-tag y">' + esc(a.promo) + '</span></div></div>' +
-          (a.near && !a.joined ? '<div class="pr-say">Talk to them about joining. Membership would start <b>' + esc(a.startText) + '</b>.</div>' : '') +
+          '<div class="pr-tags">' + (a.joined ? '<span class="pr-tag g">Joined · starts ' + esc(a.joined.start ? fmt(a.joined.start) : 'end of offer') + '</span>' : efcTag(a)) + (!later && !open ? '<span class="pr-tag g">All done</span>' : '') + '<span class="pr-tag y">' + esc(a.promo) + '</span></div></div>' +
+          (a.near && !a.joined && !a.efcJoin ? '<div class="pr-say">Talk to them about joining. Membership would start <b>' + esc(a.startText) + '</b>.</div>' : '') +
           (a.notes ? '<div class="pr-m" style="margin-top:6px">Note: ' + esc(a.notes) + '</div>' : '') +
           '<div class="pr-row">' + (later ? due.map(function (i) { return '<span class="pr-tag">Have ready: ' + esc(i.item) + (i.given ? ' (given ' + esc(fmt(i.given)) + ')' : '') + '</span>'; }).join('') :
             '<button type="button" class="pb' + (a.here ? ' on' : ' go') + '" data-prhere="' + esc(a.cid) + '" data-ev="' + esc(a.ev) + '"' + at + ' data-on="' + (a.here ? 1 : 0) + '">' + (a.here ? '✓ Here' : 'Tick in') + '</button>' +
@@ -187,12 +230,13 @@
     L.forEach(function (x) {
       if (x.promo !== last) { h += '<div class="pr-sch">' + esc(x.promo) + '</div>'; last = x.promo; }
       var st = x.joined ? '<span class="pr-tag g">Joined · starts ' + esc(x.joined.start ? fmt(x.joined.start) : 'end of offer') + '</span>' + (x.joined.efc ? '<span class="pr-tag g">EFC checked (' + esc(x.joined.efc) + ')</span>' : '')
-        : x.finished ? '<span class="pr-tag r">Finished, not joined</span>' : x.near ? '<span class="pr-tag y">Nearly finished</span>' : '';
+        : x.efcJoin ? efcTag(x) : x.finished ? '<span class="pr-tag r">Finished, not joined</span>' : x.near ? '<span class="pr-tag y">Nearly finished</span>' : '';
       var m = [x.done ? x.label + ' · ' + x.done + ' attended' + (x.first ? ', first ' + fmt(x.first) : '') : 'Not started yet'];
-      if (!x.joined && x.startText) m.push('membership would start ' + x.startText);
+      if (!x.joined && x.efcJoin) m.push('in EFC: ' + x.efcJoin.kids + (x.efcJoin.school ? ' at ' + x.efcJoin.school : '') + '. Press They joined to record when their membership starts');
+      else if (!x.joined && x.startText) m.push('membership would start ' + x.startText);
       if (fu[x.cid]) m.push('last call ' + fmt(fu[x.cid].d) + ': ' + fu[x.cid].outcome);
-      h += '<div class="pr-card' + (x.joined ? ' done' : x.finished || x.near ? ' todo' : '') + '"><div class="pr-h"><div><div class="pr-n">' + esc(x.name) + '</div><div class="pr-m">' + esc(m.join(' · ')) + '</div></div><div class="pr-tags">' + st + '</div></div>' +
-        (x.done ? bar(x.label) : '') + infoHtml(x) + '<div class="pr-row">' + (x.joined || x.finished ? '' : bookBtn(x.cid, x.done)) +
+      h += '<div class="pr-card' + (x.joined || x.efcJoin ? ' done' : x.finished || x.near ? ' todo' : '') + '"><div class="pr-h"><div><div class="pr-n">' + esc(x.name) + '</div><div class="pr-m">' + esc(m.join(' · ')) + '</div></div><div class="pr-tags">' + st + '</div></div>' +
+        (x.done ? bar(x.label) : '') + infoHtml(x) + '<div class="pr-row">' + (x.joined || x.finished || x.efcJoin ? '' : bookBtn(x.cid, x.done)) +
         (x.joined ? (x.joined.efc ? '' : '<button type="button" class="pb go" data-prefc="' + esc(x.cid) + '">EFC start date is set</button>') : '<button type="button" class="pb" data-prjoin="' + esc(x.cid) + '" data-name="' + esc(x.name) + '" data-start="' + esc(x.startText) + '" data-iso="' + esc(x.start || '') + '">They joined</button>') + '</div></div>';
     });
     return '<p class="note">Sessions count when the front desk ticks them in. Older ones came from past bookings, so check them if a number looks wrong. They can join any time, and their membership starts at the end of the offer.</p>' + h;
@@ -208,7 +252,7 @@
     var last = function (cid) { var f = fu[cid]; return f ? ' Last call ' + fmt(f.d) + ': ' + f.outcome + (f.by ? ' (' + f.by + ')' : '') + '.' : ''; };
     var part = function (t, L, f) { return sec(t, L.length) + (L.map(f).join('') || empty('None.')); };
     h += part('Paid, not booked into a class', c.unbooked || [], function (u) { return fuRow(u, 'Paid ' + u.days + ' days ago, no class booked.' + last(u.cid)); });
-    h += part('Finished, not joined', c.finishedNotJoined || [], function (x) { return fuRow(x, x.label + '. Membership would start ' + x.startText + '.' + last(x.cid)); });
+    h += part('Finished, not joined', (c.finishedNotJoined || []).filter(function (x) { return !x.efcJoin; }), function (x) { return fuRow(x, x.label + '. Membership would start ' + x.startText + '.' + last(x.cid)); });
     h += part('Booked but not ticked in, last 14 days', c.notHere || [], function (a) { return fuRow({ cid: a.cid, name: a.who, promo: a.promo }, fmt(a.day) + ' ' + a.time + ' at ' + a.school + '. Did they come? If so, tick them in on that day. If not, rebook.' + last(a.cid)); });
     h += part('Hand-outs not ticked', c.notGiven || [], function (a) { return '<div class="pr-card todo"><div class="pr-n">' + esc(a.who) + ' <small>' + esc(a.promo) + '</small></div><div class="pr-m">' + esc(fmt(a.day)) + ' at ' + esc(a.school) + ': ' + esc((a.items || []).filter(function (i) { return i.due && !i.given; }).map(function (i) { return i.item; }).join(', ')) + '</div></div>'; });
     return h;
@@ -246,6 +290,8 @@
     P({ act: 'pinfo', cids: [cid] }).then(function (k) { var x = k && k.info && k.info[cid]; if (x && !x.err) { S.info[cid] = x; go2(x); } else if (window.AMAOS_BOOKFOR) window.AMAOS_BOOKFOR({}); });
   }
   function click(e) {
+    var nb = e.target.closest && (e.target.closest('[data-prnbs]') || e.target.closest('[data-prnbo]'));
+    if (nb) { if (nb.hasAttribute('data-prnbs')) S.nbSch = nb.getAttribute('data-prnbs'); else { S.nbOpen = S.nbOpen || {}; S.nbOpen[nb.getAttribute('data-prnbo')] = 1; } draw(); return; }
     var t = e.target, x; if (!t.closest) return;
     if ((x = t.closest('[data-prtab]'))) { S.tab = x.getAttribute('data-prtab'); if (S.tab === 'fu') S.chk = null; if (S.tab === 'people') S.ppl = null; if (S.tab !== 'add') { S.edit = null; S.msg = ''; } draw(); return; }
     if (t.closest('[data-pradd]')) { S.edit = null; S.msg = ''; S.tab = 'add'; draw(); return; }
@@ -302,8 +348,10 @@
     }
   }
   window.AMA_PROMOS = { open: function (el) {
-    css(); if (S.el !== el) { S.el = el; el.addEventListener('click', click); }
-    S.tab = S.tab === 'add' ? 'promos' : S.tab; S.ppl = null; S.chk = null; S.edit = null; S.msg = '';
+    css(); if (S.el !== el) { S.el = el; el.addEventListener('click', click);
+      el.addEventListener('input', function (e) { if (e.target.id !== 'prNbQ') return; S.nbQ = e.target.value; clearTimeout(S.nbT); S.nbT = setTimeout(function () { var p = e.target.selectionStart; draw(); var i = $q('#prNbQ'); if (i) { i.focus(); try { i.setSelectionRange(p, p); } catch (x) {} } }, 200); });
+      el.addEventListener('change', function (e) { if (e.target.id !== 'prNbD') return; S.nbDays = Number(e.target.value) || 28; S.nb = null; draw(); }); }
+    S.tab = S.tab === 'add' ? 'promos' : S.tab; S.ppl = null; S.nb = null; loadBelts(); S.chk = null; S.edit = null; S.msg = '';
     shell(); if (S.d) draw(); load();
   } };
 })();

@@ -6,7 +6,7 @@
 (function () {
   var API = function (b) { return window.AMAOS_API({ act: 'email' }, b); };
   var esc = function (v) { return String(v == null ? '' : v).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
-  var S = { el: null, box: 'inbox', tag: 'families', sel: {}, cur: -1, cache: {}, files: [], syncAt: 0, q: '', items: [], next: '', open: null, th: null, busy: false, compose: null, st: null, counts: null, labels: {}, tpls: null, work: null, ins: null, fam: undefined };
+  var S = { el: null, box: 'inbox', tag: 'inbox', more: (function () { try { return localStorage.getItem('amaEmMore') === '1'; } catch (e) { return false; } })(), sel: {}, cur: -1, cache: {}, files: [], syncAt: 0, q: '', items: [], next: '', open: null, th: null, busy: false, compose: null, st: null, counts: null, labels: {}, tpls: null, work: null, ins: null, fam: undefined };
   var TZ = 'Australia/Sydney';
   var TAGC = { cancel: '#b3261e', hold: '#8a5a00', enquiry: '#1e6b3a', billing: '#5b3fa3', classes: '#1d5f8a', events: '#a0457a', staff: '#555', supplier: '#777', spam: '#999', other: '#777' };
   function when(ms) { var d = new Date(ms), now = new Date(), same = d.toDateString() === now.toDateString();
@@ -36,16 +36,16 @@
   var AVC = ['#1a73e8', '#188038', '#c5221f', '#e37400', '#9334e6', '#00897b', '#d01884', '#5f6368', '#a142f4', '#12858d'];
   function avatar(n) { n = String(n || '?').trim(); var h = 0; for (var i = 0; i < n.length; i++) h = (h * 31 + n.charCodeAt(i)) >>> 0; return '<span class="gm-av" style="background:' + AVC[h % AVC.length] + '">' + esc((n.replace(/[^A-Za-z0-9]/g, '')[0] || '?').toUpperCase()) + '</span>'; }
   var CSS = '<style>' +
-    '.gm{--g-bg:#f6f8fc;--g-pan:#fff;--g-read:#f2f6fc;--g-line:#eceff1;--g-ink:#1f1f1f;--g-ink2:#444746;--g-ink3:#5f6368;--g-sel:#d3e3fd;--g-cmp:#c2e7ff;--g-cmph:#b3dcf6;--g-blue:#0b57d0;--g-bluet:#fff;--g-hov:#e8ebee;--g-chk:#c2dbff;--g-srch:#e9eef6;--g-head:#f2f6fc;--g-chip:#e1e3e1;' +
+    '.gm{--g-bg:transparent;--g-pan:#fff;--g-read:#fff;--g-line:rgba(20,30,25,.09);--g-ink:#1f1f1f;--g-ink2:#444746;--g-ink3:#5f6368;--g-sel:#e2efe6;--g-cmp:#1b6b3a;--g-cmph:#155a30;--g-blue:#1b6b3a;--g-bluet:#fff;--g-hov:#f1f3f2;--g-chk:#e2efe6;--g-srch:#fff;--g-head:#f7f8f8;--g-chip:#eef0ef;' +
       'display:grid;grid-template-columns:248px minmax(0,1fr);gap:0 8px;background:var(--g-bg);color:var(--g-ink);border-radius:16px;padding:8px 12px 12px 0;min-height:calc(100vh - 120px);font-size:14px}' +
-    'html[data-theme=dark] .gm{--g-bg:#111213;--g-pan:#1e1f20;--g-read:#191a1b;--g-line:#2d2f31;--g-ink:#e3e3e3;--g-ink2:#c4c7c5;--g-ink3:#9aa0a6;--g-sel:#004a77;--g-cmp:#004a77;--g-cmph:#0b5a8c;--g-blue:#a8c7fa;--g-bluet:#062e6f;--g-hov:#2b2c2e;--g-chk:#0a3a6b;--g-srch:#28292a;--g-head:#28292a;--g-chip:#3c3d3e}' +
+    'html[data-theme=dark] .gm{--g-bg:transparent;--g-pan:#1e1f20;--g-read:#1e1f20;--g-line:rgba(255,255,255,.08);--g-ink:#e3e3e3;--g-ink2:#c4c7c5;--g-ink3:#9aa0a6;--g-sel:#203a2a;--g-cmp:#8fd1a5;--g-cmph:#a6dcb7;--g-blue:#8fd1a5;--g-bluet:#0b2715;--g-hov:#252728;--g-chk:#203a2a;--g-srch:#1e1f20;--g-head:#232425;--g-chip:#2c2e2f}' +
     '.gm.solo{display:block;padding:16px}.gm button{font:inherit;color:inherit}.gm svg{flex:none;display:block}' +
     '.gm-nav{display:flex;flex-direction:column;padding:0 0 12px;min-width:0;position:sticky;top:8px;align-self:start;max-height:calc(100vh - 24px);overflow:auto}' +
     '.gm-cmpb{display:inline-flex;align-items:center;gap:12px;align-self:flex-start;margin:0 0 14px 8px;background:var(--g-cmp);color:var(--g-ink)!important;border:0;border-radius:16px;height:56px;padding:0 24px 0 18px;font-weight:600!important;cursor:pointer;transition:box-shadow .15s}' +
     '.gm-cmpb:hover{box-shadow:0 1px 3px rgba(0,0,0,.3),0 4px 8px 3px rgba(0,0,0,.15)}' +
     '.gm-nv{display:flex;align-items:center;gap:16px;height:32px;padding:0 12px 0 26px;margin:0;border:0;background:none;border-radius:0 16px 16px 0;cursor:pointer;text-align:left;color:var(--g-ink2)!important;white-space:nowrap}' +
     '.gm-nv span{flex:1;overflow:hidden;text-overflow:ellipsis}.gm-nv em{font-style:normal;font-size:12.5px;letter-spacing:.2px}.gm-nv.b span,.gm-nv.b em{font-weight:700}.gm-nv:hover{background:var(--g-hov)}' +
-    '.gm-nv.on{background:var(--g-sel);color:var(--g-ink)!important;font-weight:700}.gm-nv.on em{font-weight:700}.gm-nh{font-size:16px;font-weight:500;color:var(--g-ink);padding:16px 12px 6px 26px}' +
+    '.gm-mo{display:contents}.gm-more{color:var(--g-ink3)!important}.gm-nv.on{background:var(--g-sel);color:var(--g-ink)!important;font-weight:700}.gm-nv.on em{font-weight:700}.gm-nh{font-size:16px;font-weight:500;color:var(--g-ink);padding:16px 12px 6px 26px}' +
     '.gm-main{min-width:0;display:flex;flex-direction:column}' +
     '.gm-top{display:flex;align-items:center;gap:12px;margin:0 0 8px}.gm-srch{flex:1;max-width:720px;display:flex;align-items:center;gap:10px;background:var(--g-srch);border-radius:24px;height:48px;padding:0 6px 0 16px;color:var(--g-ink2);transition:background .15s,box-shadow .15s}' +
     '.gm-srch:focus-within{background:var(--g-pan);box-shadow:0 1px 1px rgba(65,69,73,.3),0 1px 3px 1px rgba(65,69,73,.15)}.gm-srch input{flex:1;min-width:0;border:0;background:none;outline:0;font:inherit;font-size:16px;color:var(--g-ink)}' +
@@ -123,29 +123,36 @@
     '.sx-note{background:var(--g-read);border-radius:8px;padding:8px 10px;margin:0 0 6px;font-size:13.5px}.sx-note small{display:block;color:var(--g-ink3);font-size:12px;margin-top:2px}.em-side textarea{min-height:44px!important;border-radius:8px!important;margin-top:4px!important}' +
     '.sx-lk{display:flex;align-items:center;gap:6px;padding:6px 4px;border-radius:6px;cursor:pointer;font-size:13px;color:var(--g-ink2)}.sx-lk:hover{background:var(--g-hov)}.sx-lk svg{width:14px;height:14px;flex:none;transition:transform .15s}.sx-lk.on svg{transform:rotate(90deg)}' +
     '.sx-det{background:var(--g-read);border-radius:8px;padding:8px 10px;margin:2px 0 6px 20px;font-size:12.5px}.sx-det span{color:var(--g-ink3)}.sx-go{margin-top:6px;height:28px}' +
+    '/* 20 Dec 2026 tidy (Tate: looks ugly): AMA green, quiet chips, tighter rhythm */'+'.gm{padding:4px 0 12px;gap:0 16px;min-height:0}.gm-cmpb{height:40px;border-radius:10px;padding:0 16px 0 12px;gap:8px;margin:0 8px 12px;background:var(--g-cmp);color:var(--g-bluet)!important;font-weight:500!important;transition:background-color .15s}.gm-cmpb:hover{box-shadow:none;background:var(--g-cmph)}.gm-cmpb svg{width:18px;height:18px}.gm-nv{height:32px;margin:0 8px 2px;padding:0 10px;gap:12px;border-radius:8px;transition:background-color .12s}.gm-nv svg{width:18px;height:18px;color:var(--g-ink3)}.gm-nv.on svg{color:var(--g-blue)}.gm-nv.b span,.gm-nv.b em{font-weight:600}.gm-nv.on{font-weight:600}.gm-nv em{color:var(--g-ink3);font-variant-numeric:tabular-nums;font-size:12px}.gm-nv.on em{color:var(--g-ink2)}.gm-nh{font-size:12px;font-weight:500;color:var(--g-ink3);padding:20px 18px 4px}.gm-dot{width:18px;height:18px;display:flex;align-items:center;justify-content:center;flex:none}.gm-dot::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}.gm-top{margin:0 0 12px}.gm-srch{height:40px;border-radius:10px;border:1px solid var(--g-line);padding:0 4px 0 12px}.gm-srch input{font-size:14px}.gm-srch:focus-within{box-shadow:0 0 0 3px var(--g-sel);border-color:var(--g-blue)}.gm-acct{font-size:12px}.gm-pan{flex:0 0 auto;border:1px solid var(--g-line);border-radius:12px}.gm-bar{height:44px;background:var(--g-pan)}.gm-r{height:44px;background:var(--g-pan)}.gm-r:hover{box-shadow:none;background:var(--g-hov)}html[data-theme=dark] .gm-r:hover{box-shadow:none}.gm-r.u .f,.gm-r.u .s b,.gm-r.u .d{font-weight:600}.gm-r.sel{background:var(--g-chk)}.gm-r .d{color:var(--g-ink3);font-variant-numeric:tabular-nums}.em-tag{background:none;color:var(--g-ink2);border:1px solid var(--g-line);border-radius:6px;padding:0 6px 0 5px;line-height:18px;display:inline-flex;align-items:center;gap:5px;vertical-align:0}.em-tag::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--c);flex:none}.gm-lb{background:none;color:var(--g-ink3);font-weight:400;padding:0;margin-right:8px}.gm-lb.need{background:none;color:#9a5b00;font-weight:500}.gm-lb.rp{background:none;color:#b3261e}.gm-lb.dn{background:none;color:#1b6b3a}html[data-theme=dark] .gm-lb.need{background:none;color:#f0c46b}html[data-theme=dark] .gm-lb.rp{background:none;color:#f2a49e}html[data-theme=dark] .gm-lb.dn{background:none;color:#8fd1a5}.gm-lb.draft{background:#b3261e;color:#fff;padding:0 6px;border-radius:6px}.gm-keys{padding:12px 16px;border-top:1px solid var(--g-line)}.gm-r.cur::before{background:var(--g-blue)}' +
     '@media(max-width:1100px){.em-grid{grid-template-columns:1fr}.em-side{padding:0 16px}}' +
-    '@media(max-width:860px){.gm{grid-template-columns:1fr;padding:8px;align-content:start}.gm-keys:last-child{display:none}.gm-nav{align-items:center}.gm-nav{position:static;flex-direction:row;overflow-x:auto;max-height:none;gap:4px;padding:0 0 8px}.gm-cmpb{height:40px;margin:0;padding:0 16px 0 12px;flex:none}.gm-nv{border-radius:16px;padding:0 12px;flex:none;gap:8px}.gm-nh,.gm-acct{display:none}' +
-      '.gm-r{grid-template-columns:30px 26px minmax(0,1fr) 56px;grid-template-rows:auto auto;height:auto;padding:8px 10px}.gm-r .f{grid-column:3}.gm-r .d{grid-column:4;grid-row:1}.gm-r .s{grid-column:3/5;grid-row:2}.gm-r .gm-ck,.gm-r .gm-st{grid-row:1/3}.gm-r:hover .hv{display:none}.gm-r:hover .d{visibility:visible}' +
+    '@media(max-width:860px){.gm{grid-template-columns:1fr;padding:8px;align-content:start}.gm-keys:last-child{display:none}.gm-nav{align-items:center}.gm-nav{position:static;flex-direction:row;overflow-x:auto;max-height:none;gap:4px;padding:0 0 8px}.gm-cmpb{height:34px;margin:0;padding:0 12px 0 10px;flex:none}.gm-nv{border-radius:8px;padding:0 10px;margin:0;flex:none;gap:6px;border:1px solid var(--g-line)}.gm-nv.on{border-color:transparent}.gm-nh,.gm-acct{display:none}' +
+      '.gm-r{grid-template-columns:28px 24px minmax(0,1fr) auto;grid-template-rows:auto auto;height:auto;padding:8px 10px}.gm-r .f{grid-column:3}.gm-r .d{grid-column:4;grid-row:1}.gm-r .s{grid-column:3/5;grid-row:2}.gm-r .gm-ck,.gm-r .gm-st{grid-row:1/3}.gm-r:hover .hv{display:none}.gm-r:hover .d{visibility:visible}' +
       '.gm-subj{padding:16px}.gm-m{padding:12px}.gm-rbtns{padding:12px 16px 0}.em-cmp.inl{margin:8px 12px 0}.em-cmp.pop{right:8px}}' +
     '</style>';
   function nav() {
     var C = S.counts || { tags: {} };
     var it = function (attr, val, ic, label, n, title, bold) { var on = attr === 'tag' ? S.tag === val : (!S.tag && S.box === val);
       return '<button type="button" class="gm-nv' + (on ? ' on' : '') + (n && bold ? ' b' : '') + '" data-' + attr + '="' + val + '"' + (title ? ' title="' + esc(title) + '"' : '') + '>' + ic + '<span>' + label + '</span>' + (n ? '<em>' + n + '</em>' : '') + '</button>'; };
+    // 20 Dec 2026 (Tate: "redo the email tab. 2 things: team inbox, my inbox"): two inboxes up top; every other folder is under More
+    var main = ['inbox', 'mine', 'sent', 'drafts'].concat(Object.keys(S.labels)), cur = S.q ? '' : (S.tag || S.box), inMore = cur && main.indexOf(cur) < 0, open = S.more || inMore;
     return '<aside class="gm-nav"><button type="button" class="gm-cmpb" id="emNew">' + IC.pen + '<span>Compose</span></button>' +
-      it('tag', 'families', IC.inbox, 'Families', C.famUnread || '', 'Families and real people only (no automatic emails or newsletters). The number is how many are unread.', true) +
-      it('tag', 'inbox', IC.tray, 'Whole inbox', C.unread > 0 ? C.unread : '', 'Everything in the inbox. The number is how many are unread.', true) +
-      it('box', 'starred', IC.star, 'Starred') +
-      it('tag', 'waiting', IC.clock, 'Waiting for a reply', C.waiting || '', 'The last message is theirs', true) +
+      it('tag', 'inbox', IC.inbox, 'Team inbox', C.unread > 0 ? C.unread : '', 'Everything sent to info@. The number is how many are unread.', true) +
       it('tag', 'mine', IC.user, 'My inbox', C.mine || '', 'Emails given to you (or you took) that are still open', true) +
-      it('tag', 'team', IC.inbox, 'Team inbox', C.team || '', 'Emails from families not given to anyone yet. The number is how many are unread.', true) +
       it('box', 'sent', IC.send, 'Sent') +
       it('tag', 'drafts', IC.file, 'Drafts', C.drafts || '', '', true) +
+      (Object.keys(S.labels).some(function (k) { return (C.tags || {})[k]; }) ? '<div class="gm-nh">Labels</div>' + Object.keys(S.labels).filter(function (k) { return (C.tags || {})[k]; }).map(function (k) {
+        return it('tag', k, '<i class="gm-dot" style="--c:' + (TAGC[k] || '#777') + '"></i>', esc(S.labels[k]), C.tags[k]); }).join('') : '') +
+      '<button type="button" class="gm-nv gm-more" id="emMoreNav" aria-expanded="' + open + '">' + (open ? IC.left.replace('M15 5l-7 7 7 7', 'M5 15l7-7 7 7') : IC.right.replace('M9 5l7 7-7 7', 'M5 9l7 7 7-7')) + '<span>More</span></button>' +
+      (!open ? '' : '<div class="gm-mo">' +
+      it('tag', 'families', IC.tray, 'Families only', C.famUnread || '', 'Families and real people only (no automatic emails or newsletters). The number is how many are unread.', true) +
+      it('tag', 'team', IC.tray, 'Not given to anyone', C.team || '', 'Emails from families not given to anyone yet', true) +
+      it('tag', 'waiting', IC.clock, 'Waiting for a reply', C.waiting || '', 'The last message is theirs', true) +
+      it('box', 'starred', IC.star, 'Starred') +
       it('box', 'unread', IC.mail, 'Unread', C.unread > 0 ? C.unread : '', '', true) +
       it('box', 'all', IC.stack, 'All mail') +
-      (Object.keys(S.labels).some(function (k) { return (C.tags || {})[k]; }) ? '<div class="gm-nh">Labels</div>' + Object.keys(S.labels).filter(function (k) { return (C.tags || {})[k]; }).map(function (k) {
-        return it('tag', k, '<i style="color:' + (TAGC[k] || '#777') + ';display:contents">' + IC.lab + '</i>', esc(S.labels[k]), C.tags[k]); }).join('') : '') +
-      '<div class="gm-nh">More</div><button type="button" class="gm-nv" id="emTpls">' + IC.doc + '<span>Templates and automatic emails</span></button></aside>';
+      (efcOn() ? '<div class="gm-nh">EFC and GHL</div>' + it('tag', 'efc', '<i class="gm-dot" style="--c:' + EFCC + '"></i>', 'EFC and GHL', E.unread || '', 'Each school\u2019s EFC Messages and GHL\u2019s emails. They also show in Team inbox with an EFC or GHL tag. The number is how many are unread.', true) : '') +
+      '<button type="button" class="gm-nv" id="emTpls">' + IC.doc + '<span>Templates and automatic emails</span></button></div>') +
+      '</aside>';
   }
   function shell(inner) { var c = !!(S.st && S.st.connected);
     S.el.innerHTML = CSS + '<div class="gm' + (c ? '' : ' solo') + '">' + (c ? nav() : '') + '<div class="gm-main">' +
@@ -153,12 +160,13 @@
         : '<h2 class="sec">Email <span class="tsum" style="font-weight:400">info@australianmartialarts.com.au</span></h2>') +
       '<div class="gm-pan">' + inner + '</div></div></div>';
     if (c) wireNav(); }
-  function leave() { S.open = null; S.th = null; if (S.compose && S.compose.threadId) S.compose = null; S.sel = {}; S.cur = -1; }
+  function leave() { E.open = null; S.open = null; S.th = null; if (S.compose && S.compose.threadId) S.compose = null; S.sel = {}; S.cur = -1; }
   function wireNav() {
+    var mo = S.el.querySelector('#emMoreNav'); if (mo) mo.onclick = function () { S.more = mo.getAttribute('aria-expanded') !== 'true'; try { localStorage.setItem('amaEmMore', S.more ? '1' : '0'); } catch (e) {} if (!S.more && (S.tag ? ['inbox', 'mine', 'drafts'].concat(Object.keys(S.labels)).indexOf(S.tag) < 0 : ['sent'].indexOf(S.box) < 0)) { leave(); S.tag = 'inbox'; S.q = ''; list(); return; } var nv = S.el.querySelector('.gm-nav'); if (nv) { nv.outerHTML = nav(); wireNav(); } };
     Array.prototype.forEach.call(S.el.querySelectorAll('.gm-nav [data-box]'), function (b) { b.onclick = function () { leave(); S.box = b.dataset.box; S.tag = ''; S.q = ''; list(); }; });
     Array.prototype.forEach.call(S.el.querySelectorAll('.gm-nav [data-tag]'), function (b) { b.onclick = function () { leave(); S.tag = b.dataset.tag; S.q = ''; list(); }; });
-    var q = S.el.querySelector('#emQ'); if (q) q.onkeydown = function (e) { if (e.key === 'Enter') { leave(); S.q = q.value.trim(); S.tag = ''; if (!S.q) S.tag = 'families'; list(); } };
-    var qx = S.el.querySelector('#emQx'); if (qx) qx.onclick = function (e) { e.preventDefault(); leave(); S.q = ''; S.tag = 'families'; list(); };
+    var q = S.el.querySelector('#emQ'); if (q) q.onkeydown = function (e) { if (e.key === 'Enter') { leave(); S.q = q.value.trim(); S.tag = ''; if (!S.q) S.tag = 'inbox'; list(); } };
+    var qx = S.el.querySelector('#emQx'); if (qx) qx.onclick = function (e) { e.preventDefault(); leave(); S.q = ''; S.tag = 'inbox'; list(); };
     var tp = S.el.querySelector('#emTpls'); if (tp) tp.onclick = function () { if (typeof window.AMAOS_GO === 'function') window.AMAOS_GO('emtpl'); else location.hash = '#/emtpl'; };
     var nw = S.el.querySelector('#emNew'); if (nw) nw.onclick = function () { if (S.compose && !S.compose.threadId) { S.compose.min = false; } else S.compose = { to: '', subject: '', body: sig() }; if (S.open && S.th) drawThread(); else drawList(); var t = S.el.querySelector('#emTo'); if (t) t.focus(); };
   }
@@ -186,6 +194,8 @@
   function lcGet(k) { if (LC[k]) return LC[k]; try { var v = JSON.parse(sessionStorage.getItem(lcKey(k)) || 'null'); if (v) LC[k] = v; return v; } catch (e) { return null; } }
   function lcPut(k, v) { LC[k] = v; try { sessionStorage.setItem(lcKey(k), JSON.stringify(v)); } catch (e) {} }
   function list(more, quiet) {
+    if (S.tag === 'efc') { if (more) return; S.items = []; S.next = ''; S.busy = false; drawList(); counts(); efcLoad(true); return; }
+    efcLoad();
     var ck = (S.tag || '') + '|' + S.box + '|' + (S.q || ''), cached = !more && !quiet ? lcGet(ck) : null;
     if (!more || quiet) { S.items = cached ? cached.items.slice() : []; S.next = cached ? cached.next : ''; }
     S.busy = !cached; if (!quiet) drawList(); counts();
@@ -209,6 +219,8 @@
   function pv() { return true; } // 15 Dec 2026 (Mark): unread and reply-needed counts, preview on Mark's and Tate's logins first
   var NOWAIT = { spam: 1, supplier: 1, system: 1 };
   function drawList() {
+    E.open = null; if (/^efc:/.test(S.open || '')) S.open = null;
+    var R = rows();
     var C = S.counts || { tags: {}, waiting: 0, mine: 0 }, nsel = Object.keys(S.sel).length, all = S.items.length && nsel >= S.items.length;
     var h = '<div class="gm-bar"><label class="gm-ib" title="Select all"><input type="checkbox" id="emAll"' + (all ? ' checked' : '') + '></label>' +
       (nsel ? [['done', 'Done (sorted)', IC.check], ['archive', 'Archive', IC.arch], ['read', 'Mark as read', IC.open], ['unread', 'Mark as unread', IC.mail]].map(function (b) { return '<button type="button" class="gm-ib" data-bulk="' + b[0] + '" title="' + b[1] + '">' + b[2] + '</button>'; }).join('') +
@@ -219,7 +231,10 @@
     if (S.tagError && !S.tag) h += '<div class="gm-note err">The AI couldn\'t sort these emails just now (' + esc(S.tagError) + '). Labels will appear on the next try.</div>';
     if (S.tag === 'waiting') h += '<div class="gm-note">Emails in the inbox where the last message is theirs' + (pv() ? ', read or not' : '') + ', oldest first' + (C.oldestHours ? ' (the oldest has waited ' + C.oldestHours + ' working hours)' : '') + '. Press Done when it\'s sorted.</div>';
     if (S.q) h += '<div class="gm-note">Results for <b>' + esc(S.q) + '</b></div>';
-    h += '<div class="gm-list">' + (S.items.length ? S.items.map(function (x, i) { var m = x.meta || {}, nm = S.box === 'sent' && !S.tag ? 'To: ' + who(x.to) : (m.fam || who(x.from)), open = m.status !== 'done' && (S.box !== 'sent' || S.tag);
+    if (S.tag === 'efc') h += '<div class="gm-note">Messages in EFC for each school. Replies go from that school\u2019s EFC email (or its text number) and show in EFC. Reading here doesn\u2019t mark them read in EFC.<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">' +
+      [''].concat(EFCS).map(function (k) { return '<button type="button" class="gm-lb" data-efs="' + k + '" style="cursor:pointer;border:0;' + (E.school === k ? 'background:' + EFCC + ';color:#fff' : '') + '">' + (k || 'All schools') + '</button>'; }).join('') + '</div></div>';
+    if (efcOn() && E.errs.length && (S.tag === 'efc' || R.length !== S.items.length)) h += '<div class="gm-note err">EFC: ' + E.errs.map(function (e) { return esc(e.school) + ': ' + esc(e.error); }).join(' \u00b7 ') + '</div>';
+    h += '<div class="gm-list">' + (R.length ? R.map(function (x) { if (x.efc) return efcRowHtml(x); var i = S.items.indexOf(x); var m = x.meta || {}, nm = S.box === 'sent' && !S.tag ? 'To: ' + who(x.to) : (m.fam || who(x.from)), open = m.status !== 'done' && (S.box !== 'sent' || S.tag);
       var lbl = (m.replying ? '<span class="gm-lb rp">' + esc(first(m.replying)) + ' is replying</span>' : '') + pill(m.tag) + (m.handler ? '<span class="gm-lb" title="Handling it">' + esc(first(m.handler)) + '</span>' : '') +
         (m.status === 'done' ? '<span class="gm-lb dn">Done</span>' : '') + (pv() && m.waiting && open && !NOWAIT[m.tag] ? '<span class="gm-lb need" title="The last message is theirs: still needs our reply">Reply needed</span>' : '') + (m.draft ? '<span class="gm-lb draft" title="A reply was started but not sent">' + IC.file + (m.draft === 'you' ? 'Your draft' : esc(first(m.draft)) + '\u2019s draft') + ', not sent</span>' : '') + (m.answered && open ? '<span class="gm-lb dn" title="We answered this family outside this email conversation">Answered by ' + esc(m.answered === 'GHL email' ? 'email in GHL' : m.answered === 'email' ? 'another email' : m.answered) + '</span>' : '') + (m.label ? '<span class="gm-lb">' + esc(m.label) + '</span>' : '');
       return '<div class="gm-r' + (x.unread ? ' u' : '') + (S.sel[x.id] ? ' sel' : '') + (i === S.cur ? ' cur' : '') + '" data-th="' + esc(x.id) + '" data-i="' + i + '">' +
@@ -230,7 +245,7 @@
         '<div class="d">' + when(x.at) + '</div>' +
         '<div class="hv"><button type="button" class="gm-ib" data-hv="archive" title="Archive">' + IC.arch + '</button><button type="button" class="gm-ib" data-hv="done" title="Done (sorted)">' + IC.check + '</button>' +
         '<button type="button" class="gm-ib" data-hv="' + (x.unread ? 'read' : 'unread') + '" title="' + (x.unread ? 'Mark as read' : 'Mark as unread') + '">' + (x.unread ? IC.open : IC.mail) + '</button></div></div>'; }).join('')
-      : '<div class="gm-empty">' + (S.busy ? 'Loading…' : S.tag === 'waiting' ? 'Nothing waiting. Every family has a reply.' : S.q ? 'No messages matched your search.' : 'Nothing here.') + '</div>') + '</div>' +
+      : '<div class="gm-empty">' + (S.busy || (S.tag === 'efc' && E.busy) ? 'Loading…' : S.tag === 'waiting' ? 'Nothing waiting. Every family has a reply.' : S.q ? 'No messages matched your search.' : 'Nothing here.') + '</div>') + '</div>' +
       (S.next ? '<div class="gm-keys" style="text-align:center"><button type="button" class="gm-pill" id="emMore2">' + (S.busy ? 'Loading…' : 'Show older') + '</button></div>' : '') +
       '<div class="gm-keys">Keys: <kbd>J</kbd>/<kbd>K</kbd> next/previous · <kbd>Enter</kbd> open · <kbd>R</kbd> reply · <kbd>E</kbd> archive · <kbd>D</kbd> done · <kbd>X</kbd> select · <kbd>U</kbd> back to the list · <kbd>/</kbd> search</div>';
     if (S.compose) h += composeBox();
@@ -244,6 +259,8 @@
     var al = S.el.querySelector('#emAll'); if (al) al.onchange = function () { if (al.checked) S.items.forEach(function (x) { S.sel[x.id] = 1; }); else S.sel = {}; drawList(); };
     Array.prototype.forEach.call(S.el.querySelectorAll('[data-th]'), function (r) { r.onclick = function (e) { if (e.target.closest('[data-star]') || e.target.closest('.gm-ck') || e.target.closest('[data-hv]')) return; var dr = /^draft:(\d+)$/.exec(r.dataset.th); if (dr) openDraft(+dr[1]); else openThread(r.dataset.th); };
       var t = 0; r.onmouseenter = function () { t = setTimeout(function () { prefetch(r.dataset.th); }, 150); }; r.onmouseleave = function () { clearTimeout(t); }; });
+    Array.prototype.forEach.call(S.el.querySelectorAll('[data-efc]'), function (r) { r.onclick = function () { efcOpen(r.dataset.efc); }; });
+    Array.prototype.forEach.call(S.el.querySelectorAll('[data-efs]'), function (b) { b.onclick = function () { E.school = b.dataset.efs; try { localStorage.setItem('amaosEfcmSch', E.school); } catch (e) {} E.items = []; drawList(); efcLoad(true); }; });
     Array.prototype.forEach.call(S.el.querySelectorAll('[data-sel]'), function (c) { c.onchange = function () { if (c.checked) S.sel[c.dataset.sel] = 1; else delete S.sel[c.dataset.sel]; drawList(); }; });
     Array.prototype.forEach.call(S.el.querySelectorAll('[data-bulk]'), function (b) { b.onclick = function () { bulk(b.dataset.bulk, Object.keys(S.sel)); }; });
     Array.prototype.forEach.call(S.el.querySelectorAll('[data-hv]'), function (b) { b.onclick = function (e) { e.stopPropagation(); var id = b.closest('[data-th]').dataset.th; if (/^draft:/.test(id)) return; bulk(b.dataset.hv, [id]); }; });
@@ -614,11 +631,114 @@
         if (r && r.ok) { var t = c.threadId; S.compose = null; S.files = []; presence(false); if (t) openThread(t); else { S.box = 'sent'; S.tag = ''; list(); } } else { b.disabled = false; m.innerHTML = '<span style="color:#b3261e">' + esc((r && r.error) || 'Not sent.') + '</span>'; } }, function () { bar.remove(); b.disabled = false; m.innerHTML = '<span style="color:#b3261e">Not sent: no connection. Try again.</span>'; }); } };
   }
 
+  /* 19 Dec 2026 (Tate: "make it look exactly the same as Gmail, integrate it, with a tag"): each school's EFC Messages in this screen, drawn as
+     Gmail rows and conversations with an EFC tag and the school. They sit in Families and Whole inbox by time, and under their own EFC label.
+     Replies go from the school's EFC email (or its text number) through act efcmail (_shared/efcmail.ts), with the same 10 seconds to undo.
+     Reading here doesn't mark anything read in EFC. Mark's and Tate's logins first (preview). */
+  var EAPI = function (b) { return window.AMAOS_API({ act: 'efcmail' }, b); };
+  var EFCC = '#0b6e4f', GHLC = '#c25e00', EFCS = ['Marrickville', 'Concord', 'Sydenham', 'Auburn', 'Sylvania', 'GHL'], CHL = { email: 'Email', sms: 'Text', phoneCall: 'Call', faceToFace: 'Meeting', print: 'Letter' };
+  var E = { items: [], sch: '', at: 0, sumAt: 0, busy: false, unread: 0, errs: [], school: (function () { try { return localStorage.getItem('amaosEfcmSch') || ''; } catch (e) { return ''; } })(), open: null, th: null, draft: null, msg: '', exp: {} };
+  function efcOn() { return /^(mark|tate)\b/i.test(String((S.st && S.st.staff) || '')); }
+  // 20 Dec 2026 (Tate: "include ghl emails"): GHL's email conversations come in as one more mailbox, school "GHL"
+  function isG(x) { return x && x.school === 'GHL'; }
+  function srcTag(x) { return isG(x) ? '<span class="em-tag" style="--c:' + GHLC + '">GHL</span>' : '<span class="em-tag" style="--c:' + EFCC + '">EFC</span><span class="gm-lb">' + esc(x.school || '') + '</span>'; }
+  function srcName(x) { return isG(x) ? 'GHL' : x.school + '\u2019s EFC'; }
+  function efcRow(c) { return { efc: true, id: 'efc:' + c.school + '|' + c.id, school: c.school, cid: c.id, channel: c.channel, name: c.name, address: c.address, memberId: c.memberId, subject: c.subject, snippet: c.preview, at: Date.parse(c.at) || 0, unread: c.unread > 0, n: c.n }; }
+  function rows() {
+    if (S.tag === 'efc') return E.items;
+    if (!efcOn() || S.q || (S.tag !== 'families' && S.tag !== 'inbox') || !E.items.length || E.sch) return S.items;
+    var g = S.items, oldest = S.next && g.length ? g.reduce(function (a, x) { return Math.min(a, x.at || a); }, Infinity) : 0;
+    // 20 Dec 2026 (Tate): the same email often lands in GHL and in info@ Gmail: hide the EFC/GHL copy when Gmail has it
+    var sj = function (t) { return String(t || '').toLowerCase().replace(/^((re|fw|fwd)\s*:\s*)+/g, '').replace(/\s+/g, ' ').trim(); }, seen = {};
+    g.forEach(function (x) { var a = (String(x.from || '').match(/<([^>]+)>/) || [, x.from])[1]; a = String(a || '').trim().toLowerCase(); if (a) (seen[a] = seen[a] || []).push({ s: sj(x.subject), at: x.at || 0 }); });
+    var dup = function (x) { var l = seen[String(x.address || '').trim().toLowerCase()]; if (!l || x.channel === 'sms') return false; var s = sj(x.subject);
+      return l.some(function (m) { return (s && m.s && (m.s === s || m.s.indexOf(s) === 0 || s.indexOf(m.s) === 0)) || Math.abs((m.at || 0) - (x.at || 0)) < 36e5; }); };
+    return g.concat(E.items.filter(function (x) { return x.at >= oldest && !dup(x); })).sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
+  }
+  function efcLoad(force) {
+    if (!efcOn()) return;
+    if (force || Date.now() - E.sumAt > 60000) { E.sumAt = Date.now(); EAPI({ op: 'summary' }).then(function (r) { if (!r || !r.ok) return; E.unread = 0; (r.schools || []).forEach(function (x) { E.unread += x.unread || 0; }); if (!S.open && S.el && S.st && S.st.connected) drawList(); }).catch(function () {}); }
+    var sch = S.tag === 'efc' ? E.school : ''; if (E.busy || (!force && sch === E.sch && Date.now() - E.at < 60000)) return; E.busy = true;
+    EAPI({ op: 'list', school: sch }).then(function (r) { E.busy = false; E.at = Date.now();
+      if (!r || !r.ok) E.errs = [{ school: 'EFC', error: (r && r.error) || 'Couldn\u2019t load.' }]; else { E.items = (r.items || []).map(efcRow); E.errs = r.errors || []; E.sch = sch; }
+      if (!S.open && S.el) drawList(); }, function () { E.busy = false; E.errs = [{ school: 'AMA OS', error: 'Couldn\u2019t reach AMA OS.' }]; if (!S.open && S.el) drawList(); });
+  }
+  function efcRowHtml(x) {
+    return '<div class="gm-r' + (x.unread ? ' u' : '') + '" data-efc="' + esc(x.id) + '"><span class="gm-ck"></span><span class="gm-st"></span>' +
+      '<div class="f">' + esc(x.name || x.address || 'Unknown') + (x.n > 1 ? '<span class="n">' + x.n + '</span>' : '') + '</div>' +
+      '<div class="s">' + srcTag(x) + (x.channel !== 'email' ? '<span class="gm-lb">' + esc(CHL[x.channel] || x.channel) + '</span>' : '') +
+      (isG(x) && !x.subject ? '<span class="sn">' : '<b>' + esc(x.subject || (x.channel === 'sms' ? 'Text messages' : '(no subject)')) + '</b><span class="sn"> - ') + esc(x.snippet) + '</span></div><div class="d">' + when(x.at) + '</div></div>';
+  }
+  function efcItem(id) { return E.items.filter(function (x) { return x.id === id; })[0] || null; }
+  function efcOpen(id) { var x = efcItem(id); if (!x) return; E.open = id; S.open = id; E.th = null; E.draft = null; E.msg = ''; E.exp = {}; drawEfc();
+    EAPI({ op: 'thread', school: x.school, id: x.cid }).then(function (r) { if (E.open !== id) return; E.th = r || { ok: false }; x.unread = false; drawEfc(); },
+      function () { if (E.open === id) { E.th = { ok: false, error: 'Couldn\u2019t reach AMA OS.' }; drawEfc(); } }); }
+  function efcBack() { E.open = null; S.open = null; E.th = null; E.draft = null; drawList(); }
+  function efcOut(m) { return m.dir !== 'inbound' && m.dir !== 'received' && m.status !== 'received'; }
+  function efcReply() { var x = efcItem(E.open), ms = (E.th && E.th.messages) || [], last = ms.filter(function (m) { return m.subject; }).slice(-1)[0];
+    E.draft = { subject: last && last.subject ? (/^re:/i.test(last.subject) ? last.subject : 'Re: ' + last.subject) : (x && x.subject ? 'Re: ' + x.subject : ''), body: '' }; E.msg = ''; drawEfc();
+    var c = S.el.querySelector('#efCmp'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); var t = S.el.querySelector('#efBody'); if (t) t.focus(); }
+  function drawEfc() {
+    var x = efcItem(E.open) || {}, t = E.th, sms = x.channel === 'sms', can = x.channel === 'email' || sms;
+    var h = '<style>.ef-body{display:block;width:100%;box-sizing:border-box;min-height:160px;border:0;outline:0;resize:vertical;background:none;font:inherit;color:var(--g-ink);padding:12px 16px;line-height:1.5}</style>' +
+      '<div class="gm-bar"><button type="button" class="gm-ib" id="efBack" title="Back to the list (U)">' + IC.back + '</button><span class="gm-sp"></span><span class="gm-pg">Reading here doesn\u2019t mark it read in ' + (isG(x) ? 'GHL' : 'EFC') + '</span></div>' +
+      '<div class="gm-th"><div class="gm-subj">' + esc(x.subject || (sms ? 'Text messages' : '(no subject)')) + srcTag(x) + (x.channel && x.channel !== 'email' ? '<span class="gm-lb">' + esc(CHL[x.channel] || x.channel) + '</span>' : '') + '</div><div class="em-grid"><div>';
+    if (!t) h += '<p class="note" style="padding:0 24px 0 72px">Opening\u2026</p>';
+    else if (!t.ok) h += '<p class="msg err" style="margin:0 24px 0 72px">' + esc(t.error || 'Couldn\u2019t open it.') + '</p>';
+    else {
+      var ms = t.messages, last = ms.length - 1;
+      h += ms.map(function (m, i) { var out = efcOut(m), nm = out ? (m.from.name || (isG(x) ? 'AMA' : 'AMA ' + x.school)) : (m.from.name || x.name || m.from.address || 'Unknown'), ad = m.from.address || (out ? '' : x.address), at = Date.parse(m.at) || 0, html = m.channel === 'email' || /<[a-z][\s\S]*>/i.test(m.body);
+        var plain = html ? String(m.body).replace(/<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim() : m.body;
+        if (i < last && !E.exp[i]) return '<div class="gm-m gm-mc" data-efx="' + i + '" title="Open this message">' + avatar(nm) + '<div class="gm-mcl"><b>' + esc(nm) + '</b><span>' + esc(plain.slice(0, 160)) + '</span></div><div class="tm">' + esc(at ? when(at) : '') + '</div></div>';
+        return '<div class="gm-m">' + avatar(nm) + '<div style="min-width:0"><div class="gm-mh"><div class="w"><b>' + esc(nm) + '</b>' + (ad ? ' <span class="a">&lt;' + esc(ad) + '&gt;</span>' : '') + '<div class="t">to ' + esc(m.to.name || m.to.address || (out ? x.name : (isG(x) ? 'AMA' : 'AMA ' + x.school))) + (m.status === 'pending' ? ' \u00b7 sending' : '') + '</div></div><div class="tm">' + (at ? longWhen(at) : '') + '</div>' +
+          (can ? '<button type="button" class="gm-ib" data-efrep="1" title="Reply" style="width:36px;height:36px;margin-top:-6px">' + IC.reply + '</button>' : '') + '</div>' +
+          (html ? '<iframe sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" data-ei="' + i + '" title="Message"></iframe>' : '<div class="gm-mb">' + esc(m.body) + '</div>') +
+          (m.files.length ? '<div class="gm-att">' + m.files.map(function (f) { return f.url ? '<a href="' + esc(f.url) + '" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:6px;text-decoration:none;color:inherit">' + IC.clip + '<span>' + esc(f.name || 'Attachment') + '</span></a>' : '<span>' + IC.clip + esc(f.name) + '</span>'; }).join('') + '</div>' : '') + '</div></div>'; }).join('');
+      if (!can) h += '<div class="gm-note" style="margin:16px 24px 0 72px">This is a logged ' + esc((CHL[x.channel] || x.channel || 'note').toLowerCase()) + ' in EFC, so there\u2019s nothing to reply to.</div>';
+      else if (E.draft) h += '<div class="em-cmp inl" id="efCmp"><div class="gm-ch"><span>Reply from ' + esc(srcName(x)) + (sms ? ' (text)' : '') + '</span><button type="button" class="gm-ib" id="efCancel" title="Close">' + IC.x + '</button></div>' +
+        '<div class="gm-cf"><label>To</label><input value="' + esc((x.name ? x.name + ' ' : '') + '<' + (x.address || '') + '>') + '" disabled></div>' +
+        (sms ? '' : '<div class="gm-cf"><input id="efSub" placeholder="Subject" value="' + esc(E.draft.subject) + '"></div>') +
+        '<textarea id="efBody" class="ef-body" placeholder="' + (sms ? 'Your text (no emoji, 640 characters at most)' : 'Your reply') + '">' + esc(E.draft.body) + '</textarea>' +
+        '<div class="gm-cb"><button type="button" class="gm-send" id="efSend">Send</button><span class="gm-sp"></span>' + (sms ? '<span class="gm-pg" id="efLen"></span>' : '') +
+        '<span class="gm-cmsg" id="efMsg">' + (E.msg ? esc(E.msg) : (isG(x) ? 'Sends from GHL and shows in the family\u2019s GHL conversation.' : 'Sends from ' + esc(x.school) + '\u2019s EFC ' + (sms ? 'text number' : 'email') + ' and shows in EFC.')) + '</span></div></div>';
+      else h += '<div class="gm-rbtns"><button type="button" class="gm-pill" id="efReply">' + IC.reply + 'Reply</button>' + (E.msg ? '<span class="gm-cmsg" style="align-self:center">' + esc(E.msg) + '</span>' : '') + '</div>';
+    }
+    h += '</div><div class="em-side"><div class="em-card"><div class="sx-h">' + IC.user + '<span>From ' + (isG(x) ? 'GHL' : 'EFC') + '</span></div><div class="sx-st">' + avatar(x.name || x.address) + '<div><b>' + esc(x.name || 'Unknown') + '</b><small>' + esc(x.address || '') + '</small></div></div>' +
+      (isG(x) ? '' : '<div class="sx-sub">School</div><div class="sx-sum">' + esc(x.school || '') + '</div>') + '<div class="sx-sub">Channel</div><div class="sx-sum">' + esc(CHL[x.channel] || x.channel || '') + '</div>' +
+      '<div class="sx-none" style="margin-top:10px">' + (isG(x) ? 'Mark it read in GHL when it\u2019s sorted.' : 'Mark it read in EFC when it\u2019s sorted: EFC doesn\u2019t let AMA OS do that.') + '</div></div></div></div></div>';
+    shell(h);
+    S.el.querySelector('#efBack').onclick = efcBack;
+    if (t && t.ok) Array.prototype.forEach.call(S.el.querySelectorAll('iframe[data-ei]'), function (f) { var m = t.messages[+f.dataset.ei]; f.setAttribute('scrolling', 'no');
+      f.srcdoc = '<base target="_blank"><style>html,body{overflow:hidden}body{font-family:system-ui,sans-serif;font-size:14px;line-height:1.5;margin:0;color:#222;word-break:break-word}img{max-width:100%;height:auto}</style>' + m.body;
+      f.onload = function () { var fit = function () { try { f.style.height = (f.contentDocument.body.scrollHeight + 16) + 'px'; } catch (e) { f.style.height = '500px'; } }; fit();
+        try { if (window.ResizeObserver) new ResizeObserver(fit).observe(f.contentDocument.body); } catch (e) {} }; });
+    Array.prototype.forEach.call(S.el.querySelectorAll('[data-efx]'), function (r) { r.onclick = function () { E.exp[r.dataset.efx] = true; drawEfc(); }; });
+    Array.prototype.forEach.call(S.el.querySelectorAll('[data-efrep]'), function (b) { b.onclick = efcReply; });
+    var rp = S.el.querySelector('#efReply'); if (rp) rp.onclick = efcReply;
+    var cn = S.el.querySelector('#efCancel'); if (cn) cn.onclick = function () { E.draft = null; drawEfc(); };
+    var sb = S.el.querySelector('#efSub'), bd = S.el.querySelector('#efBody'), keep = function () { if (!E.draft) return; if (sb) E.draft.subject = sb.value; if (bd) E.draft.body = bd.value; var l = S.el.querySelector('#efLen'); if (l && bd) l.textContent = bd.value.length + ' characters'; };
+    if (sb) sb.oninput = keep; if (bd) { bd.oninput = keep; keep(); }
+    var go = S.el.querySelector('#efSend'); if (go) go.onclick = function () { keep(); var d = E.draft, m = S.el.querySelector('#efMsg'), id = E.open, body = String(d.body || '').trim();
+      var bad = function (s) { m.innerHTML = '<span style="color:#b3261e">' + esc(s) + '</span>'; };
+      if (!body) return bad('Write your reply first.'); if (!sms && !String(d.subject || '').trim()) return bad('Add a subject.');
+      if (sms && body.length > 640) return bad('That\u2019s too long for a text (640 characters at most).');
+      go.disabled = true; var left = 10, bar = document.createElement('div'); bar.className = 'em-undo'; bar.innerHTML = '<span>Sending to ' + esc(x.name || x.address) + ' from ' + esc(srcName(x)) + ' in <b>10</b>\u2026</span><button type="button">Undo</button>'; document.body.appendChild(bar);
+      var tick = setInterval(function () { left--; var b = bar.querySelector('b'); if (b) b.textContent = left; if (left <= 0) { clearInterval(tick); send(); } }, 1000);
+      bar.querySelector('button').onclick = function () { clearInterval(tick); bar.remove(); go.disabled = false; m.textContent = 'Not sent. Change anything you like, then press Send again.'; };
+      function send() { bar.querySelector('span').textContent = 'Sending\u2026'; var ub = bar.querySelector('button'); if (ub) ub.remove();
+        EAPI({ op: 'send', school: x.school, channel: sms ? 'sms' : 'email', to: x.address, name: x.name, memberId: x.memberId, conversationId: x.cid, subject: d.subject || '', body: body, replyTo: isG(x) ? ((((E.th && E.th.messages) || []).filter(function (q) { return !efcOut(q) && q.emailId; }).slice(-1)[0]) || {}).emailId || '' : '' }).then(function (r) { bar.remove();
+          if (!r || !r.ok) { if (E.open === id) { go.disabled = false; bad((r && r.error) || 'It didn\u2019t send.'); } return; }
+          if (E.open === id) { E.draft = null; var sm = isG(x) ? 'Sent through GHL.' : 'Sent. EFC sends it within a minute.'; E.msg = sm; efcOpen(id); E.msg = sm; } },
+          function () { bar.remove(); if (E.open === id) { go.disabled = false; bad('Couldn\u2019t reach AMA OS. Check ' + (isG(x) ? 'GHL' : 'EFC') + ' before sending again.'); } }); }
+    };
+  }
+
   /* Keyboard shortcuts for the desk (only on the Email screen, never while typing). */
   document.addEventListener('keydown', function (e) {
     var t = document.getElementById('tabEmail'); if (!t || t.hidden || !S.el || e.metaKey || e.ctrlKey || e.altKey) return;
     var tg = e.target, typing = tg && (/^(INPUT|TEXTAREA|SELECT)$/.test(tg.tagName) || tg.isContentEditable); if (typing) { if (e.key === 'Escape') tg.blur(); return; }
     var k = e.key.toLowerCase(), it = S.items[S.cur];
+    if (E.open) { if (k === 'u' || k === 'escape') { e.preventDefault(); efcBack(); } else if (k === 'r' && E.th && E.th.ok && !E.draft) { e.preventDefault(); efcReply(); } return; }
     if (k === '/') { e.preventDefault(); if (S.open) back(); setTimeout(function () { var q = S.el.querySelector('#emQ'); if (q) q.focus(); }, 0); return; }
     if (k === 'j' || k === 'k') { e.preventDefault(); if (!S.items.length) return; S.cur = Math.max(0, Math.min(S.items.length - 1, S.cur + (k === 'j' ? 1 : -1)));
       if (S.open) openThread(S.items[S.cur].id); else { drawList(); var r = S.el.querySelector('.gm-r.cur'); if (r) { r.scrollIntoView({ block: 'nearest' }); prefetch(S.items[S.cur].id); } } return; }
@@ -636,7 +756,7 @@
   // 17 Dec 2026 (Tate): Done and Archive happen at once, with Undo for 10 seconds
   function undoMsg(id, a) { if (!window.AMAOS_TOAST) return; window.AMAOS_TOAST(a === 'done' ? 'Marked done.' : 'Archived.', function () {
     API(a === 'done' ? { op: 'reopen', id: id } : { op: 'modify', id: id, action: 'inbox' }).then(function () { counts(); if (!S.open) list(); }); }); }
-  window.AMAOS_EMAIL_TO = function (to, name) { S.open = null; S.tag = S.tag || 'families'; S.compose = { to: to || '', subject: '', body: 'Hi ' + (first(name) || 'there') + ',\n\n' + sig().replace(/^\n\n/, '\n\n') }; if (window.AMAOS_GO) window.AMAOS_GO('email'); };
+  window.AMAOS_EMAIL_TO = function (to, name) { S.open = null; S.tag = S.tag || 'inbox'; S.compose = { to: to || '', subject: '', body: 'Hi ' + (first(name) || 'there') + ',\n\n' + sig().replace(/^\n\n/, '\n\n') }; if (window.AMAOS_GO) window.AMAOS_GO('email'); };
   window.AMA_EMAIL = {
     open: function (el) { S.el = el; if (S.wantQ) { S.q = S.wantQ; S.wantQ = ''; S.tag = ''; S.open = null; S.th = null; S.items = []; } if (S.want) { start(); return; } if (S.st && S.st.connected && S.open && S.th) { drawThread(); return; } if (S.st && S.st.connected) { if (S.items.length) { drawList(); counts(); } else list(); return; } start(); },
     show: function (id) { S.want = id; S.open = null; },

@@ -118,16 +118,24 @@ export type Parts = { ok?: boolean; error?: string; name?: string; info?: Row; g
 
 /** The queues, in the hub's order. */
 /** 16 Dec 2026: open callbacks; closes the ones already returned (an answered outgoing call, or a text a person sent, after the request). */
+// 20 Dec 2026: GHL puts the contact's own staff member on a call the AI answered, so only a call picked up on the desk phones (phone voip) counts as answered.
+// 20 Dec 2026 (Tate: "if we pick up it shouldn't need this"): a call the AI put through and someone picked up clears its card however short it was (his
+// test was 19 seconds, under the 20 above). Through the "Phone call" workflow GHL gives no name and says 'completed' even if nobody picked up (and an
+// unanswered caller can now leave a voicemail, so length says nothing): the workflow itself tells us, ?adminon=1&answered=1 on amaos-sync. Unanswered ones are 'no-answer' or 'voicemail'. The card is held back while it rings or they are talking.
 export async function callbacksOpen() {
   await sql`update ama_os.callbacks b set status = 'done', done_at = now(), done_how = x.how from (
       select b2.id, case when exists (select 1 from ama_os.calls c join ama_os.sms_threads t on t.id = c.conv_id where right(regexp_replace(t.phone, '\\D', '', 'g'), 9) = right(regexp_replace(b2.mobile, '\\D', '', 'g'), 9)
         and c.dir = 'out' and c.at > b2.at and c.status = 'completed' and c.duration >= 20) then 'called back'
       when exists (select 1 from ama_os.calls c join ama_os.sms_threads t on t.id = c.conv_id where right(regexp_replace(t.phone, '\\D', '', 'g'), 9) = right(regexp_replace(b2.mobile, '\\D', '', 'g'), 9)
-        and c.dir = 'in' and coalesce(c.user_id, '') <> '' and c.at > b2.at + interval '2 minutes' and c.status = 'completed' and c.duration >= 20) then 'they called again and were answered'
+        and c.dir = 'in' and c.by_name ilike 'phone voip%' and c.at > b2.at + (case when b2.source = 'Missed call AI' then interval '0' else interval '2 minutes' end) and c.status = 'completed' and c.duration >= 20) then 'they called again and were answered'
+      when b2.connect_at is not null and exists (select 1 from ama_os.calls c join ama_os.sms_threads t on t.id = c.conv_id where right(regexp_replace(t.phone, '\\D', '', 'g'), 9) = right(regexp_replace(b2.mobile, '\\D', '', 'g'), 9)
+        and c.dir = 'in' and c.by_name ilike 'phone voip%' and c.at between b2.connect_at and b2.connect_at + interval '10 minutes' and c.status = 'completed' and c.duration >= 3) then 'put through to staff by the AI'
       when exists (select 1 from ama_os.sms_messages m join ama_os.sms_threads t on t.id = m.conv_id where right(regexp_replace(t.phone, '\\D', '', 'g'), 9) = right(regexp_replace(b2.mobile, '\\D', '', 'g'), 9)
         and m.dir = 'out' and not m.auto and m.at > b2.at) then 'texted' end as how
       from ama_os.callbacks b2 where b2.status = 'open') x where b.id = x.id and x.how is not null`;
-  const r = await sql`select id, at, name, mobile, school, topic, students, details, source from ama_os.callbacks where status = 'open' and at > now() - interval '14 days' and (live_until is null or live_until < now()) order by (source = 'Missed call AI' or topic = 'urgent') desc nulls last, at`;
+  const r = await sql`select id, at, name, mobile, school, topic, students, details, source from ama_os.callbacks where status = 'open' and at > now() - interval '14 days' and (live_until is null or live_until < now())
+    and not (connect_at is not null and exists (select 1 from ama_os.calls c join ama_os.sms_threads t on t.id = c.conv_id where right(regexp_replace(t.phone, '\\D', '', 'g'), 9) = right(regexp_replace(callbacks.mobile, '\\D', '', 'g'), 9)
+      and c.dir = 'in' and (c.by_name ilike 'phone voip%' or coalesce(c.by_name, '') = '') and c.at > callbacks.connect_at and c.at > now() - interval '1 hour' and c.status ~ 'ringing|in-progress|initiated|queued')) order by (source = 'Missed call AI' or topic = 'urgent') desc nulls last, at`;
   const when = (d: Date) => AU({ timeZone: "Australia/Sydney", weekday: "short", hour: "numeric", minute: "2-digit", hour12: true }).format(d).replace(",", "");
   return r.map((x) => ({ ...x, when: "asked " + when(new Date(x.at as string)) })) as Row[];
 }

@@ -71,7 +71,7 @@ const isKids = (p: string) => ["Little Dragons", "Mini Dragons", "Dragons", "Nin
 export const roleOf = (area: string) => /head/i.test(area) ? "Head instructor" : /senior/i.test(area) ? "Senior instructor" : /little|\bld\b|dragon/i.test(area) ? "Little Dragons"
   : /admin|front|desk|office|reception/i.test(area) ? "Admin" : /support|assist/i.test(area) ? "Support" : "Instructor";
 // 18 Dec 2026 (Mark: "a way to change and assign their roles"): the role a manager sets on a shift here, by Deputy shift id. Kept in
-// AMA OS (ama_os.cache 'xr_roles'); Deputy's area (which can carry the pay rate) and Matside's area are left as they are.
+// AMA OS (ama_os.cache 'xr_roles'). Since 20 Dec 2026 the role op also moves the Deputy shift to that school's area for the role; Matside's area is left.
 export const ROLES = ["Head instructor", "Senior instructor", "Little Dragons", "Instructor", "Support", "Admin"];
 async function roleMap(): Promise<Record<string, string>> { const r = await sql`select data from ama_os.cache where key = 'xr_roles'`.catch(() => []); return (r[0]?.data ?? {}) as Record<string, string>; }
 const isSenior = (r: string) => r === "Head instructor" || r === "Senior instructor";
@@ -348,8 +348,20 @@ export async function xrAct(by: string, b: Row) {
       for (const x of all) if (n(x.Employee) === n(r.Employee) && n(x.Id) !== rid) ids.push(n(x.Id)); }
     const cur = await roleMap(); for (const id of ids) { if (role) cur[String(id)] = role; else delete cur[String(id)]; }
     await sql`insert into ama_os.cache (key, data, at) values ('xr_roles', ${sql.json(cur as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`;
-    await sql`insert into ama_os.audit (actor, role, action, detail) values (${by}, 'staff', 'christmas roster role', ${sql.json({ ids, role } as never)})`.catch(() => {});
-    return { ok: true, msg: (role ? role : "Role from Deputy") + (ids.length > 1 ? " set on all " + ids.length + " of their Christmas shifts." : " set on this shift.") };
+    // 20 Dec 2026 (Tate: "if i change their role it updates deputy"): move each shift to that school's Deputy area for the role (same person and times)
+    let moved = 0; const none = new Set<string>(), bad: string[] = [];
+    if (role) for (const id of ids) { try {
+      const r = await depShift(id), cu = U.get(n(r.OperationalUnit)); if (!cu) continue; if (roleOf(cu.name) === role && !(role === "Instructor" && !/instructor/i.test(cu.name))) continue;
+      const at = m.units.filter((u) => sameSchool(u.school, cu.school) && roleOf(u.name) === role), tu = role === "Instructor" ? (at.find((u) => /instructor/i.test(u.name)) ?? null) : (at[0] ?? null);
+      if (!tu) { none.add(cu.school); continue; } if (tu.id === cu.id) continue;
+      const d = ymd(new Date(n(r.StartTime) * 1000)), x = await shiftSave({ name: by }, { id, start: d + "T" + hm24U(n(r.StartTime)), end: d + "T" + hm24U(n(r.EndTime)), unit: tu.id, emp: n(r.Employee), reason: note("Role changed to " + role) }, q);
+      if (x.ok) moved++; else bad.push(String(x.error ?? "Deputy didn't take it"));
+    } catch (e) { bad.push(String((e as Error).message ?? e).slice(0, 80)); } }
+    await sql`insert into ama_os.audit (actor, role, action, detail) values (${by}, 'staff', 'christmas roster role', ${sql.json({ ids, role, moved } as never)})`.catch(() => {});
+    const dm = !role ? "" : (moved ? " Deputy updated: " + (moved > 1 ? moved + " shifts" : "the shift") + " moved to the " + role + " area." : "")
+      + (none.size ? " Deputy has no " + role + " area at " + [...none].join(", ") + ", so Deputy wasn't changed there." : "") + (bad.length ? " Deputy didn't update " + bad.length + ": " + bad[0] + "." : "")
+      + (!moved && !none.size && !bad.length ? " Deputy already had it in that area." : "");
+    return { ok: true, msg: (role ? role : "Role from Deputy") + (ids.length > 1 ? " set on all " + ids.length + " of their Christmas shifts." : " set on this shift.") + dm };
   }
   if (op === "replace") {
     const rid = n(b.rid), emp = n(b.emp); if (!rid || !emp) return { ok: false, error: "Pick who takes the shift." };

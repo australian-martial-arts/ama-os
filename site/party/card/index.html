@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Printable party invitations | Australian Martial Arts Academy</title>
+<link rel="icon" type="image/png" href="https://assets.cdn.filesafe.space/mJHWOMMUzCTf7U6UVESA/media/6abcae596c64b8e488a7587f.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+<!-- 19 Dec 2026 (Tate): printable invitations for a party (?t= is its invite token): four to an A4 page, each with the party's details and
+     a QR code to the invitation, where guests RSVP and sign the party waiver. -->
+<style>
+*{box-sizing:border-box}html,body{margin:0}
+body{font-family:Poppins,system-ui,sans-serif;color:#10241b;background:#eef2ef}
+.bar{max-width:820px;margin:0 auto;padding:16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.bar h1{font-size:18px;font-weight:600;margin:0;color:#00563A;flex:1}
+.bar button{border:0;border-radius:10px;background:#007C52;color:#fff;font:inherit;font-weight:600;font-size:15px;padding:11px 20px;cursor:pointer}
+.bar p{width:100%;margin:0;color:#5a6b62;font-size:13.5px}
+.page{width:210mm;height:297mm;margin:0 auto 16px;background:#fff;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;box-shadow:0 4px 18px rgba(0,0,0,.1)}
+.c{position:relative;overflow:hidden;border:1px dashed #b9c9bf;padding:9mm 8mm 7mm;display:flex;flex-direction:column;align-items:center;text-align:center}
+.c .top{position:absolute;left:0;right:0;top:0;height:30mm;background:#00563A}
+.c .k{position:relative;color:#FAEC1E;font-weight:500;font-size:9.5pt;margin-top:1mm}
+.c h2{position:relative;color:#fff;font-size:17pt;line-height:1.1;margin:1mm 0 0;font-weight:600}
+.c .age{position:relative;margin:4mm 0 2mm;width:19mm;height:19mm;border-radius:50%;background:#FAEC1E;color:#003d29;display:grid;place-items:center;align-content:center;font-weight:600;border:1.2mm solid #fff}
+.c .age small{font-size:6.5pt;font-weight:500}.c .age b{font-size:17pt;line-height:1}
+.c .d{font-size:10pt;line-height:1.45;margin:1mm 0 0}.c .d b{display:block;font-size:11pt;font-weight:600;color:#00563A}
+.c .qr{margin:5mm 0 2mm;display:flex;gap:3mm;align-items:center;text-align:left}
+.c .qr div:first-child{width:34mm;height:34mm;flex:none}.c .qr svg{width:100%;height:100%;display:block}
+.c .qr p{margin:0;font-size:9.5pt;line-height:1.4;color:#2b3b33;max-width:40mm}.c .qr p b{color:#00563A;font-weight:600}
+.c .to{margin-top:auto;width:100%;text-align:left;font-size:9pt;color:#5a6b62;border-bottom:1px solid #b9c9bf;padding-bottom:1mm}
+.c .ama{font-size:7pt;color:#8a9a91;margin-top:1.5mm}
+.c.noage .age{display:none}.c.noage h2{margin-bottom:4mm}
+.page.dzp{display:grid;place-items:center;align-content:stretch}.page.dzp .cell{display:grid;place-items:center;border:1px dashed #c4ccc7;overflow:hidden}
+.page.land{width:297mm;height:210mm}
+.msg{text-align:center;color:#5a6b62;padding:60px 20px}
+@media print{body{background:#fff}.bar{display:none}.page{margin:0;box-shadow:none;page-break-after:always}@page{size:A4;margin:0}}
+@media screen and (max-width:840px){.page{transform-origin:top left;transform:scale(calc(100vw / 220mm));margin-bottom:calc(297mm * (100vw / 220mm) - 297mm + 16px)}}
+</style>
+</head>
+<body>
+<div class="bar"><h1 id="ttl">Printable invitations</h1><button type="button" id="pr" hidden>Print</button><p>Four invitations to an A4 page. Cut along the dotted lines. Guests scan the code to RSVP and sign the party waiver.</p></div>
+<div id="app"><p class="msg">Making the invitations…</p></div>
+<script src="/config.js"></script>
+<script src="/party/party.js?v=20261219b"></script>
+<script src="/party/qrcode.js"></script>
+<script src="/party/designs.js?v=20261219c"></script>
+<script>
+(function () {
+  var P = window.AMA_PARTY, esc = P.esc, t = new URLSearchParams(location.search).get('t') || '', app = document.getElementById('app');
+  var link = location.origin + '/party/invite/?t=' + encodeURIComponent(t);
+  function qrSvg(text) { var q = qrcode(0, 'M'); q.addData(text); q.make(); var n = q.getModuleCount(), r = '';
+    for (var y = 0; y < n; y++) for (var x = 0; x < n; x++) if (q.isDark(y, x)) r += 'M' + x + ' ' + y + 'h1v1h-1z';
+    return '<svg viewBox="-2 -2 ' + (n + 4) + ' ' + (n + 4) + '" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges"><rect x="-2" y="-2" width="' + (n + 4) + '" height="' + (n + 4) + '" fill="#fff"/><path d="' + r + '" fill="#10241b"/></svg>'; }
+  if (!t) { app.innerHTML = '<p class="msg">This link isn\u2019t complete. Open it again from the party in AMA OS.</p>'; return; }
+  P.call({ act: 'invite', t: t }).then(function (r) {
+    if (!r || !r.ok) { app.innerHTML = '<p class="msg">' + esc((r && r.error) || 'We couldn\u2019t make the invitations.') + '</p>'; return; }
+    var p = r.party, qr = qrSvg(link), DZ = window.AMA_DESIGNS, d = p.design && DZ && DZ.by[p.design];
+    if (d) { // one of AMA's invitation designs: as many as fit on an A4 page, each with the QR code to RSVP and sign the waiver
+      var land = d.w > d.h * 1.05, sq = !land && d.h <= d.w * 1.05, cols = 2, rows = sq ? 3 : 2, PW = land ? 297 : 210, PH = land ? 210 : 297;
+      var cw = PW / cols, ch = PH / rows, w = Math.min(cw - 4, (ch - 4) * d.w / d.h), n = cols * rows;
+      document.getElementById('ttl').textContent = p.child + '\u2019s party: printable invitations';
+      document.querySelector('.bar p').textContent = n + ' invitations to an A4 page' + (land ? ' (landscape)' : '') + '. Cut along the dotted lines. Guests scan the QR code to RSVP and sign the party waiver.';
+      var st = document.createElement('style'); st.textContent = '@media print{@page{size:A4 ' + (land ? 'landscape' : 'portrait') + ';margin:0}}' + (land ? '@media screen and (max-width:1160px){.page.land{transform-origin:top left;transform:scale(calc(100vw / 307mm));margin-bottom:calc(210mm * (100vw / 307mm) - 210mm + 16px)}}' : ''); document.head.appendChild(st);
+      var cells = ''; for (var i = 0; i < n; i++) cells += '<div class="cell"><div class="one" style="width:' + w + 'mm"></div></div>';
+      app.innerHTML = '<div class="page dzp' + (land ? ' land' : '') + '" style="grid-template-columns:repeat(' + cols + ',1fr);grid-template-rows:repeat(' + rows + ',1fr)">' + cells + '</div>';
+      Array.prototype.forEach.call(app.querySelectorAll('.one'), function (e) { DZ.render(e, d.id, p, { print: true, qr: qr }); });
+      var b0 = document.getElementById('pr'); b0.hidden = false; b0.onclick = function () { window.print(); };
+      return;
+    }
+    document.getElementById('ttl').textContent = p.child + '\u2019s party: printable invitations';
+    var one = '<div class="c' + (p.turning ? '' : ' noage') + '"><div class="top"></div><div class="k">You\u2019re invited to</div><h2>' + esc(p.child) + '\u2019s birthday party</h2>' +
+      '<div class="age"><small>turning</small><b>' + esc(p.turning) + '</b></div>' +
+      '<p class="d"><b>' + esc(p.day) + '</b>' + esc(p.time) + '<br>AMA ' + esc(p.school) + (p.address ? '<br>' + esc(p.address) : '') + '</p>' +
+      '<div class="qr"><div>' + qr + '</div><p><b>Scan to RSVP</b>' + (p.rsvpBy ? ' by ' + esc(p.rsvpBy.replace(/^\w+ /, '')) : '') + ' and sign the party waiver, so check-in is quick on the day.</p></div>' +
+      '<div class="to">To:</div><div class="ama">Australian Martial Arts Academy</div></div>';
+    app.innerHTML = '<div class="page">' + one + one + one + one + '</div>';
+    var b = document.getElementById('pr'); b.hidden = false; b.onclick = function () { window.print(); };
+  });
+})();
+</script>
+</body>
+</html>

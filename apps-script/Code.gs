@@ -18611,7 +18611,7 @@ const CAMP = {
   emailOn: true, // 30 Nov 2026 (Mark): confirmation email after payment. Wording approved by Mark 30 Nov 4:09pm
   /* running costs for the money report: DRAFT numbers for Mark to confirm (edit here) */
   costs: { staffHourly: 35, staffHours: 7, perChildDay: 4, perDayFixed: 0, squarePct: 2.2 },
-  coordinator: 'Hakan', rosterAdmins: ['mark', 'hakan'], // only these can approve / remove / swap camp staff
+  coordinator: 'Hakan', rosterAdmins: ['mark', 'hakan', 'tate'], // 19 Dec 2026: + Tate. Only these can approve / remove / swap camp staff
   staffTextsOn: false, // roster change texts to staff: OFF until Mark approves the wording (they are logged and shown in the hub meanwhile)
   // camp coordinator (Mark, 9 Nov): reschedules, refunds and parent questions go to him
   tab: 'Camp bookings', staffTab: 'Camp staff',

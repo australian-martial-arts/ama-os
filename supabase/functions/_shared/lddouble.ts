@@ -19,6 +19,18 @@ export function ldText(first: { start: string }, next: { start: string }, stayin
     body: "Staying for " + t12(next.start) + " (" + staying.length + "): " + nm(staying) + ". Going home (" + going.length + "): " + nm(going) + "." };
 }
 
+/** 19 Dec 2026 (Tate): children moved by hand on the double class page, by first class: member id -> staying for the second class or not. */
+export async function ldMoves(ymd: string, firstIds: string[]): Promise<Record<string, Record<string, boolean>>> {
+  const out: Record<string, Record<string, boolean>> = {}; if (!firstIds.length) return out;
+  for (const r of await sql`select first_id, member_id, stay from ama_os.ld_double_moves where ymd = ${ymd}::date and first_id = any(${firstIds})`) (out[s(r.first_id)] ??= {})[s(r.member_id)] = !!r.stay;
+  return out;
+}
+/** Staying and going home for one double class: present in the first class, booked or present in the second, then any moves by hand. */
+export function ldSplit(here: string[], next: Set<string> | Record<string, unknown>, moves: Record<string, boolean> = {}) {
+  const has = (id: string) => next instanceof Set ? next.has(id) : id in next, stays = (id: string) => id in moves ? moves[id] : has(id);
+  return { stay: here.filter(stays), go: here.filter((id) => !stays(id)), moved: here.filter((id) => id in moves && moves[id] !== has(id)) };
+}
+
 export async function ldDoubleTick() {
   const set = await sql`select rules from ama_os.checkin_settings where school = '*'`;
   if ((set[0]?.rules as Record<string, unknown> | undefined)?.ldPush === false) return { off: true }; // on unless unticked (Tate, 13 Dec 2026)
@@ -37,7 +49,7 @@ export async function ldDoubleTick() {
       const key = "lddbl_" + school + "_" + ymd + "_" + s(c.id), done = await sql`select 1 from ama_os.cache where key = ${key}`; if (done.length) continue;
       const here = Object.entries(fresh.booked[s(c.id)] ?? {}).filter(([, p]) => p).map(([id]) => id), next = new Set(Object.keys(fresh.booked[s(n!.id)] ?? {}));
       const name = (id: string) => byId.get(id) || "Someone";
-      const staying = here.filter((id) => next.has(id)).map(name).sort(), going = here.filter((id) => !next.has(id)).map(name).sort();
+      const sp = ldSplit(here, next, (await ldMoves(ymd, [s(c.id)]))[s(c.id)]), staying = sp.stay.map(name).sort(), going = sp.go.map(name).sort();
       await sql`insert into ama_os.cache (key, data, at) values (${key}, ${sql.json({ staying, going } as never)}, now()) on conflict (key) do nothing`;
       if (!here.length) { out.push({ school, cls: c.name, skipped: "nobody in" }); continue; }
       // clocked in at the school, plus the Little Dragons teachers rostered there across the two classes (Tate, 13 Dec 2026)

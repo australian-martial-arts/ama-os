@@ -1,0 +1,18 @@
+{
+  "id": "/class/",
+  "name": "AMA Class sign-in",
+  "short_name": "Class sign-in",
+  "description": "Who is in each class today, and signing people in.",
+  "start_url": "/class/",
+  "scope": "/class/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#1B7A3D",
+  "theme_color": "#1B7A3D",
+  "lang": "en-AU",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

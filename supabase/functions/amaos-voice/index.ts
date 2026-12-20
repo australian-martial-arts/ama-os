@@ -6,13 +6,14 @@
 // Booking is in test mode until ama_os.settings 'voice_booking' = 'on' (Mark's OK on the agent's script first): in test mode
 // "book" checks everything and says what it would book, and books nothing. Every call is logged in ama_os.voice_calls.
 // This function sends nothing itself. A real booking gets AMA OS's usual trial texts (trialmsg), as a staff booking does.
-import { isMissed, MISSED, missedClose, missedSave, missedStage } from "../_shared/voicemissedcall.ts";
+import { connectOffer, isMissed, MISSED, PHONES_AT, phonesBusy, staffOn, wantsPerson, missedClose, missedSave, missedStage } from "../_shared/voicemissedcall.ts";
 import { sql } from "../_shared/amaos.ts";
 import { AU } from "../_shared/au.ts";
 import { receptionistCalendars, slotsFor, trialBook, whyOptions, trialMove } from "../_shared/trials.ts";
 import { cancelTrial, comingTrials, named } from "../_shared/voicetrial.ts";
 import { tab } from "../_shared/wave1.ts";
 import { closedMap } from "../_shared/deputy.ts";
+import { BREAK, BREAK_EARLY, BREAK_EXTRA, BREAK_OPEN, breakOn } from "../_shared/voicebreak.ts";
 import { voiceKey } from "../_shared/voicekey.ts";
 import { offersFor } from "../_shared/voiceoffers.ts";
 import { missedRows } from "../_shared/voicemissed.ts";
@@ -49,18 +50,31 @@ function dayWanted(x: unknown): { ymd?: string; dow?: number; weekend?: boolean 
 }
 /** 17 Dec 2026 (Tate: "if we are shut it should say we are shut"): the days every school is closed, from the hub's Closed dates list
  *  (Mark's). Never offered or booked, even if GHL has them open. If the list can't be read, GHL's own blocks still apply. */
-async function closed(): Promise<Record<string, string>> { try { return await closedMap(tab, (v) => ymd(new Date(s(v)))); } catch (e) { console.log("closed dates: " + String((e as Error)?.message ?? e)); return {}; } }
+async function closed(sc?: string | null): Promise<Record<string, string>> { const own = Object.fromEntries((BREAK_EXTRA[sc ?? ""] ?? []).map((d) => [d, "Christmas break"]));
+  try { return { ...own, ...await closedMap(tab, (v) => ymd(new Date(s(v)))) }; } catch (e) { console.log("closed dates: " + String((e as Error)?.message ?? e)); return own; } }
+const sydHour = (iso: string) => Number(new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "2-digit", hour12: false }).format(new Date(iso))) % 24;
 const dlabel = (y: string) => AU({ timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }).format(new Date(y + "T12:00:00Z")).replace(",", "");
 /** The date asked for, if we are closed then: "We're closed on Thursday 24 December (Christmas Eve)." */
 function shut(map: Record<string, string>, day: unknown) { const named = () => { const n = " " + norm(s(day)).replace(/\bnew years?$/, "new years day").replace(/\b(christmas|xmas)$/, "christmas day") + " ", now = ymd(new Date()); // "Boxing Day", "Christmas"
     return Object.keys(map).sort().find((d) => d >= now && /[a-z]{4}/.test(norm(map[d])) && n.includes(" " + norm(map[d].replace(/\([^)]*\)/g, "")) + " ")); };
   const y = dayWanted(day).ymd ?? named(); return y && map[y] ? { ymd: y, say: "We're closed on " + dlabel(y) + (/^closed$/i.test(map[y]) ? "" : " for " + map[y].replace(/\s*\([^)]*\)/g, "")) + "." } : null; }
-async function freeTimes(cal: Cal, day: unknown) {
-  const [r, off] = await Promise.all([slotsFor(cal.ids), closed()]) as [{ ok: boolean; failed?: number; days?: { ymd: string; slots: { iso: string; cal: string }[] }[] }, Record<string, string>];
+/** 20 Dec 2026 (Tate: "make the back end ai receptionist better"): each lookup went back to GHL for six weeks of free times (2 to 8 seconds of
+ *  silence on the call), and a caller asking about several days got one lookup per day. A class's free times are now kept for 60 seconds,
+ *  so the next question in the same call answers at once. A booking, a move and a rebook always read GHL fresh. An incomplete answer is never kept. */
+type Slots = { ok: boolean; failed?: number; days?: { ymd: string; slots: { iso: string; cal: string }[] }[] };
+async function slotsQuick(ids: string[], fresh: boolean): Promise<Slots> {
+  const k = "voice_slots_" + [...ids].sort().join(",").slice(0, 180);
+  if (!fresh) { const hit = (await sql`select data from ama_os.cache where key = ${k} and at > now() - interval '60 seconds'`)[0]; if (hit) return hit.data as Slots; }
+  const r = await slotsFor(ids) as Slots;
+  if (r.ok && !r.failed) await sql`insert into ama_os.cache (key, data, at) values (${k}, ${sql.json(r as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`.catch(() => {});
+  return r;
+}
+async function freeTimes(cal: Cal, day: unknown, fresh = false) {
+  const [r, off] = await Promise.all([slotsQuick(cal.ids, fresh), closed(cal.loc)]) as [Slots, Record<string, string>];
   const want = dayWanted(day), wd = (y: string) => new Date(y + "T12:00:00Z").getUTCDay();
   const days = (r.days ?? []).filter((d) => !off[d.ymd]).filter((d) => want.weekend ? [0, 6].includes(wd(d.ymd)) : want.ymd ? d.ymd === want.ymd : want.dow != null ? new Date(d.ymd + "T12:00:00Z").getUTCDay() === want.dow : true);
   const seen = new Set<number>(); // a class with two GHL calendars can list the same time twice
-  const list = days.flatMap((d) => d.slots.map((x) => ({ iso: x.iso, cal: x.cal, when: tlabel(x.iso) }))).filter((x) => { const k = new Date(x.iso).getTime(); if (seen.has(k)) return false; seen.add(k); return true; });
+  const list = days.flatMap((d) => d.slots.filter((x) => breakOn(cal.loc, d.ymd, sydHour(x.iso))).map((x) => ({ iso: x.iso, cal: x.cal, when: tlabel(x.iso) }))).filter((x) => { const k = new Date(x.iso).getTime(); if (seen.has(k)) return false; seen.add(k); return true; });
   return Object.assign(list, { failed: !!r.failed });
 }
 /** GHL would not give the whole calendar: never say "no times" or "that time isn't free" from half a list. */
@@ -85,8 +99,55 @@ async function classes(b: Row) {
   const names = ok.map((c) => c.cls);
   return { ok: true, school: sc, classes: names, say: (ageM == null ? "Classes at " + sc + ": " : "At " + sc + " the best class is " + names[0] + (names.length > 1 ? "; they could also try " + sayList(names.slice(1)) : "") + ".") + (ageM == null ? sayList(names) + "." : "") };
 }
+/** 20 Dec 2026: a stretch of days in "day": "between Christmas and New Year", "29 December to 4 January", "next week", "next two weeks",
+ *  "the school holidays". Null for one day (the usual lookup). */
+const NAMED: [RegExp, string][] = [[/christmas eve|xmas eve/g, "24 december"], [/boxing day/g, "26 december"], [/christmas( day)?|xmas( day)?/g, "25 december"],
+  [/new year'?s eve/g, "31 december"], [/new year'?s( day)?|new year/g, "1 january"]];
+function dayRange(x: unknown): { from: string; to: string } | null {
+  let t = s(x).toLowerCase().replace(/[’']/g, "'"); if (!t) return null;
+  const today = ymd(new Date()), plus = (n: number) => ymd(new Date(Date.now() + n * 864e5));
+  if (/school holiday|holidays|summer break|over the break|next (few|couple of) weeks|next month/.test(t)) return { from: today, to: plus(41) };
+  if (/next (two|2) weeks|fortnight/.test(t)) return { from: today, to: plus(13) };
+  if (/next week/.test(t)) { const dow = new Date(today + "T12:00:00Z").getUTCDay(), mon = (8 - dow) % 7 || 7; return { from: plus(mon), to: plus(mon + 6) }; }
+  if (/this week/.test(t)) { const dow = new Date(today + "T12:00:00Z").getUTCDay(); return { from: today, to: plus(dow === 0 ? 0 : 7 - dow) }; }
+  for (const [re, v] of NAMED) t = t.replace(re, v);
+  const m = /(?:between|from)?\s*(.+?)\s+(?:and|to|until|till|through|-|–)\s+(.+)/.exec(t); if (!m) return null;
+  let a = m[1].trim(); const z = m[2].trim(), mon = /\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*/.exec(z);
+  if (/^\d{1,2}(st|nd|rd|th)?$/.test(a) && mon) a += " " + mon[0]; // "29 to 31 December"
+  const A = dayWanted(a).ymd, Z = dayWanted(z).ymd; if (!A || !Z) return null;
+  return { from: A, to: Z >= A ? Z : String(Number(Z.slice(0, 4)) + 1) + Z.slice(4) };
+}
+const ALL = /\b(all|any|every|each|anywhere|whichever|either|other|nearest|closest)\b/i;
+/** 20 Dec 2026: which days have free trial times over a stretch of days, at one school or every school, in one lookup (it took one call
+ *  per school per day: 100 calls for one caller on 17 Dec). Closed days in the stretch are named. */
+async function timesSpan(b: Row, scs: string[], r: { from: string; to: string }, off: Record<string, string>) {
+  const age = b.age || b.child_age, cls = b.class || b.program;
+  if (!s(age) && !s(cls)) return { ok: false, say: "How old is the student, or which class are they after?" };
+  const all = await receptionistCalendars(), last = ymd(new Date(Date.now() + 41 * 864e5)), to = r.to > last ? last : r.to;
+  const hm = (iso: string) => AU({ timeZone: TZ, hour: "numeric", minute: "2-digit", hour12: true }).format(new Date(iso)).replace(/\s/g, " ").toLowerCase();
+  const per = await Promise.all(scs.map(async (sc) => {
+    const cal = pick(all.filter((c) => c.loc === sc), cls, age); if (!cal) return { sc, cls: "", days: [] as { y: string; first: string; last: string; n: number }[], none: true, failed: false, slots: [] as { iso: string; when: string }[] };
+    const list = (await freeTimes(cal, "")), inside = list.filter((x) => { const y = ymd(new Date(x.iso)); return y >= r.from && y <= to; });
+    const byDay = new Map<string, typeof inside>(); inside.forEach((x) => { const y = ymd(new Date(x.iso)); byDay.set(y, [...(byDay.get(y) ?? []), x]); });
+    return { sc, cls: cal.cls, none: false, failed: list.failed, slots: inside, days: [...byDay].map(([y, xs]) => ({ y, first: hm(xs[0].iso), last: hm(xs[xs.length - 1].iso), n: xs.length })) };
+  }));
+  if (per.every((p) => p.failed && !p.days.length)) return BUSY;
+  const shutDays = Object.keys(off).filter((d) => d >= r.from && d <= r.to).sort(), shutSay = shutDays.length ? "We're closed on " + sayList(shutDays.map((d) => dlabel(d) + (/^closed$/i.test(off[d]) ? "" : " (" + off[d].replace(/\s*\([^)]*\)/g, "") + ")"))).replace(/ or ([^,]*)$/, " and $1") + ". " : "";
+  const line = (p: typeof per[0]) => p.none ? p.sc + " doesn't run that class" : p.failed && !p.days.length ? p.sc + ": couldn't check just now" : !p.days.length ? p.sc + ": no free times then" :
+    p.sc + (scs.length > 1 ? "" : " " + p.cls) + ": " + sayList(p.days.map((d) => dlabel(d.y) + (d.n > 1 ? " (" + d.first + " to " + d.last + ")" : " at " + d.first))).replace(/ or ([^,]*)$/, " and $1");
+  const cname = per.find((p) => p.cls)?.cls ?? "";
+  const say = shutSay + (scs.length > 1 && cname ? "Free " + cname.replace(/\s*\([^)]*\)/g, "") + " trial times: " : "Free trial times: ") + per.map(line).join(". ") + "." +
+    (r.to > last ? " Trial times only open six weeks ahead, so nothing after " + dlabel(last) + " can be booked yet." : "") + " Which day and time suits?";
+  return { ok: true, span: { from: r.from, to }, closed_days: shutDays.map((d) => dlabel(d) + " (" + off[d] + ")"),
+    schools: per.map((p) => ({ school: p.sc, class: p.cls, days: p.days.map((d) => ({ day: dlabel(d.y), first: d.first, last: d.last, times: d.n })) })),
+    times: per.flatMap((p) => p.slots.slice(0, 40).map((x) => ({ school: p.sc, class: p.cls, when: x.when, slot: x.iso }))).slice(0, 120),
+    say, note: "times has every free time in the stretch with its school; book with that school and slot." };
+}
 async function times(b: Row) {
-  const off = await closed(), no = shut(off, b.day || b.date); // closed that day: say so first, whatever else is missing
+  const off = await closed(school(b.school || b.location)), span = dayRange(b.day || b.date), anyWhere = ALL.test(s(b.school || b.location)) || (!s(b.school || b.location) && !!span);
+  if (span || anyWhere) { const one = school(b.school || b.location); // a stretch of days, or every school: one answer
+    if (span || !one) return await timesSpan(b, one && !anyWhere ? [one] : SCHOOLS, span ?? (dayWanted(b.day || b.date).ymd ? { from: dayWanted(b.day || b.date).ymd!, to: dayWanted(b.day || b.date).ymd! } : { from: ymd(new Date()), to: ymd(new Date(Date.now() + 6 * 864e5)) }), off); }
+  const no = shut(off, b.day || b.date); // closed that day: say so first, whatever else is missing
   const soon = Object.keys(off).filter((d) => d >= ymd(new Date()) && d <= ymd(new Date(Date.now() + 42 * 864e5))).sort().map((d) => dlabel(d) + " (" + off[d] + ")");
   const sc = school(b.school || b.location); if (no && (!sc || !(s(b.age || b.child_age) || s(b.class || b.program)))) return { ok: true, closed: true, closed_days: soon, say: no.say + " All of our schools are closed that day." };
   if (!sc) return { ok: false, say: "Which school: " + sayList(SCHOOLS) + "?" };
@@ -122,7 +183,7 @@ async function book(b: Row) {
   const kid = s(b.child_name || b.student_name) || (ageM != null && ageM >= 18 * 12 ? (first + " " + last).trim() : ""), kid2 = s(b.child2_name);
   const miss = [!first && "the parent's first name", !goodPhone(phone, true) && (phone ? "the full mobile number, all ten digits, as the one I have doesn't look right" : "a mobile number"), !kid && "the student's name"].filter(Boolean) as string[];
   if (miss.length) return { ok: false, say: "Before I can book, I need " + sayList(miss) + "." };
-  const list = await freeTimes(cal, ""), hit = matchTime(list, b), no = hit ? null : shut(await closed(), s(b.slot) || b.date || b.day);
+  const list = await freeTimes(cal, "", true), hit = matchTime(list, b), no = hit ? null : shut(await closed(sc), s(b.slot) || b.date || b.day);
   if (!hit && !no && list.failed) return { ...BUSY, school: sc, class: cal.cls };
   if (no) return { ok: false, closed: true, say: no.say + " The next free times are " + sayList(list.filter((x) => ymd(new Date(x.iso)) > no.ymd).slice(0, 3).map((x) => x.when)) + "." };
   if (!hit) return { ok: false, say: "That time isn't free for " + cal.cls + " at " + sc + ". The next free times are " + sayList(list.slice(0, 3).map((x) => x.when)) + "." };
@@ -152,7 +213,8 @@ async function callback(b: Row) {
     await missedSave({ name, mobile, school: school(b.school || b.location), topic: s(b.details || b.notes), students: s(b.students || b.child_name).slice(0, 120), details: s(b.details || b.notes).slice(0, 600) }, true);
     return { ok: true, saved: true, say: "Saved. Don't mention this to them. Now try to help." };
   }
-  if (!name || !okNum) return { ok: false, say: "Before I finish, I need " + [!name && "your name", !okNum && (d ? "the full number to call you on, as the one I have doesn't look right" : "the best mobile number to call you on")].filter(Boolean).join(" and ") + "." };
+  const person = miss && wantsPerson(b.topic) && !/link/i.test(s(b.topic)); // a person wanted: the number is enough
+  if ((!name && !person) || !okNum) return { ok: false, say: "Before I finish, I need " + [!name && "your name", !okNum && (d ? "the full number to call you on, as the one I have doesn't look right" : "the best mobile number to call you on")].filter(Boolean).join(" and ") + "." };
   const k = callTopic(b.topic || b.reason_type), topic = k.topic;
   const sc = school(b.school || b.location), details = s(b.details || b.notes || b.reason || b.message).slice(0, 600), students = s(b.students || b.child_name).slice(0, 120);
   if (/link/i.test(s(b.topic))) { // 17 Dec 2026 (Tate): text them the booking page; staff only hear about it if that didn't work
@@ -170,7 +232,13 @@ async function callback(b: Row) {
     await sql`insert into ama_os.callbacks (name, mobile, school, topic, students, details, status) values (${name}, ${mobile}, ${sc}, ${topic}, ${students}, ${details}, 'note')`;
     return { ok: true, saved: true, callback: false, say: "Done. It's noted" + (students ? " for " + students : "") + ". Nobody needs to call back, so don't promise a call." };
   }
-  if (miss) { await missedSave({ name, mobile, school: sc, topic: s(b.topic || b.reason_type), students, details }, false);
+  if (miss) { const on = s(b.connect) === "1" ? staffOn(async () => (await import("../_shared/clockin.ts")).adminOn(PHONES_AT)) : null, busy = on ? phonesBusy(mobile, async () => (await import("../_shared/texts.ts")).callProbe()) : null; // looked up while the call is being saved
+    await missedSave({ name, mobile, school: sc, topic: person ? details : s(b.topic || b.reason_type), students, details: details || (person ? "Wants to talk to a person. Didn't say what about." : "") }, false); // a person wanted: the card is sorted by what they said it's about
+    // Only the script that has the transfer asks for it (connect=1 on its URL)
+    const first = name.split(" ")[0] || "them", go = on ? await connectOffer(mobile, await on, await busy ?? 0).catch(() => "nobody" as const) : "";
+    if (go === "offer") return { ok: true, saved: true, urgent: true, connect: true, say: "Saved as urgent, so nothing is lost. Now ask: \"Would you like me to see if a staff member is available now?\" If they say yes, use Connect to staff. If they say no, tell them a team member will call " + first + " back on " + mobile + " as soon as they can. Don't promise a time, and don't say anyone is available." };
+    if (go && person) return { ok: true, saved: true, urgent: true, connect: false, say: (go === "tried" ? "Saved. The phones were tried just now, so don't try them again. Tell them sorry, nobody is able to answer at this time" : go === "busy" ? "Saved. The team are on other calls right now, so don't offer to connect them. Tell them so" : "Saved. No staff are on the phones right now. Tell them so, kindly") + ", and that someone will call them back as soon as they can. If they haven't given their name or said what it's about, ask once, so the team is ready, then use this again with the real topic and those details. If they'd rather not say, that's fine: finish the call." };
+    if (go) return { ok: true, saved: true, urgent: true, connect: false, say: "Done. It's marked urgent with everything they told you. " + (go === "tried" ? "The phones were tried just now, so don't try them again. " : go === "busy" ? "The team are on other calls right now, so don't offer to connect them. " : "No staff are on the phones right now, so don't offer to connect them. ") + "Tell them a team member will call " + first + " back on " + mobile + " as soon as they can. Don't promise a time." };
     return { ok: true, saved: true, urgent: true, say: "Done. It's marked urgent with everything they told you. A team member will call " + name.split(" ")[0] + " back on " + mobile + " as soon as they can. Don't promise a time." }; }
   const dup = await sql`select id from ama_os.callbacks where status = 'open' and source <> ${MISSED} and right(regexp_replace(mobile, '\\D', '', 'g'), 9) = ${d.slice(-9)} and at > now() - interval '2 hours'`;
   if (dup.length) await sql`update ama_os.callbacks set details = trim(both ' ' from coalesce(details, '') || ' | ' || ${details}), topic = case when topic = 'other' or ${topic}::text = 'urgent' then ${topic}::text else topic end where id = ${dup[0].id}`;
@@ -204,7 +272,7 @@ async function mytrial(b: Row) {
   const sc = school(b.school) || t.loc, cals = await receptionistCalendars(), here = cals.filter((c) => c.loc === sc);
   const cal = here.find((c) => norm(c.cls) === norm(s(b.class) || t.cls)) ?? pick(here, s(b.class) || t.cls, "");
   if (!cal) return { ...noClass(cals, sc, s(b.class) || t.cls, ""), school: sc };
-  const got = await freeTimes(cal, ""), free = got.filter((x) => !(sc === t.loc && new Date(x.iso).getTime() === new Date(t.iso).getTime()));
+  const got = await freeTimes(cal, "", true), free = got.filter((x) => !(sc === t.loc && new Date(x.iso).getTime() === new Date(t.iso).getTime()));
   if (!s(b.slot) && !s(b.time)) return { ok: false, need_time: true, school: sc, class: cal.cls, say: "Which day would suit instead? Use Find trial times for " + cal.cls + " at " + sc + ", then move it to the time they pick." };
   const hit = matchTime(free, b); if (!hit && got.failed) return BUSY; if (!hit) return { ok: false, say: "That time isn't free for " + cal.cls + " at " + sc + ". The next free times are " + sayList(free.slice(0, 3).map((x) => x.when)) + "." };
   const to = { ...plan, school: sc, class: cal.cls, when: hit.when, was };
@@ -226,7 +294,7 @@ async function rebook(b: Row) {
   const m = await myMissed(b); if (!m) return { ok: false, say: "I can't find the missed trial for this number. Offer a callback." };
   const sc = school(b.school) || m.school, here = (await receptionistCalendars()).filter((c) => c.loc === sc), want = s(b.class) || m.cls;
   const cal = here.find((c) => norm(c.cls) === norm(want)) ?? pick(here, want, ""); if (!cal) return { ok: false, say: sc + " doesn't have " + plain(want) + " trials. Offer " + m.school + ", or a callback." };
-  const list = await freeTimes(cal, ""), hit = matchTime(list, b); if (!hit && list.failed) return BUSY;
+  const list = await freeTimes(cal, "", true), hit = matchTime(list, b); if (!hit && list.failed) return BUSY;
   if (!hit) return { ok: false, say: "That time isn't free for " + cal.cls + " at " + sc + ". The next free times are " + sayList(list.slice(0, 3).map((x) => x.when)) + "." };
   const kids = m.child.split(/\s*(?:&|,|\band\b)\s*/i).filter(Boolean), [first, ...rest] = m.parent.split(/\s+/), plan = { trial: m.id, school: sc, class: cal.cls, when: hit.when, kids: kids.join(" and "), parent: m.parent };
   if ((await sql`select value from ama_os.settings where key = 'voice_rebook'`)[0]?.value !== "on") return { ok: true, test: true, ...plan, say: "Test mode, nothing was booked. It would rebook " + (plan.kids || m.parent) + " into " + cal.cls + " at " + sc + " on " + hit.when + "." };
@@ -244,9 +312,20 @@ async function missedresult(b: Row) {
 
 /** 17 Dec 2026 (Tate's test call): GHL only hands the agent the fields ticked when the action was last tested, so anything added later (camp,
  *  events_say) never reached her. "say" always does, so the same facts go on the end of it, under the names her script uses. */
+/** 20 Dec 2026 (Tate: "add to both AI our closed dates for each location so people can ask that"): the days coming up that this school is closed: the hub's
+ *  shared list plus its own Christmas break days, and the days it is open over the break. */
+async function closedDays(sc: string | null): Promise<Row> {
+  if (!sc) return { closed_say: "Closed days are different at each school. Ask which school, then use this action again with it." };
+  const now = ymd(new Date()), end = ymd(new Date(Date.now() + 366 * 864e5)), map = await closed(sc), days = Object.keys(map).filter((d) => d >= now && d <= end).sort();
+  if (!Object.values(map).some((v) => v !== "Christmas break")) return { closed_say: "The closed days couldn't be read just now. Don't guess: offer a callback." };
+  const year = (d: string) => d.slice(0, 4) !== now.slice(0, 4) ? " " + d.slice(0, 4) : "", open = (BREAK_OPEN[sc] ?? []).filter((d) => d >= now && d < BREAK.back), early = BREAK_EARLY[sc];
+  return { closed_say: sc + " is closed on: " + days.map((d) => dlabel(d) + year(d) + (/^closed$/i.test(map[d]) ? "" : " (" + map[d].replace(/\s*\(public holiday\)/i, " public holiday") + ")")).join("; ") + "."
+    + (now < BREAK.back ? " Over the Christmas break " + sc + (open.length ? " only has classes on: " + open.map(dlabel).join("; ") + "." : " has no more classes.") + (early && early.days.some((d) => d >= now) ? " " + early.say + "." : "") + " The full timetable is back from " + dlabel(BREAK.back) + "." : "")
+    + " On any other date " + sc + " keeps its normal timetable. Other schools have different closed days." };
+}
 function inSay(o: Row): Row {
   const c = o.camp as { hours: string; open_days: string[]; full_days: string[]; themes: string[] } | undefined;
-  return { ...o, say: [s(o.say), "Background, only if they ask. offers_say: " + s(o.offers_say), "events_say: " + s(o.events_say),
+  return { ...o, say: [s(o.say), "Background, only if they ask. offers_say: " + s(o.offers_say), "events_say: " + s(o.events_say), "closed_say (only the dates they ask about, never the whole list): " + s(o.closed_say),
     c ? "Camp open_days (running, with places): " + c.open_days.join(", ") + ". Camp full_days: " + (c.full_days.join(", ") || "none") + ". Camp themes: " + c.themes.join("; ") + "." : ""].filter(Boolean).join(" ") };
 }
 
@@ -270,14 +349,14 @@ Deno.serve(async (req) => {
   if ((b.args && typeof b.args === "object")) b = { ...(b.args as Row), ...b }; // some agents wrap the parameters
   const given = req.headers.get("x-ama-key") ?? url.searchParams.get("key") ?? s(b.key);
   if (!given || !same(given, await voiceKey())) return json({ ok: false, error: "Not allowed" }, 401);
-  const act = s(url.searchParams.get("act") ?? b.act).toLowerCase();
+  const act = s(url.searchParams.get("act") ?? b.act).toLowerCase(), t0 = Date.now();
   let out: Row;
   try {
-    out = act === "classes" ? inSay(Object.assign({}, ...await Promise.all([classes(b), offersFor(school(b.school || b.location)), eventsFor()])) as Row) : act === "times" ? await times(b) : act === "book" ? await book(b) : act === "callback" ? await callback(b) : act === "mytrial" ? await mytrial(b)
+    out = act === "classes" ? inSay(Object.assign({}, ...await Promise.all([classes(b), offersFor(school(b.school || b.location)), eventsFor(), closedDays(school(b.school || b.location))])) as Row) : act === "times" ? await times(b) : act === "book" ? await book(b) : act === "callback" ? await callback(b) : act === "mytrial" ? await mytrial(b)
       : act === "missed" ? await missed(b) : act === "rebook" ? await rebook(b) : act === "missedresult" ? await missedresult(b)
       : { ok: false, say: "Unknown action (classes, times, book, mytrial, callback, missed, rebook or missedresult)." };
   } catch (e) { console.log("amaos-voice " + act + ": " + String((e as Error)?.message ?? e)); out = { ok: false, say: "Something went wrong on our side. A team member will call back." }; }
   const keep = { ...b }; delete keep.key;
-  try { await sql`insert into ama_os.voice_calls (act, input, result, booked) values (${act}, ${sql.json(keep as never)}, ${sql.json(out as never)}, ${!!out.booked})`; } catch (e) { console.log("voice_calls: " + e); }
+  try { await sql`insert into ama_os.voice_calls (act, input, result, booked, ms) values (${act}, ${sql.json(keep as never)}, ${sql.json(out as never)}, ${!!out.booked}, ${Date.now() - t0})`; } catch (e) { console.log("voice_calls: " + e); }
   return json(out);
 });

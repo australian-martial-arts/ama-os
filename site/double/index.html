@@ -34,34 +34,66 @@
   .alrt{display:flex;align-items:center;gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:14px 0 0;font-size:14px;color:var(--ink2)}.alrt span{flex:1}
   .alrt.on{border-color:var(--green);color:var(--ink)}.alrt button{font:600 13px Inter,sans-serif;border-radius:9px;padding:8px 12px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);white-space:nowrap}.alrt .go{background:var(--green);border-color:var(--green);color:#fff}
   header select option{color:#000} header .out{background:none;border:0;color:#fff;opacity:.8;font:500 13px Inter,sans-serif;padding:6px}
-  main{max-width:820px;margin:0 auto;padding:14px 14px 60px}
-  .hero{background:var(--panel);border:1px solid var(--line);border-radius:22px;overflow:hidden;margin:0 0 14px;box-shadow:0 6px 24px rgba(0,0,0,.06)}
-  .hero.hot{border-color:var(--gold);box-shadow:0 0 0 3px var(--gold),0 6px 24px rgba(0,0,0,.08)}
-  .hh{display:flex;align-items:center;gap:14px;padding:16px 18px 12px}
-  .clock{flex:none;width:74px;height:74px;border-radius:50%;display:grid;place-items:center;text-align:center;background:var(--panel2);border:1px solid var(--line)}
-  .clock b{display:block;font-size:26px;font-weight:800;line-height:1} .clock small{font-size:11px;color:var(--ink3);font-weight:600;text-transform:uppercase;letter-spacing:.06em}
-  .hero.hot .clock{background:var(--gold);border-color:var(--gold);color:#3a2f00} .hero.hot .clock small{color:#5c4a00}
-  .hh h2{margin:0;font-size:20px;font-weight:800;line-height:1.2} .hh p{margin:2px 0 0;color:var(--ink3);font-size:14px}
-  .bar{position:relative;height:8px;background:var(--panel2);margin:0 18px 14px;border-radius:999px;overflow:hidden;display:flex}
-  .bar i{display:block;height:100%} .bar .a{background:var(--green)} .bar .rest{flex:1}
-  .ticks{display:flex;justify-content:space-between;margin:-8px 18px 12px;color:var(--ink3);font-size:12px;font-weight:600}
-  .cols{display:grid;grid-template-columns:1fr 1fr;gap:0;border-top:1px solid var(--line)} @media(max-width:560px){.cols{grid-template-columns:1fr}}
-  .col{padding:14px 18px 16px} .col + .col{border-left:1px solid var(--line)} @media(max-width:560px){.col + .col{border-left:0;border-top:1px solid var(--line)}}
-  .col h3{display:flex;align-items:baseline;gap:8px;margin:0 0 10px;font-size:13px;text-transform:uppercase;letter-spacing:.08em}
-  .col h3 b{font-size:32px;letter-spacing:0;line-height:1} .stay h3{color:var(--stayInk)} .go h3{color:var(--goInk)}
-  .kids{display:flex;flex-wrap:wrap;gap:8px}
-  .kid{display:flex;align-items:center;gap:8px;border-radius:999px;padding:5px 12px 5px 5px;font-weight:600;font-size:16px}
+  /* 19 Dec 2026 (Tate: "make the double class page better, could be way better"): built for the class tablet on the wall (landscape),
+     still works on a phone. Big countdown ring that changes colour with the phase, names you can read from across the room,
+     today's changeovers down the side, and on a wide screen the music sits in a card in the corner instead of a bar over the list. */
+  main{max-width:1320px;margin:0 auto;padding:16px 16px 60px;display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-items:start}
+  @media(min-width:1000px){main{grid-template-columns:minmax(0,1fr) 340px;padding:20px 20px 40px}}
+  .mainc{min-width:0}
+  .hero{--ph:var(--green);--phBg:var(--stay);background:var(--panel);border:1px solid var(--line);border-radius:24px;overflow:hidden;box-shadow:0 8px 30px rgba(0,0,0,.07);position:relative}
+  .hero:before{content:"";position:absolute;left:0;right:0;top:0;height:6px;background:var(--ph)}
+  .hero.ph-before{--ph:#8a9c91;--phBg:var(--panel2)} .hero.ph-hot{--ph:var(--gold);--phBg:#fff6c7;border-color:var(--gold);box-shadow:0 0 0 3px var(--gold),0 8px 30px rgba(0,0,0,.08)}
+  .hero.ph-second{--ph:#1e63d0;--phBg:#e8f0fd}
+  @media (prefers-color-scheme:dark){.hero.ph-hot{--phBg:#2e2800}.hero.ph-second{--ph:#6ea2ff;--phBg:#13213a}}
+  .hh{display:flex;align-items:center;gap:22px;padding:24px 24px 18px}
+  .ring{flex:none;position:relative;width:132px;height:132px} .ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+  .ring circle{fill:none;stroke-width:11} .ring .bg{stroke:var(--panel2)} .ring .fg{stroke:var(--ph);stroke-linecap:round;transition:stroke-dashoffset .9s linear}
+  .ring .ctr{position:absolute;inset:0;display:grid;place-content:center;text-align:center}
+  .ring .ctr b{font-size:40px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.02em} .ring .ctr small{font-size:12px;font-weight:700;color:var(--ink3);margin-top:4px;text-transform:uppercase;letter-spacing:.06em}
+  .ht{flex:1;min-width:0}
+  .phase{display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--ink);background:var(--phBg);border-radius:999px;padding:4px 12px 4px 10px}
+  .phase:before{content:"";width:9px;height:9px;border-radius:50%;background:var(--ph)} .ph-hot .phase:before,.ph-first .phase:before,.ph-second .phase:before{animation:dot 1.6s ease-in-out infinite}
+  @keyframes dot{50%{opacity:.35}} @media (prefers-reduced-motion:reduce){.phase:before{animation:none!important}}
+  .hh h2{margin:8px 0 2px;font-size:32px;font-weight:800;line-height:1.1;letter-spacing:-.01em} .hh p{margin:0;color:var(--ink3);font-size:15px}
+  .tl{position:relative;margin:14px 0 0;display:grid;grid-template-columns:var(--a) var(--b);gap:4px;height:30px}
+  .tl span{border-radius:8px;background:var(--panel2);display:flex;align-items:center;padding:0 10px;font-size:12px;font-weight:700;color:var(--ink3);overflow:hidden;white-space:nowrap;position:relative}
+  .tl span i{position:absolute;left:0;top:0;bottom:0;background:var(--ph);opacity:.22} .tl span em{position:relative;font-style:normal}
+  .tl .now{position:absolute;top:-4px;bottom:-4px;width:3px;border-radius:2px;background:var(--ink);transition:left .9s linear}
+  .tlt{display:flex;justify-content:space-between;color:var(--ink3);font-size:12px;font-weight:600;margin-top:4px}
+  .cols{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--line)} @media(max-width:640px){.cols{grid-template-columns:1fr}}
+  .col{padding:18px 24px 22px;min-width:0} .col + .col{border-left:1px solid var(--line)} @media(max-width:640px){.col + .col{border-left:0;border-top:1px solid var(--line)}}
+  .col h3{display:flex;align-items:center;gap:12px;margin:0 0 14px;font-size:15px;font-weight:800}
+  .col h3 b{font-size:40px;line-height:1;font-weight:800;min-width:1.2ch} .col h3 span{display:block} .col h3 small{display:block;font-size:13px;font-weight:600;color:var(--ink3)}
+  .stay h3{color:var(--stayInk)} .go h3{color:var(--goInk)}
+  .kids{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}
+  .kid{display:flex;align-items:center;gap:10px;border-radius:14px;padding:7px 12px 7px 7px;font-weight:700;font-size:19px;min-width:0}
+  .kid span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .stay .kid{background:var(--stay)} .go .kid{background:var(--go)}
-  .kid i{font-style:normal;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:800;color:#fff}
+  .kid i{flex:none;font-style:normal;width:36px;height:36px;border-radius:10px;display:grid;place-items:center;font-size:13px;font-weight:800;color:#fff}
   .stay .kid i{background:var(--green)} .go .kid i{background:#d9822b}
-  .none{color:var(--ink3);margin:0}
-  .extra{border-top:1px solid var(--line);padding:10px 18px 14px;color:var(--ink2);font-size:14px} .extra b{color:var(--ink)}
-  .sec{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--ink3);margin:20px 4px 8px;font-weight:700}
-  .row{display:flex;align-items:center;gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:0 0 8px}
-  @media (max-width:480px){.row .n{display:none}} .row .tm,.row .pill{flex:none} .row .tm{font-weight:800;white-space:nowrap} .row .n{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--ink2);font-size:14px;white-space:nowrap} .pill{border-radius:999px;padding:3px 10px;font-size:13px;font-weight:700;white-space:nowrap}
+  .kid[data-mid]{cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none} .kid.mv{box-shadow:inset 0 0 0 2px currentColor} .kid.mv span:after{content:" \2194";font-size:13px;opacity:.6}
+  .mvh{margin:0;padding:0 24px 14px;color:var(--ink3);font-size:13px}
+  .dtoast{position:fixed;left:50%;bottom:max(24px,env(safe-area-inset-bottom));transform:translateX(-50%);background:#111;color:#fff;border-radius:14px;padding:12px 16px;display:flex;gap:14px;align-items:center;z-index:30;box-shadow:0 10px 30px rgba(0,0,0,.3);max-width:92vw;font:600 15px Inter,sans-serif}
+  .dtoast[hidden]{display:none} .dtoast button{background:none;border:0;color:var(--gold);font:800 15px Inter,sans-serif;padding:4px}
+  body.muon .dtoast{bottom:230px} @media(min-width:1000px){body.muon .dtoast{bottom:24px}}
+  .none{color:var(--ink3);margin:0;font-size:15px}
+  .extra{border-top:1px solid var(--line);padding:14px 24px 18px;display:flex;flex-wrap:wrap;gap:10px 22px;font-size:15px;color:var(--ink2)} .extra > div{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+  .extra b{color:var(--ink);margin-right:2px} .extra .ch{background:var(--panel2);border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-weight:600;color:var(--ink);font-size:14px}
+  .side{display:flex;flex-direction:column;gap:12px;min-width:0}
+  @media(min-width:1000px){.side{position:sticky;top:84px}body.muon .side{max-height:calc(100vh - 84px - 300px);overflow:auto}}
+  .sec{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--ink3);margin:2px 4px 0;font-weight:700}
+  .sched{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:6px}
+  .row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:4px 12px;border-radius:13px;padding:10px 12px}
+  .row + .row{border-top:1px solid var(--line)} .row.cur{background:var(--panel2);border-top-color:transparent} .row.cur + .row{border-top-color:transparent}
+  .row.done{opacity:.55} .row .tm{font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums} .row .n{color:var(--ink3);font-size:13px;grid-column:2}
+  .row .st{grid-row:1/3;grid-column:1;width:12px;height:12px;border-radius:50%;border:2px solid var(--line)} .row.cur .st{background:var(--green);border-color:var(--green)} .row.done .st{background:var(--line)}
+  .row .tm{grid-column:2} .row .pills{grid-row:1/3;grid-column:3;display:flex;flex-direction:column;gap:4px;align-items:flex-end}
+  .pill{border-radius:999px;padding:2px 9px;font-size:12px;font-weight:700;white-space:nowrap}
   .pill.s{background:var(--stay);color:var(--stayInk)} .pill.g{background:var(--go);color:var(--goInk)}
-  .empty{background:var(--panel);border:1px dashed var(--line);border-radius:18px;padding:34px 20px;text-align:center;color:var(--ink2)} .empty b{display:block;color:var(--ink);font-size:18px;margin-bottom:4px}
-  .foot{color:var(--ink3);font-size:13px;text-align:center;margin:18px 0 0} .err{color:var(--err);font-size:14px;margin:0 0 10px}
+  .empty{background:var(--panel);border:1px dashed var(--line);border-radius:20px;padding:48px 20px;text-align:center;color:var(--ink2);font-size:16px} .empty b{display:block;color:var(--ink);font-size:24px;margin-bottom:6px}
+  .foot{color:var(--ink3);font-size:13px;text-align:center;margin:14px 0 0} .err{color:var(--err);font-size:14px;margin:0 0 10px}
+  .hclock{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums;margin-right:4px;white-space:nowrap} @media(max-width:520px){.hclock{display:none}}
+  @media(max-width:640px){.hh{gap:14px;padding:20px 16px 14px}.ring{width:96px;height:96px}.ring .ctr b{font-size:28px}.hh h2{font-size:23px}.col{padding:16px}.kid{font-size:17px}.kids{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}.extra{padding:12px 16px}}
   .sign{max-width:420px;margin:20px auto} .card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:20px;box-shadow:0 6px 24px rgba(0,0,0,.06)}
   .sign h2{margin:0 0 4px;font-size:22px;font-weight:800} .sign p{color:var(--ink2);margin:0 0 12px}
   .seg{display:flex;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:4px;margin:0 0 12px} .seg button{flex:1;border:0;background:none;border-radius:9px;padding:9px;font:600 14px Inter,sans-serif;color:var(--ink2)}
@@ -71,25 +103,70 @@
   .big{width:100%;border:0;border-radius:14px;background:var(--green);color:#fff;font:700 17px Inter,sans-serif;padding:15px;margin-top:8px} .big:disabled{opacity:.5} .or{text-align:center;color:var(--ink3);font-size:13px;margin:4px 0 10px}
   .sign .err{min-height:1.3em;margin:8px 0 0}
   /* 18 Dec 2026 (Tate): the Spotify remote (the Spotify app on this tablet, AMA's account) */
-  .mu .wake{display:inline-block;background:#1db954;color:#fff;font-weight:700;border-radius:999px;padding:8px 16px;text-decoration:none;margin:4px 8px 0 0}.mu{position:fixed;left:0;right:0;bottom:0;z-index:4;background:var(--panel);border-top:1px solid var(--line);box-shadow:0 -6px 24px rgba(0,0,0,.08);padding:10px 14px max(10px,env(safe-area-inset-bottom))}
-  .mu[hidden]{display:none} .mu .in{max-width:820px;margin:0 auto;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-  .mu .art{flex:none;width:48px;height:48px;border-radius:8px;background:var(--panel2) center/cover;border:1px solid var(--line)}
-  .mu .tr{flex:1 1 160px;min-width:0} .mu .tr b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px} .mu .tr span{display:block;color:var(--ink3);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .mu .ctl{display:flex;align-items:center;gap:6px;flex:none}
-  .mu button{border:1px solid var(--line);background:var(--panel2);color:var(--ink);border-radius:999px;min-width:44px;height:44px;padding:0 12px;font:700 15px Inter,sans-serif;display:grid;place-items:center}
-  .mu button.pp{background:var(--green);border-color:var(--green);color:#fff;min-width:52px;height:52px;font-size:18px} .mu button:disabled{opacity:.45}
-  .mu .vol{display:flex;align-items:center;gap:6px;flex:none;color:var(--ink3);font-size:13px;font-weight:600} .mu input[type=range]{width:120px;accent-color:var(--green)}
-  .mu select{max-width:200px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);border-radius:10px;padding:10px;font:600 14px Inter,sans-serif}
-  .mu .msg{flex-basis:100%;color:var(--err);font-size:13px;margin:0} .mu .msg:empty{display:none}
-  .mu label.dk{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--ink2);flex:none}
-  body.muon main{padding-bottom:170px}
+  /* 20 Dec 2026 (Tate: "feel like you could make the music player better", "we only use it on a tablet like this" (portrait), "make it feel like
+     Spotify"): a dark music-app player whatever the page theme. Each song gets a coloured cover (from its title) that tints the panel, a white
+     round play button, a thin progress bar with the times either side, green for what is on, and Up next: Now playing and the songs coming, in
+     play order, tap one to play it. */
+  .mu{--mh:150;--mfg:#fff;--msub:#b3b3b3;--mon:#3fd07a;position:fixed;left:0;right:0;bottom:0;z-index:4;color:var(--mfg);color-scheme:dark;
+    background:linear-gradient(180deg,hsl(var(--mh) 38% 20%) 0%,#121212 75%);border-radius:16px 16px 0 0;box-shadow:0 -8px 28px rgba(0,0,0,.25);
+    padding:16px 18px max(14px,env(safe-area-inset-bottom));transition:background .6s}
+  .mu[hidden],.mu [hidden]{display:none!important}
+  .mu .in{max-width:860px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"hd ctl" "sk sk" "q q" "ft ft" "sv sv" "msg msg";column-gap:20px;row-gap:10px;align-items:center}
+  .mu .hd{grid-area:hd;display:flex;align-items:center;gap:14px;min-width:0}
+  .mu .art{flex:none;width:60px;height:60px;border-radius:6px;background:hsl(var(--mh) 45% 38%) center/cover;color:rgba(255,255,255,.85);display:grid;place-items:center;box-shadow:0 4px 14px rgba(0,0,0,.45);position:relative;overflow:hidden}
+  .mu .art::before{content:"";position:absolute;inset:0;background:linear-gradient(135deg,rgba(255,255,255,.18),rgba(0,0,0,.25))} .mu .art>*{position:relative} .mu .art svg{width:26px;height:26px}
+  .mu .eq{display:flex;align-items:flex-end;gap:3px;height:20px} .mu .eq i{width:4px;border-radius:1px;background:var(--mon);height:30%;animation:mueq .9s ease-in-out infinite}
+  .mu .art .eq i{background:#fff} .mu .n .eq{height:14px;gap:2px} .mu .n .eq i{width:3px}
+  .mu .eq i:nth-child(2){animation-delay:-.35s} .mu .eq i:nth-child(3){animation-delay:-.6s}
+  @keyframes mueq{0%,100%{height:30%}50%{height:100%}} @media (prefers-reduced-motion:reduce){.mu .eq i{animation:none;height:70%}}
+  .mu .tr{flex:1 1 0;min-width:0} .mu .tr b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:17px;font-weight:700;line-height:1.3;letter-spacing:-.01em}
+  .mu .tr span{display:block;color:var(--msub);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mu button{border:0;background:transparent;color:var(--msub);border-radius:999px;width:48px;height:48px;padding:0;display:grid;place-items:center;font:700 14px Inter,sans-serif;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .1s,color .1s}
+  .mu button svg{width:24px;height:24px} .mu button:active{color:var(--mfg);transform:scale(.94)} .mu button:focus-visible{outline:2px solid var(--mfg);outline-offset:2px} .mu button:disabled{opacity:.4}
+  .mu .ctl{grid-area:ctl;display:flex;align-items:center;gap:6px} .mu #muPrev,.mu #muNext{color:var(--mfg)}
+  .mu button.pp{width:60px;height:60px;background:#fff;color:#000;margin:0 6px} .mu button.pp svg{width:26px;height:26px} .mu button.pp:active{transform:scale(.94)}
+  .mu button.tg{width:44px;height:44px;position:relative} .mu button.tg svg{width:22px;height:22px}
+  .mu button.tg[aria-pressed="true"]{color:var(--mon)} .mu button.tg[aria-pressed="true"]::after{content:"";position:absolute;bottom:4px;left:50%;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:var(--mon)}
+  .mu .sk{grid-area:sk;display:grid;grid-template-columns:40px 1fr 40px;align-items:center;gap:10px;font:500 12px Inter,sans-serif;color:var(--msub);font-variant-numeric:tabular-nums}
+  #muCur{order:-1;text-align:right} #muDur{text-align:left}
+  .mu .sk input{--p:0%;-webkit-appearance:none;appearance:none;width:100%;height:28px;margin:0;background:transparent;cursor:pointer}
+  .mu .sk input::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:linear-gradient(90deg,#fff var(--p),rgba(255,255,255,.3) var(--p))}
+  .mu .sk input::-moz-range-track{height:4px;border-radius:2px;background:linear-gradient(90deg,#fff var(--p),rgba(255,255,255,.3) var(--p))}
+  .mu .sk input::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:#fff;margin-top:-5px;border:0;box-shadow:0 2px 4px rgba(0,0,0,.4)}
+  .mu .sk input::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:#fff;border:0}
+  .mu .sk input:active::-webkit-slider-runnable-track{background:linear-gradient(90deg,var(--mon) var(--p),rgba(255,255,255,.3) var(--p))}
+  .mu .q{grid-area:q;border-top:1px solid rgba(255,255,255,.1);padding-top:10px} .mu .qh{margin:6px 0 4px 8px;font-size:15px;font-weight:700;color:var(--mfg)}
+  .mu .qs{max-height:min(42vh,360px);overflow:auto;overscroll-behavior:contain}
+  .mu ol{list-style:none;margin:0;padding:0}
+  .mu ol button{width:100%;height:auto;min-height:54px;border-radius:6px;display:grid;grid-template-columns:28px 1fr;place-items:center start;gap:12px;text-align:left;padding:6px 8px;color:var(--mfg);font:500 15px/1.3 Inter,sans-serif}
+  .mu ol button:active{background:rgba(255,255,255,.1);transform:none} .mu ol button small{display:block;color:var(--msub);font-size:13px;font-weight:400}
+  .mu ol button .n{justify-self:center;display:grid;place-items:center;color:var(--msub);font-size:14px;font-weight:500;font-variant-numeric:tabular-nums}
+  .mu ol button span{min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .mu ol li.now button{color:var(--mon);font-weight:600}
+  .mu .ft{grid-area:ft;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  .mu select{flex:1 1 200px;min-width:0;max-width:340px;border:0;background:rgba(255,255,255,.1);color:var(--mfg);border-radius:8px;height:44px;padding:0 12px;font:600 14px Inter,sans-serif}
+  .mu select option{background:#282828;color:#fff}
+  .mu button.qb{width:auto;height:44px;padding:0 16px 0 12px;gap:8px;display:flex;align-items:center;border:1px solid rgba(255,255,255,.35);color:var(--mfg);flex:none} .mu button.qb svg{width:18px;height:18px}
+  .mu button.qb[aria-expanded="true"]{border-color:var(--mon);color:var(--mon)}
+  .mu label.dk{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--msub);flex:none;min-height:44px;cursor:pointer}
+  .mu label.dk input{position:absolute;opacity:0;width:1px;height:1px} .mu .sw{width:40px;height:24px;border-radius:999px;background:rgba(255,255,255,.25);position:relative;transition:background .15s;flex:none}
+  .mu .sw::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .15s}
+  .mu label.dk input:checked+.sw{background:var(--mon)} .mu label.dk input:checked+.sw::after{transform:translateX(16px)} .mu label.dk input:focus-visible+.sw{outline:2px solid #fff;outline-offset:2px}
+  .mu .vol{display:flex;align-items:center;gap:6px;flex:none;color:var(--msub);font-size:13px;font-weight:600} .mu .vol input{width:120px;accent-color:var(--mon)}
+  .mu .wake{display:inline-block;background:var(--mon);color:#000;font-weight:700;border-radius:999px;padding:10px 18px;text-decoration:none}
+  .mu .sv{grid-area:sv;color:rgba(255,255,255,.45);font-size:12px} .mu .sv:empty{display:none}
+  .mu .msg{grid-area:msg;color:#ff9a8a;font-size:13px;margin:0} .mu .msg:empty{display:none}
+  body.muon main{padding-bottom:270px}
+  @media(min-width:1000px){
+    .mu{left:auto;right:max(20px,calc((100vw - 1320px) / 2 + 20px));bottom:20px;width:360px;border-radius:12px}
+    .mu .in{grid-template-columns:1fr;grid-template-areas:"hd" "sk" "ctl" "q" "ft" "sv" "msg"} .mu .ctl{justify-content:space-between}
+    .mu select{max-width:none;flex:1 1 0} .mu label.dk{flex-basis:100%} body.muon main{padding-bottom:40px} }
 </style>
 </head>
 <body>
-<header><div class="t"><b>Little Dragons double class</b><small id="sub">Who is staying, who is going home</small></div><select id="sch" hidden></select><button class="out inst" id="inst" hidden>Install</button><button class="out" id="out" hidden>Sign out</button></header>
+<header><div class="t"><b>Little Dragons double class</b><small id="sub">Who is staying, who is going home</small></div><span class="hclock" id="hclock"></span><select id="sch" hidden></select><button class="out inst" id="inst" hidden>Install</button><button class="out" id="out" hidden>Sign out</button></header>
 <div class="isheet" id="isheet" hidden><div class="ibox"><div class="ihd"><img src="/icons/icon-192.png" alt=""><div><b id="ittl">Install Double class</b><span>Opens straight to this page, one tap away.</span></div></div><div id="isteps"></div><div class="irow"><button type="button" id="ino">Not now</button><button type="button" class="go" id="igo">Install</button></div></div></div>
 <main id="main"></main>
-<div class="mu" id="mu" hidden><div class="in"><div class="art" id="muArt"></div><div class="tr"><b id="muT">Music</b><span id="muA">Spotify on this tablet</span></div><div class="ctl"><button type="button" id="muPrev" aria-label="Previous song">&#9198;</button><button type="button" class="pp" id="muPP" aria-label="Play">&#9654;</button><button type="button" id="muNext" aria-label="Next song">&#9197;</button></div><div class="vol"><span>Vol</span><input type="range" id="muVol" min="0" max="100" step="5" aria-label="Volume"></div><select id="muPl" aria-label="Playlist"><option value="">Playlist…</option></select><label class="dk"><input type="checkbox" id="muDuck"> Quieter at change-over</label><a class="wake" id="muWake" hidden href="intent://open#Intent;scheme=spotify;package=com.spotify.music;S.browser_fallback_url=https%3A%2F%2Fopen.spotify.com%2F;end">Start Spotify</a><p class="msg" id="muMsg"></p></div></div>
+<div class="mu" id="mu" hidden><div class="in"><div class="hd"><div class="art" id="muArt"></div><div class="tr"><b id="muT">Music</b><span id="muA">Spotify on this tablet</span></div></div><div class="sk" id="muSk" hidden><input type="range" id="muSeek" min="0" max="1000" step="1" value="0" aria-label="Where in the song"><span id="muCur">0:00</span><span id="muDur">0:00</span></div><div class="ctl"><button type="button" class="tg" id="muShuf" hidden aria-pressed="true" aria-label="Shuffle" title="Play the songs in a random order"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3.5c2 0 3.2 1 4.3 2.6l2.4 4.8c1.1 1.6 2.3 2.6 4.3 2.6H21M3 17h3.5c1.4 0 2.4-.5 3.2-1.3M14.3 8.3c.8-.8 1.8-1.3 3.2-1.3H21M18 4l3 3-3 3M18 14l3 3-3 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button type="button" id="muPrev" aria-label="Previous song"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5v14M19 5.5v13L9 12z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg></button><button type="button" class="pp" id="muPP" aria-label="Play"></button><button type="button" id="muNext" aria-label="Next song"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 5v14M5 5.5v13L15 12z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg></button><button type="button" class="tg" id="muLoop" hidden aria-pressed="true" aria-label="Loop" title="Start the playlist again when it ends"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11V9a3 3 0 0 1 3-3h13M17 3l3 3-3 3M20 13v2a3 3 0 0 1-3 3H4M7 21l-3-3 3-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div><div class="q" id="muQ" hidden><div class="qs" id="muQl"></div></div><div class="ft"><select id="muPl" aria-label="Playlist"><option value="">Playlist…</option></select><button type="button" class="qb" id="muQb" hidden aria-expanded="false" aria-controls="muQ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h11M4 12h11M4 18h7M18 14v6M15 17h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Up next</span></button><label class="dk"><input type="checkbox" id="muDuck" role="switch"><span class="sw" aria-hidden="true"></span>Quieter at change-over</label><div class="vol" id="muVolW"><span>Vol</span><input type="range" id="muVol" min="0" max="100" step="5" aria-label="Volume"></div><a class="wake" id="muWake" hidden href="intent://open#Intent;scheme=spotify;package=com.spotify.music;S.browser_fallback_url=https%3A%2F%2Fopen.spotify.com%2F;end">Start Spotify</a></div><small class="sv" id="muSv"></small><p class="msg" id="muMsg"></p></div></div>
 <script>
 'use strict';
 (() => {
@@ -100,7 +177,7 @@
   const mm = (t) => { const [h, m] = String(t || '').split(':').map(Number); return (h || 0) * 60 + (m || 0); };
   const ini = (n) => String(n || '?').trim().split(/\s+/).slice(0, 2).map((x) => x[0] || '').join('').toUpperCase();
   const short = (n) => { const p = String(n || '').trim().split(/\s+/); return p.length > 1 ? p[0] + ' ' + p[p.length - 1][0] + '.' : p[0]; };
-  let device = localStorage.getItem(KEY) || '', school = localStorage.getItem(SK) || '', mode = 'pin', timer = 0, D = null, at = 0;
+  let VIEW = false, device = localStorage.getItem(KEY) || '', school = localStorage.getItem(SK) || '', mode = 'pin', timer = 0, D = null, at = 0;
   const session = () => { try { const ref = new URL(CFG.supabaseUrl).hostname.split('.')[0], j = JSON.parse(localStorage.getItem('sb-' + ref + '-auth-token') || 'null');
     return j && j.access_token && j.expires_at * 1000 > Date.now() + 30000 ? { token: j.access_token, name: (j.user && j.user.user_metadata && j.user.user_metadata.name) || (j.user && j.user.email) || '' } : null; } catch (e) { return null; } };
   async function osLogin(sch) { // already signed in to AMA OS in this browser: use that (read only, never renewed here)
@@ -110,8 +187,11 @@
     if (j.ok) { device = j.token; localStorage.setItem(KEY, device); school = j.school; localStorage.setItem(SK, school); localStorage.removeItem('amaDoubleNoAuto'); }
     return j;
   }
+  /* 19 Dec 2026 (Tate: "make it so I can see the double class without connecting my device"): signed in to AMA OS in this browser, the page
+     just shows the list with that sign-in (never renewed here): nothing is connected, no music, no alerts. "Use as the class tablet" connects it. */
   async function call(body) {
-    const r = await fetch(URL_, { method: 'POST', signal: AbortSignal.timeout ? AbortSignal.timeout(20000) : undefined, headers: { 'content-type': 'application/json', apikey: CFG.supabaseAnonKey || '', Authorization: 'Bearer ' + (CFG.supabaseAnonKey || '') }, body: JSON.stringify(Object.assign({ device }, body)) });
+    const vs = VIEW && !device ? session() : null; if (VIEW && !device && !vs) { VIEW = false; clearInterval(timer); signView(); throw new Error('Your AMA OS sign-in has run out. Open AMA OS, then come back.'); }
+    const r = await fetch(URL_, { method: 'POST', signal: AbortSignal.timeout ? AbortSignal.timeout(20000) : undefined, headers: { 'content-type': 'application/json', apikey: CFG.supabaseAnonKey || '', Authorization: 'Bearer ' + (vs ? vs.token : CFG.supabaseAnonKey || '') }, body: JSON.stringify(vs ? body : Object.assign({ device }, body)) });
     const j = await r.json().catch(() => ({ ok: false, error: 'No answer just now. Try again.' }));
     if (j.unpaired) { signOut(); throw new Error(j.error || 'Signed out.'); }
     return j;
@@ -146,28 +226,212 @@
 
   async function load(fresh) {
     try { const r = await call({ act: 'lddouble', school, fresh: !!fresh }); if (r.ok) { D = r; at = Date.now(); school = r.school; localStorage.setItem(SK, school); } else D = { error: r.error || 'Could not load.' }; }
-    catch (e) { if (!device) return; D = Object.assign({}, D || {}, { offline: true }); }
+    catch (e) { if (!device && !VIEW) return; D = Object.assign({}, D || {}, { offline: true }); }
     draw();
   }
   function mainView(fresh) {
     $('out').hidden = false; $('sch').hidden = false;
     $('sch').innerHTML = SCHOOLS.map((x) => '<option' + (x === school ? ' selected' : '') + '>' + x + '</option>').join('');
     clearInterval(timer); timer = setInterval(() => { if (document.visibilityState !== 'visible') return; if (Date.now() - at > 25000) load(true); else draw(); }, 5000);
-    $('main').innerHTML = '<p class="foot">Loading…</p>'; load(fresh); muStart();
+    $('main').innerHTML = '<p class="foot">Loading…</p>'; load(fresh);
+    if (VIEW && !device) { $('out').hidden = true; $('sub').textContent = 'Just looking, with your AMA OS sign-in. Nothing connected.'; } else muStart();
   }
-  document.addEventListener('visibilitychange', () => { if (device && document.visibilityState === 'visible') load(true); });
+  document.addEventListener('visibilitychange', () => { if ((device || VIEW) && document.visibilityState === 'visible') load(true); });
 
   // ---------- 18 Dec 2026 (Tate): music. The Spotify app plays on this tablet; these buttons control it through AMA OS (Spotify Connect). ----------
   const MU = { t: 0, s: null, lists: false, busy: 0, hot: false, was: null, drag: false };
   const muDev = () => localStorage.getItem('amaDblSpDev') || '';
-  function muStop() { clearInterval(MU.t); MU.t = 0; $('mu').hidden = true; document.body.classList.remove('muon'); }
-  function muStart() { clearInterval(MU.t); muPoll(); MU.t = setInterval(() => { if (document.visibilityState === 'visible' && !MU.busy) muPoll(); }, 5000);
-    $('muDuck').checked = localStorage.getItem('amaDblDuck') !== '0'; }
-  async function muPoll() {
+  function muStop() { try { AU.pause(); } catch (e) {} clearInterval(MU.t); MU.t = 0; $('mu').hidden = true; document.body.classList.remove('muon'); }
+  function muStart() { clearInterval(MU.t); $('muDuck').checked = localStorage.getItem('amaDblDuck') !== '0';
+    lmLoad().then((on) => { if (on) return; // AMA's own songs uploaded: play those here; otherwise the Spotify remote as before
+      muPoll(); MU.t = setInterval(() => { if (document.visibilityState === 'visible' && !MU.busy) muPoll(); }, 5000);
+      // 19 Dec 2026 (Tate: "don't need Start Spotify if using downloaded music"): keep checking for AMA's own songs; once there, Spotify and its button go
+      clearInterval(MU.lt); MU.lt = setInterval(() => { if (document.visibilityState === 'visible') lmLoad().then((on2) => { if (on2) { clearInterval(MU.t); clearInterval(MU.lt); MU.wake = 0; clearInterval(MU.wt); } }); }, 60000); }); }
+  /* 18 Dec 2026 (Tate: "i got all the music files, use that rather than spotify"): AMA's own songs, played by this page on the tablet itself.
+     Uploaded in AMA OS (Classes > Check-in tablets). The links to the songs last 12 hours, so the list is fetched again every 3 hours. */
+  const AU = new Audio(), LM = { on: false, L: [], li: 0, ti: 0, at: 0, ord: [], pi: 0, want: false, stops: [] };
+  /* 19 Dec 2026 (Tate: "the music would play for like 5 min then decide not to any more and stop"): the page remembers that the music is meant
+     to be on (play pressed here or in AMA OS) until someone presses pause. If the song stops by itself (the tablet or kiosk app paused it,
+     the song got stuck, or the page reloaded for a new version) it starts it again. What stopped it is sent to AMA OS with the tablet's
+     heartbeat (kiosk.stops), so the cause shows up. */
+  function lmWant(on) { LM.want = on; try { localStorage.setItem('amaDblMuWant', on ? String(Date.now()) : '0'); } catch (e) {} }
+  function lmStop(why) { LM.stops.push({ at: new Date().toISOString(), why, vis: document.visibilityState, pos: Math.round(AU.currentTime || 0) }); LM.stops = LM.stops.slice(-8); }
+  /* 19 Dec 2026 (Tate: "make it so it loops and shuffles and settings for that"): Shuffle and Loop buttons on the bar, both on to start, remembered on this tablet. */
+  const lmShuf = () => localStorage.getItem('amaDblMuShuf') !== '0', lmLoop = () => localStorage.getItem('amaDblMuLoop') !== '0';
+  function lmTg() { $('muShuf').setAttribute('aria-pressed', String(lmShuf())); $('muLoop').setAttribute('aria-pressed', String(lmLoop())); }
+  function lmOrd(avoid) { const n = (LM.L[LM.li] || { tracks: [] }).tracks.length, o = [...Array(n).keys()];
+    if (lmShuf()) { for (let i = n - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [o[i], o[j]] = [o[j], o[i]]; }
+      if (avoid != null && n > 1 && o[0] === avoid) o.push(o.shift()); }
+    LM.ord = o; LM.pi = Math.max(0, o.indexOf(LM.ti)); if (lmShuf() && avoid == null && n) { o.splice(LM.pi, 1); o.unshift(LM.ti); LM.pi = 0; } }
+  AU.preload = 'auto';
+  async function lmLoad() {
+    let r; try { r = await call({ act: 'music' }); } catch (e) { return LM.on; }
+    if (!r || !r.ok || !(r.lists || []).length) { if (LM.on) { AU.pause(); LM.on = false; } return false; }
+    const keep = LM.on && LM.L[LM.li] ? LM.L[LM.li].id : localStorage.getItem('amaDblMuL'), first = !LM.on;
+    LM.L = r.lists; LM.at = Date.now(); if (r.fk) LV.fk = r.fk; LM.on = true; MU.local = true;
+    LM.li = Math.max(0, LM.L.findIndex((l) => l.id === keep));
+    if (first) { LM.ti = Math.min(+(localStorage.getItem('amaDblMuI') || 0) || 0, LM.L[LM.li].tracks.length - 1); AU.volume = 1; }
+    $('mu').hidden = false; document.body.classList.add('muon'); $('muWake').hidden = true; $('muVolW').hidden = true; // own songs: the tablet's own volume buttons set the loudness
+    $('muPl').innerHTML = LM.L.map((l, i) => '<option value="' + i + '"' + (i === LM.li ? ' selected' : '') + '>' + esc(l.name) + ' (' + l.tracks.length + ')</option>').join('');
+    $('muShuf').hidden = $('muLoop').hidden = false; lmTg();
+    if (first || LM.ord.length !== LM.L[LM.li].tracks.length) lmOrd(); if (first) { const w = +(localStorage.getItem('amaDblMuWant') || 0); if (w && Date.now() - w < 900000) { LM.want = true; lmStop('page reloaded, starting again'); lmSet(true); } else lmSet(false); } lmDraw(); return true;
+  }
+  const lmT = () => (LM.L[LM.li] || { tracks: [] }).tracks[LM.ti];
+  /* 19 Dec 2026 (Tate: "it takes forever for the music to load"): each song is saved on the tablet the first time (one at a time, in the
+     background, the next songs first), so after that it starts straight away and doesn't need the internet. Songs no longer on a list are cleared. */
+  const LC = { k: 'ama-music-v1', cur: '', obj: '', run: 0, have: new Set() };
+  const lcOpen = () => ('caches' in window ? caches.open(LC.k).catch(() => null) : Promise.resolve(null));
+  async function lmSrc(t) { if (t.id) try { const c = await lcOpen(), m = c && await c.match('/__music/' + t.id);
+      if (m) { const b = await m.blob(); if (b.size > 1000) { LC.have.add(t.id); return URL.createObjectURL(b); } } } catch (e) {}
+    return t.url; }
+  async function lmSet(play) { const t = lmT(); if (!t) return; const k = t.id || t.url, same = LC.cur === k && AU.getAttribute('src');
+    localStorage.setItem('amaDblMuL', LM.L[LM.li].id); localStorage.setItem('amaDblMuI', String(LM.ti));
+    if (!same) { LC.cur = k; const src = await lmSrc(t); if (LC.cur !== k) return; const old = LC.obj; LC.obj = src.startsWith('blob:') ? src : '';
+      AU.src = src; if (old) setTimeout(() => URL.revokeObjectURL(old), 2000); skDraw(); }
+    if (play) { lmWant(true); AU.play().catch(() => { $('muMsg').textContent = 'Tap play to start the music.'; }); } lmDraw(); setTimeout(lcFill, 8000); }
+  async function lcFill() { if (LC.run || !LM.on) return; LC.run = 1; try { const c = await lcOpen(); if (!c) return;
+      const keys = new Set((await c.keys()).map((r) => new URL(r.url).pathname.replace('/__music/', ''))); LC.have = new Set([...keys]);
+      const all = new Set(LM.L.flatMap((l) => l.tracks.map((x) => x.id))); for (const k of keys) if (!all.has(k)) { await c.delete('/__music/' + k); LC.have.delete(k); }
+      try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
+      for (let guard = 0; guard < 400 && LM.on; guard++) { const l = LM.L[LM.li]; if (!l) break; lcDraw(); const n = l.tracks.length, ord = LM.ord.length === n ? LM.ord : [...Array(n).keys()];
+        let t = null; for (let j = 0; j < n && !t; j++) { const x = l.tracks[ord[(LM.pi + j) % n]]; if (x && x.id && !LC.have.has(x.id)) t = x; }
+        if (!t) break;
+        try { const r = await fetch(t.url); if (!r.ok) throw new Error(String(r.status)); const b = await r.blob(); if (b.size < 1000) throw new Error('small');
+          await c.put('/__music/' + t.id, new Response(b, { headers: { 'content-type': b.type || 'audio/mpeg' } })); LC.have.add(t.id); }
+        catch (e) { if (/QuotaExceeded/.test(String(e && e.name))) break; LC.have.add(t.id); setTimeout(() => LC.have.delete(t.id), 600000); await new Promise((ok) => setTimeout(ok, 5000)); } }
+    } catch (e) {} finally { LC.run = 0; lcDraw(); } }
+  function lcDraw() { const l = LM.L[LM.li]; if (!l || !('caches' in window)) { $('muSv').textContent = ''; return; } const n = l.tracks.length, h = l.tracks.filter((x) => LC.have.has(x.id)).length;
+    $('muSv').textContent = (LV.at ? '· tablet volume ' + LV.lvl + '%' + (lvQuiet() ? ' (too low to count as music on)' : '') + ', checked ' + lvAgo(LV.at) + ' ' : '') + (LV.err && LV.tried ? '· ' + LV.err + ' (' + lvAgo(LV.tried) + ') ' : !LV.at && !LV.tried ? (LV.fk ? '· volume not checked yet ' : '· no FreeKiosk key set in AMA OS ') : '') + (h >= n ? '· all ' + n + ' songs saved on this tablet' : '· saving songs on this tablet: ' + h + ' of ' + n); }
+  /* 19 Dec 2026 (Tate: "add a scrubber"): drag to move through the song. */
+  const SKD = { drag: false }, mmss = (v) => { v = Math.max(0, Math.floor(v || 0)); return Math.floor(v / 60) + ':' + String(v % 60).padStart(2, '0'); };
+  function skDraw() { $('muSk').hidden = !LM.on; const d = isFinite(AU.duration) ? AU.duration : 0; $('muDur').textContent = d ? mmss(d) : '0:00';
+    if (!SKD.drag) { $('muCur').textContent = mmss(AU.currentTime); $('muSeek').value = d ? Math.round(AU.currentTime / d * 1000) : 0; } $('muSeek').disabled = !d;
+    $('muSeek').style.setProperty('--p', ($('muSeek').value / 10) + '%'); }
+  AU.addEventListener('timeupdate', skDraw); AU.addEventListener('loadedmetadata', skDraw); AU.addEventListener('durationchange', skDraw);
+  $('muSeek').oninput = () => { SKD.drag = true; $('muSeek').style.setProperty('--p', ($('muSeek').value / 10) + '%'); const d = isFinite(AU.duration) ? AU.duration : 0; $('muCur').textContent = mmss(+$('muSeek').value / 1000 * d); };
+  $('muSeek').onchange = () => { const d = isFinite(AU.duration) ? AU.duration : 0; if (d) AU.currentTime = +$('muSeek').value / 1000 * d; SKD.drag = false; skDraw(); };
+  AU.addEventListener('waiting', () => { if (LM.on) $('muMsg').textContent = 'Loading the song…'; });
+  AU.addEventListener('playing', () => { if (/^Loading the song|^Tap play|^That song/.test($('muMsg').textContent)) $('muMsg').textContent = ''; });
+  const MUI = { play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
+    pause: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1.2" fill="currentColor"/><rect x="14" y="5" width="4" height="14" rx="1.2" fill="currentColor"/></svg>',
+    note: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V6l10-2v12" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="6.5" cy="18" r="2.5" fill="currentColor"/><circle cx="16.5" cy="16" r="2.5" fill="currentColor"/></svg>',
+    eq: '<span class="eq" aria-hidden="true"><i></i><i></i><i></i></span>' };
+  // each song's own colour, from its title: the cover and the tint at the top of the player
+  function muHue(k) { let h = 150; for (const c of k || '') h = (h * 31 + c.charCodeAt(0)) % 360; $('mu').style.setProperty('--mh', String(h)); }
+  function muPPDraw(playing) { $('muPP').innerHTML = playing ? MUI.pause : MUI.play; $('muPP').setAttribute('aria-label', playing ? 'Pause' : 'Play'); }
+  function lmDraw() { const t = lmT(), n = (LM.L[LM.li] || { tracks: [] }).tracks.length;
+    $('muT').textContent = t ? t.title : 'No songs'; $('muA').textContent = t ? t.artist || (LM.L[LM.li] || {}).name || '' : '';
+    $('muArt').style.backgroundImage = ''; $('muArt').innerHTML = AU.paused ? MUI.note : MUI.eq; muPPDraw(!AU.paused); muHue(t ? t.title + (t.artist || '') : '');
+    $('muQb').hidden = !n; lqDraw();
+    if (!MU.drag) $('muVol').value = Math.round(AU.volume * 100 / 5) * 5; }
+  /* 20 Dec 2026 (Tate: "feel like you could make the music player better"): Up next, the playlist in the order it will play from the song on
+     now (shuffled order when Shuffle is on), and tap a song to play it straight away. */
+  function lqDraw() { if ($('muQ').hidden) return; const l = LM.L[LM.li] || { tracks: [] }, n = l.tracks.length; if (LM.ord.length !== n) lmOrd();
+    const row = (pi, j) => { const x = l.tracks[LM.ord[pi]]; return x ? '<li' + (j ? '' : ' class="now"') + '><button type="button" data-pi="' + pi + '"' + (j ? '' : ' aria-current="true"') + '><b class="n">' + (j ? j : AU.paused ? MUI.note : MUI.eq) + '</b><span>' + esc(x.title) + (x.artist ? '<small>' + esc(x.artist) + '</small>' : '') + '</span></button></li>' : ''; };
+    let h = '<p class="qh">Now playing</p><ol>' + row(LM.pi, 0) + '</ol>', nx = '';
+    for (let j = 1; j < n; j++) { const pi = (LM.pi + j) % n; if (pi === 0 && !lmLoop()) break; nx += row(pi, j); }
+    h += nx ? '<p class="qh">Next up from ' + esc(l.name) + (lmShuf() ? ', shuffled' : '') + '</p><ol>' + nx + '</ol>' : '<p class="qh">Last song of the playlist</p>';
+    $('muQl').innerHTML = h; }
+  muPPDraw(false); $('muArt').innerHTML = MUI.note;
+  $('muQb').onclick = () => { const open = $('muQ').hidden; $('muQ').hidden = !open; $('muQb').setAttribute('aria-expanded', String(open)); if (open) { lqDraw(); $('muQl').scrollTop = 0; } };
+  $('muQl').onclick = (e) => { const b = e.target.closest('button[data-pi]'); if (!b) return; const pi = +b.dataset.pi; $('muMsg').textContent = '';
+    if (pi === LM.pi) { if (AU.paused) $('muPP').click(); return; } LM.pi = pi; LM.ti = LM.ord[pi]; lmSet(true); };
+  function lmMove(d, auto) { const n = (LM.L[LM.li] || { tracks: [] }).tracks.length; if (!n) return; if (LM.ord.length !== n) lmOrd();
+    let pi = LM.pi + d, go = auto || !AU.paused;
+    if (pi >= n) { if (auto && !lmLoop()) { go = false; lmWant(false); $('muMsg').textContent = 'End of the playlist. Press play to start it again.'; }
+      if (lmShuf()) { lmOrd(LM.ti); pi = 0; } else pi = 0; }
+    if (pi < 0) pi = n - 1;
+    LM.pi = pi; LM.ti = LM.ord[pi]; lmSet(go); }
+  AU.addEventListener('ended', () => lmMove(1, true));
+  const WD = { t: -1, same: 0, tries: 0 };
+  function wdKick(why) { if (!LM.on || !LM.want || !AU.paused || AU.ended) return; lmStop(why); WD.tries++;
+    if (!AU.getAttribute('src')) { lmSet(true); return; }
+    AU.play().then(() => { WD.tries = 0; }).catch(() => { $('muMsg').textContent = 'The music stopped. Tap play to start it again.'; }); }
+  // 20 Dec 2026 (Tate: "there are parts where it will stop for a second mid song and then continue on"): the tablet pauses the music
+  // every 2 minutes (something on it takes the sound for a moment). Start again at once, then check again shortly after, instead of after 1.2 s.
+  AU.addEventListener('pause', () => { if (!LM.want || AU.ended) return; lmStop('paused by the tablet');
+    const again = () => { if (LM.on && LM.want && AU.paused && !AU.ended && AU.getAttribute('src')) AU.play().catch(() => {}); };
+    setTimeout(again, 0); setTimeout(again, 250); setTimeout(() => wdKick('still paused'), 1200); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(() => wdKick('screen came back'), 800); else if (LM.want) lmStop('screen off or page hidden'); });
+  setInterval(() => { if (!LM.on || !LM.want) { WD.same = 0; return; }
+    if (AU.paused) { if (WD.tries < 20) wdKick('found stopped'); return; }
+    if (Math.abs(AU.currentTime - WD.t) < 0.2) { if (++WD.same >= 4) { WD.same = 0; lmStop('song stuck'); lmMove(1, true); } } else { WD.same = 0; WD.tries = 0; }
+    WD.t = AU.currentTime; }, 5000);
+  /* 19 Dec 2026 (Tate: "a report on how much music they use each class"): each stretch of a song that plays is noted with the class on at the time,
+     and sent every minute (and when the page is hidden). AMA OS shows the totals: Classes > Check-in tablets, Music played. */
+  const PL = { t0: 0, t: null, q: JSON.parse(localStorage.getItem('amaDblMuQ') || '[]') };
+  function plCls() { const d = D || {}, now = (d.now ?? 0) + Math.floor((Date.now() - (at || Date.now())) / 60000);
+    for (const p of d.pairs || []) for (const c of [p.first, p.next]) if (c && c.start && c.end && now >= mm(c.start) && now < mm(c.end)) return { cls: c.name || '', start: c.start, end: c.end };
+    return { cls: '', start: '', end: '' }; } // only while a class is on; changeover and before or after count as between classes
+  function plMark() { if (PL.t0 && PL.t) { const sec = Math.round((Date.now() - PL.t0) / 1000); if (sec >= 3) PL.q.push(Object.assign({ at: new Date(PL.t0).toISOString(), seconds: Math.min(sec, 3600) }, PL.t)); PL.q = PL.q.slice(-200); localStorage.setItem('amaDblMuQ', JSON.stringify(PL.q)); }
+    PL.t0 = 0; PL.t = null; }
+  function plStart() { plMark(); const t = lmT(); if (!t || AU.paused || lvQuiet()) return; PL.t0 = Date.now(); PL.t = Object.assign({ title: t.title, artist: t.artist, list: (LM.L[LM.li] || {}).name || '' }, plCls()); }
+  async function plSend() { if (PL.t0 && Date.now() - PL.t0 > 50000) plStart(); if (!PL.q.length || PL.busy) return; PL.busy = 1; const out = PL.q.slice(0, 30);
+    try { const r = await call({ act: 'musiclog', school, plays: out }); if (r && r.ok) { PL.q = PL.q.slice(out.length); localStorage.setItem('amaDblMuQ', JSON.stringify(PL.q)); } } catch (e) {} PL.busy = 0; }
+  /* 19 Dec 2026 (Tate: "get the device's volume, under 10% doesn't count as the music is on"): FreeKiosk on the tablet says the media
+     volume (GET /api/volume, the same key as the check-in tablets) every 30 s; while it is under 10% the music isn't counted in the report.
+     Where the page isn't in FreeKiosk the volume can't be read, and playing counts as before. */
+  const LV = { fk: null, lvl: null, miss: 0, next: 0, at: 0, tried: 0, err: '' };
+  const lvQuiet = () => LV.lvl != null && LV.lvl < 10;
+  async function lvRead() { if (!LM.on || !LV.fk || Date.now() < LV.next) return; const keys = [LV.fk.key, LV.fk.key2].filter(Boolean); if (!keys.length) keys.push('');
+    LV.tried = Date.now(); let got = null; for (const k of keys) { const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 3000);
+      try { const r = await fetch('http://127.0.0.1:' + (LV.fk.port || 8080) + '/api/volume', { mode: 'cors', headers: k ? { 'X-Api-Key': k } : {}, signal: ac.signal });
+        if (!r.ok) LV.err = r.status === 401 || r.status === 403 ? 'FreeKiosk says the API key is wrong' : 'FreeKiosk replied ' + r.status;
+        if (r.ok) { const j = await r.json(), d = (j && (j.data || j)) || {}, lv = Number(d.level ?? d.volume), mx = Number(d.maxLevel || 100); if (isFinite(lv)) { got = Math.round(lv * 100 / (mx || 100)); break; } } }
+      catch (e) { LV.err = 'FreeKiosk didn\u2019t answer'; } finally { clearTimeout(tm); } }
+    if (got == null) { lcDraw(); if (++LV.miss >= 3) { LV.lvl = null; LV.at = 0; LV.next = Date.now() + 600000; LV.miss = 0; } return; }
+    LV.miss = 0; LV.err = ''; LV.at = Date.now(); const was = lvQuiet(); LV.lvl = got; lcDraw();
+    if (!was && lvQuiet()) plMark(); else if (was && !lvQuiet() && !AU.paused) plStart(); }
+  setInterval(lvRead, 30000); setInterval(() => { if (LM.on) lcDraw(); }, 10000);
+  const lvAgo = (t) => { const s2 = Math.round((Date.now() - t) / 1000); return s2 < 60 ? s2 + 's ago' : Math.round(s2 / 60) + ' min ago'; }; AU.addEventListener('play', () => setTimeout(lvRead, 1500));
+  /* 19 Dec 2026 (Tate: "I want to see it on the back end"): once a minute the page tells AMA OS it's alive, the tablet volume and what's playing
+     (Classes > Check-in tablets > Tablets). */
+  async function dbBeat() { if (!device) return; const l = LM.L[LM.li], t = lmT();
+    const k = { fk: !!LV.at, fkErr: LV.at ? '' : LV.err || (LV.fk ? '' : 'No FreeKiosk key set in AMA OS'), volume: LV.at ? LV.lvl : null, volAt: LV.at ? new Date(LV.at).toISOString() : '',
+      playing: LM.on ? !AU.paused : false, song: LM.on && t ? (t.artist ? t.artist + ' - ' : '') + t.title : '', list: LM.on && l ? l.name : '',
+      saved: LM.on && l ? l.tracks.filter((x) => LC.have.has(x.id)).length : null, total: LM.on && l ? l.tracks.length : null, spotify: !LM.on && !$('mu').hidden,
+      lists: LM.on ? LM.L.map((x) => x.name) : [], want: LM.want, stops: LM.stops, shuf: lmShuf(), loop: lmLoop(), pos: null, dur: LM.on && isFinite(AU.duration) ? AU.duration : null };
+    if (k.dur) k.pos = Math.round(AU.currentTime * 100 / AU.duration);
+    k.ver = DBL_VER; let r = null; try { r = await call({ act: 'dblbeat', kiosk: k, done: localStorage.getItem('amaDblCmdDone') || '' }); } catch (e) {}
+    if (r && r.cmd && r.cmd.do === 'reload' && localStorage.getItem('amaDblCmdDone') !== r.cmd.id) { localStorage.setItem('amaDblCmdDone', r.cmd.id); dbReload(true); }
+    if (r && r.cmd && r.cmd.do === 'music' && localStorage.getItem('amaDblCmdDone') !== r.cmd.id) { localStorage.setItem('amaDblCmdDone', r.cmd.id); await dbMusic(r.cmd); setTimeout(dbBeat, 1500); } }
+  /* 19 Dec 2026 (Tate: "make it so I can control the music"): the music buttons in AMA OS (Check-in tablets > Tablets) */
+  async function dbMusic(c) { if (!LM.on) return; const v = c.v;
+    if (c.op === 'play') { if (AU.paused) $('muPP').click(); }
+    else if (c.op === 'pause') { lmWant(false); if (!AU.paused) AU.pause(); }
+    else if (c.op === 'next') $('muNext').click();
+    else if (c.op === 'prev') $('muPrev').click();
+    else if (c.op === 'shuf') { if (lmShuf() !== !!v) $('muShuf').click(); }
+    else if (c.op === 'loop') { if (lmLoop() !== !!v) $('muLoop').click(); }
+    else if (c.op === 'list') { const i = LM.L.findIndex((l) => l.name === v); if (i > -1 && i !== LM.li) { $('muPl').value = String(i); $('muPl').dispatchEvent(new Event('change')); } }
+    else if (c.op === 'vol') await lvSet(+v);
+    $('muMsg').textContent = (c.by ? c.by.split(' ')[0] + ' changed the music from AMA OS.' : ''); setTimeout(() => { if (/from AMA OS/.test($('muMsg').textContent)) $('muMsg').textContent = ''; }, 8000); }
+  async function lvSet(n) { if (!LV.fk) return; const keys = [LV.fk.key, LV.fk.key2].filter(Boolean); if (!keys.length) keys.push('');
+    for (const k of keys) { try { const h = { 'Content-Type': 'application/json' }; if (k) h['X-Api-Key'] = k;
+      const r = await fetch('http://127.0.0.1:' + (LV.fk.port || 8080) + '/api/volume', { method: 'POST', mode: 'cors', headers: h, body: JSON.stringify({ value: Math.max(0, Math.min(100, n)) }) });
+      if (r.ok) { LV.next = 0; await lvRead(); return; } } catch (e) {} } }
+  /* 19 Dec 2026 (Tate: "free kiosk still isn't showing up"): the tablet kept the old page. Every 10 minutes the page checks for a newer version of
+     itself and reloads: at once if no music is playing, otherwise when the song ends. AMA OS can also send Reload (Check-in tablets > Tablets). */
+  const DBL_VER = '20261220b';
+  function dbReload(now) { if (now || !LM.on || AU.paused) { location.reload(); return; } DBV.wait = true; }
+  const DBV = { wait: false };
+  AU.addEventListener('ended', () => { if (DBV.wait) location.reload(); });
+  setInterval(async () => { try { const t = await (await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' })).text(), m = /const DBL_VER = '([^']+)'/.exec(t);
+    if (m && m[1] !== DBL_VER) dbReload(false); } catch (e) {} }, 600000);
+  setInterval(dbBeat, 15000); setTimeout(dbBeat, 8000); AU.addEventListener('play', () => setTimeout(dbBeat, 4000)); AU.addEventListener('pause', () => setTimeout(dbBeat, 1000));
+  AU.addEventListener('playing', plStart); AU.addEventListener('pause', plMark); AU.addEventListener('emptied', plMark);
+  setInterval(plSend, 60000); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { if (!AU.paused) plStart(); plSend(); } });
+  $('muShuf').onclick = () => { localStorage.setItem('amaDblMuShuf', lmShuf() ? '0' : '1'); lmTg(); lmOrd(); lmDraw(); };
+  $('muLoop').onclick = () => { localStorage.setItem('amaDblMuLoop', lmLoop() ? '0' : '1'); lmTg(); lqDraw(); };
+  AU.addEventListener('play', lmDraw); AU.addEventListener('pause', lmDraw);
+  AU.addEventListener('error', () => { if (!LM.on || !AU.getAttribute('src')) return; $('muMsg').textContent = 'That song didn’t play. Trying the next one…';
+    if (Date.now() - LM.at > 3600000) lmLoad().then(() => lmMove(1)); else setTimeout(() => lmMove(1), 1500); });
+  setInterval(() => { if (LM.on && Date.now() - LM.at > 3 * 3600000 && document.visibilityState === 'visible') lmLoad(); }, 600000);
+  async function muPoll() { if (LM.on) { $('muWake').hidden = true; return; } // own songs: no Spotify, no Start Spotify button
     let r; try { r = await call({ act: 'spotify', dev: muDev(), lists: !MU.lists || Date.now() - (MU.la || 0) > 300000 }); } catch (e) { return; }
     if (!r || r.connected === false) { muStop(); return; } // not connected to AMA OS yet: no bar at all
     $('mu').hidden = false; document.body.classList.add('muon');
-    const noDev = !r.ok ? /isn't open/.test(r.error || '') : !r.device && !(r.devices || []).length; $('muWake').hidden = !noDev;
+    const noDev = !r.ok ? /isn't open/.test(r.error || '') : !r.device && !(r.devices || []).length; $('muWake').hidden = !noDev || LM.on;
     if (!r.ok) { $('muMsg').textContent = noDev ? 'Spotify is asleep on this tablet. Tap Start Spotify, then come back here and press play.' : (r.error || 'Spotify didn’t answer.'); return; }
     MU.s = r; $('muMsg').textContent = r.device || r.track ? '' : noDev ? 'Spotify is asleep on this tablet. Tap Start Spotify, then come back here and press play.' : '';
     if (r.playlists) { MU.lists = true; MU.la = Date.now(); $('muPl').innerHTML = '<option value="">Playlist…</option>' + r.playlists.map((p) => '<option value="' + esc(p.uri) + '">' + esc(p.name) + '</option>').join(''); }
@@ -176,8 +440,8 @@
     muWoke(r);
     if (r.device && !muDev()) localStorage.setItem('amaDblSpDev', r.device);
     $('muT').textContent = r.track ? r.track.name : 'Nothing playing'; $('muA').textContent = r.track ? r.track.artist : (r.device ? 'Spotify on ' + r.device : 'Spotify on this tablet');
-    $('muArt').style.backgroundImage = r.track && r.track.art ? 'url("' + r.track.art.replace(/"/g, '') + '")' : '';
-    $('muPP').innerHTML = r.playing ? '&#10074;&#10074;' : '&#9654;'; $('muPP').setAttribute('aria-label', r.playing ? 'Pause' : 'Play');
+    $('muArt').style.backgroundImage = r.track && r.track.art ? 'url("' + r.track.art.replace(/"/g, '') + '")' : ''; $('muArt').innerHTML = r.track && r.track.art ? '' : MUI.note;
+    muPPDraw(r.playing);
     if (r.volume != null && !MU.drag) $('muVol').value = r.volume;
   }
   async function muDo(op, extra) { MU.busy = 1; $('muMsg').textContent = '';
@@ -198,29 +462,81 @@
     MU.wt = setInterval(() => { if (!MU.wake) { clearInterval(MU.wt); return; } if (!MU.busy) muPoll(); }, 3000);
   };
   document.addEventListener('visibilitychange', () => { if (MU.wake && document.visibilityState === 'visible' && !MU.busy) muPoll(); });
-  $('muPP').onclick = () => muDo(MU.s && MU.s.playing ? 'pause' : 'play');
-  $('muNext').onclick = () => muDo('next'); $('muPrev').onclick = () => muDo('prev');
-  $('muVol').oninput = () => { MU.drag = true; }; $('muVol').onchange = () => { MU.drag = false; MU.was = null; muDo('vol', { v: +$('muVol').value }); };
-  $('muPl').onchange = () => { if ($('muPl').value) muDo('play', { uri: $('muPl').value }); };
+  $('muPP').onclick = () => { if (!LM.on) return muDo(MU.s && MU.s.playing ? 'pause' : 'play'); $('muMsg').textContent = ''; if (AU.paused) { lmWant(true); if (!AU.getAttribute('src')) lmSet(true); else AU.play().catch(() => lmSet(true)); } else { lmWant(false); AU.pause(); } };
+  $('muNext').onclick = () => LM.on ? lmMove(1) : muDo('next'); $('muPrev').onclick = () => LM.on ? (AU.currentTime > 5 ? (AU.currentTime = 0) : lmMove(-1)) : muDo('prev');
+  $('muVol').oninput = () => { MU.drag = true; if (LM.on) { AU.volume = +$('muVol').value / 100; } };
+  $('muVol').onchange = () => { MU.drag = false; MU.was = null; if (LM.on) { AU.volume = +$('muVol').value / 100; localStorage.setItem('amaDblMuV', $('muVol').value); return; } muDo('vol', { v: +$('muVol').value }); };
+  $('muPl').onchange = () => { if (LM.on) { const i = +$('muPl').value; if (LM.L[i]) { const go = !AU.paused; LM.li = i; LM.ti = 0; lmOrd(); LM.ti = LM.ord[0] || 0; LM.pi = 0; AU.src = ''; lmSet(go); } return; } if ($('muPl').value) muDo('play', { uri: $('muPl').value }); };
   $('muDuck').onchange = () => localStorage.setItem('amaDblDuck', $('muDuck').checked ? '1' : '0');
   // Quieter at change-over: 5 minutes either side of the first class ending, the music goes to 30% of what it was, then back.
-  function muHot(hot) { if (hot === MU.hot || $('mu').hidden || !MU.s || !MU.s.playing) { if (!hot) MU.hot = hot; return; } MU.hot = hot;
+  function muHot(hot) { if (LM.on) { if (hot === MU.hot) return; MU.hot = hot; if (!$('muDuck').checked) return; // own songs: fade to 30%, then back
+      const to = hot ? (MU.was = AU.volume) * 0.3 : (MU.was == null ? AU.volume : MU.was), from = AU.volume; if (!hot) MU.was = null; let k = 0;
+      clearInterval(MU.fd); MU.fd = setInterval(() => { k++; AU.volume = Math.max(0, Math.min(1, from + (to - from) * k / 20)); if (k >= 20) { clearInterval(MU.fd); lmDraw(); } }, 100); return; }
+    if (hot === MU.hot || $('mu').hidden || !MU.s || !MU.s.playing) { if (!hot) MU.hot = hot; return; } MU.hot = hot;
     if (!$('muDuck').checked) return;
     if (hot) { const v = MU.s.volume == null ? 60 : MU.s.volume; MU.was = v; muDo('vol', { v: Math.round(v * 0.3) }); }
     else if (MU.was != null) { muDo('vol', { v: MU.was }); MU.was = null; } }
 
-  const kids = (a) => a && a.length ? '<div class="kids">' + a.map((n) => '<span class="kid"><i>' + esc(ini(n)) + '</i>' + esc(short(n)) + '</span>').join('') + '</div>' : '<p class="none">No one</p>';
+  /* 19 Dec 2026 (Tate: "double tap so they can change people from doing 1 or 2"): each name carries its member id, the double class and which
+     side it is on; a double-tap moves it to the other side (needs "Move kids on the double class list" in Staff access). */
+  const kids = (p, side) => { const a = side === 'stay' ? p.staying : p.going, ids = (side === 'stay' ? p.stayIds : p.goIds) || [], mv = new Set(p.moved || []);
+    return a && a.length ? '<div class="kids">' + a.map((n, i) => '<div class="kid' + (mv.has(ids[i]) ? ' mv' : '') + '"' + (ids[i] ? ' data-mid="' + esc(ids[i]) + '" data-first="' + esc(p.first.id) + '" data-side="' + side + '" data-nm="' + esc(n) + '"' : '') +
+      (mv.has(ids[i]) ? ' title="Moved by hand"' : '') + '><i>' + esc(ini(n)) + '</i><span>' + esc(short(n)) + '</span></div>').join('') + '</div>' : '<p class="none">No one</p>'; };
+  /* 19 Dec 2026 (Tate: "could be way better"): the time in minutes with fractions, from Sydney's clock on the server (seconds since midnight)
+     moved on by this tablet's own clock since then, so the countdown can run every second. */
+  const nowF = () => { const d = D || {}, gone = (Date.now() - (at || Date.now())) / 1000; return d.nowS != null ? (d.nowS + gone) / 60 : (d.now ?? 0) + gone / 60; };
+  const R = 56, CIRC = 2 * Math.PI * R;
+  function phaseOf(p, now) { const s0 = mm(p.first.start), e0 = mm(p.first.end), e1 = mm(p.next.end || p.next.start);
+    const ph = now < s0 ? 'before' : now >= e0 - 5 && now <= e0 + 5 ? 'hot' : now < e0 ? 'first' : 'second';
+    const seg = ph === 'before' ? 0 : now < e0 ? (now - s0) / Math.max(1, e0 - s0) : (now - e0) / Math.max(1, e1 - e0);
+    const to = ph === 'before' ? s0 : now < e0 ? e0 : e1, left = Math.max(0, to - now);
+    const big = ph === 'hot' && now >= e0 ? 'Now' : left >= 10 || ph === 'before' && left >= 60 ? String(Math.ceil(left)) : Math.floor(left) + ':' + String(Math.floor((left * 60) % 60)).padStart(2, '0');
+    const lab = ph === 'before' ? (left >= 60 ? 'min to start' : 'to start') : ph === 'hot' && now >= e0 ? 'swap over' : now < e0 ? (left >= 10 ? 'min left' : 'to swap') : (left >= 10 ? 'min left' : 'to the end');
+    const head = ph === 'before' ? 'Starts at ' + t12(p.first.start) : ph === 'first' ? 'First class on now' : ph === 'hot' ? (now < e0 ? 'Changeover in ' + Math.ceil(e0 - now) + ' min' : 'Changeover now') : 'Second class on now';
+    const tag = ph === 'before' ? 'Coming up' : ph === 'first' ? 'First class' : ph === 'hot' ? 'Changeover' : 'Second class';
+    return { ph, s0, e0, e1, big, lab, head, tag, seg: Math.max(0, Math.min(1, seg)), at: Math.max(0, Math.min(1, (now - s0) / Math.max(1, e1 - s0))) };
+  }
   function hero(p, now) {
-    const s0 = mm(p.first.start), e0 = mm(p.first.end), e1 = mm(p.next.end || p.next.start), left = e0 - now, hot = now >= e0 - 5 && now <= e0 + 5;
-    const clock = now < s0 ? '<b>' + t12(p.first.start).replace(/(am|pm)$/, '') + '</b><small>starts</small>' : left > 0 ? '<b>' + left + '</b><small>min left</small>' : '<b>Now</b><small>swap</small>';
-    const pct = Math.max(0, Math.min(100, ((now - s0) / Math.max(1, e1 - s0)) * 100)), half = ((e0 - s0) / Math.max(1, e1 - s0)) * 100;
-    const head = now < s0 ? 'Starts at ' + t12(p.first.start) : left > 5 ? 'First class on now' : left > 0 ? 'Changeover in ' + left + ' min' : now <= e0 + 5 ? 'Changeover now' : 'Second class on now';
-    return '<section class="hero' + (hot ? ' hot' : '') + '"><div class="hh"><div class="clock">' + clock + '</div><div><h2>' + esc(head) + '</h2><p>' + esc(p.first.name) + ' · ' + t12(p.first.start) + ' then ' + t12(p.next.start) + ' (ends ' + t12(p.next.end) + ')</p></div></div>' +
-      '<div class="bar"><i class="a" style="width:' + pct.toFixed(1) + '%"></i><i class="rest"></i><i style="position:absolute;left:' + half.toFixed(1) + '%;top:0;bottom:0;width:2px;background:var(--gold)"></i></div>' +
-      '<div class="ticks"><span>' + t12(p.first.start) + '</span><span>' + t12(p.next.start) + '</span><span>' + t12(p.next.end) + '</span></div>' +
-      '<div class="cols"><div class="col stay"><h3><b>' + p.staying.length + '</b>Staying</h3>' + kids(p.staying) + '</div><div class="col go"><h3><b>' + p.going.length + '</b>Going home</h3>' + kids(p.going) + '</div></div>' +
-      (p.notHere.length || p.onlyNext.length ? '<div class="extra">' + (p.notHere.length ? '<div><b>Not here yet</b> (booked ' + t12(p.first.start) + '): ' + p.notHere.map((n) => esc(short(n))).join(', ') + '</div>' : '') +
-        (p.onlyNext.length ? '<div><b>Joining at ' + t12(p.next.start) + '</b>: ' + p.onlyNext.map((n) => esc(short(n))).join(', ') + '</div>' : '') + '</div>' : '') + '</section>';
+    const f = phaseOf(p, now), A = (f.e0 - f.s0) || 1, B = (f.e1 - f.e0) || 1;
+    return '<section class="hero ph-' + f.ph + '" id="hero"><div class="hh"><div class="ring"><svg viewBox="0 0 132 132"><circle class="bg" cx="66" cy="66" r="' + R + '"/><circle class="fg" id="rfg" cx="66" cy="66" r="' + R + '" stroke-dasharray="' + CIRC.toFixed(1) + '" stroke-dashoffset="' + (CIRC * (1 - f.seg)).toFixed(1) + '"/></svg>' +
+      '<div class="ctr"><b id="rbig">' + esc(f.big) + '</b><small id="rlab">' + esc(f.lab) + '</small></div></div>' +
+      '<div class="ht"><span class="phase" id="rtag">' + esc(f.tag) + '</span><h2 id="rhead">' + esc(f.head) + '</h2><p>' + esc(p.first.name) + ' · ' + t12(p.first.start) + ' then ' + t12(p.next.start) + ', ends ' + t12(p.next.end) + '</p>' +
+      '<div class="tl" style="--a:' + A + 'fr;--b:' + B + 'fr"><span><i style="width:' + (f.ph === 'before' ? 0 : now >= f.e0 ? 100 : f.seg * 100).toFixed(1) + '%"></i><em>1st class</em></span><span><i style="width:' + (now >= f.e0 ? f.seg * 100 : 0).toFixed(1) + '%"></i><em>2nd class</em></span>' +
+      '<b class="now" id="rnow" style="left:calc(' + (f.at * 100).toFixed(2) + '% - 1px)"></b></div><div class="tlt"><span>' + t12(p.first.start) + '</span><span>' + t12(p.next.start) + '</span><span>' + t12(p.next.end) + '</span></div></div></div>' +
+      '<div class="cols"><div class="col stay"><h3><b>' + p.staying.length + '</b><span>Staying<small>for the ' + t12(p.next.start) + ' class</small></span></h3>' + kids(p, 'stay') + '</div>' +
+      '<div class="col go"><h3><b>' + p.going.length + '</b><span>Going home<small>at ' + t12(p.first.end || p.next.start) + '</small></span></h3>' + kids(p, 'go') + '</div></div>' + ((D || {}).canMove ? '<p class="mvh">Double-tap a name to move them between staying and going home.</p>' : '') +
+      (p.notHere.length || p.onlyNext.length ? '<div class="extra">' + (p.notHere.length ? '<div><b>Not here yet</b> <small>(booked ' + t12(p.first.start) + ')</small>' + p.notHere.map((n) => '<span class="ch">' + esc(short(n)) + '</span>').join('') + '</div>' : '') +
+        (p.onlyNext.length ? '<div><b>Joining at ' + t12(p.next.start) + '</b>' + p.onlyNext.map((n) => '<span class="ch">' + esc(short(n)) + '</span>').join('') + '</div>' : '') + '</div>' : '') + '</section>';
+  }
+  function tick() { // every second: the ring, the countdown and the now line, without redrawing the lists
+    const h = $('hclock'); if (h) h.textContent = new Date().toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' }).replace(/\s/g, '').toLowerCase();
+    if (!$('hero') || !D || !TK.p) return; const f = phaseOf(TK.p, nowF());
+    if (f.ph !== TK.ph) { TK.ph = f.ph; draw(); return; }
+    $('rbig').textContent = f.big; $('rlab').textContent = f.lab; $('rhead').textContent = f.head;
+    $('rfg').setAttribute('stroke-dashoffset', (CIRC * (1 - f.seg)).toFixed(1)); $('rnow').style.left = 'calc(' + (f.at * 100).toFixed(2) + '% - 1px)';
+  }
+  const TK = { p: null, ph: '' }; setInterval(() => { if (document.visibilityState === 'visible') tick(); }, 1000);
+  const DT = { el: null, at: 0 }; let toT = 0;
+  function toast(msg, undo) { let b = $('dtoast'); if (!b) { b = document.createElement('div'); b.id = 'dtoast'; b.className = 'dtoast'; document.body.appendChild(b); }
+    b.innerHTML = '<span>' + esc(msg) + '</span>' + (undo ? '<button type="button">Undo</button>' : ''); b.hidden = false; if (undo) b.querySelector('button').onclick = () => { b.hidden = true; undo(); };
+    clearTimeout(toT); toT = setTimeout(() => { b.hidden = true; }, undo ? 7000 : 4500); }
+  $('main').addEventListener('pointerup', (e) => { const k = e.target.closest('.kid[data-mid]'); if (!k) { DT.el = null; return; }
+    const key = k.dataset.first + '|' + k.dataset.mid, now = Date.now();
+    if (DT.el === key && now - DT.at < 400) { DT.el = null; e.preventDefault(); ldMove(k.dataset.first, k.dataset.mid, k.dataset.side === 'stay' ? 'go' : 'stay', k.dataset.nm, true); }
+    else { DT.el = key; DT.at = now; } });
+  $('main').addEventListener('dblclick', (e) => { if (e.target.closest('.kid')) e.preventDefault(); });
+  async function ldMove(first, mid, to, name, undoable) {
+    if (!(D || {}).canMove) { toast('Moving children isn\u2019t switched on for ' + ((D && D.mover) ? D.mover.split(' ')[0] : 'this device') + '. Ask Mark (Staff access).'); return; }
+    const p = (D.pairs || []).find((x) => String(x.first.id) === String(first)); if (!p) return;
+    const from = to === 'stay' ? 'go' : 'stay', A = from === 'stay' ? ['staying', 'stayIds'] : ['going', 'goIds'], B = to === 'stay' ? ['staying', 'stayIds'] : ['going', 'goIds'];
+    const i = (p[A[1]] || []).indexOf(mid); if (i < 0) return;
+    const nm = p[A[0]][i]; p[A[0]].splice(i, 1); p[A[1]].splice(i, 1); p[B[0]].push(nm); p[B[1]].push(mid);
+    const ord = p[B[1]].map((id, j) => [p[B[0]][j], id]).sort((x, y) => x[0].localeCompare(y[0])); p[B[0]] = ord.map((x) => x[0]); p[B[1]] = ord.map((x) => x[1]);
+    const mv = new Set(p.moved || []); if (mv.has(mid)) mv.delete(mid); else mv.add(mid); p.moved = [...mv]; draw();
+    try { const r = await call({ act: 'ldmove', school: D.school || school, first, member: mid, stay: to === 'stay' });
+      if (!r.ok) { toast(r.error || 'Not moved.'); load(true); return; }
+      if (undoable) toast(short(name) + (to === 'stay' ? ' is staying for the second class' : ' is going home after the first class'), () => ldMove(first, mid, from, name, false)); }
+    catch (err) { toast(err.message || 'No internet just now.'); load(true); }
   }
   // 15 Dec 2026 (Tate: "what about the notifications"): this device's own alert, 5 minutes before the first class ends, for the
   // school it is showing. iPhone and iPad only allow it once the app is on the home screen.
@@ -228,7 +544,7 @@
   const IOSD = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const standaloneD = () => (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
   let pushMsg = '';
-  function alertRow() {
+  function alertRow() { if (VIEW && !device) return '<p class="foot"><a href="#" id="asTab">Use this as the class tablet</a> (connects it, for the music and alerts)</p>';
     const on = localStorage.getItem(PUSHK) === school && canPush && Notification.permission === 'granted';
     if (on) return '<div class="alrt on"><span>Alerts on for ' + esc(school) + ': 5 minutes before each changeover.</span><button type="button" data-push="off">Turn off</button></div>';
     if (IOSD && !standaloneD()) return '<div class="alrt"><span>To get an alert 5 minutes before each changeover, add this to your home screen first (Install, top right), then open it from there.</span></div>';
@@ -255,25 +571,27 @@
   }
   $('main').addEventListener('click', (e) => { const b = e.target.closest('[data-push]'); if (!b) return; b.disabled = true; if (b.dataset.push === 'on') pushOn(); else pushOff(); });
   function draw() {
-    const d = D || {}, base = d.now ?? 0, now = base + Math.floor((Date.now() - (at || Date.now())) / 60000);
+    const d = D || {}, now = nowF();
     $('sub').textContent = (d.school || school || '') + (at ? ' · updated ' + new Date(at).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' }).replace(/\s/g, '').toLowerCase() : '');
-    let h = '';
+    let h = '<div class="mainc">';
     if (d.offline) h += '<p class="err">No internet just now. Showing the last list.</p>';
     if (d.error) h += '<p class="err">' + esc(d.error) + '</p>';
-    const all = d.pairs || [], live = all.filter((p) => mm(p.next.end || p.next.start) + 10 > now), done = all.filter((p) => !live.includes(p));
+    const all = d.pairs || [], live = all.filter((p) => mm(p.first.end || p.next.start) + 10 > now) /* 19 Dec 2026 (Tate: stuck on the 8:30 changeover): moves on 10 min after each changeover, so back-to-back pairs (8:30, then 9:00) each get their turn */;
     if (!all.length) h += '<div class="empty"><b>No double classes today</b>There are no back-to-back Little Dragons classes at ' + esc(d.school || school) + ' today. Try another school at the top.</div>';
-    else if (!live.length) h += '<div class="empty"><b>All done for today</b>Today’s Little Dragons double classes at ' + esc(d.school || school) + ' have finished.</div>';
+    else if (!live.length) h += '<div class="empty"><b>No more changeovers today</b>The Little Dragons changeovers at ' + esc(d.school || school) + ' are done for today.</div>';
+    TK.p = live[0] || null; TK.ph = TK.p ? phaseOf(TK.p, now).ph : '';
     if (live.length) h += hero(live[0], now);
     muHot(live.length ? (now >= mm(live[0].first.end) - 5 && now <= mm(live[0].first.end) + 5) : false);
-    if (live.length > 1) h += '<p class="sec">Later today</p>' + live.slice(1).map((p) => '<div class="row"><span class="tm">' + t12(p.first.start) + ' → ' + t12(p.next.start) + '</span><span class="n">' + esc(p.first.name) + '</span><span class="pill s">' + p.staying.length + ' staying</span><span class="pill g">' + p.going.length + ' home</span></div>').join('');
-    if (done.length && live.length) h += '<p class="sec">Earlier today</p>' + done.map((p) => '<div class="row" style="opacity:.6"><span class="tm">' + t12(p.first.start) + ' → ' + t12(p.next.start) + '</span><span class="n">' + esc(p.first.name) + '</span><span class="pill s">' + p.staying.length + ' stayed</span></div>').join('');
-    h += alertRow();
-    h += '<p class="foot">From EFC. Staying: checked in to the first class and booked or checked in for the second. Updates every 30 seconds.</p>';
-    $('main').innerHTML = h;
+    h += alertRow() + '<p class="foot">From EFC. Staying: checked in to the first class and booked or checked in for the second. Updates every 30 seconds.</p></div>';
+    if (all.length) h += '<aside class="side"><p class="sec">Today\u2019s changeovers</p><div class="sched">' + all.map((p) => { const cur = p === live[0], done = !live.includes(p);
+      return '<div class="row' + (cur ? ' cur' : done ? ' done' : '') + '"><span class="st"></span><span class="tm">' + t12(p.first.start) + ' \u2192 ' + t12(p.next.start) + '</span><span class="n">' + esc(p.first.name) + (cur ? ' · now' : '') + '</span>' +
+        '<span class="pills"><span class="pill s">' + p.staying.length + (done ? ' stayed' : ' staying') + '</span>' + (done ? '' : '<span class="pill g">' + p.going.length + ' home</span>') + '</span></div>'; }).join('') + '</div></aside>';
+    $('main').innerHTML = h; if ($('asTab')) $('asTab').onclick = (e) => { e.preventDefault(); VIEW = false; clearInterval(timer); signView(); };
+    tick();
   }
 
   if (device) mainView(false);
-  else if (session() && !localStorage.getItem('amaDoubleNoAuto')) { $('main').innerHTML = '<p class="foot">Signing you in with AMA OS…</p>'; osLogin(school || SCHOOLS[0]).then((r) => r.ok ? mainView(true) : signView(), () => signView()); }
+  else if (session()) { VIEW = true; school = school || SCHOOLS[0]; mainView(true); }
   else signView();
 })();
 </script>

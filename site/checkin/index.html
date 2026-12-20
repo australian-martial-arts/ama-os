@@ -48,6 +48,7 @@
   .ses .i{flex:1;min-width:0} .ses .i b{display:block;font-size:19px;font-weight:600;line-height:1.25} .ses .i span{font-size:15px;color:var(--faint)}
   .ci{flex:none;background:var(--navy);color:var(--navy-t);border-radius:10px;padding:13px 20px;font-weight:600;font-size:17px;white-space:nowrap}
   .ci:active{filter:brightness(1.25)} .ci.busy{opacity:.6;pointer-events:none}
+  .undo{flex:none;margin-left:8px;border:1px solid var(--line);background:var(--bg);color:var(--sub);border-radius:10px;padding:10px 14px;font-weight:600;font-size:16px}
   .ckd{flex:none;background:var(--green);color:#fff;border-radius:10px;padding:11px 18px;font-weight:600;font-size:17px;white-space:nowrap}
   /* people (more than one name found) */
   .who{display:flex;align-items:center;gap:16px;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 16px;margin-bottom:12px}
@@ -100,6 +101,14 @@
   .rc.now{border-color:#3d7bd9;box-shadow:0 0 0 1px #3d7bd9 inset} .rc.fix{border-color:#7a3322;background:#1f1411} .sumrow{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 12px} .sumrow div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 14px;font-size:14px;color:var(--sub)} .sumrow b{display:block;font-size:22px;color:var(--ink,#fff)} .tag.away{background:#1d2b46;color:#9cc3ff} .tag.new{background:#3a3112;color:#ffd77a} details.earlier>summary{cursor:pointer;color:var(--sub);font-weight:700;margin:6px 0 12px}
   .cap{font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--sub);margin:14px 0 4px}
   .toast{position:fixed;left:50%;top:90px;transform:translateX(-50%);background:#262a30;border:1px solid var(--line2);padding:12px 18px;border-radius:12px;font-weight:600;z-index:50;max-width:90vw;text-align:center}
+  .eosig{position:relative;height:200px;margin-top:4px;background:#fff;border-radius:12px;border:1.5px solid var(--line2)} .eosig canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+  .eosig span{position:absolute;inset:0;display:grid;place-items:center;color:#8a949e;pointer-events:none;font-size:18px} .eosig button{position:absolute;top:8px;right:8px;color:#5b6570;font-size:15px;padding:6px 10px;background:#eef1f3;border-radius:8px}
+  .rv{max-width:560px;margin:0 auto} .rvh{display:flex;gap:12px;align-items:center;justify-content:center;font-size:19px;margin:6px 0 16px} .rvh svg{flex:none;width:34px;height:34px}
+  .rvb{background:#fff;color:#202124;border-radius:18px;padding:28px 22px 22px;text-align:center} .rvb h2{margin:12px 0 4px;font-size:28px} .rvb p{margin:0;color:#5f6368;font-size:17px}
+  .rvs{color:#fbbc04;font-size:52px;letter-spacing:6px;line-height:1.2;margin:10px 0 6px} .rvq svg{width:210px;height:210px} .rvb .rvt{font-weight:600;color:#202124;margin-top:4px}
+  .ci.evo{background:#8e3a2f;color:#fff;margin-left:8px}
+  .form .opts{display:flex;gap:10px;margin-top:6px}.form .opt{flex:1;padding:14px 10px;border:1.5px solid var(--line2);border-radius:12px;background:var(--bg);font-size:18px;font-weight:600;color:var(--ink,inherit)}.form .opt[aria-pressed="true"]{background:var(--navy);color:#fff;border-color:var(--navy)}
+  .form .two2{display:grid;grid-template-columns:2fr 1fr;gap:10px}.form .err{color:#b42318;text-align:center;min-height:20px;margin-top:10px}
   .form{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px 22px 18px}
   .form h2{margin:0 0 4px;font-size:24px;text-align:center} .form p{margin:0 0 12px;color:var(--sub);text-align:center}
   .form label{display:block;color:var(--sub);font-size:15px;margin-top:12px} .form input{width:100%;background:var(--bg);border:1.5px solid var(--line2);border-radius:12px;padding:13px 14px;font-size:20px;margin-top:4px;user-select:text;-webkit-user-select:text}
@@ -290,7 +299,7 @@
   }
   const finished = () => view === 'thanks' || view === 'stop' || view === 'clocked';
   function key(k) {
-    if (view === 'staff' || view === 'pair' || view === 'newhere') return;
+    if (view === 'staff' || view === 'pair' || view === 'newhere' || view === 'stay' || view === 'campform') return;
     if (k === 'clear') { reset(); return; } // 9 Dec 2026 (Tate): start again in one tap
     if (k === 'go') { if (finished()) reset(); else search(); return; }
     if (finished()) typed = '';
@@ -324,9 +333,10 @@
   }
   function reset() { if ($('clkDlg').open) $('clkDlg').close(); if ($('mgrDlg').open) $('mgrDlg').close(); view = 'idle'; typed = ''; person = null; list = []; found = []; clk = []; clkWait = false; msg = sub = starsHtml = ''; draw(); }
   function stop(title, text) { view = 'stop'; msg = title; sub = text; typed = ''; chime('bad'); draw(); }
-  function sesBtn(c) { return c.signed ? '<span class="ckd">✓ Checked in</span>' : '<button class="ci" data-ci="' + esc(c.id) + '">Check in</button>'; }
+  // 19 Dec 2026 (Tate): in staff mode a class they're checked into (here) can be undone: out of AMA OS's list, and the EFC booking the check-in made is cancelled
+  function sesBtn(c) { if (c.out) return '<span class="ckd">✓ Here</span><button class="ci evo" data-evout="1">Sign out</button>'; return c.signed ? '<span class="ckd">✓ Checked in</span>' + (isStaff() && c.sid ? '<button class="undo" data-undo="' + esc(c.sid) + '" data-uc="' + esc(c.id) + '">Undo</button>' : '') : '<button class="ci" data-ci="' + esc(c.id) + '">Check in</button>'; }
   function draw() {
-    if (view === 'pair' || view === 'staff' || view === 'newhere') return;
+    if (view === 'pair' || view === 'staff' || view === 'newhere' || view === 'evout' || view === 'review' || view === 'stay' || view === 'campform') return;
     let h = '<div class="box' + (typed ? '' : ' ph') + '">' + (typed ? esc(typed) : 'Type your name') + (person && person.promo && view !== 'idle' && view !== 'typing' ? '<em class="ptag">' + esc(person.promo) + '</em>' : '') + '</div><div class="content" id="content">';
     if (view === 'loading') h += '<div class="empty">Searching…</div>';
     // 9 Dec 2026: a staff member who typed their name and is rostered today (or clocked in) gets a Deputy clock button at the top
@@ -352,7 +362,8 @@
     }
     if (view === 'clocked') h += '<div class="card big">' + TICK + '<h2>' + esc(msg) + '</h2><p>' + esc(sub) + '</p></div>';
     if (view === 'stop') h += '<div class="card big">' + CROSS + '<h2>' + esc(msg) + '</h2><p>' + esc(sub) + '</p></div>';
-    h += '</div>' + (view === 'idle' && rule('newHere') ? '<button class="newhere" id="newHere">New here? Register your interest</button>' : '');
+    h += '</div>' + (view === 'idle' && rule('newHere') ? '<button class="newhere" id="newHere">New here? Register your interest</button>' : '') +
+      ((view === 'idle' || view === 'typing' || view === 'people') && st && st.campOpen ? '<button class="newhere" id="campHere" style="bottom:' + (view === 'idle' && rule('newHere') ? 80 : 18) + 'px">Here for holiday camp? Can\u2019t find your name</button>' : '');
     col.innerHTML = h;
     const go = $('goKey'); if (go) { go.textContent = finished() ? 'Clear' : 'Search'; go.classList.toggle('dim', !finished() && typed.replace(/ /g, '').length < 2); }
     $('content').onclick = (e) => {
@@ -360,9 +371,12 @@
       if (e.target.closest('#clkBack')) { typed = clkTyped || typed; view = 'people'; draw(); return; }
       const ck = e.target.closest('[data-clk]'); if (ck) { clockGo(clk[Number(ck.dataset.clk)]); return; }
       const w = e.target.closest('.who[data-id]'); if (w) { openPerson(w.dataset.id, w.querySelector('b').textContent); return; }
+      const u = e.target.closest('[data-undo]'); if (u) { undoCheck(u.dataset.undo, u.dataset.uc); return; }
+      if (e.target.closest('[data-evout]')) { evOut(); return; }
       const b = e.target.closest('[data-ci]'); if (b) { b.classList.add('busy'); checkIn(b.dataset.ci); return; }
       if (e.target.closest('#imDone')) reset(); };
     if ($('newHere')) $('newHere').onclick = newHere;
+    if ($('campHere')) $('campHere').onclick = () => { person = null; list = []; campForm({}); };
     if (view === 'people') photos(found.map((p) => p.id));
   }
   let clkWait = false, clkSel = null, clkTyped = '';
@@ -400,7 +414,7 @@
     try { const r = await call({ act: 'student', id, all: isStaff() });
       if (!person || person.id !== id || (shown && view !== 'sessions')) return; // they moved on (tapped a class, or went back) // 13 Dec 2026 (Tate): like the EFC kiosk, only the classes their programmes can do (staff mode: every class)
       if (!r.ok) { stop('We couldn’t find you', 'Please speak to a member of staff.'); return; }
-      person = { id: r.id, name: r.name, promo: r.promo || '' }; typed = r.name || typed;
+      person = { id: r.id, name: r.name, promo: r.promo || '', campJoin: r.campJoin || null }; typed = r.name || typed;
       // like the EFC kiosk: every class at this school today that can still be checked in to (staff mode also shows closed ones)
       list = (r.classes || []).filter((c) => (c.signed || c.open || isStaff()) && (c.kind !== 'hidden' || isStaff())).sort((a, b) => String(a.start).localeCompare(String(b.start)));
       view = 'sessions'; draw();
@@ -416,8 +430,19 @@
     const bd = (S.unlocked || []).length ? ' <small>· ' + esc(S.unlocked.map((u) => u.t).join(', ')) + '</small>' : '';
     return '<div class="stars">' + STAR + '+' + S.earned + ' star' + (S.earned === 1 ? '' : 's') + up + lv + bd + '</div>';
   }
+  async function undoCheck(signin, cid) {
+    const c = list.find((x) => String(x.id) === String(cid)); if (!c || !isStaff() || !person) return;
+    if (!confirm('Undo ' + first(person.name) + '\u2019s check-in to ' + c.name + ' at ' + t12(c.start) + '? The EFC booking it made is cancelled too.')) return;
+    try { const x = await call({ act: 'remove', pin: staff, signin });
+      if (x.pinError) { staff = null; drawStaff(); toast(x.pinError); draw(); return; }
+      if (!x.ok) { toast('It was already taken out.'); }
+      else { c.signed = false; delete c.sid; if (x.note) alert(x.note); else toast(x.efc === 'cancelled' ? 'Undone, and the EFC booking was cancelled.' : 'Check-in undone.'); }
+      if (view === 'thanks') view = 'sessions'; draw();
+    } catch (e) { toast(e instanceof TypeError ? 'No internet just now. Try again.' : e.message); }
+  }
   async function checkIn(sid) {
     const c = list.find((x) => String(x.id) === String(sid)); if (!c || c.signed) return;
+    if (c.kind === 'campjoin') { campForm({ member: person, c }); return; } // 21 Dec 2026: a member joining today's camp at the door
     if (c.grading && !isStaff()) { stop('Booking required', NOBOOK); return; }
     const body = { act: 'signin', id: person.id, sessions: [String(c.id)] }; if (isStaff()) body.pin = staff;
     const thanks = (extra) => { c.signed = true; msg = 'You’re checked in to ' + c.name + ' at ' + t12(c.start) + '.' + (extra || ''); typed = ''; view = 'thanks'; draw(); };
@@ -432,7 +457,10 @@
         return;
       }
       const S = r.stars; starsHtml = starLine(S);
-      chime(S && (S.levelUp || (S.unlocked || []).length) ? 'big' : 'ok'); thanks();
+      chime(S && (S.levelUp || (S.unlocked || []).length) ? 'big' : 'ok');
+      if (r.details && String(person.id).indexOf('e_') === 0) { c.signed = true; campForm({ booked: person, c, details: r.details }); return; } // 21 Dec 2026: not paid yet: pick-up, number, classes
+      if (r.askStay && String(person.id).indexOf('e_') === 0) { c.signed = true; askStay(person, c); return; } // 21 Dec 2026: camp: "Staying for classes after camp?"
+      thanks();
     } catch (e) {
       if (e instanceof TypeError) { queue.push(Object.assign({}, body, { at: Date.now() })); saveQ(); setOnline(false); starsHtml = ''; chime('ok');
         thanks(' (Saved on this tablet; it will be sent when the internet is back.)');
@@ -440,7 +468,73 @@
     }
   }
 
+  /* 21 Dec 2026 (Tate: "for camp in the sign in process have it so it asks if they staying for classes"): after a camp child signs in,
+     one question; the answer shows on Event check-in in AMA OS so whoever does pick-up knows who stays on. */
+  function askStay(p, c) {
+    view = 'stay'; $('kb').hidden = true; const kid = first(p.name);
+    col.innerHTML = '<div class="content"><div class="form" style="text-align:center"><h2>Hi ' + esc(kid) + '! You\u2019re checked in to camp.</h2><p style="font-size:22px">Are you staying for classes after camp today?</p>' +
+      '<button class="big-btn" id="stYes">Yes, I\u2019m staying for a class</button><button class="big-btn" id="stNo" style="background:#fff;color:var(--ink,#10241b);border:2px solid var(--line,#d6ddd8)">No, going home after camp</button>' +
+      '<p class="note" style="margin-top:14px">Not sure? Tap No, and tell a member of staff.</p></div></div>';
+    const done = (v) => { $('kb').hidden = false; c.signed = true; msg = 'You\u2019re checked in to ' + c.name + '.' + (v ? ' See you in class after camp!' : ''); typed = ''; view = 'thanks'; draw();
+      call({ act: 'evstay', id: p.id, stay: v }).catch(() => {}); };
+    $('stYes').onclick = () => done(true); $('stNo').onclick = () => done(false);
+    clearTimeout(askStay.t); askStay.t = setTimeout(() => { if (view === 'stay') { $('kb').hidden = false; msg = 'You\u2019re checked in to ' + c.name + '.'; typed = ''; view = 'thanks'; draw(); } }, 45000);
+  }
+
+  /* 21 Dec 2026 (Tate: "what happens if you can't link a person to a booking for camp ... people who haven't paid it asks for details as well
+     like who is picking up, best contact number, and for members it's pre-filled. And if they staying for classes"): one form for a member
+     joining today's camp, a booked child who hasn't paid, and a child whose name can't be found. The member's or booking's number only
+     shows masked. They're signed in and staff see them as not paid on Event check-in. */
+  function campForm(o) {
+    const mem = o.member || null, bk = o.booked || null, d = o.details || {}, mm = mem ? (mem.campJoin || {}).mobileMask || '' : bk ? d.mobileMask || '' : '';
+    let stay = null, useSaved = !!mm; view = 'campform'; $('kb').hidden = true;
+    const who = mem || bk, kid = who ? first(who.name) : '';
+    col.innerHTML = '<div class="content"><div class="form"><h2>' + (bk ? 'Nearly done, ' + esc(kid) + '!' : mem ? 'Holiday camp today for ' + esc(kid) : 'Here for holiday camp?') + '</h2>' +
+      '<p>' + (bk ? 'You\u2019re signed in. Your booking isn\u2019t paid yet, so check these, then see the front desk to pay.' : mem ? 'Fill this in and you\u2019re signed in. Then see the front desk to pay.' : 'Can\u2019t find your name? Fill this in and we\u2019ll sign you in. Then see the front desk.') + '</p>' +
+      (who ? '' : '<div class="two2"><label>Child\u2019s full name<input id="cfChild" maxlength="80" autocomplete="off"></label><label>Age<input id="cfAge" maxlength="2" inputmode="numeric" autocomplete="off"></label></div><label>Parent or guardian\u2019s name<input id="cfParent" maxlength="80" autocomplete="off"></label>') +
+      '<label>Best contact number</label>' + (mm ? '<div class="opts"><button class="opt" id="cfSaved" aria-pressed="true">Use ' + esc(mm) + '</button><button class="opt" id="cfNew" aria-pressed="false">A different number</button></div>' : '') +
+      '<input id="cfMob" maxlength="15" inputmode="tel" autocomplete="off" placeholder="04"' + (mm ? ' hidden' : '') + ' style="width:100%;background:var(--bg);border:1.5px solid var(--line2);border-radius:12px;padding:13px 14px;font-size:20px;margin-top:6px">' +
+      '<label>Who is picking up today?<input id="cfPick" maxlength="200" autocomplete="off" value="' + esc(bk ? d.pickup || '' : mem && mem.campJoin ? mem.campJoin.parent || '' : '') + '"></label>' +
+      '<label>Staying for classes after camp today?</label><div class="opts"><button class="opt" data-st="1" aria-pressed="false">Yes, staying for a class</button><button class="opt" data-st="0" aria-pressed="false">No, going home</button></div>' +
+      (!bk && st && (st.campDays || []).length ? '<label>Want to come another day too? Tap any days (optional)</label><div class="opts" style="flex-wrap:wrap">' + st.campDays.map((d) => '<button class="opt" style="flex:0 0 calc(33.3% - 7px);font-size:16px;padding:12px 6px" data-cd="' + esc(d.date) + '" aria-pressed="false">' + esc(d.label) + '</button>').join('') + '</div><p style="margin:6px 0 0;font-size:14px">$80 a day, or $70 a day for 5 days or more. Pay at the front desk.</p>' : '') +
+      '<div class="err" id="cfErr"></div><button class="big-btn" id="cfGo">' + (bk ? 'Save' : 'Sign in to camp') + '</button>' + (bk ? '' : '<button class="done-btn" id="cfBack">Back</button>') + '</div></div>';
+    const err = (t) => { $('cfErr').textContent = t; };
+    if (mm) { $('cfSaved').onclick = () => { useSaved = true; $('cfSaved').setAttribute('aria-pressed', 'true'); $('cfNew').setAttribute('aria-pressed', 'false'); $('cfMob').hidden = true; };
+      $('cfNew').onclick = () => { useSaved = false; $('cfNew').setAttribute('aria-pressed', 'true'); $('cfSaved').setAttribute('aria-pressed', 'false'); $('cfMob').hidden = false; $('cfMob').focus(); }; }
+    const more = new Set(); col.querySelectorAll('[data-cd]').forEach((b) => { b.onclick = () => { const d = b.dataset.cd; if (more.has(d)) more.delete(d); else more.add(d); b.setAttribute('aria-pressed', String(more.has(d))); }; });
+    col.querySelectorAll('[data-st]').forEach((b) => { b.onclick = () => { stay = b.dataset.st === '1'; col.querySelectorAll('[data-st]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); }; });
+    if ($('cfBack')) $('cfBack').onclick = () => { $('kb').hidden = false; if (mem) { view = 'sessions'; draw(); } else reset(); };
+    if (!who) $('cfChild').focus();
+    $('cfGo').onclick = async () => {
+      const mob = $('cfMob').value.replace(/[^\d+]/g, ''), pick = $('cfPick').value.trim(), body = { pickup: pick, stay };
+      if (!who) { body.child = $('cfChild').value.trim(); body.age = $('cfAge').value.trim(); body.parent = $('cfParent').value.trim();
+        if (body.child.length < 2) return err('Type the child\u2019s full name.'); if (body.parent.length < 2) return err('Type the parent or guardian\u2019s name.'); }
+      if (!useSaved && !/^(\+?61|0)4\d{8}$/.test(mob)) return err('Type the best mobile number, like 0412 345 678.');
+      if (pick.length < 2) return err('Type who is picking up today.');
+      if (stay === null) return err('Staying for classes after camp? Tap Yes or No.');
+      if (bk) Object.assign(body, { act: 'evdetails', id: bk.id, mobile: useSaved ? '' : mob }); else Object.assign(body, { act: 'campjoin', member: mem ? mem.id : '', useSaved: !!(mem && useSaved), mobile: useSaved ? '' : mob, more: [...more] });
+      $('cfGo').disabled = true; err('');
+      try { const r = await call(body); if (!r.ok) { $('cfGo').disabled = false; return err(r.error || 'Please see a member of staff.'); }
+        $('kb').hidden = false; chime('ok'); starsHtml = ''; typed = '';
+        if (!who) { person = { id: '', name: body.child }; list = []; } else if (o.c) o.c.signed = true;
+        const pay = bk || !r.paid; msg = 'You\u2019re signed in to holiday camp.' + (r.days > 1 ? ' We\u2019ve also booked ' + (r.days - 1) + ' more day' + (r.days > 2 ? 's' : '') + ' ($' + r.total + ' in total).' : '') + (stay ? ' See you in class after camp!' : '') + (pay ? ' Please see the front desk to pay.' : ''); view = 'thanks'; draw();
+      } catch (e) { $('cfGo').disabled = false; err(e instanceof TypeError ? 'No internet just now. Please see a member of staff.' : e.message); }
+    };
+  }
+
   /* "New here?": a parent leaves the child's name and a mobile; kept in AMA OS for staff to follow up (nothing is sent) */
+  /* 19 Dec 2026 (Tate: "for event check in, make a check out system, where it pops up a google review thing and they gotta sign out their
+     kid"): holiday camp and Parents' Night Out. The parent types who is collecting and signs; then a Google review card with a QR code for
+     their phone (the tablet isn't theirs to sign in to Google on). Settings: Event check-in > Settings > Going home. */
+  function evOut() { // 19 Dec 2026 (Tate: "sign out then QR code to sign out"): the parent signs out on their own phone
+    if (!person) return; const kid = first(person.name), x = String(person.id).replace(/^e_/, ''), ev = x.slice(0, x.indexOf('|'));
+    const url = location.origin + '/event/out/?ev=' + encodeURIComponent(ev) + '&s=' + encodeURIComponent((st && st.school) || '') + '&c=' + encodeURIComponent(person.name);
+    let qr = ''; try { const q = qrcode(0, 'M'); q.addData(url); q.make(); qr = q.createSvgTag({ cellSize: 6, margin: 2 }); } catch (e) { qr = ''; }
+    view = 'evout'; $('kb').hidden = true;
+    col.innerHTML = '<div class="content"><div class="rv"><div class="rvb"><h2>Sign ' + esc(kid) + ' out on your phone</h2><p>Scan with your phone\u2019s camera, then type who is picking up and sign.</p><div class="rvq" style="margin-top:14px">' + qr + '</div></div>' +
+      '<button class="done-btn" id="eoBack">Done</button></div></div>';
+    $('eoBack').onclick = () => { $('kb').hidden = false; reset(); };
+  }
   function newHere() {
     view = 'newhere'; $('kb').hidden = true;
     col.innerHTML = '<div class="content"><div class="form"><h2>Welcome to AMA!</h2><p>Leave your details and our team will be in touch about a free trial class.</p>' +
@@ -830,7 +924,8 @@
     if (view === 'staff' && quiet > 90000) { staff = null; drawStaff(); backToKiosk(); } // 12 Dec 2026 (Tate): leaving staff mode always needs the PIN again
     else if (finished() && quiet > rule('clearAfter') * 1000) reset(); // the next student finds a clean screen
     else if ((view === 'typing' || view === 'people' || view === 'sessions') && quiet > rule('idleAfter') * 1000) reset();
-    else if (view === 'newhere' && quiet > 120000) { $('kb').hidden = false; reset(); }
+    else if ((view === 'newhere' || view === 'campform') && quiet > 120000) { $('kb').hidden = false; reset(); }
+    else if ((view === 'evout' && quiet > 120000) || (view === 'review' && quiet > 45000)) { $('kb').hidden = false; reset(); }
   }, 1000);
   setInterval(refresh, 120000);
   setInterval(flush, 20000); window.addEventListener('online', flush); window.addEventListener('offline', () => setOnline(false));

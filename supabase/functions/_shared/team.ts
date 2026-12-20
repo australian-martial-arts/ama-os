@@ -53,13 +53,15 @@ async function sidebar(who: Who) {
     select c.id, c.kind, c.name, c.topic, c.private, c.due, c.status, c.last_at, c.archived_at, m.role, m.read_at, m.muted, m.starred,
       (select count(*) from ama_os.team_messages x where x.channel_id = c.id and x.parent_id is null and x.task_id is null and x.deleted_at is null and x.created_at > m.read_at and x.author <> ${who.key})::int as unread,
       (select count(*) from ama_os.team_messages x where x.channel_id = c.id and x.deleted_at is null and x.created_at > m.read_at and x.author <> ${who.key} and (${who.key} = any(x.mentions) or ('@channel' = any(x.mentions) and not m.muted)))::int as mentions,
-      (select array_agg(member) from ama_os.team_members y where y.channel_id = c.id) as members
+      (select array_agg(member) from ama_os.team_members y where y.channel_id = c.id) as members,
+      (select json_build_object('b', left(x.body, 140), 'by', x.author, 'k', x.kind, 'f', exists (select 1 from ama_os.team_files f where f.message_id = x.id)) from ama_os.team_messages x
+        where x.channel_id = c.id and x.parent_id is null and x.task_id is null and x.deleted_at is null order by x.created_at desc limit 1) as lastm
     from ama_os.team_members m join ama_os.team_channels c on c.id = m.channel_id where m.member = ${who.key} and c.archived_at is null order by c.last_at desc`;
   const P = await people();
   const out = rows.map((r) => { const mem = ((r.members as string[]) ?? []);
     const others = mem.filter((k) => k !== who.key);
     return { id: r.id, kind: r.kind, name: r.kind === "dm" ? (others.map((k) => P.get(k)?.name ?? "Someone").join(", ") || who.name + " (you)") : r.name, topic: r.topic, private: r.private, due: r.due, status: r.status,
-      last_at: r.last_at, role: r.role, muted: r.muted, starred: r.starred, unread: r.unread, mentions: r.kind === "dm" ? r.unread : r.mentions, n: mem.length, members: mem, guests: mem.filter((k) => k.startsWith("g:")).length }; });
+      last_at: r.last_at, role: r.role, muted: r.muted, starred: r.starred, unread: r.unread, mentions: r.kind === "dm" ? r.unread : r.mentions, last: r.lastm ?? null, n: mem.length, members: mem, guests: mem.filter((k) => k.startsWith("g:")).length }; });
   // tasks to do, for the projects list and "My tasks"
   const mine = (await sql`select count(*)::int as n from ama_os.team_tasks t join ama_os.team_members m on m.channel_id = t.channel_id and m.member = ${who.key} where t.owner = ${who.key} and t.status <> 'done' and t.archived_at is null`)[0].n;
   const prog = await sql`select channel_id, count(*)::int as n, count(*) filter (where status = 'done')::int as done from ama_os.team_tasks where archived_at is null and channel_id in (select channel_id from ama_os.team_members where member = ${who.key}) group by channel_id`;

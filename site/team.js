@@ -28,7 +28,7 @@
     file: ic('<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/>', 17), gear: ic('<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>', 17),
     back: ic('<path d="M20 12H5M11 6l-6 6 6 6"/>', 18), star: ic('<path d="M12 4l2.4 5 5.4.6-4 3.7 1.1 5.4L12 16l-4.9 2.7 1.1-5.4-4-3.7 5.4-.6z"/>', 16), bell: ic('<path d="M6 16V11a6 6 0 0112 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 004 0"/>', 16),
     board: ic('<rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="9.5" y="4" width="5" height="11" rx="1.5"/><rect x="16" y="4" width="5" height="7" rx="1.5"/>', 16), list: ic('<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>', 16),
-    edit: ic('<path d="M4 20h4L19 9l-4-4L4 16z"/>', 16), menu: ic('<path d="M4 6h16M4 12h16M4 18h16"/>', 20), link: ic('<path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1"/>', 16) };
+    edit: ic('<path d="M4 20h4L19 9l-4-4L4 16z"/>', 16), menu: ic('<path d="M4 6h16M4 12h16M4 18h16"/>', 20), back: ic('<path d="M15 5l-7 7 7 7"/>', 24), link: ic('<path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1"/>', 16) };
 
   // ---------- small helpers
   function day(v) { return new Date(v).toLocaleDateString('en-AU', { timeZone: TZ }); }
@@ -124,6 +124,32 @@
     '.tm-tog{display:flex!important;grid-template-columns:none!important;align-items:center;gap:10px;font-weight:400!important;color:var(--ink)!important}.tm-mem{display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--line)}.tm-mem div{flex:1}.tm-mem small{color:var(--ink-3);display:block}' +
     '.tm-toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#14241b;color:#fff;padding:10px 16px;border-radius:10px;z-index:400;font-size:14px;box-shadow:0 6px 20px rgba(0,0,0,.25)}.tm-toast.bad{background:#a5301f}' +
     '.tm-lb{position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:300;display:grid;place-items:center;cursor:zoom-out}.tm-lb img{max-width:94vw;max-height:90vh;border-radius:6px}.tm-burger{display:none!important}' +
+    '.tm-phchips,.tm-cav,.tm-when,.tm-it .pv{display:none}' +
+    // phone (WhatsApp-like): list of chats, then a full-screen chat
+    '.tm.ph .tm-side{position:absolute;inset:0;width:auto;z-index:15;transform:translateX(-100%);transition:none;background:var(--panel);color:var(--ink)}.tm.ph.sideon .tm-side{transform:none;box-shadow:none}' +
+    '.tm.ph .tm-ws{padding:12px 12px 6px 16px;border:0}.tm.ph .tm-ws b{font-size:26px;color:var(--ink)}.tm.ph .tm-ws button{color:var(--ink-2);padding:9px;border-radius:50%}.tm.ph .tm-ws button:hover{background:var(--panel-2)}' +
+    '.tm.ph .tm-phchips{display:flex;gap:8px;overflow-x:auto;padding:4px 12px 10px;scrollbar-width:none}.tm.ph .tm-phchips button{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;border-radius:18px;background:var(--panel-2);border:1px solid var(--line)!important;padding:7px 12px;font-size:14px;font-weight:600;color:var(--ink-2)}.tm.ph .tm-phchips b{background:#1f8a4c;color:#fff;border-radius:9px;padding:0 6px;font-size:12px}' +
+    '.tm.ph .tm-sc{padding:0 0 20px}.tm.ph .tm-it{display:grid;grid-template-columns:48px 1fr auto;grid-template-areas:"av n t" "av pv bd";column-gap:12px;row-gap:2px;width:100%;margin:0;padding:10px 16px;border-radius:0;color:var(--ink);min-height:72px;align-items:center}' +
+    '.tm.ph .tm-it:hover,.tm.ph .tm-it:active{background:var(--panel-2)}.tm.ph .tm-it > .tm-av,.tm.ph .tm-cav{grid-area:av;border-radius:50%}.tm.ph .tm-it .n{grid-area:n;font-size:16.5px;font-weight:600;color:var(--ink)}.tm.ph .tm-it.unr{color:var(--ink)}.tm.ph .tm-it.unr .n{font-weight:800}' +
+    '.tm.ph .tm-cav{display:grid;place-items:center;width:48px;height:48px;background:#e3efe7;color:#14592d}.tm.ph .tm-cav svg{width:22px;height:22px}.tm.ph .tm-cav.project{background:#fff2c2;color:#7a5a00}' +
+    '.tm.ph .tm-when{display:block;grid-area:t;font-size:12.5px;color:var(--ink-3);white-space:nowrap}.tm.ph .tm-it.unr .tm-when{color:#1f8a4c;font-weight:700}.tm.ph .tm-it .pv{display:block;grid-area:pv;font-size:14.5px;color:var(--ink-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.tm.ph .tm-it.unr .pv{color:var(--ink-2)}' +
+    '.tm.ph .tm-it .bd{grid-area:bd;justify-self:end;background:#1f8a4c;border-radius:11px;min-width:22px;text-align:center}.tm.ph .tm-it .bd.dot{min-width:0;width:10px;height:10px;padding:0;border-radius:50%}' +
+    '.tm.ph .tm-hd{padding:6px 8px;gap:4px;min-height:56px}.tm.ph .tm-hd h2{font-size:17px;flex:1;gap:8px}.tm.ph .tm-hd h2 .tm-av{border-radius:50%}.tm.ph .tm-hb{border:0!important;padding:8px;border-radius:50%}.tm.ph .tm-back{padding:6px!important}.tm.ph .tm-tabs{padding:0 8px}' +
+    '.tm.ph .tm-ms{background:color-mix(in srgb,var(--panel-2) 70%,var(--panel));padding:4px 0 8px}.tm.ph .tm-day{margin:12px auto 6px;justify-content:center}.tm.ph .tm-day:before,.tm.ph .tm-day:after{display:none}.tm.ph .tm-day{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:3px 10px;width:max-content}' +
+    '.tm.ph .tm-m{padding:2px 8px;gap:6px;align-items:flex-end}.tm.ph .tm-m:hover{background:none}.tm.ph .tm-m .g{width:28px}.tm.ph .tm-m .g .tm-av{width:28px!important;height:28px!important;font-size:11px!important;border-radius:50%}.tm.ph .tm-m.cont .g .t{display:none!important}' +
+    '.tm.ph .tm-m .b{flex:0 1 auto;max-width:82%;background:var(--panel);border:1px solid var(--line);border-radius:16px 16px 16px 4px;padding:6px 11px 7px;box-shadow:0 1px 1px rgba(0,0,0,.04)}.tm.ph .tm-m.cont .b{border-radius:16px 16px 16px 4px}' +
+    '.tm.ph .tm-m.mine{flex-direction:row-reverse}.tm.ph .tm-m.mine .g{display:none}.tm.ph .tm-m.mine .b{background:#d9fdd3;border-color:#c4ecbd;border-radius:16px 16px 4px 16px;color:#14241b}.tm.ph .tm-m.mine .who b{display:none}.tm.ph .tm-m.mine .who{justify-content:flex-end}' +
+    ':root[data-theme="dark"] .tm.ph .tm-m.mine .b{background:#155238;border-color:#1d6446;color:#eaf6ee}:root[data-theme="dark"] .tm.ph .tm-cav{background:#1d3a28;color:#9fe0b6}' +
+    '.tm.ph .tm-m .who{font-size:13px}.tm.ph .tm-m .who small{font-size:11.5px}.tm.ph .tm-m.ev{justify-content:center}.tm.ph .tm-m.ev .g{display:none}.tm.ph .tm-m.ev .b{background:transparent;border:0;box-shadow:none;text-align:center;max-width:90%}.tm.ph .tm-m.ev .tm-ev{font-size:13px}' +
+    '.tm.ph .tm-m.pinned .b{box-shadow:0 0 0 2px color-mix(in srgb,var(--gold) 60%,transparent)}.tm.ph .tm-m.hl .b{box-shadow:0 0 0 2px #e0a400}.tm.ph .tm-img{max-width:100%;max-height:300px}.tm.ph .tm-fc{max-width:100%}' +
+    '.tm.ph .tm-act{top:auto;bottom:calc(100% - 6px);right:auto;left:42px}.tm.ph .tm-m.mine .tm-act{left:auto;right:10px}.tm.ph .tm-m:hover .tm-act{display:none}.tm.ph .tm-m.menu .tm-act{display:flex}.tm.ph .tm-act button{padding:8px 9px;font-size:18px}' +
+    '.tm.ph .tm-intro{padding:16px 16px 4px;text-align:center}.tm.ph .tm-intro h3{font-size:18px}.tm.ph .tm-intro p{font-size:13.5px}' +
+    '.tm.ph .tm-cp{padding:6px 8px calc(8px + env(safe-area-inset-bottom));background:var(--panel)}.tm.ph .tm-tb,.tm.ph .tm-hint,.tm.ph .tm-bt [data-emo]{display:none}' +
+    '.tm.ph .tm-box{display:flex;flex-wrap:wrap;align-items:flex-end;border-radius:24px;padding:2px 4px;box-shadow:none!important}.tm.ph .tm-bt{display:contents}.tm.ph .tm-att{width:100%;order:0;padding:6px 8px 0}' +
+    '.tm.ph .tm-bt [data-clip]{order:1;padding:10px}.tm.ph .tm-bt [data-at]{order:3;padding:10px}.tm.ph .tm-ta{order:2;flex:1;width:auto;min-width:0;font-size:16px;padding:10px 4px;min-height:44px;max-height:140px}.tm.ph .tm-bt .sp{display:none}' +
+    '.tm.ph .tm-snd{order:4;width:40px;height:40px;border-radius:50%!important;padding:0!important;display:grid;place-items:center;margin:2px}.tm.ph .tm-bt label{order:5;width:100%;padding:0 10px 6px}' +
+    '.tm.ph .tm-pane{box-shadow:none}.tm.ph .tm-pane .tm-hd [data-close]{order:-1}.tm.ph .tm-list,.tm.ph .tm-tk{padding-left:10px;padding-right:10px}' +
+    '@media (max-width:700px){body.tmchat .main > .bar,body.tmchat .main > #alertBar,body.tmchat .main > #migBar,body.tmchat .main > #eosBar,body.tmchat #pbar,body.tmchat #askB,body.tmchat #askP{display:none!important}body.tmchat.fullapp .main{padding-bottom:0}}' +
     '.tm-guestb{font-size:11px;font-weight:700;background:#f0e2ff;color:#5b2b8c;border-radius:4px;padding:0 5px;margin-left:4px}' +
     '@container (max-width:1100px){.tm-pane{position:absolute;right:0;top:0;bottom:0;z-index:10;box-shadow:-8px 0 24px rgba(0,0,0,.15);width:min(420px,100%)}}' +
     '@container (max-width:760px){.tm-side{position:absolute;left:0;top:0;bottom:0;z-index:15;transform:translateX(-100%);transition:transform .2s}.tm.sideon .tm-side{transform:none;box-shadow:8px 0 24px rgba(0,0,0,.25)}.tm-burger{display:inline-flex!important}.tm-hd .tp{display:none}.tm-hb .lb{display:none}.tm-t{grid-template-columns:26px 1fr auto}.tm-t .ow,.tm-t .pr{display:none}.tm-img{max-width:100%}.tm-bd{grid-template-columns:repeat(4,80%)}}' +
@@ -146,16 +172,37 @@
   }
   function startPoll() { if (S.poll) clearInterval(S.poll); S.poll = setInterval(tick, 4000); }
 
+  // ---------- phone: works like WhatsApp. A full-screen list of chats; a chat opens full screen with a back arrow and the
+  // message box pinned at the bottom; threads, tasks and pins open full screen over it. Phone back goes to the list.
+  function isPh() { return !!(window.matchMedia && matchMedia('(max-width: 700px)').matches); }
+  function inChat() { var r = root(); return !!(r && r.classList.contains('ph') && !r.classList.contains('sideon') && document.body.contains(r)); }
+  function phSync() {
+    var r = root(); if (r) r.classList.toggle('ph', isPh());
+    var on = inChat() && !CFG.guest; document.body.classList.toggle('tmchat', on);
+    var mn = document.querySelector('.main'), vv = window.visualViewport;
+    if (mn && !CFG.guest) mn.style.height = on && vv ? Math.round(vv.height) + 'px' : '';
+    if (on) window.scrollTo(0, 0);
+  }
+  function showList() { var r = root(); if (!r) return; r.classList.add('sideon'); if (S.view === 'chan') { S.view = 'list'; S.ch = null; } S.thread = null; S.task = null; S.pane = null; drawPane(); drawSide(); phSync(); }
+  function showChat() { var r = root(); if (!r) return; var was = r.classList.contains('sideon'); r.classList.remove('sideon'); phSync();
+    if (was && isPh()) try { history.pushState({ tmc: 1 }, '', location.href); } catch (e) {} }
+  window.addEventListener('popstate', function () { if (inChat()) { S.popped = Date.now(); showList(); } });
+  window.addEventListener('resize', function () { if (root()) phSync(); });
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', function () { if (inChat()) phSync(); });
+
   // ---------- layout
   function open(el) {
-    css(); S.el = el; el.innerHTML = '<div class="tm-empty">Opening Team…</div>';
+    css();
+    if (S.el === el && root() && S.chans && Date.now() - (S.popped || 0) < 1500) { phSync(); return; } // Back from a chat on a phone: stay on the list
+    if (S.el === el && root() && S.chans) { var hm = /[?&]c=([0-9a-f-]{36})/.exec(location.hash); if (hm && hm[1] !== S.ch) goChan(hm[1]); if (isPh() && !hm) showList(); else if (hm) showChat(); phSync(); return; }
+    S.el = el; el.innerHTML = '<div class="tm-empty">Opening Team…</div>';
     boot().then(function () {
       var h = location.hash, m = /[?&]c=([0-9a-f-]{36})/.exec(h), t = /[?&]t=(\d+)/.exec(h), k = /[?&]k=(\d+)/.exec(h);
       var start = m ? m[1] : (function () { try { return localStorage.getItem('amaosTeamCh') || ''; } catch (e) { return ''; } })();
       if (!S.chans.some(function (c) { return c.id === start; })) start = (S.chans.filter(function (c) { return c.kind === 'project'; })[0] || S.chans[0] || {}).id;
-      S.el.innerHTML = '<div class="tm"><aside class="tm-side"></aside><main class="tm-main"></main></div>';
-      drawSide(); badge();
-      if (start) goChan(start, { thread: t ? +t[1] : 0, task: k ? +k[1] : 0 }); else drawMain();
+      S.el.innerHTML = '<div class="tm' + (isPh() ? ' ph' + (m ? '' : ' sideon') : '') + '"><aside class="tm-side"></aside><main class="tm-main"></main></div>';
+      drawSide(); badge(); phSync();
+      if (start && !(isPh() && !m)) goChan(start, { thread: t ? +t[1] : 0, task: k ? +k[1] : 0 }); else drawMain();
       startPoll();
     }).catch(function (e) { el.innerHTML = '<div class="tm-empty">' + esc(e.message) + '</div>'; });
     document.removeEventListener('keydown', keys); document.addEventListener('keydown', keys);
@@ -163,15 +210,21 @@
   function root() { return S.el && S.el.querySelector('.tm'); }
   function drawSide() {
     var side = S.el && S.el.querySelector('.tm-side'); if (!side) return;
-    var act = S.chans.reduce(function (n, c) { return n + (c.muted ? 0 : (c.kind === 'dm' ? c.unread : c.mentions)); }, 0);
+    var act = S.chans.reduce(function (n, c) { return n + (c.muted ? 0 : (c.kind === 'dm' ? c.unread : c.mentions)); }, 0), ph = isPh();
     var item = function (c) { var on = S.view === 'chan' && S.ch === c.id, unr = c.unread > 0 && !c.muted, bd = c.kind === 'dm' ? c.unread : c.mentions;
       var lead = c.kind === 'dm' ? av((c.members || []).filter(function (k) { return k !== S.me.key; })[0] || S.me.key, 20) : chanIcon(c);
       var pg = c.kind === 'project' && c.tasks ? '<span class="pg" title="' + c.done + ' of ' + c.tasks + ' done"><i style="width:' + Math.round(100 * c.done / c.tasks) + '%"></i></span>' : '';
+      if (ph) return '<button class="tm-it' + (unr ? ' unr' : '') + '" data-ch="' + c.id + '">' + (c.kind === 'dm' ? av((c.members || []).filter(function (k) { return k !== S.me.key; })[0] || S.me.key, 48) : '<span class="tm-cav ' + c.kind + '">' + (chanIcon(c) || '#') + '</span>') +
+        '<span class="n' + (c.muted ? ' mut' : '') + '">' + esc(chanTitle(c)) + '</span><small class="tm-when">' + esc(when(c.last_at)) + '</small><span class="pv">' + preview(c) + '</span>' + (bd && !c.muted ? '<span class="bd">' + bd + '</span>' : (unr ? '<span class="bd dot"></span>' : '')) + '</button>';
       return '<button class="tm-it' + (on ? ' on' : '') + (unr ? ' unr' : '') + '" data-ch="' + c.id + '">' + lead + '<span class="n' + (c.muted ? ' mut' : '') + '">' + esc(chanTitle(c)) + '</span>' + pg + (bd && !c.muted ? '<span class="bd">' + bd + '</span>' : '') + '</button>'; };
     var star = S.chans.filter(function (c) { return c.starred; }), rest = S.chans.filter(function (c) { return !c.starred; });
     var by = function (k) { return rest.filter(function (c) { return c.kind === k && !(k === 'dm' && c.muted && !c.unread); }).sort(function (a, b) { return k === 'dm' ? new Date(b.last_at) - new Date(a.last_at) : a.name.localeCompare(b.name); }); };
     var sec = function (t, list, add, addT) { return '<div class="tm-sec"><span>' + t + '</span>' + (add && !S.me.guest ? '<button data-add="' + add + '" title="' + addT + '">' + I.plus + '</button>' : '') + '</div>' + list.map(item).join(''); };
-    side.innerHTML = '<div class="tm-ws"><b>AMA Team</b>' + (S.me.mgmt ? '<button data-v="people" title="People and guests">' + I.people + '</button>' : '') + '</div>' +
+    if (ph) side.innerHTML = '<div class="tm-ws"><b>Team</b><button data-v="search" title="Search Team">' + I.search + '</button>' + (S.me.guest ? '' : '<button data-add="dm" title="New message">' + I.edit + '</button>') + '</div>' +
+      '<div class="tm-phchips"><button data-v="activity">' + I.at + ' Activity' + (act ? ' <b>' + act + '</b>' : '') + '</button><button data-v="mytasks">' + I.tasks + ' My tasks' + (S.myTasks ? ' <b>' + S.myTasks + '</b>' : '') + '</button><button data-v="saved">' + I.save + ' Saved</button>' +
+      (S.me.guest ? '' : '<button data-v="browse">' + I.hash + ' Channels</button><button data-add="project">' + I.plus + ' Project</button>') + '</div><div class="tm-sc">' +
+      S.chans.filter(function (c) { return !(c.kind === 'dm' && c.muted && !c.unread); }).slice().sort(function (a, b) { return (b.starred ? 1 : 0) - (a.starred ? 1 : 0) || new Date(b.last_at) - new Date(a.last_at); }).map(item).join('') + '</div>';
+    else side.innerHTML = '<div class="tm-ws"><b>AMA Team</b>' + (S.me.mgmt ? '<button data-v="people" title="People and guests">' + I.people + '</button>' : '') + '</div>' +
       '<div class="tm-find" data-v="search">' + I.search + ' Search Team</div><div class="tm-sc">' +
       '<button class="tm-it' + (S.view === 'activity' ? ' on' : '') + '" data-v="activity">' + I.at + '<span class="n">Activity</span>' + (act ? '<span class="bd">' + act + '</span>' : '') + '</button>' +
       '<button class="tm-it' + (S.view === 'mytasks' ? ' on' : '') + '" data-v="mytasks">' + I.tasks + '<span class="n">My tasks</span>' + (S.myTasks ? '<span class="bd" style="background:rgba(255,255,255,.2)">' + S.myTasks + '</span>' : '') + '</button>' +
@@ -179,12 +232,18 @@
       (star.length ? sec('Starred', star) : '') + sec('Projects', by('project'), 'project', 'New project') + sec('Channels', by('channel'), 'channel', 'New channel') +
       (S.me.guest ? '' : '<button class="tm-it" data-v="browse">' + I.plus + '<span class="n">Browse channels</span></button>') +
       sec('Direct messages', by('dm'), 'dm', 'New message') + '</div>';
-    side.querySelectorAll('[data-ch]').forEach(function (b) { b.onclick = function () { root().classList.remove('sideon'); goChan(b.getAttribute('data-ch')); }; });
-    side.querySelectorAll('[data-v]').forEach(function (b) { b.onclick = function () { root().classList.remove('sideon'); var v = b.getAttribute('data-v'); if (v === 'browse') return browse(); if (v === 'people') return guestsModal(); goView(v); }; });
+    side.querySelectorAll('[data-ch]').forEach(function (b) { b.onclick = function () { showChat(); goChan(b.getAttribute('data-ch')); }; });
+    side.querySelectorAll('[data-v]').forEach(function (b) { b.onclick = function () { var v = b.getAttribute('data-v'); if (v === 'browse') return browse(); if (v === 'people') return guestsModal(); showChat(); goView(v); }; });
     side.querySelectorAll('[data-add]').forEach(function (b) { b.onclick = function (e) { e.stopPropagation(); var k = b.getAttribute('data-add'); if (k === 'dm') dmModal(); else createModal(k); }; });
   }
-  function burger() { return '<button class="tm-hb tm-burger" data-burger title="Conversations">' + I.menu + '</button>'; }
-  function wireBurger(m) { var b = m.querySelector('[data-burger]'); if (b) b.onclick = function () { root().classList.toggle('sideon'); }; }
+  function burger() { return isPh() ? '<button class="tm-hb tm-burger tm-back" data-burger title="Back to chats">' + I.back + '</button>' : '<button class="tm-hb tm-burger" data-burger title="Conversations">' + I.menu + '</button>'; }
+  function wireBurger(m) { var b = m.querySelector('[data-burger]'); if (b) b.onclick = function () { if (!isPh()) return root().classList.toggle('sideon');
+    if (history.state && history.state.tmc) history.back(); else showList(); }; }
+  function when(v) { if (!v) return ''; var d = dayLabel(v); return d === 'Today' ? clock(v) : d === 'Yesterday' ? 'Yesterday' : new Date(v).toLocaleDateString('en-AU', { timeZone: TZ, day: 'numeric', month: 'short' }); }
+  function preview(c) { var l = c.last; if (!l) return c.kind === 'project' && c.tasks ? c.done + ' of ' + c.tasks + ' tasks done' : esc(c.topic || 'No messages yet');
+    var t = l.k === 'event' ? plainOf(l.b) : (l.b ? plainOf(l.b).replace(/[*_~`]/g, '').replace(/\s+/g, ' ') : (l.f ? 'Photo or file' : ''));
+    var who = l.k === 'event' ? '' : l.by === S.me.key ? 'You: ' : c.kind !== 'dm' || (c.members || []).length > 2 ? first(l.by) + ': ' : '';
+    return esc(who + t); }
 
   // ---------- a conversation
   function curChan() { return S.chans.filter(function (c) { return c.id === S.ch; })[0]; }
@@ -214,7 +273,7 @@
     if (!c && !S.data) { m.innerHTML = burger() + '<div class="tm-empty">Pick a conversation on the left.</div>'; wireBurger(m); return; }
     var d = S.data && S.data.chan, k = d ? d.kind : c.kind, name = d ? (k === 'dm' ? (c ? c.name : 'Direct message') : d.name) : c.name;
     var mem = S.data ? S.data.members : [], proj = k === 'project';
-    var title = (k === 'dm' ? '' : chanIcon(d || c)) + '<span>' + esc(name) + '</span>';
+    var title = (k === 'dm' ? (isPh() && c ? av((c.members || []).filter(function (x) { return x !== S.me.key; })[0] || S.me.key, 30) : '') : chanIcon(d || c)) + '<span>' + esc(name) + '</span>';
     var hd = '<div class="tm-hd">' + burger() + '<h2 data-set>' + title + '</h2><div class="tp">' + esc((d && d.topic) || '') + '</div>' +
       (k !== 'dm' ? '<button class="tm-hb" data-mem title="Members">' + I.people + '<span class="lb"> ' + mem.length + '</span></button>' : '') +
       '<button class="tm-hb" data-pins title="Pinned">' + I.pin + '<span class="lb"> Pins</span></button><button class="tm-hb" data-files title="Files">' + I.file + '<span class="lb"> Files</span></button>' +
@@ -237,7 +296,7 @@
   }
 
   function msgHtml(m, prev, ctx) {
-    if (m.kind === 'event') return '<div class="tm-m" data-id="' + m.id + '"><div class="g">' + '</div><div class="b"><div class="tm-ev">' + fmt(m.body) + ' <small>' + clock(m.at) + '</small></div></div></div>';
+    if (m.kind === 'event') return '<div class="tm-m ev" data-id="' + m.id + '"><div class="g">' + '</div><div class="b"><div class="tm-ev">' + fmt(m.body) + ' <small>' + clock(m.at) + '</small></div></div></div>';
     var cont = prev && prev.kind !== 'event' && prev.by === m.by && day(prev.at) === day(m.at) && (new Date(m.at) - new Date(prev.at)) < 5 * 60000 && !m.pinned && !prev.pinned;
     var guest = (S.P[m.by] || {}).guest ? '<span class="tm-guestb">guest</span>' : '';
     var files = (m.files || []).map(function (f) { return /^image\//.test(f.mime) ? '<img class="tm-img" data-img="' + f.id + '" alt="' + esc(f.name) + '">' : '<button class="tm-fc" data-file="' + f.id + '">' + I.file + '<span>' + esc(f.name) + '<small>' + size(f.size) + '</small></span></button>'; }).join('');
@@ -248,7 +307,7 @@
     var also = m.parent && ctx !== 'thread' ? '<div class="tm-ev" style="font-size:12.5px">Replied to a thread <button class="tm-rep" style="padding:0 4px" data-th>View thread</button></div>' : '';
     var head = cont ? '' : '<div class="who"><b data-k="' + esc(m.by) + '">' + esc(nm(m.by) === 'Someone' ? m.byName : nm(m.by)) + '</b>' + guest + '<small title="' + esc(new Date(m.at).toLocaleString('en-AU', { timeZone: TZ })) + '">' + clock(m.at) + '</small></div>';
     var text = m.deleted ? '<div class="tm-x del">This message was deleted.</div>' : (m.body ? '<div class="tm-x">' + fmt(m.body) + (m.edited ? ' <span class="ed">(edited)</span>' : '') + '</div>' : '');
-    return '<div class="tm-m' + (cont ? ' cont' : '') + (m.pinned ? ' pinned' : '') + '" data-id="' + m.id + '">' + '<div class="g">' + (cont ? '<div class="t">' + clock(m.at).replace(/\s?[ap]m$/i, '') + '</div>' : av(m.by)) + '</div><div class="b">' +
+    return '<div class="tm-m' + (cont ? ' cont' : '') + (S.me && m.by === S.me.key ? ' mine' : '') + (m.pinned ? ' pinned' : '') + '" data-id="' + m.id + '">' + '<div class="g">' + (cont ? '<div class="t">' + clock(m.at).replace(/\s?[ap]m$/i, '') + '</div>' : av(m.by)) + '</div><div class="b">' +
       (m.pinned ? '<div class="tm-ev" style="font-size:12px">' + I.pin + ' Pinned by ' + esc(m.pinnedBy || '') + '</div>' : '') + also + head + (S.edit === m.id ? editBox(m) : text) + (files ? '<div class="tm-files">' + files + '</div>' : '') + (rx ? '<div class="tm-rx">' + rx + '<button class="add" data-emo title="Add reaction">' + I.smile + '</button></div>' : '') + rep + '</div>' + acts + '</div>';
   }
   function editBox(m) { return '<div class="tm-box" style="margin-top:4px"><textarea class="tm-ta" data-edit>' + esc(m.body) + '</textarea><div class="tm-bt"><span class="sp"></span><button class="tm-btn sec" data-ecancel>Cancel</button><button class="tm-btn" data-esave>Save</button></div></div>'; }
@@ -288,6 +347,8 @@
         var save = function () { var v = ta.value.trim(); call({ op: 'edit', id: id, body: v }).then(function () { m.body = v; m.edited = new Date().toISOString(); S.edit = null; redraw(); }).catch(fail); };
         ta.onkeydown = function (e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); save(); } if (e.key === 'Escape') { S.edit = null; redraw(); } }; ta.oninput = function () { autosize(ta); };
         row.querySelector('[data-esave]').onclick = save; row.querySelector('[data-ecancel]').onclick = function () { S.edit = null; redraw(); }; } }
+      if (ctx !== 'list' && isPh()) row.onclick = function (e) { if (e.target.closest('button,a,img,textarea')) return; var was = row.classList.contains('menu');
+        box.querySelectorAll('.tm-m.menu').forEach(function (x) { x.classList.remove('menu'); }); if (!was) row.classList.add('menu'); };
       if (ctx === 'list') row.onclick = function (e) { if (e.target.closest('button,a,img')) return; goChan(m.ch, { thread: m.parent || (m.task ? 0 : 0), task: m.task || 0 }); setTimeout(function () { var r2 = S.el.querySelector('.tm-m[data-id="' + m.id + '"]'); if (r2) { r2.classList.add('hl'); r2.scrollIntoView({ block: 'center' }); } }, 900); };
     });
   }
@@ -350,7 +411,7 @@
       if (ac && (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Enter' || e.key === 'Tab')) { e.preventDefault(); var bs = ac.querySelectorAll('button'), i = [].indexOf.call(bs, ac.querySelector('.sel'));
         if (e.key === 'Enter' || e.key === 'Tab') { if (bs[i]) bs[i].click(); return; } i = (i + (e.key === 'ArrowDown' ? 1 : -1) + bs.length) % bs.length; bs.forEach(function (b) { b.classList.remove('sel'); }); bs[i].classList.add('sel'); return; }
       if (e.key === 'Escape' && ac) { closePop(); return; }
-      if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); go(); }
+      if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !isPh()) { e.preventDefault(); go(); }
       if (e.key === 'ArrowUp' && !ta.value && id === 'main') { var last = S.msgs.slice().reverse().filter(function (m) { return m.by === S.me.key && !m.deleted && m.kind === 'msg'; })[0]; if (last) { e.preventDefault(); S.edit = last.id; drawMsgs(false); } }
       if ((e.metaKey || e.ctrlKey) && (e.key === 'b' || e.key === 'i')) { e.preventDefault(); wrap(ta, e.key === 'b' ? '*' : '_'); }
     };
@@ -400,7 +461,7 @@
   function drawPane() {
     var host = S.el && S.el.querySelector('.tm-side-pane'); if (!host) return;
     if (S.thread) { var t = S.thread;
-      host.innerHTML = '<div class="tm-pane"><div class="tm-hd"><h3>Thread <small>' + esc((curChan() || {}).name ? ((curChan().kind === 'channel' ? '#' : '') + curChan().name) : '') + '</small></h3><button class="tm-hb" data-close>' + I.x + '</button></div>' +
+      host.innerHTML = '<div class="tm-pane"><div class="tm-hd"><h3>Thread <small>' + esc((curChan() || {}).name ? ((curChan().kind === 'channel' ? '#' : '') + curChan().name) : '') + '</small></h3><button class="tm-hb" data-close>' + (isPh() ? I.back : I.x) + '</button></div>' +
         '<div class="tm-ms" data-tms>' + msgHtml(t.parent, null, 'thread') + (t.replies.length ? '<div class="tm-day">' + t.replies.length + (t.replies.length === 1 ? ' reply' : ' replies') + '</div>' : '') + t.replies.map(function (m, i) { return msgHtml(m, t.replies[i - 1], 'thread'); }).join('') + '</div>' +
         (S.data && S.data.joined ? composer('thread', 'Reply…') : '') + '</div>';
       var tms = host.querySelector('[data-tms]'); wireMsgs(tms, 'thread'); tms.scrollTop = tms.scrollHeight; loadImgs(tms);
@@ -422,7 +483,7 @@
     else if (!p.items.length) body = '<div class="tm-empty">' + (p.kind === 'pins' ? 'Nothing pinned yet. Use the … on a message to pin it here for everyone.' : 'No files yet. Drop a file or photo in the message box.') + '</div>';
     else if (p.kind === 'pins') body = '<div class="tm-ms">' + p.items.map(function (m) { return msgHtml(m, null, 'thread'); }).join('') + '</div>';
     else body = '<div class="tm-list">' + p.items.map(function (f) { return '<button class="tm-fc" style="width:100%;max-width:none;margin-bottom:6px" data-file="' + f.id + '">' + I.file + '<span>' + esc(f.name) + '<small>' + size(f.size) + ' · ' + esc(first(f.by_member)) + ' · ' + esc(dayLabel(f.at)) + '</small></span></button>'; }).join('') + '</div>';
-    host.innerHTML = '<div class="tm-pane"><div class="tm-hd"><h3>' + title + '</h3><button class="tm-hb" data-close>' + I.x + '</button></div>' + body + '</div>';
+    host.innerHTML = '<div class="tm-pane"><div class="tm-hd"><h3>' + title + '</h3><button class="tm-hb" data-close>' + (isPh() ? I.back : I.x) + '</button></div>' + body + '</div>';
     host.querySelector('[data-close]').onclick = function () { S.pane = null; drawPane(); };
     host.querySelectorAll('[data-file]').forEach(function (b) { b.onclick = function () { getFile(b.getAttribute('data-file'), true); }; });
     if (p.kind === 'pins' && p.items) { S.list = { items: p.items }; var ms = host.querySelector('.tm-ms'); if (ms) { wireMsgs(ms, 'thread'); loadImgs(ms); } }
@@ -485,7 +546,7 @@
     var t = d.task, mem = (S.data && S.data.chan.id === t.ch ? S.data.members.map(function (x) { return x.key; }) : S.people.map(function (p) { return p.key; })), can = !S.data || S.data.joined || S.view === 'mytasks';
     var secs = []; (S.tasks || []).forEach(function (x) { if (x.section && secs.indexOf(x.section) < 0) secs.push(x.section); });
     var opt = function (o, v) { return Object.keys(o).map(function (k) { return '<option value="' + k + '"' + (k === v ? ' selected' : '') + '>' + o[k] + '</option>'; }).join(''); };
-    host.innerHTML = '<div class="tm-pane"><div class="tm-hd"><h3>Task</h3><button class="tm-hb" data-arch title="Archive the task">Archive</button><button class="tm-hb" data-close>' + I.x + '</button></div><div class="tm-f">' +
+    host.innerHTML = '<div class="tm-pane"><div class="tm-hd"><h3>Task</h3><button class="tm-hb" data-arch title="Archive the task">Archive</button><button class="tm-hb" data-close>' + (isPh() ? I.back : I.x) + '</button></div><div class="tm-f">' +
       '<div style="display:flex;gap:10px;align-items:flex-start"><button class="tm-ck' + (t.status === 'done' ? ' on' : '') + '" style="margin-top:9px" data-ck>' + (t.status === 'done' ? ic('<path d="M6 12.5l4 4 8-9"/>', 13) : '') + '</button><textarea class="tm-in" data-k="title" rows="1" style="font-size:17px;font-weight:700;resize:none">' + esc(t.title) + '</textarea></div>' +
       '<div class="two"><label>Owner<select class="tm-in" data-k="owner"><option value="">No owner</option>' + mem.map(function (k) { return '<option value="' + esc(k) + '"' + (k === t.owner ? ' selected' : '') + '>' + esc(nm(k)) + '</option>'; }).join('') + '</select></label>' +
       '<label>Status<select class="tm-in" data-k="status">' + opt(ST, t.status) + '</select></label></div>' +
@@ -519,7 +580,7 @@
     if (v === 'mytasks') call({ op: 'mytasks' }).then(function (r) { S.list = { kind: v, tasks: r.list }; drawOther(); }).catch(fail); }
   function chanName(id) { var c = S.chans.filter(function (x) { return x.id === id; })[0]; return c ? (c.kind === 'channel' ? '#' : '') + c.name : ''; }
   function drawOther() {
-    var m = S.el.querySelector('.tm-main'); if (!m) return; var v = S.view, L = S.list, title = { activity: 'Activity', saved: 'Saved', mytasks: 'My tasks', search: 'Search' }[v];
+    var m = S.el.querySelector('.tm-main'); if (!m || S.view === 'list') return; var v = S.view, L = S.list, title = { activity: 'Activity', saved: 'Saved', mytasks: 'My tasks', search: 'Search' }[v];
     var head = '<div class="tm-hd">' + burger() + '<h2>' + title + '</h2>' + (v === 'search' ? '<input class="tm-in" data-q placeholder="Search messages, files and tasks" style="flex:1" value="' + esc(S.q) + '">' : '') + '</div>';
     var body;
     if (v === 'search' && !S.q) body = '<div class="tm-empty">Type at least two letters. Searches every conversation you’re in.</div>';

@@ -10,6 +10,7 @@
 // Sends no texts or emails. Uses the ama_os_app login, and the service key only for its own private video bucket.
 import { can, cors, requireStaff, sha256, sql } from "../_shared/amaos.ts";
 import { efcGet, efcLoc } from "../_shared/efc.ts";
+import { latestBelt } from "../_shared/newbelts.ts";
 import { groupsOf, members, type Row, s, ymdNow } from "../_shared/checkday.ts";
 import { famKey, famWallet, gameStars, starsCfg, studentGame } from "../_shared/stars.ts";
 import { key as secretKey } from "../_shared/keys.ts";
@@ -121,7 +122,14 @@ async function family(fk: string) { // the family's children from AMA OS's copy 
   const rows = [...(await members()).filter((m) => famKey(m["Mobile"]) === fk), ...(await testKids(fk))];
   return [...new Map(rows.map((m) => [s(m["Member ID"]), m])).values()];
 }
-async function enrolment(m: Row & { school: string }) { // belts from EFC, kept 6 hours
+type Enrol = { programme: string; belt: string; since: string; ready: boolean };
+async function enrolment(m: Row & { school: string }): Promise<Enrol[]> { // EFC's belts with any newer grading pass from the Toolkit on top
+  const out = await enrolEfc(m); if (isTest(m["Member ID"])) return out;
+  const nb = await latestBelt().catch(() => ({} as Awaited<ReturnType<typeof latestBelt>>)), id = s(m["Member ID"]);
+  return out.map((p) => { const b = nb[id + "|" + p.programme.toLowerCase()];
+    return b && b.date && (!p.since || p.since < b.date) && b.belt !== p.belt ? { ...p, belt: b.belt, since: b.date, ready: false } : p; });
+}
+async function enrolEfc(m: Row & { school: string }): Promise<Enrol[]> { // belts from EFC, kept 6 hours
   if (isTest(m["Member ID"])) return [{ programme: s(m._prog), belt: s(m._belt), since: "", ready: false }];
   const id = s(m["Member ID"]), k = "mh_enrol_" + id, hit = await sql`select data from ama_os.cache where key = ${k} and at > now() - interval '6 hours'`;
   if (hit.length) return hit[0].data as { programme: string; belt: string; since: string; ready: boolean }[];

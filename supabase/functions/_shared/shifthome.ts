@@ -14,7 +14,7 @@ const hm24 = (d: Date) => new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour:
 const ALL = ["Little Dragons", "Dragons", "Ninjas"];
 const schoolOf = (t: string) => SCHOOLS.find((x) => t.toLowerCase().includes(x.toLowerCase())) ?? t;
 
-export async function shiftHome(me: { email?: string; name?: string }, uid: string | null) {
+export async function shiftHome(me: { email?: string; name?: string }, uid: string | null, mgr = false) {
   const st = (await sql`select coalesce(phone, '') as phone, email from ama_os.staff where email = ${s(me.email)} limit 1`)[0];
   if (!st) return { ok: true, linked: false, shifts: [], week: [], posts: [] };
   const now = new Date(), from = new Date(now.getTime() - 14 * 36e5), to = new Date(now.getTime() + 8 * 864e5);
@@ -60,8 +60,19 @@ export async function shiftHome(me: { email?: string; name?: string }, uid: stri
       .filter((r) => s(r.class_date).slice(0, 10) === day && sch(s(r.location || r.school)).includes(sch(school)) && s(r.class_time).slice(0, 5) >= s0 && s(r.class_time).slice(0, 5) < s1)
       .map((r) => ({ name: s(r.person_name), years: Number(r.years) || 0, time: s(r.class_time).slice(0, 5), cls: s(r.class_name), done: s(r.status) === "done" }));
     out.push({ id: x.id ?? null, photo_in: !!x.photo_in, photo_out: !!x.photo_out, phone_in: x.phone_in !== false, day, start_at: x.start_at, end_at: x.end_at, school, area, notes, confirmed: !!x.confirmed, clock_in: x.clock_in ?? null, clock_out: x.clock_out ?? null,
-      team: x.team ?? [], tasks: x.tasks ?? [], classes, lessons, early: w0 < 1, gradings, privates, awards });
+      team: mgr ? await arrived(x, (x.team ?? []) as Row[]) : x.team ?? [], tasks: x.tasks ?? [], classes, lessons, early: w0 < 1, gradings, privates, awards });
   }
   const week = left.filter((x) => !detail.includes(x)).slice(0, 6).map((x) => ({ start_at: x.start_at, end_at: x.end_at, school: schoolOf(s(x.location)), area: s(x.area) }));
   return { ok: true, linked: true, business: j.business ?? null, breakAfter: Number(j.break_after ?? 5), shifts: out, week, posts: j.posts ?? [], open };
+}
+
+// 19 Dec 2026 (Tate: "on with you, show what time they arrived, to managers"): managers see when each person on with them clocked in
+// (Matside timesheets, the first clock-in for that shift: ama_ms.ms_team_arrived, see supabase/owner/ms_team_arrived.sql).
+// Matched to the team list by name and shift start. If the function isn't there yet, the list shows as before.
+async function arrived(x: Row, team: Row[]) {
+  if (!team.length || !x.id) return team;
+  const j = (await sql`select ama_ms.ms_team_arrived(${s(x.id)}::uuid) as j`.catch((e) => { console.error("arrived", String(e)); return []; }))[0]?.j as Row[] | undefined;
+  if (!Array.isArray(j)) return team;
+  return team.map((p) => { const m = j.find((y) => s(y.name) === s(p.name) && new Date(s(y.start_at)).getTime() === new Date(s(p.start_at)).getTime());
+    return m && m.arrived ? { ...p, arrived: m.arrived } : p; });
 }

@@ -1,0 +1,43 @@
+/* 19 Dec 2026 (Tate): the party pages' look (invitation, check-in tablet): AMA green, Poppins, the same as the joining form. */
+:root{--g:#00563A;--g2:#007C52;--g3:#003d29;--y:#FAEC1E;--ink:#10241b;--mut:#5a6b62;--line:#dfe8e2;--mint:#E4F1E8;--red:#b3261e}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font-family:Poppins,system-ui,-apple-system,Segoe UI,sans-serif;color:var(--ink);background:#f6f8f6;-webkit-font-smoothing:antialiased;line-height:1.55}
+header{background:var(--g);color:#fff;padding-top:env(safe-area-inset-top)}
+header .in{max-width:640px;margin:0 auto;padding:18px 16px;display:flex;align-items:center;gap:12px}
+header img{width:42px;height:auto;background:#fff;border-radius:8px;padding:3px}
+header b{display:block;font-size:15px;line-height:1.2}header span{font-size:13px;color:#cfe5d8}
+main{max-width:640px;margin:0 auto;padding:20px 16px 48px}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:20px;margin:0 0 16px}
+h1{font-size:24px;line-height:1.25;margin:0 0 4px;color:var(--g);font-weight:600}h2{font-size:17px;margin:0 0 4px;color:var(--g);font-weight:600}
+.sub{color:var(--mut);margin:0;font-size:14.5px}
+.f{display:block;font-weight:600;font-size:14.5px;margin:16px 0 6px}.f i{color:var(--red);font-style:normal}.f small{font-weight:400;color:var(--mut)}
+input.t{width:100%;font:inherit;font-size:17px;padding:13px 14px;border:1px solid #c9d6ce;border-radius:12px;background:#fff;color:var(--ink);outline:none}
+input.t:focus{border-color:var(--g2);box-shadow:0 0 0 3px rgba(0,124,82,.15)}
+input.t.bad{border-color:var(--red);box-shadow:0 0 0 3px rgba(179,38,30,.12)}
+.err{color:var(--red);font-size:13.5px;font-weight:600;margin:6px 0 0;display:none}.err.on{display:block}
+.kid{display:flex;gap:8px;align-items:center;margin:0 0 10px}.kid .num{flex:none;width:30px;height:30px;border-radius:50%;background:var(--mint);color:var(--g);font-weight:600;display:grid;place-items:center;font-size:14px}
+.kid input{flex:1}.kid .rm{flex:none;width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:#fff;color:var(--mut);font-size:22px;line-height:1;cursor:pointer}
+.add{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:#fff;color:var(--g);font:inherit;font-weight:600;font-size:15px;border-radius:12px;padding:11px 16px;cursor:pointer;margin-top:2px}
+.waiver{background:#f6f8f6;border:1px solid var(--line);border-radius:12px;padding:14px 16px;font-size:14.5px;color:#2b3b33;max-height:300px;overflow:auto}
+.waiver p{margin:0 0 10px}.waiver p:last-child{margin:0}
+.sigw{margin-top:14px}.sigh{display:flex;justify-content:space-between;align-items:baseline;margin:0 0 6px}.sigh b{font-size:14.5px}
+.sigh button{border:0;background:none;color:var(--g2);font:inherit;font-weight:600;font-size:14px;cursor:pointer;padding:4px 2px}
+.sigpad{position:relative;border:1.5px dashed #9cc2ad;border-radius:12px;background:#fff;height:170px;touch-action:none}.sigpad.bad{border-color:var(--red);border-style:solid}.sigpad.on{border-style:solid;border-color:var(--g2)}
+.sigpad canvas{position:absolute;inset:0;width:100%;height:100%;border-radius:12px;cursor:crosshair}
+.sigpad .ph{position:absolute;left:16px;right:16px;bottom:34px;border-bottom:1.5px solid #c9d6ce;pointer-events:none}.sigpad .ph span{position:absolute;left:0;bottom:-24px;font-size:12.5px;color:var(--mut)}
+.sigpad .hint{position:absolute;inset:0;display:grid;place-items:center;color:#9aaba2;font-size:15px;pointer-events:none}
+.go{display:block;width:100%;border:0;border-radius:12px;background:var(--g2);color:#fff;font:inherit;font-size:17px;font-weight:600;padding:16px;cursor:pointer;transition:background-color .15s ease-out,transform .1s ease-out}.go:hover{background:var(--g)}.go:active{transform:scale(.98)}.go:focus-visible,.ghost:focus-visible{outline:2px solid var(--g2);outline-offset:2px}
+.go:disabled{opacity:.6;cursor:default}
+.ghost{display:block;width:100%;border:1px solid #c9d6ce;border-radius:12px;background:#fff;color:var(--g);font:inherit;font-size:16px;font-weight:600;padding:15px;cursor:pointer;transition:background-color .15s ease-out}.ghost:hover{background:#f2f6f3}
+.foot{text-align:center;color:var(--mut);font-size:12.5px;margin-top:14px}
+.done{text-align:center;padding:36px 20px}
+.done .tick{width:84px;height:84px;border-radius:50%;background:var(--mint);display:grid;place-items:center;margin:0 auto 14px}
+.done h1{font-size:26px}.done .sub{font-size:16px}
+.note{background:#fff8d6;border:1px solid #efd96a;color:#5a4a00;border-radius:12px;padding:10px 14px;font-size:13.5px;margin:0 0 16px}
+.msg{text-align:center;padding:40px 20px;color:var(--mut)}
+.done .next{margin-top:22px;display:inline-block;width:auto;padding:14px 28px}
+.bar{height:5px;border-radius:9px;background:var(--line);overflow:hidden;margin:22px auto 0;max-width:240px}.bar i{display:block;height:100%;background:var(--g2);width:100%;transition:width linear}
+/* 19 Dec 2026 (unslop pass): the birthday child's medal, the one signature detail of the party pages (they really get a medal). */
+.medal{display:inline-grid;place-items:center;flex:none;width:44px;height:44px;border-radius:50%;background:var(--y);color:var(--g3);font-weight:600;font-size:20px;line-height:1;font-variant-numeric:tabular-nums;box-shadow:inset 0 0 0 3px rgba(0,61,41,.12)}
+.medal small{display:block;font-size:9px;font-weight:500;letter-spacing:0;margin-bottom:1px}

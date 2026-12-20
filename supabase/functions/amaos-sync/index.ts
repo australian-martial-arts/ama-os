@@ -22,12 +22,29 @@ function mapRole(name: string, hubRole: string) {
 Deno.serve(async (req) => {
   if (req.method === "GET" && new URL(req.url).searchParams.get("spotify") === "cb") { const S = await import("../_shared/spotify.ts"); return await S.spCallback(new URL(req.url)); } // 18 Dec 2026: Spotify sends Mark or Tate back here
   if (req.method === "GET" && new URL(req.url).searchParams.get("gmail") === "cb") { const G = await import("../_shared/gmail.ts"); return await G.gmailCallback(new URL(req.url)); } // 10 Dec 2026: Google sends Mark back here after he connects info@ (no AMA OS sign-in on this hop; the link is signed)
+  // 20 Dec 2026 (Tate: transfers took 10 to 15 seconds): GHL asks from America, where this ran 4 seconds across the Pacific. Handed to a copy in Sydney first.
+  if (new URL(req.url).searchParams.get("adminon") === "1" && !req.headers.get("x-ama-hop") && (Deno.env.get("SB_REGION") ?? "ap-southeast-2") !== "ap-southeast-2") {
+    try { const r = await fetch(Deno.env.get("SUPABASE_URL") + "/functions/v1/amaos-sync" + new URL(req.url).search, { headers: { "x-region": "ap-southeast-2", "x-ama-hop": "1", "x-caller": req.headers.get("x-caller") ?? "" } }), t = await r.text();
+      if (r.status < 500) return new Response(t, { status: r.status, headers: { "content-type": "application/json" } }); } catch (e) { console.log("sydney: " + e); }
+  }
   if (new URL(req.url).searchParams.get("adminon") === "1") { // 18 Dec 2026 (Tate): for GHL workflows: is an admin clocked in at a school right now? (key in Connections: ADMIN_ON_KEY)
-    const u = new URL(req.url), k = await sql`select value from ama_os.connections where name = 'ADMIN_ON_KEY'`, want = String(k[0]?.value ?? "");
+    const u = new URL(req.url), phone = (req.headers.get("x-caller") || "").slice(0, 30), V = await import("../_shared/voicemissedcall.ts"), kind = u.searchParams.get("answered") === "1" ? "answered" : u.searchParams.get("kate") === "1" ? "kate" : "roster";
+    const school = (u.searchParams.get("school") || "Marrickville").slice(0, 40);
+    // the every-minute job's knock (admWarm): loads everything a call needs, says nothing, so a caller never waits for this to wake up
+    if (u.searchParams.get("ping") === "1") { await Promise.all([sql`select 1`, import("../_shared/clockin.ts").then((C) => C.adminOn(school))]).catch((e) => console.log("ping: " + e)); return json({ ok: true }); }
+    // 20 Dec 2026 (Tate: "calls still take a while to answer from the lookup"): the key, Kate's note and who is clocked in are read side by side (all reads; nothing is answered before the key is checked)
+    const noteP = kind === "answered" ? null : V.staffBrief(phone).catch(() => ""), onP = kind === "roster" ? import("../_shared/clockin.ts").then((C) => C.adminOn(school)) : null; onP?.catch(() => {});
+    const k = await sql`select value from ama_os.connections where name = 'ADMIN_ON_KEY'`, want = String(k[0]?.value ?? "");
     if (!want || u.searchParams.get("key") !== want) return json({ ok: false, error: "Wrong key." }, 401);
-    const C = await import("../_shared/clockin.ts"), school = (u.searchParams.get("school") || "Marrickville").slice(0, 40), r = await C.adminOn(school);
+    // 20 Dec 2026 (Tate): the "Phone call" workflow also sends the caller's number: from_kate = Kate is putting them through now; answered=1 = staff picked up
+    if (kind === "answered") return json({ ok: true, cleared: await V.putThrough(phone) });
+    const note = await noteP!, fk = !!note, brief = note || "Call for AMA."; // brief = what staff hear before they are joined to the caller
+    if (kind === "kate") return json({ ok: true, from_kate: fk, from_kate_answer: fk ? "yes" : "no", brief });
+    // Kate only puts someone through after checking who is clocked in, so don't look again: ring the phones now
+    if (fk) return json({ ok: true, school, admin_on: true, answer: "yes", from_kate: true, from_kate_answer: "yes", brief, count: 1, names: "", people: [], errors: [], at: new Date().toISOString() });
+    const r = await onP!;
     const on = r.people.length > 0;
-    return json({ ok: true, school, admin_on: on, answer: on ? "yes" : "no", count: r.people.length, names: r.people.map((p) => p.name).join(", "), people: r.people, errors: r.errors, at: new Date().toISOString() });
+    return json({ ok: true, school, admin_on: on, answer: on ? "yes" : "no", ...(r.forced ? { forced: r.forced } : {}), from_kate: fk, from_kate_answer: fk ? "yes" : "no", brief, count: r.people.length, names: r.people.map((p) => p.name).join(", "), people: r.people, errors: r.errors, at: new Date().toISOString() });
   }
   if (req.method !== "POST") return json({ ok: false, error: "POST only." }, 405);
   // 7 Dec 2026 (Mark): hub code backup from the hub editor page (plain-text post, so no browser pre-check). Checked against the backup code's SHA-256.

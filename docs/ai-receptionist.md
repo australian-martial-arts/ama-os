@@ -127,6 +127,21 @@ lovely day.
 - **Closed days** (Tate: "if we are shut it should say we are shut"): read from the hub's Closed dates list, which covers every school.
   Asked for one of those days, the agent says we're closed and gives the next times; they are never offered or booked, even if GHL has
   them open. One school closed on its own isn't on that list, so the agent only says there are no free times there that day.
+- **"When are you closed?"** (20 Dec 2026, Tate): Find classes also returns `closed_say` (inside `say`) for the school asked about. Closed days differ by
+  school: the hub's Closed dates list has the shared ones, `_shared/voicebreak.ts` has each school's own Christmas break days, open days and Concord's
+  shorter hours, copied from the family email Mark approved (14 Dec). Trial times and bookings follow the same days. Add the next break there.
+
+## The main number's "Phone call" workflow (GHL, 20 Dec 2026, Tate)
+0468 087 420 runs the GHL workflow "Phone call", which rings phone voip and phone voip 2. Kate's transfers come in through it too.
+- **Nobody answers:** "Sorry, we are unable to answer at this time. A team member will give you a call back shortly", then voicemail (up to 3 minutes).
+- The workflow talks to AMA OS on the admin-clocked-in link (`amaos-sync?adminon=1`, same key), with the caller's number in the `x-caller` header (not in the address, so it stays out of logs):
+  `answered=1` when staff pick up (clears that caller's urgent card); `kate=1` asks if Kate is putting them through now (`from_kate`).
+- **What staff hear before they're joined:** `brief` in that answer, spoken as the whisper on "#1 Connect to admin users" (`briefText` in
+  `_shared/voicemissedcall.ts`): "Call from Kate. Sam is asking about a hold, for Mia, Concord. Mia has hurt her ankle." Any other call: "Call for AMA."
+  GHL's own transfer summary is a tick box on Connect to staff with no wording to change.
+- **Who is clocked in** is kept ready by the every-minute job (6am to 10pm, `admWarm` in `_shared/clockin.ts`), so a clock in or out counts within about a minute.
+  The same job pings the link (`ping=1`) so it never has to wake up for a caller (that took 4 seconds).
+- GHL logs every workflow call as completed with no name, answered or not, so AMA OS never guesses from its length.
 
 ## Missed trial calls (17 Dec 2026, Tate): a second agent, "AMA Missed Trial"
 Rings a family whose trial was marked Absent, to offer a new time. **Off until Mark's OK.** The hub keeps the same-evening text and
@@ -197,7 +212,7 @@ answer replaces them. If the camp dates, closed days or themes change in the hub
 She also mentions the 5-day price once (any five days for one child, $70 a day).
 
 ## When nobody picks up: "AMA Missed Call" (18 Dec 2026, Tate)
-GHL agent `6b2462de1e4d2faa8e5e787e`, a copy of AMA Reception with a "THIS IS A MISSED CALL" section. Deploy as **Use as backup** on the number, so it only
+She is Kate too (Tate tried the name and voice Jess on 20 Dec and went back). GHL agent `6b2462de1e4d2faa8e5e787e`, a copy of AMA Reception with a "THIS IS A MISSED CALL" section. Deploy as **Use as backup** on the number, so it only
 answers when nobody does. Its "Request callback" and "Book trial" URLs end in `&via=missed` (`_shared/voicemissedcall.ts`):
 - topic `first note`: saved as soon as she knows why they rang, hidden for 4 minutes while they talk. If they hang up, it shows.
 - topic `solved`, a trial booked, a link texted or an absence: the card comes off.
@@ -208,3 +223,20 @@ Script changes to AMA Reception (prices, camp, rules) must be made in this agent
 **Speed (18 Dec):** GHL calls from the US, so `amaos-voice` hands each request to a copy of itself in Sydney (`viaSydney`), next to the database. A lookup went
 from 5 to 7 seconds to about 1. The class list is served from the saved copy and renewed in the background (`cachedNow`).
 Boosted Keywords (Transcription & Speech) hold the school and class names on both agents: add new ones there.
+
+**Connect to staff (20 Dec, Tate):** AMA Missed Call saves the urgent card first, then asks if they'd like her to see if someone is available. Yes: GHL "Connect to staff"
+transfers to 0468 087 420, which rings phone voip and phone voip 2 for 20 seconds, then goes to that number's voicemail. The offer is made only when "Request callback" says so
+(`connect=1` on its URL, `connectOffer`): only while an admin is clocked in at Marrickville (Deputy or Matside, `adminOn`, the same check as the "Is an admin clocked in?" GHL link), not while both desk phones are on other calls (`phonesBusy`, GHL's live call log), and not within 3 minutes of the last try. If who's on can't be checked, no offer. Don't make AMA Missed Call the backup on 0468 087 420 without rethinking this,
+or an unanswered transfer comes back to her. An answered call clears a card only if it was picked up by a user called "phone voip...".
+Asked for a person (20 Dec, Tate's test call): topic `wants a person` she asks once what it's about (Tate, 20 Dec), then saves the card with whatever she has, even just the number, and offers the phones (`wantsPerson`).
+An event with no booking page says so in `events_say`, so she doesn't offer a link that doesn't exist.
+
+## Holds (20 Dec 2026, Tate, from the email Mady sends and the membership terms)
+Holds are for medical reasons only: up to 6 weeks with a medical certificate. Holidays, travel and our closed days are already covered by the four weeks of
+holidays allowed for in the fees, and make-up classes are fine when they're back. Kate explains that and never takes hold dates.
+
+## Weekly call report (20 Dec 2026, Tate): Testing > AI receptionist > Weekly report, Mark and Tate only
+What people rang about, what Kate couldn't answer (same question grouped, most asked first), and how many callers became trials. `_shared/voiceweek.ts`.
+- `weekTick` (every minute, after the transcripts) sorts each answered incoming call once with AI into `call_ai.sorted`. `voiceWeek` adds up Monday to Sunday.
+- GHL logs one caller two or three times (workflow, Kate, transfer): overlapping records on one conversation are one call (`joinLegs`).
+- Calls from staff phones are left out unless the tick box is on. Trials: booked by Kate, or by staff in the hub within 7 days of the call, matched by mobile.

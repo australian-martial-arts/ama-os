@@ -1,6 +1,7 @@
 // 9 Dec 2026 (Mark): student details for the class lists done by AMA OS (hub stuInfo_): every enrolled student's age, group, style,
 // belt, last graded, package, classes and usual times, from the Enrolments, Grading EFC and EFC students tabs AMA OS keeps.
 import { AU } from "./au.ts";
+import { latestBelt } from "./newbelts.ts";
 
 type Row = Record<string, unknown>;
 type Tab = (source: string, keyCol: string) => Promise<(Row & { _row: number })[]>;
@@ -34,12 +35,16 @@ function ymd(x: unknown) {
 const f = (d: string, o: Intl.DateTimeFormatOptions) => d ? AU({ timeZone: "UTC", ...o }).format(new Date(d + "T12:00:00Z")).replace(/,/g, "") : "";
 
 export async function stuInfo(tab: Tab): Promise<Row> {
-  const [en, g, st] = await Promise.all([tab("Enrolments", "_none"), tab("Grading EFC", "_none"), tab("EFC students", "_none")]);
+  const [en, g, st, nb] = await Promise.all([tab("Enrolments", "_none"), tab("Grading EFC", "_none"), tab("EFC students", "_none"), latestBelt()]);
   const enr: Record<string, { prog: string; pkg: string; dt: string }> = {};
   for (const r of en) { const k = key(r["Student name"]); if (!k) continue;
     enr[k] = { prog: s(r["Program"]).trim(), pkg: s(r["Package"]).trim(), dt: s(r["Days and times"]).replace(/\s+/g, " ").trim().slice(0, 90) }; }
   const belt: Record<string, string> = {}, lastGraded: Record<string, string> = {};
   for (const r of g) { const mid = s(r["Member ID"]); belt[mid] = s(r["Belt"]).replace(/ Belt$/, "").trim(); const pd = ymd(r["Promoted"]); if (pd) lastGraded[mid] = f(pd, { day: "numeric", month: "short", year: "numeric" }); }
+  // a pass in the Toolkit (ama_os.grading_new_belts) wins over the hub's Grading EFC row when it is the same day or newer
+  const gd: Record<string, string> = {}; for (const r of g) { const pd = ymd(r["Promoted"]); if (pd) gd[s(r["Member ID"])] = pd; }
+  for (const [mid, b] of Object.entries(nb)) { if (mid.includes("|") || !b.date || (gd[mid] && gd[mid] > b.date)) continue;
+    belt[mid] = b.belt.replace(/ Belt$/i, "").trim(); lastGraded[mid] = f(b.date, { day: "numeric", month: "short", year: "numeric" }); }
   const by: Record<string, Row & { _n6?: number }> = {}; let pulled = "";
   for (const r of st) {
     const name = (s(r["First name"]).trim() + " " + s(r["Last name"]).trim()).trim(), k = key(name); if (!k) continue;

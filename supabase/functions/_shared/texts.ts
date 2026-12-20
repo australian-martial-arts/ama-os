@@ -177,6 +177,14 @@ export async function textsQuick() {
   return { ok: true, ...out, ms: Date.now() - T0 };
 }
 
+/** Ask GHL for calls happening now (at most every 3 seconds for everyone together). Used by the call card and the phone AI. */
+export async function callProbe() {
+  try { const won = await sql`insert into ama_os.cache (key, data, at) values ('call_probe', '{}', now()) on conflict (key) do update set at = now() where ama_os.cache.at < now() - interval '3 seconds' returning key`;
+        if (won.length) { const list = await ghl("/conversations/search", { locationId: LOC, limit: 20, sort: "desc", sortBy: "last_message_date" }) as { conversations?: Row[] };
+          const cv = (list.conversations ?? []).filter((c) => /CALL/i.test(s(c.lastMessageType)) && Date.now() - (Number(c.lastMessageDate) || 0) < 5 * 60000).slice(0, 4);
+          if (cv.length) { await saveConvs(cv); const U = await users(); await Promise.all(cv.map((c) => readConv(s(c.id), false, U).catch(() => 0))); } } } catch (e) { console.log("call probe " + String(e).slice(0, 120)); }
+}
+
 // ---------- the screen ----------
 // 15 Dec 2026 (Mark): texts with AMA staff (their shift and clock-in alerts) are kept apart from families
 const STAFF = sql`(right(regexp_replace(phone, '\\D', '', 'g'), 9) in (select right(regexp_replace(coalesce(phone, ''), '\\D', '', 'g'), 9) from ama_os.staff where length(regexp_replace(coalesce(phone, ''), '\\D', '', 'g')) >= 9) or name ilike '%(staff)%')`;
@@ -229,10 +237,7 @@ export async function textsApi(me: { name: string; first: string }, b: Row) {
   if (op === "calls" || op === "callnow") { // 16 Dec 2026 (Tate): who is calling, the calls list; Mark and Tate first
     if (op === "callnow") { // 16 Dec 2026 (Tate: "make it faster"): at most every 3 seconds (5 until 17 Dec) (for everyone together), ask GHL for its newest
       // conversations and read any with a call in the last 5 minutes, so a ringing call shows in seconds, not at the next 20-second sync
-      try { const won = await sql`insert into ama_os.cache (key, data, at) values ('call_probe', '{}', now()) on conflict (key) do update set at = now() where ama_os.cache.at < now() - interval '3 seconds' returning key`;
-        if (won.length) { const list = await ghl("/conversations/search", { locationId: LOC, limit: 20, sort: "desc", sortBy: "last_message_date" }) as { conversations?: Row[] };
-          const cv = (list.conversations ?? []).filter((c) => /CALL/i.test(s(c.lastMessageType)) && Date.now() - (Number(c.lastMessageDate) || 0) < 5 * 60000).slice(0, 4);
-          if (cv.length) { await saveConvs(cv); const U = await users(); await Promise.all(cv.map((c) => readConv(s(c.id), false, U).catch(() => 0))); } } } catch (e) { console.log("call probe " + String(e).slice(0, 120)); }
+      await callProbe();
     }
     const q = s(b.q).trim(), digits = q.replace(/\D/g, ""), like = "%" + q.toLowerCase() + "%";
     const W = op === "callnow" ? sql`(c.at > now() - interval '3 minutes' or (c.status ~ 'ringing|in-progress|initiated|queued' and coalesce(c.duration, 0) = 0 and c.at > now() - interval '2 hours'))` /* 18 Dec 2026 (Tate): a call still going stays on the card however long it runs */ // 17 Dec 2026 (Tate): outbound calls too
@@ -241,9 +246,19 @@ export async function textsApi(me: { name: string; first: string }, b: Row) {
       : s(b.box) === "missed" ? sql`c.dir = 'in' and (c.duration = 0 or c.status ~ 'no-answer|missed|busy|cancel|voicemail|fail')` : sql`true`;
     const rows = await sql`select c.id, c.conv_id, c.contact_id, c.dir, c.status, c.duration, c.at, c.by_name, coalesce(t.name, '') as name, coalesce(t.phone, '') as phone,
         right(regexp_replace(coalesce(t.phone, ''), '\\D', '', 'g'), 9) as fam_key, a.summary as ai_summary, a.problem as ai_problem, a.kind as ai_kind, a.severity as ai_sev, a.why as ai_why, a.status as ai_status
-      from ama_os.calls c left join ama_os.sms_threads t on t.id = c.conv_id left join ama_os.call_ai a on a.call_id = c.id where ${W} order by c.at desc limit ${op === "callnow" ? 5 : Math.min(100, Number(b.limit) || 60)} offset ${Math.max(0, Number(b.offset) || 0)}`;
-    if (op === "callnow") return { ok: true, rows };
-    const c = (await sql`select count(*) filter (where dir = 'in' and (duration = 0 or status ~ 'no-answer|missed|busy|cancel|voicemail|fail') and at > now() - interval '24 hours')::int missed, count(*)::int total, (select count(*) from ama_os.call_ai where problem and at > now() - interval '7 days')::int problems from ama_os.calls`)[0];
+      from ama_os.calls c left join ama_os.sms_threads t on t.id = c.conv_id left join ama_os.call_ai a on a.call_id = c.id where not c.hidden and ${W} order by c.at desc limit ${op === "callnow" ? 5 : Math.min(100, Number(b.limit) || 60)} offset ${Math.max(0, Number(b.offset) || 0)}`;
+    // 20 Dec 2026 (Tate: one caller showed twice): a call through the menu or the AI receptionist that is then put through to staff is two calls
+    // in GHL (the menu part, then the transfer). "On the phone now" shows each caller once: the latest call (the transfer when there is one).
+    if (op === "callnow") { const seen = new Set<string>(), live = rows.filter((r) => { const k = String(r.conv_id || r.id); if (seen.has(k)) return false; seen.add(k); return true; });
+      // 20 Dec 2026 (Tate: "have it tell me if they are talking to Kate or what"): who the caller is with. Kate putting them through (she set
+      // connect_at in the last 3 minutes), a staff phone that picked up (GHL's user on the call), or Kate herself (she has used a tool for this mobile).
+      for (const r of live) { const m9 = s(r.fam_key); r.with = "";
+        if (r.dir === "out") { r.with = r.by_name ? "Called by " + s(r.by_name) : ""; continue; }
+        if (m9.length === 9 && (await sql`select 1 from ama_os.callbacks where right(regexp_replace(coalesce(mobile, ''), '\\D', '', 'g'), 9) = ${m9} and connect_at > now() - interval '3 minutes' limit 1`).length) { r.with = "Kate is putting them through to staff"; continue; }
+        if (r.by_name) { r.with = "Talking to staff (" + s(r.by_name) + ")"; continue; }
+        if (m9.length === 9 && (await sql`select 1 from ama_os.voice_calls where at > ${r.at}::timestamptz - interval '1 minute' and right(regexp_replace(coalesce(input->>'mobile', ''), '\\D', '', 'g'), 9) = ${m9} limit 1`).length) r.with = "Talking to Kate"; }
+      return { ok: true, rows: live }; }
+    const c = (await sql`select count(*) filter (where dir = 'in' and (duration = 0 or status ~ 'no-answer|missed|busy|cancel|voicemail|fail') and at > now() - interval '24 hours')::int missed, count(*)::int total, (select count(*) from ama_os.call_ai where problem and at > now() - interval '7 days')::int problems from ama_os.calls where not hidden`)[0];
     return { ok: true, rows, counts: c };
   }
   if (op === "why") { // 18 Dec 2026 (Tate: "can we see why it isnt delivered?"): GHL's own reason for a text that didn't arrive
@@ -270,7 +285,7 @@ export async function textsApi(me: { name: string; first: string }, b: Row) {
     const t = (await sql`select ${SEL}, ${STAFF} as is_staff from ama_os.sms_threads where id = ${id}`)[0]; if (!t || (t.is_staff && !seeStaff)) return { ok: false, error: "Not found." };
     const msgs = await sql`select id, dir, body, at, status, auto, by_name, source, files, channel from ama_os.sms_messages where conv_id = ${id} order by at desc limit ${Math.min(2000, Number(b.limit) || 300)}`;
     const notes = await sql`select id, by_name, at, text from ama_os.sms_notes where conv_id = ${id} order by at`;
-    const calls = await sql`select c.id, c.dir, c.status, c.duration, c.at, c.by_name, a.summary as ai_summary, a.problem as ai_problem, a.kind as ai_kind, a.severity as ai_sev, a.why as ai_why, a.status as ai_status, a.transcript as ai_tr, a.staff_name as ai_staff, a.caller_name as ai_caller from ama_os.calls c left join ama_os.call_ai a on a.call_id = c.id where c.conv_id = ${id} order by c.at desc limit 200`; // 17 Dec 2026: with the AI summary and transcript
+    const calls = await sql`select c.id, c.dir, c.status, c.duration, c.at, c.by_name, a.summary as ai_summary, a.problem as ai_problem, a.kind as ai_kind, a.severity as ai_sev, a.why as ai_why, a.status as ai_status, a.transcript as ai_tr, a.staff_name as ai_staff, a.caller_name as ai_caller from ama_os.calls c left join ama_os.call_ai a on a.call_id = c.id where c.conv_id = ${id} and not c.hidden order by c.at desc limit 200`; // 17 Dec 2026: with the AI summary and transcript
     if (!b.peek) await sql`update ama_os.sms_threads set seen_at = now(), seen_by = ${me.name} where id = ${id}`; // opened = read (arrow keys only peek)
     return { ok: true, thread: { ...t, unread: b.peek ? t.unread : false }, msgs: msgs.reverse(), notes, calls: calls.reverse(), canSend };
   }

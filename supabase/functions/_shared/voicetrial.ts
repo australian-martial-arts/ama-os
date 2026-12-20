@@ -12,7 +12,7 @@ export type MyTrial = { id: string; cid: string; iso: string; loc: string; cls: 
 /** Coming trials on any GHL contact with this mobile number, soonest first. */
 export async function comingTrials(mobile: unknown): Promise<MyTrial[]> {
   const d9 = s(mobile).replace(/\D/g, "").slice(-9); if (d9.length < 9) return [];
-  const found = (((await ghl("/contacts/", { locationId: LOCATION, query: d9, limit: "8" })).contacts ?? []) as Row[]).filter((c) => s(c.phone).replace(/\D/g, "").slice(-9) === d9).slice(0, 4);
+  const found = (((await ghl("/contacts/", { locationId: LOCATION, query: d9, limit: "20" })).contacts ?? []) as Row[]).filter((c) => s(c.phone).replace(/\D/g, "").slice(-9) === d9).slice(0, 10); // 20 Dec 2026: it stopped at 4, so a family with several contacts could have a trial she couldn't see
   const byId: Record<string, { loc: string; cls: string }> = {}; (await calendars()).forEach((c) => c.ids.forEach((id) => { byId[id] = { loc: c.loc, cls: c.cls }; }));
   const out: MyTrial[] = [], now = Date.now();
   for (const c of found) {

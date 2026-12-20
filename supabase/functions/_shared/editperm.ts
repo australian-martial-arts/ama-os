@@ -38,7 +38,7 @@ const WRITE: Record<string, string[]> = {
   cxdone: ["cancels", "appr", "family"], cxfast: ["cancels", "appr", "family"],
   mcdone: ["changes", "holds", "cancels", "family"], mcstart: ["changes", "holds", "cancels", "family"], upclass: ["moves", "changes"],
   eosreply: ["appr"], traindecide: ["appr", "skillq"],
-  partyupdate: ["parties"], partysettings: ["parties"], partysupplier: ["parties"],
+  partyupdate: ["parties"], partyadd: ["parties"], partysettings: ["parties"], partysupplier: ["parties"],
   checksave: ["check", "today"], reqact: ["requests"], reqadd: ["requests", "family", "email", "texts"], mkreq: ["requests", "family", "email", "texts"],
   trialbook: TRIALS, trialcallback: TRIALS, trialcall24: TRIALS, trialmove: TRIALS, trialremove: TRIALS, trialff: TRIALS, tcabsenttext: TRIALS, tcresend: TRIALS,
   reclog: TRIALS, stockmove: ["shop"], stockitem: ["shop"], shopcancel: ["shop"], shopcheckout: ["shop"],

@@ -11,6 +11,8 @@ const same = (mobile: string) => sql`status = 'open' and source = ${MISSED} and 
 export function missedStage(topic: unknown): "first" | "solved" | "final" {
   const t = s(topic).toLowerCase(); return /\b(not|un)[ -]?(solved|sorted|resolved)/.test(t) ? "final" : /^first note|^first$/.test(t) ? "first" : /solved|sorted|resolved|not needed|sales call|wrong number/.test(t) ? "solved" : "final";
 }
+/** 20 Dec 2026 (Tate's test: "I need help from a human" got a question back): they only asked for a person, so the phones are offered before any questions. */
+export const wantsPerson = (topic: unknown) => /\b(person|human|someone|staff|team member)\b/i.test(s(topic)) && !/link|solved/i.test(s(topic));
 export async function missedClose(mobile: string, how: string) {
   if (d9(mobile).length < 8) return; await sql`update ama_os.callbacks set status = 'done', done_at = now(), done_how = ${how}, live_until = null where ${same(mobile)}`;
 }
@@ -22,6 +24,55 @@ export async function missedSave(x: { name: string; mobile: string; school: stri
   // Rang again a while later: it counts from the new call, so an earlier call back doesn't clear it
   await sql`update ama_os.callbacks set name = case when ${x.name} <> '' then ${x.name} else name end, school = coalesce(nullif(${x.school}, ''), school), students = coalesce(nullif(${x.students}, ''), students),
     topic = case when ${topic}::text <> 'other' and topic is distinct from 'urgent' then ${topic}::text else topic end, details = ${all.slice(0, 1500)}, live_until = ${until}, at = case when at < now() - interval '10 minutes' then now() else at end where id = ${old.id}`;
+}
+/** 20 Dec 2026 (Tate: "see if it needs a human and then see if a staff member is available", "depends on if a staff member is on"): after the call is
+ *  saved as urgent, may she offer to ring the desk phones (GHL "Connect to staff": the main mobile number, which rings phone voip)? Only while an admin is
+ *  clocked in where the phones are (the same check as the GHL webhook, adminOn), and not while both phones are on other calls (Tate: "instead of it waiting, see if the phones are active"). Can't tell within 6 seconds: no offer. */
+export const PHONES_AT = "Marrickville";
+export async function staffOn(look: () => Promise<{ people: unknown[]; errors?: string[] }>, ms = 6000): Promise<boolean> {
+  let t: ReturnType<typeof setTimeout> | undefined; const late = new Promise<null>((ok) => { t = setTimeout(() => ok(null), ms); });
+  const r = await Promise.race([look().catch((e) => { console.log("who is on: " + e); return null; }), late]); clearTimeout(t);
+  if (!r) console.log("who is on: no answer"); else if (r.errors?.length) console.log("who is on: " + r.errors.join("; "));
+  return !!r?.people.length;
+}
+/** How many desk phones are on a call now: live calls in GHL's log, leaving out this caller and anyone talking to the AI. Can't tell: 0, so she still offers. */
+export const DESK_PHONES = 2; // phone voip and phone voip 2
+export async function phonesBusy(mobile: string, probe: () => Promise<unknown>, ms = 4000): Promise<number> {
+  try {
+    let t: ReturnType<typeof setTimeout> | undefined; await Promise.race([probe().catch((e) => console.log("phones: " + e)), new Promise((ok) => { t = setTimeout(ok, ms); })]); clearTimeout(t);
+    const r = await sql`select count(distinct c.conv_id)::int as n from ama_os.calls c join ama_os.sms_threads t on t.id = c.conv_id where c.status ~ 'ringing|in-progress|initiated|queued' and coalesce(c.duration, 0) = 0
+      and c.at > now() - interval '1 hour' and c.updated_at > now() - interval '3 minutes' and right(regexp_replace(t.phone, '\\D', '', 'g'), 9) <> ${d9(mobile)}
+      and not exists (select 1 from ama_os.voice_calls v where v.at > c.at and length(coalesce(v.input->>'mobile', '')) > 7 and right(regexp_replace(v.input->>'mobile', '\\D', '', 'g'), 9) = right(regexp_replace(t.phone, '\\D', '', 'g'), 9))`;
+    return Number(r[0]?.n) || 0;
+  } catch (e) { console.log("phones: " + e); return 0; }
+}
+/** tried: she rang them in the last 3 minutes. An unanswered transfer comes back to her through the "Phone call" workflow, so without this it goes round. */
+export async function connectOffer(mobile: string, on: boolean, busy = 0): Promise<"offer" | "tried" | "nobody" | "busy"> {
+  if (!on) return "nobody"; if (busy >= DESK_PHONES) return "busy";
+  const r = await sql`update ama_os.callbacks set connect_at = now(), live_until = now() + interval '90 seconds' where ${same(mobile)} and (connect_at is null or connect_at < now() - interval '3 minutes') returning id`;
+  return r.length ? "offer" : "tried";
+}
+/** 20 Dec 2026 (Tate: "the summary we get if it gets transferred, could you change what it includes?"): what staff hear in the handset before they are
+ *  joined to a caller Kate is putting through: who, what it's about, the student and school, then one short sentence. GHL's own summary can't be changed. */
+const ABOUT: Record<string, string> = { cancel: "wants to cancel", hold: "is asking about a hold", billing: "has a billing question", trial: "is calling about a trial", event: "is calling about camp or an event", class: "has a question about classes" };
+export function briefText(r: Row): string {
+  const name = s(r.name).replace(/^(name )?(not given|unknown|not provided)$/i, ""), kids = s(r.students), about = ABOUT[s(r.topic).toLowerCase()] ?? "would like to talk to someone";
+  const part = s(r.details).split(" | ").sort((a, b) => b.length - a.length)[0] ?? ""; // the fullest note she took
+  let why = (/^.*?[.!?;](?=\s|$)/.exec(part)?.[0] ?? part).replace(/[;.]$/, "").replace(/^(the )?caller\s+/i, "").replace(/\b\d[\d ]{7,}\d\b/g, "their number").trim();
+  if (why.length > 90) why = why.slice(0, 90).replace(/\s+\S*$/, ""); // the caller waits in silence while this is read out
+  return "Call from Kate. " + (name || "A caller") + " " + about + (kids && kids.toLowerCase() !== name.toLowerCase() ? ", for " + kids : "") + (s(r.school) ? ", " + s(r.school) : "") + "." + (why ? " " + why[0].toUpperCase() + why.slice(1) + "." : "");
+}
+/** Empty unless Kate is putting this caller through right now; then an unanswered call gets the "unable to answer" message instead of going back to her. */
+export async function staffBrief(phone: string): Promise<string> {
+  if (d9(phone).length < 9) return "";
+  const r = (await sql`select name, school, topic, students, details from ama_os.callbacks where ${same(phone)} and connect_at > now() - interval '3 minutes' order by connect_at desc limit 1`)[0];
+  return r ? briefText(r as Row) : "";
+}
+/** ...and staff picked up a call from this number, so their open card comes off: they have just spoken to us. */
+export async function putThrough(phone: string): Promise<number> {
+  if (d9(phone).length < 9) return 0;
+  return (await sql`update ama_os.callbacks set status = 'done', done_at = now(), done_how = case when connect_at > now() - interval '70 minutes' then 'put through to staff by the AI' else 'they called again and were answered' end, live_until = null
+    where ${same(phone)} returning id`).length;
 }
 /** Home: the missed calls to return now, and anything urgent from the receptionist, with everything the AI was told. */
 export async function callNow(list: Row[], who: string, done?: unknown) {
