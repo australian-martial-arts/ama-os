@@ -11,6 +11,8 @@ const same = (mobile: string) => sql`status = 'open' and source = ${MISSED} and 
 export function missedStage(topic: unknown): "first" | "solved" | "final" {
   const t = s(topic).toLowerCase(); return /\b(not|un)[ -]?(solved|sorted|resolved)/.test(t) ? "final" : /^first note|^first$/.test(t) ? "first" : /solved|sorted|resolved|not needed|sales call|wrong number/.test(t) ? "solved" : "final";
 }
+/** 20 Dec 2026 (Tate's test: "I need help from a human" got a question back): they only asked for a person, so the phones are offered before any questions. */
+export const wantsPerson = (topic: unknown) => /\b(person|human|someone|staff|team member)\b/i.test(s(topic)) && !/link|solved/i.test(s(topic));
 export async function missedClose(mobile: string, how: string) {
   if (d9(mobile).length < 8) return; await sql`update ama_os.callbacks set status = 'done', done_at = now(), done_how = ${how}, live_until = null where ${same(mobile)}`;
 }
