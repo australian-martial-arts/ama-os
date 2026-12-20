@@ -118,12 +118,13 @@ export type Parts = { ok?: boolean; error?: string; name?: string; info?: Row; g
 
 /** The queues, in the hub's order. */
 /** 16 Dec 2026: open callbacks; closes the ones already returned (an answered outgoing call, or a text a person sent, after the request). */
+// 20 Dec 2026: GHL puts the contact's own staff member on a call the AI answered, so only a call picked up on the desk phones (phone voip) counts as answered.
 export async function callbacksOpen() {
   await sql`update ama_os.callbacks b set status = 'done', done_at = now(), done_how = x.how from (
       select b2.id, case when exists (select 1 from ama_os.calls c join ama_os.sms_threads t on t.id = c.conv_id where right(regexp_replace(t.phone, '\\D', '', 'g'), 9) = right(regexp_replace(b2.mobile, '\\D', '', 'g'), 9)
         and c.dir = 'out' and c.at > b2.at and c.status = 'completed' and c.duration >= 20) then 'called back'
       when exists (select 1 from ama_os.calls c join ama_os.sms_threads t on t.id = c.conv_id where right(regexp_replace(t.phone, '\\D', '', 'g'), 9) = right(regexp_replace(b2.mobile, '\\D', '', 'g'), 9)
-        and c.dir = 'in' and coalesce(c.user_id, '') <> '' and c.at > b2.at + interval '2 minutes' and c.status = 'completed' and c.duration >= 20) then 'they called again and were answered'
+        and c.dir = 'in' and c.by_name ilike 'phone voip%' and c.at > b2.at + (case when b2.source = 'Missed call AI' then interval '0' else interval '2 minutes' end) and c.status = 'completed' and c.duration >= 20) then 'they called again and were answered'
       when exists (select 1 from ama_os.sms_messages m join ama_os.sms_threads t on t.id = m.conv_id where right(regexp_replace(t.phone, '\\D', '', 'g'), 9) = right(regexp_replace(b2.mobile, '\\D', '', 'g'), 9)
         and m.dir = 'out' and not m.auto and m.at > b2.at) then 'texted' end as how
       from ama_os.callbacks b2 where b2.status = 'open') x where b.id = x.id and x.how is not null`;

@@ -6,7 +6,7 @@
 // Booking is in test mode until ama_os.settings 'voice_booking' = 'on' (Mark's OK on the agent's script first): in test mode
 // "book" checks everything and says what it would book, and books nothing. Every call is logged in ama_os.voice_calls.
 // This function sends nothing itself. A real booking gets AMA OS's usual trial texts (trialmsg), as a staff booking does.
-import { isMissed, MISSED, missedClose, missedSave, missedStage } from "../_shared/voicemissedcall.ts";
+import { connectOffer, isMissed, MISSED, missedClose, missedSave, missedStage } from "../_shared/voicemissedcall.ts";
 import { sql } from "../_shared/amaos.ts";
 import { AU } from "../_shared/au.ts";
 import { receptionistCalendars, slotsFor, trialBook, whyOptions, trialMove } from "../_shared/trials.ts";
@@ -171,6 +171,10 @@ async function callback(b: Row) {
     return { ok: true, saved: true, callback: false, say: "Done. It's noted" + (students ? " for " + students : "") + ". Nobody needs to call back, so don't promise a call." };
   }
   if (miss) { await missedSave({ name, mobile, school: sc, topic: s(b.topic || b.reason_type), students, details }, false);
+    // Only the script that has the transfer asks for it (connect=1 on its URL)
+    const first = name.split(" ")[0], go = s(b.connect) === "1" ? await closed().then((off) => connectOffer(mobile, !!off[ymd(new Date())])).catch(() => "closed" as const) : "";
+    if (go === "offer") return { ok: true, saved: true, urgent: true, connect: true, say: "Saved as urgent, so nothing is lost. Now ask: \"Would you like me to see if a staff member is available now?\" If they say yes, use Connect to staff. If they say no, tell them a team member will call " + first + " back on " + mobile + " as soon as they can. Don't promise a time, and don't say anyone is available." };
+    if (go) return { ok: true, saved: true, urgent: true, connect: false, say: "Done. It's marked urgent with everything they told you. " + (go === "tried" ? "The phones were tried a few minutes ago, so don't try them again. " : "Nobody is on the phones right now, so don't offer to connect them. ") + "Tell them a team member will call " + first + " back on " + mobile + " as soon as they can. Don't promise a time." };
     return { ok: true, saved: true, urgent: true, say: "Done. It's marked urgent with everything they told you. A team member will call " + name.split(" ")[0] + " back on " + mobile + " as soon as they can. Don't promise a time." }; }
   const dup = await sql`select id from ama_os.callbacks where status = 'open' and source <> ${MISSED} and right(regexp_replace(mobile, '\\D', '', 'g'), 9) = ${d.slice(-9)} and at > now() - interval '2 hours'`;
   if (dup.length) await sql`update ama_os.callbacks set details = trim(both ' ' from coalesce(details, '') || ' | ' || ${details}), topic = case when topic = 'other' or ${topic}::text = 'urgent' then ${topic}::text else topic end where id = ${dup[0].id}`;
