@@ -59,6 +59,6 @@ export async function eventsFor(): Promise<Row> {
     // From tomorrow once today's camp has started (9am)
     const from = hm() >= "09:00" ? new Date(Date.parse(today() + "T12:00:00Z") + 864e5).toISOString().slice(0, 10) : today();
     const camp = hasCamp ? await tab("Camp bookings", "Booking ID").then((r) => campForCallers(r as Row[], from)).catch((e) => { console.log("camp days: " + e); return null; }) : null;
-    return { ...(camp && camp.open_days.length + camp.full_days.length ? { camp } : {}), events: evs.map((e) => ({ name: e.name, school: e.school, words: e.words, has_link: !!e.link })), events_say: evs.length ? evs.map((e) => e.words).join(" ") : "There are no holiday camps or Parents' Night Out coming up that I can see. Offer a callback." };
+    return { ...(camp && camp.open_days.length + camp.full_days.length ? { camp } : {}), events: evs.map((e) => ({ name: e.name, school: e.school, words: e.words, has_link: !!e.link })), events_say: evs.length ? evs.map((e) => e.words + (e.link ? "" : " (Online booking for this one isn't open yet, so there is no link to text: say so, and offer a callback when it opens only if they want one.)")).join(" ") : "There are no holiday camps or Parents' Night Out coming up that I can see. Offer a callback." };
   } catch (e) { console.log("voice events: " + e); return { events: [], events_say: "I can't check the events just now. Offer a callback." }; }
 }

@@ -6,7 +6,7 @@
 // Booking is in test mode until ama_os.settings 'voice_booking' = 'on' (Mark's OK on the agent's script first): in test mode
 // "book" checks everything and says what it would book, and books nothing. Every call is logged in ama_os.voice_calls.
 // This function sends nothing itself. A real booking gets AMA OS's usual trial texts (trialmsg), as a staff booking does.
-import { connectOffer, isMissed, MISSED, PHONES_AT, staffOn, missedClose, missedSave, missedStage } from "../_shared/voicemissedcall.ts";
+import { connectOffer, isMissed, MISSED, PHONES_AT, staffOn, wantsPerson, missedClose, missedSave, missedStage } from "../_shared/voicemissedcall.ts";
 import { sql } from "../_shared/amaos.ts";
 import { AU } from "../_shared/au.ts";
 import { receptionistCalendars, slotsFor, trialBook, whyOptions, trialMove } from "../_shared/trials.ts";
@@ -210,7 +210,8 @@ async function callback(b: Row) {
     await missedSave({ name, mobile, school: school(b.school || b.location), topic: s(b.details || b.notes), students: s(b.students || b.child_name).slice(0, 120), details: s(b.details || b.notes).slice(0, 600) }, true);
     return { ok: true, saved: true, say: "Saved. Don't mention this to them. Now try to help." };
   }
-  if (!name || !okNum) return { ok: false, say: "Before I finish, I need " + [!name && "your name", !okNum && (d ? "the full number to call you on, as the one I have doesn't look right" : "the best mobile number to call you on")].filter(Boolean).join(" and ") + "." };
+  const person = miss && wantsPerson(b.topic) && !/link/i.test(s(b.topic)); // a person wanted: the number is enough
+  if ((!name && !person) || !okNum) return { ok: false, say: "Before I finish, I need " + [!name && "your name", !okNum && (d ? "the full number to call you on, as the one I have doesn't look right" : "the best mobile number to call you on")].filter(Boolean).join(" and ") + "." };
   const k = callTopic(b.topic || b.reason_type), topic = k.topic;
   const sc = school(b.school || b.location), details = s(b.details || b.notes || b.reason || b.message).slice(0, 600), students = s(b.students || b.child_name).slice(0, 120);
   if (/link/i.test(s(b.topic))) { // 17 Dec 2026 (Tate): text them the booking page; staff only hear about it if that didn't work
@@ -231,8 +232,9 @@ async function callback(b: Row) {
   if (miss) { const on = s(b.connect) === "1" ? staffOn(async () => (await import("../_shared/clockin.ts")).adminOn(PHONES_AT)) : null; // looked up while the call is being saved
     await missedSave({ name, mobile, school: sc, topic: s(b.topic || b.reason_type), students, details }, false);
     // Only the script that has the transfer asks for it (connect=1 on its URL)
-    const first = name.split(" ")[0], go = on ? await connectOffer(mobile, await on).catch(() => "nobody" as const) : "";
+    const first = name.split(" ")[0] || "them", go = on ? await connectOffer(mobile, await on).catch(() => "nobody" as const) : "";
     if (go === "offer") return { ok: true, saved: true, urgent: true, connect: true, say: "Saved as urgent, so nothing is lost. Now ask: \"Would you like me to see if a staff member is available now?\" If they say yes, use Connect to staff. If they say no, tell them a team member will call " + first + " back on " + mobile + " as soon as they can. Don't promise a time, and don't say anyone is available." };
+    if (go && person) return { ok: true, saved: true, urgent: true, connect: false, say: (go === "tried" ? "Saved. The phones were tried a few minutes ago, so don't try them again. Tell them nobody could get to the phone just now" : "Saved. No staff are on the phones right now. Tell them so, kindly") + ", and that someone will call them back as soon as they can. Ask their name if you don't have it and what it's about, so the team is ready, then use this again with the real topic and those details. If they'd rather not say, that's fine: finish the call." };
     if (go) return { ok: true, saved: true, urgent: true, connect: false, say: "Done. It's marked urgent with everything they told you. " + (go === "tried" ? "The phones were tried a few minutes ago, so don't try them again. " : "No staff are on the phones right now, so don't offer to connect them. ") + "Tell them a team member will call " + first + " back on " + mobile + " as soon as they can. Don't promise a time." };
     return { ok: true, saved: true, urgent: true, say: "Done. It's marked urgent with everything they told you. A team member will call " + name.split(" ")[0] + " back on " + mobile + " as soon as they can. Don't promise a time." }; }
   const dup = await sql`select id from ama_os.callbacks where status = 'open' and source <> ${MISSED} and right(regexp_replace(mobile, '\\D', '', 'g'), 9) = ${d.slice(-9)} and at > now() - interval '2 hours'`;

@@ -213,3 +213,5 @@ Boosted Keywords (Transcription & Speech) hold the school and class names on bot
 transfers to 0468 087 420, which rings phone voip and phone voip 2 for 20 seconds, then goes to that number's voicemail. The offer is made only when "Request callback" says so
 (`connect=1` on its URL, `connectOffer`): only while an admin is clocked in at Marrickville (Deputy or Matside, `adminOn`, the same check as the "Is an admin clocked in?" GHL link), once in 15 minutes. If that can't be checked, no offer. Don't make AMA Missed Call the backup on 0468 087 420 without rethinking this,
 or an unanswered transfer comes back to her. An answered call clears a card only if it was picked up by a user called "phone voip...".
+Asked for a person (20 Dec, Tate's test call): topic `wants a person` saves the card with just the number and offers the phones at once, no questions first (`wantsPerson`).
+An event with no booking page says so in `events_say`, so she doesn't offer a link that doesn't exist.
