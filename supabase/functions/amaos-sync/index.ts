@@ -28,11 +28,11 @@ Deno.serve(async (req) => {
     // 20 Dec 2026 (Tate): the "Phone call" workflow also sends the caller's number: from_kate = Kate is putting them through now; answered=1 = staff picked up
     const phone = (req.headers.get("x-caller") || "").slice(0, 30), V = await import("../_shared/voicemissedcall.ts");
     if (u.searchParams.get("answered") === "1") return json({ ok: true, cleared: await V.putThrough(phone) });
-    const fk = await V.fromKate(phone).catch(() => false);
-    if (u.searchParams.get("kate") === "1") return json({ ok: true, from_kate: fk, from_kate_answer: fk ? "yes" : "no" });
+    const note = await V.staffBrief(phone).catch(() => ""), fk = !!note, brief = note || "Call for AMA."; // brief = what staff hear before they are joined to the caller
+    if (u.searchParams.get("kate") === "1") return json({ ok: true, from_kate: fk, from_kate_answer: fk ? "yes" : "no", brief });
     const C = await import("../_shared/clockin.ts"), school = (u.searchParams.get("school") || "Marrickville").slice(0, 40), r = await C.adminOn(school);
     const on = r.people.length > 0;
-    return json({ ok: true, school, admin_on: on, answer: on ? "yes" : "no", from_kate: fk, from_kate_answer: fk ? "yes" : "no", count: r.people.length, names: r.people.map((p) => p.name).join(", "), people: r.people, errors: r.errors, at: new Date().toISOString() });
+    return json({ ok: true, school, admin_on: on, answer: on ? "yes" : "no", from_kate: fk, from_kate_answer: fk ? "yes" : "no", brief, count: r.people.length, names: r.people.map((p) => p.name).join(", "), people: r.people, errors: r.errors, at: new Date().toISOString() });
   }
   if (req.method !== "POST") return json({ ok: false, error: "POST only." }, 405);
   // 7 Dec 2026 (Mark): hub code backup from the hub editor page (plain-text post, so no browser pre-check). Checked against the backup code's SHA-256.

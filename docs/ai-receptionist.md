@@ -136,6 +136,9 @@ lovely day.
 - **Nobody answers:** "Sorry, we are unable to answer at this time. A team member will give you a call back shortly", then voicemail (up to 3 minutes).
 - The workflow talks to AMA OS on the admin-clocked-in link (`amaos-sync?adminon=1`, same key), with the caller's number in the `x-caller` header (not in the address, so it stays out of logs):
   `answered=1` when staff pick up (clears that caller's urgent card); `kate=1` asks if Kate is putting them through now (`from_kate`).
+- **What staff hear before they're joined:** `brief` in that answer, spoken as the whisper on "#1 Connect to admin users" (`briefText` in
+  `_shared/voicemissedcall.ts`): "Call from Kate. Sam is asking about a hold, for Mia, Concord. Her note: ..." Any other call: "Call for AMA."
+  GHL's own transfer summary is a tick box on Connect to staff with no wording to change.
 - GHL logs every workflow call as completed with no name, answered or not, so AMA OS never guesses from its length.
 
 ## Missed trial calls (17 Dec 2026, Tate): a second agent, "AMA Missed Trial"
@@ -225,3 +228,7 @@ transfers to 0468 087 420, which rings phone voip and phone voip 2 for 20 second
 or an unanswered transfer comes back to her. An answered call clears a card only if it was picked up by a user called "phone voip...".
 Asked for a person (20 Dec, Tate's test call): topic `wants a person` she asks once what it's about (Tate, 20 Dec), then saves the card with whatever she has, even just the number, and offers the phones (`wantsPerson`).
 An event with no booking page says so in `events_say`, so she doesn't offer a link that doesn't exist.
+
+## Holds (20 Dec 2026, Tate, from the email Mady sends and the membership terms)
+Holds are for medical reasons only: up to 6 weeks with a medical certificate. Holidays, travel and our closed days are already covered by the four weeks of
+holidays allowed for in the fees, and make-up classes are fine when they're back. Kate explains that and never takes hold dates.

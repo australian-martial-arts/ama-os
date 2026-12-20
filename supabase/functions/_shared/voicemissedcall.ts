@@ -52,11 +52,21 @@ export async function connectOffer(mobile: string, on: boolean, busy = 0): Promi
   const r = await sql`update ama_os.callbacks set connect_at = now(), live_until = now() + interval '90 seconds' where ${same(mobile)} and (connect_at is null or connect_at < now() - interval '3 minutes') returning id`;
   return r.length ? "offer" : "tried";
 }
-/** 20 Dec 2026 (Tate): for GHL's "Phone call" workflow. Is this caller someone Kate is putting through right now? Then an unanswered call gets the
- *  "unable to answer" message instead of going back to her. */
-export async function fromKate(phone: string): Promise<boolean> {
-  if (d9(phone).length < 9) return false;
-  return (await sql`select 1 from ama_os.callbacks where ${same(phone)} and connect_at > now() - interval '3 minutes' limit 1`).length > 0;
+/** 20 Dec 2026 (Tate: "the summary we get if it gets transferred, could you change what it includes?"): what staff hear in the handset before they are
+ *  joined to a caller Kate is putting through: who, what it's about, the student and school, then one short sentence. GHL's own summary can't be changed. */
+const ABOUT: Record<string, string> = { cancel: "wants to cancel", hold: "is asking about a hold", billing: "has a billing question", trial: "is calling about a trial", event: "is calling about camp or an event", class: "has a question about classes" };
+export function briefText(r: Row): string {
+  const name = s(r.name).replace(/^(name )?(not given|unknown|not provided)$/i, ""), kids = s(r.students), about = ABOUT[s(r.topic).toLowerCase()] ?? "would like to talk to someone";
+  const part = s(r.details).split(" | ").sort((a, b) => b.length - a.length)[0] ?? ""; // the fullest note she took
+  let why = (/^.*?[.!?;](?=\s|$)/.exec(part)?.[0] ?? part).replace(/[;.]$/, "").replace(/^(the )?caller\s+/i, "").replace(/\b\d[\d ]{7,}\d\b/g, "their number").trim();
+  if (why.length > 170) why = why.slice(0, 170).replace(/\s+\S*$/, "");
+  return "Call from Kate. " + (name || "A caller") + " " + about + (kids && kids.toLowerCase() !== name.toLowerCase() ? ", for " + kids : "") + (s(r.school) ? ", " + s(r.school) : "") + "." + (why ? " Her note: " + why + "." : "");
+}
+/** Empty unless Kate is putting this caller through right now; then an unanswered call gets the "unable to answer" message instead of going back to her. */
+export async function staffBrief(phone: string): Promise<string> {
+  if (d9(phone).length < 9) return "";
+  const r = (await sql`select name, school, topic, students, details from ama_os.callbacks where ${same(phone)} and connect_at > now() - interval '3 minutes' order by connect_at desc limit 1`)[0];
+  return r ? briefText(r as Row) : "";
 }
 /** ...and staff picked up a call from this number, so their open card comes off: they have just spoken to us. */
 export async function putThrough(phone: string): Promise<number> {
