@@ -26,7 +26,7 @@
   /* What this computer does: its own settings, or (nothing set up here) everyone's phones when an owner has turned that on. */
   function eff() { var p = get(); if (p) return p; return SH.all && SH.phones && SH.phones.length ? { pick: 'ask', phones: [] } : null; }
   /* Every phone this computer can use: everyone's first, then this computer's own. */
-  function allPhones(p) { var out = []; if (!here()) return out; (SH.phones || []).forEach(function (ph, i) { out.push({ key: 'desk:s:' + i, ph: ph, shared: true }); }); ((p && p.phones) || []).forEach(function (ph, i) { out.push({ key: 'desk:l:' + i, ph: ph }); }); return out; }
+  function allPhones(p) { var out = []; (SH.phones || []).forEach(function (ph, i) { out.push({ key: 'desk:s:' + i, ph: ph, shared: true }); }); ((p && p.phones) || []).forEach(function (ph, i) { out.push({ key: 'desk:l:' + i, ph: ph }); }); return out; }
   function phoneBy(key, p) { var m = /^desk:([sl]):(\d+)$/.exec(key || ''); if (!m) return null; return (m[1] === 's' ? (SH.phones || []) : ((p && p.phones) || []))[+m[2]] || null; }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function num(raw, p) {
@@ -68,14 +68,14 @@
     var b = m.querySelector('[data-k="' + e.key + '"]'); if (b) { e.preventDefault(); e.stopPropagation(); b.click(); } }
   function menu(a, raw, shown) {
     closeMenu(); var p = eff() || { phones: [] };
-    var opts = allPhones(p).map(function (x) { return [x.key, phName(x.ph), 'Yealink desk phone' + (x.shared ? '' : ', this computer only')]; });
+    var hh = here(), opts = allPhones(p).map(function (x) { return [x.key, phName(x.ph), hh ? 'Yealink desk phone' + (x.shared ? '' : ', this computer only') : 'Only on the office wifi', !hh]; });
     if (!opts.length) opts.push(['desk:new', 'Desk phone', 'Not set up yet']);
     opts.push(['soft', 'Softphone', 'MicroSIP or similar on this computer'], ['app', 'Phone app', 'This device\u2019s own calling app']);
-    var last = opts.some(function (o) { return o[0] === p.last; }) ? p.last : opts[0][0];
+    var last = opts.some(function (o) { return o[0] === p.last && !o[3]; }) ? p.last : (opts.filter(function (o) { return !o[3]; })[0] || opts[0])[0];
     var m = document.createElement('div'); m.id = 'amaCallPick'; m.setAttribute('role', 'menu');
     m.style.cssText = 'position:fixed;z-index:10000;min-width:250px;max-width:300px;background:var(--card,#fff);color:var(--ink,#1b1b1b);border:1px solid rgba(0,0,0,.12);border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.25);padding:8px;font-size:14px';
     m.innerHTML = '<div style="padding:4px 8px 8px;font-weight:700">Call ' + esc(shown) + '</div>' + opts.map(function (o, i) {
-      return '<button type="button" role="menuitem" data-how="' + o[0] + '" data-k="' + (i + 1) + '" style="display:flex;gap:10px;align-items:center;width:100%;text-align:left;border:0;border-radius:8px;padding:8px;cursor:pointer;background:' + (o[0] === last ? 'rgba(29,107,58,.12)' : 'transparent') + ';color:inherit;font:inherit">' +
+      return '<button type="button" role="menuitem" data-how="' + o[0] + '" data-k="' + (i + 1) + '"' + (o[3] ? ' disabled' : '') + ' style="display:flex;gap:10px;align-items:center;width:100%;text-align:left;border:0;border-radius:8px;padding:8px;' + (o[3] ? 'opacity:.45;cursor:default;' : 'cursor:pointer;') + 'background:' + (o[0] === last ? 'rgba(29,107,58,.12)' : 'transparent') + ';color:inherit;font:inherit">' +
         '<span style="flex:none;width:22px;height:22px;border-radius:6px;background:rgba(0,0,0,.07);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700">' + (i + 1) + '</span>' +
         '<span><b style="display:block">' + esc(o[1]) + '</b><span style="font-size:12px;opacity:.7">' + esc(o[2]) + '</span></span></button>'; }).join('') +
       '<label style="display:flex;gap:6px;align-items:center;padding:8px 8px 2px;font-size:13px"><input type="checkbox" data-keep> Always use my choice on this computer</label>' +
@@ -97,11 +97,12 @@
   document.addEventListener('click', function (e) {
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey) return;
     var a = e.target && e.target.closest && e.target.closest('a[href^="tel:"]'); if (!a) return;
-    var p = eff(), raw = decodeURIComponent(String(a.getAttribute('href') || '').slice(4));
-    if (!p) return; // nothing set up for this computer: Call works as it always did
-    if (!here()) { loadShared(); if (p.pick !== 'soft') return; } // away from the office: no desk phones, Call works as it always did (or the softphone, if chosen)
+    // 20 Dec 2026 (Tate: "update all call buttons to show options for the desk phones and stuff"): every Call link asks how to call,
+    // on every computer and phone; away from the office wifi the desk phones show greyed out, and the softphone and phone app still work
+    var p = eff() || { pick: 'ask', phones: [] }, raw = decodeURIComponent(String(a.getAttribute('href') || '').slice(4));
+    if (!here()) loadShared();
     e.preventDefault();
-    if (p.pick && p.pick !== 'ask' && (p.pick === 'soft' || p.pick === 'app' || phoneBy(p.pick, p))) { callWith(p.pick, raw); return; }
+    if (p.pick && p.pick !== 'ask' && (p.pick === 'soft' || p.pick === 'app' || (here() && phoneBy(p.pick, p)))) { callWith(p.pick, raw); return; }
     var t = String(a.textContent || '').trim(); menu(a, raw, /\d/.test(t) ? t : raw);
   });
 
