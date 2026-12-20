@@ -55,7 +55,7 @@ export function joinLegs(legs: Leg[]): Call[] {
   return groups.map((g) => {
     const said = g.filter((l) => l.v), kate = said.filter((l) => l.v!.by === "kate"), from = kate.length ? kate : said, best = [...from].sort((a, b) => Number(b.v!.topic !== "none") - Number(a.v!.topic !== "none") || (b.end - b.at) - (a.end - a.at))[0] ?? g[0];
     const outs = said.map((l) => l.v!.outcome), outcome = outs.includes("booked") ? "booked" : best.v?.outcome ?? "";
-    const seen = new Set<string>(), gaps = (best.v?.gaps ?? []).filter((x) => { const k = x.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; });
+    const seen = new Set<string>(), gaps = (best.v?.gaps.length ? best.v.gaps : kate.find((l) => l.v!.gaps.length)?.v!.gaps ?? []).filter((x) => { const k = x.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; });
     return { id: best.id, conv: best.conv, at: g[0].at, phone: best.phone, name: best.name, summary: best.summary, by: kate.length ? "kate" : best.v?.by ?? "", topic: best.v?.topic ?? "", school: said.map((l) => l.v!.school).find(Boolean) ?? "", outcome, gaps, waiting: !best.v };
   });
 }
