@@ -133,22 +133,22 @@
     var it = function (attr, val, ic, label, n, title, bold) { var on = attr === 'tag' ? S.tag === val : (!S.tag && S.box === val);
       return '<button type="button" class="gm-nv' + (on ? ' on' : '') + (n && bold ? ' b' : '') + '" data-' + attr + '="' + val + '"' + (title ? ' title="' + esc(title) + '"' : '') + '>' + ic + '<span>' + label + '</span>' + (n ? '<em>' + n + '</em>' : '') + '</button>'; };
     // 20 Dec 2026 (Tate: "redo the email tab. 2 things: team inbox, my inbox"): two inboxes up top; every other folder is under More
-    var main = ['inbox', 'mine'], cur = S.q ? '' : (S.tag || S.box), inMore = cur && main.indexOf(cur) < 0, open = S.more || inMore;
+    var main = ['inbox', 'mine', 'sent', 'drafts'].concat(Object.keys(S.labels)), cur = S.q ? '' : (S.tag || S.box), inMore = cur && main.indexOf(cur) < 0, open = S.more || inMore;
     return '<aside class="gm-nav"><button type="button" class="gm-cmpb" id="emNew">' + IC.pen + '<span>Compose</span></button>' +
       it('tag', 'inbox', IC.inbox, 'Team inbox', C.unread > 0 ? C.unread : '', 'Everything sent to info@. The number is how many are unread.', true) +
       it('tag', 'mine', IC.user, 'My inbox', C.mine || '', 'Emails given to you (or you took) that are still open', true) +
+      it('box', 'sent', IC.send, 'Sent') +
+      it('tag', 'drafts', IC.file, 'Drafts', C.drafts || '', '', true) +
+      (Object.keys(S.labels).some(function (k) { return (C.tags || {})[k]; }) ? '<div class="gm-nh">Labels</div>' + Object.keys(S.labels).filter(function (k) { return (C.tags || {})[k]; }).map(function (k) {
+        return it('tag', k, '<i style="color:' + (TAGC[k] || '#777') + ';display:contents">' + IC.lab + '</i>', esc(S.labels[k]), C.tags[k]); }).join('') : '') +
       '<button type="button" class="gm-nv gm-more" id="emMoreNav" aria-expanded="' + open + '">' + (open ? IC.left.replace('M15 5l-7 7 7 7', 'M5 15l7-7 7 7') : IC.right.replace('M9 5l7 7-7 7', 'M5 9l7 7 7-7')) + '<span>More</span></button>' +
       (!open ? '' : '<div class="gm-mo">' +
       it('tag', 'families', IC.tray, 'Families only', C.famUnread || '', 'Families and real people only (no automatic emails or newsletters). The number is how many are unread.', true) +
       it('tag', 'team', IC.tray, 'Not given to anyone', C.team || '', 'Emails from families not given to anyone yet', true) +
       it('tag', 'waiting', IC.clock, 'Waiting for a reply', C.waiting || '', 'The last message is theirs', true) +
       it('box', 'starred', IC.star, 'Starred') +
-      it('box', 'sent', IC.send, 'Sent') +
-      it('tag', 'drafts', IC.file, 'Drafts', C.drafts || '', '', true) +
       it('box', 'unread', IC.mail, 'Unread', C.unread > 0 ? C.unread : '', '', true) +
       it('box', 'all', IC.stack, 'All mail') +
-      (Object.keys(S.labels).some(function (k) { return (C.tags || {})[k]; }) ? '<div class="gm-nh">Labels</div>' + Object.keys(S.labels).filter(function (k) { return (C.tags || {})[k]; }).map(function (k) {
-        return it('tag', k, '<i style="color:' + (TAGC[k] || '#777') + ';display:contents">' + IC.lab + '</i>', esc(S.labels[k]), C.tags[k]); }).join('') : '') +
       (efcOn() ? '<div class="gm-nh">EFC and GHL</div>' + it('tag', 'efc', '<i style="color:' + EFCC + ';display:contents">' + IC.lab + '</i>', 'EFC and GHL', E.unread || '', 'Each school\u2019s EFC Messages and GHL\u2019s emails. They also show in Team inbox with an EFC or GHL tag. The number is how many are unread.', true) : '') +
       '<button type="button" class="gm-nv" id="emTpls">' + IC.doc + '<span>Templates and automatic emails</span></button></div>') +
       '</aside>';
@@ -161,7 +161,7 @@
     if (c) wireNav(); }
   function leave() { E.open = null; S.open = null; S.th = null; if (S.compose && S.compose.threadId) S.compose = null; S.sel = {}; S.cur = -1; }
   function wireNav() {
-    var mo = S.el.querySelector('#emMoreNav'); if (mo) mo.onclick = function () { S.more = mo.getAttribute('aria-expanded') !== 'true'; try { localStorage.setItem('amaEmMore', S.more ? '1' : '0'); } catch (e) {} if (!S.more && S.tag && ['inbox', 'mine'].indexOf(S.tag) < 0) { leave(); S.tag = 'inbox'; S.q = ''; list(); return; } var nv = S.el.querySelector('.gm-nav'); if (nv) { nv.outerHTML = nav(); wireNav(); } };
+    var mo = S.el.querySelector('#emMoreNav'); if (mo) mo.onclick = function () { S.more = mo.getAttribute('aria-expanded') !== 'true'; try { localStorage.setItem('amaEmMore', S.more ? '1' : '0'); } catch (e) {} if (!S.more && (S.tag ? ['inbox', 'mine', 'drafts'].concat(Object.keys(S.labels)).indexOf(S.tag) < 0 : ['sent'].indexOf(S.box) < 0)) { leave(); S.tag = 'inbox'; S.q = ''; list(); return; } var nv = S.el.querySelector('.gm-nav'); if (nv) { nv.outerHTML = nav(); wireNav(); } };
     Array.prototype.forEach.call(S.el.querySelectorAll('.gm-nav [data-box]'), function (b) { b.onclick = function () { leave(); S.box = b.dataset.box; S.tag = ''; S.q = ''; list(); }; });
     Array.prototype.forEach.call(S.el.querySelectorAll('.gm-nav [data-tag]'), function (b) { b.onclick = function () { leave(); S.tag = b.dataset.tag; S.q = ''; list(); }; });
     var q = S.el.querySelector('#emQ'); if (q) q.onkeydown = function (e) { if (e.key === 'Enter') { leave(); S.q = q.value.trim(); S.tag = ''; if (!S.q) S.tag = 'inbox'; list(); } };
