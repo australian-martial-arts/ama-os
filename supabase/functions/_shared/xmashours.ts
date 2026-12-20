@@ -10,16 +10,17 @@ import { sendSms, smsClean } from "./send.ts";
 
 export const XMAS_SMS_ON = false; // Mark's OK first (CLAUDE.md: bulk sends and every family text)
 export const XMAS_LINK = "https://ama-os.train-ama.com/christmas/";
-// which schools are open each day, 21 Dec 2026 - 10 Jan 2027 (the Christmas plan, xmasroster.ts XMAS_PLAN); not listed = closed
-const OPEN: Record<string, string[]> = {
-  "2026-12-21": ["Marrickville", "Auburn"], "2026-12-22": ["Marrickville", "Sydenham", "Concord"], "2026-12-23": ["Marrickville", "Sylvania"],
-  "2026-12-27": ["Marrickville", "Sydenham"], "2026-12-29": ["Marrickville", "Sydenham", "Concord"], "2026-12-30": ["Marrickville"],
-  "2027-01-02": ["Marrickville", "Sylvania", "Sydenham"], "2027-01-03": ["Marrickville", "Sydenham"], "2027-01-04": ["Marrickville", "Sydenham", "Auburn", "Sylvania"],
-  "2027-01-05": ["Marrickville", "Sydenham", "Concord"], "2027-01-06": ["Marrickville", "Sydenham", "Sylvania"], "2027-01-07": ["Marrickville", "Sydenham", "Concord"],
-  "2027-01-08": ["Marrickville", "Concord", "Sydenham", "Auburn"], "2027-01-09": ["Marrickville", "Sylvania", "Sydenham"], "2027-01-10": ["Marrickville", "Sydenham"],
+// 21 Dec 2026: closed days per school, from the Christmas break emails families were sent (site/fammail/xmas26-<school>.html); full timetable back Mon 4 Jan
+const CLOSED: Record<string, string[]> = {
+  Sylvania: ["2026-12-21", "2026-12-26", "2026-12-28", "2026-12-30"],
+  Sydenham: ["2026-12-21", "2026-12-23", "2026-12-24", "2026-12-25", "2026-12-26", "2026-12-28", "2026-12-30", "2026-12-31", "2027-01-01", "2027-01-26"],
+  Concord: ["2026-12-24", "2026-12-25", "2026-12-31", "2027-01-01", "2027-01-26"],
+  Auburn: ["2026-12-25", "2026-12-28", "2027-01-01"],
+  Marrickville: ["2026-12-24", "2026-12-25", "2026-12-26", "2026-12-28", "2026-12-31", "2027-01-01", "2027-01-26"],
 };
 const SCHOOLS = ["Marrickville", "Concord", "Sydenham", "Auburn", "Sylvania"];
-export function closedOn(ymd: string) { if (ymd < "2026-12-21" || ymd > "2027-01-10") return []; const o = OPEN[ymd] ?? []; return SCHOOLS.filter((x) => !o.includes(x)); }
+export function closedOn(ymd: string) { return SCHOOLS.filter((x) => (CLOSED[x] ?? []).includes(ymd)); }
+export const xmasLink = (school: string) => XMAS_LINK + school.toLowerCase() + "/";
 const dayLabel = (ymd: string) => new Intl.DateTimeFormat("en-AU", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }).format(new Date(ymd + "T12:00:00Z"));
 const back = (ymd: string, n: number) => { const d = new Date(ymd + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() - n); return d.toISOString().slice(0, 10); };
 const mob = (v: unknown) => { let d = s(v).replace(/\D/g, ""); if (/^61\d{9}$/.test(d)) d = "0" + d.slice(2); if (/^4\d{8}$/.test(d)) d = "0" + d; return /^04\d{8}$/.test(d) ? d : ""; };
@@ -27,7 +28,7 @@ const firstOf = (v: unknown) => { const f = s(v).trim().split(/\s+/)[0] ?? ""; r
 
 export function xmasText(first: string, school: string, ymd: string, today: boolean) {
   return smsClean("Hi" + (first ? " " + first : "") + ", just a reminder that AMA " + school + " is closed " + (today ? "today" : "on " + dayLabel(ymd)) + " for the Christmas break. " +
-    "Here are the Christmas hours for every school, including the days " + school + " is open: " + XMAS_LINK + " Any questions, just reply to this message. Merry Christmas from the AMA team");
+    "Here are the Christmas hours for " + school + ", including the days it is open: " + xmasLink(school) + " Any questions, just reply to this message. Merry Christmas from the AMA team");
 }
 
 /** Members who usually train at a school on that weekday: attended in 2 or more of the last 4 same weekdays. */
@@ -52,7 +53,7 @@ export async function xmasAudience(ymd: string) {
 
 export async function xmasSms(me: { name: string; email: string }, b: Row) {
   const ymd = /^\d{4}-\d{2}-\d{2}$/.test(s(b.date)) ? s(b.date) : ymdNow(), today = ymd === ymdNow(), op = s(b.op) || "preview";
-  if (!closedOn(ymd).length && op !== "test") return { ok: true, ymd, closed: [], count: 0, sample: xmasText("Sarah", "Sylvania", ymd, today), on: XMAS_SMS_ON, note: "Every school is open (or it's outside 21 Dec to 10 Jan) that day." };
+  if (!closedOn(ymd).length && op !== "test") return { ok: true, ymd, closed: [], count: 0, sample: xmasText("Sarah", "Sylvania", ymd, today), on: XMAS_SMS_ON, note: "Every school is open (or it's not a Christmas closure day) that day." };
   if (op === "test") { // to the signed-in staff member's own mobile only
     const r = await sql`select phone from ama_os.staff where lower(email) = lower(${me.email}) limit 1`, to = mob(r[0]?.phone);
     if (!to) return { ok: false, error: "No mobile on your AMA OS staff record." };
