@@ -542,7 +542,11 @@ async function admNow(): Promise<Record<string, unknown>[]> {
   return hit.data as Record<string, unknown>[];
 }
 /** The every-minute job: 6am to 10pm Sydney time. Outside that it is asked for when someone rings. */
-export async function admWarm() { const h = Number(new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "2-digit", hour12: false }).format(new Date())) % 24; if (h >= 6 && h < 22) await admAsk(); }
+export async function admWarm() { const h = Number(new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "2-digit", hour12: false }).format(new Date())) % 24; if (h < 6 || h >= 22) return;
+  await admAsk().catch((e) => console.log("who is on: " + e));
+  // 20 Dec 2026 (Tate: "calls still take a while to answer"): the first lookup after a quiet spell or a deploy took 4 seconds, waking two copies: GHL's requests land in
+  // Ohio, which hands them to Sydney. A knock on Ohio's door each minute keeps both awake.
+  const base = Deno.env.get("SUPABASE_URL"); if (base) await fetch(base + "/functions/v1/amaos-sync?adminon=1&ping=1", { headers: { "x-region": "us-east-2" } }).then((r) => r.text()).catch((e) => console.log("ping: " + e)); }
 export async function adminOn(school: string) {
   const r = await sql`select value from ama_os.connections where name = 'ADMIN_ON_PEOPLE'`.catch(() => []);
   let list: string[] = []; try { const v = JSON.parse(s(r[0]?.value || "[]")); list = (Array.isArray(v) ? v : []).map(nk).filter(Boolean); } catch { list = s(r[0]?.value).split(",").map(nk).filter(Boolean); }

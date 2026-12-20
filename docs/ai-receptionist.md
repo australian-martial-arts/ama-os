@@ -140,6 +140,7 @@ lovely day.
   `_shared/voicemissedcall.ts`): "Call from Kate. Sam is asking about a hold, for Mia, Concord. Mia has hurt her ankle." Any other call: "Call for AMA."
   GHL's own transfer summary is a tick box on Connect to staff with no wording to change.
 - **Who is clocked in** is kept ready by the every-minute job (6am to 10pm, `admWarm` in `_shared/clockin.ts`), so a clock in or out counts within about a minute.
+  The same job pings the link (`ping=1`) so it never has to wake up for a caller (that took 4 seconds).
 - GHL logs every workflow call as completed with no name, answered or not, so AMA OS never guesses from its length.
 
 ## Missed trial calls (17 Dec 2026, Tate): a second agent, "AMA Missed Trial"
