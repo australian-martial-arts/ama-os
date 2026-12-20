@@ -241,9 +241,9 @@ export async function textsApi(me: { name: string; first: string }, b: Row) {
       : s(b.box) === "missed" ? sql`c.dir = 'in' and (c.duration = 0 or c.status ~ 'no-answer|missed|busy|cancel|voicemail|fail')` : sql`true`;
     const rows = await sql`select c.id, c.conv_id, c.contact_id, c.dir, c.status, c.duration, c.at, c.by_name, coalesce(t.name, '') as name, coalesce(t.phone, '') as phone,
         right(regexp_replace(coalesce(t.phone, ''), '\\D', '', 'g'), 9) as fam_key, a.summary as ai_summary, a.problem as ai_problem, a.kind as ai_kind, a.severity as ai_sev, a.why as ai_why, a.status as ai_status
-      from ama_os.calls c left join ama_os.sms_threads t on t.id = c.conv_id left join ama_os.call_ai a on a.call_id = c.id where ${W} order by c.at desc limit ${op === "callnow" ? 5 : Math.min(100, Number(b.limit) || 60)} offset ${Math.max(0, Number(b.offset) || 0)}`;
+      from ama_os.calls c left join ama_os.sms_threads t on t.id = c.conv_id left join ama_os.call_ai a on a.call_id = c.id where not c.hidden and ${W} order by c.at desc limit ${op === "callnow" ? 5 : Math.min(100, Number(b.limit) || 60)} offset ${Math.max(0, Number(b.offset) || 0)}`;
     if (op === "callnow") return { ok: true, rows };
-    const c = (await sql`select count(*) filter (where dir = 'in' and (duration = 0 or status ~ 'no-answer|missed|busy|cancel|voicemail|fail') and at > now() - interval '24 hours')::int missed, count(*)::int total, (select count(*) from ama_os.call_ai where problem and at > now() - interval '7 days')::int problems from ama_os.calls`)[0];
+    const c = (await sql`select count(*) filter (where dir = 'in' and (duration = 0 or status ~ 'no-answer|missed|busy|cancel|voicemail|fail') and at > now() - interval '24 hours')::int missed, count(*)::int total, (select count(*) from ama_os.call_ai where problem and at > now() - interval '7 days')::int problems from ama_os.calls where not hidden`)[0];
     return { ok: true, rows, counts: c };
   }
   if (op === "why") { // 18 Dec 2026 (Tate: "can we see why it isnt delivered?"): GHL's own reason for a text that didn't arrive
@@ -270,7 +270,7 @@ export async function textsApi(me: { name: string; first: string }, b: Row) {
     const t = (await sql`select ${SEL}, ${STAFF} as is_staff from ama_os.sms_threads where id = ${id}`)[0]; if (!t || (t.is_staff && !seeStaff)) return { ok: false, error: "Not found." };
     const msgs = await sql`select id, dir, body, at, status, auto, by_name, source, files, channel from ama_os.sms_messages where conv_id = ${id} order by at desc limit ${Math.min(2000, Number(b.limit) || 300)}`;
     const notes = await sql`select id, by_name, at, text from ama_os.sms_notes where conv_id = ${id} order by at`;
-    const calls = await sql`select c.id, c.dir, c.status, c.duration, c.at, c.by_name, a.summary as ai_summary, a.problem as ai_problem, a.kind as ai_kind, a.severity as ai_sev, a.why as ai_why, a.status as ai_status, a.transcript as ai_tr, a.staff_name as ai_staff, a.caller_name as ai_caller from ama_os.calls c left join ama_os.call_ai a on a.call_id = c.id where c.conv_id = ${id} order by c.at desc limit 200`; // 17 Dec 2026: with the AI summary and transcript
+    const calls = await sql`select c.id, c.dir, c.status, c.duration, c.at, c.by_name, a.summary as ai_summary, a.problem as ai_problem, a.kind as ai_kind, a.severity as ai_sev, a.why as ai_why, a.status as ai_status, a.transcript as ai_tr, a.staff_name as ai_staff, a.caller_name as ai_caller from ama_os.calls c left join ama_os.call_ai a on a.call_id = c.id where c.conv_id = ${id} and not c.hidden order by c.at desc limit 200`; // 17 Dec 2026: with the AI summary and transcript
     if (!b.peek) await sql`update ama_os.sms_threads set seen_at = now(), seen_by = ${me.name} where id = ${id}`; // opened = read (arrow keys only peek)
     return { ok: true, thread: { ...t, unread: b.peek ? t.unread : false }, msgs: msgs.reverse(), notes, calls: calls.reverse(), canSend };
   }
