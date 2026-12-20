@@ -2280,7 +2280,38 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
     }
     /* 17 Dec 2026 (Tate): what the AI receptionist did each day, for Mark and Tate only. Read only: nothing here contacts a family. */
     var VOI = { day: '', n: 0 };
-    function loadVoice() { var el = $('tabVoice'), n = ++VOI.n; el.innerHTML = '<h2 class="sec">AI receptionist</h2><p class="note">Loading\u2026</p>';
+    /* 20 Dec 2026 (Tate): the weekly call report: what people rang about, what Kate couldn't answer, how many became trials. Mark and Tate only, read only. */
+    function voiTabs() { return '<p role="group" aria-label="View"><button type="button" class="chip" data-vt="day" aria-pressed="' + (VOI.tab !== 'week') + '">Each day</button> <button type="button" class="chip" data-vt="week" aria-pressed="' + (VOI.tab === 'week') + '">Weekly report</button></p>'; }
+    function voiTabWire(el) { Array.prototype.forEach.call(el.querySelectorAll('[data-vt]'), function (b) { if (b.getAttribute('aria-pressed') === 'true') b.style.fontWeight = '700'; b.onclick = function () { VOI.tab = b.dataset.vt; loadVoice(); }; }); }
+    function loadVoiWeek(n) { window.AMAOS_HUBACT({ kind: 'voiceweek', week: VOI.week || '', tests: !!VOI.tests }).catch(function () { return null; }).then(function (j) { if (CUR !== 'voice' || n !== VOI.n) return; drawVoiWeek(j || { ok: false, error: 'No answer just now.' }); }); }
+    function drawVoiWeek(j) {
+      var el = $('tabVoice'), h = '<h2 class="sec">AI receptionist</h2>' + voiTabs();
+      if (!j.ok) { el.innerHTML = h + '<p class="msg err">' + esc(j.error || 'Could not load.') + '</p>'; voiTabWire(el); return; }
+      VOI.week = j.week; var A = j.now, B = j.before, pl = function (n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); };
+      var day = function (d) { return new Date(d + 'T12:00:00').toLocaleDateString('en-AU', { day: 'numeric', month: 'short' }); };
+      var box = function (title, body) { return '<div class="box" style="margin:10px 0;padding:12px 16px"><b>' + esc(title) + '</b>' + body + '</div>'; };
+      var bars = function (xs) { var top = Math.max.apply(null, xs.map(function (x) { return x.n; }).concat([1])); return xs.map(function (x) { return '<div style="display:flex;align-items:center;gap:10px;margin:7px 0"><span style="flex:0 0 44%;min-width:0">' + esc(x.label) + '</span><span style="flex:1;min-width:0"><i style="display:block;height:8px;border-radius:4px;background:currentColor;opacity:.55;width:' + Math.max(4, Math.round(100 * x.n / top)) + '%"></i></span><b style="flex:0 0 28px;text-align:right">' + x.n + '</b></div>'; }).join(''); };
+      var call = function (c) { return '<p style="margin:8px 0"><b>' + esc(c.name || 'Unknown number') + '</b> <span class="note">' + [c.when, c.topic, c.school].filter(Boolean).map(esc).join(' \u00b7 ') + '</span><br>' + esc(c.summary) + (c.conv ? ' <a href="#/texts?conv=' + encodeURIComponent(c.conv) + '">Open</a>' : '') + '</p>'; };
+      h += '<p><button type="button" class="chip" data-vw="-7">Previous week</button> <b>' + esc((j.thisWeek ? 'This week so far, ' : '') + day(j.week) + ' to ' + day(j.last)) + '</b> ' + (j.thisWeek ? '' : '<button type="button" class="chip" data-vw="7">Next week</button>') + '</p>';
+      h += '<p class="tsum">Calls Kate answered. Only Mark and Tate see this.' + (j.waiting ? ' ' + pl(j.waiting, 'call') + ' still being read, so check back in a few minutes.' : '') + '</p>';
+      if (j.testCalls) h += '<p><label><input type="checkbox" id="voT"' + (j.tests ? ' checked' : '') + '> Include calls from staff phones (' + j.testCalls + ' this week, mostly tests)</label></p>';
+      if (!A.calls) h += '<p class="note">Kate answered no family calls this week.</p>';
+      else {
+        var trials = A.booked + A.later, cmp = function (a, b) { return B.calls ? ' <span class="note">(' + b + ' the week before)</span>' : ''; };
+        h += box('The week', '<p style="margin:8px 0">' + pl(A.calls, 'call') + (A.callers ? ' from ' + (A.callers === 1 ? '1 person' : A.callers + ' people') : '') + cmp(A.calls, B.calls) + '</p>' +
+          '<p style="margin:8px 0">Kate sorted <b>' + A.sorted + ' of ' + A.asked + '</b> herself' + cmp(0, B.sorted + ' of ' + B.asked) + '. ' + A.staff + ' went to staff' + (A.hungup ? ' and ' + A.hungup + ' hung up before she could help' : '') + '.' + (A.calls > A.asked ? ' ' + pl(A.calls - A.asked, 'more caller') + ' rang off without asking anything.' : '') + '</p>' +
+          '<p style="margin:8px 0"><b>' + pl(trials, 'caller') + ' became trials</b>' + cmp(0, B.booked + B.later) + ': ' + A.booked + ' booked by Kate, ' + A.later + ' booked by staff within 7 days. ' + (A.wanted ? (A.wanted === 1 ? '1 caller' : A.wanted + ' callers') + ' rang about a trial.' : 'Nobody rang about a trial.') + '</p>');
+        h += box('What Kate couldn\u2019t answer', j.gaps.length ? '<p class="note">Most asked first. These are the answers worth adding.</p>' + j.gaps.map(function (g) { return '<details style="margin:8px 0"><summary>' + esc(g.q) + (g.n > 1 ? ' <b>\u00d7' + g.n + '</b>' : '') + '</summary>' + g.calls.map(call).join('') + '</details>'; }).join('') : '<p class="note">Nothing this week' + (j.waiting ? ' so far' : '') + '.</p>');
+        if (j.topics.length) h += box('What people rang about', bars(j.topics));
+        if (j.schools.length) h += box('Which school', bars(j.schools.map(function (x) { return { label: x.k, n: x.n }; })) + '<p class="note">Only calls where a school came up.</p>');
+        if (j.passed.length) h += box('Passed to staff', '<details style="margin:8px 0"><summary>Show ' + pl(j.passed.length, 'call') + '</summary>' + j.passed.map(call).join('') + '</details>');
+      }
+      if (j.staffCalls) h += box('What people asked staff', '<p class="note">' + pl(j.staffCalls, 'call') + ' staff answered on the GHL number. Anything common here is something Kate could learn.</p>' + bars(j.staffTopics));
+      el.innerHTML = h; voiTabWire(el);
+      Array.prototype.forEach.call(el.querySelectorAll('[data-vw]'), function (x) { x.onclick = function () { var d = new Date(VOI.week + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + (+x.dataset.vw)); VOI.week = d.toISOString().slice(0, 10); loadVoice(); }; });
+      if ($('voT')) $('voT').onchange = function () { VOI.tests = this.checked; loadVoice(); };
+    }
+    function loadVoice() { var el = $('tabVoice'), n = ++VOI.n; if (VOI.tab === 'week') { el.innerHTML = '<h2 class="sec">AI receptionist</h2>' + voiTabs() + '<p class="note">Loading\u2026</p>'; voiTabWire(el); return loadVoiWeek(n); } el.innerHTML = '<h2 class="sec">AI receptionist</h2><p class="note">Loading\u2026</p>';
       window.AMAOS_HUBACT({ kind: 'voicesummary', day: VOI.day }).catch(function () { return null; }).then(function (j) { if (CUR !== 'voice' || n !== VOI.n) return; drawVoice(j || { ok: false, error: 'No answer just now.' }); }); }
     /* 17 Dec 2026 (Tate): the text with the camp or Parents' Night Out booking page. Shows the exact wording before it is switched on. */
     function loadVoiLink(on, days) { var b = { kind: 'voicelinks' }; if (typeof on === 'boolean') b.on = on; if (typeof days === 'boolean') b.days = days; window.AMAOS_HUBACT(b).catch(function () { return null; }).then(function (r) {
@@ -2312,8 +2343,8 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
         window.AMAOS_HUBACT({ kind: 'voicemissedcall', id: b.dataset.vring }).catch(function () { return null; }).then(function (r) { if (r && r.ok) loadVoiMiss(); else { $('voiMissMsg').textContent = (r && r.error) || 'Not started.'; $('voiMissMsg').className = 'msg err'; } }); }; });
     }
     function drawVoice(j) {
-      var el = $('tabVoice'), h = '<h2 class="sec">AI receptionist</h2><p class="tsum">What the phone receptionist did each day. Only Mark and Tate see this.</p>';
-      if (!j.ok) { el.innerHTML = h + '<p class="msg err">' + esc(j.error || 'Could not load.') + '</p>'; return; }
+      var el = $('tabVoice'), h = '<h2 class="sec">AI receptionist</h2>' + voiTabs() + '<p class="tsum">What the phone receptionist did each day. Only Mark and Tate see this.</p>';
+      if (!j.ok) { el.innerHTML = h + '<p class="msg err">' + esc(j.error || 'Could not load.') + '</p>'; voiTabWire(el); return; }
       VOI.day = j.day;
       h += '<p><button type="button" class="chip" data-vd="-1">Previous day</button> <b>' + esc(j.day === j.today ? 'Today' : new Date(j.day + 'T12:00:00').toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'long' })) + '</b> ' + (j.day < j.today ? '<button type="button" class="chip" data-vd="1">Next day</button>' : '') + '</p>';
       h += '<p class="tsum">' + [j.booked.length + ' booked', j.moved.length + ' moved', j.cancelled.length + ' cancelled', j.callbacks.length + ' callback' + (j.callbacks.length === 1 ? '' : 's') + ' asked for', j.openCallbacks + ' still waiting (last 14 days)'].map(esc).join(' \u00b7 ') + '</p>';
@@ -2327,6 +2358,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
         box('Booking tries that didn\u2019t go through', j.notBooked.map(function (x) { return [x.time, x.who, x.school, x.why]; }));
       h += '<div id="voiOff"></div><div id="voiLink"></div><div id="voiMiss"></div>'; setTimeout(function () { loadVoiOff(); loadVoiLink(); loadVoiMiss(); }, 0);
       el.innerHTML = h + (b || '<p class="note">Nothing that day.</p>') + (j.tested ? '<p class="note">' + esc(j.tested) + ' in test mode, not counted above.</p>' : '');
+      voiTabWire(el);
       Array.prototype.forEach.call(el.querySelectorAll('[data-vd]'), function (x) { x.onclick = function () { var d = new Date(VOI.day + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + (+x.dataset.vd)); VOI.day = d.toISOString().slice(0, 10); loadVoice(); }; });
     }
     /* 14 Dec 2026 (Tate): Service awards. Long-service-award members book, through the Toolkit, the class their award is presented in

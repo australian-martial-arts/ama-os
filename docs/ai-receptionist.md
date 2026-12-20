@@ -234,3 +234,9 @@ An event with no booking page says so in `events_say`, so she doesn't offer a li
 ## Holds (20 Dec 2026, Tate, from the email Mady sends and the membership terms)
 Holds are for medical reasons only: up to 6 weeks with a medical certificate. Holidays, travel and our closed days are already covered by the four weeks of
 holidays allowed for in the fees, and make-up classes are fine when they're back. Kate explains that and never takes hold dates.
+
+## Weekly call report (20 Dec 2026, Tate): Testing > AI receptionist > Weekly report, Mark and Tate only
+What people rang about, what Kate couldn't answer (same question grouped, most asked first), and how many callers became trials. `_shared/voiceweek.ts`.
+- `weekTick` (every minute, after the transcripts) sorts each answered incoming call once with AI into `call_ai.sorted`. `voiceWeek` adds up Monday to Sunday.
+- GHL logs one caller two or three times (workflow, Kate, transfer): overlapping records on one conversation are one call (`joinLegs`).
+- Calls from staff phones are left out unless the tick box is on. Trials: booked by Kate, or by staff in the hub within 7 days of the call, matched by mobile.
