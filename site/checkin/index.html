@@ -107,6 +107,8 @@
   .rvb{background:#fff;color:#202124;border-radius:18px;padding:28px 22px 22px;text-align:center} .rvb h2{margin:12px 0 4px;font-size:28px} .rvb p{margin:0;color:#5f6368;font-size:17px}
   .rvs{color:#fbbc04;font-size:52px;letter-spacing:6px;line-height:1.2;margin:10px 0 6px} .rvq svg{width:210px;height:210px} .rvb .rvt{font-weight:600;color:#202124;margin-top:4px}
   .ci.evo{background:#8e3a2f;color:#fff;margin-left:8px}
+  .form .opts{display:flex;gap:10px;margin-top:6px}.form .opt{flex:1;padding:14px 10px;border:1.5px solid var(--line2);border-radius:12px;background:var(--bg);font-size:18px;font-weight:600;color:var(--ink,inherit)}.form .opt[aria-pressed="true"]{background:var(--navy);color:#fff;border-color:var(--navy)}
+  .form .two2{display:grid;grid-template-columns:2fr 1fr;gap:10px}.form .err{color:#b42318;text-align:center;min-height:20px;margin-top:10px}
   .form{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px 22px 18px}
   .form h2{margin:0 0 4px;font-size:24px;text-align:center} .form p{margin:0 0 12px;color:var(--sub);text-align:center}
   .form label{display:block;color:var(--sub);font-size:15px;margin-top:12px} .form input{width:100%;background:var(--bg);border:1.5px solid var(--line2);border-radius:12px;padding:13px 14px;font-size:20px;margin-top:4px;user-select:text;-webkit-user-select:text}
@@ -297,7 +299,7 @@
   }
   const finished = () => view === 'thanks' || view === 'stop' || view === 'clocked';
   function key(k) {
-    if (view === 'staff' || view === 'pair' || view === 'newhere' || view === 'stay') return;
+    if (view === 'staff' || view === 'pair' || view === 'newhere' || view === 'stay' || view === 'campform') return;
     if (k === 'clear') { reset(); return; } // 9 Dec 2026 (Tate): start again in one tap
     if (k === 'go') { if (finished()) reset(); else search(); return; }
     if (finished()) typed = '';
@@ -334,7 +336,7 @@
   // 19 Dec 2026 (Tate): in staff mode a class they're checked into (here) can be undone: out of AMA OS's list, and the EFC booking the check-in made is cancelled
   function sesBtn(c) { if (c.out) return '<span class="ckd">✓ Here</span><button class="ci evo" data-evout="1">Sign out</button>'; return c.signed ? '<span class="ckd">✓ Checked in</span>' + (isStaff() && c.sid ? '<button class="undo" data-undo="' + esc(c.sid) + '" data-uc="' + esc(c.id) + '">Undo</button>' : '') : '<button class="ci" data-ci="' + esc(c.id) + '">Check in</button>'; }
   function draw() {
-    if (view === 'pair' || view === 'staff' || view === 'newhere' || view === 'evout' || view === 'review' || view === 'stay') return;
+    if (view === 'pair' || view === 'staff' || view === 'newhere' || view === 'evout' || view === 'review' || view === 'stay' || view === 'campform') return;
     let h = '<div class="box' + (typed ? '' : ' ph') + '">' + (typed ? esc(typed) : 'Type your name') + (person && person.promo && view !== 'idle' && view !== 'typing' ? '<em class="ptag">' + esc(person.promo) + '</em>' : '') + '</div><div class="content" id="content">';
     if (view === 'loading') h += '<div class="empty">Searching…</div>';
     // 9 Dec 2026: a staff member who typed their name and is rostered today (or clocked in) gets a Deputy clock button at the top
@@ -360,7 +362,8 @@
     }
     if (view === 'clocked') h += '<div class="card big">' + TICK + '<h2>' + esc(msg) + '</h2><p>' + esc(sub) + '</p></div>';
     if (view === 'stop') h += '<div class="card big">' + CROSS + '<h2>' + esc(msg) + '</h2><p>' + esc(sub) + '</p></div>';
-    h += '</div>' + (view === 'idle' && rule('newHere') ? '<button class="newhere" id="newHere">New here? Register your interest</button>' : '');
+    h += '</div>' + (view === 'idle' && rule('newHere') ? '<button class="newhere" id="newHere">New here? Register your interest</button>' : '') +
+      ((view === 'idle' || view === 'typing' || view === 'people') && st && st.campOpen ? '<button class="newhere" id="campHere" style="bottom:' + (view === 'idle' && rule('newHere') ? 80 : 18) + 'px">Here for holiday camp? Can\u2019t find your name</button>' : '');
     col.innerHTML = h;
     const go = $('goKey'); if (go) { go.textContent = finished() ? 'Clear' : 'Search'; go.classList.toggle('dim', !finished() && typed.replace(/ /g, '').length < 2); }
     $('content').onclick = (e) => {
@@ -373,6 +376,7 @@
       const b = e.target.closest('[data-ci]'); if (b) { b.classList.add('busy'); checkIn(b.dataset.ci); return; }
       if (e.target.closest('#imDone')) reset(); };
     if ($('newHere')) $('newHere').onclick = newHere;
+    if ($('campHere')) $('campHere').onclick = () => { person = null; list = []; campForm({}); };
     if (view === 'people') photos(found.map((p) => p.id));
   }
   let clkWait = false, clkSel = null, clkTyped = '';
@@ -410,7 +414,7 @@
     try { const r = await call({ act: 'student', id, all: isStaff() });
       if (!person || person.id !== id || (shown && view !== 'sessions')) return; // they moved on (tapped a class, or went back) // 13 Dec 2026 (Tate): like the EFC kiosk, only the classes their programmes can do (staff mode: every class)
       if (!r.ok) { stop('We couldn’t find you', 'Please speak to a member of staff.'); return; }
-      person = { id: r.id, name: r.name, promo: r.promo || '' }; typed = r.name || typed;
+      person = { id: r.id, name: r.name, promo: r.promo || '', campJoin: r.campJoin || null }; typed = r.name || typed;
       // like the EFC kiosk: every class at this school today that can still be checked in to (staff mode also shows closed ones)
       list = (r.classes || []).filter((c) => (c.signed || c.open || isStaff()) && (c.kind !== 'hidden' || isStaff())).sort((a, b) => String(a.start).localeCompare(String(b.start)));
       view = 'sessions'; draw();
@@ -438,6 +442,7 @@
   }
   async function checkIn(sid) {
     const c = list.find((x) => String(x.id) === String(sid)); if (!c || c.signed) return;
+    if (c.kind === 'campjoin') { campForm({ member: person, c }); return; } // 21 Dec 2026: a member joining today's camp at the door
     if (c.grading && !isStaff()) { stop('Booking required', NOBOOK); return; }
     const body = { act: 'signin', id: person.id, sessions: [String(c.id)] }; if (isStaff()) body.pin = staff;
     const thanks = (extra) => { c.signed = true; msg = 'You’re checked in to ' + c.name + ' at ' + t12(c.start) + '.' + (extra || ''); typed = ''; view = 'thanks'; draw(); };
@@ -453,6 +458,7 @@
       }
       const S = r.stars; starsHtml = starLine(S);
       chime(S && (S.levelUp || (S.unlocked || []).length) ? 'big' : 'ok');
+      if (r.details && String(person.id).indexOf('e_') === 0) { c.signed = true; campForm({ booked: person, c, details: r.details }); return; } // 21 Dec 2026: not paid yet: pick-up, number, classes
       if (r.askStay && String(person.id).indexOf('e_') === 0) { c.signed = true; askStay(person, c); return; } // 21 Dec 2026: camp: "Staying for classes after camp?"
       thanks();
     } catch (e) {
@@ -473,6 +479,45 @@
       call({ act: 'evstay', id: p.id, stay: v }).catch(() => {}); };
     $('stYes').onclick = () => done(true); $('stNo').onclick = () => done(false);
     clearTimeout(askStay.t); askStay.t = setTimeout(() => { if (view === 'stay') { $('kb').hidden = false; msg = 'You\u2019re checked in to ' + c.name + '.'; typed = ''; view = 'thanks'; draw(); } }, 45000);
+  }
+
+  /* 21 Dec 2026 (Tate: "what happens if you can't link a person to a booking for camp ... people who haven't paid it asks for details as well
+     like who is picking up, best contact number, and for members it's pre-filled. And if they staying for classes"): one form for a member
+     joining today's camp, a booked child who hasn't paid, and a child whose name can't be found. The member's or booking's number only
+     shows masked. They're signed in and staff see them as not paid on Event check-in. */
+  function campForm(o) {
+    const mem = o.member || null, bk = o.booked || null, d = o.details || {}, mm = mem ? (mem.campJoin || {}).mobileMask || '' : bk ? d.mobileMask || '' : '';
+    let stay = null, useSaved = !!mm; view = 'campform'; $('kb').hidden = true;
+    const who = mem || bk, kid = who ? first(who.name) : '';
+    col.innerHTML = '<div class="content"><div class="form"><h2>' + (bk ? 'Nearly done, ' + esc(kid) + '!' : mem ? 'Holiday camp today for ' + esc(kid) : 'Here for holiday camp?') + '</h2>' +
+      '<p>' + (bk ? 'You\u2019re signed in. Your booking isn\u2019t paid yet, so check these, then see the front desk to pay.' : mem ? 'Fill this in and you\u2019re signed in. Then see the front desk to pay.' : 'Can\u2019t find your name? Fill this in and we\u2019ll sign you in. Then see the front desk.') + '</p>' +
+      (who ? '' : '<div class="two2"><label>Child\u2019s full name<input id="cfChild" maxlength="80" autocomplete="off"></label><label>Age<input id="cfAge" maxlength="2" inputmode="numeric" autocomplete="off"></label></div><label>Parent or guardian\u2019s name<input id="cfParent" maxlength="80" autocomplete="off"></label>') +
+      '<label>Best contact number</label>' + (mm ? '<div class="opts"><button class="opt" id="cfSaved" aria-pressed="true">Use ' + esc(mm) + '</button><button class="opt" id="cfNew" aria-pressed="false">A different number</button></div>' : '') +
+      '<input id="cfMob" maxlength="15" inputmode="tel" autocomplete="off" placeholder="04"' + (mm ? ' hidden' : '') + ' style="width:100%;background:var(--bg);border:1.5px solid var(--line2);border-radius:12px;padding:13px 14px;font-size:20px;margin-top:6px">' +
+      '<label>Who is picking up today?<input id="cfPick" maxlength="200" autocomplete="off" value="' + esc(bk ? d.pickup || '' : mem && mem.campJoin ? mem.campJoin.parent || '' : '') + '"></label>' +
+      '<label>Staying for classes after camp today?</label><div class="opts"><button class="opt" data-st="1" aria-pressed="false">Yes, staying for a class</button><button class="opt" data-st="0" aria-pressed="false">No, going home</button></div>' +
+      '<div class="err" id="cfErr"></div><button class="big-btn" id="cfGo">' + (bk ? 'Save' : 'Sign in to camp') + '</button>' + (bk ? '' : '<button class="done-btn" id="cfBack">Back</button>') + '</div></div>';
+    const err = (t) => { $('cfErr').textContent = t; };
+    if (mm) { $('cfSaved').onclick = () => { useSaved = true; $('cfSaved').setAttribute('aria-pressed', 'true'); $('cfNew').setAttribute('aria-pressed', 'false'); $('cfMob').hidden = true; };
+      $('cfNew').onclick = () => { useSaved = false; $('cfNew').setAttribute('aria-pressed', 'true'); $('cfSaved').setAttribute('aria-pressed', 'false'); $('cfMob').hidden = false; $('cfMob').focus(); }; }
+    col.querySelectorAll('[data-st]').forEach((b) => { b.onclick = () => { stay = b.dataset.st === '1'; col.querySelectorAll('[data-st]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); }; });
+    if ($('cfBack')) $('cfBack').onclick = () => { $('kb').hidden = false; if (mem) { view = 'sessions'; draw(); } else reset(); };
+    if (!who) $('cfChild').focus();
+    $('cfGo').onclick = async () => {
+      const mob = $('cfMob').value.replace(/[^\d+]/g, ''), pick = $('cfPick').value.trim(), body = { pickup: pick, stay };
+      if (!who) { body.child = $('cfChild').value.trim(); body.age = $('cfAge').value.trim(); body.parent = $('cfParent').value.trim();
+        if (body.child.length < 2) return err('Type the child\u2019s full name.'); if (body.parent.length < 2) return err('Type the parent or guardian\u2019s name.'); }
+      if (!useSaved && !/^(\+?61|0)4\d{8}$/.test(mob)) return err('Type the best mobile number, like 0412 345 678.');
+      if (pick.length < 2) return err('Type who is picking up today.');
+      if (stay === null) return err('Staying for classes after camp? Tap Yes or No.');
+      if (bk) Object.assign(body, { act: 'evdetails', id: bk.id, mobile: useSaved ? '' : mob }); else Object.assign(body, { act: 'campjoin', member: mem ? mem.id : '', useSaved: !!(mem && useSaved), mobile: useSaved ? '' : mob });
+      $('cfGo').disabled = true; err('');
+      try { const r = await call(body); if (!r.ok) { $('cfGo').disabled = false; return err(r.error || 'Please see a member of staff.'); }
+        $('kb').hidden = false; chime('ok'); starsHtml = ''; typed = '';
+        if (!who) { person = { id: '', name: body.child }; list = []; } else if (o.c) o.c.signed = true;
+        const pay = bk || !r.paid; msg = 'You\u2019re signed in to holiday camp.' + (stay ? ' See you in class after camp!' : '') + (pay ? ' Please see the front desk to pay.' : ''); view = 'thanks'; draw();
+      } catch (e) { $('cfGo').disabled = false; err(e instanceof TypeError ? 'No internet just now. Please see a member of staff.' : e.message); }
+    };
   }
 
   /* "New here?": a parent leaves the child's name and a mobile; kept in AMA OS for staff to follow up (nothing is sent) */
@@ -877,7 +922,7 @@
     if (view === 'staff' && quiet > 90000) { staff = null; drawStaff(); backToKiosk(); } // 12 Dec 2026 (Tate): leaving staff mode always needs the PIN again
     else if (finished() && quiet > rule('clearAfter') * 1000) reset(); // the next student finds a clean screen
     else if ((view === 'typing' || view === 'people' || view === 'sessions') && quiet > rule('idleAfter') * 1000) reset();
-    else if (view === 'newhere' && quiet > 120000) { $('kb').hidden = false; reset(); }
+    else if ((view === 'newhere' || view === 'campform') && quiet > 120000) { $('kb').hidden = false; reset(); }
     else if ((view === 'evout' && quiet > 120000) || (view === 'review' && quiet > 45000)) { $('kb').hidden = false; reset(); }
   }, 1000);
   setInterval(refresh, 120000);

@@ -80,7 +80,7 @@
     var s2 = p.state === 'here' ? 'In ' + p.in + (p.stay === true ? ' \u00b7 staying for class' : p.stay === false ? ' \u00b7 going home after' : '') : p.state === 'gone' ? 'Home ' + p.out + (p.picked ? ' with ' + p.picked : '') : (p.parent || '') + (p.mobile ? ' \u00b7 ' + ph(p.mobile) : '');
     var btn = p.state === 'here' ? '<button class="btn sm" data-out="' + esc(k) + '">Sign out</button>' : p.state === 'gone' ? '' : '<button class="btn sm" data-in="' + esc(k) + '">Sign in</button>';
     var h = '<div class="ev-p"><div class="ev-r" data-row="' + esc(k) + '"><div class="ev-av ' + p.state + '">' + (p.state === 'here' ? '\u2713' : esc(initials(p.name))) + '</div><div class="ev-who"><b>' + esc(p.name) + '</b>' + (p.age ? '<small>' + esc(p.age) + '</small>' : '') +
-      (m ? '<span class="tg bad">Medical</span>' : '') + (np ? '<span class="tg bad">Not paid</span>' : '') + (p.stay === true && p.state !== 'gone' ? '<span class="tg ok">Class after</span>' : '') + (/^no$/i.test(p.photoOk) ? '<span class="tg">No photos</span>' : '') + (p.door ? '<span class="tg warn">Added at door</span>' : '') +
+      (m ? '<span class="tg bad">Medical</span>' : '') + (np ? '<span class="tg bad">Not paid</span>' : '') + (p.stay === true && p.state !== 'gone' ? '<span class="tg ok">Class after</span>' : '') + (/^no$/i.test(p.photoOk) ? '<span class="tg">No photos</span>' : '') + (p.door ? '<span class="tg warn">Added today</span>' : '') +
       '<div class="s2">' + esc(s2) + '</div></div><div class="ev-act">' + btn + '</div></div>';
     if (open) h += detail(e, p, k);
     return h + '</div>';
@@ -148,7 +148,7 @@
     if (!S.el) return; var d = S.d, fq = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.q, pos = fq ? document.activeElement.selectionStart : 0;
     var today = new Date().toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Australia/Sydney' });
     var hasCamp = d && (d.events || []).some(function (e) { return e.kind === 'camp'; });
-    var h = '<div class="ev2"><div class="ev-top"><div><h2>Event check-in</h2><p>' + esc(today) + ' \u00b7 kids sign in on the check-in tablet by typing their name</p></div><div class="ev-tbtn">' +
+    var h = '<div class="ev2"><div class="ev-top"><div>' + (S.embed ? '<p>' + esc(today) + ' \u00b7 kids sign in on the check-in tablet by typing their name, or with \u201cHere for holiday camp?\u201d</p>' : '<h2>Event check-in</h2><p>' + esc(today) + ' \u00b7 kids sign in on the check-in tablet by typing their name</p>') + '</div><div class="ev-tbtn">' +
       (d && man() && !hasCamp ? '<button class="btn sm" data-add="1">Add a child to camp</button>' : '') + (d && d.canEdit ? '<button class="btn ghost sm" id="evSet" aria-pressed="' + !!S.set + '">Settings</button>' : '') + '<button class="btn ghost sm" id="evRef">Refresh</button></div></div>';
     if (S.msg) h += '<p class="msg err">' + esc(S.msg) + '</p>';
     if (S.set && d && d.rules) h += setCard(d.rules);
@@ -221,7 +221,7 @@
       tg('pno', 'Parents\u2019 Night Out kids can sign in on the tablet', 'Off: only staff sign them in.') +
       tg('selfIn', 'Kids sign themselves in', 'Off: the tablet tells them to see a staff member, and staff sign them in with the PIN or here.') +
       tg('alsoClasses', 'They can also sign in to their normal classes', 'A member booked into camp or PNO still sees their own classes when they type their name. Off: only the event shows that day.') +
-      tg('onlyEvent', 'Camp only: hide everyone else on the tablet', 'While camp (or a Parents\u2019 Night Out) is open for sign-in at a school, its tablet only finds the kids booked in it. Members, promo kids and their normal classes don\u2019t show.') +
+      tg('onlyEvent', 'Camp only: hide normal classes on the tablet', 'While camp (or a Parents\u2019 Night Out) is open for sign-in at a school, members who type their name only get the camp (to join it at the door), not their normal classes. Promo kids don\u2019t show.') +
       tg('askStay', 'Ask camp kids if they\u2019re staying for classes', 'After signing in to camp, the tablet asks \u201cAre you staying for classes after camp today?\u201d. The answer shows here.') +
       tg('anySchool', 'Sign in at any school\u2019s tablet', 'Off: only on the tablets at the school the event is at.') +
       '<div class="ev-h">Going home</div>' +
@@ -257,7 +257,7 @@
     return A({}).then(function (r) { if (r && r.ok) { S.d = r; if (S.msg === 'No internet just now.') S.msg = ''; } else S.msg = (r && r.error) || 'That didn\u2019t load.'; if (!S.mode && !S.add && !(document.activeElement && document.activeElement.dataset && document.activeElement.dataset.q)) draw(); },
       function () { S.msg = 'No internet just now.'; if (!S.mode && !S.add) draw(); });
   }
-  function tick() { clearTimeout(S.t); S.t = setTimeout(function () { if (window.AMA_VIEW !== 'evck' || !S.el || !document.body.contains(S.el)) return; if (document.visibilityState === 'visible' && !S.busy) load(); tick(); }, 30000); }
+  function tick() { clearTimeout(S.t); S.t = setTimeout(function () { if ((window.AMA_VIEW !== 'evck' && window.AMA_VIEW !== 'camp') || !S.el || !document.body.contains(S.el)) return; if (document.visibilityState === 'visible' && !S.busy) load(); tick(); }, 30000); }
 
-  window.AMA_EVCK = { open: function (el) { css(); S.el = el; S.open = ''; S.mode = ''; draw(); load(); tick(); } };
+  window.AMA_EVCK = { open: function (el, o) { css(); var same = S.el === el; S.el = el; S.embed = !!(o && o.embed); if (!same) { S.open = ''; S.mode = ''; } draw(); load(); tick(); } };
 })();

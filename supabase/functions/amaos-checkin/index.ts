@@ -14,7 +14,7 @@ import { subsUps } from "../_shared/efcatt.ts";
 import { dayAt, groupsOf, members, mins, minsNow, type Row, s, ymdNow } from "../_shared/checkday.ts";
 import { liveAdd } from "../_shared/liveatt.ts";
 import { tab } from "../_shared/wave1.ts";
-import { evAct, evDash, evIn, evOnlyNow, evOutSelf, evRules, evSearch, evStay, evStudent } from "../_shared/eventck.ts";
+import { campOpen, evAct, evDash, evDetails, evIn, evJoin, evOnlyNow, evOutSelf, evRules, evSearch, evStay, evStudent, mask } from "../_shared/eventck.ts";
 import { clock, clockButtons, clockRes, clockFor, clockList, managerRows, staffNameHit, staffOnNow } from "../_shared/clockin.ts";
 import { cached, promoToday } from "../_shared/ghl.ts";
 import { dropDblSub, notify, pushPublicKey, saveDblSub } from "../_shared/push.ts";
@@ -406,7 +406,8 @@ Deno.serve(async (req) => {
       }
       if (act === "state") {
         const day = await dayAt(dev.school, !!b.fresh), now = minsNow(), sc = await starsCfg();
-        return json({ ok: true, fk: st.fk, starsOn: sc.on, board: sc.on && sc.game.board ? await weekBoard(dev.school) : null, school: dev.school, name: dev.name, efcOn: st.efcOn, pin: !!st.pinHash, now, error: day.error,
+        const camp = await campOpen(dev.school).catch(() => ({ open: false })); // 21 Dec 2026: shows "Here for camp? Can't find your name"
+        return json({ ok: true, campOpen: camp.open, fk: st.fk, starsOn: sc.on, board: sc.on && sc.game.board ? await weekBoard(dev.school) : null, school: dev.school, name: dev.name, efcOn: st.efcOn, pin: !!st.pinHash, now, error: day.error,
           rules: { ...st.rules, classes: undefined }, classes: day.classes.filter((x) => mins(s(x.end || x.start)) + 5 > now).map((x) => { const w = winOf(x, st.rules), kind = kindOf(x.name, st.rules); return { id: x.id, name: x.name, start: x.start, end: x.end, kind, grading: kind !== "open", opens: w.opens, closes: w.closes, open: now >= w.opens && now <= w.closes, on: now >= mins(s(x.start)) && now < mins(s(x.end || x.start)) }; }) });
       }
       if (act === "search") { // names only show after 2 letters, and only up to 12, so no one can scroll the member list
@@ -423,9 +424,10 @@ Deno.serve(async (req) => {
         // 19 Dec 2026 (Tate): Event check-in setting "also sign in to classes": off hides a member's own classes while they're booked in an event today
         const evNames = (await evRules()).alsoClasses ? null : new Set(evHits.map((x) => nameKey(x.name)));
         if (evNames && evNames.size) hits = hits.filter((m) => !evNames.has(nameKey(m["Student"])));
-        // 21 Dec 2026 (Tate): Event check-in setting "Camp only": while camp (or a PNO) is open for sign-in here, only its kids show
+        // 21 Dec 2026 (Tate): Event check-in setting "Camp only": while camp (or a PNO) is open for sign-in here, promo kids don't show and
+        // members only get the camp (their normal classes are hidden when they tap their name)
         const only = await evOnlyNow(dev.school).catch(() => false);
-        if (only) return json({ ok: true, staffHit, eventOnly: true, results: evHits });
+        if (only) return json({ ok: true, staffHit, eventOnly: true, results: [...evHits, ...hits.map((m) => ({ id: m["Member ID"], name: m["Student"], prog: "Holiday camp", away: m.school !== dev.school ? m.school : "" }))] });
         return json({ ok: true, staffHit, results: [...evHits, ...promo, ...hits.map((m) => ({ id: m["Member ID"], name: m["Student"], prog: groupsOf(m).join(", "), away: m.school !== dev.school ? m.school : "", ...(SBM[s(m["Member ID"])] ? { belt: SBM[s(m["Member ID"])] } : {}) }))] });
       }
       if (act === "names") { // the names list kept on the tablet so students can still find themselves when the internet drops
@@ -463,8 +465,12 @@ Deno.serve(async (req) => {
         if (!s(b.pin) && !x.cls.open) return json({ ok: false, results: [{ id: x.cls.id, ok: false, error: x.why }], name: x.p.name });
         if (s(b.pin)) { const pp = await pinChk(s(b.pin)); if (!pp.ok) return json({ ok: false, pinError: pp.error }); }
         const r = await evIn(dev.school, s(b.id), s(b.pin) ? "Staff on the tablet" : "Tablet", dev.id);
-        return json({ ok: r.ok, results: [{ id: x.cls.id, ok: r.ok, error: r.error, signin: 0 }], efcOn: false, stars: null, siblings: [], name: x.p.name, askStay: !!(r as { askStay?: boolean }).askStay });
+        return json({ ok: r.ok, results: [{ id: x.cls.id, ok: r.ok, error: r.error, signin: 0 }], efcOn: false, stars: null, siblings: [], name: x.p.name, askStay: !!(r as { askStay?: boolean }).askStay, details: (r as { details?: unknown }).details ?? null });
       }
+      if (act === "campjoin") { const m = s(b.member) ? (await members()).find((x) => s(x["Member ID"]) === s(b.member)) ?? null : null; // 21 Dec 2026: camp at the door, from the tablet
+        if (s(b.member) && !m) return json({ ok: false, error: "We couldn't find you. Please see a member of staff." });
+        return json(await evJoin(dev.school, b, dev.id, m)); }
+      if (act === "evdetails" && s(b.id).startsWith("e_")) return json(await evDetails(dev.school, s(b.id), b));
       if (act === "evstay" && s(b.id).startsWith("e_")) return json(await evStay(dev.school, s(b.id), b.stay === true ? true : b.stay === false ? false : null)); // 21 Dec 2026: "Staying for classes after camp?"
       if (act === "evout" && s(b.id).startsWith("e_")) return json(await evOutSelf(dev.school, s(b.id), b, dev.id)); // 19 Dec 2026: a parent signs their child out
       if (act === "evdash" || act === "evdo") { // staff only (PIN): today's events at this school, and signing kids out
@@ -495,8 +501,12 @@ Deno.serve(async (req) => {
         const ph = await sql`select mime, encode(img, 'base64') as b64 from ama_os.profile_photos where member_key = ${"efc:" + s(m["Member ID"])}`.catch(() => []);
         const [r, stars] = await Promise.all([classesFor(dev, m, !!b.all, st.rules), starsFor(m)]);
         const fk = famKey(m["Mobile"]), sibs = fk ? [...new Map((await members()).filter((x) => famKey(x["Mobile"]) === fk && s(x["Member ID"]) !== s(m["Member ID"])).map((x) => [s(x["Member ID"]), { id: s(x["Member ID"]), name: s(x["Student"]) }])).values()].slice(0, 6) : [];
+        // 21 Dec 2026 (Tate): camp is open here: every member gets a Holiday camp option (the tablet asks who is picking up, the best number, classes after)
+        const co = await campOpen(dev.school).catch(() => ({ open: false, only: false, camp: null })), inCamp = co.camp?.people.some((p) => nameKey(p.name) === nameKey(m["Student"]));
+        const cj = co.open && !inCamp ? { id: "campjoin", name: "Holiday camp", start: co.camp!.start, end: co.camp!.end, kind: "campjoin", grading: false, open: true, signed: false } : null;
+        const rr = co.only ? { ...r, classes: cj ? [cj] : [] } : cj ? { ...r, classes: [cj, ...((r as { classes?: unknown[] }).classes ?? [])] } : r;
         return json({ stars, siblings: sibs, ok: true, id: m["Member ID"], name: m["Student"], prog: groupsOf(m).join(", "), age: m["Age"], away: m.school !== dev.school ? m.school : "",
-          photo: ph.length ? "data:" + ph[0].mime + ";base64," + s(ph[0].b64).replace(/\s/g, "") : "", ...r });
+          photo: ph.length ? "data:" + ph[0].mime + ";base64," + s(ph[0].b64).replace(/\s/g, "") : "", ...rr, ...(cj ? { campJoin: { parent: s(m["Parent"]).trim(), mobileMask: mask(String(m["Mobile"] ?? "").replace(/\D/g, "").replace(/^61/, "0").replace(/^4/, "04")) } } : {}) });
       }
       if (act === "signin") {
         if (!m) return json({ ok: false, error: "We couldn't find you. Please see a member of staff." });
