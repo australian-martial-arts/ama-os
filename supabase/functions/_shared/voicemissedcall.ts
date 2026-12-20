@@ -37,7 +37,7 @@ export async function staffOn(look: () => Promise<{ people: unknown[]; errors?: 
 }
 export async function connectOffer(mobile: string, on: boolean): Promise<"offer" | "tried" | "nobody"> {
   if (!on) return "nobody";
-  const r = await sql`update ama_os.callbacks set connect_at = now() where ${same(mobile)} and (connect_at is null or connect_at < now() - interval '15 minutes') returning id`;
+  const r = await sql`update ama_os.callbacks set connect_at = now(), live_until = now() + interval '90 seconds' where ${same(mobile)} and (connect_at is null or connect_at < now() - interval '15 minutes') returning id`;
   return r.length ? "offer" : "tried";
 }
 /** Home: the missed calls to return now, and anything urgent from the receptionist, with everything the AI was told. */
