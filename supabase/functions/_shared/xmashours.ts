@@ -61,14 +61,19 @@ export async function xmasSms(me: { name: string; email: string }, b: Row) {
     await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, '', 'staff', 'christmas hours text: test', ${sql.json({ to: to.slice(0, 4) + "..." + to.slice(-3), res, text } as never)})`;
     return { ok: res === "sent", result: res, text, to: to.slice(0, 4) + " ... " + to.slice(-3) };
   }
+  if (op === "sent") { // 21 Dec 2026 (Tate: "keep track of people who already got it"): who was texted for this day
+    const r = await sql`select data, at from ama_os.cache where key like ${"xmassms_" + ymd + "_%"} order by at`;
+    return { ok: true, ymd, list: r.map((x) => { const d = x.data as Row; return { first: s(d.first), school: s(d.school), kids: (d.kids as string[]) ?? [], mobile: mob(d.mobile).replace(/^(\d{4})\d+(\d{3})$/, "$1 ... $2"), by: s(d.by), result: s(d.result) || "sent", at: x.at }; }) };
+  }
   const a = await xmasAudience(ymd);
   if (op === "preview") return { ok: true, ymd, closed: a.closed, count: a.families.length, perSchool: a.perSchool, errors: a.errors, on: XMAS_SMS_ON,
     sample: xmasText(a.families[0]?.first ?? "Sarah", a.families[0]?.school ?? a.closed[0], ymd, today), schools: a.families.reduce((o, f) => (o[f.school] = (o[f.school] ?? 0) + 1, o), {} as Record<string, number>) };
   if (op === "send") {
     if (!XMAS_SMS_ON) return { ok: false, error: "Sending to families is off until Mark has OK'd the exact text and link." };
     let sent = 0, skipped = 0, failed = 0;
-    for (const f of a.families) { const k = "xmassms_" + ymd + "_" + f.mobile, done = await sql`insert into ama_os.cache (key, data, at) values (${k}, ${sql.json({ by: me.name } as never)}, now()) on conflict (key) do nothing returning key`;
-      if (!done.length) { skipped++; continue; } const r = await sendSms(f.mobile, xmasText(f.first, f.school, ymd, today)); if (r === "sent") sent++; else failed++; }
+    for (const f of a.families) { const k = "xmassms_" + ymd + "_" + f.mobile, done = await sql`insert into ama_os.cache (key, data, at) values (${k}, ${sql.json({ by: me.name, first: f.first, school: f.school, kids: f.kids, mobile: f.mobile } as never)}, now()) on conflict (key) do nothing returning key`;
+      if (!done.length) { skipped++; continue; } const r = await sendSms(f.mobile, xmasText(f.first, f.school, ymd, today)); if (r === "sent") sent++; else failed++;
+      await sql`update ama_os.cache set data = data || ${sql.json({ result: r } as never)} where key = ${k}`; }
     await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, '', 'staff', 'christmas hours text: sent', ${sql.json({ ymd, sent, skipped, failed, closed: a.closed } as never)})`;
     return { ok: true, sent, skipped, failed };
   }

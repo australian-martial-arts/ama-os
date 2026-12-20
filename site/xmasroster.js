@@ -270,8 +270,10 @@
   function xsDraw(box, r, msg) {
     var td = new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Sydney' }).format(new Date()); XS.date = XS.date || td;
     var h = '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><label class="xr-note">Day <input type="date" data-xsd value="' + esc(XS.date) + '" min="2026-12-21" max="2027-01-10"></label>' +
-      '<button class="xr-btn" data-xsp>Check who gets it</button><button class="xr-btn" data-xst>Send me a test</button></div>';
+      '<button class="xr-btn" data-xsp>Check who gets it</button><button class="xr-btn" data-xsl>Who already has it</button><button class="xr-btn" data-xst>Send me a test</button></div>';
     if (msg) h += '<p class="xr-note" style="margin:8px 0 0">' + esc(msg) + '</p>';
+    /* 21 Dec 2026 (Tate: "keep track of people who already got it") */
+    if (r && r.ok && r.list) h += '<p class="xr-note" style="margin:10px 0 4px"><b>' + r.list.length + ' famil' + (r.list.length === 1 ? 'y' : 'ies') + ' texted for ' + esc(r.ymd) + '</b>' + (r.list.length ? '' : '. Nobody yet.') + '</p>' + (r.list.length ? '<div class="xr-list">' + r.list.map(function (x) { return '<div style="display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-top:1px solid var(--line)"><span><b>' + esc(x.first || 'Family') + '</b> <span class="xr-note">' + esc((x.kids || []).join(', ')) + ' \u00b7 ' + esc(x.school) + ' \u00b7 ' + esc(x.mobile) + '</span></span><span class="xr-note"' + (x.result === 'sent' ? '' : ' style="color:var(--err)"') + '>' + (x.result === 'sent' ? 'Sent ' : esc(x.result) + ' ') + esc(new Date(x.at).toLocaleTimeString('en-AU', { timeZone: 'Australia/Sydney', hour: 'numeric', minute: '2-digit' })) + (x.by ? ' by ' + esc(String(x.by).split(' ')[0]) : '') + '</span></div>'; }).join('') + '</div>' : '');
     if (r && r.ok && r.sample) h += '<p class="xr-note" style="margin:10px 0 4px"><b>Closed that day:</b> ' + esc((r.closed || []).join(', ') || 'none') + (r.count != null ? ' \u00b7 <b>' + r.count + ' families</b> usually train then' + (r.schools ? ' (' + Object.keys(r.schools).map(function (k) { return k + ' ' + r.schools[k]; }).join(', ') + ')' : '') : '') + '</p>' +
       ((r.errors || []).length ? '<p class="xr-note" style="color:var(--err)">' + esc(r.errors.join('; ')) + '</p>' : '') +
       '<div style="background:var(--panel-2,#f0f2f1);border-radius:10px;padding:10px 12px;font-size:14px;max-width:520px;white-space:pre-wrap">' + esc(r.sample) + '</div>' +
@@ -284,6 +286,7 @@
         else if (op === 'send') xsDraw(box, r, x && x.ok ? 'Sent ' + x.sent + (x.skipped ? ', ' + x.skipped + ' already had it' : '') + (x.failed ? ', ' + x.failed + ' failed' : '') + '.' : (x && x.error) || 'Not sent.');
         else xsDraw(box, x, x && x.ok ? (x.note || '') : (x && x.error) || 'That didn\u2019t load.'); }, function () { xsDraw(box, r, 'No internet just now.'); }); };
     box.querySelector('[data-xsp]').onclick = function () { run('preview', 'Checking EFC for who usually trains that day\u2026'); };
+    box.querySelector('[data-xsl]').onclick = function () { run('sent', 'Loading who has it\u2026'); };
     box.querySelector('[data-xst]').onclick = function () { run('test', 'Sending you a test\u2026'); };
     var sb = box.querySelector('[data-xss]'); if (sb) sb.onclick = function () { if (confirm('Text ' + r.count + ' families now?')) run('send', 'Sending\u2026'); };
   }
