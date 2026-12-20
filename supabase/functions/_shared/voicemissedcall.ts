@@ -52,6 +52,18 @@ export async function connectOffer(mobile: string, on: boolean, busy = 0): Promi
   const r = await sql`update ama_os.callbacks set connect_at = now(), live_until = now() + interval '90 seconds' where ${same(mobile)} and (connect_at is null or connect_at < now() - interval '3 minutes') returning id`;
   return r.length ? "offer" : "tried";
 }
+/** 20 Dec 2026 (Tate): for GHL's "Phone call" workflow. Is this caller someone Kate is putting through right now? Then an unanswered call gets the
+ *  "unable to answer" message instead of going back to her. */
+export async function fromKate(phone: string): Promise<boolean> {
+  if (d9(phone).length < 9) return false;
+  return (await sql`select 1 from ama_os.callbacks where ${same(phone)} and connect_at > now() - interval '3 minutes' limit 1`).length > 0;
+}
+/** ...and staff picked up a call from this number, so their open card comes off: they have just spoken to us. */
+export async function putThrough(phone: string): Promise<number> {
+  if (d9(phone).length < 9) return 0;
+  return (await sql`update ama_os.callbacks set status = 'done', done_at = now(), done_how = case when connect_at > now() - interval '70 minutes' then 'put through to staff by the AI' else 'they called again and were answered' end, live_until = null
+    where ${same(phone)} returning id`).length;
+}
 /** Home: the missed calls to return now, and anything urgent from the receptionist, with everything the AI was told. */
 export async function callNow(list: Row[], who: string, done?: unknown) {
   if (done != null) { const id = Number(done); if (!Number.isInteger(id)) return { ok: false, error: "Which call?" };
