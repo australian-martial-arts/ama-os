@@ -27,7 +27,7 @@ export async function missedSave(x: { name: string; mobile: string; school: stri
 }
 /** 20 Dec 2026 (Tate: "see if it needs a human and then see if a staff member is available", "depends on if a staff member is on"): after the call is
  *  saved as urgent, may she offer to ring the desk phones (GHL "Connect to staff": the main mobile number, which rings phone voip)? Only while an admin is
- *  clocked in where the phones are (the same check as the GHL webhook, adminOn), and not twice in 15 minutes. Can't tell within 6 seconds: no offer. */
+ *  clocked in where the phones are (the same check as the GHL webhook, adminOn), and not while both phones are on other calls (Tate: "instead of it waiting, see if the phones are active"). Can't tell within 6 seconds: no offer. */
 export const PHONES_AT = "Marrickville";
 export async function staffOn(look: () => Promise<{ people: unknown[]; errors?: string[] }>, ms = 6000): Promise<boolean> {
   let t: ReturnType<typeof setTimeout> | undefined; const late = new Promise<null>((ok) => { t = setTimeout(() => ok(null), ms); });
@@ -35,9 +35,21 @@ export async function staffOn(look: () => Promise<{ people: unknown[]; errors?: 
   if (!r) console.log("who is on: no answer"); else if (r.errors?.length) console.log("who is on: " + r.errors.join("; "));
   return !!r?.people.length;
 }
-export async function connectOffer(mobile: string, on: boolean): Promise<"offer" | "tried" | "nobody"> {
-  if (!on) return "nobody";
-  const r = await sql`update ama_os.callbacks set connect_at = now(), live_until = now() + interval '90 seconds' where ${same(mobile)} and (connect_at is null or connect_at < now() - interval '15 minutes') returning id`;
+/** How many desk phones are on a call now: live calls in GHL's log, leaving out this caller and anyone talking to the AI. Can't tell: 0, so she still offers. */
+export const DESK_PHONES = 2; // phone voip and phone voip 2
+export async function phonesBusy(mobile: string, probe: () => Promise<unknown>, ms = 4000): Promise<number> {
+  try {
+    let t: ReturnType<typeof setTimeout> | undefined; await Promise.race([probe().catch((e) => console.log("phones: " + e)), new Promise((ok) => { t = setTimeout(ok, ms); })]); clearTimeout(t);
+    const r = await sql`select count(distinct c.conv_id)::int as n from ama_os.calls c join ama_os.sms_threads t on t.id = c.conv_id where c.status ~ 'ringing|in-progress|initiated|queued' and coalesce(c.duration, 0) = 0
+      and c.at > now() - interval '1 hour' and c.updated_at > now() - interval '3 minutes' and right(regexp_replace(t.phone, '\\D', '', 'g'), 9) <> ${d9(mobile)}
+      and not exists (select 1 from ama_os.voice_calls v where v.at > c.at and length(coalesce(v.input->>'mobile', '')) > 7 and right(regexp_replace(v.input->>'mobile', '\\D', '', 'g'), 9) = right(regexp_replace(t.phone, '\\D', '', 'g'), 9))`;
+    return Number(r[0]?.n) || 0;
+  } catch (e) { console.log("phones: " + e); return 0; }
+}
+/** tried: she rang them in the last 3 minutes. An unanswered transfer comes back to her through the "Phone call" workflow, so without this it goes round. */
+export async function connectOffer(mobile: string, on: boolean, busy = 0): Promise<"offer" | "tried" | "nobody" | "busy"> {
+  if (!on) return "nobody"; if (busy >= DESK_PHONES) return "busy";
+  const r = await sql`update ama_os.callbacks set connect_at = now(), live_until = now() + interval '90 seconds' where ${same(mobile)} and (connect_at is null or connect_at < now() - interval '3 minutes') returning id`;
   return r.length ? "offer" : "tried";
 }
 /** Home: the missed calls to return now, and anything urgent from the receptionist, with everything the AI was told. */

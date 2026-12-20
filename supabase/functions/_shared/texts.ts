@@ -177,6 +177,14 @@ export async function textsQuick() {
   return { ok: true, ...out, ms: Date.now() - T0 };
 }
 
+/** Ask GHL for calls happening now (at most every 3 seconds for everyone together). Used by the call card and the phone AI. */
+export async function callProbe() {
+  try { const won = await sql`insert into ama_os.cache (key, data, at) values ('call_probe', '{}', now()) on conflict (key) do update set at = now() where ama_os.cache.at < now() - interval '3 seconds' returning key`;
+        if (won.length) { const list = await ghl("/conversations/search", { locationId: LOC, limit: 20, sort: "desc", sortBy: "last_message_date" }) as { conversations?: Row[] };
+          const cv = (list.conversations ?? []).filter((c) => /CALL/i.test(s(c.lastMessageType)) && Date.now() - (Number(c.lastMessageDate) || 0) < 5 * 60000).slice(0, 4);
+          if (cv.length) { await saveConvs(cv); const U = await users(); await Promise.all(cv.map((c) => readConv(s(c.id), false, U).catch(() => 0))); } } } catch (e) { console.log("call probe " + String(e).slice(0, 120)); }
+}
+
 // ---------- the screen ----------
 // 15 Dec 2026 (Mark): texts with AMA staff (their shift and clock-in alerts) are kept apart from families
 const STAFF = sql`(right(regexp_replace(phone, '\\D', '', 'g'), 9) in (select right(regexp_replace(coalesce(phone, ''), '\\D', '', 'g'), 9) from ama_os.staff where length(regexp_replace(coalesce(phone, ''), '\\D', '', 'g')) >= 9) or name ilike '%(staff)%')`;
@@ -229,10 +237,7 @@ export async function textsApi(me: { name: string; first: string }, b: Row) {
   if (op === "calls" || op === "callnow") { // 16 Dec 2026 (Tate): who is calling, the calls list; Mark and Tate first
     if (op === "callnow") { // 16 Dec 2026 (Tate: "make it faster"): at most every 3 seconds (5 until 17 Dec) (for everyone together), ask GHL for its newest
       // conversations and read any with a call in the last 5 minutes, so a ringing call shows in seconds, not at the next 20-second sync
-      try { const won = await sql`insert into ama_os.cache (key, data, at) values ('call_probe', '{}', now()) on conflict (key) do update set at = now() where ama_os.cache.at < now() - interval '3 seconds' returning key`;
-        if (won.length) { const list = await ghl("/conversations/search", { locationId: LOC, limit: 20, sort: "desc", sortBy: "last_message_date" }) as { conversations?: Row[] };
-          const cv = (list.conversations ?? []).filter((c) => /CALL/i.test(s(c.lastMessageType)) && Date.now() - (Number(c.lastMessageDate) || 0) < 5 * 60000).slice(0, 4);
-          if (cv.length) { await saveConvs(cv); const U = await users(); await Promise.all(cv.map((c) => readConv(s(c.id), false, U).catch(() => 0))); } } } catch (e) { console.log("call probe " + String(e).slice(0, 120)); }
+      await callProbe();
     }
     const q = s(b.q).trim(), digits = q.replace(/\D/g, ""), like = "%" + q.toLowerCase() + "%";
     const W = op === "callnow" ? sql`(c.at > now() - interval '3 minutes' or (c.status ~ 'ringing|in-progress|initiated|queued' and coalesce(c.duration, 0) = 0 and c.at > now() - interval '2 hours'))` /* 18 Dec 2026 (Tate): a call still going stays on the card however long it runs */ // 17 Dec 2026 (Tate): outbound calls too
