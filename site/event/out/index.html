@@ -66,9 +66,10 @@
       if (who.length < 2) { e.textContent = 'Type the name of the person picking up.'; e.classList.add('on'); return; }
       var noSig = K.kind === 'camp'; // 21 Dec 2026 (Tate): no signature for holiday camp
       if (!noSig && ink < 40) { e.textContent = 'Please sign in the box.'; e.classList.add('on'); return; }
-      var o = document.createElement('canvas'); o.width = c.width; o.height = c.height; var ox = o.getContext('2d'); ox.fillStyle = '#fff'; ox.fillRect(0, 0, o.width, o.height); ox.drawImage(c, 0, 0);
+      var sigData = '';
+      if (!noSig) { var o = document.createElement('canvas'); o.width = c.width; o.height = c.height; var ox = o.getContext('2d'); ox.fillStyle = '#fff'; ox.fillRect(0, 0, o.width, o.height); ox.drawImage(c, 0, 0); sigData = o.toDataURL('image/png'); }
       b.disabled = true; b.textContent = 'Signing out\u2026';
-      P.call(Object.assign({ act: 'evout', picked: who, sig: noSig ? '' : o.toDataURL('image/png') }, F)).then(function (r) { b.disabled = false; b.textContent = 'Sign ' + K.name + ' out';
+      P.call(Object.assign({ act: 'evout', picked: who, sig: sigData }, F)).then(function (r) { b.disabled = false; b.textContent = 'Sign ' + K.name + ' out';
         if (!r || !r.ok) { e.textContent = (r && r.error) || 'Please see a member of staff.'; e.classList.add('on'); return; }
         try { localStorage.setItem('ama_evout', JSON.stringify({ mobile: F.mobile, picked: who })); } catch (x2) {}
         done(r); });
