@@ -175,6 +175,8 @@ export async function repliedElsewhere(deadline = Date.now() + 40000, ids?: stri
 /** The timer (every 5 minutes): sync, archive our own automatic emails after a day, write suggested replies ahead, alerts (off until Mark OKs). */
 export async function emailScan() {
   const r = await emailSync(100) as Row; if (r.skipped) return r;
+  // 21 Dec 2026: the names in Google's "left a review" emails, once an hour (_shared/reviews.ts)
+  await import("./reviews.ts").then((m) => m.reviewScan()).catch((e) => console.log("reviews " + String(e).slice(0, 120)));
   // Our own automatic emails (trial reminders, recommendation notices) are copies of what was already sent: archived after a day. Nothing is deleted.
   const old = await sql`select id from ama_os.email_threads where in_inbox and tag = 'system' and last_at < now() - interval '1 day' limit 40`;
   for (const x of old) { await g("/threads/" + s(x.id) + "/modify", { method: "POST", body: JSON.stringify({ removeLabelIds: ["INBOX"] }) }).catch(() => {}); await sql`update ama_os.email_threads set in_inbox = false where id = ${s(x.id)}`; }

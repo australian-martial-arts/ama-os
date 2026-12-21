@@ -18,7 +18,9 @@ export const EVR_DEF = { opensBefore: 90, closesAfter: 60, campStart: "09:00", c
   // that school's tablet only finds the kids booked in it (members, promo kids and their classes don't show)
   onlyEvent: false,
   // 21 Dec 2026 (Tate): after a camp child signs in on the tablet, ask "Staying for classes after camp?"
-  askStay: true };
+  askStay: true,
+  // 21 Dec 2026 (Tate: "if they have [left a review] then do like same screen, but like refer a friend"): off until Mark OKs the wording
+  refer: false };
 export type EvRules = typeof EVR_DEF;
 let RC: { at: number; r: EvRules } | null = null;
 const hhmm = (v: unknown, d: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(s(v)) ? s(v) : d;
@@ -29,7 +31,7 @@ export function evClean(x: Record<string, unknown>): EvRules {
   return { opensBefore: mins(x.opensBefore, D.opensBefore), closesAfter: mins(x.closesAfter, D.closesAfter), campStart: hhmm(x.campStart, D.campStart), campEnd: hhmm(x.campEnd, D.campEnd),
     pnoStart: hhmm(x.pnoStart, D.pnoStart), pnoEnd: hhmm(x.pnoEnd, D.pnoEnd), camp: b("camp"), pno: b("pno"), selfIn: b("selfIn"), alsoClasses: b("alsoClasses"),
     anySchool: b("anySchool"), needPickup: b("needPickup"), pickupCheck: b("pickupCheck"), selfOut: b("selfOut"), review: b("review"),
-    reviewMarrickville: url(x.reviewMarrickville), reviewSydenham: url(x.reviewSydenham), onlyEvent: b("onlyEvent"), askStay: b("askStay") };
+    reviewMarrickville: url(x.reviewMarrickville), reviewSydenham: url(x.reviewSydenham), onlyEvent: b("onlyEvent"), askStay: b("askStay"), refer: b("refer") };
 }
 export async function evRules(fresh = false): Promise<EvRules> {
   if (!fresh && RC && Date.now() - RC.at < 60000) return RC.r;
@@ -206,6 +208,9 @@ export async function evStay(school: string, id: string, stay: boolean | null) {
 
 /** A parent signs their child out on the tablet: who is collecting them, and a signature. With "check the name against the pick-up list"
  * on, someone not on the booking (the parent or a listed pick-up person) is sent to a staff member. Answers the school's review link. */
+/** 21 Dec 2026: the "Refer a friend" card after sign-out, for families who have already reviewed AMA (wording for Mark's OK). */
+export const REFER_LINK = "https://train.australianmartialarts.com.au/book";
+export const REFER_TEXT = "I thought your kids might like Australian Martial Arts. You can book a trial class here: " + REFER_LINK;
 export async function evOutSelf(school: string, id: string, b: Row, device = "") {
   const RR = await evRules(); if (!RR.selfOut) return { ok: false, error: "Please see a member of staff to sign out." };
   const { e, p } = await find(school, id); if (!e || !p) return { ok: false, error: "We couldn't find the booking for today. Please see a member of staff." };
@@ -218,8 +223,14 @@ export async function evOutSelf(school: string, id: string, b: Row, device = "")
   const r = await sql`update ama_os.event_attend set out_at = now(), out_by = 'Parent on the tablet', picked_by = ${who}, out_sig = ${sig}, out_device = ${device}
     where ev_key = ${e.key} and person_key = ${p.key} and in_at is not null and out_at is null returning id`;
   if (!r.length) return { ok: false, error: p.name.split(" ")[0] + " isn't signed in. Please see a member of staff." };
-  const review = RR.review ? s((RR as Record<string, unknown>)["review" + e.school]) : "";
-  return { ok: true, name: p.name, title: e.title, school: e.school, review };
+  let review = RR.review ? s((RR as Record<string, unknown>)["review" + e.school]) : "";
+  // 21 Dec 2026 (Tate): a parent whose name matches a Google reviewer (from Google's review emails, _shared/reviews.ts) isn't asked again;
+  // they see "Refer a friend" instead when that is switched on
+  const { reviewedAs } = await import("./reviews.ts");
+  const reviewed = review ? (await reviewedAs(p.parent).catch(() => "")) || (await reviewedAs(who).catch(() => "")) : "";
+  if (reviewed) review = "";
+  const refer = reviewed && RR.refer ? { link: REFER_LINK, text: REFER_TEXT } : null;
+  return { ok: true, name: p.name, title: e.title, school: e.school, review, refer };
 }
 
 /** 19 Dec 2026 (Tate: "they can sign out on their phone"): the parent's own phone (site/event/out/, from the QR code at the door). They find

@@ -80,8 +80,11 @@
     app.innerHTML = '<div class="ok">' + TICK + kid + ' is signed out. See you next time!</div>' +
       (r.review ? '<div class="rv">' + G + '<h1>Leave us a Google review</h1><p>Every rating helps us do even better.</p><div class="st">\u2605\u2605\u2605\u2605\u2605</div>' +
         '<div class="two"><button class="no" id="nt">No thanks</button><a class="yes" href="' + esc(r.review) + '" target="_blank" rel="noopener">Review us on Google</a></div></div>'
+        : r.refer ? '<div class="rv"><h1>Know a family who\u2019d love AMA?</h1><p>Send them our trial booking link. If they join too, you\u2019ll both get $50 off sign up.</p>' +
+          '<div class="two"><button class="no" id="nt">No thanks</button><a class="yes" id="sh" href="sms:?&body=' + encodeURIComponent(r.refer.text) + '">Share with a friend</a></div></div>'
         : '<div class="card" style="text-align:center"><p class="sub" style="margin:0">Signing out another child? <a href="" id="ag">Sign out someone else</a></p></div>');
     var nt = document.getElementById('nt'); if (nt) nt.onclick = function () { app.innerHTML = '<div class="ok">' + TICK + kid + ' is signed out. Thanks!</div><button class="go" id="ag2">Sign out another child</button>'; document.getElementById('ag2').onclick = function () { F.child = ''; find(); }; };
+    var sh = document.getElementById('sh'); if (sh && navigator.share) sh.onclick = function (e) { e.preventDefault(); navigator.share({ text: r.refer.text }).catch(function () {}); }; // 21 Dec 2026: refer a friend
     var ag = document.getElementById('ag'); if (ag) ag.onclick = function (e) { e.preventDefault(); F.child = ''; find(); };
   }
   find();

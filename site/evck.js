@@ -230,6 +230,7 @@
       tg('pickupCheck', 'Check the name against the pick-up list', 'Someone not on the booking\u2019s pick-up list needs a second tap, after calling the parent.') +
       tg('selfOut', 'Parents sign their child out on the tablet', 'They type who is picking up and sign. With the pick-up list check on, anyone not on the booking is sent to a staff member.') +
       tg('review', 'Ask for a Google review after signing out', 'Shows a Google review card with a QR code to scan with their phone. Needs the school\u2019s review link below.') +
+      tg('refer', 'Refer a friend for families who have reviewed', 'On the phone sign-out page: a parent whose name matches a Google reviewer sees \u201cRefer a friend\u201d instead of the review ask. Names come from Google\u2019s review emails to info@.') +
       '<div class="ev-grid">' + ['Marrickville', 'Sydenham'].map(function (x) { return '<label class="ev-f"><span>Google review link, ' + x + '</span><input type="url" placeholder="https://g.page/r/\u2026/review" data-r="review' + x + '" value="' + esc(r['review' + x] || '') + '"></label>'; }).join('') + '</div>' +
       '<div style="display:flex;gap:8px;align-items:center;margin-top:14px"><button class="btn" id="evSave">Save</button><button class="btn ghost" id="evSetX">Close</button><span class="ev-sub" style="margin:0" id="evSetM">' + esc(S.setMsg || '') + '</span></div></div>';
   }
