@@ -56,8 +56,7 @@ export async function liveAtt(me: { first: string; name?: string; hubRole?: stri
     const live = await tab("EFC live", "Member ID"), active: Record<string, { g: string; a: number }> = {}; live.forEach((r) => { active[s(r["Member ID"])] = { g: s(r["Groups"]), a: Number(r["Age"]) }; });
     const stu: Record<string, { g: string; a: number }> = {}; for (const h of await sql`select data from ama_os.cache where key like 'efc_school_%'`) (h.data as { rows: Row[] }).rows.forEach((r) => { stu[s(r["Member ID"])] = { g: s(r["Groups"]), a: Number(r["Age"]) }; });
     const now = new Date(), hhmm = new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(now), at = new Intl.DateTimeFormat("en-AU", { timeZone: TZ, hour: "numeric", minute: "2-digit", hour12: true }).format(now).replace(/\s/g, " ").replace(/am|pm/i, (x) => x.toUpperCase());
-    return { ok: true, date: ymd, today, schools, mine, now: hhmm, at, data: await Promise.all(want.map(async (x) => { // 21 Dec 2026 (Tate): + absences Kate noted on the phone (absences.ts)
-      const d = await schoolDay(x, ymd, !!b.fresh, Object.keys(active).length >= 50 ? active : null, stu); return (await import("./absences.ts")).markAway(structuredClone(d) as never, ymd); })) };
+    return { ok: true, date: ymd, today, schools, mine, now: hhmm, at, data: await Promise.all(want.map((x) => schoolDay(x, ymd, !!b.fresh, Object.keys(active).length >= 50 ? active : null, stu))) };
   }
   if (act === "add") return await liveAdd(me, b, ymd, tab);
   if (act === "search") {
