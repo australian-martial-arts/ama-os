@@ -50,6 +50,9 @@ export async function phonesBusy(mobile: string, probe: () => Promise<unknown>, 
 export async function connectOffer(mobile: string, on: boolean, busy = 0): Promise<"offer" | "tried" | "nobody" | "busy"> {
   if (!on) return "nobody"; if (busy >= DESK_PHONES) return "busy";
   const r = await sql`update ama_os.callbacks set connect_at = now(), live_until = now() + interval '90 seconds' where ${same(mobile)} and (connect_at is null or connect_at < now() - interval '3 minutes') returning id`;
+  if (r.length) { // 21 Dec 2026 (Tate): Kate's summary onto the caller's GHL contact, for the Phone call workflow's whisper (ghlbrief.ts). Not waited for.
+    const p = staffBrief(mobile).then((b) => import("./ghlbrief.ts").then((G) => G.briefSet(mobile, b))).catch((e) => console.log("call brief: " + String(e).slice(0, 160)));
+    (globalThis as { EdgeRuntime?: { waitUntil(p: Promise<unknown>): void } }).EdgeRuntime?.waitUntil(p); }
   return r.length ? "offer" : "tried";
 }
 /** 20 Dec 2026 (Tate: "the summary we get if it gets transferred, could you change what it includes?"): what staff hear in the handset before they are
@@ -60,7 +63,7 @@ export function briefText(r: Row): string {
   const part = s(r.details).split(" | ").sort((a, b) => b.length - a.length)[0] ?? ""; // the fullest note she took
   let why = (/^.*?[.!?;](?=\s|$)/.exec(part)?.[0] ?? part).replace(/[;.]$/, "").replace(/^(the )?caller\s+/i, "").replace(/\b\d[\d ]{7,}\d\b/g, "their number").trim();
   if (why.length > 90) why = why.slice(0, 90).replace(/\s+\S*$/, ""); // the caller waits in silence while this is read out
-  return "Call from Kate. " + (name || "A caller") + " " + about + (kids && kids.toLowerCase() !== name.toLowerCase() ? ", for " + kids : "") + (s(r.school) ? ", " + s(r.school) : "") + "." + (why ? " " + why[0].toUpperCase() + why.slice(1) + "." : "");
+  return "Put through by Kate. " + (name || "A caller") + " " + about + (kids && kids.toLowerCase() !== name.toLowerCase() ? ", for " + kids : "") + (s(r.school) ? ", " + s(r.school) : "") + "." + (why ? " " + why[0].toUpperCase() + why.slice(1) + "." : "");
 }
 /** Empty unless Kate is putting this caller through right now; then an unanswered call gets the "unable to answer" message instead of going back to her. */
 export async function staffBrief(phone: string): Promise<string> {
@@ -71,12 +74,22 @@ export async function staffBrief(phone: string): Promise<string> {
 /** ...and staff picked up a call from this number, so their open card comes off: they have just spoken to us. */
 export async function putThrough(phone: string): Promise<number> {
   if (d9(phone).length < 9) return 0;
+  await import("./ghlbrief.ts").then((G) => G.briefClear(phone)).catch((e) => console.log("call brief clear: " + String(e).slice(0, 120)));
   // 21 Dec 2026 (Tate): cancels, holds and billing stay on My Day after the call is answered, until someone presses Done. They get a note that the call was answered.
   const KEEP = "\\m(cancel\\w*|holds?|pause\\w*|freez\\w*|suspend\\w*|bill\\w*|payments?|debit\\w*|charg\\w*|refunds?|fees?|invoices?)\\M";
   const kept = await sql`update ama_os.callbacks set details = trim(both ' ' from coalesce(details, '') || ' | ' || ${"Answered by staff " + new Intl.DateTimeFormat("en-AU", { timeZone: "Australia/Sydney", hour: "numeric", minute: "2-digit", hour12: true }).format(new Date()) + ". Press Done once it's sorted."}), live_until = null
     where ${same(phone)} and (coalesce(topic, '') || ' ' || coalesce(details, '')) ~* ${KEEP} and coalesce(details, '') not like '%Answered by staff%' returning id`;
   return kept.length + (await sql`update ama_os.callbacks set status = 'done', done_at = now(), done_how = case when connect_at > now() - interval '70 minutes' then 'put through to staff by the AI' else 'they called again and were answered' end, live_until = null
     where ${same(phone)} and not ((coalesce(topic, '') || ' ' || coalesce(details, '')) ~* ${KEEP}) returning id`).length;
+}
+/** 21 Dec 2026 (Tate: "fix it"): GHL's "Tell AMA OS staff answered" webhook can hang, so AMA OS also checks its own copy of GHL's call log every minute:
+ *  an incoming call from a number with an open missed-call card, answered at a desk phone after the card was made, counts as answered (putThrough). */
+export async function answeredSweep(): Promise<number> {
+  const r = await sql`select distinct b.mobile from ama_os.callbacks b join ama_os.sms_threads t on right(regexp_replace(t.phone, '\D', '', 'g'), 9) = right(regexp_replace(b.mobile, '\D', '', 'g'), 9)
+    join ama_os.calls c on c.conv_id = t.id where b.status = 'open' and b.source = ${MISSED} and b.at > now() - interval '2 hours' and coalesce(b.details, '') not like '%Answered by staff%'
+      and c.dir = 'in' and c.status = 'completed' and c.duration > 0 and c.by_name ilike 'phone voip%' and c.at > now() - interval '2 hours' and c.at >= coalesce(b.connect_at, b.at) - interval '1 minute'`;
+  let n = 0; for (const x of r) n += await putThrough(s(x.mobile)).catch((e) => { console.log("answered: " + String(e).slice(0, 120)); return 0; });
+  return n;
 }
 /** Home: the missed calls to return now, and anything urgent from the receptionist, with everything the AI was told. */
 export async function callNow(list: Row[], who: string, done?: unknown) {
