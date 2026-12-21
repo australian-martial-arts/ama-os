@@ -266,7 +266,7 @@ export async function campOutNow(school: string) {
   const att = await sql`select person_key from ama_os.event_attend where ev_key = ${camp.key} and in_at is not null and out_at is null`, here = new Set(att.map((a) => s(a.person_key)));
   const kids = camp.people.filter((p) => here.has(p.key)).map((p) => { const w = s(p.name).trim().split(/\s+/); return { id: "e_" + camp.key + "|" + p.key, name: w[0] + (w.length > 1 ? " " + w[w.length - 1][0].toUpperCase() + "." : "") }; })
     .sort((x, y) => x.name.localeCompare(y.name));
-  return { on: true, kids, total: camp.people.length };
+  return { on: true, kids, total: camp.people.length, ev: camp.key };
 }
 
 /** 21 Dec 2026: "Camp only" is on and an event at this school (or any school, with anySchool) is open for sign-in right now. */
