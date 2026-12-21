@@ -567,6 +567,21 @@ export async function admWarm() { const h = Number(new Intl.DateTimeFormat("en-G
   const base = Deno.env.get("SUPABASE_URL"); if (base) await fetch(base + "/functions/v1/amaos-sync?adminon=1&ping=1", { headers: { "x-region": "us-east-2" } }).then((r) => r.text()).catch((e) => console.log("ping: " + e)); }
 // 20 Dec 2026 (Tate): ADMIN_ON_FORCE ('yes' | 'no', anything else = the real check) is Tate's test switch in Connections; every call check
 // (the GHL link, Kate putting a caller through) gets that answer. real = true skips it (the Connections panel shows the real state too).
+/** 21 Dec 2026 (Tate: "breaks count as out"): a Deputy timesheet whose break has started and not ended. Deputy keeps breaks in the
+ *  timesheet's Slots (a break slot: type "B" / named a break, with a start and no end yet, or an end still to come) and, in some accounts,
+ *  in MealbreakSlots as "start-end" pairs of Unix times ("start-" while the break is running). Matside has no breaks. */
+function onBreak(t: Record<string, unknown>, now: number) {
+  const n = (v: unknown) => Number(v) || 0;
+  for (const x of (Array.isArray(t.Slots) ? t.Slots : []) as Record<string, unknown>[]) {
+    const brk = String(x.strType ?? x.type ?? "").toUpperCase() === "B" || /break/i.test(String(x.strTypeName ?? x.typeName ?? x.strType ?? ""));
+    if (!brk || x.blnEmptySlot === true) continue;
+    const st = n(x.intUnixStart ?? x.intStart), en = n(x.intUnixEnd ?? x.intEnd);
+    if (st && st <= now + 60 && st > 1e9 && (!en || en > now)) return true;
+  }
+  const mb = String(t.MealbreakSlots ?? "");
+  for (const p of mb.split(/[,;]/)) { const m = /^\s*(\d{9,11})\s*-\s*(\d{9,11})?\s*$/.exec(p); if (m && Number(m[1]) <= now + 60 && (!m[2] || Number(m[2]) > now)) return true; }
+  return false;
+}
 export async function adminOn(school: string, real = false): Promise<{ school: string; people: { name: string; area: string; since: string; app: string }[]; errors: string[]; forced?: string }> {
   const rr = await sql`select name, value from ama_os.connections where name in ('ADMIN_ON_PEOPLE', 'ADMIN_ON_FORCE')`.catch(() => []);
   const force = s(rr.find((x) => x.name === "ADMIN_ON_FORCE")?.value).toLowerCase(), r = rr.filter((x) => x.name === "ADMIN_ON_PEOPLE");
@@ -581,7 +596,7 @@ export async function adminOn(school: string, real = false): Promise<{ school: s
     const ts = app === "matside" ? ((await msJ(sql`select ama_ms.ms_today(${d0}::date) as j`) as { ts?: Record<string, unknown>[] }).ts ?? [])
       : dts;
     const U = new Map(m.units.map((u) => [u.id, u]));
-    for (const t of ts) { if (!t.IsInProgress || Number(t.StartTime) > now + 60) continue; const u = U.get(Number(t.OperationalUnit)), name = s(m.names[String(t.Employee)]);
+    for (const t of ts) { if (!t.IsInProgress || Number(t.StartTime) > now + 60 || onBreak(t, now)) continue; const u = U.get(Number(t.OperationalUnit)), name = s(m.names[String(t.Employee)]);
       if (!u || !here(u.school)) continue;
       if (/admin|front ?desk|reception|office/i.test(u.name) || listed(name)) out.push({ name, area: u.name, since: hm(Number(t.StartTime)), app: appName(app) }); }
   };
