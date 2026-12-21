@@ -274,13 +274,16 @@ export async function emailWork(me: Me, b: Row): Promise<Row | null> {
     const r = await sql`select t.*, (select count(*) from ama_os.email_notes n where n.thread_id = t.id)::int as notes, (select d.by from ama_os.email_drafts d where d.thread_id = t.id order by d.updated_at desc limit 1) as draft_by from ama_os.email_threads t where t.id in ${sql(ids)}`;
     return { ok: true, meta: Object.fromEntries(r.map((x) => [s(x.id), { ...metaOf(x, me), notes: Number(x.notes) }])), tags: TAGS };
   }
+  // 21 Dec 2026 (Tate: "all holds should go into mady inbox, and also team"): every open email tagged Hold also shows in Mady's My inbox;
+  // it stays in Team inbox for everyone (nothing is given to her, so the handler doesn't change)
+  function holdsMine(m: { name: string }) { return /^mady\b/i.test(String(m.name || "")); }
   if (op === "queue") { // a tag, or "waiting": straight from AMA OS's copy (kept fresh every 5 minutes)
     const tg = s(b.tag), mine = s(b.who) === "me";
     const r = tg === "families" ? await sql`select *, (select d.by from ama_os.email_drafts d where d.thread_id = email_threads.id order by d.updated_at desc limit 1) as draft_by from ama_os.email_threads where in_inbox and not (tag = any(${NOT_WAITING})) order by last_at desc limit 100`
       : tg === "inbox" ? await sql`select *, (select d.by from ama_os.email_drafts d where d.thread_id = email_threads.id order by d.updated_at desc limit 1) as draft_by from ama_os.email_threads where in_inbox order by last_at desc limit 100`
       : tg === "waiting"
       ? await sql`select *, (select d.by from ama_os.email_drafts d where d.thread_id = email_threads.id order by d.updated_at desc limit 1) as draft_by from ama_os.email_threads where in_inbox and status = 'open' and last_in and not (tag = any(${NOT_WAITING})) order by last_at asc limit 80`
-      : mine ? await sql`select *, (select d.by from ama_os.email_drafts d where d.thread_id = email_threads.id order by d.updated_at desc limit 1) as draft_by from ama_os.email_threads where in_inbox and status = 'open' and handler = ${me.name} order by last_at desc limit 80`
+      : mine ? await sql`select *, (select d.by from ama_os.email_drafts d where d.thread_id = email_threads.id order by d.updated_at desc limit 1) as draft_by from ama_os.email_threads where in_inbox and status = 'open' and (handler = ${me.name} or (${holdsMine(me)} and tag = 'hold')) order by last_at desc limit 80`
       : tg === "team" ? await sql`select *, (select d.by from ama_os.email_drafts d where d.thread_id = email_threads.id order by d.updated_at desc limit 1) as draft_by from ama_os.email_threads where in_inbox and status = 'open' and handler = '' and not (tag = any(${NOT_WAITING})) order by last_at desc limit 100` // 16 Dec 2026: not given to anyone yet
       : await sql`select *, (select d.by from ama_os.email_drafts d where d.thread_id = email_threads.id order by d.updated_at desc limit 1) as draft_by from ama_os.email_threads where in_inbox and tag = ${tg} order by last_at desc limit 80`;
     return { ok: true, items: r.map((x) => ({ id: s(x.id), subject: s(x.subject), from: s(x.from_name) + " <" + s(x.from_addr) + ">", to: "", at: new Date(x.last_at as string).getTime(), snippet: s(x.snippet), n: Number(x.n), unread: !!x.unread, starred: !!x.starred,
@@ -332,7 +335,7 @@ export async function emailWork(me: Me, b: Row): Promise<Row | null> {
   if (op === "counts") { // My Day and the tag chips
     const w = await sql`select count(*)::int as n, min(last_at) as oldest from ama_os.email_threads where in_inbox and status = 'open' and last_in and not (tag = any(${NOT_WAITING}))`;
     const t = await sql`select tag, count(*)::int as n from ama_os.email_threads where in_inbox and status = 'open' and tag <> '' group by tag`;
-    const mine = await sql`select count(*)::int as n from ama_os.email_threads where in_inbox and status = 'open' and handler = ${me.name}`;
+    const mine = await sql`select count(*)::int as n from ama_os.email_threads where in_inbox and status = 'open' and (handler = ${me.name} or (${holdsMine(me)} and tag = 'hold'))`;
     const team = await sql`select count(*)::int as n from ama_os.email_threads where in_inbox and status = 'open' and handler = '' and unread and not (tag = any(${NOT_WAITING}))`;
     const scan = await sql`select max(updated_at) as at from ama_os.email_threads`;
     const dr = await sql`select count(*)::int as n from ama_os.email_drafts`;
