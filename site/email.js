@@ -686,6 +686,14 @@
   function efcReply() { var x = efcItem(E.open), ms = (E.th && E.th.messages) || [], last = ms.filter(function (m) { return m.subject; }).slice(-1)[0];
     E.draft = { subject: last && last.subject ? (/^re:/i.test(last.subject) ? last.subject : 'Re: ' + last.subject) : (x && x.subject ? 'Re: ' + x.subject : ''), body: '' }; E.msg = ''; drawEfc();
     var c = S.el.querySelector('#efCmp'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); var t = S.el.querySelector('#efBody'); if (t) t.focus(); }
+  // 21 Dec 2026 (Tate: "kelly hender email isnt showing properly"): a plain-text email (no HTML tags) keeps its lines and any <address>,
+  // and the quoted earlier message ("On Mon, 21 Dec ... wrote:") folds away like Gmail's three dots
+  function efBodyHtml(b) {
+    b = String(b || ''); if (/<(html|body|div|p|br|table|span|a|img|font|b|i|u|ul|ol|li|h\d|blockquote)\b[^>]*>/i.test(b)) return b;
+    var t = b.replace(/\r\n?/g, '\n'), q = t.search(/(^|\s)On (Mon|Tue|Wed|Thu|Fri|Sat|Sun|\d)[^]{4,240}?wrote:|(^|\n)\s*(-{2,} ?Original Message|From: .+\n)/i);
+    var main = q > 0 ? t.slice(0, q) : t, rest = q > 0 ? t.slice(q) : '';
+    return '<div class="pt">' + esc(main.trim()) + '</div>' + (rest ? '<details><summary>Show earlier message</summary><div class="pt">' + esc(rest.trim()) + '</div></details>' : '');
+  }
   function drawEfc() {
     var x = efcItem(E.open) || {}, t = E.th, sms = x.channel === 'sms', can = x.channel === 'email' || sms;
     var h = '<style>.ef-body{display:block;width:100%;box-sizing:border-box;min-height:160px;border:0;outline:0;resize:vertical;background:none;font:inherit;color:var(--g-ink);padding:12px 16px;line-height:1.5}</style>' +
@@ -717,7 +725,7 @@
     shell(h);
     S.el.querySelector('#efBack').onclick = efcBack;
     if (t && t.ok) Array.prototype.forEach.call(S.el.querySelectorAll('iframe[data-ei]'), function (f) { var m = t.messages[+f.dataset.ei]; f.setAttribute('scrolling', 'no');
-      f.srcdoc = '<base target="_blank"><style>html,body{overflow:hidden}body{font-family:system-ui,sans-serif;font-size:14px;line-height:1.5;margin:0;color:#222;word-break:break-word}img{max-width:100%;height:auto}</style>' + m.body;
+      f.srcdoc = '<base target="_blank"><style>html,body{overflow:hidden}body{font-family:system-ui,sans-serif;font-size:14px;line-height:1.5;margin:0;color:#222;word-break:break-word}img{max-width:100%;height:auto}.pt{white-space:pre-wrap}details{margin-top:10px;color:#666}summary{cursor:pointer;color:#888}</style>' + efBodyHtml(m.body);
       f.onload = function () { var fit = function () { try { f.style.height = (f.contentDocument.body.scrollHeight + 16) + 'px'; } catch (e) { f.style.height = '500px'; } }; fit();
         try { if (window.ResizeObserver) new ResizeObserver(fit).observe(f.contentDocument.body); } catch (e) {} }; });
     Array.prototype.forEach.call(S.el.querySelectorAll('[data-efx]'), function (r) { r.onclick = function () { E.exp[r.dataset.efx] = true; drawEfc(); }; });
