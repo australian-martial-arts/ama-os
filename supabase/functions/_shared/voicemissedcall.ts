@@ -85,7 +85,7 @@ export async function putThrough(phone: string): Promise<number> {
 /** 21 Dec 2026 (Tate: "fix it"): GHL's "Tell AMA OS staff answered" webhook can hang, so AMA OS also checks its own copy of GHL's call log every minute:
  *  an incoming call from a number with an open missed-call card, answered at a desk phone after the card was made, counts as answered (putThrough). */
 export async function answeredSweep(): Promise<number> {
-  const r = await sql`select distinct b.mobile from ama_os.callbacks b join ama_os.sms_threads t on right(regexp_replace(t.phone, '\D', '', 'g'), 9) = right(regexp_replace(b.mobile, '\D', '', 'g'), 9)
+  const r = await sql`select distinct b.mobile from ama_os.callbacks b join ama_os.sms_threads t on right(regexp_replace(t.phone, '\\D', '', 'g'), 9) = right(regexp_replace(b.mobile, '\\D', '', 'g'), 9)
     join ama_os.calls c on c.conv_id = t.id where b.status = 'open' and b.source = ${MISSED} and b.at > now() - interval '2 hours' and coalesce(b.details, '') not like '%Answered by staff%'
       and c.dir = 'in' and c.status = 'completed' and c.duration > 0 and c.by_name ilike 'phone voip%' and c.at > now() - interval '2 hours' and c.at >= coalesce(b.connect_at, b.at) - interval '1 minute'`;
   let n = 0; for (const x of r) n += await putThrough(s(x.mobile)).catch((e) => { console.log("answered: " + String(e).slice(0, 120)); return 0; });
@@ -98,7 +98,7 @@ export async function voicemailSweep(): Promise<number> {
   const rows = await sql`select c.id, c.at, t.phone, t.name, a.transcript, a.summary from ama_os.calls c join ama_os.call_ai a on a.call_id = c.id join ama_os.sms_threads t on t.id = c.conv_id
     where c.dir = 'in' and a.status = 'done' and c.at > now() - interval '3 hours' and a.transcript::text ilike '%unable to answer%'
       and not exists (select 1 from ama_os.cache k where k.key = 'vm_' || c.id)
-      and right(regexp_replace(t.phone, '\D', '', 'g'), 9) not in (select right(regexp_replace(coalesce(phone, ''), '\D', '', 'g'), 9) from ama_os.staff where coalesce(phone, '') <> '')`;
+      and right(regexp_replace(t.phone, '\\D', '', 'g'), 9) not in (select right(regexp_replace(coalesce(phone, ''), '\\D', '', 'g'), 9) from ama_os.staff where coalesce(phone, '') <> '')`;
   let n = 0;
   for (const r of rows) {
     const lines = (r.transcript as { w?: string; text: string }[] ?? []), i = lines.findIndex((l) => /unable to answer/i.test(l.text));
@@ -106,7 +106,7 @@ export async function voicemailSweep(): Promise<number> {
     await sql`insert into ama_os.cache (key, data, at) values (${"vm_" + s(r.id)}, ${sql.json({ words: said.length } as never)}, now()) on conflict (key) do nothing`;
     if (said.split(" ").length < 4) continue; // hung up at the beep
     const note = "Voicemail: \"" + said.slice(0, 600) + "\"", phone = s(r.phone);
-    const open = (await sql`select id from ama_os.callbacks where status = 'open' and right(regexp_replace(mobile, '\D', '', 'g'), 9) = ${d9(phone)} and at > now() - interval '1 day' order by at desc limit 1`)[0];
+    const open = (await sql`select id from ama_os.callbacks where status = 'open' and right(regexp_replace(mobile, '\\D', '', 'g'), 9) = ${d9(phone)} and at > now() - interval '1 day' order by at desc limit 1`)[0];
     if (open) await sql`update ama_os.callbacks set details = trim(both ' ' from coalesce(details, '') || ' | ' || ${note}), live_until = null where id = ${open.id}`;
     else await sql`insert into ama_os.callbacks (name, mobile, school, topic, students, details, source) values (${s(r.name) || "Name not given"}, ${phone}, '', 'other', '', ${note}, ${VOICEMAIL})`;
     n++;

@@ -257,12 +257,20 @@ async function callback(b: Row) {
 }
 
 /** 17 Dec 2026 (Tate): find, move or cancel the caller's own trial. No text is sent for a move or a cancellation, so the agent must not promise one. */
+/** 21 Dec 2026 (Tate): the current members with this mobile: "Leo (Dragons, Marrickville)". */
+async function memberKids(mobile: string): Promise<string[]> {
+  const d = mobile.replace(/\D/g, "").slice(-9); if (d.length !== 9) return [];
+  try { const r = await sql`select data->>'Student' as st, data->>'Groups' as g, data->>'School' as sc from ama_os.mirror where source = 'EFC live' and right(regexp_replace(coalesce(data->>'Mobile', ''), '\\D', '', 'g'), 9) = ${d} limit 6`;
+    return r.map((x) => s(x.st).split(/\s+/)[0] + " (" + [s(x.g).split(",")[0].trim(), s(x.sc)].filter(Boolean).join(", ") + ")").filter((x) => !/^\s*\(/.test(x)); } catch (e) { console.log("member check: " + e); return []; }
+}
 async function mytrial(b: Row) {
   const mobile = s(b.mobile || b.phone), what = s(b.change || b.op).toLowerCase(), name = s(b.name);
   if (!goodPhone(mobile)) return { ok: false, say: "What's the mobile number the trial is booked under?" };
-  const all = await comingTrials(mobile);
-  if (!all.length) return { ok: true, found: false, say: "I can't see a trial coming up under that number. It may be under a different number, or a team member can call to check." };
-  if (!name) return { ok: true, found: true, need_name: true, say: "I can see a booking under that number. What's the student's first name?" };
+  // 21 Dec 2026 (Tate): with just the number (start of a call), also whether it belongs to a current member family (EFC, the "EFC live" list)
+  const [all, kids] = await Promise.all([comingTrials(mobile), !name && !what ? memberKids(mobile) : Promise.resolve([] as string[])]);
+  const fam = kids.length ? "This number belongs to a current member family (" + sayList(kids).replace(/ or ([^,]*)$/, " and $1") + "). Treat them as a member: don't ask trial questions unless they want a trial for someone new. Ask how you can help with their classes or membership. Don't read out a student's name, class or school until they have said it themselves. " : "";
+  if (!all.length) return kids.length ? { ok: true, found: false, member: true, say: fam + "There is no trial booked under this number." } : { ok: true, found: false, member: false, say: "I can't see a trial coming up under that number. It may be under a different number, or a team member can call to check." };
+  if (!name) return { ok: true, found: true, need_name: true, member: kids.length > 0, say: fam + "I can see a trial booking under that number. If they ask about it, ask for the student's first name." };
   const mine = named(all, name);
   if (!mine.length) return { ok: false, need_name: true, say: "That name doesn't match the booking under that number. Could you spell the student's first name? Otherwise a team member will call." };
   const tell = (t: typeof mine[0]) => (t.student || "the") + (t.student ? "'s " : " ") + t.cls.replace(/\s*\([^)]*\)/g, "") + " trial at " + t.loc + " on " + tlabel(t.iso);
