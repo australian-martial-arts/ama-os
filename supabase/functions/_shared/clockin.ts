@@ -560,6 +560,7 @@ export async function admGhl(on: boolean) {
 }
 export async function admWarm() { const h = Number(new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "2-digit", hour12: false }).format(new Date())) % 24;
   await adminOn("Marrickville").then((x) => { if (x.people.length || !x.errors.length) return admGhl(x.people.length > 0); }).catch((e) => console.log("admin on to GHL: " + String(e).slice(0, 160)));
+  await import("./ghlbrief.ts").then(async (G) => { await G.briefField(); await G.briefClear(); }).catch((e) => console.log("call brief: " + String(e).slice(0, 160)));
   if (h < 6 || h >= 22) return;
   await admAsk().catch((e) => console.log("who is on: " + e));
   // 20 Dec 2026 (Tate: "calls still take a while to answer"): the first lookup after a quiet spell or a deploy took 4 seconds, waking two copies: GHL's requests land in

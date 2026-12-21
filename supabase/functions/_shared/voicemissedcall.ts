@@ -50,6 +50,9 @@ export async function phonesBusy(mobile: string, probe: () => Promise<unknown>, 
 export async function connectOffer(mobile: string, on: boolean, busy = 0): Promise<"offer" | "tried" | "nobody" | "busy"> {
   if (!on) return "nobody"; if (busy >= DESK_PHONES) return "busy";
   const r = await sql`update ama_os.callbacks set connect_at = now(), live_until = now() + interval '90 seconds' where ${same(mobile)} and (connect_at is null or connect_at < now() - interval '3 minutes') returning id`;
+  if (r.length) { // 21 Dec 2026 (Tate): Kate's summary onto the caller's GHL contact, for the Phone call workflow's whisper (ghlbrief.ts). Not waited for.
+    const p = staffBrief(mobile).then((b) => import("./ghlbrief.ts").then((G) => G.briefSet(mobile, b))).catch((e) => console.log("call brief: " + String(e).slice(0, 160)));
+    (globalThis as { EdgeRuntime?: { waitUntil(p: Promise<unknown>): void } }).EdgeRuntime?.waitUntil(p); }
   return r.length ? "offer" : "tried";
 }
 /** 20 Dec 2026 (Tate: "the summary we get if it gets transferred, could you change what it includes?"): what staff hear in the handset before they are
@@ -71,6 +74,7 @@ export async function staffBrief(phone: string): Promise<string> {
 /** ...and staff picked up a call from this number, so their open card comes off: they have just spoken to us. */
 export async function putThrough(phone: string): Promise<number> {
   if (d9(phone).length < 9) return 0;
+  await import("./ghlbrief.ts").then((G) => G.briefClear(phone)).catch((e) => console.log("call brief clear: " + String(e).slice(0, 120)));
   // 21 Dec 2026 (Tate): cancels, holds and billing stay on My Day after the call is answered, until someone presses Done. They get a note that the call was answered.
   const KEEP = "\\m(cancel\\w*|holds?|pause\\w*|freez\\w*|suspend\\w*|bill\\w*|payments?|debit\\w*|charg\\w*|refunds?|fees?|invoices?)\\M";
   const kept = await sql`update ama_os.callbacks set details = trim(both ' ' from coalesce(details, '') || ' | ' || ${"Answered by staff " + new Intl.DateTimeFormat("en-AU", { timeZone: "Australia/Sydney", hour: "numeric", minute: "2-digit", hour12: true }).format(new Date()) + ". Press Done once it's sorted."}), live_until = null
