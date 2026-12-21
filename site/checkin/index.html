@@ -243,7 +243,7 @@
   }
   async function refresh() {
     if (!device) return;
-    try { const r = await call({ act: 'state' }); if (!r.ok) return; st = r; fkSet(r.fk); r.ymd = ymdHere(); localStorage.setItem(SK, JSON.stringify(r)); showState(); keepNames();
+    try { const r = await call({ act: 'state' }); if (!r.ok) return; st = r; fkSet(r.fk); r.ymd = ymdHere(); localStorage.setItem(SK, JSON.stringify(r)); showState(); keepNames(); if (view === 'campout') coList();
     } catch (e) { if (e instanceof TypeError) setOnline(false); }
   }
   function showState() { const r = st; if (!r) return;
@@ -299,7 +299,7 @@
   }
   const finished = () => view === 'thanks' || view === 'stop' || view === 'clocked';
   function key(k) {
-    if (view === 'staff' || view === 'pair' || view === 'newhere' || view === 'stay' || view === 'campform') return;
+    if (view === 'staff' || view === 'pair' || view === 'newhere' || view === 'stay' || view === 'campform' || view === 'campout' || view === 'campout1') return;
     if (k === 'clear') { reset(); return; } // 9 Dec 2026 (Tate): start again in one tap
     if (k === 'go') { if (finished()) reset(); else search(); return; }
     if (finished()) typed = '';
@@ -336,6 +336,8 @@
   // 19 Dec 2026 (Tate): in staff mode a class they're checked into (here) can be undone: out of AMA OS's list, and the EFC booking the check-in made is cancelled
   function sesBtn(c) { if (c.out) return '<span class="ckd">✓ Here</span><button class="ci evo" data-evout="1">Sign out</button>'; return c.signed ? '<span class="ckd">✓ Checked in</span>' + (isStaff() && c.sid ? '<button class="undo" data-undo="' + esc(c.sid) + '" data-uc="' + esc(c.id) + '">Undo</button>' : '') : '<button class="ci" data-ci="' + esc(c.id) + '">Check in</button>'; }
   function draw() {
+    if (view === 'idle') $('kb').hidden = false;
+    if (view === 'idle' && coOn()) { coList(); return; }
     if (view === 'pair' || view === 'staff' || view === 'newhere' || view === 'evout' || view === 'review' || view === 'stay' || view === 'campform') return;
     let h = '<div class="box' + (typed ? '' : ' ph') + '">' + (typed ? esc(typed) : 'Type your name') + (person && person.promo && view !== 'idle' && view !== 'typing' ? '<em class="ptag">' + esc(person.promo) + '</em>' : '') + '</div><div class="content" id="content">';
     if (view === 'loading') h += '<div class="empty">Searching…</div>';
@@ -534,6 +536,39 @@
     col.innerHTML = '<div class="content"><div class="rv"><div class="rvb"><h2>Sign ' + esc(kid) + ' out on your phone</h2><p>Scan with your phone\u2019s camera, then type who is picking up' + (/^camp/.test(ev) ? '' : ' and sign') + '.</p><div class="rvq" style="margin-top:14px">' + qr + '</div></div>' +
       '<button class="done-btn" id="eoBack">Done</button></div></div>';
     $('eoBack').onclick = () => { $('kb').hidden = false; reset(); };
+  }
+  /* 21 Dec 2026 (Tate: "make it so it takes over the tablets at 2:30 till 3:30 to sign out"): during camp pick-up the tablet shows the camp
+     kids still here. The parent taps their child, types who is picking up and taps Sign out (no signature for camp). "Here for a class?"
+     gives the normal screen for 2 minutes. The list comes from act state (campOut), refreshed every 30 seconds around pick-up. */
+  let coSkip = 0;
+  const coOn = () => { const n = new Date(), m = n.getHours() * 60 + n.getMinutes(); return !!(st && st.campOut && st.campOut.on) && !coSkip && m >= 14 * 60 + 30 && m < 15 * 60 + 30; };
+  function coList() {
+    const kids = (st.campOut.kids || []); view = 'campout'; $('kb').hidden = true;
+    col.innerHTML = '<div class="content"><div class="form" style="max-width:760px"><h2 style="margin-bottom:4px">Holiday camp pick-up</h2><p style="margin:0 0 14px">Tap your child to sign them out.</p>' +
+      (kids.length ? '<div class="opts" style="flex-wrap:wrap">' + kids.map((k) => '<button class="opt" style="flex:0 0 calc(33.3% - 7px);font-size:19px;padding:16px 8px" data-co="' + esc(k.id) + '">' + esc(k.name) + '</button>').join('') + '</div>'
+        : '<p style="font-size:19px">Everyone has gone home. Can\u2019t see your child? Please see a member of staff.</p>') +
+      '<button class="done-btn" id="coClass">Here for a class? Tap here</button></div></div>';
+    col.querySelectorAll('[data-co]').forEach((b) => { b.onclick = () => { idle = Date.now(); coOne(kids.find((k) => k.id === b.dataset.co)); }; });
+    $('coClass').onclick = () => { coSkip = Date.now(); $('kb').hidden = false; view = 'idle'; draw(); };
+  }
+  function coOne(k) {
+    if (!k) return; view = 'campout1';
+    col.innerHTML = '<div class="content"><div class="form"><h2>Sign ' + esc(k.name) + ' out</h2>' +
+      '<label>Who is picking up?<input id="coWho" maxlength="80" autocomplete="off" placeholder="Your name"></label>' +
+      '<div class="err" id="coErr"></div><button class="big-btn" id="coGo">Sign ' + esc(k.name.split(' ')[0]) + ' out</button><button class="done-btn" id="coBack">Back</button></div></div>';
+    $('coWho').focus(); $('coWho').oninput = () => { idle = Date.now(); };
+    $('coBack').onclick = () => { idle = Date.now(); coList(); };
+    $('coGo').onclick = async () => {
+      const who = $('coWho').value.trim(), err = (t) => { $('coErr').textContent = t; };
+      if (who.length < 2) return err('Type the name of the person picking up.');
+      $('coGo').disabled = true; $('coGo').textContent = 'Signing out\u2026';
+      try { const r = await call({ act: 'evout', id: k.id, picked: who, sig: '' });
+        if (!r.ok) { $('coGo').disabled = false; $('coGo').textContent = 'Sign ' + k.name.split(' ')[0] + ' out'; return err(r.error || 'Please see a member of staff.'); }
+        st.campOut.kids = st.campOut.kids.filter((x) => x.id !== k.id); chime('ok');
+        col.innerHTML = '<div class="content"><div class="card big">' + TICK + '<h2>' + esc(k.name.split(' ')[0]) + ' is signed out</h2><p>Thanks ' + esc(who.split(' ')[0]) + ', see you next time.</p></div></div>';
+        setTimeout(() => { if (view === 'campout1') reset(); }, 3500); refresh();
+      } catch (e) { $('coGo').disabled = false; $('coGo').textContent = 'Sign ' + k.name.split(' ')[0] + ' out'; err(e instanceof TypeError ? 'No internet just now. Please see a member of staff.' : e.message); }
+    };
   }
   function newHere() {
     view = 'newhere'; $('kb').hidden = true;
@@ -925,9 +960,14 @@
     else if (finished() && quiet > rule('clearAfter') * 1000) reset(); // the next student finds a clean screen
     else if ((view === 'typing' || view === 'people' || view === 'sessions') && quiet > rule('idleAfter') * 1000) reset();
     else if ((view === 'newhere' || view === 'campform') && quiet > 120000) { $('kb').hidden = false; reset(); }
+    else if (view === 'campout1' && quiet > 60000) reset();
+    else if (coSkip && view === 'idle' && Date.now() - coSkip > 120000) { coSkip = 0; reset(); }
+    else if (view === 'idle' && coOn()) reset();
+    else if (view === 'campout' && !coOn()) { $('kb').hidden = false; reset(); }
     else if ((view === 'evout' && quiet > 120000) || (view === 'review' && quiet > 45000)) { $('kb').hidden = false; reset(); }
   }, 1000);
   setInterval(refresh, 120000);
+  setInterval(() => { const n = new Date(), m = n.getHours() * 60 + n.getMinutes(); if (m >= 14 * 60 + 25 && m <= 15 * 60 + 32) refresh(); }, 30000); // 21 Dec 2026: camp pick-up starts and ends on time
   setInterval(flush, 20000); window.addEventListener('online', flush); window.addEventListener('offline', () => setOnline(false));
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { refresh(); flush(); } });
   try { if (navigator.wakeLock) { const lock = () => navigator.wakeLock.request('screen').catch(() => {}); lock(); document.addEventListener('visibilitychange', () => { if (!document.hidden) lock(); }); } } catch (e) {}

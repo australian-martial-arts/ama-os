@@ -14,7 +14,7 @@ import { subsUps } from "../_shared/efcatt.ts";
 import { dayAt, groupsOf, members, mins, minsNow, type Row, s, ymdNow } from "../_shared/checkday.ts";
 import { liveAdd } from "../_shared/liveatt.ts";
 import { tab } from "../_shared/wave1.ts";
-import { campDaysAhead, campOpen, evAct, evDash, evDetails, evIn, evJoin, evOnlyNow, evOutSelf, evRules, evSearch, evStay, evStudent, mask } from "../_shared/eventck.ts";
+import { campDaysAhead, campOpen, campOutNow, evAct, evDash, evDetails, evIn, evJoin, evOnlyNow, evOutSelf, evRules, evSearch, evStay, evStudent, mask } from "../_shared/eventck.ts";
 import { clock, clockButtons, clockRes, clockFor, clockList, managerRows, staffNameHit, staffOnNow } from "../_shared/clockin.ts";
 import { cached, promoToday } from "../_shared/ghl.ts";
 import { dropDblSub, notify, pushPublicKey, saveDblSub } from "../_shared/push.ts";
@@ -408,7 +408,8 @@ Deno.serve(async (req) => {
         const day = await dayAt(dev.school, !!b.fresh), now = minsNow(), sc = await starsCfg();
         const camp = await campOpen(dev.school).catch(() => ({ open: false })); // 21 Dec 2026: shows "Here for camp? Can't find your name"
         const campDays = camp.open ? await campDaysAhead().catch(() => []) : []; // and the days they could book as well
-        return json({ ok: true, campOpen: camp.open, campDays, fk: st.fk, starsOn: sc.on, board: sc.on && sc.game.board ? await weekBoard(dev.school) : null, school: dev.school, name: dev.name, efcOn: st.efcOn, pin: !!st.pinHash, now, error: day.error,
+        const campOut = await campOutNow(dev.school).catch(() => ({ on: false, kids: [] })); // 21 Dec 2026: 2:30 to 3:30 camp pick-up takes over the tablet
+        return json({ ok: true, campOpen: camp.open, campDays, campOut, fk: st.fk, starsOn: sc.on, board: sc.on && sc.game.board ? await weekBoard(dev.school) : null, school: dev.school, name: dev.name, efcOn: st.efcOn, pin: !!st.pinHash, now, error: day.error,
           rules: { ...st.rules, classes: undefined }, classes: day.classes.filter((x) => mins(s(x.end || x.start)) + 5 > now).map((x) => { const w = winOf(x, st.rules), kind = kindOf(x.name, st.rules); return { id: x.id, name: x.name, start: x.start, end: x.end, kind, grading: kind !== "open", opens: w.opens, closes: w.closes, open: now >= w.opens && now <= w.closes, on: now >= mins(s(x.start)) && now < mins(s(x.end || x.start)) }; }) });
       }
       if (act === "search") { // names only show after 2 letters, and only up to 12, so no one can scroll the member list

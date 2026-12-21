@@ -256,6 +256,19 @@ export async function evAct(op: string, b: Row, by: string) {
   return { ok: false, error: "Unknown action" };
 }
 
+/** 21 Dec 2026 (Tate: "make it so it takes over the tablets at 2:30 till 3:30 to sign out"): during camp pick-up the tablet at the camp's
+ * school shows only the camp kids still here, first name and last initial, so a parent taps their child and types who is picking up. */
+export const CAMP_OUT_FROM = 14 * 60 + 30, CAMP_OUT_TO = 15 * 60 + 30;
+export async function campOutNow(school: string) {
+  const now = minsNow(); if (now < CAMP_OUT_FROM || now >= CAMP_OUT_TO) return { on: false, kids: [] as { id: string; name: string }[] };
+  const RR = await evRules(); if (!RR.camp || !RR.selfOut || (!RR.anySchool && school !== CAMP_SCHOOL)) return { on: false, kids: [] };
+  const camp = (await eventsToday(CAMP_SCHOOL)).find((e) => e.kind === "camp"); if (!camp) return { on: false, kids: [] };
+  const att = await sql`select person_key from ama_os.event_attend where ev_key = ${camp.key} and in_at is not null and out_at is null`, here = new Set(att.map((a) => s(a.person_key)));
+  const kids = camp.people.filter((p) => here.has(p.key)).map((p) => { const w = s(p.name).trim().split(/\s+/); return { id: "e_" + camp.key + "|" + p.key, name: w[0] + (w.length > 1 ? " " + w[w.length - 1][0].toUpperCase() + "." : "") }; })
+    .sort((x, y) => x.name.localeCompare(y.name));
+  return { on: true, kids, total: camp.people.length };
+}
+
 /** 21 Dec 2026: "Camp only" is on and an event at this school (or any school, with anySchool) is open for sign-in right now. */
 export async function evOnlyNow(school: string) {
   const RR = await evRules(); if (!RR.onlyEvent) return false;
