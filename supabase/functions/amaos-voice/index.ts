@@ -181,6 +181,8 @@ async function book(b: Row) {
   if (!cal) return { ...noClass(all, sc, b.class || b.program, b.child_age || b.age), school: sc };
   const first = s(b.parent_first_name || b.first_name || b.first), last = s(b.parent_last_name || b.last_name || b.last), phone = s(b.mobile || b.phone);
   const kid = s(b.child_name || b.student_name) || (ageM != null && ageM >= 18 * 12 ? (first + " " + last).trim() : ""), kid2 = s(b.child2_name);
+  // 21 Dec 2026 (Tate): "The trial booked as Parent: Tate Tate". Kate knew the first name from the caller ID and copied it into the surname. A surname is now needed, and never the first name again.
+  if (first && (!last || last.toLowerCase() === first.toLowerCase() || /^(not given|unknown|n\/?a|none)$/i.test(last))) return { ok: false, need_last_name: true, say: "Before I can book, ask for the parent's surname" + (last ? " (" + last + " is their first name, so don't use it)" : "") + ". Ask: \"And what's your surname?\" Use exactly what they say, then book again." };
   const miss = [!first && "the parent's first name", !goodPhone(phone, true) && (phone ? "the full mobile number, all ten digits, as the one I have doesn't look right" : "a mobile number"), !kid && "the student's name"].filter(Boolean) as string[];
   if (miss.length) return { ok: false, say: "Before I can book, I need " + sayList(miss) + "." };
   const list = await freeTimes(cal, "", true), hit = matchTime(list, b), no = hit ? null : shut(await closed(sc), s(b.slot) || b.date || b.day);
