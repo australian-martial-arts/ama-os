@@ -542,17 +542,14 @@
      gives the normal screen for 2 minutes. The list comes from act state (campOut), refreshed every 30 seconds around pick-up. */
   let coSkip = 0;
   const coOn = () => { const n = new Date(), m = n.getHours() * 60 + n.getMinutes(); return !!(st && st.campOut && st.campOut.on) && !coSkip && m >= 14 * 60 + 30 && m < 15 * 60 + 30; };
-  function coList() {
-    const kids = (st.campOut.kids || []); view = 'campout'; $('kb').hidden = true;
-    const ev = st.campOut.ev || (kids[0] ? String(kids[0].id).replace(/^e_/, '').split('|')[0] : ''); // 21 Dec 2026 (Tate): QR to sign out on their phone too
-    let qr = ''; if (ev && kids.length) try { const q = qrcode(0, 'M'); q.addData(location.origin + '/event/out/?ev=' + encodeURIComponent(ev) + '&s=' + encodeURIComponent(st.school || '')); q.make(); qr = q.createSvgTag({ cellSize: 5, margin: 2 }); } catch (e) { qr = ''; }
-    col.innerHTML = '<div class="content"><div class="form" style="max-width:900px"><h2 style="margin-bottom:4px">Holiday camp pick-up</h2><p style="margin:0 0 14px">Tap your child to sign them out' + (qr ? ', or scan the code to do it on your phone' : '') + '.</p>' +
-      '<div style="display:flex;gap:20px;align-items:flex-start"><div style="flex:1;min-width:0">' +
-      (kids.length ? '<div class="opts" style="flex-wrap:wrap">' + kids.map((k) => '<button class="opt" style="flex:0 0 calc(50% - 5px);font-size:19px;padding:16px 8px" data-co="' + esc(k.id) + '">' + esc(k.name) + '</button>').join('') + '</div>'
-        : '<p style="font-size:19px">Everyone has gone home. Can\u2019t see your child? Please see a member of staff.</p>') + '</div>' +
-      (qr ? '<div style="flex:none;width:230px;text-align:center"><div style="background:#fff;border-radius:12px;padding:8px;line-height:0">' + qr.replace('<svg ', '<svg style="width:100%;height:auto" ') + '</div><p style="margin:8px 0 0;font-size:15px">Sign out on your phone: scan, then type your child\u2019s name and your mobile</p></div>' : '') + '</div>' +
-      '<button class="done-btn" id="coClass">Here for a class? Tap here</button></div></div>';
-    col.querySelectorAll('[data-co]').forEach((b) => { b.onclick = () => { idle = Date.now(); coOne(kids.find((k) => k.id === b.dataset.co)); }; });
+  function coList() { // 21 Dec 2026 (Tate: "just qr code"): pick-up is on the parent's phone only
+    view = 'campout'; $('kb').hidden = true;
+    const ev = st.campOut.ev || '';
+    let qr = ''; if (ev) try { const q = qrcode(0, 'M'); q.addData(location.origin + '/event/out/?ev=' + encodeURIComponent(ev) + '&s=' + encodeURIComponent(st.school || '')); q.make(); qr = q.createSvgTag({ cellSize: 6, margin: 2 }); } catch (e) { qr = ''; }
+    col.innerHTML = '<div class="content"><div class="form" style="max-width:620px;text-align:center"><h2 style="margin-bottom:4px">Holiday camp pick-up</h2>' +
+      (qr ? '<p style="margin:0 0 16px;font-size:19px">Scan with your phone\u2019s camera, then type your child\u2019s name, your mobile and who is picking up.</p><div style="display:inline-block;width:320px;background:#fff;border-radius:14px;padding:10px;line-height:0">' + qr.replace('<svg ', '<svg style="width:100%;height:auto" ') + '</div>'
+        : '<p style="font-size:19px">Please see a member of staff to sign out.</p>') +
+      '<button class="done-btn" id="coClass" style="margin-top:18px">Here for a class? Tap here</button></div></div>';
     $('coClass').onclick = () => { coSkip = Date.now(); $('kb').hidden = false; view = 'idle'; draw(); };
   }
   function coOne(k) {
