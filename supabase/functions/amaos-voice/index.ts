@@ -18,6 +18,7 @@ import { voiceKey } from "../_shared/voicekey.ts";
 import { offersFor } from "../_shared/voiceoffers.ts";
 import { missedRows } from "../_shared/voicemissed.ts";
 import { eventsFor, sendLink } from "../_shared/voiceevents.ts";
+import { kidsNamed, nextClasses } from "../_shared/voicemember.ts";
 import { callTopic, d9, fits, goodPhone, mainClass, months, noClass, pick, wholeDays } from "../_shared/voicepick.ts";
 
 type Row = Record<string, unknown>;
@@ -263,12 +264,31 @@ async function memberKids(mobile: string): Promise<string[]> {
   try { const r = await sql`select data->>'Student' as st, data->>'Groups' as g, data->>'School' as sc from ama_os.mirror where source = 'EFC live' and right(regexp_replace(coalesce(data->>'Mobile', ''), '\\D', '', 'g'), 9) = ${d} limit 6`;
     return r.map((x) => s(x.st).split(/\s+/)[0] + " (" + [s(x.g).split(",")[0].trim(), s(x.sc)].filter(Boolean).join(", ") + ")").filter((x) => !/^\s*\(/.test(x)); } catch (e) { console.log("member check: " + e); return []; }
 }
+/** 21 Dec 2026 (Tate): a member family asks when their child can do a class next. Only once the caller has said the child's name. */
+const hm12 = (t: string) => { const [h, m] = t.split(":").map(Number); return ((h % 12) || 12) + (m ? ":" + String(m).padStart(2, "0") : "") + (h < 12 ? "am" : "pm"); };
+async function kidClasses(mobile: string, name: string, day: unknown): Promise<Row | null> {
+  const kids = await kidsNamed(mobile, name).catch(() => []); if (!kids.length) return null;
+  const k = kids[0], off = await closed(k.school), grp = k.groups[0] ?? "";
+  if (!k.school || !k.groups.length) return { ok: false, member: true, say: "I can't see which class " + k.first + " is in. Offer a callback so the team can check." };
+  const list = await nextClasses(k, (d, t) => !off[d] && breakOn(k.school, d, Number(t.slice(0, 2))));
+  if (list === null) return { ok: false, member: true, cannot_check: true, say: "I can't see the class timetable just now. Offer a callback so the team can tell them." };
+  const w = dayWanted(day), pickDay = (d: string) => w.ymd ? d === w.ymd : w.dow != null ? new Date(d + "T12:00:00Z").getUTCDay() === w.dow : w.weekend ? [0, 6].includes(new Date(d + "T12:00:00Z").getUTCDay()) : true;
+  const hit = list.filter((x) => pickDay(x.day)), use = hit.length ? hit : list;
+  if (!use.length) return { ok: true, member: true, student: k.first, school: k.school, group: grp, say: "I can't see any " + grp + " classes for " + k.first + " at " + k.school + " in the next three weeks. Offer a callback so the team can check." };
+  const days: string[] = []; for (const x of use) if (!days.includes(x.day)) days.push(x.day);
+  const say = days.slice(0, 3).map((d) => dlabel(d) + ": " + use.filter((x) => x.day === d).map((x) => x.name + " at " + hm12(x.start)).join(", ")).join("; ");
+  const why = (s(day) && !hit.length) ? "There are no " + grp + " classes for " + k.first + " at " + k.school + " then. " : "";
+  return { ok: true, member: true, student: k.first, school: k.school, group: grp, classes: use.slice(0, 12).map((x) => ({ day: dlabel(x.day), time: hm12(x.start), class: x.name })),
+    say: why + "The next " + grp + " classes for " + k.first + " at " + k.school + " are " + say + ". Read out the first one or two, and more only if they ask." };
+}
 async function mytrial(b: Row) {
   const mobile = s(b.mobile || b.phone), what = s(b.change || b.op).toLowerCase(), name = s(b.name);
   if (!goodPhone(mobile)) return { ok: false, say: "What's the mobile number the trial is booked under?" };
   // 21 Dec 2026 (Tate): with just the number (start of a call), also whether it belongs to a current member family (EFC, the "EFC live" list)
   const [all, kids] = await Promise.all([comingTrials(mobile), !name && !what ? memberKids(mobile) : Promise.resolve([] as string[])]);
-  const fam = kids.length ? "This number belongs to a current member family (" + sayList(kids).replace(/ or ([^,]*)$/, " and $1") + "). Treat them as a member: don't ask trial questions unless they want a trial for someone new. Ask how you can help with their classes or membership. Don't read out a student's name, class or school until they have said it themselves. " : "";
+  const fam = kids.length ? "This number belongs to a current member family (" + sayList(kids).replace(/ or ([^,]*)$/, " and $1") + "). Treat them as a member: don't ask trial questions unless they want a trial for someone new. Ask how you can help with their classes or membership. If they ask when a child can come to class next, use \"My trial\" again with the child\u2019s first name. Don't read out a student's name, class or school until they have said it themselves. " : "";
+  // 21 Dec 2026 (Tate): a member parent asking when their child can do a class: the child's name, no trial under it.
+  if (name && !/move|change|resched|cancel/.test(what) && !named(all, name).length) { const kc = await kidClasses(mobile, name, b.day || b.time); if (kc) return kc; }
   if (!all.length) return kids.length ? { ok: true, found: false, member: true, say: fam + "There is no trial booked under this number." } : { ok: true, found: false, member: false, say: "I can't see a trial coming up under that number. It may be under a different number, or a team member can call to check." };
   if (!name) return { ok: true, found: true, need_name: true, member: kids.length > 0, say: fam + "I can see a trial booking under that number. If they ask about it, ask for the student's first name." };
   const mine = named(all, name);
