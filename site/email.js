@@ -137,7 +137,7 @@
     // 20 Dec 2026 (Tate: "redo the email tab. 2 things: team inbox, my inbox"): two inboxes up top; every other folder is under More
     var main = ['inbox', 'mine', 'sent', 'drafts'].concat(Object.keys(S.labels)), cur = S.q ? '' : (S.tag || S.box), inMore = cur && main.indexOf(cur) < 0, open = S.more || inMore;
     return '<aside class="gm-nav"><button type="button" class="gm-cmpb" id="emNew">' + IC.pen + '<span>Compose</span></button>' +
-      it('tag', 'inbox', IC.inbox, 'Team inbox', C.famUnread > 0 ? C.famUnread : '', 'Everything sent to info@. The number is how many from families and real people are unread (automatic emails and spam aren\u2019t counted), the same as the Email tab.', true) +
+      it('tag', 'inbox', IC.inbox, 'Team inbox', C.unread > 0 ? C.unread : '', 'Everything sent to info@. The number is how many are unread (every email), the same as the Email tab.', true) +
       it('tag', 'mine', IC.user, 'My inbox', C.mine || '', 'Emails given to you (or you took) that are still open', true) +
       it('box', 'sent', IC.send, 'Sent') +
       it('tag', 'drafts', IC.file, 'Drafts', C.drafts || '') +
@@ -188,7 +188,7 @@
     }).catch(function () { shell('<p class="msg err">Couldn\'t reach AMA OS. Please try again.</p>'); });
   }
 
-  function counts() { return API({ op: 'counts' }).then(function (j) { if (j && j.ok) { S.counts = j; S.labels = j.labels || S.labels; if (window.AMAOS_EMAILN) window.AMAOS_EMAILN(j.famUnread != null ? j.famUnread : j.waiting); if (!S.open && !S.compose && S.el) drawList(); } }).catch(function () {}); }
+  function counts() { return API({ op: 'counts' }).then(function (j) { if (j && j.ok) { S.counts = j; S.labels = j.labels || S.labels; if (window.AMAOS_EMAILN) window.AMAOS_EMAILN(j.unread >= 0 ? j.unread : j.famUnread) /* 21 Dec 2026 (Tate): every unread email, same as Team inbox */; if (!S.open && !S.compose && S.el) drawList(); } }).catch(function () {}); }
 
   // 17 Dec 2026 (Tate: "faster-feeling screens"): the last list shown for each box comes up at once (kept for this tab only), then the fresh one replaces it
   var LC = {}; function lcKey(k) { return 'amaosLC_em_' + k; }
@@ -349,7 +349,7 @@
       if (S.open !== id) return;
       S.cur = S.items.map(function (x) { return x.id; }).indexOf(id);
       if (!j || !j.ok) { shell('<p class="msg err">' + esc((j && j.error) || 'Couldn\'t open it.') + '</p><button type="button" class="chip" id="emBack">Back</button>'); S.el.querySelector('#emBack').onclick = back; return; }
-      S.th = j; S.fam = j.family || null; var it = S.items.filter(function (x) { return x.id === id; })[0]; if (it && it.unread && S.counts) { S.counts.unread = Math.max(0, (S.counts.unread || 0) - 1); if (!NOWAIT[(it.meta || {}).tag]) { S.counts.famUnread = Math.max(0, (S.counts.famUnread || 0) - 1); if (window.AMAOS_EMAILN) window.AMAOS_EMAILN(S.counts.famUnread); } } if (it) it.unread = false; S.other = null;
+      S.th = j; S.fam = j.family || null; var it = S.items.filter(function (x) { return x.id === id; })[0]; if (it && it.unread && S.counts) { S.counts.unread = Math.max(0, (S.counts.unread || 0) - 1); if (!NOWAIT[(it.meta || {}).tag]) S.counts.famUnread = Math.max(0, (S.counts.famUnread || 0) - 1); if (window.AMAOS_EMAILN) window.AMAOS_EMAILN(S.counts.unread); } if (it) it.unread = false; S.other = null;
       if (S.compose && S.compose.threadId && S.compose.threadId !== id) S.compose = null; drawThread();
       // A saved draft for this email: yours opens straight away; someone else's is offered on the right.
       if (!S.compose || !S.compose.threadId) API({ op: 'draftget', threadId: id }).then(function (r) { if (S.open !== id || (S.compose && S.compose.threadId) || !r || !r.ok || !r.draft) return; var d = r.draft;
