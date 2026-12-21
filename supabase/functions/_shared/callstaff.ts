@@ -41,7 +41,7 @@ export async function callStaff(days: number, tests = false) {
     return { ...p, total: p.inn + p.out, rated, goodPct: rated ? Math.round((p.good / rated) * 100) : null, avgSecs: p.inn + p.out ? Math.round(p.secs / (p.inn + p.out)) : 0 }; })
     .sort((a, b) => Number(a.name === "Not named") - Number(b.name === "Not named") || b.total - a.total);
   const rated = people.reduce((m, p) => m + p.rated, 0), good = people.reduce((m, p) => m + p.good, 0);
-  const left = await sql`select count(*)::int as n from ama_os.call_ai where status = 'done' and (outcome is null or outcome = 'unknown') and at > now() - interval '90 days'`;
+  const left = await sql`select count(*)::int as n from ama_os.call_ai where status = 'done' and (outcome is null or outcome in ('unknown', 'unrated')) and at > now() - interval '90 days'`;
   return { ok: true, days: n, people, totals: { inn: inAll, out: outAll, missedIn, talked, named, rated, good, goodPct: rated ? Math.round((good / rated) * 100) : null, waiting, staffCalls },
     stillRating: Number(left[0]?.n) || 0 };
 }
