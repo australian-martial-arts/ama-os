@@ -91,6 +91,18 @@ export async function answeredSweep(): Promise<number> {
   let n = 0; for (const x of r) n += await putThrough(s(x.mobile)).catch((e) => { console.log("answered: " + String(e).slice(0, 120)); return 0; });
   return n;
 }
+/** 21 Dec 2026 (Tate, after Tulay's call): Kate offered to put them through, nobody answered, so they heard "We are unable to answer at this time".
+ *  They get the same callback text as when Kate promises a call (voicecbtext.ts: at most once a day per number, only while it is switched on).
+ *  Waits 3 minutes after the offer so an answered transfer has come off first (answeredSweep). */
+export async function unansweredText(): Promise<number> {
+  const r = await sql`select id, name, mobile from ama_os.callbacks where source = ${MISSED} and status = 'open' and connect_at is not null
+    and connect_at < now() - interval '3 minutes' and connect_at > now() - interval '30 minutes' and coalesce(details, '') not like '%Answered by staff%'
+    and not exists (select 1 from ama_os.cache k where k.key = 'cbtext_' || ama_os.callbacks.id)`;
+  let n = 0; const { cbText } = await import("./voicecbtext.ts");
+  for (const x of r) { await sql`insert into ama_os.cache (key, data, at) values (${"cbtext_" + s(x.id)}, '{}'::jsonb, now()) on conflict (key) do nothing`;
+    const res = await cbText(s(x.name), s(x.mobile)).catch((e) => String(e)); if (!/^already/.test(res)) n++; console.log("unanswered text: " + res.slice(0, 80)); }
+  return n;
+}
 /** 21 Dec 2026 (Tate): a voicemail left on the main number (after "We are unable to answer at this time") goes on My Day: added to the caller's open
  *  card, or a card of its own. The words come from the call's transcript (callai.ts). Staff numbers are left out. */
 export const VOICEMAIL = "Voicemail";
