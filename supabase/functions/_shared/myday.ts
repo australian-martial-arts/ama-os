@@ -125,7 +125,7 @@ export type Parts = { ok?: boolean; error?: string; name?: string; info?: Row; g
 export async function callbacksOpen() {
   await sql`update ama_os.callbacks b set status = 'done', done_at = now(), done_how = x.how from (
       select b2.id, case when exists (select 1 from ama_os.calls c join ama_os.sms_threads t on t.id = c.conv_id where right(regexp_replace(t.phone, '\\D', '', 'g'), 9) = right(regexp_replace(b2.mobile, '\\D', '', 'g'), 9)
-        and c.dir = 'out' and c.at > b2.at and c.status = 'completed' and c.duration >= 20) then 'called back'
+        and c.dir = 'out' and c.at > b2.at and c.status = 'completed' and coalesce(c.duration, 0) > 0) then 'called back' -- 21 Dec 2026 (Tate): any answered call back clears it (was 20 seconds or more)
       when exists (select 1 from ama_os.calls c join ama_os.sms_threads t on t.id = c.conv_id where right(regexp_replace(t.phone, '\\D', '', 'g'), 9) = right(regexp_replace(b2.mobile, '\\D', '', 'g'), 9)
         and c.dir = 'in' and c.by_name ilike 'phone voip%' and c.at > b2.at + (case when b2.source = 'Missed call AI' then interval '0' else interval '2 minutes' end) and c.status = 'completed' and c.duration >= 20) then 'they called again and were answered'
       when b2.connect_at is not null and exists (select 1 from ama_os.calls c join ama_os.sms_threads t on t.id = c.conv_id where right(regexp_replace(t.phone, '\\D', '', 'g'), 9) = right(regexp_replace(b2.mobile, '\\D', '', 'g'), 9)
