@@ -4584,6 +4584,8 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
       if ((j.setup || []).length) { var sd = j.setup.filter(function (s) { return s.due && !s.onEnrol; }).length; h += '<div class="tday" style="margin-top:12px">Joining form done, payment not set up (' + j.setup.length + (sd ? ', ' + sd + ' to call today' : '') + ')</div><p class="note">These families are the closest to joining: call them first.</p>' + j.setup.map(scard).join(''); }
       if (later.length) h += '<div class="tday" style="margin-top:12px">Coming up (' + later.length + ')</div>' + later.map(card).join('');
       el.innerHTML = h;
+      if (CSV.focus) { var fc = null, fn = CSV.focus.toLowerCase(); Array.prototype.forEach.call(el.querySelectorAll('.csc'), function (x) { if (!fc && String(x.dataset.fam || '').toLowerCase() === fn) fc = x; }); CSV.focus = '';
+        if (fc) setTimeout(function () { fc.scrollIntoView({ behavior: 'smooth', block: 'center' }); fc.style.outline = '3px solid var(--ok,#0B6A35)'; setTimeout(function () { fc.style.outline = ''; }, 2500); }, 50); }
       Array.prototype.forEach.call(el.querySelectorAll('select[data-f="reason"]'), function (s) { s.onchange = function () { var p = s.parentNode && s.parentNode.querySelector('.cssay'); if (!p) return; if (say[s.value]) { p.hidden = false; p.innerHTML = '<b>Say this:</b> ' + esc(say[s.value]); } else p.hidden = true; }; });
       Array.prototype.forEach.call(el.querySelectorAll('.csa'), function (b) { b.onclick = function () { var c = b.closest('.csc'), m = c.querySelector('.tmsg'), a = b.dataset.a, f = function (n) { var e = c.querySelector('[data-f="' + n + '"]'); return e ? e.value.trim() : ''; };
         if (a === 'confirm' && !confirm('Only if this family has really enrolled: their joining form is signed AND their membership and direct debit are set up in EFC (a trial or starter pack payment does not count). This sends them the "You are enrolled" welcome text and email straight away. Enrol them now?')) return;
@@ -5875,6 +5877,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
        My Day; trial confirmations go to Today's trials. */
     function dayOpen(it) { var h = String(it.href || '');
       if (h === '#myday') return go('today'); // the only lists still pointing here (from a kept copy) are the trial confirmations
+      if (/^#close\?fam=/.test(h)) { CSV.focus = decodeURIComponent(h.split('fam=')[1] || ''); return go('close2'); } // 22 Dec 2026 (Tate): one family's Close the sale card
       if (h === '#check') { // 22 Dec 2026 (Tate): a trial recommendation to check opens today's After-trial check at that trial's school
         var c0 = (it.cards && it.cards[0]) || it, lc = String(c0.s || c0.loc || '').split(/[ ,\u00b7]/)[0];
         if (typeof CK === 'object') { if (/^(Marrickville|Concord|Sydenham|Auburn|Sylvania)$/.test(lc)) CK.loc = lc; CK.date = ''; CK.open = ''; } return go('checkday'); }

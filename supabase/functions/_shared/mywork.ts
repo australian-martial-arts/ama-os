@@ -120,6 +120,11 @@ export async function mywork(me: { name: string; first: string; hubRole: string 
     for (const g of await deps.queues()) {
       if (!g.n || MYQ.skip.includes(s(g.k))) continue;
       if (!acc.all) { const need = s(MYQ.areaOf[s(g.k)]).toLowerCase(); if (need && !(areas.includes(need) && !areas.includes("-" + s(g.k)))) continue; }
+      // 22 Dec 2026 (Tate: "fix this in my day so it goes somewhere useful"): Close the sale calls are one row per family, each opening that family's card
+      const cl = s(g.k) === "close" && Array.isArray(g.cards) ? (g.cards as Row[]).filter((c) => s(c.n)) : [];
+      if (cl.length) { cl.slice(0, 15).forEach((c) => add({ area: "Sales", stage: "Close the sale call", who: s(c.n) + (s(c.p) ? " (" + s(c.p) + ")" : ""), why: [s(c.d), s(c.s)].filter(Boolean).join(" · ").slice(0, 160), days: 0, href: "#close?fam=" + encodeURIComponent(s(c.n)), team: true, verb: "Call" }));
+        if (cl.length > 15) add({ area: "Sales", stage: "Close the sale calls", who: (cl.length - 15) + " more families", why: s(g.why).slice(0, 160), days: 0, href: "#close", team: true, verb: "Open" });
+        continue; }
       const names = ((g.names as string[]) || []).slice(0, 3).join(", "), n = Number(g.n);
       add({ area: "Members", stage: g.title || g.t || "My Day list", who: n + (n === 1 ? " family" : " families") + (names ? ": " + names + (n > 3 ? " and more" : "") : ""), why: s(g.why).slice(0, 160), days: 0, href: g.href && g.href !== "#" && g.href !== "#myday" ? g.href : (MYQ.href[s(g.k)] || "#today"), team: true, verb: MYQ.verb[s(g.k)] || "Open" });
     }
