@@ -52,11 +52,22 @@ const SYSTEM = "You read transcripts of phone calls to AMA (Australian Martial A
   "\"severity\": \"low, medium or high\", \"outcome\": \"good, okay or poor (see below)\", \"why\": \"one sentence a manager can act on, naming the family and the problem, or empty when there is no problem\", " +
   "\"staff\": \"the first name of the AMA staff member on the call if they say it, else empty (if AMA's AI receptionist Kate or Jess is the AMA side, that name)\", \"caller\": \"the caller's name if said, else empty\", " +
   "\"who\": \"every line's number followed by its letter, comma-separated, covering every line, e.g. 1R,2A,3C,4C,5A: A = AMA side (staff or AMA's AI receptionist), C = caller, R = recorded or automatic message (this call is recorded, voicemail, hold message)\"}. " +
-  "problem is true only when a manager should look at this call: the caller is upset or complaining, says they will cancel or leave because of something, reports an injury that happened at AMA (in class, at camp, at a party, on the premises) or a safety worry about AMA, " +
-  "raises anything about a child's safety or wellbeing, a staff member is rude or unprofessional, there is a dispute about money, a legal threat, or a promise AMA made was not kept. " +
-  "Routine bookings, questions, holds, ordinary cancellations without a complaint, and missed or very short calls are not problems. " +
-  "An injury or illness that did not happen at AMA, given as the reason for a hold, pause, absence, make-up class or cancellation (for example a sports injury, a broken arm, surgery, a medical certificate), is routine, not a problem, " +
-  "unless the caller is also upset or complaining about how AMA handled it. " +
+  // 22 Dec 2026 (Tate: "revamp what a problem call is"): a problem is something AMA did or didn't do, or something that happened at AMA, that a manager
+  // needs to act on. Worries from outside AMA, nervous children, routine requests and calls that ended sorted are not problems.
+  "problem is true ONLY when a manager needs to act because of something AMA did or didn't do, or something that happened at AMA. It is a problem when: " +
+  "(1) money: the family was charged wrongly, charged after cancelling or during an agreed hold, is owed a refund, or disputes a fee; " +
+  "(2) AMA let them down: an email, call, form or request went unanswered, a cancellation or hold wasn't processed, or AMA didn't do what it said it would; " +
+  "(3) a complaint about AMA: an instructor, staff member, class, school, booking or the AI receptionist, and the caller is clearly unhappy about it (not just asking); " +
+  "(4) leaving because of AMA: they are cancelling or thinking of it because of something about AMA (a class, an instructor, a bad experience, fees, the schedule changing); " +
+  "(5) safety at AMA: a child or adult was hurt at AMA (class, camp, party, premises), a child was unsupervised, left, collected by the wrong person, or hurt or bullied by another AMA student, or any worry about how an AMA staff member treats a child; " +
+  "(6) privacy or legal: another family's details were sent or said to them, a legal threat, or a formal complaint body mentioned; " +
+  "(7) the caller was angry, swore or was very distressed with the AMA side, or asked for a person and never got one and is upset about it. " +
+  "It is NOT a problem: bookings, questions, prices, class times; asking for a hold, pause, make-up class or cancellation, including talking about fees calmly; a child who is nervous, shy, anxious or not enjoying class, " +
+  "unless the caller says something happened at AMA; worries from outside AMA (bullying at school or preschool, family matters, an injury or illness that didn't happen at AMA, a medical certificate); " +
+  "a caller who was a little frustrated but the call ended sorted; voicemail, wrong numbers, sales calls, and missed or very short calls; and AMA staff testing the phones or the AI receptionist. " +
+  "kind: money = billing dispute, AMA let them down = promise not kept, a complaint = complaint (or staff conduct when it is about how a staff member behaved), leaving = leaving, safety = injury or child safety, privacy or legal = legal, angry = upset. " +
+  "severity: high = a child's safety, an injury needing treatment, a staff member's conduct with a child, a privacy breach, or a legal threat; medium = money owed or charged wrongly, AMA failed to act, or a family leaving because of AMA; low = everything else. " +
+  "why: one sentence saying what went wrong and what the manager should do, naming the family. " +
   OUTCOME + " Australian English. No emoji."; // 18 Dec 2026 (Tate: a hold for a ligament injury shouldn't be a problem call)
 
 type Line = { ch: number; t: number; text: string; w?: string };
@@ -107,7 +118,9 @@ export async function callAiTick() {
         on conflict (call_id) do update set status = 'done', tries = excluded.tries, tried_at = now(), transcript = excluded.transcript, summary = excluded.summary, problem = excluded.problem,
           kind = excluded.kind, severity = excluded.severity, why = excluded.why, error = null, staff_name = excluded.staff_name, caller_name = excluded.caller_name, labelled = true, outcome = excluded.outcome, updated_at = now()`;
       out.push(id + (redo ? " relabelled" : "") + (v.problem ? " PROBLEM " + v.kind : " ok"));
-      if (v.problem && !redo) await alert(id, s(c.conv_id), s(c.name) || s(c.phone) || "A caller", v);
+      // 22 Dec 2026 (Tate): a call from a staff phone (testing the phones or Kate) is never alerted
+      const staffPhone = v.problem && !redo && s(c.phone).replace(/\D/g, "").length >= 9 ? (await sql`select 1 from ama_os.staff where right(regexp_replace(coalesce(phone, ''), '\\D', '', 'g'), 9) = ${s(c.phone).replace(/\D/g, "").slice(-9)} limit 1`).length > 0 : false;
+      if (v.problem && !redo && !staffPhone) await alert(id, s(c.conv_id), s(c.name) || s(c.phone) || "A caller", v);
     } catch (e) {
       const msg = String((e as Error)?.message ?? e).slice(0, 200);
       await sql`insert into ama_os.call_ai (call_id, conv_id, at, status, tries, tried_at, error) values (${id}, ${s(c.conv_id)}, ${c.at}, 'waiting', ${(Number(c.tries) || 0) + 1}, now(), ${msg})
@@ -147,6 +160,8 @@ async function rateOld() {
 
 async function alert(id: string, conv: string, who: string, v: { kind: string; severity: string; why: string }) {
   const c = await alertCfg(); if (!c.on || !c.people.length) return;
+  // 22 Dec 2026 (Tate): one alert per call. When Kate puts a caller through, each part of the call is read separately, so a second part within 45 minutes isn't alerted again.
+  const dup = await sql`select 1 from ama_os.call_ai where conv_id = ${conv} and call_id <> ${id} and alerted_at > now() - interval '45 minutes' limit 1`; if (dup.length) return;
   const { notify } = await import("./push.ts");
   const title = "Call to check: " + who.slice(0, 40), body = (v.severity === "high" ? "Urgent. " : "") + (v.why || v.kind);
   await notify(c.people, { title, body, url: "/#/texts?conv=" + encodeURIComponent(conv), tag: "callai-" + id }).catch((e) => console.log("callai push " + String(e).slice(0, 100)));

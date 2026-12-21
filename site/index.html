@@ -5874,6 +5874,9 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
        My Day; trial confirmations go to Today's trials. */
     function dayOpen(it) { var h = String(it.href || '');
       if (h === '#myday') return go('today'); // the only lists still pointing here (from a kept copy) are the trial confirmations
+      if (h === '#check') { // 22 Dec 2026 (Tate): a trial recommendation to check opens today's After-trial check at that trial's school
+        var c0 = (it.cards && it.cards[0]) || it, lc = String(c0.s || c0.loc || '').split(/[ ,\u00b7]/)[0];
+        if (typeof CK === 'object') { if (/^(Marrickville|Concord|Sydenham|Auburn|Sylvania)$/.test(lc)) CK.loc = lc; CK.date = ''; CK.open = ''; } return go('checkday'); }
       if (!h || h === '#') { var cards = document.querySelectorAll('#tabDay .dayit'), c = null; // nothing to open: show its card on My Day
         Array.prototype.forEach.call(cards, function (x) { if (!c && x.__it === it) c = x; });
         if (c) { c.scrollIntoView({ behavior: 'smooth', block: 'center' }); c.style.outline = '3px solid var(--ok,#0B6A35)'; setTimeout(function () { c.style.outline = ''; }, 2000); } return; }

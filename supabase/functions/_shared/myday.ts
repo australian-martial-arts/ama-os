@@ -189,7 +189,8 @@ export async function mydayQueues(parts: Parts, mk: (x: string) => void = () => 
     const cb = await callbacksOpen().catch(() => [] as Row[]);
     add("callback", "Calls to return (from the AI receptionist)", "#texts", cb, "The receptionist told them a team member would call back. Call them from GHL; it comes off this list once you've spoken (or texted them).", (x) => s(x.name) + " " + s(x.mobile) + " (" + (({ cancel: "wants to cancel", hold: "wants a hold", trial: "trial", billing: "billing", class: "classes", event: "camp or Parents' Night Out", urgent: "URGENT" } as Record<string, string>)[s(x.topic)] || "call back") + (x.details ? ": " + s(x.details).slice(0, 80) : "") + ")");
   }
-  hub("recnow"); hub("winback");
+  // 22 Dec 2026 (Tate, video of Bianca's My Day): "Check trial recommendations" opened the Trials follow-up list (old trials). It opens the After-trial check.
+  { const g = hubG.get("recnow"); if (g) { g.href = "#check"; q.push(g); } } hub("winback");
   { const cl = await safe("confirm", () => confirmLists()); // 8 Dec 2026: online bookings to confirm + tomorrow's 24-hour calls, built by AMA OS
     if (cl && cl.ok) {
       const cf = items(cl, "confirm"), c24 = items(cl, "call24");
