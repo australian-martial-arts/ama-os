@@ -253,4 +253,13 @@ From about 12:46 GHL's Custom Webhook step ("#1 Check admin roster") hung on "Pr
 - **Voicemails to My Day** (`voicemailSweep`): words after "We are unable to answer" go onto the caller's open card, or a card of their own (source Voicemail). Staff numbers left out.
 - **Members**: "My trial" with just the number (no name) also says if it's a current member family (EFC live list), so Kate skips trial questions.
 - **Answers Kate gives** (`_shared/voiceanswers.ts`, settings `voice_answers`): "Add an answer" under each question in the weekly report; Mark approves (his own count as approved); approved ones come back to Kate with Find classes (answers_say).
-- Script lines for members and answers (and the discounts) are in both agents' drafts, not live until published.
+- Script lines for members, answers and discounts are live in both agents (published 21 Dec, evening).
+
+## 21 Dec 2026 (evening, Tate, after Tulay Younes's 4:48pm call)
+- **Callback text when a transfer isn't answered** (`unansweredText` in `_shared/voicemissedcall.ts`): Kate put them through, nobody answered within 3 minutes and the card is still open, so they get the callback text once.
+- **Opening line** (said once, after they give the reason): Reception says sorry, our staff are unavailable right now, she'll try to help, otherwise the team will call back. Missed Call says the team is busy teaching, she'll try to help, otherwise someone will call back once they're off the mats.
+- **Saying no politely**: when we can't do what they ask (too young or old for that school, class not run there, time full), Kate says sorry first, explains simply and offers the closest thing we have (for example Mini Dragons at Marrickville for a 2-year-old wanting Concord). If the child is old enough soon, she says when they can start and can book a trial from then.
+- **Only offer what the actions return**: no offering to "check" for a class she hasn't been shown.
+- **Names**: if corrected, say sorry once and use their version; leave out a name she's unsure how to say.
+- **Unhappy about an AI**: no arguing; take name and number, Request callback (or Connect to staff), wrap up kindly.
+- All of the above is live in both agents (published 21 Dec, evening; GHL kept the version numbers v13 / v9).
