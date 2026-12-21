@@ -19,7 +19,7 @@ const SYSTEM = "You sort transcripts of phone calls to AMA, a martial arts schoo
   "Not gaps: things Kate is meant to pass to staff (cancelling, medical holds, billing, complaints, injuries, asking for a person), silence, mishearing that was fixed, or small talk. Empty list when there are none. Australian English.";
 async function ask(system: string, text: string, max: number): Promise<Row> {
   const k = await key("ANTHROPIC_API_KEY"); if (!k) throw new Error("No AI key");
-  const r = await claudeFetch("https://api.anthropic.com/v1/messages", { method: "POST", signal: AbortSignal.timeout(60000), headers: { "x-api-key": k, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+  const r = await claudeFetch("https://api.anthropic.com/v1/messages", { method: "POST", signal: AbortSignal.timeout(60000), headers: { "x-api-key": k, "anthropic-version": "2023-06-01", "content-type": "application/json", "x-ama-use": system === SYSTEM ? "calls:sort" : "calls:week" },
     body: JSON.stringify({ model: "claude-haiku-5-5", max_tokens: max, system, messages: [{ role: "user", content: text }] }) });
   const j = await r.json().catch(() => ({})) as { content?: { type?: string; text?: string }[]; error?: { message?: string } };
   if (!r.ok) throw new Error("AI " + r.status + " " + s(j.error?.message).slice(0, 100));

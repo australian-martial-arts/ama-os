@@ -2321,7 +2321,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
     var voHead = function () { return VOCSS + '<h2 class="sec">AI receptionist</h2>'; };
     /* 20 Dec 2026 (Tate): the weekly call report: what people rang about, what Kate couldn't answer, how many became trials. Mark and Tate only, read only. */
     function voiTabs(nav) { var t = VOI.tab || 'day', b = function (k, l) { return '<button type="button" data-vt="' + k + '" aria-pressed="' + (t === k) + '">' + l + '</button>'; };
-      return '<div class="vo-tb"><div class="vo-seg" role="group" aria-label="View">' + b('day', 'Each day') + b('week', 'Weekly report') + b('staff', 'Staff calls') + b('set', 'Settings') + '</div>' + (nav || '') + '</div>'; }
+      return '<div class="vo-tb"><div class="vo-seg" role="group" aria-label="View">' + b('day', 'Each day') + b('week', 'Weekly report') + b('staff', 'Staff calls') + b('cost', 'Costs') + b('set', 'Settings') + '</div>' + (nav || '') + '</div>'; }
     function voiTabWire(el) { Array.prototype.forEach.call(el.querySelectorAll('[data-vt]'), function (b) { b.onclick = function () { VOI.tab = b.dataset.vt; loadVoice(); }; }); }
     function voNav(attr, label, canNext, prevT, nextT) { return '<div class="vo-nav"><button type="button" ' + attr + '="-1" title="' + prevT + '" aria-label="' + prevT + '">\u2039</button><b>' + esc(label) + '</b><button type="button" ' + attr + '="1" title="' + nextT + '" aria-label="' + nextT + '"' + (canNext ? '' : ' disabled') + '>\u203a</button></div>'; }
     function voCard(title, count, body, note, right) { return '<div class="vo-c"><div class="vo-ch"><b>' + esc(title) + '</b>' + (count != null && count !== '' ? '<em>' + esc(String(count)) + '</em>' : '') + '<span class="sp"></span>' + (right || '') + '</div>' + (note ? '<p class="vo-cn">' + note + '</p>' : '') + '<div class="vo-cb">' + body + '</div></div>'; }
@@ -2331,6 +2331,27 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
     /* 21 Dec 2026 (Tate: "a calls dashboard ... who answers the most calls, who places the most ... and the positivity of those calls"). Mark and Tate only.
        Who took each call comes from the transcript (the desk phones share one GHL login); the outcome is the AI's read of each transcript. */
     function loadVoiStaff(n) { window.AMAOS_HUBACT({ kind: 'callstaff', days: VOI.sdays || 30, tests: !!VOI.tests }).catch(function () { return null; }).then(function (j) { if (CUR !== 'voice' || n !== VOI.n) return; drawVoiStaff(j || { ok: false, error: 'No answer just now.' }); }); }
+    /* 22 Dec 2026 (Tate: "add cost tracking for kate"): Kate's talk time on GHL Voice AI times the rate entered here, plus Claude reading each call */
+    function loadVoiCost(n, perMin) { var b = { kind: 'katecost', days: VOI.cdays || 30, tests: !!VOI.tests }; if (perMin != null) b.perMin = perMin;
+      window.AMAOS_HUBACT(b).catch(function () { return null; }).then(function (j) { if (CUR !== 'voice' || n !== VOI.n) return; drawVoiCost(j || { ok: false, error: 'No answer just now.' }); }); }
+    function drawVoiCost(j) {
+      var el = $('tabVoice'), d = VOI.cdays || 30, seg = '<div class="vo-seg" role="group" aria-label="Period" style="margin-left:auto">' + [7, 30, 90].map(function (k) { return '<button type="button" data-vcd="' + k + '" aria-pressed="' + (d === k) + '">' + k + ' days</button>'; }).join('') + '</div>';
+      var h = voHead() + voiTabs(seg);
+      if (!j.ok) { el.innerHTML = h + '<p class="msg err">' + esc(j.error || 'Could not load.') + '</p>'; voiTabWire(el); return; }
+      var T = j.totals, usd = function (v, dp) { return v == null ? '\u2013' : 'US$' + Number(v).toFixed(dp == null ? 2 : dp); }, mins = function (m) { return m >= 60 ? Math.floor(m / 60) + 'h ' + Math.round(m % 60) + 'm' : Math.round(m) + 'm'; };
+      var dmy = function (s) { var x = new Date(s + 'T12:00:00'); return x.toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short' }); };
+      h += '<div class="vo-tiles">' + voTile('Kate\u2019s cost', j.perMin ? usd(T.totalUsd) : 'Set the rate', j.perMin ? 'Last ' + d + ' days' : 'Enter GHL\u2019s Voice AI price below', true) +
+        voTile('Per week', j.perMin ? usd(T.perWeek) : '\u2013', j.perMin ? usd(T.perDay) + ' a day' : '') + voTile('Per call Kate took', j.perMin ? usd(T.perCall) : '\u2013', T.kateCalls + ' calls, ' + T.passed + ' passed to staff') +
+        voTile('Kate\u2019s talk time', mins(T.kateMins), 'AI reading calls: ' + usd(T.aiUsd)) + '</div>';
+      var rows = j.list.filter(function (x) { return x.kateCalls || x.aiUsd; }).map(function (x) { return '<tr><td>' + esc(dmy(x.day)) + '</td><td>' + x.kateCalls + '</td><td>' + x.passed + '</td><td>' + mins(x.kateMins) + '</td><td>' + usd(x.voiceUsd) + '</td><td>' + usd(x.aiUsd, 3) + '</td><td><b>' + (j.perMin ? usd(x.totalUsd) : '\u2013') + '</b></td><td>' + (j.perMin && x.perCall != null ? usd(x.perCall) : '\u2013') + '</td></tr>'; }).join('');
+      h += voCard('Each day', null, rows ? '<div class="vs-wrap"><table class="vs-t"><thead><tr><th>Day</th><th>Kate took</th><th>Passed to staff</th><th>Kate\u2019s time</th><th>Voice AI</th><th>AI reading</th><th>Total</th><th>Per call</th></tr></thead><tbody>' + rows + '</tbody></table></div>' : '<p class="note">No calls with Kate in this period.</p>',
+        'Kate\u2019s time is how long she was on each call, up to the moment a staff member picked up when she put someone through. AI reading is Claude reading, sorting and rating each call\u2019s transcript' + (j.aiSince ? ', counted from ' + esc(new Date(j.aiSince).toLocaleDateString('en-AU', { day: 'numeric', month: 'short' })) : ' (counted from today)') + '. Amounts are in US dollars, as GHL and Claude bill.' + (j.testCalls && !VOI.tests ? ' Test calls from staff phones (' + j.testCalls + ') aren\u2019t counted.' : ''));
+      h += voCard('Voice AI rate', null, '<div class="vo-tog"><span class="w"><b>GHL Voice AI, per minute (US$)</b><small>' + (j.perMin ? 'US$' + j.perMin + ' a minute' + (j.rateBy ? ', set by ' + esc(j.rateBy) : '') : 'Not set: costs show talk time only.') + '</small></span><input id="vcRate" inputmode="decimal" placeholder="0.13" value="' + (j.perMin || '') + '" style="width:110px"><button type="button" class="chip" id="vcSave">Save</button></div>',
+        'Find it in GHL under Settings, Billing (Voice AI usage). GHL\u2019s API doesn\u2019t report it, so it\u2019s entered here.');
+      el.innerHTML = h; voiTabWire(el);
+      Array.prototype.forEach.call(el.querySelectorAll('[data-vcd]'), function (b) { b.onclick = function () { VOI.cdays = Number(b.dataset.vcd); loadVoice(); }; });
+      $('vcSave').onclick = function () { var v = String($('vcRate').value || '').replace(/[^0-9.]/g, ''); if (!v) return; this.disabled = true; this.textContent = 'Saving\u2026'; loadVoiCost(VOI.n, Number(v)); };
+    }
     function drawVoiStaff(j) {
       var el = $('tabVoice'), d = VOI.sdays || 30, seg = '<div class="vo-seg" role="group" aria-label="Period" style="margin-left:auto">' + [7, 30, 90].map(function (k) { return '<button type="button" data-vsd="' + k + '" aria-pressed="' + (d === k) + '">' + k + ' days</button>'; }).join('') + '</div>';
       var h = voHead() + voiTabs(seg);
@@ -2386,7 +2407,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
       Array.prototype.forEach.call(el.querySelectorAll('[data-vw]'), function (x) { x.onclick = function () { var d = new Date(VOI.week + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + 7 * (+x.dataset.vw)); VOI.week = d.toISOString().slice(0, 10); loadVoice(); }; });
       if ($('voT')) $('voT').onchange = function () { VOI.tests = this.checked; loadVoice(); };
     }
-    function loadVoice() { var el = $('tabVoice'), n = ++VOI.n; el.innerHTML = voHead() + voiTabs() + '<p class="note">Loading\u2026</p>'; voiTabWire(el); if (VOI.tab === 'week') return loadVoiWeek(n); if (VOI.tab === 'staff') return loadVoiStaff(n); if (VOI.tab === 'set') return drawVoiSet();
+    function loadVoice() { var el = $('tabVoice'), n = ++VOI.n; el.innerHTML = voHead() + voiTabs() + '<p class="note">Loading\u2026</p>'; voiTabWire(el); if (VOI.tab === 'week') return loadVoiWeek(n); if (VOI.tab === 'staff') return loadVoiStaff(n); if (VOI.tab === 'cost') return loadVoiCost(n); if (VOI.tab === 'set') return drawVoiSet();
       window.AMAOS_HUBACT({ kind: 'voicesummary', day: VOI.day, tests: !!VOI.tests }).catch(function () { return null; }).then(function (j) { if (CUR !== 'voice' || n !== VOI.n) return; drawVoice(j || { ok: false, error: 'No answer just now.' }); }); }
     /* 17 Dec 2026 (Tate): the text with the camp or Parents' Night Out booking page. Shows the exact wording before it is switched on. */
     function loadVoiLink(on, days) { var b = { kind: 'voicelinks' }; if (typeof on === 'boolean') b.on = on; if (typeof days === 'boolean') b.days = days; window.AMAOS_HUBACT(b).catch(function () { return null; }).then(function (r) {

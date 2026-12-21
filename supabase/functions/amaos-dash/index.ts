@@ -1337,6 +1337,9 @@ Deno.serve(async (req) => {
       if (kind === "voiceoffers" && (me.first === "mark" || me.first === "tate")) { const { offersEdit } = await import("../_shared/voiceoffers.ts"); return json(await offersEdit(me.name, body)); } // 17 Dec 2026: offers the AI receptionist may mention
       if (kind === "voiceweek" && (me.first === "mark" || me.first === "tate")) { const { voiceWeek } = await import("../_shared/voiceweek.ts"); return json(await voiceWeek(body.week, body.tests === true)); } // 20 Dec 2026 (Tate): the weekly call report
       if (kind === "callstaff" && (me.first === "mark" || me.first === "tate")) { const { callStaff } = await import("../_shared/callstaff.ts"); return json(await callStaff(Number(body.days) || 30, body.tests === true)); } // 21 Dec 2026: Staff calls dashboard
+      if (kind === "katecost" && (me.first === "mark" || me.first === "tate")) { const K = await import("../_shared/katecost.ts"); // 22 Dec 2026: what Kate costs
+        if (body.perMin != null) { const r = await K.kateRateSet({ name: String(me.name) }, body.perMin); if (!r.ok) return json(r); }
+        return json(await K.kateCost(Number(body.days) || 30, body.tests === true)); }
       if (kind === "voicesummary" && (me.first === "mark" || me.first === "tate")) { const { voiceSummary } = await import("../_shared/voicesummary.ts"); return json(await voiceSummary(body.day, body.tests === true)); } // 17 Dec 2026: the AI receptionist's day
       if (kind === "ping") return json({ ok: true, isolate: ISOLATE, up: Math.round((Date.now() - ISOLATE_AT) / 1000), bg: BG_RUNNING });
       if (kind === "seccheck" && can(me, "diag")) { // 8 Dec 2026: the read-only security check (same queries as security-check.yml): names and permission flags only

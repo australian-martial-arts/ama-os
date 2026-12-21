@@ -75,7 +75,7 @@ async function judge(lines: Line[], who: string) {
   const k = await key("ANTHROPIC_API_KEY"); if (!k) throw new Error("No AI key");
   const text = "Caller on file: " + (who || "unknown") + "\n\n" + lines.map((l, i) => (i + 1) + ". [ch " + (l.ch || "?") + "] " + l.text).join("\n").slice(0, 30000);
   const r = await claudeFetch("https://api.anthropic.com/v1/messages", { method: "POST", signal: AbortSignal.timeout(90000),
-    headers: { "x-api-key": k, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+    headers: { "x-api-key": k, "anthropic-version": "2023-06-01", "content-type": "application/json", "x-ama-use": "calls:read" },
     body: JSON.stringify({ model: "claude-haiku-5-5", max_tokens: 6000, system: SYSTEM, messages: [{ role: "user", content: text }] }) });
   const j = await r.json().catch(() => ({})) as { content?: { type?: string; text?: string }[]; error?: { message?: string }; stop_reason?: string };
   if (!r.ok) throw new Error("AI " + r.status + " " + s(j.error?.message).slice(0, 100));
@@ -144,7 +144,7 @@ async function rateOld() {
     const side: Record<string, string> = { s: "A", c: "C", x: "R" };
     const lines = (r.transcript as Line[]).map((l) => (side[s(l.w)] ?? "?") + ": " + s(l.text)).join("\n").slice(0, 20000);
     const res = await claudeFetch("https://api.anthropic.com/v1/messages", { method: "POST", signal: AbortSignal.timeout(40000),
-      headers: { "x-api-key": k, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+      headers: { "x-api-key": k, "anthropic-version": "2023-06-01", "content-type": "application/json", "x-ama-use": "calls:rate", "x-ama-ref": s(r.call_id) },
       body: JSON.stringify({ model: "claude-haiku-5-5", max_tokens: 2000, system: RATE, messages: [{ role: "user", content: lines }] }) });
     if (!res.ok) break; // try again next minute
     const j = await res.json().catch(() => ({})) as { content?: { type?: string; text?: string }[] };

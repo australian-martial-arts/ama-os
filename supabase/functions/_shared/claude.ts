@@ -6,7 +6,24 @@ import { key } from "./keys.ts";
 
 const RETRY = new Set([401, 403, 429, 529]);
 
+// 22 Dec 2026 (Tate: "cost tracking for Kate"): what each Messages request used is kept in ama_os.ai_usage (tokens only, no content).
+// A caller can label it with the headers x-ama-use (what it was for, e.g. kate:read) and x-ama-ref (e.g. the call id); both are taken
+// off before the request goes to Claude.
+async function logUse(url: string, init: RequestInit, r: Response, use: string, ref: string) {
+  try {
+    if (!/\/v1\/messages$/.test(url) || !r.ok) return;
+    const b = JSON.parse(String(init.body ?? "{}")) as { model?: string; stream?: boolean }; if (b.stream) return;
+    const j = await r.clone().json() as { model?: string; usage?: { input_tokens?: number; output_tokens?: number; cache_read_input_tokens?: number; cache_creation_input_tokens?: number } };
+    const u = j.usage ?? {}; const { sql } = await import("./amaos.ts");
+    await sql`insert into ama_os.ai_usage (model, purpose, ref, in_tok, out_tok, cache_read, cache_write) values (${String(j.model || b.model || "")}, ${use}, ${ref}, ${u.input_tokens ?? 0}, ${u.output_tokens ?? 0}, ${u.cache_read_input_tokens ?? 0}, ${u.cache_creation_input_tokens ?? 0})`;
+  } catch (_) { /* logging never stops the request */ }
+}
 export async function claudeFetch(url: string, init: RequestInit = {}): Promise<Response> {
+  const h0 = new Headers(init.headers ?? {}), use = (h0.get("x-ama-use") ?? "").slice(0, 60), ref = (h0.get("x-ama-ref") ?? "").slice(0, 80);
+  if (h0.has("x-ama-use") || h0.has("x-ama-ref")) { h0.delete("x-ama-use"); h0.delete("x-ama-ref"); init = { ...init, headers: h0 }; }
+  const r0 = await claudeSend(url, init); await logUse(url, init, r0, use, ref); return r0;
+}
+async function claudeSend(url: string, init: RequestInit): Promise<Response> {
   const r = await fetch(url, init);
   if (r.ok) return r;
   let swap = RETRY.has(r.status) || (r.status === 404 && /\/batches\//.test(url));
