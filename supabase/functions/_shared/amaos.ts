@@ -56,6 +56,7 @@ export async function hasStepUp(req: Request, userId: string) {
 }
 
 const SECOND_STEP = ["owner", "full", "admin"];
+export const ALT_SITE = /^https:\/\/ama-os\.australianmartialarts\.com\.au$/;
 export type Staff = { name: string; role: string; email: string; first: string; login: string; perms: string[] };
 /** 8 Dec 2026 (Tate): AMA OS permissions (ama_os.permissions). 'admin' means every permission.
  *  Two kinds: a switch for each screen in the menu ("s.<menu id>"), and actions/data inside screens. Edited on Staff access. */
@@ -127,7 +128,10 @@ export async function requireStaff(req: Request): Promise<{ staff?: Staff; error
     order by (role = 'full') desc, preview desc limit 1`;
   if (!rows.length || !rows[0].preview) return { error: "Not allowed.", status: 403 };
   const s = rows[0];
-  if (SECOND_STEP.includes(s.role) && String(claims(auth).aal ?? "aal1") !== "aal2" && !passkeySignIn(auth) && !(await hasStepUp(req, u.id))) return { error: "Confirm it's you first.", status: 403 };
+  // 21 Dec 2026 (Tate): on AMA OS's second address mobile + PIN is enough for owners and admins (as the sign-in check in me.ts says);
+  // before this, every change they made there was refused with "Confirm it's you first". "Needs a passkey" still applies everywhere.
+  const altSite = ALT_SITE.test(req.headers.get("origin") ?? "");
+  if (!altSite && SECOND_STEP.includes(s.role) && String(claims(auth).aal ?? "aal1") !== "aal2" && !passkeySignIn(auth) && !(await hasStepUp(req, u.id))) return { error: "Confirm it's you first.", status: 403 };
   // 19 Dec 2026 (Tate): "needs a passkey to sign in" (Staff access): only a passkey counts, not an authenticator code
   if (s.need_passkey && !passkeySignIn(auth) && !(await hasStepUp(req, u.id))) return { error: "Confirm it's you with your passkey first.", status: 403 };
   return { staff: { name: s.name, role: s.role, email: s.email, first: String(s.name).trim().split(/\s+/)[0].toLowerCase(), login: u.digits || String(s.phone ?? "").replace(/\D/g, "") || u.email, perms: effectivePerms((s.perms ?? []) as string[], String(s.hub_role ?? "")) } };

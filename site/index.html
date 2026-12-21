@@ -7230,6 +7230,9 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
         var meUrl = function (u) { return fetch(C.supabaseUrl + '/functions/v1/' + u, { method: 'POST', headers: hdr }).then(function (res) { if (res.status >= 500) throw new Error('down'); return res.json(); }); };
         return meUrl('amaos-dash?me=1').catch(function () { return meUrl('amaos-me'); })
           .then(function (j) {
+            // 21 Dec 2026 (Tate): someone who needs a passkey, on the second address (no passkeys there): sign in at ama-os.train-ama.com instead
+            if (!j.ok && j.mfa && j.moveTo && !PK_OK) { show('stepMfa'); $('mfaIntro').innerHTML = 'You sign in to AMA OS with a passkey, and passkeys only work at <b>ama-os.train-ama.com</b>. Taking you there\u2026'; ['mfaForm', 'mfaQr', 'mfaSecret', 'pkUseBtn', 'totpShowBtn'].forEach(function (k) { if ($(k)) $(k).hidden = true; });
+              sb.auth.signOut({ scope: 'local' }).finally(function () { setTimeout(function () { location.href = j.moveTo; }, 1800); }); return; }
             if (!j.ok && j.mfa) { msg(''); return startMfa(j.passkeys || 0, !!j.passkeyOnly); }
             if (!j.ok) { msg(j.error || 'Not allowed.', 'err'); sb.auth.signOut({ scope: 'local' }); show('stepEmail'); return; }
             idle(); $('pkAddBtn').hidden = true; window.__siMe = Math.round(performance.now() - siT);

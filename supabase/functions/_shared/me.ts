@@ -21,13 +21,14 @@ export async function whoAmI(req: Request, json: (b: unknown, s?: number) => Res
     // 21 Dec 2026 (Tate): no passkey step at AMA OS's second address (ama-os.australianmartialarts.com.au): passkeys belong to train-ama.com
     // and can't work there, so mobile + PIN is enough on that address. ama-os.train-ama.com keeps the passkey step.
     const altSite = /^https:\/\/ama-os\.australianmartialarts\.com\.au$/.test(req.headers.get("origin") ?? "");
-    const needs = (SECOND_STEP_ROLES.includes(s.role) || pkOnly) && !altSite;
+    // 21 Dec 2026 (Tate): but someone who "needs a passkey to sign in" still does: there they're sent to ama-os.train-ama.com (moveTo)
+    const needs = (SECOND_STEP_ROLES.includes(s.role) && !altSite) || pkOnly;
     const aal = String(claims(auth).aal ?? "aal1");
     const native = passkeySignIn(auth);
     const passkey = needs && (aal !== "aal2" || pkOnly) ? (native || await hasStepUp(req, u.id)) : false;
     if (needs && (aal !== "aal2" || pkOnly) && !passkey) {
       const pk = await sql`select count(*)::int as n from ama_os.passkeys where user_id = ${u.id}`;
-      return json({ ok: false, mfa: true, passkeyOnly: pkOnly, passkeys: pk[0].n, name: s.name, role: s.role, error: "Confirm it's you." }, 403);
+      return json({ ok: false, mfa: true, passkeyOnly: pkOnly, passkeys: pk[0].n, name: s.name, role: s.role, error: "Confirm it's you.", ...(altSite ? { moveTo: "https://ama-os.train-ama.com/" } : {}) }, 403);
     }
     if (req.headers.get("x-amaos-event") === "signin") {
       bg(sql`insert into ama_os.audit (actor, actor_login, role, action, detail)
