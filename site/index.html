@@ -6614,7 +6614,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
         document.head.appendChild(st); }
       function show(c) {
         css(); var box = document.getElementById('clBox'); if (!box) { box = document.createElement('div'); box.id = 'clBox'; document.body.appendChild(box); }
-        var live = /ringing|in-progress|initiated|queued/.test(c.status || '') && !c.duration && Date.now() - new Date(c.at).getTime() < 2 * 3600e3 /* 18 Dec 2026: as long as GHL says it's still going */, miss = !live && (!c.duration || /no-answer|missed|busy|cancel|voicemail|fail/.test(c.status || '')), out = c.dir === 'out'; // 17 Dec 2026 (Tate): outbound calls too
+        var live = /ringing|in-progress|initiated|queued/.test(c.status || '') && !c.duration && Date.now() - new Date(c.at).getTime() < (/in-progress/.test(c.status || '') ? 2 * 3600e3 : 180e3) /* 22 Dec 2026: still ringing after 3 minutes = GHL never said it ended */ /* 18 Dec 2026: as long as GHL says it's still going */, miss = !live && (!c.duration || /no-answer|missed|busy|cancel|voicemail|fail/.test(c.status || '')), out = c.dir === 'out'; // 17 Dec 2026 (Tate): outbound calls too
         if (out) miss = false;
         // 18 Dec 2026 (Tate: "should go away if the call is done"): the card follows the call. An outgoing call's card goes when it ends;
         // an incoming one turns into "Just called" or "Missed call".
@@ -6646,7 +6646,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
         window.AMAOS_API({ act: 'texts' }, { op: 'callnow' }).then(function (j) { tick.busy = false; if (!j || !j.ok) { if (j && /switched on|Texts/i.test(String(j.error || ''))) off = true; return; }
           var now = Date.now(); Object.keys(seen).forEach(function (k) { if (now - seen[k] > 864e5) delete seen[k]; });
           var ids = {}; (j.rows || []).forEach(function (c) { ids[c.id] = 1; if (!seen[c.id]) show(c); });
-          window.AMAOS_LIVECALLS = (j.rows || []).filter(function (c) { return /ringing|in-progress|initiated|queued/.test(c.status || '') && !c.duration && now - new Date(c.at).getTime() < 2 * 3600e3; }); onPhonePaint();
+          window.AMAOS_LIVECALLS = (j.rows || []).filter(function (c) { return /ringing|in-progress|initiated|queued/.test(c.status || '') && !c.duration && now - new Date(c.at).getTime() < (/in-progress/.test(c.status || '') ? 2 * 3600e3 : 180e3); }); onPhonePaint();
           var box = document.getElementById('clBox'); if (box) Array.prototype.forEach.call(box.querySelectorAll('[data-st="live"]'), function (d) { // a "now" card whose call has dropped off the list (ended), or is over 2 hours old
             if (!ids[d.dataset.cl] || now - new Date(d.dataset.at).getTime() > 2 * 3600e3) { seen[d.dataset.cl] = now; d.remove(); } }); }, function () { tick.busy = false; });
       }

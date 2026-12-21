@@ -240,7 +240,7 @@ export async function textsApi(me: { name: string; first: string }, b: Row) {
       await callProbe();
     }
     const q = s(b.q).trim(), digits = q.replace(/\D/g, ""), like = "%" + q.toLowerCase() + "%";
-    const W = op === "callnow" ? sql`(c.at > now() - interval '3 minutes' or (c.status ~ 'ringing|in-progress|initiated|queued' and coalesce(c.duration, 0) = 0 and c.at > now() - interval '2 hours'))` /* 18 Dec 2026 (Tate): a call still going stays on the card however long it runs */ // 17 Dec 2026 (Tate): outbound calls too
+    const W = op === "callnow" ? sql`(c.at > now() - interval '3 minutes' or (c.status ~ 'in-progress' and coalesce(c.duration, 0) = 0 and c.at > now() - interval '2 hours'))` /* 22 Dec 2026 (Tate: a 9:55 call stuck on "Calling out now"): GHL sometimes never says how a call ended, so one still "ringing" after 3 minutes is over */ /* 18 Dec 2026 (Tate): a call still going stays on the card however long it runs */ // 17 Dec 2026 (Tate): outbound calls too
       : q ? sql`(lower(t.name) like ${like} or (length(${digits}) >= 4 and t.phone like ${"%" + digits.slice(-8) + "%"}))`
       : s(b.box) === "problems" ? sql`a.problem` // 17 Dec 2026: calls the AI flagged
       : s(b.box) === "missed" ? sql`c.dir = 'in' and (c.duration = 0 or c.status ~ 'no-answer|missed|busy|cancel|voicemail|fail')` : sql`true`;
