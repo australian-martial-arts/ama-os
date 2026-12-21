@@ -644,9 +644,12 @@
   function srcTag(x) { return isG(x) ? '<span class="em-tag" style="--c:' + GHLC + '">GHL</span>' : '<span class="em-tag" style="--c:' + EFCC + '">EFC</span><span class="gm-lb">' + esc(x.school || '') + '</span>'; }
   function srcName(x) { return isG(x) ? 'GHL' : x.school + '\u2019s EFC'; }
   function efcRow(c) { return { efc: true, id: 'efc:' + c.school + '|' + c.id, school: c.school, cid: c.id, channel: c.channel, name: c.name, address: c.address, memberId: c.memberId, subject: c.subject, snippet: c.preview, at: Date.parse(c.at) || 0, unread: c.unread > 0, n: c.n }; }
+  // 21 Dec 2026 (Tate: "make this so it by timestamp like when it comes in, oldest at bottom"): every list newest first by time
+  // ("Reply needed" stays oldest first, as it says on screen)
+  function byTime(l) { return S.tag === 'waiting' ? l : l.slice().sort(function (a, b) { return (b.at || 0) - (a.at || 0); }); }
   function rows() {
-    if (S.tag === 'efc') return E.items;
-    if (!efcOn() || S.q || (S.tag !== 'families' && S.tag !== 'inbox') || !E.items.length || E.sch) return S.items;
+    if (S.tag === 'efc') return byTime(E.items);
+    if (!efcOn() || S.q || (S.tag !== 'families' && S.tag !== 'inbox') || !E.items.length || E.sch) return byTime(S.items);
     var g = S.items, oldest = S.next && g.length ? g.reduce(function (a, x) { return Math.min(a, x.at || a); }, Infinity) : 0;
     // 20 Dec 2026 (Tate): the same email often lands in GHL and in info@ Gmail: hide the EFC/GHL copy when Gmail has it
     var sj = function (t) { return String(t || '').toLowerCase().replace(/^((re|fw|fwd)\s*:\s*)+/g, '').replace(/\s+/g, ' ').trim(); }, seen = {};
