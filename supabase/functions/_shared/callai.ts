@@ -37,8 +37,10 @@ async function transcript(id: string): Promise<{ lines: { ch: number; t: number;
   return { lines: lines.length ? lines : null, code: r.status, note: lines.length ? "" : "empty: " + Object.keys((Array.isArray(j) ? (j[0] ?? {}) : (j ?? {})) as Row).join(" ").slice(0, 120) };
 }
 
+/** 21 Dec 2026 (Tate: "it should say Concord"): the school is Concord, never "Concorde" as the transcript hears it. */
+export const schoolNames = (v: string) => v.replace(/\bConcorde\b/g, "Concord").replace(/\bconcorde\b/g, "Concord");
 const SYSTEM = "You read transcripts of phone calls to AMA (Australian Martial Arts), a martial arts school for children and adults in Sydney. " +
-  "The transcript is machine-made, so expect mistakes. Each line is numbered and shows its audio channel, but the channel is NOT reliable: often both people are on the same channel. " +
+  "The transcript is machine-made, so expect mistakes. AMA's schools are Auburn, Concord, Marrickville, Sydenham and Sylvania: spell them exactly like that (the transcript often says Concorde). Each line is numbered and shows its audio channel, but the channel is NOT reliable: often both people are on the same channel. " +
   "Work out who said each line from what is said (AMA staff answer with the school name, offer classes and times, look things up; the caller asks, gives their child's details, and so on). " +
   "Reply with JSON only, no other text: {\"summary\": \"two short sentences: who called, what about, what was agreed or what happens next\", " +
   "\"problem\": true or false, \"kind\": \"one of: complaint, upset, leaving, injury, child safety, staff conduct, billing dispute, legal, promise not kept, other, none\", " +
@@ -70,7 +72,7 @@ async function judge(lines: Line[], who: string) {
   lines.forEach((l, i) => { if (L[i]) { const m = byCh[l.ch] ??= {}; m[L[i]] = (m[L[i]] ?? 0) + 1; } });
   const chGuess = (ch: number) => { const m = byCh[ch] ?? {}; return Object.keys(m).sort((a, b) => m[b] - m[a])[0] ?? ""; };
   const labelled = lines.map((l, i) => ({ ...l, w: ({ A: "s", C: "c", R: "x" } as Record<string, string>)[L[i] || chGuess(l.ch)] ?? "" }));
-  return { lines: labelled, staff: s(v.staff).slice(0, 40), caller: s(v.caller).slice(0, 60), summary: s(v.summary).slice(0, 600), problem: v.problem === true, kind: s(v.kind).slice(0, 40), severity: s(v.severity).toLowerCase().slice(0, 10), why: s(v.why).slice(0, 400) };
+  return { lines: labelled, staff: s(v.staff).slice(0, 40), caller: s(v.caller).slice(0, 60), summary: schoolNames(s(v.summary)).slice(0, 600), problem: v.problem === true, kind: s(v.kind).slice(0, 40), severity: s(v.severity).toLowerCase().slice(0, 10), why: schoolNames(s(v.why)).slice(0, 400) };
 }
 
 /** Each minute (refresh): up to 3 calls. A call is tried again every 10 minutes for 2 hours while GHL has no transcript yet. */

@@ -1,6 +1,7 @@
 // 17 Dec 2026 (Tate): what the AI receptionist did on a day, for Mark and Tate. Read only, from its own log (ama_os.voice_calls) and
 // the callbacks it promised (ama_os.callbacks). Nothing is sent to anyone.
 import { sql } from "./amaos.ts";
+import { schoolNames } from "./callai.ts";
 type Row = Record<string, unknown>;
 const s = (v: unknown) => String(v ?? "").trim();
 // 21 Dec 2026 (Tate: "make the ai reception screen better"): the day's calls themselves, each with Kate's summary, what it was about, how it
@@ -17,10 +18,10 @@ async function dayCalls(d: string, tests: boolean) {
   const t = (ms: number) => new Intl.DateTimeFormat("en-AU", { timeZone: "Australia/Sydney", hour: "numeric", minute: "2-digit", hour12: true }).format(new Date(ms)).replace(" ", "").toLowerCase();
   const test = all.filter((c) => ours.has(d9(c.phone))).length;
   const list = all.filter((c) => tests || !ours.has(d9(c.phone))).sort((a, b) => b.at - a.at).map((c) => { const r = byId.get(c.id) ?? {};
-    const lines = ((r.transcript ?? []) as { w?: string; text?: string }[]).filter((l) => s(l.text) && s(l.text) !== "No transcript found").slice(0, 120).map((l) => ({ w: l.w === "c" ? "c" : l.w === "x" ? "x" : "s", text: s(l.text).slice(0, 600) }));
+    const lines = ((r.transcript ?? []) as { w?: string; text?: string }[]).filter((l) => s(l.text) && s(l.text) !== "No transcript found").slice(0, 120).map((l) => ({ w: l.w === "c" ? "c" : l.w === "x" ? "x" : "s", text: schoolNames(s(l.text)).slice(0, 600) }));
     const secs = rows.filter((x) => s(x.conv_id) === c.conv && new Date(x.at as string).getTime() >= c.at - 1000 && new Date(x.at as string).getTime() <= c.at + 30 * 60000).reduce((m, x) => Math.max(m, Number(x.duration) || 0), 0);
-    return { id: c.id, conv: c.conv, time: t(c.at), name: c.name || c.phone || "Unknown number", phone: c.phone, by: c.by, topic: TOPICS[c.topic] ?? "", outcome: c.outcome, school: c.school, summary: c.summary, gaps: c.gaps, waiting: c.waiting,
-      secs, problem: !!r.problem, why: s(r.why), test: ours.has(d9(c.phone)), lines }; });
+    return { id: c.id, conv: c.conv, time: t(c.at), name: c.name || c.phone || "Unknown number", phone: c.phone, by: c.by, topic: TOPICS[c.topic] ?? "", outcome: c.outcome, school: c.school, summary: schoolNames(s(c.summary)), gaps: c.gaps, waiting: c.waiting,
+      secs, problem: !!r.problem, why: schoolNames(s(r.why)), test: ours.has(d9(c.phone)), lines }; });
   return { list, test };
 }
 export async function voiceSummary(day?: unknown, tests = false) {
