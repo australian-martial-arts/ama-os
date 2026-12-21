@@ -82,6 +82,15 @@ export async function putThrough(phone: string): Promise<number> {
   return kept.length + (await sql`update ama_os.callbacks set status = 'done', done_at = now(), done_how = case when connect_at > now() - interval '70 minutes' then 'put through to staff by the AI' else 'they called again and were answered' end, live_until = null
     where ${same(phone)} and not ((coalesce(topic, '') || ' ' || coalesce(details, '')) ~* ${KEEP}) returning id`).length;
 }
+/** 21 Dec 2026 (Tate: "fix it"): GHL's "Tell AMA OS staff answered" webhook can hang, so AMA OS also checks its own copy of GHL's call log every minute:
+ *  an incoming call from a number with an open missed-call card, answered at a desk phone after the card was made, counts as answered (putThrough). */
+export async function answeredSweep(): Promise<number> {
+  const r = await sql`select distinct b.mobile from ama_os.callbacks b join ama_os.sms_threads t on right(regexp_replace(t.phone, '\D', '', 'g'), 9) = right(regexp_replace(b.mobile, '\D', '', 'g'), 9)
+    join ama_os.calls c on c.conv_id = t.id where b.status = 'open' and b.source = ${MISSED} and b.at > now() - interval '2 hours' and coalesce(b.details, '') not like '%Answered by staff%'
+      and c.dir = 'in' and c.status = 'completed' and c.duration > 0 and c.by_name ilike 'phone voip%' and c.at > now() - interval '2 hours' and c.at >= coalesce(b.connect_at, b.at) - interval '1 minute'`;
+  let n = 0; for (const x of r) n += await putThrough(s(x.mobile)).catch((e) => { console.log("answered: " + String(e).slice(0, 120)); return 0; });
+  return n;
+}
 /** Home: the missed calls to return now, and anything urgent from the receptionist, with everything the AI was told. */
 export async function callNow(list: Row[], who: string, done?: unknown) {
   if (done != null) { const id = Number(done); if (!Number.isInteger(id)) return { ok: false, error: "Which call?" };
