@@ -2345,7 +2345,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
           voTile('Sorted by Kate', A.sorted + ' of ' + A.asked, was(B.sorted + ' of ' + B.asked), true) + voTile('Went to staff', A.staff, A.hungup ? A.hungup + ' hung up first' : '') +
           voTile('Became trials', trials, A.booked + ' by Kate, ' + A.later + ' by staff', true) + '</div>';
         h += '<p class="vo-p" style="margin:0 0 16px">' + (B.calls ? 'The week before: ' + pl(B.calls, 'call') + ', ' + (B.booked + B.later) + ' became trials. ' : '') + (A.calls > A.asked ? pl(A.calls - A.asked, 'more caller') + ' rang off without asking anything. ' : '') + (A.wanted ? (A.wanted === 1 ? '1 caller' : A.wanted + ' callers') + ' rang about a trial; staff bookings count within 7 days.' : 'Nobody rang about a trial.') + '</p>';
-        h += voCard('What Kate couldn\u2019t answer', j.gaps.length || '', j.gaps.length ? j.gaps.map(function (g) { return '<details class="vo-q"><summary><span>' + esc(g.q) + '</span>' + (g.n > 1 ? '<em>\u00d7' + g.n + '</em>' : '') + '</summary>' + g.calls.map(call).join('') + '</details>'; }).join('') : '<p class="vo-empty">Nothing this week' + (j.waiting ? ' so far' : '') + '.</p>', j.gaps.length ? 'Most asked first. These are the answers worth adding.' : '');
+        h += voCard('What Kate couldn\u2019t answer', j.gaps.length || '', j.gaps.length ? j.gaps.map(function (g) { return '<details class="vo-q"><summary><span>' + esc(g.q) + '</span>' + (g.n > 1 ? '<em>\u00d7' + g.n + '</em>' : '') + '</summary>' + g.calls.map(call).join('') + voAnsForm(g.q) + '</details>'; }).join('') : '<p class="vo-empty">Nothing this week' + (j.waiting ? ' so far' : '') + '.</p>', j.gaps.length ? 'Most asked first. These are the answers worth adding.' : '');
         var g2 = '';
         if (j.topics.length) g2 += voCard('What people rang about', '', bars(j.topics));
         if (j.schools.length) g2 += voCard('Which school', '', bars(j.schools.map(function (x) { return { label: x.k, n: x.n }; })), 'Only calls where a school came up.');
@@ -2354,7 +2354,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
         if (g2) h += '<div class="vo-grid" style="margin-top:12px">' + g2 + '</div>';
       }
       if (!A.calls && j.staffCalls) h += voCard('What people asked staff', pl(j.staffCalls, 'call'), bars(j.staffTopics), 'Answered by staff on the GHL number. Anything common here is something Kate could learn.');
-      el.innerHTML = h; voiTabWire(el);
+      el.innerHTML = h; voiTabWire(el); voAnsWire(el);
       Array.prototype.forEach.call(el.querySelectorAll('[data-vw]'), function (x) { x.onclick = function () { var d = new Date(VOI.week + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + 7 * (+x.dataset.vw)); VOI.week = d.toISOString().slice(0, 10); loadVoice(); }; });
       if ($('voT')) $('voT').onchange = function () { VOI.tests = this.checked; loadVoice(); };
     }
@@ -2394,8 +2394,20 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
     /* 21 Dec 2026 (Tate: "make the ai reception screen better"): Settings on its own tab; the day shows every call Kate took, newest first,
        with her summary, how it ended, what she couldn't answer, the transcript as a conversation and the recording (played from GHL). */
     function drawVoiSet() { var el = $('tabVoice');
-      el.innerHTML = voHead() + voiTabs() + '<p class="vo-sub">What Kate can offer, text and ring about. Changes here reach families, so only with Mark\u2019s OK.</p><div class="vo-grid"><div id="voiOff"></div><div id="voiLink"></div></div><div id="voiCb" style="margin-top:12px"></div><div id="voiMiss" style="margin-top:12px"></div>';
-      voiTabWire(el); loadVoiOff(); loadVoiLink(); loadVoiCb(); loadVoiMiss(); }
+      el.innerHTML = voHead() + voiTabs() + '<p class="vo-sub">What Kate can offer, text and ring about. Changes here reach families, so only with Mark\u2019s OK.</p><div class="vo-grid"><div id="voiOff"></div><div id="voiLink"></div></div><div id="voiAns" style="margin-top:12px"></div><div id="voiCb" style="margin-top:12px"></div><div id="voiMiss" style="margin-top:12px"></div>';
+      voiTabWire(el); loadVoiOff(); loadVoiLink(); loadVoiAns(); loadVoiCb(); loadVoiMiss(); }
+    /* 21 Dec 2026 (Tate): Kate learns from what she couldn't answer. An answer typed here waits for Mark's OK (his own count as OK'd); Kate then gets it with Find classes. */
+    function voAnsForm(q) { return '<div class="vo-ansf" style="margin:8px 0 4px"><textarea rows="2" maxlength="600" placeholder="The answer Kate should give, in plain words" style="width:100%;box-sizing:border-box;font:inherit" data-ansq="' + esc(q) + '"></textarea><p style="margin:6px 0 0"><button type="button" class="chip" data-ansadd="1">Add an answer</button> <span class="note">' + (ME.first === 'mark' ? 'Kate uses it straight away.' : 'Kate uses it once Mark approves it (AI receptionist settings).') + '</span></p></div>'; }
+    function voAnsWire(el) { Array.prototype.forEach.call(el.querySelectorAll('[data-ansadd]'), function (b) { b.onclick = function () {
+      var box = b.closest('.vo-ansf'), ta = box.querySelector('textarea'), q = ta.dataset.ansq, a = ta.value.trim(); if (a.length < 3) { ta.focus(); return; }
+      b.disabled = true; window.AMAOS_HUBACT({ kind: 'voiceanswers', op: 'add', q: q, a: a }).catch(function () { return null; }).then(function (r) {
+        box.innerHTML = r && r.ok ? '<p class="msg ok">Saved. ' + (r.mark ? 'Kate uses it from now on.' : 'Waiting for Mark to approve it.') + '</p>' : '<p class="msg err">' + esc((r && r.error) || 'Not saved, try again.') + '</p>'; }); }; }); }
+    function loadVoiAns(op) { window.AMAOS_HUBACT(Object.assign({ kind: 'voiceanswers' }, op || {})).catch(function () { return null; }).then(function (r) {
+      var el = $('voiAns'); if (!el || CUR !== 'voice') return; if (!r || !r.ok) { el.innerHTML = '<p class="msg err">' + esc((r && r.error) || 'Answers could not load.') + '</p>'; return; }
+      var rows = r.answers.map(function (x) { return '<div class="vo-tog"><span class="w"><b>' + esc(x.q) + '</b><small>' + esc(x.a) + '<br>' + esc('Added by ' + x.by + (x.ok_at ? ', approved by ' + x.ok_by : ', waiting for Mark')) + '</small></span>' + (x.ok_at ? '<span class="vo-st on">On</span>' : (r.mark ? '<button type="button" class="chip" data-anok="' + esc(x.id) + '">Approve</button>' : '<span class="vo-st">Waiting</span>')) + ' <button type="button" class="chip" data-anoff="' + esc(x.id) + '">Remove</button></div>'; }).join('');
+      el.innerHTML = voCard('Answers Kate gives', r.answers.length || '', rows || '<p class="vo-empty">None yet. Add them from the weekly report, under What Kate couldn\u2019t answer.</p>', 'Kate uses an answer once Mark has approved it, word for word, only when it fits what the caller asked.');
+      Array.prototype.forEach.call(el.querySelectorAll('[data-anok]'), function (b) { b.onclick = function () { if (!confirm('Approve this answer? Kate will start telling families this.')) return; b.disabled = true; loadVoiAns({ op: 'ok', id: b.dataset.anok }); }; });
+      Array.prototype.forEach.call(el.querySelectorAll('[data-anoff]'), function (b) { b.onclick = function () { if (!confirm('Remove this answer? Kate stops using it.')) return; b.disabled = true; loadVoiAns({ op: 'off', id: b.dataset.anoff }); }; }); }); }
     /* 21 Dec 2026 (Tate): one text when Kate promises a callback, so the family knows the message got through. Off until Mark OKs the text. */
     function loadVoiCb(on) { var b = { kind: 'voicecbtext' }; if (typeof on === 'boolean') b.on = on; window.AMAOS_HUBACT(b).catch(function () { return null; }).then(function (r) {
       var el = $('voiCb'); if (!el || CUR !== 'voice') return; if (!r || !r.ok) { el.innerHTML = '<p class="msg err">' + esc((r && r.error) || 'Callback text could not load.') + '</p>'; return; }

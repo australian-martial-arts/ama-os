@@ -343,7 +343,7 @@ async function closedDays(sc: string | null): Promise<Row> {
 }
 function inSay(o: Row): Row {
   const c = o.camp as { hours: string; open_days: string[]; full_days: string[]; themes: string[] } | undefined;
-  return { ...o, say: [s(o.say), "Background, only if they ask. offers_say: " + s(o.offers_say), "events_say: " + s(o.events_say), "closed_say (only the dates they ask about, never the whole list): " + s(o.closed_say),
+  return { ...o, say: [s(o.say), "Background, only if they ask. offers_say: " + s(o.offers_say), "events_say: " + s(o.events_say), "closed_say (only the dates they ask about, never the whole list): " + s(o.closed_say), s(o.answers_say),
     c ? "Camp open_days (running, with places): " + c.open_days.join(", ") + ". Camp full_days: " + (c.full_days.join(", ") || "none") + ". Camp themes: " + c.themes.join("; ") + "." : ""].filter(Boolean).join(" ") };
 }
 
@@ -370,7 +370,7 @@ Deno.serve(async (req) => {
   const act = s(url.searchParams.get("act") ?? b.act).toLowerCase(), t0 = Date.now();
   let out: Row;
   try {
-    out = act === "classes" ? inSay(Object.assign({}, ...await Promise.all([classes(b), offersFor(school(b.school || b.location)), eventsFor(), closedDays(school(b.school || b.location))])) as Row) : act === "times" ? await times(b) : act === "book" ? await book(b) : act === "callback" ? await callback(b) : act === "mytrial" ? await mytrial(b)
+    out = act === "classes" ? inSay(Object.assign({}, ...await Promise.all([classes(b), offersFor(school(b.school || b.location)), eventsFor(), closedDays(school(b.school || b.location)), import("../_shared/voiceanswers.ts").then((A) => A.answersFor())])) as Row) : act === "times" ? await times(b) : act === "book" ? await book(b) : act === "callback" ? await callback(b) : act === "mytrial" ? await mytrial(b)
       : act === "missed" ? await missed(b) : act === "rebook" ? await rebook(b) : act === "missedresult" ? await missedresult(b)
       : { ok: false, say: "Unknown action (classes, times, book, mytrial, callback, missed, rebook or missedresult)." };
   } catch (e) { console.log("amaos-voice " + act + ": " + String((e as Error)?.message ?? e)); out = { ok: false, say: "Something went wrong on our side. A team member will call back." }; }
