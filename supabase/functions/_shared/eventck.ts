@@ -211,7 +211,8 @@ export async function evOutSelf(school: string, id: string, b: Row, device = "")
   const { e, p } = await find(school, id); if (!e || !p) return { ok: false, error: "We couldn't find the booking for today. Please see a member of staff." };
   const who = s(b.picked).replace(/[\u0000-\u001f<>]/g, " ").replace(/\s+/g, " ").trim().slice(0, 80);
   if (who.length < 2) return { ok: false, error: "Type the name of the person picking up." };
-  const sig = s(b.sig); if (!/^data:image\/png;base64,[A-Za-z0-9+/=]{200,}$/.test(sig) || sig.length > 300000) return { ok: false, error: "Please sign in the box." };
+  // 21 Dec 2026 (Tate: "I don't want signature for sign out for camp"): holiday camp signs out with the name only; Parents' Night Out still signs
+  const sigNeed = e.kind !== "camp", sig = sigNeed ? s(b.sig) : ""; if (sigNeed && (!/^data:image\/png;base64,[A-Za-z0-9+/=]{200,}$/.test(sig) || sig.length > 300000)) return { ok: false, error: "Please sign in the box." };
   if (RR.pickupCheck) { const ok = nameKey(p.parent + " " + p.pickup + " " + p.emergency).split(" "), w = nameKey(who).split(" ").filter((x) => x.length > 1);
     if (!w.some((x) => ok.includes(x))) return { ok: false, staff: true, error: "Your name isn't on " + p.name.split(" ")[0] + "'s pick-up list. Please see a member of staff." }; }
   const r = await sql`update ama_os.event_attend set out_at = now(), out_by = 'Parent on the tablet', picked_by = ${who}, out_sig = ${sig}, out_device = ${device}
@@ -236,7 +237,7 @@ async function phoneFind(b: Row) {
 export async function evPhone(act: string, b: Row) {
   const f = await phoneFind(b); if ("err" in f) return { ok: false, error: f.err };
   if (act === "evfind") { const r = await sql`select in_at, out_at from ama_os.event_attend where ev_key = ${f.e.key} and person_key = ${f.p.key}`;
-    return { ok: true, name: f.p.name.split(" ")[0], title: f.e.title, here: !!r[0]?.in_at && !r[0]?.out_at, gone: !!r[0]?.out_at }; }
+    return { ok: true, name: f.p.name.split(" ")[0], title: f.e.title, kind: f.e.kind, here: !!r[0]?.in_at && !r[0]?.out_at, gone: !!r[0]?.out_at }; }
   return evOutSelf(f.school, f.id, b, "phone");
 }
 

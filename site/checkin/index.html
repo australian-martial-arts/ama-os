@@ -531,7 +531,7 @@
     const url = location.origin + '/event/out/?ev=' + encodeURIComponent(ev) + '&s=' + encodeURIComponent((st && st.school) || '') + '&c=' + encodeURIComponent(person.name);
     let qr = ''; try { const q = qrcode(0, 'M'); q.addData(url); q.make(); qr = q.createSvgTag({ cellSize: 6, margin: 2 }); } catch (e) { qr = ''; }
     view = 'evout'; $('kb').hidden = true;
-    col.innerHTML = '<div class="content"><div class="rv"><div class="rvb"><h2>Sign ' + esc(kid) + ' out on your phone</h2><p>Scan with your phone\u2019s camera, then type who is picking up and sign.</p><div class="rvq" style="margin-top:14px">' + qr + '</div></div>' +
+    col.innerHTML = '<div class="content"><div class="rv"><div class="rvb"><h2>Sign ' + esc(kid) + ' out on your phone</h2><p>Scan with your phone\u2019s camera, then type who is picking up' + (/^camp/.test(ev) ? '' : ' and sign') + '.</p><div class="rvq" style="margin-top:14px">' + qr + '</div></div>' +
       '<button class="done-btn" id="eoBack">Done</button></div></div>';
     $('eoBack').onclick = () => { $('kb').hidden = false; reset(); };
   }

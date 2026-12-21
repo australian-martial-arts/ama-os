@@ -52,7 +52,7 @@
   function sign() {
     app.innerHTML = '<div class="card"><h1 style="margin:0 0 6px">Sign ' + esc(K.name) + ' out</h1><p class="sub">' + esc(K.title) + '</p>' +
       '<label class="f" for="fp">Who is picking up? <i>*</i></label><input class="t" id="fp" autocomplete="name" autocapitalize="words" placeholder="Your full name" value="' + esc(saved.picked || '') + '">' +
-      '<div class="sigw"><div class="sigh"><b>Signature <i style="color:var(--red);font-style:normal">*</i></b><button type="button" id="sc">Clear</button></div><div class="sigpad" id="sp"><div class="ph"><span>Sign with your finger</span></div><canvas id="sg"></canvas></div></div>' +
+      '<div class="sigw"' + (K.kind === 'camp' ? ' hidden' : '') + '><div class="sigh"><b>Signature <i style="color:var(--red);font-style:normal">*</i></b><button type="button" id="sc">Clear</button></div><div class="sigpad" id="sp"><div class="ph"><span>Sign with your finger</span></div><canvas id="sg"></canvas></div></div>' +
       '<p class="err" id="se"></p></div><button class="go" id="so">Sign ' + esc(K.name) + ' out</button>';
     var c = document.getElementById('sg'), x = c.getContext('2d'), r = c.getBoundingClientRect(), d = Math.max(1, devicePixelRatio || 1), ink = 0, dn = false, l = null;
     c.width = r.width * d; c.height = r.height * d; x.scale(d, d); x.lineCap = x.lineJoin = 'round'; x.lineWidth = 2.6; x.strokeStyle = '#10241b';
@@ -64,10 +64,11 @@
     document.getElementById('so').onclick = function () {
       var who = document.getElementById('fp').value.trim(), e = document.getElementById('se'), b = this;
       if (who.length < 2) { e.textContent = 'Type the name of the person picking up.'; e.classList.add('on'); return; }
-      if (ink < 40) { e.textContent = 'Please sign in the box.'; e.classList.add('on'); return; }
+      var noSig = K.kind === 'camp'; // 21 Dec 2026 (Tate): no signature for holiday camp
+      if (!noSig && ink < 40) { e.textContent = 'Please sign in the box.'; e.classList.add('on'); return; }
       var o = document.createElement('canvas'); o.width = c.width; o.height = c.height; var ox = o.getContext('2d'); ox.fillStyle = '#fff'; ox.fillRect(0, 0, o.width, o.height); ox.drawImage(c, 0, 0);
       b.disabled = true; b.textContent = 'Signing out\u2026';
-      P.call(Object.assign({ act: 'evout', picked: who, sig: o.toDataURL('image/png') }, F)).then(function (r) { b.disabled = false; b.textContent = 'Sign ' + K.name + ' out';
+      P.call(Object.assign({ act: 'evout', picked: who, sig: noSig ? '' : o.toDataURL('image/png') }, F)).then(function (r) { b.disabled = false; b.textContent = 'Sign ' + K.name + ' out';
         if (!r || !r.ok) { e.textContent = (r && r.error) || 'Please see a member of staff.'; e.classList.add('on'); return; }
         try { localStorage.setItem('ama_evout', JSON.stringify({ mobile: F.mobile, picked: who })); } catch (x2) {}
         done(r); });
