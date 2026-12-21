@@ -63,7 +63,7 @@ export function briefText(r: Row): string {
   const part = s(r.details).split(" | ").sort((a, b) => b.length - a.length)[0] ?? ""; // the fullest note she took
   let why = (/^.*?[.!?;](?=\s|$)/.exec(part)?.[0] ?? part).replace(/[;.]$/, "").replace(/^(the )?caller\s+/i, "").replace(/\b\d[\d ]{7,}\d\b/g, "their number").trim();
   if (why.length > 90) why = why.slice(0, 90).replace(/\s+\S*$/, ""); // the caller waits in silence while this is read out
-  return "Call from Kate. " + (name || "A caller") + " " + about + (kids && kids.toLowerCase() !== name.toLowerCase() ? ", for " + kids : "") + (s(r.school) ? ", " + s(r.school) : "") + "." + (why ? " " + why[0].toUpperCase() + why.slice(1) + "." : "");
+  return "Put through by Kate. " + (name || "A caller") + " " + about + (kids && kids.toLowerCase() !== name.toLowerCase() ? ", for " + kids : "") + (s(r.school) ? ", " + s(r.school) : "") + "." + (why ? " " + why[0].toUpperCase() + why.slice(1) + "." : "");
 }
 /** Empty unless Kate is putting this caller through right now; then an unanswered call gets the "unable to answer" message instead of going back to her. */
 export async function staffBrief(phone: string): Promise<string> {
