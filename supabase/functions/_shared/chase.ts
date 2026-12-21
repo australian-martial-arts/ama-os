@@ -24,7 +24,10 @@ async function moveOpp(oppId: string, re: RegExp) {
 }
 export async function chaseAction(b: Row, who: { name: string }, tab: Tab) {
   const act = s(b.act); if (!NATIVE_ACTS.includes(act)) return null; // resend, confirm, fixstage: the hub
-  const v = (await tab("Sales chase", "Opportunity ID")).find((r) => s(r["Opportunity ID"]) === s(b.opp));
+  // 22 Dec 2026 (Bianca, Tate): "Already enrolled" on a payment-setup card closes it with no text or email (e.g. the child is enrolled under the other parent).
+  // A setup card with no Sales chase row yet gets one added.
+  let v = (await tab("Sales chase", "Opportunity ID")).find((r) => s(r["Opportunity ID"]) === s(b.opp)) as Row | undefined, isNew = false;
+  if (!v && act === "joined" && /^S:/.test(s(b.opp))) { v = { "Opportunity ID": s(b.opp), "Family": s(b.family), "Attempts": 0 }; isNew = true; }
   if (!v) return { ok: false, error: "The list changed. Please reload and try again." };
   const now = new Date(), today = ymd(now), f: Row = {}, set = (h: string, x: unknown) => { f[h] = x; };
   const attempts = Number(v["Attempts"] || 0), isSetup = /^S:/.test(s(b.opp)), oppId = s(b.opp).replace(/^S:/, "");
@@ -36,7 +39,7 @@ export async function chaseAction(b: Row, who: { name: string }, tab: Tab) {
   else if (act === "noanswer") { set("Attempts", attempts + 1); log("No answer - left message"); set("Next due", { $day: nextStd(attempts + 1) }); }
   else if (act === "talked") { set("Attempts", attempts + 1); log("Spoke to them"); if (b.reason) set("Reason not joined", reasonText(b.reason)); const cb = /^\d{4}-\d{2}-\d{2}$/.test(s(b.date)) ? s(b.date) : ""; set("Next due", { $day: cb && cb > today ? cb : nextStd(attempts + 1) }); }
   else if (act === "joining") { set("Attempts", attempts + 1); log("Joining now - doing the form"); set("Next due", { $day: addDays(today, 1) }); }
-  else if (act === "joined") { log("Already joined"); set("Outcome", "Joined"); set("Closed at", { $date: now.toISOString() }); }
+  else if (act === "joined") { log(isSetup ? "Already enrolled (no messages sent)" : "Already joined"); set("Outcome", "Joined"); set("Closed at", { $date: now.toISOString() }); }
   else if (act === "lost") {
     if (!b.reason) return { ok: false, error: "Choose why they are not joining." };
     set("Attempts", attempts + 1); log("Not going ahead"); set("Reason not joined", reasonText(b.reason)); set("Outcome", "Not going ahead"); set("Closed at", { $date: now.toISOString() });
@@ -46,7 +49,8 @@ export async function chaseAction(b: Row, who: { name: string }, tab: Tab) {
   const notes = [extraNote, s(b.note)].filter(Boolean); let cur = s(v["Notes"]);
   for (const t of notes) cur = (cur ? cur + " | " : "") + stamp + t;
   if (notes.length) set("Notes", cur);
-  await sql`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values ('Sales chase', ${s(b.opp)}, 'Opportunity ID', 'set', ${sql.json(f as never)}, ${who.name})`;
+  if (isNew) { f["Opportunity ID"] = s(b.opp); f["Family"] = s(b.family); }
+  await sql`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values ('Sales chase', ${s(b.opp)}, 'Opportunity ID', ${isNew ? "add" : "set"}, ${sql.json(f as never)}, ${who.name})`;
   await sql`delete from ama_os.cache where key like 'myday_close%'`.catch(() => {});
   return { ok: true, native: true };
 }
