@@ -1,0 +1,87 @@
+// 22 Dec 2026 (Tate: "Record who's on"): desk phone sign-in. The Yealink's Sign In key opens these screens (names, then the person's AMA OS
+// PIN); AMA OS records who is on which phone. Nothing on the phone changes, so calls ring exactly as before. The phone can only send what's
+// typed in the web address, which Supabase logs, so functions/phone/[[path]].js (Cloudflare) moves it into the request body first.
+import { sha256, sql } from "./amaos.ts";
+
+const SITE = "https://ama-os.train-ama.com", PAGE = 25, CLOSE_HOUR = 22;
+const s = (v: unknown) => String(v ?? "").trim();
+const x = (v: unknown) => s(v).replace(/[\u0000-\u001f]/g, " ").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const HEAD = '<?xml version="1.0" encoding="UTF-8"?>\n';
+const say = (title: string, text: string) => `${HEAD}<YealinkIPPhoneTextScreen Beep="yes" Timeout="8">\n<Title>${x(title)}</Title>\n<Text>${x(text)}</Text>\n</YealinkIPPhoneTextScreen>`;
+const sid = async (email: string) => (await sha256("phone:" + email)).slice(0, 12);
+const time = (d: unknown) => new Intl.DateTimeFormat("en-AU", { timeZone: "Australia/Sydney", hour: "numeric", minute: "2-digit" }).format(new Date(d as string));
+
+type Desk = { ghl_user: string; line: string };
+async function onNow(user: string) {
+  const r = await sql`select name, in_at from ama_os.phone_signins where ghl_user = ${user} and out_at is null and until > now() order by in_at desc limit 1`;
+  return r.length ? { name: s(r[0].name), since: r[0].in_at as string } : null;
+}
+/** Active staff with a mobile (the PIN check needs it); whoever used a desk phone lately comes first. */
+async function people() {
+  const r = await sql`select s.email, s.name, s.phone from ama_os.staff s
+    left join (select staff_email, max(in_at) as last from ama_os.phone_signins where in_at > now() - interval '30 days' group by 1) p on p.staff_email = s.email
+    where s.active and coalesce(s.phone, '') <> '' order by p.last desc nulls last, s.name`;
+  return await Promise.all(r.map(async (p) => ({ id: await sid(s(p.email)), email: s(p.email), name: s(p.name), phone: s(p.phone) })));
+}
+async function pinOk(mobile: string, pin: string): Promise<{ ok: boolean; error?: string }> {
+  const sec = Deno.env.get("AMAOS_PIN_SECRET") ?? ""; if (sec.length < 32) return { ok: false, error: "PIN sign-in isn't set up yet." };
+  // amaos-pin has the lockouts (5 wrong, 15 minutes) and asks the hub when AMA OS has no copy of the PIN
+  const r = await fetch((Deno.env.get("SUPABASE_URL") ?? "") + "/functions/v1/amaos-pin", { method: "POST", headers: { "content-type": "application/json", "x-amaos-pin-secret": sec },
+    body: JSON.stringify({ kind: "login", mobile, pin }), signal: AbortSignal.timeout(35000) }).catch(() => null);
+  const j = r ? await r.json().catch(() => null) as { ok?: boolean; error?: string } | null : null;
+  if (!j) return { ok: false, error: "The PIN check is having trouble. Try again." };
+  return j.ok ? { ok: true } : { ok: false, error: j.error ? j.error.replace("mobile and PIN", "PIN").replace(", or tap Forgot PIN", "") : "That PIN didn't match." };
+}
+
+/** One screen for the phone. step: in | list | who | pin | out */
+export async function phoneScreen(b: { key?: unknown; step?: unknown; arg?: unknown; pin?: unknown }): Promise<string> {
+  const key = s(b.key), step = s(b.step), arg = s(b.arg);
+  const d = /^[0-9a-f]{32}$/.test(key) ? (await sql`select ghl_user, line from ama_os.phone_desks where key = ${key}`)[0] as unknown as Desk | undefined : undefined;
+  if (!d) return say("AMA OS", "This phone's link is old. Ask Mark or Tate for the new one.");
+  const base = `${SITE}/phone/${key}`;
+  if (step === "out") {
+    const was = await onNow(d.ghl_user);
+    await sql`update ama_os.phone_signins set out_at = now() where ghl_user = ${d.ghl_user} and out_at is null and until > now()`;
+    return say("Signed out", was ? was.name + " is signed out. Calls still ring here." : "Nobody was signed in on this phone.");
+  }
+  const all = await people();
+  if (step === "in" || step === "list") {
+    const from = step === "list" ? Math.max(0, Number(arg) || 0) * PAGE : 0, on = await onNow(d.ghl_user);
+    const items = all.slice(from, from + PAGE).map((p) => [p.name, `${base}/who/${p.id}`]);
+    if (all.length > from + PAGE) items.push(["More names", `${base}/list/${from / PAGE + 1}`]);
+    if (!items.length) return say("Sign in", "No staff to show.");
+    return `${HEAD}<YealinkIPPhoneTextMenu defaultIndex="1" destroyOnExit="yes" Timeout="60">\n<Title>${x(on ? "Now: " + on.name : "Who's on this phone?")}</Title>\n` +
+      items.map(([n, u]) => `<MenuItem>\n<Prompt>${x(n)}</Prompt>\n<URI>${x(u)}</URI>\n</MenuItem>\n`).join("") + "</YealinkIPPhoneTextMenu>";
+  }
+  const p = all.find((y) => y.id === arg);
+  if (!p) return say("Sign in", "That name isn't on the list any more. Press Sign In again.");
+  if (step === "who") return `${HEAD}<YealinkIPPhoneInputScreen type="number" password="yes" destroyOnExit="yes" Timeout="60">\n<Title>${x(p.name)}</Title>\n<Prompt>AMA OS PIN:</Prompt>\n<URL>${x(`${base}/pin/${p.id}`)}</URL>\n<Parameter>pin</Parameter>\n<Default></Default>\n</YealinkIPPhoneInputScreen>`;
+  if (step !== "pin") return say("AMA OS", "Press Sign In to start again.");
+  const pin = s(b.pin); if (!/^\d{4,8}$/.test(pin)) return say("Not signed in", "Type your AMA OS PIN. Press Sign In to try again.");
+  const ok = await pinOk(p.phone, pin); if (!ok.ok) return say("Not signed in", ok.error ?? "Try again.");
+  const r = await sql.begin(async (tx) => {
+    await tx`select pg_advisory_xact_lock(hashtext('phone_signins'))`; // one sign-in at a time, so a phone never has two people
+    // whoever was on this phone is signed out, and so is this person on any other phone
+    await tx`update ama_os.phone_signins set out_at = now() where out_at is null and until > now() and (ghl_user = ${d.ghl_user} or staff_email = ${p.email})`;
+    return await tx`insert into ama_os.phone_signins (ghl_user, staff_email, name, until) values (${d.ghl_user}, ${p.email}, ${p.name},
+      greatest(((now() at time zone 'Australia/Sydney')::date + make_interval(hours => ${CLOSE_HOUR})) at time zone 'Australia/Sydney', now() + interval '1 hour')) returning until`;
+  });
+  return say("Signed in", `${p.name} is on this phone until ${time(r[0].until)}. Press Sign Out when you leave.`);
+}
+
+/** Set-up and who's on now, for the Staff calls tab (Mark and Tate). make: a GHL user to make new links for. out: a GHL user to sign out. */
+export async function phoneDesks(by: { name: string; role?: string }, b: { make?: unknown; out?: unknown }) {
+  // the phones GHL has logged calls for
+  const lines = await sql`select user_id, max(by_name) as line from ama_os.calls where by_name ilike 'phone voip%' and coalesce(user_id, '') <> '' group by 1 order by 2`;
+  if (b.make) {
+    const l = lines.find((y) => s(y.user_id) === s(b.make)); if (!l) return { ok: false, error: "AMA OS hasn't seen a call from that phone yet." };
+    const key = [...crypto.getRandomValues(new Uint8Array(16))].map((n) => n.toString(16).padStart(2, "0")).join("");
+    await sql`insert into ama_os.phone_desks (ghl_user, line, key, set_by) values (${s(l.user_id)}, ${s(l.line)}, ${key}, ${by.name})
+      on conflict (ghl_user) do update set line = excluded.line, key = excluded.key, set_by = excluded.set_by, set_at = now()`;
+    await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${by.name}, '', ${s(by.role)}, 'phone-signin-links', ${sql.json({ line: s(l.line) })})`;
+  }
+  if (b.out) await sql`update ama_os.phone_signins set out_at = now() where ghl_user = ${s(b.out)} and out_at is null and until > now()`;
+  const keys = await sql`select ghl_user, key from ama_os.phone_desks`;
+  return { ok: true, phones: await Promise.all(lines.map(async (l) => { const k = keys.find((y) => y.ghl_user === l.user_id)?.key;
+    return { user: s(l.user_id), line: s(l.line), on: await onNow(s(l.user_id)), signIn: k ? `${SITE}/phone/${k}/in` : "", signOut: k ? `${SITE}/phone/${k}/out` : "" }; })) };
+}
