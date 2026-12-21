@@ -2443,7 +2443,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
       $('voCbB').onclick = function () { if (!r.on && !confirm('Has Mark approved this exact text? Families will start getting it.')) return; this.disabled = true; loadVoiCb(!r.on); }; }); }
     var VO_OUT = { booked: ['Trial booked', 'on'], sorted: ['Sorted', 'on'], staff: ['Passed to staff', 'wait'], hungup: ['Hung up', ''] };
     function voCallRow(c) {
-      var o = c.noTx ? ['No recording', ''] : c.waiting ? ['Being read', ''] : c.by === 'nobody' ? ['No one spoke', ''] : c.by === 'staff' ? ['Staff took it', ''] : (VO_OUT[c.outcome] || ['', '']);
+      var o = c.noTx ? ['No recording', ''] : c.waiting ? ['Being read', ''] : c.by === 'nobody' ? ['No one spoke', ''] : c.handoff ? ['Kate, then ' + (c.staffWho || 'staff'), 'wait'] /* 22 Dec 2026 (Tate) */ : c.by === 'staff' ? [(c.staffWho ? c.staffWho + ' took it' : 'Staff took it'), ''] : (VO_OUT[c.outcome] || ['', '']);
       var mm = c.secs ? Math.floor(c.secs / 60) + ':' + ('0' + (c.secs % 60)).slice(-2) : '';
       var tr = (c.lines || []).map(function (l) { return l.w === 'x' ? '<p class="vo-sys">' + esc(l.text) + '</p>' : '<div class="vo-b ' + (l.w === 'c' ? 'c' : 'k') + '"><span>' + (l.w === 'c' ? 'Caller' : 'AMA') + '</span>' + esc(l.text) + '</div>'; }).join('');
       return '<details class="vo-call2' + (c.problem ? ' pr' : '') + '"><summary><span class="tm">' + esc(c.time) + '</span><span class="w"><b>' + esc(c.name) + (c.test ? ' <em class="vo-tag">Staff phone</em>' : '') + '</b><small>' +

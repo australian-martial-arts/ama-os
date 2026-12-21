@@ -9,7 +9,7 @@ const s = (v: unknown) => String(v ?? "").trim();
 async function dayCalls(d: string, tests: boolean) {
   const { joinLegs, TOPICS } = await import("./voiceweek.ts"), { d9 } = await import("./voicepick.ts");
   const [rows, staff] = await Promise.all([
-    sql`select c.id, c.conv_id, c.at, c.duration, coalesce(t.phone, '') as phone, coalesce(nullif(t.name, ''), nullif(a.caller_name, ''), '') as name, a.summary, a.sorted, a.problem, a.why, a.transcript, a.status as ai_status
+    sql`select c.id, c.conv_id, c.at, c.duration, coalesce(t.phone, '') as phone, coalesce(nullif(t.name, ''), nullif(a.caller_name, ''), '') as name, a.summary, a.sorted, a.problem, coalesce(a.staff_name, '') as staff_name, a.why, a.transcript, a.status as ai_status
       from ama_os.calls c left join ama_os.call_ai a on a.call_id = c.id left join ama_os.sms_threads t on t.id = c.conv_id
       where c.dir = 'in' and c.duration >= 15 and c.status ~ 'completed|answered' and not c.hidden and (c.at at time zone 'Australia/Sydney')::date = ${d}::date`,
     sql`select phone from ama_os.staff where coalesce(phone, '') <> ''`]);
@@ -20,9 +20,15 @@ async function dayCalls(d: string, tests: boolean) {
   const list = all.filter((c) => tests || !ours.has(d9(c.phone))).sort((a, b) => b.at - a.at).map((c) => { const r = byId.get(c.id) ?? {};
     const lines = ((r.transcript ?? []) as { w?: string; text?: string }[]).filter((l) => s(l.text) && s(l.text) !== "No transcript found").slice(0, 120).map((l) => ({ w: l.w === "c" ? "c" : l.w === "x" ? "x" : "s", text: schoolNames(s(l.text)).slice(0, 600) }));
     const secs = rows.filter((x) => s(x.conv_id) === c.conv && new Date(x.at as string).getTime() >= c.at - 1000 && new Date(x.at as string).getTime() <= c.at + 30 * 60000).reduce((m, x) => Math.max(m, Number(x.duration) || 0), 0);
+    // 22 Dec 2026 (Tate: "if they talked to Kate then it was passed to staff it should say that"): who the caller spoke to, in order
+    const legs = rows.filter((x) => s(x.conv_id) === c.conv && new Date(x.at as string).getTime() >= c.at - 1000 && new Date(x.at as string).getTime() <= c.at + 30 * 60000);
+    const KATE = /\b(i'?m|i am|this is|it'?s) (kate|jess)\b|\bai (assistant|receptionist)\b/i, isKate = (n: unknown) => /^(kate|jess)$/i.test(s(n));
+    const kateOn = c.by === "kate" || legs.some((x) => isKate(x.staff_name) || s((x.sorted as Row | null)?.by) === "kate" || ((x.transcript ?? []) as { w?: string; text?: string }[]).slice(0, 12).some((l) => l.w !== "c" && KATE.test(s(l.text))));
+    const staffWho = legs.map((x) => s(x.staff_name)).find((n) => n && !isKate(n)) ?? "";
+    const staffOn = !!staffWho || legs.some((x) => s((x.sorted as Row | null)?.by) === "staff" && !isKate(x.staff_name));
     return { id: c.id, conv: c.conv, time: t(c.at), name: c.name || c.phone || "Unknown number", phone: c.phone, by: c.by, topic: TOPICS[c.topic] ?? "", outcome: c.outcome, school: c.school, summary: schoolNames(s(c.summary)), gaps: c.gaps, waiting: c.waiting && s(r.ai_status) !== "no transcript", noTx: s(r.ai_status) === "no transcript", // 21 Dec 2026: GHL kept no recording or transcript
      
-      secs, problem: !!r.problem, why: schoolNames(s(r.why)), test: ours.has(d9(c.phone)), lines }; });
+      secs, handoff: kateOn && staffOn, staffWho, problem: !!r.problem, why: schoolNames(s(r.why)), test: ours.has(d9(c.phone)), lines }; });
   return { list, test };
 }
 export async function voiceSummary(day?: unknown, tests = false) {
