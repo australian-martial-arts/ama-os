@@ -14,7 +14,7 @@ const strip = (h: string) => h.replace(/<style[\s\S]*?<\/style>/gi, " ").replace
   .replace(/&nbsp;|&#160;/g, " ").replace(/&amp;/g, "&").replace(/&#39;|&apos;/g, "'").replace(/&quot;/g, '"').replace(/[\u200b-\u200d\u2060\ufeff\u034f]/g, "")
   .split("\n").map((l) => l.replace(/\s+/g, " ").trim()).filter(Boolean).join("\n");
 const NAME = /^[\p{Lu}][\p{L}'’.-]*(?: [\p{L}][\p{L}'’.-]*){0,3}$/u;
-const NOT_NAME = /^(google|reply|review|reviews|respond|see|view|go to|manage|your|you|australian|business|profile|new|star|stars|read|\d)/i;
+const NOT_NAME = /^(customer|encourage|google|reply|review|reviews|respond|see|view|go to|manage|your|you|australian|business|profile|new|star|stars|read|\d)/i;
 
 /** The reviewer names in one of Google's review emails: the subject's first name, made longer by a full name in the body that starts with it. */
 export function namesIn(subject: string, text: string): string[] {
