@@ -247,9 +247,23 @@ async function phoneFind(b: Row) {
 }
 export async function evPhone(act: string, b: Row) {
   const f = await phoneFind(b); if ("err" in f) return { ok: false, error: f.err };
-  if (act === "evfind") { const r = await sql`select in_at, out_at from ama_os.event_attend where ev_key = ${f.e.key} and person_key = ${f.p.key}`;
-    return { ok: true, name: f.p.name.split(" ")[0], title: f.e.title, kind: f.e.kind, here: !!r[0]?.in_at && !r[0]?.out_at, gone: !!r[0]?.out_at }; }
-  return evOutSelf(f.school, f.id, b, "phone");
+  // 21 Dec 2026 (Tate: "make it so i can sign out siblings"): every child on the same booking mobile at this event comes back, so the parent
+  // signs them all out at once. Only children with that same mobile are ever shown or signed out.
+  const fam = f.e.people.filter((q) => q.mobile === f.p.mobile);
+  if (act === "evfind") {
+    const r = await sql`select person_key, in_at, out_at from ama_os.event_attend where ev_key = ${f.e.key} and person_key = any(${fam.map((q) => q.key)})`;
+    const st = new Map(r.map((x) => [s(x.person_key), x]));
+    const kids = fam.map((q) => { const x = st.get(q.key); return { key: q.key, name: q.name.split(" ")[0], me: q.key === f.p.key, here: !!x?.in_at && !x?.out_at, gone: !!x?.out_at }; });
+    const me = kids.find((k) => k.me)!;
+    return { ok: true, name: me.name, title: f.e.title, kind: f.e.kind, here: me.here, gone: me.gone, kids };
+  }
+  const want = Array.isArray(b.keys) && b.keys.length ? (b.keys as unknown[]).map(s).slice(0, 10) : [f.p.key];
+  let first: Row | null = null, err: Row | null = null; const names: string[] = [];
+  for (const k of want) { if (!fam.some((q) => q.key === k)) continue;
+    const r = await evOutSelf(f.school, "e_" + f.e.key + "|" + k, b, "phone") as Row;
+    if (r.ok) { first = first ?? r; names.push(s(r.name).split(" ")[0]); } else err = err ?? r; }
+  if (!first) return err ?? { ok: false, error: "Please see a member of staff." };
+  return { ...first, names, failed: err ? s(err.error) : "" };
 }
 
 /** Staff: sign out to whoever collected them, undo a sign-in, or undo a sign-out. */

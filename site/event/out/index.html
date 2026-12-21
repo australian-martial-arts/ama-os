@@ -19,6 +19,7 @@
 .rv .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.rv .no{display:block;border:1.5px solid var(--line);border-radius:12px;padding:14px;font:inherit;font-weight:700;background:#fff;color:#5f6368;cursor:pointer}
 .rv .yes{display:block;border-radius:12px;padding:14px;font-weight:700;background:#007C52;color:#fff;text-decoration:none}
 .ok{display:flex;gap:10px;align-items:center;justify-content:center;font-weight:600;margin:0 0 14px;color:#00563A}
+.kids{display:flex;flex-direction:column;gap:8px;margin:4px 0 14px}.kid{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1.5px solid var(--line);border-radius:12px;font-size:17px;font-weight:600;cursor:pointer}.kid input{flex:none;width:22px;height:22px;margin:0;padding:0;accent-color:#00563A}.kid span{flex:1;text-align:left}
 </style>
 </head>
 <body>
@@ -45,15 +46,23 @@
       P.call(Object.assign({ act: 'evfind' }, F)).then(function (r) { b.disabled = false; b.textContent = 'Find my child';
         if (!r || !r.ok) { e.textContent = (r && r.error) || 'Please see a member of staff.'; e.classList.add('on'); return; }
         try { localStorage.setItem('ama_evout', JSON.stringify({ mobile: F.mobile, picked: saved.picked || '' })); } catch (x) {}
-        K = r; if (r.gone) { msg(esc(r.name) + ' is already signed out.', ''); return; } if (!r.here) { msg(esc(r.name) + ' isn\u2019t signed in yet.', 'Please see a member of staff.'); return; } sign(); });
+        K = r; var any = (r.kids || []).some(function (k) { return k.here; }); if (any && !r.here) { sign(); return; } if (r.gone) { msg(esc(r.name) + ' is already signed out.', ''); return; } if (!r.here) { msg(esc(r.name) + ' isn\u2019t signed in yet.', 'Please see a member of staff.'); return; } sign(); });
     };
   }
   function msg(h, s) { app.innerHTML = '<div class="card" style="text-align:center"><h1 style="margin:0 0 6px">' + h + '</h1>' + (s ? '<p class="sub">' + esc(s) + '</p>' : '') + '</div><button class="ghost go" id="bk" style="background:#fff;color:#00563A;border:1.5px solid var(--line)">Back</button>'; document.getElementById('bk').onclick = find; }
+  // 21 Dec 2026 (Tate: "make it so i can sign out siblings"): brothers and sisters on the same booking mobile, all ticked
+  function here() { return (K.kids || [{ key: '', name: K.name, here: true }]).filter(function (k) { return k.here; }); }
+  function picked() { var h = here(); if (h.length < 2) return h; return h.filter(function (k) { var c = document.getElementById('k_' + k.key); return c && c.checked; }); }
+  function label() { var p = picked(); return p.length > 1 ? 'Sign out ' + p.length + ' children' : p.length ? 'Sign ' + p[0].name + ' out' : 'Choose a child'; }
   function sign() {
-    app.innerHTML = '<div class="card"><h1 style="margin:0 0 6px">Sign ' + esc(K.name) + ' out</h1><p class="sub">' + esc(K.title) + '</p>' +
+    var H = here(), many = H.length > 1;
+    app.innerHTML = '<div class="card"><h1 style="margin:0 0 6px">' + (many ? 'Sign out' : 'Sign ' + esc(H[0] ? H[0].name : K.name) + ' out') + '</h1><p class="sub">' + esc(K.title) + '</p>' +
+      (many ? '<div class="kids">' + H.map(function (k) { return '<label class="kid"><input type="checkbox" id="k_' + esc(k.key) + '" checked> <span>' + esc(k.name) + '</span></label>'; }).join('') + '</div>' : '') +
       '<label class="f" for="fp">Who is picking up? <i>*</i></label><input class="t" id="fp" autocomplete="name" autocapitalize="words" placeholder="Your full name" value="' + esc(saved.picked || '') + '">' +
       '<div class="sigw"' + (K.kind === 'camp' ? ' hidden' : '') + '><div class="sigh"><b>Signature <i style="color:var(--red);font-style:normal">*</i></b><button type="button" id="sc">Clear</button></div><div class="sigpad" id="sp"><div class="ph"><span>Sign with your finger</span></div><canvas id="sg"></canvas></div></div>' +
-      '<p class="err" id="se"></p></div><button class="go" id="so">Sign ' + esc(K.name) + ' out</button>';
+      '<p class="err" id="se"></p></div><button class="go" id="so">' + esc(label()) + '</button>';
+    document.getElementById('so').textContent = label();
+    H.forEach(function (k) { var c = document.getElementById('k_' + k.key); if (c) c.onchange = function () { document.getElementById('so').textContent = label(); }; });
     var c = document.getElementById('sg'), x = c.getContext('2d'), r = c.getBoundingClientRect(), d = Math.max(1, devicePixelRatio || 1), ink = 0, dn = false, l = null;
     c.width = r.width * d; c.height = r.height * d; x.scale(d, d); x.lineCap = x.lineJoin = 'round'; x.lineWidth = 2.6; x.strokeStyle = '#10241b';
     var at = function (e) { var b = c.getBoundingClientRect(); return { x: e.clientX - b.left, y: e.clientY - b.top }; };
@@ -63,27 +72,29 @@
     document.getElementById('sc').onclick = function () { x.clearRect(0, 0, c.width, c.height); ink = 0; document.getElementById('sp').classList.remove('on'); };
     document.getElementById('so').onclick = function () {
       var who = document.getElementById('fp').value.trim(), e = document.getElementById('se'), b = this;
+      var P2 = picked(); if (!P2.length) { e.textContent = 'Tick at least one child.'; e.classList.add('on'); return; }
       if (who.length < 2) { e.textContent = 'Type the name of the person picking up.'; e.classList.add('on'); return; }
       var noSig = K.kind === 'camp'; // 21 Dec 2026 (Tate): no signature for holiday camp
       if (!noSig && ink < 40) { e.textContent = 'Please sign in the box.'; e.classList.add('on'); return; }
       var sigData = '';
       if (!noSig) { var o = document.createElement('canvas'); o.width = c.width; o.height = c.height; var ox = o.getContext('2d'); ox.fillStyle = '#fff'; ox.fillRect(0, 0, o.width, o.height); ox.drawImage(c, 0, 0); sigData = o.toDataURL('image/png'); }
       b.disabled = true; b.textContent = 'Signing out\u2026';
-      P.call(Object.assign({ act: 'evout', picked: who, sig: sigData }, F)).then(function (r) { b.disabled = false; b.textContent = 'Sign ' + K.name + ' out';
+      P.call(Object.assign({ act: 'evout', picked: who, sig: sigData, keys: P2.map(function (k) { return k.key; }).filter(Boolean) }, F)).then(function (r) { b.disabled = false; b.textContent = label();
         if (!r || !r.ok) { e.textContent = (r && r.error) || 'Please see a member of staff.'; e.classList.add('on'); return; }
         try { localStorage.setItem('ama_evout', JSON.stringify({ mobile: F.mobile, picked: who })); } catch (x2) {}
         done(r); });
     };
   }
   function done(r) {
-    window.scrollTo(0, 0); var kid = esc(K.name);
-    app.innerHTML = '<div class="ok">' + TICK + kid + ' is signed out. See you next time!</div>' +
+    window.scrollTo(0, 0); var N = r.names && r.names.length ? r.names : [K.name];
+    var kid = esc(N.length > 1 ? N.slice(0, -1).join(', ') + ' and ' + N[N.length - 1] : N[0]), are = N.length > 1 ? ' are' : ' is';
+    app.innerHTML = '<div class="ok">' + TICK + kid + are + ' signed out. See you next time!</div>' + (r.failed ? '<p class="err on">' + esc(r.failed) + '</p>' : '') +
       (r.review ? '<div class="rv">' + G + '<h1>Leave us a Google review</h1><p>Every rating helps us do even better.</p><div class="st">\u2605\u2605\u2605\u2605\u2605</div>' +
         '<div class="two"><button class="no" id="nt">No thanks</button><a class="yes" href="' + esc(r.review) + '" target="_blank" rel="noopener">Review us on Google</a></div></div>'
         : r.refer ? '<div class="rv"><h1>Know a family who\u2019d love AMA?</h1><p>Send them our trial booking link. If they join too, you\u2019ll both get $50 off sign up.</p>' +
           '<div class="two"><button class="no" id="nt">No thanks</button><a class="yes" id="sh" href="sms:?&body=' + encodeURIComponent(r.refer.text) + '">Share with a friend</a></div></div>'
         : '<div class="card" style="text-align:center"><p class="sub" style="margin:0">Signing out another child? <a href="" id="ag">Sign out someone else</a></p></div>');
-    var nt = document.getElementById('nt'); if (nt) nt.onclick = function () { app.innerHTML = '<div class="ok">' + TICK + kid + ' is signed out. Thanks!</div><button class="go" id="ag2">Sign out another child</button>'; document.getElementById('ag2').onclick = function () { F.child = ''; find(); }; };
+    var nt = document.getElementById('nt'); if (nt) nt.onclick = function () { app.innerHTML = '<div class="ok">' + TICK + kid + are + ' signed out. Thanks!</div><button class="go" id="ag2">Sign out another child</button>'; document.getElementById('ag2').onclick = function () { F.child = ''; find(); }; };
     var sh = document.getElementById('sh'); if (sh && navigator.share) sh.onclick = function (e) { e.preventDefault(); navigator.share({ text: r.refer.text }).catch(function () {}); }; // 21 Dec 2026: refer a friend
     var ag = document.getElementById('ag'); if (ag) ag.onclick = function (e) { e.preventDefault(); F.child = ''; find(); };
   }
