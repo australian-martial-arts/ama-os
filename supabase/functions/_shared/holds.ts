@@ -1,7 +1,8 @@
 // 7 Dec 2026 (Mark): holds run natively in AMA OS. Records live in ama_os.holds (kept fresh by the hub's 5-minute push);
 // every change made here is written to ama_os.holds at once and queued in ama_os.hub_outbox, which the hub copies into
 // its Holds sheet every minute, so hub timers, the signing page and reports see the same record. One writer per change.
-// Approve / decline / resend still go through the hub until hold signing (PDF, emails, texts) moves across in January.
+// 21 Dec 2026: approve, decline, resend, extend, signing, the signed PDF and every hold text and email run in AMA OS (holdflow.ts,
+// AMA OS owns 'hold_care'). The hub still reads approvers' YES/NO text replies and keeps its Holds sheet as a copy.
 import { AU } from "./au.ts";
 import { sql } from "./amaos.ts";
 import { day, holdStages } from "./flows.ts";
