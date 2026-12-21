@@ -32,6 +32,8 @@ export async function getUser(authHeader: string) {
   // Toolkit logins are named after the mobile: hub-<9 digits>@staff.amatoolkit.local (0412 345 678 -> hub-412345678).
   const hub = email.match(/^hub-(\d{9})@staff\.amatoolkit\.local$/);
   if (!digits && hub) digits = "61" + hub[1];
+  // 21 Dec 2026 (Tate: Laurie couldn't get in): a Toolkit login named by an email (e.g. a work email) is found by the mobile it signed in with
+  if (!digits && !hub && email) { const r = await sql`select regexp_replace(phone, '\\D', '', 'g') as d from ama_os.staff_pins where lower(login_email) = ${email} limit 1`.catch(() => []); if (r.length) digits = String(r[0].d); }
   return { id: data.user.id, email: hub ? "" : email, digits };
 }
 
