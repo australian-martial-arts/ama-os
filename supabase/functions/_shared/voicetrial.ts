@@ -4,15 +4,35 @@
 import { ghl } from "./ghl.ts";
 import { calendars, ghlSend } from "./trials.ts";
 import { nameMatch } from "./voicepick.ts";
+import { key as secretKey } from "./keys.ts";
+import { sql } from "./amaos.ts";
 const LOCATION = "mJHWOMMUzCTf7U6UVESA";
 type Row = Record<string, unknown>;
 const s = (v: unknown) => String(v ?? "").trim();
 export type MyTrial = { id: string; cid: string; iso: string; loc: string; cls: string; calId: string; student: string; parent: string; names: string[]; multi: boolean };
 
+/** 21 Dec 2026 (Tate: "can't get the change a trial to work, it can't find it"): GHL's old GET /contacts/?query= returns nothing for
+ *  AMA's location, so no trial was ever found. Now: POST /contacts/search, the duplicate check by number, and the contacts on AMA OS's own
+ *  trial bookings for this mobile, put together. Up to 10 contacts with this number. */
+async function contactsFor(d9: string): Promise<Row[]> {
+  const tok = await secretKey("GHL_TOKEN"), H = { Authorization: "Bearer " + tok, Version: "2021-07-28", Accept: "application/json", "content-type": "application/json" }, byId = new Map<string, Row>();
+  const add = (c: Row | undefined) => { const id = s(c?.id); if (id && !byId.has(id) && (!s(c!.phone) || s(c!.phone).replace(/\D/g, "").slice(-9) === d9)) byId.set(id, c!); };
+  await Promise.all([
+    fetch("https://services.leadconnectorhq.com/contacts/search", { method: "POST", headers: H, signal: AbortSignal.timeout(8000), body: JSON.stringify({ locationId: LOCATION, pageLimit: 20, query: d9 }) })
+      .then(async (r) => { if (!r.ok) throw new Error("search " + r.status); ((await r.json()).contacts ?? []).forEach((c: Row) => { if (s(c.phone)) add(c); }); }),
+    fetch("https://services.leadconnectorhq.com/contacts/search/duplicate?locationId=" + LOCATION + "&number=" + encodeURIComponent("+61" + d9), { headers: H, signal: AbortSignal.timeout(8000) })
+      .then(async (r) => { if (!r.ok) throw new Error("duplicate " + r.status); add((await r.json()).contact); }),
+    sql`select distinct data->>'Contact ID' as id from ama_os.mirror where source = 'Hub trial bookings' and not archived and right(regexp_replace(data->>'Mobile', '\D', '', 'g'), 9) = ${d9} and coalesce(data->>'Contact ID', '') <> '' limit 10`
+      .then((rs) => rs.forEach((x) => { if (!byId.has(s(x.id))) byId.set(s(x.id), { id: s(x.id) }); })),
+  ].map((p) => p.catch((e) => console.log("my trial contacts: " + String(e).slice(0, 120)))));
+  const out = [...byId.values()].slice(0, 10);
+  await Promise.all(out.map(async (c, i) => { if (s(c.firstName || c.lastName)) return; try { const d = await ghl("/contacts/" + s(c.id)); out[i] = { ...(d.contact ?? d), id: s(c.id) }; } catch { /* the trial's own title still names the student */ } }));
+  return out;
+}
 /** Coming trials on any GHL contact with this mobile number, soonest first. */
 export async function comingTrials(mobile: unknown): Promise<MyTrial[]> {
   const d9 = s(mobile).replace(/\D/g, "").slice(-9); if (d9.length < 9) return [];
-  const found = (((await ghl("/contacts/", { locationId: LOCATION, query: d9, limit: "20" })).contacts ?? []) as Row[]).filter((c) => s(c.phone).replace(/\D/g, "").slice(-9) === d9).slice(0, 10); // 20 Dec 2026: it stopped at 4, so a family with several contacts could have a trial she couldn't see
+  const found = await contactsFor(d9);
   const byId: Record<string, { loc: string; cls: string }> = {}; (await calendars()).forEach((c) => c.ids.forEach((id) => { byId[id] = { loc: c.loc, cls: c.cls }; }));
   const out: MyTrial[] = [], now = Date.now();
   for (const c of found) {
