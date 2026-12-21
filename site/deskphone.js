@@ -47,6 +47,11 @@
   /* Ring out on a Yealink. cb(ok, error) for the setup test; without cb a note shows. */
   function deskDial(raw, ph, intl, cb) {
     if (!ph || !ph.ip) { setup(); return; } var n = num(raw, { intl: intl }); if (!n) return; var u = url(ph, n);
+    /* 22 Dec 2026 (Tate: "if i do more than 1 request to the phones via remote control it locks us out"): one request per phone at a time.
+       A second press within 15 seconds (on any tab of this computer) sends nothing, so the phone isn't asked to sign in again and again. */
+    var lk = 'amaDeskLast:' + host(ph.ip), last = Number(localStorage.getItem(lk) || 0), wait = 15000 - (Date.now() - last);
+    if (wait > 0) { var msg = phName(ph) + ' was just sent a call. Wait ' + Math.ceil(wait / 1000) + ' seconds, then press Call again.'; if (cb) cb(false, msg); else toast(msg); return; }
+    localStorage.setItem(lk, String(Date.now()));
     /* 18 Dec 2026: always through a small window. Calling the phone straight from the AMA OS page made Chrome mark AMA OS
        "not secure" (the phone's own certificate isn't trusted, so it counted as content with certificate errors). */
     var ok = popup(u); if (cb) cb(ok, ok ? '' : 'The browser blocked the small window. Allow pop-ups for AMA OS.');
