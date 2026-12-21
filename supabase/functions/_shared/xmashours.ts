@@ -15,6 +15,7 @@ export const XMAS_SEND_DAYS = ["2026-12-21"];
 // that a school is closed, excluding Marrickville's closed dates": one Christmas text per family for the whole break, Marrickville left out,
 // sent by AMA OS at 10am Sydney on each closed day (XMAS_AUTO_ON). Every text is kept (cache xmassms_<day>_<mobile>) and shown in the panel.
 export const XMAS_AUTO_ON = true;
+const XMAS_NO_AUTO = ["12-25", "01-01"]; // 21 Dec 2026 (Tate: "skip christmas day, and nyd"): the Send button still works on those days
 export const XMAS_SKIP_SCHOOLS = ["Marrickville"];
 const sendOn = (ymd: string) => XMAS_SMS_ON || XMAS_AUTO_ON || XMAS_SEND_DAYS.includes(ymd);
 export const XMAS_LINK = "https://ama-os.train-ama.com/christmas/";
@@ -101,6 +102,7 @@ export async function xmasTick() {
   const p = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: "Australia/Sydney", hour: "2-digit", hourCycle: "h23" }).formatToParts(new Date()).map((x) => [x.type, x.value]));
   const ymd = ymdNow(), hr = Number(p.hour);
   if (!XMAS_AUTO_ON || hr !== 10 || !closedOn(ymd).length) return { ok: true, skip: "not 10am on a closed day", ymd, hr };
+  if (XMAS_NO_AUTO.includes(ymd.slice(5))) return { ok: true, skip: "no automatic text on Christmas Day or New Year's Day", ymd }; // 21 Dec 2026 (Tate)
   const won = await sql`insert into ama_os.cache (key, data, at) values (${"xmasauto_" + ymd}, '{}', now()) on conflict (key) do nothing returning key`;
   if (!won.length) return { ok: true, skip: "already ran today", ymd };
   const a = await xmasAudience(ymd);
