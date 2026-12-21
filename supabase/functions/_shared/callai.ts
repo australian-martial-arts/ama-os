@@ -123,7 +123,7 @@ export async function callAiTick() {
 const RATE = "You read transcripts of phone calls to AMA (Australian Martial Arts), a martial arts school in Sydney. Each line starts with A (AMA side: staff or the AI receptionist Kate), " +
   "C (caller) or R (recorded message). Reply with JSON only: {\"outcome\": \"good, okay or poor\", \"staff\": \"the first name of the AMA staff member on the call if they say it, else empty (Kate if AMA's AI receptionist is the AMA side)\"}. " + OUTCOME;
 async function rateOld() {
-  const rows = await sql`select call_id, transcript, staff_name from ama_os.call_ai where status = 'done' and outcome is null and at > now() - interval '90 days'
+  const rows = await sql`select call_id, transcript, staff_name from ama_os.call_ai where status = 'done' and (outcome is null or outcome = 'unknown') and at > now() - interval '90 days'
     and jsonb_typeof(transcript) = 'array' and jsonb_array_length(transcript) > 0 order by at desc limit 4`;
   const k = await key("ANTHROPIC_API_KEY"); if (!k || !rows.length) return 0;
   let n = 0;
@@ -137,7 +137,8 @@ async function rateOld() {
     const j = await res.json().catch(() => ({})) as { content?: { type?: string; text?: string }[] };
     const txt = (j.content ?? []).filter((c) => c.type === "text").map((c) => s(c.text)).join("");
     let v: Row = {}; try { v = JSON.parse((txt.match(/\{[\s\S]*\}/) ?? ["{}"])[0]) as Row; } catch (_) { v = {}; }
-    const o = oc(v.outcome) || "unknown"; // "unknown" so a transcript the AI can't rate isn't tried again every minute
+    const o = oc(v.outcome) || oc((s(v.outcome) || txt).toLowerCase().match(/\b(good|okay|poor)\b/)?.[1]) || "unrated"; // "unrated" so it isn't tried again every minute
+    if (o === "unrated") console.log("callai rate: no outcome in " + JSON.stringify(txt.slice(0, 200)));
     await sql`update ama_os.call_ai set outcome = ${o}, staff_name = case when coalesce(staff_name, '') = '' then ${s(v.staff).slice(0, 40)} else staff_name end where call_id = ${s(r.call_id)}`;
     n++;
   }
