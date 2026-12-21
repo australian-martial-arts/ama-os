@@ -5915,7 +5915,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
     function dayImprove(el) { if (!(I.improve && I.improve.can())) return;
       api('amaos-dash', { act: 'improve', op: 'list' }).then(function (j) { if (!j || !j.ok || !el.isConnected) return; var L = (j.list || []).filter(function (x) { return x.status === 'new' || x.status === 'looking' || x.status === 'training'; }); if (!L.length) return;
         var n = L.filter(function (x) { return x.status === 'new'; }).length, A = {}; (j.areas || []).forEach(function (a) { A[a[0]] = a[1]; });
-        var b = document.createElement('div'); b.className = 'box'; b.style.cssText = 'margin:12px 0';
+        var b = document.createElement('div'); b.className = 'box dv-imp'; b.style.cssText = 'margin:12px 0';
         b.innerHTML = '<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center"><b style="flex:1">Room to improve: ' + L.length + ' open' + (n ? ', ' + n + ' new' : '') + '</b><button type="button" class="btn" style="width:auto;padding:8px 16px">Open</button></div>' +
           L.slice(0, 3).map(function (x) { return '<p class="tsum" style="margin:6px 0 0">' + esc(A[x.area] || 'Something else') + (x.school ? ' \u00b7 ' + esc(x.school) : '') + ' \u00b7 ' + esc(String(x.what || '').slice(0, 110)) + (x.status === 'new' ? ' <b>New</b>' : '') + '</p>'; }).join('');
         b.querySelector('button').onclick = function () { location.hash = '#/improve?i=' + L[0].id; go('improve'); };
@@ -5979,13 +5979,14 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
     /* 18 Dec 2026 (Tate: "tidy My Day layout"): the panels at the top in one fixed order (priorities, the watchdog, email, checklists)
        whichever loads first; each list as one card of compact rows (who, what it is, Open and a tick) that folds away (remembered;
        Overdue always open). Mark and Tate first (Mark's rule for layout changes), then everyone: DAYV2_ALL true. */
-    var DAYV2_ALL = false, DAYV2_PREVIEW = ['mark', 'tate'], DAYV2 = { shut: {} };
-    try { DAYV2.shut = JSON.parse(localStorage.getItem('amaosDayShut') || '{}') || {}; } catch (e) {}
+    var DAYV2_ALL = false, DAYV2_PREVIEW = ['mark', 'tate'], DAYV2 = { shut: {}, open: {} };
+    try { DAYV2.shut = JSON.parse(localStorage.getItem('amaosDayShut') || '{}') || {}; DAYV2.open = JSON.parse(localStorage.getItem('amaosDayOpen') || '{}') || {}; } catch (e) {}
     function dayRm(c) { var g = c.closest('.dv-g'); c.remove(); if (!g) return; var n = g.querySelectorAll('.dv-r').length, em = g.querySelector('.dv-h em'); if (n) { if (em) em.textContent = n; } else g.remove(); }
     function dayV2On() { return !!(ME && (DAYV2_ALL || DAYV2_PREVIEW.indexOf(ME.first) > -1)); }
     function dayV2Css() { if ($('dayV2Css')) return; var st = document.createElement('style'); st.id = 'dayV2Css'; st.textContent =
-      '#tabDay.dv2{display:flex;flex-direction:column}#tabDay.dv2>*{order:20}#tabDay.dv2>h2.sec{order:0}#tabDay.dv2>.chips{order:1}#tabDay.dv2>#dayCoach{order:2}#tabDay.dv2>#dayWatch{order:3}#tabDay.dv2>.dv-email{order:4}#tabDay.dv2>#dayChk{order:5}' +
-      '#tabDay.dv2>#dayCoach,#tabDay.dv2>#dayWatch,#tabDay.dv2>.dv-email,#tabDay.dv2>#dayChk{margin:0 0 10px!important}#tabDay.dv2>.chips{margin-bottom:12px}' +
+      '#tabDay.dv2{display:flex;flex-direction:column}#tabDay.dv2>*{order:20}#tabDay.dv2>h2.sec{order:0}#tabDay.dv2>.chips{order:1}#tabDay.dv2>#dayCoach{order:2}#tabDay.dv2>#dayWatch{order:3}#tabDay.dv2>.dv-email{order:4}#tabDay.dv2>.dv-imp{order:4}#tabDay.dv2>#dayChk{order:5}' +
+      '#tabDay.dv2>.dv-email,#tabDay.dv2>.dv-imp{padding:10px 14px!important;font-size:13.5px}#tabDay.dv2>.dv-imp .tsum:nth-of-type(n+2){display:none}#tabDay.dv2>.dv-email .btn,#tabDay.dv2>.dv-imp .btn{padding:6px 14px!important;font-size:13px}#tabDay.dv2 .dv-pri{font-size:11px;font-weight:600;color:var(--green,#1B7A3D);margin-left:6px}' +
+      '#tabDay.dv2>#dayCoach,#tabDay.dv2>#dayWatch,#tabDay.dv2>.dv-email,#tabDay.dv2>.dv-imp,#tabDay.dv2>#dayChk{margin:0 0 10px!important}#tabDay.dv2>.chips{margin-bottom:12px}' +
       '.dv-g{background:var(--panel);border:1px solid var(--line);border-radius:14px;margin:0 0 10px;overflow:hidden}.dv-g.late{border-color:var(--err)}' +
       '.dv-h{display:flex;align-items:center;gap:10px;width:100%;padding:12px 14px;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}.dv-h b{flex:1;font-size:15px}.dv-g.late .dv-h b{color:var(--err)}' +
       '.dv-h em{font-style:normal;font-weight:700;font-size:12px;min-width:24px;padding:2px 8px;border-radius:10px;background:var(--panel-2);border:1px solid var(--line);text-align:center;font-variant-numeric:tabular-nums}.dv-g.late .dv-h em{background:var(--err);border-color:var(--err);color:#fff}' +
@@ -5998,10 +5999,12 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
     function dayDraw(j) { var el = $('tabDay');
         if (!j || !j.ok) { el.innerHTML = '<h2 class="sec">My Day</h2><p class="msg err">' + esc((j && j.error) || 'Could not load.') + '</p>'; return; }
         var groups = (j.groups || []).filter(function (g) { return g.items && g.items.length; }), all = [];
+        // 22 Dec 2026 (Tate: "clean up my day"): the same family and task listed twice (copies on the hub sheet) shows once
+        if (dayV2On()) { var seenIt = {}; groups.forEach(function (g) { g.items = g.items.filter(function (it) { var k = String(it.stage || '') + '|' + String(it.who || '').toLowerCase().trim(); if (seenIt[k]) return false; seenIt[k] = 1; return true; }); }); groups = groups.filter(function (g) { return g.items.length; }); }
         var h = '<h2 class="sec">Your work today, ' + esc(String(j.name || ME.name || '').split(' ')[0]) + '</h2><div class="chips">' + (j.approvals ? '<button type="button" class="btn" id="dayAp" style="width:auto;padding:10px 18px">Approvals · ' + j.approvals + '</button>' : '') + '<button type="button" class="chip" id="dayRf">Refresh</button></div>';
         if (!groups.length) h += '<div class="box"><p>Nothing waiting. Nice work.</p></div>';
         var v2 = dayV2On(); if (v2) { dayV2Css(); el.classList.add('dv2'); } else el.classList.remove('dv2');
-        if (v2) groups.forEach(function (g, gi) { var shut = g.label !== 'Overdue' && DAYV2.shut[g.label];
+        if (v2) groups.forEach(function (g, gi) { var shut = g.label !== 'Overdue' && (DAYV2.shut[g.label] || (gi >= 2 && !DAYV2.open[g.label])); // 22 Dec 2026: only the first two lists open until you open another
           h += '<section class="dv-g' + (shut ? ' shut' : '') + (g.label === 'Overdue' ? ' late' : '') + '"><button type="button" class="dv-h" data-dvg="' + esc(g.label) + '" aria-expanded="' + !shut + '"><b>' + esc(g.label) + '</b><em>' + g.items.length + '</em><span class="dv-cv">&#8250;</span></button><div class="dv-b">';
           g.items.forEach(function (it) { var i = all.push(it) - 1;
             h += '<div class="dayit dv-r" data-i="' + i + '"><div class="dv-t"><div class="dv-w"><b>' + esc(it.who || '') + '</b><span class="dv-a">' + esc([it.area, it.stage].filter(Boolean).join(' \u00b7 ')) + (it.team ? ' \u00b7 team' : '') + '</span></div>' +
@@ -6019,7 +6022,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
         if ($('dayAp')) $('dayAp').onclick = function () { go('approvals'); };
         $('dayRf').onclick = function () { loadDay(true); };
         Array.prototype.forEach.call(el.querySelectorAll('[data-dvg]'), function (b) { b.onclick = function () { var g = b.closest('.dv-g'), k = b.dataset.dvg, sh = !g.classList.contains('shut');
-          g.classList.toggle('shut', sh); b.setAttribute('aria-expanded', String(!sh)); if (sh) DAYV2.shut[k] = 1; else delete DAYV2.shut[k]; try { localStorage.setItem('amaosDayShut', JSON.stringify(DAYV2.shut)); } catch (e) {} }; });
+          g.classList.toggle('shut', sh); b.setAttribute('aria-expanded', String(!sh)); if (sh) { DAYV2.shut[k] = 1; delete DAYV2.open[k]; } else { delete DAYV2.shut[k]; DAYV2.open[k] = 1; } try { localStorage.setItem('amaosDayShut', JSON.stringify(DAYV2.shut)); localStorage.setItem('amaosDayOpen', JSON.stringify(DAYV2.open)); } catch (e) {} }; });
         Array.prototype.forEach.call(el.querySelectorAll('.dayit'), function (c) {
           var it = all[+c.dataset.i]; c.__it = it;
           c.querySelector('.dgo').onclick = function () { if (it.approval) return go('approvals');
@@ -7384,7 +7387,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
     whoAmI();
   })();
   </script>
-  <script src="bjjpages.js?v=20261215c" defer></script><script src="scripts.js?v=20261218a" defer></script><script src="deskphone.js?v=20261222a" defer></script><script src="curriculum.js?v=20261215-bbc" defer></script>
+  <script src="bjjpages.js?v=20261215c" defer></script><script src="scripts.js?v=20261218a" defer></script><script src="deskphone.js?v=20261222b" defer></script><script src="curriculum.js?v=20261215-bbc" defer></script>
   <script src="onb-scenes.js" defer></script>
   <script src="review.js" defer></script>
   <script src="smsfeat.js" defer></script>
