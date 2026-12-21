@@ -2321,13 +2321,41 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
     var voHead = function () { return VOCSS + '<h2 class="sec">AI receptionist</h2>'; };
     /* 20 Dec 2026 (Tate): the weekly call report: what people rang about, what Kate couldn't answer, how many became trials. Mark and Tate only, read only. */
     function voiTabs(nav) { var t = VOI.tab || 'day', b = function (k, l) { return '<button type="button" data-vt="' + k + '" aria-pressed="' + (t === k) + '">' + l + '</button>'; };
-      return '<div class="vo-tb"><div class="vo-seg" role="group" aria-label="View">' + b('day', 'Each day') + b('week', 'Weekly report') + b('set', 'Settings') + '</div>' + (nav || '') + '</div>'; }
+      return '<div class="vo-tb"><div class="vo-seg" role="group" aria-label="View">' + b('day', 'Each day') + b('week', 'Weekly report') + b('staff', 'Staff calls') + b('set', 'Settings') + '</div>' + (nav || '') + '</div>'; }
     function voiTabWire(el) { Array.prototype.forEach.call(el.querySelectorAll('[data-vt]'), function (b) { b.onclick = function () { VOI.tab = b.dataset.vt; loadVoice(); }; }); }
     function voNav(attr, label, canNext, prevT, nextT) { return '<div class="vo-nav"><button type="button" ' + attr + '="-1" title="' + prevT + '" aria-label="' + prevT + '">\u2039</button><b>' + esc(label) + '</b><button type="button" ' + attr + '="1" title="' + nextT + '" aria-label="' + nextT + '"' + (canNext ? '' : ' disabled') + '>\u203a</button></div>'; }
     function voCard(title, count, body, note, right) { return '<div class="vo-c"><div class="vo-ch"><b>' + esc(title) + '</b>' + (count != null && count !== '' ? '<em>' + esc(String(count)) + '</em>' : '') + '<span class="sp"></span>' + (right || '') + '</div>' + (note ? '<p class="vo-cn">' + note + '</p>' : '') + '<div class="vo-cb">' + body + '</div></div>'; }
     function voRow(tm, main, sub, st) { var a = (sub || []).filter(Boolean); return '<div class="vo-r' + (tm == null ? ' nt' : '') + '">' + (tm == null ? '' : '<span class="tm">' + esc(tm || '') + '</span>') + '<span class="w"><b>' + esc(main || '') + '</b>' + (a.length ? '<small>' + a.map(esc).join(' \u00b7 ') + '</small>' : '') + '</span>' + (st || '') + '</div>'; }
     function voTile(label, n, small, hl) { return '<div class="vo-t' + (hl ? ' hl' : '') + '"><span>' + esc(label) + '</span><b>' + esc(String(n)) + '</b>' + (small ? '<small>' + esc(small) + '</small>' : '') + '</div>'; }
     function loadVoiWeek(n) { window.AMAOS_HUBACT({ kind: 'voiceweek', week: VOI.week || '', tests: !!VOI.tests }).catch(function () { return null; }).then(function (j) { if (CUR !== 'voice' || n !== VOI.n) return; drawVoiWeek(j || { ok: false, error: 'No answer just now.' }); }); }
+    /* 21 Dec 2026 (Tate: "a calls dashboard ... who answers the most calls, who places the most ... and the positivity of those calls"). Mark and Tate only.
+       Who took each call comes from the transcript (the desk phones share one GHL login); the outcome is the AI's read of each transcript. */
+    function loadVoiStaff(n) { window.AMAOS_HUBACT({ kind: 'callstaff', days: VOI.sdays || 30, tests: !!VOI.tests }).catch(function () { return null; }).then(function (j) { if (CUR !== 'voice' || n !== VOI.n) return; drawVoiStaff(j || { ok: false, error: 'No answer just now.' }); }); }
+    function drawVoiStaff(j) {
+      var el = $('tabVoice'), d = VOI.sdays || 30, seg = '<div class="vo-seg" role="group" aria-label="Period" style="margin-left:auto">' + [7, 30, 90].map(function (k) { return '<button type="button" data-vsd="' + k + '" aria-pressed="' + (d === k) + '">' + k + ' days</button>'; }).join('') + '</div>';
+      var h = voHead() + voiTabs(seg);
+      if (!j.ok) { el.innerHTML = h + '<p class="msg err">' + esc(j.error || 'Could not load.') + '</p>'; voiTabWire(el); return; }
+      var T = j.totals, P = j.people || [], mins = function (s) { var m = Math.round(s / 60); return m >= 60 ? Math.floor(m / 60) + 'h ' + (m % 60) + 'm' : m + 'm'; },
+        avg = function (s) { return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); }, ppl = P.filter(function (p) { return p.name !== 'Not named' && !p.ai; });
+      var top = function (k) { return ppl.slice().sort(function (a, b) { return b[k] - a[k]; })[0]; }, tIn = top('inn'), tOut = top('out');
+      var best = ppl.filter(function (p) { return p.rated >= 5; }).sort(function (a, b) { return b.goodPct - a.goodPct; })[0];
+      h += '<div class="vo-tiles">' + voTile('Calls answered', T.inn, tIn && tIn.inn ? 'Most: ' + tIn.name + ' (' + tIn.inn + ')' : '') + voTile('Calls made', T.out, tOut && tOut.out ? 'Most: ' + tOut.name + ' (' + tOut.out + ')' : '') +
+        voTile('Missed calls in', T.missedIn, 'Rang out or went to voicemail') + voTile('Good outcome', T.goodPct == null ? '\u2013' : T.goodPct + '%', best ? 'Best: ' + best.name + ' (' + best.goodPct + '%)' : T.rated + ' calls rated', true) + '</div>';
+      var bar = function (p) { if (!p.rated) return '<span class="tsum">Not rated yet</span>'; var g = p.good / p.rated * 100, o = p.okay / p.rated * 100;
+        return '<span class="vs-bar" title="' + p.good + ' good, ' + p.okay + ' okay, ' + p.poor + ' poor"><i style="width:' + g + '%"></i><i class="ok" style="width:' + o + '%"></i></span><b>' + p.goodPct + '%</b>'; };
+      var rows = P.map(function (p) { var tag = (p === tIn && p.inn ? '<span class="vs-tag">Most answered</span>' : '') + (p === tOut && p.out ? '<span class="vs-tag">Most made</span>' : '');
+        return '<tr' + (p.name === 'Not named' ? ' class="nn"' : '') + '><td><b>' + esc(p.name) + '</b>' + (p.ai ? ' <span class="tsum">AI receptionist</span>' : '') + tag + '</td><td>' + p.inn + '</td><td>' + p.out + '</td><td>' + mins(p.secs) + '</td><td>' + avg(p.avgSecs) + '</td>' +
+          '<td class="vs-g">' + bar(p) + '</td><td>' + (p.poor || '') + '</td><td>' + (p.problems || '') + '</td></tr>'; }).join('');
+      var note = 'Who took a call comes from the transcript: the desk phones all share one GHL login, so a call counts for someone when they say their name on it. ' + T.named + ' of ' + T.talked + ' calls had a name. ' +
+        'Good outcome: the caller got what they needed and it ended well (booked, answered, sorted). Okay: neutral or a clear next step. Poor: not sorted or the caller left unhappy. Read by AI from each transcript, so treat it as a guide.' +
+        (j.stillRating ? ' Still rating ' + j.stillRating + ' older calls, a few each minute.' : '') + (T.staffCalls && !VOI.tests ? ' Calls from staff phones (' + T.staffCalls + ') aren\u2019t counted.' : '');
+      h += voCard('By person', P.length, P.length ? '<div class="vs-wrap"><table class="vs-t"><thead><tr><th>Person</th><th>Answered</th><th>Made</th><th>Talk time</th><th>Average</th><th>Good outcome</th><th>Poor</th><th>Flagged</th></tr></thead><tbody>' + rows + '</tbody></table></div>' : '<p class="note" style="padding:12px 16px">No calls in this period.</p>', esc(note));
+      el.innerHTML = h + '<style>#tabVoice .vs-wrap{overflow-x:auto}#tabVoice .vs-t{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}#tabVoice .vs-t th{text-align:right;font-weight:500;color:var(--ink-3);font-size:12.5px;padding:10px 12px;border-bottom:1px solid var(--line);white-space:nowrap}' +
+        '#tabVoice .vs-t td{text-align:right;padding:10px 12px;border-bottom:1px solid var(--line);white-space:nowrap}#tabVoice .vs-t th:first-child,#tabVoice .vs-t td:first-child{text-align:left}#tabVoice .vs-t tr:last-child td{border-bottom:0}#tabVoice .vs-t tr.nn td{color:var(--ink-3)}' +
+        '#tabVoice .vs-tag{margin-left:8px;font-size:11.5px;padding:2px 8px;border-radius:99px;background:var(--panel-2);border:1px solid var(--line);color:var(--ink-2)}#tabVoice .vs-g{min-width:170px}#tabVoice .vs-g b{display:inline-block;min-width:40px;font-weight:600}' +
+        '#tabVoice .vs-bar{display:inline-flex;width:90px;height:8px;border-radius:99px;background:var(--line);overflow:hidden;vertical-align:middle;margin-right:8px}#tabVoice .vs-bar i{display:block;height:100%;background:var(--green)}#tabVoice .vs-bar i.ok{background:#c9b458}</style>';
+      voiTabWire(el); Array.prototype.forEach.call(el.querySelectorAll('[data-vsd]'), function (b) { b.onclick = function () { VOI.sdays = Number(b.dataset.vsd); loadVoice(); }; });
+    }
     function drawVoiWeek(j) {
       var el = $('tabVoice'), h = voHead();
       if (!j.ok) { el.innerHTML = h + voiTabs() + '<p class="msg err">' + esc(j.error || 'Could not load.') + '</p>'; voiTabWire(el); return; }
@@ -2358,7 +2386,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
       Array.prototype.forEach.call(el.querySelectorAll('[data-vw]'), function (x) { x.onclick = function () { var d = new Date(VOI.week + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + 7 * (+x.dataset.vw)); VOI.week = d.toISOString().slice(0, 10); loadVoice(); }; });
       if ($('voT')) $('voT').onchange = function () { VOI.tests = this.checked; loadVoice(); };
     }
-    function loadVoice() { var el = $('tabVoice'), n = ++VOI.n; el.innerHTML = voHead() + voiTabs() + '<p class="note">Loading\u2026</p>'; voiTabWire(el); if (VOI.tab === 'week') return loadVoiWeek(n); if (VOI.tab === 'set') return drawVoiSet();
+    function loadVoice() { var el = $('tabVoice'), n = ++VOI.n; el.innerHTML = voHead() + voiTabs() + '<p class="note">Loading\u2026</p>'; voiTabWire(el); if (VOI.tab === 'week') return loadVoiWeek(n); if (VOI.tab === 'staff') return loadVoiStaff(n); if (VOI.tab === 'set') return drawVoiSet();
       window.AMAOS_HUBACT({ kind: 'voicesummary', day: VOI.day, tests: !!VOI.tests }).catch(function () { return null; }).then(function (j) { if (CUR !== 'voice' || n !== VOI.n) return; drawVoice(j || { ok: false, error: 'No answer just now.' }); }); }
     /* 17 Dec 2026 (Tate): the text with the camp or Parents' Night Out booking page. Shows the exact wording before it is switched on. */
     function loadVoiLink(on, days) { var b = { kind: 'voicelinks' }; if (typeof on === 'boolean') b.on = on; if (typeof days === 'boolean') b.days = days; window.AMAOS_HUBACT(b).catch(function () { return null; }).then(function (r) {

@@ -38,20 +38,26 @@ async function transcript(id: string): Promise<{ lines: { ch: number; t: number;
 }
 
 /** 21 Dec 2026 (Tate: "it should say Concord"): the school is Concord, never "Concorde" as the transcript hears it. */
+const oc = (v: unknown) => { const x = s(v).toLowerCase().trim(); return x === "good" || x === "okay" || x === "poor" ? x : ""; };
 export const schoolNames = (v: string) => v.replace(/\bConcorde\b/g, "Concord").replace(/\bconcorde\b/g, "Concord");
+// 21 Dec 2026 (Tate): how each call went, for the Staff calls dashboard
+const OUTCOME = "outcome is how the call went for the caller and AMA: good = the caller got what they needed and it ended on a good note (booked, answered, sorted, thanked); " +
+  "okay = neutral, or left open with a clear next step (a callback, an email to follow); poor = not sorted, the caller left unhappy or confused, or the AMA side came across badly. " +
+  "Voicemail, a wrong number or a call with nobody on it is okay.";
 const SYSTEM = "You read transcripts of phone calls to AMA (Australian Martial Arts), a martial arts school for children and adults in Sydney. " +
   "The transcript is machine-made, so expect mistakes. AMA's schools are Auburn, Concord, Marrickville, Sydenham and Sylvania: spell them exactly like that (the transcript often says Concorde). Each line is numbered and shows its audio channel, but the channel is NOT reliable: often both people are on the same channel. " +
   "Work out who said each line from what is said (AMA staff answer with the school name, offer classes and times, look things up; the caller asks, gives their child's details, and so on). " +
   "Reply with JSON only, no other text: {\"summary\": \"two short sentences: who called, what about, what was agreed or what happens next\", " +
   "\"problem\": true or false, \"kind\": \"one of: complaint, upset, leaving, injury, child safety, staff conduct, billing dispute, legal, promise not kept, other, none\", " +
-  "\"severity\": \"low, medium or high\", \"why\": \"one sentence a manager can act on, naming the family and the problem, or empty when there is no problem\", " +
+  "\"severity\": \"low, medium or high\", \"outcome\": \"good, okay or poor (see below)\", \"why\": \"one sentence a manager can act on, naming the family and the problem, or empty when there is no problem\", " +
   "\"staff\": \"the first name of the AMA staff member on the call if they say it, else empty (if AMA's AI receptionist Kate or Jess is the AMA side, that name)\", \"caller\": \"the caller's name if said, else empty\", " +
   "\"who\": \"every line's number followed by its letter, comma-separated, covering every line, e.g. 1R,2A,3C,4C,5A: A = AMA side (staff or AMA's AI receptionist), C = caller, R = recorded or automatic message (this call is recorded, voicemail, hold message)\"}. " +
   "problem is true only when a manager should look at this call: the caller is upset or complaining, says they will cancel or leave because of something, reports an injury that happened at AMA (in class, at camp, at a party, on the premises) or a safety worry about AMA, " +
   "raises anything about a child's safety or wellbeing, a staff member is rude or unprofessional, there is a dispute about money, a legal threat, or a promise AMA made was not kept. " +
   "Routine bookings, questions, holds, ordinary cancellations without a complaint, and missed or very short calls are not problems. " +
   "An injury or illness that did not happen at AMA, given as the reason for a hold, pause, absence, make-up class or cancellation (for example a sports injury, a broken arm, surgery, a medical certificate), is routine, not a problem, " +
-  "unless the caller is also upset or complaining about how AMA handled it. Australian English. No emoji."; // 18 Dec 2026 (Tate: a hold for a ligament injury shouldn't be a problem call)
+  "unless the caller is also upset or complaining about how AMA handled it. " +
+  OUTCOME + " Australian English. No emoji."; // 18 Dec 2026 (Tate: a hold for a ligament injury shouldn't be a problem call)
 
 type Line = { ch: number; t: number; text: string; w?: string };
 async function judge(lines: Line[], who: string) {
@@ -72,7 +78,7 @@ async function judge(lines: Line[], who: string) {
   lines.forEach((l, i) => { if (L[i]) { const m = byCh[l.ch] ??= {}; m[L[i]] = (m[L[i]] ?? 0) + 1; } });
   const chGuess = (ch: number) => { const m = byCh[ch] ?? {}; return Object.keys(m).sort((a, b) => m[b] - m[a])[0] ?? ""; };
   const labelled = lines.map((l, i) => ({ ...l, w: ({ A: "s", C: "c", R: "x" } as Record<string, string>)[L[i] || chGuess(l.ch)] ?? "" }));
-  return { lines: labelled, staff: s(v.staff).slice(0, 40), caller: s(v.caller).slice(0, 60), summary: schoolNames(s(v.summary)).slice(0, 600), problem: v.problem === true, kind: s(v.kind).slice(0, 40), severity: s(v.severity).toLowerCase().slice(0, 10), why: schoolNames(s(v.why)).slice(0, 400) };
+  return { lines: labelled, staff: s(v.staff).slice(0, 40), caller: s(v.caller).slice(0, 60), summary: schoolNames(s(v.summary)).slice(0, 600), problem: v.problem === true, kind: s(v.kind).slice(0, 40), severity: s(v.severity).toLowerCase().slice(0, 10), why: schoolNames(s(v.why)).slice(0, 400), outcome: oc(v.outcome) };
 }
 
 /** Each minute (refresh): up to 3 calls. A call is tried again every 10 minutes for 2 hours while GHL has no transcript yet. */
@@ -96,10 +102,10 @@ export async function callAiTick() {
         out.push(id + " no transcript (" + tr.code + " " + tr.note.slice(0, 60) + ")"); continue;
       }
       const v = await judge(tr.lines, s(c.name));
-      await sql`insert into ama_os.call_ai (call_id, conv_id, at, status, tries, tried_at, transcript, summary, problem, kind, severity, why, error, staff_name, caller_name, labelled)
-        values (${id}, ${s(c.conv_id)}, ${c.at}, 'done', ${(Number(c.tries) || 0) + 1}, now(), ${sql.json(v.lines as never)}, ${v.summary}, ${v.problem}, ${v.kind}, ${v.severity}, ${v.why}, null, ${v.staff}, ${v.caller}, true)
+      await sql`insert into ama_os.call_ai (call_id, conv_id, at, status, tries, tried_at, transcript, summary, problem, kind, severity, why, error, staff_name, caller_name, labelled, outcome)
+        values (${id}, ${s(c.conv_id)}, ${c.at}, 'done', ${(Number(c.tries) || 0) + 1}, now(), ${sql.json(v.lines as never)}, ${v.summary}, ${v.problem}, ${v.kind}, ${v.severity}, ${v.why}, null, ${v.staff}, ${v.caller}, true, ${v.outcome || null})
         on conflict (call_id) do update set status = 'done', tries = excluded.tries, tried_at = now(), transcript = excluded.transcript, summary = excluded.summary, problem = excluded.problem,
-          kind = excluded.kind, severity = excluded.severity, why = excluded.why, error = null, staff_name = excluded.staff_name, caller_name = excluded.caller_name, labelled = true, updated_at = now()`;
+          kind = excluded.kind, severity = excluded.severity, why = excluded.why, error = null, staff_name = excluded.staff_name, caller_name = excluded.caller_name, labelled = true, outcome = excluded.outcome, updated_at = now()`;
       out.push(id + (redo ? " relabelled" : "") + (v.problem ? " PROBLEM " + v.kind : " ok"));
       if (v.problem && !redo) await alert(id, s(c.conv_id), s(c.name) || s(c.phone) || "A caller", v);
     } catch (e) {
@@ -109,7 +115,33 @@ export async function callAiTick() {
       out.push(id + " error " + msg.slice(0, 80));
     }
   }
+  // 21 Dec 2026: calls read before outcomes existed get one (last 90 days, a few each minute, from the transcript already saved)
+  if (!due.length) await rateOld().then((n) => { if (n) out.push("rated " + n); }).catch((e) => out.push("rate error " + String(e).slice(0, 80)));
   return out;
+}
+
+const RATE = "You read transcripts of phone calls to AMA (Australian Martial Arts), a martial arts school in Sydney. Each line starts with A (AMA side: staff or the AI receptionist Kate), " +
+  "C (caller) or R (recorded message). Reply with JSON only: {\"outcome\": \"good, okay or poor\", \"staff\": \"the first name of the AMA staff member on the call if they say it, else empty (Kate if AMA's AI receptionist is the AMA side)\"}. " + OUTCOME;
+async function rateOld() {
+  const rows = await sql`select call_id, transcript, staff_name from ama_os.call_ai where status = 'done' and outcome is null and at > now() - interval '90 days'
+    and jsonb_typeof(transcript) = 'array' and jsonb_array_length(transcript) > 0 order by at desc limit 4`;
+  const k = await key("ANTHROPIC_API_KEY"); if (!k || !rows.length) return 0;
+  let n = 0;
+  for (const r of rows) {
+    const side: Record<string, string> = { s: "A", c: "C", x: "R" };
+    const lines = (r.transcript as Line[]).map((l) => (side[s(l.w)] ?? "?") + ": " + s(l.text)).join("\n").slice(0, 20000);
+    const res = await claudeFetch("https://api.anthropic.com/v1/messages", { method: "POST", signal: AbortSignal.timeout(40000),
+      headers: { "x-api-key": k, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+      body: JSON.stringify({ model: "claude-haiku-5-5", max_tokens: 200, system: RATE, messages: [{ role: "user", content: lines }] }) });
+    if (!res.ok) break; // try again next minute
+    const j = await res.json().catch(() => ({})) as { content?: { type?: string; text?: string }[] };
+    const txt = (j.content ?? []).filter((c) => c.type === "text").map((c) => s(c.text)).join("");
+    let v: Row = {}; try { v = JSON.parse((txt.match(/\{[\s\S]*\}/) ?? ["{}"])[0]) as Row; } catch (_) { v = {}; }
+    const o = oc(v.outcome) || "unknown"; // "unknown" so a transcript the AI can't rate isn't tried again every minute
+    await sql`update ama_os.call_ai set outcome = ${o}, staff_name = case when coalesce(staff_name, '') = '' then ${s(v.staff).slice(0, 40)} else staff_name end where call_id = ${s(r.call_id)}`;
+    n++;
+  }
+  return n;
 }
 
 async function alert(id: string, conv: string, who: string, v: { kind: string; severity: string; why: string }) {
