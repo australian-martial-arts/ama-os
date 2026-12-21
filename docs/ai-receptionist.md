@@ -240,3 +240,10 @@ What people rang about, what Kate couldn't answer (same question grouped, most a
 - `weekTick` (every minute, after the transcripts) sorts each answered incoming call once with AI into `call_ai.sorted`. `voiceWeek` adds up Monday to Sunday.
 - GHL logs one caller two or three times (workflow, Kate, transfer): overlapping records on one conversation are one call (`joinLegs`).
 - Calls from staff phones are left out unless the tick box is on. Trials: booked by Kate, or by staff in the hub within 7 days of the call, matched by mobile.
+
+## Phone call workflow: no webhook while the caller waits (21 Dec 2026, Tate)
+From about 12:46 GHL's Custom Webhook step ("#1 Check admin roster") hung on "Processing..." although AMA OS answered in 1 to 3 seconds, so callers sat on music (a family waited 2.5 minutes).
+- AMA OS keeps the GHL custom value **AMA admin on** (yes / no, Marrickville) up to date every minute (`admGhl` in `_shared/clockin.ts`). The GHL key needs the View/Edit Custom Values scopes.
+- "Admin rostered?" now reads that value. "#1 Check admin roster" and "#3 Did Kate put them through" were removed. The whisper is "Call for AMA." (Kate's summary is not played for now).
+- "Came from Kate?" always takes "Rang us directly" (backup Kate) for now. To bring back the summary and the unable-to-answer message for families Kate put through: AMA OS writes the summary onto the caller's GHL contact when Kate offers to connect, and the workflow reads it.
+- The "answered" webhooks (#1 / #2 Tell AMA OS staff answered) still run, after the call is answered, so they can't hold a caller.
