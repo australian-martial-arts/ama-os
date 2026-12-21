@@ -36,6 +36,11 @@ export async function ghlPost(path: string, body: unknown) {
   const text = await r.text(); let j: unknown = null; try { j = JSON.parse(text); } catch { /* not JSON */ }
   return { code: r.status, body: j, text };
 }
+/** 21 Dec 2026: a PUT to GHL (marking a conversation read). Never throws on a status. */
+export async function ghlPut(path: string, body: unknown) {
+  const r = await fetch(BASE + path, { method: "PUT", headers: { Authorization: "Bearer " + (await token()), Version: VERSION, Accept: "application/json", "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(15000) });
+  const text = await r.text(); return { code: r.status, text };
+}
 export const GHL_LOCATION = LOCATION;
 /** 18 Dec 2026: for someone waiting on the phone. A copy past its time is still used (up to a day old) and renewed in the background for the next one. */
 export async function cachedNow<T>(key: string, secs: number, fn: () => Promise<T>): Promise<T> {
