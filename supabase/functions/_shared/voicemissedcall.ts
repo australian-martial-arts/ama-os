@@ -91,11 +91,33 @@ export async function answeredSweep(): Promise<number> {
   let n = 0; for (const x of r) n += await putThrough(s(x.mobile)).catch((e) => { console.log("answered: " + String(e).slice(0, 120)); return 0; });
   return n;
 }
+/** 21 Dec 2026 (Tate): a voicemail left on the main number (after "We are unable to answer at this time") goes on My Day: added to the caller's open
+ *  card, or a card of its own. The words come from the call's transcript (callai.ts). Staff numbers are left out. */
+export const VOICEMAIL = "Voicemail";
+export async function voicemailSweep(): Promise<number> {
+  const rows = await sql`select c.id, c.at, t.phone, t.name, a.transcript, a.summary from ama_os.calls c join ama_os.call_ai a on a.call_id = c.id join ama_os.sms_threads t on t.id = c.conv_id
+    where c.dir = 'in' and a.status = 'done' and c.at > now() - interval '3 hours' and a.transcript::text ilike '%unable to answer%'
+      and not exists (select 1 from ama_os.cache k where k.key = 'vm_' || c.id)
+      and right(regexp_replace(t.phone, '\D', '', 'g'), 9) not in (select right(regexp_replace(coalesce(phone, ''), '\D', '', 'g'), 9) from ama_os.staff where coalesce(phone, '') <> '')`;
+  let n = 0;
+  for (const r of rows) {
+    const lines = (r.transcript as { w?: string; text: string }[] ?? []), i = lines.findIndex((l) => /unable to answer/i.test(l.text));
+    const said = lines.slice(i + 1).filter((l) => l.w === "c" || l.w === "x").map((l) => l.text).filter((x) => !/team member will give you a call ?back/i.test(x)).join(" ").replace(/\s+/g, " ").trim();
+    await sql`insert into ama_os.cache (key, data, at) values (${"vm_" + s(r.id)}, ${sql.json({ words: said.length } as never)}, now()) on conflict (key) do nothing`;
+    if (said.split(" ").length < 4) continue; // hung up at the beep
+    const note = "Voicemail: \"" + said.slice(0, 600) + "\"", phone = s(r.phone);
+    const open = (await sql`select id from ama_os.callbacks where status = 'open' and right(regexp_replace(mobile, '\D', '', 'g'), 9) = ${d9(phone)} and at > now() - interval '1 day' order by at desc limit 1`)[0];
+    if (open) await sql`update ama_os.callbacks set details = trim(both ' ' from coalesce(details, '') || ' | ' || ${note}), live_until = null where id = ${open.id}`;
+    else await sql`insert into ama_os.callbacks (name, mobile, school, topic, students, details, source) values (${s(r.name) || "Name not given"}, ${phone}, '', 'other', '', ${note}, ${VOICEMAIL})`;
+    n++;
+  }
+  return n;
+}
 /** Home: the missed calls to return now, and anything urgent from the receptionist, with everything the AI was told. */
 export async function callNow(list: Row[], who: string, done?: unknown) {
   if (done != null) { const id = Number(done); if (!Number.isInteger(id)) return { ok: false, error: "Which call?" };
     const r = await sql`update ama_os.callbacks set status = 'done', done_at = now(), done_how = 'ticked off', done_by = ${who} where id = ${id} and status = 'open' returning id`; list = list.filter((x) => Number(x.id) !== id); if (!r.length) return { ok: true, gone: true, items: pack(list) }; }
   return { ok: true, items: pack(list) };
 }
-const pack = (l: Row[]) => l.filter((x) => x.source === MISSED || x.topic === "urgent").map((x) => ({ id: Number(x.id), name: s(x.name), mobile: s(x.mobile), school: s(x.school), topic: s(x.topic), students: s(x.students), details: s(x.details), missed: x.source === MISSED,
+const pack = (l: Row[]) => l.filter((x) => x.source === MISSED || x.source === VOICEMAIL || x.topic === "urgent").map((x) => ({ id: Number(x.id), name: s(x.name), mobile: s(x.mobile), school: s(x.school), topic: s(x.topic), students: s(x.students), details: s(x.details), missed: x.source === MISSED || x.source === VOICEMAIL,
   when: s(x.when).replace(/^asked /, ""), waiting: Math.max(0, Math.round((Date.now() - new Date(x.at as string).getTime()) / 60000)) }));

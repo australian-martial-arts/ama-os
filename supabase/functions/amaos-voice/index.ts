@@ -206,6 +206,11 @@ async function book(b: Row) {
 
 /** 16 Dec 2026 (Tate): every callback the receptionist promises goes on My Day ("Calls to return") until someone calls or texts them back.
  *  Always on (test mode or not): it only tells the team; nothing is sent to the family. */
+/** 21 Dec 2026 (Tate): the callback text, not waited for (Kate is mid-sentence). */
+function bgText(name: string, mobile: string) {
+  const p = import("../_shared/voicecbtext.ts").then((T) => T.cbText(name, mobile)).then((r) => { if (r && !/^already/.test(r)) console.log("callback text: " + r.slice(0, 80)); }).catch((e) => console.log("callback text: " + String(e).slice(0, 120)));
+  (globalThis as { EdgeRuntime?: { waitUntil(p: Promise<unknown>): void } }).EdgeRuntime?.waitUntil(p);
+}
 async function callback(b: Row) {
   const name = s(b.name || b.caller_name || [b.parent_first_name || b.first_name, b.parent_last_name || b.last_name].filter(Boolean).join(" ")).slice(0, 80).replace(/^(name )?(not given|unknown|not provided)$/i, "");
   const mobile = s(b.mobile || b.phone).slice(0, 30), d = mobile.replace(/\D/g, "");
@@ -239,6 +244,7 @@ async function callback(b: Row) {
     await missedSave({ name, mobile, school: sc, topic: person ? details : s(b.topic || b.reason_type), students, details: details || (person ? "Wants to talk to a person. Didn't say what about." : "") }, false); // a person wanted: the card is sorted by what they said it's about
     // Only the script that has the transfer asks for it (connect=1 on its URL)
     const first = name.split(" ")[0] || "them", go = on ? await connectOffer(mobile, await on, await busy ?? 0).catch(() => "nobody" as const) : "";
+    if (go !== "offer") bgText(name, mobile); // 21 Dec 2026 (Tate): a call is promised, so one text saying the message got through (voicecbtext.ts)
     if (go === "offer") return { ok: true, saved: true, urgent: true, connect: true, say: "Saved as urgent, so nothing is lost. Now ask: \"Would you like me to see if a staff member is available now?\" If they say yes, use Connect to staff. If they say no, tell them a team member will call " + first + " back on " + mobile + " as soon as they can. Don't promise a time, and don't say anyone is available." };
     if (go && person) return { ok: true, saved: true, urgent: true, connect: false, say: (go === "tried" ? "Saved. The phones were tried just now, so don't try them again. Tell them sorry, nobody is able to answer at this time" : go === "busy" ? "Saved. The team are on other calls right now, so don't offer to connect them. Tell them so" : "Saved. No staff are on the phones right now. Tell them so, kindly") + ", and that someone will call them back as soon as they can. If they haven't given their name or said what it's about, ask once, so the team is ready, then use this again with the real topic and those details. If they'd rather not say, that's fine: finish the call." };
     if (go) return { ok: true, saved: true, urgent: true, connect: false, say: "Done. It's marked urgent with everything they told you. " + (go === "tried" ? "The phones were tried just now, so don't try them again. " : go === "busy" ? "The team are on other calls right now, so don't offer to connect them. " : "No staff are on the phones right now, so don't offer to connect them. ") + "Tell them a team member will call " + first + " back on " + mobile + " as soon as they can. Don't promise a time." };
@@ -246,6 +252,7 @@ async function callback(b: Row) {
   const dup = await sql`select id from ama_os.callbacks where status = 'open' and source <> ${MISSED} and right(regexp_replace(mobile, '\\D', '', 'g'), 9) = ${d.slice(-9)} and at > now() - interval '2 hours'`;
   if (dup.length) await sql`update ama_os.callbacks set details = trim(both ' ' from coalesce(details, '') || ' | ' || ${details}), topic = case when topic = 'other' or ${topic}::text = 'urgent' then ${topic}::text else topic end where id = ${dup[0].id}`;
   else await sql`insert into ama_os.callbacks (name, mobile, school, topic, students, details) values (${name}, ${mobile}, ${sc}, ${topic}, ${students}, ${details})`;
+  bgText(name, mobile);
   return { ok: true, saved: true, say: "Done. A team member will call " + name.split(" ")[0] + " back on " + mobile + "." };
 }
 
