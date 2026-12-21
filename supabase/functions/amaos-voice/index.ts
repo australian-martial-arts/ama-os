@@ -73,8 +73,9 @@ async function freeTimes(cal: Cal, day: unknown, fresh = false) {
   const [r, off] = await Promise.all([slotsQuick(cal.ids, fresh), closed(cal.loc)]) as [Slots, Record<string, string>];
   const want = dayWanted(day), wd = (y: string) => new Date(y + "T12:00:00Z").getUTCDay();
   const days = (r.days ?? []).filter((d) => !off[d.ymd]).filter((d) => want.weekend ? [0, 6].includes(wd(d.ymd)) : want.ymd ? d.ymd === want.ymd : want.dow != null ? new Date(d.ymd + "T12:00:00Z").getUTCDay() === want.dow : true);
+  const soonest = Date.now() + 60 * 60000; // 21 Dec 2026 (Tate): at least an hour's notice, so the instructor knows and the text lands in time
   const seen = new Set<number>(); // a class with two GHL calendars can list the same time twice
-  const list = days.flatMap((d) => d.slots.filter((x) => breakOn(cal.loc, d.ymd, sydHour(x.iso))).map((x) => ({ iso: x.iso, cal: x.cal, when: tlabel(x.iso) }))).filter((x) => { const k = new Date(x.iso).getTime(); if (seen.has(k)) return false; seen.add(k); return true; });
+  const list = days.flatMap((d) => d.slots.filter((x) => breakOn(cal.loc, d.ymd, sydHour(x.iso))).map((x) => ({ iso: x.iso, cal: x.cal, when: tlabel(x.iso) }))).filter((x) => { const k = new Date(x.iso).getTime(); if (k < soonest || seen.has(k)) return false; seen.add(k); return true; });
   return Object.assign(list, { failed: !!r.failed });
 }
 /** GHL would not give the whole calendar: never say "no times" or "that time isn't free" from half a list. */

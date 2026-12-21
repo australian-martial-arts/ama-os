@@ -71,8 +71,12 @@ export async function staffBrief(phone: string): Promise<string> {
 /** ...and staff picked up a call from this number, so their open card comes off: they have just spoken to us. */
 export async function putThrough(phone: string): Promise<number> {
   if (d9(phone).length < 9) return 0;
-  return (await sql`update ama_os.callbacks set status = 'done', done_at = now(), done_how = case when connect_at > now() - interval '70 minutes' then 'put through to staff by the AI' else 'they called again and were answered' end, live_until = null
-    where ${same(phone)} returning id`).length;
+  // 21 Dec 2026 (Tate): cancels, holds and billing stay on My Day after the call is answered, until someone presses Done. They get a note that the call was answered.
+  const KEEP = "\\m(cancel\\w*|holds?|pause\\w*|freez\\w*|suspend\\w*|bill\\w*|payments?|debit\\w*|charg\\w*|refunds?|fees?|invoices?)\\M";
+  const kept = await sql`update ama_os.callbacks set details = trim(both ' ' from coalesce(details, '') || ' | ' || ${"Answered by staff " + new Intl.DateTimeFormat("en-AU", { timeZone: "Australia/Sydney", hour: "numeric", minute: "2-digit", hour12: true }).format(new Date()) + ". Press Done once it's sorted."}), live_until = null
+    where ${same(phone)} and (coalesce(topic, '') || ' ' || coalesce(details, '')) ~* ${KEEP} and coalesce(details, '') not like '%Answered by staff%' returning id`;
+  return kept.length + (await sql`update ama_os.callbacks set status = 'done', done_at = now(), done_how = case when connect_at > now() - interval '70 minutes' then 'put through to staff by the AI' else 'they called again and were answered' end, live_until = null
+    where ${same(phone)} and not ((coalesce(topic, '') || ' ' || coalesce(details, '')) ~* ${KEEP}) returning id`).length;
 }
 /** Home: the missed calls to return now, and anything urgent from the receptionist, with everything the AI was told. */
 export async function callNow(list: Row[], who: string, done?: unknown) {
