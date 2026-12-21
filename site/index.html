@@ -2415,14 +2415,14 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
       $('voCbB').onclick = function () { if (!r.on && !confirm('Has Mark approved this exact text? Families will start getting it.')) return; this.disabled = true; loadVoiCb(!r.on); }; }); }
     var VO_OUT = { booked: ['Trial booked', 'on'], sorted: ['Sorted', 'on'], staff: ['Passed to staff', 'wait'], hungup: ['Hung up', ''] };
     function voCallRow(c) {
-      var o = c.waiting ? ['Being read', ''] : c.by === 'nobody' ? ['No one spoke', ''] : c.by === 'staff' ? ['Staff took it', ''] : (VO_OUT[c.outcome] || ['', '']);
+      var o = c.noTx ? ['No recording', ''] : c.waiting ? ['Being read', ''] : c.by === 'nobody' ? ['No one spoke', ''] : c.by === 'staff' ? ['Staff took it', ''] : (VO_OUT[c.outcome] || ['', '']);
       var mm = c.secs ? Math.floor(c.secs / 60) + ':' + ('0' + (c.secs % 60)).slice(-2) : '';
       var tr = (c.lines || []).map(function (l) { return l.w === 'x' ? '<p class="vo-sys">' + esc(l.text) + '</p>' : '<div class="vo-b ' + (l.w === 'c' ? 'c' : 'k') + '"><span>' + (l.w === 'c' ? 'Caller' : 'AMA') + '</span>' + esc(l.text) + '</div>'; }).join('');
       return '<details class="vo-call2' + (c.problem ? ' pr' : '') + '"><summary><span class="tm">' + esc(c.time) + '</span><span class="w"><b>' + esc(c.name) + (c.test ? ' <em class="vo-tag">Staff phone</em>' : '') + '</b><small>' +
         [c.topic, c.school, mm].filter(Boolean).map(esc).join(' \u00b7 ') + '</small></span>' + (o[0] ? '<span class="vo-st ' + o[1] + '">' + esc(o[0]) + '</span>' : '') + '<svg class="vo-chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></summary>' +
-        '<div class="vo-cbody">' + (c.problem && c.why ? '<p class="vo-alert">' + esc(c.why) + '</p>' : '') + (c.summary ? '<p class="vo-sum">' + esc(c.summary) + '</p>' : '<p class="vo-sum muted">No summary yet. Transcripts arrive a few minutes after the call.</p>') +
+        '<div class="vo-cbody">' + (c.problem && c.why ? '<p class="vo-alert">' + esc(c.why) + '</p>' : '') + (c.summary ? '<p class="vo-sum">' + esc(c.summary) + '</p>' : (c.noTx ? '<p class="vo-sum muted">GHL kept no recording or transcript of this call, so there\u2019s nothing to summarise. Check the number in Texts.</p>' : '<p class="vo-sum muted">No summary yet. Transcripts arrive a few minutes after the call.</p>')) +
         (c.gaps && c.gaps.length ? '<div class="vo-gap"><b>Kate couldn\u2019t answer</b><ul>' + c.gaps.map(function (g) { return '<li>' + esc(g) + '</li>'; }).join('') + '</ul></div>' : '') +
-        '<div class="vo-acts"><button type="button" class="chip" data-vrec="' + esc(c.id) + '">Play recording</button>' + (c.conv ? '<a class="chip" href="#/texts?conv=' + encodeURIComponent(c.conv) + '">Open in Texts</a>' : '') + '</div>' +
+        '<div class="vo-acts">' + (c.noTx ? '' : '<button type="button" class="chip" data-vrec="' + esc(c.id) + '">Play recording</button>') + (c.conv ? '<a class="chip" href="#/texts?conv=' + encodeURIComponent(c.conv) + '">Open in Texts</a>' : '') + '</div>' +
         (tr ? '<details class="vo-trd"><summary>Transcript</summary><div class="vo-tr">' + tr + '</div></details>' : '') + '</div></details>';
     }
     function drawVoice(j) {
