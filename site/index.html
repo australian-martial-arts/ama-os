@@ -2394,8 +2394,13 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
     /* 21 Dec 2026 (Tate: "make the ai reception screen better"): Settings on its own tab; the day shows every call Kate took, newest first,
        with her summary, how it ended, what she couldn't answer, the transcript as a conversation and the recording (played from GHL). */
     function drawVoiSet() { var el = $('tabVoice');
-      el.innerHTML = voHead() + voiTabs() + '<p class="vo-sub">What Kate can offer, text and ring about. Changes here reach families, so only with Mark\u2019s OK.</p><div class="vo-grid"><div id="voiOff"></div><div id="voiLink"></div></div><div id="voiMiss" style="margin-top:12px"></div>';
-      voiTabWire(el); loadVoiOff(); loadVoiLink(); loadVoiMiss(); }
+      el.innerHTML = voHead() + voiTabs() + '<p class="vo-sub">What Kate can offer, text and ring about. Changes here reach families, so only with Mark\u2019s OK.</p><div class="vo-grid"><div id="voiOff"></div><div id="voiLink"></div></div><div id="voiCb" style="margin-top:12px"></div><div id="voiMiss" style="margin-top:12px"></div>';
+      voiTabWire(el); loadVoiOff(); loadVoiLink(); loadVoiCb(); loadVoiMiss(); }
+    /* 21 Dec 2026 (Tate): one text when Kate promises a callback, so the family knows the message got through. Off until Mark OKs the text. */
+    function loadVoiCb(on) { var b = { kind: 'voicecbtext' }; if (typeof on === 'boolean') b.on = on; window.AMAOS_HUBACT(b).catch(function () { return null; }).then(function (r) {
+      var el = $('voiCb'); if (!el || CUR !== 'voice') return; if (!r || !r.ok) { el.innerHTML = '<p class="msg err">' + esc((r && r.error) || 'Callback text could not load.') + '</p>'; return; }
+      el.innerHTML = voCard('Callback text', '', voRow(null, 'What families get', [r.text]) + '<div class="vo-tog"><span class="w"><b>Text when Kate promises a call back</b><small>' + (r.on ? 'On: at most one a day per number.' : 'Off: nothing is sent.') + '</small></span><button type="button" class="chip" id="voCbB">' + (r.on ? 'Turn off' : 'Turn on') + '</button></div>', 'Sent once Kate says a team member will call them back. Not when she puts them through.');
+      $('voCbB').onclick = function () { if (!r.on && !confirm('Has Mark approved this exact text? Families will start getting it.')) return; this.disabled = true; loadVoiCb(!r.on); }; }); }
     var VO_OUT = { booked: ['Trial booked', 'on'], sorted: ['Sorted', 'on'], staff: ['Passed to staff', 'wait'], hungup: ['Hung up', ''] };
     function voCallRow(c) {
       var o = c.waiting ? ['Being read', ''] : c.by === 'nobody' ? ['No one spoke', ''] : c.by === 'staff' ? ['Staff took it', ''] : (VO_OUT[c.outcome] || ['', '']);
