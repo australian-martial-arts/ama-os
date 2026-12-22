@@ -71,7 +71,9 @@ export async function pinSet(me: { name: string; login: string; role: string }, 
     const { createClient } = await import("npm:@supabase/supabase-js@2.45.4"), admin = createClient(Deno.env.get("SUPABASE_URL") ?? "", Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "", { auth: { persistSession: false, autoRefreshToken: false } });
     for (let page = 1; page <= 10 && !now; page++) { const l = await admin.auth.admin.listUsers({ page, perPage: 1000 }); if (l.error) break; now = l.data.users.some((u) => (u.email ?? "").toLowerCase() === row.email.toLowerCase()); if (l.data.users.length < 1000) break; }
   } catch (_) { /* the message just says "about a minute" */ }
-  return { ok: true, now, msg: "Saved. " + row.name.split(" ")[0] + (now ? " can sign in with the new PIN now." : "'s new PIN works in about a minute.") + " Tell them in person." };
+  const held = (await sql`select 1 from ama_os.staff where email = ${row.email} and not preview`).length > 0; // 22 Dec 2026: AMA OS not open for them yet
+  const f = row.name.split(" ")[0];
+  return { ok: true, now, msg: "Saved. " + (held ? f + "'s PIN is ready for when AMA OS opens for them (their sign-in is off on Staff access)." : f + (now ? " can sign in with the new PIN now." : "'s new PIN works in about a minute.")) + " Tell them in person." };
 }
 
 export async function pinLink(me: { name: string; login: string; role: string }, b: Record<string, unknown>, origin: string) {
@@ -103,7 +105,9 @@ export async function pinPublic(b: Record<string, unknown>) {
   const used = await sql`delete from ama_os.cache where key = ${key} returning key`; if (!used.length) return { ok: false, error: "This link has just been used." };
   await writePin(row, pin, row.name + " (own link)");
   await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${row.name}, ${row.email}, 'staff', 'staff pin chosen', ${sql.json({ via: "link" } as never)})`;
-  return { ok: true, msg: "Done. Your PIN works within about 5 minutes. Sign in with your mobile and this PIN." };
+  // 22 Dec 2026 (Tate): staff choosing a PIN ahead of AMA OS opening for them aren't told to sign in yet
+  if ((await sql`select 1 from ama_os.staff where email = ${row.email} and not preview`).length) return { ok: true, held: true, msg: "Your PIN is saved. AMA OS isn't open for you yet, so there's nothing else to do. We'll let you know when it's ready." };
+  return { ok: true, msg: "Done. Sign in with your mobile and this PIN." };
 }
 
 /** The hub's own Forgot PIN text to this person's mobile. */
@@ -135,4 +139,53 @@ export async function deputyMissing() {
   }
   void m;
   return { ok: true, people: out.sort((a, b) => a.name.localeCompare(b.name)) };
+}
+
+/** 22 Dec 2026 (Tate: "check deputy for staff on deputy not on ama os"): read-only. Deputy's active staff that AMA OS's staff list doesn't have
+ *  (matched by mobile, then first name), and whether they're on Hub staff or switched off in AMA OS. Saved to ama_os.cache 'depvsos'. */
+export async function deputyVsOs() {
+  const st = await sql`select name, phone, active from ama_os.staff`, hub = await sql`select data->>'Name' as n, data->>'Mobile' as mob from ama_os.mirror where source = 'Hub staff'`;
+  const NICK: Record<string, string> = { madeleine: "mady", gericho: "geri", jin: "jinwoo" };
+  const emps = await dep("resource/Employee/QUERY", { method: "POST", body: JSON.stringify({ search: { s1: { field: "Active", type: "eq", data: true } }, max: 500 }) }) as Record<string, unknown>[];
+  const cids = emps.map((e) => Number(e.Contact)).filter(Boolean);
+  const cons = cids.length ? await dep("resource/Contact/QUERY", { method: "POST", body: JSON.stringify({ search: { s1: { field: "Id", type: "in", data: cids } }, max: 500 }) }) as Record<string, unknown>[] : [];
+  const C = new Map(cons.map((c) => [Number(c.Id), c]));
+  const fm = (f: string, list: string[]) => list.some((h) => h === f || h === NICK[f] || (h.length >= 3 && f.length >= 3 && (h.startsWith(f) || f.startsWith(h))));
+  const missing: Record<string, unknown>[] = [], inactive: string[] = [];
+  for (const e of emps) {
+    const name = s(e.DisplayName), c = C.get(Number(e.Contact)) ?? {}, mob = [c.Phone1, c.Phone2, c.Phone].map(m9of).find((x) => /^4\d{8}$/.test(x)) ?? "", f = nk(name).split(" ")[0];
+    const hit = st.find((x) => mob && m9of(x.phone) === mob) ?? st.find((x) => fm(f, [nk(x.name).split(" ")[0]]));
+    if (hit) { if (!hit.active) inactive.push(name + " (AMA OS: " + s(hit.name) + ", switched off)"); continue; }
+    const onHub = (mob && hub.some((h) => m9of(h.mob) === mob)) || fm(f, hub.map((h) => nk(h.n).split(" ")[0]));
+    missing.push({ name, hasMobile: !!mob, onHubStaff: onHub, ...(e.Company ? { company: e.Company } : {}) });
+  }
+  const out = { ok: true, at: new Date().toISOString(), deputyActive: emps.length, missing: missing.sort((a, b) => s(a.name).localeCompare(s(b.name))), inactive };
+  await sql`insert into ama_os.cache (key, data, at) values ('depvsos', ${sql.json(out as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`;
+  return out;
+}
+
+// 22 Dec 2026: Mark OK'd this exact text (via Tate, "yes send") for staff choosing a PIN before AMA OS opens for them. No emoji.
+export const PIN_PREP = "AMA: Hi {first}, please set your staff PIN for AMA OS here: {link} We're just getting things ready before AMA OS goes live, so there's nothing else you need to do yet. The link works once and runs out in 3 days.";
+const PREP_24 = ["Arsh", "Asia", "Beatrix", "Blake", "Dali", "Derya", "Harrison", "Harry O’Reilly", "James", "Josh", "Kai", "Lara Greaves", "Louise", "Maxie Hayes", "Nicole", "Shelby",
+  "Bella", "Claire Passmore", "Isabella Roch", "Jinwoo Chu", "Martyn Smith", "Oscar Loudon", "Scarlett Turnbull", "Ting"];
+/** The one-off PIN text to these 24 (22 Dec 2026, Mark's OK via Tate). Each person once only (ama_os.flow_sends 'pinprep'); someone with a PIN by now is skipped.
+ *  Results (names, sent or why not; never the links) in ama_os.cache 'pinprep'. */
+export async function pinPrepSend() {
+  const res: { name: string; sent: boolean; why?: string }[] = [];
+  for (const nm of PREP_24) {
+    const st = (await sql`select email, name, phone from ama_os.staff where active and name = ${nm} limit 1`)[0];
+    if (!st) { res.push({ name: nm, sent: false, why: "not on AMA OS staff" }); continue; }
+    const done = await sql`insert into ama_os.flow_sends (key, flow, record_id, kind, channel, to_who, status) values (${"pinprep:" + s(st.email)}, 'pinprep', ${s(st.email)}, 'link', 'sms', ${s(st.name)}, 'sent') on conflict do nothing returning key`;
+    if (!done.length) { res.push({ name: nm, sent: false, why: "already sent" }); continue; }
+    if ((await sql`select 1 from ama_os.staff_pins where phone = ${s(st.phone)}`).length) { res.push({ name: nm, sent: false, why: "has a PIN already" }); continue; }
+    const row = await hubRow(s(st.email)); if (!row) { res.push({ name: nm, sent: false, why: "not on Hub staff with a mobile" }); continue; }
+    const tk = [...crypto.getRandomValues(new Uint8Array(24))].map((x) => x.toString(16).padStart(2, "0")).join("");
+    await sql`insert into ama_os.cache (key, data, at) values (${"pinlink_" + await sha256("pin:" + tk)}, ${sql.json({ email: row.email, name: row.name, by: "Tate (PIN text)" } as never)}, now())`;
+    const why = await ghlText(row.m9, PIN_PREP.replace("{first}", row.name.split(" ")[0]).replace("{link}", "https://ama-os.train-ama.com/pin/#" + tk));
+    await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values ('Tate', '', 'owner', 'staff pin link texted', ${sql.json({ who: row.name, ok: !why, batch: "pinprep" } as never)})`;
+    res.push({ name: nm, sent: !why, ...(why ? { why } : {}) });
+  }
+  const out = { ok: true, at: new Date().toISOString(), sent: res.filter((r) => r.sent).length, res };
+  await sql`insert into ama_os.cache (key, data, at) values ('pinprep', ${sql.json(out as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`;
+  return out;
 }

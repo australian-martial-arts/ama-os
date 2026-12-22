@@ -85,7 +85,7 @@
       busy = true; c.innerHTML = '<div class="spin"></div><p class="sub" style="margin:0">Saving…</p>';
       call({ t: t, pin: cur }).then(function (r) {
         busy = false;
-        if (r.ok) { c.innerHTML = '<div class="done"><div class="tick"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg></div><h1>You’re all set</h1><p class="sub" style="margin:0">' + esc(r.msg) + '</p><p style="margin:18px 0 0"><a href="' + OS + '" style="display:inline-block;padding:12px 20px;border-radius:12px;background:#111;color:#fff;font-weight:700;text-decoration:none">Open AMA OS</a></p></div>'; return; }
+        if (r.ok) { c.innerHTML = '<div class="done"><div class="tick"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg></div><h1>You’re all set</h1><p class="sub" style="margin:0">' + esc(r.msg) + '</p><p style="margin:18px 0 0' + (r.held ? ';display:none' : '') + '"><a href="' + OS + '" style="display:inline-block;padding:12px 20px;border-radius:12px;background:#111;color:#fff;font-weight:700;text-decoration:none">Open AMA OS</a></p></div>'; return; }
         first = ''; cur = ''; draw(r.error || 'Not saved. Try again.');
       });
     }, 140);
