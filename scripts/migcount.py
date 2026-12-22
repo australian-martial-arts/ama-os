@@ -12,6 +12,13 @@ hub = set(re.findall(r"body\.kind === '([a-z0-9]+)'", code))
 HK = set(re.findall(r'"([a-z0-9]+)"', re.search(r'HUB_KINDS = \[(.*?)\];', idx).group(1)))
 nat = set(re.findall(r'kind === "([a-z0-9]+)"', idx))
 for m in re.findall(r'\[((?:"[a-z0-9]+",?\s*)+)\]\.includes\(kind\)', idx): nat |= set(re.findall(r'"([a-z0-9]+)"', m))
+# 23 Dec 2026: an action no AMA OS screen calls any more (its screen was rebuilt, or only a public page or timer uses it) is not "in AMA OS":
+# it counts with the hub-only ones, so viaHub is just the staff actions AMA OS really hands to the hub.
+import glob
+SITE = ''.join(open(f).read() for f in glob.glob(str(R / 'site/**/*.js'), recursive=True) + glob.glob(str(R / 'site/**/*.html'), recursive=True))
+W3K = set(re.findall(r'^  ([a-z0-9]+): \{ run', (R / 'supabase/functions/_shared/wave3.ts').read_text(), re.M))
+used = {k for k in HK if k in W3K or re.search(r"['\"]%s['\"]" % k, SITE)}
+HK = {k for k in HK if k in used or k in nat}
 native = len(HK & nat & hub); via = len((HK & hub) - nat); only = len(hub - HK)
 p = R / 'supabase/functions/_shared/migration.ts'; s = p.read_text()
 # 22 Dec 2026: the kinds AMA OS passes to the hub, so the bar can count the ones that have since switched over by themselves (w3chk)

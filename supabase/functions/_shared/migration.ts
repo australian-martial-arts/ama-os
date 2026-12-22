@@ -1,9 +1,9 @@
 // 8 Dec 2026 (Mark): the live "moving to AMA OS" bar at the top of AMA OS (Mark and Tate only). Update with every build,
 // together with the Progress tracker in the Claude Doc "Hub to AMA OS: what's left to move".
 export const MIGRATION = {
-  at: "2026-12-22T18:37:00+11:00",
-  actions: { total: 236, native: 132, viaHub: 53, hubOnly: 51 }, // hub actions: done by AMA OS itself / work from AMA OS but the hub does it / not in AMA OS yet
-  viaKinds: ["abslogin", "absnsi", "abstext", "absvideo", "bbcsignup", "campapprove", "campcash", "camprefund", "campswap", "camptexts", "cgd", "docopen", "epblist", "epbnewstaff", "epbsave", "evcal", "execemail", "gcans", "gcask", "gcget", "gmoney", "gnums", "gradefix", "gradelist", "gradepace", "gradesave", "gradesend", "ihub", "instrday", "ldg", "mdspam", "mhub", "mkreq", "mvid", "perflog", "pno", "pnotexts", "prepadd", "preplink", "preplist", "preppaid", "prepsess", "prepview", "reclog", "shopcancel", "shopcheckout", "shopstatus", "skills", "stars", "tcabsenttext", "tcresend", "upcoming", "xmashub"],
+  at: "2026-12-23T09:25:00+11:00",
+  actions: { total: 236, native: 132, viaHub: 38, hubOnly: 66 }, // hub actions: done by AMA OS itself / work from AMA OS but the hub does it / not in AMA OS yet
+  viaKinds: ["abslogin", "absnsi", "abstext", "absvideo", "bbcsignup", "campapprove", "campcash", "camprefund", "campswap", "cgd", "docopen", "epblist", "epbnewstaff", "epbsave", "evcal", "execemail", "gmoney", "gnums", "gradefix", "gradelist", "gradepace", "gradesave", "ihub", "ldg", "mhub", "mvid", "pno", "prepadd", "preplink", "preppaid", "prepsess", "prepview", "reclog", "skills", "stars", "tcabsenttext", "upcoming", "xmashub"],
   lists: { native: 18, total: 18 }, // daily staff lists
   timers: { moved: 0, total: 26 },
   automations: { moved: 0, total: 21 },
@@ -11,6 +11,7 @@ export const MIGRATION = {
   friday: "Fri 11 Dec: every staff member works in AMA OS",
   next: ["Staff screens still passed to the hub: gradings, prep, shop, camp money, PNO and events, absentee actions", "Hub timers that send nothing (reports, syncs) run by AMA OS", "Hub texts moved one at a time, arriving switched off in Messages for Mark to switch on", "Public pages and booking forms off hub links (with Tate); then the data cut-over"],
   recent: [
+    { at: "Wed 23 Dec, 9:45am", what: "Moved: Message instructor, Today & coming up, Little Dragons grading and Belt curriculum (each checked identical to the hub first). The bar now only counts as 'through the hub' the staff actions AMA OS really hands over; ones no screen uses any more (old screens since rebuilt, public pages) count with the hub-only work." },
     { at: "Tue 22 Dec, 5:30pm", what: "Messages: every automatic text, email and staff alert in one place by section (66), with the exact words, who gets it, when, whether it is on, and its own switch (Mark and Tate). Workflows: each section drawn step by step. The progress bar now counts screens that switched over by themselves." },
     { at: "Tue 22 Dec, 4:00pm", what: "Trials audit: every missed or unreported trial now lands on the Trials follow-up list (no report, cancelled, step by step to day 90). Rebook texts and the morning after-trial nudge built and waiting for Mark's OK. Hub v592: absent text when a trial is marked absent late." },
     { at: "Fri 18 Dec, 9:00pm", what: "Holiday camp rebuilt: calendar with bookings and staff per day, incomplete bookings list with one-button resend, redone tabs (Mark, Tate and Hakan first). 7:30am camp staff text. Class milestone texts built (off). EFC Christmas closures set." },
