@@ -2377,6 +2377,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
           '<td class="vs-g">' + bar(p) + '</td><td>' + (p.poor || '') + '</td><td>' + (p.problems || '') + '</td></tr>'; }).join('');
       var note = 'A desk phone call counts for whoever was signed in on that phone. If nobody was, it counts for the name staff say on the call. ' + T.named + ' of ' + T.talked + ' calls have a name' + (T.signedIn ? ', ' + T.signedIn + ' from phone sign-in' : '') + '. ' +
         (T.differs ? 'On ' + T.differs + ' the name said was different from the person signed in, so someone may have forgotten to sign in. ' : '') +
+        ((T.others || []).length ? 'Not on the staff list, so under Not named: ' + T.others.map(function (x) { return x.name + ' (' + x.n + ')'; }).join(', ') + '. ' : '') +
         'Good outcome: the caller got what they needed and it ended well (booked, answered, sorted). Okay: neutral or a clear next step. Poor: not sorted or the caller left unhappy. Read by AI from each transcript, so treat it as a guide.' +
         (j.stillRating ? ' Still rating ' + j.stillRating + ' older calls, a few each minute.' : '') + (T.staffCalls && !VOI.tests ? ' Calls from staff phones (' + T.staffCalls + ') aren\u2019t counted.' : '');
       h += '<div id="vsPhones"></div>';
@@ -2397,6 +2398,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
       if (!j || !j.ok) { if (quiet) return; if (b) { window.AMAOS_TOAST((j && j.error) || 'That didn\u2019t work. Try again.'); loadVoiPhones(null, true); return; }
         box.innerHTML = voCard('Desk phones', null, '<p class="vo-empty">Couldn\u2019t load the desk phones.</p>'); return; }
       if (quiet && box.querySelector('details[open]')) return;
+      j.extras = j.extras || {}; j.staff = j.staff || []; if (j.everyone == null) j.everyone = true; // the page can go live a few minutes before the server: still show the phones
       var tm = function (d) { return new Date(d).toLocaleTimeString('en-AU', { timeZone: 'Australia/Sydney', hour: 'numeric', minute: '2-digit' }); }, open = b ? b.make || b.user : "";
       box.innerHTML = '<style>#vsPhones .vp-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin:0 0 12px;align-items:start}#vsPhones .vp{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}' +
         '#vsPhones .vp-top{display:flex;align-items:center;gap:12px;min-height:52px}#vsPhones .vp-top .w{flex:1;min-width:0}#vsPhones .vp-l{display:block;font-size:13px;color:var(--ink-2)}#vsPhones .vp-n{display:flex;align-items:center;gap:8px;font-size:22px;line-height:30px;font-weight:600;color:var(--ink);overflow-wrap:anywhere}' +
