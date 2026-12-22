@@ -4418,7 +4418,7 @@ function tcSaveRaw_(b, who) {
     sh.appendRow(r);
   }
   CacheService.getScriptCache().remove(HUBDASH.cacheKey); // show the new status on the hub straight away
-  if (att === 'Absent' && !(have && String(have.v[C['Attended']]) === 'Absent')) { try { call24AbsentText_(trial); } catch (e) { Logger.log('absent text: ' + e); } }
+  if (att === 'Absent' && !(have && String(have.v[C['Attended']]) === 'Absent')) { try { if (trial.date === tcYmd_(new Date())) call24AbsentText_(trial); else if (Date.now() - day.getTime() <= 4 * 864e5) tcAbsentText_({ name: (who && who.name) || 'hub' }, { id: b.id }); } catch (e) { Logger.log('absent text: ' + e); } } // 22 Dec 2026 (Mark, trial audit): marked absent up to 3 days late still gets the approved missed-your-trial text
   return { ok: true };
 }
 

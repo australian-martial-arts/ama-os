@@ -41,6 +41,7 @@ export async function rebookTick(opt: { preview?: boolean } = {}) {
   for (const x of (L.items ?? []) as Row[]) {
     if (s(x.last) && !/no answer/i.test(s(x.last))) continue; // staff have it in hand (a call booked, or an outcome recorded)
     const st = stepFor(s(x.kind), Number(x.days) || 0); if (!st || !s(x.mobile) || !s(x.loc)) continue;
+    if (st.step === "day3" && /Absent text sent/i.test(s(x.notes)) && Number(x.days) <= 4) continue; // marked absent late: the missed-trial text has only just gone
     const body = rebookText(st.step, x.child, x.parent, s(x.loc));
     if (opt.preview) { out.push(st.tag + " | " + body); continue; }
     const r = await deliver("tr:" + s(x.id) + ":" + st.tag, { flow: "trialrebook", record: s(x.id), kind: st.step, channel: "sms", to: names(x.child, x.parent).first, body }, () => sendSms(x.mobile, body));
