@@ -191,6 +191,17 @@
     .sd-links button { border: 1px solid var(--line-2); background: var(--panel); color: var(--ink-2); border-radius: 999px; padding: 4px 10px; font-size: 12px; }
     .sd-links button:hover { background: var(--panel-2); color: var(--ink); }
     .sd-none { font-size: 13px; color: var(--ink-3); padding: 10px; }
+    /* 22 Dec 2026 (Tate: "make the side bar a lot better, right now it's huge"): a compact sidebar. Mark's and Tate's logins first (body.sbc). */
+    body.sbc .side { width: 204px; } body.sbc .main { margin-left: 204px; }
+    body.sbc .side .top { gap: 8px; padding: 10px 12px 6px; } body.sbc .side .top img { width: 28px; height: 28px; } body.sbc .side .top .brand { font-size: 15px; }
+    body.sbc .side .scroll { padding: 2px 6px 8px; } body.sbc .sd-find { padding: 0 10px 4px; } body.sbc .sd-find input { padding: 5px 8px; font-size: 12.5px; border-radius: 7px; }
+    body.sbc .sd-g { margin-top: 0; } body.sbc .sd-h { padding: 7px 6px 2px; } body.sbc .sd-h b { font-size: 10px; letter-spacing: .06em; }
+    body.sbc .sd-sub { font-size: 11px; padding: 5px 6px 1px; gap: 6px; } body.sbc .sd-sub::before { width: 3px; height: 10px; }
+    body.sbc .sd-i { gap: 8px; padding: 3px 6px; border-radius: 6px; font-size: 12.5px; line-height: 1.25; } body.sbc .sd-b { padding-bottom: 2px; }
+    body.sbc .sd-i i { flex: 0 0 18px; height: 18px; border-radius: 5px; font-size: 8.5px; } body.sbc .sd-home { margin-bottom: 2px; } body.sbc .sd-home i { font-size: 11px; }
+    body.sbc .sd-i em { font-size: 10px; padding: 0 6px; } body.sbc .sd-links { gap: 4px; padding: 8px 6px 2px; margin-top: 6px; } body.sbc .sd-links button { padding: 2px 8px; font-size: 11.5px; }
+    body.sbc .side .foot { padding: 7px 12px; font-size: 11px; }
+    @media (max-width: 900px) { body.sbc .main { margin-left: 0; } body.sbc .side { width: min(260px, 82vw); } }
     .side .foot { border-top: 1px solid var(--line); padding: 10px 14px; font-size: 12px; color: var(--ink-3); }
     .main { margin-left: 232px; padding: 18px 22px 60px; max-width: 1400px; }
     /* 15 Dec 2026 (Tate: "emails and texts are a page in a page, make it feel natural"): Email and Texts fill the whole space
@@ -1001,6 +1012,7 @@
     };
     function hubRoleKey() { var r = String((window.AMA_HUB_USER && window.AMA_HUB_USER.role) || '').toLowerCase(); return r === 'instructor' ? 'instructor' : r === 'junior' ? 'junior' : ''; }
     function roleSees(id) { return id === 'evsite' ? roleSees('evcal') : id === 'evck' ? I.evck.can() : id === 'team' ? I.team.can() : id === 'incidents' ? I.incidents.can() : id === 'improve' ? I.improve.can() : id === 'xmasroster' ? I.xmasroster.can() : id === 'texts' ? I.texts.can() : id === 'fammail' ? I.fammail.can() : id === 'kpi' ? I.kpi.can() : id === 'holdsd' ? I.holdsd.can() : id === 'exec' ? I.exec.can() : id === 'matside' ? I.matside.can() : id === 'curr' ? I.curr.can() : id === 'access' ? perm('access') : id === 'terms' ? isMgmt() : id === 'changes' ? (perm('s.changes') || perm('s.holds') || perm('s.cancels')) : perm('s.' + id); } // 8 Dec 2026 (Tate): each screen is a permission now (filled from the hub role's menu)
+    var SBC_ALL = false; // 22 Dec 2026: the compact sidebar for everyone once Mark is happy
     var CUR = 'home';
     /* 8 Dec 2026 (Tate): the address shows where you are, so a reload opens the same place and a link can be shared:
        #/<screen>[/<hub pop-up screen>][?<tab>=<choice>&...], e.g. #/camp?camp=helpers. Opening a screen adds a history step (Back works);
@@ -1074,7 +1086,7 @@
         if (pk === 'ih' && !(ihw && ihw.style.display !== 'none')) sessionStorage.setItem('aoPicked', 'admin'); else if (pk && pk !== 'ih' && ihw && ihw.style.display !== 'none') sessionStorage.setItem('aoPicked', 'ih'); } catch (e) {}
       if (OS_PLACE.fn) { var el = document.elementFromPoint(innerWidth * 0.6, innerHeight * 0.6); if (!el || el === document.body || el === document.documentElement || (el.closest && el.closest('.main, #side'))) { OS_PLACE.fn = ''; try { history.replaceState({ os: 1 }, '', location.pathname + location.search + osUrl()); } catch (e) {} } } });
     function ini(l) { var w = l.replace(/[^A-Za-z ]/g, '').split(/\s+/).filter(Boolean); return (((w[0] || '')[0] || '') + ((w[1] || '')[0] || '')).toUpperCase(); }
-    function navBuild() {
+    function navBuild() { try { document.body.classList.toggle('sbc', SBC_ALL || ['mark', 'tate'].indexOf(String(ME.first || '').toLowerCase()) > -1); } catch (e) {}
       var N = (DJ && DJ.needs) || {}, q = NAV.q.trim().toLowerCase(), h = '';
       var item = function (id, hue) { var x = Object.assign({}, I[id]); if (x.os2 && DJ && DJ.me && DJ.me.hub) x.os = x.os2; if (x.fn && DJ && DJ.me && DJ.me.hub) x.os = 'fn:' + x.fn;
         var n = x.n && N[x.n] ? N[x.n] : 0, on = x.os && (CUR === x.os || OS_PLACE.fn === id);
