@@ -1757,7 +1757,15 @@
       Array.prototype.forEach.call(box.querySelectorAll('[data-cndone]'), function (b) { b.onclick = function () { b.disabled = true; b.textContent = 'Saving\u2026';
         window.AMAOS_HUBACT({ kind: 'callnow', done: Number(b.dataset.cndone) }).then(function (j) { if (!j || !j.ok) throw 0; CN.items = j.items; callNowPaint(); }).catch(function () { b.disabled = false; b.textContent = 'Not saved, try again'; }); }; });
     }
-    setInterval(function () { if (document.visibilityState === 'visible' && CUR === 'home' && $('osCallNow')) callNowHome(); }, 60000);
+    setInterval(function () { if (document.visibilityState === 'visible' && CUR === 'home' && $('osCallNow')) { callNowHome(); phoneRemHome(); } }, 60000);
+    /* 22 Dec 2026 (Tate): a desk phone nobody is signed in on. The server decides who sees it (Mark and Tate until it's on for all staff). */
+    var PR = { at: 0, busy: 0, phones: [] };
+    function phoneRemHome() { phoneRemPaint(); if (PR.busy || Date.now() - PR.at < 55000) return; PR.busy = 1;
+      window.AMAOS_HUBACT({ kind: 'phoneremind' }).then(function (j) { PR.phones = (j && j.ok && j.phones) || []; }, function () { PR.phones = []; }).then(function () { PR.busy = 0; PR.at = Date.now(); phoneRemPaint(); }); }
+    function phoneRemPaint() { var box = $('osPhoneRem'), day = new Date().toLocaleDateString('en-CA', shTz), off = ''; if (!box) return; try { off = localStorage.getItem('amaPhoneRemOff') || ''; } catch (e) {}
+      if (!PR.phones.length || off === day) { box.innerHTML = ''; return; }
+      box.innerHTML = '<section class="hm-c" style="margin-bottom:14px;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center"><div style="flex:1;min-width:220px"><b>Nobody is signed in on ' + esc(PR.phones.join(' or ')) + '</b><p class="tsum" style="margin:2px 0 0">Press Sign In on the phone you\u2019re using, so your calls count for you.</p></div><button type="button" class="chip" id="phRemOff">Hide today</button></section>';
+      $('phRemOff').onclick = function () { try { localStorage.setItem('amaPhoneRemOff', day); } catch (e) {} box.innerHTML = ''; }; }
     function shAt(day, hhmm) { // a Sydney date and time as a moment, whatever the device's own time zone
       var d = String(day).split('-'), t = String(hhmm).split(':'), g = Date.UTC(+d[0], +d[1] - 1, +d[2], +t[0], +(t[1] || 0));
       var syd = new Date(new Date(g).toLocaleString('en-US', shTz) + ' UTC').getTime(); return g - (syd - g); }
@@ -1915,10 +1923,10 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
         var rows = nr(toFinish, 'Trials to finish', 'today', true) + nr(N.holds || 0, 'Holds to action', 'list:holds') + nr(N.cancels || 0, 'Cancels to action', 'list:cancels') +
           nr(N.absreply || 0, 'Absent replies', 'list:absent') + nr(N.newmem || 0, 'New members, first 90 days', 'list:newmembers');
         var wc = function (n, l) { return '<div class="hw-s"><b>' + fmtN(n) + '</b><span>' + esc(l) + '</span></div>'; };
-        var h = '<div id="osOnPhone"></div><div id="osCallNow"></div><div id="osShift"></div><div class="hm-top"><section class="hm-c"><h2 class="hm-h">Needs you now</h2>' + (rows || '<p class="hn-ok">Nothing waiting. All clear.</p>') + '</section>' +
+        var h = '<div id="osOnPhone"></div><div id="osCallNow"></div><div id="osPhoneRem"></div><div id="osShift"></div><div class="hm-top"><section class="hm-c"><h2 class="hm-h">Needs you now</h2>' + (rows || '<p class="hn-ok">Nothing waiting. All clear.</p>') + '</section>' +
           '<section class="hm-c"><h2 class="hm-h">This week <small>' + esc(nice(W.from)) + ' – ' + esc(nice(W.to)) + '</small></h2><div class="hw">' + wc(wkTrials, 'Trials') + wc(W.joined || 0, 'Joined') + wc(W.holds || 0, 'Holds') + wc(W.cancelled || 0, 'Cancels') + wc(W.members || 0, 'Active') + '</div></section></div>';
         h += '<div class="box tcard" id="osTrialsBox"></div><p class="note hm-foot">' + (j.membersLive ? 'Members from EFC. ' : '') + 'Counts from the hub copy, ' + esc(when(j.syncedAt) || 'overnight') + '. Read-only: the hub is still the master.</p>';
-        el.innerHTML = h; renderTrials(); navBuild(); shiftHome(); callNowHome();
+        el.innerHTML = h; renderTrials(); navBuild(); shiftHome(); callNowHome(); phoneRemHome();
         Array.prototype.forEach.call(el.querySelectorAll('[data-go2]'), function (b) { b.onclick = function () { var g = b.dataset.go2; if (g.indexOf('hub:') === 0) hubCard(g.slice(4)); else go(g); }; });
         // Management dashboard (Business menu)
         var att = T.trialsLast30 ? Math.round(T.attendedLast30 * 100 / T.trialsLast30) : 0;
@@ -2395,7 +2403,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
         '#vsPhones .vp-n i{flex:none;width:10px;height:10px;border-radius:50%;background:var(--green)}#vsPhones .off .vp-n{color:var(--ink-3);font-weight:500}#vsPhones .off .vp-n i{background:none;border:2px solid var(--ink-3)}#vsPhones .vp small{color:var(--ink-3);font-size:13px}' +
         '#vsPhones details{border-top:1px solid var(--line);margin-top:10px;padding-top:8px}#vsPhones summary{cursor:pointer;font-size:13px;color:var(--ink-2);padding:4px 0}#vsPhones .vp-h{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px 12px;font-size:14px;padding:4px 0;font-variant-numeric:tabular-nums}#vsPhones .vp-h span{color:var(--ink-3)}' +
         '#vsPhones .vp-b{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}#vsPhones .vp-b input{flex:1;min-width:120px;height:36px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel-2);color:var(--ink);font:inherit;font-size:14px}#vsPhones .vp p{font-size:13px;line-height:1.5;color:var(--ink-2);margin:8px 0}' +
-        '#vsPhones .vp-who{margin:0 0 12px;padding:8px 16px}#vsPhones .vp-who details{border:0;margin:0;padding:0}#vsPhones .vp-s{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:4px 12px}#vsPhones .vp-s label{display:flex;align-items:center;gap:8px;min-height:32px;font-size:14px;color:var(--ink)}</style>' +
+        '#vsPhones .vp-x label{display:flex;gap:10px;align-items:flex-start;padding:6px 0;font-size:14px;color:var(--ink)}#vsPhones .vp-x input{margin-top:3px}#vsPhones .vp-x b{font-weight:600}#vsPhones .vp-x small{display:block}#vsPhones .vp-who{margin:0 0 12px;padding:8px 16px}#vsPhones .vp-who details{border:0;margin:0;padding:0}#vsPhones .vp-s{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:4px 12px}#vsPhones .vp-s label{display:flex;align-items:center;gap:8px;min-height:32px;font-size:14px;color:var(--ink)}</style>' +
         (j.phones.length ? '<div class="vp-g">' + j.phones.map(function (p) { var nm = p.label || p.line;
           return '<div class="vp' + (p.on ? '' : ' off') + '"><div class="vp-top"><div class="w"><span class="vp-l">' + esc(nm) + '</span><span class="vp-n"><i></i>' + (p.on ? esc(p.on.name) : 'Nobody signed in') + '</span>' +
             '<small>' + (p.on ? 'Since ' + esc(tm(p.on.since)) + ', until ' + esc(tm(p.on.until)) : p.signIn ? 'Calls count for the name said on the call' : 'Sign In key not set up yet') + '</small></div>' +
@@ -2403,23 +2411,31 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
             (p.today && p.today.length ? '<details><summary>Today (' + p.today.length + ')</summary>' + p.today.map(function (x) { return '<div class="vp-h"><b>' + esc(x.name) + '</b><span>' + esc(tm(x.from)) + ' to ' + (x.now ? 'now' : esc(tm(x.to))) + '</span><span>' + x.calls + (x.calls === 1 ? ' call' : ' calls') + '</span></div>'; }).join('') + '</details>' : '') +
             '<details' + (open === p.user ? ' open' : '') + '><summary>Set up this phone</summary>' +
             (p.signIn ? '<div class="vp-b"><input data-pname="' + esc(p.user) + '" maxlength="24" aria-label="Name for this phone" placeholder="Name, e.g. Front Desk" value="' + esc(p.label) + '"><button type="button" class="chip" data-psave="' + esc(p.user) + '">Save name</button></div>' +
-              '<p>In GHL this phone is <b>' + esc(p.line) + '</b>. On its web page, under DSSKey, Line Key, set two spare keys to XML Browser and paste one link in each. Leave the Line key alone.</p>' +
-              '<div class="vp-b"><button type="button" class="chip" data-pcopy="' + esc(p.signIn) + '">Copy Sign In link</button><button type="button" class="chip" data-pcopy="' + esc(p.signOut) + '">Copy Sign Out link</button><button type="button" class="chip" data-pmake="' + esc(p.user) + '" data-again="1">Replace links</button></div>'
-              : '<p>In GHL this phone is <b>' + esc(p.line) + '</b>. Make its links, then paste them on the phone\u2019s keys.</p><div class="vp-b"><button type="button" class="chip" data-pmake="' + esc(p.user) + '">Make links</button></div>') + '</details></div>'; }).join('') + '</div>' +
+              '<p>In GHL this phone is <b>' + esc(p.line) + '</b>. On its web page, under DSSKey, Line Key, set one spare key to XML Browser and paste the Sign In link in it. It signs people in and out. Leave the Line key alone.</p>' +
+              '<div class="vp-b"><button type="button" class="chip" data-pcopy="' + esc(p.signIn) + '">Copy Sign In link</button><button type="button" class="chip" data-pmake="' + esc(p.user) + '" data-again="1">Replace link</button></div>' +
+              '<p>To show who\u2019s on without pressing anything, type the number of the Sign In key (Line Key 2 is 2). Its label becomes their name. Try it on one phone first; clear the box to turn it off.</p>' +
+              '<div class="vp-b"><input inputmode="numeric" maxlength="2" aria-label="Sign In key number" placeholder="Key number, e.g. 2" value="' + esc(p.keyNo || '') + '"><button type="button" class="chip" data-pkey="' + esc(p.user) + '">Save key</button></div>'
+              : '<p>In GHL this phone is <b>' + esc(p.line) + '</b>. Make its link, then paste it on one of the phone\u2019s keys.</p><div class="vp-b"><button type="button" class="chip" data-pmake="' + esc(p.user) + '">Make link</button></div>') + '</details></div>'; }).join('') + '</div>' +
             '<div class="vp vp-who"><details' + (b && b.staff ? ' open' : '') + '><summary>Who can sign in: <b>' + (j.everyone ? 'everyone' : j.staff.filter(function (x) { return x.ok; }).length + ' of ' + j.staff.length + ' staff') + '</b></summary>' +
             '<p>Only ticked people show when someone presses Sign In, on every desk phone. New staff aren\u2019t added unless everyone is allowed. Staff without a mobile in AMA OS can\u2019t sign in, so they aren\u2019t listed.</p>' +
             '<div class="vp-s">' + j.staff.map(function (x) { return '<label><input type="checkbox" value="' + esc(x.id) + '"' + (x.ok ? ' checked' : '') + '> ' + esc(x.name) + '</label>'; }).join('') + '</div>' +
-            '<div class="vp-b"><button type="button" class="chip" data-pwho="some">Save</button><button type="button" class="chip" data-pnone>Untick all</button>' + (j.everyone ? '' : '<button type="button" class="chip" data-pwho="all">Allow everyone</button>') + '</div></details></div>'
+            '<div class="vp-b"><button type="button" class="chip" data-pwho="some">Save</button><button type="button" class="chip" data-pnone>Untick all</button>' + (j.everyone ? '' : '<button type="button" class="chip" data-pwho="all">Allow everyone</button>') + '</div></details></div>' +
+            '<div class="vp vp-who"><details' + (b && b.extras ? ' open' : '') + '><summary>Extras for all staff: <b>' + ([j.extras.calls && 'call-backs', j.extras.remind && 'reminder'].filter(Boolean).join(' and ') || 'off') + '</b></summary>' +
+            '<p>Mark and Tate have both already. Tick one to turn it on for everyone else.</p><div class="vp-x">' +
+            '<label><input type="checkbox" data-pext="calls"' + (j.extras.calls ? ' checked' : '') + '><span><b>Call-backs on the phone</b><small>Whoever is signed in can see who\u2019s waiting for a call and ring them</small></span></label>' +
+            '<label><input type="checkbox" data-pext="remind"' + (j.extras.remind ? ' checked' : '') + '><span><b>Sign-in reminder on Home</b><small>For admins clocked in at Marrickville when a desk phone has nobody on it</small></span></label></div></details></div>'
           : voCard('Desk phones', null, '<p class="vo-empty">No desk phone calls in GHL yet.</p>'));
       var each = function (q, f) { Array.prototype.forEach.call(box.querySelectorAll(q), function (x) { x.onclick = function () { f(x); }; }); };
       each('[data-pcopy]', function (x) { navigator.clipboard.writeText(x.dataset.pcopy).then(function () { window.AMAOS_TOAST('Copied.'); }, function () { prompt('Copy this link:', x.dataset.pcopy); }); });
       each('[data-pout]', function (x) { x.disabled = true; loadVoiPhones({ out: x.dataset.pout }); });
+      each('[data-pkey]', function (x) { x.disabled = true; loadVoiPhones({ user: x.dataset.pkey, keyNo: x.parentNode.querySelector('input').value.trim() }); });
+      each('[data-pext]', function () { var v = {}, all = box.querySelectorAll('[data-pext]'); Array.prototype.forEach.call(all, function (y) { v[y.dataset.pext] = y.checked; }); Array.prototype.forEach.call(all, function (y) { y.disabled = true; }); loadVoiPhones({ extras: v }); });
       each('[data-pnone]', function () { Array.prototype.forEach.call(box.querySelectorAll('.vp-s input'), function (x) { x.checked = false; }); });
       each('[data-pwho]', function (x) { var all = Array.prototype.slice.call(box.querySelectorAll('.vp-s input')), ids = all.filter(function (y) { return y.checked; }).map(function (y) { return y.value; });
         if (x.dataset.pwho === 'some' && !ids.length) { window.AMAOS_TOAST('Tick at least one person.'); return; }
         x.disabled = true; loadVoiPhones({ staff: x.dataset.pwho === 'all' ? 'all' : ids }); });
       each('[data-psave]', function (x) { x.disabled = true; loadVoiPhones({ user: x.dataset.psave, label: x.parentNode.querySelector('input').value }); });
-      each('[data-pmake]', function (x) { if (x.dataset.again && !confirm('Replace the links? The Sign In and Sign Out keys on this phone stop working until you paste the new ones.')) return; x.disabled = true; loadVoiPhones({ make: x.dataset.pmake }); });
+      each('[data-pmake]', function (x) { if (x.dataset.again && !confirm('Replace the link? The Sign In key on this phone stops working until you paste the new one.')) return; x.disabled = true; loadVoiPhones({ make: x.dataset.pmake }); });
     }); }
     function drawVoiWeek(j) {
       var el = $('tabVoice'), h = voHead();
