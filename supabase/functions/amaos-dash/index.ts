@@ -1070,7 +1070,11 @@ Deno.serve(async (req) => {
       // 12 Dec 2026 (Mark: "is this updating?"): texts and timers moved are counted live from the one-owner switches
       const au = await sql`select key, owner from ama_os.automations`, own = au.filter((r) => r.owner === "amaos").map((r) => String(r.key));
       const TIMER_OF: Record<string, string> = { hold_care: "holdCareDaily", cancel_care: "cxCareHourly", enquiry_alerts: "enquiryAlerts", referral_texts: "refDaily", trial_checks: "sendTrialChecks", trial_staff_list: "sendDueTick" }; // hub timers that stand down once AMA OS owns the job
-      return json({ ok: true, ...MIGRATION, automations: { moved: own.length, total: au.length }, timers: { moved: own.filter((k) => TIMER_OF[k]).length, total: MIGRATION.timers.total },
+      // 22 Dec 2026 (Mark: "keep updating the progress bar"): screens that switched over by themselves once they matched the hub count as done by AMA OS
+      const W = await import("../_shared/wave3.ts"); let sw = 0; for (const k of MIGRATION.viaKinds ?? []) if (await W.w3Ok(k)) sw++;
+      const A = MIGRATION.actions, actions = { ...A, native: A.native + sw, viaHub: A.viaHub - sw };
+      const msgs = (await sql`select count(*)::int n from ama_os.settings where key like 'msg:%'`)[0]?.n ?? 0;
+      return json({ ok: true, ...MIGRATION, viaKinds: undefined, actions, msgSwitches: msgs, automations: { moved: own.length, total: au.length }, timers: { moved: own.filter((k) => TIMER_OF[k]).length, total: MIGRATION.timers.total },
         nativeSwitches: Object.values(NATIVE).filter(Boolean).length });
     }
     // 8 Dec 2026 (Tate): Staff access. Everyone's AMA OS permissions as ticks (ama_os.permissions); 'access' needed to see or change them.

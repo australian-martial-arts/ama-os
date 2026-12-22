@@ -1,15 +1,19 @@
 // 8 Dec 2026 (Mark): the live "moving to AMA OS" bar at the top of AMA OS (Mark and Tate only). Update with every build,
 // together with the Progress tracker in the Claude Doc "Hub to AMA OS: what's left to move".
 export const MIGRATION = {
-  at: "2026-12-16T19:50:00+11:00",
-  actions: { total: 235, native: 124, viaHub: 60, hubOnly: 51 }, // hub actions: done by AMA OS itself / work from AMA OS but the hub does it / not in AMA OS yet
+  at: "2026-12-22T17:25:00+11:00",
+  actions: { total: 236, native: 131, viaHub: 54, hubOnly: 51 }, // hub actions: done by AMA OS itself / work from AMA OS but the hub does it / not in AMA OS yet
+  viaKinds: ["abslogin", "absnsi", "abstext", "absvideo", "bbcsignup", "campapprove", "campcash", "camprefund", "campswap", "camptexts", "cgd", "docopen", "epblist", "epbnewstaff", "epbsave", "evcal", "execemail", "gcans", "gcask", "gcget", "gcwho", "gmoney", "gnums", "gradefix", "gradelist", "gradepace", "gradesave", "gradesend", "ihub", "instrday", "ldg", "mdspam", "mhub", "mkreq", "mvid", "perflog", "pno", "pnotexts", "prepadd", "preplink", "preplist", "preppaid", "prepsess", "prepview", "reclog", "shopcancel", "shopcheckout", "shopstatus", "skills", "stars", "tcabsenttext", "tcresend", "upcoming", "xmashub"],
   lists: { native: 18, total: 18 }, // daily staff lists
   timers: { moved: 0, total: 26 },
   automations: { moved: 0, total: 21 },
   connections: ["EFC (read and write)", "GHL", "Deputy (read and write)", "Google"],
   friday: "Fri 11 Dec: every staff member works in AMA OS",
-  next: ["Trials: book, move and cancel straight into GHL from AMA OS (no hub)", "Staff timers: after-trial check reminders, daily trial list", "Family texts and emails one at a time with Mark's OK on the wording", "Public pages and webhooks off hub links; Toolkit links (Tate); then the data cut-over"],
+  next: ["Staff screens still passed to the hub: gradings, prep, shop, camp money, PNO and events, absentee actions", "Hub timers that send nothing (reports, syncs) run by AMA OS", "Hub texts moved one at a time, arriving switched off in Messages for Mark to switch on", "Public pages and booking forms off hub links (with Tate); then the data cut-over"],
   recent: [
+    { at: "Tue 22 Dec, 5:30pm", what: "Messages: every automatic text, email and staff alert in one place by section (66), with the exact words, who gets it, when, whether it is on, and its own switch (Mark and Tate). Workflows: each section drawn step by step. The progress bar now counts screens that switched over by themselves." },
+    { at: "Tue 22 Dec, 4:00pm", what: "Trials audit: every missed or unreported trial now lands on the Trials follow-up list (no report, cancelled, step by step to day 90). Rebook texts and the morning after-trial nudge built and waiting for Mark's OK. Hub v592: absent text when a trial is marked absent late." },
+    { at: "Fri 18 Dec, 9:00pm", what: "Holiday camp rebuilt: calendar with bookings and staff per day, incomplete bookings list with one-button resend, redone tabs (Mark, Tate and Hakan first). 7:30am camp staff text. Class milestone texts built (off). EFC Christmas closures set." },
     { at: "Wed 16 Dec, 7:50pm", what: "Team (AMA's own Slack: channels, messages, threads, projects and tasks, guests) and Incidents (protocol, form, review) opened to all staff. Belt curriculum, Staff updates and the pauses list done by AMA OS (hub settings sent every 15 minutes). Holds and cancels: duplicates flagged and stopped at logging. Events website inside AMA OS. Old Marrickville Open Day calendars switched off in GHL." },
     { at: "Tue 15 Dec, 11:15pm", what: "Built by AMA OS now (switching over as each matches the hub): Today & coming up, grading numbers, grading money and pace, prep bookings, promotions, events calendar, Instructor hub; camp booking updates saved by AMA OS. Texts: every family text from GHL in AMA OS (Quo-style inbox, AI suggest and edit, staff box), open to the Email staff with its own Staff access switch. Shift card: tap a grading, award or private for details. My Day uses one shared copy of the hub's part (no 30 second wait). Sarah's Gmail templates in Email; AI drafts follow them." },
     { at: "Tue 15 Dec, 12:20pm", what: "Hub v589 sends AMA OS the LD grading, camp roster, events calendar, staff documents, PNO and Community Growth Day tabs every 15 minutes. AMA OS's own camp page, LD grading list, events calendar, employment packs, PNO and CGD lists switch over by themselves once each matches the hub side by side (checked hourly)." },
