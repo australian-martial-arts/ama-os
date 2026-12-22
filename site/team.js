@@ -580,7 +580,7 @@
      the owner's next shift, and a tick to put the task on it. AMA OS adds it to that shift's note in Deputy from 3 hours before it starts. */
   function depBox(el, t, can) {
     if (!el) return; var dep = t.dep || {}, o = t.owner || '';
-    if (['mark', 'tate'].indexOf(String(first(S.me.key) || '').toLowerCase()) < 0) { el.innerHTML = ''; return; } // Mark's and Tate's logins first (Mark's rule for new screens)
+    // 22 Dec 2026: for all staff (Mark's OK, via Tate)
     if (!o || o.indexOf('s:') !== 0) { el.innerHTML = ''; return; }
     var who = first(o);
     var draw = function (shift, err) {

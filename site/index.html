@@ -1559,7 +1559,7 @@
     var PUSH_PREVIEW = ['mark', 'tate'];
     /* 9 Dec 2026 (Mark): staff messages go by AMA OS alert. Anyone without alerts on THIS device sees a bar asking them to turn them on.
        Preview first: PUSH_PREVIEW only. Opening it to all staff = PUSH_ALL true. */
-    var IMP_ALL = false; // 20 Dec 2026: Report a problem for every staff member once Mark OKs it (also IMPROVE_ALL in amaos-dash)
+    var IMP_ALL = true; /* 22 Dec 2026: all staff (Mark's OK, via Tate) */ // 20 Dec 2026: Report a problem for every staff member once Mark OKs it (also IMPROVE_ALL in amaos-dash)
     var IMP_WHO = ['mark', 'hakan', 'sarah', 'tate', 'ridvan', 'busra', 'bianca']; // 20 Dec 2026 (Tate): managers, Tate and Bianca (also IMP_TEAM in _shared/improve.ts)
     var MOTION_ALL = true; // 12 Dec 2026 (Tate): motion.js (press feedback, counting numbers, ticks, shakes, confetti). Mark and Tate first; true = every staff member
     var EMAIL_ALL = true; // 10 Dec 2026: Email (info@) for front desk and management once Mark has seen it; Mark and Tate only until then
@@ -3211,7 +3211,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
     }
     /* 18 Dec 2026 (Tate): edit camp bookings here: change days (same number), add days (makes a Square link to copy, nothing is texted), edit the
        parent's and child's details, refund steps (the refund itself is done in Square). Preview: Mark and Tate until Mark approves. */
-    var CPED_ALL = false, CPED_PREVIEW = ['mark', 'tate'], CPED = { open: null };
+    var CPED_ALL = true, /* 22 Dec 2026: all staff who see camp (Mark's OK, via Tate) */ CPED_PREVIEW = ['mark', 'tate'], CPED = { open: null };
     function cpEdOn() { return CPED_ALL || CPED_PREVIEW.indexOf(ME.first) > -1; }
     var CPCAL_ON = ['mark', 'tate', 'hakan'], CPCAL_ALL = true; function cpCalOn() { return CPCAL_ALL || CPCAL_ON.indexOf(ME.first) > -1; } // 18 Dec 2026 (Mark): the calendar, live for Hakan
     function cpReload(m, txt) { hubAct({ kind: 'camphub' }, true).then(function (x) { if (x && x.ok) { CPV.d = x; CPED.open = null; drawCamp(); var mm = document.getElementById('cpTop'); if (mm && txt) mm.textContent = txt; } else if (m) m.textContent = txt + ' (refresh to see it)'; }); }
@@ -4995,7 +4995,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
       document.head.appendChild(st);
     }
     function drawParty() {
-      if (!/^(mark|tate)\b/i.test(String((ME && ME.name) || ''))) return drawParty0();
+      // 22 Dec 2026: the new Parties screen for all staff (Mark's OK, via Tate); drawParty0 is the old layout
       var el = $('tabParty'), j = PT.data;
       if (!j || !j.ok) { el.innerHTML = '<h2 class="sec">Birthday parties</h2><p class="msg err">' + esc((j && j.error) || 'Could not load.') + '</p>'; return; }
       pzCss();
@@ -5943,7 +5943,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
     /* Requests to log (preview on Mark's login): hold and cancellation requests that came in by email or text, from the hub. */
     /* 8 Dec 2026: duplicate hints on Requests to log, preview on Mark's login first (his rule for layout changes) */
     var DUPV = false;
-    function loadReq() { DUPV = /^(mark|tate)\b/i.test(String((ME && ME.name) || (DJ && DJ.me && DJ.me.name) || ''));
+    function loadReq() { DUPV = true; /* 22 Dec 2026: duplicate hints for all staff (Mark's OK, via Tate) */
       var el = $('tabReq'); el.innerHTML = '<h2 class="sec">Requests to log</h2><p class="note">Loading…</p>';
       hubRead({ kind: 'reqlist' }, 'requests', function (j) {
         if (!j || !j.ok) { el.innerHTML = '<h2 class="sec">Requests to log</h2><p class="msg err">' + esc((j && j.error) || 'Could not load.') + '</p>'; return; }
@@ -6059,7 +6059,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
     /* 18 Dec 2026 (Tate: "tidy My Day layout"): the panels at the top in one fixed order (priorities, the watchdog, email, checklists)
        whichever loads first; each list as one card of compact rows (who, what it is, Open and a tick) that folds away (remembered;
        Overdue always open). Mark and Tate first (Mark's rule for layout changes), then everyone: DAYV2_ALL true. */
-    var DAYV2_ALL = false, DAYV2_PREVIEW = ['mark', 'tate'], DAYV2 = { shut: {}, open: {} };
+    var DAYV2_ALL = true, /* 22 Dec 2026: all staff (Mark's OK, via Tate) */ DAYV2_PREVIEW = ['mark', 'tate'], DAYV2 = { shut: {}, open: {} };
     try { DAYV2.shut = JSON.parse(localStorage.getItem('amaosDayShut') || '{}') || {}; DAYV2.open = JSON.parse(localStorage.getItem('amaosDayOpen') || '{}') || {}; } catch (e) {}
     function dayRm(c) { var g = c.closest('.dv-g'); c.remove(); if (!g) return; var n = g.querySelectorAll('.dv-r').length, em = g.querySelector('.dv-h em'); if (n) { if (em) em.textContent = n; } else g.remove(); }
     function dayV2On() { return !!(ME && (DAYV2_ALL || DAYV2_PREVIEW.indexOf(ME.first) > -1)); }
@@ -6582,7 +6582,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
     /* 22 Dec 2026 (Tate: "on family profiles we can add a task about them"): Tasks about this family, on the family card. They live in the
        Team project "Family tasks", with an owner, a due date and the option to go on the owner's next Deputy shift. Mark and Tate first. */
     function famTasks(key, fi) {
-      if (['mark', 'tate'].indexOf(String(ME.first || '').toLowerCase()) < 0) return; var out = $('findOut'), w = $('famWrap'); if (!out || !w) return;
+      /* 22 Dec 2026: all staff (Mark's OK, via Tate) */ var out = $('findOut'), w = $('famWrap'); if (!out || !w) return;
       var box = document.createElement('div'); box.id = 'famTasks'; box.className = 'box'; box.style.cssText = 'margin:0 0 12px;padding:12px 14px;overflow:visible';
       out.insertBefore(box, w); var D = null, adding = false;
       var famName = function () { var h = w.querySelector('h2'); return (fi && fi.title) || (h ? h.textContent.trim() : '') || ''; };
@@ -6795,7 +6795,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
             if (!ids[d.dataset.cl] || now - new Date(d.dataset.at).getTime() > 2 * 3600e3) { seen[d.dataset.cl] = now; d.remove(); } }); }, function () { tick.busy = false; });
       }
       // 18 Dec 2026 (Tate: "add on the phone now to the home page"): the calls going right now, at the top of Home, from the same 3-second check
-      var OPH_ALL = false, OPH_PREVIEW = ['mark', 'tate']; // preview until Mark approves
+      var OPH_ALL = true, /* 22 Dec 2026: all staff (Mark's OK, via Tate) */ OPH_PREVIEW = ['mark', 'tate']; // preview until Mark approves
       function onPhonePaint() { var box = document.getElementById('osOnPhone'), L = window.AMAOS_LIVECALLS || []; if (!box || (!OPH_ALL && OPH_PREVIEW.indexOf(who()) < 0)) return; if (!L.length) { if (box.innerHTML) box.innerHTML = ''; return; }
         var el = function (at) { var s = Math.max(0, Math.floor((Date.now() - new Date(at).getTime()) / 1000)); return Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2); };
         var key = L.map(function (c) { return c.id + c.status + (c.by_name || '') + (c.with || ''); }).join('|');
@@ -7513,7 +7513,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
   <script src="smsfeat.js" defer></script>
   <script src="email.js?v=20261221f" defer></script>
   <script src="texts.js?v=20261221a" defer></script>
-  <script src="team.js?v=20261222b" defer></script>
+  <script src="team.js?v=20261222c" defer></script>
   <script src="incidents.js?v=20261216c" defer></script><script src="improve.js?v=20261220c" defer></script>
   <script src="xmasroster.js?v=20261221e" defer></script>
   <script src="motion.js?v=20261212" defer></script><!-- 12 Dec 2026 (Tate): motion (Mark and Tate first: MOTION_ALL) -->
