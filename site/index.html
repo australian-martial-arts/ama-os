@@ -2377,6 +2377,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
           '<td class="vs-g">' + bar(p) + '</td><td>' + (p.poor || '') + '</td><td>' + (p.problems || '') + '</td></tr>'; }).join('');
       var note = 'A desk phone call counts for whoever was signed in on that phone. If nobody was, it counts for the name staff say on the call. ' + T.named + ' of ' + T.talked + ' calls have a name' + (T.signedIn ? ', ' + T.signedIn + ' from phone sign-in' : '') + '. ' +
         (T.differs ? 'On ' + T.differs + ' the name said was different from the person signed in, so someone may have forgotten to sign in. ' : '') +
+        ((T.others || []).length ? 'Not on the staff list, so under Not named: ' + T.others.map(function (x) { return x.name + ' (' + x.n + ')'; }).join(', ') + '. ' : '') +
         'Good outcome: the caller got what they needed and it ended well (booked, answered, sorted). Okay: neutral or a clear next step. Poor: not sorted or the caller left unhappy. Read by AI from each transcript, so treat it as a guide.' +
         (j.stillRating ? ' Still rating ' + j.stillRating + ' older calls, a few each minute.' : '') + (T.staffCalls && !VOI.tests ? ' Calls from staff phones (' + T.staffCalls + ') aren\u2019t counted.' : '');
       h += '<div id="vsPhones"></div>';

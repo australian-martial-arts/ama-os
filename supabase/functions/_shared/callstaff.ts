@@ -8,6 +8,8 @@ import { sql } from "./amaos.ts";
 type Row = Record<string, unknown>;
 const s = (v: unknown) => String(v ?? "");
 const d9 = (v: unknown) => s(v).replace(/\D/g, "").slice(-9);
+// 22 Dec 2026 (Tate: "Fix the names"): how the transcripts spell some staff names. Add a line here when another one turns up.
+const HEARD: Record<string, string> = { Maddie: "Mady", Maddy: "Mady", Madi: "Mady", Fu: "Phu" };
 type P = { name: string; ai: boolean; inn: number; out: number; secs: number; good: number; okay: number; poor: number; problems: number };
 
 export async function callStaff(days: number, tests = false) {
@@ -19,10 +21,11 @@ export async function callStaff(days: number, tests = false) {
         left join lateral (select p.name from ama_os.phone_signins p where p.ghl_user = c.user_id and p.in_at <= c.at and c.at < least(p.until, coalesce(p.out_at, p.until))
           order by p.in_at desc limit 1) d on true
       where not c.hidden and c.at > now() - make_interval(days => ${n})`,
-    sql`select phone, name, active from ama_os.staff where coalesce(phone, '') <> ''`]);
+    sql`select phone, name, active from ama_os.staff`]);
   const ours = new Set(staff.map((x) => d9(x.phone)).filter((x) => x.length === 9));
   const by = new Map<string, P>(); let missedIn = 0, inAll = 0, outAll = 0, named = 0, talked = 0, waiting = 0, staffCalls = 0, signedIn = 0, differs = 0;
   const firstOf = (n: unknown) => { const w = s(n).trim().split(/\s+/)[0] ?? ""; return w ? w[0].toUpperCase() + w.slice(1).toLowerCase() : ""; };
+  const team = new Set(staff.map((x) => firstOf(x.name))), others = new Map<string, number>(); // names heard that nobody on staff (past or present) has
   // the transcript only gives first names, so people are listed by first name, unless two active staff share it
   const shown = (n: string) => staff.filter((x) => x.active && firstOf(x.name) === firstOf(n)).length > 1 ? n.trim() : firstOf(n);
   for (const r of rows) {
@@ -32,9 +35,10 @@ export async function callStaff(days: number, tests = false) {
     if (!ok) continue;
     if (inn) inAll++; else outAll++;
     talked++;
-    const first = firstOf(r.staff), ai = first === "Kate" || first === "Jess", signed = ai ? "" : s(r.signed);
+    const said = HEARD[firstOf(r.staff)] ?? firstOf(r.staff), ai = said === "Kate" || said === "Jess", first = ai || team.has(said) ? said : "", signed = ai ? "" : s(r.signed);
     const name = ai ? "Kate" : signed ? shown(signed) : first || "Not named";
     if (signed) { signedIn++; if (first && first !== firstOf(signed)) differs++; }
+    if (said && !first && !signed) others.set(said, (others.get(said) ?? 0) + 1);
     if (first || signed) named++;
     if (!s(r.ai) || s(r.ai) === "waiting") waiting++;
     const p = by.get(name) ?? { name, ai, inn: 0, out: 0, secs: 0, good: 0, okay: 0, poor: 0, problems: 0 };
@@ -49,6 +53,6 @@ export async function callStaff(days: number, tests = false) {
     .sort((a, b) => Number(a.name === "Not named") - Number(b.name === "Not named") || b.total - a.total);
   const rated = people.reduce((m, p) => m + p.rated, 0), good = people.reduce((m, p) => m + p.good, 0);
   const left = await sql`select count(*)::int as n from ama_os.call_ai where status = 'done' and (outcome is null or outcome in ('unknown', 'unrated')) and at > now() - interval '90 days'`;
-  return { ok: true, days: n, people, totals: { inn: inAll, out: outAll, missedIn, talked, named, rated, good, goodPct: rated ? Math.round((good / rated) * 100) : null, waiting, staffCalls, signedIn, differs },
+  return { ok: true, days: n, people, totals: { inn: inAll, out: outAll, missedIn, talked, named, rated, good, goodPct: rated ? Math.round((good / rated) * 100) : null, waiting, staffCalls, signedIn, differs, others: [...others].sort((a, b) => b[1] - a[1]).map(([name, n]) => ({ name, n })) },
     stillRating: Number(left[0]?.n) || 0 };
 }
