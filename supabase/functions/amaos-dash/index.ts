@@ -1821,7 +1821,7 @@ Deno.serve(async (req) => {
         } catch (e) { console.log(kind + " native failed, hub instead: " + String((e as Error).message ?? e).slice(0, 120)); }
       }
       if (kind === "campupdate") { // 15 Dec 2026 (Mark: "get it across asap"): a camp booking's status, notes and follow-up, saved by AMA OS (hub campUpdate_)
-        if (!["mark", "sarah", "hakan", "ridvan", "busra", "laurie", "phu", "tate"].includes(String(me.first))) return json({ ok: false, error: "Management only." });
+        if (!["mark", "sarah", "hakan", "ridvan", "busra", "laurie", "phu", "tate", "bianca"].includes(String(me.first))) return json({ ok: false, error: "Management only." });
         const W1 = await import("../_shared/wave1.ts"), rows = await W1.tab("Camp bookings", "Booking ID"), r = rows.find((x) => x._row === Number((body as Record<string, unknown>).row));
         const id = r ? String(r["Booking ID"] ?? "") : "";
         if (id) { const allowed = ["Status", "Instructor notes", "Trial offered", "Trial booked", "Follow-up stage", "Notes"], set = ((body as Record<string, unknown>).set ?? {}) as Record<string, unknown>, f: Record<string, string> = {};

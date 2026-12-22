@@ -12,6 +12,7 @@ type Row = Record<string, unknown>;
 const s = (v: unknown) => String(v ?? "");
 export type Me = { name: string; first: string; hubRole: string };
 const MGMT_VIEW = ["mark", "sarah", "hakan", "ridvan", "busra", "laurie", "phu", "tate"]; // hub MGMT.viewers
+const CAMP_VIEW = [...MGMT_VIEW, "bianca"]; // 22 Dec 2026 (Tate: "give bianca access to school holiday camp")
 
 // ---------- absentee videos (hub absVideoList_): the instructor-video stage of the absent list, with the script in the viewer's name
 export async function absVideo(me: Me) {
@@ -100,7 +101,7 @@ export function campResendText(c: Row) { const K = coKids(c), first = (K[0]?.fir
 async function campResent(): Promise<Record<string, { at: string; by: string; result: string }[]>> { const r = await sql`select data from ama_os.cache where key = 'camp_resend'`; return (r[0]?.data ?? {}) as never; }
 /** Resend the payment link to one checkout (id) or every open one (all: true). preview: the exact texts, nothing sent. */
 export async function campResend(me: Me, b: Row) {
-  const first = me.name.toLowerCase().split(" ")[0]; if (!MGMT_VIEW.includes(first) && !CAMP.rosterAdmins.includes(first)) throw new Error("Only management can resend camp payment links.");
+  const first = me.name.toLowerCase().split(" ")[0]; if (!CAMP_VIEW.includes(first) && !CAMP.rosterAdmins.includes(first)) throw new Error("Only management can resend camp payment links.");
   const co = (await tab("Camp checkouts", "Booking ID")).filter((c) => /^checkout/i.test(s(c["Status"])) && s(c["Link"]) && (b.all ? true : s(c["Booking ID"]) === s(b.id)));
   if (!co.length) throw new Error(b.all ? "There are no unpaid bookings with a payment link." : "That booking is paid, closed or has no payment link.");
   const texts = co.map((c) => ({ id: s(c["Booking ID"]), parent: s(c["Parent"]), mobile: s(c["Mobile"]), text: campResendText(c) }));
@@ -260,7 +261,7 @@ export async function w3Dirty(kind: string) {
 export const W3_WRITES = new Set(["prepadd", "preppaid", "preplink", "prepsess", "campupdate", "campcash", "campapprove", "campswap", "campmove", "camprefund", "campaddday", "campedit", "epbsave", "epbnewstaff"]);
 export const W3: Record<string, Entry> = {
   absvideo: { run: (me) => absVideo(me), read: () => true, checks: [{ kind: "absvideo" }], fresh: ["Absentees"], skip: (me) => me.hubRole === "instructor" },
-  camphub: { run: (me, b) => campHub(me, b), read: (b) => !b.links, checks: [{ kind: "camphub" }], fresh: ["Camp bookings", "Camp staff", "Camp roster", "Camp roster log"], writes: ["campupdate", "campcash", "campapprove", "campswap", "campmove", "camprefund", "campaddday", "campedit"], strip: ["ed", "incomplete"] /* 18 Dec 2026: AMA OS adds the details for Edit, and the unpaid checkouts */, skip: (me) => !MGMT_VIEW.includes(me.first.toLowerCase()) },
+  camphub: { run: (me, b) => campHub(me, b), read: (b) => !b.links, checks: [{ kind: "camphub" }], fresh: ["Camp bookings", "Camp staff", "Camp roster", "Camp roster log"], writes: ["campupdate", "campcash", "campapprove", "campswap", "campmove", "camprefund", "campaddday", "campedit"], strip: ["ed", "incomplete"] /* 18 Dec 2026: AMA OS adds the details for Edit, and the unpaid checkouts */, skip: (me) => !CAMP_VIEW.includes(me.first.toLowerCase()) },
   evcal: { learn: async (h) => { if (Array.isArray(h.themes) && h.themes.length === 12) await sql`insert into ama_os.cache (key, data, at) values ('evcal_themes', ${sql.json(h.themes as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`; }, run: (me) => evcalList(me), read: (b) => !b.act || b.act === "list", checks: [{ kind: "evcal", act: "list" }], fresh: ["Events calendar", "Community Growth Days", "CGD people"], skip: (me) => !MGMT_VIEW.includes(me.first.toLowerCase()) },
   epblist: { run: (me) => epbList(me), read: () => true, checks: [{ kind: "epblist" }], fresh: ["Staff documents"], writes: ["epbsave", "epbnewstaff"] },
   pno: { run: (me, b) => evtRead(me, b), read: (b) => !b.act || b.act === "list" || b.act === "event", checks: [{ kind: "pno", act: "list" }], fresh: ["PNO events", "PNO bookings"] },
