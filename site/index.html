@@ -6560,7 +6560,46 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
       out.innerHTML = '<div class="fp-top">' + (FAM.items && FAM.items.length > 1 ? '<button type="button" class="link" data-famback>&#8249; All ' + FAM.items.length + ' results for \u201c' + esc(FAM.q) + '\u201d</button>' : '') +
         (fi ? '<div class="fp-pre"><b>' + esc(fi.title) + '</b><span>' + esc([fi.kids && fi.kids.length ? fi.kids.join(', ') : '', fi.school, fi.mobile].filter(Boolean).join(' \u00b7 ')) + '</span><small>Getting the rest of the family card\u2026</small></div>' : '') + '</div>';
       out.appendChild(w); w.style.display = 'block'; w.classList.add('fw-page'); $('findHead').textContent = 'Family';
+      try { famTasks(key, fi); } catch (e) {}
       if (!quiet) { OS_PLACE.last = ''; osPlaceSave(); } }
+    /* 22 Dec 2026 (Tate: "on family profiles we can add a task about them"): Tasks about this family, on the family card. They live in the
+       Team project "Family tasks", with an owner, a due date and the option to go on the owner's next Deputy shift. Mark and Tate first. */
+    function famTasks(key, fi) {
+      if (['Mark', 'Tate'].indexOf(ME.first) < 0) return; var out = $('findOut'), w = $('famWrap'); if (!out || !w) return;
+      var box = document.createElement('div'); box.id = 'famTasks'; box.className = 'box'; box.style.cssText = 'margin:0 0 12px;padding:12px 14px;overflow:visible';
+      out.insertBefore(box, w); var D = null, adding = false;
+      var famName = function () { var h = w.querySelector('h2'); return (fi && fi.title) || (h ? h.textContent.trim() : '') || ''; };
+      var day = function (d) { if (!d) return ''; var x = new Date(d + 'T00:00:00'); return x.toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short' }); };
+      var draw = function () {
+        var L = (D && D.tasks) || [], open = L.filter(function (x) { return x.status !== 'done'; });
+        box.innerHTML = '<div style="display:flex;align-items:center;gap:8px"><b style="flex:1">Tasks about this family' + (open.length ? ' <small class="note">' + open.length + ' open</small>' : '') + '</b>' +
+          (adding ? '' : '<button type="button" class="btn" data-ftadd>Add a task</button>') + '</div>' +
+          (!D ? '<p class="note" style="margin:6px 0 0">Loading\u2026</p>' : '') +
+          (adding ? '<div class="hf" style="display:grid;gap:8px;margin-top:10px"><input class="in" style="width:100%;box-sizing:border-box" data-ft="title" placeholder="What needs doing, e.g. Call Sarah about the move to Tuesdays" maxlength="300">' +
+            '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><label class="note">Who<select class="in" style="width:100%;box-sizing:border-box" data-ft="owner"><option value="">No one yet</option>' + ((D && D.staff) || []).map(function (p) { return '<option value="' + esc(p.key) + '"' + (D && p.key === D.me ? ' selected' : '') + '>' + esc(p.name) + '</option>'; }).join('') + '</select></label>' +
+            '<label class="note">Due<input type="date" class="in" style="width:100%;box-sizing:border-box" data-ft="due"></label></div>' +
+            '<textarea class="in" style="width:100%;box-sizing:border-box" data-ft="notes" rows="2" placeholder="Notes (optional)"></textarea>' +
+            '<label class="note" style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-ft="dep"> Add it to their next shift in Deputy</label><div data-ftshift class="note"></div>' +
+            '<div style="display:flex;gap:8px"><button type="button" class="btn pri" data-ftsave>Add task</button><button type="button" class="btn" data-ftx>Cancel</button></div></div>' : '') +
+          (L.length ? '<div style="margin-top:8px">' + L.map(function (x) { var late = x.status !== 'done' && x.due && x.due < new Date().toISOString().slice(0, 10);
+            return '<div style="display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-top:1px solid var(--line-2)"><input type="checkbox" data-ftdone="' + x.id + '"' + (x.status === 'done' ? ' checked' : '') + ' style="margin-top:3px">' +
+              '<div style="flex:1;min-width:0"><div style="' + (x.status === 'done' ? 'text-decoration:line-through;color:var(--ink-3)' : '') + '">' + esc(x.title) + '</div><small class="note">' +
+              esc([x.ownerName ? x.ownerName.split(' ')[0] : 'No one yet', x.due ? (late ? 'overdue, ' : 'due ') + day(x.due) : '', x.dep.at ? 'on their Deputy shift' : x.dep.on ? 'goes on their next Deputy shift' : '', 'added by ' + (x.by || '').split(' ')[0]].filter(Boolean).join(' \u00b7 ')) +
+              '</small></div><a class="note" href="#/team?c=' + esc(x.ch) + '&k=' + x.id + '">Open</a></div>'; }).join('') + '</div>' : (D && !adding ? '<p class="note" style="margin:6px 0 0">None yet.</p>' : ''));
+        var q = function (s) { return box.querySelector(s); };
+        if (q('[data-ftadd]')) q('[data-ftadd]').onclick = function () { adding = true; draw(); q('[data-ft="title"]').focus(); };
+        if (q('[data-ftx]')) q('[data-ftx]').onclick = function () { adding = false; draw(); };
+        var shift = function () { var o = q('[data-ft="owner"]'), dp = q('[data-ft="dep"]'), sh = q('[data-ftshift]'); if (!o || !dp || !sh) return; if (!dp.checked || !o.value) { sh.textContent = ''; return; }
+          sh.textContent = 'Checking Deputy\u2026'; api('amaos-dash', { act: 'team', op: 'nextshift', member: o.value }).then(function (r) { sh.textContent = r && r.shift ? 'Next shift: ' + r.shift + '. It goes on that shift 3 hours before it starts.' : 'No shift for them in Deputy in the next 2 weeks yet. It goes on the next one when it\u2019s rostered.'; }).catch(function () { sh.textContent = ''; }); };
+        if (q('[data-ft="dep"]')) { q('[data-ft="dep"]').onchange = shift; q('[data-ft="owner"]').onchange = shift; }
+        if (q('[data-ftsave]')) q('[data-ftsave]').onclick = function () { var g = function (k) { return q('[data-ft="' + k + '"]'); }, title = g('title').value.trim(); if (!title) { g('title').focus(); return; }
+          this.disabled = true; api('amaos-dash', { act: 'team', op: 'famtaskadd', fam: key, famName: famName(), title: title, owner: g('owner').value, due: g('due').value, notes: g('notes').value.trim(), dep: g('dep').checked })
+            .then(function (r) { if (!r || r.ok === false) throw new Error((r && r.error) || 'Could not add the task.'); D = r; adding = false; draw(); }).catch(function (e) { alert(String(e.message || e)); draw(); }); };
+        box.querySelectorAll('[data-ftdone]').forEach(function (cb) { cb.onchange = function () { api('amaos-dash', { act: 'team', op: 'famtaskdone', id: +cb.getAttribute('data-ftdone'), done: cb.checked }).then(load).catch(load); }; });
+      };
+      var load = function () { api('amaos-dash', { act: 'team', op: 'famtasks', fam: key }).then(function (r) { if (r && r.ok !== false) { D = r; if (box.isConnected) draw(); } }).catch(function () {}); };
+      draw(); load();
+    }
     function famRoute() { if (FAM.want) { var k = FAM.want; FAM.want = ''; famOpen(k); return; } FAM.key = '';
       if (!famHub()) { if (!FAM.items) $('findOut').innerHTML = '<p class="note">Search by student, parent, mobile, email or EFC reference in the bar above. Read-only; each search is logged.</p>'; return; }
       famResults(); }
@@ -7456,7 +7495,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
   <script src="smsfeat.js" defer></script>
   <script src="email.js?v=20261221f" defer></script>
   <script src="texts.js?v=20261221a" defer></script>
-  <script src="team.js?v=20261222a" defer></script>
+  <script src="team.js?v=20261222b" defer></script>
   <script src="incidents.js?v=20261216c" defer></script><script src="improve.js?v=20261220c" defer></script>
   <script src="xmasroster.js?v=20261221e" defer></script>
   <script src="motion.js?v=20261212" defer></script><!-- 12 Dec 2026 (Tate): motion (Mark and Tate first: MOTION_ALL) -->

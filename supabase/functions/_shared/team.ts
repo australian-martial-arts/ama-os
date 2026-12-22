@@ -136,7 +136,7 @@ async function taskList(ch: string) {
       (select count(*)::int from ama_os.team_files f where f.task_id = t.id) as nfiles from ama_os.team_tasks t where t.channel_id = ${ch} and t.archived_at is null order by t.sort, t.id`;
   const sub = t.length ? await sql`select * from ama_os.team_subtasks where task_id in ${sql(t.map((x) => Number(x.id)))} order by sort, id` : [];
   return t.map((x) => ({ id: Number(x.id), ch: x.channel_id, section: x.section, title: x.title, notes: x.notes, owner: x.owner, status: x.status, priority: x.priority, due: x.due ? s(x.due).slice(0, 10) : "",
-    created_by: x.created_by, created_at: x.created_at, done_at: x.done_at, done_by: x.done_by, dep: { on: !!x.dep_on, shift: s(x.dep_shift), at: x.dep_at, err: s(x.dep_err) }, comments: x.comments, nfiles: x.nfiles, sort: x.sort,
+    created_by: x.created_by, created_at: x.created_at, done_at: x.done_at, done_by: x.done_by, fam: x.fam_key ? { key: s(x.fam_key), name: s(x.fam_name) } : null, dep: { on: !!x.dep_on, shift: s(x.dep_shift), at: x.dep_at, err: s(x.dep_err) }, comments: x.comments, nfiles: x.nfiles, sort: x.sort,
     subs: sub.filter((y) => Number(y.task_id) === Number(x.id)).map((y) => ({ id: Number(y.id), title: y.title, done: y.done })) }));
 }
 const dateOk = (v: unknown) => /^\d{4}-\d{2}-\d{2}$/.test(s(v)) ? s(v) : null;
@@ -323,6 +323,33 @@ export async function teamApi(who: Who, b: Row): Promise<Row> {
     return { ok: true }; }
 
   // ---------- projects and tasks
+  // 22 Dec 2026 (Tate: "on family profiles we can add a task about them"): tasks about a family live in the shared "Family tasks" project,
+  // with the family's key on them, so they show on the family card, in My tasks and in Team.
+  if (op === "famtasks" || op === "famtaskadd") {
+    const fam = s(b.fam).slice(0, 200); if (!fam) return { ok: false, error: "Which family?" };
+    if (op === "famtaskadd") {
+      const title = s(b.title).trim().slice(0, 300); if (!title) return { ok: false, error: "What's the task?" };
+      let ch = s((await sql`select id from ama_os.team_channels where kind = 'project' and name = 'Family tasks' and archived_at is null order by created_at limit 1`)[0]?.id);
+      if (!ch) { ch = s((await sql`insert into ama_os.team_channels (kind, name, topic, about, private, created_by) values ('project', 'Family tasks', 'Tasks about a family', 'Tasks added from a family''s card in AMA OS. Each one links back to the family.', false, ${who.key}) returning id`)[0].id);
+        await sql`insert into ama_os.team_members (channel_id, member, role) values (${ch}, ${who.key}, 'owner') on conflict do nothing`; }
+      const Pm = await P(), owner = s(b.owner) && Pm.get(s(b.owner)) && !Pm.get(s(b.owner))!.guest ? s(b.owner) : "";
+      for (const k of [who.key, owner].filter(Boolean)) await sql`insert into ama_os.team_members (channel_id, member, role) values (${ch}, ${k}, 'member') on conflict do nothing`;
+      const mx = (await sql`select coalesce(max(sort), 0) + 1 as m from ama_os.team_tasks where channel_id = ${ch}`)[0].m;
+      const r = (await sql`insert into ama_os.team_tasks (channel_id, section, title, notes, owner, status, priority, due, sort, created_by, fam_key, fam_name, dep_on) values (${ch}, ${s(b.famName).slice(0, 80)}, ${title}, ${s(b.notes).slice(0, 8000)},
+        ${owner}, 'todo', ${PRI.includes(s(b.priority)) ? s(b.priority) : ""}, ${dateOk(b.due)}, ${Number(mx)}, ${who.key}, ${fam}, ${s(b.famName).slice(0, 200)}, ${!!b.dep && owner.startsWith("s:")}) returning id`)[0];
+      await sql`update ama_os.team_channels set last_at = now() where id = ${ch}`;
+      if (owner && owner !== who.key) { const { notify } = await import("./push.ts");
+        await notify([Pm.get(owner)?.first ?? ""], { title: "New task for you", body: title + (s(b.famName) ? " (" + s(b.famName) + ")" : "") + (dateOk(b.due) ? ", due " + dateOk(b.due) : ""), url: "/#/team?c=" + ch + "&k=" + r.id, tag: "team-task-" + r.id }).catch(() => null); }
+    }
+    const rows = await sql`select t.id, t.channel_id, t.title, t.notes, t.owner, t.status, t.due, t.created_by, t.created_at, t.done_at, t.done_by, t.dep_on, t.dep_at, t.dep_shift from ama_os.team_tasks t
+      where t.fam_key = ${fam} and t.archived_at is null order by (t.status = 'done'), t.due nulls last, t.id desc limit 50`;
+    const Pm = await P(), nm = (k: string) => Pm.get(k)?.name ?? "";
+    const staff = [...Pm.values()].filter((p) => !p.guest && p.active).map((p) => ({ key: p.key, name: p.name })).sort((a, c) => a.name.localeCompare(c.name));
+    return { ok: true, me: who.key, staff, tasks: rows.map((x) => ({ id: Number(x.id), ch: x.channel_id, title: x.title, notes: x.notes, owner: x.owner, ownerName: nm(s(x.owner)), status: x.status, due: x.due ? s(x.due).slice(0, 10) : "",
+      by: nm(s(x.created_by)), at: x.created_at, doneAt: x.done_at, dep: { on: !!x.dep_on, at: x.dep_at, shift: s(x.dep_shift) } })) };
+  }
+  if (op === "famtaskdone") { const id = Number(b.id), t = (await sql`select id, fam_key from ama_os.team_tasks where id = ${id}`)[0]; if (!t || !t.fam_key) return { ok: false, error: "That task has gone." };
+    await sql`update ama_os.team_tasks set status = ${b.done ? "done" : "todo"}, done_at = ${b.done ? new Date() : null}, done_by = ${b.done ? who.name : ""} where id = ${id}`; return { ok: true }; }
   if (op === "nextshift") { // 22 Dec 2026 (Tate): a person's next shift from Deputy, shown on a task
     const Pm = await P(), p = Pm.get(s(b.member)); if (!p || p.guest) return { ok: true, shift: null };
     try { const D = await import("./deptask.ts"); const sh = await D.nextShift(p.name); return { ok: true, shift: sh ? sh.text : null, name: p.first }; } catch (e) { return { ok: false, error: "Deputy: " + String(e).slice(0, 120) }; }
