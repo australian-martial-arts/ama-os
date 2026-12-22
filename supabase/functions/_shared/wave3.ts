@@ -286,7 +286,7 @@ export async function evtRead(me: Me, b: Row) {
 }
 
 // ---------- the registry: which kinds, how to run them natively, and the bodies to check them with
-type Entry = { run: (me: Me, b: Row) => Promise<Row>; read: (b: Row) => boolean; checks: Row[]; skip?: (me: Me) => boolean; strip?: string[]; fresh?: string[]; writes?: string[]; own?: boolean; learn?: (hub: Row) => Promise<void> };
+type Entry = { run: (me: Me, b: Row) => Promise<Row>; read: (b: Row) => boolean; checks: Row[]; skip?: (me: Me) => boolean; strip?: string[]; fresh?: string[]; writes?: string[]; own?: boolean; learn?: (hub: Row) => Promise<void>; norm?: (x: Row) => Row }; // norm: drop parts AMA OS is now the master of before comparing
 /** learn: keeps a hub setting AMA OS can't read itself (e.g. Mark's month themes) from the hub's own answer at each check. */
 /** own: the hub can't answer this kind through AMA OS at all (it is handled before the hub's AMA OS route), so there is nothing to compare: AMA OS's own version is served. */
 /** fresh: tabs the hub must be sending every few minutes (not just overnight), or AMA OS's copy could miss a change made in the hub. */
@@ -306,7 +306,7 @@ export const W3: Record<string, Entry> = {
   epblist: { run: (me) => epbList(me), read: () => true, checks: [{ kind: "epblist" }], fresh: ["Staff documents"], writes: ["epbsave", "epbnewstaff"] },
   pno: { run: (me, b) => evtRead(me, b), read: (b) => !b.act || b.act === "list" || b.act === "event", checks: [{ kind: "pno", act: "list" }], fresh: ["PNO events", "PNO bookings"] },
   cgd: { run: (me, b) => evtRead(me, b), read: (b) => !b.act || b.act === "list" || b.act === "event", checks: [{ kind: "cgd", act: "list" }], fresh: ["Community Growth Days", "CGD people"] },
-  upcoming: { run: (me, b) => import("./upcoming.ts").then((m) => m.upcoming(me, b)), read: () => true, checks: [{ kind: "upcoming", fresh: true }], strip: ["now", "u"] /* u: the grading floor link (Toolkit full link vs the hub's short one, same page) */, fresh: ["LD grading", "Prep bookings"] }, // 15 Dec 2026: Today & coming up
+  upcoming: { run: (me, b) => import("./upcoming.ts").then((m) => m.upcoming(me, b)), read: () => true, norm: (x) => ({ ...x, events: ((x.events as Row[]) ?? []).filter((e) => e.k !== "parties") }) /* 22 Dec 2026: AMA OS is the master of birthday parties since 19 Dec (Tate); the hub misses parties booked in AMA OS */, checks: [{ kind: "upcoming", fresh: true }], strip: ["now", "u"] /* u: the grading floor link (Toolkit full link vs the hub's short one, same page) */, fresh: ["LD grading", "Prep bookings"] }, // 15 Dec 2026: Today & coming up
   gnums: { learn: async (h) => { if (Array.isArray(h.targets)) await sql`insert into ama_os.cache (key, data, at) values ('gnums_torder', ${sql.json((h.targets as Row[]).map((x) => s(x.school)) as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`; }, run: (me) => gnums(me.first.toLowerCase()), read: () => true, checks: [{ kind: "gnums", fresh: true }], strip: ["at"], fresh: ["GNUMS read"] }, // 15 Dec 2026: grading numbers (needs the hub to send "GNUMS read")
   ihub: { run: (me, b) => import("./ihub.ts").then((m) => m.ihub(me, b)), read: () => true, checks: [{ kind: "ihub", fresh: true }], strip: ["now", "u", "up"] /* up: Today & coming up, checked on its own */, fresh: ["LD grading", "Prep bookings", "Training requests"] }, // 15 Dec 2026: Instructor hub
   xmashub: { run: (me) => xmasHub(me), read: () => true, checks: [{ kind: "xmashub" }], skip: (me) => !MGMT_VIEW.includes(me.first.toLowerCase()) },
@@ -355,6 +355,7 @@ export async function w3Check(hubAs: (b: Row) => Promise<Row>, me: Me, only?: st
         let [os, hub] = await Promise.all([e.run(me, dev ? { ...b, _dev: true } : b), hubAs(b)]);
         if (!hub || (hub as Row).ok === false) { same = false; diffs.push("hub answered " + s((hub as Row)?.error).slice(0, 80)); continue; }
         if (e.learn) { await e.learn(hub as Row); os = await e.run(me, dev ? { ...b, _dev: true } : b); }
+        if (e.norm) { os = e.norm(os as Row); hub = e.norm(hub as Row); }
         const d = compare(os, hub, e.strip); if (d.length) { same = false; diffs.push(...d.map((x) => JSON.stringify(b).slice(0, 60) + " " + x)); }
       } catch (err) { same = false; diffs.push("native failed: " + String((err as Error).message ?? err).slice(0, 160)); }
     }
