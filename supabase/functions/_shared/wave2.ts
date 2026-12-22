@@ -18,6 +18,42 @@ const isTest = (v: unknown) => /^\s*zz\b|\btest\b/i.test(s(v)); // hubIsTest_
 // ---------------- Trial follow-up (hub tcFollowUps_ / tcDone_) ----------------
 const TC = { lookback: 3, retryDays: 2, outcomes: ["Enrolled", "Already a member", "Recommendation sent", "Booked another trial", "Call again", "No answer - left message", "Not interested", "Contact list - not right now"] };
 
+/** 22 Dec 2026 (Mark, trial audit): the step an absent (or cancelled) family is on. Day 0 the absent text (hub), day 1 a call, day 3 a text,
+ *  day 7 a call, day 14 a last text, then nothing until a monthly text. A recorded "Call again" date overrides this (it is in the row). */
+export function absentStep(days: number, last: string) {
+  if (/not interested|contact list/i.test(last)) return "";
+  return days < 1 ? "Text sent today" : days < 3 ? "Day 1: call to rebook" : days < 7 ? "Day 3: text" : days < 14 ? "Day 7: call to rebook" : days < 30 ? "Day 14: last text" : "Monthly text";
+}
+type Unreported = { id: string; cid: string; loc: string; date: string; days: number; child: string; parent: string; mobile: string; cls: string; cancelled: boolean; maybe: string };
+/** GHL facts for the follow-up list: the latest trial date per contact, and the last 60 days' trials with no report (and cancelled ones),
+ *  leaving out promotion families, walk-ins, families who enrolled, are in the sales pipeline or booked another trial since. */
+async function ghlTrialFacts(fu: Row[], enrolled: Set<string>, stageBy: Record<string, string>, enrNames: Set<string>, enrMobs: Set<string>) {
+  const G = await import("./ghl.ts"), t = today(), sod = G.sydMidnight(t), from = sod - 60 * 864e5, to = sod + 15 * 864e5;
+  const evs = await G.cached("ghl_trial_all60", 300, async () => { // every status, cancelled included (trialEvents leaves cancelled out)
+    const groups = ((await G.ghl("/calendars/groups", { locationId: G.GHL_LOCATION })).groups ?? []) as { id: string; name: string }[];
+    const cals = ((await G.ghl("/calendars/", { locationId: G.GHL_LOCATION })).calendars ?? []) as { id: string; name: string }[], cn: Record<string, string> = Object.fromEntries(cals.map((c) => [c.id, c.name]));
+    const out: Row[] = [];
+    for (const [loc, names] of Object.entries(G.TRIAL_GROUPS)) for (const n of names) { const g = groups.find((x) => x.name === n); if (!g) continue;
+      for (const e of (((await G.ghl("/calendars/events", { locationId: G.GHL_LOCATION, groupId: g.id, startTime: from, endTime: to })).events ?? []) as Row[]))
+        out.push({ id: e.id, cid: e.contactId ?? "", t: new Date(s(e.startTime)).getTime(), st: s(e.appointmentStatus).toLowerCase(), title: s(e.title), loc, cls: (s(cn[s(e.calendarId)]).split("|").map((x) => x.trim()).slice(2).join(" ")) || "Trial" }); }
+    return out; });
+  const promo = new Set(await G.promoCids().catch(() => [] as string[]));
+  const ymd = (ms: number) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date(ms));
+  const later: Record<string, string> = {}; for (const e of evs) { if (/cancel|noshow|no-show/.test(s(e.st)) || !s(e.cid)) continue; const d = ymd(Number(e.t)); if (d > (later[s(e.cid)] ?? "")) later[s(e.cid)] = d; }
+  const have = new Set(fu.map((r) => s(r["Event ID"]))), seen = new Set<string>(), un: Unreported[] = [];
+  for (const e of evs.sort((a, b) => Number(a.t) - Number(b.t))) {
+    const cid = s(e.cid), d = ymd(Number(e.t)); if (!cid || d >= t || have.has(s(e.id)) || promo.has(cid) || isTest(e.title)) continue;
+    const k = cid + "|" + d; if (seen.has(k)) continue; seen.add(k); // one card per family per day (GHL has duplicate bookings)
+    if (enrolled.has(cid) || (stageBy[cid] && !/dnd|stop|contact list|nrn/i.test(stageBy[cid])) || (later[cid] ?? "") > d) continue;
+    const cancelled = /cancel/.test(s(e.st)); if (/noshow|no-show/.test(s(e.st))) { /* treated like a missing report */ }
+    const c = await G.cached("ghl_fucontact_" + cid, 86400, async () => { try { const x = await G.ghl("/contacts/" + cid); const cc = (x.contact ?? x) as Row; return { name: s(cc.contactName || [cc.firstName, cc.lastName].filter(Boolean).join(" ")), phone: s(cc.phone) }; } catch { return { name: "", phone: "" }; } });
+    const m = /^(.+?) - .+ trial$/i.exec(s(e.title)), kids = m ? m[1] : "";
+    const maybe = kids && kids.toLowerCase().split(/\s*&\s*/).some((n) => enrNames.has(n.trim())) ? "This name is already on the Enrolments sheet" : enrMobs.has(last9(c.phone)) ? "This family already has an enrolment (same mobile)" : "";
+    un.push({ id: s(e.id), cid, loc: s(e.loc), date: d, days: diff(t, d), child: kids, parent: c.name, mobile: c.phone, cls: s(e.cls), cancelled, maybe });
+  }
+  return { later, unreported: un };
+}
+
 export async function followupList(me: { name: string }, opt: { dry?: boolean } = {}) {
   const t = today(), { chaseOpps, trialNumbers } = await import("./ghl.ts");
   const [fu, enr, opps] = await Promise.all([rows("trial_followups", "Trial follow-up"), sql`select data from ama_os.mirror where source = 'Enrolments'`, chaseOpps().catch(() => [])]);
@@ -27,6 +63,7 @@ export async function followupList(me: { name: string }, opt: { dry?: boolean } 
     const n = s(d["Student name"]).toLowerCase().replace(/\s+/g, " "); if (n) enrNames.add(n); const m = last9(d["Mobile"]); if (m.length === 9) enrMobs.add(m); }
   const stageBy: Record<string, string> = {}; for (const o of opps) stageBy[o.cid] = o.stage;
   const num = await trialNumbers(fu).catch(() => null);
+  const G = await ghlTrialFacts(fu, enrolled, stageBy, enrNames, enrMobs).catch((e) => { console.log("trial facts: " + e); return { later: {} as Record<string, string>, unreported: [] as Unreported[] }; });
   // sheet order (the hub keeps rows in the order they were reported; equal waits keep that order)
   await sheetOrder(fu, "Trial follow-up", "Event ID");
   const items: Row[] = [], reported = new Set<string>(), close: { id: string; f: Row }[] = [];
@@ -44,24 +81,28 @@ export async function followupList(me: { name: string }, opt: { dry?: boolean } 
     const kids = s(r["Child"]).toLowerCase().split(/\s*(?:&|,| and )\s*/).map((x) => x.replace(/\s+/g, " ").trim()).filter(Boolean);
     const maybe = kids.some((k) => enrNames.has(k)) ? "This name is already on the Enrolments sheet" : enrMobs.has(last9(r["Mobile"])) ? "This family already has an enrolment (same mobile)" : "";
     const td = day(r["Trial date"]), att = s(r["Attended"]);
-    items.push({ id, kind: att === "Absent" ? "rebook" : att === "Rebooked" ? "rebooked" : "attended", loc: r["Location"], child: r["Child"], parent: r["Parent"], mobile: s(r["Mobile"]),
-      cls: r["Class"], trialDate: td ? fmtDay(td) : s(r["Trial date"]), days: td ? diff(t, td) : null, rec: r["Recommendation sent"], notes: r["Notes"], by: r["Reported by"],
-      last: f ? f + (s(r["Follow-up note"]) ? " - " + s(r["Follow-up note"]) : "") : "", num: td && num ? num(cid, td) : "", maybe });
+    // 22 Dec 2026 (Mark, trial audit): a family who has booked another trial since is closed as "Booked another trial"; their new trial gets its own card
+    if (td && cid && (G.later[cid] ?? "") > td && /absent|rebooked|cancelled|not reported/i.test(att)) { close.push({ id, f: { "Follow-up": "Booked another trial", "Next follow-up": "", "Followed up by": "auto (new trial booked)", "Followed up at": stamp() } }); continue; }
+    const dd = td ? diff(t, td) : 0, kind = att === "Absent" ? "rebook" : att === "Rebooked" ? "rebooked" : /cancelled/i.test(att) ? "cancelled" : /not reported/i.test(att) ? "noreport" : "attended";
+    items.push({ id, kind, loc: r["Location"], child: r["Child"], parent: r["Parent"], mobile: s(r["Mobile"]),
+      cls: r["Class"], trialDate: td ? fmtDay(td) : s(r["Trial date"]), days: td ? dd : null, rec: r["Recommendation sent"], notes: r["Notes"], by: r["Reported by"],
+      last: f ? f + (s(r["Follow-up note"]) ? " - " + s(r["Follow-up note"]) : "") : "", num: td && num ? num(cid, td) : "", maybe,
+      noRec: kind === "attended" && !/^(yes|later)$/i.test(s(r["Recommendation sent"])), step: kind === "rebook" || kind === "cancelled" ? absentStep(dd, f) : "" });
   }
   items.sort((a, b) => Number(b.days || 0) - Number(a.days || 0));
   // The hub closes these as it builds the list; AMA OS does the same, once per row (one owner: the hub list is no longer used once this is on).
   if (!opt.dry) for (const c of close) await writeRecord("Trial follow-up", "trial_followups", c.id, c.f, me.name, "set", "Event ID").catch(() => {});
-  // Trials in the last few days (not today) with no report, not enrolled and no recommendation (from AMA OS's trial list).
-  const missing: Row[] = [];
-  const tl = await sql`select data from ama_os.cache where key = 'trials_live'`, by: Record<string, number> = {};
-  const from = addDays(t, -TC.lookback);
-  for (const x of ((tl[0]?.data as { trials?: Row[] })?.trials ?? [])) {
-    if (x.walkin || x.promo || reported.has(s(x.id)) || s(x.status) !== "No update") continue; // hub leaves promotion families out
-    const d = new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date(Number(x.t)));
-    if (d < from || d >= t) continue; const k = s(x.loc) + "|" + d; by[k] = (by[k] || 0) + 1;
-  }
+  // 22 Dec 2026 (Mark, trial audit: 50 trials in 60 days had no report and were on no list after 3 days): every past trial in the last
+  // 60 days with no report gets its own card ("noreport"), until it is reported, the family enrols or books another trial. Trials the
+  // family cancelled get a card too ("cancelled"). Promotion families and walk-ins stay out (the hub leaves them out on purpose).
+  const missing: Row[] = [], by: Record<string, number> = {};
+  for (const x of G.unreported) { if (reported.has(x.id)) continue;
+    if (x.days <= 3) { const k = x.loc + "|" + x.date; by[k] = (by[k] || 0) + 1; }
+    items.push({ id: x.id, cid: x.cid, ev: true, kind: x.cancelled ? "cancelled" : "noreport", loc: x.loc, child: x.child, parent: x.parent, mobile: x.mobile, cls: x.cls, trialDate: fmtDay(x.date), date: x.date, days: x.days,
+      rec: "", notes: "", by: "", last: "", num: "", maybe: x.maybe, step: x.cancelled ? absentStep(x.days, "") : "" }); }
   const LOCS = ["Marrickville", "Sydenham", "Concord", "Auburn", "Sylvania"];
   Object.keys(by).sort((a, b) => (LOCS.indexOf(a.split("|")[0]) - LOCS.indexOf(b.split("|")[0])) || a.localeCompare(b)).forEach((k) => { const [loc, date] = k.split("|"); missing.push({ loc, date, dayText: fmtDay(date), count: by[k] }); });
+  items.sort((a, b) => Number(b.days || 0) - Number(a.days || 0));
   return { ok: true, items, missing, native: true };
 }
 
@@ -71,7 +112,15 @@ export async function followupDone(b: Row, me: { name: string }) {
   if (!TC.outcomes.includes(outcome)) return { ok: false, error: "Choose an outcome" };
   if (/contact list/i.test(outcome)) return null;
   const id = s(b.id), v = (await rows("trial_followups", "Trial follow-up")).find((r) => s(r["Event ID"]) === id);
-  if (!v) return { ok: false, error: "Not found" };
+  if (!v) { // 22 Dec 2026: a card for a trial with no report (or a cancelled trial): the outcome starts its row on the Trial follow-up tab
+    const L = await followupList(me, { dry: true }), x = ((L.items ?? []) as Row[]).find((i) => s(i.id) === id && i.ev);
+    if (!x) return { ok: false, error: "Not found" };
+    const t0 = today(); let rt = /call again|no answer/i.test(outcome) ? addDays(t0, TC.retryDays) : ""; if (rt && /call again/i.test(outcome) && /^\d{1,3}$/.test(s(b.retry))) rt = addDays(t0, +s(b.retry)); else if (rt && /^\d{4}-\d{2}-\d{2}$/.test(s(b.retry))) rt = s(b.retry);
+    await writeRecord("Trial follow-up", "trial_followups", id, { "Event ID": id, "Trial date": s(x.date), "Trial time": "", "Location": s(x.loc), "Child": s(x.child), "Class": s(x.cls), "Parent": s(x.parent), "Mobile": s(x.mobile), "Contact ID": s(x.cid),
+      "Attended": x.kind === "cancelled" ? "Cancelled" : "Not reported", "Recommendation sent": "", "Notes": "", "Reported by": "", "Reported at": "",
+      "Follow-up": outcome, "Next follow-up": rt ? { $day: rt } : "", "Followed up by": me.name, "Followed up at": stamp(), "Follow-up note": s(b.note).slice(0, 500) }, me.name, "add", "Event ID");
+    return { ok: true, native: true };
+  }
   const t = today(); let retry = /call again|no answer/i.test(outcome) ? addDays(t, TC.retryDays) : "";
   if (retry && /call again/i.test(outcome) && b.retry) {
     const r = s(b.retry);

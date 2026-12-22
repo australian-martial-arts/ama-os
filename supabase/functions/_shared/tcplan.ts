@@ -19,6 +19,7 @@ const TO: Record<string, Record<string, string[]>> = { // hub TRIALCHECK_TO
   Sun: { Marrickville: ["Bianca"], Sylvania: ["Phu"] },
 };
 const SEND_AT: Record<string, string | Record<string, string>> = { Marrickville: "19:30", Concord: "18:40", Auburn: { Mon: "20:00", Fri: "20:00" } }; // hub TRIALCHECK.sendAt
+const FALLBACK = ["mady", "sarah"]; // 22 Dec 2026: who gets a school's reminder when nobody is rostered or listed there
 const AFTER_MIN = 30, LATEST_HOUR = 21, LOCS = ["Marrickville", "Concord", "Sydenham", "Auburn", "Sylvania"];
 const BJJ_CALS = ["nmSCcgCDxpEYQSfjW4sz", "RTM9Q14QQ8sYq0ZpBHqZ", "2njMoeXsanUECo6EDLRl", "7NKMcTG0Z1h9rad8qXFH", "LvqZyE6tdfYTFwvjDFsZ", "gkGSbfUcjH5ORxPvt6d8"], BJJ_COACHES = ["martyn", "oscar"];
 const ymd = (ms: number) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date(ms));
@@ -51,6 +52,7 @@ export async function tcPlan(now = Date.now()) {
     const coverN = ((covers[date + "|" + loc] ?? []) as string[]).map((n) => String(n).toLowerCase());
     const rosterTo = adm.length ? staff.filter((p) => adm.includes(p.first) || coverN.includes(p.first)).map((p) => p.name) : to;
     if (useRoster) to = rosterTo;
+    if (!to.length) to = staff.filter((p) => FALLBACK.includes(p.first)).map((p) => p.name); // 22 Dec 2026 (Mark, trial audit): a school with nobody listed that day still gets its reminder (it was skipped)
     plan.push({ loc, n: ev.length, dueAt, to, rosterTo, text: "AMA " + loc + ": thanks for running today's trials. Please fill in the after-trial check for the " + ev.length + (ev.length === 1 ? " trial" : " trials") + " (attended or absent, plus any notes). Takes 2 minutes: https://ama-os.train-ama.com" });
     const bj = ev.filter((t) => BJJ_CALS.includes(s(t.cal)));
     if (bj.length) plan.push({ loc, key: loc + "-bjj", n: bj.length, dueAt: Math.max(...bj.map(endOf)) + AFTER_MIN * 60000, to: staff.filter((p) => BJJ_COACHES.includes(p.first)).map((p) => p.name), alert: true,
@@ -81,4 +83,26 @@ export async function tcTick(now = Date.now()) {
   }
   if (done.length) await sql`insert into ama_os.cache (key, data, at) values ('tcplan_shadow', ${sql.json(log as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`;
   return done;
+}
+
+/** 22 Dec 2026 (Mark, trial audit): the next morning at 9:30, a school whose trials yesterday still have no report gets one more
+ *  reminder, to the same people plus Mady and Sarah. OFF until Mark OKs the words (setting tc_morning = on); until then each one is noted
+ *  in cache 'tcmorning_shadow' as "would send". */
+export const morningText = (loc: string, n: number, dayName: string) => "AMA " + loc + ": " + n + (n === 1 ? " trial" : " trials") + " from " + dayName + " still need the after-trial check (attended or absent). Families can't be followed up until it's done. Please fill it in this morning: https://ama-os.train-ama.com";
+export async function tcMorning(now = Date.now()) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date(now)).map((x) => [x.type, x.value]));
+  const m = Number(p.hour) * 60 + Number(p.minute); if (m < 570 || m > 720) return [];
+  const date = ymd(now), key = "tcmorning_" + date; if ((await sql`select 1 from ama_os.cache where key = ${key}`).length) return [];
+  const y = ymd(now - 864e5), yName = new Intl.DateTimeFormat("en-AU", { timeZone: TZ, weekday: "long" }).format(new Date(now - 864e5));
+  const plan = (await tcPlan(sydMidnight(y) + 20 * 3600e3)).plan.filter((x) => Number(x.n) > 0 && !x.key);
+  const on = ((await sql`select value from ama_os.settings where key = 'tc_morning'`)[0]?.value ?? "") === "on";
+  const staff = (await tab("Hub staff", "Mobile")).filter((r) => !/false|no/i.test(s(r["Active"]))).map((r) => s(r["Name"]).trim());
+  const out: Record<string, unknown>[] = [];
+  for (const x of plan) { const to = [...new Set([...(x.to as string[]), ...staff.filter((n) => FALLBACK.includes(n.toLowerCase().split(/\s+/)[0]))])], text = morningText(s(x.loc), Number(x.n), yName);
+    out.push({ loc: x.loc, n: x.n, to, text, sent: on });
+    if (on) { const { notify } = await import("./push.ts"), { sendSms, staffMobile } = await import("./send.ts"), low = to.map((n) => n.toLowerCase());
+      const r = await notify(low, { title: "After-trial check", body: text, url: "/", tag: "staff-trialcheck" }).catch(() => ({ sent: [] as string[] }));
+      const got = new Set(((r as { sent?: string[] }).sent ?? []).map((q) => q.toLowerCase())); for (const q of low) if (!got.has(q)) { const mo = await staffMobile(q); if (mo) await sendSms(mo, text).catch(() => ""); } } }
+  await sql`insert into ama_os.cache (key, data, at) values (${key}, ${sql.json(out as never)}, now()) on conflict (key) do nothing`;
+  return out.map((o) => s(o.loc) + (on ? " sent" : " would send"));
 }
