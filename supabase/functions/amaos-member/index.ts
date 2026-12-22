@@ -9,6 +9,7 @@
 //   sessions, grading videos, practice videos to watch and reply to. Opening the Member Hub to families needs an admin.
 // Sends no texts or emails. Uses the ama_os_app login, and the service key only for its own private video bucket.
 import { can, cors, requireStaff, sha256, sql } from "../_shared/amaos.ts";
+import { clientIp, hitLimit, overLimit } from "../_shared/seclimit.ts";
 import { efcGet, efcLoc } from "../_shared/efc.ts";
 import { latestBelt } from "../_shared/newbelts.ts";
 import { groupsOf, members, type Row, s, ymdNow } from "../_shared/checkday.ts";
@@ -261,11 +262,12 @@ Deno.serve(async (req) => {
     // ---------- signing in (families) ----------
     if (act === "redeem") {
       const set = await settings(), code = s(b.code).replace(/\D/g, "");
-      const fk0 = "mh_codefail", f = await sql`select data from ama_os.cache where key = ${fk0} and at > now() - interval '15 minutes'`;
-      if (f.length && Number((f[0].data as Row).n ?? 0) >= 40) return json({ ok: false, error: "Too many tries. Wait 15 minutes, then try again." });
+      // 22 Dec 2026 (security review): a limit per address counted before the check, and the shared wrong-code counter now resets properly
+      const fk0 = "mh_codefail";
+      if (!(await hitLimit(sql, "mh_code_ip_" + clientIp(req), 10, 900)) || (await overLimit(sql, fk0, 40, 900))) return json({ ok: false, error: "Too many tries. Wait 15 minutes, then try again." });
       if (!set.open && !set.testers.length) return json({ ok: false, error: "The AMA Member Hub opens soon. We'll let you know when it's ready." });
       const r = code.length === 8 ? await sql`update ama_os.mh_codes set used_at = now() where code_hash = ${await sha256("mh:" + code)} and used_at is null and expires_at > now() returning fam_key, family` : [];
-      if (!r.length) { await sql`insert into ama_os.cache (key, data, at) values (${fk0}, ${sql.json({ n: 1 } as never)}, now()) on conflict (key) do update set data = jsonb_build_object('n', coalesce((ama_os.cache.data->>'n')::int, 0) + 1)`; return json({ ok: false, error: "That code didn't work. Ask the front desk for a new one." }); }
+      if (!r.length) { await hitLimit(sql, fk0, 40, 900); return json({ ok: false, error: "That code didn't work. Ask the front desk for a new one." }); }
       if (!set.open && !set.testers.includes(s(r[0].fam_key))) return json({ ok: false, error: "The AMA Member Hub opens soon. We'll let you know when it's ready." });
       const token = newToken();
       await sql`insert into ama_os.mh_sessions (token_hash, fam_key, family, via, device) values (${await sha256(token)}, ${r[0].fam_key}, ${r[0].family}, 'code', ${txt(b.device, 80)})`;
@@ -306,10 +308,11 @@ Deno.serve(async (req) => {
     if (act === "textsignin") {
       const set = await settings(), fk = famKey(b.mobile), code = s(b.code).replace(/\D/g, "");
       if (!set.open && !set.testers.includes(fk)) return json({ ok: false, error: "The AMA Member Hub opens soon." });
-      const fkey = "mh_textfail_" + fk, f = fk ? await sql`select data from ama_os.cache where key = ${fkey} and at > now() - interval '15 minutes'` : [];
-      if (f.length && Number((f[0].data as Row).n ?? 0) >= 6) return json({ ok: false, error: "Too many tries. Ask for a new code in 15 minutes." });
+      // 22 Dec 2026 (security review): each try counted before the check, per mobile and per address
+      const fkey = "mh_textfail_" + fk;
+      if (!fk || !(await hitLimit(sql, fkey, 6, 900)) || !(await hitLimit(sql, "mh_text_ip_" + clientIp(req), 20, 900))) return json({ ok: false, error: "Too many tries. Ask for a new code in 15 minutes." });
       const r = fk && code.length === 6 ? await sql`update ama_os.mh_codes set used_at = now() where code_hash = ${await sha256("mht:" + fk + ":" + code)} and used_at is null and expires_at > now() returning fam_key, family` : [];
-      if (!r.length) { if (fk) await sql`insert into ama_os.cache (key, data, at) values (${fkey}, ${sql.json({ n: 1 } as never)}, now()) on conflict (key) do update set data = jsonb_build_object('n', coalesce((ama_os.cache.data->>'n')::int, 0) + 1)`;
+      if (!r.length) {
         return json({ ok: false, error: "That code didn't work. Check the text, or ask for a new code." }); }
       const token = newToken();
       await sql`insert into ama_os.mh_sessions (token_hash, fam_key, family, via, device) values (${await sha256(token)}, ${r[0].fam_key}, ${r[0].family}, 'text', ${txt(b.device, 80)})`;

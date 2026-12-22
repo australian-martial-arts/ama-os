@@ -299,7 +299,7 @@
     if (m.kind === 'event') return '<div class="tm-m ev" data-id="' + m.id + '"><div class="g">' + '</div><div class="b"><div class="tm-ev">' + fmt(m.body) + ' <small>' + clock(m.at) + '</small></div></div></div>';
     var cont = prev && prev.kind !== 'event' && prev.by === m.by && day(prev.at) === day(m.at) && (new Date(m.at) - new Date(prev.at)) < 5 * 60000 && !m.pinned && !prev.pinned;
     var guest = (S.P[m.by] || {}).guest ? '<span class="tm-guestb">guest</span>' : '';
-    var files = (m.files || []).map(function (f) { return /^image\//.test(f.mime) ? '<img class="tm-img" data-img="' + f.id + '" alt="' + esc(f.name) + '">' : '<button class="tm-fc" data-file="' + f.id + '">' + I.file + '<span>' + esc(f.name) + '<small>' + size(f.size) + '</small></span></button>'; }).join('');
+    var files = (m.files || []).map(function (f) { return /^image\/(png|jpeg|gif|webp)$/.test(f.mime) ? '<img class="tm-img" data-img="' + f.id + '" alt="' + esc(f.name) + '">' : '<button class="tm-fc" data-file="' + f.id + '">' + I.file + '<span>' + esc(f.name) + '<small>' + size(f.size) + '</small></span></button>'; }).join('');
     var rx = (m.rx || []).map(function (r) { var mine = S.me && r.who.indexOf(S.me.key) > -1; return '<button class="' + (mine ? 'me' : '') + '" data-rx="' + esc(r.e) + '" title="' + esc(r.who.map(first).join(', ')) + '">' + r.e + ' ' + r.who.length + '</button>'; }).join('');
     var rep = ctx !== 'thread' && m.replies ? '<button class="tm-rep" data-th>' + (m.replyWho || []).slice(0, 4).map(function (k) { return av(k, 20); }).join('') + m.replies + (m.replies === 1 ? ' reply' : ' replies') + ' <small>Last reply ' + ago(m.replyAt) + '</small></button>' : '';
     var acts = m.deleted ? '' : '<div class="tm-act">' + QUICK.slice(0, 3).map(function (e) { return '<button data-q="' + e + '" title="React">' + e + '</button>'; }).join('') + '<button data-emo title="Add reaction">' + I.smile + '</button>' +
@@ -492,10 +492,10 @@
   // files and photos
   function getFile(id, save) {
     if (S.files[id]) return Promise.resolve(S.files[id]).then(function (f) { if (save) dl(f); return f; });
-    var pr = call({ op: 'file', id: id }).then(function (r) { var f = { name: r.name, mime: r.mime, url: 'data:' + r.mime + ';base64,' + r.data }; S.files[id] = f; if (save) dl(f); return f; });
+    var pr = call({ op: 'file', id: id }).then(function (r) { var mt = /^(image\/(png|jpeg|gif|webp)|application\/pdf)$/.test(r.mime) ? r.mime : 'application/octet-stream'; var f = { name: r.name, mime: mt, url: 'data:' + mt + ';base64,' + String(r.data || '').replace(/[^A-Za-z0-9+\/=]/g, '') }; S.files[id] = f; if (save) dl(f); return f; });
     S.files[id] = pr; return pr.catch(function (e) { delete S.files[id]; fail(e); });
   }
-  function dl(f) { if (/^image\//.test(f.mime)) { var lb = document.createElement('div'); lb.className = 'tm-lb'; lb.innerHTML = '<img src="' + f.url + '" alt="">'; lb.onclick = function () { lb.remove(); }; document.body.appendChild(lb); return; }
+  function dl(f) { if (/^image\/(png|jpeg|gif|webp)$/.test(f.mime)) { var lb = document.createElement('div'); lb.className = 'tm-lb'; var im0 = document.createElement('img'); im0.alt = ''; im0.src = f.url; lb.appendChild(im0); /* 22 Dec 2026: never built as HTML */ lb.onclick = function () { lb.remove(); }; document.body.appendChild(lb); return; }
     var a = document.createElement('a'); a.href = f.url; a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); }
   function loadImgs(box) { box.querySelectorAll('img[data-img]').forEach(function (im) { var id = im.getAttribute('data-img'); im.onclick = function () { getFile(id, true); };
     getFile(id).then(function (f) { if (f && f.url) im.src = f.url; }); }); }

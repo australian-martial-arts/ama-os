@@ -281,14 +281,20 @@ async function kidClasses(mobile: string, name: string, day: unknown): Promise<R
   return { ok: true, member: true, student: k.first, school: k.school, group: grp, classes: use.slice(0, 12).map((x) => ({ day: dlabel(x.day), time: hm12(x.start), class: x.name })),
     say: why + "The next " + grp + " classes for " + k.first + " at " + k.school + " are " + say + ". Read out the first one or two, and more only if they ask." };
 }
+/** 22 Dec 2026 (security review H6): the number the caller SAYS can be anyone's. Family details (children's names, their classes) and changes
+ *  to a trial need the number the call really came from: the GHL action passes it as caller_phone (from {{contact.phone}}), and it must
+ *  match. Without it Kate still finds a trial and books new ones, and offers a callback for the rest. */
+const callerOk = (b: Row, mobile: string) => { const c = s(b.caller_phone || b.from_number || b.contact_phone).replace(/\D/g, "").slice(-9);
+  return c.length === 9 && c === mobile.replace(/\D/g, "").slice(-9); };
+const NEED_ID = { ok: false, need_callback: true, say: "For privacy I can only do that when you're calling from the mobile on the booking. I'll ask the team to call you back on that number." };
 async function mytrial(b: Row) {
-  const mobile = s(b.mobile || b.phone), what = s(b.change || b.op).toLowerCase(), name = s(b.name);
+  const mobile = s(b.mobile || b.phone), what = s(b.change || b.op).toLowerCase(), name = s(b.name), sure = callerOk(b, mobile);
   if (!goodPhone(mobile)) return { ok: false, say: "What's the mobile number the trial is booked under?" };
   // 21 Dec 2026 (Tate): with just the number (start of a call), also whether it belongs to a current member family (EFC, the "EFC live" list)
-  const [all, kids] = await Promise.all([comingTrials(mobile), !name && !what ? memberKids(mobile) : Promise.resolve([] as string[])]);
+  const [all, kids] = await Promise.all([comingTrials(mobile), !name && !what && sure ? memberKids(mobile) : Promise.resolve([] as string[])]);
   const fam = kids.length ? "This number belongs to a current member family (" + sayList(kids).replace(/ or ([^,]*)$/, " and $1") + "). Treat them as a member: don't ask trial questions unless they want a trial for someone new. Ask how you can help with their classes or membership. If they ask when a child can come to class next, use \"My trial\" again with the child\u2019s first name. Don't read out a student's name, class or school until they have said it themselves. " : "";
   // 21 Dec 2026 (Tate): a member parent asking when their child can do a class: the child's name, no trial under it.
-  if (name && !/move|change|resched|cancel/.test(what) && !named(all, name).length) { const kc = await kidClasses(mobile, name, b.day || b.time); if (kc) return kc; }
+  if (name && !/move|change|resched|cancel/.test(what) && !named(all, name).length) { if (!sure) return NEED_ID; const kc = await kidClasses(mobile, name, b.day || b.time); if (kc) return kc; }
   if (!all.length) return kids.length ? { ok: true, found: false, member: true, say: fam + "There is no trial booked under this number." } : { ok: true, found: false, member: false, say: "I can't see a trial coming up under that number. It may be under a different number, or a team member can call to check." };
   if (!name) return { ok: true, found: true, need_name: true, member: kids.length > 0, say: fam + "I can see a trial booking under that number. If they ask about it, ask for the student's first name." };
   const mine = named(all, name);
@@ -296,6 +302,7 @@ async function mytrial(b: Row) {
   const tell = (t: typeof mine[0]) => (t.student || "the") + (t.student ? "'s " : " ") + t.cls.replace(/\s*\([^)]*\)/g, "") + " trial at " + t.loc + " on " + tlabel(t.iso);
   const list = mine.map((t) => ({ trial: t.id, student: t.student, class: t.cls, school: t.loc, when: tlabel(t.iso) }));
   if (!/move|change|resched|cancel/.test(what)) return { ok: true, found: true, parent_first_name: mine[0].parent, trials: list, say: "I can see " + sayList(mine.slice(0, 3).map(tell)).replace(/ or ([^,]*)$/, " and $1") + "." };
+  if (!sure) return NEED_ID; // H6: moving or cancelling needs the real caller ID
   const t = s(b.trial) ? mine.find((x) => x.id === s(b.trial)) : mine.length === 1 ? mine[0] : undefined;
   if (!t) return { ok: false, trials: list, say: "Which one: " + sayList(mine.slice(0, 4).map(tell)) + "?" };
   if (t.multi) return { ok: false, say: "That one is part of a trial program, so a team member will call to change it." };

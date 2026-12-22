@@ -12,22 +12,13 @@
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { claims, cors, sql } from "../_shared/amaos.ts";
 import { pinConfirmed, pinHash, same } from "../_shared/pinstore.ts";
+import { clientIp, hitLimit, pinAttempt } from "../_shared/seclimit.ts";
 
 const URL_ = Deno.env.get("SUPABASE_URL") ?? "", TOOLKIT = URL_ + "/functions/v1/hub";
 const MAX_FAILS = 5, LOCK_MIN = 15;
 function bg(p: Promise<unknown>) { const q = p.catch((e) => console.error("signin bg", String(e).slice(0, 120)));
   try { (globalThis as unknown as { EdgeRuntime?: { waitUntil(p: Promise<unknown>): void } }).EdgeRuntime?.waitUntil(q); } catch (_) { /* runs anyway */ } }
 
-async function locked(m9: string) {
-  const r = await sql`select locked_until from ama_os.pin_locks where mobile9 = ${m9} and locked_until > now()`.catch(() => []);
-  return r.length ? Math.max(1, Math.ceil((new Date(r[0].locked_until as string).getTime() - Date.now()) / 60000)) : 0;
-}
-async function failed(m9: string) {
-  await sql`insert into ama_os.pin_locks (mobile9, failed, updated_at) values (${m9}, 1, now())
-    on conflict (mobile9) do update set failed = case when pin_locks.locked_until is not null and pin_locks.locked_until <= now() then 1 else pin_locks.failed + 1 end,
-      locked_until = case when (case when pin_locks.locked_until is not null and pin_locks.locked_until <= now() then 1 else pin_locks.failed + 1 end) >= ${MAX_FAILS}
-        then now() + make_interval(mins => ${LOCK_MIN}) else null end, updated_at = now()`.catch(() => {});
-}
 const cleared = (m9: string) => sql`delete from ama_os.pin_locks where mobile9 = ${m9}`.catch(() => {});
 
 /** AMA OS's own check: a session for the remembered Toolkit login, or null to ask the Toolkit. "wrong" when the copy says no. */
@@ -71,8 +62,11 @@ Deno.serve(async (req) => {
   const isPin = typeof b.pin === "string" && !!b.mobile, m9 = String(b.mobile ?? "").replace(/\D/g, "").slice(-9), pin = String(b.pin ?? "").replace(/\D/g, "");
   const t0 = Date.now();
   if (isPin && m9.length === 9) {
-    const mins = await locked(m9);
-    if (mins) return out(200, JSON.stringify({ ok: false, error: "Too many wrong PINs. Try again in " + mins + " minute" + (mins === 1 ? "" : "s") + ", or ask Mark or Tate." }));
+    // 22 Dec 2026 (security review): count the try BEFORE checking the PIN, in one step, so many tries at once can't get past the
+    // 5-try lock; plus a limit per address across mobiles. A right PIN clears the count (cleared, below).
+    if (!(await hitLimit(sql, "signin_ip_" + clientIp(req), 60, 900))) return out(200, JSON.stringify({ ok: false, error: "Too many tries from here. Wait 15 minutes, then try again." }));
+    const at = await pinAttempt(sql, m9, MAX_FAILS, LOCK_MIN), mins = at.mins;
+    if (!at.ok) return out(200, JSON.stringify({ ok: false, error: "Too many wrong PINs. Try again in " + mins + " minute" + (mins === 1 ? "" : "s") + ", or ask Mark or Tate." }));
     if (/^\d{4,8}$/.test(pin)) {
       const f = await fast(m9, pin).catch((e) => { console.error("signin fast", String(e).slice(0, 160)); return null; });
       if (f?.session) { bg(cleared(m9)); console.log("signin fast", Date.now() - t0, "ms"); return out(200, JSON.stringify({ ok: true, session: f.session, fast: true })); }
@@ -92,7 +86,7 @@ Deno.serve(async (req) => {
       await pinConfirmed(String(b.mobile), pin).catch(() => {});
       if (em && /^[0-9a-f-]{36}$/.test(uid)) await sql`update ama_os.staff_pins set login_email = ${em}, user_id = ${uid} where right(regexp_replace(phone, '\\D', '', 'g'), 9) = ${m9}`.catch(() => {});
       bg(cleared(m9));
-    } else if (j && j.ok === false) bg(failed(m9));
+    } // a wrong PIN was already counted before the check (pinAttempt)
   }
   return out(r.status, text);
 });

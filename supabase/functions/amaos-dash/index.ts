@@ -8,6 +8,8 @@ import { famPhotos, photosFor, syncPhotos } from "../_shared/photos.ts";
 import { AU } from "../_shared/au.ts";
 import { closedList, coverList, coverSet, extraTime, payWeek, staffTab, leaveAct, leaveApprovalItems, leaveScreen, RAW1, rosterWeek, shiftDelete, shiftSave, shiftsList } from "../_shared/deputy.ts";
 import { can, cors, effectivePerms, getUser, PERMS, requireStaff, SCREENS, sql } from "../_shared/amaos.ts";
+import { familyOk, famMailOk, mgmtOk, scriptSmsOk } from "../_shared/gates.ts";
+import { hitLimit } from "../_shared/seclimit.ts";
 import { canEdit, EDITABLE, editFree, editOn, editSet, hubWriteScreens, nativeWriteScreens, VIEW_ONLY } from "../_shared/editperm.ts";
 import { ghlConnected, ghlMediaList, ghlProbe, lastMessages, trialsFromGhl } from "../_shared/ghl.ts";
 import { membersSaved, pullSchool, SCHOOLS as EFC_SCHOOLS } from "../_shared/efc.ts";
@@ -895,6 +897,7 @@ Deno.serve(async (req) => {
       const X = await import("../_shared/xmashours.ts");
       try { return json(await X.xmasSms({ name: String(me.name), email: String(me.email) }, b as unknown as Record<string, unknown>)); } catch (e) { return json({ ok: false, error: String((e as Error).message ?? e).slice(0, 200) }); }
     }
+    if (b.act === "ldfam" && !familyOk(me)) return json({ ok: false, error: "Family details need the Family, Trials, Book or Calls screen (Staff access)." }, 403); // 22 Dec 2026 (security review M1)
     if (b.act === "ldfam") { const LB = await import("../_shared/ldbelts.ts"); if (!(await LB.ldBeltsOpen(String(me.name)))) return json({ ok: true, kids: [], closed: true }); return json(await LB.ldFamily(String((b as Record<string, unknown>).key ?? ""), String((b as Record<string, unknown>).mobile ?? ""))); } // 22 Dec 2026: Little Dragons belts on the family card
     if (b.act === "improve") { // 20 Dec 2026 (Tate, from Mark): Report a problem, for room to improve as a team. Mark and Tate first; IMPROVE_ALL opens it to every staff member once Mark OKs it
       const IMPROVE_ALL = true /* 22 Dec 2026: Mark OK'd, via Tate */, N = await import("../_shared/improve.ts"); if (!(IMPROVE_ALL || N.canImprove(String(me.first), String(me.role)))) return json({ ok: false, error: "Report a problem isn't switched on for you." }, 403);
@@ -996,6 +999,9 @@ Deno.serve(async (req) => {
       if (text.length < 5) return json({ ok: false, error: "Write the text first." });
       if (/\[(parent|child|school|your name|class|the win from class)\]/i.test(text)) return json({ ok: false, error: "Fill in the highlighted parts first." });
       if (/\p{Extended_Pictographic}/u.test(text)) return json({ ok: false, error: "No emoji in texts, please." });
+      // 22 Dec 2026 (security review H2): Australian mobiles only, 30 an hour per staff member
+      if (!scriptSmsOk(to)) return json({ ok: false, error: "That isn't an Australian mobile number." });
+      if (!(await hitLimit(sql, "scriptsms_" + String(me.email ?? me.name), 30, 3600))) return json({ ok: false, error: "That's 30 texts in the last hour. Wait a little, then try again." }, 429);
       const SD = await import("../_shared/send.ts"), r = await SD.sendSms(to, text);
       await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${String(me.name)}, ${String(me.login ?? "")}, ${String(me.role ?? "")}, ${"script text sent"}, ${sql.json({ to: to.replace(/\d(?=\d{3})/g, "•"), kind: String(x.kind ?? ""), result: r.slice(0, 120), chars: text.length } as never)})`;
       return json(/^sent/.test(r) ? { ok: true } : { ok: false, error: r.replace(/^not sent - |^failed - /, "Not sent: ") });
@@ -1008,6 +1014,7 @@ Deno.serve(async (req) => {
       const WD = await import("../_shared/watchdog.ts"), x = b as Record<string, unknown>, op = String(x.op ?? "get");
       if (false && !WD.WD_USERS.includes(String(me.first ?? "").toLowerCase()) && !can(me, "s.email")) return json({ ok: false, error: "Waiting on us is for staff who answer families' messages." }, 403); // 15 Dec 2026 (Mark): open to everyone who answers families (Email screen)
       if (op === "scan") { const job = WD.watchScan().catch((e) => console.log("watchdog " + String(e).slice(0, 200))), rt = (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime; if (rt) rt.waitUntil(job); else await job; return json({ ...(await WD.watchGet()), started: true }); }
+      if (op === "stop" && !mgmtOk(me)) return json({ ok: false, error: "Taking a family out of a GHL workflow is for management." }, 403); // 22 Dec 2026 (security review M2)
       if (op === "stop") return json(await WD.watchStop({ name: String(me.name) }, String(x.cid ?? "")));
       if (op === "done") return json(await WD.watchDone({ name: String(me.name) }, String(x.id ?? "")));
       return json(await WD.watchGet());
@@ -1035,12 +1042,15 @@ Deno.serve(async (req) => {
       const K = await import("../_shared/kpi.ts"), x = b as Record<string, unknown>, op = String(x.op ?? "board"), f = String(me.first ?? me.name).toLowerCase().split(" ")[0];
       if (false && !K.KPI_USERS.includes(f)) return json({ ok: false, error: "Scorecards are with Mark and Tate for now." }, 403);
       if (op === "draft") return json({ ok: true, ...(await K.kpiDraft()) });
+      if ((op === "save" || op === "draft") && !mgmtOk(me)) return json({ ok: false, error: "Changing scorecard targets is for management." }, 403); // 22 Dec 2026 (security review M2)
       if (op === "save") return json(await K.kpiSave({ name: String(me.name) }, x));
       return json(await K.kpiBoard(x.who ? String(x.who).toLowerCase() : undefined));
     }
     if (b.act === "fammail") { // 14 Dec 2026 (Mark): Family emails screen
       const FM = await import("../_shared/fammail.ts"), x = b as Record<string, unknown>, op = String(x.op ?? "audience");
-      if (false && !FM.FM_USERS.includes(String(me.name).toLowerCase().split(" ")[0])) return json({ ok: false, error: "Family emails is with Mark and Tate." }, 403);
+      // 22 Dec 2026 (security review H1, Tate: "yes"): writing and previewing stay open to everyone; sending to families, resending,
+      // stopping, unsubscribing and the AI design/refresh need Mark, Tate or "Send family emails" (Staff access)
+      if (!famMailOk(me, op)) return json({ ok: false, error: "Sending family emails needs Mark, Tate, or \u201cSend family emails\u201d in Staff access." }, 403);
       if (op === "audience") return json(await FM.fmAudience());
       if (op === "status") { if (x.kick !== false) { const rt0 = (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime; if (rt0) rt0.waitUntil(FM.fmTick(200000).catch((e) => { console.log("fammail kick " + String(e).slice(0, 200)); return []; })); } return json(await FM.fmStatus()); } // 14 Dec 2026: the open screen also moves the next batch along
       if (op === "tick") { try { return json({ ok: true, out: await FM.fmTick(200000) }); } catch (e) { return json({ ok: false, error: String((e as Error).stack ?? e).slice(0, 600) }); } }
@@ -2134,6 +2144,7 @@ Deno.serve(async (req) => {
       if (pb.fam) return json({ ok: true, fam: await famPhotos(String(pb.fam)) });
       return json({ ok: true, photos: await photosFor(Array.isArray(pb.names) ? pb.names as string[] : [], Array.isArray(pb.refs) ? pb.refs as string[] : []) });
     }
+    if (b.act === "famq" && !familyOk(me)) return json({ ok: false, error: "Family details need the Family, Trials, Book or Calls screen (Staff access)." }, 403); // 22 Dec 2026 (security review M1)
     if (b.act === "famq") { // 8 Dec 2026 (Tate): Find a family as you type, from AMA OS's own EFC copy (refreshed from EFC through the day and every night)
       // plus the hub's trial bookings, searched in the database so only the matches come back. The family card itself still opens through the hub.
       const q = String((b as { q?: string }).q ?? "").trim(), ql = q.toLowerCase().replace(/[%_\\]/g, ""), qd = q.replace(/\D/g, "");
@@ -2166,6 +2177,7 @@ Deno.serve(async (req) => {
       const items = [...fams.values()].sort((x, y) => x.rank - y.rank || x.title.localeCompare(y.title)).slice(0, 30).map(({ rank: _r, ...f }) => f);
       return json({ ok: true, items, more: fams.size > 30 });
     }
+    if (b.act === "find" && !familyOk(me)) return json({ ok: false, error: "Family details need the Family, Trials, Book or Calls screen (Staff access)." }, 403); // 22 Dec 2026 (security review M1)
     if (b.act === "find") {
       const q = String(b.q ?? "").trim().slice(0, 60);
       if (q.replace(/\s/g, "").length < 2) return json({ ok: false, error: "Type at least 2 letters, or a mobile number." });

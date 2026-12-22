@@ -7,6 +7,7 @@
 // The PIN is never logged or stored; AMA OS keeps only its salted hash (ama_os.staff_pins, see _shared/pinstore.ts).
 import { sql } from "../_shared/amaos.ts";
 import { pinHash, pinHubCheck, pinHubWhoami, pinRemember, same } from "../_shared/pinstore.ts";
+import { pinAttempt } from "../_shared/seclimit.ts";
 
 const MAX_TRIES = 5, LOCK_MIN = 15, SESSION_H = 12;
 const s = (v: unknown) => String(v ?? "").trim();
@@ -30,8 +31,9 @@ const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { sta
 async function login(mobile: string, pin: string) {
   const m9 = mobile.replace(/\D/g, "").slice(-9);
   if (m9.length !== 9 || !/^\d{4,8}$/.test(pin)) return { ok: false, error: "That mobile and PIN didn't match." };
-  const lk = await sql`select failed, locked_until from ama_os.pin_locks where mobile9 = ${m9}`;
-  if (lk.length && lk[0].locked_until && new Date(lk[0].locked_until as string).getTime() > Date.now()) return { ok: false, error: "Too many wrong tries. Wait " + LOCK_MIN + " minutes, or tap Forgot PIN." };
+  // 22 Dec 2026 (security review): the try is counted before the check, in one step (many tries at once used to all write n=1)
+  const at = await pinAttempt(sql, m9, MAX_TRIES, LOCK_MIN);
+  if (!at.ok) return { ok: false, error: "Too many wrong tries. Wait " + at.mins + " minute" + (at.mins === 1 ? "" : "s") + ", or tap Forgot PIN." };
   const p = await who(m9);
   const st = await sql`select p.salt, p.hash, p.iters from ama_os.staff s join ama_os.staff_pins p on p.phone = s.phone where right(regexp_replace(coalesce(s.phone, ''), '\\D', '', 'g'), 9) = ${m9} limit 1`;
   let ok = !!st.length && same(await pinHash(pin, s(st[0].salt), Number(st[0].iters)), s(st[0].hash)), hubErr = "";
@@ -42,9 +44,7 @@ async function login(mobile: string, pin: string) {
     if (h.ok) { ok = true; if (ph) await pinRemember(ph, pin); } else hubErr = s(h.error);
   }
   if (!ok) {
-    const n = (lk.length && !(lk[0].locked_until && new Date(lk[0].locked_until as string).getTime() <= Date.now() && Number(lk[0].failed) >= MAX_TRIES) ? Number(lk[0].failed) : 0) + 1;
-    await sql`insert into ama_os.pin_locks (mobile9, failed, locked_until, updated_at) values (${m9}, ${n}, ${n >= MAX_TRIES ? new Date(Date.now() + LOCK_MIN * 60000) : null}, now())
-      on conflict (mobile9) do update set failed = excluded.failed, locked_until = excluded.locked_until, updated_at = now()`;
+    const n = Number((await sql`select failed from ama_os.pin_locks where mobile9 = ${m9}`)[0]?.failed ?? 1);
     if (n < MAX_TRIES && /locked|too many|turned off|not active|access/i.test(hubErr)) return { ok: false, error: hubErr }; // the hub's own reason
     return { ok: false, error: n >= MAX_TRIES ? "Too many wrong tries. Wait " + LOCK_MIN + " minutes, or tap Forgot PIN." : "That mobile and PIN didn't match." };
   }

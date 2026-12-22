@@ -56,6 +56,21 @@ export async function hasStepUp(req: Request, userId: string) {
 }
 
 const SECOND_STEP = ["owner", "full", "admin"];
+/** 22 Dec 2026 (security review, H5): many owner and management checks go by first name ("mark", "tate", "sarah"...). The first names
+ *  those checks use are tied to the staff email that holds them (settings 'named_staff', set by migration 0176), so adding or renaming
+ *  someone to "Mark ..." doesn't give them Mark's powers: their `first` gets a "?" and matches no list. Everyone else is unchanged. */
+export const NAMED_FIRST = ["mark", "tate", "sarah", "hakan", "busra", "ridvan", "laurie", "phu", "bianca", "mady"];
+let NAMED: { at: number; map: Record<string, string> } = { at: 0, map: {} };
+export async function trustedFirst(name: string, email: string) {
+  const f = name.trim().split(/\s+/)[0].toLowerCase();
+  if (!NAMED_FIRST.includes(f)) return f;
+  if (Date.now() - NAMED.at > 300000) {
+    const r = await sql`select value from ama_os.settings where key = 'named_staff'`.catch(() => []);
+    try { NAMED = { at: Date.now(), map: r.length ? JSON.parse(String(r[0].value)) : {} }; } catch (_) { NAMED = { at: Date.now(), map: {} }; }
+  }
+  const want = NAMED.map[f];
+  return want && want === email.trim().toLowerCase() ? f : f + "?";
+}
 export const ALT_SITE = /^https:\/\/ama-os\.australianmartialarts\.com\.au$/;
 export type Staff = { name: string; role: string; email: string; first: string; login: string; perms: string[] };
 /** 8 Dec 2026 (Tate): AMA OS permissions (ama_os.permissions). 'admin' means every permission.
@@ -100,6 +115,7 @@ export const PERMS: { key: string; label: string; what: string; group: string; t
   { key: "access", label: "Staff access", what: "Change everyone's sign-in and permissions (this screen)", group: "Actions" },
   { key: "ckboss", label: "Set up check-in tablets", what: "Connect and disconnect check-in tablets, set the tablets' staff PIN, tablet rules and how each class checks in", group: "Actions" },
   { key: "clockboss", label: "Clock staff in on the tablets", what: "Clock other staff in and out of Deputy on the check-in tablets, with their own PIN (managers)", group: "Actions" },
+  { key: "fammail", label: "Send family emails", what: "Family emails: send, resend or stop an email to families, and unsubscribe an address. Writing and previewing stay open to everyone.", group: "Actions" },
   { key: "ldbelt", label: "Promote and correct Little Dragons belts", what: "On the double class app: promote a Little Dragon who has all their stripes, and fix a belt or stripe count that is wrong", group: "Actions" }, // 22 Dec 2026 (Tate)
   { key: "dblmove", label: "Move kids on the double class list", what: "Double-tap a child on the Little Dragons double class page to move them between staying for both classes and going home after the first (AMA OS only; EFC bookings stay as they are)", group: "Actions" }, // 19 Dec 2026 (Tate)
   { key: "dispboss", label: "Set up displays", what: "Screen codes, the staff code for the TV and tablets, and bringing the slides over from the Toolkit", group: "Actions" },
@@ -132,11 +148,13 @@ export async function requireStaff(req: Request): Promise<{ staff?: Staff; error
   const s = rows[0];
   // 21 Dec 2026 (Tate): on AMA OS's second address mobile + PIN is enough for owners and admins (as the sign-in check in me.ts says);
   // before this, every change they made there was refused with "Confirm it's you first". "Needs a passkey" still applies everywhere.
-  const altSite = ALT_SITE.test(req.headers.get("origin") ?? "");
-  if (!altSite && SECOND_STEP.includes(s.role) && !s.skip_second_step && String(claims(auth).aal ?? "aal1") !== "aal2" && !passkeySignIn(auth) && !(await hasStepUp(req, u.id))) return { error: "Confirm it's you first.", status: 403 };
+  // 22 Dec 2026 (security review, Tate: "yes"): the second step no longer depends on which address the request says it came from (any
+  // script can claim one). Owners and admins confirm with a passkey at ama-os.train-ama.com; "Second step off" on Staff access still applies.
+  if (SECOND_STEP.includes(s.role) && !s.skip_second_step && String(claims(auth).aal ?? "aal1") !== "aal2" && !passkeySignIn(auth) && !(await hasStepUp(req, u.id))) return { error: "Confirm it's you first.", status: 403 };
   // 19 Dec 2026 (Tate): "needs a passkey to sign in" (Staff access): only a passkey counts, not an authenticator code
   if (s.need_passkey && !passkeySignIn(auth) && !(await hasStepUp(req, u.id))) return { error: "Confirm it's you with your passkey first.", status: 403 };
-  return { staff: { name: s.name, role: s.role, email: s.email, first: String(s.name).trim().split(/\s+/)[0].toLowerCase(), login: u.digits || String(s.phone ?? "").replace(/\D/g, "") || u.email, perms: effectivePerms((s.perms ?? []) as string[], String(s.hub_role ?? "")) } };
+  const first = await trustedFirst(String(s.name), String(s.email ?? "")); // H5: "?" when the first name belongs to someone else
+  return { staff: { name: first.endsWith("?") ? "?" + String(s.name).trim() : s.name, role: s.role, email: s.email, first, login: u.digits || String(s.phone ?? "").replace(/\D/g, "") || u.email, perms: effectivePerms((s.perms ?? []) as string[], String(s.hub_role ?? "")) } };
 }
 
 /** The ONLY way AMA OS may send a text/email or write to GHL/EFC/calendars: the master switch must be on AND

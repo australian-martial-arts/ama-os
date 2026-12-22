@@ -9,6 +9,7 @@
 // Deployed with --no-verify-jwt. Uses the ama_os_app login only.
 import { ldMoves, ldSplit } from "../_shared/lddouble.ts";
 import { can, cors, requireStaff, sha256, sql } from "../_shared/amaos.ts";
+import { clientIp, hitLimit } from "../_shared/seclimit.ts";
 import { efcCanWrite, efcGet, efcLoc, SCHOOLS } from "../_shared/efc.ts";
 import { subsUps } from "../_shared/efcatt.ts";
 import { dayAt, groupsOf, members, mins, minsNow, type Row, s, ymdNow } from "../_shared/checkday.ts";
@@ -208,13 +209,12 @@ async function settingsOf(school: string) {
 }
 /** A staff PIN typed on a tablet. 5 wrong tries lock that tablet's PIN pad for 5 minutes. */
 async function pinOk(dev: { id: string; school: string }, pin: string) {
-  const lk = "checkin_pinfail_" + dev.id, f = await sql`select data, at from ama_os.cache where key = ${lk} and at > now() - interval '5 minutes'`;
-  const fails = f.length ? Number((f[0].data as { n?: number }).n ?? 0) : 0;
-  if (fails >= 5) return { ok: false, error: "Too many wrong PINs. Wait 5 minutes." };
+  // 22 Dec 2026 (security review): each try counted before the check, in one step; a right PIN clears it
+  const lk = "checkin_pinfail_" + dev.id;
+  if (!(await hitLimit(sql, lk, 5, 300))) return { ok: false, error: "Too many wrong PINs. Wait 5 minutes." };
   const st = await settingsOf(dev.school);
   if (!st.pinHash) return { ok: false, error: "No staff PIN is set yet. Set it in AMA OS (Check-in tablets)." };
   if (/^\d{4,8}$/.test(pin) && (await sha256("all:" + pin)) === st.pinHash) { await sql`delete from ama_os.cache where key = ${lk}`; return { ok: true, error: "" }; }
-  await sql`insert into ama_os.cache (key, data, at) values (${lk}, ${sql.json({ n: fails + 1 } as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`;
   return { ok: false, error: "Wrong PIN." };
 }
 
@@ -272,10 +272,11 @@ Deno.serve(async (req) => {
     // ---------- connecting a tablet ----------
     if (act === "pair") {
       const code = s(b.code).replace(/\D/g, "");
-      const fk = "checkin_pairfail", f = await sql`select data from ama_os.cache where key = ${fk} and at > now() - interval '10 minutes'`;
-      if (f.length && Number((f[0].data as { n?: number }).n ?? 0) >= 30) return json({ ok: false, error: "Too many wrong codes. Wait 10 minutes and make a new code." });
+      // 22 Dec 2026 (security review): every try counted before the check (the old counter stopped working after its first window)
+      const fk = "checkin_pairfail";
+      if (!(await hitLimit(sql, "checkin_pair_ip_" + clientIp(req), 10, 600)) || !(await hitLimit(sql, fk, 30, 600))) return json({ ok: false, error: "Too many wrong codes. Wait 10 minutes and make a new code." });
       const r = code.length === 6 ? await sql`update ama_os.checkin_codes set used_at = now() where code_hash = ${await sha256("code:" + code)} and used_at is null and expires_at > now() returning school, name, created_by` : [];
-      if (!r.length) { await sql`insert into ama_os.cache (key, data, at) values (${fk}, ${sql.json({ n: 1 } as never)}, now()) on conflict (key) do update set data = jsonb_build_object('n', coalesce((ama_os.cache.data->>'n')::int, 0) + 1)`; return json({ ok: false, error: "That code didn't work. Codes last 10 minutes and work once." }); }
+      if (!r.length) { return json({ ok: false, error: "That code didn't work. Codes last 10 minutes and work once." }); }
       const token = newToken(), name = s(b.name).trim().slice(0, 40) || s(r[0].name) || "Tablet";
       const d = await sql`insert into ama_os.checkin_devices (school, name, token_hash, created_by) values (${r[0].school}, ${name}, ${await sha256(token)}, ${r[0].created_by}) returning id`;
       await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${s(r[0].created_by)}, '', 'staff', 'check-in tablet connected', ${sql.json({ school: r[0].school, name, device: d[0].id } as never)})`;

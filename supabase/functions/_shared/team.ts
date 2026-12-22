@@ -5,6 +5,7 @@
 // anniversary. People are staff (key "s:<email>") or guests who aren't staff ("g:<id>"), who open Team from a private link.
 // Phone alerts (AMA OS push, never a text or email) go to staff for a direct message, an @mention, @channel, or a reply in a thread
 // they're in, unless they muted that conversation. Nothing is ever deleted outright: a removed message shows "This message was deleted".
+import { safeName, sniffMime } from "./filesafe.ts";
 import { sql } from "./amaos.ts";
 
 type Row = Record<string, unknown>;
@@ -117,10 +118,10 @@ function plain(body: string, P: Map<string, { name: string }>) { return body.rep
 
 async function saveFiles(who: Who, ch: string, mid: number | null, task: number | null, files: unknown) {
   const list = Array.isArray(files) ? files.slice(0, 10) as Row[] : [];
-  for (const f of list) {
+  for (const f of list) { // 22 Dec 2026 (security review H4): the type is read from the file itself, never from the browser
     const b64 = s(f.data).replace(/^data:[^,]*,/, ""); if (!b64) continue;
     const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)); if (bytes.length > MAX_FILE) throw new Error(s(f.name) + " is over 8 MB.");
-    await sql`insert into ama_os.team_files (channel_id, message_id, task_id, name, mime, size, data, by_member) values (${ch}, ${mid}, ${task}, ${s(f.name).slice(0, 160) || "file"}, ${s(f.mime).slice(0, 100) || "application/octet-stream"}, ${bytes.length}, ${bytes}, ${who.key})`;
+    await sql`insert into ama_os.team_files (channel_id, message_id, task_id, name, mime, size, data, by_member) values (${ch}, ${mid}, ${task}, ${safeName(s(f.name))}, ${sniffMime(bytes)}, ${bytes.length}, ${bytes}, ${who.key})`;
   }
   return list.length;
 }
