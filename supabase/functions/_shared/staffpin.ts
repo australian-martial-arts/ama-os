@@ -64,7 +64,10 @@ export async function pinSet(me: { name: string; login: string; role: string }, 
   const pin = s(b.pin).replace(/\D/g, ""); if (!pinOkShape(pin)) return { ok: false, error: PIN_RULE };
   await writePin(row, pin, me.name);
   await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, 'staff pin set', ${sql.json({ who: row.name } as never)})`;
-  return { ok: true, msg: "Saved. " + row.name + "'s new PIN works within about 5 minutes (once the hub picks it up). Tell them in person." };
+  // 22 Dec 2026 (Tate: "how can we fix that"): AMA OS checks the PIN itself when it already knows the person's sign-in, so it works now;
+  // otherwise their first sign-in still goes through the hub, which is asked to copy the PIN straight away (amaos-dash pinset).
+  const now = (await sql`select 1 from ama_os.staff_pins where phone = ${row.phone} and coalesce(login_email, '') <> '' and user_id is not null`).length > 0;
+  return { ok: true, now, msg: "Saved. " + row.name.split(" ")[0] + (now ? " can sign in with the new PIN now." : "'s new PIN works in about a minute.") + " Tell them in person." };
 }
 
 export async function pinLink(me: { name: string; login: string; role: string }, b: Record<string, unknown>, origin: string) {

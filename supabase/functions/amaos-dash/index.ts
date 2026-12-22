@@ -1075,7 +1075,8 @@ Deno.serve(async (req) => {
       if (b.act === "pinsmscfg") { const P = await import("../_shared/staffpin.ts"); return json(await P.pinSmsCfg({ name: String(me.name), first: String(me.first ?? String(me.name).split(" ")[0]) }, b as unknown as Record<string, unknown>)); }
       if (b.act === "pinset" || b.act === "pinlink" || b.act === "pintext" || b.act === "depmissing") { // 9 Dec 2026 (Tate): PINs and staff from Deputy
         const P = await import("../_shared/staffpin.ts"), who = { name: String(me.name), login: String(me.login), role: String(me.role) }, x = b as unknown as Record<string, unknown>;
-        return json(b.act === "pinset" ? await P.pinSet(who, x) : b.act === "pinlink" ? await P.pinLink(who, x, String(req.headers.get("origin") ?? "")) : b.act === "pintext" ? await P.pinText(who, x) : await P.deputyMissing());
+        if (b.act === "pinset") { const r = await P.pinSet(who, x); if (r.ok) await askHubToCopy(String(me.name)); return json(r); } // 22 Dec 2026: the hub copies the new PIN now, not at its next 5-minute run
+        return json(b.act === "pinlink" ? await P.pinLink(who, x, String(req.headers.get("origin") ?? "")) : b.act === "pintext" ? await P.pinText(who, x) : await P.deputyMissing());
       }
       if (b.act === "staffadd") { // 9 Dec 2026 (Tate): add someone to the hub's Hub staff tab (the hub is still the master for staff); AMA OS picks them up from there
         const c = b as { name?: string; mobile?: string; role?: string }, name = String(c.name ?? "").trim().replace(/\s+/g, " ").slice(0, 60), mob = String(c.mobile ?? "").replace(/\D/g, "");
