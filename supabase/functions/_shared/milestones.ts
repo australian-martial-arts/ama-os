@@ -45,6 +45,7 @@ export async function msTick() {
   const due = M.filter((m) => milestoneOf(m.tot) > (state[m.id] ?? 0));
   // a member new to the pulls (just enrolled or moved school) only starts being counted from here
   for (const m of M) if (!(m.id in state)) state[m.id] = milestoneOf(m.tot);
+  if (cfg.on && !(await (await import("./msgcat.ts")).msgOn("milestones:family"))) cfg.on = false; // 22 Dec 2026: the Messages switch
   if (!cfg.on || !due.length) { await setKey("milestones_state", state); return { ok: true, on: cfg.on, due: cfg.on ? 0 : due.length }; }
   const h = hourNow(); if (h < 9 || h >= 19) { await setKey("milestones_state", state); return { ok: true, waiting: due.length }; }
   const log = await getKey<Row[]>("milestones_log", []); let sent = 0;

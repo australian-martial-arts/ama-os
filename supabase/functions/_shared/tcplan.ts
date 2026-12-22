@@ -73,7 +73,7 @@ export async function tcTick(now = Date.now()) {
     if (log.some((x) => x.date === date && x.key === key)) continue;
     log.push({ date, key, at: now, n: p.n, to: p.to, text: p.text }); done.push(key);
     // 12 Dec 2026: once AMA OS owns the after-trial check reminders (Automations), it sends them: an AMA OS alert, a text without alerts
-    if (await canSend("trial_checks")) {
+    if (await canSend("trial_checks") && await (await import("./msgcat.ts")).msgOn("tccheck:staff")) {
       const { notify } = await import("./push.ts"), { sendSms, staffMobile } = await import("./send.ts"), to = (p.to as string[]).map((x) => String(x).toLowerCase());
       const r = await notify(to, { title: "After-trial check", body: String(p.text), url: "/", tag: "staff-trialcheck" }).catch(() => ({ sent: [] as string[] }));
       const got = new Set(((r as { sent?: string[] }).sent ?? []).map((x) => x.toLowerCase()));
@@ -95,7 +95,7 @@ export async function tcMorning(now = Date.now()) {
   const date = ymd(now), key = "tcmorning_" + date; if ((await sql`select 1 from ama_os.cache where key = ${key}`).length) return [];
   const y = ymd(now - 864e5), yName = new Intl.DateTimeFormat("en-AU", { timeZone: TZ, weekday: "long" }).format(new Date(now - 864e5));
   const plan = (await tcPlan(sydMidnight(y) + 20 * 3600e3)).plan.filter((x) => Number(x.n) > 0 && !x.key);
-  const on = ((await sql`select value from ama_os.settings where key = 'tc_morning'`)[0]?.value ?? "") === "on";
+  const on = ((await sql`select value from ama_os.settings where key = 'tc_morning'`)[0]?.value ?? "") === "on" && await (await import("./msgcat.ts")).msgOn("tcmorning:staff");
   const staff = (await tab("Hub staff", "Mobile")).filter((r) => !/false|no/i.test(s(r["Active"]))).map((r) => s(r["Name"]).trim());
   const out: Record<string, unknown>[] = [];
   for (const x of plan) { const to = [...new Set([...(x.to as string[]), ...staff.filter((n) => FALLBACK.includes(n.toLowerCase().split(/\s+/)[0]))])], text = morningText(s(x.loc), Number(x.n), yName);

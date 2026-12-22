@@ -1,0 +1,155 @@
+// 22 Dec 2026 (Mark: "a master setting section for every SMS and email, by section, where I can see what's set and switch it on").
+// Every automatic text, email and staff alert, AMA OS's and the hub's, in one list: who gets it, when, which system sends it, its
+// exact words (AMA OS's are drawn from the code that sends them, with a sample family), and whether it is on.
+// Each AMA OS message also has its own switch (setting 'msg:<key>'): deliver() and the direct senders check it, so Mark can stop any one
+// message without touching the rest. A message only sends when its own switch AND its automation's gates are on.
+// The hub's messages are listed so everything is in one place; they are switched by moving them to AMA OS (Automations).
+import { sql } from "./amaos.ts";
+
+type Row = Record<string, unknown>;
+const s = (v: unknown) => String(v ?? "").trim();
+export type Msg = { key: string; section: string; name: string; channel: "SMS" | "Email" | "Staff alert"; to: string; when: string; runs: "amaos" | "hub";
+  auto?: string; setting?: string; manual?: boolean; sample?: string; subject?: string; step?: number; note?: string };
+
+/** The message key deliver() uses: flow:kind (":email" added when the same kind also goes by text). */
+export const msgKey = (flow: string, kind: string, channel = "") => flow + ":" + kind + (channel === "email" && /^trialmsg$/.test(flow) ? ":email" : "");
+
+/** Is this message's own switch on? Off only when Mark switched it off. */
+export async function msgOn(key: string): Promise<boolean> {
+  const r = await sql`select value from ama_os.settings where key = ${"msg:" + key}`.catch(() => [] as Row[]);
+  return s(r[0]?.value) !== "off";
+}
+
+async function samples(): Promise<Record<string, string>> {
+  const T = await import("./trialmsg.ts"), RB = await import("./rebooktexts.ts"), TP = await import("./tcplan.ts"), CA = await import("./campam.ts"), MS = await import("./milestones.ts");
+  const VC = await import("./voicecbtext.ts"), MC = await import("./mcflow.ts"), RA = await import("./refact.ts"), RR = await import("./refreward.ts"), HF = await import("./holdflow.ts"), CX = await import("./cxflow.ts");
+  const XM = await import("./xmashours.ts").catch(() => null);
+  const t = Date.parse("2027-01-12T05:40:00Z"), rr = (x: string) => x.replace("{first}", "Sarah").replace("{students}", "Ava").replace("{link}", "(her own link)").replace("{class}", "Dragons").replace("{when}", "Tue 12 Jan 4:40pm").replace("{school}", "AMA Marrickville");
+  const hv: Row = { "Account holder": "Sarah Smith", Students: "Ava Smith", "Trains at": "Marrickville", "Freeze ends": "2027-02-15", Reason: "holiday" };
+  const ex = HF.details({ "Request ID": "H1234", "Account holder": "Sarah Smith", Students: "Ava", "Trains at": "Marrickville", Reason: "medical", "Freeze starts": "2027-01-04", "Freeze ends": "2027-02-15", Status: "approved - agreement sent" });
+  const cx = { first: "Sarah", k: { text: "Ava", plural: false }, loc: "Marrickville", lastS: "Fri 29 Jan", offer: "If cost is the worry, we can look at a cheaper option.", holder: "Sarah Smith", id: "C1234", reason: "cost", students: "Ava Smith", words: "money is tight", months: 3, mobile: "0400 000 000", by: "Bianca", rating: 2, feedback: "classes too full" };
+  const c = (k: string) => { try { return (CX as unknown as { cxCareText: (k: string, x: unknown) => string }).cxCareText(k, cx); } catch { return ""; } };
+  const h = (k: string) => { try { return (HF as unknown as { holdCareText: (k: string, v: Row) => string }).holdCareText(k, hv); } catch { return ""; } };
+  return {
+    "trialmsg:booked": T.bookedSms("Sarah", "Ava", "Marrickville", t), "trialmsg:booked:email": "The \"You're booked\" email: the trial day and time, the address, what to bring, parking, what happens in class, bring a friend ($50 off sign up for both).",
+    "trialmsg:2h": T.twoHourSms("Sarah", "Ava", "Marrickville", t), "trialmsg:5pm": T.remindText("Sarah", "Ava", "4:40pm", "Marrickville"),
+    "trialrebook:day3": RB.rebookText("day3", "Ava Smith", "Sarah Smith", "Marrickville"), "trialrebook:day14": RB.rebookText("day14", "Ava Smith", "Sarah Smith", "Marrickville"),
+    "trialrebook:monthly": RB.rebookText("monthly", "Ava Smith", "Sarah Smith", "Marrickville"), "trialrebook:cancelled": RB.rebookText("cancelled", "Ava Smith", "Sarah Smith", "Marrickville"),
+    "tccheck:staff": "AMA Marrickville: thanks for running today's trials. Please fill in the after-trial check for the 3 trials (attended or absent, plus any notes). Takes 2 minutes: https://ama-os.train-ama.com",
+    "tcmorning:staff": TP.morningText("Concord", 2, "Monday"), "campam:staff": CA.campAmText("Tom", 34, 5, 3),
+    "milestones:family": MS.msText({ student: "Ava Smith", parent: "Sarah Smith", school: "Marrickville", n: 100 }),
+    "voicecb:callback": VC.cbTextBody("Sarah"), "changes:link": MC.mcText({ first: "Sarah", link: "(her own link)", students: "Ava", next: "Ninjas", starts: "Mon 1 Feb" }),
+    "referrals:first": rr(RR.MSG.first), "referrals:firstSuggest": rr(RR.MSG.firstSuggest), "referrals:confirm": rr(RR.MSG.confirm), "referrals:remind": rr(RR.MSG.remind), "referrals:vm": RA.refMemberMsg("vm", "Sarah", "Leo", "", null), "referrals:booked": RA.refMemberMsg("booked", "Sarah", "Leo", "$50 VISA gift card", new Date(t)),
+    "holds:care-start": h("start"), "holds:care-mid": h("mid"), "holds:care-back": h("back"), "holds:remind": HF.remindText(ex, "https://ama-os.train-ama.com/sign/?t=(their own link)"),
+    "holds:link": HF.signLinkText(ex, "https://ama-os.train-ama.com/sign/?t=(their own link)"),
+    "cancels:care-checkin": c("checkin"), "cancels:care-sendoff": c("sendoff"), "cancels:care-survey": c("survey"), "cancels:care-wb60": c("wb60"), "cancels:care-wb180": c("wb180"),
+    "cancels:care-early": c("early"), "cancels:care-staff": c("staff"), "cancels:lowrating": c("lowrating"),
+    "xmas:family": XM ? XM.xmasText("Sarah", "Sylvania", "2026-12-28", true) : "",
+  };
+}
+
+const CAT: Msg[] = [
+  // Trials (in the order a family meets them)
+  { key: "trialmsg:booked", section: "Trials", step: 1, name: "Trial booked: confirmation text", channel: "SMS", to: "Family", when: "Within minutes of a trial being booked", runs: "amaos", auto: "trial_family_texts" },
+  { key: "trialmsg:booked:email", section: "Trials", step: 1, name: "Trial booked: \"You're booked\" email", channel: "Email", to: "Family", when: "With the booking text, if we have an email", runs: "amaos", auto: "trial_family_texts" },
+  { key: "trialmsg:5pm", section: "Trials", step: 2, name: "Day before, 5pm reminder", channel: "SMS", to: "Family", when: "Day before, from 5pm, only if the confirmation call didn't reach them", runs: "amaos", auto: "trial_family_texts" },
+  { key: "trialmsg:2h", section: "Trials", step: 3, name: "2 hours before", channel: "SMS", to: "Family", when: "2 hours before, for trials booked more than a day ahead", runs: "amaos", auto: "trial_family_texts" },
+  { key: "tccheck:staff", section: "Trials", step: 4, name: "After-trial check reminder", channel: "Staff alert", to: "Admin rostered at the school (else Mady and Sarah)", when: "Evening, 30 minutes after the last trial (fixed times at some schools)", runs: "amaos", auto: "trial_checks" },
+  { key: "tcmorning:staff", section: "Trials", step: 5, name: "After-trial check: next-morning nudge", channel: "Staff alert", to: "Same staff plus Mady and Sarah", when: "9:30am, if yesterday's trials still have no check", runs: "amaos", setting: "tc_morning" },
+  { key: "hub:absent-sameday", section: "Trials", step: 5, name: "Missed the trial: same evening", channel: "SMS", to: "Family", when: "When staff mark a trial Absent on the day", runs: "hub", sample: "Hi Sarah, sorry we missed Ava today. No problem at all. Would you like another time? Book here: train.australianmartialarts.com.au/book AMA Marrickville" },
+  { key: "hub:absent-late", section: "Trials", step: 5, name: "Missed the trial: marked late", channel: "SMS", to: "Family", when: "When staff mark a trial Absent 1 to 3 days late (or press Send on the card)", runs: "hub", sample: "Hi Sarah, we missed Ava at their trial class at AMA Marrickville on Mon 21 Dec. No problem at all. Would you like to book another time? Just reply to this message and we'll find a class that suits." },
+  { key: "trialrebook:day3", section: "Trials", step: 6, name: "Missed the trial: day 3", channel: "SMS", to: "Family (marked Absent only)", when: "3 days after the trial", runs: "amaos", auto: "trial_rebook_texts" },
+  { key: "trialrebook:day14", section: "Trials", step: 7, name: "Missed the trial: day 14 last text", channel: "SMS", to: "Family (marked Absent only)", when: "14 days after the trial", runs: "amaos", auto: "trial_rebook_texts" },
+  { key: "trialrebook:monthly", section: "Trials", step: 8, name: "Missed the trial: monthly", channel: "SMS", to: "Family (marked Absent only)", when: "Day 30, 60 and 90", runs: "amaos", auto: "trial_rebook_texts" },
+  { key: "trialrebook:cancelled", section: "Trials", step: 6, name: "Cancelled their trial", channel: "SMS", to: "Family", when: "The day after they cancel", runs: "amaos", auto: "trial_rebook_texts" },
+  { key: "hub:s3thanks", section: "Trials", step: 6, name: "Thank you for coming (no recommendation yet)", channel: "SMS", to: "Family", when: "9am the day after an attended trial with no recommendation", runs: "hub" },
+  { key: "hub:s3chase", section: "Close the sale", step: 1, name: "Recommendation sent: day 7 email and day 14 text", channel: "SMS", to: "Family", when: "Day 7 (email) and day 14 (text) after the recommendation, if not joined", runs: "hub", auto: "close_sale_resend" },
+  // New members
+  { key: "hub:stage4", section: "New members", step: 1, name: "Welcome text and emails", channel: "Email", to: "Family", when: "When they join, then over the first weeks", runs: "hub" },
+  { key: "hub:nmauto", section: "New members", step: 2, name: "Day 7, 30 and 90 texts", channel: "SMS", to: "Family", when: "Day 7, 30 and 90 after joining", runs: "hub", auto: "new_member_texts" },
+  // Members
+  { key: "hub:absauto", section: "Absentees", step: 1, name: "Absent from class texts", channel: "SMS", to: "Family", when: "10am, after a member misses classes", runs: "hub", auto: "absentee_texts" },
+  { key: "hub:winback", section: "Absentees", step: 2, name: "Win-back texts", channel: "SMS", to: "Family", when: "After a long absence", runs: "hub", auto: "winback_texts" },
+  { key: "milestones:family", section: "Members", step: 1, name: "Class milestones (100, 150, 200...)", channel: "SMS", to: "Family", when: "When a student reaches each 50 classes from 100", runs: "amaos", setting: "milestones" },
+  { key: "hub:later", section: "Members", step: 2, name: "Later start reminders", channel: "SMS", to: "Office and instructors", when: "A week before a later start", runs: "hub", auto: "later_starts" },
+  // Holds
+  { key: "holds:link", section: "Holds", step: 1, name: "Hold agreement to sign", channel: "Email", to: "Family", when: "When a hold is approved", runs: "amaos", auto: "hold_care" },
+  { key: "holds:remind", section: "Holds", step: 2, name: "Reminder to sign", channel: "Email", to: "Family", when: "3 days after the link, if not signed", runs: "amaos", auto: "hold_care", setting: "hold_remind" },
+  { key: "holds:signed", section: "Holds", step: 3, name: "Signed: confirmation", channel: "Email", to: "Family", when: "When they sign", runs: "amaos", auto: "hold_care", sample: "A copy of the signed hold agreement and the dates." },
+  { key: "holds:care-start", section: "Holds", step: 4, name: "Hold starts today", channel: "SMS", to: "Family", when: "10am on the first day of the hold", runs: "amaos", auto: "hold_care" },
+  { key: "holds:care-mid", section: "Holds", step: 5, name: "Half-way check-in", channel: "SMS", to: "Family", when: "Half-way through a hold of 4 weeks or more", runs: "amaos", auto: "hold_care" },
+  { key: "holds:care-back", section: "Holds", step: 6, name: "Coming back soon", channel: "SMS", to: "Family", when: "5 days before the hold ends", runs: "amaos", auto: "hold_care" },
+  // Cancellations
+  { key: "cancels:link", section: "Cancellations", step: 1, name: "Cancellation form to sign", channel: "Email", to: "Family", when: "When a cancellation is logged", runs: "amaos", auto: "cancel_care", sample: "The cancellation agreement link, with the 30 days' notice and last class date." },
+  { key: "cancels:signed", section: "Cancellations", step: 2, name: "Signed: confirmation", channel: "Email", to: "Family", when: "When they sign", runs: "amaos", auto: "cancel_care", sample: "A copy of the signed cancellation and the last class date." },
+  { key: "cancels:care-early", section: "Cancellations", step: 2, name: "Early leaver: call them", channel: "Staff alert", to: "Staff on the early-leaver list", when: "When someone under 6 months cancels", runs: "amaos", auto: "cancel_care" },
+  { key: "cancels:earlystop", section: "Cancellations", step: 2, name: "Stopping before the notice ends", channel: "Email", to: "Family", when: "When a family asks to stop early", runs: "amaos", auto: "cancel_care", sample: "Confirms the early stop and the final payment date." },
+  { key: "cancels:care-checkin", section: "Cancellations", step: 3, name: "Check-in with an offer", channel: "SMS", to: "Family", when: "A week into the notice period", runs: "amaos", auto: "cancel_care" },
+  { key: "cancels:care-sendoff", section: "Cancellations", step: 4, name: "Last class send-off", channel: "SMS", to: "Family", when: "A few days before the last class", runs: "amaos", auto: "cancel_care" },
+  { key: "cancels:care-staff", section: "Cancellations", step: 5, name: "Last class today", channel: "Staff alert", to: "Staff at that school that day", when: "Morning of the last class", runs: "amaos", auto: "cancel_care" },
+  { key: "cancels:care-survey", section: "Cancellations", step: 6, name: "Exit survey", channel: "SMS", to: "Family", when: "The day after the last class", runs: "amaos", auto: "cancel_care" },
+  { key: "cancels:lowrating", section: "Cancellations", step: 7, name: "Low survey score", channel: "Staff alert", to: "Staff on the low-rating list", when: "When a family rates 1 or 2 out of 5", runs: "amaos", auto: "cancel_care" },
+  { key: "cancels:care-wb60", section: "Cancellations", step: 8, name: "Win-back: 60 days", channel: "SMS", to: "Family", when: "60 days after the last class", runs: "amaos", auto: "cancel_care" },
+  { key: "cancels:care-wb180", section: "Cancellations", step: 9, name: "Win-back: 180 days", channel: "SMS", to: "Family", when: "180 days after the last class", runs: "amaos", auto: "cancel_care" },
+  { key: "changes:link", section: "Membership changes", step: 1, name: "Membership change to sign", channel: "SMS", to: "Family", when: "When staff start a membership change", runs: "amaos", auto: "change_texts" },
+  // Referrals
+  { key: "referrals:first", section: "Referrals", step: 1, name: "Thank you: choose where to get your gift card", channel: "SMS", to: "Member who referred", when: "When the referred family joins", runs: "amaos", auto: "referral_texts" },
+  { key: "referrals:firstSuggest", section: "Referrals", step: 1, name: "Thank you: suggested class for the gift card", channel: "SMS", to: "Member who referred", when: "When the referred family joins and we can suggest a class", runs: "amaos", auto: "referral_texts" },
+  { key: "referrals:confirm", section: "Referrals", step: 3, name: "Gift card class confirmed", channel: "SMS", to: "Member who referred", when: "When they pick the class", runs: "amaos", auto: "referral_texts" },
+  { key: "referrals:remind", section: "Referrals", step: 2, name: "Gift card reminder", channel: "SMS", to: "Member who referred", when: "3 days later, if they haven't picked a class", runs: "amaos", auto: "referral_texts" },
+  { key: "referrals:vm", section: "Referrals", step: 2, name: "After a voicemail: which thank-you?", channel: "SMS", to: "Member who referred", when: "When staff log a voicemail on the thank-you call", runs: "amaos", auto: "referral_texts" },
+  { key: "referrals:booked", section: "Referrals", step: 3, name: "Your thank-you is booked", channel: "SMS", to: "Member who referred", when: "When the reward and class are set", runs: "amaos", auto: "referral_texts" },
+  { key: "hub:refdaily", section: "Referrals", step: 4, name: "New referrals to thank", channel: "Staff alert", to: "Owner and Mark", when: "Daily", runs: "hub", auto: "referral_daily" },
+  // Camp, events, Christmas
+  { key: "hub:campco", section: "Holiday camp", step: 1, name: "Payment not finished: reminder", channel: "SMS", to: "Family", when: "An hour after an unpaid checkout", runs: "hub", auto: "camp_texts", sample: "Hi Sarah, you started booking AMA Holiday Camp for Ava but the payment wasn't finished, so nothing is booked yet. Places are only saved once payment is made. To book, please pay $240 here: (their Square link) Any questions, call us on (02) 9569 1943. AMA" },
+  { key: "hub:campafterpaid", section: "Holiday camp", step: 2, name: "Booking confirmed", channel: "SMS", to: "Family", when: "When the payment goes through", runs: "hub", auto: "camp_texts" },
+  { key: "hub:campremind", section: "Holiday camp", step: 3, name: "Day-before reminder", channel: "SMS", to: "Family", when: "Day before, after 4pm", runs: "hub", auto: "camp_texts" },
+  { key: "campam:staff", section: "Holiday camp", step: 4, name: "Morning staff text", channel: "SMS", to: "Staff approved for that day", when: "7:30am each camp day", runs: "amaos" },
+  { key: "camp:resend", section: "Holiday camp", step: 5, name: "Resend payment link (button)", channel: "SMS", to: "Family", when: "Only when Mark, Tate or Hakan press Resend", runs: "amaos", manual: true, sample: "Same words as the payment reminder, with their own link." },
+  { key: "hub:pno", section: "Events", step: 1, name: "Parents' Night Out: confirmation and reminder", channel: "SMS", to: "Family", when: "When paid, and the day before", runs: "hub" },
+  { key: "hub:prep", section: "Events", step: 2, name: "Prep sessions: confirmation, 7-day and 2-day reminders", channel: "SMS", to: "Family", when: "When booked, 7 and 2 days before", runs: "hub", auto: "prep_reminders" },
+  { key: "hub:evmsg", section: "Events", step: 3, name: "Event messages", channel: "SMS", to: "Family", when: "Hourly checks before events", runs: "hub" },
+  { key: "hub:pv", section: "Events", step: 4, name: "Private lessons: monthly ask and reminders", channel: "SMS", to: "Family", when: "1st and 5th of the month, and the day before", runs: "hub" },
+  { key: "xmas:family", section: "Christmas", step: 1, name: "We're closed today", channel: "SMS", to: "Families of the closed school", when: "10am on each closed day (not Christmas Day or New Year's Day)", runs: "amaos" },
+  { key: "hub:xmasreply", section: "Christmas", step: 2, name: "Auto-reply while closed", channel: "SMS", to: "Anyone who texts in", when: "On closed days", runs: "hub" },
+  // Phone (Kate)
+  { key: "voicecb:callback", section: "Phone (Kate)", step: 1, name: "We have your message", channel: "SMS", to: "Caller", when: "After Kate takes a message", runs: "amaos", auto: "voice_cb_text" },
+  { key: "voicelink:link", section: "Phone (Kate)", step: 2, name: "Booking link for camp or PNO", channel: "SMS", to: "Caller", when: "When Kate offers the link", runs: "amaos", auto: "voice_links" },
+  // Staff and management
+  { key: "hub:staffreport", section: "Staff", step: 1, name: "Daily team report", channel: "Staff alert", to: "Management", when: "7pm daily", runs: "hub", auto: "staff_reports" },
+  { key: "hub:preshift", section: "Staff", step: 2, name: "Shift starts in 30 minutes", channel: "SMS", to: "Rostered staff", when: "30 minutes before each shift", runs: "hub", auto: "clock_alerts", sample: "Hi Tom, reminder: your 4pm shift at AMA Marrickville starts in 30 minutes. Please clock on in the Deputy app when you arrive." },
+  { key: "hub:clock", section: "Staff", step: 3, name: "Clock-on and end-of-shift alerts", channel: "SMS", to: "Staff and manager on duty", when: "When someone hasn't clocked on, and at end of shift", runs: "hub", auto: "clock_alerts" },
+  { key: "hub:latehu", section: "Staff", step: 4, name: "Late follow-up", channel: "SMS", to: "Staff", when: "Daily", runs: "hub", auto: "late_huddle" },
+  { key: "hub:mgmtweekly", section: "Staff", step: 5, name: "Monday management report", channel: "SMS", to: "Mark and managers", when: "Monday", runs: "hub" },
+  { key: "hub:pay", section: "Staff", step: 6, name: "Payroll email and text", channel: "Email", to: "Accounts and Busra", when: "Monday", runs: "hub" },
+  { key: "trial_staff_list", section: "Staff", step: 7, name: "Daily trial list", channel: "Staff alert", to: "Rostered staff", when: "Each day", runs: "amaos", auto: "trial_staff_list" },
+  { key: "enquiry_alerts", section: "Staff", step: 8, name: "New enquiry alerts", channel: "Staff alert", to: "Front desk", when: "Every 15 minutes, new enquiries", runs: "amaos", auto: "enquiry_alerts" },
+];
+
+/** The whole list with each message's state, for the Messages screen. */
+export async function msgList() {
+  const [set, au, sw, smp] = await Promise.all([sql`select key, value, set_by, set_at from ama_os.settings`, sql`select key, owner from ama_os.automations`, sql`select value from ama_os.settings where key = 'sending'`, samples().catch(() => ({} as Record<string, string>))]);
+  const S = new Map(set.map((r) => [s(r.key), r])), A = new Map(au.map((r) => [s(r.key), s(r.owner)])), sending = s(sw[0]?.value) === "on";
+  const ms = await sql`select data from ama_os.cache where key = 'milestones_cfg'`.catch(() => [] as Row[]), msOn = !!(ms[0]?.data as Row | undefined)?.on;
+  const last = await sql`select distinct on (flow, kind) flow, kind, status, at from ama_os.flow_sends order by flow, kind, at desc`.catch(() => [] as Row[]);
+  return CAT.map((m) => {
+    const own = s(S.get("msg:" + m.key)?.value) !== "off", owner = m.auto ? A.get(m.auto) ?? "hub" : m.runs;
+    const setting = m.setting === "milestones" ? msOn : m.setting ? s(S.get(m.setting)?.value) === "on" : true;
+    const runsIn = m.runs === "hub" ? "hub" : owner === "amaos" || !m.auto ? "amaos" : "hub";
+    const on = m.runs === "hub" ? (m.auto ? A.get(m.auto) !== "amaos" : null) : own && setting && (runsIn === "amaos" ? (sending || !m.auto) : true);
+    const lk = last.find((l) => msgKey(s(l.flow), s(l.kind)) === m.key);
+    return { ...m, runsIn, on, own, settingOn: setting, sample: m.sample ?? smp[m.key] ?? "", last: lk ? { status: s(lk.status), at: s(lk.at) } : null, by: s(S.get("msg:" + m.key)?.set_by) };
+  });
+}
+/** Switch one message on or off (Mark or Tate). For a message with its own gate (morning nudge, rebook texts, milestones), the gate follows. */
+export async function msgSet(key: string, on: boolean, who: string) {
+  const m = CAT.find((x) => x.key === key); if (!m) return { ok: false, error: "Unknown message." };
+  if (m.runs === "hub") return { ok: false, error: "The hub sends this one. It is switched by moving it to AMA OS." };
+  await sql`insert into ama_os.settings (key, value, set_by, set_at) values (${"msg:" + key}, ${on ? "on" : "off"}, ${who}, now()) on conflict (key) do update set value = excluded.value, set_by = excluded.set_by, set_at = now()`;
+  if (on && m.setting && m.setting !== "milestones") await sql`insert into ama_os.settings (key, value, set_by, set_at) values (${m.setting}, 'on', ${who}, now()) on conflict (key) do update set value = 'on', set_by = excluded.set_by, set_at = now()`;
+  if (on && m.setting === "milestones") await (await import("./milestones.ts")).msSet(true);
+  if (on && m.auto === "trial_rebook_texts") await sql`insert into ama_os.automations (key, name, what, owner, moved_at, moved_by) values ('trial_rebook_texts', 'Missed and cancelled trial rebook texts', 'SMS', 'amaos', now(), ${who}) on conflict (key) do update set owner = 'amaos', moved_at = now(), moved_by = excluded.moved_by`;
+  await sql`insert into ama_os.audit (actor, role, action, detail) values (${who}, 'owner', 'message switch', ${sql.json({ key, on } as never)})`.catch(() => {});
+  return { ok: true };
+}
+export const CATALOGUE = CAT;

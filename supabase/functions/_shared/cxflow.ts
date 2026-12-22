@@ -347,3 +347,4 @@ export function cxSignFields(v: Row, name: string) {
   }
   return { f, askEarly, self };
 }
+export { careText as cxCareText };

@@ -533,6 +533,7 @@ async function refresh(what: string, school: string) {
     await sql`insert into ama_os.settings (key, value, set_by, set_at) values ('tc_morning', 'on', 'Mark 22 Dec', now()) on conflict (key) do update set value = 'on', set_by = excluded.set_by, set_at = now()`;
     await sql`insert into ama_os.automations (key, name, what, owner, moved_at, moved_by) values ('trial_rebook_texts', 'Missed and cancelled trial rebook texts (day 3, day 14, monthly; cancelled next day)', 'SMS', 'amaos', now(), 'Mark 22 Dec') on conflict (key) do update set owner = 'amaos', moved_at = now(), moved_by = excluded.moved_by`;
     return { ok: true }; }
+  if (what === "msgcat") { const L = await (await import("../_shared/msgcat.ts")).msgList(); return { ok: true, n: L.length, on: L.filter((m) => m.on === true).map((m) => m.key), off: L.filter((m) => m.on === false).map((m) => m.key), hub: L.filter((m) => m.runsIn === "hub").length, nosample: L.filter((m) => !m.sample).map((m) => m.key) }; }
   if (what === "rebookpreview") { const RB = await import("../_shared/rebooktexts.ts"); const p = await RB.rebookTick({ preview: true }); return { ok: true, n: p.length, steps: p.reduce((a: Record<string, number>, x) => { const k = x.split(" | ")[0]; a[k] = (a[k] || 0) + 1; return a; }, {}) }; }
   if (what === "tcroster") { await sql`insert into ama_os.settings (key, value, set_by, set_at) values ('tc_to_roster', 'on', 'Mark (trial audit 22 Dec)', now()) on conflict (key) do update set value = 'on', set_by = excluded.set_by, set_at = now()`; return { ok: true, tc_to_roster: "on" }; } // 22 Dec 2026 (Mark: "do all")
   if (what === "fucount") { const W2 = await import("../_shared/wave2.ts"), L = await W2.followupList({ name: "check" }, { dry: true }) as Record<string, unknown>, it = (L.items ?? []) as Record<string, unknown>[], k: Record<string, number> = {}; it.forEach((x) => { const z = String(x.kind) + (x.noRec ? "+norec" : "") + (x.step ? " [" + x.step + "]" : ""); k[z] = (k[z] || 0) + 1; }); return { ok: true, n: it.length, kinds: k, missing: ((L.missing ?? []) as unknown[]).length, over21: it.filter((x) => Number(x.days) > 21).length }; } // 22 Dec 2026: counts only
@@ -1163,6 +1164,13 @@ Deno.serve(async (req) => {
         from ama_os.staff s order by s.active desc, s.name`; // 11 Dec 2026: switched-off staff listed last, so they can be switched back on
       return json({ ok: true, perms: PERMS, editable: EDITABLE, me: me.email, list: ppl.map((p) => { const f = String(p.name).trim().split(/\s+/)[0].toLowerCase(), raw = (p.perms ?? []) as string[], perms = effectivePerms(raw, String(p.hub_role ?? ""));
         return { email: p.email, m9: String(p.m9 ?? ""), name: p.name, first: f, role: p.role, hubRole: p.hub_role ?? "", signIn: !!p.preview, needPk: !!p.need_passkey || (['owner', 'full', 'admin'].includes(String(p.role)) && !p.skip_second_step), perms, editFree: editFree({ role: String(p.role ?? ""), perms }), roleDefault: perms.length !== raw.length, on: perms.includes("admin") || perms.includes("hub"), always: perms.includes("admin"), blocked: false, off: !p.active }; }) });
+    }
+    if (b.act === "msgcat" || b.act === "msgset") { // 22 Dec 2026 (Mark): every automatic text, email and staff alert in one place, each with its own switch
+      if (!["mark", "tate"].includes(me.first)) return json({ ok: false, error: "Only Mark or Tate can open Messages." });
+      const MC = await import("../_shared/msgcat.ts");
+      if (b.act === "msgset") { const x = b as { key?: string; on?: boolean }; return json(await MC.msgSet(String(x.key ?? ""), !!x.on, String(me.name))); }
+      const sw = await sql`select value from ama_os.settings where key = 'sending'`;
+      return json({ ok: true, sending: String(sw[0]?.value ?? "off"), list: await MC.msgList() });
     }
     if (b.act === "autos") {
       const sw = await sql`select value, set_by, set_at from ama_os.settings where key = 'sending'`;

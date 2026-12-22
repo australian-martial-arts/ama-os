@@ -102,6 +102,7 @@ export async function xmasTick() {
   const p = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: "Australia/Sydney", hour: "2-digit", hourCycle: "h23" }).formatToParts(new Date()).map((x) => [x.type, x.value]));
   const ymd = ymdNow(), hr = Number(p.hour);
   if (!XMAS_AUTO_ON || hr !== 10 || !closedOn(ymd).length) return { ok: true, skip: "not 10am on a closed day", ymd, hr };
+  if (!(await (await import("./msgcat.ts")).msgOn("xmas:family"))) return { ok: true, skip: "switched off in Messages", ymd };
   if (XMAS_NO_AUTO.includes(ymd.slice(5))) return { ok: true, skip: "no automatic text on Christmas Day or New Year's Day", ymd }; // 21 Dec 2026 (Tate)
   const won = await sql`insert into ama_os.cache (key, data, at) values (${"xmasauto_" + ymd}, '{}', now()) on conflict (key) do nothing returning key`;
   if (!won.length) return { ok: true, skip: "already ran today", ymd };

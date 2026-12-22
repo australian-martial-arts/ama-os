@@ -141,6 +141,8 @@ export async function deliver(key: string, m: Msg, run: () => Promise<string>): 
   const newKind = m.kind === "remind"; // AMA OS's own new messages (the hub never sent them), so a 'would send' from before the switch still goes
   if (have.length && !(newKind && have[0].status === "would send") && (have[0].status !== "failed" || Number(have[0].tries) >= 3)) return "already: " + s(have[0].result || have[0].status);
   const live = await owns(m.flow);
+  // 22 Dec 2026 (Mark): every message also has its own switch on the Messages screen. Switched off = not sent and not recorded, so it sends normally once switched back on.
+  if (live) { const MC = await import("./msgcat.ts"); if (!(await MC.msgOn(MC.msgKey(m.flow, m.kind, m.channel)))) return "not sent - switched off in Messages"; }
   let status = "would send", result = "the hub still sends this";
   if (live) { try { result = await run(); } catch (e) { result = "failed - " + String((e as Error)?.message ?? e).slice(0, 200); } status = /^sent|^queued/.test(result) ? (result.startsWith("queued") ? "queued" : "sent") : /^not sent/.test(result) ? "skipped" : "failed"; }
   await sql`insert into ama_os.flow_sends (key, flow, record_id, kind, channel, to_who, subject, body, status, result)

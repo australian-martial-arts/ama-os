@@ -407,3 +407,4 @@ export async function holdExtendNative(me: { name: string }, b: Row) {
 export async function flowLog(flow: string, limit = 80) {
   return await sql`select key, record_id, kind, channel, to_who, subject, body, status, result, at from ama_os.flow_sends where flow = ${flow} order by at desc limit ${limit}`;
 }
+export { careText as holdCareText };
