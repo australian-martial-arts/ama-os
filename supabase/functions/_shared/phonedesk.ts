@@ -11,14 +11,14 @@ const say = (title: string, text: string, secs = 8) => `${HEAD}<YealinkIPPhoneTe
 const sid = async (email: string) => (await sha256("phone:" + email)).slice(0, 12);
 const time = (d: unknown) => new Intl.DateTimeFormat("en-AU", { timeZone: "Australia/Sydney", hour: "numeric", minute: "2-digit" }).format(new Date(d as string));
 
-type Desk = { ghl_user: string; line: string; label: string; key_no: number | null };
+type Desk = { ghl_user: string; line: string; label: string; key_no: number | null; key_kind: string };
 async function onNow(user: string) {
   const r = await sql`select name, staff_email, in_at, until from ama_os.phone_signins where ghl_user = ${user} and out_at is null and until > now() order by in_at desc limit 1`;
   return r.length ? { name: s(r[0].name), email: s(r[0].staff_email), since: r[0].in_at as string, until: r[0].until as string } : null;
 }
-/** Sets the label of one line key, so who's on shows on the idle screen. Off (key_no empty) until it's switched on for that phone. The day is
+/** Sets the label of one line key or soft key (Yealink spells it "programablekey"), so who's on shows on the idle screen. Off (key_no empty) until it's switched on for that phone. The day is
  *  in the label because AMA OS can't reach the phone at 10pm: an old name is easy to spot. Labels only, never account.* (the SIP sign-in). */
-const keyLabel = (no: number, text: string) => `${HEAD}<YealinkIPPhoneConfiguration Beep="yes">\n<Item>linekey.${Number(no)}.label = ${x(text)}</Item>\n</YealinkIPPhoneConfiguration>`;
+const keyLabel = (d: Desk, text: string) => `${HEAD}<YealinkIPPhoneConfiguration Beep="yes">\n<Item>${d.key_kind === "soft" ? "programablekey" : "linekey"}.${Number(d.key_no)}.label = ${x(text)}</Item>\n</YealinkIPPhoneConfiguration>`;
 const day = () => new Intl.DateTimeFormat("en-AU", { timeZone: "Australia/Sydney", weekday: "short" }).format(new Date());
 const menu = (title: string, items: [string, string, string?][]) => `${HEAD}<YealinkIPPhoneTextMenu defaultIndex="1" destroyOnExit="yes" Timeout="60">\n<Title>${x(title)}</Title>\n` +
   items.map(([n, u, d]) => `<MenuItem>\n<Prompt>${x(n)}</Prompt>\n<URI>${x(u)}</URI>\n${d ? `<Dial>${x(d)}</Dial>\n` : ""}</MenuItem>\n`).join("") + "</YealinkIPPhoneTextMenu>";
@@ -64,13 +64,13 @@ async function pinOk(mobile: string, pin: string): Promise<{ ok: boolean; error?
 /** One screen for the phone. step: in | list | who | pin | out, and for whoever is signed in: calls | call | said | dial */
 export async function phoneScreen(b: { key?: unknown; step?: unknown; arg?: unknown; pin?: unknown }): Promise<string> {
   const key = s(b.key), step = s(b.step), arg = s(b.arg);
-  const d = /^[0-9a-f]{32}$/.test(key) ? (await sql`select ghl_user, line, label, key_no from ama_os.phone_desks where key = ${key}`)[0] as unknown as Desk | undefined : undefined;
+  const d = /^[0-9a-f]{32}$/.test(key) ? (await sql`select ghl_user, line, label, key_no, key_kind from ama_os.phone_desks where key = ${key}`)[0] as unknown as Desk | undefined : undefined;
   if (!d) return say("AMA OS", "This phone's link is old. Ask Mark or Tate for the new one.");
   const base = `${SITE}/phone/${key}`, desk = d.label || "this phone";
   if (step === "out") {
     const was = await onNow(d.ghl_user);
     await sql`update ama_os.phone_signins set out_at = now() where ghl_user = ${d.ghl_user} and out_at is null and until > now()`;
-    if (d.key_no) return keyLabel(d.key_no, "Sign In");
+    if (d.key_no) return keyLabel(d, "Sign In");
     return say("Signed out", was ? `${was.name} is signed out. Calls still ring here.` : `Nobody was signed in on ${desk}.`);
   }
   if (["calls", "call", "said", "dial"].includes(step)) {
@@ -108,13 +108,13 @@ export async function phoneScreen(b: { key?: unknown; step?: unknown; arg?: unkn
     return await tx`insert into ama_os.phone_signins (ghl_user, staff_email, name, until) values (${d.ghl_user}, ${p.email}, ${p.name},
       greatest(((now() at time zone 'Australia/Sydney')::date + make_interval(hours => ${CLOSE_HOUR})) at time zone 'Australia/Sydney', now() + interval '1 hour')) returning until`;
   });
-  if (d.key_no) return keyLabel(d.key_no, `${p.name.split(/\s+/)[0].slice(0, 12)} (${day()})`); // their name on the key says it worked
+  if (d.key_no) return keyLabel(d, `${p.name.split(/\s+/)[0].slice(0, 12)} (${day()})`); // their name on the key says it worked
   return say("Signed in", `${p.name}, you're on ${desk} until ${time(r[0].until)}. Press Sign In again to sign out.`);
 }
 
-/** Set-up and who's on now, for the Staff calls tab (Mark and Tate). make: a GHL user to make new links for. user + label: name a phone. user + keyNo: the line key that shows who's on
- *  (empty: off). staff: "all", or the ids of who may sign in. extras: call-backs and the reminder for all staff. out: a GHL user to sign out. */
-export async function phoneDesks(by: { name: string; role?: string }, b: { make?: unknown; out?: unknown; label?: unknown; user?: unknown; staff?: unknown; keyNo?: unknown; extras?: unknown }) {
+/** Set-up and who's on now, for the Staff calls tab (Mark and Tate). make: a GHL user to make new links for. user + label: name a phone. user + keyNo + keyKind: the line or soft key that
+ *  shows who's on (empty: off). staff: "all", or the ids of who may sign in. extras: call-backs and the reminder for all staff. out: a GHL user to sign out. */
+export async function phoneDesks(by: { name: string; role?: string }, b: { make?: unknown; out?: unknown; label?: unknown; user?: unknown; staff?: unknown; keyNo?: unknown; keyKind?: unknown; extras?: unknown }) {
   // the phones GHL has logged calls for
   const lines = await sql`select user_id, max(by_name) as line from ama_os.calls where by_name ilike 'phone voip%' and coalesce(user_id, '') <> '' group by 1 order by 2`;
   if (b.make) {
@@ -127,8 +127,9 @@ export async function phoneDesks(by: { name: string; role?: string }, b: { make?
   if (b.out) await sql`update ama_os.phone_signins set out_at = now() where ghl_user = ${s(b.out)} and out_at is null and until > now()`;
   if (b.user && typeof b.label === "string") await sql`update ama_os.phone_desks set label = ${b.label.replace(/[\u0000-\u001f<>]/g, " ").trim().slice(0, 24)} where ghl_user = ${s(b.user)}`;
   if (b.user && b.keyNo !== undefined) { const k = s(b.keyNo) === "" ? null : Number(b.keyNo);
-    if (k !== null && !(Number.isInteger(k) && k >= 1 && k <= 27)) return { ok: false, error: "The key number is between 1 and 27." };
-    await sql`update ama_os.phone_desks set key_no = ${k} where ghl_user = ${s(b.user)}`; }
+    const soft = b.keyKind === "soft", max = soft ? 4 : 27;
+    if (k !== null && !(Number.isInteger(k) && k >= 1 && k <= max)) return { ok: false, error: `${soft ? "Soft" : "Line"} keys are numbered 1 to ${max}.` };
+    await sql`update ama_os.phone_desks set key_no = ${k}, key_kind = ${soft ? "soft" : "line"} where ghl_user = ${s(b.user)}`; }
   if (b.extras && typeof b.extras === "object") { const e = b.extras as Record<string, unknown>, v = { calls: e.calls === true, remind: e.remind === true };
     await sql`insert into ama_os.settings (key, value, set_by) values ('phone_extras', ${JSON.stringify(v)}, ${by.name}) on conflict (key) do update set value = excluded.value, set_by = excluded.set_by, set_at = now()`;
     await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${by.name}, '', ${s(by.role)}, 'phone-extras', ${sql.json(v)})`; }
@@ -145,14 +146,14 @@ export async function phoneDesks(by: { name: string; role?: string }, b: { make?
     await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${by.name}, '', ${s(by.role)}, 'phone-signin-staff', ${sql.json({ who: b.staff === "all" ? "everyone" : pick.map((p) => p.name) })})`;
   }
   const only = await allowed(), team = (await people(true)).map((p) => ({ id: p.id, name: p.name, ok: !only || only.includes(p.email) })).sort((a, c) => a.name.localeCompare(c.name));
-  const keys = await sql`select ghl_user, key, label, key_no from ama_os.phone_desks`;
+  const keys = await sql`select ghl_user, key, label, key_no, key_kind from ama_os.phone_desks`;
   // today's sign-ins, with the calls each person had on that phone (15 seconds or more, as the dashboard counts them)
   const today = await sql`select p.ghl_user, p.name, p.in_at, least(p.until, coalesce(p.out_at, p.until)) as end_at,
       (select count(*)::int from ama_os.calls c where c.user_id = p.ghl_user and not c.hidden and c.at >= p.in_at and c.at < least(p.until, coalesce(p.out_at, p.until))
         and c.status ~ 'completed|answered' and c.duration >= 15) as calls
     from ama_os.phone_signins p where p.in_at >= date_trunc('day', now() at time zone 'Australia/Sydney') at time zone 'Australia/Sydney' order by p.in_at desc limit 60`;
   return { ok: true, everyone: !only, staff: team, extras: await extras(), phones: await Promise.all(lines.map(async (l) => { const row = keys.find((y) => y.ghl_user === l.user_id), k = row?.key, on = await onNow(s(l.user_id));
-    return { user: s(l.user_id), line: s(l.line), label: s(row?.label), keyNo: row?.key_no ?? null, on: on && { name: on.name, since: on.since, until: on.until },
+    return { user: s(l.user_id), line: s(l.line), label: s(row?.label), keyNo: row?.key_no ?? null, keyKind: s(row?.key_kind) || "line", on: on && { name: on.name, since: on.since, until: on.until },
       today: today.filter((y) => y.ghl_user === l.user_id).map((y) => ({ name: s(y.name), from: y.in_at, to: y.end_at, calls: Number(y.calls) || 0, now: new Date(y.end_at as string).getTime() > Date.now() })), signIn: k ? `${SITE}/phone/${k}/in` : "", signOut: k ? `${SITE}/phone/${k}/out` : "" }; })) };
 }
 
