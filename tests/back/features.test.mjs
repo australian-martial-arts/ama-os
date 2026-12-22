@@ -19,8 +19,8 @@ async function open(scheme, q, saved) {
 }
 try {
   let { p, c } = await open('dark', '');
-  assert.equal(await p.evaluate(() => document.documentElement.getAttribute('data-theme')), null, 'no preview: unchanged');
-  assert.equal(await p.isVisible('#pinEye'), false); await c.close();
+  assert.equal(await p.evaluate(() => document.documentElement.getAttribute('data-theme')), 'dark', 'on for everyone: follows the device without ?preview=1');
+  await c.close();
   ({ p, c } = await open('dark', '?preview=1'));
   assert.equal(await p.evaluate(() => document.documentElement.getAttribute('data-theme')), 'dark', 'follows a dark device');
   await p.evaluate(() => { document.getElementById('stepEmail').hidden = false; });
