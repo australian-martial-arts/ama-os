@@ -136,3 +136,26 @@ export async function deputyMissing() {
   void m;
   return { ok: true, people: out.sort((a, b) => a.name.localeCompare(b.name)) };
 }
+
+/** 22 Dec 2026 (Tate: "check deputy for staff on deputy not on ama os"): read-only. Deputy's active staff that AMA OS's staff list doesn't have
+ *  (matched by mobile, then first name), and whether they're on Hub staff or switched off in AMA OS. Saved to ama_os.cache 'depvsos'. */
+export async function deputyVsOs() {
+  const st = await sql`select name, phone, active from ama_os.staff`, hub = await sql`select data->>'Name' as n, data->>'Mobile' as mob from ama_os.mirror where source = 'Hub staff'`;
+  const NICK: Record<string, string> = { madeleine: "mady", gericho: "geri", jin: "jinwoo" };
+  const emps = await dep("resource/Employee/QUERY", { method: "POST", body: JSON.stringify({ search: { s1: { field: "Active", type: "eq", data: true } }, max: 500 }) }) as Record<string, unknown>[];
+  const cids = emps.map((e) => Number(e.Contact)).filter(Boolean);
+  const cons = cids.length ? await dep("resource/Contact/QUERY", { method: "POST", body: JSON.stringify({ search: { s1: { field: "Id", type: "in", data: cids } }, max: 500 }) }) as Record<string, unknown>[] : [];
+  const C = new Map(cons.map((c) => [Number(c.Id), c]));
+  const fm = (f: string, list: string[]) => list.some((h) => h === f || h === NICK[f] || (h.length >= 3 && f.length >= 3 && (h.startsWith(f) || f.startsWith(h))));
+  const missing: Record<string, unknown>[] = [], inactive: string[] = [];
+  for (const e of emps) {
+    const name = s(e.DisplayName), c = C.get(Number(e.Contact)) ?? {}, mob = [c.Phone1, c.Phone2, c.Phone].map(m9of).find((x) => /^4\d{8}$/.test(x)) ?? "", f = nk(name).split(" ")[0];
+    const hit = st.find((x) => mob && m9of(x.phone) === mob) ?? st.find((x) => fm(f, [nk(x.name).split(" ")[0]]));
+    if (hit) { if (!hit.active) inactive.push(name + " (AMA OS: " + s(hit.name) + ", switched off)"); continue; }
+    const onHub = (mob && hub.some((h) => m9of(h.mob) === mob)) || fm(f, hub.map((h) => nk(h.n).split(" ")[0]));
+    missing.push({ name, hasMobile: !!mob, onHubStaff: onHub, ...(e.Company ? { company: e.Company } : {}) });
+  }
+  const out = { ok: true, at: new Date().toISOString(), deputyActive: emps.length, missing: missing.sort((a, b) => s(a.name).localeCompare(s(b.name))), inactive };
+  await sql`insert into ama_os.cache (key, data, at) values ('depvsos', ${sql.json(out as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`;
+  return out;
+}

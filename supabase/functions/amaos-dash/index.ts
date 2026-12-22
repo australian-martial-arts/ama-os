@@ -511,6 +511,7 @@ async function refresh(what: string, school: string) {
   if (what === "camptick") return await (await import("../_shared/camp.ts")).campTick(); // 22 Dec 2026 (Tate): the holiday camp's timer in AMA OS (paid checks, reminders). Does nothing while camp_native is off
   if (what === "campimport" || what === "campimport:force") return await (await import("../_shared/camp.ts")).campImport(what.endsWith(":force")); // 22 Dec 2026: the hub's camp tabs into AMA OS's camp tables (writes only AMA OS's tables)
   if (what === "campcompare") return await (await import("../_shared/camp.ts")).campCompare(); // 22 Dec 2026: read-only, AMA OS's camp screen against the hub's copy (cache 'campcompare')
+  if (what === "depvsos") return await (await import("../_shared/staffpin.ts")).deputyVsOs(); // 22 Dec 2026: read-only, Deputy staff not on AMA OS (cache depvsos)
   if (what === "deptasks") return await (await import("../_shared/deptask.ts")).depTaskTick(); // 22 Dec 2026 (Tate): Team tasks onto the owner's next Deputy shift
   if (what === "deptaskinfo") { // 22 Dec 2026 (Tate: tasks on a person's next Deputy shift): read-only look at Deputy's Task records (fields and kinds, no names)
     const D = await import("../_shared/deputy.ts"), safe = async (f: () => Promise<unknown>) => { try { return await f(); } catch (e) { return "ERR " + String(e).slice(0, 300); } };
