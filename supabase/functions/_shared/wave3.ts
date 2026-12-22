@@ -293,7 +293,7 @@ type Entry = { run: (me: Me, b: Row) => Promise<Row>; read: (b: Row) => boolean;
 export async function freshOk(tabs?: string[], kind?: string) { if (!tabs?.length) return true;
   const [r, d] = await Promise.all([sql`select source, max(at) as at from (select source, synced_at as at from ama_os.mirror where source = any(${tabs}) union all select source, at from ama_os.mirror_runs where source = any(${tabs}) and at > now() - interval '1 day') x group by source`, /* 15 Dec 2026: an empty tab counts as sent (mirror_runs) */ kind ? sql`select at from ama_os.cache where key = ${"w3dirty:" + kind}` : Promise.resolve([])]);
   const dirty = d[0]?.at ? new Date(d[0].at as string).getTime() : 0; // a change made through the hub since: wait for the hub's fresh copy
-  return tabs.every((x) => { const a = r.find((y) => y.source === x)?.at, t = a ? new Date(a as string).getTime() : 0; return !!t && Date.now() - t < 25 * 60000 && t > dirty; }); }
+  return tabs.every((x) => { const a = r.find((y) => y.source === x)?.at, t = a ? new Date(a as string).getTime() : 0; return !!t && Date.now() - t < 35 * 60000 && t > dirty; }); } // 22 Dec 2026: 35 minutes (the hub sends its slower tabs every 15 minutes and sometimes misses one run)
 /** A change to this kind went through the hub: AMA OS's copy is behind until the hub sends the tabs again. */
 export async function w3Dirty(kind: string) {
   const ks = Object.entries(W3).filter(([k, e]) => e.fresh && (k === kind || e.writes?.includes(kind))).map(([k]) => k);

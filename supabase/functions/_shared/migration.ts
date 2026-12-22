@@ -1,7 +1,7 @@
 // 8 Dec 2026 (Mark): the live "moving to AMA OS" bar at the top of AMA OS (Mark and Tate only). Update with every build,
 // together with the Progress tracker in the Claude Doc "Hub to AMA OS: what's left to move".
 export const MIGRATION = {
-  at: "2026-12-22T17:40:00+11:00",
+  at: "2026-12-22T18:37:00+11:00",
   actions: { total: 236, native: 132, viaHub: 53, hubOnly: 51 }, // hub actions: done by AMA OS itself / work from AMA OS but the hub does it / not in AMA OS yet
   viaKinds: ["abslogin", "absnsi", "abstext", "absvideo", "bbcsignup", "campapprove", "campcash", "camprefund", "campswap", "camptexts", "cgd", "docopen", "epblist", "epbnewstaff", "epbsave", "evcal", "execemail", "gcans", "gcask", "gcget", "gmoney", "gnums", "gradefix", "gradelist", "gradepace", "gradesave", "gradesend", "ihub", "instrday", "ldg", "mdspam", "mhub", "mkreq", "mvid", "perflog", "pno", "pnotexts", "prepadd", "preplink", "preplist", "preppaid", "prepsess", "prepview", "reclog", "shopcancel", "shopcheckout", "shopstatus", "skills", "stars", "tcabsenttext", "tcresend", "upcoming", "xmashub"],
   lists: { native: 18, total: 18 }, // daily staff lists
