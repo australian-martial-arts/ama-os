@@ -113,6 +113,46 @@ export async function campResend(me: Me, b: Row) {
   return { ok: true, sent: out.filter((x) => /^sent/.test(s(x.result))).length, results: out };
 }
 
+/* 22 Dec 2026 (Tate: "build it out fully into amaos"): Edit and Move days on a camp booking, done by AMA OS (hub campEdit_ / campMove_),
+   for everyone who sees the camp page, Bianca included. Each change goes to the hub's Camp bookings tab by sheet row. Sends nothing. */
+const campRow = async (row: number) => (await tab("Camp bookings", "Booking ID")).find((x) => x._row === row);
+const stamp = () => new Intl.DateTimeFormat("en-AU", { timeZone: "Australia/Sydney", day: "numeric", month: "short" }).format(new Date());
+async function rowSet(row: number, f: Row, who: string) { await sql`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values ('Camp bookings', ${String(row)}, '_row', 'set', ${sql.json(f as never)}, ${who})`; }
+export async function campEdit(me: Me, b: Row): Promise<Row> {
+  if (!CAMP_VIEW.includes(me.first.toLowerCase())) return { ok: false, error: "Management only." };
+  const PARENT = ["Parent first", "Parent last", "Mobile", "Email"], CHILD = ["Child", "Age", "Member", "Medical", "Allergies", "Medication", "Pickup people", "Emergency contact", "Photo OK"];
+  const set = (b.set ?? {}) as Row, keys = Object.keys(set).filter((k) => PARENT.includes(k) || CHILD.includes(k)), note = s(b.note).slice(0, 500);
+  if (!keys.length && !note) return { ok: false, error: "Nothing to change." };
+  const val: Record<string, string> = {}; for (const k of keys) val[k] = s(set[k]).slice(0, 500);
+  if ("Mobile" in val) { val.Mobile = val.Mobile.replace(/\D/g, "").replace(/^61(?=4)/, "0"); if (!/^04\d{8}$/.test(val.Mobile)) return { ok: false, error: "Please enter an Australian mobile number, like 0412 345 678 (the camp texts go to it)." }; }
+  if ("Email" in val) val.Email = val.Email.toLowerCase();
+  if ("Email" in val && val.Email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val.Email)) return { ok: false, error: "That email does not look right." };
+  if ("Child" in val && !val.Child) return { ok: false, error: "The child needs a name." };
+  if ("Parent first" in val && !val["Parent first"]) return { ok: false, error: "The parent needs a first name." };
+  if ("Age" in val && val.Age) { const n = Number(val.Age); if (!(n >= 5 && n <= 13 && Math.floor(n) === n)) return { ok: false, error: "Age must be 5 to 13." }; }
+  if ("Member" in val && !["Yes", "No", "Not sure", ""].includes(val.Member)) return { ok: false, error: "Member must be Yes, No or Not sure." };
+  if ("Photo OK" in val && !["Yes", "No", ""].includes(val["Photo OK"])) return { ok: false, error: "Photo OK must be Yes or No." };
+  const rows = await tab("Camp bookings", "Booking ID"), row = Number(b.row), r = rows.find((x) => x._row === row); if (!r) return { ok: false, error: "Booking not found." };
+  const id = s(r["Booking ID"]); if (b.id && s(b.id) !== id) return { ok: false, error: "The bookings changed: refresh and try again." };
+  const changed: string[] = [], per = new Map<number, Row>();
+  for (const k of keys) { const targets = PARENT.includes(k) ? rows.filter((x) => s(x["Booking ID"]) === id) : [r]; let any = false;
+    for (const x of targets) { const cur = k === "Mobile" ? s(x[k]).replace(/^(?=4)/, "0") : s(x[k]); if (cur !== val[k]) { const f = per.get(x._row) ?? {}; f[k] = k === "Mobile" ? "'" + val[k] : val[k]; per.set(x._row, f); any = true; } }
+    if (any) changed.push(k); }
+  if (changed.length || note) { const f = per.get(row) ?? {}; f["Notes"] = (s(r["Notes"]) + " [Edited by " + me.name + " " + stamp() + (changed.length ? ": " + changed.join(", ") : "") + (note ? " - " + note : "") + "]").trim(); per.set(row, f); }
+  for (const [rr, f] of per) await rowSet(rr, f, me.name);
+  return { ok: true, changed };
+}
+export async function campMove(me: Me, b: Row): Promise<Row> {
+  if (!CAMP_VIEW.includes(me.first.toLowerCase())) return { ok: false, error: "Management only." };
+  const rows = await tab("Camp bookings", "Booking ID"), row = Number(b.row), r = rows.find((x) => x._row === row); if (!r) return { ok: false, error: "Booking not found." };
+  const valid = new Set(campDays().map((d) => s(d.date))), days = [...new Set(((b.days ?? []) as unknown[]).map(s))].filter((d) => valid.has(d)).sort();
+  const was = s(r["Days"]), count = Number(r["Day count"]) || 0;
+  if (days.length !== count) return { ok: false, error: "Pick exactly " + count + " day" + (count === 1 ? "" : "s") + " (same number as booked, so the price stays the same)." };
+  const taken: Record<string, number> = {}; rows.filter((x) => /^paid/i.test(s(x["Status"]))).forEach((x) => s(x["Days"]).split(",").map((y) => y.trim().slice(0, 10)).filter(Boolean).forEach((d) => { taken[d] = (taken[d] || 0) + 1; }));
+  const full = days.filter((d) => !was.includes(d) && (taken[d] || 0) >= CAMP.cap); if (full.length && CAMP.live) return { ok: false, error: "Full: " + full.join(", ") };
+  await rowSet(row, { "Days": days.join(", "), "Notes": (s(r["Notes"]) + " [Moved by " + me.name + " " + stamp() + ": was " + was + "]").trim() }, me.name);
+  return { ok: true };
+}
 export async function campHub(me: Me, b: Row) {
   const first = me.name.toLowerCase().split(" ")[0], noMoney = ["laurie", "phu"].includes(first);
   const [rows, staffRows, appr, log, people] = await Promise.all([tab("Camp bookings", "Booking ID"), tab("Camp staff", "Emp ID"), tab("Camp roster", "Emp ID"), tab("Camp roster log", "At"), depMeta().then((m) => m.people)]);

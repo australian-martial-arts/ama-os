@@ -1820,6 +1820,11 @@ Deno.serve(async (req) => {
           if (H && kind === "absnsilist" && await H.hubSetReady("ABS_NSI")) return json({ ...(await H.absNsiList()), native: true });
         } catch (e) { console.log(kind + " native failed, hub instead: " + String((e as Error).message ?? e).slice(0, 120)); }
       }
+      if (kind === "campedit" || kind === "campmove") { // 22 Dec 2026 (Tate: "build it out fully into amaos"): done by AMA OS, nothing through the hub
+        const W3m = await import("../_shared/wave3.ts"), m3 = { name: String(me.name), first: me.first, hubRole };
+        const r = kind === "campedit" ? await W3m.campEdit(m3, body as Record<string, unknown>) : await W3m.campMove(m3, body as Record<string, unknown>);
+        if (r.ok) await askHubToCopy(me.name); await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, ${kind + " (native)"}, ${sql.json({ body, ok: r.ok } as never)})`; return json(r);
+      }
       if (kind === "campupdate") { // 15 Dec 2026 (Mark: "get it across asap"): a camp booking's status, notes and follow-up, saved by AMA OS (hub campUpdate_)
         if (!["mark", "sarah", "hakan", "ridvan", "busra", "laurie", "phu", "tate", "bianca"].includes(String(me.first))) return json({ ok: false, error: "Management only." });
         const W1 = await import("../_shared/wave1.ts"), rows = await W1.tab("Camp bookings", "Booking ID"), r = rows.find((x) => x._row === Number((body as Record<string, unknown>).row));
