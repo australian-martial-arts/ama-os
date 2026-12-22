@@ -504,7 +504,9 @@ async function refresh(what: string, school: string) {
     const groups = await safe(() => D.dep("resource/TaskGroup/QUERY", { method: "POST", body: JSON.stringify({ search: { s1: { field: "Id", type: "gt", data: 0 } }, max: 20 }) }));
     const mine = await safe(() => D.dep("my/tasks"));
     const strip = (x: unknown) => Array.isArray(x) ? x.map((r: Record<string, unknown>) => { const o: Record<string, unknown> = {}; for (const [k, v] of Object.entries(r)) o[k] = typeof v === "string" && /Question|Answer|Comment|Name|Title|Description/i.test(k) ? "<" + v.length + " chars>" : typeof v === "object" && v ? "{obj}" : v; return o; }) : x;
-    return { ok: true, info: typeof info === "object" ? Object.keys((info as Record<string, unknown>).fields as Record<string, unknown> ?? info as Record<string, unknown>) : info, assoc: typeof info === "object" ? (info as Record<string, unknown>).assocs ?? (info as Record<string, unknown>).joins : null, recent: strip(recent), setups: strip(setups), groups: strip(groups), mine: Array.isArray(mine) ? mine.length : typeof mine };
+    const out = { ok: true, info: typeof info === "object" ? Object.keys((info as Record<string, unknown>).fields as Record<string, unknown> ?? info as Record<string, unknown>) : info, assoc: typeof info === "object" ? (info as Record<string, unknown>).assocs ?? (info as Record<string, unknown>).joins : null, recent: strip(recent), setups: strip(setups), groups: strip(groups), mine: Array.isArray(mine) ? mine.length : typeof mine };
+    await sql`insert into ama_os.cache (key, data, at) values ('deptaskinfo', ${sql.json(out as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`;
+    return out;
   }
   if (what === "ghlcallread") return await (await import("../_shared/ghlcallread.ts")).ghlCallsRead(); // 21 Dec 2026 (Tate): finished calls marked read in GHL
   if (what === "xmassms") return await (await import("../_shared/xmashours.ts")).xmasTick(); // 21 Dec 2026 (Tate): Christmas closed-day text, 10am Sydney
