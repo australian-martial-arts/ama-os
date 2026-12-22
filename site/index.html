@@ -10,7 +10,13 @@
   <link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icons/apple-180.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="theme-color" content="#1B7A3D"><meta name="apple-mobile-web-app-title" content="AMA OS">
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"></noscript>
-  <script>try { if (localStorage.getItem('amaosTheme') === 'dark') document.documentElement.setAttribute('data-theme', 'dark'); } catch (e) {}</script>
+  <script>try { if (localStorage.getItem('amaosTheme') === 'dark') document.documentElement.setAttribute('data-theme', 'dark'); } catch (e) {}
+  /* 22 Dec 2026 (site features): previewed for Mark first. ?preview=1 turns the preview on for this tab; FEAT_ALL turns it on for everyone. */
+  var FEAT_ALL = false; try { if (/[?&]preview=1/.test(location.search)) sessionStorage.setItem('amaosFeatPreview', '1'); } catch (e) {}
+  function featOn() { try { return FEAT_ALL || sessionStorage.getItem('amaosFeatPreview') === '1'; } catch (e) { return FEAT_ALL; } }
+  function themeAuto() { try { if (!featOn() || localStorage.getItem('amaosTheme')) return; var dk = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches;
+    if (dk) document.documentElement.setAttribute('data-theme', 'dark'); else document.documentElement.removeAttribute('data-theme'); } catch (e) {} }
+  themeAuto();</script>
   <style>
     /* Same look as the AMA Hub (25 Nov 2026 light layout): white menu, green header, gold accents. */
     :root { --bg:#f3f5f4; --panel:#fff; --panel-2:#f7f9f8; --line:#e1e7e3; --line-2:#d3dcd6; --ink:#15241b; --ink-2:#4d5f54; --ink-3:#77897e;
@@ -691,8 +697,18 @@
 .mw-more{background:transparent;border:1px solid #2f4236;color:#e8efe9;border-radius:10px;min-height:40px;padding:0 14px;font:inherit;font-size:13px;cursor:pointer}
 .mw-tag{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:3px 8px;border-radius:6px;margin-right:8px}
 </style>
+  <style>
+    /* 22 Dec 2026 (site features, approved by Tate; preview for Mark first): a skip link for keyboard users, and Show on the PIN */
+    .skiplink { position: absolute; left: 12px; top: -60px; z-index: 1000; background: var(--panel); color: var(--ink); border: 2px solid var(--gold, #c9a100); border-radius: 10px; padding: 10px 14px; font-weight: 600; text-decoration: none; }
+    .skiplink:focus { top: 12px; }
+    #osMain:focus { outline: none; }
+    .pinwrap { position: relative; } .pinwrap input { width: 100%; padding-right: 72px; }
+    .pineye { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); border: 0; background: none; color: var(--ink-2); font: inherit; font-size: 14px; font-weight: 600; padding: 8px 10px; border-radius: 8px; cursor: pointer; }
+    .pineye:hover { background: var(--panel-2); } .pineye:focus-visible { outline: 2px solid var(--gold, #c9a100); outline-offset: 1px; }
+  </style>
 </head>
 <body>
+  <a class="skiplink" id="skipLink" href="#osMain" hidden>Skip to content</a>
   <div class="gate" id="gate">
     <main class="card">
       <img class="logo" src="/img/v1/ama-logo.webp" alt="AMA">
@@ -709,7 +725,7 @@
           <label for="email">Your mobile number</label>
           <input id="email" type="tel" inputmode="tel" autocomplete="tel webauthn" required placeholder="04xx xxx xxx">
           <label for="pin">Your hub PIN</label>
-          <input id="pin" type="password" inputmode="numeric" autocomplete="current-password" required placeholder="PIN">
+          <div class="pinwrap"><input id="pin" type="password" inputmode="numeric" autocomplete="current-password" required placeholder="PIN"><button type="button" class="pineye" id="pinEye" hidden aria-label="Show PIN" aria-pressed="false">Show</button></div>
           <button class="btn" id="sendBtn" type="submit">Sign in</button>
         </form>
       </section>
@@ -749,7 +765,7 @@
       <div class="foot">Signed in as <b id="whoName"></b> · <span id="whoRole"></span><br><button class="link" type="button" id="pkSettingsBtn" style="padding:4px 0">Passkeys</button> · <span id="instLink" hidden><button class="link" type="button" id="instBtn" style="padding:4px 0">Install app</button> · </span><button class="link" type="button" id="outBtn" style="padding:4px 0">Sign out</button><br><button class="link" type="button" id="impBtn" hidden style="padding:4px 0">Report a problem</button></div>
     </aside>
     <div class="scrim" id="scrim"></div>
-    <div class="main">
+    <div class="main" id="osMain" tabindex="-1">
       <header class="bar">
         <button type="button" class="hbtn menuBtn" id="menuBtn" aria-label="Menu">☰</button>
         <button type="button" class="hbtn" id="osBackBtn" hidden title="Back to the last screen (Alt + Left arrow)">&#8592; Back</button>
@@ -1250,6 +1266,14 @@
       $('themeBtn').setAttribute('aria-label', d ? 'Light mode' : 'Dark mode'); }
     $('themeBtn').onclick = function () { var d = document.documentElement.getAttribute('data-theme') === 'dark'; if (d) document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme', 'dark');
       try { localStorage.setItem('amaosTheme', d ? 'light' : 'dark'); } catch (e) {} themeLabel(); };
+    /* 22 Dec 2026 (site features, preview): the device's dark or light setting until someone picks one with the button (kept);
+       a skip link for keyboard users; Show/Hide on the PIN. On for Mark and Tate once signed in, or with ?preview=1. */
+    function featApply() { if (!featOn()) return; themeAuto(); try { themeLabel(); } catch (e) {} $('skipLink').hidden = false; $('pinEye').hidden = false; }
+    try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function () { themeAuto(); try { themeLabel(); } catch (e) {} }); } catch (e) {}
+    $('skipLink').onclick = function (e) { e.preventDefault(); var m = $('osMain'); if (m && m.offsetParent) m.focus(); else { var f = document.querySelector('section:not([hidden]) input, section:not([hidden]) button'); if (f) f.focus(); } };
+    $('pinEye').onclick = function () { var p = $('pin'), show = p.type === 'password'; p.type = show ? 'text' : 'password'; this.textContent = show ? 'Hide' : 'Show';
+      this.setAttribute('aria-pressed', String(show)); this.setAttribute('aria-label', show ? 'Hide PIN' : 'Show PIN'); p.focus(); };
+    featApply();
     /* Connections (owners): AMA OS's own EFC and GHL keys. Saved privately, never shown again. */
     function loadConns() {
       var el = $('tabConn'); el.innerHTML = '<h2 class="sec">Connections</h2><p class="note">Loading…</p>';
@@ -1736,7 +1760,7 @@
       window.AMA_HUB_USER = { name: j.name, role: j.hubRole || j.role }; // 7 Dec 2026: for the hub screens running inside AMA OS (hubscreens.js)
       $('whoName').textContent = j.name; $('whoRole').textContent = (ROLE[j.role] || j.role); $('barName').textContent = String(j.name || '').split(' ')[0];
       if ($('impBtn')) { $('impBtn').hidden = !I.improve.can(); $('impBtn').onclick = function () { document.body.classList.remove('menu'); go('improve'); }; } // 20 Dec 2026: Report a problem
-      themeLabel(); show('stepIn'); msg(''); go('home'); loadDash(); loadMig(); loadEos(); setTimeout(ctlStart, 2500); setTimeout(loadAlertBar, 3000); setTimeout(askInstall, 1800); setInterval(function () { if (document.visibilityState === 'visible') loadEos(); }, 120000);
+      try { if (/^(mark|tate)\b/i.test(String((ME && ME.name) || ''))) { sessionStorage.setItem('amaosFeatPreview', '1'); featApply(); } } catch (e) {} $('pin').type = 'password'; themeLabel(); show('stepIn'); msg(''); go('home'); loadDash(); loadMig(); loadEos(); setTimeout(ctlStart, 2500); setTimeout(loadAlertBar, 3000); setTimeout(askInstall, 1800); setInterval(function () { if (document.visibilityState === 'visible') loadEos(); }, 120000);
     }
     /* 8 Dec 2026 (Mark): live "moving to AMA OS" bar at the top, Mark and Tate only. Updated with every build; refreshes every 2 minutes. */
     var MIG_OPEN = false;
