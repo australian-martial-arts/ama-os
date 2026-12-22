@@ -80,7 +80,7 @@ async function staffMatches(q: string, all: boolean): Promise<Staff[]> {
 
 const NICK: Record<string, string> = { mady: "madeleine", maddy: "madeleine", geri: "gericho", jinwoo: "jin" }; // confirmed by Tate, 9 Dec 2026
 /** The Deputy employee for a staff member: the same full name, else the only one with that first name and last-name start. */
-async function employeeOf(name: string) {
+export async function employeeOf(name: string) {
   const m = await meta(), n = nk(name), [f, ...rest] = n.split(" "), l = rest.join(" ");
   let e = m.people.find((x) => nk(x.name) === n);
   if (!e) { const c = m.people.filter((x) => { const p = nk(x.name).split(" "); return p[0] === f && (!l || !p[1] || p.slice(1).join(" ").startsWith(l[0])); }); if (c.length === 1) e = c[0]; }

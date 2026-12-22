@@ -550,6 +550,7 @@
       '<div style="display:flex;gap:10px;align-items:flex-start"><button class="tm-ck' + (t.status === 'done' ? ' on' : '') + '" style="margin-top:9px" data-ck>' + (t.status === 'done' ? ic('<path d="M6 12.5l4 4 8-9"/>', 13) : '') + '</button><textarea class="tm-in" data-k="title" rows="1" style="font-size:17px;font-weight:700;resize:none">' + esc(t.title) + '</textarea></div>' +
       '<div class="two"><label>Owner<select class="tm-in" data-k="owner"><option value="">No owner</option>' + mem.map(function (k) { return '<option value="' + esc(k) + '"' + (k === t.owner ? ' selected' : '') + '>' + esc(nm(k)) + '</option>'; }).join('') + '</select></label>' +
       '<label>Status<select class="tm-in" data-k="status">' + opt(ST, t.status) + '</select></label></div>' +
+      '<div data-dep style="font-size:13px;color:var(--ink-2)"></div>' + // 22 Dec 2026 (Tate): their next Deputy shift, and the task on it
       '<div class="two"><label>Due<input type="date" class="tm-in" data-k="due" value="' + esc(t.due) + '"></label><label>Priority<select class="tm-in" data-k="priority">' + opt(PRI, t.priority) + '</select></label></div>' +
       '<label>Section<input class="tm-in" data-k="section" value="' + esc(t.section) + '" list="tmSecs2" placeholder="e.g. Venue, Invitations, Food"><datalist id="tmSecs2">' + secs.map(function (x) { return '<option value="' + esc(x) + '">'; }).join('') + '</datalist></label>' +
       '<label>Notes<textarea class="tm-in" data-k="notes" rows="3" placeholder="Details, links, what done looks like">' + esc(t.notes) + '</textarea></label>' +
@@ -569,8 +570,29 @@
     var sa = host.querySelector('[data-subadd]'); sa.onkeydown = function (e) { if (e.key === 'Enter' && sa.value.trim()) { var v = sa.value.trim(); sa.value = ''; call({ op: 'sub', task: t.id, add: v }).then(function () { openTask(t.id); loadTasks(true); }).catch(fail); } };
     host.querySelectorAll('[data-sub]').forEach(function (cb) { cb.onchange = function () { call({ op: 'sub', task: t.id, toggle: +cb.getAttribute('data-sub') }).then(function () { openTask(t.id); loadTasks(true); }).catch(fail); }; });
     host.querySelectorAll('[data-subx]').forEach(function (b) { b.onclick = function () { call({ op: 'sub', task: t.id, drop: +b.getAttribute('data-subx') }).then(function () { openTask(t.id); loadTasks(true); }).catch(fail); }; });
+    depBox(host.querySelector('[data-dep]'), t, can);
     var tcm = host.querySelector('[data-tcm]'); wireMsgs(tcm, 'thread'); loadImgs(tcm);
     wireComposer(host.querySelector('[data-comp="task"]'), 'task', { key: 'k' + t.id, task: t.id, ch: t.ch, nofocus: true });
+  }
+
+  /* 22 Dec 2026 (Tate: "it shows when their next shift is from deputy and then also when that happens it adds the task to their shift on deputy"):
+     the owner's next shift, and a tick to put the task on it. AMA OS adds it to that shift's note in Deputy from 3 hours before it starts. */
+  function depBox(el, t, can) {
+    if (!el) return; var dep = t.dep || {}, o = t.owner || '';
+    if (['mark', 'tate'].indexOf(String(first(S.me.key) || '').toLowerCase()) < 0) { el.innerHTML = ''; return; } // Mark's and Tate's logins first (Mark's rule for new screens)
+    if (!o || o.indexOf('s:') !== 0) { el.innerHTML = ''; return; }
+    var who = first(o);
+    var draw = function (shift, err) {
+      var done = !!dep.at, on = !!dep.on;
+      el.innerHTML = '<div style="border:1px solid var(--line,#e5e5e5);border-radius:10px;padding:10px 12px">' +
+        '<div><b>' + esc(who) + '\u2019s next shift:</b> ' + (shift ? esc(shift) : err ? '<span style="color:#b42318">' + esc(err) + '</span>' : 'None in Deputy in the next 2 weeks') + '</div>' +
+        (done ? '<div style="margin-top:6px">Added to their shift in Deputy' + (dep.shift ? ' (' + esc(dep.shift) + ')' : '') + ' ' + esc(ago(dep.at)) + '.</div>'
+          : '<label style="display:flex;gap:8px;align-items:center;margin-top:6px;font-weight:400"><input type="checkbox" data-depon' + (on ? ' checked' : '') + (can ? '' : ' disabled') + '> Add this task to their next shift in Deputy</label>' +
+            (on ? '<div style="color:var(--ink-3);margin-top:4px">It goes on the shift\u2019s note in Deputy 3 hours before the shift starts, so ' + esc(who) + ' sees it on that shift.' + (dep.err ? ' <span style="color:#b42318">' + esc(dep.err) + '</span>' : '') + '</div>' : '')) + '</div>';
+      var cb = el.querySelector('[data-depon]'); if (cb) cb.onchange = function () { dep.on = cb.checked; t.dep = dep; call({ op: 'taskupd', id: t.id, f: { dep: cb.checked } }).then(function () { draw(shift, err); loadTasks(true); }).catch(fail); };
+    };
+    el.innerHTML = '<div style="color:var(--ink-3)">Checking ' + esc(who) + '\u2019s next shift in Deputy\u2026</div>';
+    call({ op: 'nextshift', member: o }).then(function (r) { if (!el.isConnected) return; draw(r && r.shift, r && !r.ok ? r.error : ''); }).catch(function (e) { draw(null, String(e && e.message || e)); });
   }
 
   // ---------- other views: Activity, My tasks, Saved, Search

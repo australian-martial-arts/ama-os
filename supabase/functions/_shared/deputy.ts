@@ -181,9 +181,9 @@ function localUnix(s: string) {
   const off = (u: number) => { const l = local(u); return (Date.UTC(+l.slice(0, 4), +l.slice(5, 7) - 1, +l.slice(8, 10), +l.slice(11, 13), +l.slice(14, 16)) / 1000) - u; };
   let u = guess - off(guess); u = guess - off(u); return u;
 }
-const brkOf = (r: Record<string, unknown>) => Math.max(0, Math.round(((Number(r.EndTime) - Number(r.StartTime)) / 3600 - (Number(r.TotalTime) || 0)) * 60));
-async function getRoster(id: number) { const r = await dep("resource/Roster/" + id) as Record<string, unknown>; if (!r || !r.Id) throw new Error("Shift " + id + " not found in Deputy"); return r; }
-async function putRoster(o: { id: number; start: number; end: number; emp: number; unit: number; brk: number; note: string }) {
+export const brkOf = (r: Record<string, unknown>) => Math.max(0, Math.round(((Number(r.EndTime) - Number(r.StartTime)) / 3600 - (Number(r.TotalTime) || 0)) * 60));
+export async function getRoster(id: number) { const r = await dep("resource/Roster/" + id) as Record<string, unknown>; if (!r || !r.Id) throw new Error("Shift " + id + " not found in Deputy"); return r; }
+export async function putRoster(o: { id: number; start: number; end: number; emp: number; unit: number; brk: number; note: string }) {
   const body: Record<string, unknown> = { intStartTimestamp: o.start, intEndTimestamp: o.end, intRosterEmployee: o.emp || 0, intOpunitId: o.unit, intMealbreakMinute: o.brk || 0, strComment: o.note || "", blnPublish: 1, blnForceOverwrite: 1 };
   if (o.id) body.intRosterId = o.id;
   return await dep("supervise/roster", { method: "POST", body: JSON.stringify(body) }) as Record<string, unknown>;

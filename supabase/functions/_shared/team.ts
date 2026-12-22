@@ -136,7 +136,7 @@ async function taskList(ch: string) {
       (select count(*)::int from ama_os.team_files f where f.task_id = t.id) as nfiles from ama_os.team_tasks t where t.channel_id = ${ch} and t.archived_at is null order by t.sort, t.id`;
   const sub = t.length ? await sql`select * from ama_os.team_subtasks where task_id in ${sql(t.map((x) => Number(x.id)))} order by sort, id` : [];
   return t.map((x) => ({ id: Number(x.id), ch: x.channel_id, section: x.section, title: x.title, notes: x.notes, owner: x.owner, status: x.status, priority: x.priority, due: x.due ? s(x.due).slice(0, 10) : "",
-    created_by: x.created_by, created_at: x.created_at, done_at: x.done_at, done_by: x.done_by, comments: x.comments, nfiles: x.nfiles, sort: x.sort,
+    created_by: x.created_by, created_at: x.created_at, done_at: x.done_at, done_by: x.done_by, dep: { on: !!x.dep_on, shift: s(x.dep_shift), at: x.dep_at, err: s(x.dep_err) }, comments: x.comments, nfiles: x.nfiles, sort: x.sort,
     subs: sub.filter((y) => Number(y.task_id) === Number(x.id)).map((y) => ({ id: Number(y.id), title: y.title, done: y.done })) }));
 }
 const dateOk = (v: unknown) => /^\d{4}-\d{2}-\d{2}$/.test(s(v)) ? s(v) : null;
@@ -323,6 +323,10 @@ export async function teamApi(who: Who, b: Row): Promise<Row> {
     return { ok: true }; }
 
   // ---------- projects and tasks
+  if (op === "nextshift") { // 22 Dec 2026 (Tate): a person's next shift from Deputy, shown on a task
+    const Pm = await P(), p = Pm.get(s(b.member)); if (!p || p.guest) return { ok: true, shift: null };
+    try { const D = await import("./deptask.ts"); const sh = await D.nextShift(p.name); return { ok: true, shift: sh ? sh.text : null, name: p.first }; } catch (e) { return { ok: false, error: "Deputy: " + String(e).slice(0, 120) }; }
+  }
   if (op === "tasks") { const ch = s(b.ch); await need(ch); return { ok: true, tasks: await taskList(ch) }; }
   if (op === "mytasks") {
     const rows = await sql`select t.id, t.title, t.status, t.priority, t.due, t.section, t.channel_id, c.name as chan, c.kind from ama_os.team_tasks t join ama_os.team_channels c on c.id = t.channel_id join ama_os.team_members m on m.channel_id = t.channel_id and m.member = ${who.key}
@@ -336,6 +340,7 @@ export async function teamApi(who: Who, b: Row): Promise<Row> {
     const r = (await sql`insert into ama_os.team_tasks (channel_id, section, title, notes, owner, status, priority, due, sort, created_by) values (${ch}, ${s(b.section).slice(0, 80)}, ${title}, ${s(b.notes).slice(0, 8000)},
       ${owner}, ${STATUS.includes(s(b.status)) ? s(b.status) : "todo"}, ${PRI.includes(s(b.priority)) ? s(b.priority) : ""}, ${dateOk(b.due)}, ${Number(mx)}, ${who.key}) returning id`)[0];
     await sql`update ama_os.team_channels set last_at = now() where id = ${ch}`;
+    if (b.dep && owner.startsWith("s:")) await sql`update ama_os.team_tasks set dep_on = true where id = ${r.id}`; // 22 Dec 2026: on their next Deputy shift (deptask.ts)
     if (owner && owner !== who.key && owner.startsWith("s:")) { const Pm = await P(); const c = await chanRow(ch); const { notify } = await import("./push.ts");
       await notify([Pm.get(owner)?.first ?? ""], { title: "New task for you" + (c ? " in " + c.name : ""), body: title + (dateOk(b.due) ? " (due " + dateOk(b.due) + ")" : ""), url: "/#/team?c=" + ch + "&k=" + r.id, tag: "team-task-" + r.id }).catch(() => null); }
     return { ok: true, id: Number(r.id) };
@@ -349,6 +354,8 @@ export async function teamApi(who: Who, b: Row): Promise<Row> {
     if ("section" in f) await sql`update ama_os.team_tasks set section = ${s(f.section).slice(0, 80)} where id = ${t.id}`;
     if ("priority" in f && PRI.includes(s(f.priority))) await sql`update ama_os.team_tasks set priority = ${s(f.priority)} where id = ${t.id}`;
     if ("due" in f) await sql`update ama_os.team_tasks set due = ${dateOk(f.due)} where id = ${t.id}`;
+    if ("dep" in f) await sql`update ama_os.team_tasks set dep_on = ${!!f.dep}, dep_err = '' where id = ${t.id}`; // 22 Dec 2026: on their next Deputy shift
+    if ("owner" in f && s(f.owner) !== t.owner && !t.dep_roster) await sql`update ama_os.team_tasks set dep_shift = '', dep_err = '' where id = ${t.id}`;
     if ("sort" in f && isFinite(Number(f.sort))) await sql`update ama_os.team_tasks set sort = ${Number(f.sort)} where id = ${t.id}`;
     if ("owner" in f && s(f.owner) !== t.owner) { const o = s(f.owner);
       if (o && !(await sql`select 1 from ama_os.team_members where channel_id = ${ch} and member = ${o}`).length) return { ok: false, error: "Add them to the project first." };
