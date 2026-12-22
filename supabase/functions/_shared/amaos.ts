@@ -126,7 +126,8 @@ export async function requireStaff(req: Request): Promise<{ staff?: Staff; error
     where active and ((${u.digits} <> '' and regexp_replace(coalesce(phone, ''), '\\D', '', 'g') = ${u.digits})
                       or (${u.email} <> '' and email = ${u.email}))
     order by (role = 'full') desc, preview desc limit 1`;
-  if (!rows.length || !rows[0].preview) return { error: "Not allowed.", status: 403 };
+  if (!rows.length) return { error: "Not allowed.", status: 403 };
+  if (!rows[0].preview) return { error: "AMA OS isn't open for you yet. Your PIN is saved, and we'll let you know when it's ready.", status: 403 }; // 22 Dec 2026 (Tate)
   const s = rows[0];
   // 21 Dec 2026 (Tate): on AMA OS's second address mobile + PIN is enough for owners and admins (as the sign-in check in me.ts says);
   // before this, every change they made there was refused with "Confirm it's you first". "Needs a passkey" still applies everywhere.
