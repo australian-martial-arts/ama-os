@@ -2397,6 +2397,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
       if (!j || !j.ok) { if (quiet) return; if (b) { window.AMAOS_TOAST((j && j.error) || 'That didn\u2019t work. Try again.'); loadVoiPhones(null, true); return; }
         box.innerHTML = voCard('Desk phones', null, '<p class="vo-empty">Couldn\u2019t load the desk phones.</p>'); return; }
       if (quiet && box.querySelector('details[open]')) return;
+      j.extras = j.extras || {}; j.staff = j.staff || []; if (j.everyone == null) j.everyone = true; // the page can go live a few minutes before the server: still show the phones
       var tm = function (d) { return new Date(d).toLocaleTimeString('en-AU', { timeZone: 'Australia/Sydney', hour: 'numeric', minute: '2-digit' }); }, open = b ? b.make || b.user : "";
       box.innerHTML = '<style>#vsPhones .vp-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin:0 0 12px;align-items:start}#vsPhones .vp{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}' +
         '#vsPhones .vp-top{display:flex;align-items:center;gap:12px;min-height:52px}#vsPhones .vp-top .w{flex:1;min-width:0}#vsPhones .vp-l{display:block;font-size:13px;color:var(--ink-2)}#vsPhones .vp-n{display:flex;align-items:center;gap:8px;font-size:22px;line-height:30px;font-weight:600;color:var(--ink);overflow-wrap:anywhere}' +
