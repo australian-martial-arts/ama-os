@@ -37,8 +37,15 @@
     return n;
   }
   function host(ip) { return String(ip || '').trim().replace(/^https?:\/\//, '').replace(/\/.*$/, ''); }
+  /* 22 Dec 2026 (Tate: a second call locks the phone's sign-in page for 3 minutes): Yealink's guide says the phone only asks again
+     "if the web browser does not remember the user name and password". So the login rides along on the first call from this browser
+     tab only; later calls send none and the browser's remembered sign-in is used, instead of a fresh sign-in each call.
+     Tate's and Mark's logins first, while it's tested on the desk phones. */
+  function deskTry() { try { var f = (window.AMAOS_ME && window.AMAOS_ME().name || '').split(' ')[0].toLowerCase(); return f === 'tate' || f === 'mark'; } catch (e) { return false; } }
   function url(ph, n) { // 18 Dec 2026: a phone's limited "user" login rides along, so staff never see the sign-in box
-    var cr = ph.user && ph.pw ? encodeURIComponent(ph.user) + ':' + encodeURIComponent(ph.pw) + '@' : '';
+    var ak = 'amaDeskAuth:' + host(ph.ip), once = deskTry(), sent = false; try { sent = once && sessionStorage.getItem(ak) === '1'; } catch (e) {}
+    var cr = ph.user && ph.pw && !sent ? encodeURIComponent(ph.user) + ':' + encodeURIComponent(ph.pw) + '@' : '';
+    if (cr && once) { try { sessionStorage.setItem(ak, '1'); } catch (e) {} }
     return (ph.https ? 'https://' : 'http://') + cr + host(ph.ip) + '/servlet?key=number=' + encodeURIComponent(n); }
   function toast(t) { if (window.AMAOS_TOAST) window.AMAOS_TOAST(t, null, 7000); }
   function popup(u) { var w = window.open(u, 'amaDeskDial', 'width=420,height=280'); if (w) setTimeout(function () { try { w.close(); } catch (e) {} }, 8000); return !!w; }
