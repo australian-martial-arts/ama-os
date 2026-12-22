@@ -5969,6 +5969,10 @@ const MGMT = { viewers: ['mark', 'sarah', 'hakan', 'ridvan', 'busra', 'laurie', 
 
 function mgmtMarketingOnly_(who) { return (MGMT.marketingOnly || []).indexOf(String((who && who.name) || '').toLowerCase().split(' ')[0]) > -1; }
 function mgmtCanSee_(who) { return MGMT.viewers.indexOf(String((who && who.name) || '').toLowerCase().split(' ')[0]) > -1; }
+/* 22 Dec 2026 (Tate): the holiday camp page and its actions (open, update, edit, move days, cash, add a day, camp texts) for management
+   and Bianca. Refunds and connecting Square stay management only. */
+const CAMP_EXTRA = ['bianca'];
+function campCanSee_(who) { return mgmtCanSee_(who) || CAMP_EXTRA.indexOf(String((who && who.name) || '').toLowerCase().split(' ')[0]) > -1; }
 
 function hubMgmt_(who, b) {
   if (!mgmtCanSee_(who)) return { ok: false, error: 'Management only.' };
@@ -19228,7 +19232,7 @@ function campCell_(x) { return x instanceof Date ? campYmd_(x) : String(x).slice
 function campStaffLink_(empId) { return 'https://train.australianmartialarts.com.au/holiday-camp-availability?t=' + partyTokenFor_(empId); }
 /* management: the camp page in the hub */
 function campHub_(who, b) {
-  if (!mgmtCanSee_(who)) return { ok: false, error: 'Management only.' };
+  if (!campCanSee_(who)) return { ok: false, error: 'Management only.' };
   try { campCheckPaid_(); } catch (e) { }
   const noMoney = mgmtNoMoney_(who), rows = campRows_(), days = campDays_(), staffRows = campSheet_('staff').getDataRange().getValues().slice(1);
   const avail = {}; staffRows.forEach(function (r) { const d = campCell_(r[2]); (avail[d] = avail[d] || []).push(String(r[1])); });
@@ -19265,7 +19269,7 @@ function campHub_(who, b) {
 }
 /* management: change one booking row (status, instructor notes, trial, follow-up stage) */
 function campUpdate_(who, b) {
-  if (!mgmtCanSee_(who)) return { ok: false, error: 'Management only.' };
+  if (!campCanSee_(who)) return { ok: false, error: 'Management only.' };
   const allowed = ['Status', 'Instructor notes', 'Trial offered', 'Trial booked', 'Follow-up stage', 'Notes'];
   const sh = campSheet_(), H = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String), row = Number(b.row);
   if (!(row > 1) || row > sh.getLastRow()) return { ok: false, error: 'Booking not found.' };
@@ -19328,7 +19332,7 @@ function campReferrals_(rows) {
 }
 /* reschedule: move one child to different camp days (same number of days, so the price does not change) */
 function campMove_(who, b) {
-  if (!mgmtCanSee_(who)) return { ok: false, error: 'Management only.' };
+  if (!campCanSee_(who)) return { ok: false, error: 'Management only.' };
   const sh = campSheet_(), H = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String), row = Number(b.row);
   if (!(row > 1) || row > sh.getLastRow()) return { ok: false, error: 'Booking not found.' };
   const valid = {}; campDays_().forEach(function (d) { valid[d.date] = 1; });
@@ -19345,7 +19349,7 @@ function campMove_(who, b) {
    every row of the booking; the child's details on that child's row only. Days and money are not changed here (Move days / Add day / refund).
    Only the fields sent are changed; a note records who changed what. Sends nothing. */
 function campEdit_(who, b) {
-  if (!mgmtCanSee_(who)) return { ok: false, error: 'Management only.' };
+  if (!campCanSee_(who)) return { ok: false, error: 'Management only.' };
   const PARENT = ['Parent first', 'Parent last', 'Mobile', 'Email'], CHILD = ['Child', 'Age', 'Member', 'Medical', 'Allergies', 'Medication', 'Pickup people', 'Emergency contact', 'Photo OK'];
   const set = (b && b.set) || {}, keys = Object.keys(set).filter(function (k) { return PARENT.indexOf(k) > -1 || CHILD.indexOf(k) > -1; }), note = String((b && b.note) || '').trim().slice(0, 500);
   if (!keys.length && !note) return { ok: false, error: 'Nothing to change.' };
@@ -19391,7 +19395,7 @@ function campLink_(who, b) {
 }
 /* 27 Nov 2026 (Hakan): cash is accepted for walk-ins only. Marks a booking paid in cash (management). */
 function campCash_(who, b) {
-  if (!mgmtCanSee_(who)) return { ok: false, error: 'Management only.' };
+  if (!campCanSee_(who)) return { ok: false, error: 'Management only.' };
   const id = String((b && b.id) || ''); if (!id) return { ok: false, error: 'No booking.' };
   const lock = LockService.getScriptLock(); lock.waitLock(10000);
   try {
@@ -19485,7 +19489,7 @@ function campRemindTick_() {
 }
 /* management: see the camp texts exactly as families and staff will get them */
 function campTexts_(who) {
-  if (!mgmtCanSee_(who)) return { ok: false, error: 'Management only.' };
+  if (!campCanSee_(who)) return { ok: false, error: 'Management only.' };
   const ex = [{ 'Booking ID': 'HC1127EXAMPLE', 'Parent first': 'Sarah', 'Parent last': 'Smith', Mobile: '0400 000 000', Child: 'Leo Smith', Age: 7, Member: 'No', Days: '2027-01-04, 2027-01-05, 2027-01-08', Medical: '', Allergies: 'Peanuts', Medication: '', 'Trial offered': 'Asked for a free trial before camp', Total: 240 }];
   const d = campDays_().filter(function (x) { return new Date(x.date + 'T12:00:00').getDay() === 5; })[0];
   return { ok: true, on: { parent: CAMP.parentTextsOn, staff: CAMP.staffAlertOn, remind: CAMP.remindOn, email: CAMP.emailOn }, email: campEmailText_(ex), confirm: smsClean_(campConfirmText_(ex)), remind: smsClean_(campRemindText_('Sarah', ['Leo'], d)), staff: smsClean_(campStaffText_(ex)) }; // previews show the text as sent (no emoji)
@@ -25893,7 +25897,7 @@ function rikuHoldFix1Dec() { const sh = holdSheet_(), C = {}; HOLD.headers.forEa
    Paste this block near the other camp functions (e.g. just after campAddDay-related code, or
    anywhere at top level in Code.gs). Then wire the route in (see note at the bottom). */
 function campAddDay_(who, b) {
-  if (typeof mgmtCanSee_ === 'function' && !mgmtCanSee_(who)) return { ok: false, error: 'Management only.' };
+  if (!campCanSee_(who)) return { ok: false, error: 'Management only.' };
   const id = String((b && b.id) || '').trim(), child = String((b && b.child) || '').trim();
   let add = (b && b.days && b.days.length) ? b.days : (b && b.day ? [b.day] : []);
   add = add.map(function (d) { return String(d).trim(); }).filter(Boolean);
