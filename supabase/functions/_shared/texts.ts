@@ -258,7 +258,12 @@ export async function textsApi(me: { name: string; first: string }, b: Row) {
         let since = new Date(r.at as string).getTime(); for (const x of ch) { const t = new Date(x.at as string).getTime(); if (t >= since) continue; if (x.d === 0 || t + x.d * 1000 >= since - 120000) since = t; else break; }
         r.since = new Date(since).toISOString(); }
       for (const r of live) { const m9 = s(r.fam_key); r.with = "";
-        if (r.dir === "out") { r.with = r.by_name ? "Called by " + s(r.by_name) : ""; continue; }
+        if (r.dir === "out") { // 22 Dec 2026 (Tate: "if you know the phone and who is signed in then no need to show for everyone"): who made the call,
+          // the person signed in on that desk phone at the time, or the GHL user's own name; the card then shows only to them
+          const u = s((await sql`select user_id from ama_os.calls where id = ${r.id}`)[0]?.user_id);
+          const on = u ? (await sql`select name from ama_os.phone_signins where ghl_user = ${u} and in_at <= ${r.at}::timestamptz + interval '1 minute' and coalesce(out_at, until) > ${r.at}::timestamptz order by in_at desc limit 1`)[0] : null;
+          const nm = on ? s(on.name) : /^phone voip/i.test(s(r.by_name)) ? "" : s(r.by_name);
+          r.owner = nm.split(/\s+/)[0].toLowerCase(); r.with = nm ? "Called by " + nm : ""; continue; }
         if (m9.length === 9 && (await sql`select 1 from ama_os.callbacks where right(regexp_replace(coalesce(mobile, ''), '\\D', '', 'g'), 9) = ${m9} and connect_at > now() - interval '3 minutes' limit 1`).length) { r.with = "Kate is putting them through to staff"; continue; }
         if (r.by_name) { r.with = "Talking to staff (" + s(r.by_name) + ")"; continue; }
         if (m9.length === 9 && (await sql`select 1 from ama_os.voice_calls where at > ${r.at}::timestamptz - interval '1 minute' and right(regexp_replace(coalesce(input->>'mobile', ''), '\\D', '', 'g'), 9) = ${m9} limit 1`).length) r.with = "Talking to Kate"; }

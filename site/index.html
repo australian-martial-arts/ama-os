@@ -6754,6 +6754,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
         css(); var box = document.getElementById('clBox'); if (!box) { box = document.createElement('div'); box.id = 'clBox'; document.body.appendChild(box); }
         var live = /ringing|in-progress|initiated|queued/.test(c.status || '') && !c.duration && Date.now() - new Date(c.at).getTime() < (/in-progress/.test(c.status || '') ? 2 * 3600e3 : 180e3) /* 22 Dec 2026: still ringing after 3 minutes = GHL never said it ended */ /* 18 Dec 2026: as long as GHL says it's still going */, miss = !live && (!c.duration || /no-answer|missed|busy|cancel|voicemail|fail/.test(c.status || '')), out = c.dir === 'out'; // 17 Dec 2026 (Tate): outbound calls too
         if (out) miss = false;
+        if (out && c.owner && c.owner !== who()) { var o2 = box.querySelector('[data-cl="' + c.id + '"]'); if (o2) o2.remove(); return; } // 22 Dec 2026 (Tate): a call out shows only to whoever made it, when we know who
         // 18 Dec 2026 (Tate: "should go away if the call is done"): the card follows the call. An outgoing call's card goes when it ends;
         // an incoming one turns into "Just called" or "Missed call".
         var st = live ? 'live' : miss ? 'miss' : 'done', old = box.querySelector('[data-cl="' + c.id + '"]') || (c.conv_id ? box.querySelector('[data-cv="' + c.conv_id + '"]') : null);
