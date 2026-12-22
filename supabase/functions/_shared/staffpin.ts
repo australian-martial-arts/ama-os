@@ -163,3 +163,29 @@ export async function deputyVsOs() {
   await sql`insert into ama_os.cache (key, data, at) values ('depvsos', ${sql.json(out as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`;
   return out;
 }
+
+// 22 Dec 2026: Mark OK'd this exact text (via Tate, "yes send") for staff choosing a PIN before AMA OS opens for them. No emoji.
+export const PIN_PREP = "AMA: Hi {first}, please set your staff PIN for AMA OS here: {link} We're just getting things ready before AMA OS goes live, so there's nothing else you need to do yet. The link works once and runs out in 3 days.";
+const PREP_24 = ["Arsh", "Asia", "Beatrix", "Blake", "Dali", "Derya", "Harrison", "Harry O’Reilly", "James", "Josh", "Kai", "Lara Greaves", "Louise", "Maxie Hayes", "Nicole", "Shelby",
+  "Bella", "Claire Passmore", "Isabella Roch", "Jinwoo Chu", "Martyn Smith", "Oscar Loudon", "Scarlett Turnbull", "Ting"];
+/** The one-off PIN text to these 24 (22 Dec 2026, Mark's OK via Tate). Each person once only (ama_os.flow_sends 'pinprep'); someone with a PIN by now is skipped.
+ *  Results (names, sent or why not; never the links) in ama_os.cache 'pinprep'. */
+export async function pinPrepSend() {
+  const res: { name: string; sent: boolean; why?: string }[] = [];
+  for (const nm of PREP_24) {
+    const st = (await sql`select email, name, phone from ama_os.staff where active and name = ${nm} limit 1`)[0];
+    if (!st) { res.push({ name: nm, sent: false, why: "not on AMA OS staff" }); continue; }
+    const done = await sql`insert into ama_os.flow_sends (key, flow, record_id, kind, channel, to_who, status) values (${"pinprep:" + s(st.email)}, 'pinprep', ${s(st.email)}, 'link', 'sms', ${s(st.name)}, 'sent') on conflict do nothing returning key`;
+    if (!done.length) { res.push({ name: nm, sent: false, why: "already sent" }); continue; }
+    if ((await sql`select 1 from ama_os.staff_pins where phone = ${s(st.phone)}`).length) { res.push({ name: nm, sent: false, why: "has a PIN already" }); continue; }
+    const row = await hubRow(s(st.email)); if (!row) { res.push({ name: nm, sent: false, why: "not on Hub staff with a mobile" }); continue; }
+    const tk = [...crypto.getRandomValues(new Uint8Array(24))].map((x) => x.toString(16).padStart(2, "0")).join("");
+    await sql`insert into ama_os.cache (key, data, at) values (${"pinlink_" + await sha256("pin:" + tk)}, ${sql.json({ email: row.email, name: row.name, by: "Tate (PIN text)" } as never)}, now())`;
+    const why = await ghlText(row.m9, PIN_PREP.replace("{first}", row.name.split(" ")[0]).replace("{link}", "https://ama-os.train-ama.com/pin/#" + tk));
+    await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values ('Tate', '', 'owner', 'staff pin link texted', ${sql.json({ who: row.name, ok: !why, batch: "pinprep" } as never)})`;
+    res.push({ name: nm, sent: !why, ...(why ? { why } : {}) });
+  }
+  const out = { ok: true, at: new Date().toISOString(), sent: res.filter((r) => r.sent).length, res };
+  await sql`insert into ama_os.cache (key, data, at) values ('pinprep', ${sql.json(out as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`;
+  return out;
+}
