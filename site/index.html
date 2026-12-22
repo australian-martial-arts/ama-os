@@ -6565,7 +6565,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
     /* 22 Dec 2026 (Tate: "on family profiles we can add a task about them"): Tasks about this family, on the family card. They live in the
        Team project "Family tasks", with an owner, a due date and the option to go on the owner's next Deputy shift. Mark and Tate first. */
     function famTasks(key, fi) {
-      if (['Mark', 'Tate'].indexOf(ME.first) < 0) return; var out = $('findOut'), w = $('famWrap'); if (!out || !w) return;
+      if (['mark', 'tate'].indexOf(String(ME.first || '').toLowerCase()) < 0) return; var out = $('findOut'), w = $('famWrap'); if (!out || !w) return;
       var box = document.createElement('div'); box.id = 'famTasks'; box.className = 'box'; box.style.cssText = 'margin:0 0 12px;padding:12px 14px;overflow:visible';
       out.insertBefore(box, w); var D = null, adding = false;
       var famName = function () { var h = w.querySelector('h2'); return (fi && fi.title) || (h ? h.textContent.trim() : '') || ''; };
