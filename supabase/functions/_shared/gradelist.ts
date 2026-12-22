@@ -32,7 +32,7 @@ export async function gradeList(me: { name: string }) {
   if (!data.length) return { ok: false, error: "No EFC grading data yet." };
   const rev: Record<string, Row> = {};
   for (const r of rv) if (roundOf(r["Round"]) === GRADE.round) rev[s(r["Key"])] = { d: s(r["Decision"]), t: yes(r["Technique help"]), tn: s(r["Technique note"]), n: s(r["Note"]), by: s(r["Reviewed by"]), at: stamp(r["Reviewed at"]),
-    s: stamp(r["Sent at"]), rp: s(r["Reply"]), rpa: stamp(r["Reply at"]), f: s(r["EFC fix"]), fn: s(r["EFC fix note"]), fb: s(r["EFC fix by"]), fx: stamp(r["EFC fixed at"]) };
+    s: stamp(r["Sent at"]), rp: s(r["Reply"]), rpa: stamp(r["Reply at"]), f: s(r["EFC fix"]), fn: s(r["EFC fix note"]), fb: s(r["EFC fix by"]), fx: stamp(r["EFC fixed at"]).split(" ").slice(0, 2).join(" ") }; // the hub shows only the day here (d MMM)
   const parM: Record<string, { first: string; mob: string }> = {}; for (const r of par) parM[s(r["Member ID"])] = { first: s(r["Parent first name"]), mob: last9(r["Parent mobile"]) };
   const t = todayYmd(), today = utc(t), PZ = pauses(holds, cx, t), out: Record<string, Row[]> = {}; let pulled = "";
   for (const r of data) {
