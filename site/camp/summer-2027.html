@@ -644,6 +644,19 @@ footer b{color:#fff}
   function drawRun() { $('tl').innerHTML = ((S.info && S.info.runSheet) || []).filter(function (r) { return !/staff|prepare showcase/i.test(r[1]); }).map(function (r) { return '<div><b>' + esc(r[0]) + '</b><span>' + esc(r[1]) + '</span></div>'; }).join(''); }
 
   $('addKid').onclick = function () { S.kids.push({ name: '', age: '', member: '', days: S.kids[S.cur].days.slice(), medical: '', allergies: '', medication: '', stay: '', trial: false }); S.cur = S.kids.length - 1; drawAll(); };
+  /* 22 Dec 2026 (back-button review): a half-filled booking is kept in this tab (sessionStorage) if the family goes Back or the page reloads,
+     and the button isn't left on "Saving your booking…" when Back brings the page back from the browser's cache. Cleared once booked. */
+  var draftClear = function () { };
+  (function () {
+    var K = 'amaDraft:camp', F = $('form'); if (!F) return;
+    function save() { try { var o = { kids: S.kids, f: {} }; ['first', 'last', 'mobile', 'email', 'pickup', 'collectors', 'emergency', 'heard', 'notes'].forEach(function (n) { var el = F.elements[n]; if (el) o.f[n] = el.value; }); sessionStorage.setItem(K, JSON.stringify(o)); } catch (e) { } }
+    try { var d = JSON.parse(sessionStorage.getItem(K) || 'null');
+      if (d) { Object.keys(d.f || {}).forEach(function (n) { var el = F.elements[n]; if (el && !el.value) el.value = d.f[n]; });
+        if (Array.isArray(d.kids) && d.kids.some(function (k) { return k && k.name; })) { S.kids = d.kids; S.cur = 0; try { if (typeof drawAll === 'function') drawAll(); else drawKids(); } catch (e) { } } } } catch (e) { }
+    F.addEventListener('input', save); F.addEventListener('change', save); F.addEventListener('click', function () { setTimeout(save, 0); });
+    addEventListener('pageshow', function (e) { var g = $('go'); if (e.persisted && g && /^Saving/.test(g.textContent)) { g.disabled = false; try { if (typeof drawTot === 'function') drawTot(); else g.innerHTML = 'Book and pay <span id="goAmt">($' + total() + ')</span>'; } catch (x) { } } });
+    draftClear = function () { try { sessionStorage.removeItem(K); } catch (e) { } };
+  })();
   $('form').onsubmit = function (e) {
     e.preventDefault(); var f = e.target, err = $('err'), v = function (n) { return (f.elements[n].value || '').trim(); };
     S.errs = checkAll(); drawKids(); markParent(); errSum();
@@ -656,6 +669,7 @@ footer b{color:#fff}
       .then(function (r) {
         if (!r || !r.ok) { go.disabled = false; go.innerHTML = 'Book and pay <span id="goAmt">($' + total() + ')</span>'; err.textContent = (r && r.error) || 'Something went wrong. Please try again or call (02) 9569 1943.'; return; }
         S.shareMsg = r.share ? shareData(r.share) : null;
+        draftClear();
         try { if (S.shareMsg) sessionStorage.setItem('amaCampShare', JSON.stringify(S.shareMsg)); } catch (x) { }
         /* 30 Nov 2026 (Mark): remember the booking so the ad conversion fires once when they come back paid (non-members only) */
         try { sessionStorage.setItem('amaCampConv', JSON.stringify({ id: r.id, total: Number(r.total) || total(), nm: S.kids.some(function (k) { return k.member !== 'Yes'; }) })); } catch (x) { }

@@ -752,7 +752,7 @@
     <div class="main">
       <header class="bar">
         <button type="button" class="hbtn menuBtn" id="menuBtn" aria-label="Menu">☰</button>
-        <button type="button" class="hbtn" id="backBtn" hidden title="Back to the last screen (Alt + Left arrow)">&#8592; Back</button>
+        <button type="button" class="hbtn" id="osBackBtn" hidden title="Back to the last screen (Alt + Left arrow)">&#8592; Back</button>
         <img src="https://assets.cdn.filesafe.space/mJHWOMMUzCTf7U6UVESA/media/6abcae596c64b8e488a7587f.png" alt="">
         <span class="brand">AMA <span>OS</span></span>
         <form id="findForm"><kbd class="fq-k" id="qsKbd">Ctrl K</kbd><input id="findQ" placeholder="Find a family or student" autocomplete="off" aria-label="Find a family or student" aria-controls="findDrop" aria-autocomplete="list"><div id="findDrop" class="fdrop" hidden role="listbox"></div></form>
@@ -1043,13 +1043,15 @@
       Object.keys(tabs).forEach(function (k) { if (tabs[k] !== t0[k]) q.push(k + '=' + encodeURIComponent(tabs[k])); });
       var v = CUR || 'home', slug = v.indexOf('hub:') === 0 ? v : (osViewId(v) || v);
       return (slug === 'home' && !OS_PLACE.fn && !q.length) ? '' : '#/' + encodeURIComponent(slug).replace(/%3A/g, ':') + (OS_PLACE.fn ? '/' + OS_PLACE.fn : '') + (q.length ? '?' + q.join('&') : ''); }
-    function osPlaceSave() { if (!OS_PLACE.restored || OS_PLACE.applying) return; var h = osUrl(), here = location.pathname + location.search;
+    function osPlaceSave() { if (typeof OSM !== 'undefined' && OSM.skip) { setTimeout(osPlaceSave, 60); return; } if (!OS_PLACE.restored || OS_PLACE.applying) return; var h = osUrl(), here = location.pathname + location.search;
       if (h === (location.hash === '#' ? '' : location.hash)) return;
-      var step = h.split('?')[0] !== OS_PLACE.last; OS_PLACE.last = h.split('?')[0];
-      try { history[step ? 'pushState' : 'replaceState']({ os: 1 }, '', here + h); if (step) { OS_PLACE.depth = (OS_PLACE.depth || 0) + 1; backShow(); } } catch (e) {} }
+      var key = osStepKey(h), step = key !== OS_PLACE.last; OS_PLACE.last = key;
+      try { if (step) OS_PLACE.depth = (OS_PLACE.depth || 0) + 1; history[step ? 'pushState' : 'replaceState']({ os: 1, i: OS_PLACE.depth || 0 }, '', here + h); if (step) backShow(); } catch (e) {} }
+    /* 22 Dec 2026 (back-button review): a screen, or a family card on Find, is one Back step; tabs and filters only update the address */
+    function osStepKey(h) { var f = /[?&]fam=([^&]*)/.exec(h || ''); return (h || '').split('?')[0] + (f ? '|' + f[1] : ''); }
     /* 10 Dec 2026 (Mark): a Back button, as the installed app has no browser toolbar. Goes to the screen you were on before. */
-    function backShow() { var b = document.getElementById('backBtn'); if (b) b.hidden = !(OS_PLACE.depth > 0); }
-    (function () { var b = document.getElementById('backBtn'); if (b) b.onclick = function () { if (OS_PLACE.depth > 0) history.back(); }; })();
+    function backShow() { var b = document.getElementById('osBackBtn'); if (b) b.hidden = !(OS_PLACE.depth > 0); }
+    (function () { var b = document.getElementById('osBackBtn'); if (b) b.onclick = function () { if (OS_PLACE.depth > 0) history.back(); }; })();
     document.addEventListener('click', function () { setTimeout(osPlaceSave, 0); }, true); // a tab tap shows in the address straight away
     function osOpen(id) { var x = I[id]; if (!x) return; // open a menu item, as a tap in the menu does
       if (x.fn && DJ && DJ.me && DJ.me.hub) { OS_PLACE.fn = id; var tries = 0, t = setInterval(function () { if (typeof window[x.fn] === 'function') { clearInterval(t); try { window[x.fn](); } catch (e) {} } else if (++tries > 40) clearInterval(t); }, 250); return; }
@@ -1064,12 +1066,19 @@
         else if (slug && slug !== 'home' && /^(list:|sec:)?[a-z0-9]+$/.test(slug)) go(slug); else go('home');
         if (fn && I[fn] && I[fn].fn && roleSees(fn)) osOpen(fn);
       } catch (e) {}
-      OS_PLACE.applying = false; OS_PLACE.last = osUrl().split('?')[0]; }
+      OS_PLACE.applying = false; OS_PLACE.last = osStepKey(osUrl()); }
     function osPlaceRestore() { if (OS_PLACE.restored) return; OS_PLACE.restored = true; OS_PLACE.tabs0 = osTabsGet();
       var h = /^#\//.test(location.hash) ? location.hash : ''; try { h = h || sessionStorage.getItem('amaosLink') || ''; sessionStorage.removeItem('amaosLink'); sessionStorage.removeItem('amaosPlace'); } catch (e) {}
-      if (h) { osApply(h); try { history.replaceState({ os: 1 }, '', location.pathname + location.search + osUrl()); } catch (e) {} } }
-    window.addEventListener('popstate', function () { OS_PLACE.depth = Math.max(0, (OS_PLACE.depth || 0) - 1); backShow(); });
-    window.addEventListener('popstate', function () { if (OS_PLACE.restored && !/^#[a-z]+$/.test(location.hash)) osApply(location.hash); }); // Back and Forward
+      if (h) { osApply(h); var u = osUrl(); try { if (u) { history.replaceState({ os: 1, i: 0 }, '', location.pathname + location.search); history.pushState({ os: 1, i: 1 }, '', location.pathname + location.search + u); OS_PLACE.depth = 1; backShow(); } else history.replaceState({ os: 1, i: 0 }, '', location.pathname + location.search); } catch (e) {} } }
+    /* 22 Dec 2026 (back-button review): Back closes an open pop-up (menu, bell, Ctrl+K, a panel) before it leaves the screen */
+    var OSM = { close: null, skip: false };
+    window.osModalOpen = function (close) { if (OSM.close) return; OSM.close = close; try { history.pushState({ os: 1, i: OS_PLACE.depth || 0, m: 1 }, '', location.href); } catch (e) {} };
+    window.osModalDone = function () { if (!OSM.close) return; OSM.close = null; if (history.state && history.state.m) { OSM.skip = true; history.back(); setTimeout(function () { OSM.skip = false; }, 800); } };
+    window.addEventListener('popstate', function (e) {
+      if (OSM.skip) { OSM.skip = false; return; }
+      if (OSM.close) { var c = OSM.close; OSM.close = null; try { c(); } catch (x) {} return; }
+      var st = e.state || {}; OS_PLACE.depth = typeof st.i === 'number' ? st.i : Math.max(0, (OS_PLACE.depth || 0) - 1); backShow();
+      if (OS_PLACE.restored && !/^#[a-z]+$/.test(location.hash)) osApply(location.hash); }); // Back and Forward
     /* 8 Dec 2026 (Tate): links inside the hub's screens point at hub pages (#close, #book, #holdlist...). Open the AMA OS screen instead;
        a hub page AMA OS doesn't have yet (#cancel: the cancellation form) opens in the hub in a new tab. */
     var HUB_HASH = { check: 'check', followup: 'trials', cxlist: 'requests', holdlist: 'holds', referrals: 'referrals', close: 'close', mgmt: 'mgmtd', absent: 'absent',
@@ -1940,7 +1949,8 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
           '#shPanel table{width:100%;border-collapse:collapse;font-size:13.5px}#shPanel td,#shPanel th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left}#shPanel th{font-size:11.5px;color:var(--ink-3);font-weight:600;text-transform:uppercase;letter-spacing:.04em}' +
           '#shPanel .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}#shPanel .note2{font-size:12.5px;color:var(--ink-3);margin-top:10px}.sh-click{cursor:pointer}.sh-click:hover{background:var(--panel-2)}';
         document.head.appendChild(st); o.onclick = function (e) { if (e.target === o) o.classList.remove('on'); }; document.addEventListener('keydown', function (e) { if (e.key === 'Escape') o.classList.remove('on'); }); }
-      o.innerHTML = '<div class="pn" role="dialog" aria-modal="true"><button type="button" class="x" aria-label="Close">&times;</button>' + html + '</div>'; o.classList.add('on');
+      o.innerHTML = '<div class="pn" role="dialog" aria-modal="true"><button type="button" class="x" aria-label="Close">&times;</button>' + html + '</div>'; o.classList.add('on'); osModalOpen(function () { o.classList.remove('on'); });
+      if (!o._mo) { o._mo = new MutationObserver(function () { if (!o.classList.contains('on')) osModalDone(); }); o._mo.observe(o, { attributes: true, attributeFilter: ['class'] }); }
       o.querySelector('.x').onclick = function () { o.classList.remove('on'); };
       Array.prototype.forEach.call(o.querySelectorAll('[data-pfam]'), function (b) { b.onclick = function () { o.classList.remove('on'); if (CUR !== 'find') go('find'); setTimeout(function () { qsOpen(b.dataset.pfam); }, 60); }; }); return o; }
     function shInfoOpen(i) { var f = SH_INFO[i]; if (!f) return; var when = shDay(f.day + 'T12:00:00');
@@ -6727,7 +6737,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
       $('bellDrop').innerHTML = '<h4>What needs you</h4>' + (L.length ? L.map(function (x, i) { return '<button type="button" class="bl-i" role="menuitem" data-bl="' + i + '"><span>' + esc(x.l) + (x.why ? '<small>' + esc(x.why) + '</small>' : '') + '</span><b' + (x.quiet ? ' class="q"' : '') + '>' + x.n + '</b></button>'; }).join('') : '<p class="bl-none">Nothing needs you right now.</p>') +
         '<div class="bl-ft">Red counts add up on the bell. Grey ones are lists to work through.</div>';
       Array.prototype.forEach.call($('bellDrop').querySelectorAll('[data-bl]'), function (b) { b.onclick = function () { var x = L[+b.dataset.bl]; bellShut(); if (x) x.open(); }; }); }
-    function bellShut() { $('bellDrop').hidden = true; $('bellBtn').setAttribute('aria-expanded', 'false'); }
+    function bellShut() { osModalDone(); $('bellDrop').hidden = true; $('bellBtn').setAttribute('aria-expanded', 'false'); }
     function bellLoad() {
       if (!bellOn() || !DJ || document.visibilityState === 'hidden') return; BELL.at = Date.now();
       if (I.appr && roleSees('appr')) hubRead({ kind: 'approvals' }, 'approvals', function (j) { if (j && j.ok) { BELL.appr = (j.items || []).length; bellDraw(); } }).catch(function () {});
@@ -6735,7 +6745,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
       if (I.team && I.team.can()) api('amaos-dash', { act: 'team', op: 'boot' }).then(function (j) { if (j && j.ok !== false && j.chans) { BELL.team = j.chans.reduce(function (n, c) { return n + (c.muted ? 0 : (c.kind === 'dm' ? c.unread : c.mentions) || 0); }, 0); bellDraw(); } }).catch(function () {});
       bellDraw(); }
     window.AMA_TEAM_BADGE = function (n) { BELL.team = n; bellDraw(); };
-    $('bellBtn').onclick = function (e) { e.stopPropagation(); var d = $('bellDrop'), opening = d.hidden; d.hidden = !opening; $('bellBtn').setAttribute('aria-expanded', String(opening)); if (opening) { bellDraw(); if (Date.now() - BELL.at > 30000) bellLoad(); var f = d.querySelector('[data-bl]'); if (f) f.focus(); } };
+    $('bellBtn').onclick = function (e) { e.stopPropagation(); var d = $('bellDrop'), opening = d.hidden; if (!opening) return bellShut(); d.hidden = false; $('bellBtn').setAttribute('aria-expanded', 'true'); osModalOpen(bellShut); if (opening) { bellDraw(); if (Date.now() - BELL.at > 30000) bellLoad(); var f = d.querySelector('[data-bl]'); if (f) f.focus(); } };
     document.addEventListener('click', function (e) { if (!$('bellDrop').hidden && !$('bellWrap').contains(e.target)) bellShut(); });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('bellDrop').hidden) { bellShut(); $('bellBtn').focus(); } });
     setInterval(bellLoad, 120000); setTimeout(bellLoad, 4000);
@@ -6969,7 +6979,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
       var on = m.querySelector('.r.on'); if (on) on.scrollIntoView({ block: 'nearest' }); }
     function qsFam() { var q = QS.q.trim(), n = ++QS.seq; clearTimeout(QS.t); if (q.length < 3) { QS.fam = []; QS.famQ = ''; return; }
       QS.t = setTimeout(function () { api('amaos-dash', { act: 'famq', q: q }).then(function (j) { if (n !== QS.seq) return; QS.fam = (j && j.ok && j.items) || []; QS.famQ = q.toLowerCase(); qsDraw(); }, function () { if (n !== QS.seq) return; QS.fam = []; QS.famQ = q.toLowerCase(); qsDraw(); }); }, 150); }
-    function qsOpen(pre) { if ($('qs')) return; qsCss(); QS.q = typeof pre === 'string' ? pre : ''; QS.i = 0; QS.fam = []; QS.famQ = '';
+    function qsOpen(pre) { if ($('qs')) return; qsCss(); osModalOpen(qsClose); QS.q = typeof pre === 'string' ? pre : ''; QS.i = 0; QS.fam = []; QS.famQ = '';
       var mac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent), m = document.createElement('div'); m.className = 'qs'; m.id = 'qs';
       m.innerHTML = '<div class="box" role="dialog" aria-label="Quick search"><div class="top"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>' +
         '<input id="qsIn" placeholder="Search families, screens, texts and email\u2026" autocomplete="off" spellcheck="false" aria-label="Quick search"><kbd>Esc</kbd></div><div class="res"></div>' +
@@ -6990,7 +7000,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
         else if (e.key === 'Escape' && QS.pick && !inp.value) { e.preventDefault(); QS.pick = ''; qsDraw(); }
         else if (e.key === 'Escape') { e.preventDefault(); if (inp.value) { inp.value = ''; QS.q = ''; QS.i = 0; qsFam(); qsDraw(); } else qsClose(); } });
       qsDraw(); }
-    function qsClose() { var m = $('qs'); if (m) m.remove(); QS.famSel = null; QS.pick = ''; }
+    function qsClose() { osModalDone(); var m = $('qs'); if (m) m.remove(); QS.famSel = null; QS.pick = ''; }
     function qsFamMode(i) { var inp = $('qsIn');
       if (i == null) { QS.famSel = null; if (inp) inp.value = QS.saveQ || ''; QS.q = QS.saveQ || ''; QS.i = QS.saveI || 0; }
       else { var x = QS.items.filter(function (y) { return !y.wait; })[i]; if (!x || !x.fam) return; QS.famSel = x.f || { key: x.fam, title: x.t }; QS.saveQ = QS.q; QS.saveI = i; QS.q = ''; QS.i = 0; if (inp) inp.value = ''; }
@@ -7402,9 +7412,9 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
     $('findDrop').onclick = function (e) { var b = e.target.closest('[data-fk]'); if (b) return famPick(b.dataset.fk);
       if (e.target.closest('[data-famhub]')) { var q = FAM.q; $('findDrop').hidden = true; $('findQ').blur(); go('find'); $('findOut').innerHTML = '<p class="note">Searching the hub\u2026</p>'; famSearch(q, function () { FAM.key = ''; famResults(); osPlaceSave(); }, true); return; }
       if (e.target.closest('[data-fdall]')) { $('findDrop').hidden = true; $('findQ').blur(); go('find'); famResults(); osPlaceSave(); } };
-    $('tabFind').addEventListener('click', function (e) { var b = e.target.closest('[data-fk]'); if (b) return famOpen(b.dataset.fk);
+    $('tabFind').addEventListener('click', function (e) { var b = e.target.closest('[data-fk]'); if (b) { FAM.fromList = true; return famOpen(b.dataset.fk); }
       if (e.target.closest('[data-famhub]')) { $('findOut').innerHTML = '<p class="note">Searching the hub\u2026</p>'; famSearch(FAM.q, function () { famResults(); }, true); return; }
-      if (e.target.closest('[data-famback]')) { FAM.key = ''; famResults(); OS_PLACE.last = ''; osPlaceSave(); window.scrollTo(0, 0); } });
+      if (e.target.closest('[data-famback]')) { if (OS_PLACE.depth > 0 && FAM.fromList) { FAM.fromList = false; history.back(); return; } FAM.key = ''; famResults(); OS_PLACE.last = ''; osPlaceSave(); window.scrollTo(0, 0); } });
     $('findForm').onsubmit = function (e) {
       e.preventDefault(); var q = $('findQ').value.trim(), out = $('findOut'), d = $('findDrop');
       if (famHub()) {
@@ -7560,7 +7570,8 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
         .catch(function (e) { $('pkAddBtn').disabled = false; msg((e && e.message && !/NotAllowed|abort/i.test(e.name || '')) ? e.message : 'Passkey set-up cancelled.', 'err'); });
     };
     $('backBtn').onclick = function () { show('stepEmail'); msg(''); };
-    $('outBtn').onclick = function () { try { sessionStorage.removeItem('amaosDash'); Object.keys(localStorage).forEach(function (k) { if (k.indexOf('amaosDash:') === 0 || k.indexOf('osswr:') === 0 || k === 'amaosMig') localStorage.removeItem(k); }); } catch (e) {} /* 8 Dec 2026: saved copies leave with the person */ setStep(''); sb.auth.signOut({ scope: 'local' }).then(function () { show('stepEmail'); msg('Signed out.'); pkGate(); }); };
+    if (/[?&]out=1/.test(location.search)) { try { history.replaceState(null, '', location.pathname); } catch (e) {} setTimeout(function () { try { msg('Signed out.'); } catch (e) {} }, 400); } // 22 Dec 2026: sign-out reloads the page
+    $('outBtn').onclick = function () { try { sessionStorage.removeItem('amaosDash'); Object.keys(localStorage).forEach(function (k) { if (k.indexOf('amaosDash:') === 0 || k.indexOf('osswr:') === 0 || k === 'amaosMig') localStorage.removeItem(k); }); } catch (e) {} /* 8 Dec 2026: saved copies leave with the person */ setStep(''); sb.auth.signOut({ scope: 'local' }).then(function () { try { location.replace(location.pathname + '?out=1'); return; } catch (e) {} show('stepEmail'); msg('Signed out.'); pkGate(); }); };
 
     whoAmI();
   })();

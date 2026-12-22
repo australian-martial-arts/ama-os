@@ -350,6 +350,8 @@ async function coTick() {
     const age = c.at ? now.getTime() - new Date(c.at as string).getTime() : 0;
     if (age > CAMP_CO.closeAfterDays * 864e5) { await sql`update ama_os.camp_checkouts set status = 'not paid - closed', done_at = now(), updated_at = now() where booking_id = ${id}`; continue; }
     if (CAMP_CO.remindOn && !s(c.reminded) && age > CAMP_CO.remindAfterMin * 60000) {
+      const paidOther = await sql`select 1 from ama_os.camp_checkouts where mobile = ${s(c.mobile)} and status = 'booked' and at > ${c.at as string} - interval '1 day' limit 1`;
+      if (paidOther.length) { await sql`update ama_os.camp_checkouts set reminded = 'not sent: paid another checkout', updated_at = now() where booking_id = ${id}`; continue; }
       const r = await sms("camp:coremind:" + id, "checkout-remind", c.mobile, coRemindText(c));
       if (r === "would send") continue; // AMA OS doesn't own camp texts yet: try again once it does
       await sql`update ama_os.camp_checkouts set reminded = ${dMMMhm(now) + (/^sent|^already/.test(r) ? " sent" : " not sent")}, updated_at = now() where booking_id = ${id}`;
@@ -443,6 +445,14 @@ async function ghlContact(first: string, last: string, mobile: string, email: st
   if (!r.ok) console.log("camp ghl " + r.status + " " + r.text.slice(0, 200));
   return r.ok;
 }
+/** An open checkout from the last 2 hours for the same mobile, children, days and total: the same booking, sent again. */
+export async function sameCheckout(mobile: string, total: number, out: unknown[][]) {
+  const ci = CAMP.headers.indexOf("Child"), di = CAMP.headers.indexOf("Days");
+  const sig = (rs: unknown[][]) => rs.map((r) => s(r[ci]).toLowerCase() + "@" + s(r[di])).sort().join("|"), want = sig(out);
+  const open = await sql`select booking_id, link, rows from ama_os.camp_checkouts where mobile = ${mobile} and total = ${total} and status ilike 'checkout%' and link <> '' and at > now() - interval '2 hours' order by at desc limit 5`;
+  const m = open.find((c) => sig((Array.isArray(c.rows) ? c.rows : []) as unknown[][]) === want);
+  return m ? { id: s(m.booking_id), link: s(m.link) } : null;
+}
 async function newId() {
   const AB = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", md = ymdOf(new Date()).slice(5).replace("-", "");
   for (let i = 0; i < 20; i++) {
@@ -488,6 +498,9 @@ export async function campBook(b: Row) {
   }
   if (CAMP.live) { // 17 Dec 2026 (Hakan, Mark): no booking without payment. A checkout until Square has it (coTick)
     if (!sqReady() || !(total > 0)) return { ok: false, error: "Sorry, we couldn't open the payment page, so nothing has been booked. Please try again, or call us on (02) 9569 1943." };
+    // 22 Dec 2026 (back-button review): Back from Square then "Book and pay" again opens the same checkout, not a second one to pay
+    const again = await sameCheckout(mobile, total, out);
+    if (again) return { ok: true, id: again.id, total, live: true, share: shareUrl(again.id), pay: again.link, message: "", again: true };
     let link = { url: "", order: "" };
     try { link = await payLink("camp-" + id, id, total, email, mobile); } catch (e) { console.log("camp checkout " + String(e).slice(0, 200)); }
     if (!link.url || !link.order) return { ok: false, error: "Sorry, we couldn't open the payment page, so nothing has been booked. Please try again, or call us on (02) 9569 1943." };

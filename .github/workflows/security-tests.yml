@@ -2,7 +2,7 @@
 name: Security tests
 on:
   push:
-    paths: ["supabase/functions/**", "supabase/tests/**", ".github/workflows/security-tests.yml"]
+    paths: ["supabase/functions/**", "supabase/tests/**", "site/**", "tests/**", ".github/workflows/security-tests.yml"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -21,3 +21,12 @@ jobs:
         with: { deno-version: v2.x }
       - run: deno test -A supabase/tests/security/
         env: { TEST_DB_URL: "postgres://postgres@localhost:54329/postgres" }
+  # 22 Dec 2026 (back-button review): Back, history and booking drafts at phone size, in Chromium, with every outside request blocked
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm i --no-save playwright@1 && npx playwright install --with-deps chromium
+      - run: for t in tests/back/*.test.mjs; do node "$t" || exit 1; done

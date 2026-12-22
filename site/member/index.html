@@ -128,7 +128,7 @@
   #app.swl{animation:swL .28s cubic-bezier(.2,.8,.2,1)}#app.swr{animation:swR .28s cubic-bezier(.2,.8,.2,1)}
   @keyframes swL{from{opacity:.3;transform:translateX(40px)}to{opacity:1;transform:none}}@keyframes swR{from{opacity:.3;transform:translateX(-40px)}to{opacity:1;transform:none}}
   @media (prefers-reduced-motion:reduce){nav,nav .ind,nav button,header,header *{transition:none!important}nav button.bounce .ic,.navpop,#app.swl,#app.swr{animation:none!important}}
-  body.gm{background:#0d0d26}body.gm header,body.gm nav{display:none!important}body.gm .wrap{max-width:none;padding:0}body.gm .banner{position:sticky;top:0;z-index:60}
+  body.gm{background:#0d0d26;overscroll-behavior-x:none}body.gm header,body.gm nav{display:none!important}body.gm .wrap{max-width:none;padding:0}body.gm .banner{position:sticky;top:0;z-index:60}
   .dqsplash{min-height:100dvh;display:grid;place-items:center;align-content:center;gap:14px;text-align:center;color:#f4f1ff;background:radial-gradient(120% 60% at 50% 0,#2a2366 0,#141432 55%,#0d0d26 100%)}
   .dqsplash h1{font:44px/1 'Lilita One',system-ui,sans-serif;font-weight:400;background:linear-gradient(#fff3b0,#ffc83d 60%,#f59e0b);-webkit-background-clip:text;background-clip:text;color:transparent;animation:dqp 1.2s ease-in-out infinite}
   .dqsplash p{color:#b9b5dd;margin:0;font-weight:700}.dqsplash .bar{width:160px;height:6px;border-radius:9px;background:#ffffff1a;overflow:hidden}.dqsplash .bar i{display:block;height:100%;width:40%;background:#ffc83d;border-radius:9px;animation:dqb 1s ease-in-out infinite}
@@ -264,11 +264,15 @@
   }
   const kid = () => ME.kids.find((k) => k.id === kidId) || ME.kids[0];
   function kidsBar() { return ME.kids.length < 2 ? '' : '<div class="kids">' + ME.kids.map((k) => '<button class="kid' + (k.id === kidId ? ' on' : '') + '" data-kid="' + esc(k.id) + '">' + esc(first(k.name)) + '</button>').join('') + '</div>'; }
+  /* 22 Dec 2026 (back-button review): leaving while a video is still uploading asks first, and tabs wait for it */
+  let upN = 0; const upWarn = (e) => { e.preventDefault(); e.returnValue = ''; };
+  function upBusy(d) { upN = Math.max(0, upN + d); if (upN) addEventListener('beforeunload', upWarn); else removeEventListener('beforeunload', upWarn); }
   function show(v, keep) {
+    if (upN && v !== tab && !confirm('Your video is still uploading. Leave this page and stop the upload?')) { try { history.pushState(history.state, '', location.href); } catch (e) {} return; }
     if (game && game.stop) game.stop(); game = null;
     if (v !== tab && !keep) { kp = null; mp = null; }
     if (v === 'game' && tab !== 'game') { gameFrom = tab; if (!(history.state && history.state.g)) history.pushState({ g: 1 }, '', '#play'); }
-    if (v !== 'game' && history.state && history.state.g) history.replaceState(null, '', location.pathname + location.search);
+    if (v !== 'game' && history.state && history.state.g) history.replaceState({ h: 1, t: v }, '', location.pathname + location.search);
     document.body.classList.toggle('gm', v === 'game');
     tab = v; document.querySelectorAll('nav [data-v]').forEach((b) => b.classList.toggle('on', b.dataset.v === (v === 'game' ? '' : v)));
     navInd(v);
@@ -278,7 +282,15 @@
     app.innerHTML = (v === 'home' ? '<div class="hero"><h2>Hi ' + esc(first(ME.family) || 'there') + '!</h2><div>Welcome to your AMA Member Hub.</div>' + (ME.starsOn && wal ? '<span class="star">&#9733; ' + wal.balance + ' stars</span>' : '') + '</div>' : '') +
       ({ home, kids, book, stars, more })[v]();
     wire(); if (keep) scrollTo(0, y); else scrollTo(0, 0);
+    hubStep();
   }
+  /* 22 Dec 2026 (back-button review): each tab and each panel inside one (a belt journey, a move) is a Back step, so Back on a phone
+     goes to the last place instead of closing the app. Home is the first entry. */
+  let hubPop = false;
+  function hubKey(s) { return s && s.h ? s.t + '|' + (s.kp || '') + '|' + (s.mp || '') : 'home||'; }
+  function hubStep() { if (hubPop || tab === 'game') return; const now = { h: 1, t: tab, kp: kp, mp: mp, ki: ki };
+    if (hubKey(now) !== hubKey(history.state)) try { history.pushState(now, '', location.pathname + location.search); } catch (e) {} }
+  addEventListener('popstate', (e) => { const s = e.state; if (!ME || !s || !s.h) return; hubPop = true; kp = s.kp || null; mp = s.mp || null; ki = s.ki || 0; try { show(s.t, true); } finally { hubPop = false; } });
   document.querySelectorAll('nav [data-v]').forEach((b) => { b.onclick = () => { kp = null; mp = null; show(b.dataset.v); }; });
 
   /* 12 Dec 2026 (Tate): grading and Black Belt Club invites (from the AMA Toolkit), with the same booking link the family was sent */
@@ -457,7 +469,7 @@
     if (!r || !r.ok) { toast(r && r.error || 'No internet just now.'); reset(); return; }
     if (r.preview) { toast('Staff preview: nothing is sent.'); reset(); return; }
     pg.hidden = false;
-    const ok = await new Promise((done) => { const x = new XMLHttpRequest(); x.open('PUT', r.put); x.setRequestHeader('content-type', mime); x.upload.onprogress = (e) => { if (e.lengthComputable) pg.firstChild.style.width = Math.round(e.loaded / e.total * 100) + '%'; }; x.onload = () => done(x.status < 300); x.onerror = () => done(false); x.send(file); });
+    const ok = await new Promise((done) => { const x = new XMLHttpRequest(); upBusy(1); x.addEventListener('loadend', () => upBusy(-1)); x.open('PUT', r.put); x.setRequestHeader('content-type', mime); x.upload.onprogress = (e) => { if (e.lengthComputable) pg.firstChild.style.width = Math.round(e.loaded / e.total * 100) + '%'; }; x.onload = () => done(x.status < 300); x.onerror = () => done(false); x.send(file); });
     if (!ok) { toast('The upload stopped. Check the internet and try again.'); reset(); pg.hidden = true; return; }
     btn.textContent = 'Checking the move…';
     const frames = await framesP, d = await api('uploaded', { id: r.id, frames }).catch(() => null);
@@ -498,7 +510,7 @@
       if (!r || !r.ok) { toast(r && r.error || 'No internet just now.'); reset(); return; }
       if (r.preview) { toast('Staff preview: nothing is sent.'); reset(); return; }
       $('pg').hidden = false;
-      const ok = await new Promise((res) => { const x = new XMLHttpRequest(); x.open('PUT', r.put); x.setRequestHeader('content-type', mime); x.upload.onprogress = (e) => { if (e.lengthComputable) $('pg').firstChild.style.width = Math.round(e.loaded / e.total * 100) + '%'; }; x.onload = () => res(x.status < 300); x.onerror = () => res(false); x.send(file); });
+      const ok = await new Promise((res) => { const x = new XMLHttpRequest(); upBusy(1); x.addEventListener('loadend', () => upBusy(-1)); x.open('PUT', r.put); x.setRequestHeader('content-type', mime); x.upload.onprogress = (e) => { if (e.lengthComputable) $('pg').firstChild.style.width = Math.round(e.loaded / e.total * 100) + '%'; }; x.onload = () => res(x.status < 300); x.onerror = () => res(false); x.send(file); });
       if (!ok) { toast('The upload stopped. Check the internet and try again.'); reset(); $('pg').hidden = true; return; }
       const d = await api('uploaded', { id: r.id }).catch(() => null);
       if (d && d.ok) { toast('Sent! A golden key is waiting in Dojo Quest.'); load(); } else toast(d && d.error || 'Not saved. Please try again.');
@@ -597,7 +609,7 @@
   // the back arrow (or the phone's back button) returns to where the family was in the Member Hub.
   let gameFrom = 'home';
   const exitGame = () => { if (history.state && history.state.g) history.back(); else show(gameFrom || 'home'); };
-  addEventListener('popstate', () => { if (tab === 'game' && !(history.state && history.state.g)) show(gameFrom || 'home'); });
+  addEventListener('popstate', () => { if (tab === 'game' && !(history.state && (history.state.g || history.state.h))) show(gameFrom || 'home'); });
   async function play() {
     const k = kid();
     app.innerHTML = '<div class="dqsplash"><h1>Dojo Quest</h1><p>Getting ' + esc(first(k.name)) + '\u2019s game ready…</p><div class="bar"><i></i></div></div>'; scrollTo(0, 0);
@@ -751,7 +763,7 @@
   addEventListener('offline', () => { if (ME) $('off').hidden = false; });
   // a link or home-screen shortcut can open a part straight away: #play (Dojo Quest), #kids, #book, #stars, #more
   const START = ({ '#play': 'game', '#kids': 'kids', '#book': 'book', '#stars': 'stars', '#more': 'more' })[location.hash] || '';
-  if (START) history.replaceState(null, '', location.pathname + location.search);
+  history.replaceState({ h: 1, t: 'home' }, '', location.pathname + location.search);
   if (START === 'game') { history.pushState({ g: 1 }, '', '#play'); }
   $('pvEnd').onclick = () => { localStorage.removeItem('amaMemberView'); location.href = '/member/'; };
   /* 10 Dec 2026 (Tate: "prompt it when you first load the page"): a pop-up asking to add the app. Android/desktop Chrome: a real Install
