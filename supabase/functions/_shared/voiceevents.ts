@@ -35,7 +35,7 @@ export async function sendLink(name: string, mobile: string, about: string, want
     const pg = await fetch(e.link, { signal: AbortSignal.timeout(6000) }).catch(() => null); if (!pg?.ok) return { sent: false, event: e.name, why: "the booking page did not open" };
     // Camp: the days they chose, already picked on the page (once Mark has OK'd links with the days on the end)
     let days: string[] = [], left: string[] = [];
-    if (wanted && /camp/i.test(e.name) && await daysOn()) { const open = campOpen(await tab("Camp bookings", "Booking ID") as Row[], today()), p = pickDays(wanted, today()); days = p.filter((d) => open.includes(d)); left = p.filter((d) => !open.includes(d)).map(long); }
+    if (wanted && /camp/i.test(e.name) && await daysOn()) { const open = campOpen(await (await import("./camp.ts")).bookingRows() as Row[], today()), p = pickDays(wanted, today()); days = p.filter((d) => open.includes(d)); left = p.filter((d) => !open.includes(d)).map(long); }
     const n = (await sql`select count(*)::int as n from ama_os.flow_sends where flow = 'voicelink' and status = 'sent' and right(regexp_replace(to_who, '\\D', '', 'g'), 9) = ${d9(mobile)} and at > now() - interval '1 day'`)[0]?.n ?? 0;
     const key = ["voicelink", e.start, d9(mobile), today(), ...days].join("|"), again = (await sql`select 1 from ama_os.flow_sends where key = ${key} and status = 'sent'`).length > 0;
     // 18 Dec 2026 (Tate's test calls used up the 4): staff testing get 40. A family that has had 4 today is pointed to their texts, not to staff.
@@ -50,7 +50,7 @@ const daysOn = async () => (await sql`select value from ama_os.settings where ke
 export async function linkCfg(who: string, on?: unknown, withDays?: unknown) {
   if (typeof withDays === "boolean") await sql`insert into ama_os.settings (key, value, set_by) values ('voice_link_days', ${withDays ? "on" : "off"}, ${who}) on conflict (key) do update set value = excluded.value, set_by = excluded.set_by, set_at = now()`;
   if (typeof on === "boolean") await sql`update ama_os.automations set owner = ${on ? "amaos" : "hub"}, moved_at = now(), moved_by = ${who} where key = 'voice_links'`;
-  const evs = await list(), camp = evs.find((e) => e.link && /camp/i.test(e.name)), eg = camp ? campOpen(await tab("Camp bookings", "Booking ID") as Row[], today()).slice(0, 2) : [];
+  const evs = await list(), camp = evs.find((e) => e.link && /camp/i.test(e.name)), eg = camp ? campOpen(await (await import("./camp.ts")).bookingRows() as Row[], today()).slice(0, 2) : [];
   return { ok: true, on: await owns("voicelink"), days: await daysOn(), daysText: camp && eg.length ? linkText("Sarah", camp, eg) : "", texts: evs.map((e) => ({ name: e.name, text: e.link ? linkText("Sarah", e) : "" })) };
 }
 export async function eventsFor(): Promise<Row> {
@@ -58,7 +58,7 @@ export async function eventsFor(): Promise<Row> {
     const evs = await list(), hasCamp = evs.some((e) => /camp/i.test(e.name));
     // From tomorrow once today's camp has started (9am)
     const from = hm() >= "09:00" ? new Date(Date.parse(today() + "T12:00:00Z") + 864e5).toISOString().slice(0, 10) : today();
-    const camp = hasCamp ? await tab("Camp bookings", "Booking ID").then((r) => campForCallers(r as Row[], from)).catch((e) => { console.log("camp days: " + e); return null; }) : null;
+    const camp = hasCamp ? await (await import("./camp.ts")).bookingRows().then((r) => campForCallers(r as Row[], from)).catch((e) => { console.log("camp days: " + e); return null; }) : null;
     return { ...(camp && camp.open_days.length + camp.full_days.length ? { camp } : {}), events: evs.map((e) => ({ name: e.name, school: e.school, words: e.words, has_link: !!e.link })), events_say: evs.length ? evs.map((e) => e.words + (e.link ? "" : " (Online booking for this one isn't open yet, so there is no link to text: say so, and offer a callback when it opens only if they want one.)")).join(" ") : "There are no holiday camps or Parents' Night Out coming up that I can see. Offer a callback." };
   } catch (e) { console.log("voice events: " + e); return { events: [], events_say: "I can't check the events just now. Offer a callback." }; }
 }

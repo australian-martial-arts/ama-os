@@ -33,7 +33,11 @@
   $('gal').innerHTML = PH.gal.map(function (id, i) { return '<div class="' + (i === 0 ? 'big' : '') + '" style="background-image:url(' + IMG(id, i === 0 ? 1200 : 700) + ')"></div>'; }).join('');
   $('vid').onclick = function () { this.innerHTML = '<iframe src="https://www.youtube-nocookie.com/embed/Ldw2wjhfanY?autoplay=1&rel=0" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen title="A day at AMA holiday camp"></iframe>'; this.onclick = null; };
 
-  function post(body) { return fetch(HUB, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) }).then(function (r) { return r.json(); }); }
+  /* 22 Dec 2026 (Tate): the camp moves into AMA OS. Leave false until the camp switch (camp_native) is on in AMA OS; then true, so the page
+     reads the days and books through AMA OS's public camp function (amaos-camp) instead of the hub. Same requests, same answers. */
+  var CAMP_ON_AMAOS = false;
+  var AMAOS_CAMP = 'https://ptdrcxngaptcgswfbjhg.supabase.co/functions/v1/amaos-camp';
+  function post(body) { return fetch(CAMP_ON_AMAOS ? AMAOS_CAMP : HUB, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) }).then(function (r) { return r.json(); }); }
   function per(n) { var p = (S.info && S.info.price) || { day: 80, threePlus: 80, fivePlus: 70 }; return n >= 5 ? p.fivePlus : n >= 3 ? p.threePlus : p.day; }
   function kidTotal(k) { return k.days.length * per(k.days.length); }
   function total() { return S.kids.reduce(function (a, k) { return a + kidTotal(k); }, 0); }

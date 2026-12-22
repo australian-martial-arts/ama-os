@@ -60,6 +60,7 @@ export type EvPerson = { key: string; ev: string; name: string; age: string; par
 const CAMP_TAB = "Camp bookings";
 const stampless = (v: unknown) => v && typeof v === "object" ? s((v as Row).$date ?? (v as Row).$day) : v;
 async function campRows(): Promise<(Row & { _row: number })[]> {
+  { const C = await import("./camp.ts"); if (await C.campOn()) return await C.nativeRows(); } // 22 Dec 2026: once AMA OS runs the camp (camp_native on), its own table
   const [rows, pend] = await Promise.all([sql`select key, data from ama_os.mirror where source = ${CAMP_TAB}`,
     sql`select record_id, key_col, fields, op from ama_os.hub_outbox where tab = ${CAMP_TAB} and done_at is null order by id`]);
   const out: (Row & { _row: number })[] = rows.map((r) => ({ ...(r.data as Row), _row: Number(String(r.key).replace(/^r/, "")) || 0 })).sort((a, b) => a._row - b._row);
@@ -319,8 +320,9 @@ function checkVals(v: Record<string, string>) {
   if ("Photo OK" in v && !["Yes", "No", ""].includes(v["Photo OK"])) return "Photos OK is Yes or No.";
   return "";
 }
-const outbox = (id: string, keyCol: string, op: string, f: Row, by: string) =>
-  sql`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values (${CAMP_TAB}, ${id}, ${keyCol}, ${op}, ${sql.json(f as never)}, ${by})`;
+const outbox = async (id: string, keyCol: string, op: string, f: Row, by: string) => {
+  const C = await import("./camp.ts"); if (await C.campOn()) return await C.campApply(id, keyCol, op, f, by); // 22 Dec 2026: AMA OS's own table once it runs the camp
+  await sql`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values (${CAMP_TAB}, ${id}, ${keyCol}, ${op}, ${sql.json(f as never)}, ${by})`; };
 export async function evManage(op: string, b: Row, by: string) {
   const ymd = ymdNow();
   if (op === "add") {

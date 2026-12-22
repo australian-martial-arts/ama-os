@@ -15,7 +15,7 @@ export async function campAmTick(force = false, preview = false) {
   if (!force && !preview && (hm < 730 || hm >= 830)) return { ok: true, skipped: "not 7:30am" };
   const key = "camp_am_" + ymd; if (!preview && (await sql`select 1 from ama_os.cache where key = ${key}`).length) return { ok: true, skipped: "already sent today" };
   const W = await import("./wave3.ts");
-  const v = await W.campHub({ name: "Mark Loughran", first: "Mark", hubRole: "owner" } as never, {}) as Record<string, unknown>;
+  const C = await import("./camp.ts"), v = (await C.campOn() ? await C.campHub({ name: "Mark Loughran", first: "mark", hubRole: "owner" }, {}) : await W.campHub({ name: "Mark Loughran", first: "Mark", hubRole: "owner" } as never, {})) as Record<string, unknown>; // 22 Dec 2026: AMA OS's own tables once it runs the camp
   const day = ((v.days ?? []) as Record<string, unknown>[]).find((d) => s(d.date) === ymd); if (!day) return { ok: true, skipped: "no camp today" };
   const g = v.staffGrid as { days: { date: string }[]; staff: { id: number; name: string; days: number[] }[] }, di = g.days.findIndex((d) => d.date === ymd);
   const on = di < 0 ? [] : g.staff.filter((x) => x.days[di] === 2);

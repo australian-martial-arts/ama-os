@@ -24,6 +24,9 @@ async function pvMyavail(kind: string, on: boolean, out0: Record<string, unknown
   if (kind === "myavail" && out?.ok) { out = { ...out }; delete out.partyErr; // 19 Dec 2026: only the approved party staff (Birthday parties > Settings)
     try { const pm = await partyAvailMine(name, {}) as Record<string, unknown>; out.can = { ...(out.can as Record<string, unknown> ?? {}), parties: !!pm.ok }; if (pm.ok) out.party = pm; else delete out.party; }
     catch (e) { out.partyErr = String((e as Error).message ?? e).slice(0, 160); } }
+  if (kind === "myavail" && out?.ok && (out.can as Record<string, unknown> | undefined)?.camps) { // 22 Dec 2026: camp availability from AMA OS's own table once it runs the camp
+    try { const C = await import("../_shared/camp.ts"); if (await C.campOn()) { out = { ...out }; delete out.campErr; const cm = await C.campStaffMine(name, {}) as Record<string, unknown>; if (cm.ok) out.camp = cm; else out.campErr = cm.error; } }
+    catch (e) { out = { ...out, campErr: String((e as Error).message ?? e).slice(0, 160) }; } }
   if (kind !== "myavail" || !on || !out || !out.ok || !(out.can as Record<string, unknown> | undefined)?.privates) return out;
   const mine = await pvMine({ name }).catch(() => null), o = { ...out }; delete o.pv; delete o.pvErr;
   if (mine) o.pv = mine; else o.pvErr = "You are signed off for private lessons. Ask Busra to add you to the private lesson instructor list.";
@@ -416,12 +419,13 @@ async function refresh(what: string, school: string) {
     if (h < 7 || h > 21) return { skipped: "night" };
     await import("../_shared/clockin.ts").then((C) => C.clockWarm()).catch((e) => console.log("clock warm " + String(e).slice(0, 120))); // 9 Dec 2026: the tablets' copy of today's roster
     await import("../_shared/replace.ts").then((R) => R.replWarm()).catch((e) => console.log("repl warm " + String(e).slice(0, 120))); // 9 Dec 2026: Replacements' Deputy copy
-    const t0 = Date.now(), done: string[] = [], failed: string[] = [];
+    const t0 = Date.now(), done: string[] = [], failed: string[] = [], CAMP_ON_WARM = await import("../_shared/camp.ts").then((C) => C.campOn()).catch(() => false);
     const ppl = (await sql`select name, phone, array(select perm from ama_os.permissions p where p.email = staff.email) as perms from ama_os.staff where active and coalesce(phone, '') <> ''`).map((p) => ({ name: String(p.name), phone: String(p.phone), perms: (p.perms ?? []) as string[], first: String(p.name).trim().split(/\s+/)[0].toLowerCase() })).filter((p) => HUB_PREVIEW.includes(p.first));
     const canK = (p: { perms: string[] }, kind: string) => { const need = kindScreens(kind, {}); return !(need && !need.some((id) => can(p, "s." + id))) && !(kind === "efcuse" && !can(p, "mgmt")); }; // 8 Dec 2026: permissions
     const SEED: Record<string, unknown>[] = ["approvals", "mywork", "reqlist", "hubreq", "shifts", "failpay", "absvideo", "reflist", "partyhub", "pvlist", "camphub", "stocklist", "links", "ihub", "epblist", "holdlist", "cxlist", "chaselist", "followups", "replylist", "nmlist", "abslist", "gradelist", "printreq", "efcchecks", "efclive", "efcuse", "payleave", "paycover", "trialopts"].map((kind) => ({ kind }))
       .concat([{ kind: "staff", act: "me" }, { kind: "stars", act: "cfg" }, { kind: "ppf", act: "mine" }, { kind: "ppf", act: "cal" }, { kind: "skills", act: "mine" }, { kind: "skills", act: "queue" }, { kind: "myavail", act: "get" }])
-      .concat(EFC_SCHOOLS.map((school) => ({ kind: "liveatt", act: "day", school })));
+      .concat(EFC_SCHOOLS.map((school) => ({ kind: "liveatt", act: "day", school })))
+      .filter((x) => x.kind !== "camphub" || !CAMP_ON_WARM); // 22 Dec 2026: once AMA OS runs the camp, the hub's camp page isn't asked (it would run the hub's own paid check)
     const saved = await sql`select key, at, data->'_req' as req from ama_os.cache where key like 'hub:%'`;
     const ageOf: Record<string, number> = {}, reqOf: Record<string, Record<string, unknown>> = {};
     for (const r of saved) { ageOf[r.key as string] = Date.now() - new Date(r.at as string).getTime(); if (r.req) reqOf[r.key as string] = r.req as Record<string, unknown>; }
@@ -504,6 +508,9 @@ async function refresh(what: string, school: string) {
       out = { ...out, code: r.status, locations: (j.locations ?? []).map((l) => ({ name: l.name, status: l.status, id: l.id.slice(0, 4) + "…" })), errors: j.errors ?? null }; }
     await sql`insert into ama_os.cache (key, data, at) values ('sqcheck', ${sql.json(out as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`; return out;
   }
+  if (what === "camptick") return await (await import("../_shared/camp.ts")).campTick(); // 22 Dec 2026 (Tate): the holiday camp's timer in AMA OS (paid checks, reminders). Does nothing while camp_native is off
+  if (what === "campimport" || what === "campimport:force") return await (await import("../_shared/camp.ts")).campImport(what.endsWith(":force")); // 22 Dec 2026: the hub's camp tabs into AMA OS's camp tables (writes only AMA OS's tables)
+  if (what === "campcompare") return await (await import("../_shared/camp.ts")).campCompare(); // 22 Dec 2026: read-only, AMA OS's camp screen against the hub's copy (cache 'campcompare')
   if (what === "deptasks") return await (await import("../_shared/deptask.ts")).depTaskTick(); // 22 Dec 2026 (Tate): Team tasks onto the owner's next Deputy shift
   if (what === "deptaskinfo") { // 22 Dec 2026 (Tate: tasks on a person's next Deputy shift): read-only look at Deputy's Task records (fields and kinds, no names)
     const D = await import("../_shared/deputy.ts"), safe = async (f: () => Promise<unknown>) => { try { return await f(); } catch (e) { return "ERR " + String(e).slice(0, 300); } };
@@ -1587,6 +1594,18 @@ Deno.serve(async (req) => {
       if (kind === "newbelts") { // 19 Dec 2026 (Tate): Promotions, New belts: the Toolkit's grading passes (ama_os.grading_new_belts), read only
         try { const N = await import("../_shared/newbelts.ts"); return json(await N.newBeltsList(body)); }
         catch (e) { return json({ ok: false, error: String((e as Error).message ?? e).slice(0, 200) }); } }
+      if (/^camp(hub|update|edit|move|cash|addday|refund|approve|swap|link|texts|resend|square)$/.test(kind) || (kind === "myavail" && body.act === "savecamp")) { // 22 Dec 2026 (Tate: "put it all in OS"): once the camp switch is on (ama_os.settings camp_native), every camp screen and action is AMA OS's own (_shared/camp.ts) and never goes to the hub. Off: exactly as before.
+        const C = await import("../_shared/camp.ts");
+        if (await C.campOn()) {
+          const m3 = { name: String(me.name), first: me.first, hubRole };
+          try {
+            const r: Record<string, unknown> = kind === "myavail" ? await C.campStaffMine(String(me.name), { save: true, yes: body.yes ?? [] }) : await C.campKind(kind, m3, body as Record<string, unknown>);
+            if (kind !== "camphub" && kind !== "camptexts" && !(kind === "camplink" && body.preview) && !(kind === "campaddday" && !((body.days as unknown[] | undefined)?.length || body.day)) && !(kind === "campresend" && body.preview))
+              await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, ${kind + " (camp native)"}, ${sql.json({ body, ok: !!r.ok, error: r.error ?? null } as never)})`;
+            return json(kind === "camphub" && r.ok ? { ...r, native: true } : r);
+          } catch (e) { console.log("camp native " + kind + " failed: " + String((e as Error).message ?? e).slice(0, 200)); return json({ ok: false, error: String((e as Error).message ?? e).slice(0, 200) }); }
+        }
+      }
       if (kind === "campresend") { // 18 Dec 2026 (Mark): resend the camp payment link to unpaid bookings (AMA OS sends it, the hub's wording)
         try { const W = await import("../_shared/wave3.ts"); return json(await W.campResend({ name: String(me.name), first: me.first, hubRole }, body)); }
         catch (e) { return json({ ok: false, error: String((e as Error).message ?? e).slice(0, 200) }); } }

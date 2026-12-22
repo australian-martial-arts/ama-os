@@ -347,6 +347,7 @@ export async function w3Check(hubAs: (b: Row) => Promise<Row>, me: Me, only?: st
   for (const [kind, e] of Object.entries(W3)) {
     if (only && only !== kind) continue;
     if (e.own) { log.push(kind + ": AMA OS's own (the hub can't answer it through AMA OS)"); continue; }
+    if (kind === "camphub" && await import("./camp.ts").then((C) => C.campOn()).catch(() => false)) { log.push("camphub: AMA OS runs the camp (camp_native on), the hub isn't asked"); continue; } // 22 Dec 2026: asking the hub's camp page would run the hub's own Square check
     let same = true; const diffs: string[] = [];
     if (!dev && !(await freshOk(e.fresh))) { same = false; diffs.push("waiting: the hub doesn't send " + (e.fresh ?? []).join(", ") + " every few minutes yet"); }
     else for (const b of e.checks) {
