@@ -9,7 +9,7 @@
   <link rel="icon" type="image/png" href="https://assets.cdn.filesafe.space/mJHWOMMUzCTf7U6UVESA/media/6abcae596c64b8e488a7587f.png">
   <link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icons/apple-180.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="theme-color" content="#1B7A3D"><meta name="apple-mobile-web-app-title" content="AMA OS">
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"></noscript>
   <script>try { if (localStorage.getItem('amaosTheme') === 'dark') document.documentElement.setAttribute('data-theme', 'dark'); } catch (e) {}</script>
   <style>
     /* Same look as the AMA Hub (25 Nov 2026 light layout): white menu, green header, gold accents. */
@@ -695,7 +695,7 @@
 <body>
   <div class="gate" id="gate">
     <main class="card">
-      <img class="logo" src="https://assets.cdn.filesafe.space/mJHWOMMUzCTf7U6UVESA/media/6abcae596c64b8e488a7587f.png" alt="AMA">
+      <img class="logo" src="/img/v1/ama-logo.webp" alt="AMA">
       <h1>AMA <span>OS</span></h1>
       <section id="stepLoad"><p class="note" style="margin:8px auto 0">Signing you in…</p></section>
       <section id="stepEmail" hidden>
@@ -743,7 +743,7 @@
 
   <div id="stepIn" hidden>
     <aside class="side" id="side">
-      <div class="top"><img src="https://assets.cdn.filesafe.space/mJHWOMMUzCTf7U6UVESA/media/6abcae596c64b8e488a7587f.png" alt="AMA"><span class="brand">AMA <span>OS</span></span></div>
+      <div class="top"><img src="/img/v1/ama-logo.webp" alt="AMA"><span class="brand">AMA <span>OS</span></span></div>
       <div class="sd-find" hidden><input id="navQ" type="search" placeholder="Find a screen" autocomplete="off" aria-label="Find a screen"></div>
       <nav class="scroll" id="nav"></nav>
       <div class="foot">Signed in as <b id="whoName"></b> · <span id="whoRole"></span><br><button class="link" type="button" id="pkSettingsBtn" style="padding:4px 0">Passkeys</button> · <span id="instLink" hidden><button class="link" type="button" id="instBtn" style="padding:4px 0">Install app</button> · </span><button class="link" type="button" id="outBtn" style="padding:4px 0">Sign out</button><br><button class="link" type="button" id="impBtn" hidden style="padding:4px 0">Report a problem</button></div>
@@ -753,7 +753,7 @@
       <header class="bar">
         <button type="button" class="hbtn menuBtn" id="menuBtn" aria-label="Menu">☰</button>
         <button type="button" class="hbtn" id="osBackBtn" hidden title="Back to the last screen (Alt + Left arrow)">&#8592; Back</button>
-        <img src="https://assets.cdn.filesafe.space/mJHWOMMUzCTf7U6UVESA/media/6abcae596c64b8e488a7587f.png" alt="">
+        <img src="/img/v1/ama-logo.webp" alt="">
         <span class="brand">AMA <span>OS</span></span>
         <form id="findForm"><kbd class="fq-k" id="qsKbd">Ctrl K</kbd><input id="findQ" placeholder="Find a family or student" autocomplete="off" aria-label="Find a family or student" aria-controls="findDrop" aria-autocomplete="list"><div id="findDrop" class="fdrop" hidden role="listbox"></div></form>
         <span class="me" id="barName"></span>
@@ -840,7 +840,7 @@
   <script>/* 9 Dec 2026: "Signing you in…" shows while the saved sign-in is checked, so the form doesn't flash up and vanish. If the check never finishes, show the form. */
     setTimeout(function () { var l = document.getElementById('stepLoad'), f = document.getElementById('stepEmail'); if (l && !l.hidden) { l.hidden = true; if (f) f.hidden = false; } }, 12000);</script>
 
-  <script src="config.js"></script>
+  <script src="/config.js"></script>
   <script crossorigin="anonymous" src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
   <script crossorigin="anonymous" src="https://cdn.jsdelivr.net/npm/@simplewebauthn/browser@10.0.0/dist/bundle/index.umd.min.js"></script>
   <script>
@@ -7576,19 +7576,19 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
     whoAmI();
   })();
   </script>
-  <script src="bjjpages.js?v=20261215c" defer></script><script src="scripts.js?v=20261218a" defer></script><script src="deskphone.js?v=20261222d" defer></script><script src="curriculum.js?v=20261215-bbc" defer></script>
-  <script src="onb-scenes.js" defer></script>
-  <script src="review.js" defer></script>
-  <script src="smsfeat.js" defer></script>
-  <script src="email.js?v=20261221f" defer></script>
-  <script src="texts.js?v=20261221a" defer></script>
-  <script src="team.js?v=20261222d" defer></script>
-  <script src="incidents.js?v=20261216c" defer></script><script src="improve.js?v=20261220c" defer></script>
-  <script src="xmasroster.js?v=20261221e" defer></script>
-  <script src="motion.js?v=20261212" defer></script><!-- 12 Dec 2026 (Tate): motion (Mark and Tate first: MOTION_ALL) -->
-  <script src="emailtpl.js" defer></script>
-  <script src="onboarding.js?v=20261218a" defer></script><script src="roleplay.js?v=20261214b" defer></script><script src="daytools.js?v=20261215a" defer></script><script src="mhnews.js?v=20261215a" defer></script><script src="watch.js?v=20261218a" defer></script><!-- 9 Dec 2026 (Mark): Staff Onboarding --><!-- 9 Dec 2026 (Mark): instructor courses -->
-  <script src="hubscreens.js" defer></script>
-  <script src="mgmt.js" defer></script><script src="exec.js" defer></script><script src="fammail.js" defer></script><script src="kpi.js?v=20261214a" defer></script><script src="holdstats.js?v=20261217a" defer></script><script src="meeting.js" defer></script><script src="room.js" defer></script><script src="stucard.js?v=20261219a" defer></script><script src="refrw.js?v=20261218a" defer></script><!-- 12 Dec 2026: referral gift card thank-yous --><!-- 12 Dec 2026: tap a student for their record --><!-- 12 Dec 2026: executive meeting and Start meeting --><!-- 12 Dec 2026: AMA OS's own management dashboard --><!-- 7 Dec 2026: the hub screens AMA OS hasn't rebuilt yet (generated by scripts/hubscreens.py) -->
+  <script src="/bjjpages.js?v=20261215c" defer></script><script src="/scripts.js?v=20261218a" defer></script><script src="/deskphone.js?v=20261222d" defer></script><script src="/curriculum.js?v=20261215-bbc" defer></script>
+  <script src="/onb-scenes.js" defer></script>
+  <script src="/review.js" defer></script>
+  <script src="/smsfeat.js" defer></script>
+  <script src="/email.js?v=20261221f" defer></script>
+  <script src="/texts.js?v=20261221a" defer></script>
+  <script src="/team.js?v=20261222d" defer></script>
+  <script src="/incidents.js?v=20261216c" defer></script><script src="/improve.js?v=20261220c" defer></script>
+  <script src="/xmasroster.js?v=20261221e" defer></script>
+  <script src="/motion.js?v=20261212" defer></script><!-- 12 Dec 2026 (Tate): motion (Mark and Tate first: MOTION_ALL) -->
+  <script src="/emailtpl.js" defer></script>
+  <script src="/onboarding.js?v=20261218a" defer></script><script src="/roleplay.js?v=20261214b" defer></script><script src="/daytools.js?v=20261215a" defer></script><script src="/mhnews.js?v=20261215a" defer></script><script src="/watch.js?v=20261218a" defer></script><!-- 9 Dec 2026 (Mark): Staff Onboarding --><!-- 9 Dec 2026 (Mark): instructor courses -->
+  <script src="/hubscreens.js" defer></script>
+  <script src="/mgmt.js" defer></script><script src="/exec.js" defer></script><script src="/fammail.js" defer></script><script src="/kpi.js?v=20261214a" defer></script><script src="/holdstats.js?v=20261217a" defer></script><script src="/meeting.js" defer></script><script src="/room.js" defer></script><script src="/stucard.js?v=20261219a" defer></script><script src="/refrw.js?v=20261218a" defer></script><!-- 12 Dec 2026: referral gift card thank-yous --><!-- 12 Dec 2026: tap a student for their record --><!-- 12 Dec 2026: executive meeting and Start meeting --><!-- 12 Dec 2026: AMA OS's own management dashboard --><!-- 7 Dec 2026: the hub screens AMA OS hasn't rebuilt yet (generated by scripts/hubscreens.py) -->
 </body>
 </html>

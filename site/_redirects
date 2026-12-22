@@ -1,0 +1,8 @@
+# 22 Dec 2026 (speed review): these folders have no page of their own, so the host used to serve the staff app there (11 MB with its
+# scripts). Send people to the real page instead.
+/camp    /camp/summer-2027.html  302
+/camp/   /camp/summer-2027.html  302
+/pno     /pno/christmas-2026.html 302
+/pno/    /pno/christmas-2026.html 302
+/event   /event/out/  302
+/event/  /event/out/  302
