@@ -9,6 +9,23 @@ import { key } from "./keys.ts";
 import { claudeFetch } from "./claude.ts";
 import { ghlRaw } from "./ghl.ts";
 
+/* 22 Dec 2026 (Tate: a call showed "Ted took it"): the staff member's name is heard from the recording, so it can come out wrong
+   (Tate as "Ted", Phu as "Fu"). Snap it to the one active staff first name it sounds like; leave it if none or more than one fit. */
+const lev = (a: string, b: string) => { const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]); for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return d[a.length][b.length]; };
+const snd = (x: string) => x.toLowerCase().replace(/[^a-z]/g, "").replace(/ph/g, "f").replace(/(.)\1+/g, "$1").replace(/e$/, "");
+const skel = (x: string) => { const a = snd(x).replace(/d/g, "t").replace(/c/g, "k"); return a[0] + a.slice(1).replace(/[aeiouy]/g, "").replace(/(.)\1+/g, "$1"); }; // Ted / Tate
+let FIRSTS: { at: number; names: string[] } | null = null;
+export async function staffSnap(name: string): Promise<string> {
+  const n = name.trim(); if (!n || /^kate$/i.test(n)) return n;
+  if (!FIRSTS || Date.now() - FIRSTS.at > 600000) FIRSTS = { at: Date.now(), names: [...new Set((await sql`select name from ama_os.staff where active`).map((r) => String(r.name ?? "").trim().split(/\s+/)[0]).filter(Boolean))] };
+  const f = n.split(/\s+/)[0], L = FIRSTS.names; if (L.some((x) => x.toLowerCase() === f.toLowerCase())) return n;
+  const hit = L.filter((x) => snd(x) === snd(f)); if (hit.length === 1) return hit[0];
+  const sk = L.filter((x) => skel(x) === skel(f)); if (sk.length === 1) return sk[0];
+  const near = L.filter((x) => { const a = snd(x), b = snd(f); return b.length >= 2 && lev(a, b) <= (Math.min(a.length, b.length) <= 3 ? 1 : 2); });
+  return near.length === 1 ? near[0] : n;
+}
+
 type Row = Record<string, unknown>;
 const s = (v: unknown) => String(v ?? "").trim();
 const LOC = "mJHWOMMUzCTf7U6UVESA";
@@ -89,7 +106,7 @@ async function judge(lines: Line[], who: string) {
   lines.forEach((l, i) => { if (L[i]) { const m = byCh[l.ch] ??= {}; m[L[i]] = (m[L[i]] ?? 0) + 1; } });
   const chGuess = (ch: number) => { const m = byCh[ch] ?? {}; return Object.keys(m).sort((a, b) => m[b] - m[a])[0] ?? ""; };
   const labelled = lines.map((l, i) => ({ ...l, w: ({ A: "s", C: "c", R: "x" } as Record<string, string>)[L[i] || chGuess(l.ch)] ?? "" }));
-  return { lines: labelled, staff: s(v.staff).slice(0, 40), caller: s(v.caller).slice(0, 60), summary: schoolNames(s(v.summary)).slice(0, 600), problem: v.problem === true, kind: s(v.kind).slice(0, 40), severity: s(v.severity).toLowerCase().slice(0, 10), why: schoolNames(s(v.why)).slice(0, 400), outcome: oc(v.outcome) };
+  return { lines: labelled, staff: await staffSnap(s(v.staff).slice(0, 40)), caller: s(v.caller).slice(0, 60), summary: schoolNames(s(v.summary)).slice(0, 600), problem: v.problem === true, kind: s(v.kind).slice(0, 40), severity: s(v.severity).toLowerCase().slice(0, 10), why: schoolNames(s(v.why)).slice(0, 400), outcome: oc(v.outcome) };
 }
 
 /** Each minute (refresh): up to 3 calls. A call is tried again every 10 minutes for 2 hours while GHL has no transcript yet. */
@@ -154,7 +171,7 @@ async function rateOld() {
     let v: Row = {}; try { v = JSON.parse((txt.match(/\{[\s\S]*\}/) ?? ["{}"])[0]) as Row; } catch (_) { v = {}; }
     const o = oc(v.outcome) || oc((s(v.outcome) || txt).toLowerCase().match(/\b(good|okay|poor)\b/)?.[1]) || "no rating"; // "no rating" so it isn't tried again every minute
     if (o === "no rating") console.log("callai rate: no outcome in " + JSON.stringify(txt.slice(0, 200)));
-    await sql`update ama_os.call_ai set outcome = ${o}, staff_name = case when coalesce(staff_name, '') = '' then ${s(v.staff).slice(0, 40)} else staff_name end where call_id = ${s(r.call_id)}`;
+    await sql`update ama_os.call_ai set outcome = ${o}, staff_name = case when coalesce(staff_name, '') = '' then ${await staffSnap(s(v.staff).slice(0, 40))} else staff_name end where call_id = ${s(r.call_id)}`;
     n++;
   }
   return n;
