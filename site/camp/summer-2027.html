@@ -426,7 +426,7 @@ footer b{color:#fff}
   UTM.landing_page = location.origin + location.pathname;
   Object.keys(UTM).forEach(function (k) { var el = D.querySelector('#form [name="' + k + '"]'); if (el) el.value = String(UTM[k]).slice(0, 200); });
 
-  $('posterImg').src = 'https://ama-os.train-ama.com/camp/img/summer27-hero-art.jpg'; // 28 Nov 2026 (Laurie): text-free art, the poster's text doubled up with the page text
+  $('posterImg').src = 'https://ama-os.train-ama.com/camp/img/summer27-hero-art.webp'; // 22 Dec 2026 (speed): WebP. 28 Nov 2026 (Laurie): text-free art, the poster's text doubled up with the page text
   $('gal').innerHTML = PH.gal.map(function (id, i) { return '<div class="' + (i === 0 ? 'big' : '') + '" style="background-image:url(' + IMG(id, i === 0 ? 1200 : 700) + ')"></div>'; }).join('');
   $('vid').onclick = function () { this.innerHTML = '<iframe src="https://www.youtube-nocookie.com/embed/Ldw2wjhfanY?autoplay=1&rel=0" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen title="A day at AMA holiday camp"></iframe>'; this.onclick = null; };
 

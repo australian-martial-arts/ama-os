@@ -308,7 +308,7 @@ footer b{color:#fff}
   var HUB = 'https://script.google.com/macros/s/AKfycby0ZH6268IMypMEv7gjQFRdBxZ0L1jxe7LB780wEya8XRjiOAKf4pbO6MOFOrJVO35J/exec';
   /* Christmas tiles (swap for real Christmas Parents' Night Out photos when we have them) */
   var GAL = [['x0', 'A Christmas party at AMA'], ['z1', 'Festive games and prizes'], ['y2', 'Christmas ninja challenges'], ['y3', 'Fun with friends'], ['y4', 'Santa hats welcome']]; // real AMA photos given a Christmas edit (Konvert), hosted next to this page
-  var IMGU = function (id) { return 'https://ama-os.train-ama.com/pno/img/' + id + '.jpg'; };
+  var IMGU = function (id) { return 'https://ama-os.train-ama.com/pno/img/' + id + '.webp'; }; // 22 Dec 2026 (speed): WebP, a third of the size
   var D = window.__AMA_PNO_ROOT || document; // inside GoHighLevel the page lives in a shadow root
   var $ = function (id) { return D.getElementById(id); };
   D.addEventListener('click', function (e) { var a = e.target.closest && e.target.closest('a[href^="#"]'); if (!a) return; var t = D.getElementById(a.getAttribute('href').slice(1)); if (t) { e.preventDefault(); t.scrollIntoView({ behavior: 'smooth', block: 'start' }); } });
