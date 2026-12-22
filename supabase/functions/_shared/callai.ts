@@ -94,7 +94,7 @@ async function judge(lines: Line[], who: string) {
 
 /** Each minute (refresh): up to 3 calls. A call is tried again every 10 minutes for 2 hours while GHL has no transcript yet. */
 export async function callAiTick() {
-  const due = await sql`select c.id, c.conv_id, c.at, coalesce(t.name, '') as name, coalesce(t.phone, '') as phone, a.tries, a.status as ai_status, a.labelled, a.transcript as old_tr
+  const due = await sql`select c.id, c.conv_id, c.at, coalesce(t.name, '') as name, coalesce(t.phone, '') as phone, coalesce(t.contact_id, '') as contact_id, a.tries, a.status as ai_status, a.labelled, a.transcript as old_tr
     from ama_os.calls c left join ama_os.call_ai a on a.call_id = c.id left join ama_os.sms_threads t on t.id = c.conv_id
     where c.duration >= 15 and c.status ~ 'completed|answered' and c.at < now() - interval '1 minute'
       and ((c.at > now() - interval '3 days' and (a.call_id is null or (a.status = 'waiting' and a.tried_at < now() - interval '10 minutes' and a.tries < 12)))
@@ -120,6 +120,8 @@ export async function callAiTick() {
       out.push(id + (redo ? " relabelled" : "") + (v.problem ? " PROBLEM " + v.kind : " ok"));
       // 22 Dec 2026 (Tate): a call from a staff phone (testing the phones or Kate) is never alerted
       const staffPhone = v.problem && !redo && s(c.phone).replace(/\D/g, "").length >= 9 ? (await sql`select 1 from ama_os.staff where right(regexp_replace(coalesce(phone, ''), '\\D', '', 'g'), 9) = ${s(c.phone).replace(/\D/g, "").slice(-9)} limit 1`).length > 0 : false;
+      // 22 Dec 2026 (Tate): a family who confirmed their upcoming online trial on this call is marked confirmed (trialconfirm.ts)
+      if (!redo && s(c.contact_id)) { try { const T = await import("./trialconfirm.ts"); const m = await T.trialConfirmFromCall({ callId: id, at: c.at, contactId: s(c.contact_id), staff: v.staff }, v.lines as Line[]); if (m) out.push(id + " " + m); } catch (e) { out.push(id + " trial check error " + String(e).slice(0, 80)); } }
       if (v.problem && !redo && !staffPhone) await alert(id, s(c.conv_id), s(c.name) || s(c.phone) || "A caller", v);
     } catch (e) {
       const msg = String((e as Error)?.message ?? e).slice(0, 200);
