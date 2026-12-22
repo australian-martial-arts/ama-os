@@ -525,6 +525,7 @@ async function refresh(what: string, school: string) {
   }
   if (what === "ghlcallread") return await (await import("../_shared/ghlcallread.ts")).ghlCallsRead(); // 21 Dec 2026 (Tate): finished calls marked read in GHL
   if (what === "xmassms") return await (await import("../_shared/xmashours.ts")).xmasTick(); // 21 Dec 2026 (Tate): Christmas closed-day text, 10am Sydney
+  if (what === "trialaudit") return await (await import("../_shared/trialaudit.ts")).trialAudit(60); // 22 Dec 2026 (Mark): trial gaps audit, counts only
   if (what === "campam") return await (await import("../_shared/campam.ts")).campAmTick(); // 18 Dec 2026 (Mark): camp morning text to the day's staff (7:30am)
   if (what === "milestones") return await (await import("../_shared/milestones.ts")).msTick(); // 18 Dec 2026 (Mark): class milestone texts (every 30 min)
   if (what === "msview") { const v = await (await import("../_shared/milestones.ts")).msView(); return { ok: true, on: v.on, seeded: v.seeded, members: v.members, sample: v.sample, due: v.due.length, close: v.close.length }; }
