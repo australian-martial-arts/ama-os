@@ -71,7 +71,9 @@ export async function pinSet(me: { name: string; login: string; role: string }, 
     const { createClient } = await import("npm:@supabase/supabase-js@2.45.4"), admin = createClient(Deno.env.get("SUPABASE_URL") ?? "", Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "", { auth: { persistSession: false, autoRefreshToken: false } });
     for (let page = 1; page <= 10 && !now; page++) { const l = await admin.auth.admin.listUsers({ page, perPage: 1000 }); if (l.error) break; now = l.data.users.some((u) => (u.email ?? "").toLowerCase() === row.email.toLowerCase()); if (l.data.users.length < 1000) break; }
   } catch (_) { /* the message just says "about a minute" */ }
-  return { ok: true, now, msg: "Saved. " + row.name.split(" ")[0] + (now ? " can sign in with the new PIN now." : "'s new PIN works in about a minute.") + " Tell them in person." };
+  const held = (await sql`select 1 from ama_os.staff where email = ${row.email} and not preview`).length > 0; // 22 Dec 2026: AMA OS not open for them yet
+  const f = row.name.split(" ")[0];
+  return { ok: true, now, msg: "Saved. " + (held ? f + "'s PIN is ready for when AMA OS opens for them (their sign-in is off on Staff access)." : f + (now ? " can sign in with the new PIN now." : "'s new PIN works in about a minute.")) + " Tell them in person." };
 }
 
 export async function pinLink(me: { name: string; login: string; role: string }, b: Record<string, unknown>, origin: string) {
