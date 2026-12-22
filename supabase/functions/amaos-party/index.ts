@@ -10,7 +10,8 @@
 //   book    {mode, ...}    a family holds a slot for 24 hours ("book") or asks us to call ("info")
 //   staff   {t, save?, yes?} a staff member's party availability, from their personal link (site/party/staff/)
 //   evfind / evout {school, child, mobile, picked?, sig?}  holiday camp and PNO sign-out on a parent's phone (_shared/eventck.ts)
-import { cors } from "../_shared/amaos.ts";
+import { clientIp, hitLimit } from "../_shared/seclimit.ts";
+import { cors, sql } from "../_shared/amaos.ts";
 import { pubCheckin, pubDoor, pubInvite, pubRsvp, pubSignup, pubWaiver, pubWaiverSign } from "../_shared/partyinv.ts";
 import { partyPublic, partyRequest, partyStaffPublic } from "../_shared/party.ts";
 import { evPhone } from "../_shared/eventck.ts";
@@ -30,9 +31,18 @@ Deno.serve(async (req) => {
     if (act === "waiver") return json(await pubWaiver(b)); // 19 Dec 2026: the party's own waiver link (site/party/waiver/)
     if (act === "wsign") return json(await pubWaiverSign(b));
     if (act === "slots") return json(await partyPublic(b));
-    if (act === "book") return json(await partyRequest(b));
+    if (act === "book") { // 22 Dec 2026 (security review M8): at most 5 party requests an hour from one address, and 30 open holds at a time
+      if (!(await hitLimit(sql, "partybook_ip_" + clientIp(req), 5, 3600))) return json({ ok: false, error: "We already have your requests. We'll be in touch soon." });
+      if (b.mode === "book" && Number((await sql`select count(*)::int as n from ama_os.parties where hold_until > now() and created_at > now() - interval '24 hours'`.catch(() => [{ n: 0 }]))[0]?.n) >= 30)
+        return json({ ok: false, error: "We can't hold another time just now. Send an enquiry and we'll call you." });
+      return json(await partyRequest(b));
+    }
     if (act === "staff") return json(await partyStaffPublic(b));
-    if (act === "evfind" || act === "evout") return json(await evPhone(act, b)); // 19 Dec 2026: camp / PNO sign-out on the parent's phone (site/event/out/)
+    if (act === "evfind" || act === "evout") { // 22 Dec 2026 (security review M6): a limit on tries per address and per mobile
+      const m9 = String(b.mobile ?? "").replace(/\D/g, "").slice(-9);
+      if (!(await hitLimit(sql, "evout_ip_" + clientIp(req), 20, 900)) || !(await hitLimit(sql, "evout_m_" + m9, 10, 900))) return json({ ok: false, error: "Too many tries. Please see a member of staff." });
+      return json(await evPhone(act, b));
+    } // 19 Dec 2026: camp / PNO sign-out on the parent's phone (site/event/out/)
     return json({ ok: false, error: "Unknown request" });
   } catch (e) {
     console.log("amaos-party " + String((e as Error).stack ?? e).slice(0, 400));

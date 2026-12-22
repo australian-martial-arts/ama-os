@@ -3,6 +3,7 @@
 //   own name, and ticks the camp slots they can help at. Staff (signed-in) open slots, see the roster and
 //   manage the helper list. Uses the ama_os_app login only; the public never touches the tables directly.
 // Deployed with --no-verify-jwt (public actions carry no bearer); staff actions still require a real sign-in.
+import { clientIp, hitLimit } from "../_shared/seclimit.ts";
 import { cors, requireStaff, sql } from "../_shared/amaos.ts";
 
 function newToken(): string {
@@ -49,8 +50,14 @@ Deno.serve(async (req) => {
       return json({ ok: true, list: rows });
     }
     if (act === "link") {
-      const r = await sql`select token from ama_os.camp_helpers where helper_id = ${String(body.helper_id ?? "")} and active`;
-      return r.length ? json({ ok: true, token: r[0].token }) : json({ ok: false, error: "Not found." }, 404);
+      // 22 Dec 2026 (security review M5): picking a name used to hand out that helper's personal link to anyone. Now the last 4 digits
+      // of the mobile on file are needed too, with a limit on tries per address and per helper.
+      const hid = String(body.helper_id ?? "").slice(0, 40), last4 = String(body.last4 ?? "").replace(/\D/g, "");
+      if (!(await hitLimit(sql, "camphelp_ip_" + clientIp(req), 15, 900)) || !(await hitLimit(sql, "camphelp_h_" + hid, 5, 900))) return json({ ok: false, error: "Too many tries. Wait 15 minutes, or ask for your personal link." }, 429);
+      const r = await sql`select token, mobile from ama_os.camp_helpers where helper_id::text = ${hid} and active`;
+      const m = r.length ? String(r[0].mobile ?? "").replace(/\D/g, "") : "";
+      if (!r.length || m.length < 8 || last4.length !== 4 || !m.endsWith(last4)) return json({ ok: false, error: "That doesn't match the mobile we have for you. Ask for your personal link." }, 403);
+      return json({ ok: true, token: r[0].token });
     }
 
     // ---- book / unbook a slot (public: personal token) ----

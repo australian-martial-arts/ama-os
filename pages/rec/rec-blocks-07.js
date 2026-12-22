@@ -1,5 +1,4 @@
 
-const WEBHOOK = "https://services.leadconnectorhq.com/hooks/mJHWOMMUzCTf7U6UVESA/webhook-trigger/d30a74dd-c276-4796-a261-c5a1fe479730";
 const LINK_READY = {"Marrickville":true,"Concord":false,"Sydenham":false,"Auburn":false,"Sylvania":false};
 const TIERS = {
   "W":{name:"1 Per Week", rate:35,  uniform:130, joining:75},

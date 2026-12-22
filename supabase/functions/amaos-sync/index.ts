@@ -19,6 +19,7 @@ function mapRole(name: string, hubRole: string) {
   return "instructor";
 }
 
+const sameKey = (a: string, b: string) => { if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; };
 Deno.serve(async (req) => {
   if (req.method === "GET" && new URL(req.url).searchParams.get("spotify") === "cb") { const S = await import("../_shared/spotify.ts"); return await S.spCallback(new URL(req.url)); } // 18 Dec 2026: Spotify sends Mark or Tate back here
   if (req.method === "GET" && new URL(req.url).searchParams.get("gmail") === "cb") { const G = await import("../_shared/gmail.ts"); return await G.gmailCallback(new URL(req.url)); } // 10 Dec 2026: Google sends Mark back here after he connects info@ (no AMA OS sign-in on this hop; the link is signed)
@@ -35,7 +36,9 @@ Deno.serve(async (req) => {
     // 20 Dec 2026 (Tate: "calls still take a while to answer from the lookup"): the key, Kate's note and who is clocked in are read side by side (all reads; nothing is answered before the key is checked)
     const noteP = kind === "answered" ? null : V.staffBrief(phone).catch(() => ""), onP = kind === "roster" ? import("../_shared/clockin.ts").then((C) => C.adminOn(school)) : null; onP?.catch(() => {});
     const k = await sql`select value from ama_os.connections where name = 'ADMIN_ON_KEY'`, want = String(k[0]?.value ?? "");
-    if (!want || u.searchParams.get("key") !== want) return json({ ok: false, error: "Wrong key." }, 401);
+    // 22 Dec 2026 (security review M7): compared in constant time; the key can come in an x-ama-key header (GHL still sends ?key= for now)
+    const given = req.headers.get("x-ama-key") ?? u.searchParams.get("key") ?? "";
+    if (!want || !sameKey(given, want)) return json({ ok: false, error: "Wrong key." }, 401);
     // 20 Dec 2026 (Tate): the "Phone call" workflow also sends the caller's number: from_kate = Kate is putting them through now; answered=1 = staff picked up
     if (kind === "answered") return json({ ok: true, cleared: await V.putThrough(phone) });
     const note = await noteP!, fk = !!note, brief = note || "Call for AMA."; // brief = what staff hear before they are joined to the caller

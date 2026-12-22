@@ -74,10 +74,20 @@
           names.innerHTML = list.map(function (h) { return '<button data-id="'+h.helper_id+'">'+esc(h.full_name)+'</button>'; }).join('');
           Array.prototype.forEach.call(names.querySelectorAll('button'), function (b) {
             b.onclick = function () {
-              api({ act:'link', helper_id:b.getAttribute('data-id') }).then(function (r) {
-                if (r && r.ok && r.token) { token = r.token; location.hash = r.token; loadMe(); }
-                else showSearch('Could not open that. Try again.');
-              });
+              /* 22 Dec 2026: the last 4 digits of their mobile, so only they can open their slots */
+              var id = b.getAttribute('data-id');
+              names.innerHTML = '<p class="note">Hi ' + esc(b.textContent) + '. Enter the last 4 digits of your mobile.</p>'
+                + '<input id="l4" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="Last 4 digits of your mobile" placeholder="0000">'
+                + '<button id="l4go">Open my slots</button><p class="err" id="l4e"></p>';
+              var go = function () { var v = document.getElementById('l4').value.replace(/\D/g, '');
+                if (v.length !== 4) { document.getElementById('l4e').textContent = 'Enter 4 digits.'; return; }
+                api({ act:'link', helper_id:id, last4:v }).then(function (r) {
+                  if (r && r.ok && r.token) { token = r.token; location.hash = r.token; loadMe(); }
+                  else document.getElementById('l4e').textContent = (r && r.error) || 'Could not open that. Try again.';
+                }); };
+              document.getElementById('l4go').onclick = go;
+              document.getElementById('l4').onkeydown = function (e) { if (e.key === 'Enter') go(); };
+              document.getElementById('l4').focus();
             };
           });
         });
