@@ -136,3 +136,15 @@ export async function ldBeltLog(id: string) {
   const r = await sql`select at, by_name, action, from_belt, to_belt, from_stripes, to_stripes from ama_os.ld_belt_log where member_id = ${id} order by at desc limit 10`;
   return { ok: true, log: r.map((x) => ({ at: x.at, by: s(x.by_name), action: s(x.action), from: LADDER[Number(x.from_belt)]?.name, to: LADDER[Number(x.to_belt)]?.name, fs: Number(x.from_stripes), ts: Number(x.to_stripes) })) };
 }
+
+/** The family card (22 Dec 2026, Tate: "shouldn't it be showing on the family screen"): the Little Dragons in a family, found by the parent's
+ *  mobile in EFC, with belt and stripes. Children with a belt record, in a Little Dragons group, or under 7. */
+export async function ldFamily(key: string, mobile: string) {
+  const m9s = new Set((key + " " + mobile).match(/\d{9,}/g)?.map((x) => x.slice(-9)) ?? []); if (!m9s.size) return { ok: true, kids: [] };
+  const all = (await members()).filter((m) => m9s.has(s(m["Mobile"]).replace(/\D/g, "").slice(-9)));
+  const ids = [...new Set(all.map((m) => s(m["Member ID"])).filter(Boolean))];
+  const have = new Set((await sql`select member_id from ama_os.ld_belts where member_id = any(${ids})`).map((r) => s(r.member_id)));
+  const ld = all.filter((m) => have.has(s(m["Member ID"])) || /little dragon/i.test(s(m["Groups"])) || (Number(m["Age"]) > 0 && Number(m["Age"]) < 7));
+  const kids = await ldKids([...new Set(ld.map((m) => s(m["Member ID"])))], new Map(ld.map((m) => [s(m["Member ID"]), s(m["Student"])])));
+  return { ok: true, kids: kids.map((k) => ({ ...k, name: k.name || s(ld.find((m) => s(m["Member ID"]) === k.id)?.["Student"]) })) };
+}

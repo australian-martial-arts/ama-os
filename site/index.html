@@ -6578,9 +6578,23 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
         (fi ? '<div class="fp-pre"><b>' + esc(fi.title) + '</b><span>' + esc([fi.kids && fi.kids.length ? fi.kids.join(', ') : '', fi.school, fi.mobile].filter(Boolean).join(' \u00b7 ')) + '</span><small>Getting the rest of the family card\u2026</small></div>' : '') + '</div>';
       out.appendChild(w); w.style.display = 'block'; w.classList.add('fw-page'); $('findHead').textContent = 'Family';
       try { famTasks(key, fi); } catch (e) {}
+      try { famBelts(key, fi); } catch (e) {}
       if (!quiet) { OS_PLACE.last = ''; osPlaceSave(); } }
     /* 22 Dec 2026 (Tate: "on family profiles we can add a task about them"): Tasks about this family, on the family card. They live in the
        Team project "Family tasks", with an owner, a due date and the option to go on the owner's next Deputy shift. Mark and Tate first. */
+    /* 22 Dec 2026 (Tate: "shouldn't it be showing on the family screen"): each Little Dragon's belt and stripes on the family card (ldbelts.ts).
+       Promoting and fixing is on the double class app (Belts tab). Mark and Tate first, like the Belts tab. */
+    function famBelts(key, fi) { var out = $('findOut'), w = $('famWrap'); if (!out || !w) return;
+      api('amaos-dash', { act: 'ldfam', key: key, mobile: (fi && fi.mobile) || '' }).then(function (j) { if (!j || !j.ok || !(j.kids || []).length || FAM.key !== key) return;
+        var old = $('famBelts'); if (old) old.remove();
+        var box = document.createElement('div'); box.id = 'famBelts'; box.className = 'box'; box.style.cssText = 'margin:0 0 12px;padding:12px 14px';
+        box.innerHTML = '<b>Little Dragons belts</b>' + j.kids.map(function (k) { var n = Math.min(k.stripes, k.need || 0), d = '';
+            for (var i = 0; i < (k.need || 0); i++) d += '<i style="display:inline-block;width:8px;height:8px;border-radius:2px;margin:0 2px 2px 0;background:' + (i < n ? 'var(--green)' : 'var(--line)') + '"></i>';
+            var chip = '<span style="display:inline-block;width:26px;height:11px;border-radius:3px;border:1px solid rgba(0,0,0,.25);vertical-align:-1px;background:' + (k.beltName === 'Red & Black' ? 'linear-gradient(180deg,#d62828 50%,#111 50%)' : esc(k.col)) + '"></span>';
+            return '<div style="display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line);margin-top:6px">' + chip + '<span style="flex:1;min-width:0"><b>' + esc(k.name) + '</b> <span class="tsum">' + esc(k.beltName) + ' \u00b7 ' +
+              (k.need ? k.stripes + ' of ' + k.need + ' stripes' : 'Master Belt') + '</span><br>' + d + '</span>' + (k.ready ? '<span class="pill" style="background:#ffd200;color:#15241b;font-weight:700">Ready for ' + esc(k.next) + '</span>' : '') + '</div>'; }).join('') +
+          '<p class="tsum" style="margin:6px 0 0">One stripe per Little Dragons class attended. Promote or fix it on the <a href="/double/" target="_blank" rel="noopener">double class app</a> (Belts).</p>';
+        var tk = $('famTasks'); out.insertBefore(box, tk || w); }).catch(function () {}); }
     function famTasks(key, fi) {
       /* 22 Dec 2026: all staff (Mark's OK, via Tate) */ var out = $('findOut'), w = $('famWrap'); if (!out || !w) return;
       var box = document.createElement('div'); box.id = 'famTasks'; box.className = 'box'; box.style.cssText = 'margin:0 0 12px;padding:12px 14px;overflow:visible';

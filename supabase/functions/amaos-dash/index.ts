@@ -889,6 +889,7 @@ Deno.serve(async (req) => {
       const X = await import("../_shared/xmashours.ts");
       try { return json(await X.xmasSms({ name: String(me.name), email: String(me.email) }, b as unknown as Record<string, unknown>)); } catch (e) { return json({ ok: false, error: String((e as Error).message ?? e).slice(0, 200) }); }
     }
+    if (b.act === "ldfam") { const LB = await import("../_shared/ldbelts.ts"); if (!(await LB.ldBeltsOpen(String(me.name)))) return json({ ok: true, kids: [], closed: true }); return json(await LB.ldFamily(String((b as Record<string, unknown>).key ?? ""), String((b as Record<string, unknown>).mobile ?? ""))); } // 22 Dec 2026: Little Dragons belts on the family card
     if (b.act === "improve") { // 20 Dec 2026 (Tate, from Mark): Report a problem, for room to improve as a team. Mark and Tate first; IMPROVE_ALL opens it to every staff member once Mark OKs it
       const IMPROVE_ALL = true /* 22 Dec 2026: Mark OK'd, via Tate */, N = await import("../_shared/improve.ts"); if (!(IMPROVE_ALL || N.canImprove(String(me.first), String(me.role)))) return json({ ok: false, error: "Report a problem isn't switched on for you." }, 403);
       tag = "improve";
