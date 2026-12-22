@@ -3070,7 +3070,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
     }
     /* 18 Dec 2026 (Tate): the camp screen restyled: a clear header and tabs, a calendar with a day panel beside it, what needs doing first.
        Same data and buttons as before. Mark and Tate first; Hakan and the rest keep the current look until Mark OKs it. */
-    var CPNEW = ['mark', 'tate']; function cpNew() { return CPNEW.indexOf(ME.first) > -1; }
+    var CPNEW = ['mark', 'tate'], CPNEW_ALL = true; function cpNew() { return CPNEW_ALL || CPNEW.indexOf(ME.first) > -1; } // 22 Dec 2026 (Tate): the new calendar for everyone with the camp page
     function cpYmdNow() { return new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Sydney' }).format(new Date()); }
     var CPMON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     var CPI = { helper: '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 5.6-7 10-7 10z"/></svg>', staff: '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>',
@@ -3201,7 +3201,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
        parent's and child's details, refund steps (the refund itself is done in Square). Preview: Mark and Tate until Mark approves. */
     var CPED_ALL = false, CPED_PREVIEW = ['mark', 'tate'], CPED = { open: null };
     function cpEdOn() { return CPED_ALL || CPED_PREVIEW.indexOf(ME.first) > -1; }
-    var CPCAL_ON = ['mark', 'tate', 'hakan']; function cpCalOn() { return CPCAL_ON.indexOf(ME.first) > -1; } // 18 Dec 2026 (Mark): the calendar, live for Hakan
+    var CPCAL_ON = ['mark', 'tate', 'hakan'], CPCAL_ALL = true; function cpCalOn() { return CPCAL_ALL || CPCAL_ON.indexOf(ME.first) > -1; } // 18 Dec 2026 (Mark): the calendar, live for Hakan
     function cpReload(m, txt) { hubAct({ kind: 'camphub' }, true).then(function (x) { if (x && x.ok) { CPV.d = x; CPED.open = null; drawCamp(); var mm = document.getElementById('cpTop'); if (mm && txt) mm.textContent = txt; } else if (m) m.textContent = txt + ' (refresh to see it)'; }); }
     function cpDayLbl(d) { var x = ((CPV.d && CPV.d.days) || []).filter(function (y) { return y.date === d; })[0]; return x ? x.label : d; }
     function cpPanel(box, kind, b, k) {
