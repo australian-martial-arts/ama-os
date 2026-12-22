@@ -1,4 +1,5 @@
 // Shared helpers for AMA OS edge functions. Uses the ama_os_app database login only (never service role).
+import { setAiWho } from "./aictx.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import postgres from "npm:postgres@3.4.4";
 
@@ -154,6 +155,7 @@ export async function requireStaff(req: Request): Promise<{ staff?: Staff; error
   // 19 Dec 2026 (Tate): "needs a passkey to sign in" (Staff access): only a passkey counts, not an authenticator code
   if (s.need_passkey && !passkeySignIn(auth) && !(await hasStepUp(req, u.id))) return { error: "Confirm it's you with your passkey first.", status: 403 };
   const first = await trustedFirst(String(s.name), String(s.email ?? "")); // H5: "?" when the first name belongs to someone else
+  setAiWho(String(s.email || u.email || u.digits || "").toLowerCase()); // 22 Dec 2026 (bill review): whose AI limit a Claude call counts against
   return { staff: { name: first.endsWith("?") ? "?" + String(s.name).trim() : s.name, role: s.role, email: s.email, first, login: u.digits || String(s.phone ?? "").replace(/\D/g, "") || u.email, perms: effectivePerms((s.perms ?? []) as string[], String(s.hub_role ?? "")) } };
 }
 

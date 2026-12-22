@@ -140,6 +140,9 @@ async function one(it: Item) {
 export async function bjjRun(n = 6, only?: string) {
   const S = await states(), all = bjjItems(), now = Date.now();
   const todo = all.filter((it) => { const x = S[it.key]; return only ? it.key === only : !(x && (x.st === "done" || (x.st === "run" && now - x.at < 9 * 60000))); }).slice(0, Math.max(1, Math.min(8, n)));
+  // 22 Dec 2026 (bill review): at most builder_tries automatic tries per piece, then it waits for a person; off switch builders_on
+  const CG = await import("./costguard.ts"); if (only) await CG.builderReset("bjj:" + only);
+  const ok: Item[] = []; for (const it of todo) if (await CG.builderOk("bjj:" + it.key)) ok.push(it); todo.length = 0; todo.push(...ok);
   for (const it of todo) await put(it.key, { st: "run", at: now });
   const job = Promise.all(todo.map(one)); // all at once, so one call finishes inside the function's time limit
   const rt = (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime; if (rt) rt.waitUntil(job); else await job;
@@ -153,6 +156,7 @@ export async function bjjStatus() {
 export async function bjjReset(k: string) { await sql`delete from ama_os.cache where key = ${"bjjg:" + k}`; return { ok: true }; }
 /** From the scheduled refresh: keep writing until both courses are done (stops by itself). */
 export async function bjjTick() {
+  if (!(await (await import("./costguard.ts")).buildersOn())) return null; // 22 Dec 2026 (bill review): off switch
   await bjjLayoutRun(8).catch((e) => console.log("bjj layout " + String(e).slice(0, 120))); // designed pages for what's written
   const S = await states(); if (bjjItems().every((x) => S[x.key]?.st === "done")) return null;
   const busy = Object.values(S).filter((x) => x.st === "run" && Date.now() - x.at < 9 * 60000).length; if (busy >= 12) return null;

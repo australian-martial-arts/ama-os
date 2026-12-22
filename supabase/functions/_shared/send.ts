@@ -143,6 +143,18 @@ export async function deliver(key: string, m: Msg, run: () => Promise<string>): 
   const live = await owns(m.flow);
   // 22 Dec 2026 (Mark): every message also has its own switch on the Messages screen. Switched off = not sent and not recorded, so it sends normally once switched back on.
   if (live) { const MC = await import("./msgcat.ts"); if (!(await MC.msgOn(MC.msgKey(m.flow, m.kind, m.channel)))) return "not sent - switched off in Messages"; }
+  // 22 Dec 2026 (bill review, approved limits): automated texts stay short, and Kate texts at most so many links a day
+  if (live && m.channel === "sms") {
+    const CG = await import("./costguard.ts"), L = await CG.limits(), parts = CG.smsSegments(smsClean(m.body));
+    let stop = parts > L.sms_max_segments ? "not sent - too long (" + parts + " text parts, the limit is " + L.sms_max_segments + ")" : "";
+    if (!stop && /^voice/.test(m.flow)) {
+      const k = await sql`select count(*)::int as n from ama_os.flow_sends where flow ~ '^voice' and channel = 'sms' and status = 'sent' and at > now() - interval '1 day'`;
+      if (Number(k[0]?.n) >= L.kate_links_day) stop = "not sent - Kate's daily text limit (" + L.kate_links_day + ")";
+    }
+    if (stop) { await sql`insert into ama_os.flow_sends (key, flow, record_id, kind, channel, to_who, subject, body, status, result)
+      values (${key}, ${m.flow}, ${m.record}, ${m.kind}, ${m.channel}, ${m.to}, ${m.subject ?? ""}, ${m.body}, 'failed', ${stop})
+      on conflict (key) do update set status = 'failed', result = excluded.result, tries = ama_os.flow_sends.tries + 1, at = now()`; return stop; }
+  }
   let status = "would send", result = "the hub still sends this";
   if (live) { try { result = await run(); } catch (e) { result = "failed - " + String((e as Error)?.message ?? e).slice(0, 200); } status = /^sent|^queued/.test(result) ? (result.startsWith("queued") ? "queued" : "sent") : /^not sent/.test(result) ? "skipped" : "failed"; }
   await sql`insert into ama_os.flow_sends (key, flow, record_id, kind, channel, to_who, subject, body, status, result)

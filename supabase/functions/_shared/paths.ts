@@ -97,9 +97,13 @@ async function assemble(p: Path) {
 }
 /** Scheduled refresh: start up to 3 modules not yet written (or stuck for 15 minutes), in the background. */
 export async function pathsTick() {
+  if (!(await (await import("./costguard.ts")).buildersOn())) return null; // 22 Dec 2026 (bill review): off switch
   const S = await states(), busy = Object.values(S).filter((x) => x.st === "run" && Date.now() - x.at < 900000).length, todo: [Path, number][] = [];
   for (const p of PATHS) p.modules.forEach((_, i) => { const x = S[p.id + ":" + i]; if (!x || (x.st === "run" && Date.now() - x.at >= 900000)) todo.push([p, i]); });
-  const go = todo.slice(0, Math.max(0, 3 - busy)), rt = (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime;
+  // 22 Dec 2026 (bill review): at most builder_tries automatic tries per module, then it waits for a person; off switch builders_on
+  const CG = await import("./costguard.ts"), allowed: [Path, number][] = [];
+  for (const [p, i] of todo) { if (allowed.length >= Math.max(0, 3 - busy)) break; if (await CG.builderOk("paths:" + p.id + ":" + i)) allowed.push([p, i]); }
+  const go = allowed, rt = (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime;
   for (const [p, i] of go) { await put(ck(p.id, i), { st: "run", at: Date.now() }); const job = one(p, i); if (rt) rt.waitUntil(job); else await job; }
   const total = PATHS.reduce((n, p) => n + p.modules.length, 0), done = Object.values(S).filter((x) => x.st === "done").length;
   return go.length || done < total ? { started: go.length, done, total, err: Object.entries(S).filter(([, x]) => x.st === "err").map(([k, x]) => k + ": " + x.err) } : null;
@@ -107,7 +111,7 @@ export async function pathsTick() {
 export async function pathsStatus() { const S = await states(); return { ok: true, paths: PATHS.map((p) => ({ id: p.id, title: p.title, modules: p.modules.map((m, i) => ({ title: m.title, st: S[p.id + ":" + i]?.st ?? "", err: S[p.id + ":" + i]?.err ?? "" })) })) }; }
 /** Rewrite one module (or a whole path) from scratch. */
 export async function pathsReset(id: string, i?: number) { const p = PATHS.find((x) => x.id === id); if (!p) return { ok: false };
-  for (const [j] of p.modules.entries()) if (i === undefined || i === j) await sql`delete from ama_os.cache where key = ${ck(id, j)}`;
+  for (const [j] of p.modules.entries()) if (i === undefined || i === j) { await sql`delete from ama_os.cache where key = ${ck(id, j)}`; await sql`delete from ama_os.cache where key = ${"aitries:paths:" + id + ":" + j}`; }
   return { ok: true }; }
 /** Errors get one automatic retry an hour later. */
 export async function pathsRetry() { const S = await states(); for (const [k, x] of Object.entries(S)) if (x.st === "err" && Date.now() - x.at > 3600000) await sql`delete from ama_os.cache where key = ${"pathg:" + k}`; }

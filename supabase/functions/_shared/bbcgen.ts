@@ -194,6 +194,9 @@ const bg = (job: Promise<unknown>) => { const rt = (globalThis as { EdgeRuntime?
 export async function bbcRun(n = 6, only?: string) {
   const S = await states(), all = bbcItems(), now = Date.now();
   const todo = all.filter((it) => { const x = S[it.key]; return only ? it.key === only : !(x && (x.st === "done" || x.st === "batch" || (x.st === "run" && now - x.at < 9 * 60000) || (x.st === "err" && now - x.at < 10 * 60000))); }).slice(0, Math.max(1, Math.min(40, n)));
+  // 22 Dec 2026 (bill review): at most builder_tries automatic tries per piece, then it waits for a person; off switch builders_on
+  { const CG = await import("./costguard.ts"); if (only) await CG.builderReset("bbc:" + only);
+    const ok: typeof todo = []; for (const it of todo) if (it.body || await CG.builderOk("bbc:" + it.key)) ok.push(it); todo.length = 0; todo.push(...ok); }
   // pieces with their text already written (intros, year maps) are saved now; everything to be written goes to the batch service
   const fixed = todo.filter((it) => it.body), write = todo.filter((it) => !it.body);
   for (const it of fixed) await one(it);
@@ -220,6 +223,7 @@ export async function bbcRewrite() {
 export async function bbcReset(k: string) { await sql`delete from ama_os.cache where key = ${"bbcg:" + k}`; return { ok: true }; }
 /** From the scheduled refresh: keep writing until both courses are done (stops by itself). */
 export async function bbcTick() {
+  if (!(await (await import("./costguard.ts")).buildersOn())) return null; // 22 Dec 2026 (bill review): off switch
   // 15 Dec 2026: when the year maps, facts or grading sheets change, the draft courses can be written again from the start.
   // 16 Dec 2026 (Tate, API credit): no longer by itself - a full rewrite (146 long Opus pieces) waits for Mark or Tate to OK it
   // (amaos-dash hub kind "bbcgen", op "rewrite"). Until then the course stays as written and the change is shown in the status.

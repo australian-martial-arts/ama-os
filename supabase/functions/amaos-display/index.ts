@@ -309,7 +309,7 @@ async function ensureBucket() {
   if (r.status === 200) { await r.body?.cancel(); bucketOk = true; return; }
   await r.body?.cancel();
   const c = await fetch(SB + "/storage/v1/bucket", { method: "POST", headers: { apikey: SK, Authorization: "Bearer " + SK, "Content-Type": "application/json" },
-    body: JSON.stringify({ id: BUCKET, name: BUCKET, public: true, file_size_limit: 104857600 }) });
+    body: JSON.stringify({ id: BUCKET, name: BUCKET, public: true, file_size_limit: 52428800 }) }); // 22 Dec 2026 (bill review): 50 MB a file
   const t = await c.text(); if (!c.ok && !/already exists/i.test(t)) throw new Error("Could not make the files bucket: " + t.slice(0, 120));
   bucketOk = true;
 }

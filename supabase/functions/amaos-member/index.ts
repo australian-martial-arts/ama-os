@@ -8,6 +8,7 @@
 // Staff actions (signed in to AMA OS, screen permission s.mhadmin): settings, sign-in codes, view as a family (read-only),
 //   sessions, grading videos, practice videos to watch and reply to. Opening the Member Hub to families needs an admin.
 // Sends no texts or emails. Uses the ama_os_app login, and the service key only for its own private video bucket.
+import { aiAllowed, limits } from "../_shared/costguard.ts";
 import { can, cors, requireStaff, sha256, sql } from "../_shared/amaos.ts";
 import { clientIp, hitLimit, overLimit } from "../_shared/seclimit.ts";
 import { efcGet, efcLoc } from "../_shared/efc.ts";
@@ -76,7 +77,7 @@ let mvClient: Anthropic | null = null, mvKey = "";
 const img = (f: string): Anthropic.Beta.BetaContentBlockParam => ({ type: "image" as const, source: { type: "base64" as const, media_type: "image/jpeg" as const, data: f.replace(/^data:image\/\w+;base64,/, "") } });
 const okFrames = (x: unknown) => (Array.isArray(x) ? (x as unknown[]) : []).map(s).filter((f) => /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(f) && f.length < 400000).slice(0, 10);
 // 9 Dec 2026 (Tate): Claude marks first and compares with the example of the move (if there is one); an instructor approves.
-async function moveCheck(p: string, g: string, move: string, subs: string[], frames: string[], ref: string[] = []): Promise<{ verdict: string; feedback: string } | null> {
+async function moveCheck(p: string, g: string, move: string, subs: string[], frames: string[], ref: string[] = [], memRef = ""): Promise<{ verdict: string; feedback: string } | null> {
   const k = await secretKey("ANTHROPIC_API_KEY"); if (!k || !frames.length) return null;
   if (!mvClient || mvKey !== k) { mvClient = new Anthropic({ apiKey: k, timeout: 100000, maxRetries: 1 }); mvKey = k; }
   const R = ref.slice(0, 8), K = frames.slice(0, 10), content: Anthropic.Beta.BetaContentBlockParam[] = [];
@@ -90,6 +91,7 @@ async function moveCheck(p: string, g: string, move: string, subs: string[], fra
   try {
     const r = await mvClient.beta.messages.create({ model: MV_MODEL, max_tokens: 16000, betas: ["server-side-fallback-2026-07-01"], fallbacks: "default",
       output_config: { effort: "medium", format: MV_FORMAT }, messages: [{ role: "user", content }] });
+    try { const u = r.usage as unknown as Row; await sql`insert into ama_os.ai_usage (model, purpose, ref, in_tok, out_tok, cache_read, cache_write) values (${s(r.model) || MV_MODEL}, 'mh:move', ${memRef}, ${Number(u.input_tokens) || 0}, ${Number(u.output_tokens) || 0}, ${Number(u.cache_read_input_tokens) || 0}, ${Number(u.cache_creation_input_tokens) || 0})`; } catch (_) { /* logging never stops the check */ }
     if (r.stop_reason === "refusal" || r.stop_reason === "max_tokens") { console.log("move check stopped: " + r.stop_reason); return { verdict: "error", feedback: "" }; }
     const t = r.content.map((b) => b.type === "text" ? b.text : "").join(""), o = JSON.parse(t) as Row;
     return { verdict: /^(achieved|work|unclear)$/.test(s(o.verdict)) ? s(o.verdict) : "unclear", feedback: s(o.feedback).slice(0, 500) };
@@ -100,10 +102,18 @@ async function moveCheck(p: string, g: string, move: string, subs: string[], fra
   }
 }
 async function markMove(p: Row, frames: string[]) { // Claude's first mark on a move video (never signs it off: an instructor approves)
+  // 22 Dec 2026 (bill review, approved limits): an off switch, 3 checks per child a day, 100 a day in all, and the app's AI budget.
+  // Over a limit the video still goes to the instructor; there's just no first mark from Claude.
+  const L = await limits(); if (!L.mh_ai_on) return null;
+  const mem = s((await sql`select member_id from ama_os.mh_practice where id = ${s(p.id)}`)[0]?.member_id);
+  const used = await sql`select count(*) filter (where ref = ${mem})::int as me, count(*)::int as n from ama_os.ai_usage where purpose = 'mh:move' and at > now() - interval '1 day'`;
+  if (used[0].me >= L.mh_ai_child_day || used[0].n >= L.mh_ai_day) { console.log("move check: daily limit"); return null; }
+  if (await aiAllowed("")) { console.log("move check: app AI limit"); return null; }
+  p = { ...p, _mem: mem };
   const cur = await sql`select moves from ama_os.mh_curriculum where programme = ${s(p.programme)} and belt = ${s(p.belt)}`;
   const hit = ((cur[0]?.moves ?? []) as Row[]).find((x) => s(x.key) === s(p.move_key));
   const rf = await sql`select frames from ama_os.mh_move_refs where programme = ${s(p.programme)} and belt = ${s(p.belt)} and move_key = ${s(p.move_key)}`, ref = okFrames(rf[0]?.frames);
-  const ai = await moveCheck(s(p.programme), s(p.belt), s(p.move), ((hit?.subs ?? []) as unknown[]).map(s), frames, ref);
+  const ai = await moveCheck(s(p.programme), s(p.belt), s(p.move), ((hit?.subs ?? []) as unknown[]).map(s), frames, ref, s(p._mem));
   if (ai) await sql`update ama_os.mh_practice set ai_verdict = ${ai.verdict}, ai_feedback = ${ai.feedback}, ai_ref = ${ref.length > 0} where id = ${s(p.id)}`;
   return ai;
 }
@@ -297,6 +307,13 @@ Deno.serve(async (req) => {
       if (lim[0].last && Date.now() - new Date(lim[0].last as string).getTime() < 45000) return json({ ok: true, sent: true, again: true });
       const all = await sql`select count(*)::int as n from ama_os.mh_codes where created_by = 'Text' and created_at > now() - interval '1 hour'`;
       if (all[0].n >= 200) return json({ ok: false, error: "Signing in by text is busy. Please try again later or ask the front desk." });
+      { // 22 Dec 2026 (bill review, approved limits): per number a day, per internet address an hour, and the whole app a day
+        const L = await limits();
+        const dayN = await sql`select count(*) filter (where fam_key = ${fk})::int as me, count(*)::int as n from ama_os.mh_codes where created_by = 'Text' and created_at > now() - interval '1 day'`;
+        if (dayN[0].me >= L.textcode_num_day) return json({ ok: false, error: "Too many codes for this number today. Try again tomorrow, or ask the front desk." });
+        if (dayN[0].n >= L.textcode_day) return json({ ok: false, error: "Signing in by text is busy today. Please ask the front desk for a code." });
+        if (!(await hitLimit(sql, "mh_textcode_ip_" + clientIp(req), L.textcode_ip_hour, 3600))) return json({ ok: false, error: "Too many codes asked for from here. Wait an hour, or ask the front desk." });
+      }
       const kids = await family(fk);
       if (!kids.length) return json({ ok: false, error: "We couldn't find that number on a child's record. Use the mobile you gave AMA, or ask the front desk." });
       const code = newCode6(), fam = s(kids[0]["Parent"]) || s(kids[0]["Student"]);
