@@ -379,7 +379,7 @@ async function checkPaid() {
   return n;
 }
 /** The paid check when a page opens (as the hub's campInfo_ and campHub_ do), at most once a minute. */
-async function checkPaidSoon() { try { if (await lease("paidsoon", 60)) await checkPaid(); } catch (e) { console.log("camp paid check " + String(e).slice(0, 160)); } }
+async function checkPaidSoon() { try { if (await campOn() && await lease("paidsoon", 60)) await checkPaid(); } catch (e) { console.log("camp paid check " + String(e).slice(0, 160)); } }
 
 /** The day-before reminder: once a day, after 4pm Sydney, to every family with a paid booking tomorrow (hub campRemindTick_). */
 async function remindTick() {
@@ -849,7 +849,9 @@ export async function campImport(force = false) {
 /** Read-only: the staff screen built from AMA OS's tables and from the hub's copy (wave3), side by side. Saved in ama_os.cache 'campcompare'. */
 export async function campCompare() {
   const me = { name: "Mark Loughran", first: "mark", hubRole: "owner" }, W = await import("./wave3.ts");
-  const [nat, hub] = await Promise.all([campHub(me, {}) as Promise<Row>, W.campHub(me, { _dev: true }) as Promise<Row>]);
+  let nat: Row, hub: Row;
+  try { [nat, hub] = await Promise.all([campHub(me, {}) as Promise<Row>, W.campHub(me, { _dev: true }) as Promise<Row>]); }
+  catch (e) { const out = { ok: false, error: String((e as Error)?.stack ?? e).slice(0, 600), at: new Date().toISOString() }; await sql`insert into ama_os.cache (key, data, at) values ('campcompare', ${sql.json(out as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`; return out; }
   const sum = (x: Row) => { const D = (x.days ?? []) as Row[], B = (x.bookings ?? []) as Row[];
     return { children: (x.totals as Row)?.children, paid: (x.totals as Row)?.paid, money: (x.totals as Row)?.money, places: (x.totals as Row)?.places, bookings: B.length, bookingChildren: B.reduce((a, b) => a + ((b.kids as unknown[]) ?? []).length, 0),
       paidTotal: (x.money as Row)?.paid, perDay: Object.fromEntries(D.map((d) => [s(d.date), Number(d.count) || 0])), incomplete: ((x.incomplete ?? []) as unknown[]).length, rosterLog: ((x.rosterLog ?? []) as unknown[]).length,
