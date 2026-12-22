@@ -19,9 +19,10 @@ const last9 = (v: unknown) => s(v).replace(/\D/g, "").slice(-9);
 const todayYmd = () => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date());
 const ymd = (v: unknown) => { const t = s(v); if (/^\d{4}-\d{2}-\d{2}T/.test(t)) return day(t); return /^\d{4}-\d{2}-\d{2}/.test(t) ? t.slice(0, 10) : ""; };
 const utc = (y: string) => { const p = y.split("-").map(Number); return Date.UTC(p[0], p[1] - 1, p[2]); };
-const nice = (y: string) => y ? new Intl.DateTimeFormat("en-AU", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" }).format(new Date(utc(y))).replace(/,/g, "") : "";
+const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]; // the hub's MMM (en-AU would say "Sept")
+const nice = (y: string) => { if (!y) return ""; const [a, b, c] = y.split("-").map(Number); return c + " " + MON[b - 1] + " " + a; };
 const stamp = (v: unknown) => { const t = s(v); if (!/^\d{4}-\d{2}-\d{2}T/.test(t)) return ""; const d = new Date(t), P = Object.fromEntries(new Intl.DateTimeFormat("en-AU", { timeZone: TZ, day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true }).formatToParts(d).map((x) => [x.type, x.value]));
-  return `${P.day} ${P.month} ${P.hour}:${P.minute}${s(P.dayPeriod).toUpperCase()}`; };
+  return `${P.day} ${s(P.month).replace("Sept", "Sep")} ${P.hour}:${P.minute}${s(P.dayPeriod).toUpperCase()}`; };
 const roundOf = (v: unknown) => { const t = s(v).replace(/^'/, ""); if (/^\d{4}-\d{2}-\d{2}T/.test(t)) { const d = new Date(t); return new Intl.DateTimeFormat("en-AU", { timeZone: TZ, month: "short", year: "numeric" }).format(d).replace(/,/g, ""); } return t; };
 const yes = (v: unknown) => v === true || s(v).toLowerCase() === "yes" || s(v).toLowerCase() === "true";
 
@@ -37,7 +38,7 @@ export async function gradeList(me: { name: string }) {
   for (const r of data) {
     const school = s(r["School"]); if (!GRADE.dates[school]) continue;
     const id = s(r["Member ID"]); if (!id) continue;
-    if (!pulled) { const v = s(r["Pulled at"]); pulled = /^\d{4}-\d{2}-\d{2}T/.test(v) ? new Intl.DateTimeFormat("en-AU", { timeZone: TZ, day: "numeric", month: "short" }).format(new Date(v)) : v; }
+    if (!pulled) { const v = s(r["Pulled at"]); pulled = /^\d{4}-\d{2}-\d{2}T/.test(v) ? new Intl.DateTimeFormat("en-AU", { timeZone: TZ, day: "numeric", month: "short" }).format(new Date(v)).replace("Sept", "Sep") : v; }
     const prog = s(r["Programme"]), ld = /little dragon/i.test(prog), weeks = Math.max(0, (utc(GRADE.dates[school]) - today) / DAY / 7);
     const need = Number(r["Classes needed"]) || 0, done = Number(r["Classes since belt"]) || 0, month = Number(r["Classes last month"]) || 0;
     const proj = Math.floor(done + month / 4.3 * weeks), promoted = ymd(r["Promoted"]), belt = s(r["Belt"]), flags: string[] = [];
