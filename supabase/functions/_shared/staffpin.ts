@@ -105,7 +105,9 @@ export async function pinPublic(b: Record<string, unknown>) {
   const used = await sql`delete from ama_os.cache where key = ${key} returning key`; if (!used.length) return { ok: false, error: "This link has just been used." };
   await writePin(row, pin, row.name + " (own link)");
   await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${row.name}, ${row.email}, 'staff', 'staff pin chosen', ${sql.json({ via: "link" } as never)})`;
-  return { ok: true, msg: "Done. Your PIN works within about 5 minutes. Sign in with your mobile and this PIN." };
+  // 22 Dec 2026 (Tate): staff choosing a PIN ahead of AMA OS opening for them aren't told to sign in yet
+  if ((await sql`select 1 from ama_os.staff where email = ${row.email} and not preview`).length) return { ok: true, held: true, msg: "Your PIN is saved. AMA OS isn't open for you yet, so there's nothing else to do. We'll let you know when it's ready." };
+  return { ok: true, msg: "Done. Sign in with your mobile and this PIN." };
 }
 
 /** The hub's own Forgot PIN text to this person's mobile. */
