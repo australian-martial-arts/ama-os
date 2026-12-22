@@ -66,7 +66,11 @@ export async function pinSet(me: { name: string; login: string; role: string }, 
   await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, 'staff pin set', ${sql.json({ who: row.name } as never)})`;
   // 22 Dec 2026 (Tate: "how can we fix that"): AMA OS checks the PIN itself when it already knows the person's sign-in, so it works now;
   // otherwise their first sign-in still goes through the hub, which is asked to copy the PIN straight away (amaos-dash pinset).
-  const now = (await sql`select 1 from ama_os.staff_pins where phone = ${row.phone} and coalesce(login_email, '') <> '' and user_id is not null`).length > 0;
+  let now = (await sql`select 1 from ama_os.staff_pins where phone = ${row.phone} and coalesce(login_email, '') <> '' and user_id is not null`).length > 0;
+  if (!now) try { // a sign-in account already made for their staff email: AMA OS's sign-in uses it straight away (amaos-signin fast)
+    const { createClient } = await import("npm:@supabase/supabase-js@2.45.4"), admin = createClient(Deno.env.get("SUPABASE_URL") ?? "", Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "", { auth: { persistSession: false, autoRefreshToken: false } });
+    for (let page = 1; page <= 10 && !now; page++) { const l = await admin.auth.admin.listUsers({ page, perPage: 1000 }); if (l.error) break; now = l.data.users.some((u) => (u.email ?? "").toLowerCase() === row.email.toLowerCase()); if (l.data.users.length < 1000) break; }
+  } catch (_) { /* the message just says "about a minute" */ }
   return { ok: true, now, msg: "Saved. " + row.name.split(" ")[0] + (now ? " can sign in with the new PIN now." : "'s new PIN works in about a minute.") + " Tell them in person." };
 }
 

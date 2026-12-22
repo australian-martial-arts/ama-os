@@ -35,9 +35,20 @@ async function fast(m9: string, pin: string): Promise<{ session?: Record<string,
   const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "", anon = Deno.env.get("SUPABASE_ANON_KEY") ?? ""; if (!key || !anon) return null;
   const r = await sql`select p.salt, p.hash, p.iters, p.login_email, p.user_id from ama_os.staff_pins p join ama_os.staff s on s.phone = p.phone
     where s.active and right(regexp_replace(p.phone, '\\D', '', 'g'), 9) = ${m9} and p.verified_at > now() - interval '60 days' limit 1`;
-  if (!r.length || !r[0].login_email || !r[0].user_id) return null;
+  if (!r.length) return null;
   if (!same(await pinHash(pin, String(r[0].salt), Number(r[0].iters)), String(r[0].hash))) return { wrong: true };
   const admin = createClient(URL_, key, { auth: { persistSession: false, autoRefreshToken: false } });
+  if (!r[0].login_email || !r[0].user_id) { // 22 Dec 2026 (Tate: "ama os should take it straight away"): a first sign-in. Use the sign-in account that
+    // already exists for their staff email (never creates one); with none, the Toolkit makes it as before.
+    const em = String((await sql`select s.email from ama_os.staff s where s.active and right(regexp_replace(coalesce(s.phone, ''), '\\D', '', 'g'), 9) = ${m9} limit 1`)[0]?.email ?? "").toLowerCase();
+    if (!em) return null;
+    let uid = "";
+    for (let page = 1; page <= 10 && !uid; page++) { const l = await admin.auth.admin.listUsers({ page, perPage: 1000 }); if (l.error) return null;
+      uid = l.data.users.find((u) => (u.email ?? "").toLowerCase() === em)?.id ?? ""; if (l.data.users.length < 1000) break; }
+    if (!uid) return null;
+    r[0].login_email = em; r[0].user_id = uid;
+    await sql`update ama_os.staff_pins set login_email = ${em}, user_id = ${uid} where right(regexp_replace(phone, '\\D', '', 'g'), 9) = ${m9}`.catch(() => {});
+  }
   const u = await admin.auth.admin.getUserById(String(r[0].user_id));
   const email = String(r[0].login_email);
   if (u.error || !u.data?.user || (u.data.user.email ?? "").toLowerCase() !== email.toLowerCase() || (u.data.user as { banned_until?: string }).banned_until) return null;
