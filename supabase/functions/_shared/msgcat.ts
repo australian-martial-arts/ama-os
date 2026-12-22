@@ -136,7 +136,8 @@ export async function msgList() {
     const own = s(S.get("msg:" + m.key)?.value) !== "off", owner = m.auto ? A.get(m.auto) ?? "hub" : m.runs;
     const setting = m.setting === "milestones" ? msOn : m.setting ? s(S.get(m.setting)?.value) === "on" : true;
     const runsIn = m.runs === "hub" ? "hub" : owner === "amaos" || !m.auto ? "amaos" : "hub";
-    const on = m.runs === "hub" ? (m.auto ? A.get(m.auto) !== "amaos" : null) : own && setting && (runsIn === "amaos" ? (sending || !m.auto) : true);
+    // ON means AMA OS really sends it now: its own switch, its gate, and (for a moved automation) AMA OS owning it with sending on. Hub messages show as "in the hub".
+    const on = m.runs === "hub" ? null : own && setting && (!m.auto || (owner === "amaos" && sending));
     const lk = last.find((l) => msgKey(s(l.flow), s(l.kind)) === m.key);
     return { ...m, runsIn, on, own, settingOn: setting, sample: m.sample ?? smp[m.key] ?? "", last: lk ? { status: s(lk.status), at: s(lk.at) } : null, by: s(S.get("msg:" + m.key)?.set_by) };
   });
