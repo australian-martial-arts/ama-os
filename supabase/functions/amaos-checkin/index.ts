@@ -322,14 +322,14 @@ Deno.serve(async (req) => {
       return json(await linkTablet(s(b.nonce), b.school, b.name, s(j.name), "PIN"));
     }
     // ---------- the tablet ----------
-    if (["state", "search", "student", "signin", "staff", "remove", "roster", "photos", "undo", "names", "lead", "photo", "clock", "clocklist", "clockfor", "clockfind", "clockres", "setschool", "lddouble", "dblpushkey", "dblpush", "dblpushoff", "beat", "spotify", "spdo", "music", "musiclog", "evdash", "evdo", "dblbeat", "ldmove"].includes(act)) {
+    if (["state", "search", "student", "signin", "staff", "remove", "roster", "photos", "undo", "names", "lead", "photo", "clock", "clocklist", "clockfor", "clockfind", "clockres", "setschool", "lddouble", "ldbelts", "ldbeltset", "ldbeltlog", "dblpushkey", "dblpush", "dblpushoff", "beat", "spotify", "spdo", "music", "musiclog", "evdash", "evdo", "dblbeat", "ldmove"].includes(act)) {
       let dev = await deviceOf(s(b.device));
       // 19 Dec 2026 (Tate): the staff class iPad (train-ama.com/class) is staff mode without the PIN: it was connected by a staff member signed in as themselves
       const ipad = !!dev?.staff_ipad; if (ipad) b.pin = "class-ipad";
       const pinChk = (pin: string) => ipad ? Promise.resolve({ ok: true, error: "" }) : pinOk(dev as { id: string; school: string }, pin);
       // 19 Dec 2026 (Tate: "see the double class without connecting my device"): signed in to AMA OS, the list can be looked at with no device connected
       let viewer: { name: string; perms?: string[] } | null = null;
-      if (!dev && (act === "lddouble" || act === "ldmove") && !s(b.device)) { const a0 = await requireStaff(req); if (a0.staff) { viewer = a0.staff; dev = { id: "", school: SCHOOLS[0], name: "AMA OS: " + a0.staff.name } as unknown as typeof dev; } }
+      if (!dev && (act === "lddouble" || act === "ldmove" || act.startsWith("ldbelt")) && !s(b.device)) { const a0 = await requireStaff(req); if (a0.staff) { viewer = a0.staff; dev = { id: "", school: SCHOOLS[0], name: "AMA OS: " + a0.staff.name } as unknown as typeof dev; } }
       // 19 Dec 2026 (Tate): who may move children on the double class list (dblmove): the person signed in, or for a connected device, whoever connected it
       const dblWho = async () => { if (viewer) return viewer; if (!dev?.created_by) return null;
         const r = await sql`select name, array(select perm from ama_os.permissions p where lower(p.email) = lower(st.email)) as perms from ama_os.staff st where active and lower(name) = lower(${s(dev.created_by)}) limit 1`;
@@ -379,6 +379,17 @@ Deno.serve(async (req) => {
         const cmd = r[0]?.cmd as Row | null;
         return json({ ok: true, cmd: cmd && Date.now() - new Date(s(cmd.at)).getTime() < 15 * 60000 ? cmd : null, fk: st.fk });
       }
+      if (act === "ldbelts" || act === "ldbeltset" || act === "ldbeltlog") { // 22 Dec 2026 (Tate): Little Dragons belts and stripes on the double class app
+        const who = await dblWho(), LB = await import("../_shared/ldbelts.ts");
+        if (!who || !(await LB.ldBeltsOpen(who.name))) return json({ ok: false, closed: true, error: "Belts aren't open yet." });
+        const school = SCHOOLS.find((x) => x === s(b.school)) ?? dev.school;
+        if (act === "ldbelts") { const day = await dayAt(school, !!b.fresh); return json({ ...(await LB.ldBeltsView(school, day.booked, day.classes, s(b.q))), school, canEdit: can(who, "ldbelt"), who: who.name, error: day.error }); }
+        if (act === "ldbeltlog") return json(await LB.ldBeltLog(s(b.member)));
+        if (!can(who, "ldbelt")) return json({ ok: false, error: "Promoting and fixing belts isn't switched on for " + who.name.split(" ")[0] + ". Ask Mark (Staff access: Promote and correct Little Dragons belts)." });
+        const r = await LB.ldBeltSet(who.name, { ...b, school });
+        if (r.ok) await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${who.name}, '', 'staff', 'little dragons belt', ${sql.json({ member: s(b.member), op: s(b.op), device: dev.id || "AMA OS" } as never)})`;
+        return json(r);
+      }
       if (act === "ldmove") { // 19 Dec 2026 (Tate): double-tap on the double class page: move a child between staying (both classes) and going home
         const who = await dblWho();
         if (!can(who, "dblmove")) return json({ ok: false, error: "Moving children on this list isn't switched on for " + (who ? who.name.split(" ")[0] : "this device") + ". Ask Mark (Staff access: Move kids on the double class list)." });
@@ -402,7 +413,8 @@ Deno.serve(async (req) => {
           return { first: { id: c.id, name: c.name, start: c.start, end: c.end }, next: { id: n!.id, name: n!.name, start: n!.start, end: n!.end },
             staying: sort(sp.stay), going: sort(sp.go), stayIds: ids(sp.stay), goIds: ids(sp.go), moved: sp.moved, notHere: sort(notYet), onlyNext: sort(Object.keys(next).filter((id) => !(id in bk))) }; });
         const who = await dblWho();
-        return json({ ok: true, canMove: can(who, "dblmove"), mover: who?.name ?? "", school, schools: SCHOOLS, now: minsNow(), nowS: secsNow(), error: day.error, pairs, singles: ld.filter((c) => !pairs.some((p) => p.first.id === c.id || p.next.id === c.id)).map((c) => ({ name: c.name, start: c.start, end: c.end })) });
+        const beltsOn = !!who && await (await import("../_shared/ldbelts.ts")).ldBeltsOpen(who.name); // 22 Dec 2026: the Belts tab (Mark and Tate first)
+        return json({ ok: true, belts: beltsOn, canMove: can(who, "dblmove"), mover: who?.name ?? "", school, schools: SCHOOLS, now: minsNow(), nowS: secsNow(), error: day.error, pairs, singles: ld.filter((c) => !pairs.some((p) => p.first.id === c.id || p.next.id === c.id)).map((c) => ({ name: c.name, start: c.start, end: c.end })) });
       }
       if (act === "state") {
         const day = await dayAt(dev.school, !!b.fresh), now = minsNow(), sc = await starsCfg();

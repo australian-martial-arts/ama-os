@@ -91,6 +91,20 @@
   .pill{border-radius:999px;padding:2px 9px;font-size:12px;font-weight:700;white-space:nowrap}
   .pill.s{background:var(--stay);color:var(--stayInk)} .pill.g{background:var(--go);color:var(--goInk)}
   .empty{background:var(--panel);border:1px dashed var(--line);border-radius:20px;padding:48px 20px;text-align:center;color:var(--ink2);font-size:16px} .empty b{display:block;color:var(--ink);font-size:24px;margin-bottom:6px}
+  /* 22 Dec 2026 (Tate): Little Dragons belts and stripes (Belts tab) */
+  .dtabs{display:flex;gap:6px;margin:0 0 12px}.dtabs button{flex:1 1 0;border:1px solid var(--line);background:var(--panel);color:var(--ink2);border-radius:10px;padding:9px 10px;font:600 15px Inter,sans-serif;cursor:pointer}
+  .dtabs button.on{background:var(--green);border-color:var(--green);color:#fff}.dtabs em{font-style:normal;background:var(--gold);color:#15241b;border-radius:999px;padding:0 7px;margin-left:6px;font-size:12px;font-weight:800}
+  .bfind{width:100%;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:10px;padding:10px 12px;font:16px Inter,sans-serif;margin:0 0 12px}
+  .bcls{background:var(--panel);border:1px solid var(--line);border-radius:14px;margin:0 0 12px;overflow:hidden}.bcls h3{margin:0;padding:10px 14px;font-size:15px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:8px}.bcls h3 small{color:var(--ink3);font-weight:500}
+  .bk{display:grid;grid-template-columns:28px 1fr auto;gap:10px;align-items:center;padding:9px 14px;border-top:1px solid var(--line);cursor:pointer}.bk:first-of-type{border-top:0}.bk.away{opacity:.55}
+  .belt{width:28px;height:12px;border-radius:3px;border:1px solid rgba(0,0,0,.25);display:inline-block}.belt.rb{background:linear-gradient(180deg,#d62828 50%,#111 50%)!important}
+  .bk b{display:block;font-size:15px;font-weight:600}.bk small{color:var(--ink3);font-size:12.5px}
+  .strp{display:flex;flex-wrap:wrap;gap:2px;margin-top:4px;max-width:260px}.strp i{width:7px;height:7px;border-radius:2px;background:var(--line)}.strp i.on{background:var(--green)}
+  .rdy{background:var(--gold);color:#15241b;border:0;border-radius:999px;padding:6px 12px;font:700 13px Inter,sans-serif;cursor:pointer;white-space:nowrap}
+  .bsheet{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:20;display:flex;align-items:flex-end;justify-content:center;padding:16px}.bsheet .bx{background:var(--panel);color:var(--ink);border-radius:16px;padding:18px;width:min(440px,100%);max-height:90vh;overflow:auto}
+  .bsheet h2{margin:0 0 4px;font-size:19px}.bsheet label{display:block;font-size:13px;color:var(--ink3);margin:12px 0 4px}.bsheet select,.bsheet input{width:100%;border:1px solid var(--line);background:var(--panel2);color:var(--ink);border-radius:10px;padding:10px;font:16px Inter,sans-serif}
+  .bsheet .row2{display:flex;gap:8px;margin-top:14px}.bsheet .row2 button{flex:1 1 0;border-radius:10px;padding:11px;font:700 15px Inter,sans-serif;cursor:pointer;border:1px solid var(--line);background:var(--panel2);color:var(--ink)}.bsheet .row2 .pri{background:var(--green);border-color:var(--green);color:#fff}
+  .blog{margin:12px 0 0;padding:0;list-style:none;font-size:13px;color:var(--ink2)}.blog li{padding:4px 0;border-top:1px solid var(--line)}
   .foot{color:var(--ink3);font-size:13px;text-align:center;margin:14px 0 0} .err{color:var(--err);font-size:14px;margin:0 0 10px}
   .hclock{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums;margin-right:4px;white-space:nowrap} @media(max-width:520px){.hclock{display:none}}
   @media(max-width:640px){.hh{gap:14px;padding:20px 16px 14px}.ring{width:96px;height:96px}.ring .ctr b{font-size:28px}.hh h2{font-size:23px}.col{padding:16px}.kid{font-size:17px}.kids{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}.extra{padding:12px 16px}}
@@ -177,6 +191,7 @@
   const mm = (t) => { const [h, m] = String(t || '').split(':').map(Number); return (h || 0) * 60 + (m || 0); };
   const ini = (n) => String(n || '?').trim().split(/\s+/).slice(0, 2).map((x) => x[0] || '').join('').toUpperCase();
   const short = (n) => { const p = String(n || '').trim().split(/\s+/); return p.length > 1 ? p[0] + ' ' + p[p.length - 1][0] + '.' : p[0]; };
+  let TAB = 'dbl', BL = null, BLq = '', BLat = 0, BLbusy = 0; // 22 Dec 2026: the Belts tab
   let VIEW = false, device = localStorage.getItem(KEY) || '', school = localStorage.getItem(SK) || '', mode = 'pin', timer = 0, D = null, at = 0;
   const session = () => { try { const ref = new URL(CFG.supabaseUrl).hostname.split('.')[0], j = JSON.parse(localStorage.getItem('sb-' + ref + '-auth-token') || 'null');
     return j && j.access_token && j.expires_at * 1000 > Date.now() + 30000 ? { token: j.access_token, name: (j.user && j.user.user_metadata && j.user.user_metadata.name) || (j.user && j.user.email) || '' } : null; } catch (e) { return null; } };
@@ -198,7 +213,7 @@
   }
   function signOut() { muStop(); device = ''; localStorage.removeItem(KEY); localStorage.setItem('amaDoubleNoAuto', '1'); clearInterval(timer); signView(); }
   $('out').onclick = () => { if (confirm('Sign out of this page on this phone?')) { call({ act: 'bye' }).catch(() => {}); signOut(); } };
-  $('sch').onchange = () => { school = $('sch').value; localStorage.setItem(SK, school); if (localStorage.getItem(PUSHK)) pushOn(); D = null; $('main').innerHTML = '<p class="foot">Loading ' + esc(school) + '…</p>'; load(false); };
+  $('sch').onchange = () => { school = $('sch').value; localStorage.setItem(SK, school); if (localStorage.getItem(PUSHK)) pushOn(); D = null; BL = null; $('main').innerHTML = '<p class="foot">Loading ' + esc(school) + '…</p>'; load(false); if (TAB === 'belts') beltsLoad(); };
 
   function signView() {
     $('out').hidden = true; $('sch').hidden = true; $('sub').textContent = 'Who is staying, who is going home';
@@ -232,7 +247,7 @@
   function mainView(fresh) {
     $('out').hidden = false; $('sch').hidden = false;
     $('sch').innerHTML = SCHOOLS.map((x) => '<option' + (x === school ? ' selected' : '') + '>' + x + '</option>').join('');
-    clearInterval(timer); timer = setInterval(() => { if (document.visibilityState !== 'visible') return; if (Date.now() - at > 25000) load(true); else draw(); }, 5000);
+    clearInterval(timer); timer = setInterval(() => { if (document.visibilityState !== 'visible') return; if (TAB === 'belts') { if (!BLq && !document.querySelector('.bsheet') && Date.now() - BLat > 60000) beltsLoad(); return; } if (Date.now() - at > 25000) load(true); else draw(); }, 5000);
     $('main').innerHTML = '<p class="foot">Loading…</p>'; load(fresh);
     if (VIEW && !device) { $('out').hidden = true; $('sub').textContent = 'Just looking, with your AMA OS sign-in. Nothing connected.'; } else muStart();
   }
@@ -570,10 +585,61 @@
     localStorage.removeItem(PUSHK); draw();
   }
   $('main').addEventListener('click', (e) => { const b = e.target.closest('[data-push]'); if (!b) return; b.disabled = true; if (b.dataset.push === 'on') pushOn(); else pushOff(); });
+  function tabsBar() { const d = D || {}; if (!d.belts) { TAB = 'dbl'; return ''; }
+    const n = BL && BL.readyAtSchool ? '<em>' + BL.readyAtSchool + '</em>' : '';
+    return '<div class="dtabs"><button data-tab="dbl" class="' + (TAB === 'dbl' ? 'on' : '') + '">Double class</button><button data-tab="belts" class="' + (TAB === 'belts' ? 'on' : '') + '">Belts' + n + '</button></div>'; }
+  function tabsWire() { document.querySelectorAll('[data-tab]').forEach((b) => { b.onclick = () => { TAB = b.dataset.tab; if (TAB === 'belts') { drawBelts(); beltsLoad(); } else draw(); }; }); }
+  /* 22 Dec 2026 (Tate): Little Dragons belts. Today's Little Dragons classes at this school with each child's belt and stripes (one per class
+     attended, from EFC). A child with all their stripes shows Ready; staff with the permission promote them, or tap a child to fix a belt or count. */
+  async function beltsLoad() { if (BLbusy) return; BLbusy = 1;
+    try { const r = await call({ act: 'ldbelts', school, q: BLq }); if (r.ok) { BL = r; BLat = Date.now(); } else BL = Object.assign({}, BL || {}, { error: r.error || 'Could not load.' }); }
+    catch (e) { BL = Object.assign({}, BL || {}, { error: e.message || 'No internet just now.' }); }
+    BLbusy = 0; if (TAB === 'belts') drawBelts(); }
+  const stripes = (k) => { const n = Math.min(k.stripes, k.need || 0); let h = ''; for (let i = 0; i < (k.need || 0); i++) h += '<i class="' + (i < n ? 'on' : '') + '"></i>'; return h ? '<span class="strp">' + h + '</span>' : ''; };
+  const beltChip = (k) => '<span class="belt' + (k.beltName === 'Red & Black' ? ' rb' : '') + '" style="background:' + esc(k.col) + '"></span>';
+  function kidRow(k, edit) {
+    const sub = k.need ? k.stripes + ' of ' + k.need + ' stripes' + (k.stripes > k.need ? ' (+' + (k.stripes - k.need) + ')' : '') : 'Master Belt';
+    return '<div class="bk' + (k.here === false ? ' away' : '') + '" data-kid="' + esc(k.id) + '">' + beltChip(k) + '<span><b>' + esc(k.name || 'Someone (in EFC)') + '</b><small>' + esc(k.beltName) + ' · ' + esc(sub) + (k.here === false ? ' · not checked in' : '') + '</small>' + stripes(k) + '</span>' +
+      (k.ready ? (edit ? '<button class="rdy" data-promo="' + esc(k.id) + '">Ready: ' + esc(k.next) + '</button>' : '<span class="rdy">Ready</span>') : '<span></span>') + '</div>'; }
+  function drawBelts() {
+    const d = BL || {}, edit = !!d.canEdit, foc = document.activeElement && document.activeElement.id === 'bq';
+    let h = '<div class="mainc">' + tabsBar() + '<input class="bfind" id="bq" placeholder="Find a Little Dragon (any school)" value="' + esc(BLq) + '" autocomplete="off">';
+    if (d.error) h += '<p class="err">' + esc(d.error) + '</p>';
+    if (!BL) h += '<p class="foot">Loading belts…</p>';
+    else if (BLq.trim().length >= 2) { const L = d.search || []; h += L.length ? '<div class="bcls"><h3>Found ' + L.length + '</h3>' + L.map((k) => kidRow(k, edit)).join('') + '</div>' : '<div class="empty"><b>No one found</b>Try their first name or surname.</div>'; }
+    else if (!(d.classes || []).length) h += '<div class="empty"><b>No Little Dragons classes today</b>at ' + esc(d.school || school) + '. Find a child by name above.</div>';
+    else h += (d.classes || []).map((c) => '<div class="bcls"><h3>' + esc(c.name) + '<small>' + t12(c.start) + ' · ' + c.kids.length + ' booked</small></h3>' + (c.kids.length ? c.kids.map((k) => kidRow(k, edit)).join('') : '<p class="foot" style="margin:10px">No one booked.</p>') + '</div>').join('');
+    h += '<p class="foot">One stripe for each Little Dragons class attended (from EFC, every 10 minutes).' + (edit ? ' Tap a child to fix their belt or stripes.' : ' Promoting and fixing belts needs “Promote and correct Little Dragons belts” in Staff access.') + '</p></div>';
+    $('main').innerHTML = h; tabsWire();
+    const q = $('bq'); let qt = 0; q.oninput = () => { BLq = q.value; clearTimeout(qt); qt = setTimeout(beltsLoad, 350); }; if (foc) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
+    document.querySelectorAll('[data-promo]').forEach((b) => { b.onclick = (e) => { e.stopPropagation(); promote(b.dataset.promo); }; });
+    document.querySelectorAll('[data-kid]').forEach((r) => { r.onclick = () => { if (edit) beltSheet(r.dataset.kid); }; });
+  }
+  const findKid = (id) => { const d = BL || {}; for (const c of d.classes || []) for (const k of c.kids) if (k.id === id) return k; return (d.search || []).find((k) => k.id === id); };
+  async function promote(id) { const k = findKid(id); if (!k) return;
+    if (!confirm('Promote ' + (k.name || 'this child') + ' to ' + k.next + '? Their stripes start again from 0.')) return;
+    try { const r = await call({ act: 'ldbeltset', op: 'promote', member: id, school }); toast(r.ok ? r.msg : (r.error || 'That didn’t work.')); } catch (e) { toast(e.message); }
+    beltsLoad(); }
+  async function beltSheet(id) { const k = findKid(id); if (!k) return; const L = (BL && BL.ladder) || [];
+    const sh = document.createElement('div'); sh.className = 'bsheet';
+    sh.innerHTML = '<div class="bx"><h2>' + esc(k.name || 'Little Dragon') + '</h2><p class="foot" style="text-align:left;margin:0">Fix a belt or stripe count that is wrong.</p>' +
+      '<label>Belt</label><select id="bsB">' + L.map((x, i) => '<option value="' + i + '"' + (i === k.belt ? ' selected' : '') + '>' + esc(x.name) + (x.need ? ' (' + x.need + ' classes)' : '') + '</option>').join('') + '</select>' +
+      '<label>Stripes on this belt</label><input id="bsS" type="number" inputmode="numeric" min="0" max="60" value="' + k.stripes + '">' +
+      '<p class="err" id="bsE" style="margin:8px 0 0"></p><div class="row2"><button id="bsX">Cancel</button><button class="pri" id="bsOk">Save</button></div><ul class="blog" id="bsL"><li>Loading changes…</li></ul></div>';
+    document.body.appendChild(sh); const close = () => sh.remove();
+    sh.onclick = (e) => { if (e.target === sh) close(); }; $('bsX').onclick = close;
+    $('bsOk').onclick = async () => { const b = $('bsOk'); b.disabled = true; b.textContent = 'Saving…';
+      try { const r = await call({ act: 'ldbeltset', op: 'set', member: id, belt: Number($('bsB').value), stripes: Number($('bsS').value), school });
+        if (!r.ok) { $('bsE').textContent = r.error || 'That didn’t work.'; b.disabled = false; b.textContent = 'Save'; return; } close(); toast(r.msg || 'Saved.'); beltsLoad(); }
+      catch (e) { $('bsE').textContent = e.message; b.disabled = false; b.textContent = 'Save'; } };
+    try { const r = await call({ act: 'ldbeltlog', member: id, school }); const l = (r.log || []);
+      $('bsL').innerHTML = l.length ? l.map((x) => '<li>' + esc(new Date(x.at).toLocaleDateString('en-AU', { day: 'numeric', month: 'short' })) + ': ' + esc(x.by.split(' ')[0]) + (x.action === 'promoted' ? ' promoted to ' + esc(x.to) : ' set ' + esc(x.to) + ', ' + x.ts + ' stripes (was ' + esc(x.from) + ', ' + x.fs + ')') + '</li>').join('') : '<li>No changes yet.</li>'; }
+    catch (e) { $('bsL').innerHTML = ''; } }
   function draw() {
+    if (TAB === 'belts') { if ((D || {}).belts) return drawBelts(); TAB = 'dbl'; }
     const d = D || {}, now = nowF();
     $('sub').textContent = (d.school || school || '') + (at ? ' · updated ' + new Date(at).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' }).replace(/\s/g, '').toLowerCase() : '');
-    let h = '<div class="mainc">';
+    let h = '<div class="mainc">' + tabsBar();
     if (d.offline) h += '<p class="err">No internet just now. Showing the last list.</p>';
     if (d.error) h += '<p class="err">' + esc(d.error) + '</p>';
     const all = d.pairs || [], live = all.filter((p) => mm(p.first.end || p.next.start) + 10 > now) /* 19 Dec 2026 (Tate: stuck on the 8:30 changeover): moves on 10 min after each changeover, so back-to-back pairs (8:30, then 9:00) each get their turn */;
@@ -586,7 +652,7 @@
     if (all.length) h += '<aside class="side"><p class="sec">Today\u2019s changeovers</p><div class="sched">' + all.map((p) => { const cur = p === live[0], done = !live.includes(p);
       return '<div class="row' + (cur ? ' cur' : done ? ' done' : '') + '"><span class="st"></span><span class="tm">' + t12(p.first.start) + ' \u2192 ' + t12(p.next.start) + '</span><span class="n">' + esc(p.first.name) + (cur ? ' · now' : '') + '</span>' +
         '<span class="pills"><span class="pill s">' + p.staying.length + (done ? ' stayed' : ' staying') + '</span>' + (done ? '' : '<span class="pill g">' + p.going.length + ' home</span>') + '</span></div>'; }).join('') + '</div></aside>';
-    $('main').innerHTML = h; if ($('asTab')) $('asTab').onclick = (e) => { e.preventDefault(); VIEW = false; clearInterval(timer); signView(); };
+    $('main').innerHTML = h; tabsWire(); if ($('asTab')) $('asTab').onclick = (e) => { e.preventDefault(); VIEW = false; clearInterval(timer); signView(); };
     tick();
   }
 
