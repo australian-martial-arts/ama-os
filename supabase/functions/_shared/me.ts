@@ -9,7 +9,7 @@ export async function whoAmI(req: Request, json: (b: unknown, s?: number) => Res
     const auth = req.headers.get("authorization") ?? "";
     const u = await getUser(auth);
     if (!u) return json({ ok: false, error: "Please sign in again." }, 401);
-    const rows = await sql`select name, role, preview, email, coalesce(hub_role, '') as hub_role, need_passkey, array(select perm from ama_os.permissions p where p.email = staff.email order by perm) as perms from ama_os.staff
+    const rows = await sql`select name, role, preview, email, coalesce(hub_role, '') as hub_role, need_passkey, skip_second_step, array(select perm from ama_os.permissions p where p.email = staff.email order by perm) as perms from ama_os.staff
       where active and ((${u.digits} <> '' and regexp_replace(coalesce(phone, ''), '\\D', '', 'g') = ${u.digits})
                         or (${u.email} <> '' and email = ${u.email}))
       order by (role = 'full') desc, preview desc limit 1`;
@@ -22,7 +22,7 @@ export async function whoAmI(req: Request, json: (b: unknown, s?: number) => Res
     // and can't work there, so mobile + PIN is enough on that address. ama-os.train-ama.com keeps the passkey step.
     const altSite = /^https:\/\/ama-os\.australianmartialarts\.com\.au$/.test(req.headers.get("origin") ?? "");
     // 21 Dec 2026 (Tate): but someone who "needs a passkey to sign in" still does: there they're sent to ama-os.train-ama.com (moveTo)
-    const needs = (SECOND_STEP_ROLES.includes(s.role) && !altSite) || pkOnly;
+    const needs = (SECOND_STEP_ROLES.includes(s.role) && !altSite && !s.skip_second_step) || pkOnly; // 22 Dec 2026: switch turned off = mobile + PIN only
     const aal = String(claims(auth).aal ?? "aal1");
     const native = passkeySignIn(auth);
     const passkey = needs && (aal !== "aal2" || pkOnly) ? (native || await hasStepUp(req, u.id)) : false;

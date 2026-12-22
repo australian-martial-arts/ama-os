@@ -122,7 +122,7 @@ export async function requireStaff(req: Request): Promise<{ staff?: Staff; error
   const auth = req.headers.get("authorization") ?? "";
   const u = await getUser(auth);
   if (!u) return { error: "Please sign in again.", status: 401 };
-  const rows = await sql`select name, role, preview, email, phone, coalesce(hub_role, '') as hub_role, need_passkey, array(select perm from ama_os.permissions p where p.email = staff.email) as perms from ama_os.staff
+  const rows = await sql`select name, role, preview, email, phone, coalesce(hub_role, '') as hub_role, need_passkey, skip_second_step, array(select perm from ama_os.permissions p where p.email = staff.email) as perms from ama_os.staff
     where active and ((${u.digits} <> '' and regexp_replace(coalesce(phone, ''), '\\D', '', 'g') = ${u.digits})
                       or (${u.email} <> '' and email = ${u.email}))
     order by (role = 'full') desc, preview desc limit 1`;
@@ -131,7 +131,7 @@ export async function requireStaff(req: Request): Promise<{ staff?: Staff; error
   // 21 Dec 2026 (Tate): on AMA OS's second address mobile + PIN is enough for owners and admins (as the sign-in check in me.ts says);
   // before this, every change they made there was refused with "Confirm it's you first". "Needs a passkey" still applies everywhere.
   const altSite = ALT_SITE.test(req.headers.get("origin") ?? "");
-  if (!altSite && SECOND_STEP.includes(s.role) && String(claims(auth).aal ?? "aal1") !== "aal2" && !passkeySignIn(auth) && !(await hasStepUp(req, u.id))) return { error: "Confirm it's you first.", status: 403 };
+  if (!altSite && SECOND_STEP.includes(s.role) && !s.skip_second_step && String(claims(auth).aal ?? "aal1") !== "aal2" && !passkeySignIn(auth) && !(await hasStepUp(req, u.id))) return { error: "Confirm it's you first.", status: 403 };
   // 19 Dec 2026 (Tate): "needs a passkey to sign in" (Staff access): only a passkey counts, not an authenticator code
   if (s.need_passkey && !passkeySignIn(auth) && !(await hasStepUp(req, u.id))) return { error: "Confirm it's you with your passkey first.", status: 403 };
   return { staff: { name: s.name, role: s.role, email: s.email, first: String(s.name).trim().split(/\s+/)[0].toLowerCase(), login: u.digits || String(s.phone ?? "").replace(/\D/g, "") || u.email, perms: effectivePerms((s.perms ?? []) as string[], String(s.hub_role ?? "")) } };

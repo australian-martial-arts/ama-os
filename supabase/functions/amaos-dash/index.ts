@@ -1103,7 +1103,7 @@ Deno.serve(async (req) => {
         const c = b as { email?: string; on?: boolean };
         const who = await sql`select email, name from ama_os.staff where email = ${String(c.email ?? "")}`;
         if (!who.length) return json({ ok: false, error: "Who?" });
-        await sql`update ama_os.staff set need_passkey = ${!!c.on}, updated_at = now() where email = ${who[0].email}`;
+        await sql`update ama_os.staff set need_passkey = ${!!c.on}, skip_second_step = ${!c.on}, updated_at = now() where email = ${who[0].email}`; // 22 Dec 2026 (Tate): off = no passkey or code at all
         await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, 'needs a passkey', ${sql.json({ who: who[0].name, on: !!c.on } as never)})`;
       } else if (b.act !== "access") {
         const c = b as { email?: string; first?: string; perm?: string; perms?: string[]; on?: boolean };
@@ -1130,10 +1130,10 @@ Deno.serve(async (req) => {
         if (c.on) await sql`update ama_os.staff set preview = true, updated_at = now() where email = any(${who.map((w) => String(w.email))})`; // a permission means they can sign in
         await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, 'permission', ${sql.json({ who: who[0].name, perm, on: !!c.on } as never)})`;
       }
-      const ppl = await sql`select s.email, s.name, s.role, s.hub_role, s.preview, s.active, s.need_passkey, right(regexp_replace(coalesce(s.phone, ''), '[^0-9]', '', 'g'), 9) as m9, array(select perm from ama_os.permissions p where p.email = s.email order by perm) as perms
+      const ppl = await sql`select s.email, s.name, s.role, s.hub_role, s.preview, s.active, s.need_passkey, s.skip_second_step, right(regexp_replace(coalesce(s.phone, ''), '[^0-9]', '', 'g'), 9) as m9, array(select perm from ama_os.permissions p where p.email = s.email order by perm) as perms
         from ama_os.staff s order by s.active desc, s.name`; // 11 Dec 2026: switched-off staff listed last, so they can be switched back on
       return json({ ok: true, perms: PERMS, editable: EDITABLE, me: me.email, list: ppl.map((p) => { const f = String(p.name).trim().split(/\s+/)[0].toLowerCase(), raw = (p.perms ?? []) as string[], perms = effectivePerms(raw, String(p.hub_role ?? ""));
-        return { email: p.email, m9: String(p.m9 ?? ""), name: p.name, first: f, role: p.role, hubRole: p.hub_role ?? "", signIn: !!p.preview, needPk: !!p.need_passkey, perms, editFree: editFree({ role: String(p.role ?? ""), perms }), roleDefault: perms.length !== raw.length, on: perms.includes("admin") || perms.includes("hub"), always: perms.includes("admin"), blocked: false, off: !p.active }; }) });
+        return { email: p.email, m9: String(p.m9 ?? ""), name: p.name, first: f, role: p.role, hubRole: p.hub_role ?? "", signIn: !!p.preview, needPk: !!p.need_passkey || (['owner', 'full', 'admin'].includes(String(p.role)) && !p.skip_second_step), perms, editFree: editFree({ role: String(p.role ?? ""), perms }), roleDefault: perms.length !== raw.length, on: perms.includes("admin") || perms.includes("hub"), always: perms.includes("admin"), blocked: false, off: !p.active }; }) });
     }
     if (b.act === "autos") {
       const sw = await sql`select value, set_by, set_at from ama_os.settings where key = 'sending'`;
