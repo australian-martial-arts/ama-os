@@ -10590,6 +10590,7 @@ function nmAction_(body, who) {
 function nmAutoSend() {
   const T = nmSheet_();
   nmFamilies_().forEach(function (x) {
+    if (amaosOwns_('newmember')) return; // 23 Dec 2026 (Mark): AMA OS sends the day 7/30/90 texts once switched in Automations (the rows above are still added here)
     if (x.group !== 'auto' || !x.trow) return;
     let res;
     if (x.days > x.stageDay + 3) res = 'skipped (too late)';
