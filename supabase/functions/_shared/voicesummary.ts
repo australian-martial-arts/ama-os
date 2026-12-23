@@ -23,7 +23,9 @@ async function dayCalls(d: string, tests: boolean) {
     // 22 Dec 2026 (Tate: "if they talked to Kate then it was passed to staff it should say that"): who the caller spoke to, in order
     const legs = rows.filter((x) => s(x.conv_id) === c.conv && new Date(x.at as string).getTime() >= c.at - 1000 && new Date(x.at as string).getTime() <= c.at + 30 * 60000);
     const KATE = /\b(i'?m|i am|this is|it'?s) (kate|jess)\b|\bai (assistant|receptionist)\b/i, isKate = (n: unknown) => /^(kate|jess)$/i.test(s(n));
-    const kateOn = c.by === "kate" || legs.some((x) => isKate(x.staff_name) || s((x.sorted as Row | null)?.by) === "kate" || ((x.transcript ?? []) as { w?: string; text?: string }[]).slice(0, 12).some((l) => l.w !== "c" && KATE.test(s(l.text))));
+    // 23 Dec 2026: the sorter's "kate" only counts when no other staff member is named on that leg (Mitake answered, no Kate: not a hand-off)
+    const named = (x: Row) => !!s(x.staff_name) && !isKate(x.staff_name);
+    const kateOn = legs.some((x) => isKate(x.staff_name) || (s((x.sorted as Row | null)?.by) === "kate" && !named(x)) || ((x.transcript ?? []) as { w?: string; text?: string }[]).slice(0, 12).some((l) => l.w !== "c" && KATE.test(s(l.text))));
     const staffWho = legs.map((x) => s(x.staff_name)).find((n) => n && !isKate(n)) ?? "";
     const staffOn = !!staffWho || legs.some((x) => s((x.sorted as Row | null)?.by) === "staff" && !isKate(x.staff_name));
     return { id: c.id, conv: c.conv, time: t(c.at), name: c.name || c.phone || "Unknown number", phone: c.phone, by: c.by, topic: TOPICS[c.topic] ?? "", outcome: c.outcome, school: c.school, summary: schoolNames(s(c.summary)), gaps: c.gaps, waiting: c.waiting && s(r.ai_status) !== "no transcript", noTx: s(r.ai_status) === "no transcript", // 21 Dec 2026: GHL kept no recording or transcript

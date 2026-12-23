@@ -26,6 +26,7 @@ async function ask(system: string, text: string, max: number): Promise<Row> {
   const out = (j.content ?? []).filter((c) => c.type === "text").map((c) => s(c.text)).join(""), m = out.match(/\{[\s\S]*\}/); if (!m) throw new Error("AI gave no answer");
   return JSON.parse(m[0]) as Row;
 }
+export const KATE_SAID = /\b(i'?m|i am|this is|it'?s) (kate|jess)\b|\bai (assistant|receptionist)\b/i;
 export function tidySort(v: Row) {
   const pick = (x: unknown, xs: string[], d: string) => xs.find((k) => k.toLowerCase() === s(x).toLowerCase()) ?? d;
   const by = pick(v.by, ["kate", "staff", "nobody"], "staff");
@@ -34,12 +35,14 @@ export function tidySort(v: Row) {
 }
 /** Every minute, after the transcripts: up to 4 calls that haven't been sorted yet, from the last 3 weeks. */
 export async function weekTick(n = 4) {
-  const due = await sql`select a.call_id, a.transcript from ama_os.call_ai a join ama_os.calls c on c.id = a.call_id where a.status = 'done' and a.labelled and a.sorted is null and a.sort_tries < 4 and c.dir = 'in' and c.at > now() - interval '21 days' order by c.at desc limit ${n}`;
+  const due = await sql`select a.call_id, a.transcript, coalesce(a.staff_name, '') as staff_name from ama_os.call_ai a join ama_os.calls c on c.id = a.call_id where a.status = 'done' and a.labelled and a.sorted is null and a.sort_tries < 4 and c.dir = 'in' and c.at > now() - interval '21 days' order by c.at desc limit ${n}`;
   const out: string[] = [];
   await Promise.all(due.map(async (c) => {
     try {
       const L = (c.transcript as { w?: string; text: string }[] ?? []).map((l) => (({ s: "A", c: "C", x: "R" } as Record<string, string>)[l.w ?? ""] ?? "?") + ": " + l.text).join("\n").slice(0, 20000);
       const v = tidySort(await ask(SYSTEM, L, 800));
+      // 23 Dec 2026 (Tate: "this call was just me not anyone else"): a named staff member answered and Kate never introduced herself: staff, not Kate
+      if (v.by === "kate" && s(c.staff_name) && !/^(kate|jess)$/i.test(s(c.staff_name)) && !(c.transcript as { w?: string; text: string }[] ?? []).some((l) => l.w !== "c" && KATE_SAID.test(s(l.text)))) { v.by = "staff"; v.gaps = []; }
       await sql`update ama_os.call_ai set sorted = ${sql.json(v as never)}, sort_tries = sort_tries + 1 where call_id = ${s(c.call_id)}`; out.push(v.by + "/" + v.topic);
     } catch (e) { await sql`update ama_os.call_ai set sort_tries = sort_tries + 1 where call_id = ${s(c.call_id)}`.catch(() => {}); out.push("error " + String((e as Error)?.message ?? e).slice(0, 80)); }
   }));
