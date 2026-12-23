@@ -6404,48 +6404,125 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
     // 23 Dec 2026 (Tate: "i want it on preview or something for the new one"): Member Hub opens a preview of the new family app.
     //  Pick a family and it opens as they see it (read-only, nothing is saved or sent); or go to Member Hub admin.
     window.AMA_MHUB_NEW = function () { mhPick(); };
-    /* 23 Dec 2026: Parents' Night Out bookings run by AMA OS (server _shared/pno.ts, hub kind pnobk). The booking page posts to amaos-pno.
-       Shows the next night: places, who's booked, paid or not; Mark, Hakan and Tate can mark Paid cash, Comp or Cancel; Mark or Tate open bookings. */
+    /* 23 Dec 2026: Parents' Night Out, run by AMA OS (server _shared/pno.ts, hub kind pnobk; families book at /pno through amaos-pno).
+       Rebuilt the same day (Tate: "looks like u pulled it out of trash"): night card with places bar, numbers, the steps to go live, bookings
+       with filters and search (tap a family for details and actions), the medical list for the night, and the exact texts and email. */
     window.AMA_PNOBK_OPEN = function () { go('pnobk'); };
-    function pnoBk() {
-      var o = $('tabPnoBk'), IN = o, D = null, showWords = !!pnoBk.words;
-      if (!o.innerHTML) o.innerHTML = '<h2 class="sec">Parents\u2019 Night Out</h2><p class="note">Loading\u2026</p>';
-      var ask = function (b) { return hubAct(Object.assign({ kind: 'pnobk' }, b), true); };
-      var load = function () { ask({ act: 'list' }).then(function (j) { D = j; draw(); }); };
-      var stat = function (s) { return /^paid/.test(s) ? '<span style="color:var(--ok,#2b8a3e)">' + esc(s === 'paid' ? 'Paid (Square)' : s.replace('paid (', 'Paid (')) + '</span>' : s === 'checkout' ? '<span style="color:var(--warn,#b8860b)">Paying now</span>' : esc(s); };
-      function draw() {
-        if (CUR !== 'pnobk') return;
-        var j = D, hd = '<h2 class="sec">Parents\u2019 Night Out</h2>'; if (!j || !j.ok) { IN.innerHTML = hd + '<p class="msg err">' + esc((j && j.error) || 'Could not load.') + '</p>'; return; }
-        if (!j.night) { IN.innerHTML = hd + '<p class="note">No Parents\u2019 Night Out set up.</p>'; return; }
-        var n = j.night, R = j.rows || [], fam = {}, order = [];
-        R.forEach(function (r) { if (!fam[r.booking_id]) { fam[r.booking_id] = []; order.push(r.booking_id); } fam[r.booking_id].push(r); });
-        var paidKids = R.filter(function (r) { return /^paid/.test(r.status); }).length, tests = R.filter(function (r) { return r.status === 'TEST'; }).length;
-        var canOpen = /^(mark|tate)/i.test(String(ME.name || ''));
-        var h = '<div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap"><div><h2 class="sec" style="margin-bottom:2px">' + esc(n.title) + '</h2><p class="note" style="margin:0">' + esc(n.label) + ', ' + esc(n.start_lbl) + ' to ' + esc(n.end_lbl) + ' \u00b7 $' + n.price + ' a child \u00b7 ages ' + n.min_age + ' to ' + n.max_age + '</p></div><div style="display:flex;gap:6px"><a class="chip" href="' + esc(n.page_url) + (n.open ? '' : '?preview=1') + '" target="_blank" rel="noopener">Booking page &#8599;</a><button class="chip" data-pb="r">Refresh</button><button class="chip" data-pb="old" title="Past nights and the hub\u2019s own list">Past nights</button></div></div>';
-        h += '<div style="display:flex;gap:10px;flex-wrap:wrap;margin:14px 0"><div class="chip" style="cursor:default">' + paidKids + ' booked</div><div class="chip" style="cursor:default">' + Math.max(0, n.cap - j.taken) + ' of ' + n.cap + ' places left</div>' +
-          (tests ? '<div class="chip" style="cursor:default">' + tests + ' test</div>' : '') + '</div>';
-        h += '<div style="border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:14px;font-size:14px">' + (n.open ? '<b>Bookings are open.</b> Families pay on Square; places count once paid.' : '<b>Bookings aren\u2019t open yet.</b> The page says \u201cBookings open soon\u201d. Staff can try it with <a href="' + esc(n.page_url) + '?preview=1" target="_blank" rel="noopener">the preview link</a> (test bookings, no payment).') +
-          '<br>' + (j.textsOwned ? 'Confirmation text, email and day-before reminder: on.' : 'Texts and email: off until Mark OKs the words (they are recorded, not sent).') +
-          (canOpen ? ' <button class="chip" data-pb="open" style="margin-left:6px">' + (n.open ? 'Close bookings' : 'Open bookings') + '</button>' : '') + ' <button class="chip" data-pb="words">' + (showWords ? 'Hide the words' : 'See the texts and email') + '</button></div>';
-        if (showWords && j.words) h += '<div style="font-size:13px;white-space:pre-wrap;background:var(--bg,#f6f6f4);border-radius:10px;padding:10px 12px;margin-bottom:14px"><b>Confirmation text</b>\n' + esc(j.words.confirm) + '\n\n<b>Day-before text</b>\n' + esc(j.words.remind) + '\n\n<b>Email: ' + esc(j.words.email.subject) + '</b>\n' + esc(j.words.email.text) + '</div>';
-        if (!order.length) h += '<p class="note">No bookings yet.</p>';
-        order.forEach(function (id) { var rs = fam[id], r0 = rs[0], st = r0.status, waiting = /^(checkout|not paid)/.test(st);
-          h += '<div style="border-top:1px solid var(--line);padding:10px 0"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><div><b>' + esc(r0.parent_first + ' ' + r0.parent_last) + '</b> <span class="note">' + esc(r0.mobile) + ' \u00b7 ' + esc(id) + '</span></div><div>' + stat(st) + '</div></div>' +
-            rs.map(function (r) { var med = [r.medical, r.allergies && ('Allergies: ' + r.allergies)].filter(Boolean).join('. ');
-              return '<div style="font-size:14px;margin-top:4px">' + esc(r.child) + (r.age ? ', ' + r.age : '') + ' <span class="note">' + esc(r.member === 'Yes' ? 'member' : r.member === 'No' ? 'new to AMA' : '') + '</span>' + (med ? '<div style="color:var(--err,#c92a2a);font-size:13px">' + esc(med) + '</div>' : '') + '</div>'; }).join('') +
-            '<div class="note" style="font-size:12px;margin-top:4px">Pick-up: ' + esc(r0.collectors) + ' \u00b7 Emergency: ' + esc(r0.emergency) + (r0.ref_by ? ' \u00b7 Brought by ' + esc(r0.ref_by) : '') + (r0.paid_how ? ' \u00b7 ' + esc(r0.paid_how) : '') + (r0.notes ? ' \u00b7 ' + esc(r0.notes) : '') + '</div>' +
-            (j.admin && st !== 'cancelled' && st !== 'TEST' ? '<div style="display:flex;gap:6px;margin-top:6px">' + (waiting ? '<button class="chip" data-pb="cash" data-id="' + esc(id) + '">Paid cash</button><button class="chip" data-pb="comp" data-id="' + esc(id) + '">Comp</button>' : '') + '<button class="chip" data-pb="cancel" data-id="' + esc(id) + '">Cancel</button></div>' : '') + '</div>'; });
-        IN.innerHTML = h;
+    var PNB = { d: null, f: 'all', q: '', open: {}, form: {}, words: false };
+    function pnbCss() { if ($('pnbCss')) return; var s = document.createElement('style'); s.id = 'pnbCss'; s.textContent =
+      '.pn-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:16px}.pn-top h2{margin:0;flex:1}' +
+      '.pn-btn{font:inherit;font-size:13px;font-weight:500;color:var(--ink-2);background:var(--panel);border:1px solid var(--line-2);border-radius:8px;padding:6px 12px;text-decoration:none;cursor:pointer;transition:background-color .15s,border-color .15s}.pn-btn:hover{background:var(--panel-2)}.pn-btn:disabled{opacity:.5}' +
+      '.pn-btn.go{background:var(--green);border-color:var(--green);color:#fff}.pn-btn.go:hover{filter:brightness(.95)}.pn-btn.bad{color:var(--err)}' +
+      '.pn-night{display:flex;gap:20px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px;margin-bottom:16px}' +
+      '.pn-cal{width:76px;flex:none;border-radius:12px;overflow:hidden;border:1px solid var(--line-2);text-align:center;background:var(--panel)}.pn-cal i{display:block;font-style:normal;font-size:12px;font-weight:600;color:#fff;background:#c2255c;padding:4px 0}.pn-cal b{display:block;font-size:32px;font-weight:600;line-height:1.1;padding:4px 0 0;font-variant-numeric:tabular-nums}.pn-cal small{display:block;font-size:12px;color:var(--ink-3);padding-bottom:6px}' +
+      '.pn-nm{flex:1;min-width:0}.pn-nm h3{margin:0;font-size:20px;font-weight:600}.pn-nm p{margin:4px 0 12px;color:var(--ink-3);font-size:14px}' +
+      '.pn-bar{display:flex;height:10px;border-radius:5px;background:var(--panel-2);overflow:hidden}.pn-bar i{display:block;height:100%}.pn-bar .p{background:var(--green)}.pn-bar .w{background:#e9b949}.pn-key{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--ink-3);margin-top:8px}.pn-key i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:6px}' +
+      '.pn-st{font-size:12px;font-weight:500;padding:3px 10px;border-radius:999px;white-space:nowrap}.pn-st.on{background:#e6f4ea;color:#1e6b34}.pn-st.off{background:var(--warn-bg);color:var(--gold-ink)}' +
+      '.pn-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}.pn-stat{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}.pn-stat span{display:block;font-size:13px;color:var(--ink-3)}.pn-stat b{display:block;font-size:28px;font-weight:600;font-variant-numeric:tabular-nums;margin:4px 0 2px}.pn-stat small{font-size:12px;color:var(--ink-3)}' +
+      '.pn-grid{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:16px;align-items:start}.pn-card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px;margin-bottom:16px}.pn-card h4{margin:0 0 12px;font-size:16px;font-weight:600;display:flex;align-items:center;gap:8px}.pn-card h4 small{margin-left:auto;font-size:13px;font-weight:400;color:var(--ink-3)}' +
+      '.pn-steps{display:flex;flex-direction:column;gap:12px;counter-reset:s}.pn-step{display:flex;gap:12px;align-items:flex-start;font-size:14px}.pn-step:before{counter-increment:s;content:counter(s);flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:600;background:var(--panel-2);color:var(--ink-2)}.pn-step.done:before{content:"\\2713";background:#e6f4ea;color:#1e6b34}.pn-step div{flex:1}.pn-step span{display:block;font-size:13px;color:var(--ink-3);margin-top:2px}' +
+      '.pn-tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px}.pn-seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}.pn-seg button{border:0;background:none;padding:6px 12px;font:inherit;font-size:13px;color:var(--ink-2);cursor:pointer}.pn-seg button.on{background:var(--panel-2);color:var(--ink);font-weight:600;box-shadow:inset 0 -2px 0 var(--green)}.pn-seg em{font-style:normal;color:var(--ink-3);margin-left:4px;font-variant-numeric:tabular-nums}' +
+      '.pn-q{flex:1;min-width:140px;font:inherit;font-size:14px;padding:7px 10px;border:1px solid var(--line-2);border-radius:8px;background:var(--panel);color:var(--ink)}' +
+      '.pn-fam{border-top:1px solid var(--line)}.pn-fam:first-child{border-top:0}.pn-row{display:flex;gap:12px;align-items:center;padding:12px 4px;cursor:pointer;border-radius:8px}.pn-row:hover{background:var(--panel-2)}' +
+      '.pn-av{width:36px;height:36px;flex:none;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:600;background:#fce4ec;color:#a61e4d}.pn-who{flex:1;min-width:0}.pn-who b{font-weight:600}' +
+      '.pn-kid{display:inline-flex;width:auto;gap:4px;align-items:center;font-size:12px;padding:2px 8px;border-radius:6px;background:var(--panel-2);color:var(--ink-2);margin:4px 4px 0 0}.pn-kid.med{background:var(--hot-bg);color:var(--err)}' +
+      '.pn-pay{font-size:12px;font-weight:500;padding:3px 10px;border-radius:999px;white-space:nowrap}.pn-pay.ok{background:#e6f4ea;color:#1e6b34}.pn-pay.w{background:var(--warn-bg);color:var(--gold-ink)}.pn-pay.x{background:var(--panel-2);color:var(--ink-3)}.pn-pay.t{background:#e7f0fb;color:#1c5d99}' +
+      '.pn-more{padding:4px 4px 16px 52px;font-size:13px}.pn-dl{display:grid;grid-template-columns:120px 1fr;gap:6px 12px;margin:0 0 12px}.pn-dl dt{color:var(--ink-3)}.pn-dl dd{margin:0}.pn-act{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.pn-act input{flex:1;min-width:160px;font:inherit;font-size:13px;padding:6px 10px;border:1px solid var(--line-2);border-radius:8px;background:var(--panel);color:var(--ink)}' +
+      '.pn-med{display:flex;flex-direction:column}.pn-med div{padding:8px 0;border-top:1px solid var(--line);font-size:14px}.pn-med div:first-child{border-top:0}.pn-med span{display:block;font-size:13px;color:var(--err)}' +
+      '.pn-words{font-size:13px;white-space:pre-wrap;background:var(--panel-2);border-radius:10px;padding:12px;margin-top:8px;line-height:1.5}.pn-words b{display:block;margin:8px 0 2px;font-size:12px;color:var(--ink-3);font-weight:600}.pn-words b:first-child{margin-top:0}' +
+      '.pn-empty{padding:24px 0;text-align:center;color:var(--ink-3);font-size:14px}' +
+      '@media(max-width:900px){.pn-grid{grid-template-columns:1fr}.pn-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.pn-night{flex-wrap:wrap}.pn-more{padding-left:4px}.pn-dl{grid-template-columns:100px 1fr}}';
+      document.head.appendChild(s); }
+    function pnoBk() { var el = $('tabPnoBk'); pnbCss();
+      if (!el.querySelector('.pn-top')) el.innerHTML = '<div class="pn-top"><h2 class="sec">Parents\u2019 Night Out</h2></div><p class="note">Loading\u2026</p>';
+      hubAct({ kind: 'pnobk', act: 'list' }, true).then(function (j) { PNB.d = j; if (CUR === 'pnobk') pnbDraw(); }); }
+    function pnbStatus(s) { return /^paid/.test(s) ? ['ok', s === 'paid' ? 'Paid' : s === 'paid (cash)' ? 'Paid cash' : 'Free (comp)'] : s === 'checkout' ? ['w', 'Paying now'] : s === 'TEST' ? ['t', 'Test'] : s === 'cancelled' ? ['x', 'Cancelled'] : ['x', 'Not paid']; }
+    function pnbDraw() {
+      var el = $('tabPnoBk'), j = PNB.d, top = '<div class="pn-top"><h2 class="sec">Parents\u2019 Night Out</h2>';
+      if (!j || !j.ok) { el.innerHTML = top + '<button class="pn-btn" data-pb="r">Try again</button></div><p class="msg err">' + esc((j && j.error) || 'Could not load.') + '</p>'; return; }
+      if (!j.night) { el.innerHTML = top + '<button class="pn-btn" data-pb="old">Past nights</button></div><div class="pn-card pn-empty">No Parents\u2019 Night Out coming up.</div>'; return; }
+      var n = j.night, R = j.rows || [], fam = {}, order = [];
+      R.forEach(function (r) { if (!fam[r.booking_id]) { fam[r.booking_id] = []; order.push(r.booking_id); } fam[r.booking_id].push(r); });
+      var kids = function (f) { return R.filter(function (r) { return f(r.status); }).length; };
+      var paid = kids(function (s) { return /^paid/.test(s); }), paying = kids(function (s) { return s === 'checkout'; }), tests = kids(function (s) { return s === 'TEST'; });
+      var money = R.filter(function (r) { return /^paid/.test(r.status); }).reduce(function (a, r) { return a + (Number(r.price) || 0); }, 0);
+      var left = Math.max(0, n.cap - j.taken), dt = new Date(n.date + 'T12:00:00'), mon = dt.toLocaleString('en-AU', { month: 'short' }), wd = dt.toLocaleString('en-AU', { weekday: 'short' });
+      var days = Math.round((dt - new Date(new Date().toDateString() + ' 12:00')) / 864e5), canOpen = /^(mark|tate)\b/i.test(String(ME.name || ''));
+      var pageUrl = n.page_url + (n.open ? '' : '?preview=1');
+      var h = top + '<a class="pn-btn" href="' + esc(pageUrl) + '" target="_blank" rel="noopener">' + (n.open ? 'Booking page' : 'Try the booking page') + ' \u2197</a><button class="pn-btn" data-pb="old">Past nights</button><button class="pn-btn" data-pb="r">Refresh</button></div>';
+      h += '<div class="pn-night"><div class="pn-cal"><i>' + esc(mon.toUpperCase()) + '</i><b>' + dt.getDate() + '</b><small>' + esc(wd) + '</small></div><div class="pn-nm">' +
+        '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><h3>' + esc(n.title) + '</h3><span class="pn-st ' + (n.open ? 'on' : 'off') + '">' + (n.open ? 'Taking bookings' : 'Not open yet') + '</span></div>' +
+        '<p>' + esc(n.label) + ' \u00b7 ' + esc(n.start_lbl) + ' to ' + esc(n.end_lbl) + ' \u00b7 Marrickville \u00b7 $' + n.price + ' a child \u00b7 ages ' + n.min_age + ' to ' + n.max_age + (days > 0 ? ' \u00b7 in ' + days + ' day' + (days === 1 ? '' : 's') : days === 0 ? ' \u00b7 tonight' : '') + '</p>' +
+        '<div class="pn-bar"><i class="p" style="width:' + (100 * paid / n.cap) + '%"></i><i class="w" style="width:' + (100 * paying / n.cap) + '%"></i></div>' +
+        '<div class="pn-key"><span><i style="background:var(--green)"></i>' + paid + ' booked</span>' + (paying ? '<span><i style="background:#e9b949"></i>' + paying + ' paying now</span>' : '') + '<span><i style="background:var(--panel-2);border:1px solid var(--line-2)"></i>' + left + ' of ' + n.cap + ' places free</span></div></div></div>';
+      h += '<div class="pn-stats"><div class="pn-stat"><span>Children booked</span><b>' + paid + '</b><small>' + order.filter(function (id) { return /^paid/.test(fam[id][0].status); }).length + ' families</small></div>' +
+        '<div class="pn-stat"><span>Places free</span><b>' + left + '</b><small>of ' + n.cap + '</small></div>' +
+        '<div class="pn-stat"><span>Taken</span><b>$' + money.toLocaleString('en-AU') + '</b><small>Square and cash</small></div>' +
+        '<div class="pn-stat"><span>Paying now</span><b>' + paying + '</b><small>' + (paying ? 'held for 2 hours' : 'nobody waiting') + '</small></div></div>';
+      var main = '', side = '';
+      if (!n.open || !j.textsOwned) {
+        main += '<div class="pn-card"><h4>To start taking bookings</h4><div class="pn-steps">' +
+          '<div class="pn-step' + (tests ? ' done' : '') + '"><div>Try a test booking<span>Open <a href="' + esc(n.page_url) + '?preview=1" target="_blank" rel="noopener">the booking page</a> and book. Nothing is paid or sent; it shows below as a test.</span></div></div>' +
+          '<div class="pn-step' + (j.textsOwned ? ' done' : '') + '"><div>Mark OKs the texts and email<span>' + (j.textsOwned ? 'Done: AMA OS sends them.' : 'Until then they are written down here, not sent. <a href="#" data-pb="words">Read them</a>') + '</span></div></div>' +
+          '<div class="pn-step' + (n.open ? ' done' : '') + '"><div>Open bookings<span>' + (n.open ? 'Families can book and pay on Square.' : 'The page says \u201cBookings open soon\u201d until then.') + '</span></div>' +
+          (canOpen && !n.open ? '<button class="pn-btn go" data-pb="open">Open bookings</button>' : '') + '</div></div></div>';
       }
-      o.onclick = function (e) { var b = e.target.closest('[data-pb]'); if (!b) return; var k = b.getAttribute('data-pb'), id = b.getAttribute('data-id');
-        if (k === 'r') return load(); if (k === 'old') return window.AMA_PNO_OPEN && window.AMA_PNO_OPEN(); if (k === 'words') { showWords = pnoBk.words = !showWords; return draw(); }
-        var body = { act: k, id: id };
-        if (k === 'open') { if (!confirm(D.night.open ? 'Close bookings? The page goes back to \u201cBookings open soon\u201d.' : 'Open bookings? Families can book and pay on Square straight away.')) return; body = { act: 'open', on: !D.night.open }; }
-        if (k === 'comp') { var why = prompt('Why is it free?'); if (!why) return; body.reason = why; }
-        if (k === 'cancel') { var rs = prompt('Cancel this booking? Say why (optional). Refunds are done in Square, not here.', ''); if (rs === null) return; body.reason = rs; }
-        if (k === 'cash' && !confirm('Mark this booking as paid in cash?')) return;
-        b.disabled = true; ask(body).then(function (r) { if (!r || !r.ok) { b.disabled = false; toast((r && r.error) || 'Could not save.'); return; } toast('Saved'); load(); }); };
-      load();
+      var match = function (id) { var rs = fam[id], s = rs[0].status, f = PNB.f;
+        if (f === 'paid' && !/^paid/.test(s)) return false; if (f === 'paying' && !/^(checkout|not paid)/.test(s)) return false; if (f === 'cancelled' && s !== 'cancelled') return false; if (f === 'test' && s !== 'TEST') return false;
+        if (f === 'all' && (s === 'cancelled' || s === 'TEST')) return false;
+        var q = PNB.q.trim().toLowerCase(); if (!q) return true;
+        return rs.some(function (r) { return (r.child + ' ' + r.parent_first + ' ' + r.parent_last + ' ' + r.mobile + ' ' + id).toLowerCase().indexOf(q) > -1 || String(r.mobile).replace(/\D/g, '').indexOf(q.replace(/\D/g, '') || '~') > -1; }); };
+      var cnt = function (f) { var o = PNB.f; PNB.f = f; var q = PNB.q; PNB.q = ''; var c = order.filter(match).length; PNB.f = o; PNB.q = q; return c; };
+      var segs = [['all', 'Coming'], ['paid', 'Paid'], ['paying', 'Not paid']].concat(cnt('cancelled') ? [['cancelled', 'Cancelled']] : []).concat(tests ? [['test', 'Tests']] : []);
+      var list = order.filter(match);
+      main += '<div class="pn-card"><h4>Bookings<small>' + list.length + ' famil' + (list.length === 1 ? 'y' : 'ies') + '</small></h4><div class="pn-tools"><div class="pn-seg">' +
+        segs.map(function (s) { return '<button data-pf="' + s[0] + '" class="' + (PNB.f === s[0] ? 'on' : '') + '">' + s[1] + '<em>' + cnt(s[0]) + '</em></button>'; }).join('') + '</div>' +
+        '<input class="pn-q" id="pnbQ" placeholder="Search" value="' + esc(PNB.q) + '" autocomplete="off"></div>';
+      if (!list.length) main += '<div class="pn-empty">' + (PNB.q ? 'Nobody matches \u201c' + esc(PNB.q) + '\u201d.' : PNB.f === 'all' ? 'No bookings yet.' : 'None here.') + '</div>';
+      main += list.map(function (id) { var rs = fam[id], r0 = rs[0], st = pnbStatus(r0.status), op = !!PNB.open[id], fm = PNB.form[id] || '';
+        var ini = ((r0.parent_first || '?')[0] + (r0.parent_last || '')[0]).toUpperCase();
+        var row = '<div class="pn-fam"><div class="pn-row" data-pr="' + esc(id) + '"><div class="pn-av">' + esc(ini) + '</div><div class="pn-who"><b>' + esc(r0.parent_first + ' ' + r0.parent_last) + '</b><div>' +
+          rs.map(function (r) { var m = r.medical || r.allergies; return '<span class="pn-kid' + (m ? ' med' : '') + '" title="' + esc(m ? [r.medical, r.allergies && 'Allergies: ' + r.allergies].filter(Boolean).join('. ') : '') + '">' + esc(String(r.child).split(' ')[0]) + (r.age ? ' ' + r.age : '') + (m ? ' \u00b7 medical' : '') + '</span>'; }).join('') +
+          '</div></div><span class="pn-pay ' + st[0] + '">' + st[1] + '</span></div>';
+        if (op) {
+          row += '<div class="pn-more"><dl class="pn-dl"><dt>Mobile</dt><dd><a href="tel:' + esc(r0.mobile) + '">' + esc(r0.mobile) + '</a></dd>' + (r0.email ? '<dt>Email</dt><dd>' + esc(r0.email) + '</dd>' : '') +
+            rs.map(function (r) { return '<dt>' + esc(r.child) + '</dt><dd>' + (r.age ? 'Age ' + r.age + ', ' : '') + (r.member === 'Yes' ? 'member' : r.member === 'No' ? 'new to AMA' : 'not sure if a member') +
+              (r.medical ? '<br><span style="color:var(--err)">' + esc(r.medical) + '</span>' : '') + (r.allergies ? '<br><span style="color:var(--err)">Allergies: ' + esc(r.allergies) + '</span>' : '') + '</dd>'; }).join('') +
+            '<dt>Pick-up</dt><dd>' + esc(r0.collectors || '-') + '</dd><dt>Emergency</dt><dd>' + esc(r0.emergency || '-') + '</dd>' + (r0.ref_by ? '<dt>Brought by</dt><dd>' + esc(r0.ref_by) + '</dd>' : '') +
+            (r0.paid_how ? '<dt>Payment</dt><dd>' + esc(r0.paid_how) + '</dd>' : '') + (r0.notes ? '<dt>Notes</dt><dd>' + esc(r0.notes) + '</dd>' : '') + '<dt>Booking</dt><dd>' + esc(id) + '</dd></dl>';
+          if (j.admin && r0.status !== 'cancelled' && r0.status !== 'TEST') {
+            if (fm) row += '<div class="pn-act"><input id="pnbWhy" placeholder="' + (fm === 'comp' ? 'Why is it free?' : 'Why (optional). Refunds are done in Square.') + '"><button class="pn-btn ' + (fm === 'cancel' ? 'bad' : 'go') + '" data-pb="' + fm + '" data-id="' + esc(id) + '">' + (fm === 'comp' ? 'Make it free' : 'Cancel booking') + '</button><button class="pn-btn" data-pb="nf" data-id="' + esc(id) + '">Back</button></div>';
+            else row += '<div class="pn-act">' + (/^(checkout|not paid)/.test(r0.status) ? '<button class="pn-btn go" data-pb="cash" data-id="' + esc(id) + '">Paid cash</button><button class="pn-btn" data-pb="f:comp" data-id="' + esc(id) + '">Free (comp)</button>' : '') + '<button class="pn-btn bad" data-pb="f:cancel" data-id="' + esc(id) + '">Cancel booking</button></div>';
+          }
+          row += '</div>';
+        }
+        return row + '</div>'; }).join('') + '</div>';
+      var med = R.filter(function (r) { return (/^paid/.test(r.status) || r.status === 'checkout') && (r.medical || r.allergies); });
+      side += '<div class="pn-card"><h4>On the night<small>' + paid + ' children</small></h4>' + (med.length ? '<div class="pn-med">' + med.map(function (r) { return '<div>' + esc(r.child) + (r.age ? ', ' + r.age : '') + '<span>' + esc([r.medical, r.allergies && 'Allergies: ' + r.allergies].filter(Boolean).join('. ')) + '</span></div>'; }).join('') + '</div>' : '<p class="note" style="margin:0">No medical notes or allergies so far.</p>') + '</div>';
+      side += '<div class="pn-card"><h4>Texts and email<small>' + (j.textsOwned ? 'on' : 'off until Mark OKs') + '</small></h4><p class="note" style="margin:0;font-size:13px">Once paid: a confirmation text and email. The day before: a reminder text. No emoji.</p>' +
+        '<button class="pn-btn" data-pb="words" style="margin-top:12px">' + (PNB.words ? 'Hide the words' : 'Read the exact words') + '</button>' +
+        (PNB.words && j.words ? '<div class="pn-words"><b>Confirmation text</b>' + esc(j.words.confirm) + '<b>Day-before text</b>' + esc(j.words.remind) + '<b>Email: ' + esc(j.words.email.subject) + '</b>' + esc(j.words.email.text) + '</div>' : '') + '</div>';
+      if (canOpen && n.open) side += '<div class="pn-card"><h4>Bookings are open</h4><p class="note" style="margin:0 0 12px">Closing puts the page back to \u201cBookings open soon\u201d. Bookings already made stay.</p><button class="pn-btn bad" data-pb="open">Close bookings</button></div>';
+      h += '<div class="pn-grid"><div>' + main + '</div><div>' + side + '</div></div>';
+      var foc = document.activeElement && document.activeElement.id === 'pnbQ', pos = foc ? document.activeElement.selectionStart : 0;
+      el.innerHTML = h; if (foc) { var qi = $('pnbQ'); qi.focus(); qi.setSelectionRange(pos, pos); }
+      if (!el.dataset.pnb) { el.dataset.pnb = 1;
+        el.addEventListener('input', function (e) { if (e.target.id === 'pnbQ') { PNB.q = e.target.value; pnbDraw(); } });
+        el.addEventListener('click', function (e) {
+          var f = e.target.closest('[data-pf]'); if (f) { PNB.f = f.getAttribute('data-pf'); return pnbDraw(); }
+          var r = e.target.closest('[data-pr]'); if (r && !e.target.closest('a')) { var id0 = r.getAttribute('data-pr'); PNB.open[id0] = !PNB.open[id0]; delete PNB.form[id0]; return pnbDraw(); }
+          var b = e.target.closest('[data-pb]'); if (!b) return; e.preventDefault(); var k = b.getAttribute('data-pb'), id = b.getAttribute('data-id'), N = PNB.d && PNB.d.night;
+          if (k === 'r') return pnoBk(); if (k === 'old') return window.AMA_PNO_OPEN && window.AMA_PNO_OPEN();
+          if (k === 'words') { PNB.words = !PNB.words; return pnbDraw(); }
+          if (k.indexOf('f:') === 0) { PNB.form[id] = k.slice(2); pnbDraw(); var w = $('pnbWhy'); if (w) w.focus(); return; }
+          if (k === 'nf') { delete PNB.form[id]; return pnbDraw(); }
+          var body = { kind: 'pnobk', act: k, id: id };
+          if (k === 'open') { if (!confirm(N.open ? 'Close bookings? The page goes back to \u201cBookings open soon\u201d.' : 'Open bookings? Families can book and pay on Square straight away.')) return; body = { kind: 'pnobk', act: 'open', on: !N.open }; }
+          if (k === 'comp' || k === 'cancel') { body.reason = ($('pnbWhy') || {}).value || ''; if (k === 'comp' && !body.reason.trim()) { toast('Say why it\u2019s free.'); return; } }
+          b.disabled = true; hubAct(body, true).then(function (x) { if (!x || !x.ok) { b.disabled = false; toast((x && x.error) || 'Could not save.'); return; }
+            delete PNB.form[id]; toast(k === 'cash' ? 'Marked paid in cash' : k === 'comp' ? 'Made free' : k === 'cancel' ? 'Booking cancelled' : 'Saved'); pnoBk(); });
+        });
+      }
     }
     function mhPick() {
       go('mhadmin'); var o = document.getElementById('mhPk'); if (o) o.remove(); o = document.createElement('div'); o.id = 'mhPk';
