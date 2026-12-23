@@ -140,7 +140,7 @@
         S.form = { si: +p[0], op: 'move', rid: +p[1], fromSi: +p[0], toSchool: L[to].school }; panel(); var fm = document.querySelector('#xrPanel .xr-form'); if (fm) fm.scrollIntoView({ behavior: 'smooth', block: 'center' }); }; });
     host.querySelectorAll('[data-rm]').forEach(function (b) { b.onclick = function () { var p = b.getAttribute('data-rm').split(':'); S.form = { si: +p[0], op: 'remove', rid: +p[1] }; panel(); }; });
     host.querySelectorAll('[data-offx]').forEach(function (b) { b.onclick = function () { b.disabled = true; b.textContent = 'Cancelling…';
-      call({ op: 'offercancel', id: +b.getAttribute('data-offx') }).then(function (r) { toast(r.msg || 'Offer cancelled in Deputy.'); load(); }).catch(function (e) { toast(e.message, true); b.disabled = false; b.textContent = 'Cancel offer'; }); }; });
+      String(b.getAttribute('data-offx')).split(',').reduce(function (pr, id) { return pr.then(function () { return call({ op: 'offercancel', id: +id }); }); }, Promise.resolve()).then(function (r) { toast((r && r.msg) || 'Offer cancelled in Deputy.'); load(); }).catch(function (e) { toast(e.message, true); b.disabled = false; b.textContent = 'Cancel offer'; }); }; });
     host.querySelectorAll('[data-off]').forEach(function (b) { b.onclick = function () { var p = b.getAttribute('data-off').split(':'); S.form = { si: +p[0], op: 'offer', rid: +p[1], school: L[+p[0]].school, area: 'Instructor' }; panel(); }; });
     host.querySelectorAll('[data-offnew]').forEach(function (b) { b.onclick = function () { var si = +b.getAttribute('data-offnew'), s = L[si], k = s.classes; S.form = { si: si, op: 'offernew', school: s.school, area: 'Instructor', start: k[0] ? k[0].start : '15:30', end: k[0] ? k[k.length - 1].end : '19:00' }; panel(); }; });
     host.querySelectorAll('[data-avs]').forEach(function (b) { b.onclick = function () { var p = b.getAttribute('data-avs').split(':'), all = !!(host.querySelector('[data-avall]') || {}).checked; b.disabled = true;
@@ -188,11 +188,18 @@
   }
   function offRow(p, si) {
     var O = (p.offers || []).filter(function (o) { return !o.cancelled || o === (p.offers || [])[p.offers.length - 1]; }); if (!O.length) return '';
+    // 23 Dec 2026 (Tate: "if i add more people ... should show up as 1"): every open offer on this shift shows as one, with everyone asked
+    var isOpen = function (o) { return !o.taken && !o.cancelled && !/^Not sent/.test(o.result || ''); }, op = O.filter(isOpen), tk = O.filter(function (o) { return o.taken; });
+    if (tk.length) O = tk.slice(-1);
+    else if (op.length > 1) { var seen = {}, order = [], by = [];
+      op.slice().sort(function (a, b) { return new Date(a.at) - new Date(b.at); }).forEach(function (o) { var f = String(o.by || '').split(' ')[0]; if (f && by.indexOf(f) < 0) by.push(f); (o.seen || []).forEach(function (x) { if (!seen[x.name]) order.push(x.name); seen[x.name] = x; }); });
+      O = [{ id: op.map(function (o) { return o.id; }).join(','), at: op.reduce(function (m, o) { return new Date(o.at) < new Date(m) ? o.at : m; }, op[0].at), by: by.join(' and '), seen: order.map(function (n) { return seen[n]; }), result: '' }]; }
+    else if (op.length) O = op;
     var ST = { accepted: ['#e3f1e5', '#1b5e20', '✓ took it'], declined: ['#fde4e4', '#b71c1c', '✗ declined'], waiting: ['#fff3e0', '#8a4b00', '… waiting'], '': ['rgba(127,127,127,.12)', '#5b6b61', ''] };
     return '<tr><td colspan="4" style="border-top:0;padding-top:0">' + O.map(function (o) {
       var when = new Date(o.at).toLocaleString('en-AU', { timeZone: 'Australia/Sydney', weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
       var head = o.taken ? '<b style="color:#1b5e20">' + esc(o.taken) + ' took this shift</b>' : o.cancelled ? '<b>Offer cancelled</b>' : /^Not sent/.test(o.result) ? '<b style="color:#b71c1c">' + esc(o.result) + '</b>' : '<b>Offered in Deputy</b>';
-      return '<div style="background:rgba(127,127,127,.06);border-radius:10px;padding:8px 10px;margin:2px 0 6px;font-size:13px">' + head + ' <span class="xr-note">· ' + esc(when) + ' by ' + esc(String(o.by || '').split(' ')[0]) + ' · ' + o.seen.length + ' asked</span>' +
+      return '<div style="background:rgba(127,127,127,.06);border-radius:10px;padding:8px 10px;margin:2px 0 6px;font-size:13px">' + head + ' <span class="xr-note">· ' + esc(when) + ' by ' + esc(/ and /.test(String(o.by || '')) ? o.by : String(o.by || '').split(' ')[0]) + ' · ' + o.seen.length + ' asked</span>' +
         (!o.taken && !o.cancelled && !/^Not sent/.test(o.result) ? ' <span style="float:right;display:flex;gap:6px"><button class="xr-btn go" data-off="' + si + ':' + p.id + '">+ Add more people</button><button class="xr-btn" data-offx="' + o.id + '">Cancel offer</button></span>' : '') +
         '<div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:6px">' + o.seen.map(function (x) { var c = ST[x.st] || ST['']; return '<span style="background:' + c[0] + ';color:' + c[1] + ';border-radius:7px;padding:2px 8px;font-size:12px"><b>' + esc(x.name) + '</b>' + (c[2] ? ' ' + c[2] : '') + '</span>'; }).join('') + '</div></div>';
     }).join('') + '</td></tr>';
