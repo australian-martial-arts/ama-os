@@ -17,7 +17,7 @@ import { liveAdd } from "../_shared/liveatt.ts";
 import { tab } from "../_shared/wave1.ts";
 import { campDaysAhead, campOpen, campOutNow, evAct, evDash, evDetails, evIn, evJoin, evOnlyNow, evOutSelf, evRules, evSearch, evStay, evStudent, mask } from "../_shared/eventck.ts";
 import { clock, clockButtons, clockRes, clockFor, clockList, managerRows, staffNameHit, staffOnNow } from "../_shared/clockin.ts";
-import { cached, promoToday } from "../_shared/ghl.ts";
+import { cached, promoToday, trialsToday } from "../_shared/ghl.ts";
 import { dropDblSub, notify, pushPublicKey, saveDblSub } from "../_shared/push.ts";
 import { classStar, famKey, famWallet, starsCfg, studentGame, voidClassStar, weekBoard } from "../_shared/stars.ts";
 
@@ -26,7 +26,7 @@ import { classStar, famKey, famWallet, starsCfg, studentGame, voidClassStar, wee
 // at the kiosk and staff check those in. The rules are changed in AMA OS (Check-in tablets), kept on the settings row for '*'.
 // 19 Dec 2026 (Tate): seconds since midnight in Sydney, so the Double class countdown can show m:ss
 const secsNow = () => { const [h, m, x] = new Intl.DateTimeFormat("en-GB", { timeZone: "Australia/Sydney", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }).format(new Date()).split(":").map(Number); return h * 3600 + m * 60 + x; };
-const RULES_DEF = { closeAfter: 15, staffMinutes: 3, clearAfter: 20, idleAfter: 45, offlineHours: 2, offlineNames: true, newHere: true, clockAll: true, promoIn: false, clockApp: "deputy", ldPush: true }; // 9 Dec 2026 (Tate): every staff member can clock in on the tablets
+const RULES_DEF = { closeAfter: 15, staffMinutes: 3, clearAfter: 20, idleAfter: 45, offlineHours: 2, offlineNames: true, newHere: true, clockAll: true, promoIn: false, clockApp: "deputy", ldPush: true, trialIn: false, trialPhones: ["Marrickville"] as string[], trialCallMins: 15 }; // 9 Dec 2026 (Tate): every staff member can clock in on the tablets
 type Rules = typeof RULES_DEF & { classes: Record<string, string> };
 const KINDS = ["open", "booking", "hidden"];
 const isGrading = (name: unknown) => /grading/i.test(s(name));
@@ -37,7 +37,8 @@ function cleanRules(x: unknown): Rules {
   return { closeAfter: between(r.closeAfter, 0, 120, RULES_DEF.closeAfter), staffMinutes: between(r.staffMinutes, 1, 30, RULES_DEF.staffMinutes),
     clearAfter: between(r.clearAfter, 5, 120, RULES_DEF.clearAfter), idleAfter: between(r.idleAfter, 15, 300, RULES_DEF.idleAfter),
     offlineHours: between(r.offlineHours, 0, 12, RULES_DEF.offlineHours), offlineNames: r.offlineNames === undefined ? RULES_DEF.offlineNames : !!r.offlineNames,
-    newHere: r.newHere === undefined ? RULES_DEF.newHere : !!r.newHere, clockAll: r.clockAll === undefined ? RULES_DEF.clockAll : !!r.clockAll, promoIn: !!r.promoIn, ldPush: r.ldPush === undefined ? RULES_DEF.ldPush : !!r.ldPush, clockApp: s(r.clockApp) === "matside" ? "matside" : "deputy",
+    newHere: r.newHere === undefined ? RULES_DEF.newHere : !!r.newHere, clockAll: r.clockAll === undefined ? RULES_DEF.clockAll : !!r.clockAll, promoIn: !!r.promoIn, trialIn: !!r.trialIn, trialCallMins: between(r.trialCallMins, 5, 60, RULES_DEF.trialCallMins),
+    trialPhones: Array.isArray(r.trialPhones) ? SCHOOLS.filter((x) => (r.trialPhones as unknown[]).map(String).includes(x)) : RULES_DEF.trialPhones, ldPush: r.ldPush === undefined ? RULES_DEF.ldPush : !!r.ldPush, clockApp: s(r.clockApp) === "matside" ? "matside" : "deputy",
     classes: Object.fromEntries(Object.entries(cls).map(([k, v]) => [classKey(k), s(v)]).filter(([k, v]) => k && KINDS.includes(v)).slice(0, 300)) };
 }
 const kindOf = (name: unknown, r: Rules) => r.classes[classKey(name)] ?? (isGrading(name) ? "booking" : "open");
@@ -140,11 +141,12 @@ async function starsFor(m: Row) {
 // 9 Dec 2026 (Tate): promotion families (Black Friday and the like, the hub's Promotions list) aren't in EFC yet. On the day of their
 // booked first class they can find their name on the tablet (tagged with the promotion) and check in to that class only. Nothing goes
 // to EFC and no stars; staff clocked in at the school and whoever is on an Admin shift get an AMA OS alert that they are here.
-type Promo = { id: string; name: string; promo: string; cid: string; cls: string; start: string };
-async function promosHere(school: string): Promise<Promo[]> {
-  const [rows, list] = await Promise.all([promoToday(school), tab("Promotions", "Id").catch(() => [])]);
+type Promo = { id: string; ev: string; name: string; promo: string; isPromo: boolean; cid: string; cls: string; start: string; parent: string; t: number };
+// 23 Dec 2026 (Tate): with "Trials can check in" on, every trial booked here today can check in too (labelled Free trial), not just promotions
+async function promosHere(school: string, rules?: Rules): Promise<Promo[]> {
+  const [rows, list] = await Promise.all([rules?.trialIn ? trialsToday(school) : promoToday(school), tab("Promotions", "Id").catch(() => [])]);
   const label = (tags: string[]) => { for (const p of list) { const pt = s(p["Tags"]).toLowerCase().split(/[,;]/).map((x) => x.trim()).filter(Boolean); if (pt.some((x) => tags.includes(x))) return s(p["Name"]).replace(/\s*20\d\d$/, "") || "Promotion"; } return "Promotion"; };
-  return rows.map((r) => ({ id: "p_" + r.ev + "_" + r.i, name: r.name, promo: label(r.tags), cid: r.cid, cls: r.cls, start: r.start }));
+  return rows.filter((r) => r.promo ? rules?.promoIn !== false : true).map((r) => ({ id: "p_" + r.ev + "_" + r.i, ev: r.ev, name: r.name, promo: r.promo ? label(r.tags) : "Free trial", isPromo: r.promo, cid: r.cid, cls: r.cls, start: r.start, parent: r.parent, t: r.t }));
 }
 async function promoClass(school: string, p: Promo, rules: Rules) { // their booked class: today's EFC class at that time if there is one, else the booking itself
   const day = await dayAt(school), c = day.classes.find((x) => s(x.start) === p.start) as Row | undefined;
@@ -430,7 +432,7 @@ Deno.serve(async (req) => {
         const words = q.split(" "), all = await members();
         let hits = all.filter((m) => { const n = nameKey(m["Student"]).split(" "); return words.every((w) => n.some((x) => x.startsWith(w))); })
           .sort((x, y) => (x.school === dev.school ? 0 : 1) - (y.school === dev.school ? 0 : 1) || s(x["Student"]).localeCompare(s(y["Student"]))).slice(0, 12);
-        const promo = st.rules.promoIn ? (await promosHere(dev.school).catch((e) => { console.error("promo", String(e)); return [] as Promo[]; }))
+        const promo = st.rules.promoIn || st.rules.trialIn ? (await promosHere(dev.school, st.rules).catch((e) => { console.error("promo", String(e)); return [] as Promo[]; }))
           .filter((p) => { const n = nameKey(p.name).split(" "); return words.every((w) => n.some((x) => x.startsWith(w))); }).slice(0, 4).map((p) => ({ id: p.id, name: p.name, prog: p.cls + " " + t12(p.start), promo: p.promo, away: "" })) : [];
         const SBM = ipad ? await beltMap().catch(() => ({} as Record<string, string>)) : {} as Record<string, string>; // 19 Dec 2026: belts on the staff iPad's search
         const evHits = await evSearch(dev.school, q).catch((e) => { console.error("evck search", String(e)); return []; }); // 18 Dec 2026: camp and PNO kids booked for today
@@ -495,7 +497,7 @@ Deno.serve(async (req) => {
         return json(await evAct(s(b.op), b, "Staff on the tablet"));
       }
       if ((act === "student" || act === "signin") && s(b.id).startsWith("p_")) {
-        const p = st.rules.promoIn ? (await promosHere(dev.school)).find((x) => x.id === s(b.id)) : undefined;
+        const p = st.rules.promoIn || st.rules.trialIn ? (await promosHere(dev.school, st.rules)).find((x) => x.id === s(b.id)) : undefined;
         if (!p) return json({ ok: false, error: "We couldn't find your booking for today. Please see a member of staff." });
         const cl = await promoClass(dev.school, p, st.rules);
         if (act === "student") return json({ ok: true, id: p.id, name: p.name, prog: p.promo, promo: p.promo, age: "", away: "", photo: "", stars: null, siblings: [], classes: [cl] });
@@ -504,7 +506,9 @@ Deno.serve(async (req) => {
         if (cl.signed) return json({ ok: true, results: [{ id: cl.id, ok: true, already: true }], name: p.name, stars: null, siblings: [] });
         if (!s(b.pin) && !cl.open) return json({ ok: false, results: [{ id: cl.id, ok: false, error: minsNow() < cl.opens ? "Sign-in hasn't opened yet" : "Sign-in has closed" }], name: p.name });
         const ins = await sql`insert into ama_os.checkin_signins (school, ymd, session_id, class_name, class_start, member_id, student, device_id, by_staff, efc_result, efc_ok)
-          values (${dev.school}, ${ymdNow()}, ${cl.id}, ${cl.name}, ${cl.start}, ${"promo:" + p.id}, ${p.name}, ${dev.id}, ${s(b.pin) ? "Staff" : null}, ${"Promotion: " + p.promo + " (not in EFC)"}, ${null}) on conflict do nothing returning id`;
+          values (${dev.school}, ${ymdNow()}, ${cl.id}, ${cl.name}, ${cl.start}, ${"promo:" + p.id}, ${p.name}, ${dev.id}, ${s(b.pin) ? "Staff" : null}, ${(p.isPromo ? "Promotion: " : "") + p.promo + " (not in EFC)"}, ${null}) on conflict do nothing returning id`;
+        // 23 Dec 2026 (Tate): the after-trial check says Attended by itself, and any no-show call for them is called off
+        await (await import("../_shared/trialck.ts")).trialArrived({ ev: p.ev, school: dev.school, kid: p.name, cid: p.cid, parent: p.parent, cls: p.cls, t: p.t, by: s(b.pin) ? "Staff on the tablet" : "Check-in tablet" }).catch((e) => console.error("trial arrived", String(e)));
         const to = await staffOnNow(dev.school).catch((e) => { console.error("promo staff", String(e)); return [] as string[]; });
         const sent = to.length ? await notify(to, { title: p.promo + ": " + p.name.split(" ")[0] + " is here", body: p.name + " (" + p.promo + ") has checked in at " + dev.school + " for " + cl.name + " at " + t12(cl.start) + ".", url: "/", tag: "promo-" + p.id }).catch(() => null) : null;
         await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values ('Check-in tablet', '', 'staff', 'promotion family checked in', ${sql.json({ school: dev.school, device: dev.id, promo: p.promo, contact: p.cid, name: p.name, cls: cl.name, told: sent?.sent ?? [], notSet: sent?.none ?? to } as never)})`.catch(() => {});
@@ -709,7 +713,7 @@ Deno.serve(async (req) => {
     }
     if (act === "rules") {
       const r = cleanRules(b.rules);
-      if (!["mark", "tate"].includes(s(me.name).trim().split(/\s+/)[0].toLowerCase())) { const was = (await settingsOf("*")).rules; r.clockAll = was.clockAll; r.promoIn = was.promoIn; r.clockApp = was.clockApp; r.ldPush = was.ldPush; } // Mark's call // 9 Dec 2026: Deputy clock-in for all staff is Mark's call
+      if (!["mark", "tate"].includes(s(me.name).trim().split(/\s+/)[0].toLowerCase())) { const was = (await settingsOf("*")).rules; r.clockAll = was.clockAll; r.promoIn = was.promoIn; r.trialIn = was.trialIn; r.trialPhones = was.trialPhones; r.trialCallMins = was.trialCallMins; r.clockApp = was.clockApp; r.ldPush = was.ldPush; } // Mark's call // 9 Dec 2026: Deputy clock-in for all staff is Mark's call
       await sql`insert into ama_os.checkin_settings (school, rules, updated_by, updated_at) values ('*', ${sql.json(r as never)}, ${me.name}, now())
         on conflict (school) do update set rules = excluded.rules, updated_by = excluded.updated_by, updated_at = now()`;
       await audit("check-in tablet rules saved", { ...r, classes: Object.keys(r.classes).length });

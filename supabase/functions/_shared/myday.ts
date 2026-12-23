@@ -98,6 +98,7 @@ function cards(k: string, items: Row[]) {
   return items.slice(0, 80).map((x) => {
     switch (k) {
       case "callback": return { ...(x.source === "Missed call AI" ? { r: 0.5 } : {}), n: s(x.name), s: s(x.school), p: e164(x.mobile), d: (x.source === "Missed call AI" ? "URGENT, we missed their call. " : "") + (({ cancel: "Wants to cancel", hold: "Wants to pause (hold)", trial: "About a trial", billing: "Billing question", class: "About classes" } as Record<string, string>)[s(x.topic)] || "Asked for a call back") + (x.students ? " for " + s(x.students) : "") + (x.details ? ": " + s(x.details).slice(0, x.source === "Missed call AI" ? 600 : 160) : "") + " · " + s(x.when), f: s(x.name) };
+      case "trialns": return { r: 0.2, n: s(x.kids) || s(x.parent), s: s(x.school), p: e164(x.mobile), d: "URGENT, missed their " + s(x.when) + " " + s(x.cls) + " trial" + (s(x.day) !== clock(new Date()).ymd ? " (" + s(x.day) + ")" : "") + ". Nobody could call" + (/^sent/.test(s(x.sms)) ? "; they've had the sorry-we-missed text" : "") + ". Call " + (s(x.parent).split(" ")[0] || "the family") + " now to book another class.", f: s(x.parent) || s(x.kids) };
       case "confirm": return { n: s(x.who), s: s(x.loc), d: "Trial " + s(x.day) + " " + s(x.time) + " · " + s(x.cls), f: s(x.who), t: { id: x.id, cid: x.cid, who: x.who, cls: x.cls, loc: x.loc, when: s(x.day) + " " + s(x.time) } };
       case "call24": return { n: s(x.who), s: s(x.loc), d: "Trial " + s(x.when) + " · " + s(x.cls) + (x.tried ? " · " + s(x.tried) : ""), f: s(x.who), t: x };
       case "reply": return { n: s(x.name), p: ph(x.phone), d: "Enquired " + s(x.at) + (x.channel ? " · " + s(x.channel) : "") + " · waiting " + s(x.waited), f: s(x.name), w: parseFloat(s(x.waited)) || 0 };
@@ -183,6 +184,10 @@ export async function mydayQueues(parts: Parts, mk: (x: string) => void = () => 
   };
   const items = (r: Row | null, key = "items") => ((r?.[key] ?? []) as Row[]);
   const hub = (k: string) => { const g = hubG.get(k); if (g) q.push(g); };
+  { // 23 Dec 2026 (Tate): trials that didn't check in on the tablet and nobody could call (trialck.ts): first on Mady's and Bianca's My Day
+    const ns = await (await import("./trialck.ts")).trialNsOpen().catch(() => [] as Row[]);
+    add("trialns", "Missed their trial today: call now", "#check", ns, "Their trial didn't check in and nobody could call them. Call now to book another class, then fill in the after-trial check.", (x) => s(x.kids) + " (" + s(x.school) + ")");
+  }
   add("reply", "New enquiries waiting for a reply", "#followup", items(rep), "Reply within 15 minutes. The longer they wait, the less likely they book.", (x) => x.name);
   { // 16 Dec 2026 (Tate): callbacks the AI receptionist promised. Each one clears itself once someone calls the family back (an answered
     // call in GHL) or texts them (a text sent by a person, from GHL or AMA OS) after the request.
@@ -254,6 +259,7 @@ function desk(role: string, q: Row[], now: Date, call: ReturnType<typeof callInf
     : ["promo", "promobook", "attend", "social", "reports", "grading", "efc", "close", "absent", "holds", "desk", "uniforms"];
   return order.filter((k) => T[k]).map((k) => ({ ...T[k], k }));
 }
+const OFFICE_ONLY = (me: string, roster: string[][], now: Date) => ["mady", "bianca"].includes(me) || !["mady", "bianca"].some((p) => shiftOf(roster, p, now).now);
 function plan(who: string, sh: Shift, q: Row[], now: Date, parts: Parts, info: Row) {
   const roster = parts.roster ?? [], me = s(who).toLowerCase().split(" ")[0], role = MYPLAN.roles[me] || "all", R = MYPLAN.rank[role];
   let partner = ""; const onRoles: Record<string, number> = { [role]: 1 };
@@ -261,6 +267,7 @@ function plan(who: string, sh: Shift, q: Row[], now: Date, parts: Parts, info: R
   const seen: Record<string, Row> = {}, out: Row[] = [];
   for (const g of q) for (const c of (g.cards as Row[]) || []) {
     const key = g.k + "|" + (c.p || c.n);
+    if (g.k === "trialns" && !OFFICE_ONLY(me, roster, now)) continue; // 23 Dec 2026: Mady's and Bianca's (anyone's when neither is on)
     if (seen[key]) { seen[key].more = (Number(seen[key].more) || 0) + 1; continue; }
     if (partner) {
       const own = owner(s(g.k), c, onRoles);
