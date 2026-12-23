@@ -23,7 +23,7 @@ export async function msgOn(key: string): Promise<boolean> {
 async function samples(): Promise<Record<string, string>> {
   const T = await import("./trialmsg.ts"), RB = await import("./rebooktexts.ts"), TP = await import("./tcplan.ts"), CA = await import("./campam.ts"), MS = await import("./milestones.ts");
   const VC = await import("./voicecbtext.ts"), MC = await import("./mcflow.ts"), RA = await import("./refact.ts"), RR = await import("./refreward.ts"), HF = await import("./holdflow.ts"), CX = await import("./cxflow.ts");
-  const XM = await import("./xmashours.ts").catch(() => null);
+  const XM = await import("./xmashours.ts").catch(() => null); const NA = await import("./nmauto.ts"); const nx = { parentFirst: "Sarah", students: ["Ava Smith"], school: "Marrickville" };
   const t = Date.parse("2027-01-12T05:40:00Z"), rr = (x: string) => x.replace("{first}", "Sarah").replace("{students}", "Ava").replace("{link}", "(her own link)").replace("{class}", "Dragons").replace("{when}", "Tue 12 Jan 4:40pm").replace("{school}", "AMA Marrickville");
   const hv: Row = { "Account holder": "Sarah Smith", Students: "Ava Smith", "Trains at": "Marrickville", "Freeze ends": "2027-02-15", Reason: "holiday" };
   const ex = HF.details({ "Request ID": "H1234", "Account holder": "Sarah Smith", Students: "Ava", "Trains at": "Marrickville", Reason: "medical", "Freeze starts": "2027-01-04", "Freeze ends": "2027-02-15", Status: "approved - agreement sent" });
@@ -45,6 +45,7 @@ async function samples(): Promise<Record<string, string>> {
     "holds:link": HF.signLinkText(ex, "https://ama-os.train-ama.com/sign/?t=(their own link)"),
     "cancels:care-checkin": c("checkin"), "cancels:care-sendoff": c("sendoff"), "cancels:care-survey": c("survey"), "cancels:care-wb60": c("wb60"), "cancels:care-wb180": c("wb180"),
     "cancels:care-early": c("early"), "cancels:care-staff": c("staff"), "cancels:lowrating": c("lowrating"),
+    "newmember:text7": NA.nmText("text7", nx), "newmember:text30": NA.nmText("text30", nx), "newmember:text90": NA.nmText("text90", nx),
     "xmas:family": XM ? XM.xmasText("Sarah", "Sylvania", "2026-12-28", true) : "",
   };
 }
@@ -69,7 +70,9 @@ const CAT: Msg[] = [
   { key: "hub:s3chase", section: "Close the sale", step: 1, name: "Recommendation sent: day 7 email and day 14 text", channel: "SMS", to: "Family", when: "Day 7 (email) and day 14 (text) after the recommendation, if not joined", runs: "hub", auto: "close_sale_resend" },
   // New members
   { key: "hub:stage4", section: "New members", step: 1, name: "Welcome text and emails", channel: "Email", to: "Family", when: "When they join, then over the first weeks", runs: "hub" },
-  { key: "hub:nmauto", section: "New members", step: 2, name: "Day 7, 30 and 90 texts", channel: "SMS", to: "Family", when: "Day 7, 30 and 90 after joining", runs: "hub", auto: "new_member_texts" },
+  { key: "newmember:text7", section: "New members", step: 2, name: "Day 7: first week", channel: "SMS", to: "Family", when: "10am, 7 days after they start (up to 3 days late)", runs: "amaos", auto: "new_member_texts" },
+  { key: "newmember:text30", section: "New members", step: 3, name: "Day 30: one month in, with the school's Google review link", channel: "SMS", to: "Family", when: "10am, 30 days after they start", runs: "amaos", auto: "new_member_texts" },
+  { key: "newmember:text90", section: "New members", step: 4, name: "Day 90: milestone", channel: "SMS", to: "Family", when: "10am, 90 days after they start", runs: "amaos", auto: "new_member_texts" },
   // Members
   { key: "abs:reply", section: "Absentees", step: 3, name: "Text a family (staff type the words)", channel: "SMS", to: "Family", when: "Only when staff press Text on an absentee card", runs: "amaos", manual: false, sample: "Whatever the staff member types (up to 600 characters)." },
   { key: "abs:login", section: "Absentees", step: 4, name: "Check-in reminder (button)", channel: "SMS", to: "Family", when: "Only when staff press Login reminder (training but not checking in)", runs: "amaos", sample: "Hi Sarah, great to see Ava back at training. Just a reminder for Ava to check in when arriving for each class so their attendance is recorded. If you have any trouble checking in, please let us know. AMA" },
