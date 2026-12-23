@@ -92,3 +92,29 @@ export async function execAction(who: { name: string }, b: Row, tab: Tab): Promi
   return { ok: false, error: "Unknown." };
 }
 export async function execReady() { return (await sql`select count(distinct source)::int as n from ama_os.mirror_runs where source in (${NOTES}, ${ACTS})`)[0].n === 2; }
+
+// 24 Dec 2026 (Mark: "do everything you can"): the exec email (hub execEmail_): Mark writes a subject and text, AMA OS emails it to
+// each exec person through GHL, from their contact found by their hub mobile (or the email on file for Hakan and Busra), as the hub did.
+// "dry" checks who it would reach without sending.
+const EXEC_EMAILS: Record<string, string> = { hakan: "hakan.manav@australianmartialarts.com.au", busra: "busra-m@live.com.au" };
+export async function execEmail(who: { name: string }, b: Row) {
+  if (s(who.name).toLowerCase().split(" ")[0] !== "mark") return { ok: false, error: "Mark only." };
+  const subject = s(b.subject).slice(0, 200), text = String(b.text ?? "");
+  if (!subject || !text) return { ok: false, error: "Subject and text needed." };
+  const S = await import("./send.ts"), G = await import("./ghl.ts"), out: Row[] = [];
+  const staff = await sql`select name, coalesce(phone, '') as phone, active from ama_os.staff`;
+  for (const p of PEOPLE) {
+    const k = s((p as Row).k || (p as Row).name).toLowerCase().split(" ")[0], st = staff.find((x) => x.active !== false && s(x.name).toLowerCase().split(" ")[0] === k && s(x.phone).replace(/\D/g, "").length >= 9);
+    if (!st) { out.push({ name: (p as Row).name, result: "no hub mobile" }); continue; }
+    let cid = await S.contactByPhone(st.phone).catch(() => ""), c: Row = {};
+    if (cid) c = ((((await G.ghl("/contacts/" + cid).catch(() => null)) as Row | null)?.contact ?? {}) as Row);
+    if (!s(c.email) && EXEC_EMAILS[k]) { const d = await G.ghl("/contacts/search/duplicate", { locationId: "mJHWOMMUzCTf7U6UVESA", email: EXEC_EMAILS[k] }).catch(() => null) as Row | null;
+      const dc = (d && d.contact) as Row | undefined; if (dc && dc.id) { cid = s(dc.id); c = { ...dc, email: s(dc.email) || EXEC_EMAILS[k] }; } }
+    if (!s(c.email)) { out.push({ name: (p as Row).name, result: cid ? "no email on GHL contact" : "no GHL contact" }); continue; }
+    if (b.dry) { out.push({ name: (p as Row).name, result: "ready: " + s(c.email) }); continue; }
+    const html = text.split("\n").map((l) => l.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/\*\*(.+?)\*\*/g, "<b>$1</b>")).join("<br>");
+    const r = await S.sendEmailHtml(cid, s(c.email), subject, html, text);
+    out.push({ name: (p as Row).name, result: /^sent/.test(r) ? "sent" : "failed " + r.slice(0, 60) });
+  }
+  return { ok: true, results: out };
+}
