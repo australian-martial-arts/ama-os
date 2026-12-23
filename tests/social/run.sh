@@ -9,5 +9,5 @@ $C -c "create role ama_os_app login superuser; create schema ama_os; create tabl
 create table ama_os.automations (key text primary key, name text, what text, hub_trigger text, owner text not null default 'hub', moved_at timestamptz, moved_by text); create table ama_os.cache (key text primary key, data jsonb, at timestamptz);
 create table ama_os.audit (actor text, role text, action text, detail jsonb); create table ama_os.connections (name text primary key, value text, set_by text); insert into ama_os.connections values ('GHL_TOKEN','test');
 create table ama_os.push_subs (id int, first text, endpoint text, p256dh text, auth text); create table ama_os.push_log (first text, title text, body text, result text);"
-$C -f supabase/migrations/0178_social.sql 2>&1 | grep -v NOTICE || true
+$C -f supabase/migrations/0179_social.sql 2>&1 | grep -v NOTICE || true
 AMA_OS_DB_URL="postgres://ama_os_app@127.0.0.1:54329/postgres" SUPABASE_URL=http://store SUPABASE_SERVICE_ROLE_KEY=x SUPABASE_ANON_KEY=x deno run -A --node-modules-dir=none tests/social/rules.test.ts

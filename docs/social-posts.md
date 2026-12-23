@@ -1,7 +1,7 @@
 # Social posts (Laurie's brief, 22 Dec 2026)
 
 One post and one thumbnail in AMA OS, sent to each of AMA's channels through GHL. Screen: `site/social.js` (thumbnail templates and video
-work: `site/socialmedia.js`). Rules and sending: `supabase/functions/_shared/social.ts`. Tables: migration `0178_social.sql`.
+work: `site/socialmedia.js`). Rules and sending: `supabase/functions/_shared/social.ts`. Tables: migration `0179_social.sql`.
 
 ## How it works
 - **AMA OS holds the schedule** and gives GHL a post only when it is due (timer `social`, every minute), one GHL post per channel. So a
