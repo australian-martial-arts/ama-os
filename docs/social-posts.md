@@ -30,12 +30,14 @@ migrations `0179_social.sql` and `0180_social_youtube.sql`.
    Laurie needs Publisher to approve stories, and alerts turned on on her phone.
 
 ## YouTube
-Uses the same Google app as the info@ inbox (`GMAIL_CLIENT_ID` / `GMAIL_CLIENT_SECRET`), with its own sign-in (`YT_REFRESH`).
+Uses its own Google app (`YT_CLIENT_ID` / `YT_CLIENT_SECRET`, saved in Settings > Connections) and sign-in (`YT_REFRESH`). The info@ inbox's app is staff-only (Internal), and Google
+refuses AMA's channel there with `org_internal` (23 Dec 2026), as it's a brand account. **Don't switch the inbox's app to External**: make a separate Google Cloud project with
+an External app, published (In production, not Testing: Testing sign-ins end after 7 days).
 1. Phone verify AMA's channel at youtube.com/verify. Without it YouTube refuses thumbnails.
-2. In that Google Cloud project: turn on **YouTube Data API v3**, and on the OAuth client add this authorised redirect URI:
+2. In that separate Google Cloud project: turn on **YouTube Data API v3**, and on the OAuth client add this authorised redirect URI:
    `https://ptdrcxngaptcgswfbjhg.supabase.co/functions/v1/amaos-sync?youtube=cb`
-3. On Social posts an admin presses **Connect YouTube** and picks AMA's channel. The app is internal, so the login must be an AMA Google
-   Workspace one that manages the channel.
+3. On Social posts an admin presses **Connect YouTube** and picks AMA's channel. Google warns that it hasn't checked the app: Advanced,
+   then continue.
 
 - When a Short is due it goes up **private**, waits for YouTube to process it, gets its thumbnail, then goes public. So it's public a few
   minutes after the set time (a post can still be changed or cancelled right up to that time). If the thumbnail is refused it stays private

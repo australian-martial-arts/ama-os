@@ -1,5 +1,6 @@
 // 23 Dec 2026 (Laurie's brief stage 3, via Tate): YouTube Shorts, posted straight to AMA's channel so the thumbnail can be set.
-// Connected once by an admin through Google's own sign-in, with the same Google app as the info@ inbox (gmail.ts). The refresh token is kept in
+// Connected once by an admin through Google's own sign-in, with its own Google app (YT_CLIENT_ID / YT_CLIENT_SECRET). The info@ inbox's app
+// (gmail.ts) is only the fallback: it is staff-only, and Google counts AMA's channel (a brand account) as outside AMA. The refresh token is kept in
 // ama_os.connections (YT_REFRESH) and never shown; the channel's name is in ama_os.settings (social_youtube).
 // A Short is uploaded PRIVATE in pieces, and only made public after YouTube has processed it and taken the thumbnail. If the thumbnail
 // can't be set it stays private and "Try again" carries on from there, so nothing is uploaded twice or goes public without its thumbnail.
@@ -16,8 +17,13 @@ const CHUNK = 8 * 1048576, RUN_MS = 45000, LEASE_S = 150, PROCESS_H = 3;
 let tok = { v: "", exp: 0 };
 
 // ---------- connecting ----------
+/** The Google app to sign in with: YouTube's own when both halves are saved, else the info@ one. Read fresh, so a key just saved works at once. */
+async function app(): Promise<{ id: string; secret: string }> {
+  const r = await sql`select name, value from ama_os.connections where name in ('YT_CLIENT_ID', 'YT_CLIENT_SECRET')`, v = (n: string) => s(r.find((x) => x.name === n)?.value), id = v("YT_CLIENT_ID"), secret = v("YT_CLIENT_SECRET");
+  return id && secret ? { id, secret } : { id: await key("GMAIL_CLIENT_ID"), secret: await key("GMAIL_CLIENT_SECRET") };
+}
 async function hmac(msg: string) {
-  const k = await crypto.subtle.importKey("raw", new TextEncoder().encode((await key("GMAIL_CLIENT_SECRET")) + ":amaos-youtube"), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const k = await crypto.subtle.importKey("raw", new TextEncoder().encode((await app()).secret + ":amaos-youtube"), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   return [...new Uint8Array(await crypto.subtle.sign("HMAC", k, new TextEncoder().encode(msg)))].map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 32);
 }
 const saveChannel = (v: Row, by: string) => sql`insert into ama_os.settings (key, value, set_by, set_at) values ('social_youtube', ${JSON.stringify(v)}, ${by}, now()) on conflict (key) do update set value = excluded.value, set_by = excluded.set_by, set_at = now()`;
@@ -28,7 +34,7 @@ export async function ytChannel(): Promise<Row> {
 }
 /** The Google sign-in link an admin opens (signed; ends after 15 minutes). */
 export async function ytConnectUrl(by: string): Promise<Row> {
-  const id = await key("GMAIL_CLIENT_ID"); if (!id || !(await key("GMAIL_CLIENT_SECRET"))) return { ok: false, error: "AMA's Google app isn't saved yet (Settings > Connections)." };
+  const { id, secret } = await app(); if (!id || !secret) return { ok: false, error: "AMA's Google app isn't saved yet (Settings > Connections)." };
   const st = Date.now().toString(36) + "." + encodeURIComponent(by.split(" ")[0]).replace(/\./g, ""), u = new URL("https://accounts.google.com/o/oauth2/v2/auth");
   Object.entries({ client_id: id, redirect_uri: YT_REDIRECT, response_type: "code", scope: SCOPE, access_type: "offline", prompt: "consent select_account", state: st + "." + (await hmac(st)) }).forEach(([k, v]) => u.searchParams.set(k, v));
   return { ok: true, url: u.toString() };
@@ -39,7 +45,7 @@ export async function ytCallback(url: URL): Promise<Response> {
   const code = url.searchParams.get("code") ?? "", p = (url.searchParams.get("state") ?? "").split(".");
   if (!code) return page("YouTube didn't connect (" + (url.searchParams.get("error") ?? "no code").slice(0, 60) + ").");
   if (p.length !== 3 || (await hmac(p[0] + "." + p[1])) !== p[2] || Date.now() - parseInt(p[0], 36) > 900000) return page("That link has expired. Press Connect YouTube again.");
-  const r = await fetch(TOKEN, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ code, client_id: await key("GMAIL_CLIENT_ID"), client_secret: await key("GMAIL_CLIENT_SECRET"), redirect_uri: YT_REDIRECT, grant_type: "authorization_code" }) });
+  const g = await app(), r = await fetch(TOKEN, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ code, client_id: g.id, client_secret: g.secret, redirect_uri: YT_REDIRECT, grant_type: "authorization_code" }) });
   const j = await r.json().catch(() => ({})) as Row; if (!r.ok || !j.refresh_token) return page("Google didn't hand over access (" + s(j.error_description || j.error || "no refresh token").slice(0, 120) + ").");
   const c = await fetch(API + "/channels?part=snippet,status&mine=true", { headers: { Authorization: "Bearer " + s(j.access_token) } }), cj = await c.json().catch(() => ({})) as Row, ch = ((cj.items ?? []) as Row[])[0];
   if (!c.ok) return page("Google signed in, but YouTube said: " + why(cj, c.status) + " Check YouTube Data API v3 is turned on in the Google project.");
@@ -58,9 +64,9 @@ class Stop extends Error {} // a clear no: stop and tell someone. Any other erro
 async function access(): Promise<string> {
   if (tok.v && Date.now() < tok.exp) return tok.v;
   const rt = s((await sql`select value from ama_os.connections where name = 'YT_REFRESH'`)[0]?.value); if (!rt) throw new Stop(SIGNED_OUT);
-  const r = await fetch(TOKEN, { method: "POST", signal: AbortSignal.timeout(20000), headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ refresh_token: rt, client_id: await key("GMAIL_CLIENT_ID"), client_secret: await key("GMAIL_CLIENT_SECRET"), grant_type: "refresh_token" }) });
+  const g = await app(), r = await fetch(TOKEN, { method: "POST", signal: AbortSignal.timeout(20000), headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ refresh_token: rt, client_id: g.id, client_secret: g.secret, grant_type: "refresh_token" }) });
   const j = await r.json().catch(() => ({})) as Row;
-  if (j.error === "invalid_grant") { await saveChannel({ ...(await ytChannel()), expired: true }, "system"); throw new Stop(SIGNED_OUT); }
+  if (j.error === "invalid_grant" || j.error === "unauthorized_client") { await saveChannel({ ...(await ytChannel()), expired: true }, "system"); throw new Stop(SIGNED_OUT); }
   if (!r.ok || !j.access_token) throw new Error("Google sign-in answered " + r.status);
   tok = { v: s(j.access_token), exp: Date.now() + (Number(j.expires_in) || 3000) * 1000 - 60000 }; return tok.v;
 }
