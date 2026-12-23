@@ -1898,6 +1898,10 @@ Deno.serve(async (req) => {
           if (H && kind === "absnsilist" && await H.hubSetReady("ABS_NSI")) return json({ ...(await H.absNsiList()), native: true });
         } catch (e) { console.log(kind + " native failed, hub instead: " + String((e as Error).message ?? e).slice(0, 120)); }
       }
+      if (kind === "campcomp") { // 23 Dec 2026 (Tate): comp a camp booking, done by AMA OS through the hub's tab (no hub deploy needed)
+        const W3m = await import("../_shared/wave3.ts"), r = await W3m.campComp({ name: String(me.name), first: me.first, hubRole }, body as Record<string, unknown>);
+        if (r.ok) await askHubToCopy(me.name); await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, ${"campcomp (native)"}, ${sql.json({ body, ok: r.ok, error: r.error ?? null } as never)})`; return json(r);
+      }
       if (kind === "campedit" || kind === "campmove") { // 22 Dec 2026 (Tate: "build it out fully into amaos"): done by AMA OS, nothing through the hub
         const W3m = await import("../_shared/wave3.ts"), m3 = { name: String(me.name), first: me.first, hubRole };
         const r = kind === "campedit" ? await W3m.campEdit(m3, body as Record<string, unknown>) : await W3m.campMove(m3, body as Record<string, unknown>);

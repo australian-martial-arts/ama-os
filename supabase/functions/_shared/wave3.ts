@@ -153,6 +153,21 @@ export async function campMove(me: Me, b: Row): Promise<Row> {
   await rowSet(row, { "Days": days.join(", "), "Notes": (s(r["Notes"]) + " [Moved by " + me.name + " " + stamp() + ": was " + was + "]").trim() }, me.name);
   return { ok: true };
 }
+/* 23 Dec 2026 (Tate: "fix it", comp from AMA OS without a hub deploy): comp a held booking, a free place. Mark, Hakan and Tate only, with a
+   reason. Every row of the booking becomes "paid (comp)" at $0 (old price and reason in Notes), through the hub's Camp bookings tab by sheet
+   row: the children take their places and count for staff, nothing goes into revenue. Sends nothing (the hub's booked text only follows a
+   Square or cash payment), so staff let the family know. Same result as the hub's campComp_ and AMA OS camp.ts campComp. */
+export async function campComp(me: Me, b: Row): Promise<Row> {
+  if (!["mark", "hakan", "tate"].includes(me.first.toLowerCase())) return { ok: false, error: "Only Mark, Hakan and Tate can comp a camp booking." };
+  const id = s(b.id), why = s(b.reason).trim().slice(0, 200); if (!id) return { ok: false, error: "No booking." };
+  if (why.length < 3) return { ok: false, error: "Say why it's comped (for example: staff child, prize, making up for a problem)." };
+  const rs = (await tab("Camp bookings", "Booking ID")).filter((x) => s(x["Booking ID"]) === id && x._row > 1 && x._row < 1e9);
+  if (!rs.length) return { ok: false, error: "Booking not found." };
+  const bad = rs.find((x) => /^(paid|refunded|cancelled)/i.test(s(x["Status"]))); if (bad) return { ok: false, error: "That booking is already " + s(bad["Status"]) + "." };
+  for (const r of rs) await rowSet(r._row, { "Status": "paid (comp)", "Paid at": { $date: new Date().toISOString() }, "Payment ref": "Comp by " + me.name, "Price per day": 0, "Total": 0,
+    "Notes": (s(r["Notes"]) ? s(r["Notes"]) + " | " : "") + "Comped by " + me.name + " " + stamp() + " (was $" + (Number(r["Total"]) || 0) + "): " + why }, me.name);
+  return { ok: true, children: rs.length, told: false };
+}
 export async function campHub(me: Me, b: Row) {
   const first = me.name.toLowerCase().split(" ")[0], noMoney = ["laurie", "phu"].includes(first);
   const [rows, staffRows, appr, log, people] = await Promise.all([tab("Camp bookings", "Booking ID"), tab("Camp staff", "Emp ID"), tab("Camp roster", "Emp ID"), tab("Camp roster log", "At"), depMeta().then((m) => m.people)]);
@@ -298,7 +313,7 @@ export async function freshOk(tabs?: string[], kind?: string) { if (!tabs?.lengt
 export async function w3Dirty(kind: string) {
   const ks = Object.entries(W3).filter(([k, e]) => e.fresh && (k === kind || e.writes?.includes(kind))).map(([k]) => k);
   for (const k of ks) await sql`insert into ama_os.cache (key, data, at) values (${"w3dirty:" + k}, '{}'::jsonb, now()) on conflict (key) do update set at = now()`; }
-export const W3_WRITES = new Set(["prepadd", "preppaid", "preplink", "prepsess", "campupdate", "campcash", "campcomp", "campapprove", "campswap", "campmove", "camprefund", "campaddday", "campedit", "epbsave", "epbnewstaff"]);
+export const W3_WRITES = new Set(["prepadd", "preppaid", "preplink", "prepsess", "campupdate", "campcash", "campapprove", "campswap", "campmove", "camprefund", "campaddday", "campedit", "epbsave", "epbnewstaff"]);
 export const W3: Record<string, Entry> = {
   absvideo: { run: (me) => absVideo(me), read: () => true, checks: [{ kind: "absvideo" }], fresh: ["Absentees"], skip: (me) => me.hubRole === "instructor" },
   camphub: { run: (me, b) => campHub(me, b), read: (b) => !b.links, checks: [{ kind: "camphub" }], fresh: ["Camp bookings", "Camp staff", "Camp roster", "Camp roster log"], writes: ["campupdate", "campcash", "campcomp", "campapprove", "campswap", "campmove", "camprefund", "campaddday", "campedit"], strip: ["ed", "incomplete"] /* 18 Dec 2026: AMA OS adds the details for Edit, and the unpaid checkouts */, skip: (me) => !CAMP_VIEW.includes(me.first.toLowerCase()) },

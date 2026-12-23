@@ -3568,7 +3568,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
         var why = prompt('Comp booking ' + b.dataset.id + ' (free place). Why? For example: staff child, prize, making up for a problem.'); if (why == null) return; why = why.trim();
         var m = b.parentNode.querySelector('.tmsg'); if (why.length < 3) { m.textContent = 'Say why it\u2019s comped.'; return; }
         b.disabled = true; m.textContent = 'Saving\u2026';
-        hubAct({ kind: 'campcomp', id: b.dataset.id, reason: why }).then(function (r) { if (r && r.ok) { m.textContent = 'Comped: a free place. They\u2019ll get the booked confirmation.'; hubAct({ kind: 'camphub' }, true).then(function (x) { if (x && x.ok) { CPV.d = x; drawCamp(); } }); } else { b.disabled = false; m.textContent = (r && r.error) || 'Not saved.'; } }); }; });
+        hubAct({ kind: 'campcomp', id: b.dataset.id, reason: why }).then(function (r) { if (r && r.ok) { m.textContent = r.told === false ? 'Comped: a free place. No text goes to the family, so let them know they\u2019re booked.' : 'Comped: a free place. They\u2019ll get the booked confirmation.'; hubAct({ kind: 'camphub' }, true).then(function (x) { if (x && x.ok) { CPV.d = x; drawCamp(); } }); } else { b.disabled = false; m.textContent = (r && r.error) || 'Not saved.'; } }); }; });
       if (CPV.tab === 'link') {
         if (!CPV.link) hubAct({ kind: 'camplink', preview: true }).then(function (r) { if (r && r.ok) { CPV.link = r.link; CPV.text = r.text; CPV.on = r.on; if (CPV.tab === 'link') drawCamp(); } });
         $('cpCopy').onclick = function () { try { navigator.clipboard.writeText(CPV.link || ''); $('cpCopy').textContent = 'Copied'; } catch (e) { } };
