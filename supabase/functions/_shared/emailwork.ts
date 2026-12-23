@@ -29,6 +29,13 @@ export const EMAIL_NEW_ALERT = { on: false, to: [] as string[], title: "New emai
 const addrOf = (f: string) => (f.match(/<([^>]+)>/)?.[1] ?? f).trim().toLowerCase();
 const nameOf = (f: string) => (f.match(/^\s*"?([^"<]*?)"?\s*</)?.[1] ?? "").trim() || addrOf(f);
 const isUs = (f: string) => addrOf(f) === GMAIL_BOX;
+/** 23 Dec 2026 (Tate: "why is this email in unread"): a conversation is unread only if a message AFTER AMA's last reply is unread. A reply sent
+ *  from Gmail or the hub doesn't mark the family's email read in Gmail, so it used to stay in Unread although someone had answered it. */
+export function threadUnread(ms: Row[]) {
+  const live = ms.filter((m) => !((m.labelIds ?? []) as string[]).includes("DRAFT"));
+  let i = live.length - 1; while (i >= 0 && !isUs(hdr(live[i], "From"))) i--;
+  return live.slice(i + 1).some((m) => ((m.labelIds ?? []) as string[]).includes("UNREAD"));
+}
 
 async function ai(prompt: string, model = "claude-sonnet-5-5", max = 2500): Promise<string> {
   const k = await key("ANTHROPIC_API_KEY"); if (!k) throw new Error("No AI key set up.");
@@ -43,12 +50,16 @@ const jsonIn = (t: string) => { const m = t.match(/[[{][\s\S]*[\]}]/); try { ret
 /** Save what a Gmail thread (metadata format) says into email_threads. */
 export async function upsertThread(th: Row) {
   const ms = (th.messages ?? []) as Row[]; if (!ms.length) return null;
+  // 23 Dec 2026: answered (AMA's reply is newest) but Gmail still has the family's email unread: mark it read in Gmail too, so Gmail's count agrees
+  if (!threadUnread(ms) && ms.some((m) => ((m.labelIds ?? []) as string[]).includes("UNREAD"))) {
+    try { await g("/threads/" + encodeURIComponent(s(th.id)) + "/modify", { method: "POST", body: JSON.stringify({ removeLabelIds: ["UNREAD"] }) }); for (const m of ms) m.labelIds = ((m.labelIds ?? []) as string[]).filter((x) => x !== "UNREAD"); } catch { /* the copy still says read */ }
+  }
   const sent = ms.filter((m) => !((m.labelIds ?? []) as string[]).includes("DRAFT")); // 18 Dec 2026: a draft is not a reply
   const first = ms[0], last = sent[sent.length - 1] ?? ms[ms.length - 1], other = ms.find((m) => !isUs(hdr(m, "From"))) ?? first;
   const fromH = isUs(hdr(other, "From")) ? hdr(other, "To") : hdr(other, "From");
   const labels = new Set(ms.flatMap((m) => (m.labelIds ?? []) as string[]));
   const v = { id: s(th.id), subject: hdr(first, "Subject") || "(no subject)", from_addr: addrOf(fromH), from_name: nameOf(fromH), snippet: decodeEnt(s(last.snippet)).slice(0, 300), n: sent.length || ms.length,
-    last_at: new Date(Number(last.internalDate) || Date.now()), last_in: !isUs(hdr(last, "From")), unread: ms.some((m) => ((m.labelIds ?? []) as string[]).includes("UNREAD")),
+    last_at: new Date(Number(last.internalDate) || Date.now()), last_in: !isUs(hdr(last, "From")), unread: threadUnread(ms),
     in_inbox: labels.has("INBOX"), hist: s(th.historyId), starred: labels.has("STARRED") };
   await sql`insert into ama_os.email_threads (id, subject, from_addr, from_name, snippet, n, last_at, last_in, unread, in_inbox, hist, starred, updated_at)
     values (${v.id}, ${v.subject}, ${v.from_addr}, ${v.from_name}, ${v.snippet}, ${v.n}, ${v.last_at}, ${v.last_in}, ${v.unread}, ${v.in_inbox}, ${v.hist}, ${v.starred}, now())
