@@ -7,7 +7,9 @@ migrations `0179_social.sql` and `0180_social_youtube.sql`.
 ## How it works
 - **AMA OS holds the schedule** and gives GHL a post only when it is due (timer `social`, every minute), one GHL post per channel. So a
   story can't go out unapproved, and a post can be changed or cancelled until it goes.
-- **Two levels** in Staff access: `soc.stories` (stories only, each approved by Laurie or Mark) and `soc.pub` (everything). Admins count as Publishers.
+- **Calendar**: a week (default) or a month, remembered on each device. Add on a day starts a post for 4pm that day. Posts that need a look or an OK are listed above it.
+- **Remove from calendar** archives a finished post (`hidden_at`). The row stays, and so does the post on the channel.
+- **Two levels** in Staff access (the Marketing group): `soc.stories` (stories only, each approved by Laurie or Mark) and `soc.pub` (everything). Admins count as Publishers.
 - **Never twice:** if GHL gives no clear answer the channel shows "Check the channel" and AMA OS doesn't try again by itself.
 - GHL is given each post as `published`, which sends it within about a minute (first real story: 23 Dec 2026). `previewLink` is the live link. A 273 pixel wide photo
   got "Created Post" and then vanished without an error, so photos under 320 wide are refused for Instagram.
@@ -26,7 +28,7 @@ migrations `0179_social.sql` and `0180_social_youtube.sql`.
 2. Check Supabase Storage's project-wide upload limit is at least 100 MB (the default can be 50 MB).
 3. It starts **switched off** (automation `social_posts`, owner `hub`): due posts are marked "Test only". Mark or Tate switches it on in the screen.
 4. Post one real test to each channel (with an Instagram collaborator on one) and check the thumbnail, the sound, and what GHL sends back (`social_targets.detail`), including the live link.
-5. After Mark's OK: `SOC_ALL = true` in **both** `_shared/social.ts` and `site/index.html`, then give people a level in Staff access.
+5. Open since 23 Dec 2026 (Mark's OK, via Tate): `SOC_ALL = true` in **both** `_shared/social.ts` and `site/index.html`. Give people a level in Staff access.
    Laurie needs Publisher to approve stories, and alerts turned on on her phone.
 
 ## YouTube

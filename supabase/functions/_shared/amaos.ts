@@ -93,7 +93,7 @@ export const SCREENS: [string, string, string][] = [ // [menu id, label, menu gr
   ["matside", "Matside (roster, timesheets, leave)", "Staff and pay"], ["pay", "Roster, leave and pay", "Staff and pay"], ["failpay", "Failed payments", "Staff and pay"], ["epb", "Employment packs", "Staff and pay"],
   ["staffm", "Staff", "Staff and pay"], ["skillq", "Training and sign-off", "Staff and pay"], ["staffcfg", "Staff settings", "Staff and pay"],
   ["mgmtd", "Management dashboard", "Business"], ["efcchk", "EFC checks", "Business"], ["students", "Students (EFC)", "Business"], ["sales", "Sales", "Business"],
-  ["marketing", "Marketing", "Business"], ["mediaopt", "Media opt-outs", "Business"], ["retention", "Retention", "Business"], ["stars", "AMA Stars", "Testing"],
+  ["marketing", "Marketing", "Marketing"], ["mediaopt", "Media opt-outs", "Business"], ["retention", "Retention", "Business"], ["stars", "AMA Stars", "Testing"],
   ["mhub", "Member Hub", "Business"], ["partners", "Partners", "Business"], ["moves", "Upgrades and downgrades", "Business"], ["gnums", "Grading numbers", "Business"],
   ["conns", "Connections", "Settings"], ["autos", "Automations", "Settings"],
   ["lsa", "Service awards", "Classes"], // 14 Dec 2026 (Tate): service award presentations booked through the Toolkit
@@ -106,6 +106,8 @@ export const SCREEN_WHAT: Record<string, string> = { "myday": "Your plan for the
 export const PERMS: { key: string; label: string; what: string; group: string; tip?: string }[] = [
   { key: "admin", label: "Admin", what: "Every screen and every action", group: "Admin" },
   ...SCREENS.map(([id, label, group]) => ({ key: "s." + id, label, what: "", tip: SCREEN_WHAT[id] ?? "", group: "Screens: " + group })),
+  { key: "soc.stories", label: "Social posts: Stories", what: "Make stories for Facebook and Instagram. Laurie or Mark approves each one before it goes out", group: "Screens: Marketing" }, // 23 Dec 2026 (Laurie, via Tate)
+  { key: "soc.pub", label: "Social posts: Publisher", what: "Post stories, Reels and posts to every AMA channel without approval", group: "Screens: Marketing" },
   { key: "hub", label: "Hub work in AMA OS", what: "Run hub screens and actions inside AMA OS (their hub permissions still apply)", group: "Actions" },
   { key: "pay", label: "Money figures", what: "Takings, overdue and next invoices on the dashboard, family money and money columns in lists", group: "Actions" },
   { key: "mgmt", label: "Management data", what: "Enrolled vs paying, staff and media opt-out lists, EFC tools", group: "Actions" },
@@ -120,8 +122,6 @@ export const PERMS: { key: string; label: string; what: string; group: string; t
   { key: "ldbelt", label: "Promote and correct Little Dragons belts", what: "On the double class app: promote a Little Dragon who has all their stripes, and fix a belt or stripe count that is wrong", group: "Actions" }, // 22 Dec 2026 (Tate)
   { key: "dblmove", label: "Move kids on the double class list", what: "Double-tap a child on the Little Dragons double class page to move them between staying for both classes and going home after the first (AMA OS only; EFC bookings stay as they are)", group: "Actions" }, // 19 Dec 2026 (Tate)
   { key: "dispboss", label: "Set up displays", what: "Screen codes, the staff code for the TV and tablets, and bringing the slides over from the Toolkit", group: "Actions" },
-  { key: "soc.stories", label: "Social posts: Stories", what: "Make stories for Facebook and Instagram. Laurie or Mark approves each one before it goes out", group: "Actions" }, // 23 Dec 2026 (Laurie, via Tate)
-  { key: "soc.pub", label: "Social posts: Publisher", what: "Post stories, Reels and posts to every AMA channel without approval", group: "Actions" },
   { key: "xmasedit", label: "Edit the Christmas roster", what: "Change shifts on the Christmas roster. Without it the roster is view only (managers can always edit)", group: "Actions" }, // 18 Dec 2026 (Tate)
   { key: "diag", label: "Diagnostics", what: "Checks, diagnostics and the move progress bar", group: "Actions" },
 ];

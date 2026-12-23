@@ -18,7 +18,7 @@ export type Me = { name: string; first: string; email: string; perms: string[] }
 const s = (v: unknown) => (v == null ? "" : String(v)).trim();
 const err = (error: string) => ({ ok: false, error });
 
-export const SOC_ALL = false; // true once Mark has seen it: opens it to everyone given a level in Staff access (keep in step with SOC_ALL in site/index.html)
+export const SOC_ALL = true; // 23 Dec 2026: Mark OK'd it (via Tate). Open to everyone given a level in Staff access (keep in step with SOC_ALL in site/index.html)
 const PREVIEW = ["mark", "tate"], APPROVERS = ["laurie", "mark"];
 export const socLevel = (me: { first: string; perms: string[] }) => !(SOC_ALL || PREVIEW.includes(me.first)) ? "" : can(me, "soc.pub") ? "pub" : can(me, "soc.stories") ? "stories" : "";
 const approver = (me: Me) => APPROVERS.includes(me.first);
@@ -162,7 +162,7 @@ async function view(rows: Row[], full = false) {
 export async function socialApi(me: Me, b: Row): Promise<Row> {
   const level = socLevel(me), pub = level === "pub", op = s(b.op); if (!level) return err("Social posts isn't switched on for you. Ask Mark (Staff access).");
   const mayEdit = (p: Row) => pub || mine(p, me);
-  const show = async (p: Row) => ({ ok: true, post: { ...(await view([p], true))[0], mine: mine(p, me), canEdit: mayEdit(p) && EDITABLE.includes(s(p.status)), canDecide: approver(me) && p.status === "waiting" } });
+  const show = async (p: Row) => ({ ok: true, post: { ...(await view([p], true))[0], mine: mine(p, me), canEdit: mayEdit(p) && EDITABLE.includes(s(p.status)), canHide: mayEdit(p) && !p.hidden_at && ["done", "problem"].includes(s(p.status)), canDecide: approver(me) && p.status === "waiting" } });
 
   if (op === "boot") {
     const [live, partners, acc] = await Promise.all([canSend("social_posts"), sql`select id, name, instagram, tiktok from ama_os.social_partners where active order by lower(name)`, accounts()]);
@@ -170,7 +170,7 @@ export async function socialApi(me: Me, b: Row): Promise<Row> {
   }
   if (op === "list") {
     const day = (v: unknown, d: number) => /^\d{4}-\d{2}-\d{2}$/.test(s(v)) ? new Date(s(v) + "T00:00:00Z") : new Date(Date.now() + d * 864e5), from = new Date(day(b.from, -40).getTime() - 864e5), to = new Date(day(b.to, 60).getTime() + 2 * 864e5);
-    const rows = await sql`select * from ama_os.social_posts where status <> 'cancelled' and (status <> 'draft' or by_email = ${me.email} or ${pub}) and (status in ('draft', 'waiting', 'back', 'missed') or coalesce(publish_at, updated_at) between ${from} and ${to}) order by coalesce(publish_at, updated_at) limit 400` as Row[];
+    const rows = await sql`select * from ama_os.social_posts where status <> 'cancelled' and hidden_at is null and (status <> 'draft' or by_email = ${me.email} or ${pub}) and (status in ('draft', 'waiting', 'back', 'missed') or coalesce(publish_at, updated_at) between ${from} and ${to}) order by coalesce(publish_at, updated_at) limit 400` as Row[];
     return { ok: true, posts: (await view(rows)).map((p, i) => ({ ...p, mine: mine(rows[i], me), thumb: undefined, per: undefined })) };
   }
   if (op === "get") { const p = await load(b.id); return p && (p.status !== "draft" || mayEdit(p)) ? await show(p) : err("That post isn't there any more."); }
@@ -213,6 +213,11 @@ export async function socialApi(me: Me, b: Row): Promise<Row> {
     await tell([s(r.by_first)].filter((f) => f !== me.first), yes ? "Story approved" : "Story sent back", yes ? by + " approved it. It goes out " + (now ? "now." : syd(r.publish_at as string) + ".") : by + ": " + note, r.id);
     await tell(alertTo().filter((f) => f !== me.first && f !== s(r.by_first)), "Story: done", by + (yes ? " approved " : " sent back ") + s(r.by_name).split(" ")[0] + "'s story. Nothing for you to do.", r.id);
     await log(me, yes ? "approve" : "send back", { id: Number(r.id), note }); return await show(r);
+  }
+  if (op === "hide") { // archived: off the calendar, kept in the table; the post on the channel is not touched
+    const p = await load(b.id); if (!p || !mayEdit(p)) return err("Only the person who made it or a Publisher can remove this.");
+    const r = await sql`update ama_os.social_posts set hidden_at = now(), hidden_by = ${me.name} where id = ${Number(p.id)} and hidden_at is null and status in ('done', 'problem') returning id`;
+    if (!r.length) return err("Only a post that has finished can be removed."); await log(me, "hide", { id: p.id }); return { ok: true };
   }
   if (op === "cancel") {
     const p = await load(b.id); if (!p || !mayEdit(p)) return err("Only the person who made it or a Publisher can cancel it.");
