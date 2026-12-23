@@ -2,8 +2,8 @@
 // With "Trials can check in" on (Check-in tablets > Tablet rules), every trial booked at a school today can find their name on that
 // school's tablet and check in to their booked class. That marks the after-trial check Attended by itself.
 // A trial still not checked in once sign-in for their class closes (Check-in closes, 15 minutes after the start) is a no-show:
-//   1. Call now: an AMA OS alert to whoever can call. At Marrickville: the staff on at Marrickville. At a school with a phone: the staff
-//      on at that school. At a school without a phone (or nobody on there): the Admin desk at Marrickville.
+//   1. Call now: an AMA OS alert to the staff on at Marrickville (23 Dec 2026, Tate: "we make calls from Marrickville for all locations"),
+//      whichever school the trial was at; else whoever is on the Admin desk.
 //   2. Nobody to call, nobody with alerts on, or no call and no after-trial check within the call time (15 minutes): the family gets
 //      the hub's same "sorry we missed" text (automation trial_noshow_text; until it is switched on, AMA OS only records what it would
 //      send), and the family goes to the top of Mady's and Bianca's My Day, with an alert to them.
@@ -33,8 +33,7 @@ export function missedText(parent: string, kids: string[], cls: string, school: 
 async function rules() {
   const r = await sql`select rules from ama_os.checkin_settings where school = '*'`.catch(() => [] as Row[]);
   const x = (r[0]?.rules ?? {}) as Row, n = (v: unknown, d: number, lo: number, hi: number) => { const k = Math.round(Number(v)); return Number.isFinite(k) && v !== "" && v != null ? Math.max(lo, Math.min(hi, k)) : d; };
-  return { on: !!x.trialIn, closeAfter: n(x.closeAfter, 15, 0, 120), callMins: n(x.trialCallMins, 15, 5, 60),
-    phones: Array.isArray(x.trialPhones) ? (x.trialPhones as unknown[]).map(String) : ["Marrickville"] };
+  return { on: !!x.trialIn, closeAfter: n(x.closeAfter, 15, 0, 120), callMins: n(x.trialCallMins, 15, 5, 60) };
 }
 
 /** Write the after-trial check (Hub "Trial follow-up" tab, through the outbox), as the After-trial check screen does. */
@@ -91,8 +90,8 @@ export async function trialNsTick(now = Date.now()) {
       if (done) { if (row) await sql`update ama_os.trial_noshow set stage = 'sorted', how = ${done}, at = now() where ev_id = ${ev}`; continue; }
       const mobile = x.cid ? await contactPhone(x.cid).catch(() => "") : "";
       if (!row) { // 1. call now
-        let to = school === "Marrickville" || R.phones.includes(school) ? await C.staffOnNow(school).catch(() => [] as string[]) : [];
-        if (!to.length && school !== "Marrickville") to = await C.adminsOnNow().catch(() => [] as string[]);
+        let to = await C.staffOnNow("Marrickville").catch(() => [] as string[]);
+        if (!to.length) to = await C.adminsOnNow().catch(() => [] as string[]);
         const r = to.length ? await P.notify(to, { title: "Trial not here: call now", url: "/#check", tag: "trialns-" + ev,
           body: info.kids + " (" + x.cls + ", " + hm(x.t) + ") hasn't checked in at " + school + ". Call " + (x.parent || "the family") + (mobile ? " on " + mobile : "") + ", then fill in the after-trial check. Not called within " + R.callMins + " minutes: AMA OS texts them and passes it to Mady and Bianca." }).catch(() => null) : null;
         const told = r?.sent ?? [];
