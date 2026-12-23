@@ -172,6 +172,9 @@ export async function campHub(me: Me, b: Row) {
   const first = me.name.toLowerCase().split(" ")[0], noMoney = ["laurie", "phu"].includes(first);
   const [rows, staffRows, appr, log, people] = await Promise.all([tab("Camp bookings", "Booking ID"), tab("Camp staff", "Emp ID"), tab("Camp roster", "Emp ID"), tab("Camp roster log", "At"), depMeta().then((m) => m.people)]);
   for (const r of rows) if (ISO.test(s(r["Days"]))) r["Days"] = s(r["Days"]).slice(0, 10); // hub campRows_: a single day the sheet turned into a date reads back as the day
+  // 23 Dec 2026: an added day once joined a sheet date as "Fri Jan 08 2027 00:00:00 GMT+1100 (...)": read each part back as its day
+  const syd = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(d);
+  for (const r of rows) if (/GMT|[A-Z][a-z]{2} [A-Z][a-z]{2} \d/.test(s(r["Days"]))) r["Days"] = s(r["Days"]).split(/,(?![^(]*\))/).map((x) => x.trim()).filter(Boolean).map((x) => /^\d{4}-\d\d-\d\d/.test(x) ? x.slice(0, 10) : (isNaN(Date.parse(x.replace(/ \(.*\)$/, ""))) ? x : syd(new Date(Date.parse(x.replace(/ \(.*\)$/, "")))))).join(", ");
   if (!appr.length && !log.length && !b._dev) throw new Error("the Camp roster tabs haven't come from the hub yet");
   const days = campDays(), showTest = !CAMP.live || !!b.test;
   const avail: Record<string, string[]> = {}; for (const r of staffRows) (avail[day10(r["Day"])] ??= []).push(s(r["Name"]));
@@ -212,7 +215,7 @@ export async function campHub(me: Me, b: Row) {
   { // campBookingList_
     const by: Record<string, Row> = {};
     for (const r of rows) { const st = s(r["Status"]); if (/^TEST/i.test(st) && !showTest) continue; const id = s(r["Booking ID"]);
-      const o = by[id] ??= { id, parent: (s(r["Parent first"]) + " " + s(r["Parent last"])).trim(), mobile: r["Mobile"], email: r["Email"], status: st, kids: [], total: 0, owing: 0, ref: r["Payment ref"] || "", at: ISO.test(s(r["At"])) ? dMMM(r["At"]) : "" };
+      const o = by[id] ??= { id, parent: (s(r["Parent first"]) + " " + s(r["Parent last"])).trim(), mobile: /^4\d{8}$/.test(s(r["Mobile"])) ? "0" + s(r["Mobile"]) : r["Mobile"], email: r["Email"], status: st, kids: [], total: 0, owing: 0, ref: r["Payment ref"] || "", at: ISO.test(s(r["At"])) ? dMMM(r["At"]) : "" };
       (o.kids as Row[]).push({ row: r._row, child: r["Child"], days: s(r["Days"]), count: r["Day count"], ed: Object.fromEntries(["Parent first", "Parent last", "Mobile", "Email", "Child", "Age", "Member", "Medical", "Allergies", "Medication", "Pickup people", "Emergency contact", "Photo OK"].map((k) => [k, k === "Mobile" ? s(r[k]).replace(/^(?=4)/, "0") : s(r[k])])) }); o.total = Number(o.total) + (Number(r["Total"]) || 0);
       if (r["Top-up ref"] && !r["Top-up paid at"]) o.owing = Number(o.owing) + (Number(r["Top-up owing"]) || 0); }
     res.bookings = Object.values(by).map((o) => { if (noMoney) { delete o.total; delete o.owing; } return o; }).reverse();

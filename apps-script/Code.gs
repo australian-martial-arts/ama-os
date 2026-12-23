@@ -25941,7 +25941,7 @@ function campAddDay_(who, b) {
     }
     if (ix < 0) return { ok: false, error: 'Booking not found.' };
     const r = v[ix];
-    const days = String(r[cDays] || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean);
+    const days = (r[cDays] instanceof Date ? campYmd_(r[cDays]) : String(r[cDays] || '')).split(',').map(function (x) { return x.trim(); }).filter(Boolean); // 23 Dec 2026: a single day the sheet made a date
     const paidNow = /^paid/i.test(String(r[cStatus] || ''));
 
     // read any outstanding top-up on this row (columns self-provision)
