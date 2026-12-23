@@ -10,6 +10,8 @@ const NAMES: Record<string, string> = {
   GHL_TOKEN: "GHL (GoHighLevel) private integration token",
   GMAIL_CLIENT_ID: "Email (info@): Google app Client ID",
   GMAIL_CLIENT_SECRET: "Email (info@): Google app Client secret",
+  YT_CLIENT_ID: "YouTube (Social posts): Google app Client ID",
+  YT_CLIENT_SECRET: "YouTube (Social posts): Google app Client secret",
   SPOTIFY_CLIENT_ID: "Spotify (Double class music): app Client ID",
   SPOTIFY_CLIENT_SECRET: "Spotify (Double class music): app Client secret",
   ...Object.fromEntries(SCHOOLS.map((s) => ["EFC_KEY_" + s.toUpperCase(), "EFC read key: " + s])),
@@ -21,13 +23,14 @@ async function get(name: string) { const r = await sql`select value from ama_os.
 async function test(name: string) {
   const v = await get(name); if (!v) return { ok: false, result: "Not set yet" };
   try {
-    if (name === "GMAIL_CLIENT_ID") return /\.apps\.googleusercontent\.com$/.test(v) ? { ok: true, result: "Saved. Looks like a Google Client ID." } : { ok: false, result: "Saved, but a Client ID normally ends in .apps.googleusercontent.com" };
+    if (name === "GMAIL_CLIENT_ID" || name === "YT_CLIENT_ID") return /\.apps\.googleusercontent\.com$/.test(v) ? { ok: true, result: "Saved. Looks like a Google Client ID." } : { ok: false, result: "Saved, but a Client ID normally ends in .apps.googleusercontent.com" };
     if (name === "SPOTIFY_CLIENT_ID") return /^[0-9a-f]{32}$/i.test(v) ? { ok: true, result: "Saved. Looks like a Spotify Client ID." } : { ok: false, result: "Saved, but a Spotify Client ID is normally 32 letters and numbers" };
     if (name === "SPOTIFY_CLIENT_SECRET") { // 18 Dec 2026: check the pair with Spotify (an app-only token, no account access)
       const id = await get("SPOTIFY_CLIENT_ID"); if (!id) return { ok: true, result: "Saved. Add the Client ID too, then test." };
       const r = await fetch("https://accounts.spotify.com/api/token", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded", Authorization: "Basic " + btoa(id + ":" + v) }, body: "grant_type=client_credentials" });
       return { ok: r.ok, result: r.ok ? "Spotify accepted the app. Now press Connect Spotify (Classes > Check-in tablets)." : "Spotify didn't accept the Client ID and secret (" + r.status + ")" }; }
     if (name === "GMAIL_CLIENT_SECRET") return { ok: true, result: "Saved. It is checked when you press Connect Gmail on My work > Email." };
+    if (name === "YT_CLIENT_SECRET") return { ok: true, result: "Saved. It is checked when you press Connect YouTube on Social posts > Settings." };
     if (name === "GHL_TOKEN") {
       // Same call the hub makes (calendar groups), so it only needs the access the hub's key already has.
       const r = await fetch(`${GHL.base}/calendars/groups?locationId=${GHL.location}`, { headers: { Authorization: "Bearer " + v, Version: GHL.version, Accept: "application/json" } });

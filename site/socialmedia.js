@@ -96,7 +96,7 @@
   var mbP = null;
   function mb() { return mbP || (mbP = import('/vendor/mediabunny-1.66.8.min.mjs').catch(function () { mbP = null; throw new Error('The video tools didn\u2019t load. Check your connection and try again.'); })); }
   var SILENT = { 1: [0x00, 0xc8, 0x00, 0x80, 0x23, 0x80], 2: [0x21, 0x00, 0x49, 0x90, 0x02, 0x19, 0x00, 0x23, 0x80] }; // one empty AAC-LC frame
-  /** opt: {thumb: canvas or null, hold: seconds, maxBytes, onProgress(0..1), stop: () => bool}. Resolves {blob, w, h, dur, hold}. */
+  /** opt: {thumb: canvas or null, hold: seconds, size: [w, h] or null, paint(ctx, frame, w, h) to draw each frame ourselves (socialedit.js), maxBytes, onProgress(0..1), stop: () => bool}. Resolves {blob, w, h, dur, hold}. */
   async function video(file, opt) {
     var M = await mb(); if (typeof VideoEncoder === 'undefined') throw new Error('This browser can\u2019t prepare videos. Use an up-to-date Chrome, Edge or Safari.');
     var input = new M.Input({ source: new M.BlobSource(file), formats: M.ALL_FORMATS }), out = null;
@@ -104,6 +104,7 @@
       var vt = await input.getPrimaryVideoTrack(), at = await input.getPrimaryAudioTrack(); if (!vt) throw new Error('There\u2019s no video in that file.');
       if (!(await vt.canDecode())) throw new Error('This browser can\u2019t read this video. Open AMA OS in Safari on the iPhone or Mac it came from, or save the video as an MP4 (H.264) first.');
       var dw = await vt.getDisplayWidth(), dh = await vt.getDisplayHeight(), k = Math.min(1, 1080 / Math.min(dw, dh), 1920 / Math.max(dw, dh)), w = Math.round(dw * k / 2) * 2, h = Math.round(dh * k / 2) * 2;
+      var fw = w, fh = h; if (opt.size) { w = opt.size[0]; h = opt.size[1]; }
       var dur = await vt.computeDuration(), v0 = await vt.getFirstTimestamp(), hold = opt.thumb ? opt.hold : 0;
       var copy = null, silent = null, aSink = null, a0 = 0, aDur = 0, aCfg = null;
       if (at) { var codec = await at.getCodec(); aSink = codec ? new M.EncodedPacketSink(at) : null;
@@ -124,8 +125,8 @@
       var stopped = function () { if (opt.stop && opt.stop()) { var e = new Error('Stopped.'); e.stopped = true; throw e; } };
       var doVideo = async function () {
         if (hold) { fitTo(cv, opt.thumb, w, h); var n = Math.max(1, Math.round(hold * 30)); for (var i = 0; i < n; i++) await vs.add(i * hold / n, hold / n); }
-        var sink = new M.CanvasSink(vt, { width: w, height: h, fit: 'fill', poolSize: 2 });
-        for await (var f of sink.canvases()) { stopped(); var t = f.timestamp; if (t < 0) continue; cx.drawImage(f.canvas, 0, 0, w, h); await vs.add(t + hold, f.duration); if (opt.onProgress) opt.onProgress(Math.min(0.99, (t - v0) / Math.max(0.1, dur - v0))); }
+        var sink = new M.CanvasSink(vt, { width: fw, height: fh, fit: 'fill', poolSize: 2 });
+        for await (var f of sink.canvases()) { stopped(); var t = f.timestamp; if (t < 0) continue; if (opt.paint) opt.paint(cx, f.canvas, w, h); else cx.drawImage(f.canvas, 0, 0, w, h); await vs.add(t + hold, f.duration); if (opt.onProgress) opt.onProgress(Math.min(0.99, (t - v0) / Math.max(0.1, dur - v0))); }
         vs.close(); };
       var doAudio = async function () { if (!as) return; var meta = copy ? { decoderConfig: aCfg } : null;
         if (copy) { if (hold && silent) for (var q = 0, m = Math.round((hold + a0) / aDur); q < m; q++) { await as.add(new M.EncodedPacket(silent, 'key', q * aDur, aDur), meta); }

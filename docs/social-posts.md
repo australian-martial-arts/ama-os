@@ -1,7 +1,7 @@
 # Social posts (Laurie's brief, 22 Dec 2026)
 
 One post and one thumbnail in AMA OS, sent to each of AMA's channels: YouTube directly, the rest through GHL. Screen: `site/social.js` (thumbnail templates and video
-work: `site/socialmedia.js`). Rules and sending: `supabase/functions/_shared/social.ts`; YouTube: `_shared/youtube.ts`. Tables:
+work: `site/socialmedia.js`; story and photo editor: `site/socialedit.js`). Rules and sending: `supabase/functions/_shared/social.ts`; YouTube: `_shared/youtube.ts`. Tables:
 migrations `0179_social.sql` and `0180_social_youtube.sql`.
 
 ## How it works
@@ -15,6 +15,9 @@ migrations `0179_social.sql` and `0180_social_youtube.sql`.
 - **Videos are prepared on the staff member's device** (Mediabunny, `site/vendor/`): the Facebook and TikTok version has the thumbnail at
   the start and the sound moved by the same amount. Instagram and LinkedIn get the original plus the 9:16 cover. Files that aren't MP4, or are
   over 95 MB, are made into a smaller MP4. Files go to the private bucket `amaos-social`; GHL gets links that end after 7 days.
+- **The editor** (`socialedit.js`, 23 Dec 2026) puts words, emojis, the AMA logo and drawing on a story, photo or video by hand. They are baked into the file on the
+  person's device: GHL can't add anything itself. What was added is kept in `thumb.edit` and the untouched file in `media.orig`, so a post can be opened and changed again.
+  A video draft keeps the plain video (`path` = `orig`, which the server won't send) and is only made when it's really submitted.
 - Caption suggestions use the existing Claude key and its limits (`costguard.ts`). Only typed words are sent, never the picture or video.
 
 ## Turning it on
@@ -27,12 +30,14 @@ migrations `0179_social.sql` and `0180_social_youtube.sql`.
    Laurie needs Publisher to approve stories, and alerts turned on on her phone.
 
 ## YouTube
-Uses the same Google app as the info@ inbox (`GMAIL_CLIENT_ID` / `GMAIL_CLIENT_SECRET`), with its own sign-in (`YT_REFRESH`).
+Uses its own Google app (`YT_CLIENT_ID` / `YT_CLIENT_SECRET`, saved in Settings > Connections) and sign-in (`YT_REFRESH`). The info@ inbox's app is staff-only (Internal), and Google
+refuses AMA's channel there with `org_internal` (23 Dec 2026), as it's a brand account. **Don't switch the inbox's app to External**: make a separate Google Cloud project with
+an External app, published (In production, not Testing: Testing sign-ins end after 7 days).
 1. Phone verify AMA's channel at youtube.com/verify. Without it YouTube refuses thumbnails.
-2. In that Google Cloud project: turn on **YouTube Data API v3**, and on the OAuth client add this authorised redirect URI:
+2. In that separate Google Cloud project: turn on **YouTube Data API v3**, and on the OAuth client add this authorised redirect URI:
    `https://ptdrcxngaptcgswfbjhg.supabase.co/functions/v1/amaos-sync?youtube=cb`
-3. On Social posts an admin presses **Connect YouTube** and picks AMA's channel. The app is internal, so the login must be an AMA Google
-   Workspace one that manages the channel.
+3. On Social posts an admin presses **Connect YouTube** and picks AMA's channel. Google warns that it hasn't checked the app: Advanced,
+   then continue.
 
 - When a Short is due it goes up **private**, waits for YouTube to process it, gets its thumbnail, then goes public. So it's public a few
   minutes after the set time (a post can still be changed or cancelled right up to that time). If the thumbnail is refused it stays private
@@ -46,6 +51,7 @@ Uses the same Google app as the info@ inbox (`GMAIL_CLIENT_ID` / `GMAIL_CLIENT_S
 Built (photos only, through GHL), but no Google Business profile is connected in GHL yet. Connect it there and it appears in the channel list.
 
 ## Not built
+- Links, music, polls and tappable tags on stories: those still have to be added in the Instagram app.
 - Tagging pages on Facebook and LinkedIn. GHL's API docs mention a `mentions` field, but not its format or a page search that we could read.
 - Connecting or removing the other channels stays in GHL.
 
