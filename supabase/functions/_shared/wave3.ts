@@ -181,6 +181,42 @@ export async function campTopup(me: Me, b: Row): Promise<Row> {
     await rowSet(r._row, { "Top-up paid at": { $date: new Date().toISOString() }, "Notes": (s(r["Notes"]) + " [Top-up $" + owe + " paid (" + how + "), marked by " + me.name + " " + stamp() + "]").trim() }, me.name); }
   return { ok: true, paid: total };
 }
+/* 23 Dec 2026 (Tate): an unpaid camp checkout (no place held) booked as paid in cash, or comped (a free place), from AMA OS. Since 17 Dec
+   nothing becomes a booking until Square shows it paid, so a cash or free family had no way in. This adds the checkout's children to the
+   hub's Camp bookings tab (as the hub's campCoTick_ does after a Square payment) and marks the checkout booked, so no reminder text goes
+   and it doesn't close after 7 days. Cash: everyone who sees the camp page; comp: Mark, Hakan and Tate. Sends nothing. */
+const CAMP_H = ["Booking ID", "At", "Status", "Parent first", "Parent last", "Mobile", "Email", "Child", "Age", "Member", "Days", "Day count", "Price per day", "Total",
+  "Paid at", "Payment ref", "Medical", "Allergies", "Medication", "Pickup people", "Emergency contact", "Photo OK", "Heard about", "Notes",
+  "Trial offered", "Trial booked", "Instructor notes", "Follow-up stage", "Texts", "Source"];
+export async function campCoSettle(me: Me, b: Row): Promise<Row> {
+  const how = s(b.how), first = me.first.toLowerCase(), id = s(b.id), why = s(b.reason).trim().slice(0, 200);
+  if (how !== "cash" && how !== "comp") return { ok: false, error: "Cash or comp?" };
+  if (how === "cash" && !CAMP_VIEW.includes(first)) return { ok: false, error: "Management only." };
+  if (how === "comp" && !["mark", "hakan", "tate"].includes(first)) return { ok: false, error: "Only Mark, Hakan and Tate can comp a camp booking." };
+  if (how === "comp" && why.length < 3) return { ok: false, error: "Say why it's comped (for example: staff child, prize, making up for a problem)." };
+  const co = (await tab("Camp checkouts", "Booking ID")).find((c) => s(c["Booking ID"]) === id && c._row > 1 && c._row < 1e9);
+  if (!co) return { ok: false, error: "Not found: refresh and try again." };
+  if (!/^checkout/i.test(s(co["Status"]))) return { ok: false, error: "That one is already " + (s(co["Status"]) || "done") + "." };
+  const rows = await tab("Camp bookings", "Booking ID", true);
+  if (rows.some((r) => s(r["Booking ID"]) === id)) return { ok: false, error: "That booking is already in the bookings list." };
+  let R: unknown[][] = []; try { R = JSON.parse(s(co["Rows"]) || "[]"); } catch { /* bad row */ }
+  if (!R.length) return { ok: false, error: "That checkout has no children on it." };
+  const taken: Record<string, number> = {}; rows.filter((x) => /^paid/i.test(s(x["Status"]))).forEach((x) => s(x["Days"]).split(",").map((y) => day10(y.trim())).filter(Boolean).forEach((d) => { taken[d] = (taken[d] || 0) + 1; }));
+  const want: Record<string, number> = {}; for (const a of R) for (const d of s(a[10]).split(",").map((y) => day10(y.trim())).filter(Boolean)) want[d] = (want[d] || 0) + 1;
+  const full = Object.keys(want).filter((d) => (taken[d] || 0) + want[d] > CAMP.cap); if (full.length && CAMP.live) return { ok: false, error: "Full: " + full.join(", ") + ". Change their days first." };
+  const now = { $date: new Date().toISOString() }; let total = 0;
+  for (const a of R) {
+    const o: Row = {}; CAMP_H.forEach((h, j) => { o[h] = a[j] ?? ""; });
+    total += Number(o["Total"]) || 0;
+    o["Status"] = how === "comp" ? "paid (comp)" : "paid"; o["Paid at"] = now; o["Payment ref"] = how === "comp" ? "Comp by " + me.name : "Cash, taken by " + me.name;
+    o["At"] = s(o["At"]) ? { $date: s(o["At"]) } : now;
+    if (how === "comp") { o["Notes"] = (s(o["Notes"]) ? s(o["Notes"]) + " | " : "") + "Comped by " + me.name + " " + stamp() + " (was $" + (Number(o["Total"]) || 0) + "): " + why; o["Price per day"] = 0; o["Total"] = 0; }
+    if (s(o["Mobile"])) o["Mobile"] = "'" + s(o["Mobile"]); if (s(o["Days"])) o["Days"] = "'" + s(o["Days"]); // kept as text in the sheet (a lone day became a date, a mobile lost its 0)
+    await sql`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values ('Camp bookings', ${id}, 'Booking ID', 'add', ${sql.json(o as never)}, ${me.name})`;
+  }
+  await sql`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values ('Camp checkouts', ${String(co._row)}, '_row', 'set', ${sql.json({ Status: "booked", "Done at": now } as never)}, ${me.name})`;
+  return { ok: true, children: R.length, total: how === "comp" ? 0 : total };
+}
 export async function campHub(me: Me, b: Row) {
   const first = me.name.toLowerCase().split(" ")[0], noMoney = ["laurie", "phu"].includes(first);
   const [rows, staffRows, appr, log, people] = await Promise.all([tab("Camp bookings", "Booking ID"), tab("Camp staff", "Emp ID"), tab("Camp roster", "Emp ID"), tab("Camp roster log", "At"), depMeta().then((m) => m.people)]);
