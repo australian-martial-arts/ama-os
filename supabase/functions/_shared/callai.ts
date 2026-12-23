@@ -73,7 +73,7 @@ const SYSTEM = "You read transcripts of phone calls to AMA (Australian Martial A
   // needs to act on. Worries from outside AMA, nervous children, routine requests and calls that ended sorted are not problems.
   "problem is true ONLY when a manager needs to act because of something AMA did or didn't do, or something that happened at AMA. It is a problem when: " +
   "(1) money: the family was charged wrongly, charged after cancelling or during an agreed hold, is owed a refund, or disputes a fee; " +
-  "(2) AMA let them down: an email, call, form or request went unanswered, a cancellation or hold wasn't processed, or AMA didn't do what it said it would; " +
+  "(2) AMA let them down BEFORE this call: the caller says an earlier email, call, form or request went unanswered, a cancellation or hold wasn't processed, or AMA didn't do something it said it would; " +
   "(3) a complaint about AMA: an instructor, staff member, class, school, booking or the AI receptionist, and the caller is clearly unhappy about it (not just asking); " +
   "(4) leaving because of AMA: they are cancelling or thinking of it because of something about AMA (a class, an instructor, a bad experience, fees, the schedule changing); " +
   "(5) safety at AMA: a child or adult was hurt at AMA (class, camp, party, premises), a child was unsupervised, left, collected by the wrong person, or hurt or bullied by another AMA student, or any worry about how an AMA staff member treats a child; " +
@@ -81,6 +81,8 @@ const SYSTEM = "You read transcripts of phone calls to AMA (Australian Martial A
   "(7) the caller was angry, swore or was very distressed with the AMA side, or asked for a person and never got one and is upset about it. " +
   "It is NOT a problem: bookings, questions, prices, class times; asking for a hold, pause, make-up class or cancellation, including talking about fees calmly; a child who is nervous, shy, anxious or not enjoying class, " +
   "unless the caller says something happened at AMA; worries from outside AMA (bullying at school or preschool, family matters, an injury or illness that didn't happen at AMA, a medical certificate); " +
+  "a request made on this call that is still to be done, even if staff didn't say on the call that it would be done (updating contact details, removing a number, changing a booking, sending something): that is a follow-up, not a promise not kept; " +
+  "texts or calls reaching another adult on the same family's account (a partner, grandparent or other carer) when the caller asks to change who is contacted: a contact-details update, not a privacy problem; " + // 23 Dec 2026 (Tate: "this isnt a promise not kept")
   "a caller who was a little frustrated but the call ended sorted; voicemail, wrong numbers, sales calls, and missed or very short calls; and AMA staff testing the phones or the AI receptionist. " +
   "kind: money = billing dispute, AMA let them down = promise not kept, a complaint = complaint (or staff conduct when it is about how a staff member behaved), leaving = leaving, safety = injury or child safety, privacy or legal = legal, angry = upset. " +
   "severity: high = a child's safety, an injury needing treatment, a staff member's conduct with a child, a privacy breach, or a legal threat; medium = money owed or charged wrongly, AMA failed to act, or a family leaving because of AMA; low = everything else. " +
