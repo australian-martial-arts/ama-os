@@ -1019,10 +1019,11 @@
       ['Events', ['evck', 'parties', 'camp', 'evcal', 'evsite', 'pno', 'cgd']],
       ['Team', ['ihub', 'incidents', 'improve', 'curr', 'revcal', 'playbook', 'shifts', 'updates', 'hubreq', 'printreq']],
       ['Staff and pay', ['matside', 'pay', 'replace', 'failpay', 'epb', 'staffm', 'skillq', 'staffcfg']], // 10 Dec 2026 (Tate): Replacements is live
-      ['Business', ['mgmtd', 'exec', 'kpi', 'voice', 'fammail', 'ytd', 'efcchk', 'students', 'sales', 'marketing', 'social', 'mediaopt', 'retention', 'mhub', 'partners', 'moves', 'gnums']],
+      ['Marketing', ['marketing', 'social']], // 23 Dec 2026 (Tate): its own section
+      ['Business', ['mgmtd', 'exec', 'kpi', 'voice', 'fammail', 'ytd', 'efcchk', 'students', 'sales', 'mediaopt', 'retention', 'mhub', 'partners', 'moves', 'gnums']],
       ['Settings', ['access', 'terms', 'conns', 'msgs', 'flows', 'autos', 'smsf', 'emtpl', 'speed']],
       ['Testing', ['review', 'onb', 'control', 'mhadmin', 'stars']]]; // 8 Dec 2026 (Tate): mock-ups being tried out
-    var NAV_LINKS = ['clock', 'efc', 'ghl', 'toolkit'], NAV_HUE = { 'My work': 150, 'Families': 205, 'Classes': 28, 'Events': 310, 'Team': 270, 'Staff and pay': 340, 'Business': 45, 'Settings': 220, 'Testing': 95 };
+    var NAV_LINKS = ['clock', 'efc', 'ghl', 'toolkit'], NAV_HUE = { 'My work': 150, 'Families': 205, 'Classes': 28, 'Events': 310, 'Team': 270, 'Staff and pay': 340, 'Marketing': 180, 'Business': 45, 'Settings': 220, 'Testing': 95 };
     var NAV = { q: '', shut: (function () { try { return JSON.parse(localStorage.getItem('amaosNavShut') || 'null'); } catch (e) { return null; } })() || { 'Business': 1, 'Staff and pay': 1, 'Settings': 1 } };
     /* 7 Dec 2026 (Mark): the same menus as the hub for each role. Instructors get the hub's instructor view; junior admins the junior admin view.
        The hub still checks every action, so this only keeps screens out of the way. */
@@ -1226,7 +1227,7 @@
       else if (view === 'social') { var soe = $('tabSoc'); soe.hidden = false; window.scrollTo(0, 0); // 23 Dec 2026 (Laurie, via Tate): Social posts
         if (!I.social.can()) soe.innerHTML = '<p class="msg err">This screen isn\u2019t switched on for you. Ask Mark (Staff access).</p>';
         else if (window.AMA_SOCIAL) window.AMA_SOCIAL.open(soe, +SOC_FOCUS || 0); else { soe.innerHTML = '<h2 class="sec">Social posts</h2><p class="note">Loading\u2026</p>'; if (!go._soc) { go._soc = 1; var sob = function () { go._soc = 0; soe.innerHTML = '<p class="msg err">Could not load Social posts. Please reload.</p>'; }, sol = function (src, next) { var x = document.createElement('script'); x.src = src; x.onload = next; x.onerror = sob; document.head.appendChild(x); };
-          sol('/socialmedia.js?v=20261223a', function () { sol('/social.js?v=20261223a', function () { if (CUR === 'social') window.AMA_SOCIAL.open($('tabSoc'), +SOC_FOCUS || 0); }); }); } } }
+          sol('/socialmedia.js?v=20261223a', function () { sol('/social.js?v=20261223b', function () { if (CUR === 'social') window.AMA_SOCIAL.open($('tabSoc'), +SOC_FOCUS || 0); }); }); } } }
       else if (view === 'efcmail') { var fe = $('tabEfcm'); fe.hidden = false; window.scrollTo(0, 0); // 19 Dec 2026 (Tate): EFC inbox
         if (!I.efcmail.can()) fe.innerHTML = '<p class="msg err">The EFC inbox is only on Mark\u2019s and Tate\u2019s logins for now.</p>';
         else if (window.AMA_EFCM) window.AMA_EFCM.open(fe); else { fe.innerHTML = '<h2 class="sec">EFC inbox</h2><p class="note">Loading\u2026</p>'; if (!go._efm) { go._efm = 1; var fs = document.createElement('script'); fs.src = 'efcmail.js?v=20261219a'; fs.onload = function () { if (CUR === 'efcmail' && window.AMA_EFCM) window.AMA_EFCM.open(fe); }; document.head.appendChild(fs); } } }

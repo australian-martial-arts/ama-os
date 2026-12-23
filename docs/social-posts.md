@@ -1,7 +1,8 @@
 # Social posts (Laurie's brief, 22 Dec 2026)
 
-One post and one thumbnail in AMA OS, sent to each of AMA's channels through GHL. Screen: `site/social.js` (thumbnail templates and video
-work: `site/socialmedia.js`). Rules and sending: `supabase/functions/_shared/social.ts`. Tables: migration `0179_social.sql`.
+One post and one thumbnail in AMA OS, sent to each of AMA's channels: YouTube directly, the rest through GHL. Screen: `site/social.js` (thumbnail templates and video
+work: `site/socialmedia.js`). Rules and sending: `supabase/functions/_shared/social.ts`; YouTube: `_shared/youtube.ts`. Tables:
+migrations `0179_social.sql` and `0180_social_youtube.sql`.
 
 ## How it works
 - **AMA OS holds the schedule** and gives GHL a post only when it is due (timer `social`, every minute), one GHL post per channel. So a
@@ -18,14 +19,32 @@ work: `site/socialmedia.js`). Rules and sending: `supabase/functions/_shared/soc
    Or put a GHL user id in `ama_os.settings` as `social_ghl_user`.
 2. Check Supabase Storage's project-wide upload limit is at least 100 MB (the default can be 50 MB).
 3. It starts **switched off** (automation `social_posts`, owner `hub`): due posts are marked "Test only". Mark or Tate switches it on in the screen.
-4. Post one real test to each channel and check the thumbnail, the sound, and what GHL sends back (`social_targets.detail`), including the live link.
+4. Post one real test to each channel (with an Instagram collaborator on one) and check the thumbnail, the sound, and what GHL sends back (`social_targets.detail`), including the live link.
 5. After Mark's OK: `SOC_ALL = true` in **both** `_shared/social.ts` and `site/index.html`, then give people a level in Staff access.
    Laurie needs Publisher to approve stories, and alerts turned on on her phone.
 
+## YouTube
+Uses the same Google app as the info@ inbox (`GMAIL_CLIENT_ID` / `GMAIL_CLIENT_SECRET`), with its own sign-in (`YT_REFRESH`).
+1. Phone verify AMA's channel at youtube.com/verify. Without it YouTube refuses thumbnails.
+2. In that Google Cloud project: turn on **YouTube Data API v3**, and on the OAuth client add this authorised redirect URI:
+   `https://ptdrcxngaptcgswfbjhg.supabase.co/functions/v1/amaos-sync?youtube=cb`
+3. On Social posts an admin presses **Connect YouTube** and picks AMA's channel. The app is internal, so the login must be an AMA Google
+   Workspace one that manages the channel.
+
+- When a Short is due it goes up **private**, waits for YouTube to process it, gets its thumbnail, then goes public. So it's public a few
+  minutes after the set time (a post can still be changed or cancelled right up to that time). If the thumbnail is refused it stays private
+  and "Try again" carries on from there.
+- It goes up in pieces that can be picked up again, so a dropped connection never makes a second Short.
+- Every Short is marked "not made for kids" (the posts are for parents). Change `selfDeclaredMadeForKids` in `youtube.ts` if AMA decides otherwise.
+- Google stopped locking uploads from unaudited apps to private on 2 Nov 2026 (YouTube Data API revision history), so no audit is needed.
+- **Never revoke the token at Google to disconnect:** if it's the info@ login, that signs out the email inbox too. Use Disconnect on the screen.
+
+## Google Business
+Built (photos only, through GHL), but no Google Business profile is connected in GHL yet. Connect it there and it appears in the channel list.
+
 ## Not built
-- YouTube (stage 3, connects directly). YouTube is greyed out until then.
-- Instagram collaborators, and tagging pages on Facebook and LinkedIn: GHL's public API has no fields for them (checked 23 Dec 2026).
-- Connecting or removing channels stays in GHL.
+- Tagging pages on Facebook and LinkedIn. GHL's API docs mention a `mentions` field, but not its format or a page search that we could read.
+- Connecting or removing the other channels stays in GHL.
 
 ## Tests
 `tests/social/run.sh` (rules, throwaway Postgres) and `node tests/social/screen.test.mjs` (the screen, real browser and video).

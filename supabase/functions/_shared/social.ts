@@ -4,11 +4,13 @@
 // - AMA OS holds the schedule. GHL is only given a post when it is due, one GHL post per channel, so one channel failing never stops the rest.
 // - A post is handed to GHL once. If GHL gives no clear answer it is marked "check" and never sent again by itself, so nothing doubles up.
 // - Nothing goes out unless the 'social_posts' automation is owned by AMA OS (canSend). Off: due posts are marked "test".
-// Not possible through GHL's API (Dec 2026): Instagram collaborators, and tagging business pages on Facebook and LinkedIn.
+// - YouTube doesn't go through GHL: straight to AMA's channel, so the thumbnail can be set (youtube.ts).
+// Not built: tagging business pages on Facebook and LinkedIn (GHL has a mentions field, but its format and page search aren't documented where we could read them).
 import { can, canSend, sql } from "./amaos.ts";
 import { key } from "./keys.ts";
 import { cached, GHL_LOCATION } from "./ghl.ts";
 import { notify } from "./push.ts";
+import { YT_ID, ytChannel, ytConnectUrl, ytDisconnect, ytTick, ytTitle } from "./youtube.ts";
 
 type Row = Record<string, unknown>;
 type Acc = { id: string; platform: string; name: string };
@@ -61,12 +63,16 @@ async function ghl(method: string, path: string, body?: unknown): Promise<{ stat
 }
 const plat = (p: unknown) => { const x = s(p).toLowerCase(); return x.startsWith("tiktok") ? "tiktok" : x === "gmb" ? "google" : x; };
 const ghlWhy = (r: { status: number; j: Row }) => r.status === 401 || r.status === 403 ? "The GHL key can't use social posting yet. Tate: add the Social Planner permissions to the private integration in GHL." : (Array.isArray(r.j.message) ? r.j.message.map(s).join(", ") : s(r.j.message || r.j.error) || "GHL answered " + r.status).slice(0, 300);
-export async function accounts(): Promise<(Acc & { expired: boolean; off: string })[]> {
-  return await cached("social_accounts", 300, async () => {
-    const r = await ghl("GET", "/social-media-posting/" + GHL_LOCATION + "/accounts"); if (r.status !== 200) throw new Error(ghlWhy(r));
-    return (((r.j.results as Row)?.accounts ?? []) as Row[]).map((a) => ({ id: s(a.id ?? a._id), platform: plat(a.platform), name: s(a.name), expired: a.isExpired === true, off: "" })).filter((a) => a.id && CHANNEL[a.platform])
-      .map((a) => ({ ...a, off: a.platform === "youtube" ? "coming later" : a.expired ? "signed out, reconnect it in GHL" : "" }));
-  });
+const ghlAccounts = () => cached("social_accounts", 300, async () => {
+  const r = await ghl("GET", "/social-media-posting/" + GHL_LOCATION + "/accounts"); if (r.status !== 200) throw new Error(ghlWhy(r));
+  return (((r.j.results as Row)?.accounts ?? []) as Row[]).map((a) => ({ id: s(a.id ?? a._id), platform: plat(a.platform), name: s(a.name), expired: a.isExpired === true })).filter((a) => a.id && CHANNEL[a.platform])
+    .map((a) => ({ ...a, off: a.expired ? "signed out, reconnect it in GHL" : "" }));
+});
+async function ytAccount() { const c = await ytChannel(), expired = c.expired === true; return { id: YT_ID, platform: "youtube", name: s(c.title), expired, off: !c.id ? "not connected yet" : expired ? "signed out, connect it again" : "" }; }
+/** AMA's channels: GHL's (never its YouTube, that goes direct) and the YouTube channel. e: why GHL's didn't load. */
+export async function accounts(): Promise<{ a: (Acc & { off: string })[]; e: string }> {
+  const [g, y] = await Promise.all([ghlAccounts().then((a) => ({ a, e: "" }), (e) => ({ a: [], e: s((e as Error).message) })), ytAccount()]);
+  return { a: [...g.a.filter((x) => x.platform !== "youtube"), y], e: g.e };
 }
 async function ghlUser(): Promise<string> { // GHL wants a user on every post: the one in settings 'social_ghl_user', else Laurie's or Mark's GHL login
   const o = await sql`select value from ama_os.settings where key = 'social_ghl_user'`; if (o.length && s(o[0].value)) return s(o[0].value);
@@ -90,8 +96,10 @@ export function ghlBody(p: Row, a: Acc, url: Record<string, string>, userId: str
   const m = p.media as Row, video = m.type === "video", story = p.kind === "story", front = !story && video && ["facebook", "tiktok"].includes(a.platform);
   const media: Row = { url: url[s(front ? m.front : m.path)], type: video ? "video/mp4" : "image/jpeg" };
   if (video && !story && !front) media.thumbnail = url[s(m.cover)]; // Instagram cover and LinkedIn thumbnail: always the 9:16 picture
+  const kind = p.kind === "reel" && ["instagram", "facebook"].includes(a.platform) ? "reel" : "post", collab = handles(s((p.mentions as Row)?.collab));
   const body: Row = { accountIds: [a.id], summary: words(p, a), media: [media], status: "published", userId, createdBy: userId,
-    type: story ? "story" : p.kind === "reel" && ["instagram", "facebook"].includes(a.platform) ? "reel" : "post" };
+    type: story ? "story" : kind };
+  if (a.platform === "instagram" && !story && collab.length) body.instagramPostDetails = { type: kind, collaborators: { [a.id]: collab } }; // GHL invites them; each one accepts in Instagram
   if (a.platform === "tiktok") body.tiktokPostDetails = { privacyLevel: "PUBLIC_TO_EVERYONE", enableComment: true, enableDuet: true, enableStitch: true, promoteOtherBrand: false, promoteYourBrand: false, videoDisclosure: false };
   if (a.platform === "google") body.gmbPostDetails = { gmbEventType: "STANDARD", actionType: "none" };
   return body;
@@ -111,11 +119,14 @@ async function problem(p: Row, level: string): Promise<string> {
   if (!A.length) return "Pick at least one channel.";
   if (!m.path) return "Add a photo or video.";
   if (!story && video !== (p.kind !== "photo")) return "The file doesn't match the kind of post.";
-  const real = await accounts();
+  const { a: real, e: down } = await accounts(); if (down && A.some((a) => a.platform !== "youtube")) return down;
   for (const a of A) { const r = real.find((x) => x.id === a.id); if (!r) return a.name + " isn't connected any more. Untick it."; if (r.off) return CHANNEL[r.platform] + " can't be used: " + r.off + ".";
     if (story && !["facebook", "instagram"].includes(r.platform)) return "Stories go to Facebook and Instagram only.";
+    if (!video && r.platform === "youtube") return "YouTube takes videos only.";
+    if (r.platform === "youtube" && !ytTitle(p)) return "Add a title for YouTube.";
     if (video && r.platform === "google") return "Google Business takes photos only."; }
   if (story && video && (Number(m.dur) < LIMIT.storyMin || Number(m.dur) > LIMIT.storyMax + 0.5)) return "A story video must be 3 to 60 seconds long.";
+  if (!story && A.some((a) => a.platform === "instagram") && handles(s((p.mentions as Row)?.collab)).length > 5) return "Instagram takes up to five collaborators.";
   if (video && !story && !m.cover) return "Add a thumbnail first. Every video needs one.";
   if (video && !story && A.some((a) => ["facebook", "tiktok"].includes(a.platform)) && !m.front) return "The Facebook and TikTok version of the video is missing. Save the thumbnail again.";
   const need = [m.path, ...(story || !video ? [] : [m.cover, ...(m.front ? [m.front] : [])])].map(s), sizes = await Promise.all(need.map(fileSize));
@@ -125,10 +136,10 @@ async function problem(p: Row, level: string): Promise<string> {
 }
 function clean(b: Row): Row {
   const m = (b.media ?? {}) as Row, th = (b.thumb ?? {}) as Row, P = (v: unknown, ext: string) => PATH.test(s(v)) && s(v).endsWith(ext) ? s(v) : "", video = m.type === "video", n = (v: unknown) => Number.isFinite(Number(v)) ? Number(v) : 0;
-  const per: Record<string, Row> = {}; for (const [k, v] of Object.entries((b.per ?? {}) as Record<string, Row>).slice(0, 30)) { const o: Row = {}; if (v?.caption != null) o.caption = s(v.caption).slice(0, 5000); if (v?.tags != null) o.tags = s(v.tags).slice(0, 1000); if (Object.keys(o).length) per[k.slice(0, 120)] = o; }
+  const per: Record<string, Row> = {}; for (const [k, v] of Object.entries((b.per ?? {}) as Record<string, Row>).slice(0, 30)) { const o: Row = {}; if (v?.caption != null) o.caption = s(v.caption).slice(0, 5000); if (v?.tags != null) o.tags = s(v.tags).slice(0, 1000); if (k === YT_ID && s(v?.title)) o.title = s(v.title).slice(0, 200); if (Object.keys(o).length) per[k.slice(0, 120)] = o; }
   return { kind: ["reel", "video", "photo", "story"].includes(s(b.kind)) ? s(b.kind) : "reel", caption: s(b.caption).slice(0, 5000), tags: s(b.tags).slice(0, 1000), per,
     accounts: ((Array.isArray(b.accounts) ? b.accounts : []) as Row[]).slice(0, 30).map((a) => ({ id: s(a.id).slice(0, 120), platform: plat(a.platform), name: s(a.name).slice(0, 120) })).filter((a) => a.id && CHANNEL[a.platform]),
-    mentions: { instagram: s((b.mentions as Row)?.instagram).slice(0, 500), tiktok: s((b.mentions as Row)?.tiktok).slice(0, 500) },
+    mentions: { instagram: s((b.mentions as Row)?.instagram).slice(0, 500), tiktok: s((b.mentions as Row)?.tiktok).slice(0, 500), collab: s((b.mentions as Row)?.collab).slice(0, 500) },
     media: m.path ? { type: video ? "video" : "photo", path: P(m.path, video ? ".mp4" : ".jpg"), cover: P(m.cover, ".jpg"), front: P(m.front, ".mp4"), hold: n(m.hold), dur: n(m.dur), w: n(m.w), h: n(m.h) } : {},
     thumb: JSON.stringify(th).length < 3000 ? th : {} };
 }
@@ -151,8 +162,8 @@ export async function socialApi(me: Me, b: Row): Promise<Row> {
   const show = async (p: Row) => ({ ok: true, post: { ...(await view([p], true))[0], mine: mine(p, me), canEdit: mayEdit(p) && EDITABLE.includes(s(p.status)), canDecide: approver(me) && p.status === "waiting" } });
 
   if (op === "boot") {
-    const [live, partners, acc] = await Promise.all([canSend("social_posts"), sql`select id, name, instagram, tiktok from ama_os.social_partners where active order by lower(name)`, accounts().then((a) => ({ a, e: "" }), (e) => ({ a: [], e: s((e as Error).message) }))]);
-    return { ok: true, level, approver: approver(me), partnerEdit: pub && (can(me, "admin") || approver(me)), canSwitch: ["mark", "tate"].includes(me.first), live, partners, accounts: acc.a, accountsError: acc.e, limit: LIMIT };
+    const [live, partners, acc] = await Promise.all([canSend("social_posts"), sql`select id, name, instagram, tiktok from ama_os.social_partners where active order by lower(name)`, accounts()]);
+    return { ok: true, level, approver: approver(me), partnerEdit: pub && (can(me, "admin") || approver(me)), canConnect: can(me, "admin"), canSwitch: ["mark", "tate"].includes(me.first), live, partners, accounts: acc.a, accountsError: acc.e, limit: LIMIT };
   }
   if (op === "list") {
     const day = (v: unknown, d: number) => /^\d{4}-\d{2}-\d{2}$/.test(s(v)) ? new Date(s(v) + "T00:00:00Z") : new Date(Date.now() + d * 864e5), from = new Date(day(b.from, -40).getTime() - 864e5), to = new Date(day(b.to, 60).getTime() + 2 * 864e5);
@@ -227,6 +238,11 @@ export async function socialApi(me: Me, b: Row): Promise<Row> {
     if (!["mark", "tate"].includes(me.first)) return err("Only Mark or Tate can switch posting on or off.");
     await sql`update ama_os.automations set owner = ${b.on === true ? "amaos" : "hub"}, moved_at = now(), moved_by = ${me.name} where key = 'social_posts'`; await log(me, "switch", { on: b.on === true }); return { ok: true, live: await canSend("social_posts") };
   }
+  if (op === "ytlink" || op === "ytoff") {
+    if (!can(me, "admin")) return err("Only admins can connect or disconnect a channel.");
+    if (op === "ytlink") return await ytConnectUrl(me.name);
+    await ytDisconnect(me.name); await log(me, "youtube disconnected", {}); return { ok: true };
+  }
   if (op === "ai") return pub ? await suggest(b) : err("Stories don't need a caption.");
   return err("Unknown request.");
 }
@@ -267,13 +283,16 @@ export async function socialTick() {
     await sql.begin(async (q) => { const due = await q`update ama_os.social_posts set status = 'sending', rev = rev + 1, updated_at = now() where status = 'scheduled' and publish_at <= now() returning id, accounts`;
       for (const p of due) for (const a of p.accounts as Acc[]) await q`insert into ama_os.social_targets (post_id, account_id, platform, name) values (${p.id}, ${a.id}, ${a.platform}, ${a.name}) on conflict (post_id, account_id) do update set status = 'queued', error = '', updated_at = now()`; });
     // 3. hand each channel's post to GHL, each claimed first so two timers can never both send it
-    const q = await sql`update ama_os.social_targets set status = 'sending', sent_at = now(), updated_at = now() where (post_id, account_id) in (select post_id, account_id from ama_os.social_targets where status = 'queued' order by post_id limit 12 for update skip locked) and status = 'queued' returning post_id, account_id, platform, name`;
+    const q = await sql`update ama_os.social_targets set status = 'sending', sent_at = now(), updated_at = now() where (post_id, account_id) in (select post_id, account_id from ama_os.social_targets where status = 'queued' and platform <> 'youtube' order by post_id limit 12 for update skip locked) and status = 'queued' returning post_id, account_id, platform, name`;
     await Promise.all(q.map(async (t) => { try { await sendOne(t as unknown as Row); } catch (e) { await mark(t as unknown as Row, "failed", s((e as Error).message)); } })); out.sent = q.length;
+    // YouTube: a few steps over a few minutes, so it's done after GHL's have gone
+    out.youtube = await ytTick(async (t) => { const p = (await load(t.post_id))!, m = p.media as Row, url = await signed([m.path, m.cover].map(s), 7200);
+      return { post: p, target: t, description: words(p, { id: s(t.account_id), platform: "youtube", name: "" }), video: url[s(m.path)] ?? "", cover: url[s(m.cover)] ?? "" }; }).catch((e) => { console.log("youtube tick " + s((e as Error).message).slice(0, 160)); return -1; });
   }
   // a send cut off half way: GHL may have it, so a person looks before anyone tries again
-  await sql`update ama_os.social_targets set status = 'check', error = 'AMA OS lost track while sending. Look at the channel before posting it again.', updated_at = now() where status = 'sending' and updated_at < now() - interval '5 minutes'`;
+  await sql`update ama_os.social_targets set status = 'check', error = 'AMA OS lost track while sending. Look at the channel before posting it again.', updated_at = now() where status = 'sending' and platform <> 'youtube' and updated_at < now() - interval '5 minutes'`;
   // 4. what happened to the ones GHL has
-  const open = await sql`select post_id, account_id, platform, name, ghl_id, sent_at from ama_os.social_targets where status = 'sent' order by updated_at limit 20`;
+  const open = await sql`select post_id, account_id, platform, name, ghl_id, sent_at from ama_os.social_targets where status = 'sent' and platform <> 'youtube' order by updated_at limit 20`;
   await Promise.all(open.map(async (t) => { try {
     const r = await ghl("GET", "/social-media-posting/" + GHL_LOCATION + "/posts/" + encodeURIComponent(s(t.ghl_id))), p = ((r.j.results as Row)?.post ?? {}) as Row, st = s(p.status);
     if (r.status === 200 && st === "published") await mark(t as unknown as Row, "live", "", { link: linkOf(p, s(t.platform)), detail: p });

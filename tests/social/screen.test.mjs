@@ -7,10 +7,10 @@ const { chromium } = createRequire(import.meta.url)('playwright'), root = new UR
 execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'testsrc2=s=1080x1350:r=30:d=4', '-f', 'lavfi', '-i', 'sine=440:d=4', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', dir + '/v.mp4']);
 execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'testsrc2=s=1600x2000:d=1', '-frames:v', '1', dir + '/p.png']);
 const css = [...(await readFile(new URL('index.html', root), 'utf8')).matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map((m) => m[1]).join('\n'), files = {}, posts = []; let live = true, level = 'pub', appr = false;
-const ACC = ['instagram', 'facebook', 'linkedin', 'tiktok', 'youtube', 'google'].map((p) => ({ id: 'a_' + p, platform: p, name: 'AMA ' + p, off: p === 'youtube' ? 'coming later' : '' }));
+const ACC = ['instagram', 'facebook', 'linkedin', 'tiktok', 'youtube', 'google'].map((p) => ({ id: p === 'youtube' ? p : 'a_' + p, platform: p, name: 'AMA ' + p, off: '' }));
 const full = (p) => ({ ...p, targets: p.targets || [], file: p.media.path ? '/f/' + p.media.path : '', pic: p.media.cover ? '/f/' + p.media.cover : p.media.type === 'photo' ? '/f/' + p.media.path : '', mine: true, canEdit: true, canDecide: appr && p.status === 'waiting' });
 const saves = [], api = (b) => {
-  if (b.op === 'boot') return { ok: true, level, approver: appr, partnerEdit: true, canSwitch: true, live, partners: [{ id: 1, name: 'Sydney Gym', instagram: 'sydgym', tiktok: 'sydgymtt' }], accounts: ACC, accountsError: '', limit: { maxMb: 95, photoMb: 3.9, storyMin: 3, storyMax: 60 } };
+  if (b.op === 'boot') return { ok: true, level, approver: appr, partnerEdit: true, canSwitch: true, canConnect: true, live, partners: [{ id: 1, name: 'Sydney Gym', instagram: 'sydgym', tiktok: 'sydgymtt' }], accounts: ACC, accountsError: '', limit: { maxMb: 95, photoMb: 3.9, storyMin: 3, storyMax: 60 } };
   if (b.op === 'list') return { ok: true, posts: posts.map(full) };
   if (b.op === 'get') return { ok: true, post: full(posts.find((p) => p.id === b.id)) };
   if (b.op === 'upload') { const f = 'm/' + (Object.keys(files).length + 1) + '.' + b.ext; files[f] = null; return { ok: true, path: f, url: '/f/' + f }; }
@@ -28,14 +28,14 @@ const page = async (w, h, o = {}) => { const p = await b.newPage({ viewport: { w
 const shot = async (p, n) => { if (shots) await p.screenshot({ path: `${shots}/${n}.png`, fullPage: true }); }, wide = (p) => p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
 try {
   const p = await page(1200, 900); await p.click('#socNew'); await p.setInputFiles('#scF', dir + '/v.mp4'); await p.waitForSelector('#scS');
-  assert.equal(await p.isDisabled('[data-ac=a_youtube]'), true, 'YouTube is off'); assert.equal(await p.isDisabled('[data-ac=a_google]'), true, 'Google Business is off for a video');
-  for (const a of ['instagram', 'facebook', 'linkedin', 'tiktok']) await p.click(`[data-ac=a_${a}]`);
+  assert.equal(await p.isDisabled('[data-ac=a_google]'), true, 'Google Business is off for a video');
+  for (const a of ['a_instagram', 'a_facebook', 'a_linkedin', 'a_tiktok', 'youtube']) await p.click(`[data-ac=${a}]`);
   await p.click('#scGo'); assert.match(await p.textContent('.soc-toast'), /words for the thumbnail/, 'no video without a thumbnail');
   await p.fill('#scW', 'Our "best team"\nyet'); await p.click('[data-hi="2"]'); await p.fill('#scA', 'team training'); await p.click('#scAi'); await p.waitForFunction(() => document.querySelector('#scC').value); await p.click('[data-pt="1"]');
-  await p.click('[data-cc=a_linkedin]'); await p.fill('#scC', 'LinkedIn only words'); await p.waitForTimeout(400);
-  const pv = await p.$$eval('#scPv article p', (x) => x.map((e) => e.textContent)); assert.equal(pv[0], 'Our team at work.\n\n@sydgym\n\n#ama #taekwondo'); assert.equal(pv[1], 'Our team at work.\n\n#ama #taekwondo'); assert.match(pv[2], /^LinkedIn only words/); assert.match(pv[3], /@sydgymtt/);
+  await p.fill('#scCo', '@coach.lee'); await p.fill('#scYt', 'Belt day'); await p.click('[data-cc=a_linkedin]'); await p.fill('#scC', 'LinkedIn only words'); await p.waitForTimeout(400);
+  const pv = await p.$$eval('#scPv article p', (x) => x.map((e) => e.textContent)); assert.equal(pv[0], 'Our team at work.\n\n@sydgym\n\n#ama #taekwondo\n\nInvited: @coach.lee'); assert.match(pv[4], /^Belt day\n\nOur team at work/); assert.equal(await p.locator('[data-cc=youtube]').textContent(), 'YouTube', 'a title alone is not its own caption'); assert.equal(pv[1], 'Our team at work.\n\n#ama #taekwondo'); assert.match(pv[2], /^LinkedIn only words/); assert.match(pv[3], /@sydgymtt/);
   await shot(p, 'composer-desktop'); await p.click('#scGo'); assert.match(await p.textContent('#scEnd'), /Instagram and TikTok posts can’t be deleted/); await p.click('#scYes'); await p.waitForSelector('#sdBack', { timeout: 40000 });
-  const s = saves.at(-1), m = s.post.media; assert.equal(s.go, 'submit'); assert.ok(files[m.path].length && files[m.cover].length && files[m.front].length); assert.equal(Buffer.compare(files[m.path], await readFile(dir + '/v.mp4')), 0, 'the original goes to Instagram and LinkedIn untouched');
+  const s = saves.at(-1), m = s.post.media; assert.equal(s.post.per.youtube.title, 'Belt day'); assert.equal(s.post.mentions.collab, '@coach.lee'); assert.equal(s.go, 'submit'); assert.ok(files[m.path].length && files[m.cover].length && files[m.front].length); assert.equal(Buffer.compare(files[m.path], await readFile(dir + '/v.mp4')), 0, 'the original goes to Instagram and LinkedIn untouched');
   await writeFile(dir + '/front.mp4', files[m.front]); await writeFile(dir + '/cover.jpg', files[m.cover]); const probe = (f, e) => execFileSync('ffprobe', ['-v', 'error', '-show_entries', e, '-of', 'csv=p=0', f]).toString().trim();
   assert.equal(probe(dir + '/cover.jpg', 'stream=width,height'), '1080,1920', 'cover is 9:16'); assert.match(probe(dir + '/front.mp4', 'stream=width,height'), /1080,1350/); const D = +probe(dir + '/front.mp4', 'format=duration'); assert.ok(D > 4.05 && D < 4.25, 'about 0.1 seconds longer: ' + D);
   if (shots) execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', dir + '/front.mp4', '-frames:v', '1', shots + '/front-first-frame.png']);
