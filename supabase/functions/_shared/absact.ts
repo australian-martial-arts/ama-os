@@ -51,3 +51,22 @@ export async function absActionNative(me: { name: string; role?: string }, b: Ro
   }
   return { ok: true };
 }
+
+// 23 Dec 2026 (Mark: "keep moving across"): "Training, not signing in" pause and its undo (hub absNsiAction_), done by AMA OS: the pause list
+// is the hub's ABS_NSI setting (queued as a setting change), and a line is added to each row's notes. No texts.
+export async function absNsiNative(me: { name: string }, b: Row) {
+  const W = await import("./wave1.ts"), H = await import("./hubset.ts");
+  if (!(await H.hubSetReady("ABS_NSI"))) return null;
+  const L = await W.absentList(me, { dry: true, noReplies: true }) as { items?: Row[] }, fam = (L.items ?? []).find((x) => s(x.rows) === s(b.rows));
+  if (!fam) return { ok: false, error: "Could not find this family. Refresh and try again." };
+  const NSI = { ...(((await H.hubSetting("ABS_NSI")) ?? {}) as Record<string, Row>) }, by = s(me.name).split(" ")[0], t = ymdOf(new Date());
+  let line: string, until = "";
+  if (b.undo) { delete NSI[s(fam.key)]; line = "Training, not signing in: pause removed by " + by; }
+  else { until = ymdOf(new Date(Date.now() + 30 * 864e5)); NSI[s(fam.key)] = { until, by, at: new Date().toISOString().slice(0, 10), school: s(fam.school), names: ((fam.members as Row[]) ?? []).map((m) => s(m.name)) };
+    line = "Training, not signing in: no texts or calls until " + until + ", flagged for Live attendance (by " + by + ")"; }
+  for (const k of Object.keys(NSI)) if (s(NSI[k].until) < t) delete NSI[k];
+  await sql`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values ('(setting)', 'ABS_NSI', '', 'prop', ${sql.json(NSI as never)}, ${me.name})`;
+  const stampD = fmt(new Date(), { day: "numeric", month: "short" });
+  for (const r of s(fam.rows).split(",").map(Number).filter((n) => n > 1)) await sql`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values ('Absentees', ${String(r)}, '_row', 'append', ${sql.json({ Notes: " | " + stampD + " System: " + line } as never)}, ${me.name})`;
+  return b.undo ? { ok: true } : { ok: true, until };
+}

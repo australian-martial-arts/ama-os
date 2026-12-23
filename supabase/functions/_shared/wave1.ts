@@ -32,7 +32,7 @@ export async function tab(source: string, keyCol: string, withAdds = false): Pro
   const by = new Map(out.map((r) => [s(r[keyCol]), r]));
   for (const p of pend) { const r = p.key_col === "_row" ? out.find((x) => x._row === Number(p.record_id)) : by.get(String(p.record_id)); if (!r) continue; /* 22 Dec 2026: _row = a change to one sheet row */ const f = unstamp(p.fields as Row);
     if (p.op === "append") { for (const [k, v] of Object.entries(f)) r[k] = s(r[k]) + s(v); } else Object.assign(r, f); } // 12 Dec 2026: an append adds to the end
-  if (withAdds) for (const p of pend) if (p.op === "add") out.push({ ...unstamp(p.fields as Row), [keyCol]: p.record_id, _row: 1e9 + Number(out.length) } as Row & { _row: number }); // 23 Dec 2026
+  if (withAdds) for (const p of pend) if (p.op === "add") out.push({ ...unstamp(p.fields as Row), [String(p.key_col || keyCol)]: p.record_id, _row: 1e9 + Number(out.length) } as Row & { _row: number }); // 23 Dec 2026
   return out.sort((a, b) => a._row - b._row);
 }
 /** How fresh the hub copy is (minutes), so a screen can say so. */
@@ -259,6 +259,8 @@ export async function absentList(me: { name: string }, opt: { dry?: boolean; noR
   const t = today(), [rows, holds, cx, extras] = await Promise.all([tab("Absentees", "_row"), tab("Holds", "Request ID"), tab("Cancellations", "Request ID"), tab("Abs extras", "_none")]);
   const P = pauses(holds, cx, t), KID: Record<string, { age: number; parent: string }> = {}, NSI: Record<string, { until: string; by: string }> = {};
   for (const e of extras) { if (s(e.family)) NSI[s(e.family)] = { until: s(e.until), by: s(e.by) }; else KID[s(e.id) + "|" + s(e.name)] = { age: Number(e.age) || 0, parent: s(e.parent) }; }
+  { const pn = await sql`select fields from ama_os.hub_outbox where op = 'prop' and record_id = 'ABS_NSI' and (done_at is null or done_at > now() - interval '20 minutes') order by id desc limit 1`; // 23 Dec 2026: a pause AMA OS just set or removed shows at once (and until the hub's next 15-minute copy)
+    if (pn.length) { for (const k of Object.keys(NSI)) delete NSI[k]; for (const [k, v] of Object.entries((pn[0].fields ?? {}) as Record<string, Row>)) if (s(v.until) >= t) NSI[k] = { until: s(v.until), by: s(v.by) }; } }
   const lk = (v: Row) => day(v["Last attended"]);
   const silenced: Record<string, 1> = {}, has14: Record<string, 1> = {}, fixes: Row[] = [], recentBack: string[] = [];
   for (const v of rows) {

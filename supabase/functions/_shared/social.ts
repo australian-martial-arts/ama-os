@@ -61,7 +61,7 @@ async function ghl(method: string, path: string, body?: unknown): Promise<{ stat
     return { status: r.status, j: await r.json().catch(() => ({})) as Row };
   } catch (e) { return { status: 0, j: { message: s((e as Error).message) } }; }
 }
-const plat = (p: unknown) => { const x = s(p).toLowerCase(); return x.startsWith("tiktok") ? "tiktok" : x === "gmb" ? "google" : x; };
+const plat = (p: unknown) => { const x = s(p).toLowerCase(); return x.startsWith("tiktok") ? "tiktok" : /^(gmb|google)/.test(x) ? "google" : x; };
 const ghlWhy = (r: { status: number; j: Row }) => r.status === 401 || r.status === 403 ? "The GHL key can't use social posting yet. Tate: add the Social Planner permissions to the private integration in GHL." : (Array.isArray(r.j.message) ? r.j.message.map(s).join(", ") : s(r.j.message || r.j.error) || "GHL answered " + r.status).slice(0, 300);
 const ghlAccounts = () => cached("social_accounts", 300, async () => {
   const r = await ghl("GET", "/social-media-posting/" + GHL_LOCATION + "/accounts"); if (r.status !== 200) throw new Error(ghlWhy(r));
@@ -129,6 +129,7 @@ async function problem(p: Row, level: string): Promise<string> {
   if (!story && A.some((a) => a.platform === "instagram") && handles(s((p.mentions as Row)?.collab)).length > 5) return "Instagram takes up to five collaborators.";
   // 23 Dec 2026: a 273 wide story photo got "Created Post" from GHL, then never appeared anywhere, with no error
   if (!video && Number(m.w) > 0 && Number(m.w) < 320 && A.some((a) => a.platform === "instagram")) return "That photo is too small for Instagram (" + m.w + " pixels wide). Use one at least 320 wide, 1080 is best.";
+  if (s(m.orig) && m.orig === m.path) return "The words on the video aren't finished. Open the post and send it again."; // a draft keeps the plain video until it is really sent
   if (video && !story && !m.cover) return "Add a thumbnail first. Every video needs one.";
   if (video && !story && A.some((a) => ["facebook", "tiktok"].includes(a.platform)) && !m.front) return "The Facebook and TikTok version of the video is missing. Save the thumbnail again.";
   const need = [m.path, ...(story || !video ? [] : [m.cover, ...(m.front ? [m.front] : [])])].map(s), sizes = await Promise.all(need.map(fileSize));
@@ -142,8 +143,8 @@ function clean(b: Row): Row {
   return { kind: ["reel", "video", "photo", "story"].includes(s(b.kind)) ? s(b.kind) : "reel", caption: s(b.caption).slice(0, 5000), tags: s(b.tags).slice(0, 1000), per,
     accounts: ((Array.isArray(b.accounts) ? b.accounts : []) as Row[]).slice(0, 30).map((a) => ({ id: s(a.id).slice(0, 120), platform: plat(a.platform), name: s(a.name).slice(0, 120) })).filter((a) => a.id && CHANNEL[a.platform]),
     mentions: { instagram: s((b.mentions as Row)?.instagram).slice(0, 500), tiktok: s((b.mentions as Row)?.tiktok).slice(0, 500), collab: s((b.mentions as Row)?.collab).slice(0, 500) },
-    media: m.path ? { type: video ? "video" : "photo", path: P(m.path, video ? ".mp4" : ".jpg"), cover: P(m.cover, ".jpg"), front: P(m.front, ".mp4"), hold: n(m.hold), dur: n(m.dur), w: n(m.w), h: n(m.h) } : {},
-    thumb: JSON.stringify(th).length < 3000 ? th : {} };
+    media: m.path ? { type: video ? "video" : "photo", path: P(m.path, video ? ".mp4" : ".jpg"), orig: P(m.orig, video ? ".mp4" : ".jpg"), cover: P(m.cover, ".jpg"), front: P(m.front, ".mp4"), hold: n(m.hold), dur: n(m.dur), w: n(m.w), h: n(m.h) } : {},
+    thumb: JSON.stringify(th).length < 90000 ? th : {} }; // thumb.edit: the words, emojis and drawing put on it (site/socialedit.js)
 }
 
 const mine = (p: Row, me: Me) => s(p.by_email) === me.email;
@@ -154,8 +155,8 @@ const label = (p: Row) => p.kind === "story" ? "Story" : p.kind === "reel" ? "Re
 
 async function view(rows: Row[], full = false) {
   const ids = rows.map((r) => Number(r.id)), T = ids.length ? await sql`select post_id, account_id, platform, name, status, link, error, sent_at from ama_os.social_targets where post_id in ${sql(ids)}` : [];
-  const M = (r: Row) => r.media as Row, links = await signed(rows.flatMap((r) => [s(M(r).cover) || (M(r).type === "photo" ? s(M(r).path) : ""), ...(full ? [s(M(r).path)] : [])]), 6 * 3600);
-  return rows.map((r) => ({ ...r, by_email: undefined, id: Number(r.id), targets: T.filter((t) => Number(t.post_id) === Number(r.id)), pic: links[s(M(r).cover) || (M(r).type === "photo" ? s(M(r).path) : "")] ?? "", file: full ? links[s(M(r).path)] ?? "" : undefined }));
+  const M = (r: Row) => r.media as Row, links = await signed(rows.flatMap((r) => [s(M(r).cover) || (M(r).type === "photo" ? s(M(r).path) : ""), ...(full ? [s(M(r).path), s(M(r).orig)] : [])].filter(Boolean)), 6 * 3600);
+  return rows.map((r) => ({ ...r, by_email: undefined, id: Number(r.id), targets: T.filter((t) => Number(t.post_id) === Number(r.id)), pic: links[s(M(r).cover) || (M(r).type === "photo" ? s(M(r).path) : "")] ?? "", file: full ? links[s(M(r).path)] ?? "" : undefined, orig: full ? links[s(M(r).orig)] ?? "" : undefined }));
 }
 
 export async function socialApi(me: Me, b: Row): Promise<Row> {

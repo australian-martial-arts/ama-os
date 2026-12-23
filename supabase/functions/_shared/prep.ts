@@ -3,6 +3,7 @@
 // booking), or the children named if that is more; cancelled or refunded rows don't count. Live through wave 3 once it matches the hub.
 // Adding a booking, marking paid and the payment-link text stay with the hub for now.
 import { tab } from "./wave1.ts";
+import { sql } from "./amaos.ts";
 
 type Row = Record<string, unknown>;
 const s = (v: unknown) => String(v ?? "");
@@ -20,7 +21,7 @@ const dMMM = (v: unknown) => { const p = parts(v); return p.d + " " + p.m; };
 const dMMMhmma = (v: unknown) => { const p = parts(v); return p.d + " " + p.m + " " + p.h + ":" + p.mi + p.ap; };
 const last9 = (v: unknown) => s(v).replace(/[^0-9]/g, "").slice(-9);
 const roundOf = (r: Row) => { const at = isIso(r["At"]) ? ymd(r["At"]) : ""; if (!at) return ROUNDS[ROUNDS.length - 1]; return ROUNDS.find((x) => at <= x.day) ?? ROUNDS[ROUNDS.length - 1]; };
-async function rows() { return (await tab("Prep bookings", "At")).sort((a, b) => a._row - b._row); }
+async function rows() { return (await tab("Prep bookings", "At", true)).sort((a, b) => a._row - b._row); } // 23 Dec 2026: with bookings AMA OS added that the hub has not copied yet
 
 function counts(R: (Row & { _row: number })[]) {
   const c: Record<string, number> = { kids: 0, teens: 0 }, fam: Record<string, { s: string; paid: number; hub?: number; kids: Record<string, 1> }> = {};
@@ -70,4 +71,36 @@ export async function prepView() {
     return R;
   }).sort((a, b) => (b.current ? 1 : 0) - (a.current ? 1 : 0) || s(b.day).localeCompare(s(a.day)));
   return { ok: true, rounds: out, schools: SCHOOLS, round: PREP.round };
+}
+
+// 23 Dec 2026 (Mark: "keep moving across"): adding a pay-later booking and marking one paid (hub prepAdd_ / prepPaid_), done by AMA OS.
+// Each student is a new row queued for the hub's "Prep bookings" tab. Sending the pay link is a text, so a booking with "send the link"
+// still goes through the hub (returns null).
+const normPhone = (raw: unknown) => { const d = s(raw).replace(/[^\d]/g, ""); if (!d) return ""; if (d.startsWith("61") && d.length === 11) return "+" + d; if (d.length === 10 && d.startsWith("0")) return "+61" + d.slice(1); if (d.length === 9) return "+61" + d; return "+" + d; };
+const nowStamp = () => ({ $date: new Date().toISOString() });
+const todayDMMM = () => new Intl.DateTimeFormat("en-AU", { timeZone: "Australia/Sydney", day: "numeric", month: "short" }).format(new Date()).replace("Sept", "Sep");
+export async function prepAdd(me: { name: string }, b: Row) {
+  if (b.sendLink) return null;
+  if (!me || !me.name) return { ok: false, error: "Sign in again." };
+  const se = s(b.session); if (!PREP.sessions[se]) return { ok: false, error: "Pick the session." };
+  const first = s(b.first).trim().slice(0, 40), last = s(b.last).trim().slice(0, 40), mob = normPhone(b.mobile);
+  if (!first || !mob) return { ok: false, error: "Add the parent's first name and mobile." };
+  const kids = ((b.students as Row[]) || []).map((k) => ({ name: s(k.name).trim().slice(0, 60), age: s(k.age).slice(0, 10), belt: s(k.belt).slice(0, 40), school: s(k.school).slice(0, 30) })).filter((k) => k.name);
+  if (!kids.length) return { ok: false, error: "Add at least one student." };
+  const left = PREP.sessions[se].cap - (counts(await rows())[se] || 0); if (kids.length > left) return { ok: false, error: "Only " + Math.max(0, left) + " places left in this session." };
+  const src = "Hub booking (to pay) by " + s(me.name).split(" ")[0];
+  for (const k of kids) {
+    const f = { "At": nowStamp(), "Session": se, "Parent first": first, "Parent last": last, "Email": s(b.email).slice(0, 80), "Mobile": mob, "Age": k.age, "Belt": k.belt, "School": k.school, "Notes": s(b.notes).slice(0, 200), "Source": src, "Places": 1, "Details at": nowStamp() };
+    await sql`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values ('Prep bookings', ${k.name}, 'Student', 'add', ${sql.json(f as never)}, ${me.name})`;
+  }
+  return { ok: true, added: kids.length, texted: false, textsOn: false };
+}
+export async function prepPaid(me: { name: string }, b: Row) {
+  if (!me || !me.name) return { ok: false, error: "Sign in again." };
+  const tag = "Hub booking (paid " + todayDMMM() + ", " + s(b.how || "at the desk").slice(0, 30) + ", " + s(me.name).split(" ")[0] + ")";
+  const hit = (await rows()).filter((r) => (last9(r["Mobile"]) || "row" + r._row) === s(b.fam) && s(r["Session"]) === s(b.session) && /to pay/i.test(s(r["Source"])));
+  if (!hit.length) return { ok: false, error: "Nothing to mark paid." };
+  if (hit.some((r) => r._row >= 1e9)) return { ok: false, error: "That booking was added a moment ago. Try again in a minute." };
+  for (const r of hit) await sql`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values ('Prep bookings', ${String(r._row)}, '_row', 'set', ${sql.json({ Source: tag } as never)}, ${me.name})`;
+  return { ok: true, n: hit.length };
 }
