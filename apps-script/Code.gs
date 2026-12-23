@@ -9853,6 +9853,7 @@ function laterLog_(b, who, cid, mobile, loc) {
 
 // Daily: a week before each later start, remind the office and the instructors rostered at that school that day.
 function laterDaily() {
+  if (amaosOwns_('later')) return; // 23 Dec 2026 (Mark): AMA OS sends the later start alerts once switched in Automations
   const sh = laterSheet_(), last = sh.getLastRow();
   if (last < 2) return;
   const v = sh.getRange(2, 1, last - 1, LATER.headers.length).getValues(), tz = CONFIG.timezone;
