@@ -56,9 +56,10 @@ export function reportEmail(R: Awaited<ReturnType<typeof reportData>>) {
 }
 export async function buildReport() {
   const R = await reportData(), pr = await sql`select data from ama_os.cache where key like 'mydayparts:%' order by at desc limit 1`;
-  const parts = (pr[0]?.data ?? {}) as Row, { myday } = await import("./myday.ts"), my = await myday("Mark Loughran", parts as never) as Row;
+  const parts = (pr[0]?.data ?? {}) as Row, { myday } = await import("./myday.ts"); let my: Row = {}, err = "";
+  try { my = await myday("Mark Loughran", { roster: [], acts: {}, groups: [], spam: [], ...parts } as never) as Row; } catch (e) { err = String(e).slice(0, 200); console.log("team report myday: " + err + " " + String((e as Error).stack ?? "").slice(0, 400)); }
   const team = ((my.team ?? []) as Team), q = ((my.queues ?? []) as Q).filter((g) => g.k !== "__desk");
-  return { R, team, q, txt: shortText(R, team, q), mail: targetEmail(R, team, q) + "\n\n" + reportEmail(R) };
+  return { R, team, q, err, partsKeys: Object.keys(parts), txt: shortText(R, team, q), mail: targetEmail(R, team, q) + "\n\n" + reportEmail(R) };
 }
 export async function teamReportTick(force = false) {
   if (!(await owns("staffreport"))) return { ok: true, skipped: "the hub sends this" };
@@ -75,4 +76,4 @@ export async function teamReportTick(force = false) {
   return { ok: true, n: out.length, out };
 }
 /** Builds today's report and returns counts only (nothing sent). */
-export async function teamReportPreview() { const B = await buildReport(); return { ok: true, staffWithActions: Object.keys(B.R.by).length, waiting: B.R.waiting.length, team: B.team.length, queues: B.q.length, textLen: B.txt.length, mailLines: B.mail.split("\n").length }; }
+export async function teamReportPreview() { const B = await buildReport(); return { ok: true, staffWithActions: Object.keys(B.R.by).length, waiting: B.R.waiting.length, team: B.team.length, queues: B.q.length, textLen: B.txt.length, mailLines: B.mail.split("\n").length, err: B.err, partsKeys: B.partsKeys }; }
