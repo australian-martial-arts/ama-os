@@ -18,7 +18,7 @@ export type Me = { name: string; first: string; email: string; perms: string[] }
 const s = (v: unknown) => (v == null ? "" : String(v)).trim();
 const err = (error: string) => ({ ok: false, error });
 
-export const SOC_ALL = false; // true once Mark has seen it: opens it to everyone given a level in Staff access (keep in step with SOC_ALL in site/index.html)
+export const SOC_ALL = true; // 23 Dec 2026: Mark OK'd it (via Tate). Open to everyone given a level in Staff access (keep in step with SOC_ALL in site/index.html)
 const PREVIEW = ["mark", "tate"], APPROVERS = ["laurie", "mark"];
 export const socLevel = (me: { first: string; perms: string[] }) => !(SOC_ALL || PREVIEW.includes(me.first)) ? "" : can(me, "soc.pub") ? "pub" : can(me, "soc.stories") ? "stories" : "";
 const approver = (me: Me) => APPROVERS.includes(me.first);

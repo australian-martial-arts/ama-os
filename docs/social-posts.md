@@ -26,7 +26,7 @@ migrations `0179_social.sql` and `0180_social_youtube.sql`.
 2. Check Supabase Storage's project-wide upload limit is at least 100 MB (the default can be 50 MB).
 3. It starts **switched off** (automation `social_posts`, owner `hub`): due posts are marked "Test only". Mark or Tate switches it on in the screen.
 4. Post one real test to each channel (with an Instagram collaborator on one) and check the thumbnail, the sound, and what GHL sends back (`social_targets.detail`), including the live link.
-5. After Mark's OK: `SOC_ALL = true` in **both** `_shared/social.ts` and `site/index.html`, then give people a level in Staff access.
+5. Open since 23 Dec 2026 (Mark's OK, via Tate): `SOC_ALL = true` in **both** `_shared/social.ts` and `site/index.html`. Give people a level in Staff access.
    Laurie needs Publisher to approve stories, and alerts turned on on her phone.
 
 ## YouTube
