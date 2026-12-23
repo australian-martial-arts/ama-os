@@ -9,6 +9,8 @@ migrations `0179_social.sql` and `0180_social_youtube.sql`.
   story can't go out unapproved, and a post can be changed or cancelled until it goes.
 - **Two levels** in Staff access: `soc.stories` (stories only, each approved by Laurie or Mark) and `soc.pub` (everything). Admins count as Publishers.
 - **Never twice:** if GHL gives no clear answer the channel shows "Check the channel" and AMA OS doesn't try again by itself.
+- GHL is given each post as `published`, which sends it within about a minute (first real story: 23 Dec 2026). `previewLink` is the live link. A 273 pixel wide photo
+  got "Created Post" and then vanished without an error, so photos under 320 wide are refused for Instagram.
 - GHL answers "Created Post" without the post's id (seen 23 Dec 2026, its docs say otherwise), so `findPost` finds it in GHL's list by our file name.
 - **Videos are prepared on the staff member's device** (Mediabunny, `site/vendor/`): the Facebook and TikTok version has the thumbnail at
   the start and the sound moved by the same amount. Instagram and LinkedIn get the original plus the 9:16 cover. Files that aren't MP4, or are
