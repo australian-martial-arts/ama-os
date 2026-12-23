@@ -1023,8 +1023,6 @@
       ['Business', ['mgmtd', 'exec', 'kpi', 'voice', 'fammail', 'ytd', 'efcchk', 'students', 'sales', 'mediaopt', 'retention', 'mhub', 'partners', 'moves', 'gnums']],
       ['Settings', ['access', 'terms', 'conns', 'msgs', 'flows', 'autos', 'smsf', 'emtpl', 'speed']],
       ['Testing', ['review', 'onb', 'control', 'mhadmin', 'stars']]]; // 8 Dec 2026 (Tate): mock-ups being tried out
-    /* The Marketing section shows with Social posts: Mark and Tate first, everyone once SOC_ALL is on. Until then others keep Marketing under Business. */
-    function navGroups() { if (SOC_ALL || I.social.can()) return GROUPS; return GROUPS.filter(function (g) { return g[0] !== 'Marketing'; }).map(function (g) { return g[0] !== 'Business' ? g : [g[0], g[1].slice(0, 9).concat('marketing', g[1].slice(9))]; }); }
     var NAV_LINKS = ['clock', 'efc', 'ghl', 'toolkit'], NAV_HUE = { 'My work': 150, 'Families': 205, 'Classes': 28, 'Events': 310, 'Team': 270, 'Staff and pay': 340, 'Marketing': 180, 'Business': 45, 'Settings': 220, 'Testing': 95 };
     var NAV = { q: '', shut: (function () { try { return JSON.parse(localStorage.getItem('amaosNavShut') || 'null'); } catch (e) { return null; } })() || { 'Business': 1, 'Staff and pay': 1, 'Settings': 1 } };
     /* 7 Dec 2026 (Mark): the same menus as the hub for each role. Instructors get the hub's instructor view; junior admins the junior admin view.
@@ -1127,7 +1125,7 @@
         var n = x.n && N[x.n] ? N[x.n] : 0, on = x.os && (CUR === x.os || OS_PLACE.fn === id);
         return { n: n, on: on, h: '<button type="button" class="sd-i' + (on ? ' on' : '') + (x.os || x.x ? '' : ' hub') + '" data-id="' + id + '" title="' + esc(x.os || x.x ? x.l : x.l + ' (still in the hub)') + '"><i style="--h:' + hue + '">' + esc(ini(x.l)) + '</i><span>' + esc(x.l) + '</span>' + (x.os ? (n ? '<em>' + n + '</em>' : '') : x.x ? '' : '<em>Hub</em>') + '</button>' }; };
       h += '<button type="button" class="sd-i sd-home' + (CUR === 'home' ? ' on' : '') + '" data-go="home"><i>&#8962;</i><span>Home</span></button>';
-      navGroups().forEach(function (g) {
+      GROUPS.forEach(function (g) {
         var hue = NAV_HUE[g[0]] || 150, sub = '', body = '', cnt = 0, need = 0, here = false;
         g[1].forEach(function (id) {
           if (id.charAt(0) === '-') { sub = id.slice(1); return; }
@@ -6977,7 +6975,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
       '.qs .none{padding:14px;color:var(--ink-3)}.qs .foot{display:flex;gap:14px;border-top:1px solid var(--line);padding:8px 14px;font-size:12px;color:var(--ink-3)}.qs .foot kbd{font-weight:600;font-size:11px;line-height:1;font-family:inherit;border:1px solid var(--line-2);border-radius:4px;padding:2px 4px;margin-right:3px}' +
       '@media (max-width:640px){.qs{padding:8px}.qs .box{max-height:86vh}.qs .foot{display:none}}'; document.head.appendChild(st); }
     function qsScreens() { var out = [], N = (DJ && DJ.needs) || {};
-      navGroups().forEach(function (g) { g[1].forEach(function (id) { if (id.charAt(0) !== '-' && I[id] && roleSees(id)) out.push({ id: id, l: I[id].l, g: g[0], n: I[id].n && N[I[id].n] ? N[I[id].n] : 0 }); }); });
+      GROUPS.forEach(function (g) { g[1].forEach(function (id) { if (id.charAt(0) !== '-' && I[id] && roleSees(id)) out.push({ id: id, l: I[id].l, g: g[0], n: I[id].n && N[I[id].n] ? N[I[id].n] : 0 }); }); });
       NAV_LINKS.forEach(function (id) { if (I[id] && roleSees(id)) out.push({ id: id, l: I[id].l, g: 'Opens in a new tab', n: 0 }); }); return out; }
     function qsWords() { return QS.q.toLowerCase().trim().split(/\s+/).filter(Boolean); }
     function qsHl(t) { var h = esc(t); qsWords().forEach(function (w) { if (w.length < 2) return; h = h.replace(new RegExp('(' + esc(w).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'ig'), '<b>$1</b>'); }); return h; }
