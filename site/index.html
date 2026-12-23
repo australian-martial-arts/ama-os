@@ -1003,7 +1003,7 @@
       marketing: { l: 'Marketing', h: '#marketing', os2: 'sec:marketing', can: isMgmt }, mediaopt: { l: 'Media opt-outs', os: 'list:mediaopt', can: isMgmt }, retention: { l: 'Retention', h: '#retention', os2: 'sec:retention', can: isMgmt }, failpay: { l: 'Failed payments', h: '', os2: 'failpay', can: function () { return perm('pay'); } },
       efcmail: { l: 'EFC inbox', os: 'efcmail', can: function () { return /^(mark|tate)\b/i.test(String((ME && ME.name) || '')); } }, // 19 Dec 2026 (Tate): each school's EFC Messages (efcmail.js); Mark and Tate first
       promos: { l: 'Promotions', os: 'promos' }, // 15 Dec 2026 (Tate): its own page (promos.js), not the hub's pop-up ldg: { l: 'Little Dragons gradings', fn: 'AMA_LDG_OPEN' }, prep: { l: 'Prep sessions', fn: 'AMA_PREP_OPEN' }, prepday: { l: 'Prep check-in', fn: 'AMA_PREPDAY_OPEN' },
-      staffcfg: { l: 'Staff settings', fn: 'AMA_STAFFCFG_OPEN', can: isMgmt }, partners: { l: 'Partners', fn: 'AMA_PARTNERS_OPEN', can: isMgmt }, pno: { l: 'Parents\' Night Out', fn: 'AMA_PNO_OPEN', can: isMgmt }, cgd: { l: 'Christmas grading day', fn: 'AMA_CGD_OPEN', can: isMgmt },
+      staffcfg: { l: 'Staff settings', fn: 'AMA_STAFFCFG_OPEN', can: isMgmt }, partners: { l: 'Partners', fn: 'AMA_PARTNERS_OPEN', can: isMgmt }, pno: { l: 'Parents\' Night Out', fn: 'AMA_PNO_OPEN', can: isMgmt }, pnobk: { l: 'PNO bookings', fn: 'AMA_PNOBK_OPEN', can: isMgmt }, cgd: { l: 'Christmas grading day', fn: 'AMA_CGD_OPEN', can: isMgmt },
       updates: { l: 'Staff updates', fn: 'AMA_UPD_OPEN', can: function () { return perm('updates'); } }, moves: { l: 'Upgrades and downgrades', fn: 'AMA_MOVES_OPEN', can: function () { return perm('moves'); } },
       gnums: { l: 'Grading numbers', fn: 'AMA_GNUMS_OPEN', can: isMgmt }, family: { l: 'Find a family', os: 'find' },
       stars: { l: 'AMA Stars', h: '', os2: 'stars', can: isMgmt }, mhub: { l: 'Member Hub', h: '', fn: 'AMA_MHUB_NEW', can: function () { return perm('s.mhadmin'); } }, conns: { l: 'Connections', os: 'conns', can: isMgmt }, terms: { l: 'AMA T&Cs', os: 'terms', can: function () { return isMgmt(); } }, access: { l: 'Staff access', os: 'access' }, replace: { l: 'Replacements', os: 'replace' }, ckadmin: { l: 'Check-in tablets', os: 'ckadmin' }, displays: { l: 'TV and tablet displays', os: 'displays' }, lsa: { l: 'Service awards', os: 'lsa' }, mhadmin: { l: 'Member Hub admin', os: 'mhadmin' }, matside: { l: 'Matside (roster, timesheets, leave)', os: 'matside', can: function () { var n = String((ME && ME.name) || ''); return /^(mark|tate|sarah)\b/i.test(n) || ((ME && ME.perms) || []).indexOf('s.matside') > -1; /* 16 Dec 2026: Sarah too (Tate) */ } }, /* 12 Dec 2026 (Tate): Matside inside AMA OS, Mark and Tate first */ email: { l: 'Email', os: 'email', n: 'email', can: function () { var n = String((ME && ME.name) || ''); return /^(mark|tate)\b/i.test(n) || perm('s.email'); } }, team: { l: 'Team', os: 'team', can: function () { return /^(mark|tate)\b/i.test(String((ME && ME.name) || '')) || perm('s.team'); } }, xmasroster: { l: 'Christmas roster', os: 'xmasroster', can: function () { return /^(mark|tate)\b/i.test(String((ME && ME.name) || '')) || perm('s.xmasroster'); } }, /* 18 Dec 2026 (Mark, for Grandmaster Ridvan) */
@@ -1016,7 +1016,7 @@
     var GROUPS = [['My work', ['xmasroster', 'myday', 'team', 'email', 'texts', 'today', 'check', 'appr']],
       ['Families', ['-Join', 'family', 'book', 'trials', 'close', 'newmem', 'referrals', '-Keep', 'absent', 'requests', 'holds', 'holdsd', 'cancels', 'changes', 'absvideo']],
       ['Classes', ['attendance', 'ckadmin', 'displays', 'lsa', 'grading', 'promos', 'ldg', 'prep', 'prepday', 'privates', 'shop']], // 13 Dec 2026 (Tate): Check-in tablets moved here from Testing
-      ['Events', ['evck', 'parties', 'camp', 'evcal', 'evsite', 'pno', 'cgd']],
+      ['Events', ['evck', 'parties', 'camp', 'evcal', 'evsite', 'pno', 'pnobk', 'cgd']],
       ['Team', ['ihub', 'incidents', 'improve', 'curr', 'revcal', 'playbook', 'shifts', 'updates', 'hubreq', 'printreq']],
       ['Staff and pay', ['matside', 'pay', 'replace', 'failpay', 'epb', 'staffm', 'skillq', 'staffcfg']], // 10 Dec 2026 (Tate): Replacements is live
       ['Marketing', ['marketing', 'social']], // 23 Dec 2026 (Tate): its own section
@@ -6402,6 +6402,50 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
     // 23 Dec 2026 (Tate: "i want it on preview or something for the new one"): Member Hub opens a preview of the new family app.
     //  Pick a family and it opens as they see it (read-only, nothing is saved or sent); or go to Member Hub admin.
     window.AMA_MHUB_NEW = function () { mhPick(); };
+    /* 23 Dec 2026: Parents' Night Out bookings run by AMA OS (server _shared/pno.ts, hub kind pnobk). The booking page posts to amaos-pno.
+       Shows the next night: places, who's booked, paid or not; Mark, Hakan and Tate can mark Paid cash, Comp or Cancel; Mark or Tate open bookings. */
+    window.AMA_PNOBK_OPEN = function () { pnoBk(); };
+    function pnoBk() {
+      var o = document.getElementById('pnoBk'); if (o) o.remove(); o = document.createElement('div'); o.id = 'pnoBk';
+      o.style.cssText = 'position:fixed;inset:0;z-index:10050;background:rgba(10,20,14,.45);display:flex;align-items:flex-start;justify-content:center;padding:6vh 16px 0;overflow:auto';
+      o.innerHTML = '<div id="pnoBkIn" style="background:var(--panel);color:var(--ink);border-radius:16px;width:100%;max-width:760px;padding:20px;box-shadow:0 20px 60px rgba(0,0,0,.3);margin-bottom:6vh"><p class="note">Loading\u2026</p></div>';
+      document.body.appendChild(o); var IN = document.getElementById('pnoBkIn'), D = null, showWords = false;
+      var close = function () { o.remove(); }, ask = function (b) { return hubAct(Object.assign({ kind: 'pnobk' }, b), true); };
+      var load = function () { ask({ act: 'list' }).then(function (j) { D = j; draw(); }); };
+      var stat = function (s) { return /^paid/.test(s) ? '<span style="color:var(--ok,#2b8a3e)">' + esc(s === 'paid' ? 'Paid (Square)' : s.replace('paid (', 'Paid (')) + '</span>' : s === 'checkout' ? '<span style="color:var(--warn,#b8860b)">Paying now</span>' : esc(s); };
+      function draw() {
+        var j = D; if (!j || !j.ok) { IN.innerHTML = '<p class="msg err">' + esc((j && j.error) || 'Could not load.') + '</p><p><button class="chip" data-pb="x">Close</button></p>'; return; }
+        if (!j.night) { IN.innerHTML = '<p>No Parents\u2019 Night Out set up.</p><p><button class="chip" data-pb="x">Close</button></p>'; return; }
+        var n = j.night, R = j.rows || [], fam = {}, order = [];
+        R.forEach(function (r) { if (!fam[r.booking_id]) { fam[r.booking_id] = []; order.push(r.booking_id); } fam[r.booking_id].push(r); });
+        var paidKids = R.filter(function (r) { return /^paid/.test(r.status); }).length, tests = R.filter(function (r) { return r.status === 'TEST'; }).length;
+        var canOpen = /^(mark|tate)/i.test(String(ME.name || ''));
+        var h = '<div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start"><div><h3 style="margin:0;font-size:18px">' + esc(n.title) + '</h3><p class="note" style="margin:2px 0 0">' + esc(n.label) + ', ' + esc(n.start_lbl) + ' to ' + esc(n.end_lbl) + ' \u00b7 $' + n.price + ' a child \u00b7 ages ' + n.min_age + ' to ' + n.max_age + '</p></div><button class="chip" data-pb="x">Close</button></div>';
+        h += '<div style="display:flex;gap:10px;flex-wrap:wrap;margin:14px 0"><div class="chip" style="cursor:default">' + paidKids + ' booked</div><div class="chip" style="cursor:default">' + Math.max(0, n.cap - j.taken) + ' of ' + n.cap + ' places left</div>' +
+          (tests ? '<div class="chip" style="cursor:default">' + tests + ' test</div>' : '') + '</div>';
+        h += '<div style="border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:14px;font-size:14px">' + (n.open ? '<b>Bookings are open.</b> Families pay on Square; places count once paid.' : '<b>Bookings aren\u2019t open yet.</b> The page says \u201cBookings open soon\u201d. Staff can try it with <a href="' + esc(n.page_url) + '?preview=1" target="_blank" rel="noopener">the preview link</a> (test bookings, no payment).') +
+          '<br>' + (j.textsOwned ? 'Confirmation text, email and day-before reminder: on.' : 'Texts and email: off until Mark OKs the words (they are recorded, not sent).') +
+          (canOpen ? ' <button class="chip" data-pb="open" style="margin-left:6px">' + (n.open ? 'Close bookings' : 'Open bookings') + '</button>' : '') + ' <button class="chip" data-pb="words">' + (showWords ? 'Hide the words' : 'See the texts and email') + '</button></div>';
+        if (showWords && j.words) h += '<div style="font-size:13px;white-space:pre-wrap;background:var(--bg,#f6f6f4);border-radius:10px;padding:10px 12px;margin-bottom:14px"><b>Confirmation text</b>\n' + esc(j.words.confirm) + '\n\n<b>Day-before text</b>\n' + esc(j.words.remind) + '\n\n<b>Email: ' + esc(j.words.email.subject) + '</b>\n' + esc(j.words.email.text) + '</div>';
+        if (!order.length) h += '<p class="note">No bookings yet.</p>';
+        order.forEach(function (id) { var rs = fam[id], r0 = rs[0], st = r0.status, waiting = /^(checkout|not paid)/.test(st);
+          h += '<div style="border-top:1px solid var(--line);padding:10px 0"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><div><b>' + esc(r0.parent_first + ' ' + r0.parent_last) + '</b> <span class="note">' + esc(r0.mobile) + ' \u00b7 ' + esc(id) + '</span></div><div>' + stat(st) + '</div></div>' +
+            rs.map(function (r) { var med = [r.medical, r.allergies && ('Allergies: ' + r.allergies)].filter(Boolean).join('. ');
+              return '<div style="font-size:14px;margin-top:4px">' + esc(r.child) + (r.age ? ', ' + r.age : '') + ' <span class="note">' + esc(r.member === 'Yes' ? 'member' : r.member === 'No' ? 'new to AMA' : '') + '</span>' + (med ? '<div style="color:var(--err,#c92a2a);font-size:13px">' + esc(med) + '</div>' : '') + '</div>'; }).join('') +
+            '<div class="note" style="font-size:12px;margin-top:4px">Pick-up: ' + esc(r0.collectors) + ' \u00b7 Emergency: ' + esc(r0.emergency) + (r0.ref_by ? ' \u00b7 Brought by ' + esc(r0.ref_by) : '') + (r0.paid_how ? ' \u00b7 ' + esc(r0.paid_how) : '') + (r0.notes ? ' \u00b7 ' + esc(r0.notes) : '') + '</div>' +
+            (j.admin && st !== 'cancelled' && st !== 'TEST' ? '<div style="display:flex;gap:6px;margin-top:6px">' + (waiting ? '<button class="chip" data-pb="cash" data-id="' + esc(id) + '">Paid cash</button><button class="chip" data-pb="comp" data-id="' + esc(id) + '">Comp</button>' : '') + '<button class="chip" data-pb="cancel" data-id="' + esc(id) + '">Cancel</button></div>' : '') + '</div>'; });
+        IN.innerHTML = h;
+      }
+      o.onclick = function (e) { if (e.target === o) return close(); var b = e.target.closest('[data-pb]'); if (!b) return; var k = b.getAttribute('data-pb'), id = b.getAttribute('data-id');
+        if (k === 'x') return close(); if (k === 'words') { showWords = !showWords; return draw(); }
+        var body = { act: k, id: id };
+        if (k === 'open') { if (!confirm(D.night.open ? 'Close bookings? The page goes back to \u201cBookings open soon\u201d.' : 'Open bookings? Families can book and pay on Square straight away.')) return; body = { act: 'open', on: !D.night.open }; }
+        if (k === 'comp') { var why = prompt('Why is it free?'); if (!why) return; body.reason = why; }
+        if (k === 'cancel') { var rs = prompt('Cancel this booking? Say why (optional). Refunds are done in Square, not here.', ''); if (rs === null) return; body.reason = rs; }
+        if (k === 'cash' && !confirm('Mark this booking as paid in cash?')) return;
+        b.disabled = true; ask(body).then(function (r) { if (!r || !r.ok) { b.disabled = false; toast((r && r.error) || 'Could not save.'); return; } toast('Saved'); load(); }); };
+      load();
+    }
     function mhPick() {
       go('mhadmin'); var o = document.getElementById('mhPk'); if (o) o.remove(); o = document.createElement('div'); o.id = 'mhPk';
       o.style.cssText = 'position:fixed;inset:0;z-index:10050;background:rgba(10,20,14,.45);display:flex;align-items:flex-start;justify-content:center;padding:10vh 16px 0';

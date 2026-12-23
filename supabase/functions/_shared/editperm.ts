@@ -85,6 +85,7 @@ const MIXED: Record<string, { field?: string; reads: string[]; mine?: string[]; 
   caudit: { reads: ["", "items", "mine"], screens: ["skillq", "ihub", "staffm"] }, // class audits
   ionb: { reads: ["", "mine", "team"], mine: ["tick"], screens: ["ihub", "staffm"] }, // instructor onboarding: ticking your own steps is yours
   mvid: { reads: ["", "queue", "watch", "watchmine", "moves", "kid"], mine: ["consent", "upstart", "upchunk", "submit"], screens: ["mhadmin", "mhub", "absvideo"] },
+  pnobk: { reads: ["", "list"], screens: ["pno"] }, // 23 Dec 2026: Parents' Night Out bookings in AMA OS
   clog: { field: "op", reads: ["", "list"], screens: ["myday", "family", "trials", "close", "book"] }, // call notes
 };
 /** The screens a hub request changes, or null if it only reads (or is someone's own: their availability, requests, My work ticks). */

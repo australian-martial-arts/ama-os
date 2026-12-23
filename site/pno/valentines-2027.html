@@ -304,7 +304,7 @@ footer b{color:#fff}
 <script>
 (function () {
   'use strict';
-  var HUB = 'https://script.google.com/macros/s/AKfycby0ZH6268IMypMEv7gjQFRdBxZ0L1jxe7LB780wEya8XRjiOAKf4pbO6MOFOrJVO35J/exec';
+  var HUB = 'https://ptdrcxngaptcgswfbjhg.supabase.co/functions/v1/amaos-pno'; // 23 Dec 2026: bookings run by AMA OS (not the hub)
   /* 23 Dec 2026: no Valentine's photos yet (the Christmas ones have Santa hats), so no photo strip; add AMA photos here when we have them */
   var GAL = [];
   var IMGU = function (id) { return 'https://ama-os.train-ama.com/pno/img/' + id + '.webp'; }; // 22 Dec 2026 (speed): WebP, a third of the size
@@ -430,7 +430,7 @@ footer b{color:#fff}
     if (Object.keys(S.errs).length) { var first = $('form').querySelector('.bad'); if (first) { first.scrollIntoView({ behavior: 'smooth', block: 'center' }); if (first.focus && first.tagName === 'INPUT') first.focus({ preventScroll: true }); } return; }
     if (S.info && S.info.full) { $('err').textContent = 'Sorry, this night is full. Call (02) 9569 1943 to join the waitlist.'; return; }
     var go = $('go'); go.disabled = true; go.textContent = 'Saving your booking…';
-    post({ kind: 'pnobook', first: v('first'), last: v('last'), mobile: v('mobile'), email: v('email'), collectors: v('collectors'), emergency: v('emergency'), heard: v('heard'), notes: v('notes'), website: v('website'),
+    post({ kind: 'pnobook', preview: !!Q.get('preview'), first: v('first'), last: v('last'), mobile: v('mobile'), email: v('email'), collectors: v('collectors'), emergency: v('emergency'), heard: v('heard'), notes: v('notes'), website: v('website'),
       photos: f.elements.photos.checked, marketing: f.elements.marketing.checked, ref: Q.get('ref') || '', utm: UTM,
       kids: S.kids.map(function (k) { return { name: k.name, age: k.age, member: k.member, medical: k.medical, allergies: k.allergies }; }) })
       .then(function (r) {

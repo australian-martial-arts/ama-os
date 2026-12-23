@@ -306,18 +306,18 @@ async function sqLocation(): Promise<string> { // the active Marrickville locati
   return s(pick.id);
 }
 /** A Square checkout link (Online Checkout, quick pay) for one booking, exactly as the hub makes them. */
-export async function payLink(idem: string, id: string, amount: number, email: string, mobile: string, o: { name?: string; description?: string; note?: string } = {}) {
+export async function payLink(idem: string, id: string, amount: number, email: string, mobile: string, o: { name?: string; description?: string; note?: string; redirect?: string } = {}) {
   const m9 = s(mobile).replace(/\D/g, "").slice(-9);
   const body: Row = { idempotency_key: idem, description: o.description ?? "AMA Holiday Camp " + id, payment_note: o.note ?? "Holiday camp booking " + id,
     quick_pay: { name: o.name ?? "AMA Holiday Ninja Camp (booking " + id + ")", price_money: { amount: Math.round(amount * 100), currency: "AUD" }, location_id: await sqLocation() },
-    checkout_options: { redirect_url: CAMP.pageUrl + "?paid=" + encodeURIComponent(id), ask_for_shipping_address: false }, pre_populated_data: {} };
+    checkout_options: { redirect_url: o.redirect ?? CAMP.pageUrl + "?paid=" + encodeURIComponent(id), ask_for_shipping_address: false }, pre_populated_data: {} };
   if (email) (body.pre_populated_data as Row).buyer_email = email;
   if (m9.length === 9 && m9[0] === "4") (body.pre_populated_data as Row).buyer_phone_number = "+61" + m9;
   const link = ((await sq("/online-checkout/payment-links", body)).payment_link ?? {}) as Row;
   return { url: s(link.url), order: s(link.order_id) };
 }
 /** Square orders that are paid (state COMPLETED, or tendered with nothing still due). */
-async function paidOrders(ids: string[]) {
+export async function paidOrders(ids: string[]) {
   const paid = new Set<string>(), u = [...new Set(ids.filter(Boolean))];
   for (let i = 0; i < u.length; i += 100) for (const o of ((await sq("/orders/batch-retrieve", { location_id: await sqLocation(), order_ids: u.slice(i, i + 100) })).orders as Row[] ?? [])) {
     const due = o.net_amount_due_money ? Number((o.net_amount_due_money as Row).amount) : null;
