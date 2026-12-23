@@ -61,7 +61,7 @@ async function ghl(method: string, path: string, body?: unknown): Promise<{ stat
     return { status: r.status, j: await r.json().catch(() => ({})) as Row };
   } catch (e) { return { status: 0, j: { message: s((e as Error).message) } }; }
 }
-const plat = (p: unknown) => { const x = s(p).toLowerCase(); return x.startsWith("tiktok") ? "tiktok" : x === "gmb" ? "google" : x; };
+const plat = (p: unknown) => { const x = s(p).toLowerCase(); return x.startsWith("tiktok") ? "tiktok" : /^(gmb|google)/.test(x) ? "google" : x; };
 const ghlWhy = (r: { status: number; j: Row }) => r.status === 401 || r.status === 403 ? "The GHL key can't use social posting yet. Tate: add the Social Planner permissions to the private integration in GHL." : (Array.isArray(r.j.message) ? r.j.message.map(s).join(", ") : s(r.j.message || r.j.error) || "GHL answered " + r.status).slice(0, 300);
 const ghlAccounts = () => cached("social_accounts", 300, async () => {
   const r = await ghl("GET", "/social-media-posting/" + GHL_LOCATION + "/accounts"); if (r.status !== 200) throw new Error(ghlWhy(r));

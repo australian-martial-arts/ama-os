@@ -185,6 +185,7 @@
   function composer() {
     var E = S.E, B = S.boot, vid = E.m.type === 'video', has = !!(E.file || E.url), pub = B.level === 'pub', story = E.kind === 'story'; if (!has && E.m.type) E.m = {};
     var kinds = !has ? (pub ? ['story', 'reel', 'video', 'photo'] : ['story']) : (pub ? (vid ? ['story', 'reel', 'video'] : ['story', 'photo']) : ['story']), here = B.accounts.filter(function (a) { return !why(a); }), not = B.accounts.filter(function (a) { return why(a); });
+    if (E.kind === 'photo' && !B.accountsError && !B.accounts.some(function (a) { return a.platform === 'google'; })) not.push({ id: '', platform: 'google', name: '', off: 'not connected in GHL yet' }); // no profile there, so say why it's missing
     if (!E.accounts.some(function (a) { return a.id === E.pv; })) E.pv = (E.accounts[0] || {}).id || '';
     var file = function () { return '<input type="file" class="soc-file" id="scF" accept="image/*,video/*,.mov,.mp4" aria-label="' + (has ? 'Swap the photo or video' : 'Choose a photo or video') + '">'; }, n = (E.th.edit.layers || []).length;
     var h = '<div class="soc"><div class="soc-top"><h2 class="sec">' + (E.id ? 'Change ' : 'New ') + (story ? 'story' : 'post') + '</h2><button type="button" class="soc-b sm" id="scX">Close</button></div>' +
