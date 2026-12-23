@@ -6393,6 +6393,13 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
       return { READ: READ, LOOK: LOOK, plain: plain, keyOf: keyOf, strip: strip, get: get, put: put, stale: stale, redraw: redraw, warm: warm, MAXAGE: MAXAGE, QUIET: QUIET };
     })();
     /* the hub screens running inside AMA OS (hubscreens.js) */
+    /* 23 Dec 2026 (Tate: "connect the memberhub to the option thing"): on the AMA OS start page (Instructor Hub, Admin Hub, Member Hub),
+       Member Hub opens the real Member Hub: its admin screen here for staff who have it, otherwise the family app itself (/member). */
+    document.addEventListener('click', function (e) { var b = e.target && e.target.closest && e.target.closest('#aoLand [data-ao="member"]'); if (!b) return;
+      e.preventDefault(); e.stopPropagation(); try { sessionStorage.setItem('aoPicked', 'admin'); } catch (x) {}
+      ['aoLand', 'ihWrap', 'smWrap', 'mhWrap'].forEach(function (id) { var w = document.getElementById(id); if (w) w.style.display = 'none'; });
+      if (perm('s.mhadmin')) go('mhadmin'); else window.open('/member/', '_blank', 'noopener'); }, true);
+    (function () { var s = document.createElement('style'); s.textContent = '#aoLand [data-ao="member"] .ao-tag{display:none}'; document.head.appendChild(s); })();
     /* 8 Dec 2026 (Tate: "loading families takes forever"): the hub takes 9 to 15 seconds to build a family card. The card opens from the copy
        AMA OS saved last time (on the server, for 7 days), then the latest is fetched quietly and the card redrawn if anything changed (not while
        you're typing in it). Pointing at a family in the search drop-down starts loading it before you click. */
