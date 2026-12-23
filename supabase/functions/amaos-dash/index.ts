@@ -1195,6 +1195,11 @@ Deno.serve(async (req) => {
       return json({ ok: true, perms: PERMS, editable: EDITABLE, me: me.email, list: ppl.map((p) => { const f = String(p.name).trim().split(/\s+/)[0].toLowerCase(), raw = (p.perms ?? []) as string[], perms = effectivePerms(raw, String(p.hub_role ?? ""));
         return { email: p.email, m9: String(p.m9 ?? ""), name: p.name, first: f, role: p.role, hubRole: p.hub_role ?? "", signIn: !!p.preview, needPk: !!p.need_passkey || (['owner', 'full', 'admin'].includes(String(p.role)) && !p.skip_second_step), perms, editFree: editFree({ role: String(p.role ?? ""), perms }), roleDefault: perms.length !== raw.length, on: perms.includes("admin") || perms.includes("hub"), always: perms.includes("admin"), blocked: false, off: !p.active }; }) });
     }
+    if (b.act === "campdep") { // 23 Dec 2026 (Mark): camp shifts into Deputy, one button per approved person and day
+      const C = await import("../_shared/campdep.ts"), x = b as Record<string, unknown>;
+      if (x.add) return json(await C.campDepAdd(me, x));
+      return json({ ok: true, can: C.campDepCan(me), list: C.campDepList ? await C.campDepList() : {} });
+    }
     if (b.act === "msgcat" || b.act === "msgset") { // 22 Dec 2026 (Mark): every automatic text, email and staff alert in one place, each with its own switch
       if (!["mark", "tate"].includes(me.first)) return json({ ok: false, error: "Only Mark or Tate can open Messages." });
       const MC = await import("../_shared/msgcat.ts");
