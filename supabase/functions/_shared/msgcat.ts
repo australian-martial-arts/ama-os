@@ -71,6 +71,8 @@ const CAT: Msg[] = [
   { key: "hub:stage4", section: "New members", step: 1, name: "Welcome text and emails", channel: "Email", to: "Family", when: "When they join, then over the first weeks", runs: "hub" },
   { key: "hub:nmauto", section: "New members", step: 2, name: "Day 7, 30 and 90 texts", channel: "SMS", to: "Family", when: "Day 7, 30 and 90 after joining", runs: "hub", auto: "new_member_texts" },
   // Members
+  { key: "abs:reply", section: "Absentees", step: 3, name: "Text a family (staff type the words)", channel: "SMS", to: "Family", when: "Only when staff press Text on an absentee card", runs: "amaos", manual: false, sample: "Whatever the staff member types (up to 600 characters)." },
+  { key: "abs:login", section: "Absentees", step: 4, name: "Check-in reminder (button)", channel: "SMS", to: "Family", when: "Only when staff press Login reminder (training but not checking in)", runs: "amaos", sample: "Hi Sarah, great to see Ava back at training. Just a reminder for Ava to check in when arriving for each class so their attendance is recorded. If you have any trouble checking in, please let us know. AMA" },
   { key: "hub:absauto", section: "Absentees", step: 1, name: "Absent from class texts", channel: "SMS", to: "Family", when: "10am, after a member misses classes", runs: "hub", auto: "absentee_texts" },
   { key: "hub:winback", section: "Absentees", step: 2, name: "Win-back texts", channel: "SMS", to: "Family", when: "After a long absence", runs: "hub", auto: "winback_texts" },
   { key: "milestones:family", section: "Members", step: 1, name: "Class milestones (100, 150, 200...)", channel: "SMS", to: "Family", when: "When a student reaches each 50 classes from 100", runs: "amaos", setting: "milestones" },

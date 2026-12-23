@@ -70,3 +70,32 @@ export async function absNsiNative(me: { name: string }, b: Row) {
   for (const r of s(fam.rows).split(",").map(Number).filter((n) => n > 1)) await sql`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values ('Absentees', ${String(r)}, '_row', 'append', ${sql.json({ Notes: " | " + stampD + " System: " + line } as never)}, ${me.name})`;
   return b.undo ? { ok: true } : { ok: true, until };
 }
+
+// 23 Dec 2026 (Mark: staff text buttons): the Absentees "Text" reply (staff type the words) and "Login reminder" (wording Mark approved
+// 30 Oct 2026), sent by AMA OS through GHL as the hub did, each with its own switch in Messages.
+const ABSLOGIN = {
+  self: "Hi {first}, great to see you back at training. Just a reminder to check in when you arrive for each class so your attendance is recorded. If you have any trouble checking in, please let us know. AMA",
+  parent: "Hi {parent}, great to see {child} back at training. Just a reminder for {child} to check in when arriving for each class so their attendance is recorded. If you have any trouble checking in, please let us know. AMA" };
+async function absFam(me: { name: string }, rowsKey: unknown) {
+  const W = await import("./wave1.ts"), L = await W.absentList(me, { dry: true, noReplies: true }) as { items?: Row[] };
+  return (L.items ?? []).find((x) => s(x.rows) === s(rowsKey)) ?? null;
+}
+export async function absTextNative(me: { name: string }, b: Row, key = "abs:reply") {
+  const text = s(b.text);
+  if (!text) return { ok: false, error: "Type a message first." };
+  if (text.length > 600) return { ok: false, error: "Keep it under 600 characters." };
+  const fam = await absFam(me, b.rows); if (!fam || !s(fam.mobile)) return { ok: false, error: "Could not find this family. Refresh and try again." };
+  const MC = await import("./msgcat.ts"); if (!(await MC.msgOn(key))) return { ok: false, error: "This text is switched off in Messages." };
+  const S = await import("./send.ts"), r = await S.sendSms(fam.mobile, text);
+  if (/no GHL contact/.test(r)) return { ok: false, error: "This family is not in GHL yet, so the text could not be sent." };
+  if (r !== "sent") return { ok: false, error: "Not sent: " + r.slice(0, 120) };
+  await sql`insert into ama_os.flow_sends (key, flow, record_id, kind, channel, to_who, body, status) values (${key + ":" + s(fam.key) + ":" + Date.now()}, 'abs', ${s(fam.key)}, ${key.split(":")[1]}, 'sms', ${s(fam.mobile)}, ${text}, 'sent')`.catch(() => {});
+  return { ok: true };
+}
+export async function absLoginNative(me: { name: string }, b: Row) {
+  const fam = await absFam(me, b.rows); if (!fam || !s(fam.mobile)) return { ok: false, error: "Could not find this family. Refresh and try again." };
+  const kids = ((fam.members as Row[]) ?? []).map((m) => s(m.first) || s(m.name).split(" ")[0]);
+  const child = kids.length > 1 ? kids.slice(0, -1).join(", ") + " and " + kids[kids.length - 1] : kids[0];
+  const text = fam.adult ? ABSLOGIN.self.replace("{first}", kids[0]) : ABSLOGIN.parent.replace("{parent}", s(fam.parent).split(" ")[0]).split("{child}").join(child);
+  return await absTextNative(me, { rows: b.rows, text }, "abs:login");
+}
