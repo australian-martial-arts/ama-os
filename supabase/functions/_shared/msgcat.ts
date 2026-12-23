@@ -21,36 +21,63 @@ export async function msgOn(key: string): Promise<boolean> {
 }
 
 async function samples(): Promise<Record<string, string>> {
-  const T = await import("./trialmsg.ts"), RB = await import("./rebooktexts.ts"), TP = await import("./tcplan.ts"), CA = await import("./campam.ts"), MS = await import("./milestones.ts");
-  const VC = await import("./voicecbtext.ts"), MC = await import("./mcflow.ts"), RA = await import("./refact.ts"), RR = await import("./refreward.ts"), HF = await import("./holdflow.ts"), CX = await import("./cxflow.ts");
-  const XM = await import("./xmashours.ts").catch(() => null); const NA = await import("./nmauto.ts"), S3 = await import("./s3auto.ts"), WBA = await import("./wbauto.ts"), LA = await import("./laterauto.ts"); const nx = { parentFirst: "Sarah", students: ["Ava Smith"], school: "Marrickville" };
+  const T = await import("./trialmsg.ts").catch((e) => { console.log("msg sample import ./trialmsg.ts " + String(e).slice(0, 120)); return {} as never; }), RB = await import("./rebooktexts.ts").catch((e) => { console.log("msg sample import ./rebooktexts.ts " + String(e).slice(0, 120)); return {} as never; }), TP = await import("./tcplan.ts").catch((e) => { console.log("msg sample import ./tcplan.ts " + String(e).slice(0, 120)); return {} as never; }), CA = await import("./campam.ts").catch((e) => { console.log("msg sample import ./campam.ts " + String(e).slice(0, 120)); return {} as never; }), MS = await import("./milestones.ts").catch((e) => { console.log("msg sample import ./milestones.ts " + String(e).slice(0, 120)); return {} as never; });
+  const VC = await import("./voicecbtext.ts").catch((e) => { console.log("msg sample import ./voicecbtext.ts " + String(e).slice(0, 120)); return {} as never; }), MC = await import("./mcflow.ts").catch((e) => { console.log("msg sample import ./mcflow.ts " + String(e).slice(0, 120)); return {} as never; }), RA = await import("./refact.ts").catch((e) => { console.log("msg sample import ./refact.ts " + String(e).slice(0, 120)); return {} as never; }), RR = await import("./refreward.ts").catch((e) => { console.log("msg sample import ./refreward.ts " + String(e).slice(0, 120)); return {} as never; }), HF = await import("./holdflow.ts").catch((e) => { console.log("msg sample import ./holdflow.ts " + String(e).slice(0, 120)); return {} as never; }), CX = await import("./cxflow.ts").catch((e) => { console.log("msg sample import ./cxflow.ts " + String(e).slice(0, 120)); return {} as never; });
+  const XM = await import("./xmashours.ts").catch(() => null); const NA = await import("./nmauto.ts").catch((e) => { console.log("msg sample import ./nmauto.ts " + String(e).slice(0, 120)); return {} as never; }), S3 = await import("./s3auto.ts").catch((e) => { console.log("msg sample import ./s3auto.ts " + String(e).slice(0, 120)); return {} as never; }), WBA = await import("./wbauto.ts").catch((e) => { console.log("msg sample import ./wbauto.ts " + String(e).slice(0, 120)); return {} as never; }), LA = await import("./laterauto.ts").catch((e) => { console.log("msg sample import ./laterauto.ts " + String(e).slice(0, 120)); return {} as never; }); const nx = { parentFirst: "Sarah", students: ["Ava Smith"], school: "Marrickville" };
   const t = Date.parse("2027-01-12T05:40:00Z"), rr = (x: string) => x.replace("{first}", "Sarah").replace("{students}", "Ava").replace("{link}", "(her own link)").replace("{class}", "Dragons").replace("{when}", "Tue 12 Jan 4:40pm").replace("{school}", "AMA Marrickville");
   const hv: Row = { "Account holder": "Sarah Smith", Students: "Ava Smith", "Trains at": "Marrickville", "Freeze ends": "2027-02-15", Reason: "holiday" };
   const ex = HF.details({ "Request ID": "H1234", "Account holder": "Sarah Smith", Students: "Ava", "Trains at": "Marrickville", Reason: "medical", "Freeze starts": "2027-01-04", "Freeze ends": "2027-02-15", Status: "approved - agreement sent" });
   const cx = { first: "Sarah", k: { text: "Ava", plural: false }, loc: "Marrickville", lastS: "Fri 29 Jan", offer: "If cost is the worry, we can look at a cheaper option.", holder: "Sarah Smith", id: "C1234", reason: "cost", students: "Ava Smith", words: "money is tight", months: 3, mobile: "0400 000 000", by: "Bianca", rating: 2, feedback: "classes too full" };
   const c = (k: string) => { try { return (CX as unknown as { cxCareText: (k: string, x: unknown) => string }).cxCareText(k, cx); } catch { return ""; } };
   const h = (k: string) => { try { return (HF as unknown as { holdCareText: (k: string, v: Row) => string }).holdCareText(k, hv); } catch { return ""; } };
-  return {
-    "trialmsg:booked": T.bookedSms("Sarah", "Ava", "Marrickville", t), "trialmsg:booked:email": "The \"You're booked\" email: the trial day and time, the address, what to bring, parking, what happens in class, bring a friend ($50 off sign up for both).",
-    "trialmsg:2h": T.twoHourSms("Sarah", "Ava", "Marrickville", t), "trialmsg:5pm": T.remindText("Sarah", "Ava", "4:40pm", "Marrickville"),
-    "trialrebook:day3": RB.rebookText("day3", "Ava Smith", "Sarah Smith", "Marrickville"), "trialrebook:day14": RB.rebookText("day14", "Ava Smith", "Sarah Smith", "Marrickville"),
-    "trialrebook:monthly": RB.rebookText("monthly", "Ava Smith", "Sarah Smith", "Marrickville"), "trialrebook:cancelled": RB.rebookText("cancelled", "Ava Smith", "Sarah Smith", "Marrickville"),
-    "tccheck:staff": "AMA Marrickville: thanks for running today's trials. Please fill in the after-trial check for the 3 trials (attended or absent, plus any notes). Takes 2 minutes: https://ama-os.train-ama.com",
-    "tcmorning:staff": TP.morningText("Concord", 2, "Monday"), "campam:staff": CA.campAmText("Tom", 34, 5, 3),
-    "milestones:family": MS.msText({ student: "Ava Smith", parent: "Sarah Smith", school: "Marrickville", n: 100 }),
-    "trialns:absent": (await import("./trialck.ts")).missedText("Sarah Smith", ["Ava Smith"], "Little Dragons", "Marrickville"),
-    "voicecb:callback": VC.cbTextBody("Sarah"), "changes:link": MC.mcText({ first: "Sarah", link: "(her own link)", students: "Ava", next: "Ninjas", starts: "Mon 1 Feb" }),
-    "referrals:first": rr(RR.MSG.first), "referrals:firstSuggest": rr(RR.MSG.firstSuggest), "referrals:confirm": rr(RR.MSG.confirm), "referrals:remind": rr(RR.MSG.remind), "referrals:vm": RA.refMemberMsg("vm", "Sarah", "Leo", "", null), "referrals:booked": RA.refMemberMsg("booked", "Sarah", "Leo", "$50 VISA gift card", new Date(t)),
-    "holds:care-start": h("start"), "holds:care-mid": h("mid"), "holds:care-back": h("back"), "holds:remind": HF.remindText(ex, "https://ama-os.train-ama.com/sign/?t=(their own link)"),
-    "holds:link": HF.signLinkText(ex, "https://ama-os.train-ama.com/sign/?t=(their own link)"),
-    "cancels:care-checkin": c("checkin"), "cancels:care-sendoff": c("sendoff"), "cancels:care-survey": c("survey"), "cancels:care-wb60": c("wb60"), "cancels:care-wb180": c("wb180"),
-    "cancels:care-early": c("early"), "cancels:care-staff": c("staff"), "cancels:lowrating": c("lowrating"),
-    "newmember:text7": NA.nmText("text7", nx), "newmember:text30": NA.nmText("text30", nx), "newmember:text90": NA.nmText("text90", nx),
-    "later:later": LA.laterText("Sarah Smith", "Ava Smith", "Marrickville", "Mon 11 Jan"),
-    "winback:remind": WBA.wbText({ family: "Sarah Smith", students: "Ava Smith, Leo Smith", school: "Marrickville" }),
-    "closesale:thanks": S3.s3ThanksText_("Sarah", "Ava", "Marrickville"), "closesale:day14": S3.s3Day14Text_("Sarah", "Ava", "Marrickville"), "closesale:day7": "Subject: " + S3.s3Day7Subject_("Ava", "Marrickville") + ". The hub's branded email: Ava's place is still here, who recommended which membership, a JOIN NOW button with her own joining link, and our phone number.",
-    "xmas:family": XM ? XM.xmasText("Sarah", "Sylvania", "2026-12-28", true) : "",
-  };
+  const out: Record<string, string> = {}; const put = async (k: string, f: () => unknown) => { try { const v = await f(); if (typeof v === "string") out[k] = v; } catch (e) { console.log("msg sample " + k + ": " + String(e).slice(0, 120)); } };
+  const P: [string, () => unknown][] = [
+    ["trialmsg:booked", () => T.bookedSms("Sarah", "Ava", "Marrickville", t)],
+    ["trialmsg:booked:email", () => "The \"You're booked\" email: the trial day and time, the address, what to bring, parking, what happens in class, bring a friend ($50 off sign up for both)."],
+    ["trialmsg:2h", () => T.twoHourSms("Sarah", "Ava", "Marrickville", t)],
+    ["trialmsg:5pm", () => T.remindText("Sarah", "Ava", "4:40pm", "Marrickville")],
+    ["trialrebook:day3", () => RB.rebookText("day3", "Ava Smith", "Sarah Smith", "Marrickville")],
+    ["trialrebook:day14", () => RB.rebookText("day14", "Ava Smith", "Sarah Smith", "Marrickville")],
+    ["trialrebook:monthly", () => RB.rebookText("monthly", "Ava Smith", "Sarah Smith", "Marrickville")],
+    ["trialrebook:cancelled", () => RB.rebookText("cancelled", "Ava Smith", "Sarah Smith", "Marrickville")],
+    ["tccheck:staff", () => "AMA Marrickville: thanks for running today's trials. Please fill in the after-trial check for the 3 trials (attended or absent, plus any notes). Takes 2 minutes: https://ama-os.train-ama.com"],
+    ["tcmorning:staff", () => TP.morningText("Concord", 2, "Monday")],
+    ["campam:staff", () => CA.campAmText("Tom", 34, 5, 3)],
+    ["milestones:family", () => MS.msText({ student: "Ava Smith", parent: "Sarah Smith", school: "Marrickville", n: 100 })],
+    ["trialns:absent", async () => (await import("./trialck.ts")).missedText("Sarah Smith", ["Ava Smith"], "Little Dragons", "Marrickville")],
+    ["voicecb:callback", () => VC.cbTextBody("Sarah")],
+    ["changes:link", () => MC.mcText({ first: "Sarah", link: "(her own link)", students: "Ava", next: "Ninjas", starts: "Mon 1 Feb" })],
+    ["referrals:first", () => rr(RR.MSG.first)],
+    ["referrals:firstSuggest", () => rr(RR.MSG.firstSuggest)],
+    ["referrals:confirm", () => rr(RR.MSG.confirm)],
+    ["referrals:remind", () => rr(RR.MSG.remind)],
+    ["referrals:vm", () => RA.refMemberMsg("vm", "Sarah", "Leo", "", null)],
+    ["referrals:booked", () => RA.refMemberMsg("booked", "Sarah", "Leo", "$50 VISA gift card", new Date(t))],
+    ["holds:care-start", () => h("start")],
+    ["holds:care-mid", () => h("mid")],
+    ["holds:care-back", () => h("back")],
+    ["holds:remind", () => HF.remindText(ex, "https://ama-os.train-ama.com/sign/?t=(their own link)")],
+    ["holds:link", () => HF.signLinkText(ex, "https://ama-os.train-ama.com/sign/?t=(their own link)")],
+    ["cancels:care-checkin", () => c("checkin")],
+    ["cancels:care-sendoff", () => c("sendoff")],
+    ["cancels:care-survey", () => c("survey")],
+    ["cancels:care-wb60", () => c("wb60")],
+    ["cancels:care-wb180", () => c("wb180")],
+    ["cancels:care-early", () => c("early")],
+    ["cancels:care-staff", () => c("staff")],
+    ["cancels:lowrating", () => c("lowrating")],
+    ["newmember:text7", () => NA.nmText("text7", nx)],
+    ["newmember:text30", () => NA.nmText("text30", nx)],
+    ["newmember:text90", () => NA.nmText("text90", nx)],
+    ["later:later", () => LA.laterText("Sarah Smith", "Ava Smith", "Marrickville", "Mon 11 Jan")],
+    ["winback:remind", () => WBA.wbText({ family: "Sarah Smith", students: "Ava Smith, Leo Smith", school: "Marrickville" })],
+    ["closesale:thanks", () => S3.s3ThanksText_("Sarah", "Ava", "Marrickville")],
+    ["closesale:day14", () => S3.s3Day14Text_("Sarah", "Ava", "Marrickville")],
+    ["closesale:day7", () => "Subject: " + S3.s3Day7Subject_("Ava", "Marrickville") + ". The hub's branded email: Ava's place is still here, who recommended which membership, a JOIN NOW button with her own joining link, and our phone number."],
+    ["xmas:family", () => XM ? XM.xmasText("Sarah", "Sylvania", "2026-12-28", true) : ""],
+  ];
+  for (const [k, f] of P) await put(k, f);
+  return out;
 }
 
 const CAT: Msg[] = [
