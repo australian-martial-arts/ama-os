@@ -2116,7 +2116,84 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
     var SECN = { sales: 'Sales', marketing: 'Marketing', retention: 'Retention' }, SECG = [['Tool', 'Tools'], ['SOP', 'SOPs'], ['Script', 'Scripts'], ['System', 'Systems and logins']];
     var SECX = { sales: [['Book a trial', 'book'], ['Trials', 'list:followup'], ['Close the sale', 'list:close'], ['New members', 'list:newmembers'], ['Referrals', 'referrals']],
       marketing: [['Promotions', 'list:promos'], ['Referrals', 'referrals'], ['Media opt-outs', 'list:mediaopt']], retention: [['Holds', 'list:holds'], ['Cancellations', 'list:cancels'], ['Absent follow-up', 'list:absent'], ['Failed payments', 'failpay'], ['Students (EFC)', 'list:students']] };
+    /* 23 Dec 2026 (Tate: "lets redo the marketing screen"): leads and results by where they heard about AMA, the next week of social
+       posts, live promotions and top referrers, and poster requests sent straight from AMA OS (the hub still emails Laurie, same wording). */
+    var MKT = { days: 30 };
+    function mktCss() { if ($('mktCss')) return; var s = document.createElement('style'); s.id = 'mktCss'; s.textContent =
+      '.mk-top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}.mk-top h2{margin:0;flex:1}' +
+      '.mk-seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--panel)}.mk-seg button{border:0;background:none;padding:6px 12px;font-size:13px;color:var(--ink-2)}.mk-seg button.on{background:var(--panel-2);color:var(--ink);font-weight:600;box-shadow:inset 0 -2px 0 var(--green)}' +
+      '.mk-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}.mk-stat{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}.mk-stat span{display:block;font-size:13px;color:var(--ink-3)}.mk-stat b{display:block;font-size:28px;font-weight:600;font-variant-numeric:tabular-nums;margin:4px 0 2px}.mk-stat small{font-size:12px;color:var(--ink-3)}' +
+      '.mk-grid{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:16px;align-items:start}.mk-card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px;margin-bottom:16px}.mk-card h3{font-size:16px;font-weight:600;margin:0 0 4px;display:flex;align-items:center;gap:8px}.mk-card h3 a,.mk-card h3 button{margin-left:auto;font-size:13px;font-weight:500;color:var(--green);background:none;border:0;padding:0;text-decoration:none}.mk-card .note{margin:0 0 12px}' +
+      '.mk-src{display:grid;grid-template-columns:minmax(120px,1.2fr) 2fr 44px 44px 44px;gap:8px 12px;align-items:center;font-size:14px}.mk-src .h{font-size:12px;color:var(--ink-3);text-align:right}.mk-src .h:first-child,.mk-src .h:nth-child(2){text-align:left}.mk-src .n{text-align:right;font-variant-numeric:tabular-nums}.mk-bar{height:10px;border-radius:5px;background:var(--panel-2);position:relative;overflow:hidden}.mk-bar i{position:absolute;left:0;top:0;bottom:0;border-radius:5px;background:var(--line-2)}.mk-bar i.c{background:#7fb593}.mk-bar i.j{background:var(--green)}' +
+      '.mk-key{display:flex;gap:14px;font-size:12px;color:var(--ink-3);margin-top:12px}.mk-key i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}' +
+      '.mk-list{display:flex;flex-direction:column}.mk-row{display:flex;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line);font-size:14px}.mk-row:first-child{border-top:0}.mk-row .w{flex:1;min-width:0}.mk-row .w span{display:block;font-size:12px;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mk-row .d{font-size:12px;color:var(--ink-3);font-variant-numeric:tabular-nums;white-space:nowrap;width:72px}.mk-row img{width:40px;height:40px;border-radius:8px;object-fit:cover;background:var(--panel-2)}.mk-row .n{font-variant-numeric:tabular-nums;text-align:right;min-width:28px}' +
+      '.mk-pill{font-size:12px;padding:2px 8px;border-radius:6px;background:var(--panel-2);color:var(--ink-2);white-space:nowrap}.mk-pill.ok-w{background:var(--warn-bg);color:var(--gold-ink)}.mk-pill.p{background:var(--hot-bg);color:var(--err)}' +
+      '.mk-form{display:grid;grid-template-columns:1fr 1fr;gap:10px}.mk-form label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--ink-3)}.mk-form .f{grid-column:1/3}.mk-form input,.mk-form select,.mk-form textarea{font:inherit;font-size:14px;color:var(--ink);background:var(--panel);border:1px solid var(--line-2);border-radius:8px;padding:8px 10px}.mk-form textarea{resize:vertical}' +
+      '.mk-go{background:var(--green);color:#fff;border:0;border-radius:8px;padding:8px 16px;font-weight:600}.mk-go:disabled{opacity:.6}.mk-links{display:flex;flex-wrap:wrap;gap:8px}' +
+      '@media(max-width:900px){.mk-grid{grid-template-columns:1fr}.mk-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.mk-src{grid-template-columns:minmax(100px,1fr) 1fr 36px 36px 36px}}';
+      document.head.appendChild(s); }
+    function loadMkt() {
+      var el = $('tabSec'); mktCss();
+      if (!el.querySelector('.mk-top')) el.innerHTML = '<div class="mk-top"><h2 class="sec">Marketing</h2></div><p class="note">Loading…</p>';
+      hubAct({ kind: 'mktdash', days: MKT.days }).then(function (j) { if (CUR !== 'sec:marketing') return; mktDraw(el, j); })
+        .catch(function (e) { if (CUR === 'sec:marketing') el.innerHTML = '<h2 class="sec">Marketing</h2><p class="msg err">' + esc(e.message || 'Could not load.') + '</p>'; });
+    }
+    function mktDraw(el, j) {
+      if (!j || !j.ok) { el.innerHTML = '<h2 class="sec">Marketing</h2><p class="msg err">' + esc((j && j.error) || 'Could not load.') + '</p>'; return; }
+      var T = j.totals || {}, pct = function (a, b) { return b ? Math.round(a * 100 / b) + '%' : '–'; }, per = { 7: 'last 7 days', 30: 'last 30 days', 90: 'last 90 days' }[j.days];
+      var fd = function (x) { var d = new Date(x); return isNaN(d) ? '' : d.toLocaleString('en-AU', { timeZone: 'Australia/Sydney', weekday: 'short', day: 'numeric', month: 'short' }); };
+      var ft = function (x) { var d = new Date(x); return isNaN(d) ? '' : d.toLocaleString('en-AU', { timeZone: 'Australia/Sydney', hour: 'numeric', minute: '2-digit' }).replace(' ', ''); };
+      var h = '<div class="mk-top"><h2 class="sec">Marketing</h2><div class="mk-seg">' + [7, 30, 90].map(function (d) { return '<button type="button" data-mkd="' + d + '"' + (d === j.days ? ' class="on"' : '') + '>' + d + ' days</button>'; }).join('') + '</div></div>';
+      h += '<div class="mk-stats">' +
+        '<div class="mk-stat"><span>Trials booked</span><b>' + (T.trials || 0) + '</b><small>' + esc(per) + ', rebookings left out</small></div>' +
+        '<div class="mk-stat"><span>Came to their trial</span><b>' + (T.came || 0) + '</b><small>' + pct(T.came, T.trials) + ' of trials booked</small></div>' +
+        '<div class="mk-stat"><span>Joined</span><b>' + (T.joined || 0) + '</b><small>' + pct(T.joined, T.trials) + ' of trials booked</small></div>' +
+        '<div class="mk-stat"><span>Referred families joined</span><b>' + ((j.referrals || {}).total || 0) + '</b><small>' + esc(per) + '</small></div></div>';
+      var S = j.sources || [], mx = Math.max.apply(null, [1].concat(S.map(function (x) { return x.trials; })));
+      h += '<div class="mk-grid"><div>';
+      h += '<div class="mk-card"><h3>Where trials came from</h3><p class="note">From “How did you hear about us” on the trial booking. Joined means a new member with the same mobile.</p>' +
+        (S.length ? '<div class="mk-src"><div class="h">Source</div><div class="h"></div><div class="h">Trials</div><div class="h">Came</div><div class="h">Joined</div>' + S.map(function (x) {
+          return '<div>' + esc(x.source) + '</div><div class="mk-bar"><i style="width:' + (x.trials * 100 / mx) + '%"></i><i class="c" style="width:' + (x.came * 100 / mx) + '%"></i><i class="j" style="width:' + (x.joined * 100 / mx) + '%"></i></div><div class="n">' + x.trials + '</div><div class="n">' + x.came + '</div><div class="n">' + x.joined + '</div>'; }).join('') + '</div>' +
+          '<div class="mk-key"><span><i style="background:var(--line-2)"></i>Booked</span><span><i style="background:#7fb593"></i>Came</span><span><i style="background:var(--green)"></i>Joined</span></div>' : '<p class="note">No trials booked in this period.</p>') + '</div>';
+      var So = j.social || {}, N = So.next || [];
+      h += '<div class="mk-card"><h3>Social posts, next 7 days' + (I.social.can() ? '<button type="button" data-sx="social">Open social posts</button>' : '') + '</h3><p class="note">' +
+        (So.waiting ? So.waiting + ' waiting for an OK' : 'Nothing waiting for an OK') + (So.problems ? ' · ' + So.problems + ' with a problem' : '') + '</p>' +
+        (N.length ? '<div class="mk-list">' + N.map(function (p) { return '<div class="mk-row"><div class="d">' + esc(fd(p.at)) + '<br>' + esc(ft(p.at)) + '</div>' + (p.thumb ? '<img src="' + esc(p.thumb) + '" alt="" loading="lazy">' : '') + '<div class="w">' + esc(p.caption || '(no caption)') + '<span>' + esc(p.kind || 'post') + (p.accounts ? ' · ' + p.accounts + (p.accounts === 1 ? ' account' : ' accounts') : '') + '</span></div><span class="mk-pill' + (p.status === 'waiting' ? ' ok-w' : p.status === 'problem' ? ' p' : '') + '">' + esc(p.status === 'waiting' ? 'Needs OK' : p.status === 'problem' ? 'Problem' : 'Scheduled') + '</span></div>'; }).join('') + '</div>' : '<p class="note">Nothing set to post in the next 7 days.</p>') + '</div>';
+      var Rq = j.requests || [];
+      h += '<div class="mk-card" id="mkReq"><h3>Request a poster or marketing asset</h3><p class="note">Laurie gets an email with everything she needs and contacts you if she has questions.</p>' +
+        '<div class="mk-form"><label>What do you need<select data-mk="what"><option value="">Choose</option>' + ['Poster', 'Social media post', 'Flyer', 'Banner', 'Email or newsletter', 'Video', 'Other'].map(function (x) { return '<option>' + x + '</option>'; }).join('') + '</select></label>' +
+        '<label>School<select data-mk="school"><option value="">Choose</option>' + ['All schools', 'Marrickville', 'Concord', 'Sydenham', 'Auburn', 'Sylvania'].map(function (x) { return '<option>' + x + '</option>'; }).join('') + '</select></label>' +
+        '<label>Size or format<input data-mk="size" placeholder="A3 poster, Instagram story"></label><label>Needed by<input data-mk="by" type="date"></label>' +
+        '<label class="f">Wording to include<textarea data-mk="words" rows="3" placeholder="Headline, dates, offer, anything that must be on it"></textarea></label>' +
+        '<label class="f">Notes and reference links<textarea data-mk="notes" rows="2" placeholder="Links to examples, where it will be used"></textarea></label>' +
+        '<div class="f"><button type="button" class="mk-go" id="mkSend">Send to Laurie</button> <span class="note" id="mkMsg"></span></div></div>' +
+        (Rq.length ? '<div class="tday" style="margin-top:16px">Sent from AMA OS</div><div class="mk-list">' + Rq.map(function (r) { return '<div class="mk-row"><div class="d">' + esc(fd(r.at)) + '</div><div class="w">' + esc(r.what) + ' for ' + esc(r.school) + '<span>' + esc(r.by) + (r.needBy ? ' · needed by ' + esc(fd(r.needBy + 'T00:00:00')) : '') + '</span></div>' + (r.ok ? '' : '<span class="mk-pill p">Email failed</span>') + '</div>'; }).join('') + '</div>' : '') + '</div>';
+      h += '</div><div>';
+      var P = j.promos || [];
+      h += '<div class="mk-card"><h3>Promotions<button type="button" data-sx="list:promos">Open promotions</button></h3>' +
+        (P.length ? '<div class="mk-list">' + P.map(function (p) { return '<div class="mk-row"><div class="w"><b style="font-weight:600">' + esc(p.name) + '</b><span>' + esc([p.status, p.start ? 'from ' + fd(p.start + 'T00:00:00') : '', p.length].filter(Boolean).join(' · ')) + '</span></div><div class="n" title="Hand-outs given">' + p.handouts + '<span class="note" style="display:block;font-size:11px">given</span></div><div class="n">' + p.came + '<span class="note" style="display:block;font-size:11px">came</span></div><div class="n">' + p.joined + '<span class="note" style="display:block;font-size:11px">joined</span></div></div>'; }).join('') + '</div>' : '<p class="note">No live promotions.</p>') + '</div>';
+      var R = (j.referrals || {}).top || [];
+      h += '<div class="mk-card"><h3>Top referrers<button type="button" data-sx="referrals">Open referrals</button></h3><p class="note">Families who referred someone who joined, ' + esc(per) + '.</p>' +
+        (R.length ? '<div class="mk-list">' + R.map(function (r) { return '<div class="mk-row"><div class="w">' + esc(r.who) + '</div><div class="n">' + r.n + '</div></div>'; }).join('') + '</div>' : '<p class="note">No referrals joined in this period.</p>') + '</div>';
+      h += '<div class="mk-card"><h3>Also in Marketing</h3><div class="mk-links"><button type="button" class="chip" data-sx="list:mediaopt">Media opt-outs</button></div><div id="mkTools"></div></div>';
+      h += '</div></div>';
+      el.innerHTML = h;
+      Array.prototype.forEach.call(el.querySelectorAll('[data-sx]'), function (b) { b.onclick = function () { go(b.dataset.sx); }; });
+      Array.prototype.forEach.call(el.querySelectorAll('[data-mkd]'), function (b) { b.onclick = function () { MKT.days = +b.dataset.mkd; loadMkt(); }; });
+      $('mkSend').onclick = function () {
+        var g = function (k) { var x = el.querySelector('[data-mk="' + k + '"]'); return x ? x.value.trim() : ''; }, msg = $('mkMsg'), btn = this;
+        if (!g('what') || !g('school')) { msg.textContent = 'Choose what you need and the school.'; return; }
+        btn.disabled = true; msg.textContent = 'Sending…';
+        hubAct({ kind: 'mkreq', what: g('what'), school: g('school'), size: g('size'), words: g('words'), by: g('by'), notes: g('notes') }).then(function (r) {
+          btn.disabled = false; if (r && r.ok) { msg.textContent = 'Sent. Laurie has it.'; toast('Sent to Laurie.'); loadMkt(); } else msg.textContent = (r && r.error) || 'Could not send.'; })
+          .catch(function (e) { btn.disabled = false; msg.textContent = e.message || 'Could not send.'; });
+      };
+      hubRead({ kind: 'links' }, 'sec:marketing:links', function (k) { var box = $('mkTools'); if (!box || !k || !k.ok) return;
+        var L = (k.links || []).filter(function (x) { return String(x.s).toLowerCase() === 'marketing'; }); if (!L.length) return;
+        box.innerHTML = SECG.map(function (g) { var M = L.filter(function (x) { return x.t === g[0]; }); if (!M.length) return ''; return '<div class="tday" style="margin-top:12px">' + g[1] + '</div><div class="mk-list">' + M.map(function (x) { return '<div class="mk-row"><div class="w">' + (x.url ? '<a href="' + esc(x.url) + '" target="_blank" rel="noopener">' + esc(x.title) + ' &#8599;</a>' : esc(x.title)) + (x.note ? '<span>' + esc(x.note) + '</span>' : '') + '</div></div>'; }).join('') + '</div>'; }).join(''); });
+    }
     function loadSec(key) {
+      if (key === 'marketing') return loadMkt();
       var el = $('tabSec'); el.innerHTML = '<h2 class="sec">' + esc(SECN[key] || key) + '</h2><p class="note">Loading…</p>';
       hubRead({ kind: 'links' }, 'sec:' + key, function (j) {
         if (CUR !== 'sec:' + key) return;
@@ -6268,7 +6345,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
       var READ = { myday: 1, mywork: 1, approvals: 1, nmlist: 1, abslist: 1, chaselist: 1, cxlist: 1, cxsent: 1, followups: 1, holdlist: 1, reqlist: 1, replylist: 1, reflist: 1, stocklist: 1, pvlist: 1,
         printreq: 1, hubreq: 1, check: 1, shifts: 1, failpay: 1, absvideo: 1, liveatt: 1, partyhub: 1, camphub: 1, links: 1, ihub: 1, epblist: 1, payroster: 1, payweek: 1, payleave: 1, paycover: 1, paystaff: 1,
         gradelist: 1, efcchecks: 1, efclive: 1, efcuse: 1, trialopts: 1, todo: 1, upcoming: 1, stars: 1, staff: 1, ppf: 1, skills: 1, myavail: 1, evcal: 1, mgmt: 1, mgmtpeople: 1, ytd: 1, retention: 1, moves: 1, upd: 1, promo: 1, ionb: 1, partners: 1, winback: 1, shopsales: 1, help: 1, curr: 1 }; // 9 Dec 2026: promotions, onboarding, partners, win-back, sales, help and curriculum open from this device's copy at once
-      var LOOK = { callnow: 1, holdefc: 1, famsearch: 1, family: 1, stucard: 1, stuinfo: 1, ghlcid: 1, trialslots: 1, trialfind: 1, trialinfo: 1, trialinfoev: 1, cxlookup: 1, reqhistory: 1, myaccess: 1, whoami: 1, help: 1, clog: 1, docopen: 1, efcatt: 1, camplink: 1, epbtoken: 1, reclast: 1, gcget: 1, gcwho: 1, execget: 1, meetget: 1, meetsearch: 1, meetdecisions: 1 };
+      var LOOK = { mktdash: 1, callnow: 1, holdefc: 1, famsearch: 1, family: 1, stucard: 1, stuinfo: 1, ghlcid: 1, trialslots: 1, trialfind: 1, trialinfo: 1, trialinfoev: 1, cxlookup: 1, reqhistory: 1, myaccess: 1, whoami: 1, help: 1, clog: 1, docopen: 1, efcatt: 1, camplink: 1, epbtoken: 1, reclast: 1, gcget: 1, gcwho: 1, execget: 1, meetget: 1, meetsearch: 1, meetdecisions: 1 };
       var READ_ACTS = { list: 1, me: 1, mine: 1, cal: 1, queue: 1, get: 1, cfg: 1, day: 1 }, FILTERS = { kind: 1, loc: 1, date: 1, view: 1, week: 1, school: 1, type: 1, month: 1, period: 1, mon: 1, days: 1, from: 1, fresh: 1 };
       var PFX = 'osswr:', MAXAGE = 14 * 3600e3, QUIET = 15000;
       var who = function () { return String((DJ && DJ.me && DJ.me.name) || (window.AMA_HUB_USER || {}).name || '').toLowerCase(); };
