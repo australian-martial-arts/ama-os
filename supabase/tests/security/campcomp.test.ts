@@ -32,5 +32,18 @@ Deno.test("comp: Mark, Hakan and Tate only, with a reason, every child, once", a
   assert(/already paid \(comp\)/.test(String((await W.campComp(tate, { id: "HC1", reason: "again" })).error)), "not twice (pending change counts)");
   assert(/already paid/.test(String((await W.campComp(tate, { id: "HC2", reason: "prize" })).error)), "a paid booking stays paid");
   assert(/not found/.test(String((await W.campComp(tate, { id: "NOPE", reason: "prize" })).error)));
+});
+Deno.test("top-up paid: Mark, Hakan and Tate only, says how, only what's owing", async () => {
+  await setup();
+  await db`update ama_os.mirror set data = data || '{"Top-up ref":"sq1","Top-up owing":160}' where source = 'Camp bookings' and key = 'r4'`;
+  assertEquals((await W.campTopup(bianca, { id: "HC2", how: "cash" })).ok, false);
+  assert(/Say how/.test(String((await W.campTopup(tate, { id: "HC2", how: "" })).error)));
+  assert(/Nothing owing/.test(String((await W.campTopup(tate, { id: "HC1", how: "cash" })).error)));
+  const r = await W.campTopup(tate, { id: "HC2", how: "card at the desk" });
+  assertEquals([r.ok, r.paid], [true, 160]);
+  const f = (await db`select fields from ama_os.hub_outbox order by id desc limit 1`)[0].fields as Record<string, unknown>;
+  assert((f["Top-up paid at"] as Record<string, unknown>).$date);
+  assert(/\[Top-up \$160 paid \(card at the desk\), marked by Tate H/.test(String(f.Notes)));
+  assert(/Nothing owing/.test(String((await W.campTopup(tate, { id: "HC2", how: "cash" })).error)), "not twice");
   await db.end();
 });

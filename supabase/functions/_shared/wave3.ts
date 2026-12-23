@@ -168,6 +168,19 @@ export async function campComp(me: Me, b: Row): Promise<Row> {
     "Notes": (s(r["Notes"]) ? s(r["Notes"]) + " | " : "") + "Comped by " + me.name + " " + stamp() + " (was $" + (Number(r["Total"]) || 0) + "): " + why }, me.name);
   return { ok: true, children: rs.length, told: false };
 }
+/* 23 Dec 2026 (Tate: "add top-up button"): mark an add-a-day top-up paid (paid another way than the Square link: cash, card at the desk).
+   Mark, Hakan and Tate only. Stamps 'Top-up paid at' on every row of the booking still owing and notes how, through the hub's tab. Sends nothing. */
+export async function campTopup(me: Me, b: Row): Promise<Row> {
+  if (!["mark", "hakan", "tate"].includes(me.first.toLowerCase())) return { ok: false, error: "Only Mark, Hakan and Tate can mark a top-up paid." };
+  const id = s(b.id), how = s(b.how).trim().slice(0, 100); if (!id) return { ok: false, error: "No booking." };
+  if (how.length < 2) return { ok: false, error: "Say how they paid (for example: cash, card at the desk)." };
+  const rs = (await tab("Camp bookings", "Booking ID")).filter((x) => s(x["Booking ID"]) === id && x._row > 1 && x._row < 1e9 && s(x["Top-up ref"]) && !s(x["Top-up paid at"]));
+  if (!rs.length) return { ok: false, error: "Nothing owing on that booking." };
+  let total = 0;
+  for (const r of rs) { const owe = Number(r["Top-up owing"]) || 0; total += owe;
+    await rowSet(r._row, { "Top-up paid at": { $date: new Date().toISOString() }, "Notes": (s(r["Notes"]) + " [Top-up $" + owe + " paid (" + how + "), marked by " + me.name + " " + stamp() + "]").trim() }, me.name); }
+  return { ok: true, paid: total };
+}
 export async function campHub(me: Me, b: Row) {
   const first = me.name.toLowerCase().split(" ")[0], noMoney = ["laurie", "phu"].includes(first);
   const [rows, staffRows, appr, log, people] = await Promise.all([tab("Camp bookings", "Booking ID"), tab("Camp staff", "Emp ID"), tab("Camp roster", "Emp ID"), tab("Camp roster log", "At"), depMeta().then((m) => m.people)]);
