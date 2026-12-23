@@ -18691,12 +18691,15 @@ function campUrgency_(n) { return n >= 15 ? 'Only a few spots left' : n >= 9 ? '
    (bookings, check-in, run sheet, results) shows them with no double entry. Test mode until Mark says go live:
    bookings are marked TEST, no payment is taken and nothing is sent. Texts stay off until Mark approves the wording. */
 const PNOPUB = {
-  live: true, date: '2026-12-19', title: "Christmas Parents' Night Out", // 27 Nov 2026 (Mark): go live
-  label: 'Saturday 19 December', // 1 Dec 2026: was stuck inside the comment above (texts said 'on undefined')
-  start: '4:00pm', end: '7:00pm', startT: '16:00', endT: '19:00', price: 60, cap: 40, // 27 Nov 2026 (Mark): $60 for the 3 hours
+  // 23 Dec 2026 (Laurie): now the Valentine's night (Laurie's event in PNO events, PNMXZJXAZ9). Preview (live: false) until Mark OKs the page and
+  // the texts below: test bookings only, no payment, nothing sent. Christmas was: 2026-12-19, 'Saturday 19 December', 4 to 7pm.
+  live: false, date: '2027-02-13', title: "Valentine's Parents' Night Out",
+  label: 'Saturday 13 February', day: '13th', tag: 'pno valentines 2027',
+  theme: 'martial arts games, Valentine\'s challenges and heart craft, and a pizza dinner', dress: 'Red and pink outfits welcome.',
+  start: '5:00pm', end: '8:00pm', startT: '17:00', endT: '20:00', price: 60, cap: 40, // 27 Nov 2026 (Mark): $60 for the 3 hours
   minAge: 3, maxAge: 12, // 1 Dec 2026: was stuck inside the comment above (ages showed 'undefined' and every booking was refused)
   where: 'AMA Marrickville, Studio 35/142 Addison Rd, Marrickville', school: 'Marrickville',
-  pageUrl: 'https://train.australianmartialarts.com.au/parents-night-out-christmas-2026', refundHours: 48, coordinator: 'Hakan', // GHL page 'Christmas Parents Night Out 2026' in the AMA Admin Hub funnel
+  pageUrl: 'https://ama-os.train-ama.com/pno/valentines-2027.html', refundHours: 48, coordinator: 'Hakan', // GHL page 'Christmas Parents Night Out 2026' in the AMA Admin Hub funnel
   parentTextsOn: true, staffAlertOn: false, remindOn: true, emailOn: true // 7 Dec 2026 (Mark): confirmation email approved (wording 7 Dec 2:18pm). 27 Nov 2026: parent confirmation and day-before texts approved with go live; staff alert waits for Mark's OK
 };
 function pnoPubSheets_() { return { E: staffSheet_(EVT.pno.ev, EVT.evCols), P: staffSheet_(EVT.pno.pp, EVT.ppCols) }; }
@@ -18780,7 +18783,7 @@ function pnoPubGhl_(first, last, mobile, email, b) {
   cf.push({ id: 'vNV52sCafezzChPAoQhi', field_value: b.marketing ? 'Yes - Please keep me updated about AMA programs and events via SMS and email' : 'No thank you' });
   cf.push({ id: 'eZFgyHNPh2U5Us0PBoNq', field_value: b.photos ? 'Yes - happy for photos of these students to be shared' : 'No thank you' });
   const r = ghlPost_('/contacts/upsert', { locationId: CONFIG.locationId, firstName: first, lastName: last, email: email || undefined, phone: normalisePhone_(mobile) || undefined,
-    tags: ['parents night out', 'pno christmas 2026'].concat(PNOPUB.live ? [] : ['pno test']), source: "Parents' Night Out page" + (u.utm_source ? ' (' + String(u.utm_source).slice(0, 40) + ')' : ''), customFields: cf });
+    tags: ['parents night out', PNOPUB.tag].concat(PNOPUB.live ? [] : ['pno test']), source: "Parents' Night Out page" + (u.utm_source ? ' (' + String(u.utm_source).slice(0, 40) + ')' : ''), customFields: cf });
   if (r.code >= 300) Logger.log('pnoPubGhl_ ' + r.code + ' ' + String(r.body).slice(0, 200));
   return r.code < 300;
 }
@@ -18824,16 +18827,16 @@ function pnoPubAfterPaid_(id) {
 function pnoPubKids_(rs) { const n = rs.map(function (r) { return String(r.name).trim().split(/\s+/)[0]; }); return n.length < 2 ? n[0] : n.slice(0, -1).join(', ') + ' and ' + n[n.length - 1]; }
 function pnoPubConfirmText_(rs) {
   const first = String(rs[0].data.parent || '').trim().split(/\s+/)[0];
-  return 'Hi ' + first + '! 🎄 ' + pnoPubKids_(rs) + (rs.length > 1 ? ' are' : ' is') + ' booked for AMA\'s ' + PNOPUB.title + ' on ' + PNOPUB.label + '.\n' +
-    'Drop-off ' + PNOPUB.start + ', pick-up ' + PNOPUB.end + ' at AMA Marrickville, Studio 35/142 Addison Rd. Dinner and snacks are included. Christmas outfits and Santa hats welcome! 🎅\n\n' +
+  return 'Hi ' + first + '! ' + pnoPubKids_(rs) + (rs.length > 1 ? ' are' : ' is') + ' booked for AMA\'s ' + PNOPUB.title + ' on ' + PNOPUB.label + '.\n' + // 23 Dec 2026: no emoji in texts; theme from PNOPUB
+    'Drop-off ' + PNOPUB.start + ', pick-up ' + PNOPUB.end + ' at AMA Marrickville, Studio 35/142 Addison Rd. Dinner and snacks are included. ' + PNOPUB.dress + '\n\n' +
     'Got a friend who\'d love a night off too? Send them this link to save their spot: ' + pnoPubShare_(rs[0].data.bookingId) + '\n\nAny questions, just reply or call (02) 9569 1943. Enjoy your night! AMA';
 }
 function pnoPubRemindText_(first, kids) {
-  return 'Hi ' + first + '! 🎄 See ' + kids + ' tomorrow for our ' + PNOPUB.title + ', ' + PNOPUB.start + ' to ' + PNOPUB.end + ' at AMA Marrickville. Dinner is on us, and Christmas outfits are welcome! ' +
+  return 'Hi ' + first + '! See ' + kids + ' tomorrow for our ' + PNOPUB.title + ', ' + PNOPUB.start + ' to ' + PNOPUB.end + ' at AMA Marrickville. Dinner is on us. ' + PNOPUB.dress + ' ' +
     'Please let us know about any changes to medical details or who is picking up. Enjoy your night off! AMA';
 }
 function pnoPubStaffText_(rs) {
-  return "New Parents' Night Out booking 🎄 " + String(rs[0].data.parent || '').trim() + ' (' + rs[0].mobile + ')\n' +
+  return "New Parents' Night Out booking: " + String(rs[0].data.parent || '').trim() + ' (' + rs[0].mobile + ')\n' +
     rs.map(function (r) { return '• ' + r.name + (r.data.age ? ', ' + r.data.age : '') + ', ' + r.type.toLowerCase() + (r.data.medical && r.data.medical !== 'None' ? '\n  ⚠️ ' + r.data.medical : ''); }).join('\n') +
     '\n$' + rs.length * PNOPUB.price + ' paid. Full list in the hub: Business > Parents\' Night Out.';
 }
@@ -26150,10 +26153,10 @@ function pnoPubEmailText_(rs) {
   const L = ['Hi ' + first + ',', '', "You're all booked for AMA's " + PNOPUB.title + '! Here are your details.', '', 'Booking: ' + d0.bookingId];
   rs.forEach(function (r) { L.push(String(r.name).trim() + (r.data.age ? ' (age ' + r.data.age + ')' : '')); });
   L.push('Total paid: $' + tot, '', 'When: ' + PNOPUB.label + '. Drop-off ' + PNOPUB.start + ', pick-up ' + PNOPUB.end, 'Where: AMA Marrickville, Studio 35/142 Addison Rd, Marrickville', '',
-    'The night includes martial arts games, Christmas challenges and craft, and a pizza dinner. Christmas outfits and Santa hats welcome!', '',
+    'The night includes ' + PNOPUB.theme + '. ' + PNOPUB.dress, '',
     "Pick-up: we'll only release children to the people you listed on your booking.", '',
     "Know another family who'd love a night off? Send them this link to save their spot: " + pnoPubShare_(d0.bookingId), '',
-    'Need to change something or have a question? Just reply to this email or call us on (02) 9569 1943.', '', 'See you on the 19th!', 'The AMA team');
+    'Need to change something or have a question? Just reply to this email or call us on (02) 9569 1943.', '', 'See you on the ' + PNOPUB.day + '!', 'The AMA team');
   return { subject: "You're booked for AMA's " + PNOPUB.title, text: L.join('\n') };
 }
 function pnoPubEmail_(rs) {
