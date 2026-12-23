@@ -9265,7 +9265,7 @@ function actReportEmail_(R) {
 function staffDailyReport() {
   if (!ACT.on) return;
   const R = actReportData_(new Date()), team = mydayTeam_(new Date(), actRowsByName_(new Date())), q = mydayQueues_(true).filter(function (g) { return g.k !== '__desk'; }), txt = actShortText_(R, team, q), mail = actTargetEmail_(R, team, q) + '\n\n' + actReportEmail_(R);
-  mgmtMobiles_(ACT.reportTo).forEach(function (p) {
+  (amaosOwns_('staffreport') ? [] : mgmtMobiles_(ACT.reportTo)) /* 24 Dec 2026 (Mark): AMA OS sends the 7pm report once switched in Automations; the checks and EFC sync below still run here */.forEach(function (p) {
     try { Logger.log('report sms ' + p.name + ': ' + (sendSms_(p.mobile, txt) ? 'sent' : 'NOT sent')); } catch (e) { Logger.log('report sms ' + p.name + ': ' + e); }
     try {
       const cid = ghlContactIdByPhone_(p.mobile), c = cid ? ((ghlFetch_('/contacts/' + cid, {}).contact) || {}) : {};
