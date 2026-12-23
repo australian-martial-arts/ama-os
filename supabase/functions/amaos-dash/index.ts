@@ -146,6 +146,12 @@ async function askHubToCopy(who: string) {
   const p = fetch(HUB_EXEC, { method: "POST", headers: { "content-type": "application/json" }, redirect: "follow", body: JSON.stringify({ kind: "amaoswrite", key: Deno.env.get("AMAOS_SYNC_KEY") ?? "", who, act: "outbox" }) }).then((x) => x.text()).catch(() => "");
   const rt = (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime; if (rt) rt.waitUntil(p); else await p;
 }
+/** 23 Dec 2026 (Tate: "it said added but cant find it"): after a camp change AMA OS writes into the hub's tab, wait for the hub to copy it
+ *  (not in the background) and drop the saved camp screens, so the reload that follows shows the change instead of the copy from before. */
+async function campWritten(who: string) {
+  try { await Promise.race([fetch(HUB_EXEC, { method: "POST", headers: { "content-type": "application/json" }, redirect: "follow", body: JSON.stringify({ kind: "amaoswrite", key: Deno.env.get("AMAOS_SYNC_KEY") ?? "", who, act: "outbox" }) }).then((x) => x.text()), new Promise((r) => setTimeout(r, 25000))]); } catch { /* the 5-minute copy still runs */ }
+  await sql`delete from ama_os.cache where key like 'hub:%:camphub' or key like 'mgswr:camphub:%'`.catch(() => {});
+}
 /** 11 Dec 2026: newly native hub actions checked against the hub once after they go live, for a few staff; results on Speed check. */
 async function selfCheck() {
   // cancellations done (cxdone), as Mark: AMA OS vs the hub
@@ -1911,26 +1917,26 @@ Deno.serve(async (req) => {
         const C = await import("../_shared/camp.ts"); if (await C.campOn()) return json({ ok: false, error: "Camp runs in AMA OS now: book them from the camp page." });
         const W3m = await import("../_shared/wave3.ts"); let r: Record<string, unknown>;
         try { r = await W3m.campAddChild({ name: String(me.name), first: me.first, hubRole }, body as Record<string, unknown>); } catch (e) { r = { ok: false, error: String((e as Error).message ?? e).slice(0, 200) }; }
-        if (r.ok) await askHubToCopy(me.name); await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, ${"campchild (native)"}, ${sql.json({ body, ok: r.ok, error: r.error ?? null } as never)})`; return json(r);
+        if (r.ok) await campWritten(me.name); await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, ${"campchild (native)"}, ${sql.json({ body, ok: r.ok, error: r.error ?? null } as never)})`; return json(r);
       }
       if (kind === "campcoset") { // 23 Dec 2026 (Tate): an unpaid camp checkout booked as cash or comped, by AMA OS through the hub's tabs
         const C = await import("../_shared/camp.ts"); if (await C.campOn()) return json({ ok: false, error: "Camp runs in AMA OS now: book them from the camp page." });
         const W3m = await import("../_shared/wave3.ts"), r = await W3m.campCoSettle({ name: String(me.name), first: me.first, hubRole }, body as Record<string, unknown>);
-        if (r.ok) await askHubToCopy(me.name); await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, ${"campcoset (native)"}, ${sql.json({ body, ok: r.ok, error: r.error ?? null } as never)})`; return json(r);
+        if (r.ok) await campWritten(me.name); await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, ${"campcoset (native)"}, ${sql.json({ body, ok: r.ok, error: r.error ?? null } as never)})`; return json(r);
       }
       if (kind === "camptopup") { // 23 Dec 2026 (Tate): mark a camp top-up paid, by AMA OS through the hub's tab
         const C = await import("../_shared/camp.ts"); if (await C.campOn()) return json({ ok: false, error: "Camp runs in AMA OS now: use Paid cash on the booking." });
         const W3m = await import("../_shared/wave3.ts"), r = await W3m.campTopup({ name: String(me.name), first: me.first, hubRole }, body as Record<string, unknown>);
-        if (r.ok) await askHubToCopy(me.name); await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, ${"camptopup (native)"}, ${sql.json({ body, ok: r.ok, error: r.error ?? null } as never)})`; return json(r);
+        if (r.ok) await campWritten(me.name); await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, ${"camptopup (native)"}, ${sql.json({ body, ok: r.ok, error: r.error ?? null } as never)})`; return json(r);
       }
       if (kind === "campcomp") { // 23 Dec 2026 (Tate): comp a camp booking, done by AMA OS through the hub's tab (no hub deploy needed)
         const W3m = await import("../_shared/wave3.ts"), r = await W3m.campComp({ name: String(me.name), first: me.first, hubRole }, body as Record<string, unknown>);
-        if (r.ok) await askHubToCopy(me.name); await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, ${"campcomp (native)"}, ${sql.json({ body, ok: r.ok, error: r.error ?? null } as never)})`; return json(r);
+        if (r.ok) await campWritten(me.name); await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, ${"campcomp (native)"}, ${sql.json({ body, ok: r.ok, error: r.error ?? null } as never)})`; return json(r);
       }
       if (kind === "campedit" || kind === "campmove") { // 22 Dec 2026 (Tate: "build it out fully into amaos"): done by AMA OS, nothing through the hub
         const W3m = await import("../_shared/wave3.ts"), m3 = { name: String(me.name), first: me.first, hubRole };
         const r = kind === "campedit" ? await W3m.campEdit(m3, body as Record<string, unknown>) : await W3m.campMove(m3, body as Record<string, unknown>);
-        if (r.ok) await askHubToCopy(me.name); await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, ${kind + " (native)"}, ${sql.json({ body, ok: r.ok } as never)})`; return json(r);
+        if (r.ok) await campWritten(me.name); await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, ${kind + " (native)"}, ${sql.json({ body, ok: r.ok } as never)})`; return json(r);
       }
       if (kind === "campupdate") { // 15 Dec 2026 (Mark: "get it across asap"): a camp booking's status, notes and follow-up, saved by AMA OS (hub campUpdate_)
         if (!["mark", "sarah", "hakan", "ridvan", "busra", "laurie", "phu", "tate", "bianca"].includes(String(me.first))) return json({ ok: false, error: "Management only." });
