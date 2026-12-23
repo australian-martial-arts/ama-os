@@ -6681,12 +6681,23 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
       api('amaos-dash', { act: 'ldfam', key: key, mobile: (fi && fi.mobile) || '' }).then(function (j) { if (!j || !j.ok || !(j.kids || []).length || FAM.key !== key) return;
         var old = $('famBelts'); if (old) old.remove();
         var box = document.createElement('div'); box.id = 'famBelts'; box.className = 'box'; box.style.cssText = 'margin:0 0 12px;padding:12px 14px';
-        box.innerHTML = '<b>Little Dragons belts</b>' + j.kids.map(function (k) { var n = Math.min(k.stripes, k.need || 0), d = '';
-            for (var i = 0; i < (k.need || 0); i++) d += '<i style="display:inline-block;width:8px;height:8px;border-radius:2px;margin:0 2px 2px 0;background:' + (i < n ? 'var(--green)' : 'var(--line)') + '"></i>';
-            var chip = '<span style="display:inline-block;width:26px;height:11px;border-radius:3px;border:1px solid rgba(0,0,0,.25);vertical-align:-1px;background:' + (k.beltName === 'Red & Black' ? 'linear-gradient(180deg,#d62828 50%,#111 50%)' : esc(k.col)) + '"></span>';
-            return '<div style="display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line);margin-top:6px">' + chip + '<span style="flex:1;min-width:0"><b>' + esc(k.name) + '</b> <span class="tsum">' + esc(k.beltName) + ' \u00b7 ' +
-              (k.need ? k.stripes + ' of ' + k.need + ' stripes' : 'Master Belt') + '</span><br>' + d + '</span>' + (k.ready ? '<span class="pill" style="background:#ffd200;color:#15241b;font-weight:700">Ready for ' + esc(k.next) + '</span>' : '') + '</div>'; }).join('') +
-          '<p class="tsum" style="margin:6px 0 0">One stripe per Little Dragons class attended. Promote or fix it on the <a href="/double/" target="_blank" rel="noopener">double class app</a> (Belts).</p>';
+        /* 23 Dec 2026 (Tate: "ugly fix it"): a drawn belt with its stripes on the tip, the belt name, and a bar to the next belt */
+        var belt = function (k, n) { var col = esc(k.col || '#fff'), rb = k.beltName === 'Red & Black', dark = /^#(000|111|1[0-9a-f]{5}|0[0-9a-f]{5})$/i.test(String(k.col || '')),
+            tip = dark ? '#c1272d' : '#16181a', tw = 36, st = '';
+          for (var i = 0; i < n; i++) st += '<rect x="' + (120 - tw + 3 + i * 4) + '" y="2" width="2.5" height="16" fill="#f4f4f2"/>';
+          return '<svg width="120" height="20" viewBox="0 0 120 20" aria-hidden="true" style="flex:none;display:block">' +
+            (rb ? '<defs><linearGradient id="rbg" x1="0" y1="0" x2="0" y2="1"><stop offset=".5" stop-color="#c1272d"/><stop offset=".5" stop-color="#16181a"/></linearGradient></defs>' : '') +
+            '<rect x=".5" y=".5" width="119" height="19" rx="4" fill="' + (rb ? 'url(#rbg)' : col) + '" stroke="rgba(0,0,0,.18)"/>' +
+            (k.need ? '<rect x="' + (120 - tw) + '" y=".5" width="' + (tw - .5) + '" height="19" rx="0" fill="' + tip + '"/><rect x="' + (120 - 6) + '" y=".5" width="5.5" height="19" rx="4" fill="' + tip + '"/>' : '') + st + '</svg>'; };
+        box.innerHTML = '<div style="display:flex;align-items:baseline;gap:8px;margin-bottom:4px"><b style="font-size:15px">Little Dragons belts</b><span class="tsum">' + j.kids.length + (j.kids.length === 1 ? ' child' : ' children') + '</span></div>' +
+          j.kids.map(function (k) { var n = Math.min(k.stripes, k.need || 0), pct = k.need ? Math.round(n / k.need * 100) : 100;
+            return '<div style="display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:12px 0;border-top:1px solid var(--line)">' + belt(k, n) +
+              '<div style="flex:1 1 180px;min-width:0"><div style="display:flex;gap:8px;align-items:baseline;flex-wrap:wrap"><b>' + esc(k.name) + '</b><span class="tsum">' + esc(k.beltName) + ' belt</span>' +
+              (k.ready ? '<span class="pill" style="background:#ffd200;color:#15241b;font-weight:600">Ready for ' + esc(k.next) + '</span>' : '') + '</div>' +
+              (k.need ? '<div style="display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;margin-top:6px"><span style="flex:1 1 100px;min-width:80px;max-width:240px;height:4px;border-radius:2px;background:var(--line);overflow:hidden"><span style="display:block;height:100%;width:' + pct + '%;background:var(--green)"></span></span>' +
+                '<span class="tsum" style="font-variant-numeric:tabular-nums;white-space:nowrap">' + n + ' of ' + k.need + ' stripes' + (k.next && !k.ready ? ' to ' + esc(k.next) : '') + '</span></div>' : '<div class="tsum" style="margin-top:4px">Master Belt</div>') +
+              '</div></div>'; }).join('') +
+          '<p class="tsum" style="margin:4px 0 0;padding-top:10px;border-top:1px solid var(--line)">One stripe per Little Dragons class. Promote or correct on the <a href="/double/" target="_blank" rel="noopener">double class app</a>, Belts tab.</p>';
         var tk = $('famTasks'); out.insertBefore(box, tk || w); }).catch(function () {}); }
     function famTasks(key, fi) {
       /* 22 Dec 2026: all staff (Mark's OK, via Tate) */ var out = $('findOut'), w = $('famWrap'); if (!out || !w) return;
