@@ -6460,10 +6460,10 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
         '<div class="pn-stat"><span>Taken</span><b>$' + money.toLocaleString('en-AU') + '</b><small>Square and cash</small></div>' +
         '<div class="pn-stat"><span>Paying now</span><b>' + paying + '</b><small>' + (paying ? 'held for 2 hours' : 'nobody waiting') + '</small></div></div>';
       var main = '', side = '';
-      if (!n.open || !j.textsOwned) {
+      if (!n.open || !j.textsOwned) { // the steps to go live
         main += '<div class="pn-card"><h4>To start taking bookings</h4><div class="pn-steps">' +
           '<div class="pn-step' + (tests ? ' done' : '') + '"><div>Try a test booking<span>Open <a href="' + esc(n.page_url) + '?preview=1" target="_blank" rel="noopener">the booking page</a> and book. Nothing is paid or sent; it shows below as a test.</span></div></div>' +
-          '<div class="pn-step' + (j.textsOwned ? ' done' : '') + '"><div>Mark OKs the texts and email<span>' + (j.textsOwned ? 'Done: AMA OS sends them.' : 'Until then they are written down here, not sent. <a href="#" data-pb="words">Read them</a>') + '</span></div></div>' +
+          '<div class="pn-step' + (j.textsOwned ? ' done' : '') + '"><div>Mark OKs the texts<span>' + (j.textsOwned ? 'Done: AMA OS sends the confirmation and day-before texts.' + (j.emailOwned ? '' : ' The email stays off until Mark OKs it too.') : 'Until then they are written down here, not sent. <a href="#" data-pb="words">Read them</a>') + '</span></div></div>' +
           '<div class="pn-step' + (n.open ? ' done' : '') + '"><div>Open bookings<span>' + (n.open ? 'Families can book and pay on Square.' : 'The page says \u201cBookings open soon\u201d until then.') + '</span></div>' +
           (canOpen && !n.open ? '<button class="pn-btn go" data-pb="open">Open bookings</button>' : '') + '</div></div></div>';
       }
@@ -6499,7 +6499,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
         return row + '</div>'; }).join('') + '</div>';
       var med = R.filter(function (r) { return (/^paid/.test(r.status) || r.status === 'checkout') && (r.medical || r.allergies); });
       side += '<div class="pn-card"><h4>On the night<small>' + paid + ' children</small></h4>' + (med.length ? '<div class="pn-med">' + med.map(function (r) { return '<div>' + esc(r.child) + (r.age ? ', ' + r.age : '') + '<span>' + esc([r.medical, r.allergies && 'Allergies: ' + r.allergies].filter(Boolean).join('. ')) + '</span></div>'; }).join('') + '</div>' : '<p class="note" style="margin:0">No medical notes or allergies so far.</p>') + '</div>';
-      side += '<div class="pn-card"><h4>Texts and email<small>' + (j.textsOwned ? 'on' : 'off until Mark OKs') + '</small></h4><p class="note" style="margin:0;font-size:13px">Once paid: a confirmation text and email. The day before: a reminder text. No emoji.</p>' +
+      side += '<div class="pn-card"><h4>Texts and email<small>Texts ' + (j.textsOwned ? 'on' : 'off') + ' \u00b7 email ' + (j.emailOwned ? 'on' : 'off') + '</small></h4><p class="note" style="margin:0;font-size:13px">Once paid: a confirmation text' + (j.emailOwned ? ' and email' : '') + '. The day before: a reminder text. No emoji.' + (j.emailOwned ? '' : ' The email waits for Mark\u2019s OK.') + '</p>' +
         '<button class="pn-btn" data-pb="words" style="margin-top:12px">' + (PNB.words ? 'Hide the words' : 'Read the exact words') + '</button>' +
         (PNB.words && j.words ? '<div class="pn-words"><b>Confirmation text</b>' + esc(j.words.confirm) + '<b>Day-before text</b>' + esc(j.words.remind) + '<b>Email: ' + esc(j.words.email.subject) + '</b>' + esc(j.words.email.text) + '</div>' : '') + '</div>';
       if (canOpen && n.open) side += '<div class="pn-card"><h4>Bookings are open</h4><p class="note" style="margin:0 0 12px">Closing puts the page back to \u201cBookings open soon\u201d. Bookings already made stay.</p><button class="pn-btn bad" data-pb="open">Close bookings</button></div>';

@@ -113,8 +113,8 @@ export async function pnoBook(b: Row) {
 async function send(key: string, kind: string, channel: "sms" | "email" | "staff", to: string, subject: string, body: string, run: () => Promise<string>): Promise<string> {
   const have = await sql`select status from ama_os.flow_sends where key = ${key}`;
   if (have.length && /^(sent|queued)$/.test(s(have[0].status))) return "already sent";
-  const live = await canSend("pno_texts");
-  let status = "would send", result = "AMA OS does not own Parents' Night Out texts yet (automation pno_texts, or sending is off)";
+  const auto = channel === "email" ? "pno_email" : "pno_texts", live = await canSend(auto); // 23 Dec 2026: Mark OK'd the texts only; the email has its own switch
+  let status = "would send", result = "AMA OS does not own this yet (automation " + auto + ", or sending is off)";
   if (live) { try { result = await run(); } catch (e) { result = "failed - " + String((e as Error)?.message ?? e).slice(0, 200); }
     status = /^sent/.test(result) ? "sent" : /^not sent/.test(result) ? "skipped" : "failed"; }
   await sql`insert into ama_os.flow_sends (key, flow, record_id, kind, channel, to_who, subject, body, status, result)
@@ -236,10 +236,10 @@ export async function pnoStaff(me: { name: string }, b: Row) {
     await checkPaidSoon();
     const rows = await sql`select row_no, booking_id, status, parent_first, parent_last, mobile, email, child, age, member, medical, allergies, collectors, emergency, heard, notes, photos,
       ref_by, price, paid_at, paid_how, texts, at, link from ama_os.pno_bookings where night_id = ${n.id} and status <> 'not paid - closed' order by at, row_no`;
-    const t = await taken(n), owned = await canSend("pno_texts");
+    const t = await taken(n), owned = await canSend("pno_texts"), emailOwned = await canSend("pno_email");
     const ex: B[] = [{ child: "Leo Smith", age: 7, parent_first: "Sarah", parent_last: "Smith", mobile: "0400 000 000", allergies: "peanuts", booking_id: "PX1223EXAMP", price: n.price }];
     const { smsClean } = await import("./send.ts");
-    return { ok: true, admin, night: n, taken: t, rows, textsOwned: owned,
+    return { ok: true, admin, night: n, taken: t, rows, textsOwned: owned, emailOwned,
       words: { confirm: smsClean(confirmText(n, ex)), remind: smsClean(remindText(n, "Sarah", "Leo")), email: emailText(n, ex) } };
   }
   if (!admin) return { ok: false, error: "Only Mark, Hakan and Tate can change Parents' Night Out bookings." };
