@@ -11548,6 +11548,7 @@ function s3Chase_(props) {
 }
 function stage3Tick_() {
   if (!s3On_()) return;
+  if (amaosOwns_('closesale')) return; // 23 Dec 2026 (Mark): AMA OS sends the thank-you, day 7 email and day 14 text once switched in Automations
   const now = new Date(), tz = CONFIG.timezone, h = Number(Utilities.formatDate(now, tz, 'H')), ymd = Utilities.formatDate(now, tz, 'yyyyMMdd'), props = PropertiesService.getScriptProperties();
   if (h >= 9 && h < 20 && !props.getProperty('s3t_day_' + ymd)) { s3Thanks_(props); props.setProperty('s3t_day_' + ymd, '1'); }
   if (h >= 10 && h < 20 && !props.getProperty('s3c_day_' + ymd)) { s3Chase_(props); props.setProperty('s3c_day_' + ymd, '1'); }
