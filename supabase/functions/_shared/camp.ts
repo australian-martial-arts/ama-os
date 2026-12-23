@@ -641,6 +641,21 @@ export async function campCash(me: Me, b: Row) {
   try { await afterPaid(id); } catch (e) { console.log("camp afterPaid " + String(e).slice(0, 160)); }
   return { ok: true, children: n };
 }
+/** 23 Dec 2026 (Tate): comp a held booking (free place): Mark, Hakan and Tate only, with a reason. It is a paid booking at $0, so the children
+ *  take their places and count for staffing, and nothing is added to revenue; the old price and the reason go in Notes. Same as the hub's campComp_. */
+export async function campComp(me: Me, b: Row) {
+  if (!["mark", "hakan", "tate"].includes(s(me.name).toLowerCase().split(" ")[0])) return { ok: false, error: "Only Mark, Hakan and Tate can comp a camp booking." };
+  const id = s(b.id), why = s(b.reason).trim().slice(0, 200); if (!id) return { ok: false, error: "No booking." };
+  if (why.length < 3) return { ok: false, error: "Say why it's comped (for example: staff child, prize, making up for a problem)." };
+  let n = 0, bad = "";
+  for (const r of (await sql`select * from ama_os.camp_bookings where booking_id = ${id} order by row_no`).map(asHub)) {
+    const st = s(r["Status"]); if (/^(paid|refunded|cancelled)/i.test(st)) { bad = st; continue; }
+    await setRows({ row: r._row }, { "Status": "paid (comp)", "Paid at": new Date(), "Payment ref": "Comp by " + me.name, "Price per day": 0, "Total": 0,
+      "Notes": (s(r["Notes"]) ? s(r["Notes"]) + " | " : "") + "Comped by " + me.name + " (was $" + (Number(r["Total"]) || 0) + "): " + why }, me.name); n++; }
+  if (!n) return { ok: false, error: bad ? "That booking is already " + bad + "." : "Booking not found." };
+  try { await afterPaid(id); } catch (e) { console.log("camp afterPaid " + String(e).slice(0, 160)); }
+  return { ok: true, children: n };
+}
 /** 2 Dec 2026 (Tate): add camp days to a child, re-price the whole booking, and a payment link for the difference (hub campAddDay_). */
 export async function campAddDay(me: Me, b: Row) {
   if (!canSee(me)) return { ok: false, error: "Management only." };
@@ -793,7 +808,7 @@ export async function campStaffPublic(b: Row) {
 }
 
 // ---------------------------------------------------------------- amaos-dash: every camp kind, once the switch is on
-export const CAMP_KINDS = ["camphub", "campupdate", "campedit", "campmove", "campcash", "campaddday", "camprefund", "campapprove", "campswap", "camplink", "camptexts", "campresend", "campsquare"];
+export const CAMP_KINDS = ["camphub", "campupdate", "campedit", "campmove", "campcash", "campcomp", "campaddday", "camprefund", "campapprove", "campswap", "camplink", "camptexts", "campresend", "campsquare"];
 export async function campKind(kind: string, me: Me, b: Row): Promise<Row> {
   switch (kind) {
     case "camphub": return await campHub(me, b);
@@ -801,6 +816,7 @@ export async function campKind(kind: string, me: Me, b: Row): Promise<Row> {
     case "campedit": return await campEdit(me, b);
     case "campmove": return await campMove(me, b);
     case "campcash": return await campCash(me, b);
+    case "campcomp": return await campComp(me, b);
     case "campaddday": return await campAddDay(me, b);
     case "camprefund": return await campRefund(me, b);
     case "campapprove": return await campApprove(me, b);
