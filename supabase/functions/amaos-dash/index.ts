@@ -516,6 +516,7 @@ async function refresh(what: string, school: string) {
   if (what === "campcompare") return await (await import("../_shared/camp.ts")).campCompare(); // 22 Dec 2026: read-only, AMA OS's camp screen against the hub's copy (cache 'campcompare')
   if (what === "depvsos") return await (await import("../_shared/staffpin.ts")).deputyVsOs(); // 22 Dec 2026: read-only, Deputy staff not on AMA OS (cache depvsos)
   if (what === "pinprep") return await (await import("../_shared/staffpin.ts")).pinPrepSend(); // 22 Dec 2026: the one-off PIN text to 24 staff (Mark OK'd), each once only
+  if (what === "social") return await (await import("../_shared/social.ts")).socialTick(); // 23 Dec 2026 (Laurie, via Tate): due social posts and their results, every minute
   if (what === "ldbelts" || what === "ldbelts:night") return await (await import("../_shared/ldbelts.ts")).ldBeltTick(what === "ldbelts:night"); // 22 Dec 2026: Little Dragons stripes from EFC attendance
   if (what === "deptasks") return await (await import("../_shared/deptask.ts")).depTaskTick(); // 22 Dec 2026 (Tate): Team tasks onto the owner's next Deputy shift
   if (what === "deptaskinfo") { // 22 Dec 2026 (Tate: tasks on a person's next Deputy shift): read-only look at Deputy's Task records (fields and kinds, no names)
@@ -905,6 +906,11 @@ Deno.serve(async (req) => {
       const IMPROVE_ALL = true /* 22 Dec 2026: Mark OK'd, via Tate */, N = await import("../_shared/improve.ts"); if (!(IMPROVE_ALL || N.canImprove(String(me.first), String(me.role)))) return json({ ok: false, error: "Report a problem isn't switched on for you." }, 403);
       tag = "improve";
       try { return json(await N.improveApi({ name: String(me.name), first: String(me.first), email: String(me.email).toLowerCase(), role: String(me.role) }, b as unknown as Record<string, unknown>)); }
+      catch (e) { return json({ ok: false, error: String((e as Error).message ?? e).slice(0, 200) }); }
+    }
+    if (b.act === "social") { // 23 Dec 2026 (Laurie, via Tate): Social posts (_shared/social.ts checks the level; Mark and Tate first)
+      tag = "social"; const N = await import("../_shared/social.ts");
+      try { return json(await N.socialApi({ name: String(me.name), first: String(me.first), email: String(me.email).toLowerCase(), perms: me.perms }, b as unknown as Record<string, unknown>)); }
       catch (e) { return json({ ok: false, error: String((e as Error).message ?? e).slice(0, 200) }); }
     }
     if (b.act === "incidents") { // 16 Dec 2026 (Hakan, via Mark): the incident protocol and form (Mark and Tate first)
@@ -1660,7 +1666,7 @@ Deno.serve(async (req) => {
         }
       }
       // (staff management: the screen check above)
-      if (NATIVE.approvals && kind === "approvals") return json(await approvalList({ first: me.first }, async () => ((await hubCall(me.name, String(me.login ?? ""), { kind: "approvals" })).items ?? []) as Record<string, unknown>[], NATIVE.leave ? leaveApprovalItems : undefined));
+      if (NATIVE.approvals && kind === "approvals") { const ap = await approvalList({ first: me.first }, async () => ((await hubCall(me.name, String(me.login ?? ""), { kind: "approvals" })).items ?? []) as Record<string, unknown>[], NATIVE.leave ? leaveApprovalItems : undefined); try { const so = await (await import("../_shared/social.ts")).socialWaiting(me.first); (ap as Record<string, unknown>).items = so.concat(((ap as Record<string, unknown>).items ?? []) as Record<string, unknown>[]); } catch (e) { console.log("social approvals " + String(e).slice(0, 120)); } return json(ap); } // 23 Dec 2026: stories waiting for Laurie or Mark
       if (NATIVE.deputywrite && kind === "payleaveact" && can(me, "s.pay")) { // 8 Dec 2026 (Mark: "make sure Deputy can write"): AMA OS writes the decision to Deputy itself; if Deputy can't be reached the hub does it as before
         try {
           const r = await leaveAct({ name: String(me.name) }, body, async (t, kc, id, f) => { await sql`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values (${t}, ${id}, ${kc}, 'add', ${sql.json(f as never)}, ${me.name})`; });

@@ -120,6 +120,8 @@ export const PERMS: { key: string; label: string; what: string; group: string; t
   { key: "ldbelt", label: "Promote and correct Little Dragons belts", what: "On the double class app: promote a Little Dragon who has all their stripes, and fix a belt or stripe count that is wrong", group: "Actions" }, // 22 Dec 2026 (Tate)
   { key: "dblmove", label: "Move kids on the double class list", what: "Double-tap a child on the Little Dragons double class page to move them between staying for both classes and going home after the first (AMA OS only; EFC bookings stay as they are)", group: "Actions" }, // 19 Dec 2026 (Tate)
   { key: "dispboss", label: "Set up displays", what: "Screen codes, the staff code for the TV and tablets, and bringing the slides over from the Toolkit", group: "Actions" },
+  { key: "soc.stories", label: "Social posts: Stories", what: "Make stories for Facebook and Instagram. Laurie or Mark approves each one before it goes out", group: "Actions" }, // 23 Dec 2026 (Laurie, via Tate)
+  { key: "soc.pub", label: "Social posts: Publisher", what: "Post stories, Reels and posts to every AMA channel without approval", group: "Actions" },
   { key: "xmasedit", label: "Edit the Christmas roster", what: "Change shifts on the Christmas roster. Without it the roster is view only (managers can always edit)", group: "Actions" }, // 18 Dec 2026 (Tate)
   { key: "diag", label: "Diagnostics", what: "Checks, diagnostics and the move progress bar", group: "Actions" },
 ];
