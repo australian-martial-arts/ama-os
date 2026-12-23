@@ -23,7 +23,7 @@ export async function msgOn(key: string): Promise<boolean> {
 async function samples(): Promise<Record<string, string>> {
   const T = await import("./trialmsg.ts"), RB = await import("./rebooktexts.ts"), TP = await import("./tcplan.ts"), CA = await import("./campam.ts"), MS = await import("./milestones.ts");
   const VC = await import("./voicecbtext.ts"), MC = await import("./mcflow.ts"), RA = await import("./refact.ts"), RR = await import("./refreward.ts"), HF = await import("./holdflow.ts"), CX = await import("./cxflow.ts");
-  const XM = await import("./xmashours.ts").catch(() => null); const NA = await import("./nmauto.ts"); const nx = { parentFirst: "Sarah", students: ["Ava Smith"], school: "Marrickville" };
+  const XM = await import("./xmashours.ts").catch(() => null); const NA = await import("./nmauto.ts"), S3 = await import("./s3auto.ts"); const nx = { parentFirst: "Sarah", students: ["Ava Smith"], school: "Marrickville" };
   const t = Date.parse("2027-01-12T05:40:00Z"), rr = (x: string) => x.replace("{first}", "Sarah").replace("{students}", "Ava").replace("{link}", "(her own link)").replace("{class}", "Dragons").replace("{when}", "Tue 12 Jan 4:40pm").replace("{school}", "AMA Marrickville");
   const hv: Row = { "Account holder": "Sarah Smith", Students: "Ava Smith", "Trains at": "Marrickville", "Freeze ends": "2027-02-15", Reason: "holiday" };
   const ex = HF.details({ "Request ID": "H1234", "Account holder": "Sarah Smith", Students: "Ava", "Trains at": "Marrickville", Reason: "medical", "Freeze starts": "2027-01-04", "Freeze ends": "2027-02-15", Status: "approved - agreement sent" });
@@ -46,6 +46,7 @@ async function samples(): Promise<Record<string, string>> {
     "cancels:care-checkin": c("checkin"), "cancels:care-sendoff": c("sendoff"), "cancels:care-survey": c("survey"), "cancels:care-wb60": c("wb60"), "cancels:care-wb180": c("wb180"),
     "cancels:care-early": c("early"), "cancels:care-staff": c("staff"), "cancels:lowrating": c("lowrating"),
     "newmember:text7": NA.nmText("text7", nx), "newmember:text30": NA.nmText("text30", nx), "newmember:text90": NA.nmText("text90", nx),
+    "closesale:thanks": S3.s3ThanksText_("Sarah", "Ava", "Marrickville"), "closesale:day14": S3.s3Day14Text_("Sarah", "Ava", "Marrickville"), "closesale:day7": "Subject: " + S3.s3Day7Subject_("Ava", "Marrickville") + ". The hub's branded email: Ava's place is still here, who recommended which membership, a JOIN NOW button with her own joining link, and our phone number.",
     "xmas:family": XM ? XM.xmasText("Sarah", "Sylvania", "2026-12-28", true) : "",
   };
 }
@@ -66,8 +67,9 @@ const CAT: Msg[] = [
   { key: "trialrebook:day14", section: "Trials", step: 7, name: "Missed the trial: day 14 last text", channel: "SMS", to: "Family (marked Absent only)", when: "14 days after the trial", runs: "amaos", auto: "trial_rebook_texts" },
   { key: "trialrebook:monthly", section: "Trials", step: 8, name: "Missed the trial: monthly", channel: "SMS", to: "Family (marked Absent only)", when: "Day 30, 60 and 90", runs: "amaos", auto: "trial_rebook_texts" },
   { key: "trialrebook:cancelled", section: "Trials", step: 6, name: "Cancelled their trial", channel: "SMS", to: "Family", when: "The day after they cancel", runs: "amaos", auto: "trial_rebook_texts" },
-  { key: "hub:s3thanks", section: "Trials", step: 6, name: "Thank you for coming (no recommendation yet)", channel: "SMS", to: "Family", when: "9am the day after an attended trial with no recommendation", runs: "hub" },
-  { key: "hub:s3chase", section: "Close the sale", step: 1, name: "Recommendation sent: day 7 email and day 14 text", channel: "SMS", to: "Family", when: "Day 7 (email) and day 14 (text) after the recommendation, if not joined", runs: "hub", auto: "close_sale_resend" },
+  { key: "closesale:thanks", section: "Trials", step: 6, name: "Thank you for coming (attended, no recommendation yet)", channel: "SMS", to: "Family", when: "9am the day after the trial", runs: "amaos", auto: "close_sale_texts" },
+  { key: "closesale:day7", section: "Close the sale", step: 1, name: "Day 7 email: your place is still here (with the join link)", channel: "Email", to: "Family", when: "10am, 7 days after the recommendation, if not joined", runs: "amaos", auto: "close_sale_texts" },
+  { key: "closesale:day14", section: "Close the sale", step: 2, name: "Day 14 text: keep the place open?", channel: "SMS", to: "Family", when: "10am, 14 days after the recommendation, if not joined", runs: "amaos", auto: "close_sale_texts" },
   // New members
   { key: "hub:stage4", section: "New members", step: 1, name: "Welcome text and emails", channel: "Email", to: "Family", when: "When they join, then over the first weeks", runs: "hub" },
   { key: "newmember:text7", section: "New members", step: 2, name: "Day 7: first week", channel: "SMS", to: "Family", when: "10am, 7 days after they start (up to 3 days late)", runs: "amaos", auto: "new_member_texts" },

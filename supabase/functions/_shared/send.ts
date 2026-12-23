@@ -131,7 +131,7 @@ export async function staffMobile(name: unknown): Promise<string> {
 
 // ------------------------------------------------------------------------------------------------------------------------------
 export type Msg = { flow: string; record: string; kind: string; channel: "sms" | "email" | "staff"; to: string; subject?: string; body: string };
-const AUTOMATION: Record<string, string> = { newmember: "new_member_texts", holds: "hold_care", cancels: "cancel_care", changes: "change_texts", referrals: "referral_texts", trialmsg: "trial_family_texts", trialrebook: "trial_rebook_texts", trialns: "trial_noshow_text", voicelink: "voice_links", voicecb: "voice_cb_text" };
+const AUTOMATION: Record<string, string> = { newmember: "new_member_texts", closesale: "close_sale_texts", holds: "hold_care", cancels: "cancel_care", changes: "change_texts", referrals: "referral_texts", trialmsg: "trial_family_texts", trialrebook: "trial_rebook_texts", trialns: "trial_noshow_text", voicelink: "voice_links", voicecb: "voice_cb_text" };
 export async function owns(flow: string) { return await canSend(AUTOMATION[flow] ?? "-"); }
 
 /** Send (or, while the hub still owns the flow, record what would be sent) exactly once per key. Failed sends are tried again
