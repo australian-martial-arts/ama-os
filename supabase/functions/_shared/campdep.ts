@@ -51,3 +51,14 @@ export async function campDepAdd(me: { name: string }, b: Row) {
   await sql`insert into ama_os.audit (actor, role, action, detail) values (${me.name}, 'staff', 'camp shift to Deputy', ${sql.json({ emp, day, roster: id } as never)})`.catch(() => {});
   return { ok: true, ...data };
 }
+
+/** 23 Dec 2026 (Mark: "where is Blake?"): who can be put on a camp day, as the hub's partyStaff_: everyone active in Deputy whose
+ *  Staff levels give them an Instructor role at Marrickville or Sydenham, plus anyone on AMA OS's own party team. */
+export async function campPool() {
+  const { staffLevels } = await import("./deputy.ts"), M = await meta(), lv = await staffLevels(tab), out = new Map<number, { id: number; name: string; host: boolean; schools: string[] }>();
+  const SCH = ["Marrickville", "Sydenham"], HOST = ["Head Instructor", "Senior Instructor", "Instructor"];
+  for (const p of M.people) { const l = lv[String(p.id)]; if (!l) continue; const sc = (l.schools || []).filter((x) => SCH.includes(x));
+    if (!sc.length || !(l.roles || []).some((r) => /Instructor/.test(r))) continue; out.set(p.id, { id: p.id, name: p.name, host: (l.roles || []).some((r) => HOST.includes(r)), schools: sc }); }
+  try { const { staffList } = await import("./party.ts"); for (const x of await staffList()) if (!out.has(x.id)) out.set(x.id, x); } catch { /* */ }
+  return [...out.values()];
+}

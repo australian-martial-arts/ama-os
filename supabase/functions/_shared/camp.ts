@@ -557,7 +557,7 @@ export async function campHub(me: Me, b: Row) {
     const ticks: Record<string, Record<string, number>> = {}, replied: Record<string, number> = {}, ap: Record<string, Record<string, number>> = {};
     for (const r of appr) (ap[s(r.emp_id)] ??= {})[s(r.ymd)] = 1;
     for (const r of staffRows) { const id = s(r.emp_id); replied[id] = 1; (ticks[id] ??= {})[s(r.ymd)] = 1; }
-    const staff = (await staffList()) /* AMA OS's party staff list, as wave3.campHub */.filter((x) => x.schools.includes(CAMP.school)).map((x) => { const t = ticks[String(x.id)] || {}, a = ap[String(x.id)] || {};
+    const staff = (await (await import("./campdep.ts")).campPool()) /* 23 Dec 2026: the hub's partyStaff_ rule (Staff levels), plus the party team */.filter((x) => x.schools.includes(CAMP.school)).map((x) => { const t = ticks[String(x.id)] || {}, a = ap[String(x.id)] || {};
       return { id: x.id, name: x.name, days: days.map((d) => a[d.date] ? 2 : t[d.date] ? 1 : 0), count: Object.keys(t).length, approved: Object.keys(a).length, replied: !!replied[String(x.id)] }; })
       .sort((p, q) => q.count - p.count || p.name.localeCompare(q.name));
     res.staffGrid = { days: days.map((d) => ({ date: d.date, label: d.label })), staff };
@@ -751,7 +751,7 @@ export async function campResend(me: Me, b: Row) {
 async function staffById(emp: number): Promise<{ id: number; name: string } | null> {
   const { meta } = await import("./deputy.ts"), p = (await meta().catch(() => ({ people: [] as { id: number; name: string }[] }))).people.find((x) => x.id === emp);
   if (p) return p;
-  const { staffList } = await import("./party.ts"), q = (await staffList()).find((x) => x.id === emp); return q ? { id: q.id, name: q.name } : null;
+  const q = (await (await import("./campdep.ts")).campPool()).find((x) => x.id === emp); return q ? { id: q.id, name: q.name } : null; // 23 Dec 2026: same pool as the staff grid
 }
 async function rosterNotify(me: Me, st: { id: number; name: string }, day: string, change: string, other: string) {
   const d = campDays().find((x) => x.date === day) || { label: day, theme: "" }, first = st.name.split(" ")[0], by = s(me.name || CAMP.coordinator).split(" ")[0];
