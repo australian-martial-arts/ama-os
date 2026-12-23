@@ -22,6 +22,7 @@ function mapRole(name: string, hubRole: string) {
 const sameKey = (a: string, b: string) => { if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; };
 Deno.serve(async (req) => {
   if (req.method === "GET" && new URL(req.url).searchParams.get("spotify") === "cb") { const S = await import("../_shared/spotify.ts"); return await S.spCallback(new URL(req.url)); } // 18 Dec 2026: Spotify sends Mark or Tate back here
+  if (req.method === "GET" && new URL(req.url).searchParams.get("youtube") === "cb") { const Y = await import("../_shared/youtube.ts"); return await Y.ytCallback(new URL(req.url)); } // 23 Dec 2026: Google sends an admin back here after connecting YouTube (the link is signed)
   if (req.method === "GET" && new URL(req.url).searchParams.get("gmail") === "cb") { const G = await import("../_shared/gmail.ts"); return await G.gmailCallback(new URL(req.url)); } // 10 Dec 2026: Google sends Mark back here after he connects info@ (no AMA OS sign-in on this hop; the link is signed)
   // 20 Dec 2026 (Tate: transfers took 10 to 15 seconds): GHL asks from America, where this ran 4 seconds across the Pacific. Handed to a copy in Sydney first.
   if (new URL(req.url).searchParams.get("adminon") === "1" && !req.headers.get("x-ama-hop") && (Deno.env.get("SB_REGION") ?? "ap-southeast-2") !== "ap-southeast-2") {
