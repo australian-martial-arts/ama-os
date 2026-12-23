@@ -2085,6 +2085,10 @@ Deno.serve(async (req) => {
         if (!hit.length) { const j = await build().catch(() => null); if (j && j.ok) return json(j); } // if building through the saved-copy step fails, it is built below as before
         else {
         // 21 Dec 2026 (Mark: Hakan saw 14 kids, Mark 18): on a camp day the camp screen is built fresh once its saved copy is over 2 minutes old
+        // 23 Dec 2026 (Tate: "holiday camp screen takes too long to load"): the screen now shows the saved copy at once and asks again a few
+        //  seconds later (camp.later), so only an older screen still waits here for the hub (about 10 seconds)
+        if (kind === "camphub" && Number(hit[0].age) > 120 && body.later) { const p = build().catch(() => null); (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime?.waitUntil(p);
+          return json({ ...(hit[0].data as Record<string, unknown>), savedCopy: true, savedAge: Number(hit[0].age), refreshing: true }); }
         if (kind === "camphub" && Number(hit[0].age) > 120) { const j = await build().catch(() => null); if (j && j.ok) return json(j); }
         if (Number(hit[0].age) > MG_SWR[kind]) { const p = build().catch(() => null); (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime?.waitUntil(p); }
         return json({ ...(hit[0].data as Record<string, unknown>), savedCopy: true, savedAge: Number(hit[0].age) }); }

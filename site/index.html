@@ -3544,7 +3544,10 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
     function cpLiveTxt() { return CPLIVE && CPLIVE.total ? (CPLIVE.here + CPLIVE.gone) + '/' + CPLIVE.total + ' signed in' + (CPLIVE.gone ? ' \u00b7 ' + CPLIVE.gone + ' gone home' : '') : ''; }
     function loadCamp(fresh) { var el = $('tabCamp'); if (!el.innerHTML) el.innerHTML = '<h2 class="sec">Holiday camp</h2><p class="note">Loading…</p>';
       var cb = function (j) { if (CUR === 'camp' && CPV.tab === 'ck' && $('cpCk') && $('cpCk').querySelector('.ev2')) { CPV.d = j; return; } if (CUR !== 'camp' || el.querySelector('.cped:not([hidden])') || Array.prototype.some.call(el.querySelectorAll('.cpf textarea,.cpf input'), function (i) { return i === document.activeElement; })) return; CPV.d = j; drawCamp(); };
-      if (fresh) hubAct({ kind: 'camphub' }, true).then(cb); else hubRead({ kind: 'camphub' }, 'camp', cb); cpLive(); cpLiveTick(); }
+      // 23 Dec 2026 (Tate: "takes too long to load"): show the last saved camp page at once; if it is over 2 minutes old the server builds a
+      //  new one from the hub in the background (about 10 seconds) and this asks again for it
+      var again = function (j) { cb(j); if (j && j.refreshing) { clearTimeout(loadCamp.t); loadCamp.t = setTimeout(function () { if (CUR === 'camp') hubAct({ kind: 'camphub' }).then(function (k) { if (k && k.ok) cb(k); }); }, 12000); } };
+      if (fresh) hubAct({ kind: 'camphub' }, true).then(cb); else hubRead({ kind: 'camphub', later: true }, 'camp', again); cpLive(); cpLiveTick(); }
     function drawCamp() {
       if (CPV.tab === 'cal' && !cpCalOn()) CPV.tab = 'days'; if (CPV.tab === 'days' && cpCalOn()) CPV.tab = 'cal';
       var el = $('tabCamp'), j = CPV.d; if (!j || !j.ok) { el.innerHTML = '<h2 class="sec">Holiday camp</h2><p class="msg err">' + esc((j && j.error) || 'Could not load.') + '</p>'; return; }
@@ -6346,11 +6349,11 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
         printreq: 1, hubreq: 1, check: 1, shifts: 1, failpay: 1, absvideo: 1, liveatt: 1, partyhub: 1, camphub: 1, links: 1, ihub: 1, epblist: 1, payroster: 1, payweek: 1, payleave: 1, paycover: 1, paystaff: 1,
         gradelist: 1, efcchecks: 1, efclive: 1, efcuse: 1, trialopts: 1, todo: 1, upcoming: 1, stars: 1, staff: 1, ppf: 1, skills: 1, myavail: 1, evcal: 1, mgmt: 1, mgmtpeople: 1, ytd: 1, retention: 1, moves: 1, upd: 1, promo: 1, ionb: 1, partners: 1, winback: 1, shopsales: 1, help: 1, curr: 1 }; // 9 Dec 2026: promotions, onboarding, partners, win-back, sales, help and curriculum open from this device's copy at once
       var LOOK = { mktdash: 1, callnow: 1, holdefc: 1, famsearch: 1, family: 1, stucard: 1, stuinfo: 1, ghlcid: 1, trialslots: 1, trialfind: 1, trialinfo: 1, trialinfoev: 1, cxlookup: 1, reqhistory: 1, myaccess: 1, whoami: 1, help: 1, clog: 1, docopen: 1, efcatt: 1, camplink: 1, epbtoken: 1, reclast: 1, gcget: 1, gcwho: 1, execget: 1, meetget: 1, meetsearch: 1, meetdecisions: 1 };
-      var READ_ACTS = { list: 1, me: 1, mine: 1, cal: 1, queue: 1, get: 1, cfg: 1, day: 1 }, FILTERS = { kind: 1, loc: 1, date: 1, view: 1, week: 1, school: 1, type: 1, month: 1, period: 1, mon: 1, days: 1, from: 1, fresh: 1 };
+      var READ_ACTS = { list: 1, me: 1, mine: 1, cal: 1, queue: 1, get: 1, cfg: 1, day: 1 }, FILTERS = { kind: 1, loc: 1, date: 1, view: 1, week: 1, school: 1, type: 1, month: 1, period: 1, mon: 1, days: 1, from: 1, fresh: 1, later: 1 };
       var PFX = 'osswr:', MAXAGE = 14 * 3600e3, QUIET = 15000;
       var who = function () { return String((DJ && DJ.me && DJ.me.name) || (window.AMA_HUB_USER || {}).name || '').toLowerCase(); };
       var plain = function (b) { return Object.keys(b).every(function (k) { return FILTERS[k] || ((k === 'act' || k === 'op') && READ_ACTS[b[k]]); }); };
-      var keyOf = function (b) { var o = {}; Object.keys(b).sort().forEach(function (k) { if (k !== 'fresh') o[k] = b[k]; }); return PFX + who() + ':' + JSON.stringify(o); };
+      var keyOf = function (b) { var o = {}; Object.keys(b).sort().forEach(function (k) { if (k !== 'fresh' && k !== 'later') o[k] = b[k]; }); return PFX + who() + ':' + JSON.stringify(o); };
       var strip = function (r) { try { var o = JSON.parse(JSON.stringify(r)); ['cachedAt', 'now', 'ts', 'at', 'built', 'generated', 'age', 'copyAge', 'hubAt', 'timing', 'failed', 'time', 'asOf'].forEach(function (k) { delete o[k]; }); return JSON.stringify(o); } catch (e) { return ''; } };
       // 14 Dec 2026 (Mark: weekly overview showed the week before): a copy saved on an earlier day is never shown, since "last week",
       // "today" and the like move at midnight; the screen waits for the fresh answer instead
