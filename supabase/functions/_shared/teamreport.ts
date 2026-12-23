@@ -43,9 +43,9 @@ export function targetEmail(R: { day: string }, team: Team, q: Q) {
   if (!team.length) L.push("", "Nobody was on the shift roster today.");
   for (const p of team) { L.push("", p.name + " (shift " + p.shift.text + ": " + p.shift.pre + " hrs before 4pm, " + p.shift.post + " from 4pm)", "  Calls: " + p.done.calls + " of " + p.targets.calls + " (" + pct(p.done.calls, p.targets.calls) + ") " + mark(p.done.calls, p.targets.calls),
     "  Reached a person: " + p.done.reached + " of " + p.targets.reached + " " + mark(p.done.reached, p.targets.reached), "  Wins: " + p.done.wins + " of " + p.targets.wins + " " + mark(p.done.wins, p.targets.wins), "  Other admin actions: " + p.done.admin);
-    for (const w of p.done.winList) L.push("    Win: " + w); }
+    for (const w of p.done.winList ?? []) L.push("    Win: " + w); }
   L.push("", "STILL ON THE CALL LIST"); if (!q.length) L.push("Nothing. Every queue is clear.");
-  for (const x of q) L.push("- " + x.title + ": " + x.n + (x.names.length ? " (" + x.names.slice(0, 5).join(", ") + (x.n > 5 ? " and more" : "") + ")" : ""));
+  for (const x of q) L.push("- " + x.title + ": " + x.n + ((x.names ?? []).length ? " (" + (x.names ?? []).slice(0, 5).join(", ") + (x.n > 5 ? " and more" : "") + ")" : ""));
   return L.join("\n");
 }
 export function reportEmail(R: Awaited<ReturnType<typeof reportData>>) {
@@ -58,7 +58,7 @@ export async function buildReport() {
   const R = await reportData(), pr = await sql`select data from ama_os.cache where key like 'mydayparts:%' order by at desc limit 1`;
   const parts = (pr[0]?.data ?? {}) as Row, { myday } = await import("./myday.ts"); let my: Row = {}, err = "";
   try { my = await myday("Mark Loughran", { roster: [], acts: {}, groups: [], spam: [], ...parts } as never) as Row; } catch (e) { err = String(e).slice(0, 200); console.log("team report myday: " + err + " " + String((e as Error).stack ?? "").slice(0, 400)); }
-  const team = ((my.team ?? []) as Team), q = ((my.queues ?? []) as Q).filter((g) => g.k !== "__desk");
+  const team = ((my.team ?? []) as Team).filter((p) => p && p.done && p.targets), q = ((my.queues ?? []) as Q).filter((g) => g && g.k !== "__desk").map((g) => ({ ...g, n: Number(g.n) || 0, names: g.names ?? [] }));
   return { R, team, q, err, partsKeys: Object.keys(parts), txt: shortText(R, team, q), mail: targetEmail(R, team, q) + "\n\n" + reportEmail(R) };
 }
 export async function teamReportTick(force = false) {
