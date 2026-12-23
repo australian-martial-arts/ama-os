@@ -18,7 +18,7 @@ const ymdOf = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).fo
 const hourOf = (d: Date) => Number(new Intl.DateTimeFormat("en-AU", { timeZone: TZ, hour: "numeric", hour12: false }).format(d)) % 24;
 const dMMM = (d: Date) => new Intl.DateTimeFormat("en-AU", { timeZone: TZ, day: "numeric", month: "short" }).format(d);
 export const PNO = { where: "AMA Marrickville, Studio 35/142 Addison Rd, Marrickville", refundHours: 48, coordinator: "Hakan", staffAlertOn: false,
-  admins: ["mark", "hakan", "tate"], view: ["mark", "sarah", "hakan", "ridvan", "busra", "laurie", "phu", "tate", "bianca"] };
+  admins: ["mark", "hakan", "tate", "laurie"], /* 23 Dec 2026 (Tate): Laurie runs Parents' Night Out */ view: ["mark", "sarah", "hakan", "ridvan", "busra", "laurie", "phu", "tate", "bianca"] };
 export type Night = { id: string; date: string; title: string; label: string; day_word: string; start_lbl: string; end_lbl: string; price: number; cap: number;
   min_age: number; max_age: number; theme: string; dress: string; page_url: string; hub_event: string; open: boolean };
 const firstOf = (n: unknown) => s(n).trim().toLowerCase().split(/\s+/)[0];
@@ -29,7 +29,7 @@ export async function night(id?: string): Promise<Night | null> {
   if (!r.length) return null; const n = r[0] as Row;
   return { ...(n as unknown as Night), date: n.date instanceof Date ? n.date.toISOString().slice(0, 10) : s(n.date).slice(0, 10) };
 }
-const LIVE = ["paid", "paid (cash)", "paid (comp)"];
+const LIVE = ["paid", "paid (cash)", "paid (card)", "paid (comp)"];
 async function taken(n: Night) { // places: paid, and checkouts from the last 2 hours (someone is paying)
   const r = await sql`select count(*)::int as n from ama_os.pno_bookings where night_id = ${n.id} and (status in ${sql(LIVE)} or (status = 'checkout' and at > now() - interval '2 hours'))`;
   return Number(r[0]?.n) || 0;
@@ -113,7 +113,7 @@ export async function pnoBook(b: Row) {
 async function send(key: string, kind: string, channel: "sms" | "email" | "staff", to: string, subject: string, body: string, run: () => Promise<string>): Promise<string> {
   const have = await sql`select status from ama_os.flow_sends where key = ${key}`;
   if (have.length && /^(sent|queued)$/.test(s(have[0].status))) return "already sent";
-  const auto = channel === "email" ? "pno_email" : "pno_texts", live = await canSend(auto); // 23 Dec 2026: Mark OK'd the texts only; the email has its own switch
+  const auto = channel === "email" ? "pno_email" : kind === "paylink" ? "pno_paylink" : "pno_texts", live = await canSend(auto); // the pay-link text: its own switch (new words) // 23 Dec 2026: Mark OK'd the texts only; the email has its own switch
   let status = "would send", result = "AMA OS does not own this yet (automation " + auto + ", or sending is off)";
   if (live) { try { result = await run(); } catch (e) { result = "failed - " + String((e as Error)?.message ?? e).slice(0, 200); }
     status = /^sent/.test(result) ? "sent" : /^not sent/.test(result) ? "skipped" : "failed"; }
@@ -227,6 +227,49 @@ export async function pnoTick() {
   return out;
 }
 
+// ---------------------------------------------------------------- staff add a booking (Tate: "add people ... choice of sending link to pay or taking payment")
+export function payLinkText(n: Night, first: string, kids: string, total: number, link: string) {
+  return "Hi " + first + ", here is the link to pay for " + kids + " at AMA's " + n.title + " on " + n.label + " (" + n.start_lbl + " to " + n.end_lbl + ", Marrickville): $" + total + ". " +
+    "The place is saved once it's paid: " + link + " Any questions, call us on (02) 9569 1943. AMA";
+}
+async function staffAdd(me: { name: string }, n: Night, b: Row, who: string) {
+  const cl = (x: unknown, m = 200) => s(x).replace(/[<>]/g, "").trim().slice(0, m);
+  const first = cl(b.first, 60), last = cl(b.last, 60), email = cl(b.email, 120).toLowerCase(), mob = cl(b.mobile, 20).replace(/\D/g, "").replace(/^61(?=4)/, "0");
+  if (!first) return { ok: false, error: "Add the parent's first name." };
+  if (!/^04\d{8}$/.test(mob)) return { ok: false, error: "Add the parent's mobile, like 0412 345 678." };
+  if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { ok: false, error: "That email doesn't look right (or leave it empty)." };
+  const kids = ((Array.isArray(b.kids) ? b.kids : []) as Row[]).slice(0, 6).map((k) => ({ name: cl(k.name, 80), age: Number(k.age) || 0,
+    member: /^y/i.test(s(k.member)) ? "Yes" : /^n/i.test(s(k.member)) ? "No" : "Not sure", medical: cl(k.medical, 400), allergies: cl(k.allergies, 300) })).filter((k) => k.name);
+  if (!kids.length) return { ok: false, error: "Add at least one child." };
+  const bad = kids.find((k) => !(Number.isInteger(k.age) && k.age >= n.min_age && k.age <= n.max_age));
+  if (bad) return { ok: false, error: "Ages " + n.min_age + " to " + n.max_age + ": check " + bad.name + "'s age." };
+  const pay = s(b.pay), why = cl(b.reason, 200);
+  if (!["link", "cash", "card", "comp"].includes(pay)) return { ok: false, error: "Choose how they're paying." };
+  if (pay === "comp" && !["mark", "hakan", "tate"].includes(who)) return { ok: false, error: "Only Mark, Hakan or Tate can make a booking free." };
+  if (pay === "comp" && !why) return { ok: false, error: "Say why it's free." };
+  if ((await taken(n)) + kids.length > n.cap) return { ok: false, error: "Not enough places left for " + kids.length + (kids.length > 1 ? " children." : " child.") };
+  const id = await newId(), total = n.price * kids.length, none = (x: string) => /^(none|nil|no|n\/a)$/i.test(x) ? "" : x;
+  const st = pay === "link" ? "checkout" : "paid (" + pay + ")", how = pay === "cash" ? "Cash, " + me.name : pay === "card" ? "Card at the desk, " + me.name : pay === "comp" ? "Comp by " + me.name + ": " + why : "";
+  for (const k of kids) await sql`insert into ama_os.pno_bookings (booking_id, night_id, status, parent_first, parent_last, mobile, email, child, age, member, medical, allergies,
+      collectors, emergency, notes, photos, marketing, price, paid_at, paid_how, updated_by)
+    values (${id}, ${n.id}, ${st}, ${first}, ${last}, ${mob}, ${email}, ${k.name}, ${k.age}, ${k.member}, ${none(k.medical)}, ${none(k.allergies)},
+      ${cl(b.collectors, 300) || (first + " " + last).trim()}, ${cl(b.emergency, 200)}, ${(cl(b.notes, 400) + " [Added by " + me.name + " " + dMMM(new Date()) + "]").trim()}, ${!!b.photos}, false,
+      ${pay === "comp" ? 0 : n.price}, ${pay === "link" ? null : new Date()}, ${how}, ${me.name})`;
+  if (pay !== "link") { try { await afterPaid(id); } catch (e) { console.log("pno afterPaid " + String(e).slice(0, 160)); } return { ok: true, id, total: pay === "comp" ? 0 : total }; }
+  let link = "";
+  try {
+    const C = await import("./camp.ts");
+    const L = await C.payLink("pno-" + id, id, total, email, mob, { name: n.title + " (booking " + id + ")", description: "AMA Parents' Night Out " + id, note: "Parents' Night Out booking " + id + " (added by " + me.name + ")",
+      redirect: n.page_url + "?paid=" + encodeURIComponent(id) });
+    link = L.url; await sql`update ama_os.pno_bookings set order_id = ${L.order}, link = ${L.url}, updated_at = now() where booking_id = ${id}`;
+  } catch (e) { console.log("pno pay link " + String(e).slice(0, 200)); }
+  if (!link) { await sql`update ama_os.pno_bookings set status = 'not paid - closed', notes = notes || ' [no payment link]', updated_at = now() where booking_id = ${id}`;
+    return { ok: false, error: "Square didn't make a payment link just now. Try again, or take the payment at the desk." }; }
+  const text = payLinkText(n, first, kidsOf(kids.map((k) => k.name)), total, link);
+  const sent = b.text === false ? "not sent - you chose to send it yourself" : await sms("pno:paylink:" + id, "paylink", mob, text);
+  return { ok: true, id, total, link, text, texted: /^sent/.test(sent), held: sent === "would send" };
+}
+
 // ---------------------------------------------------------------- staff (AMA OS Parents' Night Out screen)
 export async function pnoStaff(me: { name: string }, b: Row) {
   const who = firstOf(me.name); if (!PNO.view.includes(who)) return { ok: false, error: "Management only." };
@@ -240,9 +283,10 @@ export async function pnoStaff(me: { name: string }, b: Row) {
     const ex: B[] = [{ child: "Leo Smith", age: 7, parent_first: "Sarah", parent_last: "Smith", mobile: "0400 000 000", allergies: "peanuts", booking_id: "PX1223EXAMP", price: n.price }];
     const { smsClean } = await import("./send.ts");
     return { ok: true, admin, night: n, taken: t, rows, textsOwned: owned, emailOwned,
-      words: { confirm: smsClean(confirmText(n, ex)), remind: smsClean(remindText(n, "Sarah", "Leo")), email: emailText(n, ex) } };
+      words: { confirm: smsClean(confirmText(n, ex)), remind: smsClean(remindText(n, "Sarah", "Leo")), paylink: smsClean(payLinkText(n, "Sarah", "Leo", n.price, "https://square.link/u/EXAMPLE")), email: emailText(n, ex) }, linkOwned: await canSend("pno_paylink") };
   }
-  if (!admin) return { ok: false, error: "Only Mark, Hakan and Tate can change Parents' Night Out bookings." };
+  if (!admin) return { ok: false, error: "Only Mark, Hakan, Laurie and Tate can change Parents' Night Out bookings." };
+  if (act === "add") return await staffAdd(me, n, b, who);
   if (act === "open") { // Mark's OK: real bookings and Square on, or off again
     if (!["mark", "tate"].includes(who)) return { ok: false, error: "Only Mark or Tate can open bookings." };
     await sql`update ama_os.pno_nights set open = ${!!b.on}, updated_at = now(), updated_by = ${me.name} where id = ${n.id}`;
@@ -255,8 +299,8 @@ export async function pnoStaff(me: { name: string }, b: Row) {
     const r = await sql`update ama_os.pno_bookings set status = ${st}, paid_at = now(), paid_how = ${act === "cash" ? "Cash, " + me.name : "Comp by " + me.name + ": " + why},
       price = case when ${act} = 'comp' then 0 else price end, updated_at = now(), updated_by = ${me.name} where booking_id = ${id} and status in ('checkout', 'not paid - closed') returning row_no`;
     if (!r.length) return { ok: false, error: "That booking isn't waiting for payment." };
-    try { await copyToHub(n, id); } catch (e) { console.log("pno hub copy " + String(e).slice(0, 160)); }
-    return { ok: true, n: r.length, told: false };
+    try { await afterPaid(id); } catch (e) { console.log("pno afterPaid " + String(e).slice(0, 160)); }
+    return { ok: true, n: r.length };
   }
   if (act === "cancel") {
     const r = await sql`update ama_os.pno_bookings set status = 'cancelled', updated_at = now(), updated_by = ${me.name}, notes = notes || ${" [Cancelled by " + me.name + " " + dMMM(new Date()) + (s(b.reason) ? ": " + s(b.reason).slice(0, 160) : "") + "]"}

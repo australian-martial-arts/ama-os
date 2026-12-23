@@ -56,11 +56,12 @@ Deno.test("staff: view, cash and comp for admins, copy to the hub as Booked with
     ('PX1223BBBBB', 'val2027', 'checkout', 'Jo', 'Lee', '0412000000', 'j@x.com', 'Ava Lee', 6, 'No', 'Nan', 60)`;
   assertEquals((await P.pnoStaff(nobody, {}) as Record<string, unknown>).ok, false);
   const L = await P.pnoStaff(laurie, {}) as Record<string, unknown>;
-  assertEquals([L.ok, L.admin, (L.rows as unknown[]).length, L.taken], [true, false, 3, 3]);
+  assertEquals([L.ok, L.admin, (L.rows as unknown[]).length, L.taken], [true, true, 3, 3]);
+  assertEquals((await P.pnoStaff({ name: "Sarah K" }, {}) as Record<string, unknown>).admin, false, "Sarah can look, not change");
   assert(!/[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/u.test(String((L.words as Record<string, unknown>).confirm)), "no emoji in the text");
   assert(/Red and pink outfits welcome\./.test(String((L.words as Record<string, unknown>).confirm)));
-  assertEquals((await P.pnoStaff(laurie, { act: "cash", id: "PX1223AAAAA" }) as Record<string, unknown>).ok, false);
-  assert(/Say why/.test(String((await P.pnoStaff(tate, { act: "comp", id: "PX1223BBBBB" })).error)));
+  assertEquals((await P.pnoStaff({ name: "Sarah K" }, { act: "cash", id: "PX1223AAAAA" }) as Record<string, unknown>).ok, false);
+  assert(/Say why/.test(String((await P.pnoStaff(tate, { act: "comp", id: "PX1223BBBBB" }) as Record<string, unknown>).error)));
   assertEquals((await P.pnoStaff(tate, { act: "cash", id: "PX1223AAAAA" }) as Record<string, unknown>).n, 2);
   assertEquals((await P.pnoStaff(tate, { act: "comp", id: "PX1223BBBBB", reason: "staff child" }) as Record<string, unknown>).ok, true);
   const b = await db`select status, price from ama_os.pno_bookings order by row_no`;
@@ -69,11 +70,30 @@ Deno.test("staff: view, cash and comp for admins, copy to the hub as Booked with
   assertEquals(o.map((x) => [x.tab, x.key_col, x.op]), [["PNO bookings", "Id", "add"], ["PNO bookings", "Id", "add"], ["PNO bookings", "Id", "add"]]);
   const f = o[0].fields as Record<string, unknown>, d = JSON.parse(String(f.Data));
   assertEquals([f["Event id"], f.Status, f.Name, f.Mobile, d.texts, d.paid], ["PNMXZJXAZ9", "Booked", "Leo Smith", "'0412345678", "AMA OS", "Paid"]);
-  assert(/already|isn't waiting/.test(String((await P.pnoStaff(tate, { act: "cash", id: "PX1223AAAAA" })).error)), "not twice");
+  assert(/already|isn't waiting/.test(String((await P.pnoStaff(tate, { act: "cash", id: "PX1223AAAAA" }) as Record<string, unknown>).error)), "not twice");
   await P.pnoStaff(tate, { act: "cancel", id: "PX1223BBBBB", reason: "sick" });
   const c = await db`select op, fields from ama_os.hub_outbox where op = 'set'`;
   assertEquals(c.map((x) => (x.fields as Record<string, unknown>).Status), ["Cancelled"]);
   assertEquals((await P.pnoRef("PX1223AAAAA") as Record<string, unknown>).kids, ["Leo", "Mia"]);
+});
+Deno.test("staff add: cash and card are paid straight away, comp only for Mark, Hakan and Tate, a link needs Square", async () => {
+  await setup(false);
+  const add = { act: "add", first: "Kim", last: "Ng", mobile: "0412 111 222", kids: [{ name: "Zoe Ng", age: 6 }, { name: "Ben Ng", age: 9 }] };
+  assertEquals((await P.pnoStaff(nobody, { ...add, pay: "cash" }) as Record<string, unknown>).ok, false);
+  assert(/how they're paying/.test(String((await P.pnoStaff(laurie, add) as Record<string, unknown>).error)));
+  assert(/age/.test(String((await P.pnoStaff(laurie, { ...add, pay: "cash", kids: [{ name: "Big", age: 15 }] }) as Record<string, unknown>).error)));
+  const r = await P.pnoStaff(laurie, { ...add, pay: "cash" }) as Record<string, unknown>;
+  assertEquals([r.ok, r.total], [true, 120]);
+  const rows = await db`select status, paid_how, price from ama_os.pno_bookings where booking_id = ${String(r.id)}`;
+  assertEquals(rows.map((x) => x.status), ["paid (cash)", "paid (cash)"]); assert(/Cash, Laurie M/.test(String(rows[0].paid_how)));
+  assertEquals((await db`select count(*)::int n from ama_os.hub_outbox where tab = 'PNO bookings'`)[0].n, 2, "copied to the hub");
+  assertEquals((await P.pnoStaff(laurie, { ...add, pay: "card" }) as Record<string, unknown>).ok, true);
+  assert(/Only Mark, Hakan or Tate/.test(String((await P.pnoStaff(laurie, { ...add, pay: "comp", reason: "x" }) as Record<string, unknown>).error)));
+  assertEquals((await P.pnoStaff(tate, { ...add, pay: "comp", reason: "staff child" }) as Record<string, unknown>).total, 0);
+  const l = await P.pnoStaff(laurie, { ...add, pay: "link" }) as Record<string, unknown>;
+  assertEquals(l.ok, false); assert(/Square/.test(String(l.error)));
+  assertEquals((await db`select count(*)::int n from ama_os.flow_sends where kind = 'confirm'`)[0].n >= 1, true, "confirmation recorded (not sent: texts not owned)");
+  assertEquals((await db`select count(*)::int n from ama_os.flow_sends where status = 'sent'`)[0].n, 0, "nothing sent");
 });
 Deno.test("open bookings: Mark or Tate only", async () => {
   await setup(false);
