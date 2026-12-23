@@ -13190,6 +13190,7 @@ function previewWinbackText() {
 }
 function winbackTick_() {
   if (!WINBACK.sendOn) return;
+  if (amaosOwns_('winback')) return; // 23 Dec 2026 (Mark): AMA OS sends the win-back reminder once switched in Automations
   { const xd = Utilities.formatDate(new Date(), CONFIG.timezone, 'yyyy-MM-dd'); if (xd >= '2026-12-21' && xd <= '2027-01-10') return; } // 17 Nov 2026 (Mark): no win-back texts over Christmas; 27 Nov: paused to 10 Jan with the other 'we miss you' texts, they go from 11 Jan
   const h = Number(Utilities.formatDate(new Date(), CONFIG.timezone, 'H'));
   if (h < 10 || h >= 18) return;
