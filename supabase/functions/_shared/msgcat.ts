@@ -23,7 +23,7 @@ export async function msgOn(key: string): Promise<boolean> {
 async function samples(): Promise<Record<string, string>> {
   const T = await import("./trialmsg.ts"), RB = await import("./rebooktexts.ts"), TP = await import("./tcplan.ts"), CA = await import("./campam.ts"), MS = await import("./milestones.ts");
   const VC = await import("./voicecbtext.ts"), MC = await import("./mcflow.ts"), RA = await import("./refact.ts"), RR = await import("./refreward.ts"), HF = await import("./holdflow.ts"), CX = await import("./cxflow.ts");
-  const XM = await import("./xmashours.ts").catch(() => null); const NA = await import("./nmauto.ts"), S3 = await import("./s3auto.ts"), WBA = await import("./wbauto.ts"); const nx = { parentFirst: "Sarah", students: ["Ava Smith"], school: "Marrickville" };
+  const XM = await import("./xmashours.ts").catch(() => null); const NA = await import("./nmauto.ts"), S3 = await import("./s3auto.ts"), WBA = await import("./wbauto.ts"), LA = await import("./laterauto.ts"); const nx = { parentFirst: "Sarah", students: ["Ava Smith"], school: "Marrickville" };
   const t = Date.parse("2027-01-12T05:40:00Z"), rr = (x: string) => x.replace("{first}", "Sarah").replace("{students}", "Ava").replace("{link}", "(her own link)").replace("{class}", "Dragons").replace("{when}", "Tue 12 Jan 4:40pm").replace("{school}", "AMA Marrickville");
   const hv: Row = { "Account holder": "Sarah Smith", Students: "Ava Smith", "Trains at": "Marrickville", "Freeze ends": "2027-02-15", Reason: "holiday" };
   const ex = HF.details({ "Request ID": "H1234", "Account holder": "Sarah Smith", Students: "Ava", "Trains at": "Marrickville", Reason: "medical", "Freeze starts": "2027-01-04", "Freeze ends": "2027-02-15", Status: "approved - agreement sent" });
@@ -46,6 +46,7 @@ async function samples(): Promise<Record<string, string>> {
     "cancels:care-checkin": c("checkin"), "cancels:care-sendoff": c("sendoff"), "cancels:care-survey": c("survey"), "cancels:care-wb60": c("wb60"), "cancels:care-wb180": c("wb180"),
     "cancels:care-early": c("early"), "cancels:care-staff": c("staff"), "cancels:lowrating": c("lowrating"),
     "newmember:text7": NA.nmText("text7", nx), "newmember:text30": NA.nmText("text30", nx), "newmember:text90": NA.nmText("text90", nx),
+    "later:later": LA.laterText("Sarah Smith", "Ava Smith", "Marrickville", "Mon 11 Jan"),
     "winback:remind": WBA.wbText({ family: "Sarah Smith", students: "Ava Smith, Leo Smith", school: "Marrickville" }),
     "closesale:thanks": S3.s3ThanksText_("Sarah", "Ava", "Marrickville"), "closesale:day14": S3.s3Day14Text_("Sarah", "Ava", "Marrickville"), "closesale:day7": "Subject: " + S3.s3Day7Subject_("Ava", "Marrickville") + ". The hub's branded email: Ava's place is still here, who recommended which membership, a JOIN NOW button with her own joining link, and our phone number.",
     "xmas:family": XM ? XM.xmasText("Sarah", "Sylvania", "2026-12-28", true) : "",
@@ -82,7 +83,7 @@ const CAT: Msg[] = [
   { key: "hub:absauto", section: "Absentees", step: 1, name: "Absent from class texts", channel: "SMS", to: "Family", when: "10am, after a member misses classes", runs: "hub", auto: "absentee_texts" },
   { key: "winback:remind", section: "Cancellations", step: 10, name: "Win-back reminder: coming back around now?", channel: "SMS", to: "Family on the Win-back list", when: "10am to 6pm, 7 days before their back-by date (paused 21 Dec to 10 Jan)", runs: "amaos", auto: "winback_texts" },
   { key: "milestones:family", section: "Members", step: 1, name: "Class milestones (100, 150, 200...)", channel: "SMS", to: "Family", when: "When a student reaches each 50 classes from 100", runs: "amaos", setting: "milestones" },
-  { key: "hub:later", section: "Members", step: 2, name: "Later start reminders", channel: "SMS", to: "Office and instructors", when: "A week before a later start", runs: "hub", auto: "later_starts" },
+  { key: "later:later", section: "Members", step: 2, name: "Later start this week (check the EFC first payment)", channel: "Staff alert", to: "Bianca, Mady and staff rostered at that school that day", when: "Up to 7 days before a family's later start date", runs: "amaos", auto: "later_starts" },
   // Holds
   { key: "holds:link", section: "Holds", step: 1, name: "Hold agreement to sign", channel: "Email", to: "Family", when: "When a hold is approved", runs: "amaos", auto: "hold_care" },
   { key: "holds:remind", section: "Holds", step: 2, name: "Reminder to sign", channel: "Email", to: "Family", when: "3 days after the link, if not signed", runs: "amaos", auto: "hold_care", setting: "hold_remind" },
