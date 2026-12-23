@@ -48,6 +48,7 @@ const later = (m = 60) => new Date(Date.now() + m * 60000), past = (p: Row, m = 
 const st = async (p: Row) => (await sql`select status from ama_os.social_posts where id = ${p.id as number}`)[0].status;
 let n = 0; const t = async (name: string, f: () => Promise<void>) => { sent.length = 0; G.mode = "ok"; G.list = "none"; G.n++; G.poll = "published"; await f(); n++; console.log("ok  " + name); };
 
+await t("Staff access lists both levels with the Marketing screen", async () => { const { PERMS } = await import("../../supabase/functions/_shared/amaos.ts"); assert.deepEqual(PERMS.filter((p) => p.group === "Screens: Marketing").map((p) => p.key), ["s.marketing", "soc.stories", "soc.pub"]); });
 await t("no level, no access; not in the preview, no access", async () => { assert.equal((await api(P("tate"), { op: "boot" })).ok, false); assert.equal((await api(P("zoe", "soc.pub"), { op: "boot" })).ok, S.SOC_ALL); });
 await t("posting off: a due post is marked as a test and nothing is sent", async () => { const r = await save(tate, reel()); assert.equal(r.post.status, "scheduled"); await past(r.post); await S.socialTick(); assert.equal(await st(r.post), "test"); assert.equal(sent.length, 0); });
 await t("only Mark or Tate can switch posting on", async () => { assert.equal((await api(tate, { op: "switch", on: true })).live, true); });

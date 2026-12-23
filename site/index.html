@@ -1449,12 +1449,12 @@
        Each group folds away and has All on / All off. */
     function accGroups(x, P, adm) {
       var G = [], by = {}; P.forEach(function (pp) { var g = pp.group || 'Other'; if (!by[g]) { by[g] = []; G.push(g); } by[g].push(pp); });
-      ACC.og = ACC.og || { Admin: 1, Actions: 1 };
+      ACC.og = ACC.og || { Admin: 1, Actions: 1, 'Screens: Marketing': 1 };
       return (x.roleDefault ? '<p class="tsum">' + esc(x.name.split(' ')[0]) + ' has the standard screens for their hub role (' + esc(x.hubRole || 'staff') + '). Change any switch to set their own.</p>' : '') +
         G.map(function (g) { var L = by[g], on = L.filter(function (pp) { return x.perms.indexOf(pp.key) > -1; }).length, isAdm = g === 'Admin', op = isAdm || !!ACC.og[g];
           var EDL = (ACC.d && ACC.d.editable) || [], edOk = function (pp) { return EDL.indexOf(pp.key.slice(2)) > -1; }, scr = /^Screens/.test(g) && L.some(edOk), ne = scr ? L.filter(function (pp) { return x.perms.indexOf('e.' + pp.key.slice(2)) > -1; }).length : 0, free = adm || x.editFree;
           var sw = L.map(function (pp) { var has = x.perms.indexOf(pp.key) > -1, inc = adm && pp.key !== 'admin';
-            var v = accSw('data-accp="' + esc(pp.key) + '" data-acce="' + esc(x.email) + '"', has || inc, inc ? 'inc' : (x.blocked && !has), pp.label, inc ? '' : pp.what, pp.tip ? 'View: ' + pp.tip : '');
+            var v = accSw('data-accp="' + esc(pp.key) + '" data-acce="' + esc(x.email) + '"', has || inc, inc ? 'inc' : (x.blocked && !has), pp.label, inc ? '' : pp.what + (/^soc\./.test(pp.key) && !SOC_ALL ? '. Only Mark and Tate can open Social posts until Mark says OK' : ''), pp.tip ? 'View: ' + pp.tip : '');
             if (!scr) return v; /* 18 Dec 2026 (Tate): each screen has View (the switch) and Edit (the tick) */
             if (!edOk(pp)) return '<div class="acc-v">' + v + '</div>'; /* nothing to change on this screen */
             var ek = 'e.' + pp.key.slice(2), eh = free || x.perms.indexOf(ek) > -1, ed = free || x.blocked;

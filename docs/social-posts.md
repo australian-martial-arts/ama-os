@@ -7,7 +7,7 @@ migrations `0179_social.sql` and `0180_social_youtube.sql`.
 ## How it works
 - **AMA OS holds the schedule** and gives GHL a post only when it is due (timer `social`, every minute), one GHL post per channel. So a
   story can't go out unapproved, and a post can be changed or cancelled until it goes.
-- **Two levels** in Staff access: `soc.stories` (stories only, each approved by Laurie or Mark) and `soc.pub` (everything). Admins count as Publishers.
+- **Two levels** in Staff access (the Marketing group): `soc.stories` (stories only, each approved by Laurie or Mark) and `soc.pub` (everything). Admins count as Publishers.
 - **Never twice:** if GHL gives no clear answer the channel shows "Check the channel" and AMA OS doesn't try again by itself.
 - GHL is given each post as `published`, which sends it within about a minute (first real story: 23 Dec 2026). `previewLink` is the live link. A 273 pixel wide photo
   got "Created Post" and then vanished without an error, so photos under 320 wide are refused for Instagram.
