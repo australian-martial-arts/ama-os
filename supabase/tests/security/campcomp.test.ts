@@ -45,5 +45,20 @@ Deno.test("top-up paid: Mark, Hakan and Tate only, says how, only what's owing",
   assert((f["Top-up paid at"] as Record<string, unknown>).$date);
   assert(/\[Top-up \$160 paid \(card at the desk\), marked by Tate H/.test(String(f.Notes)));
   assert(/Nothing owing/.test(String((await W.campTopup(tate, { id: "HC2", how: "cash" })).error)), "not twice");
+});
+Deno.test("an unpaid checkout booked as cash or comped: places, rows, the checkout closed", async () => {
+  await setup();
+  const kid = (child: string, days: string) => ["HC9", "2026-12-23T00:00:00.000Z", "held - waiting for payment", "Peggy", "Huang", "0409802812", "p@example.com", child, 7, "Yes", days, 1, 80, 80, "", "", "", "", "", "", "", "Yes", "", ""];
+  await db`insert into ama_os.mirror (source, key, data) values ('Camp checkouts', 'r5', ${db.json({ "Booking ID": "HC9", Status: "checkout", Rows: JSON.stringify([kid("Julian", "2027-01-08"), kid("Zac", "2027-01-08")]) } as never)})`
+    .catch(async () => { await db`delete from ama_os.mirror where source = 'Camp checkouts'`; await db`insert into ama_os.mirror (source, key, data) values ('Camp checkouts', 'r5', ${db.json({ "Booking ID": "HC9", Status: "checkout", Rows: JSON.stringify([kid("Julian", "2027-01-08"), kid("Zac", "2027-01-08")]) } as never)})`; });
+  assertEquals((await W.campCoSettle({ name: "Laurie Q", first: "laurie", hubRole: "" }, { id: "HC9", how: "comp", reason: "prize" })).ok, false, "comp is Mark, Hakan and Tate");
+  const r = await W.campCoSettle(bianca, { id: "HC9", how: "cash" });
+  assertEquals([r.ok, r.children, r.total], [true, 2, 160]);
+  const q = await db`select tab, record_id, key_col, op, fields from ama_os.hub_outbox order by id`;
+  assertEquals(q.map((x) => [x.tab, x.op]), [["Camp bookings", "add"], ["Camp bookings", "add"], ["Camp checkouts", "set"]]);
+  const f = q[0].fields as Record<string, unknown>;
+  assertEquals([f["Booking ID"], f.Status, f.Child, f.Mobile, f.Days, f["Payment ref"]], ["HC9", "paid", "Julian", "'0409802812", "'2027-01-08", "Cash, taken by Bianca X"]);
+  assertEquals((q[2].fields as Record<string, unknown>).Status, "booked");
+  assert(/already/.test(String((await W.campCoSettle(tate, { id: "HC9", how: "comp", reason: "prize" })).error)), "not twice");
   await db.end();
 });
