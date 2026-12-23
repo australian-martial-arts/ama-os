@@ -25,13 +25,14 @@ const fmtDay = (d: string, o: Intl.DateTimeFormatOptions) => d ? AU({ timeZone: 
 const fmtAt = (v: unknown, o: Intl.DateTimeFormatOptions) => { const d = new Date(s(v)); return isNaN(d.getTime()) ? s(v) : AU({ timeZone: TZ, ...o }).format(d).replace(",", "").replace(/\s?(am|pm)$/i, (x) => " " + x.trim().toUpperCase()); };
 
 /** A hub tab as AMA OS last received it, with AMA OS changes not yet copied to the hub laid on top. _row = sheet row. */
-export async function tab(source: string, keyCol: string): Promise<(Row & { _row: number })[]> {
+export async function tab(source: string, keyCol: string, withAdds = false): Promise<(Row & { _row: number })[]> { // withAdds: rows AMA OS added that the hub hasn't copied yet are included (_row 0)
   const rows = await sql`select key, data, synced_at from ama_os.mirror where source = ${source}`;
   const pend = await sql`select record_id, key_col, fields, op from ama_os.hub_outbox where tab = ${source} and done_at is null order by id`;
   const out: (Row & { _row: number })[] = rows.map((r) => ({ ...(r.data as Row), _row: Number(String(r.key).replace(/^r/, "")) || 0 }));
   const by = new Map(out.map((r) => [s(r[keyCol]), r]));
   for (const p of pend) { const r = p.key_col === "_row" ? out.find((x) => x._row === Number(p.record_id)) : by.get(String(p.record_id)); if (!r) continue; /* 22 Dec 2026: _row = a change to one sheet row */ const f = unstamp(p.fields as Row);
     if (p.op === "append") { for (const [k, v] of Object.entries(f)) r[k] = s(r[k]) + s(v); } else Object.assign(r, f); } // 12 Dec 2026: an append adds to the end
+  if (withAdds) for (const p of pend) if (p.op === "add") out.push({ ...unstamp(p.fields as Row), [keyCol]: p.record_id, _row: 1e9 + Number(out.length) } as Row & { _row: number }); // 23 Dec 2026
   return out.sort((a, b) => a._row - b._row);
 }
 /** How fresh the hub copy is (minutes), so a screen can say so. */

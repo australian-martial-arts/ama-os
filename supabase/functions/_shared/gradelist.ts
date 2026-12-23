@@ -2,6 +2,8 @@
 // "Grading EFC", "Grading review", "EFC parents", Holds and Cancellations tabs. Same groups, flags and suggestions as the hub. It replaces
 // the hub's answer only once wave 3's side-by-side check finds it identical. Reading only: replies are still filed by the hub.
 import { tab, pauses, day } from "./wave1.ts";
+import { sql } from "./amaos.ts";
+import { stamp as nowStamp } from "./holds.ts";
 
 type Row = Record<string, unknown>;
 const s = (v: unknown) => String(v ?? "").trim();
@@ -28,7 +30,7 @@ const yes = (v: unknown) => v === true || s(v).toLowerCase() === "yes" || s(v).t
 
 export async function gradeList(me: { name: string }) {
   if (!GRADE.reviewers.includes(first(me.name))) return { ok: false, error: "Gradings are open to Mark, Sarah, Hakan, Busra, Ridvan, Bianca, Mady and Tate." };
-  const [data, rv, par, holds, cx] = await Promise.all([tab("Grading EFC", "_none"), tab("Grading review", "Key"), tab("EFC parents", "_none"), tab("Holds", "Request ID"), tab("Cancellations", "Request ID")]);
+  const [data, rv, par, holds, cx] = await Promise.all([tab("Grading EFC", "_none"), tab("Grading review", "Key", true), tab("EFC parents", "_none"), tab("Holds", "Request ID"), tab("Cancellations", "Request ID")]);
   if (!data.length) return { ok: false, error: "No EFC grading data yet." };
   const rev: Record<string, Row> = {};
   for (const r of rv) if (roundOf(r["Round"]) === GRADE.round) rev[s(r["Key"])] = { d: s(r["Decision"]), t: yes(r["Technique help"]), tn: s(r["Technique note"]), n: s(r["Note"]), by: s(r["Reviewed by"]), at: stamp(r["Reviewed at"]),
@@ -72,4 +74,36 @@ export async function gradeList(me: { name: string }) {
   const schools = GRADE.order.map((sc) => { const items = (out[sc] || []).sort((a, b) => (Number(a.rank) - Number(b.rank)) || s(a.name).localeCompare(s(b.name)));
     return { school: sc, label: GRADE.labels[sc], weeks: Math.max(0, Math.round((utc(GRADE.dates[sc]) - today) / DAY / 7 * 10) / 10), items, reviewed: items.filter((x) => x.dec).length }; });
   return { ok: true, round: GRADE.round, pulled, schools };
+}
+
+// 23 Dec 2026: saving a decision and flagging/fixing an EFC detail (hub gradeSaveRaw_ / gradeFixRaw_), done by AMA OS: the change is
+// queued for the hub's "Grading review" tab (by sheet row, as each student has a row per round) and shows at once on the list.
+const DECS = ["Invite", "Get ready", "Not this time", "Check belt", "Working towards", "Grade into Dragons: Yellow belt", "Grade into Dragons: Orange belt (has Master belt)", ""];
+async function reviewRow(key: string) { return (await tab("Grading review", "Key", true)).filter((r) => s(r["Key"]) === key && roundOf(r["Round"]) === GRADE.round).pop() ?? null; }
+async function put(r: (Row & { _row: number }) | null, key: string, f: Row, actor: string) {
+  if (r && r._row >= 1e9) return { ok: false, error: "That student was saved a moment ago. Try again in a minute." };
+  const op = r ? "set" : "add", id = r ? String(r._row) : key, kc = r ? "_row" : "Key";
+  await sql`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values ('Grading review', ${id}, ${kc}, ${op}, ${sql.json(f as never)}, ${actor})`;
+  return { ok: true };
+}
+export async function gradeSave(me: { name: string }, b: Row) {
+  if (!GRADE.reviewers.includes(first(me.name))) return { ok: false, error: "Gradings are open to Mark, Sarah, Hakan, Busra, Ridvan, Bianca, Mady and Tate." };
+  const key = s(b.key); if (!/\|/.test(key)) return { ok: false, error: "Refresh and try again." };
+  const dec = s(b.dec); if (!DECS.includes(dec)) return { ok: false, error: "Unknown decision" };
+  // the hub rewrites the whole review part of the row (the sent-text and EFC-fix columns are kept)
+  const f: Row = { "Key": key, "Round": "'" + GRADE.round, "School": "", "Member ID": "", "Student": s(b.name).slice(0, 80), "Decision": dec, "Technique help": b.tech ? "Yes" : "",
+    "Technique note": s(b.techNote).slice(0, 300), "Note": s(b.note).slice(0, 300), "Reviewed by": me.name, "Reviewed at": nowStamp() };
+  return await put(await reviewRow(key), key, f, me.name);
+}
+export async function gradeFix(me: { name: string }, b: Row) {
+  if (!GRADE.reviewers.includes(first(me.name))) return { ok: false, error: "Gradings are open to Mark, Sarah, Hakan, Busra, Ridvan, Bianca, Mady and Tate." };
+  const key = s(b.key); if (!/\|/.test(key)) return { ok: false, error: "Refresh and try again." };
+  const act = s(b.act), reason = s(b.reason).slice(0, 60), note = s(b.note).slice(0, 300);
+  if (act === "flag" && !reason) return { ok: false, error: "Pick what needs fixing." };
+  if (act !== "flag" && act !== "fixed") return { ok: false, error: "Unknown action" };
+  const r = await reviewRow(key);
+  const base: Row = r ? {} : { "Key": key, "Round": "'" + GRADE.round, "School": key.split("|")[0], "Member ID": key.split("|")[1], "Student": s(b.name).slice(0, 80) };
+  const f: Row = act === "flag" ? { ...base, "EFC fix": reason, "EFC fix note": note, "EFC fix by": me.name, "EFC fixed at": "" }
+    : { ...base, "EFC fixed at": nowStamp(), ...(r && s(r["EFC fix"]) ? {} : { "EFC fix": reason || "Flagged by the hub" }), "EFC fix by": me.name };
+  return await put(r, key, f, me.name);
 }
