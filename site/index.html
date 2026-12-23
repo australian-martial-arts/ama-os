@@ -1004,7 +1004,7 @@
       marketing: { l: 'Marketing', h: '#marketing', os2: 'sec:marketing', can: isMgmt }, mediaopt: { l: 'Media opt-outs', os: 'list:mediaopt', can: isMgmt }, retention: { l: 'Retention', h: '#retention', os2: 'sec:retention', can: isMgmt }, failpay: { l: 'Failed payments', h: '', os2: 'failpay', can: function () { return perm('pay'); } },
       efcmail: { l: 'EFC inbox', os: 'efcmail', can: function () { return /^(mark|tate)\b/i.test(String((ME && ME.name) || '')); } }, // 19 Dec 2026 (Tate): each school's EFC Messages (efcmail.js); Mark and Tate first
       promos: { l: 'Promotions', os: 'promos' }, // 15 Dec 2026 (Tate): its own page (promos.js), not the hub's pop-up ldg: { l: 'Little Dragons gradings', fn: 'AMA_LDG_OPEN' }, prep: { l: 'Prep sessions', fn: 'AMA_PREP_OPEN' }, prepday: { l: 'Prep check-in', fn: 'AMA_PREPDAY_OPEN' },
-      staffcfg: { l: 'Staff settings', fn: 'AMA_STAFFCFG_OPEN', can: isMgmt }, partners: { l: 'Partners', fn: 'AMA_PARTNERS_OPEN', can: isMgmt }, pno: { l: 'Parents\' Night Out', fn: 'AMA_PNO_OPEN', can: isMgmt }, pnobk: { l: 'PNO bookings', os: 'pnobk', can: isMgmt }, cgd: { l: 'Christmas grading day', fn: 'AMA_CGD_OPEN', can: isMgmt },
+      staffcfg: { l: 'Staff settings', fn: 'AMA_STAFFCFG_OPEN', can: isMgmt }, partners: { l: 'Partners', fn: 'AMA_PARTNERS_OPEN', can: isMgmt }, pno: { l: 'Parents\' Night Out', os: 'pnobk', can: isMgmt }, pnobk: { l: 'Parents\' Night Out', os: 'pnobk', can: isMgmt, x: 1 }, cgd: { l: 'Christmas grading day', fn: 'AMA_CGD_OPEN', can: isMgmt },
       updates: { l: 'Staff updates', fn: 'AMA_UPD_OPEN', can: function () { return perm('updates'); } }, moves: { l: 'Upgrades and downgrades', fn: 'AMA_MOVES_OPEN', can: function () { return perm('moves'); } },
       gnums: { l: 'Grading numbers', fn: 'AMA_GNUMS_OPEN', can: isMgmt }, family: { l: 'Find a family', os: 'find' },
       stars: { l: 'AMA Stars', h: '', os2: 'stars', can: isMgmt }, mhub: { l: 'Member Hub', h: '', fn: 'AMA_MHUB_NEW', can: function () { return perm('s.mhadmin'); } }, conns: { l: 'Connections', os: 'conns', can: isMgmt }, terms: { l: 'AMA T&Cs', os: 'terms', can: function () { return isMgmt(); } }, access: { l: 'Staff access', os: 'access' }, replace: { l: 'Replacements', os: 'replace' }, ckadmin: { l: 'Check-in tablets', os: 'ckadmin' }, displays: { l: 'TV and tablet displays', os: 'displays' }, lsa: { l: 'Service awards', os: 'lsa' }, mhadmin: { l: 'Member Hub admin', os: 'mhadmin' }, matside: { l: 'Matside (roster, timesheets, leave)', os: 'matside', can: function () { var n = String((ME && ME.name) || ''); return /^(mark|tate|sarah)\b/i.test(n) || ((ME && ME.perms) || []).indexOf('s.matside') > -1; /* 16 Dec 2026: Sarah too (Tate) */ } }, /* 12 Dec 2026 (Tate): Matside inside AMA OS, Mark and Tate first */ email: { l: 'Email', os: 'email', n: 'email', can: function () { var n = String((ME && ME.name) || ''); return /^(mark|tate)\b/i.test(n) || perm('s.email'); } }, team: { l: 'Team', os: 'team', can: function () { return /^(mark|tate)\b/i.test(String((ME && ME.name) || '')) || perm('s.team'); } }, xmasroster: { l: 'Christmas roster', os: 'xmasroster', can: function () { return /^(mark|tate)\b/i.test(String((ME && ME.name) || '')) || perm('s.xmasroster'); } }, /* 18 Dec 2026 (Mark, for Grandmaster Ridvan) */
@@ -1017,7 +1017,7 @@
     var GROUPS = [['My work', ['xmasroster', 'myday', 'team', 'email', 'texts', 'today', 'check', 'appr']],
       ['Families', ['-Join', 'family', 'book', 'trials', 'close', 'newmem', 'referrals', '-Keep', 'absent', 'requests', 'holds', 'holdsd', 'cancels', 'changes', 'absvideo']],
       ['Classes', ['attendance', 'ckadmin', 'displays', 'lsa', 'grading', 'promos', 'ldg', 'prep', 'prepday', 'privates', 'shop']], // 13 Dec 2026 (Tate): Check-in tablets moved here from Testing
-      ['Events', ['evck', 'parties', 'camp', 'evcal', 'evsite', 'pno', 'pnobk', 'cgd']],
+      ['Events', ['evck', 'parties', 'camp', 'evcal', 'evsite', 'pno', 'cgd']],
       ['Team', ['ihub', 'incidents', 'improve', 'curr', 'revcal', 'playbook', 'shifts', 'updates', 'hubreq', 'printreq']],
       ['Staff and pay', ['matside', 'pay', 'replace', 'failpay', 'epb', 'staffm', 'skillq', 'staffcfg']], // 10 Dec 2026 (Tate): Replacements is live
       ['Marketing', ['marketing', 'social']], // 23 Dec 2026 (Tate): its own section
@@ -6409,19 +6409,19 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
     window.AMA_PNOBK_OPEN = function () { go('pnobk'); };
     function pnoBk() {
       var o = $('tabPnoBk'), IN = o, D = null, showWords = !!pnoBk.words;
-      if (!o.innerHTML) o.innerHTML = '<h2 class="sec">Parents\u2019 Night Out bookings</h2><p class="note">Loading\u2026</p>';
+      if (!o.innerHTML) o.innerHTML = '<h2 class="sec">Parents\u2019 Night Out</h2><p class="note">Loading\u2026</p>';
       var ask = function (b) { return hubAct(Object.assign({ kind: 'pnobk' }, b), true); };
       var load = function () { ask({ act: 'list' }).then(function (j) { D = j; draw(); }); };
       var stat = function (s) { return /^paid/.test(s) ? '<span style="color:var(--ok,#2b8a3e)">' + esc(s === 'paid' ? 'Paid (Square)' : s.replace('paid (', 'Paid (')) + '</span>' : s === 'checkout' ? '<span style="color:var(--warn,#b8860b)">Paying now</span>' : esc(s); };
       function draw() {
         if (CUR !== 'pnobk') return;
-        var j = D, hd = '<h2 class="sec">Parents\u2019 Night Out bookings</h2>'; if (!j || !j.ok) { IN.innerHTML = hd + '<p class="msg err">' + esc((j && j.error) || 'Could not load.') + '</p>'; return; }
+        var j = D, hd = '<h2 class="sec">Parents\u2019 Night Out</h2>'; if (!j || !j.ok) { IN.innerHTML = hd + '<p class="msg err">' + esc((j && j.error) || 'Could not load.') + '</p>'; return; }
         if (!j.night) { IN.innerHTML = hd + '<p class="note">No Parents\u2019 Night Out set up.</p>'; return; }
         var n = j.night, R = j.rows || [], fam = {}, order = [];
         R.forEach(function (r) { if (!fam[r.booking_id]) { fam[r.booking_id] = []; order.push(r.booking_id); } fam[r.booking_id].push(r); });
         var paidKids = R.filter(function (r) { return /^paid/.test(r.status); }).length, tests = R.filter(function (r) { return r.status === 'TEST'; }).length;
         var canOpen = /^(mark|tate)/i.test(String(ME.name || ''));
-        var h = '<div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap"><div><h2 class="sec" style="margin-bottom:2px">' + esc(n.title) + '</h2><p class="note" style="margin:0">' + esc(n.label) + ', ' + esc(n.start_lbl) + ' to ' + esc(n.end_lbl) + ' \u00b7 $' + n.price + ' a child \u00b7 ages ' + n.min_age + ' to ' + n.max_age + '</p></div><div style="display:flex;gap:6px"><a class="chip" href="' + esc(n.page_url) + (n.open ? '' : '?preview=1') + '" target="_blank" rel="noopener">Booking page &#8599;</a><button class="chip" data-pb="r">Refresh</button></div></div>';
+        var h = '<div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap"><div><h2 class="sec" style="margin-bottom:2px">' + esc(n.title) + '</h2><p class="note" style="margin:0">' + esc(n.label) + ', ' + esc(n.start_lbl) + ' to ' + esc(n.end_lbl) + ' \u00b7 $' + n.price + ' a child \u00b7 ages ' + n.min_age + ' to ' + n.max_age + '</p></div><div style="display:flex;gap:6px"><a class="chip" href="' + esc(n.page_url) + (n.open ? '' : '?preview=1') + '" target="_blank" rel="noopener">Booking page &#8599;</a><button class="chip" data-pb="r">Refresh</button><button class="chip" data-pb="old" title="Past nights and the hub\u2019s own list">Past nights</button></div></div>';
         h += '<div style="display:flex;gap:10px;flex-wrap:wrap;margin:14px 0"><div class="chip" style="cursor:default">' + paidKids + ' booked</div><div class="chip" style="cursor:default">' + Math.max(0, n.cap - j.taken) + ' of ' + n.cap + ' places left</div>' +
           (tests ? '<div class="chip" style="cursor:default">' + tests + ' test</div>' : '') + '</div>';
         h += '<div style="border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:14px;font-size:14px">' + (n.open ? '<b>Bookings are open.</b> Families pay on Square; places count once paid.' : '<b>Bookings aren\u2019t open yet.</b> The page says \u201cBookings open soon\u201d. Staff can try it with <a href="' + esc(n.page_url) + '?preview=1" target="_blank" rel="noopener">the preview link</a> (test bookings, no payment).') +
@@ -6438,7 +6438,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
         IN.innerHTML = h;
       }
       o.onclick = function (e) { var b = e.target.closest('[data-pb]'); if (!b) return; var k = b.getAttribute('data-pb'), id = b.getAttribute('data-id');
-        if (k === 'r') return load(); if (k === 'words') { showWords = pnoBk.words = !showWords; return draw(); }
+        if (k === 'r') return load(); if (k === 'old') return window.AMA_PNO_OPEN && window.AMA_PNO_OPEN(); if (k === 'words') { showWords = pnoBk.words = !showWords; return draw(); }
         var body = { act: k, id: id };
         if (k === 'open') { if (!confirm(D.night.open ? 'Close bookings? The page goes back to \u201cBookings open soon\u201d.' : 'Open bookings? Families can book and pay on Square straight away.')) return; body = { act: 'open', on: !D.night.open }; }
         if (k === 'comp') { var why = prompt('Why is it free?'); if (!why) return; body.reason = why; }
