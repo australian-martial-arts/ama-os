@@ -217,6 +217,45 @@ export async function campCoSettle(me: Me, b: Row): Promise<Row> {
   await sql`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values ('Camp checkouts', ${String(co._row)}, '_row', 'set', ${sql.json({ Status: "booked", "Done at": now } as never)}, ${me.name})`;
   return { ok: true, children: R.length, total: how === "comp" ? 0 : total };
 }
+/* 23 Dec 2026 (Tate: "let me add another child"): a sibling added to an existing camp booking, same Booking ID and parent details.
+   Paid by a Square link (the child takes the place now and shows as a top-up owing until Square shows it paid, as Add days does),
+   cash, or comp (Mark, Hakan and Tate). Written to the hub's Camp bookings tab. Sends nothing: staff send the link or tell the family. */
+export async function campAddChild(me: Me, b: Row): Promise<Row> {
+  const first = me.first.toLowerCase(); if (!CAMP_VIEW.includes(first)) return { ok: false, error: "Management only." };
+  const id = s(b.id), pay = s(b.pay), why = s(b.reason).trim().slice(0, 200), t = (k: string, n = 300) => s(b[k]).trim().slice(0, n);
+  if (!["link", "cash", "comp"].includes(pay)) return { ok: false, error: "How are they paying?" };
+  if (pay === "comp" && !["mark", "hakan", "tate"].includes(first)) return { ok: false, error: "Only Mark, Hakan and Tate can comp a camp booking." };
+  if (pay === "comp" && why.length < 3) return { ok: false, error: "Say why it's comped (for example: staff child, prize, making up for a problem)." };
+  const child = t("child", 80), age = Number(b.age);
+  if (child.length < 2) return { ok: false, error: "Add the child's name." };
+  if (!(age >= 5 && age <= 13 && Math.floor(age) === age)) return { ok: false, error: "Age must be 5 to 13." };
+  const member = ["Yes", "No", "Not sure"].includes(t("member")) ? t("member") : "Not sure", photo = t("photo") === "No" ? "No" : "Yes";
+  const valid = new Set(campDays().map((d) => s(d.date))), days = [...new Set(((b.days ?? []) as unknown[]).map(s))].filter((d) => valid.has(d)).sort();
+  if (!days.length) return { ok: false, error: "Pick at least one day." };
+  const rows = await tab("Camp bookings", "Booking ID", true), mine = rows.filter((r) => s(r["Booking ID"]) === id);
+  if (!mine.length) return { ok: false, error: "Booking not found." };
+  if (mine.some((r) => s(r["Child"]).trim().toLowerCase() === child.toLowerCase())) return { ok: false, error: child + " is already on this booking: use Add days." };
+  if (mine.every((r) => /cancel|refund/i.test(s(r["Status"])))) return { ok: false, error: "That booking is cancelled." };
+  const taken: Record<string, number> = {}; rows.filter((x) => /^paid/i.test(s(x["Status"]))).forEach((x) => s(x["Days"]).split(",").map((y) => day10(y.trim())).filter(Boolean).forEach((d) => { taken[d] = (taken[d] || 0) + 1; }));
+  const full = days.filter((d) => (taken[d] || 0) >= CAMP.cap); if (full.length && CAMP.live) return { ok: false, error: "Full: " + full.join(", ") };
+  const C = await import("./camp.ts"), p = C.price(days.length, new Date()), base = mine[0], now = { $date: new Date().toISOString() };
+  const o: Row = { "At": now, "Status": pay === "comp" ? "paid (comp)" : "paid", "Parent first": base["Parent first"], "Parent last": base["Parent last"], "Mobile": s(base["Mobile"]) ? "'" + s(base["Mobile"]).replace(/^(?=4)/, "0") : "",
+    "Email": base["Email"], "Child": child, "Age": age, "Member": member, "Days": "'" + days.join(", "), "Day count": days.length, "Price per day": pay === "comp" ? 0 : p.per, "Total": pay === "comp" ? 0 : p.total,
+    "Paid at": pay === "link" ? "" : now, "Payment ref": pay === "comp" ? "Comp by " + me.name : pay === "cash" ? "Cash, taken by " + me.name : "Square link (added child)",
+    "Medical": t("medical"), "Allergies": t("allergies"), "Medication": t("medication"), "Pickup people": base["Pickup people"], "Emergency contact": base["Emergency contact"], "Photo OK": photo,
+    "Heard about": base["Heard about"], "Source": "Added by " + me.name,
+    "Notes": "[Added to " + id + " by " + me.name + " " + stamp() + "]" + (pay === "comp" ? " Comped (was $" + p.total + "): " + why : "") };
+  let link = "";
+  if (pay === "link") {
+    if (!C.sqReady()) return { ok: false, error: "Square isn't connected here: take cash, or ask Mark." };
+    const l = await C.payLink("camp-" + id + "-child-" + child.toLowerCase().replace(/\W+/g, "") + "-" + Math.round(p.total * 100), id, p.total, s(base["Email"]), s(base["Mobile"]),
+      { name: "AMA Holiday Ninja Camp - " + child + " (booking " + id + ")", description: "AMA Holiday Camp " + id + " - added child", note: "Holiday camp booking " + id + " - " + child });
+    if (!l.order) return { ok: false, error: "Square didn't make a link: try again." };
+    o["Top-up ref"] = l.order; o["Top-up owing"] = p.total; link = l.url;
+  }
+  await sql`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values ('Camp bookings', ${id}, 'Booking ID', 'add', ${sql.json(o as never)}, ${me.name})`;
+  return { ok: true, child, days, total: pay === "comp" ? 0 : p.total, per: p.per, pay: link };
+}
 export async function campHub(me: Me, b: Row) {
   const first = me.name.toLowerCase().split(" ")[0], noMoney = ["laurie", "phu"].includes(first);
   const [rows, staffRows, appr, log, people] = await Promise.all([tab("Camp bookings", "Booking ID"), tab("Camp staff", "Emp ID"), tab("Camp roster", "Emp ID"), tab("Camp roster log", "At"), depMeta().then((m) => m.people)]);

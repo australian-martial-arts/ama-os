@@ -60,5 +60,20 @@ Deno.test("an unpaid checkout booked as cash or comped: places, rows, the checko
   assertEquals([f["Booking ID"], f.Status, f.Child, f.Mobile, f.Days, f["Payment ref"]], ["HC9", "paid", "Julian", "'0409802812", "'2027-01-08", "Cash, taken by Bianca X"]);
   assertEquals((q[2].fields as Record<string, unknown>).Status, "booked");
   assert(/already/.test(String((await W.campCoSettle(tate, { id: "HC9", how: "comp", reason: "prize" })).error)), "not twice");
+});
+Deno.test("add a child to a booking: same parent, cash or comp, checks", async () => {
+  await setup();
+  const kid = { id: "HC2", child: "Zac Zaman", age: "9", member: "Yes", days: ["2027-01-08"], medical: "", allergies: "nuts", medication: "", photo: "Yes" };
+  assert(/already on this booking/.test(String((await W.campAddChild(tate, { ...kid, child: "Mia", pay: "cash" })).error)));
+  assert(/Age must be/.test(String((await W.campAddChild(tate, { ...kid, age: "4", pay: "cash" })).error)));
+  assert(/Only Mark/.test(String((await W.campAddChild(bianca, { ...kid, pay: "comp", reason: "staff" })).error)));
+  const r = await W.campAddChild(bianca, { ...kid, pay: "cash" });
+  assertEquals([r.ok, r.child], [true, "Zac Zaman"]);
+  const f = (await db`select fields from ama_os.hub_outbox order by id desc limit 1`)[0].fields as Record<string, unknown>;
+  assertEquals([f.Status, f.Child, f.Days, f.Allergies, f["Payment ref"]], ["paid", "Zac Zaman", "'2027-01-08", "nuts", "Cash, taken by Bianca X"]);
+  assert(Number(f.Total) > 0);
+  assert(/already on this booking/.test(String((await W.campAddChild(tate, { ...kid, pay: "cash" })).error)), "pending add counts");
+  const c = await W.campAddChild(tate, { ...kid, child: "Lia Zaman", pay: "comp", reason: "staff child" });
+  assertEquals([c.ok, c.total], [true, 0]);
   await db.end();
 });

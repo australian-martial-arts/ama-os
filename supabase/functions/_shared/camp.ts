@@ -173,7 +173,7 @@ function taken(rows: Row[]) {
   for (const r of rows) { if (!/^paid/i.test(s(r["Status"]))) continue; for (const d of splitDays(r["Days"])) t[d] = (t[d] || 0) + 1; } // 17 Dec 2026 (Hakan): only paid bookings take a place
   return t;
 }
-function price(nDays: number, bookedOn?: Date) {
+export function price(nDays: number, bookedOn?: Date) {
   const P = CAMP.price; let per = nDays >= 5 ? P.fivePlus : nDays >= 3 ? P.threePlus : P.day;
   if (P.earlyBirdOff && ymdOf(bookedOn || new Date()) <= P.earlyBirdUntil) per -= P.earlyBirdOff;
   return { per, total: per * nDays };
@@ -306,7 +306,7 @@ async function sqLocation(): Promise<string> { // the active Marrickville locati
   return s(pick.id);
 }
 /** A Square checkout link (Online Checkout, quick pay) for one booking, exactly as the hub makes them. */
-async function payLink(idem: string, id: string, amount: number, email: string, mobile: string, o: { name?: string; description?: string; note?: string } = {}) {
+export async function payLink(idem: string, id: string, amount: number, email: string, mobile: string, o: { name?: string; description?: string; note?: string } = {}) {
   const m9 = s(mobile).replace(/\D/g, "").slice(-9);
   const body: Row = { idempotency_key: idem, description: o.description ?? "AMA Holiday Camp " + id, payment_note: o.note ?? "Holiday camp booking " + id,
     quick_pay: { name: o.name ?? "AMA Holiday Ninja Camp (booking " + id + ")", price_money: { amount: Math.round(amount * 100), currency: "AUD" }, location_id: await sqLocation() },
