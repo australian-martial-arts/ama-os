@@ -317,10 +317,12 @@ export async function contactBasic(cid: string) {
 
 /** 9 Dec 2026: today's promotion bookings at one school (e.g. Black Friday first classes), for the check-in tablet.
  *  Each child named on the booking (Student 1 / Student 2 fields, else the contact) with the class and start time (Sydney "HH:MM"). */
-export async function promoToday(school: string) {
+export async function promoToday(school: string) { return (await trialsToday(school)).filter((x) => x.promo); }
+/** 23 Dec 2026 (Tate): every trial booked at a school today (one entry per child), for trial check-in on the tablets. promo = a promotion family. */
+export async function trialsToday(school: string) {
   const day = ymd(Date.now()), sod = sydMidnight(day), promo = new Set(await promoCids());
-  const ev = (await trialEvents(sod, sod + 864e5, "ghl_trial_events_d_" + day)).filter((x) => x.loc === school && x.e.contactId && promo.has(x.e.contactId));
-  const out: { ev: string; cid: string; i: number; name: string; tags: string[]; cls: string; start: string }[] = [];
+  const ev = (await trialEvents(sod, sod + 864e5, "ghl_trial_events_d_" + day)).filter((x) => x.loc === school && x.e.contactId);
+  const out: { ev: string; cid: string; i: number; name: string; tags: string[]; cls: string; start: string; promo: boolean; parent: string; t: number }[] = [];
   for (const { e } of ev) {
     const c = await cached("ghl_c_" + e.contactId, 900, async () => {
       try { const d = await ghl("/contacts/" + e.contactId); const c = d.contact ?? d; const f: Record<string, string> = {}; (c.customFields ?? []).forEach((x: { id: string; value: string }) => { f[x.id] = x.value; });
@@ -328,7 +330,8 @@ export async function promoToday(school: string) {
       } catch { return null; } });
     if (!c) continue;
     const start = new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(e.startTime));
-    (c.kids.length ? c.kids : [c.name]).forEach((name, i) => out.push({ ev: e.id, cid: String(e.contactId), i, name: String(name).trim(), tags: c.tags, cls: String((e as Ev & { cls?: string }).cls || "Class"), start }));
+    (c.kids.length ? c.kids : [c.name]).forEach((name, i) => out.push({ ev: e.id, cid: String(e.contactId), i, name: String(name).trim(), tags: c.tags, cls: String((e as Ev & { cls?: string }).cls || "Class"), start,
+      promo: promo.has(String(e.contactId)), parent: c.name, t: new Date(e.startTime).getTime() }));
   }
   return out;
 }

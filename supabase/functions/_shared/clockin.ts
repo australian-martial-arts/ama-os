@@ -326,6 +326,15 @@ export async function staffOnNow(school: string) {
   return [...ids].map((id) => nk(m.names[String(id)] ?? "").split(" ")[0]).filter(Boolean);
 }
 
+/** 23 Dec 2026 (Tate): who is on the Admin desk right now (an Admin shift in progress, or rostered to Admin now). First names, like staffOnNow. */
+export async function adminsOnNow() {
+  const m = await meta(), d = await today(), now = Date.now() / 1000, U = new Map(m.units.map((u) => [u.id, u]));
+  const ids = new Set<number>();
+  for (const t of d.ts) { if (!t.IsInProgress) continue; const u = U.get(Number(t.OperationalUnit)); if (u && /admin/i.test(u.name)) ids.add(Number(t.Employee)); }
+  for (const r of d.ro) { const u = U.get(Number(r.OperationalUnit)); if (u && /admin/i.test(u.name) && Number(r.StartTime) <= now && Number(r.EndTime) >= now && r.Employee) ids.add(Number(r.Employee)); }
+  return [...ids].map((id) => nk(m.names[String(id)] ?? "").split(" ")[0]).filter(Boolean);
+}
+
 /** 13 Dec 2026 (Tate): Little Dragons teachers rostered at this school between two times today (for the double class alert): a shift at
  *  this school that overlaps the classes, held by someone tagged Little Dragons in Replacements (or with "little dragon" in the shift note).
  *  First names, like staffOnNow. */
