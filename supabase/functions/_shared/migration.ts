@@ -1,9 +1,9 @@
 // 8 Dec 2026 (Mark): the live "moving to AMA OS" bar at the top of AMA OS (Mark and Tate only). Update with every build,
 // together with the Progress tracker in the Claude Doc "Hub to AMA OS: what's left to move".
 export const MIGRATION = {
-  at: "2026-12-23T11:31:00+11:00",
-  actions: { total: 236, native: 134, viaHub: 36, hubOnly: 66 }, // hub actions: done by AMA OS itself / work from AMA OS but the hub does it / not in AMA OS yet
-  viaKinds: ["abslogin", "absnsi", "abstext", "absvideo", "bbcsignup", "campapprove", "campcash", "campcomp", "camprefund", "campswap", "cgd", "docopen", "epblist", "epbnewstaff", "epbsave", "evcal", "execemail", "gmoney", "gnums", "gradelist", "gradepace", "ihub", "ldg", "mhub", "mvid", "pno", "prepadd", "preplink", "preppaid", "prepsess", "prepview", "reclog", "skills", "stars", "tcabsenttext", "upcoming", "xmashub"],
+  at: "2026-12-23T13:22:00+11:00",
+  actions: { total: 237, native: 138, viaHub: 33, hubOnly: 66 }, // hub actions: done by AMA OS itself / work from AMA OS but the hub does it / not in AMA OS yet
+  viaKinds: ["abslogin", "abstext", "absvideo", "bbcsignup", "campapprove", "campcash", "camprefund", "campswap", "cgd", "docopen", "epblist", "epbnewstaff", "epbsave", "evcal", "execemail", "gmoney", "gnums", "gradelist", "gradepace", "ihub", "ldg", "mhub", "mvid", "pno", "preplink", "prepsess", "prepview", "reclog", "skills", "stars", "tcabsenttext", "upcoming", "xmashub"],
   lists: { native: 18, total: 18 }, // daily staff lists
   timers: { moved: 0, total: 26 },
   automations: { moved: 0, total: 21 },
