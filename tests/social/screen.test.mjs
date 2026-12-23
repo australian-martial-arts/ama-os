@@ -6,11 +6,11 @@ import { readFile, writeFile, mkdtemp } from 'node:fs/promises'; import { tmpdir
 const { chromium } = createRequire(import.meta.url)('playwright'), root = new URL('../../site/', import.meta.url), shots = process.argv[2], dir = await mkdtemp(path.join(tmpdir(), 'soc-'));
 execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'testsrc2=s=1080x1350:r=30:d=4', '-f', 'lavfi', '-i', 'sine=440:d=4', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', dir + '/v.mp4']);
 execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'testsrc2=s=1600x2000:d=1', '-frames:v', '1', dir + '/p.png']);
-const css = [...(await readFile(new URL('index.html', root), 'utf8')).matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map((m) => m[1]).join('\n'), files = {}, posts = []; let live = true, level = 'pub', appr = false;
+const css = [...(await readFile(new URL('index.html', root), 'utf8')).matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map((m) => m[1]).join('\n'), files = {}, posts = []; let gone = '', live = true, level = 'pub', appr = false;
 const ACC = ['instagram', 'facebook', 'linkedin', 'tiktok', 'youtube', 'google'].map((p) => ({ id: p === 'youtube' ? p : 'a_' + p, platform: p, name: 'AMA ' + p, off: '' }));
 const full = (p) => ({ ...p, targets: p.targets || [], file: p.media.path ? '/f/' + p.media.path : '', pic: p.media.cover ? '/f/' + p.media.cover : p.media.type === 'photo' ? '/f/' + p.media.path : '', mine: true, canEdit: true, canDecide: appr && p.status === 'waiting' });
 const saves = [], api = (b) => {
-  if (b.op === 'boot') return { ok: true, level, approver: appr, partnerEdit: true, canSwitch: true, canConnect: true, live, partners: [{ id: 1, name: 'Sydney Gym', instagram: 'sydgym', tiktok: 'sydgymtt' }], accounts: ACC, accountsError: '', limit: { maxMb: 95, photoMb: 3.9, storyMin: 3, storyMax: 60 } };
+  if (b.op === 'boot') return { ok: true, level, approver: appr, partnerEdit: true, canSwitch: true, canConnect: true, live, partners: [{ id: 1, name: 'Sydney Gym', instagram: 'sydgym', tiktok: 'sydgymtt' }], accounts: ACC, accountsError: gone, limit: { maxMb: 95, photoMb: 3.9, storyMin: 3, storyMax: 60 } };
   if (b.op === 'list') return { ok: true, posts: posts.map(full) };
   if (b.op === 'get') return { ok: true, post: full(posts.find((p) => p.id === b.id)) };
   if (b.op === 'upload') { const f = 'm/' + (Object.keys(files).length + 1) + '.' + b.ext; files[f] = null; return { ok: true, path: f, url: '/f/' + f }; }
@@ -48,5 +48,6 @@ try {
   await q.click('[data-ac=a_instagram]'); await shot(q, 'story-phone'); assert.equal(await wide(q), 0, 'no sideways scroll'); await q.click('#scGo'); await q.click('#scYes'); await q.waitForSelector('#sdBack'); assert.equal(posts.at(-1).status, 'waiting'); await q.close();
   appr = true; level = 'pub'; live = true; const r = await page(390, 844, { dark: true }); await r.click('[data-tab=ok]'); await r.click('[data-id]'); await r.waitForSelector('[data-dec]'); await r.click('[data-dec="0"]'); assert.equal(posts.at(-1).status, 'waiting', 'sending back needs a note'); await shot(r, 'approve-phone-dark'); await r.click('[data-dec="1"]'); await r.waitForFunction(() => /Approved by Mark/.test(document.body.textContent)); assert.equal(posts.at(-1).status, 'scheduled');
   await r.click('#sdBack'); await r.waitForSelector('#socNew'); await r.click('#socNew'); await r.setInputFiles('#scF', dir + '/v.mp4'); await r.waitForSelector('#scS'); await r.fill('#scW', 'Phone check'); await r.waitForTimeout(400); assert.equal(await wide(r), 0); assert.equal(await r.$eval('#scS', (x) => getComputedStyle(x).touchAction), 'pan-y'); await shot(r, 'composer-phone-dark');
+  gone = 'Key says no.'; const g = await page(390, 844); await g.click('#socNew'); assert.match(await g.textContent('.soc-card .soc-err'), /other channels didn’t load. Key says no/); await g.close();
   assert.deepEqual(errs, []); console.log('ok: social posts screen');
 } finally { await b.close(); srv.close(); }

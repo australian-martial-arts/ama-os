@@ -292,13 +292,23 @@ export async function socialTick() {
   // a send cut off half way: GHL may have it, so a person looks before anyone tries again
   await sql`update ama_os.social_targets set status = 'check', error = 'AMA OS lost track while sending. Look at the channel before posting it again.', updated_at = now() where status = 'sending' and platform <> 'youtube' and updated_at < now() - interval '5 minutes'`;
   // 4. what happened to the ones GHL has
-  const open = await sql`select post_id, account_id, platform, name, ghl_id, sent_at from ama_os.social_targets where status = 'sent' and platform <> 'youtube' order by updated_at limit 20`;
-  await Promise.all(open.map(async (t) => { try {
-    const r = await ghl("GET", "/social-media-posting/" + GHL_LOCATION + "/posts/" + encodeURIComponent(s(t.ghl_id))), p = ((r.j.results as Row)?.post ?? {}) as Row, st = s(p.status);
-    if (r.status === 200 && st === "published") await mark(t as unknown as Row, "live", "", { link: linkOf(p, s(t.platform)), detail: p });
-    else if (r.status === 200 && ["failed", "deleted"].includes(st)) await mark(t as unknown as Row, "failed", s(p.error) || "GHL says it " + (st === "deleted" ? "was deleted" : "failed") + ".", { detail: p });
-    else if (Date.now() - +new Date(t.sent_at) > 2 * 3600e3) await mark(t as unknown as Row, "check", "GHL hasn't said whether it went out. Look at the channel.", { detail: p });
-    else await sql`update ama_os.social_targets set updated_at = now() where post_id = ${t.post_id} and account_id = ${t.account_id}`; } catch (e) { console.log("social status " + s((e as Error).message).slice(0, 120)); } }));
+  // (and, for a day, ones marked "check" that GHL may turn out to have: found means it's settled without anyone looking; it's never sent again)
+  const open = await sql`select t.post_id, t.account_id, t.platform, t.name, t.ghl_id, t.sent_at, t.status, p.kind, p.media from ama_os.social_targets t join ama_os.social_posts p on p.id = t.post_id where t.platform <> 'youtube'
+    and (t.status = 'sent' or (t.status = 'check' and t.sent_at > now() - interval '1 day' and t.updated_at < now() - interval '5 minutes')) order by t.updated_at limit 20`;
+  for (const t of open) { try { // one at a time, so two targets can't both take the same GHL post
+    const wait = () => sql`update ama_os.social_targets set updated_at = now() where post_id = ${t.post_id} and account_id = ${t.account_id}`, was = t.status === "check";
+    let p: Row = {};
+    if (s(t.ghl_id)) { const r = await ghl("GET", "/social-media-posting/" + GHL_LOCATION + "/posts/" + encodeURIComponent(s(t.ghl_id))); if (r.status === 200) p = ((r.j.results as Row)?.post ?? {}) as Row; }
+    else { const f: { post?: Row; seen: Row[] } = await findPost(t as unknown as Row).catch((e) => { console.log("social find " + s((e as Error).message).slice(0, 200)); return { seen: [{ error: s((e as Error).message).slice(0, 300) }] }; }); if (f.post) p = f.post; else if (!was) await mark(t as unknown as Row, "sent", "", { detail: { created: true, seen: f.seen } }); }
+    const st = s(p.status), ghl_ = s(p._id ?? p.id) || undefined;
+    if (st === "published") await mark(t as unknown as Row, "live", "", { ghl: ghl_, link: linkOf(p, s(t.platform)), detail: p });
+    else if (["failed", "deleted"].includes(st)) await mark(t as unknown as Row, "failed", s(p.error) || "GHL says it " + (st === "deleted" ? "was deleted" : "failed") + ".", { ghl: ghl_, detail: p });
+    else if (was) await wait();
+    else if (Date.now() - +new Date(t.sent_at) > (ghl_ || s(t.ghl_id) ? 120 : 20) * 60e3) await mark(t as unknown as Row, "check", "GHL took it but hasn't said whether it went out. Look at the channel.", ghl_ ? { ghl: ghl_, detail: p } : {});
+    else if (ghl_) await mark(t as unknown as Row, "sent", "", { ghl: ghl_, detail: p });
+    else await wait();
+    if (was && ["published", "failed", "deleted"].includes(st)) await sql`update ama_os.social_posts p set rev = rev + 1, updated_at = now(), status = 'done' where id = ${t.post_id} and status = 'problem' and not exists (select 1 from ama_os.social_targets x where x.post_id = p.id and x.status <> 'live')`;
+  } catch (e) { console.log("social status " + s((e as Error).message).slice(0, 120)); } }
   // 5. finished posts: say so once if a channel failed
   const fin = await sql`update ama_os.social_posts p set rev = rev + 1, updated_at = now(), status = case when exists (select 1 from ama_os.social_targets t where t.post_id = p.id and t.status in ('failed', 'check')) then 'problem' else 'done' end
     where p.status = 'sending' and not exists (select 1 from ama_os.social_targets t where t.post_id = p.id and t.status in ('queued', 'sending', 'sent')) returning *`;
@@ -309,13 +319,28 @@ export async function socialTick() {
 async function mark(t: Row, status: string, error: string, x: { ghl?: string; link?: string; detail?: Row } = {}) {
   await sql`update ama_os.social_targets set status = ${status}, error = ${error.slice(0, 400)}, ghl_id = coalesce(${x.ghl ?? null}, ghl_id), link = coalesce(${x.link ?? null}, link), detail = coalesce(${x.detail ? sql.json(x.detail as never) : null}, detail), updated_at = now() where post_id = ${Number(t.post_id)} and account_id = ${s(t.account_id)}`;
 }
+/** The GHL post AMA OS made for this channel: the one holding our own file (its name is unique), else the only new one of that kind made in the same few minutes. */
+async function findPost(t: Row): Promise<{ post?: Row; seen: Row[] }> {
+  const at = +new Date(t.sent_at as string), day = (n: number) => new Date(at + n * 864e5).toISOString(), m = t.media as Row, files = [m.path, m.front].map(s).filter(Boolean).map((x) => x.split("/").pop()!);
+  const kind = t.kind === "story" ? "story" : t.kind === "reel" && ["instagram", "facebook"].includes(s(t.platform)) ? "reel" : "post", all: Row[] = [];
+  for (const extra of [{}, { postType: kind }]) { // GHL may leave stories out unless asked
+    const r = await ghl("POST", "/social-media-posting/" + GHL_LOCATION + "/posts/list", { type: "all", accounts: s(t.account_id), skip: "0", limit: "50", fromDate: day(-1), toDate: day(1), includeUsers: "false", ...extra });
+    if (r.status >= 300 || !r.status) throw new Error("GHL list " + r.status + " " + ghlWhy(r));
+    all.push(...((r.j.results as Row)?.posts ?? []) as Row[]);
+    const taken = new Set((await sql`select ghl_id from ama_os.social_targets where ghl_id <> ''`).map((x) => s(x.ghl_id)));
+    const mine = [...new Map(all.map((p) => [s(p._id ?? p.id), p])).values()].filter((p) => s(p._id ?? p.id) && !taken.has(s(p._id ?? p.id)) && (s(p.accountId) === t.account_id || ((p.accountIds ?? []) as unknown[]).map(s).includes(s(t.account_id))));
+    const file = mine.filter((p) => files.some((f) => JSON.stringify(p.media ?? []).includes(f))); if (file.length) return { post: file.sort((a, b) => Math.abs(+new Date(s(a.createdAt)) - at) - Math.abs(+new Date(s(b.createdAt)) - at))[0], seen: [] };
+    const near = mine.filter((p) => s(p.type) === kind && Math.abs(+new Date(s(p.createdAt)) - at) < 3 * 60e3); if (near.length === 1) return { post: near[0], seen: [] };
+  }
+  return { seen: all.slice(0, 5).map((p) => ({ id: p._id ?? p.id, status: p.status, type: p.type, createdAt: p.createdAt, media: JSON.stringify(p.media ?? []).slice(0, 200) })) };
+}
 async function sendOne(t: Row) {
   const p = (await load(t.post_id))!, m = p.media as Row, a = { id: s(t.account_id), platform: s(t.platform), name: s(t.name) };
   if (p.needs_ok && !p.decided_by) return await mark(t, "failed", "Not approved."); // belt and braces: approval is what moves a story to scheduled
   const url = await signed([m.path, m.cover, m.front].map(s), 7 * 86400), body = ghlBody(p, a, url, await ghlUser());
   if (!s((body.media as Row[])[0].url)) return await mark(t, "failed", "AMA OS couldn't read the file. Try again.");
   const r = await ghl("POST", "/social-media-posting/" + GHL_LOCATION + "/posts", body), post = ((r.j.results as Row)?.post ?? {}) as Row, id = s(post._id ?? post.id);
-  if (r.status >= 200 && r.status < 300 && id) return await mark(t, "sent", "", { ghl: id, detail: post });
+  if (r.status >= 200 && r.status < 300 && (id || r.j.success === true)) return await mark(t, "sent", "", id ? { ghl: id, detail: post } : { detail: r.j }); // 23 Dec 2026: GHL says "Created Post" with no id, so findPost looks it up
   if (r.status >= 400 && r.status < 500 && r.status !== 408) return await mark(t, "failed", ghlWhy(r), { detail: r.j });
   await mark(t, "check", "GHL didn't give a clear answer. Look at the channel before posting it again.", { detail: r.j });
 }

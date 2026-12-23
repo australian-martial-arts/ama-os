@@ -3,7 +3,7 @@
 // AMA_OS_DB_URL=postgres://... SUPABASE_URL=http://store deno run -A tests/social/rules.test.ts  (tests/social/run.sh sets it all up)
 import assert from "node:assert/strict";
 type Row = Record<string, unknown>;
-const sent: Row[] = [], G = { mode: "ok", poll: "published", accounts: 0 };
+const sent: Row[] = [], G = { mode: "ok", poll: "published", accounts: 0, list: "", n: 0 };
 const ACC = ["instagram", "facebook", "linkedin", "tiktok", "youtube"].map((p) => ({ id: "a_" + p, platform: p, name: "AMA " + p }));
 // a pretend YouTube: keeps the bytes it was given, and makes the video only when the last one lands
 const Y = { size: 20e6, got: 0, videos: 0, drop: "", proc: "succeeded", thumb: 200, privacy: "private", calls: [] as string[], meta: {} as Row, grant: true };
@@ -29,7 +29,8 @@ globalThis.fetch = (async (u: string, o: RequestInit = {}) => {
   if (url.includes("/storage/v1/")) return J({ url: "/up" });
   if (url.endsWith("/accounts")) return J({ results: { accounts: ACC } });
   if (url.includes("/users/")) return J({ users: [{ id: "u1", firstName: "Laurie" }] });
-  if (url.endsWith("/posts") && o.method === "POST") { const b = JSON.parse(String(o.body)); sent.push(b); if (G.mode === "drop") throw new Error("timeout"); if (G.mode === "tiktok400" && b.accountIds[0] === "a_tiktok") return J({ message: "Video too short" }, 400); return J({ results: { post: { _id: "g" + sent.length } } }, 201); }
+  if (url.endsWith("/posts") && o.method === "POST") { const b = JSON.parse(String(o.body)); sent.push(b); if (G.mode === "drop") throw new Error("timeout"); if (G.mode === "tiktok400" && b.accountIds[0] === "a_tiktok") return J({ message: "Video too short" }, 400); if (G.mode === "noid") return J({ success: true, statusCode: 201, message: "Created Post" }, 201); return J({ results: { post: { _id: "g" + sent.length } } }, 201); }
+  if (url.endsWith("/posts/list")) { const b = JSON.parse(String(o.body)); if (G.list === "err") return J({ message: "no" }, 422); if (G.list === "none") return J({ results: { posts: [] } }, 201); return J({ results: { posts: [{ _id: "other", accountId: b.accounts, type: "reel", status: "failed", createdAt: new Date().toISOString(), media: [{ url: "https://x/else.jpg" }] }, ...sent.filter((x) => (x.accountIds as string[])[0] === b.accounts).map((x) => ({ _id: "f" + G.n + b.accounts, accountId: b.accounts, type: x.type, media: x.media, createdAt: new Date().toISOString(), status: G.poll }))] } }, 201); }
   if (/\/posts\/g\d+$/.test(url)) return J({ results: { post: { status: G.poll, postId: "123_456", error: "" } } });
   throw new Error("unexpected " + url);
 }) as typeof fetch;
@@ -44,7 +45,7 @@ const api = async (me: ReturnType<typeof P>, b: Row) => await S.socialApi(me, b)
 const save = (me: ReturnType<typeof P>, post: Row, at?: Date, old?: Row) => api(me, { op: "save", go: "submit", post, at: at?.toISOString(), id: old?.id, rev: old?.rev });
 const later = (m = 60) => new Date(Date.now() + m * 60000), past = (p: Row, m = 1) => sql`update ama_os.social_posts set publish_at = now() - make_interval(mins => ${m}) where id = ${p.id as number}`;
 const st = async (p: Row) => (await sql`select status from ama_os.social_posts where id = ${p.id as number}`)[0].status;
-let n = 0; const t = async (name: string, f: () => Promise<void>) => { sent.length = 0; G.mode = "ok"; G.poll = "published"; await f(); n++; console.log("ok  " + name); };
+let n = 0; const t = async (name: string, f: () => Promise<void>) => { sent.length = 0; G.mode = "ok"; G.list = "none"; G.n++; G.poll = "published"; await f(); n++; console.log("ok  " + name); };
 
 await t("no level, no access; not in the preview, no access", async () => { assert.equal((await api(P("tate"), { op: "boot" })).ok, false); assert.equal((await api(P("zoe", "soc.pub"), { op: "boot" })).ok, S.SOC_ALL); });
 await t("posting off: a due post is marked as a test and nothing is sent", async () => { const r = await save(tate, reel()); assert.equal(r.post.status, "scheduled"); await past(r.post); await S.socialTick(); assert.equal(await st(r.post), "test"); assert.equal(sent.length, 0); });
@@ -79,6 +80,11 @@ await t("the checks before submitting", async () => { const bad = async (p: Row,
   await bad(story({ media: { type: "video", path: id(1, "mp4"), dur: 61 } }), /3 to 60/); await bad(story({ media: { type: "video", path: id(1, "mp4"), dur: 2 } }), /3 to 60/); await bad(reel({ accounts: [] }), /channel/); await bad(story({ media: { type: "video", dur: 9, path: "m/ffffffff-0000-0000-0000-000000000000.mp4" } }), /over GHL/); await bad(story({ media: { type: "video", dur: 9, path: "../x.mp4" } }), /photo or video/); });
 await t("lists, copies, drafts and saved tags", async () => { assert.equal((await api(kid, { op: "list" })).ok, true); const d = await api(tate, { op: "save", post: reel() }); assert.equal(d.post.status, "draft"); assert.equal((await api(kid, { op: "get", id: d.post.id })).ok, false); assert.equal((await api(tate, { op: "copy", id: d.post.id })).post.status, "draft");
   assert.equal(((await api(mark, { op: "partner", name: "Gym", instagram: "@gym.au" })).partners as Row[])[0].instagram, "gym.au"); assert.equal((await api(tate, { op: "partner", name: "x", instagram: "y" })).ok, false); assert.equal(((await api(mark, { op: "boot" })).accounts as Row[]).length, 5); });
+await t("GHL creates a post without giving its id (what it really does): found by our own file, never sent twice", async () => { G.mode = "noid"; G.list = ""; const r = await save(tate, reel()); await past(r.post); await S.socialTick(); await S.socialTick(); assert.equal(sent.length, 4); assert.equal(await st(r.post), "done");
+  const g = (await api(tate, { op: "get", id: r.post.id })).post.targets; assert.deepEqual(g.map((x) => x.status), ["live", "live", "live", "live"]); });
+await t("a post GHL can't find yet waits, then asks for a look, then settles itself if it turns up", async () => { G.mode = "noid"; const r = await save(tate, story({ accounts: acc("instagram") })); await past(r.post); await S.socialTick(); const x = async () => (await sql`select status from ama_os.social_targets where post_id = ${r.post.id as number}`)[0].status;
+  assert.equal(await x(), "sent"); G.list = "err"; await sql`update ama_os.social_targets set sent_at = now() - interval '30 minutes' where post_id = ${r.post.id as number}`; await S.socialTick(); assert.equal(await x(), "check"); assert.equal(await st(r.post), "problem");
+  G.list = ""; await sql`update ama_os.social_targets set updated_at = now() - interval '6 minutes' where post_id = ${r.post.id as number}`; await S.socialTick(); assert.equal(await x(), "live"); assert.equal(await st(r.post), "done"); assert.equal(sent.length, 1); });
 const yt = [{ id: "youtube", platform: "youtube", name: "AMA" }], tgt = async (p: Row) => (await sql`select * from ama_os.social_targets where post_id = ${p.id as number}`)[0] as Row, fresh = () => Object.assign(Y, { videos: 0, drop: "", proc: "succeeded", thumb: 200, calls: [] });
 await t("Instagram collaborators: only on Instagram, up to five", async () => { const r = await save(tate, reel({ mentions: { collab: "@syd.gym, kimmy" } })); await past(r.post); await S.socialTick(); const f = (p: string) => sent.find((x) => (x.accountIds as string[])[0] === "a_" + p)!;
   assert.deepEqual(f("instagram").instagramPostDetails, { type: "reel", collaborators: { a_instagram: ["syd.gym", "kimmy"] } }); assert.equal(f("facebook").instagramPostDetails, undefined); assert.match(String((await save(tate, reel({ mentions: { collab: "a b c d e f" } }))).error), /five/); });
