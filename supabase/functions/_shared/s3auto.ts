@@ -56,6 +56,7 @@ export function s3Day7Email_(first: string, kids: string, loc: string, by: strin
     '<tr><td class="pad" style="background:#0E0E0E;padding:30px 40px;font-family:Arial,Helvetica,sans-serif;"><div style="font-family:Oswald,\'Arial Narrow\',Arial,sans-serif;font-size:13px;letter-spacing:3px;color:#FFD200;">MARRICKVILLE &middot; SYDENHAM &middot; CONCORD &middot; AUBURN &middot; SYLVANIA</div>' +
     '<div style="height:1px;background:#2A2A2A;margin:16px 0;line-height:1px;font-size:1px;">&nbsp;</div><div style="font-size:11px;line-height:1.6;color:#8A8A8A;"><a href="https://www.australianmartialarts.com.au" style="color:#8A8A8A;">australianmartialarts.com.au</a> &middot; ' + '02 9569 1943' + '<br>You\'re receiving this because you tried a class at Australian Martial Arts Academy.</div></td></tr>' +
     '</table></td></tr></table></body></html>';
+}
 
 async function contact(cid: string) { const { ghl } = await import("./ghl.ts"); const r = await ghl("/contacts/" + cid).catch(() => null) as Row | null; return ((r && (r.contact as Row)) || {}) as Row; }
 async function note(cid: string, body: string) { await ghlPost("/contacts/" + cid + "/notes", { body }).catch(() => {}); }
