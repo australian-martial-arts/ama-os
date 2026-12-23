@@ -295,7 +295,7 @@ export async function campHub(me: Me, b: Row) {
     const ticks: Record<string, Record<string, number>> = {}, replied: Record<string, number> = {}, ap: Record<string, Record<string, number>> = {};
     for (const r of appr) if (s(r["Emp ID"]) !== "") (ap[s(r["Emp ID"])] ??= {})[day10(r["Day"])] = 1;
     for (const r of staffRows) { const id = s(r["Emp ID"]); replied[id] = 1; (ticks[id] ??= {})[day10(r["Day"])] = 1; }
-    const staff = (await staffList(tab as never, people)).filter((x) => x.schools.includes(CAMP.school)).map((x) => { const t = ticks[String(x.id)] || {}, a = ap[String(x.id)] || {};
+    const staff = (await (await import("./campdep.ts")).campPool()).filter((x) => x.schools.includes(CAMP.school)) /* 24 Dec 2026: the hub rule (Staff levels), as camp.ts */.map((x) => { const t = ticks[String(x.id)] || {}, a = ap[String(x.id)] || {};
       return { id: x.id, name: x.name, days: days.map((d) => a[s(d.date)] ? 2 : t[s(d.date)] ? 1 : 0), count: Object.keys(t).length, approved: Object.keys(a).length, replied: !!replied[String(x.id)] }; })
       .sort((p, q) => q.count - p.count || p.name.localeCompare(q.name));
     res.staffGrid = { days: days.map((d) => ({ date: d.date, label: d.label })), staff };
