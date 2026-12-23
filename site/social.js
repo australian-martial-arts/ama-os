@@ -268,7 +268,7 @@
       busy('Saving\u2026'); var at = E.at ? fromLocal(E.at) : null;
       var res = await API({ op: 'save', go: submit ? 'submit' : 'draft', id: E.id || undefined, rev: E.rev, at: at ? at.toISOString() : '', post: { kind: E.kind, accounts: E.accounts, caption: E.caption, tags: E.tags, per: E.per, mentions: E.mentions, media: E.m, thumb: E.th } });
       if (S.E !== E) return; E.touched = false; idle(); if (!submit) { E.id = res.post.id; E.rev = res.post.rev; composer(); return toast('Draft saved.'); }
-      drop(); toast(res.post.status === 'waiting' ? 'Sent to Laurie and Mark.' : at ? 'Scheduled for ' + when(at) + '.' : 'It goes out in the next few minutes.'); S.posts = null; focusSet(res.post.id); detailDraw(res.post);
+      drop(); toast(res.post.status === 'waiting' ? 'Sent to Laurie and Mark.' : at ? 'Scheduled for ' + when(at) + '.' : 'It goes out in the next minute or two.'); S.posts = null; focusSet(res.post.id); detailDraw(res.post);
     } catch (e) { S.busy = false; if (S.E === E) { composer(); if (!e.stopped) toast(e.message || 'Something went wrong.', true); } }
   }
   window.AMA_SOCIAL = { open: open };

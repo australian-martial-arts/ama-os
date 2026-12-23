@@ -27,7 +27,6 @@ const alertTo = () => APPROVERS.filter((f) => SOC_ALL || PREVIEW.includes(f));
 const EDITABLE = ["draft", "waiting", "back", "scheduled", "missed", "test"];
 const CHANNEL: Record<string, string> = { instagram: "Instagram", facebook: "Facebook", linkedin: "LinkedIn", tiktok: "TikTok", youtube: "YouTube", google: "Google Business" };
 const LIMIT = { maxMb: 95, photoMb: 3.9, storyMin: 3, storyMax: 60 };
-const GHL_AHEAD_MIN = 2; // 23 Dec 2026: sent as "published", GHL answered "Created Post" but nothing was posted or listed. "scheduled" with a time is its documented way to send
 const MAX_LATE_MIN = 120; // a post this late (AMA OS was down) is not sent; its owner is told instead
 const syd = (d: Date | string) => new Date(d).toLocaleString("en-AU", { timeZone: "Australia/Sydney", weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 
@@ -98,7 +97,7 @@ export function ghlBody(p: Row, a: Acc, url: Record<string, string>, userId: str
   const media: Row = { url: url[s(front ? m.front : m.path)], type: video ? "video/mp4" : "image/jpeg" };
   if (video && !story && !front) media.thumbnail = url[s(m.cover)]; // Instagram cover and LinkedIn thumbnail: always the 9:16 picture
   const kind = p.kind === "reel" && ["instagram", "facebook"].includes(a.platform) ? "reel" : "post", collab = handles(s((p.mentions as Row)?.collab));
-  const body: Row = { accountIds: [a.id], summary: words(p, a), media: [media], status: "scheduled", scheduleDate: new Date(Date.now() + GHL_AHEAD_MIN * 60e3).toISOString(), userId, createdBy: userId,
+  const body: Row = { accountIds: [a.id], summary: words(p, a), media: [media], status: "published", userId, createdBy: userId,
     type: story ? "story" : kind };
   if (a.platform === "instagram" && !story && collab.length) body.instagramPostDetails = { type: kind, collaborators: { [a.id]: collab } }; // GHL invites them; each one accepts in Instagram
   if (a.platform === "tiktok") body.tiktokPostDetails = { privacyLevel: "PUBLIC_TO_EVERYONE", enableComment: true, enableDuet: true, enableStitch: true, promoteOtherBrand: false, promoteYourBrand: false, videoDisclosure: false };
@@ -106,7 +105,7 @@ export function ghlBody(p: Row, a: Acc, url: Record<string, string>, userId: str
   return body;
 }
 function linkOf(j: Row, platform: string) {
-  for (const k of ["permalink", "permalinkUrl", "postUrl", "publishedUrl", "postLink", "link"]) if (/^https:\/\//.test(s(j[k]))) return s(j[k]);
+  for (const k of ["previewLink", "permalink", "permalinkUrl", "postUrl", "publishedUrl", "postLink", "link"]) if (/^https:\/\//.test(s(j[k]))) return s(j[k]);
   const id = s(j.postId); if (!id) return "";
   if (platform === "facebook" && /^[\d_]+$/.test(id)) return "https://www.facebook.com/" + id;
   if (platform === "linkedin" && /^urn:li:[A-Za-z]+:\d+$/.test(id)) return "https://www.linkedin.com/feed/update/" + id;
@@ -128,6 +127,7 @@ async function problem(p: Row, level: string): Promise<string> {
     if (video && r.platform === "google") return "Google Business takes photos only."; }
   if (story && video && (Number(m.dur) < LIMIT.storyMin || Number(m.dur) > LIMIT.storyMax + 0.5)) return "A story video must be 3 to 60 seconds long.";
   if (!story && A.some((a) => a.platform === "instagram") && handles(s((p.mentions as Row)?.collab)).length > 5) return "Instagram takes up to five collaborators.";
+  // 23 Dec 2026: a 273 wide story photo got "Created Post" from GHL, then never appeared anywhere, with no error
   if (!video && Number(m.w) > 0 && Number(m.w) < 320 && A.some((a) => a.platform === "instagram")) return "That photo is too small for Instagram (" + m.w + " pixels wide). Use one at least 320 wide, 1080 is best.";
   if (video && !story && !m.cover) return "Add a thumbnail first. Every video needs one.";
   if (video && !story && A.some((a) => ["facebook", "tiktok"].includes(a.platform)) && !m.front) return "The Facebook and TikTok version of the video is missing. Save the thumbnail again.";
