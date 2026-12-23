@@ -130,7 +130,7 @@ export async function gmail(me: { name: string; first: string; role: string }, b
         const ms = (th.messages ?? []) as Row[], last = ms[ms.length - 1] ?? {}, first = ms[0] ?? {};
         const W = await import("./emailwork.ts"); await W.upsertThread(th).catch(() => null);
         return { id: s(t.id), subject: hdr(first, "Subject") || "(no subject)", from: hdr(last, "From"), to: hdr(last, "To"), at: Number(last.internalDate) || 0, snippet: W.decodeEnt(s(last.snippet)),
-          n: ms.length, unread: ms.some((m) => ((m.labelIds ?? []) as string[]).includes("UNREAD")), starred: ms.some((m) => ((m.labelIds ?? []) as string[]).includes("STARRED")) };
+          n: ms.length, unread: W.threadUnread(ms), starred: ms.some((m) => ((m.labelIds ?? []) as string[]).includes("STARRED")) };
       }));
       const W = await import("./emailwork.ts"), ids = items.map((x) => x.id);
       const need = ids.length ? await sql`select id from ama_os.email_threads where id in ${sql(ids)} and (tag = '' or tag_n <> n)` : [];
