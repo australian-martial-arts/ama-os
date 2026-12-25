@@ -585,6 +585,11 @@ async function refresh(what: string, school: string) {
   if (what.startsWith("roster:")) { const d = what.slice(7); const C = await import("../_shared/clockin.ts"); const out: Record<string, string[]> = {}; for (const sc of ["Marrickville", "Sydenham", "Concord", "Sylvania", "Auburn"]) out[sc] = await C.rosteredAt(sc, d).catch(() => []); return { ok: true, d, out }; }
   if (what === "s3replies") { const W = await import("../_shared/wave1.ts"); const L = await W.chaseList({ name: "check", first: "check" }, async () => ({ ok: false })) as { items?: Record<string, unknown>[] }; const it = L.items ?? [];
     return { ok: true, n: it.length, due: it.filter((x) => x.group === "due").length, replied: it.filter((x) => x.replied).length, repliedNotDue: it.filter((x) => x.replied && x.group !== "due").length, repliedYes: it.filter((x) => x.replied && /^\s*yes\b/i.test(String((x.replied as Record<string, unknown>).t ?? ""))).length }; }
+  if (what === "ownscheck") { // 26 Dec 2026: did the hub take the AMAOS_OWNS switch, and who owns each automation
+    const ob = await sql`select id, created_at, taken_at, done_at, left(coalesce(result::text, ''), 120) as result from ama_os.hub_outbox where record_id = 'AMAOS_OWNS' order by id desc limit 2`;
+    const au = await sql`select key, owner, moved_at from ama_os.automations order by key`;
+    return { ok: true, outbox: ob, automations: au.map((r) => r.key + "=" + r.owner) };
+  }
   if (what.startsWith("takeover:")) { // 26 Dec 2026 (Mark: "I want the OS taking over"): the same switch as Automations, both sides at once
     const AUTO: Record<string, string> = { staffreport: "staff_reports", later: "later_starts", winback: "winback_texts", newmember: "new_member_texts", closesale: "close_sale_texts" };
     const want = what.slice(9).split(",").filter((f) => AUTO[f]); if (!want.length) return { ok: false, error: "no flows" };
