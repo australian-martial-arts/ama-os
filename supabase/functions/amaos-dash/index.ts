@@ -585,6 +585,22 @@ async function refresh(what: string, school: string) {
   if (what.startsWith("roster:")) { const d = what.slice(7); const C = await import("../_shared/clockin.ts"); const out: Record<string, string[]> = {}; for (const sc of ["Marrickville", "Sydenham", "Concord", "Sylvania", "Auburn"]) out[sc] = await C.rosteredAt(sc, d).catch(() => []); return { ok: true, d, out }; }
   if (what === "s3replies") { const W = await import("../_shared/wave1.ts"); const L = await W.chaseList({ name: "check", first: "check" }, async () => ({ ok: false })) as { items?: Record<string, unknown>[] }; const it = L.items ?? [];
     return { ok: true, n: it.length, due: it.filter((x) => x.group === "due").length, replied: it.filter((x) => x.replied).length, repliedNotDue: it.filter((x) => x.replied && x.group !== "due").length, repliedYes: it.filter((x) => x.replied && /^\s*yes\b/i.test(String((x.replied as Record<string, unknown>).t ?? ""))).length }; }
+  if (what.startsWith("takeover:")) { // 26 Dec 2026 (Mark: "I want the OS taking over"): the same switch as Automations, both sides at once
+    const AUTO: Record<string, string> = { staffreport: "staff_reports", later: "later_starts", winback: "winback_texts", newmember: "new_member_texts", closesale: "close_sale_texts" };
+    const want = what.slice(9).split(",").filter((f) => AUTO[f]); if (!want.length) return { ok: false, error: "no flows" };
+    const sw = await sql`select value from ama_os.settings where key = 'sending'`; if (sw[0]?.value !== "on") return { ok: false, error: "AMA OS sending is off" };
+    const flags = await sql.begin(async (tx) => {
+      for (const f of want) await tx`update ama_os.automations set owner = 'amaos', moved_at = now(), moved_by = 'Mark Loughran (via Claude, 26 Dec)' where key = ${AUTO[f]}`;
+      const keys = (await tx`select key from ama_os.automations where owner = 'amaos'`).map((o) => String(o.key));
+      const FULL: Record<string, string> = { staffreport: "staff_reports", later: "later_starts", winback: "winback_texts", newmember: "new_member_texts", closesale: "close_sale_texts", holds: "hold_care", cancels: "cancel_care", changes: "change_texts", referrals: "referral_texts", staffpush: "staff_push", enquiry: "enquiry_alerts", trialchecks: "trial_checks", triallist: "trial_staff_list", execremind: "exec_remind", trialmsg: "trial_family_texts" }; // as flowowner
+      const fl = Object.fromEntries(Object.entries(FULL).map(([f, k]) => [f, keys.includes(k) ? 1 : 0]));
+      await tx`insert into ama_os.hub_outbox (tab, record_id, key_col, op, fields, actor) values ('(setting)', 'AMAOS_OWNS', '', 'prop', ${tx.json(fl as never)}, 'Mark Loughran')`;
+      await tx`insert into ama_os.audit (actor, role, action, detail) values ('Mark Loughran (via Claude)', 'owner', 'flow owner', ${tx.json({ flows: want, on: true, flags: fl } as never)})`;
+      return fl;
+    });
+    await askHubToCopy('Mark Loughran').catch(() => {});
+    return { ok: true, switched: want, flags };
+  }
   if (what === "nmpreview") return await (await import("../_shared/nmauto.ts")).nmPreview();
   if (what === "msgcat") { const L = await (await import("../_shared/msgcat.ts")).msgList(); return { ok: true, n: L.length, on: L.filter((m) => m.on === true).map((m) => m.key), off: L.filter((m) => m.on === false).map((m) => m.key), hub: L.filter((m) => m.runsIn === "hub").length, nosample: L.filter((m) => !m.sample).map((m) => m.key) }; }
   if (what === "rebookpreview") { const RB = await import("../_shared/rebooktexts.ts"); const p = await RB.rebookTick({ preview: true }); return { ok: true, n: p.length, steps: p.reduce((a: Record<string, number>, x) => { const k = x.split(" | ")[0]; a[k] = (a[k] || 0) + 1; return a; }, {}) }; }
