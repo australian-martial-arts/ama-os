@@ -1,8 +1,8 @@
 // 23 Dec 2026 (Mark: "let's get it done"): the after-trial thank-you text (9am, attended yesterday, no recommendation yet) and the
 // Close the sale day 7 email and day 14 text (10am), hub s3Thanks_ / s3Chase_, sent by AMA OS once "Close the sale texts" is switched to
 // AMA OS in Automations (the hub stops at the same moment: AMAOS_OWNS closesale). Same words and email as the hub (copied below as they
-// are). The hub kept its own record of what it sent, which AMA OS cannot see, so AMA OS only sends for trials and recommendations from
-// the day it took over (nothing is sent twice).
+// are). The hub kept its own record of what it sent, which AMA OS cannot see, so for anything from before the switch AMA OS checks the hub's
+// GHL notes first (nothing is sent twice).
 import { sql } from "./amaos.ts";
 import { tab } from "./wave1.ts";
 import { deliver, ghlPost, owns, sendSms, sendEmailHtml } from "./send.ts";
@@ -60,6 +60,13 @@ export function s3Day7Email_(first: string, kids: string, loc: string, by: strin
 
 async function contact(cid: string) { const { ghl } = await import("./ghl.ts"); const r = await ghl("/contacts/" + cid).catch(() => null) as Row | null; return ((r && (r.contact as Row)) || {}) as Row; }
 async function note(cid: string, body: string) { await ghlPost("/contacts/" + cid + "/notes", { body }).catch(() => {}); }
+// 26 Dec 2026 (Mark: "I want the OS taking over"): families already part-way through when AMA OS took over still get their next
+// message: the hub left a GHL note each time it sent one, so AMA OS checks those notes and never sends the same step twice.
+async function hubSent(cid: string, re: RegExp) {
+  const { ghl } = await import("./ghl.ts"); const r = await ghl("/contacts/" + cid + "/notes").catch(() => null) as { notes?: Row[] } | null;
+  if (!r) return true; // can't tell: don't risk a second send
+  return (r.notes ?? []).some((n) => re.test(str(n.body)));
+}
 async function since() { const r = await sql`select moved_at from ama_os.automations where key = 'close_sale_texts'`; const t = r[0]?.moved_at ? ymd(new Date(r[0].moved_at as string)) : ""; return t; }
 
 export async function s3Tick(hubPost: (b: Row) => Promise<Row>, force = false) {
@@ -67,7 +74,7 @@ export async function s3Tick(hubPost: (b: Row) => Promise<Row>, force = false) {
   const now = new Date(), h = Number(new Intl.DateTimeFormat("en-AU", { timeZone: TZ, hour: "numeric", hourCycle: "h23" }).format(now)), from = await since(), out: string[] = [];
   if (force || (h >= 9 && h < 20)) { // thank-you after an attended trial with no recommendation
     const y = ymd(new Date(now.getTime() - 24 * 3600e3));
-    if (y >= from) {
+    {
       const enr = new Set((await sql`select data->>'Contact ID' as c from ama_os.mirror where source = 'Enrolments'`).map((r) => str(r.c)).filter(Boolean));
       for (const r of await tab("Trial follow-up", "Event ID")) {
         const id = str(r["Event ID"]), cid = str(r["Contact ID"]);
@@ -75,6 +82,7 @@ export async function s3Tick(hubPost: (b: Row) => Promise<Row>, force = false) {
         if (enr.has(cid) || isTest(r["Parent"]) || isTest(r["Child"])) continue;
         const key = "s3t:" + id;
         if ((await sql`select 1 from ama_os.flow_sends where key = ${key}`).length) continue;
+        if (y < from && await hubSent(cid, /^Thank-you text after the trial/)) continue;
         const c = await contact(cid); if (!str(c.phone)) continue;
         const kids = s3Join_(str(r["Child"]).split(/\s*&\s*/).map(s3First_).filter((k2) => k2 && k2.toLowerCase() !== str(c.firstName).toLowerCase()));
         const t = s3ThanksText_(str(c.firstName), kids, str(r["Location"]));
@@ -88,10 +96,11 @@ export async function s3Tick(hubPost: (b: Row) => Promise<Row>, force = false) {
     const L = await (await import("./wave1.ts")).chaseList({ name: "Stage 3", first: "stage" }, hubPost) as { items?: Row[] };
     for (const it of L.items ?? []) {
       if (it.backlog || !it.cid) continue;
-      const age = Number(it.age), recDay = ymd(new Date(Date.now() - age * 864e5)); if (recDay < from) continue; // only recommendations sent since AMA OS took over
+      const age = Number(it.age), recDay = ymd(new Date(Date.now() - age * 864e5)), before = recDay < from; // recommendations from before the switch: checked against the hub's notes
       const st = s3Students_(it.students), loc = str(it.school), cid = str(it.cid), opp = str(it.opp);
       if (age >= 7 && age < 10) {
         const key = "s3e:" + opp; if ((await sql`select 1 from ama_os.flow_sends where key = ${key}`).length) continue;
+        if (before && await hubSent(cid, /^Day 7 email/)) continue;
         const c = await contact(cid), first = str(c.firstName), subj = s3Day7Subject_(st.kids, loc);
         const res = !str(c.email) ? "no email" : await deliver(key, { flow: "closesale", record: opp, kind: "day7", channel: "email", to: str(c.email), subject: subj, body: subj },
           () => sendEmailHtml(cid, str(c.email), subj, s3Day7Email_(first, st.kids, loc, str(it.by), st.plan, JOIN + "?c=" + cid), subj));
@@ -100,6 +109,7 @@ export async function s3Tick(hubPost: (b: Row) => Promise<Row>, force = false) {
       }
       if (age >= 14 && age < 17) {
         const key = "s3s:" + opp; if ((await sql`select 1 from ama_os.flow_sends where key = ${key}`).length) continue;
+        if (before && await hubSent(cid, /^Day 14 text/)) continue;
         const c = await contact(cid); if (!str(c.phone)) continue;
         const t = s3Day14Text_(str(c.firstName), st.kids, loc);
         const res = await deliver(key, { flow: "closesale", record: opp, kind: "day14", channel: "sms", to: str(c.phone), body: t }, () => sendSms(c.phone, t));
