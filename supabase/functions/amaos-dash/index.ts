@@ -796,6 +796,23 @@ Deno.serve(async (req) => {
       if (pb.act === "pushkey") return json({ ok: true, key: await pushPublicKey(), mine: await mySubs(me) });
       if (pb.act === "pushsub") return json(await saveSub({ email: me.email, first: me.first }, pb.sub ?? {}, String(pb.device ?? "")));
       if (pb.act === "pushoff") return json(await dropSub(me, String(pb.endpoint ?? "")));
+      // 27 Dec 2026 (Tate: "send me 10 test alerts"): for Tate, the test button sends 10 alerts the way the hub sends them (url "/", tag "staff-sms"),
+      // so stacking and where each one opens can be checked on his iPhone. Made-up names; nobody else gets them.
+      if (pb.act === "pushtest" && /^tate\b/i.test(me.first)) {
+        const T: [string, string][] = [["New enquiry waiting for a reply", "AMA: test 1 of 10. New enquiry with no reply from a person yet: Sam Test (Website), waiting 2 hrs. +61400000001. Please call or text now. List: https://ama-os.train-ama.com"],
+          ["AMA", "Test 2 of 10. Still no cover for Mon 28 Dec, 3:45pm-6:45pm at Marrickville (Instructor), open shift."],
+          ["New leave request", "Test 3 of 10. New leave request: Alex Test, Tue 5 Jan (Annual Leave). Approve or decline in the hub: https://train.australianmartialarts.com.au/admin"],
+          ["Cancellation to action in EFC", "AMA test 4 of 10. Cancellation to action in EFC: Pat Test (Kid Test), Marrickville."],
+          ["Hold approved", "Test 5 of 10. Sarah approved H0000 - Pat Test. Nothing needed from you."],
+          ["staff updates today (3)", "AMA staff updates today (3). Test 6 of 10. Marrickville: 1 no-show (Test). See and tick off: https://train.australianmartialarts.com.au/admin"],
+          ["close the sale", "AMA close the sale: test 7 of 10. 2 families to call today (Pat Test, Sam Test)."],
+          ["EFC check", "EFC check: test 8 of 10. Pat Test (Auburn). Not in EFC yet. Sales chase in the hub: https://train.australianmartialarts.com.au/admin"],
+          ["Hi Tate, promotion follow-up", "Hi Tate, promotion follow-up: test 9 of 10. 1 paid but not booked into a class: Pat Test."],
+          ["Hi Tate, reminder", "Hi Tate, reminder: test 10 of 10. Your 9am shift at AMA Marrickville starts in 30 minutes."]];
+        const out: unknown[] = [];
+        for (const [title, body] of T) { out.push(await notify([me.first], { title, body, url: "/", tag: "staff-sms" })); await new Promise((r) => setTimeout(r, 700)); }
+        return json({ ok: true, sent: out.length, results: out });
+      }
       if (pb.act === "pushtest") return json(await notify([me.first], { title: "AMA OS", body: "Alerts are on for this device. Staff alerts will come here instead of by text.", url: "/", tag: "test" }));
       return json({ ok: false, error: "Unknown" });
     }
