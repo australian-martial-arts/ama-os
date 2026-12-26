@@ -715,7 +715,7 @@
         '<div class="gm-cf"><label>To</label><input value="' + esc((x.name ? x.name + ' ' : '') + '<' + (x.address || '') + '>') + '" disabled></div>' +
         (sms ? '' : '<div class="gm-cf"><input id="efSub" placeholder="Subject" value="' + esc(E.draft.subject) + '"></div>') +
         '<textarea id="efBody" class="ef-body" placeholder="' + (sms ? 'Your text (no emoji, 640 characters at most)' : 'Your reply') + '">' + esc(E.draft.body) + '</textarea>' +
-        '<div class="gm-cb"><button type="button" class="gm-send" id="efSend">Send</button><span class="gm-sp"></span>' + (sms ? '<span class="gm-pg" id="efLen"></span>' : '') +
+                '<div class="gm-cb"><button type="button" class="gm-send" id="efSend">Send</button><button type="button" class="gm-pill" id="efPolish" title="Fix spelling and grammar and make it read well. Nothing sends until you press Send." style="margin-left:8px">' + IC.ai + 'Polish</button><button type="button" class="gm-pill" id="efUndo" hidden style="margin-left:4px">Undo</button><span class="gm-sp"></span>'  + (sms ? '<span class="gm-pg" id="efLen"></span>' : '') +
         '<span class="gm-cmsg" id="efMsg">' + (E.msg ? esc(E.msg) : (isG(x) ? 'Sends from GHL and shows in the family\u2019s GHL conversation.' : 'Sends from ' + esc(x.school) + '\u2019s EFC ' + (sms ? 'text number' : 'email') + ' and shows in EFC.')) + '</span></div></div>';
       else h += '<div class="gm-rbtns"><button type="button" class="gm-pill" id="efReply">' + IC.reply + 'Reply</button>' + (E.msg ? '<span class="gm-cmsg" style="align-self:center">' + esc(E.msg) + '</span>' : '') + '</div>';
     }
@@ -731,9 +731,18 @@
     Array.prototype.forEach.call(S.el.querySelectorAll('[data-efx]'), function (r) { r.onclick = function () { E.exp[r.dataset.efx] = true; drawEfc(); }; });
     Array.prototype.forEach.call(S.el.querySelectorAll('[data-efrep]'), function (b) { b.onclick = efcReply; });
     var rp = S.el.querySelector('#efReply'); if (rp) rp.onclick = efcReply;
-    var cn = S.el.querySelector('#efCancel'); if (cn) cn.onclick = function () { E.draft = null; drawEfc(); };
+    var cn = S.el.querySelector('#efCancel'); if (cn) cn.onclick = function () { E.draft = null; E.undo = null; drawEfc(); };
     var sb = S.el.querySelector('#efSub'), bd = S.el.querySelector('#efBody'), keep = function () { if (!E.draft) return; if (sb) E.draft.subject = sb.value; if (bd) E.draft.body = bd.value; var l = S.el.querySelector('#efLen'); if (l && bd) l.textContent = bd.value.length + ' characters'; };
     if (sb) sb.oninput = keep; if (bd) { bd.oninput = keep; keep(); }
+    // 27 Dec 2026 (Tate: "have this add a polish feature"): AI tidies the reply in the box; Undo puts back what was there
+    var po = S.el.querySelector('#efPolish'), un = S.el.querySelector('#efUndo');
+    if (po && bd) po.onclick = function () { keep(); var m = S.el.querySelector('#efMsg'), before = bd.value; if (!before.trim()) { m.textContent = 'Write your reply first.'; return; }
+      po.disabled = true; var lbl = po.innerHTML; po.innerHTML = IC.ai + 'Polishing…';
+      API({ op: 'polish', text: before, sms: !!sms, to: x.name || '' }).then(function (r) { po.disabled = false; po.innerHTML = lbl;
+        if (!r || !r.ok) { m.innerHTML = '<span style="color:#b3261e">' + esc((r && r.error) || 'Couldn\u2019t polish it just now.') + '</span>'; return; }
+        if (!E.draft || bd.value !== before) return; bd.value = r.text; keep(); E.undo = before; if (un) un.hidden = false; m.textContent = 'Polished. Check it, then press Send.'; })
+        .catch(function () { po.disabled = false; po.innerHTML = lbl; m.textContent = 'Couldn\u2019t polish it just now.'; }); };
+    if (un && bd) { if (E.undo != null) un.hidden = false; un.onclick = function () { if (E.undo == null) return; bd.value = E.undo; E.undo = null; keep(); un.hidden = true; S.el.querySelector('#efMsg').textContent = 'Put back what you wrote.'; }; }
     var go = S.el.querySelector('#efSend'); if (go) go.onclick = function () { keep(); var d = E.draft, m = S.el.querySelector('#efMsg'), id = E.open, body = String(d.body || '').trim();
       var bad = function (s) { m.innerHTML = '<span style="color:#b3261e">' + esc(s) + '</span>'; };
       if (!body) return bad('Write your reply first.'); if (!sms && !String(d.subject || '').trim()) return bad('Add a subject.');

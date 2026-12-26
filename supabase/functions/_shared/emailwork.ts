@@ -282,6 +282,23 @@ const canTpl = (me: Me) => me.first === "mark" || me.first === "tate";
 
 export async function emailWork(me: Me, b: Row): Promise<Row | null> {
   const op = s(b.op), id = s(b.id);
+  if (op === "polish") { // 27 Dec 2026 (Tate: "have this add a polish feature"): tidy what the staff member wrote. Nothing sends: they read it, change it if they like, press Send.
+    const text = s(b.text).trim().slice(0, 6000), sms = !!b.sms, to = s(b.to).split(/\s+/)[0].slice(0, 40), by = s(me.first || me.name).split(/\s+/)[0];
+    if (text.length < 3) return { ok: false, error: "Write your reply first." };
+    const k = await key("ANTHROPIC_API_KEY"); if (!k) return { ok: false, error: "No AI key is set up." };
+    const system = "You polish a reply that a staff member at AMA (Australian Martial Arts, a martial arts school for kids and adults in Sydney) wrote to a family" + (sms ? " as a text message" : " as an email") + ". " +
+      "Fix spelling, grammar and punctuation and make it read clearly, warmly and professionally, like a friendly front-desk team member: never stiff or salesy. Australian English. " +
+      "Keep every fact, amount, date, name and promise exactly as written; do not add new facts, times, prices, promises or links. Keep it about the same length. Plain characters only, no emoji. " +
+      (sms ? "Keep it short enough for a text (640 characters at most). " : "Keep the greeting and sign-off if there are any; if there is no greeting, start with 'Hi " + (to || "there") + ",'. Do not add a signature block. ") +
+      "Reply with the polished text only: no preamble, no quotes, no explanation.";
+    const r = await claudeFetch("https://api.anthropic.com/v1/messages", { method: "POST", signal: AbortSignal.timeout(30000),
+      headers: { "x-api-key": k, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+      body: JSON.stringify({ model: "claude-haiku-5-5", max_tokens: 1500, system, messages: [{ role: "user", content: text }] }) });
+    const j = await r.json().catch(() => ({})) as { content?: { type?: string; text?: string }[]; error?: { message?: string } };
+    if (!r.ok) return { ok: false, error: "The AI couldn't polish it just now." + (by ? "" : "") };
+    const out = (j.content ?? []).filter((c) => c.type === "text").map((c) => s(c.text)).join("\n").trim().replace(/^["“]|["”]$/g, "");
+    return out ? { ok: true, text: sms ? out.replace(/[\u{1F000}-\u{1FFFF}\u{2600}-\u{27BF}]/gu, "") : out } : { ok: false, error: "The AI didn't answer." };
+  }
   if (op === "meta") { // tags, who is handling, done, notes count, for the conversations on screen
     const ids = ((b.ids ?? []) as string[]).map(s).slice(0, 60); if (!ids.length) return { ok: true, meta: {} };
     const r = await sql`select t.*, (select count(*) from ama_os.email_notes n where n.thread_id = t.id)::int as notes, (select d.by from ama_os.email_drafts d where d.thread_id = t.id order by d.updated_at desc limit 1) as draft_by from ama_os.email_threads t where t.id in ${sql(ids)}`;
