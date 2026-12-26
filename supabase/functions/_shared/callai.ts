@@ -56,7 +56,14 @@ async function transcript(id: string): Promise<{ lines: { ch: number; t: number;
 
 /** 21 Dec 2026 (Tate: "it should say Concord"): the school is Concord, never "Concorde" as the transcript hears it. */
 const oc = (v: unknown) => { const x = s(v).toLowerCase().trim(); return x === "good" || x === "okay" || x === "poor" ? x : ""; };
-export const schoolNames = (v: string) => v.replace(/\bConcorde\b/g, "Concord").replace(/\bconcorde\b/g, "Concord");
+// 26 Dec 2026 (Tate: "marrickville *"): the transcript and the AI spell AMA's schools by ear; put them right everywhere a call is shown
+const SCHOOL_FIX: [RegExp, string][] = [
+  [/\b(?:m[ae]r+[iy]+c?k+[\s-]?v[iy]l+e?|mar+[iy]ck+ville|merrick\s?ville|mary\s?k?ville)\b/gi, "Marrickville"],
+  [/\bconcorde?\b/gi, "Concord"], [/\b(?:s[iy]d+[ae]?n+h?[ae]m|sydnam|sidenham|sydenam)\b/gi, "Sydenham"],
+  [/\b(?:s[iy]l+v[ae]n+[iy]a|silvania|sylvannia)\b/gi, "Sylvania"], [/\b(?:au?b[ou]rne?|aubern|orbern)\b/gi, "Auburn"],
+  [/\baustralian\s+mart(?:\s+stocks?|ial\s+art|ial\s+arts?)\b/gi, "Australian Martial Arts"],
+];
+export const schoolNames = (v: string) => SCHOOL_FIX.reduce((x, [re, to]) => x.replace(re, to), v);
 // 21 Dec 2026 (Tate): how each call went, for the Staff calls dashboard
 const OUTCOME = "outcome is how the call went for the caller and AMA: good = the caller got what they needed and it ended on a good note (booked, answered, sorted, thanked); " +
   "okay = neutral, or left open with a clear next step (a callback, an email to follow); poor = not sorted, the caller left unhappy or confused, or the AMA side came across badly. " +
