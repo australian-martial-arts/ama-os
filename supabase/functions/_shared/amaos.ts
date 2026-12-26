@@ -1,5 +1,6 @@
 // Shared helpers for AMA OS edge functions. Uses the ama_os_app database login only (never service role).
 import { setAiWho } from "./aictx.ts";
+import "./ghlgate.ts"; // 26 Dec 2026: every GHL request waits and retries on "too many requests" (429)
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import postgres from "npm:postgres@3.4.4";
 
