@@ -62,7 +62,11 @@ export async function notify(to: string[], msg: { title: string; body: string; u
   const k = await keys(), firsts = [...new Set(to.map((x) => String(x).trim().toLowerCase()).filter(Boolean))];
   const subs = firsts.length ? await sql`select id, first, endpoint, p256dh, auth from ama_os.push_subs where first in ${sql(firsts)}` : [];
   { const ta = tidyAlert(msg.title, msg.body, msg.url); msg = { ...msg, title: ta.title, body: ta.body, url: ta.url }; } // 27 Dec 2026: read as a phone alert, not a text
-  const base = { title: msg.title.slice(0, 80), body: msg.body.slice(0, 300), url: msg.url ?? "/", tag: msg.tag ?? "" };
+  // 27 Dec 2026 (Tate: "notification stacking doesnt work in ios"): a shared tag makes each alert replace the last, so iPhones showed
+  // "5 notifications" with only one left inside. Only tags naming one thing (a class, a school's list, a trial) replace; the rest are unique.
+  const ONE_OF_MANY = new Set(["", "staff-sms", "staff-alert", "staff-trialcheck"]);
+  const tag0 = String(msg.tag ?? ""), tag = ONE_OF_MANY.has(tag0) ? (tag0 || "amaos") + "-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) : tag0;
+  const base = { title: msg.title.slice(0, 80), body: msg.body.slice(0, 300), url: msg.url ?? "/", tag };
   // 13 Dec 2026 (Mark): Approve / Decline buttons, with a one-off code for each staff member (Android and computers show them; iPhones open the request)
   const AT = msg.act ? await import("./acttoken.ts") : null, actUrl = (Deno.env.get("SUPABASE_URL") ?? "") + "/functions/v1/amaos-act";
   const payloadFor = async (first: string) => !msg.act || !AT ? JSON.stringify(base)
