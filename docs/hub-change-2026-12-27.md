@@ -1,0 +1,43 @@
+# Hub change and switch-over steps (27 Dec 2026, NOT deployed yet)
+
+What this is: AMA OS can now do the hub's Toolkit jobs, the recommendation log, the Deputy clock-on check, the 30-minute shift reminder,
+the lateness heads-up and Black Belt Club sign-ups. **All of it is off, and the hub still does every one.** Switch them one at a time.
+
+## 1. Database (once, as postgres, in the Supabase SQL editor)
+Run `supabase/owner/0201_toolkit_links.sql`. It adds eight functions; no Toolkit table or function is changed. Grading calls and Black Belt
+Club sign-ups need it as soon as the branch is live: until it is run, `bbcalls` gives an error (nothing in AMA OS shows it yet).
+
+## 2. Hub code (Apps Script editor, then deploy as usual)
+The edits are in `apps-script/Code.gs`, each marked `27 Dec 2026 (Tate)` or using `amaosOwns_('clock' | 'preshift' | 'latehu' | 'tkskip')`:
+
+| Function | Change |
+| --- | --- |
+| `cbSkipSync` | first line: stop if `amaosOwns_('tkskip')` |
+| `payClockTick` | before `if (DPA.on)`: stop if `amaosOwns_('clock')` (Christmas replies and promotions above it carry on) |
+| `geoTick_` | first line also stops for `'clock'` |
+| `payPreTick_` | first line also stops for `'preshift'` |
+| `lateHuDaily` | first line also stops for `'latehu'` |
+| `amaosWrite_` | before `if (b.act === 'route')`: answer `kind: 'owns'` with the list it stands down for |
+| `amaosOutboxTick` | `BBC sign-ups` is in the hub's own spreadsheet; an add that is already there is skipped |
+
+Compare the live editor with this copy first, in case the hub changed since. Check the Toolkit markers in CLAUDE.md are still there.
+AMA OS asks the hub before it takes any of these, and refuses if this change isn't deployed, so both can't send.
+
+## 3. Check, then switch (Automations screen, Mark or Tate)
+| Switch | Check first |
+| --- | --- |
+| Toolkit skip list | refresh `tkskip` shows AMA OS's list next to the Toolkit's. The differences should all be explainable |
+| Deputy clock-on check | refresh `clocksim:YYYY-MM-DD` replays a day. **Switch before 6am**: shifts already started stay with the hub's rules, and replies to the hub's texts are no longer read |
+| Shift starts in 30 minutes | Mark's OK. Same words as the hub |
+| Lateness heads-up | refresh `latepreview`. The hub only sends this if its own switch is on; AMA OS sends once this is switched, so check Mark wants it automatic |
+| Recommendations | the join page has to ask AMA OS first (step 4). The family text has the same words but the link is now `ama-os.train-ama.com/join/` |
+| Black Belt Club sign-ups | amaos-dash `{act: "tabowner", tab: "BBC sign-ups", owner: "amaos"}` |
+
+## 4. Addresses to change in GHL
+- Join page (`joinPageJs_`): send `{kind: "joinref", r}` to `/functions/v1/amaos-hook` instead of the hub. No key needed.
+- Workflow "Grading replies -> AMA Toolkit": post to `/functions/v1/amaos-hook?k=<key>` with `kind: cbreply`. The key is made by migration
+  0201 in `ama_os.connections` (`GHL_REPLY_HOOK`). Never put it in the repo. Change the address, don't add a second one, or replies go twice.
+
+## Still the hub's
+The end-of-shift check (`payEosTick_`), `amaosHoldsPush`, `amaosOutboxTick`, `mydayparts`, the events booking pages (`evpub`, `evbook`, `evref`),
+prep, calendar sync, the grading numbers sheet, backups, video uploads, signed forms and member videos.

@@ -1295,6 +1295,17 @@ Deno.serve(async (req) => {
       await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, ${b.act}, ${sql.json(x as never)})`;
       return json({ ok: true });
     }
+    if (b.act === "tabowner") { // 27 Dec 2026 (Tate): which side is the master of each hub tab, and moving one. Only tabs nothing in the hub still has to write.
+      if (!["mark", "tate"].includes(me.first)) return json({ ok: false, error: "Only Mark or Tate can switch this." });
+      const READY = ["BBC sign-ups"], t = String((b as { tab?: string }).tab ?? ""), to = String((b as { owner?: string }).owner ?? "");
+      if (!t) return json({ ok: true, ready: READY, owned: await sql`select * from ama_os.tab_owner order by tab` });
+      if (!["hub", "amaos"].includes(to)) return json({ ok: false, error: "Owner is hub or amaos." });
+      if (to === "amaos" && !READY.includes(t)) return json({ ok: false, error: "The hub still writes to " + t + " itself, so it can't move yet." });
+      if (to === "amaos" && !(((await hubCall(String(me.name), await phoneOf(me.email), { kind: "owns" })) as { flows?: string[] }).flows ?? []).includes("bbctab")) return json({ ok: false, error: "Update the hub first (docs/hub-change-2026-12-27.md): it can't copy this tab back yet." });
+      const r = (await sql`select ama_os.tab_move(${t}, ${to}, ${me.name}) as r`)[0]?.r;
+      await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, 'tab owner', ${sql.json({ tab: t, to, result: r } as never)})`;
+      return json({ ok: true, tab: t, result: r });
+    }
     if (b.act === "flowowner") { // 11 Dec 2026 (Mark's OK): move a flow's texts and emails between the hub and AMA OS, both sides at the same moment
       if (!["mark", "tate"].includes(me.first)) return json({ ok: false, error: "Only Mark or Tate can switch this." });
       const flow = String((b as { flow?: string }).flow ?? ""), on = !!(b as { on?: boolean }).on, AUTO = (await import("../_shared/send.ts")).HUB_FLOWS;
