@@ -82,7 +82,13 @@ Deno.serve(async (req) => {
       } }
     // 10 Dec 2026 (Mark): staff alerts the hub used to text (tag "staff-..."): pushed only once Mark has OK'd it; until then the hub texts everyone as before.
     if (nb.notify && String(nb.notify.tag ?? "").startsWith("staff-") && !STAFF_PUSH_ON) return json({ ok: true, sent: [], none: nb.notify.to ?? [], off: true });
-    if (nb.notify) { const { notify } = await import("../_shared/push.ts"); return json(await notify(nb.notify.to ?? [], { title: String(nb.notify.title ?? "AMA"), body: String(nb.notify.body ?? ""), url: nb.notify.url, tag: nb.notify.tag })); }
+    if (nb.notify) { const { notify } = await import("../_shared/push.ts");
+      // 26 Dec 2026 (Tate: the alert read "Hi Tate, reminder from AMA OS"): the hub cuts a title from the text's first words; give staff alerts a real one
+      const body0 = String(nb.notify.body ?? ""), sh = /your (\S+) shift at AMA ?([A-Za-z]*) starts in (\d+) minutes/i.exec(body0);
+      let title0 = String(nb.notify.title ?? "AMA");
+      if (sh) title0 = sh[1] + " shift" + (sh[2] ? " at " + sh[2] : "") + " in " + sh[3] + " minutes";
+      else if (/^hi [^,]{1,30},\s*\S/i.test(title0)) { const r0 = title0.replace(/^hi [^,]{1,30},\s*/i, ""); title0 = r0.charAt(0).toUpperCase() + r0.slice(1); }
+      return json(await notify(nb.notify.to ?? [], { title: title0, body: body0, url: nb.notify.url, tag: nb.notify.tag })); }
     // 7 Dec 2026 (Mark): the hub collects changes made natively in AMA OS and writes them into its sheets (oldest first).
     if (b.outbox === "take") {
       const list = await sql`update ama_os.hub_outbox set taken_at = now() where id in (select id from ama_os.hub_outbox where done_at is null and (taken_at is null or taken_at < now() - interval '5 minutes') order by id limit 100)
