@@ -9,13 +9,13 @@ export function cell(v: unknown): string {
   if (typeof v === "object") return JSON.stringify(v);
   const t = String(v).trim();
   if (/^\d{4}-\d{2}-\d{2}(T[\d:.]+(Z|[+-]\d{2}:?\d{2})?)?$/.test(t)) {
-    const d = new Date(/^\d{4}-\d{2}-\d{2}$/.test(t) ? t + "T00:00:00" + offset(t) : t); return isNaN(d.getTime()) ? t : "d" + Math.floor(d.getTime() / 1000);
+    const d = new Date(/^\d{4}-\d{2}-\d{2}$/.test(t) ? t + "T00:00:00" + sydOffset(t) : t); return isNaN(d.getTime()) ? t : "d" + Math.floor(d.getTime() / 1000);
   }
   if (/^(true|false)$/i.test(t)) return t.toLowerCase();
   if (/^\+?[\d ]+(\.\d+)?$/.test(t)) { const x = t.replace(/[ +]/g, ""); return x.includes(".") ? String(Number(x)) : x.replace(/^0+(?=\d)/, ""); }
   return t.replace(/\r\n/g, "\n");
 }
-const offset = (day: string) => { const d = new Date(day + "T00:00:00Z"), h = Number(new Intl.DateTimeFormat("en-AU", { timeZone: "Australia/Sydney", hour: "numeric", hourCycle: "h23" }).format(d)); return "+" + String(h).padStart(2, "0") + ":00"; };
+export const sydOffset = (day: string) => { const d = new Date(day + "T00:00:00Z"), h = Number(new Intl.DateTimeFormat("en-AU", { timeZone: "Australia/Sydney", hour: "numeric", hourCycle: "h23" }).format(d)); return "+" + String(h).padStart(2, "0") + ":00"; };
 
 export function tabDrift(mine: R[], hub: R[]): Drift {
   const M = new Map(mine.map((r) => [r.key, r.data])), H = new Map(hub.map((r) => [r.key, r.data])), cols = new Set<string>(), rows: string[] = [];

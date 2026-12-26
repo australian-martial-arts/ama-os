@@ -112,8 +112,9 @@ Deno.serve(async (req) => {
     await sql.begin(async (tx) => {
       // 27 Dec 2026: a tab AMA OS owns is never replaced by the hub's copy; the copy is only compared, to find hub jobs still writing there (tab_owner)
       await tx`select pg_advisory_xact_lock_shared(hashtext(${"own:" + source}))`;
-      const own = await tx`select 1 from ama_os.tab_owner where tab = ${source} and owner = 'amaos'`;
+      const own = await tx`select feed from ama_os.tab_owner where tab = ${source} and owner = 'amaos'`;
       if (own.length) {
+        if (own[0].feed) { await tx`update ama_os.tab_owner set hub_at = now() where tab = ${source}`; owned = { n: 0 }; return; } // a tab AMA OS builds itself (feeds.ts): the hub's older copy says nothing
         const mine = await tx`select key, data from ama_os.mirror where source = ${source}`;
         const wait = await tx`select 1 from ama_os.hub_outbox where tab = ${source} and hub_due limit 1`; // our changes not in the sheet yet: a difference means nothing
         if (wait.length) { await tx`update ama_os.tab_owner set hub_at = now() where tab = ${source}`; owned = { waiting: true, n: 0 }; return; }

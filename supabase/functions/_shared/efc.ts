@@ -80,7 +80,8 @@ export async function pullSchool(school: string) {
     "Parent": [m.contactFirstName, m.contactLastName].filter(Boolean).join(" ").trim(), "Mobile": m.telephoneMobile ?? "", "Email": m.email ?? "",
     "Groups": (m.groups ?? []).map((g) => g.name).join(", "), "Last attended": m.lastAttended ? String(m.lastAttended).slice(0, 10) : "", "Classes this month": m.monthlyAttended ?? "", "Total classes": m.totalAttended ?? "",
     "Next invoice": m.nextInvoiceDate ? String(m.nextInvoiceDate).slice(0, 10) : "", "Next amount": m.nextInvoiceAmount ?? "", "Overdue": Number(m.overdueBalance) || 0,
-    "Enrolled on": m.enrolledOn ? String(m.enrolledOn).slice(0, 10) : "" }));
+    "Enrolled on": m.enrolledOn ? String(m.enrolledOn).slice(0, 10) : "",
+    "First name": m.firstName ?? "", "Last name": m.lastName ?? "", "Parent first": m.contactFirstName ?? "", "Parent last": m.contactLastName ?? "", "DOB": String(m.dateOfBirth ?? m.birthDate ?? m.dob ?? "").slice(0, 10) })); // 27 Dec 2026: for feeds.ts
   const at = new Date().toISOString();
   await sql`insert into ama_os.cache (key, data, at) values (${"efc_school_" + school}, ${sql.json({ at, rows } as never)}, now()) on conflict (key) do update set data = excluded.data, at = now()`;
   return { school, members: rows.length, ms: Date.now() - t0 };

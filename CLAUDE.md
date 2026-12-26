@@ -55,5 +55,6 @@ AMA OS writes its own table, then queues the change in `ama_os.hub_outbox`; the 
 
 ## Checking a native list against the hub
 Signed in as Mark or Tate, POST amaos-dash `{act: "hub", body: {kind: "nativecheck", list: "<kind>"}}` (also `myday`).
+Who owns each hub tab, and the EFC tabs AMA OS makes itself: `docs/data-feeds-2026-12-27.md`.
 Other diagnostics: `ping`, `dbactivity`, `chasetime`, `seccheck`. Run from the AMA OS tab's own session
 (`window.AMAOS_HUBACT`), not a second Supabase client: two clients renewing the same sign-in can sign the person out.

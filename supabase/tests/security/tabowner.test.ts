@@ -33,7 +33,7 @@ const move = async (o: string) => (await db`select ama_os.tab_move(${T}, ${o}, '
 
 async function setup() {
   await db.unsafe("drop schema if exists ama_os cascade; create schema ama_os; create table ama_os.staff (email text primary key, name text, role text, preview boolean, active boolean, phone text, hub_role text, synced_at timestamptz, updated_at timestamptz);");
-  for (const f of ["0005_mirror", "0012_records", "0021_hub_outbox", "0023_outbox_append", "0057_mirror_cols", "0078_outbox_ops", "0200_tab_owner"])
+  for (const f of ["0005_mirror", "0012_records", "0021_hub_outbox", "0023_outbox_append", "0057_mirror_cols", "0078_outbox_ops", "0200_tab_owner", "0202_feeds"])
     await db.unsafe(Deno.readTextFileSync(new URL(`../../migrations/${f}.sql`, import.meta.url)).replace(/^\s*(revoke|grant) [^;]*;/gm, ""));
   sheet = [{ ID: "a", Name: "One", Notes: "x" }, { ID: "b", Name: "Two" }];
   await push();
@@ -55,12 +55,12 @@ Deno.test({ name: "owned: changes land at once, once, and still reach the sheet"
   assertEquals(await hubTick(), 3); assertEquals(await hubTick(), 0);
   assertEquals(sheet[0].Notes, "x+y"); assertEquals(sheet[2].Name, "Three");
   delete sheet[2]["New PIN"]; await push();
-  assertEquals((await db`select drift from ama_os.tab_owner`)[0].drift, null); // same both sides
+  assertEquals((await db`select drift from ama_os.tab_owner where tab = ${T}`)[0].drift, null); // same both sides
 } });
 Deno.test({ name: "owned: something in the hub still writing is noticed and not taken in", sanitizeResources: false, sanitizeOps: false, fn: async () => {
   await setup(); await move("amaos");
   sheet[1].Name = "Changed in the hub"; sheet.push({ ID: "z" }); await push();
-  const d = (await db`select drift from ama_os.tab_owner`)[0].drift;
+  const d = (await db`select drift from ama_os.tab_owner where tab = ${T}`)[0].drift;
   assertEquals([d.hubOnly, d.changed, d.cols], [1, 1, ["Name"]]);
   assert(!JSON.stringify(d).includes("Changed")); assertEquals((await mine())[1].Name, "Two");
 } });

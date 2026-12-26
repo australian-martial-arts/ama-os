@@ -611,6 +611,8 @@ async function refresh(what: string, school: string) {
   }
   if (what.startsWith("clocksim:")) return await (await import("../_shared/clock.ts")).clockPreview(what.slice(9)) as Record<string, unknown>; // 27 Dec 2026: what the Deputy rules would have done that day (changes nothing)
   if (what === "latepreview") return await (await import("../_shared/clock.ts")).lateTick({ preview: true }) as Record<string, unknown>;
+  if (what === "feeds") return await (await import("../_shared/feeds.ts")).feedTick() as Record<string, unknown>; // 27 Dec 2026: the four EFC tabs made by AMA OS (compared only, until each is handed over)
+  if (what === "tabkeep") return await (await import("../_shared/tabkeep.ts")).keepTick() as Record<string, unknown>; // 27 Dec 2026: the tidying the hub does when it sends a tab (counted only, until each is handed over)
   if (what === "tkskip") return await (await import("../_shared/toolkit.ts")).skipCompare() as Record<string, unknown>; // 27 Dec 2026: AMA OS's skip list next to the Toolkit's (changes nothing)
   if (what === "nmpreview") return await (await import("../_shared/nmauto.ts")).nmPreview();
   if (what === "msgcat") { const L = await (await import("../_shared/msgcat.ts")).msgList(); return { ok: true, n: L.length, on: L.filter((m) => m.on === true).map((m) => m.key), off: L.filter((m) => m.on === false).map((m) => m.key), hub: L.filter((m) => m.runsIn === "hub").length, nosample: L.filter((m) => !m.sample).map((m) => m.key) }; }
@@ -1298,8 +1300,16 @@ Deno.serve(async (req) => {
     if (b.act === "tabowner") { // 27 Dec 2026 (Tate): which side is the master of each hub tab, and moving one. Only tabs nothing in the hub still has to write.
       if (!["mark", "tate"].includes(me.first)) return json({ ok: false, error: "Only Mark or Tate can switch this." });
       const READY = ["BBC sign-ups"], t = String((b as { tab?: string }).tab ?? ""), to = String((b as { owner?: string }).owner ?? "");
-      if (!t) return json({ ok: true, ready: READY, owned: await sql`select * from ama_os.tab_owner order by tab` });
+      if (!t) return json({ ok: true, ready: [...READY, ...(await import("../_shared/feeds.ts")).FEEDS], check: (await sql`select data, at from ama_os.cache where key = 'feed_check'`)[0] ?? null, keep: (await sql`select data, at from ama_os.cache where key = 'keep_check'`)[0] ?? null, owned: await sql`select * from ama_os.tab_owner order by tab` });
       if (!["hub", "amaos"].includes(to)) return json({ ok: false, error: "Owner is hub or amaos." });
+      const FE = await import("../_shared/feeds.ts");
+      if (FE.FEEDS.includes(t)) { // a tab AMA OS makes itself: it moves only when it can be built in full, and is built straight away
+        if (to === "amaos") { const c = (await FE.buildFeeds(t))[t]; if (!c?.ready) return json({ ok: false, error: "AMA OS can't make " + t + " yet: " + String(c?.why ?? "unknown") + "." });
+          if (Number(c.now) > 50 && Number(c.next) < Number(c.now) * 0.9) return json({ ok: false, error: "AMA OS would have " + c.next + " rows where the hub has " + c.now + ". Not moved." }); }
+        const mv = (await sql`select ama_os.tab_move(${t}, ${to}, ${me.name}) as r`)[0]?.r, built = to === "amaos" && mv === "ok" ? (await FE.buildFeeds(t))[t] : null;
+        await sql`insert into ama_os.audit (actor, actor_login, role, action, detail) values (${me.name}, ${me.login}, ${me.role}, 'tab owner', ${sql.json({ tab: t, to, result: mv, built } as never)})`;
+        return json({ ok: true, tab: t, result: mv, built });
+      }
       if (to === "amaos" && !READY.includes(t)) return json({ ok: false, error: "The hub still writes to " + t + " itself, so it can't move yet." });
       if (to === "amaos" && !(((await hubCall(String(me.name), await phoneOf(me.email), { kind: "owns" })) as { flows?: string[] }).flows ?? []).includes("bbctab")) return json({ ok: false, error: "Update the hub first (docs/hub-change-2026-12-27.md): it can't copy this tab back yet." });
       const r = (await sql`select ama_os.tab_move(${t}, ${to}, ${me.name}) as r`)[0]?.r;
