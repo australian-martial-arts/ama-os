@@ -71,7 +71,7 @@
     if (full && belt) {
       var since = Number(f['Classes since belt']) || 0, need = Number(f['Classes needed']) || 0, pct = need ? Math.min(100, Math.round(since / need * 100)) : 0;
       h += '<div class="sc-belt"><div class="r"><span class="sw" style="--c:' + beltC(belt) + '"></span>' + esc(belt) + (next ? '<span class="ar">to</span><span class="sw" style="--c:' + beltC(next) + '"></span>' + esc(next) : '') + '</div>' +
-        (need ? '<div class="sc-bar"><i style="width:' + pct + '%"></i></div><div class="m">' + (since >= need ? '<b>Ready for grading</b> · ' + since + ' classes since their last belt, ' + need + ' needed' : '<b>' + since + ' of ' + need + '</b> classes towards ' + esc(next || 'the next belt')) + '</div>'
+        (need ? (since >= need * 2 ? '<div class="m" style="margin-top:8px">' : '<div class="sc-bar"><i style="width:' + pct + '%"></i></div><div class="m">') + (need && since >= need * 2 ? '<b>EFC may be missing a grading</b> · ' + since + ' classes since the last belt in EFC. If they\u2019ve graded since, update their belt in EFC.' : since >= need ? '<b>Ready for grading</b> · ' + since + ' classes since their last belt, ' + need + ' needed' : '<b>' + since + ' of ' + need + '</b> classes towards ' + esc(next || 'the next belt')) + '</div>'
           : since ? '<div class="m" style="margin-top:6px">' + since + ' classes since their last belt</div>' : '') +
         (f['Last graded'] ? '<div class="m">Last graded ' + esc(f['Last graded']) + '</div>' : '') + '</div>';
     }
