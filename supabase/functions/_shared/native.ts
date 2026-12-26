@@ -114,18 +114,21 @@ export async function newMemberAction(b: Row, me: Me, hubRole: string) {
   return { ok: true, native: true };
 }
 
-/** After-trial check (hub tcSaveRaw_) for Attended and Rebooked. Absent stays in the hub: it sends the absent text. */
+/** After-trial check (hub tcSaveRaw_). 27 Dec 2026: Absent too; AMA OS sends the hub's absent text (trialabsent.absentOnSave). */
 export async function trialCheckSave(me: Me, tr: Row, date: string, att: string, rec: string | null, notes: string | null) {
-  if (att === "Absent") return null;
   const id = s(tr.id), v = (await rows("trial_followups", "Trial follow-up")).find((r) => s(r["Event ID"]) === id);
+  const newAbsent = att === "Absent" && s(v?.["Attended"]) !== "Absent";
+  const after = async () => { if (!newAbsent) return; try { const T = await import("./trialabsent.ts"); const r = await T.absentOnSave(me, id, tr, date); await sql`insert into ama_os.audit (actor, role, action, detail) values (${me.name}, 'staff', 'absent text on save', ${sql.json({ id, result: r } as never)})`; } catch (e) { console.error("absent text", e); } };
   if (v) {
     await writeRecord("Trial follow-up", "trial_followups", id, { Attended: att, "Recommendation sent": rec ?? s(v["Recommendation sent"]), Notes: notes ?? s(v["Notes"]), "Reported by": me.name, "Reported at": stamp() }, me.name, "set", "Event ID");
+    await after();
     return { ok: true, native: true };
   }
   if (!tr.kidsFull && !tr.parent) return null; // trial list not refreshed with full names yet: the hub saves it
   const cid = s(tr.cid), time = AU({ timeZone: TZ, hour: "numeric", minute: "2-digit", hour12: true }).format(new Date(Number(tr.t))).toLowerCase().replace(/\s/g, " ");
   await writeRecord("Trial follow-up", "trial_followups", id, { "Event ID": id, "Trial date": date, "Trial time": time, Location: s(tr.loc), Child: s(tr.kidsFull), Class: s(tr.cls), Parent: s(tr.parent),
     Mobile: cid ? await contactPhone(cid) : "", "Contact ID": cid, Attended: att, "Recommendation sent": rec ?? "", Notes: notes ?? "", "Reported by": me.name, "Reported at": stamp() }, me.name, "add", "Event ID");
+  await after();
   return { ok: true, native: true };
 }
 
