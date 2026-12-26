@@ -3,6 +3,7 @@
 // (AMAOS_SYNC_KEY, set by Tate in Supabase secrets and in the hub's script properties) instead of a sign-in.
 // Uses the ama_os_app database login only. Never writes to the hub, EFC or GHL itself: the hub collects AMA OS changes (outbox) and writes them.
 import { sha256, sql } from "../_shared/amaos.ts";
+import { type Drift, tabDrift } from "../_shared/tabdrift.ts";
 
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { "content-type": "application/json" } });
 const STAFF_PUSH_ON = true; // 11 Dec 2026 (Mark: "all staff texts should become push notifications through the OS"). 10 Dec 2026: true = staff alerts (new enquiry, later starts) go as AMA OS alerts to people with alerts on
@@ -86,12 +87,12 @@ Deno.serve(async (req) => {
       return json(await notify(nb.notify.to ?? [], { title: String(nb.notify.title ?? "AMA"), body: String(nb.notify.body ?? ""), url: nb.notify.url, tag: nb.notify.tag })); }
     // 7 Dec 2026 (Mark): the hub collects changes made natively in AMA OS and writes them into its sheets (oldest first).
     if (b.outbox === "take") {
-      const list = await sql`update ama_os.hub_outbox set taken_at = now() where id in (select id from ama_os.hub_outbox where done_at is null and (taken_at is null or taken_at < now() - interval '5 minutes') order by id limit 100)
+      const list = await sql`update ama_os.hub_outbox set taken_at = now() where id in (select id from ama_os.hub_outbox where (done_at is null or hub_due) and (taken_at is null or taken_at < now() - interval '5 minutes') order by id limit 100)
         returning id, tab, record_id, key_col, op, fields, actor, created_at`;
       return json({ ok: true, items: list.sort((x, y) => Number(x.id) - Number(y.id)) });
     }
     if (b.outbox === "done") {
-      for (const d of (Array.isArray(b.done) ? b.done : []).slice(0, 100)) { const r = String(d.result ?? "").slice(0, 500); await sql`update ama_os.hub_outbox set done_at = case when ${r} = 'ok' then now() else null end, result = ${r}, fields = case when ${r} = 'ok' and fields ? 'New PIN' then fields - 'New PIN' else fields end where id = ${Number(d.id)}`; } // 9 Dec 2026: a PIN isn't kept once the hub has it // a failed write is tried again 5 minutes later
+      for (const d of (Array.isArray(b.done) ? b.done : []).slice(0, 100)) { const r = String(d.result ?? "").slice(0, 500); await sql`update ama_os.hub_outbox set done_at = case when ${r} = 'ok' then coalesce(done_at, now()) when hub_due then done_at else null end, hub_due = hub_due and ${r} <> 'ok', result = ${r}, fields = case when ${r} = 'ok' and fields ? 'New PIN' then fields - 'New PIN' else fields end where id = ${Number(d.id)}`; } // 9 Dec 2026: a PIN isn't kept once the hub has it // a failed write is tried again 5 minutes later
       return json({ ok: true });
     }
     const source = String(b.source ?? "").slice(0, 80);
@@ -107,8 +108,19 @@ Deno.serve(async (req) => {
 
     // 10 Dec 2026: the tab's column order, as the hub sent it (each row sends its filled cells in sheet order).
     const cols: string[] = []; for (const r of clean) { let prev = -1; for (const k of Object.keys(r.data)) { let i = cols.indexOf(k); if (i < 0) { cols.splice(prev + 1, 0, k); i = prev + 1; } prev = i; } } // a column missing from earlier rows goes in after the one before it
-    let staff = 0;
+    let staff = 0, owned = null as Drift | null;
     await sql.begin(async (tx) => {
+      // 27 Dec 2026: a tab AMA OS owns is never replaced by the hub's copy; the copy is only compared, to find hub jobs still writing there (tab_owner)
+      await tx`select pg_advisory_xact_lock_shared(hashtext(${"own:" + source}))`;
+      const own = await tx`select 1 from ama_os.tab_owner where tab = ${source} and owner = 'amaos'`;
+      if (own.length) {
+        const mine = await tx`select key, data from ama_os.mirror where source = ${source}`;
+        const wait = await tx`select 1 from ama_os.hub_outbox where tab = ${source} and hub_due limit 1`; // our changes not in the sheet yet: a difference means nothing
+        if (wait.length) { await tx`update ama_os.tab_owner set hub_at = now() where tab = ${source}`; owned = { waiting: true, n: 0 }; return; }
+        owned = tabDrift(mine.map((r) => ({ key: String(r.key), data: r.data as Record<string, unknown> })), clean);
+        await tx`update ama_os.tab_owner set hub_at = now(), drift = ${owned.n ? tx.json(owned as never) : null}, drift_at = case when ${owned.n > 0} then now() else drift_at end where tab = ${source}`;
+        return;
+      }
       await tx`delete from ama_os.mirror where source = ${source}`;
       for (let i = 0; i < clean.length; i += 500) {
         const part = clean.slice(i, i + 500).map((r) => ({ source, key: r.key, data: tx.json(r.data as never) }));
@@ -140,6 +152,7 @@ Deno.serve(async (req) => {
       const imp = await tx`select ama_os.import_mirror(${source}) as n`;
       await tx`insert into ama_os.mirror_runs (source, rows, cols, note) values (${source}, ${clean.length}, ${cols}, ${[staff ? staff + " staff" : "", imp[0].n ? imp[0].n + " records" : ""].filter(Boolean).join(", ") || null})`;
     });
+    if (owned) return json({ ok: true, source, rows: 0, owned: true });
     // 11 Dec 2026: a change to a hold made in the hub (a YES/NO text reply, its signing page) gets its texts and emails from AMA OS straight away
     if (source === "Holds" || source === "Cancellations") { const p = (source === "Holds" ? import("../_shared/holdflow.ts").then((H) => H.holdTick()) : import("../_shared/cxflow.ts").then((C) => C.cxTick())).catch((e) => console.log("flow " + e));
       const rt = (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime; if (rt) rt.waitUntil(p); }
