@@ -948,7 +948,8 @@
       return sb.auth.getSession().then(function (r) {
         var s = r.data && r.data.session; var hdr = { Authorization: 'Bearer ' + (s ? s.access_token : ''), apikey: C.supabaseAnonKey, 'content-type': 'application/json' };
         var su = getStep(); if (su) hdr['x-amaos-stepup'] = su;
-        return fetch(C.supabaseUrl + '/functions/v1/' + fn, { method: 'POST', headers: hdr, body: JSON.stringify(body || {}) }).then(function (x) {
+        var bs = JSON.stringify(body || {}); /* 27 Dec 2026: an email send carries on if the page is closed (browsers allow this only under 64 KB) */
+        return fetch(C.supabaseUrl + '/functions/v1/' + fn, { method: 'POST', headers: hdr, body: bs, keepalive: !!(body && body.op === 'send' && bs.length < 60000) }).then(function (x) {
           if (x.status !== 401) { AUTH_BAD = 0; return x.status === 403 ? x.json().then(function (j) { if (j && typeof j === 'object') j.__st = 403; return j; }) : x.json(); }
           if (++AUTH_BAD < 3) return x.json();
           AUTH_BAD = 0; var stop = function () { AUTH_PAUSE = Date.now() + 300000; signedOutBar(); };

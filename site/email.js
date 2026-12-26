@@ -427,14 +427,9 @@
     var c = S.el.querySelector('#emCmp'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); var t = S.el.querySelector('#emBody'); if (t) { t.focus(); try { var rg = document.createRange(); rg.setStart(t, 0); rg.collapse(true); var sl = getSelection(); sl.removeAllRanges(); sl.addRange(rg); } catch (e) {} } }
 
   /* The side panel: the family, what the email is about (with one-tap actions), who is handling it, and team notes. */
-  function drawSide() {
-    var el = S.el && S.el.querySelector('#emSide'); if (!el || !S.th) return;
-    var f = S.fam, I = S.ins, W = S.work, h = '', fb = '', me = String((S.work && S.work.me) || '');
-    var sec = function (ic, title, body, cls) { return '<div class="em-card' + (cls ? ' ' + cls : '') + '"><div class="sx-h">' + ic + '<span>' + title + '</span></div>' + body + '</div>'; };
-    // 15 Dec 2026 (Tate: "the info on the side should be better"): who it's from first (contact card, children with belts and how often
-    // they train, what's open), then what the email is about with the one-tap actions, the suggested reply, who's on it and notes.
-    if (f) {
-      var em = S.th.email || '', mob = String(f.mobile || '');
+  // 27 Dec 2026: the family card (who, children with belts, what's open), shared by Gmail and EFC/GHL emails
+  function famParts(f, em) { var h = '', fb = '';
+      var mob = String(f.mobile || '');
       h += '<div class="sx-who2">' + avatar(f.title) + '<div class="sx-id"><b>' + esc(f.title) + '</b><span>' + (mob ? '<a href="tel:' + esc(mob.replace(/[^\d+]/g, '')) + '">' + esc(mob) + '</a>' : esc(em)) + (f.school ? ' · ' + esc(f.school) : '') + '</span></div>' +
         (em ? '<button type="button" class="gm-ib" id="emCopy" title="Copy ' + esc(em) + '">' + IC.copy + '</button>' : '') + '<button type="button" class="gm-ib" id="emFam" title="Open their family page">' + IC.user + '</button></div>';
       if ((f.students || []).length) fb += '<div class="sx-sub">' + (f.students.length === 1 ? 'Student' : f.students.length + ' students') + '</div>' + f.students.map(function (x) { var d = daysAgo(x.last), cold = d != null && d > 21 && !x.trial;
@@ -442,6 +437,14 @@
           '<small>' + esc([x.belt && x.belt + ' belt', x.program, x.school && x.school !== f.school ? x.school : ''].filter(Boolean).join(' · ')) + '</small>' +
           (x.last ? '<small class="' + (cold ? 'sx-cold' : '') + '">Last class ' + esc(d != null ? (d === 0 ? 'today' : d === 1 ? 'yesterday' : d + ' days ago') : x.last) + (x.lastMonth !== '' && x.lastMonth != null ? ' · ' + esc(x.lastMonth) + ' last month' : '') + '</small>' : '') + '</div></div>'; }).join('');
       if ((f.need || []).length) fb += '<div class="sx-sub">Open for this family</div>' + f.need.map(function (n) { return '<div class="sx-need">' + IC.clock + '<span>' + esc(n) + '</span></div>'; }).join('');
+    return [h, fb]; }
+  function drawSide() {
+    var el = S.el && S.el.querySelector('#emSide'); if (!el || !S.th) return;
+    var f = S.fam, I = S.ins, W = S.work, h = '', fb = '', me = String((S.work && S.work.me) || '');
+    var sec = function (ic, title, body, cls) { return '<div class="em-card' + (cls ? ' ' + cls : '') + '"><div class="sx-h">' + ic + '<span>' + title + '</span></div>' + body + '</div>'; };
+    // 15 Dec 2026 (Tate: "the info on the side should be better"): who it's from first (contact card, children with belts and how often
+    // they train, what's open), then what the email is about with the one-tap actions, the suggested reply, who's on it and notes.
+    if (f) { var fp = famParts(f, S.th.email || ''); h += fp[0]; fb += fp[1];
     } else if (S.fam === null) h += '<div class="sx-who2">' + avatar(who(S.th.messages[0].from)) + '<div class="sx-id"><b>' + esc(who(S.th.messages[0].from)) + '</b><span>Not an AMA family yet</span></div></div>';
     else h += '<div class="sx-who2"><small class="sx-none">Looking up the family…</small></div>';
     var ab = '';
@@ -625,8 +628,8 @@
       var b = this; b.disabled = true; var files = S.files.slice(), left = 10;
       /* Undo send: 10 seconds to change your mind, then it goes. */
       var bar = document.createElement('div'); bar.className = 'em-undo'; bar.innerHTML = '<span>Sending to ' + esc(c.to) + ' in <b>10</b>…</span><button type="button">Undo</button>'; document.body.appendChild(bar);
-      var tick = setInterval(function () { left--; var x = bar.querySelector('b'); if (x) x.textContent = left; if (left <= 0) { clearInterval(tick); go(); } }, 1000);
-      bar.querySelector('button').onclick = function () { clearInterval(tick); bar.remove(); b.disabled = false; m.textContent = 'Not sent. Change anything you like, then press Send again.'; };
+      var cd = undoCountdown(bar, left, go);
+      bar.querySelector('button').onclick = function () { cd.stop(); bar.remove(); b.disabled = false; m.textContent = 'Not sent. Change anything you like, then press Send again.'; };
       function go() { bar.querySelector('span').textContent = 'Sending…'; bar.querySelector('button').remove(); m.textContent = 'Sending…';
       clearTimeout(S.saveT);
       API({ op: 'send', to: c.to, cc: c.cc, subject: c.subject, body: c.body, html: c.html || '', threadId: c.threadId, inReplyTo: c.inReplyTo, refs: c.refs, files: files, draftId: c.draftId || 0 }).then(function (r) {
@@ -678,7 +681,8 @@
       (isG(x) && !x.subject ? '<span class="sn">' : '<b>' + esc(x.subject || (x.channel === 'sms' ? 'Text messages' : '(no subject)')) + '</b><span class="sn"> - ') + esc(x.snippet) + '</span></div><div class="d">' + when(x.at) + '</div></div>';
   }
   function efcItem(id) { return E.items.filter(function (x) { return x.id === id; })[0] || null; }
-  function efcOpen(id) { var x = efcItem(id); if (!x) return; E.open = id; S.open = id; E.th = null; E.draft = null; E.msg = ''; E.exp = {}; drawEfc();
+  function efcOpen(id) { var x = efcItem(id); if (!x) return; E.open = id; S.open = id; E.th = null; E.draft = null; E.msg = ''; E.exp = {}; E.q = {}; E.undo = null; drawEfc();
+    if (x.address && x.channel === 'email' && !(E.fam && E.fam.email === x.address)) API({ op: 'family', email: x.address }).then(function (r) { E.fam = { email: x.address, f: (r && r.ok && r.family) || null }; if (E.open === id && !E.draft) drawEfc(); }).catch(function () {});
     EAPI({ op: 'thread', school: x.school, id: x.cid }).then(function (r) { if (E.open !== id) return; E.th = r || { ok: false }; x.unread = false; drawEfc(); },
       function () { if (E.open === id) { E.th = { ok: false, error: 'Couldn\u2019t reach AMA OS.' }; drawEfc(); } }); }
   function efcBack() { E.open = null; S.open = null; E.th = null; E.draft = null; drawList(); }
@@ -688,15 +692,20 @@
     var c = S.el.querySelector('#efCmp'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); var t = S.el.querySelector('#efBody'); if (t) t.focus(); }
   // 21 Dec 2026 (Tate: "kelly hender email isnt showing properly"): a plain-text email (no HTML tags) keeps its lines and any <address>,
   // and the quoted earlier message ("On Mon, 21 Dec ... wrote:") folds away like Gmail's three dots
+  // 27 Dec 2026 (Tate: "make efc emails look better like u did for gmail"): the earlier emails quoted in a reply fold behind •••, as in Gmail
+  function efHasQ(b) { b = String(b || ''); return /gmail_quote|<blockquote|appendonsend|divRplyFwdMsg|yahoo_quoted|moz-cite/i.test(b) || /(^|\s)On (Mon|Tue|Wed|Thu|Fri|Sat|Sun|\d)[^]{4,240}?wrote:|(^|\n)\s*-{2,} ?Original Message/i.test(b.replace(/<[^>]+>/g, ' ')); }
+  function efMarkQ(body) { // the "On Sat, 26 Dec ... wrote:" line and everything after it in the same block
+    var all = body.querySelectorAll('div,p,span,font'), re = /^\s*On\s[\s\S]{4,300}\swrote:\s*$/;
+    for (var i = 0; i < all.length; i++) { var el = all[i]; if (el.children.length > 2 || !re.test(el.textContent || '')) continue; el.classList.add('amaqr'); break; } }
   function efBodyHtml(b) {
     b = String(b || ''); if (/<(html|body|div|p|br|table|span|a|img|font|b|i|u|ul|ol|li|h\d|blockquote)\b[^>]*>/i.test(b)) return b;
     var t = b.replace(/\r\n?/g, '\n'), q = t.search(/(^|\s)On (Mon|Tue|Wed|Thu|Fri|Sat|Sun|\d)[^]{4,240}?wrote:|(^|\n)\s*(-{2,} ?Original Message|From: .+\n)/i);
     var main = q > 0 ? t.slice(0, q) : t, rest = q > 0 ? t.slice(q) : '';
-    return '<div class="pt">' + esc(main.trim()) + '</div>' + (rest ? '<details><summary>Show earlier message</summary><div class="pt">' + esc(rest.trim()) + '</div></details>' : '');
+    return '<div class="pt">' + esc(main.trim()) + '</div>' + (rest ? '<div class="pt amaqr">' + esc(rest.trim()) + '</div>' : '');
   }
   function drawEfc() {
     var x = efcItem(E.open) || {}, t = E.th, sms = x.channel === 'sms', can = x.channel === 'email' || sms;
-    var h = '<style>.ef-body{display:block;width:100%;box-sizing:border-box;min-height:160px;border:0;outline:0;resize:vertical;background:none;font:inherit;color:var(--g-ink);padding:12px 16px;line-height:1.5}</style>' +
+    var h = '<style>.ef-src{margin-top:16px;padding-top:12px;border-top:1px solid var(--g-line);font-size:13px}.ef-src>div{display:flex;justify-content:space-between;gap:12px;padding:4px 0}.ef-src span{color:var(--g-ink3)}.ef-src b{font-weight:500;color:var(--g-ink)}.ef-src p{margin:8px 0 0;color:var(--g-ink3);font-size:12.5px;line-height:1.45}.ef-file{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--g-line);background:var(--g-pan);border-radius:8px;padding:8px 12px;max-width:260px;font-size:13px;color:inherit;text-decoration:none}.ef-file span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ef-file:hover{background:var(--g-hov,rgba(0,0,0,.04))}.ef-body{display:block;width:100%;box-sizing:border-box;min-height:160px;border:0;outline:0;resize:vertical;background:none;font:inherit;color:var(--g-ink);padding:12px 16px;line-height:1.5}</style>' +
       '<div class="gm-bar"><button type="button" class="gm-ib" id="efBack" title="Back to the list (U)">' + IC.back + '</button><span class="gm-sp"></span><span class="gm-pg">Reading here doesn\u2019t mark it read in ' + (isG(x) ? 'GHL' : 'EFC') + '</span></div>' +
       '<div class="gm-th"><div class="gm-subj">' + esc(x.subject || (sms ? 'Text messages' : '(no subject)')) + srcTag(x) + (x.channel && x.channel !== 'email' ? '<span class="gm-lb">' + esc(CHL[x.channel] || x.channel) + '</span>' : '') + '</div><div class="em-grid"><div>';
     if (!t) h += '<p class="note" style="padding:0 24px 0 72px">Opening\u2026</p>';
@@ -709,7 +718,8 @@
         return '<div class="gm-m">' + avatar(nm) + '<div style="min-width:0"><div class="gm-mh"><div class="w"><b>' + esc(nm) + '</b>' + (ad ? ' <span class="a">&lt;' + esc(ad) + '&gt;</span>' : '') + '<div class="t">to ' + esc(m.to.name || m.to.address || (out ? x.name : (isG(x) ? 'AMA' : 'AMA ' + x.school))) + (m.status === 'pending' ? ' \u00b7 sending' : '') + '</div></div><div class="tm">' + (at ? longWhen(at) : '') + '</div>' +
           (can ? '<button type="button" class="gm-ib" data-efrep="1" title="Reply" style="width:36px;height:36px;margin-top:-6px">' + IC.reply + '</button>' : '') + '</div>' +
           (html ? '<iframe sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" data-ei="' + i + '" title="Message"></iframe>' : '<div class="gm-mb">' + esc(m.body) + '</div>') +
-          (m.files.length ? '<div class="gm-att">' + m.files.map(function (f) { return f.url ? '<a href="' + esc(f.url) + '" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:6px;text-decoration:none;color:inherit">' + IC.clip + '<span>' + esc(f.name || 'Attachment') + '</span></a>' : '<span>' + IC.clip + esc(f.name) + '</span>'; }).join('') + '</div>' : '') + '</div></div>'; }).join('');
+          (efHasQ(m.body) ? '<button type="button" class="gm-dots" data-efq="' + i + '" title="' + (E.q && E.q[i] ? 'Hide' : 'Show') + ' the earlier emails quoted in this one">•••</button>' : '') +
+          (m.files.length ? '<div class="gm-att">' + m.files.map(function (f) { return f.url ? '<a class="ef-file" href="' + esc(f.url) + '" target="_blank" rel="noopener" title="Open ' + esc(f.name || 'the attachment') + '">' + IC.clip + '<span>' + esc(f.name || 'Attachment') + '</span></a>' : '<span class="ef-file">' + IC.clip + '<span>' + esc(f.name) + '</span></span>'; }).join('') + '</div>' : '') + '</div></div>'; }).join('');
       if (!can) h += '<div class="gm-note" style="margin:16px 24px 0 72px">This is a logged ' + esc((CHL[x.channel] || x.channel || 'note').toLowerCase()) + ' in EFC, so there\u2019s nothing to reply to.</div>';
       else if (E.draft) h += '<div class="em-cmp inl" id="efCmp"><div class="gm-ch"><span>Reply from ' + esc(srcName(x)) + (sms ? ' (text)' : '') + '</span><button type="button" class="gm-ib" id="efCancel" title="Close">' + IC.x + '</button></div>' +
         '<div class="gm-cf"><label>To</label><input value="' + esc((x.name ? x.name + ' ' : '') + '<' + (x.address || '') + '>') + '" disabled></div>' +
@@ -719,16 +729,26 @@
         '<span class="gm-cmsg" id="efMsg">' + (E.msg ? esc(E.msg) : (isG(x) ? 'Sends from GHL and shows in the family\u2019s GHL conversation.' : 'Sends from ' + esc(x.school) + '\u2019s EFC ' + (sms ? 'text number' : 'email') + ' and shows in EFC.')) + '</span></div></div>';
       else h += '<div class="gm-rbtns"><button type="button" class="gm-pill" id="efReply">' + IC.reply + 'Reply</button>' + (E.msg ? '<span class="gm-cmsg" style="align-self:center">' + esc(E.msg) + '</span>' : '') + '</div>';
     }
-    h += '</div><div class="em-side"><div class="em-card"><div class="sx-h">' + IC.user + '<span>From ' + (isG(x) ? 'GHL' : 'EFC') + '</span></div><div class="sx-st">' + avatar(x.name || x.address) + '<div><b>' + esc(x.name || 'Unknown') + '</b><small>' + esc(x.address || '') + '</small></div></div>' +
-      (isG(x) ? '' : '<div class="sx-sub">School</div><div class="sx-sum">' + esc(x.school || '') + '</div>') + '<div class="sx-sub">Channel</div><div class="sx-sum">' + esc(CHL[x.channel] || x.channel || '') + '</div>' +
-      '<div class="sx-none" style="margin-top:10px">' + (isG(x) ? 'Mark it read in GHL when it\u2019s sorted.' : 'Mark it read in EFC when it\u2019s sorted: EFC doesn\u2019t let AMA OS do that.') + '</div></div></div></div></div>';
+    // 27 Dec 2026 (Tate: "make efc emails look better like u did for gmail"): the side panel as Gmail's: who, the family (children, belts, last class), then where it came from
+    var fam = E.fam && E.fam.email === x.address ? E.fam.f : undefined, fp = fam ? famParts(fam, x.address || '') : null;
+    h += '</div><div class="em-side">' + (fp ? fp[0] : '<div class="sx-who2">' + avatar(x.name || x.address) + '<div class="sx-id"><b>' + esc(x.name || 'Unknown') + '</b><span>' + esc(x.address || '') + '</span></div>' +
+        (x.address && x.channel === 'email' ? '<button type="button" class="gm-ib" id="efCopy" title="Copy ' + esc(x.address) + '">' + IC.copy + '</button>' : '') + '</div>' +
+        (fam === undefined && x.address && x.channel === 'email' ? '<small class="sx-none">Looking up the family\u2026</small>' : fam === null ? '<small class="sx-none">Not found in AMA\u2019s families</small>' : '')) +
+      (fp ? fp[1] : '') +
+      '<div class="ef-src"><div><span>From</span><b>' + (isG(x) ? 'GHL' : esc(x.school || '') + '\u2019s EFC') + '</b></div><div><span>Channel</span><b>' + esc(CHL[x.channel] || x.channel || '') + '</b></div>' +
+      '<p>' + (isG(x) ? 'Mark it read in GHL when it\u2019s sorted.' : 'Mark it read in EFC when it\u2019s sorted. EFC doesn\u2019t let AMA OS do that.') + '</p></div></div></div></div>';
     shell(h);
     S.el.querySelector('#efBack').onclick = efcBack;
     if (t && t.ok) Array.prototype.forEach.call(S.el.querySelectorAll('iframe[data-ei]'), function (f) { var m = t.messages[+f.dataset.ei]; f.setAttribute('scrolling', 'no');
-      f.srcdoc = '<base target="_blank"><style>html,body{overflow:hidden}body{font-family:system-ui,sans-serif;font-size:14px;line-height:1.5;margin:0;color:#222;word-break:break-word}img{max-width:100%;height:auto}.pt{white-space:pre-wrap}details{margin-top:10px;color:#666}summary{cursor:pointer;color:#888}</style>' + efBodyHtml(m.body);
-      f.onload = function () { var fit = function () { try { f.style.height = (f.contentDocument.body.scrollHeight + 16) + 'px'; } catch (e) { f.style.height = '500px'; } }; fit();
+      f.srcdoc = '<!doctype html><base target="_blank"><style>' + EMQCSS + '.amaq blockquote,.amaq .amaqr,.amaq .amaqr~*{display:none!important}html,body{overflow:hidden}body{font-family:system-ui,sans-serif;font-size:14px;line-height:1.5;margin:0;color:#222;word-break:break-word}body>:last-child{margin-bottom:0}img{max-width:100%;height:auto}.pt{white-space:pre-wrap}p{margin:0 0 .8em}</style>' + efBodyHtml(m.body);
+      f.onload = function () { var d = f.contentDocument; try { efMarkQ(d.body); if (!(E.q && E.q[+f.dataset.ei])) d.body.classList.add('amaq'); } catch (e) { /* shows everything */ }
+        var fit = function () { try { f.style.height = (d.body.scrollHeight + 4) + 'px'; } catch (e) { f.style.height = '500px'; } }; fit();
         try { if (window.ResizeObserver) new ResizeObserver(fit).observe(f.contentDocument.body); } catch (e) {} }; });
     Array.prototype.forEach.call(S.el.querySelectorAll('[data-efx]'), function (r) { r.onclick = function () { E.exp[r.dataset.efx] = true; drawEfc(); }; });
+    Array.prototype.forEach.call(S.el.querySelectorAll('[data-efq]'), function (b) { b.onclick = function () { var i = +b.dataset.efq; E.q = E.q || {}; E.q[i] = !E.q[i]; b.title = (E.q[i] ? 'Hide' : 'Show') + ' the earlier emails quoted in this one';
+      var f = S.el.querySelector('iframe[data-ei="' + i + '"]'); try { f.contentDocument.body.classList.toggle('amaq', !E.q[i]); f.style.height = (f.contentDocument.body.scrollHeight + 4) + 'px'; } catch (e) {} }; });
+    var ecp = S.el.querySelector('#efCopy') || S.el.querySelector('#emCopy'); if (ecp) ecp.onclick = function () { try { navigator.clipboard.writeText(x.address || ''); ecp.title = 'Copied'; ecp.style.color = 'var(--g-blue)'; } catch (e) {} };
+    var efm = S.el.querySelector('#emFam'); if (efm) efm.onclick = function () { var f = E.fam && E.fam.f; if (f && window.AMAOS_OPEN_FAMILY) window.AMAOS_OPEN_FAMILY(f.key); };
     Array.prototype.forEach.call(S.el.querySelectorAll('[data-efrep]'), function (b) { b.onclick = efcReply; });
     var rp = S.el.querySelector('#efReply'); if (rp) rp.onclick = efcReply;
     var cn = S.el.querySelector('#efCancel'); if (cn) cn.onclick = function () { E.draft = null; E.undo = null; drawEfc(); };
@@ -748,8 +768,8 @@
       if (!body) return bad('Write your reply first.'); if (!sms && !String(d.subject || '').trim()) return bad('Add a subject.');
       if (sms && body.length > 640) return bad('That\u2019s too long for a text (640 characters at most).');
       go.disabled = true; var left = 10, bar = document.createElement('div'); bar.className = 'em-undo'; bar.innerHTML = '<span>Sending to ' + esc(x.name || x.address) + ' from ' + esc(srcName(x)) + ' in <b>10</b>\u2026</span><button type="button">Undo</button>'; document.body.appendChild(bar);
-      var tick = setInterval(function () { left--; var b = bar.querySelector('b'); if (b) b.textContent = left; if (left <= 0) { clearInterval(tick); send(); } }, 1000);
-      bar.querySelector('button').onclick = function () { clearInterval(tick); bar.remove(); go.disabled = false; m.textContent = 'Not sent. Change anything you like, then press Send again.'; };
+      var cd = undoCountdown(bar, left, send);
+      bar.querySelector('button').onclick = function () { cd.stop(); bar.remove(); go.disabled = false; m.textContent = 'Not sent. Change anything you like, then press Send again.'; };
       function send() { bar.querySelector('span').textContent = 'Sending\u2026'; var ub = bar.querySelector('button'); if (ub) ub.remove();
         EAPI({ op: 'send', school: x.school, channel: sms ? 'sms' : 'email', to: x.address, name: x.name, memberId: x.memberId, conversationId: x.cid, subject: d.subject || '', body: body, replyTo: isG(x) ? ((((E.th && E.th.messages) || []).filter(function (q) { return !efcOut(q) && q.emailId; }).slice(-1)[0]) || {}).emailId || '' : '' }).then(function (r) { bar.remove();
           if (!r || !r.ok) { if (E.open === id) { go.disabled = false; bad((r && r.error) || 'It didn\u2019t send.'); } return; }
@@ -758,6 +778,16 @@
     };
   }
 
+  /* 27 Dec 2026 (Tate: "make it still work even if i go off screen"): the Undo countdown keeps time by the clock, and if you switch app,
+     tab or screen off before it ends, the email goes straight away (a hidden page is paused, so it would otherwise wait for you to come back). */
+  function undoCountdown(bar, secs, fire) {
+    var end = Date.now() + secs * 1000, done = false, iv = setInterval(step, 250);
+    function finish() { if (done) return; done = true; clearInterval(iv); document.removeEventListener('visibilitychange', vis); window.removeEventListener('pagehide', finish); fire(); }
+    function step() { var left = Math.ceil((end - Date.now()) / 1000), b = bar.querySelector('b'); if (b) b.textContent = Math.max(0, left); if (left <= 0) finish(); }
+    function vis() { if (document.visibilityState === 'hidden') finish(); else step(); }
+    document.addEventListener('visibilitychange', vis); window.addEventListener('pagehide', finish);
+    return { stop: function () { done = true; clearInterval(iv); document.removeEventListener('visibilitychange', vis); window.removeEventListener('pagehide', finish); } };
+  }
   /* Keyboard shortcuts for the desk (only on the Email screen, never while typing). */
   document.addEventListener('keydown', function (e) {
     var t = document.getElementById('tabEmail'); if (!t || t.hidden || !S.el || e.metaKey || e.ctrlKey || e.altKey) return;
