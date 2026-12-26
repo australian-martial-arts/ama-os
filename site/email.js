@@ -243,7 +243,7 @@
       return '<div class="gm-r' + (x.unread ? ' u' : '') + (S.sel[x.id] ? ' sel' : '') + (i === S.cur ? ' cur' : '') + '" data-th="' + esc(x.id) + '" data-i="' + i + '">' +
         '<label class="gm-ck" title="Select (X)"><input type="checkbox" class="ck" data-sel="' + esc(x.id) + '"' + (S.sel[x.id] ? ' checked' : '') + '></label>' +
         '<button type="button" class="gm-st' + (x.starred ? ' on' : '') + '" data-star="' + esc(x.id) + '" title="' + (x.starred ? 'Starred' : 'Not starred') + '">' + IC.star + '</button>' +
-        '<div class="f">' + (m.waiting && open ? '<span class="em-wt" title="Waiting for our reply"></span>' : '') + esc(nm) + (x.n > 1 ? '<span class="n">' + x.n + '</span>' : '') + '</div>' +
+        '<div class="f">' + (m.waiting && open && x.unread && !NOWAIT[m.tag] ? '<span class="em-wt" title="Unread and waiting for our reply"></span>' : '') /* 27 Dec 2026 (Tate): no dot once it's read in Gmail, and never on newsletters or automatic emails */ + esc(nm) + (x.n > 1 ? '<span class="n">' + x.n + '</span>' : '') + '</div>' +
         '<div class="s">' + lbl + '<b>' + esc(x.subject || '(no subject)') + '</b><span class="sn"> - ' + esc(m.summary || x.snippet) + '</span></div>' +
         '<div class="d">' + when(x.at) + '</div>' +
         '<div class="hv"><button type="button" class="gm-ib" data-hv="archive" title="Archive">' + IC.arch + '</button><button type="button" class="gm-ib" data-hv="done" title="Done (sorted)">' + IC.check + '</button>' +
