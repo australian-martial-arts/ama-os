@@ -126,6 +126,9 @@
     #famWrap .fv-av { user-select: none; width: 60px; height: 60px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 800; font-size: 22px; grid-row: span 2; }
     #famWrap .fv-who h2 { color: var(--ink); margin: 0; font-size: 26px; line-height: 1.15; letter-spacing: -.01em; }
     #famWrap .fv-also { margin: 3px 0 0; color: var(--ink-3); font-size: 13.5px; }
+    #famWrap .fv-lds { display: grid; gap: 8px; margin: 10px 0 12px; justify-items: start; } #famWrap .fv-ld { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; color: var(--ink); text-decoration: none; font-size: 14.5px; }
+    #famWrap .fv-ldb { flex: none; display: block; width: 208px; height: 22px; } #famWrap .fv-ldt small { color: var(--ink-3); font-size: 13px; margin-left: 8px; font-variant-numeric: tabular-nums; } #famWrap .fv-ld:hover b { text-decoration: underline; }
+    #famWrap .fv-ldr { font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 99px; background: #ffd200; color: #15241b; }
     #famWrap .fv-meta { margin: 6px 0 0; display: flex; flex-wrap: wrap; gap: 4px 8px; font-size: 14.5px; color: var(--ink-2); } #famWrap .fv-meta i { color: var(--ink-3); font-style: normal; }
     #famWrap .fv-meta a { color: var(--ink-2); text-decoration: none; border-bottom: 1px dotted var(--line-2); } #famWrap .fv-meta a:hover { color: var(--green); }
     .tdy-tag { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 99px; margin: 10px 0 -4px; }
@@ -6986,34 +6989,32 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
         (fi ? '<div class="fp-pre"><b>' + esc(fi.title) + '</b><span>' + esc([fi.kids && fi.kids.length ? fi.kids.join(', ') : '', fi.school, fi.mobile].filter(Boolean).join(' \u00b7 ')) + '</span><small>Getting the rest of the family card\u2026</small></div>' : '') + '</div>';
       out.appendChild(w); w.style.display = 'block'; w.classList.add('fw-page'); $('findHead').textContent = 'Family';
       try { famTasks(key, fi); } catch (e) {}
-      try { famBelts(key, fi); } catch (e) {}
+      if (fi && fi.mobile) ldGet(fi.mobile); // the belts load alongside the card
       if (!quiet) { OS_PLACE.last = ''; osPlaceSave(); } }
     /* 22 Dec 2026 (Tate: "on family profiles we can add a task about them"): Tasks about this family, on the family card. They live in the
        Team project "Family tasks", with an owner, a due date and the option to go on the owner's next Deputy shift. Mark and Tate first. */
     /* 22 Dec 2026 (Tate: "shouldn't it be showing on the family screen"): each Little Dragon's belt and stripes on the family card (ldbelts.ts).
-       Promoting and fixing is on the double class app (Belts tab). Mark and Tate first, like the Belts tab. */
-    function famBelts(key, fi) { var out = $('findOut'), w = $('famWrap'); if (!out || !w) return;
-      api('amaos-dash', { act: 'ldfam', key: key, mobile: (fi && fi.mobile) || '' }).then(function (j) { if (!j || !j.ok || !(j.kids || []).length || FAM.key !== key) return;
-        var old = $('famBelts'); if (old) old.remove();
-        var box = document.createElement('div'); box.id = 'famBelts'; box.className = 'box'; box.style.cssText = 'margin:0 0 12px;padding:12px 14px';
-        /* 23 Dec 2026 (Tate: "ugly fix it"): a drawn belt with its stripes on the tip, the belt name, and a bar to the next belt */
-        var belt = function (k, n) { var col = esc(k.col || '#fff'), rb = k.beltName === 'Red & Black', dark = /^#(000|111|1[0-9a-f]{5}|0[0-9a-f]{5})$/i.test(String(k.col || '')),
-            tip = dark ? '#c1272d' : '#16181a', tw = 36, st = '';
-          for (var i = 0; i < n; i++) st += '<rect x="' + (120 - tw + 3 + i * 4) + '" y="2" width="2.5" height="16" fill="#f4f4f2"/>';
-          return '<svg width="120" height="20" viewBox="0 0 120 20" aria-hidden="true" style="flex:none;display:block">' +
-            (rb ? '<defs><linearGradient id="rbg" x1="0" y1="0" x2="0" y2="1"><stop offset=".5" stop-color="#c1272d"/><stop offset=".5" stop-color="#16181a"/></linearGradient></defs>' : '') +
-            '<rect x=".5" y=".5" width="119" height="19" rx="4" fill="' + (rb ? 'url(#rbg)' : col) + '" stroke="rgba(0,0,0,.18)"/>' +
-            (k.need ? '<rect x="' + (120 - tw) + '" y=".5" width="' + (tw - .5) + '" height="19" rx="0" fill="' + tip + '"/><rect x="' + (120 - 6) + '" y=".5" width="5.5" height="19" rx="4" fill="' + tip + '"/>' : '') + st + '</svg>'; };
-        box.innerHTML = '<div style="display:flex;align-items:baseline;gap:8px;margin-bottom:4px"><b style="font-size:15px">Little Dragons belts</b><span class="tsum">' + j.kids.length + (j.kids.length === 1 ? ' child' : ' children') + '</span></div>' +
-          j.kids.map(function (k) { var n = Math.min(k.stripes, k.need || 0), pct = k.need ? Math.round(n / k.need * 100) : 100;
-            return '<div style="display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:12px 0;border-top:1px solid var(--line)">' + belt(k, n) +
-              '<div style="flex:1 1 180px;min-width:0"><div style="display:flex;gap:8px;align-items:baseline;flex-wrap:wrap"><b>' + esc(k.name) + '</b><span class="tsum">' + esc(k.beltName) + ' belt</span>' +
-              (k.ready ? '<span class="pill" style="background:#ffd200;color:#15241b;font-weight:600">Ready for ' + esc(k.next) + '</span>' : '') + '</div>' +
-              (k.need ? '<div style="display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;margin-top:6px"><span style="flex:1 1 100px;min-width:80px;max-width:240px;height:4px;border-radius:2px;background:var(--line);overflow:hidden"><span style="display:block;height:100%;width:' + pct + '%;background:var(--green)"></span></span>' +
-                '<span class="tsum" style="font-variant-numeric:tabular-nums;white-space:nowrap">' + n + ' of ' + k.need + ' stripes' + (k.next && !k.ready ? ' to ' + esc(k.next) : '') + '</span></div>' : '<div class="tsum" style="margin-top:4px">Master Belt</div>') +
-              '</div></div>'; }).join('') +
-          '<p class="tsum" style="margin:4px 0 0;padding-top:10px;border-top:1px solid var(--line)">One stripe per Little Dragons class. Promote or correct on the <a href="/double/" target="_blank" rel="noopener">double class app</a>, Belts tab.</p>';
-        var tk = $('famTasks'); out.insertBefore(box, tk || w); }).catch(function () {}); }
+       Promoting and fixing is on the double class app (Belts tab).
+       26 Dec 2026 (Tate: "make it better showing on family profile under name"): in the header, under the family name, one line per child. The
+       black tip has a slot for every stripe the belt needs, filled as they are earned, so the belt itself is the progress bar. */
+    var LDB = {}; // belts by mobile, for a minute, so a redraw of the card doesn't blink
+    function ldGet(mobile) { var m = String(mobile || '').replace(/\D/g, '').slice(-9); if (m.length < 9) return Promise.resolve([]);
+      if (!LDB[m] || Date.now() - LDB[m].t > 60000) LDB[m] = { t: Date.now(), p: api('amaos-dash', { act: 'ldfam', key: '', mobile: m }).then(function (j) { if (!j || !j.ok) throw new Error('belts'); return j.kids || []; }).catch(function () { delete LDB[m]; return []; }) };
+      return LDB[m].p; }
+    function ldBeltSvg(k, n) { var W = 208, H = 22, need = k.need || 0, step = 5, tw = need ? need * step + 7 : 0, x0 = W - tw - 8, s = '', i;
+      var id = 'ldb' + (ldBeltSvg.n = (ldBeltSvg.n || 0) + 1);
+      s += '<rect width="' + W + '" height="' + H + '" fill="' + esc(k.col || '#fff') + '"/>' + (k.beltName === 'Red & Black' ? '<rect y="' + H / 2 + '" width="' + W + '" height="' + H / 2 + '" fill="#16181a"/>' : '');
+      if (need) { s += '<rect x="' + x0 + '" width="' + tw + '" height="' + H + '" fill="#16181a"/>';
+        for (i = 0; i < need; i++) s += '<rect x="' + (x0 + 4.5 + i * step) + '" y="3" width="3" height="' + (H - 6) + '" rx="1" fill="#fff"' + (i < n ? '' : ' opacity=".2"') + '/>'; }
+      return '<svg class="fv-ldb" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(k.beltName + (need ? ', ' + n + ' of ' + need + ' stripes' : '')) + '"><defs><clipPath id="' + id + '"><rect width="' + W + '" height="' + H + '" rx="4"/></clipPath></defs>' +
+        '<g clip-path="url(#' + id + ')">' + s + '</g><rect x=".5" y=".5" width="' + (W - 1) + '" height="' + (H - 1) + '" rx="3.5" fill="none" stroke="var(--line-2)"/></svg>'; }
+    function famBelts(f, fv) { ldGet(f.mobile).then(function (kids) { var who = fv.querySelector('.fv-who'); if (!kids.length || !who || who.querySelector('.fv-lds')) return;
+      var box = document.createElement('div'); box.className = 'fv-lds'; box.setAttribute('aria-label', 'Little Dragons belts');
+      box.innerHTML = kids.map(function (k) { var need = k.need || 0, n = Math.max(0, Math.min(k.stripes, need));
+        return '<a class="fv-ld" href="/double/" target="_blank" rel="noopener" title="One stripe per Little Dragons class. Promote or correct on the double class app, Belts tab.">' + ldBeltSvg(k, n) +
+          '<span class="fv-ldt"><b>' + esc(String(k.name || 'Little Dragon').split(' ')[0]) + '</b> ' + esc(need ? k.beltName + ' belt' : 'Master Belt') + (need && !k.ready ? '<small>' + n + ' of ' + need + ' stripes' + (k.next ? ' to ' + esc(k.next) : '') + '</small>' : '') + '</span>' +
+          (k.ready ? '<span class="fv-ldr">Ready for ' + esc(k.next) + '</span>' : '') + '</a>'; }).join('');
+      var after = who.querySelector('.fv-also') || who.querySelector('h2'); who.insertBefore(box, after.nextSibling); }); }
     function famTasks(key, fi) {
       /* 22 Dec 2026: all staff (Mark's OK, via Tate) */ var out = $('findOut'), w = $('famWrap'); if (!out || !w) return;
       var box = document.createElement('div'); box.id = 'famTasks'; box.className = 'box'; box.style.cssText = 'margin:0 0 12px;padding:12px 14px;overflow:visible';
@@ -7578,7 +7579,7 @@ if (cnt('tri')) sum.push(cnt('tri') + (cnt('tri') === 1 ? ' trial' : ' trials'))
         var mc = document.createElement('button'); mc.type = 'button'; mc.className = 'fv-act'; mc.textContent = 'Change membership'; mc.hidden = !S.member || !f.mobile;
         mc.onclick = function () { fvTab(fv, 'ov'); var c = b.querySelector('.fx-mc'); if (c) { c.scrollIntoView({ block: 'start', behavior: 'smooth' }); var nb = c.querySelector('[data-mcnew]'); if (nb && !nb.hidden) nb.click(); } }; ac.appendChild(mc);
         if (!ac.querySelector('.fv-act:not([hidden])')) ac.hidden = true;
-        head.remove(); b.insertBefore(fv, b.firstChild);
+        head.remove(); b.insertBefore(fv, b.firstChild); famBelts(f, fv);
         // students, drawn again as cards (belt colour, programme, last class)
         var st = document.createElement('div'); st.className = 'fv-card fv-kids';
         st.innerHTML = '<h3>Students</h3>' + (kids.length ? '<div class="fv-kgrid">' + kids.map(function (s) { var l = fvDt(s.last), cold = l && Date.now() - l > 21 * 864e5;

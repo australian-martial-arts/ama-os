@@ -41,3 +41,29 @@ export async function tcAbsentNative(me: { name: string }, b: Row) {
   await sql`insert into ama_os.flow_sends (key, flow, record_id, kind, channel, to_who, body, status) values (${"tfa:" + id + ":" + Date.now()}, 'trialfu', ${id}, 'absent', 'sms', ${mob}, ${txt}, 'sent')`.catch(() => {});
   return { ok: true, note: stamp };
 }
+
+// 27 Dec 2026 (Mark: "I want to move off the hub ASAP"): marking a trial Absent is now saved by AMA OS, and AMA OS sends the text the hub
+// sent at that moment (hub tcSave_): on the trial day, the hub's "sorry we missed" words (call24AbsentText_); marked 1 to 3 days late, the
+// approved missed-your-trial text above. Only when the trial is newly marked Absent. Each has its own switch in Messages.
+export async function absentOnSave(me: { name: string }, id: string, tr: Row, date: string) {
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date());
+  if (date === today) {
+    const MC = await import("./msgcat.ts"); if (!(await MC.msgOn("hub:absent-sameday"))) return "switched off";
+    const cid = s(tr.cid); if (!cid) return "no contact";
+    const { ghl, ghlPost } = await import("./ghl.ts");
+    const c = ((await ghl("/contacts/" + cid).catch(() => ({}))) as { contact?: Row }).contact ?? {};
+    const mob = s(c.phone); if (!mob) return "no mobile";
+    const first = s(c.firstName); let kids = kidsOf(tr.kidsFull ?? tr.child);
+    if (isSelf(first, kids, tr.cls)) kids = "";
+    const txt = "Hi " + (first || "there") + ", sorry we missed " + (kids || "you") + " today. No problem at all. Would you like another time? Book here: train.australianmartialarts.com.au/book AMA " + s(tr.loc);
+    const S = await import("./send.ts"), res = await S.sendSms(mob, txt), ok = res === "sent";
+    await ghlPost("/contacts/" + cid + "/notes", { body: "Absent rebook text " + (ok ? "sent" : "NOT sent") + ": " + txt }).catch(() => {});
+    await sql`insert into ama_os.flow_sends (key, flow, record_id, kind, channel, to_who, body, status) values (${"tfs:" + id}, 'trialfu', ${id}, 'absent-sameday', 'sms', ${mob}, ${txt}, ${ok ? "sent" : String(res)}) on conflict do nothing`.catch(() => {});
+    return ok ? "sent" : "not sent";
+  }
+  const [y, m, d] = date.split("-").map(Number), day = Date.UTC(y, m - 1, d) - 11 * 36e5;
+  if (Date.now() - day > 4 * 864e5) return "too late";
+  const MC = await import("./msgcat.ts"); if (!(await MC.msgOn("hub:absent-late"))) return "switched off";
+  const r = await tcAbsentNative(me, { id });
+  return r.ok ? "sent" : s((r as Row).error);
+}
