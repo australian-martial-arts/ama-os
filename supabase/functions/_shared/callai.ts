@@ -56,13 +56,13 @@ async function transcript(id: string): Promise<{ lines: { ch: number; t: number;
 
 /** 21 Dec 2026 (Tate: "it should say Concord"): the school is Concord, never "Concorde" as the transcript hears it. */
 const oc = (v: unknown) => { const x = s(v).toLowerCase().trim(); return x === "good" || x === "okay" || x === "poor" ? x : ""; };
-export const schoolNames = (v: string) => v.replace(/\bConcorde\b/g, "Concord").replace(/\bconcorde\b/g, "Concord");
+export const schoolNames = (v: string) => v.replace(/\bConcorde\b/gi, "Concord").replace(/\bM[ae]r{1,2}[iy]c?k{1,2}[ -]?vill?e?\b/gi, "Marrickville"); // 27 Dec 2026 (Tate): also Merrickville, Marickville, Marrikville
 // 21 Dec 2026 (Tate): how each call went, for the Staff calls dashboard
 const OUTCOME = "outcome is how the call went for the caller and AMA: good = the caller got what they needed and it ended on a good note (booked, answered, sorted, thanked); " +
   "okay = neutral, or left open with a clear next step (a callback, an email to follow); poor = not sorted, the caller left unhappy or confused, or the AMA side came across badly. " +
   "Voicemail, a wrong number or a call with nobody on it is okay.";
 const SYSTEM = "You read transcripts of phone calls to AMA (Australian Martial Arts), a martial arts school for children and adults in Sydney. " +
-  "The transcript is machine-made, so expect mistakes. AMA's schools are Auburn, Concord, Marrickville, Sydenham and Sylvania: spell them exactly like that (the transcript often says Concorde). Each line is numbered and shows its audio channel, but the channel is NOT reliable: often both people are on the same channel. " +
+  "The transcript is machine-made, so expect mistakes. AMA's schools are Auburn, Concord, Marrickville, Sydenham and Sylvania: spell them exactly like that (the transcript often says Concorde, and Merrickville or Marickville for Marrickville). Each line is numbered and shows its audio channel, but the channel is NOT reliable: often both people are on the same channel. " +
   "Work out who said each line from what is said (AMA staff answer with the school name, offer classes and times, look things up; the caller asks, gives their child's details, and so on). " +
   "Reply with JSON only, no other text: {\"summary\": \"two short sentences: who called, what about, what was agreed or what happens next\", " +
   "\"problem\": true or false, \"kind\": \"one of: complaint, upset, leaving, injury, child safety, staff conduct, billing dispute, legal, promise not kept, other, none\", " +
