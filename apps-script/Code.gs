@@ -13831,7 +13831,7 @@ function lateHuAuto_(on) {
   return { ok: true, on: on };
 }
 function lateHuDaily() {
-  if (!lateHuOn_()) return;
+  if (!lateHuOn_() || amaosOwns_('latehu')) return;
   const rel = staffRel_(), N = {}; payMeta_().people.forEach(function (p) { N[p.id] = p.name; });
   let n = 0;
   Object.keys(rel).forEach(function (id) { if (n >= 10 || (rel[id].late30 || 0) < LATEHU.min || !N[id]) return; if (lateHuSend_(+id, N[id], 'Hub', true).ok) n++; });
@@ -14891,6 +14891,7 @@ function payClockTick() {
   const xmasToday = Utilities.formatDate(new Date(), CONFIG.timezone, 'yyyy-MM-dd'); // 17 Nov 2026 (Mark): Christmas closed days
   try { xmasAutoReplyTick_(xmasToday); } catch (e) { Logger.log('xmas reply: ' + e); }
   if (XMAS_CLOSED.indexOf(xmasToday) < 0) { try { promoTick_(); } catch (e) { Logger.log('promo: ' + e); } } // 17 Nov 2026: promotions (day-before lists, checks)
+  if (amaosOwns_('clock')) return; // 27 Dec 2026 (Tate): the Deputy autopilot is AMA OS's (Christmas replies and promotions above stay here)
   if (DPA.on) { try { dpaTick_(); } catch (e) { Logger.log('dpa: ' + e); } return; } // 16 Nov 2026: the Deputy autopilot replaces this when on
   if (!CLOCKREM.on) return;
   const lock = LockService.getScriptLock(); if (!lock.tryLock(5000)) return;
@@ -15565,7 +15566,7 @@ function tcAbsentText_(who, b) {
 /* ===== 4 Nov 2026 (Mark): text 30 minutes before each rostered shift (instructors + front desk; same skip list as the clock-on reminder). Wording approved by Mark 4 Nov 3:24pm. ===== */
 const PRESHIFT = { on: true, mins: 30 };
 function payPreTick_() {
-  if (!PRESHIFT.on || !CLOCKREM.on) return;
+  if (!PRESHIFT.on || !CLOCKREM.on || amaosOwns_('preshift')) return;
   const tz = payTz_(), now = new Date(), nowS = Math.floor(now.getTime() / 1000), hr = Number(Utilities.formatDate(now, tz, 'H'));
   if (hr < CLOCKREM.from || hr >= CLOCKREM.until) return;
   const today = Utilities.formatDate(now, tz, 'yyyy-MM-dd'), P = PropertiesService.getScriptProperties();
@@ -18075,6 +18076,7 @@ const CBSKIP_KEEP = ['077ddba7-06ce-4a1f-9bb1-d8381ceacb5b', '6308fd1a-ca67-4ebb
   '4f4bbb27-4372-4b64-9ffe-55040beb51ce', '6f308a2f-3118-45b4-a0ec-6f79416cf787']; // 25 Nov 2026 (Mark): Mikail (Micky) and Mila Tirnova, Marrickville - never skip
 // Daily (and from the editor): send the list. Without the key it only logs what it would send.
 function cbSkipSync() {
+  if (amaosOwns_('tkskip')) return { ok: true, off: 'AMA OS does this' }; // 27 Dec 2026 (Tate)
   const rows = cbSkipRows_(), key = PropertiesService.getScriptProperties().getProperty('CB_SKIP_KEY');
   if (!key) { Logger.log('No CB_SKIP_KEY yet. Would skip ' + rows.length + ': ' + rows.slice(0, 40).map(function (x) { return x.name + ' (' + x.reason + ')'; }).join('; ')); return { ok: false, n: rows.length }; }
   const res = UF_.fetch(CBSKIP.url, { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
@@ -23823,7 +23825,7 @@ function dpaLateAlert_(name, school, o, t, r, mgr, send) {
   if (!UPD.on) to.forEach(function (p) { try { const m = payPersonMobile_(p); if (m) sendSms_(m, txt); } catch (e) { Logger.log('late alert ' + p + ': ' + e); } });
 }
 function geoTick_() {
-  if (!GEOCHK.on) return [];
+  if (!GEOCHK.on || amaosOwns_('clock')) return [];
   const tz = payTz_(), now = new Date(), hr = Number(Utilities.formatDate(now, tz, 'H'));
   if (hr < GEOCHK.from || hr >= GEOCHK.until) return [];
   const today = Utilities.formatDate(now, tz, 'yyyy-MM-dd'), dow = Number(Utilities.formatDate(now, tz, 'u'));
@@ -24846,6 +24848,7 @@ function amaosWrite_(b) {
   if (b.act === 'eosreply') return amaosEosReply_(who, b); // 8 Dec 2026: end-of-shift check confirmed in AMA OS
   if (b.act === 'wdays') return { ok: true, wd: myWorkDays_({ name: String(b.who || '') }) }; // 7 Dec 2026: the days this person works (roster), for 'days late' in AMA OS
   if (b.act === 'push') { const okTabs = ['Holds', 'Cancellations', 'New members', 'Trial follow-up', REQ.tab, REF.tab, 'Absentees', 'Sales chase', STOCK.tab, STOCK.logTab, PV.tabs.inst[0], PV.tabs.avail[0], PV.tabs.book[0], HEADLV.tab, TRAINREQ.tab, SHIFTOFF.tab, CLOSED.tab, PARTY.tabs.parties, MC.tab, BBCF.tab, STAFFLV.tab, STAFFCFG.extraTab, PAYTILE.logTab, TBOOK.tab, EFCATT.tab, LDG.tab, 'Camp roster', 'Camp roster log', CAMP_CO.tab /* 18 Dec 2026: unpaid camp checkouts for AMA OS */, EVCAL.tab, EVT.cgd.ev, EVT.cgd.pp, EPB.tab, EVT.pno.ev, EVT.pno.pp, PROMOS.handTab, PROMOS.logTab, PROMOS.attTab, PROMOS.joinTab, PROMOS.fuTab, PREP.tab]; if ((b.tabs || []).indexOf(STOCK.tab) > -1 && (b.tabs || []).indexOf(STOCK.logTab) < 0) b.tabs = (b.tabs || []).concat([STOCK.logTab]); (b.tabs || []).forEach(function (t) { if (okTabs.indexOf(t) > -1) { try { amaosSyncTab_(t); } catch (e) { } } else if (t === 'Abs extras') { try { amaosAbsExtras_(); } catch (e) { } } }); return { ok: true }; } // 7 Dec 2026: AMA OS asks for a tab straight after a hub action, so its own lists are current // 7 Dec 2026: AMA OS asks the hub to copy its changes in straight away
+  if (b.act === 'route' && b.body && b.body.kind === 'owns') return { ok: true, flows: ['clock', 'preshift', 'latehu', 'tkskip', 'bbctab'] }; // 27 Dec 2026 (Tate): the newer automations this hub stands down for, checked before AMA OS takes one over
   if (b.act === 'route') {
     /* 27 Nov 2026 (Mark): AMA OS runs hub actions AS the signed-in staff member (matched by mobile on Hub staff, must be Active),
        through the hub's own handler, so the hub's permissions, texts, notes and logs apply exactly as in the hub. Allow-listed kinds only. */
@@ -26419,10 +26422,11 @@ function amaosOutboxTick() {
     items.forEach(function (it) {
       try {
         if (it.op === 'prop') { /* 8 Dec 2026: a setting AMA OS now owns (staff settings), copied into the hub's own settings */ if (['STAFFCFG', 'party_paylink', 'IONB_LIST', 'AMAOS_OWNS', 'CURR_BELTS', 'MHUB_ONBOARD', 'ABS_NSI'].indexOf(String(it.record_id)) < 0 && !/^UPD_SEEN_[a-z]+$/.test(String(it.record_id))) throw new Error('Setting not allowed: ' + it.record_id); PropertiesService.getScriptProperties().setProperty(String(it.record_id), it.record_id === 'party_paylink' ? String((it.fields || {}).v || '') : JSON.stringify(it.fields || {})); done.push({ id: it.id, result: 'ok' }); return; }
-        const sh = ss.getSheetByName(String(it.tab)); if (!sh) throw new Error('No tab ' + it.tab);
+        const sh = (String(it.tab) === BBCF.tab ? SpreadsheetApp.openById(HUB.sheetId) : ss).getSheetByName(String(it.tab)); /* 27 Dec 2026 (Tate): Black Belt Club sign-ups live in the hub's own spreadsheet */ if (!sh) throw new Error('No tab ' + it.tab);
         const H = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(function (h) { return String(h).trim(); });
         const byRow = it.key_col === '_row', kc = byRow ? -1 : H.indexOf(String(it.key_col || 'Request ID')); if (!byRow && kc < 0) throw new Error('No column ' + it.key_col); // 7 Dec 2026: '_row' = a sheet row number (Absentees has no ID column)
         const f0 = it.fields || {}, f = {}; Object.keys(f0).forEach(function (k) { const x = f0[k]; f[k] = x && typeof x === 'object' && x.$date ? new Date(x.$date) : x && typeof x === 'object' && x.$day ? tcParseYmd_(String(x.$day)) : x; });
+        if (it.op === 'add' && String(it.tab) === BBCF.tab && bbcfRows_().some(function (x) { return String(x['Member key']) === String(it.record_id); })) { done.push({ id: it.id, result: 'ok' }); return; } // the hub's own pull got there first
         if (it.op === 'add') {
           const row = H.map(function (h) { return Object.prototype.hasOwnProperty.call(f, h) ? f[h] : ''; }); row[kc] = it.record_id;
           sh.appendRow(row);
