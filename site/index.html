@@ -1106,6 +1106,16 @@
       if (OSM.close) { var c = OSM.close; OSM.close = null; try { c(); } catch (x) {} return; }
       var st = e.state || {}; OS_PLACE.depth = typeof st.i === 'number' ? st.i : Math.max(0, (OS_PLACE.depth || 0) - 1); backShow();
       if (OS_PLACE.restored && !/^#[a-z]+$/.test(location.hash)) osApply(location.hash); }); // Back and Forward
+    /* 27 Dec 2026 (Tate: "when i press the notification it just opens to ama os"): a tapped alert tells the open AMA OS where to go
+       (iPhones don't move an open app to the alert's address themselves) */
+    if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', function (e) {
+      var d = e.data || {}; if (d.type !== 'amaos-open' || !d.url) return;
+      var u; try { u = new URL(d.url, location.origin); } catch (x) { return; } if (u.origin !== location.origin) return;
+      var h = /^#\//.test(u.hash) ? u.hash : '';
+      if (u.pathname !== location.pathname && u.pathname !== '/' ) { location.href = u.href; return; }
+      if (!OS_PLACE.restored) { try { if (h) sessionStorage.setItem('amaosLink', h); } catch (x) {} return; }
+      if (h) { osApply(h); setTimeout(osPlaceSave, 0); } else go('home');
+    });
     /* 8 Dec 2026 (Tate): links inside the hub's screens point at hub pages (#close, #book, #holdlist...). Open the AMA OS screen instead;
        a hub page AMA OS doesn't have yet (#cancel: the cancellation form) opens in the hub in a new tab. */
     var HUB_HASH = { check: 'check', followup: 'trials', cxlist: 'requests', holdlist: 'holds', referrals: 'referrals', close: 'close', mgmt: 'mgmtd', absent: 'absent',

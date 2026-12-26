@@ -12,7 +12,11 @@ self.addEventListener('push', function (e) {
 function openUrl(url) {
   if (url.indexOf(self.location.origin) !== 0) return self.clients.openWindow(url); // 27 Dec 2026: a hub link opens beside AMA OS, not over it
   return self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (cs) {
-    for (var i = 0; i < cs.length; i++) { if (cs[i].url.indexOf(self.location.origin) === 0 && 'focus' in cs[i]) { cs[i].navigate(url); return cs[i].focus(); } }
+    // 27 Dec 2026: tell the open AMA OS where to go (iPhones don't move an open app with navigate); a different page (e.g. /double/) still navigates
+    for (var i = 0; i < cs.length; i++) { var c = cs[i]; if (c.url.indexOf(self.location.origin) === 0 && 'focus' in c) {
+      var samePage = new URL(c.url).pathname === new URL(url).pathname;
+      if (samePage) c.postMessage({ type: 'amaos-open', url: url }); else if (c.navigate) { try { c.navigate(url); } catch (x) {} }
+      return c.focus().catch(function () {}).then(function () { if (samePage) c.postMessage({ type: 'amaos-open', url: url }); }); } }
     return self.clients.openWindow(url);
   });
 }

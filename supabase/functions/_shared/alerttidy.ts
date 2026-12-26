@@ -29,5 +29,20 @@ export function tidyAlert(title0: string, body0: string, url0?: string) {
   title = cap(title === "AMA" && /^(Hold|Cover|Still no cover)/i.test(body) ? title : title);
   // an AMA OS link opens inside the app, on whichever of its two addresses the person uses
   if (url) url = url.replace(/^https:\/\/ama-os\.(train-ama\.com|australianmartialarts\.com\.au)/i, "") || "/";
+  // 27 Dec 2026 (Tate: "when i press the notification it just opens to ama os, fix it so it goes where i need to see it"):
+  // an alert with no screen of its own (the hub's texts come with "/"), or one pointing at a hub page, opens the AMA OS screen it is about.
+  const u = url || url0 || "/";
+  if (u === "/" || /^\/?#?$/.test(u) || /train\.australianmartialarts\.com\.au|script\.google\.com/i.test(u)) { const r = routeFor(title + " " + body0); if (r) return { title, body: cap(body), url: r }; }
   return { title, body: cap(body), url: url || url0 };
 }
+
+// What an alert is about -> the AMA OS screen to open (the menu ids in site/index.html). First match wins.
+const ROUTES: [RegExp, string][] = [
+  [/after-trial check/i, "/#/check"], [/trials? (today|tonight)/i, "/#/today"], [/enquir/i, "/#/trials"],
+  [/close the sale|payment setup/i, "/#/close"], [/later start/i, "/#/close"], [/efc check/i, "/#/efcchk"],
+  [/promotion/i, "/#/promos"], [/staff updates/i, "/#/updates"], [/leave request|need cover|no cover|not clocked on|clocked on/i, "/#/pay"],
+  [/early stop|cancel/i, "/#/cancels"], [/\bhold\b|\bholds\b|pause/i, "/#/holds"], [/new member/i, "/#/newmem"], [/absen/i, "/#/absent"],
+  [/referral/i, "/#/referrals"], [/grading/i, "/#/grading"], [/party|parties/i, "/#/parties"], [/camp/i, "/#/camp"],
+  [/shift .* in \d+ minutes|your .* shift/i, "/#/myday"],
+];
+export function routeFor(text: string) { for (const [re, r] of ROUTES) if (re.test(text)) return r; return ""; }
