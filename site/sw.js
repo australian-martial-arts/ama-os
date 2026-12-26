@@ -10,6 +10,7 @@ self.addEventListener('push', function (e) {
   e.waitUntil(self.registration.showNotification(d.title || 'AMA OS', o));
 });
 function openUrl(url) {
+  if (url.indexOf(self.location.origin) !== 0) return self.clients.openWindow(url); // 27 Dec 2026: a hub link opens beside AMA OS, not over it
   return self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (cs) {
     for (var i = 0; i < cs.length; i++) { if (cs[i].url.indexOf(self.location.origin) === 0 && 'focus' in cs[i]) { cs[i].navigate(url); return cs[i].focus(); } }
     return self.clients.openWindow(url);

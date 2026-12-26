@@ -682,7 +682,7 @@
     if (force || Date.now() - E.sumAt > 60000) { E.sumAt = Date.now(); EAPI({ op: 'summary' }).then(function (r) { if (!r || !r.ok) return; E.unread = 0; (r.schools || []).forEach(function (x) { E.unread += x.unread || 0; }); if (!S.open && S.el && S.st && S.st.connected) drawList(); }).catch(function () {}); }
     var sch = S.tag === 'efc' ? E.school : ''; if (E.busy || (!force && sch === E.sch && Date.now() - E.at < 60000)) return; E.busy = true;
     EAPI({ op: 'list', school: sch }).then(function (r) { E.busy = false; E.at = Date.now();
-      if (!r || !r.ok) E.errs = [{ school: 'EFC', error: (r && r.error) || 'Couldn\u2019t load.' }]; else { E.items = (r.items || []).map(efcRow); E.errs = r.errors || []; E.sch = sch; }
+      if (!r || !r.ok) E.errs = [{ school: 'EFC', error: (r && r.error) || 'Couldn\u2019t load.' }]; else { E.items = efcMerge((r.items || []).map(efcRow)); E.errs = r.errors || []; E.sch = sch; }
       if (!S.open && S.el) drawList(); }, function () { E.busy = false; E.errs = [{ school: 'AMA OS', error: 'Couldn\u2019t reach AMA OS.' }]; if (!S.open && S.el) drawList(); });
   }
   function efcRowHtml(x) {
@@ -691,10 +691,27 @@
       '<div class="s">' + srcTag(x) + (x.channel !== 'email' ? '<span class="gm-lb">' + esc(CHL[x.channel] || x.channel) + '</span>' : '') +
       (isG(x) && !x.subject ? '<span class="sn">' : '<b>' + esc(x.subject || (x.channel === 'sms' ? 'Text messages' : '(no subject)')) + '</b><span class="sn"> - ') + esc(x.snippet) + '</span></div><div class="d">' + when(x.at) + '</div></div>';
   }
+  // 27 Dec 2026 (Tate: "i replyed and now its double"): EFC starts a new conversation for every reply sent from AMA OS (its send has no
+  // conversation to reply into), so the same email chain is put back together here: same school, same person, same subject = one row and one thread.
+  function efcMerge(list) {
+    var key = function (x) { return [x.school, String(x.address || x.name || '').trim().toLowerCase(), x.channel === 'sms' ? 'sms' : String(x.subject || '').toLowerCase().replace(/^((re|fw|fwd)\s*:\s*)+/g, '').replace(/\s+/g, ' ').trim()].join('|'); };
+    var by = {}, out = [];
+    list.slice().sort(function (a, b) { return (b.at || 0) - (a.at || 0); }).forEach(function (x) {
+      if (isG(x) || !(x.address || x.name)) { out.push(x); return; }
+      var k = key(x), g = by[k];
+      if (!g) { x.cids = [x.cid]; by[k] = x; out.push(x); return; }
+      g.cids.push(x.cid); g.n = (g.n || 1) + (x.n || 1); g.unread = g.unread || x.unread; if (!g.memberId && x.memberId) g.memberId = x.memberId; });
+    return out;
+  }
   function efcItem(id) { return E.items.filter(function (x) { return x.id === id; })[0] || null; }
   function efcOpen(id) { var x = efcItem(id); if (!x) return; E.open = id; S.open = id; E.th = null; E.draft = null; E.msg = ''; E.exp = {}; E.q = {}; E.undo = null; drawEfc();
     if (x.address && x.channel === 'email' && !(E.fam && E.fam.email === x.address)) API({ op: 'family', email: x.address }).then(function (r) { E.fam = { email: x.address, f: (r && r.ok && r.family) || null }; if (E.open === id && !E.draft) drawEfc(); }).catch(function () {});
-    EAPI({ op: 'thread', school: x.school, id: x.cid }).then(function (r) { if (E.open !== id) return; E.th = r || { ok: false }; x.unread = false; drawEfc(); },
+    var ids = x.cids && x.cids.length ? x.cids : [x.cid];
+    Promise.all(ids.map(function (c) { return EAPI({ op: 'thread', school: x.school, id: c }); })).then(function (rs) { if (E.open !== id) return;
+      var ok = rs.filter(function (r) { return r && r.ok; }), seen = {}, ms = [];
+      ok.forEach(function (r) { (r.messages || []).forEach(function (m) { if (!m.id || !seen[m.id]) { if (m.id) seen[m.id] = 1; ms.push(m); } }); });
+      ms.sort(function (a, b) { return (Date.parse(a.at) || 0) - (Date.parse(b.at) || 0); });
+      E.th = ok.length ? { ok: true, messages: ms } : (rs[0] || { ok: false }); x.unread = false; drawEfc(); },
       function () { if (E.open === id) { E.th = { ok: false, error: 'Couldn\u2019t reach AMA OS.' }; drawEfc(); } }); }
   function efcBack() { E.open = null; S.open = null; E.th = null; E.draft = null; drawList(); }
   function efcOut(m) { return m.dir !== 'inbound' && m.dir !== 'received' && m.status !== 'received'; }

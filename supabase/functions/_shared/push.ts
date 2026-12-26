@@ -1,5 +1,6 @@
 // 8 Dec 2026 (Mark): staff alerts as push notifications (free) instead of SMS. Web Push with VAPID keys AMA OS makes for itself on first use;
 // the private key stays in the database (ama_os.connections) and never leaves the server.
+import { tidyAlert } from "./alerttidy.ts";
 import webpush from "npm:web-push@3.6.7";
 import { sql } from "./amaos.ts";
 
@@ -60,6 +61,7 @@ export async function notifyDblDevices(school: string, msg: { title: string; bod
 export async function notify(to: string[], msg: { title: string; body: string; url?: string; tag?: string; act?: { k: "hold" | "cx"; id: string } }) {
   const k = await keys(), firsts = [...new Set(to.map((x) => String(x).trim().toLowerCase()).filter(Boolean))];
   const subs = firsts.length ? await sql`select id, first, endpoint, p256dh, auth from ama_os.push_subs where first in ${sql(firsts)}` : [];
+  { const ta = tidyAlert(msg.title, msg.body, msg.url); msg = { ...msg, title: ta.title, body: ta.body, url: ta.url }; } // 27 Dec 2026: read as a phone alert, not a text
   const base = { title: msg.title.slice(0, 80), body: msg.body.slice(0, 300), url: msg.url ?? "/", tag: msg.tag ?? "" };
   // 13 Dec 2026 (Mark): Approve / Decline buttons, with a one-off code for each staff member (Android and computers show them; iPhones open the request)
   const AT = msg.act ? await import("./acttoken.ts") : null, actUrl = (Deno.env.get("SUPABASE_URL") ?? "") + "/functions/v1/amaos-act";
